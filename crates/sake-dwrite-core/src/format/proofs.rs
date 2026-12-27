@@ -2,7 +2,7 @@
 
 use sake_winapi::step::Answer;
 
-use super::{Choice, Choices, Copy, Design, Format, Shown, Spacing, Trimming, copy};
+use super::{Choice, Choices, Copy, Design, Format, Room, Shown, Spacing, Trimming, copy};
 
 /// 全ての性質。
 const CHOICES: [Choice; 9] = [Choice::Text, Choice::Paragraph, Choice::Wrapping, Choice::Reading, Choice::Flow, Choice::Vertical, Choice::LastLine, Choice::Optical, Choice::Axes];
@@ -71,7 +71,7 @@ fn dwrite_design_ranges() {
 #[kani::unwind(1)]
 fn dwrite_name_copy() {
     let (length, size): (u32, u32) = (kani::any(), kani::any());
-    match copy(length, size) {
+    match copy(length, Room(size)) {
         Copy::Nothing => assert_eq!(size, 0),
         Copy::TooLarge => assert!(size > 0x7FFF_FFFF),
         Copy::Part(units) => assert!(size != 0 && units == size - 1 && units < length && size <= 0x7FFF_FFFF),

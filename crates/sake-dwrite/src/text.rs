@@ -5,7 +5,7 @@ use kome::Resource;
 use sake_dwrite_core::shelf::bytes;
 use super::api::E_INVALIDARG;
 use super::cases::DwriteCase;
-use super::format::{Copy, Format, Formats, Table, copy};
+use super::format::{Copy, Format, Formats, Room, Table, copy};
 use super::object::Kind;
 use super::Dwrite;
 use sake::end::End;
@@ -26,11 +26,11 @@ pub(super) const SHORT_BUFFER: u32 = 0x8007_007A;
 
 impl Table for Dwrite {
     fn format(&self, ComObject(this): ComObject) -> Option<&Format> {
-        match self.objects.kind_ref(this)? {
-            Kind::Format(format) => Some(format),
-            Kind::Layout(layout) => Some(&layout.format),
-            _ => None,
+        let kind = self.objects.kind_ref(this)?;
+        if let Kind::Format(format) = kind {
+            return Some(format);
         }
+        if let Kind::Layout(layout) = kind { Some(&layout.format) } else { None }
     }
 
     fn format_mut(&mut self, ComObject(this): ComObject) -> Option<&mut Format> {
@@ -40,7 +40,7 @@ impl Table for Dwrite {
                 layout.measured = None;
                 Some(&mut layout.format)
             }
-            _ => None,
+            Kind::Factory(_) | Kind::Params(_) | Kind::Substitution | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
         }
     }
 }
@@ -133,7 +133,7 @@ pub(super) fn name(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, units: Vec<
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Vec<u16>, (Va, u32)) -> Result<Reply, End>)]
 pub(super) fn name_written(ctx: &mut Ctx<'_, '_, Dwrite>, mut units: Vec<u16>, (out, size): (Va, u32)) -> Result<Reply, End> {
     let length = measured(units.len())?;
-    let result = match copy(length, size) {
+    let result = match copy(length, Room(size)) {
         Copy::Nothing => return Ok(Reply::Return(SHORT_BUFFER)),
         Copy::TooLarge => {
             units.clear();

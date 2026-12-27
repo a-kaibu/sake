@@ -202,12 +202,16 @@ pub enum Copy {
     Whole,
 }
 
+/// 入れ物の大きさ (単位の数)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Room(pub u32);
+
 /// `length` 単位の名前を `size` 単位の入れ物へ写す写し方。
 ///
 /// # 契約
 /// - 後: 書く単位は終わりの 0 を含めて `size` を超えず、入るならちょうど `length` + 1 @kani(dwrite_name_copy) @test(sake::guests dwformat::the_default_host_matches_windows)
 #[must_use]
-pub const fn copy(length: u32, size: u32) -> Copy {
+pub const fn copy(length: u32, Room(size): Room) -> Copy {
     match size {
         0 => Copy::Nothing,
         0x8000_0000..=u32::MAX => Copy::TooLarge,

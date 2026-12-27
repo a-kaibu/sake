@@ -26,7 +26,8 @@ impl Spacing {
     /// # 契約
     /// - 後: 決め方・高さ・基線・前に置く割合・フォントの間隔の順 @kani(dwrite_format_words) @test(sake::guests dwformat::the_default_host_matches_windows)
     #[must_use]
-    pub const fn of([method, height, baseline, leading, gap]: [u32; 5]) -> Spacing {
+    pub const fn of(words: [u32; 5]) -> Spacing {
+        let [method, height, baseline, leading, gap] = words;
         Spacing { method, height, baseline, leading, gap }
     }
 
@@ -75,7 +76,8 @@ impl Trimming {
     /// # 契約
     /// - 後: 単位・始まりの文字・数の順 @kani(dwrite_format_words) @test(sake::guests dwformat::the_default_host_matches_windows)
     #[must_use]
-    pub const fn of([granularity, delimiter, count]: [u32; 3]) -> Trimming {
+    pub const fn of(words: [u32; 3]) -> Trimming {
+        let [granularity, delimiter, count] = words;
         Trimming { granularity, delimiter, count }
     }
 

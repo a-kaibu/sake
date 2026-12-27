@@ -1,3 +1,4 @@
+use proptest::prelude::*;
 use sake_winapi::args::{ComObject, EnumNumber, SingleBits};
 use sake_winapi::step::Answer;
 
@@ -35,4 +36,15 @@ fn the_getters_answer_from_the_table() {
     assert_eq!(get_font_size(Formats(&mut table), (ComObject(1),)), Ok(Answer::single(12.0_f32.to_bits())));
     assert_eq!(set_incremental_tab_stop(Formats(&mut table), (ComObject(1), SingleBits(0))), Ok(Answer::new(0x8007_0057)));
     assert_eq!(get_incremental_tab_stop(Formats(&mut table), (ComObject(1),)), Ok(Answer::single(48.0_f32.to_bits())));
+}
+
+proptest! {
+    #[test]
+    fn a_tab_stop_is_kept_only_when_positive(bits: u32) {
+        let mut table = one();
+        let accepted = f32::from_bits(bits) > 0.0;
+        let answered = set_incremental_tab_stop(Formats(&mut table), (ComObject(1), SingleBits(bits)));
+        prop_assert_eq!(answered, Ok(Answer::new(if accepted { 0 } else { 0x8007_0057 })));
+        prop_assert_eq!(table.0.tab, if accepted { bits } else { 48.0_f32.to_bits() });
+    }
 }
