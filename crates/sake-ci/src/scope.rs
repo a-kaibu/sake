@@ -99,10 +99,7 @@ mod history;
 fn checked_up_to() -> Result<(Option<String>, Again), String> {
     let own = from("GITHUB_RUN_ID").parse().map_err(|error| format!("hourly base: run id: {error}"))?;
     let ours = |commit: &str| Command::new("git").args(["merge-base", "--is-ancestor", commit, "HEAD"]).status().is_ok_and(|status| status.success());
-    history::checked(own, ours, api, |id| {
-        output(Command::new("gh").args(["api", &format!("repos/{}/actions/jobs/{id}/logs", from("GITHUB_REPOSITORY"))]))
-            .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
-    })
+    history::checked(own, ours, api, |id| history::read_log(&from("GITHUB_REPOSITORY"), id))
 }
 
 /// 重いジョブと、早いジョブ (リンター・clippy・試験) を走らせるか。

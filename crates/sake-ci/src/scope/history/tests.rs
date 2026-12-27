@@ -16,7 +16,7 @@ fn windows_log(_:u64)->Result<String,String> {
 #[test]
 fn rank_64_failure_is_not_hidden_by_63_cancelled_or_pending_runs() {
     let mut unfiltered=(0..63).map(|i|run(100+i,NEW,"cancelled",200+i,1)).collect::<Vec<_>>();
-    unfiltered.push(run(52156887104,NEW,"failure",100,1));
+    unfiltered.push(run(52_156_887_104,NEW,"failure",100,1));
     assert!(unfiltered.iter().take(50).all(|row|row.contains("\tcancelled\t")));
     let mut calls=vec![];
     let (base,again)=checked(999,|_|true,|path,_|{
@@ -116,4 +116,48 @@ fn more_than_two_filtered_pages_without_an_ancestor_fails_explicitly() {
         Ok(format!("201\t100\n{}",(offset..offset+100).map(|i|run(1000-i,NEW,"success",1000-i,1)).collect::<Vec<_>>().join("\n")))
     },windows_log).unwrap_err();
     assert_eq!(calls,2);assert!(err.contains("page budget"));
+}
+
+#[test]
+fn log_command_only_allows_escapes_for_the_captured_raw_log() {
+    let command = log_command("a-kaibu/sake", 52_156_887_104, true);
+    assert_eq!(command.get_program(), "gh");
+    assert_eq!(command.get_args().collect::<Vec<_>>(), ["api", "--allow-escape-sequences", "repos/a-kaibu/sake/actions/jobs/52156887104/logs"]);
+    let old = log_command("a-kaibu/sake", 52_156_887_104, false);
+    assert_eq!(old.get_args().collect::<Vec<_>>(), ["api", "repos/a-kaibu/sake/actions/jobs/52156887104/logs"]);
+}
+
+#[test]
+fn colored_log_recovers_but_control_bytes_in_names_do_not_advance() {
+    for (log, wanted) in [
+        ("Z \u{1b}[31;1m FAIL\u{1b}[0m [0.1s] \u{1b}[35;1msake::guests\u{1b}[0m x64shmkdir::the_default_host_matches_windows\nCleaning up orphan processes", Some(NEW)),
+        ("Windows 実機 の bad\u{7}name が記録と違う\nCleaning up orphan processes", Some(OLD)),
+    ] {
+        let (base, again) = checked(999, |_| true, |path, _| Ok(if path.contains("status=success") { page(&[run(1, OLD, "success", 10, 1)]) }
+            else if path.contains("status=failure") { page(&[run(2, NEW, "failure", 20, 1)]) }
+            else if path.contains("/runs/2/") { jobs(&[(1, "success", "scope"), (2, "failure", if wanted == Some(NEW) { "test (1)" } else { "windows" })]) }
+            else { jobs(&[(1, "success", "scope")]) }), |_| Ok(log.to_owned())).unwrap();
+        assert_eq!(base.as_deref(), wanted);
+        assert_eq!(again.tests.len(), usize::from(wanted == Some(NEW)));
+        assert!(again.guests.is_empty());
+    }
+}
+
+#[test]
+fn only_the_old_cli_unknown_flag_retries_without_it() {
+    assert!(unsupported_flag(b"unknown flag: --allow-escape-sequences\n\nUsage: gh api"));
+    assert!(!unsupported_flag(b"gh: authentication failed\nunknown flag: --allow-escape-sequences"));
+    assert!(!unsupported_flag(b"the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway"));
+    for old in [false, true] {
+        let mut calls = Vec::new();
+        let text = read_log_with(|allow| {
+            calls.push(allow);
+            if old && allow { Err(LogError::UnsupportedFlag) } else { Ok(b"raw\x1b[31m log\x1b[0m".to_vec()) }
+        }).unwrap();
+        assert_eq!(text.as_bytes(), b"raw\x1b[31m log\x1b[0m");
+        assert_eq!(calls, if old { vec![true, false] } else { vec![true] });
+    }
+    let mut calls = Vec::new();
+    assert!(read_log_with(|allow| { calls.push(allow); Err(LogError::Failed("network".into())) }).is_err());
+    assert_eq!(calls, [true]);
 }
