@@ -25,6 +25,11 @@ const OURSELVES: u32 = 0xFFFF_FFFF;
 /// ハンドルの並びの番地。
 const LIST: u32 = 0x5000;
 
+/// 並びの位置 `place` のもののハンドルの値。
+const fn value(place: u32) -> Handle {
+    Handle(if place == OURSELVES { place } else { place.saturating_mul(4) })
+}
+
 /// 一つの出来事。
 #[derive(Clone, Debug)]
 enum Act {
@@ -68,16 +73,16 @@ fn opened(handle: u32) -> Option<u32> {
 }
 
 fn waited(handle: u32, How { millis, alertable, queued, .. }: How, world: &mut World) -> Ran {
-    let (handle, millis) = (Handle(handle), Millis(millis));
+    let (handle, millis) = (value(handle), Millis(millis));
     if alertable { world.run::<WaitForSingleObjectEx>((handle, millis, Bool32(1)), queued, World::waiter) } else { world.run::<WaitForSingleObject>((handle, millis), queued, World::waiter) }
 }
 
 fn signaled((signal, handle): (u32, u32), How { millis, alertable, queued, .. }: How, world: &mut World) -> Ran {
-    world.run::<SignalObjectAndWait>((Handle(signal), Handle(handle), Millis(millis), Bool32(u32::from(alertable))), queued, World::signaler)
+    world.run::<SignalObjectAndWait>((value(signal), value(handle), Millis(millis), Bool32(u32::from(alertable))), queued, World::signaler)
 }
 
 fn gathered(handles: &[u32], all: bool, How { millis, alertable, queued, .. }: How, world: &mut World) -> Ran {
-    world.memory = handles.iter().flat_map(|handle| handle.to_le_bytes()).zip(LIST..).map(|(byte, at)| (at, byte)).collect();
+    world.memory = handles.iter().flat_map(|handle| value(*handle).0.to_le_bytes()).zip(LIST..).map(|(byte, at)| (at, byte)).collect();
     let (count, list, all, millis) = (Number(u32::try_from(handles.len()).unwrap()), HandlesIn::narrow(Va::new(LIST)), Bool32(u32::from(all)), Millis(millis));
     if alertable {
         world.run::<WaitForMultipleObjectsEx>((count, list, all, millis, Bool32(1)), queued, World::gatherer)

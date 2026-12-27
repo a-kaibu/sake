@@ -1,23 +1,9 @@
 use proptest::prelude::*;
 
 use super::super::super::fake::Fake;
-use super::super::tests::{PALETTE, application, comment, control, file, image};
-use super::super::{Found, Step as Walked, Walk};
+use super::super::tests::{created, PALETTE, application, comment, control, file, image};
 use super::{Animation, Rows, Step, Target};
 use crate::incoming::gif::Held;
-
-/// 流れを `fake` に読ませて、作成の呼び順をたどる。
-fn created(fake: &mut Fake<'_>) -> Found {
-    let (mut walk, mut ask) = Walk::new();
-    loop {
-        let answer = fake.answer(&ask);
-        match walk.step(&answer) {
-            Walked::Ask(next) => ask = next,
-            Walked::Found(found) => return found,
-            end @ (Walked::Ended | Walked::Loaded(_) | Walked::Failed(_) | Walked::Unmeasured) => panic!("{end:?}"),
-        }
-    }
-}
 
 /// 呼び出しに答え終えるまで進めて、呼び順と結果を返す。
 fn answered(fake: &mut Fake<'_>, animation: &mut Animation, mut step: Step) -> (String, Step) {
@@ -66,7 +52,7 @@ fn the_order_matches_windows() {
             let right = match (&end, kind) {
                 (Step::Known, "c") => animation.frames() == index,
                 (Step::Known, "g") | (Step::Missing, "m") | (Step::Ready(_), "p") => true,
-                (Step::Ask(_) | Step::Known | Step::Missing | Step::Ready(_) | Step::Unmeasured, _) => false,
+                (Step::Ask(_) | Step::Known | Step::Missing | Step::Short | Step::Ready(_) | Step::Unmeasured, _) => false,
             };
             if trace != expected || !right {
                 wrong.push(format!("{title} {at} {kind}{index} {end:.40?}\n  実機 {expected}\n  sake {trace}"));

@@ -196,7 +196,7 @@ pub(super) fn repaint(hwnd: Hwnd, row: bool) -> Vec<Step> {
 fn show_again(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) {
     let (_, surfaces, env) = super::needs::surfaces(ctx);
     surfaces.redraw_same(hwnd);
-    surfaces.present(env, hwnd);
+    surfaces.present(&mut env.viewer(), hwnd);
 }
 
 /// 見えるウィンドウを、覚えた移す先へ大きさを変えずに運ぶ段。

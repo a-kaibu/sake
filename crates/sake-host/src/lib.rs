@@ -9,8 +9,10 @@ pub mod page;
 #[cfg(kani)]
 mod proofs;
 pub mod ring;
+pub mod screen;
 pub mod virtual_time;
 
+pub use self::screen::{Border, Frame};
 pub use self::page::{Browser, Page, PagePlace, PageView};
 pub use self::input::{Button, Ime, Input, InputEvent, Pending, Scan, Vk};
 
@@ -699,75 +701,6 @@ pub enum Sound {
 pub trait Speaker {
     /// 鳴らした音を受け取る。
     fn sound(&mut self, sound: Sound);
-}
-
-/// 互換層が見せた画面: 一つのウィンドウのクライアントの画素 (描いた後の EndPaint・ReleaseDC で渡す)。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Frame {
-    /// ウィンドウのハンドル。
-    pub window: u32,
-    /// 画面の座標のクライアントの左上。
-    pub left: i32,
-    /// 画面の座標のクライアントの左上。
-    pub top: i32,
-    /// 幅。
-    pub width: u32,
-    /// 高さ。
-    pub height: u32,
-    /// 見せた時刻 (仮想の時計)。
-    pub at: Instant,
-    /// 見せた画素。
-    pub shown: Shown,
-}
-
-/// 互換層が見せた枠: GetWindowDC の DC でウィンドウの枠 (クライアントの外) に描いた画素。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Border {
-    /// ウィンドウのハンドル。
-    pub window: u32,
-    /// 画面の座標のウィンドウの左上。
-    pub left: i32,
-    /// 画面の座標のウィンドウの左上。
-    pub top: i32,
-    /// ウィンドウの幅。
-    pub width: u32,
-    /// ウィンドウの高さ。
-    pub height: u32,
-    /// 見せた時刻 (仮想の時計)。
-    pub at: Instant,
-    /// ウィンドウの大きさの画素 (BGR と四つ目のバイト)。四つ目が 255 の画素が描いた画素で、0 の画素 (描いていない画素と
-    /// クライアントの中) はホストの飾る枠か [`Frame`] の画素のまま。
-    pub shown: Shown,
-}
-
-impl Border {
-    /// この枠の中にクライアントの画面 `frame` を置いた、ウィンドウの全体の画面。描いていない枠の画素は黒。
-    ///
-    /// # 契約
-    /// - 後: 大きさと左上はウィンドウのもので、時刻は遅い方。描いた枠の画素は枠から、クライアントの中の画素は `frame` から取る @test(a_border_surrounds_its_client)
-    #[must_use]
-    pub fn around(&self, frame: &Frame) -> Frame {
-        let border = self.shown.pixels();
-        let client = frame.shown.pixels();
-        let (across, down) = (i64::from(frame.left).saturating_sub(i64::from(self.left)), i64::from(frame.top).saturating_sub(i64::from(self.top)));
-        let width = sake_num::host_len(self.width).max(1);
-        let inner = sake_num::host_len(frame.width);
-        let mut whole = Vec::with_capacity(border.len());
-        for (at, pixel) in border.as_chunks::<4>().0.iter().enumerate() {
-            let place = |along: Option<usize>, offset: i64, size: u32| {
-                along.and_then(|along| i64::try_from(along).ok()).and_then(|along| along.checked_sub(offset)).and_then(|along| u32::try_from(along).ok()).filter(|along| *along < size)
-            };
-            let inside = place(at.checked_rem(width), across, frame.width).zip(place(at.checked_div(width), down, frame.height));
-            let from_client = inside.and_then(|(x, y)| client.as_chunks::<4>().0.get(sake_num::host_len(y).saturating_mul(inner).saturating_add(sake_num::host_len(x))));
-            let [blue, green, red, drawn] = *pixel;
-            whole.extend(match from_client {
-                Some(seen) => *seen,
-                None if drawn == 0 => [0; 4],
-                None => [blue, green, red, 0],
-            });
-        }
-        Frame { window: self.window, left: self.left, top: self.top, width: self.width, height: self.height, at: self.at.max(frame.at), shown: Shown::Pixels(whole) }
-    }
 }
 
 /// 画面の出力先。

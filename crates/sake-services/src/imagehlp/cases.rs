@@ -14,5 +14,8 @@ sake::cases! {
         CertificateType = "5 から 0xFD の証明書の型の数え方",
         TableBeyondFile = "ファイルより長い証明書の表に項目を足す",
         MappedCertificateShrink = "写像の残るファイルを短くする ImageRemoveCertificate",
+        DigestWraps = "節の中身の位置が 32 ビットを回り込む像の ImageGetDigestStream",
+        DigestOverlapped = "節の表がオプションの見出しに重なる像の ImageGetDigestStream",
+        DigestHeapExhausted = "署名の対象を置くヒープが無い",
     }
 }

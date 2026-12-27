@@ -12,7 +12,7 @@ use super::*;
 pub fn buffer(desc: [u32; 6]) -> Result<Resource<()>, Refused> {
     let [size, usage, bind, cpu, misc, stride] = desc;
     let usage = Access { usage, bind, cpu }.usage().ok_or(Refused::Bad)?;
-    if bind & !(0x4FF) != 0 || misc & !(MISC_INDIRECT | MISC_RAW | MISC_STRUCTURED | MISC_SHARED) != 0 {
+    if bind & !(0x4FF) != 0 || misc & !(MISC_INDIRECT | MISC_RAW | MISC_STRUCTURED | MISC_SHARING) != 0 {
         return Err(Refused::Unmeasured(Unmeasured::BufferFlags));
     }
     let structured = misc & MISC_STRUCTURED != 0;
@@ -21,7 +21,8 @@ pub fn buffer(desc: [u32; 6]) -> Result<Resource<()>, Refused> {
         || bind & BIND_DEPTH != 0
         || (bind & BIND_CONSTANT != 0 && (bind != BIND_CONSTANT || !size.is_multiple_of(16)))
         || (usage == Usage::Default && cpu != 0)
-        || (usage == Usage::Dynamic && misc & MISC_SHARED != 0)
+        || misc & MISC_SHARING == MISC_SHARING
+        || (usage == Usage::Dynamic && misc & MISC_SHARING != 0)
         || (structured && (stride == 0 || !stride.is_multiple_of(4) || stride > 2048 || !size.is_multiple_of(stride) || misc & MISC_RAW != 0))
         || (misc & MISC_RAW != 0 && !views);
     if odd {
@@ -112,12 +113,13 @@ pub(super) fn texture(shape: Shape, texels: Texels, room: u32) -> Result<Resourc
         || !bound(shape, format, bind)
         || !width.is_multiple_of(wide)
         || !height.is_multiple_of(high)
-        || (usage == Usage::Dynamic && (count != 1 || array != 1 || misc & MISC_SHARED != 0))
+        || misc & MISC_SHARING == MISC_SHARING
+        || (usage == Usage::Dynamic && (count != 1 || array != 1 || misc & MISC_SHARING != 0))
         || (samples > 1 && (count != 1 || usage != Usage::Default || cpu != 0));
     if odd {
         return Err(Refused::Bad);
     }
-    if bind & !known != 0 || cpu & !(CPU_WRITE | CPU_READ) != 0 || misc & !(MISC_MIPS | MISC_CUBE | MISC_CLAMP | MISC_SHARED) != 0 {
+    if bind & !known != 0 || cpu & !(CPU_WRITE | CPU_READ) != 0 || misc & !(MISC_MIPS | MISC_CUBE | MISC_CLAMP | MISC_SHARING) != 0 {
         return Err(Refused::Unmeasured(Unmeasured::TextureFlags));
     }
     if misc & MISC_MIPS != 0 && (bind & (BIND_TARGET | BIND_SHADER) != BIND_TARGET | BIND_SHADER || !serves(format, Uses(TARGET))) {

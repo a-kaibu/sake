@@ -1,7 +1,7 @@
 name: CI
 
 on:
-  # main は一時間に一度まで、前に通ったコミットからの変更をまとめて確かめる。push のたびに全て走らせると、同時実行の枠 20 を PR の run と
+  # main は一時間に一度まで、前の run が確かめたコミットからの変更と、そこで落ちた試験をまとめて確かめる。push のたびに全て走らせると、枠 20 を PR の run と
   # 取り合う (こた 2026-12-27)。GitHub の予定の実行は数時間遅れるので、時計でなく合流をきっかけにし、この一時間に始めた run があれば
   # scope が自分の run を取り消す。予定の実行は、合流が止まった後の残りを拾う。
   push:
@@ -53,6 +53,7 @@ jobs:
       pull-requests: read
     outputs:
       base: ${{ steps.jobs.outputs.base }}
+      again: ${{ steps.jobs.outputs.again }}
       ready: ${{ steps.jobs.outputs.ready }}
       checked: ${{ steps.jobs.outputs.checked }}
       test: ${{ steps.jobs.outputs.test }}
@@ -197,6 +198,7 @@ jobs:
       - name: ビルドと試験
         env:
           BASE: ${{ needs.scope.outputs.base }}
+          SAKE_AGAIN: ${{ needs.scope.outputs.again }}
         run: sake-ci test "$BASE" ${{ matrix.share }}/${{ strategy.job-total }}
       - uses: ./.github/actions/keep
         if: "!cancelled() && github.ref == 'refs/heads/main' && matrix.share == 1"
@@ -504,6 +506,7 @@ jobs:
         env:
           FLUXFLAGS: -Fcatch-bugs=yes -Ftimings=yes
           BASE: ${{ needs.scope.outputs.base }}
+          SAKE_AGAIN: ${{ needs.scope.outputs.again }}
         run: sake-ci flux "$BASE"
       - uses: ./.github/actions/keep
         if: "!cancelled() && github.ref == 'refs/heads/main'"

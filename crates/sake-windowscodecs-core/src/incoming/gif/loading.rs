@@ -13,6 +13,7 @@ use super::{Found, Held, Step, Walk, APPLICATION, IMAGE, SCREEN, STREAM_READ, TE
 #[cfg(test)]
 mod tests;
 mod parts;
+mod unusual;
 
 pub use parts::Loaded;
 pub(super) use parts::{Extent, Part};
@@ -22,8 +23,6 @@ use parts::{extension, extent};
 const DESCRIPTOR_READ: u32 = 9;
 /// 絵が無いときの答え (WINCODEC_ERR_BADIMAGE)。
 const NO_FRAME: u32 = 0x8898_2f62;
-/// 中身を読む形を測っていないアプリの名前。
-const UNMEASURED_APPLICATION: &[u8] = b"XMP Data";
 
 /// 塊の中身の読みの途中。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -175,7 +174,7 @@ impl Walk {
                     self.control = answer.bytes.first_chunk().copied();
                 }
                 let named = extent.at == 3 && self.loading.as_ref().is_some_and(|loading| loading.label == 0xff);
-                if named && answer.bytes.starts_with(UNMEASURED_APPLICATION) {
+                if named && !self.named(&answer.bytes) {
                     return Step::Unmeasured;
                 }
                 self.ask(Stage::Item(Part::Back, inside), Ask::Back { at: self.block })
@@ -243,15 +242,6 @@ impl Walk {
         let walking = matches!(stage, Stage::Here(_) | Stage::Visit(_) | Stage::Return(_) | Stage::Seek(_) | Stage::Fill(_) | Stage::Gather(_));
         let loading = self.loading.as_ref()?;
         (walking && !loading.frames.is_empty()).then(|| self.finish(false))
-    }
-
-    /// 流れの終わりで、要るバイトが足りなかった。
-    ///
-    /// # 契約
-    /// - 後: 終わりか `None` @test(sake_windowscodecs_core::incoming::gif::loading::tests::the_order_matches_windows)
-    pub(super) fn ran_out(&mut self) -> Option<Step> {
-        let loading = self.loading.as_ref()?;
-        (!loading.creating || !loading.frames.is_empty()).then(|| self.finish(false))
     }
 
     /// 作成で一枚の絵を読み終えた。覚えて、画素の小塊の先へ進む。数え直しでは絵を返す。

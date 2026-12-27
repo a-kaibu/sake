@@ -9,7 +9,7 @@ use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, S_OK};
 use sake_d3d11_core::faces::Shape;
 use sake_d3d11_core::lives::Id;
-use sake_d3d11_core::resource::{MISC_SHARED, MISC_SHARED_OTHER, MISC_STRUCTURED, Shape as Dimensions};
+use sake_d3d11_core::resource::{MISC_SHARED_NT, MISC_SHARING, MISC_STRUCTURED, Shape as Dimensions};
 use sake_save::Save;
 
 use super::Kind as Child;
@@ -77,16 +77,16 @@ impl Opened {
 ///
 /// # 契約
 /// - 拒む: 資源でないか、測っていない共有の旗か、書けない出力先なら `End`
-/// - 後: 共有の旗の無い資源は NULL を書いて S_OK。他は資源ごとに一つのハンドル (開いた資源は元の資源のもの) @test(sake::guests d3d11handle::the_default_host_matches_windows)
+/// - 後: 共有の旗の無い資源は NULL を書いて S_OK。他は資源ごとに一つのハンドル (開いた資源は元の資源のもの) @test(sake::guests d3d11handle::the_default_host_matches_windows) @test(sake::guests d3d11keyed::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(crate) fn get_shared_handle(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIResource1::GetSharedHandle";
     let (id, resource) = ctx.dll().resource(API, this.0)?;
     let misc = resource.misc;
-    if misc & MISC_SHARED_OTHER != 0 {
+    if misc & MISC_SHARED_NT != 0 {
         return Err(unsupported(API, D3d11Case::SharedKind));
     }
-    let handle = if misc & MISC_SHARED == 0 {
+    let handle = if misc & MISC_SHARING == 0 {
         0
     } else {
         let root = ctx.dll().root(id)?;

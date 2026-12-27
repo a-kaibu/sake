@@ -149,7 +149,8 @@ fn gl_command_sides() {
         assert!(two == (number == DOUBLE));
         let front = matches!(word, 0x400 | 0x404 | 0x406);
         let readable = front || two && matches!(word, 0x402 | 0x405);
-        let known = 0x400 <= word && word <= 0x40c && word != 0x408;
+        // GL_COLOR_ATTACHMENT0 は知っている面で、ウィンドウには無い。
+        let known = 0x400 <= word && word <= 0x40c && word != 0x408 || word == 0x8ce0;
         let mut context = made(number);
         let allowed = readable || matches!(word, 0 | 0x408);
         assert!(context.apply(&mut Shared::default(), &Command::DrawBuffer(word)) == if allowed { Ok(()) } else if known { Err(GlError::InvalidOperation) } else { Err(GlError::InvalidEnum) });

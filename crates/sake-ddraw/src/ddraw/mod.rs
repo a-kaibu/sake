@@ -11,12 +11,12 @@ pub mod api;
 mod ask;
 mod attach;
 mod between;
+mod clippers; mod flip; mod gamma; mod lock; mod palettes; mod screen;
 mod create;
 pub(crate) mod drivers;
 mod formats;
 mod make;
 pub(crate) mod faces;
-mod gamma;
 mod lineup;
 pub(crate) mod modes;
 mod needs;
@@ -369,9 +369,9 @@ pub(crate) struct Device {
     /// GetSurfaceFromDC の渡す画面の DC。初めて求められたときに作る。
     #[save(7)]
     pub(crate) screen_dc: Option<u32>,
-    /// 表示モード (幅・高さ・深さ)。参照機の既定は 2560×1440・32 (ddcaps.golden)。
+    /// 表示モードと、表示の層が持つ参照。
     #[save(8)]
-    pub(crate) mode: (u32, u32, u32),
+    pub(crate) display: screen::Display,
     /// CoCreateInstance で作って、Initialize をまだ呼んでいないか。
     #[save(9, absent = false)]
     pub(crate) pending: bool,
@@ -383,7 +383,7 @@ impl Device {
     /// # 契約
     /// - 後: 協調レベルも面も無く、表示モードは参照機の既定 (2560×1440・32 ビット) @test(sake::guests ddcaps::the_default_host_matches_windows)
     pub(crate) const fn new(version: DrawVersion, maker: Maker) -> Self {
-        Self { level: None, exclusive: false, primary: None, d3d: Known::new(), faces: Faces::new(version), maker, screen_dc: None, mode: (2560, 1440, 32), pending: false }
+        Self { level: None, exclusive: false, primary: None, d3d: Known::new(), faces: Faces::new(version), maker, screen_dc: None, display: screen::Display::UNSET, pending: false }
     }
 }
 
