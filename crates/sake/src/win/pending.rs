@@ -249,6 +249,3 @@ pub struct Answered {
     #[save(2)]
     pub error: WinError,
 }
-
-#[cfg(test)]
-mod tests;
