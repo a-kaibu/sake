@@ -3,6 +3,7 @@
 //! 読めない番地の扱いは関数ごとに違う (guest/gdibadptr.golden)。
 
 use kome::Resource;
+use sake_raster::gdi::map::Bits;
 use sake_raster::gdi::region::{Area, Held, Mode, Region, combine_scanline};
 use sake_raster::gdi::{polygon, round};
 use sake_raster::geom::Size;
@@ -20,6 +21,8 @@ pub struct Shaping<'a> {
     pub regions: &'a mut dyn Regions,
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
+    /// 呼んだプログラムの幅。
+    pub bits: Bits,
 }
 
 /// `region` を登録してハンドルを返す (最後のエラーは変えない)。

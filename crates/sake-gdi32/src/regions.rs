@@ -7,9 +7,11 @@ use sake::win::step::Guest;
 
 use sake_gdi32_core::regions::Regions;
 pub use sake_gdi32_core::regions::make::Shaping;
+use sake_gdi32_core::regions::query::Asking;
 use sake_gdi32_core::regions::{make, query};
 
 use crate::cases::Gdi32Case;
+use crate::mapping::bits;
 use crate::surface::Held;
 use crate::{Gdi, Hgdi, Object};
 
@@ -24,8 +26,8 @@ pub static APIS: [Api; 16] = [
     api!(Gdi32, "CreateRoundRectRgn", pure(table) make::create_round_rect_rgn),
     api!(Gdi32, "SetRectRgn", pure(table) query::set_rect_rgn),
     api!(Gdi32, "CreateRectRgnIndirect", pure(shaping) make::create_rect_rgn_indirect),
-    api!(Gdi32, "CombineRgn", pure(table) query::combine_rgn),
-    api!(Gdi32, "PtInRegion", pure(table) query::pt_in_region),
+    api!(Gdi32, "CombineRgn", pure(asking) query::combine_rgn),
+    api!(Gdi32, "PtInRegion", pure(asking) query::pt_in_region),
     api!(Gdi32, "RectInRegion", pure(shaping) query::rect_in_region),
     api!(Gdi32, "OffsetRgn", pure(table) query::offset_rgn),
     api!(Gdi32, "EqualRgn", pure(table) query::equal_rgn),
@@ -46,11 +48,17 @@ fn table<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> &'a mut dyn Regions {
     ctx.dll_mut()
 }
 
+/// 領域のオブジェクトの表と、呼んだプログラムの幅。
+fn asking<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Asking<'a> {
+    let bits = bits(ctx);
+    Asking { regions: ctx.dll_mut(), bits }
+}
+
 /// 領域のオブジェクトの表とゲストのメモリ。
 fn shaping<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Shaping<'a> {
-    let process = ctx.core().process;
+    let (process, bits) = (ctx.core().process, bits(ctx));
     let (gdi, _, _, env) = ctx.layers();
-    Shaping { regions: gdi, guest: Guest::new(env, process) }
+    Shaping { regions: gdi, guest: Guest::new(env, process), bits }
 }
 
 impl Regions for Gdi {
