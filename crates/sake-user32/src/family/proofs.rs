@@ -74,20 +74,3 @@ fn user_class_name_clipped() {
     }
     assert_eq!(got[kept], 0);
 }
-
-/// IsWindowVisible の一段: 無いか隠れたウィンドウは見えず、見える親の無いウィンドウ (持ち主があってもよい) は見え、見える子は親で決まる。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_family_shown_step() {
-    use super::{Shown, shown_step};
-    use super::super::Family;
-    let parent = Hwnd(kani::any());
-    let family = match kani::any::<u8>() {
-        0 => Family::Top,
-        1 => Family::Owned { owner: parent },
-        _ => Family::Child { parent, id: kani::any() },
-    };
-    assert_eq!(shown_step(None), Shown::No);
-    assert_eq!(shown_step(Some((false, family))), Shown::No);
-    assert_eq!(shown_step(Some((true, family))), if super::listed(family) { Shown::Yes } else { Shown::Up(parent) });
-}

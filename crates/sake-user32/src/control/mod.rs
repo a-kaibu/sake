@@ -362,7 +362,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
             if matches!(kind, Kind::Edit { multiline: true, .. }) {
                 return Err(unsupported(API, User32Case::EditSetText));
             }
-            let shown = super::family::shown(ctx.dll(), handle);
+            let shown = ctx.dll().windows.shown(handle);
             let plain = ctx.dll().window(handle.0).is_some_and(|window| paint::plain_edit(&kind, window.style, window.ex_style));
             if shown && !plain && !matches!(kind, Kind::ComboBox { .. } | Kind::Edit { in_combo: true, .. } | Kind::PushButton { .. } | Kind::OwnerButton) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
@@ -415,7 +415,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         super::retrieve::WM_PAINT => paint::paint_message(ctx, handle),
         // 見えないコントロールの置き直し (プロパティシートの下のボタン) と、押しボタンの移動は、既定の処理が受ける (guest/sheetpage.golden・
         // guest/movebutton.golden)。
-        super::input::WM_WINDOWPOSCHANGING | super::input::WM_WINDOWPOSCHANGED | super::api::WM_NCCALCSIZE | super::api::WM_MOVE | super::api::WM_SIZE if matches!(kind, Kind::PushButton { .. } | Kind::OwnerButton) || !super::family::shown(ctx.dll(), handle) => {
+        super::input::WM_WINDOWPOSCHANGING | super::input::WM_WINDOWPOSCHANGED | super::api::WM_NCCALCSIZE | super::api::WM_MOVE | super::api::WM_SIZE if matches!(kind, Kind::PushButton { .. } | Kind::OwnerButton) || !ctx.dll().windows.shown(handle) => {
             super::defproc::def_window_proc_a(ctx, (hwnd, message, wparam, lparam))
         }
         // ボタンはマウスを受け、文字と組の枠は下のウィンドウへ通す (Windows 実機 guest/dxclick.golden)。

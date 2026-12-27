@@ -141,7 +141,7 @@ fn restyle(user: &mut User, hwnd: Hwnd, style: u32, redraw: bool) -> Result<Vec<
         return Err(unsupported(API, User32Case::UnmeasuredButtonStyle));
     }
     set_default(user, hwnd, style == BS_DEFPUSHBUTTON)?;
-    let steps = if redraw && family::shown(user, hwnd) { vec![Step::Effect(Effect::Redraw { hwnd, erase: true })] } else { Vec::new() };
+    let steps = if redraw && user.windows.shown(hwnd) { vec![Step::Effect(Effect::Redraw { hwnd, erase: true })] } else { Vec::new() };
     Ok(steps)
 }
 
@@ -156,7 +156,7 @@ fn input_steps(user: &User, hwnd: Hwnd, message: u32, (wparam, lparam): (u32, u3
     if message == WM_MOUSEMOVE {
         return Ok(if hold == Some(Hold::Mouse) { vec![Step::tell(hwnd, Words { message: BM_SETSTATE, wparam: u32::from(inside), lparam: 0 })] } else { Vec::new() });
     }
-    if !family::shown(user, hwnd) {
+    if !user.windows.shown(hwnd) {
         return Err(unsupported(API, User32Case::HiddenButtonClick));
     }
     let disabled = user.window(hwnd.0).is_some_and(|window| window.style & family::WS_DISABLED != 0);
@@ -205,7 +205,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, (wp
             let next = wparam != 0;
             if next == pressed {
                 // 形が変わらなければ、押しボタンも最後のエラーを変えずに描き直す (guest/dlgspy.golden の quit.down の WM_MOUSEMOVE)。
-                if kind == Kind::OwnerButton { super::owner::repaint(ctx.dll(), hwnd, &kind, super::owner::SELECT) } else if family::shown(ctx.dll(), hwnd) { super::paint::color_steps(ctx.dll(), hwnd, false)? } else { Vec::new() }
+                if kind == Kind::OwnerButton { super::owner::repaint(ctx.dll(), hwnd, &kind, super::owner::SELECT) } else if ctx.dll().windows.shown(hwnd) { super::paint::color_steps(ctx.dll(), hwnd, false)? } else { Vec::new() }
             } else {
                 let mut steps = vec![Step::Effect(Effect::Press { hwnd, pressed: next })];
                 steps.extend(super::owner::repaint(ctx.dll(), hwnd, &kind, super::owner::SELECT));
@@ -216,13 +216,13 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, (wp
         WM_SETFOCUS => super::owner::repaint(ctx.dll(), hwnd, &kind, super::owner::FOCUS),
         WM_KILLFOCUS => {
             let mut steps = super::owner::repaint(ctx.dll(), hwnd, &kind, super::owner::FOCUS);
-            if family::shown(ctx.dll(), hwnd) {
+            if ctx.dll().windows.shown(hwnd) {
                 steps.push(Step::Effect(Effect::Redraw { hwnd, erase: false }));
             }
             steps
         }
         BM_CLICK => {
-            if !family::shown(ctx.dll(), hwnd) {
+            if !ctx.dll().windows.shown(hwnd) {
                 return Err(unsupported(API, User32Case::HiddenButtonClick));
             }
             vec![Step::tell(hwnd, Words { message: WM_LBUTTONDOWN, wparam: 0, lparam: 0 }), Step::tell(hwnd, Words { message: WM_LBUTTONUP, wparam: 0, lparam: 0 })]

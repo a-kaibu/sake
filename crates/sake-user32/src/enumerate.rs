@@ -181,7 +181,7 @@ pub(super) fn every(ctx: &mut Ctx<'_, '_, User>, api: &'static str, asked: (Va, 
         rest = found;
     }
     if reach == Reach::Descendants {
-        let mut order: Vec<Hwnd> = rest.iter().rev().flat_map(|top| core::iter::once(*top).chain(super::family::descendants(ctx.dll(), *top))).collect();
+        let mut order: Vec<Hwnd> = rest.iter().rev().flat_map(|top| core::iter::once(*top).chain(ctx.dll().windows.descendants(*top))).collect();
         order.reverse();
         rest = order;
     }
@@ -305,7 +305,7 @@ fn find_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (parent, afte
     let Some(window) = user.window(parent.0) else {
         return Err(unsupported(find, User32Case::FindChildOfNoWindow));
     };
-    if super::family::shown(user, parent) {
+    if user.windows.shown(parent) {
         return Err(unsupported(find, User32Case::FindAmongVisible));
     }
     let after_at = if after.0 == 0 {

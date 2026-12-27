@@ -7,27 +7,25 @@
 //! - QueryInterface・AddRef・Release は最後のエラーを変えない。
 
 use sake_num::{Absent, OrAbsent};
-use sake_save::Save;
-use sake_image::{Container, Format, Palette, Size};
+use sake_image::{Format, Palette, Size};
 
-use super::bitmap::{self, Bitmap, Lock};
+use super::bitmap;
 use super::cases::WindowscodecsCase;
-use super::converter::{self, Converter};
-use super::decoder::{self, Decoding, IID_FRAME};
+use super::converter;
+use super::decoder::{self, IID_FRAME};
 use super::factory;
 use super::frame;
 use super::flow::{self, Tap};
 use super::foreign;
 use super::info::{self, IID_CODEC_INFO, IID_COMPONENT_INFO, IID_FORMAT_INFO, IID_FORMAT_INFO2};
-use super::names::{self, IID_STRINGS, Listing};
+use super::names::{self, IID_STRINGS};
 use super::palette;
-use super::reader::{self, IID_READER, MetaReader};
+use super::reader::{self, IID_READER};
 use super::hresult::code;
-use sake_windowscodecs_core::holds::Kind;
 use sake_windowscodecs_core::refusal::Refusal;
-use super::scaler::{self, State};
+use super::scaler;
 use super::stream;
-use super::transform::{self, Clipper, Turning};
+use super::transform;
 use super::Windowscodecs;
 use sake::end::End;
 use sake::guest::Va;
@@ -44,10 +42,9 @@ use sake_ole32::stream::{IID_ISEQUENTIAL_STREAM, IID_ISTREAM};
 #[cfg(kani)]
 use lifetime::wanted;
 
-mod shapes;
 mod lifetime;
 
-pub(crate) use shapes::{Face, Object};
+pub(crate) use sake_windowscodecs_core::object::{Face, Object};
 pub(super) use lifetime::{add_ref, drop_reference, face_of, hand_out, made, query_interface, release, retain, shown};
 
 /// IID_IWICImagingFactory。

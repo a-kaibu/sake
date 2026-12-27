@@ -183,7 +183,7 @@ fn receive(ctx: &mut Ctx<'_, '_, User>, base: Base, [hwnd, message, wparam, lpar
         Role::Guest | Role::Dialog(_) | Role::Screen => return Err(unsupported(api, User32Case::ControlProcOnOtherWindow)),
     };
     // 見えるものは、描き方を測ったものの、測った変え方のメッセージだけ (STATIC の WM_SETTEXT は guest/wiznext.ja-golden、BUTTON は guest/wizmemo.ja-golden)。
-    if super::family::shown(ctx.dll(), handle) && (message == WM_SETFONT || (message == WM_SETTEXT && !matches!(base, Base::Static | Base::Button))) {
+    if ctx.dll().windows.shown(handle) && (message == WM_SETFONT || (message == WM_SETTEXT && !matches!(base, Base::Static | Base::Button))) {
         return Err(unsupported(api, User32Case::VisibleDerivedControl));
     }
     if application(message) {
@@ -221,7 +221,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, base: Base, hwnd: Hwnd, lparam: u32) -> R
         Some(Family::Top | Family::Owned { .. }) | None => return Err(state("子でないウィンドウの元の手続き")),
     };
     // 見える親の中に作るのを測ったのは BUTTON だけ (Windows 実機 guest/wiznext.ja-golden)。
-    if base != Base::Button && super::family::shown(ctx.dll(), parent) {
+    if base != Base::Button && ctx.dll().windows.shown(parent) {
         return Err(unsupported(api, User32Case::VisibleDerivedControl));
     }
     let themed = class::common_controls_6(ctx, api)?;
