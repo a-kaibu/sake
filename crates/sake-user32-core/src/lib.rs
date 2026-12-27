@@ -38,6 +38,7 @@ pub mod placing;
 pub mod pointer;
 pub mod popup;
 pub mod printf;
+pub mod rawwords;
 pub mod progress;
 pub mod fronting;
 pub mod rects;

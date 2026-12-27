@@ -26,9 +26,16 @@ proptest! {
 
     #[test]
     fn the_answer_packs_both_differences(x in any::<i32>(), y in any::<i32>(), count in any::<u32>()) {
-        let got = moved_answer(Point { x, y });
+        let got = point_word(Point { x, y });
         prop_assert_eq!(got & 0xFFFF, x.cast_unsigned() & 0xFFFF);
         prop_assert_eq!(got >> 16, y.cast_unsigned() & 0xFFFF);
         prop_assert_eq!(u64::from(points_bytes(count)), (u64::from(count) * 8).min(u64::from(u32::MAX)));
+    }
+
+    #[test]
+    fn wide_differences_are_exact(a in any::<i32>(), b in any::<i32>()) {
+        let got = wide_difference(Point { x: a, y: b }, Point { x: b, y: a });
+        prop_assert_eq!(i128::from(got.x), i128::from(a).saturating_sub(i128::from(b)));
+        prop_assert_eq!(i128::from(got.y), i128::from(b).saturating_sub(i128::from(a)));
     }
 }

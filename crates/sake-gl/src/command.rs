@@ -13,6 +13,7 @@ use crate::fog::FogScalar;
 use crate::format::STENCIL_BITS;
 use crate::light::{Glow, LightScalar, MaterialValue, Shininess, Tracked};
 use crate::matrix::{Matrix, Planes};
+use crate::blending::{Equation, Weights};
 use crate::names::{Compare, DestFactor, Face, HintMode, HintTarget, LogicOp, MatrixMode, PolygonMode, Primitive, Shade, Side, SourceFactor, StencilOp, Winding, gl_enum};
 use crate::number::narrow;
 use crate::pixel::{Amount, StoreValue, TransferValue};
@@ -177,6 +178,15 @@ pub enum Command {
     /// glBlendFunc。
     #[save(27)]
     BlendFunc(#[save(1)] u32, #[save(2)] u32),
+    /// glBlendEquation と glBlendEquationSeparate (色とアルファ)。
+    #[save(63)]
+    BlendEquation(#[save(1)] u32, #[save(2)] u32),
+    /// glBlendFuncSeparate (色の描く側と面の側、アルファの描く側と面の側)。
+    #[save(64)]
+    BlendFuncSeparate(#[save(1)] [u32; 4]),
+    /// glBlendColor。
+    #[save(65)]
+    BlendColor(#[save(1)] [f32; 4]),
     /// glLogicOp。
     #[save(28)]
     LogicOp(#[save(1)] u32),
@@ -458,7 +468,17 @@ impl Context {
             Command::PointSize(size) => groups.point_size = thick(size)?,
             Command::ShadeModel(shade) => groups.shade = known(Shade::new(shade))?,
             Command::AlphaFunc(compare, reference) => groups.color.alpha = (known(Compare::new(compare))?, unit(reference)),
-            Command::BlendFunc(source, dest) => groups.color.blend = (known(SourceFactor::new(source))?, known(DestFactor::new(dest))?),
+            Command::BlendFunc(source, dest) => {
+                groups.color.blend = (known(SourceFactor::new(source))?, known(DestFactor::new(dest))?);
+                groups.color.modern.weights = None;
+            }
+            Command::BlendFuncSeparate(words) => groups.color.modern.weights = Some(known(Weights::new(words))?),
+            Command::BlendEquation(color, alpha) => {
+                let (color, alpha) = (known(Equation::new(color))?, known(Equation::new(alpha))?);
+                groups.color.modern.color = color;
+                groups.color.modern.alpha = alpha;
+            }
+            Command::BlendColor(tint) => groups.color.modern.tint = tint.map(unit),
             Command::LogicOp(logic) => groups.color.logic = known(LogicOp::new(logic))?,
             Command::ColorMask(mask) => groups.color.mask = mask,
             Command::IndexMask(mask) => groups.color.index_mask = mask & self.format.index_mask(),

@@ -625,6 +625,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipcm"
+about = "GDI+ の色の行列の丸め"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipia"
+about = "GDI+ の ImageAttributes の色の行列"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipdl"
 about = "GDI+ の伸び縮みの始まりの位置と補間の指定"
 golden = true
@@ -10048,6 +10060,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dnsextract"
+about = "dnsapi: 電文からレコードを作る関数と返す関数のゲスト (`guest/dnsextract.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dnsmore"
 about = "dnsapi: 長い名前と ASCII でない字の確かめ方のゲスト (`guest/dnsmore.c`)。"
 golden = true
@@ -10790,6 +10808,11 @@ golden = true
 [[guest]]
 name = "imageextra"
 about = "画像の並びの描き方のうち、帯の変わり方・混ぜる画素の起点・clip・色の深さを問うゲスト (`guest/imageextra.c`)。"
+golden = true
+
+[[guest]]
+name = "imagemasked"
+about = "ImageList_AddMasked の帯と元のビットマップの画素のゲスト (`guest/imagemasked.c`、7-Zip の 7zFM)。"
 golden = true
 
 [[guest]]
@@ -12914,3 +12937,16 @@ name = "gl2buffer"
 about = "OpenGL 2.x のバッファ オブジェクトを確かめるゲスト (`guest/gl2buffer.c`)。"
 golden = true
 compat = true
+
+[[guest]]
+name = "gl2blend"
+about = "OpenGL 2.x の混ぜ方の追加を確かめるゲスト (`guest/gl2blend.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "listfont"
+about = "隠れた SysListView32 の行の高さ、文字の矩形と点の当たりをフォントごとに問うゲスト (`guest/listfont.c`)。"
+golden = true
+behaviors = "none"
+exit = 42

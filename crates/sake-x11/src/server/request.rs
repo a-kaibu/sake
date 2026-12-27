@@ -15,7 +15,7 @@ use super::{COLORMAP, Client, Code, Fail, ROOT, Server, Unsupported, VISUAL};
 use crate::atom::Atom;
 use crate::font::{self, Face};
 use crate::region::Region;
-use crate::wire::{Fields, pad};
+use crate::wire::{Fields, Writer, pad};
 
 /// 要求の始めの欄。
 #[derive(Clone, Copy, Debug)]
@@ -26,7 +26,7 @@ pub(super) struct Head {
 }
 
 /// 旗 `mask` の立っている順の番号と値。値は旗ごとに 4 バイト。
-fn values(fields: &mut Fields<'_>, mask: u32, known: u32) -> Result<Vec<(u32, u32)>, Fail> {
+pub(super) fn values(fields: &mut Fields<'_>, mask: u32, known: u32) -> Result<Vec<(u32, u32)>, Fail> {
     // Xorg は、値の数を旗の数と比べてから、知らない旗を調べる。
     if fields.remaining() != sake_num::host_len(mask.count_ones()).saturating_mul(4) {
         return Err(Fail::Error(Code::Length, 0));
@@ -167,6 +167,7 @@ impl Server {
             8 => self.map_window(fields),
             9 => self.map_subwindows(fields),
             10 => self.unmap_window(fields),
+            12 => self.configure_window(fields),
             14 => self.get_geometry(client, fields),
             15 => self.query_tree(client, fields),
             16 => self.intern_atom(client, head.data, fields),
@@ -235,7 +236,7 @@ impl Server {
             }
             127 => Ok(()),
             // 中核の要求の番号は 1 から 119 と 127。
-            5..=7 | 11..=13 | 21 | 24..=35 | 39 | 41..=42 | 44 | 48 | 50..=52 | 57..=58 | 63..=69 | 71 | 75 | 77..=92 | 96..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
+            5..=7 | 11 | 13 | 21 | 24..=35 | 39 | 41..=42 | 44 | 48 | 50..=52 | 57..=58 | 63..=69 | 71 | 75 | 77..=92 | 96..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
             0 | 120..=126 | 128..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
         }
     }
@@ -333,13 +334,18 @@ impl Server {
     }
 
     /// `window` の構造の出来事を、自分の `StructureNotify` と親の `SubstructureNotify` に送る。`body` は window の後ろの欄。
-    fn structure(&mut self, window: WindowId, code: u8, tail: &[u8]) {
+    pub(super) fn structure(&mut self, window: WindowId, code: u8, tail: &[u8]) {
+        self.announce(window, code, |out| out.raw(tail));
+    }
+
+    /// [`Server::structure`] と同じ宛先に、window の後ろの欄を `body` で書いて送る。
+    pub(super) fn announce(&mut self, window: WindowId, code: u8, body: impl Fn(Writer) -> Writer) {
         let parent = self.windows.get(window).and_then(|window| window.parent);
         let own = self.listeners(window, mask::STRUCTURE).into_iter().map(|client| (client, window));
         let above = parent.into_iter().flat_map(|parent| self.listeners(parent, mask::SUBSTRUCTURE).into_iter().map(move |client| (client, parent)));
         let listeners: Vec<(Client, WindowId)> = own.chain(above).collect();
         for (client, event) in listeners {
-            self.event(client, code, 0, |out| out.u32(event.0).u32(window.0).raw(tail));
+            self.event(client, code, 0, |out| body(out.u32(event.0).u32(window.0)));
         }
     }
 

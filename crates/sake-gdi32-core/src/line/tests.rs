@@ -1,6 +1,6 @@
 //! 28.4 の化粧線の性質。画素の式を写さず、整数の端点の線の数え方、平行移動、線の上の点を細かく刻んだ数え方と比べる。
 
-use super::{Segment, spots};
+use super::{Segment, cosmetic, path, spots};
 use proptest::prelude::*;
 
 /// 28.4 の座標 (画素の中の端数と境を含む)。
@@ -69,5 +69,20 @@ proptest! {
         }
         let along = |&(x, y): &(i64, i64)| x.saturating_mul(to.0.saturating_sub(from.0)).saturating_add(y.saturating_mul(to.1.saturating_sub(from.1)));
         prop_assert!(lit.windows(2).all(|pair| along(&pair[0]) <= along(&pair[1]) && pair[0] != pair[1]));
+    }
+
+    /// 整数の端点の線は、画素の中心を結ぶ 28.4 の線と同じ画素で、折れ線は線の並びをつないだもの。
+    #[test]
+    fn integer_lines_match_the_fixed_point_ones(from in (-20i64..20, -20i64..20), to in (-20i64..20, -20i64..20), next in (-20i64..20, -20i64..20)) {
+        let at = |(x, y): (i64, i64)| (x.saturating_mul(16), y.saturating_mul(16));
+        let drawn = cosmetic(Segment { from, to }).unwrap();
+        let steps = from.0.abs_diff(to.0).max(from.1.abs_diff(to.1));
+        prop_assert_eq!(u64::try_from(drawn.len()).unwrap(), steps);
+        prop_assert_eq!(&drawn, &spots(Segment { from: at(from), to: at(to) }).unwrap());
+        let joined = path(&[at(from), at(to), at(next)]).unwrap();
+        let mut expected = drawn;
+        expected.extend(cosmetic(Segment { from: to, to: next }).unwrap());
+        prop_assert_eq!(joined, expected);
+        prop_assert_eq!(path(&[at(from)]), Some(Vec::new()));
     }
 }

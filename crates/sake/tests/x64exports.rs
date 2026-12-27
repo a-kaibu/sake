@@ -43,7 +43,8 @@ fn every_function_an_x64_program_calls_directly_is_exported_by_the_x64_dlls() {
     let dlls = listed().unwrap();
     for &dll in Dll::ALL {
         for api in sake_windows::SHELF.apis(dll).into_iter().filter(|api| api.widths != Widths::Narrow) {
-            assert!(nameless(dll, api.name) || dlls.get(dll.name()).is_some_and(|names| names.contains(api.name)), "x64 の {}.dll は {} を export しない", dll.name(), api.name);
+            // sake の DLL は Windows に無い (測った export の名前も無い)。
+            assert!(dll == Dll::Sake || nameless(dll, api.name) || dlls.get(dll.name()).is_some_and(|names| names.contains(api.name)), "x64 の {}.dll は {} を export しない", dll.name(), api.name);
         }
     }
 }

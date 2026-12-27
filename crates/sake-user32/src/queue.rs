@@ -29,7 +29,7 @@ impl Last {
     ///
     /// # 契約
     /// - 後: 時刻と追加の語はそのまま、位置は下位の語が横で上位の語が縦 @kani(user_message_extra)
-    pub fn taken(time: TickCount, pt: Point, extra: u32) -> Last {
+    pub const fn taken(time: TickCount, pt: Point, extra: u32) -> Last {
         Last { time: time.get(), pos: input::point_lparam(pt), extra }
     }
 

@@ -377,6 +377,8 @@ mod compared {
                         12 => (&[4], 18),
                         13 => (&[4], 21),
                         16 => (&[4, 8], 23),
+                        22 => (&[4, 8, 12], 27),
+                        24 => (&[4, 8], 16),
                         17 => (&[4, 8], 12),
                         18 | 19 => (&[4, 8], 13),
                         28 => (&[4], 17),
@@ -391,7 +393,7 @@ mod compared {
                         packet[4..8].fill(0);
                     }
                     // 出来事の 2 バイト目を使わないもの。
-                    if [12, 13, 14, 16, 17, 18, 19, 28, 29].contains(&packet[0]) {
+                    if [12, 13, 14, 16, 17, 18, 19, 22, 24, 28, 29].contains(&packet[0]) {
                         packet[1] = 0;
                     }
                     if packet[0] == 1 && self.fonts.contains(&self.order.u16(&packet[2..4])) {
@@ -1096,6 +1098,81 @@ mod compared {
         compare(Order::Big, pictures);
     }
 
+    /// 旗と値を指定して形を変える。
+    fn configure(talk: &mut Talk<'_>, number: u32, chosen: u16, values: &[u32]) {
+        let request = talk.request(12, 0).u32(talk.id(number)).u16(chosen).u16(0);
+        let request = values.iter().fold(request, |request, &value| request.u32(value));
+        talk.send(request);
+    }
+
+    /// 重なる兄弟と gravity の違う子を持つウィンドウを、動かし、広げ、積み直す。
+    fn configured(talk: &mut Talk<'_>) {
+        let watch = EXPOSURE | STRUCTURE | SUBSTRUCTURE;
+        create(talk, (1, 0, 50, 50, 200, 150, 2, watch));
+        create(talk, (2, 1, 10, 10, 80, 60, 1, watch));
+        create(talk, (3, 1, 50, 40, 80, 60, 0, watch));
+        create(talk, (4, 1, 150, 100, 30, 30, 0, watch));
+        create(talk, (5, 0, 300, 50, 100, 100, 0, watch));
+        // win-gravity: 2 は SouthEast、3 は Static、4 は Unmap。
+        for (number, gravity) in [(2, 9), (3, 10), (4, 0)] {
+            let request = talk.request(2, 0).u32(talk.id(number)).u32(0x20).u32(gravity);
+            talk.send(request);
+        }
+        for number in [1, 2, 3, 4, 5] {
+            on(talk, 8, number);
+        }
+        talk.sync();
+        let minus = u32::from(u16::MAX);
+        // 動かす、同じ値、広げる、縮める、縁。
+        configure(talk, 1, 0x3, &[80, 70]);
+        configure(talk, 1, 0x3, &[80, 70]);
+        configure(talk, 1, 0xC, &[260, 190]);
+        configure(talk, 1, 0xC, &[170, 120]);
+        configure(talk, 1, 0x10, &[5]);
+        configure(talk, 1, 0x1F, &[minus, minus, 220, 160, 1]);
+        talk.sync();
+        // 積み方: 上、下、兄弟の上と下、TopIf・BottomIf・Opposite。
+        let [second, third] = [2, 3].map(|number| talk.id(number));
+        for (number, chosen, values) in [
+            (2, 0x40, vec![0]),
+            (2, 0x40, vec![0]),
+            (2, 0x40, vec![1]),
+            (2, 0x60, vec![third, 0]),
+            (2, 0x60, vec![third, 1]),
+            (2, 0x40, vec![2]),
+            (2, 0x40, vec![3]),
+            (2, 0x40, vec![4]),
+            (2, 0x40, vec![4]),
+            (3, 0x60, vec![second, 2]),
+            (3, 0x60, vec![second, 3]),
+            (3, 0x60, vec![second, 4]),
+        ] {
+            configure(talk, number, chosen, &values);
+        }
+        talk.sync();
+        // bit-gravity を SouthEast・Center・Static にして大きさを変える。
+        for gravity in [9, 5, 10, 1] {
+            let request = talk.request(2, 0).u32(talk.id(5)).u32(0x10).u32(gravity);
+            talk.send(request);
+            configure(talk, 5, 0xF, &[310, 60, 140, 130]);
+            configure(talk, 5, 0xF, &[300, 50, 100, 100]);
+        }
+        // 誤り: 兄弟だけ、知らない積み方、大きさ 0、子でない兄弟、無い窓。
+        let fifth = talk.id(5);
+        configure(talk, 2, 0x20, &[third]);
+        configure(talk, 2, 0x40, &[5]);
+        configure(talk, 2, 0x4, &[0]);
+        configure(talk, 2, 0x60, &[fifth, 0]);
+        configure(talk, 9, 0x1, &[0]);
+        configure(talk, 2, 0x80, &[0]);
+    }
+
+    #[test]
+    fn configured_windows_match_xvfb() {
+        compare(Order::Little, configured);
+        compare(Order::Big, configured);
+    }
+
     #[test]
     fn window_attributes_match_xvfb() {
         compare(Order::Little, window_attributes);
@@ -1130,12 +1207,30 @@ mod compared {
             self.0.checked_rem(limit).unwrap()
         }
 
+        /// `least` から `least + spread - 1` の長さ。
+        fn length(&mut self, least: u32, spread: u32) -> u16 {
+            u16::try_from(self.below(spread).wrapping_add(least)).unwrap()
+        }
+
         fn near(&mut self, limit: u32) -> i16 {
             i16::try_from(self.below(limit)).unwrap().wrapping_sub(10)
         }
     }
 
     /// 重なり合うウィンドウを作り、順不同に見せたり隠したり捨てたりする。
+    /// 乱数で作るウィンドウの位置の幅、大きさの最小と幅。
+    struct Spread {
+        at: (u32, u32),
+        least: u32,
+        size: (u32, u32),
+    }
+
+    fn scatter(talk: &mut Talk<'_>, dice: &mut Dice, (number, parent): (u32, u32), spread: Spread) {
+        let border = u16::try_from(dice.below(3)).unwrap();
+        let (width, height) = (dice.length(spread.least, spread.size.0), dice.length(spread.least, spread.size.1));
+        create(talk, (number, parent, dice.near(spread.at.0), dice.near(spread.at.1), width, height, border, EXPOSURE | STRUCTURE));
+    }
+
     fn shuffle(talk: &mut Talk<'_>, seed: u32) {
         let mut dice = Dice(seed);
         let mut alive: Vec<u32> = Vec::new();
@@ -1146,10 +1241,7 @@ mod compared {
             match (chosen, picked) {
                 (0..=2, _) | (_, None) => {
                     let parent = if dice.below(2) == 0 { 0 } else { picked.unwrap_or(0) };
-                    let border = u16::try_from(dice.below(3)).unwrap();
-                    let width = u16::try_from(dice.below(80).wrapping_add(1)).unwrap();
-                    let height = u16::try_from(dice.below(60).wrapping_add(1)).unwrap();
-                    create(talk, (next, parent, dice.near(100), dice.near(80), width, height, border, EXPOSURE | STRUCTURE));
+                    scatter(talk, &mut dice, (next, parent), Spread { at: (100, 80), least: 1, size: (80, 60) });
                     alive.push(next);
                     next = next.wrapping_add(1);
                 }
@@ -1161,6 +1253,52 @@ mod compared {
                     alive.retain(|alive| *alive != number);
                 }
             }
+        }
+    }
+
+    /// gravity の違うウィンドウを、親子と兄弟で重ねて開く。
+    fn plant(talk: &mut Talk<'_>, dice: &mut Dice, count: u32) {
+        for number in 1..=count {
+            let parent = if number <= 2 { 0 } else { dice.below(number.wrapping_sub(1)).wrapping_add(1) };
+            scatter(talk, dice, (number, parent), Spread { at: (60, 50), least: 10, size: (90, 70) });
+            // bit-gravity と win-gravity。
+            let request = talk.request(2, 0).u32(talk.id(number)).u32(0x30).u32(dice.below(11)).u32(dice.below(11));
+            talk.send(request);
+            on(talk, 8, number);
+        }
+    }
+
+    /// 重なる木に、位置・大きさ・縁・積み順の配置換えと開け閉めを続けて送る。
+    fn rearrange(talk: &mut Talk<'_>, seed: u32) {
+        let mut dice = Dice(seed);
+        let count = 7_u32;
+        plant(talk, &mut dice, count);
+        talk.sync();
+        for _ in 0..40 {
+            let number = dice.below(count).wrapping_add(1);
+            let small = dice.below(120).wrapping_add(1);
+            let place = dice.below(80);
+            match dice.below(9) {
+                0 => configure(talk, number, 0x3, &[place, small]),
+                1 | 2 => configure(talk, number, 0xC, &[small, place.wrapping_add(1)]),
+                3 => configure(talk, number, 0xF, &[place, small, small, place.wrapping_add(1)]),
+                4 => configure(talk, number, 0x10, &[dice.below(6)]),
+                5 => configure(talk, number, 0x40, &[dice.below(5)]),
+                6 => {
+                    let sibling = talk.id(dice.below(count).wrapping_add(1));
+                    configure(talk, number, 0x60, &[sibling, dice.below(5)]);
+                }
+                7 => on(talk, 10, number),
+                _ => on(talk, 8, number),
+            }
+        }
+    }
+
+    #[test]
+    fn rearranged_windows_match_xvfb() {
+        for seed in 1..=250_u32 {
+            let order = if seed % 2 == 0 { Order::Big } else { Order::Little };
+            compare(order, |talk| rearrange(talk, seed.wrapping_mul(2_654_435)));
         }
     }
 

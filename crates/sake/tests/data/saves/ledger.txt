@@ -4049,6 +4049,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 { 1 u32, },
   9 { 1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`, 2 u32, 3 u32, 4 bool, },
   10 { 1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`, 2 array 3 packed u32, },
+  11 { 1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`, 2 u32, 3 u32, },
 >;
 `sake_dxgi::d3d11::command::Deferred` = {
   1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`,
@@ -4372,15 +4373,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 array 160 packed u16,
   2 u32,
 };
-`sake_gdi32::text::raster::Letter` = {
-  1 u16,
-  2 list { 1 i64, 2 i64, },
-};
 `sake_gdi32::text::raster::Raster` = {
   1 packed u8,
   2 array 11 packed i64,
   3 array 9 packed u8,
-  4 list `sake_gdi32::text::raster::Letter`,
+  4 list `sake_gdi32_core::fnt::Letter`,
 };
 `sake_gdi32::text::smooth::ChosenFont` = {
   1 u32,
@@ -4464,6 +4461,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 bool,
 };
+`sake_gdi32_core::fnt::Letter` = {
+  1 u16,
+  2 list { 1 i64, 2 i64, },
+};
 `sake_gdi32_core::metafile::Device` = {
   1 `sake_geom::Size<i32>`,
   2 `sake_geom::Size<i32>`,
@@ -4520,6 +4521,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 `sake_gdiplus::objects::Objects`,
   9 { 1? `sake_gdiplus::text::Hint`, },
   10? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_gdiplus::image::file::Asked`, },
+};
+`sake_gdiplus::attributes::Adjust` = {
+  1 array 25 list u32,
+  2 array 25 list u32,
+  3 u32,
+};
+`sake_gdiplus::attributes::Attributes` = {
+  1 { 1? `sake_gdiplus::attributes::Adjust`, },
+  2 { 1? `sake_gdiplus::attributes::Adjust`, },
+  3 bool,
 };
 `sake_gdiplus::brush::Brush` = <
   1 { 1 u32, },
@@ -4655,6 +4666,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   15 list { 1 `sake_gdiplus_rules::format::Generic`, 2 u32, },
   16 u32,
   17? u32,
+  18? list { 1 u32, 2 `sake_gdiplus::attributes::Attributes`, },
 };
 `sake_gdiplus::pen::Pen` = {
   1 u32,
@@ -4904,6 +4916,18 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 bool,
   6? u32,
 };
+`sake_gl::blending::Modern` = {
+  1 { 1? `sake_gl::blending::Weights`, },
+  2 u32,
+  3 u32,
+  4 array 4 list f32,
+};
+`sake_gl::blending::Weights` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+};
 `sake_gl::buffer::Access` = <
   1 {},
   2 {},
@@ -4985,6 +5009,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   60 { 1 u32, 2 u32, 3 `sake_gl::command::Given`, },
   61 { 1 u32, },
   62 {},
+  63 { 1 u32, 2 u32, },
+  64 { 1 array 4 packed u32, },
+  65 { 1 array 4 list f32, },
 >;
 `sake_gl::command::Given` = <
   1 { 1 f32, },
@@ -5326,6 +5353,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 u32,
   7 array 4 list f32,
   8 f32,
+  9? `sake_gl::blending::Modern`,
 };
 `sake_gl::state::Current` = {
   1 array 4 list f32,
@@ -8718,6 +8746,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7? { 1? u32, },
   8? { 1? u32, },
   9? `sake_user32_core::listview::keys::Swallow`,
+  10? u32,
+  11? u32,
 };
 `sake_user32::inherited::listview::Note` = <
   1 { 1 `sake_user32_core::listview::Change`, },
