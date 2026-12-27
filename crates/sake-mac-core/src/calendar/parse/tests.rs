@@ -36,8 +36,9 @@ proptest! {
         let mut text = format(b"%Y-%m-%d %H:%M:%S ", Zoned { tm, zone: b"" });
         text.extend_from_slice(format!("{}{hours:02}{minutes:02}", if west { '-' } else { '+' }).as_bytes());
         let parsed = parse(Request { text: &text, pattern: b"%Y-%m-%d %H:%M:%S %z" }, Tm::default());
-        let east = (hours * 3600 + minutes * 60) * if west { -1 } else { 1 };
-        prop_assert_eq!(parsed.tm, broken_down(time - east).unwrap());
+        let ahead = hours.wrapping_mul(3600).wrapping_add(minutes.wrapping_mul(60));
+        let east = if west { ahead.wrapping_neg() } else { ahead };
+        prop_assert_eq!(parsed.tm, broken_down(time.wrapping_sub(east)).unwrap());
         prop_assert!(parsed.universal);
     }
 }

@@ -7,7 +7,7 @@ use super::Reading;
 const WEEK: i32 = 7;
 
 /// その年の 1 月 1 日の日 (1970 年 1 月 1 日から)。
-fn new_year(year: i64) -> i64 {
+const fn new_year(year: i64) -> i64 {
     days_before(year, 1)
 }
 
