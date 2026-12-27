@@ -1032,6 +1032,8 @@ static void threads(void) {
     set(&stage, 2);
     wait_thread();
     line("joined", thread_word);
+    // 番地が 0 になるのは、スレッドが表から無くなるより前。
+    while (call3(CALL_TGKILL, pid, (word)tid, 0) == 0) sleep_for(1);
     threads_line("after");
     line("gone", (word)call3(CALL_TGKILL, pid, (word)tid, 0));
 }
@@ -1084,11 +1086,18 @@ static int outlives_leader(void) {
     while ((number = leader_word)) futex(&leader_word, WAIT, number, 0, 0);
     static char status[256];
     if (!readable()) return 5;
-    sword fd = call3(CALL_OPEN, (word) "/proc/self/stat", 0, 0);
-    sword read_ = call3(CALL_READ, (word)fd, (word)status, sizeof status - 1);
-    for (sword at = 0; at + 2 < read_; at++) {
-        if (status[at] == ')') line("leader state", (word)status[at + 2]);
+    // 覚えた番地が 0 になるのは、長がゾンビになるより前なので、様子が変わるまで読み直す。
+    char found = 0;
+    while (found != 'Z') {
+        sword fd = call3(CALL_OPEN, (word) "/proc/self/stat", 0, 0);
+        sword read_ = call3(CALL_READ, (word)fd, (word)status, sizeof status - 1);
+        call3(CALL_CLOSE, (word)fd, 0, 0);
+        for (sword at = 0; at + 2 < read_; at++) {
+            if (status[at] == ')') found = status[at + 2];
+        }
+        sleep_for(1);
     }
+    line("leader state", (word)found);
     threads_line("left");
     return 5;
 }
