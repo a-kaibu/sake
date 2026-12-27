@@ -72,6 +72,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                     if self.ring(messaging, cpu)? {
                         return Ok(());
                     }
+                    self.validate_menus(messaging)?;
                     let state = app(messaging)?;
                     if state.interactive {
                         return Err(Stop::Wait);

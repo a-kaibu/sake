@@ -21,6 +21,7 @@ mod alert;
 mod combo;
 mod decor;
 mod flags;
+mod menu;
 mod tabs;
 mod dispatch;
 mod range;
@@ -148,6 +149,13 @@ impl App {
         Ok(())
     }
 
+    /// 開いたメニューの `index` 番目の項目を押す。
+    pub(super) fn choose_menu(&mut self, index: u32) -> Result<(), Refused> {
+        let pressed = self.screen.choose_menu(index)?;
+        self.queue(pressed);
+        Ok(())
+    }
+
     /// 操作の結果の動作を溜める。
     fn queue(&mut self, pressed: Pressed) {
         match pressed {
@@ -199,6 +207,8 @@ impl App {
         self.colors.remove(&at);
         self.alerts.remove(&at);
         self.screen.tab_items.remove(&at);
+        self.screen.menus.menus.remove(&at);
+        self.screen.menus.items.remove(&at);
         Ok(())
     }
 }
