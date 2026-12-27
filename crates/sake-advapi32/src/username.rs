@@ -7,7 +7,7 @@ mod proofs;
 
 use sake_save::Save;
 use sake::end::End;
-use sake::guest::{Ptr, Va};
+use sake::guest::Ptr;
 use sake::win::{Core, Reply, Windows};
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::Advapi32;
@@ -65,30 +65,37 @@ pub(super) const fn fits(room: u32) -> bool {
     room >= NAME_SIZE
 }
 
-/// 入れ物と大きさの番地。
-///
-/// # 契約
-/// - 拒む: 低い 4 GiB の外の番地は `Unsupported`
-fn near(buffer: Ptr, size: Ptr) -> Result<(Va, Va), End> {
-    buffer.near().zip(size.near()).ok_or_else(|| unsupported("GetUserName", Advapi32Case::UnreadableArgs))
+/// 名前を書く文字の幅。
+#[derive(Clone, Copy)]
+enum Text {
+    Ansi,
+    Wide,
 }
 
+/// 大きさを読み、名前を入れ物へ、長さを大きさの番地へ書く。
+///
 /// # 契約
-/// - 拒む: 大きさを読み書きできないか、収まる入れ物へ書けなければ access violation
-/// - 後: 収まれば名前と終わりの 0 を書き、大きさへ書いた長さを書いて TRUE、最後のエラーは変えない。収まらなければ入れ物に触れず、大きさへ要る長さの倍 ([`SHORT_SIZE`]) を書いて ERROR_INSUFFICIENT_BUFFER で FALSE @test(sake::guests username::the_default_host_matches_windows)
+/// - 拒む: 低い 4 GiB の外の番地は `Unsupported`、大きさを読み書きできないか、書く入れ物へ書けなければ access violation
+/// - 後: A は収まれば名前と 0 を書いて長さ、収まらなければ入れ物に触れず要る長さの倍 ([`SHORT_SIZE`])。W は入る分の初めの文字を書いて、いつも終わりの 0 を含めた長さ。収まれば TRUE (最後のエラーは変えない)、収まらなければ ERROR_INSUFFICIENT_BUFFER で FALSE @test(sake::guests username::the_default_host_matches_windows) @test(sake::guests accounts::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 名前を書いた後で大きさを書けない
-#[flux_rs::spec(fn(&mut Ctx<Account>, (Ptr, Ptr)) -> Result<Reply, End>)]
-fn get_user_name_a(ctx: &mut Ctx<'_, '_, Account>, (buffer, size): (Ptr, Ptr)) -> Result<Reply, End> {
-    let (buffer, size) = near(buffer, size)?;
+#[flux_rs::spec(fn(&mut Ctx<Account>, Ptr, Ptr, Text) -> Result<Reply, End>)]
+fn get_user_name(ctx: &mut Ctx<'_, '_, Account>, buffer: Ptr, size: Ptr, text: Text) -> Result<Reply, End> {
+    let (buffer, size) = buffer.near().zip(size.near()).ok_or_else(|| unsupported("GetUserName", Advapi32Case::UnreadableArgs))?;
     let room = match ctx.read_or_raise::<u32>(size)? {
         Ok(room) => room,
         Err(reply) => return Ok(reply),
     };
     let fits = fits(room);
-    if fits && let Err(reply) = ctx.write_or_raise(buffer, &USER_NAME)? {
+    let (written, told) = match text {
+        Text::Ansi if fits => (USER_NAME.to_vec(), NAME_SIZE),
+        Text::Ansi => (Vec::new(), SHORT_SIZE),
+        Text::Wide => (sake_advapi32_core::account::user_name_wide(room), NAME_SIZE),
+    };
+    if !written.is_empty()
+        && let Err(reply) = ctx.write_or_raise(buffer, &written)?
+    {
         return Ok(reply);
     }
-    let told = if fits { NAME_SIZE } else { SHORT_SIZE };
     if let Err(reply) = ctx.write_or_raise(size, &told.to_le_bytes())? {
         return Ok(reply);
     }
@@ -98,27 +105,14 @@ fn get_user_name_a(ctx: &mut Ctx<'_, '_, Account>, (buffer, size): (Ptr, Ptr)) -
     Ok(Reply::Return(TRUE))
 }
 
-/// # 契約
-/// - 拒む: 大きさを読み書きできないか、入れ物へ書けなければ access violation
-/// - 後: 大きさへ終わりの 0 を含めた長さを書く。収まれば名前と 0 を書いて TRUE (最後のエラーは変えない)。収まらなければ、入る分の初めの文字を書いて ERROR_INSUFFICIENT_BUFFER で FALSE (大きさ 0 なら書かない) @test(sake::guests accounts::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 名前を書いた後で大きさを書けない
+/// `GetUserNameA(lpBuffer, pcbBuffer)` ([`get_user_name`])。
+#[flux_rs::spec(fn(&mut Ctx<Account>, (Ptr, Ptr)) -> Result<Reply, End>)]
+fn get_user_name_a(ctx: &mut Ctx<'_, '_, Account>, (buffer, size): (Ptr, Ptr)) -> Result<Reply, End> {
+    get_user_name(ctx, buffer, size, Text::Ansi)
+}
+
+/// `GetUserNameW(lpBuffer, pcbBuffer)` ([`get_user_name`])。
 #[flux_rs::spec(fn(&mut Ctx<Account>, (Ptr, Ptr)) -> Result<Reply, End>)]
 fn get_user_name_w(ctx: &mut Ctx<'_, '_, Account>, (buffer, size): (Ptr, Ptr)) -> Result<Reply, End> {
-    let (buffer, size) = near(buffer, size)?;
-    let room = match ctx.read_or_raise::<u32>(size)? {
-        Ok(room) => room,
-        Err(reply) => return Ok(reply),
-    };
-    let fits = fits(room);
-    let written = sake_advapi32_core::account::user_name_wide(room);
-    if let Err(reply) = ctx.write_or_raise(buffer, &written)? {
-        return Ok(reply);
-    }
-    if let Err(reply) = ctx.write_or_raise(size, &NAME_SIZE.to_le_bytes())? {
-        return Ok(reply);
-    }
-    if !fits {
-        return ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE);
-    }
-    Ok(Reply::Return(TRUE))
+    get_user_name(ctx, buffer, size, Text::Wide)
 }
