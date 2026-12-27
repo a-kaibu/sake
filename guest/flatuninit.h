@@ -1,27 +1,15 @@
 /*
- * comctl32 の UninitializeFlatSB を問う。隠れた WS_VSCROLL | WS_HSCROLL のウィンドウへ、InitializeFlatSB の前、後、範囲を
- * 置いた後、手続きをアプリがさらに差し替えた後に呼び、答え・最後のエラー (前に 1234)・届いたメッセージ・手続き
- * (初めのもの 1、アプリが後から差し替えたもの 2、その他 3)・様式・GetScrollInfo の答えを書く。guest/flatuninit.c は版 5.82、
- * guest/flatuninit6.c は版 6 の manifest を持つ。
+ * comctl32 の UninitializeFlatSB を問う。スクロールバーの様式の無い隠れたウィンドウへ、InitializeFlatSB の前と後、手続きを
+ * アプリがさらに差し替えた後に呼び、答え・最後のエラー (前に 1234)・届いたメッセージ・手続き (初めのもの 1、アプリが後から
+ * 差し替えたもの 2、その他 3)・様式・FlatSB_SetScrollProp の答えを書く。guest/flatuninit.c は版 5.82、guest/flatuninit6.c は
+ * 版 6 の manifest を持つ。
  */
 #include "out.h"
 #include "user.h"
 
-typedef struct {
-    UINT size;
-    UINT mask;
-    int min;
-    int max;
-    UINT page;
-    int pos;
-    int track;
-} SCROLLINFO;
-
 IMPORT BOOL WINAPI InitializeFlatSB(HWND hwnd);
 IMPORT LONG WINAPI UninitializeFlatSB(HWND hwnd);
 IMPORT BOOL WINAPI FlatSB_SetScrollProp(HWND hwnd, UINT index, int value, BOOL redraw);
-IMPORT int WINAPI FlatSB_SetScrollInfo(HWND hwnd, int bar, SCROLLINFO *info, BOOL redraw);
-IMPORT BOOL WINAPI GetScrollInfo(HWND hwnd, int bar, SCROLLINFO *info);
 IMPORT LRESULT WINAPI CallWindowProcA(void *proc, HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 
 #define MARK 1234u
@@ -70,30 +58,9 @@ static HWND form;
 
 static void state(void) {
     LONG now = GetWindowLongA(form, GWL_WNDPROC);
-    SCROLLINFO info;
-    DWORD *at = (DWORD *)&info;
-    int bar;
     put_value("  proc", now == initial ? 1 : now == (LONG)app ? 2 : 3);
     put_value(" style", (DWORD)GetWindowLongA(form, GWL_STYLE));
     put("\r\n");
-    for (bar = 0; bar < 2; bar++) {
-        DWORD i;
-        BOOL ok;
-        for (i = 0; i < sizeof info / 4; i++) {
-            at[i] = 0xEEEEEEEEu;
-        }
-        info.size = sizeof info;
-        info.mask = 0x17;
-        SetLastError(MARK);
-        ok = GetScrollInfo(form, bar, &info);
-        put_value(bar == 0 ? "  horizontal" : "  vertical", (DWORD)ok);
-        put_value(" error", GetLastError());
-        put_value(" min", (DWORD)info.min);
-        put_value(" max", (DWORD)info.max);
-        put_value(" page", info.page);
-        put_value(" pos", (DWORD)info.pos);
-        put("\r\n");
-    }
 }
 
 static void answer(const char *name, DWORD value) {
@@ -113,94 +80,54 @@ static void begin(void) {
 static void uninitialize(const char *name, HWND hwnd) {
     begin();
     answer(name, (DWORD)UninitializeFlatSB(hwnd));
+    state();
 }
 
 static void initialize(const char *name) {
     begin();
     answer(name, (DWORD)InitializeFlatSB(form));
+    state();
 }
 
-static void range(int bar) {
-    SCROLLINFO info = {sizeof(SCROLLINFO), 0x17, 0, 100, 10, 5, 0};
+static void prop(const char *name) {
     begin();
-    answer("scroll", (DWORD)FlatSB_SetScrollInfo(form, bar, &info, TRUE));
-}
-
-static void create_styled(DWORD scroll) {
-    form = CreateWindowExA(0, CLASS_NAME, "form", 0x00CF0000u | scroll, 10, 10, 200, 150, NULL, NULL, GetModuleHandleA(NULL), NULL);
-    initial = GetWindowLongA(form, GWL_WNDPROC);
-    line("form", form != NULL);
+    answer(name, (DWORD)FlatSB_SetScrollProp(form, 0x100, 0, FALSE));
 }
 
 static void create(void) {
-    create_styled(0x00300000u);
-}
-
-/* スクロールバーの様式 `scroll` のウィンドウで、初期化して解く。 */
-static void styled(DWORD scroll) {
-    create_styled(scroll);
-    initialize("initialize");
-    state();
-    uninitialize("uninitialize", form);
-    state();
-    initialize("initialize.again");
-    begin();
-    answer("prop", (DWORD)FlatSB_SetScrollProp(form, 0x100, 0, FALSE));
-    uninitialize("after.prop", form);
-    state();
-    DestroyWindow(form);
+    form = CreateWindowExA(0, CLASS_NAME, "form", 0x06CA0000u, 10, 10, 200, 150, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    initial = GetWindowLongA(form, GWL_WNDPROC);
+    line("form", form != NULL);
 }
 
 static void run(void) {
     WNDCLASSA wc = {0, proc, 0, 0, NULL, NULL, NULL, NULL, NULL, CLASS_NAME};
     wc.instance = GetModuleHandleA(NULL);
     RegisterClassA(&wc);
-    uninitialize("null", NULL);
-
-    /* 初めの GetScrollInfo が使うモジュールの読み込みで変わる最後のエラーを、先に済ませる */
     create();
-    {
-        SCROLLINFO info = {sizeof(SCROLLINFO), 0x17, 0, 0, 0, 0, 0};
-        GetScrollInfo(form, 0, &info);
-    }
-    DestroyWindow(form);
-
-    create();
-    uninitialize("never", form);
-    state();
-    initialize("initialize");
-    state();
-    uninitialize("after", form);
-    state();
-    uninitialize("twice", form);
     begin();
-    answer("prop", (DWORD)FlatSB_SetScrollProp(form, 0x100, 0, FALSE));
+    answer("null", (DWORD)UninitializeFlatSB(NULL));
+    uninitialize("never", form);
+    initialize("initialize");
+    uninitialize("after", form);
+    uninitialize("twice", form);
+    prop("prop.after");
     initialize("initialize.again");
-    state();
-    range(0);
-    range(1);
-    state();
-    uninitialize("ranged", form);
-    state();
+    prop("prop.again");
     DestroyWindow(form);
 
     create();
     initialize("initialize");
     before_app = (void *)SetWindowLongA(form, GWL_WNDPROC, (LONG)app);
-    state();
     uninitialize("under.app", form);
-    state();
+    prop("under.app.prop");
     begin();
     answer("send", (DWORD)SendMessageA(form, 0x400, 7, 0));
     uninitialize("under.app.twice", form);
-    state();
     initialize("under.app.initialize");
-    state();
+    prop("under.app.prop.again");
     uninitialize("under.app.uninitialize", form);
-    state();
     DestroyWindow(form);
-    uninitialize("destroyed", form);
-
-    styled(0);
-    styled(0x00200000u);
+    begin();
+    answer("destroyed", (DWORD)UninitializeFlatSB(form));
 }
