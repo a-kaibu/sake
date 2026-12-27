@@ -569,6 +569,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdippt"
+about = "GDI+ の一色でない筆の文章の画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipptm"
+about = "GDI+ の一色でない筆の文章の下線と他の色の並びの画素"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiptf"
 about = "GDI+ の 16・24・48 ビットの絵と SourceCopy の絵への文字の画素"
 golden = true
