@@ -1,0 +1,147 @@
+/*
+ * DC の描画先 (CreateDCRenderTarget と BindDC)。記述の答え、結び付ける前後の状態、DC の元の画素に重ねた描画の画素を書く。
+ */
+#include "d2dtarget.h"
+#include "gdi.h"
+
+#define DC_BIND 57
+#define ACROSS 16
+#define DOWN 8
+
+static HDC memory;
+static DWORD *seen;
+
+static void dib_rows(const char *name) {
+    const DWORD *above = NULL;
+    DWORD x, y;
+    put(name);
+    put("\r\n");
+    for (y = 0; y < DOWN; y++) {
+        const DWORD *row = seen + y * ACROSS;
+        DWORD same = above != NULL;
+        for (x = 0; same && x < ACROSS; x++) {
+            same = row[x] == above[x];
+        }
+        if (same) {
+            put(" =\r\n");
+        } else {
+            words("", row, ACROSS);
+        }
+        above = row;
+    }
+}
+
+/* DC の画素を、場所ごとに違う色と透けで埋め直す。 */
+static void refill(void) {
+    DWORD i;
+    for (i = 0; i < ACROSS * DOWN; i++) {
+        seen[i] = (i % 4) * 0x40000000u | 0x00102030u + i * 0x00010101u;
+    }
+}
+
+static void answers(void) {
+    static const DWORD properties[][7] = {
+        {0, 0, 0, 0, 0, 0, 0}, {0, BGRA, 0, 0, 0, 0, 0}, {0, BGRA, PREMULTIPLIED, 0, 0, 0, 0}, {0, BGRA, 2, 0, 0, 0, 0},
+        {0, BGRA, 3, 0, 0, 0, 0}, {0, 0, PREMULTIPLIED, 0, 0, 0, 0}, {0, 0, 3, 0, 0, 0, 0}, {0, 28, PREMULTIPLIED, 0, 0, 0, 0},
+        {1, BGRA, 3, 0, 0, 2, 0}, {0, BGRA, PREMULTIPLIED, DOTS144, DOTS120, 0, 0}, {0, BGRA, PREMULTIPLIED, MINUS, MINUS, 0, 0},
+        {3, BGRA, PREMULTIPLIED, 0, 0, 0, 0}, {0, BGRA, PREMULTIPLIED, 0, 0, 4, 0}, {0, BGRA, PREMULTIPLIED, 0, 0, 0, 5},
+    };
+    DWORD i;
+    for (i = 0; i < sizeof properties / sizeof properties[0]; i++) {
+        void *made = UNTOUCHED;
+        DWORD hr;
+        words("properties", properties[i], 7);
+        hr = SLOT(CALL2, factory, FACTORY_CREATE_DC_RENDER_TARGET)(factory, (DWORD)properties[i], (DWORD)&made);
+        made_line("target", hr, &made);
+        if (hr == 0) {
+            structure("  format", made, TARGET_GET_PIXEL_FORMAT, 2);
+            structure("  pixels", made, TARGET_GET_PIXEL_SIZE, 2);
+            release_line("  release", made);
+        }
+    }
+}
+
+static void paint(DWORD alpha) {
+    static const DWORD ink[4] = {ONE, HALF, ZERO, HALF};
+    static const DWORD wash[4] = {ZERO, ONE, HALF, HALF};
+    static const DWORD rect[4] = {ONE, ONE, FOUR, FOUR};
+    static const LONG place[4] = {2, 1, 14, 7};
+    static const LONG other[4] = {0, 0, 5, 3};
+    static const LONG empty[4] = {3, 3, 3, 6};
+    static const LONG inverted[4] = {6, 5, 2, 1};
+    static const LONG outside[4] = {10, 4, 40, 30};
+    DWORD properties[7] = {0, BGRA, 0, 0, 0, 0, 0};
+    void *target = NULL, *brush = NULL;
+    properties[2] = alpha;
+    line("alpha", alpha);
+    line("target", SLOT(CALL2, factory, FACTORY_CREATE_DC_RENDER_TARGET)(factory, (DWORD)properties, (DWORD)&target));
+    line("brush", SLOT(CALL3, target, TARGET_CREATE_SOLID_COLOR_BRUSH)(target, (DWORD)ink, 0, (DWORD)&brush));
+    begin(target);
+    SLOT(CALL2, target, TARGET_FILL_RECTANGLE)(target, (DWORD)rect, (DWORD)brush);
+    line("unbound", end(target));
+    line("bind.dc", SLOT(CALL2, target, DC_BIND)(target, 0, (DWORD)place));
+    line("bind.rect", SLOT(CALL2, target, DC_BIND)(target, (DWORD)memory, 0));
+    line("bind.empty", SLOT(CALL2, target, DC_BIND)(target, (DWORD)memory, (DWORD)empty));
+    structure("  pixels", target, TARGET_GET_PIXEL_SIZE, 2);
+    line("bind.inverted", SLOT(CALL2, target, DC_BIND)(target, (DWORD)memory, (DWORD)inverted));
+    structure("  pixels", target, TARGET_GET_PIXEL_SIZE, 2);
+    line("bind", SLOT(CALL2, target, DC_BIND)(target, (DWORD)memory, (DWORD)place));
+    structure("  size", target, TARGET_GET_SIZE, 2);
+    structure("  pixels", target, TARGET_GET_PIXEL_SIZE, 2);
+    refill();
+    begin(target);
+    line("over", end(target));
+    dib_rows("nothing");
+    begin(target);
+    SLOT(CALL2, target, TARGET_FILL_RECTANGLE)(target, (DWORD)rect, (DWORD)brush);
+    line("over", end(target));
+    dib_rows("filled");
+    refill();
+    begin(target);
+    SLOT(CALL2, target, TARGET_FILL_RECTANGLE)(target, (DWORD)rect, (DWORD)brush);
+    line("again", end(target));
+    dib_rows("refilled");
+    refill();
+    begin(target);
+    SLOT(CALL1, target, TARGET_CLEAR)(target, (DWORD)wash);
+    line("clear", end(target));
+    dib_rows("cleared");
+    refill();
+    line("bind.other", SLOT(CALL2, target, DC_BIND)(target, (DWORD)memory, (DWORD)other));
+    begin(target);
+    SLOT(CALL2, target, TARGET_FILL_RECTANGLE)(target, (DWORD)rect, (DWORD)brush);
+    line("over", end(target));
+    dib_rows("moved");
+    refill();
+    line("bind.outside", SLOT(CALL2, target, DC_BIND)(target, (DWORD)memory, (DWORD)outside));
+    begin(target);
+    SLOT(CALL2, target, TARGET_FILL_RECTANGLE)(target, (DWORD)rect, (DWORD)brush);
+    line("over", end(target));
+    dib_rows("clipped");
+    release_line("brush.release", brush);
+    release_line("release", target);
+}
+
+void entry(void) {
+    BITMAPINFO256 info = {0};
+    HBITMAP bitmap;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("d2ddc: start\r\n");
+    line("factory", D2D1CreateFactory(0, d2d_faces[1].iid, NULL, &factory));
+    info.header.size = sizeof(BITMAPINFOHEADER);
+    info.header.width = ACROSS;
+    info.header.height = -DOWN;
+    info.header.planes = 1;
+    info.header.bit_count = 32;
+    memory = CreateCompatibleDC(NULL);
+    bitmap = CreateDIBSection(memory, &info, 0, (LPVOID *)&seen, NULL, 0);
+    line("dib", bitmap != NULL);
+    SelectObject(memory, bitmap);
+    answers();
+    paint(PREMULTIPLIED);
+    paint(3);
+    DeleteDC(memory);
+    DeleteObject(bitmap);
+    target_end("d2ddc");
+    ExitProcess(42);
+}
