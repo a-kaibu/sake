@@ -1,5 +1,6 @@
 //! 32 ビットの空間の中の確保と、その中のページの並びの番地の計算。
 
+use crate::word::Word;
 use super::pages::{PAGE, Pages};
 
 /// 一つの確保 `[base, base + len)`。
@@ -282,6 +283,15 @@ impl Indexed {
     #[must_use]
     pub const fn address(self) -> u32 {
         self.base.wrapping_add(self.index.wrapping_mul(4))
+    }
+
+    /// 語の幅が `word` の表の番地。
+    ///
+    /// # 契約
+    /// - 後: `base + word.size() * index` (2^32 を法とする) @test(tests::words_are_their_width_apart)
+    #[must_use]
+    pub const fn address_in(self, word: Word) -> u32 {
+        self.base.wrapping_add(self.index.wrapping_mul(word.size()))
     }
 }
 
