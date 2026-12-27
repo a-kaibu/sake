@@ -54,11 +54,10 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 34
 
 [component.sake-advapi32-core]
 about = "advapi32 の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-cng-core", "sake-num", "sake-ordered", "sake-save"]
+dependencies = ["flux-rs", "sake-cng-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sha1"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -473,7 +472,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 18
-calculations = 420
+calculations = 392
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -676,7 +675,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 148
+calculations = 81
 
 [component.sake-kernel32-core]
 about = "kernel32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1214,7 +1213,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 416
+calculations = 384
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1387,7 +1386,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 63
+calculations = 38
 
 [component.sake-winmm-core]
 about = "winmm の MCI の純粋な計算。ゲストの状態もホストも持たない"

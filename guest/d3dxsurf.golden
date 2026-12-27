@@ -1,0 +1,395 @@
+d3dxsurf: start
+same
+CreateTexture 0x00000000 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000001 0x00000000
+CreateTexture 0x00000001 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000001 0x00000000
+surf.desc 0x00000010
+surf.desc 0x00000000
+surf.device 0x00000000
+release
+surf.desc 0x00000000
+surf.lock 0x00000000 0x00000000 0x00000810 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000000
+surf.desc 0x00000010
+surf.lock 0x00000010 0x00000000 0x00000800 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000010
+surf.unlock 0x00000010
+surf.release 0x00000010
+surf.unlock 0x00000000
+surf.release 0x00000000
+error=0x0000007e
+==0x00000000
+bits 0x00000000 0b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c6186abd0f51a3f6489aed3f81d42678cb1d6fb20456a8fb4d9fe23486d92b7dc0126
+bits 0x00000010 0b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c6186abd0f51a3f6489aed3f81d42678cb1d6fb20456a8fb4d9fe23486d92b7dc0126
+to 565
+CreateTexture 0x00000000 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000001 0x00000000
+CreateTexture 0x00000001 0x00000004 0x00000004 0x00000001 0x00000000 0x00000017 0x00000001 0x00000000
+surf.desc 0x00000010
+surf.desc 0x00000000
+surf.device 0x00000000
+release
+surf.desc 0x00000000
+surf.lock 0x00000000 0x00000000 0x00000810 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000000
+surf.desc 0x00000010
+surf.lock 0x00000010 0x00000000 0x00000800 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000010
+surf.unlock 0x00000010
+surf.release 0x00000010
+surf.unlock 0x00000000
+surf.release 0x00000000
+error=0x0000007e
+==0x00000000
+bits 0x00000000 0b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c6186abd0f51a3f6489aed3f81d42678cb1d6fb20456a8fb4d9fe23486d92b7dc0126
+bits 0x00000010 825913e6c78258170ba4bd3850cde36195f60783da274cac1f4991d5446ad606
+from 565
+CreateTexture 0x00000000 0x00000004 0x00000004 0x00000001 0x00000000 0x00000017 0x00000001 0x00000000
+CreateTexture 0x00000001 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000001 0x00000000
+surf.desc 0x00000010
+surf.desc 0x00000000
+surf.device 0x00000000
+release
+surf.desc 0x00000000
+surf.lock 0x00000000 0x00000000 0x00000810 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000000
+surf.desc 0x00000010
+surf.lock 0x00000010 0x00000000 0x00000800 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000010
+surf.unlock 0x00000010
+surf.release 0x00000010
+surf.unlock 0x00000000
+surf.release 0x00000000
+error=0x0000007e
+==0x00000000
+bits 0x00000000 0b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c6186
+bits 0x00000010 5a0031ffad497bffff92c5ff4adf08ff9c045affef4da5ff3a9aefff8cc231ffde0884ff2955ceff7b9e10ffcec65aff1910adff6b59f7ffbd823aff08ce84ff
+shrink
+CreateTexture 0x00000000 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000001 0x00000000
+CreateTexture 0x00000001 0x00000002 0x00000002 0x00000001 0x00000000 0x00000015 0x00000001 0x00000000
+surf.desc 0x00000010
+surf.desc 0x00000000
+surf.desc 0x00000000
+surf.lock 0x00000000 0x00000000 0x00000810 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000000
+surf.desc 0x00000010
+surf.lock 0x00000010 0x00000000 0x00000800 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000010
+surf.unlock 0x00000010
+surf.release 0x00000010
+surf.unlock 0x00000000
+surf.release 0x00000000
+error=0x0000007e
+==0x00000000
+bits 0x00000000 0b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c6186abd0f51a3f6489aed3f81d42678cb1d6fb20456a8fb4d9fe23486d92b7dc0126
+bits 0x00000010 7e6b87746c896f8c9683998684a15d7a
+grow point
+CreateTexture 0x00000000 0x00000002 0x00000002 0x00000001 0x00000000 0x00000015 0x00000001 0x00000000
+CreateTexture 0x00000001 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000001 0x00000000
+surf.desc 0x00000010
+surf.desc 0x00000000
+surf.desc 0x00000000
+surf.lock 0x00000000 0x00000000 0x00000810 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000000
+surf.desc 0x00000010
+surf.lock 0x00000010 0x00000000 0x00000800 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000010
+surf.unlock 0x00000010
+surf.release 0x00000010
+surf.unlock 0x00000000
+surf.release 0x00000000
+error=0x0000007e
+==0x00000000
+bits 0x00000000 0b30557a9fc4e90e33587da2c7ec1136
+bits 0x00000010 0b30557a0b30557a9fc4e90e9fc4e90e0b30557a0b30557a9fc4e90e9fc4e90e33587da233587da2c7ec1136c7ec113633587da233587da2c7ec1136c7ec1136
+rects
+CreateTexture 0x00000000 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000001 0x00000000
+CreateTexture 0x00000001 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000001 0x00000000
+surf.desc 0x00000010
+surf.desc 0x00000000
+surf.device 0x00000000
+release
+surf.desc 0x00000000
+surf.lock 0x00000000 0x00000000 0x00000810 0x00000001 0x00000000 0x00000003 0x00000002
+surf.addref 0x00000000
+surf.desc 0x00000010
+surf.lock 0x00000010 0x00000000 0x00000800 0x00000000 0x00000000 0x00000002 0x00000002
+surf.addref 0x00000010
+surf.unlock 0x00000010
+surf.release 0x00000010
+surf.unlock 0x00000000
+surf.release 0x00000000
+error=0x0000007e
+==0x00000000
+bits 0x00000000 0b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c6186abd0f51a3f6489aed3f81d42678cb1d6fb20456a8fb4d9fe23486d92b7dc0126
+bits 0x00000010 9fc4e90e33587da2cdcdcdcdcdcdcdcdef14395e83a8cdf2cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+key
+CreateTexture 0x00000000 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000001 0x00000000
+CreateTexture 0x00000001 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000001 0x00000000
+surf.desc 0x00000010
+surf.desc 0x00000000
+surf.desc 0x00000000
+surf.lock 0x00000000 0x00000000 0x00000810 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000000
+surf.desc 0x00000010
+surf.lock 0x00000010 0x00000000 0x00000800 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000010
+surf.unlock 0x00000010
+surf.release 0x00000010
+surf.unlock 0x00000000
+surf.release 0x00000000
+error=0x0000007e
+==0x00000000
+bits 0x00000000 0b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c6186abd0f51a3f6489aed3f81d42678cb1d6fb20456a8fb4d9fe23486d92b7dc0126
+bits 0x00000010 0b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c6186abd0f51a3f6489aed3f81d42678cb1d6fb20456a8fb4d9fe23486d92b7dc0126
+filter 0
+CreateTexture 0x00000000 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000001 0x00000000
+CreateTexture 0x00000001 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000001 0x00000000
+surf.desc 0x00000010
+surf.desc 0x00000000
+surf.device 0x00000000
+release
+surf.desc 0x00000000
+surf.lock 0x00000000 0x00000000 0x00000810 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000000
+surf.desc 0x00000010
+surf.lock 0x00000010 0x00000000 0x00000800 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000010
+surf.unlock 0x00000010
+surf.release 0x00000010
+surf.unlock 0x00000000
+surf.release 0x00000000
+error=0x0000007e
+==0x8876086c
+bits 0x00000000 0b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c6186abd0f51a3f6489aed3f81d42678cb1d6fb20456a8fb4d9fe23486d92b7dc0126
+bits 0x00000010 cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+to rect outside
+CreateTexture 0x00000000 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000001 0x00000000
+CreateTexture 0x00000001 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000001 0x00000000
+surf.desc 0x00000010
+surf.desc 0x00000000
+surf.desc 0x00000000
+surf.lock 0x00000000 0x00000000 0x00000810 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000000
+surf.desc 0x00000010
+surf.unlock 0x00000000
+surf.release 0x00000000
+error=0x0000007e
+==0x8876086c
+bits 0x00000000 0b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c6186abd0f51a3f6489aed3f81d42678cb1d6fb20456a8fb4d9fe23486d92b7dc0126
+bits 0x00000010 cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+from rect outside
+CreateTexture 0x00000000 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000001 0x00000000
+CreateTexture 0x00000001 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000001 0x00000000
+surf.desc 0x00000010
+surf.desc 0x00000000
+surf.desc 0x00000000
+error=0x00000000
+==0x8876086c
+bits 0x00000000 0b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c6186abd0f51a3f6489aed3f81d42678cb1d6fb20456a8fb4d9fe23486d92b7dc0126
+bits 0x00000010 cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+dxt1 to 8888
+CreateTexture 0x00000000 0x00000004 0x00000004 0x00000001 0x00000000 0x31545844 0x00000001 0x00000000
+CreateTexture 0x00000001 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000001 0x00000000
+surf.desc 0x00000010
+surf.desc 0x00000000
+surf.device 0x00000000
+release
+surf.desc 0x00000000
+surf.lock 0x00000000 0x00000000 0x00000810 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000000
+surf.desc 0x00000010
+surf.lock 0x00000010 0x00000000 0x00000800 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000010
+surf.unlock 0x00000010
+surf.release 0x00000010
+surf.unlock 0x00000000
+surf.release 0x00000000
+error=0x0000007e
+==0x00000000
+bits 0x00000000 0b30557a9fc4e90e
+bits 0x00000010 0000000000000000ad497bff842456ff5a0031ffad497bff5a0031ff00000000ad497bff842456ff842456ff00000000842456ff000000005a0031ff5a0031ff
+8888 to dxt1
+CreateTexture 0x00000000 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000001 0x00000000
+CreateTexture 0x00000001 0x00000004 0x00000004 0x00000001 0x00000000 0x31545844 0x00000001 0x00000000
+surf.desc 0x00000010
+surf.desc 0x00000000
+surf.device 0x00000000
+release
+surf.desc 0x00000000
+surf.lock 0x00000000 0x00000000 0x00000810 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000000
+surf.desc 0x00000010
+surf.lock 0x00000010 0x00000000 0x00000800 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000010
+surf.unlock 0x00000010
+surf.release 0x00000010
+surf.unlock 0x00000000
+surf.release 0x00000000
+error=0x0000007e
+==0x00000000
+bits 0x00000000 0b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c6186abd0f51a3f6489aed3f81d42678cb1d6fb20456a8fb4d9fe23486d92b7dc0126
+bits 0x00000010 ab69b48ecf2ebbc7
+dxt1 to dxt1
+CreateTexture 0x00000000 0x00000004 0x00000004 0x00000001 0x00000000 0x31545844 0x00000001 0x00000000
+CreateTexture 0x00000001 0x00000004 0x00000004 0x00000001 0x00000000 0x31545844 0x00000001 0x00000000
+surf.desc 0x00000010
+surf.desc 0x00000000
+surf.device 0x00000000
+release
+surf.desc 0x00000000
+surf.lock 0x00000000 0x00000000 0x00000810 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000000
+surf.desc 0x00000010
+surf.lock 0x00000010 0x00000000 0x00000800 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000010
+surf.unlock 0x00000010
+surf.release 0x00000010
+surf.unlock 0x00000000
+surf.release 0x00000000
+error=0x0000007e
+==0x00000000
+bits 0x00000000 0b30557a9fc4e90e
+bits 0x00000010 0b30557a9fc4e90e
+null surfaces
+error=0x00000000
+==0x8876086c
+default to default
+CreateTexture 0x00000000 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000000 0x00000000
+CreateTexture 0x00000001 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000000 0x00000000
+surf.desc 0x00000010
+surf.desc 0x00000000
+surf.device 0x00000000
+StretchRect 0x00000000 0x00000010 0x00000000 0x00000000 0x00000000
+release
+error=0x0000007e
+==0x00000000
+bits 0x00000000 cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+bits 0x00000010 cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+default to default shrink
+CreateTexture 0x00000000 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000000 0x00000000
+CreateTexture 0x00000001 0x00000002 0x00000002 0x00000001 0x00000000 0x00000015 0x00000000 0x00000000
+surf.desc 0x00000010
+surf.desc 0x00000000
+surf.desc 0x00000000
+surf.lock 0x00000000 0x00000000 0x00000810 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000000
+surf.desc 0x00000010
+surf.lock 0x00000010 0x00000000 0x00000800 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000010
+surf.unlock 0x00000010
+surf.release 0x00000010
+surf.unlock 0x00000000
+surf.release 0x00000000
+error=0x0000007e
+==0x00000000
+bits 0x00000000 cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+bits 0x00000010 cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+default to default 565
+CreateTexture 0x00000000 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000000 0x00000000
+CreateTexture 0x00000001 0x00000004 0x00000004 0x00000001 0x00000000 0x00000017 0x00000000 0x00000000
+surf.desc 0x00000010
+surf.desc 0x00000000
+surf.device 0x00000000
+StretchRect 0x00000000 0x00000010 0x00000000 0x00000000 0x00000000
+release
+error=0x0000007e
+==0x00000000
+bits 0x00000000 cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+bits 0x00000010 cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+system to default
+CreateTexture 0x00000000 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000002 0x00000000
+CreateTexture 0x00000001 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000000 0x00000000
+surf.desc 0x00000010
+surf.desc 0x00000000
+surf.device 0x00000000
+UpdateSurface 0x00000000 0x00000010 0x00000000 0x00000000
+release
+error=0x0000007e
+==0x00000000
+bits 0x00000000 cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+bits 0x00000010 cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+system to system
+CreateTexture 0x00000000 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000002 0x00000000
+CreateTexture 0x00000001 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000002 0x00000000
+surf.desc 0x00000010
+surf.desc 0x00000000
+surf.device 0x00000000
+release
+surf.desc 0x00000000
+surf.lock 0x00000000 0x00000000 0x00000810 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000000
+surf.desc 0x00000010
+surf.lock 0x00000010 0x00000000 0x00000800 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000010
+surf.unlock 0x00000010
+surf.release 0x00000010
+surf.unlock 0x00000000
+surf.release 0x00000000
+error=0x0000007e
+==0x00000000
+bits 0x00000000 cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+bits 0x00000010 cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+managed to default
+CreateTexture 0x00000000 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000001 0x00000000
+CreateTexture 0x00000001 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000000 0x00000000
+surf.desc 0x00000010
+surf.desc 0x00000000
+surf.device 0x00000000
+release
+surf.desc 0x00000000
+surf.lock 0x00000000 0x00000000 0x00000810 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000000
+surf.desc 0x00000010
+surf.lock 0x00000010 0x00000000 0x00000800 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000010
+surf.unlock 0x00000010
+surf.release 0x00000010
+surf.unlock 0x00000000
+surf.release 0x00000000
+error=0x0000007e
+==0x00000000
+bits 0x00000000 cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+bits 0x00000010 cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+buffer 16
+error=0x00000000
+==0x00000000
+size=0x00000010
+pointer=0x00000001
+release=0x00000000
+buffer 0
+error=0x00000000
+==0x00000000
+size=0x00000000
+pointer=0x00000001
+release=0x00000000
+buffer huge
+error=0x00000008
+==0x8007000e
+out=0x11111111
+buffer null out
+error=0x00000000
+==0x8876086c
+default to system
+CreateTexture 0x00000000 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000000 0x00000000
+CreateTexture 0x00000001 0x00000004 0x00000004 0x00000001 0x00000000 0x00000015 0x00000002 0x00000000
+surf.desc 0x00000010
+surf.desc 0x00000000
+surf.device 0x00000000
+release
+surf.desc 0x00000000
+surf.lock 0x00000000 0x00000000 0x00000810 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000000
+surf.desc 0x00000010
+surf.lock 0x00000010 0x00000000 0x00000800 0xffffffff 0xffffffff 0xffffffff 0xffffffff
+surf.addref 0x00000010
+surf.unlock 0x00000010
+surf.release 0x00000010
+surf.device 0x00000000
+TestCooperativeLevel
+release
+surf.unlock 0x00000000
+surf.release 0x00000000
+error=0x0000007e
+==0x00000000
+bits 0x00000000 cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+bits 0x00000010 cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+d3dxsurf: end

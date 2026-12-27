@@ -612,14 +612,7 @@ where
     const ARGS: u8 = arg_byte(A::COUNT);
 
     fn handle(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
-        let args = A::from_words(call.args).ok_or(WRONG_COUNT)?;
-        let mut ctx = super::leaf::enter(loans, process, At { thread: call.thread, eip: call.eip })?;
-        refuse_recording(args.any_drawing_dc(&ctx.core().recording_dcs), call.name)?;
-        let reply = self(&mut ctx, args)?;
-        match D::SETTLE {
-            Some(settle) => settle(&mut ctx, reply),
-            None => Ok(reply),
-        }
+        alone(self, (loans, process), call, A::from_words(call.args).ok_or(WRONG_COUNT), A::any_drawing_dc)
     }
 }
 
@@ -632,11 +625,49 @@ where
 {
     const ARGS: u8 = arg_byte(A::COUNT);
 
-    fn handle(self, loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
-        let args = A::from_words(call.args).ok_or(WRONG_COUNT)?;
-        refuse_recording(args.any_drawing_dc(&win.core.recording_dcs), call.name)?;
-        self(&mut Ctx::new(win, env, At { thread: call.thread, eip: call.eip }), Requests::new(loans), args)
+    fn handle(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
+        requesting(self, (loans, process), call, A::from_words(call.args).ok_or(WRONG_COUNT), A::any_drawing_dc)
     }
+}
+
+/// 自分の DLL だけで済む処理の関数を、読んだ引数 `args` と DLL の文脈で呼び、DLL の後始末 ([`DllState::SETTLE`]) をする。`drawing` は引数に
+/// 記録中の DC があるかを見る。
+///
+/// # Errors
+///
+/// 引数を読めないか、DLL の状態を借りられないか、記録中の DC を渡されたか、処理の関数の失敗。
+pub(super) fn alone<D: DllState, A>(
+    handler: impl FnOnce(&mut Ctx<'_, '_, D>, A) -> Result<Reply, End>,
+    (loans, process): (&mut Loans<'_>, (&mut Windows, &mut Env<'_>)),
+    call: &Call<'_>,
+    args: Result<A, End>,
+    drawing: fn(&A, &BTreeSet<u32>) -> bool,
+) -> Result<Reply, End> {
+    let args = args?;
+    let mut ctx = super::leaf::enter(loans, process, At { thread: call.thread, eip: call.eip })?;
+    refuse_recording(drawing(&args, &ctx.core().recording_dcs), call.name)?;
+    let reply = handler(&mut ctx, args)?;
+    match D::SETTLE {
+        Some(settle) => settle(&mut ctx, reply),
+        None => Ok(reply),
+    }
+}
+
+/// 葉の DLL にも頼む処理の関数を、読んだ引数 `args` と本体の DLL の文脈で呼ぶ。`drawing` は引数に記録中の DC があるかを見る。
+///
+/// # Errors
+///
+/// 引数を読めないか、記録中の DC を渡されたか、処理の関数の失敗。
+pub(super) fn requesting<D: DllState<Lent = Within, Side = Within, Under = Within>, A>(
+    handler: impl FnOnce(&mut Ctx<'_, '_, D>, Requests<'_, '_>, A) -> Result<Reply, End>,
+    (loans, (win, env)): (&mut Loans<'_>, (&mut Windows, &mut Env<'_>)),
+    call: &Call<'_>,
+    args: Result<A, End>,
+    drawing: fn(&A, &BTreeSet<u32>) -> bool,
+) -> Result<Reply, End> {
+    let args = args?;
+    refuse_recording(drawing(&args, &win.core.recording_dcs), call.name)?;
+    handler(&mut Ctx::new(win, env, At { thread: call.thread, eip: call.eip }), Requests::new(loans), args)
 }
 
 /// 処理の関数の引数の数 (表の行の `args`)。

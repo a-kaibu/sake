@@ -31,6 +31,7 @@ use crate::signals::Signals;
 use crate::stack::Identity;
 use crate::thread::{ProcessState, Thread};
 
+mod attributes;
 mod control;
 mod execute;
 mod files;
@@ -56,6 +57,7 @@ mod transfer;
 
 pub use self::execute::Loaded;
 pub use self::numbers::FileCall;
+use self::attributes::{Extended, Subject};
 use self::time::Shape;
 use sake_linux_core::time::SECOND;
 
@@ -107,6 +109,30 @@ pub enum Call {
     Protect,
     /// uname。
     Name,
+    /// setxattr。
+    SetAttribute,
+    /// lsetxattr。
+    SetLinkAttribute,
+    /// fsetxattr。
+    SetOpenAttribute,
+    /// getxattr。
+    Attribute,
+    /// lgetxattr。
+    LinkAttribute,
+    /// fgetxattr。
+    OpenAttribute,
+    /// listxattr。
+    Attributes,
+    /// llistxattr。
+    LinkAttributes,
+    /// flistxattr。
+    OpenAttributes,
+    /// removexattr。
+    RemoveAttribute,
+    /// lremovexattr。
+    RemoveLinkAttribute,
+    /// fremovexattr。
+    RemoveOpenAttribute,
     /// personality。
     Personality,
     /// getpid、gettid (最初のスレッドの番号はプロセスの番号)。
@@ -761,6 +787,18 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::Protect => self.memory.protect(first, second, third),
             Call::Name => self.name(first),
             Call::Personality => self.personality(first32),
+            Call::SetAttribute => self.attributes(Extended::Set, Subject::Followed(first), [second, third, fourth, fifth]),
+            Call::SetLinkAttribute => self.attributes(Extended::Set, Subject::Link(first), [second, third, fourth, fifth]),
+            Call::SetOpenAttribute => self.attributes(Extended::Set, Subject::Open(first32.cast_signed()), [second, third, fourth, fifth]),
+            Call::Attribute => self.attributes(Extended::Get, Subject::Followed(first), [second, third, fourth, fifth]),
+            Call::LinkAttribute => self.attributes(Extended::Get, Subject::Link(first), [second, third, fourth, fifth]),
+            Call::OpenAttribute => self.attributes(Extended::Get, Subject::Open(first32.cast_signed()), [second, third, fourth, fifth]),
+            Call::Attributes => self.attributes(Extended::List, Subject::Followed(first), [second, third, fourth, fifth]),
+            Call::LinkAttributes => self.attributes(Extended::List, Subject::Link(first), [second, third, fourth, fifth]),
+            Call::OpenAttributes => self.attributes(Extended::List, Subject::Open(first32.cast_signed()), [second, third, fourth, fifth]),
+            Call::RemoveAttribute => self.attributes(Extended::Remove, Subject::Followed(first), [second, third, fourth, fifth]),
+            Call::RemoveLinkAttribute => self.attributes(Extended::Remove, Subject::Link(first), [second, third, fourth, fifth]),
+            Call::RemoveOpenAttribute => self.attributes(Extended::Remove, Subject::Open(first32.cast_signed()), [second, third, fourth, fifth]),
             Call::Process => Ok(self.identity().process.into()),
             Call::ThreadNumber => Ok(self.number.into()),
             // set_tid_address の答えもスレッドの番号。覚えた番地には、このメモリを手放すときに 0 を書く。

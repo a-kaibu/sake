@@ -5,6 +5,8 @@
 //! 書けない所があればそこまで写す。どちらも途中で止まれば ERROR_PARTIAL_COPY (guest/othermem.golden の large)。
 //! WriteProcessMemory は書く前に始めのページの権限を見て、実行のページなら書く間だけ書けるようにする。
 
+use sake_kernel32_core::memory::regions::At as Offset;
+use sake_kernel32_core::memory::regions::Region;
 use sake::win::portable::ByteSize;
 use sake::end::End;
 use sake::guest::{PAGE, Va, host_len};
@@ -66,12 +68,12 @@ fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, from: u32, to: u32, size: u32) -> R
     let mut done = 0u32;
     while done < size {
         let chunk = chunk_left(Progress { size, done });
-        let (Some(source), Some(target)) = (from.checked_add(done), to.checked_add(done)) else { return Ok(done) };
+        let (Some(source), Some(target)) = (Region { base: from, len: done }.end(), Region { base: to, len: done }.end()) else { return Ok(done) };
         if !needs::readable(ctx, Va::new(source), chunk)? {
             return Ok(done);
         }
         let copied = copy(ctx, source, target, chunk)?;
-        done = done.wrapping_add(copied);
+        done = Offset { base: done, offset: copied }.address();
         if copied != chunk {
             return Ok(done);
         }
@@ -91,13 +93,13 @@ fn copy(ctx: &mut Ctx<'_, '_, Kernel32>, from: u32, to: u32, len: u32) -> Result
     let mut done = 0u32;
     let mut rest = bytes.as_slice();
     while !rest.is_empty() {
-        let Some(target) = to.checked_add(done) else { return Ok(done) };
+        let Some(target) = Region { base: to, len: done }.end() else { return Ok(done) };
         let part = len.wrapping_sub(done).min(PAGE.wrapping_sub(target % PAGE));
         let (now, later) = rest.split_at(host_len(part).min(rest.len()));
         if abi::write_bytes(ctx.process(), ctx.env(), Va::new(target), now).or_fault()?.is_err() {
             return Ok(done);
         }
-        done = done.wrapping_add(part);
+        done = Offset { base: done, offset: part }.address();
         rest = later;
     }
     Ok(done)
@@ -187,7 +189,7 @@ fn write_process_memory(ctx: &mut Ctx<'_, '_, Kernel32>, (process, to, from, siz
         Writing::Refused | Writing::Skipped => return counted(ctx, count.get(), 0, Ok(())),
         Writing::Plain => transfer(ctx, from.get(), to.get(), size.0)?,
         Writing::Opened => {
-            let len = size.0.max(1).min(end.wrapping_sub(to.get()));
+            let len = size.0.max(1).min(Offset { base: end, offset: to.get() }.back());
             let old = match needs::virtual_protect(ctx, to, DataLength(len), Protection(0x40))? {
                 Ok(old) => old,
                 Err((error, _)) => return ctx.fail(error, FALSE),

@@ -4,6 +4,7 @@
 //! 規則は Windows 実機 (guest/cryptmd5.golden・guest/crypta.golden・guest/cryptw.golden) で測った。ハンドルの値は Windows では確保したメモリの番地で、開いていない値を渡す
 //! 使い方 (閉じた後の値も) は Windows の答えが決まらないので止める。
 
+use sake_advapi32_core::handle::crypt_handle;
 use sake::win::portable::WordOut;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
@@ -35,7 +36,6 @@ mod private_key;
 mod provider;
 mod public_key;
 
-pub(crate) use provider::random_bytes;
 
 /// 暗号のサービスの関数。
 pub static APIS: [Api; 22] = [
@@ -69,10 +69,6 @@ const RELEASE_FLAG: u32 = 1;
 const HP_ALGID: u32 = 1;
 const HP_HASHVAL: u32 = 2;
 const HP_HASHSIZE: u32 = 4;
-/// 提供者とハッシュのハンドルの最初の値と間隔。
-const FIRST_HANDLE: u32 = 0x00C0_0008;
-const HANDLE_STEP: u32 = 8;
-
 /// ハンドルの指すもの。
 #[derive(Clone, Debug, Save)]
 enum Held {
@@ -185,11 +181,7 @@ impl Crypt {
     /// - 後: 今まで渡していない 0 でないハンドルで `held` を引ける @test(sake::guests cryptmd5::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, Held) -> Result<u32, End>)]
     fn open(&mut self, held: Held) -> Result<u32, End> {
-        let handle = self
-            .opened
-            .checked_mul(HANDLE_STEP)
-            .and_then(|at| at.checked_add(FIRST_HANDLE))
-            .ok_or(End::Limit(kome::Resource::HostMemory))?;
+        let handle = crypt_handle(self.opened).ok_or(End::Limit(kome::Resource::HostMemory))?;
         self.opened = self.opened.saturating_add(1);
         self.held.insert(handle, held);
         Ok(handle)

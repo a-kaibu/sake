@@ -2,6 +2,7 @@
 //! 移し、消し、ディレクトリを作る。どれも対応する kernel32 の関数と同じ扱い (開いているファイルの共有、属性、時刻、
 //! 変化の通知) をする。規則は guest/shfileop.golden。
 
+use sake_kernel32_core::counts::Cells;
 use sake::end::End;
 use sake::host::{Change, HostPath, ListedKind};
 use sake::svc::attributes::Marks;
@@ -45,7 +46,7 @@ pub fn read_list(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, list: u32, 
             Chars::Wide => match read_name_units(ctx, api, at)? {
                 Ok(text) => {
                     let units = text.units().to_vec();
-                    let bytes = units.len().saturating_add(1).saturating_mul(2);
+                    let bytes = Cells { count: units.len(), width: 2 }.terminated_bytes();
                     (units, bytes)
                 }
                 Err(reply) => return Ok(Err(reply)),

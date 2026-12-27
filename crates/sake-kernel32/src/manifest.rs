@@ -4,6 +4,7 @@
 #[cfg(test)]
 mod tests;
 
+use sake_kernel32_core::memory::regions::At as Offset;
 use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::{Va, host_len};
@@ -68,7 +69,7 @@ pub fn common_controls(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<CommonControls
     let found = match first {
         None => CommonControls { version6: false, measured: true },
         Some(data) => {
-            let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(base.wrapping_add(data.rva)), host_len(data.size)).or_none()?.ok_or(state("manifest を読めない"))?;
+            let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(Offset { base, offset: data.rva }.address()), host_len(data.size)).or_none()?.ok_or(state("manifest を読めない"))?;
             let wanted = wanted(&String::from_utf8_lossy(&bytes));
             CommonControls { measured: single && wanted.measured, ..wanted }
         }

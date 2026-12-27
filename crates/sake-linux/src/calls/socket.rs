@@ -132,6 +132,14 @@ pub(super) enum Side {
     Peer,
 }
 
+/// `SOL_SOCKET`。
+const SOCKET_LEVEL: u32 = 1;
+
+/// `AF_UNIX` のソケットは `SOL_SOCKET` の設定だけを持ち、他の階層は EOPNOTSUPP (Linux)。
+fn unix_level(family: Family, level: u32) -> Result<(), Failure> {
+    if family == Family::Local && level != SOCKET_LEVEL { Err(Errno::NotSupported.into()) } else { Ok(()) }
+}
+
 /// ファイルの層の持つソケットの種類の、呼び出しの判断の側の値。
 pub(crate) const fn socket_kind(kind: SocketKind) -> Kind {
     match kind {
@@ -275,8 +283,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.disk, self.memory — 失敗を知らせたことにした後で写せない
     #[flux_rs::spec(fn(&mut Self, i32, (u32, u32), Piece) -> Result<u64, Failure>)]
     pub(super) fn read_setting(&mut self, fd: i32, (level, name): (u32, u32), (value, size): Piece) -> Result<u64, Failure> {
-        let level = socket::level(level);
         let facts = self.disk.files.socket_facts(fd).map_err(failure)?;
+        unix_level(facts.family, level)?;
+        let level = socket::level(level);
         let Some((level, setting)) = level.and_then(|level| Some((level, socket::setting(level, name)?))) else { return Err(Failure::Unsupported(Case::SocketOperation)) };
         if setting == Setting::Reports && facts.family != Family::Internet {
             return Err(Errno::NotSupported.into());
@@ -329,7 +338,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で止まる
     #[flux_rs::spec(fn(&mut Self, i32, (u32, u32), (Address, u32)) -> Result<u64, Failure>)]
     pub(super) fn write_setting(&mut self, fd: i32, (level, name): (u32, u32), (value, length): (Address, u32)) -> Result<u64, Failure> {
-        self.disk.files.socket_facts(fd).map_err(failure)?;
+        unix_level(self.disk.files.socket_facts(fd).map_err(failure)?.family, level)?;
         match socket::level(level).and_then(|level| socket::setting(level, name)) {
             Some(Setting::Reuse) => {
                 if length.cast_signed() < 4 {

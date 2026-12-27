@@ -88,6 +88,7 @@ pub(super) const fn refused(refusal: Refusal) -> Errno {
         Refusal::TooLong => Errno::TooLong,
         Refusal::Busy => Errno::Busy,
         Refusal::NotSupported => Errno::NotSupported,
+        Refusal::NoData => Errno::NoData,
         Refusal::Overflow => Errno::Overflow,
         Refusal::NoSpace => Errno::NoSpace,
         Refusal::Io => Errno::Io,

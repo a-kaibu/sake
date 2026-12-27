@@ -7,6 +7,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::counts::Halves32;
 use sake::end::End;
 use sake::svc::files::{FileKey, Files, Hold, Span};
 use sake::win::api::{Api, CURRENT_PROCESS, FALSE, TRUE, api, pseudo, unsupported};
@@ -64,7 +65,7 @@ pub(super) fn lockable(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u
 /// # 契約
 /// - 後: 位置と長さ @kani(file_lock_words)
 pub(super) fn wide([low, high, len, len_high]: [u32; 4]) -> (u64, u64) {
-    (u64::from(high) << 32 | u64::from(low), u64::from(len_high) << 32 | u64::from(len))
+    (Halves32 { low, high }.quad(), Halves32 { low: len, high: len_high }.quad())
 }
 
 /// 錠を `change` で変える (LockFile と UnlockFile)。

@@ -29,6 +29,41 @@ typedef struct {
 } LOGFONTA;
 
 IMPORT int WINAPI MessageBoxA(HWND owner, LPCSTR text, LPCSTR caption, UINT type);
+#ifdef SAKE_MSGBOXW
+/* guest/msgboxw.c: 同じ箱を MessageBoxW で開き、箱と子が W のウィンドウかも書く。 */
+IMPORT int WINAPI MessageBoxW(HWND owner, const unsigned short *text, const unsigned short *caption, UINT type);
+IMPORT BOOL WINAPI IsWindowUnicode(HWND hwnd);
+IMPORT int WINAPI GetWindowTextW(HWND hwnd, unsigned short *text, int room);
+
+static const unsigned short *widened(unsigned short *out, LPCSTR text) {
+    int i = 0;
+    if (text == NULL) {
+        return NULL;
+    }
+    do {
+        out[i] = (unsigned char)text[i];
+    } while (text[i++] != 0);
+    return out;
+}
+
+/* W の子の文字は W で読む (7-Zip の 7zG も W の関数だけを使う)。 */
+static int read_text(HWND kid, char *out, int room) {
+    static unsigned short wide[512];
+    int count = GetWindowTextW(kid, wide, 512), i;
+    for (i = 0; i < count && i < room - 1; i++) {
+        out[i] = (char)wide[i];
+    }
+    return i;
+}
+
+static int open_box(HWND owner, LPCSTR text, LPCSTR caption, UINT type) {
+    static unsigned short body[2048], title[2048];
+    return MessageBoxW(owner, widened(body, text), widened(title, caption), type);
+}
+#else
+#define open_box MessageBoxA
+#define read_text GetWindowTextA
+#endif
 IMPORT UINT WINAPI SetTimer(HWND hwnd, UINT id, UINT milliseconds, void(WINAPI *proc)(HWND, UINT, UINT, DWORD));
 IMPORT BOOL WINAPI KillTimer(HWND hwnd, UINT id);
 IMPORT HWND WINAPI GetActiveWindow(void);
@@ -119,6 +154,9 @@ static void describe(HWND box) {
     number(" style=", GetWindowLongA(box, -16));
     number(" ex=", GetWindowLongA(box, -20));
     number(" def=", SendMessageA(box, DM_GETDEFID, 0, 0));
+#ifdef SAKE_MSGBOXW
+    number(" unicode=", IsWindowUnicode(box));
+#endif
     if (owned_by != NULL) {
         number(" owner=", GetWindow(box, GW_OWNER) == owned_by);
         number(" enabled=", IsWindowEnabled(owned_by));
@@ -131,7 +169,7 @@ static void describe(HWND box) {
         POINT corner = {0, 0};
         int i;
         GetClassNameA(kid, name, sizeof name);
-        text[GetWindowTextA(kid, text, sizeof text)] = 0;
+        text[read_text(kid, text, sizeof text)] = 0;
         for (i = 0; text[i] != 0; i++) {
             if (text[i] == '\r' || text[i] == '\n') {
                 text[i] = '|';
@@ -141,6 +179,9 @@ static void describe(HWND box) {
         ClientToScreen(box, &corner);
         put("kid ");
         put(name);
+#ifdef SAKE_MSGBOXW
+        number(" unicode=", IsWindowUnicode(kid));
+#endif
         number(" id=", GetWindowLongA(kid, -12));
         number(" style=", GetWindowLongA(kid, -16));
         number(" ex=", GetWindowLongA(kid, -20));
@@ -260,7 +301,7 @@ static void show(const char *name, HWND owner, LPCSTR text, LPCSTR caption, UINT
     nudges = 0;
     timer = SetTimer(NULL, 0, 500, tick);
     SetLastError(1234);
-    got = MessageBoxA(owner, text, caption, type);
+    got = open_box(owner, text, caption, type);
     number("got=", got);
     number(" error=", (long)GetLastError());
     put("\r\n");

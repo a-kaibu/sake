@@ -27,5 +27,6 @@ sake::cases! {
         UnmeasuredBlockLoad = "DXT の面へ、大きさを変えるか色抜きをするか、DXT と A8R8G8B8 でない画像から読む",
         UnreadableImage = "4 GiB を超える、読み込みを出せない、読む途中で変わった画像のファイル",
         UnreadableSource = "読めないシェーダーの文",
+        UnmeasuredSurfaceCopy = "D3DXLoadSurfaceFromSurface の、測っていない置き場の組み合わせか装置の失敗",
     }
 }
