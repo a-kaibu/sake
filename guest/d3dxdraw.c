@@ -336,33 +336,47 @@ static void shaped_by_d3dx(void) {
     ScriptFreeCache(&cache);
 }
 
-/* f と j を読み込んだときの画素と、番号 73 と 77 の升。 */
-static void rasterized(void) {
+/* 字の番号の升を書く。 */
+static void picked(DWORD index) {
     typedef HRESULT(WINAPI * PICK)(void *, UINT, void **, DWORD *, LONG *);
-    static const DWORD INDICES[] = {73, 77, 3};
+    void *texture = NULL;
+    DWORD box[4] = {0, 0, 0, 0};
+    LONG cell[2] = {0, 0};
+    put("index ");
+    put_hex(index);
+    said("GetGlyphData", METHOD(font, 9, PICK)(font, index, &texture, box, cell));
+    put_hex(box[0]);
+    put_hex(box[1]);
+    put_hex(box[2]);
+    put_hex(box[3]);
+    put_hex((DWORD)cell[0]);
+    put_hex((DWORD)cell[1]);
+    put("\r\n");
+}
+
+/* DrawText の読み込んだ字と GetGlyphData の読み込んだ字が同じかと、f と j だけの画素。 */
+static void rasterized(void) {
+    static const WCHAR *const texts[] = {L"f", L"j", L"fi", L"rj", L"fy"};
     DWORD i;
     if (!created_font(-20, L"Verdana")) {
         return;
     }
-    hidden = 0;
-    drawn("fj alone", FAKE, L"fj", -1, WIDE, 0);
-    drawn("after punctuation", FAKE, L"V. fj", -1, WIDE, 0);
+    drawn("To", FAKE, L"To", -1, WIDE, 0);
+    picked(55);
+    picked(73);
+    picked(77);
+    drawn("fj after picking", FAKE, L"fj", -1, WIDE, 0);
     shaped_by_d3dx();
-    for (i = 0; i < 3; i++) {
-        void *texture = NULL;
-        DWORD box[4] = {0, 0, 0, 0};
-        LONG cell[2] = {0, 0};
-        said("GetGlyphData", METHOD(font, 9, PICK)(font, INDICES[i], &texture, box, cell));
-        put_hex(box[0]);
-        put_hex(box[1]);
-        put_hex(box[2]);
-        put_hex(box[3]);
-        put_hex((DWORD)cell[0]);
-        put_hex((DWORD)cell[1]);
-        put("\r\n");
-    }
-    hidden = 1;
     plain_font("Release", 2);
+    for (i = 0; i < 5; i++) {
+        if (!created_font(-20, L"Verdana")) {
+            return;
+        }
+        hidden = 0;
+        drawn("alone", FAKE, texts[i], -1, WIDE, 0);
+        hidden = 1;
+        plain_font("Release", 2);
+    }
 }
 
 void entry(void) {
