@@ -149,7 +149,7 @@ fn initialize_security_descriptor(ctx: &mut Ctx<'_, '_, Advapi32>, (at, revision
 /// # 契約
 /// - 拒む: [`settable_head`] の返事
 /// - 後: SID を確かめずに所有者の欄を書き、既定の旗を `defaulted` が 0 でないかにして TRUE (最後のエラーは変えない) @test(sake::guests acls::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Psd, Va, Bool32)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Psd, Psid, Bool32)) -> Result<Reply, End>)]
 fn set_security_descriptor_owner(ctx: &mut Ctx<'_, '_, Advapi32>, (at, sid, defaulted): (Psd, Psid, Bool32)) -> Result<Reply, End> {
     let at = Va::new(at.0);
     match settable_head(ctx, at)? {
@@ -174,7 +174,7 @@ fn get_security_descriptor_owner(ctx: &mut Ctx<'_, '_, Advapi32>, (at, sid, defa
 /// # 契約
 /// - 拒む: [`settable_head`] の返事
 /// - 後: SID を確かめずに組の欄を書き、既定の旗を `defaulted` が 0 でないかにして TRUE (最後のエラーは変えない) @test(sake::guests acls::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Psd, Va, Bool32)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Psd, Psid, Bool32)) -> Result<Reply, End>)]
 fn set_security_descriptor_group(ctx: &mut Ctx<'_, '_, Advapi32>, (at, sid, defaulted): (Psd, Psid, Bool32)) -> Result<Reply, End> {
     let at = Va::new(at.0);
     match settable_head(ctx, at)? {
