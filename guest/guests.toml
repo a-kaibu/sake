@@ -2298,6 +2298,11 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "shchange2"
+about = "SHChangeNotify の関連付けの知らせの後のラストエラーを見るゲスト (`guest/shchange2.c`)。"
+golden = true
+
+[[guest]]
 name = "moveprogress"
 about = "MoveFileWithProgress で同じボリュームの中を移すゲスト (`guest/moveprogress.c`)。"
 golden = true
@@ -9808,6 +9813,12 @@ machine = "x64"
 [[guest]]
 name = "x64shchange"
 about = "x64 の SHChangeNotify のゲスト (`guest/x64shchange.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64shchange2"
+about = "x64 の SHChangeNotify の関連付けの知らせのゲスト (`guest/x64shchange2.c`)。"
 golden = true
 machine = "x64"
 
