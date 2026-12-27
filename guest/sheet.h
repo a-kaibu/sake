@@ -155,11 +155,11 @@ static LRESULT ask(UINT message, WPARAM wparam, LPARAM lparam) {
 /* PSN_SETACTIVE から最初のタイマまでか、閉じる間に、シートとボタンに届くメッセージ */
 IMPORT LRESULT WINAPI CallWindowProcA(void *proc, HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
 static BOOL watching;
-static HWND watched[3];
-static void *before[3];
+static HWND watched[4];
+static void *before[4];
 
 static LRESULT CALLBACK watch(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
-    int i = hwnd == watched[0] ? 0 : hwnd == watched[1] ? 1 : 2;
+    int i = hwnd == watched[0] ? 0 : hwnd == watched[1] ? 1 : hwnd == watched[2] ? 2 : 3;
     DWORD now = GetLastError();
     /* 他のプロセスの送るものと、ポインタの位置で数の変わるもの */
     if (watching && message < 0xc000 && message != 0x7f && message != 0x3d && message != 0xc && message != 0xd && message != 0x84 && message != 0x20 && message != 0x200) {
@@ -179,6 +179,11 @@ static LRESULT CALLBACK watch(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpa
 
 static void watch_on(int i, HWND hwnd) {
     DWORD now = GetLastError();
+    /* 適用の後にも PSN_SETACTIVE は来る。二度は差し替えない。 */
+    if ((void *)GetWindowLongA(hwnd, -4) == (void *)watch) {
+        SetLastError(now);
+        return;
+    }
     watched[i] = hwnd;
     before[i] = (void *)SetWindowLongA(hwnd, -4, (LONG)watch);
     SetLastError(now);
@@ -229,6 +234,9 @@ static int CALLBACK page_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpa
         watch_on(0, sheet);
         watch_on(1, GetDlgItem(sheet, 1));
         watch_on(2, GetDlgItem(hwnd, 300));
+#ifdef WATCH_APPLY
+        watch_on(3, GetDlgItem(sheet, 12321));
+#endif
     }
 #endif
 #ifdef STOP_AT_SETACTIVE
@@ -265,7 +273,7 @@ static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
     int now = script[step++];
     (void)message;
     (void)time;
-#ifdef STOP_AT_TICK
+#if defined(STOP_AT_TICK) || defined(WATCH_CLOSE)
     watching = FALSE;
 #endif
     put(" tick ");
@@ -282,7 +290,24 @@ static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
         ExitProcess(42);
 #endif
     }
-    if (now >= 100) {
+    if (now >= 200) {
+        /* 押しボタンが押されたのと同じ WM_COMMAND (BN_CLICKED) */
+#ifdef WATCH_CLOSE
+        watching = TRUE;
+#endif
+        put("  command ");
+        number(now - 200);
+        put("\r\n");
+        {
+            LRESULT result = SendMessageA(sheet, 0x111, (WPARAM)(now - 200), (LPARAM)GetDlgItem(sheet, now - 200));
+            put("  answered ");
+            what((DWORD)result);
+            error();
+        }
+    } else if (now >= 100) {
+#ifdef WATCH_CLOSE
+        watching = TRUE;
+#endif
         if (now == 199) {
             veto = (int)ask(HWNDTOINDEX, (WPARAM)ask(CURRENTPAGE, 0, 0), 0);
         } else if (now == 198) {
@@ -445,6 +470,9 @@ static void run(const char *name, DWORD flags, int pages_, DWORD start, const in
     step = 0;
     count = pages_;
     sheet = NULL;
+#if defined(STOP_AT_TICK) || defined(WATCH_CLOSE)
+    watching = FALSE;
+#endif
     for (i = 0; i < 5; i++) {
         pages[i] = NULL;
         page[i] = (PAGE){sizeof(PAGE), 0x1 | 0x8 | 0x80, GetModuleHandleA(NULL), body, 0, titles[i], (void *)page_proc, (DWORD)i, (void *)page_call, NULL, NULL, NULL};

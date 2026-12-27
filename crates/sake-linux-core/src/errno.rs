@@ -59,6 +59,8 @@ pub enum Errno {
     NoReader,
     /// ERANGE: 答えが入りきらない。
     Range,
+    /// ENODATA: 求めた拡張属性が無い。
+    NoData,
     /// ENAMETOOLONG: 長すぎる名前。
     TooLong,
     /// ENOTEMPTY: 空でないディレクトリ。
@@ -172,6 +174,7 @@ impl Errno {
             Errno::NoSpace => 28,
             Errno::NoReader => 32,
             Errno::Range => 34,
+            Errno::NoData => 61,
             Errno::TooLong => 36,
             Errno::NotEmpty => 39,
             Errno::TooManyLinks => 40,

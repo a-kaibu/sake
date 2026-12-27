@@ -296,6 +296,9 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     if command == super::maximize::SW_MAXIMIZE && !window.visible() {
         return super::maximize::show(ctx, handle);
     }
+    if command == super::maximize::SW_MAXIMIZE && let crate::Family::Owned { owner } = window.family {
+        return super::maximize::popup(ctx, handle, owner);
+    }
     let (width, height) = window.window.size();
     let shape = framed_show(Framed { menu: window.menu.is_some(), size_pending: window.size_pending, empty: width == 0 && height == 0 });
     if window.visible() && command == SW_SHOWNORMAL && ctx.dll().desktop.activation.focused() && ctx.dll().desktop.activation.active() == Some(handle) {

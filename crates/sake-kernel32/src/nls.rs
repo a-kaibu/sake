@@ -8,6 +8,8 @@
 //! 日本語の設定では扱わない。他の地域は、Visual C++ の C のランタイムの setlocale が列挙の呼び返しで読む 7 つの種類
 //! だけを測った表 ([`installed`]、guest/locales.golden) で答える。
 
+use sake_kernel32_core::counts::Word;
+use sake_kernel32_core::thread::frames::Clear;
 use sake::win::args::{DataLength, Flags, LocaleNumber, Number};
 use sake::win::cases::Kernel32Case;
 use sake::win::abi::{self, Guest};
@@ -142,7 +144,7 @@ const fn default_lcid(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, 
 /// - 後: 既定の地域の言語 (最後のエラーは変えない) @test(sake::guests lcdump::the_default_host_matches_windows) @test(sake::guests uilang_matches_japanese_windows) @test(sake::guests idealproc::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 const fn get_system_default_lang_id(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(default_locale(ctx) & 0xFFFF))
+    Ok(Reply::Return(Word(default_locale(ctx)).low()))
 }
 
 /// 種類 `kind` の値。日本語の設定 (画面の言語も日本語) では [`JAPANESE_SCREEN`] が先。
@@ -168,7 +170,7 @@ pub(crate) fn locale_entry(kind: u32, japanese: bool, code_page: CodePage) -> Op
 fn get_locale_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, out, len): (LocaleNumber, Number, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GetLocaleInfoA";
     let number = kind.0 & LOCALE_RETURN_NUMBER != 0;
-    let base = kind.0 & !(LOCALE_RETURN_NUMBER | LOCALE_NOUSEROVERRIDE);
+    let base = Clear { flags: kind.0, mask: LOCALE_RETURN_NUMBER | LOCALE_NOUSEROVERRIDE }.apply();
     let code_page = ctx.core().code_page;
     let japanese = match locale.0 {
         EN_US => false,

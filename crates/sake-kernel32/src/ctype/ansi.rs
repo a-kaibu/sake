@@ -5,6 +5,7 @@
 //! (二バイトの文字も一つ)。写しは同じコードページの WideCharToMultiByte と同じにバイトへ戻し、入れ物が足りなければ、
 //! 入る文字まで書いて 0 を返す。
 
+use sake_kernel32_core::counts::Cells;
 use sake::win::args::{DataLength, LocaleNumber, Number};
 use super::{Case, Kind, LCMAP_LOWERCASE, LCMAP_UPPERCASE, map, one_error, write_units};
 use sake::end::End;
@@ -140,7 +141,7 @@ pub(super) fn get_string_type_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, 
     let (Some(kind), Region::Known(code_page)) = (known, region) else { return Err(sake::win::state("確かめた種類と地域")) };
     let bytes = read_bytes(ctx.process(), ctx.env(), text.get(), crate::codepage::length(API, len.0)?)?.ok_or(unsupported(API, Kernel32Case::UnreadableWritableMemory))?;
     let values: Vec<u16> = widened(&bytes, code_page)?.into_iter().map(|unit| kind.of(unit)).collect();
-    if overlaps(sake::guest::Extent { at: text.get(), len: bytes.len() }, sake::guest::Extent { at: types.get(), len: values.len().saturating_mul(2) }) {
+    if overlaps(sake::guest::Extent { at: text.get(), len: bytes.len() }, sake::guest::Extent { at: types.get(), len: Cells { count: values.len(), width: 2 }.bytes() }) {
         return Err(unsupported(API, Kernel32Case::PartlyOverlappingBuffers));
     }
     if !write_units(ctx, types.get(), &values)? {

@@ -160,7 +160,7 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
         Effect::Slid { hwnd, old } => exposure::slid(user, hwnd, old)?,
         Effect::Disabled { hwnd, disabled } => {
             if let Some(window) = user.windows.get_mut(hwnd) {
-                window.style = family::disabled_style(window.style, disabled);
+                window.style = sake_user32_core::styles::disabled(window.style, disabled);
             }
         }
     }

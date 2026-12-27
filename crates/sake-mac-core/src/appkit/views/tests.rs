@@ -4,7 +4,7 @@ use proptest::prelude::*;
 
 use sake_scene::{Kind as Role, Text};
 
-use super::{Action, Caret, Child, Click, Kind, Opening, Pressed, Refused, Screen, Sends, Style, Target, Toggle, Look, Wiring, Ink};
+use super::{Action, Caret, Child, Click, Handing, Kind, Opening, Pressed, Refused, Screen, Sends, Style, Target, Toggle, Look, Wiring, Ink, Switch};
 use crate::appkit::scene::scene;
 
 proptest! {
@@ -79,6 +79,54 @@ proptest! {
         prop_assert!(!restyled);
         let allowed = screen.allow_mixed(chosen, true);
         prop_assert!(allowed);
+    }
+
+    #[test]
+    fn a_first_responder_selects_the_whole_field(first in prop::collection::vec(any::<u16>(), 0..4), typed in prop::collection::vec(any::<u16>(), 1..4)) {
+        let mut screen = Screen::default();
+        screen.open(Opening { window: 1, content: 2, style: 0 });
+        screen.place(3, Kind::Field { value: first, caret: Caret::End, style: Style::FIELD, ink: Ink::default() });
+        screen.place(4, Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::LABEL, ink: Ink::default() });
+        for child in [3, 4] {
+            let added = screen.add(Child { parent: 2, child });
+            prop_assert!(added);
+        }
+        let responds = screen.respond(Handing { window: 1, target: 3 });
+        prop_assert!(responds);
+        let replaced = screen.type_text(&typed);
+        prop_assert_eq!(replaced, Ok(()));
+        let assigned = screen.assign(3, vec![7]);
+        prop_assert!(assigned);
+        let again = screen.type_text(&typed);
+        prop_assert_eq!(again, Ok(()));
+        let held = matches!(screen.views.get(&3).map(|view| &view.kind), Some(Kind::Field { value, .. }) if *value == typed);
+        prop_assert!(held);
+        for target in [4, 1, 0] {
+            let left = screen.respond(Handing { window: 1, target });
+            prop_assert!(left);
+            prop_assert_eq!(screen.focus, None);
+        }
+        let outside = screen.respond(Handing { window: 1, target: 99 });
+        prop_assert!(!outside);
+    }
+
+    #[test]
+    fn a_switch_keeps_the_number_it_was_given(value in any::<i64>()) {
+        let mut screen = Screen::default();
+        screen.place(1, Kind::Switch { switch: Switch::default(), wiring: Wiring::default() });
+        prop_assert_eq!(Switch::default().written(), Vec::<u16>::new());
+        let set = screen.set_state(1, value);
+        prop_assert!(set);
+        let kept = Switch(Some(value));
+        prop_assert_eq!(kept.written(), value.to_string().encode_utf16().collect::<Vec<_>>());
+        let clicked = screen.click(1);
+        if value == -1 {
+            prop_assert_eq!(clicked, Click::Mixed);
+        } else {
+            prop_assert!(matches!(clicked, Click::Sends(Sends::Nothing)));
+            let held = matches!(screen.views.get(&1).map(|view| &view.kind), Some(Kind::Switch { switch, .. }) if switch.state() == i64::from(value == 0));
+            prop_assert!(held);
+        }
     }
 
     #[test]

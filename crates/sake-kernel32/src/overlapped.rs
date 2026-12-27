@@ -8,6 +8,9 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::counts::Word as Halves;
+use sake_kernel32_core::memory::regions::At as Offset;
+use sake_kernel32_core::counts::Halves32;
 use sake_num::{Absent, OrAbsent as _};
 use kome::{IoId, ObjectId, SignalOp, SignalMode, SignalSpec};
 use sake::end::{End, or_limit};
@@ -164,7 +167,7 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
     let length = ctx.core().files.length(file).ok_or(state("開いたファイルの長さが無い"))?;
     let known = needs::async_files(ctx).get(&file).copied();
     let asked = Asked { reading, asynchronous: known.is_some() };
-    let Some(start) = start_of(u64::from(low) | u64::from(high) << 32, asked, Cursor { position, length }) else {
+    let Some(start) = start_of(Halves32 { low, high }.quad(), asked, Cursor { position, length }) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
     if let Some(known) = known {
@@ -237,7 +240,7 @@ pub(super) fn pending(word: Word) -> Vec<u8> {
 /// # 契約
 /// - 後: `base` の二語の後ろ @test(sake::guests x64overlap::the_default_host_matches_windows)
 pub(super) const fn offset_of(word: Word, base: Va) -> Va {
-    base.wrapping_add(word.size()).wrapping_add(word.size())
+    Va::new(Offset { base: Offset { base: base.get(), offset: word.size() }.address(), offset: word.size() }.address())
 }
 
 /// 呼び出しの対象 `handle` のファイル (向きは問わない)。
@@ -279,11 +282,11 @@ pub(super) const fn quieter(before: Option<Quiet>, flags: u32) -> Option<Quiet> 
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Flags)) -> Result<Reply, End>)]
 fn set_file_completion_notification_modes(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, flags): (Handle, Flags)) -> Result<Reply, End> {
     if let Some(Object::Pipe(end)) = ctx.core().handles.get(handle) {
-        return crate::pipe::later::quieten(ctx, end, flags.0 & 0xFF);
+        return crate::pipe::later::quieten(ctx, end, Halves(flags.0).low_byte());
     }
     let Some(key) = file_of(ctx, "SetFileCompletionNotificationModes", handle.0)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
     let known = needs::async_files(ctx).get(&key).map(|file| file.quiet);
-    let Some(quiet) = quieter(known, flags.0 & 0xFF) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+    let Some(quiet) = quieter(known, Halves(flags.0).low_byte()) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     if let Some(file) = needs::async_files_mut(ctx).get_mut(&key) {
         file.quiet = quiet;
     }

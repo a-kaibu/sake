@@ -7,6 +7,7 @@
 //! 命令なので、読めない番地でも、比べて違うときでも、触れられなければ書くアクセス違反 (guest/intercmp.golden)。
 //! InitializeSListHead は頭の 8 バイトを 0 にする (guest/sysmisc.golden の slist.*)。
 
+use sake_kernel32_core::memory::regions::At as Offset;
 use sake::guest::Va;
 use sake::win::api::{Api, api};
 use sake::win::Reply;
@@ -45,7 +46,7 @@ impl Change {
     /// - 後: `Add` は 32 ビットで回る和、`Set` はその値、`Compare` は前の値が `comparand` と同じなら `value`、違えば前の値のまま @kani(interlocked_values) @kani(interlocked_compared)
     const fn after(self, old: u32) -> u32 {
         match self {
-            Change::Add(amount) => old.wrapping_add(amount),
+            Change::Add(amount) => Offset { base: old, offset: amount }.address(),
             Change::Set(value) => value,
             Change::Compare { value, comparand } => {
                 if old == comparand { value } else { old }

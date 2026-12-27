@@ -21,4 +21,5 @@ pub mod privilege;
 pub mod public_key;
 pub mod regget;
 pub mod sid;
+pub mod store;
 pub mod token;

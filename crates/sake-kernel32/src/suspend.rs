@@ -9,6 +9,7 @@
 //!   EIP がシステムの中、EAX が開始関数、EBX が引数、他の汎用レジスタが 0。API の中のスレッドは EIP がシステムの中で、ESP が
 //!   呼んだ所のすぐ下。拡張の部分は XMM7 までを書く。CONTEXT_XSTATE は ERROR_INVALID_PARAMETER。終わったスレッドは ERROR_GEN_FAILURE、NULL とスレッドでないハンドルは ERROR_INVALID_HANDLE。
 
+use sake_kernel32_core::memory::regions::At as Offset;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::kernel32::needs;
@@ -101,7 +102,7 @@ fn get_thread_context(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, context): (Handl
         pieces.push((u32::try_from(from).map_err(|_| state("CONTEXT の部分の位置"))?, fields.to_vec()));
     }
     for (at, bytes) in pieces {
-        abi::write_bytes(ctx.process(), ctx.env(), context.wrapping_add(at), &bytes).or_unsupported(API, Kernel32Case::UnwritablePlace)?;
+        abi::write_bytes(ctx.process(), ctx.env(), Va::new(Offset { base: context.get(), offset: at }.address()), &bytes).or_unsupported(API, Kernel32Case::UnwritablePlace)?;
     }
     Ok(Reply::Return(TRUE))
 }
