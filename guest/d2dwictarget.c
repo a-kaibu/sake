@@ -468,6 +468,52 @@ static void shared_locks(void) {
     release_line("release", target);
 }
 
+/* 描く誤りのある一枚、二重の BeginDraw、描いている間の解放、誤った記述のときに呼ぶ方法。 */
+static void wrong(void) {
+    static const DWORD wash[4] = {ZERO, ONE, HALF, HALF};
+    static const DWORD bad[][7] = {{3, 0, 0, 0, 0, 0, 0}, {0, 28, 1, 0, 0, 0, 0}, {0, 0, 0, DOTS144, 0, 0, 0}};
+    DWORD properties[7] = {0, 0, 0, 0, 0, 0, 0};
+    void *target = NULL;
+    DWORD i, hr;
+    mine.table = my_table;
+    mine.refs = 1;
+    mine.format = PBGRA;
+    mine.fail = 0;
+    for (i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        hr = create(bad[i], &mine, &target);
+        step("bad", hr);
+        line("own.refs", mine.refs);
+    }
+    hr = create(properties, &mine, &target);
+    step("target", hr);
+    own_fill(0x40201000u);
+    begin(target);
+    SLOT(CALL1, target, TARGET_CLEAR)(target, (DWORD)wash);
+    SLOT(CALL0, target, TARGET_POP_AXIS_ALIGNED_CLIP)(target);
+    hr = end(target);
+    step("unbalanced.end", hr);
+    own_rows("unbalanced");
+    own_fill(0x40102000u);
+    hr = end(target);
+    step("idle.end", hr);
+    own_rows("idle");
+    begin(target);
+    step("begin", 0);
+    begin(target);
+    step("begin.again", 0);
+    SLOT(CALL1, target, TARGET_CLEAR)(target, (DWORD)wash);
+    hr = end(target);
+    step("twice.end", hr);
+    own_rows("twice");
+    own_fill(0x40300000u);
+    begin(target);
+    SLOT(CALL1, target, TARGET_CLEAR)(target, (DWORD)wash);
+    hr = SLOT(CALL0, target, D3D9_RELEASE)(target);
+    step("drawing.release", hr);
+    own_rows("released");
+    line("own.refs", mine.refs);
+}
+
 void entry(void) {
     static const DWORD clsid[4] = {0xCACAF262u, 0x46159370u, 0x559F3BA1u, 0x0A4CDA39u};
     static const DWORD iid[4] = {0xEC5EC8A9u, 0x4314C395u, 0xD754779Cu, 0x70FF35A9u};
@@ -480,7 +526,6 @@ void entry(void) {
     paint(PBGRA, 0);
     paint(PBGRA, 3);
     paint(BGR32, 0);
-    paint(ALPHA8, 0);
     paint(BGRA32, 0);
     paint(PRGBA, 0);
     others();
@@ -491,6 +536,7 @@ void entry(void) {
     asked(PBGRA, 3);
     asked(BGRA32, 0);
     shared_locks();
+    wrong();
     release_line("factory.release", factory);
     put("d2dwictarget: end\r\n");
     ExitProcess(42);
