@@ -6,6 +6,7 @@
  * 名前の形で分かれるので、完全な名前、ドライブの無い名前、ドライブだけの相対の名前を並べる。
  */
 #include "out.h"
+#include "shmkdir_workdir.h"
 
 typedef unsigned short WCHAR;
 typedef struct {
@@ -114,7 +115,14 @@ void entry(void) {
     HANDLE file;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("shmkdir: start\r\n");
-    GetCurrentDirectoryA(sizeof here, here);
+    if (!fresh_workdir()) {
+        ExitProcess(1);
+    }
+    at = GetCurrentDirectoryA(sizeof here, here);
+    /* 絶対の名前の長さをそろえる測定より前に、作業場所の長さを確かめる。 */
+    if (at == 0 || at >= sizeof here || at + sizeof("\\sf\\long") > LENGTHS[0]) {
+        ExitProcess(1);
+    }
     CreateDirectoryA("sf", NULL);
     file = CreateFileA("sf\\file", GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0x80, NULL);
     WriteFile(file, "sake", 4, &done, NULL);
