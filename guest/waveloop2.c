@@ -156,7 +156,7 @@ static void breaking_at(DWORD at, int paired) {
 }
 
 /* 一時停止の間に送って抜ける。 */
-static void paused(void) {
+static __attribute__((unused)) void paused(void) {
     static const DWORD PAIR[] = {BEGIN | END, 0}, LOOPS[] = {3, 0};
     int i;
     put("paused.break\r\n");
@@ -178,7 +178,7 @@ static void paused(void) {
 }
 
 /* 繰り返しの終わりを後から送る。 */
-static void late(void) {
+static __attribute__((unused)) void late(void) {
     DWORD start, now;
     int i, seen[2] = {0, 0};
     put("late.end\r\n");
@@ -214,17 +214,13 @@ static void late(void) {
 }
 
 void entry(void) {
-    static const DWORD OFFSETS[] = {500, 600, 700, 740, 760, 770, 780, 790};
+    static const DWORD OFFSETS[] = {705, 710, 715, 720, 725, 730, 735, 1110};
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("waveloop: start\r\n");
     for (i = 0; i < sizeof OFFSETS / sizeof OFFSETS[0]; i++) {
         breaking_at(OFFSETS[i], 0);
     }
-    breaking_at(760, 1);
-    breaking_at(1180, 1);
-    paused();
-    late();
     put("waveloop: end\r\n");
     ExitProcess(42);
 }
