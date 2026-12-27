@@ -41,10 +41,6 @@ const CO_E_NOTINITIALIZED: u32 = 0x8004_01F0;
 /// # 契約
 /// - 拒む: NULL でない記述子、口の数が 0 より大きく口の列がある呼び出しは `Unsupported`
 /// - 後: COM を初期化していなければ CO_E_NOTINITIALIZED (最後のエラーは変えない)。他は [`Security::initialize`] の答え @test(sake::guests comerrs::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 状態を進めた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 ///
 /// [`Security::initialize`]: sake_ole32_core::security::Security::initialize
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, AuthServices, Va, Reserved, AuthnLevel, ImpersonationLevel, Va, Capabilities, Reserved)) -> Result<Reply, End>)]

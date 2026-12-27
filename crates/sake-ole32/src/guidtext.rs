@@ -48,10 +48,6 @@ fn read_guid(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, at: u32) -> Result
 /// # 契約
 /// - 拒む: 読めない GUID、書けない入れ物は `Unsupported`
 /// - 後: 大きさが 39 以上なら [`sake_ole32_core::guid::text_of`] を書いて 39、小さければ (負も) 何も書かず 0。最後のエラーは変えない @test(sake::guests guidtext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
 fn string_from_guid2(ctx: &mut Ctx<'_, '_, Ole32>, (id, out, capacity): (Va, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "StringFromGUID2";
@@ -67,10 +63,7 @@ fn string_from_guid2(ctx: &mut Ctx<'_, '_, Ole32>, (id, out, capacity): (Va, Va,
 /// # 契約
 /// - 拒む: [`allocated_text`] の拒むもの
 /// - 後: [`allocated_text`] の答え @test(sake::guests guidtext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`allocated_text`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, Va)) -> Result<Reply, End>)]
 fn string_from_clsid(ctx: &mut Ctx<'_, '_, Ole32>, (id, out): (Va, Va)) -> Result<Reply, End> {
     allocated_text(ctx, "StringFromCLSID", id.get(), out.get())
@@ -81,10 +74,7 @@ fn string_from_clsid(ctx: &mut Ctx<'_, '_, Ole32>, (id, out): (Va, Va)) -> Resul
 /// # 契約
 /// - 拒む: [`allocated_text`] の拒むもの
 /// - 後: [`allocated_text`] の答え @test(sake::guests guidtext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`allocated_text`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, Va)) -> Result<Reply, End>)]
 fn string_from_iid(ctx: &mut Ctx<'_, '_, Ole32>, (id, out): (Va, Va)) -> Result<Reply, End> {
     allocated_text(ctx, "StringFromIID", id.get(), out.get())
@@ -95,10 +85,7 @@ fn string_from_iid(ctx: &mut Ctx<'_, '_, Ole32>, (id, out): (Va, Va)) -> Result<
 /// # 契約
 /// - 拒む: 読めない GUID、取れないブロック、書けない出力先は `Unsupported`
 /// - 後: CoTaskMemFree で返せる 78 バイトのブロックに [`sake_ole32_core::guid::text_of`] を書いて S_OK。最後のエラーは変えない @test(sake::guests guidtext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを取った後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, u32) -> Result<Reply, End>)]
 fn allocated_text(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, id: u32, out: u32) -> Result<Reply, End> {
     let id = read_guid(ctx, api, id)?;
@@ -114,10 +101,6 @@ fn allocated_text(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, id: u32, out:
 /// - 拒む: 書けない出力先、読めない文字列は `Unsupported`
 /// - 後: NULL は 0 の GUID と S_OK、38 単位でなければ何も書かず E_INVALIDARG、`{` で始まらなければ何も書かず CO_E_IIDSTRING、他は
 ///   [`braced`] の書く分と、正しい形なら S_OK で他は CO_E_IIDSTRING。最後のエラーは変えない @test(sake::guests guidtext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, Va)) -> Result<Reply, End>)]
 fn iid_from_string(ctx: &mut Ctx<'_, '_, Ole32>, (text, out): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "IIDFromString";
@@ -142,10 +125,7 @@ fn iid_from_string(ctx: &mut Ctx<'_, '_, Ole32>, (text, out): (Va, Va)) -> Resul
 /// # 契約
 /// - 拒む: 読めない GUID は `Unsupported`
 /// - 後: 16 バイトの全てが同じなら 1、他は 0。最後のエラーは変えない @test(sake::guests guidtext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, Va)) -> Result<Reply, End>)]
 fn is_equal_guid(ctx: &mut Ctx<'_, '_, Ole32>, (left, right): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "IsEqualGUID";
