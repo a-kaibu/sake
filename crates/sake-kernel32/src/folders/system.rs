@@ -28,10 +28,6 @@ pub static APIS: [Api; 5] = [
 /// # 契約
 /// - 拒む: `write_system_name` の拒むもの
 /// - 後: `write_system_name` で `C:\\Windows\\system32` を書く @test(sake::guests volinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
 fn get_system_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (Va, DataLength)) -> Result<Reply, End> {
     write_system_name(ctx, "GetSystemDirectoryW", Chars::Wide, &[WINDOWS, SYSTEM], Out { buffer: buffer.get(), size: size.0 })
@@ -42,10 +38,6 @@ fn get_system_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (Va, 
 /// # 契約
 /// - 拒む: `write_system_name` の拒むもの
 /// - 後: `write_system_name` で `C:\\Windows` を書く @test(sake::guests volinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
 fn get_system_windows_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (Va, DataLength)) -> Result<Reply, End> {
     write_system_name(ctx, "GetSystemWindowsDirectoryA", Chars::Ansi, &[WINDOWS], Out { buffer: buffer.get(), size: size.0 })
@@ -56,10 +48,6 @@ fn get_system_windows_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size
 /// # 契約
 /// - 拒む: `write_system_name` の拒むもの
 /// - 後: `write_system_name` で `C:\\Windows` を書く @test(sake::guests volinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
 fn get_system_windows_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (Va, DataLength)) -> Result<Reply, End> {
     write_system_name(ctx, "GetSystemWindowsDirectoryW", Chars::Wide, &[WINDOWS], Out { buffer: buffer.get(), size: size.0 })
@@ -70,10 +58,6 @@ fn get_system_windows_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size
 /// # 契約
 /// - 拒む: `write_system_name` の拒むもの
 /// - 後: `write_system_name` で `C:\\Windows\\SysWOW64` を書く @test(sake::guests volinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
 fn get_system_wow64_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (Va, DataLength)) -> Result<Reply, End> {
     write_system_name(ctx, "GetSystemWow64DirectoryW", Chars::Wide, &[WINDOWS, SYSTEM_WOW64], Out { buffer: buffer.get(), size: size.0 })
@@ -84,10 +68,6 @@ fn get_system_wow64_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size):
 /// # 契約
 /// - 拒む: `write_system_name` の拒むもの
 /// - 後: `write_system_name` で `C:\\Windows` を書く @test(sake::guests volinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
 fn get_windows_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (Va, DataLength)) -> Result<Reply, End> {
     write_system_name(ctx, "GetWindowsDirectoryW", Chars::Wide, &[WINDOWS], Out { buffer: buffer.get(), size: size.0 })

@@ -63,8 +63,6 @@ impl Numbers {
     /// # 契約
     /// - 拒む: 番号が尽きれば `None`
     /// - 後: 番号は 0 でなく、使った範囲の外で、先頭ならその前、末尾ならその後ろ。新しい範囲は前の範囲と番号を含む @kani(vectored_numbers_are_fresh)
-    ///
-    /// 篩型で絞らない: 範囲はどの値でも (尽きれば `None`)
     const fn give(self, place: Place) -> Option<(u32, Numbers)> {
         match place {
             Place::First if self.lowest <= 1 => None,
@@ -89,10 +87,6 @@ impl Vectored {
     /// # 契約
     /// - 拒む: 番号が尽きれば `None`
     /// - 後: `handler` が一覧の先頭か末尾にあり、答えは 0 でなく、今までに返したどの番号とも違う @test(numbers_are_never_reused_and_keep_the_order)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: ハンドラの番地はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, List, Place, u32) -> Option<u32>)]
     pub fn add(&mut self, list: List, place: Place, handler: u32) -> Option<u32> {
         let (number, numbers) = self.numbers.give(place)?;
@@ -105,9 +99,6 @@ impl Vectored {
     ///
     /// # 契約
     /// - 後: `number` が一覧 `list` にあれば外して真。無ければ (他の一覧の番号も) 偽 @test(numbers_are_never_reused_and_keep_the_order)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (無ければ偽)
     #[flux_rs::spec(fn(&mut Self, List, u32) -> bool)]
     pub fn remove(&mut self, list: List, number: u32) -> bool {
         self.list_mut(list).remove(&number).is_some()
@@ -118,8 +109,6 @@ impl Vectored {
     /// # 契約
     /// - 拒む: 残りが無ければ `None`
     /// - 後: `after` より大きい一番小さい番号とそのハンドラ。`after` がもう一覧に無くてもよい @test(numbers_are_never_reused_and_keep_the_order)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     pub fn following(&self, list: List, after: Option<u32>) -> Option<(u32, u32)> {
         let entries = match list {
             List::Exceptions => &self.exceptions,
@@ -143,8 +132,6 @@ impl Vectored {
 ///
 /// # 契約
 /// - 後: 0xFFFFFFFF だけ真 @kani(only_minus_one_continues)
-///
-/// 篩型で絞らない: 語はどの値でも (ゲストの答え)
 const fn continues(answer: u32) -> bool {
     answer == u32::MAX
 }
@@ -156,10 +143,7 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 次のハンドラがあれば EXCEPTION_POINTERS を渡して移り、無ければ連なりの先頭から探す。続けられない失敗の知らせなら、連なりへ進まずにプロセスを例外の番号で終える @test(sake::guests vectored::the_default_host_matches_windows) @test(sake::guests oncefatal::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, ExceptionRecord, Option<u32>) -> Result<(), End>)]
     pub(super) fn vectored_after(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, after: Option<u32>) -> Result<(), End> {
         if let Some(entry) = self.own.kernel32.vectored.following(List::Exceptions, after) {
@@ -187,10 +171,7 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: EXCEPTION_CONTINUE_EXECUTION なら (続けられない例外でも) 続ける時のハンドラへ進み、他は次のハンドラへ進む @test(sake::guests vectored::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, ExceptionRecord, u32) -> Result<(), End>)]
     pub(super) fn vectored_returned(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, answer: u32) -> Result<(), End> {
         if continues(answer) {
@@ -205,10 +186,7 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 続ける時のハンドラがあれば先頭へ移り、無ければ CONTEXT で続ける @test(sake::guests vectored::the_default_host_matches_windows) @test(sake::guests seh::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block) -> Result<(), End>)]
     pub(super) fn continue_through(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block) -> Result<(), End> {
         self.continuing_after(env, thread, at, block, None)
@@ -220,10 +198,7 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: EXCEPTION_CONTINUE_EXECUTION なら残りを呼ばずに CONTEXT で続け、他は次の続ける時のハンドラへ進む @test(sake::guests vectored::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, u32) -> Result<(), End>)]
     pub(super) fn continuing_returned(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, answer: u32) -> Result<(), End> {
         if continues(answer) {
@@ -239,10 +214,7 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 次のハンドラがあれば EXCEPTION_POINTERS を渡して移り、無ければ CONTEXT で続ける @test(sake::guests vectored::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, Option<u32>) -> Result<(), End>)]
     fn continuing_after(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, after: Option<u32>) -> Result<(), End> {
         if let Some(entry) = self.own.kernel32.vectored.following(List::Continues, after) {
@@ -258,10 +230,7 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 段と番号を配送の状態に覚え、戻り先と EXCEPTION_POINTERS を置いてハンドラへ移る。置けなければプロセスを例外の番号で終える @test(sake::guests vectored::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックへ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, Stage, (u32, u32)) -> Result<(), End>)]
     fn call_vectored(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, stage: Stage, entry: (u32, u32)) -> Result<(), End> {
         let (number, handler) = entry;

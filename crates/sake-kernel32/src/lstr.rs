@@ -105,10 +105,6 @@ fn copy_counted<E: Encoded>(mem: &mut abi::Batch<'_, '_>, to: TextOut<E>, from: 
 /// # 契約
 /// - 拒む: メモリの経路の障害なら `End`
 /// - 後: 写し終えれば `to`、読めない・書けないアドレスに着けば 0 @test(sake::guests lstr::the_default_host_matches_windows) @test(sake::guests lstrw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, TextOut<E>, TextIn<E>) -> Result<Reply, End>)]
 fn copy_to<E: Encoded>(ctx: &mut Ctx<'_, '_, Kernel32>, to: TextOut<E>, from: TextIn<E>) -> Result<Reply, End> {
     match abi::batch(ctx.process(), ctx.env(), |mem| copy_all(mem, to, from))? {
@@ -120,10 +116,6 @@ fn copy_to<E: Encoded>(ctx: &mut Ctx<'_, '_, Kernel32>, to: TextOut<E>, from: Te
 /// # 契約
 /// - 拒む: メモリの経路の障害なら `End`
 /// - 後: 写し終えれば `to`。読めない・書けないアドレスに着けば、そこまでを書いて 0 (最後のエラーは変えない) @test(sake::guests lstr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (TextOut<Ansi>, TextIn<Ansi>)) -> Result<Reply, End>)]
 fn lstrcpy_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from): (TextOut<Ansi>, TextIn<Ansi>)) -> Result<Reply, End> {
     copy_to(ctx, to, from)
@@ -132,10 +124,6 @@ fn lstrcpy_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from): (TextOut<Ansi>, TextIn
 /// # 契約
 /// - 拒む: メモリの経路の障害なら `End`
 /// - 後: 2 バイトの単位で 0 まで写し終えれば `to`。読めない・書けないアドレスに着けば、そこまでを書いて 0 (最後のエラーは変えない) @test(sake::guests lstrw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (TextOut<Wide>, TextIn<Wide>)) -> Result<Reply, End>)]
 fn lstrcpy_w(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from): (TextOut<Wide>, TextIn<Wide>)) -> Result<Reply, End> {
     copy_to(ctx, to, from)
@@ -144,10 +132,6 @@ fn lstrcpy_w(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from): (TextOut<Wide>, TextIn
 /// # 契約
 /// - 拒む: メモリの経路の障害なら `End`
 /// - 後: `count` (符号なし) が 0 なら何もせずに `to`。他は読み元のバイトを読んでは、0 でなく残りが 2 以上の間写し、0 を書いて `to`。読めない・書けないアドレスに着けば、そこまでを書いて 0 (最後のエラーは変えない) @test(sake::guests lstr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (TextOut<Ansi>, TextIn<Ansi>, Capacity)) -> Result<Reply, End>)]
 fn lstrcpyn_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from, count): (TextOut<Ansi>, TextIn<Ansi>, Capacity)) -> Result<Reply, End> {
     copy_up_to(ctx, to, from, count)
@@ -156,10 +140,6 @@ fn lstrcpyn_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from, count): (TextOut<Ansi>
 /// # 契約
 /// - 拒む: メモリの経路の障害なら `End`
 /// - 後: 2 バイトの単位で [`lstrcpyn_a`] と同じ @test(sake::guests x64text::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (TextOut<Wide>, TextIn<Wide>, Capacity)) -> Result<Reply, End>)]
 fn lstrcpyn_w(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from, count): (TextOut<Wide>, TextIn<Wide>, Capacity)) -> Result<Reply, End> {
     copy_up_to(ctx, to, from, count)
@@ -170,10 +150,6 @@ fn lstrcpyn_w(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from, count): (TextOut<Wide>
 /// # 契約
 /// - 拒む: メモリの経路の障害なら `End`
 /// - 後: [`copy_counted`] で写し終えれば `to`、読めない・書けないアドレスに着けば 0 @test(sake::guests lstr::the_default_host_matches_windows) @test(sake::guests x64text::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, TextOut<E>, TextIn<E>, Capacity) -> Result<Reply, End>)]
 fn copy_up_to<E: Encoded>(ctx: &mut Ctx<'_, '_, Kernel32>, to: TextOut<E>, from: TextIn<E>, count: Capacity) -> Result<Reply, End> {
     match abi::batch(ctx.process(), ctx.env(), |mem| copy_counted(mem, to, from, count))? {
@@ -185,10 +161,7 @@ fn copy_up_to<E: Encoded>(ctx: &mut Ctx<'_, '_, Kernel32>, to: TextOut<E>, from:
 /// # 契約
 /// - 拒む: メモリの経路の障害なら `End`
 /// - 後: 終わりの 0 を含めないバイトの数。NULL か、終わりまでに読めないアドレスがあれば 0 (最後のエラーは変えない) @test(sake::guests lstr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (TextIn<Ansi>,)) -> Result<Reply, End>)]
 fn lstrlen_a(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (TextIn<Ansi>,)) -> Result<Reply, End> {
     let counted = abi::batch(ctx.process(), ctx.env(), |mem| length_of(mem, Encoding::Ansi, text.va().get()))?;
@@ -201,10 +174,7 @@ fn lstrlen_a(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (TextIn<Ansi>,)) -> Resul
 /// # 契約
 /// - 拒む: メモリの経路の障害なら `End`
 /// - 後: 終わりの 0 を含めないUTF-16 の単位の数。NULL か、終わりまでに読めないアドレスがあれば 0 (最後のエラーは変えない) @test(sake::guests cmpw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (TextIn<Wide>,)) -> Result<Reply, End>)]
 fn lstrlen_w(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (TextIn<Wide>,)) -> Result<Reply, End> {
     let counted = abi::batch(ctx.process(), ctx.env(), |mem| length_of(mem, Encoding::Wide, text.va().get()))?;
@@ -234,8 +204,6 @@ fn append(mem: &mut abi::Batch<'_, '_>, to: TextOut<Ansi>, from: TextIn<Ansi>) -
 /// # 契約
 /// - 拒む: `order` が長さ以上なら None
 /// - 後: `end` + (長さ - 1 - `order`) (32 ビットで回る) の番地と `tail` の (長さ - 1 - `order`) 番目のバイト @kani(lstrcat_backward_writes)
-///
-/// 篩型で絞らない: 番地はゲストの値で u32 の全ての値をとり、バイトはゲストのメモリの値
 fn backward_write(end: u32, tail: &[u8], order: usize) -> Option<(Va, u8)> {
     let offset = tail.len().checked_sub(order)?.checked_sub(1)?;
     let byte = *tail.get(offset)?;
@@ -262,8 +230,6 @@ fn terminated(mem: &mut abi::Batch<'_, '_>, text: Va) -> Result<Vec<u8>, MemFaul
 /// # 契約
 /// - 拒む: メモリの経路の障害なら `End`
 /// - 後: 書き先の終わりに読み元を写し終えれば `to`。読めない・書けないアドレスに着けば 0 (読み元が読めなければ何も書かない) (最後のエラーは変えない) @test(sake::guests lstr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中で止まる
 fn lstrcat_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from): (TextOut<Ansi>, TextIn<Ansi>)) -> Result<Reply, End> {
     match abi::batch(ctx.process(), ctx.env(), |mem| append(mem, to, from))? {
         Ok(()) => Ok(Reply::Return(to.va().get())),

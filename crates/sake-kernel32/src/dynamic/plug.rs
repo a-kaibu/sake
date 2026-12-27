@@ -42,10 +42,6 @@ fn split_file(path: &HostPath) -> Option<(HostPath, String)> {
 /// - 拒む: [`read_path_in`] の拒む名前、ASCII でないファイルの名前、同じ名前で別のファイルの DLL が読み込んで
 ///   あるとき、[`advance`] の拒むものなら `End`
 /// - 後: 同じファイルを読み込んであれば数を一つ増やしてその基底 (最後のエラーは変えない)。なければ読み込みを始め、[`advance`] の答え @test(sake::guests loadplug::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み込みの途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars, bool) -> Result<Reply, End>)]
 pub(super) fn load_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars, altered: bool) -> Result<Reply, End> {
     let path = match read_path_in(ctx, api, name, chars)? {
@@ -72,8 +68,6 @@ pub(super) fn load_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name
 /// # 契約
 /// - 拒む: 数があふれれば `None`
 /// - 後: [`Counting::Added`] は外れない DLL の他の数を一つ増やし、[`Counting::Pinned`] は外れない印を付け、[`Counting::Unchanged`] は何も変えない @kani(plug_counts)
-///
-/// 篩型で絞らない: 数はどの値でも (あふれは断る)
 pub(super) const fn counted(loads: u32, pinned: bool, counting: Counting) -> Option<(u32, bool)> {
     match (counting, pinned) {
         (Counting::Unchanged, _) | (Counting::Added, true) => Some((loads, pinned)),
@@ -118,7 +112,6 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: 
 /// # 契約
 /// - 拒む: 読み込んでいなければ内部の不変条件の違反、数があふれれば `Unsupported`
 /// - 後: 数を一つ増やして基底 (最後のエラーは変えない) @test(sake::guests loadplug::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 錠に入った後で数があふれて止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &str) -> Result<Reply, End>)]
 pub(super) fn again(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: &str) -> Result<Reply, End> {
@@ -137,8 +130,6 @@ pub(super) fn again(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: 
 /// # 契約
 /// - 拒む: [`needs::left_by_load`]・[`begin`] の拒むもの
 /// - 後: [`begin`] の答え。[`table_runtime`] の DLL は、Windows で一緒に読み込まれる DLL の初期化が残す値を最後のエラーに書く (DllMain を持たないので、すぐに読み終わる) @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests loadquartz::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み込みの途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &str) -> Result<Reply, End>)]
 pub(super) fn named(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: &str) -> Result<Reply, End> {
     let left = if table_runtime(wanted) { needs::left_by_load(ctx, api, module_stem(wanted))? } else { None };
@@ -173,10 +164,7 @@ fn begin(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: String, sea
 /// # 契約
 /// - 拒む: 読み込んでいなければ内部の不変条件の違反、[`leaving`] の拒むもの
 /// - 後: 外れない DLL と数が 0 の DLL は変えない。外れる DLL が無ければ `None` @test(sake::guests loadplug::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 数を減らした後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (探すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Option<Leaving>, End>)]
 fn dropped(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u32) -> Result<Option<Leaving>, End> {
     let modules = needs::modules_mut(ctx);
@@ -195,10 +183,7 @@ fn dropped(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u32) -> Res
 /// # 契約
 /// - 拒む: [`dropped`]・[`detach`] の拒むもの
 /// - 後: 起動のときに読み込んだ DLL は何もせず TRUE。他は数を一つ減らし、着かなくなった DLL を [`leaving`] の順に外して TRUE。[`table_runtime`] の DLL (quartz.dll) が外れれば最後のエラーは ERROR_CLASS_DOES_NOT_EXIST @test(sake::guests loadplug::the_default_host_matches_windows) @test(sake::guests loadquartz::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 数を減らした後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Reply, End>)]
 pub(super) fn free(ctx: &mut Ctx<'_, '_, Kernel32>, base: u32) -> Result<Reply, End> {
     const API: &str = "FreeLibrary";

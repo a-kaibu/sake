@@ -86,8 +86,6 @@ enum Wanted {
 /// # 契約
 /// - 拒む: 測った番号と地域の表に無い番号は `None`
 /// - 後: 0 と利用者・システム・独自の既定の名前は既定に戻す。測った中立の地域・不変の地域・並べ方の指定と、表の地域は設定する。測った無い番号は無効 @test(sake::guests thrlocale::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn wanted(value: u32) -> Option<Wanted> {
     let ansi = match value {
         0 | 0x400 | 0x800 | 0xC00 | 0x1000 => return Some(Wanted::Default),
@@ -104,10 +102,6 @@ fn wanted(value: u32) -> Option<Wanted> {
 /// # 契約
 /// - 拒む: [`wanted`] の拒む番号は `Unsupported`
 /// - 後: 呼んだスレッドだけの地域を変えて TRUE (最後のエラーは変えない)。無い地域は ERROR_INVALID_PARAMETER で FALSE (地域は変わらない) @test(sake::guests thrlocale::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber,)) -> Result<Reply, End>)]
 fn set_thread_locale(ctx: &mut Ctx<'_, '_, Kernel32>, (value,): (LocaleNumber,)) -> Result<Reply, End> {
     let locale = match wanted(value.0).ok_or(unsupported("SetThreadLocale", Kernel32Case::UnmeasuredThreadLocale))? {
@@ -123,12 +117,7 @@ fn set_thread_locale(ctx: &mut Ctx<'_, '_, Kernel32>, (value,): (LocaleNumber,))
 /// `GetThreadLocale`。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 呼んだスレッドに設定した地域、無ければ既定の地域 (最後のエラーは変えない) @test(sake::guests thrlocale::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 fn get_thread_locale(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(match ctx.core().thread_locale(ctx.thread()) {
@@ -140,12 +129,7 @@ fn get_thread_locale(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, E
 /// `GetUserDefaultLCID`・`GetSystemDefaultLCID` (利用者とシステムの既定は実行の設定の一つの地域)。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 既定の地域 (最後のエラーは変えない) @test(sake::guests lcdump::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 const fn default_lcid(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(default_locale(ctx)))
@@ -155,12 +139,7 @@ const fn default_lcid(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, 
 /// 機械を真似る。日本語版 Windows 実機 guest/uilang.ja-golden は三つとも 0x0411)。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 既定の地域の言語 (最後のエラーは変えない) @test(sake::guests lcdump::the_default_host_matches_windows) @test(sake::guests uilang_matches_japanese_windows) @test(sake::guests idealproc::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 const fn get_system_default_lang_id(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(default_locale(ctx) & 0xFFFF))
@@ -171,8 +150,6 @@ const fn get_system_default_lang_id(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> 
 /// # 契約
 /// - 拒む: 測っていない種類なら `None`
 /// - 後: `japanese` なら日本語 (日本)、他は英語 (米国) の値 @test(sake::guests lcdump::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類はどの値でも (表を引くだけ)
 pub(crate) fn locale_entry(kind: u32, japanese: bool, code_page: CodePage) -> Option<Entry> {
     let screen = match code_page {
         CodePage::Japanese => JAPANESE_SCREEN.as_slice(),
@@ -187,10 +164,6 @@ pub(crate) fn locale_entry(kind: u32, japanese: bool, code_page: CodePage) -> Op
 /// # 契約
 /// - 拒む: 英語 (米国)・日本語 (日本)・既定でない地域、測っていない種類、数で返せない種類、測っていない形の問い合わせ (無い種類や最後のエラーを 0 にする名前の、長さだけ・足りない場所・数で)、書けない場所は `Unsupported`
 /// - 後: 長さ 0 なら 0 で終わる文字列の長さ、足りれば書いてその長さ、足りなければ (文字列は入るだけ書いて) 0 と ERROR_INSUFFICIENT_BUFFER。LOCALE_RETURN_NUMBER は DWORD の数を書いて 4。無い種類は 0 と ERROR_INVALID_FLAGS。英語の地域の表示の名前は書いた後で最後のエラーを 0 にする @test(sake::guests nls::the_default_host_matches_windows) @test(sake::guests lcdump::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Number, Va, DataLength)) -> Result<Reply, End>)]
 fn get_locale_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, out, len): (LocaleNumber, Number, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GetLocaleInfoA";
@@ -222,10 +195,6 @@ fn get_locale_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, out, len): 
 /// # 契約
 /// - 拒む: 数で返せない種類、最後のエラーを 0 にする名前の長さだけ・足りない場所・数での問い合わせ、書けない場所は `Unsupported`
 /// - 後: 長さ 0 なら 0 で終わる文字列の長さ、足りれば書いてその長さ、足りなければ (文字列は入るだけ書いて) 0 と ERROR_INSUFFICIENT_BUFFER。数なら DWORD を書いて 4。`clears` なら書いた後で最後のエラーを 0 にする @test(sake::guests nls::the_default_host_matches_windows) @test(sake::guests locales::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの番地と長さはどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, bool, &[u8], bool, u32, u32) -> Result<Reply, End>)]
 fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, base: u32, number: bool, text: &[u8], clears: bool, out: u32, len: u32) -> Result<Reply, End> {
     const API: &str = "GetLocaleInfoA";
@@ -264,8 +233,6 @@ fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, base: u32, number: bool, text: &[u8],
 /// # 契約
 /// - 拒む: 表の 7 つの種類の他は `Unsupported` (UnmeasuredKindInRegion)
 /// - 後: LOCALE_ILANGUAGE は番号の下の 16 ビットの 4 桁の小文字の 16 進、コードページは 10 進、略称と英語の名前は表のバイト (地域にコードページが無い名前は `code_page` で測ったもの) @test(sake::guests locales::the_default_host_matches_windows) @kani(installed_region_values)
-///
-/// 篩型で絞らない: 種類はどの値でも (表と比べるだけ)
 fn installed_value(region: &Installed, base: u32, code_page: CodePage) -> Result<Vec<u8>, End> {
     let name = |name: Name| match (name, code_page) {
         (Name::Fixed(bytes), _) | (Name::BySystem { western: bytes, .. }, CodePage::Western) | (Name::BySystem { japanese: bytes, .. }, CodePage::Japanese) => bytes.to_vec(),
@@ -321,8 +288,6 @@ const LCID_ALTERNATE_SORTS: u32 = 4;
 ///
 /// # 契約
 /// - 後: 0・1・2 は Installed、4 は AlternateSorts、3 と 8 は Refused、他は Unmeasured @kani(locale_listing_flags)
-///
-/// 篩型で絞らない: 旗はどの値でも (表と比べるだけ)
 const fn listing(flags: u32) -> Listing {
     match flags {
         0 | LCID_INSTALLED | LCID_SUPPORTED => Listing::Installed,
@@ -337,10 +302,6 @@ const fn listing(flags: u32) -> Listing {
 /// # 契約
 /// - 拒む: 呼び戻しが NULL か測っていない旗は `Unsupported`
 /// - 後: [`listing`] が断れば FALSE と ERROR_INVALID_FLAGS。さもなければ地域の番号を 8 桁の小文字の 16 進の文字列にして表の順に一つずつ呼び戻しへ渡し、0 が返るか尽きれば TRUE。最後のエラーは変えない @test(sake::guests locales::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags)) -> Result<Reply, End>)]
 fn enum_system_locales_a(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, flags): (Va, Flags)) -> Result<Reply, End> {
     const API: &str = "EnumSystemLocalesA";
@@ -362,8 +323,6 @@ fn enum_system_locales_a(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, flags): (Va, Fl
 ///
 /// # 契約
 /// - 後: 性質が成り立たなければ panic する @test(japanese_screen_names_come_first)
-///
-/// 篩型で絞らない: 種類はどの値でも (表を引いて比べるだけ)
 #[cfg(any(test, kani))]
 fn japanese_screen_holds(kind: u32, japanese: bool) {
     let found = locale_entry(kind, japanese, CodePage::Japanese);

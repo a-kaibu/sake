@@ -40,8 +40,6 @@ const MACHINE_AMD64: u16 = 0x8664;
 ///
 /// # 契約
 /// - 後: ノード 0 はシステムの親和性のマスク、他は `None` (guest/numaspin.golden の node) @test(sake::guests numaspin::the_default_host_matches_windows) @kani(processor_node_mask)
-///
-/// 篩型で絞らない: 番号はゲストの値の全て
 pub(super) const fn node_mask(node: u16) -> Option<u32> {
     if node == 0 { Some(sake::win::kernel32::affinity::PROCESSORS) } else { None }
 }
@@ -50,8 +48,6 @@ pub(super) const fn node_mask(node: u16) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 32 ビットは 12 バイト、64 ビットは 16 バイトで、先頭がマスク、残りは 0 @kani(processor_group_affinity)
-///
-/// 篩型で絞らない: マスクはどの値でも (並べるだけ)
 pub(super) fn group_affinity(word: Word, mask: u32) -> Vec<u8> {
     let mut bytes = u64::from(mask).to_le_bytes().to_vec();
     let (address, total) = match word {
@@ -74,7 +70,6 @@ fn put(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: Va, bytes: &[u8]
 ///
 /// # 契約
 /// - 後: 0 を返し、何も変えない (最後のエラーも) @test(sake::guests numaspin::the_default_host_matches_windows)
-/// - 変える: なし
 const fn zero_without_changes(_ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(0))
 }
@@ -84,8 +79,6 @@ const fn zero_without_changes(_ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Resul
 /// # 契約
 /// - 拒む: 書けない出力先は `Unsupported`
 /// - 後: 4 バイトの 0 (組 0 の処理器 0)。最後のエラーは変えない @test(sake::guests numaspin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn current_processor_number_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
     put(ctx, "GetCurrentProcessorNumberEx", out, &[0; 4])?;
     Ok(Reply::Return(0))
@@ -96,8 +89,6 @@ fn current_processor_number_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -
 /// # 契約
 /// - 拒む: 書けない出力先は `Unsupported`
 /// - 後: 0 を書いて TRUE。最後のエラーは変えない (guest/numaspin.golden の highest) @test(sake::guests numaspin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn highest_node_number(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
     put(ctx, "GetNumaHighestNodeNumber", out, &0u32.to_le_bytes())?;
     Ok(Reply::Return(TRUE))
@@ -108,8 +99,6 @@ fn highest_node_number(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result
 /// # 契約
 /// - 拒む: 書けない出力先は `Unsupported`
 /// - 後: ノード 0 はマスクを 64 ビットで書いて TRUE、他は何も書かず FALSE と ERROR_INVALID_PARAMETER @test(sake::guests numaspin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn node_processor_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (node, out): (Number, Va)) -> Result<Reply, End> {
     let [low, ..] = node.0.to_le_bytes();
     let Some(mask) = node_mask(u16::from(low)) else {
@@ -124,8 +113,6 @@ fn node_processor_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (node, out): (Number, Va
 /// # 契約
 /// - 拒む: 書けない出力先は `Unsupported`
 /// - 後: ノード 0 は [`group_affinity`] を書いて TRUE、他は何も書かず FALSE と ERROR_INVALID_PARAMETER @test(sake::guests numaspin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn node_processor_mask_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (node, out): (Number, Va)) -> Result<Reply, End> {
     let [low, high, ..] = node.0.to_le_bytes();
     let Some(mask) = node_mask(u16::from_le_bytes([low, high])) else {
@@ -141,10 +128,6 @@ fn node_processor_mask_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (node, out): (Number,
 /// # 契約
 /// - 拒む: x64 のプログラムからの呼び出し (測っていない)、[`wow64_target`] の拒むハンドル、書けない出力先は `Unsupported`
 /// - 後: 自分のプロセスは i386、NULL のハンドルは 0 を書き、OS の出力先があれば AMD64 を書いて TRUE。最後のエラーは変えない (guest/numaspin.golden の wow2) @test(sake::guests numaspin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn is_wow64_process2(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, machine, native): (Handle, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IsWow64Process2";
     match needs::word(ctx) {

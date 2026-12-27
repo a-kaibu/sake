@@ -64,8 +64,6 @@ impl Class {
     /// # Errors
     ///
     /// 番地かポインタの幅の値が 32 ビットに収まらない。
-    ///
-    /// 篩型で絞らない: 値はどれでも (収まらなければ断る)
     pub fn word(self, slot: u64) -> Result<u32, Lost> {
         narrow_word(match self {
             Self::Low => Kind::Handle,
@@ -100,8 +98,6 @@ macro_rules! portable_as {
         impl $crate::win::portable::Portable for $name {
             const CLASS: $crate::win::portable::Class = $crate::win::portable::Class::$class;
 
-            ///
-            /// 篩型で絞らない: 値はどれでも (収まらなければ断る)
             fn from_slot(slot: u64, _: $crate::win::word::Word) -> Result<Self, $crate::win::portable::Lost> {
                 $crate::win::portable::Class::$class.word(slot).map(<$name as $crate::win::args::FromArg>::from_arg)
             }
@@ -161,8 +157,6 @@ crate::portable_address!(Param, WordInOut, Va);
 impl<E> Portable for TextIn<E> {
     const CLASS: Class = Class::Address;
 
-    ///
-    /// 篩型で絞らない: 値はどれでも (収まらなければ断る)
     fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
         Class::Address.word(slot).map(Self::from_arg)
     }
@@ -171,8 +165,6 @@ impl<E> Portable for TextIn<E> {
 impl<E> Portable for TextOut<E> {
     const CLASS: Class = Class::Address;
 
-    ///
-    /// 篩型で絞らない: 値はどれでも (収まらなければ断る)
     fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
         Class::Address.word(slot).map(Self::from_arg)
     }
@@ -181,8 +173,6 @@ impl<E> Portable for TextOut<E> {
 impl Portable for Ptr {
     const CLASS: Class = Class::Full;
 
-    ///
-    /// 篩型で絞らない: 値はどれでも (写すだけ)
     fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
         Ok(Ptr::new(slot))
     }
@@ -195,8 +185,6 @@ pub struct SizeT(pub u64);
 impl Portable for SizeT {
     const CLASS: Class = Class::Full;
 
-    ///
-    /// 篩型で絞らない: 値はどれでも (写すだけ)
     fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
         Ok(SizeT(slot))
     }
@@ -209,8 +197,6 @@ pub struct LongPtr(pub u64);
 impl Portable for LongPtr {
     const CLASS: Class = Class::Full;
 
-    ///
-    /// 篩型で絞らない: 値はどれでも (写すだけ)
     fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
         Ok(LongPtr(slot))
     }
@@ -238,8 +224,6 @@ impl PortableArgs for () {
     const COUNT: usize = 0;
     const ARGS: u8 = 0;
 
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     fn from_slots(slots: &[u64], _: Word) -> Option<Result<Self, Lost>> {
         slots.is_empty().then_some(Ok(()))
     }
@@ -260,8 +244,6 @@ macro_rules! tuples {
             const COUNT: usize = $count;
             const ARGS: u8 = arg_byte($count);
 
-            ///
-            /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
             fn from_slots(slots: &[u64], width: Word) -> Option<Result<Self, Lost>> {
                 let [$($slot),+]: [u64; $count] = slots.try_into().ok()?;
                 Some((|| Ok(($($name::from_slot($slot, width)?,)+)))())
@@ -358,8 +340,6 @@ macro_rules! out_types {
         }
 
         impl FromArg for $name {
-            ///
-            /// 篩型で絞らない: 番地はどの値でも
             fn from_arg(word: u32) -> Self {
                 Self::narrow(Va::new(word))
             }
@@ -368,8 +348,6 @@ macro_rules! out_types {
         impl Portable for $name {
             const CLASS: Class = Class::Full;
 
-            ///
-            /// 篩型で絞らない: 値はどれでも (収まらなければ断る)
             fn from_slot(slot: u64, width: Word) -> Result<Self, Lost> {
                 Class::Address.word(slot).map(|at| Self { at: Va::new(at), width })
             }
@@ -418,8 +396,6 @@ impl SecurityIn {
 }
 
 impl FromArg for SecurityIn {
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     fn from_arg(word: u32) -> Self {
         Self::narrow(Va::new(word))
     }
@@ -428,8 +404,6 @@ impl FromArg for SecurityIn {
 impl Portable for SecurityIn {
     const CLASS: Class = Class::Full;
 
-    ///
-    /// 篩型で絞らない: 値はどれでも (収まらなければ断る)
     fn from_slot(slot: u64, width: Word) -> Result<Self, Lost> {
         Class::Address.word(slot).map(|at| Self { at: Va::new(at), width })
     }

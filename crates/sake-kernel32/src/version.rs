@@ -49,8 +49,6 @@ impl Form {
     /// # 契約
     /// - 拒む: 二つのどちらの大きさでもなければ `None` (GetVersionEx は ERROR_INSUFFICIENT_BUFFER)
     /// - 後: OSVERSIONINFO なら後ろの欄が無く `Tail::Absent`、OSVERSIONINFOEX なら場所 @kani(version_structure_sizes) @test(sake::guests wideenv::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 大きさはゲストの値で、u32 の全ての値をとる
     const fn tail(self, size: u32) -> Option<Tail> {
         if size == self.plain {
             Some(Tail::Absent)
@@ -82,8 +80,6 @@ const PRODUCT_WORKSTATION: u8 = 1;
 ///
 /// # 契約
 /// - 後: サービスパック 0.0、wSuiteMask 0x300、wProductType 1 (VER_NT_WORKSTATION)、wReserved 0 (guest/versionex.golden の sp・suite・product・reserved) @test(sake::guests versionex::the_default_host_matches_windows) @kani(version_ex_tail)
-///
-/// 篩型で絞らない: 引数が無い
 const fn ex_tail() -> [u8; 8] {
     let [suite_low, suite_high] = SUITE_MASK.to_le_bytes();
     [0, 0, 0, 0, suite_low, suite_high, PRODUCT_WORKSTATION, 0]
@@ -94,10 +90,6 @@ const fn ex_tail() -> [u8; 8] {
 /// # 契約
 /// - 拒む: 読めないか書けない場所は `api` の `Unsupported`
 /// - 後: 大きさが `form` の二つの一方なら版 6.2.9200 と VER_PLATFORM_WIN32_NT と空の szCSDVersion (終わりの 0 の一文字だけ) を書いて TRUE で最後のエラーを変えない。EX の大きさなら加えて [`ex_tail`] を書く (構造の後ろは書かない)。他の大きさは FALSE と ERROR_INSUFFICIENT_BUFFER @test(sake::guests version::the_default_host_matches_windows) @test(sake::guests versionex::the_default_host_matches_windows) @test(sake::guests wideenv::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Form, u32) -> Result<Reply, End>)]
 fn answer_version(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, form: Form, info: u32) -> Result<Reply, End> {
     let size = abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(info)).or_fault()?.map_err(|_| unsupported(api, Kernel32Case::UnreadablePlace))?;
@@ -117,10 +109,6 @@ fn answer_version(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, form: Form
 /// # 契約
 /// - 拒む: [`answer_version`] の拒むもの
 /// - 後: ANSI の構造の [`answer_version`] @test(sake::guests version::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn get_version_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<Reply, End> {
     answer_version(ctx, "GetVersionExA", NARROW, info.get())
@@ -129,10 +117,6 @@ fn get_version_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<R
 /// # 契約
 /// - 拒む: [`answer_version`] の拒むもの
 /// - 後: UTF-16 の構造の [`answer_version`] @test(sake::guests wideenv::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn get_version_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<Reply, End> {
     answer_version(ctx, "GetVersionExW", WIDE, info.get())
@@ -146,9 +130,7 @@ const fn packed_version() -> u32 {
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: GetVersionExA と同じ版 6.2.9200 を詰めた 0x23F00206 を返し、最後のエラーを変えない @test(sake::guests version::the_default_host_matches_windows)
-/// - 変える: なし
 const fn get_version(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(packed_version()))
 }

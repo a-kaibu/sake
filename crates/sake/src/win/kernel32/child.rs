@@ -126,10 +126,6 @@ pub(in crate::win) const EXEC_STARTED: u32 = 33;
 /// # 契約
 /// - 拒む: 書けなければ (呼び出しのときは読めた) `CreateProcessA` の `Unsupported`。kome の失敗は `End`
 /// - 後: プロセスのハンドル・スレッドのハンドル・プロセス ID・スレッド ID を `information` へ書く (guest/childproc.golden の create.*) @test(sake::guests childproc::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリへ書くだけ)
 #[flux_rs::spec(fn(ProcessId, &mut crate::win::Env, Va, [u32; 4]) -> Result<(), End>)]
 pub(in crate::win) fn write_information(process: ProcessId, env: &mut crate::win::Env<'_>, information: Va, values: [u32; 4]) -> Result<(), End> {
     let mut bytes = Vec::with_capacity(16);

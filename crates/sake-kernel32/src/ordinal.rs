@@ -33,8 +33,6 @@ const MAX_TEXT: usize = 0x7FFF;
 ///
 /// # 契約
 /// - 後: 初めに違う単位の番号の順 (`fold` なら [`upper`] にした番号)。違う単位が無ければ長さの順 @kani(ordinal_order) @test(sake::guests localeids::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 fn order(one: &[u16], two: &[u16], fold: bool) -> Ordering {
     if fold { one.iter().map(|unit| upper(*unit)).cmp(two.iter().map(|unit| upper(*unit))) } else { one.cmp(two) }
 }
@@ -53,10 +51,6 @@ struct Text {
 /// # 契約
 /// - 拒む: 終わりの 0 が [`MAX_TEXT`] 単位までに無ければ `Unsupported`
 /// - 後: 長さが -1 なら終わりの 0 の前まで数える。NULL の番地と -1 より小さい長さは ERROR_INVALID_PARAMETER の答え、読めなければアクセス違反の返事 @test(sake::guests localeids::the_default_host_matches_windows) @test(sake::guests rawptrk::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの番地と長さはどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32) -> Result<Result<Text, Reply>, End>)]
 fn measured(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32, length: u32) -> Result<Result<Text, Reply>, End> {
     let signed = length.cast_signed();
@@ -84,10 +78,6 @@ const CHUNK: u32 = 64;
 /// # 契約
 /// - 拒む: 長さが -1 で長すぎる文字列は `Unsupported`。違う単位までに読めない所があればアクセス違反の返事
 /// - 後: 前なら 1、同じなら 2、後なら 3 で、最後のエラーは変えない。NULL の文字列・-1 より小さい長さ・0 と 1 の他の旗は 0 と ERROR_INVALID_PARAMETER @test(sake::guests localeids::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength, Va, DataLength, Bool32)) -> Result<Reply, End>)]
 fn compare_string_ordinal(ctx: &mut Ctx<'_, '_, Kernel32>, (one, one_length, two, two_length, fold): (Va, DataLength, Va, DataLength, Bool32)) -> Result<Reply, End> {
     if fold.0 > 1 || two.get() == 0 || two_length.0.cast_signed() < -1 {
@@ -129,10 +119,6 @@ fn compare_string_ordinal(ctx: &mut Ctx<'_, '_, Kernel32>, (one, one_length, two
 /// # 契約
 /// - 拒む: 読めなければ (一つ目が先) アクセス違反の返事
 /// - 後: 二つの単位の並び @test(sake::guests localeids::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの番地と長さはどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, Va, u32) -> Result<Result<(Vec<u16>, Vec<u16>), Reply>, End>)]
 fn read_pair(ctx: &mut Ctx<'_, '_, Kernel32>, one: Va, two: Va, count: u32) -> Result<Result<(Vec<u16>, Vec<u16>), Reply>, End> {
     let bytes = sake::guest::host_len(count.saturating_mul(2));
@@ -151,8 +137,6 @@ fn read_pair(ctx: &mut Ctx<'_, '_, Kernel32>, one: Va, two: Va, count: u32) -> R
 ///
 /// # 契約
 /// - 後: 2 バイトずつの単位 (余りの 1 バイトは捨てる) @test(sake::guests localeids::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
 fn units(bytes: &[u8]) -> Vec<u16> {
     bytes.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).collect()
 }

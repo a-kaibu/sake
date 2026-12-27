@@ -16,9 +16,6 @@ use sake_kernel32_core::clock::{calendar, to_local};
 ///
 /// # 契約
 /// - 後: [`local_now`] と同じ欄 @test(sake::win16 the_dos_clock_is_the_local_time)
-/// - 変える: env
-///
-/// 篩型で絞らない: 整数を受け取らない
 pub(in crate::win) fn local_words(env: &mut Env<'_>) -> [u16; 8] {
     let wall = env.host.wall();
     let bytes = calendar(to_local(wall.utc, wall.bias));

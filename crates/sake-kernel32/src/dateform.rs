@@ -58,8 +58,6 @@ enum What {
 /// # 契約
 /// - 拒む: 予約のビットのある番号は ERROR_INVALID_PARAMETER、測っていない地域は `Unsupported`
 /// - 後: 0x409 は英語と 1252、0x411 は日本語と 932、0x7F は地域によらない言葉と 1252、既定の番号 (0x400・0x800・0) は `acp` の地域 @test(sake::guests datefmt::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 地域の番号はどの値でも (表と比べるだけ)
 fn language_of(api: &'static str, locale: u32, acp: CodePage) -> Result<Result<(Language, CodePage), WinError>, End> {
     Ok(match locale {
         0x0409 => Ok((Language::English, CodePage::Western)),
@@ -104,8 +102,6 @@ enum Plan {
 /// # 契約
 /// - 拒む: [`language_of`] と [`read_units`] の拒むもの、932 で読めない A 版の書式は `Unsupported`
 /// - 後: 冒頭の順で断り、書式の文字と終わりの 0 を書いてその長さ (終わりの 0 を含む) を返す。大きさ 0 なら書かずに長さだけを返す。成功は、元号を初めて読んだときと A 版の長い答えで最後のエラーを 0 にする他は変えない @test(sake::guests datefmt::the_default_host_matches_windows) @test(sake::guests eradate::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn format(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, what: What, chars: Chars, request: &Request) -> Result<Reply, End> {
     if request.size.cast_signed() < 0 || (request.text == 0 && request.size != 0) {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
@@ -172,10 +168,6 @@ fn format(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, what: What, chars:
 /// # 契約
 /// - 拒む: [`read_name_bytes`] の拒むもの、変換できなければ `Unsupported`
 /// - 後: MultiByteToWideChar の置き換えの変換の単位 (932 の終わりの先頭のバイトだけの文字は U+30FB)。NULL は `None`、読めなければアクセス違反の返事 @test(sake::guests eradate::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, CodePage, u32) -> Result<Result<Option<Vec<u16>>, Reply>, End>)]
 fn ansi_format(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, code_page: CodePage, format: u32) -> Result<Result<Option<Vec<u16>>, Reply>, End> {
     if format == 0 {
@@ -197,10 +189,6 @@ fn ansi_format(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, code_page: Co
 /// # 契約
 /// - 拒む: 長さを表せなければ `Unsupported`
 /// - 後: 大きさ 0 なら終わりの 0 を含む長さだけを返し、収まれば書いて同じ長さを返す。収まらなければ 0 と ERROR_INSUFFICIENT_BUFFER で、A 版は収まるバイトまで書く @test(sake::guests datefmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, CodePage, &[u16], &Request) -> Result<Reply, End>)]
 fn write(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, code_page: CodePage, text: &[u16], request: &Request) -> Result<Reply, End> {
     let (bytes, count) = match chars {
@@ -234,9 +222,6 @@ fn write(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, code_
 ///
 /// # 契約
 /// - 後: 語のある欄はその値、他の欄は前のまま @test(sake::guests datefmt::the_default_host_matches_windows)
-/// - 変える: fields
-///
-/// 篩型で絞らない: 語はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut [u64], &[u8]))]
 fn put_words(fields: &mut [u64], bytes: &[u8]) {
     for (field, pair) in fields.iter_mut().zip(bytes.as_chunks::<2>().0) {
@@ -249,10 +234,6 @@ fn put_words(fields: &mut [u64], bytes: &[u8]) {
 /// # 契約
 /// - 拒む: 読めなければアクセス違反の返事
 /// - 後: 番地の 8 つの欄 (時刻なら後ろの 4 つを読み、前の 4 つは 0)。NULL なら壁時計の今の地方時 @test(sake::guests datefmt::the_default_host_matches_windows) @test(sake::guests rawptrk::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, What, u32) -> Result<Result<[u64; 8], Reply>, End>)]
 fn moment(ctx: &mut Ctx<'_, '_, Kernel32>, what: What, moment: u32) -> Result<Result<[u64; 8], Reply>, End> {
     let mut fields = [0_u64; 8];
@@ -274,10 +255,6 @@ fn moment(ctx: &mut Ctx<'_, '_, Kernel32>, what: What, moment: u32) -> Result<Re
 /// # 契約
 /// - 拒む: [`format`] の拒むもの
 /// - 後: 日付の [`format`] の答え @test(sake::guests datefmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Flags, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_date_format_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, moment, format, text, size): (LocaleNumber, Flags, Va, Va, Va, DataLength)) -> Result<Reply, End> {
     self::format(ctx, "GetDateFormatA", What::Date, Chars::Ansi, &Request { locale: locale.0, flags: flags.0, moment: moment.get(), format: format.get(), text: text.get(), size: size.0 })
@@ -288,10 +265,6 @@ fn get_date_format_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, moment, fo
 /// # 契約
 /// - 拒む: [`format`] の拒むもの
 /// - 後: 日付の [`format`] の答え @test(sake::guests datefmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Flags, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_date_format_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, moment, format, text, size): (LocaleNumber, Flags, Va, Va, Va, DataLength)) -> Result<Reply, End> {
     self::format(ctx, "GetDateFormatW", What::Date, Chars::Wide, &Request { locale: locale.0, flags: flags.0, moment: moment.get(), format: format.get(), text: text.get(), size: size.0 })
@@ -302,10 +275,6 @@ fn get_date_format_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, moment, fo
 /// # 契約
 /// - 拒む: [`format`] の拒むもの
 /// - 後: 時刻の [`format`] の答え @test(sake::guests datefmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Flags, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_time_format_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, moment, format, text, size): (LocaleNumber, Flags, Va, Va, Va, DataLength)) -> Result<Reply, End> {
     self::format(ctx, "GetTimeFormatA", What::Time, Chars::Ansi, &Request { locale: locale.0, flags: flags.0, moment: moment.get(), format: format.get(), text: text.get(), size: size.0 })
@@ -316,10 +285,6 @@ fn get_time_format_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, moment, fo
 /// # 契約
 /// - 拒む: [`format`] の拒むもの
 /// - 後: 時刻の [`format`] の答え @test(sake::guests datefmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Flags, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_time_format_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, moment, format, text, size): (LocaleNumber, Flags, Va, Va, Va, DataLength)) -> Result<Reply, End> {
     self::format(ctx, "GetTimeFormatW", What::Time, Chars::Wide, &Request { locale: locale.0, flags: flags.0, moment: moment.get(), format: format.get(), text: text.get(), size: size.0 })

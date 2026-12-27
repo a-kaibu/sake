@@ -40,8 +40,6 @@ enum Asked {
 ///
 /// # 契約
 /// - 後: 0 バイトなら `Nothing`、最後のバイトの番地が 32 ビットを超えれば `Wraps`、他は `Bytes` @kani(bad_pointer_spans) @test(sake::guests badptr::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地と長さはゲストの値で、どの値もとる
 const fn asked(at: u32, bytes: u32) -> Asked {
     let Some(rest) = bytes.checked_sub(1) else { return Asked::Nothing };
     match at.checked_add(rest) {
@@ -55,10 +53,7 @@ const fn asked(at: u32, bytes: u32) -> Asked {
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 大きさ 0 か全て書ければ FALSE、他は TRUE。中身と最後のエラーは変えない @test(sake::guests shdir::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 確かめるためにゲストのメモリを借りた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
 fn is_bad_write_ptr(ctx: &mut Ctx<'_, '_, Kernel32>, (address, size): (Va, DataLength)) -> Result<Reply, End> {
     let bad = match asked(address.get(), size.0) {
@@ -74,10 +69,6 @@ fn is_bad_write_ptr(ctx: &mut Ctx<'_, '_, Kernel32>, (address, size): (Va, DataL
 /// # 契約
 /// - 拒む: kome の失敗は `End`
 /// - 後: [`asked`] の範囲の全てを読めれば FALSE、読めなければ TRUE。最後のエラーは変えない @test(sake::guests badptr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 触れる途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, u32) -> Result<Reply, End>)]
 fn unreadable(ctx: &mut Ctx<'_, '_, Kernel32>, at: Va, bytes: u32) -> Result<Reply, End> {
     let bad = match asked(at.get(), bytes) {
@@ -91,10 +82,7 @@ fn unreadable(ctx: &mut Ctx<'_, '_, Kernel32>, at: Va, bytes: u32) -> Result<Rep
 /// # 契約
 /// - 拒む: [`unreadable`] の拒むもの
 /// - 後: [`unreadable`] の答え @test(sake::guests badptr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`unreadable`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
 fn is_bad_read_ptr(ctx: &mut Ctx<'_, '_, Kernel32>, (at, bytes): (Va, DataLength)) -> Result<Reply, End> {
     unreadable(ctx, at, bytes.0)
@@ -103,10 +91,7 @@ fn is_bad_read_ptr(ctx: &mut Ctx<'_, '_, Kernel32>, (at, bytes): (Va, DataLength
 /// # 契約
 /// - 拒む: [`unreadable`] の拒むもの
 /// - 後: 1 バイトの [`unreadable`] の答え (実行できるかは見ない) @test(sake::guests badptr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`unreadable`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn is_bad_code_ptr(ctx: &mut Ctx<'_, '_, Kernel32>, (at,): (Va,)) -> Result<Reply, End> {
     unreadable(ctx, at, 1)
@@ -115,10 +100,6 @@ fn is_bad_code_ptr(ctx: &mut Ctx<'_, '_, Kernel32>, (at,): (Va,)) -> Result<Repl
 /// # 契約
 /// - 拒む: kome の失敗は `End`
 /// - 後: 終わりの 0 か `most` バイトまでを読めれば FALSE (0 バイトならどの番地でも)、読めなければ TRUE。最後のエラーは変えない @test(sake::guests badptr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 触れる途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
 fn is_bad_string_ptr_a(ctx: &mut Ctx<'_, '_, Kernel32>, (at, most): (Va, DataLength)) -> Result<Reply, End> {
     let bad = most.0 != 0 && abi::read_c_string(ctx.process(), ctx.env(), at, host_len(most.0)).or_fault()?.is_err();
@@ -128,10 +109,6 @@ fn is_bad_string_ptr_a(ctx: &mut Ctx<'_, '_, Kernel32>, (at, most): (Va, DataLen
 /// # 契約
 /// - 拒む: kome の失敗は `End`
 /// - 後: 終わりの 0 か `most` 文字までを読めれば FALSE (0 文字ならどの番地でも)、読めなければ TRUE。最後のエラーは変えない @test(sake::guests badptr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 触れる途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
 fn is_bad_string_ptr_w(ctx: &mut Ctx<'_, '_, Kernel32>, (at, most): (Va, DataLength)) -> Result<Reply, End> {
     let bad = most.0 != 0 && abi::read_wide(ctx.process(), ctx.env(), at, host_len(most.0)).or_fault()?.is_err();

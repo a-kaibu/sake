@@ -75,8 +75,6 @@ impl Finds {
     ///
     /// # 契約
     /// - 後: 渡したハンドルの範囲と間隔にあり、開いていなければ真 @test(sake::guests findfile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 手はどの値でも (表を引くだけ)
     #[must_use]
     pub fn closed(&self, handle: u32) -> bool {
         given(handle, self.next) && !self.open.contains_key(&handle)
@@ -87,8 +85,6 @@ impl Finds {
 ///
 /// # 契約
 /// - 後: 最初の番号から `next` の前までの、間隔に合う番号だけ真。INVALID_HANDLE_VALUE は渡さないので偽 @kani(find_handles_given) @test(sake::guests findfile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 const fn given(handle: u32, next: u32) -> bool {
     FIRST_HANDLE <= handle && handle < next && handle.wrapping_sub(FIRST_HANDLE).is_multiple_of(HANDLE_STEP)
 }

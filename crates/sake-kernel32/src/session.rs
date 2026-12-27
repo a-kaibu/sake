@@ -22,7 +22,6 @@ pub static APIS: [Api; 2] = [
 ///
 /// # 契約
 /// - 後: 在るプロセスの番号ならそのセッションを書いて TRUE (最後のエラーは変えない)。NULL の出力先と無い番号は FALSE と ERROR_INVALID_PARAMETER @test(sake::guests wtsquery::the_default_host_matches_windows)
-/// - 変える: ctx
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (ProcessNumber, Va)) -> Result<Reply, End>)]
 fn process_id_to_session_id(ctx: &mut Ctx<'_, '_, Kernel32>, (id, out): (ProcessNumber, Va)) -> Result<Reply, End> {
     let running: Vec<u32> = needs::running_processes(ctx).iter().map(|member| member.pid).collect();

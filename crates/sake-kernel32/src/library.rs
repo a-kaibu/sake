@@ -40,10 +40,6 @@ const MAX_NAME: usize = 260;
 /// # 契約
 /// - 拒む: 名前が読めなければ例外。260 バイトを超える名前、[`settled_path`] でないパスを含む名前、互換層が作る DLL の名前は `Unsupported`
 /// - 後: 見つかれば基底、無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::window window::the_default_host_matches_windows) @test(sake::guests modules::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 表の DLL のページを置くか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn get_module_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -71,7 +67,6 @@ fn get_module_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Resul
 /// # 契約
 /// - 拒む: 260 文字を超える名前と ASCII でない名前は `api` の `Unsupported`
 /// - 後: 名前の文字列、読めなければアクセス違反の例外の答え @test(sake::guests modules::the_default_host_matches_windows) @test(sake::guests loadexw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 pub fn read_wide_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: Va) -> Result<Result<String, Reply>, End> {
     let at = ctx.at();
@@ -89,10 +84,6 @@ pub fn read_wide_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: 
 /// # 契約
 /// - 拒む: 名前が読めなければ例外。260 文字を超える名前、ASCII でない名前、[`settled_path`] でないパスを含む名前、互換層が作る DLL の名前は `Unsupported`
 /// - 後: 見つかれば基底、無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::guests modules::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 表の DLL のページを置くか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn get_module_handle_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
     const API: &str = "GetModuleHandleW";
@@ -154,8 +145,6 @@ enum ExRequest {
 ///
 /// # 契約
 /// - 後: 8 より大きい旗は `Unmeasured`。8、PIN と UNCHANGED_REFCOUNT の組、FROM_ADDRESS で NULL のアドレスは `Invalid`。他は FROM_ADDRESS ならアドレス、名前が NULL なら実行ファイル、そうでなければ名前を、旗の数え方で引く (guest/modex.golden の flags.*) @kani(module_ex_request_rules) @test(sake::guests modex::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗と名前はゲストの値で、u32 の全ての値をとる
 const fn ex_request(flags: u32, name: u32) -> ExRequest {
     if flags > LAST_MEASURED_FLAGS {
         return ExRequest::Unmeasured;
@@ -183,11 +172,8 @@ const fn ex_request(flags: u32, name: u32) -> ExRequest {
 /// # 契約
 /// - 拒む: 測っていない旗、互換層の DLL か境界の入口の中のアドレス、GetModuleHandleW が拒む名前、[`count_found`] の拒むものは `Unsupported`。読めない名前と書けない出力先はメモリ例外
 /// - 後: 引く物は [`ex_request`]。見つかれば基底を書いて 1 で、最後のエラーは変えない。無ければ NULL を書いて 0 と ERROR_MOD_NOT_FOUND、誤った旗と名前は NULL を書いて 0 と ERROR_INVALID_PARAMETER @test(sake::guests modex::the_default_host_matches_windows) @test(sake::moduleowner measured_owner_results_match_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表の DLL のページを置くか、数えるか、出力先を書いた後で止まる
 /// - 順序: 出力先を書いてから数え、最後のエラーを書く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, Va, HandleOut)) -> Result<Reply, End>)]
 fn get_module_handle_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, name, output): (Flags, Va, HandleOut)) -> Result<Reply, End> {
     const API: &str = "GetModuleHandleExW";
