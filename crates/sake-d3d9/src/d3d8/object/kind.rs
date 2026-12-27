@@ -4,6 +4,7 @@ use sake::guest::Va;
 use sake_d3d9_core::common::{Dirty, Guid};
 use sake_d3d9_core::d3d8::lock::{Latch, Latching};
 use sake_d3d9_core::d3d8::surfaces::Handing;
+use sake_d3d9_core::d3d8::drawing::{Drawn, Sight};
 use sake_d3d9_core::common::lives::{Refused, Remains};
 use sake_d3d9_core::common::table::{Counting, Table};
 use sake_d3d9_core::d3d8::bound::{Bindable, Binding};
@@ -146,6 +147,22 @@ impl Kind {
             (Kind::Surface(image), None) => Some(image),
             (Kind::Texture(texture), Some(index)) => texture.images.get_mut(index),
             (Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Surface(_) | Kind::Texture(_) | Kind::Level(_) | Kind::Volume(_) | Kind::Vertices(_) | Kind::Indices(_), _) => None,
+        }
+    }
+}
+
+impl Drawn for Kind {
+    fn sight(&self) -> Option<Sight<'_>> {
+        let Kind::Device(device) = self else { return None };
+        Some(Sight { state: &device.state, palettes: &device.palettes, vertex_shaders: &device.vertex_shaders, pixel_shaders: &device.pixel_shaders, target: device.target, depth: device.depth })
+    }
+
+    fn texels(&self, level: usize) -> Option<&[u8]> {
+        let Kind::Texture(texture) = self else { return None };
+        let Image { place, seen, .. } = texture.images.get(level)?;
+        match (place, seen) {
+            (Place::Host(pixels), _) | (Place::Guest(_), Some(pixels)) => Some(pixels),
+            (Place::Guest(_), None) | (Place::Depth(_), _) => None,
         }
     }
 }
