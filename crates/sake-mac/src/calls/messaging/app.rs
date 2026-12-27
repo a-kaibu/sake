@@ -10,10 +10,10 @@ use std::collections::VecDeque;
 
 use sake_mac_core::appkit::library::{AppKit, Application, Array, Class, Factory, Flag, Method, Range, Sending, View, Window};
 use sake_mac_core::appkit::timers::Timers;
-use sake_mac_core::appkit::range::{Amount, Bar, Level, LevelStyle, Slider};
+use sake_mac_core::appkit::range::{Bar, Level, Slider};
 use sake_mac_core::appkit::library::{ButtonSetting, ColorMethod, FieldSetting, FontMethod, Setting};
 use sake_mac_core::appkit::fonts::{Font, Srgb};
-use sake_mac_core::appkit::views::{self, Action, Caret, Child, Click, Handing, Ink, Kind, Opening, Look, Pressed, Refused, Screen, Sends, Style, Switch, Target, Toggle, Tuning, Wiring};
+use sake_mac_core::appkit::views::{self, Action, Caret, Child, Click, Handing, Ink, Kind, Opening, Look, Pressed, Refused, Screen, Sends, Style, Switch, Target, Toggle, Wiring};
 use sake_mac_core::objc::Ancestor;
 use sake_mac_core::appkit::{Lifecycle, Notice, scene};
 use sake_num::len64;
@@ -22,6 +22,7 @@ use sake_process::input::Input;
 use sake_scene::Scene;
 use sake_x64::{Cpu, Reg};
 
+mod range;
 mod text_style;
 mod timer;
 
@@ -346,58 +347,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         };
         cpu.set_reg(Reg::Rax, answer);
         Ok(())
-    }
-
-    /// 倍精度を返す値のメソッド。
-    fn range_number(messaging: &mut Messaging, cpu: &mut Cpu, number: Number) -> Result<(), Stop> {
-        let (value, ends) = match Self::kind(messaging, cpu.reg(Reg::Rdi))? {
-            Kind::Slider { slider, .. } => (slider.value(), slider.ends()),
-            Kind::Bar { bar, .. } => (bar.value(), bar.ends()),
-            Kind::Level { level } => (level.value, level.ends),
-            Kind::View | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } => return Err(receiver()),
-        };
-        let amount = match number {
-            Number::Value => value,
-            Number::Low => ends.low,
-            Number::High => ends.high,
-        };
-        xmm::set_double(cpu, amount.bits()).ok_or_else(argument)
-    }
-
-    /// ほかの値のメソッド。
-    fn range(messaging: &mut Messaging, cpu: &Cpu, method: Range) -> Result<u64, Stop> {
-        let (this, word) = (cpu.reg(Reg::Rdi), cpu.reg(Reg::Rdx));
-        let number = || Amount::new(xmm::double(cpu, 0).ok_or_else(argument)?).ok_or_else(argument);
-        let tuning = match method {
-            Range::SetValue => Tuning::Value(number()?),
-            Range::SetLow => Tuning::Low(number()?),
-            Range::SetHigh => Tuning::High(number()?),
-            Range::Increment => Tuning::Increment(number()?),
-            // (負の目盛りの数は測っていない)
-            Range::SetTicks => Tuning::Ticks(u32::try_from(word.cast_signed()).map_err(|_| argument())?),
-            Range::SetOnlyTicks => Tuning::OnlyTicks(yes(word)),
-            Range::SetIndeterminate => Tuning::Indeterminate(yes(word)),
-            Range::Start => Tuning::Animate(true),
-            Range::Stop => Tuning::Animate(false),
-            // (ほかの番号の形は測っていない)
-            Range::SetStyle => Tuning::Style(LevelStyle::from_number(word).ok_or_else(argument)?),
-            Range::Whole | Range::Ticks | Range::IsIndeterminate | Range::Style => {
-                return match (method, Self::kind(messaging, this)?) {
-                    // (`int` の戻り値は下の 32 ビット)
-                    (Range::Whole, Kind::Slider { slider, .. }) => Ok(u64::from(slider.value().whole().ok_or_else(argument)?.cast_unsigned())),
-                    (Range::Ticks, Kind::Slider { slider, .. }) => Ok(u64::from(slider.ticks())),
-                    (Range::IsIndeterminate, Kind::Bar { bar, .. }) => Ok(u64::from(bar.indeterminate)),
-                    (Range::Whole, Kind::Level { level }) => Ok(u64::from(level.value.whole().ok_or_else(argument)?.cast_unsigned())),
-                    (Range::Style, Kind::Level { level }) => Ok(level.style.number()),
-                    _ => Err(receiver()),
-                };
-            }
-            Range::Value | Range::Low | Range::High => return Err(receiver()),
-        };
-        if !app(messaging)?.screen.tune(this, tuning) {
-            return Err(argument());
-        }
-        Ok(0)
     }
 
     /// `NSWindow` のメソッド。
