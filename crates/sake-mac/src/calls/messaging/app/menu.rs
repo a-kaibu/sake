@@ -5,12 +5,13 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_mac_core::appkit::library::{Class, MenuMethod};
 use sake_mac_core::appkit::menus::{Item, Menu, Place};
+use sake_mac_core::appkit::views::Refused;
 use sake_num::{Absent, OrAbsent as _, len64};
 use sake_process::input::Input;
 use sake_x64::{Cpu, Reg};
 
 use super::super::Messaging;
-use super::{Message, SELECTOR_MOST, app, argument, receiver, send};
+use super::{App, Message, SELECTOR_MOST, app, argument, receiver, send};
 use crate::calls::{Service, Stop};
 use crate::end;
 
@@ -193,6 +194,15 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
         let message = if enabled { self.receiver_of(messaging, item)? } else { None };
         send(cpu, message);
+        Ok(())
+    }
+}
+
+impl App {
+    /// 開いたメニューの `index` 番目の項目を押す。
+    pub(in super::super) fn choose_menu(&mut self, index: u32) -> Result<(), Refused> {
+        let pressed = self.screen.choose_menu(index)?;
+        self.queue(pressed);
         Ok(())
     }
 }

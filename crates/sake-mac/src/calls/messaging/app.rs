@@ -149,13 +149,6 @@ impl App {
         Ok(())
     }
 
-    /// 開いたメニューの `index` 番目の項目を押す。
-    pub(super) fn choose_menu(&mut self, index: u32) -> Result<(), Refused> {
-        let pressed = self.screen.choose_menu(index)?;
-        self.queue(pressed);
-        Ok(())
-    }
-
     /// 操作の結果の動作を溜める。
     fn queue(&mut self, pressed: Pressed) {
         match pressed {

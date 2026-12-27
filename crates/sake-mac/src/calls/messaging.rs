@@ -70,17 +70,6 @@ impl std::fmt::Debug for Messaging {
 }
 
 impl Messaging {
-    /// プロセスの名前の UTF-16。
-    fn program_units(&self) -> Vec<u16> {
-        String::from_utf8_lossy(&self.shared.program).encode_utf16().collect()
-    }
-
-    /// 実行ファイルの道 `path` の最後をプロセスの名前にする。
-    pub(crate) fn named(mut self, path: &[u8]) -> Messaging {
-        self.shared.program = path.rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, path).to_vec();
-        self
-    }
-
     /// `runtime` のクラスを持ち、オブジェクトの無い状態。`used` は実行ファイルのセレクタの名前と欄。
     pub(crate) fn new(runtime: Runtime, used: Vec<(Vec<u8>, u64)>, library: &Library, foundation: Option<&Framework>, appkit: Option<&AppKit>) -> Messaging {
         let mut selectors = BTreeMap::new();

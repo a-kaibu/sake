@@ -44,3 +44,6 @@ impl Screen {
         self.windows.values().filter(|window| window.visible).max_by_key(|window| window.raised).map(|window| window.content)
     }
 }
+
+#[cfg(test)]
+mod tests;
