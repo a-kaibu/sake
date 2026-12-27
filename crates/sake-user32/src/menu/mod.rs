@@ -399,17 +399,19 @@ impl Menus {
     }
 }
 
-/// ウィンドウのメニューと、並べた最上段の項目。
-#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
-pub struct WindowMenu {
-    /// メニューのハンドル。
-    #[save(1)]
-    pub handle: u32,
-    /// 最上段の項目の長方形 (ウィンドウの左上からの座標)。まだ並べていないか、位置で消して忘れたなら空。
-    #[save(2)]
-    pub items: Box<[Rect]>,
-}
+pub use sake_user32_core::windowmenu::WindowMenu;
 
+impl User {
+    /// ウィンドウ `hwnd` のメニューの行をメニュー `menu` にし (0 なら外し)、前の行のメニューを手放す。
+    ///
+    /// # 契約
+    /// - 後: 行が `menu` になり、前の行のメニューがあれば手放す @test(sake::guests setmenu::the_default_host_matches_windows)
+    pub(crate) fn give_bar(&mut self, hwnd: Hwnd, menu: u32) {
+        if let Some(before) = self.bars.put(hwnd, (menu != 0).then_some(menu)) {
+            self.menus.release(before);
+        }
+    }
+}
 
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
@@ -454,7 +456,7 @@ fn get_menu_item_id(ctx: &mut Ctx<'_, '_, User>, (menu, position): (Hmenu, MenuI
 /// # 契約
 /// - 後: どれかのウィンドウのメニューのハンドルなら `true` @test(sake::guests insertmenu::the_default_host_matches_windows)
 pub(crate) fn is_bar(ctx: &Ctx<'_, '_, User>, menu: u32) -> bool {
-    ctx.dll().windows.values().any(|window| window.menu.as_ref().is_some_and(|placed| placed.handle == menu))
+    ctx.dll().bars.holds(menu)
 }
 
 /// メニュー `handle` の最上段の項目の幅 (文字の幅の和に [`ITEM_PAD`] を足す)。
@@ -660,9 +662,7 @@ pub(super) fn placed(ctx: &mut Ctx<'_, '_, User>, placing: Placing) -> Result<Re
     super::needs::discard_dc(ctx, placing.dc);
     let width = extent(placing.rect).width;
     let (insets, items, height) = rect::bar_layout(ctx, placing.hwnd, width)?;
-    if let Some(menu) = ctx.dll_mut().windows.get_mut(placing.hwnd).and_then(|window| window.menu.as_mut()) {
-        menu.items = items.into_boxed_slice();
-    }
+    ctx.dll_mut().bars.lay(placing.hwnd, items.into_boxed_slice());
     let bar = insets.with_bar(height);
     super::frame::write_rect(ctx, placing.at, placing.lparam, bar.client(placing.rect), 0)
 }
@@ -673,7 +673,7 @@ pub(super) fn placed(ctx: &mut Ctx<'_, '_, User>, placing: Placing) -> Result<Re
 /// - 拒む: ウィンドウかメニューの行が無い、壊したメニューなら `End`
 /// - 後: ウィンドウの並べたメニューの行と、そのメニュー @test(sake::guests showframed::the_default_host_matches_windows)
 fn drawn_bar<'a>(ctx: &'a Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(&'a WindowMenu, &'a Menu), End> {
-    let placed = ctx.dll().window(hwnd.0).and_then(|window| window.menu.as_ref()).ok_or(unsupported(DRAW, User32Case::DrawWithoutMenuBar))?;
+    let placed = ctx.dll().bars.of(hwnd).ok_or(unsupported(DRAW, User32Case::DrawWithoutMenuBar))?;
     let menu = ctx.dll().menus.get(placed.handle).ok_or(unsupported(DRAW, User32Case::DrawDestroyedMenuBar))?;
     Ok((placed, menu))
 }

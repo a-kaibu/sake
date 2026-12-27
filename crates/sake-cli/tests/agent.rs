@@ -1,4 +1,6 @@
-//! `sake agent` が Linux の GUI アプリを読んで操作する。
+//! `sake agent` が Windows と Linux の GUI アプリを読んで操作する。
+
+mod common;
 
 #[cfg(test)]
 mod linux {
@@ -42,5 +44,84 @@ mod linux {
         let expected = [window("Name:", ""), window("Name:", ""), window("Name:", "ab"), window("hello ab", "ab"), window("hello ab", "xyz"), "exited 42\n.\n".to_owned()];
         assert_eq!(String::from_utf8_lossy(&output.stdout), expected.concat(), "{}", String::from_utf8_lossy(&output.stderr));
         assert_eq!(output.status.code(), Some(42));
+    }
+}
+
+#[cfg(test)]
+mod windows {
+    use std::io::Write as _;
+    use std::process::{Command, Stdio};
+
+    use super::common::fonts_in;
+
+    /// ゲスト `exe` を `sake agent` で動かして `commands` を渡し、終了コード 42 まで進んだ実行の標準出力と標準エラー出力。
+    fn agent_answers(name: &str, exe: &[u8], commands: &str) -> std::io::Result<(String, String)> {
+        let dir = sake_harness::Scratch::new(name)?;
+        let fonts = fonts_in(&dir.join("."))?;
+        let path = dir.join(format!("{name}.exe"));
+        std::fs::write(&path, exe)?;
+        let mut child = Command::new(env!("CARGO_BIN_EXE_sake"))
+            .arg("agent").arg(&path).arg("--fonts").arg(&fonts).args(["--codepage", "1252"])
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+        child.stdin.take().ok_or_else(|| std::io::Error::other("標準入力が無い"))?.write_all(commands.as_bytes())?;
+        let output = child.wait_with_output()?;
+        drop(dir);
+        let (stdout, stderr) = (String::from_utf8_lossy(&output.stdout).into_owned(), String::from_utf8_lossy(&output.stderr).into_owned());
+        if output.status.code() != Some(42) || !stdout.ends_with("exited 42\n.\n") {
+            return Err(std::io::Error::other(format!("{:?}\n{stdout}\n{stderr}", output.status)));
+        }
+        Ok((stdout, stderr))
+    }
+
+    /// `sake agent` はスクリーンショット無しで画面の木を文字で返し、名指しした部品を押す。モーダルの MessageBoxA の間は
+    /// 持ち主の部品が使えないと木に載り、合う部品が二つある名前は番号で選ぶまで押さない。
+    #[test]
+    fn the_agent_reads_the_screen_and_presses_buttons() {
+        let (stdout, stderr) = agent_answers("agent", sake_testkit::AGENTAPP, "click drawn \"Stage 1\"\nclick \"Send news\"\nclick button \"About\"\nclick \"OK\"\nclick #65554\nclick #65550\ntype Kota\nclick \"OK\"\n").unwrap();
+        let window = |disabled: &str, checkbox: &str, about: &str, edit: &str, value: &str| {
+            format!(
+                "window \"Sign up\" #65538{disabled}\n  drawn \"Stage 1\"{disabled}\n  drawn \"Score 5\"{disabled}\n  text \"Get news by mail.\" #65540{disabled}\n  checkbox \"Send news\" #65542{checkbox}{disabled}\n  button \"About\" #65544{about}{disabled}\n  button \"OK\" #65546{disabled}\n  edit \"\" #65550{edit} value=\"{value}\"{disabled}\n"
+            )
+        };
+        let modal = format!("{}dialog \"About\" #65552\n  button \"OK\" #65554 [default] [focused]\n  text \"Agent test app\" #65556\n", window(" [disabled]", " [checked]", " [default]", "", ""));
+        let expected = [
+            format!("{}.\n", window("", "", "", "", "")),
+            format!("{}.\n", window("", " [focused]", "", "", "")),
+            format!("{}.\n", window("", " [checked] [focused]", "", "", "")),
+            format!("{modal}.\n"),
+            "error: \"OK\" に合う部品が複数ある: #65546 #65554\n.\n".to_owned(),
+        ];
+        assert!(stdout.starts_with(&expected.concat()), "{stdout}");
+        assert!(stdout.contains("edit \"\" #65550 value=\"Kota\" [focused]\n"), "{stdout}");
+        assert_eq!(stderr, "stage\r\nnews on\r\nabout\r\nabout closed\r\nname=Kota\r\nok\r\n");
+    }
+
+    /// `sake agent` の `menu` はメニューの項目を名前で選ぶ。行の項目、下の一覧の中の項目、区切りを越えた先の項目に届き、
+    /// 灰色の項目は選ばず、開いたメニューは開いたままで、次の命令はその中から選ぶ。
+    #[test]
+    fn the_agent_chooses_menu_items_by_name() {
+        let (stdout, stderr) = agent_answers("agentmenu", sake_testkit::AGENTMENU, "menu \"Go\"\nmenu \"File\" \"New\"\nmenu \"File\" \"Recent\" \"b.txt\"\nmenu \"File\" \"Gray\"\nmenu \"New\"\nmenu \"File\"\nmenu \"Recent\"\nmenu \"a.txt\"\nmenu \"File\" \"Exit\"\n").unwrap();
+        assert!(stdout.contains("error: \"Gray\" は使えない状態\n.\n"), "{stdout}");
+        assert!(stdout.contains("undrawn-menu \"\""), "{stdout}");
+        assert_eq!(stderr, "go\r\nnew\r\nb.txt\r\nnew\r\na.txt\r\nexit\r\n", "{stdout}");
+    }
+
+    /// `sake agent` の画面の木は、選ぶ欄の一覧の項目を名前と選びで書く。
+    #[test]
+    fn the_agent_reads_combo_box_choices() {
+        let (stdout, stderr) = agent_answers("agentlist", sake_testkit::AGENTLIST, "tree\nclick button \"Close\"\n").unwrap();
+        for line in ["listitem \"Red\"", "listitem \"Blue\""] {
+            assert!(stdout.contains(line), "{line}: {stdout}");
+        }
+        assert!(stdout.lines().any(|line| line.contains("listitem \"Green\"") && line.contains("[selected]")), "{stdout}");
+        assert_eq!(stderr, "close\r\n", "{stdout}");
+    }
+
+    /// `sake agent` はタブの見出しを、選びと一緒に読み、名前で押して選ぶ。
+    #[test]
+    fn the_agent_chooses_a_tab_by_name() {
+        let (stdout, stderr) = agent_answers("agenttab", sake_testkit::AGENTTAB, "tree\nclick tab \"Advanced\"\n").unwrap();
+        assert!(stdout.lines().any(|line| line.contains("tab \"General\"") && line.contains("[selected]")), "{stdout}");
+        assert_eq!(stderr, "selected=0x00000002\r\n", "{stdout}");
     }
 }
