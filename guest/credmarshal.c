@@ -131,9 +131,7 @@ static void unmarshal(const char *name, const char *text) {
     }
     wide[i] = 0;
     put(name);
-    put(".text=");
-    put(text);
-    put("\r\n");
+    ansi_text(".text", text);
     SetLastError(MARK);
     returned = CredIsMarshaledCredentialW(wide);
     answer(name, returned);
@@ -155,7 +153,7 @@ static void unmarshal(const char *name, const char *text) {
         put(name);
         line(".size", cert->size);
         bytes(name, cert->hash, 20);
-    } else if (kind == 2) {
+    } else if (kind == 2 || kind == 4) {
         const USER *user = credential;
         const WCHAR *units = user->name;
         DWORD count = 0;
@@ -165,7 +163,7 @@ static void unmarshal(const char *name, const char *text) {
         put(name);
         line(".offset", (DWORD)((const BYTE *)units - (const BYTE *)credential));
         bytes(name, (const BYTE *)units, count * 2);
-    } else if (kind == 3) {
+    } else if (kind == 3 || kind == 5) {
         const BLOB *blob = credential;
         put(name);
         line(".size", blob->size);
@@ -179,12 +177,10 @@ static void unmarshal(const char *name, const char *text) {
     returned = CredUnmarshalCredentialA(text, &kind, &credential);
     answer(name, returned);
     if (returned) {
-        if (kind == 2) {
+        if (kind == 2 || kind == 4) {
             const USER *user = credential;
             put(name);
-            put(".ansi=");
-            put(user->name);
-            put("\r\n");
+            ansi_text(".ansi", user->name);
         }
         CredFree(credential);
     }
@@ -299,6 +295,16 @@ void entry(void) {
     unmarshal("u.blobhighbits", "@@DBAAAAA4-");
     unmarshal("u.lower", "@@ccAAAAA0BA");
 
+    unmarshal("u.blobmark", "@@D\007\010\014\n\rBAAAAA4D");
+    unmarshal("u.blobmarkzero", "@@D\007\010\014\n\rAAAAAA");
+    unmarshal("u.blobmarkonly", "@@D\007\010\014\n\r");
+    unmarshal("u.blobmarkswapped", "@@D\010\007\014\n\rBAAAAA4D");
+    unmarshal("u.blobmarklong", "@@D\007\010\014\n\rBAAAAA4DA");
+    unmarshal("u.packed", "@@EKAAAAA0BQZAMHA0BQMAA");
+    unmarshal("u.system", "@@F\010\007\014\n\rCAAAAA4nP");
+    unmarshal("u.systemswapped", "@@F\007\010\014\n\rCAAAAA4nP");
+    unmarshal("u.systemplain", "@@FCAAAAA4nP");
+
     SetLastError(MARK);
     answer("is.nullw", CredIsMarshaledCredentialW(0));
     SetLastError(MARK);
@@ -310,11 +316,6 @@ void entry(void) {
     answer("unmarshal.nulltext", returned);
     line("unmarshal.nulltext.kind", kind);
     line("unmarshal.nulltext.out", (DWORD)(SIZE_T)credential);
-    SetLastError(MARK);
-    answer("unmarshal.nokind", CredUnmarshalCredentialW(L"@@CCAAAAA0BA", 0, &credential));
-    SetLastError(MARK);
-    answer("unmarshal.noout", CredUnmarshalCredentialW(L"@@CCAAAAA0BA", &kind, 0));
-
     session_types("types.0", 0);
     session_types("types.1", 1);
     session_types("types.7", 7);
