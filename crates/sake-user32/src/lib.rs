@@ -54,6 +54,7 @@ mod setcursor;
 pub mod iconinfo;
 mod iconmake;
 pub mod icons;
+pub mod scaledicon;
 pub mod host;
 pub mod ime;
 pub mod imewnd;

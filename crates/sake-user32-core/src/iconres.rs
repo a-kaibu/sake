@@ -6,6 +6,7 @@
 
 mod dib;
 mod scale;
+mod sized;
 #[cfg(test)]
 mod tests;
 
@@ -19,6 +20,7 @@ use crate::cases::User32Case;
 
 pub use dib::{Header, header};
 pub use scale::{Desired, made};
+pub use sized::{Group, Wanted, choose, sized};
 
 /// LR_MONOCHROME。
 const MONOCHROME: u32 = 1;
