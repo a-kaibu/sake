@@ -7,6 +7,8 @@
 //! 持ち越さない)、EAX を手続きの結果として続きへ渡す。続きはまた手続きを呼んでもよく、
 //! 最後に元の関数の結果を返す。呼び出しはスレッドごとに入れ子にでき、内側から順に戻る。
 
+use sake_kernel32_core::counts::Since;
+use sake_kernel32_core::memory::regions::At as Displaced;
 use sake_kernel32_core::boundary::{Below, Entry, below, entry_below, fixed_gate, padded};
 use sake_save::Save;
 use sake_win64::types::Kind;
@@ -320,7 +322,7 @@ impl Windows {
             let mut bytes = bytes;
             if let Some((pointer, target)) = link {
                 let offset = u32::try_from(target).map_err(|_| state("引数の中身の中の位置"))?;
-                bytes.get_mut(pointer..pointer.saturating_add(4)).ok_or(state("引数の中身の中の位置"))?.copy_from_slice(&at.wrapping_add(offset).get().to_le_bytes());
+                *bytes.get_mut(pointer..).and_then(<[u8]>::first_chunk_mut::<4>).ok_or(state("引数の中身の中の位置"))? = Displaced { base: at.get(), offset }.address().to_le_bytes();
             }
             placed.push((at, bytes));
         }
@@ -329,7 +331,7 @@ impl Windows {
         let entry = Va::new(entry_below(Entry { top: top.get(), words: count }));
         for arg in &callback.args {
             if let Arg::Cleared { far, near } = arg {
-                let len = usize::try_from(far.saturating_sub(*near)).map_err(|_| state("消す所の長さ"))?;
+                let len = usize::try_from(Since { from: u64::from(*near), to: u64::from(*far) }.passed()).map_err(|_| state("消す所の長さ"))?;
                 placed.push((Va::new(below(Below { top: entry.get(), bytes: *far })), vec![0; len]));
             }
         }

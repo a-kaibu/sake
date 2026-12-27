@@ -194,8 +194,7 @@ pub fn unsupported(api: &'static str, case: impl Into<Case>) -> End {
 /// - 後: `index * 4` からの 4 バイトの i32。4 バイト無ければ 0 @test(sake::guests gdirect::the_default_host_matches_windows)
 /// - 失敗: 何も変えない @test(sake::guests gdirect::the_default_host_matches_windows)
 pub fn le_i32_at(bytes: &[u8], index: usize) -> i32 {
-    let at = index.saturating_mul(4);
-    bytes.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map(i32::from_le_bytes).absent(Absent::PastEnd, 0)
+    bytes.as_chunks::<4>().0.get(index).copied().map(i32::from_le_bytes).absent(Absent::PastEnd, 0)
 }
 
 /// ゲストの RECT `addr` から 4 つの語 [左, 上, 右, 下] を読む。読めなければ、呼び出し元のスレッドの
