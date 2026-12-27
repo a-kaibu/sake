@@ -8,6 +8,8 @@
 extern crate flux_core;
 
 mod answering;
+#[cfg(test)]
+mod testing;
 pub mod buffer;
 pub mod cases;
 pub mod grid;

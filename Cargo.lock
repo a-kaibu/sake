@@ -1756,6 +1756,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-glsl"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-hlsl",
+ "sake-raster",
+ "sake-shader",
+]
+
+[[package]]
 name = "sake-guestbuild"
 version = "0.1.0"
 dependencies = [

@@ -123,3 +123,11 @@ comctl32 5.82 の SysTabControl32 を引き継いだ、隠れた親の中のウ�
 - CCS_NORESIZE の無い帯は親の幅に広がり、高さは作成と TB_ADDBUTTONSW の後は画像だけの高さ + 4、TB_AUTOSIZE の後は文字も数えた高さ + 4。TB_SETIMAGELIST は大きさを変えない。
 - CCS_NODIVIDER の無い帯は上の 2 画素が非クライアントで、窓の高さはその分だけ大きい。
 - 版 5.82 の TBSTYLE_FLAT の無い帯のボタンは上を 2 あける (版 6 はあけない)。
+
+## CreateToolbarEx (guest/toolbarex.golden・toolbarex6.golden)
+
+7-Zip File Manager の呼び方 (HINST_COMMCTRL の IDB_VIEW_SMALL_COLOR、一つのボタン、大きさ 0) と IDB_STD_SMALL_COLOR を測った。
+
+- 幅 100・高さ 30 で ToolbarWindow32 を作る。CCS_NORESIZE の帯はこの大きさのまま、他は親の幅と高さ 28 (16x16 の画像 + 6 + 4 + 仕切り線 2) になる。
+- ボタンは 16x16 の画像の大きさ (23x22)。画像の並びには IDB_VIEW_SMALL_COLOR で 12、IDB_STD_SMALL_COLOR で 15 の画像が入り、nBitmaps には依らない。画像の画素は Windows の絵なので、sake は持たず、TB_GETIMAGELIST を拒む。
+- TB_GETBUTTON は渡した TBBUTTON を返す。

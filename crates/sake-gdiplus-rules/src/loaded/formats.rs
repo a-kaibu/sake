@@ -48,20 +48,52 @@ pub(super) fn exif_resolution(body: &[u8]) -> bool {
     (0..word(start).map(usize::from).absent(Absent::PastEnd, 0)).any(|entry| word(start.saturating_add(2).saturating_add(entry.saturating_mul(12))) == Some(0x011a))
 }
 
-/// ファイルに解像度があるか。
-pub(super) fn has_resolution(container: Container, data: &[u8]) -> Result<bool, Refusal> {
+/// ファイルの解像度。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Density {
+    /// ファイルが解像度を持つか (`GdipGetImageFlags` の旗)。
+    pub(super) stated: bool,
+    /// 大きさを指定せずに描くと、画素の数のままの大きさになるか。
+    pub(super) natural: bool,
+}
+
+/// 画面の 96 DPI と同じに扱われる、1 m の画素の数。実機で確かめた範囲だけ (guest/gdipdpi.golden)。
+pub(super) const SCREEN_METER: std::ops::RangeInclusive<u32> = 3778..=3781;
+
+/// 1 m の画素の数で書く解像度 (横, 縦の 4 バイトずつ) の 2 つの値。
+fn meters(words: &[u8], read: fn([u8; 4]) -> u32) -> Option<[u32; 2]> {
+    let (&across, rest) = words.split_first_chunk()?;
+    Some([read(across), read(*rest.first_chunk()?)])
+}
+
+/// ファイルの解像度。
+pub(super) fn density(container: Container, data: &[u8]) -> Result<Density, Refusal> {
+    let unstated = Density { stated: false, natural: true };
+    let by_meter = |[across, down]: [u32; 2]| Density { stated: across != 0 && down != 0, natural: SCREEN_METER.contains(&across) && SCREEN_METER.contains(&down) };
     Ok(match container {
-        Container::Gif => true,
+        Container::Gif => Density { stated: true, natural: true },
         Container::Bmp => {
             let header = u32::from_le_bytes(*data.get(14..).and_then(|rest| rest.first_chunk()).ok_or(Refusal::Invalid)?);
-            header >= 40 && data.get(38..46).is_some_and(|ppm| ppm.chunks(4).all(|word| word.iter().any(|&byte| byte != 0)))
+            match data.get(38..).filter(|_| header >= 40).and_then(|words| meters(words, u32::from_le_bytes)) {
+                Some([0, 0]) | None => unstated,
+                Some(words) => by_meter(words),
+            }
         }
-        Container::Png => chunk(data, *b"pHYs").is_some_and(|body| body.get(8) == Some(&1) && body.get(..8).is_some_and(|words| words.chunks(4).all(|word| word.iter().any(|&byte| byte != 0)))),
+        Container::Png => match chunk(data, *b"pHYs") {
+            Some(body) if body.get(8) == Some(&1) => match meters(body, u32::from_be_bytes) {
+                Some(words) => by_meter(words),
+                None => unstated,
+            },
+            _ => unstated,
+        },
         Container::Jpeg => {
             if segments(data, 0xe1).any(exif_resolution) {
                 return Err(Refusal::Unmeasured);
             }
-            segments(data, 0xe0).any(|body| body.starts_with(b"JFIF\0") && body.get(7).is_some_and(|&unit| unit != 0))
+            match segments(data, 0xe0).find(|body| body.starts_with(b"JFIF\0") && body.get(7).is_some_and(|&unit| unit != 0)) {
+                Some(body) => Density { stated: true, natural: body.get(7..12) == Some(&[1, 0, 96, 0, 96]) },
+                None => unstated,
+            }
         }
     })
 }
