@@ -4,6 +4,7 @@ D3DXAssembleShader@28
 D3DXCheckCubeTextureRequirements@24
 D3DXCheckTextureRequirements@28
 D3DXCheckVersion@8
+D3DXCreateEffectCompiler@28
 D3DXCheckVolumeTextureRequirements@32
 D3DXCreateBuffer@8
 D3DXCreateCubeTexture@28

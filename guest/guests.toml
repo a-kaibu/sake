@@ -15233,3 +15233,11 @@ name = "gdipnf"
 about = "整数でない位置に色の行列や変換を組み合わせて描く"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "d3dxfxc"
+about = "コンパイル済みの効果を読むゲストの入力を、D3DXCreateEffectCompiler で作るゲスト (`guest/d3dxfxc.c`)。"
+golden = true
+behaviors = "none"
+safeseh = false
+codepage = 1252
