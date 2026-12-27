@@ -10,6 +10,7 @@ typedef void(WINAPI *UPDATE)(void *context, void *resource, DWORD part, const vo
 typedef void(WINAPI *COPY_ALL)(void *context, void *into, void *from);
 typedef DWORD(WINAPI *MAP_CALL)(void *context, void *resource, DWORD part, DWORD type, DWORD flags, MAPPED *mapped);
 typedef void(WINAPI *UNMAP_CALL)(void *context, void *resource, DWORD part);
+typedef void(WINAPI *CLEAR_STATE)(void *context);
 typedef void(WINAPI *FLUSH)(void *context);
 
 static const IID IID_TEXTURE = {0x6f15aaf2, 0xd208, 0x4e89, {0x9a, 0xb4, 0x48, 0x95, 0x35, 0xd3, 0x4f, 0x9c}};
@@ -229,6 +230,11 @@ void entry(void) {
     if (twice != NULL) {
         line("release.twice", SLOT(COUNT, twice, RELEASE)(twice));
     }
+    /* D3D11 は資源の破棄を遅らせる。最後の参照を手放した後、両方の文脈の口を空にして Flush し、破棄を確定させる。 */
+    SLOT(CLEAR_STATE, first_context, CONTEXT2_CLEAR_STATE)(first_context);
+    SLOT(CLEAR_STATE, second_context, CONTEXT2_CLEAR_STATE)(second_context);
+    SLOT(FLUSH, first_context, CONTEXT2_FLUSH)(first_context);
+    SLOT(FLUSH, second_context, CONTEXT2_FLUSH)(second_context);
     drop(open("all.gone", second, handle, &IID_TEXTURE));
     shared = texture("later", 0, 0x28, 0, 2);
     {
