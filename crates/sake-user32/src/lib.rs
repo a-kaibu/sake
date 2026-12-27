@@ -21,6 +21,7 @@ mod iconic;
 mod flash;
 mod across;
 pub mod api;
+pub mod controls;
 mod class;
 mod dpi;
 mod classlong;
@@ -155,7 +156,6 @@ use sake_save::Save;
 use sake_ordered::BTreeMap;
 
 use kome::{Instant, ThreadId};
-
 use sake::text::Wide;
 use sake::win::args::Hwnd;
 use self::desk::Desk;

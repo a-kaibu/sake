@@ -7,6 +7,9 @@ use super::*;
 /// - 拒む: 指す物が無いか、命令を行えなければ `End`
 /// - 後: 命令の分だけ中身か問い合わせが進む。描画は記録した時の状態で描き、文脈の状態は変えない @test(sake::guests d3d11deferred::the_default_host_matches_windows)
 pub(super) fn perform(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, command: Command) -> Result<(), End> {
+    if !crate::d3d11::keyed::admit(ctx.dll(), api, &command)? {
+        return Ok(());
+    }
     match command {
         Command::Fill { resource, sheets, apart, pixel, mask } => fill(ctx.dll_mut(), resource, &sheets, apart, (pixel, mask)),
         Command::Write { to, sub, region, bytes } => {

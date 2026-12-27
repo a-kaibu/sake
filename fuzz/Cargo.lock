@@ -726,6 +726,7 @@ dependencies = [
  "sake",
  "sake-comctl32-core",
  "sake-gdi32",
+ "sake-geom",
  "sake-kernel32",
  "sake-num",
  "sake-ordered",
@@ -740,6 +741,7 @@ name = "sake-comctl32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-geom",
  "sake-num",
  "sake-raster",
  "sake-save",
@@ -1619,6 +1621,8 @@ dependencies = [
  "sake-shell32-core",
  "sake-user32",
  "sake-version-core",
+ "sake-winapi",
+ "sake-wininet-core",
  "sha1",
 ]
 
@@ -1947,6 +1951,16 @@ dependencies = [
  "sake-ordered",
  "sake-save",
  "sake-text",
+]
+
+[[package]]
+name = "sake-wininet-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-num",
+ "sake-text",
+ "sake-winapi",
 ]
 
 [[package]]
