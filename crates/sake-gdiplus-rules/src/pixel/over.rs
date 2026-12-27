@@ -1,6 +1,6 @@
 //! 不透明度を掛けた画素を背景の色に重ねる。
 
-use crate::pixel::convert::premultiplied;
+use crate::pixel::convert::{Alpha, premultiplied};
 
 #[cfg(kani)]
 mod proofs;
@@ -21,7 +21,7 @@ impl Over {
     #[must_use]
     pub fn onto(self, Background([under_blue, under_green, under_red, _]): Background) -> [u8; 4] {
         let [blue, green, red, alpha] = self.0;
-        let mix = |top: u8, under: u8| if alpha == 0 { under } else { top.saturating_add(premultiplied(under, u8::MAX.saturating_sub(alpha))) };
+        let mix = |top: u8, under: u8| if alpha == 0 { under } else { top.saturating_add(premultiplied(under, Alpha(u8::MAX.saturating_sub(alpha)))) };
         [mix(blue, under_blue), mix(green, under_green), mix(red, under_red), alpha]
     }
 }

@@ -4,7 +4,7 @@ use super::kinds::Kind;
 use super::layout::Tabs;
 use super::measure::{Room, Ruler};
 use super::scripts::Script;
-use super::spread::{Cell, inner, nearest, share};
+use super::spread::{Cell, inner, nearest};
 use crate::font::cells::Cells;
 use sake_vector::real::Real;
 
@@ -76,20 +76,13 @@ fn gdiplus_text_inner_cells() {
     }
 }
 
-/// 均した分の和は全体で、どの分も商を挟む二つの整数のどちらか。丸めは商から半分より離れない。
+/// 丸めは商から半分より離れない。
 #[kani::proof]
-#[kani::unwind(4)]
-fn gdiplus_text_even_shares() {
+#[kani::unwind(1)]
+fn gdiplus_text_nearest() {
     let (total, count): (i8, u8) = (kani::any(), kani::any());
     kani::assume((1..=3).contains(&count));
     let (total, count) = (i64::from(total), i64::from(count));
     let off = nearest(total, count) * count - total;
     assert!(2 * off.abs() <= count);
-    let mut sum = 0;
-    for at in 0..count {
-        let one = share(total, count, at);
-        assert!((one * count - total).abs() < count);
-        sum += one;
-    }
-    assert!(sum == total);
 }

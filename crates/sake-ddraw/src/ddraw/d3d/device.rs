@@ -263,7 +263,7 @@ pub(in crate::ddraw) fn set_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, viewpo
     let target = device7(ctx.dll(), API, this.0)?.surface;
     let plane = surface(ctx.dll(), API, target)?.plane;
     let [x, y, width, height, ..] = values;
-    let fits = fits([x, y, width, height], plane.width(), plane.height());
+    let fits = fits([x, y, width, height], sake_raster::geom::Size { width: plane.width(), height: plane.height() });
     if !fits {
         return Ok(Reply::Return(E_INVALIDARG_VP));
     }
