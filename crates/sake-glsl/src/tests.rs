@@ -1,42 +1,15 @@
 //! 読めた組の HLSL は、Direct3D の翻訳器がそのまま命令にできる。
 
 use proptest::prelude::*;
-use sake_hlsl::{Entry, Order, compile};
-use sake_raster::shading::program;
-use sake_shader::preprocess::{Naming, State, Verdict, sealed};
 
 use crate::{Kind, Linked, Refused, Stage, link, read};
-
-/// 入れ物の、命令の区画の語。
-fn instructions(code: &[u8]) -> Option<Vec<u32>> {
-    let word = |at: usize| code.get(at..at.checked_add(4)?).and_then(|four| four.try_into().ok()).map(u32::from_le_bytes);
-    let count = usize::try_from(word(28)?).ok()?;
-    let chunk = (0..count).filter_map(|at| usize::try_from(word(at.checked_mul(4)?.checked_add(32)?)?).ok()).find(|&at| {
-        matches!(code.get(at..at.saturating_add(4)), Some(b"SHDR" | b"SHEX"))
-    })?;
-    let size = usize::try_from(word(chunk.checked_add(4)?)?).ok()?;
-    (0..size / 4).map(|at| word(chunk.checked_add(8)?.checked_add(at.checked_mul(4)?)?)).collect()
-}
-
-/// HLSL を命令にする。できなければ誤りの文。
-fn built(source: &str, target: &[u8], stage: program::Stage) -> Result<(), String> {
-    let state = State::new(sealed(source.as_bytes()), b"glsl", Vec::new(), false);
-    let order = Order { target, entry: Entry::Named(b"main"), flags: 0, effect: 0, torn: None, naming: Naming::Whole, defines: &[] };
-    let outcome = compile(state, order).map_err(|halted| format!("{halted:?}"))?;
-    let Verdict::Made { code: Some(code), .. } = outcome.verdict else {
-        return Err(String::from_utf8_lossy(&outcome.errors).into_owned());
-    };
-    let words = instructions(&code).ok_or("命令の区画が無い")?;
-    program::reader::parse(stage, &words).map(drop).ok_or_else(|| "読めない命令".to_owned())
-}
 
 fn pair(vertex: &str, fragment: &str) -> Result<Linked, Refused> {
     link(&read(Stage::Vertex, vertex.as_bytes())?, &read(Stage::Fragment, fragment.as_bytes())?)
 }
 
 fn builds(linked: &Linked) {
-    assert_eq!(built(&linked.vertex, b"vs_4_0", program::Stage::Vertex), Ok(()), "{}", linked.vertex);
-    assert_eq!(built(&linked.pixel, b"ps_4_0", program::Stage::Pixel), Ok(()), "{}", linked.pixel);
+    assert_eq!(linked.clone().build().map(drop), Ok(()), "{}\n{}", linked.vertex, linked.pixel);
 }
 
 #[test]
@@ -96,6 +69,6 @@ proptest! {
         let fragment = format!("uniform vec4 u; uniform mat4 m; void main() {{ gl_FragColor = {value}; }}");
         let linked = pair("void main() { gl_Position = gl_ModelViewProjectionMatrix * gl_Vertex; }", &fragment);
         let linked = linked.map_err(|refused| TestCaseError::fail(format!("{refused:?}: {fragment}")))?;
-        prop_assert_eq!(built(&linked.pixel, b"ps_4_0", program::Stage::Pixel), Ok(()));
+        prop_assert_eq!(linked.build().map(drop), Ok(()));
     }
 }
