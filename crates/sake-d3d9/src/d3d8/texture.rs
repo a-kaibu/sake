@@ -6,7 +6,7 @@
 pub(super) use sake_d3d9_core::d3d8::update::Layout;
 mod lock;
 
-pub(super) use self::lock::{lock_texture, unlock_texture, lock_cube, unlock_cube, add_dirty_rect, add_dirty_cube, set_lod, get_lod};
+pub(super) use self::lock::{lock_texture, unlock_texture, lock_cube, unlock_cube, add_dirty_rect, add_dirty_cube};
 
 use sake_save::Save;
 use sake::win::args::{ComObject, D3dFormat, D3dPool, Flags, Index, Number, ValueType};
@@ -202,34 +202,6 @@ pub(super) fn create_cube_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, edge, leve
 pub(super) fn create_volume_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, width, height, depth, levels, usage, format, pool, out): (ComObject, Number, Number, Number, Number, Flags, D3dFormat, D3dPool, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::CreateVolumeTexture";
     create(ctx, API, this.0, Form { layout: Layout::Volume, levels: levels.0, shape: Shape { format: format.0, usage: usage.0, pool: pool.0, samples: 0, width: width.0, height: height.0, depth: depth.0 } }, out.get())
-}
-
-/// IDirect3DBaseTexture8::GetLevelCount。
-///
-/// # 契約
-/// - 拒む: テクスチャでなければ `End`
-/// - 後: 段の数 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn get_level_count(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DBaseTexture8::GetLevelCount";
-    Ok(Reply::Return(ctx.dll().texture(API, this.0)?.levels))
-}
-
-/// IDirect3DTexture8::GetLevelDesc — 立方体と立体のテクスチャも同じ。
-///
-/// # 契約
-/// - 拒む: テクスチャでないか、書けない出力先なら `End`
-/// - 後: 段の D3DSURFACE_DESC (立体は D3DVOLUME_DESC) を書いて D3D_OK。無い段は何も書かず INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va)) -> Result<Reply, End>)]
-pub(super) fn get_level_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, level, out): (ComObject, Index, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DTexture8::GetLevelDesc";
-    let texture = ctx.dll().texture(API, this.0)?;
-    let Some(image) = texture.mips().index(Subresource { face: 0, level: level.0 }).and_then(|index| texture.images.get(index)) else {
-        return Ok(Reply::Return(INVALIDCALL));
-    };
-    let words = if texture.layout == Layout::Volume { image.shape.volume_desc().ok_or(state("面のバイト数"))? } else { image.shape.surface_desc(image.shape.bytes().ok_or(state("面のバイト数"))?) };
-    put_words(ctx, API, out.get(), &words)?;
-    Ok(Reply::Return(D3D_OK))
 }
 
 /// テクスチャ `this` の面 `face` の `level` 段のオブジェクトを `out` へ書く。
