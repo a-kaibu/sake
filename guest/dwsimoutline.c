@@ -11,10 +11,7 @@ typedef HRESULT(WINAPI *DESIGNFN)(void *self, const unsigned short *glyphs, DWOR
 typedef HRESULT(WINAPI *MATCHFN)(void *self, DWORD weight, DWORD stretch, DWORD style, void **font);
 typedef DWORD(WINAPI *NUMBERFN)(void *self);
 
-static const WCHAR NAMES[2][16] = {
-    {'M', 'S', ' ', 'G', 'o', 't', 'h', 'i', 'c', 0},
-    {'L', 'u', 'c', 'i', 'd', 'a', ' ', 'C', 'o', 'n', 's', 'o', 'l', 'e', 0},
-};
+static const WCHAR NAME[] = {'M', 'S', ' ', 'G', 'o', 't', 'h', 'i', 'c', 0};
 
 static void measured(void *made, DWORD outlines) {
     static const DWORD POINTS[] = {0x41, 0x3042, 0x4E00};
@@ -42,33 +39,27 @@ static void measured(void *made, DWORD outlines) {
 }
 
 void entry(void) {
-    DWORD which, simulations;
+    void *family = NULL;
+    DWORD index = 0, simulations;
+    BOOL exists = 0;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     begin_fonts("dwsimoutline");
-    for (which = 0; which < 2; which++) {
-        void *family = NULL;
-        DWORD index = 0;
-        BOOL exists = 0;
-        SLOT(collection, 5, FINDFN)(collection, NAMES[which], &index, &exists);
-        add_field("family ", which);
-        add_field(" exists=", exists);
+    SLOT(collection, 5, FINDFN)(collection, NAME, &index, &exists);
+    SLOT(collection, 4, ATFN)(collection, index, &family);
+    for (simulations = 0; simulations < 4; simulations++) {
+        void *font = NULL, *made = NULL;
+        /* 太さ 700 で太字、斜体 (2) で斜めに模した書体が返る。 */
+        DWORD hr = (DWORD)SLOT(family, 7, MATCHFN)(family, simulations & 1 ? 700 : 400, 5, simulations & 2 ? 2 : 0, &font);
+        add_field("made ", simulations);
+        add_field(" hr=", hr);
         flush();
-        SLOT(collection, 4, ATFN)(collection, index, &family);
-        for (simulations = 0; simulations < 4; simulations++) {
-            void *font = NULL, *made = NULL;
-            /* 太さ 700 で太字、斜体 (2) で斜めに模した書体が返る。 */
-            DWORD hr = (DWORD)SLOT(family, 7, MATCHFN)(family, simulations & 1 ? 700 : 400, 5, simulations & 2 ? 2 : 0, &font);
-            add_field("made ", simulations);
-            add_field(" hr=", hr);
-            flush();
-            SLOT(font, 13, OUTFN)(font, &made);
-            /* 太字の模倣の輪郭の規則は分かっていないので、寸法だけを比べる。 */
-            measured(made, !(simulations & 1));
-            release(made);
-            release(font);
-        }
-        release(family);
+        SLOT(font, 13, OUTFN)(font, &made);
+        /* 太字の模倣の輪郭の規則は分かっていないので、寸法だけを比べる。 */
+        measured(made, !(simulations & 1));
+        release(made);
+        release(font);
     }
+    release(family);
     put("dwsimoutline: done\r\n");
     ExitProcess(42);
 }

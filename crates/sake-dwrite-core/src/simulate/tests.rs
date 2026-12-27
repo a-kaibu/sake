@@ -16,7 +16,7 @@ proptest! {
         let plain = Extent { width, bounds: [10, low, 100, high], height: width, top: 3 };
         prop_assert_eq!(extent(plain, 0, unit), plain);
         let bold = extent(plain, 1, unit);
-        prop_assert_eq!(bold.width, width + unit / 50);
+        prop_assert_eq!(bold.width, width.saturating_add(unit.saturating_add(25).wrapping_div(50)));
         prop_assert_eq!(bold.top, plain.top);
         let oblique = extent(plain, 2, unit);
         prop_assert_eq!(oblique.width, width);
