@@ -1,0 +1,37 @@
+type
+  hr=0x80070057
+  error=0x00000000
+  null=0x00000001
+  untouched=0x00000000
+iid
+  hr=0x80004002
+  error=0x000004d2
+  null=0x00000001
+  untouched=0x00000000
+shared
+  hr=0x00000000
+  error=0x000004d2
+  null=0x00000000
+  untouched=0x00000000
+again
+  hr=0x00000000
+  error=0x000004d2
+  null=0x00000000
+  untouched=0x00000000
+isolated
+  hr=0x00000000
+  error=0x000004d2
+  null=0x00000000
+  untouched=0x00000000
+shared.same=0x00000001
+isolated.same=0x00000000
+addref=0x00000004
+release=0x00000003
+unknown.hr=0x00000000
+unknown.same=0x00000000
+unknown.release=0x00000003
+nothing.hr=0x80004002
+nothing.null=0x00000001
+shared.release=0x00000002
+again.release=0x00000001
+isolated.release=0x00000000

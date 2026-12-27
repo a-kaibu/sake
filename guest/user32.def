@@ -435,3 +435,16 @@ DialogBoxParamW@20
 DefDlgProcW@16
 GetDpiForSystem@0
 GetDpiForWindow@4
+DdeInitializeA@16
+DdeInitializeW@16
+DdeUninitialize@4
+DdeGetLastError@4
+DdeCreateStringHandleA@12
+DdeCreateStringHandleW@12
+DdeQueryStringA@20
+DdeQueryStringW@20
+DdeFreeStringHandle@8
+DdeKeepStringHandle@8
+DdeCmpStringHandles@8
+DdeConnect@16
+DdeNameService@16

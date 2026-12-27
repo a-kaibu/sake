@@ -13,7 +13,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::frame::captioned;
 use crate::seq::{Check, Param, Send, Step};
-use crate::{Hwnd, User, Window};
+use crate::{Hwnd, User};
 
 /// 様式 `style` のウィンドウの、生きている (`alive`) か壊されたメニューの WM_UAHINITMENU の、既定の処理の答え。
 ///
@@ -30,7 +30,7 @@ pub(super) const fn answer(style: u32, alive: bool) -> u32 {
 /// - 拒む: 答えがウィンドウのメニューの [`answer`] でなければ `End` (手続きが既定の処理と違う答えを返した)
 /// - 後: 何も変えない @test(sake::guests formbar::the_default_host_matches_windows)
 pub(crate) fn check_init(user: &User, hwnd: Hwnd, result: u32) -> Result<(), End> {
-    let expected = user.window(hwnd.0).and_then(|window| Some(answer(window.style, user.menus.get(window.menu.as_ref()?.handle).is_some())));
+    let expected = user.window(hwnd.0).and_then(|window| Some(answer(window.style, user.menus.get(user.bars.handle(hwnd)?).is_some())));
     if expected.is_none_or(|expected| expected == result) { Ok(()) } else { Err(unsupported(LAYOUT, User32Case::MenuInitAnswer)) }
 }
 
@@ -70,6 +70,6 @@ pub(crate) const fn init_step(hwnd: Hwnd) -> Step {
 ///
 /// # 契約
 /// - 後: メニューがあって項目があれば真。壊されたメニューも、行に残した項目があれば真 @test(sake::guests vclform::the_default_host_matches_windows) @test(sake::guests formbar::the_default_host_matches_windows)
-pub(crate) fn has_row(user: &User, window: &Window) -> bool {
-    window.menu.as_ref().is_some_and(|menu| user.menus.bar(menu.handle).is_some_and(|found| !found.items.is_empty()))
+pub(crate) fn has_row(user: &User, hwnd: Hwnd) -> bool {
+    user.bars.handle(hwnd).is_some_and(|menu| user.menus.bar(menu).is_some_and(|found| !found.items.is_empty()))
 }
