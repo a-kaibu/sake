@@ -4,15 +4,18 @@ use kome::Resource;
 
 use sake_dwrite_core::shelf::bytes;
 use super::api::E_INVALIDARG;
+use sake_dwrite_core::strings;
+use sake::win::step::concluded;
+use sake::win::step::Guest;
 use super::cases::DwriteCase;
-use super::format::{Copy, Format, Formats, Room, Table, copy};
+use super::format::{Format, Formats, Room, Table};
 use super::object::Kind;
 use super::Dwrite;
 use sake::end::End;
-use sake::guest::{Va, le_bytes};
+use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::args::ComObject;
-use sake::win::abi::{self, Guest};
+use sake::win::abi::{self, Guest as _};
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
@@ -20,9 +23,6 @@ use sake::win::ole32::com::S_OK;
 mod properties;
 
 pub(super) use properties::{get_font_axis_value_count, get_font_collection, get_font_fallback, get_font_family_name, get_font_family_name_length, get_line_spacing, get_line_spacing_2, get_locale_name, get_locale_name_length, get_trimming, set_font_fallback, set_line_spacing, set_line_spacing_2, set_trimming};
-
-/// 入れ物が足りない失敗 (HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER))。
-pub(super) const SHORT_BUFFER: u32 = 0x8007_007A;
 
 impl Table for Dwrite {
     fn format(&self, ComObject(this): ComObject) -> Option<&Format> {
@@ -122,32 +122,17 @@ pub(super) fn name(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, units: Vec<
     if out.get() == 0 {
         return Err(unsupported(api, DwriteCase::NullNameBuffer));
     }
-    name_written(ctx, units, (out, size))
+    name_written(ctx, api, units, (out, size))
 }
 
 /// 名前 `units` を `size` 単位の入れ物 `out` へ写す。NULL の入れ物も書けない番地として扱う。
 ///
 /// # 契約
 /// - 拒む: 名前の長さが 32 ビットを超えれば `End`。書けなければ access violation
-/// - 後: 入れば終わりの 0 まで書いて S_OK。足りなければ `size` - 1 単位と 0 を書いて (0 なら何も書かずに) HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER)。大きさが 0x7FFFFFFF を超えれば 0 だけを書いて E_INVALIDARG。最後のエラーは変えない @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Vec<u16>, (Va, u32)) -> Result<Reply, End>)]
-pub(super) fn name_written(ctx: &mut Ctx<'_, '_, Dwrite>, mut units: Vec<u16>, (out, size): (Va, u32)) -> Result<Reply, End> {
-    let length = measured(units.len())?;
-    let result = match copy(length, Room(size)) {
-        Copy::Nothing => return Ok(Reply::Return(SHORT_BUFFER)),
-        Copy::TooLarge => {
-            units.clear();
-            E_INVALIDARG
-        }
-        Copy::Part(count) => {
-            units.truncate(usize::try_from(count).map_err(|_| sake::win::state("名前の長さ"))?);
-            SHORT_BUFFER
-        }
-        Copy::Whole => S_OK,
-    };
-    units.push(0);
-    Ok(match ctx.write_or_raise(out, &le_bytes(&units))? {
-        Ok(()) => Reply::Return(result),
-        Err(reply) => reply,
-    })
+/// - 後: [`sake_dwrite_core::strings::name_written`] の写し方。最後のエラーは変えない @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
+pub(super) fn name_written(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, units: Vec<u16>, (out, size): (Va, u32)) -> Result<Reply, End> {
+    let process = ctx.process();
+    let (_, _, _, env) = ctx.layers();
+    let outcome = strings::name_written(&mut Guest::new(env, process), units, (out, Room(size)));
+    concluded(ctx, api, outcome)
 }

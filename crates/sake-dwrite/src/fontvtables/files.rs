@@ -3,7 +3,8 @@
 use super::super::api::{add_ref, query_interface, release};
 use super::super::file::{analyze, get_file_path_from_key, get_file_path_length_from_key, get_last_write_time_from_key, get_loader, get_reference_key};
 use super::super::mapchars::map_characters;
-use super::super::strings::{find_locale_name, get_count, get_locale_name, get_locale_name_length, get_string, get_string_length};
+use super::super::strings::strings;
+use sake_dwrite_core::strings::{find_locale_name, get_count, get_locale_name, get_locale_name_length, get_string, get_string_length};
 use sake::win::api::{Dll, api};
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -44,12 +45,12 @@ pub static IDWRITELOCALIZEDSTRINGS: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteLocalizedStrings::QueryInterface", portable query_interface)),
         Slot::Api(api!(Dwrite, "IDWriteLocalizedStrings::AddRef", portable add_ref)),
         Slot::Api(api!(Dwrite, "IDWriteLocalizedStrings::Release", portable release)),
-        Slot::Api(api!(Dwrite, "IDWriteLocalizedStrings::GetCount", get_count)),
-        Slot::Api(api!(Dwrite, "IDWriteLocalizedStrings::FindLocaleName", find_locale_name)),
-        Slot::Api(api!(Dwrite, "IDWriteLocalizedStrings::GetLocaleNameLength", get_locale_name_length)),
-        Slot::Api(api!(Dwrite, "IDWriteLocalizedStrings::GetLocaleName", get_locale_name)),
-        Slot::Api(api!(Dwrite, "IDWriteLocalizedStrings::GetStringLength", get_string_length)),
-        Slot::Api(api!(Dwrite, "IDWriteLocalizedStrings::GetString", get_string)),
+        Slot::Api(api!(Dwrite, "IDWriteLocalizedStrings::GetCount", pure(strings) get_count)),
+        Slot::Api(api!(Dwrite, "IDWriteLocalizedStrings::FindLocaleName", pure(strings) find_locale_name)),
+        Slot::Api(api!(Dwrite, "IDWriteLocalizedStrings::GetLocaleNameLength", pure(strings) get_locale_name_length)),
+        Slot::Api(api!(Dwrite, "IDWriteLocalizedStrings::GetLocaleName", pure(strings) get_locale_name)),
+        Slot::Api(api!(Dwrite, "IDWriteLocalizedStrings::GetStringLength", pure(strings) get_string_length)),
+        Slot::Api(api!(Dwrite, "IDWriteLocalizedStrings::GetString", pure(strings) get_string)),
     ],
 };
 
