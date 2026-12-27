@@ -34,6 +34,12 @@ pub(in crate::shading) struct Machine<'a> {
     pub(in crate::shading) active: Lane,
     /// 計算の段の読み書きするバッファ。
     pub(in crate::shading) bank: Bank,
+    /// 続いている並び。
+    pub(super) live: Lane,
+    /// 開いた条件と繰り返し。
+    pub(super) frames: Vec<Frame>,
+    /// 次に進める命令の番号。
+    pub(super) next: usize,
 }
 
 impl<'a> Machine<'a> {
@@ -46,6 +52,7 @@ impl<'a> Machine<'a> {
         Machine {
             code, constants, temps: vec![zero; code.temps], arrays: code.arrays.iter().map(|len| vec![zero; *len]).collect(),
             inputs: vec![zero; code.inputs], outputs: vec![zero; code.outputs], depth: NONE, kept: ALL, active: ALL, bank: Bank::default(),
+            live: ALL, frames: Vec::new(), next: 0,
         }
     }
 

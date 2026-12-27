@@ -14,7 +14,7 @@ mod user_values {
         #[test]
         fn messages_round_trip_their_bytes(words in any::<[u32; 5]>(), x in any::<i32>(), y in any::<i32>()) {
             let [hwnd, message, wparam, lparam, time] = words;
-            let value = Message { hwnd, message, wparam: u64::from(wparam), lparam: u64::from(lparam), time: TickCount::from_guest(time), pt: Point { x, y } };
+            let value = Message { hwnd, message, wparam: u64::from(wparam), lparam: i64::from(lparam.cast_signed()).cast_unsigned(), time: TickCount::from_guest(time), pt: Point { x, y } };
             let bytes = value.to_bytes(Word::Narrow);
             prop_assert_eq!(Message::from_bytes(Word::Narrow, &bytes), Some(value));
             prop_assert_eq!(bytes.get(0..4).map(<[u8]>::to_vec), Some(hwnd.to_le_bytes().to_vec()), "先頭は hwnd");

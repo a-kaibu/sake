@@ -29,8 +29,8 @@ use self::table::{copy_accelerator_table_a, copy_accelerator_table_w, create_acc
 
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
+use sake::win::portable::MsgAt;
 use crate::User;
-use sake::win::abi::{self, Guest};
 
 use super::input::api::WM_CHAR;
 use sake_user32_core::keys::{VK_CONTROL, VK_MENU, VK_SHIFT};
@@ -43,7 +43,6 @@ use super::text::Text;
 use super::syscommand::WM_SYSCOMMAND;
 use super::seq::{self, Done, Send, Step};
 use sake::end::End;
-use sake::guest::Va;
 use sake::run::CodePage;
 use sake::win::api::{Api, unsupported};
 use sake::win::error::WinError;
@@ -60,8 +59,8 @@ pub static APIS: [Api; 9] = [
     row!(User32, "CopyAcceleratorTableA", copy_accelerator_table_a, crate::frame::FirstUse::CALLED),
     row!(User32, "CopyAcceleratorTableW", copy_accelerator_table_w, crate::frame::FirstUse::CALLED),
     row!(User32, "DestroyAcceleratorTable", portable destroy_accelerator_table, crate::frame::FirstUse::CALLED),
-    row!(User32, "TranslateAcceleratorA", translate_accelerator_a, crate::frame::FirstUse::CALLED),
-    row!(User32, "TranslateAcceleratorW", translate_accelerator_w, crate::frame::FirstUse::CALLED),
+    row!(User32, "TranslateAcceleratorA", portable translate_accelerator_a, crate::frame::FirstUse::CALLED),
+    row!(User32, "TranslateAcceleratorW", portable translate_accelerator_w, crate::frame::FirstUse::CALLED),
 ];
 
 /// 行の印: 仮想キー (FVIRTKEY)。
@@ -303,8 +302,8 @@ pub fn stage_steps(user: &User, route: Route, stage: Stage) -> Result<Vec<Step>,
 /// # 契約
 /// - 拒む: [`translate`] の拒むもの
 /// - 後: [`translate`] を ANSI の文字で @test(sake::guests translateaccel::the_default_host_matches_windows) @test(sake::guests accelansi::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Haccel, Va)) -> Result<Reply, End>)]
-fn translate_accelerator_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Haccel, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Haccel, MsgAt)) -> Result<Reply, End>)]
+fn translate_accelerator_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Haccel, MsgAt)) -> Result<Reply, End> {
     let text = Text::narrow(ctx);
     translate(ctx, "TranslateAcceleratorA", args, text)
 }
@@ -314,8 +313,8 @@ fn translate_accelerator_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Haccel, Va)
 /// # 契約
 /// - 拒む: [`translate`] の拒むもの
 /// - 後: [`translate`] を wParam の全体を UTF-16 の文字として @test(sake::guests accelkeys::the_default_host_matches_windows) @test(sake::guests accelansi::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Haccel, Va)) -> Result<Reply, End>)]
-fn translate_accelerator_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Haccel, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Haccel, MsgAt)) -> Result<Reply, End>)]
+fn translate_accelerator_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Haccel, MsgAt)) -> Result<Reply, End> {
     translate(ctx, "TranslateAcceleratorW", args, Text::Wide)
 }
 
@@ -326,12 +325,13 @@ fn translate_accelerator_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Haccel, Va)
 /// - 拒む: 読めない MSG、他のスレッドのウィンドウ、メニューに番号のある最小化したウィンドウ、[`route`] の拒むもの、列を処理できなければ `End`
 /// - 後: 答えと送るメッセージはモジュールの説明の通り @test(sake::guests translateaccel::the_default_host_matches_windows) @test(sake::guests accelkeys::the_default_host_matches_windows)
 /// - 順序: WM_INITMENU → WM_INITMENUPOPUP → WM_COMMAND か WM_SYSCOMMAND → WM_UNINITMENUPOPUP @test(sake::guests translateaccel::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Hwnd, Haccel, Va), Text) -> Result<Reply, End>)]
-fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, table, msg): (Hwnd, Haccel, Va), text: Text) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Hwnd, Haccel, MsgAt), Text) -> Result<Reply, End>)]
+fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, table, msg): (Hwnd, Haccel, MsgAt), text: Text) -> Result<Reply, End> {
     let at = ctx.at();
-    let Ok([_, message, wparam]) = abi::read_value::<[u32; 3]>(ctx.core().process, ctx.env(), msg).or_fault()? else {
+    let Ok(posted) = crate::msg::read_msg(ctx, msg)? else {
         return Err(unsupported(api, User32Case::UnreadableMsg));
     };
+    let crate::seq::Words { message, wparam, .. } = crate::message::words(api, posted)?;
     if !matches!(message, WM_KEYDOWN | WM_SYSKEYDOWN | WM_CHAR | WM_SYSCHAR) || hwnd.0 == 0 {
         return Ok(Reply::Return(0));
     }

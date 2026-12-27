@@ -48,6 +48,7 @@ pub mod limits;
 pub mod maps;
 pub mod netlink;
 pub mod persona;
+pub mod posix_timer;
 pub mod priority;
 pub mod privileged;
 #[cfg(kani)]

@@ -3,7 +3,7 @@
 use sake_user32_core::notify::{Notify, Refusal, notify, timeout_flags_known};
 use sake::win::args::{Flags, Lparam, MessageNumber, Millis, Number, ThreadNumber, TimerNumber, Wparam};
 use crate::cases::User32Case;
-use sake::win::ctx::Ctx;
+use sake::win::{ctx::Ctx, portable::MsgAt};
 use sake::win::error::WinError;
 use crate::User;
 use crate::Setting;
@@ -13,10 +13,14 @@ use sake::win::abi::{self, Guest};
 use kome::{SignalMode, SignalOp, SignalSpec, ThreadId};
 
 mod dispatcher;
+mod window_proc;
+#[cfg(kani)]
+pub(crate) use window_proc::window_proc_target;
+pub(crate) use window_proc::{call_window_proc_a, call_window_proc_w};
 
 pub use dispatcher::Dispatcher;
 use super::paint::PaintSender;
-use super::api::{procedure_args, send, window_or_fail};
+use super::api::{send, window_or_fail};
 use super::postable::{LAST_MESSAGE, PostTo, Posting, posting};
 use super::retrieve::{How, Out, Retrieve, retrieve_with};
 pub(crate) use super::message::read_msg;
@@ -88,7 +92,7 @@ pub fn post_to_window(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, Words { me
     let Some(owner) = user.window(hwnd.0).map(|window| window.thread) else { return Ok(()) };
     let time = TickCount::at(env.kernel.now());
     let pt = user.desktop.cursor;
-    post(user, env, owner, Message { hwnd: hwnd.0, message, wparam: u64::from(wparam), lparam: u64::from(lparam), time, pt })
+    post(user, env, owner, Message { hwnd: hwnd.0, message, wparam: u64::from(wparam), lparam: sake_user32_core::message::signed(lparam), time, pt })
 }
 
 /// スレッド `thread` (どのプロセスのものでも) のプロセスから、資源 `object` の印を立てる (列や答えの待ちを起こす)。
@@ -279,47 +283,6 @@ fn send_notify_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (super::Enc
     send(ctx, hwnd, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0), Then::Value(TRUE))
 }
 
-/// CallWindowProcA が呼ぶ番地: 手続き `proc` (`wide` は W で登録したクラスの手続きか)。
-///
-/// # 契約
-/// - 拒む: NULL は `NullWindowProc`、W のクラスの手続きは `WideClass` (どちらも Windows で測っていない) @kani(user_window_proc_target)
-/// - 後: 他は `proc` そのもの @test(sake::guests ovlstatic::the_default_host_matches_windows) @kani(user_window_proc_target)
-pub(super) const fn window_proc_target(proc: u32, wide: bool) -> Result<u32, User32Case> {
-    if proc == 0 {
-        return Err(User32Case::NullWindowProc);
-    }
-    if wide {
-        return Err(User32Case::WideClass);
-    }
-    Ok(proc)
-}
-
-/// # 契約
-/// - 拒む: NULL の手続き、W で登録したクラスの手続き (文字の変換を測っていない) なら `End`
-/// - 後: 手続き `proc` を (hwnd, message, wparam, lparam) で呼び、その値を返す。ウィンドウを確かめず、最後のエラーを変えない (Windows 実機 guest/ovlstatic.golden の after) @test(sake::guests ovlstatic::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
-pub(super) fn call_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (proc, hwnd, message, wparam, lparam): (Va, Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
-    const API: &str = "CallWindowProcA";
-    let wide = ctx.dll().local.classes.values().any(|class| class.proc_addr == proc.get() && matches!(class.encoding, Encoding::Wide));
-    let target = window_proc_target(proc.get(), wide).map_err(|case| unsupported(API, case))?;
-    Ok(Reply::Call(Callback { target, args: procedure_args(hwnd, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0)), then: Then::Result }))
-}
-
-/// # 契約
-/// - 拒む: NULL の手続き、A で登録したクラスの手続き (文字の変換を測っていない) なら `End`
-/// - 後: 手続き `proc` を (hwnd, message, wparam, lparam) で呼び、その値を返す。最後のエラーを変えない (guest/wideclass.golden の call) @test(sake::guests wideclass::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
-pub(super) fn call_window_proc_w(ctx: &mut Ctx<'_, '_, User>, (proc, hwnd, message, wparam, lparam): (Va, Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
-    const API: &str = "CallWindowProcW";
-    if proc.get() == 0 {
-        return Err(unsupported(API, User32Case::NullWindowProc));
-    }
-    if ctx.dll().local.classes.values().any(|class| class.proc_addr == proc.get() && matches!(class.encoding, Encoding::Ansi)) {
-        return Err(unsupported(API, User32Case::OtherEncodingText));
-    }
-    Ok(Reply::Call(Callback { target: proc.get(), args: procedure_args(hwnd, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0)), then: Then::Result }))
-}
-
 /// # 契約
 /// - 拒む: HWND_BROADCAST、または [`posting`] の拒むメッセージなら `End`
 /// - 後: [`LAST_MESSAGE`] を超える番号は INVALID_PARAMETER で FALSE。無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。[`posting`] が投函できないとしたメッセージはその最後のエラーで FALSE。そうでなければ持ち主のスレッド (0 なら呼んだスレッド) の列へ [`posting`] の wParam で積んで TRUE @test(sake::guests postsys::the_default_host_matches_windows)
@@ -363,7 +326,7 @@ pub(super) fn post_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encodi
     let time = TickCount::at(ctx.now());
     let pt = ctx.dll().desktop.cursor;
     let (user, _, env) = ctx.parts();
-    post(user, env, owner, Message { hwnd: hwnd.0, message: message.0, wparam: u64::from(wparam), lparam: u64::from(lparam.0), time, pt })?;
+    post(user, env, owner, Message { hwnd: hwnd.0, message: message.0, wparam: u64::from(wparam), lparam: sake_user32_core::message::signed(lparam.0), time, pt })?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -404,7 +367,7 @@ pub(super) fn post_thread_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): 
     let time = TickCount::at(ctx.now());
     let pt = ctx.dll().desktop.cursor;
     let (user, _, env) = ctx.parts();
-    post(user, env, thread, Message { hwnd: 0, message: message.0, wparam: u64::from(wparam), lparam: u64::from(lparam.0), time, pt })?;
+    post(user, env, thread, Message { hwnd: 0, message: message.0, wparam: u64::from(wparam), lparam: sake_user32_core::message::signed(lparam.0), time, pt })?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -421,8 +384,8 @@ pub(super) fn post_quit_message(ctx: &mut Ctx<'_, '_, User>, (code,): (Number,))
 }
 
 /// 無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。そうでなければ (PM_REMOVE なら取り除いて) 取り出し、無ければ 0。
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hwnd, MessageNumber, MessageNumber, Flags)) -> Result<Reply, End>)]
-pub(crate) fn peek_message(ctx: &mut Ctx<'_, '_, User>, args: (Va, Hwnd, MessageNumber, MessageNumber, Flags)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (MsgAt, Hwnd, MessageNumber, MessageNumber, Flags)) -> Result<Reply, End>)]
+pub(crate) fn peek_message(ctx: &mut Ctx<'_, '_, User>, args: (MsgAt, Hwnd, MessageNumber, MessageNumber, Flags)) -> Result<Reply, End> {
     peek_message_of(ctx, "PeekMessageA", args)
 }
 
@@ -431,8 +394,8 @@ pub(crate) fn peek_message(ctx: &mut Ctx<'_, '_, User>, args: (Va, Hwnd, Message
 /// # 契約
 /// - 拒む: PM_QS_* の指定、または取り出せなければ `End`
 /// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。そうでなければ (PM_REMOVE なら取り除いて) 取り出し、無ければ 0 @test(sake::guests msgwide::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Va, Hwnd, MessageNumber, MessageNumber, Flags)) -> Result<Reply, End>)]
-pub(super) fn peek_message_of(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (msg, hwnd, first, last, flags): (Va, Hwnd, MessageNumber, MessageNumber, Flags)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, (MsgAt, Hwnd, MessageNumber, MessageNumber, Flags)) -> Result<Reply, End>)]
+pub(super) fn peek_message_of(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (msg, hwnd, first, last, flags): (MsgAt, Hwnd, MessageNumber, MessageNumber, Flags)) -> Result<Reply, End> {
     let at = ctx.at();
     if flags.0 & !(PM_REMOVE | PM_NOYIELD) != 0 {
         return Err(unsupported(api, User32Case::QueueStatusFilter));
@@ -443,8 +406,8 @@ pub(super) fn peek_message_of(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (m
 }
 
 /// 無効なウィンドウは INVALID_WINDOW_HANDLE で -1。そうでなければ取り出す (無ければ待つ)。
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hwnd, MessageNumber, MessageNumber)) -> Result<Reply, End>)]
-pub(super) fn get_message_a(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, first, last): (Va, Hwnd, MessageNumber, MessageNumber)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (MsgAt, Hwnd, MessageNumber, MessageNumber)) -> Result<Reply, End>)]
+pub(super) fn get_message_a(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, first, last): (MsgAt, Hwnd, MessageNumber, MessageNumber)) -> Result<Reply, End> {
     let at = ctx.at();
     let Some(target) = target(ctx, hwnd.0) else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(u32::MAX)) };
     retrieve(ctx, at.thread, Out::Guest(msg), Filter::new(target, MessageRange { first: first.0, last: last.0 }))
@@ -457,9 +420,9 @@ pub(crate) fn retrieve(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, out: Out, 
 
 /// 登録していない TIMERPROC の WM_TIMER、別のスレッドのウィンドウ、W 版のウィンドウへの文字を運ぶメッセージ、[`super::menu::set::rendering_lost`] の拒む WM_DWMNCRENDERINGCHANGED (0) は止まる。
 /// TIMERPROC のある WM_TIMER はそれを呼ぶ。キャレットの点滅は反転して 0。hwnd が 0 なら 0。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければ手続きを呼び、その値を返す (WM_PAINT は [`super::paint::painted`] の後で、WM_DWMNCRENDERINGCHANGED (0) は枠を変えてから)。MSG を読めなければ access violation。
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
-pub(super) fn dispatch_message_a(ctx: &mut Ctx<'_, '_, User>, (msg,): (Va,)) -> Result<Reply, End> {
-    dispatch_message(ctx, Encoding::Ansi, msg.get())
+#[flux_rs::spec(fn(&mut Ctx<User>, (MsgAt,)) -> Result<Reply, End>)]
+pub(super) fn dispatch_message_a(ctx: &mut Ctx<'_, '_, User>, (msg,): (MsgAt,)) -> Result<Reply, End> {
+    dispatch_message(ctx, Encoding::Ansi, msg)
 }
 
 /// DispatchMessageA と DispatchMessageW の共通。
@@ -467,8 +430,8 @@ pub(super) fn dispatch_message_a(ctx: &mut Ctx<'_, '_, User>, (msg,): (Va,)) -> 
 /// # 契約
 /// - 拒む: 登録していない TIMERPROC の WM_TIMER、別のスレッドのウィンドウ、文字種の違うウィンドウへの文字を運ぶメッセージなら `End`
 /// - 後: TIMERPROC のある WM_TIMER はそれを呼ぶ。hwnd が 0 なら 0。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければ手続きを呼び、その値を返す。MSG を読めなければ access violation @test(sake::guests msgwide::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, u32) -> Result<Reply, End>)]
-pub(super) fn dispatch_message(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, msg: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, MsgAt) -> Result<Reply, End>)]
+pub(super) fn dispatch_message(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, msg: MsgAt) -> Result<Reply, End> {
     match read_msg(ctx, msg)? {
         Ok(message) => dispatch(ctx, message, Dispatcher::Guest(encoding)),
         Err(reply) => Ok(reply),

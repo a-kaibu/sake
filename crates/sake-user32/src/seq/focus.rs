@@ -14,6 +14,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::{Hwnd, Role, User};
 
+use crate::queue::KeyboardFocus;
 use super::{API, Done, ISC_SHOWUIALL, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS, run};
 
 /// スレッドのキーボードのフォーカス。
@@ -41,6 +42,16 @@ impl Focus {
     #[flux_rs::spec(fn(&mut Self) -> Option<Hwnd>)]
     pub const fn take(&mut self) -> Option<Hwnd> {
         self.0.take()
+    }
+}
+
+impl KeyboardFocus for Focus {
+    fn hwnd(self) -> Option<Hwnd> {
+        self.0
+    }
+
+    fn leave(&mut self) {
+        self.0 = None;
     }
 }
 
@@ -156,6 +167,21 @@ pub(crate) fn refocus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd)
         steps.push(Step::Error(WinError::INVALID_HANDLE));
     }
     run(ctx, thread, steps, Done::Value(before.map(|before| before.0).absent(Absent::Unset, 0)))
+}
+
+/// SetFocus が活性を移した後の、`hwnd` へのフォーカス。活性の移りで既に `hwnd` にあっても、そのウィンドウ自身から移し直す
+/// (Windows 実機 guest/setfocusowner.golden)。
+///
+/// # 契約
+/// - 拒む: [`refocus`] の拒むもの
+/// - 後: 既に `hwnd` にあれば WM_KILLFOCUS・WM_IME_SETCONTEXT (0 と 1)・WM_SETFOCUS をそのウィンドウへ送り `hwnd` を返し、他は [`refocus`] @test(sake::guests setfocusowner::the_default_host_matches_windows) @test(sake::guests hidfocus::the_default_host_matches_windows)
+pub(crate) fn focus_after_activation(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
+    if ctx.dll().queues.get(&thread).and_then(|queue| queue.focus.hwnd()) != Some(hwnd) {
+        return refocus(ctx, thread, hwnd);
+    }
+    let send = |message, wparam, lparam| Step::Send(Send::values(hwnd, Words { message, wparam, lparam }));
+    let steps = vec![send(WM_KILLFOCUS, hwnd.0, 0), send(WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL), send(WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL), send(WM_SETFOCUS, hwnd.0, 0)];
+    run(ctx, thread, steps, Done::Value(hwnd.0))
 }
 
 /// フォーカスを外す段 (新しいフォーカスはこのスレッドに無い)。

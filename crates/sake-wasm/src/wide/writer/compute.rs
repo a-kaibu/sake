@@ -1,0 +1,154 @@
+//! 値の式の計算。
+
+use sake_num::{Absent, OrAbsent as _};
+use sake_ssa::ir::{Bin, Node, NodeOf, Un, Value, Wide};
+use sake_ssa::isa::Word;
+use wasm_encoder::Instruction;
+use crate::wide::{Far, Target};
+use super::{COMPUTE, Writer, bin};
+
+impl<M: Target> Writer<'_, M> {
+    /// 値 `value` (一語なら i64、128 ビットなら v128) をスタックに積む: 局所変数に置く値はその局所変数を読み、式のまま書く値はその式を書く。
+    ///
+    /// # 契約
+    /// - 前: 値 `value` が式のまま書く値でなければ計算してある @caller
+    /// - 後: 値 `value` を積む命令を足す
+    pub(in crate::wide) fn value(&mut self, value: Value) {
+        if self.inline.get(value.index()).copied().absent(Absent::PastEnd, false)
+            && let Some(node) = self.block.node(value)
+        {
+            self.expression(node, value);
+        } else {
+            let local = self.local(value);
+            self.op(Instruction::LocalGet(local));
+        }
+    }
+
+    /// 値 `value` が 0 でないかの i32 をスタックに積む。使う所で書く比較は、広げずにそのまま使う。
+    ///
+    /// # 契約
+    /// - 前: 値 `value` が式のまま書く値でなければ計算してある @caller
+    /// - 後: 値が 0 でなければ 0 でない i32 を積む命令を足す
+    pub(in crate::wide) fn truth(&mut self, value: Value) {
+        if self.inline.get(value.index()).copied().absent(Absent::PastEnd, false)
+            && let Some(Node::Bin(op @ (Bin::Eq | Bin::Ult | Bin::Slt), a, b)) = self.block.node(value)
+            && let Some(instruction) = bin(op)
+        {
+            self.binary(op, a, b, instruction);
+            return;
+        }
+        self.value(value);
+        self.op(Instruction::I64Const(0));
+        self.op(Instruction::I64Ne);
+    }
+
+    /// 値 `value` の定義 `node` の式をスタックに積む (使う値は計算してある)。
+    ///
+    /// # 契約
+    /// - 前: `node` が使う値は計算してある @caller
+    /// - 後: 値を積む命令を足す (読み出しの値は作用が書いた局所変数)
+    pub(super) fn expression(&mut self, node: NodeOf<M>, value: Value) {
+        match node {
+            Node::Const(k) => self.op(Instruction::I64Const(k.long().cast_signed())),
+            Node::Input(_) | Node::Load(_) => {
+                let local = self.local(value);
+                self.op(Instruction::LocalGet(local));
+            }
+            Node::Bin(op, a, b) => match bin(op) {
+                Some(instruction) => {
+                    self.binary(op, a, b, instruction);
+                    if matches!(op, Bin::Eq | Bin::Ult | Bin::Slt) {
+                        self.op(Instruction::I64ExtendI32U);
+                    }
+                }
+                None => self.far(if op == Bin::MulHigh { Far::MulHigh } else { Far::MulHighU }, a, b, None),
+            },
+            Node::Un(op, a) => {
+                self.value(a);
+                self.op(match op {
+                    Un::Ctz => Instruction::I64Ctz,
+                    Un::Clz => Instruction::I64Clz,
+                });
+            }
+            Node::Select(c, a, b) => {
+                self.value(a);
+                self.value(b);
+                self.truth(c);
+                self.op(Instruction::Select);
+            }
+            Node::Wide(op, hi, lo, divisor) => self.wide(op, hi, lo, divisor),
+            Node::Packed(op) => self.packed(M::packed(op)),
+        }
+    }
+
+    /// 二つの一語の演算。0 との等値比較は i64.eqz だけにする (結果は同じ i32)。
+    pub(super) fn binary(&mut self, op: Bin, a: Value, b: Value, instruction: Instruction<'static>) {
+        if op == Bin::Eq && let Some(value) = crate::plan::equal_zero(self.block, a, b) {
+            self.value(value);
+            self.op(Instruction::I64Eqz);
+        } else {
+            self.value(a);
+            self.value(b);
+            self.op(instruction);
+        }
+    }
+
+    /// `env.compute` で演算 `op` を計算する。
+    ///
+    /// # 契約
+    /// - 前: 引数は計算してある @caller
+    /// - 後: 演算の答えの i64 を積む命令を足す (`c` が無ければ 0)
+    pub(super) fn far(&mut self, op: Far, a: Value, b: Value, c: Option<Value>) {
+        self.op(Instruction::I32Const(op.code().cast_signed()));
+        self.value(a);
+        self.value(b);
+        match c {
+            Some(c) => self.value(c),
+            None => self.op(Instruction::I64Const(0)),
+        }
+        self.op(Instruction::Call(COMPUTE));
+    }
+
+    /// 値 `value` が定数 `k` か。
+    ///
+    /// # 契約
+    /// - 後: 値の定義が定数 `k` なら真
+    #[flux_rs::spec(fn(&Self, Value, u32) -> bool)]
+    pub(super) fn is_const(&self, value: Value, k: u32) -> bool {
+        matches!(self.block.node(value), Some(Node::Const(c)) if c.long() == u64::from(k))
+    }
+
+    /// 二語 `hi:lo` を `divisor` で割る演算。上位が 0 の符号なしの割り算と、上位が下位の符号の広がりの符号つきの割り算は、Wasm の
+    /// 一語の割り算で計算する (コンパイラの出す割り算はこの二つ)。
+    ///
+    /// # 契約
+    /// - 前: 引数は計算してある @caller
+    /// - 後: `op` の値の i64 を積む命令を足す
+    pub(super) fn wide(&mut self, op: Wide, hi: Value, lo: Value, divisor: Value) {
+        let one_word = match op {
+            Wide::DivU | Wide::RemU | Wide::OverU => self.is_const(hi, 0),
+            Wide::DivS | Wide::RemS | Wide::OverS => matches!(self.block.node(hi), Some(Node::Bin(Bin::Sar, of, by)) if of == lo && self.is_const(by, 63)),
+        };
+        if one_word {
+            crate::divide::word(self, op, lo, divisor);
+        } else {
+            self.far(Far::Wide(op), hi, lo, Some(divisor));
+        }
+    }
+
+    /// 値 `at` を局所変数へ計算する (使う値は計算してある)。入口の値・読み出しの値・式のまま書く値は何もしない。
+    ///
+    /// # 契約
+    /// - 前: 値 `at` が使う値は計算してある @caller
+    /// - 後: 値 `at` を局所変数へ計算する命令を足す
+    #[flux_rs::spec(fn(&mut Self, usize) -> ())]
+    pub(super) fn compute(&mut self, at: usize) {
+        let (Some(value), Some(node)) = (Value::at(at), self.block.node_at(at)) else { return };
+        if matches!(node, Node::Load(_) | Node::Input(_)) || self.inline.get(at).copied().absent(Absent::PastEnd, false) {
+            return;
+        }
+        self.expression(node, value);
+        let local = self.local(value);
+        self.op(Instruction::LocalSet(local));
+    }
+}

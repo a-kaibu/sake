@@ -19,7 +19,8 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::{Side, WinError};
 use sake::win::handles::Handle as KernelHandle;
-use crate::input::raw::{HEADER_LEN, KEYBOARD_DEVICE, MOUSE_DEVICE, Raw, Registering, TYPE_KEYBOARD, TYPE_MOUSE, registering};
+use crate::input::raw::{HEADER_LEN, Registering, registering};
+use sake_user32_core::rawdata::{KEYBOARD_DEVICE, MOUSE_DEVICE, Raw, TYPE_KEYBOARD, TYPE_MOUSE};
 use crate::{Hwnd, User};
 
 /// 生の入力の関数。
@@ -192,7 +193,7 @@ fn get_raw_input_data(ctx: &mut Ctx<'_, '_, User>, (handle, command, data, size,
     let room = abi::read_value::<u32>(ctx.process(), ctx.env(), size).or_unsupported(API, User32Case::UnwritableOut)?;
     let needed = match (found, command.0) {
         (None, _) => None,
-        (Some(raw), RID_INPUT) => Some(raw.len()),
+        (Some(raw), RID_INPUT) => Some(raw.size()),
         (Some(_), RID_HEADER) => Some(HEADER_LEN),
         (Some(_), _) => return Err(unsupported(API, InputCase::RawDataCommand)),
     };

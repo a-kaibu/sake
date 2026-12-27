@@ -15,15 +15,10 @@ user32	BeginPaint	nonzero	-
 user32	CreateIconIndirect	-	-
 user32	DefWindowProcA	-	-
 user32	DefWindowProcW	-	-
-user32	DispatchMessageA	-	-
-user32	DispatchMessageW	-	-
 user32	EndPaint	-	-
-user32	GetMessageA	notminusone	-
-user32	GetMessageW	notminusone	-
 user32	InsertMenuW	-	-
 user32	KillTimer	-	-
 user32	ModifyMenuW	-	-
-user32	PeekMessageW	nonzero	-
 user32	PostMessageA	-	-
 user32	PostMessageW	-	-
 user32	RegisterClassA	-	-
@@ -31,5 +26,3 @@ user32	RegisterClassExW	-	-
 user32	RegisterClassW	-	-
 user32	SendMessageA	-	-
 user32	SendMessageW	-	-
-user32	TranslateAcceleratorW	-	-
-user32	TranslateMessage	-	-

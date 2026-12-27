@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use sake_ci::flux;
+use sake_ci::{broken, flux};
 use sake_ci::map::{ARTIFACT, Map, Test, latest};
 use sake_ci::pick::Choice;
 use sake_ci::proof::{self, CProof, Proof};
@@ -287,18 +287,15 @@ pub fn refinements(base: Option<&str>) -> Result<bool, String> {
     if chosen == Choice::All { refused(&checker(&["sake-cpu".to_owned()])) } else { Ok(true) }
 }
 
-/// 検査器が本物の誤りを見つけることの確認: shift の回数 0 の早期の return を、起こらない条件 (count % 32 は 32 にならない) に変えると、回数 0 で
-/// `count - 1` が本当に下へ桁あふれする。`check` は、それを指摘しなければならない。
+/// 検査器が本物の誤りを見つけることの確認: 壊した写し ([`broken`]) の桁あふれを、`check` は指摘しなければならない。
 fn refused(check: &Command) -> Result<bool, String> {
     let copy = PathBuf::from("target/flux-break");
     remove(&copy)?;
     run(Command::new("git").args(["worktree", "prune"]))?;
     run(Command::new("git").args(["worktree", "add", "--quiet", "--detach"]).arg(&copy))?;
-    let alu = copy.join("crates/sake-cpu/src/alu.rs");
-    let text = read(&alu)?;
-    let (from, to) = ("    if count == 0 {\n", "    if count == 32 {\n");
-    let broken = text.split_once("pub const fn shift(").filter(|(_, after)| after.contains(from)).map(|(before, after)| format!("{before}pub const fn shift({}", after.replacen(from, to, 1)));
-    write(&alu, &broken.ok_or_else(|| "壊す変更を入れられない (alu.rs の shift の回数 0 の扱いが変わった)".to_owned())?)?;
+    let alu = copy.join(broken::ALU);
+    let broken = broken::broken(&read(&alu)?).ok_or_else(|| format!("{} に壊す関数が無い", broken::ALU))?;
+    write(&alu, &broken)?;
     let mut command = Command::new(check.get_program());
     command.args(check.get_args()).envs(check.get_envs().filter_map(|(name, value)| Some((name, value?)))).env_remove("RUSTC_WRAPPER").current_dir(&copy).env("CARGO_TARGET_DIR", "target");
     let done = command.output().map_err(|error| format!("cargo flux: {error}"))?;
