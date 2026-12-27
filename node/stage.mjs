@@ -1,7 +1,7 @@
 // 体験版を場面の台本に従って Node (V8) で動かし、台本の報告を書く:
 //      node node/stage.mjs <sake_node.wasm> <実行ファイル> <機械のフォントのディレクトリ> <場面の台本> <932|1252> <1024x768|1280x720> <報告>
 //
-// 台本と報告の形は crates/sake/src/host/scenes.rs。時計は仮想の時計で、`sake prof run --virtual-clock --scenes` と同じ時刻に同じ画面が出る。
+// 台本と報告の形は crates/sake-drive/src/scenes.rs。時計は仮想の時計で、`sake prof run --virtual-clock --scenes` と同じ時刻に同じ画面が出る。
 // 記憶域の根は実行ファイルのディレクトリ。画面の絵は書かない (体験版の画面には公開できないものがある)。
 
 import fs from "node:fs";

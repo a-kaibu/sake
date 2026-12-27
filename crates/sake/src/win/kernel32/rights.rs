@@ -7,6 +7,7 @@
 //!   違いより後に断る。
 //! - まとめた権利 (GENERIC_*) は種類ごとの権利に写し、MAXIMUM_ALLOWED は全ての権利になる。
 
+use sake_kernel32_core::thread::frames::{Clear, Select};
 use sake_save::Save;
 use crate::win::args::AccessMask;
 use crate::win::error::WinError;
@@ -63,7 +64,7 @@ impl Kind {
     /// # 契約
     /// - 後: まとめた権利のビットは消え、GENERIC_READ は問う、GENERIC_WRITE は変える、GENERIC_EXECUTE は待つ権利、GENERIC_ALL と MAXIMUM_ALLOWED は全ての権利になる。他のビットは残る @kani(sync_rights_created) @test(sake::guests syncex::the_default_host_matches_windows)
     const fn mapped(self, asked: u32) -> u32 {
-        let mut rights = asked & !MAPPED;
+        let mut rights = Clear { flags: asked, mask: MAPPED }.apply();
         if asked & (GENERIC_ALL | MAXIMUM_ALLOWED) != 0 {
             rights |= self.all();
         }
@@ -104,7 +105,7 @@ impl Rights {
     /// - 後: 写した権利と種類の全ての権利の共通部分 (空でもよい) @kani(sync_rights_created) @test(sake::guests syncex::the_default_host_matches_windows)
     #[must_use]
     pub const fn created(kind: Kind, asked: AccessMask) -> Rights {
-        Rights(kind.mapped(asked.0) & kind.all())
+        Rights(Select { flags: kind.mapped(asked.0), keep: kind.all(), set: 0 }.apply())
     }
 
     /// 権利 `asked` を求めて、種類 `kind` のものとして在る種類 `found` (写像なら None) のものを開いたハンドルの権利。

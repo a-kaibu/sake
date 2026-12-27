@@ -3,7 +3,7 @@
 
 use sake::end::End;
 use sake::host::Frame;
-use sake::host::scenes::Scenes;
+use sake_drive::scenes::Scenes;
 
 /// 画面 `frame` の 32 ビットの BMP (上の行から)。
 ///
@@ -31,7 +31,7 @@ pub(crate) fn bitmap(frame: &Frame) -> Option<Vec<u8>> {
 
 /// 置くファイルの名前と中身。枠を見せたウィンドウなら、最後の画面を枠の中に置いた `window.bmp` も置く。
 pub(crate) fn files(scenes: &Scenes, end: &End, steps: u64) -> Vec<(String, Vec<u8>)> {
-    let mut files = vec![("report.txt".to_owned(), scenes.report(end, steps).into_bytes())];
+    let mut files = vec![("report.txt".to_owned(), scenes.report(end.stopped(), steps).into_bytes())];
     let arrivals = scenes.arrivals().iter().zip(1..).map(|(arrival, at): (_, u32)| (format!("{at}-{}.bmp", arrival.name), &arrival.frame));
     for (name, frame) in arrivals.chain(scenes.last().map(|frame| ("last.bmp".to_owned(), frame))) {
         files.extend(bitmap(frame).map(|bytes| (name, bytes)));
@@ -44,7 +44,7 @@ pub(crate) fn files(scenes: &Scenes, end: &End, steps: u64) -> Vec<(String, Vec<
 mod tests {
     use sake::end::End;
     use sake::host::{Clock, Frame, Shown};
-    use sake::host::scenes::Scenes;
+    use sake_drive::scenes::Scenes;
     use sake_host_native::{NativeHost, millis};
 
     use super::{bitmap, files};
@@ -72,17 +72,23 @@ mod tests {
     }
 
     #[test]
+    fn the_report_tells_only_a_stopped_run() {
+        assert_eq!(End::Exited { code: 3, exception: None }.stopped().map(|why| format!("{why:?}")), None);
+        assert_eq!(End::StepLimit.stopped().map(|why| format!("{why:?}")).as_deref(), Some("StepLimit"));
+    }
+
+    #[test]
     fn the_report_tells_arrivals_the_stand_and_the_end() {
         let program = format!("same 0 0 0\narrive a 32x24 3 100 {}\nwait 50\n", "07".repeat(2304));
         let mut scenes = Scenes::read(&program).unwrap();
         assert_eq!(scenes.input(at!(0)), None);
-        assert_eq!(scenes.report(&End::Hung, 9), "waiting arrive a 画面が出ていない\nstopped Hung (9 命令)\n");
+        assert_eq!(scenes.report(End::Hung.stopped(), 9), "waiting arrive a 画面が出ていない\nstopped Hung (9 命令)\n");
         scenes.frame(frame(32, 24, 7));
         assert_eq!(scenes.input(at!(8)), None);
         let left = files(&scenes, &End::Hung, 9);
         assert_eq!(left.first().map(|(_, text)| String::from_utf8_lossy(text).into_owned()).as_deref(), Some("arrive a 8\nwaiting wait\nstopped Hung (9 命令)\n"));
         assert_eq!(left.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>(), ["report.txt", "1-a.bmp", "last.bmp"]);
         assert_eq!(scenes.input(at!(58)), None);
-        assert!(scenes.report(&End::Hung, 9).contains("done"));
+        assert!(scenes.report(End::Hung.stopped(), 9).contains("done"));
     }
 }

@@ -232,7 +232,7 @@ fn order(steps: &[Step]) -> impl Iterator<Item = &str> {
     steps.iter().filter_map(|step| if let Step::Arrive(goal) = step { Some(goal.name.as_str()) } else { None })
 }
 
-/// 台本 `plan` と記録 `record` から、sake の動かす台本 (形は `sake::host::scenes`) を作る。`desktop` は sake の動かす画面の大きさ。
+/// 台本 `plan` と記録 `record` から、sake の動かす台本 (形は `sake_drive::scenes`) を作る。`desktop` は sake の動かす画面の大きさ。
 ///
 /// # Errors
 ///
@@ -368,7 +368,7 @@ until title 700 click 1 2
         assert_eq!(lines[7], format!("until title 640x480 2000 60000 {} 700 click 1 2", half(0, 200).hex()));
         assert_eq!(lines.len(), 8);
         // sake の試験 (crates/sake-host-native/tests/scenes.rs) が読む台本の境は、ここと同じ。
-        assert_eq!(include_str!("../../sake-host-native/tests/scenes/program.txt").lines().next(), Some(lines[0]));
+        assert_eq!(include_str!("../../sake-drive/tests/scenes/program.txt").lines().next(), Some(lines[0]));
         assert_eq!(SAME.total, 6 * 32 * 24 * 3);
     }
 }

@@ -1,5 +1,6 @@
 //! IDirect3DMaterial2・3 と IDirect3DLight。
 
+use sake_ddraw_core::sizes;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::args::ComObject;
@@ -165,18 +166,13 @@ pub(in crate::ddraw) fn get_material_handle(ctx: &mut Ctx<'_, '_, Ddraw>, (this,
     Ok(Reply::Return(DD_OK))
 }
 
-/// D3DLIGHT か D3DLIGHT2 の大きさか。
-fn light_size(size: u32) -> bool {
-    [LIGHT_WORDS, LIGHT2_WORDS].iter().any(|words| usize::try_from(size) == Ok(words.saturating_mul(4)))
-}
-
 /// IDirect3DLight::SetLight。大きさと種類が受け付けるものでなければ E_INVALIDARG。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn set_d3d_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, given): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DLight::SetLight";
     light(ctx.dll(), API, this.0)?;
     let size = read_word(ctx, API, given.get())?;
-    if !light_size(size) {
+    if !sizes::light_of(size, sizes::LightWords { first: LIGHT_WORDS, second: LIGHT2_WORDS }) {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let bytes = read_in(ctx, API, given.get(), size)?;
@@ -193,7 +189,7 @@ pub(in crate::ddraw) fn set_d3d_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, given
 pub(in crate::ddraw) fn get_d3d_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DLight::GetLight";
     let words = light(ctx.dll(), API, this.0)?.words.clone();
-    if !light_size(read_word(ctx, API, out.get())?) {
+    if !sizes::light_of(read_word(ctx, API, out.get())?, sizes::LightWords { first: LIGHT_WORDS, second: LIGHT2_WORDS }) {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     write_words(ctx, API, out.get(), &words)?;

@@ -38,6 +38,7 @@ proptest! {
         let pages = region.pages();
         prop_assert_eq!(pages.first, base);
         prop_assert_eq!(u64::from(pages.end), sum.min(u64::from(u32::MAX)));
+        prop_assert_eq!(u64::from(region.clamped_end()), sum.min(u64::from(u32::MAX)));
     }
 
     #[test]

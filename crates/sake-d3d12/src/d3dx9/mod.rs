@@ -16,6 +16,7 @@ mod shader;
 mod image;
 mod load;
 mod file;
+mod fill;
 use sake_shader::assemble as asm;
 pub mod cases;
 mod math;
@@ -90,6 +91,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &image::APIS,
     &load::APIS,
     &file::APIS,
+    &fill::APIS,
 ];
 
 impl sake::win::leaf::Continues for D3dx9 {
@@ -98,11 +100,13 @@ impl sake::win::leaf::Continues for D3dx9 {
             profile::Asked::Texture(job) => job.held(),
             profile::Asked::File(job) => job.held(),
             profile::Asked::Load(job) => job.held(),
+            profile::Asked::Fill(job) => job.held(),
             profile::Asked::Vertex | profile::Asked::Pixel => None,
         };
         let reply = match next {
             profile::Asked::Texture(job) => texture::returned(ctx, job, result, contents),
             profile::Asked::Load(job) => load::returned(ctx, job, result, contents),
+            profile::Asked::Fill(job) => fill::returned(ctx, job, result, contents),
             profile::Asked::File(job) => file::returned(ctx, job, result, contents),
             profile::Asked::Vertex | profile::Asked::Pixel => profile::returned(ctx, next, result, contents),
         }?;

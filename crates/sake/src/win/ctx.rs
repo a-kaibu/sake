@@ -11,6 +11,8 @@
 //! 引数の組の長さ ([`Args::COUNT`]) から決まる。表に置けるのはこの形の関数だけ ([`Handle`])。
 //! `Windows` 全体を取る処理の関数は書けない。
 
+use sake_kernel32_core::counts::Halves32;
+use sake_kernel32_core::memory::regions::Indexed;
 use sake_ordered::BTreeSet;
 use crate::win::args::{ComObject, Scalar};
 pub use crate::win::args::{Capacity, FromArg};
@@ -282,7 +284,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     #[flux_rs::spec(fn(&mut Self, ComObject, u32) -> Result<Result<u32, Reply>, End>)]
     pub fn method_at(&mut self, ComObject(object): ComObject, slot: u32) -> Result<Result<u32, Reply>, End> {
         match self.read_or_raise::<u32>(Va::new(object))? {
-            Ok(table) => self.read_or_raise::<u32>(Va::new(table.wrapping_add(slot.wrapping_mul(4)))),
+            Ok(table) => self.read_or_raise::<u32>(Va::new(Indexed { base: table, index: slot }.address())),
             Err(reply) => Ok(Err(reply)),
         }
     }
@@ -476,7 +478,7 @@ impl<const N: usize> Args for [f64; N] {
     fn from_words(words: &[u32]) -> Option<Self> {
         let (pairs, []) = words.as_chunks::<2>() else { return None };
         let pairs: [[u32; 2]; N] = pairs.try_into().ok()?;
-        Some(pairs.map(|[low, high]| f64::from_bits(u64::from(high) << 32 | u64::from(low))))
+        Some(pairs.map(|[low, high]| f64::from_bits(Halves32 { low, high }.quad())))
     }
 }
 

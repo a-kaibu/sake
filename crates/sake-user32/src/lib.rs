@@ -58,6 +58,7 @@ extern crate flux_core;
 pub mod cases;
 mod accesskeys;
 mod iconic;
+mod flash;
 mod across;
 pub mod api;
 mod class;
@@ -570,6 +571,9 @@ pub struct User {
     /// スレッドの列と別に置く。
     #[save(50, absent = Default::default())]
     pub(crate) shows: BTreeMap<ThreadId, Vec<seq::Step>>,
+    /// FlashWindow の並びの途中のウィンドウの状態と、始めたときに活性だったか (ウィンドウを壊すと忘れる)。
+    #[save(51, absent = Default::default())]
+    pub(crate) flashes: BTreeMap<Hwnd, (sake_user32_core::flash::Phase, bool)>,
 }
 
 impl Default for User {
@@ -730,6 +734,7 @@ impl User {
         self.iconics.forget(hwnd);
         self.touches.remove(&hwnd);
         self.long_highs.remove(&hwnd);
+        self.flashes.remove(&hwnd);
         if let Some(menu) = &window.menu {
             self.menus.destroy(menu.handle);
             self.menus.release(menu.handle);
@@ -752,7 +757,7 @@ impl User {
     /// # 契約
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
     /// - 後: そのスレッドのウィンドウと既定の IME のウィンドウを (メッセージを送らずに) 忘れ、タイマと IME の状態を消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
-    /// - 失敗: 変えうる self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.message_boxes, self.documents, self.openings, self.quiet, self.raws, self.timers, self.long_highs, self.windows, surfaces — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
+    /// - 失敗: 変えうる self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.message_boxes, self.documents, self.openings, self.quiet, self.raws, self.timers, self.long_highs, self.flashes, self.windows, surfaces — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, surfaces: &mut WindowSurfaces, thread: ThreadId) -> (Option<Queue>, Vec<props::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut owned: Vec<Hwnd> = Vec::new();
@@ -898,6 +903,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &syscolor::APIS,
     &wintext::APIS,
     &picture::APIS,
+    &flash::APIS,
     &notices::APIS,
     &rawinput::APIS,
     &touch::APIS,

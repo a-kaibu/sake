@@ -4,6 +4,7 @@
 //! 切り替えで替わるのは、レジスタ、スタックの範囲と例外の登録 (スレッド環境の欄)、FLS の欄と、互換層がゲストの関数を呼んで
 //! いる途中の続き。最後のエラーと TLS はスレッドに残る。測った決まりは docs/measured/kernel32.md のファイバーの章。
 
+use sake_kernel32_core::memory::regions::At;
 use sake_kernel32_core::thread::fls::Turn;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
@@ -343,7 +344,7 @@ impl Windows {
     /// - 後: 戻り先 (スレッドの終わりの入口)・引数・例外の登録の底を積み、`start` から始まる状態 @test(sake::guests fiber::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self, &mut Env, u32, u32, Stack) -> Result<Asleep, End>)]
     fn first_run(&self, env: &mut Env<'_>, start: u32, parameter: u32, stack: Stack) -> Result<Asleep, End> {
-        let esp = Va::new(stack.top).wrapping_add(16u32.wrapping_neg());
+        let esp = Va::new(At { base: stack.top, offset: 16 }.back());
         let bottom = esp.wrapping_add(8);
         let written = abi::batch(self.core.process, env, |memory| {
             memory.write_u32(esp, GATE_FIRST)?;
