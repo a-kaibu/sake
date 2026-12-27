@@ -1,15 +1,12 @@
 //! キーと打った文字 ([`super`])。
 
 use crate::User;
-use crate::cases::User32Case;
 use crate::seq;
 use crate::seq::Check;
 use crate::seq::Step;
 use sake::end::End;
 use sake::host::Vk;
 use sake::win::Reply;
-use sake::win::api::TRUE;
-use sake::win::api::unsupported;
 use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
 use sake_user32_core::listview::Change;
@@ -19,12 +16,14 @@ use sake_user32_core::listview::keys::Held;
 use sake_user32_core::listview::keys::Key;
 use sake_user32_core::listview::keys::Listing;
 use sake_user32_core::listview::keys::Pressed;
-use sake_user32_core::listview::scroll::View;
 use super::note::Note;
-use super::{API, act::Act, state::ListView, commit, notify, state::state_of, step_of, then, view::viewed};
+use super::{act::Act, state::ListView, commit, notify, state::state_of, step_of, then, view::viewed};
 
 /// 仮想キー。
 const VK_RETURN: u32 = 0x0D;
+
+/// 打った字を消す移るキー (VK_PRIOR から VK_DOWN)。
+const NAVIGATION: core::ops::RangeInclusive<u32> = 0x21..=0x28;
 
 /// LVN_KEYDOWN の答えを受けた後の段。親が 0 でない値を返せば何もしない。
 pub(super) fn pressed_key(list: &mut ListView, hwnd: Hwnd, (vk, held): (u32, Held), (answer, height): (u32, u32)) -> Result<Vec<Step>, End> {
@@ -73,28 +72,10 @@ pub(super) fn key_down(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, vk: u32) -> Resu
     let held = held(ctx);
     let list = state_of(ctx.dll_mut(), hwnd)?;
     list.swallow = list.swallow.pressed(vk, held);
+    if NAVIGATION.contains(&vk) {
+        list.search.reset();
+    }
     let steps = vec![notify(list, hwnd, Note::Key(vk), Check::Answer), then(hwnd, Act::Pressed { vk, held })];
     seq::answering(ctx, steps, 0)
 }
 
-/// WM_CHAR: Ctrl と空白の後は文字を受け流して TRUE。他は、空白がフォーカスのある項目を選び、他の制御の文字は何もしない。
-/// 文字で項目を探す入力は測っていない。
-pub(super) fn typed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, character: u32) -> Result<Reply, End> {
-    let list = state_of(ctx.dll_mut(), hwnd)?;
-    if let Some(left) = list.swallow.taken() {
-        list.swallow = left;
-        return Ok(Reply::Return(TRUE));
-    }
-    if character > u32::from(b' ') {
-        return Err(unsupported(API, User32Case::ListItemForm));
-    }
-    if character != u32::from(b' ') {
-        return Ok(Reply::Return(0));
-    }
-    let control = held(ctx).control;
-    let list = state_of(ctx.dll_mut(), hwnd)?;
-    let states = list.states();
-    let pressed = keys::typed_space(Listing { states: &states, mark: list.mark, single: list.single, view: View::default() }, control);
-    let steps = steps_of(list, hwnd, pressed);
-    seq::answering(ctx, steps, 0)
-}

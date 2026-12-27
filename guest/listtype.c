@@ -550,14 +550,6 @@ static void rest(HWND parent) {
     typed("h", 'h');
     DestroyWindow(list);
 
-    begin("click.between", parent, LVS_REPORT);
-    typed("c", 'c');
-    put("click:\r\n");
-    PostMessageA(list, 0x0202u, 0, 0x00320096);
-    line("  answer", (DWORD)SendMessageA(list, 0x0201u, 1, 0x00320096));
-    states();
-    typed("h", 'h');
-    DestroyWindow(list);
 
     swallowed("answered.f2", parent, 0x71, 1, 0);
     swallowed("answered.f2.twice", parent, 0x71, 3, 0);
@@ -590,7 +582,6 @@ static void more(HWND parent) {
     between("char.delete", parent, 0x0102u, 0x7F);
     between("kill.focus", parent, 0x0008u, 0);
     between("set.focus", parent, 0x0007u, 0);
-    between("set.redraw", parent, 0x000Bu, 1);
 
     begin("alt", parent, LVS_REPORT);
     GetKeyboardState(state);

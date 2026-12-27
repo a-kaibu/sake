@@ -44,6 +44,7 @@ mod state;
 mod view;
 mod press;
 mod tracking;
+mod typing;
 
 pub use act::Act;
 pub(crate) use act::act;
@@ -55,7 +56,8 @@ use press::button_down;
 use messages::*;
 
 use items::{delete, get_item, get_text, insert, insert_column, set_item, set_state, set_text};
-use keyboard::{key_down, typed};
+use keyboard::key_down;
+use typing::typed;
 use state::state_of;
 use view::{ensure_visible, font_of, height_of, hit_test, item_rect, set_font, string_width, viewed};
 
@@ -164,11 +166,15 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
             ctx.dll_mut().inherited.remove(&holder.hwnd);
             Ok(Reply::Return(0))
         }
-        WM_SIZE | WM_KEYUP | WM_MOUSEMOVE | WM_LBUTTONUP | WM_RBUTTONUP | WM_CAPTURECHANGED => Ok(Reply::Return(0)),
+        // 隠れた一覧の打った字の問い (LVM_GETISEARCHSTRINGA) は、打った直後でも 0 (Windows 実機 guest/listtype.golden)。
+        WM_SIZE | WM_KEYUP | WM_MOUSEMOVE | WM_LBUTTONUP | WM_RBUTTONUP | WM_CAPTURECHANGED | LVM_GETISEARCHSTRINGA => Ok(Reply::Return(0)),
         WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONDBLCLK => button_down(ctx, hwnd, message.0, (wparam.0, lparam.0)),
         WM_SETFOCUS | WM_KILLFOCUS => {
             let code = if message.0 == WM_SETFOCUS { NM_SETFOCUS } else { NM_KILLFOCUS };
             let list = state_of(ctx.dll_mut(), hwnd)?;
+            if message.0 == WM_KILLFOCUS {
+                list.search.reset();
+            }
             let steps = vec![notify(list, hwnd, Note::Plain(code), Check::Nothing)];
             seq::answering(ctx, steps, 0)
         }

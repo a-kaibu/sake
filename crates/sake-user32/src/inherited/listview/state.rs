@@ -9,6 +9,7 @@ use sake::win::args::Hwnd;
 use sake_save::Save;
 use sake_user32_core::listview::keys::Swallow;
 use sake_user32_core::listview::rows::{Column, Row};
+use sake_user32_core::listview::search::Search;
 use super::press::Pressing;
 use super::{API};
 
@@ -45,6 +46,8 @@ pub struct ListView {
     pub(super) edit_labels: bool,
     /// CreateWindowExW で作ったか。
     pub(crate) wide_window: bool,
+    /// 打った字で項目を探す入力。
+    pub(super) search: Search,
 }
 
 impl ListView {
