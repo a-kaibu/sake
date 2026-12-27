@@ -13203,6 +13203,13 @@ golden = true
 compat = true
 
 [[guest]]
+name = "listdrag"
+about = "隠れた SysListView32 のドラッグの始まりと、ボタンを待つ間の入力を問うゲスト (`guest/listdrag.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
+
+[[guest]]
 name = "listclick"
 about = "隠れた SysListView32 のマウスのボタンが送る知らせと選びを問うゲスト (`guest/listclick.c`)。"
 golden = true
