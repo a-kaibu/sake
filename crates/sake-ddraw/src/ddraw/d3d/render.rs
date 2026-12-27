@@ -45,7 +45,7 @@ pub(super) fn drawn_depth(surface: &Surface, api: &'static str) -> Result<Deep, 
 
 /// HAL の装置が描くときに読み書きする深度の面の形。
 pub(super) const fn hal_depth(surface: &Surface) -> Option<HalDepth> {
-    HalDepth::of(PixelMasks { flags: surface.described.flags, bits: surface.described.bits, masks: surface.described.masks })
+    HalDepth::of(PixelMasks { flags: surface.described.flags, four_cc: surface.described.four_cc, bits: surface.described.bits, masks: surface.described.masks })
 }
 
 /// 索引で頂点を並べ替える — 実機は範囲外の索引で落ちるので、超える索引は扱えない使い方とする。
