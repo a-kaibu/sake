@@ -11,5 +11,5 @@ jobs:
       - uses: ./.github/actions/tools
       - shell: bash
         run: |
-          for g in d3d8rules d3d8planes d3d8fill d3d8vsdraw d3d8ps d3d8scene d3d8mip; do timeout 600 cargo run --release -q -p sake-guestbuild --bin native-guest -- windows windows-2025 $g >/dev/null 2>&1 || echo "$g code=$?"; done
+          for g in d3d8rules d3d8planes d3d8fill d3d8vsdraw d3d8ps d3d8scene d3d8mip; do timeout 600 cargo run --release -q -p sake-guestbuild --bin native-guest -- windows windows-2025 $g >/dev/null 2>&1; echo "$g code=$?"; done
           for f in target/windows-*.txt; do n=${f#target/windows-}; n=${n%.txt}; echo "BEGIN $n"; gzip -c "$f" | base64 -w 120; echo "END $n"; done
