@@ -3,6 +3,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+mod cases;
 pub mod end;
 pub mod exec;
 pub mod host;

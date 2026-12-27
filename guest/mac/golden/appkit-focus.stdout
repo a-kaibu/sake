@@ -1,0 +1,42 @@
+added: first window one [textBox1] editing 0 two [textBox2] editing 0
+make first two before visible: 1
+ after: first editor of two one [textBox1] editing 0 two [textBox2] editing 1
+visible: first editor of two one [textBox1] editing 0 two [textBox2] editing 1
+key window 0
+launched: first editor of two one [textBox1] editing 0 two [textBox2] editing 1
+key 0
+ after: first editor of two one [textBox1] editing 0 two [a] editing 1
+key 11
+ after: first editor of two one [textBox1] editing 0 two [ab] editing 1
+make first one: 1
+ after: first editor of one one [textBox1] editing 1 two [ab] editing 0
+key 8
+ after: first editor of one one [c] editing 1 two [ab] editing 0
+make first one again: 1
+ after: first editor of one one [c] editing 1 two [ab] editing 0
+key 2
+ after: first editor of one one [d] editing 1 two [ab] editing 0
+make first two: 1
+ after: first editor of two one [d] editing 0 two [ab] editing 1
+set: first editor of two one [d] editing 0 two [set while editing] editing 1
+key 14
+ after: first editor of two one [d] editing 0 two [e] editing 1
+make first one: 1
+ after: first editor of one one [d] editing 1 two [e] editing 0
+emptied: first editor of one one [] editing 1 two [e] editing 0
+key 3
+ after: first editor of one one [f] editing 1 two [e] editing 0
+make first label: 1
+ after: first window one [f] editing 0 two [e] editing 0
+key 5
+ after: first window one [f] editing 0 two [e] editing 0
+make first nil: 1
+ after: first window one [f] editing 0 two [e] editing 0
+key 4
+ after: first window one [f] editing 0 two [e] editing 0
+make first two: 1
+ after: first editor of two one [f] editing 0 two [e] editing 1
+make first content: 1
+ after: first content one [f] editing 0 two [e] editing 0
+make first window: 1
+ after: first window one [f] editing 0 two [e] editing 0

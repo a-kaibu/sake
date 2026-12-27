@@ -126,4 +126,33 @@ CredIsMarshaledCredentialW.text raised=0xc0000005 write=0x00000000 at=0x00001000
 CredIsMarshaledCredentialA.text result=0x00000000 error=0x00000057 size=0x00000044 control=0x00040001 count=0x00000001
 CredGetSessionTypes.persists raised=0xc0000005 write=0x00000001 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
 CredFree.buffer result=0x00001000 error=0x000003e6 size=0x00000044 control=0x00040001 count=0x00000001
+CredWriteW.credential result=0x00000000 error=0x00000057 size=0x00000044 control=0x00040001 count=0x00000001
+CredWriteW.null result=0x00000000 error=0x00000057 size=0x00000044 control=0x00040001 count=0x00000001
+CredWriteW.target result=0x00000000 error=0x00000057 size=0x00000044 control=0x00040001 count=0x00000001
+CredWriteW.blob result=0x00000000 error=0x00000057 size=0x00000044 control=0x00040001 count=0x00000001
+CredWriteW.attributes result=0x00000000 error=0x00000057 size=0x00000044 control=0x00040001 count=0x00000001
+CredWriteW.comment result=0x00000000 error=0x00000057 size=0x00000044 control=0x00040001 count=0x00000001
+CredWriteA.credential result=0x00000000 error=0x00000057 size=0x00000044 control=0x00040001 count=0x00000001
+CredWriteA.target result=0x00000000 error=0x00000057 size=0x00000044 control=0x00040001 count=0x00000001
+CredWriteW.ok result=0x00000001 error=0x00000000 size=0x00000044 control=0x00040001 count=0x00000001
+CredReadW.target result=0x00000000 error=0x00000057 size=0x00000044 control=0x00040001 count=0x00000001
+CredReadW.out result=0x00000000 error=0x00000057 size=0x00000044 control=0x00040001 count=0x00000001
+CredReadW.noout result=0x00000000 error=0x00000057 size=0x00000044 control=0x00040001 count=0x00000001
+CredReadA.target result=0x00000000 error=0x00000057 size=0x00000044 control=0x00040001 count=0x00000001
+CredReadA.out result=0x00000000 error=0x00000057 size=0x00000044 control=0x00040001 count=0x00000001
+CredEnumerateW.filter result=0x00000000 error=0x00000057 size=0x00000044 control=0x00040001 count=0x00000001
+CredEnumerateW.count raised=0xc0000005 write=0x00000001 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
+CredEnumerateW.out raised=0xc0000005 write=0x00000001 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
+CredEnumerateW.nocount raised=0xc0000005 write=0x00000001 at=0x00000000 size=0x00000044 control=0x00040001 count=0x00000001
+CredEnumerateW.noout raised=0xc0000005 write=0x00000001 at=0x00000000 size=0x00000044 control=0x00040001 count=0x00000001
+CredEnumerateA.filter result=0x00000000 error=0x00000057 size=0x00000044 control=0x00040001 count=0x00000001
+CredReadDomainCredentialsW.info result=0x00000000 error=0x00000057 size=0x00000044 control=0x00040001 count=0x00000001
+CredReadDomainCredentialsW.noinfo result=0x00000000 error=0x00000057 size=0x00000044 control=0x00040001 count=0x00000001
+CredReadDomainCredentialsW.name result=0x00000000 error=0x00000057 size=0x00000044 control=0x00040001 count=0x00000001
+CredReadDomainCredentialsW.count raised=0xc0000005 write=0x00000001 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
+CredReadDomainCredentialsW.out raised=0xc0000005 write=0x00000001 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
+CredReadDomainCredentialsA.info result=0x00000000 error=0x00000057 size=0x00000044 control=0x00040001 count=0x00000001
+CredDeleteW.target result=0x00000000 error=0x00000057 size=0x00000044 control=0x00040001 count=0x00000001
+CredDeleteA.target result=0x00000000 error=0x00000057 size=0x00000044 control=0x00040001 count=0x00000001
+CredDeleteW.ok result=0x00000001 error=0x00000000 size=0x00000044 control=0x00040001 count=0x00000001
 rawptr: end

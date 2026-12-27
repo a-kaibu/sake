@@ -138,6 +138,7 @@ guests!(
     threads: i386(scene(linux::CAUGHT, &[c"threads"]), Schedule),
     thread_signals: i386(scene(linux::CAUGHT, &[c"thread_signals"]), Schedule),
     thread_ends: i386(scene(linux::CAUGHT, &[c"thread_ends"]), Schedule),
+    counters: i386(scene(linux::CAUGHT, &[c"counters"]), Schedule),
     basic: i386(scene(linux::PROCESS, &[c"basic"]), Schedule),
     memory: i386(scene(linux::PROCESS, &[c"memory"]), Schedule),
     files: i386(scene(linux::PROCESS, &[c"files"]), Schedule),

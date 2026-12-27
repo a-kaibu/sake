@@ -25,7 +25,8 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, api, unsupported};
 use crate::cases::Gdi32Case;
 use sake::win::ctx::Ctx;
-use sake::win::division::{ceil_div, floor_div};
+use sake::win::division::floor_div;
+use sake_gdi32_core::letters::{Raster, pixels};
 use crate::Gdi;
 use crate::api::dc_ref_of;
 use sake_ordered::BTreeMap;
@@ -133,15 +134,6 @@ fn covered(low: i64, high: i64) -> (i64, i64) {
     (first, floor_div(high.saturating_add(32), 64).max(first.saturating_add(1)))
 }
 
-/// 標本の範囲 `covered` を含む画素の範囲 [始まり, 終わり)。
-///
-/// # 契約
-/// - 前: `samples` は 1 以上
-/// - 後: どちらの端も標本の範囲を含む最も狭い画素の範囲 @kani(gdi_form_pixels)
-pub(super) fn pixels(covered: (i64, i64), samples: i64) -> (i64, i64) {
-    (floor_div(covered.0, samples), ceil_div(covered.1, samples))
-}
-
 /// 灯りの範囲を標本の範囲 `covered` に収める。
 ///
 /// 穴埋めの標本は、輪郭が黒い箱の左か下の端で細いとき、箱の一つ外になる。Windows は箱の端の標本を灯す。
@@ -169,17 +161,6 @@ pub(super) struct Form {
     pub(super) rows: Vec<Vec<u8>>,
 }
 
-/// 輪郭を走査した標本。
-#[derive(Debug, PartialEq, Eq)]
-pub(super) struct Raster {
-    /// 黒い箱の標本の列 [始まり, 終わり)。
-    pub(super) columns: (i64, i64),
-    /// 黒い箱の標本の行 (上向き) [始まり, 終わり)。
-    pub(super) rows: (i64, i64),
-    /// 灯る標本の行 (下から) と、その小さい順の列。どれも黒い箱の中。
-    pub(super) lit: Vec<(i64, Vec<i64>)>,
-}
-
 /// 点が 1/64 画素の輪郭 `contours` を、一画素に横 `across`、縦 `down` の標本で走査する。細い所は `dropout` で補う。
 ///
 /// # 契約
@@ -202,7 +183,7 @@ pub(super) fn raster(contours: &[Vec<Point>], (across, down): (i64, i64), dropou
         let (row, _) = clamped((row, row.saturating_add(1)), rows);
         by_row.entry(row).or_default().extend(spans.into_iter().map(|span| clamped(span, columns)));
     }
-    Some(Raster { columns, rows, lit: by_row.into_iter().map(|(row, spans)| (row, lit(spans))).collect() })
+    Some(Raster { columns: columns.0..columns.1, rows: rows.0..rows.1, lit: by_row.into_iter().map(|(row, spans)| (row, lit(spans))).collect() })
 }
 
 /// 命令を実行した輪郭の座標 `units` (1/64 画素) の、1 画素を `samples` に分けた標本の座標 (1/64 の標本)。
@@ -222,7 +203,8 @@ const fn sampled(units: i64, samples: i64) -> i64 {
 pub(super) fn form(glyph: &Hinted, shade: Shade, bold: bool, lines: (i64, i64)) -> Option<Form> {
     let samples = shade.samples();
     let raster = raster(&glyph.contours, (samples, samples), glyph.dropout)?;
-    let ((left, right), (bottom, top)) = (pixels(raster.columns, samples), pixels(raster.rows, samples));
+    let (across, down) = (pixels(&raster.columns, samples), pixels(&raster.rows, samples));
+    let ((left, right), (bottom, top)) = ((across.start, across.end), (down.start, down.end));
     let (floor, ceiling) = (bottom.max(lines.0), top.min(lines.1));
     let width = right.checked_sub(left)?.checked_add(i64::from(bold))?;
     let height = ceiling.checked_sub(floor).filter(|height| *height > 0)?;

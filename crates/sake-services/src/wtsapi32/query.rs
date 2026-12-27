@@ -40,7 +40,6 @@ const NAME_LIMIT: usize = 260;
 /// # 契約
 /// - 拒む: 読めない名前と取れないヒープは `End`
 /// - 後: ハンドルを返して最後のエラーを 0 にする @test(sake::guests wtsquery::the_default_host_matches_windows)
-/// - 変える: ctx
 fn open(ctx: &mut Ctx<'_, '_, Wtsapi32>, api: &'static str, name: Va, form: Form) -> Result<Reply, End> {
     let units: Vec<u16> = if name.get() == 0 {
         Vec::new()
@@ -71,7 +70,6 @@ fn wts_open_server_w(ctx: &mut Ctx<'_, '_, Wtsapi32>, (name,): (Va,)) -> Result<
 /// # 契約
 /// - 拒む: 開いていないハンドルは `End`
 /// - 後: NULL は何もしない。他はハンドルを閉じる。最後のエラーは変えない @test(sake::guests wtsquery::the_default_host_matches_windows)
-/// - 変える: ctx
 #[flux_rs::spec(fn(&mut Ctx<Wtsapi32>, (Va,)) -> Result<Reply, End>)]
 fn wts_close_server(ctx: &mut Ctx<'_, '_, Wtsapi32>, (server,): (Va,)) -> Result<Reply, End> {
     const API: &str = "WTSCloseServer";
@@ -110,7 +108,6 @@ fn block(ctx: &mut Ctx<'_, '_, Wtsapi32>, api: &'static str, len: u32, bytes: im
 /// - 拒む: 開いていないハンドル、取れないヒープ、書けない出力先は `End`
 /// - 後: NULL の出力先は FALSE と 1784。予約が 0 でないか版が 1 でなければ出力先に 0 を書いて ERROR_INVALID_PARAMETER、`.` は
 ///   ERROR_ACCESS_DENIED、届かない相手は 1722。他は一覧と数を書いて TRUE と最後のエラー 0 @test(sake::guests wtsquery::the_default_host_matches_windows)
-/// - 変える: ctx
 fn enumerate(ctx: &mut Ctx<'_, '_, Wtsapi32>, api: &'static str, (server, reserved, version, out, count): EnumerateArgs, form: Form) -> Result<Reply, End> {
     if out.get() == 0 || count.get() == 0 {
         return ctx.fail(WinError::WTS_NULL_OUT, FALSE);
@@ -155,7 +152,6 @@ fn wts_enumerate_sessions_w(ctx: &mut Ctx<'_, '_, Wtsapi32>, args: EnumerateArgs
 /// # 契約
 /// - 拒む: 開いていないハンドル、取れないヒープ、書けない出力先は `End`
 /// - 後: NULL の出力先は FALSE と 1784。この機械でない相手は ERROR_INVALID_PARAMETER。他は [`query`] の答え。失敗は出力先に触れない @test(sake::guests wtsquery::the_default_host_matches_windows)
-/// - 変える: ctx
 fn information(ctx: &mut Ctx<'_, '_, Wtsapi32>, api: &'static str, (server, session, kind, out, size): QueryArgs, form: Form) -> Result<Reply, End> {
     if out.get() == 0 || size.get() == 0 {
         return ctx.fail(WinError::WTS_NULL_OUT, FALSE);
@@ -212,7 +208,6 @@ fn wts_query_session_information_w(ctx: &mut Ctx<'_, '_, Wtsapi32>, args: QueryA
 /// # 契約
 /// - 拒む: この関数群が渡したのでない番地は `End`
 /// - 後: NULL は何もしない。他はブロックを返す。最後のエラーは変えない @test(sake::guests wtsquery::the_default_host_matches_windows)
-/// - 変える: ctx
 #[flux_rs::spec(fn(&mut Ctx<Wtsapi32>, (Va,)) -> Result<Reply, End>)]
 fn wts_free_memory(ctx: &mut Ctx<'_, '_, Wtsapi32>, (memory,): (Va,)) -> Result<Reply, End> {
     if memory.get() != 0 && !ctx.heap_free(memory.get()) {

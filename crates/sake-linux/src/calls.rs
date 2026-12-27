@@ -31,6 +31,7 @@ use crate::signals::Signals;
 use crate::stack::Identity;
 use crate::thread::{ProcessState, Thread};
 
+mod attributes;
 mod control;
 mod execute;
 mod files;
@@ -56,6 +57,7 @@ mod transfer;
 
 pub use self::execute::Loaded;
 pub use self::numbers::FileCall;
+use self::attributes::{Extended, Subject};
 use self::time::Shape;
 use sake_linux_core::time::SECOND;
 
@@ -107,6 +109,32 @@ pub enum Call {
     Protect,
     /// uname。
     Name,
+    /// setxattr。
+    SetAttribute,
+    /// lsetxattr。
+    SetLinkAttribute,
+    /// fsetxattr。
+    SetOpenAttribute,
+    /// getxattr。
+    Attribute,
+    /// lgetxattr。
+    LinkAttribute,
+    /// fgetxattr。
+    OpenAttribute,
+    /// listxattr。
+    Attributes,
+    /// llistxattr。
+    LinkAttributes,
+    /// flistxattr。
+    OpenAttributes,
+    /// removexattr。
+    RemoveAttribute,
+    /// lremovexattr。
+    RemoveLinkAttribute,
+    /// fremovexattr。
+    RemoveOpenAttribute,
+    /// personality。
+    Personality,
     /// getpid、gettid (最初のスレッドの番号はプロセスの番号)。
     Process,
     /// getppid。
@@ -749,7 +777,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             Call::ReadVector => self.read_vector(first32, second, third),
             Call::Write => self.write(first32, &[(second, third)]),
-            Call::WriteVector => self.pieces(first32, second, third).and_then(|pieces| self.write(first32, &pieces)),
+            Call::WriteVector => self.write_vector(first32, second, third),
             Call::Break => self.memory.set_break(first).map_err(Failure::End),
             Call::Map => self.map_memory(FileMap { at: first, len: second, bits: third32, flags: fourth32, descriptor: fifth32, offset: sixth.saturating_mul(u64::from(sake_mem::guest::PAGE)) }),
             Call::MapBytes => {
@@ -758,6 +786,19 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::Unmap => self.memory.unmap(first, second),
             Call::Protect => self.memory.protect(first, second, third),
             Call::Name => self.name(first),
+            Call::Personality => self.personality(first32),
+            Call::SetAttribute => self.attributes(Extended::Set, Subject::Followed(first), [second, third, fourth, fifth]),
+            Call::SetLinkAttribute => self.attributes(Extended::Set, Subject::Link(first), [second, third, fourth, fifth]),
+            Call::SetOpenAttribute => self.attributes(Extended::Set, Subject::Open(first32.cast_signed()), [second, third, fourth, fifth]),
+            Call::Attribute => self.attributes(Extended::Get, Subject::Followed(first), [second, third, fourth, fifth]),
+            Call::LinkAttribute => self.attributes(Extended::Get, Subject::Link(first), [second, third, fourth, fifth]),
+            Call::OpenAttribute => self.attributes(Extended::Get, Subject::Open(first32.cast_signed()), [second, third, fourth, fifth]),
+            Call::Attributes => self.attributes(Extended::List, Subject::Followed(first), [second, third, fourth, fifth]),
+            Call::LinkAttributes => self.attributes(Extended::List, Subject::Link(first), [second, third, fourth, fifth]),
+            Call::OpenAttributes => self.attributes(Extended::List, Subject::Open(first32.cast_signed()), [second, third, fourth, fifth]),
+            Call::RemoveAttribute => self.attributes(Extended::Remove, Subject::Followed(first), [second, third, fourth, fifth]),
+            Call::RemoveLinkAttribute => self.attributes(Extended::Remove, Subject::Link(first), [second, third, fourth, fifth]),
+            Call::RemoveOpenAttribute => self.attributes(Extended::Remove, Subject::Open(first32.cast_signed()), [second, third, fourth, fifth]),
             Call::Process => Ok(self.identity().process.into()),
             Call::ThreadNumber => Ok(self.number.into()),
             // set_tid_address の答えもスレッドの番号。覚えた番地には、このメモリを手放すときに 0 を書く。
@@ -861,6 +902,18 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: `pieces` のどれも利用者の番地に収まる @test(sake-linux::arm64 arm64::programs_end_like_linux)
     fn reach(&self, pieces: &[Piece]) -> Result<(), Errno> {
         if pieces.iter().all(|(start, len)| self.abi.reaches(*start, *len)) { Ok(()) } else { Err(Errno::BadAddress) }
+    }
+
+    /// personality(2)。
+    ///
+    /// # 契約
+    /// - 拒む: uname の答えや番地の割り当てを変える旗は扱わない使い方
+    /// - 後: 呼ぶ前の旗。尋ねる値でなければ、旗は `asked` @test(processes_behave_like_linux)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<u64, Failure>)]
+    fn personality(&mut self, asked: u32) -> Result<u64, Failure> {
+        let before = self.thread.persona;
+        self.thread.persona = before.asked(asked).ok_or(Failure::Unsupported(Case::Personality))?;
+        Ok(before.value().into())
     }
 
     /// uname(2)。機械の名前は AT_PLATFORM と同じ (i386 では `setarch i386` と同じく i686)。

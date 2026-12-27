@@ -2,6 +2,7 @@
 //!
 //! 作ったばかりの値は macOS 26 の記録 (`guest/mac/golden/appkit.stdout`)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use sake_scene::Check;
 
@@ -33,6 +34,13 @@ pub enum Kind {
         toggle: Toggle,
         /// 見た目。
         look: Look,
+    },
+    /// `NSSwitch`。
+    Switch {
+        /// 状態。
+        switch: Switch,
+        /// 押したときに送る相手とセレクタ。
+        wiring: Wiring,
     },
 }
 
@@ -102,11 +110,56 @@ impl Toggle {
     }
 }
 
+/// `NSSwitch` の状態。最後に `setState:` した数を覚える (作ったばかりは無い)。
+///
+/// 移り変わりは macOS 26 の記録 (`guest/mac/golden/appkit-switch.stdout`)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Switch(pub Option<i64>);
+
+impl Switch {
+    /// `state`: 0 は 0、-1 は混在の -1、ほかは 1。
+    ///
+    /// # 契約
+    /// - 後: macOS と同じ値 @test(sake-mac-core appkit::views::tests::a_switch_keeps_the_number_it_was_given)
+    #[must_use]
+    pub const fn state(self) -> i64 {
+        match self.0 {
+            None | Some(0) => 0,
+            Some(-1) => -1,
+            Some(_) => 1,
+        }
+    }
+
+    /// `stringValue`: 覚えた数。作ったばかりは空。
+    ///
+    /// # 契約
+    /// - 後: 覚えた数の十進 @test(sake-mac-core appkit::views::tests::a_switch_keeps_the_number_it_was_given)
+    #[must_use]
+    pub fn written(self) -> Vec<u16> {
+        self.0.map(|value| value.to_string().encode_utf16().collect()).absent_default(Absent::Omitted)
+    }
+
+    /// 押した後。混在を押す形は測っていないので `None`。
+    ///
+    /// # 契約
+    /// - 後: 0 と 1 が入れ替わる @test(sake-mac-core appkit::views::tests::a_switch_keeps_the_number_it_was_given)
+    #[must_use]
+    pub const fn clicked(self) -> Option<Self> {
+        match self.state() {
+            0 => Some(Self(Some(1))),
+            1 => Some(Self(Some(0))),
+            _ => None,
+        }
+    }
+}
+
 /// ボタンの見た目。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Look {
     /// 押しボタン。
     Push,
+    /// 状態を持つ押しボタン (`NSButtonTypePushOnPushOff`・`Toggle`・`OnOff`)。アクセシビリティではチェックボックス。
+    Toggle,
     /// チェックボックス (`NSButtonTypeSwitch`)。
     CheckBox,
     /// ラジオボタン (`NSButtonTypeRadio`)。押すと印が付き、もう一度押しても消えない。
@@ -197,11 +250,14 @@ impl Wiring {
 
 /// 欄に打った文字の入る所。
 ///
-/// macOS で測ったのは、空の欄と、打った文字の後ろに続けて打つ形だけ (`guest/mac/golden/events.stdout`)。
+/// macOS で測ったのは、空の欄と、打った文字の後ろに続けて打つ形 (`guest/mac/golden/events.stdout`) と、
+/// `makeFirstResponder:` や打っている間の `setStringValue:` で全体が選ばれる形 (`guest/mac/golden/appkit-focus.stdout`)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Caret {
     /// 文字の終わり。
     End,
+    /// 全体が選ばれていて、打つと置き換わる。
+    All,
     /// アプリが文字を入れた後など、測っていない所。
     Unknown,
 }
@@ -219,8 +275,8 @@ impl Caret {
 pub enum Click {
     /// ボタンでない。
     NotButton,
-    /// 組のあるラジオボタン (ほかを消す動きは測っていない)。
-    Grouped,
+    /// 混在のスイッチ。押した後は測っていない。
+    Mixed,
     /// 押せて、これを送る。
     Sends(Sends),
 }
@@ -252,12 +308,12 @@ pub enum Refused {
     NoFocus,
     /// 打った文字の入る所を測っていない。
     Caret,
+    /// 混在のスイッチを押す形は測っていない。
+    Mixed,
     /// 中身を置き換えられる欄でない。
     NotEditable,
     /// 相手の無い動作が応答の連なりを辿る形は測っていない。
     Chain,
-    /// 組のあるラジオボタンを押す形は測っていない。
-    Radio,
 }
 
 /// 押したときに送る相手の番地。
@@ -298,6 +354,15 @@ pub struct Window {
     pub visible: bool,
     /// 閉じるボタンがある (`styleMask` の `NSWindowStyleMaskClosable`)。
     pub closable: bool,
+}
+
+/// `makeFirstResponder:` を受ける窓と、入力先にする相手。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Handing {
+    /// 窓。
+    pub window: u64,
+    /// 相手 (nil は 0)。
+    pub target: u64,
 }
 
 /// 親と子の組。
@@ -397,31 +462,144 @@ impl Screen {
         }
     }
 
-    /// ボタン `at` を押し、状態を切り替えて、送るものを答える。組のあるラジオボタンは状態を変えない。
+    /// 欄 `at` に、アプリが `setStringValue:` で `units` を入れる。欄でなければ `false`。
     ///
     /// # 契約
-    /// - 後: 状態は押すたびに入れ替わる (`guest/mac/golden/applications.stdout`) @test(sake-mac-core appkit::views::tests::each_click_flips_a_button)
-    pub fn click(&mut self, at: u64) -> Click {
-        if self.grouped(at) {
-            return Click::Grouped;
+    /// - 後: 打っている欄は全体が選ばれる @test(sake-mac-core appkit::views::tests::a_first_responder_selects_the_whole_field)
+    pub fn assign(&mut self, at: u64, units: Vec<u16>) -> bool {
+        let editing = self.focus == Some(at);
+        let Some(Kind::Field { value, caret, .. }) = self.views.get_mut(&at).map(|view| &mut view.kind) else { return false };
+        *caret = if editing { Caret::All } else { Caret::after_setting(&units) };
+        *value = units;
+        true
+    }
+
+    /// 窓 `window` の `makeFirstResponder:`。`target` は打てる欄、ラベル、素の部品、窓そのもの、nil (0)。
+    ///
+    /// 打てる欄は全体が選ばれて入力先になり、ほかは入力先が無くなる。
+    ///
+    /// # 契約
+    /// - 拒む: 測っていない相手と、ほかの窓が入力先を持つ形は `false`
+    /// - 後: 打てる欄は入力先で、全体が選ばれる @test(sake-mac-core appkit::views::tests::a_first_responder_selects_the_whole_field)
+    pub fn respond(&mut self, handing: Handing) -> bool {
+        let Handing { window, target } = handing;
+        let Some(content) = self.windows.get(&window).map(|window| window.content) else { return false };
+        if self.focus.is_some_and(|focused| !self.holds(content, focused)) {
+            return false;
         }
-        match self.views.get_mut(&at).map(|view| &mut view.kind) {
-            Some(Kind::Button { wiring, toggle, look, .. }) => {
-                *toggle = if *look == Look::Radio { toggle.set(1) } else { toggle.clicked() };
-                Click::Sends(wiring.sends())
+        if target == 0 || target == window {
+            self.focus = None;
+            return true;
+        }
+        if !self.holds(content, target) {
+            return false;
+        }
+        match self.views.get_mut(&target).map(|view| &mut view.kind) {
+            Some(Kind::Field { caret, style, .. }) if style.editable => {
+                *caret = Caret::All;
+                self.focus = Some(target);
+                true
             }
-            Some(Kind::View | Kind::Field { .. }) | None => Click::NotButton,
+            Some(Kind::Field { style, .. }) if !style.selectable() => {
+                self.focus = None;
+                true
+            }
+            Some(Kind::View) => {
+                self.focus = None;
+                true
+            }
+            Some(Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. }) | None => false,
         }
     }
 
-    /// `at` が、同じ上の部品の下に同じ動作のほかのラジオボタンがあるラジオボタンか。
-    fn grouped(&self, at: u64) -> bool {
-        let radio = |found: u64| match self.views.get(&found).map(|view| &view.kind) {
-            Some(Kind::Button { wiring, look: Look::Radio, .. }) => Some(wiring.action),
-            Some(Kind::Button { .. } | Kind::View | Kind::Field { .. }) | None => None,
-        };
-        let siblings = self.views.get(&at).and_then(|view| view.parent).and_then(|parent| self.views.get(&parent));
-        radio(at).is_some_and(|action| siblings.is_some_and(|parent| parent.subviews.iter().any(|&other| other != at && radio(other) == Some(action))))
+    /// `at` のボタンを押す (`performClick:`)。ラジオボタンは印が付き、同じ組のほかが消える。
+    ///
+    /// # 契約
+    /// - 後: ボタンなら送るもの @test(sake-mac-core appkit::views::tests::a_radio_button_turns_off_its_group)
+    pub fn click(&mut self, at: u64) -> Click {
+        if let Some(Kind::Switch { switch, wiring }) = self.views.get_mut(&at).map(|view| &mut view.kind) {
+            let Some(next) = switch.clicked() else { return Click::Mixed };
+            *switch = next;
+            return Click::Sends(wiring.sends());
+        }
+        let Some((look, toggle, wiring)) = self.button(at) else { return Click::NotButton };
+        let next = if look == Look::Radio { toggle.set(1) } else { toggle.clicked() };
+        self.turn(at, next);
+        Click::Sends(wiring.sends())
+    }
+
+    /// `at` のボタンの `setState:`。ボタンでなければ `false`。
+    ///
+    /// # 契約
+    /// - 後: 印の付いたラジオボタンは、同じ組のほかを消す @test(sake-mac-core appkit::views::tests::a_radio_button_turns_off_its_group)
+    pub fn set_state(&mut self, at: u64, value: i64) -> bool {
+        if let Some(Kind::Switch { switch, .. }) = self.views.get_mut(&at).map(|view| &mut view.kind) {
+            *switch = Switch(Some(value));
+            return true;
+        }
+        let Some((_, toggle, _)) = self.button(at) else { return false };
+        self.turn(at, toggle.set(value));
+        true
+    }
+
+    /// `at` のボタンの `setAllowsMixedState:`。組に印の残るラジオボタンが混在をやめて印が付く形は測っていないので `false`。
+    ///
+    /// # 契約
+    /// - 拒む: ボタンでないものと、測っていない形は `false` @test(sake-mac-core appkit::views::tests::a_radio_button_turns_off_its_group)
+    pub fn allow_mixed(&mut self, at: u64, allowed: bool) -> bool {
+        let Some((look, toggle, _)) = self.button(at) else { return false };
+        let next = toggle.with_mixed(allowed);
+        let turned_on = look == Look::Radio && toggle.value() != 1 && next.value() == 1;
+        let others = self.group(at).into_iter().any(|other| self.button(other).is_some_and(|(_, toggle, _)| toggle.value() != 0));
+        if turned_on && others {
+            return false;
+        }
+        self.turn(at, next);
+        true
+    }
+
+    /// `at` のボタンの `setButtonType:`。ラジオボタンをほかの種類にした後の組は測っていないので `false`。
+    ///
+    /// # 契約
+    /// - 拒む: ボタンでないものと、ラジオボタンをほかの種類にするのは `false` @test(sake-mac-core appkit::views::tests::a_radio_button_turns_off_its_group)
+    pub fn restyle(&mut self, at: u64, next: Look) -> bool {
+        match self.views.get_mut(&at).map(|view| &mut view.kind) {
+            Some(Kind::Button { look, .. }) if *look != Look::Radio || next == Look::Radio => {
+                *look = next;
+                true
+            }
+            Some(Kind::Button { .. } | Kind::View | Kind::Field { .. } | Kind::Switch { .. }) | None => false,
+        }
+    }
+
+    /// ボタン `at` の見た目と状態と配線。
+    fn button(&self, at: u64) -> Option<(Look, Toggle, Wiring)> {
+        match self.views.get(&at).map(|view| &view.kind) {
+            Some(Kind::Button { look, toggle, wiring, .. }) => Some((*look, *toggle, *wiring)),
+            Some(Kind::View | Kind::Field { .. } | Kind::Switch { .. }) | None => None,
+        }
+    }
+
+    /// `at` の組のほか: 同じ上の部品の下の、同じ動作のラジオボタン。動作の無いボタンは組にならない。
+    fn group(&self, at: u64) -> Vec<u64> {
+        let action = |found: u64| self.button(found).filter(|(look, _, wiring)| *look == Look::Radio && wiring.action != 0).map(|(_, _, wiring)| wiring.action);
+        let Some(own) = action(at) else { return Vec::new() };
+        let parent = self.views.get(&at).and_then(|view| view.parent).and_then(|parent| self.views.get(&parent));
+        parent.map(|parent| parent.subviews.iter().copied().filter(|&other| other != at && action(other) == Some(own)).collect()).absent_default(Absent::NotFound)
+    }
+
+    /// ボタン `at` を `next` にする。ラジオボタンに印が付いたときは、組のほかを消す。
+    fn turn(&mut self, at: u64, next: Toggle) {
+        let Some((look, last, _)) = self.button(at) else { return };
+        let others = if look == Look::Radio && last.value() != 1 && next.value() == 1 { self.group(at) } else { Vec::new() };
+        for (found, value) in others.into_iter().map(|other| (other, Some(0))).chain([(at, None)]) {
+            if let Some(Kind::Button { toggle, .. }) = self.views.get_mut(&found).map(|view| &mut view.kind) {
+                *toggle = match value {
+                    Some(value) => toggle.set(value),
+                    None => next,
+                };
+            }
+        }
     }
 
     /// 番号 `serial` の部品を名指しで押す。
@@ -436,7 +614,7 @@ impl Screen {
             Click::Sends(Sends::To(target, action)) => return Ok(Pressed::Send { target, action, sender: at }),
             Click::Sends(Sends::Nothing) => return Ok(Pressed::Nothing),
             Click::Sends(Sends::Chain) => return Err(Refused::Chain),
-            Click::Grouped => return Err(Refused::Radio),
+            Click::Mixed => return Err(Refused::Mixed),
             Click::NotButton => {}
         }
         match self.views.get(&at).map(|view| &view.kind) {
@@ -447,7 +625,7 @@ impl Screen {
                 }
                 Ok(Pressed::Focused)
             }
-            Some(Kind::View | Kind::Field { .. } | Kind::Button { .. }) | None => Err(Refused::NotPressable),
+            Some(Kind::View | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. }) | None => Err(Refused::NotPressable),
         }
     }
 
@@ -464,7 +642,7 @@ impl Screen {
                 (*caret, *value) = (Caret::after_setting(units), units.to_vec());
                 Ok(())
             }
-            Kind::View | Kind::Field { .. } | Kind::Button { .. } => Err(Refused::NotEditable),
+            Kind::View | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } => Err(Refused::NotEditable),
         }
     }
 
@@ -480,8 +658,12 @@ impl Screen {
                 value.extend_from_slice(units);
                 Ok(())
             }
+            Kind::Field { value, caret: caret @ Caret::All, .. } => {
+                (*caret, *value) = (Caret::End, units.to_vec());
+                Ok(())
+            }
             Kind::Field { caret: Caret::Unknown, .. } => Err(Refused::Caret),
-            Kind::View | Kind::Button { .. } => Err(Refused::NoFocus),
+            Kind::View | Kind::Button { .. } | Kind::Switch { .. } => Err(Refused::NoFocus),
         }
     }
 

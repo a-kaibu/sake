@@ -4,6 +4,8 @@
 //! HRSRC はモジュールのイメージの中の葉 (`IMAGE_RESOURCE_DATA_ENTRY`) の番地、LoadResource の答えは内容の番地
 //! (モジュール + 葉の OffsetToData)。LockResource はそれをそのまま返す。
 
+use sake_kernel32_core::memory::regions::At as Offset;
+use sake_kernel32_core::counts::Word;
 use sake::guest::Va;
 use sake::win::args::{Hglobal, Hinstance};
 use sake::win::cases::Kernel32Case;
@@ -62,7 +64,7 @@ fn find_resource_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, name, lang
         Err(reply) => return Ok(reply),
     };
     // 言語は WORD。
-    find(ctx, API, module.0, (&kind, &name), Wanted(u16::clamped(language.0 & 0xFFFF)))
+    find(ctx, API, module.0, (&kind, &name), Wanted(u16::clamped(Word(language.0).low())))
 }
 
 /// `FindResourceExA` の名前と種類を UTF-16 で受ける形。
@@ -78,7 +80,7 @@ fn find_resource_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, name, lang
         Err(reply) => return Ok(reply),
     };
     // 言語は WORD。
-    find(ctx, API, module.0, (&kind, &name), Wanted(u16::clamped(language.0 & 0xFFFF)))
+    find(ctx, API, module.0, (&kind, &name), Wanted(u16::clamped(Word(language.0).low())))
 }
 
 /// `FindResourceA` と同じく、名前と種類を UTF-16 で受ける。
@@ -140,7 +142,7 @@ fn read_keys(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, (&Key, &Key), Wanted) -> Result<Reply, End>)]
 fn find(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, module: u32, keys: (&Key, &Key), wanted: Wanted) -> Result<Reply, End> {
     match lookup(ctx.core(), api, module, keys, wanted)? {
-        Ok(found) => Ok(Reply::Return(found.module.wrapping_add(found.data.entry))),
+        Ok(found) => Ok(Reply::Return(Offset { base: found.module, offset: found.data.entry }.address())),
         Err(error) => ctx.fail(error, 0),
     }
 }
@@ -161,7 +163,7 @@ impl Found {
     /// - 後: モジュールの基底に葉の OffsetToData を足した番地 (2^32 で割った余り) @test(sake::guests findres::the_default_host_matches_windows)
     #[must_use]
     pub const fn content(self) -> u32 {
-        self.module.wrapping_add(self.data.rva)
+        Offset { base: self.module, offset: self.data.rva }.address()
     }
 }
 
@@ -172,7 +174,7 @@ impl Found {
 /// - 後: 葉か、資源のディレクトリが無ければ ERROR_RESOURCE_DATA_NOT_FOUND、種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND、言語が無ければ ERROR_RESOURCE_LANG_NOT_FOUND @test(sake::guests findres::the_default_host_matches_windows) @test(sake::guests enumres::the_default_host_matches_windows) @test(sake::guests d3dxtexres::the_default_host_matches_windows)
 fn lookup(core: &Core, api: &'static str, module: u32, (kind, name): (&Key, &Key), wanted: Wanted) -> Result<Result<Found, WinError>, End> {
     let module = if module == 0 { core.image_base } else { module };
-    let screen = Screen(u16::clamped(locale_of(core.code_page) & 0xFFFF));
+    let screen = Screen(u16::clamped(Word(locale_of(core.code_page)).low()));
     let resources = match core.resources_of(module) {
         Ok(Some(resources)) => resources,
         Ok(None) => return Ok(Err(WinError::RESOURCE_DATA_NOT_FOUND)),

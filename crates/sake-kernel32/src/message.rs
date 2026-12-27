@@ -20,6 +20,8 @@
 //!   言語は ERROR_MUI_FILE_NOT_FOUND、二度目からは ERROR_MUI_FILE_NOT_LOADED で 0 (A 版・W 版を問わず、
 //!   guest/formatlang.golden)。入れ物は変えない。
 
+use sake_kernel32_core::counts::Word;
+use sake_kernel32_core::thread::frames::Select;
 use sake::win::args::{DataLength, Flags, Number};
 use sake::win::cases::Kernel32Case;
 use sake::win::abi::{self, Guest};
@@ -172,7 +174,7 @@ const fn request_of(flags: u32) -> Option<Request> {
     if flags & (IGNORE_INSERTS | ARGUMENT_ARRAY) == ARGUMENT_ARRAY {
         return None;
     }
-    let ending = match flags & WIDTH_MASK {
+    let ending = match (Select { flags, keep: WIDTH_MASK, set: 0 }).apply() {
         0 => Ending::Line,
         NO_BREAKS => Ending::Space,
         _ => return None,
@@ -222,7 +224,7 @@ const WIN32_HRESULT: u32 = 0x8007;
 /// # 契約
 /// - 後: 上位 16 ビットが [`WIN32_HRESULT`] なら下位 16 ビット、他は `id` @test(sake::guests fmthresult::the_default_host_matches_windows)
 const fn win32_code(id: u32) -> u32 {
-    if id >> 16 == WIN32_HRESULT { id & 0xFFFF } else { id }
+    if Word(id).high() == WIN32_HRESULT { Word(id).low() } else { id }
 }
 
 /// 番号の文。

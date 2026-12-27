@@ -7,12 +7,15 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod blend;
 pub mod colorref;
 pub mod dash;
 pub mod extpen;
 pub mod halftone;
+pub mod letters;
 pub mod line;
 pub mod look;
+pub mod making;
 pub mod metafile;
 pub mod mono;
 pub mod packed;
@@ -25,7 +28,9 @@ pub mod shared;
 pub mod sprite;
 pub mod stencil;
 pub mod stretch;
+pub mod strip;
 pub mod surface;
+pub mod window;
 pub mod tile;
 
 /// 進み具合の棒の上を流れる光の幅。

@@ -259,6 +259,17 @@ impl Change {
         Change { leaving, effects, old, opened: Vec::new(), stage: Stage::Survey { at: 0, look: Look::Find } }
     }
 
+    /// エンジンを解放する時の手順: 全ての効果の Reset を呼んでから、順に外す。
+    ///
+    /// # 契約
+    /// - 後: 呼び出しは `resets` の Reset、続いて `unlocks` を順に外すもの @test(dissolving_resets_everything_before_it_unlocks)
+    #[must_use]
+    pub fn dissolving(resets: &[Opened], unlocks: Vec<Opened>) -> Change {
+        let mut calls: VecDeque<Call> = resets.iter().map(|opened| Call::Reset { on: opened.xapo }).collect();
+        teardown(unlocks.into_iter(), &mut calls);
+        Change { leaving: Leaving::Replaced, effects: Vec::new(), old: Vec::new(), opened: Vec::new(), stage: Stage::Retire { calls, failed: None } }
+    }
+
     /// 列の `at` 番目の欄。
     fn slot(&self, at: u32) -> Option<&Option<Object>> {
         usize::try_from(at).ok().and_then(|at| self.effects.get(at))

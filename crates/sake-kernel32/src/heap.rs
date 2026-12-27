@@ -22,6 +22,8 @@
 pub mod information;
 pub mod serial;
 
+use sake_kernel32_core::memory::regions::Region;
+use sake_kernel32_core::counts::Remaining;
 use sake::win::portable::ByteSize;
 use sake::win::kernel32::heap::Resizing;
 use sake_geom::Span;
@@ -133,7 +135,7 @@ fn heap_create(ctx: &mut Ctx<'_, '_, Kernel32>, (options, initial, maximum): (Fl
     if commit > HEADER {
         heap.release(Span { start: base.get().saturating_add(HEADER), len: commit.saturating_sub(HEADER) });
     }
-    let reserved = Reserved { committed: base.get().saturating_add(commit), end: base.get().saturating_add(len) };
+    let reserved = Reserved { committed: Region { base: base.get(), len: commit }.clamped_end(), end: Region { base: base.get(), len }.clamped_end() };
     ctx.dll_mut().heaps.made.insert(base.get(), Made { heap, regions: vec![base.get()], growable, raises: options.0 & HEAP_GENERATE_EXCEPTIONS != 0, reserved, unserialized: options.0 & HEAP_NO_SERIALIZE != 0 });
     Ok(Reply::Return(base.get()))
 }
@@ -172,7 +174,7 @@ fn heap_compact(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags): (HeapHandle, Fla
         Which::Process => heaps.process.longest_free(0),
         Which::Made(handle) => {
             let made = heaps.made.get(&handle).ok_or(sake::win::state("作ったヒープでない"))?;
-            made.heap.longest_free(made.reserved.end.saturating_sub(made.reserved.committed))
+            made.heap.longest_free(Remaining { total: made.reserved.end, done: made.reserved.committed }.left())
         }
     };
     if longest == 0 { Err(unsupported(API, Kernel32Case::HeapWithoutFreeSpace)) } else { Ok(Reply::Return(longest)) }

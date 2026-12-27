@@ -11,7 +11,8 @@ use sake_save::Save;
 
 use crate::end::End;
 use crate::run::CodePage;
-use crate::win::kernel32::codepage::{ansi, cp932, western_unit};
+use crate::win::kernel32::codepage::{ansi, cp932};
+use sake_kernel32_core::codepage::western::western_unit;
 use sake_kernel32_core::ctype::upper;
 use crate::win::state;
 

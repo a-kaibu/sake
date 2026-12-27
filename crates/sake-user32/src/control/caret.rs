@@ -17,7 +17,9 @@ use crate::{Filter, Hwnd, Message, TickCount, User};
 
 use super::{Kind, look, paint};
 
-/// 点滅の間隔 (GetCaretBlinkTime の既定、ナノ秒)。
+/// GetCaretBlinkTime の既定の点滅の間隔 (ミリ秒)。
+pub(crate) const BLINK_MILLIS: u32 = 530;
+/// 点滅の間隔 (ナノ秒)。
 const BLINK: u64 = 530_000_000;
 /// WM_SYSTIMER。
 const WM_SYSTIMER: u32 = 0x0118;

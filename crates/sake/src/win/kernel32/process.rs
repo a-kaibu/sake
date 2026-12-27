@@ -115,7 +115,7 @@ impl Windows {
         text.extend_from_slice(&exe_ansi);
         text.push(0);
         // UTF-16 の名前と題は 2 バイトの境に揃えて続ける。
-        if text.len() % 2 != 0 {
+        if !text.len().is_multiple_of(2) {
             text.push(0);
         }
         let desktop_wide_at = append_wide(&mut text, DESKTOP.iter().copied().map(u16::from)).ok_or(state("コマンド行の長さ"))?;

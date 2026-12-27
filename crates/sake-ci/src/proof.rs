@@ -92,6 +92,11 @@ pub fn select(change: &Change, repo: &Repo) -> Choice<BTreeSet<Proof>> {
             }
             continue;
         }
+        // 扱わない使い方の列挙 (`cases!`) に変種を足すと、それを全て並べて match する証明がコンパイルできなくなる。関数は変わらないので、
+        // その crate の証明を選んでコンパイルする (PR 1585 は main の証明を壊したまま緑だった)。
+        if file.new.as_deref().is_some_and(|text| text.contains("cases!")) {
+            groups.push(pick(&|written| written.proof.package == package));
+        }
         let imported = package.replace('-', "_");
         groups.extend(touched.functions.iter().map(|name| pick(&|written| (written.proof.package == package || written.file.contains(imported.as_str())) && written.body.contains(name.as_str()))));
         if touched.outside {
@@ -180,6 +185,13 @@ mod tests {
         let path = "crates/sake/src/win/menu/proofs.rs";
         assert_eq!(picked(path, &MENU.replace("> 0", "> 1"), MENU), "sake win::menu::proofs::menu_holds");
         assert_eq!(picked(path, &MENU.replace("    1;", "    2;"), MENU), "sake win::menu::proofs::other_holds");
+    }
+
+    #[test]
+    fn a_new_case_of_an_enumeration_compiles_the_crates_proofs() {
+        let old = "sake::cases! {\n    MenuCase {\n        Lost = \"a\",\n    }\n}\n";
+        let new = old.replace("    }\n}", "        Gone = \"b\",\n    }\n}");
+        assert_eq!(picked("crates/sake-far/src/cases.rs", old, &new), "sake-far proofs::far_holds");
     }
 
     #[test]

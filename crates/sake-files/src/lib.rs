@@ -5,6 +5,7 @@
 //! | `name` | 名前の区切りと比べ方 |
 //! | `tree` | ディレクトリの木: 名前をたどる、つなぐ、外す、使われなくなったものを放す |
 //! | `table` | 開いたファイルとパイプと記述子の表 |
+//! | `counter` | 数を数える口 (Linux の eventfd) |
 //! | `open` | 開いたものへの操作 (open・read・write・lseek・dup など) |
 //! | `contents` | 記述子に依らずに内容を見る口 (メモリへの対応づけ) |
 //! | `watched` | 見張っているファイル: 見張り終えるまで保ち、変わった所を覚える |
@@ -24,8 +25,10 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+mod attributes;
 mod bound;
 mod contents;
+mod counter;
 mod directory;
 mod linux;
 mod listing;
@@ -53,6 +56,7 @@ mod tree;
 mod volume;
 mod watched;
 
+pub use attributes::{Carrier, Placing};
 pub use datagram::Arrival;
 pub use remote::{Dialer, RemoteSocket, Wire};
 pub use sake_net_core::inet::outbound::{Letter, Outbound, Stalled};
@@ -61,6 +65,7 @@ pub use sake_net_core::inet::Transport;
 pub use internet::{Facts, Family};
 pub use route::RouteKind;
 pub use crate::contents::FileId;
+pub use crate::counter::Counting;
 pub use crate::listing::{Dirent, Dirents, Listed};
 pub use crate::name::Names;
 pub use crate::open::{Create, LastLink, Onto, Open, Part, Whence};
@@ -174,6 +179,8 @@ pub enum Refusal {
     FileTooLarge,
     /// 動いているプログラムを書こうとしたか、書けるように開いたファイルを実行しようとした (`ETXTBSY`)。
     Running,
+    /// 求めた拡張属性が無い (`ENODATA`)。
+    NoData,
 }
 
 /// 本物の答えをまだ確かめていない使い方。
@@ -189,6 +196,8 @@ pub enum Case {
     InetOperation,
     /// 特権を持つ利用者。
     Superuser,
+    /// POSIX の ACL を置く。
+    AccessList,
     /// 読む側が全て閉じたパイプへの書き込み。
     NoReader,
     /// パイプの入れ物より多い書き込み。

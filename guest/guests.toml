@@ -599,6 +599,30 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipdi"
+about = "GDI+ の GdipDrawImage の画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipdj"
+about = "GDI+ の最近傍の伸び縮みで写す元の画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipdk"
+about = "GDI+ の双線形の伸び縮みの大きさと色の並び"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipdl"
+about = "GDI+ の伸び縮みの始まりの位置と補間の指定"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipfill"
 about = "GDI+ の長方形の塗り (`GdipFillRectangle`・`GdipFillRectangleI`) を、色の並び・混ぜ方の質・縁の滑らかさ・網かけの全ての形の格子に通すゲスト (`guest/gdipfill.c`)。"
 golden = true
@@ -2209,6 +2233,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "largepage"
+about = "大きいページの最小の大きさ (GetLargePageMinimum) のゲスト (`guest/largepage.c`、7-Zip)。"
+golden = true
+
+[[guest]]
 name = "moveprogress"
 about = "MoveFileWithProgress で同じボリュームの中を移すゲスト (`guest/moveprogress.c`)。"
 golden = true
@@ -2916,6 +2945,12 @@ golden = true
 [[guest]]
 name = "shpaths"
 about = "特別なフォルダーの道筋の関数と IsUserAnAdmin を確かめるゲスト (`guest/shpaths.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "credstore"
+about = "資格情報の書き込み・読み出し・列挙・削除の関数を確かめるゲスト (`guest/credstore.c`)。"
 golden = true
 codepage = 1252
 
@@ -5223,6 +5258,16 @@ about = "D3DRS_ZBIAS が深度に足す量を読む Direct3D 8 のゲスト (`gu
 golden = true
 
 [[guest]]
+name = "d3d8cube"
+about = "立方体のテクスチャを描く Direct3D 8 のゲスト (`guest/d3d8cube.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8temp"
+about = "段の答えを TEMP に置く Direct3D 8 のゲスト (`guest/d3d8temp.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8depth"
 about = "固定できる深度の面を読み書きする Direct3D 8 のゲスト (`guest/d3d8depth.c`)。"
 golden = true
@@ -6353,6 +6398,12 @@ exports = ["/export:loaderlock_held=loaderlock_held"]
 name = "bootdlg"
 about = "起動のときの設定の窓 (ダイアログの欄を持つゲストのクラス、WS_EX_TOPMOST、WM_CREATE で作る Static・チェックボックス・押しボタン、IsDialogMessageA の回し方) のメッセージの順と形と画素を確かめるゲスト (`guest/bootdlg.c`、体験版 2037)。"
 golden = true
+
+[[guest]]
+name = "ctlbrush"
+about = "親が灰色のブラシを答える押しボタンの描き方のゲスト (`guest/ctlbrush.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "ctlpaint"
@@ -7805,6 +7856,20 @@ safeseh = false
 [[guest]]
 name = "d3dxcubepath"
 about = "d3dx9_35.dll の立方体と立体のテクスチャをファイル名と資源から作る関数が、装置に呼ぶ方法と失敗の答えのゲスト (`guest/d3dxcubepath.c`、資源は `guest/d3dxcubepath.rc` と `guest/d3dxcubepath/`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxsave"
+about = "d3dx9_35.dll の D3DXSave{Surface,Texture}ToFileInMemory が面とテクスチャを呼ぶ順と、作る画像ファイルのバイト列のゲスト (`guest/d3dxsave.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxsurf"
+about = "d3dx9_35.dll の D3DXLoadSurfaceFromSurface が面を呼ぶ順と書く画素と、D3DXCreateBuffer のバッファのゲスト (`guest/d3dxsurf.c`)。"
 golden = true
 codepage = 1252
 safeseh = false
@@ -9402,6 +9467,12 @@ machine = "x64"
 [[guest]]
 name = "x64prng"
 about = "x64 の ProcessPrng のゲスト (`guest/x64prng.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64largepage"
+about = "x64 の GetLargePageMinimum のゲスト (`guest/x64largepage.c`)。"
 golden = true
 machine = "x64"
 
@@ -11016,6 +11087,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicjpgxmu"
+about = "UTF-16 や UTF-32、整形式でない XMP の APP1 を持つ、ゲストの作った流れの JPEG を開くときの呼び順"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgshort"
 about = "絵の途中で終わる、ゲストの作った流れの JPEG を開いて写した画素"
 golden = true
@@ -11693,6 +11770,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "ncryptecdh"
+about = "ncrypt の ECDH の鍵の合意と導出のゲスト (`guest/ncryptecdh.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ncryptecdhprop"
+about = "ncrypt の ECDH の鍵のプロパティと署名と使い道のゲスト (`guest/ncryptecdhprop.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ncryptecdhname"
+about = "ncrypt の名前の付いた ECDH の鍵と暗号化の断りのゲスト (`guest/ncryptecdhname.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "ncryptkey"
 about = "ncrypt の名前の無い鍵と署名のゲスト (`guest/ncryptkey.c`)。"
 golden = true
@@ -12221,6 +12316,18 @@ codepage = 1252
 undrawn_menus = true
 
 [[guest]]
+name = "showpopinit"
+about = "持ち主のある見えるポップアップが WM_CREATE の中で子のボタンを作るゲスト (`guest/showpopinit.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "showpopmax"
+about = "持ち主のある見えるポップアップを SW_SHOWMAXIMIZED で見せるゲスト (`guest/showpopmax.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "showpopup"
 about = "持ち主のある WS_VISIBLE の縁のあるポップアップと、その中のボタンを作るゲスト (`guest/showpopup.c`)。"
 golden = true
@@ -12509,6 +12616,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetapply"
+about = "comctl32 の PropertySheetA の、PSM_CHANGED で適用のボタンが使えるようになってから PSM_PRESSBUTTON の適用を押し、Cancel で閉じる流れを問うゲスト (`guest/sheetapply.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sheetcommand"
+about = "comctl32 の PropertySheetA の、OK と Cancel の WM_COMMAND でシートを閉じる流れを問うゲスト (`guest/sheetcommand.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetcancel"
 about = "comctl32 の PropertySheetA の、ページが一つのシートを PSM_PRESSBUTTON の Cancel で閉じる流れを問うゲスト (`guest/sheetcancel.c`)。"
 golden = true
@@ -12655,6 +12774,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64spi"
+about = "x64 の SystemParametersInfoA と SystemParametersInfoW のゲスト (`guest/x64spi.c`、Notepad++)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "spifirstw"
 about = "プロセスで最初の user32 の関数として SystemParametersInfoW を呼ぶゲスト (`guest/spifirstw.c`)。"
 golden = true
@@ -12675,6 +12801,11 @@ behaviors = "none"
 [[guest]]
 name = "d3d11ctxstate"
 about = "Direct3D 11.1 の装置の状態の入れ替え (CreateDeviceContextState と SwapDeviceContextState) のゲスト (`guest/d3d11ctxstate.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11ctxten"
+about = "Direct3D 10 の装置を真似る状態を入れた Direct3D 11 の装置のゲスト (`guest/d3d11ctxten.c`)。"
 golden = true
 
 [[guest]]
@@ -12712,3 +12843,26 @@ name = "flashw"
 about = "FlashWindow のゲスト (`guest/flashw.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "drawicon"
+about = "DrawIcon と CopyIcon のゲスト (`guest/drawicon.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "d3d11uav1"
+about = "Direct3D 11.3 の CreateUnorderedAccessView1 のゲスト (`guest/d3d11uav1.c`)。"
+golden = true
+
+[[guest]]
+name = "loadimagew"
+about = "LoadImageW のゲスト (`guest/loadimagew.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "xaudiorel"
+about = "XAudio2 の効果の列を残したエンジンの解放の順のゲスト (`guest/xaudiorel.c`)。呼び出しの間に回る拍の数で書く行が変わるので、振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"

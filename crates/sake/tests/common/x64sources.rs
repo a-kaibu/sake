@@ -1,4 +1,4 @@
-// x64 のゲストとしてビルドするソース (guest/x64prng.c は prng.c をそのまま含むので、prng.c を挙げる)。x64 から呼べる関数を、どれかの
+// x64 のゲストとしてビルドするソース (guest/x64prng.c と x64largepage.c は中身の .c をそのまま含むので、中身を挙げる)。x64 から呼べる関数を、どれかの
 // ゲストが呼ぶことを確かめる試験 (sake の win64 と sake-windows の shelf) が取り込む。
 const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/x64call.c"),
@@ -21,6 +21,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/userenv.c"),
     include_str!("../../../../guest/threadname.c"),
     include_str!("../../../../guest/prng.c"),
+    include_str!("../../../../guest/largepage.c"),
     include_str!("../../../../guest/ntio.c"),
     include_str!("../../../../guest/computernameex.c"),
     include_str!("../../../../guest/pipename.c"),
@@ -46,4 +47,5 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/sigquery.c"),
     include_str!("../../../../guest/sigmsg.c"),
     include_str!("../../../../guest/sigcert.c"),
+    include_str!("../../../../guest/x64spi.c"),
 ];

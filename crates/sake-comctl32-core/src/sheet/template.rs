@@ -147,15 +147,18 @@ fn tab_at(whole: &[u8]) -> Option<usize> {
 /// 測ったページのひな形の様式 (WS_CHILD | WS_DISABLED | DS_SETFONT | DS_3DLOOK)。
 pub const PAGE_GIVEN: u32 = 0x4800_0044;
 
-/// comctl32 がページのひな形にその場で書く様式。
+/// comctl32 が [`PAGE_GIVEN`] を書き換えた様式 (WS_CHILD | DS_CONTROL | DS_SETFONT | DS_3DLOOK | WS_TABSTOP)。
+pub const PAGE_REWRITTEN: u32 = 0x4001_0444;
+
+/// comctl32 がページのひな形にその場で書く様式。同じひな形を次のシートに渡すと、書き換えた様式のまま来る。
 ///
 /// # 契約
-/// - 拒む: 測った様式 ([`PAGE_GIVEN`]) でなければ `None`
+/// - 拒む: 測った様式 ([`PAGE_GIVEN`]) とそれを書き換えた様式 ([`PAGE_REWRITTEN`]) の他なら `None`
 /// - 後: WS_DISABLED を外し、WS_TABSTOP と DS_CONTROL を足した様式
-///   (@test(sake_comctl32_core::sheet::template::tests::only_the_measured_page_is_rewritten) @test(sake::guests sheetpage::the_default_host_matches_windows))
+///   (@test(sake_comctl32_core::sheet::template::tests::only_the_measured_page_is_rewritten) @test(sake::guests sheetpage::the_default_host_matches_windows) @test(sake::guests sheetcommand::the_default_host_matches_windows))
 #[must_use]
 pub const fn page_style(style: u32) -> Option<u32> {
-    if style == PAGE_GIVEN { Some(0x4001_0444) } else { None }
+    if style == PAGE_GIVEN || style == PAGE_REWRITTEN { Some(PAGE_REWRITTEN) } else { None }
 }
 
 #[cfg(test)]

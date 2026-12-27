@@ -165,3 +165,17 @@ fn d3dx_filled_components() {
     assert!(held >= 0.0 && held <= 1.0);
     assert!(!value.is_nan() || held == 1.0);
 }
+
+/// 保存する面の行の並びは、面の高さより多くの行を持たず、画素ごとの形式の行は幅の四倍を超えない。
+#[kani::proof]
+#[kani::unwind(20)]
+fn d3dx_saved_rows() {
+    let code: u32 = kani::any();
+    let size = sake_geom::Size { width: kani::any(), height: kani::any() };
+    kani::assume(size.width <= 0x8000);
+    if let Some(source) = crate::save::Source::of(code) {
+        let rows = source.rows(size, kani::any());
+        assert!(rows.height <= size.height);
+        assert!(matches!(source, crate::save::Source::Blocks(_)) || rows.line <= size.width * 4);
+    }
+}

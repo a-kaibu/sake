@@ -2,11 +2,11 @@
 
 #[cfg(test)]
 mod kinds {
-    use std::collections::VecDeque;
+    use std::collections::{BTreeMap, VecDeque};
 
     use proptest::prelude::*;
     use sake_files::store::InMemory;
-    use sake_files::{Access, Case, Create, Device, Facts, Failure, Family, Files, Identity, Kind, LastLink, Mounted, Open, Ownership, Path, Process, Refusal, RouteKind, Rules, Shown, SocketKind, SocketName, Special, Start, Status, Time, Told, outside_number, pipe_number};
+    use sake_files::{Access, Case, Counting, Create, Device, Facts, Failure, Family, Files, Identity, Kind, LastLink, Mounted, Open, Ownership, Path, Placing, Process, Refusal, RouteKind, Rules, Shown, SocketKind, SocketName, Special, Start, Status, Time, Told, outside_number, pipe_number};
 
     const PAGE: usize = 4096;
     /// パイプのページの数。
@@ -39,6 +39,7 @@ mod kinds {
         Socket(SocketKind),
         Internet(SocketKind),
         Route(RouteKind),
+        Counter,
         Outside(u32),
     }
 
@@ -56,6 +57,7 @@ mod kinds {
             prop::sample::select(vec![SocketKind::Stream, SocketKind::Datagram, SocketKind::Packet]).prop_map(Target::Socket),
             prop::sample::select(vec![SocketKind::Stream, SocketKind::Datagram]).prop_map(Target::Internet),
             prop::sample::select(vec![RouteKind::Raw, RouteKind::Datagram]).prop_map(Target::Route),
+            Just(Target::Counter),
             any::<u32>().prop_map(Target::Outside),
         ]
     }
@@ -77,6 +79,7 @@ mod kinds {
             Target::Internet(SocketKind::Datagram) => files.datagram_socket(Status::NONE, false),
             Target::Internet(SocketKind::Stream | SocketKind::Packet) => files.internet_socket(Status::NONE, false),
             Target::Route(kind) => files.route_socket(kind, Status::NONE, false),
+            Target::Counter => files.counter(0, Counting::Whole, Status::NONE, false),
             Target::Outside(number) => files.attach(40, number, Access::ReadWrite).map(|()| 40),
         }
         .unwrap()
@@ -100,6 +103,7 @@ mod kinds {
                 Target::Told(..) => Ok(Mounted::Processes),
                 Target::PipeRead | Target::PipeWrite => Ok(Mounted::Pipes),
                 Target::Socket(_) | Target::Internet(_) | Target::Route(_) => Ok(Mounted::Sockets),
+                Target::Counter => Ok(Mounted::Anonymous),
                 Target::Outside(_) => Err(outside),
             };
             let counts = files.volume_open(fd);
@@ -119,7 +123,7 @@ mod kinds {
                 Target::Socket(kind) => (Family::Local, kind),
                 Target::Internet(kind) => (Family::Internet, kind),
                 Target::Route(kind) => (Family::Route(kind), SocketKind::Datagram),
-                Target::File | Target::Directory | Target::Device(..) | Target::Told(..) | Target::Fifo | Target::PipeRead | Target::PipeWrite | Target::Outside(_) => {
+                Target::File | Target::Directory | Target::Device(..) | Target::Told(..) | Target::Fifo | Target::PipeRead | Target::PipeWrite | Target::Counter | Target::Outside(_) => {
                     prop_assert!(files.socket_facts(fd).is_err());
                     return Ok(());
                 }
@@ -148,7 +152,7 @@ mod kinds {
             let shown = |files: &Files<InMemory>| match files.stat_open(fd) {
                 Ok(Shown::Node(stat)) => Some((stat.mode, stat.times.changed.seconds)),
                 Ok(Shown::Pipe { mode, times, .. } | Shown::Socket { mode, times, .. }) => Some((mode, times.changed.seconds)),
-                Ok(Shown::Outside(_)) | Err(_) => None,
+                Ok(Shown::Outside(_) | Shown::Anonymous) | Err(_) => None,
             };
             let before = shown(&files);
             let answer = files.set_mode_open(fd, mode);
@@ -157,7 +161,7 @@ mod kinds {
                     prop_assert_eq!(answer, Ok(()));
                     prop_assert_eq!(shown(&files), Some((mode & 0o7777, 9)));
                 }
-                Target::Device(..) | Target::Told(..) | Target::Outside(_) => {
+                Target::Device(..) | Target::Told(..) | Target::Counter | Target::Outside(_) => {
                     prop_assert!(answer.is_err());
                     prop_assert_eq!(shown(&files), before);
                 }
@@ -165,6 +169,7 @@ mod kinds {
             let answer = files.set_owner_open(fd, Ownership { user, group });
             match target {
                 Target::Device(..) | Target::Told(..) => prop_assert!(answer.is_err() || (user, group) == (None, None)),
+                Target::Counter => prop_assert_eq!(answer, Err(Refusal::NotSupported.into())),
                 Target::Outside(_) => prop_assert_eq!(answer, Err(Failure::Unmeasured(Case::Outside))),
                 Target::File | Target::Directory | Target::Fifo | Target::PipeRead | Target::PipeWrite | Target::Socket(_) | Target::Internet(_) | Target::Route(_) => {
                     let allowed = user.is_none_or(|user| user == OWNER.user) && group.is_none_or(|group| group == OWNER.group);
@@ -189,7 +194,7 @@ mod kinds {
             prop_assert_eq!(files.notice(fd), Ok(()));
             let accessed = |files: &Files<InMemory>| match files.stat_open(fd) {
                 Ok(Shown::Node(stat)) => Some(stat.times.accessed.seconds),
-                Ok(Shown::Pipe { .. } | Shown::Socket { .. } | Shown::Outside(_)) | Err(_) => None,
+                Ok(Shown::Pipe { .. } | Shown::Socket { .. } | Shown::Outside(_) | Shown::Anonymous) | Err(_) => None,
             };
             if target == Target::File {
                 prop_assert_eq!(read.read(fd, &mut [0; 1]), Ok(0));
@@ -385,6 +390,80 @@ mod kinds {
         }
         for (name, to) in [("fd", "/proc/self/fd"), ("stdin", "/proc/self/fd/0"), ("stdout", "/proc/self/fd/1"), ("stderr", "/proc/self/fd/2")] {
             assert_eq!(files.link_target(Path::here(format!("/dev/{name}").as_bytes())).unwrap(), to.as_bytes());
+        }
+    }
+
+    const NAMES: [&[u8]; 3] = [b"user.a", b"user.bb", b"user.c"];
+
+    /// 置くか除く一回の操作。
+    #[derive(Clone, Debug)]
+    enum Change {
+        Set { name: usize, value: Vec<u8>, create: bool, replace: bool },
+        Remove { name: usize },
+    }
+
+    fn change() -> impl Strategy<Value = Change> {
+        let set = (0..NAMES.len(), prop::collection::vec(any::<u8>(), 0..8), any::<bool>(), any::<bool>()).prop_map(|(name, value, create, replace)| Change::Set { name, value, create, replace });
+        prop_oneof![3 => set, 1 => (0..NAMES.len()).prop_map(|name| Change::Remove { name })]
+    }
+
+    /// 使う人の持つファイル `file` のある機械。
+    fn with_file() -> Result<(Files<InMemory>, i32), Failure> {
+        let mut files = files();
+        let fd = files.open(Path::here(b"/file"), how(Access::Write, Create::Missing(0o600)))?;
+        Ok((files, fd))
+    }
+
+    /// 置いてある属性の全て。
+    fn held(files: &mut Files<InMemory>) -> Result<BTreeMap<Vec<u8>, Vec<u8>>, Failure> {
+        let of = files.carrier(Path::here(b"/file"), true)?;
+        let names = files.attribute_names(of)?;
+        names.split(|byte| *byte == 0).filter(|name| !name.is_empty()).map(|name| Ok((name.to_vec(), files.attribute(of, name)?.to_vec()))).collect()
+    }
+
+    proptest! {
+        #[test]
+        fn user_attributes_come_back(changes in prop::collection::vec(change(), 0..24)) {
+            let (mut files, fd) = with_file().unwrap();
+            let of = files.carrier(Path::here(b"/file"), true).unwrap();
+            let opened = files.carrier_open(fd).unwrap();
+            let mut model: BTreeMap<Vec<u8>, Vec<u8>> = BTreeMap::new();
+            for change in changes {
+                match change {
+                    Change::Set { name, value, create, replace } => {
+                        let name = NAMES[name];
+                        let wanted = if create && model.contains_key(name) {
+                            Err(Refusal::Exists.into())
+                        } else if replace && !model.contains_key(name) {
+                            Err(Refusal::NoData.into())
+                        } else {
+                            model.insert(name.to_vec(), value.clone());
+                            Ok(())
+                        };
+                        prop_assert_eq!(files.set_attribute(of, name, &value, Placing { create, replace }), wanted);
+                    }
+                    Change::Remove { name } => {
+                        let name = NAMES[name];
+                        let wanted = if model.remove(name).is_some() { Ok(()) } else { Err(Refusal::NoData.into()) };
+                        prop_assert_eq!(files.remove_attribute(of, name), wanted);
+                    }
+                }
+                prop_assert_eq!(held(&mut files), Ok(model.clone()));
+                // (開いたものと名前は、同じ属性を見る)
+                prop_assert_eq!(files.attribute_names(opened), files.attribute_names(of));
+            }
+        }
+
+        #[test]
+        fn a_refused_change_keeps_the_value(name in prop_oneof![Just(&b"user."[..]), Just(&b"trusted.a"[..]), Just(&b"security.a"[..]), Just(&b"system.other"[..]), Just(&b"other.a"[..])]) {
+            let (mut files, _) = with_file().unwrap();
+            let of = files.carrier(Path::here(b"/file"), true).unwrap();
+            files.set_attribute(of, b"user.a", b"kept", Placing { create: false, replace: false }).unwrap();
+            let before = held(&mut files).unwrap();
+            let placed = files.set_attribute(of, name, b"x", Placing { create: false, replace: false });
+            let removed = files.remove_attribute(of, name);
+            prop_assert_eq!((placed.is_err(), removed.is_err()), (true, true));
+            prop_assert_eq!(held(&mut files), Ok(before));
         }
     }
 }
