@@ -7,6 +7,24 @@ const LAST: u32 = 0x0404;
 /// 32 ビットの `BM_GETCHECK`。
 const BUTTON: u32 = 0x00F0;
 
+/// 16 ビットの `STM_SETICON` (`WM_USER`)。
+const SET_ICON: u32 = 0x0400;
+/// 16 ビットの `STM_GETICON`。
+const GET_ICON: u32 = 0x0401;
+
+/// 16 ビットのプログラムがアイコンの Static に送る番号 `message` の、32 ビットの番号。
+///
+/// # 契約
+/// - 後: STM_SETICON と STM_GETICON の 16 ビットの番号は 32 ビットの番号 (0x170、0x171)、他はそのまま @test(wow::tests::icons)
+#[must_use]
+pub const fn icon_number(message: u32) -> u32 {
+    match message {
+        SET_ICON => 0x0170,
+        GET_ICON => 0x0171,
+        _ => message,
+    }
+}
+
 /// 16 ビットのプログラムがボタンに送る番号 `message` の、32 ビットの番号。
 ///
 /// # 契約
@@ -22,6 +40,16 @@ mod tests {
     use super::*;
 
     proptest! {
+        #[test]
+        fn icons(message in prop_oneof![any::<u32>(), SET_ICON..=GET_ICON]) {
+            let expected = match message {
+                0x0400 => 0x0170,
+                0x0401 => 0x0171,
+                other => other,
+            };
+            prop_assert_eq!(icon_number(message), expected);
+        }
+
         #[test]
         fn buttons(message in prop_oneof![any::<u32>(), FIRST..=LAST]) {
             let wide = button_number(message);

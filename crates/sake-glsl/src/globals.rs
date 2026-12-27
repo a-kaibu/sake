@@ -12,7 +12,8 @@ impl Parser {
         self.locals.clear();
         self.scopes.clear();
         let word = self.word()?;
-        let kind = Kind::named(&word).ok_or_else(|| self.no_type(&word))?;
+        let sampler = (word == b"sampler2D" && storage == Storage::Uniform).then_some(Kind::Sampler2D);
+        let kind = sampler.or_else(|| Kind::named(&word)).ok_or_else(|| self.no_type(&word))?;
         // `int` と `bool` は段の間を渡せない。一様変数の呼び出しは読まない。
         if matches!(kind, Kind::Int | Kind::Bool) && matches!(storage, Storage::Uniform | Storage::Attribute | Storage::Varying) {
             return Err(if storage == Storage::Uniform { Refused::Type } else { Refused::Invalid });
@@ -35,6 +36,7 @@ impl Parser {
                 Storage::Private => self.uninitialized(false)?,
                 Storage::Constant => self.uninitialized(true)?,
                 // 一様変数の初めの値は下で断る。
+                Storage::Uniform if kind == Kind::Sampler2D => return Err(Refused::Type),
                 Storage::Uniform => {}
                 Storage::Varying => return Err(Refused::Type),
                 Storage::Attribute => return Err(Refused::Invalid),

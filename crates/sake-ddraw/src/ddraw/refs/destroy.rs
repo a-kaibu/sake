@@ -144,6 +144,7 @@ pub(in crate::ddraw) fn forget(ctx: &mut Ctx<'_, '_, Ddraw>, at: u32) -> Result<
 /// 表から外した面 `surface` (番地は `core`) の後始末。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, Surface) -> Result<(), End>)]
 pub(in crate::ddraw) fn destroy_surface(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32, surface: Surface) -> Result<(), End> {
+    ctx.dll_mut().handles.forget(core);
     for face in surface.faces.others().into_iter().chain(surface.textures.all()).chain([surface.gamma.face]).flatten() {
         forget(ctx, face)?;
     }

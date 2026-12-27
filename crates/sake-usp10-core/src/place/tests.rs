@@ -12,6 +12,18 @@ fn unmarked_runs_need_a_script_that_allows_them() {
     assert!(placeable(1, &[0, SHAPED]));
 }
 
+/// 詰め幅は進みと和だけを替え、数の違う詰め幅は何も変えない。
+#[test]
+fn kerning_moves_steps_and_total() {
+    let mut placed = Placed::default();
+    assert!(placed.push([1, 10, 2], 0));
+    assert!(placed.push([0, 12, -1], 0));
+    assert!(!placed.kern(&[-2]));
+    assert_eq!(placed.sides(), [24, 1, -1]);
+    assert!(placed.kern(&[-2, 3]));
+    assert_eq!((placed.steps(), placed.sides()), ([11, 14].as_slice(), [25, 1, -1]));
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
@@ -33,6 +45,19 @@ proptest! {
         prop_assert_eq!(found[0], margin(before, Height(height)).expect("小さい幅"));
         prop_assert_eq!(found[2], margin(after, Height(height)).expect("小さい幅"));
         prop_assert_eq!(found.iter().sum::<i32>(), total);
+    }
+
+    #[test]
+    fn kerning_adds_to_each_step_and_the_total(glyphs in proptest::collection::vec(((0i32..100), -50i32..50), 0..12)) {
+        let mut placed = Placed::default();
+        for &(width, _) in &glyphs {
+            prop_assert!(placed.push([0, width, 0], 0));
+        }
+        let adds: Vec<i32> = glyphs.iter().map(|glyph| glyph.1).collect();
+        prop_assert!(placed.kern(&adds));
+        let expected: Vec<i32> = glyphs.iter().map(|&(width, add)| width.strict_add(add)).collect();
+        prop_assert_eq!(placed.steps(), expected.as_slice());
+        prop_assert_eq!(placed.sides()[0], expected.iter().sum::<i32>());
     }
 
     #[test]

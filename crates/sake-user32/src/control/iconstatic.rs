@@ -39,7 +39,7 @@ const BIT_COUNT: usize = 14;
 /// テンプレートの項目の文字の欄 (番号 `resource` か文字 `text`) のアイコンを、モジュール `module` から引く。
 ///
 /// # 契約
-/// - 拒む: ASCII でない名前、"#" で始まる名前、ハンドルが尽きれば `End`
+/// - 拒む: ASCII でない名前、"#" に 16 ビットに収まる十進の数が続かない名前、ハンドルが尽きれば `End`
 /// - 後: 在るアイコンの組は共有のハンドル、無い組と空の文字は 0 @test(sake::guests staticicon::the_default_host_matches_windows)
 pub(crate) fn resolve(ctx: &mut Ctx<'_, '_, User>, module: u32, resource: Option<u16>, text: &[u16]) -> Result<u32, End> {
     let key = match resource {
@@ -47,7 +47,7 @@ pub(crate) fn resolve(ctx: &mut Ctx<'_, '_, User>, module: u32, resource: Option
         None if text.is_empty() => return Ok(0),
         None => {
             let bytes = text.iter().map(|unit| u8::try_from(*unit).ok().filter(u8::is_ascii)).collect::<Option<Vec<u8>>>().ok_or(unsupported(API, User32Case::ControlTextResourceId))?;
-            ascii_key(API, &bytes, Hash::Refuse)?
+            ascii_key(API, &bytes, Hash::Number)?
         }
     };
     if let Some(handle) = ctx.dll().cursors.shared_icon(module, &key, IconSize::Default) {
@@ -112,18 +112,20 @@ pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, brush: Hg
     Ok(())
 }
 
-/// STM_SETICON と STM_GETICON。
+/// STM_SETICON と STM_GETICON。16 ビットのプログラムのハンドルは番号で受けて番号で返す。
 ///
 /// # 契約
 /// - 拒む: 資源のアイコンでない値、SS_CENTERIMAGE か縁のある Static の STM_SETICON、32x32 より大きい見える Static の STM_SETICON なら `End`
-/// - 後: STM_SETICON はアイコンを替えて大きさを 32x32 にし (見えるなら描き直し) 前のアイコン、STM_GETICON は今のアイコン @test(sake::guests staticicon::the_default_host_matches_windows)
+/// - 後: STM_SETICON はアイコンを替えて大きさを 32x32 にし (見えるなら描き直し) 前のアイコン、STM_GETICON は今のアイコン。16 ビットのプログラムには番号 (実機未確認) @test(sake::guests staticicon::the_default_host_matches_windows)
 pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32) -> Result<Reply, End> {
     let Role::Control(Control { kind: Kind::IconStatic { icon: old }, .. }) = *ctx.dll().roles.of(hwnd) else {
         return Err(state("アイコンの Static でない"));
     };
+    let answer = ctx.whole().0.narrowed_handle(old)?;
     if message == STM_GETICON {
-        return Ok(Reply::Return(old));
+        return Ok(Reply::Return(answer));
     }
+    let wparam = ctx.view().widened_handle(wparam);
     let refuse = unsupported(API, User32Case::UnmeasuredStaticImage);
     let window = ctx.dll().window(hwnd.0).ok_or(state("アイコンの Static が無い"))?;
     if window.style & SS_CENTERIMAGE != 0 || window.window != window.client() || ctx.dll().cursors.icon_group(Hcursor(wparam)).is_none() {
@@ -143,9 +145,9 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
         *icon = wparam;
     }
     if !shown {
-        return Ok(Reply::Return(old));
+        return Ok(Reply::Return(answer));
     }
     let steps = super::paint::color_steps(ctx.dll(), hwnd, false)?;
     let thread = ctx.at().thread;
-    crate::seq::run(ctx, thread, steps, crate::seq::Done::Value(old))
+    crate::seq::run(ctx, thread, steps, crate::seq::Done::Value(answer))
 }

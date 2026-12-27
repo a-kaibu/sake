@@ -1,0 +1,55 @@
+x64secdesc: start
+init.revision=0x00000000
+  error=0x00000519
+init=0x00000001
+01000000000000000000000000000000000000000000000000000000000000000000000000000000eeeeeeeeeeeeeeee
+empty
+  control=0x00000001
+  bits=0x00000000
+  revision=0x00000001
+  length=0x00000028
+  valid=0x00000001
+set.owner=0x00000001
+set.group=0x00000001
+  owner=0x00000001
+  owner.same=0x00000001
+  owner.defaulted=0x00000001
+  group=0x00000001
+  group.null=0x00000000
+  group.same=0x00000001
+  group.defaulted=0x00000000
+principals
+  control=0x00000001
+  bits=0x00000001
+  revision=0x00000001
+  length=0x00000040
+  valid=0x00000001
+acl=0x00000001
+set.dacl=0x00000001
+set.sacl=0x00000001
+dacl=0x00000001
+  present=0x00000001
+  same=0x00000001
+  defaulted=0x00000000
+lists
+  control=0x00000001
+  bits=0x00000035
+  revision=0x00000001
+  length=0x00000080
+  valid=0x00000001
+relative
+  control=0x00000001
+  bits=0x00008000
+  revision=0x00000001
+  length=0x00000020
+  valid=0x00000001
+  owner=0x00000001
+  owner.same=0x00000001
+  owner.defaulted=0x00000000
+  group=0x00000001
+  group.null=0x00000001
+  group.same=0x00000000
+  group.defaulted=0x00000000
+relative.set=0x00000000
+  error=0x0000053a
+x64secdesc: end

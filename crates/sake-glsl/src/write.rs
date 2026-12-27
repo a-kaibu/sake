@@ -46,6 +46,11 @@ pub(crate) fn written(out: &mut String, expr: &Expr) {
             }
             out.push(')');
         }
+        Node::Sample(name, at) => {
+            out.push_str(&format!("u_{name}.Sample(s_{name}, "));
+            written(out, at);
+            out.push(')');
+        }
         Node::Element(array, index) => {
             out.push_str(array);
             out.push('[');

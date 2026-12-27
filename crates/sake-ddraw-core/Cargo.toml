@@ -12,11 +12,11 @@ description = "DirectDraw と Direct3D 1〜7 の、ゲストにも実行にも�
 flux-rs.workspace = true
 libm.workspace = true
 sake-num.workspace = true
+sake-ordered.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true
 
 [dev-dependencies]
-sake-ordered.workspace = true
 proptest.workspace = true
 
 [lints]

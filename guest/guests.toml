@@ -291,6 +291,11 @@ about = "IDirect3D3::EnumZBufferFormats の装置の GUID ごとの形式の列�
 golden = true
 
 [[guest]]
+name = "d3d1old"
+about = "IDirect3D の最初の版のライト・マテリアル・装置の問い合わせ・テクスチャのハンドルを確かめるゲスト (`guest/d3d1old.c`)。"
+golden = true
+
+[[guest]]
 name = "ddrefs"
 about = "DirectDraw の版ごとに作った面・色表・クリッパの参照の数のゲスト (`guest/ddrefs.c`)。"
 golden = true
@@ -2623,6 +2628,11 @@ golden = true
 [[guest]]
 name = "perfctr"
 about = "性能カウンターの提供側と利用側のゲスト (`guest/perfctr.c`)。"
+golden = true
+
+[[guest]]
+name = "shellrun"
+about = "実行ファイルを起こす ShellExecuteA/W/ExW のゲスト (`guest/shellrun.c`)。"
 golden = true
 
 [[guest]]
@@ -5713,6 +5723,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "uspkern"
+about = "ScriptPlace の進みに入る詰め幅のゲスト (`guest/uspkern.c`)。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
 name = "uspshape"
 about = "ScriptShape と ScriptPlace の答えと、断る引数のゲスト (`guest/uspshape.c`)。"
 golden = true
@@ -6819,6 +6837,11 @@ about = "MCI の mpegvideo を途中で止める・続ける・やり直す・�
 golden = true
 
 [[guest]]
+name = "mcipause"
+about = "MCI の mpegvideo の一時停止・再開、状態・位置・長さと知らせのゲスト (`guest/mcipause.c`)。"
+golden = true
+
+[[guest]]
 name = "mcivideo"
 about = "MCI の mpegvideo を見えるウィンドウの隠れた子に映して二度閉じる間に、親と子に届くメッセージ・映すウィンドウ・フォーカスのゲスト (`guest/mcivideo.c`、体験版 7766)。"
 golden = true
@@ -7519,6 +7542,12 @@ golden = true
 name = "oncemetricall"
 about = "プロセスで最初の GetSystemMetrics の番号ごとの最後のエラーのゲスト (`guest/oncemetricall.c`、体験版 35b2)。"
 golden = true
+
+[[guest]]
+name = "oncesized"
+about = "他の user32 の関数の後の、プロセスで最初の SPI_GETNONCLIENTMETRICS の最後のエラーのゲスト (`guest/oncesized.c`、Notepad++)。"
+golden = true
+exit = 42
 
 [[guest]]
 name = "screendev"
@@ -10721,6 +10750,13 @@ codepage = 1252
 [[guest]]
 name = "x64oletext"
 about = "x64 から呼ぶ ole32 の GUID の文字と割り当ての関数のゲスト (`guest/x64oletext.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64secdesc"
+about = "x64 のセキュリティ記述子の関数のゲスト (`guest/x64secdesc.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -14833,6 +14869,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2texture"
+about = "sampler2D と texture2D のゲスト (`guest/gl2texture.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2uniarray"
 about = "配列の一様変数の要素の場所と値のゲスト (`guest/gl2uniarray.c`)。"
 golden = true
@@ -15116,5 +15158,11 @@ exit = 42
 [[guest]]
 name = "gdipnt"
 about = "反転や回転の変換の下で切り出し指定をして描く"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipna"
+about = "反転や回転の絵に色の行列と透過色を指定して描く"
 golden = true
 codepage = 1252

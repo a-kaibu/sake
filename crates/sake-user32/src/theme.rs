@@ -35,7 +35,7 @@ sake::win::leaf::leaf!(Uxtheme);
 static TABLES: &[&[Api]] = &[&APIS];
 
 /// 視覚スタイルの指定の関数。
-static APIS: [Api; 1] = [row!(Uxtheme, "SetWindowTheme", portable set_window_theme)];
+static APIS: [Api; 1] = [row!(Uxtheme, "SetWindowTheme", portable set_window_theme, crate::frame::FirstUse::SIZED)];
 
 /// WM_THEMECHANGED。
 pub(crate) const WM_THEMECHANGED: u32 = 0x031A;

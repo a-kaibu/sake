@@ -186,6 +186,8 @@ crate::word_args! {
     ExceptionCode,
     /// SID を指す値 (PSID)。型の表ではハンドルで、下の 32 ビットを読む。
     Psid,
+    /// セキュリティ記述子を指す値 (PSECURITY_DESCRIPTOR)。型の表ではハンドルで、下の 32 ビットを読む。
+    Psd,
     /// 資源の場所のハンドル (HRSRC)。
     Hrsrc,
     /// UTF-16 の一単位の値 (WCHAR の引数)。

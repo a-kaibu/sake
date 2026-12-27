@@ -8,6 +8,7 @@
 //!   チェックボックスなら最後のエラーを変えず、押しボタンなら描いた後で 0 にする。
 //! - 親へ送るとき、Static の DC は WM_SETFONT のフォントを選んであり、ボタンの DC はまだシステムのフォント (ボタンは答えの後で選ぶ)。
 
+use sake_user32_core::template::Styles;
 use super::framed::framed;
 use super::look::Reach;
 use sake_geom::{Point, Size};
@@ -32,12 +33,10 @@ use super::super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::super::syscolor::{Color, rgb, system_color};
 use super::super::{Hwnd, Role, Window};
 use super::look::{self, Label, Look, Paints, Shown};
-use super::{Control, Kind, PBS_SMOOTH, SS_NOPREFIX, kind, statics};
+use super::{Control, Kind, PBS_SMOOTH, SS_NOPREFIX, kind::{self, plain_edit}, statics};
 
 /// 絵を描く処理の名前 (止めたときの文)。
 pub(super) const API: &str = "コントロールの描画";
-
-pub(crate) use super::kind::plain_edit;
 
 /// 一つの WM_CTLCOLOR* の答えで描く部分。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -75,7 +74,7 @@ const fn asks(kind: &Kind, style: u32, ex_style: u32) -> Result<(u32, &'static [
         Kind::OwnerButton => Ok((WM_CTLCOLORBTN, &[])),
         Kind::CheckBox { .. } | Kind::GroupBox | Kind::TextStatic | Kind::MessageText | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } => Ok((WM_CTLCOLORSTATIC, &[Part::Whole])),
         Kind::ComboBox { .. } => Ok((field, &[Part::Whole])),
-        Kind::Edit { in_combo, multiline, .. } => if (*in_combo && !*multiline) || plain_edit(kind, style, ex_style) { Ok((field, &[Part::Back, Part::Text])) } else { Err(User32Case::UnmeasuredControlFace) },
+        Kind::Edit { in_combo, multiline, .. } => if (*in_combo && !*multiline) || plain_edit(kind, Styles { style, ex_style }) { Ok((field, &[Part::Back, Part::Text])) } else { Err(User32Case::UnmeasuredControlFace) },
         Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } => Ok((WM_CTLCOLORSTATIC, &[])),
         Kind::FrameStatic if framed(style).is_some() => Ok((WM_CTLCOLORSTATIC, &[Part::Whole])),
         Kind::FrameStatic | Kind::ScrollBar { .. } => Err(User32Case::VisibleControlRepaint),
@@ -180,7 +179,7 @@ pub(crate) fn paint_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<R
     steps.extend(erases.then_some(Step::Send(erase)));
     steps.extend(color_steps(ctx.dll(), hwnd, true)?);
     steps.push(Step::Effect(Effect::Validate(hwnd)));
-    if plain_edit(&state_kind, style, ex_style) {
+    if plain_edit(&state_kind, Styles { style, ex_style }) {
         // 外の Edit は、描く前に HideCaret を呼び、持たないキャレットなら ERROR_ACCESS_DENIED が残る (Windows 実機 guest/editline.golden)。
         if !super::caret::holds(ctx.dll(), thread, hwnd) {
             steps.insert(0, Step::Error(WinError::ACCESS_DENIED));
@@ -230,7 +229,7 @@ pub(crate) fn control_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool) 
 /// - 後: 上のフォントの、[`control_dc`] の DC @test(sake::guests editline::the_default_host_matches_windows)
 pub(crate) fn asked_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool, part: Part) -> Result<Hgdi, End> {
     let (window, state) = control(ctx.dll(), hwnd)?;
-    if part == Part::Back && plain_edit(&state.kind, window.style, window.ex_style) {
+    if part == Part::Back && plain_edit(&state.kind, Styles { style: window.style, ex_style: window.ex_style }) {
         return selected_dc(ctx, hwnd, update, 0);
     }
     control_dc(ctx, hwnd, update)
@@ -365,7 +364,7 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
     let measured = match &kind {
         Kind::ComboBox { .. } => !focused,
         // 外の一行の Edit は、どの選択も測った (Windows 実機 guest/editline.golden)。使えない Edit はフォーカスの無いものだけ。
-        Kind::Edit { .. } if plain_edit(&kind, style, ex_style) => enabled || !focused,
+        Kind::Edit { .. } if plain_edit(&kind, Styles { style, ex_style }) => enabled || !focused,
         // コンボボックスの中の選択は、フォーカスのある、使える Edit の全体を選んだものだけを測った。
         Kind::Edit { selection, .. } => match selection.ends() {
             (0, 0) => enabled || !focused,

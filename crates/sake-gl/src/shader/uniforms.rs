@@ -1,7 +1,7 @@
 //! 一様変数の場所と値 (GL 2.0)。場所はリンクした組の一様変数の番号で、値はプログラムごとに持ち、リンクし直すと 0 に戻る。
 //! 測ったことは guest/gl2uniform.golden。
 
-use sake_glsl::Uniform;
+use sake_glsl::{Kind, Uniform};
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
@@ -143,8 +143,9 @@ impl Shaders {
         let target = targeted(&built.uniforms, place).ok_or(GlError::InvalidOperation)?;
         let Uniform { name, kind, length } = target.uniform;
         let fits = match put.shape {
-            Shape::Floats(count) => kind.order().is_none() && usize::from(kind.components()) == count,
-            Shape::Integers => false,
+            Shape::Floats(count) => kind.order().is_none() && *kind != Kind::Sampler2D && usize::from(kind.components()) == count,
+            // 整数を置けるのは、テクスチャの単位を選ぶ `sampler2D` だけ。
+            Shape::Integers => *kind == Kind::Sampler2D,
             Shape::Matrix { order, .. } => kind.order() == Some(order),
         };
         if name.as_slice() == TRANSFORM || !fits || (length.is_none() && count > 1) {

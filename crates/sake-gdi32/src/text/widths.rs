@@ -2,6 +2,8 @@
 //!
 //! 規則は CI の Windows で、メモリのフォントと MS ゴシックの三つの面を測った (guest/textwide.golden、docs/measured/gdi32.md)。
 
+use sake_gdi32_core::advances::{Advance, Codes, Columns, Inked, Reading, glyph_list_bytes, numbered, unit_of};
+pub(super) use sake_gdi32_core::advances::Shape;
 use crate::text::TextDc;
 use sake::win::args::{DataLength, Hdc, Number};
 use super::font::Font;
@@ -42,28 +44,6 @@ pub static APIS: [Api; 12] = [
     api!(Gdi32, "GetCharABCWidthsFloatW", get_char_abc_widths_float_w),
     api!(Gdi32, "GetCharABCWidthsI", get_char_abc_widths_i),
 ];
-
-/// 関数の書く値の形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Shape {
-    /// 送り幅 (INT)。
-    Whole,
-    /// 送り幅の 16 分の 1 (FLOAT)。
-    Sixteenth,
-    /// 前の隙間・字の幅・後ろの隙間 (INT)。
-    Sides,
-    /// 前の隙間・字の幅・後ろの隙間 (FLOAT)。
-    FloatSides,
-}
-
-/// 文字の範囲の読み方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Reading {
-    /// 文字集合のバイト (0xFF を超える値は 2 バイトの字)。
-    Bytes,
-    /// UTF-16 の単位。
-    Units,
-}
 
 /// 幅を引くフォント。
 pub(super) enum Fonted<'a> {
@@ -113,37 +93,6 @@ pub(super) fn machine<'a>(gdi: &'a Gdi, api: &'static str, face: system::SystemF
     let found = system::sized(&gdi.system, face, logical).map_err(|error| system_error(api, error))?;
     let shiftjis = system::charset(logical.charset(), face.code_page) == Some(SHIFTJIS_CHARSET);
     Ok(Fonted::Machine(found, shiftjis))
-}
-
-/// A の関数の範囲が受け取れるか: 上のバイトの同じ範囲だけ。2 バイトの文字集合でなければ 0xFF まで。
-///
-/// # 契約
-/// - 後: 逆でなく、上のバイトが同じで、`double` でなければそれが 0 @kani(gdi_width_ranges) @test(sake::guests textwide::the_default_host_matches_windows)
-const fn byte_range(first: u32, last: u32, double: bool) -> bool {
-    first <= last && first >> 8 == last >> 8 && (last <= 0xFF || double && last <= 0xFFFF)
-}
-
-/// W の関数の範囲が受け取れるか。ABC の関数は 0xFFFF を超える番号も受け取り、下の 16 ビットの文字と読む。
-///
-/// # 契約
-/// - 後: 逆でなく、送り幅の関数なら 0xFFFF まで @kani(gdi_width_ranges) @test(sake::guests textwide::the_default_host_matches_windows)
-const fn unit_range(first: u32, last: u32, shape: Shape) -> bool {
-    first <= last && (last <= 0xFFFF || matches!(shape, Shape::Sides | Shape::FloatSides))
-}
-
-/// DC でないハンドルに答える最後のエラー。
-///
-/// Windows は、送り幅の関数では範囲が 1 バイトの字だけなら別の道を通り、エラーが違う。
-///
-/// # 契約
-/// - 後: 受け取れない範囲と、A の送り幅と、0x7F までの W の送り幅は ERROR_INVALID_PARAMETER、他は ERROR_INVALID_HANDLE @kani(gdi_width_ranges) @test(sake::guests textwide::the_default_host_matches_windows)
-const fn no_dc_error((first, last): (u32, u32), reading: Reading, shape: Shape) -> WinError {
-    let (taken, narrow) = match reading {
-        Reading::Bytes => (byte_range(first, last, false), true),
-        Reading::Units => (unit_range(first, last, shape), last < 0x80),
-    };
-    let sides = matches!(shape, Shape::Sides | Shape::FloatSides);
-    if !taken || narrow && !sides { WinError::INVALID_PARAMETER } else { WinError::INVALID_HANDLE }
 }
 
 /// GDI が 932 の字の無いバイトの代わりに使う字 (U+30FB)。
@@ -227,7 +176,7 @@ impl Fonted<'_> {
         }
         let code = match reading {
             Reading::Bytes => byte_char(api, code, self.doubles(), code_page)?,
-            Reading::Units => Some(code & 0xFFFF),
+            Reading::Units => Some(u32::from(unit_of(code))),
         };
         match self {
             Fonted::Memory(ttf, logical) => memory_values(api, ttf, logical, code.map_or(0, |code| ttf::glyph_of(ttf, code)), (shape, smooth)),
@@ -303,10 +252,7 @@ fn smooth_for(gdi: &Gdi, api: &'static str, dc: u32, shape: Shape) -> Result<Smo
 fn raster_values(api: &'static str, raster: &Raster, code: u32, reading: Reading) -> Result<[i32; 3], End> {
     let step = match reading {
         Reading::Bytes => raster.code_step(code),
-        Reading::Units => {
-            let [low, high, _, _] = code.to_le_bytes();
-            raster.unit_width(u16::from_le_bytes([low, high]))
-        }
+        Reading::Units => raster.unit_width(unit_of(code)),
     };
     let step = step.ok_or(unsupported(api, Gdi32Case::UnmeasuredCharacter))?;
     Ok([0, i32::from(step), 0])
@@ -352,15 +298,12 @@ fn machine_values(found: &Sized<'_>, glyph: u16, step: i32, (shape, smooth): (Sh
 /// - 拒む: 溢れれば `Unsized`、読めないビットマップは `Strike`、命令を実行できなければ `Undrawable`、縦横の違う大きさの太字と、ClearType で命令の合わせる大きさは `Unmeasured`
 /// - 後: 三つの和は `step` @test(sake::guests textwide::the_default_host_matches_windows) @test(sake::guests textink::the_default_host_matches_windows) @test(sake::guests widefont_matches_japanese_windows)
 fn sides(found: &Sized<'_>, glyph: u16, step: i32, smooth: Smooth) -> Result<[i32; 3], SystemError> {
-    let spread = |left: i32, width: i32| {
-        let after = step.checked_sub(left).and_then(|rest| rest.checked_sub(width)).ok_or(SystemError::Unsized)?;
-        Ok([left, width, after])
-    };
+    let spread = |ink: Inked| Advance(step).split(ink).ok_or(SystemError::Unsized);
     let strikes = found.face.bitmaps.and_then(|index| found.file.strikes.get(index)).zip(found.size.square());
     match strikes.map_or(Err(StrikeError::NoStrike), |(strikes, ppem)| strikes.dots(ppem, glyph)) {
         Ok(dots) => {
             let (left, width) = dots.inked();
-            return spread(left, width.saturating_add(i32::from(found.bold)));
+            return spread(Inked { left, width: width.saturating_add(i32::from(found.bold)) });
         }
         Err(StrikeError::NoStrike | StrikeError::NoGlyph) => {}
         Err(error @ StrikeError::Unreadable) => return Err(SystemError::Strike(error)),
@@ -369,7 +312,7 @@ fn sides(found: &Sized<'_>, glyph: u16, step: i32, smooth: Smooth) -> Result<[i3
         let ppem = found.size.square().ok_or(SystemError::Unmeasured)?;
         let (over, up) = cleartype::emboldening(ppem);
         let shrunk = ppem.checked_sub(up).ok_or(SystemError::Unsized)?;
-        (i32::try_from(over).map_err(|_| SystemError::Unsized)?, Ppem { wide: shrunk, tall: shrunk })
+        (over, Ppem { wide: shrunk, tall: shrunk })
     } else {
         (0, found.size)
     };
@@ -387,72 +330,32 @@ fn sides(found: &Sized<'_>, glyph: u16, step: i32, smooth: Smooth) -> Result<[i3
         let columns = || fitted.contours.iter().flatten().map(|point| point.x);
         (columns().min(), columns().max())
     };
-    let (Some(least), Some(most)) = (least, most) else { return spread(0, 1) };
+    let (Some(least), Some(most)) = (least, most) else { return spread(Inked { left: 0, width: 1 }) };
     let (left, right) = smooth.columns(least, most).ok_or(SystemError::Unsized)?;
-    let near = |at: i64| i32::try_from(at).map_err(|_| SystemError::Unsized);
-    spread(near(left)?, near(right.saturating_sub(left).saturating_add(i64::from(over)))?)
+    spread(Columns { left, right }.inked(over).ok_or(SystemError::Unsized)?)
 }
 
-/// 32 ビットの浮動小数点の値にした画素の数。
-///
-/// # 契約
-/// - 拒む: 16 ビットに収まらなければ `None`
-/// - 後: 同じ値の IEEE 754 の 4 バイト @kani(gdi_pixels_as_float)
-fn float_bytes(pixels: i32) -> Option<[u8; 4]> {
-    i16::try_from(pixels).ok().map(|pixels| f32::from(pixels).to_le_bytes())
-}
-
-/// 画素の数の 16 分の 1 の 32 ビットの浮動小数点の値。
-///
-/// # 契約
-/// - 拒む: 16 ビットに収まらなければ `None`
-/// - 後: ちょうど 16 分の 1 の値の IEEE 754 の 4 バイト @kani(gdi_pixels_as_sixteenth) @test(sake::guests textwide::the_default_host_matches_windows)
-fn sixteenth_bytes(pixels: i32) -> Option<[u8; 4]> {
-    i16::try_from(pixels).ok().map(|pixels| (f32::from(pixels) / 16.0).to_le_bytes())
-}
-
-/// 一つの字の `values` を、関数の書く形のバイトにして `bytes` の後ろへ足す。
-///
-/// # 契約
-/// - 拒む: 浮動小数点の関数で 16 ビットに収まらない値なら `End`
-/// - 後: 送り幅の関数は 4 バイト、ABC の関数は 12 バイト @test(sake::guests textwide::the_default_host_matches_windows)
-/// - 失敗: 変えうる bytes — 途中まで足す
-#[flux_rs::spec(fn(&str, [i32; 3], Shape, &mut Vec<u8>) -> Result<(), End>)]
+/// 一つの字の `values` を、関数の書く形のバイトにして `bytes` の後ろへ足す ([`Shape::append`])。
 fn append(api: &'static str, values: [i32; 3], shape: Shape, bytes: &mut Vec<u8>) -> Result<(), End> {
-    let wide = || unsupported(api, Gdi32Case::TooWide);
-    let [_, width, _] = values;
-    match shape {
-        Shape::Whole => bytes.extend_from_slice(&width.to_le_bytes()),
-        Shape::Sixteenth => bytes.extend_from_slice(&sixteenth_bytes(width).ok_or_else(wide)?),
-        Shape::Sides => {
-            for value in values {
-                bytes.extend_from_slice(&value.to_le_bytes());
-            }
-        }
-        Shape::FloatSides => {
-            for value in values {
-                bytes.extend_from_slice(&float_bytes(value).ok_or_else(wide)?);
-            }
-        }
-    }
-    Ok(())
+    shape.append(values, bytes).map_err(|case| unsupported(api, case))
 }
 
 /// 文字の範囲の値を書く関数の答え。
 ///
 /// # 契約
 /// - 拒む: [`fonted`]・[`Fonted::char_values`]・[`append`] の拒むもの、書けない出力先なら `End`
-/// - 後: DC でないハンドルは [`no_dc_error`] で FALSE、[`byte_range`] か [`unit_range`] の受け取らない範囲は ERROR_INVALID_PARAMETER で FALSE、他は両端を含む範囲の値を書いて TRUE (最後のエラーは変えない) @test(sake::guests textwide::the_default_host_matches_windows)
+/// - 後: DC でないハンドルは [`no_dc_error`] で FALSE、[`Codes::in_bytes`] か [`Codes::in_units`] の受け取らない範囲は ERROR_INVALID_PARAMETER で FALSE、他は両端を含む範囲の値を書いて TRUE (最後のエラーは変えない) @test(sake::guests textwide::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, [u32; 4], Reading, Shape) -> Result<Reply, End>)]
 fn ranged(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, first, last, out]: [u32; 4], reading: Reading, shape: Shape) -> Result<Reply, End> {
+    let codes = Codes { first, last };
     if is_no_dc(ctx.dll(), dc) {
-        return ctx.fail(no_dc_error((first, last), reading, shape), 0);
+        return ctx.fail(codes.no_dc_error(reading, shape), 0);
     }
     let code_page = ctx.core().code_page;
     let font = fonted(ctx, api, dc)?;
     let taken = match reading {
-        Reading::Bytes => byte_range(first, last, font.doubles()),
-        Reading::Units => unit_range(first, last, shape),
+        Reading::Bytes => codes.in_bytes(font.doubles()),
+        Reading::Units => codes.in_units(shape),
     };
     if !taken {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
@@ -467,27 +370,6 @@ fn ranged(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, first, last, out]:
     written_true(ctx, api, out, &bytes)
 }
 
-/// `first` から `at` 個先のグリフの番号。
-///
-/// # 契約
-/// - 拒む: 16 ビットに収まらなければ `None`
-/// - 後: 和 @kani(gdi_listed_glyphs) @test(sake::guests textwide::the_default_host_matches_windows)
-fn numbered(first: u32, at: u32) -> Option<u16> {
-    u16::try_from(first.checked_add(at)?).ok()
-}
-
-/// 0 個の並びの答え。
-///
-/// # 契約
-/// - 後: 送り幅の関数は TRUE、ABC の関数は FALSE @kani(gdi_listed_glyphs) @test(sake::guests textwide::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Shape) -> u32{v: v <= 1})]
-const fn none_listed(shape: Shape) -> u32 {
-    match shape {
-        Shape::Whole => 1,
-        Shape::Sixteenth | Shape::Sides | Shape::FloatSides => 0,
-    }
-}
-
 /// グリフの番号の並びの値を書く関数の答え。`list` が NULL なら `first` から `count` 個の番号、他は `list` の番号の並び。
 ///
 /// # 契約
@@ -496,7 +378,7 @@ const fn none_listed(shape: Shape) -> u32 {
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, [u32; 5], Shape) -> Result<Reply, End>)]
 fn listed(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, first, count, list, out]: [u32; 5], shape: Shape) -> Result<Reply, End> {
     if count == 0 {
-        return Ok(Reply::Return(none_listed(shape)));
+        return Ok(Reply::Return(shape.none_listed()));
     }
     if is_no_dc(ctx.dll(), dc) {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
@@ -505,10 +387,10 @@ fn listed(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, first, count, list
     let mut glyphs = Vec::new();
     if list == 0 {
         for at in 0..count {
-            glyphs.push(numbered(first, at).ok_or_else(wide)?);
+            glyphs.push(numbered(Codes { first, last: at }).ok_or_else(wide)?);
         }
     } else {
-        let bytes = usize::try_from(count).ok().and_then(|count| count.checked_mul(2)).ok_or_else(wide)?;
+        let bytes = glyph_list_bytes(count).ok_or_else(wide)?;
         let read = abi::read_vec(ctx.core().process, ctx.env(), Va::new(list), bytes).or_unsupported(api, Gdi32Case::UnreadableString)?;
         for pair in read.as_chunks::<2>().0 {
             glyphs.push(u16::from_le_bytes(*pair));
@@ -658,6 +540,3 @@ fn get_char_width_i(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, count, list, out): (
 fn get_char_abc_widths_i(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, count, list, out): (Hdc, Number, DataLength, Va, Va)) -> Result<Reply, End> {
     listed(ctx, "GetCharABCWidthsI", [dc.0, first.0, count.0, list.get(), out.get()], Shape::Sides)
 }
-
-#[cfg(kani)]
-mod proofs;

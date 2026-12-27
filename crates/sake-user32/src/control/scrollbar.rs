@@ -15,9 +15,8 @@ use sake_geom::{Rect, Size};
 use sake_user32_core::scroll::Range;
 use sake_user32_core::scrollctl::{Fill, Paint, Shape, fills, pressed_arrow, pressed_page};
 use sake_user32_core::scrollctl::press::Held;
-use sake_user32_core::template::{ItemClass, Styles};
 
-use super::{Kind, Plan, SystemClass};
+use super::Kind;
 use gray::drop_caret;
 pub(crate) use api::{Info, position, range, read_info, set_info, set_pos, set_range};
 pub(super) use gray::{caret_area, gray_ops};
@@ -28,8 +27,6 @@ use crate::{Family, Hwnd, Role, User, needs};
 
 /// WM_CTLCOLORSCROLLBAR。
 const WM_CTLCOLORSCROLLBAR: u32 = 0x0137;
-/// SBS_VERT。
-const SBS_VERT: u32 = 0x0001;
 /// COLOR_3DFACE。
 const FACE: u8 = 15;
 /// COLOR_3DSHADOW。
@@ -42,21 +39,6 @@ const HIGHLIGHT: u8 = 20;
 const DARK: u8 = 21;
 /// COLOR_3DLIGHT。
 const LIGHT: u8 = 22;
-
-/// テンプレートの ScrollBar の項目、または作らないクラスの項目の形。
-///
-/// # 契約
-/// - 拒む: ScrollBar 以外のクラスは `UnmeasuredControlClass`、SBS_HORZ と SBS_VERT の他の様式は `UnmeasuredControlStyle`
-/// - 後: 縦か横の棒 @test(sake::guests scrollctl::the_default_host_matches_windows)
-pub(super) fn plan(class: &ItemClass, Styles { style, ex_style }: Styles) -> Result<Plan, User32Case> {
-    if !matches!(class, ItemClass::ScrollBar) {
-        return Err(User32Case::UnmeasuredControlClass);
-    }
-    if style & !(super::COMMON | SBS_VERT) != 0 {
-        return Err(User32Case::UnmeasuredControlStyle);
-    }
-    Ok(Plan { class: SystemClass::ScrollBar, style, ex_style, kind: Kind::ScrollBar { vertical: style & SBS_VERT != 0, held: Box::new(Held::NEW) } })
-}
 
 /// DefWindowProc が WM_CTLCOLORSCROLLBAR に返す、点の模様のブラシ。
 ///
