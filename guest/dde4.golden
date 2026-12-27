@@ -1,0 +1,27 @@
+dde4: start
+init=0x00000000
+init.second=0x00000000
+uninit.second=0x00000001
+mine=0x00000004
+theirs=0x00000006
+both=0x00000004
+kept=0x00000004
+free.dead.instance=0x00000000
+dde=0x00004006
+keep.dead.instance=0x00000000
+dde=0x00004006
+query.dead.instance=0x00000000
+dde=0x00004006
+connect.dead.instance=0x00000000
+dde=0x00000000
+name.dead.instance=0x00000000
+dde=0x00004006
+uninit.dead.instance=0x00000000
+dde=0x00004006
+mine=0x00000004
+cmp.kept.again=0xffffffff
+cmp.later.kept=0xffffffff
+cmp.later.both=0xffffffff
+init=0x00000000
+kept=0x00000004
+both=0x00000004
