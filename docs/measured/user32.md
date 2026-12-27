@@ -1520,3 +1520,7 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 
 - 持ち主のある枠の無いポップアップへの SW_SHOWMAXIMIZED は、作業の領域でなく画面の全体に縁を足した長方形にする。
 - メッセージは WM_GETMINMAXINFO、WM_WINDOWPOSCHANGING (0x8020)、WM_NCCALCSIZE、持ち主の WM_WINDOWPOSCHANGING、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x8024)。WM_SHOWWINDOW と活性化は送らない。
+
+## 見える押しボタンの移動 (guest/movebutton)
+
+- 大きさを変えない MoveWindow は、親を消してから親を描き直す。前の長方形が親のクライアントの外だったボタンは自分も描き直し、中にあったボタンは画素を移すだけで WM_PAINT を受けない。

@@ -59,14 +59,15 @@ pub(super) fn advance(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), 
     let play = buffer.playing.ok_or(state("音の再生の起点が無い"))?;
     let (base, len) = buffer.memory.ok_or(state("音のメモリが無い"))?;
     let total = clock::Total::from_base(play.base, buffer.advanced(play, now));
-    let (bits, channels, volume, pan, align) = (buffer.wave.bits, buffer.wave.channels, buffer.volume, buffer.pan, buffer.wave.align);
+    let (shape, level) = (gain::Shape { bits: buffer.wave.bits, channels: buffer.wave.channels }, gain::Level { volume: buffer.volume, pan: buffer.pan });
+    let align = buffer.wave.align;
     let ring = clock::Ring(len);
     let (until, ended) = ring.until(total, align, play.looping);
     let mut sent = clock::Total(sent);
     while sent < until {
         let (offset, count) = ring.chunk(sent, until).ok_or(state("空の音のバッファ"))?;
         let mut bytes = api::dread(ctx, API, clock::Memory(base).address(offset), count)?;
-        gain::apply(&mut bytes, bits, channels, volume, pan);
+        gain::apply(&mut bytes, shape, level);
         ctx.env().outputs.push(Output::Sound(Sound::Play { stream: SoundStream(target), at: now, bytes }));
         sent = sent.passed(count);
     }

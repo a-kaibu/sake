@@ -7,6 +7,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::memory::regions::At as Offset;
 use sake::win::leaf::Requests;
 use sake::win::args::{DataLength, Flags};
 use sake::end::End;
@@ -213,7 +214,7 @@ fn create_fiber_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (commit, reserve, flags, sta
         needs::release(ctx, allocation)?;
         return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0);
     };
-    let stack = Stack { allocation, top: allocation.wrapping_add(len.get()).get(), limit: allocation.get() };
+    let stack = Stack { allocation, top: Offset { base: allocation.get(), offset: len.get() }.address(), limit: allocation.get() };
     ctx.dll_mut().fibers.known.insert(made, Fiber { floats: keeps.then_some(FRESH_FLOATS), place: Place::Fresh { start: start.get(), parameter: parameter.get(), stack } });
     Ok(Reply::Return(made))
 }

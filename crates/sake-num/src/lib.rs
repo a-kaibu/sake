@@ -138,19 +138,34 @@ macro_rules! at_least_one {
 
 at_least_one!(u8, u16, u32, u64, u128, usize);
 
-/// GUID の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
+/// 文字の形のとおりに書いた GUID (`0x00000000_0000_0000_C000_000000000046`) の、メモリの 16 バイト。
+///
+/// # 契約
+/// - 後: Data1・Data2・Data3 は小さい桁から、残りは書いた順 @test(a_guid_reads_back_as_its_text)
 #[must_use]
-pub const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
+pub const fn guid(text: u128) -> [u8; 16] {
+    let [a3, a2, a1, a0, b1, b0, c1, c0, d0, d1, d2, d3, d4, d5, d6, d7] = text.to_be_bytes();
+    [a0, a1, a2, a3, b0, b1, c0, c1, d0, d1, d2, d3, d4, d5, d6, d7]
+}
+
+/// Data1 だけを `data1` に替えた GUID。Data1 だけが違う GUID の組を書くのに使う。
+///
+/// # 契約
+/// - 後: 他の 12 バイトは `guid` のまま @test(a_guid_reads_back_as_its_text)
+#[must_use]
+pub const fn with_data1(guid: [u8; 16], data1: u32) -> [u8; 16] {
+    let [_, _, _, _, b0, b1, c0, c1, d0, d1, d2, d3, d4, d5, d6, d7] = guid;
     let [a0, a1, a2, a3] = data1.to_le_bytes();
-    let [b0, b1] = data2.to_le_bytes();
-    let [c0, c1] = data3.to_le_bytes();
-    let [d0, d1, d2, d3, d4, d5, d6, d7] = data4;
     [a0, a1, a2, a3, b0, b1, c0, c1, d0, d1, d2, d3, d4, d5, d6, d7]
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{AtLeastOne as _, Clamped, by_byte, host_len, len32, len64};
+    extern crate std;
+
+    use std::format;
+
+    use super::{AtLeastOne as _, Clamped, by_byte, guid, host_len, len32, len64, with_data1};
     use proptest::prelude::{any, prop_assert_eq, proptest};
 
     #[test]
@@ -172,6 +187,19 @@ mod tests {
     }
 
     proptest! {
+        #[test]
+        fn a_guid_reads_back_as_its_text(text in any::<u128>(), data1 in any::<u32>()) {
+            let shown = |bytes: [u8; 16]| {
+                let [a0, a1, a2, a3, b0, b1, c0, c1, rest @ ..] = bytes;
+                let (first, second, third) = (u32::from_le_bytes([a0, a1, a2, a3]), u16::from_le_bytes([b0, b1]), u16::from_le_bytes([c0, c1]));
+                format!("{first:08x}{second:04x}{third:04x}{:016x}", u64::from_be_bytes(rest))
+            };
+            let written = format!("{text:032x}");
+            let replaced = format!("{data1:08x}{}", &written[8..]);
+            prop_assert_eq!(shown(guid(text)), written);
+            prop_assert_eq!(shown(with_data1(guid(text), data1)), replaced);
+        }
+
         #[test]
         fn lengths_convert_without_loss(len in any::<u32>(), big in any::<usize>()) {
             prop_assert_eq!(u32::try_from(host_len(len)), Ok(len));

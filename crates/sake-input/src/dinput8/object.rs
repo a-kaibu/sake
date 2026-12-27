@@ -155,7 +155,7 @@ mod tests {
     #[test]
     fn equal_formats_share_a_number() {
         let mut state = Dinput8::default();
-        let [one, other] = [4, 8].map(|size| Assignment::new(custom::Kind::Mouse, 2, size).map(Assignment::finish).unwrap());
+        let [one, other] = [4, 8].map(|size| Assignment::new(custom::Kind::Mouse, sake_input_core::dinput::custom::Header { flags: 2, size }).map(Assignment::finish).unwrap());
         assert_eq!([state.intern(one), state.intern(other), state.intern(one)], [0, 1, 0]);
         assert_eq!(state.formats, [one, other]);
     }

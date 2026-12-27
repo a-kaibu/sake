@@ -9,6 +9,7 @@ use super::figure::Outline;
 use super::object::{Body, Group, Object, answering, create, given, hand_over, made, maker, release, stranger};
 use super::path::Path;
 use super::stroke::{Stroke, acceptable};
+use sake_vector::stroke::Transformed;
 use sake::end::{Broken, End};
 use sake::guest::{Va, le_bytes};
 use sake::win::Reply;
@@ -337,6 +338,29 @@ pub(super) fn create_stroke_style(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties
     }
     match words(ctx, dashes, if dashes.get() == 0 { 0 } else { count.0 })? {
         Ok(custom) => produce(ctx, API, this.0, Body::Stroke(Stroke::new(properties, custom)), out),
+        Err(raised) => Ok(raised),
+    }
+}
+
+/// ID2D1Factory1::CreateStrokeStyle。
+///
+/// # 契約
+/// - 拒む: 工場のポインタでないか、NULL の番地なら `End`
+/// - 後: 線の変換の種類を持つ書式を作って S_OK。[`acceptable`] でないか知らない種類なら E_INVALIDARG で、NULL を書く @test(sake::guests d2dfixed::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn create_stroke_style1(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties, dashes, count, out): (ComObject, Va, Va, DataLength, Va)) -> Result<Reply, End> {
+    const API: &str = "ID2D1Factory2::CreateStrokeStyle1";
+    given(API, &[properties, out])?;
+    let [start, end, dash, join, miter, style, offset, transform] = match ctx.read_or_raise::<[u32; 8]>(properties)? {
+        Ok(properties) => properties,
+        Err(raised) => return Ok(raised),
+    };
+    let properties = [start, end, dash, join, miter, style, offset];
+    let Some(transform) = Transformed::of(transform).filter(|_| acceptable(properties, dashes.get() != 0, count.0)) else {
+        return refuse(ctx, API, out, E_INVALIDARG);
+    };
+    match words(ctx, dashes, if dashes.get() == 0 { 0 } else { count.0 })? {
+        Ok(custom) => produce(ctx, API, this.0, Body::Stroke(Stroke { transform, ..Stroke::new(properties, custom) }), out),
         Err(raised) => Ok(raised),
     }
 }

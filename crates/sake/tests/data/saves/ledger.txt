@@ -4049,6 +4049,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 { 1 u32, },
   9 { 1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`, 2 u32, 3 u32, 4 bool, },
   10 { 1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`, 2 array 3 packed u32, },
+  11 { 1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`, 2 u32, 3 u32, },
 >;
 `sake_dxgi::d3d11::command::Deferred` = {
   1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`,
@@ -4372,15 +4373,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 array 160 packed u16,
   2 u32,
 };
-`sake_gdi32::text::raster::Letter` = {
-  1 u16,
-  2 list { 1 i64, 2 i64, },
-};
 `sake_gdi32::text::raster::Raster` = {
   1 packed u8,
   2 array 11 packed i64,
   3 array 9 packed u8,
-  4 list `sake_gdi32::text::raster::Letter`,
+  4 list `sake_gdi32_core::fnt::Letter`,
 };
 `sake_gdi32::text::smooth::ChosenFont` = {
   1 u32,
@@ -4463,6 +4460,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 u32,
   4 bool,
+};
+`sake_gdi32_core::fnt::Letter` = {
+  1 u16,
+  2 list { 1 i64, 2 i64, },
 };
 `sake_gdi32_core::metafile::Device` = {
   1 `sake_geom::Size<i32>`,
@@ -9599,6 +9600,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 { 1 array 4 list u32, },
   3 { 1 array 4 list u32, 2 array 2 list u32, },
+  4 {},
 >;
 `sake_vector::figure::Outline` = {
   1 bool,
@@ -9752,7 +9754,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 u32,
   7 u32,
   8 packed u32,
+  9? `sake_vector::stroke::Transformed`,
 };
+`sake_vector::stroke::Transformed` = <
+  1 {},
+  2 {},
+  3 {},
+>;
 `sake_win16::heap::Local` = {
   1 u32,
   2 u32,

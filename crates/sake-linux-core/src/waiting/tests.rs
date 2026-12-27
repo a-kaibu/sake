@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{information, wanting, Found};
+use super::{information, wanting, Asked, Found};
 use crate::errno::Errno;
 use crate::groups::Wanted;
 
@@ -21,7 +21,7 @@ proptest! {
             3 if !negative => Err(Errno::BadDescriptor),
             _ => Err(Errno::Invalid),
         };
-        let wanted = wanting(kind, id, options);
+        let wanted = wanting(Asked { kind, id, options });
         prop_assert_eq!(wanted.map(|wanted| wanted.child), expected);
         if let Ok(wanted) = wanted {
             prop_assert_eq!(wanted.at_once, options & 1 != 0);

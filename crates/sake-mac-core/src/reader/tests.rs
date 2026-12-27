@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Plan, Reader};
+use super::{Plan, Reader, Seek};
 use crate::stdio::BLOCK;
 
 /// 記述子の代わり: ファイルの中身と位置。
@@ -33,7 +33,7 @@ impl File {
     }
 
     fn seek(&mut self, reader: &mut Reader, target: usize) {
-        match reader.seek(u64::try_from(target).unwrap(), u64::try_from(self.offset).unwrap()) {
+        match reader.seek(Seek { target: u64::try_from(target).unwrap(), offset: u64::try_from(self.offset).unwrap() }) {
             Plan::Within => {}
             Plan::Move(at) => self.offset = usize::try_from(at).unwrap(),
             Plan::Refill { at, skip } => {
@@ -135,6 +135,6 @@ fn a_byte_put_back_is_read_first() {
     assert_eq!(reader.take(9), b"x");
     assert_eq!(reader.take(9), b"bc");
     reader.put_back(b'z');
-    assert_eq!(reader.seek(1, 3), Plan::Within);
+    assert_eq!(reader.seek(Seek { target: 1, offset: 3 }), Plan::Within);
     assert_eq!(reader.take(9), b"bc");
 }

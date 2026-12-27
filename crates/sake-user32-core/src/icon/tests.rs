@@ -2,10 +2,10 @@
 
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 use sake_gdi32_core::surface::Depth;
-use sake_geom::Size;
+use sake_geom::{Point, Size};
 use sake_raster::color::Rgb;
 
-use super::{DibRefusal, Face, GroupRefusal, dib_faces, expanded, group_image, packed_plane, plane_len, plane_row, tinted};
+use super::{DibRefusal, Face, GroupRefusal, dib_faces, expanded, group_image, mono_bit, packed_plane, plane_len, plane_row, tinted};
 
 const W: Rgb = Rgb { red: 0xFF, green: 0xFF, blue: 0xFF };
 const B: Rgb = Rgb { red: 0, green: 0, blue: 0 };
@@ -131,5 +131,20 @@ proptest! {
     fn texels_keep_their_low_three_bytes(texels in proptest::collection::vec(any::<u32>(), 0..8)) {
         let colors: Vec<u32> = tinted(&texels).iter().map(|color| u32::from_le_bytes([color.blue, color.green, color.red, 0])).collect();
         prop_assert_eq!(colors, texels.iter().map(|texel| texel & 0x00FF_FFFF).collect::<Vec<_>>());
+    }
+}
+
+proptest! {
+    #[test]
+    fn mono_bits_read_the_packed_planes(width in 1u32..40, height in 1u32..8, seed in proptest::collection::vec(0u32..2, 320)) {
+        let pixels: Vec<u32> = seed.iter().copied().cycle().take(usize::try_from(width.saturating_mul(height)).unwrap_or(0)).collect();
+        let plane = packed_plane(&pixels, Size { width, height });
+        for (index, pixel) in pixels.iter().enumerate() {
+            let index = u32::try_from(index).unwrap_or(0);
+            let at = Point { x: index.checked_rem(width).unwrap_or(0), y: index.checked_div(width).unwrap_or(0) };
+            prop_assert_eq!(mono_bit(&plane, width, at), Some(*pixel != 0));
+        }
+        prop_assert_eq!(mono_bit(&plane, width, Point { x: width, y: 0 }), None);
+        prop_assert_eq!(mono_bit(&plane, width, Point { x: 0, y: height }), None);
     }
 }

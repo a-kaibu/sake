@@ -12,6 +12,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::thread::frames::Select;
 use sake::win::portable::WordOut;
 use sake::end::End;
 use sake::guest::Va;
@@ -58,7 +59,7 @@ pub const QUERY_ANY: u32 = 0x1400;
 /// # 契約
 /// - 後: `asked` に、`before` の [`NO_ALIGNMENT_FAULT`] を残したもの @kani(process_error_modes)
 const fn combined(before: u32, asked: u32) -> u32 {
-    asked | (before & NO_ALIGNMENT_FAULT)
+    Select { flags: before, keep: NO_ALIGNMENT_FAULT, set: asked }.apply()
 }
 
 /// 呼んだスレッドの設定に `act` を行った答え。

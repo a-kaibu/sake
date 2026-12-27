@@ -43,7 +43,7 @@ impl Stored {
 /// - 拒む: 3 語に足りなければ `None`
 /// - 後: x・y・z の順の語 @test(tests::indirect_groups_are_read_from_marked_aligned_places)
 #[must_use]
-pub fn groups(bytes: &[u8]) -> Option<[u32; 3]> {
+pub const fn groups(bytes: &[u8]) -> Option<[u32; 3]> {
     match bytes.as_chunks::<4>().0 {
         [across, down, deep, ..] => Some([u32::from_le_bytes(*across), u32::from_le_bytes(*down), u32::from_le_bytes(*deep)]),
         _ => None,
