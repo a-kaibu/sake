@@ -9,7 +9,7 @@ pub static IDIRECT3DDEVICE8: Interface = Interface {
     slots: &[
         Slot::Api(api!(D3d8, "IDirect3DDevice8::QueryInterface", pure(resourcing) resource::query_interface::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::AddRef", pure(resourcing) held::add_ref::<Kind>)),
-        Slot::Api(api!(D3d8, "IDirect3DDevice8::Release", release)),
+        Slot::Api(api!(D3d8, "IDirect3DDevice8::Release", step(releasable) release::Release<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::TestCooperativeLevel", pure(odds) misc::test_cooperative_level::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::GetAvailableTextureMem", pure(odds) misc::get_available_texture_mem::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::ResourceManagerDiscardBytes", pure(odds) misc::resource_manager_discard_bytes::<Kind>)),

@@ -6935,6 +6935,12 @@ about = "見えるウィンドウの中の隠れた子の作成・並べ替え�
 golden = true
 
 [[guest]]
+name = "staticset"
+about = "見えている Static の文字を書き換えたときの描き直しを問うゲスト (`guest/staticset.c`、7-Zip の 7zG.exe の展開の窓)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "shownctl"
 about = "見えるウィンドウの中の子のコントロール (ボタン・Static) の作成・出し入れ・破棄のゲスト (`guest/shownctl.c`)。"
 golden = true
@@ -7854,6 +7860,20 @@ golden = true
 name = "frompt"
 about = "WindowFromPoint の当たりの確かめ方のゲスト (`guest/frompt.c`、体験版 35b2)。"
 golden = true
+
+[[guest]]
+name = "rawinfo"
+about = "生の入力の装置の情報 (GetRawInputDeviceInfoA・W) の答えを確かめるゲスト (`guest/rawinfo.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64rawinfo"
+about = "同じゲストの x64 版 (`guest/x64rawinfo.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
 
 [[guest]]
 name = "rawmsg"
@@ -10772,6 +10792,36 @@ about = "x64 のセキュリティ記述子の関数のゲスト (`guest/x64secd
 golden = true
 exit = 42
 machine = "x64"
+
+[[guest]]
+name = "x64tokenlevel"
+about = "x64 のトークンの整合性の水準のゲスト (`guest/x64tokenlevel.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64imperson"
+about = "x64 のなりすましのトークンのゲスト (`guest/x64imperson.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64accesscheck"
+about = "guest/accesscheck.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64token"
+about = "guest/token.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
 
 [[guest]]
 name = "x64guid"
@@ -15182,5 +15232,11 @@ codepage = 1252
 [[guest]]
 name = "gdipna"
 about = "反転や回転の絵に色の行列と透過色を指定して描く"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipnf"
+about = "整数でない位置に色の行列や変換を組み合わせて描く"
 golden = true
 codepage = 1252
