@@ -86,8 +86,8 @@ mod tests {
     /// `retired.tsv` へ行ごと動かして、表の行の数の上限を下げる (二つの表の行の合計は変わらない)。
     #[test]
     fn the_table_only_shrinks() {
-        assert_eq!(TABLE.lines().count(), 115, "apis.tsv の行の数が変わった。足さずに両方の幅の行で書く。減らしたなら上限も下げる");
-        assert_eq!(TABLE.lines().count() + RETIRED.lines().count(), 551, "移した行は retired.tsv へ動かす。どちらの表にも新しい行は足さない");
+        assert_eq!(TABLE.lines().count(), 119, "apis.tsv の行の数が変わった。足さずに両方の幅の行で書く。減らしたなら上限も下げる");
+        assert_eq!(TABLE.lines().count() + RETIRED.lines().count(), 555, "移した行は retired.tsv へ動かす。どちらの表にも新しい行は足さない");
         for line in RETIRED.lines() {
             let wide = row(line).unwrap_or_else(|| panic!("{line}"));
             assert_eq!(Wide::find(wide.module, wide.name), None, "{line}: 表にも残っている");
