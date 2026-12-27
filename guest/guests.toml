@@ -12257,6 +12257,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "showpopmax"
+about = "持ち主のある見えるポップアップを SW_SHOWMAXIMIZED で見せるゲスト (`guest/showpopmax.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "showpopup"
 about = "持ち主のある WS_VISIBLE の縁のあるポップアップと、その中のボタンを作るゲスト (`guest/showpopup.c`)。"
 golden = true
