@@ -19,7 +19,7 @@
 use sake::win::ole32::Ole32;
 use sake::win::ole32::coinit::{Apartment, Entered};
 use sake_num::{Absent, OrAbsent as _};
-use sake::win::args::{Flags, Reserved};
+use sake::win::args::Flags;
 use sake::win::cases::Ole32Case;
 use sake::win::abi::{self, Guest};
 
@@ -38,7 +38,7 @@ use sake::guest::Va;
 /// COM の初期化の関数。
 pub static APIS: [Api; 6] = [
     api!(Ole32, "CoInitialize", portable co_initialize),
-    api!(Ole32, "CoInitializeEx", co_initialize_ex),
+    api!(Ole32, "CoInitializeEx", portable co_initialize_ex),
     api!(Ole32, "CoUninitialize", portable co_uninitialize),
     api!(Ole32, "OleInitialize", portable ole_initialize),
     api!(Ole32, "OleUninitialize", portable ole_uninitialize),
@@ -101,10 +101,10 @@ const fn apartment_of(flags: u32) -> Option<Apartment> {
 /// - 拒む: NULL でない予約の引数と測っていない旗、回数が尽きれば `End`
 /// - 後: [`initialize`] の答え @test(sake::guests winrtinit::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`initialize`] の失敗
-#[flux_rs::sig(fn(&mut Ctx<Ole32>, (Reserved, Flags)) -> Result<Reply, End>)]
-fn co_initialize_ex(ctx: &mut Ctx<'_, '_, Ole32>, (reserved, flags): (Reserved, Flags)) -> Result<Reply, End> {
+#[flux_rs::sig(fn(&mut Ctx<Ole32>, (Va, Flags)) -> Result<Reply, End>)]
+fn co_initialize_ex(ctx: &mut Ctx<'_, '_, Ole32>, (reserved, flags): (Va, Flags)) -> Result<Reply, End> {
     const API: &str = "CoInitializeEx";
-    if reserved.0 != 0 {
+    if reserved.get() != 0 {
         return Err(unsupported(API, Ole32Case::ReservedGivenToEx));
     }
     let wanted = apartment_of(flags.0).ok_or(unsupported(API, Ole32Case::OtherInitFlags))?;

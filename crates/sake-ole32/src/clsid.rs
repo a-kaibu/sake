@@ -24,7 +24,7 @@ use sake_ole32_core::guid::{Clsid, OPEN, braced};
 /// 文字列からクラスを引く関数。
 pub static APIS: [Api; 2] = [
     api!(Ole32, "CLSIDFromProgID", portable clsid_from_prog_id),
-    api!(Ole32, "CLSIDFromString", clsid_from_string),
+    api!(Ole32, "CLSIDFromString", portable clsid_from_string),
 ];
 
 /// CO_E_CLASSSTRING。
