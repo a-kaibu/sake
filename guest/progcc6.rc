@@ -16,4 +16,5 @@ CAPTION "progress"
 FONT 8, "MS Shell Dlg"
 BEGIN
     CONTROL "", 101, "msctls_progress32", 0x50800000, 8, 64, 184, 10
+    DEFPUSHBUTTON "OK", 1, 70, 80, 50, 14
 END

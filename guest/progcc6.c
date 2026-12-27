@@ -21,6 +21,13 @@ IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT HDC WINAPI GetDC(HWND hwnd);
 IMPORT int WINAPI ReleaseDC(HWND hwnd, HDC dc);
 
+IMPORT DWORD WINAPI GetTickCount(void);
+IMPORT void WINAPI Sleep(DWORD ms);
+
+IMPORT HANDLE WINAPI OpenThemeData(HWND hwnd, const unsigned short *classes);
+IMPORT LONG WINAPI CloseThemeData(HANDLE theme);
+IMPORT LONG WINAPI DrawThemeBackground(HANDLE theme, HDC dc, int part, int state, const RECT *rect, const RECT *clip);
+
 #define PBM_SETPOS 0x402u
 #define PBM_GETPOS 0x408u
 
@@ -50,6 +57,52 @@ static void pixels(const char *name, HWND bar) {
     rows(name, buffer, client.right, client.right < 400 ? client.right : 400, client.bottom < 24 ? client.bottom : 24);
 }
 
+/* 版 6 の棒は 500 ms かけて伸びる。伸び終わって光が流れ始める前 (伸び終わりから 1 秒) まで、届くメッセージを配る。 */
+static void settle(void) {
+    DWORD start = GetTickCount();
+    MSG msg;
+    while (GetTickCount() - start < 700) {
+        while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
+            DispatchMessageA(&msg);
+        }
+        Sleep(10);
+    }
+}
+
+/* 棒の光 (部品 8) と明るくする絵 (部品 7) を、高さ 19 と 16 で、黒と白の地に描いた画素。 */
+static void parts(void) {
+    static const unsigned short PROGRESS[] = {'P', 'r', 'o', 'g', 'r', 'e', 's', 's', 0};
+    static const int TALL[] = {19, 16};
+    static const DWORD GROUNDS[] = {0u, 0xFFFFFFu};
+    static const struct {
+        const char *name;
+        int part, width;
+    } PARTS[] = {{"light", 8, 127}, {"pulse", 7, 137}};
+    BITMAPINFOHEADER info = {40, 160, -24, 1, 32, 0, 0, 0, 0, 0, 0};
+    DWORD *bits = NULL;
+    HDC memory = CreateCompatibleDC(NULL);
+    HANDLE theme = OpenThemeData(NULL, PROGRESS);
+    int p, t, g, i;
+    SelectObject(memory, CreateDIBSection(NULL, &info, 0, (LPVOID *)&bits, NULL, 0));
+    for (p = 0; p < 2; p++) {
+        for (t = 0; t < 2; t++) {
+            for (g = 0; g < 2; g++) {
+                RECT rect = {0, 0, PARTS[p].width, TALL[t]};
+                GdiFlush();
+                for (i = 0; i < 160 * 24; i++) {
+                    bits[i] = GROUNDS[g];
+                }
+                line(PARTS[p].name, (DWORD)DrawThemeBackground(theme, memory, PARTS[p].part, 1, &rect, NULL));
+                line("tall", (DWORD)TALL[t]);
+                line("ground", GROUNDS[g]);
+                GdiFlush();
+                rows(PARTS[p].name, bits, 160, PARTS[p].width, TALL[t]);
+            }
+        }
+    }
+    CloseThemeData(theme);
+}
+
 void entry(void) {
     HWND dialog, bar;
     char name[64];
@@ -77,7 +130,9 @@ void entry(void) {
     UpdateWindow(dialog);
     pixels("empty", bar);
     SendMessageA(bar, PBM_SETPOS, 50, 0);
+    settle();
     line("pos", (DWORD)SendMessageA(bar, PBM_GETPOS, 0, 0));
     pixels("half", bar);
+    parts();
     ExitProcess(42);
 }
