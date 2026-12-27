@@ -26,6 +26,7 @@ pub mod palette;
 mod proofs;
 pub mod pulled;
 pub mod rect;
+pub mod scaling;
 pub mod refusal;
 pub mod seek;
 pub mod shrunk;
