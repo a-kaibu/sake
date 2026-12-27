@@ -127,7 +127,17 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
             }
             /* LVN_KEYDOWN は詰めた NMLVKEYDOWN (仮想キーは 2 バイト)。 */
             if (code == 0xFFFFFF65u) {
-                field("vk", *(const unsigned short *)((const Notify *)lparam + 1));
+                const unsigned short *keys = (const unsigned short *)((const Notify *)lparam + 1);
+                field("vk", keys[0]);
+                field("flags", (DWORD)keys[1] | ((DWORD)keys[2] << 16));
+            }
+            /* LVN_ITEMACTIVATE は NMITEMACTIVATE (NMLISTVIEW の後に uKeyFlags)。 */
+            if (code == 0xFFFFFF8Eu) {
+                const DWORD *words = (const DWORD *)((const Notify *)lparam + 1);
+                int at;
+                for (at = 0; at < 9; at++) {
+                    field("word", words[at]);
+                }
             }
             if (code == 0xFFFFFF6Au) {
                 DispInfo *info = (DispInfo *)lparam;
@@ -419,6 +429,21 @@ static void again(const char *name, HWND parent, DWORD style) {
     put("delete.first.mark:\r\n");
     states();
     logging = TRUE;
+    DestroyWindow(list);
+
+    open(parent, style);
+    key("mid.down", 0, 0, 0x28);
+    key("mid.down.more", 0, 0, 0x28);
+    logging = FALSE;
+    insert(1, "at");
+    put("insert.at.mark:\r\n");
+    states();
+    logging = TRUE;
+    hold(1, 0);
+    send("shift.return", 0x0100u, 0x0D);
+    hold(0, 1);
+    send("ctrl.return", 0x0100u, 0x0D);
+    hold(0, 0);
     DestroyWindow(list);
 }
 
