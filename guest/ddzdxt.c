@@ -137,6 +137,26 @@ static void show(void *device, SURFACE *target, const char *name, DWORD blend) {
     target->vtbl->unlock(target, NULL);
 }
 
+static HRESULT WINAPI listed(DDPIXELFORMAT *format, void *context) {
+    (void)context;
+    put("  listed flags=");
+    put_hex(format->flags);
+    put(" four=");
+    put_hex(format->four_cc);
+    put(" bits=");
+    put_hex(format->bit_count);
+    put(" masks=");
+    put_hex(format->red_mask);
+    put(" ");
+    put_hex(format->green_mask);
+    put(" ");
+    put_hex(format->blue_mask);
+    put(" ");
+    put_hex(format->alpha_mask);
+    put("\r\n");
+    return 1;
+}
+
 void entry(void) {
     DD *dd = NULL;
     void *d3d = NULL;
@@ -156,6 +176,7 @@ void entry(void) {
     if (device == NULL) {
         ExitProcess(45);
     }
+    line("formats", (DWORD)((HRESULT(WINAPI *)(void *, void *, void *))SLOT(device, 4))(device, (void *)listed, NULL));
     ((TWO)SLOT(device, 20))(device, 22, 1); /* CULLMODE = NONE */
     ((THREE)SLOT(device, 37))(device, 0, 1, 2);  /* COLOROP = SELECTARG1 */
     ((THREE)SLOT(device, 37))(device, 0, 2, 2);  /* COLORARG1 = TEXTURE */
