@@ -84,7 +84,7 @@ const fn listed_spec(algorithm: Algorithm, spec: u32) -> u32 {
     match algorithm {
         Algorithm::Rsa if spec == AT_SIGNATURE => AT_SIGNATURE,
         Algorithm::Rsa => 1,
-        Algorithm::Ecdsa { .. } => 0,
+        Algorithm::Ecdsa { .. } | Algorithm::Ecdh { .. } => 0,
     }
 }
 
@@ -92,8 +92,8 @@ const fn listed_spec(algorithm: Algorithm, spec: u32) -> u32 {
 const fn opens(algorithm: Algorithm, spec: u32, asked: u32) -> bool {
     match algorithm {
         Algorithm::Rsa => asked == 0 || asked == listed_spec(algorithm, spec),
-        Algorithm::Ecdsa { .. } if spec == AT_SIGNATURE => asked == AT_SIGNATURE,
-        Algorithm::Ecdsa { .. } => asked == 0,
+        Algorithm::Ecdsa { .. } | Algorithm::Ecdh { .. } if spec == AT_SIGNATURE => asked == AT_SIGNATURE,
+        Algorithm::Ecdsa { .. } | Algorithm::Ecdh { .. } => asked == 0,
     }
 }
 
@@ -104,6 +104,9 @@ pub(super) const fn algorithm_name(algorithm: Algorithm) -> &'static str {
         Algorithm::Ecdsa { curve: Curve::P256 } => "ECDSA_P256",
         Algorithm::Ecdsa { curve: Curve::P384 } => "ECDSA_P384",
         Algorithm::Ecdsa { curve: Curve::P521 } => "ECDSA_P521",
+        Algorithm::Ecdh { curve: Curve::P256 } => "ECDH_P256",
+        Algorithm::Ecdh { curve: Curve::P384 } => "ECDH_P384",
+        Algorithm::Ecdh { curve: Curve::P521 } => "ECDH_P521",
     }
 }
 

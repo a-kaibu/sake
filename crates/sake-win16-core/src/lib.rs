@@ -16,6 +16,7 @@
 extern crate flux_core;
 
 pub mod blocks;
+pub mod cases;
 pub mod local;
 pub mod menu;
 pub mod program;
