@@ -222,6 +222,12 @@ static DWORD called_device(void *self, DWORD slot, const char *name, const char 
     (void)self;
     traced("", 0, name, kinds, a);
     switch (slot) {
+#ifdef D3DXFONT
+    case 0: /* QueryInterface(iid, out): 持たない。 */
+        words("iid", (const DWORD *)a[0], 4);
+        *(void **)a[1] = NULL;
+        return 0x80004002u;
+#endif
     case 1:
         return 2;
     case 2:
