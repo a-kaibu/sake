@@ -1,5 +1,14 @@
 //! DirectDraw の呼び出しの大きさと参照の数: クリップの矩形の列、光の記述、参照の貸し借り。
 
+/// Flip の後の並び: 各位置は `steps` 先の位置の値を受け取る。
+///
+/// # 契約
+/// - 後: 長さは同じで、位置 i の値は元の i + `steps` (長さで折り返す) @test(sake_ddraw_core::sizes::tests::a_flip_turns_the_ring)
+#[must_use]
+pub fn turned<T: Copy>(ring: &[T], steps: usize) -> Vec<T> {
+    ring.iter().copied().cycle().skip(steps).take(ring.len()).collect()
+}
+
 #[cfg(test)]
 mod tests;
 

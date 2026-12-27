@@ -2,7 +2,7 @@
 //! 転送 (Blt・BltFast、塗りつぶし、主面への転送)、色表の色、クリッパのウィンドウ。
 
 use sake_ddraw_core::palette;
-use sake_ddraw_core::sizes;
+use sake_ddraw_core::sizes::{self, turned};
 use sake_num::{Absent, OrAbsent as _};
 use sake_raster::geom::{Point, Size};
 use sake::win::args::{ComObject, Coord, DataLength, Flags, Hdc, Index, Number, Param};
@@ -178,8 +178,7 @@ fn hold(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, rect): (u32, u32
     }
     let x = u32::try_from(held.left).map_err(|_| state("矩形の左"))?;
     let y = u32::try_from(held.top).map_err(|_| state("矩形の上"))?;
-    let first = current.plane.corner(Point { x, y }).ok_or(state("矩形の位置"))?;
-    let pointer = pixels.checked_add(first).ok_or(state("画素の番地"))?;
+    let pointer = current.plane.corner_from(pixels, Point { x, y }).ok_or(state("矩形の番地"))?;
     surface_mut(ctx.dll_mut(), api, this)?.locks.push(Held { area: held, readonly });
     Ok(Ok(pointer))
 }
@@ -678,8 +677,8 @@ pub(super) fn flip(ctx: &mut Ctx<'_, '_, Ddraw>, (this, target, flags): (ComObje
     for addr in &ring {
         backings.push(surface(ctx.dll(), API, *addr)?.backing);
     }
-    backings.rotate_left(steps);
-    for (addr, backing) in ring.iter().zip(backings) {
+    let turned = turned(&backings, steps);
+    for (addr, backing) in ring.iter().zip(turned) {
         if let Some(object) = ctx.dll_mut().objects.get_mut(addr)
             && let Kind::Surface(surface) = &mut object.kind
         {

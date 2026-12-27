@@ -222,6 +222,15 @@ const fn raster_operation(operation: u32, format: Format) -> Result<Option<Paint
     }
 }
 
+/// 表示装置がビデオメモリの X8R8G8B8 に書く値: 使わない 8 ビットは 0。
+///
+/// # 契約
+/// - 後: 下の 24 ビット @test(sake_ddraw_core::blt::tests::the_unused_byte_is_cleared)
+#[must_use]
+pub const fn without_unused_byte(raw: u32) -> u32 {
+    raw & 0x00ff_ffff
+}
+
 #[cfg(test)]
 mod tests;
 
