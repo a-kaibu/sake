@@ -41,7 +41,7 @@ fn uncommented(source: &[u8]) -> Vec<u8> {
 /// 指令の行の、指令の名前と残り。指令の行でなければ `None`。
 fn directive(line: &[u8]) -> Option<(&[u8], &[u8])> {
     let rest = line.trim_ascii().strip_prefix(b"#")?.trim_ascii_start();
-    let end = rest.iter().position(|byte| !byte.is_ascii_alphanumeric() && *byte != b'_').unwrap_or(rest.len());
+    let end = rest.iter().take_while(|byte| byte.is_ascii_alphanumeric() || **byte == b'_').count();
     let (name, rest) = rest.split_at_checked(end)?;
     Some((name, rest.trim_ascii()))
 }
@@ -63,7 +63,8 @@ impl Reading {
         let begun = self.begun;
         self.begun |= !line.trim_ascii().is_empty();
         // 拡張の名前のマクロが決まっているかは、実装の持つ拡張で決まる。
-        if line.windows(3).any(|three| three == b"GL_") && !matches!(found, Some((b"extension", _))) {
+        let extension = found.is_some_and(|(name, _)| name == b"extension");
+        if !extension && line.windows(3).any(|three| three == b"GL_") {
             return Err(Refused::Name);
         }
         let Some((name, rest)) = found else { return Ok(true) };
