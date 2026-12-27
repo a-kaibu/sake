@@ -137,7 +137,7 @@ proptest! {
         let mut canvas = Fake::default();
         let surfaces = canvas.surfaces_mut();
         surfaces.open(Hwnd(1), None, Rect { left: 0, top: 0, right: 300, bottom: 200 }, Reach::Shown);
-        surfaces.open(Hwnd(2), Some(Hwnd(1)), Rect { left: x, top: y, right: x + 50, bottom: y + 20 }, Reach::Shown);
+        surfaces.open(Hwnd(2), Some(Hwnd(1)), Rect { left: x, top: y, right: x.wrapping_add(50), bottom: y.wrapping_add(20) }, Reach::Shown);
         surfaces.lend_to(Hwnd(2), Some(Hwnd(1)));
         let mut state = DcState::new(Made { surface: Surface::Window(Hwnd(2)), brush: Hgdi(1), palette: Hgdi(2), pen: ChosenPen::new(Hgdi(3)), attributes: Attributes::new(STANDARD), font: ChosenFont::new(Hgdi(5)), system: None });
         state.narrowing = Narrowing::Follows;

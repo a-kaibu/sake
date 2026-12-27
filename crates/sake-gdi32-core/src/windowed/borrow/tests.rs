@@ -19,7 +19,7 @@ const CHILD: Hwnd = Hwnd(2);
 fn family(x: i32, y: i32) -> WindowSurfaces {
     let mut surfaces = WindowSurfaces::new(Screen::default());
     surfaces.open(PARENT, None, Rect { left: 100, top: 100, right: 400, bottom: 300 }, Reach::Shown);
-    let client = Rect { left: 100 + x, top: 100 + y, right: 150 + x, bottom: 120 + y };
+    let client = Rect { left: x.wrapping_add(100), top: y.wrapping_add(100), right: x.wrapping_add(150), bottom: y.wrapping_add(120) };
     surfaces.open(CHILD, Some(PARENT), client, Reach::Shown);
     surfaces
 }
@@ -35,7 +35,7 @@ proptest! {
         prop_assert_eq!(surfaces.borrowing(CHILD), Some(borrowing));
         let reach = surfaces.reach_of(CHILD);
         let (x, y) = (i64::from(x), i64::from(y));
-        prop_assert_eq!(reach, Area { left: -x, top: -y, right: 300 - x, bottom: 200 - y });
+        prop_assert_eq!(reach, Area { left: x.wrapping_neg(), top: y.wrapping_neg(), right: 300_i64.wrapping_sub(x), bottom: 200_i64.wrapping_sub(y) });
         let moved = WindowSurfaces::moved_to_lender(borrowing, &Region::rect(reach));
         prop_assert_eq!(moved.bounds(), Some(surfaces.area(Pane::Client(PARENT))));
         surfaces.show(CHILD, Reach::Hidden);
@@ -47,7 +47,7 @@ proptest! {
         let origin = BrushOrigin::INITIAL.placed([x, y]);
         let moved = origin.displaced([across, down]);
         prop_assert_eq!(moved.told(), origin.told());
-        prop_assert_eq!(moved.used(), [x + across, y + down]);
+        prop_assert_eq!(moved.used(), [x.wrapping_add(across), y.wrapping_add(down)]);
     }
 }
 
@@ -60,7 +60,7 @@ proptest! {
         let lent = state.lent(PARENT, by);
         prop_assert_eq!(lent.surface(), Surface::Window(PARENT));
         prop_assert_eq!(lent.place().map().shift(), Some(sake_raster::geom::Point { x: i64::from(across), y: i64::from(down) }));
-        prop_assert_eq!(lent.place().start(), crate::placement::Start::Device((x + i64::from(across) * 16, y + i64::from(down) * 16)));
+        prop_assert_eq!(lent.place().start(), crate::placement::Start::Device((x.wrapping_add(i64::from(across).wrapping_mul(16)), y.wrapping_add(i64::from(down).wrapping_mul(16)))));
         prop_assert_eq!(lent.attributes.brush_origin().used(), [across, down]);
     }
 }

@@ -90,6 +90,6 @@ proptest! {
         placement.reach([logical.0, logical.1]);
         prop_assert_eq!(placement.displaced(by).logical(), [logical.0, logical.1]);
         placement.land((x, y));
-        prop_assert_eq!(placement.displaced(by).start(), Start::Device((x + i64::from(across) * 16, y + i64::from(down) * 16)));
+        prop_assert_eq!(placement.displaced(by).start(), Start::Device((x.wrapping_add(i64::from(across).wrapping_mul(16)), y.wrapping_add(i64::from(down).wrapping_mul(16)))));
     }
 }
