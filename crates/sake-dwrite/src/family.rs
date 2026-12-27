@@ -8,6 +8,7 @@ use super::fonts::{Look, texts};
 use super::held::{family_at, kind_at, referenced};
 use super::matching::{Shape, first_match, ranked};
 use super::object::{Home, Kind};
+use super::fonts::FamilyRow;
 use super::text::measured;
 use super::Dwrite;
 use sake::end::End;
@@ -85,6 +86,17 @@ pub(super) fn get_family_names(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComO
     made(ctx, out, Kind::Strings(texts(row.names)))
 }
 
+/// 合う書体を選ぶ方法の、家族の表の行と持ち主と頼まれた形。出力先を NULL にする。
+///
+/// # 契約
+/// - 拒む: 家族でないポインタなら `End`
+/// - 後: 出力先が NULL。書けなければ access violation の答え @test(sake::guests dwmatch::the_default_host_matches_windows)
+fn matching(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, weight, stretch, style, out): (ComObject, EnumNumber, EnumNumber, EnumNumber, WordOut)) -> Result<Result<(&'static FamilyRow, Home, Shape), Reply>, End> {
+    let (row, home) = family_at(ctx, api, this.0)?;
+    let wanted = Shape { weight: weight.0.cast_signed(), stretch: stretch.0.cast_signed(), style: style.0.cast_signed() };
+    Ok(ctx.write_or_raise(out.at(), &out.encoded(0))?.map(|()| (row, home, wanted)))
+}
+
 /// IDWriteFontFamily::GetFirstMatchingFont。
 ///
 /// # 契約
@@ -93,11 +105,11 @@ pub(super) fn get_family_names(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComO
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber, EnumNumber, EnumNumber, WordOut)) -> Result<Reply, End>)]
 pub(super) fn get_first_matching_font(ctx: &mut Ctx<'_, '_, Dwrite>, (this, weight, stretch, style, out): (ComObject, EnumNumber, EnumNumber, EnumNumber, WordOut)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontFamily::GetFirstMatchingFont";
-    let (row, home) = family_at(ctx, API, this.0)?;
-    if let Err(reply) = ctx.write_or_raise(out.at(), &out.encoded(0))? {
-        return Ok(reply);
-    }
-    let look = first_match(row, Shape { weight: weight.0.cast_signed(), stretch: stretch.0.cast_signed(), style: style.0.cast_signed() }).ok_or(unsupported(API, DwriteCase::EmptyFamily))?;
+    let (row, home, wanted) = match matching(ctx, API, (this, weight, stretch, style, out))? {
+        Ok(found) => found,
+        Err(reply) => return Ok(reply),
+    };
+    let look = first_match(row, wanted).ok_or(unsupported(API, DwriteCase::EmptyFamily))?;
     font_made(ctx, API, out, (home, look))
 }
 
@@ -109,11 +121,11 @@ pub(super) fn get_first_matching_font(ctx: &mut Ctx<'_, '_, Dwrite>, (this, weig
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber, EnumNumber, EnumNumber, WordOut)) -> Result<Reply, End>)]
 pub(super) fn get_matching_fonts(ctx: &mut Ctx<'_, '_, Dwrite>, (this, weight, stretch, style, out): (ComObject, EnumNumber, EnumNumber, EnumNumber, WordOut)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontFamily::GetMatchingFonts";
-    let (row, home) = family_at(ctx, API, this.0)?;
-    if let Err(reply) = ctx.write_or_raise(out.at(), &out.encoded(0))? {
-        return Ok(reply);
-    }
+    let (row, home, wanted) = match matching(ctx, API, (this, weight, stretch, style, out))? {
+        Ok(found) => found,
+        Err(reply) => return Ok(reply),
+    };
     referenced(ctx, API, home.collection)?;
     referenced(ctx, API, home.family)?;
-    made(ctx, out, Kind::List { home, fonts: ranked(row.real, Shape { weight: weight.0.cast_signed(), stretch: stretch.0.cast_signed(), style: style.0.cast_signed() }) })
+    made(ctx, out, Kind::List { home, fonts: ranked(row.real, wanted) })
 }
