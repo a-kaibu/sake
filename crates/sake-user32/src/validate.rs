@@ -140,7 +140,7 @@ fn apply(window: &mut Window, areas: &[Area], shift: (i64, i64), room: Area, cha
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<Hwnd, Reply>, End>)]
 fn target(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<Result<Hwnd, Reply>, End> {
     if ctx.dll().window(hwnd).is_none() {
-        return Ok(Err(super::imewnd::missing(ctx, hwnd, FALSE)?));
+        return Ok(Err(super::imewnd::missing(ctx, hwnd, crate::imewnd::Answer(FALSE))?));
     }
     own(ctx, api, hwnd)?;
     Ok(Ok(Hwnd(hwnd)))
