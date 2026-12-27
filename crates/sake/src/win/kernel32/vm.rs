@@ -19,6 +19,7 @@ use sake_kernel32_core::memory::space::calls::Asked;
 use sake_kernel32_core::memory::space::take::{Reserving, Taken};
 use sake_kernel32_core::memory::space::{Mapped, Mapper, Vm};
 use sake_winapi::step::Halt;
+use sake_winapi::guest::Memory;
 use sake_geom::Span;
 use sake_kernel32_core::memory::pages::Pages;
 
@@ -131,7 +132,7 @@ fn halted(end: End) -> Halt {
 }
 
 /// ゲストのメモリに触れない処理の失敗を、`api` の実行の終わりにする。
-const fn ended(api: &'static str, halt: Halt) -> End {
+pub(in crate::win) const fn ended(api: &'static str, halt: Halt) -> End {
     match halt {
         Halt::Fault(_) => End::Broken(Broken::State("ゲストのメモリに触れない処理がメモリの障害を返した")),
         Halt::Refused(case) => End::Unsupported(Unsupported::Api { api, case }),
@@ -146,6 +147,26 @@ fn narrow(addr: kome::GuestAddr) -> Result<u32, Halt> {
 
 fn range_of(region: Region) -> Result<GuestRange, Halt> {
     Va::new(region.base).range(u64::from(region.len)).ok_or(Halt::Broken(Broken::State("長さ 0 の範囲")))
+}
+
+impl<'a, 'e> Maps<'a, 'e> {
+    pub(in crate::win) const fn new(env: &'a mut Env<'e>, process: ProcessId, usage: &'a mut Usage) -> Self {
+        Self { env, process, usage }
+    }
+}
+
+impl Memory for Maps<'_, '_> {
+    fn load(&mut self, process: ProcessId, at: Va, into: &mut [u8]) -> Result<(), Halt> {
+        Memory::load(self.env, process, at, into)
+    }
+
+    fn store(&mut self, process: ProcessId, at: Va, bytes: &[u8]) -> Result<(), Halt> {
+        Memory::store(self.env, process, at, bytes)
+    }
+
+    fn writable(&mut self, process: ProcessId, at: Va, len: usize) -> Result<(), Halt> {
+        Memory::writable(self.env, process, at, len)
+    }
 }
 
 impl Mapper for Maps<'_, '_> {
@@ -231,10 +252,6 @@ impl Windows {
 
     pub(in crate::win) fn reserve_committing(&mut self, env: &mut Env<'_>, len: u32, commit: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
         self.taken(env, |vm| vm.reserve_committing(Reserving { len, commit }, origin))
-    }
-
-    pub(in crate::win) fn commit_reserved(&mut self, env: &mut Env<'_>, first: u32, len: u32) -> Result<Result<(), Resource>, End> {
-        self.with_vm(env, API_ALLOC, |vm| vm.commit_reserved(Region { base: first, len }))
     }
 
     /// 先頭が `base` の確保を外す。
