@@ -124,7 +124,7 @@ executable = true
 
 [component.sake-cli]
 about = "sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する。計測 (prof) も同じ実行ファイルが持ち、大域のアロケータは確保を数える"
-dependencies = ["kome", "sake-scene", "flux-rs", "getrandom", "sake", "sake-files", "sake-guestmem", "sake-host-native", "sake-linux", "sake-mac", "sake-net-core", "sake-prof", "sake-windows", "sake-x11", "sake-geom", "socket2", "sake-guestbuild"]
+dependencies = ["kome", "sake-scene", "flux-rs", "getrandom", "sake", "sake-files", "sake-guestmem", "sake-host-native", "sake-linux", "sake-mac", "sake-net-core", "sake-prof", "sake-windows", "sake-x11", "sake-geom", "socket2", "dns-lookup", "sake-guestbuild"]
 optional = ["proptest"]
 unsafe = false
 host_io = ["build.rs", "src/linux.rs", "src/agent.rs", "src/agent/linux.rs", "src/agent/mac.rs", "src/input.rs", "src/mac.rs", "src/main.rs", "src/mount.rs", "src/net.rs", "src/net/names.rs", "src/net/resolver.rs", "src/net/resolver/tests.rs", "src/net/talk.rs", "src/net/tests.rs", "src/net/windows.rs", "src/net/windows/tests.rs", "src/pipe.rs", "src/pipe/gui.rs", "src/pipe/stage.rs", "tests/prof.rs"]
@@ -147,7 +147,7 @@ process_globals = []
 
 [component.sake-comctl32]
 about = "葉の DLL の comctl32 (画像の並び・プロパティシート・平らなスクロールバー)"
-dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-comctl32-core", "sake-num", "sake-raster", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
+dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-comctl32-core", "sake-num", "sake-raster", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered", "sake-win64"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -464,7 +464,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 18
-calculations = 657
+calculations = 626
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"

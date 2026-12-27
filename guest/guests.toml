@@ -2862,6 +2862,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "globalclass"
+about = "CS_GLOBALCLASS のクラスを別のモジュールから引き、作り、登録を消すゲスト (`guest/globalclass.c`)。"
+golden = true
+
+[[guest]]
 name = "classexa"
 about = "WNDCLASSEXA のクラスの登録 (RegisterClassExA の cbSize と hIconSm)を確かめるゲスト (`guest/classexa.c`)。"
 golden = true
@@ -4848,6 +4853,18 @@ name = "toolpopup"
 about = "WS_EX_TOOLWINDOW の隠れたポップアップと、大きさ 0 の題名の欄のあるウィンドウを有効にせずに見せる SetWindowPos のゲスト (`guest/toolpopup.c`、体験版 b502 の Delphi の Forms)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "subclass"
+about = "comctl32 の SetWindowSubclass と DefSubclassProc などのゲスト (`guest/subclass.c`、Notepad++)。"
+golden = true
+
+[[guest]]
+name = "x64subclass"
+about = "x64 の SetWindowSubclass と DefSubclassProc などのゲスト (`guest/x64subclass.c`、Notepad++)。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "flatsb"
@@ -11854,6 +11871,11 @@ golden = true
 [[guest]]
 name = "gltexdraw"
 about = "テクスチャを貼った形と画像を、霧・光・座標の作り方と組んで確かめるゲスト (`guest/gltexdraw.c`)。"
+golden = true
+
+[[guest]]
+name = "gltexdrop"
+about = "アルファの無い色で置き換えながら混ぜるかアルファを検査する形を確かめるゲスト (`guest/gltexdrop.c`)。"
 golden = true
 
 [[guest]]

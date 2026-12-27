@@ -28,8 +28,6 @@ const CONTINUE_EXECUTION: u32 = 0xFFFF_FFFF;
 ///
 /// # 契約
 /// - 後: 番号と番地の下の 32 ビット。アクセス違反の二つの引数は触れ方とアドレス @test(a_record_names_its_exception)
-///
-/// 篩型で絞らない: どの記録も
 pub(super) const fn named(record: &Record) -> Exception {
     let [access, addr, ..] = record.information;
     let touch = match access {
@@ -51,7 +49,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドを続けられないか、プロセスを終えられなければ `End`
     /// - 後: 止まった状態の CONTEXT と記録で [`Windows::present_wide`] @test(sake::guests x64seh::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env — スタックへ書いた後で止まる
     pub(in crate::win) fn dispatch_wide(&mut self, env: &mut Env<'_>, thread: ThreadId, exception: Exception) -> Result<(), End> {
         self.present_wide(env, thread, wide_record(exception), exception)
@@ -62,7 +59,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドを続けられないか、プロセスを終えられなければ `End`
     /// - 後: ベクタ化されたハンドラがあれば先頭を呼び、無ければ言語のハンドラの配送へ移る。置けなければ (スタックが尽きた) プロセスを例外の番号で終える @test(sake::guests x64vectored::the_default_host_matches_windows) @test(sake::guests x64seh::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env — スタックへ書いた後で止まる
     pub(super) fn present_wide(&mut self, env: &mut Env<'_>, thread: ThreadId, record: [u8; 152], exception: Exception) -> Result<(), End> {
         let cpu = self.task_wide(thread)?.cpu;
@@ -87,7 +83,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: プロセスを終えられなければ `End`
     /// - 後: 例外を覚え、プロセスをその番号で終える @test(sake::win64 an_exception_in_x64_code_ends_the_process)
-    /// - 変える: env, self.core
     /// - 失敗: 変えうる self.core — 例外を覚えた後でプロセスを終えられずに止まる
     pub(super) fn end_wide(&mut self, env: &mut Env<'_>, exception: Exception) -> Result<(), End> {
         self.core.exception = Some(exception);
@@ -100,7 +95,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 置いた kernelbase.dll に入口が無いか、スレッドを続けられなければ `End`
     /// - 後: CONTEXT の RIP と RSP の機械の枠を積み、記録と CONTEXT を引数に入口へ移る。読めないか積めなければプロセスを例外の番号で終える @test(sake::guests x64seh::the_default_host_matches_windows) @test(sake::win64 an_exception_in_x64_code_ends_the_process)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env — スタックへ書いた後で止まる
     fn enter_dispatcher(&mut self, env: &mut Env<'_>, thread: ThreadId, (pointers, exception): (u64, Exception)) -> Result<(), End> {
         let (base, exports) = self.win64.userland.as_ref().ok_or(state("x64 の kernelbase.dll が無い"))?;
@@ -130,7 +124,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: スタックへ書けなければ `Unsupported::WideException`、スレッドを続けられなければ `End`
     /// - 後: ハンドラが戻る所を [`Level::Vectored`] に覚えて呼ぶ @test(sake::guests x64vectored::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env — スタックへ書いた後で止まる
     fn call_wide_handler(&mut self, env: &mut Env<'_>, thread: ThreadId, (number, handler): (u32, u32), (pointers, exception): (u64, Exception)) -> Result<(), End> {
         self.task_wide(thread)?.cpu.set_reg(Reg::Rsp, pointers);
@@ -149,7 +142,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: CONTEXT を読めなければ `Unsupported::WideException`
     /// - 後: ハンドラの中でなければ偽で、何も変えない。中なら真で、EXCEPTION_CONTINUE_EXECUTION なら CONTEXT で続け、他は次のハンドラを呼び、最後なら言語のハンドラの配送へ移る @test(sake::guests x64vectored::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 段を降りた後で止まる
     pub(super) fn handler_returned(&mut self, env: &mut Env<'_>, thread: ThreadId, cpu: &Cpu) -> Result<bool, End> {
         let task = self.task_wide(thread)?;

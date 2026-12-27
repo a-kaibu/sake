@@ -34,7 +34,6 @@ pub static APIS: [Api; 2] = [
 /// # 契約
 /// - 拒む: ハンドルの指すものが無い `state` の失敗と、記憶域の失敗は `End`
 /// - 後: ファイルとディレクトリは道筋、パイプと標準の出力は ERROR_BAD_PATHNAME、NUL は `Unsupported`、他と無効なハンドルは ERROR_INVALID_HANDLE @test(sake::guests finalpath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域の失敗
 fn stored_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle) -> Result<Result<HostPath, WinError>, End> {
     let folded = match ctx.core().handles.get(handle) {
@@ -61,10 +60,6 @@ fn stored_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handl
 /// # 契約
 /// - 拒む: GUID と NT の形の名前、NULL の入れ物と 0 でない大きさは `Unsupported`
 /// - 後: 収まれば名前を書いて長さ。収まらなければ何も書かず、W は終わりの 0 を含めた長さと ERROR_NOT_ENOUGH_MEMORY、A は名前の長さ。ハンドルと旗の誤りはそのエラーで 0 @test(sake::guests finalpath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, Handle, Out, u32) -> Result<Reply, End>)]
 fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, handle: Handle, out: Out, flags: u32) -> Result<Reply, End> {
     let volume = match volume_of(flags) {
@@ -118,10 +113,6 @@ fn length_of(length: usize) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: [`answer`] の拒むもの
 /// - 後: A の名前の [`answer`] の答え @test(sake::guests finalpath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Flags)) -> Result<Reply, End>)]
 fn get_final_path_name_by_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, size, flags): (Handle, Va, DataLength, Flags)) -> Result<Reply, End> {
     answer(ctx, "GetFinalPathNameByHandleA", Chars::Ansi, handle, Out { buffer: buffer.get(), size: size.0 }, flags.0)
@@ -132,10 +123,6 @@ fn get_final_path_name_by_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buf
 /// # 契約
 /// - 拒む: [`answer`] の拒むもの
 /// - 後: W の名前の [`answer`] の答え @test(sake::guests finalpath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Flags)) -> Result<Reply, End>)]
 fn get_final_path_name_by_handle_w(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, size, flags): (Handle, Va, DataLength, Flags)) -> Result<Reply, End> {
     answer(ctx, "GetFinalPathNameByHandleW", Chars::Wide, handle, Out { buffer: buffer.get(), size: size.0 }, flags.0)

@@ -36,8 +36,6 @@ impl crate::win::Core {
     /// # 契約
     /// - 拒む: 実行ファイルとゲストの DLL のどちらの基底でもなければ `NotModule`
     /// - 後: そのモジュールの資源のディレクトリ (無ければ `None`) @test(sake::guests image::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub fn resources_of(&self, hinst: u32) -> Result<Option<&crate::pe::Resources>, NotModule> {
         if hinst == self.image_base {
             return Ok(self.image_resources.0.as_ref());

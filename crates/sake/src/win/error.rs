@@ -52,8 +52,6 @@ impl WinError {
     ///
     /// # 契約
     /// - 後: 番号が `CODE`。ERROR_NOACCESS・ERROR_INVALID_USER_BUFFER・STATUS_GUARD_PAGE_VIOLATION はコンパイルできない @test(codes_keep_their_number)
-    ///
-    /// 篩型で絞らない: 許さない番号はコンパイル時の assert が拒む
     #[must_use]
     pub const fn code<const CODE: u32>() -> WinError {
         const { assert!(CODE != WinError::NOACCESS.0 && CODE != WinError::INVALID_USER_BUFFER.0 && CODE != WinError::GUARD_PAGE_VIOLATION.0) };
@@ -70,8 +68,6 @@ impl WinError {
     ///
     /// # 契約
     /// - 後: 作ったときの番号 @test(codes_keep_their_number)
-    ///
-    /// 篩型で絞らない: どの番号もありうる
     #[must_use]
     pub const fn number(self) -> u32 {
         self.0
@@ -442,6 +438,8 @@ impl WinError {
     pub const WSA_SHUTDOWN: WinError = WinError(10058);
     /// WSANO_RECOVERY (guest/winaddr.golden の、長さや番地のある引き方)。
     pub const WSA_NO_RECOVERY: WinError = WinError(11003);
+    /// WSANO_DATA。
+    pub const WSA_NO_DATA: WinError = WinError(11004);
     /// WSATYPE_NOT_FOUND (guest/winaddr.golden の、無い口の名前)。
     pub const WSA_TYPE_NOT_FOUND: WinError = WinError(10109);
     /// WSAETIMEDOUT (10060。実機で返事の無い外の番地への connect、docs/measured/ws2_32.md)。

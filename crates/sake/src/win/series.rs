@@ -148,7 +148,6 @@ pub struct Methods {
 /// # 契約
 /// - 拒む: スレッドが無ければ `End`
 /// - 後: 仮想関数の表は呼ぶ直前に読み、読めなければ access violation @test(sake::guests dwlayheld::the_default_host_matches_windows) @test(sake::guests d3d11tags::the_default_host_matches_windows) @test(sake::guests dwoutline::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
 #[flux_rs::spec(fn(&mut Ctx<D>, Vec<Method>, u32) -> Result<Reply, End>)]
 pub fn methods<D: DllState>(ctx: &mut Ctx<'_, '_, D>, mut methods: Vec<Method>, value: u32) -> Result<Reply, End> {

@@ -63,8 +63,6 @@ impl Settings {
     ///
     /// # 契約
     /// - 後: [`Habits::START`] の、優先度の上げ方だけをプロセスのものにした設定 @kani(thread_settings)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、設定を写すだけ
     pub(in crate::win) const fn habits(self) -> Habits {
         Habits { boost_disabled: self.boost_disabled, ..Habits::START }
     }
@@ -85,9 +83,6 @@ impl Habits {
     /// # 契約
     /// - 拒む: [`EXECUTION_STATES`] の外のビットを含むか、[`CONTINUOUS`] の無い [`AWAY_MODE`] なら `None` (何も変えない)
     /// - 後: 前の要求を返す。`asked` が [`CONTINUOUS`] を含めばそれを覚え、含まなければ変えない @kani(execution_states)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<u32>)]
     pub const fn request(&mut self, asked: u32) -> Option<u32> {
         if asked & !EXECUTION_STATES != 0 || asked & (AWAY_MODE | CONTINUOUS) == AWAY_MODE {
@@ -105,9 +100,6 @@ impl Habits {
     /// # 契約
     /// - 拒む: ページに切り上げた大きさが、スタックの大きさから [`GUARANTEE_MARGIN`] を引いた大きさ以上なら偽 (何も変えない)
     /// - 後: 保証は、前の保証とページに切り上げた `asked` の大きい方。真 @kani(stack_guarantees)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
     #[flux_rs::spec(fn(&mut Self, u32, core::ops::Range<u32>) -> bool)]
     pub const fn guarantee(&mut self, asked: u32, stack: core::ops::Range<u32>) -> bool {
         let room = stack.end.wrapping_sub(stack.start);

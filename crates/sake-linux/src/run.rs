@@ -28,6 +28,8 @@ use crate::elf::{ElfError, Malformed, Program};
 use crate::program::{self, Unreadable};
 use crate::groups::{self, Member, Recipient};
 use sake_linux_core::jobcontrol;
+use sake_linux_core::robust;
+use sake_linux_core::futex::Wake;
 use sake_linux_core::net;
 use sake_linux_core::system::{self, Counted, Load, System, Usage, Words};
 use sake_process::space::PAGE_BYTES;
@@ -1160,6 +1162,16 @@ impl<M: Machine> Processes<M> {
     fn release(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>) -> Result<(), End> {
         let resident = memories.spaces.of(task.placed.process).resident()?;
         task.process.account.own.peak = task.process.account.own.peak.max(resident);
+        // (持ったままの robust futex は、メモリを手放す前に、持ち主が終わったと印す)
+        let head = task.own.unguard();
+        if head != 0 {
+            let space = task.placed.process;
+            let mut list = Robust::<M> { memory: memories.of(space)?, space, futexes: &mut self.futexes, failed: None };
+            robust::release(&mut list, M::ABI.longs(), head, robust::Owner(task.thread));
+            if let Some(end) = list.failed {
+                return Err(end);
+            }
+        }
         let cleared_at = task.own.release();
         let parent = match std::mem::replace(&mut task.lease, Lease::Own) {
             Lease::Own => return memories.finish(task.placed.process),
@@ -1600,6 +1612,65 @@ impl<M: Machine> Processes<M> {
         let serial = self.serial()?;
         task.placed = place(memories, input, &self.machine, program, contents, (options, serial))?;
         Ok(())
+    }
+}
+
+/// robust futex の並びを読み書きし、待ち手を起こすメモリ。
+struct Robust<'a, M: Machine> {
+    memory: ProcessMemory<'a, M::Region>,
+    space: ProcessId,
+    futexes: &'a mut Futexes,
+    /// 読み書きの間の kome の失敗。並びをたどるのをやめて、実行を止める。
+    failed: Option<End>,
+}
+
+impl<M: Machine> robust::Memory for Robust<'_, M> {
+    fn pointer(&mut self, at: u64) -> Option<u64> {
+        let mut bytes = [0; 8];
+        let field = bytes.get_mut(..M::ABI.word())?;
+        if !M::ABI.reaches(at, len64(field.len())) {
+            return None;
+        }
+        match self.memory.copy_in(at, field) {
+            Ok(read) if read == field.len() => Some(u64::from_le_bytes(bytes)),
+            Ok(_) => None,
+            Err(end) => {
+                self.failed = Some(end);
+                None
+            }
+        }
+    }
+
+    fn word(&mut self, at: u64) -> Option<u32> {
+        let mut bytes = [0; 4];
+        if !M::ABI.reaches(at, 4) {
+            return None;
+        }
+        match self.memory.copy_in(at, &mut bytes) {
+            Ok(4) => Some(u32::from_le_bytes(bytes)),
+            Ok(_) => None,
+            Err(end) => {
+                self.failed = Some(end);
+                None
+            }
+        }
+    }
+
+    fn store(&mut self, at: u64, value: u32) -> bool {
+        match self.memory.copy_out(at, &value.to_le_bytes()) {
+            Ok(written) => written == 4,
+            Err(end) => {
+                self.failed = Some(end);
+                false
+            }
+        }
+    }
+
+    fn wake(&mut self, at: u64) {
+        // (カーネルは共有の鍵で起こす。自分だけの鍵で待つ者は起きない)
+        let key = calls::shared_key(&self.memory, self.space, at);
+        let Futexes { waiters, order } = &mut *self.futexes;
+        waiters.wake(key, Wake { wanted: 1, bitset: u32::MAX }, order);
     }
 }
 

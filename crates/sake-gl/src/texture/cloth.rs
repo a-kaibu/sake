@@ -128,6 +128,8 @@ pub struct Cloth<'a> {
     scales: Scales,
     /// 倍率を掛けた霧の色。
     fog: [f32; 4],
+    /// 混ぜるか。
+    blends: bool,
 }
 
 impl<'a> Cloth<'a> {
@@ -143,7 +145,8 @@ impl<'a> Cloth<'a> {
         }
         let target = Cloth::target(groups);
         let (scales, (object, params)) = (Scales::drawn(format), find(target));
-        Some(Cloth { weave: Weave::new(object, params)?, env: groups.env, scales, fog: zip(groups.fog.color, scales.get(), |color, scale| color * scale) })
+        let fog = zip(groups.fog.color, scales.get(), |color, scale| color * scale);
+        Some(Cloth { weave: Weave::new(object, params)?, env: groups.env, scales, fog, blends: groups.enables.has(Cap::Blend) })
     }
 
     /// 今の値 `groups` で貼る種類。
@@ -155,13 +158,13 @@ impl<'a> Cloth<'a> {
         if groups.enables.has(Cap::Texture2d) { Target::Plane } else { Target::Line }
     }
 
-    /// 形に貼ると頂点のアルファを 0 にするか ([`Env::drops`])。
+    /// 形に貼ると頂点のアルファを 0 にするか。混ぜるときは、0 にしない ([`Env::drops`])。
     ///
     /// # 契約
-    /// - 後: 貼るテクスチャの成分で決まる @test(sake-gl texture::cloth::tests::only_read_dropped_alpha_is_refused)
+    /// - 後: 貼るテクスチャの成分と混ぜの有無で決まる @test(sake-gl texture::cloth::tests::replacing_without_alpha_drops_it_unless_blending)
     #[must_use]
-    pub const fn drops(&self) -> bool {
-        self.env.drops(self.weave.base())
+    const fn drops(&self) -> bool {
+        !self.blends && self.env.drops(self.weave.base())
     }
 
     /// 貼っても色が変わらないか ([`Env::leaves`])。
@@ -189,7 +192,8 @@ impl<'a> Cloth<'a> {
             let [s, t] = if coords.direct { [s / q, t / q] } else { [s * inverse, t * inverse] };
             self.weave.sample(s, t, if self.weave.depends_on_rate() { coords.rate(size) } else { 0.0 })
         };
-        let color = self.env.over(self.weave.base(), color, texel, self.scales, figure);
+        let [red, green, blue, held] = self.env.over(self.weave.base(), color, texel, self.scales);
+        let color = [red, green, blue, if self.drops() && figure != Figure::Image { 0.0 } else { held }];
         // GDI Generic は、テクスチャが色を変えない画像には霧を掛けず、形には角の色に掛ける (貼らないのと同じ)。
         let Some(left) = left.filter(|_| !self.leaves()) else { return color };
         let ([red, green, blue, _], [.., alpha]) = (zip(color, self.fog, |color, fog| left * color + (1.0 - left) * fog), color);

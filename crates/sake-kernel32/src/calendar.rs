@@ -62,8 +62,6 @@ const RESERVED_LOCALE_BITS: u32 = 0xFFF0_0000;
 ///
 /// # 契約
 /// - 後: 英語は 1・2、日本語は 1・3・2 (guest/calinfo.golden の ENUM_ALL_CALENDARS) @kani(calendar_request_rules)
-///
-/// 篩型で絞らない: 整数を受け取らず、返す切れ端は表の定数
 const fn calendars(region: Region) -> &'static [u32] {
     match region {
         Region::English => &[1, 2],
@@ -76,8 +74,6 @@ const fn calendars(region: Region) -> &'static [u32] {
 /// # 契約
 /// - 拒む: 地域に無い暦は `None`
 /// - 後: ENUM_ALL_CALENDARS は `calendars`、地域の暦ならその一つ @kani(calendar_request_rules)
-///
-/// 篩型で絞らない: 暦の番号はどの値でも (表と比べるだけ)
 const fn selected(region: Region, calendar: u32) -> Option<&'static [u32]> {
     match (region, calendar) {
         (_, ALL_CALENDARS) => Some(calendars(region)),
@@ -92,8 +88,6 @@ const fn selected(region: Region, calendar: u32) -> Option<&'static [u32]> {
 ///
 /// # 契約
 /// - 後: 英語は 1252 (西欧)、日本語は 932 @kani(calendar_request_rules)
-///
-/// 篩型で絞らない: 整数を受け取らず、返す値は二つの地域の定数
 const fn code_page(region: Region) -> CodePage {
     match region {
         Region::English => CodePage::Western,
@@ -140,8 +134,6 @@ enum Locale {
 ///
 /// # 契約
 /// - 後: 0x409 は英語、0x411 は日本語、既定 (0x400・0x800・0) は `acp` の地域、予約のビットがあれば無効、他は表に無い @kani(calendar_request_rules)
-///
-/// 篩型で絞らない: 地域の番号はどの値でも (表と比べるだけ)
 const fn locale_of(locale: u32, acp: CodePage) -> Locale {
     match locale {
         EN_US => Locale::Known(Region::English),
@@ -161,8 +153,6 @@ const fn locale_of(locale: u32, acp: CodePage) -> Locale {
 ///
 /// # 契約
 /// - 後: 誤りの順は Windows 実機と同じ (種類の ERROR_INVALID_FLAGS が暦の ERROR_INVALID_PARAMETER より先)。NULL の呼び戻しと予約のビットのある地域は ERROR_INVALID_PARAMETER。それらと種類の誤りの組み合わせ、測っていない旗、表に無い地域は測っていない。文字列は CAL_USE_CP_ACP・CAL_RETURN_NUMBER なら `acp`、さもなければ地域のコードページ @kani(calendar_request_rules)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (表と比べるだけ)
 fn request_of(proc: u32, locale: u32, calendar: u32, kind: u32, acp: CodePage) -> Request {
     if kind & UNMEASURED_FLAG != 0 {
         return Request::Unmeasured(Kernel32Case::CalendarFlagUnmeasured);
@@ -194,8 +184,6 @@ fn request_of(proc: u32, locale: u32, calendar: u32, kind: u32, acp: CodePage) -
 ///
 /// # 契約
 /// - 後: 日本語の地域で、暦に和暦を含み、種類が CAL_IYEAROFFSETRANGE か CAL_SERASTRING のとき真 @kani(calendar_request_rules)
-///
-/// 篩型で絞らない: 問い合わせの値は `request_of` が作ったもの (表と比べるだけ)
 fn reads_eras(query: &Query) -> bool {
     let japanese_calendar = matches!(query.calendars, [_, JAPANESE_CALENDAR, _] | [JAPANESE_CALENDAR]);
     query.region == Region::Japanese && japanese_calendar && matches!(query.kind, 3 | 4)
@@ -206,8 +194,6 @@ fn reads_eras(query: &Query) -> bool {
 /// # 契約
 /// - 拒む: 932 に無い文字、1252 で ASCII でも CJK 統合漢字でもない文字は `None`
 /// - 後: 932 は WideCharToMultiByte(932) と同じバイト、1252 は ASCII のままで CJK 統合漢字 (U+4E00..=U+9FFF) は `?` (英語版 Windows で測った和暦の文字列) @kani(calendar_text_ascii)
-///
-/// 篩型で絞らない: 文字列はどの長さでも (一文字ずつ変えるだけ)
 fn encoded(text: &str, code_page: CodePage) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(text.len().saturating_add(1));
     for c in text.chars() {
@@ -229,8 +215,6 @@ fn encoded(text: &str, code_page: CodePage) -> Option<Vec<u8>> {
 /// # 契約
 /// - 拒む: ASCII でも CJK 統合漢字でもない文字は `None`
 /// - 後: ASCII はそのバイト、CJK 統合漢字は `?` @kani(calendar_text_encoding)
-///
-/// 篩型で絞らない: 文字はどの値でも (範囲と比べるだけ)
 fn western_byte(c: char) -> Option<u8> {
     if c.is_ascii() {
         return u8::try_from(c).ok();
@@ -243,8 +227,6 @@ fn western_byte(c: char) -> Option<u8> {
 /// # 契約
 /// - 拒む: 表に無い暦や変えられない文字は `End`
 /// - 後: 暦ごとの表の文字列を `encoded` にして続けた列 @test(sake::guests calinfo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 問い合わせの値は `request_of` が作ったもの (表を引くだけ)
 fn texts_of(query: &Query) -> Result<Vec<Vec<u8>>, End> {
     let mut out = Vec::new();
     for calendar in query.calendars {
@@ -262,10 +244,6 @@ fn texts_of(query: &Query) -> Result<Vec<Vec<u8>>, End> {
 /// # 契約
 /// - 拒む: 測っていない旗・地域・誤りの組み合わせは `Unsupported`
 /// - 後: `request_of` が断れば 0 とそのエラー。さもなければ (和暦の元号を初めて読むなら最後のエラーを 0 にして) 文字列を一つずつ呼び戻しへ渡し、0 が返るか尽きれば TRUE @test(sake::guests calinfo::the_default_host_matches_windows) @test(sake::guests calera::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, LocaleNumber, Number, Number)) -> Result<Reply, End>)]
 fn enum_calendar_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, locale, calendar, kind): (Va, LocaleNumber, Number, Number)) -> Result<Reply, End> {
     let query = match request_of(proc.get(), locale.0, calendar.0, kind.0, ctx.core().code_page) {

@@ -268,7 +268,6 @@ impl<H: Host + 'static, X: Executor, L: Leaves> Session<H, X, L> {
     /// # 契約
     /// - 拒む: 積んだ入力が上限に達していれば `Full`、前に渡した入力より早ければ `Backwards` で、どちらも何も変えない
     /// - 後: 入力を時刻 `at` とともに積む (過ぎた時刻なら次に進めたときに渡す) @test(session_inputs_match_host_inputs)
-    /// - 変える: self.inner
     /// - 失敗: 何も変えない @test(inputs_are_refused_when_full_or_backwards)
     pub fn input(&mut self, at: Instant, event: InputEvent) -> Result<(), Refused> {
         let (queued, last) = self.inner.runtime.queued_inputs();
@@ -289,7 +288,6 @@ impl<H: Host + 'static, X: Executor, L: Leaves> Session<H, X, L> {
     /// # 契約
     /// - 拒む: 出力が無ければ `None`
     /// - 後: 出力を出た順に一つ取り出す @test(the_headless_scenario_through_a_session_matches_windows)
-    /// - 変える: self.inner
     pub fn output(&mut self) -> Option<Output> {
         self.inner.runtime.take_output()
     }
@@ -328,7 +326,6 @@ impl<H: Host + 'static, X: Executor, L: Leaves> Session<H, X, L> {
     ///
     /// # 契約
     /// - 後: 書き換えられるホスト @test(the_headless_scenario_through_a_session_matches_windows)
-    /// - 変える: self.inner
     pub fn host_mut(&mut self) -> &mut H {
         self.inner.runtime.host_mut()
     }

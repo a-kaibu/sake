@@ -38,8 +38,6 @@ pub(in crate::win) struct Wide {
 /// # 契約
 /// - 拒む: [`listing::row`] が拒む行なら `None` @test(every_row_is_whole)
 /// - 後: その行の関数 @test(every_row_is_whole)
-///
-/// 篩型で絞らない: 行はどの文字列でも (形が違えば拒む)
 fn row(line: &'static str) -> Option<Wide> {
     let listing::Row { module, name, function, written } = listing::row(line)?;
     Some(Wide { module, name, function, written })
@@ -51,8 +49,6 @@ impl Wide {
     /// # 契約
     /// - 拒む: 表に無ければ `None` @test(sake::win64 what_is_not_listed_is_named)
     /// - 後: 表の行の関数。64 ビットの値を扱う口があればその口 @test(sake::win64 every_listed_function_is_called) @test(sake::guests x64fls::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 名前はどれでも (表と比べるだけ)
     pub(super) fn find(module: &str, name: &str) -> Option<Wide> {
         let module = module.to_ascii_lowercase();
         let module = module.strip_suffix(".dll").absent(Absent::NotFound, &module);
@@ -66,8 +62,6 @@ impl Wide {
     /// # 契約
     /// - 拒む: どちらにも無ければ `None` @test(sake::saves saves_of_earlier_builds_go_on_in_this_build)
     /// - 後: その行の関数 @test(sake::saves saves_of_earlier_builds_go_on_in_this_build)
-    ///
-    /// 篩型で絞らない: 名前はどれでも (表と比べるだけ)
     fn revive(module: &str, name: &str) -> Option<Wide> {
         let wanted = format!("{module}\t{name}\t");
         Wide::find(module, name).or_else(|| RETIRED.lines().find(|line| line.starts_with(&wanted)).and_then(row))
@@ -86,8 +80,8 @@ mod tests {
     /// `retired.tsv` へ行ごと動かして、表の行の数の上限を下げる (二つの表の行の合計は変わらない)。
     #[test]
     fn the_table_only_shrinks() {
-        assert_eq!(TABLE.lines().count(), 115, "apis.tsv の行の数が変わった。足さずに両方の幅の行で書く。減らしたなら上限も下げる");
-        assert_eq!(TABLE.lines().count() + RETIRED.lines().count(), 551, "移した行は retired.tsv へ動かす。どちらの表にも新しい行は足さない");
+        assert_eq!(TABLE.lines().count(), 119, "apis.tsv の行の数が変わった。足さずに両方の幅の行で書く。減らしたなら上限も下げる");
+        assert_eq!(TABLE.lines().count() + RETIRED.lines().count(), 555, "移した行は retired.tsv へ動かす。どちらの表にも新しい行は足さない");
         for line in RETIRED.lines() {
             let wide = row(line).unwrap_or_else(|| panic!("{line}"));
             assert_eq!(Wide::find(wide.module, wide.name), None, "{line}: 表にも残っている");

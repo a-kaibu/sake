@@ -4,7 +4,7 @@ use proptest::prelude::*;
 
 use sake_scene::{Kind as Role, Text};
 
-use super::{Action, Caret, Child, Click, Kind, Opening, Pressed, Refused, Screen, Sends, Style, Target, Toggle, Look, Wiring};
+use super::{Action, Caret, Child, Click, Kind, Opening, Pressed, Refused, Screen, Sends, Style, Target, Toggle, Look, Wiring, Ink};
 use crate::appkit::scene::scene;
 
 proptest! {
@@ -31,7 +31,7 @@ proptest! {
     fn showing_a_window_does_not_take_the_keys(style in 0_u64..16) {
         let mut screen = Screen::default();
         screen.open(Opening { window: 1, content: 2, style });
-        screen.place(3, Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::FIELD });
+        screen.place(3, Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::FIELD, ink: Ink::default() });
         let added = screen.add(Child { parent: 2, child: 3 });
         prop_assert!(added);
         screen.show(1);
@@ -143,11 +143,11 @@ proptest! {
     #[test]
     fn setting_replaces_the_value(first in proptest::collection::vec(any::<u16>(), 0..8), second in proptest::collection::vec(any::<u16>(), 0..8)) {
         let mut screen = Screen::default();
-        screen.place(3, Kind::Field { value: first, caret: Caret::End, style: Style::FIELD });
-        screen.place(4, Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::LABEL });
+        screen.place(3, Kind::Field { value: first, caret: Caret::End, style: Style::FIELD, ink: Ink::default() });
+        screen.place(4, Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::LABEL, ink: Ink::default() });
         let (field, label) = (screen.views.get(&3).unwrap().serial, screen.views.get(&4).unwrap().serial);
         prop_assert_eq!(screen.put(field, &second), Ok(()));
-        let kind = Kind::Field { value: second.clone(), caret: Caret::after_setting(&second), style: Style::FIELD };
+        let kind = Kind::Field { value: second.clone(), caret: Caret::after_setting(&second), style: Style::FIELD, ink: Ink::default() };
         prop_assert_eq!(&screen.views.get(&3).unwrap().kind, &kind);
         prop_assert_eq!(screen.put(label, &second), Err(Refused::NotEditable));
         prop_assert_eq!(screen.put(0, &second), Err(Refused::NotEditable));
@@ -157,7 +157,7 @@ proptest! {
     fn typing_goes_to_the_only_field(typed in "[ -~]{0,12}", more in "[ -~]{1,12}") {
         let mut screen = Screen::default();
         screen.open(Opening { window: 1, content: 2, style: 0 });
-        screen.place(3, Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::FIELD });
+        screen.place(3, Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::FIELD, ink: Ink::default() });
         screen.place(4, Kind::Button { title: Vec::new(), wiring: Wiring { target: 9, action: 8 }, bezel: 0, toggle: Toggle::Two(false), look: Look::Push });
         for child in [3, 4] {
             let added = screen.add(Child { parent: 2, child });
