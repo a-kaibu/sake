@@ -231,7 +231,7 @@ fn place(ctx: &Ctx<'_, '_, User>, api: &'static str, menu: u32, cmd: u16) -> Res
 fn route(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, cmd: u16) -> Result<Option<Route>, End> {
     let Some(window) = ctx.dll().window(hwnd.0).filter(|_| cmd != 0) else { return Ok(None) };
     // GetSystemMenu で取り出していないシステムメニューは、初めの項目しか持たない。
-    let searched = ctx.dll().menus.system_of(hwnd).is_some() || (window.style & WS_SYSMENU != 0 && super::menu::system::SYSTEM_ITEMS.contains(&u32::from(cmd)));
+    let searched = ctx.dll().menus.system_of(hwnd).is_some() || (window.style & WS_SYSMENU != 0 && sake_user32_core::menu::system::SYSTEM_ITEMS.contains(&u32::from(cmd)));
     if let Some(menu) = ctx.dll().bars.handle(hwnd)
         && let Some(position) = place(ctx, api, menu, cmd)?
     {
