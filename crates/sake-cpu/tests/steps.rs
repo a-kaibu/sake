@@ -10,7 +10,7 @@ use sake_cpu::exec::{Access, Bus, Cause, Exit, Gate, MemFault, Ran, decode_at, f
 use sake_cpu::fpu::Parts;
 use sake_cpu::inst::mmx::{MmCount, Mmx};
 use sake_cpu::inst::x87::{Layout, Operand, X87};
-use sake_cpu::inst::{MemRef, Op, Place, Rep, StrOp, Trap};
+use sake_cpu::inst::{MemRef, Op, Place, Rep, StrOp, Trap, StackOp};
 use sake_cpu::{Cpu, Flags, Reg};
 
 /// 命令の並びを置く番地。
@@ -212,7 +212,7 @@ proptest! {
         let done = step(&mut open, &mut open_world);
         let data: Vec<(Access, u32)> = open_world.touched.into_iter().filter(|(access, _)| *access != Access::Execute).collect();
         let shifts = matches!(inst.op, Op::Shift { .. } | Op::DoubleShift { .. });
-        let moves = matches!(inst.op, Op::Str { .. } | Op::Push { .. } | Op::Pop { .. } | Op::Call { .. });
+        let moves = matches!(inst.op, Op::Str { .. } | Op::Stack(StackOp::Push { .. } | StackOp::Pop { .. }) | Op::Call { .. });
         if let [(Access::Read, from), (Access::Write, to)] = data.as_slice() && !moves {
             prop_assert_eq!(from, to);
             prop_assert!(updates, "{:?}", inst.op);

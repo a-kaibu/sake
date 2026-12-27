@@ -7,7 +7,7 @@
 use alloc::vec::Vec;
 
 use sake_cpu::alu::Shift;
-use sake_cpu::inst::{Atomicity, Op, Place};
+use sake_cpu::inst::{Atomicity, Op, Place, SelectorMove, StackOp};
 use sake_cpu::{Reg, Width};
 
 use crate::build::{Builder, Shift3};
@@ -225,11 +225,11 @@ impl Exec<'_> {
                 let chosen = self.b.select(holds, moved, before);
                 self.set_reg(dst.reg, chosen);
             }
-            Op::Push { src } => {
+            Op::Stack(StackOp::Push { src }) => {
                 let value = self.operand(Width::W32, src);
                 self.push(value);
             }
-            Op::Pop { dst } => {
+            Op::Stack(StackOp::Pop { dst }) => {
                 let value = self.pop();
                 match dst {
                     Place::Reg(reg) => self.set_part(reg, value),
@@ -259,16 +259,17 @@ impl Exec<'_> {
             | Op::MulDiv { .. }
             | Op::DoubleShift { .. }
             | Op::Bit { .. }
-            | Op::Pushad { .. }
-            | Op::Popad { .. }
-            | Op::Pushf { .. }
-            | Op::Popf { .. }
+            | Op::Stack(
+                StackOp::Pushad { .. }
+                | StackOp::Popad { .. }
+                | StackOp::Pushf { .. }
+                | StackOp::Popf { .. },
+            )
             | Op::Trap(_)
             | Op::Into
             | Op::Cpuid
             | Op::Rdtsc
-            | Op::StoreSegment { .. }
-            | Op::LoadSegment { .. }
+            | Op::Selector(SelectorMove::Store { .. } | SelectorMove::Load { .. })
             | Op::Call { .. }
             | Op::Jmp { .. }
             | Op::Jcc { .. }
