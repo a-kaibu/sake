@@ -51,7 +51,7 @@ const ALL: &[Parameter] = &[Same, Same, Same];
 const MODULO: &str = "mod";
 
 /// GLSL 1.10 の、値だけから答えの決まる関数。
-const SIGNATURES: [Signature; 38] = [
+const SIGNATURES: [Signature; 41] = [
     form(b"radians", "radians", ONE, Gives::Same),
     form(b"degrees", "degrees", ONE, Gives::Same),
     form(b"asin", "asin", ONE, Gives::Same),
@@ -90,22 +90,32 @@ const SIGNATURES: [Signature; 38] = [
     form(b"normalize", "normalize", ONE, Gives::Same),
     form(b"reflect", "reflect", TWO, Gives::Same),
     form(b"faceforward", "faceforward", ALL, Gives::Same),
-];
-
-/// 上の表の続き。
-const MORE: [Signature; 3] = [
     form(b"refract", "refract", &[Same, Same, Float], Gives::Same),
     form(b"cross", "cross", &[Three, Three], Gives::Same),
     form(b"matrixCompMult", "", &[Matrix, Matrix], Gives::Same),
 ];
 
-fn signatures() -> impl Iterator<Item = &'static Signature> {
-    SIGNATURES.iter().chain(MORE.iter())
-}
-
 /// `name` は組み込み関数の名前か。
 pub(crate) fn is_builtin(name: &[u8]) -> bool {
-    signatures().any(|signature| signature.name == name)
+    for signature in &SIGNATURES {
+        if signature.name == name {
+            return true;
+        }
+    }
+    false
+}
+
+/// `name` の形のうち、引数の型 `given` を受ける最初のものと、その引数ごとの型と答えの型。
+fn matched(name: &[u8], given: &[Kind], version: Version) -> Option<(&'static Signature, Vec<Kind>, Kind)> {
+    for signature in &SIGNATURES {
+        if signature.name != name {
+            continue;
+        }
+        if let Some((wanted, answer)) = signature.accepts(given, version) {
+            return Some((signature, wanted, answer));
+        }
+    }
+    None
 }
 
 impl Signature {
@@ -157,10 +167,7 @@ fn binary(operator: Operator, left: Expr, right: Expr) -> Expr {
 /// 合う形が無ければ [`Refused::Invalid`]。
 pub(crate) fn call(name: &[u8], parts: Vec<Expr>, version: Version) -> Result<Expr, Refused> {
     let given: Vec<Kind> = parts.iter().map(|part| part.kind).collect();
-    let (signature, (wanted, kind)) = signatures()
-        .filter(|signature| signature.name == name)
-        .find_map(|signature| signature.accepts(&given, version).map(|found| (signature, found)))
-        .ok_or(Refused::Invalid)?;
+    let (signature, wanted, kind) = matched(name, &given, version).ok_or(Refused::Invalid)?;
     let mut parts: Vec<Expr> = parts.into_iter().zip(wanted).map(|(part, kind)| taken(part, kind)).collect();
     if signature.called == MODULO {
         let (Some(divisor), Some(value)) = (parts.pop(), parts.pop()) else { return Err(Refused::Invalid) };
