@@ -35,7 +35,7 @@ const WS_EX_DLGMODALFRAME: u32 = 0x0000_0001;
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32, u32) -> bool)]
+#[flux_rs::spec(fn(Styles) -> bool)]
 pub const fn modal_window(Styles { style, ex_style }: Styles) -> bool {
     ex_style & !WS_EX_WINDOWEDGE == WS_EX_DLGMODALFRAME && style & WS_CAPTION == WS_CAPTION && style & (WS_THICKFRAME | WS_MAXIMIZEBOX) == 0
 }
