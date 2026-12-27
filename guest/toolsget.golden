@@ -377,3 +377,23 @@ Rectangle.hollow=0x00000001
 .######################.
 .######################.
 ........................
+GetObjectType.pen=0x00000001
+  error=0x00000000
+GetObjectType.brush=0x00000002
+  error=0x00000000
+GetObjectType.dc=0x0000000a
+  error=0x00000000
+GetObjectType.stock.pen=0x00000001
+  error=0x00000000
+GetObjectType.null=0x00000000
+  error=0x00000006
+UnrealizeObject.brush=0x00000001
+  error=0x00000000
+UnrealizeObject.pen=0x00000000
+  error=0x00000000
+UnrealizeObject.stock=0x00000001
+  error=0x00000000
+UnrealizeObject.null=0x00000000
+  error=0x00000000
+GetObjectType.deleted=0x00000001
+  error=0x00000000

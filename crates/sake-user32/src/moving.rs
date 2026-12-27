@@ -177,7 +177,7 @@ pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repa
         Family::Child { parent, .. } => move_child(ctx, API, handle, parent, given, repaint.0 != 0),
         Family::Top | Family::Owned { .. } if window.style & super::frame::WS_POPUP != 0 => super::place::visible::move_visible(ctx, hwnd.0, given, repaint.0 != 0),
         Family::Top | Family::Owned { .. } => {
-            stay_case(window.menu.is_some(), ctx.dll().desktop.activation.active() == Some(handle)).map_err(|case| unsupported(API, case))?;
+            stay_case(ctx.dll().bars.has(handle), ctx.dll().desktop.activation.active() == Some(handle)).map_err(|case| unsupported(API, case))?;
             move_hidden(ctx, API, handle, given, move_flags(repaint.0 != 0))
         }
     }
