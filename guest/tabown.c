@@ -44,6 +44,8 @@ typedef struct {
 } TCITEMW;
 
 IMPORT BOOL WINAPI InitCommonControlsEx(const DWORD *init);
+IMPORT HANDLE WINAPI ImageList_Create(int cx, int cy, UINT flags, int initial, int grow);
+IMPORT BOOL WINAPI ImageList_SetImageCount(HANDLE list, UINT count);
 IMPORT unsigned short WINAPI RegisterClassW(const WNDCLASSW *wc);
 IMPORT HWND WINAPI CreateWindowExW(DWORD ex, const WCHAR *cls, const WCHAR *title, DWORD style, int x, int y, int w, int h, HWND parent, HANDLE menu, HANDLE instance, void *param);
 IMPORT LRESULT WINAPI SendMessageW(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
@@ -59,6 +61,9 @@ IMPORT HANDLE WINAPI CreateFontW(int height, int width, int escapement, int orie
 #define GWL_EXSTYLE (-20)
 #define WM_SETFONT 0x0030u
 #define TCM_GETITEMCOUNT 0x1304u
+#define TCM_SETIMAGELIST 0x1303u
+#define TCIF_IMAGE 2u
+#define ILC_COLOR32 0x20u
 #define TCM_GETITEMRECT 0x130Au
 #define TCM_SETCURSEL 0x130Cu
 #define TCM_ADJUSTRECT 0x1328u
@@ -111,6 +116,35 @@ static void rects(const char *label, HWND tab, int count) {
     put("\r\n");
 }
 
+/* 見出し "Ab" と長い見出しのタブを作り、余白 (幅・高さ)、書体の高さ、画像の一覧を替えて見出しを書く。 */
+static void shape(const char *label, HWND parent, HANDLE instance, int height, DWORD padding, int image) {
+    static const WCHAR TAB[] = {'S', 'y', 's', 'T', 'a', 'b', 'C', 'o', 'n', 't', 'r', 'o', 'l', '3', '2', 0};
+    static const WCHAR EMPTY[] = {0};
+    static const WCHAR FACE[] = {'V', 'e', 'r', 'd', 'a', 'n', 'a', 0};
+    static WCHAR NAMES[3][16] = {{'A', 'b', 0}, {'a', ' ', 'l', 'o', 'n', 'g', 'e', 'r', ' ', 'x', 0}, {0}};
+    HWND tab = CreateWindowExW(0, TAB, EMPTY, TAB_STYLE, 0, 0, 400, 100, parent, NULL, instance, NULL);
+    int i;
+    put(label);
+    put("\r\n");
+    SendMessageW(tab, WM_SETFONT, (WPARAM)CreateFontW(height, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, FACE), 0);
+    if (padding != MARK) {
+        SendMessageW(tab, TCM_SETPADDING, 0, (LPARAM)padding);
+    }
+    if (image != 0) {
+        HANDLE list = ImageList_Create(image, image, ILC_COLOR32, 1, 1);
+        ImageList_SetImageCount(list, 1);
+        line("setlist", (DWORD)SendMessageW(tab, TCM_SETIMAGELIST, 0, (LPARAM)list));
+    }
+    for (i = 0; i < 3; i++) {
+        TCITEMW item = {0};
+        item.mask = TCIF_TEXT | TCIF_IMAGE;
+        item.text = NAMES[i];
+        item.image = image != 0 && i != 2 ? 0 : -1;
+        SendMessageW(tab, TCM_INSERTITEMW, (WPARAM)i, (LPARAM)&item);
+    }
+    rects("shaped", tab, 3);
+}
+
 void entry(void) {
     static const WCHAR PARENT[] = {'S', 'a', 'k', 'e', 'O', 'w', 'n', 0};
     static const WCHAR TAB[] = {'S', 'y', 's', 'T', 'a', 'b', 'C', 'o', 'n', 't', 'r', 'o', 'l', '3', '2', 0};
@@ -155,6 +189,14 @@ void entry(void) {
     line("select", (DWORD)SendMessageW(tab, TCM_SETCURSEL, 2, 0));
     rects("chosen", tab, 3);
     logging = 0;
+    shape("small", parent, wc.instance, -12, MARK, 0);
+    shape("large", parent, wc.instance, -20, MARK, 0);
+    shape("pad0", parent, wc.instance, -12, 0, 0);
+    shape("pad1", parent, wc.instance, -12, (1 << 16) | 1, 0);
+    shape("pad20", parent, wc.instance, -12, (5 << 16) | 20, 0);
+    shape("image16", parent, wc.instance, -12, MARK, 16);
+    shape("image32", parent, wc.instance, -12, MARK, 32);
+    shape("image16pad20", parent, wc.instance, -20, (5 << 16) | 20, 16);
     put("tabown: end\r\n");
     ExitProcess(42);
 }
