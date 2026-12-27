@@ -1,5 +1,6 @@
 //! テクスチャを貼って描く試験。値の照合は guest/gltexown・gltexdraw と kikizake (Windows 実機)。
 
+use crate::context::Context;
 use crate::frame::pen::Figure;
 use sake_geom::Size;
 use crate::texture::level::At;
@@ -170,7 +171,7 @@ fn drawn_images_wear_the_raster_coordinates() {
     loom.context.groups.current.raster.coords = [0.75, 0.0, 0.0, 1.0];
     let mut frame = Frame::new(loom.context.format, Size { width: 4, height: 1 });
     let stamp = Stamp::new([1.0, 0.0], [1.0, 1.0], false, Bounds { left: 0, right: 4, bottom: 0, top: 1 });
-    Brush::new(&mut frame, &loom.context.groups, loom.context.cloth(&loom.shared)).row(&stamp, 0, &[Paint::Color([1.0; 4])], 0..1);
+    Brush::new(&mut frame, &loom.context.groups, loom.context.cloths(&loom.shared)).row(&stamp, 0, &[Paint::Color([1.0; 4])], 0..1);
     let drawn: Vec<_> = frame.line(Plane::Front, 0).iter().map(|raw| raw & 0x00ff_ffff).collect();
     assert_eq!(drawn, [0, 0xff, 0, 0]);
 }
@@ -212,4 +213,18 @@ fn values_reach_other_contexts_when_drawn() {
     assert_eq!(loom.seen(&mut other), Params::START);
     begin(&mut loom);
     assert_eq!(loom.seen(&mut other), Params { shrink: Shrink::Nearest, ..set(0x2800, 0x2600) });
+}
+
+#[test]
+fn a_second_cloth_goes_over_the_first() {
+    let mut loom = Loom::new().with(&[Command::ActiveTexture(0x84c1), Command::TexParameter(TWO, 0x2801, Given::One(9728.0))]);
+    loom.load(0, 4, [2, 1], &[RED, BLUE]);
+    loom.context.apply(&mut loom.shared, &Command::Enable(0xde1, true)).unwrap();
+    // 単位 1 だけを貼るなら、そのテクスチャが先の欄に来る。
+    let [first, second] = loom.context.cloths(&loom.shared);
+    assert!(first.is_none() && second.is_some());
+    let [primary, over] = Context::layered([first, second]);
+    assert!(primary.is_some() && over.is_none());
+    let [primary, over] = Context::layered(loom.context.cloths(&loom.shared));
+    assert!(primary.is_some() && over.is_none());
 }

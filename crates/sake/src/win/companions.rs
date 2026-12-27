@@ -263,24 +263,26 @@ pub enum Deed {
     TrustAccepted,
     /// 何を読み込むかを測っていない、DLL を読み込む関数を呼んだ。
     Unmeasured,
+    /// Common-Controls 6 の manifest のプロセスが、comctl32 を import せずにダイアログでそのクラスのコントロールを作った (guest/progcc6.golden の after)。
+    ManifestClass,
 }
 
 impl Deed {
     /// 全ての動作。
-    const ALL: [Deed; 46] = [
+    const ALL: [Deed; 47] = [
         Deed::Window, Deed::Show, Deed::SingleApartment, Deed::MultiApartment, Deed::Factory, Deed::Device, Deed::Socket,
         Deed::Metrics, Deed::Notice, Deed::FolderPath, Deed::FolderList, Deed::ShellMalloc, Deed::CommandLine,
         Deed::UserName, Deed::Guid, Deed::Proxy, Deed::WaveDevices, Deed::Joystick, Deed::ClassSearch, Deed::WmiLocator, Deed::WmiConnection, Deed::Antimalware,
         Deed::SoundEnumerator, Deed::SoundClient, Deed::SoundMix, Deed::SoundPrepare, Deed::CryptProvider, Deed::SoundClass, Deed::GraphClass,
         Deed::SoundDevice, Deed::CharacterWalk, Deed::MemoryStream, Deed::FileTitle, Deed::ImagingClass, Deed::ImagingGif, Deed::ImagingBlock, Deed::ImagingExtension, Deed::ImagingPhoto, Deed::ImagingInk,
-        Deed::ImagingBitmap, Deed::RandomProvider, Deed::XaudioClass, Deed::TrustUnsigned, Deed::TrustSigned, Deed::TrustAccepted, Deed::Unmeasured,
+        Deed::ImagingBitmap, Deed::RandomProvider, Deed::XaudioClass, Deed::TrustUnsigned, Deed::TrustSigned, Deed::TrustAccepted, Deed::Unmeasured, Deed::ManifestClass,
     ];
 
     /// 動作の印のビット。
     ///
     /// # 契約
     /// - 後: 動作ごとに違う一つのビット @kani(companion_deeds)
-    #[flux_rs::sig(fn(Deed) -> u64{v: v >= 1 && v <= 0x200000000000})]
+    #[flux_rs::sig(fn(Deed) -> u64{v: v >= 1 && v <= 0x400000000000})]
     const fn bit(self) -> u64 {
         match self {
             Deed::Window => 1,
@@ -329,91 +331,7 @@ impl Deed {
             Deed::TrustUnsigned => 0x800_0000_0000,
             Deed::TrustSigned => 0x1000_0000_0000,
             Deed::TrustAccepted => 0x2000_0000_0000,
-        }
-    }
-
-    /// 動作の後に読み込まれている DLL。
-    ///
-    /// # 契約
-    /// - 後: 808 で測った集まり @test(sake::guests procmods::the_default_host_matches_windows) @test(sake::guests deedmods::the_default_host_matches_windows) @test(sake::guests spimods::the_default_host_matches_windows) @test(sake::guests delaymods::the_default_host_matches_windows)
-    const fn loads(self) -> &'static [&'static str] {
-        match self {
-            Deed::Window => &["combase", "msctf", "msvcrt", "rpcrt4", "ucrtbase", "uxtheme"],
-            Deed::Show => &["bcryptprimitives", "kernel.appcore", "oleacc", "oleaut32", "sechost", "textinputframework"],
-            Deed::SingleApartment => &["bcryptprimitives", "kernel.appcore", "msvcrt", "uxtheme"],
-            Deed::MultiApartment => &["bcryptprimitives", "kernel.appcore", "msvcrt"],
-            Deed::Factory => &["bcryptprimitives", "cfgmgr32", "combase", "crypt32", "directxdatabasehelper", "dxcore", "kernel.appcore", "msvcrt"],
-            Deed::Device => &[
-                "bcryptprimitives", "cfgmgr32", "combase", "crypt32", "d3d10warp", "directxdatabasehelper", "dxcore", "kernel.appcore", "msvcrt",
-                "uxtheme",
-            ],
-            Deed::Socket => &["mswsock"],
-            Deed::Metrics => &["combase", "rpcrt4", "uxtheme"],
-            Deed::Notice => &["cfgmgr32", "sechost"],
-            Deed::FolderPath => &["advapi32", "combase", "msvcrt", "rpcrt4", "sechost", "shcore", "shlwapi", "windows.storage"],
-            Deed::FolderList => &[
-                "advapi32", "bcryptprimitives", "cfgmgr32", "clbcatq", "combase", "kernel.appcore", "msvcrt", "ole32", "oleaut32",
-                "profapi", "propsys", "rpcrt4", "sechost", "shcore", "shlwapi", "sspicli", "uxtheme", "virtdisk", "windows.storage",
-            ],
-            Deed::ShellMalloc => &["advapi32", "combase", "msvcrt", "rpcrt4", "sechost", "windows.storage"],
-            Deed::CommandLine => &["shcore"],
-            Deed::UserName => &["sspicli"],
-            Deed::Guid | Deed::RandomProvider => &["bcryptprimitives"],
-            Deed::Proxy => &["dhcpcsvc", "dhcpcsvc6", "iphlpapi", "nsi", "rpcrt4"],
-            Deed::WaveDevices => &[
-                "audioses", "avrt", "bcryptprimitives", "cfgmgr32", "combase", "devobj", "midimap", "mmdevapi", "msacm32", "msacm32.drv",
-                "msvcp_win", "rpcrt4", "sechost", "shcore", "wdmaud.drv", "wdmaud2.drv", "winmmbase",
-            ],
-            Deed::Joystick => &[
-                "advapi32", "bcryptprimitives", "cfgmgr32", "combase", "coremessaging", "crypt32", "cryptbase", "devobj", "dinput",
-                "gdi32", "gdi32full", "hid", "imm32", "inputhost", "kernel.appcore", "msasn1", "msvcp_win", "msvcrt", "rpcrt4", "sechost",
-                "setupapi", "user32", "uxtheme", "win32u", "wintrust",
-            ],
-            Deed::ClassSearch => &["clbcatq", "combase", "msvcrt", "rpcrt4", "ucrtbase"],
-            Deed::WmiLocator => &["msvcrt", "wbemcomn", "wbemprox"],
-            Deed::WmiConnection => &["combase", "fastprox", "msvcrt", "rpcrt4", "ucrtbase", "wbemcomn", "wbemsvc"],
-            Deed::Antimalware => &["amsi", "msvcrt", "rpcrt4"],
-            Deed::SoundEnumerator => &["cfgmgr32", "devobj", "mmdevapi"],
-            Deed::SoundClient => &["audioses", "sechost", "shcore"],
-            Deed::SoundMix => &["resourcepolicyclient"],
-            Deed::SoundPrepare => &["powrprof", "umpdc"],
-            Deed::CryptProvider => &["bcryptprimitives", "cryptbase", "cryptsp", "rsaenh"],
-            Deed::SoundClass => &[
-                "advapi32", "cfgmgr32", "combase", "dsound", "msdmo", "msvcp_win", "msvcrt", "oleaut32", "powrprof", "resampledmo", "rpcrt4",
-                "sechost", "shcore", "ucrtbase", "umpdc", "winmmbase",
-            ],
-            Deed::GraphClass => &[
-                "advapi32", "bcrypt", "combase", "gdi32", "gdi32full", "imm32", "mfperfhelper", "msctf", "msvcp_win", "msvcrt", "ole32",
-                "oleaut32", "quartz", "rpcrt4", "sechost", "shcore", "shlwapi", "ucrtbase", "user32", "win32u", "winmm", "ws2_32",
-            ],
-            Deed::SoundDevice => &[
-                "advapi32", "audioses", "bcryptprimitives", "cfgmgr32", "clbcatq", "combase", "devobj", "dsound", "gdi32", "gdi32full",
-                "imm32", "kernel.appcore", "mmdevapi", "msdmo", "msvcp_win", "msvcrt", "oleaut32", "powrprof", "resampledmo",
-                "resourcepolicyclient", "rpcrt4", "sechost", "shcore", "ucrtbase", "umpdc", "user32", "win32u", "winmmbase",
-            ],
-            Deed::CharacterWalk | Deed::ImagingBitmap => &["gdi32", "gdi32full", "imm32", "msvcp_win", "ucrtbase", "user32", "win32u"],
-            Deed::MemoryStream => &["combase", "rpcrt4", "shcore", "ucrtbase"],
-            Deed::FileTitle => &["ole32", "oleaut32", "propsys", "windows.storage"],
-            Deed::ImagingClass => &["combase", "rpcrt4", "ucrtbase", "windowscodecs"],
-            Deed::ImagingGif | Deed::ImagingBlock => &["combase", "msvcp_win", "oleaut32", "rpcrt4", "ucrtbase"],
-            Deed::ImagingExtension => &["combase", "msvcp_win", "oleaut32", "rpcrt4", "ucrtbase", "windowscodecs", "windowscodecsext"],
-            Deed::ImagingPhoto => &["combase", "msvcp_win", "photometadatahandler", "propsys", "rpcrt4", "shcore", "ucrtbase", "windowscodecs"],
-            Deed::ImagingInk => &[
-                "combase", "icm32", "mscms", "msvcp_win", "msvcrt", "oleaut32", "rpcrt4", "ucrtbase", "windowscodecs", "windowscodecsext",
-            ],
-            Deed::XaudioClass => &[
-                "advapi32", "combase", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "ole32", "rpcrt4", "sechost", "ucrtbase", "user32",
-                "win32u", "winmm", "xaudio2_7",
-            ],
-            Deed::TrustUnsigned => &["bcryptprimitives", "cryptbase", "cryptsp", "imagehlp", "rsaenh"],
-            Deed::TrustSigned => &[
-                "advapi32", "bcrypt", "bcryptprimitives", "cryptbase", "cryptnet", "cryptsp", "gdi32", "imagehlp", "ole32",
-                "rsaenh", "sechost", "user32",
-            ],
-            Deed::TrustAccepted => &[
-                "advapi32", "bcrypt", "bcryptprimitives", "cryptbase", "cryptnet", "cryptsp", "imagehlp", "rsaenh", "sechost",
-            ],
-            Deed::Unmeasured => &[],
+            Deed::ManifestClass => 0x4000_0000_0000,
         }
     }
 }
@@ -614,6 +532,7 @@ impl Windows {
 }
 
 mod left;
+mod loads;
 
 #[cfg(kani)]
 mod proofs;
