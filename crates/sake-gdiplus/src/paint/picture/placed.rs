@@ -5,6 +5,7 @@ use std::ops::Range;
 use sake_geom::Point;
 use sake_gdiplus_rules::paint::cover::Line;
 use sake_gdiplus_rules::paint::cubic::Cubic;
+use sake_gdiplus_rules::paint::part::Part;
 use sake_gdiplus_rules::paint::stretch::{Kernel, Stretch, upright};
 use sake_gdiplus_rules::paint::turned::{Filter, Source, Tap, Tilted};
 use sake_ordered::BTreeMap;
@@ -45,9 +46,19 @@ pub(in crate::paint) enum Laying {
         down: Span,
     },
     /// 軸に沿って整数の位置に置き、双三次で伸び縮みさせる。
-    Cubic(Cubic),
+    Cubic {
+        /// 伸び縮み。
+        cubic: Cubic,
+        /// 元の範囲が絵の一部なら、その範囲。
+        part: Option<Part>,
+    },
     /// 高品質の補間で伸び縮みさせて置く。
-    Stretched(Stretch),
+    Stretched {
+        /// 伸び縮み。
+        stretch: Stretch,
+        /// 元の範囲が絵の一部なら、その範囲。
+        part: Option<Part>,
+    },
     /// 回したり傾けたり裏返したりして置く。`width` は描く先の絵の幅。
     Tilted {
         /// 置き方。
@@ -121,8 +132,8 @@ impl Placed {
     pub(in crate::paint) fn line(&self, memory: &mut Batch<'_, '_>, y: u32, columns: Range<u32>) -> Result<Vec<u32>, MemFault> {
         match &self.laying {
             Laying::Straight { across, down } => self.straight(memory, (*across, *down), (y, columns)),
-            Laying::Cubic(cubic) => self.cubic(memory, *cubic, (y, columns)),
-            Laying::Stretched(stretch) => self.stretched(memory, stretch, (y, columns)),
+            Laying::Cubic { cubic, part } => self.cubic(memory, (*cubic, *part), (y, columns)),
+            Laying::Stretched { stretch, part } => self.stretched(memory, (stretch, *part), (y, columns)),
             Laying::Tilted { tilted, width } => self.tilted(memory, tilted, (Line { y, width: *width }, columns)),
         }
     }
@@ -180,11 +191,15 @@ impl Placed {
     /// - 拒む: 元の画素に触れられなければ `MemFault`
     /// - 後: 画素ごとの、周りの 16 画素を混ぜた色 @test(sake::guests gdipbc::the_default_host_matches_windows)
     /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
-    #[flux_rs::spec(fn(&Self, &mut Batch, Cubic, (u32, Range<u32>)) -> Result<Vec<u32>, MemFault>)]
-    fn cubic(&self, memory: &mut Batch<'_, '_>, cubic: Cubic, (y, columns): (u32, Range<u32>)) -> Result<Vec<u32>, MemFault> {
+    #[flux_rs::spec(fn(&Self, &mut Batch, (Cubic, Option<Part>), (u32, Range<u32>)) -> Result<Vec<u32>, MemFault>)]
+    fn cubic(&self, memory: &mut Batch<'_, '_>, (cubic, part): (Cubic, Option<Part>), (y, columns): (u32, Range<u32>)) -> Result<Vec<u32>, MemFault> {
         let Some(line) = cubic.row(Point { x: columns.start, y }) else { return Ok(columns.map(|_| 0).collect()) };
         let mut lines: BTreeMap<i64, Vec<u8>> = BTreeMap::new();
-        let mut color = |at: Source| self.kept(memory, &mut lines, at);
+        // 一部を元の範囲にした双三次は、範囲の外の画素も絵からそのまま拾う。
+        let mut color = |at: Source| {
+            let at = part.map(|part| part.moved(at)).absent(Absent::Omitted, at);
+            self.kept(memory, &mut lines, at)
+        };
         columns.map(|x| line.color(x, &mut color)).collect()
     }
 
@@ -194,16 +209,26 @@ impl Placed {
     /// - 拒む: 元の画素に触れられなければ `MemFault`
     /// - 後: 画素ごとの、重みを掛けた画素の色 @test(sake::guests gdiphq::the_default_host_matches_windows)
     /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
-    #[flux_rs::spec(fn(&Self, &mut Batch, &Stretch, (u32, Range<u32>)) -> Result<Vec<u32>, MemFault>)]
-    fn stretched(&self, memory: &mut Batch<'_, '_>, stretch: &Stretch, (y, columns): (u32, Range<u32>)) -> Result<Vec<u32>, MemFault> {
-        let rows = stretch.rows(y);
+    #[flux_rs::spec(fn(&Self, &mut Batch, (&Stretch, Option<Part>), (u32, Range<u32>)) -> Result<Vec<u32>, MemFault>)]
+    fn stretched(&self, memory: &mut Batch<'_, '_>, (stretch, part): (&Stretch, Option<Part>), (y, columns): (u32, Range<u32>)) -> Result<Vec<u32>, MemFault> {
+        let wrap = self.adjust.as_ref().and_then(|adjust| adjust.wrap());
+        let mut rows = Vec::new();
+        for tap in stretch.rows(y) {
+            let row = match part {
+                Some(part) => part.row(tap.at, wrap),
+                None => Some(tap.at),
+            };
+            if let Some(at) = row {
+                rows.push(sake_gdiplus_rules::paint::stretch::Tap { at, ..tap });
+            }
+        }
         let mut lines: BTreeMap<i64, Vec<u8>> = BTreeMap::new();
         let mut colors = Vec::new();
         for x in columns {
             let mut mixed = Vec::new();
             if let Some(column) = stretch.column(x) {
                 for tap in &rows {
-                    mixed.push((*tap, column.mix(|at| self.kept(memory, &mut lines, Source { column: at, row: tap.at }))?));
+                    mixed.push((*tap, column.mix(|at| self.kept(memory, &mut lines, Source { column: part.map(|part| part.column(at)).absent(Absent::Omitted, at), row: tap.at }))?));
                 }
             }
             colors.push(upright(&mixed));
