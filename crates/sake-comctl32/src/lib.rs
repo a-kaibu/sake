@@ -39,6 +39,9 @@ pub struct Comctl32 {
     /// 全ての並びが分け合う、混ぜるための作業用のビットマップの大きさ (最後の並びを消すと無くなる)。
     #[save(5)]
     bench: (i32, i32),
+    /// 開いているプロパティシート (ウィンドウごと)。
+    #[save(6, absent = sake_ordered::BTreeMap::new())]
+    sheets: sake_ordered::BTreeMap<u32, propsheet::Open>,
 }
 
 /// 呼んだゲストの手続きの続き。

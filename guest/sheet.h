@@ -151,8 +151,8 @@ static LRESULT ask(UINT message, WPARAM wparam, LPARAM lparam) {
     return result;
 }
 
-#ifdef STOP_AT_TICK
-/* PSN_SETACTIVE から最初のタイマまでの間に、シートとボタンに届くメッセージ */
+#if defined(STOP_AT_TICK) || defined(WATCH_CLOSE)
+/* PSN_SETACTIVE から最初のタイマまでか、閉じる間に、シートとボタンに届くメッセージ */
 IMPORT LRESULT WINAPI CallWindowProcA(void *proc, HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
 static BOOL watching;
 static HWND watched[3];
@@ -224,6 +224,13 @@ static int CALLBACK page_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpa
         watching = TRUE;
     }
 #endif
+#ifdef WATCH_CLOSE
+    if (message == 0x4e && ((const NOTIFY *)lparam)->code == -200) {
+        watch_on(0, sheet);
+        watch_on(1, GetDlgItem(sheet, 1));
+        watch_on(2, GetDlgItem(hwnd, 300));
+    }
+#endif
 #ifdef STOP_AT_SETACTIVE
     if (message == 0x4e && ((const NOTIFY *)lparam)->code == -200) {
         dump();
@@ -292,6 +299,9 @@ static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
             ask(SETCURSEL, (WPARAM)(now - 100), 0);
         }
     } else {
+#ifdef WATCH_CLOSE
+        watching = TRUE;
+#endif
         ask(PRESS, (WPARAM)now, 0);
     }
     if (script[step] < 0) {
