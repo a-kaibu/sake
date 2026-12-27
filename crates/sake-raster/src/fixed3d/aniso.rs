@@ -49,6 +49,15 @@ impl Footprint {
         square(self.across).max(square(self.down))
     }
 
+    /// [`Footprint::longest`] に、奥の向きの右と下への変化 `deep` (テクセルの単位) を足した長さの二乗の大きい方。
+    ///
+    /// # 契約
+    /// - 後: 三つの軸の二乗の和の大きい方 @test(sake::guests d3d8volume::the_default_host_matches_windows)
+    pub(super) fn longest_deep(self, [width, height]: [f32; 2], [right, below]: [f32; 2]) -> f32 {
+        let square = |[u, v]: [f32; 2], w: f32| (u * width) * (u * width) + (v * height) * (v * height) + w * w;
+        square(self.across, right).max(square(self.down, below))
+    }
+
     /// 大きさ `size` のテクスチャの上の、長い軸。`most` は D3DTSS_MAXANISOTROPY。
     ///
     /// # 契約
