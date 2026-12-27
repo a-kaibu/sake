@@ -4,6 +4,7 @@
 
 use sake_scene::{Check, Element, Id, Kind as Role, Reach, Scene, Text};
 
+use super::range::Amount;
 use super::views::{Kind, Look, Screen, Style, Toggle, Switch};
 
 /// 部品の木の深さの上限。
@@ -27,10 +28,23 @@ const fn switched(switch: Switch) -> Check {
     }
 }
 
+/// 画面の木の数。
+fn shown(amount: Amount) -> Text {
+    Text::new(&amount.written())
+}
+
 /// 部品 `at` の要素。
 fn element(screen: &Screen, at: u64, depth: u32) -> Option<Element> {
     let view = screen.views.get(&at)?;
     let (kind, name, reach) = match &view.kind {
+        Kind::Slider { slider, .. } => {
+            let ends = slider.ends();
+            (Role::Slider { value: shown(slider.value()), low: shown(ends.low), high: shown(ends.high) }, Text::new(&[]), Reach::Press)
+        }
+        Kind::Bar { bar, .. } => {
+            let ends = bar.ends();
+            (Role::Progress { low: shown(ends.low), high: shown(ends.high), position: (!bar.indeterminate).then(|| shown(bar.value())) }, Text::new(&[]), Reach::Inert)
+        }
         Kind::Switch { switch, .. } => (Role::Switch { check: switched(*switch) }, Text::new(&[]), Reach::Press),
         Kind::View => (Role::Pane, Text::new(&[]), Reach::Inert),
         Kind::Field { value, style: Style { editable: true, .. }, .. } => (Role::Edit { value: Some(Text::new(value)) }, Text::new(&[]), Reach::Press),
