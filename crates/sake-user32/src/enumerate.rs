@@ -58,11 +58,11 @@ pub static APIS: [Api; 8] = [
     row!(User32, "EnumWindows", enum_windows),
     row!(User32, "EnumThreadWindows", enum_thread_windows),
     row!(User32, "FindWindowA", find_window_a, crate::frame::FirstUse::CALLED),
-    row!(User32, "FindWindowW", find_window_w),
+    row!(User32, "FindWindowW", portable find_window_w),
     row!(User32, "FindWindowExA", find_window_ex_a),
     row!(User32, "FindWindowExW", find_window_ex_w),
-    row!(User32, "GetWindowThreadProcessId", get_window_thread_process_id),
-    row!(User32, "IsWindow", is_window),
+    row!(User32, "GetWindowThreadProcessId", portable get_window_thread_process_id),
+    row!(User32, "IsWindow", portable is_window),
 ];
 
 /// 途中の列挙: 呼び返し、データ、まだ呼んでいないウィンドウ (次に呼ぶものが最後)。

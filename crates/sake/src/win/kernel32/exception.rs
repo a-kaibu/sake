@@ -24,7 +24,7 @@ pub static APIS: [Api; 6] = [
     api!(Kernel32, "SetUnhandledExceptionFilter", set_unhandled_exception_filter),
     api!(Kernel32, "UnhandledExceptionFilter", unhandled_exception_filter),
     api!(Kernel32, "AddVectoredExceptionHandler", add_vectored_exception_handler),
-    api!(Kernel32, "RemoveVectoredExceptionHandler", remove_vectored_exception_handler),
+    api!(Kernel32, "RemoveVectoredExceptionHandler", portable remove_vectored_exception_handler),
     api!(Kernel32, "AddVectoredContinueHandler", add_vectored_continue_handler),
     api!(Kernel32, "RemoveVectoredContinueHandler", remove_vectored_continue_handler),
 ];
