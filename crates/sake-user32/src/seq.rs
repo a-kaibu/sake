@@ -41,7 +41,6 @@ use crate::User;
 use std::collections::VecDeque;
 
 use kome::ThreadId;
-
 use super::sent::Sender;
 use super::{Hwnd, input};
 use super::control::OwnControl;

@@ -403,11 +403,7 @@ pub(super) const fn erase(hwnd: Hwnd) -> Step {
 /// - 失敗: 変えうる ctx — 破棄の途中にした後で送り先が無いと分かる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, CreateStep) -> Result<Reply, End>)]
 pub(super) fn refused(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: CreateStep) -> Result<Reply, End> {
-    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作成の途中のウィンドウが無い"))?;
-    if super::family::listed(window.family) {
-        return Err(unsupported("CreateWindowExA", User32Case::CreateRefused));
-    }
-    super::dialog::children::refused_item(ctx.dll(), hwnd)?;
+    super::dialog::children::refusable(ctx.dll(), hwnd)?;
     let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作成の途中のウィンドウが無い"))?;
     window.life = Life::Alive;
     ctx.dll_mut().creating.remove(&hwnd);

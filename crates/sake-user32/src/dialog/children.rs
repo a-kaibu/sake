@@ -39,6 +39,36 @@ pub struct Building {
     pub blocks: (u32, u32),
 }
 
+/// 項目 `from` から子を作り、全て作れば WM_INITDIALOG へ進む。
+///
+/// # 契約
+/// - 拒む: [`create`] と [`super::init`] の拒むもの
+/// - 後: ゲストのクラスの子を作り始めれば手続きを呼ぶ答え、そうでなければ WM_INITDIALOG を送る答え @test(sake::guests dlgownclass::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 子を作った後で止まる
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
+pub(super) fn fill(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, from: u32) -> Result<Reply, End> {
+    match create(ctx, hwnd, from)? {
+        Some(reply) => Ok(reply),
+        None => super::init(ctx, hwnd),
+    }
+}
+
+/// WM_SETFONT を送った後、作り終えた子の次の項目から作る。
+///
+/// # 契約
+/// - 拒む: 作っている子が無ければ内部の不変条件の違反。[`fill`] の拒むもの
+/// - 後: [`fill`] と同じ @test(sake::guests dlgownclass::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — [`fill`] の失敗
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
+pub(super) fn resumed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
+    let building = match ctx.dll_mut().dialogs.get_mut(&hwnd) {
+        Some((_, building)) => building.take(),
+        None => None,
+    };
+    let next = building.ok_or(state("作っている子が無い"))?.next;
+    fill(ctx, hwnd, next)
+}
+
 /// 項目 `from` から子を作る。ゲストのクラスの子を作り始めたら、その手続きを呼ぶ答えを返す。
 ///
 /// # 契約
@@ -46,7 +76,7 @@ pub struct Building {
 /// - 後: 項目の順に子を作る。全て作れば `None`、ゲストのクラスの子を作り始めれば、作り終えた後に [`built`] へ戻る答え @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgownclass::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 前の子を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Option<Reply>, End>)]
-pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, from: u32) -> Result<Option<Reply>, End> {
+fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, from: u32) -> Result<Option<Reply>, End> {
     let template = ctx.dll().dialogs.get(&hwnd).ok_or(state("ダイアログのテンプレートが無い"))?.0.clone();
     let mut next = from;
     for item in template.items.iter().skip(sake::guest::host_len(from)) {
@@ -169,17 +199,16 @@ pub(crate) fn done(user: &User, parent: Hwnd, child: Hwnd) -> Done {
     if making(user, parent, child) { Done::DialogItem(parent) } else { Done::Value(child.0) }
 }
 
-/// ダイアログの作っている子が WM_NCCREATE か WM_CREATE で拒まれたら止める。
+/// WM_NCCREATE か WM_CREATE で拒まれた子 `child` を壊してよいか確かめる。
 ///
 /// # 契約
-/// - 拒む: ダイアログの作っている子なら `CreateRefused`
+/// - 拒む: 子の一覧に載る窓と、ダイアログの作っている子なら `CreateRefused`。窓が無ければ内部の不変条件の違反
 /// - 後: 他の子なら何もしない @test(sake::guests childwin::the_default_host_matches_windows)
-pub(crate) fn refused_item(user: &User, child: Hwnd) -> Result<(), End> {
-    let Some(Family::Child { parent, .. }) = user.windows.get(&child).map(|window| window.family) else {
-        return Ok(());
-    };
-    if making(user, parent, child) {
-        return Err(unsupported(API, User32Case::CreateRefused));
+pub(crate) fn refusable(user: &User, child: Hwnd) -> Result<(), End> {
+    let family = user.windows.get(&child).ok_or(state("作成の途中のウィンドウが無い"))?.family;
+    let item = matches!(family, Family::Child { parent, .. } if making(user, parent, child));
+    if item || super::super::family::listed(family) {
+        return Err(unsupported("CreateWindowExA", User32Case::CreateRefused));
     }
     Ok(())
 }

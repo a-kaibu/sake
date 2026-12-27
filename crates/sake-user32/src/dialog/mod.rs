@@ -685,17 +685,8 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, st
     }
     match step {
         DialogStep::Notified => send_font(ctx, hwnd),
-        DialogStep::Font => match children::create(ctx, hwnd, 0)? {
-            Some(reply) => Ok(reply),
-            None => init(ctx, hwnd),
-        },
-        DialogStep::ItemFont => {
-            let next = ctx.dll_mut().dialogs.get_mut(&hwnd).and_then(|(_, building)| building.take()).ok_or(state("作っている子が無い"))?.next;
-            match children::create(ctx, hwnd, next)? {
-                Some(reply) => Ok(reply),
-                None => init(ctx, hwnd),
-            }
-        }
+        DialogStep::Font => children::fill(ctx, hwnd, 0),
+        DialogStep::ItemFont => children::resumed(ctx, hwnd),
         DialogStep::Init => {
             let mode = modal(ctx.dll(), hwnd).map(|modal| modal.mode).absent(Absent::NotFound, Mode::Modal);
             // モードレスのダイアログのフォーカスは活性にしてすぐ移すので、覚えない (覚えの無いダイアログは活性になってもフォーカスを当てない)。
