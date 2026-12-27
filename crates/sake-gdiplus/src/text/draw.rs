@@ -330,19 +330,19 @@ impl Text<'_> {
         }
         let [above, thickness] = self.font.1.outline.underline;
         let underline = mark(true, Metric { above, thickness });
-        let marked = |spot: &&Spot| spot.at.checked_sub(1).and_then(|at| self.signs.get(at)) == Some(&Sign::Mark);
+        let marked = |spot: &Spot| spot.at.checked_sub(1).and_then(|at| self.signs.get(at)) == Some(&Sign::Mark);
         let widths = match lines {
             Lines::Single(_) => Widths::Designed,
             Lines::Stacked(_) => Widths::Laid,
         };
-        run.spots
-            .iter()
-            .filter(marked)
-            .flat_map(|spot| {
+        let mut rules = Vec::new();
+        for spot in &run.spots {
+            if marked(spot) {
                 let end = self.ruler.ahead(spot.x, Advanced { width: spot.width, widths, dots });
-                self.lined([underline, None], line.base, [spot.x, end], dots)
-            })
-            .collect()
+                rules.extend(self.lined([underline, None], line.base, [spot.x, end], dots));
+            }
+        }
+        rules
     }
 
     /// 描く字の画素。`dots` は描く先の長さ 1 の画素の数。
