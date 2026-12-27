@@ -33,7 +33,7 @@ pub(super) fn system_class(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (nam
 pub(super) fn wide_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
     let [_, name, _, style, _, _, _, _, _, _, instance, _] = args;
     if style & crate::family::WS_CHILD == 0 {
-        return Err(unsupported(Encoding::Wide.create_window(), User32Case::WideParentOrOwner));
+        return wide_popup(ctx, args);
     }
     match system_class(ctx, Encoding::Wide, (name, instance))? {
         Ok(system) if system.as_deref() == Some(crate::inherited::listview::CLASS_KEY) && crate::needs::comctl32_loaded(ctx) => {
@@ -45,4 +45,25 @@ pub(super) fn wide_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result
         Ok(_) => crate::child::create(ctx, Encoding::Wide, args),
         Err(reply) => Ok(reply),
     }
+}
+
+/// CreateWindowExW で持ち主を渡して作る、comctl32 の tooltips_class32。
+///
+/// # 契約
+/// - 拒む: 他のクラス、comctl32 を読み込んでいないプロセス、[`super::owner_of`] の拒む持ち主、[`super::create_top`] の拒むものなら `End`
+/// - 後: 持ち主のあるウィンドウを作り始める @test(sake::guests tooltip::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — [`super::create_top`] の失敗
+fn wide_popup(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
+    let api = Encoding::Wide.create_window();
+    let [_, name, _, _, _, _, _, _, parent, _, _, _] = args;
+    let key = match class_name(ctx, api, Encoding::Wide, name)? {
+        Ok(Ok(text)) => class_key(text),
+        Ok(Err(_)) => return Err(unsupported(api, User32Case::WideParentOrOwner)),
+        Err(reply) => return Ok(reply),
+    };
+    if key != crate::control::TOOLTIPS_KEY || !crate::needs::comctl32_loaded(ctx) {
+        return Err(unsupported(api, User32Case::WideParentOrOwner));
+    }
+    let owner = super::owner_of(ctx.dll(), ctx.at().thread, parent).map_err(|case| unsupported(api, case))?;
+    super::create_top(ctx, Encoding::Wide, args, crate::Family::Owned { owner })
 }

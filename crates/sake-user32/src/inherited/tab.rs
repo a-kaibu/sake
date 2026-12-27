@@ -54,6 +54,9 @@ const TCM_ADJUSTRECT: u32 = 0x1328;
 /// TCM_GETITEMRECT。
 const TCM_GETITEMRECT: u32 = 0x130A;
 const TCM_HIGHLIGHTITEM: u32 = 0x1333;
+/// TCM_GETTOOLTIPS と TCM_SETTOOLTIPS。
+const TCM_GETTOOLTIPS: u32 = 0x132D;
+const TCM_SETTOOLTIPS: u32 = 0x132E;
 /// TCIF_TEXT・TCIF_IMAGE・TCIF_PARAM。
 const TCIF_TEXT: u32 = 0x0001;
 const TCIF_IMAGE: u32 = 0x0002;
@@ -164,6 +167,12 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
             Ok(Reply::Return(if tab.items.is_empty() { NONE } else { tab.selected }))
         }
         TCM_SETCURSEL => selection::choose(ctx, holder, wparam.0),
+        TCM_GETTOOLTIPS => Ok(Reply::Return(state_of(ctx.dll_mut(), holder)?.tooltips)),
+        // Windows 実機 guest/tooltip.golden: 前の値でなく 0 を返す。
+        TCM_SETTOOLTIPS => {
+            state_of(ctx.dll_mut(), holder)?.tooltips = wparam.0;
+            Ok(Reply::Return(0))
+        }
         TCM_GETITEMRECT => view::item_rect(ctx, holder, wparam.0, lparam.0),
         owner::TCM_SETPADDING | owner::TCM_SETITEMSIZE | owner::TCM_SETIMAGELIST | owner::TCM_GETROWCOUNT => owner::message(ctx, holder, message.0, wparam.0, lparam.0),
         WM_ERASEBKGND if holder.visible => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),

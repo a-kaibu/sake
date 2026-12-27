@@ -51,6 +51,10 @@ pub(super) const WS_MINIMIZEBOX: u32 = 0x0002_0000;
 pub(super) const WS_MAXIMIZEBOX: u32 = 0x0001_0000;
 /// 枠の幅を決める様式と、枠に関わらない様式 (これら以外の様式の枠は測っていない)。
 const KNOWN_STYLES: u32 = WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
+/// 様式の下の語。意味はウィンドウのクラスが決め (TTS_* など)、枠には関わらない (guest/tooltip.golden)。
+pub(super) const CLASS_STYLES: u32 = 0xFFFF;
+/// WS_EX_LAYERED。重ね方の様式で、枠には関わらない。
+const WS_EX_LAYERED: u32 = 0x0008_0000;
 /// WS_EX_WINDOWEDGE。
 pub const WS_EX_WINDOWEDGE: u32 = 0x0000_0100;
 /// WS_EX_CLIENTEDGE。
@@ -105,11 +109,11 @@ pub(crate) use sake_user32_core::styles::{WS_BORDER, WS_CAPTION, WS_DLGFRAME, WS
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 pub fn insets(api: &'static str, era: FrameEra, styles: Styles, menu: bool) -> Result<Insets, End> {
     let Styles { style, ex_style } = styles;
-    if style & !KNOWN_STYLES != 0 {
+    if style & !(KNOWN_STYLES | CLASS_STYLES) != 0 {
         return Err(unsupported(api, User32Case::UnmeasuredStyleFrame));
     }
     let tool = if style & (WS_CAPTION | WS_THICKFRAME) == 0 { WS_EX_TOOLWINDOW } else { 0 };
-    if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | FRAME_NEUTRAL_EX | tool) != 0 && !tool_window(Styles { style, ex_style }) && !modal_window(Styles { style, ex_style }) {
+    if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | WS_EX_LAYERED | FRAME_NEUTRAL_EX | tool) != 0 && !tool_window(Styles { style, ex_style }) && !modal_window(Styles { style, ex_style }) {
         return Err(unsupported(api, User32Case::UnmeasuredExtendedStyleFrame));
     }
     let widths = Widths { border: SM_CXBORDER, dialog: FrameEra::dialog(), captioned: era.captioned(), sizing: FrameEra::sizing(), caption: CAPTION, menu: MENU };

@@ -28,6 +28,8 @@ pub struct Tab {
     pub(super) themed: bool,
     /// 自分で描くタブの寸法 (TCS_OWNERDRAWFIXED でなければ `None`)。
     pub(super) owner: Option<Owner>,
+    /// TCM_SETTOOLTIPS で覚えたツールチップ (0 は無い)。
+    pub(super) tooltips: u32,
     /// 最後に描いた見出しの長方形 (クライアント)。描いた後で見出しかフォントが替われば空。
     drawn: Vec<[i32; 4]>,
 }

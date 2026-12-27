@@ -506,6 +506,7 @@ pub(super) use self::owned::set_font;
 
 mod system;
 pub use self::system::SystemClass;
+pub(crate) use self::system::TOOLTIPS_KEY;
 pub(super) use self::system::{ensure_class, system_class};
 mod top;
 pub(super) use self::top::create_top_static;

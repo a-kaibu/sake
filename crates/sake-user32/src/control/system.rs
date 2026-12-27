@@ -47,6 +47,8 @@ pub enum SystemClass {
     StatusBar,
     /// ComboBoxEx32 (comctl32。手続きは sakecomctl32 の ComboExProc)。
     ComboBoxEx,
+    /// tooltips_class32 (comctl32。手続きは sakecomctl32 の ToolTipProc)。
+    ToolTip,
 }
 
 impl SystemClass {
@@ -75,6 +77,7 @@ impl SystemClass {
             Self::ScrollBar => b"ScrollBar",
             Self::StatusBar => b"msctls_statusbar32",
             Self::ComboBoxEx => b"ComboBoxEx32",
+            Self::ToolTip => b"tooltips_class32",
         }
     }
 
@@ -96,7 +99,7 @@ impl SystemClass {
             Self::Progress => Some(0x80A0),
             Self::Tab => Some(0x80A1),
             Self::PopupMenu => Some(0x8000),
-            Self::Toolbar | Self::Rebar | Self::StatusBar | Self::ComboBoxEx | Self::ListView | Self::RichEdit | Self::RichEdit20A | Self::RichEdit20W | Self::Screen => None,
+            Self::Toolbar | Self::Rebar | Self::StatusBar | Self::ComboBoxEx | Self::ListView | Self::RichEdit | Self::RichEdit20A | Self::RichEdit20W | Self::Screen | Self::ToolTip => None,
         }
     }
 
@@ -109,7 +112,7 @@ impl SystemClass {
         match self {
             Self::Dialog => 30,
             Self::Toolbar | Self::Tab | Self::RichEdit | Self::RichEdit20A | Self::RichEdit20W => 4,
-            Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress | Self::ListView | Self::Screen | Self::PopupMenu | Self::Rebar | Self::ScrollBar | Self::StatusBar | Self::ComboBoxEx => 0,
+            Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress | Self::ListView | Self::Screen | Self::PopupMenu | Self::Rebar | Self::ScrollBar | Self::StatusBar | Self::ComboBoxEx | Self::ToolTip => 0,
         }
     }
 }
@@ -123,6 +126,8 @@ const STATUS_PROC: &str = "StatusProc";
 
 /// sakecomctl32 の項目に画像のあるコンボボックスの手続き。
 const COMBO_EX_PROC: &str = "ComboExProc";
+/// sakecomctl32 のツールチップの手続き。
+const TOOLTIP_PROC: &str = "ToolTipProc";
 
 /// クラス `class` を (無ければ) 登録し、(アトム、手続きの番地) を返す。
 ///
@@ -155,6 +160,7 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         SystemClass::Rebar => crate::needs::api_gate(ctx, Dll::Sakecomctl32, REBAR_PROC)?,
         SystemClass::StatusBar => crate::needs::api_gate(ctx, Dll::Sakecomctl32, STATUS_PROC)?,
         SystemClass::ComboBoxEx => crate::needs::api_gate(ctx, Dll::Sakecomctl32, COMBO_EX_PROC)?,
+        SystemClass::ToolTip => crate::needs::api_gate(ctx, Dll::Sakecomctl32, TOOLTIP_PROC)?,
         SystemClass::Progress | SystemClass::RichEdit20W | SystemClass::Screen | SystemClass::PopupMenu | SystemClass::ScrollBar => crate::needs::api_gate(ctx, Dll::Sakeuser32, CONTROL_PROC)?,
     };
     let atom = match class.atom() {
@@ -170,16 +176,20 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         // CS_GLOBALCLASS | CS_DBLCLKS | CS_VREDRAW (guest/statusbar.golden)。
         SystemClass::StatusBar => (crate::sysclass::TOOLBAR_STYLE | 1, crate::sysclass::TOOLBAR_BACKGROUND),
         // CS_GLOBALCLASS (guest/comboex.golden の class style)。
-        SystemClass::ComboBoxEx => (0x4000, 0),
+        // CS_GLOBALCLASS (comctl32 のクラスはどのモジュールからも作れる)。
+        SystemClass::ComboBoxEx | SystemClass::ToolTip => (0x4000, 0),
         SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::ListView | SystemClass::Screen | SystemClass::ScrollBar => (0, 0),
     };
     let entry = Class {
-        encoding: if matches!(class, SystemClass::Toolbar | SystemClass::Rebar | SystemClass::StatusBar | SystemClass::ComboBoxEx) { Encoding::Wide } else { Encoding::Ansi }, key: key.into_boxed_slice(), name: class.name().to_vec(), atom, instance: 0, proc_addr,
+        encoding: if matches!(class, SystemClass::Toolbar | SystemClass::Rebar | SystemClass::StatusBar | SystemClass::ComboBoxEx | SystemClass::ToolTip) { Encoding::Wide } else { Encoding::Ansi }, key: key.into_boxed_slice(), name: class.name().to_vec(), atom, instance: 0, proc_addr,
         style, window_extra: class.window_extra(), icons: crate::class::icon::ClassIcons::NONE, background, cursor: 0, menu_name: None, windows: Usage::default(),
     };
     ctx.dll_mut().local.classes.insert(atom, entry);
     Ok((atom, proc_addr))
 }
+
+/// tooltips_class32 の大文字にした名前。
+pub(crate) const TOOLTIPS_KEY: &[u8] = b"TOOLTIPS_CLASS32";
 
 /// CreateWindowEx が名前 `key` (大文字にした名前) で引く、ゲストかモジュールのクラスのアトム。comctl32 の帯のクラスは
 /// 無ければここで登録する。
@@ -194,6 +204,7 @@ pub(crate) fn system_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, key: 
         b"REBARWINDOW32" => Some(SystemClass::Rebar),
         b"MSCTLS_STATUSBAR32" => Some(SystemClass::StatusBar),
         b"COMBOBOXEX32" => Some(SystemClass::ComboBoxEx),
+        TOOLTIPS_KEY => Some(SystemClass::ToolTip),
         _ => None,
     };
     if let Some(class) = common.filter(|_| crate::needs::comctl32_loaded(ctx)) {
