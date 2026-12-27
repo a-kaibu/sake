@@ -1,7 +1,8 @@
 //! user32 が他の DLL とプロセス全体に頼むこと。user32 の処理の関数が自分の状態 ([`super::User`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
-use sake_user32_core::styles::CS_PARENTDC;
+mod reach;
+use reach::see;
 use sake_num::{Absent, OrAbsent};
 use sake_geom::{Point, Size};
 use kome::IoOutcome;
@@ -61,17 +62,6 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) {
 pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Option<Region>) -> Result<Hgdi, End> {
     let system = see(ctx, hwnd, system);
     ctx.under_mut().client_dc(hwnd, system).ok_or(End::Limit(kome::Resource::Objects))
-}
-
-/// ウィンドウ `hwnd` の描ける所と面を借りる親を gdi32 の面の表へ書き直し (様式を書き換えた後の DC のため)、DC に置くシステムの領域を返す。
-fn see(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Option<Region>) -> Option<Region> {
-    let user = ctx.dll();
-    let parent_dc = user.windows.get(&hwnd).and_then(|window| user.local.classes.get(&window.atom)).is_some_and(|class| class.style & CS_PARENTDC != 0);
-    let reach = user.windows.dc_reach(hwnd, parent_dc, system);
-    let surfaces = surfaces(ctx).1;
-    surfaces.lend_to(hwnd, reach.lender);
-    surfaces.see(hwnd, reach.seen);
-    reach.system
 }
 
 /// 子 `hwnd` の非クライアントへ描く、親のウィンドウの DC。`whole` は親のクライアントの座標のウィンドウの長方形。
