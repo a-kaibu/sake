@@ -8908,6 +8908,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dstops1"
+about = "Direct2D の装置の文脈の CreateGradientStopCollection と、その並びで塗る画素のゲスト (`guest/d2dstops1.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dlayer"
 about = "Direct2D のレイヤー (CreateLayer・PushLayer・PopLayer) の画素と誤りのゲスト (`guest/d2dlayer.c`)。"
 golden = true
