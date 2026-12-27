@@ -1,0 +1,7 @@
+dpiafter23: start
+parameters=0x00000001
+error=0x00000000
+for.dpi=0x00000001
+error=0x00000000
+size=0x00000001
+error=0x000004d2

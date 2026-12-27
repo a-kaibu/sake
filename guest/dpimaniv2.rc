@@ -1,0 +1,10 @@
+// guest/dpimani.c の資源: DPI の設定を持つ manifest (番号 1、RT_MANIFEST 24)。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+1 24
+BEGIN
+    "<assembly xmlns=""urn:schemas-microsoft-com:asm.v1"" manifestVersion=""1.0"">\r\n"
+    "<application xmlns=""urn:schemas-microsoft-com:asm.v3""><windowsSettings><dpiAware xmlns=""http://schemas.microsoft.com/SMI/2005/WindowsSettings"">true/pm</dpiAware><dpiAwareness xmlns=""http://schemas.microsoft.com/SMI/2016/WindowsSettings"">PerMonitorV2</dpiAwareness></windowsSettings></application>\r\n"
+    "</assembly>\r\n"
+END

@@ -2,7 +2,7 @@ use std::cell::RefCell;
 
 use proptest::prelude::*;
 
-use super::{Taken, Target, any as split_any, countable, every, placed, repeated};
+use super::{Mine, Taken, Target, any as split_any, countable, every, placed, repeated};
 
 /// 合図も鍵も少なくして、同じものが重なるようにする。鍵が 9 以上なら尋ねられたときに失敗する。
 fn found() -> impl Strategy<Value = Vec<Target<u8, u8>>> {
@@ -31,8 +31,8 @@ proptest! {
         let asked = RefCell::new(Vec::new());
         let got = split_any(&found, holds(mine, &asked));
         prop_assert_eq!(asked.into_inner(), found[..stop.map_or(found.len(), |place| place.saturating_add(1))].iter().filter_map(|target| target.mutex).collect::<Vec<_>>());
-        match stop.and_then(|place| found[place].mutex.map(|key| (key, found[place].index))) {
-            Some((key, _)) if key >= 8 => prop_assert_eq!(got.err(), Some(key)),
+        match stop.and_then(|place| found[place].mutex.map(|key| Mine { key, index: found[place].index })) {
+            Some(Mine { key, .. }) if key >= 8 => prop_assert_eq!(got.err(), Some(key)),
             held => {
                 let got = got.map_err(|_| TestCaseError::fail("失敗しない鍵"))?;
                 prop_assert_eq!(got.held, held);
