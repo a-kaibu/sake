@@ -3,6 +3,7 @@
 pub mod adapter;
 pub mod address;
 pub mod block;
+pub mod buffer;
 pub mod cases;
 pub mod clear;
 pub mod copy;
@@ -17,8 +18,11 @@ pub mod image;
 pub mod misc;
 pub mod pipeline;
 pub mod present;
+pub mod query;
+pub mod render;
 pub mod resource;
 pub mod shaded;
+pub mod shader;
 pub mod shading;
 #[cfg(kani)]
 mod proofs;

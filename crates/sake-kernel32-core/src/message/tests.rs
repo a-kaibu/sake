@@ -150,9 +150,9 @@ proptest! {
     }
 
     #[test]
-    fn list_slots_step_by_one_word(list in any::<u32>(), count in any::<u32>()) {
-        let expected = u64::from(list).saturating_add(u64::from(count).saturating_mul(4));
-        prop_assert_eq!(slot(Slot { list, count }), u32::try_from(expected).ok());
+    fn list_slots_step_by_one_word(list in any::<u32>(), count in any::<u32>(), wide in any::<bool>()) {
+        let expected = u64::from(list).saturating_add(u64::from(count).saturating_mul(if wide { 8 } else { 4 }));
+        prop_assert_eq!(slot(Slot { list, count, wide }), u32::try_from(expected).ok());
     }
 
     #[test]

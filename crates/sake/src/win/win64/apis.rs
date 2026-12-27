@@ -13,9 +13,6 @@ use crate::win::leaf::by_row;
 /// 引数 (x64 のコードの番地か、x64 の形で読み書きする構造体の番地)。
 const TABLE: &str = include_str!("apis.tsv");
 
-/// 番地の幅の値を受け取るか返すので、x64 からは 64 ビットの値を扱う別の関数 (sake の口) を呼ぶ関数。DLL と名前、口の名前。
-const WIDER: [(&str, &str, &str); 3] = [("kernel32", "FlsGetValue", "FlsLoad"), ("kernel32", "FlsGetValue2", "FlsPeek"), ("kernel32", "FlsSetValue", "FlsStore")];
-
 /// x64 から呼べる関数。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::win) struct Wide {
@@ -44,11 +41,10 @@ impl Wide {
     ///
     /// # 契約
     /// - 拒む: 表に無ければ `None` @test(sake::win64 what_is_not_listed_is_named)
-    /// - 後: 表の行の関数。64 ビットの値を扱う口があればその口 @test(sake::win64 every_listed_function_is_called) @test(sake::guests x64fls::the_default_host_matches_windows)
+    /// - 後: 表の行の関数 @test(sake::win64 every_listed_function_is_called)
     pub(super) fn find(module: &str, name: &str) -> Option<Wide> {
         let module = module.to_ascii_lowercase();
         let module = module.strip_suffix(".dll").absent(Absent::NotFound, &module);
-        let (module, name) = WIDER.iter().find(|(owner, known, _)| *owner == module && *known == name).map(|(_, _, wider)| ("sake", *wider)).absent(Absent::NotFound, (module, name));
         let wanted = format!("{module}\t{name}\t");
         TABLE.lines().find(|line| line.starts_with(&wanted)).and_then(row)
     }
@@ -65,7 +61,7 @@ mod tests {
     /// 手書きの表は減る一方にする。新しい関数は表に足さず、両方の幅の行 (`api!(Dll, "名前", portable 処理)`) で書く。行を移すときは表から消して、上限を下げる。
     #[test]
     fn the_table_only_shrinks() {
-        assert_eq!(TABLE.lines().count(), 5, "apis.tsv の行の数が変わった。足さずに両方の幅の行で書く。減らしたなら上限も下げる");
+        assert_eq!(TABLE.lines().count(), 1, "apis.tsv の行の数が変わった。足さずに両方の幅の行で書く。減らしたなら上限も下げる");
     }
 
     /// どの行も (32 ビットの実装があることは、葉の DLL も持つ sake-windows の試験が見る)、写せる引数と答えだけを持ち、出力の構造体があるときだけ書いたと分かる答えを決めている。行は名前の順。

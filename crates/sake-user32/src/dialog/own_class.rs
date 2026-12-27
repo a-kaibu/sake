@@ -93,7 +93,7 @@ pub(super) fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
     let thread = ctx.at().thread;
     let guest = ctx.dll().roles.of(hwnd).guest_class();
     let user = ctx.dll_mut();
-    let window = user.windows.get_mut(hwnd).ok_or(unsupported(API, User32Case::DefDlgNonDialog))?;
+    user.windows.get(&hwnd).ok_or(unsupported(API, User32Case::DefDlgNonDialog))?;
     let extra = user.words.extra_mut(hwnd);
     if !guest || extra.len() < DLGWINDOWEXTRA {
         return Err(unsupported(API, User32Case::DefDlgNonDialog));
@@ -102,7 +102,7 @@ pub(super) fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
         return Err(unsupported(API, User32Case::OwnClassDialogProc));
     }
     put_word(extra, DWLP_MSGRESULT, 0);
-    let left = window.deactivations != 0;
+    let left = user.marks.deactivations(hwnd) != 0;
     if let Some(brush) = color_brush(ctx, message, wparam) {
         return Ok(Reply::Return(brush));
     }

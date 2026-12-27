@@ -64,10 +64,8 @@ use sake_kernel32_core::critical::records::{Records, Section};
 /// kernel32 の状態 (プロセスの [`crate::win::Windows`] の一部)。
 #[derive(Debug, Save)]
 pub struct Kernel32 {
-    /// 利用者の範囲の確保 (VirtualAlloc の領域、イメージ、スタック、ヒープなど): 先頭から確保へ。
-    pub(in crate::win) allocations: BTreeMap<u32, vm::Allocation>,
-    /// 確定したページの、kome の権限で表せない印 (実行だけの権限・留めたページ)。
-    pub(in crate::win) page_marks: sake_kernel32_core::memory::marks::Marks,
+    /// 仮想メモリの確保とページの印。
+    pub(in crate::win) space: sake_kernel32_core::memory::space::Space,
     /// 標準入力・標準出力・標準エラーのハンドル。
     pub std_handles: [Handle; 3],
     /// 実行ファイルの manifest の求めるコモンコントロール (初めて問われるまで `None`)。
@@ -172,8 +170,7 @@ impl Default for Kernel32 {
     /// 始めの状態。
     fn default() -> Self {
         Self {
-            allocations: BTreeMap::new(),
-            page_marks: sake_kernel32_core::memory::marks::Marks::default(),
+            space: sake_kernel32_core::memory::space::Space::default(),
             common_controls: None,
             std_handles: [Handle(0); 3],
             sorting: sake_kernel32_core::sortkey::ready::Sorting::Unready,

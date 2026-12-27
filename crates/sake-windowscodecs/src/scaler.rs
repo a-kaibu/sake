@@ -7,7 +7,7 @@
 //! - JPEG の絵は、答えの大きさに足りる一番小さい 1/8・1/4・1/2 に縮めて読んでから計算する (guest/wicshrink.golden)。
 //! - CopyPixels の拒み方は切り抜きと同じ。
 
-use sake_save::Save;
+pub(crate) use sake_windowscodecs_core::scaling::{Scaling, State};
 use std::rc::Rc;
 
 use sake_image::{Format, Held, Interpolation, ScaleRefused, Scaler, Shrink, Size};
@@ -20,7 +20,6 @@ use super::loads::inked;
 use super::frame;
 use super::objects::{Halt, Object, add_ref, given, object, object_mut, query_interface, release, retain, settled};
 use sake_windowscodecs_core::buffer::scaled;
-use sake_windowscodecs_core::holds::Kind;
 use sake_windowscodecs_core::refusal::Refusal;
 use super::source::{self, copy_palette, copy_pixels, get_pixel_format, get_resolution, get_size};
 use super::Windowscodecs;
@@ -48,73 +47,6 @@ pub static IWICBITMAPSCALER: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmapScaler::Initialize", initialize)),
     ],
 };
-
-/// 大きさの変換の状態。
-#[derive(Debug, Save)]
-pub(crate) enum State {
-    /// 初期化の前。
-    New,
-    /// 知らない補間を断った後。形式だけは決まっている。
-    Refused(Format),
-    /// 初期化した。
-    Ready(Scaling),
-}
-
-impl State {
-    /// 初期化した中身。
-    ///
-    /// # 契約
-    /// - 拒む: 初期化していなければ `NotInitialized`
-    /// - 後: 初期化した中身を貸す @test(sake::guests wicscaler::the_default_host_matches_windows)
-    pub(super) const fn ready(&self) -> Result<&Scaling, Refusal> {
-        match self {
-            State::New | State::Refused(_) => Err(Refusal::NotInitialized),
-            State::Ready(scaling) => Ok(scaling),
-        }
-    }
-
-    /// GetPixelFormat の答える形式。
-    ///
-    /// # 契約
-    /// - 拒む: 初期化の前なら `None`
-    /// - 後: 決まった形式 @test(sake::guests wicscaler::the_default_host_matches_windows)
-    pub(super) fn format(&self) -> Option<Format> {
-        match self {
-            State::New => None,
-            State::Refused(format) => Some(*format),
-            State::Ready(scaling) => Some(scaling.scaler.format()),
-        }
-    }
-}
-
-/// 初期化した大きさの変換。
-#[derive(Debug, Save)]
-pub(crate) struct Scaling {
-    /// 源。
-    pub(super) source: u32,
-    /// 源の種類。
-    kind: Kind,
-    /// 答える形式が源の形式と違うか。
-    converts: bool,
-    /// 源を読む割合。JPEG の絵だけは、答えの大きさに足りるまで縮めて読む。
-    pub(super) shrink: Shrink,
-    /// 計算。
-    pub(super) scaler: Rc<Scaler>,
-    /// 絵を読む物が答えと同じ大きさで渡し、計算せずにそのまま写すか。
-    pub(super) direct: bool,
-    /// 前の CopyPixels から残る源の行。
-    pub(super) held: Held,
-}
-
-impl Scaling {
-    /// 持っている参照。
-    ///
-    /// # 契約
-    /// - 後: [`Kind::scaler_holds`] の数の、源への参照 @test(sake::guests wicscaler::the_default_host_matches_windows)
-    pub(super) fn holds(&self) -> Vec<u32> {
-        vec![self.source; self.kind.scaler_holds(self.converts)]
-    }
-}
 
 /// IWICBitmapScaler::Initialize。
 ///

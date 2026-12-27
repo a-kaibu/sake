@@ -73,6 +73,8 @@ pub(in crate::paint) enum Laying {
 pub(in crate::paint) struct Placed {
     /// 元の画素。
     pub(super) plane: Plane,
+    /// 番号の色の絵のパレット。他の並びでは空。
+    pub(super) colors: Vec<u32>,
     /// 置き方。
     pub(super) laying: Laying,
     /// 画素の拾い方。
@@ -113,10 +115,17 @@ impl Placed {
             // 外の色は、不透明度を掛けた色としてそのまま混ぜる。
             return wrap.and_then(Wrap::outside).absent(Absent::Omitted, 0);
         };
+        // 番号の色の絵はパレットの色にする。パレットに無い番号は不透明な黒 (guest/gdipix.golden)。
+        let (format, value) = if self.plane.format.indexed() {
+            let found = usize::try_from(value).ok().and_then(|index| self.colors.get(index));
+            (PixelFormat::Argb32, u64::from(found.copied().absent(Absent::PastEnd, 0xff00_0000)))
+        } else {
+            (self.plane.format, value)
+        };
         match &self.adjust {
-            None => low_word(recast(self.plane.format, PixelFormat::Pargb32, value)),
+            None => low_word(recast(format, PixelFormat::Pargb32, value)),
             Some(adjust) => {
-                let straight = adjust.apply(low_word(recast(self.plane.format, PixelFormat::Argb32, value)));
+                let straight = adjust.apply(low_word(recast(format, PixelFormat::Argb32, value)));
                 low_word(recast(PixelFormat::Argb32, PixelFormat::Pargb32, u64::from(straight)))
             }
         }
@@ -195,9 +204,16 @@ impl Placed {
     fn cubic(&self, memory: &mut Batch<'_, '_>, (cubic, part): (Cubic, Option<Part>), (y, columns): (u32, Range<u32>)) -> Result<Vec<u32>, MemFault> {
         let Some(line) = cubic.row(Point { x: columns.start, y }) else { return Ok(columns.map(|_| 0).collect()) };
         let mut lines: BTreeMap<i64, Vec<u8>> = BTreeMap::new();
-        // 一部を元の範囲にした双三次は、範囲の外の画素も絵からそのまま拾う。
+        // 一部を元の範囲にした双三次は、行だけを範囲の周りの帯から拾う。
         let mut color = |at: Source| {
-            let at = part.map(|part| part.moved(at)).absent(Absent::Omitted, at);
+            let at = match part {
+                Some(part) => {
+                    let wrap = self.adjust.as_ref().and_then(|adjust| adjust.wrap());
+                    let Some(row) = part.row(at.row, wrap) else { return Ok(wrap.and_then(Wrap::outside).absent(Absent::Omitted, 0)) };
+                    Source { column: part.column(at.column), row }
+                }
+                None => at,
+            };
             self.kept(memory, &mut lines, at)
         };
         columns.map(|x| line.color(x, &mut color)).collect()

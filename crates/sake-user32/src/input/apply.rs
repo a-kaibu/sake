@@ -31,8 +31,8 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
         Effect::Uncover { hwnd, rect } => exposure::uncovered(user, hwnd, rect)?,
         Effect::ReleaseUnder(hwnd) => release_under(user, hwnd)?,
         Effect::Framed(hwnd) => {
-            if let Some(window) = user.windows.get_mut(hwnd) {
-                window.border.painted();
+            if let Some(paint) = user.paints.get_mut(hwnd) {
+                paint.border.painted();
             }
         }
         Effect::Partner(partner) => user.desktop.partner = partner,
@@ -101,14 +101,12 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
         Effect::Raise(hwnd) => user.raise(hwnd),
         // WM_IME_SETCONTEXT の手続きの中で壊されたら何もしない。
         Effect::StatusOpen(hwnd) => {
-            if let Some(window) = user.windows.get_mut(hwnd) {
-                window.ime_status_open = true;
+            if user.windows.get(&hwnd).is_some() {
+                user.marks.set_ime_status_open(hwnd, true);
             }
         }
         Effect::StatusClose(hwnd) => {
-            if let Some(window) = user.windows.get_mut(hwnd) {
-                window.ime_status_open = false;
-            }
+            user.marks.set_ime_status_open(hwnd, false);
         }
         Effect::Reparent { hwnd, parent } => crate::reparent::moved(user, surfaces, hwnd, parent)?,
         Effect::Foreground => user.desktop.activation.bring_front(),
@@ -119,14 +117,14 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
         Effect::Invalidate(hwnd) => user.invalidate_family(hwnd).ok_or(state("描き直すウィンドウが無い"))?,
         Effect::Redraw { hwnd, erase } => {
             let area = user.child_area(hwnd).filter(|area| !area.is_empty());
-            if let (Some(area), Some(window)) = (area, user.windows.get_mut(hwnd)) {
-                window.update.replace(Region::rect(area));
-                window.erase = window.erase || erase;
+            if let (Some(area), Some(paint)) = (area, user.paints.get_mut(hwnd)) {
+                paint.update.replace(Region::rect(area));
+                paint.erase = paint.erase || erase;
             }
         }
         Effect::Validate(hwnd) => {
-            if let Some(window) = user.windows.get_mut(hwnd) {
-                window.update.take();
+            if let Some(paint) = user.paints.get_mut(hwnd) {
+                paint.update.take();
             }
         }
         Effect::BarDrawn { menu, inactive } => {
@@ -136,7 +134,8 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
         }
         Effect::Unplace(hwnd) => drop(user.placing.remove(&hwnd)),
         Effect::Grown { hwnd, before } => {
-            grow::grown(user.windows.get_mut(hwnd).ok_or(state("広げたウィンドウが無い"))?, before);
+            let client = user.window(hwnd.0).ok_or(state("広げたウィンドウが無い"))?.client();
+            grow::grown(user.paints.get_mut(hwnd).ok_or(state("広げたウィンドウが無い"))?, client, before);
         }
         Effect::Style { hwnd, value } => {
             if let Some(window) = user.windows.get_mut(hwnd) {
@@ -152,9 +151,10 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
         Effect::Default { hwnd, default } => control::button::set_default(user, hwnd, default)?,
         Effect::Slide(hwnd) => moving::slide(user, surfaces, hwnd)?,
         Effect::Expose(hwnd) => {
-            let window = user.windows.get_mut(hwnd).ok_or(state("描き直すウィンドウが無い"))?;
-            window.renew();
-            window.border.shown(true);
+            let client = user.window(hwnd.0).ok_or(state("描き直すウィンドウが無い"))?.client();
+            let paint = user.paints.get_mut(hwnd).ok_or(state("描き直すウィンドウが無い"))?;
+            paint.renew(client);
+            paint.border.shown(true);
         }
         Effect::Resized { hwnd, old } => exposure::resized(user, hwnd, old)?,
         Effect::Slid { hwnd, old } => exposure::slid(user, hwnd, old)?,
@@ -190,6 +190,7 @@ fn release_under(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     let Some((rect, crate::Family::Child { parent, .. })) = user.windows.get(&hwnd).map(|window| (window.window, window.family)) else {
         return Err(state("見せた子が無い"));
     };
-    let under = user.windows.get_mut(parent).ok_or(state("子の親が無い"))?;
-    if under.release(rect) { Ok(()) } else { Err(unsupported("CreateDialogParamA", User32Case::UpdateChildOverParent)) }
+    let client = user.window(parent.0).ok_or(state("子の親が無い"))?.client();
+    let under = user.paints.get_mut(parent).ok_or(state("子の親が無い"))?;
+    if under.release(client, rect) { Ok(()) } else { Err(unsupported("CreateDialogParamA", User32Case::UpdateChildOverParent)) }
 }

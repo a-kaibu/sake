@@ -18,6 +18,15 @@ pub struct Travel {
     pub wheel: i32,
 }
 
+/// ある時点のマウスの動きの合計。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub struct Moves {
+    /// 全ての動き (dinput.dll の装置が読む)。
+    pub all: Travel,
+    /// SendInput の絶対の位置の移動を除いた動き (dinput8.dll の装置が読む)。
+    pub device: Travel,
+}
+
 impl Travel {
     /// `before` からこの合計までの動き。
     ///

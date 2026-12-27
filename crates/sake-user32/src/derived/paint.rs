@@ -132,12 +132,12 @@ fn ask_text(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, text: &Wide, pairs: usize) -> R
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<(Region, Vec<Step>), End>)]
 pub(crate) fn begin(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Region, Vec<Step>), End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
-    let window = ctx.dll().window(hwnd.0).ok_or(state("描くコントロールが無い"))?;
-    if *window.update != whole {
+    let paint = ctx.dll().paints.get(hwnd).ok_or(state("描くコントロールが無い"))?;
+    if *paint.update != whole {
         return Err(unsupported(API, User32Case::UnmeasuredControlFace));
     }
     let erase = Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) });
-    Ok((whole, if window.erase { vec![erase] } else { Vec::new() }))
+    Ok((whole, if paint.erase { vec![erase] } else { Vec::new() }))
 }
 
 /// ボタン `hwnd` の WM_PAINT。
@@ -180,13 +180,8 @@ pub(super) fn renamed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, 
 /// - 後: このファイルの頭の順の段 @test(sake::wizard wizpaint_matches_japanese_windows)
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 fn face_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>, End> {
-    let window = ctx.dll().window(hwnd.0).ok_or(state("描くボタンが無い"))?;
-    let Family::Child { parent, id } = window.family else { return Err(state("子でないボタン")) };
-    let size = window.client().size();
-    if !face::measured(size) {
-        return Err(unsupported(API, User32Case::UnmeasuredControlFace));
-    }
-    let texts = ask_text(ctx, hwnd, &window.text, 1)?;
+    let face::Button { parent, id, size, text } = face::measured_button(ctx.dll(), API, hwnd)?;
+    let texts = ask_text(ctx, hwnd, &text, 1)?;
     let dc = needs::buffer(ctx, size)?;
     let stage = |stage| Step::Derived { hwnd, dc, stage };
     let to_parent = |message, lparam, check| Step::Send(Send { hwnd: parent, message, wparam: Param::Value(dc.0), lparam: Param::Value(lparam), check });
@@ -216,13 +211,8 @@ fn face_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>, End>
 /// - 失敗: 変えうる ctx — 状態を替えた後で止まる
 pub(super) fn cued(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
-    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("描くボタンが無い"))?;
-    window.cues_hidden = false;
-    let Family::Child { parent, id } = window.family else { return Err(state("子でないボタン")) };
-    if !face::measured(window.client().size()) {
-        return Err(unsupported(API, User32Case::UnmeasuredControlFace));
-    }
-    let text = window.text.clone();
+    let face::Button { parent, id, text, .. } = face::measured_button(ctx.dll(), API, hwnd)?;
+    ctx.dll_mut().marks.set_cues_hidden(hwnd, false);
     let texts = ask_text(ctx, hwnd, &text, 1)?;
     let dc = needs::window_dc(ctx, hwnd, Some(whole))?;
     let stage = |stage| Step::Derived { hwnd, dc, stage };
@@ -251,11 +241,11 @@ const fn draw_notice((parent, id): (Hwnd, u32), button: Hwnd, dc: Hgdi, stage: u
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn label(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<Reply, End> {
-    let window = ctx.dll().window(hwnd.0).ok_or(state("描く文字が無い"))?;
-    if window.erase {
+    let paint = ctx.dll().paints.get(hwnd).ok_or(state("描く文字が無い"))?;
+    if paint.erase {
         return Err(unsupported(API, User32Case::UnmeasuredControlFace));
     }
-    let update = Region::clone(&window.update);
+    let update = Region::clone(&paint.update);
     let mut steps = write_steps(ctx, hwnd, font, update)?;
     steps.push(Step::Effect(Effect::Validate(hwnd)));
     let thread = ctx.thread();
@@ -307,7 +297,7 @@ fn write_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32, area: Region)
 pub(super) fn focus_moved(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
     if super::super::family::shown(ctx.dll(), hwnd) {
-        ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("フォーカスの移ったボタンが無い"))?.update.replace(whole);
+        ctx.dll_mut().paints.get_mut(hwnd).ok_or(state("フォーカスの移ったボタンが無い"))?.update.replace(whole);
     }
     Ok(())
 }
@@ -323,7 +313,7 @@ pub(crate) fn custom_draw(user: &User, hwnd: Hwnd, dc: Hgdi, stage: u32) -> Resu
     let Family::Child { id, .. } = window.family else { return Err(state("子でないボタン")) };
     let (width, height) = window.client().size();
     let focused = user.queues.get(&window.thread).is_some_and(|queue| queue.focus.hwnd() == Some(hwnd));
-    Ok(sake::guest::le_bytes(&[hwnd.0, id, NM_CUSTOMDRAW, stage, dc.0, 0, 0, width, height, 0, item_state(focused, window.cues_hidden), 0]))
+    Ok(sake::guest::le_bytes(&[hwnd.0, id, NM_CUSTOMDRAW, stage, dc.0, 0, 0, width, height, 0, item_state(focused, user.marks.cues_hidden(hwnd)), 0]))
 }
 
 /// NM_CUSTOMDRAW の項目の状態。
@@ -425,7 +415,7 @@ fn caption(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<(), End>
     let words = super::super::wintext::ansi(ctx, API, &window.text)?;
     let mut label = super::super::control::paint::label(ctx, dc, &words, true, (width, height))?;
     let mut ops = Vec::new();
-    if window.cues_hidden {
+    if ctx.dll().marks.cues_hidden(hwnd) {
         label.underline = None;
     } else if focused {
         ops.push(Op::Dots(nested(Area::at(Point { x: 0, y: 0 }, Size { width, height }), FOCUS_INSET), rgb(Color::Face3d)));

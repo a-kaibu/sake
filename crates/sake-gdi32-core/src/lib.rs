@@ -8,6 +8,7 @@
 extern crate flux_core;
 
 pub mod blend;
+pub mod canvas;
 pub mod cases;
 pub mod colorref;
 pub mod dash;
@@ -16,6 +17,7 @@ pub mod dibits;
 pub mod extpen;
 pub mod fnt;
 pub mod halftone;
+pub mod indexed;
 pub mod ink;
 pub mod inside;
 pub mod letters;

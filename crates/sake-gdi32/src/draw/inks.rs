@@ -58,8 +58,8 @@ pub(super) fn tile_cells(gdi: &Gdi, api: &'static str, tile: &tile::Tile, inks: 
     let words = match &tile.cells {
         Cells::Color(painting) => painting.words.clone(),
         Cells::Mono(cells) => {
-            let text = target.color(gdi, api, attributes.text())?;
-            let back = target.color(gdi, api, attributes.background())?;
+            let text = gdi.ink(target, api, attributes.text())?;
+            let back = gdi.ink(target, api, attributes.background())?;
             tile::painted(cells, text, back)
         }
     };

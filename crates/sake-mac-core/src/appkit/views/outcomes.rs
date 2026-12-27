@@ -75,4 +75,6 @@ pub enum Refused {
     BehindSheet,
     /// 一覧が開いている間の、一覧の項目でない部品。
     ListOpen,
+    /// メニューが開いている間の、メニューの項目でない部品。
+    MenuOpen,
 }

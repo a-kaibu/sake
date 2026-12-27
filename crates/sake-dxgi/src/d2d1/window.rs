@@ -74,7 +74,7 @@ pub(super) fn get_hwnd(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Re
     const API: &str = "ID2D1HwndRenderTarget::GetHwnd";
     match target(ctx.dll(), API, this.0)?.place {
         Place::Window { hwnd, .. } => Ok(Reply::Return(hwnd)),
-        Place::Bitmap(_) | Place::Context | Place::Bound(_) | Place::Dc { .. } => Err(stranger(API)),
+        Place::Bitmap(_) | Place::Context | Place::Bound(_) | Place::Dc { .. } | Place::Wic { .. } => Err(stranger(API)),
     }
 }
 

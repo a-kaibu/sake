@@ -24,7 +24,7 @@ use sake::win::error::{Side, WinError};
 use sake::win::handles::Handle;
 use crate::settings::{Held, granted, own_access, own_process};
 use sake::win::kernel32::vm::BasicInfo;
-use sake::win::kernel32::vm::look::Look;
+use sake::win::kernel32::vm::Look;
 use crate::memory;
 use sake::win::kernel32::{Kernel32, needs};
 use sake_kernel32_core::memory::copy::{self, Pair, Progress, Writing, arranged, chunk_left, writing};

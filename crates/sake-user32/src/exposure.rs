@@ -16,7 +16,7 @@ use sake::win::ctx::Ctx;
 use sake_gdi32::surface::{Area, Region};
 use sake::win::state;
 use super::seq::{self, Param};
-use super::uncover::local;
+use sake_user32_core::paints::local;
 use super::{Hwnd, Rect, Role, User, Window};
 
 /// ウィンドウ `hwnd` の更新の領域に、画面の座標の範囲 `region` のうちクライアントの中の所を足し、消去を求める。
@@ -25,13 +25,14 @@ use super::{Hwnd, Rect, Role, User, Window};
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
 /// - 後: `region` とクライアントの重なりが更新の領域にあり、重なりがあれば消去を求める。更新の領域があったかに依らず、重なりがあれば真 @test(sake::guests childseen::the_default_host_matches_windows)
 fn renew(user: &mut User, hwnd: Hwnd, region: &Region) -> Result<bool, End> {
-    let window = user.windows.get_mut(hwnd).ok_or(state("描き直すウィンドウが無い"))?;
+    let window = user.window(hwnd.0).ok_or(state("描き直すウィンドウが無い"))?;
     let (width, height) = window.client().size();
     let seen = region.offset(Point { x: i64::from(window.client().left).saturating_neg(), y: i64::from(window.client().top).saturating_neg() }).intersect(Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) }));
+    let paint = user.paints.get_mut(hwnd).ok_or(state("描き直すウィンドウが無い"))?;
     for area in seen.areas() {
-        window.update.add(*area);
+        paint.update.add(*area);
     }
-    window.erase |= !seen.is_empty();
+    paint.erase |= !seen.is_empty();
     Ok(!seen.is_empty())
 }
 
@@ -44,9 +45,9 @@ fn renew(user: &mut User, hwnd: Hwnd, region: &Region) -> Result<bool, End> {
 fn renew_tree(user: &mut User, hwnd: Hwnd, region: &Region) -> Result<(), End> {
     let inner = super::family::visible_descendants(user, hwnd);
     for hwnd in core::iter::once(hwnd).chain(inner) {
-        if renew(user, hwnd, region)? && let Some(window) = user.windows.get_mut(hwnd) {
+        if renew(user, hwnd, region)? && let Some(window) = user.windows.get(&hwnd) && let Some(paint) = user.paints.get_mut(hwnd) {
             let frames = framed(window, user.roles.of(hwnd));
-            window.border.shown(frames);
+            paint.border.shown(frames);
         }
     }
     Ok(())
@@ -60,7 +61,7 @@ fn renew_tree(user: &mut User, hwnd: Hwnd, region: &Region) -> Result<(), End> {
 fn place(user: &User, hwnd: Hwnd) -> Result<(Area, Hwnd), End> {
     let window = user.window(hwnd.0).ok_or(state("描き直す子が無い"))?;
     let parent = user.parent_of(hwnd).ok_or(state("描き直す子の親が無い"))?;
-    Ok((local(window.window, (0, 0)), parent))
+    Ok((local(window.window, Point { x: 0, y: 0 }), parent))
 }
 
 /// 子が見えたときに枠 (WM_NCPAINT) から描くか: ゲストのクラスのウィンドウ、ダイアログ、押しボタン (guest/sheettabs.golden の Button の 0x85)、
@@ -84,12 +85,12 @@ const fn framed(window: &Window, role: &Role) -> bool {
 /// - 後: `rect` が `hwnd` の更新の領域にあり、WS_CLIPCHILDREN でなければ重なる子孫の更新の領域にもある @test(sake::guests dlgpage::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
 /// - 失敗: 変えうる user — 子孫の一つが無いと分かる
 pub(super) fn uncovered(user: &mut User, hwnd: Hwnd, rect: Rect) -> Result<(), End> {
-    let Some(window) = user.windows.get_mut(hwnd) else { return Ok(()) };
-    window.uncover(rect);
+    let Some(window) = user.windows.get(&hwnd) else { return Ok(()) };
+    user.paints.get_mut(hwnd).ok_or(state("描き直すウィンドウが無い"))?.uncover(window.client(), rect);
     if window.style & super::frame::WS_CLIPCHILDREN != 0 {
         return Ok(());
     }
-    let region = Region::rect(local(rect, (0, 0)));
+    let region = Region::rect(local(rect, Point { x: 0, y: 0 }));
     for child in super::family::visible_descendants(user, hwnd) {
         renew_tree(user, child, &region)?;
     }
@@ -105,9 +106,9 @@ pub(super) fn appeared(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     user.invalidate_family(hwnd).ok_or(state("見せる子が無い"))?;
     let inner = super::family::visible_descendants(user, hwnd);
     for hwnd in core::iter::once(hwnd).chain(inner) {
-        if let Some(window) = user.windows.get_mut(hwnd) {
-            let frames = framed(window, user.roles.of(hwnd)) && !window.update.is_empty();
-            window.border.shown(frames);
+        let dirty = user.dirty(hwnd);
+        if let Some(window) = user.windows.get(&hwnd) && let Some(paint) = user.paints.get_mut(hwnd) {
+            paint.border.shown(framed(window, user.roles.of(hwnd)) && dirty);
         }
     }
     Ok(())
@@ -121,7 +122,7 @@ pub(super) fn appeared(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
 /// - 失敗: 変えうる user — 親の領域を足した後で子が無いと分かる
 pub(super) fn resized(user: &mut User, hwnd: Hwnd, old: Rect) -> Result<(), End> {
     let (new, parent) = place(user, hwnd)?;
-    let old = local(old, (0, 0));
+    let old = local(old, Point { x: 0, y: 0 });
     let grown = Region::rect(new).without(old);
     renew(user, parent, &Region::rect(old).without(new))?;
     renew(user, parent, &grown)?;
@@ -153,7 +154,7 @@ pub(super) fn frame_region(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: &Reg
 /// - 失敗: 変えうる user — 親の領域を足した後で子が無いと分かる
 pub(super) fn slid(user: &mut User, hwnd: Hwnd, old: Rect) -> Result<(), End> {
     let (new, parent) = place(user, hwnd)?;
-    let old_area = local(old, (0, 0));
+    let old_area = local(old, Point { x: 0, y: 0 });
     renew(user, parent, &Region::rect(old_area).without(new))?;
     renew(user, parent, &Region::rect(new).without(old_area))?;
     if outside(user, parent, old)? {
@@ -169,7 +170,7 @@ pub(super) fn slid(user: &mut User, hwnd: Hwnd, old: Rect) -> Result<(), End> {
 /// - 後: 重ならなければ真 @test(sake::guests minimize::the_default_host_matches_windows)
 pub(super) fn outside(user: &User, parent: Hwnd, rect: Rect) -> Result<bool, End> {
     let client = user.window(parent.0).ok_or(state("親のウィンドウが無い"))?.client();
-    Ok(local(rect, (0, 0)).intersect(local(client, (0, 0))).is_empty())
+    Ok(local(rect, Point { x: 0, y: 0 }).intersect(local(client, Point { x: 0, y: 0 })).is_empty())
 }
 
 /// 画面の座標の長方形 `rect` が、ウィンドウ `parent` のクライアントに収まるか。
@@ -179,6 +180,6 @@ pub(super) fn outside(user: &User, parent: Hwnd, rect: Rect) -> Result<bool, End
 /// - 後: 収まれば真 @test(sake::guests minimize::the_default_host_matches_windows)
 pub(super) fn inside(user: &User, parent: Hwnd, rect: Rect) -> Result<bool, End> {
     let client = user.window(parent.0).ok_or(state("親のウィンドウが無い"))?.client();
-    let area = local(rect, (0, 0));
-    Ok(area.intersect(local(client, (0, 0))) == area)
+    let area = local(rect, Point { x: 0, y: 0 });
+    Ok(area.intersect(local(client, Point { x: 0, y: 0 })) == area)
 }

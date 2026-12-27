@@ -96,9 +96,10 @@ impl Footprint {
             *found = load(self.tap(at, size, place));
         }
         while count > 1 {
-            count /= 2;
+            count >>= 1;
             for place in 0..count {
-                let [first, second] = [place * 2, place * 2 + 1].map(|at| found.get(at).copied().absent(Absent::PastEnd, [T::default(); PARTS]));
+                let even = place.saturating_mul(2);
+                let [first, second] = [even, even.saturating_add(1)].map(|at| found.get(at).copied().absent(Absent::PastEnd, [T::default(); PARTS]));
                 if let Some(found) = found.get_mut(place) {
                     *found = halves(first, second);
                 }

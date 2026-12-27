@@ -2,10 +2,11 @@
 
 use sake_cpu::decode::Cursor;
 use sake_cpu::decode::sse::Mandatory;
+use sake_cpu::ieee::Size;
 use sake_cpu::inst::sse::Int;
 
 use crate::inst::Place;
-use crate::inst::sse::{Binary, Blend, Choice, Combine, Element, Extended, Lane, Pair, Sse, Way, Widening, Xmm};
+use crate::inst::sse::{Binary, Blend, Choice, Combine, Element, Extended, Lane, Lanes, Pair, Sse, Way, Widening, Xmm};
 use crate::state::{Width, XmmReg};
 
 use super::{DecodeError, ModRm, Prefixes, Rm, modrm};
@@ -116,7 +117,7 @@ const fn whole(modrm: &ModRm, prefixes: &Prefixes) -> Place {
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, modrm: &ModRm, number: u8) -> Result<Sse, DecodeError> ensures cur: Cursor[len, #out], at <= out)]
 fn immediate(cur: &mut Cursor<'_>, prefixes: &Prefixes, modrm: &ModRm, number: u8) -> Result<Sse, DecodeError> {
     // 扱わない番号は、即値が足りなくても `Unsupported`。
-    if !matches!(number, 0x0C..=0x0F | 0x14..=0x17 | 0x20..=0x22 | 0x42) {
+    if !matches!(number, 0x08..=0x0F | 0x14..=0x17 | 0x20..=0x22 | 0x40..=0x42) {
         return Err(DecodeError::Unsupported);
     }
     let control = cur.u8()?;
@@ -125,7 +126,16 @@ fn immediate(cur: &mut Cursor<'_>, prefixes: &Prefixes, modrm: &ModRm, number: u
     let extract = |lane| Sse::Extract { lane, dst: whole(modrm, prefixes), src: xmm, index: control };
     let insert = |lane| Sse::Insert { lane, dst: xmm, src: whole(modrm, prefixes), index: control };
     let binary = |op| modrm.arithmetic(Arithmetic::Extended(op));
+    let other = modrm.xmm_operand();
+    let round = |lanes| Sse::Round { lanes, control, dst: xmm, src: other };
+    let dot = |size| Sse::DotProduct { size, control, dst: xmm, src: other };
     Ok(match number {
+        0x08 => round(Lanes::Ps),
+        0x09 => round(Lanes::Pd),
+        0x0A => round(Lanes::Ss),
+        0x0B => round(Lanes::Sd),
+        0x40 => dot(Size::Single),
+        0x41 => dot(Size::Double),
         0x0C => binary(Extended::Blend(Blend::Singles, control)),
         0x0D => binary(Extended::Blend(Blend::Doubles, control)),
         0x0E => binary(Extended::Blend(Blend::Words, control)),

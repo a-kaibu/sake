@@ -118,6 +118,7 @@ fn gdi_system_wide_chars() {
         (0 | 0x80, 0, CodePage::Western) => assert_eq!(got, Some([0, range.last, 1, 2])),
         (0 | 0x80, 0x20, CodePage::Japanese) => assert_eq!(got, Some([0x20, range.last, 0xFF65, 0x20])),
         (0 | 0x80, 0x20, CodePage::Western) => assert_eq!(got, Some([0x20, range.last, 0x1F, 0x20])),
+        (0 | 0x80, 13, CodePage::Western) => assert_eq!(got, Some([13, range.last, 12, 13])),
         _ => assert_eq!(got, None),
     }
 }

@@ -17,6 +17,7 @@ mod charset;
 mod colorspace;
 mod dc;
 pub mod artwork;
+mod canvas;
 mod dcattr;
 mod deletion;
 mod family;
@@ -676,10 +677,7 @@ impl Gdi {
     /// - 後: DC が選んでいる DIB @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn dib_of(&self, dc: &DcState) -> Option<&Dib> {
-        match self.bitmap(dc.bitmap()?)? {
-            Bitmap::Dib(dib) => Some(dib),
-            Bitmap::Default | Bitmap::Device(_) | Bitmap::Artwork(_) => None,
-        }
+        sake_gdi32_core::canvas::Canvas::selected_dib(self, dc)
     }
 
     /// ブラシを選んでいる DC があるか。

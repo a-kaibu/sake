@@ -428,8 +428,8 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
             }
         }
         Check::FramePainted(hwnd) => {
-            if let Some(window) = ctx.dll_mut().windows.get_mut(hwnd) {
-                window.border.painted();
+            if let Some(paint) = ctx.dll_mut().paints.get_mut(hwnd) {
+                paint.border.painted();
             }
             settle(ctx, hwnd)?;
         }
@@ -512,9 +512,9 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
             super::msg::queue(ctx.dll_mut(), thread)?.replying.end(Sender::Notify).ok_or(state("返った手続きの知らせが一番内側の送り手でない"))?;
         }
         Check::Erase(hwnd) => {
-            if let Some(window) = ctx.dll_mut().windows.get_mut(hwnd) {
-                window.erase = false;
-                window.unerased = result == 0;
+            if let Some(paint) = ctx.dll_mut().paints.get_mut(hwnd) {
+                paint.erase = false;
+                paint.unerased = result == 0;
             }
         }
         Check::Control { control, part } => {
@@ -566,10 +566,8 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 if send.message == input::WM_ACTIVATE && matches!(send.wparam, Param::Value(input::WA_INACTIVE) | Param::Inactive(_))
                 {
                     let moves = ctx.dll().desktop.pointer.moves();
-                    if let Some(window) = ctx.dll_mut().windows.get_mut(send.hwnd) {
-                        window.deactivations = window.deactivations.checked_add(1).ok_or(state("WM_ACTIVATE の回数が 32 ビットを超えた"))?;
-                        window.left = moves;
-                        let now = window.deactivations;
+                    if ctx.dll().window(send.hwnd.0).is_some() {
+                        let now = ctx.dll_mut().marks.deactivated(send.hwnd, moves).ok_or(state("WM_ACTIVATE の回数が 32 ビットを超えた"))?;
                         let alarms = ctx.dll().desktop.feeds.lost(send.hwnd, now);
                         input::ring(ctx.env(), alarms)?;
                     }
