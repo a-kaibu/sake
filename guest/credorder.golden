@@ -1,4 +1,1 @@
-persists: d1 c1 b2 a3
-persists.swapped: d1 c1 a2 b3
-persists.moved: d1 a2 c3
-cleared.error=0x00000490
+measure
