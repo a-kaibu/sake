@@ -660,6 +660,60 @@ static void kinds(void) {
     remove("mix.x.wild", L"*.sake-test-m.example", 3, 0);
 }
 
+/* 種類の違う同じ名前が同じ置き場を使うかと、domain の種類の blob と、利用者名の残りの形。 */
+static void shared(void) {
+    CREDENTIAL c;
+    DWORD type, other, i;
+    static const char *const types[] = {"0", "1", "2", "3", "4", "5"};
+    static const WCHAR *const users[] = {L"a\\b@c", L"a@b@c", L" name ", L"a b\\c d", L"name@ ", L"x\\ "};
+    static const char *const labels[] = {"v.slashat", "v.twoat", "v.padded", "v.spaces", "v.atspace", "v.slashspace"};
+    for (type = 1; type <= 5; type++) {
+        for (other = 1; other <= 5; other++) {
+            if (type == other) {
+                continue;
+            }
+            for (i = 0; i < 2; i++) {
+                clear(&c);
+                c.target = L"sake-test-pair";
+                c.type = i == 0 ? type : other;
+                c.user = c.type == 3 ? L"@@BAAAAAAAAAAAAAAAAAAAAAAAAAAA" : L"domain\\name";
+                put(types[type]);
+                put(types[other]);
+                write(".pair.write", &c, 0);
+            }
+            put(types[type]);
+            put(types[other]);
+            list(".pair.list", L"sake-test-pair", 0);
+            remove("pair.x", L"sake-test-pair", type, 0);
+            remove("pair.x", L"sake-test-pair", other, 0);
+        }
+    }
+    for (type = 2; type <= 3; type++) {
+        clear(&c);
+        c.target = L"sake-test-blob";
+        c.type = type;
+        c.user = L"@@BAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+        c.size = 4;
+        c.blob = (const BYTE *)"a\0b\0";
+        put(types[type]);
+        write(".blob.write", &c, 0);
+        put(types[type]);
+        read(".blob.read", L"sake-test-blob", type, 0);
+        asked("blob.ask", L"sake-test-blob", 0, 0, 0, 0, 0);
+        list("blob.list", L"sake-test-blob", 0);
+        remove("blob.x", L"sake-test-blob", type, 0);
+    }
+    for (i = 0; i < sizeof(users) / sizeof(users[0]); i++) {
+        clear(&c);
+        c.target = L"sake-test-u";
+        c.type = 2;
+        c.user = users[i];
+        write(labels[i], &c, 0);
+        read(labels[i], L"sake-test-u", 2, 0);
+        remove(labels[i], L"sake-test-u", 2, 0);
+    }
+}
+
 void entry(void) {
     CREDENTIAL c;
     ATTRIBUTE attributes[2];
@@ -867,6 +921,7 @@ void entry(void) {
     matching();
     precedence();
     kinds();
+    shared();
     remove("x.backslash", L"sake-test\\r", 2, 0);
     remove("x.server", L"sake-test-server", 2, 0);
     remove("x.server2", L"sake-test-server2", 2, 0);
