@@ -1,6 +1,7 @@
 //! 描画の文脈: 状態と、行列の積み場と、状態の積み場と、最初の誤り。
 
 use sake_geom::Size;
+use crate::framebuffer::Framebuffers;
 use crate::texture::cloth::Slopes;
 use crate::array::{Arrays, Saved};
 use sake_save::Save;
@@ -125,6 +126,9 @@ pub struct Context {
     /// 積んだ頂点の配列と画像の並び (glPushClientAttrib)。
     #[save(21, absent = Vec::new())]
     pub(crate) client: Vec<Saved>,
+    /// フレームバッファーと、結んでいるもの。
+    #[save(23, absent = Framebuffers::default())]
+    pub framebuffers: Framebuffers,
     /// 積んだ状態 (glPushAttrib)。
     #[save(10)]
     saved: Vec<Pushed>,
@@ -143,7 +147,7 @@ impl Context {
     /// - 後: 初めの状態、単位行列、空の積み場、誤り無し @test(only_the_first_error_is_kept)
     #[must_use]
     pub fn new(format: Format, Size { width, height }: Size<u32>) -> Context {
-        Context { format, groups: Groups::new(format, Size { width, height }), matrices: Matrices::default(), unpack: Store::START, maps: Maps::default(), pack: Store::START, drawing: None, batch: Batch::START, primed: false, woken: false, textures: Textures::START, absent: None, draft: None, depth: 0, list_mode: 0, overflowed: false, slopes: Slopes { across: [0.0; 3], up: [0.0; 3] }, call_base: 0, arrays: Arrays::START, client: Vec::new(), saved: Vec::new(), error: None }
+        Context { format, groups: Groups::new(format, Size { width, height }), matrices: Matrices::default(), unpack: Store::START, maps: Maps::default(), pack: Store::START, drawing: None, batch: Batch::START, primed: false, woken: false, textures: Textures::START, absent: None, draft: None, depth: 0, list_mode: 0, overflowed: false, slopes: Slopes { across: [0.0; 3], up: [0.0; 3] }, call_base: 0, arrays: Arrays::START, client: Vec::new(), framebuffers: Framebuffers::default(), saved: Vec::new(), error: None }
     }
 
     /// glBegin と glEnd の外か。
