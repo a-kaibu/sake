@@ -2,6 +2,7 @@
 
 use sake_save::Save;
 pub(super) use sake_dwrite_core::collections::Model;
+pub(super) use sake_dwrite_core::giving::Home;
 use super::fonts::{FaceKey, FamilyRow, FontRow, Look, Texts};
 use super::format::Format;
 use super::layout::state::Layout;
@@ -22,15 +23,6 @@ pub(super) enum Face {
     List,
     /// 別のポインタの IDWriteFontFaceReference (書体の実体)。
     Reference,
-}
-
-/// 家族と一覧と書体の置き場所: 持っている集まりと家族のポインタ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Home {
-    /// 書体の集まり。
-    pub(super) collection: u32,
-    /// 書体の家族。
-    pub(super) family: u32,
 }
 
 /// 書体の実体。
