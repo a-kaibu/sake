@@ -7533,6 +7533,12 @@ about = "プロセスで最初の GetSystemMetrics の番号ごとの最後の�
 golden = true
 
 [[guest]]
+name = "oncesized"
+about = "他の user32 の関数の後の、プロセスで最初の SPI_GETNONCLIENTMETRICS の最後のエラーのゲスト (`guest/oncesized.c`、Notepad++)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "screendev"
 about = "装置名を渡す画面の設定と登録の設定 (EnumDisplaySettingsA) のゲスト (`guest/screendev.c`、体験版 35b2 の Unity)。"
 golden = true

@@ -86,7 +86,7 @@ const _: () = assert!(core::mem::size_of::<Role>() <= 48);
 pub static APIS: [Api; 8] = [
     row!(User32, "SetParent", super::reparent::set_parent),
     row!(User32, "GetWindow", portable get_window),
-    row!(User32, "GetDlgCtrlID", portable ids::get_dlg_ctrl_id),
+    row!(User32, "GetDlgCtrlID", portable ids::get_dlg_ctrl_id, crate::frame::FirstUse::SIZED),
     row!(User32, "GetClassNameA", portable get_class_name_a),
     row!(User32, "GetClassNameW", portable get_class_name_w),
     row!(User32, "MapWindowPoints", portable map_window_points),
