@@ -270,7 +270,12 @@ fn get_device_caps(ctx: &mut Ctx<'_, '_, Gdi>, (dc, index): (Hdc, Index)) -> Res
 /// # 契約
 /// - 後: 画素ごとに青・緑・赤と上の 8 ビットの 4 バイト @test(sake::guests loadbitmap::the_default_host_matches_windows) @kani(gdi_screen_bits_spare)
 fn screen_bits(device: &Device) -> Vec<u8> {
-    device.every_raw().iter().flat_map(|raw| raw.to_le_bytes()).collect()
+    let raws = device.every_raw();
+    let mut bytes = Vec::with_capacity(size_of_val(raws.as_slice()));
+    for raw in &raws {
+        bytes.extend_from_slice(&raw.to_le_bytes());
+    }
+    bytes
 }
 
 /// 詰めた DIB から読んだ画素 `pixels` の、32 ビットの装置のビットマップを作る (LoadBitmapA)。
