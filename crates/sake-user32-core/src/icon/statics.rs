@@ -16,13 +16,19 @@ pub fn icon_image(group: &[u8]) -> Result<u16, GroupRefusal> {
     if group.len() < GROUP_HEADER || word(group, 0) != 0 || word(group, 2) != 1 {
         return Err(GroupRefusal::Broken);
     }
-    let entries = group.get(GROUP_HEADER..).absent(Absent::PastEnd, &[]).as_chunks::<GROUP_ENTRY>().0.iter().map(<[u8; GROUP_ENTRY]>::as_slice).take(usize::from(word(group, 4)));
     let side = [MEASURED_SIDE.to_le_bytes()[0]; 2];
-    entries
-        .filter(|entry| entry.starts_with(&side) && word(entry, 6) <= 8)
-        .max_by_key(|entry| word(entry, 6))
-        .map(|entry| word(entry, 12))
-        .ok_or(GroupRefusal::Broken)
+    let mut entries = group.get(GROUP_HEADER..).absent(Absent::PastEnd, &[]);
+    let mut left = word(group, 4);
+    let mut best: Option<(u16, u16)> = None;
+    while left > 0 && entries.len() >= GROUP_ENTRY {
+        let bits = word(entries, 6);
+        if entries.starts_with(&side) && bits <= 8 && best.is_none_or(|(most, _)| bits >= most) {
+            best = Some((bits, word(entries, 12)));
+        }
+        entries = entries.get(GROUP_ENTRY..).absent(Absent::PastEnd, &[]);
+        left = left.saturating_sub(1);
+    }
+    best.map(|(_, id)| id).ok_or(GroupRefusal::Broken)
 }
 
 /// 32x32 のアイコンの画素 `at` を、下の色 `old` の上に描いた色: AND の面が 1 なら下の色と XOR の色の排他的論理和、0 なら XOR の色。
