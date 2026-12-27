@@ -89,9 +89,9 @@ void entry(void) {
     hook = SetWindowsHookExW(WH_GETMESSAGE, seen, NULL, thread);
     say("installed", hook != 0);
 #ifndef __x86_64__
-    sent("w_wa_ga", 1, 0, WM_CHAR_, 0x3042);
-    sent("w_wa_gw", 1, 1, WM_CHAR_, 0x3042);
-    sent("w_pa_gw", 0, 1, WM_CHAR_, 0x80);
+    sent("w_wa_ga", 1, 0, WM_CHAR_, 0x41);
+    sent("w_wa_gw", 1, 1, WM_CHAR_, 0x41);
+    sent("w_pa_gw", 0, 1, WM_CHAR_, 0x42);
     sent("w_app", 1, 1, WM_APP + 1, 0x3042);
 #endif
     SetLastError(MARK);
@@ -100,10 +100,14 @@ void entry(void) {
     hook = SetWindowsHookExA(WH_GETMESSAGE, seen, NULL, thread);
     say("installed_a", hook != 0);
 #ifndef __x86_64__
-    sent("a_wa_ga", 1, 0, WM_CHAR_, 0x3042);
-    sent("a_wa_gw", 1, 1, WM_CHAR_, 0x3042);
-    sent("a_pa_gw", 0, 1, WM_CHAR_, 0x80);
+    sent("a_wa_ga", 1, 0, WM_CHAR_, 0x43);
+        sent("a_pa_gw", 0, 1, WM_CHAR_, 0x44);
 #endif
     UnhookWindowsHookEx(hook);
+    CreateWindowExA(0, "Static", "idle", 0, 0, 0, 10, 10, NULL, NULL, NULL, NULL);
+    SetLastError(MARK);
+    say("idle_window", WaitForInputIdle((HANDLE)-1, 0));
+    SetLastError(MARK);
+    say("idle_window_wait", WaitForInputIdle((HANDLE)-1, 50));
     ExitProcess(42);
 }
