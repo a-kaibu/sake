@@ -114,6 +114,30 @@ static void scenario(const char *name, DWORD parent_style, int parts, HGDIOBJ fo
     DestroyWindow(parent);
 }
 
+/* 一つの帯の書体を替えていったときの高さ。 */
+static void refont(HGDIOBJ first, HGDIOBJ second) {
+    HGDIOBJ fonts[2];
+    HWND parent;
+    HWND bar;
+    RECT rect;
+    int index;
+
+    put("== refont\r\n");
+    parent = CreateWindowExA(0, "SakeStatusPaint", "parent", 0x80000000u, 0, 0, WIDTH, 100, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    bar = CreateStatusWindowW(0x50000000, READY, parent, 5);
+    fonts[0] = first;
+    fonts[1] = second;
+    for (index = 0; index < 2; index++) {
+        SendMessageW(bar, WM_SETFONT_, (WPARAM)fonts[index], 0);
+        GetClientRect(bar, &rect);
+        rect_line("set ", &rect);
+        SendMessageW(bar, WM_SIZE_, 0, 0);
+        GetClientRect(bar, &rect);
+        rect_line("sized ", &rect);
+    }
+    DestroyWindow(parent);
+}
+
 static void run(void) {
     BITMAPINFOHEADER header = {0};
     DWORD fonts = 0;
@@ -144,6 +168,12 @@ static void run(void) {
     scenario("simple", 0x80000000u, 0, font, dc);
     scenario("parts", 0x80000000u, 1, font, dc);
     scenario("grip", 0x00CF0000u, 1, font, dc);
-    scenario("large", 0x80000000u, 1, CreateFontA(-24, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "SakeDlg Probe"), dc);
-    scenario("small", 0x80000000u, 1, CreateFontA(-8, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "SakeDlg Probe"), dc);
+    {
+        HGDIOBJ large = CreateFontA(-24, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "SakeDlg Probe");
+        HGDIOBJ small = CreateFontA(-8, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "SakeDlg Probe");
+
+        scenario("large", 0x80000000u, 1, large, dc);
+        scenario("small", 0x80000000u, 1, small, dc);
+        refont(large, small);
+    }
 }
