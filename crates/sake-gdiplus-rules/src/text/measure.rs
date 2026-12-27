@@ -162,8 +162,6 @@ impl Ruler {
     ///
     /// # 契約
     /// - 後: 始めの幅と間隔を順に足した位置を、行に割り付ける細かさに丸めた位置。最後の間隔は丸めて持つ @test(tab_stops_do_not_go_back) @test(sake::guests gdipmeas::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 幅はどの値でも
     #[must_use]
     pub fn stops(&self, first: Real, widths: &[Real]) -> Option<Tabs> {
         let grid = |stop: Real| Some(self.gridded(stop)).filter(|units| *units >= 0).map(i64::from);

@@ -9,16 +9,31 @@ use sake_kernel32_core::critical::Pool;
 /// `RTL_CRITICAL_SECTION_DEBUG` は Type (番地の幅に揃えた 16 ビット)、CriticalSection、ProcessLocksList (Flink・Blink)、EntryCount、
 /// ContentionCount、Flags、予備 (4 バイトずつ)。
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Shape(pub(super) Word);
+pub struct Shape(Word);
 
 impl Shape {
+    /// 番地の幅が `word` のプログラムの並び。
+    ///
+    /// 篩型で絞らない: 幅はどちらでも (並びを選ぶだけ)
+    #[must_use]
+    pub const fn of(word: Word) -> Self {
+        Self(word)
+    }
+
+    /// 番地の幅。
+    #[must_use]
+    pub const fn word(self) -> Word {
+        self.0
+    }
+
     /// LockCount の位置 (RecursionCount がすぐ後ろ)。
     ///
     /// # 契約
     /// - 後: 番地一つの後ろ @kani(section_shape)
     #[flux_rs::spec(fn(Self) -> u32{at: at <= 8})]
-    pub(super) const fn lock_count(self) -> u32 {
-        self.0.len()
+    #[must_use]
+    pub const fn lock_count(self) -> u32 {
+        self.0.size()
     }
 
     /// SpinCount の位置。
@@ -26,7 +41,8 @@ impl Shape {
     /// # 契約
     /// - 後: 構造の最後の語 @kani(section_shape)
     #[flux_rs::spec(fn(Self) -> u32{at: at <= 32})]
-    pub(super) const fn spin_count(self) -> u32 {
+    #[must_use]
+    pub const fn spin_count(self) -> u32 {
         match self.0 {
             Word::Narrow => 20,
             Word::Wide => 32,
@@ -38,8 +54,9 @@ impl Shape {
     /// # 契約
     /// - 後: 番地一つの後ろ @kani(section_shape)
     #[flux_rs::spec(fn(Self) -> u32{at: at <= 8})]
-    pub(super) const fn blink(self) -> u32 {
-        self.0.len()
+    #[must_use]
+    pub const fn blink(self) -> u32 {
+        self.0.size()
     }
 
     /// 記録の ProcessLocksList の位置。置き場の列の頭の長さでもある。
@@ -47,7 +64,8 @@ impl Shape {
     /// # 契約
     /// - 後: 番地二つの後ろ @kani(section_shape)
     #[flux_rs::spec(fn(Self) -> u32{at: at <= 16})]
-    pub(super) const fn links(self) -> u32 {
+    #[must_use]
+    pub const fn links(self) -> u32 {
         match self.0 {
             Word::Narrow => 8,
             Word::Wide => 16,
@@ -128,7 +146,8 @@ impl Shape {
     /// - 後: 構造の全てのバイト (24 か 40) @kani(section_images)
     ///
     /// 篩型で絞らない: 回る回数の欄はどの値でも (写すだけ)
-    pub(super) fn section(self, spin: u32) -> Vec<u8> {
+    #[must_use]
+    pub fn section(self, spin: u32) -> Vec<u8> {
         self.image(&[self.0.ones()], &[u32::MAX, 0], &[0, 0, u64::from(spin)])
     }
 
@@ -138,7 +157,8 @@ impl Shape {
     /// - 後: 構造の長さの 0 @kani(section_images)
     ///
     /// 篩型で絞らない: 長さは幅ごとの定数で、証明が値を確かめる
-    pub(super) fn deleted(self) -> Vec<u8> {
+    #[must_use]
+    pub fn deleted(self) -> Vec<u8> {
         self.image(&[0], &[0, 0], &[0, 0, 0])
     }
 
@@ -159,7 +179,8 @@ impl Shape {
     /// - 後: 記録の長さの 0 @kani(section_images)
     ///
     /// 篩型で絞らない: 長さは幅ごとの定数で、証明が値を確かめる
-    pub(super) fn cleared(self) -> Vec<u8> {
+    #[must_use]
+    pub fn cleared(self) -> Vec<u8> {
         self.image(&[0; 4], &[0; 4], &[])
     }
 }

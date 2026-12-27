@@ -68,7 +68,8 @@ fn detach_order(edges: &[(bool, Vec<usize>)], first: usize) -> Option<Vec<usize>
 /// - 後: 番号が `order` に無く、`edges` で `at` へ続くものがあれば真 @test(modules_leave_depth_first_after_their_importers)
 ///
 /// 篩型で絞らない: 番号は並びの中の位置で、外のものは無い
-fn held(edges: &[(bool, Vec<usize>)], order: &[usize], at: usize) -> bool {
+#[must_use]
+pub fn held(edges: &[(bool, Vec<usize>)], order: &[usize], at: usize) -> bool {
     for (index, (_, targets)) in edges.iter().enumerate() {
         if targets.contains(&at) && !order.contains(&index) {
             return true;
@@ -95,11 +96,12 @@ fn edges(modules: &[Module]) -> Vec<(bool, Vec<usize>)> {
 /// 終わりの知らせを送って外す DLL の名前 (送る順)。作れるのは [`leaving`] だけなので、順は必ず [`detach_order`]。
 #[derive(Clone, Debug, Save)]
 #[save(transparent)]
-pub(super) struct Leaving(Vec<String>);
+pub struct Leaving(Vec<String>);
 
 impl Leaving {
     /// 送る順の名前。
-    pub(super) fn names(&self) -> &[String] {
+    #[must_use]
+    pub fn names(&self) -> &[String] {
         &self.0
     }
 
@@ -123,7 +125,7 @@ impl Leaving {
 /// - 後: まだ着くなら空。他は [`detach_order`] の順 @test(sake::guests loadplug::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号は並びの中の位置で、外なら空
-pub(super) fn leaving(modules: &[Module], api: &'static str, first: usize) -> Result<Leaving, End> {
+pub fn leaving(modules: &[Module], api: &'static str, first: usize) -> Result<Leaving, End> {
     let edges = edges(modules);
     if !unreached(&edges).contains(&first) {
         return Ok(Leaving(Vec::new()));

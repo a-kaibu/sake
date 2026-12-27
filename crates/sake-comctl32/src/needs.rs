@@ -314,5 +314,5 @@ pub(super) const fn register(ctx: &mut Ctx<'_, '_, Comctl32>, classes: u32) {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — manifest を読むために借りる
 pub(super) fn is_version6(ctx: &mut Ctx<'_, '_, Comctl32>) -> Result<bool, End> {
-    Ok(sake::win::kernel32::manifest::common_controls(&mut ctx.base())?.version6)
+    Ok(sake_kernel32::manifest::common_controls(&mut ctx.base())?.version6)
 }

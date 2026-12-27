@@ -27,7 +27,7 @@ fn section_wake_handed() {
 #[kani::unwind(29)]
 fn section_shape() {
     let word: Word = kani::any();
-    let shape = Shape(word);
+    let shape = Shape::of(word);
     let fields = [shape.lock_count(), shape.spin_count(), shape.blink(), shape.links(), shape.contentions(), shape.record_len(), shape.pool().bytes()];
     let expected = match word {
         Word::Narrow => [4, 20, 4, 8, 20, 32, 0x9000],
@@ -51,8 +51,8 @@ fn section_shape() {
 #[kani::unwind(49)]
 fn section_images() {
     let (spin, cs, flink, blink): (u32, u32, u32, u32) = (kani::any(), kani::any(), kani::any(), kani::any());
-    let narrow = Shape(Word::Narrow);
-    let wide = Shape(Word::Wide);
+    let narrow = Shape::of(Word::Narrow);
+    let wide = Shape::of(Word::Wide);
     let field = |image: &[u8], at: usize| u32::from_le_bytes([image[at], image[at + 1], image[at + 2], image[at + 3]]);
     let section = narrow.section(spin);
     assert_eq!([0, 4, 8, 12, 16, 20].map(|at| field(&section, at)), [u32::MAX, u32::MAX, 0, 0, 0, spin]);

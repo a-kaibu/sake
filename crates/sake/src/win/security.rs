@@ -7,7 +7,9 @@ use crate::guest::Va;
 use crate::win::api::unsupported;
 use crate::win::Env;
 
-/// SECURITY_ATTRIBUTES (nLength・lpSecurityDescriptor・bInheritHandle) を確かめる。Windows 実機の CreateFileA は
+/// SECURITY_ATTRIBUTES (nLength・lpSecurityDescriptor・bInheritHandle) を確かめる。
+///
+/// Windows 実機の CreateFileA は
 /// 記述子が NULL なら nLength (0・12・100) と bInheritHandle (0・1) に関わらず NULL の属性と同じに開く
 /// (guest/filesec.golden)。継承の印は、作ったハンドルの印 ([`crate::win::handles::Handles::set_inherited`]) にする。
 ///
@@ -19,7 +21,7 @@ use crate::win::Env;
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(kome::ProcessId, &mut Env, &str, u32) -> Result<bool, End>)]
-pub(crate) fn attributes(process: kome::ProcessId, env: &mut Env<'_>, api: &'static str, security: u32) -> Result<bool, End> {
+pub fn attributes(process: kome::ProcessId, env: &mut Env<'_>, api: &'static str, security: u32) -> Result<bool, End> {
     let mut bytes = [0u8; 12];
     if abi::read_into(process, env, Va::new(security), &mut bytes).or_fault()?.is_err() {
         return Err(unsupported(api, CoreCase::UnreadableSecurityAttributes));

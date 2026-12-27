@@ -11,8 +11,9 @@ mod path {
     use sake::run::CodePage;
     use sake::host::HostPath;
     use sake::win::kernel32::names::NamePage;
-    use sake::win::kernel32::fullpath::full_units;
-    use sake::win::kernel32::path::{PathError, Search, matches, ntfs_order, resolve, resolve_wide, search};
+    use sake_kernel32::fullpath::full_units;
+    use sake::win::kernel32::path::{PathError, matches, resolve};
+    use sake_kernel32::path::{Search, ntfs_order, resolve_wide, search};
     use sake::text::{Wide, Wtf8};
 
     /// 道筋の部分の文字列 (試験の名前は対になっていないサロゲートを含まない)。
