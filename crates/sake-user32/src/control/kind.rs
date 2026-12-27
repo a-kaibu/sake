@@ -257,10 +257,18 @@ pub(super) fn named(name: &[u16]) -> ItemClass {
     }
 }
 
-/// ボタンの様式の下位 16 ビット `body` の印の形。
+/// ボタンの様式の下位 16 ビット `body` のチェックボックスかラジオボタン。
 ///
 /// # 契約
-/// - 後: BS_RADIOBUTTON (4) と BS_AUTORADIOBUTTON (9) は丸、他は四角 @test(sake::guests radio::the_default_host_matches_windows)
-pub(super) const fn mark_of(body: u32) -> Mark {
-    if matches!(body, super::BS_RADIOBUTTON | super::BS_AUTORADIOBUTTON) { Mark::Dot } else { Mark::Tick }
+/// - 拒む: その他のボタンなら `None` @test(sake::guests radio::the_default_host_matches_windows)
+/// - 後: BS_CHECKBOX (2)・BS_AUTOCHECKBOX (3) は四角、BS_RADIOBUTTON (4)・BS_AUTORADIOBUTTON (9) は丸の印で、3 と 9 は自分で印を替える @test(sake::guests radio::the_default_host_matches_windows)
+pub(super) const fn check_button(body: u32) -> Option<Kind> {
+    let (automatic, mark) = match body {
+        2 => (false, Mark::Tick),
+        3 => (true, Mark::Tick),
+        4 => (false, Mark::Dot),
+        9 => (true, Mark::Dot),
+        _ => return None,
+    };
+    Some(Kind::CheckBox { automatic, checked: false, mark })
 }
