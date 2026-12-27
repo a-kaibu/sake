@@ -106,3 +106,11 @@ proptest! {
         prop_assert_eq!((got.right.wrapping_sub(left), got.bottom.wrapping_sub(top)), (width, height));
     }
 }
+
+proptest! {
+    #[test]
+    fn a_menu_bar_only_grows_the_top(border in 0i32..20, top in 0i32..60, edge in 0i32..3, height in 0i32..100) {
+        let insets = Insets { border, top, edge };
+        prop_assert_eq!(insets.with_bar(height), Insets { border, top: top.saturating_add(height), edge });
+    }
+}

@@ -1,6 +1,6 @@
 //! プロパティシートのページの形と、呼び返しの決まりの証明。
 
-use super::{Duties, acceptable, text_fields};
+use super::{Duties, Header, acceptable, text_fields};
 
 /// 任意の大きさと旗で、受け取るのは 40 から 4096 と下の 19 ビットの旗だけで、写す文字列の欄は互いに違い、見出しの旗が無ければ初めの版の
 /// 大きさ 40 に、あれば 48 に収まること。
@@ -8,7 +8,7 @@ use super::{Duties, acceptable, text_fields};
 #[kani::unwind(7)]
 fn sheet_page_shape() {
     let (size, flags): (u32, u32) = (kani::any(), kani::any());
-    assert_eq!(acceptable(size, flags), (40..=4096).contains(&size) && flags >> 19 == 0);
+    assert_eq!(acceptable(Header { size, flags }), (40..=4096).contains(&size) && flags >> 19 == 0);
     let fields = text_fields(flags);
     let end = if flags & 0x3000 == 0 { 40 } else { 48 };
     let mut last = 8;

@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::convert::{Color, Way, joined, narrowed, narrowed_alpha, premultiplied, turned, widened, widened_alpha, words};
+use super::convert::{Alpha, Color, Way, joined, narrowed, narrowed_alpha, premultiplied, turned, widened, widened_alpha, words};
 use super::format::PixelFormat;
 use super::palette::{Chooser, Palette};
 
@@ -20,7 +20,7 @@ proptest! {
 
     #[test]
     fn premultiplying_never_raises_a_channel(value in any::<u8>(), alpha in any::<u8>()) {
-        let kept = premultiplied(value, alpha);
+        let kept = premultiplied(value, Alpha(alpha));
         prop_assert!(kept <= value && kept <= alpha);
     }
 

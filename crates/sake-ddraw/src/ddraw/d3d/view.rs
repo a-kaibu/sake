@@ -8,7 +8,8 @@ use sake::win::ctx::Ctx;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake_ddraw_core::devices::Edition;
-use sake_ddraw_core::view::{Part, Window, fits, walked};
+use sake_ddraw_core::view::{Part, Walk, Window, fits, walked};
+use sake_raster::geom::Size;
 use sake_save::Save;
 
 use super::backdrop::Backdrop;
@@ -148,7 +149,7 @@ fn hand(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, found: Option<u32>, out
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ComObject, Va, Number)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn next_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, from, out, flag): (ComObject, ComObject, Va, Number)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice3::NextViewport";
-    let found = walked(&any_early(ctx.dll(), API, core_of(ctx.dll(), this.0))?.viewports, from.0, flag.0);
+    let found = walked(&any_early(ctx.dll(), API, core_of(ctx.dll(), this.0))?.viewports, Walk { from: from.0, flag: flag.0 });
     hand(ctx, API, found, out)
 }
 
@@ -217,7 +218,7 @@ fn write_window(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, given): 
     let [_, x, y, width, height, a, b, c, d, e, f] = read_words(ctx, api, given.get())?;
     let target = &surface(ctx.dll(), api, any_device7(ctx.dll(), api, device)?.surface)?.plane;
     let area = [x, y, width, height];
-    let inside = fits(area, target.width(), target.height());
+    let inside = fits(area, Size { width: target.width(), height: target.height() });
     let window = if scaled { Window::scaled(area, [a, b]) } else { Window::boxed(area, [a, b, c, d, e, f]) };
     let Some(window) = window.filter(|_| inside) else { return Ok(Reply::Return(E_INVALIDARG)) };
     viewport_mut(ctx.dll_mut(), api, this.0)?.window = Some(window);
@@ -293,7 +294,7 @@ pub(in crate::ddraw) fn delete_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, lamp):
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ComObject, Va, Number)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn next_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, from, out, flag): (ComObject, ComObject, Va, Number)) -> Result<Reply, End> {
     const API: &str = "IDirect3DViewport3::NextLight";
-    let found = walked(&viewport(ctx.dll(), API, this.0)?.lights, from.0, flag.0);
+    let found = walked(&viewport(ctx.dll(), API, this.0)?.lights, Walk { from: from.0, flag: flag.0 });
     hand(ctx, API, found, out)
 }
 

@@ -14,7 +14,7 @@ use crate::rack::Job;
 use crate::pace::Pace;
 use crate::queue::Event;
 use crate::units::{Context, SampleData};
-use crate::voice::{Listener, Send, Voice, VoiceId};
+use crate::voice::{Course, Listener, Send, Voice, VoiceId};
 
 /// 知らせ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -251,6 +251,7 @@ impl Engine {
         let source = self.voices.get_mut(&voice).and_then(|found| found.source_mut());
         if let (Some(source), Some(out)) = (source, out) {
             let pace = Pace::new(source.format.rate(), source.ratio, out, quantum.frames(out), source.format.walk());
+            source.course = Some(Course { pace, from: source.queue.position() });
             source.queue.begin(pace, source.format.grain());
         }
     }

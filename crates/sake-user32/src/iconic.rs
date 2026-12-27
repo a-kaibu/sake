@@ -225,20 +225,22 @@ pub(crate) fn show(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, c
     Ok(match act(minimized, command).map_err(|case| unsupported(api, case))? {
         None => None,
         Some(Act::Already) => Some(Reply::Return(WAS_VISIBLE)),
-        Some(Act::Minimize(order, after)) => Some(minimize(ctx, api, hwnd, (order, after), WAS_VISIBLE)?),
+        // ShowWindow で最小化した後の最後のエラーは 0 になる (guest/showcmds.golden)。CloseWindow は変えない。
+        Some(Act::Minimize(order, after)) => Some(minimize(ctx, api, hwnd, (order, after), (WAS_VISIBLE, Some(Step::Succeed)))?),
         Some(Act::Restore) => Some(restore(ctx, api, hwnd, WAS_VISIBLE)?),
     })
 }
 
 /// ウィンドウ `hwnd` を最小化する列を始める。送り終えた答えは `answer`。
-fn minimize(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, (order, after): (Order, After), answer: u32) -> Result<Reply, End> {
+fn minimize(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, (order, after): (Order, After), (answer, first): (u32, Option<Step>)) -> Result<Reply, End> {
     let thread = ctx.thread();
     let user = ctx.dll();
     let focused = user.queues.get(&thread).and_then(|queue| queue.focus.hwnd()) == Some(hwnd);
     if !focused || user.desktop.activation.foreground() != Some(hwnd) || user.desktop.capture.is_some() || !measured(user, hwnd) {
         return Err(unsupported(api, User32Case::MinimizeOtherForm));
     }
-    let mut steps = vec![Step::Unfocus, Step::Effect(Effect::Park { hwnd, order })];
+    let mut steps: Vec<Step> = first.into_iter().collect();
+    steps.extend([Step::Unfocus, Step::Effect(Effect::Park { hwnd, order })]);
     steps.extend(moved_steps(hwnd, PARKED, minimize_flags(order)));
     if after == After::Inactive {
         steps.push(Step::Effect(Effect::Deactivate));
@@ -359,7 +361,7 @@ fn close_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, 
         return Ok(reply);
     }
     ctx.dll().refuse_minimized(API, hwnd)?;
-    minimize(ctx, API, hwnd, (Order::Kept, After::Active), TRUE)
+    minimize(ctx, API, hwnd, (Order::Kept, After::Active), (TRUE, None))
 }
 
 fn get_window_placement(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (Hwnd, Va)) -> Result<Reply, End> {

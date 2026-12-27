@@ -77,6 +77,15 @@ fn middle(points: &[Point]) -> Option<Point> {
     Some(Point { x: sum.x / count, y: sum.y / count })
 }
 
+/// 新しい筆の、点から決まらない所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Fresh {
+    /// 中心の色。
+    pub color: u32,
+    /// 塗り方の番号。
+    pub wrap: u32,
+}
+
 impl PathGradient {
     /// 点 `points` が囲む筆。
     ///
@@ -84,7 +93,7 @@ impl PathGradient {
     /// - 拒む: 塗り方が 0 から 4 でないか、点が二つより少ないか、囲む長方形の幅か高さが 0 なら `None`
     /// - 後: 中心は点の平均、囲む色は全て不透明な白、係数は一つ (1)、倍率は 0 @test(the_path_gradient_shapes_match_the_windows_grid)
     #[must_use]
-    pub fn around(points: &[Point], (color, wrap): (u32, u32)) -> Option<PathGradient> {
+    pub fn around(points: &[Point], Fresh { color, wrap }: Fresh) -> Option<PathGradient> {
         let (first, others) = points.split_first()?;
         let rect = bounds(*first, others);
         if wrap > CLAMP || others.is_empty() || rect[2].equals(Real::ZERO) || rect[3].equals(Real::ZERO) {

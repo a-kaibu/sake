@@ -6,7 +6,7 @@ mod proofs;
 mod tests;
 
 use crate::matrix::Matrix;
-use crate::pixel::convert::premultiplied;
+use crate::pixel::convert::{Alpha, premultiplied};
 use crate::warp::{Quad, Spot, Warp};
 use sake_geom::{Point, Size};
 use sake_num::{Absent, OrAbsent as _};
@@ -98,7 +98,7 @@ const FAR: Real = Real::from_bits(0x4b80_0000);
 #[must_use]
 pub fn covering(color: u32) -> u32 {
     let [blue, green, red, alpha] = color.to_le_bytes();
-    u32::from_le_bytes([premultiplied(blue, alpha), premultiplied(green, alpha), premultiplied(red, alpha), alpha])
+    u32::from_le_bytes([premultiplied(blue, Alpha(alpha)), premultiplied(green, Alpha(alpha)), premultiplied(red, Alpha(alpha)), alpha])
 }
 
 /// 画素の `full` 個の標本のうち、塗る `count` 個。

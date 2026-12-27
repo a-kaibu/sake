@@ -11,6 +11,15 @@ use crate::paint::area::Area;
 use crate::paint::shape::Shape;
 use crate::paint::mix::low_word;
 
+/// 絵の一行。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Line {
+    /// 上から数えた行。
+    pub y: u32,
+    /// 絵の幅。
+    pub width: u32,
+}
+
 /// 一つの行の、続く画素の塗り。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Strip {
@@ -76,19 +85,20 @@ impl Cover {
         }
     }
 
-    /// 幅 `width` の絵の行 `y` の塗り。
+    /// 行 `line` の塗り。
     ///
     /// # 契約
     /// - 後: 塗る標本のある画素を全て含む並び。塗る標本の無い行では空 @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdipdraw::the_default_host_matches_windows)
     #[must_use]
-    pub fn strip(&self, y: u32, width: u32) -> Strip {
+    pub fn strip(&self, line: Line) -> Strip {
+        let Line { y, width } = line;
         match self {
             Cover::Area(area) => {
                 let down = area.down.count(y);
                 let columns = if down == 0 { 0..0 } else { area.across.pixels(width) };
                 Strip { first: columns.start, counts: columns.map(|x| area.across.count(x).wrapping_mul(down)).collect() }
             }
-            Cover::Shape(shape) => shape.strip(y, width),
+            Cover::Shape(shape) => shape.strip(line),
             Cover::Trace(rows) => {
                 let columns = rows.get(host_len(y)).cloned().absent(Absent::PastEnd, 0..0);
                 Strip { first: columns.start, counts: columns.map(|_| 1).collect() }

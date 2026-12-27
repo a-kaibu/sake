@@ -33,6 +33,32 @@ impl Vector {
         muldiv(dx.checked_mul(self.x)?.checked_add(dy.checked_mul(self.y)?)?, 1, UNIT)
     }
 
+    /// 差 (`dx`, `dy`) のこの向きへの射影を、成分ごとの積を丸めてから足す (ClearType の描画)。
+    ///
+    /// # 契約
+    /// - 拒む: 溢れれば `None`
+    /// - 後: 成分ごとの [`muldiv`] の和。軸の向きはその成分 @test(the_projection_on_an_axis_is_the_component)
+    pub(super) fn project_by_parts(self, dx: i64, dy: i64) -> Option<i64> {
+        muldiv(dx, self.x, UNIT)?.checked_add(muldiv(dy, self.y, UNIT)?)
+    }
+
+    /// (`dx`, `dy`) の向きの、成分が最も近い 2.14 の値の単位の向き (ClearType の描画)。長さ 0 なら `None`。
+    ///
+    /// # 契約
+    /// - 拒む: 長さ 0 か、溢れれば `None`
+    /// - 後: 各成分は真の値に最も近い整数 (半分は 0 から遠い方へ) @test(the_nearest_vectors_have_unit_length)
+    pub(super) fn nearest_unit(dx: i64, dy: i64) -> Option<Vector> {
+        let square = |value: i64| u128::from(value.unsigned_abs()).checked_pow(2);
+        let length = square(dx)?.checked_add(square(dy)?)?;
+        let part = |value: i64| {
+            // 成分の 2 倍の切り捨てに 1 を足して半分にすると、四捨五入になる。
+            let twice = square(value)?.checked_mul(square(UNIT)?)?.checked_mul(4)?.checked_div(length)?.isqrt();
+            let size = i64::try_from(twice.checked_add(1)? / 2).ok()?;
+            size.checked_mul(value.signum())
+        };
+        Some(Vector { x: part(dx)?, y: part(dy)? })
+    }
+
     /// (`dx`, `dy`) の向きの単位の向き。長さ 0 なら `None`。
     ///
     /// FreeType の FT_Vector_NormLen (32 ビットの桁あふれを使うニュートン法) と同じ値にする。

@@ -457,6 +457,15 @@ impl<R: PartialEq> View<R> {
         Some(words)
     }
 
+    /// 深さの見え方・順番の無いバッファの見え方・旗を持つバッファの見え方の旗。
+    ///
+    /// # 契約
+    /// - 後: 作った時の旗 @test(sake::guests d3d11compute::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn flags(&self) -> u32 {
+        self.flags
+    }
+
     /// 語の並びとして見えるバッファ (構造の並びか、生の見え方) か。
     ///
     /// # 契約

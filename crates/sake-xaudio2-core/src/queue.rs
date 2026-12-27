@@ -307,6 +307,12 @@ impl SourceQueue {
         self.played
     }
 
+    /// 次の拍を始める位置。
+    #[must_use]
+    pub(crate) const fn position(&self) -> Position {
+        self.position
+    }
+
     /// バッファを足す (SubmitSourceBuffer)。すぐ使うものは使えるバッファの後ろに、他は列の終わりに並ぶ。
     ///
     /// # Errors

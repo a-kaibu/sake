@@ -5,6 +5,7 @@
 
 mod bmp;
 pub(super) mod copy;
+mod gif;
 mod jpg;
 mod pulled;
 
@@ -15,6 +16,7 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
+use sake::win::companions::Deed;
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
@@ -22,6 +24,8 @@ use sake::win::state;
 use sake_image::{File, Unread};
 use sake_save::Save;
 use sake_windowscodecs_core::incoming::bitmap::Bitmap;
+use sake_windowscodecs_core::incoming::gif::Found;
+use sake_windowscodecs_core::incoming::gif::animation::Animation;
 use sake_windowscodecs_core::incoming::jpeg::Jpeg;
 use sake_windowscodecs_core::incoming::markers::{Marked, Markers};
 use sake_windowscodecs_core::incoming::scan::Stream;
@@ -31,6 +35,7 @@ use sake_windowscodecs_core::incoming::{Answer, Ask, Next, Opened, Opening};
 
 use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
+use super::loads;
 use super::decoder::{self, faulted};
 use super::hresult::code;
 use sake_windowscodecs_core::refusal::Refusal;
@@ -243,11 +248,18 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, result
             Taken::Unmeasured => Err(unsupported(API, WindowscodecsCase::UnmeasuredFile).into()),
         };
     }
-    match making.opening.step(&answer) {
+    let next = making.opening.step(&answer);
+    // GIF の名乗りで読み手ができる。読めないファイルでも同じ。
+    if making.opening.made_gif_reader() {
+        let sniffing = ctx.dll().sniffing.read();
+        ctx.dll_mut().sniffing = sniffing;
+    }
+    match next {
         Next::Ask(ask) => asked(ctx, ticket, making, ask),
         Next::Opened(opened) => finished(ctx, ticket, making, &opened),
         Next::Bitmap(found) => bitmapped(ctx, ticket, making, found),
         Next::Jpeg(found) => photographed(ctx, ticket, making, found),
+        Next::Gif { base, found } => animated(ctx, ticket, making, base, found),
         Next::Refused(refused) => {
             decoder::searched(ctx)?;
             Ok(Reply::Return(refused))
@@ -328,6 +340,31 @@ fn bitmapped(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, making: Making, 
     Ok(Reply::Return(S_OK))
 }
 
+/// GIF を最初の絵まで読み終えた後。画素は写すときに読む。
+///
+/// # 契約
+/// - 拒む: OnLoad の呼び順と、読めない作りは `UnmeasuredFile`
+/// - 後: デコーダーを書いて S_OK か、流れを返してから断り @test(sake::guests wicstreamgif::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
+fn animated(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, making: Making, base: u64, found: Found) -> Result<Reply, Halt> {
+    if making.on_load {
+        return Err(unsupported(API, WindowscodecsCase::UnmeasuredFile).into());
+    }
+    let animation = Animation::new(found);
+    let head = animation.file(&[0]);
+    let file = match File::read(&head) {
+        Ok(file) => file,
+        Err(Unread::Fault(fault)) => return given_up(ctx, ticket, making, code(faulted(fault))),
+        Err(Unread::Unmeasured) => return Err(unsupported(API, WindowscodecsCase::UnmeasuredFile).into()),
+    };
+    decoder::searched(ctx)?;
+    loads::automation(ctx, Deed::ImagingGif)?;
+    let mut decoding = decoder::of_stream(ctx, making.stream, (base, None, None), Rc::from(head), file)?;
+    decoding.animation = Some(animation);
+    hand_out(ctx, Object::Decoder(Box::new(decoding)), making.out)?;
+    Ok(Reply::Return(S_OK))
+}
+
 /// JPEG の見出しを読み終えた後。OnLoad は塊の読み手の呼び順をたどってから、ほかはすぐデコーダーを書く。
 ///
 /// # 契約
@@ -393,7 +430,7 @@ fn pictured(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, making: Making, f
 fn given_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Making, result: u32) -> Result<Reply, Halt> {
     match making.opening.give_up(result) {
         Next::Ask(ask) => asked(ctx, ticket, making, ask),
-        Next::Opened(_) | Next::Bitmap(_) | Next::Jpeg(_) | Next::Refused(_) | Next::Accepted | Next::Unmeasured => Err(state("断りの呼び順").into()),
+        Next::Opened(_) | Next::Bitmap(_) | Next::Jpeg(_) | Next::Gif { .. } | Next::Refused(_) | Next::Accepted | Next::Unmeasured => Err(state("断りの呼び順").into()),
     }
 }
 

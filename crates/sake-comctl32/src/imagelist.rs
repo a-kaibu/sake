@@ -18,7 +18,7 @@ mod proofs;
 
 use sake_num::{Absent, OrAbsent};
 use sake_comctl32_core::layout::{COLUMNS, cell, next_list};
-use sake_comctl32_core::stream::{FILE_LEN, HEAD_LEN, Head, INFO_LEN, Kind, Opening, Part, Strip, TAIL_LEN, after, chunk, opening};
+use sake_comctl32_core::stream::{FILE_LEN, HEAD_LEN, Head, INFO_LEN, Kind, Opening, Part, Strip, TAIL_LEN, Unread, after, chunk, opening};
 use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
@@ -194,7 +194,7 @@ fn ask(ctx: &mut Ctx<'_, '_, Comctl32>, reading: Reading) -> Result<Reply, End> 
             } else {
                 let layout = gather.layout()?;
                 let row = layout.bits_len.checked_div(layout.height).absent(Absent::DividedByZero, 0);
-                chunk(row, gather.left).ok_or(unsupported(READ, Comctl32Case::StripShape))?
+                chunk(Unread { row, left: gather.left }).ok_or(unsupported(READ, Comctl32Case::StripShape))?
             }
         }
         Part::Tail => TAIL_LEN,
@@ -437,7 +437,7 @@ fn image_list_get_image_info(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, index, in
         return Ok(Reply::Return(FALSE));
     }
     let handles = sake::guest::le_bytes(&[list.image.0, list.mask.map(|mask| mask.0).absent(Absent::Unset, 0)]);
-    let rect = sake::guest::le_bytes(&cell(index.0, list.size));
+    let rect = sake::guest::le_bytes(&cell(index.0, list.size.into()));
     for (at, bytes) in [(info, handles), (info.wrapping_add(RECT_AT), rect)] {
         if let Err(reply) = ctx.write_or_raise(at, &bytes)? {
             return Ok(reply);

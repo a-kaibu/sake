@@ -46,6 +46,8 @@ pub enum Dropout {
     WithStubs,
     /// SCANTYPE 1: 輪郭の先端 (両側へ続かない所) は除いて補う。
     WithoutStubs,
+    /// SCANTYPE 4: 輪郭の先端も補い、二つの交わりの真ん中に近い方の標本を灯す (半分は左か下)。
+    SmartWithStubs,
 }
 
 /// 一つの行か列の交わり: 灯り始める番号と、灯り終えた次の番号。
@@ -57,19 +59,71 @@ struct Crossings {
 
 /// 行か列の番号ごとの交わり。
 #[derive(Clone, Debug, Default)]
-struct Lines(BTreeMap<i64, Crossings>);
+struct Lines {
+    found: BTreeMap<i64, Crossings>,
+    /// 番号の (行か列, 交わり) ごとの交わりの位置。位置を覚える走査だけにある。
+    positions: Option<BTreeMap<(i64, i64), Vec<i64>>>,
+}
 
 impl Lines {
     /// 番号 `line` の行か列の、番号 `at` の交わりを足す。
     #[flux_rs::spec(fn(&mut Self, i64, i64, bool))]
     fn cross(&mut self, line: i64, at: i64, on: bool) {
-        let crossings = self.0.entry(line).or_default();
+        let crossings = self.found.entry(line).or_default();
         if on { crossings.on.push(at) } else { crossings.off.push(at) }
+    }
+
+    /// 位置を覚える走査なら、番号 `line` の行か列の番号 `at` の交わりの位置を足す。
+    fn place(&mut self, line: i64, at: i64, position: impl FnOnce() -> i64) {
+        if let Some(positions) = &mut self.positions {
+            positions.entry((line, at)).or_default().push(position());
+        }
+    }
+
+    /// 単調な二次曲線 (点は (進む軸, 交わる軸) の組) が横切る真ん中ごとの交わりの位置。曲線の式を 2 分して求める。
+    fn curve_positions(&mut self, [from, control, to]: [(i64, i64); 3]) {
+        if self.positions.is_none() {
+            return;
+        }
+        const WHOLE: i128 = 1 << 30;
+        let at = |t: i128, [p, q, r]: [i64; 3]| {
+            let rest = WHOLE.saturating_sub(t);
+            let sum = rest.saturating_mul(rest).saturating_mul(i128::from(p)).saturating_add(t.saturating_mul(rest).saturating_mul(2).saturating_mul(i128::from(q))).saturating_add(t.saturating_mul(t).saturating_mul(i128::from(r)));
+            sum / (WHOLE * WHOLE)
+        };
+        let (low, high) = (from.0.min(to.0), from.0.max(to.0));
+        let rising = to.0 > from.0;
+        for line in floor_div(low.wrapping_add(32), 64)..floor_div(high.wrapping_sub(33), 64).wrapping_add(1) {
+            let target = i128::from(center(line).0);
+            let (mut before, mut after) = (0_i128, WHOLE);
+            while before.saturating_add(1) < after {
+                let middle = i128::midpoint(before, after);
+                if (at(middle, [from.0, control.0, to.0]) < target) == rising {
+                    before = middle;
+                } else {
+                    after = middle;
+                }
+            }
+            let Ok(position) = i64::try_from(at(after, [from.1, control.1, to.1])) else { continue };
+            let index = floor_div(position.wrapping_sub(32), 64);
+            for crossing in [index, index.wrapping_add(1)] {
+                self.place(line, crossing, || position);
+            }
+        }
+    }
+
+    /// 番号 `line` の行か列の番号 `at` の細い所で灯す標本: `at` の一つ前。位置を覚える走査で、二つの交わりの真ん中が二つの標本の
+    /// 真ん中の間より上なら `at`。
+    fn nearer(&self, line: i64, at: i64) -> Option<i64> {
+        let found = self.positions.as_ref()?.get(&(line, at))?;
+        let (least, most) = (found.iter().min()?, found.iter().max()?);
+        let above = found.len() >= 2 && least.saturating_add(*most) > at.saturating_mul(128);
+        Some(if above { at } else { at.wrapping_sub(1) })
     }
 
     /// 番号 `line` の行か列の、番号 `at` の交わりの数。
     fn count(&self, line: i64, at: i64) -> usize {
-        self.0.get(&line).map(|crossings| crossings.on.iter().chain(&crossings.off).filter(|found| **found == at).count()).absent(Absent::NotFound, 0)
+        self.found.get(&line).map(|crossings| crossings.on.iter().chain(&crossings.off).filter(|found| **found == at).count()).absent(Absent::NotFound, 0)
     }
 
     /// 直線の辺が横切る真ん中ごとの交わり (両端の真ん中は除く)。点は (進む軸, 交わる軸) の組。
@@ -85,6 +139,7 @@ impl Lines {
             let pitch = height * Wrapping(64);
             let at = if on { ceil_div(past.0, pitch.0) } else { floor_div(past.0, pitch.0).wrapping_add(1) };
             self.cross(line, at, on);
+            self.place(line, at, || low.1.0.wrapping_add(floor_div(((center(line) - low.0) * width).0, height.0)));
         }
     }
 
@@ -96,7 +151,7 @@ impl Lines {
             off.sort_unstable();
             (on.len() == off.len()).then(|| (*line, on.into_iter().zip(off).collect()))
         };
-        self.0.iter().map(pair).collect()
+        self.found.iter().map(pair).collect()
     }
 }
 
@@ -386,6 +441,20 @@ impl Scan {
         Scan { midpoint, ..Scan::default() }
     }
 
+    /// `dropout` で補うための交わりの無い走査: [`Dropout::SmartWithStubs`] は交わりの位置も覚える。
+    ///
+    /// # 契約
+    /// - 後: 交わりは無い @test(the_smart_dropout_lights_the_nearer_sample)
+    #[must_use]
+    pub fn filling(dropout: Dropout) -> Scan {
+        let mut scan = Scan::default();
+        if dropout == Dropout::SmartWithStubs {
+            scan.rows.positions = Some(BTreeMap::new());
+            scan.columns.positions = Some(BTreeMap::new());
+        }
+        scan
+    }
+
     /// 続く二つの制御点の間の曲線の上の点。
     fn middle(&self, p: At, q: At) -> At {
         let up = match self.midpoint {
@@ -475,6 +544,9 @@ impl Scan {
                     self.edge(from, to);
                 } else {
                     Walk::new(from, control, to)?.trace(&mut self.rows, &mut self.columns);
+                    let points = [from, control, to];
+                    self.rows.curve_positions(points.map(|(x, y)| (y.0, x.0)));
+                    self.columns.curve_positions(points.map(|(x, y)| (x.0, y.0)));
                 }
             }
         }
@@ -538,8 +610,12 @@ impl Scan {
         let mut lit = bare(&pairs);
         match dropout {
             Dropout::Off => {}
-            Dropout::WithStubs => self.filled(&pairs, &mut lit, true)?,
-            Dropout::WithoutStubs => self.filled(&pairs, &mut lit, false)?,
+            Dropout::WithStubs | Dropout::WithoutStubs => self.filled(&pairs, &mut lit, dropout)?,
+            // 位置を覚えていない走査 ([`Scan::filling`] で作らない走査) は答えない。
+            Dropout::SmartWithStubs => {
+                (self.rows.positions.is_some() && self.columns.positions.is_some()).then_some(())?;
+                self.filled(&pairs, &mut lit, dropout)?;
+            }
         }
         Some(lit.into_iter().collect())
     }
@@ -549,9 +625,10 @@ impl Scan {
     /// # 契約
     /// - 前: `pairs` は行の交わりの組、`lit` は行ごとの灯り
     /// - 拒む: 灯り始めと灯り終えの数が合わない列があれば `None`
-    /// - 後: 始めと終わりが同じ番号の組のうち、両側のどちらの標本も灯っておらず、前後の行 (列) のどちらへも輪郭が続くもの (`stubs` なら続かないものも) ごとに、行を下から先に、列は上から、番号の一つ前の標本を灯した (足した標本も灯りに数える) @test(a_thin_stroke_keeps_a_sample) @test(the_upper_of_two_thin_strokes_is_kept)
-    #[flux_rs::spec(fn(&Self, &[(i64, Vec<Span>)], &mut BTreeMap<i64, Vec<Span>>, bool) -> Option<()>)]
-    fn filled(&self, pairs: &[(i64, Vec<Span>)], lit: &mut BTreeMap<i64, Vec<Span>>, stubs: bool) -> Option<()> {
+    /// - 後: 始めと終わりが同じ番号の組のうち、両側のどちらの標本も灯っておらず、前後の行 (列) のどちらへも輪郭が続くもの (`dropout` が [`Dropout::WithoutStubs`] でなければ続かないものも) ごとに、行を下から先に、列は上から、番号の一つ前の標本 ([`Dropout::SmartWithStubs`] は [`Lines::nearer`] の標本) を灯した (足した標本も灯りに数える) @test(a_thin_stroke_keeps_a_sample) @test(the_upper_of_two_thin_strokes_is_kept)
+    #[flux_rs::spec(fn(&Self, &[(i64, Vec<Span>)], &mut BTreeMap<i64, Vec<Span>>, Dropout) -> Option<()>)]
+    fn filled(&self, pairs: &[(i64, Vec<Span>)], lit: &mut BTreeMap<i64, Vec<Span>>, dropout: Dropout) -> Option<()> {
+        let (stubs, smart) = (dropout != Dropout::WithoutStubs, dropout == Dropout::SmartWithStubs);
         let is_lit = |lit: &BTreeMap<i64, Vec<Span>>, row: i64, column: i64| lit.get(&row).is_some_and(|spans| spans.iter().any(|(start, end)| (*start..*end).contains(&column)));
         // 行 (列) `line` の番号 `at` の所から、隣の行 (列) へ続く輪郭があるか。
         let goes_on = |along: &Lines, across: &Lines, line: i64, at: i64| {
@@ -563,7 +640,8 @@ impl Scan {
             for (at, _) in spans.iter().filter(|(start, end)| start == end) {
                 let left = at.wrapping_sub(1);
                 if !is_lit(lit, *row, left) && !is_lit(lit, *row, *at) && (stubs || goes_on(&self.rows, &self.columns, *row, *at)) {
-                    lit.entry(*row).or_default().push((left, *at));
+                    let lone = self.rows.nearer(*row, *at).filter(|_| smart).absent(Absent::Omitted, left);
+                    lit.entry(*row).or_default().push((lone, lone.wrapping_add(1)));
                 }
             }
         }
@@ -571,7 +649,8 @@ impl Scan {
             for (at, _) in spans.iter().rev().filter(|(start, end)| start == end) {
                 let below = at.wrapping_sub(1);
                 if !is_lit(lit, below, column) && !is_lit(lit, *at, column) && (stubs || goes_on(&self.columns, &self.rows, column, *at)) {
-                    lit.entry(below).or_default().push((column, column.wrapping_add(1)));
+                    let lone = self.columns.nearer(column, *at).filter(|_| smart).absent(Absent::Omitted, below);
+                    lit.entry(lone).or_default().push((column, column.wrapping_add(1)));
                 }
             }
         }
