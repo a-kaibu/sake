@@ -5,7 +5,7 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake::guest::Va;
 use sake_ddraw_core::legacy::stage_default_sixth;
-use sake_ddraw_core::texels::texstate_default;
+use sake_ddraw_core::texels::{Put, Stage, texstate_default};
 use sake::win::args::{ComObject, Index, Number, ValueType};
 use crate::ddraw::cases::DdrawCase;
 use super::api::{DD_OK, DDERR_NOPALETTEATTACHED, DDERR_NOTFOUND, DDERR_SURFACEBUSY, E_NOTIMPL, palette_mut, surface_mut, write_out};
@@ -84,7 +84,7 @@ pub(super) fn get_texture_stage_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage
         .iter()
         .find(|(at, st, _)| *at == stage.0 && *st == index.0)
         .map(|(_, _, v)| *v)
-        .absent_with(Absent::Unset, || dev.early.as_ref().and_then(|_| stage_default_sixth(index.0)).absent_with(Absent::Declined, || texstate_default(stage.0, index.0)));
+        .absent_with(Absent::Unset, || dev.early.as_ref().and_then(|_| stage_default_sixth(index.0)).absent_with(Absent::Declined, || texstate_default(Stage { stage: stage.0, state: index.0 })));
     write_out(ctx, API, out.get(), &value.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
@@ -112,11 +112,11 @@ pub(super) fn set_texture_stage_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage
             std::mem::replace(&mut entry.2, value.0) != value.0
         } else {
             dev.texstates.push((stage.0, ix, value.0));
-            texstate_default(stage.0, ix) != value.0
+            texstate_default(Stage { stage: stage.0, state: ix }) != value.0
         };
         if changed && stage.0 == 0 && let Some(early) = &mut dev.early {
             for ix in written(ix).into_iter().flatten() {
-                early.texels.put(ix, value.0);
+                early.texels.put(Put { index: ix, value: value.0 });
             }
         }
     }

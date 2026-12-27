@@ -1,5 +1,6 @@
 use proptest::prelude::*;
 
+use sake_raster::geom::Rect;
 use super::{Clipping, extent, rounded, through};
 
 #[test]
@@ -12,7 +13,7 @@ fn halves_round_to_the_odd_side() {
 
 #[test]
 fn the_extent_grows_the_joined_box_and_keeps_it_in_the_view() {
-    let view = (0, 0, 16, 16);
+    let view = Rect { left: 0, top: 0, right: 16, bottom: 16 };
     let empty = [100, 100, -100, -100];
     assert_eq!(extent(empty, &[[8.0, 8.0]], view), [6, 6, 10, 10]);
     assert_eq!(extent([5, 5, 6, 6], &[[8.0, 8.0]], view), [3, 3, 10, 10]);
@@ -50,7 +51,7 @@ proptest! {
 
     #[test]
     fn the_extent_never_leaves_the_view_on_the_near_side(before in prop::array::uniform4(-200i32..200), points in prop::collection::vec(prop::array::uniform2(-100.0f32..100.0), 0..8)) {
-        let [x1, y1, x2, y2] = extent(before, &points, (2, 3, 14, 11));
+        let [x1, y1, x2, y2] = extent(before, &points, Rect { left: 2, top: 3, right: 14, bottom: 11 });
         prop_assert!(x1 >= 2 && y1 >= 3 && x2 <= 14 && y2 <= 11);
     }
 

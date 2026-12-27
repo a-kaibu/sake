@@ -165,7 +165,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 13
 
 [component.sake-comdlg32-core]
 about = "comdlg32 の計算。ゲストのメモリも実行の文脈も知らない"
@@ -234,7 +233,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 12
 
 [component.sake-d3d11-core]
 about = "Direct3D 11 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -321,7 +319,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 8
 
 [component.sake-display]
 about = "画面・描画・文字の小さい葉の DLL"

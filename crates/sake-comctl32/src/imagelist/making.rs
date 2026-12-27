@@ -19,7 +19,7 @@ use sake_gdi32::Hgdi;
 use sake_gdi32::draw::{Grain, Place, Side, Stamp};
 use sake_gdi32::surface::{Depth, Rgb};
 
-use sake_comctl32_core::layout::{capacities, expanse, frame, room};
+use sake_comctl32_core::layout::{Adding, Capacity, capacities, expanse, frame, room};
 use sake_comctl32_core::pixels::{CLR_NONE, under};
 use super::{List, list_of};
 
@@ -68,7 +68,7 @@ pub(super) const fn shape_of(flags: u32) -> Result<Option<(Grain, bool)>, Comctl
 /// - 失敗: 変えうる ctx — 色の帯を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Grain, bool, [u32; 2], u32) -> Result<(Hgdi, Option<Hgdi>), End>)]
 fn strips(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, grain: Grain, masked: bool, size: [u32; 2], cells: u32) -> Result<(Hgdi, Option<Hgdi>), End> {
-    let size = expanse(size, cells);
+    let size = expanse(size.into(), cells);
     let image = needs::make_strip(ctx, api, grain, size)?;
     let mask = if masked { Some(needs::make_strip(ctx, api, Grain::Mono, size)?) } else { None };
     Ok((image, mask))
@@ -140,7 +140,7 @@ fn image_list_create(ctx: &mut Ctx<'_, '_, Comctl32>, (width, height, flags, ini
     }
     let Some((grain, masked)) = shape_of(flags.0).map_err(|case| unsupported(API, case))? else { return Ok(Reply::Return(0)) };
     let size = [width.0, height.0].map(i32::cast_unsigned);
-    let (capacity, grow) = capacities(initial.0, grow.0);
+    let Capacity { initial: capacity, grow } = capacities(Capacity { initial: initial.0, grow: grow.0 });
     let (image, mask) = strips(ctx, API, grain, masked, size, capacity.saturating_add(SPARE))?;
     let list = List { size, count: 0, capacity, grow: Some(grow), grain, background: CLR_NONE, image, mask, untouched: grain != Grain::Screen, blend: None };
     Ok(Reply::Return(ctx.dll_mut().insert_list(list).ok_or(End::Limit(kome::Resource::Objects))?))
@@ -207,7 +207,7 @@ pub(super) fn solid_width(api: &'static str, list: &List) -> Result<u32, End> {
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, &mut List, u32) -> Result<(), End>)]
 pub(super) fn make_room(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, list: &mut List, more: u32) -> Result<(), End> {
     let grow = list.grow.ok_or(unsupported(api, Comctl32Case::ReadListGrowth))?;
-    let capacity = room(list.capacity, list.count, more, grow);
+    let capacity = room(Adding { capacity: list.capacity, count: list.count, more, grow });
     if capacity == list.capacity { Ok(()) } else { stretch(ctx, api, list, capacity) }
 }
 

@@ -3,6 +3,7 @@
 use super::{scaled, speckled, under};
 use proptest::prelude::{ProptestConfig, prop_assert, prop_assert_eq, proptest};
 use sake_raster::color::Rgb;
+use sake_raster::geom::Point;
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
@@ -22,7 +23,7 @@ proptest! {
     #[test]
     fn speckles_only_change_half_of_the_pixels(x: u32, y: u32, image: u32, veiled: bool, fore: [u8; 3]) {
         let fore = Rgb { red: fore[0], green: fore[1], blue: fore[2] };
-        let drawn = speckled((x, y), Some(image), veiled, fore);
+        let drawn = speckled(Point { x, y }, Some(image), veiled, fore);
         if veiled || (x ^ y) & 1 == 1 {
             prop_assert_eq!(drawn, image);
         }

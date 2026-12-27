@@ -6,14 +6,22 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
-/// 段 `stage` の状態 `state` を置かないうちの値 (実機: d3d7tss.golden)。
+/// 段の状態。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stage {
+    /// 段。
+    pub stage: u32,
+    /// 状態の番号 (D3DTEXTURESTAGESTATETYPE)。
+    pub state: u32,
+}
+
+/// 段の状態を置かないうちの値 (実機: d3d7tss.golden)。
 ///
 /// COLOROP (1) は段 0 が MODULATE (4) で他は DISABLE (1)、ALPHAOP (4) は段 0 が SELECTARG1 (2) で他は DISABLE、COLORARG1 (2) と ALPHAARG1 (5) は TEXTURE (2)、
 /// COLORARG2 (3) と ALPHAARG2 (6) は CURRENT (1)、アドレッシング (12 から 14) は WRAP (1)、フィルタ (16 から 18) は
 /// POINT (1)。0 は 0xffffffff、MAXANISOTROPY (21) は 1 (実機: d3d7halcopy.golden の tss)。
 #[must_use]
-#[flux_rs::spec(fn(u32, u32) -> u32)]
-pub const fn texstate_default(stage: u32, state: u32) -> u32 {
+pub const fn texstate_default(Stage { stage, state }: Stage) -> u32 {
     match state {
         1 | 4 => {
             if stage == 0 {
@@ -40,11 +48,20 @@ pub struct Texels {
     loose: bool,
 }
 
+/// 置く段の状態。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Put {
+    /// 状態の番号。
+    pub index: u32,
+    /// 値。
+    pub value: u32,
+}
+
 impl Texels {
     /// 状態 `index` の値。後から置いた値で、置いていなければ段 0 の既定。
     #[must_use]
     pub fn at(&self, index: u32) -> u32 {
-        self.changed.iter().find(|(known, _)| *known == index).map(|(_, value)| *value).absent_with(Absent::Unset, || texstate_default(0, index))
+        self.changed.iter().find(|(known, _)| *known == index).map(|(_, value)| *value).absent_with(Absent::Unset, || texstate_default(Stage { stage: 0, state: index }))
     }
 
     /// アルファの演算が、透明さを持たない形式では頂点のアルファになるか。
@@ -53,8 +70,8 @@ impl Texels {
         self.loose
     }
 
-    /// 段の状態 `index` を置く。ALPHAOP (4) を置くと、混ぜ方の MODULATE の扱いは消える。
-    pub fn put(&mut self, index: u32, value: u32) {
+    /// 段の状態を置く。ALPHAOP (4) を置くと、混ぜ方の MODULATE の扱いは消える。
+    pub fn put(&mut self, Put { index, value }: Put) {
         self.changed.retain(|(known, _)| *known != index);
         self.changed.push((index, value));
         if index == 4 {
@@ -76,7 +93,7 @@ impl Texels {
             _ => &[],
         };
         for (index, value) in puts {
-            self.put(*index, *value);
+            self.put(Put { index: *index, value: *value });
         }
         if index == 21 {
             self.loose = matches!(value, 2 | 6);
