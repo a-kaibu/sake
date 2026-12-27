@@ -1,0 +1,117 @@
+//! スレッドの関数。
+
+use sake_core::host::{Clock, Console};
+use sake_files::store::Store;
+use sake_geom::Span;
+use sake_guestmem::region::Region;
+use sake_mac_core::thread::{Destructor, Specific};
+use sake_mac_core::threads::{GUARD, Id, Joined, Refused, STACK};
+use sake_process::input::Input;
+use sake_x64::{Cpu, Reg};
+
+use super::super::{Service, Stop};
+use super::{Done, sorting};
+use crate::end::Case;
+use crate::mman;
+
+/// 資源の足りない errno (EAGAIN)。
+const AGAIN: u64 = 35;
+/// mmap の読み書きの権限と、名前の無い自分だけの対応。
+const READ_WRITE: u32 = 3;
+const PRIVATE_ANONYMOUS: u32 = 0x1002;
+
+/// 一つのスレッドだけの libSystem の状態。
+#[derive(Debug, Default)]
+pub struct Local {
+    /// そのスレッドの `pthread_t`。
+    pub(super) id: Id,
+    /// 鍵の値と後始末の進み。
+    pub(super) specific: Specific,
+    /// 途中の `qsort`。比較関数の中の `qsort` は後ろに積む。
+    pub(super) sorts: Vec<sorting::Sorting>,
+}
+
+/// 作るスレッド。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Spawned {
+    /// `pthread_t`。
+    pub id: Id,
+    /// 始まりの番地。
+    pub entry: u64,
+    /// スタックの上端。
+    pub top: u64,
+    /// 始めの関数。
+    pub start: u64,
+    /// その引数。
+    pub argument: u64,
+}
+
+impl Local {
+    /// スレッド `id` の始まりの状態。
+    pub(crate) fn of(id: Id) -> Local {
+        Local { id, ..Local::default() }
+    }
+}
+
+/// `pthread_join` が受けないときの戻り値 (errno は変えない)。
+const fn number(refused: Refused) -> u64 {
+    match refused {
+        Refused::NoThread => 3,
+        Refused::Itself => 11,
+        Refused::Taken => 22,
+    }
+}
+
+impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
+    /// 次に呼ぶ後始末の関数。無ければ 0。
+    pub(super) fn destructor(&mut self) -> Done {
+        match self.libc.local.specific.next_destructor(&self.libc.keys) {
+            Some(Destructor { at, value }) => Done::Destroy { at, value },
+            None => Done::Value(0),
+        }
+    }
+
+    /// 今のスレッドが `value` を返して終わる。
+    pub(super) fn thread_over(&mut self, value: u64) -> Done {
+        self.libc.threads.finish(self.libc.local.id, value);
+        Done::Over
+    }
+
+    /// `pthread_create(thread, attributes, start, argument)`。
+    pub(super) fn create_thread(&mut self, cpu: &Cpu, thread: u64, attributes: u64) -> Result<Done, Stop> {
+        // (libSystem は、四つめの引数を R10 に、作るスレッドの始まりの番地を R8 に置く)
+        let [start, argument, entry] = [Reg::Rdx, Reg::R10, Reg::R8].map(|reg| cpu.reg(reg));
+        // (属性を渡す形は確かめていない)
+        if attributes != 0 {
+            return Err(Stop::Unmeasured(Case::Format));
+        }
+        let request = mman::Request { at: 0, size: GUARD.saturating_add(STACK), protection: READ_WRITE, flags: PRIVATE_ANONYMOUS, fd: -1, offset: 0 };
+        let bottom = match self.memory.map(self.files, request) {
+            Ok(bottom) => bottom,
+            Err(mman::Failure::NoMemory) => return Ok(Done::Value(AGAIN)),
+            Err(other) => return Err(other.into()),
+        };
+        self.memory.unmap(Span { start: bottom, len: GUARD })?;
+        let stack = bottom.wrapping_add(GUARD);
+        let top = stack.wrapping_add(STACK);
+        let id = Id(top);
+        self.store(thread, &id.0.to_le_bytes())?;
+        self.libc.threads.add(id, stack);
+        Ok(Done::Spawn(Spawned { id, entry, top, start, argument }))
+    }
+
+    /// `pthread_join(thread, value)`。
+    pub(super) fn join_thread(&mut self, thread: u64, at: u64) -> Result<Done, Stop> {
+        Ok(match self.libc.threads.join(self.libc.local.id, Id(thread)) {
+            Ok(Joined::Over { value, stack }) => {
+                self.memory.unmap(Span { start: stack, len: STACK })?;
+                if at != 0 {
+                    self.store(at, &value.to_le_bytes())?;
+                }
+                Done::Value(0)
+            }
+            Ok(Joined::Running) => Done::Blocked,
+            Err(refused) => Done::Value(number(refused)),
+        })
+    }
+}

@@ -1,6 +1,6 @@
 //! 実行の統括: 実行ファイルを置き、kome から実行権を借りて命令を実行し、止まった理由ごとに処理する。
 //!
-//! プロセスはスレッドが一つ。`Kernel` は呼ぶ側の [`Spaces`] が持つので、他の実行と一つのカーネルを分け合える。
+//! `Kernel` は呼ぶ側の [`Spaces`] が持つので、他の実行と一つのカーネルを分け合える。
 
 use kome::{AddrWidth, Kernel, Limits, ProcessId, ThreadId};
 use sake_core::end::Broken;
@@ -17,16 +17,19 @@ use sake_process::abort::{Spent, Abort, remaining};
 use sake_process::space::{Ran, Why};
 pub use sake_process::space::Spaces;
 use sake_x64::exec::Exit;
-use sake_x64::inst::Trap;
 pub use sake_x64::Cpu;
 use sake_x64::{Reg, canonical};
 
 mod screen;
+mod trap;
+use trap::trapped;
+mod threads;
+use threads::Step;
 
 use crate::calls::{Pending, StandardPipe, Libc, stamp};
 use crate::dynamic;
 use sake_process::input::Input;
-use crate::calls::{Outcome as Called, Service};
+use crate::calls::Service;
 use crate::end::{End, Signal, Unsupported, state};
 use crate::mman::{Layout, ProcessMemory};
 use crate::stack::{self, Contents, Taken};
@@ -87,6 +90,7 @@ pub struct Process {
     pipe: StandardPipe,
     libc: Libc,
     pending: Pending,
+    turns: threads::Turns,
 }
 
 /// 実行ファイル `exe` を、`contents` の引数と環境で、`executor` で終わるまで実行する。`files` の記述子はプログラムに渡る。
@@ -199,7 +203,7 @@ impl Process {
         None => (image.registers, stack.pointer),
     };
     let thread = memory.space.thread()?;
-    Ok(Process { process, layout, thread, cpu: start(registers, image.entry, pointer), steps: 0, pipe: StandardPipe::default(), libc, pending: Pending::default() })
+    Ok(Process { process, layout, thread, cpu: start(registers, image.entry, pointer), steps: 0, pipe: StandardPipe::default(), libc, pending: Pending::default(), turns: threads::Turns::default() })
     }
 
     /// 実行した命令の数。
@@ -207,20 +211,6 @@ impl Process {
     pub const fn steps(&self) -> u64 {
         self.steps
     }
-}
-
-/// CPU の例外の終わり方。
-///
-/// # 契約
-/// - 後: XNU の `user_trap` と `ux_exception` が決めるシグナル (スタックの正準でない番地は SIGILL)。利用者の割り込みの口は対応範囲の外 @test(traps_end_with_the_signal_xnu_chooses)
-const fn trapped(trap: Trap) -> End {
-    End::Signaled(match trap {
-        Trap::DivideError(_) | Trap::FloatError(_) | Trap::SimdError(_) | Trap::Interrupt(4) => Signal::FloatingPoint,
-        Trap::InvalidOpcode | Trap::Stack => Signal::IllegalInstruction,
-        Trap::Breakpoint | Trap::SingleStep | Trap::Interrupt(3) => Signal::Trap,
-        Trap::Interrupt(vector @ 0x80..=0x83) => return End::Unsupported(Unsupported::Interrupt(vector)),
-        Trap::Privileged | Trap::TooLong | Trap::Protection | Trap::Interrupt(_) => Signal::Segmentation,
-    })
 }
 
 impl Process {
@@ -236,21 +226,24 @@ impl Process {
     /// - 失敗: 変えうる self, spaces, host, input, executor, files — 途中まで処理して止まる
     pub fn step<R: Region, H: Clock + Console + Control, I: Input, X: WideExecutor<Cpu, Region = R, Exit = Exit>, S: Store>(&mut self, spaces: &mut Spaces<R>, host: &mut H, input: &mut I, executor: &mut X, files: &mut Files<S>, options: Options) -> Result<Progress, End> {
         let left = remaining(host, Spent { steps: self.steps, limit: options.step_limit })?;
+        let left = self.turns.sliced(left);
+        let before = self.steps;
         let exit = self.execute(spaces, host, executor, left)?;
+        let over = self.turns.used(self.steps.saturating_sub(before));
         let end = match exit {
-            Exit::Budget => return Ok(Progress::Ran),
+            Exit::Budget => {
+                self.turns.moved();
+                if over {
+                    self.rotate(spaces, files)?;
+                }
+                return Ok(Progress::Ran);
+            }
             Exit::Syscall => {
                 let mut service = Service { memory: ProcessMemory { space: spaces.of(self.process), layout: &mut self.layout }, files: &mut *files, host, input, pipe: &mut self.pipe, libc: &mut self.libc, pending: &mut self.pending };
-                match service.call(&mut self.cpu)? {
-                    Called::Continue => return self.resume(spaces),
-                    Called::Wait => {
-                        // (SYSCALL の 2 バイトを戻し、次に同じ呼び出しを行う)
-                        self.cpu.rip = self.cpu.rip.wrapping_sub(2);
-                        self.resume(spaces)?;
-                        return Ok(Progress::Waiting);
-                    }
-                    Called::Exit(code) => End::Exited(code),
-                    Called::Signaled(signal) => End::Signaled(signal),
+                let called = service.call(&mut self.cpu)?;
+                match self.called(spaces, files, called, over)? {
+                    Step::Progress(progress) => return Ok(progress),
+                    Step::End(end) => end,
                 }
             }
             Exit::Fault(at) => {

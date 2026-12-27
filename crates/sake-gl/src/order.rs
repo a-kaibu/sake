@@ -3,6 +3,7 @@
 
 use sake_geom::Point;
 use crate::frame::Bounds;
+use crate::frame::blit::Blit;
 use crate::frame::draw::Stamp;
 use crate::number::truncated;
 use sake_num::{Absent, OrAbsent};
@@ -194,6 +195,9 @@ pub enum Order {
     /// glCopyPixels (位置と大きさ、面)。
     #[save(7)]
     CopyPixels(#[save(1)] [i32; 4], #[save(2)] u32),
+    /// glBlitFramebuffer。
+    #[save(24)]
+    Blit(#[save(1)] Blit),
     /// glDrawPixels。
     #[save(8)]
     DrawPixels(#[save(1)] Picture, #[save(2)] Kept),
@@ -260,7 +264,7 @@ impl Order {
         match self {
             Order::Set(command) => matches!(command, Command::PixelStore(..) | Command::Flush),
             Order::LoadTexture(new, ..) => matches!(Place::new(new.word), Ok(Place::Proxy(_))),
-            Order::RasterAt(_) | Order::Rectangle(_) | Order::End | Order::Batch(..) | Order::Clear(_) | Order::Accum(..) | Order::CopyPixels(..) | Order::DrawPixels(..) | Order::DrawBits(..) | Order::Stipple(_) | Order::PixelMap(..)
+            Order::RasterAt(_) | Order::Rectangle(_) | Order::End | Order::Batch(..) | Order::Clear(_) | Order::Accum(..) | Order::CopyPixels(..) | Order::Blit(_) | Order::DrawPixels(..) | Order::DrawBits(..) | Order::Stipple(_) | Order::PixelMap(..)
             | Order::PutTexture(..) | Order::ColorTable(..) | Order::ColorSubTable(..) | Order::CopyTexture(..) | Order::CopyTexturePart(..) | Order::Prioritize(..) | Order::ListBase(_) | Order::Call(_) | Order::Calls(_) | Order::Raise(_) | Order::Refuse(_) => false,
         }
     }

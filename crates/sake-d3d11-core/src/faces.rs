@@ -101,6 +101,9 @@ pub enum Face {
     /// 問い合わせと条件の ID3D10Query (ID3D10Predicate と同じ並び)。
     #[save(25)]
     D3d10Query,
+    /// 錠付きの資源の IDXGIKeyedMutex。
+    #[save(26)]
+    KeyedMutex,
 }
 
 #[cfg(test)]

@@ -10,11 +10,12 @@ use sake::win::Reply;
 use sake::win::series::{Method, methods};
 use sake::win::api::unsupported;
 use sake::win::args::ComObject;
+use sake::win::portable::WordOut;
 use crate::d2d1::cases::D2d1Case;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
 use sake::win::ole32::shared::Dropped;
-use super::lookup::{given, hand_over, stranger};
+use super::lookup::{given, stranger};
 
 /// E_NOINTERFACE。
 const E_NOINTERFACE: u32 = 0x8000_4002;
@@ -59,15 +60,18 @@ pub(in crate::d2d1) fn wanted_iid(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str
 /// # 契約
 /// - 拒む: Direct2D のオブジェクトでないポインタ、NULL の IID か出力先、測っていない IID なら `End`
 /// - 後: 答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE @test(sake::guests d2dfact::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn query_interface(ctx: &mut Ctx<'_, '_, D2d1>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, WordOut)) -> Result<Reply, End>)]
+pub(in crate::d2d1) fn query_interface(ctx: &mut Ctx<'_, '_, D2d1>, (this, iid, out): (ComObject, Va, WordOut)) -> Result<Reply, End> {
     const API: &str = "ID2D1Resource::QueryInterface";
-    let iid = match wanted_iid(ctx, API, iid, out)? {
+    let iid = match wanted_iid(ctx, API, iid, out.at())? {
         Ok(iid) => iid,
         Err(raised) => return Ok(raised),
     };
     match answering(ctx, API, this.0, iid)? {
-        Some(addr) => hand_over(ctx, API, addr, out, Reply::Return(S_OK)),
+        Some(addr) => {
+            ctx.dll_mut().objects.add_ref(addr, stranger(API))?;
+            Ok(Reply::after(ctx.write_or_raise(out.at(), &out.encoded(addr))?, Reply::Return(S_OK)))
+        }
         None => Ok(Reply::Return(E_NOINTERFACE)),
     }
 }

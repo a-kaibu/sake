@@ -1,15 +1,22 @@
 //! 完了ポートの状態の試験: 知らせを渡す順と、同時に動く数の上限。
 
-use kome::{AddrWidth, Kernel, Limits, ObjectId, PageSize, SignalMode, SignalSpec, ThreadId};
+use core::num::NonZeroU32;
+
+use kome::{InstanceId, ObjectId, SignalMode, SignalSpec, ThreadId};
 use proptest::prelude::*;
 
-use super::{Handed, Packet, PortKey, Ports, Status, releases};
-use crate::win::threads::some_threads;
+use super::{Handed, Packet, PortKey, Ports, releases};
+use crate::status::Status;
+use crate::testing;
 
 fn signal() -> ObjectId {
-    let mut kernel = Kernel::new(crate::host::Runs::default().next(), Limits::DEFAULT).unwrap().0;
-    let process = kernel.create_process(AddrWidth::Bits32, PageSize::new(4096).unwrap()).unwrap().0;
+    let (mut kernel, process) = testing::process();
     kernel.create_object(process, SignalSpec::new(SignalMode::Keep, 1)).unwrap()
+}
+
+/// 互いに違う `N` 個のスレッドの識別。
+fn some_threads<const N: usize>() -> [ThreadId; N] {
+    core::array::from_fn(|number| ThreadId::saved(u32::try_from(number).unwrap(), NonZeroU32::MIN, InstanceId::new(1)))
 }
 
 const fn packet(key: u32) -> Packet {
