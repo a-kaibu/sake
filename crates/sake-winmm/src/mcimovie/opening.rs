@@ -64,7 +64,7 @@ pub fn settled(ctx: &mut Ctx<'_, '_, Winmm>, Finished { io, file, outcome, data 
     let (winmm, core, env) = ctx.parts();
     core.files.finish_reading(file, expected, env.host);
     let motion = Motion::Stopped { at: Duration::from_nanos(0) };
-    winmm.movies.player = Some(Player { id: read.id, path: read.path, movie: start.clone(), start, motion, notify: None, stage: None, sounding: false });
+    winmm.movies.player = Some(Player { id: read.id, path: read.path, movie: start.clone(), start, motion, format: TimeFormat::default(), ends: TimeFormat::default(), notify: None, stage: None, sounding: false });
     let first = !std::mem::replace(&mut winmm.mci.used, true);
     Ok(Answered { value: 0, error: if first { WinError::MOD_NOT_FOUND } else { WinError::SUCCESS } })
 }
