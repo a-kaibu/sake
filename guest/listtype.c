@@ -475,6 +475,25 @@ static void items(HWND parent, const char *name, char *const *texts, int count) 
     quiet_state(0, LVIS_FOCUSED, LVIS_FOCUSED);
 }
 
+/* c と打ち、親が答える (answered) か答えない WM_KEYDOWN を順に送ってから、x・y・h と打つ。 */
+static void swallowed(const char *name, HWND parent, WPARAM vk, int answered, int control) {
+    int at;
+    begin(name, parent, LVS_REPORT);
+    typed("c", 'c');
+    hold(0, control);
+    for (at = 0; answered >> at; at++) {
+        put("keydown:\r\n");
+        keyed = (answered >> at) & 1;
+        line("  answer", (DWORD)SendMessageA(list, 0x0100u, vk, 1));
+        keyed = 0;
+    }
+    hold(0, 0);
+    typed("x", 'x');
+    typed("y", 'y');
+    typed("h", 'h');
+    DestroyWindow(list);
+}
+
 static void rest(HWND parent) {
     static char bat[] = "bat", bbc[] = "bbc", bird[] = "bird", one[] = "x", upper[] = "\xC9" "clair", lower[] = "\xE9" "tude";
     static char *const doubled[] = {bat, bbc, bird};
@@ -539,6 +558,13 @@ static void rest(HWND parent) {
     states();
     typed("h", 'h');
     DestroyWindow(list);
+
+    swallowed("answered.f2", parent, 0x71, 1, 0);
+    swallowed("answered.f2.twice", parent, 0x71, 3, 0);
+    swallowed("answered.then.not", parent, 0x71, 1 | 0 | 4, 0);
+    swallowed("answered.down", parent, 0x28, 1, 0);
+    swallowed("control.space", parent, 0x20, 2, 1);
+    swallowed("control.space.answered", parent, 0x20, 1, 1);
 
     begin("chain", parent, LVS_REPORT);
     posted("c", 'c', 0);
