@@ -10066,6 +10066,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dnsextract"
+about = "dnsapi: 電文からレコードを作る関数と返す関数のゲスト (`guest/dnsextract.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dnsmore"
 about = "dnsapi: 長い名前と ASCII でない字の確かめ方のゲスト (`guest/dnsmore.c`)。"
 golden = true

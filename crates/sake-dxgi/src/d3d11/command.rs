@@ -176,6 +176,16 @@ pub(crate) enum Command {
         #[save(2)]
         groups: [u32; 3],
     },
+    /// 計算の段を、実行する時の引数のバッファの組の数だけ動かす。
+    #[save(11)]
+    DispatchIndirect {
+        #[save(1)]
+        pipeline: Box<Pipeline<Id>>,
+        #[save(2)]
+        arguments: Id,
+        #[save(3)]
+        offset: u32,
+    },
     /// 問い合わせを始める。
     #[save(7)]
     Begin(#[save(1)] Id),
@@ -195,7 +205,7 @@ impl Command {
             Command::Write { to, .. } => vec![*to],
             Command::Copy { to, from, .. } | Command::Resolve { to, from, .. } => vec![*to, *from],
             Command::Draw { pipeline, .. } | Command::Dispatch { pipeline, .. } => pipeline.all(),
-            Command::Indirect { pipeline, arguments, .. } => pipeline.all().into_iter().chain([*arguments]).collect(),
+            Command::Indirect { pipeline, arguments, .. } | Command::DispatchIndirect { pipeline, arguments, .. } => pipeline.all().into_iter().chain([*arguments]).collect(),
             Command::Begin(query) | Command::End(query) => vec![*query],
         }
     }
@@ -292,6 +302,12 @@ fn perform(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, command:
         Command::Dispatch { pipeline, groups } => {
             let own = core::mem::replace(ctx.dll_mut().pipeline_mut(context)?, *pipeline);
             super::compute::run(ctx, api, context, groups)?;
+            *ctx.dll_mut().pipeline_mut(context)? = own;
+            Ok(())
+        }
+        Command::DispatchIndirect { pipeline, arguments, offset } => {
+            let own = core::mem::replace(ctx.dll_mut().pipeline_mut(context)?, *pipeline);
+            super::compute::run_indirect(ctx, api, context, arguments, offset)?;
             *ctx.dll_mut().pipeline_mut(context)? = own;
             Ok(())
         }
