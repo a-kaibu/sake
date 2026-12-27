@@ -17,7 +17,8 @@ use super::retrieve::WM_PAINT;
 use super::validate::{Change, change, upright};
 use super::seq::{self, Check, Done, Param, Send, Step};
 use super::{Hwnd, Rect};
-use sake::end::End;
+use sake::end::{End, Unsupported};
+use sake::win::portable::PaintStructAt;
 use sake::guest::Va;
 use sake::win::api::{FALSE, TRUE, unsupported};
 use crate::then::UserThen;
@@ -385,7 +386,7 @@ pub struct Painting {
     /// 渡す DC。
     pub dc: Hgdi,
     /// PAINTSTRUCT のアドレス。
-    pub out: u32,
+    pub out: PaintStructAt,
     /// rcPaint (更新の領域を囲む矩形。空なら 0)。
     pub rect: Rect,
     /// 呼んだ命令の位置 (書けない PAINTSTRUCT の例外)。
@@ -407,8 +408,8 @@ pub(super) fn own(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Resu
 /// - 後: 更新の領域を空にしてその領域 (WS_CLIPCHILDREN なら見える子の下を除く) だけへ描く DC を作り、見せてから枠を描いていない子なら WM_NCPAINT を、消去を求められていれば WM_ERASEBKGND を送ってから PAINTSTRUCT を書く列を始める @test(sake::guests childshow::the_default_host_matches_windows)。描く所が残らなければ消去は済んだことにして送らない @test(sake::guests clipchild::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 更新の領域を取り出した後で DC を作れずに止まる
 /// - 順序: WM_ERASEBKGND を送り終えてから PAINTSTRUCT を書く
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
-pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (Hwnd, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, PaintStructAt)) -> Result<Reply, End>)]
+pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (Hwnd, PaintStructAt)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "BeginPaint";
     own(ctx, API, hwnd.0)?;
@@ -438,7 +439,7 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (Hwnd, Va)) 
         ctx.dll_mut().dcs.give(dc, WindowDc { hwnd: handle, kind: DcKind::Paint });
         dc
     };
-    let painting = Painting { hwnd: handle, dc, out: out.get(), rect, eip: at.eip };
+    let painting = Painting { hwnd: handle, dc, out, rect, eip: at.eip };
     let mut steps = Vec::new();
     if let Some(region) = frame {
         steps.push(super::child::frame_step(handle, region));
@@ -457,7 +458,8 @@ pub(super) fn begin_paint_done(ctx: &mut Ctx<'_, '_, User>, painting: Painting) 
     bytes.extend_from_slice(&u32::from(unerased).to_le_bytes());
     bytes.extend_from_slice(&painting.rect.bytes());
     bytes.extend_from_slice(&[0; 8]);
-    if let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(painting.out), &bytes).or_fault()? {
+    let bytes = painting.out.encoded(&bytes).map_err(|lost| End::Unsupported(Unsupported::Wide { api: "BeginPaint", lost }))?;
+    if let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), painting.out.at(), &bytes).or_fault()? {
         return Ok(Reply::Raise(access_violation(painting.eip, fault)));
     }
     Ok(Reply::Return(painting.dc.0))
@@ -503,11 +505,11 @@ pub(super) const fn ended(dc: Hgdi, given: Option<(bool, DcKind)>, released: boo
 /// - 拒む: 呼んだスレッドのウィンドウでない、別のウィンドウの DC、または渡したことのない (最後に返したのでもない) DC なら `End`
 /// - 後: PAINTSTRUCT の DC (BeginPaint のものも GetDC のものも) を消し、描いた面をホストへ見せて TRUE。DC が NULL なら何もせずに ERROR_DC_NOT_FOUND にして TRUE、もう返した DC なら何もせずに TRUE @test(sake::guests endstray::the_default_host_matches_windows)。ウィンドウの持つ DC は消さずに描ける範囲をクライアントの全体へ戻す。読めなければ access violation @test(sake::guests owndc::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — DC の覚えを消した後で、DC そのものが無いと分かる
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
-pub(super) fn end_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, paint): (Hwnd, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, PaintStructAt)) -> Result<Reply, End>)]
+pub(super) fn end_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, paint): (Hwnd, PaintStructAt)) -> Result<Reply, End> {
     const API: &str = "EndPaint";
     own(ctx, API, hwnd.0)?;
-    let dc = match ctx.read_or_raise::<u32>(paint)? {
+    let dc = match ctx.read_or_raise::<u32>(paint.at())? {
         Ok(dc) => Hgdi(dc),
         Err(reply) => return Ok(reply),
     };
