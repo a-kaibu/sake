@@ -20,6 +20,8 @@
 
 pub(crate) mod checks;
 mod default_id;
+mod indirect;
+use self::indirect::{create_dialog_indirect_param_a, create_dialog_indirect_param_w, dialog_box_indirect_param_a};
 mod defdlg;
 use sake_user32_core::template::Styles;
 use sake_user32_core::insets::{fits, placed, shifted, trimmed};
@@ -412,36 +414,6 @@ fn create_dialog_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dl
         Err(reply) => return Ok(reply),
     };
     open(ctx, API, (Mode::Modeless, Encoding::Ansi), &bytes, (instance, owner, dlgproc, param))
-}
-
-/// # 契約
-/// - 拒む: 壊れたか読めないテンプレート、[`dialog_box_param_a`] のテンプレートの拒むもの
-/// - 後: ゲストのメモリのテンプレートを読める所まで読み、[`dialog_box_param_a`] の資源のテンプレートと同じに開く。モジュールは引かない (NULL のままの GWL_HINSTANCE になる) @test(sake::guests dlgindirect::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — テンプレートを読むか、フォントを作った後で止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
-fn dialog_box_indirect_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, template, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
-    let bytes = super::menu::resource::readable(ctx, template.get())?;
-    open(ctx, "DialogBoxIndirectParamA", (Mode::Modal, Encoding::Ansi), &bytes, (instance, owner, dlgproc, param))
-}
-
-/// # 契約
-/// - 拒む: 壊れたか読めないテンプレート、[`create_dialog_param_a`] のテンプレートと持ち主の拒むもの
-/// - 後: ゲストのメモリのテンプレートを読める所まで読み、[`create_dialog_param_a`] の資源のテンプレートと同じに作る @test(sake::guests dlgcreateindirect::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — テンプレートを読むか、フォントを作った後で止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
-fn create_dialog_indirect_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, template, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
-    let bytes = super::menu::resource::readable(ctx, template.get())?;
-    open(ctx, "CreateDialogIndirectParamA", (Mode::Modeless, Encoding::Ansi), &bytes, (instance, owner, dlgproc, param))
-}
-
-/// # 契約
-/// - 拒む: [`create_dialog_indirect_param_a`] の拒むもの
-/// - 後: ダイアログとテンプレートの子を Unicode の窓にする他は [`create_dialog_indirect_param_a`] と同じ (PropertySheetW のページ、guest/sheetwide.golden) @test(sake::guests sheetwide::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — テンプレートを読むか、フォントを作った後で止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
-fn create_dialog_indirect_param_w(ctx: &mut Ctx<'_, '_, User>, (instance, template, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
-    let bytes = super::menu::resource::readable(ctx, template.get())?;
-    open(ctx, "CreateDialogIndirectParamW", (Mode::Modeless, Encoding::Wide), &bytes, (instance, owner, dlgproc, param))
 }
 
 /// ダイアログを作る関数の、テンプレートの他の引数 (インスタンス・持ち主・手続き・引数)。

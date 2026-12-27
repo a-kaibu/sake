@@ -19,7 +19,6 @@ use super::defproc::WM_SETTEXT;
 use sake::end::End;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, TRUE, unsupported};
-use crate::inherited::Inherited;
 use sake::win::callback::{Arg, Then};
 use sake::win::kernel32::codepage::{self, cp932::Invalid};
 use sake::win::{Reply, state};
@@ -213,8 +212,7 @@ fn set_window_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enc
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn is_window_unicode(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     let encoding = ctx.dll().encoding(hwnd).ok_or(unsupported("IsWindowUnicode", User32Case::MissingWindow))?;
-    let tab = matches!(ctx.dll().inherited.get(&hwnd), Some(Inherited::Tab(_)));
-    Ok(Reply::Return(if tab { TRUE } else { encoding.unicode() }))
+    Ok(Reply::Return(if matches!(ctx.dll().inherited.get(&hwnd), Some(crate::inherited::Inherited::Tab(_))) { TRUE } else { encoding.unicode() }))
 }
 
 /// 題名の引数 `addr` (文字種 `encoding`。NULL なら空) を読む。
