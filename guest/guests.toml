@@ -12697,6 +12697,7 @@ about = "FlashWindow のゲスト (`guest/flashw.c`)。"
 golden = true
 codepage = 1252
 
+[[guest]]
 name = "gl2buffer"
 about = "OpenGL 2.x のバッファ オブジェクトを確かめるゲスト (`guest/gl2buffer.c`)。"
 golden = true
