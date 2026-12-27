@@ -151,7 +151,9 @@ pub(crate) fn settled(ctx: &mut Ctx<'_, '_, Gdiplus>, Asked { loader, out }: Ask
             return Ok(Answered { value, error: WinError::NOT_ENOUGH_MEMORY });
         }
     };
-    sheet::sheet_mut(ctx, key)?.source = Some(Source { flags: loaded.flags, stream: 0, holds: 0, file: Some(file) });
+    let sheet = sheet::sheet_mut(ctx, key)?;
+    sheet.source = Some(Source { flags: loaded.flags, stream: 0, holds: 0, file: Some(file) });
+    sheet.resized = !loaded.natural;
     let Reply::Return(value) = objects::give_object(ctx, api, Image { sheet: key }, out)? else { return Err(unread()) };
     Ok(Answered { value, error: WinError::SUCCESS })
 }

@@ -177,4 +177,6 @@ pub enum Done {
     Press(Hwnd),
     /// この LONG を符号で LONG_PTR に伸ばして結果にする (SetWindowLongPtr が返す前の様式)。
     LongPtr(u32),
+    /// ダイアログのゲストのクラスの項目の子を作り終えた。
+    DialogItem(Hwnd),
 }

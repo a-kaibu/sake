@@ -92,6 +92,8 @@ pub(crate) struct Sheet {
     owned: bool,
     /// ファイルか流れから読んだ絵の値。
     pub(crate) source: Option<Source>,
+    /// 大きさを指定せずに描くと、画素の数と違う大きさになる解像度か。
+    pub(crate) resized: bool,
 }
 
 /// 番号ごとの [`Sheet`]。
@@ -157,7 +159,7 @@ pub(crate) fn add_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (plan
     let key = sheets.made;
     let Some(next) = key.checked_add(1) else { return Err(unsupported(api, GdiplusCase::ObjectsRunOut)) };
     sheets.made = next;
-    sheets.held.insert(key, Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, owned, source: None });
+    sheets.held.insert(key, Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, owned, source: None, resized: false });
     Ok(key)
 }
 

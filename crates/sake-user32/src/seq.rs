@@ -41,7 +41,6 @@ use crate::User;
 use std::collections::VecDeque;
 
 use kome::ThreadId;
-
 use super::sent::Sender;
 use super::{Hwnd, input};
 use super::control::OwnControl;
@@ -713,6 +712,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<R
         Done::DialogFocus { hwnd, visible } => super::dialog::show::focused(ctx, thread, hwnd, visible),
         Done::DialogShow(hwnd) => super::dialog::show::start(ctx, thread, hwnd),
         Done::Modal(hwnd) => super::dialog::modal::next(ctx, thread, hwnd),
+        Done::DialogItem(hwnd) => super::dialog::children::built(ctx, thread, hwnd),
         Done::Menu => super::menu::tracking::advance(ctx, thread),
         Done::Press(hwnd) => super::inherited::listview::awaiting(ctx, thread, hwnd),
         Done::OpenDialog => super::dialog::owner::open(ctx, thread),
