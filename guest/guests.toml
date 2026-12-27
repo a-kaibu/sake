@@ -14099,6 +14099,20 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "userask"
+about = "状態を尋ねる user32 の関数の答えを読むゲスト (`guest/userask.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64userask"
+about = "userask を x64 で動かすゲスト (`guest/x64userask.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "mdiproc"
 about = "MDI の無いウィンドウでの DefFrameProc と DefMDIChildProc を読むゲスト (`guest/mdiproc.c`)。"
 golden = true
