@@ -17,7 +17,9 @@ IMPORT LRESULT WINAPI CallWindowProcA(void *proc, HWND hwnd, UINT message, WPARA
 #define DM_GETDEFID 0x400u
 #define DM_SETDEFID 0x401u
 
-static HWND dialog, page;
+static HWND dialog, page, second;
+IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int command);
+IMPORT HWND WINAPI GetParent(HWND hwnd);
 static BOOL watching;
 static void *button_proc, *dialog_proc;
 
@@ -38,6 +40,9 @@ static void name(HWND hwnd) {
     } else if (hwnd == page) {
         put("page");
     } else {
+        if (GetParent(hwnd) == second) {
+            put("second.");
+        }
         put("c");
         number((DWORD)GetDlgCtrlID(hwnd));
     }
@@ -138,6 +143,12 @@ _Alignas(4) static WORD inner[] = {
     ITEM(0x50010000u, 4, 20, 0x80), ITEM(0x50010000u, 20, 21, 0x80),
 };
 
+/* page と同じ番号の押しボタンを持つ、二つ目の子のダイアログ */
+_Alignas(4) static WORD again[] = {
+    HEAD(0x50010444u, 1),
+    ITEM(0x50010000u, 36, 20, 0x80),
+};
+
 static void subclass(HWND in, int id) {
     button_proc = (void *)SetWindowLongA(GetDlgItem(in, id), -4, (LONG)watch);
 }
@@ -171,6 +182,13 @@ void entry(void) {
     set("page", page, 20);
     set("page", page, 99);
     set("page", page, 99);
+    second = CreateDialogIndirectParamA(instance, again, dialog, proc, 0);
+    subclass(second, 20);
+    set("second", second, 20);
+    set("page", page, 20);
+    ShowWindow(page, 0);
+    set("second", second, 20);
+    set("second", second, 20);
     put("dlgdefid: end\r\n");
     ExitProcess(42);
 }
