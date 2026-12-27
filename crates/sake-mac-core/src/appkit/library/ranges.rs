@@ -1,6 +1,6 @@
 //! 範囲を持つ部品 (スライダー・`NSLevelIndicator`・進み具合の棒) のメソッドの表。
 
-use super::{Assembly, Method, Methods, Range, methods};
+use super::{Assembly, ButtonSetting, Method, Methods, Range, Setting, View, methods};
 
 /// `assembly` にメソッドの呼び口を置いて、スライダー、`NSLevelIndicator`、進み具合の棒の表を返す。
 pub(super) fn tables(assembly: &mut Assembly) -> [Methods; 3] {
