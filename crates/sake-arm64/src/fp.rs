@@ -11,8 +11,10 @@ use crate::bits::{low32, low64, ones, wide, wide128};
 mod arith;
 mod convert;
 mod estimate;
+mod order;
 
-pub use self::arith::{Extreme, add, compare, divide, extreme, multiply, multiply_add, multiply_extended, root, step_reciprocal, step_root};
+pub use self::order::{Extreme, compare, extreme};
+pub use self::arith::{add, divide, multiply, multiply_add, multiply_extended, root, step_reciprocal, step_root};
 pub use self::convert::{Fixed, convert, from_fixed, round_to_integral, to_fixed};
 pub use self::estimate::{estimate_reciprocal, estimate_root, exponent_reciprocal, integer_reciprocal, integer_root};
 

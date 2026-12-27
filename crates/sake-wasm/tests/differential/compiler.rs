@@ -1,9 +1,8 @@
 //! 単体で作ったブロックを、実行の統括が作ったもの、および参照実行器と照合する。
 
 use sake_isa::Operands;
-use sake_cpu::exec::BlockLimit;
 use sake_cpu::Reg;
-use sake_cpu::exec::{Bus, Exit, Gate};
+use sake_cpu::exec::{BlockLimit, Bus, Exit, Gate};
 use sake_wasm::abi::{Code, Running, Span, Sync, Watch};
 use sake_wasm::compiler::{Compiler, Passes};
 use sake_wasm::dispatch::Loader;

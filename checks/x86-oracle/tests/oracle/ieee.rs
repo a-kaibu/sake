@@ -4,10 +4,9 @@
 //! 寄せる) を、MXCSR の丸めの方向 4 つ × FTZ × DAZ の全ての組み合わせ (例外は全て隠す) で両方に計算させ、
 //! 結果のビットと MXCSR の例外のフラグを比べる。
 
-use sake_cpu::Operands;
 use std::arch::asm;
 
-use sake_cpu::f80::{Exceptions, Rounding};
+use sake_cpu::{Operands, f80::{Exceptions, Rounding}};
 use sake_cpu::ieee::{self, Ieee, IntWidth, Mode, Size};
 
 /// 一つの演算の試行の数 (丸め方ごと)。
