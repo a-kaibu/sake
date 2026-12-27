@@ -74,8 +74,6 @@ impl Progress {
     ///
     /// # 契約
     /// - 後: 見える行は、前の組の残る所の他は求めた行 @test(sake::guests wicskip::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 矩形はどの値でも (行を数えるだけ)
     fn seen(self, reads: Reads, rect: Rect) -> (Vec<u32>, Progress) {
         let groups = match reads {
             Reads::Blocks { groups } => groups,
@@ -110,8 +108,6 @@ enum Turn {
 ///
 /// # 契約
 /// - 後: 写し終えた行へ戻るか割合が違えば `Back`、他は `On`。初めてなら `First` @kani(wic_copies_go_on_or_back)
-///
-/// 篩型で絞らない: 行はどの値でも (比べるだけ)
 fn turn_of(progress: Option<Progress>, shrink: Shrink, first: u32) -> Turn {
     let Some(progress) = progress else { return Turn::First };
     if progress.shrink != shrink || first < progress.reading.next() { Turn::Back } else { Turn::On }
@@ -122,8 +118,6 @@ fn turn_of(progress: Option<Progress>, shrink: Shrink, first: u32) -> Turn {
 /// # 契約
 /// - 拒む: 無い番目は `None`
 /// - 後: その絵 @test(sake::guests wicframe::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番目はどの値でも (拒む)
 pub(super) fn picture(decoding: &Decoding, number: u32) -> Option<&Picture> {
     decoding.file.pictures.get(usize::try_from(number).ok()?)
 }
@@ -133,8 +127,6 @@ pub(super) fn picture(decoding: &Decoding, number: u32) -> Option<&Picture> {
 /// # 契約
 /// - 拒む: 絵のポインタでなければ `NotWicObject` で止まる
 /// - 後: デコーダーの状態と絵の番目 @test(sake::guests wicframe::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 pub(super) fn framed<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<(&'c Decoding, u32), End> {
     match (ctx.dll().objects.face_at(this), object(ctx, api, this)?) {
         (Some(Face::Frame(number)), Object::Decoder(decoding)) => Ok((decoding, number)),
@@ -147,8 +139,6 @@ pub(super) fn framed<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str,
 /// # 契約
 /// - 拒む: 絵のポインタでなければ `NotWicObject` で止まる
 /// - 後: 絵 @test(sake::guests wicframe::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 pub(super) fn shot<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c Picture, End> {
     let (decoding, number) = framed(ctx, api, this)?;
     picture(decoding, number).ok_or(state("デコーダーの絵"))
@@ -158,8 +148,6 @@ pub(super) fn shot<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, t
 ///
 /// # 契約
 /// - 後: JPEG のデコーダーの絵なら真 @test(sake::guests wicframe::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 pub(super) fn is_jpeg(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
     matches!(ctx.dll().objects.kind_ref(this), Some(Object::Decoder(decoding)) if decoding.file.container == Container::Jpeg)
 }
@@ -168,8 +156,6 @@ pub(super) fn is_jpeg(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
 ///
 /// # 契約
 /// - 後: JPEG と PNG の絵なら真。縮めるのは JPEG だけで、PNG は元の大きさだけを渡す @test(sake::guests wicweave::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 pub(super) fn transforms(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
     matches!(ctx.dll().objects.kind_ref(this), Some(Object::Decoder(decoding)) if matches!(decoding.file.container, Container::Jpeg | Container::Png))
 }
@@ -178,8 +164,6 @@ pub(super) fn transforms(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
 ///
 /// # 契約
 /// - 後: 解像度は double の小さい桁の語から @test(sake::guests wicframe::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 絵はどれでも (写すだけ)
 pub(super) fn facts_of(picture: &Picture) -> Facts {
     let [across, down] = picture.resolution.map(f64::to_le_bytes);
     let ([a, b, c, d, e, f, g, h], [i, j, k, l, m, n, o, p]) = (across, down);
@@ -193,10 +177,7 @@ pub(super) fn facts_of(picture: &Picture) -> Facts {
 /// - 前: `rect` は `shrink` に縮めた絵に収まる空でない矩形。縮めるのは JPEG だけ @caller
 /// - 拒む: 画素の壊れたファイルは [`faulted`]。流れの中身が変わっていれば `ChangedFile`、ゲームの流れのデコーダーは `ForeignStream` で止まる
 /// - 後: 詰めた行の画素 @test(sake::guests wicframe::the_default_host_matches_windows) @test(sake::guests wicpng::the_default_host_matches_windows) @test(sake::guests wicshrink::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを読んだ後で断る
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Rect, Shrink) -> Result<Rows, Halt>)]
 pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, rect: Rect, shrink: Shrink) -> Result<Rows, Halt> {
     // ゲームの流れのデコーダーは見出ししか持たないので、画素は写さない。
@@ -219,10 +200,6 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
 /// # 契約
 /// - 拒む: 絵のポインタでなければ `NotWicObject` で止まる
 /// - 後: `shrink` に縮めた絵。初めて使う割合なら読んで覚える @test(sake::guests wicshrink::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Shrink) -> Result<std::rc::Rc<Picture>, Halt>)]
 fn shrunk(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, shrink: Shrink) -> Result<Rc<Picture>, Halt> {
     let decoding = framed(ctx, api, this)?.0;
@@ -240,8 +217,6 @@ fn shrunk(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, sh
 /// - 前: `rect` は絵に収まる空でない矩形 @caller
 /// - 拒む: 画素の壊れたファイルは [`faulted`]
 /// - 後: 詰めた行の画素 @test(sake::guests wicframe::the_default_host_matches_windows) @test(sake::guests wicpng::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 絵はどれでも (写すだけ)
 pub(super) fn drawn(shot: &Picture, rect: Rect, seen: &[u32]) -> Result<Rows, Halt> {
     let format = shot.format;
     let held = shot.pixels.as_ref().map_err(|fault| faulted(*fault))?;
@@ -260,10 +235,6 @@ pub(super) fn drawn(shot: &Picture, rect: Rect, seen: &[u32]) -> Result<Rows, Ha
 /// # 契約
 /// - 拒む: 読んだ中身が作ったときと違うか、続きを読むのに流れの位置が動いていれば `ChangedFile`、途中から始まる JPEG の戻りは `EmbeddedJpeg` で止まる
 /// - 後: 見える行の番目。流れの位置と最後のエラーは Windows と同じ。測っていない位置は読み手だけが知る所にする @test(sake::guests wicframe::the_default_host_matches_windows) @test(sake::guests wicrooms::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 流れを読む途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, (Rect, Shrink), (Reads, bool)) -> Result<Vec<u32>, Halt>)]
 fn caught_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, (rect, shrink): (Rect, Shrink), (reads, all): (Reads, bool)) -> Result<Vec<u32>, Halt> {
     let (decoding, number) = framed(ctx, api, this)?;
@@ -333,10 +304,6 @@ fn caught_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32,
 /// # 契約
 /// - 拒む: デコーダーの物でなければ `NotWicObject` で止まる
 /// - 後: デコーダーの状態を貸す @test(sake::guests wicframe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<&mut Decoding, End>)]
 pub(super) fn settle<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c mut Decoding, End> {
     if let Object::Decoder(decoding) = object_mut(ctx, api, this)? { Ok(decoding) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
@@ -361,10 +328,7 @@ pub(super) enum Scanned {
 /// # 契約
 /// - 拒む: 数えるためでなく無い絵を探したときは [`beyond`]。流れの位置か中身が、前に読んだときと違えば `ChangedFile` で止まる
 /// - 後: 前に読んだ所より先のときだけ流れが進む。無い絵を探した後は一度だけ、印の無いファイルでは毎回、終わりの絵の後から読み直す @test(sake::guests wicreach::the_default_host_matches_windows) @test(sake::guests wicrecount::the_default_host_matches_windows) @test(sake::guests wicphantom::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを読んだ後で断る
-///
-/// 篩型で絞らない: 番目はどの値でも (終わりに収める)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, usize, bool) -> Result<(), Halt>)]
 pub(super) fn scanned(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, upto: usize, counts: bool) -> Result<(), Halt> {
     let decoding = settle(ctx, api, this)?;
@@ -404,8 +368,6 @@ pub(super) fn scanned(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, t
 ///
 /// # 契約
 /// - 後: 読み進められない区画で終われば [`faulted`]。絵を通らなければ FRAMEMISSING、通れば印でないバイトは BADIMAGE で、終わりの印は (Windows が中身の無い絵を返す) `EmptyFrame` で止まる @test(sake::guests wicphantom::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 列挙の値だけ
 fn beyond(api: &'static str, close: Close, passed: bool) -> Halt {
     match (close, passed) {
         (Close::Fault(fault), _) => faulted(fault).into(),
@@ -420,10 +382,7 @@ fn beyond(api: &'static str, close: Close, passed: bool) -> Halt {
 /// # 契約
 /// - 拒む: 流れの位置か中身が、前に読んだときと違えば `ChangedFile` で止まる
 /// - 後: 二つの位置が同じなら何も読まない @test(sake::guests wicreach::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを読んだ後で止まる
-///
-/// 篩型で絞らない: 位置はどの値でも (ファイルに収める)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Option<(u64, u64)>) -> Result<(), Halt>)]
 fn went_to(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, range: Option<(u64, u64)>) -> Result<(), Halt> {
     let (from, to) = range.ok_or(state("絵の見出しの位置"))?;
@@ -442,8 +401,6 @@ fn went_to(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, r
 /// # 契約
 /// - 拒む: デコーダーの物でなければ `NotWicObject` で止まる
 /// - 後: デコーダーの状態を貸す @test(sake::guests wicreach::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 pub(super) fn held<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c Decoding, End> {
     if let Object::Decoder(decoding) = object(ctx, api, this)? { Ok(decoding) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
 }
@@ -453,10 +410,7 @@ pub(super) fn held<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, t
 /// # 契約
 /// - 拒む: 作ったときの中身と違えば `ChangedFile` で止まる
 /// - 後: 流れの位置は `end` かファイルの終わり。読むと最後のエラーを変える流れなら変わる @test(sake::guests wicframe::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを読んだ後で止まる
-///
-/// 篩型で絞らない: 範囲はどの値でも (ファイルに収める)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u64, u64) -> Result<(), Halt>)]
 pub(super) fn again(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, start: u64, end: u64) -> Result<(), Halt> {
     let decoding = held(ctx, api, this)?;
@@ -476,10 +430,6 @@ pub(super) fn again(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, thi
 /// # 契約
 /// - 拒む: 流れが表に無ければ `End`
 /// - 後: 位置は `reader` の読み終えた所 @test(sake::guests wicjpeg::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 流れを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u32) -> Result<(), Halt>)]
 fn adrift(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, reader: u32) -> Result<(), Halt> {
     let tap = framed(ctx, api, this)?.0.tap;
@@ -491,8 +441,6 @@ fn adrift(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, re
 /// # 契約
 /// - 拒む: 動いていれば `ChangedFile` で止まる
 /// - 後: 流れは読み終えた所に居る @test(sake::guests wicjpeg::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 fn unmoved(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<(), Halt> {
     let decoding = held(ctx, api, this)?;
     let spot: Spot<u64> = flow::spot(ctx, api, decoding.tap)?;
@@ -504,10 +452,7 @@ fn unmoved(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Re
 /// # 契約
 /// - 拒む: 読むと最後のエラーを変える流れで、最後のエラーが 0 でなければ `ReadCount` で止まる
 /// - 後: 読んでも読まなくても最後のエラーは同じ @test(sake::guests wicjpeg::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<(), Halt>)]
 fn perhaps(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<(), Halt> {
     let tap = framed(ctx, api, this)?.0.tap;
@@ -519,10 +464,6 @@ fn perhaps(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -
 /// # 契約
 /// - 拒む: 流れが動いているか中身が変わっていれば `ChangedFile`、最後のエラーが決まらなければ `ReadCount` で止まる
 /// - 後: 位置は読み手だけが知る所 @test(sake::guests wicjpeg::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 流れを読む途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, bool) -> Result<(), Halt>)]
 fn went_on(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, all: bool) -> Result<(), Halt> {
     unmoved(ctx, api, this)?;
@@ -539,10 +480,7 @@ fn went_on(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, a
 /// # 契約
 /// - 拒む: 絵でない物なら `End`。書けなければ access violation
 /// - 後: 出力先の NULL は E_INVALIDARG、BMP は UNSUPPORTEDOPERATION @test(sake::guests wicdecoder::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_picture_metadata(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapFrameDecode::GetMetadataQueryReader";
@@ -559,10 +497,6 @@ fn get_picture_metadata(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComO
 /// # 契約
 /// - 拒む: 絵でない物と、色のプロファイルを持つ絵なら `End`。書けなければ access violation
 /// - 後: BMP と GIF は引数を見ずに UNSUPPORTEDOPERATION。PNG と JPEG は数の出力先の NULL が E_INVALIDARG で、他は 0 を書いて S_OK (渡した物は触らない)。JPEG は初めて答えるときに最後のエラーを 0 にする @test(sake::guests wicdecoder::the_default_host_matches_windows) @test(sake::guests wicjpeg::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn get_picture_contexts(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _, _, count): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapFrameDecode::GetColorContexts";
@@ -588,10 +522,6 @@ fn get_picture_contexts(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _, _, count
 /// # 契約
 /// - 拒む: 絵でない物と、小さい絵を持つ絵なら `End`。書けなければ access violation
 /// - 後: CODECNOTHUMBNAIL。JPEG だけは出力先の NULL を E_INVALIDARG で断り、NULL を書く @test(sake::guests wicdecoder::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_picture_thumbnail(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapFrameDecode::GetThumbnail";

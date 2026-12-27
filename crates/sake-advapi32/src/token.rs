@@ -84,10 +84,7 @@ const fn error_of(refusal: Refusal) -> WinError {
 /// # 契約
 /// - 拒む: 書けない受け取り先は `Unsupported`、ハンドルの表が尽きたら `End`
 /// - 後: 新しいハンドルを書いて TRUE (最後のエラーは変えない) @test(sake::guests imperson::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを足した後で受け取り先に書けずに止まる
-///
-/// 篩型で絞らない: 受け取り先はどの番地でも
 fn give(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, token: Token, out: Va) -> Result<Reply, End> {
     let handle = ctx.parts().1.handles.insert(Object::Token(token.rights, token.kind)).ok_or(End::Limit(kome::Resource::Objects))?;
     abi::write_u32(ctx.process(), ctx.env(), out, handle.0).or_unsupported(api, Advapi32Case::UnwritableReceiver)?;
@@ -101,10 +98,6 @@ fn give(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, token: Token, out: V
 /// # 契約
 /// - 拒む: 書けない受け取り先は [`WinError::of_buffer`] の返事。kome の失敗は `End`
 /// - 後: 受け取り先に 0 @test(sake::guests rawptrk::the_default_host_matches_windows) @test(sake::guests imperson::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 受け取り先はどの番地でも
 fn cleared(ctx: &mut Ctx<'_, '_, Advapi32>, out: Va) -> Result<Result<(), Reply>, End> {
     match abi::write_u32(ctx.process(), ctx.env(), out, 0).or_fault()? {
         Ok(()) => Ok(Ok(())),
@@ -117,10 +110,7 @@ fn cleared(ctx: &mut Ctx<'_, '_, Advapi32>, out: Va) -> Result<Result<(), Reply>
 /// # 契約
 /// - 拒む: 自分の疑似ハンドルと NULL の他のプロセス、書けない受け取り先、ハンドルの表が尽きたら `Unsupported`・`End`
 /// - 後: 自分の疑似ハンドルは新しいトークンのハンドルを書いて TRUE で最後のエラーを変えない。NULL は 0 を書いて FALSE と ERROR_INVALID_HANDLE (guest/token.golden の open・open.null) @test(sake::guests token::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを足した後で受け取り先に書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (KernelHandle, AccessMask, Va)) -> Result<Reply, End>)]
 fn open_process_token(ctx: &mut Ctx<'_, '_, Advapi32>, (process, access, token_out): (KernelHandle, AccessMask, Va)) -> Result<Reply, End> {
     const API: &str = "OpenProcessToken";
@@ -141,8 +131,6 @@ fn open_process_token(ctx: &mut Ctx<'_, '_, Advapi32>, (process, access, token_o
 /// # 契約
 /// - 拒む: なりすましていないスレッドの -5 は ERROR_NO_TOKEN の返事になる `Err`。トークンでない開いたハンドルは `Unsupported`
 /// - 後: -4 と、なりすましていない -6 はプロセスのトークン、他はスレッドのなりすまし (guest/imperson.golden の pseudo.*) @test(sake::guests imperson::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも
 fn queried(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, token: u32) -> Result<Result<Option<Token>, WinError>, End> {
     let primary = Token { rights: Rights::granted(0x0200_0000), kind: Kind::Primary };
     let worn = ctx.core().impersonation(ctx.thread()).map(|worn| Token { kind: Kind::Impersonation(worn.level()), ..primary });
@@ -163,10 +151,7 @@ fn queried(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, token: u32) -> Result
 /// # 契約
 /// - 拒む: トークンでない開いたハンドル、[`Token::answer`] の測っていない種類、書けない置き場は `Unsupported`
 /// - 後: [`Token::answer`] の値か [`Label::words`] を書いて書いた大きさと TRUE (最後のエラーを変えない)。小さい大きさは要る大きさだけ書いて FALSE と ERROR_INSUFFICIENT_BUFFER。権利の無いトークンは ERROR_ACCESS_DENIED、プロセスのトークンの水準は ERROR_INVALID_PARAMETER。開いていないハンドルは、整合性の水準なら大きさに 0xFFFFFFF8 を書き、他は何も書かずに、FALSE と ERROR_INVALID_HANDLE (guest/token.golden・guest/tokenlevel.golden・guest/imperson.golden) @test(sake::guests tokenlevel::the_default_host_matches_windows) @test(sake::guests imperson::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 値を書いた後で書いた大きさを書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (KernelHandle, InfoClass, Va, Capacity, Va)) -> Result<Reply, End>)]
 fn get_token_information(ctx: &mut Ctx<'_, '_, Advapi32>, (token, class, buffer, length, written): (KernelHandle, InfoClass, Va, Capacity, Va)) -> Result<Reply, End> {
     const API: &str = "GetTokenInformation";
@@ -208,10 +193,6 @@ fn get_token_information(ctx: &mut Ctx<'_, '_, Advapi32>, (token, class, buffer,
 /// # 契約
 /// - 拒む: 匿名と識別の水準は `Unsupported` (モジュールの説明)
 /// - 後: 3 を超える水準は ERROR_BAD_IMPERSONATION_LEVEL で FALSE で、今のなりすましはそのまま。他は呼んだスレッドをその水準でなりすまさせて TRUE (最後のエラーは変えない) @test(sake::guests imperson::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (InfoClass,)) -> Result<Reply, End>)]
 fn impersonate_self(ctx: &mut Ctx<'_, '_, Advapi32>, (level,): (InfoClass,)) -> Result<Reply, End> {
     let Some(level) = Level::from_number(level.0) else { return ctx.fail(WinError::BAD_IMPERSONATION_LEVEL, FALSE) };
@@ -225,7 +206,6 @@ fn impersonate_self(ctx: &mut Ctx<'_, '_, Advapi32>, (level,): (InfoClass,)) -> 
 ///
 /// # 契約
 /// - 後: 呼んだスレッドのなりすましを戻して TRUE (なりすましていなくても。最後のエラーは変えない) @test(sake::guests imperson::the_default_host_matches_windows)
-/// - 変える: ctx
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, ()) -> Result<Reply, End>)]
 fn revert_to_self(ctx: &mut Ctx<'_, '_, Advapi32>, (): ()) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -238,10 +218,7 @@ fn revert_to_self(ctx: &mut Ctx<'_, '_, Advapi32>, (): ()) -> Result<Reply, End>
 /// # 契約
 /// - 拒む: 子のプロセスのスレッドと書けない受け取り先は `Unsupported`
 /// - 後: 受け取り先を先に確かめ ([`cleared`])、失敗は 0 を残して FALSE。スレッドでないハンドルは ERROR_INVALID_HANDLE、問う権利の無いスレッドのハンドルは ERROR_ACCESS_DENIED、なりすましていない (終わった) スレッドは ERROR_NO_TOKEN、権利を何も求めなければ ERROR_ACCESS_DENIED。他はなりすましのトークンのハンドル (guest/imperson.golden) @test(sake::guests imperson::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを足した後で受け取り先に書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (KernelHandle, AccessMask, Bool32, Va)) -> Result<Reply, End>)]
 fn open_thread_token(ctx: &mut Ctx<'_, '_, Advapi32>, (thread, access, _as_self, token_out): (KernelHandle, AccessMask, Bool32, Va)) -> Result<Reply, End> {
     const API: &str = "OpenThreadToken";
@@ -274,10 +251,7 @@ fn open_thread_token(ctx: &mut Ctx<'_, '_, Advapi32>, (thread, access, _as_self,
 /// # 契約
 /// - 拒む: 書けない受け取り先は `Unsupported`、トークンでない開いたハンドルは ERROR_INVALID_HANDLE
 /// - 後: 形の拒み・開いていないハンドル・[`Duplicate::of`] の拒みの順に調べ、0 を残して FALSE。他は新しいハンドル (guest/imperson.golden の duplicate・ex.*・order.*) @test(sake::guests imperson::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを足した後で受け取り先に書けずに止まる
-///
-/// 篩型で絞らない: ハンドルと番地はどの値でも
 fn duplicated(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, from: KernelHandle, requested: Result<Duplicate, Refusal>, rights: impl Fn(Rights) -> Rights, out: Va) -> Result<Reply, End> {
     if let Err(reply) = cleared(ctx, out)? {
         return Ok(reply);
@@ -297,10 +271,7 @@ fn duplicated(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, from: KernelHa
 ///
 /// # 契約
 /// - 後: 水準のなりすましのトークン (権利は TOKEN_QUERY と TOKEN_IMPERSONATE) @test(sake::guests imperson::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`duplicated`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (KernelHandle, InfoClass, Va)) -> Result<Reply, End>)]
 fn duplicate_token(ctx: &mut Ctx<'_, '_, Advapi32>, (from, level, out): (KernelHandle, InfoClass, Va)) -> Result<Reply, End> {
     let requested = Duplicate::requested(LevelNumber(level.0), KindNumber::IMPERSONATION);
@@ -312,10 +283,7 @@ fn duplicate_token(ctx: &mut Ctx<'_, '_, Advapi32>, (from, level, out): (KernelH
 /// # 契約
 /// - 拒む: 読めない属性は access violation、記述子のある属性は `Unsupported`
 /// - 後: 求めた種類・水準・権利 (0 は元と同じ) のトークン @test(sake::guests imperson::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`duplicated`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (KernelHandle, AccessMask, Va, InfoClass, InfoClass, Va)) -> Result<Reply, End>)]
 fn duplicate_token_ex(ctx: &mut Ctx<'_, '_, Advapi32>, (from, access, attributes, level, kind, out): (KernelHandle, AccessMask, Va, InfoClass, InfoClass, Va)) -> Result<Reply, End> {
     const API: &str = "DuplicateTokenEx";

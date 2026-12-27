@@ -40,8 +40,6 @@ const IID_IGRAPHBUILDER: [u8; 16] = guid(0x56A8_68A9, 0x0AD4, 0x11CE, [0xB0, 0x3
 /// # 契約
 /// - 拒む: 測っていない IID は `UnmeasuredTaskbarInterface`
 /// - 後: IUnknown と ITaskbarList から ITaskbarList4 までは真、IGraphBuilder は偽 @test(sake::guests taskbar::the_default_host_matches_windows) @kani(ole32_taskbar_wanted)
-///
-/// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
 #[flux_rs::spec(fn([u8; 16]) -> Result<bool, Ole32Case>)]
 const fn wanted(iid: [u8; 16]) -> Result<bool, Ole32Case> {
     match iid {
@@ -56,10 +54,6 @@ const fn wanted(iid: [u8; 16]) -> Result<bool, Ole32Case> {
 /// # 契約
 /// - 拒む: 答えない IID なら `None` で、何も作らない。測っていない IID と、作れない COM の区画なら `End`
 /// - 後: 参照 1 の新しい一覧のポインタ @test(sake::guests taskbar::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
-///
-/// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, [u8; 16]) -> Result<Option<u32>, End>)]
 pub(crate) fn activate(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, iid: [u8; 16]) -> Result<Option<u32>, End> {
     if !wanted(iid).map_err(|case| unsupported(api, case))? {
@@ -75,8 +69,6 @@ pub(crate) fn activate(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, iid: [u8
 /// # 契約
 /// - 拒む: 作っていないか、参照が無くなったポインタなら `End`
 /// - 後: 何も変えない @test(sake::guests taskbar::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Ole32>, &str, u32) -> Result<(), End>)]
 fn check(ctx: &Ctx<'_, '_, Ole32>, api: &'static str, this: u32) -> Result<(), End> {
     ctx.dll().taskbars.counted_value(this).ok_or(unsupported(api, Ole32Case::NotTaskbarList))
@@ -87,10 +79,6 @@ fn check(ctx: &Ctx<'_, '_, Ole32>, api: &'static str, this: u32) -> Result<(), E
 /// # 契約
 /// - 拒む: タスクバーの一覧でないポインタ、測っていない IID なら `End`。読めないか書けなければ access violation
 /// - 後: 答える IID なら自分のポインタを書き、参照を一つ増やして S_OK。答えない IID は NULL を書いて E_NOINTERFACE。最後のエラーは変えない @test(sake::guests taskbar::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 fn query_interface(ctx: &mut Ctx<'_, '_, Ole32>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     let this = this.0;
@@ -117,10 +105,7 @@ fn query_interface(ctx: &mut Ctx<'_, '_, Ole32>, (this, iid, out): (ComObject, V
 /// # 契約
 /// - 拒む: タスクバーの一覧でないポインタなら `End`。数があふれれば `Limit`
 /// - 後: 参照を一つ増やし、増やした後の数 @test(sake::guests taskbar::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 数があふれて止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject,)) -> Result<Reply, End>)]
 fn add_ref(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
     let this = this.0;
@@ -133,10 +118,6 @@ fn add_ref(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply,
 /// # 契約
 /// - 拒む: タスクバーの一覧でないポインタなら `End`
 /// - 後: 参照を一つ減らし、減らした後の数。0 なら区画を空ける。最後のエラーは変えない @test(sake::guests taskbar::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 一覧を忘れた後で区画を空ける途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject,)) -> Result<Reply, End>)]
 fn release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
     let this = this.0;
@@ -153,10 +134,6 @@ fn release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply,
 /// # 契約
 /// - 拒む: タスクバーの一覧でないポインタなら `End`
 /// - 後: S_OK。最後のエラーは変えない @test(sake::guests taskbar::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject,)) -> Result<Reply, End>)]
 fn init(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
     let this = this.0;
@@ -169,10 +146,6 @@ fn init(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, En
 /// # 契約
 /// - 拒む: タスクバーの一覧でないポインタなら `End`
 /// - 後: どのウィンドウと量でも S_OK。最後のエラーは変えない @test(sake::guests taskbar::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Hwnd, Offset, Offset, Offset, Offset)) -> Result<Reply, End>)]
 fn set_progress_value(ctx: &mut Ctx<'_, '_, Ole32>, (this, _, _, _, _, _): (ComObject, Hwnd, Offset, Offset, Offset, Offset)) -> Result<Reply, End> {
     let this = this.0;
@@ -184,8 +157,6 @@ fn set_progress_value(ctx: &mut Ctx<'_, '_, Ole32>, (this, _, _, _, _, _): (ComO
 ///
 /// # 契約
 /// - 後: 0 (TBPF_NOPROGRESS) から 4 (TBPF_ERROR) までは真 @kani(ole32_taskbar_states)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u32) -> bool)]
 const fn measured_state(flags: u32) -> bool {
@@ -197,10 +168,6 @@ const fn measured_state(flags: u32) -> bool {
 /// # 契約
 /// - 拒む: タスクバーの一覧でないポインタと、[`measured_state`] でない状態なら `End`
 /// - 後: どのウィンドウでも S_OK。最後のエラーは変えない @test(sake::guests taskbar::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Hwnd, Flags)) -> Result<Reply, End>)]
 fn set_progress_state(ctx: &mut Ctx<'_, '_, Ole32>, (this, _, flags): (ComObject, Hwnd, Flags)) -> Result<Reply, End> {
     let (this, flags) = (this.0, flags.0);

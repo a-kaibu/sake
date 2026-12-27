@@ -36,8 +36,6 @@ pub enum Picked {
 ///
 /// # 契約
 /// - 後: モジュールの説明の順で最初に有るもの @test(a_picked_language_is_listed_and_an_exact_one_wins) @test(sake::guests enumres::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (探すだけ)
 #[must_use]
 pub fn pick(available: &[u16], wanted: Wanted, screen: Screen) -> Picked {
     let find = |language: u16| available.iter().position(|each| *each == language);

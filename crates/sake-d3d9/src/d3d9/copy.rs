@@ -51,9 +51,6 @@ impl Guests {
     /// # 契約
     /// - 拒む: 位置が 32 ビットに収まらなければ `End`
     /// - 後: [`Strip::of`] の帯と元の番地 @test(sake::guests d3d9copy::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 矩形はどの値でも (収まらなければ拒む)
     pub(super) fn of(source: Source, to: Shape, corner: [u32; 2]) -> Result<Self, End> {
         let Source { shape, base, part } = source;
         let strip = Strip::of(Copying { from: shape, part, to, corner }).ok_or(state("写す帯の位置"))?;
@@ -71,10 +68,6 @@ impl Guests {
     /// - 前: `pixels` は [`Guests::of`] に渡した形の全ての画素 @caller
     /// - 拒む: 読めない画素なら `api` の `End`
     /// - 後: `pixels` の帯の画素は元の画素 @test(sake::guests d3d9tex::the_default_host_matches_windows) @test(sake::guests d3d9pal::the_default_host_matches_windows)
-    /// - 変える: env, pixels
-    /// - 失敗: 変えうる env, pixels — 帯を写す途中で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
     #[flux_rs::spec(fn(&Self, ProcessId, &mut Env, &str, &mut [u8]) -> Result<(), End>)]
     pub(super) fn read(&self, process: ProcessId, env: &mut Env<'_>, api: &'static str, pixels: &mut [u8]) -> Result<(), End> {
         for (from, into) in self.pairs(0)? {
@@ -91,10 +84,6 @@ impl Guests {
 /// - 前: `source.part` は元の面の中、写した先の矩形は `to` の中 @caller
 /// - 拒む: 読めないか書けない画素か、深度の面なら `End`
 /// - 後: 写した先の矩形の画素は元の矩形の画素 @test(sake::guests d3d9tex::the_default_host_matches_windows) @test(sake::guests d3d9copy::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行を写す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Source, Spot, [u32; 2]) -> Result<(), End>)]
 pub(super) fn copy_part(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, source: Source, to: Spot, corner: [u32; 2]) -> Result<(), End> {
     let process = ctx.process();
@@ -128,10 +117,7 @@ pub(super) fn copy_part(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, source: 
 /// # 契約
 /// - 拒む: 面かテクスチャでないか、読めない画素なら `api` の `End`。DEFAULT でも MANAGED でもないか、Lock か GetDC をしているか、深度の面なら `refused` の `End`
 /// - 後: 今の画素の全て。前に渡した写しと同じ中身なら、その写しを分け持つ @test(sake::guests d3d9tex::the_default_host_matches_windows) @test(sake::guests d3d9frame::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Spot, D3d9Case) -> Result<(Shape, Rc<Vec<u8>>), End>)]
 pub(super) fn texels(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, spot: Spot, refused: D3d9Case) -> Result<(Shape, Rc<Vec<u8>>), End> {
     let image = spot.image(ctx.dll(), api)?;
@@ -160,10 +146,6 @@ pub(super) fn texels(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, spot: Spot,
 /// - 前: `place` は `to` の中、`rows` は `place` の全ての行を持つ @caller
 /// - 拒む: 書けない画素か、深度の面なら `End`
 /// - 後: `place` の各行の画素は `rows` の同じ番の行の始めの画素 @test(sake::guests d3d9copy::the_default_host_matches_windows) @test(sake::guests d3d9frame::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行を書く途中で止まる
-///
-/// 篩型で絞らない: 画素はどの値でも (そのまま書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Rect<u32>, &[u8], u32) -> Result<(), End>)]
 pub(super) fn paste(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, to: u32, place: Rect<u32>, rows: &[u8], stride: u32) -> Result<(), End> {
     let process = ctx.process();
@@ -199,10 +181,6 @@ pub(super) fn paste(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, to: u32, pla
 /// # 契約
 /// - 拒む: 装置か面でない、読めない矩形か点、Lock か GetDC をしている面、読めないか書けない画素なら `End`
 /// - 後: 冒頭の規則に合う組なら、`point` (NULL なら左上) からの矩形の画素が元の矩形の画素で D3D_OK。他は INVALIDCALL で何も変わらない @test(sake::guests d3d9copy::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ComObject, Va, ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn update_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, rect, to, point): (ComObject, ComObject, Va, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::UpdateSurface";
@@ -235,10 +213,6 @@ pub(super) fn update_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, rect, to,
 /// # 契約
 /// - 拒む: 装置か面でない、深度の面、読めない矩形、Lock か GetDC をしている面、書けない画素なら `End`
 /// - 後: 塗れる種類の面の、面の中の空でない矩形 (NULL なら全体) なら、その画素が `color` で D3D_OK。他は INVALIDCALL で何も変わらない @test(sake::guests d3d9copy::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ComObject, Va, Color)) -> Result<Reply, End>)]
 pub(super) fn color_fill(ctx: &mut Ctx<'_, '_, D3d9>, (this, surface, rect, color): (ComObject, ComObject, Va, Color)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::ColorFill";

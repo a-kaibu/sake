@@ -41,8 +41,6 @@ const OWN_TOKENS: [u32; 2] = [0xFFFF_FFFC, 0xFFFF_FFFA];
 ///
 /// # 契約
 /// - 後: 入れ物が無いか長さが 0 なら 0、そうでなければ長さと [`NEEDED`] の小さい方 @test(sake::guests userenv::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長さはどの値でも (比べるだけ)
 const fn copied(absent: bool, room: u32) -> u32 {
     if absent { 0 } else if room < NEEDED { room } else { NEEDED }
 }
@@ -56,7 +54,6 @@ fn own_token(ctx: &Ctx<'_, '_, Userenv>, token: u32) -> bool {
 /// # 契約
 /// - 拒む: 長さを読み書きできないか、名前を書けなければ access violation
 /// - 後: 名前を [`copied`] の文字数だけ書き、長さへ要る長さを書く。全て入れば最後のエラーを 0 にして TRUE、足りなければ ERROR_INSUFFICIENT_BUFFER で FALSE @test(sake::guests userenv::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を書いた後で長さを書けない
 fn tell(ctx: &mut Ctx<'_, '_, Userenv>, buffer: Va, size: Va) -> Result<Reply, End> {
     let room = match ctx.read_or_raise::<u32>(size)? {
@@ -85,7 +82,6 @@ fn tell(ctx: &mut Ctx<'_, '_, Userenv>, buffer: Va, size: Va) -> Result<Reply, E
 /// # 契約
 /// - 拒む: 自分のプロセスの、中身を読めるトークンでないか、長さや入れ物を読み書きできなければ `End` か access violation
 /// - 後: 長さが NULL なら ERROR_INVALID_PARAMETER。入れば名前と終わりの 0 を書き、長さへ要る長さを書き、最後のエラーを 0 にして TRUE。入らなければ入るだけを書き、長さへ要る長さを書いて ERROR_INSUFFICIENT_BUFFER @test(sake::guests userenv::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を書いた後で長さを書けない
 fn get_user_profile_directory_w(ctx: &mut Ctx<'_, '_, Userenv>, (token, buffer, size): (Handle, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetUserProfileDirectoryW";

@@ -54,10 +54,6 @@ struct Outputs {
 /// # 契約
 /// - 拒む: 触れられない番地は ERROR_NOACCESS の返事。kome の失敗は `End`
 /// - 後: 大きさの足りる特権の組には数 0 を書き、大きさと写像を返す @test(sake::guests accesscheck::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn outputs(ctx: &mut Ctx<'_, '_, Advapi32>, out: Outputs, mapping: Va) -> Result<Result<(u32, Mapping), Reply>, End> {
     let size = match abi::read_value::<u32>(ctx.process(), ctx.env(), out.size).or_fault()? {
         Ok(size) => size,
@@ -95,8 +91,6 @@ fn outputs(ctx: &mut Ctx<'_, '_, Advapi32>, out: Outputs, mapping: Va) -> Result
 /// # 契約
 /// - 後: プロセスのトークンは ERROR_NO_IMPERSONATION_TOKEN、匿名の水準は ERROR_BAD_IMPERSONATION_LEVEL、識別の水準以上は `None`
 ///   @test(sake::guests accesscheck::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類はどれでも
 const fn refused(kind: Kind) -> Option<WinError> {
     match kind {
         Kind::Primary => Some(WinError::NO_IMPERSONATION_TOKEN),
@@ -111,10 +105,6 @@ const fn refused(kind: Kind) -> Option<WinError> {
 /// - 拒む: トークンでないハンドルは ERROR_INVALID_HANDLE、TOKEN_QUERY の無いハンドルは ERROR_ACCESS_DENIED、プロセスの
 ///   トークンは ERROR_NO_IMPERSONATION_TOKEN、匿名の水準は ERROR_BAD_IMPERSONATION_LEVEL の返事。疑似ハンドルは `Unsupported`
 /// - 後: 識別の水準以上のなりすましのトークンなら受け付ける @test(sake::guests accesscheck::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 fn usable(ctx: &mut Ctx<'_, '_, Advapi32>, token: Handle) -> Result<Result<(), Reply>, End> {
     if token.0 >= EFFECTIVE_TOKEN {
         return Err(unsupported(NAME, Advapi32Case::PseudoTokenAccess));
@@ -142,10 +132,6 @@ struct Read {
 /// - 拒む: NULL と、所有者か組の無い記述子は ERROR_INVALID_SECURITY_DESCR、触れられない記述子は ERROR_NOACCESS、版の違いは
 ///   ERROR_UNKNOWN_REVISION の返事。読めない所有者や一覧は `Unsupported`
 /// - 後: 所有者の SID と、あれば許可の一覧 (NULL の一覧は無いのと同じ) @test(sake::guests accesscheck::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (読めなければ断る)
 fn described(ctx: &mut Ctx<'_, '_, Advapi32>, at: Va) -> Result<Result<Read, Reply>, End> {
     if at.get() == 0 {
         return ctx.fail(WinError::INVALID_SECURITY_DESCR, FALSE).map(Err);
@@ -175,10 +161,6 @@ fn described(ctx: &mut Ctx<'_, '_, Advapi32>, at: Va) -> Result<Result<Read, Rep
 /// # 契約
 /// - 拒む: 確かめた受け取り先に書けなければ `Unsupported`
 /// - 後: 与えた権利と成否を書き、拒めば最後のエラーを `refused` にして TRUE @test(sake::guests accesscheck::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: どの値でも (書くだけ)
 fn told(ctx: &mut Ctx<'_, '_, Advapi32>, out: Outputs, (granted, status): (u32, bool), refused: WinError) -> Result<Reply, End> {
     for (at, value) in [(out.granted, granted), (out.status, u32::from(status))] {
         abi::write_u32(ctx.process(), ctx.env(), at, value).or_unsupported(NAME, Advapi32Case::UnwritableReceiver)?;
@@ -195,10 +177,6 @@ fn told(ctx: &mut Ctx<'_, '_, Advapi32>, out: Outputs, (granted, status): (u32, 
 /// - 拒む: 引数とトークンと記述子はモジュールの説明の順に返事。測っていない組み合わせは `Unsupported`
 /// - 後: [`decide`] の答えを書き、拒めば最後のエラーを ERROR_ACCESS_DENIED にする。与えれば最後のエラーを変えない
 ///   (guest/accesscheck.golden) @test(sake::guests accesscheck::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn access_check(
     ctx: &mut Ctx<'_, '_, Advapi32>,
     (descriptor, token, desired, mapping, privileges, size, granted, status): (Va, Handle, AccessMask, Va, Va, Va, Va, Va),
@@ -244,10 +222,6 @@ fn access_check(
 /// - 拒む: 触れられない番地は access violation の返事
 /// - 後: 旗の総称の権利を [`Mapping::map`] で読み替えて書き戻し、最後のエラーを変えない。総称の権利が無ければ写像を読まない
 ///   (guest/accesscheck.golden の map、guest/rawptrk.golden の MapGenericMask) @test(sake::guests accesscheck::the_default_host_matches_windows) @test(sake::guests rawptrk::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn map_generic_mask(ctx: &mut Ctx<'_, '_, Advapi32>, (mask_at, mapping_at): (Va, Va)) -> Result<Reply, End> {
     let mask = match ctx.read_or_raise::<[u8; 4]>(mask_at)? {
         Ok(bytes) => u32::from_le_bytes(bytes),
@@ -278,8 +252,6 @@ fn map_generic_mask(ctx: &mut Ctx<'_, '_, Advapi32>, (mask_at, mapping_at): (Va,
 ///
 /// # 契約
 /// - 後: [`Held::all`] を返し、最後のエラーを変えない @test(sake::guests accesscheck::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも
 const fn are_all_accesses_granted(_ctx: &mut Ctx<'_, '_, Advapi32>, (granted, desired): (AccessMask, AccessMask)) -> Result<Reply, End> {
     Ok(Reply::Return(if Held(granted.0).all(Desired(desired.0)) { TRUE } else { FALSE }))
 }
@@ -288,8 +260,6 @@ const fn are_all_accesses_granted(_ctx: &mut Ctx<'_, '_, Advapi32>, (granted, de
 ///
 /// # 契約
 /// - 後: [`Held::any`] を返し、最後のエラーを変えない @test(sake::guests accesscheck::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも
 const fn are_any_accesses_granted(_ctx: &mut Ctx<'_, '_, Advapi32>, (granted, desired): (AccessMask, AccessMask)) -> Result<Reply, End> {
     Ok(Reply::Return(if Held(granted.0).any(Desired(desired.0)) { TRUE } else { FALSE }))
 }

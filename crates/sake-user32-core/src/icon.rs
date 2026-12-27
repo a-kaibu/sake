@@ -38,8 +38,6 @@ pub enum GroupRefusal {
 /// # 契約
 /// - 拒む: カーソルの組でない見出しは `Broken`、一つでない像の数は `ManyImages` @test(a_group_names_its_only_image)
 /// - 後: 項目に書いた大きさに関わらず、像の番号 @test(a_group_names_its_only_image) @test(sake::guests rescursor::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub fn group_image(group: &[u8]) -> Result<u16, GroupRefusal> {
     if group.len() < GROUP_HEADER.saturating_add(GROUP_ENTRY) || word(group, 0) != 0 || word(group, 2) != 2 {
         return Err(GroupRefusal::Broken);
@@ -83,8 +81,6 @@ pub enum DibRefusal {
 /// # 契約
 /// - 拒む: 32x32 の白黒か `colored` の圧縮の無い DIB (色の数の欄は 0 か、ビット数の全ての色の数) でなければ `Shape`、色表か面に足りなければ `Short` @test(a_cut_cursor_dib_is_refused)
 /// - 後: 上から下への行の AND と XOR の面 (`colored` は色表の色) @test(cursor_faces_come_out_top_down) @test(sake::guests cursor8::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub fn dib_faces(dib: &[u8], colored: Depth) -> Result<Faces, DibRefusal> {
     let depth = match word(dib, 14) {
         1 => Depth::Indexed1,
@@ -146,8 +142,6 @@ fn image_parts(xor: Layout, mask: Layout) -> ImageParts {
 ///
 /// # 契約
 /// - 後: 行の順だけを逆にした面 @test(cursor_faces_come_out_top_down)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (並べ直すだけ)
 fn from_top(plane: &[u8], layout: Layout) -> Vec<u8> {
     let mut out = Vec::with_capacity(plane.len());
     for row in plane.chunks_exact(len_of(layout.stride()).max(1)).rev() {
@@ -161,8 +155,6 @@ fn from_top(plane: &[u8], layout: Layout) -> Vec<u8> {
 /// # 契約
 /// - 拒む: 面か色表が足りなければ `None`
 /// - 後: 画素ごとの 0x00RRGGBB @test(cursor_faces_come_out_top_down)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn colors_from_top(plane: &[u8], layout: Layout, table: &[u8]) -> Option<Vec<u32>> {
     let palette: Vec<Quad> = table.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect();
     let band = layout.band(0..layout.height())?;
@@ -180,8 +172,6 @@ fn colors_from_top(plane: &[u8], layout: Layout, table: &[u8]) -> Option<Vec<u32
 ///
 /// # 契約
 /// - 後: 幅のビットが入る、2 の倍数のバイト数 @kani(user_icon_plane_bit)
-///
-/// 篩型で絞らない: 幅はどの値でも (あふれは飽和)
 #[must_use]
 pub const fn plane_row(width: u32) -> u32 {
     (width.saturating_add(15) / 16).saturating_mul(2)
@@ -191,8 +181,6 @@ pub const fn plane_row(width: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: [`plane_row`] の高さ倍 @test(packed_planes_expand_back)
-///
-/// 篩型で絞らない: 大きさはどの値でも (あふれは飽和)
 #[must_use]
 pub fn plane_len(size: Size<u32>) -> usize {
     len_of(plane_row(size.width).saturating_mul(size.height))
@@ -202,8 +190,6 @@ pub fn plane_len(size: Size<u32>) -> usize {
 ///
 /// # 契約
 /// - 後: 行の中では上のビットから左の画素。面の中の別の画素は別のビット @kani(user_icon_plane_bit)
-///
-/// 篩型で絞らない: 位置はどの値でも (あふれは飽和)
 const fn plane_bit(width: u32, at: Point<u32>) -> (u32, u32) {
     (at.y.saturating_mul(plane_row(width)).saturating_add(at.x / 8), 7u32.saturating_sub(at.x % 8))
 }
@@ -212,8 +198,6 @@ const fn plane_bit(width: u32, at: Point<u32>) -> (u32, u32) {
 ///
 /// # 契約
 /// - 後: 上の行から、行を 2 バイトへ揃え、上のビットから左の画素を並べた面 (足りない画素は 0) @kani(user_icon_plane_packs) @test(packed_planes_expand_back)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (足りない画素は 0)
 #[must_use]
 pub fn packed_plane(pixels: &[u32], size: Size<u32>) -> Vec<u8> {
     let mut plane = vec![0u8; plane_len(size)];
@@ -233,8 +217,6 @@ pub fn packed_plane(pixels: &[u32], size: Size<u32>) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: 上の行から並べた幅 × 高さの色 (面に無いバイトは 0) @test(planes_expand_from_the_top_bit) @test(packed_planes_expand_back)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[must_use]
 pub fn expanded(plane: &[u8], size: Size<u32>) -> Vec<Rgb> {
     let mut colors = Vec::new();
@@ -253,8 +235,6 @@ pub fn expanded(plane: &[u8], size: Size<u32>) -> Vec<Rgb> {
 ///
 /// # 契約
 /// - 後: 画素の順の色 @test(texels_keep_their_low_three_bytes)
-///
-/// 篩型で絞らない: 画素はどの値でも
 #[must_use]
 pub fn tinted(texels: &[u32]) -> Vec<Rgb> {
     texels.iter().map(|texel| {

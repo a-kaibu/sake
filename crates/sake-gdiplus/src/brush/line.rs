@@ -79,8 +79,6 @@ impl Blended for Line {
 /// # 契約
 /// - 拒む: [`objects::give_object`] の拒むもの
 /// - 後: `line` が `None` なら NULL を書いて OutOfMemory、他はポインタを書いて Ok。書けなければ access violation @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ポインタを書く途中で止まる
 fn give_line(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, line: Option<Line>, out: Va) -> Result<Reply, End> {
     match line {
         Some(line) => objects::give_object(ctx, api, Brush::Line(line), out),
@@ -93,10 +91,6 @@ fn give_line(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, line: Option<Lin
 /// # 契約
 /// - 拒む: [`give_line`] の拒むもの
 /// - 後: 起きていなければ GdiplusNotInitialized、どれかが NULL か塗り方が 4 なら InvalidParameter で出力先に触れない。二点が近いか行列が作れなければ NULL を書いて OutOfMemory、他はポインタを書いて Ok。点を読めなければ access violation @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ポインタを書く途中で止まる
-///
-/// 篩型で絞らない: 引数はゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (Va, Va, Color, Color, EnumNumber, Va), fn(u32) -> Real) -> Result<Reply, End>)]
 fn give_between(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (from, to, first, last, wrap, out): (Va, Va, Color, Color, EnumNumber, Va), real: fn(u32) -> Real) -> Result<Reply, End> {
     if let Some(status) = objects::refused_output(ctx, out) {
@@ -120,10 +114,6 @@ fn give_between(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (from, to, fi
 /// # 契約
 /// - 拒む: [`give_line`] の拒むもの
 /// - 後: 起きていなければ GdiplusNotInitialized、長方形か出力先が NULL か塗り方が 4 なら InvalidParameter で出力先に触れない。`slant` が `None` か長方形が潰れていれば NULL を書いて OutOfMemory、他はポインタを書いて Ok。長方形を読めなければ access violation @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ポインタを書く途中で止まる
-///
-/// 篩型で絞らない: 引数はゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (Va, Va), fn(u32) -> Real, (Option<(Real, bool)>, [u32; 2], u32)) -> Result<Reply, End>)]
 fn give_slanted(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (rect, out): (Va, Va), real: fn(u32) -> Real, (slant, colors, wrap): (Option<(Real, bool)>, [u32; 2], u32)) -> Result<Reply, End> {
     if let Some(status) = objects::refused_output(ctx, out) {
@@ -144,10 +134,6 @@ fn give_slanted(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (rect, out): 
 /// # 契約
 /// - 拒む: [`give_between`] の拒むもの
 /// - 後: [`give_between`] の答え @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va, Color, Color, EnumNumber, Va)) -> Result<Reply, End>)]
 fn create_line_brush(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (Va, Va, Color, Color, EnumNumber, Va)) -> Result<Reply, End> {
     give_between(ctx, "GdipCreateLineBrush", args, Real::from_bits)
@@ -158,10 +144,6 @@ fn create_line_brush(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (Va, Va, Color, Color
 /// # 契約
 /// - 拒む: [`give_between`] の拒むもの
 /// - 後: [`give_between`] の答え。整数は最も近い REAL に直してから計算する @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va, Color, Color, EnumNumber, Va)) -> Result<Reply, End>)]
 fn create_line_brush_i(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (Va, Va, Color, Color, EnumNumber, Va)) -> Result<Reply, End> {
     give_between(ctx, "GdipCreateLineBrushI", args, whole)
@@ -172,10 +154,6 @@ fn create_line_brush_i(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (Va, Va, Color, Col
 /// # 契約
 /// - 拒む: [`give_line`] の拒むもの
 /// - 後: [`give_line`] の答えで、角は形の番号の [`mode_angle`]。番号が 0 から 3 でなければ NULL を書いて OutOfMemory @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Color, Color, EnumNumber, EnumNumber, Va)) -> Result<Reply, End>)]
 fn create_line_brush_from_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, first, last, mode, wrap, out): (Va, Color, Color, EnumNumber, EnumNumber, Va)) -> Result<Reply, End> {
     give_slanted(ctx, "GdipCreateLineBrushFromRect", (rect, out), Real::from_bits, (mode_angle(mode.0).map(|angle| (angle, true)), [first.0, last.0], wrap.0))
@@ -186,10 +164,6 @@ fn create_line_brush_from_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, first, las
 /// # 契約
 /// - 拒む: [`give_line`] の拒むもの
 /// - 後: [`give_line`] の答えで、角は形の番号の [`mode_angle`]。番号が 0 から 3 でなければ NULL を書いて OutOfMemory @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Color, Color, EnumNumber, EnumNumber, Va)) -> Result<Reply, End>)]
 fn create_line_brush_from_rect_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, first, last, mode, wrap, out): (Va, Color, Color, EnumNumber, EnumNumber, Va)) -> Result<Reply, End> {
     give_slanted(ctx, "GdipCreateLineBrushFromRectI", (rect, out), whole, (mode_angle(mode.0).map(|angle| (angle, true)), [first.0, last.0], wrap.0))
@@ -200,10 +174,6 @@ fn create_line_brush_from_rect_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, first, l
 /// # 契約
 /// - 拒む: [`give_line`] の拒むもの
 /// - 後: [`give_slanted`] の答え。合わせるかは 0 の他の全ての値で真 @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Color, Color, Real, Bool32, EnumNumber, Va)) -> Result<Reply, End>)]
 fn create_line_brush_from_rect_with_angle(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, first, last, angle, scalable, wrap, out): (Va, Color, Color, Real, Bool32, EnumNumber, Va)) -> Result<Reply, End> {
     give_slanted(ctx, "GdipCreateLineBrushFromRectWithAngle", (rect, out), Real::from_bits, (Some((angle, scalable.0 != 0)), [first.0, last.0], wrap.0))
@@ -214,10 +184,6 @@ fn create_line_brush_from_rect_with_angle(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect,
 /// # 契約
 /// - 拒む: [`give_line`] の拒むもの
 /// - 後: [`give_slanted`] の答え。合わせるかは 0 の他の全ての値で真 @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Color, Color, Real, Bool32, EnumNumber, Va)) -> Result<Reply, End>)]
 fn create_line_brush_from_rect_with_angle_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, first, last, angle, scalable, wrap, out): (Va, Color, Color, Real, Bool32, EnumNumber, Va)) -> Result<Reply, End> {
     give_slanted(ctx, "GdipCreateLineBrushFromRectWithAngleI", (rect, out), whole, (Some((angle, scalable.0 != 0)), [first.0, last.0], wrap.0))
@@ -228,10 +194,6 @@ fn create_line_brush_from_rect_with_angle_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (rec
 /// # 契約
 /// - 拒む: [`tell_kind`] の拒むもの
 /// - 後: [`tell_kind`] の答えで、長方形の x、y、幅、高さ @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn get_line_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     tell_kind(ctx, "GdipGetLineRect", brush.0, out, |line: &Line| line.rect.map(Real::bits))
@@ -242,10 +204,6 @@ fn get_line_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) ->
 /// # 契約
 /// - 拒む: [`tell_kind`] の拒むもの
 /// - 後: [`tell_kind`] の答えで、長方形の x、y、幅、高さを [`Real::to_int`] で丸めた数 @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn get_line_rect_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     tell_kind(ctx, "GdipGetLineRectI", brush.0, out, |line: &Line| line.rect.map(Real::to_int))
@@ -256,10 +214,6 @@ fn get_line_rect_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) 
 /// # 契約
 /// - 拒む: [`tell_kind`] の拒むもの
 /// - 後: [`tell_kind`] の答えで、始めと終わりの色 (ARGB) @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn get_line_colors(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     tell_kind(ctx, "GdipGetLineColors", brush.0, out, |line: &Line| line.colors)
@@ -270,10 +224,6 @@ fn get_line_colors(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) 
 /// # 契約
 /// - 拒む: [`tell_kind`] の拒むもの
 /// - 後: [`tell_kind`] の答えで、渡された BOOL のまま @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn get_line_gamma_correction(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     tell_kind(ctx, "GdipGetLineGammaCorrection", brush.0, out, |line: &Line| [line.gamma])
@@ -284,10 +234,6 @@ fn get_line_gamma_correction(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBr
 /// # 契約
 /// - 拒む: [`tell_kind`] の拒むもの
 /// - 後: [`tell_kind`] の答えで、塗り方の番号 @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn get_line_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     tell_kind(ctx, "GdipGetLineWrapMode", brush.0, out, |line: &Line| [line.wrap])
@@ -298,10 +244,6 @@ fn get_line_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va
 /// # 契約
 /// - 拒む: [`tell_count`] の拒むもの
 /// - 後: [`tell_count`] の答えで、係数の並びの数。色の並びを持つ筆ではその数 @test(sake::guests gdipblend::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn get_line_blend_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     tell_count::<Line>(ctx, "GdipGetLineBlendCount", (brush.0, out), Blend::count)
@@ -312,10 +254,6 @@ fn get_line_blend_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, 
 /// # 契約
 /// - 拒む: [`tell_count`] の拒むもの
 /// - 後: [`tell_count`] の答えで、色の並びの数。持たなければ 0 @test(sake::guests gdipblend::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn get_line_preset_blend_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     tell_count::<Line>(ctx, "GdipGetLinePresetBlendCount", (brush.0, out), |blend| blend.colors().map(<[_]>::len).absent(Absent::Unset, 0))
@@ -326,10 +264,6 @@ fn get_line_preset_blend_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (Gp
 /// # 契約
 /// - 拒む: [`change_kind`] の拒むもの
 /// - 後: [`change_kind`] の答えで、二つの色を替える @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Color, Color)) -> Result<Reply, End>)]
 fn set_line_colors(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, first, last): (GpBrush, Color, Color)) -> Result<Reply, End> {
     change_kind(ctx, "GdipSetLineColors", brush.0, |line: &mut Line| {
@@ -343,10 +277,6 @@ fn set_line_colors(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, first, last): (GpBrus
 /// # 契約
 /// - 拒む: [`change_kind`] の拒むもの
 /// - 後: [`change_kind`] の答えで、ガンマの直しを替える @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Bool32)) -> Result<Reply, End>)]
 fn set_line_gamma_correction(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, gamma): (GpBrush, Bool32)) -> Result<Reply, End> {
     change_kind(ctx, "GdipSetLineGammaCorrection", brush.0, |line: &mut Line| {
@@ -360,10 +290,6 @@ fn set_line_gamma_correction(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, gamma): (Gp
 /// # 契約
 /// - 拒む: [`change_kind`] の拒むもの
 /// - 後: [`change_kind`] の答えで、塗り方を [`Line::rewrap`] で替える @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, EnumNumber)) -> Result<Reply, End>)]
 fn set_line_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, wrap): (GpBrush, EnumNumber)) -> Result<Reply, End> {
     change_kind(ctx, "GdipSetLineWrapMode", brush.0, |line: &mut Line| line.rewrap(wrap.0))
@@ -374,10 +300,6 @@ fn set_line_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, wrap): (GpBrush, E
 /// # 契約
 /// - 拒む: [`reshape_blend`] の拒むもの
 /// - 後: [`reshape_blend`] の答えで、混ぜ方を [`Blend::triangle`] に替える @test(sake::guests gdipblend::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, Real)) -> Result<Reply, End>)]
 fn set_line_linear_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, focus, scale): (GpBrush, Real, Real)) -> Result<Reply, End> {
     reshape_blend::<Line>(ctx, "GdipSetLineLinearBlend", brush.0, Blend::triangle(focus, scale))
@@ -388,10 +310,6 @@ fn set_line_linear_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, focus, scale): 
 /// # 契約
 /// - 拒む: [`reshape_blend`] の拒むもの
 /// - 後: [`reshape_blend`] の答えで、混ぜ方を [`Blend::sigma`] に替える @test(sake::guests gdipblend::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, Real)) -> Result<Reply, End>)]
 fn set_line_sigma_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, focus, scale): (GpBrush, Real, Real)) -> Result<Reply, End> {
     reshape_blend::<Line>(ctx, "GdipSetLineSigmaBlend", brush.0, Blend::sigma(focus, scale))
@@ -402,10 +320,6 @@ fn set_line_sigma_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, focus, scale): (
 /// # 契約
 /// - 拒む: [`straighten_brush`] の拒むもの
 /// - 後: [`straighten_brush`] の答え @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush,)) -> Result<Reply, End>)]
 fn reset_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush,): (GpBrush,)) -> Result<Reply, End> {
     straighten_brush::<Line>(ctx, "GdipResetLineTransform", brush.0)
@@ -416,10 +330,6 @@ fn reset_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush,): (GpBrush,)) ->
 /// # 契約
 /// - 拒む: [`turn_brush`] の拒むもの
 /// - 後: [`turn_brush`] の答えで、移動を掛ける @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End>)]
 fn translate_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order): (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End> {
     turn_brush::<Line, _>(ctx, "GdipTranslateLineTransform", (brush.0, order.0), |matrix, order| matrix.translated(x, y, order))
@@ -430,10 +340,6 @@ fn translate_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order)
 /// # 契約
 /// - 拒む: [`turn_brush`] の拒むもの
 /// - 後: [`turn_brush`] の答えで、倍率を掛ける @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End>)]
 fn scale_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order): (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End> {
     turn_brush::<Line, _>(ctx, "GdipScaleLineTransform", (brush.0, order.0), |matrix, order| matrix.scaled(x, y, order))
@@ -444,10 +350,6 @@ fn scale_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order): (G
 /// # 契約
 /// - 拒む: [`turn_brush`] の拒むもの
 /// - 後: [`turn_brush`] の答えで、回転を掛ける @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, EnumNumber)) -> Result<Reply, End>)]
 fn rotate_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, angle, order): (GpBrush, Real, EnumNumber)) -> Result<Reply, End> {
     turn_brush::<Line, _>(ctx, "GdipRotateLineTransform", (brush.0, order.0), |matrix, order| matrix.rotated(angle, order))
@@ -458,10 +360,7 @@ fn rotate_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, angle, order): 
 /// # 契約
 /// - 拒む: [`replace_blend`] の拒むもの
 /// - 後: 位置が NULL なら InvalidParameter、他は [`replace_blend`] の答えで、混ぜ方を [`Blend::of_factor_words`] に替える @test(sake::guests gdipblend::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn set_line_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, values, places, count): (GpBrush, Va, Va, DataLength)) -> Result<Reply, End> {
     if places.get() == 0 {
@@ -475,10 +374,7 @@ fn set_line_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, values, places, count)
 /// # 契約
 /// - 拒む: [`replace_blend`] の拒むもの
 /// - 後: 位置が NULL なら InvalidParameter、他は [`replace_blend`] の答えで、混ぜ方を [`Blend::of_colors`] に替える @test(sake::guests gdipblend::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn set_line_preset_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, values, places, count): (GpBrush, Va, Va, DataLength)) -> Result<Reply, End> {
     if places.get() == 0 {
@@ -492,10 +388,6 @@ fn set_line_preset_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, values, places,
 /// # 契約
 /// - 拒む: [`give_blend`] の拒むもの
 /// - 後: [`give_blend`] の答えで、[`Pairs::of_factors`] を書く @test(sake::guests gdipblend::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_line_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, out: (GpBrush, Va, Va, DataLength)) -> Result<Reply, End> {
     give_blend::<Line>(ctx, "GdipGetLineBlend", out, Pairs::of_factors)
@@ -506,10 +398,6 @@ fn get_line_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, out: (GpBrush, Va, Va, DataLen
 /// # 契約
 /// - 拒む: [`give_blend`] の拒むもの
 /// - 後: [`give_blend`] の答えで、[`Pairs::of_colors`] を書く @test(sake::guests gdipblend::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_line_preset_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, out: (GpBrush, Va, Va, DataLength)) -> Result<Reply, End> {
     give_blend::<Line>(ctx, "GdipGetLinePresetBlend", out, Pairs::of_colors)
@@ -520,10 +408,6 @@ fn get_line_preset_blend(ctx: &mut Ctx<'_, '_, Gdiplus>, out: (GpBrush, Va, Va, 
 /// # 契約
 /// - 拒む: [`give_turn`] の拒むもの
 /// - 後: [`give_turn`] の答え @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpMatrix)) -> Result<Reply, End>)]
 fn get_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (GpBrush, GpMatrix)) -> Result<Reply, End> {
     give_turn::<Line>(ctx, "GdipGetLineTransform", handles)
@@ -534,10 +418,6 @@ fn get_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (GpBrush, GpMatri
 /// # 契約
 /// - 拒む: [`set_turn`] の拒むもの
 /// - 後: [`set_turn`] の答えで、筆の行列を渡された行列に替える @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpMatrix)) -> Result<Reply, End>)]
 fn set_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (GpBrush, GpMatrix)) -> Result<Reply, End> {
     set_turn::<Line, _>(ctx, "GdipSetLineTransform", handles, |_, by| *by)
@@ -548,10 +428,6 @@ fn set_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (GpBrush, GpMatri
 /// # 契約
 /// - 拒む: [`multiply_turn`] の拒むもの
 /// - 後: [`multiply_turn`] の答え @test(sake::guests gdipline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpMatrix, EnumNumber)) -> Result<Reply, End>)]
 fn multiply_line_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (GpBrush, GpMatrix, EnumNumber)) -> Result<Reply, End> {
     multiply_turn::<Line>(ctx, "GdipMultiplyLineTransform", args)

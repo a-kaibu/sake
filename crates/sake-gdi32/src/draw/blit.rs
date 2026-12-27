@@ -1,4 +1,5 @@
 //! 転送: PatBlt・BitBlt・MaskBlt・PlgBlt・GradientFill・StretchBlt。メモリの DIB からの転送は [`super::dib_blit`]。
+use sake_num::{Absent, OrAbsent};
 use super::texts;
 use sake_raster::geom::{Point, Size};
 use sake::guest::Va;
@@ -299,7 +300,7 @@ pub(crate) fn plg_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, source_dc, sx, sy
                 return Ok(old);
             }
             let index = usize::try_from(sv).ok().and_then(|row| row.checked_mul(usize::try_from(sw).ok()?)).and_then(|base| base.checked_add(usize::try_from(su).ok()?));
-            let pixel = index.and_then(|index| pixels.get(index).copied()).unwrap_or(old);
+            let pixel = index.and_then(|index| pixels.get(index).copied()).ok_or(state("転送元の画素"))?;
             Ok(pixel)
         })?;
     }
@@ -645,7 +646,7 @@ pub(super) fn scaled_pixel(job: &ScaledBlit<'_>, px: u32, py: u32) -> Result<u32
     // 単一点は直接読む。幅や高さが 0 のときも、負の添字は拒み、画素が無ければ黒。
     if job.pixels.is_empty() || (columns.end.abs_diff(columns.start) == 1 && rows.end.abs_diff(rows.start) == 1) {
         let offset = rows.start.checked_mul(job.sw).and_then(|base| base.checked_add(columns.start)).ok_or(state("転送元の画素"))?;
-        return Ok(job.pixels.get(coord(offset)?).copied().unwrap_or(0));
+        return Ok(job.pixels.get(coord(offset)?).copied().absent(Absent::PastEnd, 0));
     }
     // 行の帯を先に確定し、画素ごとの乗算と添字検査を省く。
     let stride = coord(job.sw)?;

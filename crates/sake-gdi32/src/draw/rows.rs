@@ -3,6 +3,7 @@
 //! 画素ごとに ROP と伸縮の写像を計算する [`super::paint`] を通さず、転送元の行をそのまま面の行へ写す。動画のように画面の
 //! 大きさの絵を毎回出すゲームでは、転送がほとんどの時間を占める (docs/measurements.md)。
 
+use sake_num::{Absent, OrAbsent};
 use std::borrow::Cow;
 use std::ops::Range;
 
@@ -31,7 +32,7 @@ impl<'a> Rows<'a> {
     ///
     /// 篩型で絞らない: 幅はどの値でも
     pub(super) fn packed(pixels: &'a [u32], width: usize) -> Rows<'a> {
-        let count = pixels.len().checked_div(width).unwrap_or(0);
+        let count = pixels.len().checked_div(width).absent(Absent::DividedByZero, 0);
         let rows = (0..count).map(|at| at.saturating_mul(width)..at.saturating_add(1).saturating_mul(width)).collect();
         Rows { pixels: Cow::Borrowed(pixels), rows }
     }
@@ -49,7 +50,7 @@ impl<'a> Rows<'a> {
         }
         let columns = (part.left..part.right).map(|x| mapped(x.checked_sub(job.area.left)?, job.sw, job.dw, job.mode, job.sh == job.dh)).collect::<Option<Vec<_>>>()?;
         let lines = (part.top..part.bottom).map(|y| mapped(y.checked_sub(job.area.top)?, job.sh, job.dh, job.mode, job.sw == job.dw)).collect::<Option<Vec<_>>>()?;
-        let first = columns.first().copied().unwrap_or(0);
+        let first = columns.first().copied().absent(Absent::Empty, 0);
         if columns.iter().zip(first..).all(|(column, at)| *column == at) {
             let rows = lines.iter().map(|line| {
                 let start = line.checked_mul(width)?.checked_add(first)?;
@@ -122,7 +123,7 @@ fn mapped(at: i64, src: i64, dst: i64, mode: u32, other_unscaled: bool) -> Optio
 /// 篩型で絞らない: 列はどの値でも (重ならなければ何もしない)
 #[flux_rs::spec(fn(&mut [[u8; 4]], usize, &[u32], usize) -> ())]
 pub(super) fn overlay(line: &mut [[u8; 4]], left: usize, row: &[u32], from: usize) {
-    let shown = row.get(left.saturating_sub(from)..).unwrap_or_default();
+    let shown = row.get(left.saturating_sub(from)..).absent_default(Absent::PastEnd);
     for (quad, raw) in line.iter_mut().skip(from.saturating_sub(left)).zip(shown) {
         *quad = raw.to_le_bytes();
     }

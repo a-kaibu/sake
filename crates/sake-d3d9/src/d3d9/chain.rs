@@ -47,8 +47,6 @@ impl Backs {
     ///
     /// # 契約
     /// - 後: 0 番からの番号の順の番地 @test(sake::guests d3d9chain::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     pub(super) fn all(&self) -> Vec<u32> {
         let mut found = vec![self.first];
         found.extend_from_slice(self.later());
@@ -59,8 +57,6 @@ impl Backs {
     ///
     /// # 契約
     /// - 後: 番号の順の番地。裏の面が一つなら空 @test(sake::guests d3d9flip::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     pub(super) const fn later(&self) -> &[u32] {
         match &self.flip {
             Some(flip) => flip.later.as_slice(),
@@ -88,10 +84,7 @@ pub(super) struct Chain {
 /// # 契約
 /// - 拒む: 描く先にできない大きさか、尽きた資源なら `End`
 /// - 後: 装置 `device` の持つ、画素の全て 0 の裏の面を留めた新しいスワップチェーンの番地 @test(sake::guests d3d9chain::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面を作った後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (覚えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Present) -> Result<u32, End>)]
 pub(super) fn build_chain(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, device: u32, settled: Present) -> Result<u32, End> {
     let made = ctx.com_object(&super::vtables::IDIRECT3DSWAPCHAIN9)?;
@@ -109,10 +102,7 @@ pub(super) fn build_chain(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, device
 /// # 契約
 /// - 拒む: 描く先にできない大きさか、尽きた資源なら `End`
 /// - 後: 装置 `device` の新しい裏の面 @test(sake::guests d3d9chain::the_default_host_matches_windows) @test(sake::guests d3d9reset::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面を作った後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (覚えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, u32, Present) -> Result<Backs, End>)]
 pub(super) fn build_backs(ctx: &mut Ctx<'_, '_, D3d9>, device: u32, chain: u32, settled: Present) -> Result<Backs, End> {
     let shape = Shape { format: settled.format, usage: USAGE_RENDERTARGET, pool: POOL_DEFAULT, width: settled.width, height: settled.height, depth: 1 };
@@ -131,10 +121,7 @@ pub(super) fn build_backs(ctx: &mut Ctx<'_, '_, D3d9>, device: u32, chain: u32, 
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: 0 番なら装置のスワップチェーンを書いてその参照が一つ増え、他の番号は NULL を書いて INVALIDCALL。書けない出力先ならアクセス違反の例外 @test(sake::guests d3d9chain::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書いた後で参照の数があふれて止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_swap_chain(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetSwapChain";
@@ -147,11 +134,8 @@ pub(super) fn get_swap_chain(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out): (C
 /// # 契約
 /// - 拒む: Direct3D 9 のオブジェクトでなければ `api` の `End`
 /// - 後: 書いて D3D_OK。書けない出力先ならアクセス違反の例外で、参照は変わらない @test(sake::guests d3d9chain::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書いた後で参照の数があふれて止まる
 /// - 順序: 書いてから参照を増やす
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, u32) -> Result<Reply, End>)]
 pub(super) fn lend(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, object: u32, out: u32) -> Result<Reply, End> {
     if let Err(raised) = put_or_raise(ctx, out, &[object])? {
@@ -166,9 +150,6 @@ pub(super) fn lend(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, object: u32, 
 /// # 契約
 /// - 拒む: 出す窓が無ければ `api` の `End`
 /// - 後: 出す窓 (設定の窓が 0 なら `fallback`) と、その窓のクライアント領域と今の表示モードで決めた設定。設定の窓は渡した語のまま @test(sake::guests d3d9chain::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 窓の番号はどの値でも (表を引くだけ)
 pub(super) fn settle(ctx: &Ctx<'_, '_, D3d9>, api: &'static str, asked: Present, fallback: u32) -> Result<(u32, Present), End> {
     let window = if asked.window == 0 { fallback } else { asked.window };
     let client = super::needs::client_size(ctx, window).ok_or(unsupported(api, D3d9Case::WindowMissing))?;
@@ -181,10 +162,7 @@ pub(super) fn settle(ctx: &Ctx<'_, '_, D3d9>, api: &'static str, asked: Present,
 /// # 契約
 /// - 拒む: 装置でない、測っていない設定、無い窓、書けない出力先、尽きた資源なら `End`
 /// - 後: 決めた設定 (窓は渡した語のまま) を書き戻し、参照 1 の新しいスワップチェーン。窓が 0 なら装置の窓に出す。[`refused`] の設定は NULL を書いて INVALIDCALL で、設定は変わらない。読めない設定ならアクセス違反の例外 @test(sake::guests d3d9chain::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_additional_swap_chain(ctx: &mut Ctx<'_, '_, D3d9>, (this, present, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::CreateAdditionalSwapChain";
@@ -210,10 +188,7 @@ pub(super) fn create_additional_swap_chain(ctx: &mut Ctx<'_, '_, D3d9>, (this, p
 /// # 契約
 /// - 拒む: 書けない出力先なら `api` の `End`
 /// - 後: 二つを書いて D3D_OK @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9chain::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 設定を書いた後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリへ書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, (Va, &Present), (Va, u32)) -> Result<Reply, End>)]
 pub(super) fn hand_made(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, (present, settled): (Va, &Present), (out, made): (Va, u32)) -> Result<Reply, End> {
     put_words(ctx, api, present.get(), &settled.words())?;
@@ -226,10 +201,7 @@ pub(super) fn hand_made(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, (present
 /// # 契約
 /// - 拒む: スワップチェーンでなければ `End`
 /// - 後: 参照を増やした装置を書いて D3D_OK。書けない出力先ならアクセス違反の例外 @test(sake::guests d3d9chain::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書いた後で参照の数があふれて止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_chain_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSwapChain9::GetDevice";
@@ -242,10 +214,6 @@ pub(super) fn get_chain_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObj
 /// # 契約
 /// - 拒む: スワップチェーンでなければ `End`
 /// - 後: 決めた設定の十四語を書いて D3D_OK。書けない出力先ならアクセス違反の例外 @test(sake::guests d3d9chain::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_present_parameters(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     let words = ctx.dll().chain("IDirect3DSwapChain9::GetPresentParameters", this.0)?.settled.words();
@@ -257,10 +225,6 @@ pub(super) fn get_present_parameters(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (
 /// # 契約
 /// - 拒む: スワップチェーンでないか、書けない出力先なら `End`
 /// - 後: `out` に今の表示モード @test(sake::guests d3d9chain::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_chain_display_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSwapChain9::GetDisplayMode";
@@ -277,9 +241,6 @@ const MOST_KIND: u32 = 3;
 /// # 契約
 /// - 拒む: スワップチェーンでないか、測っていない種類なら `api` の `End`
 /// - 後: 番号の裏の面。裏の面の数を超える番号なら `None` @test(sake::guests d3d9chain::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 引数はどの値でも (測っていない種類は拒む)
 fn chosen_back(d3d: &D3d9, api: &'static str, chain: u32, index: u32, kind: u32) -> Result<Option<u32>, End> {
     let back = d3d.chain(api, chain)?.backs.all().get(host_len(index)).copied();
     if kind > MOST_KIND { Err(unsupported(api, D3d9Case::BackBufferIndex)) } else { Ok(back) }
@@ -290,10 +251,7 @@ fn chosen_back(d3d: &D3d9, api: &'static str, chain: u32, index: u32, kind: u32)
 /// # 契約
 /// - 拒む: [`chosen_back`] が拒むか、書けない出力先なら `End`
 /// - 後: 番号の裏の面を書いてその参照が一つ増え D3D_OK。無い番号か NULL の出力先は何も書かず INVALIDCALL @test(sake::guests d3d9chain::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, ValueType, Va)) -> Result<Reply, End>)]
 pub(super) fn get_chain_back_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, kind, out): (ComObject, Index, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSwapChain9::GetBackBuffer";
@@ -308,10 +266,7 @@ pub(super) fn get_chain_back_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, k
 /// # 契約
 /// - 拒む: 装置でないか、[`chosen_back`] が拒めば `End`
 /// - 後: 番号の裏の面を書いてその参照が一つ増え D3D_OK。無い番号なら NULL を書いて INVALIDCALL。書けない出力先ならアクセス違反の例外 @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9chain::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書いた後で参照の数があふれて止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Index, ValueType, Va)) -> Result<Reply, End>)]
 pub(super) fn get_back_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, index, kind, out): (ComObject, Index, Index, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetBackBuffer";

@@ -23,8 +23,6 @@ pub static APIS: [Api; 1] = [api!(Ole32, "PropVariantClear", prop_variant_clear)
 /// # 契約
 /// - 拒む: 測っていない型なら `None`
 /// - 後: VT_EMPTY・VT_NULL・VT_I2・VT_I4・VT_R8・VT_DATE・VT_ERROR・VT_BOOL・VT_UI4・VT_I8・VT_UI8・VT_FILETIME は持たないので 0、VT_LPSTR・VT_LPWSTR・VT_CLSID は初めの語、VT_BLOB は二番目の語 @kani(prop_variant_owned) @test(sake::guests propclear::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型と語はどの値でも (選ぶだけ)
 const fn owned(kind: u16, low: u32, high: u32) -> Option<u32> {
     match kind {
         0..=3 | 5 | 7 | 10 | 11 | 19..=21 | 64 => Some(0),
@@ -37,10 +35,6 @@ const fn owned(kind: u16, low: u32, high: u32) -> Option<u32> {
 /// # 契約
 /// - 拒む: [`owned`] の拒む型か、CoTaskMemAlloc のブロックでない番地なら `End`。読み書きできなければ access violation
 /// - 後: [`owned`] のブロックを返し、16 バイトを全て 0 にして S_OK。NULL の PROPVARIANT は何もせずに S_OK。最後のエラーは変えない @test(sake::guests propclear::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを返した後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va,)) -> Result<Reply, End>)]
 fn prop_variant_clear(ctx: &mut Ctx<'_, '_, Ole32>, (value,): (Va,)) -> Result<Reply, End> {
     const API: &str = "PropVariantClear";

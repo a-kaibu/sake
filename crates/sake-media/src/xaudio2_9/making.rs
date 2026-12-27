@@ -114,7 +114,7 @@ pub(super) fn sends_at(ctx: &mut Ctx<'_, '_, Xaudio2>, api: &'static str, list: 
         };
         // 同じ声へは二度送れないので、声の数より多い列は受けない。
         let voices = ctx.dll().instance(engine)?.engine.count();
-        if usize::try_from(count).map_or(true, |count| count > voices) {
+        if !usize::try_from(count).is_ok_and(|count| count <= voices) {
             return refused;
         }
         for index in 0..count {

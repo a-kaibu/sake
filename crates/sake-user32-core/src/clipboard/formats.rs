@@ -77,8 +77,6 @@ pub struct Texts {
 /// # 契約
 /// - 拒む: 他の文字の形式を置いていなければ `None`
 /// - 後: 元は `wanted` でない置いた形式。CF_TEXT と CF_OEMTEXT は CF_UNICODETEXT を先に、CF_UNICODETEXT は CF_TEXT を先に選ぶ @kani(clipboard_sources_are_placed)
-///
-/// 篩型で絞らない: 真偽はどの組でも (選ぶだけ)
 #[must_use]
 pub const fn source(wanted: TextFormat, placed: Texts) -> Option<Source> {
     let Texts { ansi, oem, wide } = placed;
@@ -95,9 +93,6 @@ pub const fn source(wanted: TextFormat, placed: Texts) -> Option<Source> {
 ///
 /// # 契約
 /// - 後: 長さは同じで、最後の [`TextFormat::unit`] バイトが 0、他は同じ @test(sake::guests clipboard2::the_default_host_matches_windows) @kani(clipboard_text_is_terminated)
-/// - 変える: bytes
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (書くだけ)
 #[flux_rs::spec(fn(&mut [u8], TextFormat))]
 pub fn terminate(bytes: &mut [u8], format: TextFormat) {
     let start = bytes.len().saturating_sub(format.unit());

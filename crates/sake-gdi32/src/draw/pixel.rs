@@ -1,5 +1,6 @@
 //! 画素: ビットマップの描画、SetPixel・GetPixel。
 
+use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::{Point, Size};
 use crate::windowed::Pane;
 use sake::win::args::{Color, Coord, Hdc};
@@ -249,7 +250,7 @@ impl<'a> Conversion<'a> {
         for raw in raws {
             let [a, b, c, d] = raw.to_le_bytes();
             let slot = self.seen.get_mut(usize::from(a ^ b ^ c ^ d)).ok_or(state("覚えた画素の場所"))?;
-            let kept = slot.unwrap_or((!*raw, 0));
+            let kept = slot.absent(Absent::Unset, (!*raw, 0));
             let (_, value) = if kept.0 == *raw { kept } else { convert(self.api, *raw, self.from, self.to, (self.outside, self.placing))? };
             *slot = Some((*raw, value));
             out.push(value);

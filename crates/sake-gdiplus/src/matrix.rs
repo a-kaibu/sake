@@ -48,10 +48,6 @@ pub static APIS: [Api; 21] = [
 /// # 契約
 /// - 拒む: [`held_object`] の拒むもの
 /// - 後: NULL か順が 0 でも 1 でもなければ InvalidParameter で行列は変わらない。他は変えて Ok @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号とポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn<F>(&mut Ctx<Gdiplus>, &str, u32, u32, F) -> Result<Reply, End>)]
 fn change<F: FnOnce(&Matrix, Order) -> Matrix>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32, order: u32, change: F) -> Result<Reply, End> {
     match objects::held_mut::<Matrix>(ctx, api, handle)? {
@@ -69,10 +65,6 @@ fn change<F: FnOnce(&Matrix, Order) -> Matrix>(ctx: &mut Ctx<'_, '_, Gdiplus>, a
 /// # 契約
 /// - 拒む: [`held_object`] の拒むもの、kome の失敗なら `End`
 /// - 後: 行列か並びが NULL か数が 0 以下なら InvalidParameter、恒等の行列なら点に触れずに Ok、他は点を初めから順に変えて Ok。触れられない点で access violation (その前の点は変わっている) @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 点を書く途中で止まる
-///
-/// 篩型で絞らない: 数とポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, Va, i32), fn(&Matrix, Point) -> Point) -> Result<Reply, End>)]
 fn move_points(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (handle, points, count): (u32, Va, i32), transform: fn(&Matrix, Point) -> Point) -> Result<Reply, End> {
     let matrix = match held_object::<Matrix>(ctx, api, handle)? {
@@ -105,10 +97,6 @@ fn move_points(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (handle, point
 /// # 契約
 /// - 拒む: [`held_object`] と [`objects::read_points`] の拒むもの、kome の失敗なら `End`
 /// - 後: 読めない点があれば access violation で何も書かない。行列が NULL か数が 0 なら InvalidParameter、他は変換した点を [`Real::to_int`] で丸めて書いて Ok @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 点を書く途中で止まる
-///
-/// 篩型で絞らない: 数とポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, Va, usize), fn(&Matrix, Point) -> Point) -> Result<Reply, End>)]
 fn move_whole_points(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (handle, points, count): (u32, Va, usize), transform: fn(&Matrix, Point) -> Point) -> Result<Reply, End> {
     let copy = match objects::read_points(ctx, api, (points, count), whole)? {
@@ -140,10 +128,6 @@ fn move_whole_points(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (handle,
 /// # 契約
 /// - 拒む: 番号が尽きれば `End`
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter、他は恒等の行列のポインタを書いて Ok @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va,)) -> Result<Reply, End>)]
 fn create_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (out,): (Va,)) -> Result<Reply, End> {
     const API: &str = "GdipCreateMatrix";
@@ -158,10 +142,6 @@ fn create_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (out,): (Va,)) -> Result<Reply,
 /// # 契約
 /// - 拒む: 番号が尽きれば `End`
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter、他は要素のビットのままの行列のポインタを書いて Ok @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Real, Real, Real, Real, Real, Real, Va)) -> Result<Reply, End>)]
 fn create_matrix2(ctx: &mut Ctx<'_, '_, Gdiplus>, (m11, m12, m21, m22, dx, dy, out): (Real, Real, Real, Real, Real, Real, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreateMatrix2";
@@ -176,10 +156,6 @@ fn create_matrix2(ctx: &mut Ctx<'_, '_, Gdiplus>, (m11, m12, m21, m22, dx, dy, o
 /// # 契約
 /// - 拒む: 番号が尽きれば `End`
 /// - 後: 起きていなければ GdiplusNotInitialized、どれかが NULL なら InvalidParameter で出力先に触れない。潰れた長方形なら NULL を書いて OutOfMemory、他はポインタを書いて Ok。読み書きできなければ access violation @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ポインタを書く途中で止まる
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (Va, Va, Va), fn(u32) -> Real) -> Result<Reply, End>)]
 fn give_onto(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (rect, places, out): (Va, Va, Va), real: fn(u32) -> Real) -> Result<Reply, End> {
     if let Some(status) = objects::refused_pointers(ctx, &[out, rect, places]) {
@@ -204,10 +180,6 @@ fn give_onto(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (rect, places, o
 /// # 契約
 /// - 拒む: [`give_onto`] の拒むもの
 /// - 後: [`give_onto`] の答え @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn create_matrix3(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (Va, Va, Va)) -> Result<Reply, End> {
     give_onto(ctx, "GdipCreateMatrix3", args, Real::from_bits)
@@ -218,10 +190,6 @@ fn create_matrix3(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (Va, Va, Va)) -> Result<
 /// # 契約
 /// - 拒む: [`give_onto`] の拒むもの
 /// - 後: [`give_onto`] の答え。整数は最も近い REAL に直してから計算する @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn create_matrix3i(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (Va, Va, Va)) -> Result<Reply, End> {
     give_onto(ctx, "GdipCreateMatrix3I", args, whole)
@@ -232,10 +200,6 @@ fn create_matrix3i(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (Va, Va, Va)) -> Result
 /// # 契約
 /// - 拒む: [`held_object`] の拒むもの、番号が尽きれば `End`
 /// - 後: 行列か出力先が NULL なら InvalidParameter で出力先に触れない。他は同じ要素の新しい行列のポインタを書いて Ok @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Va)) -> Result<Reply, End>)]
 fn clone_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, out): (GpMatrix, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCloneMatrix";
@@ -250,10 +214,6 @@ fn clone_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, out): (GpMatrix, Va)) -
 /// # 契約
 /// - 拒む: [`held_object`] の拒むもの
 /// - 後: 行列が NULL なら InvalidParameter、他は行列を消して Ok @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix,)) -> Result<Reply, End>)]
 fn delete_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (handle,): (GpMatrix,)) -> Result<Reply, End> {
     objects::discard_object::<Matrix>(ctx, "GdipDeleteMatrix", handle.0)
@@ -264,10 +224,6 @@ fn delete_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (handle,): (GpMatrix,)) -> Resu
 /// # 契約
 /// - 拒む: [`held_object`] の拒むもの
 /// - 後: 行列が NULL なら InvalidParameter、他は要素を全て替えて Ok @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Real, Real, Real, Real, Real, Real)) -> Result<Reply, End>)]
 fn set_matrix_elements(ctx: &mut Ctx<'_, '_, Gdiplus>, (handle, m11, m12, m21, m22, dx, dy): (GpMatrix, Real, Real, Real, Real, Real, Real)) -> Result<Reply, End> {
     const API: &str = "GdipSetMatrixElements";
@@ -285,10 +241,6 @@ fn set_matrix_elements(ctx: &mut Ctx<'_, '_, Gdiplus>, (handle, m11, m12, m21, m
 /// # 契約
 /// - 拒む: [`held_object`] の拒むもの
 /// - 後: 行列か出力先が NULL なら InvalidParameter、他は m11, m12, m21, m22, dx, dy を書いて Ok @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Va)) -> Result<Reply, End>)]
 fn get_matrix_elements(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, out): (GpMatrix, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetMatrixElements";
@@ -305,10 +257,6 @@ fn get_matrix_elements(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, out): (GpMatrix,
 /// # 契約
 /// - 拒む: [`held_object`] の拒むもの
 /// - 後: どちらかが NULL なら InvalidParameter、同じ行列なら順によらず ObjectBusy、順が 0 でも 1 でもなければ InvalidParameter で、どれも行列を変えない。他は積にして Ok @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, GpMatrix, EnumNumber)) -> Result<Reply, End>)]
 fn multiply_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, by, order): (GpMatrix, GpMatrix, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "GdipMultiplyMatrix";
@@ -327,10 +275,6 @@ fn multiply_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, by, order): (GpMatri
 /// # 契約
 /// - 拒む: [`held_object`] の拒むもの
 /// - 後: 行列が NULL か順が 0 でも 1 でもなければ InvalidParameter で何も変えない。他は移動を掛けて Ok @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Real, Real, EnumNumber)) -> Result<Reply, End>)]
 fn translate_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, x, y, order): (GpMatrix, Real, Real, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "GdipTranslateMatrix";
@@ -342,10 +286,6 @@ fn translate_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, x, y, order): (GpMa
 /// # 契約
 /// - 拒む: [`held_object`] の拒むもの
 /// - 後: 行列が NULL か順が 0 でも 1 でもなければ InvalidParameter で何も変えない。他は拡大を掛けて Ok @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Real, Real, EnumNumber)) -> Result<Reply, End>)]
 fn scale_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, x, y, order): (GpMatrix, Real, Real, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "GdipScaleMatrix";
@@ -357,10 +297,6 @@ fn scale_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, x, y, order): (GpMatrix
 /// # 契約
 /// - 拒む: [`held_object`] の拒むもの
 /// - 後: 行列が NULL か順が 0 でも 1 でもなければ InvalidParameter で何も変えない。他はせん断を掛けて Ok @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Real, Real, EnumNumber)) -> Result<Reply, End>)]
 fn shear_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, x, y, order): (GpMatrix, Real, Real, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "GdipShearMatrix";
@@ -372,10 +308,6 @@ fn shear_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, x, y, order): (GpMatrix
 /// # 契約
 /// - 拒む: [`held_object`] の拒むもの
 /// - 後: 行列が NULL か順が 0 でも 1 でもなければ InvalidParameter で何も変えない。他は回転を掛けて Ok @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Real, EnumNumber)) -> Result<Reply, End>)]
 fn rotate_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, degrees, order): (GpMatrix, Real, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "GdipRotateMatrix";
@@ -387,10 +319,6 @@ fn rotate_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, degrees, order): (GpMa
 /// # 契約
 /// - 拒む: [`held_object`] の拒むもの
 /// - 後: 行列が NULL か逆が無ければ InvalidParameter で何も変えない。他は逆にして Ok @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix,)) -> Result<Reply, End>)]
 fn invert_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (handle,): (GpMatrix,)) -> Result<Reply, End> {
     const API: &str = "GdipInvertMatrix";
@@ -409,10 +337,6 @@ fn invert_matrix(ctx: &mut Ctx<'_, '_, Gdiplus>, (handle,): (GpMatrix,)) -> Resu
 /// # 契約
 /// - 拒む: [`move_points`] の拒むもの
 /// - 後: [`move_points`] の答えで、点を変換する @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Va, DataLength)) -> Result<Reply, End>)]
 fn transform_matrix_points(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, points, count): (GpMatrix, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GdipTransformMatrixPoints";
@@ -424,10 +348,6 @@ fn transform_matrix_points(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, points, coun
 /// # 契約
 /// - 拒む: [`move_whole_points`] の拒むもの
 /// - 後: 数が負なら他の引数によらず OutOfMemory、他は [`move_whole_points`] の答えで、点を変換する。点が NULL でも確かめずに読む @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Va, DataLength)) -> Result<Reply, End>)]
 fn transform_matrix_points_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, points, count): (GpMatrix, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GdipTransformMatrixPointsI";
@@ -440,10 +360,6 @@ fn transform_matrix_points_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, points, co
 /// # 契約
 /// - 拒む: [`move_points`] の拒むもの
 /// - 後: [`move_points`] の答えで、ベクトルを変換する @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Va, DataLength)) -> Result<Reply, End>)]
 fn vector_transform_matrix_points(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, points, count): (GpMatrix, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GdipVectorTransformMatrixPoints";
@@ -455,10 +371,6 @@ fn vector_transform_matrix_points(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, point
 /// # 契約
 /// - 拒む: [`move_whole_points`] の拒むもの
 /// - 後: 行列か点が NULL か数が負なら InvalidParameter、他は [`move_whole_points`] の答えで、ベクトルを変換する @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Va, DataLength)) -> Result<Reply, End>)]
 fn vector_transform_matrix_points_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, points, count): (GpMatrix, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GdipVectorTransformMatrixPointsI";
@@ -474,10 +386,6 @@ fn vector_transform_matrix_points_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, poi
 /// # 契約
 /// - 拒む: [`held_object`] の拒むもの
 /// - 後: [`objects::tell`] の答えで、逆があるか ([`Matrix::inverted`]) @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Va)) -> Result<Reply, End>)]
 fn is_matrix_invertible(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, out): (GpMatrix, Va)) -> Result<Reply, End> {
     const API: &str = "GdipIsMatrixInvertible";
@@ -489,10 +397,6 @@ fn is_matrix_invertible(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, out): (GpMatrix
 /// # 契約
 /// - 拒む: [`held_object`] の拒むもの
 /// - 後: [`objects::tell`] の答えで、恒等とされるか ([`Matrix::is_identity`]) @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, Va)) -> Result<Reply, End>)]
 fn is_matrix_identity(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, out): (GpMatrix, Va)) -> Result<Reply, End> {
     const API: &str = "GdipIsMatrixIdentity";
@@ -504,10 +408,6 @@ fn is_matrix_identity(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, out): (GpMatrix, 
 /// # 契約
 /// - 拒む: [`held_object`] の拒むもの
 /// - 後: どちらかの行列が NULL なら InvalidParameter、他は [`objects::tell`] の答えで、同じポインタか [`Matrix::equals`] なら真 @test(sake::guests gdipmat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpMatrix, GpMatrix, Va)) -> Result<Reply, End>)]
 fn is_matrix_equal(ctx: &mut Ctx<'_, '_, Gdiplus>, (matrix, other, out): (GpMatrix, GpMatrix, Va)) -> Result<Reply, End> {
     const API: &str = "GdipIsMatrixEqual";

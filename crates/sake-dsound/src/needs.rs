@@ -15,10 +15,6 @@ use super::Dsound;
 /// # 契約
 /// - 拒む: 確保できなければ `End` (尽きれば `Limit`)
 /// - 後: 確保した領域の先頭 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 確保する途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, PageLen) -> Result<Va, End>)]
 pub(super) fn allocate_sound(ctx: &mut Ctx<'_, '_, Dsound>, len: PageLen) -> Result<Va, End> {
     ctx.pages(len, Origin::SoundBuffer)
@@ -30,10 +26,6 @@ pub(super) fn allocate_sound(ctx: &mut Ctx<'_, '_, Dsound>, len: PageLen) -> Res
 /// # 契約
 /// - 拒む: 資源かスレッドを作れなければ `Limit`
 /// - 後: 作って走れるスレッドと、立っていない起こす印 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — スレッドを作る途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, u32) -> Result<(ThreadId, ObjectId), End>)]
 pub(super) fn spawn_notifier(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(ThreadId, ObjectId), End> {
     let (win, env) = ctx.whole();

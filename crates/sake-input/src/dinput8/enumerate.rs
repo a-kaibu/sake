@@ -28,10 +28,6 @@ fn form(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<Form
 /// # 契約
 /// - 拒む: IDirectInput8 でないポインタ、[`objects::enumerate`] の測っていない種類なら `End`
 /// - 後: 呼び返しが NULL か知らない旗か種類なら DIERR_INVALIDPARAM で最後のエラーは変えない。他は最後のエラーを [`error_after_enumeration`] にして、装置の DIDEVICEINSTANCE で呼び返しを呼び、呼び返しが FALSE を返せば止める。結果は DI_OK @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputobjects::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, ValueType, Va, Param, Flags)) -> Result<Reply, End>)]
 pub(crate) fn enum_devices(ctx: &mut Ctx<'_, '_, Dinput8>, (this, kind, callback, context, flags): (ComObject, ValueType, Va, Param, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirectInput8::EnumDevices";
@@ -68,10 +64,7 @@ struct Asked {
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`。読めない番地なら access violation
 /// - 後: `out` が NULL なら E_POINTER、`accepts` の受け取れない dwSize は DIERR_INVALIDPARAM の答え @test(sake::guests dinputobjects::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, &str, (u32, Va), fn(u32, bool) -> bool) -> Result<Result<Asked, Reply>, End>)]
 fn asked(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, (this, out): (u32, Va), accepts: fn(u32, bool) -> bool) -> Result<Result<Asked, Reply>, End> {
     let gear = gear_kind(gear(ctx, api, this)?);
@@ -88,10 +81,6 @@ fn asked(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, (this, out): (u32, V
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`。構造体を読み書きできなければ access violation
 /// - 後: NULL は E_POINTER、受け取れない dwSize ([`objects::instance_size`]) は DIERR_INVALIDPARAM で何も書かない。他は dwSize の長さを書いて DI_OK。最後のエラーは変えない @test(sake::guests dinputobjects::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(crate) fn get_device_info(ctx: &mut Ctx<'_, '_, Dinput8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::GetDeviceInfo";
@@ -112,10 +101,6 @@ pub(crate) fn get_device_info(ctx: &mut Ctx<'_, '_, Dinput8>, (this, out): (ComO
 /// # 契約
 /// - 拒む: 装置でないポインタ、[`objects::filter`] の測っていない旗なら `End`
 /// - 後: 呼び返しが NULL か使えない旗なら DIERR_INVALIDPARAM。他は旗に当たるオブジェクトの DIDEVICEOBJECTINSTANCE で順に呼び返しを呼び、FALSE で止める。結果は DI_OK で、最後のエラーは変えない @test(sake::guests dinputobjects::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, Va, Param, Flags)) -> Result<Reply, End>)]
 pub(crate) fn enum_objects(ctx: &mut Ctx<'_, '_, Dinput8>, (this, callback, context, flags): (ComObject, Va, Param, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::EnumObjects";
@@ -145,10 +130,6 @@ pub(crate) fn enum_objects(ctx: &mut Ctx<'_, '_, Dinput8>, (this, callback, cont
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`。構造体を読み書きできなければ access violation
 /// - 後: NULL は E_POINTER、受け取れない dwSize ([`objects::object_size`]) は DIERR_INVALIDPARAM、指すものが無ければ [`objects::find`] の値で、どれも何も書かない。他は dwSize の長さを書いて DI_OK。最後のエラーは変えない @test(sake::guests dinputobjects::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, Va, ValueType, ValueType)) -> Result<Reply, End>)]
 pub(crate) fn get_object_info(ctx: &mut Ctx<'_, '_, Dinput8>, (this, out, object, how): (ComObject, Va, ValueType, ValueType)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::GetObjectInfo";

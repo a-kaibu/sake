@@ -83,8 +83,6 @@ enum Sign {
 ///
 /// # 契約
 /// - 後: 印の後ろの `&` は字、空白は行の終わりでも幅に数える空白 @test(sake::guests gdiplay::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文章はどの単位の並びでも
 fn signs(units: &[u16], hotkeys: bool) -> Vec<Sign> {
     let mut marked = false;
     let mut found = Vec::new();
@@ -137,8 +135,6 @@ impl Hint {
     /// # 契約
     /// - 拒む: 既定 (0) と、無い番号は `None`
     /// - 後: 1 から 5 の順の滑らかさ @kani(gdiplus_text_hints)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (場合を分けるだけ)
     const fn given(value: u32) -> Option<Hint> {
         match value {
             1 => Some(Hint::Solid),
@@ -156,8 +152,6 @@ impl Hint {
     ///
     /// # 契約
     /// - 後: 初めの文章が既定なら、画面の設定 (guest/spi.golden の 1 と 2) の ClearType。他は、設定によらず白黒 @kani(gdiplus_text_hints) @test(sake::guests gdipauto::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 滑らかさはどの値でも (場合を分けるだけ)
     const fn system(first: Option<Hint>) -> Hint {
         match first {
             None => Hint::Color,
@@ -199,8 +193,6 @@ impl Text<'_> {
     /// # 契約
     /// - 拒む: 面に無い字なら `AbsentGlyph`
     /// - 後: [`Text::glyph`] の幅 @test(sake::guests gdipmeas::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 字はゲストの値でどの値でも
     fn advance(&self, unit: u16) -> Result<Advance, GdiplusCase> {
         self.glyph(self.found(unit)?).ok_or(GdiplusCase::AbsentGlyph)
     }
@@ -210,8 +202,6 @@ impl Text<'_> {
     /// # 契約
     /// - 拒む: 面に無い字なら `AbsentGlyph`
     /// - 後: 0 でない番号 @test(sake::guests gdipmeas::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 字はゲストの値でどの値でも
     fn found(&self, unit: u16) -> Result<u16, GdiplusCase> {
         glyph_of(self.font.1, u32::from(unit)).filter(|glyph| *glyph != 0).ok_or(GdiplusCase::AbsentGlyph)
     }
@@ -221,8 +211,6 @@ impl Text<'_> {
     /// # 契約
     /// - 拒む: 送り幅か、太らせるグリフの輪郭を読めなければ `None`
     /// - 後: hmtx の送り幅 (表より後ろのグリフは最後の幅)。太らせるのは輪郭のあるグリフだけ @test(sake::guests gdipmeas::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     fn glyph(&self, glyph: u16) -> Option<Advance> {
         let (file, face) = self.font;
         let units = face.advances.get(usize::from(glyph)).or(face.advances.last()).copied()?;
@@ -235,8 +223,6 @@ impl Text<'_> {
     /// # 契約
     /// - 拒む: 面に無い字があれば `AbsentGlyph`、印の他に字が無ければ `MarkedLine`。行に割り付ける文章なら `Ok(None)`
     /// - 後: [`Ruler::sum`] の答えと、字ごとの [`Ruler::summed`] の幅 @test(sake::guests gdipsize::the_default_host_matches_windows) @test(sake::guests gdiplay::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 幅は書体の値でどの値でも
     fn summed(&self) -> Result<Option<(Size, Vec<i32>)>, GdiplusCase> {
         let simple = |sign: &Sign| match sign {
             Sign::Plain(unit) => traits_of(*unit).is_some_and(|traits| traits.simple),
@@ -294,8 +280,6 @@ impl Text<'_> {
     /// # 契約
     /// - 拒む: 32 ビットに入らなければ `OversizedText`
     /// - 後: [`Ruler::laid`] の幅 @test(sake::guests gdipsize::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 幅はどの値でも
     fn laid(&self, width: Advance, tracked: bool) -> Result<i64, GdiplusCase> {
         let laid = self.ruler.laid(width, tracked);
         if laid < 0 { Err(GdiplusCase::OversizedText) } else { Ok(laid) }
@@ -380,10 +364,7 @@ impl Text<'_> {
 /// # 契約
 /// - 拒む: 終わりの 0 が無ければ `OversizedText` の `End`
 /// - 後: -1 なら 0 の前まで、他は `length` 単位。触れられなければ access violation の答え @test(sake::guests gdipmeas::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, Va, i32) -> Result<Result<Vec<u16>, Reply>, End>)]
 fn read_text(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, text: Va, length: i32) -> Result<Result<Vec<u16>, Reply>, End> {
     if length == TO_THE_END {
@@ -433,8 +414,6 @@ struct Order {
 /// - 拒む: [`use_cells`] と [`face_in`] の拒むもの、測っていない文章と並べ方と、`take` の拒むものなら、その場合の `End`
 /// - 後: 文章が空なら `None`。他は [`Text::summed`]、それが決めなければ [`Text::arranged`] の答えを渡した `take` の答え @test(sake::guests gdipsize::the_default_host_matches_windows) @test(sake::guests gdipmeas::the_default_host_matches_windows)。
 ///   起動してから初めて空でない文章を置くとき、[`Hint::system`] で滑らかさの既定の意味を決める @test(sake::guests gdipauto::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 滑らかさの既定を決めた後で断るか、最後のエラーを書く途中で止まる
 #[flux_rs::spec(fn<T, F>(&mut Ctx<Gdiplus>, &str, &Order, F) -> Result<Result<Option<T>, Status>, End>)]
 fn set_text<T, F: FnOnce(&Text<'_>, Size, Setting) -> Result<T, GdiplusCase>>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, order: &Order, take: F) -> Result<Result<Option<T>, Status>, End> {
     let Order { ref units, hint, font, ref format, dots, em, rect, .. } = *order;
@@ -479,10 +458,6 @@ fn set_text<T, F: FnOnce(&Text<'_>, Size, Setting) -> Result<T, GdiplusCase>>(ct
 /// # 契約
 /// - 拒む: [`objects::held_object`] と [`objects::read_rows`] と [`read_text`] の拒むもの
 /// - 後: 描く先かフォントが NULL なら InvalidParameter、長さが -1 より小さければ OutOfMemory の答え。並べ方が NULL なら既定の並べ方 @test(sake::guests gdipmeas::the_default_host_matches_windows) @test(sake::guests gdipstr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, Va, i32, u32, Va, u32)) -> Result<Result<(Graphics, Order), Reply>, End>)]
 fn order_of(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, text, length, font, rect, format): (u32, Va, i32, u32, Va, u32)) -> Result<Result<(Graphics, Order), Reply>, End> {
     let Ok(graphics) = objects::held_object::<Graphics>(ctx, api, graphics)? else { return Ok(Err(Status::InvalidParameter.reply())) };
@@ -519,10 +494,6 @@ fn order_of(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, text, 
 /// - 拒む: [`objects::held_object`] と [`set_text`] の拒むもの
 /// - 後: 起きていなければ GdiplusNotInitialized、描く先・文章・フォント・長方形・大きさの出力先のどれかが NULL なら InvalidParameter、長さが -1 より小さければ
 ///   OutOfMemory で、どれも何も書かない。並べ方が NULL なら既定の並べ方。他は大きさと、NULL でない出力先へ入った字と行の数を書いて Ok @test(sake::guests gdipmeas::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va, DataLength, GpFont, Va, GpFormat, Va, Va, Va)) -> Result<Reply, End>)]
 fn measure_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, rect, format, out, fitted, lines): (GpGraphics, Va, DataLength, GpFont, Va, GpFormat, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GdipMeasureString";

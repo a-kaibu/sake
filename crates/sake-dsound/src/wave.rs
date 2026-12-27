@@ -8,6 +8,7 @@
 //! - 二次バッファは、知らない形式には NULL を書いて E_NOTIMPL、3 チャンネル以上の PCM と 16 ビットの器の 8 ビットには NULL を書いて E_INVALIDARG。
 //! - 覚えた形式は、PCM なら cbSize を 0 にし、有効なビットの 0 は器のビットの数にする。他は渡したバイトのまま。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::Dsound;
 use super::api::{dread, u16_at, u32_at};
@@ -78,13 +79,10 @@ pub(super) enum Verdict {
 ///
 /// # 契約
 /// - 後: 1 チャンネル以上で、器が 8 ビットの倍数で、フレームがチャンネルごとの器の和、平均が周波数とフレームの積、周波数が 100 から 200000 なら真 @kani(dsound_wave_verdicts) @test(sake::guests dsformat::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどれでも (合わなければ偽)
 pub(super) fn consistent(head: Head) -> bool {
     head.channels != 0
         && head.bits.is_multiple_of(8)
-        && u32::from(head.align) == u32::from(head.channels).saturating_mul(u32::from(head.bits >> 3))
-        && u64::from(head.average) == u64::from(head.rate).saturating_mul(u64::from(head.align))
+        && sake_dsound_core::clock::Shape { channels: head.channels, bits: head.bits, rate: head.rate, align: head.align, average: head.average }.framed()
         && (100..=200_000).contains(&head.rate)
 }
 
@@ -92,13 +90,8 @@ pub(super) fn consistent(head: Head) -> bool {
 ///
 /// # 契約
 /// - 後: 知らない形式は、WAVEFORMATEXTENSIBLE でなければいつも [`Verdict::Foreign`]。WAVEFORMATEXTENSIBLE の続きが 22 バイトより短いか有効なビットが器より多いもの、[`consistent`] でない整数と浮動小数は [`Verdict::Invalid`]。整数の 8・16・24・32 ビットと浮動小数の 32 ビットは、有効なビットが 0 か器と同じ (32 ビットの器なら 24 も) なら [`Verdict::Direct`] @kani(dsound_wave_verdicts) @test(sake::guests dsformat::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどれでも (全ての組に扱いがある)
 pub(super) fn verdict(head: Head) -> Verdict {
-    let (extra, valid) = match head.extended {
-        Some(extension) => extension,
-        None => (EXTENSION, 0),
-    };
+    let (extra, valid) = head.extended.absent(Absent::Omitted, (EXTENSION, 0));
     if head.samples == Samples::Other && head.extended.is_none() {
         return Verdict::Foreign;
     }
@@ -159,10 +152,7 @@ impl Wave {
     /// # 契約
     /// - 拒む: 読めなければ `End`
     /// - 後: 形式の番号が PCM なら WAVEFORMATEX の 18 バイト (cbSize は 0)、他は cbSize の数だけの続きまで @test(sake::guests dsformat::the_default_host_matches_windows)
-    /// - 変える: ctx
     /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
     #[flux_rs::spec(fn(&mut Ctx<Dsound>, &str, u32) -> Result<Wave, End>)]
     pub(super) fn read(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, at: u32) -> Result<Wave, End> {
         let head = dread(ctx, api, at, HEAD)?;
@@ -209,19 +199,15 @@ impl Wave {
     ///
     /// # 契約
     /// - 後: 周波数・チャンネル・ビットの数の PCM の 18 バイト @test(waves_are_judged_by_their_guid)
-    ///
-    /// 篩型で絞らない: 値はどれでも (フレームと平均は飽和で計算する)
     pub(super) fn pcm(rate: u32, channels: u16, bits: u16) -> Wave {
-        let align = channels.saturating_mul(bits >> 3);
-        Wave { tag: PCM, channels, rate, average: rate.saturating_mul(u32::from(align)), align, bits, extra: 0, extension: Box::default() }
+        let align = sake_dsound_core::clock::frame_size(channels, sake_dsound_core::clock::Depth(bits));
+        Wave { tag: PCM, channels, rate, average: sake_dsound_core::clock::average(rate, align), align, bits, extra: 0, extension: Box::default() }
     }
 
     /// バッファの覚える形にする。
     ///
     /// # 契約
     /// - 後: [`Verdict::Narrowed`] の形式は有効なビットの PCM。WAVEFORMATEXTENSIBLE の整数と浮動小数の有効なビットの 0 は器のビットの数。他はそのまま @test(waves_are_kept_as_windows_reports_them) @test(sake::guests dsformat::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub(super) fn kept(mut self) -> Wave {
         let head = self.head();
@@ -241,11 +227,9 @@ impl Wave {
     ///
     /// # 契約
     /// - 後: 覚えた形式の全てのバイト @test(waves_are_kept_as_windows_reports_them)
-    ///
-    /// 篩型で絞らない: 欄の値はどれでも (そのまま並べる)
     #[must_use]
     pub(super) fn bytes(&self) -> Vec<u8> {
-        let mut bytes = Vec::with_capacity(sake::guest::host_len(HEAD).saturating_add(self.extension.len()));
+        let mut bytes = Vec::new();
         bytes.extend_from_slice(&self.tag.to_le_bytes());
         bytes.extend_from_slice(&self.channels.to_le_bytes());
         bytes.extend_from_slice(&self.rate.to_le_bytes());

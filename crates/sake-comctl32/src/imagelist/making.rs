@@ -44,8 +44,6 @@ const ILC_MASK: u32 = 1;
 /// # 契約
 /// - 拒む: 色の形でない印は `Ok(None)` (ImageList_Create は NULL)。下の 8 ビットの他の印は、測っていないので `ListFlags`
 /// - 後: 色の印の表の形と、ILC_MASK があれば真 @kani(imagelist_flags) @test(sake::guests imageops::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 印はどの値でも (表を引くだけ)
 pub(super) const fn shape_of(flags: u32) -> Result<Option<(Grain, bool)>, Comctl32Case> {
     if flags > 0xFF {
         return Err(Comctl32Case::ListFlags);
@@ -67,10 +65,7 @@ pub(super) const fn shape_of(flags: u32) -> Result<Option<(Grain, bool)>, Comctl
 /// # 契約
 /// - 拒む: 帯を作れない大きさなら `api` の `Unsupported`、場所やオブジェクトが尽きれば `Limit`
 /// - 後: 画素が全て 0 の、横に 4 枚ずつ並ぶ帯 @test(sake::guests imageops::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 色の帯を作った後で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (作れなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Grain, bool, [u32; 2], u32) -> Result<(Hgdi, Option<Hgdi>), End>)]
 fn strips(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, grain: Grain, masked: bool, size: [u32; 2], cells: u32) -> Result<(Hgdi, Option<Hgdi>), End> {
     let size = expanse(size, cells);
@@ -84,10 +79,7 @@ fn strips(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, grain: Grain, mask
 /// # 契約
 /// - 拒む: [`strips`] の拒むもの、写せない帯は `End`
 /// - 後: 前の帯の画素を左上に写した新しい帯で、前の帯のビットマップは無い @test(sake::guests imageops::the_default_host_matches_windows)
-/// - 変える: ctx, list
 /// - 失敗: 変えうる ctx, list — 新しい帯を作った後で止まる
-///
-/// 篩型で絞らない: 数はどの値でも (作れなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, &mut List, u32) -> Result<(), End>)]
 fn stretch(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, list: &mut List, capacity: u32) -> Result<(), End> {
     let (image, mask) = strips(ctx, api, list.grain, list.mask.is_some(), list.size, capacity.saturating_add(SPARE))?;
@@ -105,10 +97,6 @@ fn stretch(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, list: &mut List, 
 /// # 契約
 /// - 拒む: 写せないビットマップは `End`
 /// - 後: 重なる画素が `from` の画素 @test(sake::guests imageops::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (ビットマップでなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Hgdi, Hgdi) -> Result<(), End>)]
 fn copy_all(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, to: Hgdi, from: Hgdi) -> Result<(), End> {
     let (width, height) = needs::strip_size(ctx, api, from)?;
@@ -121,10 +109,6 @@ fn copy_all(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, to: Hgdi, from: 
 /// # 契約
 /// - 拒む: 読み書きできない帯は `End`
 /// - 後: マスクが無ければ何もしない。他は枠の中のマスクの白い画素だけが `color` (上の 8 ビットは 0) @test(sake::guests imageops::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (帯の外は変えない)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, &List, u32, Rgb) -> Result<(), End>)]
 pub(super) fn tint(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, list: &List, index: u32, color: Rgb) -> Result<(), End> {
     let Some(mask) = list.mask else { return Ok(()) };
@@ -137,10 +121,6 @@ pub(super) fn tint(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, list: &Li
 /// # 契約
 /// - 拒む: 読み書きできない帯は `End`
 /// - 後: 左上の画素の上の 8 ビットだけが 0 @test(sake::guests imageextra::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 列挙と参照だけ
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, &List) -> Result<(), End>)]
 pub(super) fn touch_corner(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, list: &List) -> Result<(), End> {
     needs::edit_strip(ctx, api, list.image, [0, 0, 1, 1], |_, _, old| old & 0x00FF_FFFF)
@@ -151,10 +131,7 @@ pub(super) fn touch_corner(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, l
 /// # 契約
 /// - 拒む: 下の 8 ビットの他の印は `Unsupported`、帯を作れなければ `End`
 /// - 後: 幅か高さが 0 以下か、色の形でない印なら NULL。他は画像の無い、背景の色の無い並びのハンドル。最後のエラーは変えない @test(sake::guests imageops::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 帯を作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Extent, Extent, Flags, DataLength, DataLength)) -> Result<Reply, End>)]
 fn image_list_create(ctx: &mut Ctx<'_, '_, Comctl32>, (width, height, flags, initial, grow): (Extent, Extent, Flags, DataLength, DataLength)) -> Result<Reply, End> {
     const API: &str = "ImageList_Create";
@@ -174,10 +151,7 @@ fn image_list_create(ctx: &mut Ctx<'_, '_, Comctl32>, (width, height, flags, ini
 /// # 契約
 /// - 拒む: [`list_of`] の拒むもの、大きさが 0 以下の並び、読めないビットマップ、流れから読んだ並びの帯を伸ばすとき (Windows で測っていない) は `Unsupported`、帯を作れなければ `End`
 /// - 後: 並びか色が NULL か、色の幅が画像より狭ければ -1。他は幅に入る数の画像を足して始めの番号を返す。マスクが NULL なら全てが透けない。DIB セクションの並びに初めて足すと最後のエラーを ERROR_INVALID_HANDLE にする @test(sake::guests imageops::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 帯を替えた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList, Hbitmap, Hbitmap)) -> Result<Reply, End>)]
 fn image_list_add(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, image, mask): (ImageList, Hbitmap, Hbitmap)) -> Result<Reply, End> {
     const API: &str = "ImageList_Add";
@@ -220,8 +194,6 @@ fn image_list_add(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, image, mask): (Image
 /// # 契約
 /// - 拒む: 幅か高さが 0 以下の並び (ImageList_SetIconSize で作れる。足すと Windows で測っていない) は `api` の `Unsupported`
 /// - 後: 1 以上の幅 @test(sake::guests imageops::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 参照だけ
 pub(super) fn solid_width(api: &'static str, list: &List) -> Result<u32, End> {
     if list.size.iter().any(|side| side.cast_signed() <= 0) { Err(unsupported(api, Comctl32Case::FlatList)) } else { Ok(list.size[0]) }
 }
@@ -231,10 +203,7 @@ pub(super) fn solid_width(api: &'static str, list: &List) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: 流れから読んだ並びの帯を伸ばすとき (Windows で測っていない) は `api` の `Unsupported`、帯を作れなければ `End`
 /// - 後: 足りなければ [`room`] の数の帯に替え、足りれば何もしない @test(sake::guests imageops::the_default_host_matches_windows)
-/// - 変える: ctx, list
 /// - 失敗: 変えうる ctx, list — 帯を作った後で止まる
-///
-/// 篩型で絞らない: 数はどの値でも (作れなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, &mut List, u32) -> Result<(), End>)]
 pub(super) fn make_room(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, list: &mut List, more: u32) -> Result<(), End> {
     let grow = list.grow.ok_or(unsupported(api, Comctl32Case::ReadListGrowth))?;
@@ -247,10 +216,6 @@ pub(super) fn make_room(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, list
 /// # 契約
 /// - 拒む: [`list_of`] の拒むもの、写せない帯は `End`
 /// - 後: 並びが NULL か、番号が -1 でなく数の外なら FALSE。-1 なら画像の数を 0 にし、他は後ろの画像を前へ詰めて空いた枠を 0 にして TRUE。最後のエラーは変えない @test(sake::guests imageops::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 詰める途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList, Index)) -> Result<Reply, End>)]
 fn image_list_remove(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, index): (ImageList, Index)) -> Result<Reply, End> {
     const API: &str = "ImageList_Remove";
@@ -284,10 +249,6 @@ fn image_list_remove(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, index): (ImageLis
 /// # 契約
 /// - 拒む: [`list_of`] の拒むもの、読み書きできない帯は `End`
 /// - 後: 前の背景の色 (並びが NULL なら 0)。透ける画素は新しい色になり、CLR_NONE なら色だけが 0 で上の 8 ビットは残る。最後のエラーは変えない @test(sake::guests imageops::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 帯を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList, Color)) -> Result<Reply, End>)]
 fn image_list_set_bk_color(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, color): (ImageList, Color)) -> Result<Reply, End> {
     const API: &str = "ImageList_SetBkColor";
@@ -317,10 +278,7 @@ fn image_list_set_bk_color(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, color): (Im
 /// # 契約
 /// - 拒む: [`list_of`] の拒むもの、帯を作れなければ `End`
 /// - 後: 並びが NULL か、大きさが今と同じなら FALSE。他は画像の数を 0 にし、新しい大きさの帯に替えて TRUE。幅か高さが負なら最後のエラーを ERROR_INVALID_PARAMETER にする @test(sake::guests imageops::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 帯を替えた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList, Extent, Extent)) -> Result<Reply, End>)]
 fn image_list_set_icon_size(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, width, height): (ImageList, Extent, Extent)) -> Result<Reply, End> {
     const API: &str = "ImageList_SetIconSize";

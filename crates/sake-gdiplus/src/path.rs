@@ -44,9 +44,7 @@ pub static APIS: [Api; 17] = [
 /// 点と種類の並び から道を作る関数の始めの確かめ。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 起きていなければ GdiplusNotInitialized、どれかが NULL なら InvalidParameter、他は `None` @test(sake::guests gdippath::the_default_host_matches_windows)
-/// - 変える: なし
 fn refused_lists(ctx: &Ctx<'_, '_, Gdiplus>, (points, types): (Va, Va), out: Va) -> Option<Status> {
     match objects::refused_output(ctx, out) {
         None if points.get() == 0 || types.get() == 0 => Some(Status::InvalidParameter),
@@ -59,10 +57,6 @@ fn refused_lists(ctx: &Ctx<'_, '_, Gdiplus>, (points, types): (Va, Va), out: Va)
 /// # 契約
 /// - 拒む: [`objects::read_points`] と [`objects::give_object`] の拒むもの
 /// - 後: 数が 0 か塗りの決まりが 0 でも 1 でもなければ NULL を書いて OutOfMemory、他は [`Path::of`] の道のポインタを書いて Ok (種類の並びが正しくなければ点の無い道)。読み書きできなければ access violation @test(sake::guests gdippath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ポインタを書く途中で止まる
-///
-/// 篩型で絞らない: ポインタと番号はゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (Va, Va, usize), u32, Va, fn(u32) -> Real) -> Result<Reply, End>)]
 fn give_path(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (points, types, count): (Va, Va, usize), fill: u32, out: Va, real: fn(u32) -> Real) -> Result<Reply, End> {
     if count == 0 || fill > 1 {
@@ -88,10 +82,6 @@ fn give_path(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (points, types, 
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: 道か出力先が NULL か数が 0 以下なら InvalidParameter、点の数より少なければ InsufficientBuffer で、どちらも出力先に触れない。他は点の分だけ書いて Ok。書けなければ access violation @test(sake::guests gdippath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ポインタと数はゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, Va, i32), fn(&Node, &mut Vec<u8>)) -> Result<Reply, End>)]
 fn copy_out(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (path, out, count): (u32, Va, i32), write: fn(&Node, &mut Vec<u8>)) -> Result<Reply, End> {
     let path = match objects::held_for_output::<Path>(ctx, api, path, out)? {
@@ -114,10 +104,6 @@ fn copy_out(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (path, out, count
 /// # 契約
 /// - 拒む: [`objects::held_mut`] の拒むもの
 /// - 後: 道が NULL なら InvalidParameter、他は `add` の状態 @test(sake::guests gdippath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ポインタと数はゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32, [Real; 4], fn(&mut Path, [Real; 4]) -> Status) -> Result<Reply, End>)]
 fn add_shape(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, path: u32, place: [Real; 4], add: fn(&mut Path, [Real; 4]) -> Status) -> Result<Reply, End> {
     match objects::held_mut::<Path>(ctx, api, path)? {
@@ -131,10 +117,6 @@ fn add_shape(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, path: u32, place
 /// # 契約
 /// - 拒む: [`objects::give_object`] の拒むもの
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter、他は点の無い道のポインタを書いて Ok。塗りの決まりは番号のまま持つ @test(sake::guests gdippath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (EnumNumber, Va)) -> Result<Reply, End>)]
 fn create_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (fill, out): (EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreatePath";
@@ -149,10 +131,6 @@ fn create_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (fill, out): (EnumNumber, Va)) ->
 /// # 契約
 /// - 拒む: [`give_path`] の拒むもの
 /// - 後: 起きていなければ GdiplusNotInitialized、どれかが NULL なら InvalidParameter、数が負なら NULL を書いて OutOfMemory、他は [`give_path`] の答え @test(sake::guests gdippath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va, DataLength, EnumNumber, Va)) -> Result<Reply, End>)]
 fn create_path2(ctx: &mut Ctx<'_, '_, Gdiplus>, (points, types, count, fill, out): (Va, Va, DataLength, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreatePath2";
@@ -170,10 +148,6 @@ fn create_path2(ctx: &mut Ctx<'_, '_, Gdiplus>, (points, types, count, fill, out
 /// # 契約
 /// - 拒む: [`give_path`] の拒むもの
 /// - 後: 起きていなければ GdiplusNotInitialized、どれかが NULL なら InvalidParameter、数が負なら出力先に触れずに OutOfMemory、他は整数を最も近い REAL に直した [`give_path`] の答え @test(sake::guests gdippath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va, DataLength, EnumNumber, Va)) -> Result<Reply, End>)]
 fn create_path2i(ctx: &mut Ctx<'_, '_, Gdiplus>, (points, types, count, fill, out): (Va, Va, DataLength, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreatePath2I";
@@ -191,10 +165,6 @@ fn create_path2i(ctx: &mut Ctx<'_, '_, Gdiplus>, (points, types, count, fill, ou
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、番号が尽きれば `End`
 /// - 後: 道か出力先が NULL なら InvalidParameter で出力先に触れない。他は同じ塗りの決まりと点の新しい道のポインタを書いて Ok @test(sake::guests gdippath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Va)) -> Result<Reply, End>)]
 fn clone_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, out): (GpPath, Va)) -> Result<Reply, End> {
     const API: &str = "GdipClonePath";
@@ -209,10 +179,6 @@ fn clone_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, out): (GpPath, Va)) -> Resu
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: 道が NULL なら InvalidParameter、他は道を消して Ok @test(sake::guests gdippath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath,)) -> Result<Reply, End>)]
 fn delete_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (path,): (GpPath,)) -> Result<Reply, End> {
     objects::discard_object::<Path>(ctx, "GdipDeletePath", path.0)
@@ -223,10 +189,6 @@ fn delete_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (path,): (GpPath,)) -> Result<Rep
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: 道が NULL なら InvalidParameter、他は点を全て消し、塗りの決まりを 0 (FillModeAlternate) に戻して Ok @test(sake::guests gdippath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath,)) -> Result<Reply, End>)]
 fn reset_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (path,): (GpPath,)) -> Result<Reply, End> {
     const API: &str = "GdipResetPath";
@@ -244,10 +206,6 @@ fn reset_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (path,): (GpPath,)) -> Result<Repl
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、点の数が 32 ビットを超えれば `ManyPoints`
 /// - 後: 道か出力先が NULL なら InvalidParameter、他は点の数を書いて Ok @test(sake::guests gdippath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Va)) -> Result<Reply, End>)]
 fn get_point_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, out): (GpPath, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetPointCount";
@@ -259,10 +217,6 @@ fn get_point_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, out): (GpPath, Va)) ->
 /// # 契約
 /// - 拒む: [`copy_out`] の拒むもの
 /// - 後: [`copy_out`] の答えで、点ごとに二つの REAL を書く @test(sake::guests gdippath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Va, DataLength)) -> Result<Reply, End>)]
 fn get_path_points(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, points, count): (GpPath, Va, DataLength)) -> Result<Reply, End> {
     copy_out(ctx, "GdipGetPathPoints", (path.0, points, count.0.cast_signed()), |node, bytes| {
@@ -276,10 +230,6 @@ fn get_path_points(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, points, count): (GpPat
 /// # 契約
 /// - 拒む: [`copy_out`] の拒むもの
 /// - 後: [`copy_out`] の答えで、点ごとに種類のバイトを書く @test(sake::guests gdippath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Va, DataLength)) -> Result<Reply, End>)]
 fn get_path_types(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, types, count): (GpPath, Va, DataLength)) -> Result<Reply, End> {
     copy_out(ctx, "GdipGetPathTypes", (path.0, types, count.0.cast_signed()), |node, bytes| bytes.push(node.kind))
@@ -290,10 +240,6 @@ fn get_path_types(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, types, count): (GpPath,
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: 道か出力先が NULL なら InvalidParameter、他は塗りの決まりの番号を書いて Ok @test(sake::guests gdippath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Va)) -> Result<Reply, End>)]
 fn get_path_fill_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, out): (GpPath, Va)) -> Result<Reply, End> {
     objects::tell(ctx, "GdipGetPathFillMode", path.0, out, |path: &Path| Ok(path.fill))
@@ -304,10 +250,6 @@ fn get_path_fill_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, out): (GpPath, Va))
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: 道が NULL なら InvalidParameter、他は塗りの決まりを番号のまま持って Ok @test(sake::guests gdippath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, EnumNumber)) -> Result<Reply, End>)]
 fn set_path_fill_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, fill): (GpPath, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "GdipSetPathFillMode";
@@ -325,10 +267,6 @@ fn set_path_fill_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, fill): (GpPath, Enu
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: 道が NULL なら InvalidParameter、他は楕円を足して Ok ([`Path::add_ellipse`]) @test(sake::guests gdippath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Real, Real, Real, Real)) -> Result<Reply, End>)]
 fn add_path_ellipse(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, x, y, width, height): (GpPath, Real, Real, Real, Real)) -> Result<Reply, End> {
     add_shape(ctx, "GdipAddPathEllipse", path.0, [x, y, width, height], Path::add_ellipse)
@@ -339,10 +277,6 @@ fn add_path_ellipse(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, x, y, width, height):
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: 道が NULL なら InvalidParameter、他は整数を最も近い REAL に直した楕円を足して Ok ([`Path::add_ellipse`]) @test(sake::guests gdippath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Coord, Coord, Extent, Extent)) -> Result<Reply, End>)]
 fn add_path_ellipse_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, x, y, width, height): (GpPath, Coord, Coord, Extent, Extent)) -> Result<Reply, End> {
     add_shape(ctx, "GdipAddPathEllipseI", path.0, [x.0, y.0, width.0, height.0].map(Real::from_int), Path::add_ellipse)
@@ -353,10 +287,6 @@ fn add_path_ellipse_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, x, y, width, height
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: 道が NULL なら InvalidParameter、他は長方形を足して Ok ([`Path::add_rectangle`]) @test(sake::guests gdippath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Real, Real, Real, Real)) -> Result<Reply, End>)]
 fn add_path_rectangle(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, x, y, width, height): (GpPath, Real, Real, Real, Real)) -> Result<Reply, End> {
     add_shape(ctx, "GdipAddPathRectangle", path.0, [x, y, width, height], Path::add_rectangle)
@@ -367,10 +297,6 @@ fn add_path_rectangle(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, x, y, width, height
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: 道が NULL なら InvalidParameter、他は整数を最も近い REAL に直した長方形を足して Ok ([`Path::add_rectangle`]) @test(sake::guests gdippath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Coord, Coord, Extent, Extent)) -> Result<Reply, End>)]
 fn add_path_rectangle_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, x, y, width, height): (GpPath, Coord, Coord, Extent, Extent)) -> Result<Reply, End> {
     add_shape(ctx, "GdipAddPathRectangleI", path.0, [x.0, y.0, width.0, height.0].map(Real::from_int), Path::add_rectangle)
@@ -381,10 +307,6 @@ fn add_path_rectangle_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, x, y, width, heig
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、点が多すぎれば `ManyPoints` の `End`
 /// - 後: 道か点が NULL か三点より少なければ InvalidParameter、他は多角形を足して Ok ([`Path::add_polygon`])。読めない点があれば access violation で道は変わらない @test(sake::guests gdippath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Va, DataLength)) -> Result<Reply, End>)]
 fn add_path_polygon(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, points, count): (GpPath, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GdipAddPathPolygon";
@@ -403,10 +325,6 @@ fn add_path_polygon(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, points, count): (GpPa
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、点が多すぎれば `ManyPoints` の `End`
 /// - 後: 数が負なら他の引数によらず OutOfMemory。点は NULL でも確かめずに全て読み、読めない点があれば access violation。続けて、道が NULL か三点より少なければ InvalidParameter、他は最も近い REAL に直した多角形を足して Ok ([`Path::add_polygon`]) @test(sake::guests gdippath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPath, Va, DataLength)) -> Result<Reply, End>)]
 fn add_path_polygon_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, points, count): (GpPath, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GdipAddPathPolygonI";

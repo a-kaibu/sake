@@ -73,9 +73,6 @@ pub enum Did {
 ///
 /// # 契約
 /// - 後: NULL は 0xFFFFFFFF (-1)、ブロックは 1、他は 0 (guest/shmalloc.golden の did.*) @test(sake::guests shmalloc::the_default_host_matches_windows) @kani(ole32_malloc_answers)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 列挙はどの値でも (表を引くだけ)
 #[must_use]
 pub const fn did_word(did: Did) -> u32 {
     match did {
@@ -89,9 +86,6 @@ pub const fn did_word(did: Did) -> u32 {
 ///
 /// # 契約
 /// - 後: NULL は `Null`、ブロックなら `Ours`、他は `Other` @test(sake::guests shmalloc::the_default_host_matches_windows) @kani(ole32_malloc_answers)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[must_use]
 pub const fn did_of(block: u32, ours: bool) -> Did {
     if block == 0 {
@@ -108,10 +102,7 @@ pub const fn did_of(block: u32, ours: bool) -> Did {
 /// # 契約
 /// - 拒む: 区画を作れなければ `End` (尽きれば `Limit`)
 /// - 後: 前に作った IMalloc があればその番地、無ければ新しく作って覚えた番地 @test(sake::guests shmalloc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を作る途中で止まる (覚えるのは作った後)
-///
-/// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (載せるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>) -> Result<u32, End>)]
 pub fn the_malloc(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<u32, End> {
     if let Some(malloc) = ctx.dll().malloc {
@@ -125,10 +116,7 @@ pub fn the_malloc(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: MEMCTX_TASK でない文脈 (Windows で測っていない)、NULL か書けない出力先なら `End`。区画が尽きれば `Limit`
 /// - 後: プロセスにただ一つの IMalloc を出力先へ書いて S_OK。最後のエラーは変えない @test(sake::guests shmalloc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — IMalloc を作った後で書けずに止まる (IMalloc は残る)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ValueType, Va)) -> Result<Reply, End>)]
 fn co_get_malloc(ctx: &mut Ctx<'_, '_, Ole32>, (context, out): (ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "CoGetMalloc";
@@ -145,10 +133,6 @@ fn co_get_malloc(ctx: &mut Ctx<'_, '_, Ole32>, (context, out): (ValueType, Va)) 
 /// # 契約
 /// - 拒む: ヒープの領域を足す途中の失敗なら `End`
 /// - 後: [`task_block`] の答え @test(sake::guests guidtext::the_default_host_matches_windows) @test(sake::guests comdsound::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ヒープの領域を足す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (DataLength,)) -> Result<Reply, End>)]
 fn co_task_mem_alloc(ctx: &mut Ctx<'_, '_, Ole32>, (size,): (DataLength,)) -> Result<Reply, End> {
     task_block(ctx, size.0)
@@ -159,10 +143,6 @@ fn co_task_mem_alloc(ctx: &mut Ctx<'_, '_, Ole32>, (size,): (DataLength,)) -> Re
 /// # 契約
 /// - 拒む: ヒープの領域を足す途中の失敗なら `End`
 /// - 後: プロセスのヒープの `size` バイトのブロックの [`answered`] @test(sake::guests guidtext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ヒープの領域を足す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, u32) -> Result<Reply, End>)]
 fn task_block(ctx: &mut Ctx<'_, '_, Ole32>, size: u32) -> Result<Reply, End> {
     let block = ctx.heap_alloc(size)?;
@@ -174,10 +154,6 @@ fn task_block(ctx: &mut Ctx<'_, '_, Ole32>, size: u32) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: スレッド環境へ書けなければ `End`
 /// - 後: ブロックの先頭で最後のエラーは変えない。取れなければ NULL で最後のエラーを ERROR_NOT_ENOUGH_MEMORY にする @test(sake::guests guidtext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (返すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, Option<u32>) -> Result<Reply, End>)]
 fn answered(ctx: &mut Ctx<'_, '_, Ole32>, block: Option<u32>) -> Result<Reply, End> {
     match block {
@@ -201,8 +177,6 @@ enum Resizing {
 ///
 /// # 契約
 /// - 後: NULL なら大きさによらず `Fresh`、他は大きさ 0 なら `Free`、0 でなければ `Resize` (guest/guidtext.golden の realloc.*) @kani(ole32_resizing)
-///
-/// 篩型で絞らない: 番地と大きさはどの値でも (0 と比べるだけ)
 const fn resizing(block: u32, size: u32) -> Resizing {
     match (block, size) {
         (0, _) => Resizing::Fresh,
@@ -216,10 +190,6 @@ const fn resizing(block: u32, size: u32) -> Resizing {
 /// # 契約
 /// - 拒む: NULL でもブロックでもない番地 (Windows で測っていない) なら `End`
 /// - 後: [`resizing`] の扱い。伸縮はブロックを `size` バイトへ (動けば前の中身を写して) 変えた先頭で、取れなければ NULL と ERROR_NOT_ENOUGH_MEMORY で前のブロックは残る。他は最後のエラーを変えない @test(sake::guests guidtext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 新しいブロックを取った後で写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, u32) -> Result<Reply, End>)]
 fn resize_task_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, block: u32, size: u32) -> Result<Reply, End> {
     match resizing(block, size) {
@@ -240,10 +210,7 @@ fn resize_task_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, block: u32
 /// # 契約
 /// - 拒む: [`resize_task_block`] の拒むもの
 /// - 後: [`resize_task_block`] の答え @test(sake::guests guidtext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`resize_task_block`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, DataLength)) -> Result<Reply, End>)]
 fn co_task_mem_realloc(ctx: &mut Ctx<'_, '_, Ole32>, (block, size): (Va, DataLength)) -> Result<Reply, End> {
     resize_task_block(ctx, "CoTaskMemRealloc", block.get(), size.0)
@@ -254,10 +221,7 @@ fn co_task_mem_realloc(ctx: &mut Ctx<'_, '_, Ole32>, (block, size): (Va, DataLen
 /// # 契約
 /// - 拒む: NULL でもブロックでもない番地 (Windows で測っていない) なら `End`
 /// - 後: NULL なら何もしない。他はブロックを解放する。最後のエラーは変えない @test(sake::guests comdsound::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、ブロックでなければヒープは変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va,)) -> Result<Reply, End>)]
 fn co_task_mem_free(ctx: &mut Ctx<'_, '_, Ole32>, (block,): (Va,)) -> Result<Reply, End> {
     free_task_block(ctx, "CoTaskMemFree", block.get())
@@ -268,10 +232,7 @@ fn co_task_mem_free(ctx: &mut Ctx<'_, '_, Ole32>, (block,): (Va,)) -> Result<Rep
 /// # 契約
 /// - 拒む: NULL でもブロックでもない番地 (Windows で測っていない) なら `End`
 /// - 後: NULL なら何もしない。他はブロックを解放する。最後のエラーは変えない @test(sake::guests shmalloc::the_default_host_matches_windows) @test(sake::guests comdsound::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、ブロックでなければヒープは変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<Reply, End>)]
 pub(crate) fn free_task_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, block: u32) -> Result<Reply, End> {
     let freed = block != 0 && ctx.heap_free(block);
@@ -284,8 +245,6 @@ pub(crate) fn free_task_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, b
 /// # 契約
 /// - 拒む: NULL でなく、ブロックとして解放できなかった番地は `NotHeapBlock`
 /// - 後: NULL か、解放できたブロックなら `Ok` @kani(ole32_task_free)
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 const fn freed_or_null(block: u32, freed: bool) -> Result<(), Ole32Case> {
     if block == 0 || freed { Ok(()) } else { Err(Ole32Case::NotHeapBlock) }
 }
@@ -295,10 +254,6 @@ const fn freed_or_null(block: u32, freed: bool) -> Result<(), Ole32Case> {
 /// # 契約
 /// - 拒む: IMalloc でなければ `End`
 /// - 後: 何も返さない @test(sake::guests shmalloc::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 fn check_malloc(ole32: &Ole32, api: &'static str, this: u32) -> Result<(), End> {
     if is_malloc(ole32.malloc, this) { Ok(()) } else { Err(unsupported(api, Ole32Case::NotMalloc)) }
 }
@@ -307,8 +262,6 @@ fn check_malloc(ole32: &Ole32, api: &'static str, this: u32) -> Result<(), End> 
 ///
 /// # 契約
 /// - 後: IMalloc を作っていて、その番地が `this` なら真 @kani(ole32_malloc_gate)
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 const fn is_malloc(malloc: Option<u32>, this: u32) -> bool {
     matches!(malloc, Some(malloc) if malloc == this)
 }
@@ -317,8 +270,6 @@ const fn is_malloc(malloc: Option<u32>, this: u32) -> bool {
 ///
 /// # 契約
 /// - 後: `context` が 1 なら真 @kani(ole32_malloc_gate)
-///
-/// 篩型で絞らない: 文脈はどの値でも (比べるだけ)
 const fn task_context(context: u32) -> bool {
     context == MEMCTX_TASK
 }
@@ -328,10 +279,6 @@ const fn task_context(context: u32) -> bool {
 /// # 契約
 /// - 拒む: IMalloc でなければ `End`
 /// - 後: 1。何も変えない (guest/shmalloc.golden の ref.*) @test(sake::guests shmalloc::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject,)) -> Result<Reply, End>)]
 fn malloc_ref(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
     check_malloc(ctx.dll(), "IMalloc::AddRef", this.0)?;
@@ -343,10 +290,6 @@ fn malloc_ref(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Rep
 /// # 契約
 /// - 拒む: IMalloc でなければ `End`
 /// - 後: 1。IMalloc は消えず何も変えない (guest/shmalloc.golden の ref.release*) @test(sake::guests shmalloc::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject,)) -> Result<Reply, End>)]
 fn malloc_release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
     check_malloc(ctx.dll(), "IMalloc::Release", this.0)?;
@@ -356,10 +299,6 @@ fn malloc_release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result
 /// # 契約
 /// - 拒む: IMalloc でなければ `End`
 /// - 後: [`task_block`] の答え @test(sake::guests guidtext::the_default_host_matches_windows) @test(sake::guests shmalloc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ヒープの領域を足す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, DataLength)) -> Result<Reply, End>)]
 fn malloc_alloc(ctx: &mut Ctx<'_, '_, Ole32>, (this, size): (ComObject, DataLength)) -> Result<Reply, End> {
     check_malloc(ctx.dll(), "IMalloc::Alloc", this.0)?;
@@ -369,10 +308,6 @@ fn malloc_alloc(ctx: &mut Ctx<'_, '_, Ole32>, (this, size): (ComObject, DataLeng
 /// # 契約
 /// - 拒む: IMalloc でない、NULL でもブロックでもない番地 (Windows で測っていない) なら `End`
 /// - 後: [`resize_task_block`] の答え @test(sake::guests guidtext::the_default_host_matches_windows) @test(sake::guests shmalloc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 新しいブロックを取った後で写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
 fn malloc_realloc(ctx: &mut Ctx<'_, '_, Ole32>, (this, block, size): (ComObject, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IMalloc::Realloc";
@@ -383,10 +318,7 @@ fn malloc_realloc(ctx: &mut Ctx<'_, '_, Ole32>, (this, block, size): (ComObject,
 /// # 契約
 /// - 拒む: IMalloc でない、NULL でもブロックでもない番地 (Windows で測っていない) なら `End`
 /// - 後: NULL なら何もしない。他はブロックを解放する。最後のエラーは変えない @test(sake::guests shmalloc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、ブロックでなければヒープは変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va)) -> Result<Reply, End>)]
 fn malloc_free(ctx: &mut Ctx<'_, '_, Ole32>, (this, block): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IMalloc::Free";
@@ -397,10 +329,7 @@ fn malloc_free(ctx: &mut Ctx<'_, '_, Ole32>, (this, block): (ComObject, Va)) -> 
 /// # 契約
 /// - 拒む: IMalloc でない、NULL でもブロックでもない番地 (Windows で測っていない) なら `End`
 /// - 後: NULL は 0xFFFFFFFF、ブロックは頼まれた大きさ。最後のエラーは変えない @test(sake::guests shmalloc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、ヒープは変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va)) -> Result<Reply, End>)]
 fn malloc_get_size(ctx: &mut Ctx<'_, '_, Ole32>, (this, block): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IMalloc::GetSize";
@@ -415,10 +344,7 @@ fn malloc_get_size(ctx: &mut Ctx<'_, '_, Ole32>, (this, block): (ComObject, Va))
 /// # 契約
 /// - 拒む: IMalloc でなければ `End`
 /// - 後: NULL は -1、プロセスのヒープのブロックは 1、他は 0。最後のエラーは変えない @test(sake::guests shmalloc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、ヒープは変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va)) -> Result<Reply, End>)]
 fn malloc_did_alloc(ctx: &mut Ctx<'_, '_, Ole32>, (this, block): (ComObject, Va)) -> Result<Reply, End> {
     check_malloc(ctx.dll(), "IMalloc::DidAlloc", this.0)?;
@@ -429,10 +355,6 @@ fn malloc_did_alloc(ctx: &mut Ctx<'_, '_, Ole32>, (this, block): (ComObject, Va)
 /// # 契約
 /// - 拒む: IMalloc でなければ `End`
 /// - 後: 何もしない (戻り値の無い関数)。最後のエラーは変えない @test(sake::guests shmalloc::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject,)) -> Result<Reply, End>)]
 fn malloc_heap_minimize(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
     check_malloc(ctx.dll(), "IMalloc::HeapMinimize", this.0)?;

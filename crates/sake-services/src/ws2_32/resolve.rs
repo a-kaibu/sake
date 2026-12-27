@@ -79,10 +79,6 @@ fn listed(ctx: &mut Ctx<'_, '_, Ws2_32>, entries: &[Entry]) -> Result<u32, End> 
 /// - 拒む: 確かめていない問いか、読み書きできない番地は `Unsupported`
 /// - 後: 始めていなければ WSANOTINITIALISED (出力先は変えない)。断る問いは出力先へ NULL を書いて番号を返し、答えのある問いは
 ///   ヒープに並べた答えの先頭を出力先へ書いて 0 を返す。どちらも最後のエラーは返り値 @test(sake::guests winaddr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn getaddrinfo(ctx: &mut Ctx<'_, '_, Ws2_32>, (node, service, hints, found): (Va, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "getaddrinfo";
@@ -111,10 +107,6 @@ fn getaddrinfo(ctx: &mut Ctx<'_, '_, Ws2_32>, (node, service, hints, found): (Va
 /// # 契約
 /// - 拒む: `getaddrinfo` の答えでない番地は `Unsupported`
 /// - 後: 並んだ答えのブロックを全て返す。最後のエラーは変えない @test(sake::guests winaddr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 返す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (Va,)) -> Result<Reply, End>)]
 fn freeaddrinfo(ctx: &mut Ctx<'_, '_, Ws2_32>, (found,): (Va,)) -> Result<Reply, End> {
     const API: &str = "freeaddrinfo";

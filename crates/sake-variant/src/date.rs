@@ -37,8 +37,6 @@ const DAY: f64 = 86_400.0;
 /// # 契約
 /// - 拒む: 100 年から 9999 年の暦に無い日なら `None` @kani(oleaut_date_days)
 /// - 後: 1899 年 12 月 30 日からの日の数で、[`calendar`] の逆 @test(sake-variant date::tests::every_day_goes_and_comes_back)
-///
-/// 篩型で絞らない: 値はどの値でも (暦の範囲を確かめる)
 fn day(year: u64, month: u64, day: u64) -> Option<i64> {
     if !YEARS.contains(&year) || !(1..=12).contains(&month) {
         return None;
@@ -61,8 +59,6 @@ fn day(year: u64, month: u64, day: u64) -> Option<i64> {
 /// # 契約
 /// - 拒む: 100 年から 9999 年の外なら `None`
 /// - 後: [`day`] の逆 @test(sake-variant date::tests::every_day_goes_and_comes_back)
-///
-/// 篩型で絞らない: 日の数はどの値でも (範囲を確かめる)
 fn calendar(days: i64) -> Option<(u64, u64, u64)> {
     if days < FIRST_DAY {
         return None;
@@ -77,8 +73,6 @@ fn calendar(days: i64) -> Option<(u64, u64, u64)> {
 /// # 契約
 /// - 拒む: [`text::items`] と [`shape::moment`] の拒むもの
 /// - 後: 読んで組み立てた日と時刻 @test(sake::guests varday::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 年は暦の計算が範囲を確かめる
 pub fn read(units: &[u16], locale: Locale, today: u32) -> Result<f64, Refused> {
     let moment = shape::moment(&text::items(units, locale)?, locale, today)?;
     let days = i32::try_from(moment.days).map_err(|_| Refused::Mismatch)?;
@@ -89,8 +83,6 @@ pub fn read(units: &[u16], locale: Locale, today: u32) -> Result<f64, Refused> {
 ///
 /// # 契約
 /// - 後: 秒を 1 日の秒の数で一度割り、日が負なら引き、他は足す @test(sake::guests varday::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも (浮動小数点の計算だけ)
 fn serial(days: i32, seconds: u32) -> f64 {
     let part = f64::from(seconds) / DAY;
     if days < 0 { f64::from(days) - part } else { f64::from(days) + part }
@@ -101,8 +93,6 @@ fn serial(days: i32, seconds: u32) -> f64 {
 /// # 契約
 /// - 拒む: 暦の外の数は E_INVALIDARG。NaN は測った答えが壊れているので `Case`
 /// - 後: 一番近い秒 (真ん中は繰り上げ) へ丸める。0 の日は時刻だけ、0 時は日だけを書く @test(sake::guests vardate::the_default_host_matches_windows) @test(sake::guests varjapan::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 pub fn show(value: f64, locale: Locale) -> Result<String, Refused> {
     if value.is_nan() {
         return Err(Refused::Unmeasured(Unmeasured::DateNotNumber));
@@ -128,8 +118,6 @@ pub fn show(value: f64, locale: Locale) -> Result<String, Refused> {
 /// # 契約
 /// - 前: `value` の大きさは 2 の 31 乗より小さい @caller
 /// - 後: 秒は 1 日の秒の数より小さい。丸めて 1 日になれば次の日の 0 時 @test(sake::guests vardate::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 fn split(value: f64) -> (i64, u64) {
     let days = whole(value);
     let days_real = f64::from(i32::clamped(days));
@@ -143,8 +131,6 @@ fn split(value: f64) -> (i64, u64) {
 ///
 /// # 契約
 /// - 後: 64 ビットに入らなければ 64 ビットの不定値 @test(sake::guests vardate::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 fn whole(value: f64) -> i64 {
     use sake_cpu::ieee::{IntWidth, Mode, Size, to_int};
     to_int(Size::Double, value.to_bits(), Mode::NEAREST, true, IntWidth::Qword).0.cast_signed()
@@ -154,8 +140,6 @@ fn whole(value: f64) -> i64 {
 ///
 /// # 契約
 /// - 後: 英語は 12 時間で AM か PM を付け、日本語は 24 時間 @test(sake::guests vardate::the_default_host_matches_windows) @test(sake::guests varjapan::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 秒は割るだけ
 fn time(seconds: u64, locale: Locale) -> String {
     let (hour, minute, second) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
     match locale {

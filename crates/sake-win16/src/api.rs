@@ -23,8 +23,6 @@ pub struct Listed {
 /// # 契約
 /// - 拒む: 三つの欄が無いか、序数が数でなければ `None`
 /// - 後: 行の欄 @test(the_table_is_sorted_and_whole)
-///
-/// 篩型で絞らない: 行はどの長さでも (欄が無ければ None で返す)
 fn row(line: &'static str) -> Option<Listed> {
     let (module, rest) = line.split_once('\t')?;
     let (ordinal, name) = rest.split_once('\t')?;
@@ -39,8 +37,6 @@ fn row(line: &'static str) -> Option<Listed> {
 /// # 契約
 /// - 拒む: 表に無ければ `None`
 /// - 後: 番号が同じただ一つの行 @test(numbers_and_names_find_each_other)
-///
-/// 篩型で絞らない: 序数はどの値でも (無ければ None で返す)
 #[must_use]
 pub fn numbered(module: &[u8], ordinal: u16) -> Option<Listed> {
     for line in TABLE.lines() {
@@ -59,8 +55,6 @@ pub fn numbered(module: &[u8], ordinal: u16) -> Option<Listed> {
 /// # 契約
 /// - 拒む: 表に無ければ `None`
 /// - 後: 名前が同じただ一つの行 @test(numbers_and_names_find_each_other)
-///
-/// 篩型で絞らない: 名前はどの長さでも (無ければ None で返す)
 #[must_use]
 pub fn named(module: &[u8], name: &[u8]) -> Option<Listed> {
     for line in TABLE.lines() {
@@ -78,8 +72,6 @@ pub fn named(module: &[u8], name: &[u8]) -> Option<Listed> {
 ///
 /// # 契約
 /// - 後: 表に `module` の行があれば真 @test(numbers_and_names_find_each_other)
-///
-/// 篩型で絞らない: 名前はどの長さでも (無ければ偽)
 #[must_use]
 pub fn is_module(module: &[u8]) -> bool {
     TABLE.lines().filter_map(row).any(|listed| listed.module.as_bytes().eq_ignore_ascii_case(module))

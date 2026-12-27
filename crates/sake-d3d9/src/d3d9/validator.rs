@@ -117,8 +117,6 @@ impl Report {
     ///
     /// # 契約
     /// - 後: 命令の誤りは命令の場所、語とシェーダー全体の誤りは NULL の名前と `line`。旗は場所と、限りを超えたか @test(sake::guests d3d9rule::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 場所はどの値でも (渡すだけ)
     fn new(place: (u32, u32), line: u32, fault: Fault) -> Report {
         let (place, flags) = match fault.place {
             Place::Instruction => (place, INSTRUCTION),
@@ -137,8 +135,6 @@ impl Validator {
     ///
     /// # 契約
     /// - 後: 報告ごとに (名前、行、旗、番号、文、値) を渡す呼び返しの後で `value`、無いか報告の関数が NULL なら `value` @test(sake::guests d3d9rule::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (渡すだけ)
     fn answer(&self, reports: Vec<Report>, value: u32) -> Reply {
         if self.report == 0 {
             return Reply::Return(value);
@@ -156,10 +152,6 @@ impl Validator {
     /// # 契約
     /// - 拒む: シェーダーの途中なら `None`
     /// - 後: シェーダーの間なら始めて S_OK。検査をやめた後と使えない後は E_FAIL @test(sake::guests d3d9perf::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 整数を受け取らない (段階を見るだけ)
     #[flux_rs::spec(fn(&mut Self) -> Option<Answer>)]
     fn begin(&mut self) -> Option<Answer> {
         let (next, report, value) = match &self.phase {
@@ -180,10 +172,7 @@ impl Validator {
     /// # 契約
     /// - 拒む: シェーダーの終わった後か、規則も誤りも測っていない語なら `None`
     /// - 後: 命令を検査して S_OK。無い版か、検査をやめる誤りか、Begin の前なら E_FAIL @test(sake::guests d3d9rule::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 命令を途中まで覚える (呼び出し元は止まる)
-    ///
-    /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
     #[flux_rs::spec(fn(&mut Self, (u32, u32), &[u32]) -> Option<Answer>)]
     fn instruction(&mut self, place: (u32, u32), words: &[u32]) -> Option<Answer> {
         match &mut self.phase {
@@ -235,10 +224,6 @@ impl Validator {
     /// # 契約
     /// - 拒む: 始めていないか、版の語の前か、測っていない終わり方なら `None`
     /// - 後: 誤りの無いシェーダーなら S_OK、他は E_FAIL。終わりの語が無ければその報告だけで検査をやめ、行は前の報告によらず -1 @test(sake::guests d3d9perf::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 整数を受け取らない (段階を見るだけ)
     #[flux_rs::spec(fn(&mut Self) -> Option<Answer>)]
     fn end(&mut self) -> Option<Answer> {
         match &self.phase {
@@ -267,7 +252,6 @@ impl Validator {
 /// # 契約
 /// - 拒む: 尽きた資源なら `End`
 /// - 後: 参照 1 の新しい IDirect3DShaderValidator9 @test(sake::guests d3d9perf::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — COM の区画を足す途中で資源が尽きて止まる
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, ()) -> Result<Reply, End>)]
 fn create_validator(ctx: &mut Ctx<'_, '_, D3d9>, (): ()) -> Result<Reply, End> {
@@ -288,10 +272,7 @@ fn step<F: FnOnce(&mut Validator) -> Option<Answer>>(ctx: &mut Ctx<'_, '_, D3d9>
 /// # 契約
 /// - 拒む: IDirect3DShaderValidator9 でないか、シェーダーの途中なら `End`
 /// - 後: 報告の関数と値を覚えて [`Validator::begin`] の答え @test(sake::guests d3d9perf::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 報告の関数を覚えた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Param, Flags)) -> Result<Reply, End>)]
 pub(super) fn begin(ctx: &mut Ctx<'_, '_, D3d9>, (this, report, context, _flags): (ComObject, Va, Param, Flags)) -> Result<Reply, End> {
     step(ctx, "IDirect3DShaderValidator9::Begin", this.0, |validator| {
@@ -305,10 +286,7 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, D3d9>, (this, report, context, _flags)
 /// # 契約
 /// - 拒む: IDirect3DShaderValidator9 でない、読めない語、規則も誤りも測っていない命令なら `End`
 /// - 後: [`Validator::instruction`] の答え @test(sake::guests d3d9perf::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 命令を覚えた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Number, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn instruction(ctx: &mut Ctx<'_, '_, D3d9>, (this, file, line, from, count): (ComObject, Va, Number, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DShaderValidator9::Instruction";
@@ -323,10 +301,7 @@ pub(super) fn instruction(ctx: &mut Ctx<'_, '_, D3d9>, (this, file, line, from, 
 /// # 契約
 /// - 拒む: IDirect3DShaderValidator9 でないか、測っていない終わり方なら `End`
 /// - 後: [`Validator::end`] の答え @test(sake::guests d3d9perf::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`step`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn end(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     step(ctx, "IDirect3DShaderValidator9::End", this.0, Validator::end)

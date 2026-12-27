@@ -33,8 +33,6 @@ include!(concat!(env!("OUT_DIR"), "/sortkey932_table.rs"));
 /// # 契約
 /// - 拒む: 932 の文字でない値は `None` @kani(kernel_sort_ordinal_932)
 /// - 後: 1 バイトの 0x80・0xA0-0xDF・0xFD-0xFF は 0 から 67、2 バイトはその後に先頭と後のバイトの順
-///
-/// 篩型で絞らない: 文字の値は u16 の全ての値をとる (932 の文字でない値は None)
 #[must_use]
 pub fn ordinal(code: u16) -> Option<u16> {
     let [lead, trail] = code.to_be_bytes();
@@ -96,8 +94,6 @@ pub struct Primaries {
 /// - 前: `rules` は 932 の設定 @caller
 /// - 拒む: 0x00、範囲の外の後のバイトを含むか、SORT_STRINGSORT で主の重みの無い ASCII でない文字 (並ぶ所を測っていない) を含めば `None`
 /// - 後: ASCII は [`weight`] の主の重み、他は guest/sortkey932.txt の表の主の重みを並べ (列の終わりの先頭のバイトは [`LONE_LEAD`](super::LONE_LEAD))、`CONTEXT_932` の文字で切る。一つだけのバイトは guest/lonebyte.ja-golden のキーの主の重み @test(the_measured_pairs_order_like_windows) @test(sake::guests lonebyte_matches_japanese_windows)
-///
-/// 篩型で絞らない: バイトは文字の値で、u8 の全ての値をとる
 #[must_use]
 pub fn primaries(text: &[u8], rules: Rules) -> Option<Primaries> {
     // 一つだけのバイトは、前の文字で変わる文字も主の重みの無い文字も、測ったキーがある。
@@ -153,8 +149,6 @@ pub struct Cut<'a> {
 /// - 拒む: 失敗しない (決まらない組は `None`)
 /// - 後: 分かる共通の範囲で違うバイトがあればその順。切れていない方が短く、他方の分かる先頭がそれより長ければ短い方が先
 ///   (区切り 01 は主の重みのバイトより小さい)。他 (同じ列か、切れた所までで決まらない) は `None` @kani(kernel_sort_primary_order)
-///
-/// 篩型で絞らない: バイトの列はどの長さでも
 #[must_use]
 pub fn order(Cut { known: first, cut: first_cut }: Cut<'_>, Cut { known: second, cut: second_cut }: Cut<'_>) -> Option<Ordering> {
     if let Some((a, b)) = first.iter().zip(second).find(|(a, b)| a != b) {

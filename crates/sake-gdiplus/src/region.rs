@@ -49,10 +49,6 @@ pub(crate) enum Region {
 /// # 契約
 /// - 拒む: [`objects::give_object`] の拒むもの、kome の失敗なら `End`
 /// - 後: 起きていなければ GdiplusNotInitialized、長方形か出力先が NULL なら InvalidParameter、他は値を確かめずに持つ領域のポインタを書いて Ok。読み書きできなければ access violation @test(sake::guests gdippen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ポインタを書く途中で止まる
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (Va, Va), fn(u32) -> Real) -> Result<Reply, End>)]
 fn give_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (rect, out): (Va, Va), real: fn(u32) -> Real) -> Result<Reply, End> {
     if let Some(status) = objects::refused_pointers(ctx, &[out, rect]) {
@@ -69,10 +65,6 @@ fn give_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (rect, out): (Va
 /// # 契約
 /// - 拒む: [`objects::give_object`] の拒むもの
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter、他は限りの無い領域のポインタを書いて Ok @test(sake::guests gdippen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va,)) -> Result<Reply, End>)]
 fn create_region(ctx: &mut Ctx<'_, '_, Gdiplus>, (out,): (Va,)) -> Result<Reply, End> {
     match objects::refused_output(ctx, out) {
@@ -86,10 +78,6 @@ fn create_region(ctx: &mut Ctx<'_, '_, Gdiplus>, (out,): (Va,)) -> Result<Reply,
 /// # 契約
 /// - 拒む: [`give_rect`] の拒むもの
 /// - 後: [`give_rect`] の答え @test(sake::guests gdippen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va)) -> Result<Reply, End>)]
 fn create_region_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, out): (Va, Va)) -> Result<Reply, End> {
     give_rect(ctx, "GdipCreateRegionRect", (rect, out), Real::from_bits)
@@ -100,10 +88,6 @@ fn create_region_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, out): (Va, Va)) -> 
 /// # 契約
 /// - 拒む: [`give_rect`] の拒むもの
 /// - 後: [`give_rect`] の答えで、整数は最も近い REAL に直す @test(sake::guests gdippen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va)) -> Result<Reply, End>)]
 fn create_region_rect_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, out): (Va, Va)) -> Result<Reply, End> {
     give_rect(ctx, "GdipCreateRegionRectI", (rect, out), whole)
@@ -114,10 +98,6 @@ fn create_region_rect_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (rect, out): (Va, Va)) -
 /// # 契約
 /// - 拒む: [`objects::discard_object`] の拒むもの
 /// - 後: 領域が NULL なら InvalidParameter、他は消して Ok @test(sake::guests gdippen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpRegion,)) -> Result<Reply, End>)]
 fn delete_region(ctx: &mut Ctx<'_, '_, Gdiplus>, (region,): (GpRegion,)) -> Result<Reply, End> {
     objects::discard_object::<Region>(ctx, "GdipDeleteRegion", region.0)
@@ -128,10 +108,6 @@ fn delete_region(ctx: &mut Ctx<'_, '_, Gdiplus>, (region,): (GpRegion,)) -> Resu
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: 領域か描く先か出力先が NULL なら InvalidParameter @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 fn seen_region(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, (region, graphics): (u32, u32), out: Va) -> Result<Result<(Region, Page), Status>, End> {
     let region = match objects::held_for_output::<Region>(ctx, api, region, out)? {
         Ok(region) => region,
@@ -152,10 +128,6 @@ fn seen_region(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, (region, graphics)
 /// # 契約
 /// - 拒む: [`seen_region`] の拒むもの、kome の失敗なら `End`
 /// - 後: どれかが NULL なら InvalidParameter、他は、作ったときの長方形 (限りの無い領域なら [`LIMITS`]) を書いて Ok。描く先の単位にはよらない @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, u32, Va), fn(Real) -> u32) -> Result<Reply, End>)]
 fn tell_bounds(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (region, graphics, out): (u32, u32, Va), word: fn(Real) -> u32) -> Result<Reply, End> {
     let rect = match seen_region(ctx, api, (region, graphics), out)? {
@@ -172,10 +144,6 @@ fn tell_bounds(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (region, graph
 /// # 契約
 /// - 拒む: [`seen_region`] の拒むもの
 /// - 後: どれかが NULL なら InvalidParameter、他は、描く先の単位で塗ると一つも画素が無いかを書いて Ok。限りの無い領域は空でない @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpRegion, GpGraphics, Va)) -> Result<Reply, End>)]
 fn is_empty_region(ctx: &mut Ctx<'_, '_, Gdiplus>, (region, graphics, out): (GpRegion, GpGraphics, Va)) -> Result<Reply, End> {
     let (region, page) = match seen_region(ctx, "GdipIsEmptyRegion", (region.0, graphics.0), out)? {
@@ -195,10 +163,6 @@ fn is_empty_region(ctx: &mut Ctx<'_, '_, Gdiplus>, (region, graphics, out): (GpR
 /// # 契約
 /// - 拒む: [`tell_bounds`] の拒むもの
 /// - 後: [`tell_bounds`] の答えで、REAL の値 @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpRegion, GpGraphics, Va)) -> Result<Reply, End>)]
 fn get_region_bounds(ctx: &mut Ctx<'_, '_, Gdiplus>, (region, graphics, out): (GpRegion, GpGraphics, Va)) -> Result<Reply, End> {
     tell_bounds(ctx, "GdipGetRegionBounds", (region.0, graphics.0, out), Real::bits)
@@ -209,10 +173,6 @@ fn get_region_bounds(ctx: &mut Ctx<'_, '_, Gdiplus>, (region, graphics, out): (G
 /// # 契約
 /// - 拒む: [`tell_bounds`] の拒むもの
 /// - 後: [`tell_bounds`] の答えで、値をそれぞれ [`Real::to_int`] で丸めた整数 @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpRegion, GpGraphics, Va)) -> Result<Reply, End>)]
 fn get_region_bounds_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (region, graphics, out): (GpRegion, GpGraphics, Va)) -> Result<Reply, End> {
     tell_bounds(ctx, "GdipGetRegionBoundsI", (region.0, graphics.0, out), Real::to_int)

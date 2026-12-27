@@ -43,8 +43,6 @@ use sake::win::state;
 /// # 契約
 /// - 拒む: 初期化していない変換器は WRONGSTATE、ほかの初期化していない物は NOTINITIALIZED。絵の源でない物は `NotWicObject` で止まる
 /// - 後: 源をたどって求めた値 @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 pub(super) fn facts(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Facts, Halt> {
     // 上の物が読む源をたどって、ゲストの作った物に着くこともある。
     if ctx.dll().objects.kind_ref(this).is_none() {
@@ -87,8 +85,6 @@ pub(super) fn facts(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
 ///
 /// # 契約
 /// - 後: ゲームの流れのデコーダーの絵で、入れ物が PNG・BMP・JPEG ならその入れ物、他は `None` @test(sake::guests wicstconv::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表に無ければ偽)
 pub(super) fn streamed(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> Option<Container> {
     let objects = &ctx.dll().objects;
     let Some(Object::Decoder(decoding)) = objects.kind_ref(this) else { return None };
@@ -101,8 +97,6 @@ pub(super) fn streamed(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> Option<Co
 ///
 /// # 契約
 /// - 後: ゲストの作った源の上の切り抜き・向きの変換・大きさの変換・変換器・ビットマップなら真 @test(sake::guests wicstack::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表に無ければ偽)
 pub(super) fn reads_guest(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
     let objects = &ctx.dll().objects;
     let mut at = this;
@@ -130,8 +124,6 @@ pub(super) fn reads_guest(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
 ///
 /// # 契約
 /// - 後: ビットマップなら、写していないものも真 (読みの途中で写しても答えは変わらない) @test(sake::guests wicstackb::the_default_host_matches_windows) @test(sake::guests wicstackm::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表に無ければ偽)
 pub(super) fn locks(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
     matches!(ctx.dll().objects.kind_ref(this), Some(Object::Bitmap(_) | Object::GuestBitmap(_)))
 }
@@ -141,8 +133,6 @@ pub(super) fn locks(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
 /// # 契約
 /// - 拒む: WIC の物でないポインタは `ForeignSource` で止まる。ほかは [`facts`] と同じ
 /// - 後: 源の [`facts`] @test(sake::guests wicconvert::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 pub(super) fn outside(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Facts, Halt> {
     if ctx.dll().objects.kind_ref(this).is_none() || super::foreign::view::source_of(ctx, this).is_some() {
         return Err(unsupported(api, WindowscodecsCase::ForeignSource).into());
@@ -155,10 +145,7 @@ pub(super) fn outside(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this:
 /// # 契約
 /// - 拒む: まだ形式の決まらない大きさの変換は `ComponentNotFound` (部品の表を引く)。ほかは [`outside`] と同じ
 /// - 後: 源の [`facts`] @test(sake::guests wicscaler::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 部品の表を引いたことを覚える
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<Facts, Halt>)]
 pub(super) fn looked_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Facts, Halt> {
     if matches!(ctx.dll().objects.kind_ref(this), Some(Object::Scaler(State::New))) {
@@ -173,10 +160,6 @@ pub(super) fn looked_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str,
 /// # 契約
 /// - 拒む: パレットを持たなければ PALETTEUNAVAILABLE。初期化していない物は [`facts`] と同じ
 /// - 後: 源をたどって求めたパレット。遅れて写すビットマップは先に写す @test(sake::guests wicpalette::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 遅れて写す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<Palette, Halt>)]
 pub(super) fn palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Palette, Halt> {
     let next = match object(ctx, api, this)? {
@@ -220,8 +203,6 @@ pub(super) struct Rows {
 /// # 契約
 /// - 拒む: 番目に収まらなければ VALUEOVERFLOW
 /// - 後: 詰めた一行のバイト数 @test(sake::guests wicbitmap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 幅はどの値でも (拒む)
 pub(super) fn row_len(format: Format, width: u32) -> Result<usize, Refusal> {
     usize::try_from(format.row_bytes(width)).map_err(|_| Refusal::ValueOverflow)
 }
@@ -232,10 +213,6 @@ pub(super) fn row_len(format: Format, width: u32) -> Result<usize, Refusal> {
 /// - 前: `rect` は源の大きさに収まる空でない矩形 @caller
 /// - 拒む: 書く据え付けの間のビットマップは ALREADYLOCKED
 /// - 後: 源をたどって読んだ、詰めた行の画素。大きさの変換は源を一行ずつ読み、前の写しの行を使い回す @test(sake::guests wicweave::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 遅れて写す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Rect) -> Result<Rows, Halt>)]
 pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, rect: Rect) -> Result<Rows, Halt> {
     match object(ctx, api, this)? {
@@ -322,8 +299,6 @@ impl Buffer {
     /// # 契約
     /// - 拒む: 行の幅が足りなければ `InvalidArgument`、大きさが足りなければ `InsufficientBuffer`
     /// - 後: 全ての行が入る @kani(wic_buffers_hold_the_rows) @test(sake::guests wicedge::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (拒む)
     pub(super) fn holds(self, format: Format, extent: Size) -> Result<(), Refusal> {
         let row = format.row_bytes(extent.width);
         wide_enough(row, self.stride)?;
@@ -336,8 +311,6 @@ impl Buffer {
 /// # 契約
 /// - 拒む: 源の種類ごとに、負の値・空・はみ出しを VALUEOVERFLOW か E_INVALIDARG で断る
 /// - 後: 源の大きさに収まる空でない矩形 @test(sake::guests wicedge::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (拒む)
 fn placed(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words: Words) -> Result<Rect, Halt> {
     match object(ctx, api, this)? {
         Object::Bitmap(bitmap) => match bitmap.pixels {
@@ -377,8 +350,6 @@ fn placed(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words:
 /// # 契約
 /// - 拒む: 物の種類ごとの順の、最初の拒み
 /// - 後: 絵に収まる矩形。読む行が無ければ `None` @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (拒む)
 pub(super) fn asked(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words: Words, buffer: Buffer) -> Result<Option<Rect>, Halt> {
     let format = facts(ctx, api, this)?.format;
     let Buffer { stride, size } = buffer;
@@ -433,10 +404,6 @@ pub(super) fn asked(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
 /// # 契約
 /// - 拒む: 読めないか書けなければ access violation の答え
 /// - 後: 行を書いた @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicguestconv::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Va, &[u8], (Format, u32), bool) -> Result<(), Halt>)]
 pub(super) fn pasted(ctx: &mut Ctx<'_, '_, Windowscodecs>, at: Va, line: &[u8], (format, width): (Format, u32), whole: bool) -> Result<(), Halt> {
     let kept = !sake_image::last_mask(format, width);
@@ -458,10 +425,6 @@ pub(super) fn pasted(ctx: &mut Ctx<'_, '_, Windowscodecs>, at: Va, line: &[u8], 
 /// # 契約
 /// - 拒む: [`copy_pixels`] の拒むもの
 /// - 後: 置き場に画素を書いた @test(sake::guests wicedge::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, Va, Buffer, Va) -> Result<(), Halt>)]
 fn copied(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, buffer: Buffer, out: Va) -> Result<(), Halt> {
     const API: &str = "IWICBitmapSource::CopyPixels";
@@ -482,10 +445,6 @@ fn copied(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, buffer: Buf
 /// # 契約
 /// - 拒む: 書けなければ access violation の答え
 /// - 後: 行ごとに置き場に画素を書いた @test(sake::guests wicedge::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行を書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 pub(super) fn laid(ctx: &mut Ctx<'_, '_, Windowscodecs>, rows: &Rows, (format, width): (Format, u32), (out, stride): (Va, u32)) -> Result<(), Halt> {
     let row = row_len(format, width)?;
     let placed = Grid { at: out.get(), stride };
@@ -500,10 +459,7 @@ pub(super) fn laid(ctx: &mut Ctx<'_, '_, Windowscodecs>, rows: &Rows, (format, w
 /// # 契約
 /// - 拒む: 読めなければ access violation の答え
 /// - 後: 矩形の四つの語 @test(sake::guests wicbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Va, Size) -> Result<[i32; 4], Halt>)]
 pub(super) fn words_at(ctx: &mut Ctx<'_, '_, Windowscodecs>, rect: Va, whole: Size) -> Result<Words, Halt> {
     let [x, y, width, height] = if rect.get() == 0 { [0, 0, whole.width, whole.height] } else { read::<[u32; 4]>(ctx, rect)? };
@@ -515,10 +471,6 @@ pub(super) fn words_at(ctx: &mut Ctx<'_, '_, Windowscodecs>, rect: Va, whole: Si
 /// # 契約
 /// - 拒む: 実行を止める訳はその `End`
 /// - 後: [`foreign::answered`] の答え。他の物なら `None` @test(sake::guests wicguest::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, foreign::Call) -> Result<Option<Reply>, End>)]
 fn guest(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: foreign::Call) -> Result<Option<Reply>, End> {
     match foreign::answered(ctx, this, call) {
@@ -533,10 +485,6 @@ fn guest(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: foreign::Call) -
 /// # 契約
 /// - 拒む: 絵の源でない物なら `End`。書けなければ access violation
 /// - 後: 出力先の NULL は E_INVALIDARG (JPEG の絵だけは何も書かずに S_OK)、初期化していない物は [`facts`] の答え。他は幅と高さを書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapSource::GetSize";
@@ -558,10 +506,6 @@ pub(super) fn get_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, heigh
 /// # 契約
 /// - 拒む: 絵の源でない物なら `End`。書けなければ access violation
 /// - 後: 出力先の NULL は E_INVALIDARG、初期化していない物は [`facts`] の答え (大きさの変換だけは GUID_WICPixelFormatDontCare か、補間を断ったときの形式で S_OK)。他は形式の GUID を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows) @test(sake::guests wicscaler::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapSource::GetPixelFormat";
@@ -580,10 +524,6 @@ pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out)
 /// # 契約
 /// - 拒む: 絵の源でない物なら `End`。書けなければ access violation
 /// - 後: 出力先の NULL は E_INVALIDARG、初期化していない物は [`facts`] の答え。他は横と縦の解像度 (double) を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, across, down): (ComObject, Va, Va)) -> Result<Reply, End> {
     if let Some(reply) = guest(ctx, this.0, foreign::Call::Resolution(across, down))? {
@@ -600,8 +540,6 @@ pub(super) fn get_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, across
 ///
 /// # 契約
 /// - 後: 小さい桁の語から並べた 8 バイト @test(sake::guests wicbitmap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (写すだけ)
 const fn double(low: u32, high: u32) -> [u8; 8] {
     let ([a, b, c, d], [e, f, g, h]) = (low.to_le_bytes(), high.to_le_bytes());
     [a, b, c, d, e, f, g, h]
@@ -612,10 +550,6 @@ const fn double(low: u32, high: u32) -> [u8; 8] {
 /// # 契約
 /// - 拒む: 絵の源でない物と、パレットでないポインタなら `End`
 /// - 後: パレットの NULL は E_INVALIDARG、源がパレットを持たなければ PALETTEUNAVAILABLE、初期化していない物は [`palette`] の答え。他はパレットの中身を源のパレットにして S_OK @test(sake::guests wicpalette::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 遅れて写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn copy_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapSource::CopyPalette";
@@ -634,10 +568,6 @@ pub(super) fn copy_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (C
 /// # 契約
 /// - 拒む: 絵の源でない物なら `End`。矩形を読めないか置き場に書けなければ access violation
 /// - 後: 引数の拒みは [`asked`] の順。他は矩形の画素を `stride` おきに書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicscaler::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, DataLength, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn copy_pixels(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, rect, stride, size, out): (ComObject, Va, DataLength, DataLength, Va)) -> Result<Reply, End> {
     if let Some(reply) = guest(ctx, this.0, foreign::Call::Pixels(rect, stride.0, size.0, out.get()))? {

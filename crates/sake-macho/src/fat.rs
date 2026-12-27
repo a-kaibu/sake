@@ -58,7 +58,6 @@ fn row(file: &[u8], number: u64) -> Option<Row> {
 /// # 契約
 /// - 拒む: 表が最初の頁に収まらない、行の範囲が表に重なるかファイルの外、同じ CPU の行が二つある、または行どうしが重なれば `BadTable`。動かせる CPU の行が無ければ `OtherProcessor`
 /// - 後: 動かせる行のうち点の最も高いもの。同じ点なら先のもの @test(every_file_starts_as_on_macos)
-/// - 失敗: 何も変えない
 pub(crate) fn choose(file: &[u8]) -> Result<Slice, Refusal> {
     let size = length(file).ok_or(Refusal::NotExecutable)?;
     if word(file, 0).map(u32::swap_bytes) != Some(0xCAFE_BABE) {

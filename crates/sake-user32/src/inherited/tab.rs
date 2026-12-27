@@ -25,6 +25,7 @@ use sake_gdi32::look::{Op, Smoothing};
 use sake_user32_core::tab::Draw;
 use super::super::needs;
 use super::super::retrieve::WM_PAINT;
+use super::super::control::WM_GETDLGCODE;
 use super::super::caption::GWL_STYLE;
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
 use super::super::child::WM_PARENTNOTIFY;
@@ -33,8 +34,10 @@ use super::super::derived::WM_QUERYUISTATE;
 use super::super::defproc::{NF_QUERY, NFR_ANSI, WM_NOTIFYFORMAT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a, WM_SHOWWINDOW};
 use super::super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::super::rects::{read_rect_at, write_rect_at};
-use super::super::seq::{self, Check, Done, Param, Send, Step};
+use super::super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::super::derived::restyle;
+use super::super::derived::paint::{self as derived_paint, Stage};
+use super::super::defproc::WM_ERASEBKGND;
 use super::{Inherited, Holder, application, holder, text_at};
 
 const API: &str = "TabProc";
@@ -195,6 +198,10 @@ fn count(tab: &Tab) -> Result<u32, End> {
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     let holder = holder(ctx.dll(), API, hwnd.0)?;
+    // 見えるタブの見出しやフォントを替えると描き直しが要る (Windows で測っていない)。
+    if holder.visible && matches!(message.0, TCM_SETCURSEL | TCM_INSERTITEMA | TCM_SETITEMA | TCM_HIGHLIGHTITEM | WM_SETFONT | WM_STYLECHANGED) {
+        return Err(unsupported(API, User32Case::VisibleControlRepaint));
+    }
     match message.0 {
         WM_STYLECHANGED if matches!(ctx.dll().inherited.get(&holder.hwnd), Some(Inherited::Tab(tab)) if tab.themed) => Ok(Reply::Return(0)),
         WM_STYLECHANGED => match ctx.read_or_raise::<[u32; 2]>(Va::new(lparam.0))? {
@@ -212,6 +219,8 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
         }
         WM_CREATE => create(ctx, holder),
         WM_SIZE => Ok(Reply::Return(0)),
+        // DLGC_WANTARROWS と DLGC_WANTCHARS (guest/sheetshow.golden の tab code)。
+        WM_GETDLGCODE => Ok(Reply::Return(0x0081)),
         WM_SETFONT => {
             state_of(ctx.dll_mut(), holder)?.font = wparam.0;
             Ok(Reply::Return(0))
@@ -228,6 +237,8 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
             Ok(Reply::Return(answer))
         }
         TCM_GETITEMRECT => item_rect(ctx, holder, wparam.0, lparam.0),
+        WM_ERASEBKGND if holder.visible => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
+        WM_PAINT if wparam.0 == 0 && holder.visible => repaint(ctx, holder),
         WM_PAINT if wparam.0 != 0 => paint(ctx, holder, wparam.0),
         TCM_INSERTITEMA => insert(ctx, holder, wparam.0, lparam.0),
         TCM_SETITEMA | TCM_GETITEMA => {
@@ -263,7 +274,7 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 状態を覚えた後で列を始める途中で止まる
 fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
-    let Holder { hwnd, parent, style } = holder;
+    let Holder { hwnd, parent, style, visible: _ } = holder;
     if !sake_user32_core::tab::measured(style) {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }
@@ -399,6 +410,40 @@ fn paint(ctx: &mut Ctx<'_, '_, User>, holder: Holder, dc: u32) -> Result<Reply, 
     needs::restore_font(ctx, Hgdi(dc), before);
     drawn?;
     Ok(Reply::Return(0))
+}
+
+/// 見えるタブの WM_PAINT: 消去を求められていれば自分へ WM_ERASEBKGND を送り、ウィンドウの DC に [`paint`] と同じに描いて、
+/// 更新の領域を空にする。
+///
+/// # 契約
+/// - 拒む: [`crate::derived::paint::begin`] の拒むもの、DC を作れないか、[`paint`] の拒むものなら `End`
+/// - 後: 上の順の列を始めて 0 @test(sake::guests sheetshow::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — DC を作った後で止まる
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Holder) -> Result<Reply, End>)]
+fn repaint(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
+    let (whole, mut steps) = derived_paint::begin(ctx, holder.hwnd)?;
+    let dc = needs::window_dc(ctx, holder.hwnd, Some(whole))?;
+    steps.extend([Step::Derived { hwnd: holder.hwnd, dc, stage: Stage::Tabs }, Step::Effect(Effect::Validate(holder.hwnd))]);
+    let thread = ctx.thread();
+    seq::run(ctx, thread, steps, Done::Value(0))
+}
+
+/// [`repaint`] の列の、消去の後で描く段。
+///
+/// # 契約
+/// - 拒む: [`holder`] と [`paint`] の拒むものなら `End`
+/// - 後: ウィンドウの DC に描く @test(sake::guests sheetshow::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 描く途中で止まる
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+pub(crate) fn repainted(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<(), End> {
+    let holder = holder(ctx.dll(), API, hwnd.0)?;
+    paint(ctx, holder, dc.0)?;
+    Ok(())
 }
 
 /// `index` 番目の見出し。

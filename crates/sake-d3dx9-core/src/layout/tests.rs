@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_mem::guest::{Extent, Va, overlaps};
 
-use super::laid_apart;
+use super::{Arrays, laid_apart};
 use crate::samples::config;
 
 /// 入力は二語、答えは四語。
@@ -23,7 +23,7 @@ proptest! {
     ) {
         // 同じ幅の構造体の別の場所に在る並びは幅が同じときだけ受け付けるので、多くは同じ幅にする。
         let in_step = other.unwrap_or(out_step);
-        let accepted = laid_apart::<2, 4>((Va::new(out), out_step, Va::new(input), in_step), count);
+        let accepted = laid_apart::<2, 4>(Arrays { out: Va::new(out), out_step, input: Va::new(input), in_step }, count);
         let outputs_clash = (0..count).any(|a| (0..a).any(|b| overlaps(Extent { at: element(out, out_step, a), len: OUT }, Extent { at: element(out, out_step, b), len: OUT })));
         let input_clashes = (0..count).any(|a| (0..count).any(|b| overlaps(Extent { at: element(out, out_step, a), len: OUT }, Extent { at: element(input, in_step, b), len: IN })));
         if accepted {

@@ -56,8 +56,6 @@ pub struct Request {
 ///
 /// # 契約
 /// - 後: 回る回数の上の 8 ビットか旗のビット 29-31 が立つか、NO_DEBUG_INFO と FORCE_DEBUG_INFO の組なら `Invalid`。他で STATIC_INIT なら `Static`、FORCE_DEBUG_INFO なら `ForcedDebugInfo`。他は DYNAMIC_SPIN か回る回数 0 なら既定の印と回数、そうでなければ回る回数に、NO_DEBUG_INFO と RESOURCE_TYPE の旗のビットを足した `Fields`。旗の下の 24 ビットは使わない (guest/critsecex.golden) @test(sake::guests critsecex::the_default_host_matches_windows) @kani(critical_section_ex_rules)
-///
-/// 篩型で絞らない: 回る回数と旗はゲストの値で、u32 の全ての値をとる
 #[must_use]
 pub const fn ex_request(Request { spin, flags }: Request) -> ExInit {
     let both_debug = NO_DEBUG_INFO_FLAG | FORCE_DEBUG_INFO;
@@ -81,8 +79,6 @@ pub const fn ex_request(Request { spin, flags }: Request) -> ExInit {
 ///
 /// # 契約
 /// - 後: 印があり回る回数が 100 より多ければ一つ減らした SpinCount、他は `spin` のまま @kani(section_wait_and_wake) @test(sake::guests secmany::the_default_host_matches_windows) @test(sake::guests spinzero::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの SpinCount の値でも呼べる (ゲストの欄を読んだ値)
 #[must_use]
 pub const fn contended_spin(spin: u32) -> u32 {
     if spin & DYNAMIC_SPIN != 0 && spin & SPIN_MASK > SPIN_FLOOR { spin.saturating_sub(1) } else { spin }
@@ -132,8 +128,6 @@ pub struct SpinSet {
 ///
 /// # 契約
 /// - 後: 欄は (`old` の上の 8 ビット) | (`value` の下の 24 ビット)、返す前の回数は `old` の下の 24 ビット (guest/numaspin.golden の spin) @test(sake::guests numaspin::the_default_host_matches_windows) @kani(critical_section_set_spin)
-///
-/// 篩型で絞らない: 欄も値も u32 の全ての値
 #[must_use]
 pub const fn set_spin(SpinChange { old, value }: SpinChange) -> SpinSet {
     SpinSet { field: (old & !SPIN_MASK) | (value & SPIN_MASK), returned: old & SPIN_MASK }
@@ -174,8 +168,6 @@ impl Pool {
     ///
     /// # 契約
     /// - 後: 全ての記録の終わりより短くない最も小さいページの倍数 @test(a_record_and_its_slot_name_each_other)
-    ///
-    /// 篩型で絞らない: 長さは幅ごとの定数
     #[must_use]
     pub const fn bytes(self) -> u32 {
         RECORDS.saturating_mul(self.record_len).saturating_add(self.links).div_ceil(0x1000).saturating_mul(0x1000)
@@ -186,8 +178,6 @@ impl Pool {
     /// # 契約
     /// - 拒む: 番号が記録の数以上か、アドレスが 32 ビットに収まらなければ `None`
     /// - 後: 列の頭の後ろの `slot` 番目 @test(a_record_and_its_slot_name_each_other)
-    ///
-    /// 篩型で絞らない: 置き場のアドレスはゲストが決める (32 ビットの空間全体)
     #[must_use]
     pub const fn record_at(self, Slot { pool, slot }: Slot) -> Option<u32> {
         if slot >= RECORDS {
@@ -204,8 +194,6 @@ impl Pool {
     /// # 契約
     /// - 拒む: 最初の記録より前なら `None`
     /// - 後: [`Pool::record_at`] の逆 @test(a_record_and_its_slot_name_each_other)
-    ///
-    /// 篩型で絞らない: アドレスはどの値でも (前なら断る)
     #[must_use]
     pub const fn slot_of(self, Placed { pool, address }: Placed) -> Option<u32> {
         match address.checked_sub(pool) {

@@ -34,10 +34,6 @@ const LONGEST: usize = 512;
 /// # 契約
 /// - 拒む: ヒープが尽きれば `api` の `Unsupported`。`out` に触れなければ access violation の返事
 /// - 後: TRUE を返して最後のエラーを 0 にする @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, &[u8], Va) -> Result<Reply, End>)]
 fn hand_over(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, bytes: &[u8], out: Va) -> Result<Reply, End> {
     let size = len32(bytes.len()).ok_or(unsupported(api, Advapi32Case::HeapExhausted))?;
@@ -54,10 +50,6 @@ fn hand_over(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, bytes: &[u8], o
 /// # 契約
 /// - 拒む: kome の失敗は `End`
 /// - 後: 文字。SID か `out` が NULL なら ERROR_INVALID_PARAMETER、読めないか正しくないか版が 1 でない SID なら ERROR_INVALID_SID の FALSE の返事 @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va, Va) -> Result<Result<String, Reply>, End>)]
 fn sid_text(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va, out: Va) -> Result<Result<String, Reply>, End> {
     if sid.get() == 0 || out.get() == 0 {
@@ -75,10 +67,6 @@ fn sid_text(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va, out: Va) -> Result<Result<
 /// # 契約
 /// - 拒む: [`hand_over`] と同じ
 /// - 後: [`parse`] の SID のブロックを渡す ([`hand_over`])。`Refused` は触れずに、`Cleared` は NULL を書いて、ERROR_INVALID_SID で FALSE @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, &Wide, Va) -> Result<Reply, End>)]
 fn sid_from(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, text: &Wide, out: Va) -> Result<Reply, End> {
     match parse(text.units()) {
@@ -96,10 +84,6 @@ fn sid_from(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, text: &Wide, out
 /// # 契約
 /// - 拒む: [`sid_text`]・[`hand_over`] と同じ
 /// - 後: SID の文字と終わりの 0 を新しいブロックに置いて渡す @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va)) -> Result<Reply, End>)]
 fn convert_sid_to_string_sid_a(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, out): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "ConvertSidToStringSidA";
@@ -112,10 +96,6 @@ fn convert_sid_to_string_sid_a(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, out): (Va,
 /// # 契約
 /// - 拒む: 512 文字を超える文字と、[`sid_from`] の断るものは `Unsupported`。読めなければ access violation の返事
 /// - 後: NULL の引数は ERROR_INVALID_PARAMETER で FALSE。他は [`sid_from`] @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va)) -> Result<Reply, End>)]
 fn convert_string_sid_to_sid_a(ctx: &mut Ctx<'_, '_, Advapi32>, (text, out): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "ConvertStringSidToSidA";
@@ -134,10 +114,6 @@ fn convert_string_sid_to_sid_a(ctx: &mut Ctx<'_, '_, Advapi32>, (text, out): (Va
 /// # 契約
 /// - 拒む: [`sid_text`]・[`hand_over`] と同じ
 /// - 後: SID の文字と終わりの 0 を新しいブロックに置いて渡す @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va)) -> Result<Reply, End>)]
 fn convert_sid_to_string_sid_w(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, out): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "ConvertSidToStringSidW";
@@ -150,10 +126,6 @@ fn convert_sid_to_string_sid_w(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, out): (Va,
 /// # 契約
 /// - 拒む: 512 文字を超える文字と、[`sid_from`] の断るものは `Unsupported`。読めなければ access violation の返事
 /// - 後: NULL の引数は ERROR_INVALID_PARAMETER で FALSE。他は [`sid_from`] @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va)) -> Result<Reply, End>)]
 fn convert_string_sid_to_sid_w(ctx: &mut Ctx<'_, '_, Advapi32>, (text, out): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "ConvertStringSidToSidW";

@@ -33,8 +33,6 @@ const E_OUTOFMEMORY: u32 = 0x8007_000E;
 /// # 契約
 /// - 拒む: SHACF_FILESYS_ONLY の他の旗、Edit でないウィンドウ、COM を初期化したスレッドは `Err` の使い方 (この順に確かめる)
 /// - 後: 測った形なら E_OUTOFMEMORY @kani(autocomplete_refusals) @test(sake::guests comboedit::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (比べるだけ)
 pub(super) const fn unattached(flags: u32, edit: bool, com: bool) -> Result<u32, ShlwapiCase> {
     if flags != SHACF_FILESYS_ONLY {
         return Err(ShlwapiCase::UnmeasuredAutoCompleteFlags);
@@ -54,10 +52,6 @@ mod proofs;
 /// # 契約
 /// - 拒む: COM を初期化したスレッド、SHACF_FILESYS_ONLY の他の旗、このスレッドの Edit のコントロールでないウィンドウは `Unsupported`
 /// - 後: 何も付けずに E_OUTOFMEMORY を返し、最後のエラーを ERROR_TOO_MANY_POSTS にする @test(sake::guests comboedit::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Hwnd, Flags)) -> Result<Reply, End>)]
 fn sh_auto_complete(ctx: &mut Ctx<'_, '_, Shlwapi>, (hwnd, flags): (Hwnd, Flags)) -> Result<Reply, End> {
     const API: &str = "SHAutoComplete";

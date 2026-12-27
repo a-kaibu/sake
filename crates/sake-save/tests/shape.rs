@@ -3,7 +3,7 @@
 use sake_ordered::BTreeMap;
 
 use proptest::prelude::*;
-use sake_save::shape::{Field, Ledger, Number, Shape, Shapes};
+use sake_save::shape::{Field, Ledger, Number, Shape, Shapes, State};
 use sake_save::{LoadError, Nested, Save, read, write};
 
 /// 入口が `T` 一つの台帳。
@@ -144,6 +144,19 @@ fn broken_ledgers_are_refused() {
     assert_eq!(lost.cannot_read(&lost).len(), 1);
 }
 
+/// やめた名前は、中身を問わずに読み飛ばす。やめた名前をまた使うことと、黙って消すことは断る。
+#[test]
+fn a_retired_name_is_skipped_and_never_reused() {
+    let ledger = |text: &str| text.parse::<Ledger>().unwrap();
+    let kept = ledger("save = [`a` u32, `b` text,];");
+    let retired = ledger("save = [`a` u32, `b` retired,];");
+    assert!(retired.cannot_read(&kept).is_empty());
+    assert!(retired.cannot_read(&retired).is_empty());
+    assert_eq!(kept.cannot_read(&retired).len(), 1);
+    assert_eq!(ledger("save = [`a` u32,];").cannot_read(&retired).len(), 1);
+    assert_eq!(ledger("save = [`a` u32, `b` retired, `c` u8,];").cannot_read(&kept), Vec::<String>::new());
+}
+
 fn number() -> impl Strategy<Value = Number> {
     prop_oneof![Just(8u32), Just(16), Just(32), Just(64)].prop_flat_map(|bits| prop_oneof![Just(Number::Unsigned(bits)), Just(Number::Signed(bits)), Just(Number::Float(bits)), Just(Number::Size), Just(Number::Bool)])
 }
@@ -165,7 +178,7 @@ fn shape() -> impl Strategy<Value = Shape> {
             inner.clone().prop_map(|item| Shape::Nested(Box::new(item))),
             prop::collection::btree_map(any::<u64>(), field(inner.clone()), 0..4).prop_map(|rows| Shape::Fields(rows.into_iter().collect())),
             prop::collection::btree_map(any::<u64>(), inner.clone(), 0..4).prop_map(|rows| Shape::Kinds(rows.into_iter().collect())),
-            prop::collection::btree_map("[a-z0-9_-]{1,8}", inner, 0..4).prop_map(|rows| Shape::Named(rows.into_iter().collect())),
+            prop::collection::btree_map("[a-z0-9_-]{1,8}", prop_oneof![inner.prop_map(State::Kept), Just(State::Retired)], 0..4).prop_map(|rows| Shape::Named(rows.into_iter().collect())),
         ]
     })
 }

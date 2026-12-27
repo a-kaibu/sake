@@ -143,11 +143,7 @@ impl Line {
     /// MIXERLINEA に書く部分 (位置とバイト)。名前の 0 の後ろは書かない。
     ///
     /// # 契約
-    /// - 拒む: なし
     /// - 後: 数の欄 (0)、短い名前と 0 (40)、名前と 0 (56)、Target の 4 語 (120)、szPname と 0 (136) @test(sake::guests mixer::the_default_host_matches_windows)
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     fn parts(&self) -> Vec<(u32, Vec<u8>)> {
         vec![(0, bytes(&self.words)), (40, named(self.short)), (56, named(self.name)), (120, bytes(&self.target)), (136, named(self.pname))]
     }
@@ -157,11 +153,7 @@ impl Control {
     /// MIXERCONTROLA に書く部分 (位置とバイト)。名前の 0 の後ろは書かない。
     ///
     /// # 契約
-    /// - 拒む: なし
     /// - 後: 数の欄 (0)、短い名前と 0 (20)、名前と 0 (36)、Bounds と Metrics (100) @test(sake::guests mixer::the_default_host_matches_windows)
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     fn parts(&self) -> Vec<(u32, Vec<u8>)> {
         let mut tail = bytes(&self.bounds);
         tail.extend(bytes(&self.metrics));
@@ -172,11 +164,7 @@ impl Control {
 /// 語の並びの小さい端のバイト。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 各語の 4 バイトを順に並べたもの @test(sake::guests mixer::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn bytes(words: &[u32]) -> Vec<u8> {
     sake::guest::le_bytes(words)
 }
@@ -184,11 +172,7 @@ fn bytes(words: &[u32]) -> Vec<u8> {
 /// 名前と終わりの 0。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 名前のバイトと 0 @test(sake::guests mixer::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn named(text: &[u8]) -> Vec<u8> {
     let mut out = text.to_vec();
     out.push(0);
@@ -198,11 +182,7 @@ fn named(text: &[u8]) -> Vec<u8> {
 /// MIXERCAPSA の 48 バイト (szPname の 0 の後ろは 0)。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: wMid と wPid、vDriverVersion、32 バイトの szPname、fdwSupport、cDestinations @test(sake::guests mixer::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn caps_bytes() -> Vec<u8> {
     let caps = &MIXER_CAPS;
     let mut out = bytes(&[caps.ids, caps.version]);
@@ -216,9 +196,7 @@ fn caps_bytes() -> Vec<u8> {
 /// 源の線か (fdwLine に MIXERLINE_LINEF_SOURCE)。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 源の線なら `true`、行き先の線なら `false` @test(sake::guests mixer::the_default_host_matches_windows)
-/// - 変える: なし
 const fn is_source(line: &Line) -> bool {
     line.words[LINE_FLAGS_AT] & LINE_SOURCE != 0
 }
@@ -226,11 +204,7 @@ const fn is_source(line: &Line) -> bool {
 /// 番号のコントロール。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 表のどれかの線の、dwControlID が `id` のコントロール。無ければ `None` @test(sake::guests mixer::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn control(id: u32) -> Option<&'static Control> {
     MIXER_LINES.iter().flat_map(|line| line.controls).find(|control| control.words[CONTROL_ID_AT] == id)
 }
@@ -266,8 +240,6 @@ impl Mixers {
 ///
 /// # 契約
 /// - 後: 音量のコントロールはどの線でもプロセスの音の大きさの左右の大きい方、他は表の値 @test(sake::guests mixer::the_default_host_matches_windows) @test(sake::guests waveinfo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: コントロールは表のどれでも (表を引くか写すだけ)
 fn value(winmm: &Winmm, control: &Control) -> u32 {
     if control.words[CONTROL_TYPE_AT] == CONTROL_VOLUME { u32::from(winmm.loudness.volume().loudest()) } else { control.value }
 }
@@ -277,7 +249,6 @@ fn value(winmm: &Winmm, control: &Control) -> u32 {
 /// # 契約
 /// - 拒む: 音の装置の無い機械 (Windows 実機で測っていない) は `Unsupported`
 /// - 後: 仮想の音の装置がある @test(sake::guests mixer::the_default_host_matches_windows)
-/// - 変える: なし
 fn speakers(core: &Core, api: &'static str) -> Result<(), End> {
     match core.speakers {
         Speakers::Virtual => Ok(()),
@@ -290,9 +261,6 @@ fn speakers(core: &Core, api: &'static str) -> Result<(), End> {
 /// # 契約
 /// - 拒む: 開いていないハンドルか装置の番号 (Windows 実機で測っていない) は `Unsupported`
 /// - 後: 開いている HMIXER @test(sake::guests mixer::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn opened(winmm: &Winmm, api: &'static str, mixer: u32) -> Result<(), End> {
     if winmm.mixers.open.contains_key(&mixer) {
         return Ok(());
@@ -315,8 +283,6 @@ fn write_parts(process: ProcessId, env: &mut Env<'_>, addr: u32, parts: &[(u32, 
 /// # 契約
 /// - 拒む: 音の装置の無い機械は `Unsupported`
 /// - 後: 1 (仮想の装置のミキサー一つ)。プロセスで初めての呼び出しだけが最後のエラーを 0 にする @test(sake::guests mixer::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn mixer_get_num_devs(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End> {
     speakers(ctx.core(), "mixerGetNumDevs")?;
     if !ctx.dll().mixers.counted {
@@ -331,8 +297,6 @@ fn mixer_get_num_devs(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End
 /// # 契約
 /// - 拒む: 渡す値があるか、ウィンドウの他の相手か、知らせないのに相手があれば `None`
 /// - 後: 旗 0 は 0、CALLBACK_WINDOW は `callback` @kani(mixer_open_window)
-///
-/// 篩型で絞らない: ゲストの値はどの値でも (分けるだけ)
 const fn notified(callback: u32, instance: u32, flags: u32) -> Option<u32> {
     match (flags, instance) {
         (0, 0) if callback == 0 => Some(0),
@@ -345,8 +309,6 @@ const fn notified(callback: u32, instance: u32, flags: u32) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 大きさ 24・声部 1・項目 0・値 4 バイトなら真 @kani(mixer_details_form)
-///
-/// 篩型で絞らない: ゲストの値はどの値でも (比べるだけ)
 const fn single_value([size, channels, multiple, value_size]: [u32; 4]) -> bool {
     size == DETAILS_LEN && channels == 1 && multiple == 0 && value_size == VALUE_LEN
 }
@@ -356,8 +318,6 @@ const fn single_value([size, channels, multiple, value_size]: [u32; 4]) -> bool 
 /// # 契約
 /// - 拒む: 大きさが 24 と 148 でなければ `UnmeasuredControlsSize`、他の旗は `ControlsOneById`
 /// - 後: MIXER_GETLINECONTROLSF_ONEBYTYPE なら真、MIXER_GETLINECONTROLSF_ALL なら偽 @kani(mixer_controls_form)
-///
-/// 篩型で絞らない: ゲストの値はどの値でも (分けるだけ)
 const fn selection([size, control_size]: [u32; 2], flags: u32) -> Result<bool, WinmmCase> {
     if size != LIST_LEN || control_size != CONTROL_LEN {
         return Err(WinmmCase::UnmeasuredControlsSize);
@@ -372,10 +332,7 @@ const fn selection([size, control_size]: [u32; 2], flags: u32) -> Result<bool, W
 /// # 契約
 /// - 拒む: 音の装置の無い機械、CALLBACK_WINDOW でない通知や MIXER_OBJECTF の指定、NULL か書けない出力先は `Unsupported`
 /// - 後: 装置の番号が 0 でなければ MMSYSERR_BADDEVICEID (最後のエラーは変えない)。0 なら新しい HMIXER を書いて MMSYSERR_NOERROR。プロセスで初めての成功だけが最後のエラーを 0 にする @test(sake::guests mixer::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — HMIXER の値を使い切れば `End`
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, DeviceNumber, Param, Param, Flags)) -> Result<Reply, End>)]
 fn mixer_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, id, callback, instance, flags): (Va, DeviceNumber, Param, Param, Flags)) -> Result<Reply, End> {
     const API: &str = "mixerOpen";
@@ -405,12 +362,7 @@ fn mixer_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, id, callback, instance, flags)
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 開いている HMIXER なら閉じて MMSYSERR_NOERROR、他は MMSYSERR_INVALHANDLE。最後のエラーは変えない @test(sake::guests mixer::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (Mixer,)) -> Result<Reply, End>)]
 fn mixer_close(ctx: &mut Ctx<'_, '_, Winmm>, (mixer,): (Mixer,)) -> Result<Reply, End> {
     if ctx.dll_mut().mixers.open.remove(&mixer.0).is_some() {
@@ -422,10 +374,6 @@ fn mixer_close(ctx: &mut Ctx<'_, '_, Winmm>, (mixer,): (Mixer,)) -> Result<Reply
 /// # 契約
 /// - 拒む: 音の装置の無い機械、0 でも開いている HMIXER でもない番号、48 と 4 以外の大きさ、書けない入れ物は `Unsupported`
 /// - 後: MIXERCAPSA の初めの「大きさ」バイトを書いて MMSYSERR_NOERROR。最後のエラーは変えない @test(sake::guests mixer::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (DeviceNumber, Va, DataLength)) -> Result<Reply, End>)]
 fn mixer_get_dev_caps_a(ctx: &mut Ctx<'_, '_, Winmm>, (id, caps, size): (DeviceNumber, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "mixerGetDevCapsA";
@@ -448,10 +396,6 @@ fn mixer_get_dev_caps_a(ctx: &mut Ctx<'_, '_, Winmm>, (id, caps, size): (DeviceN
 /// # 契約
 /// - 拒む: 開いていない HMIXER、読めないか大きさが 168 でない MIXERLINEA、無い行き先の源、測っていない引き方、書けない入れ物は `Unsupported`
 /// - 後: 引き方 (行き先・源・線の番号) で表の線を探し、あればその MIXERLINEA を書いて MMSYSERR_NOERROR (行き先の線なら最後のエラーを ERROR_INVALID_PARAMETER にする)、無ければ MIXERR_INVALLINE (最後のエラーは変えない) @test(sake::guests mixer::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (Mixer, Va, Flags)) -> Result<Reply, End>)]
 fn mixer_get_line_info_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags): (Mixer, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "mixerGetLineInfoA";
@@ -485,10 +429,6 @@ fn mixer_get_line_info_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags): (Mi
 /// # 契約
 /// - 拒む: 開いていない HMIXER、番号 (MIXER_GETLINECONTROLSF_ONEBYID) の引き方、読めないか大きさの違う MIXERLINECONTROLSA、無い線、線に無い種類、引いたコントロールの数と違う数、148 でない MIXERCONTROLA の大きさ、書けない入れ物は `Unsupported`
 /// - 後: 線の全てのコントロールか、線の初めの、求めた種類のコントロールの MIXERCONTROLA を並べて書いて MMSYSERR_NOERROR。最後のエラーは変えない @test(sake::guests mixer::the_default_host_matches_windows) @test(sake::guests dxsound::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (Mixer, Va, Flags)) -> Result<Reply, End>)]
 fn mixer_get_line_controls_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags): (Mixer, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "mixerGetLineControlsA";
@@ -536,10 +476,6 @@ fn details(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, (Mixer(mixer), addr,
 /// # 契約
 /// - 拒む: `details` が拒む形と、書けない値の入れ物は `Unsupported`
 /// - 後: コントロールがあればその今の値を書いて MMSYSERR_NOERROR、無ければ MIXERR_INVALCONTROL。最後のエラーは変えない @test(sake::guests mixer::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (Mixer, Va, Flags)) -> Result<Reply, End>)]
 fn mixer_get_control_details_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (Mixer, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "mixerGetControlDetailsA";
@@ -555,10 +491,6 @@ fn mixer_get_control_details_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (Mixer, Va, F
 /// # 契約
 /// - 拒む: `details` が拒む形、無いか音量でないコントロール、読めない値、ウィンドウへ知らせるミキサーが開いているときの変更は `Unsupported`
 /// - 後: 値が Bounds の範囲ならプロセスの音の大きさを左右ともその値にして MMSYSERR_NOERROR (最後のエラーは変えない)。範囲の外なら変えずに MMSYSERR_NOERROR と最後のエラー ERROR_TOO_MANY_POSTS @test(sake::guests mixer::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (Mixer, Va, Flags)) -> Result<Reply, End>)]
 fn mixer_set_control_details(ctx: &mut Ctx<'_, '_, Winmm>, args: (Mixer, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "mixerSetControlDetails";

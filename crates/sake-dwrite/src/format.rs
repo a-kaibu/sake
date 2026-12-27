@@ -59,8 +59,6 @@ impl Choices {
     ///
     /// # 契約
     /// - 後: 最後に据えた値 @kani(dwrite_choice_steps) @test(sake::guests dwformat::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値の範囲は [`stored`] が据えるときに確かめる
     pub(super) const fn get(&self, choice: Choice) -> u32 {
         match choice {
             Choice::Text => self.text,
@@ -80,9 +78,6 @@ impl Choices {
     /// # 契約
     /// - 拒む: 受けない値 ([`stored`] が `None`) なら偽で何も変えない
     /// - 後: その性質だけが [`stored`] の値になって真 @kani(dwrite_choice_steps) @test(sake::guests dwformat::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ゲストの値はどの値でも (範囲を確かめる)
     #[flux_rs::spec(fn(&mut Self, Choice, u32) -> bool)]
     pub(super) const fn set(&mut self, choice: Choice, given: u32) -> bool {
         let Some(value) = stored(choice, given) else { return false };
@@ -107,8 +102,6 @@ impl Choices {
 /// # 契約
 /// - 拒む: 番号が列挙の最後 (揃え 3、段落 2、折り返し 4、読む向きと行の向き 3、縦書きと光学 1) を超えれば `None`
 /// - 後: 番号はそのまま、最後の行の折り返しは 0 か 1、軸はどの値でもそのまま @kani(dwrite_choice_steps) @test(sake::guests dwformat::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの値はどの値でも (範囲を確かめる)
 const fn stored(choice: Choice, given: u32) -> Option<u32> {
     let last = match choice {
         Choice::Text | Choice::Reading | Choice::Flow => 3,
@@ -146,8 +139,6 @@ impl Spacing {
     ///
     /// # 契約
     /// - 後: 決め方・高さ・基線・前に置く割合・フォントの間隔の順 @kani(dwrite_format_words) @test(sake::guests dwformat::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語の範囲は [`Spacing::accepted`] が確かめる
     pub(super) const fn of([method, height, baseline, leading, gap]: [u32; 5]) -> Spacing {
         Spacing { method, height, baseline, leading, gap }
     }
@@ -156,8 +147,6 @@ impl Spacing {
     ///
     /// # 契約
     /// - 後: [`Spacing::of`] に渡した語 @kani(dwrite_format_words) @test(sake::guests dwformat::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (並べるだけ)
     pub(super) const fn words(self) -> [u32; 5] {
         [self.method, self.height, self.baseline, self.leading, self.gap]
     }
@@ -166,8 +155,6 @@ impl Spacing {
     ///
     /// # 契約
     /// - 後: 語を単精度の小数として読んだ値 @test(sake::guests dwspacing::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (読み替えるだけ)
     pub(super) const fn pitch(self) -> Pitch {
         Pitch { method: self.method, height: f32::from_bits(self.height), baseline: f32::from_bits(self.baseline), leading: f32::from_bits(self.leading) }
     }
@@ -200,8 +187,6 @@ impl Trimming {
     ///
     /// # 契約
     /// - 後: 単位・始まりの文字・数の順 @kani(dwrite_format_words) @test(sake::guests dwformat::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語の範囲は [`Trimming::accepted`] が確かめる
     pub(super) const fn of([granularity, delimiter, count]: [u32; 3]) -> Trimming {
         Trimming { granularity, delimiter, count }
     }
@@ -210,8 +195,6 @@ impl Trimming {
     ///
     /// # 契約
     /// - 後: [`Trimming::of`] に渡した語 @kani(dwrite_format_words) @test(sake::guests dwformat::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (並べるだけ)
     pub(super) const fn words(self) -> [u32; 3] {
         [self.granularity, self.delimiter, self.count]
     }
@@ -305,8 +288,6 @@ impl Format {
     /// # 契約
     /// - 前: `design` は [`Design::accepted`] @caller
     /// - 後: タブの幅は大きさの 4 倍、他の性質は既定の値 @test(sake::guests dwformat::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 性質はどの値でも (持つだけ)
     pub(super) const fn new(collection: u32, family: Vec<u16>, locale: Vec<u16>, design: Design) -> Format {
         Format {
             collection,
@@ -325,8 +306,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: 大きさとタブの幅は今の語を ST(0) で、他は作ったときの番号を EAX で返す @kani(dwrite_format_answers) @test(sake::guests dwformat::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値の範囲は [`Design::accepted`] が作るときに確かめる
     pub(super) const fn shown(&self, shown: Shown) -> Reply {
         match shown {
             Shown::Weight => Reply::Return(self.design.weight),
@@ -355,8 +334,6 @@ pub(super) enum Copy {
 ///
 /// # 契約
 /// - 後: 書く単位は終わりの 0 を含めて `size` を超えず、入るならちょうど `length` + 1 @kani(dwrite_name_copy) @test(sake::guests dwformat::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長さはどの値でも (場合を分けるだけ)
 pub(super) const fn copy(length: u32, size: u32) -> Copy {
     match size {
         0 => Copy::Nothing,

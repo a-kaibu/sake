@@ -133,8 +133,6 @@ impl Bitmap {
     ///
     /// # 契約
     /// - 後: 源を持つビットマップならその一つ @test(sake::guests wicwrap::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 物はどれでも (写すだけ)
     pub(super) fn holds(&self) -> Vec<u32> {
         match self.pixels {
             // ゲストの作った源への参照は、Release がゲストを呼んで返す。
@@ -147,8 +145,6 @@ impl Bitmap {
     ///
     /// # 契約
     /// - 後: 他の在りかは `None` @test(sake::guests wicview::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 物はどれでも (写すだけ)
     pub(super) const fn guest(&self) -> Option<u32> {
         match self.pixels {
             Pixels::Guest(source) => Some(source),
@@ -161,8 +157,6 @@ impl Bitmap {
     /// # 契約
     /// - 拒む: 書く据え付けの間は `AlreadyLocked`
     /// - 後: 読むだけの据え付けの間もできる @test(sake::guests wicbitmap::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 物はどれでも (拒む)
     pub(super) const fn readable(&self) -> Result<(), Refusal> {
         match self.locks {
             Locks::Free | Locks::Shared(_) => Ok(()),
@@ -216,8 +210,6 @@ impl Lock {
     ///
     /// # 契約
     /// - 後: 参照を一つ持つポインタ @test(sake::guests wicbitmap::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 物はどれでも (写すだけ)
     pub(super) const fn bitmap(&self) -> u32 {
         self.bitmap
     }
@@ -228,10 +220,6 @@ impl Lock {
 /// # 契約
 /// - 拒む: ビットマップでなければ `NotWicObject` で止まる
 /// - 後: ビットマップを貸す @test(sake::guests wicbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<&mut Bitmap, End>)]
 fn bitmap_mut<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c mut Bitmap, End> {
     if let Object::Bitmap(bitmap) = object_mut(ctx, api, this)? { Ok(bitmap) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
@@ -242,8 +230,6 @@ fn bitmap_mut<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, api: &'static str, th
 /// # 契約
 /// - 拒む: ビットマップでなければ `NotWicObject` で止まる
 /// - 後: ビットマップを貸す @test(sake::guests wicbitmap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 fn bitmap_at<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c Bitmap, End> {
     if let Object::Bitmap(bitmap) = object(ctx, api, this)? { Ok(bitmap) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
 }
@@ -252,8 +238,6 @@ fn bitmap_at<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
 ///
 /// # 契約
 /// - 後: 同じ番地と行の幅 @test(sake::guests wicbitmap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも
 const fn grid(held: Held) -> Grid {
     Grid { at: held.at, stride: held.stride }
 }
@@ -264,10 +248,6 @@ const fn grid(held: Held) -> Grid {
 /// - 前: `rect` はビットマップに収まる空でない矩形 @caller
 /// - 拒む: 書く据え付けの間は `AlreadyLocked`、遅れて写せなければその答え
 /// - 後: 詰めた行の画素 @test(sake::guests wicbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 遅れて写す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Rect) -> Result<Rows, Halt>)]
 pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, rect: Rect) -> Result<Rows, Halt> {
     let bitmap = bitmap_at(ctx, api, this)?;
@@ -296,10 +276,6 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
 /// # 契約
 /// - 拒む: 源を読めなければその答えで、源を持ったまま残る。源を毎回読むビットマップは持ち主が先に分けるので `Internal`
 /// - 後: 画素は自分のブロックにある @test(sake::guests wicwrap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<Held, Halt>)]
 fn loaded(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Held, Halt> {
     load(ctx, api, this)?;
@@ -314,10 +290,6 @@ fn loaded(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) ->
 /// # 契約
 /// - 拒む: 源を読めなければその答えで、源を持ったまま残る
 /// - 後: 遅れて写すものは残らない @test(sake::guests wicwrap::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<(), Halt>)]
 pub(super) fn load(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<(), Halt> {
     let bitmap = bitmap_at(ctx, api, this)?;
@@ -335,10 +307,6 @@ pub(super) fn load(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
 /// - 前: `rect` は源の大きさに収まる空でない矩形 @caller
 /// - 拒む: 源を読めなければその答え。索引の形式の源にパレットが無ければ `PaletteUnavailable`、画素を置けなければ `OutOfMemory`
 /// - 後: 行の幅は 4 の倍数で、解像度は源のもの。パレットは索引の形式だけ写す @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicpalette::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Rect) -> Result<Bitmap, Halt>)]
 pub(super) fn copied(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, under: u32, rect: Rect) -> Result<Bitmap, Halt> {
     let facts = source::facts(ctx, api, under)?;
@@ -360,10 +328,6 @@ pub(super) fn copied(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, un
 /// # 契約
 /// - 拒む: 索引の形式の源にパレットが無ければ `PaletteUnavailable`
 /// - 後: 索引の形式ならそのパレット、ほかの形式は `None` @test(sake::guests wicpalette::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 遅れて写す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<Option<Palette>, Halt>)]
 pub(super) fn carried(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, under: u32) -> Result<Option<Palette>, Halt> {
     if matches!(source::facts(ctx, api, under)?.format, Format::Index(_)) { source::palette(ctx, api, under).map(Some) } else { Ok(None) }
@@ -374,10 +338,6 @@ pub(super) fn carried(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, u
 /// # 契約
 /// - 拒む: 全体が 2^32 バイト以上なら `ValueOverflow`、ブロックを取れなければ `OutOfMemory`
 /// - 後: 行の幅が 4 の倍数の 0 のブロック @test(sake::guests wicbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を足す途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Format, Size) -> Result<Held, Halt>)]
 pub(super) fn placed(ctx: &mut Ctx<'_, '_, Windowscodecs>, format: Format, size: Size) -> Result<Held, Halt> {
     let stride = aligned(format.row_bytes(size.width))?;
@@ -389,10 +349,6 @@ pub(super) fn placed(ctx: &mut Ctx<'_, '_, Windowscodecs>, format: Format, size:
 /// # 契約
 /// - 拒む: 2^32 バイト以上なら `ValueOverflow`、ブロックを取れなければ `OutOfMemory`
 /// - 後: 0 のブロック @test(sake::guests wicbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を足す途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, u64) -> Result<Held, Halt>)]
 pub(super) fn held(ctx: &mut Ctx<'_, '_, Windowscodecs>, stride: u32, bytes: u64) -> Result<Held, Halt> {
     let bytes = u32::try_from(bytes).map_err(|_| Refusal::ValueOverflow)?;
@@ -405,10 +361,7 @@ pub(super) fn held(ctx: &mut Ctx<'_, '_, Windowscodecs>, stride: u32, bytes: u64
 /// # 契約
 /// - 拒む: 持っていたブロックが使っているブロックでなければ `Internal`
 /// - 後: 自分のブロックはヒープに戻る @test(sake::guests wicbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ヒープは使っていない番地に何もしない。止まるので続きは無い
-///
-/// 篩型で絞らない: 物はどれでも
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &Bitmap) -> Result<(), End>)]
 pub(super) fn discard(ctx: &mut Ctx<'_, '_, Windowscodecs>, bitmap: &Bitmap) -> Result<(), End> {
     match bitmap.pixels {
@@ -423,10 +376,7 @@ pub(super) fn discard(ctx: &mut Ctx<'_, '_, Windowscodecs>, bitmap: &Bitmap) -> 
 /// # 契約
 /// - 拒む: 使っているブロックの先頭でなければ `Internal`
 /// - 後: ブロックはヒープに戻る @test(sake::guests wicbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ヒープは使っていない番地に何もしない。止まるので続きは無い
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32) -> Result<(), End>)]
 fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, at: u32) -> Result<(), End> {
     ctx.heap_return(at, "ビットマップのブロック")
@@ -437,10 +387,6 @@ fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, at: u32) -> Result<(), End> {
 /// # 契約
 /// - 拒む: 据え付けたビットマップが無ければ `End`
 /// - 後: ビットマップの据え付けが一つ減る。別のブロックに書いた画素は、自分のブロックのビットマップへ写す @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書き戻す途中で止まる
-///
-/// 篩型で絞らない: 物はどれでも
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, &Lock) -> Result<(), End>)]
 pub(super) fn unlock(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, lock: &Lock) -> Result<(), End> {
     let bitmap = bitmap_mut(ctx, api, lock.bitmap)?;
@@ -464,10 +410,6 @@ pub(super) fn unlock(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, lo
 /// # 契約
 /// - 拒む: 読み書きできなければその答え
 /// - 後: 矩形の画素だけが変わる @test(sake::guests wicbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行を書く途中で止まる
-///
-/// 篩型で絞らない: 物はどれでも
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &Lock, Rect, Held) -> Result<(), Halt>)]
 fn written_back(ctx: &mut Ctx<'_, '_, Windowscodecs>, lock: &Lock, rect: Rect, held: Held) -> Result<(), Halt> {
     let row = source::row_len(lock.format, rect.size.width)?;
@@ -487,10 +429,7 @@ fn written_back(ctx: &mut Ctx<'_, '_, Windowscodecs>, lock: &Lock, rect: Rect, h
 /// # 契約
 /// - 拒む: ビットマップでない物なら `End`。矩形を読めないか出力先に書けなければ access violation
 /// - 後: 出力先の NULL と読み書きの旗の無い語は E_INVALIDARG、矩形は CopyPixels と同じ規則、書く据え付けか書こうとする据え付けがあれば WINCODEC_ERR_ALREADYLOCKED。共有メモリのビットマップを書く据え付けは E_ACCESSDENIED。他は据え付けの物を書いて S_OK @test(sake::guests wicsection::the_default_host_matches_windows) @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows) @kani(wic_locks_exclude_writers)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 据え付けた後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Flags, Va)) -> Result<Reply, End>)]
 pub(crate) fn lock(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, rect, flags, out): (ComObject, Va, Flags, Va)) -> Result<Reply, End> {
     if view::source_of(ctx, this.0).is_some() {
@@ -508,10 +447,7 @@ pub(crate) fn lock(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, rect, flags, out
 /// # 契約
 /// - 拒む: [`lock`] の拒むもの
 /// - 後: 出力先に据え付けの物 @test(sake::guests wicbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 据え付けた後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, Va, u32, Va) -> Result<(), Halt>)]
 fn locked(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, flags: u32, out: Va) -> Result<(), Halt> {
     const API: &str = "IWICBitmap::Lock";
@@ -560,10 +496,6 @@ fn locked(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, flags: u32,
 /// # 契約
 /// - 拒む: 重ねられない据え付けは `AlreadyLocked`
 /// - 後: 据え付けの物のポインタ。外すとブロックを返し、書いた画素は捨てる @test(sake::guests wicview::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作る途中で止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (受け取って処理するだけ)
 pub(super) fn attach(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, access: Access, size: Size, block: Held) -> Result<u32, Halt> {
     let bitmap = bitmap_at(ctx, api, this)?;
     let (format, locks) = (bitmap.format, bitmap.locks.locked(access)?);
@@ -578,10 +510,6 @@ pub(super) fn attach(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, th
 /// # 契約
 /// - 拒む: ビットマップでない物と、パレットでないポインタなら `End`
 /// - 後: NULL は E_INVALIDARG。他はパレットの写しを持って S_OK (据え付けの間でもよい) @test(sake::guests wicpalette::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 遅れて写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(crate) fn set_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, palette): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IWICBitmap::SetPalette";
@@ -600,10 +528,6 @@ pub(crate) fn set_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, palette):
 /// # 契約
 /// - 拒む: ビットマップでない物なら `End`
 /// - 後: どの値でも横と縦の解像度にして S_OK (据え付けの間でもよい) @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 遅れて写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Offset, Offset, Offset, Offset)) -> Result<Reply, End>)]
 pub(crate) fn set_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, x0, x1, y0, y1): (ComObject, Offset, Offset, Offset, Offset)) -> Result<Reply, End> {
     const API: &str = "IWICBitmap::SetResolution";
@@ -621,8 +545,6 @@ pub(crate) fn set_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, x0, x1
 /// # 契約
 /// - 拒む: 据え付けでなければ `NotWicObject` で止まる
 /// - 後: 据え付けの写し @test(sake::guests wicbitmap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 fn lock_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Lock, End> {
     if let Object::Lock(lock) = object(ctx, api, this)? { Ok(lock.clone()) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
 }
@@ -632,10 +554,6 @@ fn lock_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Re
 /// # 契約
 /// - 拒む: 据え付けでない物なら `End`。書けなければ access violation
 /// - 後: NULL は E_INVALIDARG。他は矩形の幅と高さを書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 fn lock_get_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height): (ComObject, Va, Va)) -> Result<Reply, End> {
     let lock = lock_at(ctx, "IWICBitmapLock::GetSize", this.0)?;
@@ -650,10 +568,6 @@ fn lock_get_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height): (C
 /// # 契約
 /// - 拒む: 据え付けでない物なら `End`。書けなければ access violation
 /// - 後: NULL は E_INVALIDARG。他は行の幅を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn lock_get_stride(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     let lock = lock_at(ctx, "IWICBitmapLock::GetStride", this.0)?;
@@ -665,10 +579,6 @@ fn lock_get_stride(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject
 /// # 契約
 /// - 拒む: 据え付けでない物なら `End`。書けなければ access violation
 /// - 後: NULL は E_INVALIDARG。他は置き場のバイト数と先頭を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @kani(wic_buffers_hold_the_rows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 fn lock_get_data_pointer(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, size, data): (ComObject, Va, Va)) -> Result<Reply, End> {
     let lock = lock_at(ctx, "IWICBitmapLock::GetDataPointer", this.0)?;
@@ -683,10 +593,6 @@ fn lock_get_data_pointer(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, size, data
 /// # 契約
 /// - 拒む: 据え付けでない物なら `End`。書けなければ access violation
 /// - 後: NULL は E_INVALIDARG。他は形式の GUID を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn lock_get_pixel_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     let lock = lock_at(ctx, "IWICBitmapLock::GetPixelFormat", this.0)?;

@@ -48,10 +48,7 @@ fn factory(ctx: &Ctx<'_, '_, Dxgi>, api: &'static str, this: u32) -> Result<Id, 
 /// # 契約
 /// - 拒む: 工場でない、書けない出力先なら `End`
 /// - 後: 出力先か窓が NULL なら DXGI_ERROR_INVALID_CALL。無い窓は最後のエラーを ERROR_INVALID_WINDOW_HANDLE にして同じ答え。登録済みの窓も同じ答え。他は番号を書き、窓へ `message` を積んで S_OK @test(sake::guests dxgimore::the_default_host_matches_windows) @test(sake::guests dxginotify::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 登録した後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Watch, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn register_window(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, watch: Watch, (this, window, message, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let id = factory(ctx, api, this)?;
@@ -75,10 +72,7 @@ fn register_window(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, watch: Watch,
 /// # 契約
 /// - 拒む: 工場でない、イベントでない物のハンドル、書けない出力先なら `End`
 /// - 後: 出力先かハンドルが NULL なら DXGI_ERROR_INVALID_CALL。開いていないハンドルは最後のエラーを ERROR_INVALID_HANDLE にして同じ答え。登録済みのイベントも同じ答え。他は番号を書き、イベントを立てて S_OK @test(sake::guests dxgimore::the_default_host_matches_windows) @test(sake::guests dxginotify::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 登録した後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Watch, (u32, Handle, u32)) -> Result<Reply, End>)]
 fn register_event(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, watch: Watch, (this, event, out): (u32, Handle, u32)) -> Result<Reply, End> {
     let id = factory(ctx, api, this)?;
@@ -106,10 +100,6 @@ fn register_event(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, watch: Watch, 
 /// # 契約
 /// - 拒む: 工場でなければ `End`
 /// - 後: 番号の登録が無い (無い番号は何もしない) @test(sake::guests dxgimore::the_default_host_matches_windows) @test(sake::guests dxginotify::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Watch, (u32, u32)) -> Result<Reply, End>)]
 fn unregister(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, watch: Watch, (this, cookie): (u32, u32)) -> Result<Reply, End> {
     let id = factory(ctx, api, this)?;
@@ -122,10 +112,7 @@ fn unregister(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, watch: Watch, (thi
 /// # 契約
 /// - 拒む: [`register_window`] の拒むもの
 /// - 後: [`register_window`] の答え @test(sake::guests dxginotify::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`register_window`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Hwnd, Param, Va)) -> Result<Reply, End>)]
 pub(super) fn register_stereo_window(ctx: &mut Ctx<'_, '_, Dxgi>, (this, window, message, out): (ComObject, Hwnd, Param, Va)) -> Result<Reply, End> {
     register_window(ctx, "IDXGIFactory2::RegisterStereoStatusWindow", Watch::Stereo, (this.0, window.0, message.0, out.get()))
@@ -136,10 +123,7 @@ pub(super) fn register_stereo_window(ctx: &mut Ctx<'_, '_, Dxgi>, (this, window,
 /// # 契約
 /// - 拒む: [`register_window`] の拒むもの
 /// - 後: [`register_window`] の答え @test(sake::guests dxginotify::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`register_window`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Hwnd, Param, Va)) -> Result<Reply, End>)]
 pub(super) fn register_occlusion_window(ctx: &mut Ctx<'_, '_, Dxgi>, (this, window, message, out): (ComObject, Hwnd, Param, Va)) -> Result<Reply, End> {
     register_window(ctx, "IDXGIFactory2::RegisterOcclusionStatusWindow", Watch::Occlusion, (this.0, window.0, message.0, out.get()))
@@ -150,10 +134,7 @@ pub(super) fn register_occlusion_window(ctx: &mut Ctx<'_, '_, Dxgi>, (this, wind
 /// # 契約
 /// - 拒む: [`register_event`] の拒むもの
 /// - 後: [`register_event`] の答え @test(sake::guests dxginotify::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`register_event`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Handle, Va)) -> Result<Reply, End>)]
 pub(super) fn register_stereo_event(ctx: &mut Ctx<'_, '_, Dxgi>, (this, event, out): (ComObject, Handle, Va)) -> Result<Reply, End> {
     register_event(ctx, "IDXGIFactory2::RegisterStereoStatusEvent", Watch::Stereo, (this.0, event, out.get()))
@@ -164,10 +145,7 @@ pub(super) fn register_stereo_event(ctx: &mut Ctx<'_, '_, Dxgi>, (this, event, o
 /// # 契約
 /// - 拒む: [`register_event`] の拒むもの
 /// - 後: [`register_event`] の答え @test(sake::guests dxginotify::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`register_event`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Handle, Va)) -> Result<Reply, End>)]
 pub(super) fn register_occlusion_event(ctx: &mut Ctx<'_, '_, Dxgi>, (this, event, out): (ComObject, Handle, Va)) -> Result<Reply, End> {
     register_event(ctx, "IDXGIFactory2::RegisterOcclusionStatusEvent", Watch::Occlusion, (this.0, event, out.get()))
@@ -178,10 +156,6 @@ pub(super) fn register_occlusion_event(ctx: &mut Ctx<'_, '_, Dxgi>, (this, event
 /// # 契約
 /// - 拒む: [`unregister`] の拒むもの
 /// - 後: [`unregister`] の答え @test(sake::guests dxginotify::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Param)) -> Result<Reply, End>)]
 pub(super) fn unregister_stereo(ctx: &mut Ctx<'_, '_, Dxgi>, (this, cookie): (ComObject, Param)) -> Result<Reply, End> {
     unregister(ctx, "IDXGIFactory2::UnregisterStereoStatus", Watch::Stereo, (this.0, cookie.0))
@@ -192,10 +166,6 @@ pub(super) fn unregister_stereo(ctx: &mut Ctx<'_, '_, Dxgi>, (this, cookie): (Co
 /// # 契約
 /// - 拒む: [`unregister`] の拒むもの
 /// - 後: [`unregister`] の答え @test(sake::guests dxginotify::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Param)) -> Result<Reply, End>)]
 pub(super) fn unregister_occlusion(ctx: &mut Ctx<'_, '_, Dxgi>, (this, cookie): (ComObject, Param)) -> Result<Reply, End> {
     unregister(ctx, "IDXGIFactory2::UnregisterOcclusionStatus", Watch::Occlusion, (this.0, cookie.0))
@@ -206,10 +176,6 @@ pub(super) fn unregister_occlusion(ctx: &mut Ctx<'_, '_, Dxgi>, (this, cookie): 
 /// # 契約
 /// - 拒む: 工場でなければ `End`
 /// - 後: TRUE (sake のアダプタは増減しない) @test(sake::guests dxgimore::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn is_current(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     factory(ctx, "IDXGIFactory1::IsCurrent", this.0)?;
@@ -221,10 +187,6 @@ pub(super) fn is_current(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> 
 /// # 契約
 /// - 拒む: 工場でない、モジュールを渡した、書けない出力先なら `End`
 /// - 後: モジュールが NULL なら、出力先があれば NULL を書いて DXGI_ERROR_INVALID_CALL @test(sake::guests dxgimore::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Handle, Va)) -> Result<Reply, End>)]
 pub(super) fn create_software_adapter(ctx: &mut Ctx<'_, '_, Dxgi>, (this, module, out): (ComObject, Handle, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIFactory::CreateSoftwareAdapter";
@@ -245,10 +207,6 @@ pub(super) fn create_software_adapter(ctx: &mut Ctx<'_, '_, Dxgi>, (this, module
 /// # 契約
 /// - 拒む: 工場でなければ `End`
 /// - 後: 出力先かハンドルが NULL なら DXGI_ERROR_INVALID_CALL。他は出力先に触らず、共有のハンドルでない時の答え @test(sake::guests dxgimore::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Handle, Va)) -> Result<Reply, End>)]
 pub(super) fn shared_resource_adapter_luid(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, out): (ComObject, Handle, Va)) -> Result<Reply, End> {
     factory(ctx, "IDXGIFactory2::GetSharedResourceAdapterLuid", this.0)?;

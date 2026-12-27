@@ -50,8 +50,6 @@ pub struct Locking {
 ///
 /// # 契約
 /// - 後: 他の物なら `None` @test(sake::guests wicview::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも
 pub(crate) fn source_of(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> Option<u32> {
     match ctx.dll().objects.kind_ref(this) {
         Some(Object::Bitmap(bitmap)) => bitmap.guest(),
@@ -64,10 +62,7 @@ pub(crate) fn source_of(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> Option<u
 /// # 契約
 /// - 拒む: 源の表を読めなければ access violation
 /// - 後: 源の CopyPixels の呼び出し @test(sake::guests wicview::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: 引数はどの値でも (渡すだけ)
 pub(super) fn copy(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, [rect, stride, size, out]: [u32; 4]) -> Result<Reply, Halt> {
     passed(ctx, source, COPY_PIXELS, vec![Arg::Value(rect), Arg::Value(stride), Arg::Value(size), Arg::Value(out)])
 }
@@ -77,10 +72,6 @@ pub(super) fn copy(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, [rect, str
 /// # 契約
 /// - 拒む: 出力先の NULL と読み書きの旗の無い語は E_INVALIDARG、矩形はビットマップの据え付けと同じ規則、重ねられない据え付けは WINCODEC_ERR_ALREADYLOCKED、ブロックを取れなければ `OutOfMemory`
 /// - 後: 矩形をブロックに写す源の呼び出し @test(sake::guests wicview::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取る途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(crate) fn lock(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, flags: u32, out: Va) -> Result<Reply, Halt> {
     given(out)?;
     let access = Access::of(flags)?;
@@ -101,10 +92,7 @@ pub(crate) fn lock(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, fl
 /// # 契約
 /// - 拒む: 源の失敗はそのまま返してブロックを返す。出力先に書けなければ access violation
 /// - 後: 出力先に据え付けの物 @test(sake::guests wicview::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 据え付けた後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの答えはどの値でも
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, locking: Locking, result: u32) -> Result<Reply, Halt> {
     let Locking { this, flags, size, block, out } = locking;
     if failed(result) {

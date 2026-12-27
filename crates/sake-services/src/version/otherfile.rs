@@ -26,11 +26,8 @@ pub(super) const NO_RESOURCES: WinError = WinError::RESOURCE_TYPE_NOT_FOUND;
 /// # 契約
 /// - 拒む: 覚えていない要求、表に無いファイルは `End`。失敗か取消の終端、読む途中で変わったファイル、[`info_of`]・[`answer`] の拒むものは問い合わせた関数の `Unsupported`
 /// - 後: [`info_of`] の中身での [`answer`] の答え @test(sake::guests verother::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 要求を外した後で止まる
 /// - 順序: 答えてからファイルを閉じる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Version>, Finished) -> Result<Answered, End>)]
 pub(super) fn settled(ctx: &mut Ctx<'_, '_, Version>, finished: Finished<'_>) -> Result<Answered, End> {
     let read = ctx.dll_mut().reads.remove(&finished.io).ok_or(state("登録の無い版の情報の読み込み"))?;
@@ -47,8 +44,6 @@ pub(super) fn settled(ctx: &mut Ctx<'_, '_, Version>, finished: Finished<'_>) ->
 /// # 契約
 /// - 拒む: PE の印があるのに読めないファイル、版の情報の無いか一つでない資源、壊れた版の情報は `api` の `Unsupported`
 /// - 後: 版の情報の資源の中身。PE の印の無いファイルと資源の無い PE はそのエラー @test(sake::guests verother::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn info_of(api: &'static str, file: &[u8]) -> Result<Result<Vec<u8>, WinError>, End> {
     if !signed(file) {
         return Ok(Err(NOT_IMAGE));

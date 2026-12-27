@@ -15,7 +15,6 @@ mod notices;
 mod events;
 mod needs;
 mod playback;
-mod score;
 
 use sake_user32::desk::Desk;
 use sake_save::Save;

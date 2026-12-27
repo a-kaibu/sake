@@ -35,10 +35,6 @@ pub static APIS: [Api; 2] = [
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: どの画素も [`Over::onto`] の答え。触れられなければその失敗 @test(sake::guests gdiphbm::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を書く途中で止まる
-///
-/// 篩型で絞らない: 色はゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &Plane, u32) -> Result<Result<(), MemFault>, End>)]
 fn lay_over(ctx: &mut Ctx<'_, '_, Gdiplus>, plane: &Plane, background: u32) -> Result<Result<(), MemFault>, End> {
     let under = Background(background.to_le_bytes());
@@ -61,10 +57,6 @@ fn lay_over(ctx: &mut Ctx<'_, '_, Gdiplus>, plane: &Plane, background: u32) -> R
 /// # 契約
 /// - 拒む: [`objects::held_object`] と [`objects::give_object`] と [`sheet::add_sheet`] の拒むもの
 /// - 後: 描く先か出力先が NULL なら InvalidParameter で出力先に触れない。[`sheet::fresh_plane`] が拒む大きさなら NULL を書いて InvalidParameter、他は、不透明度を掛けた 32 ビットの色の、全て 0 の絵のポインタを書いて Ok @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Extent, Extent, GpGraphics, Va)) -> Result<Reply, End>)]
 fn create_bitmap_from_graphics(ctx: &mut Ctx<'_, '_, Gdiplus>, (width, height, graphics, out): (Extent, Extent, GpGraphics, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreateBitmapFromGraphics";
@@ -83,10 +75,6 @@ fn create_bitmap_from_graphics(ctx: &mut Ctx<'_, '_, Gdiplus>, (width, height, g
 /// # 契約
 /// - 拒む: [`sheet::held_sheet`]・[`needs::section`]・[`turn::turn_area`] の拒むもの
 /// - 後: 起きていなければ GdiplusNotInitialized、絵か出力先が NULL か、不透明度を掛けた 32 ビットの色に変換できない並びなら InvalidParameter で出力先に触れない。他は、[`over`] で背景に重ねた画素を下の行から並べた 32 ビットの DIB のハンドルを書いて Ok。絵は貸し出していてもよい @test(sake::guests gdiphbm::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Va, Color)) -> Result<Reply, End>)]
 fn create_bitmap_handle(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out, background): (GpImage, Va, Color)) -> Result<Reply, End> {
     const API: &str = "GdipCreateHBITMAPFromBitmap";

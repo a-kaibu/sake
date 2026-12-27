@@ -97,7 +97,7 @@ pub enum Call {
 pub struct Root(pub u64);
 
 /// 番号の順。
-const CALLS: [Call; 28] = [
+const CALLS: [Call; 29] = [
     Call::Send,
     Call::SendSuper,
     Call::SendNamed(Named::Alloc),
@@ -126,6 +126,7 @@ const CALLS: [Call; 28] = [
     Call::Text(Text::StringByAppendingString),
     Call::Text(Text::IsEqualToString),
     Call::Text(Text::StringWithUtf8String),
+    Call::Text(Text::StringWithFormat),
 ];
 
 /// 全ての呼び出し (番号の順): libobjc と Foundation の後に AppKit。

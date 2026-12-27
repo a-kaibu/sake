@@ -8,7 +8,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use std::ffi::CString;
 
-use kome::{Instant, Kernel, Limits, ProcessId, ThreadId};
+use kome::{Kernel, Limits, ProcessId};
 use sake_core::host::{Clock, Console, Control, StorageError};
 use sake_mem::guest::len64;
 use sake_files::SocketLink;
@@ -50,6 +50,9 @@ use crate::signals::{Cause, Change, Due, ProcessSignals, Queue, Sent, Signals};
 use crate::stack::{self, Contents, Room};
 use crate::thread::{ProcessState, Thread};
 use crate::usage::TICK_NANOS;
+
+mod table;
+use table::{Entry, Lease, Pending, Placed, Table, Task};
 
 /// 実行の設定。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -114,13 +117,6 @@ fn clocks<H: Clock>(host: &mut H) -> Clocks {
     Clocks { uptime, booted }
 }
 
-/// 置いた実行ファイルと、それを動かすスレッド。
-struct Placed<C> {
-    cpu: C,
-    process: ProcessId,
-    thread: ThreadId,
-}
-
 /// アドレス空間の内容と、空間ごとの区画。同じ空間を使うプロセスは、同じ区画を見る。
 struct Memories<'a, R> {
     spaces: &'a mut Spaces<R>,
@@ -138,109 +134,6 @@ impl<R: sake_guestmem::region::Region> Memories<'_, R> {
     fn finish(&mut self, process: ProcessId) -> Result<(), End> {
         self.layouts.remove(&process);
         Ok(self.spaces.of(process).finish()?)
-    }
-}
-
-/// 一つのプロセス。
-struct Task<C> {
-    placed: Placed<C>,
-    own: Thread,
-    /// プロセスが持つもの。
-    process: ProcessState,
-    signals: Signals,
-    lease: Lease,
-}
-
-/// 親を止めて作ったプロセスが、メモリを手放すときに親へ返すもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Lease {
-    /// 自分のメモリを持ち、待っている親は無い。
-    Own,
-    /// 自分のメモリを持ち、番号 `parent` が待っている。
-    Waited { parent: u32 },
-    /// 番号 `parent` のメモリを使っていて、その親が待っている。
-    Borrowed { parent: u32 },
-}
-
-/// 番号ごとのプロセスの様子。
-enum Entry<C> {
-    /// 順番が来れば進める。
-    Ready(Task<C>),
-    /// 子の終わりを待っている。
-    Waiting(Task<C>, Await),
-    /// 他のプロセスが進むまで、システムコールが終わらない。
-    Blocked(Task<C>, Pending),
-    /// 子がメモリを手放すのを待っている (vfork)。
-    Suspended(Task<C>),
-    /// 終わって、親が受け取るのを待っている。
-    Ended { own: Thread, process: ProcessState, signals: Signals, end: End },
-}
-
-impl<C> Entry<C> {
-    /// 終わっていないプロセスの置いたもの。
-    const fn placed(&mut self) -> Option<&mut Placed<C>> {
-        match self {
-            Entry::Ready(task) | Entry::Waiting(task, _) | Entry::Blocked(task, _) | Entry::Suspended(task) => Some(&mut task.placed),
-            Entry::Ended { .. } => None,
-        }
-    }
-
-    /// 利用者 `user` のプロセスなら、残っているシグナルの数。
-    const fn queued_by(&self, user: u32) -> usize {
-        match self {
-            Entry::Ready(task) | Entry::Waiting(task, _) | Entry::Blocked(task, _) | Entry::Suspended(task) => queued_of(&task.own, &task.process, &task.signals, user),
-            Entry::Ended { own, process, signals, .. } => queued_of(own, process, signals, user),
-        }
-    }
-
-    /// 終わっていないプロセスと、その進み具合。
-    const fn living(&mut self) -> Option<(Activity, &mut Task<C>)> {
-        match self {
-            Entry::Ready(task) => Some((Activity::Running, task)),
-            Entry::Waiting(task, _) | Entry::Blocked(task, _) => Some((Activity::Sleeping, task)),
-            Entry::Suspended(task) => Some((Activity::Uninterruptible, task)),
-            Entry::Ended { .. } => None,
-        }
-    }
-
-    /// 終わっていないプロセス。
-    const fn task(&mut self) -> Option<&mut Task<C>> {
-        match self {
-            Entry::Ready(task) | Entry::Waiting(task, _) | Entry::Blocked(task, _) | Entry::Suspended(task) => Some(task),
-            Entry::Ended { .. } => None,
-        }
-    }
-
-    /// このプロセスのスレッド。終わって受け取られていないものも持つ。
-    const fn thread(&self) -> &Thread {
-        match self {
-            Entry::Ready(task) | Entry::Waiting(task, _) | Entry::Blocked(task, _) | Entry::Suspended(task) => &task.own,
-            Entry::Ended { own, .. } => own,
-        }
-    }
-
-    /// グループの判断に要る、番号の組。
-    const fn member(&self) -> Member {
-        match self {
-            Entry::Ready(task) | Entry::Waiting(task, _) | Entry::Blocked(task, _) | Entry::Suspended(task) => task.process.member(),
-            Entry::Ended { process, .. } => process.member(),
-        }
-    }
-
-    /// ジョブ制御で止まっていれば、止めたシグナル。
-    const fn halted(&self) -> Option<Signal> {
-        match self {
-            Entry::Ready(task) | Entry::Waiting(task, _) | Entry::Blocked(task, _) | Entry::Suspended(task) => task.process.job.halted(),
-            Entry::Ended { .. } => None,
-        }
-    }
-
-    /// 終わっていないプロセスのシグナルの設定。
-    const fn signals(&mut self) -> Option<(&mut ProcessSignals, &mut Signals)> {
-        match self {
-            Entry::Ready(task) | Entry::Waiting(task, _) | Entry::Blocked(task, _) | Entry::Suspended(task) => Some((&mut task.process.handlers, &mut task.signals)),
-            Entry::Ended { .. } => None,
-        }
     }
 }
 
@@ -267,13 +160,6 @@ const fn unsendable(refused: schedule::Refused) -> Case {
     }
 }
 
-/// 途中で待っているシステムコール。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Pending {
-    request: Request,
-    waits: Waits,
-}
-
 /// `siginfo_t` のバイト数。
 const SIGNAL_INFORMATION: u64 = 128;
 
@@ -283,7 +169,7 @@ const SLICE: u64 = 100_000;
 /// 一つの実行の、全てのプロセス。
 pub struct Processes<M: Machine> {
     machine: M,
-    tasks: BTreeMap<u32, Entry<M::Cpu>>,
+    tasks: Table<M::Cpu>,
     /// アドレス空間ごとの区画。
     layouts: BTreeMap<ProcessId, Layout>,
     /// futex の待ちの列。
@@ -393,7 +279,7 @@ impl<M: Machine> Processes<M> {
         process.started = host.now().nanos();
         let load = Load::new(process.started);
         let task = Task { placed, own, process, signals: Signals::default(), lease: Lease::Own };
-        let tasks = BTreeMap::from([(first, Entry::Ready(task))]);
+        let tasks = Table::of(first, task);
         Ok(Processes { machine, tasks, layouts, futexes: Futexes::new(options.order), serials: 1, running: first, used: 0, first, outer: outer(contents.identity), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
     }
 
@@ -628,7 +514,7 @@ impl<M: Machine> Processes<M> {
         }
         // (呼んでいるプロセスは、表から外れている。残っているシグナルがあれば、ホストでは待たずに中断を調べる)
         // (タイマーが掛かっていれば、待つ呼び出しは SIGALRM で中断できるように外で待つ)
-        let others = self.alive().is_some() || task.signals.any_pending(&task.process.handlers) || task.process.timer.deadline().is_some() || options.yields;
+        let others = self.tasks.alive().is_some() || task.signals.any_pending(&task.process.handlers) || task.process.timer.deadline().is_some() || options.yields;
         // (呼び出しの中でホストの時刻を待つのは、他に進むプロセスの無いときだけ。その前までは、呼んだプロセスも動いていた)
         let (now, active) = (host.now().nanos(), self.active().saturating_add(1));
         self.load.advance(now, active);
@@ -796,12 +682,7 @@ impl<M: Machine> Processes<M> {
     /// 全てのプロセスの、nice 値の判断に要るもの。終わって受け取られていないものも入る。`task` は表から外れている呼んだプロセス。
     fn holders(&self, task: &Task<M::Cpu>) -> Vec<Holder> {
         let mut holders = vec![task.process.holder(&task.own)];
-        for entry in self.tasks.values() {
-            holders.push(match entry {
-                Entry::Ready(other) | Entry::Waiting(other, _) | Entry::Blocked(other, _) | Entry::Suspended(other) => other.process.holder(&other.own),
-                Entry::Ended { own, process, .. } => process.holder(own),
-            });
-        }
+        self.tasks.hold(&mut holders);
         holders
     }
 
@@ -893,11 +774,7 @@ impl<M: Machine> Processes<M> {
 
     /// グループの判断に要る、全てのプロセス。`task` は表から外れている呼んだプロセス。
     fn members(&self, task: &Task<M::Cpu>) -> Vec<Member> {
-        let others = self.tasks.values().map(|entry| match entry {
-            Entry::Ready(other) | Entry::Waiting(other, _) | Entry::Blocked(other, _) | Entry::Suspended(other) => other.process.member(),
-            Entry::Ended { process, .. } => process.member(),
-        });
-        others.chain([task.process.member(), self.outer]).collect()
+        self.tasks.values().map(Entry::member).chain([task.process.member(), self.outer]).collect()
     }
 
     /// プロセスグループとセッションの呼び出しを処理し、戻す答えを返す。
@@ -1303,24 +1180,9 @@ impl<M: Machine> Processes<M> {
         Ok(())
     }
 
-    /// 番号 `pid` のプロセスの子のうち、`wanted` が指すものの番号と、知らせることのある様子。
-    fn children(&self, pid: u32, own_group: u32, wanted: Await) -> impl Iterator<Item = (u32, bool)> {
-        self.tasks.iter().filter_map(move |(child, entry)| {
-            // (受け取れるかは、終わったか、頼む変化があるか)
-            let (member, ended, changed) = match entry {
-                Entry::Ready(task) | Entry::Waiting(task, _) | Entry::Blocked(task, _) | Entry::Suspended(task) => (task.process.member(), false, task.process.job.unreported(wanted.stops, wanted.continues).is_some()),
-                Entry::Ended { process, .. } => (process.member(), true, false),
-            };
-            // (終わった子を知らせない頼みには、終わった子は当たらない)
-            let shown = !ended || wanted.information.is_none_or(|information| information.exited);
-            let chosen = wanted.child.covers(&member, pid, own_group) && !wanted.cloned_only && shown;
-            chosen.then_some((*child, ended || changed))
-        })
-    }
-
     /// 番号 `pid` (グループ `own_group`) のプロセスの、`wanted` への今の答え。
     fn reap(&self, pid: u32, own_group: u32, wanted: Await) -> Reap {
-        schedule::reap(self.children(pid, own_group, wanted), wanted.at_once)
+        schedule::reap(self.tasks.children(pid, own_group, wanted), wanted.at_once)
     }
 
     /// `wanted` の答えが決まれば、終わった子を一つ受け取って答える。まだ待つなら `None`。
@@ -1411,7 +1273,7 @@ impl<M: Machine> Processes<M> {
         self.release(memories, &mut task)?;
         self.futexes.waiters.leave(pid);
         let attached = self.attached_groups(Some(task.process.member()));
-        let alive = self.alive();
+        let alive = self.tasks.alive();
         if let Some(next) = alive {
             disk.files.exit(sake_files::Process(next)).map_err(broken)?;
         }
@@ -1513,11 +1375,11 @@ impl<M: Machine> Processes<M> {
 
     /// 終わっていないプロセスと、実行の外の親。`extra` は表から外れているプロセス。
     fn members_alive(&self, extra: Option<Member>) -> Vec<Member> {
-        let others = self.tasks.values().filter_map(|entry| match entry {
-            Entry::Ready(other) | Entry::Waiting(other, _) | Entry::Blocked(other, _) | Entry::Suspended(other) => Some(other.process.member()),
-            Entry::Ended { .. } => None,
-        });
-        others.chain(extra).chain([self.outer]).collect()
+        let mut members = Vec::new();
+        self.tasks.living_members(&mut members);
+        members.extend(extra);
+        members.push(self.outer);
+        members
     }
 
     /// 親の居るグループの番号。`extra` は表から外れているプロセス。
@@ -1566,16 +1428,6 @@ impl<M: Machine> Processes<M> {
                 other.process.job.resume();
             }
         }
-    }
-
-    /// まだ終わっていないプロセスの番号の一つ。
-    fn alive(&self) -> Option<u32> {
-        for (pid, entry) in &self.tasks {
-            if !matches!(entry, Entry::Ended { .. }) {
-                return Some(*pid);
-            }
-        }
-        None
     }
 
     /// 終わるプロセス `pid` の子は番号 1 の子になる。受け取られていない終わり方は捨てる。
@@ -1676,7 +1528,7 @@ impl<M: Machine> Processes<M> {
             if !moved {
                 // (ホストの相手がいれば、呼ぶ側が答えるまで進めないことがある)
                 // (外との接続は、時刻を待つ呼び出しがあっても、呼ぶ側が内容を運ばないと進まない)
-                if options.yields && (self.starved(input)? || (disk.files.hosting() && self.answerable()) || (disk.files.networking() && self.blocked())) {
+                if options.yields && (self.starved(input)? || (disk.files.hosting() && self.answerable()) || (disk.files.networking() && self.tasks.blocked())) {
                     return Ok(Progress::Waiting);
                 }
                 if !self.idle(host, input)? {
@@ -1701,31 +1553,9 @@ impl<M: Machine> Processes<M> {
         self.ended.take().map(Progress::Over).ok_or(state("始めのプロセスの終わり方が無い"))
     }
 
-    /// 途中で待っている呼び出しが、待っているもの。止められたプロセスの呼び出しは数えない。
-    ///
-    /// # 契約
-    /// - 後: 全ての待っている呼び出しから決めた、待つもの @test(processes_behave_like_linux)
-    fn awaited(&self) -> Idle<Instant> {
-        let calls = self.tasks.values().filter_map(|entry| match entry {
-            Entry::Blocked(task, pending) if task.process.job.halted().is_none() => Some((pending.waits.until, pending.waits.input)),
-            Entry::Blocked(..) | Entry::Ready(_) | Entry::Waiting(..) | Entry::Suspended(_) | Entry::Ended { .. } => None,
-        });
-        // (タイマーは、呼び出しが何を待っていても鳴る時刻に起こす)
-        let timers = self.tasks.values().filter_map(|entry| match entry {
-            Entry::Ready(task) | Entry::Waiting(task, _) | Entry::Blocked(task, _) | Entry::Suspended(task) => task.process.timer.deadline().map(|at| (Some(Instant::from_nanos(at)), false)),
-            Entry::Ended { .. } => None,
-        });
-        schedule::idle::<Instant>(calls.chain(timers))
-    }
-
-    /// 途中で待つ呼び出しがあるか。
-    fn blocked(&self) -> bool {
-        self.tasks.values().any(|entry| matches!(entry, Entry::Blocked(task, _) if task.process.job.halted().is_none()))
-    }
-
     /// ホストの相手が答えれば進めうるか: 途中で待つ呼び出しがあり、時刻を待つものは無い。
     fn answerable(&self) -> bool {
-        matches!(self.awaited(), Idle::Input(None) | Idle::Never) && self.tasks.values().any(|entry| matches!(entry, Entry::Blocked(task, _) if task.process.job.halted().is_none()))
+        matches!(self.tasks.awaited(), Idle::Input(None) | Idle::Never) && self.tasks.blocked()
     }
 
     /// どのプロセスも進めず、時刻を待つものも無く、待つ入力がまだ届いていないか。
@@ -1734,7 +1564,7 @@ impl<M: Machine> Processes<M> {
     /// - 拒む: ホストが読めなければ `End::Host`
     /// - 後: 呼ぶ側が入力を用意するまで進めなければ真
     fn starved<I: Input>(&self, input: &mut I) -> Result<bool, End> {
-        Ok(match self.awaited() {
+        Ok(match self.tasks.awaited() {
             Idle::Input(None) => input.wait(Some(Span::from_nanos(0))).map_err(End::Host)? == crate::input::Arrival::Nothing,
             Idle::Input(Some(_)) | Idle::Until(_) | Idle::Never => false,
         })
@@ -1746,7 +1576,7 @@ impl<M: Machine> Processes<M> {
     /// - 拒む: ホストが読めなければ `End::Host`
     /// - 後: 一番早い時刻になったか、入力を待つものがあれば届いた @test(processes_behave_like_linux) @test(polling_waits_for_the_input)
     fn idle<H: Clock, I: Input>(&self, host: &mut H, input: &mut I) -> Result<bool, End> {
-        match self.awaited() {
+        match self.tasks.awaited() {
             Idle::Input(until) => {
                 let limit = until.map(|until| Span::from_nanos(until.nanos().saturating_sub(host.now().nanos())));
                 input.wait(limit).map_err(End::Host)?;
@@ -1810,11 +1640,6 @@ fn report(own: &Thread, state: &ProcessState, signals: &Signals, life: Life) -> 
     let ticks = [account.own.ticks(), account.children.ticks()];
     let started = state.started / TICK_NANOS;
     stat::line(&Status { process, name, life, parent, group, session, executed, faults, ticks, started, pending, blocked, ignored, caught, nice: own.niceness.value() })
-}
-
-/// 利用者 `user` のプロセスなら、残っているシグナルの数。
-const fn queued_of(own: &Thread, state: &ProcessState, signals: &Signals, user: u32) -> usize {
-    if own.user() == user { signals.queued(&state.handlers) } else { 0 }
 }
 
 /// 名前の欄の、終わりの 0 より前。

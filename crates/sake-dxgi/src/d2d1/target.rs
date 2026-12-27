@@ -141,8 +141,6 @@ impl Target {
     ///
     /// # 契約
     /// - 後: 設定の参照二つと、使い始めた設定の参照一つの Release @test(sake::guests d2dparams::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (並べるだけ)
     pub(super) fn returns(&self) -> Vec<Method> {
         let held = (self.params != 0).then(|| [Method::release(self.params), Method::release(self.params)]);
         let cached = (self.cached != 0).then(|| Method::release(self.cached));
@@ -155,8 +153,6 @@ impl Target {
     ///
     /// # 契約
     /// - 後: 変換は単位行列、滑らかさと印は 0 で、描いている間でない @test(sake::guests d2dtarget::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     pub(super) const fn new(factory: u32, place: Place, (pixels, format): ([u32; 2], Format), dots: [Real; 2]) -> Target {
         let device_refs = Place::DEVICE_REFS;
         Target { factory, place, pixels, format, dots, state: State::new(PLAIN_STATE), scene: Scene::new(), queue: Queue::new(), modes: Modes::PLAIN, device_refs, params: 0, cached: 0 }
@@ -185,10 +181,6 @@ pub(super) fn change<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this
 /// # 契約
 /// - 拒む: 装置の物のポインタでなければ `NotObject`
 /// - 後: 書ければ S_OK、触れられなければ access violation @test(sake::guests d2dbrush::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, Thing, Va) -> Result<Reply, End>)]
 pub(super) fn keep(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, maker: u32, made: Thing, out: Va) -> Result<Reply, End> {
     let device = thing(ctx.dll(), api, maker)?.0;
@@ -201,10 +193,7 @@ pub(super) fn keep(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, maker: u32, m
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 読めれば語の並び、触れられなければ access violation の答え @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Va) -> Result<Result<Option<[u32; N]>, Reply>, End>)]
 pub(super) fn optional<const N: usize>(ctx: &mut Ctx<'_, '_, D2d1>, from: Va) -> Result<Result<Option<[u32; N]>, Reply>, End>
 where
@@ -218,10 +207,7 @@ where
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 読めれば語の並び、触れられなければ access violation の答え @test(sake::guests d2dstraight::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Va) -> Result<Result<[u32; _], Reply>, End>)]
 pub(super) fn render_properties(ctx: &mut Ctx<'_, '_, D2d1>, from: Va) -> Result<Result<[u32; 7], Reply>, End> {
     ctx.read_or_raise::<[u32; 7]>(from)
@@ -232,10 +218,6 @@ pub(super) fn render_properties(ctx: &mut Ctx<'_, '_, D2d1>, from: Va) -> Result
 /// # 契約
 /// - 拒む: 工場のポインタでないか、NULL の番地か、測っていない形式か、画素を持てない大きさなら `End`
 /// - 後: 描画先を作って S_OK。ウィンドウが無い誤り (ERROR_INVALID_WINDOW_HANDLE)、記述の番号か一インチの点の数の誤り (E_INVALIDARG)、形式の誤り ([`form::window_format`])、大き過ぎる誤り (D2DERR_EXCEEDS_MAX_BITMAP_SIZE) の順に調べる で、どれも NULL を書く @kani(d2d_window_targets) @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_hwnd_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties, place, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Factory2::CreateHwndRenderTarget";
@@ -278,10 +260,6 @@ pub(super) fn create_hwnd_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, prop
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、NULL の出力先か、測っていない形式か、画素を持てない大きさなら `End`
 /// - 後: 描画先と同じ装置の、新しいビットマップに描く描画先を作って S_OK。大きさは [`form::extent`]、形式は [`form::child_format`] で、知らない選び方は E_INVALIDARG。誤りなら NULL を書く @kani(d2d_child_formats) @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va, Va, Flags, Va)) -> Result<Reply, End>)]
 pub(super) fn create_compatible_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, size, pixels, format, options, out): (ComObject, Va, Va, Va, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::CreateCompatibleRenderTarget";
@@ -341,10 +319,6 @@ pub(super) fn create_compatible_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this
 /// # 契約
 /// - 拒む: 合わせた描画先のポインタでないか、NULL の出力先なら `End`
 /// - 後: 描く先のビットマップの参照を一つ増やしてポインタを書き、S_OK @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1BitmapRenderTarget::GetBitmap";
@@ -360,10 +334,6 @@ pub(super) fn get_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, V
 /// # 契約
 /// - 拒む: ウィンドウの描画先のポインタでなければ `End`
 /// - 後: ウィンドウの番号 @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_hwnd(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1HwndRenderTarget::GetHwnd";
@@ -378,10 +348,6 @@ pub(super) fn get_hwnd(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Re
 /// # 契約
 /// - 拒む: ウィンドウの描画先のポインタでなければ `End`
 /// - 後: D2D1_WINDOW_STATE_NONE (0)。見えないウィンドウの答えは測っていないので `HiddenWindow` @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn check_window_state(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1HwndRenderTarget::CheckWindowState";
@@ -394,10 +360,6 @@ pub(super) fn check_window_state(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObjec
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `NotObject`
 /// - 後: 描く先の無い文脈は `None`、他は画素を持つビットマップ。移した描画先はビットマップの参照を二つ持つ @test(sake::guests d2dpaint::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ビットマップを作る途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<Option<u32>, End>)]
 pub(super) fn surface(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<Option<u32>, End> {
     let held = target(ctx.dll(), api, this)?;
@@ -416,10 +378,6 @@ pub(super) fn surface(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32)
 /// # 契約
 /// - 拒む: ウィンドウの描画先のポインタでなければ `NotObject`
 /// - 後: 描画先は新しいビットマップの参照を二つ持つ。元のビットマップの参照は変わらない @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ビットマップを作る途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, Bitmap) -> Result<u32, End>)]
 fn attach(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, made: Bitmap) -> Result<u32, End> {
     let device = thing(ctx.dll(), api, this)?.0;
@@ -434,10 +392,6 @@ fn attach(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, made: Bitma
 /// # 契約
 /// - 拒む: ウィンドウの描画先のポインタでなければ `NotObject`
 /// - 後: 描画先は新しいビットマップの参照を二つ持ち、元のビットマップの参照を二つ返す @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ビットマップを作った後で、元の物を返す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, Bitmap) -> Result<(), End>)]
 fn renew(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, made: Bitmap) -> Result<(), End> {
     surface(ctx, api, this)?;
@@ -453,10 +407,7 @@ fn renew(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, made: Bitmap
 /// # 契約
 /// - 拒む: ウィンドウの描画先のポインタでないか、NULL の番地か、画素を持てない大きさなら `End`
 /// - 後: 画素の大きさを変えて S_OK。描いている間は D2DERR_WRONG_STATE。大き過ぎれば D2DERR_EXCEEDS_MAX_BITMAP_SIZE で、大きさは変わらず、次に大きさを変えられるまで EndDraw が D2DERR_RECREATE_TARGET を返す @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn resize(ctx: &mut Ctx<'_, '_, D2d1>, (this, size): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1HwndRenderTarget::Resize";
@@ -491,10 +442,7 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, D2d1>, (this, size): (ComObject, Va))
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `End`
 /// - 後: 描いている間になる。もう描いている間なら D2DERR_WRONG_STATE を覚える @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn begin_draw(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::BeginDraw";
@@ -513,10 +461,6 @@ pub(super) fn begin_draw(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> 
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `End`
 /// - 後: 溜めた命令を画素にし、覚えた誤りと、そのときの印を NULL でない出力先に書いて返し、誤りを忘れる。誤りを覚えていれば、残っている切り抜きを全て捨てる。誤りが無ければ S_OK と印の 0 @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn flush(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::Flush";
@@ -534,11 +478,7 @@ pub(super) fn flush(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (ComObje
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、ウィンドウが無ければ `End`
 /// - 後: 溜めた命令を画素にし、誤りが無ければウィンドウへ見せ、覚えた誤りと、そのときの印を NULL でない出力先に書いて返す。誤りが無ければ S_OK と印の 0、この一枚で積んだ切り抜きが残っていれば D2DERR_PUSH_POP_UNBALANCED で、切り抜きは次の一枚にも残る。その前に誤りを覚えていれば、残っている切り抜きを全て捨てる @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ウィンドウへ見せた後で書く途中で止まる
 /// - 順序: 見せてから印を書く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn end_draw(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::EndDraw";

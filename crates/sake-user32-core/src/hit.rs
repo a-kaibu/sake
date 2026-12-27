@@ -41,8 +41,6 @@ pub struct Bounds {
 /// # 契約
 /// - 拒む: 上の様式でなければ `None`
 /// - 後: WS_THICKFRAME があれば `Sizing`、無ければ `Fixed` @kani(user_from_point_frame)
-///
-/// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
 #[flux_rs::spec(fn(u32) -> Option<Frame>)]
 #[must_use]
 pub const fn measured_frame(style: u32) -> Option<Frame> {
@@ -57,8 +55,6 @@ pub const fn measured_frame(style: u32) -> Option<Frame> {
 /// # 契約
 /// - 拒む: 上の縁 (大きさを変えられない枠の一番上の行の他) と、大きさを変えられない枠の題名の欄の左右 (アイコンとボタンと題名の並びで変わる) なら `None`
 /// - 後: 題名の欄の内側 (大きさを変える枠では右へ 1 画素広い) では偽、題名の欄より下と、大きさを変えられない枠の一番上の行と、大きさを変える枠の題名の欄の左右では真 @test(sake::guests formedge::the_default_host_matches_windows) @test(sake::guests formedge400::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows) @test(sake::guests formstay400::the_default_host_matches_windows) @kani(user_from_point_frame)
-///
-/// 篩型で絞らない: 点と幅はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(Frame, Bounds, i32, i32, i32) -> Option<bool>)]
 #[must_use]
 pub const fn asks(kind: Frame, frame: Bounds, width: i32, x: i32, y: i32) -> Option<bool> {
@@ -85,8 +81,6 @@ pub const fn asks(kind: Frame, frame: Bounds, width: i32, x: i32, y: i32) -> Opt
 /// # 契約
 /// - 拒む: 一番上の行と、題名の欄より下の外側から 2 画素の他は `None` (縁の内側の答えは一様でない)
 /// - 後: 一番上の行は HTCAPTION、題名の欄より下の外側から 2 画素は HTBORDER @test(sake::guests formedge::the_default_host_matches_windows) @test(sake::guests formedge400::the_default_host_matches_windows) @kani(user_from_point_frame)
-///
-/// 篩型で絞らない: 点と大きさはどの値でも (比べるだけ)
 #[flux_rs::spec(fn(Bounds, (i32, i32), i32, i32) -> Option<u32>)]
 #[must_use]
 pub const fn frame_hit(frame: Bounds, size: (i32, i32), x: i32, y: i32) -> Option<u32> {
