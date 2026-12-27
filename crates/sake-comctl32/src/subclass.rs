@@ -175,16 +175,11 @@ fn subclass_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wparam, lparam
 ///
 /// # 契約
 /// - 拒む: [`deliver`] の拒むもの
-/// - 後: 呼んでいる手続きの次へ渡す。手続きの外なら元の手続きへ渡し、手続きを重ねていないウィンドウは 0 @test(sake::guests subclass::the_default_host_matches_windows)
+/// - 後: 呼んでいる手続きの次へ渡す。そのウィンドウの手続きを呼んでいない所 (手続きの外、重ねていないウィンドウ) は 0 で、何も呼ばない @test(sake::guests subclass::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`deliver`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 fn def_subclass_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
-    let Some(record) = ctx.dll().subclassed.get(&hwnd) else { return Ok(Reply::Return(0)) };
-    // 手続きの外は、どの手続きより前に足した番号 (0) の次、つまり元の手続き。
-    let after = match record.running.last() {
-        Some(serial) => *serial,
-        None => 0,
-    };
+    let Some(after) = ctx.dll().subclassed.get(&hwnd).and_then(|record| record.running.last().copied()) else { return Ok(Reply::Return(0)) };
     let delivery = Delivery { hwnd, message: message.0, wparam: wparam.0, lparam: lparam.0 };
     deliver(ctx, delivery, Some(after), Step::Passed)
 }

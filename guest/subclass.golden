@@ -50,12 +50,8 @@ proc
 send
  result=0x0000006f
  error=0x000004d2
-proc
- message=0x00000400
- id=0x00000001
- data=0x00000000
 outside
- result=0x00000064
+ result=0x00000000
  error=0x000004d2
 set.again
  result=0x00000001
