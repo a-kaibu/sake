@@ -118,3 +118,11 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    #[test]
+    fn toned_full_rows_match_the_alphas(cells in proptest::collection::vec(0_u8..64, 15)) {
+        let image = Samples { left: 0, right: 3, top: 0, width: 3, cells: cells.into_iter().map(super::Six).collect() };
+        prop_assert_eq!(image.toned(|counts| counts.map(|count| (count * 85).div_ceil(2))), image.alphas());
+    }
+}

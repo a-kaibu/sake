@@ -9,11 +9,11 @@
 //! 尋ね終えるまでの残りは続き ([`Step`]) に持つので、どこで保存しても続きから動く。
 
 use sake_d2d1_core::places::{Bearing, Cell, Opacity, Pen, Table, in_bytes, pair_words, right_to_left};
-use sake_d2d1_core::cleartype::{Mode, Order, Rendering, Shading, Weights, sampled_level};
+use sake_d2d1_core::cleartype::{Mode, Order, Rendering, Shading, Weights, sampled_level, strengthened};
 use sake_num::{Absent, OrAbsent as _};
 use sake_dwrite_core::gdi::{self, Hinting, Letter};
 use sake_d2d1_core::text::{Advanced, Grid, bitmapped, designed, file_name, origins, pens, placed, runs, same_name};
-use sake_font::cleartype::{Dropout, aliased, coverage, gray};
+use sake_font::cleartype::{Dropout, aliased, coverage, gray, toned_coverage};
 use sake_font::sysface::{Face, FontFile};
 use sake_geom::Point;
 use sake_vector::image::Area;
@@ -552,8 +552,8 @@ fn hard(set: &Set<'_>, run: &Run) -> Result<Vec<[i32; 4]>, End> {
 /// 輪郭の字の滑らかさ。
 #[derive(Clone, Copy, Debug)]
 enum Smoothing {
-    /// 三色ごとの濃さ。
-    ClearType,
+    /// 三色ごとの濃さ。中間の ClearType の強さがあれば行ごとに混ぜる。
+    ClearType(Option<Real>),
     /// 字の色 (赤・緑・青、0 から 1) を持つ、一つの濃さ。
     Gray([Real; 3]),
 }
@@ -566,18 +566,23 @@ enum Smoothing {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 並びはどれでも (表を引くだけ)
-fn lit(set: &Set<'_>, run: &Run, gray_scaled: bool) -> Result<Vec<([i64; 2], [u8; 3])>, End> {
+fn lit(set: &Set<'_>, run: &Run, smoothing: Smoothing) -> Result<Vec<([i64; 2], [u8; 3])>, End> {
     let &Set { file, face, grid, ppem, ref advanced } = set;
     let mut found = Vec::new();
     for (&glyph, at) in run.glyphs.iter().zip(origins(run.origin, run.right_to_left, advanced)) {
         let contours = file.contours(face, glyph).ok_or(unmeasured())?;
-        let (corner, dots) = if gray_scaled {
+        let (corner, dots) = if let Smoothing::Gray(_) = smoothing {
             let (corner, [right, down]) = grid.sampled(at, [4, 4]);
             let image = gray(&contours, face.upm, ppem, sake_font::cleartype::Offset { right: i64::from(right), down: i64::from(down) }).ok_or(unmeasured())?;
             (corner, image.into_iter().map(|(at, count)| (at, [sampled_level(count); 3])).collect::<Vec<_>>())
         } else {
             let (corner, [right, down]) = grid.sample(at);
-            let image = coverage(&contours, face.upm, Dropout::Off, ppem, sake_font::cleartype::Offset { right: i64::from(right), down: i64::from(down) }).ok_or(unmeasured())?;
+            let offset = sake_font::cleartype::Offset { right: i64::from(right), down: i64::from(down) };
+            let image = match smoothing {
+                Smoothing::ClearType(Some(strength)) => toned_coverage(&contours, face.upm, Dropout::Off, ppem, offset, |counts| strengthened(counts, strength)),
+                Smoothing::ClearType(None) | Smoothing::Gray(_) => coverage(&contours, face.upm, Dropout::Off, ppem, offset),
+            };
+            let image = image.ok_or(unmeasured())?;
             (corner, image.lit())
         };
         let [column, row] = corner;
@@ -595,12 +600,12 @@ fn lit(set: &Set<'_>, run: &Run, gray_scaled: bool) -> Result<Vec<([i64; 2], [u8
 ///
 /// 篩型で絞らない: 並びはどれでも (表を引くだけ)
 fn outlined(set: &Set<'_>, run: &Run, canvas: &Canvas, (weights, order, smoothing): (&Weights, Order, Smoothing)) -> Result<Letters, End> {
-    let (mut letters, gray_scaled) = match smoothing {
-        Smoothing::ClearType => (Letters::new(weights.ink()), false),
+    let mut letters = match smoothing {
+        Smoothing::ClearType(_) => Letters::new(weights.ink()),
         // 灰色の滑らかさは、色を 8 ビットに丸めずに混ぜる。
-        Smoothing::Gray(color) => (Letters::unrounded(in_bytes(color)), true),
+        Smoothing::Gray(color) => Letters::unrounded(in_bytes(color)),
     };
-    for (at, levels) in lit(set, run, gray_scaled)? {
+    for (at, levels) in lit(set, run, smoothing)? {
         letters.add(canvas.area, at, weights.weigh(levels, order));
     }
     Ok(letters)
@@ -616,7 +621,8 @@ fn outlined(set: &Set<'_>, run: &Run, canvas: &Canvas, (weights, order, smoothin
 /// 篩型で絞らない: 並びはどれでも (表を引くだけ)
 fn gradient(set: &Set<'_>, run: &Run, canvas: &Canvas, (ramp, shading): (&Ramp, Shading)) -> Result<Stamps, End> {
     let mut stamps = Stamps::default();
-    for (at, levels) in lit(set, run, shading == Shading::Gray)? {
+    let smoothing = if shading == Shading::Gray { Smoothing::Gray([Real::ZERO; 3]) } else { Smoothing::ClearType(None) };
+    for (at, levels) in lit(set, run, smoothing)? {
         stamp(&mut stamps, canvas.area, (ramp, shading), (at, levels));
     }
     Ok(stamps)
@@ -641,7 +647,7 @@ fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: usize) -> R
     let held = target(ctx.dll(), API, run.target)?;
     let canvas = held.canvas();
     let set = set(ctx, run, &canvas, (name, index))?;
-    let Rendering { tuning, order, mode } = Rendering::read(&run.read).ok_or(unmeasured())?;
+    let Rendering { tuning, order, mode, strength } = Rendering::read(&run.read).ok_or(unmeasured())?;
     // GDI の測り方は、埋め込みのビットマップのある大きさでは、滑らかにせずビットマップの点を塗る。
     let outlines = run.measuring == MEASURED_NATURAL && set.face.draws_plain_outlines(set.ppem);
     // NATURAL_SYMMETRIC を埋め込みのビットマップのある大きさで描く画素は、合わせ方を測っていない。
@@ -674,14 +680,14 @@ fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: usize) -> R
         }
         let [red, green, blue, alpha] = solid.color;
         let smoothing = match held.state.text {
-            0..=CLEARTYPE => Smoothing::ClearType,
+            0..=CLEARTYPE => Smoothing::ClearType(strength),
             // 灰色の滑らかさの描画の設定の値は測っていない。
             GRAYSCALE if run.params == 0 => Smoothing::Gray([red, green, blue]),
             _ => return Err(unmeasured()),
         };
         let opacity = Opacity { alpha, brush: solid.look.opacity }.both();
         let weights = match smoothing {
-            Smoothing::ClearType => Weights::of([red, green, blue], opacity, tuning),
+            Smoothing::ClearType(_) => Weights::of([red, green, blue], opacity, tuning),
             Smoothing::Gray(color) => Weights::gray(color, opacity),
         };
         let letters = outlined(&set, run, &canvas, (&weights, order, smoothing))?;

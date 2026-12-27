@@ -93,6 +93,23 @@ pub fn sampled_level(count: u8) -> u8 {
     byte((i32::from(count.min(16)).saturating_mul(255).saturating_add(8)) >> 4)
 }
 
+/// 中間の ClearType の強さ `strength` の、一つの行の三色の窓の灯りの数 (0 から 6) の 0 から 255 の濃さ。
+///
+/// 赤と青は、その色の窓の数 a と緑の窓の数 g を a × t + g × (1 - t) に単精度で混ぜ、緑は g のまま、それぞれ 42.5 倍して丸める。
+/// 規則は kikizake の実機の観察 (tests/d2d-cleartype.md) で、CI の Windows の画素 (guest/d2dlevelmid.golden) と合う。
+///
+/// # 契約
+/// - 後: 上の規則の濃さ。緑の数だけが灯る赤と青は緑と同じに近づき、強さ 1 では各色の数の 42.5 倍 @test(sake-d2d1-core cleartype::tests) @test(sake::guests d2dlevelmid::the_default_host_matches_windows)
+#[must_use]
+pub fn strengthened([red, green, blue]: [u32; 3], strength: Real) -> [u32; 3] {
+    let real = |count: u32| Real::from_int(count.min(6).cast_signed());
+    let rest = Real::ONE - strength;
+    let byte = |value: Real| rounded(value * Real::of(42.5)).unsigned_abs();
+    let middle = real(green);
+    let side = |count: u32| byte(real(count) * strength + middle * rest);
+    [side(red), byte(middle), side(blue)]
+}
+
 /// ちょうど半分は偶数の方へ丸めた数。
 fn even(value: Real) -> i32 {
     let up = rounded(value);
@@ -266,32 +283,39 @@ pub struct Rendering {
     pub order: Order,
     /// 描画の方法。
     pub mode: Mode,
+    /// 0 と 1 の間の ClearType の強さ (行ごとの濃さを [`strengthened`] で混ぜる)。
+    pub strength: Option<Real>,
 }
 
 impl Rendering {
     /// 読んだ値の並び `read` (ガンマ・コントラスト・ClearType の強さ・画素の並び・方法の順。描画の設定が無ければ空) の混ぜ方。
     ///
     /// # 契約
-    /// - 拒む: 並びが空でも 5 個でもないか、ClearType の強さが 0 でも 1 でもないか、方法が 0 から 5 でないか、重みを作れないガンマとコントラストは `None`
+    /// - 拒む: 並びが空でも 5 個でもないか、ClearType の強さが 0 から 1 でないか (NaN も)、方法が 0 から 5 でないか、重みを作れないガンマとコントラストは `None`
     /// - 後: 空なら機械の設定。そうでなければ読んだ値の混ぜ方 @test(sake-d2d1-core cleartype::tests)
     #[must_use]
     pub fn read(read: &[u32]) -> Option<Rendering> {
         match *read {
-            [] => Some(Rendering { tuning: Tuning::MACHINE, order: Order::Rgb, mode: Mode::Default }),
-            [gamma, contrast, level, geometry, mode] if level == Real::ONE.bits() || level == Real::ZERO.bits() => {
+            [] => Some(Rendering { tuning: Tuning::MACHINE, order: Order::Rgb, mode: Mode::Default, strength: None }),
+            [gamma, contrast, level, geometry, mode] => {
+                let level = Real::from_bits(level);
+                if !(level.larger(Real::ZERO).smaller(Real::ONE).equals(level)) {
+                    return None;
+                }
                 let tuning = Tuning::new(Real::from_bits(gamma), Real::from_bits(contrast))?;
                 let order = match geometry {
-                    _ if level == Real::ZERO.bits() => Order::Green,
+                    _ if level.is_zero() => Order::Green,
                     2 => Order::Bgr,
                     _ => Order::Rgb,
                 };
+                let strength = (!level.is_zero() && !level.equals(Real::ONE)).then_some(level);
                 let mode = match mode {
                     0 => Mode::Default,
                     1..=4 => Mode::Hinted,
                     5 => Mode::Symmetric,
                     _ => return None,
                 };
-                Some(Rendering { tuning, order, mode })
+                Some(Rendering { tuning, order, mode, strength })
             }
             _ => None,
         }
