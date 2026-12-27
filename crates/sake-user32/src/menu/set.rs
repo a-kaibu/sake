@@ -157,7 +157,7 @@ fn frame_redrawn(ctx: &Ctx<'_, '_, User>, at: At, hwnd: u32) -> bool {
     let user = ctx.dll();
     user.window(hwnd).is_some_and(|window| {
         let form = window.style & (WS_CHILD | WS_POPUP) == WS_POPUP && captioned(window.style) && super::init::has_row(user, window);
-        let settled = window.visible() && window.icons.asked() && user.desktop.activation.active() == Some(Hwnd(hwnd));
+        let settled = window.visible() && user.caption_icons.of(Hwnd(hwnd)).asked() && user.desktop.activation.active() == Some(Hwnd(hwnd));
         window.thread == at.thread && form && settled && !window.children.iter().any(|child| user.window(child.0).is_some_and(super::super::Window::visible))
     })
 }
@@ -170,7 +170,7 @@ fn frame_redrawn(ctx: &Ctx<'_, '_, User>, at: At, hwnd: u32) -> bool {
 /// - 後: 上の形で、メニューがあるか題名の欄の無いものなら真 @test(sake::guests fullwin::the_default_host_matches_windows) @test(sake::guests fulldraw::the_default_host_matches_windows)
 fn framed_off_screen(ctx: &Ctx<'_, '_, User>, at: At, hwnd: u32) -> bool {
     ctx.dll().window(hwnd).is_some_and(|window| {
-        let measured = if window.menu.is_some() { window.icons.asked() } else { !captioned(window.style) };
+        let measured = if window.menu.is_some() { ctx.dll().caption_icons.of(Hwnd(hwnd)).asked() } else { !captioned(window.style) };
         window.thread == at.thread && window.visible() && measured && super::super::grow::frame_hidden(window, ctx.dll().desktop.screen())
     })
 }
@@ -239,7 +239,7 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, done
 /// - 後: 枠を変える列 ([`frame_changed`]) を始め、終えたら WM_DWMNCRENDERINGCHANGED (0) を手続きへ送ってその答えを返す @test(sake::guests fullpop::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, Dispatcher) -> Result<Reply, End>)]
 pub(crate) fn rendering_lost(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, caller: Dispatcher) -> Result<Reply, End> {
-    if !ctx.dll().window(hwnd.0).is_some_and(|window| window.menu.is_none() && (window.icons.asked() || covers_screen(ctx, ctx.at(), hwnd.0))) {
+    if !ctx.dll().window(hwnd.0).is_some_and(|window| window.menu.is_none() && (ctx.dll().caption_icons.of(hwnd).asked() || covers_screen(ctx, ctx.at(), hwnd.0))) {
         return Err(unsupported(api, User32Case::RenderingLostOtherWindow));
     }
     reframable_in_place(ctx, api, hwnd.0)?;
