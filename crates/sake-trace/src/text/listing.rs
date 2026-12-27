@@ -33,7 +33,6 @@ pub(super) fn line(path: &str, result: &Result<Vec<Listed>, StorageError>) -> St
 /// # 契約
 /// - 拒む: 形の違う中身 (ok か err でない、数と並びの食い違い、WTF-8 でない名前、file か dir でない種類) は `Format`
 /// - 後: `line` の書いた行のやり取り @test(sake::trace the_text_format_is_refused_line_by_line)
-/// - 変える: words
 /// - 失敗: 変えうる words — 読んだ語の位置まで進む
 pub(super) fn read(words: &mut Words<'_>) -> Result<Event, ReplayError> {
     let path = words.path()?;

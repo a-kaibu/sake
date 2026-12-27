@@ -20,8 +20,6 @@ const fn words(how: Relocation) -> (&'static str, &'static str) {
 ///
 /// # 契約
 /// - 後: 道筋 `from`・`to` (書いた形) と移し方と答えの一行。`read` で読むと同じやり取りに戻る @test(sake::trace the_text_format_is_refused_line_by_line)
-///
-/// 篩型で絞らない: 長さはどの値でも (書くだけ)
 pub(super) fn line(from: &str, to: &str, how: Relocation, result: &Result<u64, StorageError>) -> String {
     let (kind, replace) = words(how);
     match result {
@@ -35,7 +33,6 @@ pub(super) fn line(from: &str, to: &str, how: Relocation, result: &Result<u64, S
 /// # 契約
 /// - 拒む: 形の違う中身 (move か copy か reserve でない、replace か keep でない、ok か err でない) は `Format`
 /// - 後: `line` の書いた行のやり取り @test(sake::trace the_text_format_is_refused_line_by_line)
-/// - 変える: words
 /// - 失敗: 変えうる words — 読んだ語の位置まで進む
 pub(super) fn read(words: &mut Words<'_>) -> Result<Event, ReplayError> {
     let from = words.path()?;

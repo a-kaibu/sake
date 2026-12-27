@@ -292,8 +292,6 @@ pub fn runtime<L: Leaves + Default>() -> String {
 /// # 契約
 /// - 後: 名前の順に並べた DLL の名前・長さ・中身の SHA-256 (16 進)。どれか一つのバイトか名前が違えば違う値 @test(the_runtime_identity_changes_with_any_byte_of_the_embedded_crt)
 #[must_use]
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
 pub fn embedded(runtimes: &[(&str, &[u8])]) -> String {
     let mut sorted = runtimes.to_vec();
     sorted.sort();
@@ -308,9 +306,6 @@ pub fn embedded(runtimes: &[(&str, &[u8])]) -> String {
 ///
 /// # 契約
 /// - 後: `hasher` に名前・0・長さ・中身を足した @test(the_runtime_identity_changes_with_any_byte_of_the_embedded_crt) @test(another_image_or_setting_or_runtime_is_refused)
-/// - 変える: hasher
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
 #[flux_rs::spec(fn(&mut Sha256, &str, &[u8]))]
 fn named_bytes(hasher: &mut Sha256, name: &str, bytes: &[u8]) {
     hasher.update(name.as_bytes());
@@ -324,8 +319,6 @@ fn named_bytes(hasher: &mut Sha256, name: &str, bytes: &[u8]) {
 /// # 契約
 /// - 後: 実行ファイル、名前の順の DLL (名前・長さ・中身)、名前の順の機械のフォント (印・名前・長さ・中身)、既定でない一覧の書体の選び方、既定でない名前と引数、渡された標準入力の SHA-256。DLL もフォントも名前も引数も標準入力も無ければ実行ファイルだけの値 @test(another_image_or_setting_or_runtime_is_refused)
 #[must_use]
-///
-/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
 pub fn image_hash(program: Program<'_>) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(program.exe);
@@ -440,7 +433,6 @@ pub enum ReplayError {
 ///
 /// # 契約
 /// - 後: `program` を `host` の上で `executor` で `options` で実行した結果と、そのやり取りと論理出力の記録と、ホスト @test(any_recorded_run_replays_the_same) @test(a_translated_run_replays_only_with_the_same_executor)
-/// - 変える: executor
 pub fn record<'p, L: Leaves + Default, H: Host, X: Executor>(host: H, executor: &mut X, program: impl Into<Program<'p>>, options: Options) -> (Outcome, Trace, H) {
     let program = program.into();
     let mut recorder = Recorder::new(host);
@@ -500,7 +492,6 @@ fn shape<L: Leaves + Default>(trace: &Trace, executor: &impl Executor, program: 
 /// # 契約
 /// - 拒む: 形が違う、要求か論理出力が記録から外れる、終わり方か命令の数が違えば、その違い
 /// - 後: 記録を再生した結果 (記録と同じ要求・論理出力・終わり方・命令の数) @test(any_recorded_run_replays_the_same)
-/// - 変える: executor
 /// - 失敗: 変えうる executor — 再生は実行器で実行する @test(a_changed_answer_is_found) @test(a_changed_frame_or_sound_is_found)
 pub fn replay<'p, L: Leaves + Default, X: Executor>(trace: &Trace, executor: &mut X, program: impl Into<Program<'p>>, options: Options) -> Result<Outcome, ReplayError> {
     let program = program.into();
@@ -514,7 +505,6 @@ pub fn replay<'p, L: Leaves + Default, X: Executor>(trace: &Trace, executor: &mu
 /// # 契約
 /// - 拒む: 実行器が記録と同じ、他の形が違う、要求か論理出力が記録から外れる、終わり方か命令の数が違えば、その違い
 /// - 後: 記録を別の実行器で再生した結果 (記録と同じ要求・論理出力・終わり方・命令の数) @test(a_record_replays_on_the_other_executors)
-/// - 変える: executor
 /// - 失敗: 変えうる executor — 再生は実行器で実行する @test(a_record_replays_on_the_other_executors)
 pub fn cross_replay<'p, L: Leaves + Default, X: Executor>(trace: &Trace, executor: &mut X, program: impl Into<Program<'p>>, options: Options) -> Result<Outcome, ReplayError> {
     let program = program.into();
@@ -528,7 +518,6 @@ pub fn cross_replay<'p, L: Leaves + Default, X: Executor>(trace: &Trace, executo
 /// - 前: 記録の形を確かめた
 /// - 拒む: 要求か論理出力が記録から外れる、終わり方か命令の数が違えば、その違い
 /// - 後: 記録と同じ要求・論理出力・終わり方・命令の数の実行の結果 @test(any_recorded_run_replays_the_same) @test(a_record_replays_on_the_other_executors)
-/// - 変える: executor
 /// - 失敗: 変えうる executor — 再生は実行器で実行する @test(a_changed_answer_is_found)
 fn rerun<L: Leaves + Default, X: Executor>(trace: &Trace, executor: &mut X, program: Program<'_>, options: Options) -> Result<Outcome, ReplayError> {
     let mut replayer = Replayer::new(trace.events.clone());
@@ -589,7 +578,6 @@ impl Keep {
 /// # 契約
 /// - 拒む: 再生できない、または記録が `keep` を満たさなければ、その理由
 /// - 後: 台本のホストの形を順に試し、台本を使い切って `keep` を保つ最初の短い記録。無ければ元の記録 @test(a_minimized_run_keeps_its_end)
-/// - 変える: executor
 /// - 失敗: 変えうる executor — 再生と縮める実行は実行器で実行する @test(a_removed_event_is_found)
 /// - 順序: `scripted::Shape::ALL` の順に試す @test(a_minimized_run_keeps_its_end)
 pub fn minimize<'p, L: Leaves + Default, X: Executor>(trace: &Trace, executor: &mut X, program: impl Into<Program<'p>>, options: Options, keep: &Keep) -> Result<Trace, ReplayError> {
