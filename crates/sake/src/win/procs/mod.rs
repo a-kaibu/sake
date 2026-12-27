@@ -273,11 +273,11 @@ impl Windows {
                 super::kernel32::pipe::close(&mut self.own.kernel32, self.core.process, env, end)?;
             }
             match exit_count(&object) {
-                Some(Shared::Mutex(key)) => match self.own.kernel32.objects.closed(Shared::Mutex(key))? {
+                Some(Shared::Mutex(key)) => match self.own.kernel32.objects.closed(Shared::Mutex(key)).map_err(state)? {
                     Closed::Open => {}
-                    Closed::Last => drop(self.own.kernel32.mutexes.table.remove(&key)),
+                    Closed::Last => self.own.kernel32.mutexes.remove(key),
                 },
-                Some(Shared::Section(key)) => match self.own.kernel32.objects.closed(Shared::Section(key))? {
+                Some(Shared::Section(key)) => match self.own.kernel32.objects.closed(Shared::Section(key)).map_err(state)? {
                     Closed::Open => {}
                     Closed::Last => {
                         if let Some(unused) = self.own.kernel32.mappings.handles_closed(key)? {
@@ -285,18 +285,18 @@ impl Windows {
                         }
                     }
                 },
-                Some(Shared::Timer(object)) => match self.own.kernel32.objects.closed(Shared::Timer(object))? {
+                Some(Shared::Timer(object)) => match self.own.kernel32.objects.closed(Shared::Timer(object)).map_err(state)? {
                     Closed::Open => {}
                     Closed::Last => self.own.kernel32.waitables.forget(&mut self.core.cycles, env.kernel, object, Some(self.core.process))?,
                 },
-                Some(shared @ (Shared::Event(_) | Shared::Semaphore(_))) => drop(self.own.kernel32.objects.closed(shared)?),
+                Some(shared @ (Shared::Event(_) | Shared::Semaphore(_))) => drop(self.own.kernel32.objects.closed(shared).map_err(state)?),
                 None => {}
             }
         }
         let parked = &self.procs.parked;
         let holder = |shared: Shared| parked.iter().find(|(_, other)| other.core.handles.holds(|object| exit_count(object) == Some(shared))).map(|(process, _)| *process);
         self.own.kernel32.waitables.owner_ended(&mut self.core.cycles, env.kernel, self.core.process, |object| holder(Shared::Timer(object)))?;
-        self.own.kernel32.mutexes.owner_ended(env.kernel, |key| holder(Shared::Mutex(key)))?;
+        super::kernel32::mutex::owner_ended(&mut self.own.kernel32.mutexes, env.kernel, |key| holder(Shared::Mutex(key)))?;
         for view in self.own.kernel32.allocations.values().filter_map(|allocation| allocation.mapped_view()) {
             if let Some(unused) = self.own.kernel32.mappings.view_removed(view.section)? {
                 mapping::release(env, unused)?;

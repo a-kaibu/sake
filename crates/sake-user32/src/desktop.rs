@@ -151,7 +151,7 @@ impl User {
             next_hwnd: 0,
             next_thread_timer: 0,
             next_order: 0,
-            access: super::accesskeys::AccessKeys::default(),
+            access: sake_user32_core::accesskeys::AccessKeys::default(),
             station: super::station::Handed::default(),
         }
     }

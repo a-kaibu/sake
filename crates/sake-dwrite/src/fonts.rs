@@ -90,10 +90,6 @@ impl Save for &'static FamilyRow {
         let (_, rows) = LISTS.iter().find(|(number, _)| Some(*number) == list).ok_or(LoadError::Newer)?;
         rows.iter().find(|row| row.names.first().map(|(_, name)| *name) == name.as_deref()).ok_or(LoadError::Newer)
     }
-
-    fn shape(shapes: &sake_save::shape::Shapes) -> sake_save::shape::Shape {
-        <(Option<u32>, Option<String>)>::shape(shapes)
-    }
 }
 
 /// 書体の行の、保存に書く見分け。行の番号は表を作り直すと変わるので、名前と実体で引き直す。
@@ -135,10 +131,6 @@ impl Save for &'static FontRow {
         let wanted = <Option<Named>>::load(input)?.ok_or(LoadError::Newer)?;
         let family = wanted.family;
         family.fonts.iter().find(|row| named(family, row) == wanted).copied().ok_or(LoadError::Newer)
-    }
-
-    fn shape(shapes: &sake_save::shape::Shapes) -> sake_save::shape::Shape {
-        <Option<Named>>::shape(shapes)
     }
 }
 

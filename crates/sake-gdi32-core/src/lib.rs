@@ -38,6 +38,7 @@ pub mod surface;
 pub mod window;
 pub mod tile;
 pub mod transfer;
+pub mod typeset;
 
 /// 進み具合の棒の上を流れる光の幅。
 pub const LIGHT_SPAN: i32 = 127;

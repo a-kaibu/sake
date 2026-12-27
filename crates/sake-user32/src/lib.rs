@@ -56,7 +56,6 @@ macro_rules! row {
 extern crate flux_core;
 
 pub mod cases;
-mod accesskeys;
 mod iconic;
 mod flash;
 mod across;
@@ -122,7 +121,7 @@ pub mod syscolor;
 mod syscommand;
 pub(crate) mod text;
 mod then;
-pub use then::{LEAF, next_shape};
+pub use then::LEAF;
 pub(crate) mod printf;
 pub(crate) mod props;
 pub mod retrieve;
@@ -492,7 +491,7 @@ pub struct User {
     pub dcs: paint::Dcs,
     /// キー操作の補助の設定。
     #[save(16)]
-    pub access: accesskeys::AccessKeys,
+    pub access: sake_user32_core::accesskeys::AccessKeys,
     /// SetWindowPos で移している途中のウィンドウの、移す先の長方形 (WM_GETMINMAXINFO で収め、
     /// WM_NCCALCSIZE の答えで移す)。
     #[save(17)]
