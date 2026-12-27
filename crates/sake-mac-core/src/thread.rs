@@ -3,7 +3,7 @@
 /// 一つめの鍵。0 は鍵にならない。
 const FIRST: u64 = 1;
 /// 作れる鍵の数 (macOS の答え、kikizake の組 dynamic)。
-pub const KEYS: usize = 256;
+pub const KEYS: usize = 510;
 
 /// `pthread_key_t`。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
