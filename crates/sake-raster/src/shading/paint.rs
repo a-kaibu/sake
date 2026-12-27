@@ -10,7 +10,7 @@ mod vertices;
 
 mod stages;
 
-pub use self::stages::{Linkage, Shaded};
+pub use self::stages::{Linkage, Picture, Shaded};
 
 pub(super) use self::vertices::field;
 use self::vertices::{Vertices, Nothing, Sheets};

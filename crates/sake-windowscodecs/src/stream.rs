@@ -12,7 +12,8 @@ use super::file::{Purpose, opened};
 use super::flow::{self, Flow, Tap};
 use sake_windowscodecs_core::seek::Origin;
 use super::needs;
-use super::objects::{Halt, add_ref, given, query_interface, release, settled, write};
+use super::objects::{Halt, given, release, settled, write, counting};
+use sake_windowscodecs_core::object::calls as unknown;
 use super::hresult::code;
 use sake_windowscodecs_core::refusal::Refusal;
 use sake::end::End;
@@ -33,8 +34,8 @@ pub static IWICSTREAM: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICStream",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
         Slot::Api(api!(Windowscodecs, "IWICStream::Read", stream_read)),
         Slot::Api(api!(Windowscodecs, "IWICStream::Write", stream_write)),

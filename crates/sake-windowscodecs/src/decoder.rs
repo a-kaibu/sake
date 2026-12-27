@@ -19,7 +19,8 @@ mod frames;
 use super::cases::WindowscodecsCase;
 use super::flow::{self, Flow, Tap};
 use super::loads;
-use super::objects::{Face, Halt, Object, add_ref, given, made, object, query_interface, release, set_palette_at, settled, write};
+use super::objects::{Face, Halt, Object, given, made, object, release, set_palette_at, settled, write, counting};
+use sake_windowscodecs_core::object::calls as unknown;
 use super::reader;
 use super::hresult::code;
 use super::incoming;
@@ -53,8 +54,8 @@ pub static IWICBITMAPDECODER: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICBitmapDecoder",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
         Slot::Missing("IWICBitmapDecoder::QueryCapability"),
         Slot::Missing("IWICBitmapDecoder::Initialize"),

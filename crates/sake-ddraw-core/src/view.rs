@@ -202,6 +202,8 @@ pub enum Part {
     Viewport,
     /// 光。
     Light,
+    /// 実行バッファ。
+    ExecuteBuffer,
 }
 
 /// IUnknown の IID。
@@ -214,15 +216,18 @@ const VIEWPORTS: [[u8; 16]; 3] = [
 ];
 /// IDirect3DLight の IID。
 const LIGHT: [u8; 16] = guid(0x4417C142_33AD_11CF_816F_0000C020156E);
+/// IDirect3DExecuteBuffer の IID。
+const EXECUTE_BUFFER: [u8; 16] = guid(0x4417C145_33AD_11CF_816F_0000C020156E);
 
 impl Part {
-    /// QueryInterface で IID `iid` を聞くと、自分を渡すか。どの版のビューポートも同じ番地で、光は版が一つ (guest/d3d6ask.golden)。
+    /// QueryInterface で IID `iid` を聞くと、自分を渡すか。どの版のビューポートも同じ番地で、光と実行バッファは版が一つ (guest/d3d6ask.golden・d3d1rest.golden)。
     #[must_use]
     pub fn answers(self, iid: &[u8; 16]) -> bool {
         *iid == IID_IUNKNOWN
             || match self {
                 Self::Viewport => VIEWPORTS.contains(iid),
                 Self::Light => *iid == LIGHT,
+                Self::ExecuteBuffer => *iid == EXECUTE_BUFFER,
             }
     }
 }

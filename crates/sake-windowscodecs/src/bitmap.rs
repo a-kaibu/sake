@@ -18,7 +18,8 @@ use super::format::guid_of;
 use super::foreign::{lazy, view};
 use super::loads;
 use super::needs;
-use super::objects::{Halt, Object, add_ref, drop_reference, given, made, object, object_mut, palette_at, query_interface, read_many, release, replied, retain, settled, write};
+use super::objects::{Halt, Object, drop_reference, given, made, object, object_mut, palette_at, read_many, release, replied, retain, settled, write, counting};
+use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::buffer::{Lines, aligned};
 use sake_windowscodecs_core::grid::{Grid, column, end_column, lines};
 use sake_windowscodecs_core::lock::{Access, Locks};
@@ -48,8 +49,8 @@ pub static IWICBITMAP: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICBitmap",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", get_size)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", get_pixel_format)),

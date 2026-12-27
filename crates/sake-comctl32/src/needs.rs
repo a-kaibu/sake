@@ -38,6 +38,14 @@ pub(super) const fn procedure_called(ctx: &mut Ctx<'_, '_, Comctl32>) {
     ctx.under_mut().user.local.metrics.saw(FirstUse::UNMEASURED);
 }
 
+/// user32 に、重ねた手続きを呼んだと伝える。最初の SPI_GETNONCLIENTMETRICS の前置きとしては測った (guest/oncesized.golden)。
+///
+/// # 契約
+/// - 後: 最初の GetSystemMetrics の準備は分からなくなる ([`FirstUse::SIZED`]) @test(sake::guests oncesized::the_default_host_matches_windows)
+pub(super) const fn subclass_called(ctx: &mut Ctx<'_, '_, Comctl32>) {
+    ctx.under_mut().user.local.metrics.saw(FirstUse::SIZED);
+}
+
 /// user32 にウィンドウの標準のスクロールバーの範囲を置かせる (SetScrollInfo の処理。`api` は呼ばれた関数の名前)。
 ///
 /// # 契約

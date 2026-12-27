@@ -30,8 +30,6 @@ use super::reset::{reset};
 use super::resource::resourcing;
 use sake_d3d9_core::d3d8::resource;
 use sake_d3d9_core::d3d8::shader;
-use super::surface::{create_depth_stencil_surface, create_image_surface, create_render_target};
-use super::texture::{create_cube_texture, create_texture, create_volume_texture};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 

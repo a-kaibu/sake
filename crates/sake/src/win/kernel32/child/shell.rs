@@ -13,9 +13,9 @@ const INSTANCE_AT: u32 = 32;
 /// hProcess の欄の位置。
 const PROCESS_AT: u32 = 56;
 /// 起こせたときの hInstApp (guest/runas.golden の plain.instance)。
-const STARTED_INSTANCE: u32 = 0x2A;
+pub const STARTED_INSTANCE: u32 = 0x2A;
 /// 無いファイルの hInstApp (SE_ERR_FNF、guest/runas.golden の missing.instance)。
-const MISSING_INSTANCE: u32 = 2;
+pub const MISSING_INSTANCE: u32 = 2;
 
 /// 起こすのを頼んだ結果として SHELLEXECUTEINFOA に書く答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

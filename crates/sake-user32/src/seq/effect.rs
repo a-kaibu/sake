@@ -3,15 +3,7 @@
 use sake_save::Save;
 use sake::win::args::Hwnd;
 use kome::ThreadId;
-
-/// ボタンがマウスを捕まえているわけ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Hold {
-    /// 左のボタンを押している。
-    Mouse,
-    /// スペースのキーを押している。
-    Key,
-}
+pub use sake_user32_core::control::Hold;
 
 /// 状態を変える段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]

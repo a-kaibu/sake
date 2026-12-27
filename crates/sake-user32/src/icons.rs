@@ -23,9 +23,9 @@ use sake::win::Reply;
 /// アイコンの関数。
 pub static APIS: [Api; 7] = [
     row!(User32, "LoadIconA", load_icon_a, crate::frame::FirstUse::BOTH),
-    row!(User32, "LoadIconW", portable load_icon_w, crate::frame::FirstUse::CALLED),
+    row!(User32, "LoadIconW", portable load_icon_w, crate::frame::FirstUse::BOTH),
     row!(User32, "LoadCursorA", load_cursor_a, crate::frame::FirstUse::BOTH),
-    row!(User32, "LoadCursorW", portable load_cursor_w, crate::frame::FirstUse::CALLED),
+    row!(User32, "LoadCursorW", portable load_cursor_w, crate::frame::FirstUse::BOTH),
     row!(User32, "CreateIcon", portable create_icon, crate::frame::FirstUse::CALLED),
     row!(User32, "DestroyIcon", portable destroy_icon, crate::frame::FirstUse::CALLED),
     row!(User32, "CopyIcon", portable copy_icon, crate::frame::FirstUse::CALLED),
