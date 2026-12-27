@@ -5268,6 +5268,11 @@ about = "段の答えを TEMP に置く Direct3D 8 のゲスト (`guest/d3d8temp
 golden = true
 
 [[guest]]
+name = "d3d8volume"
+about = "体積テクスチャを描く Direct3D 8 のゲスト (`guest/d3d8volume.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8depth"
 about = "固定できる深度の面を読み書きする Direct3D 8 のゲスト (`guest/d3d8depth.c`)。"
 golden = true
