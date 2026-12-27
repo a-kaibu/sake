@@ -1,0 +1,166 @@
+//! 番号で呼ばれた関数を、引数を渡して実行する。
+
+use sake_core::host::{Clock, Console};
+use sake_files::store::Store;
+use sake_files::Refusal;
+use sake_guestmem::region::Region;
+use sake_mac_core::number::Number;
+use sake_mac_core::thread::Key;
+use sake_mac_core::stdio::Function;
+use sake_mem::guest::len64;
+use sake_num::{Absent, OrAbsent as _};
+use sake_process::input::Input;
+use sake_x64::{Cpu, Reg};
+use super::math::Libm;
+use super::super::{Service, Stop, errno};
+use crate::end::Case;
+use super::{Done, EOF, LONGEST, NO_MEMORY, Target};
+
+/// 基数の引数 (`int`)。
+const fn base(register: u64) -> i32 {
+    let [a, b, c, d, ..] = register.to_le_bytes();
+    i32::from_le_bytes([a, b, c, d])
+}
+
+impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
+    pub(super) fn hosted(&mut self, cpu: &Cpu, function: Function) -> Result<Done, Stop> {
+        // (libSystem の関数は、四つめの引数を R10 に移して呼ぶ)
+        let [first, second, third, fourth] = [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10].map(|reg| cpu.reg(reg));
+        if let Function::Sort | Function::Sorted = function {
+            return if function == Function::Sort { self.sort_start(first, second, third, fourth) } else { self.sort_next(first) };
+        }
+        if function == Function::Assert {
+            return self.assertion(first, second, third, fourth);
+        }
+        let value = match function {
+            Function::Printf => self.formatted(cpu, Target::Standard(1), first, &[Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9]),
+            Function::Fprintf => {
+                let target = self.writable(first)?;
+                self.formatted(cpu, target, second, &[Reg::Rdx, Reg::R10, Reg::R8, Reg::R9])
+            }
+            Function::Puts => {
+                // (文字列と改行は別の一つ分)
+                let text = self.whole(first)?;
+                self.print_standard(1, &text)?;
+                self.print_standard(1, b"\n")?;
+                Ok(u64::from(b'\n'))
+            }
+            Function::Fputs => {
+                let target = self.stream(second)?;
+                let text = self.whole(first)?;
+                if !self.writes(target)? {
+                    return self.set_errno(errno(Refusal::BadDescriptor)).map(|()| Done::Value(EOF));
+                }
+                self.print(target, &text)?;
+                Ok(len64(text.len()))
+            }
+            Function::Putchar => {
+                let [byte, ..] = first.to_le_bytes();
+                self.print_standard(1, &[byte])?;
+                Ok(u64::from(byte))
+            }
+            Function::Fputc => {
+                let target = self.writable(second)?;
+                let [byte, ..] = first.to_le_bytes();
+                self.print(target, &[byte])?;
+                Ok(u64::from(byte))
+            }
+            Function::Fwrite => {
+                let target = self.writable(fourth)?;
+                let total = second.checked_mul(third).and_then(|total| usize::try_from(total).ok()).filter(|total| *total <= LONGEST);
+                let total = total.ok_or(Stop::Unmeasured(Case::Format))?;
+                if total == 0 {
+                    return Ok(Done::Value(0));
+                }
+                let data = self.take(first, total)?;
+                if data.len() < total {
+                    return Err(Stop::Unmeasured(Case::Address));
+                }
+                self.print(target, &data)?;
+                Ok(third)
+            }
+            Function::Fflush => self.fflush(first),
+            // (終わる前の書き出し。失敗しても終わり方は変わらない)
+            Function::Flush => self.flush_all().map(|()| u64::from(function.number())),
+            // (macOS は溜めた分を書かずに終わる)
+            Function::Smashed => Ok(u64::from(function.number())),
+            Function::Malloc => self.allocate(first),
+            Function::Calloc => match first.checked_mul(second) {
+                Some(total) => {
+                    let at = self.allocate(total)?;
+                    if at != 0 {
+                        self.clear(at, total)?;
+                    }
+                    Ok(at)
+                }
+                None => self.set_errno(NO_MEMORY).map(|()| 0),
+            },
+            Function::Realloc => self.reallocate(first, second),
+            Function::Free => {
+                // (塊でない番地を返すと、溜めた分を書いて `abort` する)
+                if first != 0 && !self.libc.heap.release(first) {
+                    self.flush_all()?;
+                    return Ok(Done::Abort);
+                }
+                Ok(0)
+            }
+            Function::Snprintf => self.formatted_into(cpu, first, second, third, &[Reg::R10, Reg::R8, Reg::R9]),
+            Function::Sprintf => self.formatted_into(cpu, first, u64::MAX, second, &[Reg::Rdx, Reg::R10, Reg::R8, Reg::R9]),
+            Function::Strtol => self.converted(first, Some(second), base(third), Number::signed),
+            Function::Strtoul => self.converted(first, Some(second), base(third), Number::unsigned),
+            Function::Atol => self.converted(first, None, 10, Number::signed),
+            // (`atoi` は `int` に切り詰める)
+            Function::Atoi => self.converted(first, None, 10, Number::signed).map(|value| value & u64::from(u32::MAX)),
+            Function::Strdup => self.duplicate(first),
+            Function::Getenv => self.variable(first),
+            Function::Fopen => self.open_stream(first, second),
+            Function::Fdopen => self.adopt_stream(first, second),
+            Function::Fclose => self.close_stream(first),
+            Function::Fileno => self.descriptor(first),
+            Function::Atexit => {
+                self.libc.handlers.push(first);
+                Ok(0)
+            }
+            Function::Getchar => self.get(self.libc.input),
+            Function::Ungetc => self.unget(first, second),
+            // (上で返している)
+            Function::Sort | Function::Sorted => Err(Stop::End(crate::end::state("qsort の呼び出し"))),
+            Function::Assert => Err(Stop::End(crate::end::state("assert の呼び出し"))),
+            Function::NextHandler => Ok(self.libc.handlers.pop().absent(Absent::Empty, 0)),
+            Function::Fgetc => self.get(first),
+            Function::Fgets => self.line(first, second, third),
+            Function::Fread => self.fread(first, second, third, fourth),
+            Function::Fseek => self.position(first, second, third),
+            Function::Ftell => self.tell(first),
+            Function::Feof => self.indicator(first, |stream| stream.ended),
+            Function::Ferror => self.indicator(first, |stream| stream.failed),
+            Function::Clearerr => self.clear_indicators(first),
+            Function::KeyCreate => self.create_key(first),
+            Function::SetSpecific => Ok(if self.libc.keys.set(Key(first), second) { 0 } else { u64::from(errno(Refusal::Invalid)) }),
+            // (作っていない鍵の場所には、何も置かれていない)
+            Function::GetSpecific => Ok(self.libc.keys.get(Key(first)).absent(Absent::NotFound, 0)),
+            Function::Rand => Ok(self.random()),
+            Function::Strerror => self.describe(first),
+            Function::Perror => self.complain(first),
+            Function::Time => self.time(first),
+            Function::Gettimeofday => self.time_of_day(first, second),
+            Function::Gmtime => self.broken_down(first, second),
+            Function::Timegm => self.summed(first),
+            Function::Strftime => self.dated(first, second, third, fourth),
+            Function::Dirname => self.directory(first),
+            Function::Fma => return self.math(cpu, Libm::Fma),
+            Function::Fmod => return self.math(cpu, Libm::Fmod),
+            Function::Remainder => return self.math(cpu, Libm::Remainder),
+            Function::Frexp => return self.math(cpu, Libm::Frexp),
+            Function::Ldexp => return self.math(cpu, Libm::Ldexp),
+            Function::Scalbln => return self.math(cpu, Libm::Scalbln),
+            Function::Scalb => return self.math(cpu, Libm::Scalb),
+            Function::Modf => return self.math(cpu, Libm::Modf),
+            Function::Nextafter => return self.math(cpu, Libm::Nextafter),
+            Function::Nexttoward => return self.math(cpu, Libm::Nexttoward),
+            Function::Fdim => return self.math(cpu, Libm::Fdim),
+            Function::Logb => return self.math(cpu, Libm::Logb),
+        }?;
+        Ok(Done::Value(value))
+    }
+}
