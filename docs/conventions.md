@@ -143,7 +143,7 @@ finish(ctx, API, this.0, checked, (data, out))
 | 拒む理由 | core の列挙で返す。HRESULT や `End` への訳は `sake-X` の一か所で行う | `describe::Refused` と `create::code` |
 | ゲストのメモリや識別子を持つ状態 | 型引数にする。試験は `()` や数で埋める | `resource::Resource<M>`・`view::View<R>` |
 | 後始末 (返すメモリ・下げる参照) | 値で返し、`#[must_use]` を付ける。`sake-X` がその順に実行する | `lives::Cleanup` |
-| 保存する型 | そのまま移す。`#[save(n)]` の番号は変えない。台帳は型の道筋が変わるので作り直す ([save.md](save.md)) | `states`・`block` |
+| 保存する型 | そのまま移す ([save.md](save.md)) | `states`・`block` |
 
 切り出しは、計算のまとまり一つを一つの PR にする。動きは変えない。元のゲストの試験がそのまま通ることを確かめる。
 
