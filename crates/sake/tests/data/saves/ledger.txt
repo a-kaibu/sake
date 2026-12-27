@@ -914,6 +914,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake::win::ole32::com::Counted<sake_d3d12::d3dcompiler::blob::Blob>` = {
   1 list { 1 u32, 2 { 1 u32, 2 `sake_d3d12::d3dcompiler::blob::Blob`, }, },
 };
+`sake::win::ole32::com::Counted<sake_d3d12::d3dx9::constants::ConstantTable>` = {
+  1 list { 1 u32, 2 { 1 u32, 2 `sake_d3d12::d3dx9::constants::ConstantTable`, }, },
+};
 `sake::win::ole32::com::Counted<sake_d3d12::d3dx9::math::api::stack::Stack>` = {
   1 list { 1 u32, 2 { 1 u32, 2 `sake_d3d12::d3dx9::math::api::stack::Stack`, }, },
 };
@@ -2323,6 +2326,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 u32, },
   5? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_d3d12::d3dx9::file::Reading`, },
   6? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_d3d12::d3dx9::load::Reading`, },
+  7? `sake::win::ole32::com::Counted<sake_d3d12::d3dx9::constants::ConstantTable>`,
+};
+`sake_d3d12::d3dx9::constants::ConstantTable` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
 };
 `sake_d3d12::d3dx9::file::Ask` = {
   1 u32,
