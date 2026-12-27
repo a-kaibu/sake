@@ -3462,32 +3462,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
-name = "shellbold"
-about = "MS Shell Dlg の太字の字のゲスト (`guest/shellbold.c`)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "shellboldlarge"
-about = "MS Shell Dlg の大きい太字の字のゲスト (`guest/shellboldlarge.c`)。"
-golden = true
-codepage = 1252
-
-[[guest]]
 name = "shellwest"
-about = "MS Shell Dlg の 0x80 以上の字のゲスト (`guest/shellwest.c`)。"
+about = "MS Shell Dlg の 11 と 13 画素の 0x80 以上の字のゲスト (`guest/shellwest.c`)。"
 golden = true
 codepage = 1252
 
 [[guest]]
 name = "shellwestlarge"
-about = "MS Shell Dlg の大きい 0x80 以上の字のゲスト (`guest/shellwestlarge.c`)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "shellheights"
-about = "Microsoft Sans Serif の他の高さの字のゲスト (`guest/shellheights.c`)。"
+about = "MS Shell Dlg の 16 と 19 画素の 0x80 以上の字のゲスト (`guest/shellwestlarge.c`)。"
 golden = true
 codepage = 1252
 
