@@ -113,6 +113,20 @@ pub(crate) struct Copying {
     /// 上に重ねた大きさの変換か向きの変換の写しなら、集めている源の行。`this` は源の絵。
     #[save(11, absent = None)]
     pub(super) pull: Option<Pull>,
+    /// 画素を写すのでなく、GIF の絵の数か後ろの絵を尋ねているなら、その中身。
+    #[save(12, absent = None)]
+    pub(super) goal: Option<Goal>,
+}
+
+/// GIF のデコーダーに尋ねていること。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub(crate) enum Goal {
+    /// 絵の数。
+    #[save(1)]
+    Count,
+    /// この番号の絵。
+    #[save(2)]
+    Frame(#[save(1)] u32),
 }
 
 impl Copying {
@@ -154,7 +168,7 @@ pub(crate) fn started(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va,
     if !roomy && ctx.dll_mut().rooms.take() {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
-    let copying = Copying { this, stream, x: rect.x, y: rect.y, width: rect.size.width, height: rect.size.height, stride: buffer.stride, out, waiting: Waiting::Plain, lines: None, pull: None };
+    let copying = Copying { this, stream, x: rect.x, y: rect.y, width: rect.size.width, height: rect.size.height, stride: buffer.stride, out, waiting: Waiting::Plain, lines: None, pull: None, goal: None };
     let ticket = ticketed(ctx)?;
     if bitmap {
         return bmp::started(ctx, ticket, copying).map(Some);
@@ -188,6 +202,9 @@ pub(super) fn ticketed(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<u32, Halt
 pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
     let mut copying = ctx.dll_mut().copies.remove(&ticket).ok_or(state("画素を写す途中"))?;
     let answer = answered(ctx, copying.waiting, result, contents)?;
+    if copying.goal.is_some() {
+        return gif::sought(ctx, ticket, copying, &answer);
+    }
     if let Some(lines) = copying.lines.take() {
         return bmp::returned(ctx, ticket, copying, lines, &answer);
     }

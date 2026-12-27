@@ -26,6 +26,8 @@ const CONTROL: u32 = 4;
 const TEXT: u32 = 19;
 /// 実機で窓の切れ目にかかる形を測った、アプリの拡張の一つ目の小塊の長さ。
 const APPLICATION: u8 = 11;
+/// 絵の区切り。画素の小塊を飛ばすときの種類にも使う。
+const IMAGE: u8 = 0x2c;
 /// 画面の見出しが短いときの答え (WINCODEC_ERR_STREAMREAD)。
 const STREAM_READ: u32 = 0x8898_2f72;
 
@@ -73,11 +75,45 @@ impl Found {
     }
 }
 
+/// 読み手が持つ窓と、流れの位置。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub struct Held {
+    /// 窓の先頭の位置。
+    #[save(1)]
+    pub from: u64,
+    /// 窓。
+    #[save(2)]
+    pub window: Vec<u8>,
+    /// 流れの位置。
+    #[save(3)]
+    pub position: u64,
+    /// ここより前のバイトは使い終えた。
+    #[save(4)]
+    pub used: u64,
+}
+
+impl Held {
+    /// 位置 `at` を、読み直さずに窓の続きから読めるか。
+    ///
+    /// # 契約
+    /// - 後: 使い終えた所より後で、窓の中か窓の終わり @test(sake_windowscodecs_core::incoming::gif::animation::tests::the_order_matches_windows)
+    #[must_use]
+    pub fn reaches(&self, at: u64) -> bool {
+        let end = match u64::try_from(self.window.len()) {
+            Ok(len) => self.from.saturating_add(len),
+            Err(core::num::TryFromIntError { .. }) => u64::MAX,
+        };
+        self.used <= at && self.from <= at && at <= end
+    }
+}
+
 /// 次にすること。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Step {
     /// 流れを呼ぶ。
     Ask(Ask),
+    /// 絵の後で、ファイルの終わりの印を見た。
+    Ended,
     /// 最初の絵まで読んだ。
     Found(Found),
     /// 流れを返してこの HRESULT で断る。
@@ -259,6 +295,9 @@ pub struct Walk {
     /// 絵の記述子。
     #[save(9)]
     descriptor: [u8; 9],
+    /// 最初の絵より後をたどっている。
+    #[save(10, absent = false)]
+    skipping: bool,
 }
 
 /// 失敗の HRESULT か。
@@ -294,8 +333,29 @@ impl Walk {
     /// - 後: 先頭への移動 @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows)
     #[must_use]
     pub const fn new() -> (Self, Ask) {
-        let walk = Self { stage: Stage::Start, position: 0, saved: 0, from: 0, window: Vec::new(), screen: Vec::new(), block: 0, control: None, descriptor: [0; 9] };
+        let walk = Self { stage: Stage::Start, position: 0, saved: 0, from: 0, window: Vec::new(), screen: Vec::new(), block: 0, control: None, descriptor: [0; 9], skipping: false };
         (walk, Ask::Go { at: 0 })
+    }
+
+    /// 読み手の窓 `held` から、位置 `data` の画素を飛ばして次の絵へ向かう。窓が使えなければ、そこへ移って読み直す。
+    ///
+    /// # 契約
+    /// - 後: 次の呼び出しか、結果 @test(sake_windowscodecs_core::incoming::gif::animation::tests::the_order_matches_windows)
+    #[must_use]
+    fn onwards(screen: Vec<u8>, held: Held, data: u64) -> (Self, Step) {
+        let (mut walk, Ask::Go { .. } | Ask::Here | Ask::Read { .. } | Ask::Back { .. } | Ask::Stat | Ask::Release | Ask::Query { .. } | Ask::AddRef) = Self::new();
+        walk.screen = screen;
+        walk.skipping = true;
+        if held.reaches(data) {
+            walk.from = held.from;
+            walk.window = held.window;
+            walk.position = held.position;
+        } else {
+            walk.from = data;
+            walk.position = u64::MAX;
+        }
+        let step = walk.look(Want::Length { at: data, label: IMAGE });
+        (walk, step)
     }
 
     /// 直前の呼び出しの答え `answer` を受けて、次にすることを返す。
@@ -658,6 +718,7 @@ impl Walk {
         let Some(byte) = self.byte(at) else { return Step::Unmeasured };
         match want {
             Want::Introducer => match byte {
+                0x3b if self.skipping => Step::Ended,
                 0x21 => self.look(Want::Label),
                 0x2c => self.ask(Stage::Here(Inside::Image), Ask::Here),
                 _ => Step::Unmeasured,

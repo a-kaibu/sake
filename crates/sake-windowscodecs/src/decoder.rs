@@ -469,6 +469,9 @@ fn get_file_thumbnail(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _): (ComObjec
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_frame_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapDecoder::GetFrameCount";
+    if decoding(ctx, API, this.0)?.animation.is_some() {
+        return super::incoming::gif::counted(ctx, this.0, out);
+    }
     let count = u32::try_from(decoding(ctx, API, this.0)?.file.pictures.len()).map_err(|_| state("絵の数"))?;
     settled(given(out).and_then(|()| {
         super::frame::scanned(ctx, API, this.0, usize::MAX, true)?;
@@ -485,6 +488,9 @@ fn get_frame_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 fn get_frame(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, number, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapDecoder::GetFrame";
+    if decoding(ctx, API, this.0)?.animation.is_some() {
+        return super::incoming::gif::chosen(ctx, this.0, number.0, out);
+    }
     let known = super::frame::picture(decoding(ctx, API, this.0)?, number.0).is_some();
     settled(given(out).and_then(|()| {
         super::frame::scanned(ctx, API, this.0, host_len(number.0).saturating_add(1), false)?;

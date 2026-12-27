@@ -6,7 +6,7 @@
 use sake_save::Save;
 
 use super::super::{Answer, Ask};
-use super::WINDOW;
+use super::{Held, WINDOW};
 
 #[cfg(test)]
 mod tests;
@@ -121,6 +121,15 @@ impl Blocks {
                 self.pursue()
             }
         }
+    }
+
+    /// 読み終えた後の読み手の窓。使い終えた所 `used` は呼ぶ側が決める。
+    ///
+    /// # 契約
+    /// - 後: 持っている窓と流れの位置 @test(sake_windowscodecs_core::incoming::gif::animation::tests::the_order_matches_windows)
+    #[must_use]
+    pub fn held_window(&self, used: u64) -> Held {
+        Held { from: self.from, window: self.window.clone(), position: self.position, used }
     }
 
     /// 窓にある小塊を取り出して、足りなくなれば読み足す。
