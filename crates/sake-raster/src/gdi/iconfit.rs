@@ -91,12 +91,15 @@ pub fn masked(pixels: &[bool], from: Size<usize>, to: Size<usize>) -> Vec<bool> 
 ///
 /// # 契約
 /// - 後: 大きさは `to` の画素の数 @test(fitted_pictures_have_the_asked_size)
-fn picked(pixels: &[Pixel], from: Size<usize>, to: Size<usize>) -> Vec<Pixel> {
+#[must_use]
+pub fn picked(pixels: &[Pixel], from: Size<usize>, to: Size<usize>) -> Vec<Pixel> {
     let mut out = Vec::with_capacity(to.width.saturating_mul(to.height));
     for y in 0..to.height {
         let row = centred(y, Along { source: from.height, to: to.height }).saturating_mul(from.width);
         for x in 0..to.width {
-            out.extend(pixels.get(row.saturating_add(centred(x, Along { source: from.width, to: to.width }))).copied());
+            if let Some(pixel) = pixels.get(row.saturating_add(centred(x, Along { source: from.width, to: to.width }))) {
+                out.push(*pixel);
+            }
         }
     }
     out

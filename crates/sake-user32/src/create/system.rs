@@ -6,7 +6,6 @@ use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 
 use crate::class::{class_key, class_name};
-use crate::cases::User32Case;
 use crate::{Encoding, User};
 
 /// 子に作るクラスの名前 `name` が、ゲストのクラスに無いシステムのクラスなら、大文字にしたその名前。
@@ -25,10 +24,10 @@ pub(super) fn system_class(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (nam
     })
 }
 
-/// CreateWindowExW で親を渡して作るウィンドウ: comctl32 の一覧か、ゲストのクラスの子。
+/// CreateWindowExW で親を渡して作るウィンドウ: 持ち主のあるもの ([`wide_popup`])、comctl32 の一覧か、ゲストのクラスの子。
 ///
 /// # 契約
-/// - 拒む: WS_CHILD の無い (持ち主のある) ウィンドウと、[`crate::child::create`] の拒むものなら `End`
+/// - 拒む: [`wide_popup`] と [`crate::child::create`] の拒むものなら `End`
 /// - 後: 子を作り始める @test(sake::guests listwide::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
 pub(super) fn wide_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
     let [_, name, _, style, _, _, _, _, _, _, instance, _] = args;
@@ -47,23 +46,14 @@ pub(super) fn wide_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result
     }
 }
 
-/// CreateWindowExW で持ち主を渡して作る、comctl32 の tooltips_class32。
+/// CreateWindowExW で持ち主を渡して作るウィンドウ (ゲストのクラスか comctl32 の tooltips_class32)。
 ///
 /// # 契約
-/// - 拒む: 他のクラス、comctl32 を読み込んでいないプロセス、[`super::owner_of`] の拒む持ち主、[`super::create_top`] の拒むものなら `End`
-/// - 後: 持ち主のあるウィンドウを作り始める @test(sake::guests tooltip::the_default_host_matches_windows)
+/// - 拒む: [`super::owner_of`] の拒む持ち主、[`super::create_top`] の拒むもの (他のシステムのクラスも) なら `End`
+/// - 後: 持ち主のあるウィンドウを作り始める @test(sake::guests tooltip::the_default_host_matches_windows) @test(sake::guests themepop::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`super::create_top`] の失敗
 fn wide_popup(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
-    let api = Encoding::Wide.create_window();
-    let [_, name, _, _, _, _, _, _, parent, _, _, _] = args;
-    let key = match class_name(ctx, api, Encoding::Wide, name)? {
-        Ok(Ok(text)) => class_key(text),
-        Ok(Err(_)) => return Err(unsupported(api, User32Case::WideParentOrOwner)),
-        Err(reply) => return Ok(reply),
-    };
-    if key != crate::sysclass::TOOLTIPS_KEY || !crate::needs::comctl32_loaded(ctx) {
-        return Err(unsupported(api, User32Case::WideParentOrOwner));
-    }
-    let owner = super::owner_of(ctx.dll(), ctx.at().thread, parent).map_err(|case| unsupported(api, case))?;
+    let [_, _, _, _, _, _, _, _, parent, _, _, _] = args;
+    let owner = super::owner_of(ctx.dll(), ctx.at().thread, parent).map_err(|case| unsupported(Encoding::Wide.create_window(), case))?;
     super::create_top(ctx, Encoding::Wide, args, crate::Family::Owned { owner })
 }
