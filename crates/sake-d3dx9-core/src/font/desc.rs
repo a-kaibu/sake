@@ -40,7 +40,10 @@ pub struct Desc {
 #[must_use]
 pub fn face_of(units: &[u16]) -> [u16; FACE_UNITS] {
     let mut face = [0; FACE_UNITS];
-    for (to, &unit) in face.iter_mut().zip(units.iter().take_while(|&&unit| unit != 0).take(FACE_UNITS - 1)) {
+    for (to, &unit) in face.iter_mut().take(FACE_UNITS - 1).zip(units) {
+        if unit == 0 {
+            break;
+        }
         *to = unit;
     }
     face
