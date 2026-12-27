@@ -6,6 +6,7 @@
 
 #define CALLBACK_THREAD 0x00020000u
 
+IMPORT BOOL WINAPI ResetEvent(HANDLE event);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
 IMPORT HANDLE WINAPI CreateMutexA(void *attributes, BOOL owned, LPCSTR name);
 
