@@ -87,7 +87,7 @@ fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, shown: F
     if out.get() == 0 {
         return Ok(Reply::Return(S_FALSE));
     }
-    let code = stage.drawn().and_then(|stage| reader::parse(stage, &found.words)).map(Rc::new);
+    let code = stage.runs().and_then(|stage| reader::parse(stage, &found.words)).map(Rc::new);
     let made = make_shown(ctx, Kind::Child(Child::Shader(Shader { stage, code })), vec![device], Vec::new(), shown)?;
     put(ctx, api, out.get(), &made.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
