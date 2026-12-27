@@ -2,8 +2,7 @@
 
 use sake_gdi32_core::dc::Value;
 use crate::windowed::Pane;
-use super::{IcmError, IcmStep, Kept, Managed, asked_window, batch_step, icm_step, told_dimension, undrawable};
-use crate::colorref::ColorRef;
+use super::{IcmError, IcmStep, Managed, asked_window, batch_step, icm_step, told_dimension, undrawable};
 use crate::colorspace::Transform;
 use crate::cases::Gdi32Case;
 use sake::win::error::WinError;
