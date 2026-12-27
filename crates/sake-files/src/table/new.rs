@@ -97,6 +97,18 @@ impl Table {
         }
     }
 
+    /// ソケット `id` を起こす。
+    pub(crate) fn stir(&mut self, id: u64, bits: u32) {
+        self.wake(id, Side::Both, bits);
+    }
+
+    /// `AF_UNIX` の流れのソケット `id` の相手を起こす。
+    pub(crate) fn stir_peer(&mut self, id: u64, bits: u32) {
+        if let Some(peer) = self.pairs.peer(id) {
+            self.stir(peer, bits);
+        }
+    }
+
     pub(crate) fn counter_mut(&mut self, id: u64) -> Answer<&mut Counter> {
         self.counters.get_mut(&id).ok_or(Failure::Broken("数を数える口が無い"))
     }
