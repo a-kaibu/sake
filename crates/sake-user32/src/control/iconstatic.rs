@@ -130,7 +130,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
         return Err(refuse);
     }
     let size = static_extent(0);
-    let shown = super::super::family::shown(ctx.dll(), hwnd);
+    let shown = ctx.dll().windows.shown(hwnd);
     let (width, height) = window.window.size();
     // 見えるまま縮むと、親の上に前の絵が残る。
     if shown && (i64::from(width) > i64::from(size.width) || i64::from(height) > i64::from(size.height)) {
@@ -138,7 +138,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
     }
     let rect = sake_user32_core::insets::placed(Point { x: window.window.left, y: window.window.top }, size);
     let (user, surfaces, _) = needs::surfaces(ctx);
-    user.place(surfaces, hwnd, rect, rect).ok_or(state("アイコンの Static が無い"))?;
+    user.windows.place(surfaces, hwnd, rect, rect).ok_or(state("アイコンの Static が無い"))?;
     if let Some(Role::Control(Control { kind: Kind::IconStatic { icon }, .. })) = user.roles.of_mut(hwnd) {
         *icon = wparam;
     }
