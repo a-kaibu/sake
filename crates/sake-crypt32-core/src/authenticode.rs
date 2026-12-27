@@ -9,10 +9,14 @@ use sha1::Sha1;
 use sha2::{Sha256, Sha384, Sha512};
 
 use crate::der::{INTEGER, OCTET_STRING, OID, Reader, SEQUENCE, SET, oid_text};
-use crate::signed::{self, Certificate, Signer};
+use crate::signed::{self, Certificate, SignedData, Signer};
 
 #[cfg(test)]
 mod tests;
+mod timestamp;
+mod judge;
+
+pub use judge::{Judged, Status, judge};
 
 /// SPC_INDIRECT_DATA_OBJID。
 const INDIRECT_DATA: &str = "1.3.6.1.4.1.311.2.1.4";
@@ -55,16 +59,20 @@ pub fn check(file: &[u8]) -> Checked<'_> {
         return Checked::Unsigned;
     }
     let Some(data) = signed::embedded(file).and_then(signed::signed_data) else { return Checked::Unmeasured };
-    let [signer] = data.signers.as_slice() else { return Checked::Unmeasured };
     if data.content_type != INDIRECT_DATA {
         return Checked::Unmeasured;
     }
-    let (Some(hash), Some((content_hash, recorded))) = (hash_named(&signer.hash.oid), indirect_digest(data.content)) else {
-        return Checked::Unmeasured;
-    };
+    let Some((content_hash, recorded)) = indirect_digest(data.content) else { return Checked::Unmeasured };
     if digest(content_hash, layout.hashed.iter().filter_map(|range| file.get(range.clone()))) != recorded {
         return Checked::BadDigest;
     }
+    signed_chain(&data)
+}
+
+/// 署名者一人の SignedData の、署名者の署名と発行者の署名を確かめる。
+fn signed_chain<'a>(data: &SignedData<'a>) -> Checked<'a> {
+    let [signer] = data.signers.as_slice() else { return Checked::Unmeasured };
+    let Some(hash) = hash_named(&signer.hash.oid) else { return Checked::Unmeasured };
     let Some(first) = data.certificates.iter().position(|c| c.issuer == signer.issuer && c.serial == signer.serial) else {
         return Checked::Unmeasured;
     };
@@ -167,7 +175,12 @@ fn digest<'a>(hash: Hash, parts: impl Iterator<Item = &'a [u8]>) -> Vec<u8> {
 fn indirect_digest(content: &[u8]) -> Option<(Hash, &[u8])> {
     let mut outer = Reader::new(Reader::new(content).expect(SEQUENCE)?.body);
     outer.expect(SEQUENCE)?;
-    let mut info = Reader::new(outer.expect(SEQUENCE)?.body);
+    digest_info(outer.expect(SEQUENCE)?.body)
+}
+
+/// 方式の識別子と要約の並び (DigestInfo と MessageImprint の中身) から、方式と要約。
+fn digest_info(body: &[u8]) -> Option<(Hash, &[u8])> {
+    let mut info = Reader::new(body);
     let mut algorithm = Reader::new(info.expect(SEQUENCE)?.body);
     let hash = hash_named(&oid_text(algorithm.expect(OID)?.body)?)?;
     Some((hash, info.expect(OCTET_STRING)?.body))

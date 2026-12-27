@@ -161,7 +161,7 @@ fn parts_drawn(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, run: &Run, (x, y
 /// 篩型で絞らない: 番号と座標はどの値でも (外なら断る)
 #[flux_rs::spec(fn(&str, &Run, (i32, i32), (i32, i32), Option<Area>) -> Result<Option<Area>, End>)]
 fn chosen_area(api: &'static str, run: &Run, (x, y): (i32, i32), (first, last): (i32, i32), given: Option<Area>) -> Result<Option<Area>, End> {
-    let columns = chosen(&run.spans(), &run.widths, first, last).ok_or(unsupported(api, Usp10Case::TooWide))?;
+    let columns = chosen(&run.spans(), &run.widths, first..last).ok_or(unsupported(api, Usp10Case::TooWide))?;
     let Some((start, end)) = columns else {
         return Ok(None);
     };

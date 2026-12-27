@@ -4,6 +4,8 @@
 //! できる。プロセスでそのクラスの最初のウィンドウを作ると最後のエラーが 0 になり、他は変わらない。できた後で親へ
 //! WM_PARENTNOTIFY (下位 WM_CREATE、上位は番号) を送り、答えを使わずに子を返す。
 
+use sake_user32_core::template::Styles;
+use crate::control::Surroundings;
 use sake::end::End;
 use sake::win::api::unsupported;
 use sake::win::callback::{Arg, Then};
@@ -78,7 +80,7 @@ pub(crate) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
-    let plan = super::plan(class, style, ex_style, text.is_empty(), false).map_err(|case| unsupported(API, case))?;
+    let plan = super::plan(class, Styles { style, ex_style }, Surroundings { blank: text.is_empty(), comctl32: false }).map_err(|case| unsupported(API, case))?;
     if plan.ex_style != 0 || !matches!(plan.kind, Kind::TextStatic | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::Edit { multiline: false, .. }) {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }

@@ -13,17 +13,21 @@
 /// user32 の関数の表の一行 ([`sake::win::api::api`])。処理の前に、プロセスで一度だけの準備の観測を、その行の [`frame::FirstUse`] で進める。
 /// 四つ目に書かなければ、測っていない関数 ([`frame::FirstUse::UNMEASURED`])。
 macro_rules! row {
-    ($dll:ident, $name:literal, portable $handler:expr) => {
+    ($dll:ident, $name:literal, portable $handler:expr $(, loads $deed:ident)?) => {
+        row!($dll, $name, portable $handler, $crate::frame::FirstUse::UNMEASURED $(, loads $deed)?)
+    };
+    ($dll:ident, $name:literal, portable $handler:expr, $first:expr $(, loads $deed:ident)?) => {
         ::sake::win::api::Api {
-            args: ::sake::win::portable::args_of(&$handler),
-            call: ::sake::win::api::Handler(|loans, win, env, call| {
-                $crate::saw(loans, win, $crate::frame::FirstUse::UNMEASURED)?;
-                ::sake::win::portable::dispatch($handler, loans, (win, env), call)
-            }),
-            widths: ::sake::win::api::Widths::Both,
             module: ::sake::win::api::Dll::$dll,
             name: $name,
-            deeds: ::sake::win::companions::deeds!(),
+            args: ::sake::win::portable::args_of(&$handler),
+            call: ::sake::win::api::Handler(|loans, win, env, call| {
+                $crate::saw(loans, win, $first)?;
+                ::sake::win::portable::dispatch($handler, loans, (win, env), call)
+            }),
+            deeds: ::sake::win::companions::deeds!($($deed)?),
+            widths: ::sake::win::api::Widths::Both,
+            classes: ::sake::win::portable::classes_of(&$handler),
         }
     };
     ($dll:ident, $name:literal, wide $handler:expr) => {
@@ -43,6 +47,7 @@ macro_rules! row {
             }),
             deeds: ::sake::win::companions::deeds!($($deed)?),
             widths: ::sake::win::api::Widths::Narrow,
+            classes: ::std::vec::Vec::new,
         }
     };
 }

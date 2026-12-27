@@ -224,14 +224,23 @@ pub fn source(register: Register, alpha: bool) -> u32 {
     register.bank.word() | u32::from(register.number) | swizzle
 }
 
-/// 印 `target` へ書く命令の、読み元の読む印。`product` は色の内積 (dp3) か。
+/// 読み元の書き方。
+#[derive(Clone, Copy, Debug)]
+pub struct Taken {
+    /// 透明度を選んでいる。
+    pub alpha: bool,
+    /// 色の内積 (dp3) の読み元。
+    pub product: bool,
+}
+
+/// 印 `target` へ書く命令の、書き方 `taken` の読み元の読む印。
 ///
 /// # 契約
 /// - 後: 透明度を選べば透明度だけ、内積は赤・緑・青、他は書く印と同じ @test(sake::guests asmps10::the_default_host_matches_windows) @kani(d3dx_reads_of_a_source)
-pub const fn reads(target: Channels, alpha: bool, product: bool) -> Channels {
-    if alpha {
+pub const fn reads(target: Channels, taken: Taken) -> Channels {
+    if taken.alpha {
         Channels::ALPHA
-    } else if product {
+    } else if taken.product {
         Channels::COLOR
     } else {
         target

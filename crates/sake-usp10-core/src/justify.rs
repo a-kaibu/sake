@@ -2,6 +2,8 @@
 //!
 //! 分け方は Windows 実機 (guest/uspmath.golden) で測った。
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// 幅の割り振りでのグリフの扱い (SCRIPT_VISATTR の uJustification)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Weight {
@@ -34,19 +36,25 @@ pub const fn weight_of(visible: u16) -> Option<Weight> {
     }
 }
 
-/// 残りの幅 `rest` を、まだ受けていない `left` 個で分けるときの、次の一つの分。
+/// 分け残した幅と、まだ受けていない数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Share {
+    /// 残りの幅。
+    pub rest: i32,
+    /// まだ受けていない数。
+    pub left: i32,
+}
+
+/// `share` の残りの幅を、まだ受けていない数で分けるときの、次の一つの分。
 ///
 /// # 契約
 /// - 後: 0 へ切り捨てた商。`left` が 0 なら 0 @kani(usp10_portions_add_up)
 ///
 /// 篩型で絞らない: 幅はどの値でも (割るだけ)
 #[must_use]
-#[flux_rs::spec(fn(i32, i32) -> i32)]
-pub const fn portion(rest: i32, left: i32) -> i32 {
-    match rest.checked_div(left) {
-        Some(part) => part,
-        None => 0,
-    }
+#[flux_rs::spec(fn(Share) -> i32)]
+pub fn portion(share: Share) -> i32 {
+    share.rest.checked_div(share.left).absent(Absent::DividedByZero, 0)
 }
 
 /// `taking` の選ぶグリフの進みへ、前から順に `extra` を等分して足す。
@@ -67,7 +75,7 @@ fn spread<F: Fn(usize) -> bool>(steps: &mut [i32], extra: i32, taking: F) {
     let mut rest = extra;
     for (at, step) in steps.iter_mut().enumerate() {
         if taking(at) {
-            let part = portion(rest, left);
+            let part = portion(Share { rest, left });
             *step = step.wrapping_add(part);
             rest = rest.wrapping_sub(part);
             left = left.saturating_sub(1);
@@ -82,8 +90,8 @@ fn spread<F: Fn(usize) -> bool>(steps: &mut [i32], extra: i32, taking: F) {
 ///
 /// 篩型で絞らない: 幅はどの値でも (割るだけ)
 #[flux_rs::spec(fn(i32) -> i32)]
-const fn quarter(average: i32) -> i32 {
-    portion(average.saturating_add(2), 4)
+fn quarter(average: i32) -> i32 {
+    portion(Share { rest: average.saturating_add(2), left: 4 })
 }
 
 /// 選ぶ条件に合うグリフの数。
@@ -118,7 +126,7 @@ fn average(weights: &[Weight], steps: &[i32], front: usize) -> i32 {
             count = count.saturating_add(1);
         }
     }
-    portion(total, count)
+    portion(Share { rest: total, left: count })
 }
 
 /// 進み `steps` の並びの幅を `extra` だけ変えた進み。
@@ -146,8 +154,8 @@ pub fn justified(weights: &[Weight], steps: &[i32], extra: i32) -> Vec<i32> {
     let first = extra.min(each.saturating_mul(3).saturating_mul(blanks));
     spread(&mut wide, first, blank);
     let mut rest = if blanks == 0 { extra } else { extra.saturating_sub(first) };
-    if blanks != 0 && letters != 0 && portion(rest, letters) < quarter(each) {
-        let odd = rest.checked_rem(letters).unwrap_or(0);
+    if blanks != 0 && letters != 0 && portion(Share { rest, left: letters }) < quarter(each) {
+        let odd = rest.checked_rem(letters).absent(Absent::DividedByZero, 0);
         spread(&mut wide, odd, letter);
         rest = rest.saturating_sub(odd);
     }

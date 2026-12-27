@@ -21,8 +21,8 @@ use crate::win::word::Word;
 
 /// スレッドごとの記憶域の関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "TlsAlloc", tls_alloc),
-    api!(Kernel32, "TlsFree", tls_free),
+    api!(Kernel32, "TlsAlloc", portable tls_alloc),
+    api!(Kernel32, "TlsFree", portable tls_free),
 ];
 
 /// スレッド環境の TlsSlots の位置。

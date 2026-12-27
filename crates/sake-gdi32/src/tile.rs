@@ -26,7 +26,7 @@ use sake::win::{Reply, state};
 
 /// 模様のブラシを作る関数。
 pub static APIS: [Api; 3] = [
-    api!(Gdi32, "CreatePatternBrush", create_pattern_brush),
+    api!(Gdi32, "CreatePatternBrush", portable create_pattern_brush),
     api!(Gdi32, "CreateDIBPatternBrush", create_dib_pattern_brush),
     api!(Gdi32, "CreateDIBPatternBrushPt", create_dib_pattern_brush_pt),
 ];

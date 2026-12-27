@@ -25,6 +25,7 @@ use sake::win::api::{Api, Dll, FALSE, TRUE, api, unsupported};
 use sake::win::error::WinError;
 use sake::win::kernel32::folders::{Chars, Named, read_name};
 use sake::win::ctx::Ctx;
+use sake_version_core::places::{Base, Tree};
 use crate::version::{TABLES, Version, VersionRead};
 use sake::win::leaf::called;
 use sake::win::{Answered, Pending, Reply, Whole};
@@ -41,7 +42,7 @@ pub static APIS: [Api; 8] = [
     api!(Version, "VerLanguageNameA", ver_language_name_a),
     api!(Version, "VerLanguageNameW", ver_language_name_w),
     api!(Version, "GetFileVersionInfoSizeA", get_file_version_info_size_a),
-    api!(Version, "GetFileVersionInfoSizeW", get_file_version_info_size_w),
+    api!(Version, "GetFileVersionInfoSizeW", portable get_file_version_info_size_w),
     api!(Version, "GetFileVersionInfoA", get_file_version_info_a),
     api!(Version, "GetFileVersionInfoW", get_file_version_info_w),
     api!(Version, "VerQueryValueA", ver_query_value_a),
@@ -102,7 +103,7 @@ fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32, chars: C
     if data.size > u32::from(u16::MAX) {
         return Err(unsupported(api, VersionCase::VersionInfoTooLarge));
     }
-    let from = ctx.core().image_base().wrapping_add(data.rva);
+    let from = Va::new(Base(ctx.core().image_base().get()).plus(data.rva));
     let Ok(bytes) = abi::read_vec(ctx.process(), ctx.env(), from, sake::guest::host_len(data.size)).or_fault()? else {
         return Err(unsupported(api, VersionCase::UnreadableVersionInfo));
     };
@@ -360,21 +361,21 @@ fn query_value(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, chars: Chars, 
     };
     let offset = if found.text && chars == Chars::Ansi {
         let mut mark = [0u8; SIGNATURE.len()];
-        let end = u32::try_from(tree_len).map_err(|_| unsupported(api, VersionCase::ValuePosition))?;
-        if abi::read_into(ctx.process(), ctx.env(), Va::new(block.wrapping_add(end)), &mut mark).or_fault()?.is_err() || mark != SIGNATURE {
+        let tree_at = Tree { block: Base(block), len: tree_len, mark_len: SIGNATURE.len() };
+        let end = tree_at.mark().ok_or(unsupported(api, VersionCase::ValuePosition))?;
+        if abi::read_into(ctx.process(), ctx.env(), Va::new(end), &mut mark).or_fault()?.is_err() || mark != SIGNATURE {
             return Err(unsupported(api, VersionCase::BufferWithoutFe2x));
         }
         let ansi = ansi_text(&tree, found).ok_or(unsupported(api, VersionCase::EmptyOrNonAsciiValue))?;
-        let copy = found.at.checked_add(tree_len).and_then(|at| at.checked_add(SIGNATURE.len())).ok_or(unsupported(api, VersionCase::ValuePosition))?;
-        let copy = u32::try_from(copy).map_err(|_| unsupported(api, VersionCase::ValuePosition))?;
-        if abi::write_bytes(ctx.process(), ctx.env(), Va::new(block.wrapping_add(copy)), &ansi).or_fault()?.is_err() {
+        let copy = tree_at.copy_of(found.at).ok_or(unsupported(api, VersionCase::ValuePosition))?;
+        if abi::write_bytes(ctx.process(), ctx.env(), Va::new(copy.address), &ansi).or_fault()?.is_err() {
             return Err(unsupported(api, VersionCase::UnwritableBuffer));
         }
-        copy
+        copy.offset
     } else {
         u32::try_from(found.at).map_err(|_| unsupported(api, VersionCase::ValuePosition))?
     };
-    if abi::write_u32(ctx.process(), ctx.env(), Va::new(value), block.wrapping_add(offset)).or_fault()?.is_err() {
+    if abi::write_u32(ctx.process(), ctx.env(), Va::new(value), Base(block).plus(offset)).or_fault()?.is_err() {
         return Err(unsupported(api, VersionCase::UnwritableValueOut));
     }
     if abi::write_u32(ctx.process(), ctx.env(), Va::new(len), u32::from(found.len)).or_fault()?.is_err() {

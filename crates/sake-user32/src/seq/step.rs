@@ -96,6 +96,22 @@ pub enum Step {
     /// コントロールの、親に色を問わない部分を描く ([`crate::control::paint::quiet`])。
     #[save(19)]
     Quiet(#[save(1)] Hwnd),
+    /// 一覧の続き: 前に送った知らせの答えを見て、次の段を決める ([`crate::inherited::listview::act`])。
+    #[save(26)]
+    List {
+        /// 一覧。
+        #[save(1)]
+        list: Hwnd,
+        /// 行うこと。
+        #[save(2)]
+        act: crate::inherited::listview::Act,
+        /// 前の知らせの答え (LVN_GETDISPINFO は文字の番地)。
+        #[save(3)]
+        answer: u32,
+    },
+    /// 列の結果をこの値にする。
+    #[save(27)]
+    Finish(#[save(1)] u32),
     /// そのスレッドの最後のエラーを ERROR_SUCCESS にする (Windows 実機で列の途中で 0 になるところ)。
     #[save(20)]
     Succeed,

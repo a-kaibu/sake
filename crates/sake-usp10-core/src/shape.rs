@@ -2,6 +2,7 @@
 //!
 //! 答えは Windows 実機 (guest/uspshape.golden) で測った。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::itemize::{CONTROL, SPACE};
 use crate::kinds::Kind;
 
@@ -64,21 +65,40 @@ pub const fn wants_digits(script: u16) -> bool {
     matches!(script, 4 | 6)
 }
 
-/// 文字 `unit` (種類 `kind`) の、文字の種類 `script` の部分でのグリフと SCRIPT_VISATTR。`own` は書体の番号、`blank` は空白の番号。
+/// グリフにする文字。
+#[derive(Clone, Copy, Debug)]
+pub struct Letter {
+    /// 文字。
+    pub unit: u16,
+    /// その文字の種類。
+    pub kind: Kind,
+}
+
+/// 書体の引いた番号。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Glyphs {
+    /// 文字の番号。書体が持たなければ `None`。
+    pub own: Option<u16>,
+    /// 空白の番号。
+    pub blank: u16,
+}
+
+/// 文字 `letter` の、文字の種類 `script` の部分でのグリフと SCRIPT_VISATTR。番号は `glyphs` から選ぶ。
 ///
 /// # 契約
 /// - 後: 制御文字の種類の部分では、[`is_hidden`] の制御文字・書体の持たない復帰・制御文字でない字 (改ページを除く) は空白の番号の幅の無い印、残りは書体の番号 (無ければ 0) の空白の印。他の種類の部分では書体の番号で、空白と改ページだけが空白の印、どれも [`SHAPED`] @test(controls_are_hidden_or_blank) @test(sake::guests uspshape::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字と番号はどの値でも (表を引くだけ)
 #[must_use]
-#[flux_rs::spec(fn(u16, Kind, u16, Option<u16>, u16) -> (u16, u16))]
-pub fn glyph_of(unit: u16, kind: Kind, script: u16, own: Option<u16>, blank: u16) -> (u16, u16) {
+#[flux_rs::spec(fn(Letter, u16, Glyphs) -> (u16, u16))]
+pub fn glyph_of(letter: Letter, script: u16, glyphs: Glyphs) -> (u16, u16) {
+    let (Letter { unit, kind }, Glyphs { own, blank }) = (letter, glyphs);
     if script != u16::from(CONTROL) {
-        (own.unwrap_or(0), SHAPED | if matches!(unit, FORM_FEED | 0x20) { BLANK } else { LETTER })
+        (own.absent(Absent::NotFound, 0), SHAPED | if matches!(unit, FORM_FEED | 0x20) { BLANK } else { LETTER })
     } else if kind.script != CONTROL && unit != FORM_FEED || is_hidden(unit) || unit == 0x0D && own.is_none() {
         (blank, HIDDEN)
     } else {
-        (own.unwrap_or(0), BLANK)
+        (own.absent(Absent::NotFound, 0), BLANK)
     }
 }
 

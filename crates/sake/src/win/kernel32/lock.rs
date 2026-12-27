@@ -19,7 +19,7 @@ use crate::win::{Reply, state};
 pub static APIS: [Api; 3] = [
     api!(Kernel32, "LockFile", lock_file),
     api!(Kernel32, "UnlockFile", unlock_file),
-    api!(Kernel32, "FlushFileBuffers", flush_file_buffers),
+    api!(Kernel32, "FlushFileBuffers", portable flush_file_buffers),
 ];
 
 /// 錠と書き出しの相手になるもの。
