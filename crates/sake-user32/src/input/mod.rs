@@ -487,7 +487,7 @@ fn queue_input(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, (message, wparam,
     let time = TickCount::at(env.kernel.now());
     let serial = user.desktop.take_serial();
     let lparam = if let Kind::Raw(_) = kind { raw::handle(serial) } else { lparam };
-    let entry = Queued { serial, message: Message { hwnd: hwnd.0, message, wparam: u64::from(wparam), lparam: u64::from(lparam), time, pt }, kind, extra };
+    let entry = Queued { serial, message: Message { hwnd: hwnd.0, message, wparam: u64::from(wparam), lparam: sake_user32_core::message::signed(lparam), time, pt }, kind, extra };
     super::msg::ensure_queue(user, env, thread)?;
     let queue = super::msg::queue(user, thread)?;
     queue.push_input(entry);

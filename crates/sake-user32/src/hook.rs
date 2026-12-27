@@ -4,6 +4,7 @@
 //! 取り出したメッセージ (残して見るものも) をゲストの MSG に書いた後で呼び、wParam は取り除くなら 1。関数の書き換えた MSG が
 //! GetMessage と PeekMessage の答えになる。
 
+use sake::win::portable::MsgAt;
 use kome::ThreadId;
 use sake::end::End;
 use sake::guest::Va;
@@ -89,7 +90,7 @@ impl Hooks {
 pub struct Taken {
     /// ゲストの MSG の番地。
     #[save(1)]
-    pub msg: u32,
+    pub msg: MsgAt,
     /// GetMessage か。
     #[save(2)]
     pub get: bool,
@@ -122,7 +123,7 @@ fn call(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, (handle, hook): (u32, Hoo
 /// - 後: 最後に掛けたフックを、code 0、wParam は取り除くなら 1、lParam は MSG で呼ぶ。無ければ返す @test(sake::guests hookown::the_default_host_matches_windows)
 pub(crate) fn fetched(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, taken: Taken, message: Message) -> Result<Reply, End> {
     match ctx.dll().local.hooks.latest(thread, None) {
-        Some(hook) => Ok(call(ctx, thread, hook, [0, u32::from(taken.removed), taken.msg], HookAfter::Fetched(taken))),
+        Some(hook) => Ok(call(ctx, thread, hook, [0, u32::from(taken.removed), taken.msg.at().get()], HookAfter::Fetched(taken))),
         None => crate::retrieve::taken(ctx, message.message, taken.get, taken.removed),
     }
 }
