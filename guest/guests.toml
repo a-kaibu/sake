@@ -12920,3 +12920,9 @@ name = "gl2blend"
 about = "OpenGL 2.x の混ぜ方の追加を確かめるゲスト (`guest/gl2blend.c`)。"
 golden = true
 compat = true
+
+[[guest]]
+name = "gl2multi"
+about = "OpenGL 2.x の複数のテクスチャを確かめるゲスト (`guest/gl2multi.c`)。"
+golden = true
+compat = true
