@@ -3,7 +3,7 @@ use super::{Facing, OutlinePoint, Spot, Stroke, figure};
 /// 直線で戻る輪郭は戻る線を渡さず、制御点から始まる輪郭は終わりの点から始まる。二つ続く制御点は中点を通る。
 #[test]
 fn a_contour_becomes_lines_and_curves() {
-    let spot = Spot { scale: 1.0, origin: [0.0, 0.0], turned: None };
+    let spot = Spot { scale: 1.0, origin: [0.0, 0.0], turned: None, oblique: false };
     let point = |(x, y, on)| OutlinePoint { x, y, on };
     let drawn = |points: &[(i16, i16, bool)]| {
         let mut strokes = Vec::new();
@@ -32,7 +32,7 @@ proptest! {
     #[test]
     fn every_contour_is_one_closed_figure(contour in any_contour()) {
         let mut strokes = vec![Stroke::Fill];
-        let made = figure(&contour, Spot { scale: 0.5, origin: [3.0, 4.0], turned: None }, &mut strokes);
+        let made = figure(&contour, Spot { scale: 0.5, origin: [3.0, 4.0], turned: None, oblique: false }, &mut strokes);
         let loose = contour.first().zip(contour.last()).is_some_and(|(first, last)| !first.on && !last.on);
         prop_assert_eq!(made.is_none(), loose);
         if made.is_some() && !contour.is_empty() {

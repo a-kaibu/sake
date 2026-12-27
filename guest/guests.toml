@@ -9583,6 +9583,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwsimoutline"
+about = "DirectWrite の模した太字と斜体の書体の輪郭と字の寸法のゲスト (`guest/dwsimoutline.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwmode"
 about = "DirectWrite の書体の実体の、勧める描画の方法のゲスト (`guest/dwmode.c`)。"
 golden = true
