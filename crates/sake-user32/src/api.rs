@@ -12,7 +12,7 @@ use super::richedit::get_class_info_ex_a;
 use super::create::{create_window_ex_a, create_window_ex_w};
 use super::defproc::{def_window_proc_a, def_window_proc_w};
 use super::input::send::send_input;
-use super::input::api::{get_async_key_state, get_key_state, show_window, translate_message};
+use super::input::api::{get_async_key_state, get_key_state, show_window, show_window_async, translate_message};
 use super::input::focus::{get_active_window, get_focus, set_focus};
 use super::input::foreground::{get_foreground_window, set_foreground_window};
 use super::input::cursor::{clip_cursor, get_cursor_info, get_cursor_pos, set_cursor_pos};
@@ -29,7 +29,7 @@ use sake::win::{Env, Reply, state};
 use kome::ProcessId;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 60] = [
+pub static APIS: [Api; 61] = [
     row!(User32, "RegisterClassA", register_class_a, crate::frame::FirstUse::BOTH),
     row!(User32, "RegisterClassExA", register_class_ex_a, crate::frame::FirstUse::CALLED),
     row!(User32, "UnregisterClassA", portable unregister_class_a),
@@ -63,6 +63,7 @@ pub static APIS: [Api; 60] = [
     row!(User32, "InvertRect", invert_rect),
     row!(User32, "DrawFocusRect", portable draw_focus_rect),
     row!(User32, "ShowWindow", portable show_window),
+    row!(User32, "ShowWindowAsync", portable show_window_async),
     row!(User32, "SetForegroundWindow", portable set_foreground_window),
     row!(User32, "GetForegroundWindow", get_foreground_window),
     row!(User32, "SetActiveWindow", set_active_window),

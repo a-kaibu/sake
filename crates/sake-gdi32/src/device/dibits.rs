@@ -53,8 +53,6 @@ impl<'a> From<&'a Dib> for Image<'a> {
 
 /// # 契約
 /// - 後: 実際に写す行数とバッファ内の行数。上から下の SetDIBits は、指定行数が残りの高さを超えてもバッファの最後の行から数える @test(all_scanline_orders_and_offsets) @kani(gdi_dibits_rows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub(super) fn transfer_rows(direction: Direction, buffer: Layout, height: u32, start: u32, lines: u32) -> (u32, u32) {
     let count = lines.min(height.saturating_sub(start));
     let rows = if direction == Direction::Write && buffer.top_down() { lines } else { count };
@@ -66,8 +64,6 @@ pub(super) fn transfer_rows(direction: Direction, buffer: Layout, height: u32, s
 /// # 契約
 /// - 拒む: 行の範囲外か、位置が収まらなければ None
 /// - 後: 上向きの並びなら j 行目、上から下の並びなら rows-1-j 行目の先頭 @test(all_scanline_orders_and_offsets)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn row_offset(layout: Layout, rows: u32, j: u32) -> Option<u32> {
     let reversed = rows.checked_sub(j.checked_add(1)?)?;
     let index = if layout.top_down() { reversed } else { j };
@@ -207,11 +203,7 @@ impl Plane {
 /// # 契約
 /// - 拒む: DIB_PAL_COLORS、無効な形式、読めないか書けないメモリ、色表にない番号、直の色から 8 ビットの色表へ読む GetDIBits、`transferred` の拒む色は End
 /// - 後: 両側の形式と行の向きに従って画素を写す。Get は 0 行でも 1、上から下の Set は指定行数を返す。行末の余白と最後のバイトの未使用ビットは、Get なら 0 にし、Set なら保つ @test(sake::guests dibpad::the_default_host_matches_windows) @test(sake::guests ddbbits::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 色表と画素を書く途中で止まる
 /// - 順序: GetDIBits は見出しに続く色表またはマスクを書いてから画素を写す
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(ProcessId, &mut Env, &Image, Direction, [u32; 5]) -> Result<Reply, End>)]
 pub(super) fn copy(process: ProcessId, env: &mut Env<'_>, image: &Image<'_>, direction: Direction, [start, lines, bits, info, usage]: [u32; 5]) -> Result<Reply, End> {
     let api = match direction { Direction::Read => "GetDIBits", Direction::Write => "SetDIBits" };

@@ -5168,6 +5168,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   19? u32,
   20? `sake_gl::array::Arrays`,
   21? list `sake_gl::array::Saved`,
+  22? `sake_gl::texture::cloth::Slopes`,
 };
 `sake_gl::context::Matrices` = {
   1 `sake_gl::stack::Stack<32>`,
@@ -5421,6 +5422,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 array 4 list f32,
   5 array 4 list f32,
   6 f32,
+  7? { 1? array 4 list f32, },
 };
 `sake_gl::shape::Batch` = {
   1 `sake_gl::shape::camera::Camera`,
@@ -5587,6 +5589,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gl::texture::blend::Env` = {
   1 u32,
   2 array 4 list f32,
+};
+`sake_gl::texture::cloth::Slopes` = {
+  1 array 3 list f32,
+  2 array 3 list f32,
 };
 `sake_gl::texture::coords::Gen` = {
   1 u32,
@@ -8066,6 +8072,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   47? `sake::run::options::PopupMenus`,
   48? `sake::run::options::CodePage`,
   49? list { 1 u32, 2 `sake_user32::longs::LongHighs`, },
+  50? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 list `sake_user32::seq::step::Step`, },
 };
 `sake_user32::Window` = {
   1 u16,
@@ -8937,6 +8944,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   14 bool,
   15 u16,
   16 { 1? `sake_user32::input::Click`, },
+  17? bool,
 };
 `sake_user32::queue::Queues` = {
   1 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_user32::queue::Queue`, },
@@ -8968,6 +8976,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 u64, },
   3 { 1 u64, 2 `sake_user32::hit::Hit`, },
   4 { 1 u64, 2 `sake_user32::hit::Hit`, },
+  5 {},
 >;
 `sake_user32::seat::Seat` = {
   1 `sake_geom::Rect<i32>`,
@@ -9165,6 +9174,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   25 { 1 u32, },
   26 { 1 u32, 2 `sake_user32::inherited::listview::Act`, 3 u32, },
   27 { 1 u32, },
+  28 { 1 u32, 2 u32, },
 >;
 `sake_user32::station::Handed` = {
   1 { 1? u32, },

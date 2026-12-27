@@ -18,9 +18,6 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: 番号 `index` のハンドルに `color` の単色のブラシがある @kani(gdi_system_brush_handles) @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(system_brushes_are_kept)
-    /// - 変える: self.objects
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (下位の 8 ビットを使う)
     #[flux_rs::spec(fn(&mut Self, u8, Rgb) -> Hgdi)]
     pub fn system_brush(&mut self, index: u8, color: Rgb) -> Hgdi {
         let handle = system_brush_handle(index);
@@ -32,9 +29,6 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: DC があり `font` が 0 でなければ、選んでいるフォントが `font` @test(sake::guests ctlpaint::the_default_host_matches_windows)
-    /// - 変える: self.objects
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, Hgdi, u32))]
     pub fn control_font(&mut self, dc: Hgdi, font: u32) {
         if font != 0 && let Some(state) = self.dc_state_mut(dc) {
@@ -47,9 +41,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: DC でなければ `None`
     /// - 後: 選んでいるフォントが `font` で、答えは前のもの @test(sake::guests tabpaint::the_default_host_matches_windows)
-    /// - 変える: self.objects
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, Hgdi, u32) -> Option<ChosenFont>)]
     pub fn lend_font(&mut self, dc: Hgdi, font: u32) -> Option<ChosenFont> {
         let state = self.dc_state_mut(dc)?;
@@ -62,9 +53,6 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: DC があれば、選んでいるフォントが `before` @test(sake::guests tabpaint::the_default_host_matches_windows)
-    /// - 変える: self.objects
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, Hgdi, ChosenFont))]
     pub fn restore_font(&mut self, dc: Hgdi, before: ChosenFont) {
         if let Some(state) = self.dc_state_mut(dc) {
@@ -77,8 +65,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: DC でなければ `None`
     /// - 後: 文字の色と背景の色 @test(sake::guests ctlpaint::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[must_use]
     pub fn control_colors(&self, dc: Hgdi) -> Option<(ColorRef, ColorRef)> {
         self.dc_ref(dc).map(|state| (state.attributes.text, state.attributes.background))
@@ -89,8 +75,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: DC でないか、TA_* の印のある DC、番号の色は `None`
     /// - 後: 文字の色と背景の色 @test(sake::wizard drawpanel_matches_japanese_windows) @test(sake::wizard wizlist_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, Hgdi) -> Option<(super::surface::Rgb, Option<super::surface::Rgb>)>)]
     #[must_use]
     pub fn text_colors(&self, dc: Hgdi) -> Option<(super::surface::Rgb, Option<super::surface::Rgb>)> {
@@ -104,9 +88,6 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: DC があれば背景の塗り方が TRANSPARENT @test(sake::wizard wizlist_matches_japanese_windows)
-    /// - 変える: self.objects
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, Hgdi))]
     pub fn leave_background(&mut self, dc: Hgdi) {
         if let Some(state) = self.dc_state_mut(dc) {
@@ -118,9 +99,6 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: DC があれば文字の色が `text`、背景の色が `background` @test(sake::guests ctlpaint::the_default_host_matches_windows)
-    /// - 変える: self.objects
-    ///
-    /// 篩型で絞らない: 色はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, Hgdi, ColorRef, ColorRef))]
     pub fn set_control_colors(&mut self, dc: Hgdi, text: ColorRef, background: ColorRef) {
         if let Some(state) = self.dc_state_mut(dc) {
@@ -135,10 +113,7 @@ impl Gdi {
 /// # 契約
 /// - 拒む: 描けない面、色の番号の面 (近い色への丸めを Windows で測っていない)、`pixel` が `None` を返す位置なら `End`
 /// - 後: 面と切り抜きの中の長方形の画素が `pixel` の色、外は前のまま @test(sake::guests seldir::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 切り抜きの長方形の幾つかを塗った後で止まる
-///
-/// 篩型で絞らない: 位置と大きさはどの値でも (面の外は切る)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, ((i32, i32), (u32, u32)), F) -> Result<(), End>)]
 pub fn merge<F: FnMut((u32, u32), Rgb) -> Option<Rgb>>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, ((x, y), (width, height)): ((i32, i32), (u32, u32)), mut pixel: F) -> Result<(), End> {
     let target = draw_target(ctx, api, dc.0)?;

@@ -133,9 +133,6 @@ impl Target {
     /// # 契約
     /// - 拒む: [`ColorRef::color`] の拒む COLORREF なら `End`
     /// - 後: DC の選ぶパレットと画素の色表で求めた色 @test(sake::guests palrgb::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub(super) fn color(&self, gdi: &Gdi, api: &'static str, color: ColorRef) -> Result<Rgb, End> {
         color.color(gdi.selected_palette(self.dc.palette)?, self.pixels.palette()).map_err(|outside| unsupported(api, Gdi32Case::from(outside)))
     }
@@ -151,7 +148,6 @@ pub(super) fn draw_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32
 /// # 契約
 /// - 拒む: [`undrawable`] の設定の DC、画面の DC なら `End`。DC のウィンドウが無いか面の大きさが無ければ `End` (内部の不変条件の違反)
 /// - 後: DC の写し、描く画素 (DIB の写しかウィンドウと並び)、面の全体 (ウィンドウなら画面に入る所) をシステムの clip と DC の clip で切った領域。既定の 1x1 のビットマップを選んだ DC なら領域は空 @test(the_gdi_scenario_matches_windows) @test(sake::guests defdraw::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 fn target_of(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Result<Target, End> {
     if let Some(case) = undrawable(current) {
         return Err(unsupported(api, case));
@@ -183,8 +179,6 @@ fn target_of(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Re
 /// # 契約
 /// - 拒む: [`draw_target`] の拒む DC なら `End`
 /// - 後: DC の切り抜きを外した [`draw_target`] の答え @test(sake::guests gdipvis::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも
 pub(super) fn unclipped_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32) -> Result<Target, End> {
     let mut current = dc_ref_of(ctx.dll(), api, handle)?.clone();
     current.clip = None;
@@ -196,9 +190,6 @@ pub(super) fn unclipped_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle
 /// # 契約
 /// - 拒む: [`draw_target`] の拒む DC、既定の 1x1 のビットマップを選んだ DC、ウィンドウの全体の DC なら `End`
 /// - 後: [`draw_target`] の答え
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (`draw_target` が確かめる)
 #[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32) -> Result<Target, End>)]
 pub(super) fn source_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32) -> Result<Target, End> {
     let source = draw_target(ctx, api, handle)?;
@@ -215,9 +206,6 @@ pub(super) fn source_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u
 ///
 /// # 契約
 /// - 後: メモリ DC で、選んでいるビットマップが装置のビットマップでも DIB セクションでもなければ `true`。DC でなければ `false` @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: ハンドルはどの値でも (DC でなければ `false`)
 pub(super) fn selects_default_bitmap(gdi: &Gdi, handle: u32) -> bool {
     let Some(dc) = gdi.dc_ref(Hgdi(handle)) else { return false };
     let Surface::Bitmap(bitmap) = dc.surface else { return false };
@@ -281,8 +269,6 @@ fn surface_bounds(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) 
 /// # 契約
 /// - 拒む: DC が装置のビットマップを選んでいないか、[`undrawable`] の設定なら `None`
 /// - 後: ビットマップのハンドルと、点が面と clip の中ならその画素の番号 @test(sake::guests devbitmap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 fn device_point(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32, x: u32, y: u32) -> Result<Option<(Hgdi, Option<usize>)>, End> {
     let Some(dc) = ctx.dll().dc_ref(Hgdi(handle)).filter(|dc| undrawable(dc).is_none()) else { return Ok(None) };
     let Some(bitmap) = dc.bitmap() else { return Ok(None) };
@@ -376,10 +362,6 @@ impl Pattern {
     /// # 契約
     /// - 拒む: 左の端が面の外なら `End` (内部の不変条件の違反)
     /// - 後: 左の端から [`tile::lead`] の位置で始まる模様 @test(sake::guests patphase::the_default_host_matches_windows) @test(sake::guests patmix::the_default_host_matches_windows) @test(sake::guests patshape::the_default_host_matches_windows)
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 矩形はどの値でも (面の外は断る)
     fn laid(&self, area: Area, reading: Reading) -> Result<Laid<'_>, End> {
         let left = u32::try_from(area.left).map_err(|_| state("面の外の画素"))?;
         let lead = match self {
@@ -397,8 +379,6 @@ impl Pattern {
 impl Laid<'_> {
     /// # 契約
     /// - 後: 装置の座標 (`x`, `y`) の画素の模様の値 @test(sake::guests patphase::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     fn at(&self, x: u32, y: u32) -> u32 {
         match self.pattern {
             Pattern::Solid(value) => *value,
@@ -432,9 +412,6 @@ impl Laid<'_> {
 ///
 /// # 契約
 /// - 後: 24 ビットなら 3、16 ビットなら 2 のように、形式の幅のバイト数。8 ビット以下は 1 @test(sake::guests patphase::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 整数を受け取らない (形式は列挙)
 fn cell_step(depth: Depth) -> u32 {
     u32::from(depth.bits() / 8).max(1)
 }
@@ -595,11 +572,8 @@ fn fill_color_device(gdi: &mut Gdi, pixels: &Pixels, bitmap: Hgdi, area: Area, c
 /// # 契約
 /// - 拒む: パターンを使う ROP で `pattern` が拒めば `End`。帯を読み書きできなければ `End`
 /// - 後: clip と重なる部分が無いか、パターンを使う ROP で中空のブラシなら何もしない @test(sake::guests hollowfill::the_default_host_matches_windows)。あれば重なる矩形ごとに、各画素を ROP (パターン、転送元 0、転送先) の値にする
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の矩形を塗った後で止まる
 /// - 順序: 重なる矩形を順に塗る
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, Area, Brush, u8) -> Result<(), End>)]
 pub(super) fn fill(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, brush: Brush, code: u8) -> Result<(), End> {
     fill_region(ctx, api, target, &target.clip.intersect(area), brush, code)
@@ -674,10 +648,6 @@ fn read_rect(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rect: u32) -> Result
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: [左, 上, 右, 下]。読めなければ呼び出したスレッドの access violation の答え @test(sake::guests gdibadptr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 例外を起こす途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, Va) -> Result<Result<[i32; 4], Reply>, End>)]
 pub(crate) fn read_rect_bottom_first(ctx: &mut Ctx<'_, '_, Gdi>, rect: Va) -> Result<Result<[i32; 4], Reply>, End> {
     let bottom = match ctx.read_or_raise::<[u8; 4]>(rect.wrapping_add(12))? {

@@ -17,7 +17,7 @@ use sake_kernel32_core::files::dostime::to_dos;
 use crate::close::close_handle;
 use crate::folders::{Chars, read_name};
 use crate::fullpath::{full_name, name_error};
-use crate::hfile::open_mode;
+use sake_kernel32_core::files::hfile::{Opening, open_mode};
 use crate::names::name_page;
 use crate::open::create_file;
 use sake_kernel32_core::files::open::{CREATE_ALWAYS, OPEN_EXISTING};
@@ -93,7 +93,7 @@ fn open_file(ctx: &mut Ctx<'_, '_, Kernel32>, (name, opened, style): (Va, Va, Fl
             other @ (Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Fiber(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_)) => Ok(other),
         };
     }
-    let (access, share) = open_mode(style.0);
+    let Opening { access, share } = open_mode(style.0);
     let how = if style.0 & CREATE != 0 { CREATE_ALWAYS } else { OPEN_EXISTING };
     let reply = create_file(ctx, API, Chars::Ansi, (source, AccessMask(access), Flags(share), Va::new(0), Number(how), Flags(NORMAL), Handle(0)))?;
     let Reply::Return(handle) = reply else { return Ok(reply) };

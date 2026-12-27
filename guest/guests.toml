@@ -2119,6 +2119,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "menusym"
+about = "メニューの行の記号の文字の幅を測るゲスト (`guest/menusym.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "menu400"
 about = "資源のメニューとメニューつきのウィンドウを、求める Windows の版が 4.0 の実行ファイルで確かめるゲスト (`guest/menu400.c`)。"
 golden = true
@@ -11828,6 +11834,16 @@ about = "テクスチャを貼った形と画像を、霧・光・座標の作�
 golden = true
 
 [[guest]]
+name = "gltexline"
+about = "テクスチャを貼った線と画像の霧を確かめるゲスト (`guest/gltexline.c`)。"
+golden = true
+
+[[guest]]
+name = "gltexshape"
+about = "テクスチャを貼った点・線・輪郭・滑らかな多角形を、乱数の組で確かめるゲスト (`guest/gltexshape.c`)。"
+golden = true
+
+[[guest]]
 name = "gltexown"
 about = "テクスチャの名前と物を分け合う文脈どうしの、消した後を確かめるゲスト (`guest/gltexown.c`)。"
 golden = true
@@ -12482,5 +12498,11 @@ codepage = 1252
 [[guest]]
 name = "loadbitmapw"
 about = "資源のビットマップを LoadBitmapW で読むゲスト (`guest/loadbitmapw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "showasync"
+about = "ShowWindowAsync のゲスト (`guest/showasync.c`)。"
 golden = true
 codepage = 1252
