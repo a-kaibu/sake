@@ -18,7 +18,7 @@ const LINKED: (&str, u32) = ("MS UI Gothic", 10);
 /// ビットマップの書体で測る日本語の文字 `unit` の幅。
 ///
 /// # 契約
-/// - 拒む: 表に無い文字で、結んだ面が無ければ `NoFace`、面の対応に無ければ `MissingGlyph`、32 ビットに収まらなければ `Unsized`
+/// - 拒む: 表に無い文字で、ホストが結んだ面を渡していなければ `Linked`、面の対応に無ければ `MissingGlyph`、32 ビットに収まらなければ `Unsized`
 /// - 後: 測った表の幅か、表に無ければ結んだ面の送り幅を大きさにした値 @test(sake::wizard linkdraw_matches_japanese_windows)
 #[flux_rs::spec(fn(&[FontFile], u16) -> Result<i32, SystemError>)]
 pub(super) fn advance(files: &[FontFile], unit: u16) -> Result<i32, SystemError> {
@@ -32,5 +32,6 @@ pub(super) fn advance(files: &[FontFile], unit: u16) -> Result<i32, SystemError>
             return found.placed(u32::from(unit)).map(|(_, width)| width);
         }
     }
-    Err(SystemError::NoFace)
+    // 結んだ面はホストの渡すフォントなので、無いことがある (Gdi の表の誤りではない)。
+    Err(SystemError::Linked)
 }

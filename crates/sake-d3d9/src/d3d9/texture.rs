@@ -6,6 +6,8 @@
 //! 実機 (guest/d3d9cube.golden): 立方体は六つの面がそれぞれ全ての段を持ち、面ごとの領域を 32 バイトの倍数に揃えて順に並べる。形式 0 と、深度の
 //! 使い道と、六つの面が 32 ビットに収まらない大きさも INVALIDCALL。
 
+use sake_d3d9_core::d3d9::bits::Mip;
+use sake_raster::geom::Size;
 use sake_save::Save;
 use sake::win::args::{ComObject, D3dFormat, D3dPool, Flags, Index, Number};
 use std::rc::Rc;
@@ -281,7 +283,7 @@ pub(super) struct Request {
 #[flux_rs::spec(fn(&str, Request) -> Result<Option<Vec<Shape>>, End>)]
 fn planned(api: &'static str, request: Request) -> Result<Option<Vec<Shape>>, End> {
     let shape = request.shape;
-    let chain = full_chain(shape.width, shape.height).max(full_chain(shape.depth, 1));
+    let chain = full_chain(Size { width: shape.width, height: shape.height }).max(full_chain(Size { width: shape.depth, height: 1 }));
     let sized = [shape.width, shape.height, shape.depth].iter().all(|edge| (1..=LARGEST).contains(edge));
     let refused = matches!((shape.usage, shape.pool), (USAGE_DYNAMIC, POOL_MANAGED) | (USAGE_RENDERTARGET, POOL_MANAGED | POOL_SYSTEMMEM) | (DYNAMIC_TARGET, POOL_DEFAULT));
     // 自動で作る段は見えず、一段だけのテクスチャになる。
@@ -320,7 +322,7 @@ fn planned(api: &'static str, request: Request) -> Result<Option<Vec<Shape>>, En
         return Err(unsupported(api, D3d9Case::TextureUsage));
     }
     let levels = if request.levels == 0 { most } else { request.levels };
-    Ok(Some((0..levels).map(|level| Shape { width: level_size(shape.width, level), height: level_size(shape.height, level), depth: level_size(shape.depth, level), ..shape }).collect()))
+    Ok(Some((0..levels).map(|level| Shape { width: level_size(shape.width, Mip(level)), height: level_size(shape.height, Mip(level)), depth: level_size(shape.depth, Mip(level)), ..shape }).collect()))
 }
 
 /// 形 `form` の全ての面の段の中身を、面の順に作る。Lock できるテクスチャは一つの領域に [`Faces::layout`] の通りに置く。

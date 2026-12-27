@@ -6,6 +6,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::num::TryFromIntError;
+use sake_num::{Absent, OrAbsent};
 use super::{DEF, Fault, Value, instructions, lane};
 
 /// 定数のレジスターの数。
@@ -287,7 +289,11 @@ impl Machine<'_> {
             Register::Constant(index) => self.constants.get(index).copied(),
             Register::Relative(offset) => {
                 // a0.x は切り下げた値。定数の外を読むときの答えは測っていない。
-                let at = self.address + u16::try_from(offset).map_or(f32::NAN, f32::from);
+                let offset = match u16::try_from(offset) {
+                    Ok(offset) => f32::from(offset),
+                    Err(TryFromIntError { .. }) => f32::NAN,
+                };
+                let at = self.address + offset;
                 (0..CONSTANTS).find(|index| u16::try_from(*index).is_ok_and(|index| f32::from(index) == at)).and_then(|index| self.constants.get(index).copied())
             }
         }
@@ -354,7 +360,7 @@ fn pairwise(a: Value, b: Value, of: fn(f32, f32) -> f32) -> Value {
 /// 先頭の `width` 成分の内積。左の成分から順に丸めて足す。
 fn dot(a: Value, b: Value, width: usize) -> f32 {
     let mut terms = pairwise(a, b, lane::mul).into_iter().take(width);
-    let first = terms.next().unwrap_or(0.0);
+    let first = terms.next().absent(Absent::PastEnd, 0.0);
     terms.fold(first, lane::add)
 }
 
@@ -664,7 +670,7 @@ fn source(word: u32, inputs: u32) -> Result<Source, Fault> {
     let register = match ((word >> 28) & 7, relative) {
         (0, false) if index < TEMPS => Register::Temp(index),
         (1, false) if index < INPUTS => {
-            if inputs.checked_shr(word & 0x7FF).unwrap_or(0) & 1 == 0 {
+            if inputs.checked_shr(word & 0x7FF).absent(Absent::OutOfRange, 0) & 1 == 0 {
                 return Err(Fault::Invalid);
             }
             Register::Input(index)

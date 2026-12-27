@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d9frame.golden・guest/d3d9view.golden): 描く先を据えると、同じ面でも視野と切り取りの矩形はその面の全体になる。据えた面の見せる参照は
 //! 増えず、参照が 0 になっても外すまで残る ([`super::object`])。描く先にできない面と NULL は D3DERR_INVALIDCALL で何も変えない。
 
+use sake_raster::geom::Size;
 use sake_d3d9_core::d3d9::sizes::texture_memory_left;
 use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, D3dFormat, Index, Number, ValueType};
@@ -44,7 +45,7 @@ pub(super) fn set_render_target(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, surfa
     pin(ctx.dll_mut(), API, surface.0)?;
     let device = ctx.dll_mut().device_mut(API, this.0)?;
     let before = std::mem::replace(&mut device.target, surface.0);
-    device.state.fit(shape.width, shape.height);
+    device.state.fit(Size { width: shape.width, height: shape.height });
     unpin(ctx, API, before)?;
     Ok(Reply::Return(D3D_OK))
 }

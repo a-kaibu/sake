@@ -81,7 +81,7 @@ pub(super) fn exe_path<'a>(ctx: &'a Ctx<'_, '_, Shell32>) -> Option<&'a [u8]> {
 /// 管理者に上げるか)。
 ///
 /// # 契約
-/// - 拒む: [`sake::win::kernel32::child::shell_launch`] の拒むもの
+/// - 拒む: [`sake_kernel32::child::shell_launch`] の拒むもの
 /// - 後: 無ければ `None`。有ればスレッドを止める答え (起こし終えたら SHELLEXECUTEINFOA `info` に答える) @test(sake::guests runas::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, &[u8], Option<&[u8]>, sake::guest::Va, bool) -> Result<Option<sake::win::Reply>, End>)]
@@ -92,7 +92,7 @@ pub(super) fn launch(ctx: &mut Ctx<'_, '_, Shell32>, file: &[u8], command: Optio
 /// kernel32 に、ANSI の名前 `name` のものの種類を見させる (SHPathPrepareForWriteA)。
 ///
 /// # 契約
-/// - 拒む: [`sake::win::kernel32::look::path_kind`] の拒むもの
+/// - 拒む: [`sake_kernel32::look::path_kind`] の拒むもの
 /// - 後: 在れば種類、無ければそのエラー @test(sake::guests pathwrite::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 記憶域の失敗
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32) -> Result<Result<sake::win::kernel32::look::Kind, sake::win::error::WinError>, End>)]
@@ -125,7 +125,7 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, Shell32>, parts: &[&str]) -> Result<
 /// kernel32 に、ゲストの名前 `name` の単位を読ませる (SHCreateDirectory の類)。
 ///
 /// # 契約
-/// - 拒む: [`sake::win::kernel32::folders::tree::read_units`] の拒むもの
+/// - 拒む: [`sake_kernel32::folders::tree::read_units`] の拒むもの
 /// - 後: 名前の単位 (読めなければ `Err` の答え) @test(sake::guests shmkdir::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — kome の失敗
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32, sake_kernel32::folders::Chars) -> Result<Result<Vec<u16>, sake::win::Reply>, End>)]
@@ -136,7 +136,7 @@ pub(super) fn read_units(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, name
 /// kernel32 に、ディレクトリを作る関数のセキュリティ属性を確かめさせる。
 ///
 /// # 契約
-/// - 拒む: [`sake::win::kernel32::folders::tree::check_security`] の拒むもの
+/// - 拒む: [`sake_kernel32::folders::tree::check_security`] の拒むもの
 /// - 後: NULL か記述子の無い属性なら `Ok(())` @test(sake::guests shmkdir::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32) -> Result<(), End>)]
 pub(super) fn check_security(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, security: u32) -> Result<(), End> {
@@ -146,7 +146,7 @@ pub(super) fn check_security(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, 
 /// kernel32 に、単位の名前 `units` のディレクトリを一つ作らせる。
 ///
 /// # 契約
-/// - 拒む: [`sake::win::kernel32::folders::tree::create_directory_units`] の拒むもの
+/// - 拒む: [`sake_kernel32::folders::tree::create_directory_units`] の拒むもの
 /// - 後: 作れたかのエラー @test(sake::guests shmkdir::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, &[u16]) -> Result<sake::win::error::WinError, End>)]
 pub(super) fn create_directory(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, units: &[u16]) -> Result<sake::win::error::WinError, End> {
