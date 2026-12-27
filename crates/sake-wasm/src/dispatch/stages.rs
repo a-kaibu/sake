@@ -38,9 +38,6 @@ impl Heads {
     ///
     /// # 契約
     /// - 後: 最初は `eip`。まとめるなら続きは `eip` の領域 ([`crate::region::selection`]) のブロックで、空のセグメント `empty` に触れない @test(an_access_through_an_empty_segment_faults_in_every_tier) @test(coverage_keeps_blocks_apart)
-    /// - 変える: bus
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
     #[flux_rs::spec(fn<B>(&Self, &mut B, u32, Option<Gate>, Empty) -> Selection)]
     pub(super) fn starts<B: Backing>(&self, bus: &mut B, eip: u32, gate: Option<Gate>, empty: Empty) -> Selection {
         match self.regions {
@@ -54,7 +51,6 @@ impl Heads {
     /// # 契約
     /// - 拒む: [`Compiler::emit`] と同じ
     /// - 後: x87 の値を `shape` の形で持つブロック @test(a_block_leaving_for_its_precision_is_rebuilt_for_it)
-    /// - 変える: meter
     /// - 失敗: 変えうる meter — 生成を試みたときだけ Emit の枠に入る
     #[flux_rs::spec(fn<R>(&Self, &[sake_ssa::ir::Block], Option<&Continuation>, Shape, &mut R) -> Result<Block, Error>)]
     fn emit<R: Meter + ?Sized>(&self, blocks: &[sake_ssa::ir::Block], continuation: Option<&Continuation>, shape: Shape, meter: &mut R) -> Result<Block, Error> {
@@ -102,10 +98,7 @@ pub(super) fn baseline<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gat
 /// - 前: `selection` は [`Heads::starts`] の答え @caller
 /// - 拒む: 入口に持ち上げる命令が無ければ Empty、module を作れなければ Unemitted
 /// - 後: 入口から持ち上げて最適化の段で訳したブロックと、その形 (wide な命令を持つブロックなら Extended、他は `shape`) @test(blocks_with_wide_instructions_take_the_extended_form)。`selection` のブロックは全て同じ関数に入る (wide なブロックがあれば入口だけ) @test(joined_programs_match_the_reference)。段ごとに計測器の枠に入る。重複ロードを除いたブロックごとに `stats.deduped` を一つ足す
-/// - 変える: bus, meter, stats.deduped
 /// - 失敗: 変えうる bus, meter, stats.deduped — 実行した段までの読み出しと計測は残る
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
 #[flux_rs::spec(fn<B, R>(&mut B, &Selection, Option<Gate>, &Heads, Shape, &mut Stats, &mut R) -> Result<(Block, Shape), Error>)]
 pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, selection: &Selection, gate: Option<Gate>, heads: &Heads, shape: Shape, stats: &mut Stats, meter: &mut R) -> Result<(Block, Shape), Error> {
     let compiler = &heads.native;
@@ -173,9 +166,6 @@ pub(super) struct Bounds {
 /// # 契約
 /// - 拒む: 区切りまで止まらなければ `None`
 /// - 後: 参照実行器で、最適化の段のブロックと同じ区切り (分岐の後、持ち上げない命令の手前、境界の手前、`limit` 個、実行量) まで実行し (最初の命令を持ち上げないなら、それだけを実行する)、落ちた理由 `why` を一つ数える。止まったならその結果。その間は計測器の参照実行器の枠に入る @test(cold_runs_enter_only_where_translated_blocks_start)
-/// - 変える: bus, coverage, cpu.fpu, cpu.regs, meter, stats.fallbacks, stats.interpreted, steps, cpu.sse
-///
-/// 篩型で絞らない: 整数はどの値でも (実行の制御を動かすだけ)
 #[flux_rs::spec(fn<B, R>(&mut Cpu, &mut B, Bounds, &mut u64, &mut Stats, &mut Option<Coverage>, &mut R) -> Option<Ran>)]
 pub(super) fn interpret_block<B: Bus, R: Meter + ?Sized>(cpu: &mut Cpu, bus: &mut B, bounds: Bounds, steps: &mut u64, stats: &mut Stats, coverage: &mut Option<Coverage>, meter: &mut R) -> Option<Ran> {
     let Bounds { gate, budget, limit, why } = bounds;

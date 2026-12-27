@@ -28,7 +28,7 @@ use sake::win::Reply;
 
 /// DC の残りの属性の関数。
 pub static APIS: [Api; 12] = [
-    api!(Gdi32, "SetDCBrushColor", set_dc_brush_color),
+    api!(Gdi32, "SetDCBrushColor", portable set_dc_brush_color),
     api!(Gdi32, "GetDCBrushColor", get_dc_brush_color),
     api!(Gdi32, "SetDCPenColor", set_dc_pen_color),
     api!(Gdi32, "GetDCPenColor", get_dc_pen_color),

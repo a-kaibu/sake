@@ -28,9 +28,6 @@ impl Opening {
     /// # 契約
     /// - 拒む: 最初の読みの失敗は BADHEADER で断る。続けての失敗と、見出しの前に終わる流れは `Unmeasured` @test(sake_windowscodecs_core::incoming::jpeg::tests::failures_follow_windows)
     /// - 後: 次の呼び出しか、読み終えた見出し @test(sake_windowscodecs_core::incoming::jpeg::tests::a_jpeg_is_read_in_the_order_of_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
     pub(super) fn jpeg(&mut self, answer: &Answer) -> Next {
         if answer.result & 0x8000_0000 != 0 {
             return self.jpeg_failed(answer.result);
@@ -65,9 +62,6 @@ impl Opening {
     /// # 契約
     /// - 拒む: 読めた後に続けて失敗すると `Unmeasured` @test(sake_windowscodecs_core::incoming::jpeg::tests::failures_follow_windows)
     /// - 後: 位置の問い合わせの失敗は、覚えた始まりへ戻してから返す。見出しの一度の失敗は、同じ所をもう一度読む @test(sake_windowscodecs_core::incoming::jpeg::tests::failures_follow_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: HRESULT はどの値でも
     fn jpeg_failed(&mut self, result: u32) -> Next {
         if self.stage == Stage::JpegMeasured {
             return self.refuse(result);
@@ -89,9 +83,6 @@ impl Opening {
     ///
     /// # 契約
     /// - 後: 読みの呼び出し @test(sake_windowscodecs_core::incoming::jpeg::tests::a_jpeg_is_read_in_the_order_of_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     fn more(&mut self) -> Next {
         self.ask(Stage::JpegHeader, Ask::Read { len: chunk(self.size) })
     }

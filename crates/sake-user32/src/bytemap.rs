@@ -52,11 +52,11 @@ pub static APIS: [Api; 12] = [
     row!(User32, "CharLowerA", char_lower_a, crate::frame::FirstUse::CALLED),
     row!(User32, "CharLowerBuffA", char_lower_buff_a),
     row!(User32, "CharLowerBuffW", char_lower_buff_w, crate::frame::FirstUse::CALLED),
-    row!(User32, "CharLowerW", char_lower_w),
+    row!(User32, "CharLowerW", portable char_lower_w),
     row!(User32, "CharUpperA", char_upper_a, crate::frame::FirstUse::CALLED),
     row!(User32, "CharUpperBuffA", char_upper_buff_a),
     row!(User32, "CharUpperBuffW", char_upper_buff_w, crate::frame::FirstUse::CALLED),
-    row!(User32, "CharUpperW", char_upper_w),
+    row!(User32, "CharUpperW", portable char_upper_w),
 ];
 
 include!(concat!(env!("OUT_DIR"), "/oem_table.rs"));

@@ -133,7 +133,6 @@ impl Flags {
     ///
     /// # 契約
     /// - 後: `alu::holds(cond, 今のフラグ)` @test(arm64_conditions_match_the_reference_for_every_flag_source)
-    /// - 変える: b
     pub(super) fn holds(&self, b: &mut Builder<Arm64>, cond: Cond) -> Value {
         let (base, inverted) = match cond {
             Cond::Eq => (Cond::Eq, false),

@@ -43,13 +43,13 @@ use super::seq::{self, Done, Step};
 
 /// スクロールバーの範囲の関数。
 pub static APIS: [Api; 8] = [
-    row!(User32, "SetScrollInfo", set_scroll_info),
-    row!(User32, "GetScrollInfo", get_scroll_info),
-    row!(User32, "GetScrollPos", get_scroll_pos),
-    row!(User32, "SetScrollRange", set_scroll_range),
-    row!(User32, "SetScrollPos", set_scroll_pos),
-    row!(User32, "GetScrollRange", get_scroll_range),
-    row!(User32, "ShowScrollBar", show_scroll_bar),
+    row!(User32, "SetScrollInfo", portable set_scroll_info),
+    row!(User32, "GetScrollInfo", portable get_scroll_info),
+    row!(User32, "GetScrollPos", portable get_scroll_pos),
+    row!(User32, "SetScrollRange", portable set_scroll_range),
+    row!(User32, "SetScrollPos", portable set_scroll_pos),
+    row!(User32, "GetScrollRange", portable get_scroll_range),
+    row!(User32, "ShowScrollBar", portable show_scroll_bar),
     row!(User32, "EnableScrollBar", enable_scroll_bar),
 ];
 

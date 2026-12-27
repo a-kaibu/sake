@@ -20,8 +20,6 @@ pub struct Corner {
 ///
 /// # 契約
 /// - 後: 右と左、下と上の差 (裏返しなら 0) @kani(d3d9_copies_stay_inside)
-///
-/// 篩型で絞らない: 座標はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn extent(part: Rect<u32>) -> [u32; 2] {
     [part.right.saturating_sub(part.left), part.bottom.saturating_sub(part.top)]
@@ -32,8 +30,6 @@ pub const fn extent(part: Rect<u32>) -> [u32; 2] {
 /// # 契約
 /// - 拒む: 左上が負か、右か下が面の外なら `None` @test(a_rectangle_is_placed_only_inside_the_surface) @test(sake::guests d3d9copy::the_default_host_matches_windows)
 /// - 後: 左上が `corner` で大きさが `part` の矩形 @kani(d3d9_copies_stay_inside)
-///
-/// 篩型で絞らない: 座標はどの値でも (全ての語で定まる)
 #[must_use]
 pub fn placed(corner: Corner, part: Rect<u32>, shape: Shape) -> Option<Rect<u32>> {
     let [width, height] = extent(part);
@@ -59,8 +55,6 @@ impl Lines {
     /// # 契約
     /// - 拒む: 番地が 32 ビットに収まらなければ `None`
     /// - 後: `base + start + index * pitch` @test(lines_are_a_pitch_apart)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (収まらなければ拒む)
     #[must_use]
     pub fn at(self, index: usize) -> Option<u32> {
         let skip = u32::try_from(index).ok()?.checked_mul(self.pitch)?;
@@ -86,8 +80,6 @@ impl Copying {
     ///
     /// # 契約
     /// - 後: 左上が `corner` で大きさが `part` (32 ビットの端で止まる) @test(a_strip_has_the_addresses_and_bytes_of_its_bands)
-    ///
-    /// 篩型で絞らない: 座標はどの値でも (全ての語で定まる)
     #[must_use]
     pub const fn destination(self) -> Rect<u32> {
         let [left, top] = self.corner;
@@ -120,8 +112,6 @@ impl Strip {
     /// # 契約
     /// - 拒む: 位置が 32 ビットに収まらなければ `None`
     /// - 後: どちらの面でも幅いっぱいの矩形なら一つの帯、他は塊の行ごと @test(a_strip_covers_the_rows_of_the_rectangle) @test(sake::guests d3d9tex::the_default_host_matches_windows) @test(sake::guests d3d9copy::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 矩形はどの値でも (収まらなければ拒む)
     #[must_use]
     pub fn of(copying: Copying) -> Option<Strip> {
         let Copying { from, part, to, corner: [left, top] } = copying;
@@ -146,8 +136,6 @@ impl Strip {
     /// # 契約
     /// - 拒む: 番地が 32 ビットに収まらなければ `None`
     /// - 後: 帯の順の、番地に位置を足した組 @test(a_strip_covers_the_rows_of_the_rectangle)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (収まらなければ拒む)
     #[must_use]
     pub fn addresses(&self, surfaces: Surfaces) -> Option<Vec<(u32, u32)>> {
         let Surfaces { from, into } = surfaces;
@@ -159,9 +147,6 @@ impl Strip {
     /// # 契約
     /// - 拒む: 帯が `pixels` の外なら `None`
     /// - 後: `into` からの `line` バイト @test(a_strip_covers_the_rows_of_the_rectangle)
-    /// - 変える: 返した帯を通して pixels
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (外なら拒む)
     #[must_use]
     pub fn band<'a>(&self, pixels: &'a mut [u8], into: u32) -> Option<&'a mut [u8]> {
         let start = host_len(into);
@@ -182,9 +167,6 @@ pub struct Surfaces {
 ///
 /// # 契約
 /// - 後: 両方の在る行だけ書く @test(rows_are_laid_at_the_pitch) @test(sake::guests d3d9format::the_default_host_matches_windows)
-/// - 変える: into
-///
-/// 篩型で絞らない: バイトはどの値でも (そのまま書くだけ)
 pub fn lay_rows<'a>(into: &mut [u8], pitch: u32, rows: impl Iterator<Item = &'a [u8]>, line: usize) {
     for (into, row) in into.chunks_mut(host_len(pitch).max(1)).zip(rows) {
         if let (Some(into), Some(row)) = (into.get_mut(..line), row.get(..line)) {

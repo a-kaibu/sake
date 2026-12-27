@@ -12,10 +12,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`。違えば `Ok(None)`
     /// - 後: 標本に関わる組み込み関数 `name` @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &str, &[Expr], &Expr) -> Result<Option<Vec<Cell>>, Stuck>)]
     pub(super) fn sampling(&mut self, name: &'static str, all: &[Expr], expr: &Expr) -> Result<Option<Vec<Cell>>, Stuck> {
         let made = match (name, all) {
@@ -74,8 +71,6 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 番号 5 の対象か。画素だけを実機で確かめた @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self) -> Result<bool, Stuck>)]
     fn modern(&self) -> Result<bool, Stuck> {
         if self.target.stage == Stage::Pixel { Ok(self.target.major >= 5) } else { Err(Stuck::Refused(Refusal::VertexSample)) }
@@ -86,10 +81,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 入力 `own` を、書かれた所で補間し直す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &str, &Expr, Option<&Expr>, &Expr) -> Result<Vec<Cell>, Stuck>)]
     fn evaluated(&mut self, name: &'static str, own: &Expr, at: Option<&Expr>, expr: &Expr) -> Result<Vec<Cell>, Stuck> {
         let cells = self.read(own)?;

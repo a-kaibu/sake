@@ -9,8 +9,6 @@ use super::LINK_SLOTS;
 /// # 契約
 /// - 後: `slot` と最も下のビットだけが違う欄 (LINK_SLOTS より小さい欄なら、その相方も LINK_SLOTS より小さい。相方の相方は `slot`) @test(two_blocks_on_one_slot_both_stay_linked)
 #[must_use]
-///
-/// 篩型で絞らない: 欄の番号はどの値でも (最も下のビットを反すだけ)
 pub const fn link_partner(slot: u32) -> u32 {
     slot ^ 1
 }
@@ -31,8 +29,6 @@ impl Slot {
     /// - 前: `index` は LINK_SLOTS より小さい @caller
     /// - 後: 欄 `index` @test(chained_calls_returns_and_jumps_match_at_every_budget)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 欄の番号はどの値でも (包むだけ)
     pub(crate) const fn new(index: u32) -> Slot {
         Slot(index)
     }
@@ -42,8 +38,6 @@ impl Slot {
     /// # 契約
     /// - 後: 欄の番号 @test(chained_calls_returns_and_jumps_match_at_every_budget)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 欄の番号はどの値でも (返すだけ)
     pub const fn index(self) -> u32 {
         self.0
     }
@@ -55,8 +49,6 @@ impl Slot {
 /// # 契約
 /// - 後: ブロックの先頭 `eip` を置くつなぎの表の欄 (`eip * LINK_HASH` の上位 log2(LINK_SLOTS) ビット。LINK_SLOTS より小さい) @test(chained_calls_returns_and_jumps_match_at_every_budget)
 #[must_use]
-///
-/// 篩型で絞らない: 欄より小さいことはビットごとの演算の性質で Flux は追えない (docs/flux.md)
 pub const fn link_slot(eip: u32) -> u32 {
     eip.wrapping_mul(LINK_HASH) >> LINK_SHIFT
 }
@@ -77,22 +69,16 @@ pub trait Linked: Address {
     ///
     /// # 契約
     /// - 後: 番地の型ごとの乗算のハッシュの上位 log2(LINK_SLOTS) ビット (LINK_SLOTS より小さい) @test(chained_calls_returns_and_jumps_match_at_every_budget)
-    ///
-    /// 篩型で絞らない: 欄より小さいことはビットごとの演算の性質で Flux は追えない (docs/flux.md)
     fn slot(self) -> u32;
 }
 
 impl Linked for u32 {
-    ///
-    /// 篩型で絞らない: 欄より小さいことはビットごとの演算の性質で Flux は追えない (docs/flux.md)
     fn slot(self) -> u32 {
         link_slot(self)
     }
 }
 
 impl Linked for Addr64 {
-    ///
-    /// 篩型で絞らない: 欄より小さいことはビットごとの演算の性質で Flux は追えない (docs/flux.md)
     fn slot(self) -> u32 {
         // 上の 12 ビットだけなので、下の 4 バイトに収まる。
         let [a, b, c, d, ..] = (self.get().wrapping_mul(WIDE_LINK_HASH) >> WIDE_LINK_SHIFT).to_le_bytes();

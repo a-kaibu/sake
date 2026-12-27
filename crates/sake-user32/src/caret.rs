@@ -26,12 +26,12 @@ use super::{Hwnd, Point};
 
 /// 挿入点の関数。
 pub static APIS: [Api; 6] = [
-    row!(User32, "CreateCaret", create_caret),
-    row!(User32, "SetCaretPos", set_caret_pos),
+    row!(User32, "CreateCaret", portable create_caret),
+    row!(User32, "SetCaretPos", portable set_caret_pos),
     row!(User32, "GetCaretPos", get_caret_pos),
-    row!(User32, "HideCaret", hide_caret),
-    row!(User32, "ShowCaret", show_caret),
-    row!(User32, "DestroyCaret", destroy_caret),
+    row!(User32, "HideCaret", portable hide_caret),
+    row!(User32, "ShowCaret", portable show_caret),
+    row!(User32, "DestroyCaret", portable destroy_caret),
 ];
 
 /// 灰色の挿入点を選ぶ hBitmap。

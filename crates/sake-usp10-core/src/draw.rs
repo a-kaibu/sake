@@ -17,8 +17,6 @@ pub enum Joint {
 ///
 /// # 契約
 /// - 後: 測った文字の種類ごとの札 @kani(usp10_joints_follow_the_letters) @test(sake::guests uspjoin::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類はどの値でも (測った種類の他は書体に無い数字と同じ)
 #[must_use]
 #[flux_rs::spec(fn(u16) -> Joint)]
 pub const fn joint(script: u16) -> Joint {
@@ -37,8 +35,6 @@ pub const fn joint(script: u16) -> Joint {
 ///
 /// # 契約
 /// - 後: 隣り合う、札の条件 ([`joint`]) を満たす部分は一つに、他の部分は一つずつ。部分が無ければ空の並びが一つ @test(only_joined_neighbours_share_a_line) @test(joined_lines_keep_every_glyph_in_order)
-///
-/// 篩型で絞らない: 部分はどの並びでも (分けるだけ)
 #[must_use]
 pub fn lines_of<'a>(parts: impl IntoIterator<Item = (u16, &'a [u16])>, tags: Option<&[u32]>) -> Vec<Vec<u16>> {
     let joins = |script: u16| match (tags, joint(script)) {

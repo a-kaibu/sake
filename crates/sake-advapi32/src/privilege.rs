@@ -20,9 +20,9 @@ use crate::cases::Advapi32Case;
 
 /// 特権の関数。
 pub static APIS: [Api; 3] = [
-    api!(Advapi32, "LookupPrivilegeValueA", lookup_privilege_value_a),
-    api!(Advapi32, "LookupPrivilegeValueW", lookup_privilege_value_w),
-    api!(Advapi32, "AdjustTokenPrivileges", adjust_token_privileges),
+    api!(Advapi32, "LookupPrivilegeValueA", portable lookup_privilege_value_a),
+    api!(Advapi32, "LookupPrivilegeValueW", portable lookup_privilege_value_w),
+    api!(Advapi32, "AdjustTokenPrivileges", portable adjust_token_privileges),
 ];
 
 /// ERROR_NOT_ALL_ASSIGNED

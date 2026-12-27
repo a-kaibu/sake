@@ -163,8 +163,6 @@ pub struct Counts {
 ///
 /// # 契約
 /// - 後: 残る数、0 になれば内の参照があるかどうか (0 は 0 のまま) @kani(dxgi_released_references)
-///
-/// 篩型で絞らない: 数はどの値でも (引くだけ)
 #[must_use]
 pub const fn lower(counts: Counts) -> Lowered {
     match (counts.refs.saturating_sub(1), counts.holds) {
@@ -211,8 +209,6 @@ impl<K: Kind> Objects<K> {
     /// # 契約
     /// - 拒む: 持ち主が尽きるまでに無ければ `None`
     /// - 後: たどった順で最初の番号 @test(sake::guests d3d11swap::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     pub fn above<F: Fn(&K) -> bool>(&self, id: Id, pick: F) -> Option<Id> {
         let mut owner = id;
         loop {
@@ -229,10 +225,7 @@ impl<K: Kind> Objects<K> {
     /// # 契約
     /// - 拒む: 相手が無ければ `Missing`、番号か数が尽きれば `Full`
     /// - 後: `parents` は、見せる参照が増えたときに数える @test(tests::every_reference_has_a_holder)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 相手の幾つかの内の参照を増やした後で止まる
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     ///
     /// # Errors
     /// 上の拒む場合。
@@ -253,10 +246,6 @@ impl<K: Kind> Objects<K> {
     /// # 契約
     /// - 拒む: オブジェクトが無ければ `Missing`
     /// - 後: 番地からオブジェクトを引ける @test(tests::every_reference_has_a_holder)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (覚えるだけ)
     ///
     /// # Errors
     /// 上の拒む場合。
@@ -272,10 +261,6 @@ impl<K: Kind> Objects<K> {
     /// # 契約
     /// - 拒む: 無いオブジェクトがあれば `Missing`
     /// - 後: 真なら全てが `offered` で、偽なら何も変わらない @test(sake::guests dxginotify::the_default_host_matches_windows) @test(tests::resources_are_offered_together)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     ///
     /// # Errors
     /// 上の拒む場合。
@@ -298,10 +283,7 @@ impl<K: Kind> Objects<K> {
     /// # 契約
     /// - 拒む: オブジェクトが無ければ `Missing`、数があふれれば `Full`
     /// - 後: 増やした後の数 @test(sake::guests d3d11use::the_default_host_matches_windows) @test(tests::every_reference_has_a_holder)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 自分の数を増やした後で、持ち主の数があふれる
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     ///
     /// # Errors
     /// 上の拒む場合。
@@ -323,10 +305,6 @@ impl<K: Kind> Objects<K> {
     /// # 契約
     /// - 拒む: オブジェクトが無ければ `Missing`、数があふれれば `Full`
     /// - 後: 内の参照が一つ増えた @test(tests::every_reference_has_a_holder)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     ///
     /// # Errors
     /// 上の拒む場合。
@@ -342,10 +320,6 @@ impl<K: Kind> Objects<K> {
     /// # 契約
     /// - 拒む: どちらかのオブジェクトが無ければ `Missing`、数があふれれば `Full`
     /// - 後: 持つ相手の最後が `other` @test(tests::every_reference_has_a_holder)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     ///
     /// # Errors
     /// 上の拒む場合。
@@ -364,11 +338,8 @@ impl<K: Kind> Objects<K> {
     /// # 契約
     /// - 拒む: オブジェクトが無ければ `Missing`、数があふれれば `Full`
     /// - 後: 持つ相手は `new` だけ。前の物は、他に参照が無ければ消えた @test(sake::guests d3d11swap::the_default_host_matches_windows) @test(tests::every_reference_has_a_holder)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 前の物の幾つかを手放した後で止まる
     /// - 順序: 新しい物を持ってから前の物を手放す
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     ///
     /// # Errors
     /// 上の拒む場合。
@@ -391,10 +362,7 @@ impl<K: Kind> Objects<K> {
     /// # 契約
     /// - 拒む: オブジェクトが無ければ `Missing`
     /// - 後: 0 になれば、内の参照が無ければ消え、その後で持ち主の見せる参照を返す @test(sake::guests d3d11use::the_default_host_matches_windows) @test(tests::every_reference_has_a_holder)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 幾つかを消した後で止まる
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     ///
     /// # Errors
     /// 上の拒む場合。
@@ -410,10 +378,7 @@ impl<K: Kind> Objects<K> {
     /// # 契約
     /// - 拒む: オブジェクトが無ければ `Missing`、内の参照が無ければ `NotHeld`
     /// - 後: どちらの参照も無くなれば消えた @test(sake::guests d3d11use::the_default_host_matches_windows) @test(tests::every_reference_has_a_holder)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 幾つかを消した後で止まる
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     ///
     /// # Errors
     /// 上の拒む場合。

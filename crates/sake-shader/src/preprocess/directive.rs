@@ -36,10 +36,6 @@ impl State {
     /// # 契約
     /// - 拒む: 取り込みが要れば [`Stop::Open`]、続けられなければ他の [`Stop`]
     /// - 後: 指令の行の終わりは残る。取り込んだソースの終わりは行の終わりになる @test(sake::guests d3dpremix::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 指令の途中で止まる
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self) -> Result<Token, Stop>)]
     pub fn token(&mut self) -> Result<Token, Stop> {
         loop {
@@ -77,9 +73,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 取り込んだソースの組は取り除き、最初のソースの組は残す @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    /// - 変える: self.groups, self.errors, self.warnings, self.wrong
-    ///
-    /// 篩型で絞らない: 字句は終わりの字句
     #[flux_rs::spec(fn(&mut Self, &Token))]
     fn unclosed(&mut self, end: &Token) {
         let base = self.file().base;
@@ -95,9 +88,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 取り込んだソースでは行の終わりに変える @test(sake::guests d3dpreinc::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 字句は終わりの字句
     #[flux_rs::spec(fn(&mut Self, Token) -> Token)]
     fn finish(&mut self, end: Token) -> Token {
         if self.included.is_empty() {
@@ -112,9 +102,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 行の終わりなら先に渡す字句に足す。他の字句なら誤りにして、行の残りを読み飛ばす @test(sake::guests d3dpremix::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 字句はどの値でも
     #[flux_rs::spec(fn(&mut Self, Token))]
     fn settle(&mut self, token: Token) {
         if token.ends() {
@@ -128,9 +115,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 行の終わりなら先に渡す字句に足し、他の字句なら行の残りを読み飛ばす @test(sake::guests d3dpremix::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 字句はどの値でも
     #[flux_rs::spec(fn(&mut Self, Token))]
     fn refuse(&mut self, token: Token) {
         self.unexpected(&token);
@@ -145,9 +129,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 行の終わりかソースの終わりを、先に渡す字句に足す @test(sake::guests d3dpremix::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self))]
     fn abandon(&mut self) {
         self.drop_line();
@@ -160,10 +141,6 @@ impl State {
     /// # 契約
     /// - 拒む: 続けられなければ [`Stop`]
     /// - 後: 知らない指令は X1504 にして行を読み飛ばす @test(sake::guests d3dpremix::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 指令の途中で止まる
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Stop>)]
     fn directive(&mut self) -> Result<(), Stop> {
         self.fresh = false;
@@ -213,9 +190,6 @@ impl State {
     /// # 契約
     /// - 拒む: 名前でないか `defined` なら、誤りにして `None`
     /// - 後: 読んだ名前 @test(sake::guests d3dpremac::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self) -> Option<Token>)]
     fn named(&mut self) -> Option<Token> {
         let name = self.plain();
@@ -230,9 +204,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 値が無ければ (式の誤り) 組を作らない。偽なら読み飛ばし始める @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    /// - 変える: self.groups, self.skip, self.queue
-    ///
-    /// 篩型で絞らない: 値はどれでも
     #[flux_rs::spec(fn(&mut Self, Option<bool>))]
     fn group(&mut self, value: Option<bool>) {
         if let Some(taken) = value {
@@ -247,9 +218,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 指令の行の終わりは渡さない @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    /// - 変える: self.skip, self.queue
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self))]
     fn start_skip(&mut self) {
         self.skip = Some(0);
@@ -261,10 +229,7 @@ impl State {
     /// # 契約
     /// - 拒む: マクロが多すぎれば [`Stop::Refused`]
     /// - 後: 名前でなければ組を作らない。後ろの余計な字句は誤りにするが、値は使う @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 名前までを読む
-    ///
-    /// 篩型で絞らない: 真偽のどちらでも
     #[flux_rs::spec(fn(&mut Self, bool) -> Result<(), Stop>)]
     fn known(&mut self, wanted: bool) -> Result<(), Stop> {
         let Some(name) = self.named() else { return Ok(()) };
@@ -280,10 +245,6 @@ impl State {
     /// # 契約
     /// - 拒む: 式が続けられなければ [`Stop`]
     /// - 後: 式を調べてから組を見る。式の誤りなら読み続ける @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 式の途中で止まる
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Stop>)]
     fn elif(&mut self) -> Result<(), Stop> {
         let answer = condition::evaluate(self)?;
@@ -312,9 +273,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 組が無いか 2 つ目なら誤りにして読み続ける @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&mut Self, Place))]
     fn otherwise(&mut self, word: Place) {
         let base = self.file().base;
@@ -340,10 +298,6 @@ impl State {
     /// # 契約
     /// - 拒む: `#elif` の式が続けられなければ [`Stop`]
     /// - 後: 行ごとに字句に切り、`#` で始まる行だけを見る @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 式の途中で止まる
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Stop>)]
     fn skipped(&mut self) -> Result<(), Stop> {
         let mut start = true;
@@ -395,9 +349,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 指令の後ろの字句は誤りにせず読み飛ばし、行の終わりは渡す @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self))]
     fn resume(&mut self) {
         self.skip = None;
@@ -418,9 +369,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 今までに真の枝が無ければ読み始める。組が無いか 2 つ目なら誤りにして読み飛ばし続ける @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&mut Self, Place))]
     fn skipped_else(&mut self, word: Place) {
         let open = self.grouped();
@@ -439,10 +387,6 @@ impl State {
     /// # 契約
     /// - 拒む: 式が続けられなければ [`Stop`]
     /// - 後: 今までに真の枝が無いときだけ式を調べ、真なら読み始める。組が無ければ式の後ろで誤りにして読み飛ばし続ける。答えは、行を終わりまで読んだか @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 式の途中で止まる
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&mut Self, Place) -> Result<bool, Stop>)]
     fn skipped_elif(&mut self, word: Place) -> Result<bool, Stop> {
         let group = self.groups.last().copied().filter(|_| self.grouped());
@@ -474,10 +418,7 @@ impl State {
     /// # 契約
     /// - 拒む: 引数を集めているマクロの再定義なら [`Stop::Refused`]
     /// - 後: 引数の並びの誤りは 2 つまで文にし、マクロを作らない @test(sake::guests d3dpremac::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 中身を読んだ後に止まる
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Stop>)]
     fn define(&mut self) -> Result<(), Stop> {
         let Some(name) = self.named() else { return Ok(()) };
@@ -518,9 +459,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 行の終わりでなければ、次の字句も誤りにする @test(sake::guests d3dpremac::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 字句はどの値でも
     #[flux_rs::spec(fn(&mut Self, Token))]
     fn broken(&mut self, offender: Token) {
         self.unexpected(&offender);
@@ -542,10 +480,7 @@ impl State {
     /// # 契約
     /// - 拒む: 名前と `,` の並びでなければ、合わない字句
     /// - 後: 同じ名前は誤りの文を足して残す @test(sake::guests d3dpremac::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 合わない字句までを読む
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self) -> Result<Vec<Token>, Token>)]
     fn parameters(&mut self) -> Result<Vec<Token>, Token> {
         let mut list: Vec<Token> = Vec::new();
@@ -575,10 +510,6 @@ impl State {
     /// # 契約
     /// - 拒む: 引数を集めているマクロなら [`Stop::Refused`]
     /// - 後: 名前のマクロは `new` @test(sake::guests d3dpremac::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 名前も中身もどの値でも
     #[flux_rs::spec(fn(&mut Self, Vec<u8>, Macro, Place) -> Result<(), Stop>)]
     pub(super) fn insert(&mut self, name: Vec<u8>, new: Macro, end: Place) -> Result<(), Stop> {
         self.idle(&name)?;
@@ -601,8 +532,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 引数の数と、中身の字句の文字 (引数は番号) が同じなら真。間の空白は見ない @test(sake::guests d3dpremac::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 中身はどの値でも
     fn same(&self, old: &Macro, new: &Macro) -> bool {
         old.parameters == new.parameters
             && old.body.len() == new.body.len()
@@ -617,10 +546,7 @@ impl State {
     /// # 契約
     /// - 拒む: 引数を集めているマクロなら [`Stop::Refused`]
     /// - 後: 名前のマクロは無い @test(sake::guests d3dpremac::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 名前を読んだ後に止まる
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Stop>)]
     fn undef(&mut self) -> Result<(), Stop> {
         let Some(name) = self.named() else { return Ok(()) };
@@ -637,10 +563,7 @@ impl State {
     /// # 契約
     /// - 拒む: 中身がまだ無ければ [`Stop::Open`]、開けなければ [`Stop::Failed`]、空のソースを取り込めない関数の、マクロの引数の外の空のソースなら [`Stop::Invalid`]
     /// - 後: 行の終わりを渡してから、取り込んだソースを読む @test(sake::guests d3dpreinc::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 名前を読んだ後に止まる
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Stop>)]
     fn include(&mut self) -> Result<(), Stop> {
         let Some((path, system)) = self.path(true) else {
@@ -698,10 +621,7 @@ impl State {
     /// # 契約
     /// - 拒む: 必ず [`Stop::Failed`]
     /// - 後: 行の残りを、先頭の空白を除いて文にする。長ければ途中で切る @test(sake::guests d3dpremix::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 文を足してから止まる
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&mut Self, Place) -> Result<(), Stop>)]
     fn fail(&mut self, place: Place) -> Result<(), Stop> {
         let rest = self.drop_line();
@@ -715,9 +635,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 次の行の番号と、あれば名前を変える @test(sake::guests d3dpremix::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self))]
     fn renumber(&mut self) {
         let number = self.plain();

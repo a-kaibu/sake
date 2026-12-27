@@ -110,8 +110,6 @@ impl Semantic {
     /// # 契約
     /// - 拒む: 番号が 32 ビットに収まらなければ `None`
     /// - 後: 終わりの数字が番号で、数字が無ければ 0 @test(sake::guests d3dcompile::the_default_host_matches_windows) @test(sake-hlsl::numbers a_number_beyond_32_bits_is_refused)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Vec<u8>, Place) -> Option<Self>)]
     pub(super) fn read(name: Vec<u8>, place: Place) -> Option<Self> {
         let mut stem = name.as_slice();
@@ -170,8 +168,6 @@ impl Body {
     ///
     /// # 契約
     /// - 後: 書かれた順の番号 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &[u8]) -> Vec<usize>)]
     pub(super) fn named(&self, name: &[u8]) -> Vec<usize> {
         let mut all = Vec::new();
@@ -189,8 +185,6 @@ impl Struct {
     ///
     /// # 契約
     /// - 後: 要素。閉じるまでは空 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self) -> &[Member])]
     pub(super) fn members(&self) -> &[Member] {
         &self.body.members
@@ -200,8 +194,6 @@ impl Struct {
     ///
     /// # 契約
     /// - 後: `static` の変数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self) -> &[(Vec<u8>, usize)])]
     pub(super) fn statics(&self) -> &[(Vec<u8>, usize)] {
         &self.body.statics
@@ -211,8 +203,6 @@ impl Struct {
     ///
     /// # 契約
     /// - 後: 構造体の本体に書かれた順の、関数の名前と番号 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self) -> &[(Vec<u8>, usize)])]
     pub(super) fn functions(&self) -> &[(Vec<u8>, usize)] {
         &self.body.functions
@@ -267,8 +257,6 @@ impl Scalar {
     ///
     /// # 契約
     /// - 後: 言語での名前 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self) -> &str)]
     pub(super) const fn name(self) -> &'static str {
         match self {
@@ -290,8 +278,6 @@ impl Scalar {
     ///
     /// # 契約
     /// - 後: 小数を持てるなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn floating(self) -> bool {
         matches!(self, Self::Half | Self::Float | Self::Double | Self::Min16Float | Self::Min10Float)
@@ -301,8 +287,6 @@ impl Scalar {
     ///
     /// # 契約
     /// - 後: 符号の無い整数なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn unsigned(self) -> bool {
         matches!(self, Self::Uint | Self::Min16Uint)
@@ -314,8 +298,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 数の個数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self) -> u8)]
     pub(super) const fn size(self) -> u8 {
         match self {
@@ -329,8 +311,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 1行か1列の行列を並びとみなした形 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self) -> Self)]
     pub(super) const fn flat(self) -> Self {
         match self {
@@ -345,8 +325,6 @@ impl Number {
     ///
     /// # 契約
     /// - 後: 指定の無い数の型 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Scalar, Shape) -> Self)]
     pub(super) const fn new(scalar: Scalar, shape: Shape) -> Self {
         Self { scalar, shape, norm: Norm::Plain, major: Major::Free }
@@ -358,8 +336,6 @@ impl PartialEq for Struct {
     ///
     /// # 契約
     /// - 後: 同じ構造体か (名前ではなく、同じ宣言か) @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &Self) -> bool)]
     fn eq(&self, other: &Self) -> bool {
         self.number == other.number
@@ -371,8 +347,6 @@ impl PartialEq for Kind {
     ///
     /// # 契約
     /// - 後: 同じ形の型なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &Self) -> bool)]
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
@@ -391,8 +365,6 @@ impl PartialEq for Type {
     ///
     /// # 契約
     /// - 後: 指定と名前を除いて同じ型なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &Self) -> bool)]
     fn eq(&self, other: &Self) -> bool {
         self.kind == other.kind
@@ -404,8 +376,6 @@ impl From<Kind> for Type {
     ///
     /// # 契約
     /// - 後: 指定と名前の無い、形 `kind` の型 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Kind) -> Self)]
     fn from(kind: Kind) -> Self {
         Self { constant: false, uniform: false, label: Label::Own, kind }
@@ -417,8 +387,6 @@ impl Type {
     ///
     /// # 契約
     /// - 後: 指定と名前の無い、`scalar` を `shape` の形に並べた型 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Scalar, Shape) -> Self)]
     pub(super) fn number(scalar: Scalar, shape: Shape) -> Self {
         Kind::Number(Number::new(scalar, shape)).into()
@@ -428,8 +396,6 @@ impl Type {
     ///
     /// # 契約
     /// - 後: 書き換えられない型にする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self) -> Self)]
     pub(super) const fn constant(mut self) -> Self {
         self.constant = true;
@@ -441,8 +407,6 @@ impl Type {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 数ならその型 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self) -> Option<Number>)]
     pub(super) const fn as_number(&self) -> Option<Number> {
         match self.kind {
@@ -456,8 +420,6 @@ impl Type {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 物ならその型 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self) -> Option<&Rc<Object>>)]
     pub(super) const fn as_object(&self) -> Option<&Rc<Object>> {
         match &self.kind {
@@ -471,8 +433,6 @@ impl Type {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 構造体ならその型 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self) -> Option<&Rc<Struct>>)]
     pub(super) const fn as_struct(&self) -> Option<&Rc<Struct>> {
         match &self.kind {
@@ -486,8 +446,6 @@ impl Type {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 並びなら要素の型と長さ @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self) -> Option<(&Rc<Self>, u32)>)]
     pub(super) const fn as_array(&self) -> Option<(&Rc<Self>, u32)> {
         match &self.kind {
@@ -500,9 +458,6 @@ impl Type {
     ///
     /// # 契約
     /// - 後: 型とその要素の中の、同じ宣言の構造体が `own` になる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Rc<Struct>) -> ())]
     pub(super) fn complete(&mut self, own: &Rc<Struct>) {
         match &mut self.kind {
@@ -523,8 +478,6 @@ impl Type {
     ///
     /// # 契約
     /// - 後: 並びの一番内側の型 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self) -> &Self)]
     pub(super) fn innermost(&self) -> &Self {
         self.as_array().map(|(element, _)| element.innermost()).absent(Absent::NotFound, self)
@@ -537,10 +490,7 @@ impl Display for Number {
     /// # 契約
     /// - 拒む: 読めない形なら `Err`
     /// - 後: 言語での書き方 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: out
     /// - 失敗: 変えうる out — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &mut Formatter) -> fmt::Result)]
     fn fmt(&self, out: &mut Formatter<'_>) -> fmt::Result {
         out.write_str(match self.major {
@@ -567,8 +517,6 @@ impl Object {
     ///
     /// # 契約
     /// - 後: 要素の型を持たない物の型 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Class) -> Type)]
     pub(super) fn plain(class: Class) -> Type {
         Kind::Object(Rc::new(Self { class, element: None, count: None })).into()
@@ -581,10 +529,7 @@ impl Display for Object {
     /// # 契約
     /// - 拒む: 読めない形なら `Err`
     /// - 後: 言語での書き方 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: out
     /// - 失敗: 変えうる out — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &mut Formatter) -> fmt::Result)]
     fn fmt(&self, out: &mut Formatter<'_>) -> fmt::Result {
         out.write_str(self.class.name())?;
@@ -602,10 +547,7 @@ impl Display for Type {
     /// # 契約
     /// - 拒む: 読めない形なら `Err`
     /// - 後: 誤りの文での書き方 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: out
     /// - 失敗: 変えうる out — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &mut Formatter) -> fmt::Result)]
     fn fmt(&self, out: &mut Formatter<'_>) -> fmt::Result {
         for prefix in [(self.constant, "const "), (self.uniform, "const "), (matches!(self.label, Label::Alias(_)), "typedef ")] {
@@ -644,10 +586,7 @@ impl Type {
     /// # 契約
     /// - 拒む: 読めない形なら `Err`
     /// - 後: 書き換えの印を除いて書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: out
     /// - 失敗: 変えうる out — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &mut Formatter) -> fmt::Result)]
     fn bare(&self, out: &mut Formatter<'_>) -> fmt::Result {
         let own = Self { constant: false, uniform: false, label: self.label.clone(), kind: self.kind.clone() };

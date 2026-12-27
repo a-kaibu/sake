@@ -162,9 +162,6 @@ impl Emit {
 /// # 契約
 /// - 前: `next` は命令 `op` の次の命令のアドレス @caller
 /// - 後: 命令 `op` の作用を参照実行器と同じ意味で書く (x87・SSE の命令は Interpret で抜け、分岐は抜ける)。命令の終わりで影を写して命令の数を増やす @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-/// - 変える: e
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Emit, u32, u32, Op) -> ())]
 pub(super) fn instruction(e: &mut Emit, eip: u32, next: u32, op: Op) {
     match op {

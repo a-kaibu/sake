@@ -22,7 +22,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 親のディレクトリが無いか、たどれなければ `Refusal`
     /// - 後: たどれれば `()`。最後の名前が在るかは問わない @test(files_match_linux)
-    /// - 変える: self.tree
     /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
     pub fn reaches(&mut self, path: Path<'_>) -> Answer<()> {
         self.find(path, End::Parent).map(|_| ())

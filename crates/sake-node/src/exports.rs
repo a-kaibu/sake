@@ -72,8 +72,6 @@ thread_local! {
 /// # 契約
 /// - 後: 型の領域を 0 の `len` バイトにして回数を `limit` にし、その先頭を返す (次の sake_run_profiled が使って空にする) @test(a_profiled_v8_run_matches_the_plain_run_and_writes_a_profile)
 #[unsafe(no_mangle)]
-///
-/// 篩型で絞らない: 番号はどの値でも (JavaScript との境界を渡るだけ)
 pub extern "C" fn sake_capture(len: usize, limit: u32) -> *mut u8 {
     CAPTURE.with(|capture| {
         let mut capture = capture.borrow_mut();
@@ -89,8 +87,6 @@ pub extern "C" fn sake_capture(len: usize, limit: u32) -> *mut u8 {
 /// # 契約
 /// - 後: 入力の領域を 0 の `len` バイトにし、その先頭を返す (次に sake_input か sake_run を呼ぶまで JavaScript が書いてよい) @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
-///
-/// 篩型で絞らない: 番号はどの値でも (JavaScript との境界を渡るだけ)
 pub extern "C" fn sake_input(len: usize) -> *mut u8 {
     INPUT.with(|input| fresh(input, len))
 }
@@ -98,8 +94,6 @@ pub extern "C" fn sake_input(len: usize) -> *mut u8 {
 /// UTF-16 の単位一つを、名前の照合の大文字の表 (`sake::host::fold_unit`、Windows 実機の LCMAP_UPPERCASE と同じ表) で
 /// 写す。JavaScript のホストが node:fs の名前を Windows と同じく大文字と小文字の違いを除いて照合するのに使う
 /// (JavaScript の toLowerCase の表は Windows と違う)。16 ビットに収まらない値はそのまま返す。
-///
-/// 篩型で絞らない: JavaScript は 32 ビットの全ての値を渡しうる
 ///
 /// # 契約
 /// - 後: 16 ビットに収まれば `fold_unit` の写し、他は `unit` そのまま @test(node_names_are_matched_with_the_measured_upper_table)
@@ -116,8 +110,6 @@ pub extern "C" fn sake_fold_unit(unit: u32) -> u32 {
 /// # 契約
 /// - 後: 出力の領域の先頭 (次に出力を書く関数を呼ぶまで読める) @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
-///
-/// 篩型で絞らない: 整数を受け取らず返さない (決まった場所や値を返すだけ)
 pub extern "C" fn sake_output() -> *const u8 {
     OUTPUT.with(|output| output.borrow().as_ptr())
 }
@@ -127,8 +119,6 @@ pub extern "C" fn sake_output() -> *const u8 {
 /// # 契約
 /// - 後: 出力の領域のバイト数 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
-///
-/// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
 pub extern "C" fn sake_output_len() -> usize {
     OUTPUT.with(|output| output.borrow().len())
 }
@@ -152,8 +142,6 @@ fn set_output_bytes(bytes: &[u8]) {
 /// # 契約
 /// - 後: 受け口の module を出力の領域へ書き、そのバイト数を返す @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
-///
-/// 篩型で絞らない: 整数を受け取らず返さない (決まった場所や値を返すだけ)
 pub extern "C" fn sake_jit_adapter() -> usize {
     set_output_bytes(&adapter::module());
     sake_output_len()
@@ -164,8 +152,6 @@ pub extern "C" fn sake_jit_adapter() -> usize {
 /// # 契約
 /// - 後: つなぎの module を出力の領域へ書き、そのバイト数を返す @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
-///
-/// 篩型で絞らない: 整数を受け取らず返さない (決まった場所や値を返すだけ)
 pub extern "C" fn sake_jit_chain() -> usize {
     set_output_bytes(&sake_wasm::chain::module());
     sake_output_len()
@@ -214,8 +200,6 @@ arith! {
 ///
 /// # 契約
 /// - 後: 演算の番号 `op`、制御語 `control`、二つの値 (仮数、符号と指数) の計算の値。二語目を jit_high のために覚え、演算の呼び出しの数を一つ増やす @test(the_node_host_matches_windows_with_v8_compiled_blocks)
-///
-/// 篩型で絞らない: 引数はどの値でも (知らない番号なら断る答え)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_jit_float(op: i32, control: i32, a: i64, a_exponent: i32, b: i64, b_exponent: i32) -> i64 {
     HELPER_CALLS.with(count);
@@ -229,8 +213,6 @@ pub extern "C" fn sake_jit_float(op: i32, control: i32, a: i64, a_exponent: i32,
 /// # 契約
 /// - 後: 直前の演算の答えの二語目 (まだ無ければ -1) @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
-///
-/// 篩型で絞らない: 整数を受け取らず返さない (決まった場所や値を返すだけ)
 pub extern "C" fn sake_jit_high() -> i64 {
     HIGH.with(Cell::get)
 }
@@ -240,8 +222,6 @@ pub extern "C" fn sake_jit_high() -> i64 {
 /// # 契約
 /// - 後: メモリの呼び出しの数を一つ増やし、load_word の答えを返す @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
 pub extern "C" fn sake_jit_load(addr: u32, len: u32) -> i64 {
     MEMORY_CALLS.with(count);
     load_word(addr, len)
@@ -252,8 +232,6 @@ pub extern "C" fn sake_jit_load(addr: u32, len: u32) -> i64 {
 /// # 契約
 /// - 後: メモリの呼び出しの数を一つ増やし、store_word の答えを返す @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
 pub extern "C" fn sake_jit_store(addr: u32, len: u32, value: u32, running: u32) -> i32 {
     MEMORY_CALLS.with(count);
     store_word(addr, len, value, running)
@@ -264,8 +242,6 @@ pub extern "C" fn sake_jit_store(addr: u32, len: u32, value: u32, running: u32) 
 /// # 契約
 /// - 後: メモリの import の受け渡しの領域の先頭 (SCRATCH_LEN バイト) @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
-///
-/// 篩型で絞らない: 整数を受け取らず返さない (決まった場所や値を返すだけ)
 pub extern "C" fn sake_jit_scratch() -> *mut u8 {
     SCRATCH.with(|scratch| scratch.as_ptr().cast::<u8>())
 }
@@ -276,8 +252,6 @@ pub extern "C" fn sake_jit_scratch() -> *mut u8 {
 /// # 契約
 /// - 後: メモリの呼び出しの数を一つ増やし、memory (`load` が 0 でなければ読む) の答えを返す @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
 pub extern "C" fn sake_jit_memory(load: u32, addr: u32, len: u32, running: u32) -> i32 {
     MEMORY_CALLS.with(count);
     memory(load != 0, addr, len, running)
@@ -288,8 +262,6 @@ pub extern "C" fn sake_jit_memory(load: u32, addr: u32, len: u32, running: u32) 
 /// # 契約
 /// - 後: メモリの呼び出しの数を一つ増やし、wide_memory (`load` が 0 でなければ読む) の答えを返す @test(every_mac_program_on_node_ends_as_on_macos)
 #[unsafe(no_mangle)]
-///
-/// 篩型で絞らない: 番地はどの値でも (64 ビットで回る)
 pub extern "C" fn sake_jit_wide_memory(load: u32, addr: u64, len: u32, running: u64) -> i32 {
     MEMORY_CALLS.with(count);
     wide_memory(load != 0, addr, len, running)
@@ -300,8 +272,6 @@ pub extern "C" fn sake_jit_wide_memory(load: u32, addr: u64, len: u32, running: 
 /// # 契約
 /// - 後: 演算の呼び出しの数を一つ増やし、wide_compute の答えを返す @test(a_wide_product_on_node_is_computed_by_the_host)
 #[unsafe(no_mangle)]
-///
-/// 篩型で絞らない: 引数はどの値でも (知らない番号は trap する)
 pub extern "C" fn sake_jit_wide_compute(code: u32, a: u64, b: u64, c: u64) -> u64 {
     HELPER_CALLS.with(count);
     match wide_compute(code, a, b, c) {
@@ -343,8 +313,6 @@ fn stats_lines(stats: Option<(Stats, usize, usize)>) -> String {
 /// # 契約
 /// - 後: 入力の領域の実行ファイルを、`translate` が 1 なら製品の形の V8 の翻訳で、2 なら baseline だけの V8 の翻訳で、0 なら参照実行器で最大 `step_limit` 個の命令まで動かし、報告を出力の領域へ書いて終了コード (終了しなかったら u32::MAX) を返す。入力の領域は空になる。`bench` が 0 でなければベンチの台本の駆動を入力の機器にし、台本の終わり (`BENCH-END`) で止めたら 0 を返す。`translate` が 0・1・2 でも `speakers` が 0・1 でも `code_page` が 932・1252 でもなければ誤りの報告を書いて u32::MAX @test(the_node_host_matches_windows_with_v8_compiled_blocks) @test(baseline_v8_blocks_match_the_reference) @test(the_input_scenario_on_node_matches_windows)
 #[unsafe(no_mangle)]
-///
-/// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
 pub extern "C" fn sake_run(translate: u32, step_limit: u64, speakers: u32, bench: u32, code_page: u32) -> u32 {
     execute(translate, step_limit, speakers, bench, code_page, Record::Off)
 }
@@ -357,8 +325,6 @@ pub extern "C" fn sake_run(translate: u32, step_limit: u64, speakers: u32, bench
 /// # 契約
 /// - 後: sake_run と同じ実行・報告・終了コード。段・API・kome の操作・ゲストの関数の枠と、出来事・ブロック・数・実装していない import の記録 (直前の sake_capture の型の API は引数と戻り値も) を、次の sake_profile まで持つ @test(a_profiled_v8_run_matches_the_plain_run_and_writes_a_profile)
 #[unsafe(no_mangle)]
-///
-/// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
 pub extern "C" fn sake_run_profiled(translate: u32, step_limit: u64, speakers: u32, bench: u32, every: u64, code_page: u32) -> u32 {
     execute(translate, step_limit, speakers, bench, code_page, Record::On(NonZeroU64::new(every)))
 }
@@ -368,8 +334,6 @@ pub extern "C" fn sake_run_profiled(translate: u32, step_limit: u64, speakers: u
 /// # 契約
 /// - 後: 直前の sake_run_profiled の記録 (無ければ空) を出力の領域へ書き、持っていた記録を空にして、そのバイト数を返す @test(a_profiled_v8_run_matches_the_plain_run_and_writes_a_profile)
 #[unsafe(no_mangle)]
-///
-/// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
 pub extern "C" fn sake_profile() -> usize {
     let text = PROFILE.with(|profile| core::mem::take(&mut *profile.borrow_mut()));
     set_output(&text);
@@ -496,8 +460,6 @@ fn advanced<X: Executor>(mut session: Session<JsHost, X>, at: u64) -> Advanced<J
 /// # 契約
 /// - 後: 保存を出力の領域へ書いて 0 を返す。保存する前に終わるか、保存できないか、番号が使えなければ、理由を書いて u32::MAX を返す。入力の領域は空になる @test(a_run_saved_on_node_goes_on_in_another_process) @test(a_run_that_ends_before_the_save_is_refused_on_node)
 #[unsafe(no_mangle)]
-///
-/// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
 pub extern "C" fn sake_save(translate: u32, step_limit: u64, speakers: u32, code_page: u32, at: u64) -> u32 {
     let exe = INPUT.with(taken);
     let saved = options(step_limit, speakers, code_page).and_then(|options| match target(translate)? {
@@ -531,8 +493,6 @@ fn saved_at<X: Executor>(executor: X, exe: &[u8], options: Options, at: u64) -> 
 /// # 契約
 /// - 後: 続きを終わるまで動かし、sake_run と同じ報告 (命令の数は初めからの数) を出力の領域へ書いて終了コードを返す。開けない保存か、使えない番号なら、理由を書いて u32::MAX を返す。入力の領域は空になる @test(a_run_saved_on_node_goes_on_in_another_process) @test(a_run_that_ends_before_the_save_is_refused_on_node)
 #[unsafe(no_mangle)]
-///
-/// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
 pub extern "C" fn sake_open(translate: u32) -> u32 {
     let saved = INPUT.with(taken);
     MEMORY_CALLS.with(|calls| calls.set(0));
@@ -587,8 +547,6 @@ impl Beside {
 /// # 契約
 /// - 後: 0 で埋めた領域を持つファイルを一つ足し、その先頭を返す (次の sake_run_scenes が使って空にする) @test(a_scene_program_on_node_reports_the_same_as_the_native_host)
 #[unsafe(no_mangle)]
-///
-/// 篩型で絞らない: 番号はどの値でも (JavaScript との境界を渡るだけ)
 pub extern "C" fn sake_beside(font: u32, name: usize, len: usize) -> *mut u8 {
     BESIDE.with(|beside| {
         let mut bytes = vec![0; name.saturating_add(len)];
@@ -605,8 +563,6 @@ pub extern "C" fn sake_beside(font: u32, name: usize, len: usize) -> *mut u8 {
 /// # 契約
 /// - 後: 台本が終わるか、実行が終わるか、`step_limit` 個の命令に達するまで動かし、報告を出力の領域へ書いて 0 を返す。引数が使えなければ理由を書いて u32::MAX を返す。入力・引数・添えるファイルの領域は空になる @test(a_scene_program_on_node_reports_the_same_as_the_native_host) @test(a_scene_program_that_is_not_one_is_refused_on_node)
 #[unsafe(no_mangle)]
-///
-/// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
 pub extern "C" fn sake_run_scenes(step_limit: u64) -> u32 {
     let exe = INPUT.with(taken);
     let words = ARGUMENTS.with(taken);
@@ -624,8 +580,6 @@ pub extern "C" fn sake_run_scenes(step_limit: u64) -> u32 {
 /// # 契約
 /// - 拒む: 引数が UTF-8 の四つの語でないか、名前・コードページ・画面の大きさ・台本・添えるファイルの名前のどれかが使えなければ理由 @test(a_scene_program_that_is_not_one_is_refused_on_node)
 /// - 後: 動かした台本の報告 @test(a_scene_program_on_node_reports_the_same_as_the_native_host)
-///
-/// 篩型で絞らない: 切れ端と数はどの値でも (使えないものは断る)
 fn played(exe: &[u8], words: &[u8], beside: &[Beside], step_limit: u64) -> Result<String, String> {
     let words = core::str::from_utf8(words).map_err(|error| format!("引数が UTF-8 でない: {error}"))?;
     let [name, code_page, screen, program] = words.split('\0').collect::<Vec<_>>().try_into().map_err(|words: Vec<&str>| format!("引数の数が 4 でない: {}", words.len()))?;
@@ -654,8 +608,6 @@ fn played(exe: &[u8], words: &[u8], beside: &[Beside], step_limit: u64) -> Resul
 /// # 契約
 /// - 後: 引数の領域を 0 の `len` バイトにし、その先頭を返す (次の sake_run_mac か sake_run_linux か sake_run_scenes が使って空にする) @test(every_mac_program_on_node_ends_as_on_macos)
 #[unsafe(no_mangle)]
-///
-/// 篩型で絞らない: 番号はどの値でも (JavaScript との境界を渡るだけ)
 pub extern "C" fn sake_arguments(len: usize) -> *mut u8 {
     ARGUMENTS.with(|arguments| fresh(arguments, len))
 }
@@ -665,8 +617,6 @@ pub extern "C" fn sake_arguments(len: usize) -> *mut u8 {
 /// # 契約
 /// - 後: 標準入力の領域を 0 の `len` バイトにし、その先頭を返す (次の sake_run_linux が使って空にする) @test(every_linux_program_on_node_ends_as_the_reference)
 #[unsafe(no_mangle)]
-///
-/// 篩型で絞らない: 番号はどの値でも (JavaScript との境界を渡るだけ)
 pub extern "C" fn sake_standard_input(len: usize) -> *mut u8 {
     STANDARD_INPUT.with(|bytes| fresh(bytes, len))
 }
@@ -742,8 +692,6 @@ fn signaled(number: u8) -> u32 {
 /// # 契約
 /// - 後: 直前の sake_arguments の道と引数で動かし、報告を出力の領域へ書いて終了コード (シグナルなら 128 + 番号、他は u32::MAX) を返す。入力と引数の領域は空になる。`translate` が 0・1・2 でなければ誤りの報告を書いて u32::MAX @test(every_mac_program_on_node_ends_as_on_macos) @test(a_mac_loop_on_node_stays_translated)
 #[unsafe(no_mangle)]
-///
-/// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
 pub extern "C" fn sake_run_mac(translate: u32, step_limit: u64) -> u32 {
     let (exe, words) = command();
     let mut arguments: Vec<&[u8]> = Vec::new();
@@ -809,8 +757,6 @@ fn run_linux(translate: u32, abi: Abi, exe: &[u8], input: &mut JsInput, contents
 /// # 契約
 /// - 後: 直前の sake_arguments の道と引数、sake_standard_input の標準入力で動かし、報告を出力の領域へ書いて終了コード (シグナルなら 128 + 番号、他は u32::MAX) を返す。三つの領域は空になる。`translate` が 0・1・2 でないか、動かせる CPU の ELF でなければ誤りの報告を書いて u32::MAX @test(every_linux_program_on_node_ends_as_the_reference) @test(other_files_on_node_are_refused)
 #[unsafe(no_mangle)]
-///
-/// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
 pub extern "C" fn sake_run_linux(translate: u32, step_limit: u64) -> u32 {
     let (exe, words) = command();
     let mut input = JsInput::new(STANDARD_INPUT.with(taken));

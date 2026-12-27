@@ -70,7 +70,6 @@ impl Times {
     ///
     /// # 契約
     /// - 後: `Reading::Relative` なら、読んだ時刻が、変えた時刻のどちらかより新しくないか、一日以上前のときに `now` になる。`Reading::Always` ならいつも `now` @test(times_match_linux) @test(reading_leaves_the_time_as_mounted)
-    /// - 変える: self
     pub(crate) fn note_read(&mut self, now: Time, reading: Reading) {
         let stale = match reading {
             Reading::Always => true,
@@ -87,7 +86,6 @@ impl Times {
     ///
     /// # 契約
     /// - 後: 読んだ時刻と変えた時刻は `touch` の通り、状態を変えた時刻は `now` @test(touching_matches_linux)
-    /// - 変える: self
     pub(crate) const fn touch(&mut self, touch: Touch, now: Time) {
         match touch.accessed {
             Stamp::Keep => {}
@@ -106,7 +104,6 @@ impl Times {
     ///
     /// # 契約
     /// - 後: 変えた時刻の二つが `now` @test(times_match_linux)
-    /// - 変える: self
     pub(crate) const fn note_write(&mut self, now: Time) {
         self.modified = now;
         self.changed = now;

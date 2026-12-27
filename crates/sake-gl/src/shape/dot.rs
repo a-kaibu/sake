@@ -54,8 +54,6 @@ impl Disc {
     ///
     /// # 契約
     /// - 後: 範囲の外の画素の [`Disc::covered`] は 0 @test(discs_count_their_samples)
-    ///
-    /// 篩型で絞らない: どの値でも
     #[must_use]
     pub fn reach(&self) -> [core::ops::Range<i64>; 2] {
         [self.center.x, self.center.y].map(|Sub(at)| Sub(at.saturating_sub(self.radius)).pixel()..Sub(at.saturating_add(self.radius)).pixel().saturating_add(1))
@@ -65,8 +63,6 @@ impl Disc {
     ///
     /// # 契約
     /// - 後: 0 から 16。円の上の標本は外 @test(discs_count_their_samples)
-    ///
-    /// 篩型で絞らない: どの画素でも
     #[must_use]
     pub fn covered(&self, Point { x, y }: Point<i64>) -> f32 {
         let square = |at: Sub, pixel: i64, sample: i64| {

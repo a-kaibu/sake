@@ -408,8 +408,6 @@ impl Program {
     /// # 契約
     /// - 拒む: 実機が拒むコードなら [`Fault::Invalid`]、測っていない語なら [`Fault::Unmeasured`]
     /// - 後: oPos を書き、宣言した入力だけを読む命令の列 @test(sake_d3d9_core::common::shader::vs::rejects_what_windows_rejects)
-    ///
-    /// 篩型で絞らない: どの語の列でも (受けないものは拒む)
     pub fn parse(words: &[u32], inputs: u32) -> Result<Program, Fault> {
         let (version, body) = words.split_first().ok_or(Fault::Invalid)?;
         if !VERSIONS.contains(version) {
@@ -446,8 +444,6 @@ impl Program {
     ///
     /// # 契約
     /// - 後: 命令の書き先の成分の和 @test(sake::guests d3d8vsout::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub fn written(&self) -> Outputs {
         let mut machine = Machine { temps: [[0.0; 4]; TEMPS], address: 0.0, inputs: &[[0.0; 4]; INPUTS], constants: &[[0.0; 4]; CONSTANTS], outputs: Outputs::default() };
@@ -465,8 +461,6 @@ impl Program {
     /// # 契約
     /// - 拒む: 定数の外を読むなら [`Fault::Unmeasured`]
     /// - 後: 命令を順に実行した出力 @test(sake_d3d9_core::common::shader::vs::mov_follows_the_mask_swizzle_and_sign)
-    ///
-    /// 篩型で絞らない: どの値でも
     pub fn run(&self, inputs: &[Value; INPUTS], constants: &[Value; CONSTANTS]) -> Result<Outputs, Fault> {
         let mut machine = Machine { temps: [[0.0; 4]; TEMPS], address: 0.0, inputs, constants, outputs: Outputs::default() };
         for instruction in &self.code {

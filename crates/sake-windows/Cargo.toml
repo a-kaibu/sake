@@ -40,6 +40,7 @@ sake-windowscodecs.workspace = true
 sake-dsound.workspace = true
 
 [dev-dependencies]
+sake-win64.workspace = true
 
 
 [build-dependencies]

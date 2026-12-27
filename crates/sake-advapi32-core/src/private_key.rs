@@ -63,8 +63,6 @@ impl Spec {
     /// # 契約
     /// - 拒む: AT_KEYEXCHANGE と AT_SIGNATURE でなければ `None`
     /// - 後: その使い道 @test(requests_follow_the_flags)
-    ///
-    /// 篩型で絞らない: ゲストの値はどれでも (比べるだけ)
     #[must_use]
     pub const fn of(number: u32) -> Option<Spec> {
         match number {
@@ -118,8 +116,6 @@ impl Generation {
     /// - 拒む: 0・3・CALG_MD5 は [`Refused::Algorithm`]、CRYPT_USER_PROTECTED は [`Denied::Silent`]、通らない長さと 0x100 は
     ///   [`Refused::Flags`]、他のアルゴリズムと旗は測っていない
     /// - 後: 冒頭の条件 @test(requests_follow_the_flags)
-    ///
-    /// 篩型で絞らない: ゲストの値はどれでも (比べるだけ)
     pub fn plan(self) -> Result<Plan, Denied> {
         let spec = match self.algorithm {
             AT_KEYEXCHANGE | RSA_KEYX => Spec::Exchange,
@@ -192,8 +188,6 @@ pub struct Signing<'a> {
 /// # 契約
 /// - 拒む: 0x1234 は [`Refused::Flags`]、0 と CRYPT_NOHASHOID でない旗は測っていない
 /// - 後: DigestInfo を付けるか @test(requests_follow_the_flags)
-///
-/// 篩型で絞らない: ゲストの値はどれでも (比べるだけ)
 pub const fn sign_flags(flags: u32) -> Result<bool, Refused> {
     match flags {
         0 => Ok(true),
@@ -208,8 +202,6 @@ impl RsaPrivate {
     ///
     /// # 契約
     /// - 後: 同じ形と種は同じ鍵 @test(a_made_key_signs_what_it_verifies)
-    ///
-    /// 篩型で絞らない: 種はどの値でも (乱数の元にするだけ)
     #[must_use]
     pub fn generate(Plan { spec, bits, exportable }: Plan, seed: [u8; 32]) -> Option<RsaPrivate> {
         let key = Key::generate_rsa(bits, seed)?;
@@ -297,8 +289,6 @@ impl RsaPrivate {
     ///
     /// # 契約
     /// - 後: その組なら並びの種類と版、他は無い @test(a_made_key_signs_what_it_verifies)
-    ///
-    /// 篩型で絞らない: 求めはどの値でも (比べるだけ)
     #[must_use]
     pub const fn left_behind(&self, Export { kind, flags }: Export) -> Option<[u8; 4]> {
         match (kind, flags, self.exportable) {
@@ -324,8 +314,6 @@ impl RsaPrivate {
     ///
     /// # 契約
     /// - 後: 公開鍵の項目と同じで、取り出せる鍵の許可は CRYPT_EXPORT を足す @test(a_made_key_signs_what_it_verifies)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     #[must_use]
     pub fn param(&self, which: u32) -> Param {
         if which == KP_PERMISSIONS && self.exportable {

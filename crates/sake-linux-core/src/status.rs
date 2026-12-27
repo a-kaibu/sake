@@ -76,9 +76,6 @@ impl Sizes {
     ///
     /// # 契約
     /// - 後: 量に足し、スタックはスタックに、書けず実行できる所は実行に、他の書ける分け合わない所はデータに数える @test(sake-linux-core status::tests::areas_are_counted_by_what_they_allow)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (上限で止める)
     pub const fn add(&mut self, area: Mapped) {
         self.size = self.size.saturating_add(area.length);
         if area.stack {

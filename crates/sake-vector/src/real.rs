@@ -59,8 +59,6 @@ impl Real {
     ///
     /// # 契約
     /// - 後: `value` に最も近い単精度の数 (同じ近さなら偶数) @test(real_arithmetic_matches_the_cpu)
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (変換するだけ)
     #[must_use]
     pub fn from_int(value: i32) -> Real {
         single(ieee::from_int(Size::Single, i64::from(value), Mode::NEAREST).bits)
@@ -70,8 +68,6 @@ impl Real {
     ///
     /// # 契約
     /// - 後: 単精度で 0.5 を足した数を負の無限大の方向へ丸めた整数。NaN か 32 ビットに入らなければ 0x80000000 @test(the_rules_match_the_windows_grid)
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (変換するだけ)
     #[must_use]
     pub fn to_int(self) -> u32 {
         (self + Real::HALF).floored().cast_unsigned()
@@ -81,8 +77,6 @@ impl Real {
     ///
     /// # 契約
     /// - 後: `self` 以下の最大の整数。NaN か 32 ビットに入らなければ -2^31 @test(the_rules_match_the_windows_grid)
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (変換するだけ)
     #[must_use]
     pub fn floored(self) -> i32 {
         let down = Mode { rounding: Rounding::Down, ..Mode::NEAREST };
@@ -93,8 +87,6 @@ impl Real {
     ///
     /// # 契約
     /// - 後: 最も近い整数。NaN か 32 ビットに入らなければ -2^31 @kani(real_nearest) @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (変換するだけ)
     #[must_use]
     pub fn nearest(self) -> i32 {
         low32(ieee::to_int(Size::Single, u64::from(self.0), Mode::NEAREST, false, IntWidth::Dword).0).cast_signed()
@@ -216,7 +208,6 @@ impl Real {
     /// # 契約
     /// - 拒む: 有限なら `None` (値は計算して決まる)
     /// - 後: NaN は静かにした数、無限大は不定値 @kani(real_classes)
-    /// - 失敗: 何も変えない
     const fn unsettled(self) -> Option<Real> {
         if self.is_finite() {
             None
@@ -241,7 +232,6 @@ impl Real {
     /// # 契約
     /// - 拒む: 有限で 0 でなければ `None` (値は計算して決まる)
     /// - 後: 有限でなければどちらも [`Real::unsettled`] の数、0 は同じ符号の 0 と 1 @kani(real_plain_angles)
-    /// - 失敗: 何も変えない
     const fn plain_angle(self) -> Option<(Real, Real)> {
         match self.unsettled() {
             Some(answer) => Some((answer, answer)),

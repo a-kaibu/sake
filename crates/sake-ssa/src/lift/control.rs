@@ -12,7 +12,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: フラグ・累算器・バイトの並び・切り詰める掛け算 (IMUL のオペランド二つ・三つ)・割り算 (DIV・IDIV、#DE の作用つき)・ビットの走査 (BSF・BSR) の命令 `op` を参照実行器と同じ意味で写して `true`。持ち上げない命令なら `false` (呼び出し側が作ったものを戻す) @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b, self.next, self.flags
     pub(super) fn register_ops(&mut self, op: Op) -> bool {
         match op {
             Op::Lahf => {
@@ -117,7 +116,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 参照実行器と同じ BSWAP (フラグは変えない) @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b, self.next
     fn bswap(&mut self, reg: Reg) {
         let x = self.old.get(reg);
         let top = self.b.bin_c(Bin::Shl, x, 24);
@@ -137,7 +135,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: sake-cpu の DIV・IDIV と同じ (0 で割れば #DE (ByZero)、商が幅に収まらなければ #DE (Overflow)、他は低い累算器に商・高い累算器に余り、状態フラグは 0) @test(divisions_in_optimized_blocks_match_the_reference) @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b, self.next, self.flags
     fn divide(&mut self, signed: bool, width: Width, src: Place) {
         let divisor = self.read(width, src);
         let (low, high) = (RegRef::accumulator(width), RegRef::accumulator_high(width));
@@ -157,7 +154,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 参照実行器の MUL・IMUL (オペランド一つ) と同じ: 累算器に積の下位、AH・DX・EDX に上位、CF・OF は積が下位に収まらなければ立ち、他の状態フラグは 0 @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference)
-    /// - 変える: self.b, self.next, self.flags
     fn multiply(&mut self, signed: bool, width: Width, src: Place) {
         let x = self.read(width, src);
         let (low, high) = (RegRef::accumulator(width), RegRef::accumulator_high(width));
@@ -181,9 +177,6 @@ impl Exec<'_> {
     /// # 契約
     /// - 拒む: 分岐の命令でなければ `None`
     /// - 後: 分岐 `op` を写した次の命令のアドレス (条件つきなら選ぶ値)。CALL は戻り先を積み、RET は戻り先を下ろして ESP を進める @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b, self.next, self.store
-    ///
-    /// 篩型で絞らない: 次の番地はどの値でも (分岐の計算は 32 ビットで巡回する)
     #[flux_rs::spec(fn(&mut Self, Op, u32) -> Option<Value>)]
     pub(super) fn branch(&mut self, op: Op, next: u32) -> Option<Value> {
         Some(match op {

@@ -16,8 +16,6 @@ const STEP: u32 = 8;
 /// # 契約
 /// - 拒む: 32 ビットに収まらなければ `None`
 /// - 後: NULL でなく、前のどのハンドルより大きい @kani(buffered_paint_handles)
-///
-/// 篩型で絞らない: 数はどの値でも (収まらなければ拒む)
 #[must_use]
 pub const fn handle(begun: u32) -> Option<u32> {
     match begun.checked_mul(STEP) {
@@ -30,8 +28,6 @@ pub const fn handle(begun: u32) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 一つ多い数 (あふれは飽和) @kani(buffered_paint_counts) @test(sake::guests bufpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (あふれは飽和)
 #[must_use]
 pub const fn entered(inits: u32) -> u32 {
     inits.saturating_add(1)
@@ -42,8 +38,6 @@ pub const fn entered(inits: u32) -> u32 {
 /// # 契約
 /// - 拒む: 残っていなければ `None`
 /// - 後: 一つ少ない数 @kani(buffered_paint_counts) @test(sake::guests bufpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (残りが無ければ拒む)
 #[must_use]
 pub const fn left(inits: u32) -> Option<u32> {
     inits.checked_sub(1)
@@ -105,8 +99,6 @@ impl Form {
 /// # 契約
 /// - 拒む: 0 から 3 でなければ `None` @kani(buffered_paint_form_and_size)
 /// - 後: BP_BUFFERFORMAT の形
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
 pub const fn form(format: u32) -> Option<Form> {
     match format {
@@ -123,8 +115,6 @@ pub const fn form(format: u32) -> Option<Form> {
 /// # 契約
 /// - 拒む: 空の四角か、大きさが 32 ビットの符号付きに収まらなければ `None` @kani(buffered_paint_form_and_size)
 /// - 後: 幅 (白黒なら 32 の倍数へ切り上げる) と高さ @kani(buffered_paint_form_and_size)
-///
-/// 篩型で絞らない: 四角はどの値でも (収まらなければ拒む)
 #[must_use]
 pub fn dib_size(form: Form, area: Rect<i32>) -> Option<Size<i32>> {
     if area.is_empty() {
@@ -143,8 +133,6 @@ pub fn dib_size(form: Form, area: Rect<i32>) -> Option<Size<i32>> {
 ///
 /// # 契約
 /// - 後: 左が右より大きいか、上が下より大きければ真 @kani(buffered_paint_turned_is_not_flat)
-///
-/// 篩型で絞らない: 四角はどの値でも (比べるだけ)
 #[must_use]
 pub const fn turned(area: Rect<i32>) -> bool {
     area.left > area.right || area.top > area.bottom
@@ -154,8 +142,6 @@ pub const fn turned(area: Rect<i32>) -> bool {
 ///
 /// # 契約
 /// - 後: `exclude` の外の `area` の全ての点を一度ずつ含む四角の並び @test(sake::guests bufpaint::the_default_host_matches_windows) @test(the_pieces_cover_the_rest_once)
-///
-/// 篩型で絞らない: 四角はどの値でも (重なりを取る)
 #[must_use]
 pub fn pieces(area: Rect<i32>, exclude: Option<Rect<i32>>) -> Vec<Rect<i32>> {
     let Some(exclude) = exclude else {
@@ -201,8 +187,6 @@ impl Change {
     ///
     /// # 契約
     /// - 後: 0 にするか、下の 24 ビットを残して上の 8 ビットを替える @kani(buffered_paint_change_keeps_the_colour)
-    ///
-    /// 篩型で絞らない: 画素はどの値でも (ビットを替えるだけ)
     #[must_use]
     pub const fn raw(self, raw: u32) -> u32 {
         match self {

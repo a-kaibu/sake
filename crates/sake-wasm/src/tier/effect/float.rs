@@ -95,9 +95,6 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: 作用の使う値は計算してある @caller
     /// - 後: モジュールの説明の条件が全て成り立てば Wasm の f64・f32 で計算して XMM の最下位の欄を書く (整数への変換は値を作用 `k` の値にする)。成り立たなければ XMM も MXCSR も変えずに `before` で Interpret で抜ける @test(optimized_blocks_run_the_same_as_the_reference) @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, Float, Option<Step>, u32) -> ())]
     pub(super) fn float(&mut self, k: u32, float: Float, before: Option<Step>, step: u32) {
         match float {
@@ -227,9 +224,6 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: 局所変数 `operands` の a・b は計算してあり、番人を通った @caller
     /// - 後: 欄のマスクを XMM の下位の半分へ置く命令を足す @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier) @test(comparisons_and_shifts_by_a_register_stay_in_the_module)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Size, Relation, Operands, sake_cpu::RegBits) -> ())]
     fn mask_low(&mut self, size: Size, relation: Relation, operands: Operands, dst: sake_cpu::RegBits) {
         let (ones, zero) = match size {
@@ -257,9 +251,6 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: 値 `src` は計算してある @caller
     /// - 後: 例外のフラグを変えうる入力なら `before` で Interpret で抜け、でなければ変換した値を XMM の下位の半分へ置く命令を足し (単精度は上位の欄を残す)、番人を通る値と記す @test(conversions_run_the_same_as_the_reference_on_special_values)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, Size, sake_cpu::RegBits, [Value; 2], Option<Step>, u32) -> ())]
     fn resize(&mut self, k: u32, from: Size, dst: sake_cpu::RegBits, src: [Value; 2], before: Option<Step>, step: u32) {
         let to = from.other();
@@ -286,9 +277,6 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: 値 `src` は計算してある @caller
     /// - 後: 入力が NaN か非正規化数なら `before` で Interpret で抜け、でなければ小さければ CF、等しければ ZF、大きければ 0 を作用 `k` の値にする命令を足す @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier) @test(comparisons_and_shifts_by_a_register_stay_in_the_module)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, Size, sake_cpu::RegBits, [Value; 2], Option<Step>, u32) -> ())]
     fn compare_flags(&mut self, k: u32, size: Size, a: sake_cpu::RegBits, src: [Value; 2], before: Option<Step>, step: u32) {
         let operands = self.scalar_operands(k, size, Some(a), src);
@@ -335,9 +323,6 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: 値 `values` は計算してある @caller
     /// - 後: 半分ごとに変換した値を局所変数へ置く命令を足し、i32 由来の倍精度と記す @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u8, [Value; 2]) -> ())]
     fn convert_ints(&mut self, dst: u8, values: [Value; 2]) {
         for (value, lane) in values.into_iter().zip([0u8, 2]) {

@@ -38,7 +38,7 @@ pub static APIS: [Api; 6] = [
     api!(Gdi32, "GetBitmapBits", get_bitmap_bits),
     api!(Gdi32, "SetBitmapBits", set_bitmap_bits),
     api!(Gdi32, "GetDeviceGammaRamp", get_device_gamma_ramp),
-    api!(Gdi32, "GetDeviceCaps", get_device_caps),
+    api!(Gdi32, "GetDeviceCaps", portable get_device_caps),
 ];
 
 include!(concat!(env!("OUT_DIR"), "/devcaps_table.rs"));

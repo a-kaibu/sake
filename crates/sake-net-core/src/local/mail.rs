@@ -126,10 +126,6 @@ impl Mail {
     /// - 拒む: `to` が他を相手にしていれば `Trouble::NotPermitted`
     /// - 後: `from` の番地の無い送りは `to` へ行く。相手を替えると、届いていた伝文は捨てる
     ///   @test(sake-net-core local::mail::tests::a_new_peer_discards_what_waited)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub fn connect(&mut self, peering: Peering) -> Answer<()> {
         let Peering { from, to } = peering;
         if self.at(to)?.peer.is_some_and(|other| other != from) {
@@ -194,10 +190,7 @@ impl Mail {
     ///   `Trouble::ConnectionRefused`、相手が他を相手にしていれば `Trouble::NotPermitted`、列が一杯なら
     ///   `Trouble::WouldBlock`、持てる量に届きうるなら `Trouble::Unmeasured`
     /// - 後: 相手の列の後ろに入る @test(sake-net-core local::mail::tests::letters_arrive_one_by_one)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 残っていた失敗と、閉じた相手を忘れる @test(sake-net-core local::mail::tests::a_closed_peer_refuses_once)
-    ///
-    /// 篩型で絞らない: 番号と内容はどれでも
     pub fn send(&mut self, route: Route, data: &[u8]) -> Answer<()> {
         let Route { from, to } = route;
         let dest = to.or(self.at(from)?.peer).ok_or(Trouble::NotConnected)?;
@@ -235,10 +228,7 @@ impl Mail {
     /// # 契約
     /// - 拒む: `ECONNRESET` が残っていればそれ、何も無ければ `Trouble::WouldBlock` (受ける向きが閉じていて待つ呼び出しなら 0)
     /// - 後: 入るだけを写し、残りは捨てる @test(sake-net-core local::mail::tests::letters_arrive_one_by_one)
-    /// - 変える: self, out
     /// - 失敗: 変えうる self — 残っていた失敗を忘れる @test(sake-net-core local::mail::tests::a_new_peer_discards_what_waited)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも
     pub fn receive(&mut self, id: u64, out: &mut [u8], taking: Taking) -> Answer<Received> {
         let Taking { keep, waits } = taking;
         self.pending(id)?;
@@ -294,8 +284,6 @@ impl Mail {
     /// # 契約
     /// - 拒む: 書けるかが伝文の実の大きさで決まる量なら `Trouble::Unmeasured`
     /// - 後: 相手の列が一杯なら書けない @test(sake-net-core local::mail::tests::letters_arrive_one_by_one)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub fn ready(&self, id: u64) -> Answer<Ready> {
         let one = self.at(id)?;
         if self.charged(id).saturating_mul(4) > BUDGET {

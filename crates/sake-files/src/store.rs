@@ -40,10 +40,7 @@ pub trait Store {
     /// # 契約
     /// - 拒む: 作れなければ `StoreError`
     /// - 後: `file` の内容は空 @test(contents_are_kept_as_written)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 残った内容は読まれない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<(), StoreError>)]
     fn create(&mut self, file: u64) -> Result<(), StoreError>;
     /// 内容の長さ。
@@ -51,18 +48,13 @@ pub trait Store {
     /// # 契約
     /// - 拒む: 調べられなければ `StoreError`
     /// - 後: `file` の内容のバイト数 @test(contents_are_kept_as_written)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (無ければ失敗)
     fn size(&self, file: u64) -> Result<u64, StoreError>;
     /// `at` から読む。
     ///
     /// # 契約
     /// - 拒む: 読めなければ `StoreError`
     /// - 後: 読んだ長さ。`out` の先頭がその内容で、短いのは内容の終わりだけ @test(contents_are_kept_as_written)
-    /// - 変える: self, out
     /// - 失敗: 変えうる self, out — 途中まで読むことがある
-    ///
-    /// 篩型で絞らない: 番号と位置はどの値でも (終わりより先なら 0)
     #[flux_rs::spec(fn(&mut Self, u64, u64, &mut [u8]) -> Result<usize, StoreError>)]
     fn read(&mut self, file: u64, at: u64, out: &mut [u8]) -> Result<usize, StoreError>;
     /// `at` へ書く。終わりより先なら、間は 0。
@@ -70,10 +62,7 @@ pub trait Store {
     /// # 契約
     /// - 拒む: 書けなければ `StoreError`
     /// - 後: `at` からの内容が `data` @test(contents_are_kept_as_written)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中まで書くことがある
-    ///
-    /// 篩型で絞らない: 番号と位置はどの値でも
     #[flux_rs::spec(fn(&mut Self, u64, u64, &[u8]) -> Result<(), StoreError>)]
     fn write(&mut self, file: u64, at: u64, data: &[u8]) -> Result<(), StoreError>;
     /// 長さを変える。伸びた所は 0。
@@ -81,10 +70,7 @@ pub trait Store {
     /// # 契約
     /// - 拒む: 変えられなければ `StoreError`
     /// - 後: 長さは `size` で、前からあった所の内容は変わらない @test(contents_are_kept_as_written)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中まで変わることがある
-    ///
-    /// 篩型で絞らない: 番号と長さはどの値でも
     #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<(), StoreError>)]
     fn resize(&mut self, file: u64, size: u64) -> Result<(), StoreError>;
     /// `at..end` の塊を、書かないまま取っておく。取っておいた塊は、読めば 0 で、[`Side::Data`] に数えない。もう取っておいた塊は、
@@ -93,10 +79,6 @@ pub trait Store {
     /// # 契約
     /// - 拒む: 空きが足りなければ `StoreError::Full`
     /// - 後: 内容は変わらず、`held` は `at..end` の塊を数える。`grow` なら長さは `end` 以上 @test(reserved_and_punched_contents_match_a_model)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号と位置はどの値でも (`at >= end` なら塊は無い)
     #[flux_rs::spec(fn(&mut Self, u64, u64, u64, bool) -> Result<(), StoreError>)]
     fn reserve(&mut self, file: u64, at: u64, end: u64, grow: bool) -> Result<(), StoreError>;
     /// `at..end` を 0 にする。全体が入る塊は、置くのをやめる。長さは変えない。
@@ -104,10 +86,7 @@ pub trait Store {
     /// # 契約
     /// - 拒む: 調べられなければ `StoreError`
     /// - 後: `at..end` は 0 と読め、他の内容と長さは変わらない @test(reserved_and_punched_contents_match_a_model)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中まで変わることがある
-    ///
-    /// 篩型で絞らない: 番号と位置はどの値でも (`at >= end` なら何もしない)
     #[flux_rs::spec(fn(&mut Self, u64, u64, u64) -> Result<(), StoreError>)]
     fn punch(&mut self, file: u64, at: u64, end: u64) -> Result<(), StoreError>;
     /// 内容を置いている所の大きさ。隙間は数えない。
@@ -115,33 +94,24 @@ pub trait Store {
     /// # 契約
     /// - 拒む: 調べられなければ `StoreError`
     /// - 後: 置いている塊のバイト数 @test(gaps_take_no_room)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (無ければ失敗)
     fn held(&self, file: u64) -> Result<u64, StoreError>;
     /// `at` から後の、最初の `side` の位置。
     ///
     /// # 契約
     /// - 拒む: 調べられなければ `StoreError`
     /// - 後: 内容の長さより前にある、最初の `side` の位置。無ければ `None` @test(gaps_take_no_room)
-    ///
-    /// 篩型で絞らない: 番号と位置はどの値でも (無ければ `None`)
     fn next(&self, file: u64, at: u64, side: Side) -> Result<Option<u64>, StoreError>;
     /// 置き場所の大きさと残り。
     ///
     /// # 契約
     /// - 後: 残りは全体以下 @test(gaps_take_no_room)
-    ///
-    /// 篩型で絞らない: 引数を受け取らない
     fn space(&self) -> Space;
     /// 内容を捨てる。
     ///
     /// # 契約
     /// - 拒む: 捨てられなければ `StoreError`
     /// - 後: `file` の内容は無い @test(contents_are_kept_as_written)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 残った内容は読まれない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (無ければ失敗)
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<(), StoreError>)]
     fn remove(&mut self, file: u64) -> Result<(), StoreError>;
 }
@@ -157,8 +127,6 @@ struct Page([u8; PAGE_LEN]);
 ///
 /// # 契約
 /// - 後: 番号に塊の大きさを掛け、場所を足すと `at`。場所は塊の大きさより小さい @kani(a_position_is_a_page_and_a_place_in_it)
-///
-/// 篩型で絞らない: 位置はどの値でも
 pub(crate) fn split(at: u64) -> (u64, usize) {
     let [low, high, ..] = at.to_le_bytes();
     (at / PAGE, usize::from(u16::from_le_bytes([low, high & 15])))
@@ -191,8 +159,6 @@ impl InMemory {
     ///
     /// # 契約
     /// - 後: 内容は無く、合わせて `limit` バイトまで塊を置ける @test(contents_are_kept_as_written)
-    ///
-    /// 篩型で絞らない: 上限はどの値でも
     #[must_use]
     pub const fn new(limit: u64) -> InMemory {
         InMemory { files: BTreeMap::new(), left: limit / PAGE, pages: limit / PAGE }
@@ -202,8 +168,6 @@ impl InMemory {
     ///
     /// # 契約
     /// - 後: 作って、まだ捨てていない内容の数 @test(contents_are_kept_as_written)
-    ///
-    /// 篩型で絞らない: 数を受け取らない
     #[must_use]
     pub fn count(&self) -> usize {
         self.files.len()
@@ -211,21 +175,17 @@ impl InMemory {
 }
 
 impl Store for InMemory {
-    /// 篩型で絞らない: 引数を受け取らない
     fn space(&self) -> Space {
         Space { total: self.pages.saturating_mul(PAGE), free: self.left.saturating_mul(PAGE) }
     }
-    /// 篩型で絞らない: 番号・位置・長さはどの値でも (置けなければ断る)
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<(), StoreError>)]
     fn create(&mut self, file: u64) -> Result<(), StoreError> {
         self.files.insert(file, Content::default());
         Ok(())
     }
-    /// 篩型で絞らない: 番号・位置・長さはどの値でも (置けなければ断る)
     fn size(&self, file: u64) -> Result<u64, StoreError> {
         Ok(self.files.get(&file).ok_or(StoreError::Failed)?.size)
     }
-    /// 篩型で絞らない: 番号・位置・長さはどの値でも (置けなければ断る)
     #[flux_rs::spec(fn(&mut Self, u64, u64, &mut [u8]) -> Result<usize, StoreError>)]
     fn read(&mut self, file: u64, at: u64, out: &mut [u8]) -> Result<usize, StoreError> {
         let content = self.files.get(&file).ok_or(StoreError::Failed)?;
@@ -244,7 +204,6 @@ impl Store for InMemory {
         }
         Ok(count)
     }
-    /// 篩型で絞らない: 番号・位置・長さはどの値でも (置けなければ断る)
     #[flux_rs::spec(fn(&mut Self, u64, u64, &[u8]) -> Result<(), StoreError>)]
     fn write(&mut self, file: u64, at: u64, data: &[u8]) -> Result<(), StoreError> {
         let Some(last) = len64(data.len()).checked_sub(1) else { return Ok(()) };
@@ -267,7 +226,6 @@ impl Store for InMemory {
         content.size = content.size.max(last.saturating_add(1));
         Ok(())
     }
-    /// 篩型で絞らない: 番号・位置・長さはどの値でも (置けなければ断る)
     #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<(), StoreError>)]
     fn resize(&mut self, file: u64, size: u64) -> Result<(), StoreError> {
         let content = self.files.get_mut(&file).ok_or(StoreError::Failed)?;
@@ -286,7 +244,6 @@ impl Store for InMemory {
         content.size = size;
         Ok(())
     }
-    /// 篩型で絞らない: 番号・位置・長さはどの値でも (置けなければ断る)
     #[flux_rs::spec(fn(&mut Self, u64, u64, u64, bool) -> Result<(), StoreError>)]
     fn reserve(&mut self, file: u64, at: u64, end: u64, grow: bool) -> Result<(), StoreError> {
         let content = self.files.get_mut(&file).ok_or(StoreError::Failed)?;
@@ -308,7 +265,6 @@ impl Store for InMemory {
         }
         Ok(())
     }
-    /// 篩型で絞らない: 番号・位置・長さはどの値でも (置けなければ断る)
     #[flux_rs::spec(fn(&mut Self, u64, u64, u64) -> Result<(), StoreError>)]
     fn punch(&mut self, file: u64, at: u64, end: u64) -> Result<(), StoreError> {
         let content = self.files.get_mut(&file).ok_or(StoreError::Failed)?;
@@ -333,11 +289,9 @@ impl Store for InMemory {
         }
         Ok(())
     }
-    /// 篩型で絞らない: 番号・位置・長さはどの値でも (置けなければ断る)
     fn held(&self, file: u64) -> Result<u64, StoreError> {
         Ok(len64(self.files.get(&file).ok_or(StoreError::Failed)?.pages.len()).saturating_mul(PAGE))
     }
-    /// 篩型で絞らない: 番号・位置・長さはどの値でも (置けなければ断る)
     fn next(&self, file: u64, at: u64, side: Side) -> Result<Option<u64>, StoreError> {
         let content = self.files.get(&file).ok_or(StoreError::Failed)?;
         let mut page = at / PAGE;
@@ -360,7 +314,6 @@ impl Store for InMemory {
         };
         Ok(page.map(|page| page.saturating_mul(PAGE).max(at)).filter(|at| *at < content.size))
     }
-    /// 篩型で絞らない: 番号・位置・長さはどの値でも (置けなければ断る)
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<(), StoreError>)]
     fn remove(&mut self, file: u64) -> Result<(), StoreError> {
         let content = self.files.remove(&file).ok_or(StoreError::Failed)?;

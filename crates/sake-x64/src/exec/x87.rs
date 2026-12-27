@@ -49,7 +49,6 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     /// - 前: `op` のメモリの相手は番地 0 (`X87::at_address`)、本当の相手は `mem` @caller
     /// - 拒む: 待つ命令で隠していない例外が待っていれば `Trap(FloatError)`、番地が正準でなければ `Trap(Protection)` か `Trap(Stack)`、メモリに触れられなければ `Fault`
     /// - 後: x87 の命令 `op` の作用を写しとメモリに書いた @test(random_instructions_match_the_cpu)
-    /// - 変える: self
     /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
     pub(super) fn x87(&mut self, op: X87, mem: Option<MemRef>) -> Result<Done, Exit> {
         let (old, after) = (self.old, self.next.rip);

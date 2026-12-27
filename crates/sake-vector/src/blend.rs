@@ -17,8 +17,6 @@ const STEPS: Real = Real::of(256.0);
 ///
 /// # 契約
 /// - 後: 0 から 1 の数 @kani(d2d_shares)
-///
-/// 篩型で絞らない: 数はどの値でも (比べるだけ)
 #[must_use]
 pub const fn share(value: Real) -> Real {
     value.larger(Real::ZERO).smaller(Real::ONE)
@@ -28,8 +26,6 @@ pub const fn share(value: Real) -> Real {
 ///
 /// # 契約
 /// - 後: 255 を掛けて最も近い整数 (同じ近さなら偶数) @test(sake::guests d2dpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (範囲の外は端)
 #[must_use]
 pub fn byte(value: Real) -> u8 {
     let [low, ..] = (value * FULL).nearest().clamp(0, 255).to_le_bytes();
@@ -40,8 +36,6 @@ pub fn byte(value: Real) -> u8 {
 ///
 /// # 契約
 /// - 後: どの値も 0 から 1 に収め、濃さを掛けた透けを三つの色に掛けた画素 @test(sake::guests d2dpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 色はどの値でも (0 から 1 に収める)
 pub fn solid(color: [Real; 4], opacity: Real) -> Pixel {
     let [red, green, blue, alpha] = color.map(share);
     let alpha = alpha * share(opacity);
@@ -52,8 +46,6 @@ pub fn solid(color: [Real; 4], opacity: Real) -> Pixel {
 ///
 /// # 契約
 /// - 後: `value` と `level` の積を 255 で割って丸めた数。`level` が 255 なら `value`、0 なら 0 @kani(d2d_bytes_scale)
-///
-/// 篩型で絞らない: バイトはどの値でも
 #[must_use]
 pub fn part(value: u8, level: u8) -> u8 {
     let product = u16::from(value).wrapping_mul(u16::from(level)).saturating_add(127);
@@ -65,8 +57,6 @@ pub fn part(value: u8, level: u8) -> u8 {
 ///
 /// # 契約
 /// - 後: 四つのバイトの [`part`] @kani(d2d_bytes_scale)
-///
-/// 篩型で絞らない: バイトはどの値でも
 #[must_use]
 pub fn scaled(color: Pixel, level: u8) -> Pixel {
     color.map(|value| part(value, level))
@@ -76,8 +66,6 @@ pub fn scaled(color: Pixel, level: u8) -> Pixel {
 ///
 /// # 契約
 /// - 後: 積 t に t / 256 と 128 を足して 256 で割った数。`level` が 255 なら元のまま、0 なら 0 @kani(d2d_bytes_soften) @test(sake::guests d2dshape::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイトはどの値でも
 #[must_use]
 pub fn softened(color: Pixel, level: u8) -> Pixel {
     color.map(|value| {
@@ -91,8 +79,6 @@ pub fn softened(color: Pixel, level: u8) -> Pixel {
 ///
 /// # 契約
 /// - 後: `color` に、`below` の (255 - 透け) / 255 ([`softened`]) を足した画素。透けが 255 なら `color` @kani(d2d_bytes_soften) @test(sake::guests d2dshape::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイトはどの値でも
 #[must_use]
 pub fn laid(color: Pixel, below: Pixel) -> Pixel {
     let [_, _, _, alpha] = color;
@@ -103,8 +89,6 @@ pub fn laid(color: Pixel, below: Pixel) -> Pixel {
 ///
 /// # 契約
 /// - 後: 濃さが 1 なら端数を切り捨てたバイト。他は 128 倍に切り捨てた色へ濃さを掛け、最も近いバイトにした色 @test(sake::guests d2dshape::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (255 の 256 倍まで)
 #[must_use]
 pub fn faded(color: [u32; 4], opacity: Real) -> Pixel {
     color.map(|value| {
@@ -120,8 +104,6 @@ pub fn faded(color: [u32; 4], opacity: Real) -> Pixel {
 ///
 /// # 契約
 /// - 後: `color` に、`below` の (255 - 透け) / 255 を足した画素。透けが 255 なら `color` @kani(d2d_bytes_scale)
-///
-/// 篩型で絞らない: バイトはどの値でも
 #[must_use]
 pub fn over(color: Pixel, below: Pixel) -> Pixel {
     let [_, _, _, alpha] = color;
@@ -138,8 +120,6 @@ const fn sum([a, b, c, d]: Pixel, [e, f, g, h]: Pixel) -> Pixel {
 ///
 /// # 契約
 /// - 後: 割合を 256 段に丸めて、描いた画素の残りと元の画素の割合を別々に丸めて足した画素。割合が 0 なら `drawn` @test(sake::guests d2dpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイトはどの値でも
 #[must_use]
 pub fn restored(drawn: Pixel, below: Pixel, outside: Real) -> Pixel {
     let outside = Real::from_int((outside * STEPS + Real::HALF).floored()) / STEPS;

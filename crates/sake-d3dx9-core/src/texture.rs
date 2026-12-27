@@ -115,8 +115,6 @@ impl Supported {
     ///
     /// # 契約
     /// - 後: `number` のビットを立てた組。64 以上の番号では変わらない @test(a_supported_request_is_kept)
-    ///
-    /// 篩型で絞らない: どの番号でも (ビットが無ければ変わらない)
     #[must_use]
     pub const fn with(self, number: u32) -> Self {
         match 1u64.checked_shl(number) {
@@ -129,8 +127,6 @@ impl Supported {
     ///
     /// # 契約
     /// - 後: ビットが立っていれば真。64 以上の番号は偽 @test(a_supported_request_is_kept)
-    ///
-    /// 篩型で絞らない: どの番号でも (ビットが無ければ偽)
     #[must_use]
     pub const fn has(self, number: u32) -> bool {
         match 1u64.checked_shl(number) {
@@ -149,8 +145,6 @@ fn number_of(format: u32) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 頼まれた形式が使えると答えられたらそこで終わる。他は表の終わりまで順に聞く @test(the_walk_stops_at_a_supported_request) @test(sake::guests d3dxtexture::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの番号でも (表の外なら終わる)
 #[must_use]
 pub fn next_question(requested: u32, number: u32, accepted: bool) -> Option<u32> {
     if accepted && number_of(requested) == Some(number) {
@@ -164,8 +158,6 @@ pub fn next_question(requested: u32, number: u32, accepted: bool) -> Option<u32>
 /// # 契約
 /// - 拒む: 頼まれた形式もその代わりも使えなければ `None`
 /// - 後: 頼まれた形式が使えればそのもの。他は使える形式 @test(a_supported_request_is_kept) @test(the_choice_is_supported) @test(sake::guests d3dxtexture::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの形式でも (表に無ければ A8R8G8B8 から選ぶ)
 #[must_use]
 pub fn choose(requested: u32, supported: Supported) -> Option<u32> {
     let (first, rest) = match number_of(requested) {
@@ -181,8 +173,6 @@ pub fn choose(requested: u32, supported: Supported) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: D3DUSAGE_WRITEONLY か、SCRATCH より大きい置き場なら真 @test(sake::guests d3dxtexture::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも (比べるだけ)
 #[must_use]
 pub const fn refused(usage: u32, pool: u32) -> bool {
     usage & WRITEONLY != 0 || pool > SCRATCH
@@ -192,8 +182,6 @@ pub const fn refused(usage: u32, pool: u32) -> bool {
 ///
 /// # 契約
 /// - 後: D3DFMT_UNKNOWN は A8R8G8B8、他はそのまま @test(sake::guests d3dxtexture::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの形式でも (比べるだけ)
 #[must_use]
 pub const fn scratch_format(requested: u32) -> u32 {
     if requested == UNKNOWN { A8R8G8B8 } else { requested }
@@ -348,8 +336,6 @@ fn fitted(kind: Kind, [width, height, depth]: [u32; 3], asked_mips: u32, block: 
 ///
 /// # 契約
 /// - 後: 指定の無い幅と高さは他の辺 (両方無ければ 256)、奥行きは 1、0 は 1。装置に合わせるときは形ごとの最大の辺と 2 の冪と正方形の求めに合わせる。塊の形式の幅と高さは 4 の倍数。段は大きさから決まる段の数まで @test(adjusting_twice_changes_nothing) @test(the_levels_fit_the_size) @test(sake::guests d3dxtexture::the_default_host_matches_windows) @test(sake::guests d3dxcube::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも (32 ビットの計算)
 #[must_use]
 pub fn adjusted(kind: Kind, asked: Extent, usage: u32, format: u32, fit: Fit) -> Extent {
     let block = in_blocks(format);
