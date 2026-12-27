@@ -42,15 +42,29 @@ enum Chars {
     Wide,
 }
 
-/// 値か、呼んだ側へ返す返事。
-type Read<T> = Result<Result<T, Reply>, End>;
+/// 値か、引数のメモリに触れられないこと。実機は引数の例外を自分で受けて ERROR_INVALID_PARAMETER にする
+/// (guest/rawptr.golden の CredWrite*・CredRead*・CredDelete*)。
+type Read<T> = Result<Result<T, Fault>, End>;
 
-/// 値を取り出し、返事ならそのまま返す。
+/// 引数のメモリに触れられない。
+struct Fault;
+
+/// [`Read`] の値を取り出し、触れなければそのまま返す。
 macro_rules! take {
     ($value:expr) => {
         match $value {
             Ok(value) => value,
-            Err(reply) => return Ok(Err(reply)),
+            Err(Fault) => return Ok(Err(Fault)),
+        }
+    };
+}
+
+/// ゲストのメモリを読んだ値を取り出し、触れなければ [`Fault`] を返す。
+macro_rules! touch {
+    ($value:expr) => {
+        match $value {
+            Ok(value) => value,
+            Err(_fault @ sake_cpu::exec::MemFault { .. }) => return Ok(Err(Fault)),
         }
     };
 }
@@ -72,23 +86,27 @@ fn code(refusal: Refusal) -> WinError {
 ///
 /// # 契約
 /// - 拒む: [`LONGEST`] を超える文字列と、変換できない A 版の文字列は `Unsupported`
-/// - 後: UTF-16 の単位。読めなければ例外の返事 @test(sake::guests credstore::the_default_host_matches_windows) @test(sake::guests rawptr::the_default_host_matches_windows)
+/// - 後: UTF-16 の単位。読めなければ [`Fault`] @test(sake::guests credstore::the_default_host_matches_windows) @test(sake::guests rawptr::the_default_host_matches_windows)
 fn string(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, at: Va) -> Read<Option<Vec<u16>>> {
     if at.get() == 0 {
         return Ok(Ok(None));
     }
     let long = || unsupported(api, Advapi32Case::CredentialTextOver32k);
-    let raised = ctx.at();
     match chars {
         Chars::Wide => {
-            let units = take!(abi::read_wide(ctx.process(), ctx.env(), at, LONGEST).or_raise(raised)?);
+            let units = touch!(abi::read_wide(ctx.process(), ctx.env(), at, LONGEST).or_fault()?);
             Ok(Ok(Some(units.ok_or_else(long)?.units().to_vec())))
         }
         Chars::Ansi => {
-            let bytes = take!(abi::read_name(ctx.process(), ctx.env(), at, LONGEST, long()).or_raise(raised)?);
+            let bytes = touch!(abi::read_name(ctx.process(), ctx.env(), at, LONGEST, long()).or_fault()?);
             Ok(Ok(Some(needs::wide(ctx, &bytes).ok_or(unsupported(api, Advapi32Case::UnreadableName))?)))
         }
     }
+}
+
+/// 番地 `at` の固定の大きさの値。
+fn value<T: abi::Layout>(ctx: &mut Ctx<'_, '_, Advapi32>, at: Va) -> Read<T> {
+    Ok(Ok(touch!(abi::read_value::<T>(ctx.process(), ctx.env(), at).or_fault()?)))
 }
 
 /// 番地 `at` からの `size` バイト。`size` が `most` を超えれば、超える長さの 0 の並び (置き場が断る)。
@@ -97,16 +115,16 @@ fn bytes(ctx: &mut Ctx<'_, '_, Advapi32>, at: u32, size: u32, most: usize) -> Re
     if size > most {
         return Ok(Ok(vec![0; most.saturating_add(1)]));
     }
-    ctx.read_vec_or_raise(Va::new(at), size)
+    Ok(Ok(touch!(abi::read_vec(ctx.process(), ctx.env(), Va::new(at), size).or_fault()?)))
 }
 
 /// 番地 `at` の CREDENTIAL。
 ///
 /// # 契約
 /// - 拒む: [`string`] と同じ
-/// - 後: 中身。読めなければ例外の返事。上限を超える数と大きさは、超えたまま置き場へ渡す @test(sake::guests credstore::the_default_host_matches_windows) @test(sake::guests rawptr::the_default_host_matches_windows)
+/// - 後: 中身。読めなければ [`Fault`]。上限を超える数と大きさは、超えたまま置き場へ渡す @test(sake::guests credstore::the_default_host_matches_windows) @test(sake::guests rawptr::the_default_host_matches_windows)
 fn draft(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, at: Va) -> Read<Draft> {
-    let [flags, kind, target, comment, _, _, size, blob, persist, count, list, alias, user] = take!(ctx.read_or_raise::<[u32; 13]>(at)?);
+    let [flags, kind, target, comment, _, _, size, blob, persist, count, list, alias, user] = take!(value::<[u32; 13]>(ctx, at)?);
     let target = take!(string(ctx, api, chars, Va::new(target))?);
     let comment = take!(string(ctx, api, chars, Va::new(comment))?);
     let blob = take!(bytes(ctx, blob, size, MOST_BLOB)?);
@@ -117,7 +135,7 @@ fn draft(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, at: V
             attributes.push((None, 0, Vec::new()));
             continue;
         }
-        let [keyword, flags, size, value] = take!(ctx.read_or_raise::<[u32; 4]>(row)?);
+        let [keyword, flags, size, value] = take!(value::<[u32; 4]>(ctx, row)?);
         let keyword = take!(string(ctx, api, chars, Va::new(keyword))?);
         let value = take!(bytes(ctx, value, size, MOST_VALUE)?);
         attributes.push((keyword, flags, value));
@@ -164,14 +182,13 @@ fn rendered(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, found:
 /// # 契約
 /// - 拒む: ヒープが尽きれば `Unsupported`
 /// - 後: ブロックの番地。CredFree で返せる @test(sake::guests credstore::the_default_host_matches_windows)
-fn block(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, list: &[Credential], table: bool) -> Read<u32> {
+fn block(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, list: &[Credential], table: bool) -> Result<Result<u32, Reply>, End> {
     let full = || unsupported(api, Advapi32Case::HeapExhausted);
     let len = image(0, list, table).ok_or_else(full)?.len();
     let size = sake_num::len32(len).ok_or_else(full)?;
     let at = ctx.heap_alloc(size)?.ok_or_else(full)?;
     let bytes = image(at, list, table).ok_or_else(full)?;
-    take!(ctx.write_or_raise(Va::new(at), &bytes)?);
-    Ok(Ok(at))
+    Ok(ctx.write_or_raise(Va::new(at), &bytes)?.map(|()| at))
 }
 
 /// `CredWrite(構造体, 旗)`。
@@ -185,7 +202,7 @@ fn write(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (cred
     }
     let draft = match draft(ctx, api, chars, credential)? {
         Ok(draft) => draft,
-        Err(reply) => return Ok(reply),
+        Err(Fault) => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
     };
     let now = ctx.env().host.wall().utc;
     match ctx.dll_mut().credentials.write(draft, flags.0, now) {
@@ -198,11 +215,11 @@ fn write(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (cred
 ///
 /// # 契約
 /// - 拒む: [`string`] と [`block`] と同じ
-/// - 後: 新しいブロックの番地を書いて最後のエラーを 0 にして TRUE。断れば受け取り先に触れず FALSE @test(sake::guests credstore::the_default_host_matches_windows) @test(sake::guests rawptr::the_default_host_matches_windows)
+/// - 後: 新しいブロックの番地を書いて最後のエラーを 0 にして TRUE。断れば受け取り先に触れず FALSE。触れない引数と NULL の受け取り先は ERROR_INVALID_PARAMETER @test(sake::guests credstore::the_default_host_matches_windows) @test(sake::guests rawptr::the_default_host_matches_windows)
 fn read(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (target, kind, flags, out): (Va, Number, Number, Va)) -> Result<Reply, End> {
     let target = match string(ctx, api, chars, target)? {
-        Ok(target) => target,
-        Err(reply) => return Ok(reply),
+        Ok(target) if out.get() != 0 => target,
+        Ok(_) | Err(Fault) => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
     };
     let found = match ctx.dll().credentials.read(target.as_deref(), kind.0, flags.0) {
         Ok(found) => rendered(ctx, api, chars, &found, false)?,
@@ -212,10 +229,13 @@ fn read(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (targe
         Ok(at) => at,
         Err(reply) => return Ok(reply),
     };
-    if let Err(reply) = ctx.write_or_raise(out, &at.to_le_bytes())? {
-        return Ok(reply);
+    match abi::write_bytes(ctx.process(), ctx.env(), out, &at.to_le_bytes()).or_fault()? {
+        Ok(()) => ctx.fail(WinError::SUCCESS, TRUE),
+        Err(_fault @ sake_cpu::exec::MemFault { .. }) => {
+            let _freed = ctx.heap_free(at);
+            ctx.fail(WinError::INVALID_PARAMETER, FALSE)
+        }
     }
-    ctx.fail(WinError::SUCCESS, TRUE)
 }
 
 /// `CredDelete(名前, 種類, 旗)`。
@@ -226,7 +246,7 @@ fn read(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (targe
 fn delete(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (target, kind, flags): (Va, Number, Number)) -> Result<Reply, End> {
     let target = match string(ctx, api, chars, target)? {
         Ok(target) => target,
-        Err(reply) => return Ok(reply),
+        Err(Fault) => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
     };
     match ctx.dll_mut().credentials.delete(target.as_deref(), kind.0, flags.0) {
         Ok(()) => ctx.fail(WinError::SUCCESS, TRUE),
@@ -234,32 +254,13 @@ fn delete(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (tar
     }
 }
 
-/// 列挙の答えを書く。数と番地の表の受け取り先へは、断るときも 0 を書く。
-///
-/// # 契約
-/// - 拒む: [`block`] と同じ
-/// - 後: 一つ以上あれば数と表の番地を書いて最後のエラーを 0 にして TRUE、断れば 0 を書いて FALSE。NULL の受け取り先は ERROR_INVALID_PARAMETER の FALSE @test(sake::guests credstore::the_default_host_matches_windows) @test(sake::guests rawptr::the_default_host_matches_windows)
-fn answer(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, list: Result<Vec<Credential>, Refusal>, (count, out): (Va, Va)) -> Result<Reply, End> {
-    let (number, at, refusal) = match list {
-        Ok(list) => {
-            let number = sake_num::len32(list.len()).ok_or(unsupported(api, Advapi32Case::HeapExhausted))?;
-            match block(ctx, api, &list, true)? {
-                Ok(at) => (number, at, None),
-                Err(reply) => return Ok(reply),
-            }
-        }
-        Err(refusal) => (0, 0, Some(refusal)),
-    };
-    if let Err(reply) = ctx.write_or_raise(count, &number.to_le_bytes())? {
-        return Ok(reply);
+/// 数と表の受け取り先へ 0 を書く。実機はほかの引数を調べる前に書き、書けなければ例外になる
+/// (guest/rawptr.golden の CredEnumerateW.count・CredReadDomainCredentialsW.count)。
+fn clear(ctx: &mut Ctx<'_, '_, Advapi32>, (count, out): (Va, Va)) -> Result<Result<(), Reply>, End> {
+    if let Err(reply) = ctx.write_or_raise(count, &0_u32.to_le_bytes())? {
+        return Ok(Err(reply));
     }
-    if let Err(reply) = ctx.write_or_raise(out, &at.to_le_bytes())? {
-        return Ok(reply);
-    }
-    match refusal {
-        None => ctx.fail(WinError::SUCCESS, TRUE),
-        Some(refusal) => ctx.fail(code(refusal), FALSE),
-    }
+    ctx.write_or_raise(out, &0_u32.to_le_bytes())
 }
 
 /// 引いた資格情報の並びを、並べる形にする。
@@ -270,40 +271,71 @@ fn listed(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, found: R
     })
 }
 
+/// 列挙の答えを書く。
+///
+/// # 契約
+/// - 拒む: [`block`] と同じ
+/// - 後: 一つ以上あれば数と表の番地を書いて最後のエラーを 0 にして TRUE、断れば FALSE @test(sake::guests credstore::the_default_host_matches_windows)
+fn answer(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, list: Result<Vec<Credential>, Refusal>, (count, out): (Va, Va)) -> Result<Reply, End> {
+    let list = match list {
+        Ok(list) => list,
+        Err(refusal) => return ctx.fail(code(refusal), FALSE),
+    };
+    let number = sake_num::len32(list.len()).ok_or(unsupported(api, Advapi32Case::HeapExhausted))?;
+    let at = match block(ctx, api, &list, true)? {
+        Ok(at) => at,
+        Err(reply) => return Ok(reply),
+    };
+    if let Err(reply) = ctx.write_or_raise(count, &number.to_le_bytes())? {
+        return Ok(reply);
+    }
+    if let Err(reply) = ctx.write_or_raise(out, &at.to_le_bytes())? {
+        return Ok(reply);
+    }
+    ctx.fail(WinError::SUCCESS, TRUE)
+}
+
 /// `CredEnumerate(絞り込み, 旗, 数, 表)`。
 ///
 /// # 契約
 /// - 拒む: [`string`] と [`block`] と同じ
-/// - 後: [`answer`] の通り @test(sake::guests credstore::the_default_host_matches_windows) @test(sake::guests rawptr::the_default_host_matches_windows)
+/// - 後: 受け取り先へ 0 を書いてから [`answer`]。触れない絞り込みは ERROR_INVALID_PARAMETER @test(sake::guests credstore::the_default_host_matches_windows) @test(sake::guests rawptr::the_default_host_matches_windows)
 fn enumerate(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (filter, flags, count, out): (Va, Number, Va, Va)) -> Result<Reply, End> {
-    if count.get() == 0 || out.get() == 0 {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+    if let Err(reply) = clear(ctx, (count, out))? {
+        return Ok(reply);
     }
     let filter = match string(ctx, api, chars, filter)? {
         Ok(filter) => filter,
-        Err(reply) => return Ok(reply),
+        Err(Fault) => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
     };
     let found = ctx.dll().credentials.enumerate(filter.as_deref(), flags.0);
     let list = listed(ctx, api, chars, found, flags.0 != 0)?;
     answer(ctx, api, list, (count, out))
 }
 
+/// TARGET_INFORMATION の TargetName。NULL の構造体は `None`。
+fn asked_name(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, info: Va) -> Read<Option<Vec<u16>>> {
+    if info.get() == 0 {
+        return Ok(Ok(None));
+    }
+    match value::<u32>(ctx, info)? {
+        Ok(name) => string(ctx, api, chars, Va::new(name)),
+        Err(fault) => Ok(Err(fault)),
+    }
+}
+
 /// `CredReadDomainCredentials(TARGET_INFORMATION, 旗, 数, 表)`。TargetName だけを引く。
 ///
 /// # 契約
 /// - 拒む: [`string`] と [`block`] と同じ
-/// - 後: [`answer`] の通り @test(sake::guests credstore::the_default_host_matches_windows) @test(sake::guests rawptr::the_default_host_matches_windows)
+/// - 後: 受け取り先へ 0 を書いてから [`answer`]。触れない構造体と名前は ERROR_INVALID_PARAMETER @test(sake::guests credstore::the_default_host_matches_windows) @test(sake::guests rawptr::the_default_host_matches_windows)
 fn domain(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (info, flags, count, out): (Va, Number, Va, Va)) -> Result<Reply, End> {
-    if info.get() == 0 || count.get() == 0 || out.get() == 0 {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+    if let Err(reply) = clear(ctx, (count, out))? {
+        return Ok(reply);
     }
-    let name = match ctx.read_or_raise::<u32>(info)? {
-        Ok(name) => name,
-        Err(reply) => return Ok(reply),
-    };
-    let target = match string(ctx, api, chars, Va::new(name))? {
+    let target = match asked_name(ctx, api, chars, info)? {
         Ok(target) => target,
-        Err(reply) => return Ok(reply),
+        Err(Fault) => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
     };
     let found = ctx.dll().credentials.domain(target.as_deref(), flags.0);
     let list = listed(ctx, api, chars, found, false)?;

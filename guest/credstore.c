@@ -752,6 +752,89 @@ static void rest(void) {
     }
 }
 
+/* 利用者の名前の使えない字と、domain の対象の長さと形、問いの名前の形。 */
+static void characters(void) {
+    static const char marks[] = " !\"#$%&'()*+,-./:;<=>?@[\\]^`{|}~";
+    static const DWORD lengths[] = {80, 81, 255, 256, 257, 258, 336};
+    static const char *const names[] = {"80", "81", "255", "256", "257", "258", "336"};
+    static const WCHAR *const targets[] = {L".a", L"a..b", L"a b", L"a/b", L"a?b", L"a\"b", L"a<b", L"a|b", L"a%b", L"a,b", L"a;b", L"a=b", L"a+b", L"a[b", L"a@b", L"a\\b\\c", L"a\\b:c", L"a\\b*", L"a\\*"};
+    static const char *const target_labels[] = {"t.dotlead", "t.dotdot", "t.space", "t.fslash", "t.question", "t.quote", "t.less", "t.bar", "t.percent", "t.comma", "t.semicolon", "t.equals", "t.plus", "t.bracket", "t.at", "t.twoslash", "t.usercolon", "t.userstar", "t.useronlystar"};
+    static const WCHAR *const forms[] = {L"?X\\c", L"a\\?X", L"?X@c", L"a@?X", L"p?Xq"};
+    static WCHAR text[16];
+    static WCHAR longname[600];
+    static WCHAR user[600];
+    DWORD i, j, k;
+    for (i = 0; marks[i] != 0; i++) {
+        put("c.");
+        unit((DWORD)marks[i]);
+        for (j = 0; j < 5; j++) {
+            DWORD at = 0;
+            for (k = 0; forms[j][k] != 0; k++) {
+                if (forms[j][k] == '?') {
+                    text[at++] = (WCHAR)marks[i];
+                    k++;
+                } else {
+                    text[at++] = forms[j][k];
+                }
+            }
+            text[at] = 0;
+            {
+                CREDENTIAL c;
+                BOOL returned;
+                clear(&c);
+                c.target = L"sake-test-c";
+                c.type = 2;
+                c.user = text;
+                returned = CredWriteW(&c, 0);
+                put(returned ? " 1" : " 0");
+            }
+        }
+        put("\r\n");
+    }
+    remove("c.x", L"sake-test-c", 2, 0);
+    for (i = 0; i < sizeof(targets) / sizeof(targets[0]); i++) {
+        domain_credential(target_labels[i], targets[i], 2, L"plain");
+        remove(target_labels[i], targets[i], 2, 0);
+    }
+    for (i = 0; i < sizeof(lengths) / sizeof(lengths[0]); i++) {
+        for (j = 0; j < 599; j++) {
+            ((volatile WCHAR *)longname)[j] = 'h';
+        }
+        longname[0] = 's';
+        longname[lengths[i]] = 0;
+        put(names[i]);
+        domain_credential("l.domain", longname, 2, L"plain");
+        put(names[i]);
+        remove("l.domain.delete", longname, 2, 0);
+        for (j = 0; j < 599; j++) {
+            ((volatile WCHAR *)user)[j] = 'u';
+        }
+        user[1] = '\\';
+        user[2 + lengths[i]] = 0;
+        put(names[i]);
+        domain_credential("l.name", L"sake-test-l", 2, user);
+        for (j = 0; j < 599; j++) {
+            ((volatile WCHAR *)user)[j] = 'u';
+        }
+        user[lengths[i]] = '\\';
+        user[lengths[i] + 1] = 'n';
+        user[lengths[i] + 2] = 0;
+        put(names[i]);
+        domain_credential("l.dom", L"sake-test-l", 2, user);
+    }
+    remove("l.x", L"sake-test-l", 2, 0);
+    asked("q.colon", L"sake-test:q", 0, 0, 0, 0, 0);
+    asked("q.star", L"sake-test*", 0, 0, 0, 0, 0);
+    asked("q.onlystar", L"*", 0, 0, 0, 0, 0);
+    asked("q.dotstar", L"*.sake-test.example", 0, 0, 0, 0, 0);
+    asked("q.backlead", L"\\sake-test", 0, 0, 0, 0, 0);
+    asked("q.backtrail", L"sake-test\\", 0, 0, 0, 0, 0);
+    asked("q.space", L"sake test", 0, 0, 0, 0, 0);
+    asked("q.dotdot", L"sake..test", 0, 0, 0, 0, 0);
+    asked("q.empty", L"", 0, 0, 0, 0, 0);
+    read("q.read.dotlead", L".sake-test", 2, 0);
+}
+
 void entry(void) {
     CREDENTIAL c;
     ATTRIBUTE attributes[2];
@@ -961,6 +1044,7 @@ void entry(void) {
     kinds();
     shared();
     rest();
+    characters();
     remove("x.backslash", L"sake-test\\r", 2, 0);
     remove("x.server", L"sake-test-server", 2, 0);
     remove("x.server2", L"sake-test-server2", 2, 0);

@@ -35,6 +35,8 @@ const MOST_USER: usize = 512;
 pub const MOST_BLOB: usize = 2560;
 /// 属性の値の大きさの上限。
 pub const MOST_VALUE: usize = 256;
+/// 属性のキーワードの長さの上限。
+const MOST_KEYWORD: usize = 256;
 /// 属性の数の上限。
 pub const MOST_ATTRIBUTES: u32 = 64;
 
@@ -353,9 +355,8 @@ fn password_user_fits(user: &[u16]) -> bool {
 fn user_fits(kind: Kind, user: Option<&[u16]>) -> bool {
     match (kind, user) {
         (Kind::Generic | Kind::GenericCertificate, _) => true,
-        (Kind::DomainPassword, Some(user)) => password_user_fits(user),
+        (Kind::DomainPassword | Kind::DomainVisible, Some(user)) => password_user_fits(user),
         (Kind::DomainCertificate, Some(user)) => matches!(unmarshal(user).credential, Some(Credential::Cert(_))),
-        (Kind::DomainVisible, Some(user)) => !user.is_empty(),
         (Kind::DomainPassword | Kind::DomainCertificate | Kind::DomainVisible, None) => false,
     }
 }
@@ -378,7 +379,7 @@ fn attributes(list: Vec<(Option<Vec<u16>>, u32, Vec<u8>)>) -> Result<Vec<Attribu
     let mut held = Vec::with_capacity(list.len());
     for (keyword, flags, value) in list {
         let keyword = match keyword {
-            Some(keyword) if !keyword.is_empty() => keyword,
+            Some(keyword) if !keyword.is_empty() && keyword.len() <= MOST_KEYWORD => keyword,
             Some(_) | None => return Err(Refusal::Parameter),
         };
         if value.len() > MOST_VALUE {
