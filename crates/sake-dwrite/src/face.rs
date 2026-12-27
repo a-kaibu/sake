@@ -7,7 +7,6 @@ use sake_dwrite_core::shelf::bytes;
 use super::api::{E_INVALIDARG, works};
 use super::cases::DwriteCase;
 use super::first::Work;
-use super::fonts::Word;
 use super::held::{face_at, kind_at};
 use super::measure::{Asked, Sizing, Unsnapped, design_metrics, gdi_metrics, recommended, stretched};
 use super::object::{Kind, Lent};
@@ -18,7 +17,7 @@ use sake::end::End;
 use sake::guest::{Va, host_len, le_bytes};
 use sake::win::Reply;
 use sake::win::api::unsupported;
-use sake::win::args::{Bool32, ComObject, DataLength, EnumNumber, Number, Param, SingleBits};
+use sake::win::args::{Bool32, ComObject, DataLength, EnumNumber, Number, SingleBits};
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
 use sake::win::state;
@@ -45,72 +44,6 @@ pub(super) fn read_glyphs(ctx: &mut Ctx<'_, '_, Dwrite>, (at, count): (Va, u32),
     Ok(read_items(ctx, at, (count, 2))?.map(|bytes| {
         bytes.as_chunks().0.iter().map(|pair| known_glyph(u16::from_le_bytes(*pair), glyphs)).collect()
     }))
-}
-
-/// IDWriteFontFace::GetType。
-///
-/// # 契約
-/// - 拒む: 書体の実体でないポインタなら `End`
-/// - 後: 実体の種類 (DWRITE_FONT_FACE_TYPE) @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwfonts::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn get_type(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let face = face_at(ctx, "IDWriteFontFace::GetType", this.0)?;
-    Ok(Reply::Return(face.look.look_number(Word::Kind)))
-}
-
-/// IDWriteFontFace::GetIndex。
-///
-/// # 契約
-/// - 拒む: 書体の実体でないポインタなら `End`
-/// - 後: ファイルの中の実体の番号 @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwfonts::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn get_index(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let face = face_at(ctx, "IDWriteFontFace::GetIndex", this.0)?;
-    Ok(Reply::Return(face.look.look_number(Word::Index)))
-}
-
-/// IDWriteFontFace::IsSymbolFont。
-///
-/// # 契約
-/// - 拒む: 書体の実体でないポインタなら `End`
-/// - 後: 記号の書体なら 1 @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwfonts::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn is_symbol_face(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let face = face_at(ctx, "IDWriteFontFace::IsSymbolFont", this.0)?;
-    Ok(Reply::Return(face.look.look_number(Word::Symbol)))
-}
-
-/// IDWriteFontFace::GetGlyphCount。
-///
-/// # 契約
-/// - 拒む: 書体の実体でないポインタなら `End`
-/// - 後: 字の数 @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwfonts::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn get_glyph_count(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let face = face_at(ctx, "IDWriteFontFace::GetGlyphCount", this.0)?;
-    Ok(Reply::Return(face.look.look_number(Word::Glyphs)))
-}
-
-/// IDWriteFontFace::GetSimulations。
-///
-/// # 契約
-/// - 拒む: 書体の実体でないポインタなら `End`
-/// - 後: 表の模倣と足した模倣 @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn get_face_simulations(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let face = face_at(ctx, "IDWriteFontFace::GetSimulations", this.0)?;
-    Ok(Reply::Return(face.look.look_number(Word::Simulations)))
-}
-
-/// IDWriteFontFace::GetMetrics。
-///
-/// # 契約
-/// - 拒む: 書体の実体でないポインタなら `End`。書けない出力先なら access violation
-/// - 後: 設計の寸法の 10 語を書く。最後のエラーは変えない @test(sake::guests dwface::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_face_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    let look = face_at(ctx, "IDWriteFontFace::GetMetrics", this.0)?.look;
-    Ok(Reply::after(ctx.write_or_raise(out, &le_bytes(&look.row.metrics))?, Reply::Return(0)))
 }
 
 /// IDWriteFontFace::GetDesignGlyphMetrics。
@@ -216,17 +149,6 @@ pub(super) fn try_get_font_table(ctx: &mut Ctx<'_, '_, Dwrite>, (this, tag, data
         }
     }
     Ok(Reply::Return(S_OK))
-}
-
-/// IDWriteFontFace::ReleaseFontTable。
-///
-/// # 契約
-/// - 拒む: 書体の実体でないポインタなら `End`
-/// - 後: 何もしない。表の区画は実体が在る間は残る @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Param)) -> Result<Reply, End>)]
-pub(super) fn release_font_table(ctx: &mut Ctx<'_, '_, Dwrite>, (this, _context): (ComObject, Param)) -> Result<Reply, End> {
-    face_at(ctx, "IDWriteFontFace::ReleaseFontTable", this.0)?;
-    Ok(Reply::Return(0))
 }
 
 /// IDWriteFontFace::GetRecommendedRenderingMode。

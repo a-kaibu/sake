@@ -62,7 +62,7 @@ pub fn light(golden: &str) -> Result<String, String> {
     Ok(out)
 }
 
-/// 高さ 19 で描いた絵の、元の高さ 18 の絵の行を二度描いた下の方の行 (guest/progcc6.golden: 高さ 10 から 24 の全ての行が、この行を除いた
+/// 高さ 19 で描いた絵の、元の高さ 18 の絵の行を二度描いた下の方の行 (guest/progcc6.golden: 測った高さ 10 から 48 の全ての行が、この行を除いた
 /// 絵の伸び縮みになる)。
 const REPEATED: usize = 9;
 

@@ -291,6 +291,11 @@ about = "IDirect3D3::EnumZBufferFormats の装置の GUID ごとの形式の列�
 golden = true
 
 [[guest]]
+name = "d3d1old"
+about = "IDirect3D の最初の版のライト・マテリアル・装置の問い合わせ・テクスチャのハンドルを確かめるゲスト (`guest/d3d1old.c`)。"
+golden = true
+
+[[guest]]
 name = "ddrefs"
 about = "DirectDraw の版ごとに作った面・色表・クリッパの参照の数のゲスト (`guest/ddrefs.c`)。"
 golden = true
@@ -9359,6 +9364,20 @@ golden = true
 name = "hookown"
 about = "自分のスレッドに掛けるウィンドウのフックのゲスト (`guest/hookown.c`): SetWindowsHookExA の引数、WH_GETMESSAGE の呼ばれる順と渡る値、CallNextHookEx の鎖。"
 golden = true
+
+[[guest]]
+name = "hookw"
+about = "SetWindowsHookExW・WINNLSGetEnableStatus・WaitForInputIdle の答えと、フックの見る文字のメッセージを確かめるゲスト (`guest/hookw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64hookw"
+about = "同じゲストの x64 版 (`guest/x64hookw.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
 
 [[guest]]
 name = "tpioedge"

@@ -1,4 +1,5 @@
 //! ベジエ曲線: 前進差分 (HFD) による平らな線への分割と PolyBezier。
+use sake_gdi32_core::figures::{bezier_count_fits, bezier_to_count_fits, last_used_point};
 use sake::guest::Va;
 use sake::win::args::{DataLength, Hdc};
 
@@ -25,7 +26,7 @@ pub(crate) fn poly_bezier(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (Hdc,
         return Ok(Reply::Return(FALSE));
     }
     // 実機は点の数が 3n+1 でなければ FALSE (gdipoly.golden の bez.few・bez.odd と gdipath.golden の few)。
-    if count.0 < 4 || count.0.saturating_sub(1) % 3 != 0 {
+    if !bezier_count_fits(count.0) {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     let sink = sink(ctx, API, dc)?;
@@ -46,7 +47,7 @@ pub(crate) fn poly_bezier_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (H
         return Ok(Reply::Return(FALSE));
     }
     // 実機は点の数が 3 の倍数でなければ FALSE (gdipoly.golden の bezto.few と gdipath.golden の few)。
-    if count.0 < 3 || count.0 % 3 != 0 {
+    if !bezier_to_count_fits(count.0) {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     let sink = sink(ctx, API, dc)?;
@@ -59,8 +60,7 @@ pub(crate) fn poly_bezier_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (H
         Sink::Canvas(canvas) => draw_bezier(ctx, API, canvas, &curve, Phase::Onward)?,
     }
     // 位置は最後に使った点の論理の座標 (3 の倍数に満たない端数は使わない)。
-    let used = (count.0 / 3).saturating_mul(3);
-    let last_index = used.checked_sub(1).ok_or(state("点の列"))?;
+    let last_index = last_used_point(count.0).ok_or(state("点の列"))?;
     set_position_to_point(ctx, API, dc.0, points.get(), last_index)?;
     Ok(Reply::Return(TRUE))
 }

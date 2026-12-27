@@ -1,5 +1,6 @@
 //! Rectangle: 対角の二点の箱の中をブラシで塗り、枠をペンで引く。
 
+use sake_gdi32_core::figures::box_interior;
 use sake_gdi32_core::dash::Phase;
 use sake_gdi32_core::ink::rectangle_nib;
 use sake::win::args::{Coord, Hdc};
@@ -63,8 +64,7 @@ fn draw_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, canvas: &Canvas, turn: Turn, corne
     // 中は枠の内側だけ。PS_NULL では枠が無いので [l, r-1) × [t, b-1) まで広がる
     // (kikizake lines-32 の rect-nopen と random 系列で測定)。
     let brush = selected_brush(ctx, &target.dc)?;
-    let inset = i64::from(frame.is_some());
-    let inner = Area { left: area.left.saturating_add(inset), top: area.top.saturating_add(inset), right: area.right.saturating_sub(1), bottom: area.bottom.saturating_sub(1) };
+    let inner = box_interior(area, frame.is_some());
     if !matches!(brush, Brush::Hollow) {
         fill_shape(ctx, API, target, inner, brush)?;
     }
