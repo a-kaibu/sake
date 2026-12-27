@@ -1992,6 +1992,7 @@ dependencies = [
  "sake-core",
  "sake-image",
  "sake-num",
+ "sake-ole32-core",
  "sake-ordered",
  "sake-save",
  "sake-winapi",
