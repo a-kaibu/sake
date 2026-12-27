@@ -131,21 +131,20 @@ impl Machine<'_> {
                         live = before;
                     }
                 }
-                Step::Loop => frames.push(Frame::Loop(live, 0)),
-                Step::Leave(wanted, test) => {
-                    let left = pair(&live, &self.passes(*wanted, test), |live, passed| live & passed);
-                    let stay = |lane: &mut Lane| *lane = pair(lane, &left, |live, left| live & !left);
-                    stay(&mut live);
-                    // 繰り返しの中の条件の後でも、出た並びは続かない。
-                    for frame in frames.iter_mut().rev() {
-                        let Frame::If(before, rest) = frame else { break };
-                        stay(before);
-                        stay(rest);
-                    }
+                Step::Loop => frames.push(Frame::Loop(live, 0, NONE)),
+                Step::Leave(exit, test) => {
+                    let leaving = match test {
+                        Some((wanted, test)) => pair(&live, &self.passes(*wanted, test), |live, passed| live & passed),
+                        None => live,
+                    };
+                    leave(*exit, &leaving, &mut live, &mut frames);
                 }
                 Step::EndLoop(start) => {
-                    if let Some(Frame::Loop(before, rounds)) = frames.last_mut() {
+                    if let Some(Frame::Loop(before, rounds, rounded)) = frames.last_mut() {
                         *rounds = rounds.saturating_add(1);
+                        // 次の回へ移った画素は、ここから続く。
+                        live = pair(&live, rounded, |live, rounded| live | rounded);
+                        *rounded = NONE;
                         if live != NONE && *rounds < MOST_ROUNDS {
                             at = *start;
                         } else {
@@ -172,5 +171,60 @@ impl Machine<'_> {
         // 終わった後にもう一度呼んでも、何も進めない。
         self.next = code.steps.len();
         Pause::Done
+    }
+}
+
+/// 続いている画素のうち `leaving` を、`exit` の先まで止める。
+fn leave(exit: Exit, leaving: &Lane, live: &mut Lane, frames: &mut [Frame]) {
+    let stay = |lane: &mut Lane| *lane = pair(lane, leaving, |lane, leaving| lane & !leaving);
+    stay(live);
+    // 先までの間の条件と繰り返しを抜けても、出た画素は続かない。
+    for frame in frames.iter_mut().rev() {
+        match frame {
+            Frame::If(before, rest) => {
+                stay(before);
+                stay(rest);
+            }
+            Frame::Loop(before, _, rounded) => match exit {
+                Exit::Loop => break,
+                Exit::Round => {
+                    *rounded = pair(rounded, leaving, |rounded, leaving| rounded | leaving);
+                    break;
+                }
+                Exit::Shader => {
+                    stay(before);
+                    stay(rounded);
+                }
+            },
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    use super::*;
+
+    proptest! {
+        #[test]
+        fn leaving_lanes_stop_up_to_the_exit(lanes in any::<[u32; 4]>(), exit in prop_oneof![Just(Exit::Loop), Just(Exit::Round), Just(Exit::Shader)]) {
+            let [leaving, inside, outside, rounded] = lanes.map(|bits| core::array::from_fn(|at| if bits & (1 << at) == 0 { 0 } else { u32::MAX }));
+            let without = |lane: Lane| pair(&lane, &leaving, |lane, leaving| lane & !leaving);
+            let mut live = inside;
+            let mut frames = vec![Frame::Loop(outside, 0, rounded), Frame::If(inside, outside)];
+            leave(exit, &leaving, &mut live, &mut frames);
+            prop_assert_eq!(live, without(inside));
+            let [Frame::Loop(before, _, after), Frame::If(first, rest)] = frames.as_slice() else { panic!("frames") };
+            prop_assert_eq!((*first, *rest), (without(inside), without(outside)));
+            let returned = exit == Exit::Shader;
+            prop_assert_eq!(*before, if returned { without(outside) } else { outside });
+            let next = match exit {
+                Exit::Loop => rounded,
+                Exit::Round => pair(&rounded, &leaving, |rounded, leaving| rounded | leaving),
+                Exit::Shader => without(rounded),
+            };
+            prop_assert_eq!(*after, next);
+        }
     }
 }

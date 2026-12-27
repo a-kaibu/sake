@@ -41,6 +41,16 @@ pub fn size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, font: Hgdi, bytes: &
     crate::msgbox::measured(ctx, font, |ctx, dc| needs::text_extent(ctx, api, dc.0, bytes))
 }
 
+/// 書体 `font` の tmHeight と tmInternalLeading。
+///
+/// # 契約
+/// - 拒む: DC を作れなければ `Limit(Objects)`、[`sake_gdi32::text::leading::tall_and_leading`] の拒むものなら `End`
+/// - 後: 寸法。DC は残さない @test(sake::guests statuspaint::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 測る DC を作った後で止まる
+pub fn tall_and_leading(ctx: &mut Ctx<'_, '_, User>, api: &'static str, font: Hgdi) -> Result<(i32, i32), End> {
+    crate::msgbox::measured(ctx, font, |ctx, dc| sake_gdi32::text::leading::tall_and_leading(ctx.under(), api, dc.0))
+}
+
 /// CREATESTRUCT `structure` の様式 (32 ビット)。
 ///
 /// # 契約

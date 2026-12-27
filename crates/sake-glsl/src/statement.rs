@@ -41,7 +41,7 @@ impl Parser {
     }
 
     /// 宣言。型の名前の後から。
-    fn declaration(&mut self, kind: Kind, constant: bool, out: &mut Vec<Statement>) -> Result<(), Refused> {
+    pub(crate) fn declaration(&mut self, kind: Kind, constant: bool, out: &mut Vec<Statement>) -> Result<(), Refused> {
         loop {
             let variable = self.declared(kind)?;
             // 初めの値の中では、新しい名前はまだ見えない。
@@ -78,7 +78,7 @@ impl Parser {
     }
 
     /// 名前 `word` への代入か、一つ足すか引く文。`;` の前まで。
-    fn assignment(&mut self, word: &[u8], before: Option<Operator>) -> Result<Statement, Refused> {
+    pub(crate) fn assignment(&mut self, word: &[u8], before: Option<Operator>) -> Result<Statement, Refused> {
         let (target, kind) = self.target(word)?;
         let current = Expr { node: Node::Name(target.clone()), kind };
         let step = match before {
@@ -102,6 +102,20 @@ impl Parser {
         Ok(Statement::Assign(target, value))
     }
 
+    /// `for` の回の後の文。
+    pub(crate) fn stepped(&mut self) -> Result<Statement, Refused> {
+        if let Some(&(_, operator)) = STEPS.iter().find(|(mark, _)| self.eat(mark)) {
+            let word = self.word()?;
+            return self.assignment(&word, Some(operator));
+        }
+        let word = self.word()?;
+        if self.calls_function(&word) {
+            let invocation = self.invocation_of(&word, DEPTH)?;
+            return Ok(Statement::Invoke(invocation.called, invocation.arguments, invocation.written, invocation.gives));
+        }
+        self.assignment(&word, None)
+    }
+
     /// `if` の後。
     fn conditional(&mut self, depth: u8) -> Result<Statement, Refused> {
         self.expect(b"(")?;
@@ -116,7 +130,7 @@ impl Parser {
     }
 
     /// 名前の範囲が一つ内側の、一つの文。
-    fn nested(&mut self, depth: u8) -> Result<Vec<Statement>, Refused> {
+    pub(crate) fn nested(&mut self, depth: u8) -> Result<Vec<Statement>, Refused> {
         let depth = depth.checked_sub(1).ok_or(Refused::Syntax)?;
         let start = self.locals.len();
         self.scopes.push(start);
@@ -128,7 +142,7 @@ impl Parser {
     }
 
     /// `}` までの文。
-    fn until_closed(&mut self, depth: u8, out: &mut Vec<Statement>) -> Result<(), Refused> {
+    pub(crate) fn until_closed(&mut self, depth: u8, out: &mut Vec<Statement>) -> Result<(), Refused> {
         while !self.eat(b"}") {
             self.statement(depth, out)?;
         }
@@ -156,7 +170,7 @@ impl Parser {
     }
 
     /// 文を一つ読んで足す。
-    fn statement(&mut self, depth: u8, out: &mut Vec<Statement>) -> Result<(), Refused> {
+    pub(crate) fn statement(&mut self, depth: u8, out: &mut Vec<Statement>) -> Result<(), Refused> {
         if self.eat(b";") {
             return Ok(());
         }
@@ -183,6 +197,19 @@ impl Parser {
             self.returned()?
         } else if word == b"if" {
             self.conditional(depth)?
+        } else if word == b"for" {
+            return self.counted(depth, out);
+        } else if word == b"while" {
+            self.watched(depth)?
+        } else if word == b"do" {
+            self.repeated(depth, out)?;
+            return Ok(());
+        } else if word == b"break" || word == b"continue" {
+            if self.loops == 0 {
+                return Err(Refused::Invalid);
+            }
+            self.expect(b";")?;
+            if word == b"break" { Statement::Break } else { Statement::Continue }
         } else if word == b"discard" {
             if self.shader.stage != Stage::Fragment {
                 return Err(Refused::Invalid);
@@ -192,7 +219,7 @@ impl Parser {
         } else if self.calls_function(&word) {
             let invocation = self.invocation_of(&word, DEPTH)?;
             self.expect(b";")?;
-            Statement::Invoke(invocation.called, invocation.arguments)
+            Statement::Invoke(invocation.called, invocation.arguments, invocation.written, invocation.gives)
         } else {
             let statement = self.assignment(&word, None)?;
             self.expect(b";")?;
@@ -207,6 +234,7 @@ impl Parser {
         self.expect(b"{")?;
         self.scopes.clear();
         self.returns = false;
+        self.loops = 0;
         let mut body = Vec::new();
         self.until_closed(DEPTH, &mut body)?;
         Ok((crate::lower::lowered(body), self.returns))

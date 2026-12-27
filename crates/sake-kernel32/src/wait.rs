@@ -19,8 +19,6 @@ use sake_kernel32_core::wait::calls::{Clock, Waiter};
 use sake_kernel32_core::wait::handles::Lookup;
 pub use sake_kernel32_core::wait::handles::{Unwaitable, Waitable};
 
-use crate::apc::interrupted;
-
 /// 関数の表。
 pub static APIS: [Api; 7] = [
     api!(Kernel32, "WaitForSingleObject", step(waiter) WaitForSingleObject),
@@ -121,12 +119,11 @@ pub(crate) fn wait_refusal(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)
 pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Kernel32>, pending: Pending, outcome: WaitOutcome) -> Result<Reply, End> {
     let thread = ctx.thread();
     if matches!(outcome, WaitOutcome::Interrupted) {
-        return interrupted(ctx, pending);
+        return Err(state("中断を受け付けない待機が中断された"));
     }
     match pending {
         Pending::Section { .. } => crate::sync::woken(outcome),
         Pending::Park { address, mark } => crate::park::woken(ctx, thread, (Va::new(address), mark), outcome),
-        Pending::Port { port, want } => crate::ports::woken_by(ctx, thread, port, want, outcome),
         Pending::Overlapped { io } => crate::overlapped::woken(ctx, io),
         Pending::PipeName => crate::pipe::waits::woken(ctx, outcome),
         Pending::Pipe { outs, notice } => crate::pipe::woken(ctx, outs, notice, outcome),

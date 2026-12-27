@@ -80,7 +80,7 @@ struct Place {
 /// # 契約
 /// - 拒む: 整数でないか負の大きさや、整数でない位置と元の範囲や、大きさの無い元の範囲なら `ImageShape`、大きさの無い指定で、絵か描く先の解像度が画面と違うか、ファイルの絵を変換して描くなら `ImageDpi`、描く先が [`canvas_of`] の拒む DC かウィンドウなら `PaintedDevice`、
 ///   光の強さで混ぜるなら `DrawnGamma`、回転や傾きや反転の変換で元の範囲や色の変え方を指定するか、長さの単位で画素が 1 でなければ `TransformedDrawing`、双三次や高品質の拡大縮小なら `ImageSampling`、
-///   番号の絵や 48・64・555 の色の絵か、描く先と同じ絵なら `ImageSource`
+///   灰色など描けない色の絵か、色の変え方を指定した番号・555・48・64 ビットの絵か、描く先と同じ絵なら `ImageSource`
 /// - 後: 描く先か絵が NULL なら InvalidParameter、絵を貸し出していれば ObjectBusy。大きさが 0 なら何も描かず Ok @test(sake::guests gdipdi::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, u32), Place) -> Result<Reply, End>)]
 fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u32, u32), Place { at: (x, y), size, part, adjust }: Place) -> Result<Reply, End> {
@@ -102,7 +102,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
     let real = [x, y, width, height];
     let exact = match whole_rect(real) {
         Some(_) => None,
-        None if held.placing().is_identity() && part.is_none() && adjust.is_none() => laid_exact(real),
+        None if held.placing().is_identity() && adjust.is_none() => laid_exact(real),
         None => return Err(unsupported(api, GdiplusCase::ImageShape)),
     };
     let [left, top, width, height] = whole_rect(real).absent(Absent::Omitted, [0, 0, 1, 1]);
@@ -172,7 +172,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         HQ_BICUBIC if plain && wrap.and_then(Wrap::outside).is_none() => Sampling::Stretched(Kernel::Cubic),
         _ => return Err(unsupported(api, GdiplusCase::ImageSampling)),
     };
-    if let Some(case) = refused(Drawn { plane, adjust: adjust.as_ref(), sampling, spans, whole, fraction: exact.map(|_| [real[2], real[3]]) }) {
+    if let Some(case) = refused(Drawn { plane, extent: Size { width: extent[0], height: extent[1] }, adjust: adjust.as_ref(), sampling, spans, whole, fraction: exact.map(|_| [real[2], real[3]]) }) {
         return Err(unsupported(api, case));
     }
     let (picture, origin) = (Size { width: plane.width, height: plane.height }, Point { x: origin[0], y: origin[1] });

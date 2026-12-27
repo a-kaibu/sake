@@ -30,24 +30,12 @@ pub mod later;
 pub mod named;
 pub mod waits;
 use self::later::{After, Lamp, Later};
+pub use sake_kernel32_core::pipe::codes::NO_DATA;
+pub(super) use sake_kernel32_core::pipe::codes::{PIPE_BUSY, PIPE_NOT_CONNECTED};
 pub use sake_kernel32_core::pipe::link::{Built, Done, Link, Mode, Side, Stage, Ticket, Work};
 
-/// ERROR_BROKEN_PIPE: 相手の端が閉じて、読むものが無い。
-pub(super) const BROKEN_PIPE: WinError = WinError::code::<109>();
-/// ERROR_BAD_PIPE: 頼みに合わない段階か読み方。
-pub(super) const BAD_PIPE: WinError = WinError::code::<230>();
-/// ERROR_PIPE_BUSY: 空いているパイプが無いか、読んでいないものがある。
-pub(super) const PIPE_BUSY: WinError = WinError::code::<231>();
-/// ERROR_NO_DATA: 相手の端が閉じた書き込みと、待たない端の空の読み出し。
-pub const NO_DATA: WinError = WinError::code::<232>();
-/// ERROR_PIPE_NOT_CONNECTED: サーバーが切った。
-pub(super) const PIPE_NOT_CONNECTED: WinError = WinError::code::<233>();
 /// ERROR_MORE_DATA: メッセージに読み残しがある。
 pub const MORE_DATA: WinError = WinError::code::<234>();
-/// ERROR_PIPE_CONNECTED: もうつながっている。
-pub(super) const PIPE_CONNECTED: WinError = WinError::code::<535>();
-/// ERROR_PIPE_LISTENING: 相手を待っている。
-pub(super) const PIPE_LISTENING: WinError = WinError::code::<536>();
 
 /// つながりの識別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]

@@ -87,3 +87,5 @@ InterlockedPushListSList=@InterlockedPushListSList@16
 InterlockedPushListSListEx
 FatalAppExitA
 FatalAppExitW
+ImageLoad
+ImageUnload

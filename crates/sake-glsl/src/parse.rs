@@ -23,6 +23,10 @@ pub(crate) struct Parser {
     pub(crate) result: Option<Kind>,
     /// 今の関数に、値を返す `return` がある。
     pub(crate) returns: bool,
+    /// 今の文を囲む繰り返しの数。
+    pub(crate) loops: u8,
+    /// 繰り返しの足した変数の数。
+    pub(crate) made: usize,
 }
 
 /// 引数か変数。
@@ -178,7 +182,7 @@ impl Parser {
 pub fn read(stage: Stage, source: &[u8]) -> Result<Shader, Refused> {
     let shader = Shader { stage, globals: Vec::new(), functions: Vec::new(), body: Vec::new(), calls: Vec::new(), transformed: false, colored: false };
     let (version, tokens) = tokens(source)?;
-    let mut parser = Parser { tokens, at: 0, shader, version, locals: Vec::new(), scopes: Vec::new(), calls: Vec::new(), result: None, returns: false };
+    let mut parser = Parser { tokens, at: 0, shader, version, locals: Vec::new(), scopes: Vec::new(), calls: Vec::new(), result: None, returns: false, loops: 0, made: 0 };
     parser.unit()?;
     Ok(parser.shader)
 }

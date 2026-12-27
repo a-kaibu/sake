@@ -47,8 +47,8 @@ pub(crate) enum Node {
     Build(Vec<Expr>),
     /// HLSL の関数の呼び出し。組み込み関数と、翻訳の足す関数。
     Call(String, Vec<Expr>),
-    /// 利用者の関数の呼び出し。
-    Invoke(String, Vec<Expr>),
+    /// 利用者の関数の呼び出し。引数と、引数ごとの書き込み先かの印。
+    Invoke(String, Vec<Expr>, Vec<bool>),
     /// 列の順に並べた値からの行列の組み立て。
     Columns(Vec<Expr>),
     /// 同じ大きさの二つの行列の、成分ごとの積。
@@ -112,14 +112,20 @@ pub(crate) enum Statement {
     Assign(String, Expr),
     /// `return`
     Return(Option<Expr>),
-    /// 答えを使わない、利用者の関数の呼び出し。
-    Invoke(String, Vec<Expr>),
+    /// 答えを使わない、利用者の関数の呼び出し。引数、書き込み先かの印、使わない答えの型。
+    Invoke(String, Vec<Expr>, Vec<bool>, Option<Kind>),
     /// `{ }`
     Block(Vec<Statement>),
     /// `if` と `else`。
     If(Expr, Vec<Statement>, Vec<Statement>),
     /// `discard`
     Discard,
+    /// 終わりの無い繰り返し。`for` も `while` も `do` もこの形にして、中で条件を調べて出る。
+    Loop(Vec<Statement>),
+    /// `break`
+    Break,
+    /// `continue`
+    Continue,
 }
 
 /// 読み終えたシェーダー。
