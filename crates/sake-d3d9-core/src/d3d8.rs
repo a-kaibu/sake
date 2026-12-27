@@ -3,6 +3,8 @@
 pub mod adapter;
 pub mod address;
 pub mod block;
+pub mod blocks;
+pub mod bound;
 pub mod buffer;
 pub mod cases;
 pub mod clear;
@@ -13,6 +15,7 @@ pub mod device;
 pub mod factory;
 pub mod feed;
 pub mod fixed;
+pub mod held;
 pub mod draw;
 pub mod image;
 pub mod misc;

@@ -9,7 +9,7 @@ use crate::Advapi32;
 use crate::cases::Advapi32Case;
 use sake::end::End;
 use sake::guest::Va;
-use sake::win::args::{Hkey, Index, Reserved};
+use sake::win::args::{Hkey, Index};
 use sake::win::api::{Api, api, unsupported};
 use sake::win::ctx::{Capacity, Ctx};
 use sake_kernel32::folders::Chars;
@@ -17,12 +17,12 @@ use sake::win::{Reply, state};
 
 /// 列挙の関数。
 pub static APIS: [Api; 6] = [
-    api!(Advapi32, "RegEnumKeyA", reg_enum_key_a),
-    api!(Advapi32, "RegEnumKeyW", reg_enum_key_w),
-    api!(Advapi32, "RegEnumKeyExA", reg_enum_key_ex_a),
+    api!(Advapi32, "RegEnumKeyA", portable reg_enum_key_a),
+    api!(Advapi32, "RegEnumKeyW", portable reg_enum_key_w),
+    api!(Advapi32, "RegEnumKeyExA", portable reg_enum_key_ex_a),
     api!(Advapi32, "RegEnumKeyExW", portable reg_enum_key_ex_w),
-    api!(Advapi32, "RegEnumValueA", reg_enum_value_a),
-    api!(Advapi32, "RegEnumValueW", reg_enum_value_w),
+    api!(Advapi32, "RegEnumValueA", portable reg_enum_value_a),
+    api!(Advapi32, "RegEnumValueW", portable reg_enum_value_w),
 ];
 
 /// 版の文字の並びにした名前: 長さ (終わりの 0 を除く文字) と、終わりの 0 を除くバイト。
@@ -125,13 +125,13 @@ fn enum_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
 }
 
 /// RegEnumValueA と RegEnumValueW の引数。
-type ValueArgs = (Hkey, Index, Va, Va, Reserved, Va, Va, Va);
+type ValueArgs = (Hkey, Index, Va, Va, Va, Va, Va, Va);
 
 /// RegEnumValueA と RegEnumValueW。番号の値が無いとき、W 版は種類 (と中身の入れ物が無ければ大きさ) を 0 にし、A 版は
 /// 何も書かない (guest/regenum.golden)。
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, ValueArgs) -> Result<Reply, End>)]
 fn enum_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, index, name, len, reserved, kind, data, size): ValueArgs) -> Result<Reply, End> {
-    if reserved.0 != 0 || name.get() == 0 || len.get() == 0 || (data.get() != 0 && size.get() == 0) {
+    if reserved.get() != 0 || name.get() == 0 || len.get() == 0 || (data.get() != 0 && size.get() == 0) {
         return Ok(Reply::Return(INVALID_PARAMETER));
     }
     let Some(Opened { id, rights }) = readable_key(ctx, api, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };

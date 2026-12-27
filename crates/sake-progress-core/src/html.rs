@@ -103,7 +103,6 @@ fn debts(out: &mut String, report: &Report) {
     out.push_str(&line("失敗を隠しうる所", &series(|one| one.ceilings.unexplained)));
     out.push_str(&line("試験も証明も無い pub fn", &series(|one| one.ceilings.unproven)));
     out.push_str(&line("取り違えやすい引数", &series(|one| one.ceilings.swappable)));
-    out.push_str(&line("32/64 ビットの手書きの表の行", &series(|one| one.wide_rows)));
     out.push_str(&line("純粋な側の割合 (%)", &report.history.iter().filter_map(pure_share).collect::<Vec<_>>()));
     out.push_str(&line("300 行を超えるファイル", &series(|one| one.long_files)));
     out.push_str(&line("断る所", &series(|one| one.refusing_places)));

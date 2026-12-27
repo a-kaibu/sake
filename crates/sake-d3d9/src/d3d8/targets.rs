@@ -4,13 +4,11 @@
 //! 描く先の全体にする。描く先より小さい深度の面は拒む。
 
 use sake_raster::geom::Size;
-use sake::guest::Va;
 use sake::win::args::ComObject;
-use super::image::{USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, put_words};
+use super::image::{USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET};
 use super::object::{pin, unpin};
-use super::resource::give;
 use super::state::{Key, full_view};
-use super::{D3D_OK, D3d8, INVALIDCALL, NOTFOUND};
+use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -71,67 +69,4 @@ pub(super) fn set_render_target(ctx: &mut Ctx<'_, '_, D3d8>, (this, target, dept
     }
     aim(ctx, API, this.0, target, depth)?;
     Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice8::GetRenderTarget。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
-/// - 後: 参照を増やした描く先を書いて D3D_OK @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_render_target(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::GetRenderTarget";
-    let target = ctx.dll().device(API, this.0)?.target;
-    give(ctx, API, target, out.get())
-}
-
-/// IDirect3DDevice8::GetDepthStencilSurface。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
-/// - 後: 参照を増やした深度の面を書いて D3D_OK。無ければ NULL を書いて D3DERR_NOTFOUND @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::GetDepthStencilSurface";
-    if let Some(depth) = ctx.dll().device(API, this.0)?.depth {
-        return give(ctx, API, depth, out.get());
-    }
-    put_words(ctx, API, out.get(), &[0])?;
-    Ok(Reply::Return(NOTFOUND))
-}
-
-/// 装置 `this` の描いている間の印を `drawing` にする。
-///
-/// # 契約
-/// - 拒む: 装置でなければ `api` の `End`
-/// - 後: 印が変わって D3D_OK。もう `drawing` なら INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut D3d8, &str, u32, bool) -> Result<Reply, End>)]
-fn turn(d3d: &mut D3d8, api: &'static str, this: u32, drawing: bool) -> Result<Reply, End> {
-    let device = d3d.device_mut(api, this)?;
-    let before = std::mem::replace(&mut device.drawing, drawing);
-    Ok(Reply::Return(if before == drawing { INVALIDCALL } else { D3D_OK }))
-}
-
-/// IDirect3DDevice8::BeginScene。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でなければ `End`
-/// - 後: 描き始めて D3D_OK。描いている間なら INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn begin_scene(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::BeginScene";
-    turn(ctx.dll_mut(), API, this.0, true)
-}
-
-/// IDirect3DDevice8::EndScene。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でなければ `End`
-/// - 後: 描き終えて D3D_OK。描いていなければ INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn end_scene(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::EndScene";
-    turn(ctx.dll_mut(), API, this.0, false)
 }

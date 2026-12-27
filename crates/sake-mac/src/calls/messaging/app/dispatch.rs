@@ -10,7 +10,8 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_num::len64;
 use sake_process::input::Input;
-use super::{yes, receiver, argument, send, Number, Next, application, app};
+use super::{yes, receiver, argument, send, Number, Next, app};
+use super::application::application;
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
     /// `method` を行う。

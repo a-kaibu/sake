@@ -269,8 +269,8 @@ impl Kind {
     /// 64 ビットの形の値 `wide` を、32 ビットの形にする。
     ///
     /// # 契約
-    /// - 拒む: 長さが違うか、写せない値なら [`Lost`] @test(sake-win64::call tests::what_cannot_be_lowered_is_named)
-    /// - 後: [`Structure::to_narrow`] か [`narrow_word`] の値 @test(sake-win64::call tests::copies_come_back)
+    /// - 拒む: 長さが違うか、写せない値なら [`Lost`] @test(sake-win64::types tests::what_cannot_be_converted_is_named)
+    /// - 後: [`Structure::to_narrow`] か [`narrow_word`] の値 @test(sake-win64::types tests::values_come_back)
     pub fn narrowed(self, wide: &[u8]) -> Result<Vec<u8>, Lost> {
         match self {
             Self::Struct(name) => structure(name).ok_or(Lost::Length)?.to_narrow(wide),
@@ -282,9 +282,9 @@ impl Kind {
     /// 32 ビットの形の値 `narrow` を、64 ビットの形の場所 `wide` へ写す。
     ///
     /// # 契約
-    /// - 拒む: 長さが違うか、写せない値なら [`Lost`] @test(sake-win64::call tests::what_cannot_be_lowered_is_named)
-    /// - 後: [`Structure::to_wide`] か [`widen_word`] の値 @test(sake-win64::call tests::copies_come_back)
-    /// - 失敗: 変えうる wide — 写せない欄の前の欄は写してある @test(sake-win64::call tests::what_cannot_be_lowered_is_named)
+    /// - 拒む: 長さが違うか、写せない値なら [`Lost`] @test(sake-win64::types tests::what_cannot_be_converted_is_named)
+    /// - 後: [`Structure::to_wide`] か [`widen_word`] の値 @test(sake-win64::types tests::values_come_back)
+    /// - 失敗: 変えうる wide — 写せない欄の前の欄は写してある @test(sake-win64::types tests::what_cannot_be_converted_is_named)
     #[flux_rs::spec(fn(Kind, &[u8], &mut [u8]) -> Result<(), Lost>)]
     pub fn widened(self, narrow: &[u8], wide: &mut [u8]) -> Result<(), Lost> {
         match self {

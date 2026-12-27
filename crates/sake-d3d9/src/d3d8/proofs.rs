@@ -3,7 +3,7 @@
 
 use super::adapter::TABLES;
 use sake_d3d9_core::d3d8::adapter::{DepthQuery, DeviceType, SampleQuery, TypeQuery};
-use super::bind::within;
+use sake_d3d9_core::d3d8::held::within;
 use super::buffer::placeable;
 use super::factory::accepts;
 use super::image::Shape;
@@ -78,9 +78,7 @@ fn d3d8_transforms() {
 #[kani::unwind(1)]
 fn d3d8_state_numbers() {
     let (index, count): (u32, u32) = (kani::any(), kani::any());
-    let taken = within("d3d8", index, count);
-    assert_eq!(taken.is_ok(), index < count);
-    std::mem::forget(taken);
+    assert_eq!(within(sake::win::args::Index(index), count), index < count);
     let (stage, state): (u32, u32) = (kani::any(), kani::any());
     let key = stage_key(sake::win::args::Index(stage), sake::win::args::Number(state));
     assert_eq!(key.is_some(), stage < 8 && state < 30);
