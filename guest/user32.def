@@ -435,6 +435,8 @@ wvsprintfA@12
 CreateDialogParamW@20
 DialogBoxParamW@20
 DefDlgProcW@16
+DefMDIChildProcW@16
+DefFrameProcW@20
 GetDpiForSystem@0
 GetDpiForWindow@4
 DdeInitializeA@16
