@@ -323,7 +323,7 @@ impl Text<'_> {
     /// アクセス キーの下線。下線を引く並べ方でなければ無い。
     ///
     /// # 契約
-    /// - 後: `&` の次の字ごとに、測った位置から測った幅の所まで、書体の下線の寸法の線 @test(sake::guests gdiphk::the_default_host_matches_windows)
+    /// - 後: `&` の次の字ごとに、測った位置から測った幅の所まで、書体の下線の寸法の線 @test(sake::guests gdiphk::the_default_host_matches_windows) @test(sake::guests gdiphkb::the_default_host_matches_windows)
     fn accessed(&self, line: &Line, run: &Run, lines: &Lines, dots: Real) -> Vec<Rule> {
         if self.format.hotkey != SHOWS_HOTKEY {
             return Vec::new();

@@ -39,7 +39,7 @@ void entry(void) {
     DWORD token; int f, s, h, t, typo, i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     token = gp_start();
-    for (f = 0; f < 1; f++) for (s = 0; s < 6; s++) for (typo = 0; typo < 2; typo++) for (h = 0; h < 5; h++) for (t = 0; t < 5; t++) {
+    for (f = 0; f < 1; f++) for (s = 0; s < 3; s++) for (typo = 0; typo < 2; typo++) for (h = 0; h < 5; h++) for (t = 0; t < 5; t++) {
         GPOBJ family = 0, font = 0, base = 0, shows = 0, none = 0;
         DWORD sum = 2166136261u;
         if (t == 2 || t == 3 || (t == 4 && !(h == 1 && typo == 0))) continue;
