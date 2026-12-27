@@ -115,12 +115,13 @@ pub use sake_user32_core::insets::Insets;
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub fn insets(api: &'static str, era: FrameEra, style: u32, ex_style: u32, menu: bool) -> Result<Insets, End> {
+pub fn insets(api: &'static str, era: FrameEra, styles: Styles, menu: bool) -> Result<Insets, End> {
+    let Styles { style, ex_style } = styles;
     if style & !KNOWN_STYLES != 0 {
         return Err(unsupported(api, User32Case::UnmeasuredStyleFrame));
     }
     let tool = if style & (WS_CAPTION | WS_THICKFRAME) == 0 { WS_EX_TOOLWINDOW } else { 0 };
-    if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | FRAME_NEUTRAL_EX | tool) != 0 && !tool_window(style, ex_style) && !modal_window(style, ex_style) {
+    if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | FRAME_NEUTRAL_EX | tool) != 0 && !tool_window(Styles { style, ex_style }) && !modal_window(Styles { style, ex_style }) {
         return Err(unsupported(api, User32Case::UnmeasuredExtendedStyleFrame));
     }
     let edges = style & WS_CAPTION;
@@ -176,12 +177,12 @@ pub fn window_insets(api: &'static str, era: FrameEra, window: &Window) -> Resul
         crate::Role::Dialog(_) if captioned(style) => template::framing(styles),
         crate::Role::Guest | crate::Role::Derived(_) | crate::Role::Control(_) | crate::Role::Dialog(_) | crate::Role::Screen => styles,
     };
-    insets(api, era, styles.style, styles.ex_style, false)
+    insets(api, era, styles, false)
 }
 
 /// 最小化したウィンドウ `window` の、元に戻したときの枠 (WM_GETMINMAXINFO の中身は、最小化する間も元の枠で決まる。guest/minimize.golden)。
 pub(crate) fn restored_insets(api: &'static str, era: FrameEra, window: &Window) -> Result<Insets, End> {
-    insets(api, era, window.style & !(WS_VSCROLL | WS_HSCROLL | super::accel::WS_MINIMIZE), window.ex_style, false)
+    insets(api, era, Styles { style: window.style & !(WS_VSCROLL | WS_HSCROLL | super::accel::WS_MINIMIZE), ex_style: window.ex_style }, false)
 }
 
 /// `addr` の RECT を読み、`insets` の枠だけ広げて書き戻す。
@@ -249,7 +250,7 @@ fn adjust_window_rect(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu): (Va, Fla
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&str, &mut Ctx<User>, At, [u32; 4]) -> Result<Reply, End>)]
 fn adjust(api: &'static str, ctx: &mut Ctx<'_, '_, User>, _at: At, [rect, style, menu, ex_style]: [u32; 4]) -> Result<Reply, End> {
-    let insets = insets(api, era(api, ctx.core())?, style, ex_style, menu != 0)?;
+    let insets = insets(api, era(api, ctx.core())?, Styles { style, ex_style }, menu != 0)?;
     if ctx.dll_mut().local.metrics.first(api)? {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
@@ -405,10 +406,11 @@ pub struct Desk {
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub fn placement(api: &'static str, style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4], desk: Desk) -> Result<Placement, End> {
+pub fn placement(api: &'static str, styles: Styles, [x, y, cx, cy]: [u32; 4], desk: Desk) -> Result<Placement, End> {
+    let Styles { style, ex_style } = styles;
     let overlapped = style & WS_POPUP == 0;
     // 重なるウィンドウの枠に関わらない拡張の様式だけを測った (guest/exbits.golden)。ポップアップのものは [`popup_frame`] が見る。WS_EX_WINDOWEDGE は渡さなくても足される (guest/otherwin.golden)。
-    if ex_style & !(FRAME_NEUTRAL_EX | WS_EX_WINDOWEDGE) != 0 && overlapped && !tool_window(style, ex_style) && !modal_window(style, ex_style) {
+    if ex_style & !(FRAME_NEUTRAL_EX | WS_EX_WINDOWEDGE) != 0 && overlapped && !tool_window(Styles { style, ex_style }) && !modal_window(Styles { style, ex_style }) {
         return Err(unsupported(api, User32Case::ExtendedStyle));
     }
     let (style, ex_style, (left, top), (cx, cy), cascade) = if overlapped {

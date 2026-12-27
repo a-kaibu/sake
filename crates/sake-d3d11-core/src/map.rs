@@ -2,14 +2,26 @@
 
 use super::resource::{CPU_READ, CPU_WRITE, Resource, Shape, Usage};
 
-/// 形 `shape`・使い方 `usage`・CPU の触り方 `cpu` の資源を、写し方 `kind` (D3D11_MAP) で写せるか。
+/// 写そうとする資源。
+#[derive(Clone, Copy, Debug)]
+pub struct MapTarget {
+    /// 形。
+    pub shape: Shape,
+    /// 使い方。
+    pub usage: Usage,
+    /// CPU の触り方の旗。
+    pub cpu: u32,
+}
+
+/// 資源 `found` を、写し方 `kind` (D3D11_MAP) で写せるか。
 ///
 /// # 契約
 /// - 後: DYNAMIC は WRITE_DISCARD と、バッファだけは WRITE_NO_OVERWRITE、STAGING は READ・WRITE・READ_WRITE のうち CPU の触り方が許すもの、他はどれも写せない @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11nooverwrite::the_default_host_matches_windows) @kani(d3d11_map_kinds)
 ///
 /// 篩型で絞らない: 写し方はどの値でも (全ての語で定まる)
 #[must_use]
-pub const fn allowed(shape: Shape, usage: Usage, cpu: u32, kind: u32) -> bool {
+pub const fn allowed(found: MapTarget, kind: u32) -> bool {
+    let MapTarget { shape, usage, cpu } = found;
     match (usage, kind) {
         (Usage::Dynamic, 4) => true,
         (Usage::Dynamic, 5) => matches!(shape, Shape::Buffer),

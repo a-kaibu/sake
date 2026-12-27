@@ -18,3 +18,20 @@ pub fn poll_effect(&mut self) -> Option<Effect> {
 
 sake-lint の `evidence-marks` は、印の指す試験と証明が実在することだけを確かめる。文と本体が食い違わないかは
 確かめない。
+
+## 書かない行
+
+何も言わない行は書けない (`sake-lint` の `contract-filler`)。
+
+- 「篩型で絞らない」で始まる段落
+- 印の無い `変える:`・`拒む: なし`・`失敗: 何も変えない`・`失敗: 変えうる … 途中で止まる` (`# 契約` の節の中)
+- 条項の無い `# 契約` の見出し
+
+消すのは一つの命令で、他の行には触れない。
+
+```sh
+cargo run -q -p sake-lint -- strip ファイル...
+```
+
+まだ消していない crate は [filler-pending.txt](filler-pending.txt) に一行ずつ書く。消した crate は行を消す。新しい crate は書かない。
+消し終えていない枝を消し終えた main と合わせるときは、衝突したファイルをこの命令にかけてから残りを直す。

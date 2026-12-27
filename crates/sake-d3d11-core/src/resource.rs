@@ -2,7 +2,7 @@
 //!
 //! 中身のある所 `M` は使う側が決める。ここの計算は中身に触れない。
 
-use super::layout::{Level, layout};
+use super::layout::{Chain, Level, layout};
 use super::unit::Unit;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
@@ -210,7 +210,7 @@ impl<M> Resource<M> {
         if self.shape == Shape::Buffer {
             return Some(first.slice);
         }
-        layout(self.unit, first.size, self.mips, self.array).map(|(_, len)| len)
+        layout(self.unit, Chain { size: first.size, mips: self.mips, array: self.array }).map(|(_, len)| len)
     }
 
     /// 確保するバイト数。

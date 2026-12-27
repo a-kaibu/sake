@@ -226,6 +226,8 @@ dlls! {
         Windowscodecs = "windowscodecs";
         /// HTTP。
         Winhttp = "winhttp";
+        /// ファイルの署名の検証。
+        Wintrust = "wintrust";
         /// 端末のセッション。
         Wtsapi32 = "wtsapi32";
         /// X3DAudio 1.7。

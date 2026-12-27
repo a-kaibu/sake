@@ -301,6 +301,32 @@ pub enum Act {
     /// 一行の Edit への文字の宛先の、文字を渡した符号。
     #[save(12)]
     Lettered(#[save(1)] Input),
+    /// DM_SETDEFID の移す先の符号。
+    #[save(13)]
+    Retarget {
+        /// 送り先のダイアログ。
+        #[save(1)]
+        dialog: Hwnd,
+        /// 移す先。
+        #[save(2)]
+        to: Hwnd,
+        /// 置く番号。
+        #[save(3)]
+        id: u32,
+    },
+    /// DM_SETDEFID の元の、一周の後の符号。
+    #[save(14)]
+    Restore(#[save(1)] Hwnd),
+    /// DM_SETDEFID の元の符号。
+    #[save(15)]
+    Walk {
+        /// 移す先。
+        #[save(1)]
+        target: super::default_id::Target,
+        /// 元。
+        #[save(2)]
+        old: Hwnd,
+    },
 }
 
 /// `hwnd` へ値の引数で送り、答えを覚える段。
@@ -309,7 +335,7 @@ pub enum Act {
 /// - 後: 答えを次の [`Step::Dialog`] へ渡す送る段 @test(sake::guests dlgspy::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号と引数はどの値でも (写すだけ)
-const fn ask(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Step {
+pub(super) const fn ask(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Step {
     Step::Send(Send { hwnd, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Answer })
 }
 
@@ -317,7 +343,7 @@ const fn ask(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Step {
 ///
 /// # 契約
 /// - 後: 答えを受けるまで 0 の、`act` へ進む段 @test(sake::guests dlgspy::the_default_host_matches_windows)
-const fn follow(act: Act) -> Step {
+pub(super) const fn follow(act: Act) -> Step {
     Step::Dialog { act, answer: 0 }
 }
 
@@ -529,6 +555,9 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, act: Act, answer: u32) -> Result<
             Ok(steps)
         }
         Act::Strip(child) => Ok(if answer & DLGC_DEFPUSHBUTTON != 0 { vec![Step::tell(child, BM_SETSTYLE, PLAIN, 1)] } else { Vec::new() }),
+        Act::Retarget { dialog, to, id } => super::default_id::moved(ctx, dialog, id, Some((to, answer))),
+        Act::Walk { target, old } => super::default_id::walked(ctx.dll(), target, Some((old, answer))),
+        Act::Restore(old) => Ok(super::default_id::restored(old, answer)),
         Act::Typed => {
             if answer & DLGC_BUTTON == 0 || answer & DLGC_WANTCHARS != 0 {
                 return Err(unsupported(API, User32Case::DialogInputMessage));

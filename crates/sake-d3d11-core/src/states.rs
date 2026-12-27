@@ -160,7 +160,8 @@ pub fn raster(desc: [u32; 11]) -> Result<Vec<u32>, Refused> {
 ///
 /// # Errors
 /// 実機が拒むか、答えを測っていない説明。
-pub fn raster2([fill, cull, front, bias, clamp, slope, clip, scissor, multisample, line, forced, conservative]: [u32; 12]) -> Result<Vec<u32>, Refused> {
+pub fn raster2(words: [u32; 12]) -> Result<Vec<u32>, Refused> {
+    let [fill, cull, front, bias, clamp, slope, clip, scissor, multisample, line, forced, conservative] = words;
     let mut desc = raster([fill, cull, front, bias, clamp, slope, clip, scissor, multisample, line, forced])?;
     match conservative {
         0 => {}

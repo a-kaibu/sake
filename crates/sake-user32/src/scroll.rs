@@ -18,6 +18,7 @@
 //! - 隠れた子 (guest/flatform.golden) は覚えを捨てず、両方が 0..0 になるともう片方を既定の範囲に戻す。最後のエラーは
 //!   ERROR_INVALID_HANDLE で、何も送らない。
 
+use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
@@ -143,11 +144,11 @@ fn framed_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, si
     let window = super::menu::set::own_frame(ctx, api, at, handle.0)?;
     let row = super::menu::init::has_row(ctx.dll(), window);
     // ダイアログの枠のウィンドウは SIF_ALL だけを測った (guest/wizscroll.golden)。
-    if (!redraw || row) && !window.icons.asked() || mask != SIF_ALL && super::frame::modal_window(window.style & !(WS_HSCROLL | WS_VSCROLL), window.ex_style) {
+    if (!redraw || row) && !window.icons.asked() || mask != SIF_ALL && super::frame::modal_window(Styles { style: window.style & !(WS_HSCROLL | WS_VSCROLL), ex_style: window.ex_style }) {
         return Err(unsupported(api, User32Case::ScrollOtherCall));
     }
     let (scroll, style, seen) = (remembered(window), window.style, window.visible());
-    if seen && (mask != SIF_ALL || super::frame::modal_window(style, window.ex_style)) {
+    if seen && (mask != SIF_ALL || super::frame::modal_window(Styles { style, ex_style: window.ex_style })) {
         return Err(unsupported(api, User32Case::VisibleWindow));
     }
     if mask == SIF_POS {
@@ -242,7 +243,7 @@ fn placing(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Result<Opt
     }
     super::paint::own(ctx, api, hwnd.0)?;
     let window = super::menu::set::own_frame(ctx, api, at, hwnd.0)?;
-    if !super::frame::captioned(window.style) || window.visible() || super::frame::modal_window(window.style & !(WS_HSCROLL | WS_VSCROLL), window.ex_style) {
+    if !super::frame::captioned(window.style) || window.visible() || super::frame::modal_window(Styles { style: window.style & !(WS_HSCROLL | WS_VSCROLL), ex_style: window.ex_style }) {
         return Err(unsupported(api, User32Case::ScrollOtherWindow));
     }
     if super::menu::init::has_row(ctx.dll(), window) {

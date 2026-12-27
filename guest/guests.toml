@@ -569,6 +569,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiptf"
+about = "GDI+ の 16・24・48 ビットの絵と SourceCopy の絵への文字の画素"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipfill"
 about = "GDI+ の長方形の塗り (`GdipFillRectangle`・`GdipFillRectangleI`) を、色の並び・混ぜ方の質・縁の滑らかさ・網かけの全ての形の格子に通すゲスト (`guest/gdipfill.c`)。"
 golden = true
@@ -7361,6 +7367,11 @@ about = "起動のときの設定の窓のチェックボックスと押しボ�
 golden = true
 
 [[guest]]
+name = "dlgdefid"
+about = "子のダイアログを含むダイアログの DM_SETDEFID と DM_GETDEFID を問うゲスト (`guest/dlgdefid.c`)。"
+golden = true
+
+[[guest]]
 name = "dlgnext"
 about = "GetNextDlgTabItem の起点と向きごとの答え (子のダイアログの中を含む) を問うゲスト (`guest/dlgnext.c`)。"
 golden = true
@@ -7373,6 +7384,12 @@ golden = true
 [[guest]]
 name = "dlgnc"
 about = "IsDialogMessageA がクライアントの外のマウスのメッセージを手続きへ配るかを問うゲスト (`guest/dlgnc.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "listview"
+about = "SysListView32 の列と項目と選びの状態と、親へ送る知らせを問うゲスト (`guest/listview.c`)。"
 golden = true
 exit = 42
 
@@ -10976,6 +10993,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicjpgexif"
+about = "Exif の APP1 を持つ、ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と読みの失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgload"
 about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
 golden = true
@@ -12337,6 +12360,16 @@ about = "署名者の証明書を探して名前と指紋を読む関数を確�
 golden = true
 
 [[guest]]
+name = "wintrust"
+about = "WinVerifyTrust が署名の無いファイル・信頼されていない根・書き換えたファイルに返す値を確かめるゲスト (`guest/wintrust.c`)。"
+golden = true
+
+[[guest]]
+name = "loadtrust"
+about = "wintrust.dll を読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadtrust.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11integer"
 about = "画素シェーダーの整数の掛け算・足し合わせ・割り算・大小の語を確かめるゲスト (`guest/d3d11integer.c`)。"
 golden = true
@@ -12394,5 +12427,11 @@ golden = true
 [[guest]]
 name = "msgwaitex"
 about = "MsgWaitForMultipleObjectsEx のゲスト (`guest/msgwaitex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loadbitmapw"
+about = "資源のビットマップを LoadBitmapW で読むゲスト (`guest/loadbitmapw.c`)。"
 golden = true
 codepage = 1252

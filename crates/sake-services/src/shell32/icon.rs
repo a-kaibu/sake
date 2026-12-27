@@ -72,7 +72,7 @@ const fn own_icon(index: u32) -> Result<(), Shell32Case> {
 ///
 /// # 契約
 /// - 拒む: 読めないか長すぎる名前、[`system_icon`] の拒む番号、実行ファイル自身の [`own_icon`] の拒む番号とアイコンの組の無い実行ファイル、imageres.dll でも実行ファイル自身でもない在るファイル (Windows で測っていない)、尽きたハンドルは `Unsupported`
-/// - 後: このファイルの頭の規則の答え。imageres.dll なら [`super::folder::Shown::Icon`] の組を覚えさせる @test(sake::guests oncemarks::the_default_host_matches_windows) @test(sake::guests seldir::the_default_host_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows)
+/// - 後: このファイルの頭の規則の答え。imageres.dll なら [`sake_shell32_core::folders::Shown::Icon`] の組を覚えさせる @test(sake::guests oncemarks::the_default_host_matches_windows) @test(sake::guests seldir::the_default_host_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -95,7 +95,7 @@ fn extract_icon_a(ctx: &mut Ctx<'_, '_, Shell32>, (_instance, file, index): (Hin
         };
     }
     let icon = system_icon(index.0).map_err(|case| unsupported(API, case))?;
-    ctx.dll_mut().lookups.shown(super::folder::Shown::Icon);
+    ctx.dll_mut().lookups.shown(sake_shell32_core::folders::Shown::Icon);
     match icon {
         SystemIcon::Absent => ctx.fail(WinError::SUCCESS, 0),
         SystemIcon::Folder => {

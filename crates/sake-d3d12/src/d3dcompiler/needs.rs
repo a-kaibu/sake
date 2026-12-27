@@ -9,6 +9,7 @@ use sake::win::Reply;
 use sake::win::abi::{self, Guest as _, GuestError};
 use sake::win::api;
 use sake::win::ctx::Ctx;
+use sake::win::state;
 
 use super::D3dcompiler;
 
@@ -57,7 +58,10 @@ pub(super) fn c_text(ctx: &mut Ctx<'_, '_, D3dcompiler>, at: u32) -> Result<Resu
         return Ok(Ok(Vec::new()));
     }
     let read = abi::read_c_string(ctx.process(), ctx.env(), Va::new(at), usize::MAX).or_raise(ctx.at())?;
-    Ok(read.map(Option::unwrap_or_default))
+    Ok(match read {
+        Ok(text) => Ok(text.ok_or(state("終わりの無い文字列"))?),
+        Err(reply) => Err(reply),
+    })
 }
 
 /// 0 で終わるゲストの UTF-16 の文字列 `at` を終わりまで読めるかを確かめる。NULL は読まない。

@@ -321,17 +321,7 @@ impl Text<'_> {
     /// - 拒む: 位置が 32 ビットに入らなければ `OversizedText`
     /// - 後: 始めの幅と間隔を足した位置を、行に割り付ける細かさに丸めた位置 @test(sake::guests gdipmeas::the_default_host_matches_windows)
     fn tabs(&self) -> Result<Tabs, GdiplusCase> {
-        let grid = |stop: Real| match self.ruler.gridded(stop) {
-            units if units < 0 => Err(GdiplusCase::OversizedText),
-            units => Ok(i64::from(units)),
-        };
-        let mut at = self.format.first_stop;
-        let mut stops = Vec::new();
-        for width in &self.format.stops {
-            at = at + *width;
-            stops.push(grid(at)?);
-        }
-        Ok(Tabs { stops, last: grid(self.format.stops.last().copied().absent(Absent::Empty, Real::ZERO))? })
+        self.ruler.stops(self.format.first_stop, &self.format.stops).ok_or(GdiplusCase::OversizedText)
     }
 
     /// 行に割り付ける測り方の答え。
