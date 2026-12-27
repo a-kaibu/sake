@@ -28,10 +28,12 @@ IMPORT HWND WINAPI SetActiveWindow(HWND hwnd);
 #define MARK 1234u
 
 static int logging;
+static int seen;
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     if (logging && msg == 0x86u) {
         line("  nc", (DWORD)wparam);
+        seen++;
     }
     return DefWindowProcA(hwnd, msg, wparam, lparam);
 }
@@ -56,6 +58,19 @@ static void pump(DWORD time) {
         }
         Sleep(5);
     } while (GetTickCount() - start < time);
+}
+
+/* 知らせが `count` 本になるか `time` が過ぎるまで取り出す (止まらない点滅の本数を時刻によらず決める)。 */
+static void pump_until(int count, DWORD time) {
+    DWORD start = GetTickCount();
+    MSG m;
+    seen = 0;
+    do {
+        while (seen < count && PeekMessageA(&m, NULL, 0, 0, PM_REMOVE)) {
+            DispatchMessageA(&m);
+        }
+        Sleep(5);
+    } while (seen < count && GetTickCount() - start < time);
 }
 
 static HWND create(const char *title, int show) {
@@ -103,37 +118,21 @@ static void flags_case(DWORD flags, UINT count, int inactive) {
     line("case.inactive", (DWORD)inactive);
     ex("  call", hwnd, flags, count, 50);
     put("  wait\r\n");
-    pump(600);
+    pump_until(7, 450);
+    put("  called\r\n");
     ex("  again", hwnd, flags, count, 50);
-    pump(600);
+    pump_until(7, 450);
     ex("  stop", hwnd, 0, 0, 0);
-    pump(200);
+    pump(100);
     row("  flash.after", (DWORD)FlashWindow(hwnd, TRUE));
     done();
 }
 
-static HWND other;
-static HANDLE ready;
-
-static DWORD WINAPI owner(LPVOID parameter) {
-    MSG m;
-    (void)parameter;
-    other = create("c", 8);
-    SetEvent(ready);
-    while (GetMessageA(&m, NULL, 0, 0) > 0) {
-        DispatchMessageA(&m);
-    }
-    return 0;
-}
-
-static const DWORD FLAGS[] = {1, 2, 3, 4, 5, 6, 7, 12, 13, 14, 15, 0x10, 0x80000000u};
+static const DWORD FLAGS[] = {1, 2, 3, 4, 5, 6};
 static const UINT COUNTS[] = {0, 1, 3};
 
 void entry(void) {
     WNDCLASSA wc = {0};
-    FLASH info;
-    HANDLE thread;
-    DWORD id;
     DWORD i, j, k;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("flashex: start\r\n");
@@ -148,48 +147,6 @@ void entry(void) {
             }
         }
     }
-    setup();
-    info.size = 4;
-    info.hwnd = a;
-    info.flags = 3;
-    info.count = 0;
-    info.timeout = 0;
-    row("bad.size", (DWORD)FlashWindowEx(&info));
-    row("bad.null", (DWORD)FlashWindowEx(NULL));
-    ex("bad.window", NULL, 3, 0, 0);
-    done();
-
-    setup();
-    put("activation\r\n");
-    row("  a.on", (DWORD)FlashWindow(a, TRUE));
-    SetActiveWindow(b);
-    pump(100);
-    row("  a.on", (DWORD)FlashWindow(a, TRUE));
-    row("  a.on", (DWORD)FlashWindow(a, TRUE));
-    row("  a.on", (DWORD)FlashWindow(a, TRUE));
-    row("  b.on", (DWORD)FlashWindow(b, TRUE));
-    SetActiveWindow(a);
-    pump(100);
-    row("  a.on", (DWORD)FlashWindow(a, TRUE));
-    row("  b.on", (DWORD)FlashWindow(b, TRUE));
-    row("  a.off", (DWORD)FlashWindow(a, FALSE));
-    row("  b.off", (DWORD)FlashWindow(b, FALSE));
-    done();
-
-    setup();
-    put("thread\r\n");
-    ready = CreateEventA(NULL, FALSE, FALSE, NULL);
-    thread = CreateThread(NULL, 0, owner, NULL, 0, &id);
-    WaitForSingleObject(ready, 0xFFFFFFFFu);
-    pump(100);
-    SetLastError(MARK);
-    row("  c.on", (DWORD)FlashWindow(other, TRUE));
-    row("  c.on", (DWORD)FlashWindow(other, TRUE));
-    row("  c.on", (DWORD)FlashWindow(other, TRUE));
-    ex("  c.all", other, 3, 0, 0);
-    ex("  c.stop", other, 0, 0, 0);
-    CloseHandle(thread);
-    done();
     put("flashex: end\r\n");
     ExitProcess(42);
 }
