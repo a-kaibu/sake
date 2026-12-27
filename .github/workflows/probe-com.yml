@@ -1,0 +1,60 @@
+name: probe-com
+on:
+  push:
+    branches: [claude/project-thread-7t22ef]
+    paths: ['.github/workflows/probe-com.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: winaddr
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > winaddr.exe
+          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
+          X4Y8diO0/hvKvwBSEA2BAB4AAA==
+          B64
+          set +e
+          timeout 60 ./winaddr.exe < /dev/null > winaddr.txt
+          echo "exit=$?"
+          sha256sum winaddr.txt
+          echo BEGIN-winaddr
+          gzip -9c winaddr.txt | base64 -w 4000
+          echo END-winaddr
