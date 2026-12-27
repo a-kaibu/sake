@@ -7,11 +7,11 @@
 //! - 入るだけ詰め、折り返した所の空白かタブは一つだけ消える。残りは次の行の頭に来る。
 
 use sake_num::{Absent, OrAbsent};
-use crate::cases::User32Case;
+use super::{Refusal, TabStep};
 
 /// 折り返しから見た文字の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Class {
+pub enum Class {
     /// 空白かタブ。
     Blank,
     /// 続けて一つの塊になる文字。
@@ -31,8 +31,8 @@ pub(super) enum Class {
 /// - 後: 空白は `Blank`、ASCII と半角カナと度の印は `Word` か `WordEnd`、かなと漢字と全角の記号は `Wide` か `WideEnd` @kani(user_wrap_class) @test(sake::wizard wraptext_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u16) -> Result<Class, User32Case>)]
-pub(super) const fn class_of(letter: u16) -> Result<Class, User32Case> {
+#[flux_rs::spec(fn(u16) -> Result<Class, Refusal>)]
+pub const fn class_of(letter: u16) -> Result<Class, Refusal> {
     Ok(match letter {
         0x20 => Class::Blank,
         // ! % ) , . : ; ? ] } °
@@ -49,7 +49,7 @@ pub(super) const fn class_of(letter: u16) -> Result<Class, User32Case> {
         0x201C | 0x3000 | 0x3008 | 0x300A | 0x300C | 0x300E | 0x3010 | 0x3014 | 0xFF04 | 0xFF08 | 0xFF3B | 0xFF5B
         // かなと漢字
         | 0x3041..=0x3093 | 0x309D | 0x309E | 0x30A1..=0x30F6 | 0x30FB..=0x30FE | 0x4E00..=0x9FFF => Class::Wide,
-        _ => return Err(User32Case::UnmeasuredWrapLetter),
+        _ => return Err(Refusal::UnmeasuredWrapLetter),
     })
 }
 
@@ -81,7 +81,7 @@ const fn joined(open: Open, class: Class) -> (bool, Open) {
 
 /// 並びの一つ分。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Glyph {
+pub enum Glyph {
     /// 行の終わり。
     Break,
     /// タブ。
@@ -103,7 +103,7 @@ struct Placed {
 
 /// 折り返した行の数と、一番長い行の幅。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Wrapped {
+pub struct Wrapped {
     /// 行の数。
     pub lines: i32,
     /// 一番長い行の幅。
@@ -113,15 +113,15 @@ pub(super) struct Wrapped {
 /// 並び `glyphs` を幅 `width` で折り返した大きさ。`step` はタブの間隔。
 ///
 /// # 契約
-/// - 拒む: [`rows`] の拒むもの、32 ビットに収まらない行の数は DrawTextTooLong
+/// - 拒む: [`rows`] の拒むもの、32 ビットに収まらない行の数は TooLong
 /// - 後: 行の数 (空の行も数える) と一番長い行の幅 @test(sake::wizard wraptext_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 並びと幅はどの値でも (溢れは断る)
-#[flux_rs::spec(fn(&[Glyph], i32, i32) -> Result<Wrapped, User32Case>)]
-pub(super) fn wrapped(glyphs: &[Glyph], width: i32, step: i32) -> Result<Wrapped, User32Case> {
+#[flux_rs::spec(fn(&[Glyph], i32, TabStep) -> Result<Wrapped, Refusal>)]
+pub fn wrapped(glyphs: &[Glyph], width: i32, step: TabStep) -> Result<Wrapped, Refusal> {
     let mut found = Wrapped { lines: 0, width: 0 };
     rows(glyphs, width, step, |_, _, across| {
-        found.lines = found.lines.checked_add(1).ok_or(User32Case::DrawTextTooLong)?;
+        found.lines = found.lines.checked_add(1).ok_or(Refusal::TooLong)?;
         found.width = found.width.max(across);
         Ok(())
     })?;
@@ -131,12 +131,12 @@ pub(super) fn wrapped(glyphs: &[Glyph], width: i32, step: i32) -> Result<Wrapped
 /// 並び `glyphs` を幅 `width` で折り返し、行ごとに `row` へ、行の頭の一つ分の番号・行の一つ分の数・行の幅を渡す。`step` はタブの間隔。
 ///
 /// # 契約
-/// - 拒む: 32 ビットに収まらない大きさは DrawTextTooLong、行の頭の空白かタブが使う幅に入らなければ UnmeasuredWrapBlank、`row` の拒むもの
-/// - 後: このファイルの頭の規則の行 (空の行も) を上から順に渡す @test(sake::wizard wraptext_matches_japanese_windows) @test(sake::wizard wizpaint_matches_japanese_windows)
+/// - 拒む: 32 ビットに収まらない大きさは TooLong、行の頭の空白かタブが使う幅に入らなければ UnmeasuredWrapBlank、`row` の拒むもの
+/// - 後: このファイルの頭の規則の行 (空の行も) を上から順に渡す @test(wrapping_keeps_every_glyph)
 ///
 /// 篩型で絞らない: 並びと幅はどの値でも (溢れは断る)
-#[flux_rs::spec(fn(&[Glyph], i32, i32, F) -> Result<(), User32Case>)]
-pub(super) fn rows<F: FnMut(usize, usize, i32) -> Result<(), User32Case>>(glyphs: &[Glyph], width: i32, step: i32, mut row: F) -> Result<(), User32Case> {
+#[flux_rs::spec(fn(&[Glyph], i32, TabStep, F) -> Result<(), Refusal>)]
+pub fn rows<F: FnMut(usize, usize, i32) -> Result<(), Refusal>>(glyphs: &[Glyph], width: i32, step: TabStep, mut row: F) -> Result<(), Refusal> {
     let mut placed = Vec::with_capacity(glyphs.len());
     let (mut open, mut unit, mut most) = (Open::Nothing, 0i32, width);
     for &glyph in glyphs {
@@ -154,7 +154,7 @@ pub(super) fn rows<F: FnMut(usize, usize, i32) -> Result<(), User32Case>>(glyphs
         let blank = class == Class::Blank;
         placed.push(Some(Placed { width: wide, blank, starts }));
         if !blank {
-            unit = if starts { 0 } else { unit }.checked_add(wide.absent(Absent::NotFound, 0)).ok_or(User32Case::DrawTextTooLong)?;
+            unit = if starts { 0 } else { unit }.checked_add(wide.absent(Absent::NotFound, 0)).ok_or(Refusal::TooLong)?;
             most = most.max(unit);
         }
     }
@@ -183,12 +183,12 @@ pub(super) fn rows<F: FnMut(usize, usize, i32) -> Result<(), User32Case>>(glyphs
 /// 行の終わりを含まない `rest` の頭から、幅 `most` に入るだけの塊の、一つ分の数と幅。
 ///
 /// # 契約
-/// - 拒む: 32 ビットに収まらない大きさは DrawTextTooLong、空でない `rest` の一つ目の塊が入らなければ UnmeasuredWrapBlank
+/// - 拒む: 32 ビットに収まらない大きさは TooLong、空でない `rest` の一つ目の塊が入らなければ UnmeasuredWrapBlank
 /// - 後: 空でなければ一つ分以上 @test(sake::wizard wraptext_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 並びと幅はどの値でも (溢れは断る)
-#[flux_rs::spec(fn(&[Option<Placed>], i32, i32) -> Result<(usize, i32), User32Case>)]
-fn fitting(rest: &[Option<Placed>], most: i32, step: i32) -> Result<(usize, i32), User32Case> {
+#[flux_rs::spec(fn(&[Option<Placed>], i32, TabStep) -> Result<(usize, i32), Refusal>)]
+fn fitting(rest: &[Option<Placed>], most: i32, step: TabStep) -> Result<(usize, i32), Refusal> {
     let (mut best, mut across) = ((0usize, 0i32), 0i32);
     for (at, placed) in rest.iter().flatten().enumerate() {
         if placed.starts {
@@ -196,11 +196,11 @@ fn fitting(rest: &[Option<Placed>], most: i32, step: i32) -> Result<(usize, i32)
         }
         let next = match placed.width {
             Some(width) => across.checked_add(width),
-            None => super::tab_stop(across, step),
+            None => step.after(across),
         };
-        across = next.ok_or(User32Case::DrawTextTooLong)?;
+        across = next.ok_or(Refusal::TooLong)?;
         if across > most {
-            return if best.0 == 0 { Err(User32Case::UnmeasuredWrapBlank) } else { Ok(best) };
+            return if best.0 == 0 { Err(Refusal::UnmeasuredWrapBlank) } else { Ok(best) };
         }
     }
     Ok((rest.len(), across))
