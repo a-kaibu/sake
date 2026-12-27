@@ -63,12 +63,16 @@ impl Parameters {
         let [left, top, right, bottom] = self.bounds;
         let across = Span::of(left, right);
         let down = Span::of(top, bottom);
-        match (across, down) {
-            (Span::Wide, Span::Wide) => Ok(None),
-            (Span::Wide, _) | (_, Span::Wide) if self.mask != 0 => Ok(None),
-            (Span::Bounded(left, right), Span::Bounded(top, bottom)) => Ok(Some([left, top, right, bottom])),
-            (Span::Wide | Span::Bounded(..) | Span::Odd, _) => Err(Unmeasured),
+        if across == Span::Wide && down == Span::Wide {
+            return Ok(None);
         }
+        if self.mask != 0 && (across == Span::Wide || down == Span::Wide) {
+            return Ok(None);
+        }
+        if let Span::Bounded(left, right) = across && let Span::Bounded(top, bottom) = down {
+            return Ok(Some([left, top, right, bottom]));
+        }
+        Err(Unmeasured)
     }
 }
 
