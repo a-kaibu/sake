@@ -94,7 +94,7 @@ pub(crate) fn change_shown(user: &User, hwnd: Hwnd, show: bool) -> Option<(bool,
 /// - 拒む: 見える親の中の、WS_VISIBLE で、フォーカスのある押しボタンでないか、WS_CLIPCHILDREN の親なら `None`
 /// - 後: [`repaint_under`] と、親へのフォーカスの移し @test(sake::guests hidefocus::the_default_host_matches_windows)
 #[must_use]
-pub(crate) fn hide_focused(user: &User, hwnd: Hwnd) -> Option<Vec<Step>> {
+fn hide_focused(user: &User, hwnd: Hwnd) -> Option<Vec<Step>> {
     let window = user.window(hwnd.0)?;
     let (Family::Child { parent, .. }, Role::Control(Control { kind: Kind::PushButton { .. }, .. })) = (window.family, user.roles.of(hwnd)) else { return None };
     let focused = user.queues.slots().iter().any(|(_, queue)| queue.focus.hwnd() == Some(hwnd));
@@ -104,6 +104,16 @@ pub(crate) fn hide_focused(user: &User, hwnd: Hwnd) -> Option<Vec<Step>> {
     let mut steps = repaint_under(hwnd, parent, window.window, false);
     steps.push(Step::Focus(parent));
     Some(steps)
+}
+
+/// ShowWindow で子のコントロール `hwnd` を見せる (`show`) か隠すときの、測った形の段と前の WS_VISIBLE。
+///
+/// # 契約
+/// - 拒む: [`change`]・[`change_shown`]・[`hide_focused`] のどれの形でもなければ `None`
+/// - 後: その形の答え @test(sake::guests shownctl::the_default_host_matches_windows) @test(sake::guests hidefocus::the_default_host_matches_windows)
+#[must_use]
+pub(crate) fn shows(user: &User, hwnd: Hwnd, show: bool) -> Option<(bool, Vec<Step>)> {
+    change(user, hwnd, show).or_else(|| change_shown(user, hwnd, show)).or_else(|| (!show).then(|| hide_focused(user, hwnd).map(|steps| (true, steps))).flatten())
 }
 
 /// 隠れたコントロール `control` を、見えるダイアログの中で見せる段。
