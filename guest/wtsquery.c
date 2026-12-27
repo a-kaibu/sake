@@ -291,6 +291,16 @@ static const unsigned short *wide_computer(void) {
     return name;
 }
 
+static void session_line(const char *form, DWORD process) {
+    DWORD session = 0x5a5a5a5a, result;
+    SetLastError(MARK);
+    result = (DWORD)ProcessIdToSessionId(process, &session);
+    put(form);
+    answer(result);
+    session_of(session);
+    put("\r\n");
+}
+
 void entry(void) {
     HANDLE module;
     OPEN open_a, open_w;
@@ -316,6 +326,10 @@ void entry(void) {
     put_hex(GetLastError());
     session_of(result);
     put("\r\n");
+    session_line("pid.system", 4);
+    session_line("pid.idle", 0);
+    session_line("pid.absent", 0xfffffff0);
+    session_line("pid.odd", GetCurrentProcessId() + 1);
     SetLastError(MARK);
     result = (DWORD)ProcessIdToSessionId(GetCurrentProcessId(), NULL);
     put("own.null");
@@ -390,5 +404,8 @@ void entry(void) {
     servers("open.w.absent", open_w, L"sake-no-such-server");
     servers("open.w.computer", open_w, wide_computer());
     servers("open.a.local", open_a, "localhost");
+    servers("open.w.address", open_w, L"127.0.0.1");
+    servers("open.w.upper", open_w, L"LocalHost");
+    servers("open.w.empty", open_w, L"");
     ExitProcess(42);
 }
