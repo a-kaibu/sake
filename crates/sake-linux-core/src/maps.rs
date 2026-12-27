@@ -1,7 +1,8 @@
 //! `/proc/<番号>/maps`: ファイルを写した範囲の覚えと、一行の書式。
 
-use std::collections::BTreeMap;
 use std::ops::Range;
+
+use sake_ordered::BTreeMap;
 
 #[cfg(test)]
 mod tests;

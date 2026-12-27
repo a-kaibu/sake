@@ -19,7 +19,7 @@ proptest! {
         for (range, backing) in operations {
             for at in range.clone() {
                 let slot = &mut table[usize::try_from(at).unwrap_or(0)];
-                *slot = backing.map(|backing| (backing.file, backing.offset + (at - range.start)));
+                *slot = backing.map(|backing| (backing.file, backing.offset.saturating_add(at.saturating_sub(range.start))));
             }
             match backing {
                 Some(backing) => backings.set(&range, backing),
@@ -33,7 +33,7 @@ proptest! {
             prop_assert!(piece.range.end > piece.range.start);
             for inside in piece.range.clone() {
                 let expected = table[usize::try_from(inside).unwrap_or(0)];
-                let found = piece.backing.map(|backing| (backing.file, backing.offset + (inside - piece.range.start)));
+                let found = piece.backing.map(|backing| (backing.file, backing.offset.saturating_add(inside.saturating_sub(piece.range.start))));
                 prop_assert_eq!(found, expected);
             }
             at = piece.range.end;
@@ -45,11 +45,11 @@ proptest! {
     #[test]
     fn a_line_can_be_read_back(start in 0..1u64 << 40, len in 1..1u64 << 30, offset in any::<u32>(), inode in any::<u32>(), name in "[a-z/]{0,20}") {
         let rights = Rights { read: true, write: false, execute: true, shared: false };
-        let line = Line { range: start..start + len, rights, offset: offset.into(), device: 32, inode: inode.into(), name: name.as_bytes() }.text();
+        let line = Line { range: start..start.saturating_add(len), rights, offset: offset.into(), device: 32, inode: inode.into(), name: name.as_bytes() }.text();
         let text = String::from_utf8(line).unwrap_or_default();
         prop_assert_eq!(text.matches('\n').count(), 1);
         let mut fields = text.split_ascii_whitespace();
-        let range = format!("{start:08x}-{:08x}", start + len);
+        let range = format!("{start:08x}-{:08x}", start.saturating_add(len));
         prop_assert_eq!(fields.next(), Some(range.as_str()));
         prop_assert_eq!(fields.next(), Some("r-xp"));
         let offset = format!("{offset:08x}");

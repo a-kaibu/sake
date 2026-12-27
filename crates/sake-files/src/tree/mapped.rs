@@ -7,16 +7,12 @@ use crate::{Answer, Failure};
 impl Tree {
     /// `reference` を覚えて、その番号を返す。同じ引き方を覚えていれば、前の番号。
     pub(crate) fn keep_mapped(&mut self, reference: &Program) -> Answer<u32> {
-        let found = self.mapped.iter().position(|kept| kept == reference);
-        let number = match found {
-            Some(number) => number,
-            None => {
-                self.hold(reference.node);
-                self.hold(reference.parent);
-                self.mapped.push(reference.clone());
-                self.mapped.len().saturating_sub(1)
-            }
-        };
+        if !self.mapped.contains(reference) {
+            self.hold(reference.node);
+            self.hold(reference.parent);
+            self.mapped.push(reference.clone());
+        }
+        let number = self.mapped.iter().position(|kept| kept == reference).ok_or(Failure::Broken("覚えた写したファイルが無い"))?;
         u32::try_from(number).map_err(|_| Failure::Broken("写したファイルが多すぎる"))
     }
 

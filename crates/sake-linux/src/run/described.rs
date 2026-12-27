@@ -42,7 +42,7 @@ impl<M: Machine> Processes<M> {
     }
 
     /// プロセス `process` の `/proc/<番号>/maps` の内容。居なければ `None`。
-    pub(super) fn maps<S: Store>(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &Disk<S>, process: u32) -> Result<Option<Vec<u8>>, End> {
+    pub(super) fn maps<S: Store>(&self, memories: &Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &Disk<S>, process: u32) -> Result<Option<Vec<u8>>, End> {
         let space = if process == task.process.number() {
             task.placed.process
         } else {

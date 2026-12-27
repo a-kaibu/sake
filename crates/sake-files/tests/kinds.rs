@@ -6,7 +6,7 @@ mod kinds {
 
     use proptest::prelude::*;
     use sake_files::store::InMemory;
-    use sake_files::{Access, Case, Counting, Create, Device, Facts, Failure, Family, Files, Happening, Identity, Interest, Kind, LastLink, Mounted, Open, Ownership, Path, Placing, Process, Refusal, RouteKind, Rules, Shown, SocketKind, SocketName, Special, Start, Status, Time, Told, Watch, Watchable, outside_number, pipe_number};
+    use sake_files::{Access, Case, Counting, Create, Device, Facts, Failure, Family, Files, Happening, Identity, Interest, Kind, LastLink, Mounted, Open, Ownership, Path, Placing, Process, Refusal, Replace, RouteKind, Rules, Shown, SocketKind, SocketName, Special, Start, Status, Time, Told, Watch, Watchable, outside_number, pipe_number};
 
     const PAGE: usize = 4096;
     /// パイプのページの数。
@@ -464,6 +464,32 @@ mod kinds {
             let removed = files.remove_attribute(of, name);
             prop_assert_eq!((placed.is_err(), removed.is_err()), (true, true));
             prop_assert_eq!(held(&mut files), Ok(before));
+        }
+    }
+
+    proptest! {
+        #[test]
+        fn a_mapped_file_is_named_after_each_rename(names in prop::collection::vec("[a-z]{1,6}", 1..6), unlinked in any::<bool>()) {
+            let (mut files, fd) = with_file().map_err(|failure| TestCaseError::fail(format!("{failure:?}")))?;
+            let file = files.keep_mapped_open(fd).map_err(|failure| TestCaseError::fail(format!("{failure:?}")))?;
+            let file = file.ok_or_else(|| TestCaseError::fail("no name"))?;
+            prop_assert_eq!(files.keep_mapped_open(fd), Ok(Some(file)));
+            let inode = files.mapped(file).map_err(|failure| TestCaseError::fail(format!("{failure:?}")))?.inode;
+            let mut at = b"/file".to_vec();
+            for name in names {
+                let to = [b"/".as_slice(), name.as_bytes()].concat();
+                prop_assert_eq!(files.rename(Path::here(&at), Path::here(&to), Replace::Over), Ok(()));
+                at = to;
+                let mapped = files.mapped(file).map_err(|failure| TestCaseError::fail(format!("{failure:?}")))?;
+                prop_assert_eq!((mapped.name, mapped.inode), (at.clone(), inode));
+            }
+            prop_assert_eq!(files.close(fd), Ok(()));
+            if unlinked {
+                prop_assert_eq!(files.unlink(Path::here(&at)), Ok(()));
+                at.extend_from_slice(b" (deleted)");
+            }
+            let mapped = files.mapped(file).map_err(|failure| TestCaseError::fail(format!("{failure:?}")))?;
+            prop_assert_eq!((mapped.name, mapped.inode), (at, inode));
         }
     }
 
