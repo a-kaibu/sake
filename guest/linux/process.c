@@ -304,6 +304,19 @@ static void held(void) {
 }
 
 #ifndef __aarch64__
+// 子は誰も書かないパイプを読んで残り、始めのプロセスは終わる。
+static void left_behind(void) {
+    int ends[2];
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    if (call5(CALL_CLONE, 17, 0, 0, 0, 0) == 0) {
+        static char byte;
+        call3(CALL_READ, (word)ends[0], (word)&byte, 1);
+        text("not reached\n");
+        return;
+    }
+    text("done\n");
+}
+
 static void virtual_fork(void) {
     sword pid = call3(CALL_VFORK, 0, 0, 0);
     if (pid == 0) {
@@ -2651,6 +2664,12 @@ static void internet_reuse(void) {
     asking("zero", first, 2, 0, 4);
     setting("cleared", first, 2);
     asking("not a socket", 1000, 2, 1, 4);
+    setting("keep unset", first, 9);
+    asking("keep short", first, 9, 1, 1);
+    asking("keep", first, 9, 2, 4);
+    setting("keep set", first, 9);
+    asking("keep zero", first, 9, 0, 4);
+    setting("keep cleared", first, 9);
     asking("set", first, 2, 1, 4);
     internet_bound("bound", first, 2, 0x7F000001, 47920, 16);
     internet_bound("without", second, 2, 0x7F000001, 47920, 16);
@@ -2667,12 +2686,14 @@ static void internet_reuse(void) {
         int reuse = how == 2 || how == 3;
         int server = (int)call3(CALL_SOCKET, 2, 1, 0);
         if (reuse) asking("reuse", server, 2, 1, 4);
+        if (how == 3 || how == 4) asking("keep server", server, 9, 1, 4);
         internet_bound("server", server, 2, 0x7F000001, port, 16);
         number("listen", call3(CALL_LISTEN, (word)server, 1, 0));
         int client = (int)call3(CALL_SOCKET, 2, 1, 0);
         number("connect", dialled(client, 0x7F000001, port));
         int end = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
         setting("inherited", end, 2);
+        setting("inherited keep", end, 9);
         static struct internet_name mine;
         static int length;
         length = sizeof mine;
@@ -3946,6 +3967,7 @@ int start(word *stack) {
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();
+    else if (same(scene, "left_behind")) left_behind();
 #endif
     else return 2;
     return 0;
