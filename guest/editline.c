@@ -436,11 +436,15 @@ void entry(void) {
     logging = 1;
     SetLastError(MARK);
     /* 縁のある入力欄 (WS_EX_CLIENTEDGE) の、枠と中の絵と、文字の位置。 */
+    logging = 0;
+    DestroyWindow(window);
+    window = CreateWindowExA(8, CLASS_NAME, CLASS_NAME, 0x00400000u, 41, 40, WIDTH, HEIGHT + 40, NULL, NULL, module, NULL);
+    edit = CreateWindowExA(0x200, "EDIT", "ab", 0x50010080u, EDIT_X, EDIT_Y, EDIT_CX, EDIT_CY, window, (HMENU)100, module, NULL);
+    button = CreateWindowExA(0, "BUTTON", "OK", 0x50010000u, 10, 40, 60, 30, window, (HMENU)101, module, NULL);
+    SendMessageA(button, WM_SETFONT, (WPARAM)font, 0);
     SetFocus(button);
-    ShowWindow(edit, 0);
-    DestroyWindow(edit);
-    UpdateWindow(window);
-    edit = CreateWindowExA(0x200, "EDIT", "ab", 0x50010080u, EDIT_X, EDIT_Y, EDIT_CX, EDIT_CY, window, (HMENU)103, module, NULL);
+    ShowWindow(window, 5);
+    logging = 1;
     SendMessageA(edit, WM_SETFONT, (WPARAM)font, 0);
     put("edged\r\n");
     step("margin", (DWORD)SendMessageA(edit, EM_GETMARGINS, 0, 0));
@@ -470,7 +474,6 @@ void entry(void) {
     unfocused("edged.selected");
     click("edged.x1", 1);
     click("edged.x8", 8);
-    SetFocus(button);
     put_value("destroy", (DWORD)DestroyWindow(window));
     put("\r\neditline: exit\r\n");
     ExitProcess(42);
