@@ -49,6 +49,16 @@ pub fn create_style(ctx: &mut Ctx<'_, '_, User>, structure: u32) -> Result<Resul
     Ok(ctx.read_or_raise::<[u32; 12]>(Va::new(structure))?.map(|[_, _, _, _, _, _, _, _, style, _, _, _]| style))
 }
 
+/// msctls_statusbar32 のクラスのアトム (無ければ登録する)。
+///
+/// # 契約
+/// - 拒む: [`crate::control::ensure_class`] の拒むもの
+/// - 後: そのアトム @test(sake::guests statusbar::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — クラスを登録した後で止まる
+pub fn status_atom(ctx: &mut Ctx<'_, '_, User>) -> Result<u16, End> {
+    crate::control::ensure_class(ctx, crate::control::SystemClass::StatusBar).map(|(atom, _)| atom)
+}
+
 /// ToolbarWindow32 のクラスのアトム (無ければ登録する)。
 ///
 /// # 契約

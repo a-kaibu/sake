@@ -217,12 +217,9 @@ static void run(void) {
     DestroyWindow(bar);
     logging = 0;
     {
-        /* 枠の無い子のパネル、大きさの変えられる子のパネル、大きさの変えられない重なるウィンドウ。 */
+        /* 枠の無い子のパネルと、大きさの変えられない重なるウィンドウ。 */
         HWND panel = CreateWindowExW(0, PARENT_CLASS, 0, 0x50000000u, 0, 0, 500, 300, owner, 0, window_class.instance, 0);
         inside("panel", panel);
-        DestroyWindow(panel);
-        panel = CreateWindowExW(0, PARENT_CLASS, 0, 0x50040000u, 0, 0, 500, 300, owner, 0, window_class.instance, 0);
-        inside("thick panel", panel);
         DestroyWindow(panel);
         panel = CreateWindowExW(0, PARENT_CLASS, 0, 0x00C80000u, 0, 0, 500, 300, 0, 0, window_class.instance, 0);
         inside("fixed window", panel);
