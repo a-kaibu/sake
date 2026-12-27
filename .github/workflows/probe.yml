@@ -1,0 +1,23 @@
+name: probe
+on:
+  push:
+    branches: [claude/project-thread-lrei5p]
+jobs:
+  audio:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/tools
+      - uses: ./.github/actions/windows-machine
+      - run: |
+          export PATH="/c/Program Files/LLVM/bin:$PATH"
+          bash probe.sh . out mciset
+          cat > one.sh <<'X'
+          cd out; code=0; timeout 200 ./$1.exe > $2.txt || code=$?
+          echo "@@BEGIN $2 exit=$code"; gzip -9 -c $2.txt | base64 -w 1000; echo "@@END $2 $(sha256sum < $2.txt)"
+          X
+          for i in 1 2 3; do bash one.sh mciset mciset.$i; done
