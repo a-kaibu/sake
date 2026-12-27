@@ -30,7 +30,6 @@ mod screen;
 mod settle;
 mod state;
 mod surface;
-mod targets;
 mod texture;
 mod update;
 pub mod vtables;

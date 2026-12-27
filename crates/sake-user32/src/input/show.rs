@@ -85,7 +85,7 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
 /// - 後: WS_VISIBLE を立て、Z 順の先頭へ置く。更新の領域は変えない @test(sake::guests bgiwin::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut User, &mut WindowSurfaces, Hwnd) -> Result<(), End>)]
 pub(crate) fn reveal_unpainted(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd) -> Result<(), End> {
-    user.set_visible(surfaces, hwnd, Reach::Shown).ok_or(state("見せるウィンドウが無い"))?;
+    user.windows.set_visible(surfaces, hwnd, Reach::Shown).ok_or(state("見せるウィンドウが無い"))?;
     user.raise(hwnd);
     Ok(())
 }
@@ -118,10 +118,10 @@ pub(super) fn reveal(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd)
 /// - 失敗: 変えうる user — WS_VISIBLE を立てた後で、更新の領域を作る先祖が無いと分かって止まる
 #[flux_rs::spec(fn(&mut User, &mut WindowSurfaces, Hwnd) -> Result<(), End>)]
 pub(super) fn reveal_family(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd) -> Result<(), End> {
-    user.set_visible(surfaces, hwnd, Reach::Shown).ok_or(state("見せるウィンドウが無い"))?;
+    user.windows.set_visible(surfaces, hwnd, Reach::Shown).ok_or(state("見せるウィンドウが無い"))?;
     user.invalidate_family(hwnd).ok_or(state("見せるウィンドウが無い"))?;
     // 縁のある一行の入力欄は、最初の WM_PAINT の始めに枠を描く (Windows 実機 guest/editline.golden の edged)。
-    for child in crate::family::descendants(user, hwnd) {
+    for child in user.windows.descendants(hwnd) {
         if let Some(window) = user.windows.get(&child)
             && crate::child::nonclient::edged_field(window, user.roles.of(child))
             && let Some(paint) = user.paints.get_mut(child)
@@ -139,7 +139,7 @@ pub(super) fn reveal_family(user: &mut User, surfaces: &mut WindowSurfaces, hwnd
 /// - 後: WS_VISIBLE を下ろし、更新の領域・消去の求め・枠の描き直しの求めを空にする @test(sake::guests swphide::the_default_host_matches_windows) @test(sake::guests childmove::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut User, &mut WindowSurfaces, Hwnd, Reach) -> Option<()>)]
 pub(super) fn put_out(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd, reach: Reach) -> Option<()> {
-    user.set_visible(surfaces, hwnd, reach)?;
+    user.windows.set_visible(surfaces, hwnd, reach)?;
     let paint = user.paints.get_mut(hwnd)?;
     paint.update.take();
     paint.erase = false;

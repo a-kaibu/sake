@@ -43,6 +43,8 @@ impl<D: DllState> Carry<D> for Wait {
         let (win, env) = ctx.whole();
         let interruptible = if self.alertable {
             if let Some(picked) = apc::pick((&mut win.own.kernel32, &mut win.core, &mut *env), thread) {
+                // ポートで待つスレッドは、手続きを呼ぶ前に並びから外れて動き出す (guest/iocp.golden の port)。
+                win.own.kernel32.ports.alerted(thread);
                 return Ok(Carried::Later(picked.call(Then::Step(Called::Alerts(keep.resume())))));
             }
             Interruptible::Yes
@@ -79,6 +81,7 @@ pub(in crate::win) fn woken(loans: &mut Loans<'_>, (win, env): (&mut Windows, &m
 
 /// `at` のスレッドに積まれた手続きの残りを呼ぶ。全て呼び終えていれば `resume` へ続く。
 pub(in crate::win) fn alerted(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), at: At, resume: Resume) -> Result<Reply, End> {
+    win.own.kernel32.ports.alerted(at.thread);
     match apc::pick((&mut win.own.kernel32, &mut win.core, &mut *env), at.thread) {
         Some(picked) => Ok(picked.call(Then::Step(Called::Alerts(resume)))),
         None => resume.run(loans, (win, env), at, Arrived::Woken(Woken::Alerted)),

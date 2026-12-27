@@ -13,7 +13,7 @@ use super::url::Target;
 use super::{Entry, Handles, Header, Node, Timeouts, Wire};
 
 fn entry(parent: u32) -> Entry {
-    Entry { parent, timeouts: Timeouts::default(), context: 0, node: Node::Internet { agent: Vec::new() } }
+    Entry { parent, timeouts: Timeouts::default(), context: 0, node: Node::Internet { agent: Vec::new(), asynchronous: false } }
 }
 
 fn header() -> impl Strategy<Value = Header> {
@@ -35,8 +35,8 @@ proptest! {
             }
         }
         let &(victim, _) = which.get(&made);
-        prop_assert!(handles.close(victim));
-        prop_assert!(!handles.close(victim));
+        prop_assert!(handles.close(victim).is_some());
+        prop_assert!(handles.close(victim).is_none());
         // 親は子より先に作るので、順に見れば下の木が決まる
         let mut gone = vec![victim];
         for &(handle, parent) in &made {

@@ -22,24 +22,7 @@ use sake::win::{Reply, state};
 use super::seq::{Done, Effect, Send, Step};
 use super::{Encoding, Hwnd};
 
-/// ウィンドウの家族の中の位置。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Family {
-    /// 親の無いウィンドウ (持ち主も無い)。
-    Top,
-    /// 親の無い、持ち主のあるウィンドウ (WS_CHILD の無い様式で hWndParent を渡したもの)。
-    Owned {
-        /// 持ち主 (子でないウィンドウ)。
-        owner: Hwnd,
-    },
-    /// 子のウィンドウ (WS_CHILD)。
-    Child {
-        /// 親。
-        parent: Hwnd,
-        /// 子の番号 (GWL_ID)。
-        id: u32,
-    },
-}
+pub(super) use sake_user32_core::window::Family;
 
 /// ウィンドウの手続きの持ち主。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -306,74 +289,6 @@ pub(super) fn holds_focus(user: &User, hwnd: Hwnd) -> bool {
     focus.is_some_and(|focus| ascend(user, focus, |at, _| at == hwnd).1)
 }
 
-/// `hwnd` の子孫 (子、その子… を Z 順の上から深さ優先に、親を子より先に)。
-///
-/// # 契約
-/// - 後: 子孫を親が先の深さ優先の順に並べたもの (`hwnd` は含まない) @test(sake::guests dialog::the_default_host_matches_windows)
-pub(super) fn descendants(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
-    let mut found = Vec::new();
-    let mut pending: Vec<Hwnd> = Vec::new();
-    if let Some(window) = user.windows.get(&hwnd) {
-        push_reversed(&mut pending, &window.children);
-    }
-    while let Some(next) = pending.pop() {
-        found.push(next);
-        if let Some(window) = user.windows.get(&next) {
-            push_reversed(&mut pending, &window.children);
-        }
-    }
-    found
-}
-
-/// `hwnd` の子孫のうち、`hwnd` が見えれば見えるもの (親が先)。
-///
-/// # 契約
-/// - 後: `hwnd` までの全ての親と自分が見える子孫を、[`descendants`] の順に並べたもの @test(sake::guests dxmenu::the_default_host_matches_windows)
-pub(super) fn visible_descendants(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
-    let mut seen: Vec<Hwnd> = Vec::new();
-    for child in descendants(user, hwnd) {
-        let above = user.parent_of(child).is_some_and(|parent| parent == hwnd || seen.contains(&parent));
-        if above && user.window(child.0).is_some_and(super::Window::visible) {
-            seen.push(child);
-        }
-    }
-    seen
-}
-
-/// `hwnd` の描いたものが上に載る、画面に見える子孫 (WS_CLIPCHILDREN のウィンドウの子から先は含まない) を、[`descendants`] の順に。
-///
-/// # 契約
-/// - 後: `hwnd` から WS_CLIPCHILDREN の無い見えるウィンドウだけを通って届く、見える子孫 (`hwnd` は含まない)。無いウィンドウなら空 @test(sake::guests clipchild::the_default_host_matches_windows)
-pub(super) fn overdrawn(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
-    let mut found = Vec::new();
-    let mut pending: Vec<Hwnd> = vec![hwnd];
-    while let Some(next) = pending.pop() {
-        let Some(window) = user.windows.get(&next).filter(|window| window.visible()) else { continue };
-        if next != hwnd {
-            found.push(next);
-        }
-        if window.style & super::frame::WS_CLIPCHILDREN == 0 {
-            push_reversed(&mut pending, &window.children);
-        }
-    }
-    found
-}
-
-/// 子の並び `children` を後ろから `pending` に積む (積んだ山から取り出すと前の子から出る)。
-///
-/// # 契約
-/// - 後: `pending` の後ろに `children` を逆の順に足した @test(sake::guests dialog::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Vec<Hwnd>, &[Hwnd]))]
-fn push_reversed(pending: &mut Vec<Hwnd>, children: &[Hwnd]) {
-    let mut index = children.len();
-    while let Some(previous) = index.checked_sub(1) {
-        index = previous;
-        if let Some(&child) = children.get(index) {
-            pending.push(child);
-        }
-    }
-}
-
 /// `hwnd` の、同じ親の中の次の兄弟。親の無いウィンドウか、最後の子なら `None`。
 ///
 /// # 契約
@@ -394,45 +309,6 @@ pub(super) fn unlink(user: &mut User, hwnd: Hwnd) {
         && let Some(parent) = user.windows.get_mut(parent)
     {
         parent.children.retain(|child| *child != hwnd);
-    }
-}
-
-/// ウィンドウ `hwnd` が見えるか: 自分と親から上の全てが見える。
-///
-/// # 契約
-/// - 後: 無いウィンドウは偽。他は自分と全ての先祖が見えれば真 @test(sake::guests dialog::the_default_host_matches_windows)
-pub(crate) fn shown(user: &User, hwnd: Hwnd) -> bool {
-    let mut at = hwnd;
-    loop {
-        match shown_step(user.windows.get(&at).map(|window| (window.visible(), window.family))) {
-            Shown::Yes => return true,
-            Shown::No => return false,
-            Shown::Up(parent) => at = parent,
-        }
-    }
-}
-
-/// [`shown`] の一段の答え。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Shown {
-    /// 見える。
-    Yes,
-    /// 見えない。
-    No,
-    /// 親を見る。
-    Up(Hwnd),
-}
-
-/// [`shown`] の一段: ウィンドウ (見えるか、家族の位置) から、見えるか・見えないか・親を見るか。
-///
-/// # 契約
-/// - 後: 無いか隠れていれば `No`、見える親の無いウィンドウは `Yes`、見える子は親を見る `Up` (Windows 実機 guest/dialog.golden の dlg.visible と子の visible) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_family_shown_step)
-#[must_use]
-pub(super) const fn shown_step(window: Option<(bool, Family)>) -> Shown {
-    match window {
-        None | Some((false, _)) => Shown::No,
-        Some((true, Family::Top | Family::Owned { .. })) => Shown::Yes,
-        Some((true, Family::Child { parent, .. })) => Shown::Up(parent),
     }
 }
 
@@ -588,7 +464,6 @@ fn is_window_enabled(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Re
 /// - 順序: (止めるなら WM_CANCELMODE →) 様式を替える → WM_ENABLE
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Bool32)) -> Result<Reply, End>)]
 fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (Hwnd, Bool32)) -> Result<Reply, End> {
-    const API: &str = "EnableWindow";
     let at = ctx.at();
     let window = match super::api::window_or_fail(ctx, hwnd.0, FALSE)? {
         Ok(window) => window,
@@ -604,15 +479,7 @@ fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (Hwnd, Bool32)) ->
         }
         vec![Step::Effect(Effect::Disabled { hwnd: handle, disabled: false }), send_either(WM_ENABLE, TRUE)]
     } else {
-        if !was_disabled && ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus.hwnd()) == Some(handle) {
-            return Err(unsupported(API, User32Case::DisableFocusedControl));
-        }
-        // WM_CANCELMODE は止まっているウィンドウにも、様式を替える前に送る (Windows 実機 guest/enabletop.golden)。
-        let mut steps = vec![send_either(WM_CANCELMODE, 0)];
-        if !was_disabled {
-            steps.extend([Step::Effect(Effect::Disabled { hwnd: handle, disabled: true }), send_either(WM_ENABLE, FALSE)]);
-        }
-        steps
+        super::control::enable::disable_steps(ctx, handle, was_disabled)?
     };
     super::seq::run(ctx, at.thread, steps, Done::Value(u32::from(was_disabled)))
 }

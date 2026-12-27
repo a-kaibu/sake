@@ -119,7 +119,7 @@ pub(crate) fn arrange(ctx: &mut Ctx<'_, '_, User>, entry: Deferred) -> Result<Ve
     }
     ctx.dll().refuse_minimized(API, entry.hwnd)?;
     let [x, y, cx, cy] = entry.given;
-    if crate::family::shown(ctx.dll(), parent) {
+    if ctx.dll().windows.shown(parent) {
         return Err(unsupported(API, User32Case::DeferredInShownParent));
     }
     let steps = arranged(ctx, entry.hwnd, parent, [entry.after, x, y, cx, cy, entry.flags])?;
@@ -214,7 +214,7 @@ pub(crate) fn commit(ctx: &mut Ctx<'_, '_, User>, Commit { change, send }: Commi
         Change::Calculating => return Err(state("大きさの答えの無い束の変更")),
         Change::Place { hwnd, rect, client } => {
             let (user, surfaces, _) = crate::needs::surfaces(ctx);
-            user.place(surfaces, hwnd, rect, client).ok_or(state("移すウィンドウが無い"))?;
+            user.windows.place(surfaces, hwnd, rect, client).ok_or(state("移すウィンドウが無い"))?;
         }
         Change::Slide { hwnd, rect } => {
             ctx.dll_mut().placing.insert(hwnd, rect);

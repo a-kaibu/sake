@@ -12,7 +12,11 @@ pub mod headers;
 pub mod options;
 pub mod query;
 pub mod response;
+pub mod send;
 mod strings;
+pub mod transfer;
+#[cfg(test)]
+mod transfer_tests;
 #[cfg(test)]
 mod tests;
 pub mod url;
@@ -65,6 +69,8 @@ pub enum Node {
     Internet {
         /// 利用者の名乗り。
         agent: Vec<u8>,
+        /// INTERNET_FLAG_ASYNC。
+        asynchronous: bool,
     },
     /// InternetConnect (HTTP)。
     Connect {
@@ -87,6 +93,12 @@ pub enum Node {
         secure: bool,
         /// ヘッダー。
         headers: Vec<Header>,
+        /// HttpOpenRequest の旗。
+        flags: u32,
+        /// 送った見出し (送る前は `None`)。
+        sent: Option<Vec<u8>>,
+        /// 受け取った見出し。
+        response: Option<head::Head>,
     },
 }
 
@@ -149,22 +161,22 @@ impl Handles {
         children
     }
 
-    /// ハンドルと、そこから作ったハンドルを全て閉じる。無ければ偽。
+    /// ハンドルと、そこから作ったハンドルを全て閉じて、閉じた番号を返す。無ければ `None`。
     ///
     /// # 契約
     /// - 後: `handle` の下の木は残らず、他は変わらない @test(handles_form_a_tree)
-    fn close(&mut self, handle: u32) -> bool {
-        if self.entries.remove(&handle).is_none() {
-            return false;
-        }
+    fn close(&mut self, handle: u32) -> Option<Vec<u32>> {
+        self.entries.remove(&handle)?;
         let mut gone = vec![handle];
-        while let Some(parent) = gone.pop() {
+        let mut checked = 0;
+        while let Some(&parent) = gone.get(checked) {
+            checked = checked.saturating_add(1);
             for child in self.children(parent) {
                 self.entries.remove(&child);
                 gone.push(child);
             }
         }
-        true
+        Some(gone)
     }
 }
 

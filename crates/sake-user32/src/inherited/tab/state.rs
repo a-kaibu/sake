@@ -2,6 +2,8 @@
 
 use sake_save::Save;
 
+use super::owner::Owner;
+
 /// 見出し一つ。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Item {
@@ -24,6 +26,8 @@ pub struct Tab {
     pub(super) font: u32,
     /// Common-Controls 6 の manifest のあるプロセスのタブか。
     pub(super) themed: bool,
+    /// 自分で描くタブの寸法 (TCS_OWNERDRAWFIXED でなければ `None`)。
+    pub(super) owner: Option<Owner>,
     /// 最後に描いた見出しの長方形 (クライアント)。描いた後で見出しかフォントが替われば空。
     drawn: Vec<[i32; 4]>,
 }
@@ -41,8 +45,8 @@ pub(crate) struct Heading<'a> {
 
 impl Tab {
     /// 見出しの無いタブ。
-    pub(super) fn new(themed: bool) -> Self {
-        Self { themed, ..Self::default() }
+    pub(super) fn new(themed: bool, owner: Option<Owner>) -> Self {
+        Self { themed, owner, ..Self::default() }
     }
 
     /// 見出し (並びの順)。

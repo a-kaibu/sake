@@ -5,10 +5,10 @@
 
 use sake::win::state;
 use sake::guest::Va;
-use sake::win::args::{Bool32, ComObject, D3dFormat, Flags, Number, ValueType};
+use sake::win::args::{Bool32, ComObject, D3dFormat, Number, ValueType};
 use super::adapter::TABLES;
 use sake_d3d9_core::d3d8::adapter::{DeviceType, SampleQuery, Wanted};
-use super::image::{D16_LOCKABLE, Image, Lock, POOL_DEFAULT, POOL_SYSTEMMEM, Place, Shape, Spot, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, lock_spot, packing, put_words, unlock_spot};
+use super::image::{D16_LOCKABLE, Image, POOL_DEFAULT, POOL_SYSTEMMEM, Place, Shape, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, packing, put_words};
 use super::object::{Kind, new_object};
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
@@ -131,26 +131,4 @@ pub(super) fn create_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, w
     }
     let image = if format.0 == D16_LOCKABLE { guest_image(ctx, shape)? } else { Image::buried(shape)? };
     give_surface(ctx, API, this.0, image, out.get())
-}
-
-/// IDirect3DSurface8::LockRect — 立体の段の LockBox も同じ。
-///
-/// # 契約
-/// - 拒む: 面でない、読めない引数、書けない出力先なら `End`
-/// - 後: [`lock_spot`] の答え @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va, Va, Flags)) -> Result<Reply, End>)]
-pub(super) fn lock_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, out, part, flags): (ComObject, Va, Va, Flags)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DSurface8::LockRect";
-    Ok(Reply::Return(lock_spot(ctx, API, Lock { spot: Spot::Object(this.0), out: out.get(), part: part.get(), flags: flags.0 })?))
-}
-
-/// IDirect3DSurface8::UnlockRect — 立体の段の UnlockBox も同じ。
-///
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: [`unlock_spot`] の答え @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn unlock_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DSurface8::UnlockRect";
-    Ok(Reply::Return(unlock_spot(ctx.dll_mut(), API, Spot::Object(this.0))?))
 }

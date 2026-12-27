@@ -262,7 +262,7 @@ pub fn plan(class: &ItemClass, Styles { style, ex_style }: Styles, Surroundings 
             Ok(Plan { class: SystemClass::ComboBox, style, ex_style, kind: Kind::ComboBox { list: Box::new(List::new(style & CBS_SORT != 0)), dropped: 0 } })
         }
         ItemClass::Named(_) if bar::progress_class(&class) => bar::plan(Styles { style, ex_style }, Surroundings { blank, comctl32, version6 }),
-        ItemClass::ListBox | ItemClass::ScrollBar | ItemClass::Named(_) => Err(User32Case::UnmeasuredControlClass),
+        ItemClass::ListBox | ItemClass::ScrollBar | ItemClass::Named(_) => scrollbar::plan(&class, Styles { style, ex_style }),
     }
 }
 
@@ -276,7 +276,7 @@ pub const fn created_size(kind: &Kind, size: Size<i32>) -> Size<i32> {
     match kind {
         Kind::EtchedStatic { vertical: false } => Size { width: cx.saturating_sub(ETCHED_THICKNESS), height: ETCHED_THICKNESS },
         Kind::EtchedStatic { vertical: true } => Size { width: ETCHED_THICKNESS, height: cy.saturating_sub(ETCHED_THICKNESS) },
-        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } => size,
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => size,
     }
 }
 
@@ -348,8 +348,8 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
     }
     let (is_button, message) = (kind.presses(), kind.numbered(ctx.view().sixteen_bit(), message));
     let style = ctx.dll().window(hwnd.0).map(|window| window.style).absent(Absent::NotFound, 0);
-    if let Kind::RichEdit { .. } = kind {
-        return super::richedit::message(ctx, handle, message.0, wparam.0, lparam.0);
+    if matches!(kind, Kind::RichEdit { .. } | Kind::ScrollBar { .. }) {
+        return foreign::message(ctx, handle, &kind, (message.0, wparam.0, lparam.0));
     }
     // コンボボックスの文字は中の Edit の文字 (Windows 実機 guest/dialog.golden の settext・gettext)。
     let text_owner = match kind {
@@ -360,7 +360,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
                 handle
             }
         }
-        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } => handle,
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => handle,
     };
     // 文字を運ぶメッセージの文字種はウィンドウのもの (W 版のダイアログの中のコントロールは UTF-16。guest/dlgtextw.golden)。
     let encoding = ctx.dll().encoding(handle).ok_or(state("コントロールの文字種が無い"))?;
@@ -372,7 +372,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
             if matches!(kind, Kind::Edit { multiline: true, .. }) {
                 return Err(unsupported(API, User32Case::EditSetText));
             }
-            let shown = super::family::shown(ctx.dll(), handle);
+            let shown = ctx.dll().windows.shown(handle);
             let plain = ctx.dll().window(handle.0).is_some_and(|window| paint::plain_edit(&kind, window.style, window.ex_style));
             if shown && !plain && !matches!(kind, Kind::ComboBox { .. } | Kind::Edit { in_combo: true, .. } | Kind::PushButton { .. } | Kind::OwnerButton) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
@@ -397,18 +397,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         }
         WM_GETTEXT => super::wintext::default_get_text(ctx, encoding, text_owner, wparam.0, lparam.0),
         WM_GETTEXTLENGTH => super::wintext::default_text_length(ctx, encoding, text_owner).map(Reply::Return),
-        WM_SETFONT => {
-            if lparam.0 != 0 && super::family::shown(ctx.dll(), handle) {
-                return Err(unsupported(API, User32Case::VisibleControlRepaint));
-            }
-            if kind.takes_font() {
-                set_font(ctx, handle, wparam.0)?;
-            }
-            if let Kind::ComboBox { .. } = kind {
-                set_font(ctx, text_owner, wparam.0)?;
-            }
-            Ok(Reply::Return(u32::from(matches!(kind, Kind::Edit { .. }))))
-        }
+        WM_SETFONT => self::owned::font_message(ctx, (handle, text_owner), &kind, (wparam.0, lparam.0)),
         WM_GETFONT => Ok(Reply::Return(if kind.takes_font() { font } else { 0 })),
         WM_GETDLGCODE => {
             // ボタンと文字の Static は MSG を見ずに答える (guest/dlgspy.golden の down.last と down.wrap)。
@@ -436,7 +425,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         super::retrieve::WM_PAINT => paint::paint_message(ctx, handle),
         // 見えないコントロールの置き直し (プロパティシートの下のボタン) と、押しボタンの移動は、既定の処理が受ける (guest/sheetpage.golden・
         // guest/movebutton.golden)。
-        super::input::WM_WINDOWPOSCHANGING | super::input::WM_WINDOWPOSCHANGED | super::api::WM_NCCALCSIZE | super::api::WM_MOVE | super::api::WM_SIZE if matches!(kind, Kind::PushButton { .. } | Kind::OwnerButton) || !super::family::shown(ctx.dll(), handle) => {
+        super::input::WM_WINDOWPOSCHANGING | super::input::WM_WINDOWPOSCHANGED | super::api::WM_NCCALCSIZE | super::api::WM_MOVE | super::api::WM_SIZE if matches!(kind, Kind::PushButton { .. } | Kind::OwnerButton) || !ctx.dll().windows.shown(handle) => {
             super::defproc::def_window_proc_a(ctx, (hwnd, message, wparam, lparam))
         }
         // ボタンはマウスを受け、文字と組の枠は下のウィンドウへ通す (Windows 実機 guest/dxclick.golden)。
@@ -485,6 +474,9 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
     }
 }
 mod created;
+mod foreign;
+pub(super) mod pressing;
+pub(super) mod scrollbar;
 mod kind;
 mod owner;
 pub use kind::Kind;
@@ -495,7 +487,7 @@ pub(super) mod edit;
 pub(super) mod child;
 pub(super) mod combo;
 pub(super) mod typed;
-mod enable;
+pub(super) mod enable;
 mod statics;
 pub(super) mod focus;
 pub(super) mod hide;

@@ -7,7 +7,7 @@ use sake_vector::form::Format;
 /// D2D1_BITMAP_OPTIONS_TARGET。
 pub const TARGET: u32 = 1;
 /// D2D1_BITMAP_OPTIONS_CANNOT_DRAW。
-const CANNOT_DRAW: u32 = 2;
+pub const CANNOT_DRAW: u32 = 2;
 /// D2D1_BITMAP_OPTIONS_CPU_READ。
 const CPU_READ: u32 = 4;
 /// D2D1_ALPHA_MODE_PREMULTIPLIED。

@@ -14,7 +14,6 @@ use sake::win::error::WinError;
 use sake_gdi32::{Gdi, Hgdi};
 use sake_gdi32::colorref::ColorRef;
 use sake_gdi32::draw::{Copied, Grain};
-use sake_gdi32::regions::{Mode, combine_scanline};
 use sake_gdi32::surface::{Area, Region};
 use sake_gdi32::windowed::WindowSurfaces;
 use sake::win::Env;
@@ -52,40 +51,6 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) {
     surfaces.present(&mut env.viewer(), hwnd);
 }
 
-/// ウィンドウ `hwnd` のクライアントのうち描ける所。狭める物 (子の見える範囲と、WS_CLIPCHILDREN の見える子) が無ければ `None`。
-///
-/// # 契約
-/// - 拒む: なし (`None` は狭めない答え)
-/// - 後: 子か、見える子のある WS_CLIPCHILDREN のウィンドウなら、クライアントの全体を [`uncovered`] で狭めた所、他は `None` @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests formshow::the_default_host_matches_windows)
-pub(super) fn visible_part(user: &User, hwnd: Hwnd) -> Option<Region> {
-    let window = user.window(hwnd.0)?;
-    let clipped = window.style & super::frame::WS_CLIPCHILDREN != 0 && window.children.iter().any(|child| user.window(child.0).is_some_and(super::Window::visible));
-    if !clipped && user.child_area(hwnd).is_none() {
-        return None;
-    }
-    let (width, height) = window.client().size();
-    Some(uncovered(user, hwnd, Region::rect(Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) })))
-}
-
-/// `region` (ウィンドウ `hwnd` のクライアントの座標) のうち、子なら見えている所 ([`User::child_area`])、WS_CLIPCHILDREN のウィンドウなら
-/// 見える子の下を除いた所 (Windows 実機 guest/formshow.golden: クライアントを覆う子のあるフォームには WM_PAINT は来るが、rcPaint は空)。
-///
-/// # 契約
-/// - 後: 子なら `region` と見えている所の重なり、他は `region`。WS_CLIPCHILDREN があれば、そこから見える子のウィンドウの長方形を除いた残り @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests formshow::the_default_host_matches_windows)
-pub(super) fn uncovered(user: &User, hwnd: Hwnd, region: Region) -> Region {
-    let mut left = match user.child_area(hwnd) {
-        Some(area) => region.intersect(area),
-        None => region,
-    };
-    let Some(window) = user.window(hwnd.0).filter(|window| window.style & super::frame::WS_CLIPCHILDREN != 0) else { return left };
-    let (x, y) = (i64::from(window.client().left), i64::from(window.client().top));
-    for child in window.children.iter().filter_map(|child| user.window(child.0)).filter(|child| child.visible()) {
-        let covered = Region::rect(super::grow::area(child.window)).offset(Point { x: x.wrapping_neg(), y: y.wrapping_neg() });
-        left = combine_scanline(left.areas(), covered.areas(), Mode::Diff);
-    }
-    left
-}
-
 /// ウィンドウ `hwnd` のクライアントへ描く DC を gdi32 に作る。描ける範囲は `system` (`None` ならそのときどきのクライアントの全体) のうち、
 /// 描くときに見えている所 ([`visible_part`]。後から変わる子も追う)。
 ///
@@ -99,7 +64,7 @@ pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Option<
 
 /// ウィンドウ `hwnd` の描ける所を gdi32 の面の表へ書き直す (様式の WS_CLIPCHILDREN を書き換えた後の DC のため)。
 fn see(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) {
-    let seen = visible_part(ctx.dll(), hwnd);
+    let seen = ctx.dll().windows.visible_part(hwnd);
     surfaces(ctx).1.see(hwnd, seen);
 }
 
@@ -124,7 +89,7 @@ pub(super) fn frame_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, whole: Area) -> 
             return Err(sake::win::api::unsupported("WM_NCPAINT", crate::cases::User32Case::UnmeasuredControlFace));
         }
     }
-    let seen = user.child_area(parent).absent_with(Absent::Unset, || placed(outer.client()));
+    let seen = user.windows.child_area(parent).absent_with(Absent::Unset, || placed(outer.client()));
     let system = Region::rect(whole.intersect(seen)).without(placed(window.client()));
     ctx.under_mut().window_dc(parent, Some(system)).ok_or(End::Limit(kome::Resource::Objects))
 }

@@ -18,13 +18,14 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::ole32::com::S_OK;
 use sake::win::state;
-use sake_image::{Container, Partial, Picture, Rect, Tally};
+use sake_image::{Container, Partial, Rect};
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake_windowscodecs_core::incoming::Ask;
 use sake_windowscodecs_core::incoming::lines::Lines;
 use sake_windowscodecs_core::incoming::pixels::{First, Fetched, Fetching};
 
+pub(crate) use sake_windowscodecs_core::decoder::idat::{Chunk, Idat};
 use super::pulled::{self, Pull};
 use super::gif::Goal;
 use super::{Waiting, answered, bmp, gif, jpg, prepared};
@@ -37,45 +38,6 @@ use crate::frame;
 
 /// 呼ばれた関数。
 const API: &str = "IWICBitmapSource::CopyPixels";
-
-/// ゲームの流れのデコーダーの、画素の読み具合。
-#[derive(Clone, Debug, Save)]
-pub(crate) struct Idat {
-    /// 初めの画素の塊の位置。
-    at: u64,
-    /// その中身の長さ。
-    len: u32,
-    /// 読み足している途中。まだ読んでいないか、初めから読み直すなら `None`。
-    fetching: Option<Fetching>,
-    /// 次に読み直さずに写せる行。
-    next: u32,
-    /// 読んだ中身から出せるバイト数。
-    #[save(skip = Tally::default())]
-    tally: Tally,
-    /// 読んだ中身の絵と、作ったときの中身の長さ。
-    #[save(skip = None)]
-    picture: Option<(usize, Rc<Picture>)>,
-    /// 流れの大きさ。塊の中身はここまで。
-    size: u64,
-}
-
-impl Idat {
-    /// 位置 `at` の、中身が `len` バイトの画素の塊から読むデコーダーの、まだ何も読んでいない状態。
-    ///
-    /// # 契約
-    /// - 後: 何も読んでいない @test(sake::guests wicpixels::the_default_host_matches_windows)
-    pub(crate) fn new(at: u64, len: u32, size: u64) -> Idat {
-        Idat { at, len, fetching: None, next: 0, tally: Tally::default(), picture: None, size }
-    }
-
-    /// 読んだ中身を捨てて、次は初めから読む。
-    ///
-    /// # 契約
-    /// - 後: [`Idat::new`] と同じ @test(sake::guests wicpixels::the_default_host_matches_windows)
-    fn restart(&mut self) {
-        *self = Idat::new(self.at, self.len, self.size);
-    }
-}
 
 /// 流れを呼んでいる途中の写し。
 #[derive(Clone, Debug, Save)]

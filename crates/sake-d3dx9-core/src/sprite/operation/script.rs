@@ -38,15 +38,15 @@ pub fn pop(sprites: &mut Sprites, address: u32) -> Option<(Method, After)> {
 
 /// 呼んでいるスプライトと、終わりに答える値。
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Turn {
+pub(crate) struct Turn {
     /// スプライト。
-    pub(super) sprite: u32,
+    pub(crate) sprite: u32,
     /// 答え。
-    pub(super) answer: u32,
+    pub(crate) answer: u32,
 }
 
 /// 次の呼び出しを頼むか、答える。
-pub(super) fn advance(sprites: &mut Sprites, turn: Turn) -> Step<Request, Next> {
+pub(crate) fn advance(sprites: &mut Sprites, turn: Turn) -> Step<Request, Next> {
     let Turn { sprite, answer } = turn;
     match pop(sprites, sprite) {
         Some((method, after)) => Step::Ask(Request::Call(method), Next { sprite, after, answer }),
@@ -74,7 +74,7 @@ fn follow(sprite: &mut Sprite, item: Item) {
 /// # Errors
 ///
 /// ゲストのメモリに書けないか、計算の環境が無い。
-pub(super) fn resume(mut screen: Screen<'_>, next: Next, reply: &Answered) -> Stepped {
+pub(crate) fn resume(mut screen: Screen<'_>, next: Next, reply: &Answered) -> Stepped {
     let address = if next.sprite == 0 { screen.sprites.newest } else { next.sprite };
     let mut answer = next.answer;
     let floats = screen.floats;

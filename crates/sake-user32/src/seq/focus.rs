@@ -159,7 +159,7 @@ pub(crate) fn refocus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd)
     steps.push(Step::Focus(hwnd));
     let user = ctx.dll();
     let button = matches!(user.roles.of(hwnd), Role::Control(control) if control.kind.presses());
-    if before.is_none() && button && !super::super::family::shown(user, hwnd) {
+    if before.is_none() && button && !user.windows.shown(hwnd) {
         steps.push(Step::Error(WinError::INVALID_HANDLE));
     }
     run(ctx, thread, steps, Done::Value(before.map(|before| before.0).absent(Absent::Unset, 0)))

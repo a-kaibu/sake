@@ -27,3 +27,5 @@ Windows (CI の Windows の runner) で測った規則。記録は `guest/cracku
 - 返事は HTTP/ で始まらなければ HTTP/0.9 (200、全体が本文)。100 Continue は読み飛ばす。`:` の無い行と空白で始まる行と名前の空の行は捨てる。
 - chunked は Content-Length より優先する。チャンクの大きさが読めなければ HttpSendRequest が 12004。何も受け取らずに閉じられると一度だけ送り直して 12152。
 - 相手がいなければ 12029。/ で始まらない道には `/` を足す。
+- 接続は相手と InternetOpen のハンドルごとに使い回す。返事の後ろに余りのバイトが届いた接続 (本文の付いた HEAD への返事など) と、閉じるまでが本文の返事の接続は使い回さない。
+- InternetQueryDataAvailable は最後のエラーを変えない。チャンクの返事の初めの呼び出しだけは 0 にする。HttpSendRequest と InternetReadFile は成功で 0 にする。

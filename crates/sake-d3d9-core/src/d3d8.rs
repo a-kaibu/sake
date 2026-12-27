@@ -18,6 +18,7 @@ pub mod fixed;
 pub mod held;
 pub mod draw;
 pub mod image;
+pub mod lock;
 pub mod misc;
 pub mod pipeline;
 pub mod present;
@@ -30,6 +31,7 @@ pub mod shading;
 #[cfg(kani)]
 mod proofs;
 pub mod state;
+pub mod targets;
 pub mod texture;
 pub mod update;
 mod words;

@@ -16,6 +16,7 @@ pub mod cases;
 pub mod converting;
 pub mod decoder;
 pub mod factory;
+pub mod foreign;
 pub mod grid;
 pub mod holds;
 pub mod incoming;
@@ -23,6 +24,7 @@ pub mod info;
 pub mod lock;
 pub mod mapping;
 pub mod metadata;
+pub mod object;
 pub mod palette;
 #[cfg(kani)]
 mod proofs;

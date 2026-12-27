@@ -1,4 +1,4 @@
-//! Edit と RICHEDIT のキャレット: フォーカスのあるものの、選択の終わりで点滅する縦の線。
+//! Edit と RICHEDIT のキャレット: フォーカスのあるものの、選択の終わりで点滅する縦の線。ScrollBar はつまみの中の灰色の矩形。
 //!
 //! Windows 実機 (guest/dlgstart.golden の pixels): 幅 1、行の高さの、色の反転。Edit を描き直すと点き、GetCaretBlinkTime の既定の
 //! 530 ミリ秒ごとに反転する。点滅はシステムのタイマーの WM_SYSTIMER で、スレッドが取り出して配ると進む。
@@ -108,7 +108,7 @@ fn held(user: &User, thread: ThreadId, edit: Hwnd) -> Option<Blink> {
 /// - 後: 上の値 @test(sake::guests editline::the_default_host_matches_windows)
 pub(crate) fn position(ctx: &mut Ctx<'_, '_, User>) -> Result<Option<(i64, i64)>, End> {
     let Some(edit) = ctx.dll().blinks.get(&ctx.thread()).map(|caret| caret.hwnd) else { return Ok(None) };
-    if !matches!(super::paint::control(ctx.dll(), edit)?.1.kind, Kind::Edit { .. }) {
+    if !matches!(super::paint::control(ctx.dll(), edit)?.1.kind, Kind::Edit { .. } | Kind::ScrollBar { .. }) {
         return Ok(None);
     }
     let area = area(ctx, edit)?;
@@ -215,7 +215,7 @@ pub(crate) fn blink(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End> 
             invert(ctx, edit, area)?;
             None
         }
-        None if caret.hidden == 0 && crate::family::shown(ctx.dll(), edit) => {
+        None if caret.hidden == 0 && ctx.dll().windows.shown(edit) => {
             let area = area(ctx, edit)?;
             invert(ctx, edit, area)?;
             Some(area)
@@ -235,6 +235,9 @@ pub(crate) fn blink(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End> 
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 fn area(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<Area, End> {
     let (window, control) = paint::control(ctx.dll(), edit)?;
+    if matches!(control.kind, Kind::ScrollBar { .. }) {
+        return Ok(super::scrollbar::caret_area(ctx.dll(), edit));
+    }
     if matches!(control.kind, Kind::RichEdit { .. }) {
         return crate::richedit::text::caret_area(ctx, edit);
     }
@@ -257,7 +260,8 @@ fn area(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<Area, End> {
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 fn invert(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, area: Area) -> Result<(), End> {
     let dc = paint::control_dc(ctx, edit, false)?;
-    crate::needs::draw_look(ctx, dc, &[Op::Invert(area)])?;
+    let ops = if matches!(paint::control(ctx.dll(), edit)?.1.kind, Kind::ScrollBar { .. }) { super::scrollbar::gray_ops(area) } else { vec![Op::Invert(area)] };
+    crate::needs::draw_look(ctx, dc, &ops)?;
     crate::needs::discard_dc(ctx, dc);
     Ok(())
 }

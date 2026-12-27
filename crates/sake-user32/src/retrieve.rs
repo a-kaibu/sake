@@ -188,7 +188,7 @@ fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, me
             return super::dialog::modal::deliver(ctx, thread, hwnd, message);
         }
         Out::Menu => return super::menu::tracking::deliver(ctx, thread, message),
-        Out::Press(hwnd) => return super::inherited::listview::deliver(ctx, thread, hwnd, message),
+        Out::Press(hwnd) => return super::control::pressing::deliver(ctx, thread, hwnd, message),
     };
     let eip = ctx.at().eip;
     if let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), msg.at(), &message.to_bytes(msg.width())).or_fault()? {
@@ -274,7 +274,7 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
                 None => continue,
             }
         }
-        if let Some(message) = super::control::caret::take_blink(ctx.dll_mut(), thread, fresh.filter, fresh.removes(), now) {
+        if let Some(message) = super::control::pressing::take_system(ctx.dll_mut(), thread, fresh.filter, fresh.removes(), now) {
             return deliver(ctx, thread, fresh, message, PLAIN);
         }
         if let Some(message) = ctx.dll_mut().take_timer(thread, fresh.filter, fresh.removes(), now) {
@@ -328,12 +328,12 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
 fn paint(ctx: &Ctx<'_, '_, User>, thread: ThreadId, filter: Filter, now: Instant) -> Option<Message> {
     let user = ctx.dll();
     let due = |hwnd: Hwnd| user.windows.get(&hwnd).is_some_and(|window| {
-        window.thread == thread && user.dirty(hwnd) && filter.accepts(hwnd, WM_PAINT) && super::family::shown(user, hwnd)
+        window.thread == thread && user.dirty(hwnd) && filter.accepts(hwnd, WM_PAINT) && user.windows.shown(hwnd)
     });
     let mut waiting = user.windows.keys().copied().filter(|hwnd| due(*hwnd));
     let first = waiting.next()?;
     let hwnd = if waiting.next().is_none() { first } else {
-        user.desktop.stack.front_first().iter().find_map(|top| core::iter::once(*top).chain(super::family::visible_descendants(user, *top)).find(|hwnd| due(*hwnd))).absent(Absent::NotFound, first)
+        user.desktop.stack.front_first().iter().find_map(|top| core::iter::once(*top).chain(user.windows.visible_descendants(*top)).find(|hwnd| due(*hwnd))).absent(Absent::NotFound, first)
     };
     Some(Message { hwnd: hwnd.0, message: WM_PAINT, wparam: 0, lparam: 0, time: TickCount::at(now), pt: user.desktop.cursor })
 }

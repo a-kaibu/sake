@@ -12,7 +12,6 @@ use sake_vector::picture::{Drawing, Extend};
 
 use super::look;
 use crate::d2d1::D2d1;
-use crate::d2d1::bitmap::bitmap;
 use crate::d2d1::cases::D2d1Case;
 use crate::d2d1::factory::{E_INVALIDARG, refuse};
 use crate::d2d1::object::{Object, Thing, given, hand_over, release, stranger, thing};
@@ -57,7 +56,7 @@ pub(in crate::d2d1) fn fault(dll: &D2d1, api: &'static str, this: u32) -> Result
     }
     Ok(match thing(dll, api, brush.bitmap)?.1 {
         Thing::Bitmap(held) if held.image.format().order().is_none() => Some(UNSUPPORTED_FORMAT),
-        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Radial(_) | Thing::BitmapBrush(_) => None,
+        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Layer(_) => None,
     })
 }
 
@@ -68,7 +67,7 @@ pub(in crate::d2d1) fn fault(dll: &D2d1, api: &'static str, this: u32) -> Result
 /// - 後: ビットマップをブラシと描画先の変換で引く色 @test(sake::guests d2dbbrushfill::the_default_host_matches_windows)
 pub(in crate::d2d1) fn ink(dll: &D2d1, api: &'static str, brush: &BitmapBrush, (canvas, placed): (&Canvas, &Placed)) -> Result<Source, End> {
     let unmeasured = || unsupported(api, D2d1Case::UnmeasuredOptions);
-    let held = bitmap(dll, api, brush.bitmap)?;
+    let held = crate::d2d1::bitmap::source(dll, api, brush.bitmap)?;
     let Modes { across, down, sampling } = brush.modes;
     let (Some(across), Some(down), true) = (Extend::of(across), Extend::of(down), brush.modes.acceptable()) else { return Err(unmeasured()) };
     let drawing = Drawing { image: held.image.clone(), scale: held.scale, opacity: brush.look.opacity, linear: sampling == 1, opaque: false, extend: [across, down] };
