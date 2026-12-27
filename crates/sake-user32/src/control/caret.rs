@@ -252,7 +252,7 @@ fn area(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<Area, End> {
     let dc = paint::control_dc(ctx, edit, false)?;
     let size = crate::needs::text_size(ctx, dc, &before)?;
     crate::needs::discard_dc(ctx, dc);
-    Ok(look::caret_area(size, i64::from(left), size.width))
+    Ok(look::caret_area(size, look::Along { left: i64::from(left), before: size.width }))
 }
 
 /// Edit `edit` の矩形 `area` の色を反転する。

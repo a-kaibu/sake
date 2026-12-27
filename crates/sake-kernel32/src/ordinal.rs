@@ -20,11 +20,11 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::compare::cstr;
-use sake::win::kernel32::ctype::upper;
+use crate::compare::cstr;
+use sake_kernel32_core::ctype::upper;
 
 /// 番号の順に比べる関数。
-pub static APIS: [Api; 1] = [api!(Kernel32, "CompareStringOrdinal", compare_string_ordinal)];
+pub static APIS: [Api; 1] = [api!(Kernel32, "CompareStringOrdinal", portable compare_string_ordinal)];
 
 /// 終わりの 0 まで読む文字列の長さの上限 (Windows の UNICODE_STRING に収まる単位の数)。
 const MAX_TEXT: usize = 0x7FFF;

@@ -19,6 +19,7 @@ mod layout;
 pub mod name;
 pub mod msg;
 pub mod query;
+pub mod roots;
 pub mod signed;
 
 /// CRYPT_STRING_BASE64。

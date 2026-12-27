@@ -179,6 +179,17 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
         (dll, core, self.env)
     }
 
+    /// 警告可能な待ちに入る前に、呼んだスレッドに積まれた非同期の手続き (QueueUserAPC) があれば、呼んで WAIT_IO_COMPLETION で終わる答え。
+    ///
+    /// # 契約
+    /// - 拒む: 積まれた手続きが無ければ `None`
+    /// - 後: 最も古い手続きを呼び、残りも呼んでから WAIT_IO_COMPLETION @test(sake::guests msgwaitex::the_default_host_matches_windows)
+    /// - 変える: self
+    pub fn deliver_apcs(&mut self) -> Option<super::Reply> {
+        let thread = self.at.thread;
+        super::kernel32::apc::waiting_thread((&mut self.win.own.kernel32, &mut self.win.core, self.env), thread)
+    }
+
     /// 自分の DLL の状態を変えるために借りる。
     pub fn dll_mut(&mut self) -> &mut D {
         D::split(self.win, self.lent).0
@@ -226,7 +237,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     }
 
     /// 子のプロセス `process` の終了コード (動いていれば `None`)。
-    pub(crate) fn process_exit_code(&self, process: kome::ProcessId) -> Result<Option<u32>, End> {
+    pub fn process_exit_code(&self, process: kome::ProcessId) -> Result<Option<u32>, End> {
         self.win.process_exit_code(process)
     }
 
@@ -599,8 +610,8 @@ pub trait Handle<M>: Copy {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-fn refuse_recording(core: &super::Core, args: &impl Args, name: &'static str) -> Result<(), End> {
-    if args.any_drawing_dc(&core.recording_dcs) {
+pub(super) fn refuse_recording(recording: bool, name: &'static str) -> Result<(), End> {
+    if recording {
         return Err(super::api::unsupported(name, super::cases::CoreCase::MetafileDc));
     }
     Ok(())
@@ -618,7 +629,7 @@ where
     fn handle(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
         let args = A::from_words(call.args).ok_or(WRONG_COUNT)?;
         let mut ctx = super::leaf::enter(loans, process, At { thread: call.thread, eip: call.eip })?;
-        refuse_recording(ctx.core(), &args, call.name)?;
+        refuse_recording(args.any_drawing_dc(&ctx.core().recording_dcs), call.name)?;
         let reply = self(&mut ctx, args)?;
         match D::SETTLE {
             Some(settle) => settle(&mut ctx, reply),
@@ -638,7 +649,7 @@ where
 
     fn handle(self, loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
         let args = A::from_words(call.args).ok_or(WRONG_COUNT)?;
-        refuse_recording(&win.core, &args, call.name)?;
+        refuse_recording(args.any_drawing_dc(&win.core.recording_dcs), call.name)?;
         self(&mut Ctx::new(win, env, At { thread: call.thread, eip: call.eip }), Requests::new(loans), args)
     }
 }

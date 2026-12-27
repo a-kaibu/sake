@@ -1,13 +1,17 @@
 //! Direct3D 8 だけの計算と状態。
 
 pub mod block;
+pub mod clear;
 pub mod declared;
 pub mod depth;
+pub mod feed;
 pub mod draw;
 pub mod image;
 pub mod pipeline;
 pub mod present;
 pub mod shaded;
+pub mod shading;
 #[cfg(kani)]
 mod proofs;
 pub mod state;
+pub mod update;

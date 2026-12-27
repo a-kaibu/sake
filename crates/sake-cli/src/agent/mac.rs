@@ -17,7 +17,7 @@ use sake_mac::calls::Refused;
 use sake_mac::end::End;
 use sake_mac::input::Whole;
 use sake_mac::run::{self, Cpu, Options, Process, Program, Progress, Spaces};
-use sake_scene::Scene;
+use sake_scene::{Id, Scene};
 
 use super::{Press, Screen, after, millis};
 
@@ -54,10 +54,15 @@ pub(crate) fn start<H: Clock + Console + Control>(mut host: H, mut files: Files<
 
 /// 終わり方の終了コード。
 pub(crate) fn code(end: End) -> ExitCode {
+    ExitCode::from(byte(end))
+}
+
+/// shell と同じ終了コードの値。
+const fn byte(end: End) -> u8 {
     match end {
-        End::Exited(code) => ExitCode::from(code),
-        End::Signaled(signal) => ExitCode::from(signal.number().saturating_add(128)),
-        End::Refused(_) | End::ArgumentsTooLong | End::Unsupported(_) | End::Aborted(_) | End::Host(_) => ExitCode::from(crate::NOT_EXITED),
+        End::Exited(code) => code,
+        End::Signaled(signal) => signal.number().saturating_add(128),
+        End::Refused(_) | End::ArgumentsTooLong | End::Unsupported(_) | End::Aborted(_) | End::Host(_) => crate::NOT_EXITED,
     }
 }
 
@@ -66,6 +71,8 @@ const fn reason(refused: Refused) -> &'static str {
     match refused {
         Refused::NotPressable => "押せる部品でない",
         Refused::NoFocus => "文字を打つ欄が選ばれていない (click で欄を選ぶ)",
+        Refused::NotEditable => "中身を置き換えられる欄でない",
+        Refused::Chain => "相手の無いボタンの動作は応答の連なりを辿る (macOS で測っていない)",
         Refused::Caret => "アプリが文字を入れた欄は、打った文字の入る所を macOS で測っていない",
     }
 }
@@ -119,12 +126,20 @@ impl<H: Clock + Console + Control> Screen for Running<H> {
         self.process.type_text(units).map_err(|refused| reason(refused).to_owned())
     }
 
+    fn set(&mut self, id: Id, units: &[u16]) -> Result<(), String> {
+        self.process.set_value(id.0, units).map_err(|refused| reason(refused).to_owned())
+    }
+
     fn settle(mut self, until: Instant) -> Result<(Self, bool), Box<End>> {
         let settled = self.run_until(until)?;
         Ok((self, settled))
     }
 
     fn close(self) {}
+
+    fn status(ended: &End) -> u8 {
+        byte(*ended)
+    }
 
     fn ending(ended: &End) -> String {
         match *ended {

@@ -25,9 +25,9 @@ use sake::win::{Reply, state};
 
 /// 装置のビットマップを作る関数。
 pub static APIS: [Api; 5] = [
-    api!(Gdi32, "CreateBitmap", create_bitmap),
+    api!(Gdi32, "CreateBitmap", portable create_bitmap),
     api!(Gdi32, "CreateBitmapIndirect", create_bitmap_indirect),
-    api!(Gdi32, "CreateCompatibleBitmap", create_compatible_bitmap),
+    api!(Gdi32, "CreateCompatibleBitmap", portable create_compatible_bitmap),
     api!(Gdi32, "CreateDiscardableBitmap", create_discardable_bitmap),
     api!(Gdi32, "CreateDIBitmap", create_di_bitmap),
 ];
@@ -340,7 +340,7 @@ fn read_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [info, bits, usage]: 
     let layout = match packed::header_of(&head) {
         Header::Layout(layout) => layout,
         Header::TopDown(_) => return Err(unsupported(api, Gdi32Case::PackedSize)),
-        Header::Unmeasured(case) => return Err(unsupported(api, case)),
+        Header::Unmeasured(why) => return Err(unsupported(api, Gdi32Case::from(why))),
     };
     if (layout.width, layout.height) != (width, height) {
         return Err(unsupported(api, Gdi32Case::OtherInitSize));

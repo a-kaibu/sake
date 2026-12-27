@@ -23,8 +23,8 @@ use crate::win::kernel32::needs;
 
 /// モジュールのハンドルの関数。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "GetModuleHandleA", get_module_handle_a),
-    api!(Kernel32, "GetModuleHandleW", get_module_handle_w),
+    api!(Kernel32, "GetModuleHandleA", portable get_module_handle_a),
+    api!(Kernel32, "GetModuleHandleW", portable get_module_handle_w),
     api!(Kernel32, "GetModuleHandleExW", get_module_handle_ex_w),
 ];
 
@@ -251,7 +251,7 @@ fn get_module_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Resul
 /// - 後: 名前の文字列、読めなければアクセス違反の例外の答え @test(sake::guests modules::the_default_host_matches_windows) @test(sake::guests loadexw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-pub(super) fn read_wide_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: Va) -> Result<Result<String, Reply>, End> {
+pub fn read_wide_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: Va) -> Result<Result<String, Reply>, End> {
     let at = ctx.at();
     let text = match abi::read_wide(ctx.process(), ctx.env(), name, MAX_NAME.saturating_add(1)).or_fault()? {
         Ok(Some(text)) => text,
@@ -294,7 +294,7 @@ const LAST_MEASURED_FLAGS: u32 = 8;
 
 /// 見つけたモジュールの読み込んだ数の扱い。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Counting {
+pub enum Counting {
     /// 一つ増やす (旗 0)。
     Added,
     /// プロセスの終わりまで放さない (GET_MODULE_HANDLE_EX_FLAG_PIN)。

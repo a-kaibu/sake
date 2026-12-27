@@ -6,7 +6,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_files::Told;
 use std::ffi::CStr;
 
-use kome::Instant;
+use kome::{Instant, ProcessId};
 use sake_mem::guest::{host_len, len64};
 use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
@@ -18,13 +18,14 @@ use sake_linux_core::clone::{self, Cloning, Refused};
 use sake_linux_core::waiting::{self, Wanting};
 pub use sake_linux_core::clone::Sharing;
 use crate::abi::Abi;
+pub use self::runtime::Futexes;
 use crate::disk::Disk;
 use crate::end::{Case, End, Signal, Unsupported};
 use crate::errno::Errno;
 pub use crate::groups::Wanted;
 use crate::input::Input;
 use crate::mman::{FileMap, Failure, ProcessMemory, Waits};
-use crate::signals::{Handlers, Signals};
+use crate::signals::{ProcessSignals, Signals};
 use crate::thread::Thread;
 
 mod control;
@@ -34,6 +35,7 @@ mod listing;
 mod netlink;
 pub mod numbers;
 mod poll;
+mod privileged;
 mod runtime;
 mod signal;
 mod usage;
@@ -139,6 +141,8 @@ pub enum Call {
     Usage,
     /// times。
     Times,
+    /// 特権の要る呼び出し。
+    Privileged(sake_linux_core::privileged::Privileged),
     /// sysinfo。
     System,
     /// getpriority。
@@ -582,10 +586,14 @@ pub(crate) struct Service<'a, R, H, I, S> {
     pub thread: &'a mut Thread,
     /// シグナルの設定。
     /// プロセスのシグナルの動作。
-    pub handlers: &'a mut Handlers,
+    pub handlers: &'a mut ProcessSignals,
     pub signals: &'a mut Signals,
     /// 待っていた呼び出しを続けるときの、待った理由。始めての呼び出しは `None`。
     pub resumed: Option<Waits>,
+    /// 呼んだプロセスのアドレス空間。
+    pub space: ProcessId,
+    /// 全てのプロセスの futex の待ちの列。
+    pub futexes: &'a mut Futexes,
     /// 終わっていないプロセスが他にあるか。無ければ、時刻と入力はホストで直に待つ。
     pub others: bool,
 }
@@ -624,6 +632,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             self.disk.files.close(fd).map_err(crate::run::broken)?;
         }
         let Some(call) = numbers::numbered(self.abi, request.number) else { return Ok(rest) };
+        // (待ちの列から抜ける。期限を付けた待ちは、やり直さない)
+        if matches!(call, Call::Futex(_)) {
+            self.futexes.waiters.leave(self.thread.identity().process);
+            return Ok(if waits.until.is_some() { interrupted } else { rest });
+        }
         // (残りの時間は、長さで待つ呼び出しだけが書く。書けない番地でも、答えは同じ)
         if matches!(call, Call::Sleep) {
             self.remaining(second, self.abi.encode(&pair))?;
@@ -763,6 +776,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::SignalPending => self.signal_pending(first, second),
             Call::Usage => self.usage(first32, second),
             Call::Times => self.times(first),
+            Call::Privileged(wanted) => self.privileged(wanted, request),
             Call::Kill => return Ok(kill(first32, second32)),
             Call::GroupOf => return Ok(Outcome::Jobs(JobCall::Group(first32))),
             Call::OwnGroup => return Ok(Outcome::Jobs(JobCall::Group(0))),

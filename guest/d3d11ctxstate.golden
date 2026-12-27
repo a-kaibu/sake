@@ -1,0 +1,94 @@
+device=0x00000000
+device1=0x00000000
+context1=0x00000000
+device.count=0x00000007
+level.rising hr=0x00000000 chosen=0x00009100
+level.lower hr=0x00000000 chosen=0x0000b000
+level.lead hr=0x80070057 chosen=0x00000000
+level.tail hr=0x00000000 chosen=0x0000b000
+level.c000 hr=0x00000000 chosen=0x0000c000
+level.c200 hr=0x80070057 chosen=0x00000000
+level.one hr=0x00000000 chosen=0x0000a100
+one.zero.first hr=0x80070057 chosen=0x00000000 out=0x00000000
+plain=0x00000000
+ zero hr=0x00000000 chosen=0x0000b000
+ one hr=0x80070057 chosen=0x00000000
+ deferred=0x00000000
+ deferred1=0x00000000
+ deferred.swap out=0x00000000 state=0x00000001
+ deferred.null=0x00000001
+single=0x00000000
+ zero hr=0x80070057 chosen=0x00000000
+ one hr=0x00000000 chosen=0x0000b000
+ deferred=0x887a0001
+one.zero hr=0x00000000 chosen=0x0000b000 count=0x00000001 device=0x00000008
+one.one hr=0x00000000 chosen=0x0000b100 count=0x00000001 device=0x00000009
+one.both hr=0x00000000 chosen=0x0000b100 count=0x00000001 device=0x0000000a
+eleven hr=0x00000000 chosen=0x0000b100 count=0x00000001 device=0x0000000b
+eleven.zero hr=0x00000000 chosen=0x0000b000 count=0x00000001 device=0x0000000c
+low hr=0x00000000 chosen=0x00009100 count=0x00000001 device=0x0000000d
+high hr=0x00000000 chosen=0x0000c100 count=0x00000001 device=0x0000000e
+odd hr=0x80070057 chosen=0x00000000 out=0x00000000
+none hr=0x80070057 chosen=0x00000000 out=0x00000000
+sdk.six hr=0x80070057 chosen=0x00000000 out=0x00000000
+sdk.zero hr=0x80070057 chosen=0x00000000 out=0x00000000
+flag.one hr=0x00000000 chosen=0x0000b100 count=0x00000001 device=0x0000000f
+flag.two hr=0x80070057 chosen=0x00000000 out=0x00000000
+flag.high hr=0x80070057 chosen=0x00000000 out=0x00000000
+iid.nothing hr=0x80070057 chosen=0x00000000 out=0x00000000
+iid.context hr=0x80070057 chosen=0x00000000 out=0x00000000
+iid.unknown hr=0x80070057 chosen=0x00000000 out=0x00000000
+no.out hr=0x00000001 chosen=0x0000b100 device=0x0000000f
+no.out.bad hr=0x80070057 chosen=0x00000000 device=0x0000000f
+make hr=0x00000000 chosen=0x0000b000 count=0x00000001 device=0x00000010
+make.again hr=0x00000000 chosen=0x0000b000 count=0x00000001 device=0x00000011
+make.distinct=0x00000001
+ask.state hr=0x00000000 same=0x00000001 count=0x00000001
+ask.child hr=0x00000000 same=0x00000001 count=0x00000001
+ask.context hr=0x80004002 out=0x00000000
+state.device=0x00000001
+before topology=0x00000004 shader=0x00000001 viewports=0x00000001 shader.count=0x00000001 device=0x00000011
+swap.first null=0x00000000 known=0x00000000 count=0x00000001 state=0x00000001 device=0x00000012
+in.first topology=0x00000000 shader=0x00000000 viewports=0x00000000 shader.count=0x00000001 device=0x00000012
+swap.back null=0x00000000 known=0x00000001 count=0x00000002 state=0x00000001 device=0x00000012
+in.start topology=0x00000004 shader=0x00000001 viewports=0x00000001 shader.count=0x00000001 device=0x00000012
+swap.blind state=0x00000002 device=0x00000012
+in.first.again topology=0x00000002 shader=0x00000001 viewports=0x00000001 shader.count=0x00000001 device=0x00000012
+swap.same null=0x00000000 known=0x00000001 count=0x00000003 state=0x00000003 device=0x00000012
+after.same topology=0x00000002 shader=0x00000001 viewports=0x00000001 shader.count=0x00000001 device=0x00000012
+cleared topology=0x00000000 shader=0x00000000 viewports=0x00000000 shader.count=0x00000001 device=0x00000012
+swap.start null=0x00000000 known=0x00000001 count=0x00000004 state=0x00000001 device=0x00000012
+kept topology=0x00000004 shader=0x00000001 viewports=0x00000001 shader.count=0x00000001 device=0x00000012
+swap.first.cleared null=0x00000000 known=0x00000001 count=0x00000002 state=0x00000004 device=0x00000012
+first.cleared topology=0x00000000 shader=0x00000000 viewports=0x00000000 shader.count=0x00000001 device=0x00000012
+release.current=0x00000003
+released topology=0x00000003 shader=0x00000000 viewports=0x00000000 shader.count=0x00000001 device=0x00000012
+swap.from.released null=0x00000000 known=0x00000001 count=0x00000004 state=0x00000002 device=0x00000012
+revived count=0x00000004
+swap.to.released null=0x00000000 known=0x00000001 count=0x00000003 state=0x00000004 device=0x00000012
+revived.in topology=0x00000003 shader=0x00000000 viewports=0x00000000 shader.count=0x00000001 device=0x00000012
+swap.home null=0x00000000 known=0x00000001 count=0x00000005 state=0x00000003 device=0x00000012
+release.revived=0x00000004
+lost hr=0x00000000 chosen=0x0000b000 count=0x00000001 device=0x00000013
+swap.lost null=0x00000000 known=0x00000001 count=0x00000004 state=0x00000001 device=0x00000013
+lost.release=0x00000000
+lost.device=0x00000012
+swap.from.lost null=0x00000000 known=0x00000001 count=0x00000001 state=0x00000004 device=0x00000013
+home.from.lost topology=0x00000004 shader=0x00000001 viewports=0x00000001 shader.count=0x00000001 device=0x00000013
+lost.back count=0x00000001
+swap.lost.again null=0x00000000 known=0x00000001 count=0x00000005 state=0x00000001 device=0x00000013
+lost.again topology=0x00000001 shader=0x00000000 viewports=0x00000000 shader.count=0x00000001 device=0x00000013
+swap.home.again null=0x00000000 known=0x00000001 count=0x00000002 state=0x00000005 device=0x00000013
+lost.last=0x00000001
+lost.device.last=0x00000013
+swap.null null=0x00000001 known=0x00000000 device=0x00000013
+after.null topology=0x00000004 shader=0x00000001 viewports=0x00000001 shader.count=0x00000001 device=0x00000013
+small hr=0x00000000 chosen=0x00009100 count=0x00000001 device=0x00000014
+no.chosen.no.out=0x00000001
+swap.small null=0x00000000 known=0x00000001 count=0x00000006 state=0x00000001 device=0x00000014
+small.level=0x00009100
+small.wide=0x00000000
+small.painted topology=0x00000005 shader=0x00000001 viewports=0x00000001 shader.count=0x00000001 device=0x00000014
+swap.from.small null=0x00000000 known=0x00000001 count=0x00000002 state=0x00000006 device=0x00000014
+after.small topology=0x00000004 shader=0x00000001 viewports=0x00000001 shader.count=0x00000001 device=0x00000014
+after.level=0x0000b100

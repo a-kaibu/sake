@@ -8,10 +8,10 @@
 //! 書体は DirectWrite の物なので、面の方法で字のファイルの道筋と面の番号を尋ね、機械のフォントから像を読む。
 //! 尋ね終えるまでの残りは続き ([`Step`]) に持つので、どこで保存しても続きから動く。
 
+use sake_d2d1_core::places::{Bearing, Cell, Opacity, Pen, Table, in_bytes, pair_words, right_to_left};
 use sake_d2d1_core::cleartype::{Mode, Order, Rendering, Shading, Weights, sampled_level};
 use sake_num::{Absent, OrAbsent as _};
 use sake_dwrite_core::gdi::{self, Hinting, Letter};
-use sake_gdi32::text::Ppem;
 use sake_d2d1_core::text::{Advanced, Grid, bitmapped, designed, file_name, origins, pens, placed, runs, same_name};
 use sake_font::cleartype::{Dropout, aliased, coverage, gray};
 use sake_font::sysface::{Face, FontFile};
@@ -62,6 +62,8 @@ const GET_LOADER: u32 = 4;
 const GET_FILE_PATH: u32 = 5;
 /// 道筋を受ける場所の文字の数。
 const PATH_ROOM: u32 = 260;
+/// その置き場のバイト数。
+const PATH_BYTES: u32 = PATH_ROOM * 2;
 /// D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE (0 は既定)。
 const CLEARTYPE: u32 = 1;
 /// D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE。
@@ -227,7 +229,7 @@ fn asked(ctx: &mut Ctx<'_, '_, D2d1>, object: u32, slot: u32, args: Vec<Arg>, st
 fn shorts(ctx: &mut Ctx<'_, '_, D2d1>, base: u32, count: u32) -> Result<Result<Vec<u16>, Reply>, End> {
     let mut read = Vec::new();
     for at in 0..count {
-        match ctx.read_or_raise::<u16>(Va::new(base.wrapping_add(at.wrapping_mul(2))))? {
+        match ctx.read_or_raise::<u16>(Va::new(Table { base, stride: 2 }.at(at)))? {
             Ok(value) => read.push(value),
             Err(raised) => return Ok(Err(raised)),
         }
@@ -248,7 +250,7 @@ fn shorts(ctx: &mut Ctx<'_, '_, D2d1>, base: u32, count: u32) -> Result<Result<V
 fn words(ctx: &mut Ctx<'_, '_, D2d1>, base: u32, count: u32) -> Result<Result<Vec<u32>, Reply>, End> {
     let mut read = Vec::new();
     for at in 0..count {
-        match ctx.read_or_raise::<u32>(Va::new(base.wrapping_add(at.wrapping_mul(4))))? {
+        match ctx.read_or_raise::<u32>(Va::new(Table { base, stride: 4 }.at(at)))? {
             Ok(value) => read.push(value),
             Err(raised) => return Ok(Err(raised)),
         }
@@ -315,13 +317,13 @@ pub(super) fn glyph_run(ctx: &mut Ctx<'_, '_, D2d1>, this: u32, [x, y]: [Real; 2
         Some(Ok(words)) => Some(words.into_iter().map(Real::from_bits).collect()),
         None => None,
     };
-    let moved = match (offsets != 0).then(|| words(ctx, offsets, count.wrapping_mul(2))).transpose()? {
+    let moved = match (offsets != 0).then(|| words(ctx, offsets, pair_words(count))).transpose()? {
         Some(Err(raised)) => return Ok(raised),
         Some(Ok(words)) => Some(words.as_chunks::<2>().0.iter().map(|offset| reals(*offset)).collect()),
         None => None,
     };
     let params = target(ctx.dll(), API, this)?.params;
-    let run = Run { target: this, brush, face, origin: [x, y], em: Real::from_bits(em), glyphs, advances: spaced, offsets: moved, right_to_left: level % 2 == 1, measuring, params, read: Vec::new() };
+    let run = Run { target: this, brush, face, origin: [x, y], em: Real::from_bits(em), glyphs, advances: spaced, offsets: moved, right_to_left: right_to_left(level), measuring, params, read: Vec::new() };
     tuned(ctx, run)
 }
 
@@ -398,7 +400,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D2d1>, step: Step, result: u32, con
         Step::Queried { run, file, key: [key, size], loader } => {
             done(result).map_err(|()| unmeasured())?;
             let local = word(contents, 1)?;
-            let room = Arg::Block(vec![0; host_len(PATH_ROOM.saturating_mul(2))]);
+            let room = Arg::Block(vec![0; host_len(PATH_BYTES)]);
             asked(ctx, local, GET_FILE_PATH, vec![Arg::Value(key), Arg::Value(size), room, Arg::Value(PATH_ROOM)], Step::Pathed { run, held: vec![file, loader, local] })
         }
         Step::Pathed { run, held } => {
@@ -494,7 +496,11 @@ fn compatible(file: &FontFile, face: &Face, index: usize, (glyph, em, scale): (G
     let grid = gdi::Grid::new(f32::from_bits(em.bits()), f32::from_bits(scale.bits()), 1.0)?;
     let fixed_average = u16::try_from(face.average_width).ok().filter(|_| face.fixed_pitch);
     let ppem = u32::from(grid.ppem());
-    let hinting = if file.table(index, *b"hdmx").is_some() { Hinting::Instructed { classic: file.instructed_advance(face, glyph.number, Ppem { wide: ppem, tall: ppem }), natural: None } } else { Hinting::Scaled };
+    // hdmx の書体の自然な測り方は、Direct2D では測っていないので断る。
+    let hinting = match gdi::Hinting::of(file, face, index, gdi::Cell { glyph: glyph.number, ppem: grid.ppem() }) {
+        Hinting::Instructed { classic, .. } if file.table(index, *b"hdmx").is_some() => Hinting::Instructed { classic, natural: None },
+        hinting @ (Hinting::Scaled | Hinting::Instructed { .. }) => hinting,
+    };
     let letter = Letter { units: glyph.units, upm: face.upm, fixed_average, hinting, strike: face.has_strike(ppem) };
     gdi::advance(letter, grid, natural).map(|pixels| Real::of(grid.dips(pixels)))
 }
@@ -516,7 +522,7 @@ fn dots(set: &Set<'_>, run: &Run) -> Result<Vec<[i32; 4]>, End> {
     let mut rects = Vec::new();
     for (&glyph, [x, y]) in run.glyphs.iter().zip(pens(grid, run.origin, run.right_to_left, advanced)) {
         let image = strikes.dots(ppem, glyph).map_err(|_| unmeasured())?;
-        let corner = [x.saturating_add(i32::from(image.left)), y.saturating_sub(i32::from(image.top))];
+        let corner = Pen([x, y]).corner(Bearing { left: i32::from(image.left), top: i32::from(image.top) });
         rects.extend(runs([image.width, image.height], corner, |x, y| image.lit(sake_font::strike::Dot { x, y })));
     }
     Ok(rects)
@@ -537,8 +543,7 @@ fn hard(set: &Set<'_>, run: &Run) -> Result<Vec<[i32; 4]>, End> {
         let contours = file.contours(face, glyph).ok_or(unmeasured())?;
         for (column, row) in aliased(&contours, face.upm, ppem).ok_or(unmeasured())? {
             let (column, row) = (i32::try_from(column).map_err(|_| unmeasured())?, i32::try_from(row).map_err(|_| unmeasured())?);
-            let (left, top) = (x.saturating_add(column), y.saturating_add(row));
-            rects.push([left, top, left.saturating_add(1), top.saturating_add(1)]);
+            rects.push(Pen([x, y]).dot(Cell { column, row }));
         }
     }
     Ok(rects)
@@ -593,7 +598,7 @@ fn outlined(set: &Set<'_>, run: &Run, canvas: &Canvas, (weights, order, smoothin
     let (mut letters, gray_scaled) = match smoothing {
         Smoothing::ClearType => (Letters::new(weights.ink()), false),
         // 灰色の滑らかさは、色を 8 ビットに丸めずに混ぜる。
-        Smoothing::Gray(color) => (Letters::unrounded(color.map(|value| value * Real::of(255.0))), true),
+        Smoothing::Gray(color) => (Letters::unrounded(in_bytes(color)), true),
     };
     for (at, levels) in lit(set, run, gray_scaled)? {
         letters.add(canvas.area, at, weights.weigh(levels, order));
@@ -674,7 +679,7 @@ fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: usize) -> R
             GRAYSCALE if run.params == 0 => Smoothing::Gray([red, green, blue]),
             _ => return Err(unmeasured()),
         };
-        let opacity = alpha * solid.look.opacity;
+        let opacity = Opacity { alpha, brush: solid.look.opacity }.both();
         let weights = match smoothing {
             Smoothing::ClearType => Weights::of([red, green, blue], opacity, tuning),
             Smoothing::Gray(color) => Weights::gray(color, opacity),

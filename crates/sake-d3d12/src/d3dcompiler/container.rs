@@ -12,7 +12,7 @@ use crate::d3dcompiler::cases::D3dcompilerCase;
 use sake::win::ctx::Ctx;
 use sake_shader::dxbc::intact;
 
-use sake_d3d12_core::compiler::{HEAD, Placed, chunk_end, head, head_fits};
+use sake_d3d12_core::compiler::{HEAD, Placed, Span, Total, chunk_end, head, head_fits};
 
 use super::D3dcompiler;
 use super::api::{E_FAIL, INVALID_CALL};
@@ -45,14 +45,14 @@ pub(super) fn open(ctx: &mut Ctx<'_, '_, D3dcompiler>, data: Va, size: u32) -> R
             Ok(at) => at,
             Err(reply) => return Ok(Err(reply)),
         };
-        if !head_fits(at, size) {
+        if !head_fits(at, Total(size)) {
             return Ok(Err(BROKEN));
         }
         let [tag, length] = match ctx.read_or_raise::<[u32; 2]>(Va::new(Placed { data: data.get() }.at(at)))? {
             Ok(words) => words,
             Err(reply) => return Ok(Err(reply)),
         };
-        let end = if at == next { chunk_end(at, length, size) } else { None };
+        let end = if at == next { chunk_end(Span { at, size: length }, Total(size)) } else { None };
         let Some(end) = end else { return Ok(Err(BROKEN)) };
         chunks.push(Chunk { tag: tag.to_le_bytes(), body: at.wrapping_add(8), size: length });
         next = end;

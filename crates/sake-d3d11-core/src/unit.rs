@@ -150,6 +150,10 @@ pub const fn typeless(format: u32) -> bool {
     matches!(format, 1 | 5 | 9 | 15 | 19 | 23 | 27 | 33 | 39 | 44 | 48 | 53 | 60 | 70 | 73 | 76 | 79 | 82 | 90 | 92 | 94 | 97)
 }
 
+/// D3D11_FORMAT_SUPPORT の旗の組。
+#[derive(Clone, Copy, Debug)]
+pub struct Uses(pub u32);
+
 /// 形 `format` が使い道 `bits` (D3D11_FORMAT_SUPPORT) のどれかを持つか。型の無い形は、仲間のどれかが持てば持つ。
 ///
 /// # 契約
@@ -157,7 +161,8 @@ pub const fn typeless(format: u32) -> bool {
 ///
 /// 篩型で絞らない: 番号と旗はどの値でも (表を引くだけ)
 #[must_use]
-pub fn serves(format: u32, bits: u32) -> bool {
+pub fn serves(format: u32, uses: Uses) -> bool {
+    let bits = uses.0;
     if typeless(format) {
         (0..0x86).any(|member| family(member) == format && support(member) & bits != 0)
     } else {

@@ -19,8 +19,8 @@ use crate::win::kernel32::path::{Ending, PathError};
 
 /// 名前を調べる関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetFileAttributesA", get_file_attributes_a),
-    api!(Kernel32, "GetFileAttributesW", get_file_attributes_w),
+    api!(Kernel32, "GetFileAttributesA", portable get_file_attributes_a),
+    api!(Kernel32, "GetFileAttributesW", portable get_file_attributes_w),
 ];
 
 /// # 契約
@@ -199,7 +199,7 @@ pub(super) fn marks_of_name(ctx: &mut Ctx<'_, '_, Kernel32>, path: &FoldedPath) 
 }
 
 /// 名前 `path` を `opening` で開けない訳 ([`crate::svc::files::Files::obstacle`])。
-pub(super) fn obstacle_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, path: &FoldedPath, opening: Opening) -> Option<Obstacle> {
+pub fn obstacle_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, path: &FoldedPath, opening: Opening) -> Option<Obstacle> {
     let (_, core, env) = ctx.parts();
     core.files.obstacle(path, opening, &mut *env.host)
 }

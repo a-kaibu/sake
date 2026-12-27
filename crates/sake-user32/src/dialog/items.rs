@@ -17,10 +17,10 @@ use super::{SYSTEM_BASE_UNITS, child_by_id, modal, to_pixels};
 
 /// ダイアログの項目と単位の関数。
 pub static APIS: [Api; 10] = [
-    row!(User32, "GetDlgItem", get_dlg_item),
+    row!(User32, "GetDlgItem", portable get_dlg_item),
     row!(User32, "GetNextDlgTabItem", get_next_dlg_tab_item),
-    row!(User32, "SetDlgItemTextA", set_dlg_item_text_a),
-    row!(User32, "GetDlgItemTextA", get_dlg_item_text_a),
+    row!(User32, "SetDlgItemTextA", portable set_dlg_item_text_a),
+    row!(User32, "GetDlgItemTextA", portable get_dlg_item_text_a),
     row!(User32, "SendDlgItemMessageA", send_dlg_item_message_a),
     row!(User32, "SetDlgItemTextW", set_dlg_item_text_w),
     row!(User32, "GetDlgItemTextW", get_dlg_item_text_w),
@@ -45,8 +45,7 @@ fn get_dlg_item(ctx: &mut Ctx<'_, '_, User>, (hwnd, id): (Hwnd, Number)) -> Resu
 }
 
 /// ダイアログ `dialog` の並び: 並びの順の子。中を並べる親は、その子を代わりに並べる。
-fn listed(user: &User, dialog: Hwnd) -> Result<(Vec<Hwnd>, Vec<bool>), End> {
-    const API: &str = "GetNextDlgTabItem";
+pub(super) fn listed(user: &User, dialog: Hwnd, api: &'static str) -> Result<(Vec<Hwnd>, Vec<bool>), End> {
     let children = |hwnd: Hwnd| user.window(hwnd.0).map(|window| window.children.iter().rev().copied().collect::<Vec<_>>()).absent_default(Absent::NotFound);
     let (mut found, mut stops) = (Vec::new(), Vec::new());
     let mut rest = children(dialog);
@@ -58,7 +57,7 @@ fn listed(user: &User, dialog: Hwnd) -> Result<(Vec<Hwnd>, Vec<bool>), End> {
                 found.push(child);
                 stops.push(stop);
             }
-            tabbing::Node::DisabledParent => return Err(unsupported(API, User32Case::DialogDisabledParent)),
+            tabbing::Node::DisabledParent => return Err(unsupported(api, User32Case::DialogDisabledParent)),
         }
     }
     Ok((found, stops))
@@ -99,7 +98,7 @@ fn get_next_dlg_tab_item(ctx: &mut Ctx<'_, '_, User>, (dialog, control, previous
     if control.0 != 0 && control != dialog && !under(user, control, dialog) {
         return Ok(Reply::Return(0));
     }
-    let (found, stops) = listed(user, dialog)?;
+    let (found, stops) = listed(user, dialog, API)?;
     let start = if control.0 == 0 || control == dialog {
         Start::Dialog
     } else {

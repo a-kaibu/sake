@@ -13,6 +13,8 @@ use super::control::CONTROL_PROC;
 
 /// タブの手続きの名前 (sakeuser32.dll の表の行、crates/sake-user32/src/host.rs)。
 pub(super) const TAB_PROC: &str = "TabProc";
+/// 一覧の手続きの名前。
+pub(super) const LIST_PROC: &str = "ListViewProc";
 /// IDC_ARROW・IDC_IBEAM。
 pub(super) const IDC_ARROW: u32 = 32512;
 pub(super) const IDC_IBEAM: u32 = 32513;

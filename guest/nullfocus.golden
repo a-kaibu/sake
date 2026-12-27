@@ -1,0 +1,45 @@
+nullfocus: start
+peeked_all=0x00000001
+null.parent.call
+  proc=parent msg=0x00000008 error=0x00000000 window=0 lparam=0x00000000
+  ret=parent msg=0x00000008 result=0x00000000
+  proc=parent msg=0x00000281 error=0x00000000 wparam=0x00000000 lparam=0xc000000f
+  ret=parent msg=0x00000281 result=0x00000000
+null.parent result=0x00000001 error=0x00000000
+before=parent focus=0 active=parent
+null.again.call
+null.again result=0x00000000 error=0x000004d2
+before=0 focus=0 active=parent
+back.parent.call
+  proc=parent msg=0x00000281 error=0x00000000 wparam=0x00000001 lparam=0xc000000f
+  ret=parent msg=0x00000281 result=0x00000000
+  proc=parent msg=0x00000007 window=0 lparam=0x00000000
+  ret=parent msg=0x00000007 result=0x00000000
+back.parent result=0x00000000 error=0x00000000
+before=0 focus=parent active=parent
+to.child.call
+  proc=parent msg=0x00000008 error=0x00000000 window=child lparam=0x00000000
+  ret=parent msg=0x00000008 result=0x00000000
+  proc=parent msg=0x00000281 error=0x00000000 wparam=0x00000000 lparam=0xc000000f
+  ret=parent msg=0x00000281 result=0x00000000
+  proc=child msg=0x00000281 error=0x00000000 wparam=0x00000001 lparam=0xc000000f
+  ret=child msg=0x00000281 result=0x00000000
+  proc=child msg=0x00000007 window=parent lparam=0x00000000
+  ret=child msg=0x00000007 result=0x00000000
+to.child result=0x00000001 error=0x00000000
+before=parent focus=child active=parent
+null.child.call
+  proc=child msg=0x00000008 error=0x00000000 window=0 lparam=0x00000000
+  ret=child msg=0x00000008 result=0x00000000
+  proc=child msg=0x00000281 error=0x00000000 wparam=0x00000000 lparam=0xc000000f
+  ret=child msg=0x00000281 result=0x00000000
+null.child result=0x00000001 error=0x00000000
+before=child focus=0 active=parent
+back.child.call
+  proc=child msg=0x00000281 error=0x00000000 wparam=0x00000001 lparam=0xc000000f
+  ret=child msg=0x00000281 result=0x00000000
+  proc=child msg=0x00000007 window=0 lparam=0x00000000
+  ret=child msg=0x00000007 result=0x00000000
+back.child result=0x00000000 error=0x00000000
+before=0 focus=child active=parent
+nullfocus: end

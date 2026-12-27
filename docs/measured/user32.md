@@ -453,6 +453,16 @@ Delphi の VCL は GetClassInfoA で得たクラスの手続きだけを替え�
 - 見えない親の中の子の SetWindowPos: WM_WINDOWPOSCHANGING の後、長方形が変わらなければ終わり。変われば WM_NCCALCSIZE (1) と WM_WINDOWPOSCHANGED。座標は親のクライアントの左上から。
 - CI の実機 (英語、Windows Server 2025) は既定のフォント (SYSTEM_FONT) の高さが 18 でなく 16 (stock.diff) なので、WM_SETFONT の前のコンボボックスの高さは 26 でなく 24。WM_SETFONT の後は同じ (guest/windows-2025/qlieconf.diff)。
 
+## SysListView32 の状態と知らせ (guest/listview.golden、CI の Windows、2026-12-26)
+
+- 測ったのは隠れた親の中のレポート表示の一覧。作ると親に WM_NOTIFYFORMAT と WM_QUERYUISTATE を送り、様式は変えない。
+- 状態の変更は LVN_ITEMCHANGING (変える欄だけの新旧)、変更、値が違うときの LVN_ITEMCHANGED の順。フォーカスを移すときは、移す先の CHANGING の後に今の項目を外す。親がそれを拒むと、フォーカスは残り、移す先の他の欄だけが変わる。
+- LVS_SINGLESEL の一覧で選ぶと、先に他の選んだ項目かフォーカスのある項目の選びを外す。選んだ状態で足すと、その前にも選んだ項目を外すので、同じ項目に CHANGING が二度来ることがある。
+- 番号 -1 の選びとフォーカスの解除は全ての項目に CHANGING を送る。選びの解除は選んだ項目だけ。LVS_SINGLESEL の全ての選びは何もせず FALSE。
+- LVM_DELETEITEM は選びを外し、フォーカスは次の (終わりなら前の) 項目へ移してから LVN_DELETEITEM。他の項目が無ければ移さない。LVM_DELETEALLITEMS と破棄は LVN_DELETEALLITEMS の後、親が 0 なら終わりの項目から LVN_DELETEITEM。
+- 文字を渡していない副項目 (列の無い番号も) と LPSTR_TEXTCALLBACK は、読むたびに LVN_GETDISPINFOA で問う。
+- LVM_GETCOLUMNWIDTH の範囲の外の番号は終わりの列の幅。LVM_INSERTCOLUMNA の範囲の外は終わりに足す。
+
 ## システムの範囲のメッセージの PostMessageA (guest/postsys.golden、CI の Windows Server 2025、2026-12-22、体験版 4666 の 2 回目の起動)
 
 - 番号 0x20000 以上は、宛先を確かめる前に ERROR_INVALID_PARAMETER で FALSE。0x400 から 0x1FFFF はそのまま積み、最後のエラーを変えない。
@@ -1458,3 +1468,9 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 
 - WM_UAHDRAWMENUITEM の状態の語は、MF_GRAYED だけなら MF_GRAYED と MF_DISABLED の両方と同じ (ODS_GRAYED と ODS_DISABLED)、MF_DISABLED だけなら ODS_DISABLED だけ。
 - 項目の長方形の画素は、三つの状態がどれも同じで、状態の無い項目と違う (CI の Windows で GetWindowDC から読んだ)。
+
+## SetFocus(NULL) (guest/nullfocus)
+
+- フォーカスがあれば最後のエラーを 0 にして、そのウィンドウへ WM_KILLFOCUS (wParam 0) と WM_IME_SETCONTEXT (0) を送り、前のフォーカスを返す。活性のウィンドウは変わらない。
+- フォーカスが無ければ 0 を返すだけで、最後のエラーは変えない。
+- フォーカスの無いところから SetFocus で当てるときは、最後のエラーを 0 にしてから WM_IME_SETCONTEXT と WM_SETFOCUS を送る。

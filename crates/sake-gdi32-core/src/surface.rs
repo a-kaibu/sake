@@ -607,4 +607,4 @@ impl Band {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

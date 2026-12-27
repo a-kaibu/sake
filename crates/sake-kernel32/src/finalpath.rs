@@ -19,13 +19,13 @@ use sake::win::state;
 use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::folders::{Chars, Out, write_name};
 use crate::longname::stored_name;
-use sake::win::kernel32::lookup::ansi;
+use crate::lookup::ansi;
 use sake::win::kernel32::path::{current_units, terminated};
 
 /// 開いたものの名前の関数。
 pub static APIS: [Api; 2] = [
     api!(Kernel32, "GetFinalPathNameByHandleA", get_final_path_name_by_handle_a),
-    api!(Kernel32, "GetFinalPathNameByHandleW", get_final_path_name_by_handle_w),
+    api!(Kernel32, "GetFinalPathNameByHandleW", portable get_final_path_name_by_handle_w),
 ];
 
 /// GetFinalPathNameByHandle が答えに使う旗 (他の旗は見ない、guest/finalpath.golden の flags)。

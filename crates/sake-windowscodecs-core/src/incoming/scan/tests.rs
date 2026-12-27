@@ -1,4 +1,5 @@
 use super::*;
+use sake_image::Shrink;
 
 const BIG: &[u8] = include_bytes!("../../../../sake-image/src/file/jpeg/consume/data/big.jpg");
 
@@ -91,4 +92,13 @@ proptest::proptest! {
         proptest::prop_assert_eq!(band.height(), height);
         proptest::prop_assert_eq!(Band { top: y, bottom: end }.height(), end.saturating_sub(y));
     }
+}
+
+#[test]
+fn another_scale_reads_from_the_start() {
+    let (mut stream, _) = made();
+    stream.scaled(Shrink::Whole);
+    assert_eq!(stream.begin(Band { top: 0, bottom: 16 }), Pulled::Ready);
+    stream.scaled(Shrink::Half);
+    assert_eq!(stream.begin(Band { top: 16, bottom: 24 }), Pulled::Ask(Ask::Go { at: 0 }));
 }

@@ -37,12 +37,12 @@ use crate::win::kernel32::Kernel32;
 
 /// コードページの関数。
 pub static APIS: [Api; 6] = [
-    api!(Kernel32, "GetACP", get_acp),
+    api!(Kernel32, "GetACP", portable get_acp),
     api!(Kernel32, "IsDBCSLeadByte", is_dbcs_lead_byte),
-    api!(Kernel32, "MultiByteToWideChar", multi_byte_to_wide_char),
-    api!(Kernel32, "WideCharToMultiByte", wide_char_to_multi_byte),
+    api!(Kernel32, "MultiByteToWideChar", portable multi_byte_to_wide_char),
+    api!(Kernel32, "WideCharToMultiByte", portable wide_char_to_multi_byte),
     api!(Kernel32, "IsDBCSLeadByteEx", is_dbcs_lead_byte_ex),
-    api!(Kernel32, "GetCPInfo", get_cp_info),
+    api!(Kernel32, "GetCPInfo", portable get_cp_info),
 ];
 
 /// 変換するコードページ。
@@ -216,7 +216,7 @@ pub enum Length {
 /// - 後: -1 は終わりの 0 まで、正の数はその数 @test(sake::guests cp932::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-pub(in crate::win::kernel32) fn length(api: &'static str, value: u32) -> Result<Length, End> {
+pub fn length(api: &'static str, value: u32) -> Result<Length, End> {
     match value.cast_signed() {
         -1 => Ok(Length::Terminated),
         count if count > 0 => Ok(Length::Counted(value)),
@@ -359,7 +359,7 @@ pub struct Filled {
     /// 書いた (大きさを問うなら数えた) バイト。
     pub bytes: Vec<u8>,
     /// 入れ物が足りずに止まった。
-    pub(crate) short: bool,
+    pub short: bool,
     /// 既定の文字を使った。
     pub(crate) used: bool,
 }

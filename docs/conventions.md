@@ -16,11 +16,20 @@
 処理の関数は一つで、32 ビットと x64 の両方の呼び出しを受ける形に、DLL ごとに移している。手本は `sake-advapi32` の bcryptprimitives (`ProcessPrng`)。
 
 - 表の行は `api!(Dll, "名前", portable 処理)` と書く。引数の型は全て `sake::win::portable::Portable` で、一つの引数が一つの 64 ビットの値になる。
-  `Va` のような 32 ビットの型は実装していないので、この形の行には書けない。x64 のプログラムはこの行を値の幅を変えずに呼ぶので、
-  `crates/sake/src/win/win64/apis.tsv` の行は消す。
+  x64 のプログラムはこの行を値の幅を変えずに呼ぶので、`crates/sake/src/win/win64/apis.tsv` の行は `retired.tsv` へ動かす
+  (前のビルドの保存が、その形の呼び出しの途中を持つ)。
+- `apis.tsv` は減る一方にする。行の数は `apis.rs` の `the_table_only_shrinks` が固定している。新しい関数は表に足さず、この形の行で書く。
+- 型には、スロットの読み方を一つ決める。下の 32 ビットだけを読む値 (ハンドル・番号・旗) は `sake::portable_low!(型)`、番地を持つ値
+  (文字列・構造体の番地) は `sake::portable_address!(型)`、ポインタの幅の値は `Portable` を手で実装する。読み方が型の表の引数の種類と
+  合うことは、`crates/sake-windows/tests/shelf.rs` の `portable_arguments_are_read_as_their_signatures_say` が見る。同じ型を番地と
+  番地でない値の両方に使わない。
+- x64 の DLL だけが export する関数 (`GetWindowLongPtrW` など) は `wide 処理` と書く (user32 は `row!(User32, "名前", wide 処理)`)。
+  32 ビットのプログラムの import と GetProcAddress には出ない。32 ビットの関数と同じ処理は、幅を引数で受ける一つの関数にする
+  (`sake-user32` の `longs`)。
+- `Va` で受ける引数は、4 GiB から先の番地で呼び出しを名前を付けて止める (切り詰めない)。そういう番地にも答える関数は `Ptr` で受ける。
 - 番地は `sake::guest::Ptr`、SIZE_T は `sake::win::portable::SizeT` で受ける。`Ptr` を 32 ビットの番地にする口は `Ptr::near` だけで、
   4 GiB から先の番地は `None` になる。そのときの答えを処理の関数に書く (切り詰めた番地は作れない)。
-- 合う型が無ければ、その型に `Portable` を実装する。一つのスロットから値が決まる型だけに実装する。小数と 64 ビットの整数は
+- LONG_PTR は `LongPtr` で受ける。HWND・番号・LONG は下の 32 ビットだけを読む。合う型が無ければ、その型に `Portable` を実装する。一つのスロットから値が決まる型だけに実装する。小数と 64 ビットの整数は
   32 ビットで二語になるので、呼び出し規約が引数ごとの形を知るようにしてから足す。
 - 処理の関数の答えは、x64 へは EDX:EAX が RAX になる。番地やハンドルのようにポインタの幅の値を返す関数は、`Reply::Return` でなく
   64 ビットの答えを返す。
@@ -28,7 +37,7 @@
   実機の記録と比べる。
 
 まだ移せないもの: 中にポインタを持つ構造体を読み書きする関数、手続きの番地を受ける関数、COM の方法、小数か 64 ビットの整数を受ける関数。
-これらは `apis.tsv` の幅を変える道で呼ぶ。
+既に `apis.tsv` にある関数は、幅を変える道で呼ぶ。
 
 ## 整数の幅
 

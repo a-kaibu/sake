@@ -26,16 +26,16 @@ use sake::win::error::WinError;
 use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::codepage::{cp932_bytes, drawn_japanese, western_fit, wide};
 use sake::win::kernel32::folders::Chars;
-use sake::win::kernel32::lookup::{read_name_bytes, read_units};
+use crate::lookup::{read_name_bytes, read_units};
 use sake::win::kernel32::names::NamePage;
 use sake::win::kernel32::path::terminated;
 
 /// 日付と時刻の文字列の関数。
 pub static APIS: [Api; 4] = [
     api!(Kernel32, "GetDateFormatA", get_date_format_a),
-    api!(Kernel32, "GetDateFormatW", get_date_format_w),
+    api!(Kernel32, "GetDateFormatW", portable get_date_format_w),
     api!(Kernel32, "GetTimeFormatA", get_time_format_a),
-    api!(Kernel32, "GetTimeFormatW", get_time_format_w),
+    api!(Kernel32, "GetTimeFormatW", portable get_time_format_w),
 ];
 
 /// 書式と答えの長さの上限と、A 版が最後のエラーを変え始める長さ (終わりの 0 を含まない単位の数)。

@@ -1,7 +1,6 @@
 //! ベジエ曲線: 前進差分 (HFD) による平らな線への分割と PolyBezier。
 use sake::guest::Va;
 use sake::win::args::{DataLength, Hdc};
-use sake::win::division::floor_div;
 
 use sake_raster::gdi::figure::{Figure, Spot};
 
@@ -10,83 +9,6 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Gdi;
 use sake_gdi32_core::dash::Phase;
-
-/// 28.4 固定小数点の化粧線の画素。線が画素の菱形を横切るとき灯し、終点の菱形では灯さない。
-/// 並びは `a` から `b` への向き。
-pub(super) fn giq_line_spots(a: (i64, i64), b: (i64, i64)) -> Result<Vec<(i64, i64)>, End> {
-    let mut spots = giq_crossed(a, b)?;
-    let (dx, dy) = (i128::from(b.0).saturating_sub(i128::from(a.0)), i128::from(b.1).saturating_sub(i128::from(a.1)));
-    spots.sort_by_key(|&(x, y)| i128::from(x).saturating_mul(dx).saturating_add(i128::from(y).saturating_mul(dy)));
-    Ok(spots)
-}
-
-/// 28.4 の線が灯す画素を、上の行から左の順に並べたもの。
-fn giq_crossed(a: (i64, i64), b: (i64, i64)) -> Result<Vec<(i64, i64)>, End> {
-    let (ax, ay, bx, by) = (i128::from(a.0), i128::from(a.1), i128::from(b.0), i128::from(b.1));
-    let (dx, dy) = (bx.saturating_sub(ax), by.saturating_sub(ay));
-    if dx == 0 && dy == 0 {
-        return Ok(Vec::new());
-    }
-    let px = |v: i128| floor_div(v, 16);
-    // 端点の間の画素に前後の余白 (1 と 2) をつけた範囲。
-    let span = |a: i128, b: i128| -> Result<(i64, i64), End> {
-        let low = px(a.min(b)).checked_sub(1).ok_or(state("線の範囲"))?;
-        let high = px(a.max(b)).checked_add(2).ok_or(state("線の範囲"))?;
-        Ok((i64::try_from(low).map_err(|_| state("線の範囲"))?, i64::try_from(high).map_err(|_| state("線の範囲"))?))
-    };
-    let ((x0, x1), (y0, y1)) = (span(ax, bx)?, span(ay, by)?);
-    if dx.abs() == dy.abs() && (if dx == dy { ax.saturating_sub(ay) } else { ax.saturating_add(ay) }).rem_euclid(16) == 8 {
-        let (lo, hi) = (ax.min(bx), ax.max(bx));
-        let mut out = Vec::new();
-        for y in y0..=y1 {
-            for x in x0..=x1 {
-                let (cx, cy) = (i128::from(x).saturating_mul(16), i128::from(y).saturating_mul(16));
-                let (ex0, ex1) = if dx == dy { (cx.saturating_sub(8), cx) } else { (cx, cx.saturating_add(8)) };
-                let edge_x = if dx == dy { cx.saturating_sub(8) } else { cx.saturating_add(8) };
-                let on_line = dx.saturating_mul(cy.saturating_sub(ay)) == dy.saturating_mul(edge_x.saturating_sub(ax));
-                if on_line && lo.max(ex0) <= hi.min(ex1) && !(ex0..=ex1).contains(&bx) {
-                    out.push((x, y));
-                }
-            }
-        }
-        return Ok(out);
-    }
-    let on = |x: i128, y: i128| {
-        let (ux, uy) = (x.saturating_sub(ax), y.saturating_sub(ay));
-        dx.saturating_mul(uy).saturating_sub(dy.saturating_mul(ux)) == 0 && (0..=dx.saturating_mul(dx).saturating_add(dy.saturating_mul(dy))).contains(&ux.saturating_mul(dx).saturating_add(uy.saturating_mul(dy)))
-    };
-    let inside = |p: (i128, i128), c: (i128, i128)| p.0.saturating_sub(c.0).abs().saturating_add(p.1.saturating_sub(c.1).abs()) < 8 || p == (c.0.saturating_add(8), c.1) || p == (c.0, c.1.saturating_add(8));
-    let crosses = |c: (i128, i128)| {
-        let (ox, oy) = (ax.saturating_sub(c.0), ay.saturating_sub(c.1));
-        let mut ts: Vec<(i128, i128)> = vec![(0, 1), (1, 1)];
-        if dx != 0 {
-            ts.push(if dx > 0 { (ox.saturating_neg(), dx) } else { (ox, dx.saturating_neg()) });
-        }
-        if dy != 0 {
-            ts.push(if dy > 0 { (oy.saturating_neg(), dy) } else { (oy, dy.saturating_neg()) });
-        }
-        ts.iter().any(|&(n, d)| (0..=d).contains(&n) && (ox.saturating_mul(d).saturating_add(n.saturating_mul(dx))).abs().saturating_add((oy.saturating_mul(d).saturating_add(n.saturating_mul(dy))).abs()) < d.saturating_mul(8)) || on(c.0.saturating_add(8), c.1) || on(c.0, c.1.saturating_add(8))
-    };
-    let end = (bx, by);
-    let column = |at: i128| i64::try_from(px(at)).map_err(|_| state("線の範囲"));
-    let mut out = Vec::new();
-    for y in y0..=y1 {
-        // この行の画素の菱形に届く y の間で、線の通る x の両端。
-        let reach = |edge: i128| if dy == 0 { None } else { Some(ax.saturating_add(floor_div(dx.saturating_mul(edge.saturating_sub(ay)).saturating_mul(dy.signum()), dy.abs()))) };
-        let middle = i128::from(y).saturating_mul(16);
-        let (from, to) = match (reach(middle.saturating_sub(8)), reach(middle.saturating_add(8))) {
-            (Some(above), Some(below)) => (column(above.min(below))?.saturating_sub(1).max(x0), column(above.max(below))?.saturating_add(2).min(x1)),
-            _ => (x0, x1),
-        };
-        for x in from..=to {
-            let c = (i128::from(x).saturating_mul(16), i128::from(y).saturating_mul(16));
-            if crosses(c) && !inside(end, c) {
-                out.push((x, y));
-            }
-        }
-    }
-    Ok(out)
-}
 
 /// GDI の PolyBezier・PolyBezierTo の描画。曲線を分けた折れ線を一つの描画としてなぞる。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Canvas, &Figure, Phase) -> Result<(), End>)]

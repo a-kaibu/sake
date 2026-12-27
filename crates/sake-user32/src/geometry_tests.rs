@@ -1,5 +1,6 @@
 //! user32 の座標計算。入力の端と、96 DPI の Windows で測った枠の大きさを確かめる。
 
+use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
 use super::{Point, Rect, desktop, frame, monitors};
 use sake::run::Screen;
@@ -67,7 +68,7 @@ fn adjust_window_styles(era: frame::FrameEra, captioned: i64) {
                 for menu in [false, true] {
                     let border = width.saturating_add(edge);
                     let top = border.saturating_add(if flags >= 0xc0 { 23 } else { 0 }).saturating_add(if menu { 20 } else { 0 });
-                    let insets = frame::insets("AdjustWindowRectEx", era, style, extra, menu).expect("測った様式");
+                    let insets = frame::insets("AdjustWindowRectEx", era, Styles { style, ex_style: extra }, menu).expect("測った様式");
                     for rect in rects {
                         let expected = Rect {
                             left: shifted(rect.left, border.saturating_neg()),

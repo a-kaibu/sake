@@ -45,8 +45,8 @@ use sake::win::kernel32::codepage::wide;
 pub static APIS: [Api; 4] = [
     api!(Gdi32, "TextOutA", text_out_a),
     api!(Gdi32, "TextOutW", text_out_w),
-    api!(Gdi32, "ExtTextOutA", ext_text_out_a),
-    api!(Gdi32, "ExtTextOutW", ext_text_out_w),
+    api!(Gdi32, "ExtTextOutA", portable ext_text_out_a),
+    api!(Gdi32, "ExtTextOutW", portable ext_text_out_w),
 ];
 
 pub(crate) mod ext;
@@ -86,14 +86,7 @@ const fn aligned(align: u32, x: i64, y: i64, width: i64, height: i64, ascent: i6
     (x, y)
 }
 
-/// 文字の画素の決め方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Smoothing {
-    /// フォントの品質の通り。
-    Font,
-    /// 品質によらず、白黒の画素 (使えないコントロールの文字は、白黒の面に描いてから色を付けて写される)。
-    Never,
-}
+pub use sake_gdi32_core::look::Smoothing;
 
 /// 背景の形が不透明のときに、文字の後ろを塗る範囲。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -13,6 +13,26 @@
 /// user32 の関数の表の一行 ([`sake::win::api::api`])。処理の前に、プロセスで一度だけの準備の観測を、その行の [`frame::FirstUse`] で進める。
 /// 四つ目に書かなければ、測っていない関数 ([`frame::FirstUse::UNMEASURED`])。
 macro_rules! row {
+    ($dll:ident, $name:literal, portable $handler:expr $(, loads $deed:ident)?) => {
+        row!($dll, $name, portable $handler, $crate::frame::FirstUse::UNMEASURED $(, loads $deed)?)
+    };
+    ($dll:ident, $name:literal, portable $handler:expr, $first:expr $(, loads $deed:ident)?) => {
+        ::sake::win::api::Api {
+            module: ::sake::win::api::Dll::$dll,
+            name: $name,
+            args: ::sake::win::portable::args_of(&$handler),
+            call: ::sake::win::api::Handler(|loans, win, env, call| {
+                $crate::saw(loans, win, $first)?;
+                ::sake::win::portable::dispatch($handler, loans, (win, env), call)
+            }),
+            deeds: ::sake::win::companions::deeds!($($deed)?),
+            widths: ::sake::win::api::Widths::Both,
+            classes: ::sake::win::portable::classes_of(&$handler),
+        }
+    };
+    ($dll:ident, $name:literal, wide $handler:expr) => {
+        ::sake::win::api::Api { widths: ::sake::win::api::Widths::Wide, ..row!($dll, $name, portable $handler) }
+    };
     ($dll:ident, $name:literal, $handler:expr $(, loads $deed:ident)?) => {
         row!($dll, $name, $handler, $crate::frame::FirstUse::UNMEASURED $(, loads $deed)?)
     };
@@ -26,7 +46,8 @@ macro_rules! row {
                 ::sake::win::ctx::dispatch($handler, loans, (win, env), call)
             }),
             deeds: ::sake::win::companions::deeds!($($deed)?),
-            portable: false,
+            widths: ::sake::win::api::Widths::Narrow,
+            classes: ::std::vec::Vec::new,
         }
     };
 }
@@ -540,6 +561,9 @@ pub struct User {
     /// MessageBoxA の箱と、その uType (箱は壊すと忘れる)。
     #[save(45, absent = Default::default())]
     pub message_boxes: BTreeMap<Hwnd, u32>,
+    /// SetWindowLongPtr で書いた値の上の語。持つウィンドウは少ないので、ウィンドウの表と別に置く (ウィンドウを壊すと忘れる)。
+    #[save(49, absent = Default::default())]
+    pub(crate) long_highs: BTreeMap<Hwnd, longs::LongHighs>,
 }
 
 impl Default for User {
@@ -672,7 +696,7 @@ impl User {
     /// # 契約
     /// - 拒む: 無いウィンドウなら `None` で何も変えない
     /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、(クラスの分け合うものの他の) DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、スレッドの最後のウィンドウなら既定の IME のウィンドウも消し ([`ime::Switches::windowless`])、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.local, self.carets, self.dcs, self.desktop, self.ime_windows, self.menus, self.queues, self.timers, self.touches, self.windows, surfaces
+    /// - 変える: self.local, self.carets, self.dcs, self.desktop, self.ime_windows, self.menus, self.queues, self.timers, self.touches, self.long_highs, self.windows, surfaces
     pub fn forget(&mut self, surfaces: &mut WindowSurfaces, hwnd: Hwnd) -> Option<Window> {
         let window = self.close(surfaces, hwnd)?;
         if let Family::Child { parent, .. } = window.family
@@ -695,6 +719,7 @@ impl User {
         self.dcs.forget(hwnd);
         self.iconics.forget(hwnd);
         self.touches.remove(&hwnd);
+        self.long_highs.remove(&hwnd);
         if let Some(menu) = &window.menu {
             self.menus.destroy(menu.handle);
             self.menus.release(menu.handle);
@@ -717,8 +742,8 @@ impl User {
     /// # 契約
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
     /// - 後: そのスレッドのウィンドウと既定の IME のウィンドウを (メッセージを送らずに) 忘れ、タイマと IME の状態を消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.message_boxes, self.documents, self.openings, self.queues, self.quiet, self.raws, self.timers, self.touches, self.windows, surfaces
-    /// - 失敗: 変えうる self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.message_boxes, self.documents, self.openings, self.quiet, self.raws, self.timers, self.windows, surfaces — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.message_boxes, self.documents, self.openings, self.queues, self.quiet, self.raws, self.timers, self.touches, self.long_highs, self.windows, surfaces
+    /// - 失敗: 変えうる self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.message_boxes, self.documents, self.openings, self.quiet, self.raws, self.timers, self.long_highs, self.windows, surfaces — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, surfaces: &mut WindowSurfaces, thread: ThreadId) -> (Option<Queue>, Vec<props::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut owned: Vec<Hwnd> = Vec::new();

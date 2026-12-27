@@ -19,12 +19,12 @@ use crate::win::kernel32::Kernel32;
 /// 文字列の関数。
 pub static APIS: [Api; 7] = [
     api!(Kernel32, "lstrcpyA", lstrcpy_a),
-    api!(Kernel32, "lstrcpyW", lstrcpy_w),
+    api!(Kernel32, "lstrcpyW", portable lstrcpy_w),
     api!(Kernel32, "lstrcatA", lstrcat_a),
-    api!(Kernel32, "lstrcpynA", lstrcpyn_a),
-    api!(Kernel32, "lstrcpynW", lstrcpyn_w),
-    api!(Kernel32, "lstrlenA", lstrlen_a),
-    api!(Kernel32, "lstrlenW", lstrlen_w),
+    api!(Kernel32, "lstrcpynA", portable lstrcpyn_a),
+    api!(Kernel32, "lstrcpynW", portable lstrcpyn_w),
+    api!(Kernel32, "lstrlenA", portable lstrlen_a),
+    api!(Kernel32, "lstrlenW", portable lstrlen_w),
 ];
 
 /// 一バイト読む。
@@ -113,7 +113,7 @@ const fn next_unit(encoding: Encoding, at: Va) -> Va {
 
 /// 0 で終わる `encoding` の列の長さを数える。
 #[flux_rs::spec(fn(&mut abi::Batch, Encoding, u32) -> Result<u32, MemFault>)]
-pub(super) fn length_of(mem: &mut abi::Batch<'_, '_>, encoding: Encoding, text: u32) -> Result<u32, MemFault> {
+pub fn length_of(mem: &mut abi::Batch<'_, '_>, encoding: Encoding, text: u32) -> Result<u32, MemFault> {
     let mut at = Va::new(text);
     let mut len = 0u32;
     loop {

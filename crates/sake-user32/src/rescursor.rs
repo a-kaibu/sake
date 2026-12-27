@@ -16,7 +16,7 @@
 use sake_save::Save;
 use sake::win::args::Hinstance;
 use crate::cases::User32Case;
-use sake::win::kernel32::resname::{Hash, ascii_key, key_of, one_language, wide_key_of};
+use sake_kernel32::resname::{Hash, ascii_key, key_of, one_language, wide_key_of};
 use sake::win::abi::{self, Guest};
 use super::cursor::{Cursor, Hcursor, Xor};
 use sake_gdi32::surface::Depth;
@@ -147,6 +147,23 @@ pub(super) fn wide_resource_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, 
     let module = if module.0 == 0 { ctx.core().image_base } else { module.0 };
     let at = ctx.at();
     Ok(wide_key_of(ctx.process(), ctx.env(), at, api, name.get(), Hash::Number)?.map(|key| (module, key)))
+}
+
+/// 呼んだ版 `encoding` の名前の読み方の [`resource_key`]。
+///
+/// # 契約
+/// - 拒む: [`resource_key`] と [`wide_resource_key`] の拒むもの
+/// - 後: A 版は [`resource_key`]、W 版は [`wide_resource_key`] の答え @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests loadbitmapw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (Hinstance, Va)) -> Result<Result<(u32, Key), Reply>, End>)]
+pub(super) fn encoded_resource_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, args: (Hinstance, Va)) -> Result<Result<(u32, Key), Reply>, End> {
+    match encoding {
+        Encoding::Ansi => resource_key(ctx, api, args),
+        Encoding::Wide => wide_resource_key(ctx, api, args),
+    }
 }
 
 /// 表の資源 (アクセラレータの表・メニュー) の読む最も大きいバイト数。

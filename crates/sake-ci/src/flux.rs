@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::change::Change;
+use crate::change::{Change, File};
 use crate::pick::Choice;
 use crate::repo::{Repo, ends};
 
@@ -41,6 +41,12 @@ fn widest(path: &str, above: &BTreeSet<&str>) -> String {
     folder.map_or_else(|| path.to_owned(), |folder| format!("{folder}/**"))
 }
 
+/// コメントの行と空行のほかは変わらないか。Flux は属性と本体を読むので、コメントだけの変更は検査の答えを変えない。
+fn comments_only(file: &File) -> bool {
+    let read = |text: &Option<String>| text.as_deref().map(|text| text.lines().filter(|line| !line.trim().is_empty() && !line.trim_start().starts_with("//")).map(str::to_owned).collect::<Vec<_>>());
+    file.old.is_some() && read(&file.old) == read(&file.new)
+}
+
 /// 変更 `change` で検査するもの。変えたソースのある crate の、変えたソースの関数だけを検査する。変えた篩型を使う側は、main の run が検査する。
 ///
 /// # Errors
@@ -52,7 +58,7 @@ pub fn select(change: &Change, repo: &Repo) -> Result<Choice<Checked>, String> {
         return Ok(Choice::All);
     }
     let source = |path: &&str| path.starts_with("crates/") && ends(path, &["rs"]) && !path.ends_with("/proofs.rs") && ["/src/", "/build/", "/build.rs"].iter().any(|part| path.contains(part));
-    let files: Vec<&str> = change.files.iter().filter(|file| file.new.is_some()).map(|file| file.path.as_str()).filter(source).collect();
+    let files: Vec<&str> = change.files.iter().filter(|file| file.new.is_some() && !comments_only(file)).map(|file| file.path.as_str()).filter(source).collect();
     let folders: BTreeSet<&str> = files.iter().filter_map(|path| path.split('/').nth(1)).collect();
     let packages = folders.into_iter().filter_map(|name| enabled(repo, name).map(|on| on.then(|| name.to_owned())).transpose()).collect::<Result<Vec<_>, _>>()?;
     if packages.is_empty() {
@@ -95,6 +101,13 @@ mod tests {
         assert_eq!(picked(&["crates/a/src/win/menu.rs", "README.md"]), Choice::Some(Checked { packages: vec!["a".to_owned()], flags }));
         let Choice::Some(checked) = picked(&["crates/a/build.rs"]) else { panic!("全てを選んだ") };
         assert!(checked.flags.starts_with("-Finclude=glob:crates/a/build.rs -Finclude=glob:target/**/*.rs -Finclude-trusted="), "{}", checked.flags);
+    }
+
+    #[test]
+    fn a_change_of_comments_alone_checks_nothing() {
+        let change = |new: &str| Change { files: vec![edit("crates/a/src/lib.rs", Some("/// a\nfn f() {}\n"), Some(new))] };
+        assert_eq!(select(&change("fn f() {}\n\n// b\n"), &sources()).ok(), Some(Choice::Some(Checked::default())));
+        assert_ne!(select(&change("#[flux_rs::trusted]\nfn f() {}\n"), &sources()).ok(), Some(Choice::Some(Checked::default())));
     }
 
     #[test]

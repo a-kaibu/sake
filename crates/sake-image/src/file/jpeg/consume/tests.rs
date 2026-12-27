@@ -1,4 +1,5 @@
 use super::*;
+use crate::Shrink;
 
 /// Windows がゲームの流れを読んだのと同じに、4096 バイトずつ足しながら一行ずつ進め、読み足した行を返す。
 fn read_at(data: &[u8], height: u32) -> Vec<u32> {
@@ -6,11 +7,11 @@ fn read_at(data: &[u8], height: u32) -> Vec<u32> {
     let mut have = data.len().min(4096);
     let mut reads = Vec::new();
     for row in 0..height {
-        while consumed.advance(data.get(..have).unwrap_or(data), false, row.saturating_add(1)) == Reached::More {
+        while consumed.advance(data.get(..have).unwrap_or(data), false, row.saturating_add(1), Shrink::Whole) == Reached::More {
             reads.push(row);
             have = have.saturating_add(4096).min(data.len());
         }
-        assert!(consumed.ready(data.get(..have).unwrap_or(data)) > row);
+        assert!(consumed.ready(data.get(..have).unwrap_or(data), Shrink::Whole) > row);
     }
     reads
 }
@@ -23,6 +24,15 @@ fn rows_need_more_of_the_file_as_they_go_down() {
 }
 
 #[test]
+fn a_shrunk_decode_needs_no_rows_below() {
+    let data = include_bytes!("data/big420.jpg");
+    let (mut whole, mut shrunk) = (Consumed::default(), Consumed::default());
+    assert_eq!((whole.advance(data, true, 32, Shrink::Whole), shrunk.advance(data, true, 32, Shrink::Half)), (Reached::Ready, Reached::Ready));
+    // 元の大きさは下の MCU の行まで読み、下の 2 行を数えない。縮めた解読は要る MCU の行だけ。
+    assert_eq!((whole.ready(data, Shrink::Whole), shrunk.ready(data, Shrink::Half)), (46, 32));
+}
+
+#[test]
 fn restart_markers_are_passed() {
     assert_eq!(read_at(include_bytes!("data/restart.jpg"), 96), [16, 32, 56, 80]);
 }
@@ -32,30 +42,30 @@ fn a_cut_head_needs_more() {
     let data = include_bytes!("data/big.jpg");
     assert_eq!(Consumed::headed(&data[..100]), Reached::More);
     assert_eq!(Consumed::headed(&data[..4096]), Reached::Ready);
-    assert_eq!(Consumed::default().ready(&data[..100]), 0);
+    assert_eq!(Consumed::default().ready(&data[..100], Shrink::Whole), 0);
 }
 
 #[test]
 fn other_shapes_are_not_measured() {
     let data = include_bytes!("data/bigprog.jpg");
-    assert_eq!(Consumed::default().advance(data, false, 1), Reached::Unmeasured);
+    assert_eq!(Consumed::default().advance(data, false, 1, Shrink::Whole), Reached::Unmeasured);
 }
 
 #[test]
 fn a_cut_file_has_all_of_its_rows() {
     let data = include_bytes!("data/big.jpg");
-    assert_eq!(Consumed::default().advance(&data[..12664], true, 96), Reached::Ready);
+    assert_eq!(Consumed::default().advance(&data[..12664], true, 96, Shrink::Whole), Reached::Ready);
     // 流れの終わりでなければ続きが要る。
-    assert_eq!(Consumed::default().advance(&data[..12664], false, 96), Reached::More);
+    assert_eq!(Consumed::default().advance(&data[..12664], false, 96, Shrink::Whole), Reached::More);
     // 絵の終わりの印が無いだけのファイルは、全部の行を解読できる。
-    assert_eq!(Consumed::default().advance(&data[..data.len() - 2], true, 96), Reached::Ready);
+    assert_eq!(Consumed::default().advance(&data[..data.len() - 2], true, 96, Shrink::Whole), Reached::Ready);
 }
 
 #[test]
 fn an_ended_file_that_is_short_of_bits_is_not_measured() {
     let mut data = include_bytes!("data/big.jpg")[..12664].to_vec();
     data.extend_from_slice(&[0xff, 0xd9]);
-    assert_eq!(Consumed::default().advance(&data, true, 96), Reached::Unmeasured);
+    assert_eq!(Consumed::default().advance(&data, true, 96, Shrink::Whole), Reached::Unmeasured);
 }
 
 proptest::proptest! {
@@ -67,13 +77,13 @@ proptest::proptest! {
             *to = byte;
         }
         let mut whole = Consumed::default();
-        let expected = whole.advance(&data, false, rows);
+        let expected = whole.advance(&data, false, rows, Shrink::Whole);
         let mut grown = Consumed::default();
         let mut have = 0;
         let mut reached = Reached::More;
         while reached == Reached::More && have < data.len() {
             have = have.saturating_add(step).min(data.len());
-            reached = grown.advance(data.get(..have).unwrap_or(&data), false, rows);
+            reached = grown.advance(data.get(..have).unwrap_or(&data), false, rows, Shrink::Whole);
         }
         proptest::prop_assert_eq!(reached, expected);
         if expected == Reached::Ready {
@@ -92,9 +102,9 @@ proptest::proptest! {
             proptest::prop_assert_eq!(Consumed::headed(&data[..long]), Reached::Ready);
         }
         let mut consumed = Consumed::default();
-        if consumed.advance(&data[..long], false, rows) == Reached::Ready {
-            proptest::prop_assert!(consumed.ready(&data[..long]) >= rows.min(80));
+        if consumed.advance(&data[..long], false, rows, Shrink::Whole) == Reached::Ready {
+            proptest::prop_assert!(consumed.ready(&data[..long], Shrink::Whole) >= rows.min(80));
         }
-        proptest::prop_assert!(consumed.ready(&data[..long]) <= 80);
+        proptest::prop_assert!(consumed.ready(&data[..long], Shrink::Whole) <= 80);
     }
 }

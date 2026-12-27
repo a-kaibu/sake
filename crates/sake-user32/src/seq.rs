@@ -21,11 +21,12 @@ mod place;
 mod step;
 
 pub(super) use self::coords::{needs_paint, window_bounds};
-pub(super) use self::focus::refocus;
+pub(super) use self::focus::{refocus, release};
 pub use self::effect::{Effect, Hold};
 pub use self::place::{SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, WindowPos};
 pub use self::focus::Focus;
 pub use self::step::{Done, Step};
+use sake_user32_core::longs::sign_extended;
 use sake_save::Save;
 use self::focus::{drop_focus, focus, focus_if_none, settle, settled, unfocus};
 pub use self::outgoing::position;
@@ -133,6 +134,26 @@ pub enum Param {
     /// 一覧の項目の知らせの構造体 ([`super::derived::list::note_bytes`])。
     #[save(13)]
     Item(#[save(1)] super::derived::list::Note),
+    /// 送るときの一覧の状態の NMLISTVIEW ([`super::inherited::listview::note_bytes`])。
+    #[save(23)]
+    ListNote {
+        /// 一覧。
+        #[save(1)]
+        list: Hwnd,
+        /// 知らせ。
+        #[save(2)]
+        note: super::inherited::listview::Note,
+    },
+    /// 文字を問う NMLVDISPINFO ([`super::inherited::listview::ask_bytes`])。
+    #[save(24)]
+    ListAsk {
+        /// 一覧。
+        #[save(1)]
+        list: Hwnd,
+        /// 問う項目。
+        #[save(2)]
+        ask: super::inherited::listview::Ask,
+    },
     /// メニューの行を計るメッセージの中身。WM_UAHMEASUREMENUITEM は、戻った中身が既定の処理の書くものと違えば扱わない。
     #[save(14)]
     Measure(#[save(1)] super::menu::Measure),
@@ -251,9 +272,12 @@ pub enum Check {
         #[save(2)]
         dc: Hgdi,
     },
-    /// 答えを、次の [`Step::Dialog`] へ渡す。
+    /// 答えを、次の [`Step::Dialog`] か [`Step::List`] へ渡す。
     #[save(12)]
     Answer,
+    /// NMLVDISPINFO の戻った pszText を、次の [`Step::List`] へ渡す。
+    #[save(23)]
+    ListText,
     /// WM_CTLCOLORDLG の答えのブラシで、ウィンドウのクライアントの全体を DC `dc` に塗る (自分のクラスのダイアログの WM_ERASEBKGND)。
     #[save(13)]
     Fill {
@@ -301,6 +325,17 @@ pub enum Check {
     BatchCalc(#[save(1)] Hwnd),
 }
 
+/// 値の引数で送るメッセージの語。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Words {
+    /// 番号。
+    pub message: u32,
+    /// 一つ目の引数。
+    pub wparam: u32,
+    /// 二つ目の引数。
+    pub lparam: u32,
+}
+
 /// 送るメッセージ一つ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Send {
@@ -329,7 +364,7 @@ impl Send {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    pub const fn values(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Send {
+    pub const fn values(hwnd: Hwnd, Words { message, wparam, lparam }: Words) -> Send {
         Send { hwnd, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Nothing }
     }
 
@@ -340,7 +375,7 @@ impl Send {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (写すだけ)
-    pub const fn control(control: OwnControl, message: u32, wparam: u32, lparam: u32) -> Send {
+    pub const fn control(control: OwnControl, Words { message, wparam, lparam }: Words) -> Send {
         Send { hwnd: control.hwnd(), message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Nothing }
     }
 }
@@ -415,6 +450,21 @@ pub(crate) fn run(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, steps: Vec<Step
     next(ctx, thread)
 }
 
+/// 段 `steps` を今のスレッドで送り、終われば `value` を返す。
+///
+/// # 契約
+/// - 拒む: [`run`] の拒むもの
+/// - 後: 段の列を始める @test(sake::wizard wizlist_matches_japanese_windows) @test(sake::guests listview::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始めた後で止まる
+///
+/// 篩型で絞らない: 答えはどの値でも (返すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Vec<Step>, u32) -> Result<Reply, End>)]
+pub(crate) fn answering(ctx: &mut Ctx<'_, '_, User>, steps: Vec<Step>, value: u32) -> Result<Reply, End> {
+    let thread = ctx.thread();
+    run(ctx, thread, steps, Done::Value(value))
+}
+
 /// WM_NCCALCSIZE の答え `first` から、ウィンドウ `hwnd` の移す先の長方形とクライアントの長方形。移す先は忘れる。
 ///
 /// # 契約
@@ -449,8 +499,14 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
         Check::Nothing => {}
         Check::Succeed => ctx.set_last_error(sake::win::error::WinError::SUCCESS)?,
         Check::Answer => {
-            if let Some(Step::Dialog { answer, .. }) = sequence.steps.front_mut() {
+            if let Some(Step::Dialog { answer, .. } | Step::List { answer, .. }) = sequence.steps.front_mut() {
                 *answer = result;
+            }
+        }
+        Check::ListText => {
+            let text = first.and_then(super::inherited::listview::answered).ok_or(unsupported(API, User32Case::NonDefaultAnswer))?;
+            if let Some(Step::List { answer, .. }) = sequence.steps.front_mut() {
+                *answer = text;
             }
         }
         Check::FramePainted(hwnd) => {
@@ -620,6 +676,12 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 Vec::new()
             }
             Step::Dialog { act, answer } => super::dialog::navigate::act(ctx, act, answer)?,
+            Step::List { list, act, answer } => super::inherited::listview::act(ctx, list, act, answer)?,
+            Step::Finish(value) => {
+                let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
+                sequence.done = Done::Value(value);
+                Vec::new()
+            }
             Step::Focus(hwnd) => {
                 let steps = focus(ctx, thread, hwnd)?;
                 settled(ctx, hwnd, steps)
@@ -634,7 +696,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
             Step::FocusBeforePaint(hwnd) => focus_if_none(ctx, thread, hwnd)?,
             Step::Repaint(hwnd) => super::control::paint::repaint_steps(ctx.dll(), hwnd)?,
             Step::Paint(hwnd) => {
-                if needs_paint(ctx.dll(), hwnd) { vec![Step::Send(Send::values(hwnd, super::retrieve::WM_PAINT, 0, 0)), Step::Painted(hwnd)] } else { Vec::new() }
+                if needs_paint(ctx.dll(), hwnd) { vec![Step::Send(Send::values(hwnd, Words { message: super::retrieve::WM_PAINT, wparam: 0, lparam: 0 })), Step::Painted(hwnd)] } else { Vec::new() }
             }
             Step::Painted(hwnd) => super::paint::erase_step(ctx.dll(), hwnd).into_iter().collect(),
             Step::Accelerate(route, stage) => super::accel::stage_steps(ctx.dll(), route, stage)?,
@@ -699,7 +761,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
 /// - 失敗: 変えうる ctx — 送った記録を残した後で止まる
 fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId, send: Send) -> Result<Reply, End> {
     match send.check {
-        Check::Nothing | Check::Succeed | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported | Check::Opens | Check::Equals(_) | Check::Answer | Check::Icon { .. } | Check::MenuInit(_) => {}
+        Check::Nothing | Check::Succeed | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported | Check::Opens | Check::Equals(_) | Check::Answer | Check::ListText | Check::Icon { .. } | Check::MenuInit(_) => {}
         Check::Requested(_) | Check::Batched(_) | Check::BatchCalc(_) | Check::Track(_) | Check::CalcSize(_) | Check::Resize(_) | Check::Reply(_) | Check::Notify | Check::Control { .. } | Check::Colored { .. } | Check::Fill { .. } | Check::Measured(_) => {
             return Err(state("自分のウィンドウだけに送る段の宛先が別のスレッドのウィンドウ"));
         }
@@ -714,6 +776,7 @@ fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId
 fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<Reply, End> {
     match done {
         Done::Value(value) => Ok(Reply::Return(value)),
+        Done::LongPtr(value) => Ok(Reply::Return64(sign_extended(value))),
         Done::Retrieve(retrieve) => super::retrieve::resumed(ctx, thread, retrieve),
         Done::Destroy(it) => super::destroy::resume(ctx, it),
         Done::Refocus(hwnd) => refocus(ctx, thread, hwnd),

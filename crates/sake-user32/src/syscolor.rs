@@ -29,8 +29,8 @@ pub fn system_color(index: u8) -> Rgb {
 
 /// システムの色の関数。
 pub static APIS: [Api; 2] = [
-    row!(User32, "GetSysColor", get_sys_color, crate::frame::FirstUse::BOTH),
-    row!(User32, "GetSysColorBrush", get_sys_color_brush),
+    row!(User32, "GetSysColor", portable get_sys_color, crate::frame::FirstUse::BOTH),
+    row!(User32, "GetSysColorBrush", portable get_sys_color_brush),
 ];
 
 /// # 契約
@@ -74,60 +74,7 @@ fn get_sys_color(ctx: &mut Ctx<'_, '_, User>, (index,): (Index,)) -> Result<Repl
     }
 }
 
-/// user32 が描くのに使うシステムの色。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Color {
-    /// COLOR_WINDOW。
-    Window,
-    /// COLOR_WINDOWFRAME。
-    WindowFrame,
-    /// COLOR_WINDOWTEXT。
-    WindowText,
-    /// COLOR_HIGHLIGHT。
-    Highlight,
-    /// COLOR_HIGHLIGHTTEXT。
-    HighlightText,
-    /// COLOR_3DFACE。
-    Face3d,
-    /// COLOR_3DSHADOW。
-    Shadow3d,
-    /// COLOR_GRAYTEXT。
-    GrayText,
-    /// COLOR_BTNTEXT。
-    ButtonText,
-    /// COLOR_3DHILIGHT。
-    Hilight3d,
-    /// COLOR_3DDKSHADOW。
-    DarkShadow3d,
-    /// COLOR_3DLIGHT。
-    Light3d,
-}
-
-impl Color {
-    /// GetSysColor の番号。
-    ///
-    /// # 契約
-    /// - 後: winuser.h の COLOR_* の番号 (表の中) @kani(user_colors_are_in_the_table)
-    ///
-    /// 篩型で絞らない: 表の定数を返すだけ (証明 user_colors_are_in_the_table が範囲を確かめる)
-    #[must_use]
-    pub const fn index(self) -> u8 {
-        match self {
-            Self::Window => 5,
-            Self::WindowFrame => 6,
-            Self::WindowText => 8,
-            Self::Highlight => 13,
-            Self::HighlightText => 14,
-            Self::Face3d => 15,
-            Self::Shadow3d => 16,
-            Self::GrayText => 17,
-            Self::ButtonText => 18,
-            Self::Hilight3d => 20,
-            Self::DarkShadow3d => 21,
-            Self::Light3d => 22,
-        }
-    }
-}
+pub use sake_user32_core::color::Color;
 
 /// システムの色 `color` の値 (GetSysColor と同じ)。
 ///

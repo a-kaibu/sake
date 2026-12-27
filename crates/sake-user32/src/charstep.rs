@@ -28,7 +28,7 @@ use sake::win::args::{CodePageNumber, Flags};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::kernel32::ctype::{C3_ALPHA, C3_HIGHSURROGATE, C3_NONSPACING, ctype3};
+use sake_kernel32_core::ctype::{C3_ALPHA, C3_HIGHSURROGATE, C3_NONSPACING, ctype3};
 use crate::User;
 
 include!(concat!(env!("OUT_DIR"), "/charpages_table.rs"));
@@ -39,7 +39,7 @@ pub static APIS: [Api; 6] = [
     row!(User32, "CharNextExA", char_next_ex_a, crate::frame::FirstUse::CALLED),
     row!(User32, "CharNextW", char_next_w, crate::frame::FirstUse::CALLED),
     row!(User32, "CharPrevA", char_prev_a, crate::frame::FirstUse::CALLED),
-    row!(User32, "CharPrevExA", char_prev_ex_a, crate::frame::FirstUse::CALLED),
+    row!(User32, "CharPrevExA", portable char_prev_ex_a, crate::frame::FirstUse::CALLED),
     row!(User32, "CharPrevW", char_prev_w, crate::frame::FirstUse::CALLED),
 ];
 

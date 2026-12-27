@@ -1,5 +1,6 @@
 //! DefDlgProcA: ダイアログの手続きを呼び、その答えか既定の処理の答えを返す。
 
+use crate::seq::Words;
 use crate::api::procedure_args;
 use sake_user32_core::le::dword;
 use sake::end::End;
@@ -15,7 +16,8 @@ use crate::input::WM_ACTIVATE;
 use crate::seq::{Done, Send, Step};
 use crate::{Hwnd, control};
 use sake::win::{Reply, state};
-use super::{DM_GETDEFID, DWLP_DLGPROC, DWLP_MSGRESULT, WM_INITDIALOG};
+use sake_num::{Absent, OrAbsent};
+use super::{DM_GETDEFID, DM_SETDEFID, DWLP_DLGPROC, DWLP_MSGRESULT, WM_INITDIALOG};
 use super::{first_tab_stop, modal, own_class, put_word};
 
 /// DC_HASDEFID。
@@ -130,10 +132,11 @@ fn default(ctx: &mut Ctx<'_, '_, User>, wide: bool, hwnd: Hwnd, message: u32, wp
     match message {
         control::WM_SETFONT | WM_INITDIALOG | crate::child::WM_PARENTNOTIFY => Ok(Reply::Return(0)),
         control::WM_GETFONT => Ok(Reply::Return(modal.font)),
-        DM_GETDEFID => match modal.def_id {
+        DM_GETDEFID => match super::modal(ctx.dll(), super::default_id::root(ctx.dll(), hwnd)).map(|outer| outer.def_id).absent(Absent::NotFound, 0) {
             0 => Err(unsupported(API, User32Case::GetDefIdWithoutDefault)),
             id => Ok(Reply::Return(DC_HASDEFID << 16 | (id & 0xFFFF))),
         },
+        DM_SETDEFID => super::default_id::set(ctx, hwnd, wparam),
         // 覚えたフォーカスの無いダイアログは、活性になってもフォーカスを動かさない (Windows 実機 guest/dlgheld.golden)。
         WM_ACTIVATE if wparam & 0xFFFF != 0 && modal.focus.is_none() => Ok(Reply::Return(0)),
         // 覚えた子のあるダイアログは、活性になるとその子へ戻し、自分へは移さない (Windows 実機 guest/dlgfront.golden)。
@@ -149,7 +152,7 @@ fn default(ctx: &mut Ctx<'_, '_, User>, wide: bool, hwnd: Hwnd, message: u32, wp
             }
             let first = first_tab_stop(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogWithoutTabStop))?;
             let thread = ctx.at().thread;
-            crate::seq::run(ctx, thread, vec![Step::Send(Send::values(first, control::WM_GETDLGCODE, 0, 0)), Step::Focus(first)], Done::Value(0))
+            crate::seq::run(ctx, thread, vec![Step::Send(Send::values(first, Words { message: control::WM_GETDLGCODE, wparam: 0, lparam: 0 })), Step::Focus(first)], Done::Value(0))
         }
         // ダイアログとコントロールのクラスのカーソルは矢印 (子の上でも、親のダイアログが決める)。
         crate::retrieve::WM_SETCURSOR => {

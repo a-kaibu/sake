@@ -30,8 +30,8 @@ mod proofs;
 /// 資源の関数。
 pub static APIS: [Api; 3] = [
     row!(User32, "LoadImageA", load_image_a, loads Unmeasured),
-    row!(User32, "LoadStringA", load_string_a, crate::frame::FirstUse::BOTH),
-    row!(User32, "LoadStringW", load_string_w, crate::frame::FirstUse::WideString),
+    row!(User32, "LoadStringA", portable load_string_a, crate::frame::FirstUse::BOTH),
+    row!(User32, "LoadStringW", portable load_string_w, crate::frame::FirstUse::WideString),
 ];
 
 /// IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR の最大 (IMAGE_CURSOR)。

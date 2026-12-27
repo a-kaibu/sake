@@ -1353,23 +1353,23 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 list { 1 u32, 2 u64, },
   3 u64,
 };
-`sake::win::ole32::wmi::Thing` = <
-  1 {},
-  2 {},
-  3 { 1 `sake::win::ole32::wmi::machine::Class`, 2 bool, },
-  4 { 1 `sake::win::ole32::wmi::machine::Class`, },
->;
-`sake::win::ole32::wmi::Wmi` = {
-  1 `sake::win::ole32::com::Counted<sake::win::ole32::wmi::Thing>`,
-  2 bool,
-};
-`sake::win::ole32::wmi::machine::Class` = <
+`sake::win::ole32::wmi::Class` = <
   1 {},
   2 {},
   3 {},
   4 {},
   5 {},
 >;
+`sake::win::ole32::wmi::Thing` = <
+  1 {},
+  2 {},
+  3 { 1 `sake::win::ole32::wmi::Class`, 2 bool, },
+  4 { 1 `sake::win::ole32::wmi::Class`, },
+>;
+`sake::win::ole32::wmi::Wmi` = {
+  1 `sake::win::ole32::com::Counted<sake::win::ole32::wmi::Thing>`,
+  2 bool,
+};
 `sake::win::pending::Answered` = {
   1 u32,
   2 u32,
@@ -1580,6 +1580,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1? { 1? { 1 u32, 2 u32, }, }, },
   2 { 1 { 1 text, 2 text, }, 2 list { 1 `sake_win64::call::Copy`, 2 u32, }, },
   3 {},
+  4 { 1 { 1 text, 2 text, }, },
 >;
 `sake::win::win64::gate::Level` = <
   1 { 1 `sake::win::win64::gate::After`, 2 u32, },
@@ -2255,6 +2256,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 u32,
 };
+`sake_d3d11_core::context_state::Stored<sake_d3d11_core::lives::Id>` = {
+  1 u32,
+  2 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`,
+};
 `sake_d3d11_core::dxbc::Stage` = <
   1 {},
   2 {},
@@ -2342,6 +2347,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   11 u32,
   12 list u32,
   13? list { 1 u32, 2 u32, },
+  14? { 1? u32, },
 };
 `sake_d3d11_core::pipeline::Slot` = <
   1 { 1 u32, },
@@ -4247,6 +4253,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 { 1 list `sake_dxgi::d3d11::command::Command`, },
   10 { 1 `sake_d3d11_core::linkage::Names`, },
   11 { 1 u32, 2 `sake_d3d11_core::linkage::Instance`, },
+  12 { 1 `sake_d3d11_core::context_state::Stored<sake_d3d11_core::lives::Id>`, },
 >;
 `sake_dxgi::d3d11::command::Area` = {
   1 array 3 packed u32,
@@ -6833,6 +6840,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7? list { 1 u64, 2 u64, },
   8? list { 1 u64, 2 `sake_net_core::winsock::stream::Failure`, },
   9? list { 1 u64, 2 `sake_net_core::winsock::datagram::Mailbox`, },
+  10? `sake_net_core::winsock::outside::Outside`,
 };
 `sake_net_core::winsock::datagram::Entry` = <
   1 { 1 `sake_net_core::inet::Endpoint`, 2 packed u8, },
@@ -6843,6 +6851,23 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 list `sake_net_core::winsock::datagram::Entry`,
   3 `sake_net_core::local::Shut`,
   4 bool,
+  5? bool,
+};
+`sake_net_core::winsock::outside::Dialing` = {
+  1 `sake_net_core::inet::Endpoint`,
+  2 bool,
+};
+`sake_net_core::winsock::outside::Outside` = {
+  1 { 1? array 4 packed u8, },
+  2 list { 1 u64, 2 `sake_net_core::winsock::outside::Dialing`, },
+  3 list { 1 u64, 2 u64, },
+  4 list `sake_net_core::winsock::outside::Posted`,
+};
+`sake_net_core::winsock::outside::Posted` = {
+  1 u64,
+  2 `sake_net_core::inet::Endpoint`,
+  3 bool,
+  4 packed u8,
 };
 `sake_net_core::winsock::select::Interest` = {
   1 bool,
@@ -6862,6 +6887,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 {},
   3 {},
+  4 {},
 >;
 `sake_net_core::winsock::stream::Filling` = {
   1 u32,
@@ -7684,6 +7710,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_services::shell32::Shell32` = {
   1 bool,
   2 u16,
+  3? u64,
 };
 `sake_services::version::Version` = {
   1 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_services::version::VersionRead`, },
@@ -7697,6 +7724,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 `sake::win::kernel32::folders::Chars`, 2 u32, 3 u32, },
 >;
 `sake_services::winhttp::Winhttp` = {};
+`sake_services::wintrust::Wintrust` = {
+  1? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_services::wintrust::verify::Waiting`, },
+  2? list { 1 u32, 2 u8, },
+};
+`sake_services::wintrust::verify::Waiting` = {
+  1 { 1 text, 2 text, },
+  2 u32,
+};
 `sake_services::ws2_32::Ws2_32` = {
   1 u32,
   2 `sake_net_core::socket::Sockets<sake::win::handles::Handle, sake::win::handles::SocketKey>`,
@@ -7722,6 +7757,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 { 1 u32, 2 `sake_net_core::winsock::stream::Filling`, 3 bool, },
   5 { 1 `sake_services::ws2_32::selected::Selection`, },
   6 { 1 u32, 2 u32, 3 bool, 4 u32, 5 u32, },
+  7 {},
 >;
 `sake_services::ws2_32::waits::Waiting` = {
   1 u32,
@@ -8007,6 +8043,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   46? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_user32::menu::tracking::Tracking`, },
   47? `sake::run::options::PopupMenus`,
   48? `sake::run::options::CodePage`,
+  49? list { 1 u32, 2 `sake_user32::longs::LongHighs`, },
 };
 `sake_user32::Window` = {
   1 u16,
@@ -8369,6 +8406,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 {},
 >;
+`sake_user32::dialog::default_id::Target` = {
+  1 u32,
+  2 { 1? u32, },
+  3 bool,
+};
 `sake_user32::dialog::navigate::Act` = <
   1 { 1 `sake_user32::dialog::navigate::Input`, },
   2 { 1 `sake_user32::dialog::navigate::Input`, },
@@ -8382,6 +8424,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 {},
   11 {},
   12 { 1 `sake_user32::dialog::navigate::Input`, },
+  13 { 1 u32, 2 u32, 3 u32, },
+  14 { 1 u32, },
+  15 { 1 `sake_user32::dialog::default_id::Target`, 2 u32, },
 >;
 `sake_user32::dialog::navigate::Input` = {
   1 u32,
@@ -8492,6 +8537,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_user32::inherited::Inherited` = <
   1 { 1 `sake_user32::inherited::tab::Tab`, },
   2 { 1 `sake_user32::inherited::combo::Combo`, },
+  3 { 1 `sake_user32::inherited::listview::ListView`, },
 >;
 `sake_user32::inherited::combo::Combo` = {
   1 list packed u8,
@@ -8499,6 +8545,51 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 u32,
   5? bool,
+};
+`sake_user32::inherited::listview::Act` = <
+  1 { 1 `sake_user32_core::listview::Plan`, 2 bool, },
+  2 { 1 `sake_user32_core::listview::Plan`, 2 bool, },
+  3 { 1 `sake_user32_core::listview::Plan`, 2 bool, },
+  4 { 1 `sake_user32_core::listview::Change`, 2 `sake_user32_core::listview::Change`, },
+  5 { 1 u32, 2 u32, 3 u32, 4 u32, 5 u32, },
+  6 { 1 u32, 2 u32, 3 bool, },
+  7 {},
+  8 {},
+  9 {},
+  10 { 1 u32, },
+  11 { 1 u32, },
+>;
+`sake_user32::inherited::listview::Ask` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+};
+`sake_user32::inherited::listview::Column` = {
+  1 packed u8,
+  2 u32,
+  3 u32,
+};
+`sake_user32::inherited::listview::ListView` = {
+  1 list `sake_user32::inherited::listview::Column`,
+  2 list `sake_user32::inherited::listview::Row`,
+  3 bool,
+  4 u32,
+  5 u32,
+  6 u32,
+};
+`sake_user32::inherited::listview::Note` = <
+  1 { 1 `sake_user32_core::listview::Change`, },
+  2 { 1 `sake_user32_core::listview::Change`, 2 u32, },
+  3 { 1 u32, 2 bool, 3 u32, },
+  4 { 1 u32, },
+  5 { 1 u32, },
+  6 {},
+>;
+`sake_user32::inherited::listview::Row` = {
+  1 list { 1? packed u8, },
+  2 u32,
+  3 u32,
 };
 `sake_user32::inherited::tab::Item` = {
   1 packed u8,
@@ -8624,6 +8715,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 array 256 list `sake_user32::input::scans::Last`,
   2 u64,
 };
+`sake_user32::longs::LongHighs` = {
+  1 u32,
+  2 u32,
+};
 `sake_user32::menu::Measure` = <
   1 { 1 u32, 2 u32, 3 u32, },
   2 { 1 u32, 2 u32, 3 u32, 4 u32, 5 i32, 6 i32, 7 u32, },
@@ -8735,6 +8830,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_user32::msgwait::Caller` = <
   1 {},
   2 {},
+  3 {},
 >;
 `sake_user32::msgwait::MsgWait` = {
   1 list { 1 u32, 2 nonzero u32, 3 u64, },
@@ -8742,6 +8838,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 < 1 { 1 u64, }, 2 {}, >,
   4 u32,
   5 `sake_user32::msgwait::Caller`,
+  6? bool,
+  7? bool,
 };
 `sake_user32::notices::Notices` = {
   1 packed u32,
@@ -8883,6 +8981,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   20 {},
   21 { 1 u32, },
   22 { 1 u32, },
+  23 {},
 >;
 `sake_user32::seq::Fixed` = <
   1 {},
@@ -8917,6 +9016,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   20 { 1 u32, 2 u32, 3 u32, },
   21 { 1 u32, 2 u32, },
   22 { 1 u32, },
+  23 { 1 u32, 2 `sake_user32::inherited::listview::Note`, },
+  24 { 1 u32, 2 `sake_user32::inherited::listview::Ask`, },
 >;
 `sake_user32::seq::Send` = {
   1 u32,
@@ -9011,6 +9112,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   12 { 1 u32, 2? bool, },
   13 { 1 u32, },
   14 {},
+  15 { 1 u32, },
 >;
 `sake_user32::seq::step::Step` = <
   1 { 1 `sake_user32::seq::Send`, },
@@ -9038,6 +9140,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   23 { 1 `sake_user32::defer::Commit`, },
   24 { 1 `sake_user32::defer::Commit`, },
   25 { 1 u32, },
+  26 { 1 u32, 2 `sake_user32::inherited::listview::Act`, 3 u32, },
+  27 { 1 u32, },
 >;
 `sake_user32::station::Handed` = {
   1 { 1? u32, },
@@ -9136,6 +9240,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_user32_core::hotkey::HotKeys<sake_user32::hotkey::Target>` = {
   1 list `sake_user32_core::hotkey::Entry<sake_user32::hotkey::Target>`,
   2 packed u32,
+};
+`sake_user32_core::listview::Change` = {
+  1 u32,
+  2 u32,
+  3 u32,
+};
+`sake_user32_core::listview::Plan` = {
+  1 `sake_user32_core::listview::Change`,
+  2 { 1? `sake_user32_core::listview::Change`, },
 };
 `sake_user32_core::order::Slot<sake::win::args::Hwnd>` = <
   1 {},
@@ -9535,7 +9648,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 `sake_user32::desk::Desk`,
 };
 `sake_windows::leaves::Parts` = {
-  1 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 [ `avrt` `sake_media::avrt::Avrt`, `bcrypt` `sake_advapi32::bcrypt::Bcrypt`, `bcryptprimitives` `sake_advapi32::bcryptprimitives::Bcryptprimitives`, `cabinet` `sake_services::cabinet::Cabinet`, `combase` `sake_services::combase::Combase`, `comctl32` `sake_comctl32::Comctl32`, `comdlg32` `sake_display::comdlg32::Comdlg32`, `crypt32` `sake_services::crypt32::Crypt32`, `d2d1` `sake_dxgi::d2d1::D2d1`, `d3d12` `sake_d3d12::d3d12::D3d12`, `d3d8` `sake_d3d9::d3d8::D3d8`, `d3d9` `sake_d3d9::d3d9::D3d9`, `d3dcompiler_47` `sake_d3d12::d3dcompiler::D3dcompiler`, `d3dx9_35` `sake_d3d12::d3dx9::D3dx9`, `ddraw` `sake_ddraw::ddraw::Ddraw`, `dinput8` `sake_input::dinput8::Dinput8`, `dnsapi` `sake_services::dnsapi::Dnsapi`, `dsound` `sake_dsound::Dsound`, `dwmapi` `sake_display::dwmapi::Dwmapi`, `dwrite` `sake_dwrite::Dwrite`, `dxgi` `sake_dxgi::dxgi::Dxgi`, `gdiplus` `sake_gdiplus::Gdiplus`, `hid` `sake_input::hid::Hid`, `imagehlp` `sake_services::imagehlp::Imagehlp`, `kernel.appcore` `sake_services::appcore::Appcore`, `mpr` `sake_services::mpr::Mpr`, `msacm32` `sake_msacm32::Msacm32`, `msdmo` `sake_media::msdmo::Msdmo`, `msimg32` `sake_display::msimg32::Msimg32`, `msvfw32` `sake_media::msvfw32::Msvfw32`, `ncrypt` `sake_advapi32::ncrypt::Ncrypt`, `oleaut32` `sake_oleaut32::Oleaut32`, `opengl32` `sake_opengl32::Opengl32`, `psapi` `sake_services::psapi::Psapi`, `quartz` `sake_quartz::Quartz`, `rpcrt4` `sake_services::rpcrt4::Rpcrt4`, `sfc` `sake_services::sfc::Sfc`, `shcore` `sake_display::shcore::Shcore`, `shell32` `sake_services::shell32::Shell32`, `shlwapi` `sake_shlwapi::Shlwapi`, `userenv` `sake_advapi32::userenv::Userenv`, `usp10` `sake_display::usp10::Usp10`, `uxtheme` `sake_display::uxtheme::Uxtheme`, `version` `sake_services::version::Version`, `windowscodecs` `sake_windowscodecs::Windowscodecs`, `winhttp` `sake_services::winhttp::Winhttp`, `winmm` `sake_winmm::Winmm`, `ws2_32` `sake_services::ws2_32::Ws2_32`, `x3daudio1_7` `sake_media::x3daudio1_7::X3daudio`, `xaudio2_9` `sake_media::xaudio2_9::state::Xaudio2`, `xinput1_4` `sake_input::xinput1_4::Xinput`, ], },
+  1 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 [ `avrt` `sake_media::avrt::Avrt`, `bcrypt` `sake_advapi32::bcrypt::Bcrypt`, `bcryptprimitives` `sake_advapi32::bcryptprimitives::Bcryptprimitives`, `cabinet` `sake_services::cabinet::Cabinet`, `combase` `sake_services::combase::Combase`, `comctl32` `sake_comctl32::Comctl32`, `comdlg32` `sake_display::comdlg32::Comdlg32`, `crypt32` `sake_services::crypt32::Crypt32`, `d2d1` `sake_dxgi::d2d1::D2d1`, `d3d12` `sake_d3d12::d3d12::D3d12`, `d3d8` `sake_d3d9::d3d8::D3d8`, `d3d9` `sake_d3d9::d3d9::D3d9`, `d3dcompiler_47` `sake_d3d12::d3dcompiler::D3dcompiler`, `d3dx9_35` `sake_d3d12::d3dx9::D3dx9`, `ddraw` `sake_ddraw::ddraw::Ddraw`, `dinput8` `sake_input::dinput8::Dinput8`, `dnsapi` `sake_services::dnsapi::Dnsapi`, `dsound` `sake_dsound::Dsound`, `dwmapi` `sake_display::dwmapi::Dwmapi`, `dwrite` `sake_dwrite::Dwrite`, `dxgi` `sake_dxgi::dxgi::Dxgi`, `gdiplus` `sake_gdiplus::Gdiplus`, `hid` `sake_input::hid::Hid`, `imagehlp` `sake_services::imagehlp::Imagehlp`, `kernel.appcore` `sake_services::appcore::Appcore`, `mpr` `sake_services::mpr::Mpr`, `msacm32` `sake_msacm32::Msacm32`, `msdmo` `sake_media::msdmo::Msdmo`, `msimg32` `sake_display::msimg32::Msimg32`, `msvfw32` `sake_media::msvfw32::Msvfw32`, `ncrypt` `sake_advapi32::ncrypt::Ncrypt`, `oleaut32` `sake_oleaut32::Oleaut32`, `opengl32` `sake_opengl32::Opengl32`, `psapi` `sake_services::psapi::Psapi`, `quartz` `sake_quartz::Quartz`, `rpcrt4` `sake_services::rpcrt4::Rpcrt4`, `sfc` `sake_services::sfc::Sfc`, `shcore` `sake_display::shcore::Shcore`, `shell32` `sake_services::shell32::Shell32`, `shlwapi` `sake_shlwapi::Shlwapi`, `userenv` `sake_advapi32::userenv::Userenv`, `usp10` `sake_display::usp10::Usp10`, `uxtheme` `sake_display::uxtheme::Uxtheme`, `version` `sake_services::version::Version`, `windowscodecs` `sake_windowscodecs::Windowscodecs`, `winhttp` `sake_services::winhttp::Winhttp`, `winmm` `sake_winmm::Winmm`, `wintrust` `sake_services::wintrust::Wintrust`, `ws2_32` `sake_services::ws2_32::Ws2_32`, `x3daudio1_7` `sake_media::x3daudio1_7::X3daudio`, `xaudio2_9` `sake_media::xaudio2_9::state::Xaudio2`, `xinput1_4` `sake_input::xinput1_4::Xinput`, ], },
   2 [ `advapi32` `sake_advapi32::Advapi32`, `imm32` `sake_input::imm32::Imm32`, `sakenet` `sake_services::sakenet::Sakenet`, `wtsapi32` `sake_services::wtsapi32::Wtsapi32`, ],
 };
 `sake_windowscodecs::Listed` = <
@@ -9987,6 +10100,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 u32,
   9 `sake_windowscodecs::incoming::Waiting`,
   10? { 1? `sake_windowscodecs_core::incoming::lines::Lines`, },
+  11? { 1? `sake_windowscodecs::incoming::pulled::Pull`, },
 };
 `sake_windowscodecs::incoming::copy::Idat` = {
   1 u64,
@@ -9994,6 +10108,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 { 1? `sake_windowscodecs_core::incoming::pixels::Fetching`, },
   4 u32,
   5? u64,
+};
+`sake_windowscodecs::incoming::pulled::Pull` = {
+  1 u32,
+  2 `sake_image::place::Rect`,
+  3 `sake_image::file::jpeg::Shrink`,
+  4 list `sake_image::place::Rect`,
+  5 list packed u8,
 };
 `sake_windowscodecs::loads::Once` = {
   1 bool,
@@ -10157,6 +10278,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 packed u8,
   2 bool,
 };
+`sake_windowscodecs_core::incoming::exif::Plan` = {
+  1 list `sake_windowscodecs_core::incoming::exif::Read`,
+  2 { 1? u32, },
+};
+`sake_windowscodecs_core::incoming::exif::Read` = {
+  1 u32,
+  2 u32,
+};
 `sake_windowscodecs_core::incoming::lines::Layout` = {
   1 u64,
   2 u32,
@@ -10205,6 +10334,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5? { 1? `sake_windowscodecs_core::incoming::markers::Probe`, },
   6? bool,
   7? list `sake_windowscodecs_core::incoming::markers::Later`,
+  8? { 1? `sake_windowscodecs_core::incoming::exif::Plan`, },
 };
 `sake_windowscodecs_core::incoming::markers::Step` = <
   1 {},
@@ -10289,6 +10419,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 bool,
   7 u64,
   8 u32,
+  9? `sake_image::file::jpeg::Shrink`,
 };
 `sake_windowscodecs_core::incoming::sniffing::Sniffing` = <
   1 {},

@@ -8,7 +8,7 @@
 //! - 持てる番地は 127.0.0.0/8 と 0.0.0.0 だけ。
 //! - 閉じたソケットの番地と port は、すぐ次のソケットが持てる。CloseHandle で閉じても同じ。
 //!
-//! つながった流れの規則は [`stream`]、UDP の規則は [`datagram`] にある。
+//! つながった流れの規則は [`stream`]、UDP の規則は [`datagram`]、機械の外との通信は [`outside`]、名前を引く規則は [`resolve`] にある。
 
 use sake_ordered::BTreeMap;
 use sake_save::Save;
@@ -17,6 +17,8 @@ use crate::inet::streams::Streams;
 use crate::inet::{Claim, Endpoint, Ports, Right, Stack, Taken, Transport};
 
 pub mod datagram;
+pub mod outside;
+pub mod resolve;
 pub mod select;
 pub mod stream;
 
@@ -117,6 +119,9 @@ pub struct Machine<O: Ord> {
     /// UDP のソケットの受け口。
     #[save(9, absent = BTreeMap::new())]
     mailboxes: BTreeMap<u64, datagram::Mailbox>,
+    /// 外との通信。
+    #[save(10, absent = outside::Outside::default())]
+    outside: outside::Outside,
     /// 表に載せたソケットの番号。
     #[save(2)]
     numbers: BTreeMap<O, u64>,
@@ -135,6 +140,7 @@ impl<O: Ord> Default for Machine<O> {
             refusals: BTreeMap::new(),
             reasons: BTreeMap::new(),
             mailboxes: BTreeMap::new(),
+            outside: outside::Outside::default(),
             numbers: BTreeMap::new(),
             next: 0,
         }
@@ -213,6 +219,7 @@ impl<O: Copy + Ord> Machine<O> {
         self.refusals.remove(&number);
         self.reasons.remove(&number);
         self.mailboxes.remove(&number);
+        self.outside.dials.remove(&number);
         self.ports.release(number);
     }
 

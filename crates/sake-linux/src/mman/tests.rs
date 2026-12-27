@@ -23,7 +23,7 @@ impl Empty {
         let (kernel, _) = Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap();
         let mut spaces = Spaces::new(kernel, VecRegion::default()).unwrap();
         let process = spaces.create(abi.width()).unwrap();
-        let mut layout = Layout::new(abi, abi.lowest());
+        let mut layout = Layout::new(abi, abi.lowest(), 0);
         // (0x40_0000 で終わるプログラムがあった所)
         (layout.break_start, layout.break_now) = (0x40_0000, 0x40_0000);
         Empty { spaces, process, layout }

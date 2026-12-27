@@ -31,7 +31,7 @@ pub use self::draw::{ClassBrush, erase_background};
 mod making;
 pub mod metafile;
 pub mod object;
-pub mod packed;
+pub use sake_gdi32_core::packed;
 pub mod palette;
 pub mod path;
 pub mod pen;
@@ -1084,6 +1084,8 @@ impl Gdi {
         self.selected(handle, |state| state.brush)
     }
 }
+
+sake::portable_low!(Hgdi);
 
 #[cfg(kani)]
 mod proofs;

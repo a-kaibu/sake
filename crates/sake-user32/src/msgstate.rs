@@ -28,11 +28,11 @@ mod proofs;
 
 /// 関数の表。
 pub static APIS: [Api; 7] = [
-    row!(User32, "GetDoubleClickTime", get_double_click_time),
+    row!(User32, "GetDoubleClickTime", portable get_double_click_time),
     row!(User32, "GetInputState", get_input_state),
     row!(User32, "GetMessageExtraInfo", get_message_extra_info),
     row!(User32, "GetMessagePos", get_message_pos),
-    row!(User32, "GetMessageTime", get_message_time),
+    row!(User32, "GetMessageTime", portable get_message_time),
     row!(User32, "GetQueueStatus", get_queue_status),
     row!(User32, "SetMessageExtraInfo", set_message_extra_info),
 ];
@@ -61,7 +61,7 @@ const fn status(flags: u32, waiting: u32, fresh: u32) -> Option<u32> {
 /// - 後: 列の持つもの ([`super::queue::Queue::waiting`])、まだ見ていない出せるタイマ、更新の領域のある見えるウィンドウの種類 @test(sake::guests queuestat::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (比べるだけ)
-fn waiting(user: &User, thread: ThreadId, now: Instant) -> Result<u32, End> {
+pub(super) fn waiting(user: &User, thread: ThreadId, now: Instant) -> Result<u32, End> {
     let queue = user.queues.get(&thread).ok_or(state("メッセージの列が無い"))?;
     let timer = user.timers.iter().any(|timer| timer.thread == thread && timer.fires() <= now);
     let paint = user.windows.iter().any(|(hwnd, window)| window.thread == thread && !window.update.is_empty() && super::family::shown(user, *hwnd));

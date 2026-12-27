@@ -302,7 +302,7 @@ impl Windows {
         for arg in &callback.args {
             match arg {
                 Arg::Value(value) | Arg::Signed(value) => values.push(*value),
-                Arg::Pointer(value) => values.push(crate::win::calls::return_words_64(*value).0),
+                Arg::Pointer(value) => values.push(crate::win::ticks::return_words_64(*value).0),
                 Arg::Frame(bytes) => top = top.wrapping_add(bytes.wrapping_neg()),
                 Arg::Cleared { .. } => {}
                 Arg::Block(bytes) | Arg::Linked { bytes, .. } => {

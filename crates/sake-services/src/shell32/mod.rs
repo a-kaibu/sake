@@ -26,7 +26,10 @@ pub struct Shell32 {
     path_prepared: bool,
     /// 尋ねた利用者のフォルダー。
     #[save(2)]
-    pub(crate) lookups: folder::Lookups,
+    pub(crate) lookups: sake_shell32_core::folders::Lookups,
+    /// ITEMIDLIST を求めた CSIDL の番号の集合。
+    #[save(3, absent = 0)]
+    pub(crate) located: u64,
 }
 
 sake::win::leaf::leaf!(Shell32, Shell32, over Desk);

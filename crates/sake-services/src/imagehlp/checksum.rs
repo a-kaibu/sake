@@ -7,8 +7,7 @@
 
 use sake::end::End;
 use sake::guest::{Va, host_len};
-use sake::pe::u32_at;
-use sake_imagehlp_core::checksum::{Cut, FIELD, Header, NEW_HEADER, header, image_sum, summed};
+use sake_imagehlp_core::checksum::{Cut, Mapped, sums};
 use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::DataLength;
@@ -26,7 +25,7 @@ pub static APIS: [Api; 1] = [
 ///
 /// # 契約
 /// - 拒む: 触れられない番地は access violation の答え、測っていない使い方は `Unsupported`、kome の失敗なら `End`
-/// - 後: 長さ 0 と NULL の像は何も書かず ERROR_INVALID_PARAMETER で NULL。見出しが無ければ 0 と全ての語の和で NULL、知らない版なら 0 と 0 で NULL、他は欄の値と [`image_sum`] に長さを足したもので見出しの番地 @test(sake::guests checksum::the_default_host_matches_windows)
+/// - 後: 長さ 0 と NULL の像は何も書かず ERROR_INVALID_PARAMETER で NULL。見出しが無ければ 0 と全ての語の和で NULL、知らない版なら 0 と 0 で NULL、他は欄の値と [`sums`] のもので見出しの番地 @test(sake::guests checksum::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 一つ目の検査和を書いた後で止まる
 ///
@@ -41,26 +40,17 @@ fn check_sum_mapped_file(ctx: &mut Ctx<'_, '_, Imagehlp>, (base, length, field, 
         Ok(image) => image,
         Err(raised) => return Ok(raised),
     };
-    let (stored, computed, answer) = match header(&image) {
-        Header::Missing => (0, summed(0, &image).wrapping_add(length.0), 0),
-        Header::Unknown => (0, 0, 0),
-        Header::Found(place) => {
-            let computed = image_sum(&image, place).map_err(|cut| {
-                unsupported(API, match cut {
-                    Cut::HeaderCutShort => ImagehlpCase::HeaderCutShort,
-                    Cut::OddHeaderAndLength => ImagehlpCase::OddHeaderAndLength,
-                })
-            })?;
-            let stored = u32_at(&image, place.saturating_add(FIELD)).ok_or(unsupported(API, ImagehlpCase::HeaderCutShort))?;
-            let offset = u32_at(&image, NEW_HEADER).ok_or(unsupported(API, ImagehlpCase::HeaderCutShort))?;
-            (stored, computed.wrapping_add(length.0), base.wrapping_add(offset).get())
-        }
-    };
-    if let Err(raised) = ctx.write_or_raise(field, &stored.to_le_bytes())? {
+    let sums = sums(&image, Mapped { base: base.get(), length: length.0 }).map_err(|cut| {
+        unsupported(API, match cut {
+            Cut::HeaderCutShort => ImagehlpCase::HeaderCutShort,
+            Cut::OddHeaderAndLength => ImagehlpCase::OddHeaderAndLength,
+        })
+    })?;
+    if let Err(raised) = ctx.write_or_raise(field, &sums.stored.to_le_bytes())? {
         return Ok(raised);
     }
-    if let Err(raised) = ctx.write_or_raise(sum, &computed.to_le_bytes())? {
+    if let Err(raised) = ctx.write_or_raise(sum, &sums.computed.to_le_bytes())? {
         return Ok(raised);
     }
-    Ok(Reply::Return(answer))
+    Ok(Reply::Return(sums.header))
 }

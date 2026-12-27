@@ -36,7 +36,7 @@ pub static APIS: [Api; 5] = [
     api!(Kernel32, "FlsGetValue", fls_get_value),
     api!(Kernel32, "FlsGetValue2", fls_get_value2),
     api!(Kernel32, "FlsSetValue", fls_set_value),
-    api!(Kernel32, "FlsFree", fls_free),
+    api!(Kernel32, "FlsFree", portable fls_free),
 ];
 
 /// `FlsAlloc` の失敗 (FLS_OUT_OF_INDEXES)。
@@ -52,6 +52,8 @@ impl FromArg for Raw {
         Raw(raw)
     }
 }
+
+crate::portable_low!(Raw);
 
 /// 番号と、スレッドごとの値。
 pub(in crate::win) type Fls = sake_kernel32_core::thread::fls::Fls<ThreadId>;
@@ -141,7 +143,7 @@ fn put(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, raw: u32, value: u64)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn fls_get_value(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw),): (Raw,)) -> Result<Reply, End> {
-    let (low, _) = crate::win::calls::return_words_64(load(ctx, "FlsGetValue", raw)?);
+    let (low, _) = crate::win::ticks::return_words_64(load(ctx, "FlsGetValue", raw)?);
     Ok(Reply::Return(low))
 }
 
@@ -156,7 +158,7 @@ fn fls_set_value(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw), value): (Raw, Va)) 
 
 /// 最後のエラーを変えない [`fls_get_value`]。
 fn fls_get_value2(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw),): (Raw,)) -> Result<Reply, End> {
-    let (low, _) = crate::win::calls::return_words_64(peek(ctx, "FlsGetValue2", raw)?.absent(Absent::NotFound, 0));
+    let (low, _) = crate::win::ticks::return_words_64(peek(ctx, "FlsGetValue2", raw)?.absent(Absent::NotFound, 0));
     Ok(Reply::Return(low))
 }
 

@@ -25,9 +25,9 @@ use crate::{Hwnd, Rect, User};
 
 /// まとめて窓を動かす関数。
 pub(crate) static APIS: [Api; 3] = [
-    row!(User32, "BeginDeferWindowPos", begin_defer_window_pos),
-    row!(User32, "DeferWindowPos", defer_window_pos),
-    row!(User32, "EndDeferWindowPos", end_defer_window_pos),
+    row!(User32, "BeginDeferWindowPos", portable begin_defer_window_pos),
+    row!(User32, "DeferWindowPos", portable defer_window_pos),
+    row!(User32, "EndDeferWindowPos", portable end_defer_window_pos),
 ];
 
 /// 束に覚えた一つのウィンドウ: SetWindowPos の引数。

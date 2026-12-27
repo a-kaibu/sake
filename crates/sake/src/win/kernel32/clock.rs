@@ -20,22 +20,22 @@ use crate::win::kernel32::Kernel32;
 use kome::Instant;
 
 pub(in crate::win) use sake_variant::calendar::{DAY_SECONDS, civil};
-pub(in crate::win) use sake_kernel32_core::clock::{SECOND, file_time};
+pub use sake_kernel32_core::clock::{SECOND, file_time};
 use sake_kernel32_core::clock::{LARGEST, Times, calendar, order_of, to_local, to_utc};
 
 /// 時計の関数。
 pub static APIS: [Api; 11] = [
-    api!(Kernel32, "GetSystemTimeAsFileTime", get_system_time_as_file_time),
-    api!(Kernel32, "GetSystemTime", get_system_time),
-    api!(Kernel32, "GetLocalTime", get_local_time),
-    api!(Kernel32, "GetTimeZoneInformation", get_time_zone_information),
-    api!(Kernel32, "FileTimeToLocalFileTime", file_time_to_local_file_time),
-    api!(Kernel32, "FileTimeToSystemTime", file_time_to_system_time),
-    api!(Kernel32, "LocalFileTimeToFileTime", local_file_time_to_file_time),
-    api!(Kernel32, "CompareFileTime", compare_file_time),
-    api!(Kernel32, "GetTickCount64", get_tick_count64),
-    api!(Kernel32, "QueryPerformanceFrequency", query_performance_frequency),
-    api!(Kernel32, "QueryPerformanceCounter", query_performance_counter),
+    api!(Kernel32, "GetSystemTimeAsFileTime", portable get_system_time_as_file_time),
+    api!(Kernel32, "GetSystemTime", portable get_system_time),
+    api!(Kernel32, "GetLocalTime", portable get_local_time),
+    api!(Kernel32, "GetTimeZoneInformation", portable get_time_zone_information),
+    api!(Kernel32, "FileTimeToLocalFileTime", portable file_time_to_local_file_time),
+    api!(Kernel32, "FileTimeToSystemTime", portable file_time_to_system_time),
+    api!(Kernel32, "LocalFileTimeToFileTime", portable local_file_time_to_file_time),
+    api!(Kernel32, "CompareFileTime", portable compare_file_time),
+    api!(Kernel32, "GetTickCount64", portable get_tick_count64),
+    api!(Kernel32, "QueryPerformanceFrequency", portable query_performance_frequency),
+    api!(Kernel32, "QueryPerformanceCounter", portable query_performance_counter),
 ];
 
 /// `TIME_ZONE_INFORMATION` の大きさ。

@@ -2,6 +2,7 @@
 //!
 //! 受ける組と拒む組、説明を渡さないときの見え方は実機 (guest/d3d11make.golden・d3d11buffers.golden・d3d11lines.golden) の答え。
 
+use crate::unit::Uses;
 use super::resource::Subresource;
 use sake_num::{Absent, OrAbsent as _};
 use super::describe::{DEPTH, Refused, SHADER, TARGET, UNORDERED, Unmeasured};
@@ -403,7 +404,7 @@ pub fn check<R, M>(role: Role, id: R, resource: &Resource<M>, desc: Option<[u32;
     let format = if format == 0 { resource.format } else { format };
     let word = role == Role::Unordered && matches!(format, R32_FLOAT | R32_UINT | R32_SINT) && WORDS.contains(&resource.format);
     let cast = if typeless(resource.format) { word || (family(format) == resource.format && !typeless(format)) } else { format == resource.format };
-    if resource.bind & bind == 0 || !cast || !serves(format, bits) || flags & !3 != 0 {
+    if resource.bind & bind == 0 || !cast || !serves(format, Uses(bits)) || flags & !3 != 0 {
         return Err(Refused::Bad);
     }
     let dimension = dimension.ok_or(Refused::Bad)?;

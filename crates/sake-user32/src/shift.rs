@@ -26,7 +26,7 @@ use crate::{Hwnd, Rect, User, family, imewnd, needs};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    row!(User32, "ScrollWindow", scroll_window),
+    row!(User32, "ScrollWindow", portable scroll_window),
     row!(User32, "ScrollWindowEx", scroll_window_ex),
 ];
 

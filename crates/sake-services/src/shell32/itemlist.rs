@@ -1,174 +1,43 @@
-//! 特別なフォルダーの ITEMIDLIST (shell32 の `SHGetSpecialFolderLocation`・`SHGetPathFromIDListA`)。
+//! 特別なフォルダーの ITEMIDLIST (shell32 の `SHGetFolderLocation`・`SHGetSpecialFolderLocation`・`SHGetPathFromIDListA`・`W`・`ILFree`)。
 //!
-//! Windows 実機 (guest/shfolder.golden) で測った:
-//! - SHGetSpecialFolderLocation は CSIDL_PERSONAL を項目 1 つ、CSIDL_APPDATA と CSIDL_LOCAL_APPDATA を項目 6 つ
-//!   (コンピューター・ドライブ・Users・利用者・AppData・Roaming か Local) の ITEMIDLIST にし、IMalloc で返せる
-//!   ブロック (DidAlloc が 1) に置いて S_OK、最後のエラーを 0 にする。知らない番号 0x7F は出力を NULL にして
-//!   E_INVALIDARG、出力先が NULL なら E_INVALIDARG。どちらも最後のエラーは変えない。
-//! - SHGetPathFromIDListA は道筋を書いて TRUE、最後のエラーを 0 にする。NULL の ITEMIDLIST は入れ物の先頭を 0 にして
-//!   FALSE、最後のエラーは変えない。
+//! Windows 実機 (guest/shfolder.golden・guest/shpaths.golden・guest/shlocs.golden) で測った:
+//! - ITEMIDLIST を求めると IMalloc で返せるブロックに置いて S_OK。最後のエラーはフォルダーごとの初めての問い合わせが 0、以後は
+//!   ERROR_NO_TOKEN で、CSIDL_FLAG_CREATE なら ERROR_ALREADY_EXISTS。二つの関数は同じ覚えを使う。道筋の関数の組
+//!   ([`sake_shell32_core::folders::Lookups`]) も覚えさせる。知らない番号は出力を NULL にして E_INVALIDARG、最後のエラーは変えない。
+//! - SHGetPathFromIDList は道筋を書いて TRUE、最後のエラーを 0 にする。道筋の無い一覧 (ドライブ) は空の文字列を書いて FALSE。
+//!   NULL の ITEMIDLIST は入れ物の先頭を 0 にして FALSE、最後のエラーは変えない。
 //!
-//! 項目の中身 (SHITEMID の abID) は Windows では機械と利用者ごとに違い、決まった形を持たない (shell の名前空間の
-//! 拡張ごとの形)。sake は利用者 `sake` の道筋を、項目の数を測った数に合わせて [`encode`] の形で書き、
-//! SHGetPathFromIDListA はその形だけを読む。
-
-#[cfg(kani)]
-mod proofs;
+//! 項目の形は [`sake_shell32_core::itemlist`]。
 
 use sake::win::args::Hwnd;
-use sake::win::args::Csidl;
+use sake::win::args::{Csidl, Flags};
 use crate::shell32::cases::Shell32Case;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
 use sake::win::error::WinError;
+use sake::win::handles::Handle as KernelHandle;
 use sake::win::Reply;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::ctx::Ctx;
-use crate::shell32::Shell32;
+use sake_shell32_core::itemlist::{item_at, Shown, append_item, encode, first_located, items, split_csidl};
+use crate::shell32::{Shell32, needs};
+use crate::shell32::folder::{CREATE, DRIVES, UNKNOWN_NUMBERS};
+use sake_shell32_core::folders::{Asked, Folder};
 
 /// ITEMIDLIST の関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 5] = [
     api!(Shell32, "SHGetSpecialFolderLocation", sh_get_special_folder_location, loads FolderList),
+    api!(Shell32, "SHGetFolderLocation", sh_get_folder_location, loads FolderList),
     api!(Shell32, "SHGetPathFromIDListA", sh_get_path_from_id_list_a),
+    api!(Shell32, "SHGetPathFromIDListW", sh_get_path_from_id_list_w),
+    api!(Shell32, "ILFree", il_free),
 ];
 
-/// 文書のフォルダー (CSIDL_PERSONAL)。
-const CSIDL_PERSONAL: u32 = 5;
-/// 利用者ごとのアプリケーションのデータ (CSIDL_APPDATA)。
-const CSIDL_APPDATA: u32 = 0x1A;
-/// 機械に置くアプリケーションのデータ (CSIDL_LOCAL_APPDATA)。
-const CSIDL_LOCAL_APPDATA: u32 = 0x1C;
-/// 32 ビットの実行ファイルのプログラムのフォルダー (CSIDL_PROGRAM_FILES)。
-const CSIDL_PROGRAM_FILES: u32 = 0x26;
-/// 測った知らない番号。
-const UNKNOWN_FOLDER: u32 = 0x7F;
 /// E_INVALIDARG。
 const E_INVALIDARG: u32 = 0x8007_0057;
-/// sake の項目の印 (SHITEMID の大きさの後の 2 バイト)。
-const MARK: [u8; 2] = *b"sk";
-/// 読む項目の数の上限 (sake の項目は多くても 6 つ)。
+/// 読む項目の数の上限 (sake の項目は多くても 10 個)。
 const MOST_ITEMS: usize = 16;
-
-/// sake の項目の種類 (印の後の 1 バイト)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    /// 道筋の全体 (CSIDL_PERSONAL の 1 つの項目)。
-    Whole = 1,
-    /// コンピューター (文字を持たない)。
-    Computer = 2,
-    /// ドライブ (`C:`)。
-    Drive = 3,
-    /// ディレクトリの名前。
-    Name = 4,
-}
-
-impl Kind {
-    /// 種類のバイト ([`kind_of`] の逆)。
-    ///
-    /// # 契約
-    /// - 後: `kind_of(k.byte()) == Some(k)` @kani(shell_item_kinds)
-    ///
-    /// 篩型で絞らない: 種類はどれでも (表を引くだけ)
-    #[must_use]
-    pub const fn byte(self) -> u8 {
-        match self {
-            Kind::Whole => 1,
-            Kind::Computer => 2,
-            Kind::Drive => 3,
-            Kind::Name => 4,
-        }
-    }
-}
-
-/// 種類のバイト `byte` の種類。
-///
-/// # 契約
-/// - 拒む: 1 から 4 でなければ `None`
-/// - 後: その種類 @kani(shell_item_kinds)
-///
-/// 篩型で絞らない: バイトはどの値でも (表と比べるだけ)
-pub const fn kind_of(byte: u8) -> Option<Kind> {
-    match byte {
-        1 => Some(Kind::Whole),
-        2 => Some(Kind::Computer),
-        3 => Some(Kind::Drive),
-        4 => Some(Kind::Name),
-        _ => None,
-    }
-}
-
-/// 特別なフォルダー `folder` の項目の並び (種類と文字)。
-///
-/// # 契約
-/// - 拒む: CSIDL_PERSONAL・CSIDL_APPDATA・CSIDL_LOCAL_APPDATA でなければ `None`
-/// - 後: CSIDL_PERSONAL は道筋の全体の 1 つ、他はコンピューター・ドライブ・Users・sake・AppData・Roaming か Local の 6 つ (guest/shfolder.golden の items) @test(sake::guests shfolder::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表と比べるだけ)
-const fn folder_items(folder: u32) -> Option<&'static [(Kind, &'static [u8])]> {
-    const ROAMING: [(Kind, &[u8]); 6] = [(Kind::Computer, b""), (Kind::Drive, b"C:"), (Kind::Name, b"Users"), (Kind::Name, b"sake"), (Kind::Name, b"AppData"), (Kind::Name, b"Roaming")];
-    const LOCAL: [(Kind, &[u8]); 6] = [(Kind::Computer, b""), (Kind::Drive, b"C:"), (Kind::Name, b"Users"), (Kind::Name, b"sake"), (Kind::Name, b"AppData"), (Kind::Name, b"Local")];
-    const PERSONAL: [(Kind, &[u8]); 1] = [(Kind::Whole, b"C:\\Users\\sake\\Documents")];
-    const PROGRAM_FILES: [(Kind, &[u8]); 3] = [(Kind::Computer, b""), (Kind::Drive, b"C:"), (Kind::Name, b"Program Files (x86)")];
-    match folder {
-        CSIDL_PROGRAM_FILES => Some(&PROGRAM_FILES),
-        CSIDL_PERSONAL => Some(&PERSONAL),
-        CSIDL_APPDATA => Some(&ROAMING),
-        CSIDL_LOCAL_APPDATA => Some(&LOCAL),
-        _ => None,
-    }
-}
-
-/// 項目の並び `items` の ITEMIDLIST のバイト (各項目は大きさの 2 バイト・印・種類・文字、終わりに 0 の 2 バイト)。
-///
-/// # 契約
-/// - 拒む: 5 + 文字の長さが 65535 を越える項目があれば `None`
-/// - 後: 各項目の大きさは 5 + 文字の長さ、終わりは 0 の 2 バイト @test(sake::guests shfolder::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 並びはどの長さでも (写すだけ)
-fn encode(items: &[(Kind, &[u8])]) -> Option<Vec<u8>> {
-    let mut bytes = Vec::new();
-    for &(kind, text) in items {
-        let size = u16::try_from(text.len().checked_add(5)?).ok()?;
-        bytes.extend_from_slice(&size.to_le_bytes());
-        bytes.extend_from_slice(&MARK);
-        bytes.push(kind.byte());
-        bytes.extend_from_slice(text);
-    }
-    bytes.extend_from_slice(&[0, 0]);
-    Some(bytes)
-}
-
-/// 項目 `item` (大きさの 2 バイトを除く) の道筋への足し方を `path` に施す。
-///
-/// # 契約
-/// - 拒む: sake の印と種類で始まらなければ `None` (`path` は変えない)
-/// - 後: 全体はその道筋、ドライブはその名前と `\`、名前は (前が `\` で終わらなければ `\` を挟んで) その名前を足す。コンピューターは何も足さない @kani(shell_item_kinds)
-/// - 変える: path
-///
-/// 篩型で絞らない: 項目はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&mut Vec<u8>, &[u8]) -> Option<()>)]
-pub fn append_item(path: &mut Vec<u8>, item: &[u8]) -> Option<()> {
-    let (Some(&m0), Some(&m1), Some(&kind), Some(text)) = (item.first(), item.get(1), item.get(2), item.get(3..)) else { return None };
-    if [m0, m1] != MARK {
-        return None;
-    }
-    match kind_of(kind)? {
-        Kind::Whole => path.extend_from_slice(text),
-        Kind::Computer => {}
-        Kind::Drive => {
-            path.extend_from_slice(text);
-            path.push(b'\\');
-        }
-        Kind::Name => {
-            if path.last().is_some_and(|last| *last != b'\\') {
-                path.push(b'\\');
-            }
-            path.extend_from_slice(text);
-        }
-    }
-    Some(())
-}
 
 /// `bytes` を CoTaskMemFree で返せる新しいブロックに書き、出力先 `out` に番地を書く。`api` は拒むときの名前。
 ///
@@ -187,65 +56,149 @@ pub(super) fn give(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, bytes: &[u
     abi::write_u32(ctx.process(), ctx.env(), out, block).or_unsupported(api, Shell32Case::UnwritableOut)
 }
 
+/// 番号 `csidl` (旗を含む) のフォルダーの ITEMIDLIST を `out` に置いて HRESULT を返す。
+///
+/// # 契約
+/// - 拒む: CSIDL_FLAG_CREATE の他の旗、測っていない番号、取れないヒープ、書けない出力先は `End`
+/// - 後: 知らない番号は `out` に NULL を書いて E_INVALIDARG。他は ITEMIDLIST を置き、最後のエラーは作る指定なら ERROR_ALREADY_EXISTS、
+///   番号の初めての問い合わせなら 0、以後は ERROR_NO_TOKEN @test(sake::guests shpaths::the_default_host_matches_windows) @test(sake::guests shlocs::the_default_host_matches_windows) @test(sake::guests shfolder::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
+fn locate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, csidl: u32, out: Va) -> Result<Reply, End> {
+    let (number, flags) = split_csidl(csidl);
+    if flags & !CREATE != 0 {
+        return Err(unsupported(api, Shell32Case::FolderFlags));
+    }
+    let folder = Folder::of_csidl(number);
+    if folder.is_none() && number != DRIVES {
+        if !UNKNOWN_NUMBERS.contains(&number) {
+            return Err(unsupported(api, Shell32Case::UnmeasuredFolder));
+        }
+        abi::write_u32(ctx.process(), ctx.env(), out, 0).or_unsupported(api, Shell32Case::UnwritableOut)?;
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    let path = folder.map(Folder::path);
+    let shown = match (folder, &path) {
+        (Some(Folder::Documents), Some(path)) => Shown::Whole(path),
+        (Some(folder), _) => Shown::Under(folder.listed()),
+        (None, _) => Shown::Computer,
+    };
+    let bytes = encode(&items(shown)).ok_or(unsupported(api, Shell32Case::HeapExhausted))?;
+    give(ctx, api, &bytes, out)?;
+    let first = first_located(&mut ctx.dll_mut().located, number);
+    let creating = flags == CREATE;
+    if let Some(folder) = folder {
+        needs::present(ctx, folder.parts())?;
+        ctx.dll_mut().lookups.after(folder, if creating { Asked::Create } else { Asked::Current });
+    }
+    ctx.set_last_error(if creating { WinError::ALREADY_EXISTS } else if first { WinError::SUCCESS } else { WinError::NO_TOKEN })?;
+    Ok(Reply::Return(0))
+}
+
 /// `SHGetSpecialFolderLocation(持ち主, 番号, 出力先)`。
 ///
 /// # 契約
-/// - 拒む: [`folder_items`] の他で 0x7F でもない番号 (Windows で測っていない)、取れないヒープかブロックの大きさにできない ITEMIDLIST、書けないブロックか出力先なら `End`
-/// - 後: 出力先が NULL なら E_INVALIDARG。0x7F は出力に NULL を書いて E_INVALIDARG (どちらも最後のエラーは変えない)。他は ITEMIDLIST をヒープのブロックに書いて出力に番地を書き、最後のエラーを 0 にして S_OK (guest/shfolder.golden の *.hr・*.idl・unknown・null_out) @test(sake::guests shfolder::the_default_host_matches_windows)
+/// - 拒む: [`locate`] の拒むもの
+/// - 後: 出力先が NULL なら E_INVALIDARG (最後のエラーは変えない)。他は [`locate`] @test(sake::guests shfolder::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hwnd, Csidl, Va)) -> Result<Reply, End>)]
 fn sh_get_special_folder_location(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, folder, out): (Hwnd, Csidl, Va)) -> Result<Reply, End> {
-    const API: &str = "SHGetSpecialFolderLocation";
     if out.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let Some(items) = folder_items(folder.0) else {
-        if folder.0 == UNKNOWN_FOLDER {
-            abi::write_u32(ctx.process(), ctx.env(), out, 0).or_unsupported(API, Shell32Case::UnwritableOut)?;
-            return Ok(Reply::Return(E_INVALIDARG));
-        }
-        return Err(unsupported(API, Shell32Case::UnmeasuredLocationFolder));
-    };
-    let bytes = encode(items).ok_or(unsupported(API, Shell32Case::HeapExhausted))?;
-    give(ctx, API, &bytes, out)?;
-    ctx.set_last_error(WinError::SUCCESS)?;
-    Ok(Reply::Return(0))
+    locate(ctx, "SHGetSpecialFolderLocation", folder.0, out)
 }
 
-/// `SHGetPathFromIDListA(ITEMIDLIST, 入れ物)`。
+/// `SHGetFolderLocation(持ち主, CSIDL と旗, トークン, 予約, 出力先)`。
 ///
 /// # 契約
-/// - 拒む: 読めない ITEMIDLIST、[`append_item`] の拒む項目か多すぎる項目 (sake が作っていない ITEMIDLIST)、書けない入れ物なら `End`
-/// - 後: NULL の ITEMIDLIST は入れ物の先頭に 0 を書いて FALSE、最後のエラーは変えない (guest/shfolder.golden の null_idl)。他は項目を順に [`append_item`] で道筋にして終わりの 0 と書き、最後のエラーを 0 にして TRUE (*.path) @test(sake::guests shfolder::the_default_host_matches_windows)
+/// - 拒む: NULL でないトークン、0 と 1 の他の予約の値、NULL の出力先、[`locate`] の拒むもの
+/// - 後: [`locate`] (予約の値は見ない、guest/shpaths.golden) @test(sake::guests shpaths::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 道筋を書いた後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Va, Va)) -> Result<Reply, End>)]
-fn sh_get_path_from_id_list_a(ctx: &mut Ctx<'_, '_, Shell32>, (list, buffer): (Va, Va)) -> Result<Reply, End> {
-    const API: &str = "SHGetPathFromIDListA";
-    if list.get() == 0 {
-        abi::write_bytes(ctx.process(), ctx.env(), buffer, &[0]).or_unsupported(API, Shell32Case::UnwritableBuffer)?;
-        return Ok(Reply::Return(FALSE));
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hwnd, Csidl, KernelHandle, Flags, Va)) -> Result<Reply, End>)]
+fn sh_get_folder_location(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, folder, token, reserved, out): (Hwnd, Csidl, KernelHandle, Flags, Va)) -> Result<Reply, End> {
+    const API: &str = "SHGetFolderLocation";
+    if token.0 != 0 {
+        return Err(unsupported(API, Shell32Case::FolderToken));
     }
+    if reserved.0 > 1 || out.get() == 0 {
+        return Err(unsupported(API, Shell32Case::FolderFlags));
+    }
+    locate(ctx, API, folder.0, out)
+}
+
+/// ITEMIDLIST `list` の道筋。
+///
+/// # 契約
+/// - 拒む: 読めない ITEMIDLIST と、[`append_item`] の拒む項目か多すぎる項目 (sake が作っていない ITEMIDLIST) は `End`
+/// - 後: 項目を順に道筋にしたもの @test(sake::guests shpaths::the_default_host_matches_windows)
+/// - 変える: なし
+fn path_of(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, list: Va) -> Result<Vec<u8>, End> {
     let mut path = Vec::new();
     let mut at = list;
     for _ in 0..MOST_ITEMS {
-        let head = abi::read_vec(ctx.process(), ctx.env(), at, 2).or_unsupported(API, Shell32Case::UnreadableItemList)?;
-        let (Some(&low), Some(&high)) = (head.first(), head.get(1)) else { return Err(unsupported(API, Shell32Case::UnreadableItemList)) };
+        let head = abi::read_vec(ctx.process(), ctx.env(), at, 2).or_unsupported(api, Shell32Case::UnreadableItemList)?;
+        let (Some(&low), Some(&high)) = (head.first(), head.get(1)) else { return Err(unsupported(api, Shell32Case::UnreadableItemList)) };
         let size = u16::from_le_bytes([low, high]);
         if size == 0 {
-            path.push(0);
-            abi::write_bytes(ctx.process(), ctx.env(), buffer, &path).or_unsupported(API, Shell32Case::UnwritableBuffer)?;
-            ctx.set_last_error(WinError::SUCCESS)?;
-            return Ok(Reply::Return(TRUE));
+            return Ok(path);
         }
-        let body = abi::read_vec(ctx.process(), ctx.env(), at.wrapping_add(2), usize::from(size).saturating_sub(2)).or_unsupported(API, Shell32Case::UnreadableItemList)?;
-        append_item(&mut path, &body).ok_or(unsupported(API, Shell32Case::ForeignItemList))?;
-        at = at.wrapping_add(u32::from(size));
+        let item = item_at(at.get(), size);
+        let body = abi::read_vec(ctx.process(), ctx.env(), Va::new(item.body), item.len).or_unsupported(api, Shell32Case::UnreadableItemList)?;
+        append_item(&mut path, &body).ok_or(unsupported(api, Shell32Case::ForeignItemList))?;
+        at = Va::new(item.next);
     }
-    Err(unsupported(API, Shell32Case::ForeignItemList))
+    Err(unsupported(api, Shell32Case::ForeignItemList))
+}
+
+/// `SHGetPathFromIDList(ITEMIDLIST, 入れ物)` の A か W。`unit` は道筋のバイトを入れ物の文字にする。
+///
+/// # 契約
+/// - 拒む: [`path_of`] の拒むものと書けない入れ物は `End`
+/// - 後: NULL の ITEMIDLIST は入れ物の先頭に 0 を書いて FALSE、最後のエラーは変えない。他は道筋と終わりの 0 を書いて最後のエラーを 0 に
+///   し、道筋があれば TRUE、無ければ FALSE @test(sake::guests shfolder::the_default_host_matches_windows) @test(sake::guests shpaths::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 道筋を書いた後で最後のエラーを書く途中で止まる
+fn path_from(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, (list, buffer): (Va, Va), unit: fn(&[u8]) -> Vec<u8>) -> Result<Reply, End> {
+    if list.get() == 0 {
+        abi::write_bytes(ctx.process(), ctx.env(), buffer, &unit(&[0])).or_unsupported(api, Shell32Case::UnwritableBuffer)?;
+        return Ok(Reply::Return(FALSE));
+    }
+    let mut path = path_of(ctx, api, list)?;
+    let found = !path.is_empty();
+    path.push(0);
+    abi::write_bytes(ctx.process(), ctx.env(), buffer, &unit(&path)).or_unsupported(api, Shell32Case::UnwritableBuffer)?;
+    ctx.set_last_error(WinError::SUCCESS)?;
+    Ok(Reply::Return(if found { TRUE } else { FALSE }))
+}
+
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Va, Va)) -> Result<Reply, End>)]
+fn sh_get_path_from_id_list_a(ctx: &mut Ctx<'_, '_, Shell32>, args: (Va, Va)) -> Result<Reply, End> {
+    path_from(ctx, "SHGetPathFromIDListA", args, <[u8]>::to_vec)
+}
+
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Va, Va)) -> Result<Reply, End>)]
+fn sh_get_path_from_id_list_w(ctx: &mut Ctx<'_, '_, Shell32>, args: (Va, Va)) -> Result<Reply, End> {
+    // sake の道筋は ASCII の字だけなので、各バイトがそのまま UTF-16 の単位になる。
+    path_from(ctx, "SHGetPathFromIDListW", args, |path| path.iter().flat_map(|&byte| u16::from(byte).to_le_bytes()).collect())
+}
+
+/// `ILFree(ITEMIDLIST)`。
+///
+/// # 契約
+/// - 拒む: NULL でもブロックでもない番地 (Windows で測っていない) は `End`
+/// - 後: NULL なら何もしない。他はブロックを解放する。最後のエラーは変えない @test(sake::guests shpaths::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: 番地はどの値でも (ヒープが確かめる)
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Va,)) -> Result<Reply, End>)]
+fn il_free(ctx: &mut Ctx<'_, '_, Shell32>, (block,): (Va,)) -> Result<Reply, End> {
+    if block.get() != 0 && !ctx.heap_free(block.get()) {
+        return Err(unsupported("ILFree", Shell32Case::ForeignItemList));
+    }
+    Ok(Reply::Return(0))
 }

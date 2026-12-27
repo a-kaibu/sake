@@ -6,6 +6,8 @@
 //! WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送り、
 //! WM_RBUTTONUP は WM_CONTEXTMENU を送り、WM_PAINT は描き直しを済ませる。
 
+use crate::seq::Words;
+use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
 use sake::win::args::{Lparam, MessageNumber, Wparam};
 use crate::cases::User32Case;
@@ -249,7 +251,7 @@ fn set_text(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, handle: Hwnd, lpara
     let active = ctx.dll().desktop.activation.active() == Some(handle) && !ctx.dll().desktop.activation.behind();
     let flags = DC_TEXT | if active { DC_ACTIVE } else { 0 };
     match reply {
-        Reply::Return(TRUE) if shown => seq::run(ctx, thread, vec![Step::Send(Send::values(handle, WM_NCUAHDRAWCAPTION, flags, 0))], Done::Value(TRUE)),
+        Reply::Return(TRUE) if shown => seq::run(ctx, thread, vec![Step::Send(Send::values(handle, Words { message: WM_NCUAHDRAWCAPTION, wparam: flags, lparam: 0 }))], Done::Value(TRUE)),
         Reply::Return(value) => Ok(Reply::Return(value)),
         reply @ (Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_) | Reply::Fiber(_)) => Ok(reply),
     }
@@ -278,10 +280,10 @@ fn window_pos_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32, cl
     };
     let (width, height) = client_rect.size();
     let kind = if ctx.dll().iconics.minimized(handle) { SIZE_MINIMIZED } else { SIZE_RESTORED };
-    let size = Send::values(handle, WM_SIZE, kind, (height & 0xFFFF) << 16 | (width & 0xFFFF));
+    let size = Send::values(handle, Words { message: WM_SIZE, wparam: kind, lparam: (height & 0xFFFF) << 16 | (width & 0xFFFF) });
     let family = ctx.dll().window(handle.0).ok_or(state("位置の変わったウィンドウが無い"))?.family;
     let corner = super::family::relative(ctx.dll(), family, client_rect).ok_or(state("子の親が無い"))?;
-    let origin = Send::values(handle, WM_MOVE, 0, point_lparam(corner));
+    let origin = Send::values(handle, Words { message: WM_MOVE, wparam: 0, lparam: point_lparam(corner) });
     let steps = match (flags & SWP_NOCLIENTMOVE != 0, flags & SWP_NOCLIENTSIZE != 0) {
         (true, true) => return Ok(Reply::Return(0)),
         (true, false) => vec![Step::Send(size)],
@@ -340,14 +342,14 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
             if ctx.dll_mut().desktop.alt_tap.take() != Some(handle) {
                 return Ok(Reply::Return(0));
             }
-            let send = Send::values(handle, super::syscommand::WM_SYSCOMMAND, super::syscommand::SC_KEYMENU, 0);
+            let send = Send::values(handle, Words { message: super::syscommand::WM_SYSCOMMAND, wparam: super::syscommand::SC_KEYMENU, lparam: 0 });
             seq::run(ctx, at.thread, vec![Step::Send(send)], Done::Value(0))
         }
         // メニューの行を押すと、押した点を持つ SC_MOUSEMENU を送る (guest/menubar.golden)。
         // メニューの行の上の動きは、指した項目を描き替えるだけでメッセージを出さない (guest/menubar.golden の bar.hover)。
         WM_NCMOUSEMOVE if wparam.0 == HTMENU && ctx.dll().draws_no_menus() => Ok(Reply::Return(0)),
         WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK if wparam.0 == HTMENU => {
-            let send = Send::values(handle, super::syscommand::WM_SYSCOMMAND, super::syscommand::SC_MOUSEMENU_BAR, lparam.0);
+            let send = Send::values(handle, Words { message: super::syscommand::WM_SYSCOMMAND, wparam: super::syscommand::SC_MOUSEMENU_BAR, lparam: lparam.0 });
             seq::run(ctx, at.thread, vec![Step::Send(send)], Done::Value(0))
         }
         WM_WINDOWPOSCHANGED => window_pos_changed(ctx, handle, lparam.0, client_rect),
@@ -427,7 +429,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         WM_RBUTTONUP => {
             let client = point(lparam.0);
             let screen = Point { x: client.x.wrapping_add(client_rect.left), y: client.y.wrapping_add(client_rect.top) };
-            seq::run(ctx, at.thread, vec![Step::Send(Send::values(handle, WM_CONTEXTMENU, hwnd.0, point_lparam(screen)))], Done::Value(0))
+            seq::run(ctx, at.thread, vec![Step::Send(Send::values(handle, Words { message: WM_CONTEXTMENU, wparam: hwnd.0, lparam: point_lparam(screen) }))], Done::Value(0))
         }
         super::family::WM_CANCELMODE if ctx.dll().desktop.capture.is_some() => Err(unsupported(api, User32Case::CancelModeWithCapture)),
         // 枠の無いポップアップの WM_NCPAINT は描くものが無い。WM_GETMINMAXINFO は渡された値を変えない。メニューの知らせと WM_SETFONT は何もしない (guest/translateaccel.golden・wizform.golden)。
@@ -505,7 +507,7 @@ fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Re
         return Ok(Reply::Return(0));
     }
     let notify = if wparam != 0 { IMN_OPENSTATUSWINDOW } else { IMN_CLOSESTATUSWINDOW };
-    seq::run(ctx, at.thread, vec![Step::Send(Send::values(handle, WM_IME_NOTIFY, notify, 0))], Done::Value(0))
+    seq::run(ctx, at.thread, vec![Step::Send(Send::values(handle, Words { message: WM_IME_NOTIFY, wparam: notify, lparam: 0 }))], Done::Value(0))
 }
 
 /// WM_NCACTIVATE の既定の処理: メニューの行のあるウィンドウは、wParam が 0 なら非活性の色で、他は活性の色で
@@ -524,7 +526,7 @@ fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Re
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 fn nc_activate(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
     let at = ctx.at();
-    if ctx.dll().window(handle.0).is_some_and(|window| window.menu.is_none() && super::frame::tool_window(window.style, window.ex_style)) {
+    if ctx.dll().window(handle.0).is_some_and(|window| window.menu.is_none() && super::frame::tool_window(Styles { style: window.style, ex_style: window.ex_style })) {
         return Ok(Reply::Return(TRUE));
     }
     match ctx.dll().window(handle.0).map(|window| window.menu.is_some()) {

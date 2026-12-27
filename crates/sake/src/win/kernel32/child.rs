@@ -49,7 +49,7 @@ pub static APIS: [Api; 4] = [
     api!(Kernel32, "CreateProcessA", create_process_a),
     api!(Kernel32, "CreateProcessW", create_process_w),
     api!(Kernel32, "WinExec", win_exec),
-    api!(Kernel32, "GetExitCodeProcess", get_exit_code_process),
+    api!(Kernel32, "GetExitCodeProcess", portable get_exit_code_process),
 ];
 
 /// 作った子のプロセスのハンドルが指すもの。
@@ -291,7 +291,7 @@ fn search_dirs(ctx: &Ctx<'_, '_, Kernel32>, name: &[u8]) -> Result<Vec<HostPath>
 /// - 拒む: 実行ファイルか `PATH` のディレクトリの名前を読めなければ `api` の `Unsupported`
 /// - 後: 親の実行ファイルのディレクトリ・現在のディレクトリ・`C:\Windows\SYSTEM32`・`C:\Windows\System`・`C:\Windows`・
 ///   `PATH` の空でない各ディレクトリ @test(sake::guests mmioname::the_default_host_matches_windows)
-pub(super) fn standard_dirs(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<Vec<HostPath>, End> {
+pub fn standard_dirs(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<Vec<HostPath>, End> {
     let current = ctx.dll().current_dir.clone();
     let page = NamePage::ansi(ctx.core().code_page);
     let root = HostPath::new(Vec::new());

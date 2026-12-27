@@ -34,7 +34,7 @@ use super::{control, default_font, linked, memfont_error, memfont_of, metrics, r
 
 /// 字の並びの大きさの関数。
 pub static APIS: [Api; 2] = [
-    api!(Gdi32, "GetTextExtentPoint32A", get_text_extent_point32_a),
+    api!(Gdi32, "GetTextExtentPoint32A", portable get_text_extent_point32_a),
     api!(Gdi32, "GetTextExtentPointA", get_text_extent_point_a),
 ];
 

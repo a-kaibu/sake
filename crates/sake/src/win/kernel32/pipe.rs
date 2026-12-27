@@ -47,7 +47,7 @@ use sake_kernel32_core::pipe::link::{Built, Done, Link, Mode, Side, Stage, Ticke
 /// 関数の表。
 pub static APIS: [Api; 2] = [
     api!(Kernel32, "CreatePipe", create_pipe),
-    api!(Kernel32, "PeekNamedPipe", peek_named_pipe),
+    api!(Kernel32, "PeekNamedPipe", portable peek_named_pipe),
 ];
 
 /// ERROR_BROKEN_PIPE: 相手の端が閉じて、読むものが無い。
@@ -117,7 +117,7 @@ pub(super) struct Family {
 
 /// 開いているパイプと、待っているスレッドの済んだ答え (システム全体)。
 #[derive(Debug, Default, Save)]
-pub(in crate::win) struct Pipes {
+pub struct Pipes {
     /// 開いている端。
     #[save(1)]
     ends: BTreeMap<EndKey, Open>,
@@ -442,7 +442,7 @@ impl Pipes {
     /// - 後: その端のハンドルの数を一つ増やす @test(sake::guests pipedup::the_default_host_matches_windows)
     /// - 変える: self.ends
     #[flux_rs::spec(fn(&mut Pipes, EndKey) -> Option<()>)]
-    pub(in crate::win) fn duplicated(&mut self, end: EndKey) -> Option<()> {
+    pub fn duplicated(&mut self, end: EndKey) -> Option<()> {
         let open = self.ends.get_mut(&end)?;
         open.handles = open.handles.saturating_add(1);
         Some(())
