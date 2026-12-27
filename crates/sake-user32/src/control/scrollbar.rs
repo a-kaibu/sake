@@ -1,5 +1,6 @@
 //! ScrollBar クラスのコントロール (システムの色の 3D の棒)。形と塗りの計算は [`sake_user32_core::scrollctl`]。
 
+mod gray;
 pub(super) mod track;
 
 use sake::end::End;
@@ -11,14 +12,15 @@ use sake::win::{Reply, state};
 use sake_gdi32::Hgdi;
 use sake_gdi32::look::Op;
 use sake_gdi32::surface::Area;
-use sake_geom::{Point, Rect, Size};
+use sake_geom::{Rect, Size};
 use sake_user32_core::scroll::{Range, SIF_ALL, SIZE};
-use sake_num::{Absent, Clamped as _, OrAbsent as _};
-use sake_user32_core::scrollctl::{Fill, Paint, Shape, caret, fills, gray, pressed_arrow, pressed_page};
+use sake_user32_core::scrollctl::{Fill, Paint, Shape, fills, pressed_arrow, pressed_page};
 use sake_user32_core::scrollctl::press::Held;
 use sake_user32_core::template::{ItemClass, Styles};
 
 use super::{Kind, Plan, SystemClass};
+use gray::drop_caret;
+pub(super) use gray::{caret_area, gray_ops};
 use crate::cases::User32Case;
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step};
 use crate::syscolor::system_color;
@@ -126,37 +128,6 @@ fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, brush: u32) -> Result
     // 塗り直した棒は点いたキャレットを持たないので、今のつまみの中に点け直す。
     super::caret::covered(ctx.dll_mut(), hwnd);
     super::caret::light(ctx, hwnd)
-}
-
-/// 棒 `hwnd` のキャレットの矩形。つまみが無ければ空。
-pub(super) fn caret_area(user: &User, hwnd: Hwnd) -> Area {
-    let rect = bar(user, hwnd).and_then(|(shape, held)| caret(shape, held.range)).absent(Absent::NotFound, Rect::default());
-    area(rect)
-}
-
-/// 棒 `hwnd` のキャレットを捨てる。GetCaretPos は捨てた後もその位置を答える (guest/scrollmsg.golden の no_tab)。
-fn drop_caret(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
-    let thread = ctx.thread();
-    if !super::caret::holds(ctx.dll(), thread, hwnd) {
-        return Ok(());
-    }
-    let at = caret_area(ctx.dll(), hwnd);
-    super::caret::discard(ctx, hwnd)?;
-    let carets = &mut ctx.dll_mut().carets;
-    carets.show(thread, sake::win::args::Hwnd(hwnd.0), Point { x: i32::clamped(at.left), y: i32::clamped(at.top) });
-    carets.destroy(thread);
-    Ok(())
-}
-
-/// 灰色のキャレット `at` を反転する命令。
-pub(super) fn gray_ops(at: Area) -> Vec<Op> {
-    let rect = Rect { left: i32::clamped(at.left), top: i32::clamped(at.top), right: i32::clamped(at.right), bottom: i32::clamped(at.bottom) };
-    gray(rect).into_iter().map(|pixel| Op::Invert(area(pixel))).collect()
-}
-
-/// クライアントの矩形を描く面の矩形にする。
-fn area(Rect { left, top, right, bottom }: Rect<i32>) -> Area {
-    Area { left: i64::from(left), top: i64::from(top), right: i64::from(right), bottom: i64::from(bottom) }
 }
 
 /// 色の問いの答え `brush` で、ScrollBar は棒を描き、他のコントロールは引き継いだボタンなどの続きにする。
