@@ -9441,6 +9441,13 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "x64outs"
+about = "x64 の書き戻し先 (ハンドル・大きさ・番地) が成功と失敗でどうなるかのゲスト (`guest/x64outs.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64stop"
 about = "x64 から、32 ビットの関数へ写せない使い方と例外を一つだけ行うゲスト (`guest/x64stop.c`)。"
 machine = "x64"
