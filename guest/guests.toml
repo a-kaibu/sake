@@ -688,6 +688,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiphqp"
+about = "高品質の補間と双三次を絵の一部を元の範囲にして使う"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiphqa"
 about = "高品質の補間と双三次を折り返し指定と使う"
 golden = true
