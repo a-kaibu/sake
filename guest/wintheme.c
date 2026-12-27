@@ -1,8 +1,8 @@
 /*
- * ウィンドウの視覚スタイルの指定 (uxtheme の SetWindowTheme、Notepad++)。
+ * 子のウィンドウの視覚スタイルの指定 (uxtheme の SetWindowTheme、Notepad++)。
  *
- * 各呼び出しは、呼び出しの中でウィンドウの手続きに届いたメッセージ (番号、wParam、lParam)、答え、最後のエラーを書き、
- * 指定の後に "Button" のテーマが開けるかを見る。
+ * 各呼び出しは、呼び出しの中でウィンドウの手続きに届いたメッセージ (番号、wParam と lParam の下と上の 32 ビット)、答え、
+ * 最後のエラーを書き、指定の後に "Button" のテーマが開けるかとウィンドウのプロパティを見る。
  */
 #include "answer.h"
 
@@ -60,6 +60,7 @@ static BOOL WINAPI each(HWND window, const WCHAR *name, void *data) {
 
 static const WCHAR CLASS[] = {'s', 'a', 'k', 'e', 'T', 'h', 'e', 'm', 'e', 0};
 static const WCHAR EMPTY[] = {0};
+static const WCHAR OTHER[] = {'D', 'a', 'r', 'k', 'M', 'o', 'd', 'e', '_', 'E', 'x', 'p', 'l', 'o', 'r', 'e', 'r', 0};
 static const WCHAR EXPLORER[] = {'E', 'x', 'p', 'l', 'o', 'r', 'e', 'r', 0};
 static const WCHAR BUTTON[] = {'B', 'u', 't', 't', 'o', 'n', 0};
 
@@ -69,7 +70,9 @@ static LRESULT WINAPI proc(HWND window, unsigned int message, WPARAM wparam, LPA
     if (listening) {
         line("  message", message);
         line("  wparam", (DWORD)wparam);
+        line("  wparam.high", (DWORD)((unsigned long long)wparam >> 32));
         line("  lparam", (DWORD)lparam);
+        line("  lparam.high", (DWORD)((unsigned long long)(WPARAM)lparam >> 32));
     }
     return DefWindowProcW(window, message, wparam, lparam);
 }
@@ -90,33 +93,42 @@ static void set(const char *name, HWND window, const WCHAR *app, const WCHAR *id
     listening = 1;
     ANSWER("set", SetWindowTheme(window, app, ids));
     listening = 0;
+}
+
+static void shown(const char *name, HWND window, const WCHAR *app, const WCHAR *ids) {
+    set(name, window, app, ids);
     themed(window);
 #ifndef _WIN64
     EnumPropsW(window, each);
 #endif
 }
 
+static HWND child_of(HWND parent) {
+    return CreateWindowExW(0, CLASS, EMPTY, 0x40000000u, 0, 0, 10, 10, parent, NULL, NULL, NULL);
+}
+
 void entry(void) {
     WNDCLASSW wanted = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-    HWND window, child;
+    HWND window, first, second;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     wanted.proc = (void *)proc;
     wanted.class_name = CLASS;
     RegisterClassW(&wanted);
     window = CreateWindowExW(0, CLASS, EMPTY, 0x00CF0000u, 0, 0, 100, 100, NULL, NULL, NULL, NULL);
-    child = CreateWindowExW(0, CLASS, EMPTY, 0x40000000u, 0, 0, 10, 10, window, NULL, NULL, NULL);
+    first = child_of(window);
+    second = child_of(window);
     put("# before\r\n");
-    themed(window);
-    set("null.null", window, NULL, NULL);
-    set("explorer", window, EXPLORER, NULL);
-    set("explorer.again", window, EXPLORER, NULL);
-    set("empty", window, EMPTY, EMPTY);
-    set("empty.ids.only", window, NULL, EMPTY);
-    set("null.again", window, NULL, NULL);
-    set("child", child, EXPLORER, NULL);
+    themed(first);
+    shown("null", first, NULL, NULL);
+    shown("explorer", first, EXPLORER, NULL);
+    shown("explorer.again", first, EXPLORER, NULL);
+    shown("other", first, OTHER, NULL);
+    shown("null.after", first, NULL, NULL);
+    shown("fresh.ids", second, NULL, OTHER);
+    shown("fresh.both", second, EXPLORER, OTHER);
     set("none", NULL, EXPLORER, NULL);
-    DestroyWindow(child);
-    set("destroyed", child, EXPLORER, NULL);
+    DestroyWindow(second);
+    set("destroyed", second, EXPLORER, NULL);
     DestroyWindow(window);
     ExitProcess(42);
 }

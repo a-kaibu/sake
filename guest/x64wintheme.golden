@@ -1,60 +1,70 @@
 # before
   open=0x00000001
   open.error=0x00000000
-# null.null
+# null
   message=0x0000031a
-  wparam=0x00000000
-  lparam=0x00000000
+  wparam=0xffffffff
+  wparam.high=0x00000000
+  lparam=0x80000001
+  lparam.high=0xffffffff
 set=0x00000000 error=0x000004d2
   open=0x00000001
   open.error=0x00000000
 # explorer
   message=0x0000031a
-  wparam=0x00000000
-  lparam=0x00000000
+  wparam=0xffffffff
+  wparam.high=0x00000000
+  lparam=0x80000001
+  lparam.high=0xffffffff
 set=0x00000000 error=0x000004d2
   open=0x00000001
   open.error=0x00000000
 # explorer.again
   message=0x0000031a
-  wparam=0x00000000
-  lparam=0x00000000
+  wparam=0xffffffff
+  wparam.high=0x00000000
+  lparam=0x80000001
+  lparam.high=0xffffffff
 set=0x00000000 error=0x000004d2
   open=0x00000001
   open.error=0x00000000
-# empty
+# other
   message=0x0000031a
-  wparam=0x00000000
-  lparam=0x00000000
+  wparam=0xffffffff
+  wparam.high=0x00000000
+  lparam=0x80000001
+  lparam.high=0xffffffff
 set=0x00000000 error=0x000004d2
   open=0x00000001
   open.error=0x00000000
-# empty.ids.only
+# null.after
   message=0x0000031a
-  wparam=0x00000000
-  lparam=0x00000000
+  wparam=0xffffffff
+  wparam.high=0x00000000
+  lparam=0x80000001
+  lparam.high=0xffffffff
 set=0x00000000 error=0x000004d2
   open=0x00000001
   open.error=0x00000000
-# null.again
+# fresh.ids
   message=0x0000031a
-  wparam=0x00000000
-  lparam=0x00000000
+  wparam=0xffffffff
+  wparam.high=0x00000000
+  lparam=0x80000001
+  lparam.high=0xffffffff
 set=0x00000000 error=0x000004d2
   open=0x00000001
   open.error=0x00000000
-# child
+# fresh.both
   message=0x0000031a
-  wparam=0x00000000
-  lparam=0x00000000
+  wparam=0xffffffff
+  wparam.high=0x00000000
+  lparam=0x80000001
+  lparam.high=0xffffffff
 set=0x00000000 error=0x000004d2
   open=0x00000001
   open.error=0x00000000
 # none
 set=0x80070006 error=0x000004d2
-  open=0x00000001
-  open.error=0x00000000
 # destroyed
 set=0x80070006 error=0x000004d2
-  open=0x00000001
-  open.error=0x00000000
