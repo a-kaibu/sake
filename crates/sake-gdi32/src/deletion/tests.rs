@@ -103,7 +103,7 @@ fn made(kind: usize) -> Object {
 /// DC の今と積んだ状態が選んでいるもの。
 fn chosen(gdi: &Gdi, dc: Hgdi) -> Vec<[Hgdi; KINDS]> {
     let Some(Object::Dc(dc)) = gdi.get(dc) else { panic!("DC がある") };
-    dc.saved.iter().chain([&dc.state]).map(|state| [state.bitmap().expect("メモリ DC"), state.pen.handle(), state.brush, state.font.handle()]).collect()
+    dc.states().map(|state| [state.bitmap().expect("メモリ DC"), state.pen.handle(), state.brush, state.font.handle()]).collect()
 }
 
 fn memory_dc(gdi: &mut Gdi) -> Hgdi {

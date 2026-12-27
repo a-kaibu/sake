@@ -34,3 +34,7 @@ mod scenes;
 /// 機械ごとに違う欄。
 #[cfg(test)]
 mod settle;
+
+/// パイプ、長さの境目、sendfile。
+#[cfg(test)]
+mod transfers;

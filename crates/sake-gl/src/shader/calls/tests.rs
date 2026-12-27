@@ -66,14 +66,14 @@ proptest! {
         link_program(host.glsl(), (GlEnum(program),)).unwrap();
         validate_program(host.glsl(), (GlEnum(program),)).unwrap();
         prop_assert_eq!((host.value(program, 0x8b82, true), host.value(program, 0x8b83, true)), (1, 1));
-        use_program(host.glsl(), (GlEnum(program),)).unwrap();
+        host.context.use_program(&mut host.shared, program);
         if first_shaders {
             delete_shader(host.glsl(), (GlEnum(vertex),)).unwrap();
         }
         delete_program(host.glsl(), (GlEnum(program),)).unwrap();
         prop_assert_eq!(is_program(host.glsl(), (GlEnum(program),)).unwrap().value, 1);
         prop_assert_eq!(is_shader(host.glsl(), (GlEnum(vertex),)).unwrap().value, 1);
-        use_program(host.glsl(), (GlEnum(0),)).unwrap();
+        host.context.use_program(&mut host.shared, 0);
         prop_assert_eq!(is_program(host.glsl(), (GlEnum(program),)).unwrap().value, 0);
         prop_assert_eq!(is_shader(host.glsl(), (GlEnum(vertex),)).unwrap().value, u32::from(!first_shaders));
         prop_assert_eq!(is_shader(host.glsl(), (GlEnum(fragment),)).unwrap().value, 1);

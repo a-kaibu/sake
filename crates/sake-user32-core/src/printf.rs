@@ -14,8 +14,10 @@ pub enum Size {
     Plain,
     /// `h`。
     Short,
-    /// `l`・`w`・`I`・`I32`。
+    /// `l`・`w`・`I32`。
     Long,
+    /// `I`: 番地の幅の整数。文字と文字列では `l` と同じ。
+    Pointer,
     /// `t`: 関数の文字種の文字。
     Native,
     /// `I64`。
@@ -124,7 +126,7 @@ fn size(format: &[u16], at: usize) -> (Size, usize) {
             match (letter(format, next), letter(format, after)) {
                 (Some(b'6'), Some(b'4')) => (Size::Quad, after.saturating_add(1)),
                 (Some(b'3'), Some(b'2')) => (Size::Long, after.saturating_add(1)),
-                _ => (Size::Long, next),
+                _ => (Size::Pointer, next),
             }
         }
         _ => (Size::Plain, at),
@@ -203,9 +205,9 @@ pub fn arguments(format: &[u8]) -> Option<Vec<Argument>> {
         at = after;
         let Piece::Convert(kind, spec) = found else { continue };
         out.push(match (kind, spec.size) {
-            (Kind::Text | Kind::Character, Size::Long) => return None,
+            (Kind::Text | Kind::Character, Size::Long | Size::Pointer) => return None,
             (Kind::Text, _) => Argument::Text,
-            (_, Size::Long) => Argument::Long,
+            (_, Size::Long | Size::Pointer) => Argument::Long,
             (Kind::Signed, _) => Argument::Signed,
             _ => Argument::Unsigned,
         });

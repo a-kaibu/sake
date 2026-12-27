@@ -7,7 +7,7 @@ use sake::win::args::{Coord, DataLength, Extent, Hbitmap, Hdc, Number, RasterOp}
 use crate::cases::Gdi32Case;
 use sake_raster::gdi::colormap::Colormap;
 use sake_raster::gdi::gradient::{self, Corner, Dither, Ink, Ramp, Shade, Span};
-use crate::mapping::Shift;
+use crate::mapping::{Mapped as _, Shift};
 use crate::surface::{Operands, Region};
 use super::pixel::{Mix, Placing, mix_of};
 use super::rows::replace;

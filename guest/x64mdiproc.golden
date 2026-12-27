@@ -1,0 +1,6 @@
+x64mdiproc: start
+frame=0x00000003
+child=0x00000003
+frame.wide=0x00000000
+child.wide=0x00000000
+x64mdiproc: end

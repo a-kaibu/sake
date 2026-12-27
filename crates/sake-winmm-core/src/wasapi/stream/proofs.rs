@@ -1,6 +1,6 @@
 //! 出力の流れの証明。Windows 実機との照合は guest/wasapiclient.c・guest/wasapirender.c の縦断試験。
 
-use super::{LEAST_FRAMES, LONGEST, Lent, PERIOD_FRAMES, Returned, frames_for, give_back, lend, taken};
+use super::{LEAST_FRAMES, LONGEST, Lent, Returned, frames_for, give_back, lend, taken};
 
 /// 任意の長さで: 測った範囲だけに答え、フレームの数は長さの間の数との差が半分までか、最も少ない数。
 #[kani::proof]
@@ -17,15 +17,15 @@ fn wasapi_buffer_frames() {
     }
 }
 
-/// 任意の溜まりと境の数で: 溜まりより多く取らず、溜まりが残るなら境ごとに 480 フレームを取っている。
+/// 任意の溜まりと取ろうとする数で: 溜まりより多く取らず、溜まりが残るなら取ろうとした数を取っている。
 #[kani::proof]
 #[kani::unwind(1)]
 fn wasapi_taken() {
-    let (queued, passed): (u32, u64) = (kani::any(), kani::any());
-    let count = taken(queued, passed);
+    let (queued, wanted): (u32, u64) = (kani::any(), kani::any());
+    let count = taken(queued, wanted);
     assert!(count <= queued);
     if count < queued {
-        assert_eq!(u64::from(count), passed * u64::from(PERIOD_FRAMES));
+        assert_eq!(u64::from(count), wanted);
     }
 }
 
