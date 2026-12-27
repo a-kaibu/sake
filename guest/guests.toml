@@ -5179,6 +5179,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "flatuninit6"
+about = "コモンコントロール版 6 の UninitializeFlatSB のゲスト (`guest/flatuninit6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "flatuninit"
+about = "コモンコントロール版 5.82 の UninitializeFlatSB のゲスト (`guest/flatuninit.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "ddcom"
 about = "CoCreateInstance で作る DirectDraw・クリッパーと Initialize、DirectDrawEnumerateW・ExW のゲスト (`guest/ddcom.c`)。"
 golden = true
@@ -13800,5 +13812,55 @@ name = "x64imagecert"
 about = "imagehlp の証明書の表の関数を x64 から呼ぶゲスト (`guest/x64imagecert.c`)。"
 golden = true
 exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "imagedigest"
+about = "imagehlp: ImageGetDigestStream の指定と像の形のゲスト (`guest/imagedigest.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "imagedigest2"
+about = "imagehlp: ImageGetDigestStream の外す節と取り込みのゲスト (`guest/imagedigest2.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "imagedigest3"
+about = "imagehlp: ImageGetDigestStream の再配置と資源の節のゲスト (`guest/imagedigest3.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "imagedigest4"
+about = "imagehlp: ImageGetDigestStream の範囲の外と引数のゲスト (`guest/imagedigest4.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "imagedigest5"
+about = "imagehlp: ImageGetDigestStream の端の形のゲスト (`guest/imagedigest5.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "imagedigest6"
+about = "imagehlp: ImageGetDigestStream の抜く範囲の重なりのゲスト (`guest/imagedigest6.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "x64imagedigest"
+about = "ImageGetDigestStream を x64 から呼ぶゲスト (`guest/x64imagedigest.c`)。"
+golden = true
+exit = 0
 machine = "x64"
 codepage = 1252
