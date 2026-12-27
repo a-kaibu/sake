@@ -88,6 +88,8 @@ pub(crate) fn unbind(ctx: &mut Ctx<'_, '_, Dxgi>, resource: Id) -> Result<(), En
 /// - 後: `new` の内の参照が一つ増え、前の物の内の参照が一つ減る @test(sake::guests d3d11use::the_default_host_matches_windows)
 /// - 順序: 新しい物を持ってから前の物を手放す (同じ物でも消えない)
 pub(super) fn attach(ctx: &mut Ctx<'_, '_, Dxgi>, context: Id, slot: Slot, new: Option<Id>) -> Result<(), End> {
+    // 錠を持たないバッファは頂点・番号・定数・流し出す先に結べない (guest/d3d11keyedbind.golden)。
+    let new = new.filter(|id| !matches!(slot, Slot::Vertex(_) | Slot::Index | Slot::Constants(..) | Slot::Stream(_)) || !ctx.dll().locked_out(*id));
     let Exchange { held, released } = ctx.dll_mut().pipeline_mut(context)?.exchange(slot, new);
     if let Some(held) = held {
         ctx.dll_mut().hold(held)?;

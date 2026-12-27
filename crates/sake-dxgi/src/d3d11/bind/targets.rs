@@ -1,9 +1,21 @@
 //! 描く先の結び付けと取り出し。
 use super::*;
 
-/// ポインタ `this` の、種類 `role` の見え方 (NULL は空)。
+/// ポインタ `this` の、種類 `role` の見え方 (NULL と、錠を持たない資源の深さでない見え方は空)。
+///
+/// # 契約
+/// - 拒む: 種類の違う見え方と、錠を持たない資源の順番の無い見え方は `End`
+/// - 後: 見え方の番号と中身か `None` @test(sake::guests d3d11keyedbind::the_default_host_matches_windows)
 pub(super) fn chosen(dxgi: &Dxgi, api: &'static str, this: u32, role: Role) -> Result<Option<Seen<Id>>, End> {
-    if this == 0 { Ok(None) } else { dxgi.view(api, this, role).map(|(id, view)| Some((id, *view))) }
+    if this == 0 {
+        return Ok(None);
+    }
+    let (id, view) = dxgi.view(api, this, role)?;
+    // 錠を持たない資源の見え方は、深さを除いて結べない (guest/d3d11keyedbind.golden)。順番の無い見え方は実機が返らない。
+    if role != Role::Depth && dxgi.locked_out(view.resource) {
+        return if role == Role::Unordered { Err(unsupported(api, D3d11Case::KeyedUnheld)) } else { Ok(None) };
+    }
+    Ok(Some((id, *view)))
 }
 
 /// 渡された描く先 `list` の `count` 個と深さ `depth`。
