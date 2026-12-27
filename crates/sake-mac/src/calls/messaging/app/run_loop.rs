@@ -1,0 +1,98 @@
+//! `-[NSApplication run]`: 操作で溜まった動作と時が来たタイマーを、一つずつ送る。
+
+use sake_core::host::{Clock, Console};
+use sake_mac_core::appkit::Notice;
+use sake_x64::{Cpu, Reg};
+use super::super::{Messaging, unhandled};
+use crate::calls::{Service, Stop};
+use kome::Instant;
+use sake_files::store::Store;
+use sake_guestmem::region::Region;
+use sake_process::input::Input;
+use crate::end;
+use super::{yes, Queued, SELECTOR_MOST, receiver, Message, send, Next, app};
+
+impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
+    /// `queued` を送るメッセージ。相手の無い動作を受けるものが無ければ `None` (何も起きない)。
+    ///
+    /// 応答の連なりは、窓の入力先から窓まで、`NSApp`、そのデリゲートの順 (macOS の記録 `guest/mac/golden/appkit-chain.stdout`)。
+    pub(super) fn receiving(&mut self, messaging: &mut Messaging, queued: Queued) -> Result<Option<Message>, Stop> {
+        let (selector, sender) = match queued {
+            Queued::Message(message) => return Ok(Some(message)),
+            Queued::Chain { selector, sender } => (selector, sender),
+        };
+        let name = self.string(selector, SELECTOR_MOST)?;
+        let state = app(messaging)?;
+        let mut chain = state.screen.chain(sender);
+        chain.extend([state.page.shared, state.delegate]);
+        for receiver in chain {
+            if self.responds(messaging, receiver, &name)? {
+                return Ok(Some(Message { receiver, selector, argument: sender }));
+            }
+        }
+        Ok(None)
+    }
+
+    pub(super) fn next_message(&mut self, messaging: &mut Messaging, cpu: &mut Cpu, next: Next) -> Result<(), Stop> {
+        if cpu.reg(Reg::Rdi) != app(messaging)?.page.shared {
+            return Err(receiver());
+        }
+        // (直前に送ったものの答え)
+        let mut told = yes(cpu.reg(Reg::Rdx));
+        loop {
+            let state = app(messaging)?;
+            let (delegate, shared, note) = (state.delegate, state.page.shared, state.page.note);
+            let selectors = state.page.selectors;
+            let notice = match next {
+                Next::Terminate => state.lifecycle.terminate(),
+                Next::Run => state.lifecycle.run(told),
+                Next::Launch => state.lifecycle.launch(),
+            };
+            told = false;
+            if let Some(fired) = app(messaging)?.firing.take() {
+                self.rang(messaging, fired)?;
+            }
+            let Some(notice) = notice else {
+                if next != Next::Run {
+                    send(cpu, None);
+                    return Ok(());
+                }
+                // (`run` は起動の後は操作を待つ。操作する呼ぶ側がいなければ、送ってくるものは無い)
+                loop {
+                    while let Some(queued) = app(messaging)?.pressed.pop_front() {
+                        if let Some(message) = self.receiving(messaging, queued)? {
+                            send(cpu, Some(message));
+                            return Ok(());
+                        }
+                    }
+                    if self.ring(messaging, cpu)? {
+                        return Ok(());
+                    }
+                    let state = app(messaging)?;
+                    if state.interactive {
+                        return Err(Stop::Wait);
+                    }
+                    // (操作する呼ぶ側がいなければ、次に起きるのはタイマーだけ)
+                    let until = state.timers.deadline().ok_or_else(|| unhandled(end::Messaging::Events))?;
+                    self.host.sleep_until(Instant::from_nanos(until));
+                };
+            };
+            // (`applicationShouldTerminate:` の答えに従う動きは測っていない)
+            if next == Next::Terminate && self.responds(messaging, delegate, b"applicationShouldTerminate:")? {
+                return Err(unhandled(end::Messaging::Framework(end::Name::new(b"applicationShouldTerminate:"))));
+            }
+            let found = selectors.iter().find(|(known, _, _)| *known == notice);
+            let Some((_, name, selector)) = found else { return Err(Stop::End(crate::end::state("知らせのセレクタが表に無い"))) };
+            let selector = *selector;
+            let (target, argument) = match notice {
+                Notice::Terminate => (shared, 0),
+                Notice::AskAfterLastWindow => (delegate, shared),
+                Notice::WillFinishLaunching | Notice::DidFinishLaunching | Notice::WillTerminate => (delegate, note),
+            };
+            if notice == Notice::Terminate || self.responds(messaging, delegate, name)? {
+                send(cpu, Some(Message { receiver: target, selector, argument }));
+                return Ok(());
+            }
+        }
+    }
+}

@@ -1,0 +1,91 @@
+//! 書き戻し先の引数。
+
+use sake_mem::guest::Va;
+use sake_win64::types::{Kind, widen_word};
+
+use super::{Class, Lost, Portable};
+use crate::args::FromArg;
+use crate::word::Word;
+
+/// 書き戻し先に書くバイト (プログラムの番地の幅)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Encoded {
+    /// 32 ビットのプログラムの 4 バイト。
+    Narrow([u8; 4]),
+    /// x64 のプログラムの 8 バイト。
+    Wide([u8; 8]),
+}
+
+impl core::ops::Deref for Encoded {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        match self {
+            Self::Narrow(bytes) => bytes,
+            Self::Wide(bytes) => bytes,
+        }
+    }
+}
+
+/// ハンドル・番地・大きさを書き戻す引数の型を作る。書くバイトは [`Encoded`] でしか作れないので、処理の関数は幅を取り違えない。
+/// `$kind` は x64 へ広げるときの型情報の表の種類 (ハンドルは符号を、番地と大きさは 0 を広げる)。
+macro_rules! out_types {
+    ($($(#[$doc:meta])* $name:ident: $kind:ident),+ $(,)?) => {$(
+        $(#[$doc])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct $name {
+            at: Va,
+            width: Word,
+        }
+
+        impl $name {
+            /// 4 バイトの書き戻し先。`apis.tsv` で幅を変えて呼ぶ 32 ビットの行が、写しの番地を渡すのに使う。
+            #[must_use]
+            pub const fn narrow(at: Va) -> Self {
+                Self { at, width: Word::Narrow }
+            }
+
+            /// 書き戻し先の番地。
+            #[must_use]
+            pub const fn at(self) -> Va {
+                self.at
+            }
+
+            /// 32 ビットの形の書き戻し先か。
+            #[must_use]
+            pub const fn is_narrow(self) -> bool {
+                matches!(self.width, Word::Narrow)
+            }
+
+            /// 32 ビットの値 `value` を書くときのバイト。
+            #[must_use]
+            pub fn encoded(self, value: u32) -> Encoded {
+                match self.width {
+                    Word::Narrow => Encoded::Narrow(value.to_le_bytes()),
+                    Word::Wide => Encoded::Wide(widen_word(Kind::$kind, value).to_le_bytes()),
+                }
+            }
+        }
+
+        impl FromArg for $name {
+            fn from_arg(word: u32) -> Self {
+                Self::narrow(Va::new(word))
+            }
+        }
+
+        impl Portable for $name {
+            const CLASS: Class = Class::Full;
+
+            fn from_slot(slot: u64, width: Word) -> Result<Self, Lost> {
+                Class::Address.word(slot).map(|at| Self { at: Va::new(at), width })
+            }
+        }
+    )+};
+}
+
+out_types! {
+    /// ハンドルの書き戻し先。
+    HandleOut: Handle,
+    /// 番地か大きさ (ポインタの幅の符号の無い値) の書き戻し先。
+    WordOut: Unsigned,
+}

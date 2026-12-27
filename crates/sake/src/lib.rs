@@ -37,5 +37,6 @@ pub use sake_text as text;
 #[cfg(feature = "unit")]
 pub mod unit;
 pub mod win;
+pub use sake_winapi::{portable_address, portable_as, portable_low, word_args};
 
 pub use sake_mem::{copies, guest, mem};

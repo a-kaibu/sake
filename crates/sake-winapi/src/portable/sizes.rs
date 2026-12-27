@@ -1,0 +1,63 @@
+//! ポインタの幅の数の引数。
+
+use super::{Class, Lost, Portable};
+use crate::args::{FromArg, Hcrypt};
+use crate::word::Word;
+
+/// SIZE_T。ポインタの幅の大きさ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SizeT(pub u64);
+
+impl Portable for SizeT {
+    const CLASS: Class = Class::Full;
+
+    fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
+        Ok(SizeT(slot))
+    }
+}
+
+/// SIZE_T の大きさのうち、ゲストの 4 GiB の番地の空間で数えられるもの。x64 の呼び出しがそれより大きい値を渡せば、
+/// 関数を呼ばずに理由を言って止まる。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ByteSize(pub u32);
+
+impl Portable for ByteSize {
+    const CLASS: Class = Class::Full;
+
+    fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
+        Class::Address.word(slot).map(ByteSize)
+    }
+}
+
+/// DWORD_PTR の CPU のマスク。x64 は 64 個の CPU のビットを持つ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AffinityMask(pub u64);
+
+impl Portable for AffinityMask {
+    const CLASS: Class = Class::Full;
+
+    fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
+        Ok(AffinityMask(slot))
+    }
+}
+
+/// HCRYPTPROV・HCRYPTKEY・HCRYPTHASH は ULONG_PTR。sake が作るハンドルは 32 ビットに収まる。
+impl Portable for Hcrypt {
+    const CLASS: Class = Class::Full;
+
+    fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
+        Class::Address.word(slot).map(Self::from_arg)
+    }
+}
+
+/// LONG_PTR。ポインタの幅の値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LongPtr(pub u64);
+
+impl Portable for LongPtr {
+    const CLASS: Class = Class::Full;
+
+    fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
+        Ok(LongPtr(slot))
+    }
+}

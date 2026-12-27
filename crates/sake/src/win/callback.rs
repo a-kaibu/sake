@@ -22,6 +22,10 @@ use crate::win::api::{At, Dll};
 use crate::win::ctx::Ctx;
 use super::*;
 
+mod ending;
+
+pub use ending::{After, Ending, FlsCleanup, FlsDone};
+
 /// 手続きから戻ってくる境界の入口の番号 (`GateTarget::CallbackReturn`)。
 pub const CALLBACK_RETURN: usize = 1;
 
@@ -92,6 +96,9 @@ pub enum Then {
     /// DLL の書いた続き ([`crate::win::leaf::call`])。
     #[save(7)]
     Leaf(#[save(1)] crate::win::leaf::Resume),
+    /// 純粋な crate に書いた関数の続き ([`crate::win::step`])。
+    #[save(25)]
+    Step(#[save(1)] crate::win::step::Resume),
     /// [`Then::Leaf`] と同じだが、手続きは float を ST(0) で返し、続きにはその単精度のビットを結果として渡す。
     #[save(24)]
     LeafSingle(#[save(1)] crate::win::leaf::Resume),
@@ -105,7 +112,7 @@ pub enum Then {
     #[save(23)]
     ClassObject(#[save(1)] crate::win::ole32::classobj::Step),
     /// CoMarshalInterface と取り出しがオブジェクトの関数を呼んだ続き ([`crate::win::leaf::OleSteps`])。
-    #[save(25)]
+    #[save(26)]
     Marshal(#[save(1)] Box<crate::win::ole32::marshal::Step>),
     /// 積まれた手続き (APC) の続き (次の手続きか、呼び終えた後の答え)。
     #[save(21)]
@@ -146,53 +153,6 @@ pub enum Then {
 const THEN_BYTES: usize = 40;
 const _: () = assert!(core::mem::size_of::<Then>() <= THEN_BYTES, "手続きが戻った後の続きが大きすぎる (大きい腕を箱に入れる)");
 
-/// FLS の後始末の関数の呼び出し一つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct FlsCleanup {
-    /// 後始末の関数 (`FlsAlloc` に渡したもの)。
-    #[save(1)]
-    pub function: u32,
-    /// 渡す値 (スレッドがその番号に置いた 0 でない値)。
-    #[save(2)]
-    pub value: u64,
-}
-
-/// FLS の後始末を呼び終えた後。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum FlsDone {
-    /// 関数 (`FlsFree`) の結果としてこの値を返す。
-    #[save(1)]
-    Return(#[save(1)] u32),
-    /// 眠っているファイバー (記録の番地) を消す続き (`DeleteFiber`)。
-    #[save(2)]
-    Fiber(#[save(1)] u32),
-    /// スレッドかプロセスの終わりの続き。
-    #[save(3)]
-    End(#[save(1)] Ending),
-}
-
-/// スレッドかプロセスの終わり (FLS の後始末の後に DLL へ知らせて終える)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Ending {
-    /// DLL_THREAD_DETACH を知らせてスレッドをこの終了コードで終える。
-    #[save(1)]
-    Thread(#[save(1)] u32),
-    /// DLL_PROCESS_DETACH を知らせてプロセスをこの終了コードで終える。
-    #[save(2)]
-    Process(#[save(1)] u32),
-}
-
-/// 知らせ終えた後。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum After {
-    /// スレッドの開始関数 (最初のスレッドなら実行ファイルの入口) へ移る。
-    #[save(1)]
-    Start,
-    /// スレッド (DLL_THREAD_DETACH) かプロセス (DLL_PROCESS_DETACH) をこの終了コードで終わらせる。
-    #[save(2)]
-    Exit(#[save(1)] u32),
-}
-
 /// ゲストの関数の呼び出し。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Callback {
@@ -214,6 +174,7 @@ impl Then {
             | Then::Unhandled
             | Then::Methods(_)
             | Then::Leaf(_)
+            | Then::Step(_)
             | Then::LeafSingle(_)
             | Then::Service
             | Then::ErrorInfo(_)
@@ -429,6 +390,7 @@ impl Windows {
             Then::Calls(calls) => calls.returned(&mut Ctx::<kernel32::Kernel32>::new(self, env, at), result),
             Then::Methods(methods) => methods.next(&mut Ctx::<kernel32::Kernel32>::new(self, env, at)),
             Then::Leaf(resume) | Then::LeafSingle(resume) => resume.run(loans, (self, env), at, returned),
+            Then::Step(resume) => resume.run(loans, (self, env), at, returned),
             Then::Service => self.serve(loans, env, thread),
             Then::ErrorInfo(step) => (self.ole_steps()?.error_info)(&mut Ctx::new(self, env, at), step, result),
             Then::ClassObject(step) => (self.ole_steps()?.class_object)(&mut Ctx::new(self, env, at), step, result, contents),
