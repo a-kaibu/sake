@@ -87,10 +87,7 @@ fn plan(state: &Sending<'_>, request: u32) -> Result<Result<Plan, WinError>, Hal
         Some(Entry { node: Node::Internet { agent, .. }, .. }) => agent.clone(),
         _ => return Err(case(WininetCase::UnmeasuredSend)),
     };
-    let (host, port) = match moved {
-        Some(moved) => moved,
-        None => origin.clone(),
-    };
+    let (host, port) = moved.absent_with(Absent::Unset, || origin.clone());
     Ok(Ok(Plan { session, agent, origin, place: Place { host, port, path }, verb, headers, flags }))
 }
 
@@ -205,10 +202,7 @@ pub(super) fn received(state: &mut Sending<'_>, request: u32, hops: u32) -> Resu
     *path = next.path;
     *moved = other_host.then_some((next.host, next.port));
     let Some(verb) = verb else {
-        *moved = Some(match moved.take() {
-            Some(moved) => moved,
-            None => plan.origin,
-        });
+        *moved = Some(moved.take().absent(Absent::Unset, plan.origin));
         return Ok(Verdict::Fail(WinError::code::<12168>()));
     };
     if hops >= MOST_HOPS {
@@ -218,10 +212,7 @@ pub(super) fn received(state: &mut Sending<'_>, request: u32, hops: u32) -> Resu
         headers.retain(|header| !header.name.eq_ignore_ascii_case(b"content-type"));
     }
     *held = verb;
-    *moved = Some(match moved.take() {
-        Some(moved) => moved,
-        None => plan.origin,
-    });
+    *moved = Some(moved.take().absent(Absent::Unset, plan.origin));
     Ok(Verdict::Follow)
 }
 
