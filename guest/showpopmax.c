@@ -56,7 +56,11 @@ static HWND button;
 static LRESULT CALLBACK holding_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     name_first(hwnd);
     if (msg == WM_CREATE && is_watched(hwnd)) {
-        button = CreateWindowExA(0, "BUTTON", "OK", 0x50000001u, 0, 0, 10, 10, hwnd, (HMENU)1, GetModuleHandleA(NULL), NULL);
+        button = CreateWindowExA(0, "BUTTON", "OK", 0x50000001u, 0, 0, 60, 24, hwnd, (HMENU)1, GetModuleHandleA(NULL), NULL);
+    }
+    /* ボタンが塗る前の問い合わせは DC とウィンドウのハンドルを持ち、実行ごとに変わるので書かない。 */
+    if (msg == 0x0135u) {
+        return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
     return log_proc(hwnd, msg, wparam, lparam);
 }
