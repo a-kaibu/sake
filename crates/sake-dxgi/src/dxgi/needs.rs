@@ -2,6 +2,7 @@
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
 use sake_d3d11_core::address::Table;
+use sake_user32::seq::Words;
 use sake_user32::User;
 use kome::Resource;
 
@@ -188,5 +189,5 @@ pub(super) fn raise(ctx: &mut Ctx<'_, '_, Dxgi>, event: ObjectId) -> Result<(), 
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Hwnd, u32) -> Result<(), End>)]
 pub(super) fn post_to_window(ctx: &mut Ctx<'_, '_, Dxgi>, hwnd: Hwnd, message: u32) -> Result<(), End> {
     let (_, desk, _, env) = ctx.layers();
-    sake_user32::msg::post_to_window(&mut desk.user, env, hwnd, (message, 0, 0))
+    sake_user32::msg::post_to_window(&mut desk.user, env, hwnd, Words { message, wparam: 0, lparam: 0 })
 }

@@ -7,6 +7,9 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::User;
+use crate::Setting;
+use crate::seq::Words;
+use sake_user32_core::changes::MessageRange;
 use sake::win::abi::{self, Guest};
 use kome::{SignalMode, SignalOp, SignalSpec, ThreadId};
 
@@ -82,7 +85,7 @@ pub fn post(user: &mut User, env: &mut Env<'_>, thread: ThreadId, message: Messa
 /// - 後: ウィンドウがあれば持ち主の列に積んだ @test(sake::guests dxginotify::the_default_host_matches_windows)
 /// - 変える: user, env
 /// - 失敗: 変えうる user, env — 列を作る途中で止まる
-pub fn post_to_window(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, (message, wparam, lparam): (u32, u32, u32)) -> Result<(), End> {
+pub fn post_to_window(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, Words { message, wparam, lparam }: Words) -> Result<(), End> {
     let Some(owner) = user.window(hwnd.0).map(|window| window.thread) else { return Ok(()) };
     let time = TickCount::at(env.kernel.now());
     let pt = user.desktop.cursor;
@@ -496,7 +499,7 @@ pub(super) fn peek_message_of(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (m
     }
     let Some(target) = target(ctx, hwnd.0) else { return super::imewnd::missing(ctx, hwnd.0, FALSE) };
     let how = How::Peek { remove: flags.0 & PM_REMOVE != 0 };
-    retrieve_with(ctx, at.thread, Retrieve::new(Out::Guest(msg), Filter::new(target, first.0, last.0), how))
+    retrieve_with(ctx, at.thread, Retrieve::new(Out::Guest(msg), Filter::new(target, MessageRange { first: first.0, last: last.0 }), how))
 }
 
 /// 無効なウィンドウは INVALID_WINDOW_HANDLE で -1。そうでなければ取り出す (無ければ待つ)。
@@ -504,7 +507,7 @@ pub(super) fn peek_message_of(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (m
 pub(super) fn get_message_a(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, first, last): (Va, Hwnd, MessageNumber, MessageNumber)) -> Result<Reply, End> {
     let at = ctx.at();
     let Some(target) = target(ctx, hwnd.0) else { return super::imewnd::missing(ctx, hwnd.0, u32::MAX) };
-    retrieve(ctx, at.thread, Out::Guest(msg), Filter::new(target, first.0, last.0))
+    retrieve(ctx, at.thread, Out::Guest(msg), Filter::new(target, MessageRange { first: first.0, last: last.0 }))
 }
 
 /// GetMessageA の取り出し (待ちが解けた後も)。
@@ -664,7 +667,7 @@ pub(super) fn set_timer(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, elapse, proc_add
         }
     }
     let now = ctx.now();
-    let id = ctx.dll_mut().set_timer(at.thread, hwnd.0, id.0, elapse.0, proc_addr.get(), now).ok_or(End::Limit(kome::Resource::HostMemory))?;
+    let id = ctx.dll_mut().set_timer(at.thread, hwnd, id.0, Setting { millis: elapse.0, proc_addr: proc_addr.get() }, now).ok_or(End::Limit(kome::Resource::HostMemory))?;
     Ok(Reply::Return(timer_reply(hwnd.0, id)))
 }
 
@@ -683,5 +686,5 @@ pub(super) fn kill_timer(ctx: &mut Ctx<'_, '_, User>, (hwnd, id): (Hwnd, TimerNu
         super::msg::queue(user, at.thread)?.timer_left();
     }
     // 無いタイマでは FALSE を返し、最後のエラーは変えない (Windows 実機)。
-    Ok(Reply::Return(if ctx.dll_mut().kill_timer(at.thread, hwnd.0, id.0) { TRUE } else { FALSE }))
+    Ok(Reply::Return(if ctx.dll_mut().kill_timer(at.thread, hwnd, id.0) { TRUE } else { FALSE }))
 }
