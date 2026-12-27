@@ -223,8 +223,12 @@ impl Rebar {
         let mut top = 0i32;
         for (row, (start, end)) in self.rows(width).into_iter().enumerate() {
             let Some(held) = self.bands.get(start..end) else { continue };
-            let tall = held.iter().fold(0, |tall, band| tall.max(band.height));
-            let used = held.iter().fold(margin.saturating_sub(gap), |used, band| used.saturating_add(gap).saturating_add(band.width).saturating_add(BAND_EXTRA));
+            let mut tall = 0i32;
+            let mut used = margin.saturating_sub(gap);
+            for band in held {
+                tall = tall.max(band.height);
+                used = used.saturating_add(gap).saturating_add(band.width).saturating_add(BAND_EXTRA);
+            }
             let spare = width.saturating_sub(used).max(0);
             let mut left = margin;
             for (at, band) in held.iter().enumerate() {
@@ -248,19 +252,32 @@ impl Rebar {
     /// - 後: 子の知らせは帯の順。版 6 は行を始める二番目より後の帯の RBN_AUTOBREAK を先に送る。ウィンドウの高さを直すか帯の高さが変われば子の知らせをもう一度送り、RBN_HEIGHTCHANGE は帯の高さが変わったときだけ @test(steps_announce_every_band) @test(sake::guests rebar::the_default_host_matches_windows) @test(sake::guests rebar6::the_default_host_matches_windows)
     #[must_use]
     pub fn steps(&self, placed: &[Placed], change: Change) -> Vec<Step> {
-        let breaks = || (1u32..).zip(placed.iter().zip(placed.iter().skip(1))).filter(|(_, (before, after))| before.row != after.row).map(|(at, _)| Step::AutoBreak(at)).filter(|_| self.version6);
-        let sizes = || (0u32..).zip(placed).map(|(at, _)| Step::ChildSize(at));
-        let mut out: Vec<Step> = breaks().chain(sizes()).collect();
+        let mut breaks = Vec::new();
+        let mut sizes = Vec::new();
+        let mut row = 0usize;
+        let mut at = 0u32;
+        for one in placed {
+            // 版 6 は、二番目より後の行を始める帯を知らせる。
+            if self.version6 && one.row != row {
+                breaks.push(Step::AutoBreak(at));
+            }
+            sizes.push(Step::ChildSize(at));
+            row = one.row;
+            at = at.wrapping_add(1);
+        }
+        let mut out = Vec::new();
+        out.extend_from_slice(&breaks);
+        out.extend_from_slice(&sizes);
         if change.resize {
             out.push(Step::Resize);
         }
         if change.height {
-            out.extend(breaks());
+            out.extend_from_slice(&breaks);
             out.push(Step::HeightChange);
-            out.extend(breaks());
+            out.extend_from_slice(&breaks);
         }
         if change.resize || change.height {
-            out.extend(sizes());
+            out.extend_from_slice(&sizes);
         }
         out
     }
@@ -272,5 +289,9 @@ impl Rebar {
 /// - 後: 一番下の帯の下の端 (帯が無ければ 0) @test(bands_keep_their_width_and_do_not_overlap)
 #[must_use]
 pub fn height(placed: &[Placed]) -> i32 {
-    placed.iter().fold(0, |height, placed| height.max(placed.band.bottom))
+    let mut height = 0i32;
+    for one in placed {
+        height = height.max(one.band.bottom);
+    }
+    height
 }
