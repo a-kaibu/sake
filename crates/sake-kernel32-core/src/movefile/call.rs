@@ -53,7 +53,7 @@ impl Postponed {
     /// 元が在ったか (`present`) の答え。無いファイルを消す予定は最後のエラーを変えない。
     #[must_use]
     pub fn answer(self, present: bool) -> Answer {
-        Answer { value: 1, error: (present || !self.delete).then_some(sake_winapi::error::WinError::SUCCESS) }
+        Answer { value: 1, error: (present || !self.delete).then_some(sake_winapi::error::WinError::SUCCESS), upper: None }
     }
 }
 
@@ -89,7 +89,7 @@ fn start<const N: usize>(mut view: View<'_>, (from, to, flags): (Va, Va, Flags))
     Ok(match verdict {
         Verdict::Immediate => Step::Ask(MoveAsk::Immediate { from, to, flags, wide: N == 2 }, Postponed { delete: false }),
         Verdict::Postpone { delete, replace } => Step::Ask(MoveAsk::Postpone { from, to: (!delete).then_some(to), replace, wide: N == 2 }, Postponed { delete }),
-        Verdict::Refuse(error) => Step::Done(Answer { value: 0, error: Some(error) }),
+        Verdict::Refuse(error) => Step::Done(Answer::fail(error, 0)),
     })
 }
 
