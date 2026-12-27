@@ -431,6 +431,30 @@ static void edges(HWND parent) {
     logging = TRUE;
     key("up.after.delete", 0x26, 0, 0);
     DestroyWindow(list);
+    /* 見えていないフォーカスに、空白と左右を送る。 */
+    put("== off.view\r\n");
+    open(parent, LVS_REPORT, 60, 12);
+    focus(11);
+    key("space", 0x20, 0, 0);
+    key("ctrl.space", 0x20, 0, 1);
+    put("char.space:\r\n");
+    line("  answer", (DWORD)SendMessageA(list, 0x0102u, ' ', 1));
+    view();
+    key("side", 0x25, 0, 0);
+    DestroyWindow(list);
+    /* 列の幅がクライアントより広い一覧。 */
+    put("== wide\r\n");
+    open(parent, LVS_REPORT, 60, 12);
+    column("Wide", 300);
+    {
+        Box value;
+        GetClientRect(list, &value);
+        box("client", &value);
+    }
+    view();
+    geometry(1);
+    key("end", 0x23, 0, 0);
+    DestroyWindow(list);
 }
 
 /* 何も無い所からの PageUp、1 行と 0 行の一覧のページ送り、通知の中の先頭の行。 */
