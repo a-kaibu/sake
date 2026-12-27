@@ -25,16 +25,12 @@ pub use kind::{Kind};
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Name {
     /// 決まった言葉。
-    #[save(1)]
-    Word(#[save(1)] String),
+    Word(String),
     /// ファイルに書かれた、ANSI の文字列。
-    #[save(2)]
-    Text(#[save(1)] Vec<u8>),
+    Text(Vec<u8>),
     /// 番号。
-    #[save(3)]
-    Number(#[save(1)] u16),
+    Number(u16),
     /// 名前が無い。
-    #[save(4)]
     Nothing,
 }
 
@@ -42,48 +38,35 @@ pub enum Name {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Value {
     /// 値が無い (VT_EMPTY)。
-    #[save(1)]
     Empty,
     /// 真偽 (VT_BOOL)。
-    #[save(2)]
-    Flag(#[save(1)] bool),
+    Flag(bool),
     /// 8 ビットの数 (VT_UI1)。
-    #[save(3)]
-    Byte(#[save(1)] u8),
+    Byte(u8),
     /// 16 ビットの数 (VT_UI2)。
-    #[save(4)]
-    Short(#[save(1)] u16),
+    Short(u16),
     /// 32 ビットの数 (VT_UI4)。
-    #[save(5)]
-    Long(#[save(1)] u32),
+    Long(u32),
     /// 8 ビットの数の並び (VT_VECTOR | VT_UI1)。
-    #[save(6)]
-    Bytes(#[save(1)] Vec<u8>),
+    Bytes(Vec<u8>),
     /// 16 ビットの数の並び (VT_VECTOR | VT_UI2)。
-    #[save(7)]
-    Shorts(#[save(1)] Vec<u16>),
+    Shorts(Vec<u16>),
     /// 中身を決めないバイト列 (VT_BLOB)。
-    #[save(8)]
-    Blob(#[save(1)] Vec<u8>),
+    Blob(Vec<u8>),
     /// ANSI の文字列 (VT_LPSTR)。
-    #[save(9)]
-    Text(#[save(1)] Vec<u8>),
+    Text(Vec<u8>),
     /// UTF-16 の文字列 (VT_LPWSTR)。
-    #[save(10)]
-    Wide(#[save(1)] Vec<u16>),
+    Wide(Vec<u16>),
     /// 入れ子の塊 (VT_UNKNOWN)。
-    #[save(11)]
-    Block(#[save(1)] Rc<Block>),
+    Block(Rc<Block>),
 }
 
 /// 名前の付いた値。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Item {
     /// 名前。
-    #[save(1)]
     pub name: Name,
     /// 値。
-    #[save(2)]
     pub value: Value,
 }
 
@@ -91,13 +74,10 @@ pub struct Item {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Block {
     /// 種類。
-    #[save(1)]
     pub kind: Kind,
     /// 値。
-    #[save(2)]
     pub items: Vec<Item>,
     /// 名前の終わりの無い tEXt。値を並べると、初めに一度だけ失敗する。
-    #[save(3)]
     pub broken: bool,
 }
 
@@ -105,13 +85,10 @@ pub struct Block {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Entry {
     /// 読めた塊。
-    #[save(1)]
-    Block(#[save(1)] Rc<Block>),
+    Block(Rc<Block>),
     /// 読めない塊。ここより先へは進めない。
-    #[save(2)]
-    Broken(#[save(1)] Fault),
+    Broken(Fault),
     /// Windows の読み方を測っていない塊。
-    #[save(3)]
     Unmeasured,
 }
 
@@ -119,13 +96,10 @@ pub enum Entry {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Meta {
     /// 入れ物。
-    #[save(1)]
     pub container: Container,
     /// 塊。
-    #[save(2)]
     pub entries: Vec<Entry>,
     /// 塊を初めて探すと、ファイルを読み進める入れ物なら、読み終える位置。
-    #[save(3)]
     pub end: Option<u64>,
 }
 

@@ -24,13 +24,10 @@ pub struct Made {
 #[derive(Debug, Save)]
 pub struct Block {
     /// 装置のオブジェクト。
-    #[save(1)]
     pub device: u32,
     /// 覆う状態。
-    #[save(2)]
     scope: Scope,
     /// 覚えている値。種類で作ったブロックの覆う状態でここに無いものは、最初の値。
-    #[save(3)]
     pub values: Values,
 }
 

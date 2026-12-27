@@ -30,19 +30,14 @@ use sake_vector::real::Real;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Shared {
     /// 面の資源 (dxgi のオブジェクトの表の番号)。
-    #[save(1)]
     pub(super) surface: Id,
     /// 画素の幅と高さ。
-    #[save(2)]
     pub(super) pixels: [u32; 2],
     /// 形式と透けの扱い。
-    #[save(3)]
     pub(super) format: Format,
     /// 横と縦の一インチの点の数 (渡された値のまま)。
-    #[save(4)]
     pub(super) dots: [Real; 2],
     /// D2D1_BITMAP_OPTIONS。
-    #[save(5)]
     pub(super) options: u32,
 }
 

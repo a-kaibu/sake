@@ -53,28 +53,18 @@ fn whole(value: f64) -> i32 {
 /// DC の写像の状態。
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Mapping {
-    #[save(1)]
     mode: Mode,
-    #[save(2)]
     graphics: Graphics,
-    #[save(3)]
     window_ext: (i32, i32),
-    #[save(4)]
     viewport_ext: (i32, i32),
-    #[save(5)]
     window_org: (i32, i32),
-    #[save(6)]
     viewport_org: (i32, i32),
-    #[save(7)]
     world: Matrix,
     /// 32 ビットの GDI が次の点を切り捨てる (写像を変えた後に LPtoDP か掛け合わせがあった)。
-    #[save(8)]
     warm: bool,
     /// 世界の変換を置き換えたか、掛け合わせたことがある。
-    #[save(9)]
     worn: bool,
     /// 伸幅かモードを変えてから、まだ写像を読んでいない (GDI.MAP.ISOTROPIC)。
-    #[save(10)]
     unsettled: bool,
 }
 

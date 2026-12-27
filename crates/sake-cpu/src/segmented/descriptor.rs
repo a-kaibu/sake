@@ -8,24 +8,18 @@ use super::{SegReg};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Rights {
     /// 読め、`writable` なら書ける。実モードのセグメントは CS も含めて全てこの形 (読み書きできる) で持つ。
-    #[save(1)]
     Data {
         /// 書けるか。
-        #[save(1)]
         writable: bool,
         /// 下へ伸びる (上限より後ろが使える)。スタックのための形。
-        #[save(2)]
         down: bool,
     },
     /// コード。書けず、`readable` でなければ命令としてしか読めない。
-    #[save(2)]
     Code {
         /// 読めるか。
-        #[save(1)]
         readable: bool,
     },
     /// 使えない (保護モードの空のセレクターを入れた DS など)。どのアクセスも拒む。
-    #[save(3)]
     Unusable,
 }
 
@@ -44,19 +38,14 @@ pub enum Touch {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Segment {
     /// セレクター。
-    #[save(1)]
     pub selector: u16,
     /// 線形番地の基底。
-    #[save(2)]
     pub base: u32,
     /// 使える最後の位置 (下へ伸びるセグメントでは、使えない最後の位置)。
-    #[save(3)]
     pub limit: u32,
     /// 既定の幅。CS では番地とオペランド、SS ではスタックの位置 (SP か ESP)、下へ伸びるセグメントでは上の端を決める。
-    #[save(4)]
     pub size: AddrSize,
     /// 使い方。
-    #[save(5)]
     pub rights: Rights,
 }
 
@@ -101,22 +90,16 @@ impl Segment {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Segments {
     /// ES。
-    #[save(1)]
     pub es: Segment,
     /// CS。
-    #[save(2)]
     pub cs: Segment,
     /// SS。
-    #[save(3)]
     pub ss: Segment,
     /// DS。
-    #[save(4)]
     pub ds: Segment,
     /// FS。
-    #[save(5)]
     pub fs: Segment,
     /// GS。
-    #[save(6)]
     pub gs: Segment,
 }
 

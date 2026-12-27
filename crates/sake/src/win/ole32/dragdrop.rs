@@ -11,10 +11,8 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, Save)]
 struct Held {
     /// 登録したスレッド。
-    #[save(1)]
     thread: ThreadId,
     /// 先のオブジェクト。
-    #[save(2)]
     target: u32,
 }
 
@@ -22,19 +20,14 @@ struct Held {
 #[derive(Debug, Default, Save)]
 pub struct Endpoints {
     /// プロセスで OleInitialize を呼んだことがある。
-    #[save(1)]
     pub used: bool,
     /// 先をマーシャリングしたことがある。
-    #[save(4)]
     pub marshaled: bool,
     /// マーシャリングの後で COM を終えたことがある (その後の最後の CoUninitialize は最後のエラーを 0 にする)。
-    #[save(5)]
     pub ended: bool,
     /// 最後に振った番号。
-    #[save(2)]
     last: u32,
     /// 番号ごとの登録。
-    #[save(3)]
     held: BTreeMap<u32, Held>,
 }
 

@@ -53,58 +53,40 @@ use sake::win::{Reply, state};
 #[derive(Debug, Default, Save)]
 pub struct Windowscodecs {
     /// 作った物。
-    #[save(1)]
     objects: SharedObjects<objects::Face, objects::Object>,
     /// 流れ (番号から)。参照の数は、流れを持つ IWICStream とデコーダーの数。
-    #[save(2)]
     flows: Counted<flow::Flow>,
     /// 次の流れの番号。
-    #[save(3)]
     next_flow: u32,
     /// ファイルの流れの中身 (流れの番号から)。
-    #[save(4)]
     held: BTreeMap<u32, flow::Held>,
     /// 読んでいるファイル (要求から)。
-    #[save(5)]
     reads: BTreeMap<IoId, file::Purpose>,
     /// これまでに探したデコーダー。
-    #[save(6)]
     sought: decoder::Sought,
     /// メタデータの塊を読むか、塊の名前を探したことがあるか (windowscodecs が降りても忘れない)。初めては最後のエラーを 0 にする。
-    #[save(7)]
     stirred: bool,
     /// 初めて使うときに読み込むものを、もう使ったか。
-    #[save(8)]
     once: loads::Once,
     /// COM を初期化してから、覚え書きの塊のどのクラスを作ったか。
-    #[save(9)]
     readers: loads::Readers,
     /// 次のデコーダーの、読み終えた所を表す番号。
-    #[save(10)]
     next_reader: u32,
     /// PNG の画素を広げる置き場の数。
-    #[save(11)]
     rooms: decoder::Rooms,
     /// 作った画素の形式の情報 (GUID から)。参照を一つずつ持ち続ける。
-    #[save(12)]
     infos: BTreeMap<[u8; 16], u32>,
     /// 部品の表のどこまでを読んだか。初めて読む呼び出しは最後のエラーを 0 にする。
-    #[save(13)]
     listed: Listed,
     /// WICCreateImagingFactory_Proxy で工場を作ったことがあるか。あれば、WICConvertBitmapSource はいつも最後のエラーを 0 にする。
-    #[save(14)]
     greeted: bool,
     /// ゲームの流れから作り途中のデコーダー (番号から)。
-    #[save(15, absent = BTreeMap::new())]
     openings: BTreeMap<u32, incoming::Making>,
     /// 次の作り途中の番号。
-    #[save(16, absent = 0)]
     next_opening: u32,
     /// ゲームの流れの名乗りを読む大きさを決める、これまで。
-    #[save(17, absent = Sniffing::Short)]
     sniffing: Sniffing,
     /// ゲームの流れの画素を写す途中 (番号から)。
-    #[save(18, absent = BTreeMap::new())]
     copies: BTreeMap<u32, incoming::copy::Copying>,
 }
 
@@ -113,13 +95,10 @@ pub struct Windowscodecs {
 enum Listed {
     /// まだ読んでいない。
     #[default]
-    #[save(1)]
     Nothing,
     /// CanConvert が、知っている形式の間の変換器を探した。
-    #[save(2)]
     Converters,
     /// 知らない形式を探して、全てを読んだ。
-    #[save(3)]
     Everything,
 }
 
@@ -167,16 +146,12 @@ pub enum Next {
 #[derive(Debug, Save)]
 pub struct Written {
     /// GetColorCount_Proxy の続きの出力先。
-    #[save(1, absent = Va::new(0))]
     counting: Va,
     /// 源の方法の続き。
-    #[save(2, absent = None)]
     source: Option<foreign::Step>,
     /// 作り途中のデコーダーの番号。
-    #[save(3, absent = None)]
     opening: Option<u32>,
     /// 画素を写す途中の番号。
-    #[save(4, absent = None)]
     copying: Option<u32>,
 }
 

@@ -61,7 +61,6 @@ impl Scales {
 
 /// 成分の倍率を掛けて使う色。Windows は倍率を掛けた値だけを覚えるので、読む値は計算に使う値と違う。
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
-#[save(transparent)]
 pub struct Glow(pub(super) [f32; 4]);
 
 impl Glow {

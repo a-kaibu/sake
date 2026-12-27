@@ -6,22 +6,16 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Call {
     /// 書く面。
-    #[save(1)]
     pub(super) target: u32,
     /// 書く矩形の番地 (NULL は面の全体)。
-    #[save(2)]
     pub(super) to: Va,
     /// 読む面。
-    #[save(3)]
     pub(super) source: u32,
     /// 読む矩形の番地 (NULL は面の全体)。
-    #[save(4)]
     pub(super) from: Va,
     /// フィルタ。
-    #[save(5)]
     pub(super) filter: u32,
     /// 色抜きの色。
-    #[save(6)]
     pub(super) key: u32,
 }
 
@@ -29,25 +23,19 @@ pub struct Call {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Desc {
     /// 形式。
-    #[save(1)]
     pub(super) format: u32,
     /// 置き場。
-    #[save(2)]
     pub(super) pool: u32,
     /// 幅。
-    #[save(3)]
     pub(super) width: u32,
     /// 高さ。
-    #[save(4)]
     pub(super) height: u32,
 }
 
 /// 二つの面の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Pair {
-    #[save(1)]
     pub(super) target: Desc,
-    #[save(2)]
     pub(super) source: Desc,
 }
 
@@ -55,10 +43,8 @@ pub struct Pair {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Tail {
     /// 読む面。
-    #[save(1)]
     pub(super) source: u32,
     /// 解く前に装置の協調の段を聞くか (読む面が既定の置き場で、書く面が違う置き場)。
-    #[save(2)]
     pub(super) asks_device: bool,
 }
 
@@ -108,115 +94,74 @@ pub(super) fn way(Pair { target, source }: Pair) -> Option<Way> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Step {
     /// 書く面の GetDesc。
-    #[save(1)]
     TargetDescribed {
-        #[save(1)]
         call: Call,
     },
     /// 読む面の GetDesc。
-    #[save(2)]
     SourceDescribed {
-        #[save(1)]
         call: Call,
-        #[save(2)]
         target: Desc,
     },
     /// 読む面の GetDevice。
-    #[save(3)]
     Device {
-        #[save(1)]
         call: Call,
-        #[save(2)]
         pair: Pair,
     },
     /// 装置の StretchRect か UpdateSurface。
-    #[save(4)]
     Copied {
-        #[save(1)]
         device: u32,
     },
     /// 装置の Release。この後で呼び出しは終わる。
-    #[save(5)]
     Done,
     /// 装置の Release。この後で読む面をロックする。
-    #[save(6)]
     Dropped {
-        #[save(1)]
         call: Call,
-        #[save(2)]
         pair: Pair,
     },
     /// ロックする前の、読む面の二度目の GetDesc。
-    #[save(7)]
     Redescribed {
-        #[save(1)]
         call: Call,
-        #[save(2)]
         pair: Pair,
     },
     /// 読む面の LockRect。
-    #[save(8)]
     Locked {
-        #[save(1)]
         call: Call,
-        #[save(2)]
         pair: Pair,
         /// 読む矩形。
-        #[save(3)]
         rect: [u32; 4],
     },
     /// 読む面の AddRef。
-    #[save(9)]
     Held {
-        #[save(1)]
         call: Call,
-        #[save(2)]
         pair: Pair,
-        #[save(3)]
         rect: [u32; 4],
         /// ロックした所。
-        #[save(4)]
         locked: Locked,
     },
     /// 解く前の、読む面の GetDevice。
-    #[save(10)]
     Asked {
-        #[save(1)]
         tail: Tail,
         /// 読み込みの答え。
-        #[save(2)]
         answer: u32,
     },
     /// 装置の TestCooperativeLevel。
-    #[save(11)]
     Cooperated {
-        #[save(1)]
         tail: Tail,
-        #[save(2)]
         answer: u32,
-        #[save(3)]
         device: u32,
     },
     /// 解く前の装置の Release。
-    #[save(12)]
     Unheld {
-        #[save(1)]
         tail: Tail,
-        #[save(2)]
         answer: u32,
     },
     /// 読む面の UnlockRect。
-    #[save(13)]
     Unlocked {
-        #[save(1)]
         source: u32,
-        #[save(2)]
         answer: u32,
     },
     /// 読む面の Release。
-    #[save(14)]
     Released {
-        #[save(1)]
         answer: u32,
     },
 }

@@ -30,13 +30,10 @@ use crate::win::{Core, Env, Reply, Windows};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Apc {
     /// 呼ぶ番地。
-    #[save(1)]
     pub routine: Va,
     /// 渡す値。
-    #[save(2)]
     pub data: u32,
     /// 待機可能タイマの完了の手続きなら、積んだタイマ。
-    #[save(3, absent = None)]
     pub timer: Option<Rang>,
 }
 
@@ -44,7 +41,6 @@ pub struct Apc {
 #[derive(Debug, Default, Save)]
 pub struct Apcs {
     /// 積んだ順の列 (空の列は置かない)。
-    #[save(1)]
     queues: BTreeMap<ThreadId, VecDeque<Apc>>,
     /// 警告可能な待ちを中断したスレッド ([`Windows::deliver_stirred`] がすぐに手続きを配る)。
     #[save(skip = Vec::new())]
@@ -92,14 +88,11 @@ impl Apcs {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Delivered {
     /// スレッドの開始関数へ移る。
-    #[save(1)]
     Started,
     /// 待ちの関数の WAIT_IO_COMPLETION。
-    #[save(2)]
     Waited,
     /// 完了ポートの知らせを受ける関数の失敗。
-    #[save(3)]
-    Received(#[save(1)] Want),
+    Received(Want),
 }
 
 /// 積まれていた手続きの、これから呼ぶ一つ。

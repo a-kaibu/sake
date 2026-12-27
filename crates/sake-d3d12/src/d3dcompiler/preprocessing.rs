@@ -51,36 +51,27 @@ const CLOSE: u32 = 1;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Handler {
     /// 取り込めない。
-    #[save(1)]
     Absent,
     /// ファイルから読む。
-    #[save(2)]
     Standard,
     /// 番地の ID3DInclude を呼ぶ。
-    #[save(3)]
-    Guest(#[save(1)] u32),
+    Guest(u32),
 }
 
 /// 待っていること。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 enum Stage {
     /// ソースの名前の完全な名前。
-    #[save(1)]
     Naming,
     /// ID3DInclude の Close。
-    #[save(2)]
-    Closing(#[save(1)] Outcome),
+    Closing(Outcome),
     /// ID3DInclude の Open。
-    #[save(3)]
     Opening,
     /// 標準の取り込みのファイル。
-    #[save(4)]
     Loading {
         /// 読み込み。
-        #[save(1)]
         reading: Reading,
         /// ソースのディレクトリに無かったときに、今のディレクトリから探す名前。
-        #[save(2)]
         other: Option<Vec<u8>>,
     },
 }
@@ -89,30 +80,23 @@ enum Stage {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum Goal {
     /// 前処理したソース。
-    #[save(1)]
     Text,
     /// シェーダーの入れ物。
-    #[save(2)]
-    Shader(#[save(1)] Translation),
+    Shader(Translation),
 }
 
 /// ソースを読む関数の引数。番地はゲストの番地のまま。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Given {
     /// ソースの名前。
-    #[save(1)]
     pub(super) name: u32,
     /// マクロの表。
-    #[save(2)]
     pub(super) defines: u32,
     /// 取り込みのしかた。
-    #[save(3)]
     pub(super) include: u32,
     /// 答えの文か容器の出力先。
-    #[save(4)]
     pub(super) code: Va,
     /// 誤りの文の出力先。
-    #[save(5)]
     pub(super) errors: Va,
 }
 
@@ -120,31 +104,22 @@ pub(super) struct Given {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Preprocessing {
     /// 前処理の入力。
-    #[save(1)]
     input: Input,
     /// 取り込みのしかた。
-    #[save(2)]
     handler: Handler,
     /// 答えの文か容器の出力先。
-    #[save(3)]
     code: Va,
     /// 誤りの文の出力先。
-    #[save(4)]
     errors: Va,
     /// 今までに取り込んだソース。
-    #[save(5)]
     given: Vec<Option<Rc<[u8]>>>,
     /// 取り込んだソースの、ゲストの中身の番地。
-    #[save(6)]
     places: Vec<u32>,
     /// 閉じた数。
-    #[save(7)]
     closed: usize,
     /// 待っていること。
-    #[save(8)]
     stage: Stage,
     /// ソースから作る物。
-    #[save(9, absent = Goal::Text)]
     goal: Goal,
 }
 

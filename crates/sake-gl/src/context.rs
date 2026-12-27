@@ -36,16 +36,12 @@ pub const ATTRIB_DEPTH: usize = 16;
 #[derive(Clone, Debug, Default, PartialEq, Save)]
 pub struct Matrices {
     /// 物の座標から目の座標へ。
-    #[save(1)]
     pub modelview: Stack<MODELVIEW_DEPTH>,
     /// 投影。
-    #[save(2)]
     pub projection: Stack<OTHER_DEPTH>,
     /// テクスチャの座標。
-    #[save(3)]
     pub texture: Stack<OTHER_DEPTH>,
     /// 今の単位でない方の、テクスチャの座標。
-    #[save(4, absent = Matrices::default().texture)]
     pub other_texture: Stack<OTHER_DEPTH>,
 }
 
@@ -53,16 +49,12 @@ pub struct Matrices {
 #[derive(Clone, Debug, PartialEq, Save)]
 struct Pushed {
     /// 戻す組。
-    #[save(1)]
     mask: Mask,
     /// 組ごとの状態。
-    #[save(2)]
     groups: Groups,
     /// 今のテクスチャの名前と値。
-    #[save(3, absent = Textures::START.held)]
     held: Pair<Held>,
     /// 今の単位でない方の、テクスチャの名前と値。
-    #[save(4, absent = Textures::START.held)]
     other: Pair<Held>,
 }
 
@@ -70,73 +62,50 @@ struct Pushed {
 #[derive(Clone, Debug, PartialEq, Save)]
 pub struct Context {
     /// 画素の形式。
-    #[save(1)]
     pub format: Format,
     /// 組ごとの状態。
-    #[save(2)]
     pub groups: Groups,
     /// 行列。
-    #[save(3)]
     pub matrices: Matrices,
     /// 渡す画像の、ゲストのメモリの並び (GL_UNPACK_*)。
-    #[save(4)]
     pub unpack: Store,
     /// 受け取る画像の、ゲストのメモリの並び (GL_PACK_*)。
-    #[save(5)]
     pub pack: Store,
     /// 画素の表。
-    #[save(6)]
     pub maps: Maps,
     /// glBegin から glEnd までの間、つなぎ方。
-    #[save(7)]
     pub drawing: Option<Primitive>,
     /// glBegin の後に渡された頂点。
-    #[save(8)]
     pub batch: Batch,
     /// 窓の中の glRect を GL_NEVER の奥行きの検査で描いたことがあるか。
-    #[save(9)]
     pub primed: bool,
     /// 文脈の持つテクスチャの状態。
-    #[save(13, absent = Textures::START)]
     pub textures: Textures,
     /// テクスチャの座標の傾き。線と滑らかな三角形の段の選び方が読む。
-    #[save(22, absent = Slopes { across: [0.0; 3], up: [0.0; 3] })]
     pub slopes: Slopes,
     /// 前に確かめた画素の変え方が色を変えるときの、画像の持たない成分の値 ([`Context::settle_transfer`])。
-    #[save(14, absent = None)]
     pub absent: Option<[f32; 4]>,
     /// 作っているリスト (glNewList)。
-    #[save(15, absent = None)]
     pub draft: Option<Draft>,
     /// 呼んでいるリストの深さ。
-    #[save(16, absent = 0)]
     pub depth: u32,
     /// 最後に作り始めたリストの作り方の語 (GL_LIST_MODE)。
-    #[save(17, absent = 0)]
     pub list_mode: u32,
     /// 深さの限りに当たったか。
-    #[save(18, absent = false)]
     pub overflowed: bool,
     /// 一番外の呼び出しが始まったときのリストの名前の基。
-    #[save(19, absent = 0)]
     pub call_base: u32,
     /// 頂点の配列。
-    #[save(20, absent = Arrays::START)]
     pub arrays: Arrays,
     /// 積んだ頂点の配列と画像の並び (glPushClientAttrib)。
-    #[save(21, absent = Vec::new())]
     pub(crate) client: Vec<Saved>,
     /// フレームバッファーと、結んでいるもの。
-    #[save(23, absent = Framebuffers::default())]
     pub framebuffers: Framebuffers,
     /// 積んだ状態 (glPushAttrib)。
-    #[save(10)]
     saved: Vec<Pushed>,
     /// 前の glGetError から後の最初の誤り。
-    #[save(11)]
     error: Option<GlError>,
     /// 法線の行列を一度でも作ったか。作るまでの間、glRasterPos の球の写像は法線を回さない。
-    #[save(12, absent = false)]
     pub woken: bool,
 }
 

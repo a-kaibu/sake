@@ -192,8 +192,5 @@ pub(super) fn ready(ctx: &mut Ctx<'_, '_, Windowscodecs>, measured: Measured) ->
     if start.transform != 0 {
         methods.push(Method::release(start.transform));
     }
-    if !start.held {
-        methods.push(Method::add_ref(start.source));
-    }
     Ok(series::methods(ctx, methods, S_OK)?)
 }

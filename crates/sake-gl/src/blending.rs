@@ -93,16 +93,12 @@ impl From<DestFactor> for Weight {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Weights {
     /// 色の、描く側。
-    #[save(1)]
     pub source: Weight,
     /// 色の、面の側。
-    #[save(2)]
     pub dest: Weight,
     /// アルファの、描く側。
-    #[save(3)]
     pub source_alpha: Weight,
     /// アルファの、面の側。
-    #[save(4)]
     pub dest_alpha: Weight,
 }
 
@@ -124,16 +120,12 @@ impl Weights {
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Modern {
     /// glBlendFuncSeparate の係数。`None` は glBlendFunc の係数。
-    #[save(1)]
     pub weights: Option<Weights>,
     /// 色の合わせ方。
-    #[save(2)]
     pub color: Equation,
     /// アルファの合わせ方。
-    #[save(3)]
     pub alpha: Equation,
     /// glBlendColor の色。
-    #[save(4)]
     pub tint: [f32; 4],
 }
 

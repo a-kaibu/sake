@@ -5,27 +5,21 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Layout {
     /// 型のある、符号の無い 32 ビットの整数の要素。
-    #[save(1)]
     Typed,
     /// 番地で引くバイトの並び。
-    #[save(2)]
     Raw,
     /// 大きさの決まった構造の並び。
-    #[save(3)]
-    Structured(#[save(1)] u32),
+    Structured(u32),
 }
 
 /// 計算の段のバッファの口の宣言。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Binding {
     /// 順番の無い見え方の口 (`u`) か、読むだけの口 (`t`)。
-    #[save(1)]
     pub written: bool,
     /// 口の番号。
-    #[save(2)]
     pub slot: u32,
     /// 並べ方。
-    #[save(3)]
     pub layout: Layout,
 }
 
@@ -33,13 +27,10 @@ pub struct Binding {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Space {
     /// 読むだけの口 (`t`)。
-    #[save(1)]
     Read,
     /// 順番の無い見え方の口 (`u`)。
-    #[save(2)]
     Written,
     /// 組の糸が分け持つ記憶 (`g`)。
-    #[save(3)]
     Shared,
 }
 
@@ -47,13 +38,10 @@ pub enum Space {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Shared {
     /// 番号。
-    #[save(1)]
     pub slot: u32,
     /// 並べ方。
-    #[save(2)]
     pub layout: Layout,
     /// 全体のバイト数。
-    #[save(3)]
     pub bytes: u32,
 }
 
@@ -61,12 +49,9 @@ pub struct Shared {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Source {
     /// 置き場所の種類。
-    #[save(1)]
     pub(in crate::shading) space: Space,
     /// 口の番号。
-    #[save(2)]
     pub(in crate::shading) slot: u32,
     /// 構造一つのバイト数 (生の並びは使わない)。
-    #[save(3)]
     pub(in crate::shading) stride: u32,
 }

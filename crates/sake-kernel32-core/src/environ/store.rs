@@ -61,16 +61,12 @@ impl Text {
 #[derive(Debug, Clone, Save)]
 struct Variable {
     /// 名前の単位。
-    #[save(1)]
     name: Vec<u16>,
     /// 値の単位。
-    #[save(2)]
     value: Vec<u16>,
     /// 名前の ANSI の写し。
-    #[save(3)]
     name_bytes: Vec<u8>,
     /// 値の ANSI の写し。
-    #[save(4)]
     value_bytes: Vec<u8>,
 }
 
@@ -96,16 +92,12 @@ pub struct Placed {
 #[derive(Debug, Default, Save)]
 pub struct Environment {
     /// ANSI と往復する変数: ASCII の大文字にした名前から、元の名前と値へ。
-    #[save(1)]
     vars: BTreeMap<Vec<u8>, (Vec<u8>, Vec<u8>)>,
     /// `GetEnvironmentStringsA` が置いた写し: 先頭から長さへ。
-    #[save(2)]
     blocks: BTreeMap<u32, u32>,
     /// `GetEnvironmentStringsW` が置いた写し: 先頭から長さへ。
-    #[save(3)]
     wide_blocks: BTreeMap<u32, u32>,
     /// ANSI と往復しない変数: 大文字にした名前の単位から。
-    #[save(4)]
     exotic: BTreeMap<Vec<u16>, Variable>,
 }
 

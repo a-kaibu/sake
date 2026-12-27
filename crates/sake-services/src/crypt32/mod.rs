@@ -15,13 +15,10 @@ mod query;
 #[derive(Debug, Default, Save)]
 pub struct Crypt32 {
     /// 開いた署名のメッセージと証明書の入れ物。
-    #[save(1, absent = query::Opened::default())]
     opened: query::Opened,
     /// ファイルを読むのを待つ CryptQueryObject。
-    #[save(2, absent = sake_ordered::BTreeMap::new())]
     reads: sake_ordered::BTreeMap<kome::IoId, query::Waiting>,
     /// 渡して放していない CERT_CONTEXT (番地ごと)。
-    #[save(3, absent = sake_ordered::BTreeMap::new())]
     contexts: sake_ordered::BTreeMap<u32, certs::Handed>,
 }
 

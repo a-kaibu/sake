@@ -27,13 +27,10 @@ const TOKEN_ROOM: usize = 255;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Request {
     /// 書かれたとおりの名前。
-    #[save(1)]
     pub name: Vec<u8>,
     /// `<` と `>` で書かれたか。
-    #[save(2)]
     pub system: bool,
     /// 取り込む文のあるソースの、開いた順の番号。最初のソースなら `None`。
-    #[save(3)]
     pub parent: Option<usize>,
 }
 
@@ -116,10 +113,8 @@ pub enum Warnings {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
 pub enum Naming {
     /// ASCII でない字を `?` にする (呼ぶ側が名前を渡す関数)。
-    #[save(1)]
     Ascii,
     /// そのまま (D3DCompileFromFile)。
-    #[save(2)]
     Whole,
 }
 

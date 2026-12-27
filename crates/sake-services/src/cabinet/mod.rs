@@ -38,28 +38,20 @@ const ALLOC_FAIL: u32 = 5;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Fdi {
     /// pfnalloc。
-    #[save(1)]
     alloc: u32,
     /// pfnfree。
-    #[save(2)]
     free: u32,
     /// pfnopen。
-    #[save(3)]
     open: u32,
     /// pfnread。
-    #[save(4)]
     read: u32,
     /// pfnwrite。
-    #[save(5)]
     write: u32,
     /// pfnclose。
-    #[save(6)]
     close: u32,
     /// pfnseek。
-    #[save(7)]
     seek: u32,
     /// ERF の番地 (NULL でない)。
-    #[save(8)]
     erf: u32,
 }
 
@@ -67,10 +59,8 @@ pub struct Fdi {
 #[derive(Debug, Default, Save)]
 pub struct Cabinet {
     /// 開いた HFDI。
-    #[save(1)]
     opened: BTreeMap<u32, Fdi>,
     /// HFDI ごとの、FDICopy が呼び出しをまたいで持つ置き場。
-    #[save(2, absent = BTreeMap::new())]
     buffers: BTreeMap<u32, Buffers>,
 }
 
@@ -78,34 +68,25 @@ pub struct Cabinet {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Step {
     /// FDICreate の pfnalloc。
-    #[save(1)]
-    Allocated(#[save(1)] Fdi),
+    Allocated(Fdi),
     /// FDIIsCabinet の pfnread。
-    #[save(2)]
     Read {
         /// ERF の番地。
-        #[save(1)]
         erf: u32,
         /// FDICABINETINFO の番地。
-        #[save(2)]
         info: u32,
     },
     /// FDIDestroy の pfnfree。
-    #[save(3)]
     Freed,
     /// FDIDestroy が置き場を返している途中。
-    #[save(4)]
     Freeing {
         /// pfnfree。
-        #[save(1)]
         free: u32,
         /// まだ返していない置き場。
-        #[save(2)]
         rest: Vec<u32>,
     },
     /// FDICopy の途中。
-    #[save(5)]
-    Copy(#[save(1)] Box<copy::Copying>),
+    Copy(Box<copy::Copying>),
 }
 
 sake::win::leaf::leaf!(Cabinet, Cabinet, continues Step);

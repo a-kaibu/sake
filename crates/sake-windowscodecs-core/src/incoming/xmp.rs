@@ -49,10 +49,8 @@ const WIDE: [u8; 5] = [0; 5];
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Reading {
     /// 全体を読むごとに、その後で位置だけを聞く回数。空の中身は読まないので空。
-    #[save(1)]
     pub passes: Vec<u8>,
     /// 開けないときの HRESULT。開くなら `None`。
-    #[save(2)]
     pub failure: Option<u32>,
 }
 

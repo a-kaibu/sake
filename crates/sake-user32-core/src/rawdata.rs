@@ -29,11 +29,9 @@ const EXTENDED: u32 = 2;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Origin {
     /// ホストの機器。
-    #[save(1)]
     Device,
     /// SendInput。値は dwExtraInfo。
-    #[save(2)]
-    Sent(#[save(1)] u32),
+    Sent(u32),
 }
 
 impl Origin {
@@ -65,35 +63,25 @@ impl Origin {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Raw {
     /// マウス (RAWMOUSE)。
-    #[save(1)]
     Mouse {
         /// 出したもの。
-        #[save(1)]
         origin: Origin,
         /// usButtonFlags (下の 16 ビット) と usButtonData (上の 16 ビット)。
-        #[save(2)]
         buttons: u32,
         /// 横の動き。
-        #[save(3)]
         dx: i32,
         /// 縦の動き。
-        #[save(4)]
         dy: i32,
     },
     /// キーボード (RAWKEYBOARD)。
-    #[save(2)]
     Key {
         /// 出したもの。
-        #[save(1)]
         origin: Origin,
         /// 仮想キー。
-        #[save(2)]
         vk: Vk,
         /// 走査コード。
-        #[save(3)]
         scan: Scan,
         /// 押したか。
-        #[save(4)]
         down: bool,
     },
 }

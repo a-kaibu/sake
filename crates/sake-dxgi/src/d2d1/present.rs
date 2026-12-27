@@ -28,7 +28,7 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32)
         Place::Dc { .. } => return super::dc::store(ctx, api, this),
         Place::Bitmap(_) | Place::Context | Place::Bound(_) => return Ok(()),
     };
-    let Some(bitmap) = super::target::surface(ctx, api, this)? else { return Ok(()) };
+    let Some(bitmap) = super::target::target(ctx.dll(), api, this)?.place.bitmap() else { return Ok(()) };
     let image = &super::bitmap::bitmap(ctx.dll(), api, bitmap)?.image;
     let client = super::needs::client_size(ctx, hwnd).ok_or(unsupported(api, D2d1Case::LostWindow))?;
     let (hwnd, pixels) = (hwnd, shown(image, client).map_err(|case| unsupported(api, case))?);

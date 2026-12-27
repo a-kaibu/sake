@@ -23,22 +23,16 @@ use crate::sakenet::Sakenet;
 #[derive(Debug, Default, Save)]
 pub struct Ws2_32 {
     /// WSAStartup が成功して、まだ WSACleanup で返していない数。
-    #[save(1)]
     pub(crate) started: u32,
     /// ソケットの表。
-    #[save(2)]
     sockets: socket::Table,
     /// スレッドごとの inet_ntoa の入れ物 (プロセスのヒープのブロック)。スレッドの終わりに返す。
-    #[save(3)]
     texts: BTreeMap<ThreadId, u32>,
     /// ソケットの呼び出しで止まっているスレッドの、続ける呼び出し。
-    #[save(4, absent = BTreeMap::new())]
     waiting: BTreeMap<ThreadId, waits::Waiting>,
     /// 止まったことのあるスレッドごとの鈴。スレッドの終わりに返す。
-    #[save(5, absent = BTreeMap::new())]
     bells: BTreeMap<ThreadId, ObjectId>,
     /// 名前の答えを呼ぶ側に待っているスレッドの `getaddrinfo`。
-    #[save(6, absent = BTreeMap::new())]
     looking: BTreeMap<ThreadId, resolve::Looking>,
 }
 

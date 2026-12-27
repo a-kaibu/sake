@@ -11,16 +11,12 @@ use sake_save::Save;
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Class {
     /// ID3D11BlendState1。
-    #[save(1)]
     Blend,
     /// ID3D11DepthStencilState。
-    #[save(2)]
     Depth,
     /// ID3D11RasterizerState1。
-    #[save(3)]
     Raster,
     /// ID3D11SamplerState。
-    #[save(4)]
     Sampler,
 }
 

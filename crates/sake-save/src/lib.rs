@@ -1,24 +1,20 @@
 //! どこでも保存の形式。
 //!
-//! 状態の型に `#[derive(Save)]` を付けると、バイト列にして読み戻せる。バイト列は、ホストの OS・CPU・ポインタの幅・バイトの順に依らず、
-//! 後の版の sake で読める。並べ方と、欄を増やすときの決まりは `docs/save.md` にある。
+//! 状態の型に `#[derive(Save)]` を付けると、バイト列にして読み戻せる。バイト列は、ホストの OS・CPU・ポインタの幅・バイトの順に依らずに
+//! 読める。並べ方と、型の書き方は `docs/save.md` にある。
 //!
 //! ```
 //! use sake_save::{Save, read, write};
 //!
 //! #[derive(Save, Debug, PartialEq)]
-//! #[save(transparent)]
 //! struct Hwnd(u32);
 //!
 //! #[derive(Save, Debug, PartialEq)]
 //! enum Step {
-//!     #[save(1)]
 //!     Destroy {
-//!         #[save(1)]
 //!         hwnd: Hwnd,
 //!     },
-//!     #[save(2)]
-//!     Finished(#[save(1)] u32),
+//!     Finished(u32),
 //! }
 //!
 //! let step = Step::Destroy { hwnd: Hwnd(0x10002) };
@@ -30,32 +26,12 @@
 //! ```compile_fail,E0277
 //! #[derive(sake_save::Save)]
 //! struct State {
-//!     #[save(1)]
 //!     proceed: fn(u32) -> u32,
 //! }
 //! ```
 //!
-//! 番号を付け忘れた欄と、重なった番号も、コンパイルできない。
-//!
-//! ```compile_fail
-//! #[derive(sake_save::Save)]
-//! struct State {
-//!     #[save(1)]
-//!     first: u32,
-//!     second: u32,
-//! }
-//! ```
-//!
-//! ```compile_fail
-//! #[derive(sake_save::Save)]
-//! #[save(retired(2))]
-//! struct State {
-//!     #[save(1)]
-//!     first: u32,
-//!     #[save(2)]
-//!     second: u32,
-//! }
-//! ```
+//! 書いたのと同じソースのビルドだけが読める。欄と種類は並びの順だけで書くので、足し引きも並べ替えも自由で、別のビルドの保存は実行の全体を
+//! 開くときに断る。
 #![no_std]
 
 extern crate alloc;
@@ -63,6 +39,7 @@ extern crate alloc;
 #[cfg(flux)]
 extern crate flux_core;
 
+mod containers;
 #[cfg(feature = "kome")]
 mod kernel;
 mod nested;
@@ -76,18 +53,11 @@ use sake_num::len64;
 pub use nested::Nested;
 pub use sake_save_macros::Save;
 
-/// 保存の先頭の印。
-const MAGIC: &[u8] = b"sake";
-/// 並べ方の版。欄の足し引きでは変えない。
-const FORMAT: u64 = 1;
-
 /// 読み込みを拒んだ理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoadError {
-    /// 保存の形をしていない。
+    /// 保存の形をしていないか、型の約束を守らない。
     Malformed,
-    /// この版が知らない並べ方、欄、種類がある (後の版が書いた保存)。
-    Newer,
     /// 値が名前で指すもの (静的な表、機械のフォント) を、読み手が渡していない ([`read_with`])。
     Unlinked,
 }
@@ -144,7 +114,7 @@ pub trait Save: Sized {
     ///
     /// # Errors
     ///
-    /// 形が違えば `Malformed`、知らない欄や種類があれば `Newer`。
+    /// 形が違えば `Malformed`、値の指す表を渡していなければ `Unlinked`。
     fn load(input: Input<'_>) -> Result<Self, LoadError>;
 
     /// 続けて置かれた並び。書く形は [`Save::save_all`] と同じ。バイトの列はまとめて写す (一つずつ書くと、大きな状態を
@@ -221,18 +191,14 @@ impl Writer {
         }
     }
 
-    /// 番号の付いた欄を足す。
-    pub fn field(&mut self, number: u64, value: &impl Save) {
-        self.number(number);
-        let start = self.bytes.len();
-        value.save(self);
-        self.seal(start);
+    /// 欄を一つ、区切って足す。
+    pub fn field(&mut self, value: &impl Save) {
+        self.chunk(|out| value.save(out));
     }
 
-    /// 列挙の種類の番号と中身を足す。
-    pub fn variant(&mut self, tag: u64, body: impl FnOnce(&mut Writer)) {
+    /// 列挙の種類の番号を足す。中身は、続けて書く。
+    pub fn tag(&mut self, tag: u64) {
         self.number(tag);
-        self.chunk(body);
     }
 }
 
@@ -263,64 +229,33 @@ fn chunk(input: &[u8]) -> Result<(&[u8], &[u8]), LoadError> {
     rest.split_at_checked(len).ok_or(LoadError::Malformed)
 }
 
-/// 欄の集まりを、`numbers` の順の中身にする。無い欄は `None`。やめた欄 `retired` は読み飛ばす。
+/// 欄の集まりの、書いた順の中身。
 ///
 /// # Errors
 ///
-/// `numbers` にも `retired` にも無い欄があれば `Newer`、同じ欄が二つあるか形が違えば `Malformed`。
-pub fn fields<'a, const N: usize>(input: Input<'a>, numbers: [u64; N], retired: &[u64]) -> Result<[Option<Input<'a>>; N], LoadError> {
-    let mut found: [Option<Input<'_>>; N] = [None; N];
-    place(input, &numbers, retired, &mut found)?;
-    Ok(found)
-}
-
-/// [`fields`] の本体。欄の数ごとに複製されないように、長さを型に持たない。
-fn place<'a>(input: Input<'a>, numbers: &[u64], retired: &[u64], found: &mut [Option<Input<'a>>]) -> Result<(), LoadError> {
-    let mut rest = input.bytes;
-    while !rest.is_empty() {
-        let (field, after) = number(rest)?;
-        let (part, after) = chunk(after)?;
-        rest = after;
-        match numbers.iter().zip(found.iter_mut()).find(|(known, _)| **known == field) {
-            Some((_, slot)) if slot.is_none() => *slot = Some(input.part(part)),
-            Some(_) => return Err(LoadError::Malformed),
-            None if retired.contains(&field) => {}
-            None => return Err(LoadError::Newer),
-        }
+/// 欄がちょうど `N` 個でなければ `Malformed`。
+pub fn fields<const N: usize>(mut input: Input<'_>) -> Result<[Input<'_>; N], LoadError> {
+    let mut found = [input; N];
+    for slot in &mut found {
+        *slot = input.take()?.ok_or(LoadError::Malformed)?;
     }
-    Ok(())
+    if input.bytes.is_empty() { Ok(found) } else { Err(LoadError::Malformed) }
 }
 
-/// 欄の中身を読む。無い欄は壊れた保存。欄を読む所ごとでなく、型ごとに一つだけ作る。
+/// 列挙の種類の番号と、中身。
 ///
 /// # Errors
 ///
-/// 欄が無ければ `Malformed`、他は [`Save::load`] と同じ。
-#[inline(never)]
-pub fn required<T: Save>(part: Option<Input<'_>>) -> Result<T, LoadError> {
-    match part {
-        Some(part) => T::load(part),
-        None => Err(LoadError::Malformed),
-    }
-}
-
-/// 列挙の種類の番号と中身。
-///
-/// # Errors
-///
-/// ちょうど一つの種類でなければ `Malformed`。
+/// 番号が無ければ `Malformed`。
 pub fn variant(input: Input<'_>) -> Result<(u64, Input<'_>), LoadError> {
     let (tag, rest) = number(input.bytes)?;
-    let (body, rest) = chunk(rest)?;
-    if rest.is_empty() { Ok((tag, input.part(body))) } else { Err(LoadError::Malformed) }
+    Ok((tag, input.part(rest)))
 }
 
 /// 状態の全体を保存にする。
 #[must_use]
 pub fn write(state: &impl Save) -> Vec<u8> {
     let mut out = Writer::default();
-    out.raw(MAGIC);
-    out.number(FORMAT);
     state.save(&mut out);
     out.bytes
 }
@@ -329,7 +264,7 @@ pub fn write(state: &impl Save) -> Vec<u8> {
 ///
 /// # Errors
 ///
-/// 保存の形をしていなければ `Malformed`、後の版が書いたものなら `Newer`。
+/// 保存の形をしていなければ `Malformed`。
 pub fn read<T: Save>(input: &[u8]) -> Result<T, LoadError> {
     read_with(input, &[])
 }
@@ -340,11 +275,5 @@ pub fn read<T: Save>(input: &[u8]) -> Result<T, LoadError> {
 ///
 /// [`read`] と同じ。`tables` に無いものを指していれば、その値の読み方が決めた理由。
 pub fn read_with<T: Save>(input: &[u8], tables: &[&dyn Any]) -> Result<T, LoadError> {
-    T::load(Input { bytes: opened(input)?, tables })
-}
-
-/// 先頭の印と並べ方の版を確かめた、その後。
-fn opened(input: &[u8]) -> Result<&[u8], LoadError> {
-    let (format, body) = number(input.strip_prefix(MAGIC).ok_or(LoadError::Malformed)?)?;
-    if format == FORMAT { Ok(body) } else { Err(LoadError::Newer) }
+    T::load(Input { bytes: input, tables })
 }

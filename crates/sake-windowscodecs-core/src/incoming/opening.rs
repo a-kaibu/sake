@@ -50,55 +50,38 @@ const SECOND_ASKED: [u8; 16] = [0x1a, 0x50, 0x55, 0x3a, 0xcc, 0xbd, 0x63, 0x4e, 
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Opening {
     /// 直前の呼び出し。
-    #[save(1)]
     pub(super) stage: Stage,
     /// 名乗りを読む大きさ。
-    #[save(2)]
     pub(super) sniff: u32,
     /// 始まりの位置。
-    #[save(3)]
     pub(super) base: u64,
     /// PNG の読み手の番の戻しが失敗した。
-    #[save(4)]
     pub(super) unmatched: bool,
     /// 流れの大きさ。
-    #[save(5)]
     pub(super) size: u64,
     /// 塊の見出しの置き場。短い読みは前の中身の先頭だけを書き換える。
-    #[save(6)]
     pub(super) header: [u8; 8],
     /// 今の塊の位置。
-    #[save(7)]
     pub(super) at: u64,
     /// 読んだ塊。
-    #[save(8)]
     pub(super) chunks: Vec<Chunk>,
     /// IHDR の色の種類。中身が読めなければ無い。
-    #[save(9)]
     pub(super) color: Option<u8>,
     /// PLTE の塊の位置と中身の長さ。
-    #[save(10)]
     pub(super) palette: Option<(u64, u32)>,
     /// 最初の IDAT の見出しと位置。索引の色で PLTE がまだ無いときだけ持って、後ろの塊を読み進める。
-    #[save(11)]
     pub(super) pixels: Option<([u8; 8], u64)>,
     /// 名乗りが BMP か。
-    #[save(12, absent = false)]
     pub(super) bitmapped: bool,
     /// 読んでいる BMP の見出し。
-    #[save(13, absent = Head::default())]
     pub(super) head: Head,
     /// 名乗りが JPEG か。
-    #[save(14, absent = false)]
     pub(super) photographic: bool,
     /// 名乗りが GIF か。
-    #[save(15, absent = false)]
     pub(super) animated: bool,
     /// GIF の塊をたどる途中。
-    #[save(16, absent = None)]
     pub(super) walk: Option<gif::Walk>,
     /// WICDecodeMetadataCacheOnLoad。
-    #[save(17, absent = false)]
     pub(super) eager: bool,
 }
 

@@ -18,21 +18,17 @@ pub enum Watch {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Target {
     /// 窓へメッセージを積む。
-    #[save(1)]
-    Window(#[save(1)] u32),
+    Window(u32),
     /// イベントを立てる。
-    #[save(2)]
-    Event(#[save(1)] u32),
+    Event(u32),
 }
 
 /// 一つの工場の、番号ごとの届け先。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Watches {
     /// 立体表示の知らせ。
-    #[save(1)]
     stereo: BTreeMap<u32, Target>,
     /// 隠れの知らせ。
-    #[save(2)]
     occlusion: BTreeMap<u32, Target>,
 }
 

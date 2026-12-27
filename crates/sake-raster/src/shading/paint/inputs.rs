@@ -6,16 +6,12 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Slab {
     /// 最初の行の先頭。
-    #[save(1)]
     pub offset: usize,
     /// 行の歩幅。
-    #[save(2)]
     pub row: usize,
     /// 幅 (画素)。
-    #[save(3)]
     pub width: u16,
     /// 高さ (画素)。
-    #[save(4)]
     pub height: u16,
 }
 
@@ -35,13 +31,10 @@ impl Slab {
 #[derive(Clone, Debug, Save)]
 pub struct Fill {
     /// 塗る面。
-    #[save(1)]
     pub surfaces: Vec<Slab>,
     /// 画素のバイト。
-    #[save(2)]
     pub pixel: Vec<u8>,
     /// 書くビット。
-    #[save(3)]
     pub mask: Vec<u8>,
 }
 
@@ -72,22 +65,16 @@ impl Fill {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Pixels {
     /// 赤・緑・青・アルファの 8 ビット。
-    #[save(1)]
     Rgba,
     /// 青・緑・赤・アルファの 8 ビット。
-    #[save(2)]
     Bgra,
     /// 赤・緑・青・アルファの単精度。
-    #[save(3)]
     Singles,
     /// 赤だけの単精度。
-    #[save(4)]
     Single,
     /// 四つの半精度。
-    #[save(5)]
     Halves,
     /// 赤・緑・青・アルファの 8 ビットの符号の無い整数。
-    #[save(6)]
     Uints,
 }
 
@@ -109,10 +96,8 @@ impl Pixels {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Field {
     /// 単精度の値の並び。
-    #[save(1)]
-    Singles(#[save(1)] usize),
+    Singles(usize),
     /// 0 から 1 の四つの 8 ビット。
-    #[save(2)]
     Bytes,
 }
 
@@ -120,16 +105,12 @@ pub enum Field {
 #[derive(Clone, Debug, Save)]
 pub struct Element {
     /// 入力のレジスタ。
-    #[save(1)]
     pub register: usize,
     /// 頂点のバイトの列の番号。
-    #[save(2)]
     pub stream: usize,
     /// 頂点の先頭からの位置。
-    #[save(3)]
     pub offset: usize,
     /// 読み方。
-    #[save(4)]
     pub field: Field,
 }
 
@@ -137,10 +118,8 @@ pub struct Element {
 #[derive(Clone, Debug, Save)]
 pub struct Stream {
     /// 描く命令の一番小さい番号の頂点から始まるバイト。
-    #[save(1)]
     pub bytes: Vec<u8>,
     /// 頂点の歩幅。
-    #[save(2)]
     pub stride: usize,
 }
 
@@ -148,10 +127,8 @@ pub struct Stream {
 #[derive(Clone, Debug, Save)]
 pub struct Program {
     /// 命令。
-    #[save(1)]
     pub(super) code: Rc<Recipe>,
     /// 定数のバッファの口ごとの中身。
-    #[save(2)]
     pub(super) constants: Vec<Vec<[u32; PARTS]>>,
 }
 

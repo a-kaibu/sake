@@ -42,13 +42,10 @@ const ALT_GRAY: u32 = 2;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Matrixed {
     /// 掛ける行列。
-    #[save(1)]
     matrix: Matrix5,
     /// 灰色用の行列 (指定の旗が別の行列のとき)。
-    #[save(2)]
     gray: Matrix5,
     /// 灰色の扱いの旗。
-    #[save(3)]
     flags: u32,
 }
 
@@ -56,10 +53,8 @@ pub(super) struct Matrixed {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(super) struct Adjust {
     /// 色の行列。
-    #[save(1)]
     matrix: Option<Matrixed>,
     /// 色のキー。
-    #[save(2)]
     key: Option<ColorKey>,
 }
 
@@ -89,13 +84,10 @@ impl Adjust {
 #[derive(Clone, Debug, Default, Save)]
 pub(super) struct Attributes {
     /// 既定の種類の指定。
-    #[save(1)]
     default: Adjust,
     /// 絵の種類の指定。
-    #[save(2)]
     bitmap: Adjust,
     /// 絵の種類を一度でも指定したか。
-    #[save(3)]
     bitmap_set: bool,
 }
 

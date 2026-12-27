@@ -9,7 +9,6 @@ mod tasks;
 #[derive(Debug, Default, Save)]
 pub struct Avrt {
     /// 仕事の組と、組に入ったスレッド。
-    #[save(1)]
     tasks: tasks::Tasks,
 }
 

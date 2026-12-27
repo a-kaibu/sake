@@ -47,14 +47,11 @@ const WORD_SCALE: f32 = f32::from_bits(0x4f7f_fff7);
 #[derive(Clone, Debug, PartialEq, Save)]
 pub enum Table {
     /// 単精度 (glPixelMapfv)。
-    #[save(1)]
-    Reals(#[save(1)] Vec<f32>),
+    Reals(Vec<f32>),
     /// 32 ビット (glPixelMapuiv)。
-    #[save(2)]
-    Words(#[save(1)] Vec<u32>),
+    Words(Vec<u32>),
     /// 16 ビット (glPixelMapusv)。
-    #[save(3)]
-    Shorts(#[save(1)] Vec<u16>),
+    Shorts(Vec<u16>),
 }
 
 /// 名前の選ぶ表。
@@ -69,13 +66,10 @@ enum Slot<'a> {
 #[derive(Clone, Debug, PartialEq, Save)]
 pub struct Maps {
     /// 番号とステンシルの表。
-    #[save(1)]
     indexes: [Vec<i32>; 2],
     /// 番号から成分への表 (赤・緑・青・アルファ)。
-    #[save(2)]
     colors: [Vec<f32>; 4],
     /// 成分から成分への表 (赤・緑・青・アルファ)。
-    #[save(3)]
     levels: [Vec<f32>; 4],
 }
 

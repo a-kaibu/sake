@@ -18,10 +18,8 @@ const LOCKED_LIMIT: usize = 44;
 #[derive(Debug, Default, Save)]
 pub struct Marks {
     /// PAGE_EXECUTE のページ。
-    #[save(1)]
     execute: BTreeSet<u32>,
     /// VirtualLock で留めたページ。
-    #[save(2)]
     locked: BTreeSet<u32>,
 }
 

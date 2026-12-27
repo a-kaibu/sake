@@ -35,16 +35,12 @@ pub use lines::{Rows};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Container {
     /// BMP。
-    #[save(1)]
     Bmp,
     /// GIF。
-    #[save(2)]
     Gif,
     /// JPEG。
-    #[save(3)]
     Jpeg,
     /// PNG。
-    #[save(4)]
     Png,
 }
 
@@ -52,34 +48,24 @@ pub enum Container {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Fault {
     /// どの入れ物でもない (WINCODEC_ERR_COMPONENTNOTFOUND)。
-    #[save(1)]
     Unknown,
     /// 入れ物の名乗りはあるが見出しが違う (WINCODEC_ERR_UNKNOWNIMAGEFORMAT)。
-    #[save(2)]
     Header,
     /// 幅か高さが 0 の PNG と、見出しの壊れた JPEG (WINCODEC_ERR_BADHEADER)。
-    #[save(3)]
     Empty,
     /// 見出しか区画の印の途中で終わる (WINCODEC_ERR_STREAMREAD)。
-    #[save(4)]
     Short,
     /// 画素が足りないか、読み進められない (WINCODEC_ERR_BADIMAGE)。
-    #[save(5)]
     Pixels,
     /// 絵の見出しの直後か拡張の小さい塊の途中で終わる GIF (E_INVALIDARG)。
-    #[save(6)]
     Argument,
     /// 絵の無い GIF (WINCODEC_ERR_FRAMEMISSING)。
-    #[save(7)]
     Nothing,
     /// GIF の絵の大きさ (ERROR_ARITHMETIC_OVERFLOW)。
-    #[save(8)]
     Overflow,
     /// GIF の符号の長さが 8 を超える (E_OUTOFMEMORY)。
-    #[save(9)]
     Memory,
     /// 絵の扱いの長さの前で終わる GIF (WINCODEC_ERR_VALUEOUTOFRANGE)。
-    #[save(10)]
     Range,
 }
 
@@ -102,22 +88,16 @@ impl From<Fault> for Unread {
 #[derive(Clone, Debug, PartialEq, Save)]
 pub struct Picture {
     /// 大きさ。
-    #[save(1)]
     pub size: Size,
     /// 画素の形式。
-    #[save(2)]
     pub format: Format,
     /// 横と縦の解像度 (1 インチの画素の数)。
-    #[save(3)]
     pub resolution: [f64; 2],
     /// パレット。索引でない形式は持たない。
-    #[save(4)]
     pub palette: Option<Palette>,
     /// 画素。読めなければ、画素を写すときの答え。
-    #[save(5)]
     pub pixels: Result<Rows, Fault>,
     /// 画素を写すときに、ファイルのどこを読むか。
-    #[save(6)]
     pub reads: Reads,
 }
 
@@ -125,22 +105,16 @@ pub struct Picture {
 #[derive(Clone, Debug, PartialEq, Save)]
 pub struct File {
     /// 入れ物。
-    #[save(1)]
     pub container: Container,
     /// 絵。
-    #[save(2)]
     pub pictures: Vec<Picture>,
     /// ファイル全体のパレット (GIF だけ)。
-    #[save(3)]
     pub palette: Option<Palette>,
     /// 見出しを読み終えたときの、ファイルの初めからの位置。決まらない作りなら `None`。
-    #[save(4)]
     pub rest: Option<u64>,
     /// 絵を一つずつ読み進めた位置 (GIF だけ)。
-    #[save(5)]
     pub scan: Option<Scan>,
     /// 画素の他に持つ物。
-    #[save(6)]
     pub extras: Extras,
 }
 

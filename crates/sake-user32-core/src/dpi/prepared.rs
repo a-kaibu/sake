@@ -18,7 +18,6 @@ pub const fn shares_plain(dpi: u32) -> bool {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct OtherDpi {
     /// 済んだか。
-    #[save(1)]
     done: bool,
 }
 

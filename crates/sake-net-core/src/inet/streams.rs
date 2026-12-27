@@ -18,7 +18,6 @@ pub const CAPACITY: usize = 4 << 20;
 
 /// つながった流れの全て。鍵はソケットの番号。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Streams(BTreeMap<u64, End>);
 
 impl Streams {

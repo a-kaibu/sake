@@ -13,15 +13,11 @@ const LONG: usize = 128;
 /// 途中の語。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 enum Words {
-    #[save(1)]
-    Md5(#[save(1)] [u32; 4]),
-    #[save(2)]
-    Sha1(#[save(1)] [u32; 5]),
-    #[save(3)]
-    Sha256(#[save(1)] [u32; 8]),
+    Md5([u32; 4]),
+    Sha1([u32; 5]),
+    Sha256([u32; 8]),
     /// SHA-384 と SHA-512 (語の動きは同じで、始まりと答えの長さが違う)。二つ目はどちらか。
-    #[save(4)]
-    Wide(#[save(1)] [u64; 8], #[save(2)] Hash),
+    Wide([u64; 8], Hash),
 }
 
 impl Words {
@@ -72,13 +68,10 @@ impl Words {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 #[save(valid = |running: &Running| running.rest.len() < running.words.block())]
 pub struct Running {
-    #[save(1)]
     words: Words,
     /// 足したバイト数。
-    #[save(2)]
     len: u64,
     /// まだブロックになっていない端数。
-    #[save(3)]
     rest: Vec<u8>,
 }
 

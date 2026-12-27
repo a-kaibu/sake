@@ -12,7 +12,6 @@ use sake_host::FoldedPath;
 
 /// 道筋ごとの記述子。
 #[derive(Debug, Default, Save)]
-#[save(transparent)]
 pub(super) struct Securities(BTreeMap<FoldedPath, Record>);
 
 /// 作った者の SID。利用者と、その基の組「None」。

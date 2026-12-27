@@ -38,7 +38,6 @@ const CREATABLE: u32 = READONLY | HIDDEN | SYSTEM | TEMPORARY | OFFLINE;
 
 /// 名前が持つ属性の印 (DIRECTORY と NORMAL を除いた、`SETTABLE` の中の立つ所)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Attributes(u32);
 
 impl Attributes {
@@ -134,11 +133,9 @@ impl Attributes {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Marks {
     /// ファイルの印。
-    #[save(1)]
-    File(#[save(1)] Attributes),
+    File(Attributes),
     /// ディレクトリの印。
-    #[save(2)]
-    Directory(#[save(1)] Attributes),
+    Directory(Attributes),
 }
 
 impl Marks {

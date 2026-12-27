@@ -6,52 +6,36 @@ use super::*;
 #[derive(Debug, Save)]
 pub struct Draw {
     /// 頂点シェーダー。
-    #[save(1)]
     pub vertex: Program,
     /// 画素シェーダー。
-    #[save(2)]
     pub pixel: Program,
     /// 資源の口の番号とテクスチャ。
-    #[save(3)]
     pub textures: Vec<(u32, Texture)>,
     /// 取り方の口の番号と取り方。
-    #[save(4)]
     pub samplers: Vec<(u32, Sampler)>,
     /// 頂点の要素。
-    #[save(5)]
     pub elements: Vec<Element>,
     /// 頂点のバイト。
-    #[save(6)]
     pub streams: Vec<Stream>,
     /// 三つずつ三角形になる、頂点の番号 (列の始まりから)。
-    #[save(7)]
     pub indices: Vec<u32>,
     /// 描く範囲。
-    #[save(8)]
     pub view: Viewport,
     /// 塗ってよい列と行。
-    #[save(9)]
     pub bounds: [Range<u16>; 2],
     /// 塗らない向き。
-    #[save(10)]
     pub cull: Cull,
     /// 反時計回りが表か。
-    #[save(11)]
     pub counter: bool,
     /// 手前と奥でも切るか。
-    #[save(12)]
     pub clips: bool,
     /// 描く先の面と並び。
-    #[save(13)]
     pub color: (Slab, Pixels),
     /// 描く先への書き方。
-    #[save(14)]
     pub merge: Merge,
     /// 深さの面と、試し方。
-    #[save(15)]
     pub deep: Option<(Slab, Test)>,
     /// 頂点シェーダーに渡す番号。
-    #[save(16, absent = Numbering::default())]
     pub numbering: Numbering,
 }
 

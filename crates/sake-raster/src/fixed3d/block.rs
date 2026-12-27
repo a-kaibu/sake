@@ -12,13 +12,10 @@ use super::color::Rgba;
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Block {
     /// 色だけで、透ける色を番号で選べる塊 (DXT1)。
-    #[save(1)]
     Cut,
     /// 画素ごとに 4 ビットのアルファを持つ塊 (DXT2・DXT3)。
-    #[save(2)]
     Listed,
     /// アルファも端の値の間で混ぜる塊 (DXT4・DXT5)。
-    #[save(3)]
     Mixed,
 }
 

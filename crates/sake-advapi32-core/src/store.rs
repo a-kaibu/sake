@@ -60,7 +60,6 @@ pub const MOST_ATTRIBUTES: u32 = 64;
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Store {
     /// 書いた順の資格情報。
-    #[save(1)]
     entries: Vec<Stored>,
 }
 

@@ -22,14 +22,11 @@ pub enum Refusal {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Kind {
     /// SOCK_STREAM (TCP)。
-    #[save(1)]
     Stream {
         /// TCP_NODELAY。
-        #[save(1)]
         nodelay: bool,
     },
     /// SOCK_DGRAM (UDP)。
-    #[save(2)]
     Datagram,
 }
 
@@ -38,10 +35,8 @@ pub enum Kind {
 pub enum Family {
     /// AF_INET。
     #[default]
-    #[save(1)]
     Inet,
     /// AF_INET6。
-    #[save(2)]
     Inet6,
 }
 

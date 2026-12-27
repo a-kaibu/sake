@@ -31,34 +31,25 @@ use sake::win::leaf::{Continues, Hooks, Waits, enter};
 #[derive(Debug, sake_save::Save)]
 pub enum Next {
     /// 止めたエンジンの声の掃き出しの、次の知らせ。
-    #[save(1)]
     Flushing {
         /// 声。
-        #[save(1)]
         voice: u32,
     },
     /// 効果の列を作る呼び出し。
-    #[save(2)]
     Chain {
         /// 作っている列。
-        #[save(1)]
         build: Box<chain::Build>,
     },
     /// IXAPOParameters::SetParameters。
-    #[save(3)]
     Parameters {
         /// 音を通す途中。
-        #[save(1)]
         processing: Box<chain::Processing>,
     },
     /// IXAPOParameters::GetParameters。
-    #[save(5)]
     Got,
     /// IXAPO::Process。
-    #[save(4)]
     Processed {
         /// 音を通す途中。
-        #[save(1)]
         processing: Box<chain::Processing>,
     },
 }

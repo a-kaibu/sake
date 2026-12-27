@@ -14,9 +14,7 @@ type Entry = Option<(u8, i16)>;
 /// 引くための表。上の `width` ビットの並びごとの升を持つ。
 #[derive(Clone, Debug, Save)]
 struct Lookup {
-    #[save(1)]
     width: u32,
-    #[save(2)]
     entries: Vec<Entry>,
 }
 
@@ -50,9 +48,7 @@ impl Lookup {
 /// ので、長い符号の表 (キャッシュに載らない大きさ) に触れるのは稀になる。
 #[derive(Clone, Debug, Save)]
 pub(crate) struct Table {
-    #[save(1)]
     near: Lookup,
-    #[save(2)]
     far: Lookup,
 }
 
@@ -86,25 +82,15 @@ impl Table {
 /// 映像の復号に使う全ての表。
 #[derive(Clone, Debug, Save)]
 pub(crate) struct Tables {
-    #[save(1)]
     pub(crate) address: Table,
-    #[save(2)]
     pub(crate) type_i: Table,
-    #[save(3)]
     pub(crate) type_p: Table,
-    #[save(4)]
     pub(crate) type_b: Table,
-    #[save(5)]
     pub(crate) pattern: Table,
-    #[save(6)]
     pub(crate) motion: Table,
-    #[save(7)]
     pub(crate) size_y: Table,
-    #[save(8)]
     pub(crate) size_c: Table,
-    #[save(9)]
     pub(crate) coefficient: Table,
-    #[save(10)]
     pub(crate) bases: Bases,
 }
 

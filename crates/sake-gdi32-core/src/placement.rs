@@ -18,19 +18,14 @@ mod tests;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Position {
     /// 論理の点。
-    #[save(1)]
-    Logical(#[save(1)] [i32; 2]),
+    Logical([i32; 2]),
     /// 弧の終わりの装置の点。
-    #[save(2)]
     Landed {
         /// 28.4 の装置の点。
-        #[save(1)]
         at: Spot,
         /// 求めた論理の点。求める前なら `None`。
-        #[save(2)]
         logical: Option<[i32; 2]>,
         /// 着いてから写像を変えたか。
-        #[save(3)]
         remapped: bool,
     },
 }
@@ -39,10 +34,8 @@ pub enum Position {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Placement {
     /// 論理の座標から装置の座標への写像。
-    #[save(1)]
     map: Mapping,
     /// ペンの位置。
-    #[save(2)]
     position: Position,
 }
 

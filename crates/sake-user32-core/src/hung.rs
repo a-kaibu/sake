@@ -15,10 +15,8 @@ const FOREVER: Instant = Instant::from_nanos(u64::MAX);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Read {
     /// 最後に読んだと分かっている時刻。
-    #[save(1)]
     from: Instant,
     /// 境界を出ずに答える PeekMessageA ([`super::peek`]) が、まだ読んでいたかもしれない終わりの時刻 (無ければ `from` と同じ)。
-    #[save(2)]
     to: Instant,
 }
 

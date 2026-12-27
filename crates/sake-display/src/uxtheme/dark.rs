@@ -25,16 +25,12 @@ pub static APIS: [Api; 5] = [
 pub(crate) enum PreferredAppMode {
     /// 指定しない (システムの設定は明るい色)。
     #[default]
-    #[save(1)]
     Default,
     /// システムの設定が暗ければ暗くする。
-    #[save(2)]
     AllowDark,
     /// 暗くする。
-    #[save(3)]
     ForceDark,
     /// 明るくする。
-    #[save(4)]
     ForceLight,
 }
 
