@@ -2,7 +2,7 @@
 //!
 //! 欧文の書体 (Verdana・Segoe UI) は命令を実行して測る (Windows 実機 guest/abcwest.golden)。
 
-use sake_font::sysface::Ppem;
+use super::super::bytecode::Ppem;
 use sake_font::sysface::hinted::Run;
 
 use super::super::cleartype;
