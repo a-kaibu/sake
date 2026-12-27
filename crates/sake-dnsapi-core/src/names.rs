@@ -3,6 +3,7 @@
 //! 全て Windows 実機 (guest/dnsname.golden・guest/dnsmore.golden・guest/dnslike.golden・guest/dnsrecords.golden) で測った。
 //! - 比べ方と確かめ方は `sake-net-core` の names。大文字の写しは ole32 と同じ表を渡す。
 
+use sake_winapi::step::refuse_fault;
 use sake_kernel32_core::{codepage, ctype};
 use sake_net_core::dns::INVALID_PARAMETER;
 use sake_net_core::names::{same_name, validated, validated_narrow};
@@ -11,7 +12,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
-use crate::memory::{LIMIT, reach};
+use crate::memory::{LIMIT, };
 use crate::{Dns, DnsapiCase, case};
 
 /// ERROR_INVALID_NAME。
@@ -99,7 +100,7 @@ fn narrow_name(state: &mut Dns<'_>, name: Va) -> Result<Option<Vec<u8>>, Halt> {
     if name.get() == 0 {
         return Ok(None);
     }
-    let read = reach(state.guest.c_string(name, LIMIT), DnsapiCase::UnknownBlock)?;
+    let read = refuse_fault(state.guest.c_string(name, LIMIT), DnsapiCase::UnknownBlock)?;
     Ok(Some(read.ok_or(case(DnsapiCase::LongName))?))
 }
 

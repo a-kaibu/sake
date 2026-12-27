@@ -103,7 +103,7 @@ fn unique(model: &mut Model) {
 }
 
 /// guest/krkrpaths.golden の GetFileVersionInfoA の資源の部分 (bytes.* の行を len まで)。
-fn measured_tree() -> Vec<u8> {
+pub(crate) fn measured_tree() -> Vec<u8> {
     let golden = include_str!("../../../../guest/krkrpaths.golden");
     let mut bytes = Vec::new();
     for line in golden.lines() {

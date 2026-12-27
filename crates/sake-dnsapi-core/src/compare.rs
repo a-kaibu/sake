@@ -2,6 +2,7 @@
 //!
 //! 全て Windows 実機 (guest/dnsrecords.golden) で測った。比べ方と組の分け方は `sake-net-core` の dns。
 
+use sake_winapi::step::refuse_fault;
 use sake_kernel32_core::ctype;
 use sake_net_core::dns::{Folding, Strings, View, Weighted, leftovers};
 use sake_num::{Absent, OrAbsent as _};
@@ -11,7 +12,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use crate::copy::{leftovers_of, place, sizes};
-use crate::memory::{header, list, reach, text, view};
+use crate::memory::{header, list, text, view};
 use crate::{Dns, DnsapiCase, case};
 
 fn folding(state: &Dns<'_>) -> Folding {
@@ -73,7 +74,7 @@ pub fn set_detach(mut state: Dns<'_>, (set,): (Va,)) -> Result<Answer, Halt> {
             Err(Weighted) => return Err(case(DnsapiCase::NonAsciiName)),
         };
         if split {
-            reach(state.guest.write(Va::new(previous), &0u32.to_le_bytes()), DnsapiCase::UnwritableReceiver)?;
+            refuse_fault(state.guest.write(Va::new(previous), &0u32.to_le_bytes()), DnsapiCase::UnwritableReceiver)?;
             return Ok(Answer::new(record));
         }
         previous = record;
@@ -138,7 +139,7 @@ impl Operation for SetCompare {
         let blocks = reply.ok_or(case(DnsapiCase::HeapExhausted))?;
         let copies = leftovers_of(&mut state, &next.records)?;
         let first = place(&mut state, &copies, &blocks)?;
-        reach(state.guest.write(Va::new(next.out), &first.to_le_bytes()), DnsapiCase::UnwritableReceiver)?;
+        refuse_fault(state.guest.write(Va::new(next.out), &first.to_le_bytes()), DnsapiCase::UnwritableReceiver)?;
         next.out = 0;
         leftover_step(&mut state, next)
     }

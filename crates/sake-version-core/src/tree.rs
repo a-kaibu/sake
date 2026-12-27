@@ -150,4 +150,4 @@ pub fn ansi_text(tree: &[u8], found: Value) -> Option<Vec<u8>> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

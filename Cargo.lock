@@ -2847,7 +2847,13 @@ name = "sake-version-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
+ "sake-core",
+ "sake-kernel32-core",
+ "sake-ordered",
+ "sake-shell32-core",
+ "sake-winapi",
 ]
 
 [[package]]
