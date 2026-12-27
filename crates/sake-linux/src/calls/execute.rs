@@ -12,7 +12,7 @@ use sake_guestmem::region::Region;
 use crate::calls::files::{AT_CURRENT, AT_EMPTY_PATH, failure, start};
 use crate::calls::stat::NO_FOLLOW;
 use crate::calls::{Address, Outcome, Service};
-use crate::elf::{ElfError, Feature, Malformed, Program};
+use crate::elf::{ElfError, Feature, Malformed};
 use crate::end::{Case, End, Signal, Unsupported, state};
 use crate::errno::Errno;
 use crate::input::Input;
@@ -29,7 +29,7 @@ const READERS: u32 = 5;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Loaded {
     /// 置くプログラム。
-    pub(crate) program: Program,
+    pub(crate) program: program::Read,
     /// 呼ばれた名前 (AT_EXECFN)。
     pub(crate) path: CString,
     /// 引数。
@@ -192,7 +192,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 return Err(Errno::TooManyLinks.into());
             }
         };
-        let loaded = match program::read(&mut self.disk.files, &code, self.abi) {
+        let loaded = match program::read(&mut self.disk.files, &program, &code, self.abi) {
             Ok(loaded) => loaded,
             Err(Unreadable::Program(ElfError::Unsupported(feature)) | Unreadable::Interpreter(ElfError::Unsupported(feature @ Feature::PastEndOfFile))) => {
                 return Err(Failure::End(End::Unsupported(Unsupported::Image(feature))));
