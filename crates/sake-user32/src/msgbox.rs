@@ -349,7 +349,7 @@ pub(crate) fn key(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, mes
     let action = if message.message == WM_KEYDOWN {
         let kind = ctx.dll().message_boxes.get(&hwnd).copied().and_then(core::kind).ok_or(state("箱の旗が無い"))?;
         let shift = ctx.dll().queues.get(&thread).is_some_and(|queue| queue.keys.down(VK_SHIFT));
-        core::press(&kind, crate::msg::narrowed(API, message)?.0, shift)
+        core::press(&kind, crate::message::words(API, message)?.wparam, shift)
     } else {
         Press::Pass
     };

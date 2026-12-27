@@ -19,15 +19,16 @@ use super::paint::PaintSender;
 use super::api::{procedure_args, send, window_or_fail};
 use super::postable::{LAST_MESSAGE, PostTo, Posting, posting};
 use super::retrieve::{How, Out, Retrieve, retrieve_with};
+pub(crate) use super::message::read_msg;
+use super::message::words;
 use super::{Encoding, Filter, Hwnd, Message, Queue, Target, TickCount, WM_TIMER};
-use sake::end::{End, Unsupported, or_limit};
+use sake::end::{End, or_limit};
 
 use sake::guest::Va;
 use sake::win::api::{FALSE, TRUE, unsupported};
-use sake::win::word::Word;
 use crate::then::UserThen;
 use sake::win::callback::{Arg, Callback, Then};
-use sake::win::{Env, Reply, access_violation, state};
+use sake::win::{Env, Reply, state};
 
 /// HWND_BROADCAST。
 const HWND_BROADCAST: u32 = 0xFFFF;
@@ -454,17 +455,6 @@ pub(crate) fn retrieve(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, out: Out, 
     retrieve_with(ctx, thread, Retrieve::new(out, filter, How::Get))
 }
 
-/// ゲストの番地 `msg` の MSG を読む。読めなければ、呼び出しの例外の答え。
-#[flux_rs::spec(fn(&mut Ctx<User>, u32) -> Result<Result<Message, Reply>, End>)]
-pub(super) fn read_msg(ctx: &mut Ctx<'_, '_, User>, msg: u32) -> Result<Result<Message, Reply>, End> {
-    let at = ctx.at();
-    let mut bytes = [0u8; Message::NARROW_LEN];
-    Ok(match abi::read_into(ctx.core().process, ctx.env(), Va::new(msg), &mut bytes).or_fault()? {
-        Ok(()) => Ok(Message::from_bytes(Word::Narrow, &bytes).ok_or(state("MSG の長さが違う"))?),
-        Err(fault) => Err(Reply::Raise(access_violation(at.eip, fault))),
-    })
-}
-
 /// 登録していない TIMERPROC の WM_TIMER、別のスレッドのウィンドウ、W 版のウィンドウへの文字を運ぶメッセージ、[`super::menu::set::rendering_lost`] の拒む WM_DWMNCRENDERINGCHANGED (0) は止まる。
 /// TIMERPROC のある WM_TIMER はそれを呼ぶ。キャレットの点滅は反転して 0。hwnd が 0 なら 0。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければ手続きを呼び、その値を返す (WM_PAINT は [`super::paint::painted`] の後で、WM_DWMNCRENDERINGCHANGED (0) は枠を変えてから)。MSG を読めなければ access violation。
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
@@ -494,8 +484,7 @@ pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, posted: Message, caller: Dis
     let at = ctx.at();
     let encoding = caller.encoding();
     let api = encoding.pick("DispatchMessageA", "DispatchMessageW");
-    let Message { hwnd, message, .. } = posted;
-    let (wparam, lparam) = narrowed(api, posted)?;
+    let (hwnd, Words { message, wparam, lparam }) = (posted.hwnd, words(api, posted)?);
     if message == WM_TIMER && lparam != 0 {
         let registered = ctx.dll().timers.iter().any(|timer| timer.thread == at.thread && timer.hwnd == hwnd && timer.id == wparam && timer.proc_addr == lparam);
         if !registered {
@@ -526,12 +515,6 @@ pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, posted: Message, caller: Dis
     }
     let then = if message == super::retrieve::WM_PAINT { UserThen::Painted { hwnd: Hwnd(hwnd), sender: PaintSender::Dispatch(caller) }.then() } else { caller.then() };
     send(ctx, Hwnd(hwnd), message, Arg::Value(wparam), Arg::Value(lparam), then)
-}
-
-/// 32 ビットの手続きに渡すメッセージの引数の語。収まらなければ、関数 `api` を名前を付けて止める。
-pub(crate) fn narrowed(api: &'static str, message: Message) -> Result<(u32, u32), End> {
-    let word = |value| sake_user32_core::message::narrow(value).map_err(|lost| End::Unsupported(Unsupported::Wide { api, lost }));
-    Ok((word(message.wparam)?, word(message.lparam)?))
 }
 
 /// 置いたタイマに SetTimer が返す値。

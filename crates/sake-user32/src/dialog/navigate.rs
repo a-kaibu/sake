@@ -11,6 +11,7 @@
 //!   符号も聞き、どちらかが押しボタンなら、移す先から並びを一周して符号を聞き、既定のものを BM_SETSTYLE で既定でなくする。
 //!   移す先が既定でない押しボタンだったなら既定にし、他は DM_GETDEFID を送る。
 
+use crate::message::words;
 use crate::seq::Words;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
@@ -340,8 +341,7 @@ pub(super) const fn follow(act: Act) -> Step {
 /// - 拒む: 32 ビットの語に収まらない引数なら `End`
 /// - 後: 宛先へメッセージを送る段 @test(sake::guests dlgspy::the_default_host_matches_windows)
 fn dispatch(message: Message) -> Result<Step, End> {
-    let (wparam, lparam) = crate::msg::narrowed(API, message)?;
-    Ok(Step::tell(Hwnd(message.hwnd), Words { message: message.message, wparam, lparam }))
+    Ok(Step::tell(Hwnd(message.hwnd), words(API, message)?))
 }
 
 /// 既定の押しボタンを移す段。
@@ -406,8 +406,7 @@ pub(super) fn pressed(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, message: Messag
     if ctx.dll().parent_of(focus) != Some(dialog) {
         return Err(unsupported(API, User32Case::DialogKeyOutsideControl));
     }
-    let (wparam, _) = crate::msg::narrowed(API, message)?;
-    let steps = vec![ask(focus, WM_GETDLGCODE, wparam, msg), follow(Act::Pressed(Input { dialog, message, msg }))];
+    let steps = vec![ask(focus, WM_GETDLGCODE, words(API, message)?.wparam, msg), follow(Act::Pressed(Input { dialog, message, msg }))];
     seq::run(ctx, thread, steps, Done::Value(TRUE))
 }
 
@@ -429,8 +428,7 @@ pub(super) fn typed(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, message: Message,
         return Err(unsupported(API, User32Case::DialogInputMessage));
     };
     let thread = ctx.at().thread;
-    let (wparam, _) = crate::msg::narrowed(API, message)?;
-    seq::run(ctx, thread, vec![ask(target, WM_GETDLGCODE, wparam, msg), follow(next)], Done::Value(TRUE))
+    seq::run(ctx, thread, vec![ask(target, WM_GETDLGCODE, words(API, message)?.wparam, msg), follow(next)], Done::Value(TRUE))
 }
 
 /// ダイアログ `dialog` の直の子と、その中の `focus` の位置。
@@ -562,7 +560,7 @@ fn selectable(code: u32) -> Result<(), End> {
 fn pressed_with(ctx: &mut Ctx<'_, '_, User>, input: Input, code: u32) -> Result<Vec<Step>, End> {
     let Input { dialog, message, msg } = input;
     let focus = Hwnd(message.hwnd);
-    let kind = key(crate::msg::narrowed(API, message)?.0);
+    let kind = key(words(API, message)?.wparam);
     if wanted(code, kind) || kind == Key::Other {
         super::super::input::api::translate(ctx, message)?;
         return Ok(vec![dispatch(message)?]);
@@ -584,8 +582,7 @@ fn pressed_with(ctx: &mut Ctx<'_, '_, User>, input: Input, code: u32) -> Result<
             if to == focus {
                 return Ok(Vec::new());
             }
-            let (wparam, _) = crate::msg::narrowed(API, message)?;
-            Ok(vec![ask(to, WM_GETDLGCODE, wparam, msg), follow(Act::Arrowed(Shift { dialog, from: focus, to }))])
+            Ok(vec![ask(to, WM_GETDLGCODE, words(API, message)?.wparam, msg), follow(Act::Arrowed(Shift { dialog, from: focus, to }))])
         }
     }
 }

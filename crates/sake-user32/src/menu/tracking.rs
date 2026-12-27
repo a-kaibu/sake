@@ -495,7 +495,7 @@ pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, message: Me
     let event = match message.message {
         WM_QUIT => return Err(unsupported(API, User32Case::PopupMenuQuit)),
         WM_KEYDOWN => {
-            let key = match crate::msg::narrowed(API, message)?.0 {
+            let key = match crate::message::words(API, message)?.wparam {
                 VK_RETURN => Some(Key::Enter),
                 VK_ESCAPE => Some(Key::Escape),
                 VK_LEFT => Some(Key::Left),

@@ -161,7 +161,6 @@ fn press(user: &User, hwnd: Hwnd, target: Hwnd, message: Message) -> Result<Vec<
         }
         steps.push(Step::Send(Send::values(hwnd, Words { message: DM_GETDEFID, wparam: 0, lparam: 0 })));
     }
-    let (wparam, lparam) = crate::msg::narrowed(API, message)?;
-    steps.push(Step::Send(Send::values(target, Words { message: message.message, wparam, lparam })));
+    steps.push(Step::Send(Send::values(target, crate::message::words(API, message)?)));
     Ok(steps)
 }
