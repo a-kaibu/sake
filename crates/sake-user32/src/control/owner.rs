@@ -1,4 +1,4 @@
-//! 親が描くボタン (BS_OWNERDRAW)。WM_PAINT と押した形・フォーカスの変化で、親へ WM_CTLCOLORBTN を送ってから WM_DRAWITEM を送る。
+//! 親が描くボタン (BS_OWNERDRAW)。WM_PAINT と押した形・フォーカスの変化で、親へ WM_CTLCOLORBTN を送ってから WM_DRAWITEM を送る。WM_ERASEBKGND は親のブラシで塗る。
 //! 二つの知らせは同じ DC を使う (Windows の BeginPaint の DC と同じ)。
 
 use sake::end::End;
@@ -60,15 +60,16 @@ pub(crate) fn steps(ctx: &mut Ctx<'_, '_, User>, button: Hwnd, (action, update):
     Ok(steps)
 }
 
-/// ボタン `button` の WM_ERASEBKGND: 親の描くボタンは、消す代わりに全体を親に描かせる。`dc` はメッセージの DC。
+/// ボタン `button` の WM_ERASEBKGND: 親の描くボタンは、親の答える WM_CTLCOLORBTN のブラシで全体を塗る。`dc` はメッセージの DC。
 ///
 /// # 契約
-/// - 拒む: 子でないボタンは内部の不変条件の違反
-/// - 後: 二つの知らせを送って TRUE @test(sake::guests ownerbutton::the_default_host_matches_windows)
+/// - 拒む: 親の無いコントロールは内部の不変条件の違反
+/// - 後: 親への WM_CTLCOLORBTN を送り、答えのブラシで塗って TRUE @test(sake::guests ownerbutton::the_default_host_matches_windows)
 pub(super) fn erased(ctx: &mut Ctx<'_, '_, User>, button: Hwnd, dc: u32) -> Result<Reply, End> {
-    let steps = drawn(ctx.dll(), button, ENTIRE, Hgdi(dc))?;
+    let parent = ctx.dll().parent_of(button).ok_or(state("描くコントロールの親が無い"))?;
+    let asked = Send { hwnd: parent, message: super::super::defproc::WM_CTLCOLORBTN, wparam: Param::Value(dc), lparam: Param::Value(button.0), check: Check::Fill { hwnd: button, dc } };
     let thread = ctx.thread();
-    super::super::seq::run(ctx, thread, steps, super::super::seq::Done::Value(sake::win::api::TRUE))
+    super::super::seq::run(ctx, thread, vec![Step::Send(asked)], super::super::seq::Done::Value(sake::win::api::TRUE))
 }
 
 /// 親へ WM_CTLCOLORBTN と `action` の WM_DRAWITEM を `dc` で送る段。
