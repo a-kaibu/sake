@@ -55,8 +55,6 @@ pub struct Style {
 /// # 契約
 /// - 拒む: 知らない書式か旗は [`Refused::Parameter`]、十六進 (HEX_ANY の他) と CRYPT_STRING_PERCENTESCAPE の組は [`Refused::Data`]
 /// - 後: 下位の値の書式と、NOCRLF なら空・NOCR なら LF・他は CR LF の行の終わり @kani(crypt_encode_styles) @test(written_text_reads_back) @test(sake::guests cryptenc::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (断るか書式を返すだけ)
 pub const fn style(flags: u32) -> Result<Style, Refused> {
     let percent = flags & PERCENT_ESCAPE != 0;
     let format = flags & !(NO_CRLF | NO_CR | HASH_DATA | PERCENT_ESCAPE);
@@ -103,8 +101,6 @@ impl Style {
     ///
     /// # 契約
     /// - 後: 書式が BINARY のときだけ真 @test(sake::guests cryptenc::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
     pub const fn is_binary(self) -> bool {
         matches!(self.form, Form::Binary)
@@ -116,8 +112,6 @@ impl Pieces {
     ///
     /// # 契約
     /// - 後: 足した部分を順に繋いだ列 @test(written_text_reads_back)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
     pub fn into_text(self) -> Vec<u8> {
         self.text
@@ -127,8 +121,6 @@ impl Pieces {
     ///
     /// # 契約
     /// - 後: 字数と、BINARY でなければ 1 @test(short_text_fits_the_buffer)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub fn needed(&self, style: Style) -> usize {
         self.text.len().saturating_add(usize::from(!style.is_binary()))
@@ -138,9 +130,6 @@ impl Pieces {
     ///
     /// # 契約
     /// - 後: 空でなければ文字列の後ろに足し、切れ方を覚えた @test(sake::guests cryptenc::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (足すだけ)
     #[flux_rs::spec(fn(&mut Self, &[u8], Cut))]
     fn push(&mut self, text: &[u8], cut: Cut) {
         if !text.is_empty() {
@@ -153,8 +142,6 @@ impl Pieces {
     ///
     /// # 契約
     /// - 後: 字は `capacity` 個まで。長さは `capacity` か、切れて良い部分が全て入っていれば終わりの 0 を含む長さ @kani(crypt_short_pieces) @test(short_text_fits_the_buffer) @test(sake::guests cryptenc::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
     #[must_use]
     pub fn short(&self, capacity: usize) -> (Vec<u8>, usize) {
         let mut placed = 0usize;
@@ -188,8 +175,6 @@ impl Pieces {
 ///
 /// # 契約
 /// - 後: 三つの字は `%2B`・`%2F`・`%3D`、他はそのまま @test(sake::guests cryptenc::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
 fn percent_escaped(text: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(text.len());
     for unit in text {
@@ -207,8 +192,6 @@ fn percent_escaped(text: &[u8]) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: 書式の文字列と、足りない入れ物での切れ方 @test(written_text_reads_back) @test(sake::guests cryptenc::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[must_use]
 pub fn pieces(data: &[u8], style: Style) -> Pieces {
     let mut out = Pieces::default();
@@ -242,9 +225,6 @@ pub fn pieces(data: &[u8], style: Style) -> Pieces {
 /// # 契約
 /// - 後: 16 バイトごとの行。8 バイト目の後ろは空白が二つで、番地は 4 桁とタブ、字の列は [`BYTES_WIDTH`] の後ろに見える字と `.`。列の
 ///   無い書式で行の終わりが空なら、一行に空白一つで続ける @test(sake::guests cryptenc::the_default_host_matches_windows)
-/// - 変える: out
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&mut Pieces, &[u8], Columns, &[u8]))]
 fn hex_lines(out: &mut Pieces, data: &[u8], columns: Columns, eol: &[u8]) {
     let flat = eol.is_empty() && !columns.address && !columns.units;

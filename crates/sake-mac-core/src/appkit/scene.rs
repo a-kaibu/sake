@@ -26,8 +26,6 @@ fn element(screen: &Screen, at: u64, depth: u32) -> Option<Element> {
 ///
 /// # 契約
 /// - 後: 出ている窓ごとに、中身の部品の下の部品を足した順に並べる @test(sake-mac-core appkit::views::tests::typing_goes_to_the_only_field)
-///
-/// 篩型で絞らない: どの状態でも
 #[must_use]
 pub fn scene(screen: &Screen) -> Scene {
     let mut shown: Vec<_> = screen.windows.values().filter(|window| window.visible).collect();

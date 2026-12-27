@@ -27,8 +27,6 @@ impl Width {
     ///
     /// # 契約
     /// - 後: 並びの順の番号。一つに足りない終わりのバイトは読まない @test(sake::guests d3d9copy::the_default_host_matches_windows) @test(sake::guests d3d8draw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: バイトはどの値でも (分けるだけ)
     #[must_use]
     pub fn numbers(self, bytes: &[u8]) -> Vec<u32> {
         match self {

@@ -42,8 +42,6 @@ pub struct Question {
 /// # 契約
 /// - 拒む: 無い番号か、合わない大きさは `None`
 /// - 後: 番号の語。14 番は 0 の語を一つ足した大きさも受ける @test(sake::guests d3d11device::the_default_host_matches_windows) @kani(d3d11_feature_sizes)
-///
-/// 篩型で絞らない: 番号と大きさはどの値でも (表を引くだけ)
 #[must_use]
 pub fn answer(question: Question) -> Option<(&'static [u32], bool)> {
     let Question { feature, size } = question;

@@ -15,8 +15,6 @@ use super::exec::ArmExec;
 use super::vector::{full, size, small, width};
 
 impl Breadth for Lane {
-    ///
-    /// 篩型で絞らない: 幅の表の値
     fn bits(self) -> u32 {
         self.bits()
     }
@@ -27,7 +25,6 @@ impl ArmExec<'_> {
     ///
     /// # 契約
     /// - 後: 参照実行器の arrange::execute と同じ @test(arm64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
     pub(super) fn arrange(&mut self, inst: Arrange) {
         match inst {
             Arrange::Reverse { within, shape, rd, rn } => {

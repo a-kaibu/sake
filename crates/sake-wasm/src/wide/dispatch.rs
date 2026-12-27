@@ -65,7 +65,6 @@ pub trait Arch: Target {
     /// # 契約
     /// - 拒む: 読めないか解読できなければ、その命令を実行したときに止まる理由 (状態は変えない)
     /// - 後: 番地 `at` の命令 @test(x64_runs_match_the_reference_at_every_budget)
-    /// - 変える: bus
     /// - 失敗: 変えうる bus — 失敗の理由を控えてよい (ゲストのメモリは変えない)
     fn decode<B: Bus<Addr64>>(bus: &mut B, at: Addr64) -> Result<Self::Inst, Self::Exit>;
     /// 命令がブロックに入るか ([`Arch::lift`] の区切りと同じ)。
@@ -78,9 +77,6 @@ pub trait Arch: Target {
     /// # 契約
     /// - 前: `inst` は今の番地の命令の解読 @caller
     /// - 後: 参照実行器の一命令と同じ状態とメモリ。完了した命令の数と、止まった理由 @test(x64_runs_match_the_reference_at_every_budget)
-    /// - 変える: bus, cpu
-    ///
-    /// 篩型で絞らない: 完了の数は 0 か 1 で、統括は足すだけ
     #[flux_rs::spec(fn(&mut Self::Cpu, &mut B, Self::Inst) -> (u64, Option<Self::Exit>))]
     fn step<B: Bus<Addr64>>(cpu: &mut Self::Cpu, bus: &mut B, inst: Self::Inst) -> (u64, Option<Self::Exit>);
     /// 浮動小数点の不正確の印。印の無いうちは、誤差の無い計算だけをブロックの中で終わらせる持ち上げにする。
@@ -97,13 +93,11 @@ pub trait Arch: Target {
     ///
     /// # 契約
     /// - 後: 不正確の印が `rounding` だと仮定して、境界 `gate` の手前まで、命令 `limit` 個までを持ち上げたブロック @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: bus
     fn lift<B: Bus<Addr64>>(bus: &mut B, start: Addr64, gate: Option<Gate<Addr64>>, limit: BlockLimit, rounding: Rounding) -> Block<Self>;
     /// 番地 `start` から始まるブロックの外形。
     ///
     /// # 契約
     /// - 後: 同じ引数の [`Arch::lift`] のブロックの先頭・終わり・命令の数と、行き先 @test(an_x64_outline_agrees_with_the_lifted_block)
-    /// - 変える: bus
     fn outline<B: Bus<Addr64>>(bus: &mut B, start: Addr64, gate: Option<Gate<Addr64>>, limit: BlockLimit) -> Outline<Addr64>;
     /// 呼び出しの前の状態の記憶。
     ///
@@ -115,10 +109,7 @@ pub trait Arch: Target {
     /// # 契約
     /// - 拒む: 状態の記憶が約束に合わなければ `None`
     /// - 後: ブロックが変えうる状態を `cpu` へ写し、実行した命令の数を返す @test(x64_modules_run_the_same_as_the_reference)
-    /// - 変える: cpu
     /// - 失敗: 何も変えない @test(an_unknown_lazy_code_changes_nothing)
-    ///
-    /// 篩型で絞らない: 命令の数はどの値でも
     #[flux_rs::spec(fn(&Self::Bytes, &mut Self::Cpu) -> Option<u64>)]
     fn decode_state(bytes: &Self::Bytes, cpu: &mut Self::Cpu) -> Option<u64>;
 }
@@ -137,10 +128,7 @@ pub trait Engine<I: Arch>: Loader<Addr64> + RegionSource {
     /// - 前: `module` は instantiate が返して release していない module @caller
     /// - 拒む: 実行器が失敗すれば `Err`
     /// - 後: `run(budget)` を呼んだ結果。書き込みが見張った頁を書いたら、その場で全てのつなぎを外し unlinked を立てる @test(x64_runs_match_the_reference_at_every_budget) @test(x64_code_rewritten_by_a_linked_block_runs_anew)
-    /// - 変える: self, cpu, bus
     /// - 失敗: 変えうる self, cpu, bus — 実行器の失敗の前に実行した命令の分。統括は Broken を返して実行を止める
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも
     #[flux_rs::spec(fn<B>(&mut Self, &Self::Module, &mut I::Cpu, &mut B, u64, Running<Addr64, WidePage>, &Chain<Addr64, WidePage>) -> Result<Called, Self::Error>)]
     fn call<B: Backing<Addr64, WidePage>>(&mut self, module: &Self::Module, cpu: &mut I::Cpu, bus: &mut B, budget: u64, code: Running<Addr64, WidePage>, chain: &Chain<Addr64, WidePage>) -> Result<Called, Self::Error>;
 }
@@ -197,8 +185,6 @@ impl Placed<Addr64> for Content {
         self.span
     }
 
-    ///
-    /// 篩型で絞らない: バイト列はどの長さでも (読み出すだけ)
     fn wasm(&self) -> &[u8] {
         &self.wasm
     }
@@ -242,7 +228,6 @@ pub struct WideTranslator<I, E, M> {
 /// # 契約
 /// - 拒む: 持ち上げる命令が無いか、module を作れなければ `None`
 /// - 後: `start` からのブロック (まとめるなら `start` の領域のブロックの全て) を持ち上げて最適化した module と、`start` から一番遠い終わりまでの範囲。段ごとに計測器の枠に入り、重複ロードを除いたブロックごとに `stats.deduped` を一つ足す @test(x64_runs_match_the_reference_at_every_budget) @test(a_wide_loop_of_many_blocks_is_one_module)
-/// - 変える: bus, meter, stats
 fn compile<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(bus: &mut B, start: Addr64, shape: Shape, head: &Head, stats: &mut Stats, meter: &mut R) -> Option<Content> {
     let Shape { gate, limit, rounding, regions } = shape;
     let starts = match regions {
@@ -273,9 +258,6 @@ fn compile<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(bus: &mut B, start: Addr6
 /// - 前: `first` は今の番地の命令の解読 @caller
 /// - 拒む: 区切りまで止まらなければ `None`
 /// - 後: 参照実行器で、ブロックと同じ区切りまで実行し (最初の命令を持ち上げないなら、それだけを実行する)、完了した命令を `steps` と参照実行器の数と計測器に足し、落ちた理由を一つ数える。止まったならその理由 @test(cold_x64_runs_enter_only_where_blocks_start)
-/// - 変える: bus, cpu, meter, stats, steps
-///
-/// 篩型で絞らない: 整数はどの値でも (実行の制御を動かすだけ)
 #[flux_rs::spec(fn<I, B, R>(&mut I::Cpu, &mut B, I::Inst, Bounds, &mut u64, &mut Stats, &mut R) -> Option<I::Exit>)]
 fn interpret<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(cpu: &mut I::Cpu, bus: &mut B, first: I::Inst, bounds: Bounds, steps: &mut u64, stats: &mut Stats, meter: &mut R) -> Option<I::Exit> {
     let Bounds { gate, budget, limit, why } = bounds;
@@ -332,8 +314,6 @@ impl<I, E, M> WideTranslator<I, E, M> {
     /// # 契約
     /// - 後: 置いているブロックの数 (上限 limits.blocks 以下) @test(any_x64_cache_limits_run_the_same_as_the_reference)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub fn blocks(&self) -> usize {
         self.shelf.blocks.len()
     }
@@ -343,8 +323,6 @@ impl<I, E, M> WideTranslator<I, E, M> {
     /// # 契約
     /// - 後: 置いているブロックの Wasm のバイト数の合計 @test(any_x64_cache_limits_run_the_same_as_the_reference)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub const fn bytes(&self) -> usize {
         self.shelf.blocks.bytes()
     }
@@ -353,7 +331,6 @@ impl<I, E, M> WideTranslator<I, E, M> {
     ///
     /// # 契約
     /// - 後: 実行器 (書き換えられる) @test(x64_runs_match_the_reference_at_every_budget)
-    /// - 変える: self.shelf
     pub const fn engine_mut(&mut self) -> &mut E {
         &mut self.shelf.engine
     }
@@ -364,7 +341,6 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
     ///
     /// # 契約
     /// - 後: つなぎを外し、置いているブロックを全て捨てて module を実行器へ返し、冷たい入口の数も忘れる @test(translated_programs_end_as_the_reference)
-    /// - 変える: self.rounding, self.shelf
     pub fn forget(&mut self) {
         self.shelf.forget();
         self.rounding = Rounding::Exact;
@@ -374,7 +350,6 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
     ///
     /// # 契約
     /// - 後: `cpu` の印が立っていれば、仮定は立っている方で、立っていない仮定のブロックは置いていない。他は何も変えない @test(a_loop_of_exact_floats_stays_translated_until_the_first_rounding)
-    /// - 変える: self.rounding, self.shelf
     fn follow(&mut self, cpu: &I::Cpu) {
         if self.rounding == Rounding::Exact && I::rounding(cpu) == Rounding::Rounded {
             self.rounding = Rounding::Rounded;
@@ -389,7 +364,6 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
     /// # 契約
     /// - 拒む: 実行器が読み込めなければ `Engine`
     /// - 後: `start` のブロックを置いて `true`。翻訳できない、上限より大きい、置けないなら `false`。冷たい入口は番地の順に、まとめた数が BATCH_MOST 個まで、バイト数の合計が上限まで一緒に置く @test(any_x64_cache_limits_run_the_same_as_the_reference)
-    /// - 変える: bus, meter, self.shelf, self.head
     /// - 失敗: 変えうる bus, meter, self.shelf, self.head — 上限で空にした置き場、翻訳した数、実行器の失敗の理由、初めて使う翻訳の頭
     fn place<B: Backing<Addr64, WidePage>, R: Meter + ?Sized>(&mut self, bus: &mut B, start: Addr64, gate: Option<Gate<Addr64>>, meter: &mut R) -> Result<bool, Broken<E::Error>> {
         let Limits { blocks, bytes: most } = self.shelf.blocks.limits();
@@ -424,10 +398,7 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
     /// # 契約
     /// - 拒む: 実行器が失敗するか、生成したコードが約束に合わない (作らない理由、実行量を越えた実行) なら `Broken`
     /// - 後: 参照実行器の run と同じ止まり方・命令の数・CPU の状態・メモリで、最大 `budget` 個の命令を実行する @test(x64_runs_match_the_reference_at_every_budget) @test(any_x64_cache_limits_run_the_same_as_the_reference)
-    /// - 変える: bus, cpu, self.shelf, self.head, self.rounding
     /// - 失敗: 変えうる bus, cpu, self.shelf, self.head, self.rounding — 失敗の前に実行した命令の分と置き場。呼び出し側は実行を止める @test(a_failing_wide_engine_stops_the_run_with_its_error)
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn<B>(&mut Self, &mut I::Cpu, &mut B, Option<Gate<Addr64>>, u64) -> Result<Ran<I::Exit>, Broken<E::Error>>)]
     pub fn run<B: Backing<Addr64, WidePage>>(&mut self, cpu: &mut I::Cpu, bus: &mut B, gate: Option<Gate<Addr64>>, budget: u64) -> Result<Ran<I::Exit>, Broken<E::Error>> {
         self.run_metered(cpu, bus, gate, budget, &mut Off)
@@ -438,10 +409,7 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
     /// # 契約
     /// - 拒む: WideTranslator::run と同じ
     /// - 後: WideTranslator::run と同じ止まり方・命令の数・CPU の状態・メモリ。実行した命令は全て一度ずつ計測器に伝える @test(x64_runs_match_the_reference_at_every_budget)
-    /// - 変える: bus, cpu, meter, self.shelf, self.head, self.rounding
     /// - 失敗: 変えうる bus, cpu, meter, self.shelf, self.head, self.rounding — WideTranslator::run と同じ @test(a_failing_wide_engine_stops_the_run_with_its_error)
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn<B, R>(&mut Self, &mut I::Cpu, &mut B, Option<Gate<Addr64>>, u64, &mut R) -> Result<Ran<I::Exit>, Broken<E::Error>>)]
     pub fn run_metered<B: Backing<Addr64, WidePage>, R: Meter + ?Sized>(&mut self, cpu: &mut I::Cpu, bus: &mut B, gate: Option<Gate<Addr64>>, budget: u64, meter: &mut R) -> Result<Ran<I::Exit>, Broken<E::Error>> {
         self.shelf.resume(bus, gate);
@@ -509,10 +477,7 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
     /// - 前: 先頭 `at` のブロックは置いてあり、境界と世代は確かめてある @caller
     /// - 拒む: 実行器が失敗すれば `Engine`、知らない理由の番号なら `Code`、実行量を越えて実行したら `Overrun`
     /// - 後: ブロック (とつないだブロック) を実行した状態とメモリ。途中でつなぎを外していれば覚えも消し、走らせている間に自分の頁が書かれたブロックは捨てる @test(x64_code_rewritten_by_a_linked_block_runs_anew)
-    /// - 変える: bus, cpu, meter, self.shelf
     /// - 失敗: 変えうる bus, cpu, meter, self.shelf — 失敗の前に実行した命令の分
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn<B, R>(&mut Self, &mut I::Cpu, &mut B, Addr64, u64, &mut R) -> Result<(Code, u64), Broken<E::Error>>)]
     fn enter_block<B: Backing<Addr64, WidePage>, R: Meter + ?Sized>(&mut self, cpu: &mut I::Cpu, bus: &mut B, at: Addr64, left: u64, meter: &mut R) -> Result<(Code, u64), Broken<E::Error>> {
         let Some(entry) = self.shelf.blocks.get_mut(at) else { return Ok((Code::Next, 0)) };

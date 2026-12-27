@@ -19,8 +19,6 @@ pub const HEAD: u32 = 32;
 /// # 契約
 /// - 拒む: 印が DXBC でない、版が 1 でない、全体の大きさが `size` と違う、位置の表が入れ物に収まらなければ `None`
 /// - 後: 区画の数と、最初の区画があるはずの位置 @test(sake::guests d3dbox::the_default_host_matches_windows) @kani(d3dcompiler_heads)
-///
-/// 篩型で絞らない: 頭の語はどの値でも (壊れた入れ物を拒むのが仕事)
 #[must_use]
 pub const fn head(head: &[u32; 8], size: u32) -> Option<(u32, u32)> {
     let &[magic, _, _, _, _, version, total, count] = head;
@@ -32,8 +30,6 @@ pub const fn head(head: &[u32; 8], size: u32) -> Option<(u32, u32)> {
 ///
 /// # 契約
 /// - 後: 頭の終わりが全体の大きさを超えないときだけ真 @test(sake::guests d3dbox::the_default_host_matches_windows) @kani(d3dcompiler_chunk_ends)
-///
-/// 篩型で絞らない: 位置はどの値でも (外を拒むのが仕事)
 #[must_use]
 pub const fn head_fits(at: u32, total: u32) -> bool {
     match at.checked_add(8) {
@@ -47,8 +43,6 @@ pub const fn head_fits(at: u32, total: u32) -> bool {
 /// # 契約
 /// - 拒む: 32 ビットで足した終わりが区画の先頭より前か、全体の大きさ `total` を 2 バイト以上超えれば `None`
 /// - 後: 32 ビットで足した終わり @test(sake::guests d3dbox::the_default_host_matches_windows) @kani(d3dcompiler_chunk_ends)
-///
-/// 篩型で絞らない: 大きさはどの値でも (外を拒むのが仕事)
 #[must_use]
 pub const fn chunk_end(at: u32, size: u32, total: u32) -> Option<u32> {
     let end = at.wrapping_add(8).wrapping_add(size);
@@ -58,10 +52,7 @@ pub const fn chunk_end(at: u32, size: u32, total: u32) -> Option<u32> {
 /// D3DCreateBlob が、ヒープに頼む前に断る答え。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: NULL の出力先は D3DERR_INVALIDCALL、オブジェクトの頭を足して 32 ビットをあふれる大きさは E_OUTOFMEMORY、他は `None` @test(sake::guests d3dparts::the_default_host_matches_windows) @kani(d3dcompiler_blob_refusals)
-///
-/// 篩型で絞らない: 大きさも出力先もどの値でも
 #[must_use]
 pub const fn blob_refused(size: u32, out: u32) -> Option<u32> {
     if out == 0 {
@@ -77,8 +68,6 @@ pub const fn blob_refused(size: u32, out: u32) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 失敗の印と、Win32 の部類と、下の 16 ビット @kani(d3dcompiler_error_results)
-///
-/// 篩型で絞らない: 番号はどの値でも
 #[must_use]
 pub const fn failure(error: u32) -> u32 {
     0x8007_0000 | (error & 0xFFFF)
@@ -96,8 +85,6 @@ impl Placed {
     ///
     /// # 契約
     /// - 後: 頭のすぐ後ろから 4 バイトずつ @test(a_placed_container_addresses_its_table_and_chunks)
-    ///
-    /// 篩型で絞らない: 番地と番号はどの値でも (折り返す)
     #[must_use]
     pub const fn entry(self, entry: u32) -> u32 {
         self.data.wrapping_add(HEAD).wrapping_add(entry.wrapping_mul(4))
@@ -107,8 +94,6 @@ impl Placed {
     ///
     /// # 契約
     /// - 後: 32 ビットで折り返す和 @test(a_placed_container_addresses_its_table_and_chunks)
-    ///
-    /// 篩型で絞らない: 番地と位置はどの値でも (折り返す)
     #[must_use]
     pub const fn at(self, offset: u32) -> u32 {
         self.data.wrapping_add(offset)
@@ -119,8 +104,6 @@ impl Placed {
 ///
 /// # 契約
 /// - 後: 上の 16 ビットが画素 (0xFFFF)・頂点 (0xFFFE)・効果 (0x4C50、0x4C56) の印なら真 @test(old_programs_are_known_by_their_upper_half)
-///
-/// 篩型で絞らない: 語はどの値でも
 #[must_use]
 pub const fn old_program(head: u32) -> bool {
     matches!(head >> 16, 0xFFFF | 0xFFFE | 0x4C50 | 0x4C56)
@@ -138,8 +121,6 @@ impl Group {
     ///
     /// # 契約
     /// - 後: 三つの大きさの 32 ビットで折り返す積 @test(a_group_counts_the_product_of_its_sides)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (折り返す)
     #[must_use]
     pub const fn threads(self) -> u32 {
         let [x, y, z] = self.sides;

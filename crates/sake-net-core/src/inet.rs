@@ -289,10 +289,7 @@ impl Ports {
     /// - 拒む: この機械の番地でなければ `Taken::NotHere`、権利なく 1024 未満なら `Taken::Denied`、持っていれば
     ///   `Taken::Bound`、重なるか選べる port が無ければ `Taken::InUse`
     /// - 後: port が 0 なら 32768 から 60999 の空いた port @test(sake-net-core inet::tests::no_two_sockets_share_an_address)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 次に試す port が進む @test(sake-net-core inet::tests::ports_run_out)
-    ///
-    /// 篩型で絞らない: どの値でも (ゲストが決める)
     pub fn bind(&mut self, id: u64, claim: Claim, right: Right) -> Result<(), Taken> {
         if !self.stack.holds(claim.wanted.address) {
             return Err(Taken::NotHere);
@@ -321,9 +318,6 @@ impl Ports {
     /// # 契約
     /// - 拒む: 使い回しで重ねた相手が待ち受けていれば `Taken::InUse`
     /// - 後: 持っていなければ何も変えない @test(sake-net-core inet::tests::only_one_of_the_shared_ports_listens)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub fn listening(&mut self, id: u64) -> Result<(), Taken> {
         let Some(mine) = self.held.get(&id).map(|held| held.claim) else { return Ok(()) };
         let rival = self.held.iter().any(|(other, held)| {
@@ -349,9 +343,6 @@ impl Ports {
     ///
     /// # 契約
     /// - 後: 残した番地と port は [`LINGERING`] 秒で使える @test(sake-net-core inet::tests::a_closed_connection_keeps_its_port_for_a_while)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 秒はどの値でも
     pub fn advance(&mut self, now: u64) {
         self.now = now;
         let mut gone = Vec::new();
@@ -385,8 +376,6 @@ impl Ports {
     ///
     /// # 契約
     /// - 後: 期限の過ぎたものは無い @test(sake-net-core inet::tests::a_closed_connection_keeps_its_port_for_a_while)
-    ///
-    /// 篩型で絞らない: 引数を受け取らない
     #[must_use]
     pub fn lingering(&self) -> Vec<Lingering> {
         let mut all = Vec::new();
@@ -407,8 +396,6 @@ impl Ports {
     ///
     /// # 契約
     /// - 後: 待ち受けていなければ `None` @test(sake-net-core inet::tests::a_connection_finds_its_listener)
-    ///
-    /// 篩型で絞らない: どの値でも
     #[must_use]
     pub fn listener(&self, transport: Transport, to: Endpoint) -> Option<u64> {
         let waiting_at = |address| {

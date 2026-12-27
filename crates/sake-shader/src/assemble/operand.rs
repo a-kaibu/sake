@@ -73,7 +73,6 @@ impl core::fmt::Display for Register {
     ///
     /// # 契約
     /// - 後: 種類の英字と番号 @test(registers_split_into_bank_number_and_suffix)
-    /// - 変える: out
     fn fmt(&self, out: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(out, "{}{}", self.bank.letter(), self.number)
     }
@@ -207,8 +206,6 @@ pub(super) fn selector(suffix: &str) -> Result<Selector, Refusal> {
 ///
 /// # 契約
 /// - 後: 種類・番号と、16 ビット目からの書き込みの印 @test(sake::guests asmps10::the_default_host_matches_windows) @kani(d3dx_register_words)
-///
-/// 篩型で絞らない: 登録と印はどの値でも (並べるだけ)
 pub fn destination(register: Register, mask: Channels) -> u32 {
     register.bank.word() | u32::from(register.number) | u32::from(mask.0) << 16
 }
@@ -217,8 +214,6 @@ pub fn destination(register: Register, mask: Channels) -> u32 {
 ///
 /// # 契約
 /// - 後: 種類・番号と、16 ビット目からの選び方 (そのままなら 0xE4、透明度なら 0xFF) @test(sake::guests asmps10::the_default_host_matches_windows) @kani(d3dx_register_words)
-///
-/// 篩型で絞らない: 登録はどの値でも (並べるだけ)
 pub fn source(register: Register, alpha: bool) -> u32 {
     let swizzle = if alpha { 0x00FF_0000 } else { 0x00E4_0000 };
     register.bank.word() | u32::from(register.number) | swizzle

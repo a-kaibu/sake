@@ -151,8 +151,6 @@ impl Scalars {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: `own` を渡せる元の型 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self, Scalar) -> Option<Scalar>)]
     fn admit(self, own: Scalar) -> Option<Scalar> {
         if self.0.contains(&own) { Some(own) } else { self.0.first().copied() }
@@ -165,8 +163,6 @@ impl Slot {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 数の引数の、元の型と形 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self) -> Option<(Scalars, Form)>)]
     const fn numeric(self) -> Option<(Scalars, Form)> {
         match self {
@@ -182,8 +178,6 @@ impl Slot {
     /// # 契約
     /// - 拒む: 数でなければ `None`
     /// - 後: この引数に渡す値の型 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self, Match, Option<Scalar>) -> Option<Type>)]
     pub(super) fn wanted(self, found: Match, own: Option<Scalar>) -> Option<Type> {
         let (scalars, form) = self.numeric()?;
@@ -205,8 +199,6 @@ impl Slot {
 ///
 /// # 契約
 /// - 後: 形の種類 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(Shape) -> bool)]
 const fn grid(shape: Shape) -> bool {
     matches!(shape, Shape::Matrix(..))
@@ -217,8 +209,6 @@ const fn grid(shape: Shape) -> bool {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 2つの引数の形を揃える @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(Shape, Shape) -> Option<Shape>)]
 fn meet(left: Shape, right: Shape) -> Option<Shape> {
     Some(match (left, right) {
@@ -233,8 +223,6 @@ fn meet(left: Shape, right: Shape) -> Option<Shape> {
 ///
 /// # 契約
 /// - 後: 形 `own` を `form` に渡せるなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(Shape, Form) -> bool)]
 const fn passes(own: Shape, form: Form) -> bool {
     match form {
@@ -255,8 +243,6 @@ const fn passes(own: Shape, form: Form) -> bool {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 引数の型 `given` を `slots` に合わせる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&[Slot], Option<&Type>, &[(&Type, bool)]) -> Option<Match>)]
 pub(super) fn matches(slots: &[Slot], element: Option<&Type>, given: &[(&Type, bool)]) -> Option<Match> {
     let open = matches!(slots.last(), Some(Slot::Rest));
@@ -347,8 +333,6 @@ impl Form {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 誤りの文での書き方 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self) -> Option<&str>)]
     const fn suffix(self) -> Option<&'static str> {
         match self {
@@ -367,10 +351,7 @@ impl Display for Slot {
     /// # 契約
     /// - 拒む: 読めない形なら `Err`
     /// - 後: 誤りの文での書き方 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: out
     /// - 失敗: 変えうる out — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &mut Formatter) -> fmt::Result)]
     fn fmt(&self, out: &mut Formatter<'_>) -> fmt::Result {
         let (scalars, form) = match self {
@@ -406,8 +387,6 @@ impl Entry {
     ///
     /// # 契約
     /// - 後: 誤りの文に並べる、引数の書き方 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self) -> Vec<String>)]
     pub(super) fn listed(&self) -> Vec<String> {
         if self.answer == Answer::Product {

@@ -89,8 +89,6 @@ impl PixelFormat {
     /// # 契約
     /// - 拒む: GDI+ に無い番号なら `None`
     /// - 後: [`PixelFormat::code`] が `code` の並び @kani(gdiplus_pixel_formats)
-    ///
-    /// 篩型で絞らない: 番号はゲストの値でどの値でも
     #[must_use]
     pub fn of(code: u32) -> Option<PixelFormat> {
         ALL.into_iter().find(|format| format.code() == code)
@@ -100,8 +98,6 @@ impl PixelFormat {
     ///
     /// # 契約
     /// - 後: PixelFormat の番号で、並びごとに違う @kani(gdiplus_pixel_formats)
-    ///
-    /// 篩型で絞らない: 番号を引くだけ
     #[must_use]
     pub const fn code(self) -> u32 {
         match self {
@@ -128,8 +124,6 @@ impl PixelFormat {
     ///
     /// # 契約
     /// - 後: 番号の 8 から 15 のビット。[`PixelFormat::Undefined`] だけが 0 で、8 より小さければ 1 か 4、他は 8 の倍数 @kani(gdiplus_pixel_formats)
-    ///
-    /// 篩型で絞らない: 番号の一部を取り出すだけで、64 以下なのは Kani が全ての並びで確かめる
     #[must_use]
     pub const fn bits(self) -> u32 {
         self.code() >> 8 & 0xff

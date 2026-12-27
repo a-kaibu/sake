@@ -176,8 +176,6 @@ pub struct Line {
 /// # 契約
 /// - 拒む: 閉じていない `"` (測っていない) なら `None`
 /// - 後: 空白で区切った空でない語と、`"` で囲んだ中身を順に並べたもの @test(quoted_names_keep_their_spaces)
-///
-/// 篩型で絞らない: 文字列はどの長さでも (順に読むだけ)
 fn split(text: &str) -> Option<Vec<String>> {
     let mut words = Vec::new();
     let mut rest = text.trim_start_matches(' ');
@@ -198,8 +196,6 @@ impl Line {
     /// # 契約
     /// - 拒む: 空の命令は MCIERR_MISSING_COMMAND_STRING、知らない動詞は MCIERR_UNRECOGNIZED_COMMAND、装置の名前の無い命令は MCIERR_MISSING_DEVICE_NAME。閉じていない `"` は測っていない
     /// - 後: 装置の名前と、旗の語を読んだもの (誤りもその中) と、終わり方 @test(the_words_of_a_command_are_read) @test(sake::guests mciwave::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 文字列はどの長さでも (順に読むだけ)
     pub fn read(text: &str) -> Result<Line, Wrong> {
         let words = split(text).ok_or(Wrong::Unmeasured)?;
         let (verb, rest) = words.split_first().ok_or(Wrong::Code(Code::MissingCommand))?;
@@ -226,8 +222,6 @@ impl Line {
 /// # 契約
 /// - 拒む: 知らない旗は MCIERR_BAD_CONSTANT か MCIERR_UNRECOGNIZED_KEYWORD、測っていない語は `Unmeasured`
 /// - 後: 読んだ命令 @test(the_words_of_a_command_are_read) @test(sake::guests mciwave::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの並びでも (比べるだけ)
 fn order(verb: Verb, flags: &[&str], words: &[String]) -> Result<Order, Wrong> {
     let plain = |order: Order| if flags.is_empty() { Ok(order) } else { Err(Wrong::Code(Code::UnrecognizedKeyword)) };
     match verb {
@@ -297,8 +291,6 @@ const NOT_STATUSES: [&str; 2] = ["volume", "bogus"];
 /// # 契約
 /// - 拒む: Windows が知らない項目は MCIERR_BAD_CONSTANT、測っていない語は `Unmeasured`
 /// - 後: 項目の番号と対象 @test(the_words_of_a_command_are_read) @test(sake::guests mciwave::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの並びでも (比べるだけ)
 fn status(flags: &[&str]) -> Result<Order, Wrong> {
     let before = flags.len().saturating_sub(2);
     let (item, track) = if flags.first() == Some(&"start") {
@@ -321,8 +313,6 @@ fn status(flags: &[&str]) -> Result<Order, Wrong> {
 /// # 契約
 /// - 拒む: 知らない旗は MCIERR_UNRECOGNIZED_KEYWORD、数でない値は `Unmeasured`
 /// - 後: from と to の値 @test(the_words_of_a_command_are_read)
-///
-/// 篩型で絞らない: 語はどの並びでも (比べるだけ)
 fn reach(flags: &[&str]) -> Result<Reach, Wrong> {
     let mut reach = Reach::default();
     for pair in flags.chunks(2) {
@@ -340,8 +330,6 @@ fn reach(flags: &[&str]) -> Result<Reach, Wrong> {
 /// # 契約
 /// - 拒む: type と alias の他の語は `Unmeasured`
 /// - 後: 装置の種類と別名 (元の大文字と小文字のまま) @test(the_words_of_a_command_are_read)
-///
-/// 篩型で絞らない: 語はどの並びでも (比べるだけ)
 fn opening(flags: &[&str], words: &[String]) -> Result<Opening, Wrong> {
     let mut opening = Opening::default();
     for (pair, value) in flags.chunks(2).zip(words.chunks(2)) {
@@ -359,8 +347,6 @@ fn opening(flags: &[&str], words: &[String]) -> Result<Opening, Wrong> {
 /// # 契約
 /// - 拒む: 32 ビットの符号無しの十進の数でなければ `Unmeasured`
 /// - 後: 数 @test(the_words_of_a_command_are_read)
-///
-/// 篩型で絞らない: 語はどの長さでも (数として読むだけ)
 fn number(word: &str) -> Result<u32, Wrong> {
     word.parse().map_err(|_| Wrong::Unmeasured)
 }

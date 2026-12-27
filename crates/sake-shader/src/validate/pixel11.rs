@@ -64,8 +64,6 @@ impl Pixel11 {
     ///
     /// # 契約
     /// - 後: 並べ替えも修飾も無い (またはアルファだけを並べた) r・v・c・t で、番号が範囲の中、r は読む成分を全て書いてあり、t は標本してあれば読める。全ての成分で読む標本していない t はその誤り @kani(d3d9_shader_registers) @test(only_sound_shaders_are_taken)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (分けるだけ)
     pub fn reads(self, word: u32, mask: u32) -> Read {
         let (base, mask) = match word & 0x00FF_0000 {
             0x00E4_0000 => (word & !0x00FF_0000, mask),
@@ -88,10 +86,6 @@ impl Pixel11 {
     /// # 契約
     /// - 拒む: 修飾の無い r0 か r1 の、色・アルファ・全てのどれかの成分でないか、九つ目の算術の命令なら `None`
     /// - 後: 書く成分 @test(only_sound_shaders_are_taken)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 語はどの値でも (分けるだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<u32>)]
     fn writes(&mut self, word: u32) -> Option<u32> {
         let mask = word >> 16 & WHOLE;
@@ -108,9 +102,6 @@ impl Pixel11 {
     ///
     /// # 契約
     /// - 後: [`super::Program::instruction`] の答え @test(only_sound_shaders_are_taken) @test(sake::guests d3d9rule::the_default_host_matches_windows) @test(sake::guests d3d9shade::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
     #[flux_rs::spec(fn(&mut Self, u32, &[u32]) -> Step)]
     pub(super) fn instruction(&mut self, opcode: u32, operands: &[u32]) -> Step {
         match (opcode, operands) {
@@ -129,9 +120,6 @@ impl Pixel11 {
     ///
     /// # 契約
     /// - 後: 算術の後か、無い段ならその誤り。標本は小さい番号から順に置く @test(sake::guests d3d9rule::the_default_host_matches_windows) @test(only_sound_shaders_are_taken)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Step)]
     fn sample(&mut self, target: u32) -> Step {
         let Some(number) = numbered(target, 0xB00F_0000, 0x100) else {
@@ -156,10 +144,7 @@ impl Pixel11 {
     /// # 契約
     /// - 拒む: 規則を持たない命令か書き方なら `None`
     /// - 後: 書いた成分を覚え、標本していない t を読めばその誤り @test(only_sound_shaders_are_taken) @test(sake::guests d3d9rule::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 書いた成分を覚えた後で拒む (呼び出し元は止まる)
-    ///
-    /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
     #[flux_rs::spec(fn(&mut Self, u32, &[u32]) -> Option<Step>)]
     fn compute(&mut self, opcode: u32, operands: &[u32]) -> Option<Step> {
         let (&target, sources) = operands.split_first()?;
@@ -186,8 +171,6 @@ impl Pixel11 {
     ///
     /// # 契約
     /// - 後: 答えの r0 の四つの成分を書いていなければその誤り @test(only_sound_shaders_are_taken) @test(sake::guests d3d9rule::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない (覚えたことを見るだけ)
     pub(super) fn finish(&self) -> Step {
         let missing = WHOLE & !self.temps;
         if missing == 0 {

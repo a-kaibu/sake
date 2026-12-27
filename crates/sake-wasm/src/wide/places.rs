@@ -33,8 +33,6 @@ const REGION_WORDS: u32 = 3;
 ///
 /// # 契約
 /// - 後: 入口の状態の一語の後の番号 @test(x64_runs_match_the_reference_at_every_budget)
-///
-/// 篩型で絞らない: 欄の数は CPU の種類ごとの定数
 #[flux_rs::spec(fn<M>() -> u32)]
 pub(super) const fn next<M: Target>() -> u32 {
     ENTRY.saturating_add(M::WORDS)
@@ -76,8 +74,6 @@ impl Room {
     ///
     /// # 契約
     /// - 後: 値の数が、今の数と `values` の大きい方 @test(x64_modules_run_the_same_as_the_reference)
-    ///
-    /// 篩型で絞らない: 個数はどの値でも
     #[flux_rs::spec(fn(Self, (u32, u32)) -> Self)]
     pub(super) fn with(mut self, values: (u32, u32)) -> Room {
         self.values = (self.values.0.max(values.0), self.values.1.max(values.1));
@@ -89,8 +85,6 @@ impl Room {
     /// # 契約
     /// - 拒む: 番号が 32 ビットに収まらなければ `None`
     /// - 後: 領域が使う一語の後の番号
-    ///
-    /// 篩型で絞らない: 欄の数は CPU の種類ごとの定数
     #[flux_rs::spec(fn<M>() -> Option<u32>)]
     fn first<M: Target>() -> Option<u32> {
         ENTRY.checked_add(M::WORDS)?.checked_add(REGION_WORDS)
@@ -124,8 +118,6 @@ impl Places {
     /// - 前: `room` は `used` の値の数と、`block` の使う 128 ビットの入口の状態を含む @caller
     /// - 拒む: 数が 32 ビットに収まらなければ `None`
     /// - 後: 一語の入口の状態と、`room` の置く 128 ビットの入口の状態と、`used` の真の値に、種類ごとに続く違う番号。入口の値の番号は、その入口の状態の番号と同じ @test(x64_modules_run_the_same_as_the_reference)
-    ///
-    /// 篩型で絞らない: 印の長さはどの値でも (無い値は使わない)
     #[flux_rs::spec(fn<M>(&Block<M>, &[bool], &Room) -> Option<Places>)]
     pub(super) fn new<M: Target>(block: &Block<M>, used: &[bool], room: &Room) -> Option<Places> {
         let mut word = Room::first::<M>()?;

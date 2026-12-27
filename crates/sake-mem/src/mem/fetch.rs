@@ -31,8 +31,6 @@ impl Memory<'_> {
     /// # 契約
     /// - 拒む: 覚えている頁が無ければ `None`
     /// - 後: 覚えている頁の番号 @test(accesses_are_whole_or_change_nothing)
-    ///
-    /// 篩型で絞らない: 頁の番号はどの値でも
     #[must_use]
     pub fn fetch_page(&self) -> Option<u64> {
         self.backings.fetched.map(|fetched| fetched.page)
@@ -42,8 +40,6 @@ impl Memory<'_> {
     ///
     /// # 契約
     /// - 後: 基準の経路をたどった取り出しの数 @test(accesses_are_whole_or_change_nothing)
-    ///
-    /// 篩型で絞らない: 回数はどの値でも
     #[must_use]
     pub const fn fetch_walks(&self) -> u64 {
         self.backings.fetch_walks
@@ -55,11 +51,8 @@ impl Memory<'_> {
     /// # 契約
     /// - 拒む: 範囲のどこかが見えないか実行を許さなければ fault (`out` は書かない) @test(accesses_are_whole_or_change_nothing)
     /// - 後: `out` の長さだけ命令のバイトを読んだ (覚えた頁でも基準の経路と同じ値) @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: out, self.backings, self.broken, self.fault, self.guarded, self.journal, self.region
     /// - 失敗: 変えうる self.backings, self.broken, self.fault — たどった回数と、理由か障害を覚える。`out` は書かない @test(accesses_are_whole_or_change_nothing)
     /// - 順序: 全てを確かめてから読む
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (無い番地は kome が答える)
     #[flux_rs::spec(fn(&mut Self, Addr64, &mut [u8]) -> Result<(), MemFault<Addr64>>)]
     pub(super) fn fetch_code(&mut self, addr: Addr64, out: &mut [u8]) -> Result<(), MemFault<Addr64>> {
         if self.fetch_remembered(addr, out) {

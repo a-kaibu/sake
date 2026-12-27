@@ -18,8 +18,6 @@ const MARKS_WANTED: [u16; 66] = [
 ///
 /// # 契約
 /// - 後: どれかのグリフに ScriptShape の印があるか、印を求めない文字の種類 @test(unmarked_runs_need_a_script_that_allows_them) @test(sake::guests uspmarks::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号と印はどの値でも (表を引くだけ)
 #[must_use]
 #[flux_rs::spec(fn(u16, &[u16]) -> bool)]
 pub fn placeable(script: u16, visible: &[u16]) -> bool {
@@ -33,8 +31,6 @@ pub fn placeable(script: u16, visible: &[u16]) -> bool {
 /// # 契約
 /// - 拒む: 行の高さが 0 か、途中で溢れるなら `None`
 /// - 後: 直して戻した余白。違いは二度の丸めの分まで @kani(usp10_edges_stay_beside_zero) @test(sake::guests uspshape::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 幅はどの値でも (溢れれば `None`)
 #[must_use]
 #[flux_rs::spec(fn(i32, i32) -> Option<i32>)]
 pub fn margin(side: i32, height: i32) -> Option<i32> {
@@ -47,8 +43,6 @@ pub fn margin(side: i32, height: i32) -> Option<i32> {
 /// # 契約
 /// - 拒む: [`margin`] が無いか、溢れる幅なら `None`
 /// - 後: 前と後ろは [`margin`] の値で、三つの和は進みの和 @test(the_three_widths_add_up_to_the_advances) @test(sake::guests uspshape::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 幅はどの値でも (溢れれば `None`)
 #[must_use]
 #[flux_rs::spec(fn([i32; 3], i32) -> Option<[i32; 3]>)]
 pub fn edges(measured: [i32; 3], height: i32) -> Option<[i32; 3]> {
@@ -72,8 +66,6 @@ impl Placed {
     /// # 契約
     /// - 拒む: 溢れる幅なら `false` で何も変えない
     /// - 後: 進みは三つの和で、幅の無い印なら 0。前の余白は最初のグリフの、後ろの余白は最後のグリフのもの @test(the_three_widths_add_up_to_the_advances) @test(sake::guests uspshape::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 幅はどの値でも (溢れれば断る)
     #[must_use]
     #[flux_rs::spec(fn(&mut Self, [i32; 3], u16) -> bool)]
     pub fn push(&mut self, sides: [i32; 3], mark: u16) -> bool {
@@ -92,8 +84,6 @@ impl Placed {
     ///
     /// # 契約
     /// - 後: グリフが無ければ前と後ろは 0 @test(the_three_widths_add_up_to_the_advances)
-    ///
-    /// 篩型で絞らない: 値はそのまま返すだけ
     #[must_use]
     #[flux_rs::spec(fn(&Self) -> [i32; 3])]
     pub fn sides(&self) -> [i32; 3] {
@@ -104,8 +94,6 @@ impl Placed {
     ///
     /// # 契約
     /// - 後: 置いた順の進み @test(the_three_widths_add_up_to_the_advances)
-    ///
-    /// 篩型で絞らない: 値はそのまま返すだけ
     #[must_use]
     #[flux_rs::spec(fn(&Self) -> &[i32])]
     pub fn steps(&self) -> &[i32] {

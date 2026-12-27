@@ -56,8 +56,6 @@ impl Exceptions {
     /// # 契約
     /// - 後: 状態語の並び (ビット 0 から 5) のビット @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 例外はフラグのビットの並びで、添字・長さには使わない
     pub const fn bits(self) -> u16 {
         self.0
     }
@@ -67,8 +65,6 @@ impl Exceptions {
     /// # 契約
     /// - 後: `bits` の下位 6 ビットの例外。上のビットは捨てる @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
-    ///
-    /// 篩型で絞らない: ビットは決まった位置だけを読むので全ての値を受け付け、戻り値は例外の入れ物
     pub const fn from_bits(bits: u16) -> Exceptions {
         Exceptions(bits & 0x3F)
     }
@@ -88,8 +84,6 @@ impl Exceptions {
     /// # 契約
     /// - 前: 変換の例外と `denormal` は、同じ変換のもの @caller
     /// - 後: DE を除き、下位桁あふれを隠していなければ、非正規化数の結果に下位桁あふれを足した並び @test(x87_unmasked_exceptions_match_the_real_cpu) @test(sake-wasm::differential float::an_exact_tiny_store_is_refused_only_while_underflow_is_unmasked)
-    ///
-    /// 篩型で絞らない: 制御語はどの値でも (ビットを読むだけ)
     #[must_use]
     pub(crate) const fn storing(self, denormal: bool, control: u16) -> Exceptions {
         let raised = self.without_denormal();
@@ -133,8 +127,6 @@ impl Precision {
     /// # 契約
     /// - 後: 制御語のビット 8・9 が 0 なら単精度、2 なら倍精度、3 と予約の 1 なら拡張精度 @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 制御語は決まったビットだけを読むので全ての値を受け付け、戻り値は列挙型
     pub const fn from_control(control: u16) -> Precision {
         match (control >> 8) & 3 {
             0 => Precision::Single,
@@ -163,8 +155,6 @@ impl Rounding {
     /// # 契約
     /// - 後: 制御語のビット 10・11 が 0 なら最も近い値、1 なら負の方向、2 なら正の方向、3 なら 0 の方向 @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 制御語は決まったビットだけを読むので全ての値を受け付け、戻り値は列挙型
     pub const fn from_control(control: u16) -> Rounding {
         match (control >> 10) & 3 {
             0 => Rounding::Nearest,
@@ -270,8 +260,6 @@ impl Rounded {
     ///
     /// # 契約
     /// - 後: 起きた例外。結果が小さすぎて `control` が下位桁あふれを隠していなければ、正確でも下位桁あふれを足す (隠していれば、正確な小さすぎる結果は例外を起こさない) @test(an_exact_tiny_result_is_refused_only_while_underflow_is_unmasked)
-    ///
-    /// 篩型で絞らない: 制御語はどの値でも (ビットを読むだけ)
     #[must_use]
     pub const fn raised_under(self, control: u16) -> Exceptions {
         let tiny = self.wrapped.is_some() && !self.raised.contains(Exceptions::OVERFLOW);
@@ -311,8 +299,6 @@ impl F80 {
     /// # 契約
     /// - 後: 先頭 8 バイトを仮数、後の 2 バイトを符号と指数 (どちらも小さい順) とする値。`to_bytes` の逆 @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
-    ///
-    /// 篩型で絞らない: バイト列からの再構成はビット演算で、値は篩型に載らない
     pub const fn from_bytes(bytes: [u8; 10]) -> Self {
         let [a, b, c, d, e, f, g, h, i, j] = bytes;
         F80 { significand: u64::from_le_bytes([a, b, c, d, e, f, g, h]), sign_exponent: u16::from_le_bytes([i, j]) }
@@ -323,8 +309,6 @@ impl F80 {
     /// # 契約
     /// - 後: 仮数 8 バイトの後に符号と指数 2 バイト (どちらも小さい順) @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
-    ///
-    /// 篩型で絞らない: バイト列への分解はビット演算で、値は篩型に載らない
     pub const fn to_bytes(self) -> [u8; 10] {
         let [a, b, c, d, e, f, g, h] = self.significand.to_le_bytes();
         let [i, j] = self.sign_exponent.to_le_bytes();
@@ -562,8 +546,6 @@ fn wide_divide(dividend: u128, divisor: u128) -> (u128, u128) {
 ///
 /// # 契約
 /// - 後: `n` の平方根の整数部 (根の平方は `n` 以下、根 + 1 の平方は `n` より大きい) @test(isqrt_is_the_floor_root)
-///
-/// 篩型で絞らない: 根は繰り返しで一桁ずつ求めるので篩型の検査器は追えない (性質は試験 isqrt_is_the_floor_root が確かめる)
 const fn isqrt(n: u128) -> u128 {
     let mut rest = n;
     let mut root = 0u128;

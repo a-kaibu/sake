@@ -88,8 +88,6 @@ impl Pair {
     /// # 契約
     /// - 拒む: 他の記号なら `None` (`%`・`<<`・`>>`・`~`・`,` は無い) @test(sake::guests d3dpreif::the_default_host_matches_windows)
     /// - 後: 記号ごとの演算子
-    ///
-    /// 篩型で絞らない: 中身はどの値でも
     pub const fn new(mark: &[u8]) -> Option<Self> {
         match mark {
             b"||" => Some(Self::Or),
@@ -115,8 +113,6 @@ impl Pair {
     ///
     /// # 契約
     /// - 後: C と同じ順 @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 引数が無い
     const fn strength(self) -> u8 {
         match self {
             Self::Or => 1,
@@ -136,8 +132,6 @@ impl Pair {
     /// # 契約
     /// - 拒む: 0 で割れば `None`
     /// - 後: 符号の無い 32 ビットの答え @kani(d3dcompiler_preprocess_values)
-    ///
-    /// 篩型で絞らない: 値はどれでも
     pub fn apply(self, left: u32, right: u32) -> Option<u32> {
         Some(match self {
             Self::Or => u32::from(left != 0 || right != 0),
@@ -174,8 +168,6 @@ impl Single {
     ///
     /// # 契約
     /// - 後: 符号の無い 32 ビットの答え @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどれでも
     fn apply(self, value: u32) -> u32 {
         match self {
             Self::Not => u32::from(value == 0),
@@ -214,10 +206,7 @@ impl Reader {
     /// # 契約
     /// - 拒む: 展開が続けられなければ [`Stop`]
     /// - 後: 呼ばれなかった引数のあるマクロの名前と、誤りで止まった呼び出しの名前と、消えたマクロだけの終わりは、続けられない名前になる @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    /// - 変える: self, state
     /// - 失敗: 変えうる self, state — 途中で止まった展開は続けない
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self, &mut State) -> Result<Item, Stop>)]
     fn next(&mut self, state: &mut State) -> Result<Item, Stop> {
         let fatal = self.fatal;
@@ -270,10 +259,7 @@ impl Parser {
     /// # 契約
     /// - 拒む: 上限に達したら、最後に読んだ字句 `token` の [`End::Exhausted`] @test(sake::guests d3dpreif::the_default_host_matches_windows)
     /// - 後: 一番上が `symbol`
-    /// - 変える: self.stack
     /// - 失敗: 変えうる self.stack — 積んだ後に止まる
-    ///
-    /// 篩型で絞らない: 記号はどれでも
     #[flux_rs::spec(fn(&mut Self, Symbol, Token) -> Result<(), End>)]
     fn push(&mut self, symbol: Symbol, token: Token) -> Result<(), End> {
         self.stack.push(symbol);
@@ -284,9 +270,6 @@ impl Parser {
     ///
     /// # 契約
     /// - 後: 0 で割れば、最初の 1 回だけ位置 `last` の誤りにして、値は 0 @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    /// - 変える: self, state.errors, state.warnings, state.wrong
-    ///
-    /// 篩型で絞らない: 強さはどの値でも
     #[flux_rs::spec(fn(&mut Self, &mut State, u8, Place))]
     fn reduce(&mut self, state: &mut State, strength: u8, last: Place) {
         while let Some(top) = self.stack.last_chunk() {
@@ -316,9 +299,6 @@ impl Parser {
     ///
     /// # 契約
     /// - 後: 上に値が 1 つ残る。`?` だけの組は残る @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    /// - 変える: self, state.errors, state.warnings, state.wrong
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&mut Self, &mut State, Place))]
     fn settle(&mut self, state: &mut State, last: Place) {
         self.reduce(state, 0, last);
@@ -335,10 +315,7 @@ impl Parser {
     /// # 契約
     /// - 拒む: 値でなければ、読むのを終える理由
     /// - 後: 値を積んで真か、前に付く記号を積んで偽 @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    /// - 変える: self, state, reader, last
     /// - 失敗: 変えうる self, state, reader — 合わない字句までを読む
-    ///
-    /// 篩型で絞らない: 字句はどの値でも
     #[flux_rs::spec(fn(&mut Self, &mut State, &mut Reader, &Item, &mut Place) -> Result<Result<bool, End>, Stop>)]
     fn operand(&mut self, state: &mut State, reader: &mut Reader, item: &Item, last: &mut Place) -> Result<Result<bool, End>, Stop> {
         let token = item.token;
@@ -376,9 +353,6 @@ impl Parser {
     ///
     /// # 契約
     /// - 後: 一番上は値で、その下は前に付く演算子でない @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    /// - 変える: self.stack
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self))]
     fn prefixes(&mut self) {
         while let Some(top) = self.stack.last_chunk() {
@@ -393,10 +367,7 @@ impl Parser {
     /// # 契約
     /// - 拒む: 名前でなければ、その字句。展開が続けられなければ [`Stop`]
     /// - 後: 展開せずに読み、[`State::defined`] なら 1 @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    /// - 変える: state, reader, last
     /// - 失敗: 変えうる state, reader, last — 合わない字句までを読む
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut State, &mut Reader, &mut Place) -> Result<Result<u32, End>, Stop>)]
     fn defined(state: &mut State, reader: &mut Reader, last: &mut Place) -> Result<Result<u32, End>, Stop> {
         let mut name = reader.expander.raw(state)?;
@@ -424,10 +395,7 @@ impl Parser {
     /// # 契約
     /// - 拒む: 演算子でなければ、読むのを終える理由
     /// - 後: 次に値が来るなら偽 @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    /// - 変える: self, state.errors, state.warnings, state.wrong
     /// - 失敗: 変えうる self, state.errors, state.warnings, state.wrong — 前の演算子は済ませる
-    ///
-    /// 篩型で絞らない: 字句はどの値でも
     #[flux_rs::spec(fn(&mut Self, &mut State, Token, Place) -> Result<bool, End>)]
     fn operator(&mut self, state: &mut State, token: Token, last: Place) -> Result<bool, End> {
         let mark = if token.kind == Kind::Mark { state.sources.bytes(token.text).to_vec() } else { Vec::new() };
@@ -468,8 +436,6 @@ impl Parser {
     ///
     /// # 契約
     /// - 後: 上の 2 つが `?` と値なら真 @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 引数が無い
     fn asked(&self) -> bool {
         let Some(top) = self.stack.last_chunk() else { return false };
         let [question, value] = *top;
@@ -481,9 +447,6 @@ impl Parser {
 ///
 /// # 契約
 /// - 後: 誤りの位置は `#`。マクロの引数の中の指令なら、残った字句 @test(sake::guests d3dpreif::the_default_host_matches_windows)
-/// - 変える: state
-///
-/// 篩型で絞らない: 位置はどの値でも
 #[flux_rs::spec(fn(&mut State, Place))]
 fn trailing(state: &mut State, hash: Place) {
     let queued = state.queue.pop_front();
@@ -499,10 +462,6 @@ fn trailing(state: &mut State, hash: Place) {
 /// # 契約
 /// - 拒む: 整数の式にできない名前があれば [`Stop::Failed`]、展開が続けられなければ他の [`Stop`]
 /// - 後: 式の後ろの字句は、呼ぶ側が確かめる @test(sake::guests d3dpreif::the_default_host_matches_windows)
-/// - 変える: state
-/// - 失敗: 変えうる state — 式の途中で止まる
-///
-/// 篩型で絞らない: 引数が無い
 #[flux_rs::spec(fn(&mut State) -> Result<Answer, Stop>)]
 pub fn evaluate(state: &mut State) -> Result<Answer, Stop> {
     let before = state.aside.replace(state.calling.len());
@@ -516,10 +475,6 @@ pub fn evaluate(state: &mut State) -> Result<Answer, Stop> {
 /// # 契約
 /// - 拒む: [`evaluate`] と同じ
 /// - 後: [`evaluate`] と同じ @test(sake::guests d3dpreif::the_default_host_matches_windows)
-/// - 変える: state
-/// - 失敗: 変えうる state — 式の途中で止まる
-///
-/// 篩型で絞らない: 引数が無い
 #[flux_rs::spec(fn(&mut State) -> Result<Answer, Stop>)]
 fn parse(state: &mut State) -> Result<Answer, Stop> {
     let (mut reader, mut parser) = (Reader { expander: Expander::default(), fatal: None }, Parser::default());

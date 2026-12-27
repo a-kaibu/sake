@@ -46,8 +46,6 @@ pub struct Process {
 ///
 /// # 契約
 /// - 後: 冒頭の規則の四つ @test(sake::guests d3d8process::the_default_host_matches_windows) @test(sake::guests d3d8vs::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも
 fn placed(view: View, clips: bool, planes: &[[f32; 4]], [u, v, z, w]: [f32; 4]) -> [f32; 4] {
     let is_cut = |[a, b, c, d]: &[f32; 4]| a * u + b * v + c * z + d * w < 0.0;
     if clips && (!(0.0 <= z && z <= w) || planes.iter().any(is_cut)) {
@@ -82,8 +80,6 @@ impl Layout {
     ///
     /// # 契約
     /// - 後: 変換した位置の形で、書く組を全て同じ数で持てば真 @test(sake::guests d3d8vsout::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どの値でも (比べるだけ)
     #[must_use]
     pub fn takes_shaded(self, counts: &[Option<u32>; 8]) -> bool {
         self.is_placed() && (0..).zip(counts).all(|(set, count)| count.is_none_or(|count| set < self.sets && self.count(set) == count))
@@ -93,8 +89,6 @@ impl Layout {
     ///
     /// # 契約
     /// - 後: 形の印 @test(sake::guests d3d8vsout::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub const fn colored(self) -> [bool; 2] {
         let (_, diffuse, specular) = self.holdings();
@@ -107,9 +101,6 @@ impl Layout {
     /// # 契約
     /// - 前: [`Layout::takes_shaded`] が真 @caller
     /// - 後: 変換した位置と、書いた出力のうち形にある所。反射の色の語は oD1 の色と oFog の不透明度で、片方だけなら他は 0 @test(sake::guests d3d8vsout::the_default_host_matches_windows)
-    /// - 変える: room
-    ///
-    /// 篩型で絞らない: どの値でも
     pub fn write_shaded(self, made: &Shaded, view: View, clips: bool, room: &mut [u32]) {
         let [x, y, z, w] = made.position;
         let spot = [x.midpoint(w), y.midpoint(w), z, w];
@@ -147,8 +138,6 @@ const GUARD_BAND: f32 = 1.0e8;
 ///
 /// # 契約
 /// - 後: 8 ビットへ丸めた値を、アルファ・赤・緑・青の順に上から並べた語 @test(sake::guests d3d8process::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも (0 から 1 で止まる)
 fn packed([red, green, blue, alpha]: [f32; 4]) -> u32 {
     u32::from_le_bytes([blue, green, red, alpha].map(byte))
 }
@@ -158,8 +147,6 @@ impl Process {
     ///
     /// # 契約
     /// - 後: 行列の積と座標の並びを先に作ったもの @test(sake::guests d3d8process::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (覚えるだけ)
     #[must_use]
     pub fn new(layout: Layout, (space, stages): (Space, &[Coordinates]), view: View, clips: bool, size: u32) -> Self {
         let last = product(&space.view, &product(&space.projection, &HALVED));
@@ -182,8 +169,6 @@ impl Process {
     ///
     /// # 契約
     /// - 後: 冒頭の規則の四つ @test(sake::guests d3d8process::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     fn placed(&self, spot: [f32; 4]) -> [f32; 4] {
         placed(self.view, self.clips, &self.planes, spot)
     }
@@ -194,10 +179,7 @@ impl Process {
     /// # 契約
     /// - 拒む: 元の語が足りなければ `None`
     /// - 後: 計算しない、元に無い色と座標の所は変わらない @test(sake::guests d3d8process::the_default_host_matches_windows)
-    /// - 変える: out
     /// - 失敗: 変えうる out — 足りない頂点の前まで書く
-    ///
-    /// 篩型で絞らない: 語はどの値でも
     #[flux_rs::spec(fn(&Self, &[Vec<u32>], Layout, bool, &mut [u32]) -> Option<()>)]
     pub fn write(&self, vertices: &[Vec<u32>], wanted: Layout, is_bare: bool, out: &mut [u32]) -> Option<()> {
         let stride = host_len(wanted.bytes() / 4);
@@ -218,10 +200,6 @@ impl Process {
     /// # 契約
     /// - 拒む: 元の語が足りなければ `None`
     /// - 後: 位置と同次の座標の逆数。大きさの所があれば、元の大きさか D3DRS_POINTSIZE。計算しない色は、元と行き先の両方の形に在るときだけ写す @test(sake::guests d3d8process::the_default_host_matches_windows)
-    /// - 変える: room
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 語はどの値でも
     #[flux_rs::spec(fn(&Self, &[u32], Layout, bool, &mut [u32]) -> Option<()>)]
     fn place(&self, words: &[u32], wanted: Layout, is_bare: bool, room: &mut [u32]) -> Option<()> {
         let raw = self.layout.read(words)?;
@@ -250,10 +228,6 @@ impl Process {
     /// # 契約
     /// - 拒む: 元の語が足りなければ `None`
     /// - 後: 色、反射の色、霧の割合、座標の順に書く @test(sake::guests d3d8process::the_default_host_matches_windows)
-    /// - 変える: room
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 語はどの値でも
     #[flux_rs::spec(fn(&Self, &[u32], Layout, &mut [u32]) -> Option<()>)]
     fn dress(&self, words: &[u32], wanted: Layout, room: &mut [u32]) -> Option<()> {
         let raw = self.layout.read(words)?;
@@ -294,9 +268,6 @@ impl Process {
 ///
 /// # 契約
 /// - 後: 値が無いか、並びの外なら何もしない @test(sake::guests d3d8process::the_default_host_matches_windows)
-/// - 変える: room
-///
-/// 篩型で絞らない: 番号はどの値でも (外なら何もしない)
 #[flux_rs::spec(fn(&mut [u32], usize, Option<u32>))]
 fn set(room: &mut [u32], at: usize, value: Option<u32>) {
     if let (Some(to), Some(value)) = (room.get_mut(at), value) {
@@ -308,9 +279,6 @@ fn set(room: &mut [u32], at: usize, value: Option<u32>) {
 ///
 /// # 契約
 /// - 後: 下の 24 ビットは変わらない。並びの外なら何もしない @test(sake::guests d3d8process::the_default_host_matches_windows)
-/// - 変える: room
-///
-/// 篩型で絞らない: 番号はどの値でも (外なら何もしない)
 #[flux_rs::spec(fn(&mut [u32], usize, u8))]
 fn crown(room: &mut [u32], at: usize, share: u8) {
     if let Some(to) = room.get_mut(at) {

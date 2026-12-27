@@ -61,8 +61,6 @@ pub(super) const STATUS: [(u32, Status); 6] = [(APPEND, Status::APPEND), (NONBLO
 ///
 /// # 契約
 /// - 後: 知っている旗の全て @test(files_match_linux)
-///
-/// 篩型で絞らない: 旗はどの値でも (ゲストが決める)
 pub(super) fn status(flags: u32) -> Status {
     Status::from_bits(flags, &STATUS)
 }
@@ -157,7 +155,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 後: この後の操作の時刻は、ホストの壁時計の今 @test(times_match_linux)
-    /// - 変える: self.disk, self.host
     pub(super) fn tick(&mut self) {
         self.disk.files.set_now(stamp(self.host.wall()));
     }
@@ -167,10 +164,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: Linux と同じ理由の errno か、扱わない使い方
     /// - 後: Linux と同じ答え @test(files_match_linux) @test(the_recorded_sequences_match_linux)
-    /// - 変える: self.disk, self.host, self.memory
     /// - 失敗: 変えうる self.disk, self.host, self.memory — 答えを書けないときと、置き場所の失敗のとき
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, FileCall, [u64; 6]) -> Result<u64, Failure>)]
     pub(super) fn file(&mut self, call: FileCall, arguments: [u64; 6]) -> Result<u64, Failure> {
         // 番地と長さは 64 ビットのまま、記述子・旗・権限と、半分ずつ渡される位置は下の 32 ビットだけを見る。
@@ -303,10 +297,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 終わりの 0 より先に触れられない番地に当たれば EFAULT、4096 バイトまでに終わらなければ ENAMETOOLONG
     /// - 後: 終わりの 0 を含まない名前 @test(files_match_linux)
-    /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Address) -> Result<Vec<u8>, Failure>)]
     pub(super) fn name_at(&mut self, at: Address) -> Result<Vec<u8>, Failure> {
         self.text_at(at, PATH_MAX)?.ok_or(Failure::Errno(Errno::TooLong))
@@ -317,10 +308,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 終わりの 0 より先に触れられない番地に当たれば EFAULT
     /// - 後: 終わりの 0 を含まない文字列。`most` バイトまでに終わらなければ `None` @test(running_programs_match_linux)
-    /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Address, usize) -> Result<Option<Vec<u8>>, Failure>)]
     pub(super) fn text_at(&mut self, at: Address, most: usize) -> Result<Option<Vec<u8>>, Failure> {
         let mut name = Vec::new();
@@ -350,10 +338,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: [`Service::name_at`] と同じ
     /// - 後: 名前。`AT_EMPTY_PATH` なら、番地 0 は空の名前 @test(files_match_linux)
-    /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Address, u32) -> Result<Vec<u8>, Failure>)]
     pub(super) fn name_or_empty(&mut self, at: Address, flags: u32) -> Result<Vec<u8>, Failure> {
         if at == 0 && flags & AT_EMPTY_PATH != 0 { Err(Failure::Unsupported(Case::EmptyPath)) } else { self.name_at(at) }
@@ -364,10 +349,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 旗と名前と権限が許さなければその理由、大きなファイルの印が無いのに大きすぎれば EOVERFLOW。向き 3・`O_PATH`・`O_TMPFILE`・`O_DIRECT` は扱わない使い方
     /// - 後: 空いていた最も小さい記述子 @test(files_match_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばした後で断るか、置き場所の失敗のとき
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, Address, u32, u32) -> Result<u64, Failure>)]
     fn open(&mut self, from: u32, name: Address, flags: u32, permissions: u32) -> Result<u64, Failure> {
         // (名前つきパイプの相手を待っている呼び出しは、記述子を開き終えている)
@@ -428,10 +410,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 知らない旗か、始めが終わりより大きければ EINVAL
     /// - 後: `first` から `last` までの開いている記述子を、閉じるか、旗があれば exec で閉じる印を付ける @test(files_match_linux)
-    /// - 変える: self.disk
     /// - 失敗: 変えうる self.disk — 置き場所の失敗のとき
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, u32, u32) -> Result<u64, Failure>)]
     fn close_range(&mut self, first: u32, last: u32, flags: u32) -> Result<u64, Failure> {
         // (CLOSE_RANGE_UNSHARE は、表を分け合うスレッドが無いので何もしない)
@@ -451,10 +430,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 知らない旗なら EINVAL、名前と権限が許さなければその理由。空の名前の記述子そのものは扱わない使い方
     /// - 後: 二つの名前が同じものを指す @test(files_match_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, Address, u32, Address, u32) -> Result<u64, Failure>)]
     fn link(&mut self, from: u32, old: Address, to: u32, new: Address, flags: u32) -> Result<u64, Failure> {
         if flags & !(AT_FOLLOW | AT_EMPTY_PATH) != 0 {
@@ -478,10 +454,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 知らない旗なら EINVAL、名前と権限と種類が許さなければその理由
     /// - 後: 名前は無い @test(files_match_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばした後で断るか、置き場所の失敗のとき
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, Address, u32) -> Result<u64, Failure>)]
     fn remove(&mut self, from: u32, name: Address, flags: u32) -> Result<u64, Failure> {
         if flags & !AT_REMOVE_DIRECTORY != 0 {
@@ -497,10 +470,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 名前が無いか、持ち主でなければその理由
     /// - 後: 権限は `permissions` @test(files_match_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, Address, u32) -> Result<u64, Failure>)]
     fn set_mode(&mut self, from: u32, name: Address, permissions: u32) -> Result<u64, Failure> {
         let name = self.name_at(name)?;
@@ -512,10 +482,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 知らない旗なら EINVAL、名前に触れられなければ EFAULT、無いか、許されなければその理由
     /// - 後: 持ち主とグループが変わる @test(processes_behave_like_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — たどったリンクの読んだ時刻だけ
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, Address, Ownership, u32) -> Result<u64, Failure>)]
     fn set_owner(&mut self, from: u32, name: Address, wanted: Ownership, flags: u32) -> Result<u64, Failure> {
         if flags & !(NO_FOLLOW | AT_EMPTY_PATH) != 0 {
@@ -537,10 +504,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 開いていなければ EBADF、知らない数え始めか負になる位置なら EINVAL、位置の無いものなら ESPIPE、探す所が無ければ ENXIO
     /// - 後: 新しい位置 @test(files_match_linux)
-    /// - 変える: self.disk
     /// - 失敗: 変えうる self.disk — 位置だけ
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, i64, u32) -> Result<i64, Failure>)]
     fn seek(&mut self, fd: i32, offset: i64, whence: u32) -> Result<i64, Failure> {
         self.disk.files.opened(fd).map_err(failure)?;
@@ -560,10 +524,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 知らない権限か旗なら EINVAL、名前が無いか権限が無ければその理由。空の名前の記述子そのものは扱わない使い方
     /// - 後: `want` の全てをしてよい @test(files_match_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — たどったリンクの読んだ時刻と、伸ばしたスタックだけ
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, Address, u32, u32) -> Result<u64, Failure>)]
     fn access(&mut self, from: u32, name: Address, want: u32, flags: u32) -> Result<u64, Failure> {
         // (AT_EACCESS: 使う人は一つなので、同じ答え)
@@ -587,10 +548,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 知らない旗か並べられない旗なら EINVAL、名前と権限と種類が許さなければその理由。入れ替えと覆いは扱わない使い方
     /// - 後: 元の名前は無く、行き先の名前が同じものを指す @test(files_match_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばした後で断るか、置き場所の失敗のとき
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, Address, u32, Address, u32) -> Result<u64, Failure>)]
     fn rename(&mut self, from: u32, old: Address, to: u32, new: Address, flags: u32) -> Result<u64, Failure> {
         let replace = match flags {
@@ -615,10 +573,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 名前と権限が許さなければその理由
     /// - 後: 空のディレクトリ @test(files_match_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, Address, u32) -> Result<u64, Failure>)]
     fn make_directory(&mut self, from: u32, name: Address, permissions: u32) -> Result<u64, Failure> {
         let name = self.name_at(name)?;
@@ -630,10 +585,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: ディレクトリは EPERM、知らない種類は EINVAL、装置は EPERM (特権が要る)、名前が許さなければその理由。ソケットの節と番号 0 の文字装置は扱わない使い方
     /// - 後: 空のファイルか名前つきパイプ @test(processes_behave_like_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばした後で断るか、置き場所の失敗のとき
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, Address, u32, u32) -> Result<u64, Failure>)]
     fn make_node(&mut self, from: u32, name: Address, mode: u32, device: u32) -> Result<u64, Failure> {
         const KIND: u32 = 0o170_000;
@@ -655,10 +607,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 知らない旗なら EINVAL、記述子が二つ空いていなければ EMFILE、書けない番地なら EFAULT。`O_DIRECT` と知らせのパイプは扱わない使い方
     /// - 後: `at` に読む側と書く側の記述子 @test(files_match_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.memory — 一つ目の記述子を書いた後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Address, u32) -> Result<u64, Failure>)]
     fn pipe(&mut self, at: Address, flags: u32) -> Result<u64, Failure> {
         if flags & !(CLOSE_ON_EXEC | NONBLOCK | DIRECT | EXCLUSIVE) != 0 {
@@ -685,10 +634,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 名前と権限が許さなければその理由
     /// - 後: `to` を指すシンボリックリンク @test(files_match_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Address, u32, Address) -> Result<u64, Failure>)]
     fn make_link(&mut self, to: Address, from: u32, name: Address) -> Result<u64, Failure> {
         let to = self.name_at(to)?;
@@ -705,10 +651,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 長さが 0 以下かリンクでなければ EINVAL、名前が無ければその理由、書けなければ EFAULT
     /// - 後: `out` に、指す名前の `len` バイトまで。書いた長さを返し、終わりの 0 は付けない @test(files_match_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — リンクの読んだ時刻と、前の部分を書いた後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, Address, Address, u32) -> Result<u64, Failure>)]
     fn link_target(&mut self, from: u32, name: Address, out: Address, len: u32) -> Result<u64, Failure> {
         if len.cast_signed() <= 0 {
@@ -732,10 +675,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 開いていない記述子なら EBADF、書けない記述子か、負の長さか、大きなファイルの印の無い記述子の届かない長さなら EINVAL、大きすぎれば EFBIG
     /// - 後: 長さは `size`。伸ばした所は 0 @test(files_match_linux)
-    /// - 変える: self.disk
     /// - 失敗: 変えうる self.disk — 置き場所の失敗のとき
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, i64) -> Result<u64, Failure>)]
     fn resize_open(&mut self, fd: i32, size: i64) -> Result<u64, Failure> {
         if size < 0 {
@@ -749,10 +689,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 負の長さなら EINVAL、名前と権限と種類が許さなければその理由
     /// - 後: 長さは `size` @test(files_match_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばした後で断るか、置き場所の失敗のとき
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Address, i64) -> Result<u64, Failure>)]
     fn resize(&mut self, name: Address, size: i64) -> Result<u64, Failure> {
         if size < 0 {
@@ -767,10 +704,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 消されたディレクトリなら ENOENT、入りきらなければ ERANGE、書けなければ EFAULT
     /// - 後: `at` に、0 で終わる名前。その長さ (0 を含む) を返す @test(files_match_linux)
-    /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — 前の部分を書いた後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Address, u64) -> Result<u64, Failure>)]
     fn current(&mut self, at: Address, len: u64) -> Result<u64, Failure> {
         let mut name = self.disk.files.current().map_err(failure)?;

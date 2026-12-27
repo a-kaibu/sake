@@ -29,10 +29,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 関数 `number` を引数 `all` で呼び出す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, usize, Option<&Expr>, &[Expr], Place) -> Result<Vec<Cell>, Stuck>)]
     pub(super) fn call(&mut self, number: usize, this: Option<&Expr>, all: &[Expr], place: Place) -> Result<Vec<Cell>, Stuck> {
         let program = self.program;
@@ -111,10 +108,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 構造体の関数が書き換えた `this` を、置き場のある式なら戻す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Expr, &[Cell]) -> Result<(), Stuck>)]
     fn returned(&mut self, this: &Expr, cells: &[Cell]) -> Result<(), Stuck> {
         let mut root = this;
@@ -134,8 +128,6 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 宣言だけの関数 `number` の、中身のある方 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, usize) -> Option<usize>)]
     fn written_as(&self, number: usize) -> Option<usize> {
         let own = self.program.functions.get(number)?;
@@ -152,8 +144,6 @@ impl<'a> Lower<'a> {
     ///
     /// # 契約
     /// - 後: 仮引数の順の型 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, &crate::tree::Function) -> Vec<Type>)]
     fn kinds(&self, function: &crate::tree::Function) -> Vec<Type> {
         let mut made = Vec::new();
@@ -170,10 +160,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 答えの値を今の関数の答えに置き、後ろの文を飛ばす @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Option<&Expr>) -> Result<(), Stuck>)]
     pub(super) fn give(&mut self, value: Option<&Expr>) -> Result<(), Stuck> {
         let exact = self.precise.function(self.calls.last().map(|call| call.function).absent(Absent::Empty, self.entry));

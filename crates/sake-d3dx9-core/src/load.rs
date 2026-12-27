@@ -55,8 +55,6 @@ pub enum Format {
 ///
 /// # 契約
 /// - 後: 上の通り @test(a_full_chain_ends_at_one_texel)
-///
-/// 篩型で絞らない: どの値でも (数えるだけ)
 #[must_use]
 pub const fn level_count(mips: u32, size: Size<u32>) -> u32 {
     if mips != 0 {
@@ -112,8 +110,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: [`Format::from_code`] の逆 @test(codes_round_trip)
-    ///
-    /// 篩型で絞らない: 形式はどれでも (表を引くだけ)
     #[must_use]
     pub const fn code(self) -> u32 {
         match self {
@@ -142,8 +138,6 @@ impl Format {
     /// # 契約
     /// - 拒む: 測っていない値は `None`
     /// - 後: その値の形式 @test(codes_round_trip)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (表を引くだけ)
     #[must_use]
     pub fn from_code(code: u32) -> Option<Format> {
         Format::ALL.into_iter().find(|format| format.code() == code)
@@ -153,8 +147,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: 幅掛ける [`Format::bytes`] (収まらなければ最大で止まる) @test(rows_hold_every_pixel)
-    ///
-    /// 篩型で絞らない: 幅はどの値でも (掛けるだけ)
     #[must_use]
     pub const fn row_bytes(self, width: u32) -> u32 {
         width.saturating_mul(self.bytes())
@@ -164,8 +156,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: 1 から 8 @test(encoded_pixels_have_the_formats_size)
-    ///
-    /// 篩型で絞らない: 形式はどれでも (表を引くだけ)
     #[must_use]
     pub const fn bytes(self) -> u32 {
         match self {
@@ -243,8 +233,6 @@ impl Format {
     /// # 契約
     /// - 前: `pixel` は [`Format::bytes`] 個 @caller
     /// - 後: 各成分は 0 から 1 @test(decoded_colors_are_in_range)
-    ///
-    /// 篩型で絞らない: バイトはどの値でも (足りない分は 0 と読む)
     #[must_use]
     pub fn decode(self, pixel: &[u8]) -> [f32; 4] {
         let word = word_of(pixel);
@@ -258,8 +246,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: [`Format::bytes`] 個が有効な八バイト。成分は `floor(値 * 最大 + bias)` を 0 と最大の間に止めたもの。無い成分の桁は 0 @test(encoded_pixels_have_the_formats_size) @test(decoding_an_encoded_pixel_keeps_it)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (0 と最大の間に止める)
     #[must_use]
     pub fn encode(self, [alpha, red, green, blue]: [f32; 4], bias: f32, precision: Precision) -> [u8; 8] {
         let [red_weight, green_weight, blue_weight] = LUMINANCE;
@@ -316,8 +302,6 @@ fn quantized(value: f32, width: u32, bias: f32, precision: Precision) -> u32 {
 ///
 /// # 契約
 /// - 後: ディザ無しは 1/2、有りは (並びの値 + 1/2) / 16 @test(dithering_keeps_exact_values)
-///
-/// 篩型で絞らない: 位置はどの値でも (四で割った余りを使う)
 #[must_use]
 pub fn bias(dither: bool, Point { x, y }: Point<u32>, width: u32) -> f32 {
     if !dither {
@@ -375,8 +359,6 @@ impl Filter {
     /// # 契約
     /// - 拒む: 上の [`Refused`]
     /// - 後: D3DX_DEFAULT は TRIANGLE | DITHER @test(the_default_filter_is_a_dithered_triangle)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (読めなければ理由を返す)
     pub const fn read(flags: u32) -> Result<Filter, Refused> {
         let flags = if flags == DEFAULT { 4 | 0x8_0000 } else { flags };
         let kind = match flags & 0xFFFF {
@@ -417,8 +399,6 @@ pub struct Axis {
 ///
 /// # 契約
 /// - 後: `to` 個。元の番は `from` より小さい @test(kernels_stay_inside_the_source) 重みの和は、NONE の範囲の外を除いて 1 @test(kernel_weights_add_up_to_one)
-///
-/// 篩型で絞らない: 大きさはどの値でも (0 なら空の並び)
 #[must_use]
 pub fn kernel(kind: Kind, Axis { from, to, mirror, halved }: Axis) -> Taps {
     if from == 0 {
@@ -439,8 +419,6 @@ pub fn kernel(kind: Kind, Axis { from, to, mirror, halved }: Axis) -> Taps {
 ///
 /// # 契約
 /// - 後: 上の通り @test(only_exact_halves_use_the_box)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[must_use]
 pub fn halved(from: Size<u32>, to: Size<u32>) -> bool {
     <[u32; 2]>::from(from).into_iter().zip(<[u32; 2]>::from(to)).all(|(from, to)| (from == 1 && to == 1) || to.checked_mul(2) == Some(from))
@@ -647,8 +625,6 @@ fn word_of(pixel: &[u8]) -> u64 {
 /// # 契約
 /// - 拒む: `source` の画素が並びに足りなければ `None`
 /// - 後: `width * height` 画素のバイト @test(loads_have_the_targets_size) 同じ形式と大きさは写し @test(the_same_shape_is_copied)
-///
-/// 篩型で絞らない: 大きさと形式はどの値でも (足りなければ `None`)
 #[must_use]
 pub fn load(source: Image<'_>, to: Format, size: Size<u32>, filter: Filter, key: u32) -> Option<Vec<u8>> {
     let Size { width, height } = size;
@@ -677,8 +653,6 @@ pub fn load(source: Image<'_>, to: Format, size: Size<u32>, filter: Filter, key:
 /// # 契約
 /// - 拒む: `source` の画素が並びに足りなければ `None`
 /// - 後: `width * height` 画素のバイト @test(colors_load_like_packed_pixels)
-///
-/// 篩型で絞らない: 大きさと形式はどの値でも (足りなければ `None`)
 #[must_use]
 pub fn load_colors(source: Colors<'_>, to: Format, size: Size<u32>, filter: Filter, key: u32) -> Option<Vec<u8>> {
     let filter = if size == source.size { Filter { kind: Kind::None, ..filter } } else { filter };

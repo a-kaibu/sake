@@ -38,8 +38,6 @@ impl Head {
     ///
     /// # 契約
     /// - 後: 頭のバイト列 @test(x64_modules_run_the_same_as_the_reference)
-    ///
-    /// 篩型で絞らない: バイト列はどの長さでも (読み出すだけ)
     #[must_use]
     pub fn bytes(&self) -> &[u8] {
         &self.bytes

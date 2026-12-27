@@ -75,8 +75,6 @@ impl Framework {
     ///
     /// # 契約
     /// - 後: この頁にある名前なら番地 @test(sake-mac-core foundation::library::tests::every_name_has_its_place)
-    ///
-    /// 篩型で絞らない: どの名前でも (無ければ None)
     #[must_use]
     pub fn find(&self, name: &[u8]) -> Option<u64> {
         named(&self.symbols, name)
@@ -87,8 +85,6 @@ impl Framework {
 ///
 /// # 契約
 /// - 後: 取り込める名前と、`NSObject` の下の `NSString` と定数の文字列のクラス @test(sake-mac-core foundation::library::tests::every_name_has_its_place)
-///
-/// 篩型で絞らない: どの番地でも (番地は 2^64 で回る)
 #[must_use]
 pub fn framework(base: u64, object: Root) -> Framework {
     let mut code = Code { bytes: Vec::new(), base };

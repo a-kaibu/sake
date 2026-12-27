@@ -32,8 +32,6 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: `kind_of(k.byte()) == Some(k)` @kani(shell_item_kinds)
-    ///
-    /// 篩型で絞らない: 種類はどれでも (表を引くだけ)
     #[must_use]
     pub const fn byte(self) -> u8 {
         match self {
@@ -50,8 +48,6 @@ impl Kind {
 /// # 契約
 /// - 拒む: 1 から 4 でなければ `None`
 /// - 後: その種類 @kani(shell_item_kinds)
-///
-/// 篩型で絞らない: バイトはどの値でも (表と比べるだけ)
 #[must_use]
 pub const fn kind_of(byte: u8) -> Option<Kind> {
     match byte {
@@ -98,8 +94,6 @@ pub fn items(shown: Shown<'_>) -> Vec<(Kind, &[u8])> {
 /// # 契約
 /// - 拒む: 5 + 文字の長さが 65535 を越える項目があれば `None`
 /// - 後: 各項目の大きさは 5 + 文字の長さ、終わりは 0 の 2 バイト @test(itemlist::tests::a_listed_folder_reads_back_as_its_path)
-///
-/// 篩型で絞らない: 並びはどの長さでも (写すだけ)
 #[must_use]
 pub fn encode(items: &[(Kind, &[u8])]) -> Option<Vec<u8>> {
     let mut bytes = Vec::new();
@@ -119,9 +113,6 @@ pub fn encode(items: &[(Kind, &[u8])]) -> Option<Vec<u8>> {
 /// # 契約
 /// - 拒む: sake の印と種類で始まらなければ `None` (`path` は変えない)
 /// - 後: 全体はその道筋、ドライブはその名前と `\`、名前は (前が `\` で終わらなければ `\` を挟んで) その名前を足す。コンピューターは何も足さない @kani(shell_item_kinds)
-/// - 変える: path
-///
-/// 篩型で絞らない: 項目はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&mut Vec<u8>, &[u8]) -> Option<()>)]
 pub fn append_item(path: &mut Vec<u8>, item: &[u8]) -> Option<()> {
     let (Some(&m0), Some(&m1), Some(&kind), Some(text)) = (item.first(), item.get(1), item.get(2), item.get(3..)) else { return None };
@@ -150,7 +141,6 @@ pub fn append_item(path: &mut Vec<u8>, item: &[u8]) -> Option<()> {
 ///
 /// # 契約
 /// - 後: 初めてなら真で、`seen` に番号を足す @test(itemlist::tests::a_number_is_first_only_once)
-/// - 変える: seen
 pub fn first_located(seen: &mut u64, number: u32) -> bool {
     let bit = 1_u64.checked_shl(number).absent(Absent::PastEnd, 0);
     let first = *seen & bit == 0;

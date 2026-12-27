@@ -60,8 +60,6 @@ impl Rect {
     /// # 契約
     /// - 拒む: `inner` がこの矩形からはみ出せば `None` @kani(inner_rectangles_stay_inside)
     /// - 後: この矩形に収まる矩形 @kani(inner_rectangles_stay_inside)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (はみ出せば拒む)
     #[must_use]
     pub fn part(self, inner: Rect) -> Option<Rect> {
         if !self.size.holds(inner) {
@@ -76,8 +74,6 @@ impl Size {
     ///
     /// # 契約
     /// - 後: 矩形の右端と下端が絵の中なら真 @kani(inner_rectangles_stay_inside)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[must_use]
     pub const fn holds(self, rect: Rect) -> bool {
         // 右端 = x + 幅 が桁あふれしないよう、残りの幅と比べる。
@@ -88,8 +84,6 @@ impl Size {
     ///
     /// # 契約
     /// - 後: 左上が 0 の、この大きさの矩形 @test(turns_match_the_measured_pictures)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも
     #[must_use]
     pub const fn full(self) -> Rect {
         Rect { x: 0, y: 0, size: self }
@@ -99,8 +93,6 @@ impl Size {
     ///
     /// # 契約
     /// - 後: `other` の絵が収まれば真 @kani(jpegs_shrink_by_halves)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
     #[must_use]
     pub const fn covers(self, other: Size) -> bool {
         self.width >= other.width && self.height >= other.height
@@ -112,8 +104,6 @@ impl Size {
 /// # 契約
 /// - 拒む: 範囲がはみ出せば `None`
 /// - 後: 裏返しても長さの中 @kani(turned_rectangles_show_the_same_pixels)
-///
-/// 篩型で絞らない: 位置はどの値でも (はみ出せば拒む)
 fn mirrored(flip: bool, length: u32, start: u32, count: u32) -> Option<u32> {
     let rest = length.checked_sub(start)?.checked_sub(count)?;
     Some(if flip { rest } else { start })
@@ -125,8 +115,6 @@ impl Turn {
     ///
     /// # 契約
     /// - 後: 八つの向きの一つ @test(turns_match_the_measured_pictures)
-    ///
-    /// 篩型で絞らない: 全ての語を受ける
     #[must_use]
     pub const fn of_options(options: u32) -> Turn {
         let (swap, across, down) = match options & 3 {
@@ -142,8 +130,6 @@ impl Turn {
     ///
     /// # 契約
     /// - 後: 90 度か 270 度回す向きなら真 @test(turns_match_the_measured_pictures)
-    ///
-    /// 篩型で絞らない: 向きの値だけ
     #[must_use]
     pub const fn swaps(self) -> bool {
         self.swap
@@ -153,8 +139,6 @@ impl Turn {
     ///
     /// # 契約
     /// - 後: 元の絵の横の位置を右端から数えるなら真 @kani(turned_rectangles_show_the_same_pixels)
-    ///
-    /// 篩型で絞らない: 向きの値だけ
     #[must_use]
     pub const fn across(self) -> bool {
         self.across
@@ -164,8 +148,6 @@ impl Turn {
     ///
     /// # 契約
     /// - 後: 元の絵の縦の位置を下端から数えるなら真 @kani(turned_rectangles_show_the_same_pixels)
-    ///
-    /// 篩型で絞らない: 向きの値だけ
     #[must_use]
     pub const fn down(self) -> bool {
         self.down
@@ -175,8 +157,6 @@ impl Turn {
     ///
     /// # 契約
     /// - 後: 回さず裏返しもしなければ真 @test(turns_match_the_measured_pictures)
-    ///
-    /// 篩型で絞らない: 向きの値だけ
     #[must_use]
     pub const fn keeps(self) -> bool {
         !self.swap && !self.across && !self.down
@@ -186,8 +166,6 @@ impl Turn {
     ///
     /// # 契約
     /// - 後: 縦と横を入れ替える向きなら入れ替えた大きさ @kani(turned_rectangles_show_the_same_pixels)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも
     #[must_use]
     pub const fn size(self, size: Size) -> Size {
         if self.swap { Size { width: size.height, height: size.width } } else { size }
@@ -198,8 +176,6 @@ impl Turn {
     /// # 契約
     /// - 拒む: 矩形が向きを変えた絵からはみ出せば `None` @kani(turned_rectangles_show_the_same_pixels)
     /// - 後: 元の絵に収まり、大きさは縦横を入れ替えた矩形 @kani(turned_rectangles_show_the_same_pixels)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (はみ出せば拒む)
     #[must_use]
     pub fn source(self, source: Size, shown: Rect) -> Option<Rect> {
         let (x, y) = if self.swap { (shown.y, shown.x) } else { (shown.x, shown.y) };
@@ -213,8 +189,6 @@ impl Turn {
     /// - 後: 画素 (x, y) は元の [`Turn::source`] の画素 (下の 4 ビットの左右反転を除く) @test(turns_match_the_measured_pictures)
     /// - 後: 8 ビット未満の画素を縦横そのまま返すとき、行は元のバイトのまま (端数のビットも残る)。左右反転は端数のビットを 0 にする @test(narrow_turns_match_windows)
     /// - 後: 4 ビットの左右反転は端数のビットを元の行のまま残し、画素の組の数 (幅の半分) が奇数なら真ん中の組は元のバイトのまま @test(narrow_turns_match_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (足りない画素は 0)
     #[must_use]
     pub fn pixels(self, format: Format, size: Size, source: &[u8]) -> Vec<u8> {
         match format.bits() {
@@ -237,8 +211,6 @@ impl Turn {
     ///
     /// # 契約
     /// - 後: 行の数と行の長さは元と同じ @test(narrow_turns_match_windows)
-    ///
-    /// 篩型で絞らない: 幅とビット数はどの値でも
     fn lines(self, bits: u8, width: u32, source: &[u8]) -> Vec<u8> {
         let row = index(width).saturating_mul(usize::from(bits)).div_ceil(8).max(1);
         let turned = |line: &[u8]| if self.across { mirrored_line(bits, width, line) } else { line.to_vec() };
@@ -249,8 +221,6 @@ impl Turn {
     ///
     /// # 契約
     /// - 後: 画素 (x, y) は元の [`Turn::source`] の画素 @test(turns_match_the_measured_pictures)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (足りない画素は 0)
     fn cells<const N: usize>(self, size: Size, source: &[u8]) -> Vec<u8> {
         let (width, height) = (index(size.width), index(size.height));
         let (cells, _) = source.as_chunks::<N>();
@@ -276,8 +246,6 @@ impl Turn {
 ///
 /// # 契約
 /// - 後: 長さは `line` と同じ @test(narrow_turns_match_windows)
-///
-/// 篩型で絞らない: 幅とビット数はどの値でも
 fn mirrored_line(bits: u8, width: u32, line: &[u8]) -> Vec<u8> {
     let mut cells = spread(bits, width, line);
     cells.reverse();
@@ -305,8 +273,6 @@ const _: () = assert!(usize::BITS >= u32::BITS, "番目が 32 ビットより狭
 ///
 /// # 契約
 /// - 後: 同じ数 @test(turns_match_the_measured_pictures) @kani(counts_become_indices)
-///
-/// 篩型で絞らない: 全ての値を受ける
 pub(crate) fn index(count: u32) -> usize {
     let [a, b, c, d] = count.to_le_bytes();
     usize::from(u16::from_le_bytes([c, d])).wrapping_shl(16) | usize::from(u16::from_le_bytes([a, b]))
@@ -316,8 +282,6 @@ pub(crate) fn index(count: u32) -> usize {
 ///
 /// # 契約
 /// - 後: 行ごとに `width` 個の値 @test(turns_match_the_measured_pictures)
-///
-/// 篩型で絞らない: ビット数はどの値でも (8 を超えれば 8 とみなす)
 fn spread(bits: u8, width: u32, source: &[u8]) -> Vec<u8> {
     let bits = u32::from(bits.clamp(1, 8));
     let row = index(width).wrapping_mul(index(bits)).div_ceil(8).max(1);
@@ -342,8 +306,6 @@ fn spread(bits: u8, width: u32, source: &[u8]) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: 行ごとに詰めた画素。端数のビットは 0 @test(turns_match_the_measured_pictures)
-///
-/// 篩型で絞らない: ビット数はどの値でも (8 を超えれば 8 とみなす)
 fn pack(bits: u8, width: u32, source: &[u8]) -> Vec<u8> {
     let bits = u32::from(bits.clamp(1, 8));
     let per = 8 / bits.at_least_one();
@@ -367,10 +329,7 @@ fn pack(bits: u8, width: u32, source: &[u8]) -> Vec<u8> {
 /// # 契約
 /// - 拒む: `source` か `target` が足りなければ `None`
 /// - 後: 画素の写し @test(rows_copy_from_any_pixel) @kani(shifted_bytes_join_their_neighbors)
-/// - 変える: target
 /// - 失敗: 何も変えない @test(short_rows_are_refused)
-///
-/// 篩型で絞らない: 位置はどの値でも (足りなければ拒む)
 #[must_use]
 #[flux_rs::spec(fn(Format, &[u8], Columns, &mut [u8]) -> Option<()>)]
 pub fn copy_row(format: Format, source: &[u8], Columns { x, width }: Columns, target: &mut [u8]) -> Option<()> {
@@ -401,8 +360,6 @@ pub fn copy_row(format: Format, source: &[u8], Columns { x, width }: Columns, ta
 ///
 /// # 契約
 /// - 後: 端数が無ければ 0xff @test(rows_copy_from_any_pixel)
-///
-/// 篩型で絞らない: 幅はどの値でも
 #[must_use]
 pub fn last_mask(format: Format, width: u32) -> u8 {
     // 幅の桁あふれは 8 の倍数だけ動かすので、端数は変わらない。
@@ -415,8 +372,6 @@ pub fn last_mask(format: Format, width: u32) -> u8 {
 /// # 契約
 /// - 前: `shift` は 8 以下
 /// - 後: 上のバイトの残りと下のバイトの頭を継いだ値 @kani(shifted_bytes_join_their_neighbors)
-///
-/// 篩型で絞らない: 16 以上なら 0
 const fn joined(high: u8, low: u8, shift: u32) -> u8 {
     let [out, _] = u16::from_be_bytes([high, low]).unbounded_shl(shift).to_be_bytes();
     out
@@ -427,10 +382,7 @@ const fn joined(high: u8, low: u8, shift: u32) -> u8 {
 /// # 契約
 /// - 拒む: `source` か `target` が足りなければ `None`
 /// - 後: 画素の写し。`target` のほかの画素のビットは変えない @test(rows_paste_at_any_pixel)
-/// - 変える: target
 /// - 失敗: 何も変えない @test(short_rows_are_refused)
-///
-/// 篩型で絞らない: 位置はどの値でも (足りなければ拒む)
 #[must_use]
 #[flux_rs::spec(fn(Format, &[u8], Columns, &mut [u8]) -> Option<()>)]
 pub fn paste_row(format: Format, source: &[u8], Columns { x, width }: Columns, target: &mut [u8]) -> Option<()> {

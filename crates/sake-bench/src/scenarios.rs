@@ -275,8 +275,6 @@ fn put(table: &mut Table, scenario: &str, name: &str, value: u64) {
 /// # 契約
 /// - 拒む: ゲストが終了しなければ、その終わり方
 /// - 後: 終了コード・命令の数・ゲストのメモリの最大・確保・ホストの境界と、翻訳したなら翻訳の内訳・落ちた理由を `scenario` の行として足す @test(the_counts_of_a_scenario_are_the_same_every_time)
-/// - 変える: table
-/// - 失敗: 何も変えない
 pub fn add_plain(table: &mut Table, scenario: &str, plain: &Plain) -> Result<(), String> {
     let End::Exited { code, .. } = plain.outcome.end else {
         return Err(format!("{scenario}: ゲストが終了しなかった ({:?}、{} 命令)", plain.outcome.end, plain.outcome.steps));
@@ -303,7 +301,6 @@ pub fn add_plain(table: &mut Table, scenario: &str, plain: &Plain) -> Result<(),
 ///
 /// # 契約
 /// - 後: 記録の一番内側の枠の名前ごとの入った回数・確保 (API は `[API]` の和、ゲストの標本は数えない) を `scenario` の行として足す @test(the_counts_of_a_scenario_are_the_same_every_time)
-/// - 変える: table
 pub fn add_profile(table: &mut Table, scenario: &str, profile: &Profile) {
     let mut sums: std::collections::BTreeMap<String, (u64, u64, u64)> = std::collections::BTreeMap::new();
     for row in &profile.rows {
@@ -330,7 +327,6 @@ pub fn add_profile(table: &mut Table, scenario: &str, profile: &Profile) {
 ///
 /// # 契約
 /// - 後: 0 でない指標の行を足す @test(the_counts_of_a_scenario_are_the_same_every_time)
-/// - 変える: table
 fn add_experience(table: &mut Table, scenario: &str, experience: &Experience) {
     let mut nonzero = |name: &str, value: u64| {
         if value > 0 {
@@ -357,7 +353,6 @@ fn add_experience(table: &mut Table, scenario: &str, experience: &Experience) {
 /// # 契約
 /// - 拒む: wasmi を作れない、ゲストが終了しなければ、その理由
 /// - 後: add_plain と add_profile の行を足す @test(the_counts_of_a_scenario_are_the_same_every_time)
-/// - 変える: table
 /// - 失敗: 変えうる table — 計測器なしの実行の行を足した後に記録器の実行が失敗すれば、その行が残る
 pub fn measure(table: &mut Table, scenario: Scenario) -> Result<(), String> {
     add_plain(table, scenario.name, &plain_run(scenario)?)?;

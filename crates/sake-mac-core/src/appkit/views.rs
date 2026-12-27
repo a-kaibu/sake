@@ -45,8 +45,6 @@ pub enum Caret {
 
 impl Caret {
     /// 中身が `value` の欄に、アプリが文字を入れたか、入力先が移ったときの所。
-    ///
-    /// 篩型で絞らない: どの中身でも
     #[must_use]
     pub const fn after_setting(value: &[u16]) -> Self {
         if value.is_empty() { Self::End } else { Self::Unknown }
@@ -154,9 +152,6 @@ impl Screen {
     ///
     /// # 契約
     /// - 後: 下の部品の無い部品 @test(sake-mac-core appkit::views::tests::a_view_moves_to_its_new_parent)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの番地でも
     pub fn place(&mut self, at: u64, kind: Kind) {
         let serial = self.number();
         self.views.insert(at, View { serial, kind, subviews: Vec::new(), parent: None });
@@ -172,9 +167,6 @@ impl Screen {
     ///
     /// # 契約
     /// - 後: 題は空で、出ていない @test(sake-mac-core appkit::views::tests::only_the_last_window_closing_counts)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの番地でも
     pub fn open(&mut self, opening: Opening) {
         let Opening { window, content } = opening;
         self.place(content, Kind::View);
@@ -186,9 +178,6 @@ impl Screen {
     ///
     /// # 契約
     /// - 後: 出ていて一番前。欄が一つの窓は、それが入力先 @test(sake-mac-core appkit::views::tests::typing_goes_to_the_only_field)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの番地でも (窓でなければ何もしない)
     pub fn order_front(&mut self, at: u64) {
         let raised = self.number();
         let Some(window) = self.windows.get_mut(&at) else { return };
@@ -215,7 +204,6 @@ impl Screen {
     /// # 契約
     /// - 拒む: 無い番号と、押せる部品でないものは `NotPressable`
     /// - 後: ボタンは送る動作を返し、欄は入力先になる @test(sake-mac-core appkit::views::tests::typing_goes_to_the_only_field)
-    /// - 変える: self
     pub fn press(&mut self, serial: u32) -> Result<Pressed, Refused> {
         let found = self.views.keys().copied().find(|at| self.views.get(at).is_some_and(|view| view.serial == serial));
         let at = found.ok_or(Refused::NotPressable)?;
@@ -237,7 +225,6 @@ impl Screen {
     /// # 契約
     /// - 拒む: 無い番号と、欄でない部品は `NotEditable`
     /// - 後: 中身は `units`。打った文字の入る所は、アプリが文字を入れたときと同じ @test(sake-mac-core appkit::views::tests::setting_replaces_the_value)
-    /// - 変える: self
     pub fn put(&mut self, serial: u32, units: &[u16]) -> Result<(), Refused> {
         let found = self.views.keys().copied().find(|at| self.views.get(at).is_some_and(|view| view.serial == serial));
         let view = found.and_then(|at| self.views.get_mut(&at)).ok_or(Refused::NotEditable)?;
@@ -255,7 +242,6 @@ impl Screen {
     /// # 契約
     /// - 拒む: 入力先が無ければ `NoFocus`、打った文字の入る所が分からなければ `Caret`
     /// - 後: 中身の後ろに足す @test(sake-mac-core appkit::views::tests::typing_goes_to_the_only_field)
-    /// - 変える: self
     pub fn type_text(&mut self, units: &[u16]) -> Result<(), Refused> {
         let view = self.focus.and_then(|at| self.views.get_mut(&at)).ok_or(Refused::NoFocus)?;
         match &mut view.kind {
@@ -286,7 +272,6 @@ impl Screen {
     ///
     /// # 契約
     /// - 後: 前の親からは外れ、新しい親の一番後ろにある @test(sake-mac-core appkit::views::tests::a_view_moves_to_its_new_parent)
-    /// - 変える: self
     pub fn add(&mut self, pair: Child) -> bool {
         let Child { parent, child } = pair;
         if !self.views.contains_key(&parent) || !self.views.contains_key(&child) || self.holds(child, parent) {
@@ -309,9 +294,6 @@ impl Screen {
     ///
     /// # 契約
     /// - 後: 出ていない。出ている窓を閉じて、他に出ている窓が無ければ `true` @test(sake-mac-core appkit::views::tests::only_the_last_window_closing_counts)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの番地でも (窓でなければ false)
     pub fn close(&mut self, at: u64) -> bool {
         let Some(window) = self.windows.get_mut(&at) else { return false };
         let (shown, content) = (window.visible, window.content);

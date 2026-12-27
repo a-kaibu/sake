@@ -218,7 +218,6 @@ fn append_summary(out: &Path, comparison: &Comparison) -> Result<(), String> {
 /// # 契約
 /// - 拒む: valgrind を動かせない、失敗した、数を読めなければ、その理由 (最初に見つかったもの)
 /// - 後: `names` と同じ順の、自分を `--run-one <名前>` で Cachegrind の下で動かした命令の数 (Ir) @test(counts_follow_the_order_of_names)
-/// - 変える: 外のファイル
 /// - 失敗: 変えうる 外のファイル — 一時のディレクトリは消す
 fn instructions(names: &[&str]) -> Result<Vec<u64>, String> {
     instructions_with(names, |me, out, name| {
@@ -237,7 +236,6 @@ fn instructions(names: &[&str]) -> Result<Vec<u64>, String> {
 /// # 契約
 /// - 拒む: `run` の拒む理由、失敗した終了、数を読めなければ、その理由 (最初に見つかったもの)
 /// - 後: `names` と同じ順の、`out` の summary の数 @test(counts_follow_the_order_of_names)
-/// - 変える: 外のファイル
 /// - 失敗: 変えうる 外のファイル — 一時のディレクトリは消す
 fn instructions_with(names: &[&str], run: impl Fn(&Path, &Path, &str) -> Result<std::process::ExitStatus, String> + Sync) -> Result<Vec<u64>, String> {
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -325,7 +323,6 @@ fn scenario_files(dir: &Path) -> Result<Vec<(String, PathBuf)>, String> {
 /// # 契約
 /// - 拒む: 作れない・書けない・消せないファイルは、その理由
 /// - 後: [`read_dir`] で `table` に読み戻るディレクトリ @test(a_table_directory_round_trips)
-/// - 変える: 外のファイル
 /// - 失敗: 変えうる 外のファイル — 書く途中で失敗すれば、一部のシナリオのファイルだけが新しい
 fn write_dir(dir: &Path, table: &Table) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|error| format!("{}: {error}", dir.display()))?;

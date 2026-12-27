@@ -39,8 +39,6 @@ pub enum Math {
 /// # 契約
 /// - 前: |ratio| < 1 @caller
 /// - 後: k = 0 からの項 `first × ratio^k ÷ divisor(k)` の和 (項が十分小さくなるか 200 項で打ち切る) @test(math_matches_the_host_libm_within_an_ulp)
-///
-/// 篩型で絞らない: 級数の和はビットの並びの浮動小数点の算術で、値は篩型に載らない
 fn series<F: Fn(u64) -> u64>(first: Wide, ratio: Wide, divisor: F) -> Wide {
     let (mut sum, mut power) = (Wide::ZERO, first);
     for k in 0..200u64 {
@@ -92,8 +90,6 @@ fn log2(x: F80) -> Wide {
 /// # 契約
 /// - 前: `w` は正の 0 でない値 @caller
 /// - 後: `m × 2^e` が `w` と等しく、m の仮数の上位 64 ビットが √2 × 2^63 の整数部以下なら m は [1, 2)、超えれば [½, 1) @test(split_values_land_between_the_square_roots_of_a_half_and_two)
-///
-/// 篩型で絞らない: 指数は値のビットの並びで、添字・長さには使わない
 fn split_sqrt2(w: Wide) -> (i32, Wide) {
     if w.mantissa >> 64 > u128::from(SQRT2_SIGNIFICAND) {
         (w.exponent.wrapping_add(1), Wide { exponent: -1, ..w })

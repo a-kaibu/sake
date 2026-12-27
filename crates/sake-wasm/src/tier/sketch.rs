@@ -87,8 +87,6 @@ fn fault_uses(block: &Block) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: 実際に使う EFLAGS のビットを含む需要解析 ([`demand_at`]) の見積もり @test(joined_programs_match_the_reference)
-///
-/// 篩型で絞らない: ビットの需要は上からの見積もりで、篩型には書けない
 pub(super) fn entry_need(block: &Block, full: bool) -> u32 {
     let effects = block.effects.iter().flat_map(|effect| effect.operands()).map(|value| (value, ALL));
     let exits = block.steps.windows(2).filter_map(fault_boundary).chain(block.steps.last().copied()).flat_map(|step| state_uses(block, &step).into_iter().flatten());
@@ -120,8 +118,6 @@ impl<'a> Sketch<'a> {
     /// # 契約
     /// - 拒む: 命令が無いか、値の時が決まらなければ `None`
     /// - 後: 周を繰り返さない、`need` と `full` の見通し @test(joined_programs_match_the_reference)
-    ///
-    /// 篩型で絞らない: ビットの集まりはどの値でも
     pub(super) fn within(block: &'a Block, form: x87::Form, need: u32, full: bool, leaves: Option<Value>) -> Option<Sketch<'a>> {
         Sketch::new(block, form, need, full, leaves, false)
     }
@@ -212,9 +208,6 @@ impl Tier<'_> {
     ///
     /// # 契約
     /// - 後: 印と `loaded` のレジスタ・EFLAGS を読む命令と、TF が立っていれば返る命令を足す @test(only_the_registers_a_block_uses_are_read_at_entry) @test(trap_flag_exit_preserves_reused_backing_state)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, [bool; 8]) -> ())]
     pub(super) fn prologue(&mut self, loaded: [bool; 8]) {
         crate::emit::enter(&mut self.code, self.block.start());
@@ -239,9 +232,6 @@ impl Tier<'_> {
     /// # 契約
     /// - 拒む: 作用の番号が表の外なら `None`
     /// - 後: 作用を順に、その前に決まる値の後に書く命令を足す @test(optimized_blocks_run_the_same_as_the_reference)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (並べるだけ)
     #[flux_rs::spec(fn(&mut Self, &[u32]) -> Option<()>)]
     pub(super) fn steps(&mut self, times: &[u32]) -> Option<()> {
         let block = self.block;

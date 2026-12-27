@@ -67,8 +67,6 @@ impl<'a> Path<'a> {
     ///
     /// # 契約
     /// - 後: 今のディレクトリから `name` をたどる @test(every_case_answers_as_macos_did)
-    ///
-    /// 篩型で絞らない: 名前はどの長さでも
     #[must_use]
     pub const fn here(name: &'a [u8]) -> Path<'a> {
         Path { from: From::Current, name }
@@ -114,7 +112,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 無いか、たどれなければ `Failure`
     /// - 後: 種類・権限・リンク数・持ち主・大きさ。`follow` でなければ、最後のシンボリックリンクそのもの @test(every_case_answers_as_macos_did)
-    /// - 変える: self.tree
     /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
     pub fn stat(&mut self, path: Path<'_>, follow: bool) -> Answer<Stat> {
         let id = self.existing(path, follow)?;
@@ -135,10 +132,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 無いか、たどれないか、権限が無ければ `Refusal`
     /// - 後: してよい @test(every_case_answers_as_macos_did)
-    /// - 変える: self.tree
     /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 権限はどの値でも
     #[flux_rs::spec(fn(&mut Self, Path, u16) -> Result<(), Failure>)]
     pub fn may(&mut self, path: Path<'_>, want: u16) -> Answer<()> {
         match self.existing(path, true) {
@@ -168,7 +162,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 無いか、ディレクトリでないか、たどる権限が無ければ `Refusal`
     /// - 後: 今のディレクトリは名前の指すもの @test(every_case_answers_as_macos_did)
-    /// - 変える: self.tree.places, self.store, self.tree
     /// - 失敗: 変えうる self.tree.places, self.store, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
     pub fn enter(&mut self, path: Path<'_>) -> Answer<()> {
         let id = self.existing(path, true)?;
@@ -183,10 +176,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 無いか、持ち主でないか、属さないグループのものに set-group-ID を頼めば (Linux はその印だけを外す) `Refusal`
     /// - 後: 権限は `mode` の下の 12 ビット @test(every_case_answers_as_macos_did)
-    /// - 変える: self.tree
     /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 権限はどの値でも (下の 12 ビットだけを使う)
     #[flux_rs::spec(fn(&mut Self, Path, u16) -> Result<(), Failure>)]
     pub fn set_mode(&mut self, path: Path<'_>, mode: u16) -> Answer<()> {
         let id = self.existing(path, true)?;
@@ -198,10 +188,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていないか、名前のものと同じ理由で変えられなければ `Refusal`、macOS のパイプか外の口なら `Failure::Unmeasured`
     /// - 後: 権限は `mode` の下の 12 ビット @test(files_match_linux)
-    /// - 変える: self.tree, self.table
     /// - 失敗: 何も変えない @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 番号と権限はどの値でも (合わなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32, u16) -> Result<(), Failure>)]
     pub fn set_mode_open(&mut self, fd: i32, mode: u16) -> Answer<()> {
         match self.table.description(fd)?.target {
@@ -252,10 +239,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 在るか、置けなければ `Refusal`、確かめていない使い方なら `Failure::Unmeasured`
     /// - 後: 空のディレクトリ。権限は `mode` から umask を外したもの (Linux は sticky の印も使う) @test(every_case_answers_as_macos_did)
-    /// - 変える: self.tree
     /// - 失敗: 変えうる self.tree — 内部の食い違いのときだけ @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 権限はどの値でも (OS の使うビットだけを使う)
     #[flux_rs::spec(fn(&mut Self, Path, u16) -> Result<(), Failure>)]
     pub fn make_directory(&mut self, path: Path<'_>, mode: u16) -> Answer<()> {
         let found = self.vacant(path)?;
@@ -271,10 +255,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 在るか、置けなければ `Refusal`、装置は置ける所でも `Refusal::NotPermitted` (特権が要る)
     /// - 後: 空のファイルか名前つきパイプかソケットの節。権限は `mode` から umask を外したもの @test(processes_behave_like_linux)
-    /// - 変える: self.store, self.tree
     /// - 失敗: 変えうる self.store, self.tree — 置き場所の失敗のときだけ @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 権限はどの値でも (OS の使うビットだけを使う)
     pub fn make_node(&mut self, path: Path<'_>, special: Special, mode: u16) -> Answer<()> {
         let found = self.vacant_name(path)?;
         let mode = mode & (RIGHTS | SET_USER | SET_GROUP | STICKY) & !self.own.mask;
@@ -300,10 +281,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 在るか、置けなければ `Refusal`、確かめていない使い方なら `Failure::Unmeasured`
     /// - 後: `to` のバイト列をそのまま持つリンク @test(every_case_answers_as_macos_did)
-    /// - 変える: self.tree
     /// - 失敗: 変えうる self.tree — 内部の食い違いのときだけ @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 名前はどの長さでも
     #[flux_rs::spec(fn(&mut Self, &[u8], Path) -> Result<(), Failure>)]
     pub fn make_link(&mut self, to: &[u8], path: Path<'_>) -> Answer<()> {
         let mode = match self.rules.manner {
@@ -322,10 +300,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 無ければ `Refusal::NoEntry`、リンクでなければ `Refusal::Invalid`
     /// - 後: 作ったときのバイト列 @test(every_case_answers_as_macos_did)
-    /// - 変える: self.tree
     /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 名前はどれでも (無ければ断る)
     #[flux_rs::spec(fn(&mut Self, Path) -> Result<Cow<[u8]>, Failure>)]
     pub fn link_target(&mut self, path: Path<'_>) -> Answer<Cow<'_, [u8]>> {
         let id = self.existing(path, false)?;
@@ -344,7 +319,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 元が無いか、ディレクトリか、新しい名前が在るか、置けなければ `Refusal`
     /// - 後: 二つの名前が同じものを指す @test(every_case_answers_as_macos_did)
-    /// - 変える: self.tree
     /// - 失敗: 変えうる self.tree — 内部の食い違いのときだけ @test(a_refused_call_changes_nothing)
     pub fn link(&mut self, from: Path<'_>, follow: bool, to: Path<'_>) -> Answer<()> {
         let id = self.existing(from, follow)?;
@@ -370,7 +344,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 無いか、ディレクトリか、消す権限が無ければ `Refusal`
     /// - 後: 名前は無い。他の名前も使うものも無ければ、内容も消える @test(every_case_answers_as_macos_did)
-    /// - 変える: self.store, self.tree
     /// - 失敗: 変えうる self.store, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
     pub fn unlink(&mut self, path: Path<'_>) -> Answer<()> {
         let (parent, name) = match self.rules.manner {
@@ -395,7 +368,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 無いか、ディレクトリでないか、空でないか、消す権限が無ければ `Refusal`
     /// - 後: 名前は無い。使っているものがあれば、名前の無いまま残る @test(every_case_answers_as_macos_did)
-    /// - 変える: self.store, self.tree
     /// - 失敗: 変えうる self.store, self.tree — 置き場所の失敗か、内部の食い違いのときと、macOS で、空でないと断った時の読んだ印だけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
     pub fn remove_directory(&mut self, path: Path<'_>) -> Answer<()> {
         let (parent, name) = match self.rules.manner {
@@ -428,11 +400,8 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 負の長さなら `Refusal::Invalid`、無いか、ディレクトリか、書く権限が無ければ `Refusal`
     /// - 後: 長さは `size` で、伸びた所は 0 @test(every_case_answers_as_macos_did) @test(resizing_to_the_same_length_matches_linux)
-    /// - 変える: self.store, self.tree
     /// - 失敗: 変えうる self.store, self.tree — 置き場所の失敗のときと、Linux で、たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
     /// - 順序: 負の長さを、名前より先に断る @test(every_case_answers_as_macos_did)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (負なら断る)
     #[flux_rs::spec(fn(&mut Self, Path, i64) -> Result<(), Failure>)]
     pub fn resize(&mut self, path: Path<'_>, size: i64) -> Answer<()> {
         let size = place(size)?;
@@ -452,7 +421,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 元が無いか、種類が合わないか、自分の下へ動かすか、置き換えるディレクトリが空でないか、権限が無ければ `Refusal`
     /// - 後: 元の名前は無く、行き先の名前が同じものを指す。二つが同じものなら何も変えない @test(every_case_answers_as_macos_did)
-    /// - 変える: self.store, self.tree
     /// - 失敗: 変えうる self.store, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
     /// - 順序: 確かめる順は OS の通り @test(every_case_answers_as_macos_did)
     pub fn rename(&mut self, from: Path<'_>, to: Path<'_>, replace: Replace) -> Answer<()> {
@@ -526,8 +494,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 消されたディレクトリなら `Refusal::NoEntry`、名前を元の字のまま覚えていない置き場所なら `Failure::Unmeasured`
     /// - 後: 根からたどると今のディレクトリに着く @test(files_match_linux)
-    ///
-    /// 篩型で絞らない: 数を受け取らない
     pub fn current(&self) -> Answer<Vec<u8>> {
         match self.rules.names {
             Names::Exact => self.tree.path(self.tree.current()?),
@@ -540,10 +506,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていないか、ディレクトリでないか、たどる権限が無ければ `Refusal`
     /// - 後: 今のディレクトリは記述子の指すもの @test(a_directory_is_entered_through_its_descriptor)
-    /// - 変える: self.tree.places, self.store, self.tree
     /// - 失敗: 変えうる self.tree.places, self.store, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<(), Failure>)]
     pub fn enter_open(&mut self, fd: i32) -> Answer<()> {
         self.enter(Path { from: From::Open(fd), name: b"." })

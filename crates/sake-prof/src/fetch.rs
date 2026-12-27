@@ -161,7 +161,6 @@ fn mangled(name: &str) -> bool {
 /// # 契約
 /// - 拒む: 読めないディレクトリ、UTF-8 でも CP932 でもない名前、unzip が `#Uxxxx` に崩した名前、付け替えられない名前があれば理由 @test(names_become_utf8_from_cp932)
 /// - 後: `dir` の下の全ての名前が UTF-8 @test(names_become_utf8_from_cp932)
-/// - 変える: 外のファイル (名前)
 /// - 失敗: 変えうる 外のファイル — 途中までの名前は付け替えたまま
 pub fn utf8_names(dir: &Path) -> Result<(), String> {
     let mut pending = vec![dir.to_path_buf()];

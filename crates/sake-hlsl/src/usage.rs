@@ -112,8 +112,6 @@ impl Word {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 語 `text` の指定 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&[u8]) -> Option<Self>)]
     pub(super) fn of(text: &[u8]) -> Option<Self> {
         WORDS.iter().find(|(name, _)| name.as_bytes() == text).map(|&(_, word)| word)
@@ -123,8 +121,6 @@ impl Word {
     ///
     /// # 契約
     /// - 後: 場所 `spot` に書けるなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self, Spot) -> bool)]
     pub(super) const fn allowed(self, spot: Spot) -> bool {
         match self {
@@ -146,8 +142,6 @@ impl Word {
     ///
     /// # 契約
     /// - 後: 集まりの中の1つ分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self) -> u32)]
     const fn bit(self) -> u32 {
         match self {
@@ -186,8 +180,6 @@ impl Usage {
     ///
     /// # 契約
     /// - 後: `word` があるなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self, Word) -> bool)]
     pub(super) const fn has(self, word: Word) -> bool {
         self.0 & word.bit() == word.bit()
@@ -197,8 +189,6 @@ impl Usage {
     ///
     /// # 契約
     /// - 後: `word` の一部でもあるなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self, Word) -> bool)]
     pub(super) const fn touches(self, word: Word) -> bool {
         self.0 & word.bit() != 0
@@ -208,8 +198,6 @@ impl Usage {
     ///
     /// # 契約
     /// - 後: `word` を足す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self, Word) -> Self)]
     pub(super) const fn with(self, word: Word) -> Self {
         Self(self.0 | word.bit())

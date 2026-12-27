@@ -43,8 +43,6 @@ impl<'a> Body<'a> {
     /// # 契約
     /// - 拒む: 一部でも中身の外なら `None`
     /// - 後: リトルエンディアンの `N` 語 @test(sake::guests d3dreflect::the_default_host_matches_windows) @kani(d3dcompiler_body_words)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (外を拒むのが仕事)
     #[must_use]
     pub fn words<const N: usize>(&self, at: u32) -> Option<[u32; N]> {
         let mut rest = self.bytes.get(usize::try_from(at).ok()?..)?;
@@ -62,8 +60,6 @@ impl<'a> Body<'a> {
     /// # 契約
     /// - 拒む: 一部でも中身の外なら `None`
     /// - 後: リトルエンディアンの 1 語 @test(sake::guests d3dreflect::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (外を拒むのが仕事)
     #[must_use]
     pub fn word(&self, at: u32) -> Option<u32> {
         let [word] = self.words(at)?;
@@ -75,8 +71,6 @@ impl<'a> Body<'a> {
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `None`
     /// - 後: `at + stride * index` @kani(d3dcompiler_body_entries)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (あふれを拒むのが仕事)
     #[must_use]
     pub const fn entry(Table { at, stride }: Table, index: u32) -> Option<u32> {
         match index.checked_mul(stride) {
@@ -90,8 +84,6 @@ impl<'a> Body<'a> {
     /// # 契約
     /// - 拒む: 中身の外なら `None`
     /// - 後: 入れ物の先頭から数えた位置 @test(sake::guests d3dreflect::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (外を拒むのが仕事)
     pub fn place(&self, at: u32) -> Option<Place> {
         self.bytes.get(usize::try_from(at).ok()?)?;
         self.start.checked_add(at).map(Place)
@@ -102,8 +94,6 @@ impl<'a> Body<'a> {
     /// # 契約
     /// - 拒む: 中身の外から始まるか、終わりの 0 が無ければ `None`
     /// - 後: 0 を含まないバイト列 @test(sake::guests d3dreflect::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (外を拒むのが仕事)
     #[must_use]
     pub fn text(&self, at: u32) -> Option<&'a [u8]> {
         let rest = self.bytes.get(usize::try_from(at).ok()?..)?;

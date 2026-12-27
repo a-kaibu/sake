@@ -110,7 +110,6 @@ pub fn leaning(along: Real, down: Real, x: Real, y: Real) -> Matrix {
 /// # 契約
 /// - 拒む: 逆数が有限でなければ (行列式が 0、小さすぎる、NaN) `None`
 /// - 後: 有限の逆数 (行列式が無限大なら 0) @kani(d2d_invertible_diagonals) @test(sake::guests d2dmath::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 fn reciprocal([m11, m12, m21, m22, _, _]: Matrix) -> Option<Real> {
     let scale = Real::ONE / (m11 * m22 - m12 * m21);
     scale.is_finite().then_some(scale)
@@ -130,7 +129,6 @@ pub fn invertible(matrix: Matrix) -> bool {
 /// # 契約
 /// - 拒む: [`invertible`] でなければ `None`
 /// - 後: 余因子に行列式の逆数を掛けた行列 @test(sake::guests d2dmath::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 #[must_use]
 pub fn inverse(matrix: Matrix) -> Option<Matrix> {
     let scale = reciprocal(matrix)?;

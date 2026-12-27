@@ -201,8 +201,6 @@ impl FileCall {
     /// # 契約
     /// - 拒む: ファイルのシステムコールの番号でなければ `None`
     /// - 後: i386 の番号 `number` のシステムコール @test(files_match_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
     pub(super) const fn i386(number: u32) -> Option<FileCall> {
         Some(match number {
             5 => FileCall::Open,
@@ -306,8 +304,6 @@ impl FileCall {
     /// # 契約
     /// - 拒む: ファイルのシステムコールの番号でなければ `None`
     /// - 後: Arm64 の番号 `number` のシステムコール @test(sake-linux::arm64 arm64::programs_end_like_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
     pub(super) const fn arm64(number: u32) -> Option<FileCall> {
         Some(match number {
             17 => FileCall::Current,
@@ -392,8 +388,6 @@ impl FileCall {
 /// # 契約
 /// - 拒む: 実装していない番号なら `None`
 /// - 後: その番号のシステムコール @test(sort_orders_like_linux) @test(sake-linux::arm64 arm64::programs_end_like_linux)
-///
-/// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
 #[must_use]
 pub const fn numbered(abi: Abi, number: u32) -> Option<Call> {
     match abi {
@@ -407,8 +401,6 @@ pub const fn numbered(abi: Abi, number: u32) -> Option<Call> {
 /// # 契約
 /// - 拒む: 実装していない番号なら `None`
 /// - 後: i386 の番号 `number` のシステムコール @test(sort_orders_like_linux)
-///
-/// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
 const fn i386(number: u32) -> Option<Call> {
     Some(match number {
         1 | 252 => Call::Exit,
@@ -505,8 +497,6 @@ const fn i386(number: u32) -> Option<Call> {
 /// # 契約
 /// - 拒む: 実装していない番号なら `None`
 /// - 後: Arm64 の番号 `number` のシステムコール @test(sake-linux::arm64 arm64::programs_end_like_linux)
-///
-/// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
 const fn arm64(number: u32) -> Option<Call> {
     Some(match number {
         29 => Call::Control,

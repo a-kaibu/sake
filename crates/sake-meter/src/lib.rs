@@ -271,8 +271,6 @@ impl Open {
     ///
     /// # 契約
     /// - 後: 開いた後の入れ子の深さが `depth` の札 @test(an_unclosed_frame_is_closed_by_its_parent_and_counted)
-    ///
-    /// 篩型で絞らない: 深さは入れ子に応じた任意の値。札と枠の対応は呼び出しをまたぐ状態の性質で篩型の範囲の外
     pub const fn at(depth: usize) -> Open {
         Open { depth }
     }
@@ -281,8 +279,6 @@ impl Open {
     ///
     /// # 契約
     /// - 後: 開いた後の入れ子の深さ @test(an_unclosed_frame_is_closed_by_its_parent_and_counted)
-    ///
-    /// 篩型で絞らない: 深さは入れ子に応じた任意の値 (作ったときの深さそのまま)
     #[must_use]
     pub const fn depth(&self) -> usize {
         self.depth
@@ -299,23 +295,18 @@ pub trait Meter {
     ///
     /// # 契約
     /// - 後: 今の枠の内側に `frame` を開き、その札を返す @test(nested_frames_add_up_to_their_parent)
-    /// - 変える: self
     fn enter(&mut self, frame: Frame) -> Open;
 
     /// 札 `open` の枠を閉じる。
     ///
     /// # 契約
     /// - 後: `open` の枠と、その内側で閉じていない枠を閉じる。内側に閉じていない枠があったか、既に閉じた札なら閉じ忘れに数える @test(an_unclosed_frame_is_closed_by_its_parent_and_counted)
-    /// - 変える: self
     fn leave(&mut self, open: Open);
 
     /// 今の枠でゲストの命令を `steps` 個実行した。
     ///
     /// # 契約
     /// - 後: 今の枠の命令の数に `steps` を足す @test(steps_land_on_the_innermost_frame)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 命令の数は実行に応じた任意の値 (0 も上限までもありうる)
     #[flux_rs::spec(fn(&mut Self, u64))]
     fn steps(&mut self, steps: u64);
 
@@ -329,9 +320,6 @@ pub trait Meter {
     ///
     /// # 契約
     /// - 後: イメージの範囲と名前を覚える (同じ基底なら置き換える) @test(guest_frames_are_named_by_module_and_symbol)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: イメージの基底と大きさはゲストの配置に応じた任意の値
     #[flux_rs::spec(fn(&mut Self, &str, core::ops::Range<u32>))]
     fn module(&mut self, name: &str, at: core::ops::Range<u32>);
 
@@ -339,9 +327,6 @@ pub trait Meter {
     ///
     /// # 契約
     /// - 後: アドレスの名前を覚える (同じアドレスなら置き換える) @test(guest_frames_are_named_by_module_and_symbol)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: アドレスはゲストの配置に応じた任意の値
     #[flux_rs::spec(fn(&mut Self, u32, &str))]
     fn symbol(&mut self, addr: u32, name: &str);
 
@@ -349,9 +334,6 @@ pub trait Meter {
     ///
     /// # 契約
     /// - 後: 出来事を実時間とともに覚える (上限を超えた分は捨てて数える) @test(events_are_kept_in_order_with_both_clocks)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 時刻は仮想の時計の読みで任意の値 (単調は呼び出しをまたぐ性質で篩型に書けない)
     #[flux_rs::spec(fn(&mut Self, u64, Event))]
     fn event(&mut self, at_ns: u64, event: Event);
 
@@ -359,30 +341,24 @@ pub trait Meter {
     ///
     /// # 契約
     /// - 後: 入口と段ごとに、呼んだ回数・命令の数・返った理由の回数を足す @test(block_runs_are_summed_per_entry_and_tier)
-    /// - 変える: self
     fn block(&mut self, run: BlockRun);
 
     /// API `module!name` の呼び出しの引数と戻り値を記録するか (真を返したら、その呼び出しを一つ数える)。
     ///
     /// # 契約
     /// - 後: 記録する API に当たり、その API の記録した数が上限より少なければ真 (数を一つ増やす) @test(argument_capture_follows_patterns_and_limits)
-    /// - 変える: self
     fn wants_args(&mut self, module: &str, name: &str) -> bool;
 
     /// 実装していない import `module!symbol` がある (`called` なら、呼ばれて実行を止めた)。
     ///
     /// # 契約
     /// - 後: import を覚える (同じものは一つにし、一度でも呼ばれたら呼ばれたとする) @test(missing_imports_are_kept_once)
-    /// - 変える: self
     fn missing(&mut self, module: &str, symbol: &str, called: bool);
 
     /// 実行全体の数 `key` が `value` だった (同じ名前は置き換える)。
     ///
     /// # 契約
     /// - 後: 名前 `key` の数を `value` にする @test(any_profile_is_read_back_as_written)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 実行全体の数は任意の値
     #[flux_rs::spec(fn(&mut Self, &str, u64))]
     fn stat(&mut self, key: &'static str, value: u64);
 }
@@ -398,7 +374,6 @@ impl Meter for Off {
 
     fn leave(&mut self, _open: Open) {}
 
-    /// 篩型で絞らない: 命令の数は実行に応じた任意の値 (何もしない計測器は捨てる)
     #[flux_rs::spec(fn(&mut Self, u64))]
     fn steps(&mut self, _steps: u64) {}
 
@@ -406,15 +381,12 @@ impl Meter for Off {
         None
     }
 
-    /// 篩型で絞らない: 基底と大きさは任意の値 (何もしない計測器は捨てる)
     #[flux_rs::spec(fn(&mut Self, &str, core::ops::Range<u32>))]
     fn module(&mut self, _name: &str, _at: core::ops::Range<u32>) {}
 
-    /// 篩型で絞らない: アドレスは任意の値 (何もしない計測器は捨てる)
     #[flux_rs::spec(fn(&mut Self, u32, &str))]
     fn symbol(&mut self, _addr: u32, _name: &str) {}
 
-    /// 篩型で絞らない: 時刻は任意の値 (何もしない計測器は捨てる)
     #[flux_rs::spec(fn(&mut Self, u64, Event))]
     fn event(&mut self, _at_ns: u64, _event: Event) {}
 
@@ -426,7 +398,6 @@ impl Meter for Off {
 
     fn missing(&mut self, _module: &str, _symbol: &str, _called: bool) {}
 
-    /// 篩型で絞らない: 数は任意の値 (何もしない計測器は捨てる)
     #[flux_rs::spec(fn(&mut Self, &str, u64))]
     fn stat(&mut self, _key: &'static str, _value: u64) {}
 }
@@ -441,7 +412,6 @@ impl<M: Meter + ?Sized> Meter for &mut M {
         (**self).leave(open);
     }
 
-    /// 篩型で絞らない: 命令の数は実行に応じた任意の値 (借りた計測器へそのまま渡す)
     #[flux_rs::spec(fn(&mut Self, u64))]
     fn steps(&mut self, steps: u64) {
         (**self).steps(steps);
@@ -451,19 +421,16 @@ impl<M: Meter + ?Sized> Meter for &mut M {
         (**self).sampling()
     }
 
-    /// 篩型で絞らない: 基底と大きさは任意の値 (借りた計測器へそのまま渡す)
     #[flux_rs::spec(fn(&mut Self, &str, core::ops::Range<u32>))]
     fn module(&mut self, name: &str, at: core::ops::Range<u32>) {
         (**self).module(name, at);
     }
 
-    /// 篩型で絞らない: アドレスは任意の値 (借りた計測器へそのまま渡す)
     #[flux_rs::spec(fn(&mut Self, u32, &str))]
     fn symbol(&mut self, addr: u32, name: &str) {
         (**self).symbol(addr, name);
     }
 
-    /// 篩型で絞らない: 時刻は任意の値 (借りた計測器へそのまま渡す)
     #[flux_rs::spec(fn(&mut Self, u64, Event))]
     fn event(&mut self, at_ns: u64, event: Event) {
         (**self).event(at_ns, event);
@@ -481,7 +448,6 @@ impl<M: Meter + ?Sized> Meter for &mut M {
         (**self).missing(module, symbol, called);
     }
 
-    /// 篩型で絞らない: 数は任意の値 (借りた計測器へそのまま渡す)
     #[flux_rs::spec(fn(&mut Self, &str, u64))]
     fn stat(&mut self, key: &'static str, value: u64) {
         (**self).stat(key, value);

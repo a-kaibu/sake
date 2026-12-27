@@ -12,7 +12,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 無いか、値を頼んで持ち主でないか、今の時刻だけを頼んで持ち主でも書けるものでもなければ `Refusal`。macOS は `Failure::Unmeasured`
     /// - 後: 時刻は `touch` の通りで、状態を変えた時刻は今 @test(touching_matches_linux)
-    /// - 変える: self.tree
     /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ @test(touching_matches_linux)
     pub fn touch(&mut self, path: Path<'_>, follow: bool, touch: Touch) -> Answer<()> {
         let id = self.existing(path, follow)?;
@@ -24,10 +23,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていないか、名前のものと同じ理由で変えられなければ `Refusal`、macOS か外の口なら `Failure::Unmeasured`
     /// - 後: 時刻は `touch` の通りで、状態を変えた時刻は今 @test(touching_matches_linux)
-    /// - 変える: self.tree, self.table
     /// - 失敗: 何も変えない @test(touching_matches_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32, Touch) -> Result<(), Failure>)]
     pub fn touch_open(&mut self, fd: i32, touch: Touch) -> Answer<()> {
         match self.table.description(fd)?.target {

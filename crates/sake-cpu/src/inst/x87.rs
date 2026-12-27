@@ -87,8 +87,6 @@ impl Arith {
     /// # 契約
     /// - 拒む: 番号 `bits & 7` が 2・3 (比べる) なら `None`
     /// - 後: 番号 `bits & 7` の演算 (0 足し算、1 掛け算、4 引き算、5 逆の引き算、6 割り算、7 逆の割り算) @test(sake-cpu::iced any_bytes_agree_with_iced)
-    ///
-    /// 篩型で絞らない: 命令の生の番号なので、どのバイトも受け取って下位 3 ビットを読む
     #[must_use]
     pub const fn from_bits(bits: u8) -> Option<Arith> {
         match bits & 7 {
@@ -306,8 +304,6 @@ pub enum X87 {
 impl Operand {
     /// メモリの相手を番地 `addr` そのもの ([`MemRef::absolute`]) にした相手 (ST(i) はそのまま)。
     ///
-    /// 篩型で絞らない: 番地は 32 ビットの全ての値をとる
-    ///
     /// # 契約
     /// - 後: メモリの相手なら同じ形で番地が `addr` の相手、ST(i) ならそのまま @test(x87_blocks_match_the_reference)
     #[must_use]
@@ -325,8 +321,6 @@ impl Operand {
 impl X87 {
     /// メモリの相手を番地 `addr` そのもの ([`MemRef::absolute`]) にした命令。Guest SSA は番地を値として持ち、ブロックの
     /// 実行 (sake-ssa の eval) はこの命令を参照実行器で行う。
-    ///
-    /// 篩型で絞らない: 番地は 32 ビットの全ての値をとる
     ///
     /// # 契約
     /// - 後: メモリの相手の番地だけを `addr` にした同じ命令 (メモリの相手が無ければそのまま) @test(x87_blocks_match_the_reference)

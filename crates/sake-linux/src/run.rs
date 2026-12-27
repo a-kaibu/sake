@@ -321,7 +321,6 @@ pub struct Processes<M: Machine> {
 ///
 /// # 契約
 /// - 後: 終わるまで実行した結果。同じ実行ファイル・引数・入力なら、出力と終わり方は Linux と同じ @test(sort_orders_like_linux) @test(processes_behave_like_linux) @test(sake-linux::arm64 arm64::programs_end_like_linux)
-/// - 変える: disk, host, input
 pub fn run<H: Clock + Console + Control, I: Input, S: Store, M: Machine>(host: &mut H, input: &mut I, disk: &mut Disk<S>, machine: M, contents: Contents<'_>, options: Options) -> Outcome {
     // (yields が偽なら、待つのは中で済む)
     run_between(host, input, disk, machine, contents, options, |_, _, _, _| Ok(()))
@@ -333,7 +332,6 @@ pub fn run<H: Clock + Console + Control, I: Input, S: Store, M: Machine>(host: &
 /// # 契約
 /// - 拒む: `between` の失敗は、実行を止める終わり方にする
 /// - 後: 終わるまで実行した結果 @test(sake-linux::run a_connection_leaves_the_machine_through_the_caller)
-/// - 変える: disk, host, input
 pub fn run_between<H: Clock + Console + Control, I: Input, S: Store, M: Machine>(host: &mut H, input: &mut I, disk: &mut Disk<S>, mut machine: M, contents: Contents<'_>, options: Options, mut between: impl FnMut(&mut H, &mut I, &mut Disk<S>, &Progress) -> Result<(), sake_files::Failure>) -> Outcome {
     let mut spaces = match spaces(host, machine.begin(), options.limits) {
         Ok(spaces) => spaces,
@@ -363,7 +361,6 @@ pub fn run_between<H: Clock + Console + Control, I: Input, S: Store, M: Machine>
 /// # 契約
 /// - 拒む: kome の失敗と資源の上限なら `End`
 /// - 後: プロセスの無い空間
-/// - 変える: host
 /// - 失敗: 変えうる host — 実行の識別を取った後で止まる
 pub fn spaces<H: Control, R: sake_guestmem::region::Region>(host: &mut H, region: R, limits: Limits) -> Result<Spaces<R>, End> {
     let (kernel, _) = Kernel::new(host.begin(), limits).map_err(Abort::from)?;
@@ -376,7 +373,6 @@ impl<M: Machine> Processes<M> {
         /// # 契約
         /// - 拒む: 扱わない実行ファイル、大きすぎる引数、kome の失敗と資源の上限なら `End`
         /// - 後: 実行待ちのプロセスが一つ
-        /// - 変える: spaces, host, input, disk
         /// - 失敗: 変えうる spaces, host, input, disk — 途中まで置いて止まる
     pub fn load<H: Clock, I: Input, S: Store>(spaces: &mut Spaces<M::Region>, host: &mut H, input: &mut I, disk: &mut Disk<S>, machine: M, contents: Contents<'_>, options: Options) -> Result<Processes<M>, End> {
         let program = disk.files.program().ok_or(state("動かすプログラムが無い"))?;
@@ -430,7 +426,6 @@ const fn outer(first: Identity) -> Member {
 /// - 前: 引数と環境は [`Room`] に収まる @caller
 /// - 拒む: スタックと重なる実行ファイル、乱数を作れないホスト、kome の失敗と資源の上限なら `End`
 /// - 後: 区画と最初のスタックだけがある空間と、そのスレッドと、入口から始まる CPU の状態 @test(running_programs_match_linux)
-/// - 変える: input, memories
 /// - 失敗: 変えうる input, memories — 途中まで置いて止まる
 fn place<I: Input, M: Machine>(memories: &mut Memories<'_, M::Region>, input: &mut I, machine: &M, program: Program, contents: Contents<'_>, (options, serial): (Options, u32)) -> Result<Placed<M::Cpu>, End> {
     let abi: Abi = M::ABI;
@@ -452,7 +447,6 @@ impl<M: Machine> Processes<M> {
     ///
     /// # 契約
     /// - 後: 進めた結果。`Waiting` は [`Options::yields`] のときだけ
-    /// - 変える: self, spaces, host, input, disk
     /// - 失敗: 変えうる self, spaces, host, input, disk — 途中まで処理して止まる
     pub fn advance<H: Clock + Console + Control, I: Input, S: Store>(&mut self, spaces: &mut Spaces<M::Region>, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options) -> Result<Progress, End> {
         let mut layouts = std::mem::take(&mut self.layouts);
@@ -561,7 +555,6 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 拒む: この CPU で移れない関数なら `Unsupported::Handler`
     /// - 後: ゲストの関数が受けるなら、次に実行するのは関数。受けないなら、シグナルでの終わり。枠を置けなければ SIGSEGV を配る @test(handlers_run_like_linux) @test(faults_end_with_the_same_signal_as_linux)
-    /// - 変える: memories, task
     /// - 失敗: 変えうる memories, task — 枠の一部を書いた後で終わる
     fn signalled(memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, mut signal: Signal, mut cause: Option<Cause>) -> Result<Option<End>, End> {
         loop {
@@ -589,7 +582,6 @@ impl<M: Machine> Processes<M> {
     ///
     /// # 契約
     /// - 後: 動作が `SA_RESTART` でやり直せる呼び出しは、戻ったらもう一度行う。他は `otherwise` を答える。どちらも実行待ち @test(handlers_run_like_linux)
-    /// - 変える: self, task
     fn interrupted(memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, restarts: bool, otherwise: Interruption) -> Result<Step, End> {
         match otherwise {
             Interruption::Restartable if restarts => M::restart(&mut task.placed.cpu),
@@ -604,7 +596,6 @@ impl<M: Machine> Processes<M> {
     ///
     /// # 契約
     /// - 後: 枠の状態から続く。戻れなければ SIGSEGV を配る @test(handlers_run_like_linux)
-    /// - 変える: self, task
     fn returns(memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, form: Return) -> Result<Step, End> {
         let mut memory = memories.of(task.placed.process)?;
         M::returned(&mut task.placed.cpu);
@@ -631,7 +622,6 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 拒む: 扱わない使い方、ホストか kome の失敗なら `End`
     /// - 後: 呼び出しの結果に従う、次の一歩 @test(processes_behave_like_linux)
-    /// - 変える: self, task, host, input, disk
     /// - 失敗: 変えうる self, task, host, input, disk — 途中まで処理して止まる (実行は終わる)
     fn call<H: Clock + Console + Control, I: Input, S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, host: &mut H, input: &mut I, disk: &mut Disk<S>, (options, request, resumed): (Options, Request, Option<Waits>)) -> Result<Step, End> {
         if let Some(form) = M::returning(request.number) {
@@ -726,7 +716,6 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 拒む: 実行の外のプロセス (番号 1 と始めの親) を指すものは扱わない使い方
     /// - 後: nice 値は写したプロセスと実行し直したプロセスに引き継ぎ、大きいほど順番が短い @test(processes_behave_like_linux)
-    /// - 変える: self, task
     /// - 失敗: 変えうる self, task — 結果を一部書いた後で断る
     fn scheduler(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, wanted: SchedulerCall) -> Result<Result<u64, Case>, End> {
         let caller = task.own.holder();
@@ -847,7 +836,6 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 拒む: 書けない番地なら EFAULT
     /// - 後: 起動からの時間・負荷・主記憶・プロセスの数 @test(processes_behave_like_linux)
-    /// - 変える: self, task
     /// - 失敗: 変えうる self, task — 前の部分を書いた後で断る
     fn system<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, disk: &mut Disk<S>, uptime: u64, at: u64) -> Result<u64, End> {
         let usage = self.usage(memories, task, disk)?;
@@ -918,7 +906,6 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 拒む: 番号 1 のプロセスを指す呼び出しは扱わない使い方
     /// - 後: [`groups`] の判断の通り @test(groups_behave_like_linux)
-    /// - 変える: self, task
     fn jobs(&mut self, task: &mut Task<M::Cpu>, wanted: JobCall) -> Result<u64, Case> {
         let members = self.members(task);
         let caller = task.own.identity().process;
@@ -966,7 +953,6 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 拒む: 実行の外のプロセス (番号 1 と始めの親) を指すもの、止める既定の動作、子を待って止まっている親を終わらせるシグナルは扱わない使い方
     /// - 後: 相手が居なければ ESRCH、次に知らないシグナルは EINVAL。終わって受け取られていないプロセスへは何もせずに 0。スレッドを指す実時間シグナルが一杯なら EAGAIN。他は相手に残して 0。グループへは中の全員へ (実行の外のプロセスには届かない) @test(signals_are_sent_like_linux) @test(groups_behave_like_linux)
-    /// - 変える: self, task
     fn send(&mut self, task: &mut Task<M::Cpu>, sending: Sending) -> Result<u64, Case> {
         let sender = task.own.identity();
         let Sending { target, group, signal, directed } = sending;
@@ -1022,7 +1008,6 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 拒む: 持ち主がもう居なければ ESRCH、書く先に触れられなければ EFAULT
     /// - 後: 写した長さ。終わって受け取られていないプロセスの引数の並びは 0 @test(processes_behave_like_linux)
-    /// - 変える: self, disk, task
     /// - 失敗: 変えうる self, disk, task — 写した後で止まる
     fn tell<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, disk: &mut Disk<S>, read: ToldRead, clocks: Clocks) -> Result<u64, End> {
         let ToldRead { fd, told, from, at, count } = read;
@@ -1224,7 +1209,6 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 拒む: 資源の上限と kome の失敗なら `End`
     /// - 後: 子は親のメモリ (写すなら、分け合う所の他は写し)・記述子・シグナルの設定で、0 の答えから続ける @test(processes_behave_like_linux)
-    /// - 変える: self, disk, parent
     /// - 失敗: 変えうる self, disk, parent — 途中まで作って止まる (実行は終わる)
     fn spawn<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, parent: &Task<M::Cpu>, disk: &mut Disk<S>, spawn: Spawn, now: u64) -> Result<u32, End> {
         let mut pid = self.next;
@@ -1284,7 +1268,6 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 拒む: kome の失敗か、待っている親が無ければ `End`
     /// - 後: 自分のメモリは無くなる。借りたメモリは、覚えた番地に 0 を書き、区画の変化とともに親へ返る @test(processes_behave_like_linux)
-    /// - 変える: self, task
     /// - 失敗: 変えうる self, task — 途中まで放して止まる (実行は終わる)
     fn release(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>) -> Result<(), End> {
         let resident = memories.spaces.of(task.placed.process).resident()?;
@@ -1336,7 +1319,6 @@ impl<M: Machine> Processes<M> {
     ///
     /// # 契約
     /// - 後: 終わった子があれば、番号の小さい子を除いて終わり方を書き、番号。当たる子が無ければ ECHILD、待たない頼みなら 0 @test(processes_behave_like_linux)
-    /// - 変える: self, disk, task
     /// - 失敗: 変えうる self, disk, task — 子を除いた後で止まる
     fn collect<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, disk: &mut Disk<S>, wanted: Await) -> Result<Option<u64>, End> {
         let Identity { process: pid, process_group: own, .. } = task.own.identity();
@@ -1416,7 +1398,6 @@ impl<M: Machine> Processes<M> {
     ///
     /// # 契約
     /// - 後: 子は番号 1 の子になり、親に SIGCHLD を送る。親が待つなら終わり方が残る @test(processes_behave_like_linux)
-    /// - 変える: self, disk
     /// - 失敗: 変えうる self, disk — 途中まで放して止まる (実行は終わる)
     fn over<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, disk: &mut Disk<S>, pid: u32, mut task: Task<M::Cpu>, end: End) -> Result<(), End> {
         self.release(memories, &mut task)?;
@@ -1617,7 +1598,6 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 拒む: 残ったプロセスのどれも進めなければ、待っている呼び出しの扱わない使い方
     /// - 後: 順番の来たプロセスは実行待ちで、ファイルもそのプロセスのもの。全て終わっていれば始めのプロセスの終わり方 @test(processes_behave_like_linux)
-    /// - 変える: self, host, input, disk
     /// - 失敗: 変えうる self, host, input, disk — 途中まで進めて止まる (実行は終わる)
     fn schedule<H: Clock + Console + Control, I: Input, S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options, after: u32) -> Result<Progress, End> {
         let active = self.active();
@@ -1717,8 +1697,6 @@ impl<M: Machine> Processes<M> {
     ///
     /// # 契約
     /// - 後: 全ての待っている呼び出しから決めた、待つもの @test(processes_behave_like_linux)
-    ///
-    /// 篩型で絞らない: 待つ時刻はどの値でも
     fn awaited(&self) -> Idle<Instant> {
         let calls = self.tasks.values().filter_map(|entry| match entry {
             Entry::Blocked(task, pending) if task.job.halted().is_none() => Some((pending.waits.until, pending.waits.input)),
@@ -1747,8 +1725,6 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 拒む: ホストが読めなければ `End::Host`
     /// - 後: 呼ぶ側が入力を用意するまで進めなければ真
-    /// - 変える: input
-    /// - 失敗: 変えうる input — ホストの読み込みが途中で止まる
     fn starved<I: Input>(&self, input: &mut I) -> Result<bool, End> {
         Ok(match self.awaited() {
             Idle::Input(None) => input.wait(Some(Span::from_nanos(0))).map_err(End::Host)? == crate::input::Arrival::Nothing,
@@ -1761,8 +1737,6 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 拒む: ホストが読めなければ `End::Host`
     /// - 後: 一番早い時刻になったか、入力を待つものがあれば届いた @test(processes_behave_like_linux) @test(polling_waits_for_the_input)
-    /// - 変える: host, input
-    /// - 失敗: 変えうる host, input — ホストの読み込みが途中で止まる
     fn idle<H: Clock, I: Input>(&self, host: &mut H, input: &mut I) -> Result<bool, End> {
         match self.awaited() {
             Idle::Input(until) => {
@@ -1780,7 +1754,6 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 拒む: 新しい空間を作れなければ `End`
     /// - 後: 前の空間は無く、新しい空間のスレッドが入口から始まるのを待っている @test(running_programs_match_linux)
-    /// - 変える: input, self, task
     /// - 失敗: 変えうる input, self, task — 前の空間を放した後で止まる
     /// - 順序: 前の空間を放してから新しい空間を作る (同時に置くバイト数を増やさない)
     fn replace<I: Input>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, input: &mut I, loaded: Loaded, options: Options) -> Result<(), End> {

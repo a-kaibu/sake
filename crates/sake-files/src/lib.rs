@@ -413,7 +413,6 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 後: 次に決めるまで、読み書きと変更は `now` に起きる @test(times_match_linux)
-    /// - 変える: self.tree, self.table
     pub fn set_now(&mut self, now: Time) {
         self.tree.set_now(now);
         // (閉じた接続の残した番地と port は、時刻で消える)
@@ -443,9 +442,6 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 後: 作るものから `mask` の権限を外す。戻り値は前の値 @test(every_case_answers_as_macos_did)
-    /// - 変える: self.own.mask
-    ///
-    /// 篩型で絞らない: 権限はどの値でも (OS の使うビットだけを使う)
     #[flux_rs::spec(fn(&mut Self, u16) -> u16)]
     pub const fn umask(&mut self, mask: u16) -> u16 {
         let kept = match self.rules.manner {
@@ -478,8 +474,6 @@ impl<S: Store> Files<S> {
 ///
 /// # 契約
 /// - 後: `most` を超えない。`usize` に入らない値は `most` より大きい @test(sake_files::tests::capped_lengths)
-///
-/// 篩型で絞らない: どの値でも (小さい方を選ぶだけ)
 #[flux_rs::spec(fn(u64, most: usize) -> usize{n: n <= most})]
 pub(crate) fn at_most(value: u64, most: usize) -> usize {
     match usize::try_from(value) {

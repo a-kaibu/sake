@@ -17,7 +17,6 @@ use super::{DecodeError, Prefixes, Rm, modrm};
 /// - 前: `mmx::touches_mm(prefix, opcode)` @caller
 /// - 拒む: 読めなければ `TooLong` か `Short`、番号の空きとレジスタとメモリの形が合わなければ `Invalid`
 /// - 後: 命令を最後まで読み進め、その作用を返す @test(sake-x64::iced any_bytes_agree_with_iced) @test(random_instructions_match_the_cpu)
-/// - 変える: cur
 /// - 失敗: 変えうる cur — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, prefix: Mandatory, opcode: u8) -> Result<Op, DecodeError> ensures cur: Cursor[len, #out], at <= out)]
 pub(super) fn mmx(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opcode: u8) -> Result<Op, DecodeError> {
@@ -47,8 +46,6 @@ pub(super) fn mmx(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, 
 /// # 契約
 /// - 拒む: MM レジスタとメモリだけに触れる形なら `None`
 /// - 後: 汎用レジスタか XMM に触れる形なら、そのレジスタ @test(random_instructions_match_the_cpu)
-///
-/// 篩型で絞らない: 番号は全ての値を受け付け、レジスタを選ぶ側が剰余で取る
 const fn other(op: Mmx, opcode: u8, reg: u8, rm: u8) -> Option<Other> {
     match op {
         Mmx::MoveToMm { src: Place::Reg(_), .. } | Mmx::InsertWord { src: Place::Reg(_), .. } | Mmx::MoveFromMm { dst: Place::Reg(_), .. } => Some(Other::Gpr(Reg::from_bits(rm))),

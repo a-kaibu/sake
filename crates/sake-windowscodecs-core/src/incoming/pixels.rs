@@ -109,8 +109,6 @@ impl Fetching {
     ///
     /// # 契約
     /// - 後: 最初の呼び出しは塊の位置への移動 @test(sake_windowscodecs_core::incoming::pixels::tests::one_chunk_is_read_in_portions)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[must_use]
     pub const fn new(first: First, size: u64) -> (Self, Ask) {
         let First { at, len } = first;
@@ -121,8 +119,6 @@ impl Fetching {
     ///
     /// # 契約
     /// - 後: 読んだ順の中身 @test(sake_windowscodecs_core::incoming::pixels::tests::one_chunk_is_read_in_portions)
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     #[must_use]
     pub fn pixels(&self) -> &[u8] {
         &self.pixels
@@ -132,8 +128,6 @@ impl Fetching {
     ///
     /// # 契約
     /// - 後: 切れ端ごとに一つ @test(sake_windowscodecs_core::incoming::pixels::tests::one_chunk_is_read_in_portions)
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     #[must_use]
     pub fn seams(&self) -> &[u64] {
         &self.seams
@@ -143,9 +137,6 @@ impl Fetching {
     ///
     /// # 契約
     /// - 後: 同じ塊に残りがあれば移動して読み、無ければ今の塊の見出しを読み直してから次の塊へ @test(sake_windowscodecs_core::incoming::pixels::tests::later_chunks_reread_the_previous_header)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     pub fn more(&mut self) -> Ask {
         if self.done < self.len.saturating_add(8) {
             self.stage = Stage::AtPiece;
@@ -164,9 +155,6 @@ impl Fetching {
     /// # 契約
     /// - 拒む: 頼んだより短い読みは `Unmeasured` @test(sake_windowscodecs_core::incoming::pixels::tests::failures_tell_whether_pixels_came)
     /// - 後: 次の呼び出し、読み足し、終わり、失敗のどれか @test(sake_windowscodecs_core::incoming::pixels::tests::failures_tell_whether_pixels_came)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
     pub fn step(&mut self, answer: &Answer) -> Fetched {
         if answer.result & 0x8000_0000 != 0 {
             return Fetched::Failed { result: answer.result, first: self.seams.is_empty() };
@@ -190,9 +178,6 @@ impl Fetching {
     ///
     /// # 契約
     /// - 後: 呼び出し @test(sake_windowscodecs_core::incoming::pixels::tests::one_chunk_is_read_in_portions)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの呼び出しでも
     const fn ask(&mut self, stage: Stage, ask: Ask) -> Fetched {
         self.stage = stage;
         Fetched::Ask(ask)
@@ -204,9 +189,6 @@ impl Fetching {
     /// - 拒む: 見出しの短い読みは `Unmeasured` @test(sake_windowscodecs_core::incoming::pixels::tests::failures_tell_whether_pixels_came)
     /// - 後: 中身の長さは流れの大きさに入る分まで @test(sake_windowscodecs_core::incoming::pixels::tests::a_cut_chunk_is_clamped_to_the_stream)
     /// - 後: 画素の塊なら最初の切れ端へ移り、ほかの塊なら終わり @test(sake_windowscodecs_core::incoming::pixels::tests::later_chunks_reread_the_previous_header)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: バイト列はどれでも (拒む)
     fn headed(&mut self, bytes: &[u8]) -> Fetched {
         let Some(&[a, b, c, d, e, f, g, h]) = bytes.first_chunk::<8>() else { return Fetched::Unmeasured };
         if [e, f, g, h] != *b"IDAT" {
@@ -226,8 +208,6 @@ impl Fetching {
     ///
     /// # 契約
     /// - 後: [`PORTION`] 以下 @test(sake_windowscodecs_core::incoming::pixels::tests::one_chunk_is_read_in_portions)
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     fn piece(&self) -> u32 {
         let extra = if self.index == 0 { 20 } else { 12 };
         let left = if self.done == 0 { self.len.saturating_add(extra) } else { self.len.saturating_add(8).saturating_sub(self.done) };
@@ -239,9 +219,6 @@ impl Fetching {
     /// # 契約
     /// - 後: 中身のバイトだけを画素の流れに足し、短ければ `Cut` @test(sake_windowscodecs_core::incoming::pixels::tests::failures_tell_whether_pixels_came)
     /// - 後: 中身のバイトだけを画素の流れに足す @test(sake_windowscodecs_core::incoming::pixels::tests::one_chunk_is_read_in_portions)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: バイト列はどれでも (拒む)
     fn grown(&mut self, len: u32, bytes: &[u8]) -> Fetched {
         let Ok(read) = u32::try_from(bytes.len()) else { return Fetched::Unmeasured };
         // 塊の見出しの 8 バイトの後から、中身の終わりまで。

@@ -77,8 +77,6 @@ const COMPONENTS: [&str; 4] = ["x", "y", "z", "w"];
 ///
 /// # 契約
 /// - 後: `x`・`y`・`z`・`w` のどれか @test(sake::guests d3dasm::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (下の 2 ビットだけを見る)
 const fn component(number: u32) -> &'static str {
     let [x, y, z, w] = COMPONENTS;
     match number & 3 {
@@ -94,8 +92,6 @@ const fn component(number: u32) -> &'static str {
 /// # 契約
 /// - 拒む: 無い選び方なら [`Stop::Strange`] (Windows は落ちる)
 /// - 後: 要素が 0 個か 1 個なら空。4 個なら `.` と、書く要素・並べ替え・一つの要素。他は `.` だけ @test(sake::guests d3dasm::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも
 fn components(token: u32) -> Result<String, Stop> {
     let mut out = String::from(".");
     match (token & 3, token >> 2 & 3) {
@@ -124,10 +120,7 @@ fn components(token: u32) -> Result<String, Stop> {
 /// # 契約
 /// - 拒む: 語が足りなければ [`Stop::Strange`]
 /// - 後: 後ろに語が無いか、修飾の語でなければ 0。二つ目からは修飾として読まない @test(sake::guests d3dasm::the_default_host_matches_windows)
-/// - 変える: words
 /// - 失敗: 変えうる words — 途中まで読む
-///
-/// 篩型で絞らない: 語はどの値でも
 #[flux_rs::spec(fn(u32, &mut Code) -> Result<u32, Stop>)]
 fn modifier(token: u32, words: &mut Code<'_>) -> Result<u32, Stop> {
     if token >> 31 == 0 {
@@ -142,10 +135,7 @@ fn modifier(token: u32, words: &mut Code<'_>) -> Result<u32, Stop> {
 /// # 契約
 /// - 拒む: 語が足りないか、名前の無い種類なら [`Stop::Strange`]
 /// - 後: 種類・番号・要素 (一つを選ぶ形でなければ `x`)・精度 @test(sake::guests d3dasm::the_default_host_matches_windows)
-/// - 変える: words
 /// - 失敗: 変えうる words — 途中まで読む
-///
-/// 篩型で絞らない: 語はどの値でも
 #[flux_rs::spec(fn(&mut Code) -> Result<Mover, Stop>)]
 fn mover(words: &mut Code<'_>) -> Result<Mover, Stop> {
     let token = words.next()?;
@@ -163,10 +153,7 @@ fn mover(words: &mut Code<'_>) -> Result<Mover, Stop> {
 /// # 契約
 /// - 拒む: 語が足りないか、無い表し方なら [`Stop::Strange`]
 /// - 後: 番号 @test(sake::guests d3dasm::the_default_host_matches_windows)
-/// - 変える: words
 /// - 失敗: 変えうる words — 途中まで読む
-///
-/// 篩型で絞らない: 表し方はどの値でも (無い表し方は拒む)
 #[flux_rs::spec(fn(u32, &mut Code) -> Result<Index, Stop>)]
 fn index(form: u32, words: &mut Code<'_>) -> Result<Index, Stop> {
     match form {
@@ -191,10 +178,7 @@ impl Operand {
     /// # 契約
     /// - 拒む: 名前の無い種類なら [`Stop::Fail`]、語が足りないか、Windows が落ちる形なら [`Stop::Strange`]
     /// - 後: 引数。要素の数が 1 でも 4 でもない即値は 4 つの 0 で、語を読まない。倍精度の即値は、要素が 1 個なら 1 語だけ @test(sake::guests d3dasm::the_default_host_matches_windows)
-    /// - 変える: words
     /// - 失敗: 変えうる words — 途中まで読む
-    ///
-    /// 篩型で絞らない: 語はどの値でも
     #[flux_rs::spec(fn(&mut Code) -> Result<Self, Stop>)]
     pub fn read(words: &mut Code<'_>) -> Result<Self, Stop> {
         let token = words.next()?;
@@ -226,8 +210,6 @@ impl Operand {
     /// # 契約
     /// - 拒む: 即値か、レジスタの値を足す番号か、64 ビットの番号があれば `None`
     /// - 後: 番号の並び @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     pub(super) fn fixed(&self) -> Option<Vec<u32>> {
         let Value::Register { indexes, .. } = &self.value else { return None };
         indexes.iter().map(|index| if let Index::Fixed(number) = index { Some(*number) } else { None }).collect()
@@ -237,11 +219,8 @@ impl Operand {
     ///
     /// # 契約
     /// - 拒む: 倍精度の即値の字が長すぎれば [`Stop::Strange`]
-    /// - 変える: text
     /// - 失敗: 変えうる text — 途中まで書く
     /// - 後: 符号・絶対値・値・精度・揃わない印の順。精度は、直して読むなら元と先の違うときだけ両方、他は 0 でなければ自分のもの @test(sake::guests d3dasm::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     #[flux_rs::spec(fn(&Self, &mut Text, Look, Numbers, Option<u32>) -> Result<(), Stop>)]
     pub fn write(&self, text: &mut Text, look: Look, numbers: Numbers, target: Option<u32>) -> Result<(), Stop> {
         if self.negative {
@@ -276,10 +255,7 @@ impl Operand {
 /// 32 ビットの即値を文にする。
 ///
 /// # 契約
-/// - 変える: text
 /// - 後: `l(` と `)` の間に、小数か整数なら `, `、形から選ぶなら `,` で区切った値 @test(sake::guests d3dasm::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどれでも
 #[flux_rs::spec(fn(&mut Text, Look, Numbers, &[u32]))]
 fn write_literal(text: &mut Text, look: Look, numbers: Numbers, values: &[u32]) {
     let shown: Vec<String> = values.iter().map(|&value| number(numbers, look.has(Style::Hex), value)).collect();
@@ -292,11 +268,8 @@ fn write_literal(text: &mut Text, look: Look, numbers: Numbers, values: &[u32]) 
 ///
 /// # 契約
 /// - 拒む: 字が [`WIDE`] を越えれば [`Stop::Strange`] (Windows は後ろの引数の番号も失う)
-/// - 変える: text
 /// - 後: `d(` と `)` の間に、4 語なら `l` の付いた 2 つの倍精度、1 語なら単精度として読んだ値。16 進なら語のまま @test(sake::guests d3dasm::the_default_host_matches_windows)
 /// - 失敗: 変えうる text — 途中まで書く
-///
-/// 篩型で絞らない: 値はどれでも
 #[flux_rs::spec(fn(&mut Text, Look, &[u32]) -> Result<(), Stop>)]
 fn write_wide(text: &mut Text, look: Look, values: &[u32]) -> Result<(), Stop> {
     let shown = match values {
@@ -318,10 +291,7 @@ fn write_wide(text: &mut Text, look: Look, values: &[u32]) -> Result<(), Stop> {
 /// レジスタの名前と番号を文にする。
 ///
 /// # 契約
-/// - 変える: text
 /// - 後: 名前と、並べ方のとおりの番号。5.1 の版の資源は大文字 @test(sake::guests d3dasm::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも
 #[flux_rs::spec(fn(&mut Text, Look, &str, Order, &[Index]))]
 fn write_register(text: &mut Text, look: Look, name: &str, order: Order, indexes: &[Index]) {
     if look.ranged && matches!(name, "t" | "s" | "u" | "cb") { text.push(&name.to_ascii_uppercase()) } else { text.push(name) }
@@ -348,10 +318,7 @@ fn write_register(text: &mut Text, look: Look, name: &str, order: Order, indexes
 /// 番号に足すレジスタを文にする。
 ///
 /// # 契約
-/// - 変える: text
 /// - 後: 名前・番号・要素・精度。二つ目の番号は `x` なら `[]` の中 @test(sake::guests d3dasm::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: レジスタはどの値でも
 #[flux_rs::spec(fn(&mut Text, Mover))]
 fn write_mover(text: &mut Text, mover: Mover) {
     let Mover { name, register, second, component, precision } = mover;

@@ -91,8 +91,6 @@ impl Extent {
     ///
     /// # 契約
     /// - 後: 三つの数の積。2^28 を超えれば `None` @test(huge_images_are_refused)
-    ///
-    /// 篩型で絞らない: どの大きさでも
     #[must_use]
     pub fn values(self, parts: usize) -> Option<usize> {
         let Ok(parts) = u64::try_from(parts) else { return None };
@@ -104,8 +102,6 @@ impl Extent {
     ///
     /// # 契約
     /// - 後: 幅と高さは `largest` 以下の 2 のべき乗 @test(sizes_round_to_the_nearest_power)
-    ///
-    /// 篩型で絞らない: どの大きさでも
     #[must_use]
     pub fn rounded(self, largest: u32) -> Extent {
         let nearest = |side: u32| {
@@ -120,8 +116,6 @@ impl Extent {
     ///
     /// # 契約
     /// - 後: 幅と高さは半分 (1 より小さくしない)。どちらも 1 なら `None` @test(levels_halve_down_to_one)
-    ///
-    /// 篩型で絞らない: どの大きさでも
     #[must_use]
     pub(crate) fn smaller(self) -> Option<Extent> {
         (self.width > 1 || self.height > 1).then(|| Extent { width: (self.width / 2).max(1), height: (self.height / 2).max(1) })
@@ -141,8 +135,6 @@ pub const fn indexed(format: PixelFormat) -> bool {
 ///
 /// # 契約
 /// - 後: 0 の方へ切り捨てた整数の下の 16 ビット。NaN と 64 ビットを超える値は 0 @test(elements_become_sixteen_bits)
-///
-/// 篩型で絞らない: どの値でも
 fn low(value: f64) -> u16 {
     // 範囲の外は、x87 の整数への変換の「不定」の値 (0x8000000000000000) の下の 16 ビット。
     if value.abs() >= 9_223_372_036_854_775_808.0 {
@@ -156,8 +148,6 @@ fn low(value: f64) -> u16 {
 ///
 /// # 契約
 /// - 後: 色は型の最も大きい値がほぼ 65535 になる倍率 (符号の付いた型は負の数が回り込む)。`indexed` はそのまま @test(elements_become_sixteen_bits)
-///
-/// 篩型で絞らない: どの値でも
 #[must_use]
 pub fn widen(element: Element, number: f64, indexed: bool) -> u16 {
     if indexed {
@@ -216,8 +206,6 @@ impl Sheet {
     ///
     /// # 契約
     /// - 後: 幅と成分の数の積 @test(levels_halve_down_to_one)
-    ///
-    /// 篩型で絞らない: どの大きさでも
     const fn row(&self) -> usize {
         index(self.size.width).saturating_mul(self.parts)
     }
@@ -394,8 +382,6 @@ impl Sheet {
 ///
 /// # 契約
 /// - 後: 入力の辺を出力の辺で割った単精度の値 @test(halving_rounds_and_boxes_truncate)
-///
-/// 篩型で絞らない: どの辺でも (出力の辺が 0 なら使わない)
 fn ratio(from: u32, to: u32) -> f32 {
     narrow(f64::from(from) / f64::from(to))
 }
@@ -427,8 +413,6 @@ impl Span {
 ///
 /// # 契約
 /// - 後: 画素の中心を合わせた、幅が `step` の区間。広げる軸 (`step` が 1 未満) は幅 1 @test(enlarging_wraps_around_the_edges)
-///
-/// 篩型で絞らない: どの画素でも
 fn covered(step: f32, at: u32) -> Span {
     let middle = step * narrow(f64::from(at) + 0.5);
     let half = step.max(1.0) / 2.0;

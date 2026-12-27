@@ -89,8 +89,6 @@ impl Reach {
     ///
     /// # 契約
     /// - 後: 先頭から読む範囲 @test(sake::guests d3d8vsdraw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どの値でも (覚えるだけ)
     #[must_use]
     pub const fn packed(stride: u32, len: u32, order: Vec<usize>) -> Self {
         Reach { skip: 0, len, stride, order }
@@ -101,8 +99,6 @@ impl Reach {
 ///
 /// # 契約
 /// - 後: D3DRS_SOFTWAREVERTEXPROCESSING が立ち、数が 0 なら真 @test(sake::guests d3d8draw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (0 と比べるだけ)
 #[must_use]
 pub fn is_skipped(state: &State, used: u32) -> bool {
     used == 0 && state.word(Key::Render(SOFTWARE_VERTICES), 0) != 0
@@ -113,8 +109,6 @@ pub fn is_skipped(state: &State, used: u32) -> bool {
 /// # 契約
 /// - 拒む: バッファの外へ出れば [`Refusal::Vertex`]
 /// - 後: 番号の全ての範囲 @test(sake::guests d3d8draw::the_default_host_matches_windows) @test(tests::index_ranges_stay_inside_the_buffer)
-///
-/// 篩型で絞らない: 引数はどの値でも (外なら拒む)
 ///
 /// # Errors
 /// 上の拒む場合。
@@ -132,8 +126,6 @@ impl Plan {
     /// # 契約
     /// - 拒む: D3DPRIMITIVETYPE の外の種類か、測っていない頂点の形なら、その訳
     /// - 後: 描き方。種類が 0 か数が 0 なら、描くものは無い @test(sake::guests d3d8draw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
     ///
     /// # Errors
     /// 上の拒む場合。
@@ -156,8 +148,6 @@ impl Plan {
     /// - 拒む: 数が 32 ビットに収まらなければ [`Refusal::Vertex`]
     /// - 後: 番号の頂点を全て含む範囲。番号が無ければ `None` @test(tests::the_span_holds_every_indexed_vertex)
     ///
-    /// 篩型で絞らない: 番号はどの値でも
-    ///
     /// # Errors
     /// 上の拒む場合。
     pub fn span(order: &[u32]) -> Result<Option<Span>, Refusal> {
@@ -171,8 +161,6 @@ impl Plan {
     ///
     /// # 契約
     /// - 後: 形の数の決める頂点の数 @test(sake::guests d3d8draw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない (覚えた数を返すだけ)
     #[must_use]
     pub const fn vertices(self) -> u32 {
         self.vertices
@@ -183,8 +171,6 @@ impl Plan {
     /// # 契約
     /// - 拒む: 番号が 32 ビットに収まらなければ [`Refusal::Vertex`]
     /// - 後: 使う数だけの続く番号 @test(sake::guests d3d8draw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (収まらなければ拒む)
     ///
     /// # Errors
     /// 上の拒む場合。
@@ -198,8 +184,6 @@ impl Plan {
     /// # 契約
     /// - 拒む: 頂点が並びの外か、32 ビットに収まらなければ [`Refusal::Vertex`]
     /// - 後: 番号の頂点を全て含む範囲と、その中の番号。番号が無ければ `None`。間が 0 なら、どの番号も初めの頂点 @test(sake::guests d3d8draw::the_default_host_matches_windows) @test(tests::the_reach_holds_every_indexed_vertex)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (外なら拒む)
     ///
     /// # Errors
     /// 上の拒む場合。
@@ -220,10 +204,6 @@ impl Plan {
     /// # 契約
     /// - 拒む: 画素を測っていない状態・頂点・テクスチャなら、その訳
     /// - 後: 覆った画素だけ変わって真。据えていないパレットのテクスチャか、混ぜる重みの足りない頂点なら何も描かず偽 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    /// - 変える: target
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: バイトはどの値でも (足りなければ拒む)
     ///
     /// # Errors
     /// 上の拒む場合。
@@ -245,10 +225,6 @@ impl Plan {
     /// # 契約
     /// - 拒む: 画素を測っていない状態かテクスチャ、無い番号の頂点なら、その訳
     /// - 後: 覆った画素だけ変わって真。据えていないパレットのテクスチャなら何も描かず偽 @test(sake::guests d3d8vsdraw::the_default_host_matches_windows)
-    /// - 変える: target
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: どの値でも
     ///
     /// # Errors
     /// 上の拒む場合。

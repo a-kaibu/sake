@@ -133,9 +133,6 @@ impl Lifter {
     /// # 契約
     /// - 拒む: 持ち上げない命令か、番号が 32 ビットに収まらなくなれば偽 (何も足さない)
     /// - 後: 命令の作用と、命令の後の statepoint を足す @test(arm64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn(&mut Self, Inst, u64) -> bool)]
     fn instruction(&mut self, inst: Inst, pc: u64) -> bool {
         let mark = self.b.mark();
@@ -155,9 +152,6 @@ impl Lifter {
 ///
 /// # 契約
 /// - 後: `start` からの命令の列を参照実行器と同じ意味のブロックにしたもの。分岐の後か、持ち上げない命令・解読できない命令・`gate` の入口・`limit` の命令の数の手前で終わる @test(arm64_blocks_and_their_rewrites_match_the_reference)
-/// - 変える: bus
-///
-/// 篩型で絞らない: 番地はどの値でも (読めなければ空のブロック)
 #[flux_rs::spec(fn<B>(&mut B, u64, Option<Gate<Addr64>>, BlockLimit, Rounding) -> Block)]
 pub fn lift<B: Bus<Addr64>>(bus: &mut B, start: u64, gate: Option<Gate<Addr64>>, limit: BlockLimit, rounding: Rounding) -> Block {
     let mut b = Builder::<Arm64>::default();
@@ -199,7 +193,6 @@ pub fn lift<B: Bus<Addr64>>(bus: &mut B, start: u64, gate: Option<Gate<Addr64>>,
 ///
 /// # 契約
 /// - 後: 同じ引数の lift のブロックと、先頭・終わり・命令の数が等しく、targets はその最後の番地の取りうる番地を全て含む (レジスタへの分岐なら空) @test(an_arm64_outline_agrees_with_the_lifted_block)
-/// - 変える: bus
 pub fn outline<B: Bus<Addr64>>(bus: &mut B, start: Addr64, gate: Option<Gate<Addr64>>, limit: BlockLimit) -> Outline<Addr64> {
     outlined(start, gate, limit, |pc| {
         let inst = fetch_decode(bus, pc.get()).map_err(|_| Stop::Undecodable)?;

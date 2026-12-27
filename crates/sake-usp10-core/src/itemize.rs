@@ -50,8 +50,6 @@ pub enum Mode {
 ///
 /// # 契約
 /// - 後: 空白と、空白か U+3000 か一つだけの U+00A0 の直後の U+3000 と、空白か U+3000 の直後の一つだけの U+00A0 は真 @test(spaces_join_the_part_before_them) @test(sake::guests uspitem::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号と文字はどの値でも (並びの外は無い文字)
 #[flux_rs::spec(fn(&[u16], &[Kind], usize) -> bool)]
 fn is_trailing(units: &[u16], kinds: &[Kind], at: usize) -> bool {
     let is = |place: Option<usize>, unit: u16| place.and_then(|place| units.get(place)) == Some(&unit);
@@ -68,9 +66,6 @@ fn is_trailing(units: &[u16], kinds: &[Kind], at: usize) -> bool {
 ///
 /// # 契約
 /// - 後: 同じ種類の文字の続く部分ごとに、`start` から数えた番号の一つ。先頭の空白は `leading` か、`None` なら次の文字の部分に入り、文字が無ければ自分の種類 @test(spaces_join_the_part_before_them) @test(sake::guests uspitem::the_default_host_matches_windows)
-/// - 変える: items
-///
-/// 篩型で絞らない: 文字はどの値でも (並びを見るだけ)
 #[flux_rs::spec(fn(&mut Vec<Item>, usize, &[u16], &[Kind], Option<u8>))]
 fn divide_plain(items: &mut Vec<Item>, start: usize, units: &[u16], kinds: &[Kind], leading: Option<u8>) {
     let mut own: Vec<Option<u8>> = Vec::with_capacity(units.len());
@@ -91,9 +86,6 @@ fn divide_plain(items: &mut Vec<Item>, start: usize, units: &[u16], kinds: &[Kin
 ///
 /// # 契約
 /// - 後: 同じ種類の数字の続く部分ごとに一つ。数字の間の記号は前の数字の部分に入り、数字の前の記号は欧文の数字の種類。`local` の文字の欧文の数字は、前の文字の書き方に従う数字の種類になる @test(digits_make_their_own_parts) @test(sake::guests uspitem::the_default_host_matches_windows)
-/// - 変える: items
-///
-/// 篩型で絞らない: 文字はどの値でも (並びを見るだけ)
 #[flux_rs::spec(fn(&mut Vec<Item>, usize, &[Kind], &[bool]))]
 fn divide_digits(items: &mut Vec<Item>, start: usize, kinds: &[Kind], local: &[bool]) {
     let mut last: Option<u8> = None;
@@ -129,8 +121,6 @@ enum Stretch {
 /// # 契約
 /// - 拒む: 測っていない文字を含めば `None`
 /// - 後: 制御文字は一文字ずつ分けるが、見えない制御文字の並びは一つにする。[`Mode::Directed`] なら数字の並びを [`divide_digits`] で、残りを [`divide_plain`] で区切る。制御文字の直後の空白は、[`Mode::Plain`] なら空白だけの部分になる @test(spaces_join_the_part_before_them) @test(digits_make_their_own_parts) @test(sake::guests uspitem::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 #[must_use]
 #[flux_rs::spec(fn(&[u16], Mode) -> Option<Vec<Item>>)]
 pub fn divided(units: &[u16], mode: Mode) -> Option<Vec<Item>> {
@@ -172,8 +162,6 @@ pub fn divided(units: &[u16], mode: Mode) -> Option<Vec<Item>> {
 /// # 契約
 /// - 拒む: 測っていない文字を含めば `None`
 /// - 後: 文字の順の種類 @test(spaces_join_the_part_before_them)
-///
-/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&[u16]) -> Option<Vec<Kind>>)]
 fn kinds_of(units: &[u16]) -> Option<Vec<Kind>> {
     let mut kinds = Vec::with_capacity(units.len());
@@ -187,8 +175,6 @@ fn kinds_of(units: &[u16]) -> Option<Vec<Kind>> {
 ///
 /// # 契約
 /// - 後: 数字の扱いを決めた印があるか、制御文字があれば [`Mode::Directed`]、他は [`Mode::Plain`] @test(sake::guests uspitem::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字と語はどの値でも (ビットを見るだけ)
 #[must_use]
 #[flux_rs::spec(fn(&[u16], u32, u16) -> Mode)]
 pub fn mode_of(units: &[u16], control: u32, state: u16) -> Mode {
@@ -211,8 +197,6 @@ pub enum Room {
 ///
 /// # 契約
 /// - 後: 区切りの数までは足りず、文字の数までは決められず、文字の数より多ければ足りる @kani(usp10_item_room) @test(sake::guests uspitem::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u32, u32, u32) -> Room)]
 pub const fn room_for(items: u32, chars: u32, room: u32) -> Room {

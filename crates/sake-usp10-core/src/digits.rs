@@ -23,8 +23,6 @@ impl Substitution {
     /// # 契約
     /// - 拒む: 3 より大きい値は `None`
     /// - 後: 値の順の置き換え方 @kani(usp10_applied_digits)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (外なら断る)
     #[flux_rs::spec(fn(u32) -> Option<Substitution>)]
     const fn of(code: u32) -> Option<Substitution> {
         match code & 0xFF {
@@ -42,8 +40,6 @@ impl Substitution {
 /// # 契約
 /// - 拒む: 知らない置き換え方なら `None`
 /// - 後: SCRIPT_CONTROL の下の 16 ビットは数字の言語 (前の文字に従うか伝統の数字なら伝統の数字の言語、他は国の数字の言語)、fContextDigits は前の文字に従うときだけ立つ。SCRIPT_STATE の fDigitSubstitute は置き換えるときだけ立つ。他のビットは変えない @kani(usp10_applied_digits) @test(sake::guests uspitem::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (ビットを移すだけ)
 #[must_use]
 #[flux_rs::spec(fn(u32, u32, u32, u16) -> Option<(u32, u16)>)]
 pub const fn applied(languages: u32, code: u32, control: u32, state: u16) -> Option<(u32, u16)> {
