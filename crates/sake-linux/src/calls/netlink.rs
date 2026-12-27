@@ -49,7 +49,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         match command {
             Command::Internet(_) | Command::SetInternet if !internet => return Err(Errno::NotTerminal.into()),
             Command::SetDevice | Command::SetInternet => {
-                return Err(if self.thread.identity().user == 0 { Failure::Unsupported(Case::Administration) } else { Errno::NotPermitted.into() });
+                return Err(if self.identity().user == 0 { Failure::Unsupported(Case::Administration) } else { Errno::NotPermitted.into() });
             }
             Command::List => {
                 let mut asked = vec![0; layout.list_length()];
@@ -122,7 +122,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         done(self.disk.files.route_bind(fd, 0, process))?;
         let port = self.disk.files.route_name(fd).map_err(failure)?;
         let interfaces = netlink::interfaces(self.disk.files.network_source());
-        let privileged = self.thread.identity().user == 0;
+        let privileged = self.identity().user == 0;
         for request in netlink::requests(&gathered.data) {
             let answers = match netlink::reply(&request, &interfaces, port, privileged) {
                 netlink::Reply::Told(answers) => answers,
