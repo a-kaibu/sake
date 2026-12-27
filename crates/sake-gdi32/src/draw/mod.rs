@@ -661,8 +661,11 @@ fn selected_brush(ctx: &Ctx<'_, '_, Gdi>, dc: &DcState) -> Result<Brush, End> {
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32) -> Result<[i32; 4], End>)]
 fn read_rect(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rect: u32) -> Result<[i32; 4], End> {
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(rect), 16).or_unsupported(api, Gdi32Case::UnreadableRect)?;
-    let &[left, top, right, bottom] = bytes.as_chunks::<4>().0 else { return Err(state("RECT の長さ")) };
-    Ok([left, top, right, bottom].map(i32::from_le_bytes))
+    let mut words = [0; 4];
+    for (slot, part) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
+        *slot = i32::from_le_bytes(*part);
+    }
+    Ok(words)
 }
 
 /// RECT を 4 語目 (+0xc) から読む。FrameRect・InvertRect・CreateRectRgnIndirect はこの順で読むので、読めない RECT は
