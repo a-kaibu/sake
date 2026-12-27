@@ -1,9 +1,9 @@
 //! 見出しと節の表の読み方と、番地 (RVA) からファイルの位置への対応。
 
-use sake_num::{Absent, OrAbsent as _};
+use sake_num::{Absent, OrAbsent as _, host_len, len64};
 use sake_pe::u32_at;
 
-use crate::checksum::NEW_HEADER;
+use crate::header::{Accepted, accepted};
 
 /// 資源のディレクトリの番号。
 pub(super) const RESOURCE: u32 = 2;
@@ -30,7 +30,8 @@ fn half(file: &[u8], from: usize) -> Option<u16> {
 
 /// ファイル `file` の位置 `place` のバイト。ファイルの外は 0。
 pub(super) fn at(file: &[u8], place: u64) -> u8 {
-    usize::try_from(place).ok().and_then(|place| file.get(place).copied()).absent(Absent::PastEnd, 0)
+    let Ok(place) = usize::try_from(place) else { return 0 };
+    file.get(place).copied().absent(Absent::PastEnd, 0)
 }
 
 /// データディレクトリの項目。
@@ -86,25 +87,8 @@ pub(super) const OPTIONAL: usize = 24;
 impl<'a> Headers<'a> {
     /// ファイル `file` の像。imagehlp が受けなければ `None`。
     pub(super) fn open(file: &'a [u8]) -> Option<Self> {
-        if !file.starts_with(b"MZ") {
-            return None;
-        }
-        let lfanew = u32_at(file, NEW_HEADER)?;
-        let header = usize::try_from(lfanew).ok()?;
-        if u32_at(file, header)? != 0x4550 {
-            return None;
-        }
-        let optional = header.checked_add(OPTIONAL)?;
-        let (wide, nt_length) = match half(file, optional)? {
-            0x10B => (false, 248),
-            0x20B => (true, 264),
-            _ => return None,
-        };
-        let major = *file.get(optional.checked_add(2)?)?;
-        let minor = *file.get(optional.checked_add(3)?)?;
-        if major < 3 && minor < 5 {
-            return None;
-        }
+        let Accepted { lfanew, header, optional, wide } = accepted(file)?;
+        let nt_length: usize = if wide { 264 } else { 248 };
         let count = usize::from(half(file, header.checked_add(6)?)?);
         if count == 0 || header.checked_add(nt_length)? > file.len() {
             return None;
@@ -128,12 +112,12 @@ impl<'a> Headers<'a> {
 
     /// ファイルの位置 `place` の 32 ビットの値 (頁の残りは 0)。
     pub(super) fn word(&self, place: u64) -> u32 {
-        u32::from_le_bytes(core::array::from_fn(|i| at(self.file, place.saturating_add(u64::try_from(i).ok().absent(Absent::OutOfRange, 0)))))
+        u32::from_le_bytes(core::array::from_fn(|i| at(self.file, place.saturating_add(len64(i)))))
     }
 
     /// オプションの見出しの位置 `field` の 32 ビットの値。
     fn optional(&self, field: usize) -> u32 {
-        let place = u64::from(self.lfanew).saturating_add(u64::try_from(OPTIONAL.saturating_add(field)).ok().absent(Absent::OutOfRange, 0));
+        let place = u64::from(self.lfanew).saturating_add(len64(OPTIONAL.saturating_add(field)));
         self.word(place)
     }
 
@@ -144,7 +128,7 @@ impl<'a> Headers<'a> {
 
     /// 番号 `index` のディレクトリ。NumberOfRvaAndSizes は見ない。
     pub(super) fn directory(&self, index: u32) -> Directory {
-        let field = usize::try_from(index).ok().absent(Absent::OutOfRange, 0).saturating_mul(8).saturating_add(self.directories());
+        let field = host_len(index).saturating_mul(8).saturating_add(self.directories());
         Directory { rva: self.optional(field), size: self.optional(field.saturating_add(4)) }
     }
 
@@ -155,7 +139,7 @@ impl<'a> Headers<'a> {
 
     /// 写像して読める終わり (ファイルの長さを頁に上げた値)。
     pub(super) fn bound(&self) -> u64 {
-        u64::try_from(self.file.len()).ok().absent(Absent::OutOfRange, u64::MAX).div_ceil(PAGE).saturating_mul(PAGE)
+        len64(self.file.len()).div_ceil(PAGE).saturating_mul(PAGE)
     }
 
     /// 番地 `rva` を中身に持つ初めの節。

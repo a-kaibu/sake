@@ -2,7 +2,7 @@
 //!
 //! 資源の表を全て持つ節と `.debug` の節は位置と大きさを 0 にする。その後ろへ置かれる再配置の節は番地と位置を 0 にする。
 
-use sake_num::{Absent, OrAbsent as _};
+use sake_num::{Absent, OrAbsent as _, host_len};
 
 use super::Level;
 use super::headers::{Directory, Headers, OPTIONAL, RELOCATION, RESOURCE, SECTION, SECURITY, Section};
@@ -47,9 +47,9 @@ impl Strip {
 
     /// `PE` の見出しの写し。
     pub(super) fn nt(&self, image: &Headers<'_>) -> Vec<u8> {
-        let start = usize::try_from(image.lfanew).ok();
-        let mut out = start.and_then(|start| image.file.get(start..start.saturating_add(image.nt_length))).absent(Absent::PastEnd, &[]).to_vec();
-        let directory = |index: u32| OPTIONAL.saturating_add(image.directories()).saturating_add(usize::try_from(index).ok().absent(Absent::OutOfRange, 0).saturating_mul(8));
+        let start = host_len(image.lfanew);
+        let mut out = image.file.get(start..start.saturating_add(image.nt_length)).absent(Absent::PastEnd, &[]).to_vec();
+        let directory = |index: u32| OPTIONAL.saturating_add(image.directories()).saturating_add(host_len(index).saturating_mul(8));
         clear(&mut out, OPTIONAL.saturating_add(64), 4);
         clear(&mut out, directory(SECURITY), 8);
         if !self.level.resources() {
