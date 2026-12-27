@@ -33,19 +33,35 @@ fn uniforms_attributes_and_varyings_cross_the_stages() {
 
 #[test]
 fn what_is_outside_the_reader_is_refused() {
-    let fragment = |text: &str| read(Stage::Fragment, text.as_bytes()).err();
-    assert_eq!(fragment("#define A 1\nvoid main() {}"), Some(Refused::Directive));
-    assert_eq!(fragment("#version 130\nvoid main() {}"), Some(Refused::Version));
-    assert_eq!(fragment("void main( {}"), Some(Refused::Syntax));
-    assert_eq!(fragment("void main() {} junk"), Some(Refused::Syntax));
-    assert_eq!(fragment("void main() { gl_FragColor = vec4(1.0) }"), Some(Refused::Syntax));
-    assert_eq!(fragment("void main() { missing = 1.0; }"), Some(Refused::Name));
-    assert_eq!(fragment("void main() { float class = 1.0; }"), Some(Refused::Name));
-    assert_eq!(fragment("void main() { float a = 1; }"), Some(Refused::Type));
-    assert_eq!(fragment("varying float v; void main() { v = 1.0; }"), Some(Refused::Type));
-    assert_eq!(fragment("void main() { vec2 a = vec4(1.0).xg; }"), Some(Refused::Type));
-    assert_eq!(fragment("void main() { vec3 a = vec4(1.0) + vec3(1.0); }"), Some(Refused::Type));
+    for (text, refused) in [
+        ("#define A 1\nvoid main() {}", Refused::Directive),
+        ("#version 130\nvoid main() {}", Refused::Version),
+        ("void main( {}", Refused::Syntax),
+        ("void main() {} junk", Refused::Syntax),
+        ("void main() { gl_FragColor = vec4(1.0) }", Refused::Syntax),
+        ("void main() { missing = 1.0; }", Refused::Name),
+        ("void main() { float class = 1.0; }", Refused::Invalid),
+        ("void main() { float a = 1; }", Refused::Invalid),
+        ("varying float v; void main() { v = 1.0; }", Refused::Invalid),
+        ("void main() { vec2 a = vec4(1.0).xg; }", Refused::Invalid),
+        ("void main() { vec3 a = vec4(1.0) + vec3(1.0); }", Refused::Invalid),
+    ] {
+        assert_eq!(read(Stage::Fragment, text.as_bytes()).err(), Some(refused), "{text}");
+    }
     assert_eq!(pair("void main() {}", "varying float v; void main() {}").err(), Some(Refused::Mismatch));
+}
+
+#[test]
+fn integers_become_floats_from_version_120() {
+    let fragment = |version: &str, text: &str| read(Stage::Fragment, format!("{version}void main() {{ {text} }}").as_bytes()).err();
+    for text in ["float a = 1;", "float a = 2.0 * 1;", "gl_FragColor = vec4(1.0) * -1;", "float a = 1.0; a = 1 + 2;"] {
+        assert_eq!(fragment("", text), Some(Refused::Invalid), "{text}");
+        assert_eq!(fragment("#version 110\n", text), Some(Refused::Invalid), "{text}");
+        assert_eq!(fragment("#version 120\n", text), None, "{text}");
+    }
+    // 整数のベクトルへの変換は、どの版でも無い。
+    assert_eq!(fragment("#version 120\n", "vec4 a = 1;"), Some(Refused::Invalid));
+    builds(&pair("#version 120\nvoid main() { gl_Position = gl_ModelViewProjectionMatrix * gl_Vertex * 2; }", "#version 120\nvoid main() { float a = 1 + 2; gl_FragColor = vec4(a) / 4; }").unwrap());
 }
 
 /// `vec4` になる式。

@@ -10,6 +10,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use super::*;
+use crate::common::table::Object;
 use crate::common::{DEFAULT_LIGHT, LIGHT, LIGHT_ON};
 
 /// 装置の番地。
@@ -22,49 +23,43 @@ const LENGTH: usize = 0x800;
 /// 描く先の大きさ。
 const EXTENT: Extent = Extent { width: 32, height: 24 };
 
-/// 装置 1 つ。
-#[derive(Default)]
-struct One {
-    state: State,
-    clip: [u32; 2],
-    palettes: BTreeMap<u32, Vec<u32>>,
+/// 装置 1 つか、装置でないもの。
+enum Thing {
+    Device { state: State, clip: [u32; 2], palettes: BTreeMap<u32, Vec<u32>> },
+    Other,
 }
 
-impl Devices for One {
-    fn state(&self, at: u32) -> Option<&State> {
-        (at == DEVICE.0).then_some(&self.state)
+impl Deviced for Thing {
+    fn device(&mut self) -> Option<Parts<'_>> {
+        match self {
+            Thing::Device { state, clip, palettes } => Some(Parts { state, clip_status: clip, palettes, target: TARGET }),
+            Thing::Other => None,
+        }
     }
 
-    fn state_mut(&mut self, at: u32) -> Option<&mut State> {
-        (at == DEVICE.0).then_some(&mut self.state)
-    }
-
-    fn clip_status(&mut self, at: u32) -> Option<&mut [u32; 2]> {
-        (at == DEVICE.0).then_some(&mut self.clip)
-    }
-
-    fn palettes(&mut self, at: u32) -> Option<&mut BTreeMap<u32, Vec<u32>>> {
-        (at == DEVICE.0).then_some(&mut self.palettes)
-    }
-
-    fn target_extent(&self, at: u32) -> Option<Extent> {
-        (at == DEVICE.0).then_some(EXTENT)
+    fn extent(_: &Table<Self>, at: u32) -> Option<Extent> {
+        (at == TARGET).then_some(EXTENT)
     }
 }
 
-/// 装置と、ゲストのメモリ。
+/// 描く先の番地。
+const TARGET: u32 = 9;
+
+/// 表と、ゲストのメモリ。
 struct World {
-    devices: One,
+    objects: Table<Thing>,
     env: BTreeMap<u32, u8>,
 }
 
 impl World {
     fn new() -> World {
-        World { devices: One::default(), env: (AT..).take(LENGTH).map(|at| (at, 0)).collect() }
+        let device = Thing::Device { state: State::default(), clip: [0; 2], palettes: BTreeMap::new() };
+        let objects = [(DEVICE.0, Object::new(1, None, device)), (TARGET, Object::new(1, None, Thing::Other))].into_iter().collect();
+        World { objects, env: (AT..).take(LENGTH).map(|at| (at, 0)).collect() }
     }
 
-    fn lent(&mut self) -> Fixing<'_> {
-        Fixing { devices: &mut self.devices, guest: Guest::new(&mut self.env, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
+    fn lent(&mut self) -> Fixing<'_, Thing> {
+        Fixing { objects: &mut self.objects, guest: Guest::new(&mut self.env, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
     }
 
     fn put(&mut self, at: u32, words: &[u32]) {

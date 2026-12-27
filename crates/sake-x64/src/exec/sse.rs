@@ -114,6 +114,10 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
                 let b = self.xmm(src, op.bytes(), op.bytes() == 16)?;
                 self.binary(op, dst, b)
             }
+            Sse::Extended { op, dst, src } => {
+                let second = self.xmm(src, op.bytes(), op.bytes() == 16)?;
+                Ok(self.set_xmm(dst, op.apply(Operands { a: self.old.xmm(dst), b: second })))
+            }
             Sse::Shift { op, lane, dst, count } => self.binary(Binary::Shift(op, lane), dst, u128::from(count)),
             Sse::ShiftBytes { left, dst, count } => Ok(self.set_xmm(dst, shift_bytes(left, self.old.xmm(dst), count))),
             Sse::CompareFlags { size, signaling, a, b } => self.compare_flags(size, signaling, a, b),

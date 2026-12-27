@@ -74,6 +74,8 @@ pub(super) const BRUSH: u128 = first(0x2CD9_06A8);
 pub(super) const SOLID: u128 = first(0x2CD9_06A9);
 /// IID_ID2D1BitmapBrush。
 pub(super) const BITMAP_BRUSH: u128 = first(0x2CD9_06AA);
+/// IID_ID2D1BitmapBrush1。
+pub(super) const BITMAP_BRUSH1: u128 = known(0x4134_3A53, 0xE41A, 0x49A2, [0x91, 0xCD, 0x21, 0x79, 0x3B, 0xBB, 0x62, 0xE5]);
 /// IID_ID2D1LinearGradientBrush。
 pub(super) const LINEAR: u128 = first(0x2CD9_06AB);
 /// IID_ID2D1RadialGradientBrush。
