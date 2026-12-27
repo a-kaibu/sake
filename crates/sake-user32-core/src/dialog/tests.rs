@@ -50,3 +50,16 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    #[test]
+    fn the_default_id_is_tagged(id in proptest::option::of(proptest::prelude::any::<u32>())) {
+        let answer = super::default_id_answer(id);
+        let expected = match id {
+            Some(0) => (0, 0),
+            Some(id) => (0x534B, id & 0xFFFF),
+            None => (0x534B, 1),
+        };
+        prop_assert_eq!((answer >> 16, answer & 0xFFFF), expected);
+    }
+}

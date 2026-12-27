@@ -36,7 +36,7 @@ use sake::run::Screen;
 
 /// 画面と同じ形式の関数。
 pub static APIS: [Api; 6] = [
-    api!(Gdi32, "GetDIBits", get_di_bits),
+    api!(Gdi32, "GetDIBits", portable get_di_bits),
     api!(Gdi32, "SetDIBits", set_di_bits),
     api!(Gdi32, "GetBitmapBits", get_bitmap_bits),
     api!(Gdi32, "SetBitmapBits", set_bitmap_bits),

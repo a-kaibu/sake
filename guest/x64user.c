@@ -131,6 +131,9 @@ IMPORT UINT WINAPI GetMenuDefaultItem(HMENU menu, UINT by_position, UINT flags);
 IMPORT LONG WINAPI GetMenuCheckMarkDimensions(void);
 IMPORT HACCEL WINAPI CreateAcceleratorTableW(ACCEL *entries, int count);
 IMPORT BOOL WINAPI DestroyAcceleratorTable(HACCEL table);
+IMPORT HACCEL WINAPI CreateAcceleratorTableA(ACCEL *entries, int count);
+IMPORT int WINAPI CopyAcceleratorTableA(HACCEL table, ACCEL *entries, int count);
+IMPORT int WINAPI CopyAcceleratorTableW(HACCEL table, ACCEL *entries, int count);
 IMPORT int WINAPI TranslateAcceleratorW(HWND h, HACCEL table, MSG *m);
 IMPORT int WINAPI TranslateAcceleratorA(HWND h, HACCEL table, MSG *m);
 IMPORT BOOL WINAPI OpenClipboard(HWND owner);
@@ -349,6 +352,14 @@ static void messages(void) {
     line("translated", (DWORD)TranslateAcceleratorW(window, table, &message));
     line("translated_a", (DWORD)TranslateAcceleratorA(window, table, &message));
     line("accel_gone", DestroyAcceleratorTable(table));
+    table = CreateAcceleratorTableA(&accel, 1);
+    ACCEL copied = {0, 0, 0};
+    line("accel_copied_a", (DWORD)CopyAcceleratorTableA(table, &copied, 1));
+    line("accel_key_a", copied.key);
+    copied.command = 0;
+    line("accel_copied_w", (DWORD)CopyAcceleratorTableW(table, &copied, 1));
+    line("accel_cmd_w", copied.command);
+    DestroyAcceleratorTable(table);
     /* 32 ビットに収まらない wParam と負の lParam は、投函して取り出すと全部の幅で戻る。 */
     PostMessageW(window, 0x401, (WPARAM)0x100000002ull, (LPARAM)-3);
     line("wide_got", GetMessageW(&message, window, 0x401, 0x401));

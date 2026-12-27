@@ -29,11 +29,13 @@ const TBSTYLE_TRANSPARENT: u32 = 0x8000;
 /// CCS_TOP。
 const CCS_TOP: u32 = 0x0001;
 /// CCS_NORESIZE。
+/// CCS_BOTTOM (CCS_TOP を含む)。
+const CCS_BOTTOM: u32 = 3;
 const CCS_NORESIZE: u32 = 0x0004;
 /// CCS_NODIVIDER。
 const CCS_NODIVIDER: u32 = 0x0040;
 /// 記録した作成の様式 (7-Zip File Manager の帯、rebar の子の帯、様式の無い帯)。
-const MEASURED: [u32; 3] = [0x5000_0B00, 0x5000_0944, 0x5000_0000];
+const MEASURED: [u32; 5] = [0x5000_0B00, 0x5000_0944, 0x5000_0000, 0x5000_0B40, 0x5000_0B03];
 
 /// 作成の様式 `style` の帯が持つ様式。
 ///
@@ -169,6 +171,24 @@ impl Toolbar {
     }
 }
 
+/// 自分で置くときの高さ `tall` の帯の、親のクライアントの中の上の端。
+///
+/// # 契約
+/// - 後: CCS_BOTTOM は親の下の端、他は 0 @test(a_bottom_bar_ends_at_the_parent)
+#[must_use]
+pub const fn top(style: u32, rows: Rows) -> i32 {
+    if style & CCS_BOTTOM == CCS_BOTTOM { rows.parent.saturating_sub(rows.tall) } else { 0 }
+}
+
+/// 親のクライアントの高さと帯の高さ。
+#[derive(Clone, Copy, Debug)]
+pub struct Rows {
+    /// 親のクライアントの高さ。
+    pub parent: i32,
+    /// 帯の高さ。
+    pub tall: i32,
+}
+
 /// 帯の様式 `style` の帯が上に仕切り線を持つか。
 ///
 /// # 契約
@@ -199,8 +219,9 @@ pub const fn packed(size: Size<i32>) -> u32 {
 }
 
 mod words;
+pub mod notify;
 pub mod paint;
-pub use words::{Read, Request, Slot, Styles, added, button_at, framed, read, system_images, words};
+pub use words::{Read, Request, Slot, Styles, added, told, button_at, framed, read, system_images, words};
 
 #[cfg(test)]
 mod tests;

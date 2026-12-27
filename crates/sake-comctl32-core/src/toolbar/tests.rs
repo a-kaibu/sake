@@ -1,7 +1,8 @@
 //! 帯の並びと大きさの性質。
 
-use super::{Button, Counted, Label, Toolbar, Request, Slot, Styles, added, button_at, divided, flat, framed, packed, read, style, system_images, words};
+use super::{Rows, top, told, Button, Counted, Label, Toolbar, Request, Slot, Styles, added, button_at, divided, flat, framed, packed, read, style, system_images, words};
 use proptest::prelude::{ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, proptest};
+use super::notify::{Notice, custom_draw, divider, reversed, shift, slot};
 use sake_geom::{Rect, Size};
 
 /// 区切りか、文字の有り無しのボタン。
@@ -85,5 +86,68 @@ proptest! {
         let taken = style(bits);
         prop_assert_eq!(taken.is_some(), recorded);
         prop_assert!(taken.is_none_or(|own| own & bits == bits && own & 1 == 1));
+    }
+}
+
+proptest! {
+    /// 通知は元の値を順に持ち、項目の欄から後は 0。
+    #[test]
+    fn the_notice_holds_its_source(from in any::<u32>(), id in any::<u32>(), dc in any::<u32>(), width in 0i32..900, height in 0i32..900) {
+        let bytes = custom_draw(Notice { from, id, dc, client: Size { width, height } });
+        prop_assert_eq!(bytes.get(..4), Some(&from.to_le_bytes()[..]));
+        prop_assert_eq!(bytes.get(16..20), Some(&dc.to_le_bytes()[..]));
+        prop_assert!(bytes.iter().skip(36).all(|byte| *byte == 0));
+    }
+
+    /// ずれは下の語が横、上の語が縦。
+    #[test]
+    fn the_shift_reads_both_words(x in any::<i16>(), y in any::<i16>()) {
+        let [a, b] = x.to_le_bytes();
+        let [c, d] = y.to_le_bytes();
+        prop_assert_eq!(shift(u32::from_le_bytes([a, b, c, d])), sake_geom::Point { x: i32::from(x), y: i32::from(y) });
+    }
+}
+
+proptest! {
+    /// 仕切り線は上から隣り合う二行。
+    #[test]
+    fn the_divider_is_two_rows(width in 0i32..900) {
+        let [upper, lower] = divider(width);
+        prop_assert_eq!(upper.bottom, lower.top);
+        prop_assert_eq!((upper.right, lower.bottom), (width, 2));
+    }
+}
+
+proptest! {
+    /// CCS_BOTTOM の帯は親の下の端で終わり、他の帯は上の端から始まる。
+    #[test]
+    fn a_bottom_bar_ends_at_the_parent(parent in 0i32..900, tall in 0i32..100) {
+        prop_assert_eq!(top(0x5000_0B03, Rows { parent, tall }).saturating_add(tall), parent);
+        prop_assert_eq!(top(0x5000_0B00, Rows { parent, tall }), 0);
+    }
+}
+
+proptest! {
+    /// ずれて戻ると元の点。
+    #[test]
+    fn going_back_undoes_the_shift(x in any::<i32>(), y in any::<i32>()) {
+        let back = reversed(sake_geom::Point { x, y });
+        prop_assert_eq!((x.wrapping_add(back.x), y.wrapping_add(back.y)), (0, 0));
+    }
+
+    /// DC のハンドルの番地は四角の後。
+    #[test]
+    fn the_slot_follows_the_rectangle(block in 0u32..0x7FFF_0000) {
+        prop_assert_eq!(slot(block), block.checked_add(16));
+    }
+}
+
+proptest! {
+    /// 覚える様式は、足した様式に作成の WS_VISIBLE を加えたもの。
+    #[test]
+    fn the_told_style_keeps_the_created_visibility(window in any::<u32>(), own in any::<u32>(), created in any::<u32>()) {
+        let styles = Styles { window, own, created };
+        prop_assert_eq!(told(styles) & 0x1000_0000, (window | created) & 0x1000_0000);
+        prop_assert_eq!(told(styles) | 0x1000_0000, added(styles) | 0x1000_0000);
     }
 }

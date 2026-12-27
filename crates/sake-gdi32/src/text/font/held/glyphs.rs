@@ -12,7 +12,7 @@ use sake_geom::{Point, Rect, Size};
 
 use super::HeldFont;
 use crate::Gdi;
-use crate::text::glyphform::{self, Form, Shade};
+use crate::text::glyphform::{self, Form, LineBox, Shade};
 use crate::text::shaping::machine_kerns;
 use crate::text::{TextDc, system, sysfont_of};
 
@@ -20,8 +20,8 @@ use crate::text::{TextDc, system, sysfont_of};
 mod tests;
 
 /// 行の箱の下端と上端 (基線が原点、上が正)。
-fn lines_of(ascent: i32, descent: i32) -> Option<(i64, i64)> {
-    Some((i64::from(descent).checked_neg()?, i64::from(ascent)))
+fn lines_of(ascent: i32, descent: i32) -> Option<LineBox> {
+    Some(LineBox { bottom: i64::from(descent).checked_neg()?, top: i64::from(ascent) })
 }
 
 /// 字の形の箱と、濃さ `level` で直した画素。

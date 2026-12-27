@@ -106,7 +106,7 @@ impl Sized<'_> {
             let place = |units: i16| cleartype::nearest(letters::scaled(units, size), sake_font::cleartype::Over(i64::from(self.face.upm)));
             contours.push(contour.iter().map(|point| leaned(self.slanted, Point { x: place(point.x), y: place(point.y), on: point.on })).collect());
         }
-        if contours.is_empty() { Some(Vec::new()) } else { raster(&contours, (1, 1), Dropout::Off)?.emboldened(self.bold).whole_rows() }
+        if contours.is_empty() { Some(Vec::new()) } else { raster(&contours, sake_geom::Size { width: 1, height: 1 }, Dropout::Off)?.emboldened(self.bold).whole_rows() }
     }
 
     /// グリフ `glyph` の、命令を実行して、斜体なら傾けた輪郭。
@@ -179,7 +179,7 @@ impl Sized<'_> {
             return self.mounted(glyph, &dots);
         }
         let hinted = self.outline(glyph)?;
-        let rows = match drawn(&hinted, (1, 1)).ok()? {
+        let rows = match drawn(&hinted, sake_geom::Size { width: 1, height: 1 }).ok()? {
             Some(raster) => raster.emboldened(self.bold).whole_rows()?,
             None => Vec::new(),
         };
@@ -230,13 +230,13 @@ impl Sized<'_> {
         let hinted = self.outline(glyph)?;
         let plain = self.advance(glyph)?.colored();
         let step = self.step(glyph, (Some(&hinted), plain))?;
-        let Some(raster) = drawn(&hinted, (ACROSS, 1)).ok()? else { return Some(Stamp { step, edge: 0, near: 0, rows: Vec::new() }) };
+        let Some(raster) = drawn(&hinted, sake_geom::Size { width: ACROSS, height: 1 }).ok()? else { return Some(Stamp { step, edge: 0, near: 0, rows: Vec::new() }) };
         Some(Stamp { step, edge: edge(&hinted), near: near(&hinted), rows: raster.colored_rows(right)? })
     }
 }
 
 /// 命令を実行した輪郭 `hinted` の、一画素に (横, 縦) `samples` の標本。
-fn drawn(hinted: &Hinted, samples: (i64, i64)) -> Result<Option<Raster>, Unreadable> {
+fn drawn(hinted: &Hinted, samples: sake_geom::Size<i64>) -> Result<Option<Raster>, Unreadable> {
     if hinted.contours.is_empty() { Ok(None) } else { raster(&hinted.contours, samples, hinted.dropout).map(Some).ok_or(Unreadable) }
 }
 
@@ -247,7 +247,7 @@ fn drawn(hinted: &Hinted, samples: (i64, i64)) -> Result<Option<Raster>, Unreada
 /// - 後: 画素ごとの、塗る標本の数 @test(sake::guests gdipstr::the_default_host_matches_windows)
 fn sixteenths(hinted: &Hinted, (right, down): (i64, i64)) -> Option<Vec<Row>> {
     let side = i64::from(FINE);
-    let Some(raster) = drawn(hinted, (side, side)).ok()? else { return Some(Vec::new()) };
+    let Some(raster) = drawn(hinted, sake_geom::Size { width: side, height: side }).ok()? else { return Some(Vec::new()) };
     raster.sixteenths(Spot { x: right, y: down })
 }
 

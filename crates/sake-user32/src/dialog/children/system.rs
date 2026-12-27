@@ -65,7 +65,8 @@ pub(super) fn child(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: &Item<'_>, te
     let window = placed(corner, size);
     let client = inset(window, child_edge(plan.style, ex_style));
     if matches!(kind, Kind::PushButton { default: true, .. }) {
-        modal_mut(ctx.dll_mut(), hwnd)?.def_id = item.id;
+        let modal = modal_mut(ctx.dll_mut(), hwnd)?;
+        (modal.def_id, modal.def_chosen) = (item.id, true);
     }
     let created_error = kind.created_error();
     let prepares = kind.prepares(item.style);

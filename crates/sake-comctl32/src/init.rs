@@ -21,7 +21,7 @@ use sake::win::dllversion::{self, DllVersion};
 /// コモンコントロールの初期化の関数。
 pub static APIS: [Api; 3] = [
     api!(Comctl32, "DllGetVersion", dll_get_version),
-    api!(Comctl32, "InitCommonControls", init_common_controls),
+    api!(Comctl32, "InitCommonControls", portable init_common_controls),
     api!(Comctl32, "InitCommonControlsEx", portable init_common_controls_ex, loads Unmeasured),
 ];
 

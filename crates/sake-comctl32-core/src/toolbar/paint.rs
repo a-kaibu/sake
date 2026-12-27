@@ -43,6 +43,15 @@ pub enum Shade {
     GrooveLight,
 }
 
+/// 版 6 の平らな帯の地を誰が塗ったか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
+pub enum Ground {
+    /// 親が WM_ERASEBKGND で塗った。
+    Parent,
+    /// 誰も塗っていないので、帯が面の色で塗る。
+    Face,
+}
+
 /// 描くもの一つ (座標は帯のクライアント)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Draw {
@@ -183,13 +192,13 @@ impl Toolbar {
     /// - 拒む: CreateToolbarEx の Windows の画像の帯、有効と無効の他の状態や区切りの他の様式のボタン、負の画像の番号は `None`
     /// - 後: 地、ボタンの順の絵 @test(sake::guests toolbarpaint::the_default_host_matches_windows) @test(sake::guests toolbarpaint6::the_default_host_matches_windows)
     #[must_use]
-    pub fn paint(&self, style: u32, client: Size<i32>) -> Option<Vec<Draw>> {
+    pub fn paint(&self, style: u32, client: Size<i32>, ground: Ground) -> Option<Vec<Draw>> {
         if self.system.is_some() {
             return None;
         }
         let flat = flat(style);
         let mut out = Vec::new();
-        if flat && self.version6 {
+        if flat && self.version6 && ground == Ground::Face {
             out.push(Draw::Fill(Rect { left: 0, top: 0, right: client.width, bottom: client.height }, Shade::Face));
         }
         for (number, (button, rect)) in self.buttons.iter().zip(self.items(flat)).enumerate() {

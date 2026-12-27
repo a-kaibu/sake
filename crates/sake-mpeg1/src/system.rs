@@ -46,6 +46,8 @@ pub struct Payload {
 /// 一つの要素ストリーム。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Elementary {
+    /// 音のストリームの、最後のフレームが終わる時刻 ([`crate::sound_end`])。映像と、時刻の無い音は `None`。
+    pub sounded: Option<Ticks>,
     /// 中身。
     pub data: Vec<u8>,
     /// 最初に書かれた見せる時刻。
@@ -263,8 +265,10 @@ impl Streams {
     pub fn of(data: &[u8]) -> Result<Streams, Broken> {
         let mut splitter = Splitter { rest: data.to_vec(), ..Splitter::default() };
         splitter.finish()?;
-        let stream = |chosen: Chosen| chosen.map(|(_, packets)| Elementary { start: packets.iter().find_map(|packet| packet.start), data: packets.into_iter().flat_map(|packet| packet.data).collect() });
-        Ok(Streams { video: stream(splitter.video), audio: stream(splitter.audio) })
+        let stream = |chosen: Chosen, end: fn(&[Payload]) -> Option<Ticks>| {
+            chosen.map(|(_, packets)| Elementary { sounded: end(&packets), start: packets.iter().find_map(|packet| packet.start), data: packets.into_iter().flat_map(|packet| packet.data).collect() })
+        };
+        Ok(Streams { video: stream(splitter.video, |_| None), audio: stream(splitter.audio, crate::sound_end) })
     }
 }
 

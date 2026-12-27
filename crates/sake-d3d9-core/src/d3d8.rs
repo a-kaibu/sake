@@ -19,6 +19,7 @@ pub mod feed;
 pub mod fixed;
 pub mod held;
 pub mod draw;
+pub mod drawing;
 pub mod image;
 pub mod lock;
 pub mod misc;

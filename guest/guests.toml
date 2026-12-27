@@ -2641,6 +2641,13 @@ about = "実行ファイルを起こす ShellExecuteA/W/ExW のゲスト (`guest
 golden = true
 
 [[guest]]
+name = "winprops"
+about = "ウィンドウのプロパティの保管所 (SHGetPropertyStoreForWindow) のゲスト (`guest/winprops.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "devbitmap"
 about = "画面と同じ形式のビットマップの画素のゲスト (`guest/devbitmap.c`)。"
 golden = true
@@ -5540,6 +5547,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "toolbarshow"
+about = "画面に出した ToolbarWindow32 の絵を問うゲスト (`guest/toolbarshow.c`、コモンコントロール版 5.82)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "toolbarshow6"
+about = "画面に出した ToolbarWindow32 の絵を問うゲスト (`guest/toolbarshow6.c`、コモンコントロール版 6)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "toolbarpaint"
 about = "コモンコントロール版 5.82 の ToolbarWindow32 の描画を問うゲスト (`guest/toolbarpaint.c`)。"
 golden = true
@@ -6847,6 +6866,11 @@ about = "MCI の mpegvideo の一時停止・再開、状態・位置・長さ�
 golden = true
 
 [[guest]]
+name = "mciset"
+about = "MCI の mpegvideo の時間の単位、状態、大きさ、能力のゲスト (`guest/mciset.c`)。"
+golden = true
+
+[[guest]]
 name = "mcivideo"
 about = "MCI の mpegvideo を見えるウィンドウの隠れた子に映して二度閉じる間に、親と子に届くメッセージ・映すウィンドウ・フォーカスのゲスト (`guest/mcivideo.c`、体験版 7766)。"
 golden = true
@@ -6926,6 +6950,12 @@ golden = true
 name = "childlate"
 about = "見えるウィンドウの中の隠れた子の作成・並べ替え・破棄のゲスト (`guest/childlate.c`、体験版 9ecf)。"
 golden = true
+
+[[guest]]
+name = "hidefocus"
+about = "フォーカスのある押しボタンを隠して見せるゲスト (`guest/hidefocus.c`、7-Zip の 7zG.exe の展開の窓)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "staticset"
@@ -7863,6 +7893,20 @@ codepage = 1252
 [[guest]]
 name = "x64rawinfo"
 about = "同じゲストの x64 版 (`guest/x64rawinfo.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
+
+[[guest]]
+name = "rawbuffer"
+about = "GetRawInputBuffer の答えと書く中身を確かめるゲスト (`guest/rawbuffer.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64rawbuffer"
+about = "同じゲストの x64 版 (`guest/x64rawbuffer.c`)。"
 golden = true
 codepage = 1252
 machine = "x64"
@@ -10832,6 +10876,52 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "x64credmarshal"
+about = "guest/credmarshal.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64credstore"
+about = "guest/credstore.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64credorder"
+about = "guest/credorder.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64credansi"
+about = "x64 の A 版の資格情報の列挙のゲスト (`guest/x64credansi.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64setacl"
+about = "guest/setacl.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64secnamed"
+about = "x64 の名前とハンドルで引くセキュリティのゲスト (`guest/x64secnamed.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64guid"
 about = "x64 のアプリが読む機械の識別子 MachineGuid のゲスト (`guest/x64guid.c`)。"
 golden = true
@@ -11609,6 +11699,21 @@ codepage = 1252
 name = "iconinfo"
 about = "カーソルの熱点と面を GetIconInfo で写し取るゲスト (`guest/iconinfo.c`、体験版 9ecf)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "iconscale"
+about = "LoadIconWithScaleDown のアイコンの画素を写すゲスト (`guest/iconscale.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64iconscale"
+about = "x64 の guest/iconscale.c (`guest/x64iconscale.c`)。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252
 
 [[guest]]
@@ -13965,6 +14070,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dlgnodef"
+about = "既定の押しボタンの無いモーダルのダイアログの DM_GETDEFID を問うゲスト (`guest/dlgnodef.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dlgplace"
 about = "持ち主のある DS_CENTER の無いダイアログの置き場を問うゲスト (`guest/dlgplace.c`)。"
 golden = true
@@ -15252,6 +15363,12 @@ codepage = 1252
 [[guest]]
 name = "gdipnf"
 about = "整数でない位置に色の行列や変換を組み合わせて描く"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipnp"
+about = "平行四辺形に絵を描く"
 golden = true
 codepage = 1252
 
