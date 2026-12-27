@@ -1438,6 +1438,7 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 活性になったダイアログは、覚えた子へフォーカスを移し、自分には WM_SETFOCUS を受けない。
 - 持ち主が見える場合は WM_DWMNCRENDERINGCHANGED (1) を見せる前に受け、輪に入って待つ前に持ち主へ WM_ENTERIDLE を送る。
 - EndDialog は、隠した後でダイアログを非活性にして持ち主を活性にする。持ち主の WM_NCACTIVATE の wParam は 1。隠した WM_WINDOWPOSCHANGED の旗は 0x1897。
+- 活性が持ち主の持つ別のポップアップのときも、ダイアログはそのポップアップから活性を受け取り (lParam はポップアップ)、ポップアップのフォーカスは持ち主を止めるときには外れない。EndDialog は持ち主を活性にし、重なりはダイアログ、ポップアップ、持ち主の順に並べ直してポップアップを持ち主の上に残す (guest/dlgsibling.golden)。
 
 ## ホットキー (guest/smallwin.golden、決まりは sake-user32-core の hotkey)
 
