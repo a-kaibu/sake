@@ -12872,3 +12872,10 @@ name = "xaudiorel"
 about = "XAudio2 の効果の列を残したエンジンの解放の順のゲスト (`guest/xaudiorel.c`)。呼び出しの間に回る拍の数で書く行が変わるので、振る舞いの性質試験は作らない。"
 golden = true
 behaviors = "none"
+
+[[guest]]
+name = "listfont"
+about = "隠れた SysListView32 の行の高さ、文字の矩形と点の当たりをフォントごとに問うゲスト (`guest/listfont.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
