@@ -7,7 +7,6 @@ use sake_cpu::segmented::exec::FarGate;
 use sake_mem::guest::Va;
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
-use sake_save::shape::{Shape, Shapes};
 use sake_save::{Input, LoadError, Save, Writer};
 use sake_win16::api::{self, Listed};
 use sake_win16::far::{self, FarPointer, Linear, LowWord, low_word, with_low_word};
@@ -52,10 +51,6 @@ impl Save for Row {
     fn load(input: Input<'_>) -> Result<Row, LoadError> {
         let (module, name) = <(String, String)>::load(input)?;
         api::named(module.as_bytes(), name.as_bytes()).map(Row).ok_or(LoadError::Newer)
-    }
-
-    fn shape(shapes: &Shapes) -> Shape {
-        <(String, String)>::shape(shapes)
     }
 }
 

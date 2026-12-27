@@ -16,18 +16,7 @@ use kome::Prot;
 
 pub use crate::guest::{PAGE, align_up};
 
-/// 写像の鍵 (プロセスの中で写像を一つに決める番号)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
-pub struct SectionKey(u32);
-
-#[cfg(kani)]
-impl SectionKey {
-    /// 証明で使う番号 `number` の写像の鍵。
-    pub const fn proof(number: u32) -> SectionKey {
-        SectionKey(number)
-    }
-}
+pub use sake_kernel32_core::sync::SectionKey;
 
 /// 写像の権限 (CreateFileMappingA の保護の指定の PAGE_*)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]

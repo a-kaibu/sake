@@ -15,7 +15,7 @@ use kome::{ObjectId, ThreadId};
 
 use crate::end::End;
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::mutex::{self, MutexKey};
+use crate::win::kernel32::mutex::MutexKey;
 
 /// 待ちの中身 (待たせたスレッドの続きは [`Kernel32::many_waits`] に置く)。
 pub type ManyWait = many::Wait<ObjectId, MutexKey>;
@@ -29,7 +29,7 @@ pub fn forget(kernel32: &mut Kernel32, thread: ThreadId) -> Result<Option<ManyWa
     let Some(wait) = kernel32.many_waits.remove(&thread) else { return Ok(None) };
     for target in &wait.targets {
         if let Some(key) = target.mutex {
-            mutex::left_waiting(kernel32, key)?;
+            kernel32.mutexes.left_waiting(key).map_err(crate::win::state)?;
         }
     }
     Ok(Some(wait))

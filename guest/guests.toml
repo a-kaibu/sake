@@ -637,6 +637,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipvn"
+about = "GDI+ の最近傍の縦の伸び縮み"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipdl"
 about = "GDI+ の伸び縮みの始まりの位置と補間の指定"
 golden = true
