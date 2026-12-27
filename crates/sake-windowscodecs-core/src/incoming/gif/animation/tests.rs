@@ -14,7 +14,7 @@ fn created(fake: &mut Fake<'_>) -> Found {
         match walk.step(&answer) {
             Walked::Ask(next) => ask = next,
             Walked::Found(found) => return found,
-            end @ (Walked::Ended | Walked::Failed(_) | Walked::Unmeasured) => panic!("{end:?}"),
+            end @ (Walked::Ended | Walked::Loaded(_) | Walked::Failed(_) | Walked::Unmeasured) => panic!("{end:?}"),
         }
     }
 }
