@@ -1,5 +1,7 @@
 //! テンプレートの項目の子を作る。システムのクラスの子はその場で作り、ゲストの登録したクラスの子は手続きを呼びながら作る。
 
+mod system;
+
 use sake::end::End;
 use sake::guest::Va;
 use sake::text::Wide;
@@ -8,17 +10,16 @@ use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage::ansi;
 use sake::win::{Reply, state};
-use sake_geom::{Point, Size};
 use sake_save::Save;
-use sake_user32_core::insets::{inset, placed, shifted, trimmed};
-use sake_user32_core::template::{ItemClass, Name, Styles};
+use sake_user32_core::template::{ItemClass, Name};
 use kome::ThreadId;
-use super::super::control::{self, Control, Kind, SystemClass};
+use self::system::Item;
+use super::super::control::{self};
 use super::super::seq::Done;
-use super::super::{Encoding, Family, Hwnd, Rect, Role};
+use super::super::{Encoding, Family, Hwnd};
 use crate::api::SYSTEM_CLASSES;
 use crate::class::class_key;
-use super::{COMBO_EDIT_RIGHT, DialogStep, WS_EX_NOPARENTNOTIFY, Shape, Units, base, child_edge, insert, modal, modal_mut, step, to_pixels};
+use super::{DialogStep, WS_EX_NOPARENTNOTIFY, modal, modal_mut, step};
 use crate::cases::User32Case;
 use crate::then::UserThen;
 use crate::User;
@@ -88,8 +89,8 @@ pub(super) fn resumed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, code: u32) -> Res
 /// # 契約
 /// - 拒む: 作っている子が無ければ内部の不変条件の違反
 /// - 後: 子への WM_GETDLGCODE を送る答え。戻れば [`resumed`] @test(sake::guests dlgownclass::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
-pub(super) fn ask_code(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<Reply, End>)]
+pub(super) fn ask_code(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let Building { child, .. } = ctx.dll().dialogs.get(&hwnd).and_then(|(_, building)| *building).ok_or(state("作っている子が無い"))?;
     crate::api::send(ctx, child, WM_GETDLGCODE, Arg::Value(0), Arg::Value(0), UserThen::Dialog { hwnd, step: DialogStep::ItemCode }.then())
 }
@@ -97,7 +98,7 @@ pub(super) fn ask_code(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply,
 /// 項目 `from` から子を作る。ゲストのクラスの子を作り始めたら、その手続きを呼ぶ答えを返す。
 ///
 /// # 契約
-/// - 拒む: 追加のバイトか番号の文字の項目、[`system_child`] と [`guest_child`] の拒むものなら `End`
+/// - 拒む: 追加のバイトか番号の文字の項目、[`system::child`] と [`guest_child`] の拒むものなら `End`
 /// - 後: 項目の順に子を作る。全て作れば `None`、ゲストのクラスの子を作り始めれば、作り終えた後に [`built`] へ戻る答え @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgownclass::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 前の子を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Option<Reply>, End>)]
@@ -116,27 +117,10 @@ fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, from: u32) -> Result<Option<R
         let item = Item { id: item.id, class: &item.class, style: item.style, ex_style: item.ex_style, at: (item.units.x, item.units.y), extent: (item.units.cx, item.units.cy) };
         match guest_class(ctx, hwnd, item.class)? {
             Some(name) => return guest_child(ctx, hwnd, &item, (name, text), next).map(Some),
-            None => system_child(ctx, hwnd, &item, Wide::new(text))?,
+            None => system::child(ctx, hwnd, &item, Wide::new(text))?,
         }
     }
     Ok(None)
-}
-
-/// 項目の、子を作るのに要る欄。
-struct Item<'a> {
-    id: u32,
-    class: &'a ItemClass,
-    style: u32,
-    ex_style: u32,
-    at: (i16, i16),
-    extent: (i16, i16),
-}
-
-impl Item<'_> {
-    /// ダイアログの単位の基準 `units` での位置と大きさ (画素)。
-    fn pixels(&self, units: (i32, i32)) -> [i32; 4] {
-        to_pixels(Units { x: i32::from(self.at.0), y: i32::from(self.at.1), cx: i32::from(self.extent.0), cy: i32::from(self.extent.1) }, base(units))
-    }
 }
 
 /// 項目のクラス `class` がゲストの登録したクラスなら、その名前の UTF-16。
@@ -254,57 +238,4 @@ pub(crate) fn built(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
         return step(ctx, thread, hwnd, DialogStep::ItemFont, 0);
     }
     crate::api::send(ctx, child, control::WM_SETFONT, Arg::Value(font), Arg::Value(0), UserThen::Dialog { hwnd, step: DialogStep::ItemFont }.then())
-}
-
-/// システムのクラスの子を作る (WM_SETFONT はフォントを覚えるだけと同じ)。
-///
-/// # 契約
-/// - 拒む: 測っていない項目 ([`control::plan`] の拒むもの) なら `End`
-/// - 後: 子を作り (コンボボックスは中の Edit も)、既定の押しボタンの番号を覚え、項目の済ませる一度だけの準備を済ませる @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 子を作った後で止まる
-fn system_child(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: &Item<'_>, text: Wide) -> Result<(), End> {
-    let (instance, origin) = ctx.dll().window(hwnd.0).map(|window| (window.instance, (window.client().left, window.client().top))).ok_or(state("ダイアログが無い"))?;
-    let modal = modal(ctx.dll(), hwnd).ok_or(state("ダイアログの状態が無い"))?;
-    let (units, font) = (modal.units, modal.font);
-    let around = control::bar::surroundings(ctx, item.class, text.is_empty())?;
-    let plan = control::plan(item.class, Styles { style: item.style, ex_style: item.ex_style }, around).map_err(|case| unsupported(API, case))?;
-    let [x, y, cx, cy] = item.pixels(units);
-    let Size { width: cx, height: cy } = control::created_size(&plan.kind, Size { width: cx, height: cy });
-    let (cy, kind) = match plan.kind {
-        Kind::ComboBox { list, .. } => (units.1.saturating_add(control::COMBO_EXTRA_HEIGHT), Kind::ComboBox { list, dropped: cy }),
-        other @ (Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. }) => (cy, other),
-    };
-    let corner = shifted(Point { x: origin.0, y: origin.1 }, Point { x, y });
-    let window = placed(corner, Size { width: cx, height: cy });
-    let ex_style = plan.ex_style | WS_EX_NOPARENTNOTIFY;
-    let client = inset(window, child_edge(plan.style, ex_style));
-    if matches!(kind, Kind::PushButton { default: true, .. }) {
-        modal_mut(ctx.dll_mut(), hwnd)?.def_id = item.id;
-    }
-    let created_error = kind.created_error();
-    let prepares = kind.prepares(item.style);
-    let combo = matches!(kind, Kind::ComboBox { .. });
-    let control_font = if kind.takes_font() { font } else { 0 };
-    let (own_text, edit_text) = if combo { (Wide::default(), text) } else { (text, Wide::default()) };
-    let shape = Shape {
-        class: plan.class, style: plan.style, ex_style, window, client, text: own_text,
-        family: Family::Child { parent: hwnd, id: item.id },
-        role: Role::Control(Control::new(kind, control_font)),
-    };
-    let child = insert(ctx, instance, shape)?;
-    if combo {
-        let margin = control::COMBO_EDIT_MARGIN;
-        let edit = trimmed(window, Rect { left: margin, top: margin, right: COMBO_EDIT_RIGHT, bottom: margin });
-        let shape = Shape {
-            class: SystemClass::Edit, style: control::combo_edit_style(plan.style), ex_style: 0, window: edit, client: edit, text: edit_text,
-            family: Family::Child { parent: child, id: control::COMBO_EDIT_ID },
-            role: Role::Control(Control::new(Kind::Edit { multiline: false, in_combo: true, selection: sake_user32_core::selection::Selection::default() }, font)),
-        };
-        insert(ctx, instance, shape)?;
-    }
-    ctx.dll_mut().local.metrics.control_created(prepares);
-    if let Some(error) = created_error {
-        ctx.set_last_error(error)?;
-    }
-    Ok(())
 }
