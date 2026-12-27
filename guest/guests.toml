@@ -12116,6 +12116,12 @@ codepage = 1252
 undrawn_menus = true
 
 [[guest]]
+name = "showpopup"
+about = "持ち主のある WS_VISIBLE の縁のあるポップアップと、その中のボタンを作るゲスト (`guest/showpopup.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "showmax"
 about = "隠れた重なるウィンドウを SW_MAXIMIZE で見せるゲスト (`guest/showmax.c`)。"
 golden = true
