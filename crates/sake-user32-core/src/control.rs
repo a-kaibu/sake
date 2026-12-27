@@ -2,6 +2,7 @@
 //!
 //! 手続き (メッセージの扱いと描き方) は sake-user32 の control にある。
 
+pub mod button;
 pub mod class;
 pub mod kind;
 pub mod list;

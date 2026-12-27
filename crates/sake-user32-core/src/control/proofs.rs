@@ -1,11 +1,12 @@
-//! システムのコントロールの規則の証明: クラスのアトム、ダイアログの符号、作り方の様式、刻んだ線の大きさ。
+//! システムのコントロールの規則の証明: クラスのアトム、ダイアログの符号、作り方の様式、刻んだ線の大きさ、ボタンの状態と点。
 
 use sake_geom::Size;
 
+use super::button::{Marked, Press, point_inside, state_word};
 use super::kind::{Kind, created_size};
 use super::plan::plan;
 use super::style::{ES_AUTOHSCROLL, WS_BORDER, WS_EX_CLIENTEDGE};
-use super::{Mouse, Prepares, Surroundings, SystemClass};
+use super::{Hold, Mouse, Prepares, Surroundings, SystemClass};
 use crate::look::Mark;
 use crate::selection::Selection;
 use crate::template::{ItemClass, Styles};
@@ -108,4 +109,32 @@ fn user_control_prepares() {
     assert_eq!(Kind::PushButton { default: kani::any() }.prepares(style), Prepares::Nothing);
     assert_eq!(Kind::TextStatic.prepares(style), Prepares::Nothing);
     assert_eq!(Kind::FrameStatic.prepares(style), Prepares::Nothing);
+}
+
+/// BM_GETSTATE の印は互いに重ならず、各々が自分の状態だけで決まる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_button_state() {
+    let (checked, pressed, focus): (bool, bool, bool) = kani::any();
+    let hold = match kani::any::<u8>() % 3 {
+        0 => None,
+        1 => Some(Hold::Mouse),
+        _ => Some(Hold::Key),
+    };
+    let word = state_word(Marked { checked, focus }, Press { pressed, hold });
+    assert_eq!((word & 0x01 != 0, word & 0x04 != 0, word & 0x08 != 0), (checked, pressed, focus));
+    assert_eq!((word & 0x20 != 0, word & 0x40 != 0), (hold.is_some(), hold == Some(Hold::Mouse)));
+    assert_eq!(word & !0x6D, 0);
+}
+
+/// マウスの引数の点は、下位と上位の 16 ビットを符号つきの x と y として、大きさの中かを決める。任意の引数と大きさ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_button_point() {
+    let (x, y): (i16, i16) = (kani::any(), kani::any());
+    let size: (u32, u32) = (kani::any(), kani::any());
+    let lparam = u32::from(y.cast_unsigned()) << 16 | u32::from(x.cast_unsigned());
+    let (x, y) = (i64::from(x), i64::from(y));
+    let inside = (0..i64::from(size.0)).contains(&x) && (0..i64::from(size.1)).contains(&y);
+    assert_eq!(point_inside(lparam, Size { width: size.0, height: size.1 }), inside);
 }
