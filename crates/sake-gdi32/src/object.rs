@@ -122,7 +122,7 @@ fn get_current_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, kind): (Hdc, ValueType)) 
         OBJ_BRUSH => state.brush.0,
         OBJ_PAL => state.palette.0,
         OBJ_FONT => state.font.handle().0,
-        OBJ_COLORSPACE => state.attributes.color_space.0,
+        OBJ_COLORSPACE => state.attributes.color_space().0,
         OBJ_BITMAP => match state.bitmap() {
             Some(bitmap) => bitmap.0,
             None => return Err(unsupported(API, Gdi32Case::DcWithoutBitmap)),

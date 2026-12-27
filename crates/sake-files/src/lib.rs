@@ -54,6 +54,7 @@ mod processes;
 mod program;
 mod descriptors;
 mod shown;
+mod spelled;
 pub mod store;
 mod table;
 mod times;

@@ -489,7 +489,7 @@ pub(crate) fn move_to(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, to: Point<i32>, old: 
     if format == Format::Windows || old.get() == 0 {
         return Ok(Reply::Return(TRUE));
     }
-    Ok(Reply::after(ctx.write_or_raise(old, &crate::attrs::point_bytes([previous.x, previous.y]))?, Reply::Return(TRUE)))
+    Ok(Reply::after(ctx.write_or_raise(old, &crate::attrs::point_bytes(previous))?, Reply::Return(TRUE)))
 }
 
 /// LineTo をメタファイルの DC に記録する。
@@ -512,5 +512,5 @@ pub(crate) fn current_position(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, out: Va) -> 
     if out.get() == 0 {
         return Err(unsupported(API, Gdi32Case::NullOut));
     }
-    Ok(Reply::after(ctx.write_or_raise(out, &crate::attrs::point_bytes([position.x, position.y]))?, Reply::Return(TRUE)))
+    Ok(Reply::after(ctx.write_or_raise(out, &crate::attrs::point_bytes(position))?, Reply::Return(TRUE)))
 }

@@ -17,6 +17,7 @@ use reading::{Gather, image_list_read};
 pub(super) mod drawing;
 pub(super) mod icons;
 pub(super) mod making;
+pub(super) mod system;
 #[cfg(kani)]
 mod proofs;
 

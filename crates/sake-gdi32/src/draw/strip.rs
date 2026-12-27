@@ -3,6 +3,7 @@
 //! 写す規則は BitBlt と同じ (マスクの白黒は、文字の色が黒、背景の色が白の DC へ写す)。ビットマップどうしは、作ったばかりの DC に
 //! 選んだときと同じに写す。
 
+use sake_gdi32_core::dc::Value;
 use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::{Point, Size};
 use sake_save::Save;
@@ -187,7 +188,8 @@ pub fn stamp_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, onto: Side, so
         Side::Dc(dc) => draw_target(ctx, api, dc),
     };
     let mut target = surface(ctx, onto)?;
-    (target.dc.attributes.text, target.dc.attributes.background) = (ColorRef::new(0), ColorRef::new(0x00FF_FFFF));
+    target.dc.attributes.replace(Value::Text, 0);
+    target.dc.attributes.replace(Value::Background, 0x00FF_FFFF);
     let source = surface(ctx, source)?;
     let on = |dc: &DcState, x: i32, y: i32| area(api, dc, x.cast_unsigned(), y.cast_unsigned(), width.cast_unsigned(), height.cast_unsigned());
     let area = on(&target.dc, x, y)?;

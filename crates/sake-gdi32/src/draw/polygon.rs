@@ -23,7 +23,7 @@ use sake_gdi32_core::dash::Phase;
 fn draw_loops(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, loops: &[Vec<Spot>]) -> Result<(), End> {
     let target = canvas.target();
     let frame = pen_frame(ctx, api, canvas)?;
-    let rows = scan::polygon_rows(loops, target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()));
+    let rows = scan::polygon_rows(loops, target.dc.attributes.polyfill() == 2, 0..i64::from(target.pixels.layout().height()));
     let rings: Vec<Figure> = loops.iter().filter_map(|verts| Figure::polyline(verts, true)).collect();
     enclose(ctx, api, canvas, frame.as_ref(), Phase::Afresh, &rings, &rows)
 }

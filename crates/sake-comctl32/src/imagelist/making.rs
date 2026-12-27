@@ -73,7 +73,7 @@ pub(super) const fn shape_of(flags: u32) -> Result<Option<(Grain, bool)>, Comctl
 /// - 後: 画素が全て 0 の、横に 4 枚ずつ並ぶ帯 @test(sake::guests imageops::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 色の帯を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Grain, bool, [u32; 2], u32) -> Result<(Hgdi, Option<Hgdi>), End>)]
-fn strips(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, grain: Grain, masked: bool, size: [u32; 2], cells: u32) -> Result<(Hgdi, Option<Hgdi>), End> {
+pub(super) fn strips(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, grain: Grain, masked: bool, size: [u32; 2], cells: u32) -> Result<(Hgdi, Option<Hgdi>), End> {
     let size = expanse(size.into(), cells);
     let image = needs::make_strip(ctx, api, grain, size)?;
     let mask = if masked { Some(needs::make_strip(ctx, api, Grain::Mono, size)?) } else { None };

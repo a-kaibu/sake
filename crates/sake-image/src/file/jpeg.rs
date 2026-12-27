@@ -22,6 +22,10 @@ use zune_jpeg::zune_core::colorspace::ColorSpace;
 use zune_jpeg::zune_core::options::DecoderOptions;
 use zune_jpeg::{JpegDecoder, JpegScale};
 
+mod shrink;
+
+pub use shrink::{Shrink};
+
 /// 名乗り。
 pub(super) const SIGNATURE: &[u8] = &[0xff, 0xd8];
 /// 一辺の上限。
@@ -37,70 +41,6 @@ pub(super) const ORDER: [usize; 80] = [
     57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63, 63, 63, 63, 63, 63, 63,
     63, 63, 63, 63, 63, 63, 63, 63, 63, 63,
 ];
-
-/// JPEG を縮めて読む割合。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Shrink {
-    /// 元の大きさ。
-    #[save(1)]
-    Whole,
-    /// 2 分の 1。
-    #[save(2)]
-    Half,
-    /// 4 分の 1。
-    #[save(3)]
-    Quarter,
-    /// 8 分の 1。
-    #[save(4)]
-    Eighth,
-}
-
-impl Shrink {
-    /// 区画の一辺の標本の数。
-    ///
-    /// # 契約
-    /// - 後: 8 を割合で割った数 @kani(jpegs_shrink_by_halves)
-    pub(super) const fn unit(self) -> usize {
-        match self {
-            Shrink::Whole => 8,
-            Shrink::Half => 4,
-            Shrink::Quarter => 2,
-            Shrink::Eighth => 1,
-        }
-    }
-
-    /// `size` の絵を縮めた大きさ。
-    ///
-    /// # 契約
-    /// - 後: 割合で割って切り上げた幅と高さ @kani(jpegs_shrink_by_halves) @test(shrunk_jpegs_match_windows)
-    #[must_use]
-    pub const fn size(self, size: Size) -> Size {
-        let by = match self {
-            Shrink::Whole => 1,
-            Shrink::Half => 2,
-            Shrink::Quarter => 4,
-            Shrink::Eighth => 8,
-        };
-        Size { width: size.width.div_ceil(by), height: size.height.div_ceil(by) }
-    }
-
-    /// `whole` の絵を `wanted` に縮めるとき、Windows の大きさの変換が JPEG を読む割合。
-    ///
-    /// # 契約
-    /// - 後: 縮めた絵が幅も高さも `wanted` 以上の、一番小さい割合。無ければ元の大きさ @kani(jpegs_shrink_by_halves) @test(shrunk_jpegs_match_windows)
-    #[must_use]
-    pub const fn closest(whole: Size, wanted: Size) -> Shrink {
-        if Shrink::Eighth.size(whole).covers(wanted) {
-            Shrink::Eighth
-        } else if Shrink::Quarter.size(whole).covers(wanted) {
-            Shrink::Quarter
-        } else if Shrink::Half.size(whole).covers(wanted) {
-            Shrink::Half
-        } else {
-            Shrink::Whole
-        }
-    }
-}
 
 /// 画素の色の作り方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

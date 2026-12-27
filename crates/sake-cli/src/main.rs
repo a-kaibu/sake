@@ -292,7 +292,7 @@ fn agent_linux(exe: &Exe, mounts: &[Mount]) -> Result<ExitCode, ExitCode> {
     };
     let words = agent::linux::command_line(&exe.path, &exe.arguments).map_err(failed)?;
     let mut disk = agent::linux::disk(host.wall(), &words, &contents, mounts).map_err(failed)?;
-    let started = agent::linux::start(&mut host, &mut disk, &words, sake_linux::run::Options::default()).map_err(failed)?;
+    let started = agent::linux::start(&mut host, &mut disk, &words, agent::linux::options()).map_err(failed)?;
     match agent::serve(started, std::io::stdin().lock(), std::io::stdout().lock()) {
         Ok(None) => Ok(ExitCode::SUCCESS),
         Ok(Some(ended)) => Ok(ended.code()),
