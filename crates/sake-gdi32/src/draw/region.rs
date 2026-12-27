@@ -1,11 +1,12 @@
 //! FillRgn・PaintRgn・InvertRgn・FrameRgn の描画先と領域の扱い。
 
+use sake_gdi32_core::figures::frame_of;
 use crate::mapping::Mapped as _;
 use sake_raster::geom::Point;
 use sake::win::args::{Extent, Hbrush, Hdc, Hrgn};
 use crate::cases::Gdi32Case;
 use crate::mapping::Shift;
-use super::{Area, Brush, End, Hgdi, Mode, PATCOPY, Region, Reply, Target, combine_scanline, fill, paint, selected_brush, state, draw_target, unsupported};
+use super::{Area, Brush, End, Hgdi, PATCOPY, Region, Reply, Target, fill, paint, selected_brush, state, draw_target, unsupported};
 use sake::win::ctx::Ctx;
 use crate::Gdi;
 
@@ -89,55 +90,8 @@ pub(crate) fn frame_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rgn, brush, w, h): (Hdc
     if matches!(brush, Brush::Hollow) {
         return Err(unsupported(API, Gdi32Case::RopWithHollowBrush));
     }
-    for area in region_device_areas(target.dc.shift(API)?, &frame_of(region, i64::from(w.0), i64::from(h.0)))? {
+    for area in region_device_areas(target.dc.shift(API)?, &frame_of(region, sake_geom::Size { width: i64::from(w.0), height: i64::from(h.0) }))? {
         fill(ctx, API, &target, area, brush, PATCOPY)?;
     }
     Ok(Reply::Return(1))
-}
-
-/// 領域 `region` の、左右 `w`・上下 `h` の太さの縁。
-///
-/// # 契約
-/// - 後: 領域の点で、左右 `w`・上下 `h` 以内に領域の外の点があるもの。どちらかが負なら空 @test(the_frame_is_the_points_near_the_outside) @test(sake::guests patshape::the_default_host_matches_windows)
-fn frame_of(region: &Region, w: i64, h: i64) -> Region {
-    let Some(bounds) = region.bounds() else { return Region::default() };
-    if w < 0 || h < 0 {
-        return Region::default();
-    }
-    let grown = |area: &Area, w: i64, h: i64| Area {
-        left: area.left.saturating_sub(w),
-        top: area.top.saturating_sub(h),
-        right: area.right.saturating_add(w),
-        bottom: area.bottom.saturating_add(h),
-    };
-    let outside = combine_scanline(&[grown(&bounds, 1, 1)], region.areas(), Mode::Diff);
-    let mut near = Vec::new();
-    for area in outside.areas() {
-        near.push(grown(area, w, h));
-    }
-    let near = combine_scanline(&near, &[], Mode::Or);
-    combine_scanline(region.areas(), near.areas(), Mode::And)
-}
-
-#[cfg(test)]
-mod tests {
-    use sake_raster::geom::Point;
-    use super::{Area, Mode, Region, combine_scanline, frame_of};
-
-    #[test]
-    fn the_frame_is_the_points_near_the_outside() {
-        let area = |left, top, right, bottom| Area { left, top, right, bottom };
-        let solid = combine_scanline(&[area(0, 0, 9, 5), area(4, 3, 14, 12), area(-3, 7, 2, 10)], &[], Mode::Or);
-        let region = combine_scanline(solid.areas(), &[area(6, 5, 9, 7)], Mode::Diff);
-        for (w, h) in [(0, 0), (1, 1), (2, 1), (0, 2), (3, 0), (2, 3), (-1, 2), (2, -1)] {
-            let frame = frame_of(&region, w, h);
-            for y in -5..15 {
-                for x in -6..17 {
-                    let edge = (-h..=h).any(|dy| (-w..=w).any(|dx| !region.contains(Point { x: x + dx, y: y + dy })));
-                    assert_eq!(frame.contains(Point { x, y }), region.contains(Point { x, y }) && edge, "{w} {h} ({x}, {y})");
-                }
-            }
-        }
-        assert_eq!(frame_of(&Region::default(), 1, 1), Region::default());
-    }
 }
