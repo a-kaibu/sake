@@ -331,8 +331,8 @@ trusted = 1
 
 [component.sake-ddraw-core]
 about = "DirectDraw と Direct3D 1〜7 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "libm", "sake-num", "sake-raster", "sake-save"]
-optional = ["proptest", "sake-ordered"]
+dependencies = ["flux-rs", "libm", "sake-num", "sake-ordered", "sake-raster", "sake-save"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -498,7 +498,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 18
-calculations = 191
+calculations = 143
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1340,8 +1340,8 @@ process_globals = []
 
 [component.sake-version-core]
 about = "version の版の情報の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs"]
-optional = ["proptest"]
+dependencies = ["sake-core", "sake-kernel32-core", "sake-shell32-core", "sake-winapi", "flux-rs"]
+optional = ["kome", "proptest", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []

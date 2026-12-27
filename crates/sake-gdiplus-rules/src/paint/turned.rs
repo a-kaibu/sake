@@ -196,6 +196,16 @@ impl Tilted {
         matches!((self.across.lined(), self.down.lined()), (Some(across), Some(down)) if across.upright != down.upright)
     }
 
+    /// 元の列と行が装置の軸に沿うか (四分の一の回転と、裏返しと、拡大縮小)。
+    ///
+    /// # 契約
+    /// - 後: 軸に沿う変換なら true @proptest(sake_gdiplus_rules::paint::turned::tests::quarter_turns_keep_the_axes)
+    #[must_use]
+    pub fn square(&self) -> bool {
+        let still = |step: i128| sixteenth(step) == Some(0);
+        still(self.across.by_y) && still(self.down.by_x) || still(self.across.by_x) && still(self.down.by_y)
+    }
+
     /// 描く四角形。
     fn shape(&self) -> Shape {
         Shape::of(&self.corners, ROUGH)

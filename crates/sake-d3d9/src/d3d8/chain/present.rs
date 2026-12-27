@@ -31,7 +31,7 @@ fn show(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, chain: &Chain, asked: Sh
     }
     if crate::d3d8::needs::shown(ctx, window).ok_or(unsupported(api, D3d8Case::WindowMissing))?
     {
-        let mut pixels = load(ctx, api, Spot::Object(back))?;
+        let mut pixels = load(ctx, api, Spot(back))?;
         if !rects && client == surface {
             for [_, _, _, unused] in pixels.as_chunks_mut::<4>().0 {
                 *unused = 0;
@@ -73,11 +73,11 @@ fn flip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, chain: &Chain) -> Result
     let ring: Vec<u32> = std::iter::once(chain.front).chain(chain.backs.iter().copied()).collect();
     let mut pixels = Vec::with_capacity(ring.len());
     for &surface in &ring {
-        pixels.push(load(ctx, api, Spot::Object(surface))?);
+        pixels.push(load(ctx, api, Spot(surface))?);
     }
     turn(&mut pixels);
     for (&surface, pixels) in ring.iter().zip(pixels) {
-        store(ctx, api, Spot::Object(surface), pixels)?;
+        store(ctx, api, Spot(surface), pixels)?;
     }
     Ok(())
 }

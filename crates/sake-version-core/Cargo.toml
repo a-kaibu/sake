@@ -5,14 +5,20 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
-description = "version の版の情報の木を読む計算。ゲストにも実行にも触れない"
+description = "version の版の情報の木を読む計算と、VerQueryValue。ゲストの実行には触れない"
 
-# 依存は architecture.toml の表だけ。sake を引かないので、実行の文脈 (Ctx) もゲストのメモリも名指せない。
+# 依存は architecture.toml の表だけ。sake を引かないので、実行の文脈 (Ctx) を名指せない。
 [dependencies]
+sake-core.workspace = true
+sake-kernel32-core.workspace = true
+sake-shell32-core.workspace = true
+sake-winapi.workspace = true
 flux-rs.workspace = true
 
 [dev-dependencies]
+kome.workspace = true
 proptest.workspace = true
+sake-ordered.workspace = true
 
 [lints]
 workspace = true

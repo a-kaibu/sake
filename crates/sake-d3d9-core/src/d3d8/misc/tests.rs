@@ -90,3 +90,17 @@ proptest! {
         prop_assert_eq!(Some(read_words(&mut world.lent().guest, out).expect("読める番地")), raster_status(NOW, Refresh(60)));
     }
 }
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(4))]
+
+    #[test]
+    fn a_lost_device_is_not_reset(lost in any::<bool>()) {
+        let mut world = World::new();
+        if let Some(Thing::Device(unit)) = world.objects.get_mut(&DEVICE.0).map(|object| &mut object.kind) {
+            unit.lost = lost;
+        }
+        let expected = if lost { 0x8876_0869 } else { D3D_OK };
+        prop_assert_eq!(test_cooperative_level(world.lent(), (DEVICE,)).map(|answer| answer.value), Ok(expected));
+    }
+}

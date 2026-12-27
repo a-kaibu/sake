@@ -41,6 +41,17 @@ proptest! {
         }
     }
 
+    /// 四分の一の回転と裏返しは軸に沿い、30 度の回転は沿わない。
+    #[test]
+    fn quarter_turns_keep_the_axes(turns in 0i32..4, flip: bool) {
+        let dest = Boxed { x: 0, y: 0, width: 8, height: 8 };
+        let taken = Boxed { x: 0, y: 0, width: 4, height: 4 };
+        let setting = Setting { dest, source: Size { width: 4, height: 4 }, taken };
+        prop_assert!(Tilted::new(&lined(turns, flip), setting).expect("置ける").square());
+        let slanted = lined(turns, flip).rotated(Real::from_int(30), Order::Prepend);
+        prop_assert!(!Tilted::new(&slanted, setting).expect("置ける").square());
+    }
+
     /// 同じ色の画素を混ぜると、どの重みでもその色になる。
     #[test]
     fn a_flat_picture_stays_flat(color: u32, across: u8, down: u8, down_first: bool) {

@@ -1,4 +1,5 @@
 //! 図形: Arc・ArcTo・AngleArc・Chord・Pie・Ellipse・RoundRect (28.4 の固定小数点の走査)。
+use sake_gdi32_core::figures::{arc_fits, device_position};
 use crate::mapping::Mapped as _;
 use sake_gdi32_core::stroke::{Mixing, inside_rows};
 use sake::win::args::{Coord, Extent, Hdc, Number};
@@ -114,7 +115,7 @@ fn follow(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, sink: &Sink, f
             }
         }
     }
-    ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?.land((landed.0.saturating_sub(i64::from(by.x).saturating_mul(16)), landed.1.saturating_sub(i64::from(by.y).saturating_mul(16))));
+    ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?.land(device_position(landed, by));
     Ok(())
 }
 
@@ -135,8 +136,7 @@ pub(crate) fn angle_arc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, radius, start, sw
     let Some(figure) = Figure::angle_arc(&sink.plane(API)?, Point { x: x.0, y: y.0 }, radius, Sweep { start, by: sweep }) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     if let Sink::Canvas(canvas) = &sink {
         let center = canvas.target().dc.shift(API)?.point(x.0, y.0);
-        let edges = [center.x.saturating_sub(radius), center.x.saturating_add(radius), center.y.saturating_sub(radius), center.y.saturating_add(radius)];
-        if edges.iter().any(|edge| i32::try_from(edge.saturating_mul(16)).is_err()) {
+        if !arc_fits(center, radius) {
             return Err(unsupported(API, Gdi32Case::WrappedArc));
         }
     }

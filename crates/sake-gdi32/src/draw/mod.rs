@@ -61,7 +61,7 @@ use sake::guest::Va;
 use sake::win::ctx::Ctx;
 use crate::Gdi;
 use sake::win::abi::{self, Guest};
-use super::api::dc_ref_of;
+pub(super) use super::api::dc_ref_of;
 use sake_gdi32_core::paint::{Points, pixel_index, signed_area};
 use sake_raster::gdi::{Rows, round, scan};
 use super::dcattr::undrawable;

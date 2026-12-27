@@ -12,6 +12,7 @@ pub(crate) mod backdrop;
 pub(crate) mod transform_vertices;
 mod draw;
 mod enumerate;
+pub(super) mod first;
 mod image;
 pub(super) mod execute;
 pub(super) mod matrix;

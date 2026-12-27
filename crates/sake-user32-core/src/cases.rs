@@ -332,7 +332,7 @@ sake_core::cases! {
         OtherClassIndex = "Windows の内部の値を指すクラスの番号と、システムのクラスのアイコン・様式・アトムの他の値",
         OtherClassQuery = "実行ファイルの明示か文字列のクラス名でない照会",
         OtherClassSmallIcon = "アイコンでない小さいアイコンの登録と、小さいアイコンを渡して登録したクラスのアイコンの取り替え",
-        OtherClassStyle = "CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_SAVEBITS・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW 以外の様式",
+        OtherClassStyle = "CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_PARENTDC・CS_SAVEBITS・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW 以外の様式",
         OtherDevModeFields = "縦横・深さ・周波数・0 の dmDisplayFlags の他の dmFields",
         OtherDisplayMode = "画面を替える ChangeDisplaySettingsA の、dmSize 0x9C・dmFields DM_PELSWIDTH | DM_PELSHEIGHT の他の DEVMODEA",
         OtherGetIcon = "ICON_SMALL・ICON_BIG・ICON_SMALL2 の他の WM_GETICON",

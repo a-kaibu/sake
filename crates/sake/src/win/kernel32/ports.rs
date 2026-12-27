@@ -126,6 +126,11 @@ pub(in crate::win) fn thread_exited(kernel32: &mut Kernel32, process: ProcessId,
     calls::announce(&mut Outside { kernel32, process, env }, &woken, worker.port).map_err(|halt| ended("完了ポート", halt))
 }
 
+/// [`post_in`] の、失敗を [`Halt`] で返す形。
+pub(in crate::win) fn post_to(kernel32: &mut Kernel32, process: ProcessId, env: &mut Env<'_>, port: PortKey, packet: Packet) -> Result<(), Halt> {
+    calls::post(&mut Outside { kernel32, process, env }, port, packet)
+}
+
 /// プロセス `process` のポート `port` に知らせ `packet` を積む。
 ///
 /// # 契約

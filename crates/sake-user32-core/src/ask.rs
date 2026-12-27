@@ -6,7 +6,7 @@ mod tests;
 
 use sake_core::end::Case;
 use sake_winapi::args::{Handle, Hwnd, Number};
-use sake_winapi::error::WinError;
+use sake_winapi::error::{WAIT_FAILED, WinError};
 use sake_winapi::guest::{Guest, Ptr, Va};
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::{FALSE, TRUE};
@@ -15,6 +15,8 @@ sake_core::cases! {
     /// 尋ねる関数の扱わない使い方。
     AskCase {
         OtherProcessHandle = "呼んだプロセスの他の IsImmersiveProcess",
+        ImeStatusJapanese = "932 の設定の WINNLSGetEnableStatus (答えを測っていない)",
+        IdleOfAnother = "呼んだプロセスでも NULL でもないハンドルの WaitForInputIdle (子のプロセスの入力待ちを測っていない)",
         ClientWindow = "MDI クライアントのある TranslateMDISysAccel",
         OtherThreadsWindow = "デスクトップか別のスレッドのウィンドウの ChangeWindowMessageFilterEx",
         FilterReset = "メッセージ 0 の MSGFLT_RESET",
@@ -29,6 +31,9 @@ fn refused(case: AskCase) -> Halt {
 /// 呼んだプロセスを表す擬似ハンドル (GetCurrentProcess)。
 const CURRENT_PROCESS: u32 = u32::MAX;
 
+/// ERROR_NOT_GUI_PROCESS。
+const NOT_GUI_PROCESS: WinError = WinError::code::<1471>();
+
 /// PT_MOUSE。
 const MOUSE: u32 = 4;
 
@@ -38,6 +43,19 @@ const MOUSE: u32 = 4;
 /// - 後: TRUE @test(sake::guests userask::the_default_host_matches_windows)
 pub const fn message_beep((): (), (_kind,): (Number,)) -> Result<Answer, Halt> {
     Ok(Answer::new(TRUE))
+}
+
+/// WaitForInputIdle。呼んだプロセス自身は、ウィンドウを作った後でも GUI のプロセスの扱いを受けない (guest/hookw.golden)。
+///
+/// # 契約
+/// - 拒む: NULL でも呼んだプロセスの擬似ハンドルでもないハンドルは `Halt`
+/// - 後: 擬似ハンドルは ERROR_NOT_GUI_PROCESS、NULL は ERROR_INVALID_HANDLE で WAIT_FAILED @test(idle_waits_answer_by_handle) @test(sake::guests hookw::the_default_host_matches_windows)
+pub fn wait_for_input_idle((): (), (process, _timeout): (Handle, Number)) -> Result<Answer, Halt> {
+    match process.0 {
+        0 => Ok(Answer::fail(WinError::INVALID_HANDLE, WAIT_FAILED)),
+        CURRENT_PROCESS => Ok(Answer::fail(NOT_GUI_PROCESS, WAIT_FAILED)),
+        _ => Err(refused(AskCase::IdleOfAnother)),
+    }
 }
 
 /// IsImmersiveProcess。

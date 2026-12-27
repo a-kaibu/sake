@@ -10,6 +10,7 @@ use super::super::d3d::matter::{create_light, create_material, get_d3d_light, ge
 use super::super::d3d::view::{add_light, create_viewport, delete_light, get_background, get_viewport as get_d3d_viewport, get_viewport2, next_light, set_background, query_interface_part, set_viewport as set_d3d_viewport, set_viewport2};
 use super::super::d3d::early_draw::{clear2_viewport, clear_viewport};
 use super::super::tex::{load_texture, get_texture_handle};
+use super::super::d3d::first::{palette_changed, reserve_material, unload_texture};
 use super::super::d3d::execute::{get_execute_data, lock_execute_buffer, set_execute_data, unlock_execute_buffer};
 use super::super::d3d::early::{create_device_second, create_device_third};
 use sake::win::api::api;
@@ -74,8 +75,8 @@ pub static IDIRECT3D: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3D::Release", release)),
         Slot::Missing("IDirect3D::Initialize"),
         Slot::Api(api!(Ddraw, "IDirect3D::EnumDevices", enum_devices_early)),
-        Slot::Missing("IDirect3D::CreateLight"),
-        Slot::Missing("IDirect3D::CreateMaterial"),
+        Slot::Api(api!(Ddraw, "IDirect3D::CreateLight", create_light)),
+        Slot::Api(api!(Ddraw, "IDirect3D::CreateMaterial", create_material)),
         Slot::Api(api!(Ddraw, "IDirect3D::CreateViewport", create_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3D::FindDevice", find_device)),
     ],
@@ -127,10 +128,10 @@ pub static IDIRECT3DTEXTURE: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DTexture::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3DTexture::Release", release)),
         Slot::Missing("IDirect3DTexture::Initialize"),
-        Slot::Missing("IDirect3DTexture::GetHandle"),
-        Slot::Missing("IDirect3DTexture::PaletteChanged"),
-        Slot::Missing("IDirect3DTexture::Load"),
-        Slot::Missing("IDirect3DTexture::Unload"),
+        Slot::Api(api!(Ddraw, "IDirect3DTexture::GetHandle", get_texture_handle)),
+        Slot::Api(api!(Ddraw, "IDirect3DTexture::PaletteChanged", palette_changed)),
+        Slot::Api(api!(Ddraw, "IDirect3DTexture::Load", load_texture)),
+        Slot::Api(api!(Ddraw, "IDirect3DTexture::Unload", unload_texture)),
     ],
 };
 
@@ -221,8 +222,8 @@ pub static IDIRECT3DMATERIAL: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DMaterial::SetMaterial", set_d3d_material)),
         Slot::Api(api!(Ddraw, "IDirect3DMaterial::GetMaterial", get_d3d_material)),
         Slot::Api(api!(Ddraw, "IDirect3DMaterial::GetHandle", get_material_handle)),
-        Slot::Missing("IDirect3DMaterial::Reserve"),
-        Slot::Missing("IDirect3DMaterial::Unreserve"),
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial::Reserve", reserve_material)),
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial::Unreserve", reserve_material)),
     ],
 };
 
