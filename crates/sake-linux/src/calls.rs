@@ -41,6 +41,7 @@ mod execute;
 mod files;
 mod listing;
 mod netlink;
+mod opening;
 pub mod numbers;
 mod poll;
 mod privileged;
