@@ -69,24 +69,26 @@ static void settle(void) {
     }
 }
 
-/* 棒の枠 (部品 1)・塗り (5)・光 (8)・明るくする絵 (7) を高さ 10 から 24 で黒の地に描き、行ごとの要約 (FNV-1a) を書く。 */
+/* 棒の枠 (部品 1)・塗り (5)・光 (8)・明るくする絵 (7) を高さ 10 から 24 と、それより高い 25・26・28・32・40・48 で黒の地に描き、行ごとの要約 (FNV-1a) を書く。 */
 static void parts(void) {
     static const unsigned short PROGRESS[] = {'P', 'r', 'o', 'g', 'r', 'e', 's', 's', 0};
     static const struct {
         const char *name;
         int part, width;
     } PARTS[] = {{"light", 8, 127}, {"pulse", 7, 137}, {"frame", 1, 137}, {"fill", 5, 137}};
-    BITMAPINFOHEADER info = {40, 160, -24, 1, 32, 0, 0, 0, 0, 0, 0};
+    BITMAPINFOHEADER info = {40, 160, -48, 1, 32, 0, 0, 0, 0, 0, 0};
     DWORD *bits = NULL;
     HDC memory = CreateCompatibleDC(NULL);
     HANDLE theme = OpenThemeData(NULL, PROGRESS);
-    int p, tall, x, y;
+    static const int TALL[] = {25, 26, 28, 32, 40, 48};
+    int p, at, tall, x, y;
     SelectObject(memory, CreateDIBSection(NULL, &info, 0, (LPVOID *)&bits, NULL, 0));
     for (p = 0; p < 4; p++) {
-        for (tall = 10; tall <= 24; tall++) {
+        for (at = 0; at < 15 + 6; at++) {
+            tall = at < 15 ? 10 + at : TALL[at - 15];
             RECT rect = {0, 0, PARTS[p].width, tall};
             GdiFlush();
-            for (x = 0; x < 160 * 24; x++) {
+            for (x = 0; x < 160 * 48; x++) {
                 bits[x] = 0;
             }
             line(PARTS[p].name, (DWORD)DrawThemeBackground(theme, memory, PARTS[p].part, 1, &rect, NULL));
