@@ -107,7 +107,8 @@ pub fn steps_matching_windows<'p>(program: impl Into<Program<'p>>, golden: impl 
         return Err(format!("終わり方 {:?}", outcome.end));
     }
     let (got, want) = (String::from_utf8_lossy(host.stdout()), String::from_utf8_lossy(golden));
-    if !measured.agrees(&got, &want) {
+    // 字にして同じでも、字でないバイト (ANSI の文字) が違うことがある。
+    if !measured.agrees(&got, &want) || (got == want && host.stdout() != golden) {
         return Err(format!("標準出力が違う:\n{got}"));
     }
     if host.stderr() != stderr {
