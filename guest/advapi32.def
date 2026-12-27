@@ -19,7 +19,8 @@ CredEnumerateA@16
 CredEnumerateW@16
 CredFree@4
 CredReadA@16
-CredReadDomainCredentialsW@16
+CredReadDomainCredentialsA@16
+    CredReadDomainCredentialsW@16
 CredReadW@16
 CredWriteA@8
 CredWriteW@8

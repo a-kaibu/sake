@@ -714,6 +714,63 @@ static void shared(void) {
     }
 }
 
+/* 属性のキーワードと domain の対象の長さ、末尾そのものと `*.` の形、残りの種類の利用者の名前。 */
+static void rest(void) {
+    static WCHAR longname[400];
+    static const DWORD lengths[] = {255, 256, 257, 337, 338};
+    static const char *const names[] = {"255", "256", "257", "337", "338"};
+    static const WCHAR *const users[] = {0, L"", L" ", L"domain\\", L"@name", L"@@Z"};
+    static const char *const labels[] = {"y.null", "y.empty", "y.space", "y.end", "y.atname", "y.broken"};
+    static const DWORD kinds[] = {1, 4, 5};
+    static const char *const kind_names[] = {"1", "4", "5"};
+    CREDENTIAL c;
+    ATTRIBUTE attribute;
+    DWORD i, j;
+    for (i = 0; i < 3; i++) {
+        for (j = 0; j < 399; j++) {
+            ((volatile WCHAR *)longname)[j] = 'k';
+        }
+        longname[lengths[i]] = 0;
+        clear(&c);
+        attribute.keyword = longname;
+        attribute.flags = 0;
+        attribute.size = 0;
+        attribute.value = 0;
+        c.count = 1;
+        c.attributes = &attribute;
+        put(names[i]);
+        write("y.keyword", &c, 0);
+    }
+    remove("y.keyword.delete", L"sake-test:a", 1, 0);
+    for (i = 3; i < 5; i++) {
+        for (j = 0; j < 399; j++) {
+            ((volatile WCHAR *)longname)[j] = 'k';
+        }
+        longname[0] = 's';
+        longname[lengths[i]] = 0;
+        put(names[i]);
+        domain_credential("y.domain", longname, 2, L"plain");
+        put(names[i]);
+        remove("y.domain.delete", longname, 2, 0);
+    }
+    domain_credential("y.wild", L"*.sake-test-w.example", 2, L"plain");
+    asked("y.ask.suffix", L"sake-test-w.example", 0, 0, 0, 0, 0);
+    asked("y.ask.dotsuffix", L".sake-test-w.example", 0, 0, 0, 0, 0);
+    remove("y.x.wild", L"*.sake-test-w.example", 2, 0);
+    for (i = 0; i < 3; i++) {
+        for (j = 0; j < sizeof(users) / sizeof(users[0]); j++) {
+            clear(&c);
+            c.target = L"sake-test-y";
+            c.type = kinds[i];
+            c.user = users[j];
+            put(kind_names[i]);
+            write(labels[j], &c, 0);
+            put(kind_names[i]);
+            remove(labels[j], L"sake-test-y", kinds[i], 0);
+        }
+    }
+}
+
 void entry(void) {
     CREDENTIAL c;
     ATTRIBUTE attributes[2];
@@ -922,6 +979,7 @@ void entry(void) {
     precedence();
     kinds();
     shared();
+    rest();
     remove("x.backslash", L"sake-test\\r", 2, 0);
     remove("x.server", L"sake-test-server", 2, 0);
     remove("x.server2", L"sake-test-server2", 2, 0);
