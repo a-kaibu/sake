@@ -202,6 +202,7 @@ impl Server {
             72 => self.put_image(head.data, fields),
             74 => self.poly_text(fields),
             76 => self.image_text(head.data, fields),
+            93 => self.create_cursor(client, fields),
             94 => self.create_glyph_cursor(client, fields),
             95 => self.free(fields, |resource| matches!(resource, Resource::Cursor), Code::Cursor),
             98 => {
@@ -221,7 +222,7 @@ impl Server {
             }
             127 => Ok(()),
             // 中核の要求の番号は 1 から 119 と 127。
-            5..=7 | 11..=13 | 21 | 24..=37 | 39 | 41..=42 | 44 | 48 | 50..=52 | 57..=58 | 62..=69 | 71 | 73 | 75 | 77..=93 | 96..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
+            5..=7 | 11..=13 | 21 | 24..=37 | 39 | 41..=42 | 44 | 48 | 50..=52 | 57..=58 | 62..=69 | 71 | 73 | 75 | 77..=92 | 96..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
             0 | 120..=126 | 128..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
         }
     }
@@ -823,6 +824,27 @@ impl Server {
         if fields.remaining() != length {
             return Err(Fail::Error(Code::Length, 0));
         }
+        Ok(())
+    }
+
+    /// 深さ 1 の pixmap の形のカーソル。カーソルは画面の木に出ないので、誤りの確かめだけが見える。
+    fn create_cursor(&mut self, client: Client, fields: &mut Fields<'_>) -> Result<(), Fail> {
+        let id = fields.u32()?;
+        let source = fields.u32()?;
+        let mask = fields.u32()?;
+        // 前景と背景の色 (赤・緑・青)。
+        fields.skip(12)?;
+        let spot = (fields.u16()?, fields.u16()?);
+        fields.done()?;
+        self.fresh(client, id)?;
+        let pixmap = |pixmap: u32| self.resources.pixmap(PixmapId(pixmap)).ok_or(Fail::Error(Code::Pixmap, pixmap));
+        let source = pixmap(source)?;
+        let mask = (mask != 0).then(|| pixmap(mask)).transpose()?;
+        let shape = |other: Pixmap| other.depth == 1 && other.size == source.size;
+        if source.depth != 1 || mask.is_some_and(|mask| !shape(mask)) || spot.0 > source.size.width || spot.1 > source.size.height {
+            return Err(Fail::Error(Code::Match, 0));
+        }
+        self.resources.insert(id, Resource::Cursor);
         Ok(())
     }
 

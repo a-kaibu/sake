@@ -1,6 +1,6 @@
 //! ウィンドウと入力の今の状態を聞く要求 (`GetWindowAttributes`・`QueryPointer`・`TranslateCoordinates`)。
 
-use sake_geom::Point;
+use sake_geom::{Point, Rect};
 
 use super::id::WindowId;
 use super::window::EventMask;
@@ -73,11 +73,14 @@ impl Server {
         let from = self.windows.origin(source);
         let to = self.windows.origin(destination);
         let screen = Point { x: from.x.saturating_add(at.x), y: from.y.saturating_add(at.y) };
-        // 上の子から、縁を含めて点を持つ、見せた子を探す。
-        let child = window.children.iter().rev().copied().find(|&child| {
-            self.windows.get(child).is_some_and(|window| window.mapped)
-                && self.windows.outer(child).is_some_and(|rect| rect.left <= screen.x && screen.x < rect.right && rect.top <= screen.y && screen.y < rect.bottom)
-        });
+        // 縁を含めて点を持つ、見せた子のうち一番上。子は下から並ぶ。
+        let mut child = None;
+        for &below in &window.children {
+            let holds = |rect: Rect<i32>| rect.left <= screen.x && screen.x < rect.right && rect.top <= screen.y && screen.y < rect.bottom;
+            if self.windows.get(below).is_some_and(|window| window.mapped) && self.windows.outer(below).is_some_and(holds) {
+                child = Some(below);
+            }
+        }
         self.reply(client, 1, |out| {
             out.u32(WindowId::or_none(child)).i16(screen.x.saturating_sub(to.x)).i16(screen.y.saturating_sub(to.y))
         });

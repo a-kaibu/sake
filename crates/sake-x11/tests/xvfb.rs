@@ -1003,6 +1003,41 @@ mod compared {
         }
     }
 
+    /// pixmap の形のカーソルを、誤る組と合わせて作る。
+    fn shaped_cursors(talk: &mut Talk<'_>) {
+        let root = talk.root;
+        pixmap(talk, 1, 1, root, (16, 8));
+        pixmap(talk, 2, 1, root, (16, 8));
+        pixmap(talk, 3, 1, root, (8, 8));
+        pixmap(talk, 4, 24, root, (16, 8));
+        let [plain, same, narrow, deep] = [1, 2, 3, 4].map(|number| talk.id(number));
+        for (number, source, mask, x, y) in [
+            (10, plain, 0, 0, 0),
+            (11, plain, same, 16, 8),
+            (12, plain, same, 17, 0),
+            (13, plain, same, 0, 9),
+            (14, deep, 0, 0, 0),
+            (15, plain, deep, 0, 0),
+            (16, plain, narrow, 0, 0),
+            (17, 0, 0, 0, 0),
+            (18, plain, 5, 0, 0),
+            (1, plain, 0, 0, 0),
+        ] {
+            let request = talk.request(93, 0).u32(talk.id(number)).u32(source).u32(mask).u16(0).u16(0).u16(0).u16(u16::MAX).u16(u16::MAX).u16(u16::MAX).u16(x).u16(y);
+            talk.send(request);
+        }
+        // 作れたものは捨てられる。
+        for number in [10, 11, 12] {
+            on(talk, 95, number);
+        }
+    }
+
+    #[test]
+    fn shaped_cursors_match_xvfb() {
+        compare(Order::Little, shaped_cursors);
+        compare(Order::Big, shaped_cursors);
+    }
+
     #[test]
     fn window_attributes_match_xvfb() {
         compare(Order::Little, window_attributes);
