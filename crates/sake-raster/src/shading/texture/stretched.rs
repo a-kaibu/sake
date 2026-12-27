@@ -4,7 +4,8 @@
 //! 引き伸ばしは長さの二乗を二つの一歩の張る面積で割った値で、軸の長さ (短い向きは 1 テクセルより細く数えない) と使う上限で止める。
 //! 段は長さを引き伸ばしで割った長さから選ぶ。点は、混ぜる二つの段のそれぞれで、その段のテクセルを単位にして軸に並べる:
 //! 引き伸ばしが 1 なら真ん中の一点、2 以下なら真ん中から (引き伸ばし - 1) / 2 だけ前後の二点、それより大きければ
-//! 引き伸ばし / (使う上限 + 1) ごとに使う上限の数の点。段ごとに点を同じ重みで足してから、段を混ぜる。
+//! 引き伸ばし / (使う上限 + 1) ごとに使う上限の数の点。二つ目より後の点は、前の点の座標 (テクスチャ全体を 1 とする単位) に
+//! 一歩を単精度で足して置く (座標が大きいと丸めが積もる。guest/d3d11anisofar.golden)。段ごとに点を同じ重みで足してから、段を混ぜる。
 
 use super::*;
 use crate::shading::program::PARTS;
@@ -69,20 +70,31 @@ impl Footprint {
         }
     }
 
-    /// 大きさ `size` の段で、真ん中の座標 `at` のまわりの点 `place` の座標。
+    /// 大きさ `size` の段で、真ん中の座標 `at` のまわりの点の座標。初めの [`Footprint::count`] 個を使う。
     ///
     /// # 契約
-    /// - 後: 冒頭の規則の並び @test(footprints_follow_the_longer_step)
-    pub(super) fn tap(&self, at: [f32; 2], size: [f32; 2], place: u16) -> [f32; 2] {
+    /// - 後: 冒頭の規則の並び @test(footprints_follow_the_longer_step) @test(sake::guests d3d11anisofar::the_default_host_matches_windows)
+    fn taps(&self, at: [f32; 2], size: [f32; 2]) -> [[f32; 2]; 16] {
         let Footprint { direction: [x, y], ratio, most, .. } = *self;
-        let share = match self.count() {
-            1 => return at,
-            2 => (ratio - 1.0) * (f32::from(place) - 0.5),
-            _ => (f32::from(place) - (f32::from(most) - 1.0) / 2.0) * ratio / (f32::from(most) + 1.0),
+        let (first, gap) = match self.count() {
+            1 => (0.0, 0.0),
+            2 => ((ratio - 1.0) * -0.5, ratio - 1.0),
+            _ => {
+                let gap = ratio / (f32::from(most) + 1.0);
+                ((f32::from(most) - 1.0) * -0.5 * gap, gap)
+            }
         };
         let [u, v] = at;
         let [width, height] = size;
-        [u + x * share / width, v + y * share / height]
+        let [across, down] = [x * gap / width, y * gap / height];
+        let mut next = [u + x * first / width, v + y * first / height];
+        let mut made = [at; 16];
+        for tap in &mut made {
+            *tap = next;
+            let [u, v] = next;
+            next = [u + across, v + down];
+        }
+        made
     }
 
     /// 大きさ `size` の段の、点ごとの標本 `load` の平均。
@@ -92,8 +104,8 @@ impl Footprint {
     pub(super) fn average<T: Mixed + Default, F: Fn([f32; 2]) -> Four<T>>(&self, size: [f32; 2], at: [f32; 2], load: F) -> Four<T> {
         let mut found = [[T::default(); PARTS]; 16];
         let mut count = usize::from(self.count());
-        for (place, found) in (0..self.count()).zip(found.iter_mut()) {
-            *found = load(self.tap(at, size, place));
+        for (tap, found) in self.taps(at, size).into_iter().take(count).zip(found.iter_mut()) {
+            *found = load(tap);
         }
         while count > 1 {
             count >>= 1;
@@ -153,7 +165,7 @@ mod tests {
         assert_eq!((found.ratio, found.lod, found.direction, found.count()), (8.0, 0.0, [1.0, 0.0], 16));
         let slow = footprint([0.0, 2.0], [1.0, 0.0], 16);
         assert_eq!((slow.ratio, slow.count()), (2.0, 2));
-        assert_eq!(slow.tap([0.0, 0.0], [1.0, 1.0], 0), [0.0, -0.5]);
+        assert_eq!(slow.taps([0.0, 0.0], [1.0, 1.0]).first(), Some(&[0.0, -0.5]));
         assert_eq!((footprint([8.0, 0.0], [0.0, 1.0], 6).count(), footprint([8.0, 0.0], [0.0, 1.0], 6).lod), (4, 1.0));
         assert_eq!(footprint([0.5, 0.0], [0.0, 0.25], 16).count(), 1);
         assert_eq!(found.average([8.0, 8.0], [0.0, 0.0], |_| [1.0_f32; 4]), [1.0; 4]);

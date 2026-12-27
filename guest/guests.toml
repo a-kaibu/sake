@@ -14303,6 +14303,11 @@ about = "Direct3D 11 の異方性の取り方"
 golden = true
 
 [[guest]]
+name = "d3d11anisofar"
+about = "Direct3D 11 の異方性の取り方を大きい座標で"
+golden = true
+
+[[guest]]
 name = "d3d11append"
 about = "Direct3D 11 の追記・取り出しと CopyStructureCount のゲスト (`guest/d3d11append.c`)。"
 golden = true
