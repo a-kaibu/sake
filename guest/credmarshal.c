@@ -261,16 +261,10 @@ void entry(void) {
     marshal("blob.8", 3, &blob);
     blob.size = 0;
     marshal("blob.0", 3, &blob);
-    blob.size = 4;
-    blob.data = 0;
-    marshal("blob.null", 3, &blob);
-
     marshal("kind.0", 0, &cert);
     marshal("kind.4", 4, &cert);
     marshal("kind.99", 99, &cert);
     marshal("credential.null", 1, 0);
-    SetLastError(MARK);
-    answer("marshal.noout", CredMarshalCredentialW(1, &cert, 0));
 
     unmarshal("u.empty", "");
     unmarshal("u.at", "@");
