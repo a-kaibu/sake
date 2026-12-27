@@ -90,6 +90,17 @@ static void others(TRACEHANDLE live) {
         report("event", TraceEvent(VALUES[i], event));
         report("unregister", UnregisterTraceGuids(VALUES[i]));
     }
+    /* 番号の下の 16 ビット (ロガーの番号) の受け付けられる境と、TraceEvent の特別な番号を探す。 */
+    for (i = 0x42; i < 0x7F; i++) {
+        SetLastError(0x1234);
+        GetTraceEnableLevel(i);
+        line("id", i);
+        line(" error", GetLastError());
+    }
+    SetLastError(0x1234);
+    report("event-1ffff", TraceEvent(0x1FFFF, event));
+    report("event-fffffffe", TraceEvent(0xFFFFFFFEull, event));
+    report("event-1ffffffff", TraceEvent(0x1FFFFFFFFull, event));
     header(47);
     report("event-short", TraceEvent(~0ull, event));
     header(48);
