@@ -109,6 +109,27 @@ static void decoded(void *point) {
     drop(&into);
 }
 
+/* 有限でない値と非正規化数の答え。 */
+static void special(void *point) {
+    static const unsigned short HALVES[8] = {0x7C00, 0xFC00, 0x7E00, 0x7C01, 0xFE55, 0x0001, 0x83FF, 0x8000};
+    static const DWORD SINGLES[8] = {0x7F800000, 0xFF800000, 0x7FC00000, 0x7F800001, 0xFFD55555, 0x00000001, 0x807FFFFF, 0x80000000};
+    TEXTURE2 halves = {8, 1, 1, 1, 54, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0}, singles = {8, 1, 1, 1, 41, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0};
+    INITIAL first = {HALVES, sizeof HALVES, 0}, second = {SINGLES, sizeof SINGLES, 0};
+    TARGET into = target(8, 1, FLOATS);
+    void *memory, *view;
+    memory = texture(&halves, &first);
+    view = view_of(memory);
+    sampled("special.halves", &into, view, point, 0, 1);
+    release(view);
+    release(memory);
+    memory = texture(&singles, &second);
+    view = view_of(memory);
+    sampled("special.singles", &into, view, point, 0, 1);
+    release(view);
+    release(memory);
+    drop(&into);
+}
+
 void entry(void) {
     void *point, *linear;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -119,6 +140,7 @@ void entry(void) {
     linear = sampler_of(0x15);
     formats(point, linear, edged(0), edged(0x15));
     decoded(point);
+    special(point);
     put("d3d11texels: end\r\n");
     ExitProcess(42);
 }
