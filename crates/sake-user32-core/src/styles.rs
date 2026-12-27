@@ -5,6 +5,9 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+/// WS_SYSMENU。
+pub const WS_SYSMENU: u32 = 0x0008_0000;
+
 /// WS_VISIBLE。
 pub const WS_VISIBLE: u32 = 0x1000_0000;
 /// WS_CLIPSIBLINGS。

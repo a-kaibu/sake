@@ -36,6 +36,8 @@ pub enum Op {
     Picture(Area, Picture),
     /// 矩形の幅に合わせ、薄めて重ねる絵。
     Sliced(Area, Sliced),
+    /// 矩形の画素に、不透明度を先に掛けた 0xAARRGGBB の画素を重ねる (32 ビットの面)。
+    Veil(Area, u32),
     /// これより後の全てを、矩形の中だけに描く。
     Within(Area),
 }
@@ -54,6 +56,7 @@ impl Op {
             Op::Opaque(area, color) => Op::Opaque(area.shift(across), *color),
             Op::Picture(area, picture) => Op::Picture(area.shift(across), *picture),
             Op::Sliced(area, sliced) => Op::Sliced(area.shift(across), *sliced),
+            Op::Veil(area, pixel) => Op::Veil(area.shift(across), *pixel),
             Op::Within(area) => Op::Within(area.shift(across)),
         }
     }
@@ -136,6 +139,10 @@ pub fn draw(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, ops: &[Op]) 
             Op::Opaque(area, color) => {
                 let target = target(ctx, api, dc, within)?;
                 super::sprite::flat(ctx, api, &target, *area, *color)?;
+            }
+            Op::Veil(area, pixel) => {
+                let target = target(ctx, api, dc, within)?;
+                super::sprite::veil(ctx, api, &target, *area, *pixel)?;
             }
             Op::Picture(area, picture) => {
                 let target = target(ctx, api, dc, within)?;

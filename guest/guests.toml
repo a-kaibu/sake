@@ -2641,6 +2641,13 @@ about = "実行ファイルを起こす ShellExecuteA/W/ExW のゲスト (`guest
 golden = true
 
 [[guest]]
+name = "winprops"
+about = "ウィンドウのプロパティの保管所 (SHGetPropertyStoreForWindow) のゲスト (`guest/winprops.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "devbitmap"
 about = "画面と同じ形式のビットマップの画素のゲスト (`guest/devbitmap.c`)。"
 golden = true
@@ -5536,6 +5543,18 @@ codepage = 1252
 [[guest]]
 name = "statuspaint6"
 about = "コモンコントロール版 6 の msctls_statusbar32 の描画を問うゲスト (`guest/statuspaint6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "toolbarshow"
+about = "画面に出した ToolbarWindow32 の絵を問うゲスト (`guest/toolbarshow.c`、コモンコントロール版 5.82)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "toolbarshow6"
+about = "画面に出した ToolbarWindow32 の絵を問うゲスト (`guest/toolbarshow6.c`、コモンコントロール版 6)。"
 golden = true
 codepage = 1252
 
@@ -14012,6 +14031,12 @@ codepage = 1252
 [[guest]]
 name = "dlgsibling"
 about = "活性のウィンドウが持ち主の持つ別のポップアップのときのモーダルのダイアログの順を問うゲスト (`guest/dlgsibling.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dlgnodef"
+about = "既定の押しボタンの無いモーダルのダイアログの DM_GETDEFID を問うゲスト (`guest/dlgnodef.c`)。"
 golden = true
 codepage = 1252
 
