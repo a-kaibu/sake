@@ -39,6 +39,7 @@ sake-dbus = { path = "crates/sake-dbus" }
 sake-ddraw = { path = "crates/sake-ddraw" }
 sake-ddraw-core = { path = "crates/sake-ddraw-core" }
 sake-display = { path = "crates/sake-display" }
+sake-dnsapi-core = { path = "crates/sake-dnsapi-core" }
 sake-drive = { path = "crates/sake-drive" }
 sake-dsound = { path = "crates/sake-dsound" }
 sake-dsound-core = { path = "crates/sake-dsound-core" }

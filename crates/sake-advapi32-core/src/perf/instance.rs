@@ -142,7 +142,7 @@ impl Operation for DeleteInstance {
             return Err(refusal(PerfCase::UnknownProvider));
         }
         state.perf.instances.remove(&instance.get()).ok_or(refusal(PerfCase::UnknownInstance))?;
-        Ok(Step::Ask(Release(vec![instance.get()]), Deleting))
+        Ok(Step::Ask(Release { block: instance.get() }, Deleting))
     }
 
     fn resume(_: Providing<'_>, _: Deleting, released: bool) -> Result<Step<Release, Deleting>, Halt> {

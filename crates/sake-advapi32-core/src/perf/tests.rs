@@ -114,9 +114,9 @@ fn a_value_goes_only_into_its_own_form() {
     assert_eq!(reference, Answer::new(87));
     assert_eq!([word(&memory, BLOCK + 32), word(&memory, BLOCK + 40), word(&memory, BLOCK + 44)], [7, 2, 1]);
     let delete = DeleteInstance::start(providing(&mut perf, &mut memory), (handle, block)).unwrap();
-    assert!(matches!(delete, Step::Ask(sake_winapi::alloc::Release(ref blocks), _) if blocks == &[BLOCK]));
+    assert!(matches!(delete, Step::Ask(sake_winapi::alloc::Release { block: BLOCK }, _)));
     let stop = StopProvider::start(providing(&mut perf, &mut memory), (handle,)).unwrap();
-    assert!(matches!(stop, Step::Ask(sake_winapi::alloc::Release(ref blocks), _) if blocks.is_empty()));
+    assert!(matches!(stop, Step::Done(answer) if answer == Answer::new(0)));
 }
 
 fn query(perf: &mut Perf, memory: &mut BTreeMap<u32, u8>) -> Handle {

@@ -1,4 +1,4 @@
-//! ヒープのブロックを取る頼み ([`Allocate`]) と返す頼み ([`Release`]) の運び方。その場で済む。
+//! ヒープのブロックを取る頼み ([`Allocate`]) と放す頼み ([`Release`]) の運び方。その場で済む。
 
 use core::fmt::Debug;
 
@@ -34,7 +34,8 @@ impl<D: DllState> Carry<D> for Allocate {
 
 impl<D: DllState> Carry<D> for Release {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D>, keep: Keep<N>) -> Result<Carried<bool, N>, End> {
-        Ok(Carried::Now(self.0.into_iter().all(|block| ctx.heap_free(block)), keep))
+        let freed = ctx.heap_free(self.block);
+        Ok(Carried::Now(freed, keep))
     }
 
     fn received(_: Arrived<'_>) -> Result<bool, End> {

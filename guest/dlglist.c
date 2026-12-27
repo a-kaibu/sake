@@ -13,6 +13,8 @@ typedef LRESULT(CALLBACK *DLGPROC)(HWND, UINT, WPARAM, LPARAM);
 
 IMPORT BOOL WINAPI InitCommonControlsEx(const DWORD *init);
 IMPORT LRESULT WINAPI DialogBoxIndirectParamW(HINSTANCE instance, const void *tmpl, HWND owner, DLGPROC proc, LPARAM param);
+IMPORT HWND WINAPI GetParent(HWND hwnd);
+IMPORT int WINAPI GetDlgCtrlID(HWND hwnd);
 IMPORT BOOL WINAPI EndDialog(HWND hwnd, LRESULT result);
 IMPORT HWND WINAPI GetDlgItem(HWND hwnd, int id);
 IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
@@ -39,6 +41,14 @@ IMPORT HANDLE WINAPI AddFontMemResourceEx(const void *font, DWORD size, void *re
 #define LVM_INSERTITEMW 0x104Du
 #define LVM_INSERTCOLUMNW 0x1061u
 #define LVM_GETCOLUMNWIDTH 0x101Du
+#define LVM_GETHEADER 0x101Fu
+#define LVM_GETSTRINGWIDTHW 0x1057u
+#define HDN_ITEMCHANGINGW 0xFFFFFEC0u
+#define HDN_ITEMCHANGEDW 0xFFFFFEBFu
+#define LVM_SETCOLUMNWIDTH 0x101Eu
+#define LVM_DELETEALLITEMS 0x1009u
+#define LVM_GETITEMTEXTW 0x1073u
+#define LVM_SETITEMTEXTW 0x1074u
 #define LVM_GETUNICODEFORMAT 0x2006u
 #define ICC_LISTVIEW_CLASSES 0x0001u
 #define MARK 1234u
@@ -69,6 +79,19 @@ typedef struct {
     UINT id;
     UINT code;
 } Notify;
+
+typedef struct {
+    Notify header;
+    int item;
+    int button;
+    const struct {
+        UINT mask;
+        int cxy;
+    } *changed;
+} HeaderNotify;
+
+/* WM_NOTIFY の見出しの知らせを比べる一覧の見出しのウィンドウ。 */
+static HWND heading_window;
 
 typedef unsigned short WORD;
 
@@ -175,6 +198,93 @@ static void rects(const char *name, HWND list) {
     }
 }
 
+/* 副項目の番号を持つ列 (LVCF_WIDTH・LVCF_TEXT・LVCF_SUBITEM。7zG.exe の列の形) を足し、副項目の文字を往復させる。 */
+static void column_with_subitem(HWND list) {
+    static WCHAR heading[] = {'s', 'u', 'b', 0};
+    static WCHAR two[] = {'t', 'w', 'o', 0};
+    static WCHAR got[8];
+    Column column = {0xE, 0x10002, 50, heading, 0, 1};
+    Item item = {0, 0, 1, 0, 0, two, 0, 0, 0};
+    line("  column.sub", (DWORD)SendMessageW(list, LVM_INSERTCOLUMNW, 1, (LPARAM)&column));
+    line("  column.sub.width", (DWORD)SendMessageW(list, LVM_GETCOLUMNWIDTH, 1, 0));
+    line("  column.sub.set", (DWORD)SendMessageW(list, LVM_SETITEMTEXTW, 0, (LPARAM)&item));
+    item.text = got;
+    item.text_max = 8;
+    line("  column.sub.length", (DWORD)SendMessageW(list, LVM_GETITEMTEXTW, 0, (LPARAM)&item));
+    line("  column.sub.first", (DWORD)got[0]);
+    rects("  column.sub.rect", list);
+}
+
+/* 列の幅の指定 `width` (-1 は LVSCW_AUTOSIZE、-2 は LVSCW_AUTOSIZE_USEHEADER。7zG.exe は MAKELPARAM で下位の語に渡す)。 */
+static void resize(const char *name, HWND list, WPARAM column, int width) {
+    SetLastError(MARK);
+    put(name);
+    field("answer", (DWORD)SendMessageW(list, LVM_SETCOLUMNWIDTH, column, (LPARAM)(DWORD)(WORD)width));
+    field("width", (DWORD)SendMessageW(list, LVM_GETCOLUMNWIDTH, column, 0));
+    field("error", GetLastError());
+    put("\r\n");
+}
+
+static void column_widths(HWND list) {
+    static WCHAR wide[] = {'W', 'W', 'W', 'W', 'W', 'W', 'W', 'W', 0};
+    static WCHAR empty[] = {0};
+    Item item = {0, 0, 0, 0, 0, wide, 0, 0, 0};
+    static WCHAR name[] = {'n', 'a', 'm', 'e', 0};
+    static WCHAR two[] = {'t', 'w', 'o', 0};
+    static WCHAR one[] = {'o', 'n', 'e', 0};
+    char cls[32];
+    RECT header_rect, list_rect;
+    heading_window = (HWND)SendMessageW(list, LVM_GETHEADER, 0, 0);
+    GetClassNameA(heading_window, cls, sizeof cls);
+    put("  header.window class=");
+    put(cls);
+    field("style", (DWORD)GetWindowLongA(heading_window, GWL_STYLE));
+    field("ex", (DWORD)GetWindowLongA(heading_window, GWL_EXSTYLE));
+    field("visible", (DWORD)IsWindowVisible(heading_window));
+    field("parent.list", (DWORD)(GetParent(heading_window) == list));
+    field("id", (DWORD)GetDlgCtrlID(heading_window));
+    GetWindowRect(heading_window, &header_rect);
+    GetWindowRect(list, &list_rect);
+    field("left", (DWORD)(header_rect.left - list_rect.left));
+    field("top", (DWORD)(header_rect.top - list_rect.top));
+    field("width", (DWORD)(header_rect.right - header_rect.left));
+    field("height", (DWORD)(header_rect.bottom - header_rect.top));
+    put("\r\n");
+    item.item = 1;
+    item.subitem = 1;
+    item.text = two;
+    SendMessageW(list, LVM_SETITEMTEXTW, 1, (LPARAM)&item);
+    item.subitem = 0;
+    item.text = wide;
+    item.item = 0;
+    line("  string.name", (DWORD)SendMessageW(list, LVM_GETSTRINGWIDTHW, 0, (LPARAM)name));
+    line("  string.one", (DWORD)SendMessageW(list, LVM_GETSTRINGWIDTHW, 0, (LPARAM)one));
+    line("  string.two", (DWORD)SendMessageW(list, LVM_GETSTRINGWIDTHW, 0, (LPARAM)two));
+    line("  string.wide", (DWORD)SendMessageW(list, LVM_GETSTRINGWIDTHW, 0, (LPARAM)wide));
+    resize("  set", list, 0, 70);
+    resize("  auto", list, 0, -1);
+    resize("  auto.sub", list, 1, -1);
+    resize("  header", list, 0, -2);
+    resize("  header.sub", list, 1, -2);
+    SendMessageW(list, LVM_SETITEMTEXTW, 1, (LPARAM)&item);
+    resize("  auto.long", list, 0, -1);
+    resize("  header.long", list, 0, -2);
+    item.text = empty;
+    SendMessageW(list, LVM_SETITEMTEXTW, 1, (LPARAM)&item);
+    SendMessageW(list, LVM_SETITEMTEXTW, 0, (LPARAM)&item);
+    resize("  auto.empty.text", list, 0, -1);
+    line("  clear", (DWORD)SendMessageW(list, LVM_DELETEALLITEMS, 0, 0));
+    resize("  auto.no.rows", list, 0, -1);
+    resize("  auto.no.rows.sub", list, 1, -1);
+    resize("  header.no.rows", list, 0, -2);
+    resize("  header.no.rows.sub", list, 1, -2);
+    resize("  set.zero", list, 0, 0);
+    /* 無い列の LVM_GETCOLUMNWIDTH の答えは決まらない値なので、指定の答えだけを書く。 */
+    SetLastError(MARK);
+    line("  set.missing", (DWORD)SendMessageW(list, LVM_SETCOLUMNWIDTH, 5, 10));
+    line("  set.missing.error", GetLastError());
+}
+
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     static WCHAR name[] = {'n', 'a', 'm', 'e', 0};
     static WCHAR one[] = {'o', 'n', 'e', 0};
@@ -187,6 +297,15 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         field("msg", msg);
         if (msg == WM_NOTIFY) {
             field("code", ((Notify *)lparam)->code);
+            if (((Notify *)lparam)->code == HDN_ITEMCHANGINGW || ((Notify *)lparam)->code == HDN_ITEMCHANGEDW) {
+                const HeaderNotify *note = (const HeaderNotify *)lparam;
+                field("from.header", (DWORD)(note->header.from == heading_window));
+                field("id", note->header.id);
+                field("item", (DWORD)note->item);
+                field("button", (DWORD)note->button);
+                field("mask", note->changed->mask);
+                field("cxy", (DWORD)note->changed->cxy);
+            }
         }
         put("\r\n");
     }
@@ -207,6 +326,8 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     rects("  rect", list);
     line("  extended", (DWORD)SendMessageW(list, LVM_SETEXTENDEDLISTVIEWSTYLE, 0, LVS_EX_FULLROWSELECT));
     rects("  extended.rect", list);
+    column_with_subitem(list);
+    column_widths(list);
     EndDialog(hwnd, 7);
     return TRUE;
 }

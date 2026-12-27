@@ -113,9 +113,14 @@ pub fn set_counter_set_info(state: Providing<'_>, (provider, template, size): (H
     Ok(Answer::new(0))
 }
 
-/// PerfStopProvider の続き。
-#[derive(Clone, Copy, Debug, Save)]
-pub struct Stopping;
+/// PerfStopProvider の続き。まだ返していない塊。
+#[derive(Clone, Debug, Save)]
+pub struct Stopping(Vec<u32>);
+
+/// `blocks` を一つずつ返し、無くなれば 0。
+fn release_next(mut blocks: Vec<u32>) -> Step<Release, Stopping> {
+    if let Some(block) = blocks.pop() { Step::Ask(Release { block }, Stopping(blocks)) } else { Step::Done(Answer::new(0)) }
+}
 
 /// PerfStopProvider(Provider)。残っているインスタンスの塊も返す。
 pub struct StopProvider;
@@ -140,10 +145,10 @@ impl Operation for StopProvider {
         for block in &blocks {
             state.perf.instances.remove(block);
         }
-        Ok(Step::Ask(Release(blocks), Stopping))
+        Ok(release_next(blocks))
     }
 
-    fn resume(_: Providing<'_>, _: Stopping, released: bool) -> Result<Step<Release, Stopping>, Halt> {
-        if released { Ok(Step::Done(Answer::new(0))) } else { Err(refusal(PerfCase::ForeignBlock)) }
+    fn resume(_: Providing<'_>, next: Stopping, released: bool) -> Result<Step<Release, Stopping>, Halt> {
+        if released { Ok(release_next(next.0)) } else { Err(refusal(PerfCase::ForeignBlock)) }
     }
 }

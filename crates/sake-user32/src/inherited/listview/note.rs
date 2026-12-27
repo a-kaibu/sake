@@ -14,6 +14,14 @@ use crate::User;
 use crate::cases::User32Case;
 use crate::inherited::Inherited;
 
+/// HDITEMW の HDI_WIDTH。
+const HDI_WIDTH: u32 = 1;
+/// NMHEADERW の pitem の位置と、後ろに置く HDITEMW の位置。
+pub(crate) const HEADING_POINTER: usize = 20;
+pub(crate) const HEADING_ITEM: usize = 24;
+/// NMHEADERW と HDITEMW の長さ。
+const HEADING_LENGTH: usize = HEADING_ITEM + 48;
+
 /// NMLVDISPINFOA の LVITEMA の残りの欄 (iIndent から iGroup まで)。
 const ITEM_REST: usize = 6;
 
@@ -104,6 +112,17 @@ pub enum Note {
     },
     /// LVN_INCREMENTALSEARCH (NMLVFINDITEM)。値は打った字の番地。
     Searching(u32),
+    /// HDN_ITEMCHANGINGW か HDN_ITEMCHANGEDW (NMHEADERW と後ろの HDITEMW)。
+    Heading {
+        /// 見出しのウィンドウ。
+        header: u32,
+        /// 知らせの番号。
+        code: u32,
+        /// 列。
+        item: u32,
+        /// 幅。
+        width: u32,
+    },
 }
 
 /// 親に文字を問う NMLVDISPINFO の中身。
@@ -141,6 +160,12 @@ pub(crate) fn note_bytes(user: &User, hwnd: Hwnd, note: Note) -> Result<Vec<u8>,
             let code = if list.unicode { LVN_INCREMENTALSEARCHW } else { LVN_INCREMENTALSEARCHA };
             return Ok(le_bytes(&[hwnd.0, list.id, code, 0, FIND_FLAGS, text, NONE, 0, 0, 0]));
         }
+        // hwndFrom は見出し、idFrom は 0。pitem は [`HEADING_ITEM`] の HDITEMW を指す (mask は HDI_WIDTH、他の欄は 0)。
+        Note::Heading { header, code, item, width } => {
+            let mut block = le_bytes(&[header, 0, code, item, 0, 0, HDI_WIDTH, width]);
+            block.resize(HEADING_LENGTH, 0);
+            return Ok(block);
+        }
         Note::Return => return Ok(le_bytes(&[hwnd.0, list.id, NM_RETURN])),
         Note::Plain(code) => return Ok(le_bytes(&[hwnd.0, list.id, code])),
         // 実機の uNewState・uOldState・lParam は定まらない値で、ここでは 0。
@@ -172,7 +197,7 @@ pub(crate) fn note_bytes(user: &User, hwnd: Hwnd, note: Note) -> Result<Vec<u8>,
         Note::Inserted(item) => (LVN_INSERTITEM, item, 0, 0, 0, 0),
         Note::Deleting(item) => (LVN_DELETEITEM, item, 0, 0, 0, param(item)?),
         Note::DeletingAll => (LVN_DELETEALLITEMS, NONE, 0, 0, 0, 0),
-        Note::Key(_) | Note::Return | Note::Activate(_) | Note::Plain(_) | Note::Clicked { .. } | Note::Dragging { .. } | Note::Searching(_) => return Err(sake::win::state("キーの知らせは NMLISTVIEW でない")),
+        Note::Key(_) | Note::Return | Note::Activate(_) | Note::Plain(_) | Note::Clicked { .. } | Note::Dragging { .. } | Note::Searching(_) | Note::Heading { .. } => return Err(sake::win::state("キーの知らせは NMLISTVIEW でない")),
     };
     Ok(le_bytes(&[hwnd.0, list.id, code, item, 0, new, old, changed, 0, 0, param]))
 }

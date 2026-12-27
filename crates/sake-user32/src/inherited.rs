@@ -17,6 +17,7 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
 use sake::win::Reply;
+use sake::win::callback::Arg;
 use super::{Family, Hwnd, Role};
 
 /// 引き継いだウィンドウの、元の手続きの状態。
@@ -85,6 +86,19 @@ pub(crate) fn notice_bytes(user: &User, notice: Notice) -> Result<Vec<u8>, End> 
         Notice::Tab { tab: hwnd, code } => tab::input::note_bytes(user, hwnd, None, code),
         Notice::TabKey { tab: hwnd, vk, flags } => tab::input::key_bytes(user, hwnd, vk, flags),
     }
+}
+
+/// 知らせ `notice` の中身を、中の番地を持つ形も含めて渡す。
+///
+/// # 契約
+/// - 拒む: [`notice_bytes`] の拒むもの
+/// - 後: 見出しの知らせは pitem が後ろの HDITEMW を指す @test(sake::guests dlglist::the_default_host_matches_windows)
+pub(crate) fn notice_arg(user: &User, notice: Notice) -> Result<Arg, End> {
+    let bytes = notice_bytes(user, notice)?;
+    Ok(match notice {
+        Notice::List { note: listview::Note::Heading { .. }, .. } => Arg::Linked { bytes, pointer: listview::HEADING_POINTER, target: listview::HEADING_ITEM },
+        Notice::List { .. } | Notice::Tab { .. } | Notice::TabKey { .. } => Arg::Block(bytes),
+    })
 }
 
 /// 元の手続きを呼んだウィンドウ。

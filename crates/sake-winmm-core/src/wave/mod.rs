@@ -3,6 +3,7 @@
 
 pub mod clip;
 pub mod header;
+pub mod open;
 pub mod pcm;
 pub mod play;
 pub mod queue;

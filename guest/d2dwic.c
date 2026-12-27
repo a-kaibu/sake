@@ -513,6 +513,82 @@ static void made_by_wic(void) {
     wrapped(wic, made);
 }
 
+/* 装置の文脈の CreateBitmapFromWicBitmap (1.1)。記述は形式、透け、点の数、選択肢、色の文脈の六語。 */
+static void context_created(const char *name, void *context, void *from, const DWORD *properties, int draw) {
+    void *made = UNTOUCHED;
+    DWORD hr;
+    put(name);
+    put(" calls:");
+    hr = SLOT(CALL3, context, CONTEXT_CREATE_BITMAP_FROM_WIC_BITMAP)(context, (DWORD)from, (DWORD)properties, (DWORD)&made);
+    put("\r\n");
+    made_line("  made", hr, &made);
+    line("  source.refs", source.refs);
+    if (hr != 0) {
+        return;
+    }
+    structure("  pixels", made, BITMAP_GET_PIXEL_SIZE, 2);
+    structure("  format", made, BITMAP_GET_PIXEL_FORMAT, 2);
+    {
+        static const DWORD bitmap1[4] = {0xa898a84cu, 0x45883873u, 0xbfeb8bb0u, 0x41f08d97u};
+        DWORD got[3];
+        void *newer = UNTOUCHED;
+        fill(got, 3);
+        SLOT(CALL2, made, BITMAP_GET_DPI)(made, (DWORD)&got[0], (DWORD)&got[1]);
+        words("  dpi", got, 3);
+        line("  query", SLOT(CALL2, made, D3D9_QUERY_INTERFACE)(made, (DWORD)bitmap1, (DWORD)&newer));
+        line("  options", SLOT(CALL0, made, BITMAP_GET_OPTIONS)(made));
+        if (newer != UNTOUCHED && newer != NULL) {
+            release_line("  newer.release", newer);
+        }
+    }
+    if (draw) {
+        painted(made);
+    }
+    release_line("  release", made);
+}
+
+static void context_bitmaps(void) {
+    static const DWORD context_iid[4] = {0xe8f7fe7a, 0x466d191c, 0x569795ad, 0x98a9bd78};
+    static const DWORD made[][4] = {{0, 0, 0, 0}, {0, PREMULTIPLIED, 0, 0}, {BGRA, PREMULTIPLIED, 0, 0}, {BGRA, 3, 0, 0}, {88, 3, 0, 0},
+                                    {0, 0, 1, 0},  {0, 0, 2, 0},             {0, 0, 3, 0},                {0, 0, 4, 0},       {0, 0, 8, 0}};
+    DWORD properties[6], i;
+    void *context = NULL;
+    line("context", SLOT(CALL2, target, D3D9_QUERY_INTERFACE)(target, (DWORD)context_iid, (DWORD)&context));
+    source_new(PBGRA);
+    context_created("context.null", context, &source, NULL, 1);
+    source_new(BGRA32);
+    context_created("context.straight", context, &source, NULL, 0);
+    for (i = 0; i < sizeof made / sizeof made[0]; i++) {
+        properties[0] = made[i][0];
+        properties[1] = made[i][1];
+        properties[2] = 0;
+        properties[3] = 0;
+        properties[4] = made[i][2];
+        properties[5] = 0;
+        words("properties", properties, 6);
+        source_new(PBGRA);
+        context_created("context.given", context, &source, properties, 0);
+    }
+    properties[0] = 0;
+    properties[1] = 0;
+    properties[2] = DOTS144;
+    properties[3] = DOTS120;
+    properties[4] = 0;
+    properties[5] = 0;
+    source_new(BGR32);
+    context_created("context.dots", context, &source, properties, 0);
+    /* 描画先の点の数が 96 でないときの、点の数を頼まないビットマップ。 */
+    SLOT(CALL2, target, TARGET_SET_DPI)(target, DOTS144, DOTS120);
+    source_new(PBGRA);
+    context_created("context.dotted.null", context, &source, NULL, 0);
+    properties[2] = 0;
+    properties[3] = 0;
+    source_new(PBGRA);
+    context_created("context.dotted.zero", context, &source, properties, 0);
+    SLOT(CALL2, target, TARGET_SET_DPI)(target, DOTS96, DOTS96);
+    release_line("context.release", context);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     paint_start("d2dwic");
@@ -523,6 +599,7 @@ void entry(void) {
     answering();
     dotted_target();
     made_by_wic();
+    context_bitmaps();
     release(target);
     target_end("d2dwic");
     ExitProcess(42);

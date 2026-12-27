@@ -5,10 +5,10 @@ use sake::guest::Va;
 use sake::win::args::{Coord, DataLength, Extent, Hbitmap, Hdc, Number, RasterOp};
 
 use crate::cases::Gdi32Case;
-use sake_raster::gdi::colormap::Colormap;
-use sake_raster::gdi::gradient::{self, Corner, Dither, Ink, Ramp, Shade, Span};
+use sake_raster::gdi::gradient::{self, Corner};
+use sake_gdi32_core::blt::{Figures, Gradient};
 use crate::mapping::{Mapped as _, Shift};
-use crate::surface::{Operands, Region};
+use crate::surface::Operands;
 use super::pixel::{Mix, Placing, mix_of};
 use sake_gdi32_core::blt::{self, Source};
 use super::rows::replace;
@@ -275,6 +275,11 @@ impl Vertex {
     }
 }
 
+/// GRADIENT_FILL_RECT_V。
+const RECT_V: u32 = 1;
+/// GRADIENT_FILL_TRIANGLE。
+const TRIANGLES: u32 = 2;
+
 /// GradientFill と GdiGradientFill: 矩形と三角形のグラデーション。
 ///
 /// 実機で測った規則 (guest/gdigrad.golden、guest/msimg.golden、guest/gradtri.golden、guest/gradrect.golden):
@@ -307,106 +312,17 @@ pub fn fill_gradient(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, vertice
     let Some(extent) = gradient::extent(&corners, indices.iter().copied()) else { return Ok(Reply::Return(FALSE)) };
     let clipped = target.clip.intersect(extent);
     let Some(bounds) = clipped.bounds() else { return Ok(Reply::Return(TRUE)) };
-    let map = colormap_of(&target.pixels);
-    let ink = ink_of(&target.pixels, map.as_ref(), ctx.dll().halftone_palette(target.dc.palette));
-    if mode.0 == TRIANGLES {
+    let halftone_palette = ctx.dll().halftone_palette(target.dc.palette);
+    let figures = if mode.0 == TRIANGLES {
         let mesh: Vec<[u32; 3]> = indices.as_chunks::<3>().0.to_vec();
-        let (shades, drawn) = gradient::triangles(corners, &mesh, extent, bounds);
-        for shade in &shades {
-            gradient_triangle(ctx, &target, &clipped, ink, shade)?;
-        }
-        return Ok(Reply::Return(if drawn { TRUE } else { FALSE }));
-    }
-    for &[first, second] in indices.as_chunks::<2>().0 {
-        let (Some(first), Some(second)) = (corners.get(host_len(first)).copied(), corners.get(host_len(second)).copied()) else { continue };
-        gradient_rect(ctx, &target, &clipped, ink, &gradient::rectangle([first, second], mode.0 == RECT_V))?;
-    }
-    Ok(Reply::Return(TRUE))
-}
-
-/// 面の色表の逆引きの表。直の色の面は `None`。
-///
-/// # 契約
-/// - 後: 上の通り @test(sake::guests gradpal::the_default_host_matches_windows)
-fn colormap_of(pixels: &Pixels) -> Option<Colormap> {
-    pixels.layout().depth().masks().is_none().then(|| {
-        let colors: Vec<[u8; 3]> = pixels.palette().iter().map(|quad| quad.rgb()).map(|color| [color.red, color.green, color.blue]).collect();
-        Colormap::new(&colors)
-    })
-}
-
-/// グラデーションを塗る面の画素の形式。`map` は [`colormap_of`] の表で、`halftone` は DC のパレットが中間調のパレットか。
-/// 白黒のビットマップには何も描かれないので `None` (GradientFill は TRUE を返して画素を変えない。guest/gradpal.golden)。
-///
-/// # 契約
-/// - 後: 上の通り @test(sake::guests gradrect::the_default_host_matches_windows) @test(sake::guests gradpal::the_default_host_matches_windows)
-fn ink_of<'a>(pixels: &Pixels, map: Option<&'a Colormap>, halftone: bool) -> Option<Ink<'a>> {
-    if matches!(pixels, Pixels::Device { format: Format::Mono, .. }) {
-        return None;
-    }
-    match pixels.layout().depth() {
-        Depth::Indexed1 => map.map(|map| Ink::Indexed(map, Dither::Bilevel)),
-        Depth::Indexed4 => map.map(|map| Ink::Indexed(map, Dither::Cube3)),
-        Depth::Indexed8 => map.map(|map| Ink::Indexed(map, if halftone { Dither::Cube6 } else { Dither::Cube3 })),
-        Depth::Rgb555 => Some(Ink::Rgb555),
-        Depth::Rgb565 => Some(Ink::Rgb565),
-        Depth::Rgb24 => Some(Ink::Bgr24),
-        Depth::Rgb32 => Some(Ink::Bgra32),
-    }
-}
-
-/// 一行の区間の `part` の中の画素を塗る。
-///
-/// # 契約
-/// - 拒む: 帯を読み書きできないか、番号の色の面で逆引きの表に書かれないますの色なら `End`
-/// - 後: `part` の中の区間の画素を [`gradient::Span::at`] の色にする。`ink` が `None` なら何も変えない @test(sake::guests gradtri::the_default_host_matches_windows) @test(sake::guests gradrect::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 書けない帯の前の画素を書いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, Area, Option<Ink>, i64, &Span) -> Result<(), End>)]
-fn gradient_span(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, part: Area, ink: Option<Ink<'_>>, y: i64, span: &Span) -> Result<(), End> {
-    let row = Area { left: span.left.max(part.left), top: y, right: span.right.min(part.right), bottom: y.saturating_add(1) };
-    let Some(ink) = ink.filter(|_| row.left < row.right) else { return Ok(()) };
-    paint(ctx, &target.pixels, row, |x, y, _| ink.encode(span.at(i64::from(x)), Point { x: i64::from(x), y: i64::from(y) }).ok_or(unsupported("GradientFill", Gdi32Case::GradientColorOffTable)))
-}
-
-/// 三角形の clip の中の画素を塗る。
-///
-/// # 契約
-/// - 前: `ink` は `target` の面の形式
-/// - 拒む: 帯を読み書きできなければ `End`
-/// - 後: `clip` の中の区間の画素を塗る @test(sake::guests gradtri::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 前の行を書いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &Region, Option<Ink>, &Shade) -> Result<(), End>)]
-fn gradient_triangle(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, clip: &Region, ink: Option<Ink<'_>>, shade: &Shade) -> Result<(), End> {
-    let (top, bottom) = shade.rows();
-    for part in clip.areas() {
-        for y in top.max(part.top)..bottom.min(part.bottom) {
-            let Some(span) = shade.span(y) else { continue };
-            gradient_span(ctx, target, *part, ink, y, &span)?;
-        }
-    }
-    Ok(())
-}
-
-/// GRADIENT_FILL_RECT_V。
-const RECT_V: u32 = 1;
-/// GRADIENT_FILL_TRIANGLE。
-const TRIANGLES: u32 = 2;
-
-/// 矩形の clip の中の画素を塗る。
-///
-/// # 契約
-/// - 前: `ink` は `target` の面の形式
-/// - 拒む: 帯を読み書きできなければ `End`
-/// - 後: `clip` の中の画素を [`Ramp::span`] の色にする @test(sake::guests msimg::the_default_host_matches_windows) @test(sake::guests gradrect::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 前の行を書いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &Region, Option<Ink>, &Ramp) -> Result<(), End>)]
-fn gradient_rect(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, clip: &Region, ink: Option<Ink<'_>>, ramp: &Ramp) -> Result<(), End> {
-    for part in clip.intersect(ramp.area()).areas() {
-        for y in part.top..part.bottom {
-            gradient_span(ctx, target, *part, ink, y, &ramp.span(y))?;
-        }
-    }
-    Ok(())
+        Figures::Triangles(mesh)
+    } else {
+        Figures::Rectangles { pairs: indices.as_chunks::<2>().0.to_vec(), vertical: mode.0 == RECT_V }
+    };
+    let process = ctx.core().process;
+    let (gdi, _, _, env) = ctx.layers();
+    let drawn = Gradient { corners, figures, extent, halftone_palette }.draw(gdi, &mut sake::win::step::Guest::new(env, process), &target, &clipped, bounds).map_err(|halt| stopped(api, halt))?;
+    Ok(Reply::Return(if drawn { TRUE } else { FALSE }))
 }
 
 /// # 契約

@@ -751,6 +751,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipng"
+about = "幅や高さが負の長方形に絵を裏返して描く"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiphq"
 about = "高品質の補間の GDI+ の絵"
 golden = true
@@ -1685,6 +1691,12 @@ two_ways = true
 [[guest]]
 name = "waveloop"
 about = "waveOut の繰り返し再生と waveOutBreakLoop のゲスト (`guest/waveloop.c`)。"
+golden = true
+timed = true
+
+[[guest]]
+name = "waveopen"
+about = "waveOutOpen の知らせ方と指定の外れた値 (`guest/waveopen.c`)。"
 golden = true
 timed = true
 
@@ -14635,6 +14647,12 @@ compat = true
 [[guest]]
 name = "gl2loop"
 about = "GLSL の繰り返しを確かめるゲスト (`guest/gl2loop.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2glsl"
+about = "GLSL のどの書き方がコンパイルできるかを確かめるゲスト (`guest/gl2glsl.c`)。"
 golden = true
 compat = true
 

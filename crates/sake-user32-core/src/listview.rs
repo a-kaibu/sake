@@ -14,6 +14,7 @@
 //!   送る。
 
 use sake_save::Save;
+pub mod column;
 pub mod drag;
 pub mod ex;
 pub mod keys;

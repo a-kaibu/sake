@@ -969,6 +969,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-dnsapi-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-core",
+ "sake-kernel32-core",
+ "sake-net-core",
+ "sake-num",
+ "sake-save",
+ "sake-winapi",
+]
+
+[[package]]
 name = "sake-dsound"
 version = "0.1.0"
 dependencies = [
@@ -1665,6 +1678,7 @@ dependencies = [
  "sake-advapi32-core",
  "sake-cabinet-core",
  "sake-crypt32-core",
+ "sake-dnsapi-core",
  "sake-imagehlp-core",
  "sake-kernel32",
  "sake-kernel32-core",

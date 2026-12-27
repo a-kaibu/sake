@@ -1,4 +1,4 @@
-//! プロセスのヒープからブロックを取る頼み。
+//! プロセスのヒープのブロックを取り、放す頼み。
 
 use crate::step::Ask;
 
@@ -11,9 +11,12 @@ impl Ask for Allocate {
     type Reply = Option<Vec<u32>>;
 }
 
-/// これらのヒープのブロックを順に返す。全て返せれば `true`。一つでもヒープのブロックでなければ、残りは返さずに `false`。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Release(pub Vec<u32>);
+/// プロセスのヒープのブロックを放す。ヒープのブロックでなければ偽。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Release {
+    /// ブロックの番地。
+    pub block: u32,
+}
 
 impl Ask for Release {
     type Reply = bool;

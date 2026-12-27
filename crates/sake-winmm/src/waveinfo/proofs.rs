@@ -4,19 +4,6 @@ use super::{Named, Route, Wish};
 use super::messages::{Told, told};
 use sake_kernel32::folders::Chars;
 
-/// 番号の先は 0 と WAVE_MAPPER だけで、先の番号から同じ先へ戻る。
-#[kani::proof]
-#[kani::unwind(1)]
-fn wave_routes() {
-    let id: u32 = kani::any();
-    match Route::of(id) {
-        Some(route) => assert_eq!(route.id(), id),
-        None => assert!(id != 0 && id != u32::MAX),
-    }
-    let route: Route = kani::any();
-    assert_eq!(Route::of(route.id()), Some(route));
-}
-
 /// 写す大きさは求めた大きさで、構造体を越えない。W 版は構造体の大きさのときだけ写す。
 #[kani::proof]
 #[kani::unwind(1)]

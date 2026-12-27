@@ -1,4 +1,4 @@
-use super::{Named, Source, Refused};
+use super::{Named, Source, Refused, Options, options, Asked};
 use proptest::prelude::*;
 use sake_geom::Size;
 use sake_vector::form::Format;
@@ -78,5 +78,15 @@ proptest! {
     #[test]
     fn a_guid_names_its_source(source in source()) {
         prop_assert_eq!(Source::of(&source.guid()), Some(source));
+    }
+}
+
+proptest! {
+    /// 作れるのは色の文脈の無い、描けるか描く先の選択肢だけ。
+    #[test]
+    fn only_drawable_or_target_options_are_made(asked in 0u32..16, colors in 0u32..2) {
+        let answer = options(Asked { options: asked, colors });
+        prop_assert_eq!(answer == Options::Made, colors == 0 && asked < 4 && asked != 2);
+        prop_assert!(colors == 0 || answer == Options::Unmeasured);
     }
 }
