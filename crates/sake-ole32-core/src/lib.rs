@@ -13,6 +13,8 @@ pub mod classobj;
 pub mod guid;
 pub mod marshal;
 pub mod place;
+pub mod refs;
 pub mod security;
 pub mod sequential;
 pub mod serial;
+pub mod shared;
