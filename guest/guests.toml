@@ -159,6 +159,11 @@ about = "DirectDraw の縦断シナリオのゲスト (`guest/ddraw.c`)。"
 golden = true
 
 [[guest]]
+name = "ddfade"
+about = "IDirectDrawGammaControl で画面の明るさの表を変えるゲスト (`guest/ddfade.c`)。"
+golden = true
+
+[[guest]]
 name = "ddfull"
 about = "全画面の排他の DirectDraw の主面が画面に出るかの縦断シナリオのゲスト (`guest/ddfull.c`)。"
 golden = true
