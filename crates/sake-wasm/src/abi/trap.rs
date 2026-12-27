@@ -7,13 +7,22 @@ use super::{divide_code, divide_from};
 /// 割り算の誤りのトラップの種類。値は [`divide_code`] の番号。
 pub const DIVIDE_KIND: i32 = 0;
 
+/// 状態の記憶に書く、トラップの種類と付随の値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TrapCode {
+    /// 種類の番号。
+    pub kind: i32,
+    /// 付随の値。
+    pub value: i32,
+}
+
 /// トラップの種類と付随の値。
 ///
 /// # 契約
 /// - 後: トラップの (種類, 付随の値)。割り算の誤りは (DIVIDE_KIND, divide_code)、割り込みは (6, 番号)、#MF は (8, 待つ例外の 7 ビット)、#XM は (9, 起きた例外の 6 ビット)、#GP は (10, 0) @test(every_trap_round_trips_through_its_code)
 #[must_use]
-pub fn trap_code(trap: Trap) -> (i32, i32) {
-    match trap {
+pub fn trap_code(trap: Trap) -> TrapCode {
+    let (kind, value) = match trap {
         Trap::DivideError(error) => (DIVIDE_KIND, divide_code(Err(error))),
         Trap::InvalidOpcode => (1, 0),
         Trap::Privileged => (2, 0),
@@ -25,7 +34,8 @@ pub fn trap_code(trap: Trap) -> (i32, i32) {
         Trap::FloatError(pending) => (8, i32::from(pending.bits())),
         Trap::SimdError(raised) => (9, i32::from(raised.bits())),
         Trap::Protection => (10, 0),
-    }
+    };
+    TrapCode { kind, value }
 }
 
 /// トラップの種類と付随の値から戻す。
@@ -34,7 +44,7 @@ pub fn trap_code(trap: Trap) -> (i32, i32) {
 /// - 拒む: 知らない種類、割り算の成功の値、8 ビットに収まらない割り込みの番号なら `None`
 /// - 後: 種類 `kind` と値 `value` のトラップ (trap_code の逆) @test(every_trap_round_trips_through_its_code)
 #[must_use]
-pub fn trap_from(kind: i32, value: i32) -> Option<Trap> {
+pub fn trap_from(TrapCode { kind, value }: TrapCode) -> Option<Trap> {
     Some(match kind {
         DIVIDE_KIND => match divide_from(value)? {
             Ok(()) => return None,

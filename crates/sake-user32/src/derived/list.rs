@@ -209,8 +209,7 @@ fn asked(items: &Items, message: u32, wparam: u32, lparam: u32) -> Option<u32> {
 /// - 拒む: 一覧でないウィンドウは内部の不変条件の違反
 /// - 後: `change` を呼んだ状態 @test(sake::wizard wizlist_matches_japanese_windows)
 fn change<F: FnOnce(&mut Items)>(user: &mut User, hwnd: Hwnd, change: F) -> Result<(), End> {
-    let window = user.windows.get_mut(hwnd).ok_or(state("一覧のウィンドウが無い"))?;
-    let Role::Derived(derived) = &mut window.role else { return Err(state("一覧の状態が無い")) };
+    let Some(Role::Derived(derived)) = user.roles.of_mut(hwnd) else { return Err(state("一覧の状態が無い")) };
     let Derived::ListBox(items) = derived.as_mut() else { return Err(state("一覧でないコントロール")) };
     change(items);
     Ok(())

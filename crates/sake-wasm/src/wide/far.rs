@@ -62,7 +62,8 @@ impl Far {
 /// - 拒む: 演算の番号でなければ `None`
 /// - 後: sake-ssa の評価と同じ値 @test(x64_modules_run_the_same_as_the_reference)
 #[must_use]
-pub fn answer<M: Target>(code: u32, a: u64, b: u64, c: u64) -> Option<u64> {
+pub fn answer<M: Target>(code: u32, values: [u64; 3]) -> Option<u64> {
+    let [a, b, c] = values;
     match Far::from_code(code)? {
         Far::MulHigh => Some(Bin::MulHigh.apply(a, b)),
         Far::MulHighU => Some(Bin::MulHighU.apply(a, b)),

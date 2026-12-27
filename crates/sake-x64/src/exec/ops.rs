@@ -5,7 +5,8 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_cpu::Flags;
 use sake_isa::{Addr64, Bus};
 
-use crate::alu::{self, Operands};
+use crate::alu;
+use sake_isa::Operands;
 use crate::inst::{AddrSize, BitIndex, BitOp, MemRef, Place, Rep, Seg, StrOp, Trap};
 use crate::state::{Reg, RegRef, Width, halves};
 

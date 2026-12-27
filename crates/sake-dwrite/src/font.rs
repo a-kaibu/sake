@@ -1,5 +1,6 @@
 //! 書体 (IDWriteFont から IDWriteFont3) の方法。
 
+use sake::win::portable::WordOut;
 use super::api::{answered, created, made};
 use super::cases::DwriteCase;
 use super::file::file_made;
@@ -75,11 +76,11 @@ const fn locale_of(language: u16) -> Option<&'static str> {
 /// # 契約
 /// - 拒む: 書体でないポインタなら `End`。書けない出力先なら access violation
 /// - 後: 持っている家族の参照を一つ増やして、そのポインタを書いて S_OK @test(sake::guests dwobj::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_font_family_of(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, WordOut)) -> Result<Reply, End>)]
+pub(super) fn get_font_family_of(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, WordOut)) -> Result<Reply, End> {
     const API: &str = "IDWriteFont::GetFontFamily";
     let (_, home) = font_at(ctx, API, this.0)?;
-    if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
+    if let Err(reply) = ctx.write_or_raise(out.at(), &out.encoded(0))? {
         return Ok(reply);
     }
     referenced(ctx, API, home.family)?;
@@ -157,10 +158,10 @@ pub(super) fn get_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject
 /// # 契約
 /// - 拒む: 書体でないポインタなら `End`。書けない出力先なら access violation
 /// - 後: 地域ごとの書体の名前の新しい文字列を書いて S_OK。最後のエラーは変えない @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_face_names(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, WordOut)) -> Result<Reply, End>)]
+pub(super) fn get_face_names(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, WordOut)) -> Result<Reply, End> {
     let (look, _) = font_at(ctx, "IDWriteFont::GetFaceNames", this.0)?;
-    if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
+    if let Err(reply) = ctx.write_or_raise(out.at(), &out.encoded(0))? {
         return Ok(reply);
     }
     made(ctx, out, Kind::Strings(look.names()))
@@ -171,12 +172,12 @@ pub(super) fn get_face_names(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObj
 /// # 契約
 /// - 拒む: 書体でないポインタか、機械に無いか読めない書体のファイルか、測っていない言語の文字列なら `End`。書けない出力先なら access violation
 /// - 後: まず文字列を NULL、在るかを 0 にする。書体のファイルに在れば新しい文字列と 1 を書く。答えは常に S_OK で、最後のエラーは変えない @test(sake::guests dwfont::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_informational_strings(ctx: &mut Ctx<'_, '_, Dwrite>, (this, id, out, exists): (ComObject, EnumNumber, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber, WordOut, Va)) -> Result<Reply, End>)]
+pub(super) fn get_informational_strings(ctx: &mut Ctx<'_, '_, Dwrite>, (this, id, out, exists): (ComObject, EnumNumber, WordOut, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFont::GetInformationalStrings";
     let (look, _) = font_at(ctx, API, this.0)?;
-    for place in [out, exists] {
-        if let Err(reply) = ctx.write_or_raise(place, &[0; 4])? {
+    for (place, zero) in [(out.at(), &*out.encoded(0)), (exists, &[0; 4])] {
+        if let Err(reply) = ctx.write_or_raise(place, zero)? {
             return Ok(reply);
         }
     }
@@ -232,11 +233,11 @@ pub(super) fn has_character(ctx: &mut Ctx<'_, '_, Dwrite>, (this, point, exists)
 /// # 契約
 /// - 拒む: 書体でないポインタなら `End`。書けない出力先なら access violation
 /// - 後: 同じ工場で鍵の同じ実体が生きていれば参照を一つ増やしてそのポインタを、無ければ新しい実体を書いて S_OK。新しい実体は工場の参照を一つと、自分のファイルを持つ。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwhold::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn create_font_face(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, WordOut)) -> Result<Reply, End>)]
+pub(super) fn create_font_face(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, WordOut)) -> Result<Reply, End> {
     const API: &str = "IDWriteFont::CreateFontFace";
     let (look, home) = font_at(ctx, API, this.0)?;
-    if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
+    if let Err(reply) = ctx.write_or_raise(out.at(), &out.encoded(0))? {
         return Ok(reply);
     }
     let factory = factory_of(ctx, API, home.collection)?;

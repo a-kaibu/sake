@@ -16,7 +16,7 @@ mod proofs;
 
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
-use super::{Family, Hwnd, User, Window};
+use super::{Family, Hwnd, Role, User, Window};
 use sake_user32_core::restack::{self, Desk, Place, Plan, Unmeasured};
 use sake::win::companions::Deed;
 use sake::win::ctx::Ctx;
@@ -335,10 +335,10 @@ impl User {
 ///
 /// # 契約
 /// - 後: 表に入り、[`Deed::Window`] をしたことになり、重なりの順は [`User::lifted`] の通り @test(sake::guests reframeshown::the_default_host_matches_windows) @test(sake::guests procmods::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Window))]
-pub(crate) fn enter(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, window: Window) {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Window, Role))]
+pub(crate) fn enter(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, window: Window, role: Role) {
     let (user, surfaces, _) = super::needs::surfaces(ctx);
-    user.open(surfaces, hwnd, window);
+    user.open(surfaces, hwnd, window, role);
     ctx.parts().1.deeds.mark(Deed::Window);
     ctx.dll_mut().lifted(hwnd, Lift::Created);
 }

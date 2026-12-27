@@ -35,7 +35,7 @@ pub(super) fn root(user: &User, dialog: Hwnd) -> Hwnd {
     let mut at = dialog;
     loop {
         let Some(Family::Child { parent, .. }) = user.window(at.0).map(|window| window.family) else { return at };
-        if !user.window(parent.0).is_some_and(|window| matches!(window.role, Role::Dialog(_))) {
+        if !matches!(user.roles.of(parent), Role::Dialog(_)) {
             return at;
         }
         at = parent;

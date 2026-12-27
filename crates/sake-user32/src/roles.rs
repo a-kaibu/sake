@@ -1,0 +1,78 @@
+//! ウィンドウの役割の表。
+//!
+//! 多くのウィンドウはゲストのクラス ([`Role::Guest`]) なので、ウィンドウごとの記録に置かず、他の役割だけをウィンドウをキーにした表に覚える。
+
+#[cfg(test)]
+mod tests;
+
+use sake_num::{Absent, OrAbsent as _};
+use sake_ordered::BTreeMap;
+use sake_save::Save;
+use sake::win::args::Hwnd;
+
+use crate::{Encoding, Family, Role, User, Window, inherited};
+
+/// ゲストのクラスでないウィンドウと、その役割。
+#[derive(Debug, Default, Save)]
+pub struct Roles(BTreeMap<Hwnd, Role>);
+
+impl Roles {
+    /// `hwnd` の役割。
+    ///
+    /// # 契約
+    /// - 後: [`Roles::put`] で置いた役割。置いていなければ [`Role::Guest`] @test(the_roles_follow_a_map)
+    #[must_use]
+    pub fn of(&self, hwnd: Hwnd) -> &Role {
+        self.0.get(&hwnd).absent(Absent::NotFound, &Role::Guest)
+    }
+
+    /// `hwnd` の役割の状態を変えるために借りる。
+    ///
+    /// # 契約
+    /// - 拒む: ゲストのクラスのウィンドウ (状態が無い) は `None`
+    /// - 後: 置いた役割 @test(the_roles_follow_a_map)
+    #[must_use]
+    pub fn of_mut(&mut self, hwnd: Hwnd) -> Option<&mut Role> {
+        self.0.get_mut(&hwnd)
+    }
+
+    /// `hwnd` の役割を `role` にする。[`Role::Guest`] にすると覚えを外す。
+    ///
+    /// # 契約
+    /// - 後: `hwnd` の役割だけが `role` になる @test(the_roles_follow_a_map)
+    pub fn put(&mut self, hwnd: Hwnd, role: Role) {
+        if role == Role::Guest {
+            self.0.remove(&hwnd);
+        } else {
+            self.0.insert(hwnd, role);
+        }
+    }
+}
+
+impl User {
+    /// ウィンドウ `hwnd` の手続きの文字種 (クラスを登録した関数の文字種)。
+    ///
+    /// # 契約
+    /// - 拒む: 無いウィンドウなら `None`
+    /// - 後: W 版の関数で作ったダイアログとそのテンプレートの子は W、他はウィンドウのクラスの文字種 @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests dlgwide::the_default_host_matches_windows)
+    #[must_use]
+    pub fn encoding(&self, hwnd: Hwnd) -> Option<Encoding> {
+        let window = self.windows.get(&hwnd)?;
+        if self.in_wide_dialog(hwnd, window) || self.inherited.get(&hwnd).is_some_and(inherited::Inherited::made_wide) {
+            return Some(Encoding::Wide);
+        }
+        self.local.classes.get(&window.atom).map(|class| class.encoding)
+    }
+
+    /// `window` が W 版の関数で作ったダイアログか、その中のシステムのコントロールか。
+    ///
+    /// # 契約
+    /// - 後: ダイアログなら W 版で作ったか。コントロールは親をたどって答える。他の窓は false @test(sake::guests dlgwide::the_default_host_matches_windows)
+    fn in_wide_dialog(&self, hwnd: Hwnd, window: &Window) -> bool {
+        match (self.roles.of(hwnd), window.family) {
+            (Role::Dialog(modal), _) => modal.wide,
+            (Role::Control(_), Family::Child { parent, .. }) => self.windows.get(&parent).is_some_and(|window| self.in_wide_dialog(parent, window)),
+            _ => false,
+        }
+    }
+}

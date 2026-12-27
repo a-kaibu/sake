@@ -81,7 +81,7 @@ pub const fn ones(count: u32) -> u64 {
 /// - 後: ビット `low` から 5 ビットの値 (0 から 31) @flux @test(fields_come_from_their_bit_positions)
 #[flux_rs::spec(fn(word: u32, low: u32) -> u8{v: v < 32})]
 #[must_use]
-pub const fn field5(word: u32, low: u32) -> u8 {
+pub(crate) const fn field5(word: u32, low: u32) -> u8 {
     word.wrapping_shr(low).to_le_bytes()[0] % 32
 }
 
@@ -90,7 +90,7 @@ pub const fn field5(word: u32, low: u32) -> u8 {
 /// # 契約
 /// - 後: ビット `low` から `count` ビットの値 @test(fields_come_from_their_bit_positions)
 #[must_use]
-pub const fn field(word: u32, low: u32, count: u32) -> u32 {
+pub(crate) const fn field(word: u32, low: u32, count: u32) -> u32 {
     word.wrapping_shr(low) & low32(ones(count))
 }
 
@@ -99,7 +99,7 @@ pub const fn field(word: u32, low: u32, count: u32) -> u32 {
 /// # 契約
 /// - 後: ビット `at` が 1 なら `true` @test(fields_come_from_their_bit_positions)
 #[must_use]
-pub const fn flag(word: u32, at: u32) -> bool {
+pub(crate) const fn flag(word: u32, at: u32) -> bool {
     word.wrapping_shr(at) & 1 != 0
 }
 
@@ -110,7 +110,7 @@ pub const fn flag(word: u32, at: u32) -> bool {
 /// - 後: 欄の符号つきの値 (2 の補数) @test(fields_come_from_their_bit_positions)
 #[flux_rs::spec(fn(word: u32, low: u32, count: u32{1 <= count && count <= 64}) -> u64)]
 #[must_use]
-pub const fn signed_field(word: u32, low: u32, count: u32) -> u64 {
+pub(crate) const fn signed_field(word: u32, low: u32, count: u32) -> u64 {
     sign_extend(wide(field(word, low, count)), count)
 }
 

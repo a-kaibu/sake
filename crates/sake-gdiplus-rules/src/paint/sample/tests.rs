@@ -144,3 +144,12 @@ proptest! {
         prop_assert!(refused);
     }
 }
+
+proptest! {
+    #[test]
+    fn a_copy_never_leaves_its_source(origin in -20_i32..20, length in 1_u32..40) {
+        let laid = Laid { start: Real::from_int(3), length: Real::from_int(length.cast_signed()) };
+        let span = Span::new(laid, Taken { origin, length });
+        prop_assert!(span.is_some_and(|span| !span.strays()));
+    }
+}

@@ -160,6 +160,12 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
     if !matches!(plane.format, PixelFormat::Argb32 | PixelFormat::Pargb32 | PixelFormat::Rgb32 | PixelFormat::Rgb24 | PixelFormat::Rgb565 | PixelFormat::Argb1555) {
         return Err(unsupported(api, GdiplusCase::ImageSource));
     }
+    // 最近傍の折り返しで元の範囲の外の行に出る形は、元の範囲が絵の全体のときだけ測れた規則に合う。
+    let folds = adjust.is_some_and(|adjust| adjust.wrap().is_some());
+    let whole = origin == [0, 0] && extent == [plane.width, plane.height];
+    if folds && sampling == Sampling::Nearest && !whole && spans.is_some_and(|(_, down)| down.strays()) {
+        return Err(unsupported(api, GdiplusCase::ImageSampling));
+    }
     let (laying, area) = if let Sampling::Stretched(kernel) = sampling {
         let stretch = Stretch { dest, source: Size { width: plane.width, height: plane.height }, kernel };
         if stretch.unmeasured() {

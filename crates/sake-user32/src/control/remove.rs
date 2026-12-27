@@ -22,8 +22,8 @@ use super::OwnControl;
 pub(crate) fn notifying(user: &User, hwnd: Hwnd) -> Option<(Hwnd, u32)> {
     let window = user.window(hwnd.0)?;
     let Family::Child { parent, id } = window.family else { return None };
-    let guest = user.window(parent.0).is_some_and(|owner| owner.role.guest_class());
-    (guest && matches!(window.role, Role::Control(_)) && window.ex_style & WS_EX_NOPARENTNOTIFY == 0).then_some((parent, id))
+    let guest = user.window(parent.0).is_some() && user.roles.of(parent).guest_class();
+    (guest && matches!(user.roles.of(hwnd), Role::Control(_)) && window.ex_style & WS_EX_NOPARENTNOTIFY == 0).then_some((parent, id))
 }
 
 /// WS_EX_NOPARENTNOTIFY。
@@ -62,6 +62,5 @@ mod proofs;
 /// - 後: ウィンドウを忘れる ([`User::forget`])。メッセージは送らず、最後のエラーは変えない @test(sake::guests richedit::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, OwnControl) -> Result<(), End>)]
 pub(crate) fn remove(ctx: &mut Ctx<'_, '_, User>, control: OwnControl) -> Result<(), End> {
-    let (user, surfaces, _) = super::super::needs::surfaces(ctx);
-    user.forget(surfaces, control.hwnd()).map(|_| ()).ok_or(state("壊すコントロールが無い"))
+    crate::props::forget_window(ctx, control.hwnd()).ok_or(state("壊すコントロールが無い"))
 }

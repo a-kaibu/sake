@@ -2,7 +2,7 @@
 //!
 //! Windows 実機 (guest/reparent.golden): 見える子は先に隠し、後ろの窓 0 の WM_WINDOWPOSCHANGING (SWP_NOSIZE | SWP_NOZORDER) と
 //! WM_CHILDACTIVATE を送り、親が替われば子の並びの先頭へ移して親のクライアントからの位置を保ち、WM_WINDOWPOSCHANGED を送る。
-//! 隠した子はその後で見せ直す。返り値は前の親で、最後のエラーは変えない。自分自身か子孫を親にすると、ERROR_INVALID_PARAMETER で
+//! 隠した子はその後で見せ直す。親が NULL の最上位のウィンドウは [`top`]。返り値は前の親で、最後のエラーは変えない。自分自身か子孫を親にすると、ERROR_INVALID_PARAMETER で
 //! NULL を返す。
 
 use sake_user32_core::mapping::translated;
@@ -12,6 +12,8 @@ use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::{Reply, WinError, state};
 use sake_gdi32::windowed::WindowSurfaces;
+
+mod top;
 
 use crate::cases::User32Case;
 use crate::child::shift::WM_CHILDACTIVATE;
@@ -80,7 +82,7 @@ pub(crate) fn moved(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd, 
 /// SetParent。
 ///
 /// # 契約
-/// - 拒む: 子の無いゲストのクラスの子のウィンドウでないもの、フォーカスのある子、親が NULL か子でない組み合わせ、別のスレッドの親、
+/// - 拒む: 子の無いゲストのクラスの子のウィンドウでないもの、フォーカスのある子、[`top::unparent`] の拒む形の最上位のウィンドウ、子でないウィンドウを親にする組み合わせ、別のスレッドの親、
 ///   見える子で前か次の親が見えないか WS_CLIPCHILDREN なら `End`
 /// - 後: このモジュールの初めに書いた列を始め、前の親を返す @test(sake::guests reparent::the_default_host_matches_windows)
 pub(crate) fn set_parent(ctx: &mut Ctx<'_, '_, User>, (child, parent): (Hwnd, Hwnd)) -> Result<Reply, End> {
@@ -89,7 +91,7 @@ pub(crate) fn set_parent(ctx: &mut Ctx<'_, '_, User>, (child, parent): (Hwnd, Hw
     let thread = ctx.thread();
     crate::input::api::own_window(ctx, API, child.0)?;
     if parent.0 == 0 {
-        return Err(refused());
+        return top::unparent(ctx, child);
     }
     crate::input::api::own_window(ctx, API, parent.0)?;
     let user = ctx.dll();
@@ -99,8 +101,10 @@ pub(crate) fn set_parent(ctx: &mut Ctx<'_, '_, User>, (child, parent): (Hwnd, Hw
     }
     let window = user.window(child.0).ok_or(state("付け替える子が無い"))?;
     let Family::Child { parent: old, id } = window.family else { return Err(refused()) };
-    let next = user.window(parent.0).ok_or(state("次の親が無い"))?;
-    if !window.role.guest_class() || !next.role.guest_class() || !window.children.is_empty() || family::holds_focus(user, child) {
+    if user.window(parent.0).is_none() {
+        return Err(state("次の親が無い"));
+    }
+    if !user.roles.of(child).guest_class() || !user.roles.of(parent).guest_class() || !window.children.is_empty() || family::holds_focus(user, child) {
         return Err(refused());
     }
     let visible = window.style & WS_VISIBLE != 0;

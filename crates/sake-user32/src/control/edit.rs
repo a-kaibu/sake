@@ -55,7 +55,7 @@ const API: &str = "ControlProc";
 /// - 後: 選択が `new` @test(sake::guests dlgfocus::the_default_host_matches_windows)
 /// - 失敗: 変えうる user.windows — 書き換えられる形で借りる。どのウィンドウも変えない
 pub(super) fn select(user: &mut User, hwnd: Hwnd, new: Selection) -> Result<(), End> {
-    let Some(Role::Control(Control { kind: Kind::Edit { selection, .. }, .. })) = user.windows.get_mut(hwnd).map(|window| &mut window.role) else {
+    let Some(Role::Control(Control { kind: Kind::Edit { selection, .. }, .. })) = user.roles.of_mut(hwnd) else {
         return Err(state("選択を持つ Edit が無い"));
     };
     *selection = new;
@@ -153,7 +153,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32, wpa
 pub(crate) fn shown_proc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<u32, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("手続きを問うウィンドウが無い"))?;
     let proc = window.proc_addr;
-    let edit = matches!(window.role, Role::Control(Control { kind: Kind::Edit { multiline: false, in_combo: false, .. }, .. }));
+    let edit = matches!(ctx.dll().roles.of(hwnd), Role::Control(Control { kind: Kind::Edit { multiline: false, in_combo: false, .. }, .. }));
     if edit && super::own_control(ctx.dll(), hwnd).is_some() {
         return super::super::needs::api_gate(ctx, Dll::Sakeuser32, "EditProcA");
     }

@@ -180,6 +180,14 @@ impl Span {
         position.checked_add(ONE / 2)?.div_euclid(ONE).checked_add(i64::from(self.origin))
     }
 
+    /// 描く画素のどれかの最近傍の行が、元の範囲の外に出るか。
+    #[must_use]
+    pub fn strays(self) -> bool {
+        let last = self.end.checked_sub(1).and_then(|last| u32::try_from(last).ok());
+        let first = u32::try_from(self.first.max(0)).ok();
+        [first, last].into_iter().any(|pixel| pixel.and_then(|pixel| self.nearest_row(pixel)).is_some_and(|row| !self.covers(row)))
+    }
+
     /// 元の画素の番号 `index` が、元の範囲の中か。
     #[must_use]
     pub fn covers(self, index: i64) -> bool {

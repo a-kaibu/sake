@@ -4,11 +4,11 @@ use super::*;
 
 /// 開いたテクスチャの一つの段。
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Sheet<'a> {
+pub(in crate::shading) struct Sheet<'a> {
     /// 資源のバイト。
-    pub(super) bytes: &'a [u8],
+    pub(in crate::shading) bytes: &'a [u8],
     /// 面。
-    pub(super) surface: Slab,
+    pub(in crate::shading) surface: Slab,
 }
 
 impl Sheet<'_> {
@@ -16,16 +16,62 @@ impl Sheet<'_> {
     ///
     /// # 契約
     /// - 後: 資源の外は 0 @test(texels_are_mixed_in_order)
-    pub(super) fn texel<const N: usize>(&self, column: u32, row: u32) -> [u8; N] {
+    pub(in crate::shading) fn texel<const N: usize>(&self, column: u32, row: u32) -> [u8; N] {
         let start = host_len(row).saturating_mul(self.surface.row).saturating_add(host_len(column).saturating_mul(N)).saturating_add(self.surface.offset);
         self.bytes.get(start..).and_then(|rest| rest.first_chunk::<N>()).copied().absent(Absent::PastEnd, [0; N])
+    }
+
+    /// 8 ビットの形 `kind` のテクセルの、赤・緑・青・アルファ。
+    ///
+    /// # 契約
+    /// - 後: 持たない要素は 0・0・0・255。資源の外の持つ要素は 0 @test(narrow_forms_fill_what_they_lack)
+    pub(in crate::shading) fn octets(&self, kind: Octets, column: u32, row: u32) -> [u8; 4] {
+        match kind {
+            Octets::Rgba => self.texel(column, row),
+            Octets::Bgra => {
+                let [blue, green, red, alpha] = self.texel(column, row);
+                [red, green, blue, alpha]
+            }
+            Octets::Bgrx => {
+                let [blue, green, red, _] = self.texel(column, row);
+                [red, green, blue, u8::MAX]
+            }
+            Octets::Alpha => {
+                let [alpha] = self.texel(column, row);
+                [0, 0, 0, alpha]
+            }
+            Octets::Red => {
+                let [red] = self.texel(column, row);
+                [red, 0, 0, u8::MAX]
+            }
+            Octets::Pair => {
+                let [red, green] = self.texel(column, row);
+                [red, green, 0, u8::MAX]
+            }
+        }
+    }
+
+    /// 広い形 `kind` のテクセル。
+    ///
+    /// # 契約
+    /// - 後: 資源の外は 0 のバイトの値 @test(narrow_forms_fill_what_they_lack)
+    pub(in crate::shading) fn wide(&self, kind: Wide, column: u32, row: u32) -> [f32; 4] {
+        let size = kind.size();
+        let start = host_len(row).saturating_mul(self.surface.row).saturating_add(host_len(column).saturating_mul(size)).saturating_add(self.surface.offset);
+        let mut raw = [0; 16];
+        if let Some(found) = self.bytes.get(start..start.saturating_add(size)) {
+            for (to, from) in raw.iter_mut().zip(found) {
+                *to = *from;
+            }
+        }
+        kind.read(raw)
     }
 
     /// 種類 `kind` の塊に縮めたテクセル。
     ///
     /// # 契約
     /// - 後: 赤・緑・青・アルファ。資源の外は 0 @test(packed_texels_are_read_from_their_blocks) @test(sake::guests d3d11packed::the_default_host_matches_windows)
-    pub(super) fn packed(&self, kind: Block, column: u32, row: u32) -> [u8; 4] {
+    pub(in crate::shading) fn packed(&self, kind: Block, column: u32, row: u32) -> [u8; 4] {
         let line = host_len(row / 4).saturating_mul(self.surface.row);
         let start = host_len(column / 4).saturating_mul(kind.size()).saturating_add(line).saturating_add(self.surface.offset);
         self.bytes.get(start..).and_then(|raw| texel(kind, raw, (row & 3) << 2 | column & 3)).absent(Absent::PastEnd, [0; 4])
@@ -36,20 +82,24 @@ impl Sheet<'_> {
     /// # 契約
     /// - 後: 冒頭の規則の、一つの段の標本 @test(texels_are_mixed_in_order)
     #[inline]
-    pub(super) fn sample<T: Mixed, F: Fn(&Self, Option<(u32, u32)>) -> Four<T>>(&self, [u, v]: [f32; 2], blends: bool, reach: [Reach; 2], load: F) -> Four<T> {
+    pub(in crate::shading) fn sample<T: Mixed, F: Fn(&Self, Option<(u32, u32)>) -> Four<T>>(&self, [u, v]: [f32; 2], blends: bool, reach: [Reach; 2], load: F) -> Four<T> {
         let Slab { width, height, .. } = self.surface;
-        let [across, down] = reach;
+        let [sideways, downward] = reach;
         let (x, y) = (u * f32::from(width), v * f32::from(height));
         if !blends {
-            return load(self, place(across.index(floor(x), width), down.index(floor(y), height)));
+            return load(self, place(sideways.index(floor(x), width), downward.index(floor(y), height)));
         }
         // 配列の `map` と `zip` は呼び出しが残って遅いので、四つのテクセルを一つずつ読む。
         let (x, y) = (floor((x - 0.5) * 256.0), floor((y - 0.5) * 256.0));
-        let (left, right) = (across.index(x >> 8, width), across.index((x >> 8).saturating_add(1), width));
-        let (top, bottom) = (down.index(y >> 8, height), down.index((y >> 8).saturating_add(1), height));
-        let near = toward(load(self, place(left, top)), load(self, place(left, bottom)), y & 255);
-        let far = toward(load(self, place(right, top)), load(self, place(right, bottom)), y & 255);
-        toward(near, far, x & 255)
+        let (left, right) = (sideways.index(x >> 8, width), sideways.index((x >> 8).saturating_add(1), width));
+        let (top, bottom) = (downward.index(y >> 8, height), downward.index((y >> 8).saturating_add(1), height));
+        // 一つしかテクセルの無い向きは、隣が縁の色でなければ混ぜない。他は端数が 0 でも混ぜる。
+        let down = |column: Option<u32>| {
+            let above = load(self, place(column, top));
+            if height > 1 || top != bottom { across(above, load(self, place(column, bottom)), y & 255) } else { above }
+        };
+        let near = down(left);
+        if width > 1 || left != right { across(near, down(right), x & 255) } else { near }
     }
 }
 
@@ -59,7 +109,7 @@ impl Sheet<'_> {
 /// - 拒む: どちらかが縁の色なら `None`
 /// - 後: (列, 行) @test(texels_are_mixed_in_order)
 #[inline]
-pub(super) const fn place(column: Option<u32>, row: Option<u32>) -> Option<(u32, u32)> {
+pub(in crate::shading) const fn place(column: Option<u32>, row: Option<u32>) -> Option<(u32, u32)> {
     match (column, row) {
         (Some(column), Some(row)) => Some((column, row)),
         _ => None,

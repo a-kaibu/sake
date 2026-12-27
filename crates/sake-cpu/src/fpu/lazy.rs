@@ -4,6 +4,7 @@
 //! 最適化の段が f64 で計算するのは、制御語が 53 ビットか 24 ビットの精度・最も近い値への丸め (整数への変換は方向を選ぶ) で、
 //! 入力も結果も倍精度の正規化数か 0 のときだけなので、値は倍精度のビットで足りる。
 
+use sake_isa::Operands;
 use crate::f80::{F80, Integer, Precision, Rounding};
 use crate::ieee::Size;
 
@@ -114,7 +115,7 @@ impl LazyC1 {
     /// # 契約
     /// - 後: 80 ビットの演算 (sake-cpu の f80、倍精度なら 53 ビット、単精度なら 24 ビットの精度・最も近い値への丸め。整数への変換と FRNDINT は `b` の RC、単精度への変換は最も近い値) が切り上げたか @test(lazy_c1_is_what_the_reference_writes)
     #[must_use]
-    pub fn up(self, a: u64, b: u64) -> bool {
+    pub fn up(self, Operands { a, b }: Operands<u64>) -> bool {
         let (x, y) = (F80::from_f64_bits(a).value, F80::from_f64_bits(b).value);
         let nearest = Rounding::Nearest;
         let [low, ..] = b.to_le_bytes();
@@ -157,18 +158,18 @@ mod tests {
     fn lazy_c1_is_what_the_reference_writes() {
         let bits = |x: f64| x.to_bits();
         // 1 / 3 は 53 ビットで切り捨て (C1 = 0)、1 / 10 は切り上げ (C1 = 1)。
-        let divided = |size, by: f64| LazyC1::Calc(Calc::Div, size).up(bits(1.0), bits(by));
+        let divided = |size, by: f64| LazyC1::Calc(Calc::Div, size).up(Operands { a: bits(1.0), b: bits(by) });
         assert_eq!([divided(Size::Double, 3.0), divided(Size::Double, 10.0)], [false, true]);
         // 24 ビットでは 1 / 3 も 1 / 10 も切り上げ、1 / 25 は切り捨て。
         assert_eq!([divided(Size::Single, 3.0), divided(Size::Single, 10.0), divided(Size::Single, 25.0)], [true, true, false]);
         // 正確な結果は切り上げない。
-        assert!(!LazyC1::Calc(Calc::Add, Size::Double).up(bits(1.0), bits(2.0)));
+        assert!(!LazyC1::Calc(Calc::Add, Size::Double).up(Operands { a: bits(1.0), b: bits(2.0) }));
         // 2.5 を整数へ: 最も近い偶数 2 は切り捨て、正の方向 (RC = 2) の 3 は切り上げ。
-        assert!(!LazyC1::Int(Integer::I32).up(bits(2.5), 0));
-        assert!(LazyC1::Int(Integer::I32).up(bits(2.5), 2));
-        assert!(LazyC1::Round.up(bits(2.7), 0));
+        assert!(!LazyC1::Int(Integer::I32).up(Operands { a: bits(2.5), b: 0 }));
+        assert!(LazyC1::Int(Integer::I32).up(Operands { a: bits(2.5), b: 2 }));
+        assert!(LazyC1::Round.up(Operands { a: bits(2.7), b: 0 }));
         // f32 へ: 0.1 は切り上げ、0.7 は切り捨て。
-        assert!(LazyC1::Single.up(bits(0.1), 0));
-        assert!(!LazyC1::Single.up(bits(0.7), 0));
+        assert!(LazyC1::Single.up(Operands { a: bits(0.1), b: 0 }));
+        assert!(!LazyC1::Single.up(Operands { a: bits(0.7), b: 0 }));
     }
 }

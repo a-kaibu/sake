@@ -112,19 +112,18 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, creation: Creation
 fn keep(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, bar: Bar) -> Result<(), End> {
     let now = ctx.now();
     let user = ctx.dll_mut();
-    let window = user.windows.get_mut(hwnd).ok_or(state("棒のウィンドウが無い"))?;
-    let thread = window.thread;
+    let thread = user.windows.get(&hwnd).ok_or(state("棒のウィンドウが無い"))?.thread;
     let other = || state("棒でないウィンドウ");
-    let held = match &mut window.role {
-        Role::Derived(derived) => match derived.as_mut() {
+    let held = match user.roles.of_mut(hwnd) {
+        Some(Role::Derived(derived)) => match derived.as_mut() {
             Derived::Progress(held) => held,
             Derived::RichEdit(_) | Derived::ListBox(_) | Derived::Button { .. } | Derived::Static { .. } | Derived::Edit(_) | Derived::ComboBox(_) | Derived::DropList => return Err(other()),
         },
-        Role::Control(Control { kind, .. }) => match kind {
+        Some(Role::Control(Control { kind, .. })) => match kind {
             Kind::ThemedProgress { bar } => &mut **bar,
             Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } | Kind::MessageText => return Err(other()),
         },
-        Role::Guest | Role::Dialog(_) | Role::Screen => return Err(other()),
+        Some(Role::Guest | Role::Dialog(_) | Role::Screen) | None => return Err(other()),
     };
     let old = core::mem::replace(held, bar);
     for ((id, period), had, wants) in [(MOVE, old.moving, bar.moving), (REST, old.resting, bar.resting)] {

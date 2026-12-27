@@ -29,7 +29,7 @@ const fn reason<E>(broken: &Broken<E>) -> &'static str {
     match broken {
         Broken::Engine(_) => "Wasm の実行器が失敗した",
         Broken::Code(_) => "生成したコードが知らない理由で返った",
-        Broken::Trap(_, _) => "生成したコードが知らないトラップを返した",
+        Broken::Trap(_) => "生成したコードが知らないトラップを返した",
         Broken::NoFault => "生成したコードが失敗したアクセス無しに Fault で返った",
         Broken::Overrun => "生成したコードが実行量より多く実行した",
     }

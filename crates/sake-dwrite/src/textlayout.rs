@@ -2,6 +2,7 @@
 //!
 //! 範囲と値の決まりは Windows 実機 (guest/dwrange.golden) で測った。全体の形式の方法は [`super::text`] が形式と共に受ける。
 
+use sake::win::portable::WordOut;
 use super::api::{E_INVALIDARG, made, thrown};
 use super::cases::DwriteCase;
 use super::factory::begun;
@@ -54,8 +55,8 @@ pub(super) fn layout_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>, api: &'static str
 /// # 契約
 /// - 拒む: 工場か形式でないポインタなら `End`。書けない出力先と読めない文字列は access violation
 /// - 後: まず出力先を NULL にする。NULL の文字列は投げて失敗する E_INVALIDARG。NULL の形式、負か NaN の幅か高さは E_INVALIDARG。他は、形式を写し、集まりと工場の参照を一つずつ持つ新しいレイアウト @test(sake::guests dwrange::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, u32, Va), (Va, u32), [u32; 2], Option<Compatible>) -> Result<Reply, End>)]
-fn laid_out(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, format, out): (u32, u32, Va), (string, length): (Va, u32), sides: [u32; 2], compatible: Option<Compatible>) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, u32, WordOut), (Va, u32), [u32; 2], Option<Compatible>) -> Result<Reply, End>)]
+fn laid_out(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, format, out): (u32, u32, WordOut), (string, length): (Va, u32), sides: [u32; 2], compatible: Option<Compatible>) -> Result<Reply, End> {
     if let Err(reply) = begun(ctx, api, this, out)? {
         return Ok(reply);
     }
@@ -85,8 +86,8 @@ fn laid_out(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, format, out
 /// - 拒む: [`laid_out`] の拒むもの
 /// - 後: 設計の寸法のレイアウト @test(sake::guests dwrange::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`laid_out`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, ComObject, SingleBits, SingleBits, Va)) -> Result<Reply, End>)]
-pub(super) fn create_text_layout(ctx: &mut Ctx<'_, '_, Dwrite>, (this, string, length, format, width, height, out): (ComObject, Va, DataLength, ComObject, SingleBits, SingleBits, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, ComObject, SingleBits, SingleBits, WordOut)) -> Result<Reply, End>)]
+pub(super) fn create_text_layout(ctx: &mut Ctx<'_, '_, Dwrite>, (this, string, length, format, width, height, out): (ComObject, Va, DataLength, ComObject, SingleBits, SingleBits, WordOut)) -> Result<Reply, End> {
     laid_out(ctx, "IDWriteFactory::CreateTextLayout", (this.0, format.0, out), (string, length.0), [width.0, height.0], None)
 }
 
@@ -96,8 +97,8 @@ pub(super) fn create_text_layout(ctx: &mut Ctx<'_, '_, Dwrite>, (this, string, l
 /// - 拒む: [`laid_out`] の拒むもの。読めない変換は access violation
 /// - 後: 出力先を NULL にする。NaN の画素の数は E_INVALIDARG。他は GDI に合わせた寸法のレイアウト (NULL の変換は変えない行列) @test(sake::guests dwrange::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`laid_out`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, ComObject, SingleBits, SingleBits, SingleBits, Va, Bool32, Va)) -> Result<Reply, End>)]
-pub(super) fn create_gdi_compatible_text_layout(ctx: &mut Ctx<'_, '_, Dwrite>, (this, string, length, format, width, height, scale, transform, natural, out): (ComObject, Va, DataLength, ComObject, SingleBits, SingleBits, SingleBits, Va, Bool32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, ComObject, SingleBits, SingleBits, SingleBits, Va, Bool32, WordOut)) -> Result<Reply, End>)]
+pub(super) fn create_gdi_compatible_text_layout(ctx: &mut Ctx<'_, '_, Dwrite>, (this, string, length, format, width, height, scale, transform, natural, out): (ComObject, Va, DataLength, ComObject, SingleBits, SingleBits, SingleBits, Va, Bool32, WordOut)) -> Result<Reply, End> {
     const API: &str = "IDWriteFactory::CreateGdiCompatibleTextLayout";
     if let Err(reply) = begun(ctx, API, this.0, out)? {
         return Ok(reply);

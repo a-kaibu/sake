@@ -1,5 +1,6 @@
 //! 浮動小数点の命令の実行。失敗しない (起きた例外は FPSR に積もるだけである)。
 
+use sake_isa::Operands;
 use core::cmp::Ordering;
 
 use sake_num::{Absent, OrAbsent as _};
@@ -8,7 +9,7 @@ use super::vector::{build, half, lanewise, pairwise, set_narrow};
 use crate::alu::holds;
 use crate::fp::{self, Env, Precision};
 use crate::inst::{Float, FloatOp, FloatUnary, Lane, Shape, ZeroTest};
-use crate::simd::{get, mask};
+use crate::simd::{Sources, get, mask};
 use crate::state::{Cpu, Nzcv, Size};
 
 /// 命令を実行する (PC は変えない)。
@@ -33,7 +34,7 @@ pub(super) fn execute(cpu: &mut Cpu, inst: Float) {
                 let whole = value;
                 value = build(Shape { lane, count: left }, |index| {
                     let at = index.wrapping_mul(2);
-                    binary(op, precision, (0, get(whole, lane, at), get(whole, lane, at.wrapping_add(1))), &mut env)
+                    binary(op, precision, Sources { old: 0, n: get(whole, lane, at), m: get(whole, lane, at.wrapping_add(1)) }, &mut env)
                 });
             }
             cpu.set_vector(rd, value);
@@ -43,7 +44,7 @@ pub(super) fn execute(cpu: &mut Cpu, inst: Float) {
             let of = |reg| get(cpu.vector(reg), shape.lane, 0);
             let sign = |negate| if negate { precision.sign() } else { 0 };
             let (addend, a) = (of(ra) ^ sign(negate_addend), of(rn) ^ sign(negate_product));
-            let value = fp::multiply_add(precision, addend, a, of(rm), &mut env);
+            let value = fp::multiply_add(precision, addend, Operands { a, b: of(rm) }, &mut env);
             cpu.set_vector(rd, u128::from(value));
         }
         Float::Unary { op, precision, count, rd, rn } => {
@@ -62,12 +63,12 @@ pub(super) fn execute(cpu: &mut Cpu, inst: Float) {
         }
         Float::Compare { precision, signal, rn, rm } => {
             let of = |reg| get(cpu.vector(reg), Lane::of(precision), 0);
-            let order = fp::compare(precision, of(rn), rm.map(of).absent(Absent::Omitted, 0), signal, &mut env);
+            let order = fp::compare(precision, Operands { a: of(rn), b: rm.map(of).absent(Absent::Omitted, 0) }, signal, &mut env);
             cpu.nzcv = flags(order);
         }
         Float::ConditionalCompare { precision, signal, cond, rn, rm, otherwise } => {
             let of = |reg| get(cpu.vector(reg), Lane::of(precision), 0);
-            cpu.nzcv = if holds(cond, cpu.nzcv) { flags(fp::compare(precision, of(rn), of(rm), signal, &mut env)) } else { otherwise };
+            cpu.nzcv = if holds(cond, cpu.nzcv) { flags(fp::compare(precision, Operands { a: of(rn), b: of(rm) }, signal, &mut env)) } else { otherwise };
         }
         Float::Select { precision, cond, rd, rn, rm } => {
             let chosen = if holds(cond, cpu.nzcv) { rn } else { rm };
@@ -96,28 +97,28 @@ const fn flags(order: Option<Ordering>) -> Nzcv {
 }
 
 /// 要素ごとの演算。`d` は書き込み先の元の要素。
-#[flux_rs::spec(fn(FloatOp, Precision, (u64, u64, u64), &mut Env) -> u64)]
-fn binary(op: FloatOp, precision: Precision, (d, n, m): (u64, u64, u64), env: &mut Env) -> u64 {
+#[flux_rs::spec(fn(FloatOp, Precision, Sources, &mut Env) -> u64)]
+fn binary(op: FloatOp, precision: Precision, Sources { old: d, n, m }: Sources, env: &mut Env) -> u64 {
     let sign = precision.sign();
     let (positive_n, positive_m) = (n & !sign, m & !sign);
     match op {
-        FloatOp::Add => fp::add(precision, n, m, false, env),
-        FloatOp::Sub => fp::add(precision, n, m, true, env),
-        FloatOp::Difference => fp::add(precision, n, m, true, env) & !sign,
-        FloatOp::Mul => fp::multiply(precision, n, m, env),
-        FloatOp::MulNegate => fp::multiply(precision, n, m, env) ^ sign,
-        FloatOp::MulExtended => fp::multiply_extended(precision, n, m, env),
-        FloatOp::Div => fp::divide(precision, n, m, env),
-        FloatOp::Extreme(which) => fp::extreme(precision, which, n, m, env),
-        FloatOp::MulAdd => fp::multiply_add(precision, d, n, m, env),
-        FloatOp::MulSub => fp::multiply_add(precision, d, n ^ sign, m, env),
-        FloatOp::ReciprocalStep => fp::step_reciprocal(precision, n, m, env),
-        FloatOp::RootStep => fp::step_root(precision, n, m, env),
-        FloatOp::Equal => mask(fp::compare(precision, n, m, false, env).is_some_and(Ordering::is_eq)),
-        FloatOp::Greater => mask(fp::compare(precision, n, m, true, env).is_some_and(Ordering::is_gt)),
-        FloatOp::GreaterEqual => mask(fp::compare(precision, n, m, true, env).is_some_and(Ordering::is_ge)),
-        FloatOp::AbsGreater => mask(fp::compare(precision, positive_n, positive_m, true, env).is_some_and(Ordering::is_gt)),
-        FloatOp::AbsGreaterEqual => mask(fp::compare(precision, positive_n, positive_m, true, env).is_some_and(Ordering::is_ge)),
+        FloatOp::Add => fp::add(precision, Operands { a: n, b: m }, false, env),
+        FloatOp::Sub => fp::add(precision, Operands { a: n, b: m }, true, env),
+        FloatOp::Difference => fp::add(precision, Operands { a: n, b: m }, true, env) & !sign,
+        FloatOp::Mul => fp::multiply(precision, Operands { a: n, b: m }, env),
+        FloatOp::MulNegate => fp::multiply(precision, Operands { a: n, b: m }, env) ^ sign,
+        FloatOp::MulExtended => fp::multiply_extended(precision, Operands { a: n, b: m }, env),
+        FloatOp::Div => fp::divide(precision, Operands { a: n, b: m }, env),
+        FloatOp::Extreme(which) => fp::extreme(precision, which, Operands { a: n, b: m }, env),
+        FloatOp::MulAdd => fp::multiply_add(precision, d, Operands { a: n, b: m }, env),
+        FloatOp::MulSub => fp::multiply_add(precision, d, Operands { a: n ^ sign, b: m }, env),
+        FloatOp::ReciprocalStep => fp::step_reciprocal(precision, Operands { a: n, b: m }, env),
+        FloatOp::RootStep => fp::step_root(precision, Operands { a: n, b: m }, env),
+        FloatOp::Equal => mask(fp::compare(precision, Operands { a: n, b: m }, false, env).is_some_and(Ordering::is_eq)),
+        FloatOp::Greater => mask(fp::compare(precision, Operands { a: n, b: m }, true, env).is_some_and(Ordering::is_gt)),
+        FloatOp::GreaterEqual => mask(fp::compare(precision, Operands { a: n, b: m }, true, env).is_some_and(Ordering::is_ge)),
+        FloatOp::AbsGreater => mask(fp::compare(precision, Operands { a: positive_n, b: positive_m }, true, env).is_some_and(Ordering::is_gt)),
+        FloatOp::AbsGreaterEqual => mask(fp::compare(precision, Operands { a: positive_n, b: positive_m }, true, env).is_some_and(Ordering::is_ge)),
     }
 }
 
@@ -137,7 +138,7 @@ fn unary(op: FloatUnary, precision: Precision, n: u64, env: &mut Env) -> u64 {
         FloatUnary::ReciprocalRoot => fp::estimate_root(precision, n, env),
         FloatUnary::ReciprocalExponent => fp::exponent_reciprocal(precision, n, env),
         FloatUnary::Compare(test) => {
-            let order = fp::compare(precision, n, 0, test != ZeroTest::Equal, env);
+            let order = fp::compare(precision, Operands { a: n, b: 0 }, test != ZeroTest::Equal, env);
             mask(order.is_some_and(|order| match test {
                 ZeroTest::Greater => order.is_gt(),
                 ZeroTest::GreaterEqual => order.is_ge(),
