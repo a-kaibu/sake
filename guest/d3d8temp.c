@@ -86,7 +86,7 @@ static void shown(DWORD number, DWORD stages) {
     }
 }
 
-void __stdcall mainCRTStartup(void) {
+void entry(void) {
     DWORD caps[53];
     DWORD number = 0;
     DWORD passes = 0;
