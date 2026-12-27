@@ -1,4 +1,5 @@
-use super::{Flags, LIMIT, Length, Reader, Unformatted, sign, size};
+use super::spec::size;
+use super::{Flags, LIMIT, Length, Reader, Unformatted, sign};
 
 fn any_length() -> Length {
     match kani::any::<u8>() % 4 {
