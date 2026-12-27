@@ -34,7 +34,7 @@ impl Canvas {
     /// - 拒む: 遠過ぎる線は `WideDrawing`
     /// - 後: 線の縁の輪郭を塗る置き方。引かない旗の線では切る。有限でない数があるか、塗る画素が無ければ `None` @test(sake::guests d2dstroke::the_default_host_matches_windows)
     pub fn lined(&self, figure: &Figure, width: Real, style: Option<&Stroke>) -> Result<Vec<Placed>, Refusal> {
-        match style.map_or(Transformed::Normal, |style| style.transform) {
+        match style.map(|style| style.transform).absent(Absent::Omitted, Transformed::Normal) {
             Transformed::Normal => self.scaled(figure, width, style),
             Transformed::Fixed => self.apart(figure, (self.world, self.scale), width, style),
             Transformed::Hairline => self.apart(figure, (self.matrix, IDENTITY), Real::ONE, style),

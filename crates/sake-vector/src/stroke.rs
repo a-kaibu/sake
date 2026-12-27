@@ -40,7 +40,7 @@ pub struct Stroke {
     #[save(8)]
     pub dashes: Vec<u32>,
     /// 線の変換の種類 (D2D1_STROKE_TRANSFORM_TYPE)。ID2D1Factory の書式は普通。
-    #[save(9)]
+    #[save(9, absent = Transformed::Normal)]
     pub transform: Transformed,
 }
 
