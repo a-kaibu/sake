@@ -13,7 +13,7 @@ use crate::win::handles::{Object, ThreadRef};
 #[kani::unwind(4)]
 fn transfer_targets() {
     let (value, reading): (u32, bool) = (kani::any(), kani::any());
-    let key = FileKey::proof(value);
+    let key = FileKey::new(value);
     assert_eq!(channel(Some(Object::File(key)), reading), Ok(Some(Channel::File(key))));
     for stream in [Stream::Out, Stream::Err] {
         let expected = if reading { Err(Kernel32Case::ReadConsoleOutput) } else { Ok(Some(Channel::Stream(stream))) };
