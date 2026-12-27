@@ -145,6 +145,12 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
         (dll, self.under, core, self.env)
     }
 
+    /// 自分の状態と、隣の葉の DLL の状態と、ゲストのメモリと kome の入口。
+    pub fn neighbours(&mut self) -> (&mut D, &mut D::Side, &mut Env<'e>) {
+        let (dll, _) = D::split(self.win, self.lent);
+        (dll, self.side, self.env)
+    }
+
     /// 呼び出したスレッドと位置。
     #[must_use]
     pub const fn at(&self) -> At {

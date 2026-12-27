@@ -67,7 +67,7 @@ fn value(state: &Asking<'_>, handle: u32, id: u32, kind: Kind) -> Result<Result<
         (PARENT, _) => number(entry.parent),
         (CONTEXT, _) => number(entry.context),
         (SECURITY_FLAGS, Node::Request { .. }) => number(0),
-        (AGENT, Node::Internet { agent }) => text(agent),
+        (AGENT, Node::Internet { agent, .. }) => text(agent),
         (USERNAME, Node::Connect { user, .. }) => text(user),
         (PASSWORD, Node::Connect { password, .. }) => text(password),
         (USERNAME, Node::Request { .. }) => match parent.map(|parent| &parent.node) {

@@ -43,13 +43,17 @@ pub struct Response {
     body: Vec<u8>,
     /// 要求が HEAD。
     headless: bool,
+    /// 本文の終わりが、閉じる前に分かる区切り方。
+    framed: bool,
+    /// 返事の終わりの後ろにもバイトが届いた。
+    surplus: bool,
 }
 
 impl Response {
     /// `headless` は要求が HEAD。
     #[must_use]
     pub const fn new(headless: bool) -> Self {
-        Self { pending: Vec::new(), stage: Stage::Head, head: None, body: Vec::new(), headless }
+        Self { pending: Vec::new(), stage: Stage::Head, head: None, body: Vec::new(), headless, framed: false, surplus: false }
     }
 
     /// 見出し。
@@ -62,6 +66,24 @@ impl Response {
     #[must_use]
     pub const fn finished(&self) -> bool {
         matches!(self.stage, Stage::Done)
+    }
+
+    /// 本文の終わりが、相手が閉じる前に分かる。
+    #[must_use]
+    pub const fn framed(&self) -> bool {
+        self.framed
+    }
+
+    /// 返事の終わりの後ろにもバイトが届いた。
+    #[must_use]
+    pub const fn surplus(&self) -> bool {
+        self.surplus
+    }
+
+    /// 本文がチャンクに分かれている。
+    #[must_use]
+    pub fn chunked(&self) -> bool {
+        self.head.as_ref().is_some_and(|head| head.value(b"transfer-encoding").is_some())
     }
 
     /// 読み出していない本文の長さ。
@@ -158,6 +180,7 @@ impl Response {
                 Ok(true)
             }
             Stage::Done => {
+                self.surplus |= !self.pending.is_empty();
                 self.pending.clear();
                 Ok(false)
             }
@@ -169,12 +192,14 @@ impl Response {
             Read::More => Ok(false),
             Read::Simple => {
                 self.head = Some(Head::simple());
+                self.framed = false;
                 self.stage = Stage::Close;
                 Ok(true)
             }
             Read::Head(head, used) => {
                 self.drop_front(used);
                 self.stage = self.framing(&head)?;
+                self.framed = !matches!(self.stage, Stage::Close);
                 self.head = Some(head);
                 Ok(true)
             }
