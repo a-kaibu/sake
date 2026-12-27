@@ -1,8 +1,8 @@
 /*
  * アルファの無い色 (RGB・Luminance) のテクスチャで置き換えながら、混ぜるかアルファを検査する形 (opengl32 の「GDI Generic」)。
  *
- * 四つの角のアルファの違う四角形を描き、面の 6 画素のバイトを読む。一行は、テクスチャの形式・拾い方・状態・ディザの番号の順。
- * 状態は、何も無し・(SRC_ALPHA, ONE_MINUS_SRC_ALPHA)・(ONE, ZERO)・(ZERO, SRC_ALPHA)・アルファの検査の GREATER 0.5・LEQUAL 0.5・EQUAL 0。
+ * 四つの角のアルファの違う四角形を描き、面の 6 画素のバイトと、GL_RGBA で読んだ 6 画素を読む。一行は、テクスチャの形式・拾い方・状態・ディザの番号の順。
+ * 状態は、何も無し・(SRC_ALPHA, ONE_MINUS_SRC_ALPHA)・(ONE, ZERO)・(ZERO, SRC_ALPHA)・アルファの検査の GREATER 0.5・LEQUAL 0.5・EQUAL 0・混ぜながら EQUAL 0。
  * triangle・point・line は同じ組を他の形で描いたもの。
  */
 #include "glbits.h"
@@ -20,9 +20,14 @@ static void state(DWORD kind) {
     if (kind >= 1 && kind <= 3) {
         glEnable(0xBE2);
         glBlendFunc(factors[kind - 1][0], factors[kind - 1][1]);
-    } else if (kind >= 4) {
+    } else if (kind >= 4 && kind <= 6) {
         glEnable(0xBC0);
         glAlphaFunc(compares[kind - 4], references[kind - 4]);
+    } else if (kind == 7) {
+        glEnable(0xBE2);
+        glBlendFunc(0x302, 0x303);
+        glEnable(0xBC0);
+        glAlphaFunc(0x202, 0.0f);
     }
 }
 
@@ -82,6 +87,12 @@ static void one(const char *name, DWORD format, DWORD filter, DWORD kind, DWORD 
     put(" ");
     put_hex(dither);
     dump("", pixels, WIDE * 4, 1);
+    {
+        static BYTE read[WIDE * 4];
+        glReadPixels(0, 0, WIDE, 1, 0x1908, 0x1401, read);
+        put("read");
+        dump("", read, WIDE * 4, 1);
+    }
 }
 
 void entry(void) {
@@ -111,7 +122,7 @@ void entry(void) {
         for (filter = 0; filter < 2; filter++) {
             glTexParameteri(0xDE1, 0x2801, filter ? 0x2601 : 0x2600);
             glTexParameteri(0xDE1, 0x2800, filter ? 0x2601 : 0x2600);
-            for (kind = 0; kind < 7; kind++) {
+            for (kind = 0; kind < 8; kind++) {
                 for (dither = 0; dither < 2; dither++) {
                     one("quad", format, filter, kind, dither, 0);
                 }
