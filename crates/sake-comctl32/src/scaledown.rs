@@ -12,6 +12,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_geom::Size;
 use sake_num::{Absent, OrAbsent as _};
+use sake::win::portable::HandleOut;
 use sake_user32::User;
 
 use crate::Comctl32;
@@ -29,18 +30,16 @@ const NOT_FOUND: u32 = 0x8007_0715;
 /// # 契約
 /// - 拒む: 負の大きさ、[`sake_user32::scaledicon::load`] の拒むもの、書けない受け取り先は access violation の答え
 /// - 後: 受け取り先に新しいアイコンを書いて S_OK (最後のエラーは 0)。無い組は NULL を書いて [`NOT_FOUND`] @test(sake::guests iconscale::the_default_host_matches_windows)
-fn load_icon_with_scale_down(ctx: &mut Ctx<'_, '_, Comctl32>, (module, name, width, height, out): (Hinstance, Va, Extent, Extent, Va)) -> Result<Reply, End> {
+fn load_icon_with_scale_down(ctx: &mut Ctx<'_, '_, Comctl32>, (module, name, width, height, out): (Hinstance, Va, Extent, Extent, HandleOut)) -> Result<Reply, End> {
     let (Ok(width), Ok(height)) = (u32::try_from(width.0), u32::try_from(height.0)) else {
         return Err(unsupported(API, Comctl32Case::IconSide));
     };
-    let wide = ctx.view().is_wide();
     let loaded = match sake_user32::scaledicon::load(&mut ctx.on::<User>(), API, (module, name), Size { width, height })? {
         Ok(loaded) => loaded,
         Err(reply) => return Ok(reply),
     };
-    let handle = u64::from(loaded.absent(Absent::NotFound, 0)).to_le_bytes();
-    let bytes: &[u8] = if wide { &handle } else { &handle[..4] };
-    if let Err(reply) = ctx.write_or_raise(out, bytes)? {
+    let bytes = out.encoded(loaded.absent(Absent::NotFound, 0));
+    if let Err(reply) = ctx.write_or_raise(out.at(), &bytes)? {
         return Ok(reply);
     }
     match loaded {

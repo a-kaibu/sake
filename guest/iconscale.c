@@ -29,7 +29,7 @@ IMPORT HANDLE WINAPI LoadLibraryA(LPCSTR name);
 
 static unsigned char pixels[64 * 64 * 4];
 static HDC dc;
-static ScaleDown scale;
+static ScaleDown LoadIconWithScaleDown;
 
 static void field(const char *name, DWORD value) {
     put(name);
@@ -81,7 +81,7 @@ static void take(HINSTANCE module, DWORD group, int width, int height) {
     field(" width=", (DWORD)width);
     field(" height=", (DWORD)height);
     SetLastError(MARK);
-    answer = scale(module, (const WORD *)(__UINTPTR_TYPE__)group, width, height, &icon);
+    answer = LoadIconWithScaleDown(module, (const WORD *)(__UINTPTR_TYPE__)group, width, height, &icon);
     field(" answer=", (DWORD)answer);
     field(" error=", GetLastError());
     field(" null=", icon == NULL);
@@ -115,7 +115,7 @@ void entry(void) {
     module = (HINSTANCE)GetModuleHandleA(NULL);
     found = GetProcAddress(LoadLibraryA("comctl32.dll"), (LPCSTR)(__UINTPTR_TYPE__)381);
     line("found", found != NULL);
-    scale = (ScaleDown)found;
+    LoadIconWithScaleDown = (ScaleDown)found;
     take(module, 102, 16, 16);
     take(module, 103, 16, 16);
     take(module, 104, 11, 11);
