@@ -1,0 +1,219 @@
+/*
+ * IDirect3DDevice の Pick と GetPickRecords: 矩形の位置、重なった三角形、裏向き、線と点、記録のオフセットと深度。
+ */
+#include "ddpix.h"
+#include "d3dim.h"
+
+int _fltused = 0;
+
+static const GUID SOFT_RGB = {0xa4665c60u, 0x2673, 0x11cf, {0xa3, 0x1a, 0x00, 0xaa, 0x00, 0xb9, 0x33, 0x56}};
+static const struct form COLOR = IS_RGB32;
+
+#define SIDE 16
+#define DEV(method) ON(DEVICE1, device, method)
+#define VIEW(method) ON(VIEWPORT1, view, method)
+#define BUFFER(method) ON(EXECUTE, buffer, method)
+
+typedef struct {
+    UNKNOWN(void);
+    METHOD(initialize, void *self, void *, void *);
+    METHOD(lock, void *self, void *);
+    METHOD(unlock, void *self);
+    METHOD(set_execute_data, void *self, void *);
+} EXECUTE_VTBL;
+
+typedef HRESULT(WINAPI *PICK)(void *, void *, void *, DWORD, void *);
+typedef HRESULT(WINAPI *RECORDS)(void *, DWORD *, void *);
+
+static void *root3d;
+static void *target;
+static void *device;
+static void *view;
+static void *buffer;
+static BYTE *data;
+static DWORD at;
+
+static void say(const char *name, HRESULT hr) {
+    put("  ");
+    put(name);
+    word("hr", (DWORD)hr);
+}
+
+static void end_line(void) {
+    put("\r\n");
+}
+
+static void push_dword(DWORD value) {
+    *(DWORD *)(void *)(data + at) = value;
+    at += 4;
+}
+
+static void push_float(float value) {
+    push_dword(*(DWORD *)(void *)&value);
+}
+
+static void instruction(DWORD opcode, DWORD size, DWORD count) {
+    push_dword(opcode | size << 8 | count << 16);
+}
+
+static void placed(float x, float y, float z) {
+    push_float(x);
+    push_float(y);
+    push_float(z);
+    push_float(1.0f);
+    push_dword(0xffffffffu);
+    push_dword(0);
+    push_float(0.0f);
+    push_float(0.0f);
+}
+
+/* 頂点 0-2 は大きな三角形、3-5 はそれに重なる手前の三角形。命令は `what` で変える。 */
+static void build(DWORD what) {
+    DWORD desc[5] = {20, 0, 0, 0, 0};
+    DWORD given[12] = {48, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    DWORD start;
+    BUFFER(lock)(buffer, desc);
+    data = (BYTE *)desc[4];
+    at = 0;
+    placed(2.0f, 2.0f, 0.25f);
+    placed(14.0f, 2.0f, 0.5f);
+    placed(2.0f, 14.0f, 0.75f);
+    placed(1.0f, 1.0f, 0.125f);
+    placed(9.0f, 1.0f, 0.125f);
+    placed(1.0f, 9.0f, 0.125f);
+    start = at;
+    instruction(9, 16, 1);
+    push_dword(2);
+    push_dword(0);
+    push_dword(6);
+    push_dword(0);
+    instruction(8, 8, 1);
+    push_dword(22);
+    push_dword(what == 3 ? 2 : 1);
+    if (what == 1) {
+        instruction(3, 8, 2);
+        push_dword(0 | 1u << 16);
+        push_dword(2 | 0x700u << 16);
+        push_dword(3 | 4u << 16);
+        push_dword(5 | 0x700u << 16);
+    } else if (what == 2) {
+        instruction(3, 8, 1);
+        push_dword(3 | 4u << 16);
+        push_dword(5 | 0x700u << 16);
+        instruction(3, 8, 1);
+        push_dword(0 | 1u << 16);
+        push_dword(2 | 0x700u << 16);
+    } else if (what == 3 || what == 4) {
+        /* 向きが逆の三角形。3 は CULLMODE = CW、4 は NONE。 */
+        instruction(3, 8, 1);
+        push_dword(0 | 2u << 16);
+        push_dword(1 | 0x700u << 16);
+    } else if (what == 5) {
+        instruction(2, 4, 1);
+        push_dword(0 | 1u << 16);
+        instruction(1, 4, 1);
+        push_dword(3 | 0u << 16);
+    } else {
+        instruction(3, 8, 1);
+        push_dword(0 | 1u << 16);
+        push_dword(2 | 0x700u << 16);
+    }
+    instruction(11, 0, 0);
+    BUFFER(unlock)(buffer);
+    given[3] = start;
+    given[4] = at - start;
+    BUFFER(set_execute_data)(buffer, given);
+    word("start", start);
+}
+
+static void records(void) {
+    DWORD count = 99;
+    DWORD got[24];
+    DWORD i;
+    say("count", ((RECORDS)SLOT(device, 13))(device, &count, NULL));
+    word("n", count);
+    for (i = 0; i < 24; i++) {
+        got[i] = 0xcdcdcdcdu;
+    }
+    if (count != 0 && count < 8) {
+        say("records", ((RECORDS)SLOT(device, 13))(device, &count, got));
+        word("n", count);
+        for (i = 0; i < count * 3; i++) {
+            put(" ");
+            put_hex(got[i]);
+        }
+    }
+    end_line();
+}
+
+static void pick(int x1, int y1, int x2, int y2) {
+    int rect[4] = {x1, y1, x2, y2};
+    word("x", (DWORD)x1);
+    word("y", (DWORD)y1);
+    word("x2", (DWORD)x2);
+    word("y2", (DWORD)y2);
+    say("pick", ((PICK)SLOT(device, 12))(device, buffer, view, 0, rect));
+    records();
+}
+
+void entry(void) {
+    static const int POINTS[14][2] = {{3, 3}, {0, 0}, {2, 2}, {1, 1}, {13, 2}, {14, 2}, {2, 13}, {2, 14}, {7, 8}, {8, 8}, {9, 8}, {12, 3}, {5, 5}, {-1, -1}};
+    struct wanted wanted = {HAS_CAPS | HAS_SIZE | HAS_FORMAT, SIDE, SIDE, 0, {PLAIN | SYSTEM | 0x2000, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0}};
+    DWORD box[11] = {44, 0, 0, SIDE, SIDE, 0x41000000u, 0x41000000u, 0x3f800000u, 0x3f800000u, 0, 0x3f800000u};
+    DWORD desc[5] = {20, 1, 0, 1024, 0};
+    DWORD i;
+    DWORD what;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("d3d1pick: start\r\n");
+    open_all(OLD);
+    say("root", ((CALL3)SLOT(dd[3], 0))(dd[3], &D3DS[0].iid, &root3d));
+    for (i = 0; i < 7; i++) {
+        wanted.format[i] = COLOR.format[i];
+    }
+    say("target", make(3, &wanted, &target));
+    say("device", ((CALL3)SLOT(target, 0))(target, &SOFT_RGB, &device));
+    say("viewport", (*(const DIRECT3DVTBL *const *)root3d)->create_viewport(root3d, &view, NULL));
+    say("add", DEV(add_viewport)(device, view));
+    say("set", VIEW(set_viewport)(view, box));
+    say("create", DEV(create_execute_buffer)(device, desc, &buffer, NULL));
+    end_line();
+    records();
+    build(0);
+    end_line();
+    for (i = 0; i < 14; i++) {
+        pick(POINTS[i][0], POINTS[i][1], POINTS[i][0], POINTS[i][1]);
+    }
+    pick(0, 0, 3, 3);
+    pick(3, 3, 0, 0);
+    pick(0, 0, 16, 16);
+    pick(15, 15, 3, 3);
+    for (what = 1; what <= 5; what++) {
+        word("what", what);
+        build(what);
+        end_line();
+        pick(3, 3, 3, 3);
+        pick(12, 3, 12, 3);
+        pick(8, 2, 8, 2);
+        pick(1, 4, 1, 4);
+        pick(1, 1, 1, 1);
+    }
+    build(0);
+    say("begin", DEV(begin_scene)(device));
+    end_line();
+    pick(3, 3, 3, 3);
+    say("execute", DEV(execute)(device, buffer, view, 1));
+    records();
+    say("end", DEV(end_scene)(device));
+    end_line();
+    records();
+    word("buffer", release(buffer));
+    say("delete", DEV(delete_viewport)(device, view));
+    word("view", release(view));
+    word("device", release(device));
+    word("target", release(target));
+    word("root", release(root3d));
+    end_line();
+    end_all();
+    put("d3d1pick: exit\r\n");
+    ExitProcess(42);
+}
