@@ -265,13 +265,30 @@ static void servers(const char *form, OPEN open, const void *name) {
     answer(server == NULL ? 0 : 1);
     put("\r\n");
     if (server != NULL) {
+        SESSION *sessions;
+        DWORD count, result;
         query("opened", query_w, server, CURRENT, 8, 2);
+        SetLastError(MARK);
+        result = (DWORD)enumerate_w(server, 0, 1, &sessions, &count);
+        put("opened.enumerate");
+        answer(result);
+        put("\r\n");
+        if (result)
+            release(sessions);
         SetLastError(MARK);
         shut(server);
         put("close");
         answer(0);
         put("\r\n");
     }
+}
+
+static const unsigned short *wide_computer(void) {
+    static unsigned short name[64];
+    DWORD i;
+    for (i = 0; computer[i] != 0; i++)
+        name[i] = (BYTE)computer[i];
+    return name;
 }
 
 void entry(void) {
@@ -325,11 +342,14 @@ void entry(void) {
     }
     query("own", query_w, NULL, own, 4, 2);
     query("own", query_w, NULL, own, 6, 2);
-    for (kind = 4; kind <= 8; kind++)
+    query("current", query_w, NULL, CURRENT, 31, 2);
+    query("current", query_w, NULL, CURRENT, 100, 2);
+    for (kind = 0; kind <= 31; kind++)
         query("zero", query_w, NULL, 0, kind, 2);
-    for (kind = 4; kind <= 8; kind++)
+    for (kind = 0; kind <= 31; kind++) {
+        query("absent", query_a, NULL, 12345, kind, 1);
         query("absent", query_w, NULL, 12345, kind, 2);
-    query("absent", query_w, NULL, 12345, 24, 2);
+    }
     query("absent", query_a, NULL, 12345, 100, 1);
 
     SetLastError(MARK);
@@ -368,5 +388,7 @@ void entry(void) {
     servers("open.w.local", open_w, L"localhost");
     servers("open.w.dot", open_w, L".");
     servers("open.w.absent", open_w, L"sake-no-such-server");
+    servers("open.w.computer", open_w, wide_computer());
+    servers("open.a.local", open_a, "localhost");
     ExitProcess(42);
 }
