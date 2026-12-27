@@ -39,6 +39,10 @@ const E_POINTER: u32 = 0x8000_4003;
 const E_NOINTERFACE: u32 = 0x8000_4002;
 /// E_INVALIDARG。
 const E_INVALIDARG: u32 = 0x8007_0057;
+/// E_OUTOFMEMORY。
+const E_OUTOFMEMORY: u32 = 0x8007_000e;
+/// 掛け算の溢れ (HRESULT_FROM_WIN32(ERROR_ARITHMETIC_OVERFLOW))。
+const ARITHMETIC_OVERFLOW: u32 = 0x8007_0216;
 
 /// 音の終端のオブジェクト。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
