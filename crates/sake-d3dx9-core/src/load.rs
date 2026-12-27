@@ -384,6 +384,19 @@ impl Filter {
         from != to && !self.dither && !boxed && matches!(self.kind, Kind::Linear | Kind::Triangle | Kind::Box)
     }
 
+    /// 立方体の面を `from` から `to` にするときに、和を取る順の丸めを実機で決められていないか。
+    ///
+    /// # 契約
+    /// - 後: ディザの無い TRIANGLE か半分でない BOX で、どちらかの辺が縮むとき @test(a_shrunk_cube_face_is_unpinned) @test(sake::guests d3dxtexcube::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: どの値でも (比べるだけ)
+    #[must_use]
+    pub fn unpinned_on_face(self, from: Size<u32>, to: Size<u32>) -> bool {
+        let halved = from.width == to.width.saturating_mul(2) && from.height == to.height.saturating_mul(2);
+        let shrunk = to.width < from.width || to.height < from.height;
+        shrunk && !self.dither && (self.kind == Kind::Triangle || self.kind == Kind::Box && !halved)
+    }
+
     /// 立方体の面を画像から読むときのフィルタ: 面の端はつながず折り返す。
     ///
     /// # 契約

@@ -153,6 +153,14 @@ proptest::proptest! {
     }
 
     #[test]
+    fn a_shrunk_cube_face_is_unpinned(filter in filter(), width in 1u32..16, height in 1u32..16, to in 1u32..16) {
+        let (from, shrunk) = (Size { width, height }, Size { width: to, height: to });
+        if filter.dither || matches!(filter.kind, Kind::None | Kind::Point | Kind::Linear) || (to >= width && to >= height) {
+            prop_assert!(!filter.unpinned_on_face(from, shrunk));
+        }
+    }
+
+    #[test]
     fn a_cube_face_mirrors_its_edges(filter in filter()) {
         let faced = filter.on_cube_face();
         prop_assert_eq!(faced, Filter { mirror_u: true, mirror_v: true, ..filter });

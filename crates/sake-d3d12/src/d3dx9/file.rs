@@ -1087,6 +1087,9 @@ fn paint_picture(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Result<u32, R
         return Ok(paint_indices(ctx, job, &found, &picture)?.map(|()| 0));
     }
     let size = Size { width: found.width, height: found.height };
+    if job.ask.shape == Shape::Cube && filter.unpinned_on_face(size, Size { width: job.surface.width, height: job.surface.height }) {
+        return Err(unsupported(NAME, D3dx9Case::UnmeasuredFilter));
+    }
     if let Some(codec) = Codec::from_code(job.surface.format) {
         return Ok(paint_blocks(ctx, job, (codec, filter), (size, &picture))?.map(|()| 0));
     }

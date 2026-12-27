@@ -133,7 +133,6 @@ static void levels(void) {
     cube_of("cube mips double", DDS_CUBE_MIPS, sizeof DDS_CUBE_MIPS, 8, 0, 0, D, 0);
     volume_of("volume mips double", DDS_VOLUME_MIPS, sizeof DDS_VOLUME_MIPS, 8, 4, 0, 0, D, 0);
     edged("cube edged linear", 2, 3);
-    edged("cube edged triangle", 2, 4);
     edged("cube edged dithered", 2, 4 | 0x80000u);
     edged("cube edged wide linear", 8, 3);
     edged("cube edged wide triangle", 8, 4);
