@@ -117,7 +117,7 @@ fn named(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, code_page: u32) -> Resu
 /// - 後: 932、1252、65001、実機に無いと測った番号のどれか @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests western::the_default_host_matches_windows) @test(sake::guests utf8conv::the_default_host_matches_windows)
 fn conversion(api: &'static str, code_page: u32, run: CodePage) -> Result<Conversion, End> {
     let number = resolved(code_page, run);
-    match page(api, code_page, run)? {
+    match page(code_page, run).map_err(|case| unsupported(api, case))? {
         Page::Cp932 => Ok(Conversion::Table(CodePage::Japanese)),
         Page::Measured(_) if number == CodePage::Western.number() => Ok(Conversion::Table(CodePage::Western)),
         Page::Measured(_) if number == CP437 => Ok(Conversion::Oem437),
@@ -458,7 +458,7 @@ fn wide_to_utf8(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, wide, wide_len, text, t
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (Va, DataLength, DataLength)) -> Result<(Vec<u8>, Option<usize>), End>)]
 fn multi_byte_input(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (text, text_len, wide_len): (Va, DataLength, DataLength)) -> Result<(Vec<u8>, Option<usize>), End> {
     let Some(bytes) = read_bytes(ctx.process(), ctx.env(), text.get(), length(api, text_len.0)?)? else { return Err(unsupported(api, Kernel32Case::UnreadableWritableMemory)) };
-    Ok((bytes, room(api, wide_len.0)?))
+    Ok((bytes, room(wide_len.0).map_err(|case| unsupported(api, case))?))
 }
 
 /// WideCharToMultiByte の入力の UTF-16 の単位と、出力の入れ物のバイトの数 (0 で大きさを問うなら `None`)。
@@ -470,7 +470,7 @@ fn multi_byte_input(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (text, t
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (Va, DataLength, DataLength)) -> Result<(Vec<u16>, Option<usize>), End>)]
 fn wide_input(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (wide, wide_len, text_len): (Va, DataLength, DataLength)) -> Result<(Vec<u16>, Option<usize>), End> {
     let Some(units) = read_units(ctx.process(), ctx.env(), wide.get(), length(api, wide_len.0)?)? else { return Err(unsupported(api, Kernel32Case::UnreadableWritableMemory)) };
-    Ok((units, room(api, text_len.0)?))
+    Ok((units, room(text_len.0).map_err(|case| unsupported(api, case))?))
 }
 
 /// 変換した文字を、読んだ入力 `input` (番地とバイトの数) と重ならない入れ物へ書く。
@@ -590,7 +590,7 @@ fn is_dbcs_lead_byte_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (code_page, byte): (Cod
     const API: &str = "IsDBCSLeadByteEx";
     // 引数は BYTE で、上位のバイトは呼ぶ側の残りなので読まない。
     let [byte, ..] = byte.0.to_le_bytes();
-    let lead = match page(API, named(ctx, API, code_page.0)?, ctx.core().code_page)? {
+    let lead = match page(named(ctx, API, code_page.0)?, ctx.core().code_page).map_err(|case| unsupported(API, case))? {
         Page::Cp932 => cp932::is_lead(byte),
         // 測った CPINFO の LeadByte の範囲 (0 と 0 の組で終わる)。
         Page::Measured(info) => in_lead_ranges(&info.lead_byte, byte),
@@ -606,7 +606,7 @@ fn is_dbcs_lead_byte_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (code_page, byte): (Cod
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (CodePageNumber, Va)) -> Result<Reply, End>)]
 fn get_cp_info(ctx: &mut Ctx<'_, '_, Kernel32>, (code_page, info): (CodePageNumber, Va)) -> Result<Reply, End> {
     const API: &str = "GetCPInfo";
-    let found = match page(API, named(ctx, API, code_page.0)?, ctx.core().code_page)? {
+    let found = match page(named(ctx, API, code_page.0)?, ctx.core().code_page).map_err(|case| unsupported(API, case))? {
         Page::Cp932 => &CP932_INFO,
         Page::Measured(info) => info,
         Page::Missing => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),

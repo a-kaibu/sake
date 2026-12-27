@@ -11,7 +11,7 @@
 //! - メニューつきのウィンドウの WM_NCCALCSIZE の既定の処理は、手続きへ WM_UAHINITMENU (lParam は {メニュー, DC, 0x200}、
 //!   既定の処理は 1) を一度、最上段の項目ごとに WM_UAHMEASUREMENUITEM (lParam は 23 語の UAHMEASUREMENUITEM、既定の処理が
 //!   項目の幅と高さと文字の大きさを書く) を位置の順に送り、項目を左から並べる。項目の幅は文字の幅の和 (メニューの文字の
-//!   幅は [`font`]) に [`ITEM_PAD`] を足したもの。行の右から [`WRAP_ROOM`] の内に
+//!   幅は [`font`]) に [`ITEM_PAD`] を足したもの。行の右から [`sake_user32_core::menubar::WRAP_ROOM`] の内に
 //!   収まらない項目は次の行の左へ移る。行の高さは [`ITEM_HEIGHT`]、メニューの行の全体は行の数 × [`ITEM_HEIGHT`] + 1。
 
 pub(crate) mod bar;
@@ -88,10 +88,6 @@ const ODS_NOACCEL: u32 = 0x0100;
 const DRAW: &str = "DefWindowProcA";
 /// 灰色で選べない項目の状態。
 const GRAY: u32 = MFS_GRAYED | MFS_DISABLED;
-/// 行の右の端から、項目の右が入ってはいけない幅 (guest/menu.golden の wrap.cx の行と chars の行)。
-pub const WRAP_ROOM: i32 = 7;
-/// メニューの行の全体の、行の高さの和に足す高さ (guest/menu.golden の上の枠の幅)。
-pub(super) const BAR_EXTRA: i32 = 1;
 /// UAHMEASUREMENUITEM の語の数。
 const MEASURE_WORDS: usize = 23;
 /// MEASUREITEMSTRUCT の CtlType (ODT_MENU)。

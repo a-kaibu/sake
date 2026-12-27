@@ -1,7 +1,7 @@
 //! wsprintfA・wsprintfW の幅と精度の詰め方 (`padding`) と、文字種・大きさの読み方の、全ての入力についての性質。書式の読み方、引数の
 //! 読み込み、出力の上限と Windows 実機との照合は guest/printfint.c・guest/printfend.c・guest/printfset.c の縦断試験。
 
-use sake::win::printf::ascii;
+use sake_user32_core::printf::ascii;
     use super::{Encoding, Size, character, padding, positive, refused, signed, source};
 
 /// 桁は 64 ビットの 10 進の 20 桁まで。幅と精度は任意の 32 ビットの値。

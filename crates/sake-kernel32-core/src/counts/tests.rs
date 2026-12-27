@@ -1,8 +1,24 @@
 use proptest::prelude::*;
 
-use super::{Common, Bit, Allowance, Halves16, Halves32, Numbered, RoundDown, RoundUp, Since, Tally, Without};
+use super::{Common, Pcm, Stamp, Twice, Bit, Allowance, Halves16, Halves32, Numbered, RoundDown, RoundUp, Since, Tally, Without};
 
 proptest! {
+    #[test]
+    fn a_second_of_sound_has_every_sample(rate: u32, channels: u16, sample_bytes: u16) {
+        let exact = u128::from(rate).saturating_mul(u128::from(channels)).saturating_mul(u128::from(sample_bytes));
+        prop_assert_eq!(u128::from(Pcm { rate, channels, sample_bytes }.bytes_per_second()), exact.min(u128::from(u32::MAX)));
+    }
+
+    #[test]
+    fn stamps_differ_by_address(magic: u32, one: u32, other: u32) {
+        prop_assert_eq!(Stamp { magic, at: one }.value() == Stamp { magic, at: other }.value(), one == other);
+    }
+
+    #[test]
+    fn twice_is_the_sum_with_itself(size: u32) {
+        prop_assert_eq!(Twice(size).total(), size.saturating_add(size));
+    }
+
     #[test]
     fn common_bits_are_in_both(one: u8, other: u8) {
         for index in 0..8 {

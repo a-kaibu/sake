@@ -1,0 +1,6 @@
+loadimagew: start
+small.loaded=0x00000001 error=0x00000000
+small.same=0x00000001 error=0x00000000
+small.destroy=0x00000001 error=0x000004d2
+small.destroy_again=0x00000001 error=0x000004d2
+loadimagew: end
