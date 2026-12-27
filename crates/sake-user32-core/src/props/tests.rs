@@ -6,14 +6,14 @@ use super::{Prop, WindowProps};
 /// 表への一つの操作。
 #[derive(Clone, Copy, Debug)]
 enum Op {
-    Set(u32, Prop),
-    Remove(u32, u16),
-    Mark(u32, u16, Option<u32>),
-    Forget(u32),
+    Set(u8, Prop),
+    Remove(u8, u16),
+    Mark(u8, u16, Option<u32>),
+    Forget(u8),
 }
 
 fn op() -> impl Strategy<Value = Op> {
-    let (hwnd, atom) = (1..4_u32, 1..5_u16);
+    let (hwnd, atom) = (1..4_u8, 1..5_u16);
     prop_oneof![
         (hwnd.clone(), atom.clone(), any::<u32>(), any::<bool>()).prop_map(|(hwnd, atom, data, named)| Op::Set(hwnd, Prop { atom, data, named })),
         (hwnd.clone(), atom.clone()).prop_map(|(hwnd, atom)| Op::Remove(hwnd, atom)),
@@ -31,33 +31,33 @@ proptest! {
         for op in ops {
             match op {
                 Op::Set(hwnd, prop) => {
-                    table.set(Hwnd(hwnd), prop);
-                    let list = &mut model[hwnd as usize];
+                    table.set(Hwnd(u32::from(hwnd)), prop);
+                    let list = &mut model[usize::from(hwnd)];
                     match list.iter().position(|held| held.atom == prop.atom) {
                         Some(at) => list[at] = Prop { named: list[at].named || prop.named, ..prop },
                         None => list.push(prop),
                     }
                 }
                 Op::Remove(hwnd, atom) => {
-                    let list = &mut model[hwnd as usize];
+                    let list = &mut model[usize::from(hwnd)];
                     let expected = list.iter().position(|held| held.atom == atom).map(|at| list.swap_remove(at));
-                    prop_assert_eq!(table.remove(Hwnd(hwnd), atom), expected);
+                    prop_assert_eq!(table.remove(Hwnd(u32::from(hwnd)), atom), expected);
                 }
                 Op::Mark(hwnd, atom, data) => {
-                    table.mark(Hwnd(hwnd), atom, data);
-                    let list = &mut model[hwnd as usize];
+                    table.mark(Hwnd(u32::from(hwnd)), atom, data);
+                    let list = &mut model[usize::from(hwnd)];
                     list.retain(|held| held.atom != atom || held.named);
                     list.extend(data.map(|data| Prop { atom, data, named: false }));
                 }
                 Op::Forget(hwnd) => {
-                    let expected = std::mem::take(&mut model[hwnd as usize]);
-                    prop_assert_eq!(table.forget(Hwnd(hwnd)), expected);
+                    let expected = std::mem::take(&mut model[usize::from(hwnd)]);
+                    prop_assert_eq!(table.forget(Hwnd(u32::from(hwnd))), expected);
                 }
             }
-            for (hwnd, list) in (0..4_u32).zip(&model) {
-                prop_assert_eq!(table.of(Hwnd(hwnd)), &list[..]);
+            for (hwnd, list) in (0..4_u8).zip(&model) {
+                prop_assert_eq!(table.of(Hwnd(u32::from(hwnd))), &list[..]);
                 for atom in 1..5 {
-                    prop_assert_eq!(table.find(Hwnd(hwnd), atom), list.iter().find(|held| held.atom == atom).copied());
+                    prop_assert_eq!(table.find(Hwnd(u32::from(hwnd)), atom), list.iter().find(|held| held.atom == atom).copied());
                 }
             }
         }

@@ -179,9 +179,7 @@ pub fn close(ctx: &mut Ctx<'_, '_, User>, target: Hwnd, screen: Hwnd) -> Result<
     }
     let owner = ctx.dll().window(screen.0).ok_or(state("映すウィンドウが無い"))?.thread;
     let owner = ctx.core().thread_id(owner).ok_or(state("スレッドの状態が無い"))?;
-    let (user, surfaces, _) = super::needs::surfaces(ctx);
-    let released = user.forget(surfaces, screen).ok_or(state("映すウィンドウが無い"))?;
-    super::needs::release_props(ctx, &released);
+    super::needs::forget_window(ctx, screen).ok_or(state("映すウィンドウが無い"))?;
     let mut steps = Vec::new();
     if visible {
         steps.extend([Step::Effect(Effect::Uncover { hwnd: target, rect: spot.rect }), child::erase(target)]);

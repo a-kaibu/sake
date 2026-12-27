@@ -453,10 +453,7 @@ fn show(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, menu: MenuId) -> Result<(
 /// 一番深いポップアップのウィンドウを消す。クラスは CS_SAVEBITS で、下のウィンドウは描き直さない。
 fn hide(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<(), End> {
     let Popup { hwnd, .. } = tracking_mut(ctx.dll_mut(), thread)?.popups.pop().ok_or(state("消すポップアップが無い"))?;
-    let (user, surfaces, _) = crate::needs::surfaces(ctx);
-    let released = user.forget(surfaces, hwnd).ok_or(state("ポップアップのウィンドウが無い"))?;
-    crate::needs::release_props(ctx, &released);
-    Ok(())
+    crate::needs::forget_window(ctx, hwnd).ok_or(state("ポップアップのウィンドウが無い"))
 }
 
 /// 追跡の輪がメッセージを取り出せなくなった: 前のメッセージからまだなら、持ち主へ WM_ENTERIDLE を送る段。

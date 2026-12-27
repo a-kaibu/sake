@@ -304,6 +304,18 @@ pub(super) fn delete_atom(ctx: &mut Ctx<'_, '_, User>, atom: u16) {
     ctx.whole().0.atoms_mut().delete(atom);
 }
 
+/// ウィンドウ `hwnd` を忘れ ([`User::forget`])、そのプロパティを放す ([`release_props`])。
+///
+/// # 契約
+/// - 拒む: 無いウィンドウは `None`
+/// - 後: ウィンドウとプロパティが無くなる @test(sake::guests richedit::the_default_host_matches_windows)
+pub(super) fn forget_window(ctx: &mut Ctx<'_, '_, User>, hwnd: super::Hwnd) -> Option<()> {
+    let (user, surfaces, _) = surfaces(ctx);
+    let released = user.forget(surfaces, hwnd)?;
+    release_props(ctx, &released);
+    Some(())
+}
+
 /// 壊したウィンドウのプロパティの、名前で付けたものの大域のアトムを放し ([`super::props::release_props`])、ドラッグして落とす先の
 /// 記録を Release せずに捨てる。
 ///

@@ -203,11 +203,9 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, choice: Choice, [
         }
         WM_WINDOWPOSCHANGING => Ok(Reply::Return(TRUE)),
         WM_NCDESTROY => {
-            if let Some(released) = choice.list.and_then(|list| {
-                let (user, surfaces, _) = needs::surfaces(ctx);
-                user.forget(surfaces, list)
-            }) {
-                needs::release_props(ctx, &released);
+            // 一覧は先に壊れていることがある。
+            if let Some(list) = choice.list {
+                needs::forget_window(ctx, list);
             }
             ctx.fail(WinError::SUCCESS, TRUE)
         }
