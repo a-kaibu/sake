@@ -76,16 +76,12 @@ const PLAIN_WEIGHTS: std::ops::RangeInclusive<u16> = 350..=500;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Font {
     /// 族のポインタ。
-    #[save(1)]
     family: u32,
     /// em の大きさ。0 以下の数はない (NaN はある)。
-    #[save(2)]
     size: Real,
     /// 書式。確かめないので、`FontStyle` に無いビットもある。
-    #[save(3)]
     style: u32,
     /// 大きさの単位 (`GpUnit`)。
-    #[save(4)]
     unit: u32,
 }
 

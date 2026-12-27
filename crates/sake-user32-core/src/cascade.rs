@@ -75,7 +75,7 @@ fn offset(step: u32) -> i32 {
 
 /// 次に重ねる段。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub struct Cascade(#[save(1)] u32);
+pub struct Cascade(u32);
 
 /// CreateWindowExA に渡した位置と大きさ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

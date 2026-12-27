@@ -18,19 +18,14 @@ pub const LOGPEN_LEN: u32 = 16;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Pen {
     /// 線の種類 (PS_SOLID 0 から PS_INSIDEFRAME 6、ExtCreatePen なら PS_ALTERNATE 8 と幾何の印も)。
-    #[save(1)]
     pub style: u32,
     /// 太さ (0 以上)。
-    #[save(2)]
     pub width: u32,
     /// 色 (COLORREF。上位のバイトも持つ)。
-    #[save(3)]
     pub color: ColorRef,
     /// ExtCreatePen で作った PS_NULL でないペンなら真 (GetObjectA は EXTLOGPEN の形になる)。
-    #[save(4)]
     pub ext: bool,
     /// PS_USERSTYLE の長さの並び。
-    #[save(5, absent = UserRuns::NONE)]
     pub user: UserRuns,
 }
 

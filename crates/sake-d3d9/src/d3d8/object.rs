@@ -40,22 +40,16 @@ mod proofs;
 #[derive(Debug, Save)]
 pub(super) struct Object {
     /// 見せる参照の数。
-    #[save(1)]
     refs: u32,
     /// 参照の数に現れない留めの数。
-    #[save(2)]
     pins: u32,
     /// 参照のある間、参照を一つ取っている物。
-    #[save(3)]
     owner: Option<u32>,
     /// 私有のデータ。
-    #[save(4)]
     pub(super) private: BTreeMap<Guid, Vec<u8>>,
     /// 優先の度合い。
-    #[save(5)]
     pub(super) priority: u32,
     /// 種類と状態。
-    #[save(6)]
     pub(super) kind: Kind,
 }
 
@@ -63,10 +57,8 @@ pub(super) struct Object {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Level {
     /// テクスチャのオブジェクト。
-    #[save(1)]
     pub(super) texture: u32,
     /// 段の番号 (立方体では面の番号に段の数を掛けて段を足したもの)。
-    #[save(2)]
     pub(super) index: usize,
 }
 
@@ -74,32 +66,23 @@ pub(super) struct Level {
 #[derive(Debug, Save)]
 pub(super) enum Kind {
     /// IDirect3D8。
-    #[save(1)]
     Factory,
     /// IDirect3DDevice8。
-    #[save(2)]
-    Device(#[save(1)] Box<Device>),
+    Device(Box<Device>),
     /// IDirect3DSwapChain8。
-    #[save(3)]
-    Chain(#[save(1)] Chain),
+    Chain(Chain),
     /// 自分の中身を持つ IDirect3DSurface8。
-    #[save(4)]
-    Surface(#[save(1)] Image),
+    Surface(Image),
     /// テクスチャの段の IDirect3DSurface8。
-    #[save(5)]
-    Level(#[save(1)] Level),
+    Level(Level),
     /// 立体のテクスチャの段の IDirect3DVolume8。
-    #[save(6)]
-    Volume(#[save(1)] Level),
+    Volume(Level),
     /// IDirect3DTexture8・IDirect3DCubeTexture8・IDirect3DVolumeTexture8。
-    #[save(7)]
-    Texture(#[save(1)] Texture),
+    Texture(Texture),
     /// IDirect3DVertexBuffer8。
-    #[save(8)]
-    Vertices(#[save(1)] Buffer),
+    Vertices(Buffer),
     /// IDirect3DIndexBuffer8。
-    #[save(9)]
-    Indices(#[save(1)] Buffer),
+    Indices(Buffer),
 }
 
 /// COM のインターフェイス。

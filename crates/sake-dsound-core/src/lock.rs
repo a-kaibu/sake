@@ -64,10 +64,8 @@ pub const fn split(size: u32, held: Held) -> Option<(u32, u32)> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
 pub struct Held {
     /// 先頭の位置 (バイト)。
-    #[save(1)]
     pub at: u32,
     /// 長さ (0 でない)。
-    #[save(2)]
     pub len: u32,
 }
 

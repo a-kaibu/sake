@@ -41,59 +41,42 @@ pub const fn reach(level: u32) -> Reach {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Step<A> {
     /// IDXGIAdapter の照会。
-    #[save(1)]
     Adapter,
     /// IDXCoreAdapter の照会。始めの照会が断られていれば `first` は `None`。
-    #[save(2)]
     Core {
-        #[save(1)]
         /// 最初に得たポインター (アダプター自身の写し)。
         first: Option<u32>,
     },
     /// [`PRIVATE_ADAPTER`] の照会。
-    #[save(3)]
     Private {
-        #[save(1)]
         /// 最初に得たポインター (アダプター自身の写し)。
         first: u32,
     },
     /// 二度目の IDXGIAdapter の照会。
-    #[save(4)]
     Again {
-        #[save(1)]
         /// 最初に得たポインター (アダプター自身の写し)。
         first: u32,
     },
     /// GetDesc。
-    #[save(5)]
     Describe {
-        #[save(1)]
         /// 最初に得たポインター (アダプター自身の写し)。
         first: u32,
-        #[save(2)]
         /// 2 つ目に得た IDXGIAdapter のポインター。
         second: u32,
     },
     /// 二度目の照会の参照を返す。
-    #[save(6)]
     DropSecond {
-        #[save(1)]
         /// 最初に得たポインター (アダプター自身の写し)。
         first: u32,
-        #[save(2)]
         /// 2 つ目に得た IDXGIAdapter のポインター。
         second: u32,
-        #[save(3)]
         /// 説明の指すアダプター。説明が失敗していれば `None`。
         found: Option<A>,
     },
     /// 始めの照会の参照を返す。
-    #[save(7)]
     DropFirst {
-        #[save(1)]
         /// 最初に得たポインター (アダプター自身の写し)。
         first: u32,
-        #[save(2)]
         /// 説明の指すアダプター。説明が失敗していれば `None`。
         found: Option<A>,
     },

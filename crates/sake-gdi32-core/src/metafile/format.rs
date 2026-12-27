@@ -6,9 +6,7 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Format {
     /// WMF (Windows のメタファイル)。
-    #[save(1)]
     Windows,
     /// EMF (拡張メタファイル)。
-    #[save(2)]
     Enhanced,
 }

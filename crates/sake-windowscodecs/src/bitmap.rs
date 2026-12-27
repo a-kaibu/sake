@@ -65,10 +65,8 @@ pub static IWICBITMAP: Interface = Interface {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Held {
     /// ブロックの先頭。
-    #[save(1)]
     pub at: u32,
     /// 行の幅。
-    #[save(2)]
     pub stride: u32,
 }
 
@@ -76,49 +74,36 @@ pub struct Held {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Pixels {
     /// 自分のブロック。
-    #[save(1)]
-    Held(#[save(1)] Held),
+    Held(Held),
     /// 初めて使うときに全て写す源 (参照を一つ持つ)。
-    #[save(2)]
-    Pending(#[save(1)] u32),
+    Pending(u32),
     /// 毎回読む源 (参照を一つ持つ)。
-    #[save(3)]
-    View(#[save(1)] u32),
+    View(u32),
     /// 共有メモリの見え方の中 (読むだけ)。
-    #[save(4)]
     Section {
         /// 画素。
-        #[save(1)]
         held: Held,
         /// 見え方の先頭。
-        #[save(2)]
         view: u32,
     },
     /// ゲストの作った源を毎回読む (源の参照を一つ持つ)。
-    #[save(9)]
-    Guest(#[save(1)] u32),
+    Guest(u32),
 }
 
 /// ビットマップ。
 #[derive(Clone, Debug, Save)]
 pub(crate) struct Bitmap {
     /// 大きさ。
-    #[save(1)]
     pub(super) size: Size,
     /// 画素の形式。
-    #[save(2)]
     pub(super) format: Format,
     /// 横と縦の解像度 (double の小さい桁の語から)。
-    #[save(3)]
     pub(super) resolution: [u32; 4],
     /// パレット。
-    #[save(4)]
     pub(super) palette: Option<Palette>,
     /// 今の据え付け。
-    #[save(5)]
     pub(super) locks: Locks,
     /// 画素の在りか。
-    #[save(6)]
     pub(super) pixels: Pixels,
 }
 

@@ -29,16 +29,12 @@ const GENERIC: [u32; 3] = [0x8000_0000, 0x4000_0000, 0x2000_0000];
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub enum Level {
     /// SecurityAnonymous。
-    #[save(1)]
     Anonymous,
     /// SecurityIdentification。
-    #[save(2)]
     Identification,
     /// SecurityImpersonation。
-    #[save(3)]
     Impersonation,
     /// SecurityDelegation。
-    #[save(4)]
     Delegation,
 }
 
@@ -78,16 +74,13 @@ impl Level {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Kind {
     /// プロセスのトークン (TokenPrimary)。
-    #[save(1)]
     Primary,
     /// なりすましのトークン (TokenImpersonation) とその水準。
-    #[save(2)]
-    Impersonation(#[save(1)] Level),
+    Impersonation(Level),
 }
 
 /// トークンのハンドルが許す権利。総称の権利は読み替えてある。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Rights(u32);
 
 impl Rights {

@@ -9,7 +9,6 @@ mod url;
 #[derive(Debug, Default, Save)]
 pub struct Wininet {
     /// InternetCrackUrl がフラグのあるときにポインタを返す入れ物の番地と大きさ。
-    #[save(1)]
     scratch: Option<(u32, u32)>,
 }
 

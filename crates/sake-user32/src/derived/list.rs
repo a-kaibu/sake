@@ -83,10 +83,8 @@ const LB_GETITEMHEIGHT: u32 = 0x01A1;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 struct Entry {
     /// 文字。
-    #[save(1)]
     text: Vec<u8>,
     /// 高さ。
-    #[save(2)]
     height: u32,
 }
 
@@ -94,16 +92,12 @@ struct Entry {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Items {
     /// WM_SETFONT のフォント。
-    #[save(1)]
     font: u32,
     /// 項目 (上から)。
-    #[save(2)]
     entries: Vec<Entry>,
     /// 選んだ項目。
-    #[save(3)]
     selected: Option<u32>,
     /// WM_SETFOCUS を受け、まだ WM_KILLFOCUS を受けていないか (選んだ項目にフォーカスの印がある)。
-    #[save(4)]
     focused: bool,
 }
 

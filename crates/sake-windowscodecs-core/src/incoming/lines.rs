@@ -14,19 +14,14 @@ mod tests;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Layout {
     /// 画素の始まり。
-    #[save(1)]
     pub first: u64,
     /// 絵の行の数。
-    #[save(2)]
     pub height: u32,
     /// 下の行から並ぶか。
-    #[save(3)]
     pub upward: bool,
     /// 次の行までのバイト数。
-    #[save(4)]
     pub stride: u64,
     /// 行のバイト数。
-    #[save(5)]
     pub row: u32,
 }
 
@@ -34,10 +29,8 @@ pub struct Layout {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Span {
     /// 一番上の行。
-    #[save(1)]
     pub top: u32,
     /// 行の数。
-    #[save(2)]
     pub count: u32,
 }
 
@@ -58,16 +51,12 @@ pub enum Scanned {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Lines {
     /// 行を読む所。
-    #[save(1)]
     layout: Layout,
     /// 写しの行。
-    #[save(2)]
     span: Span,
     /// 行の位置へ移ったか。
-    #[save(3)]
     moved: bool,
     /// 読んだ行。上から順。
-    #[save(4)]
     rows: Vec<Vec<u8>>,
 }
 

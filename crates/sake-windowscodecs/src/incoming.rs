@@ -67,22 +67,16 @@ const NO_NAME: u32 = 1;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Waiting {
     /// HRESULT だけ。
-    #[save(1)]
     Plain,
     /// Seek の書いた位置。
-    #[save(2)]
     Here,
     /// Stat の書いた STATSTG。
-    #[save(3)]
     Stat,
     /// Read の書いたブロックと読んだ数。
-    #[save(4)]
     Read {
         /// ヒープのブロック。
-        #[save(1)]
         block: u32,
         /// 頼んだ大きさ。
-        #[save(2)]
         len: u32,
     },
 }
@@ -91,25 +85,18 @@ pub(crate) enum Waiting {
 #[derive(Clone, Debug, Save)]
 pub(super) struct Making {
     /// 呼び順の状態。
-    #[save(1)]
     opening: Opening,
     /// 流れ。
-    #[save(2)]
     stream: u32,
     /// 出力先。
-    #[save(3)]
     out: Va,
     /// 待っている答えの形。
-    #[save(4)]
     waiting: Waiting,
     /// WICDecodeMetadataCacheOnLoad か。
-    #[save(5, absent = false)]
     on_load: bool,
     /// 見出しを読んだ後、塊をたどっているところ。
-    #[save(6, absent = None)]
     walking: Option<Walking>,
     /// JPEG の見出しを読んだ後、塊の読み手が項目を読んでいるところ。
-    #[save(7, absent = None)]
     marking: Option<Markers>,
 }
 
@@ -117,13 +104,10 @@ pub(super) struct Making {
 #[derive(Clone, Debug, Save)]
 struct Walking {
     /// 呼び順の状態。
-    #[save(1)]
     walk: Walk,
     /// 読んだ見出しの終わりの所。
-    #[save(2)]
     head: Head,
     /// たどり終えて、メタデータを読んでいるところ。
-    #[save(3, absent = None)]
     reading: Option<Reading>,
 }
 

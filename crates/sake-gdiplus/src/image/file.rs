@@ -38,16 +38,12 @@ pub static APIS: [Api; 4] = [
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Loader {
     /// `GdipLoadImageFromFile`。
-    #[save(1)]
     Load,
     /// `GdipLoadImageFromFileICM`。
-    #[save(2)]
     LoadIcm,
     /// `GdipCreateBitmapFromFile`。
-    #[save(3)]
     Create,
     /// `GdipCreateBitmapFromFileICM`。
-    #[save(4)]
     CreateIcm,
 }
 
@@ -75,10 +71,8 @@ impl Loader {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Asked {
     /// 呼ばれた関数。
-    #[save(1)]
     loader: Loader,
     /// 絵のポインタの出力先。
-    #[save(2)]
     out: Va,
 }
 

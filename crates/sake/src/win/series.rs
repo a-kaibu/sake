@@ -17,17 +17,13 @@ use crate::win::kernel32::Kernel32;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum OnZero {
     /// 残りを呼ばずに終える。
-    #[save(1)]
     Stop,
     /// 答えに関わらず残りを呼ぶ。
-    #[save(2)]
     Continue,
     /// 資源の列挙: 残りを呼ばずに、関数の結果を FALSE、最後のエラーを ERROR_RESOURCE_ENUM_USER_STOP にする。
     /// 呼び尽くせば、`clears` なら最後のエラーを 0 にする (guest/enumres.golden)。
-    #[save(3)]
     ResourceEnum {
         /// 呼び尽くしたときに最後のエラーを 0 にするか。
-        #[save(1)]
         clears: bool,
     },
 }
@@ -36,16 +32,12 @@ pub enum OnZero {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Calls {
     /// 呼ぶ手続き。
-    #[save(1)]
     target: Va,
     /// 残りの呼び出しの引数 (後ろから呼ぶ)。
-    #[save(2)]
     rest: Vec<Vec<Arg>>,
     /// 0 が返ったとき。
-    #[save(3)]
     on_zero: OnZero,
     /// 終えたときの関数の結果。
-    #[save(4)]
     value: u32,
 }
 
@@ -102,13 +94,10 @@ pub fn texts_only(texts: Vec<Vec<u8>>) -> Vec<Vec<Arg>> {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Method {
     /// オブジェクト。
-    #[save(1)]
     object: u32,
     /// 仮想関数の表の番号。
-    #[save(2)]
     slot: u32,
     /// オブジェクトの後の引数。
-    #[save(3)]
     args: Vec<Arg>,
 }
 
@@ -136,10 +125,8 @@ impl Method {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Methods {
     /// 残り (後ろから呼ぶ)。
-    #[save(1)]
     rest: Vec<Method>,
     /// 終えたときの関数の結果。
-    #[save(2)]
     value: u32,
 }
 

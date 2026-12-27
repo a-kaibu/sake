@@ -6,13 +6,10 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Line {
     /// 太さ。
-    #[save(1)]
     pub width: f32,
     /// 破線の繰り返し (1 から 255)。
-    #[save(2)]
     pub factor: u8,
     /// 破線の模様。
-    #[save(3)]
     pub pattern: u16,
 }
 
@@ -20,19 +17,14 @@ pub struct Line {
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Polygon {
     /// 描かない面。
-    #[save(1)]
     pub cull: Face,
     /// 表の回り。
-    #[save(2)]
     pub front: Winding,
     /// 表と裏の描き方。
-    #[save(3)]
     pub modes: [PolygonMode; 2],
     /// 奥行きのずれの傾きの係数。
-    #[save(4)]
     pub offset_factor: f32,
     /// 奥行きのずれの定数の係数。
-    #[save(5)]
     pub offset_units: f32,
 }
 
@@ -40,13 +32,10 @@ pub struct Polygon {
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct DepthBuffer {
     /// 比べ方。
-    #[save(1)]
     pub compare: Compare,
     /// 書くか (glDepthMask のバイトのまま。0 でなければ書く)。
-    #[save(2)]
     pub write: u8,
     /// 消す値 (倍精度のまま覚える)。
-    #[save(3)]
     pub clear: f64,
 }
 
@@ -54,22 +43,16 @@ pub struct DepthBuffer {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct StencilBuffer {
     /// 比べ方。
-    #[save(1)]
     pub compare: Compare,
     /// 比べる値。
-    #[save(2)]
     pub reference: u8,
     /// 比べるビット。
-    #[save(3)]
     pub mask: u8,
     /// 比べに負けた・奥行きに負けた・両方に勝ったときの書き換え方。
-    #[save(4)]
     pub operations: [StencilOp; 3],
     /// 書くビット。
-    #[save(5)]
     pub write: u8,
     /// 消す値。
-    #[save(6)]
     pub clear: u8,
 }
 
@@ -77,10 +60,8 @@ pub struct StencilBuffer {
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Viewport {
     /// 左下と大きさ。
-    #[save(1)]
     pub area: Area,
     /// 手前と奥の奥行き。
-    #[save(2)]
     pub depth: [f32; 2],
 }
 
@@ -88,16 +69,12 @@ pub struct Viewport {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Area {
     /// 左。
-    #[save(1)]
     pub x: i32,
     /// 下。
-    #[save(2)]
     pub y: i32,
     /// 幅。
-    #[save(3)]
     pub width: u32,
     /// 高さ。
-    #[save(4)]
     pub height: u32,
 }
 
@@ -129,31 +106,22 @@ impl Area {
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct ColorBuffer {
     /// glDrawBuffer。
-    #[save(1)]
     pub draw: Side,
     /// アルファの比べ方と値。
-    #[save(2)]
     pub alpha: (Compare, f32),
     /// 混ぜる係数。
-    #[save(3)]
     pub blend: (SourceFactor, DestFactor),
     /// ビットの演算。
-    #[save(4)]
     pub logic: LogicOp,
     /// 書く成分 (glColorMask のバイトのまま。0 でなければ書く)。
-    #[save(5)]
     pub mask: [u8; 4],
     /// 書く色の番号のビット。
-    #[save(6)]
     pub index_mask: u32,
     /// 消す色。
-    #[save(7)]
     pub clear: [f32; 4],
     /// 消す色の番号。
-    #[save(8)]
     pub clear_index: f32,
     /// 2.x の混ぜ方。
-    #[save(9, absent = Modern::START)]
     pub modern: Modern,
 }
 
@@ -161,19 +129,14 @@ pub struct ColorBuffer {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Hints {
     /// GL_PERSPECTIVE_CORRECTION_HINT。
-    #[save(1)]
     perspective: HintMode,
     /// GL_POINT_SMOOTH_HINT。
-    #[save(2)]
     point: HintMode,
     /// GL_LINE_SMOOTH_HINT。
-    #[save(3)]
     line: HintMode,
     /// GL_POLYGON_SMOOTH_HINT。
-    #[save(4)]
     polygon: HintMode,
     /// GL_FOG_HINT。
-    #[save(5)]
     fog: HintMode,
 }
 

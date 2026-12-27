@@ -15,22 +15,16 @@ pub(super) mod themes;
 pub struct Uxtheme {
     /// プロセスで IsAppThemed か、テーマを初期化する関数 (序数 104・106) を呼んだか (どれも呼んでいないときの IsAppThemed だけが
     /// FALSE を返す。Windows 実機 guest/uxtheme.golden・guest/uxdark.golden)。
-    #[save(1)]
     pub(crate) app_asked: bool,
     /// プロセスで IsAppThemed より前に uxtheme の他の関数を呼んだか (その後の最初の IsAppThemed は測っていない)。
-    #[save(2)]
     pub(crate) other_asked: bool,
     /// "Button" の OpenThemeData を CloseThemeData より多く呼んだ数。
-    #[save(3)]
     pub(crate) buttons: u32,
     /// "Progress" の OpenThemeData を CloseThemeData より多く呼んだ数。
-    #[save(5, absent = 0)]
     pub(crate) bars: u32,
     /// 暗い色の指定 (SetPreferredAppMode)。
-    #[save(6, absent = dark::PreferredAppMode::Default)]
     preferred: dark::PreferredAppMode,
     /// 描画のバッファ。
-    #[save(4)]
     buffered: buffered::Buffered,
 }
 

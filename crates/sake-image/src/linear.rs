@@ -160,10 +160,8 @@ pub(crate) fn color_word(gray: u16) -> u16 {
 #[derive(Clone, Debug, PartialEq, Save)]
 pub(crate) struct Curve {
     /// 8 ビットの値ごとの線形の値。
-    #[save(1)]
     lights: [f32; 256],
     /// 線形の値の 3354 倍を丸めた番目ごとの 8 ビットの値。
-    #[save(2)]
     bytes: Vec<u8>,
 }
 

@@ -44,10 +44,8 @@ pub const VT_RECORD: u16 = 0x24;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
 pub struct Bound {
     /// 要素の数。
-    #[save(1)]
     pub count: u32,
     /// 一番小さい添字。
-    #[save(2)]
     pub low: i32,
 }
 
@@ -118,13 +116,10 @@ pub const fn element(vartype: u16) -> Option<(u32, u16)> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
 pub enum Owned {
     /// BSTR。
-    #[save(1)]
     Text,
     /// オブジェクト。
-    #[save(2)]
     Object,
     /// VARIANT。
-    #[save(3)]
     Variant,
 }
 

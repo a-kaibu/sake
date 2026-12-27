@@ -39,10 +39,8 @@ const UNWRITTEN: u32 = u32::MAX;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Format {
     /// SF_TEXT。
-    #[save(1)]
     Text,
     /// SF_RTF。
-    #[save(2)]
     Rtf,
 }
 
@@ -78,7 +76,6 @@ impl Format {
 
 /// 読んでいる途中の文書の番号 ([`User::documents`])。中身は呼び返しのたびに長くなるので、呼び返しのたびに書く続きには番号だけを入れる。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
 struct Document(u32);
 
 impl Document {
@@ -110,22 +107,16 @@ impl Document {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Streaming {
     /// 読み込むウィンドウ。
-    #[save(1)]
     hwnd: Hwnd,
     /// EDITSTREAM の番地。
-    #[save(2)]
     stream: u32,
     /// 呼び返しに渡す値。
-    #[save(3)]
     cookie: u32,
     /// 呼び返し。
-    #[save(4)]
     callback: u32,
     /// 形式。
-    #[save(5)]
     format: Format,
     /// 読んだ文書 ([`User::documents`])。
-    #[save(6)]
     text: Document,
 }
 

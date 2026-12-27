@@ -13,7 +13,6 @@ const FIRST: u32 = 0x4000_0002;
 #[derive(Debug, Clone, PartialEq, Eq, Save)]
 pub struct Handles<T> {
     /// 渡した順の相手。
-    #[save(1)]
     targets: Vec<T>,
 }
 
@@ -57,13 +56,10 @@ impl<T: Copy + PartialEq> Handles<T> {
 #[derive(Debug, Clone, PartialEq, Eq, Save)]
 pub struct Mutex<T, W> {
     /// 持ち主。持ち主が消えても空かない。
-    #[save(1)]
     holder: Option<T>,
     /// 最後に返した鍵。
-    #[save(2)]
     key: u64,
     /// 待つ者。来た順。
-    #[save(3)]
     waiting: Vec<Waiter<T, W>>,
 }
 
@@ -71,13 +67,10 @@ pub struct Mutex<T, W> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
 pub struct Waiter<T, W> {
     /// 起こす相手。
-    #[save(1)]
     wake: W,
     /// 持ち主になる資源の物。
-    #[save(2)]
     owner: T,
     /// 待つ鍵。
-    #[save(3)]
     key: u64,
 }
 

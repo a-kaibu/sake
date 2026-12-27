@@ -50,22 +50,16 @@ pub const fn holds(internal: u32) -> Result<Holds, GlError> {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Renderbuffer {
     /// 内部の形式の語。
-    #[save(1)]
     pub internal: u32,
     /// 幅。
-    #[save(2)]
     pub width: u32,
     /// 高さ。
-    #[save(3)]
     pub height: u32,
     /// 色 (色の形式だけ)。下の行から。
-    #[save(4)]
     pub color: Vec<[u8; 4]>,
     /// 奥行き (面の固定小数点)。
-    #[save(5)]
     pub depth: Vec<u64>,
     /// ステンシル。
-    #[save(6)]
     pub stencil: Vec<u8>,
 }
 
@@ -121,7 +115,6 @@ impl Renderbuffer {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Renderbuffers {
     /// 名前ごとのもの。`None` は glGenRenderbuffers の後、まだ結んでいない名前。
-    #[save(1)]
     names: BTreeMap<u32, Option<Renderbuffer>>,
 }
 

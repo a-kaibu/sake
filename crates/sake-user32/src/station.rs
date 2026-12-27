@@ -40,9 +40,7 @@ const TYPE: u32 = 3;
 /// 渡したハンドル (初めて尋ねたときに作り、閉じない)。
 #[derive(Debug, Default, Save)]
 pub struct Handed {
-    #[save(1)]
     desktop: Option<Handle>,
-    #[save(2)]
     station: Option<Handle>,
 }
 

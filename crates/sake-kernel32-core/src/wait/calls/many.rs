@@ -38,11 +38,9 @@ type Waiting = many::Wait<ObjectId, MutexKey>;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Many {
     /// 「どれか」。合図が無ければ、自分が持っている mutex を取る。
-    #[save(1)]
-    Any(#[save(1)] Waiting, #[save(2)] Option<Mine<MutexKey>>),
+    Any(Waiting, Option<Mine<MutexKey>>),
     /// 「全て」。
-    #[save(2)]
-    All(#[save(1)] Waiting),
+    All(Waiting),
 }
 
 /// 複数の待ちの一手。

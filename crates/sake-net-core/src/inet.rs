@@ -42,49 +42,36 @@ pub const fn local(address: [u8; 4]) -> bool {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Held {
-    #[save(1)]
     claim: Claim,
-    #[save(2)]
     listening: bool,
     /// 持った順番。
-    #[save(3)]
     order: u64,
 }
 
 /// 閉じた後に残る番地と port。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Remnant {
-    #[save(1)]
     claim: Claim,
-    #[save(2)]
     remote: Endpoint,
     /// 相手の終わりも届いた (`TIME_WAIT`)。まだなら `FIN_WAIT2`。
-    #[save(3)]
     both: bool,
     /// 消える秒。
-    #[save(4)]
     until: u64,
 }
 
 /// port の表。鍵はソケットの番号。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Ports {
-    #[save(1)]
     held: BTreeMap<u64, Held>,
     /// 先に閉じた接続が残した番地と port (`TIME_WAIT`)。
-    #[save(2)]
     remnants: BTreeMap<u64, Remnant>,
     /// 今の秒。
-    #[save(3)]
     now: u64,
     /// 次に選ぶことを試す port。
-    #[save(4)]
     next: u16,
     /// これまでに持たせた数。
-    #[save(5)]
     taken: u64,
     /// どの OS の決まりか。
-    #[save(6)]
     stack: Stack,
 }
 

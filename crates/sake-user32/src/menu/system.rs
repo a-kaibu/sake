@@ -123,10 +123,8 @@ fn revert_system_menu(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Reply {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct MadeSystemMenu {
     /// 7 つの項目のメニュー (GetSystemMenu の答え)。
-    #[save(1)]
     pub menu: NonZeroU32,
     /// `menu` だけを項目に持つメニュー。
-    #[save(2)]
     pub bar: NonZeroU32,
 }
 

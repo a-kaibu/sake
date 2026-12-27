@@ -59,10 +59,8 @@ const SUPPORT: u32 = 0x0000_002E;
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub(super) enum Route {
     /// 番号 0 の仮想の装置。
-    #[save(1)]
     Device,
     /// WAVE_MAPPER。
-    #[save(2)]
     Mapper,
 }
 

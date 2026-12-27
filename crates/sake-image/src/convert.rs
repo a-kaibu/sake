@@ -39,13 +39,10 @@ const BATCH: usize = 256;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum AlphaIn {
     /// 意味が無い (不透明)。
-    #[save(1)]
     Opaque,
     /// 透明度。
-    #[save(2)]
     Straight,
     /// 三色に掛けてある透明度。
-    #[save(3)]
     Multiplied,
 }
 
@@ -53,10 +50,8 @@ pub(crate) enum AlphaIn {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Green {
     /// 5 ビット (上の 1 ビットは余り)。
-    #[save(1)]
     Five,
     /// 6 ビット。
-    #[save(2)]
     Six,
 }
 
@@ -88,13 +83,10 @@ impl Green {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum AlphaOut {
     /// 255。
-    #[save(1)]
     Opaque,
     /// 透明度をそのまま。
-    #[save(2)]
     Straight,
     /// 三色に掛けて、透明度をそのまま。
-    #[save(3)]
     Multiplied,
 }
 
@@ -102,30 +94,23 @@ pub(crate) enum AlphaOut {
 #[derive(Clone, Debug, Save)]
 pub(crate) enum Value {
     /// 透明度。
-    #[save(1)]
     Alpha,
     /// パレットの最も近い色の番目。
-    #[save(2)]
-    Nearest(#[save(1)] Nearest),
+    Nearest(Nearest),
     /// 灰色を段に分けた番目。
-    #[save(3)]
-    Gray(#[save(1)] Box<Curve>, #[save(2)] Steps),
+    Gray(Box<Curve>, Steps),
 }
 
 /// 8 ビットの灰色の段の分け方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Steps {
     /// 2 段: 128 以上が 1。
-    #[save(1)]
     Two,
     /// 4 段: 16 段に分けてから最も近い段。
-    #[save(2)]
     Four,
     /// 16 段: 上の 4 ビット。
-    #[save(3)]
     Sixteen,
     /// 256 段: そのまま。
-    #[save(4)]
     All,
 }
 
@@ -133,24 +118,18 @@ pub(crate) enum Steps {
 #[derive(Clone, Debug, Save)]
 enum Route {
     /// 同じ形式。
-    #[save(1)]
     Same,
     /// 16 ビットのまま。
-    #[save(2)]
-    Wide(#[save(1)] Wide, #[save(2)] Wide),
+    Wide(Wide, Wide),
     /// 8 ビットずつの画素を通る。
-    #[save(3)]
-    Through(#[save(1)] Read, #[save(2)] Write),
+    Through(Read, Write),
 }
 
 /// 二つの形式の間の変換。
 #[derive(Clone, Debug, Save)]
 pub struct Conversion {
-    #[save(1)]
     from: Format,
-    #[save(2)]
     to: Format,
-    #[save(3)]
     route: Route,
 }
 

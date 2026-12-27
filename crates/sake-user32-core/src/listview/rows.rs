@@ -7,13 +7,10 @@ use sake_save::Save;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Column {
     /// 見出しの文字。
-    #[save(1)]
     pub text: Vec<u16>,
     /// 幅。
-    #[save(2)]
     pub width: u32,
     /// LVCFMT_*。
-    #[save(3)]
     pub format: u32,
 }
 
@@ -21,13 +18,10 @@ pub struct Column {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Row {
     /// 項目と副項目の文字 (無いものは親に問う)。
-    #[save(1)]
     pub cells: Vec<Option<Vec<u16>>>,
     /// LVIS_*。
-    #[save(2)]
     pub state: u32,
     /// 利用者の値。
-    #[save(3)]
     pub param: u32,
 }
 

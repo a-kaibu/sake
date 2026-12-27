@@ -43,50 +43,35 @@ pub struct AbsentDll(());
 #[derive(Debug, Save)]
 pub struct Module {
     /// ファイルの名前 (小文字、拡張子つき)。
-    #[save(1)]
     pub name: String,
     /// ゲストから見えるパス (大文字と小文字は元のまま)。
-    #[save(2)]
     pub path: String,
     /// 置いた基底。
-    #[save(3)]
     pub base: u32,
     /// イメージの大きさ (バイト)。
-    #[save(4)]
     pub(super) size: u32,
     /// 初期化の関数のアドレス。無ければ `None`。
-    #[save(5)]
     pub(super) entry: Option<u32>,
     /// export。
-    #[save(6)]
     exports: Exports,
     /// 資源のディレクトリがある。
-    #[save(7)]
     pub(super) resources: crate::win::resources::ModuleResources,
     /// 例外のハンドラとして呼んでよい関数 (SafeSEH)。
-    #[save(8)]
     pub(super) handlers: crate::pe::Handlers,
     /// スレッドの初めと終わり (DLL_THREAD_ATTACH・DLL_THREAD_DETACH) を初期化の関数に知らせる
     /// (`DisableThreadLibraryCalls` で知らせなくなる)。
-    #[save(9)]
     pub thread_calls: bool,
     /// 置いた順の番号 (1 から。0 はまだつけていない。スレッドの初めの知らせは、初期化の順でなくこの順)。
-    #[save(10)]
     placed: u32,
     /// 起動のときに読み込んだか、C のランタイム ([`table_runtime`] を除く) か、COM が使っていて、プロセスの終わりまで放さない。
-    #[save(11)]
     pub pinned: bool,
     /// 実行中に読み込んだ数から `FreeLibrary` で放した数を引いた数。
-    #[save(12)]
     pub loads: u32,
     /// import するゲストの DLL の名前。
-    #[save(13)]
     pub(super) needs: Vec<String>,
     /// 実行中の読み込みで新しく読み込んだものとした表の DLL の名前 (外すときに数を戻す)。
-    #[save(14)]
     tables: Vec<String>,
     /// x64 のコードの DLL (初期化の関数も x64 で呼ぶ)。
-    #[save(15, absent = false)]
     pub wide: bool,
 }
 
@@ -94,10 +79,8 @@ pub struct Module {
 #[derive(Debug, Save)]
 pub struct Plug {
     /// ゲストから見えるパス (大文字と小文字は元のまま)。
-    #[save(1)]
     pub(super) path: String,
     /// ファイルの中身。
-    #[save(2)]
     pub(super) bytes: std::rc::Rc<[u8]>,
 }
 
@@ -114,9 +97,7 @@ pub(super) type Libraries = BTreeMap<String, Library>;
 /// 読み込める DLL 一つ: ゲストから見えるパス (GetModuleFileNameA) と中身。
 #[derive(Debug, Save)]
 pub(super) struct Library {
-    #[save(1)]
     path: String,
-    #[save(2)]
     bytes: Contents,
 }
 
@@ -124,11 +105,9 @@ pub(super) struct Library {
 #[derive(Debug, Save)]
 enum Contents {
     /// sake の C のランタイム (全プロセスで共有する、実行ファイルに埋め込んだ中身)。
-    #[save(1)]
-    Runtime(#[save(1)] Embedded),
+    Runtime(Embedded),
     /// 実行ファイルの横の DLL (呼び出し元が読んだ中身を写さずに分け持つ)。
-    #[save(2)]
-    Beside(#[save(1)] std::rc::Rc<[u8]>),
+    Beside(std::rc::Rc<[u8]>),
 }
 
 /// ビルドに埋め込んだ中身。置いたイメージと食い違わないように、書いたビルドの中身のまま保存する。

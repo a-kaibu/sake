@@ -110,7 +110,6 @@ pub struct Asked {
 #[derive(Clone, Debug, Default, PartialEq, Save)]
 pub struct Lists {
     /// 初めの名前ごとの続き。重ならない。中身のあるリストは一つずつ。
-    #[save(1)]
     runs: BTreeMap<u32, Run>,
 }
 

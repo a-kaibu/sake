@@ -31,23 +31,14 @@ pub(super) enum Choice {
 /// [`Choice`] ごとの値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Choices {
-    #[save(1)]
     text: u32,
-    #[save(2)]
     paragraph: u32,
-    #[save(3)]
     wrapping: u32,
-    #[save(4)]
     reading: u32,
-    #[save(5)]
     flow: u32,
-    #[save(6)]
     vertical: u32,
-    #[save(7)]
     last_line: u32,
-    #[save(8)]
     optical: u32,
-    #[save(9)]
     axes: u32,
 }
 
@@ -118,19 +109,14 @@ const fn stored(choice: Choice, given: u32) -> Option<u32> {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(super) struct Spacing {
     /// 決め方 (DWRITE_LINE_SPACING_METHOD)。
-    #[save(1)]
     pub(super) method: u32,
     /// 行の高さ。
-    #[save(2)]
     pub(super) height: u32,
     /// 行の上から基線まで。
-    #[save(3)]
     pub(super) baseline: u32,
     /// 余りのうち行の前に置く割合。
-    #[save(4)]
     pub(super) leading: u32,
     /// フォントの行の間隔を使うか (DWRITE_FONT_LINE_GAP_USAGE)。
-    #[save(5)]
     pub(super) gap: u32,
 }
 
@@ -172,13 +158,10 @@ impl Spacing {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(super) struct Trimming {
     /// 切る単位 (DWRITE_TRIMMING_GRANULARITY)。
-    #[save(1)]
     pub(super) granularity: u32,
     /// 残す部分の始まりの文字 (UTF-32)。
-    #[save(2)]
     pub(super) delimiter: u32,
     /// 末から数える始まりの文字の数。
-    #[save(3)]
     pub(super) count: u32,
 }
 
@@ -212,16 +195,12 @@ impl Trimming {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Design {
     /// 太さ (DWRITE_FONT_WEIGHT)。
-    #[save(1)]
     pub(super) weight: u32,
     /// 傾き (DWRITE_FONT_STYLE)。
-    #[save(2)]
     pub(super) style: u32,
     /// 幅 (DWRITE_FONT_STRETCH)。
-    #[save(3)]
     pub(super) stretch: u32,
     /// 大きさ (DIP)。
-    #[save(4)]
     pub(super) size: u32,
 }
 
@@ -254,31 +233,22 @@ pub(super) enum Shown {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Format {
     /// 書体の集まりのポインタ。
-    #[save(1)]
     pub(super) collection: u32,
     /// フォントのファミリーの名前 (渡されたまま)。
-    #[save(2)]
     pub(super) family: Vec<u16>,
     /// 地域の名前 (ASCII の英字は小文字)。
-    #[save(3)]
     pub(super) locale: Vec<u16>,
     /// フォントの選び方と大きさ。
-    #[save(4)]
     pub(super) design: Design,
     /// 番号の性質。
-    #[save(5)]
     pub(super) choices: Choices,
     /// タブの幅。
-    #[save(6)]
     pub(super) tab: u32,
     /// 行の間隔。
-    #[save(7)]
     pub(super) spacing: Spacing,
     /// 切り方。
-    #[save(8)]
     pub(super) trimming: Trimming,
     /// 切り詰めの印のゲストのオブジェクト (無ければ 0)。
-    #[save(9, absent = 0)]
     pub(super) sign: u32,
 }
 

@@ -29,58 +29,37 @@ use sake_net_core::winsock::stream::Failure;
 #[derive(Clone, Debug, Save)]
 pub(super) enum Call {
     /// `at` (ナノ秒) に理由 `failure` で失敗する接続。
-    #[save(1)]
     Connect {
-        #[save(1)]
         at: u64,
-        #[save(2, absent = Failure::Refused)]
         failure: Failure,
     },
     /// 受け付け。
-    #[save(2)]
     Accept {
-        #[save(1)]
         name: Va,
-        #[save(2)]
         length: Va,
     },
     /// 送り。
-    #[save(3)]
     Send {
-        #[save(1)]
         data: Va,
-        #[save(2)]
         len: u32,
     },
     /// 受け。`keep` は MSG_PEEK。
-    #[save(4)]
     Receive {
-        #[save(1)]
         data: Va,
-        #[save(2)]
         filling: Filling,
-        #[save(3)]
         keep: bool,
     },
     /// 集合を見る (select)。[`Waiting`] のソケットは集合の初めのもの。
-    #[save(5)]
-    Select(#[save(1)] Selection),
+    Select(Selection),
     /// UDP の受け。`keep` は MSG_PEEK で、`name` が 0 でなければ送り手の番地を書く。
-    #[save(6)]
     ReceiveFrom {
-        #[save(1)]
         data: Va,
-        #[save(2)]
         len: u32,
-        #[save(3)]
         keep: bool,
-        #[save(4)]
         name: Va,
-        #[save(5)]
         name_length: Va,
     },
     /// 呼ぶ側の返事を待つ、外への接続。
-    #[save(7)]
     Dialing,
 }
 
@@ -88,11 +67,8 @@ pub(super) enum Call {
 #[derive(Clone, Debug, Save)]
 pub(super) struct Waiting {
     /// 呼び出したソケットの番号。
-    #[save(1)]
     pub(super) socket: u32,
-    #[save(2)]
     pub(super) key: SocketKey,
-    #[save(3)]
     pub(super) call: Call,
 }
 
