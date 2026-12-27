@@ -25,6 +25,7 @@ BASE は変える前のコミット (origin/main など)。空なら全てを走
   flux BASE            変えたソースの篩型
   fresh [shipped]      CI がビルドの途中結果を戻した後に、ソースの時刻を合わせる
   trim [host]          CI がビルドの途中結果を残す前に、残さないものを消す
+  lines BASE           変えたソースが、一つ 300 行までの上限に収まるか
   scope                CI のこの run で走らせるジョブを決める
   bench node           Node のホストの時間・記憶・数を、変更前と比べる
   bench counts         偽のホストで動かした試験のゲストの数を、変更前と比べる
@@ -52,6 +53,7 @@ fn answer(args: &[&str]) -> Result<bool, String> {
         ["fresh", "shipped"] => build::fresh(true, scope::keeps()),
         ["trim"] => build::trim(false),
         ["trim", "host"] => build::trim(true),
+        ["lines", from] => git::change(from).and_then(|change| sake_ci::length::within(&change)).map(|()| true),
         ["scope"] => scope::write(),
         ["bench", "node"] => bench::node(),
         ["bench", "counts"] => bench::counts(),
