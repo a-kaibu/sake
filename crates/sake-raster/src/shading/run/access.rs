@@ -47,7 +47,7 @@ impl Machine<'_> {
             for (word, values) in words.iter().take(count).enumerate() {
                 let past = sake_num::len32(word).absent(Absent::PastEnd, u32::MAX).saturating_mul(4);
                 if let Some(value) = values.get(lane) {
-                    self.bank.store(source.slot, base.saturating_add(past), *value);
+                    self.bank.store(source.space, source.slot, base.saturating_add(past), *value);
                 }
             }
         }

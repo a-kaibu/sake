@@ -2420,6 +2420,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dcget"
+about = "メモリの DC の属性を置いて読むゲスト (`guest/dcget.c`、x64dc と同じ呼び出しの 32 ビット版)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "dcstate"
 about = "DC の状態と色の縦断シナリオのゲスト (`guest/dcstate.c`)。"
 golden = true
@@ -9815,6 +9821,13 @@ machine = "x64"
 [[guest]]
 name = "x64gui"
 about = "x64 のウィンドウのあるプログラムがよく呼ぶ関数の縦断シナリオのゲスト (`guest/x64gui.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64dc"
+about = "x64 のアプリがメモリの DC の属性を置いて読むゲスト (`guest/x64dc.c`)。"
 golden = true
 exit = 42
 machine = "x64"

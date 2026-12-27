@@ -19,6 +19,8 @@ use super::paint::PaintSender;
 use super::api::{procedure_args, send, window_or_fail};
 use super::postable::{LAST_MESSAGE, PostTo, Posting, posting};
 use super::retrieve::{How, Out, Retrieve, retrieve_with};
+pub(crate) use super::message::read_msg;
+use super::message::words;
 use super::{Encoding, Filter, Hwnd, Message, Queue, Target, TickCount, WM_TIMER};
 use sake::end::{End, or_limit};
 
@@ -26,7 +28,7 @@ use sake::guest::Va;
 use sake::win::api::{FALSE, TRUE, unsupported};
 use crate::then::UserThen;
 use sake::win::callback::{Arg, Callback, Then};
-use sake::win::{Env, Reply, access_violation, state};
+use sake::win::{Env, Reply, state};
 
 /// HWND_BROADCAST。
 const HWND_BROADCAST: u32 = 0xFFFF;
@@ -86,7 +88,7 @@ pub fn post_to_window(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, Words { me
     let Some(owner) = user.window(hwnd.0).map(|window| window.thread) else { return Ok(()) };
     let time = TickCount::at(env.kernel.now());
     let pt = user.desktop.cursor;
-    post(user, env, owner, Message { hwnd: hwnd.0, message, wparam, lparam, time, pt })
+    post(user, env, owner, Message { hwnd: hwnd.0, message, wparam: u64::from(wparam), lparam: u64::from(lparam), time, pt })
 }
 
 /// スレッド `thread` (どのプロセスのものでも) のプロセスから、資源 `object` の印を立てる (列や答えの待ちを起こす)。
@@ -361,7 +363,7 @@ pub(super) fn post_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encodi
     let time = TickCount::at(ctx.now());
     let pt = ctx.dll().desktop.cursor;
     let (user, _, env) = ctx.parts();
-    post(user, env, owner, Message { hwnd: hwnd.0, message: message.0, wparam, lparam: lparam.0, time, pt })?;
+    post(user, env, owner, Message { hwnd: hwnd.0, message: message.0, wparam: u64::from(wparam), lparam: u64::from(lparam.0), time, pt })?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -402,7 +404,7 @@ pub(super) fn post_thread_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): 
     let time = TickCount::at(ctx.now());
     let pt = ctx.dll().desktop.cursor;
     let (user, _, env) = ctx.parts();
-    post(user, env, thread, Message { hwnd: 0, message: message.0, wparam, lparam: lparam.0, time, pt })?;
+    post(user, env, thread, Message { hwnd: 0, message: message.0, wparam: u64::from(wparam), lparam: u64::from(lparam.0), time, pt })?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -453,17 +455,6 @@ pub(crate) fn retrieve(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, out: Out, 
     retrieve_with(ctx, thread, Retrieve::new(out, filter, How::Get))
 }
 
-/// ゲストの番地 `msg` の MSG を読む。読めなければ、呼び出しの例外の答え。
-#[flux_rs::spec(fn(&mut Ctx<User>, u32) -> Result<Result<Message, Reply>, End>)]
-pub(super) fn read_msg(ctx: &mut Ctx<'_, '_, User>, msg: u32) -> Result<Result<Message, Reply>, End> {
-    let at = ctx.at();
-    let mut bytes = [0u8; Message::LEN];
-    Ok(match abi::read_into(ctx.core().process, ctx.env(), Va::new(msg), &mut bytes).or_fault()? {
-        Ok(()) => Ok(Message::from_bytes(&bytes)),
-        Err(fault) => Err(Reply::Raise(access_violation(at.eip, fault))),
-    })
-}
-
 /// 登録していない TIMERPROC の WM_TIMER、別のスレッドのウィンドウ、W 版のウィンドウへの文字を運ぶメッセージ、[`super::menu::set::rendering_lost`] の拒む WM_DWMNCRENDERINGCHANGED (0) は止まる。
 /// TIMERPROC のある WM_TIMER はそれを呼ぶ。キャレットの点滅は反転して 0。hwnd が 0 なら 0。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければ手続きを呼び、その値を返す (WM_PAINT は [`super::paint::painted`] の後で、WM_DWMNCRENDERINGCHANGED (0) は枠を変えてから)。MSG を読めなければ access violation。
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
@@ -489,10 +480,11 @@ pub(super) fn dispatch_message(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, 
 /// # 契約
 /// - 拒む: 登録していない TIMERPROC の WM_TIMER、別のスレッドのウィンドウ、文字種の違うウィンドウへの文字を運ぶメッセージなら `End`
 /// - 後: [`dispatch_message`] の、メッセージを読んだ後の処理 @test(sake::guests dxmenu::the_default_host_matches_windows)
-pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, Message { hwnd, message, wparam, lparam, time: _, pt: _ }: Message, caller: Dispatcher) -> Result<Reply, End> {
+pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, posted: Message, caller: Dispatcher) -> Result<Reply, End> {
     let at = ctx.at();
     let encoding = caller.encoding();
     let api = encoding.pick("DispatchMessageA", "DispatchMessageW");
+    let (hwnd, Words { message, wparam, lparam }) = (posted.hwnd, words(api, posted)?);
     if message == WM_TIMER && lparam != 0 {
         let registered = ctx.dll().timers.iter().any(|timer| timer.thread == at.thread && timer.hwnd == hwnd && timer.id == wparam && timer.proc_addr == lparam);
         if !registered {

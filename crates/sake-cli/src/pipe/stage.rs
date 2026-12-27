@@ -235,7 +235,7 @@ fn gui<'r>(words: &[String], output: Option<Rc<RefCell<Pipe>>>) -> Result<Stage<
         let host = Box::leak(Box::new(screen_host(PathBuf::new())));
         let words = crate::agent::linux::command_line(&path, arguments).map_err(usage)?;
         let disk = Box::leak(Box::new(crate::agent::linux::disk(host.wall(), &words, &contents, &[]).map_err(usage)?));
-        let started = crate::agent::linux::start(host, disk, &words, sake_linux::run::Options::default()).map_err(usage)?;
+        let started = crate::agent::linux::start(host, disk, &words, crate::agent::linux::options()).map_err(usage)?;
         return Ok(Stage::GuiLinux(Box::new(Gui::new(started, script, output))));
     }
     if crate::agent::mac::is_macho(&path) {

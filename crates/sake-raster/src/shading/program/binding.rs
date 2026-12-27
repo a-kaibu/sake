@@ -29,12 +29,40 @@ pub struct Binding {
     pub layout: Layout,
 }
 
+/// 読み書きの命令の相手の置き場所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Space {
+    /// 読むだけの口 (`t`)。
+    #[save(1)]
+    Read,
+    /// 順番の無い見え方の口 (`u`)。
+    #[save(2)]
+    Written,
+    /// 組の糸が分け持つ記憶 (`g`)。
+    #[save(3)]
+    Shared,
+}
+
+/// 組の糸が分け持つ記憶の一つの宣言。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Shared {
+    /// 番号。
+    #[save(1)]
+    pub slot: u32,
+    /// 並べ方。
+    #[save(2)]
+    pub layout: Layout,
+    /// 全体のバイト数。
+    #[save(3)]
+    pub bytes: u32,
+}
+
 /// 読み書きの命令の相手のバッファ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Source {
-    /// 順番の無い見え方の口 (`u`) か、読むだけの口 (`t`)。
+    /// 置き場所の種類。
     #[save(1)]
-    pub(in crate::shading) written: bool,
+    pub(in crate::shading) space: Space,
     /// 口の番号。
     #[save(2)]
     pub(in crate::shading) slot: u32,

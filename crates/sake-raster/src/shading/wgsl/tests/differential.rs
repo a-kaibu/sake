@@ -124,7 +124,7 @@ fn shaped(steps: &[Step]) -> Vec<Step> {
             Step::If(wanted, test, other) => Step::If(wanted, runtime_only(test), other),
             Step::Leave(wanted, test) => Step::Leave(wanted, runtime_only(test)),
             Step::Return => continue,
-            other @ (Step::Else(_) | Step::EndIf | Step::Loop | Step::EndLoop(_) | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Count(..)) => other,
+            other @ (Step::Else(_) | Step::EndIf | Step::Loop | Step::EndLoop(_) | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Count(..) | Step::Meet) => other,
         };
         match step {
             Step::Loop => {
@@ -141,7 +141,7 @@ fn shaped(steps: &[Step]) -> Vec<Step> {
                 depth = depth.saturating_sub(1);
                 made.push(step);
             }
-            Step::One(..) | Step::Two(..) | Step::Mad(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Choose(..) | Step::Dot(..) | Step::Sample(_) | Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Leave(..) | Step::Return | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Count(..) => made.push(step),
+            Step::One(..) | Step::Two(..) | Step::Mad(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Choose(..) | Step::Dot(..) | Step::Sample(_) | Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Leave(..) | Step::Return | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Count(..) | Step::Meet => made.push(step),
         }
     }
     made.extend((0..REGISTERS).map(|at| Step::One(Unary::Move, to(Place::Output(at), all), register(Place::Temp(at), same))));
@@ -173,7 +173,7 @@ fn land(steps: &mut [Step]) {
                 let start = open.pop().unwrap();
                 steps[at] = Step::EndLoop(start.saturating_add(1));
             }
-            Step::One(..) | Step::Two(..) | Step::Mad(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Choose(..) | Step::Dot(..) | Step::Sample(_) | Step::Discard(..) | Step::Leave(..) | Step::Return | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Count(..) => {}
+            Step::One(..) | Step::Two(..) | Step::Mad(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Choose(..) | Step::Dot(..) | Step::Sample(_) | Step::Discard(..) | Step::Leave(..) | Step::Return | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Count(..) | Step::Meet => {}
         }
     }
 }
@@ -404,7 +404,7 @@ fn print_cases(stack: &Deep) {
     let singles = UNARY.iter().map(|op| Step::One(*op, out, source(0))).chain(BINARY.iter().map(|op| Step::Two(*op, out, source(0), source(1))));
     let recipe = |steps: Vec<Step>| Recipe {
         stage: Stage::Pixel, steps, temps: TEMPS, arrays: vec![ARRAY; 2], inputs: REGISTERS, outputs: REGISTERS, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(),
-        position: None, table: Vec::new(), buffers: vec![(0, 3), (1, 3)], pickers: Vec::new(), views: Vec::new(), depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(),
+        position: None, table: Vec::new(), buffers: vec![(0, 3), (1, 3)], pickers: Vec::new(), views: Vec::new(), depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(), shared: Vec::new(),
     };
     // 整数の積と商。二つ目の書く先は出力 1。引数の符号の印も試す。
     let second = to(Place::Output(1), all);

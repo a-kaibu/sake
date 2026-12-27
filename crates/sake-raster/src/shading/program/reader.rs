@@ -1,12 +1,15 @@
 //! 命令の区画の語を [`Recipe`] に読む。
 
-use super::{Binary, Lod, Moved, PARTS, Place, Read, Recipe, Sample, Stage, Step, System, Unary, Value, Write, Binding, Layout, Source};
+use super::{Binary, Lod, Moved, PARTS, Place, Read, Recipe, Sample, Stage, Step, System, Unary, Value, Write, Binding, Layout, Shared, Source, Space};
 use sake_num::host_len;
 mod declared;
+mod sources;
 use declared::Declared;
 
 /// 命令と引数の入れ子や数の上限を決める、命令の数の上限。
 const MOST_STEPS: usize = 65_536;
+/// 一つの組が分け持つ記憶のバイト数の上限 (Shader Model 5 の 32 KiB)。
+const MOST_SHARED: u32 = 32_768;
 
 /// 語を前から読む。
 #[derive(Clone, Copy, Debug)]
@@ -377,6 +380,12 @@ impl Recipe {
             Declared::Depth => self.depth = true,
             Declared::Group(sizes) => self.group = sizes,
             Declared::Store(slot) => self.stores.push(u32::try_from(slot).ok()?),
+            Declared::Shared(slot, layout, bytes) => {
+                if bytes > MOST_SHARED {
+                    return None;
+                }
+                self.shared.push(Shared { slot: u32::try_from(slot).ok()?, layout, bytes });
+            }
             Declared::Bound(written, slot, layout) => {
                 let slot = u32::try_from(slot).ok()?;
                 if written {
@@ -418,56 +427,6 @@ impl Reader {
             return Some(());
         }
         None
-    }
-
-    /// 口の種類と番号の指す、並べ方が `fits` を満たすバッファ。
-    ///
-    /// # 契約
-    /// - 拒む: 宣言の無い口か、並べ方が合わなければ `None`
-    /// - 後: 口と構造のバイト数 @test(a_compute_shader_is_read)
-    fn declared<F: Fn(Layout) -> bool>(&self, operand: &Operand, fits: F) -> Option<Source> {
-        let written = match bits(operand.token, 12, 8) {
-            7 => false,
-            30 => true,
-            _ => return None,
-        };
-        let slot = u32::try_from(operand.slot()?).ok()?;
-        let binding = self.code.bindings.iter().find(|binding| binding.written == written && binding.slot == slot)?;
-        let stride = match binding.layout {
-            Layout::Structured(stride) => stride,
-            Layout::Typed | Layout::Raw => 4,
-        };
-        fits(binding.layout).then_some(Source { written, slot, stride })
-    }
-
-    /// 次の読む相手のバッファと、語の並べ替え。
-    ///
-    /// # 契約
-    /// - 拒む: 合うバッファでなければ `None`
-    /// - 後: 口と並べ替え @test(a_compute_shader_is_read)
-    /// - 失敗: 変えうる words — 途中まで読む
-    fn source<F: Fn(Layout) -> bool>(&self, words: &mut Tokens<'_>, fits: F) -> Option<(Source, [usize; PARTS])> {
-        let operand = Operand::read(words)?;
-        Some((self.declared(&operand, fits)?, operand.parts()?))
-    }
-
-    /// 次の書く相手のバッファと、書く語の数。
-    ///
-    /// # 契約
-    /// - 拒む: 順番の無い見え方の合うバッファでないか、覆いが x から続く要素でなければ `None`
-    /// - 後: 口と数 @test(a_compute_shader_is_read)
-    /// - 失敗: 変えうる words — 途中まで読む
-    fn target<F: Fn(Layout) -> bool>(&self, words: &mut Tokens<'_>, fits: F) -> Option<(Source, usize)> {
-        let operand = Operand::read(words)?;
-        let count = match bits(operand.token, 4, 4) {
-            0x1 => 1,
-            0x3 => 2,
-            0x7 => 3,
-            0xF => 4,
-            _ => return None,
-        };
-        let source = self.declared(&operand, fits)?;
-        source.written.then_some((source, count))
     }
 
     /// 頭の語 `token` の命令を読む。
@@ -593,12 +552,19 @@ impl Reader {
                     let to = write(words, saturate)?;
                     let operand = Operand::read(words)?;
                     let source = self.declared(&operand, |layout| layout != Layout::Typed)?;
-                    if !source.written {
+                    if source.space != Space::Written {
                         return None;
                     }
                     Step::Count(to, source.slot, opcode == 179)
                 }
                 58 => return Some(()),
+                // sync: 組の糸を待たせる印が無い記憶の区切りは、糸を順に進めるここでは何もしない。
+                190 if self.code.stage == Stage::Compute => {
+                    if bits(token, 11, 1) == 0 {
+                        return Some(());
+                    }
+                    Step::Meet
+                }
                 69 | 72 if self.code.stage != Stage::Compute => {
                     let to = write(words, saturate)?;
                     let at = read(words)?;
@@ -636,7 +602,7 @@ pub fn parse(stage: Stage, words: &[u32]) -> Option<Recipe> {
     }
     let code = Recipe {
         stage, steps: Vec::new(), temps: 0, arrays: Vec::new(), inputs: 0, outputs: 0, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(), position: None, table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(),
-        depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(),
+        depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(), shared: Vec::new(),
     };
     let mut reader = Reader { code, open: Vec::new() };
     while let Some(token) = rest.next() {
@@ -666,7 +632,7 @@ pub fn parse(stage: Stage, words: &[u32]) -> Option<Recipe> {
             }
             more = extra >> 31 != 0;
         }
-        if matches!(token & 0x7FF, 88..=106 | 155..=158 | 161 | 162) {
+        if matches!(token & 0x7FF, 88..=106 | 155..=162) {
             let declared = Declared::read(stage, token, &mut body)?;
             reader.code.declare(declared)?;
         } else {

@@ -410,12 +410,12 @@ fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwid
     let endless = maxwidth.0 < 0 && raster_of(ctx.dll(), TextDc::new(ctx.dll(), API, dc.0)?).is_some_and(raster::Raster::is_western_system);
     let cumulative = fit.get() != 0 || partial.get() != 0;
     let (total, height, widths) = if let Some((ttf, logical)) = memfont_of(ctx.dll(), TextDc::new(ctx.dll(), API, dc.0)?) {
-        let extra = i64::from(dc_ref_of(ctx.dll(), API, dc.0)?.attributes.extra);
+        let extra = i64::from(dc_ref_of(ctx.dll(), API, dc.0)?.attributes.extra());
         let measured = metrics::measure_memfont(ttf, logical, &text, extra, cumulative).map_err(|error| memfont_error(API, error))?;
         let m = super::text::truetype::metrics(ttf, logical).ok_or(unsupported(API, Gdi32Case::FontSizeUndetermined))?;
         (measured.width, m.first().copied().unwrap_or(0), measured.cumulative_by_byte)
     } else if let Some(font) = raster_of(ctx.dll(), TextDc::new(ctx.dll(), API, dc.0)?) {
-        let ends = raster_ends(font, API, &text, dc_ref_of(ctx.dll(), API, dc.0)?.attributes.extra)?;
+        let ends = raster_ends(font, API, &text, dc_ref_of(ctx.dll(), API, dc.0)?.attributes.extra())?;
         let [height, ..] = font.longs;
         (ends.last().copied().unwrap_or(0), height, ends)
     } else {
