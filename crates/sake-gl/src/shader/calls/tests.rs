@@ -1,0 +1,99 @@
+//! 関数を、番地の表をゲストのメモリにして呼ぶ性質。
+
+use kome::{InstanceId, ProcessId};
+use proptest::prelude::*;
+use sake_geom::Size;
+use sake_ordered::BTreeMap;
+use std::num::NonZeroU32;
+
+use super::*;
+use crate::format::Number;
+
+const VERTEX: &[u8] = b"void main() { gl_Position = ftransform(); }\0";
+const FRAGMENT: &[u8] = b"void main() { gl_FragColor = vec4(1.0); }\0";
+
+/// 一つの文脈と、ゲストのメモリ。
+struct Host {
+    context: Context,
+    shared: Shared,
+    memory: BTreeMap<u32, u8>,
+}
+
+impl Host {
+    fn new() -> Host {
+        let context = Context::new(Number::new(1).unwrap().format(), Size { width: 4, height: 4 });
+        let mut memory: BTreeMap<u32, u8> = (0x100..0x400).map(|at| (at, 0)).collect();
+        memory.extend((0x200..).zip(VERTEX.iter().copied()));
+        memory.extend((0x280..).zip(FRAGMENT.iter().copied()));
+        memory.extend((0x300..).zip([0x200_u32, 0x280].into_iter().flat_map(u32::to_le_bytes)));
+        Host { context, shared: Shared::default(), memory }
+    }
+
+    fn glsl(&mut self) -> Glsl<'_> {
+        Glsl { current: Some((&mut self.context, &mut self.shared)), guest: Guest::new(&mut self.memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
+    }
+
+    fn word(&self, at: u32) -> u32 {
+        u32::from_le_bytes([0, 1, 2, 3].map(|step| self.memory.get(&at.wrapping_add(step)).copied().unwrap()))
+    }
+
+    fn value(&mut self, name: u32, pname: u32, program: bool) -> u32 {
+        let arguments = (GlEnum(name), GlEnum(pname), Va::new(0x100));
+        if program { get_program(self.glsl(), arguments).unwrap() } else { get_shader(self.glsl(), arguments).unwrap() };
+        self.word(0x100)
+    }
+
+    fn shader(&mut self, word: u32, source: u32) -> u32 {
+        let name = create_shader(self.glsl(), (GlEnum(word),)).unwrap().value;
+        shader_source(self.glsl(), (GlEnum(name), GlInt(1), Va::new(source), Va::new(0))).unwrap();
+        assert_eq!(compile_shader(self.glsl(), name), Compiled::Answered);
+        name
+    }
+}
+
+proptest! {
+    /// 付けたシェーダーと使っているプログラムは、消すように言っても残り、外すかやめると消える。
+    #[test]
+    fn what_is_in_use_outlives_deletion(first_shaders in any::<bool>()) {
+        let mut host = Host::new();
+        let vertex = host.shader(0x8b31, 0x300);
+        let fragment = host.shader(0x8b30, 0x304);
+        let program = create_program(host.glsl(), ()).unwrap().value;
+        attach_shader(host.glsl(), (GlEnum(program), GlEnum(vertex))).unwrap();
+        attach_shader(host.glsl(), (GlEnum(program), GlEnum(fragment))).unwrap();
+        attached_shaders(host.glsl(), (GlEnum(program), GlInt(4), Va::new(0x110), Va::new(0x120))).unwrap();
+        prop_assert_eq!((host.word(0x110), host.word(0x120), host.word(0x124)), (2, vertex, fragment));
+        link_program(host.glsl(), (GlEnum(program),)).unwrap();
+        validate_program(host.glsl(), (GlEnum(program),)).unwrap();
+        prop_assert_eq!((host.value(program, 0x8b82, true), host.value(program, 0x8b83, true)), (1, 1));
+        use_program(host.glsl(), (GlEnum(program),)).unwrap();
+        if first_shaders {
+            delete_shader(host.glsl(), (GlEnum(vertex),)).unwrap();
+        }
+        delete_program(host.glsl(), (GlEnum(program),)).unwrap();
+        prop_assert_eq!(is_program(host.glsl(), (GlEnum(program),)).unwrap().value, 1);
+        prop_assert_eq!(is_shader(host.glsl(), (GlEnum(vertex),)).unwrap().value, 1);
+        use_program(host.glsl(), (GlEnum(0),)).unwrap();
+        prop_assert_eq!(is_program(host.glsl(), (GlEnum(program),)).unwrap().value, 0);
+        prop_assert_eq!(is_shader(host.glsl(), (GlEnum(vertex),)).unwrap().value, u32::from(!first_shaders));
+        prop_assert_eq!(is_shader(host.glsl(), (GlEnum(fragment),)).unwrap().value, 1);
+        prop_assert_eq!(host.context.ask_error(), None);
+    }
+
+    /// ソースは、間に入る長さの上限で切って、終わりの 0 を付けて写す。
+    #[test]
+    fn sources_are_copied_within_the_room(room in 0i32..64) {
+        let mut host = Host::new();
+        let shader = host.shader(0x8b31, 0x300);
+        get_shader_source(host.glsl(), (GlEnum(shader), GlInt(room), Va::new(0x110), Va::new(0x130))).unwrap();
+        let length = u32::try_from(VERTEX.len().saturating_sub(1)).unwrap();
+        prop_assert_eq!(host.word(0x110), length.min(room.cast_unsigned().saturating_sub(1)));
+        prop_assert_eq!(host.value(shader, 0x8b88, false), length.saturating_add(1));
+        shader_log(host.glsl(), (GlEnum(shader), GlInt(room), Va::new(0x110), Va::new(0x130))).unwrap();
+        prop_assert_eq!(host.word(0x110), 0);
+        program_log(host.glsl(), (GlEnum(shader), GlInt(room), Va::new(0x110), Va::new(0x130))).unwrap();
+        prop_assert_eq!(host.context.ask_error(), Some(GlError::InvalidOperation));
+        detach_shader(host.glsl(), (GlEnum(shader), GlEnum(shader))).unwrap();
+        prop_assert_eq!(host.context.ask_error(), Some(GlError::InvalidOperation));
+    }
+}

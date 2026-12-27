@@ -77,7 +77,7 @@ pub static APIS: [Api; 7] = [
 /// WS_EX_TOPMOST。
 pub(crate) const WS_EX_TOPMOST: u32 = 0x0000_0008;
 /// HWND_TOPMOST。
-const HWND_TOPMOST: u32 = (-1i32).cast_unsigned();
+pub(crate) const HWND_TOPMOST: u32 = (-1i32).cast_unsigned();
 /// 位置も大きさも活性も変えない旗 (SWP_NOSIZE・SWP_NOMOVE・SWP_NOACTIVATE)。
 const SWP_ORDER_ONLY: u32 = 0x0013;
 /// HWND_NOTOPMOST。
@@ -226,7 +226,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     }
     match flags.0 {
         SWP_NOZORDER => return move_shown(ctx, hwnd, given),
-        MOVE_FLAGS | super::reshape::SIZE_FLAGS | super::reshape::STAY_FLAGS if ctx.dll().window(hwnd.0).is_some_and(super::Window::visible) => return super::reshape::reshape(ctx, hwnd.0, given, flags.0),
+        MOVE_FLAGS | super::reshape::SIZE_FLAGS | super::reshape::STAY_FLAGS if ctx.dll().window(hwnd.0).is_some_and(super::Window::visible) => return super::reshape::reshape(ctx, hwnd.0, given, flags.0, true),
         MOVE_FLAGS => return super::moving::move_hidden(ctx, API, hwnd, given, MOVE_FLAGS),
         super::moving::SLIDE_FLAGS if ctx.dll().window(hwnd.0).is_some_and(|window| !window.visible()) => return super::moving::move_hidden(ctx, API, hwnd, given, super::moving::SLIDE_FLAGS),
         SHOW_QUIET => return show_quiet(ctx, hwnd, given),
