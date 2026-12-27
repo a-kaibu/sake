@@ -87,6 +87,8 @@ pub enum Shape {
     Text,
     /// lParam の先に wParam バイトまで書く。
     Fill,
+    /// BM_GETCHECK から BM_SETSTYLE。16 ビットの番号は `WM_USER` から。
+    Button,
 }
 
 /// 16 ビットの `WM_CTLCOLOR`。
@@ -95,6 +97,11 @@ const COLOR: u16 = 0x0019;
 const COLOR_FIRST: u32 = 0x0132;
 /// `WM_CTLCOLOR` の種類の数。
 const COLORS: u32 = 7;
+
+/// 32 ビットの `BM_GETCHECK`。
+const BUTTON_FIRST: u32 = 0x00F0;
+/// 16 ビットの `WM_USER` (16 ビットの `BM_GETCHECK`)。
+const BUTTON_FIRST_NARROW: u16 = 0x0400;
 
 /// 32 ビットの形のメッセージの引数の種類。
 ///
@@ -139,6 +146,8 @@ pub const fn shape(Head { message, word }: Head) -> Option<Shape> {
         // WM_STYLECHANGING と WM_STYLECHANGED (GWL_STYLE は -16)
         0x007C | 0x007D => Shape::Signed,
         0x0083 => Shape::Sizes,
+        // BM_GETCHECK、BM_SETCHECK、BM_GETSTATE、BM_SETSTATE、BM_SETSTYLE
+        0x00F0..=0x00F4 => Shape::Button,
         0x0132..=0x0138 => Shape::Color(halves(message.wrapping_sub(COLOR_FIRST)).0),
         // WM_NULL、WM_DESTROY、WM_MOVE、WM_SIZE、WM_ENABLE、WM_SETREDRAW
         0x0000 | 0x0002 | 0x0003 | 0x0005 | 0x000A | 0x000B
@@ -204,6 +213,7 @@ pub fn narrow<N: Names>(names: &mut N, from: Wide) -> Result<Thin, Refused> {
         Shape::HandleLow => Thin { message, word: plain, long: pack(handle(from.long)?, extra) },
         Shape::HandleHigh => Thin { message, word: plain, long: pack(extra, handle(from.long)?) },
         Shape::Color(kind) => Thin { message: COLOR, word: handle(from.word)?, long: pack(handle(from.long)?, kind) },
+        Shape::Button => Thin { message: BUTTON_FIRST_NARROW.saturating_add(halves(from.message.saturating_sub(BUTTON_FIRST)).0), word: plain, long: from.long },
     })
 }
 
@@ -228,7 +238,7 @@ pub fn widen<N: Names>(names: &N, from: Thin) -> Result<Wide, Refused> {
         Shape::HandleLow => Wide { message, word: pack(from.word, upper), long: names.wide(lower) },
         Shape::HandleHigh => Wide { message, word: pack(from.word, lower), long: names.wide(upper) },
         // 種類ごとの番号は 32 ビットにだけある。
-        Shape::Color(_) => return Err(Refused::Unlisted),
+        Shape::Color(_) | Shape::Button => return Err(Refused::Unlisted),
     })
 }
 

@@ -121,7 +121,7 @@ pub(crate) fn narrow_call(ctx: &mut Ctx<'_, '_, Win16>, [hwnd, message, word, lo
     let one = |bytes| vec![Copy16 { bytes, links: Vec::new() }];
     let (copies, answer, keep) = match kind {
         _ if long_param == 0 => (Vec::new(), answer, Vec::new()),
-        Shape::Plain | Shape::Signed | Shape::WordHandle | Shape::LongHandle | Shape::HandleLow | Shape::HandleHigh | Shape::Color(_) => (Vec::new(), answer, Vec::new()),
+        Shape::Plain | Shape::Signed | Shape::WordHandle | Shape::LongHandle | Shape::HandleLow | Shape::HandleHigh | Shape::Color(_) | Shape::Button => (Vec::new(), answer, Vec::new()),
         Shape::Struct(fields) => (one(structure(ctx, long_param, fields)?), Settle::Written, vec![message, word, long_param]),
         Shape::Sizes => {
             let position = u32::from_le_bytes(guest::array(ctx, Va::new(long_param).wrapping_add(48))?);
@@ -194,7 +194,8 @@ pub(crate) fn written(message: u32, word: u32) -> Option<&'static [Field]> {
         | Shape::Color(_)
         | Shape::Create
         | Shape::Text
-        | Shape::Fill => None,
+        | Shape::Fill
+        | Shape::Button => None,
     }
 }
 
@@ -215,7 +216,7 @@ pub(crate) fn widen_call(ctx: &mut Ctx<'_, '_, Win16>, from: Thin) -> Result<Wid
     let wide = sake_win16::message::widen(&guest::seen(ctx)?, from).map_err(unshaped)?;
     let kind = shape(wide.head()).ok_or_else(|| unshaped(Refused::Unlisted))?;
     let last = match kind {
-        Shape::Plain | Shape::Signed | Shape::WordHandle | Shape::LongHandle | Shape::HandleLow | Shape::HandleHigh | Shape::Color(_) => Arg::Value(wide.long),
+        Shape::Plain | Shape::Signed | Shape::WordHandle | Shape::LongHandle | Shape::HandleLow | Shape::HandleHigh | Shape::Color(_) | Shape::Button => Arg::Value(wide.long),
         _ if from.long == 0 => Arg::Value(0),
         Shape::Struct(fields) => Arg::Bytes(guest::widened_at(ctx, from.long, fields)?),
         Shape::Sizes => {
