@@ -251,6 +251,28 @@ static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
     return 0;
 }
 
+typedef struct {
+    DWORD type;
+    LONG dx;
+    LONG dy;
+    DWORD data;
+    DWORD flags;
+    DWORD time;
+    DWORD extra;
+} MOUSE_INPUT;
+
+IMPORT int WINAPI GetSystemMetrics(int index);
+
+/* 画面の (x, y) へ動かし、flags のボタンの出来事を送る。 */
+static void mouse(int x, int y, DWORD flags) {
+    static MOUSE_INPUT input;
+    input.type = 0;
+    input.dx = (LONG)((x * 65535 + 65535 / 2) / GetSystemMetrics(0));
+    input.dy = (LONG)((y * 65535 + 65535 / 2) / GetSystemMetrics(1));
+    input.flags = 0x8001u | flags;
+    SendInput(1, &input, sizeof(input));
+}
+
 /* (x, y) を押して離す。 */
 static void press(const char *name, int x, int y) {
     LPARAM at = (LPARAM)((y << 16) | x);
@@ -304,6 +326,21 @@ void entry(void) {
     press("page_up", 8, 25);
     press("page_down", 8, 75);
     press("thumb", 8, 44);
+    SetScrollPos(bar, SB_CTL, 40, TRUE);
+    call_begin("drag");
+    mouse(58, 95, 0x0002u);
+    mouse(58, 105, 0);
+    mouse(58, 115, 0);
+    mouse(300, 115, 0);
+    mouse(58, 100, 0);
+    mouse(58, 130, 0x0004u);
+    drain();
+    call_end("drag", (DWORD)GetScrollPos(bar, SB_CTL));
+    call_begin("click.real");
+    mouse(58, 55, 0x0002u);
+    mouse(58, 55, 0x0004u);
+    drain();
+    call_end("click.real", 0);
     call_begin("disable");
     call_end("disable", (DWORD)EnableWindow(bar, FALSE));
     drain();
