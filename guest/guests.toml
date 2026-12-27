@@ -14802,3 +14802,10 @@ golden = true
 codepage = 1252
 exit = 42
 machine = "x64"
+
+[[guest]]
+name = "httpexchange"
+about = "wininet の HttpSendRequest・InternetReadFile と、127.0.0.1 の待ち受けに届くバイトのゲスト (`guest/httpexchange.c`)。"
+golden = true
+codepage = 1252
+exit = 42

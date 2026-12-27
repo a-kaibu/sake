@@ -4,7 +4,6 @@
 //! Windows 実機 (guest/winbind.golden) で測った断り方の順は、ソケットでない番号、短いか NULL の番地 (WSAEFAULT)、番地を
 //! 持っている (WSAEINVAL)、家族の違い (WSAEAFNOSUPPORT)、番地と port。
 
-use kome::ProcessId;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -13,7 +12,7 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{SocketHandle, DataLength, Number};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::handles::SocketKey;
+use sake::win::handles::{NetOwner, SocketKey};
 use sake::win::state;
 use sake_net_core::inet::{Endpoint, Transport};
 use sake_net_core::socket::{Family, Kind};
@@ -103,8 +102,8 @@ pub(super) fn opened(ctx: &mut Ctx<'_, '_, Ws2_32>, api: &'static str, socket: S
 }
 
 /// 呼び出したプロセスのソケット `key` の、通信の表での名前。
-pub(super) const fn owner(ctx: &Ctx<'_, '_, Ws2_32>, key: SocketKey) -> (ProcessId, SocketKey) {
-    (ctx.core().process, key)
+pub(super) const fn owner(ctx: &Ctx<'_, '_, Ws2_32>, key: SocketKey) -> NetOwner {
+    NetOwner::Guest(ctx.core().process, key)
 }
 
 /// 表の答え `answer` の返事。

@@ -3026,6 +3026,7 @@ dependencies = [
  "proptest",
  "sake-core",
  "sake-kernel32-core",
+ "sake-net-core",
  "sake-num",
  "sake-ordered",
  "sake-save",
