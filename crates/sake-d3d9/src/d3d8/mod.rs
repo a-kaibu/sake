@@ -5,8 +5,6 @@
 //! 作った表を引く。CPU が Lock できる資源の中身はゲストのメモリに、できない面の中身はホストのメモリに置く ([`image`])。
 
 mod adapter;
-mod bind;
-mod block;
 mod buffer;
 pub mod cases;
 mod chain;
@@ -25,9 +23,9 @@ mod process;
 mod vertex_shading;
 #[cfg(kani)]
 mod proofs;
+mod reclaim;
 mod reset;
 mod resource;
-mod shader;
 mod screen;
 mod settle;
 mod state;
@@ -41,7 +39,7 @@ use sake_user32::desk::Desk;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
-use sake_d3d9_core::common::{D3D_OK, INVALIDCALL, NOTFOUND};
+use sake_d3d9_core::common::{D3D_OK, INVALIDCALL};
 
 /// d3d8.dll の状態 (プロセスの [`sake::win::Windows`] の一部)。
 #[derive(Debug, Default, Save)]

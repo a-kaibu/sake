@@ -1,11 +1,10 @@
 //! 大域の宣言と `main` の文を読む。
 
 use crate::Refused;
-use crate::expression::DEPTH;
 use crate::functions::recurses;
 use crate::kind::Kind;
 use crate::tokens::{Token, Version, tokens};
-use crate::tree::{Expr, Global, Shader, Stage, Statement, Storage, Variable};
+use crate::tree::{Global, Shader, Stage, Storage, Variable};
 
 /// 読んでいる途中。
 pub(crate) struct Parser {
@@ -14,14 +13,25 @@ pub(crate) struct Parser {
     pub(crate) shader: Shader,
     /// ソースの版。
     pub(crate) version: Version,
-    /// 今の関数で宣言した引数と変数。
-    pub(crate) locals: Vec<Variable>,
-    /// 今の関数の、書けない引数の名前。
-    pub(crate) constants: Vec<Vec<u8>>,
+    /// 今の関数で見えている引数と変数。
+    pub(crate) locals: Vec<Local>,
+    /// 入れ子の `{ }` ごとの、`locals` の始まり。
+    pub(crate) scopes: Vec<usize>,
     /// 今の関数の呼ぶ関数の番号。
     pub(crate) calls: Vec<usize>,
     /// 今の関数の答えの型。
     pub(crate) result: Option<Kind>,
+    /// 今の関数に、値を返す `return` がある。
+    pub(crate) returns: bool,
+}
+
+/// 引数か変数。
+pub(crate) struct Local {
+    pub(crate) variable: Variable,
+    /// HLSL での名前。
+    pub(crate) text: String,
+    /// `const`
+    pub(crate) constant: bool,
 }
 
 /// 名前にできない語。
@@ -77,20 +87,9 @@ impl Parser {
     }
 
     /// 型 `value` の値を型 `wanted` の所に置けるかを確かめる。
-    fn fits(&self, value: Kind, wanted: Kind) -> Result<(), Refused> {
+    pub(crate) fn fits(&self, value: Kind, wanted: Kind) -> Result<(), Refused> {
         let converted = value == Kind::Int && wanted == Kind::Float && self.version == Version::V120;
         if value == wanted || converted { Ok(()) } else { Err(Refused::Invalid) }
-    }
-
-    /// 型の名前と、新しく宣言する変数の名前。
-    pub(crate) fn declared(&mut self, kind: Kind) -> Result<Variable, Refused> {
-        let name = self.word()?;
-        let reserved = RESERVED.contains(&name.as_slice()) || Kind::named(&name).is_some() || name.starts_with(b"gl_");
-        if reserved || self.locals.iter().any(|local| local.name == name) {
-            Err(Refused::Invalid)
-        } else {
-            Ok(Variable { name, kind })
-        }
     }
 
     /// 型の名前を取る。
@@ -103,6 +102,10 @@ impl Parser {
         let kind = self.kind()?;
         let variable = self.declared(kind)?;
         self.expect(b";")?;
+        // `int` と `bool` は段の間を渡せない。一様変数の呼び出しは読まない。
+        if matches!(kind, Kind::Int | Kind::Bool) {
+            return Err(if storage == Storage::Uniform { Refused::Type } else { Refused::Invalid });
+        }
         let taken = self.shader.globals.iter().any(|global| global.variable.name == variable.name);
         if taken {
             return Err(Refused::Invalid);
@@ -121,75 +124,12 @@ impl Parser {
         Ok(())
     }
 
-    /// 関数の中の文を一つ読む。
-    fn statement(&mut self) -> Result<Statement, Refused> {
-        let word = self.word()?;
-        if word == b"return" {
-            return self.returned();
-        }
-        if let Some(kind) = Kind::named(&word) {
-            let variable = self.declared(kind)?;
-            self.expect(b"=")?;
-            let value = self.expression()?;
-            self.expect(b";")?;
-            self.fits(value.kind, kind)?;
-            self.locals.push(variable.clone());
-            return Ok(Statement::Declare(variable, value));
-        }
-        if self.calls_function(&word) {
-            let invocation = self.invocation_of(&word, DEPTH)?;
-            self.expect(b";")?;
-            return Ok(Statement::Invoke(invocation.called, invocation.arguments));
-        }
-        if self.constants.contains(&word) {
-            return Err(Refused::Invalid);
-        }
-        let (target, kind) = self.target(&word)?;
-        self.expect(b"=")?;
-        let value: Expr = self.expression()?;
-        self.expect(b";")?;
-        self.fits(value.kind, kind)?;
-        Ok(Statement::Assign(target, value))
-    }
-
-    /// `return` の後。
-    fn returned(&mut self) -> Result<Statement, Refused> {
-        let value = if self.eat(b";") {
-            None
-        } else {
-            let value = self.expression()?;
-            self.expect(b";")?;
-            Some(value)
-        };
-        match (&value, self.result) {
-            (None, None) => {}
-            // 1.20 でも、返す値の型は変換しない。
-            (Some(value), Some(wanted)) if value.kind == wanted => {}
-            _ => return Err(Refused::Invalid),
-        }
-        Ok(Statement::Return(value))
-    }
-
-    /// 関数の `{` からの中身と、値を返す `return` があるか。
-    pub(crate) fn block(&mut self) -> Result<(Vec<Statement>, bool), Refused> {
-        self.expect(b"{")?;
-        let mut body = Vec::new();
-        let mut returned = false;
-        while !self.eat(b"}") {
-            let statement = self.statement()?;
-            returned |= matches!(statement, Statement::Return(Some(_)));
-            body.push(statement);
-        }
-        Ok((body, returned))
-    }
-
     /// `void main` の後。
     fn main(&mut self) -> Result<(), Refused> {
         self.expect(b"(")?;
         self.eat_word(b"void");
         self.expect(b")")?;
         self.locals.clear();
-        self.constants.clear();
         self.calls.clear();
         self.result = None;
         self.shader.body = self.block()?.0;
@@ -238,7 +178,7 @@ impl Parser {
 pub fn read(stage: Stage, source: &[u8]) -> Result<Shader, Refused> {
     let shader = Shader { stage, globals: Vec::new(), functions: Vec::new(), body: Vec::new(), calls: Vec::new(), transformed: false, colored: false };
     let (version, tokens) = tokens(source)?;
-    let mut parser = Parser { tokens, at: 0, shader, version, locals: Vec::new(), constants: Vec::new(), calls: Vec::new(), result: None };
+    let mut parser = Parser { tokens, at: 0, shader, version, locals: Vec::new(), scopes: Vec::new(), calls: Vec::new(), result: None, returns: false };
     parser.unit()?;
     Ok(parser.shader)
 }

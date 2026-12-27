@@ -147,17 +147,6 @@ pub(super) fn new_object(ctx: &mut Ctx<'_, '_, D3d8>, refs: u32, owner: Option<u
     Ok(addr)
 }
 
-/// IUnknown::AddRef。
-///
-/// # 契約
-/// - 拒む: [`retain`] の拒むもの
-/// - 後: 増やした後の参照の数 @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — オブジェクトを引けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
-    Ok(Reply::Return(retain(ctx.dll_mut(), "IUnknown::AddRef", this.0)?))
-}
-
 /// IUnknown::Release。
 ///
 /// # 契約

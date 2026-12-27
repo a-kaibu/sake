@@ -15,6 +15,7 @@ pub use target::{Pixels, Target, clipped, device_pixels, surface_bounds, target,
 use crate::brushing::Tile;
 use crate::dc::Hgdi;
 use crate::state::{Bitmap, DcState, Device, Dib};
+use crate::tools::{Brush, Pen};
 use crate::windowed::WindowSurfaces;
 
 /// 描く先が借りる、ビットマップの表とウィンドウの面。
@@ -30,6 +31,15 @@ pub trait Canvas {
 
     /// 模様のブラシの模様。
     fn tile(&self, handle: Hgdi) -> Option<&Tile>;
+
+    /// DC の状態 `dc` で描くときの、選んでいるペン。
+    fn pen_on(&self, dc: &DcState) -> Option<Pen>;
+
+    /// DC の状態 `dc` で描くときのブラシ `handle`。
+    fn brush_on(&self, dc: &DcState, handle: Hgdi) -> Option<Brush>;
+
+    /// 書き換える DC の状態。
+    fn state_mut(&mut self, handle: Hgdi) -> Option<&mut DcState>;
 
     /// ウィンドウの面。
     fn surfaces(&self) -> &WindowSurfaces;
