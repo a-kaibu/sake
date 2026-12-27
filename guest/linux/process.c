@@ -3412,6 +3412,15 @@ static void sockets(void) {
     number("unknown flag", call3(CALL_SOCKET, 1, 1 | 0x10, 0));
     number("unknown protocol", call3(CALL_SOCKET, 1, 1, 2));
     number("unknown family", call3(CALL_SOCKET, 46, 1, 0));
+    // AF_UNIX のソケットの設定は SOL_SOCKET だけ。他の階層は EOPNOTSUPP (IPPROTO_TCP の TCP_NODELAY、IPPROTO_IP、IPPROTO_IPV6)。
+    static const int levels[] = {6, 0, 41};
+    for (int i = 0; i < 3; i++) {
+        int value = 1;
+        u32 length = sizeof value;
+        number("other level set", six(CALL_SETSOCKOPT, (word)flagged, (word)levels[i], 1, (word)&value, sizeof value, 0));
+        number("other level get", six(CALL_GETSOCKOPT, (word)flagged, (word)levels[i], 1, (word)&value, (word)&length, 0));
+    }
+    number("other level, not a socket", six(CALL_SETSOCKOPT, 1, 6, 1, (word)"", 4, 0));
     joined("nothing open", 90, 1, "/tmp/sake_none", 110);
     joined("not a socket", 1, 1, "/tmp/sake_none", 110);
     number("not a socket, too long", call3(CALL_CONNECT, 1, (word) "", 129));
