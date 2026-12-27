@@ -164,10 +164,12 @@ mod messaging {
         assert_eq!(execute("state", false), recorded("state"));
     }
 
-    /// フォントの名前と特徴の変換、色の成分は、macOS と同じ。
+    /// フォントの名前と特徴の変換、色の成分、範囲に入れずに持つ `NSLevelIndicator` の値は、macOS と同じ。
     #[test]
-    fn fonts_and_colors_answer_as_on_macos() {
-        assert_eq!(execute("fonts", false), recorded("fonts"));
+    fn fonts_colors_and_levels_answer_as_on_macos() {
+        for (program, record) in [("fonts", "fonts"), ("arial", "appkit-arial"), ("level", "appkit-level")] {
+            assert_eq!(execute(program, false), recorded(record), "{program}");
+        }
     }
 
     /// ラジオボタンは、同じ上の部品の下の同じ動作の組で、印が付くとほかが消える。

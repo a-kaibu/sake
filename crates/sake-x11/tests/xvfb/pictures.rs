@@ -1,0 +1,95 @@
+//! pixmap の画素とカーソルの形の比較。
+
+use super::*;
+
+/// pixmap の形のカーソルを、誤る組と合わせて作る。
+pub(super) fn shaped_cursors(talk: &mut Talk<'_>) {
+    let root = talk.root;
+    pixmap(talk, 1, 1, root, (16, 8));
+    pixmap(talk, 2, 1, root, (16, 8));
+    pixmap(talk, 3, 1, root, (8, 8));
+    pixmap(talk, 4, 24, root, (16, 8));
+    let [plain, same, narrow, deep] = [1, 2, 3, 4].map(|number| talk.id(number));
+    for (number, source, mask, x, y) in [
+        (10, plain, 0, 0, 0),
+        (11, plain, same, 16, 8),
+        (12, plain, same, 17, 0),
+        (13, plain, same, 0, 9),
+        (14, deep, 0, 0, 0),
+        (15, plain, deep, 0, 0),
+        (16, plain, narrow, 0, 0),
+        (17, 0, 0, 0, 0),
+        (18, plain, 5, 0, 0),
+        (1, plain, 0, 0, 0),
+    ] {
+        let request = talk.request(93, 0).u32(talk.id(number)).u32(source).u32(mask).u16(0).u16(0).u16(0).u16(u16::MAX).u16(u16::MAX).u16(u16::MAX).u16(x).u16(y);
+        talk.send(request);
+    }
+    // 作れたものは捨てられる。
+    for number in [10, 11, 12] {
+        on(talk, 95, number);
+    }
+}
+
+/// pixmap の画素を書き、写し、読み戻す。
+pub(super) fn pictures(talk: &mut Talk<'_>) {
+    let root = talk.root;
+    for number in [1, 2] {
+        pixmap(talk, number, 24, root, (16, 8));
+    }
+    let (first, second) = (talk.id(1), talk.id(2));
+    // 前景 0x00336699 の GC と、xor の GC。
+    let request = talk.request(55, 0).u32(talk.id(3)).u32(first).u32(0x4).u32(0x0033_6699);
+    talk.send(request);
+    let request = talk.request(55, 0).u32(talk.id(4)).u32(first).u32(0x5).u32(6).u32(0x00FF_00FF);
+    talk.send(request);
+    let [plain, xor] = [3, 4].map(|number| talk.id(number));
+    for drawable in [first, second] {
+        let request = talk.request(70, 0).u32(drawable).u32(plain).i16(0).i16(0).u16(16).u16(8);
+        talk.send(request);
+    }
+    let request = talk.request(70, 0).u32(first).u32(xor).i16(2).i16(1).u16(5).u16(3).i16(4).i16(2).u16(30).u16(30);
+    talk.send(request);
+    ask_image(talk, first, (0, 0), (16, 8), u32::MAX);
+    ask_image(talk, first, (3, 2), (4, 4), 0x0000_FF00);
+    // 端をはみ出る画像。
+    for (context, x, y) in [(plain, 13, 6), (xor, -1, -1)] {
+        let request = talk.request(72, 2).u32(first).u32(context).u16(4).u16(3).i16(x).i16(y).u8(0).u8(24).u16(0);
+        let request = (1..=12_u32).fold(request, |request, pixel| request.u32(pixel.wrapping_mul(0x0001_0305)));
+        talk.send(request);
+    }
+    ask_image(talk, first, (0, 0), (16, 8), u32::MAX);
+    // 写し元をはみ出る写し、写し先をはみ出る写し、同じ pixmap の中の重なる写し。
+    for (from, to, fx, fy, tx, ty, width, height) in
+        [(first, second, 12, 4, 1, 1, 8, 8), (first, second, 0, 0, 12, 5, 8, 8), (first, first, 0, 0, 3, 2, 10, 5), (second, second, -2, -1, 0, 0, 6, 4)]
+    {
+        let request = talk.request(62, 0).u32(from).u32(to).u32(plain).i16(fx).i16(fy).i16(tx).i16(ty).u16(width).u16(height);
+        talk.send(request);
+    }
+    ask_image(talk, first, (0, 0), (16, 8), u32::MAX);
+    ask_image(talk, second, (0, 0), (16, 8), u32::MAX);
+    // 誤り: 外を読む、無い drawable、知らない形式。
+    ask_image(talk, first, (10, 0), (7, 1), u32::MAX);
+    ask_image(talk, 5, (0, 0), (1, 1), u32::MAX);
+    let request = talk.request(73, 3).u32(first).i16(0).i16(0).u16(1).u16(1).u32(u32::MAX);
+    talk.send(request);
+    let request = talk.request(62, 0).u32(first).u32(5).u32(plain).i16(0).i16(0).i16(0).i16(0).u16(1).u16(1);
+    talk.send(request);
+}
+
+pub(super) fn ask_image(talk: &mut Talk<'_>, drawable: u32, (x, y): (i16, i16), (width, height): (u16, u16), planes: u32) {
+    let request = talk.request(73, 2).u32(drawable).i16(x).i16(y).u16(width).u16(height).u32(planes);
+    talk.send(request);
+}
+
+#[test]
+fn shaped_cursors_match_xvfb() {
+    compare(Order::Little, shaped_cursors);
+    compare(Order::Big, shaped_cursors);
+}
+
+#[test]
+fn pixmap_contents_match_xvfb() {
+    compare(Order::Little, pictures);
+    compare(Order::Big, pictures);
+}

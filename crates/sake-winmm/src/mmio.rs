@@ -5,8 +5,7 @@
 //! guest/mmiofile.golden・guest/mmioproc.golden・guest/mmiostep.golden・guest/mmiofail.golden・guest/mmioname.golden・
 //! guest/mmiowide.golden。
 
-pub(super) mod chunk;
-mod machine;
+pub(super) mod machine;
 mod opening;
 mod procs;
 mod riff;
@@ -30,7 +29,8 @@ use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
-use self::chunk::{Chunk, Find};
+use sake_winmm_core::riff::{Chunk, Find};
+use sake_winmm_core::mmio::open::Handles;
 use sake_winmm_core::mmio::{ALLOCATED, File, INFO_WORDS};
 use self::opening::ASKING;
 use self::procs::{DISK, MEMORY, Procedures, Request, extension};
@@ -72,10 +72,6 @@ const DESCEND_INVALID_HANDLE: u32 = 0x102;
 const CHUNK_INVALID_HANDLE: u32 = 0x107;
 /// mmioStringToFOURCC の MMIO_TOUPPER。
 const MMIO_TOUPPER: u32 = 0x10;
-/// 最初の HMMIO と、その次への増え方。
-const FIRST_MMIO: u32 = 0x0000_F001;
-const MMIO_STEP: u32 = 2;
-
 /// 開いたファイル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Opened {
@@ -122,27 +118,6 @@ pub(super) fn fourcc(text: &[u8], upper: bool) -> u32 {
     u32::from_le_bytes(code)
 }
 
-/// 前に渡した HMMIO の次の番号 `next` (初めは 0) から、渡す HMMIO とその次の番号。
-///
-/// # 契約
-/// - 拒む: 次の番号が 32 ビットを越えれば `None`
-/// - 後: 初めは [`FIRST_MMIO`]、以後は `next`。渡す番号は 0 (NULL) にならず、次の番号はそれより大きい @kani(winmm_mmio_handles)
-pub(super) const fn issue(next: u32) -> Option<(u32, u32)> {
-    let handle = if next == 0 { FIRST_MMIO } else { next };
-    match handle.checked_add(MMIO_STEP) {
-        Some(after) => Some((handle, after)),
-        None => None,
-    }
-}
-
-/// 番号 `handle` が、次の番号が `next` のときに一度渡したものか。
-///
-/// # 契約
-/// - 後: 初めの番号から `next` の手前までの、増え方の倍数だけ離れた番号なら真 @kani(winmm_mmio_handles)
-pub(super) const fn issued(handle: u32, next: u32) -> bool {
-    FIRST_MMIO <= handle && handle < next && handle.wrapping_sub(FIRST_MMIO) & (MMIO_STEP - 1) == 0
-}
-
 /// プロセスで初めての mmio の呼び出しなら、最後のエラーを 0 にする。
 ///
 /// # 契約
@@ -174,7 +149,7 @@ fn first_raise(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
 /// - 後: 開いていればそのファイル。NULL と閉じた番号は `None` @test(sake::guests mmiowrite::the_default_host_matches_windows) @test(sake::guests mmiofile::the_default_host_matches_windows)
 fn opened(winmm: &Winmm, api: &'static str, handle: u32) -> Result<Option<Opened>, End> {
     let found = winmm.mmio.open.get(&handle).copied();
-    if found.is_none() && handle != 0 && !issued(handle, winmm.mmio.next) {
+    if found.is_none() && handle != 0 && !Handles(winmm.mmio.next).issued(handle) {
         return Err(unsupported(api, WinmmCase::UnopenedMmio));
     }
     Ok(found)
@@ -200,7 +175,7 @@ fn begin(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32, absent: u32, operation: Oper
 /// - 後: `addr` の MMCKINFO @test(sake::guests mmiomem::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32) -> Result<Chunk, End>)]
 fn read_chunk(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, addr: u32) -> Result<Chunk, End> {
-    read_words::<5>(ctx.process(), ctx.env(), addr)?.map(Chunk::from_words).ok_or(unsupported(api, WinmmCase::UnreadableChunkInfo))
+    read_words::<5>(ctx.process(), ctx.env(), addr)?.map(Chunk::from).ok_or(unsupported(api, WinmmCase::UnreadableChunkInfo))
 }
 
 /// MMIOINFO を読む。
@@ -294,7 +269,7 @@ fn open(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, wide: bool, (name, info
         return Err(unsupported(api, WinmmCase::OtherMmioOpen));
     }
     let mmio = &mut ctx.dll_mut().mmio;
-    let (handle, next) = issue(mmio.next).ok_or(unsupported(api, WinmmCase::MmioHandlesExhausted))?;
+    let (handle, next) = Handles(mmio.next).issue().ok_or(unsupported(api, WinmmCase::MmioHandlesExhausted))?;
     mmio.next = next;
     let asked = Some(Asked { info: info.get(), name: name.get(), wide });
     advance(ctx, Job { handle, device, operation: Operation::Open { named: name.get() != 0 }, start: file, past: Vec::new(), name: text, asked, waiting: None })

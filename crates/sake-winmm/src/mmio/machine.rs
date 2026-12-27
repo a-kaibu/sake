@@ -141,7 +141,7 @@ impl Machine<'_> {
         if succeeded == 0 {
             return FAILED;
         }
-        self.file.disk_at = self.file.disk_at.wrapping_add(count);
+        self.file.transferred(count);
         count
     }
 
@@ -185,7 +185,7 @@ impl Machine<'_> {
         }
         let got = self.tell(READ, First::Value(self.file.buffer), self.file.size)?;
         if got != FAILED {
-            self.file.end_read = self.file.buffer.wrapping_add(got);
+            self.file.filled(got);
         }
         Ok(got)
     }
@@ -205,7 +205,7 @@ impl Machine<'_> {
         if !self.align()? {
             return Ok(CANNOT_WRITE);
         }
-        let count = self.file.end_read.wrapping_sub(self.file.buffer);
+        let count = self.file.pending();
         if self.tell(WRITE_FLUSH, First::Value(self.file.buffer), count)? != count {
             return Ok(CANNOT_WRITE);
         }

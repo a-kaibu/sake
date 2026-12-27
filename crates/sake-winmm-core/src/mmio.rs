@@ -4,6 +4,8 @@
 pub mod any;
 #[cfg(kani)]
 mod proofs;
+pub mod open;
+mod procedure;
 #[cfg(test)]
 mod tests;
 
@@ -207,22 +209,6 @@ impl File {
     #[must_use]
     pub const fn content_end(&self) -> u32 {
         self.buffer_at.wrapping_add(self.end_read.wrapping_sub(self.buffer))
-    }
-
-    /// 書き出した後: DIRTY を下ろす。
-    ///
-    /// # 契約
-    /// - 後: 他の旗は変わらない @test(dropping_a_mark_keeps_the_rest)
-    pub const fn written_back(&mut self) {
-        self.flags &= !DIRTY;
-    }
-
-    /// 入れ物を返した後: ALLOCATED を下ろす。
-    ///
-    /// # 契約
-    /// - 後: 他の旗は変わらない @test(dropping_a_mark_keeps_the_rest)
-    pub const fn released(&mut self) {
-        self.flags &= !ALLOCATED;
     }
 }
 

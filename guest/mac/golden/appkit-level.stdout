@@ -1,0 +1,94 @@
+made: style 2 value 0 in 0 5 int 0 string [0]
+style 0
+ made: style 0 value 0 in 0 5 int 0 string [0]
+set 2
+ after: style 0 value 2 in 0 5 int 2 string [2]
+set 2.2999999999999998
+ after: style 0 value 2.2999999999999998 in 0 5 int 2 string [2.3]
+set 2.5
+ after: style 0 value 2.5 in 0 5 int 2 string [2.5]
+set 3.5
+ after: style 0 value 3.5 in 0 5 int 3 string [3.5]
+set 4.7000000000000002
+ after: style 0 value 4.7000000000000002 in 0 5 int 4 string [4.7]
+set -1
+ after: style 0 value -1 in 0 5 int -1 string [-1]
+set 9
+ after: style 0 value 9 in 0 5 int 9 string [9]
+set 0
+ after: style 0 value 0 in 0 5 int 0 string [0]
+ max 2: style 0 value 2.5 in 0 2 int 2 string [2.5]
+ max 10: style 0 value 2.5 in 0 10 int 2 string [2.5]
+ min 4: style 0 value 2.5 in 4 10 int 2 string [2.5]
+ min 20: style 0 value 2.5 in 20 10 int 2 string [2.5]
+style 1
+ made: style 1 value 0 in 0 5 int 0 string [0]
+set 2
+ after: style 1 value 2 in 0 5 int 2 string [2]
+set 2.2999999999999998
+ after: style 1 value 2.2999999999999998 in 0 5 int 2 string [2.3]
+set 2.5
+ after: style 1 value 2.5 in 0 5 int 2 string [2.5]
+set 3.5
+ after: style 1 value 3.5 in 0 5 int 3 string [3.5]
+set 4.7000000000000002
+ after: style 1 value 4.7000000000000002 in 0 5 int 4 string [4.7]
+set -1
+ after: style 1 value -1 in 0 5 int -1 string [-1]
+set 9
+ after: style 1 value 9 in 0 5 int 9 string [9]
+set 0
+ after: style 1 value 0 in 0 5 int 0 string [0]
+ max 2: style 1 value 2.5 in 0 2 int 2 string [2.5]
+ max 10: style 1 value 2.5 in 0 10 int 2 string [2.5]
+ min 4: style 1 value 2.5 in 4 10 int 2 string [2.5]
+ min 20: style 1 value 2.5 in 20 10 int 2 string [2.5]
+style 2
+ made: style 2 value 0 in 0 5 int 0 string [0]
+set 2
+ after: style 2 value 2 in 0 5 int 2 string [2]
+set 2.2999999999999998
+ after: style 2 value 2.2999999999999998 in 0 5 int 2 string [2.3]
+set 2.5
+ after: style 2 value 2.5 in 0 5 int 2 string [2.5]
+set 3.5
+ after: style 2 value 3.5 in 0 5 int 3 string [3.5]
+set 4.7000000000000002
+ after: style 2 value 4.7000000000000002 in 0 5 int 4 string [4.7]
+set -1
+ after: style 2 value -1 in 0 5 int -1 string [-1]
+set 9
+ after: style 2 value 9 in 0 5 int 9 string [9]
+set 0
+ after: style 2 value 0 in 0 5 int 0 string [0]
+ max 2: style 2 value 2.5 in 0 2 int 2 string [2.5]
+ max 10: style 2 value 2.5 in 0 10 int 2 string [2.5]
+ min 4: style 2 value 2.5 in 4 10 int 2 string [2.5]
+ min 20: style 2 value 2.5 in 20 10 int 2 string [2.5]
+style 3
+ made: style 3 value 0 in 0 5 int 0 string [0]
+set 2
+ after: style 3 value 2 in 0 5 int 2 string [2]
+set 2.2999999999999998
+ after: style 3 value 2.2999999999999998 in 0 5 int 2 string [2.3]
+set 2.5
+ after: style 3 value 2.5 in 0 5 int 2 string [2.5]
+set 3.5
+ after: style 3 value 3.5 in 0 5 int 3 string [3.5]
+set 4.7000000000000002
+ after: style 3 value 4.7000000000000002 in 0 5 int 4 string [4.7]
+set -1
+ after: style 3 value -1 in 0 5 int -1 string [-1]
+set 9
+ after: style 3 value 9 in 0 5 int 9 string [9]
+set 0
+ after: style 3 value 0 in 0 5 int 0 string [0]
+ max 2: style 3 value 2.5 in 0 2 int 2 string [2.5]
+ max 10: style 3 value 2.5 in 0 10 int 2 string [2.5]
+ min 4: style 3 value 2.5 in 4 10 int 2 string [2.5]
+ min 20: style 3 value 2.5 in 20 10 int 2 string [2.5]
+2.5 first: style 2 value 2.5 in 0 5 int 2 string [2.5]
+then rating: style 3 value 2.5 in 0 5 int 2 string [2.5]
+then continuous: style 1 value 2.5 in 0 5 int 2 string [2.5]
+max 100, 42.5: style 1 value 42.5 in 0 100 int 42 string [42.5]
+then discrete: style 2 value 42.5 in 0 100 int 42 string [42.5]

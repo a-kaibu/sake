@@ -213,6 +213,9 @@ pub enum Done {
     /// 開いたメニューの追跡を続ける ([`crate::menu::tracking::advance`])。
     #[save(14)]
     Menu,
+    /// ボタンが離れるのを待つ一覧の取り出しへ進む ([`crate::inherited::listview::awaiting`])。
+    #[save(16)]
+    Press(#[save(1)] Hwnd),
     /// この LONG を符号で LONG_PTR に伸ばして結果にする (SetWindowLongPtr が返す前の様式)。
     #[save(15)]
     LongPtr(#[save(1)] u32),
