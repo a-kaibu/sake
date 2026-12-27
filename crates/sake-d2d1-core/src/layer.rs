@@ -1,5 +1,6 @@
 //! レイヤー (CreateLayer と PushLayer) の引数の読み方と濃さ (guest/d2dlayer.golden)。
 
+use sake_vector::image::Area;
 use sake_vector::blend::{byte, share};
 use sake_vector::cover::Edges;
 use sake_vector::matrix::Matrix;
@@ -100,6 +101,24 @@ impl Span {
             Span::Odd
         }
     }
+}
+
+/// 大きさ `size` のレイヤーを、画素の範囲 `area` に使った後の大きさ。
+///
+/// # 契約
+/// - 後: 範囲が空なら `size`。他は、範囲を二画素の格子に広げた幅と高さと `size` の大きい方 @test(sake_d2d1_core::layer::tests::a_layer_only_grows) @test(sake::guests d2dlayer::the_default_host_matches_windows)
+#[must_use]
+pub fn grown([width, height]: [Real; 2], area: Area) -> [Real; 2] {
+    if area.left >= area.right || area.top >= area.bottom {
+        return [width, height];
+    }
+    [width.larger(even(area.left, area.right)), height.larger(even(area.top, area.bottom))]
+}
+
+/// 画素 `low` から `high` の前までを、偶数の位置に広げた長さ。
+fn even(low: u32, high: u32) -> Real {
+    let length = high.saturating_add(high % 2).saturating_sub(low - low % 2);
+    Real::from_int(length.min(i32::MAX.cast_unsigned()).cast_signed())
 }
 
 /// レイヤーの濃さ `layer` と、単色の不透明度のブラシの透けと濃さ `brush` の、濃さのバイト。

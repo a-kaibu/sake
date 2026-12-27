@@ -10,7 +10,7 @@ use super::blend::{over, scaled};
 use super::cover::Edges;
 use super::figure::{Figure, Outline};
 use super::image::{Area, Image};
-use super::matrix::{Matrix, product};
+use super::matrix::{IDENTITY, Matrix, product};
 use super::paint::Canvas;
 use super::scan::{Mask, reach};
 use crate::Refusal;
@@ -40,6 +40,8 @@ pub struct Layer {
     pub mask: Option<Mask>,
     /// 濃さのバイト。
     pub opacity: u8,
+    /// 中身の縁を画素の外側に広げた範囲。レイヤーの大きさはこれで決まる。
+    pub extent: Area,
 }
 
 impl Layer {
@@ -80,20 +82,18 @@ impl Canvas {
         let sampling = self.sampling();
         let covered = |polygons: &[Vec<_>]| reach(polygons, sampling).map(|area| area.intersect(self.area)).absent(Absent::Empty, Area { left: 0, top: 0, right: 0, bottom: 0 });
         // 覆う図形があれば、中身の範囲は図形を切るのに使い、塗るのは切った図形だけ。
-        let (polygons, winding) = match (mask, bounds) {
-            (None, None) => return Ok(Layer { area: self.area, mask: None, opacity }),
-            (Some((figure, place)), None) => (figure.polygons(product(place, self.matrix), self.smooth, self.pixels)?, figure.winding),
+        let (figure, place) = match (mask, bounds) {
+            (None, None) => return Ok(Layer { area: self.area, mask: None, opacity, extent: self.area }),
+            (Some((figure, place)), None) => (figure.clone(), place),
             (Some((figure, place)), Some(bounds)) => {
-                if figure.within(place, self.matrix, bounds)? {
-                    (figure.polygons(product(place, self.matrix), self.smooth, self.pixels)?, figure.winding)
-                } else {
-                    (figure.cut(bounds, place).polygons(self.matrix, self.smooth, self.pixels)?, figure.winding)
-                }
+                if figure.within(place, self.matrix, bounds)? { (figure.clone(), place) } else { (figure.cut(bounds, place), IDENTITY) }
             }
-            (None, Some(bounds)) => (Figure::of(Outline::rectangles(&[bounds])).polygons(self.matrix, self.smooth, self.pixels)?, true),
+            (None, Some(bounds)) => (Figure::of(Outline::rectangles(&[bounds])), IDENTITY),
         };
+        let polygons = figure.polygons(product(place, self.matrix), self.smooth, self.pixels)?;
         let area = covered(&polygons);
-        let mask = Some(Mask::new(&polygons, winding, sampling, area));
-        Ok(Layer { area, mask, opacity })
+        let mask = Some(Mask::new(&polygons, figure.winding, sampling, area));
+        let extent = figure.extent(place, self.matrix).intersect(self.area);
+        Ok(Layer { area, mask, opacity, extent })
     }
 }

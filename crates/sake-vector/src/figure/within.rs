@@ -1,6 +1,7 @@
 //! レイヤーの覆う図形と中身の範囲: 図形が範囲に収まるかと、収まらない図形の切り方 (guest/d2dlayer.golden)。
 
-use crate::cover::{Edges, moved};
+use crate::cover::{Edges, moved, raised};
+use crate::image::Area;
 use crate::matrix::Matrix;
 use crate::real::Real;
 use crate::strip::kept_within;
@@ -59,6 +60,21 @@ impl Figure {
             core::iter::once(contour.start).chain(contour.pieces.iter().map(super::Piece::last))
         });
         if inside(content, ends) { Err(Refusal::MaskHull) } else { Ok(false) }
+    }
+
+    /// `world` で移した図形の輪郭を囲む画素の範囲。幅か高さが無ければ中身の無い範囲。
+    ///
+    /// # 契約
+    /// - 後: 点を囲む縁を画素の外側へ切り上げ、切り下げた範囲。負の端は 0 @test(sake::guests d2dlayer::the_default_host_matches_windows)
+    pub(crate) fn extent(&self, place: Matrix, world: Matrix) -> Area {
+        let points = self.placed(place).flat_map(|outline| outline.through(world).points());
+        let [left, top, right, bottom] = around(points);
+        if !(left.below(right) && top.below(bottom)) {
+            return Area { left: 0, top: 0, right: 0, bottom: 0 };
+        }
+        let low = |at: Real| at.floored().max(0).cast_unsigned();
+        let high = |at: Real| raised(at).max(0).cast_unsigned();
+        Area { left: low(left), top: low(top), right: high(right), bottom: high(bottom) }
     }
 
     /// `place` で移してから、中身の範囲 `bounds` で切った図形。

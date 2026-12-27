@@ -20,7 +20,7 @@ proptest! {
         let area = Area::whole([SIDE; 2].into());
         let mut queue = Queue::new();
         for _ in 0..depth {
-            queue.add(Step::PushLayer(Box::new(Layer { area, mask: None, opacity: 255 })));
+            queue.add(Step::PushLayer(Box::new(Layer { area, mask: None, opacity: 255, extent: area })));
         }
         queue.add(Step::Clear(color, area));
         prop_assert!(queue.layered());
