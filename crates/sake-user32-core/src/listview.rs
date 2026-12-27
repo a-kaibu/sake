@@ -14,12 +14,12 @@
 //!   送る。
 
 use sake_save::Save;
-
 pub mod drag;
 pub mod keys;
 pub mod label;
 mod mark;
 pub mod mouse;
+pub mod rows;
 pub mod scroll;
 #[cfg(test)]
 mod tests;

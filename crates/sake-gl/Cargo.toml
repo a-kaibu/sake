@@ -13,12 +13,16 @@ description = "Windows の OpenGL 1.1 のソフトウェアの実装 (GDI Generi
 sake-geom.workspace = true
 sake-num.workspace = true
 sake-ordered.workspace = true
+# ゲストの番地と、処理の関数の引数・答え・メモリの口の型。
+sake-mem.workspace = true
+sake-winapi.workspace = true
 flux-rs.workspace = true
 # 正弦と余弦 (どの目標でも同じビット)。
 libm.workspace = true
 sake-save.workspace = true
 
 [dev-dependencies]
+kome.workspace = true
 proptest.workspace = true
 
 [lints]

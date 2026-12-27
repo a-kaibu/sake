@@ -8,36 +8,9 @@ use sake::win::api::unsupported;
 use sake::win::args::Hwnd;
 use sake_save::Save;
 use sake_user32_core::listview::keys::Swallow;
+use sake_user32_core::listview::rows::{Column, Row};
 use super::press::Pressing;
 use super::{API};
-
-/// 列一つ。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub(super) struct Column {
-    /// 見出しの文字。
-    #[save(1)]
-    pub(super) text: Vec<u8>,
-    /// 幅。
-    #[save(2)]
-    pub(super) width: u32,
-    /// LVCFMT_*。
-    #[save(3)]
-    pub(super) format: u32,
-}
-
-/// 項目一つ。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub(super) struct Row {
-    /// 項目と副項目の文字 (無いものは親に問う)。
-    #[save(1)]
-    pub(super) cells: Vec<Option<Vec<u8>>>,
-    /// LVIS_*。
-    #[save(2)]
-    pub(super) state: u32,
-    /// 利用者の値。
-    #[save(3)]
-    pub(super) param: u32,
-}
 
 /// 一覧の状態。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
@@ -78,6 +51,15 @@ pub struct ListView {
     /// ボタンが離れるのを待っている押し方。
     #[save(12, absent = None)]
     pub(super) pressing: Option<Pressing>,
+    /// 親に W の知らせを送るか (WM_NOTIFYFORMAT の答えが NFR_UNICODE)。
+    #[save(13)]
+    pub(super) unicode: bool,
+    /// ラベルを編集できるか (LVS_EDITLABELS)。
+    #[save(14)]
+    pub(super) edit_labels: bool,
+    /// CreateWindowExW で作ったか。
+    #[save(15)]
+    pub(crate) wide_window: bool,
 }
 
 impl ListView {
@@ -98,26 +80,10 @@ impl ListView {
     }
 }
 
-impl Row {
-    pub(super) fn cell(&self, subitem: u32) -> Option<&Vec<u8>> {
-        self.cells.get(sake::guest::host_len(subitem)).and_then(Option::as_ref)
-    }
-
-    pub(super) fn set_cell(&mut self, subitem: u32, text: Option<Vec<u8>>) {
-        let at = sake::guest::host_len(subitem);
-        if self.cells.len() <= at {
-            self.cells.resize(at.saturating_add(1), None);
-        }
-        if let Some(cell) = self.cells.get_mut(at) {
-            *cell = text;
-        }
-    }
-}
-
 /// 一覧 `hwnd` の状態。
 pub(super) fn state_of(user: &mut User, hwnd: Hwnd) -> Result<&mut ListView, End> {
     match user.inherited.get_mut(&hwnd) {
         Some(Inherited::List(list)) => Ok(list),
-        Some(Inherited::Tab(_) | Inherited::Combo(_)) | None => Err(unsupported(API, User32Case::DerivedControlState)),
+        Some(Inherited::Tab(_) | Inherited::Combo(_) | Inherited::Wide) | None => Err(unsupported(API, User32Case::DerivedControlState)),
     }
 }

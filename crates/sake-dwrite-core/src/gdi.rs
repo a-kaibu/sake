@@ -97,7 +97,7 @@ impl Hinting {
     /// 面 `face` (ファイル `file` の `index` 番目) の字 `cell` の、幅の決め方。`natural` が偽なら自然な測り方の幅は求めない。
     ///
     /// # 契約
-    /// - 後: hdmx の書体と、MS PGothic と MS UI Gothic は字の命令の幅 (LTSH・ビットマップ・命令の順)、Meiryo は比例の幅、他は比例 @test(the_kana_of_pgothic_take_the_widths_of_windows) @test(sake::guests dwgdiseg::the_default_host_matches_windows)
+    /// - 後: hdmx の書体と、MS PGothic と MS UI Gothic と Verdana は字の命令の幅 (LTSH・ビットマップ・命令の順)、Meiryo は比例の幅、他は比例 @test(the_kana_of_pgothic_take_the_widths_of_windows) @test(verdana_takes_the_widths_of_its_instructions) @test(sake::guests dwgdiseg::the_default_host_matches_windows)
     #[must_use]
     pub fn of(file: &FontFile, face: &Face, index: usize, Cell { glyph, ppem }: Cell, natural: bool) -> Self {
         let measured = MeasuredFace::named(&face.english).filter(|_| face.weight == 400);
@@ -107,7 +107,7 @@ impl Hinting {
             let classic = face.advances.get(usize::from(glyph)).or_else(|| face.advances.last()).and_then(|&units| scaled(units, ppem, face.upm));
             return Self::Instructed { classic, natural: smooth(classic) };
         }
-        if file.table(index, *b"hdmx").is_none() && measured != Some(MeasuredFace::Gothic) {
+        if file.table(index, *b"hdmx").is_none() && !matches!(measured, Some(MeasuredFace::Gothic | MeasuredFace::Verdana)) {
             return Self::Scaled;
         }
         let classic = file.instructed_advance(face, glyph, Ppem { wide: u32::from(ppem), tall: u32::from(ppem) });

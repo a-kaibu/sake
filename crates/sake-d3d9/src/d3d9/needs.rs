@@ -58,7 +58,7 @@ pub(super) fn visible(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<bool> {
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, Drawing) -> Result<(), End>)]
 pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, D3d9>, hwnd: u32, drawing: Drawing) -> Result<(), End> {
     let (_, desk, _, env) = ctx.layers();
-    desk.gdi.windows.hang_over(env, Hwnd(hwnd), Shown::Drawing(Box::new(drawing)))
+    desk.show_face(env, Hwnd(hwnd), Shown::Drawing(Box::new(drawing)))
 }
 
 /// 呼び出したスレッドの x87 の計算を単精度 (24 ビットの仮数) にする。丸め方と例外の隠し方は変えない。

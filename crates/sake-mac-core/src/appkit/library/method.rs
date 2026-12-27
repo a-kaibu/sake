@@ -34,7 +34,7 @@ pub enum Method {
 
 impl Method {
     /// 全ての呼び出し (番号の順)。
-    pub const ALL: [Self; 99] = [
+    pub const ALL: [Self; 101] = [
         Self::Application(Application::Shared),
         Self::Application(Application::SetActivationPolicy),
         Self::Application(Application::SetDelegate),
@@ -91,6 +91,8 @@ impl Method {
         Self::Alert(AlertMethod::Style),
         Self::Alert(AlertMethod::AddButton),
         Self::Alert(AlertMethod::Begin),
+        Self::View(View::Border),
+        Self::View(View::Set(Setting::Border)),
         Self::Factory(Factory::Label),
         Self::Factory(Factory::Button),
         Self::View(View::Font),

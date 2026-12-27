@@ -98,3 +98,11 @@ fn sides_choose_their_planes() {
     assert_eq!([Side::Back, Side::Left].map(read_plane), [Plane::Back, Plane::Front]);
     assert!(indexed(format(9)) && !indexed(format(1)));
 }
+
+proptest::proptest! {
+    #[test]
+    fn images_go_in_and_out(pixels in proptest::collection::vec(proptest::prelude::any::<([u8; 4], u64, u8)>(), 6)) {
+        let images = super::Images { color: pixels.iter().map(|&(color, ..)| color).collect(), depth: pixels.iter().map(|&(_, depth, _)| depth).collect(), stencil: pixels.iter().map(|&(.., stencil)| stencil).collect() };
+        proptest::prop_assert_eq!(super::Frame::offscreen([3, 2], &images).images(), images);
+    }
+}

@@ -643,6 +643,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipbc"
+about = "双三次の補間の GDI+ の絵"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiprt"
 about = "回転と傾きと裏返しの変換の下の GDI+ の絵"
 golden = true
@@ -2298,6 +2304,22 @@ about = "落とされたファイルの一覧を読むゲスト (`guest/dropfile
 golden = true
 
 [[guest]]
+name = "shchange"
+about = "SHChangeNotify の後のラストエラーを見るゲスト (`guest/shchange.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "shchange2"
+about = "SHChangeNotify の関連付けの知らせの後のラストエラーを見るゲスト (`guest/shchange2.c`)。"
+golden = true
+
+[[guest]]
+name = "shchange3"
+about = "どの shell32 の呼び出しの後から関連付けの知らせのラストエラーが 0 になるかを子プロセスごとに見るゲスト (`guest/shchange3.c`)。"
+golden = true
+
+[[guest]]
 name = "moveprogress"
 about = "MoveFileWithProgress で同じボリュームの中を移すゲスト (`guest/moveprogress.c`)。"
 golden = true
@@ -2445,6 +2467,12 @@ codepage = 1252
 [[guest]]
 name = "dcget"
 about = "メモリの DC の属性を置いて読むゲスト (`guest/dcget.c`、x64dc と同じ呼び出しの 32 ビット版)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "toolsget"
+about = "ペンとブラシを作って描くゲスト (`guest/toolsget.c`、x64tools と同じ呼び出しの 32 ビット版)。"
 golden = true
 exit = 42
 
@@ -7807,6 +7835,13 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "listwide"
+about = "CreateWindowExW の SysListView32 の W と A の文字と、知らせの形式を問うゲスト (`guest/listwide.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "shownormal"
 about = "作ったままの隠れた枠つきのウィンドウを SW_SHOWNORMAL で見せる縦断シナリオのゲスト (`guest/shownormal.c`、体験版 2037)。"
 golden = true
@@ -8048,6 +8083,12 @@ name = "d3dxshader"
 about = "D3DX 9 (d3dx9_35.dll) のシェーダーのコードを読む関数の、版ごとの答えのゲスト (`guest/d3dxshader.c`)。"
 golden = true
 codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxsprite"
+about = "D3DX 9 (d3dx9_35.dll) の ID3DXSprite が装置に呼ぶ方法のゲスト (`guest/d3dxsprite.c`)。"
+golden = true
 safeseh = false
 
 [[guest]]
@@ -9832,6 +9873,18 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64shchange"
+about = "x64 の SHChangeNotify のゲスト (`guest/x64shchange.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64shchange2"
+about = "x64 の SHChangeNotify の関連付けの知らせのゲスト (`guest/x64shchange2.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64userenv"
 about = "x64 の GetUserProfileDirectoryW のゲスト (`guest/x64userenv.c`、rg.exe)。"
 golden = true
@@ -9914,6 +9967,13 @@ machine = "x64"
 [[guest]]
 name = "x64xform"
 about = "x64 のアプリがメモリの DC の写像を置いて読むゲスト (`guest/x64xform.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64tools"
+about = "x64 のアプリがペンとブラシを作って描くゲスト (`guest/x64tools.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -11514,6 +11574,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstreamgifx"
+about = "ゲストの作った流れの XMP を持つ GIF: まとめて読む XMP、壊れた XMP、切れた流れの数え直し"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgcut"
 about = "途中で切れた段階の無い JPEG を開いて写した画素 (灰色、4:4:4、4:2:2、4:2:0、再開の印)"
 golden = true
@@ -12840,6 +12906,13 @@ codepage = 1252
 undrawn_menus = true
 
 [[guest]]
+name = "tabclick"
+about = "SysTabControl32 のマウスのボタンとキーが送る知らせと選びを問うゲスト (`guest/tabclick.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
+
+[[guest]]
 name = "tabpaint"
 about = "CreateWindowExA で作る SysTabControl32 (テーマ無し) の描画と見出しの位置を問うゲスト (`guest/tabpaint.c`)。"
 golden = true
@@ -13776,6 +13849,12 @@ name = "sysicons"
 about = "システムのイメージ一覧を使う SHGetFileInfoW と、ネットワークのフォルダーの ITEMIDLIST を確かめるゲスト (`guest/sysicons.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "gl2frame"
+about = "OpenGL のフレームバッファーオブジェクトを確かめるゲスト (`guest/gl2frame.c`)。"
+golden = true
+compat = true
 
 [[guest]]
 name = "movedelay"

@@ -46,7 +46,7 @@ impl Shape {
         match Internal::new(internal, false) {
             Ok(Internal { base: Base::Rgb | Base::Rgba, .. }) => {}
             Ok(Internal { base: Base::Alpha | Base::Luminance | Base::LuminanceAlpha | Base::Intensity | Base::Index, .. })
-            | Err(GlError::InvalidEnum | GlError::InvalidValue | GlError::InvalidOperation | GlError::StackOverflow | GlError::StackUnderflow | GlError::OutOfMemory) => return Err(GlError::InvalidEnum),
+            | Err(GlError::InvalidEnum | GlError::InvalidValue | GlError::InvalidOperation | GlError::StackOverflow | GlError::StackUnderflow | GlError::OutOfMemory | GlError::InvalidFramebufferOperation) => return Err(GlError::InvalidEnum),
         }
         let width = u32::try_from(width).ok().filter(|width| width.is_power_of_two()).ok_or(GlError::InvalidValue)?;
         Ok(Shape { word: internal, width })
@@ -124,7 +124,7 @@ impl Palette {
     pub const fn base(&self) -> Base {
         match Internal::new(self.word, false) {
             Ok(Internal { base: Base::Rgb, .. }) => Base::Rgb,
-            Ok(Internal { base: Base::Rgba | Base::Alpha | Base::Luminance | Base::LuminanceAlpha | Base::Intensity | Base::Index, .. }) | Err(GlError::InvalidEnum | GlError::InvalidValue | GlError::InvalidOperation | GlError::StackOverflow | GlError::StackUnderflow | GlError::OutOfMemory) => Base::Rgba,
+            Ok(Internal { base: Base::Rgba | Base::Alpha | Base::Luminance | Base::LuminanceAlpha | Base::Intensity | Base::Index, .. }) | Err(GlError::InvalidEnum | GlError::InvalidValue | GlError::InvalidOperation | GlError::StackOverflow | GlError::StackUnderflow | GlError::OutOfMemory | GlError::InvalidFramebufferOperation) => Base::Rgba,
         }
     }
 

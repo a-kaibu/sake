@@ -167,13 +167,14 @@ fn pursued(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, copying: Copying, 
         (Step::Ask(ask), _) => asked(ctx, ticket, copying, ask),
         (Step::Known, Some(goal)) => found(ctx, &copying, goal),
         (Step::Missing, Some(_)) => Err(Refusal::FrameMissing.into()),
+        (Step::Short, Some(_)) => Err(Refusal::StreamRead.into()),
         (Step::Ready(made), None) => {
             let file = File::read(&made).map_err(|_| unsupported(API, WindowscodecsCase::UnmeasuredFile))?;
             let picture = file.pictures.first().ok_or(state("GIF の絵"))?;
             placed(ctx, &copying, picture, copying.rect())?;
             Ok(Reply::Return(S_OK))
         }
-        (Step::Known | Step::Missing, None) | (Step::Ready(_), Some(_)) => Err(state("GIF の読み手の答え").into()),
+        (Step::Known | Step::Missing | Step::Short, None) | (Step::Ready(_), Some(_)) => Err(state("GIF の読み手の答え").into()),
         (Step::Unmeasured, _) => Err(unsupported(API, WindowscodecsCase::UnmeasuredFile).into()),
     }
 }
