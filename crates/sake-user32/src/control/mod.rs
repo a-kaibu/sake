@@ -135,7 +135,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
                 return Err(unsupported(API, User32Case::EditSetText));
             }
             let shown = ctx.dll().windows.shown(handle);
-            let plain = ctx.dll().window(handle.0).is_some_and(|window| paint::plain_edit(&kind, Styles { style: window.style, ex_style: window.ex_style }));
+            let plain = ctx.dll().window(handle.0).is_some_and(|window| kind::plain_edit(&kind, Styles { style: window.style, ex_style: window.ex_style }));
             if shown && !plain && !matches!(kind, Kind::ComboBox { .. } | Kind::Edit { in_combo: true, .. } | Kind::PushButton { .. } | Kind::OwnerButton) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
             }
@@ -164,7 +164,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         WM_GETDLGCODE => {
             // ボタンと文字の Static は MSG を見ずに答える (guest/dlgspy.golden の down.last と down.wrap)。
             // 外の一行の Edit も、どのメッセージでも同じ符号を答える (guest/editline.golden の dlgcode)。
-            let plain = ctx.dll().window(hwnd.0).is_some_and(|window| paint::plain_edit(&kind, Styles { style: window.style, ex_style: window.ex_style }));
+            let plain = ctx.dll().window(hwnd.0).is_some_and(|window| kind::plain_edit(&kind, Styles { style: window.style, ex_style: window.ex_style }));
             if lparam.0 != 0 && !is_button && !plain && !matches!(kind, Kind::TextStatic | Kind::MessageText) {
                 return Err(unsupported(API, User32Case::DialogCodeWithMessage));
             }

@@ -66,7 +66,7 @@ pub(super) fn notice(user: &User, hwnd: Hwnd, code: u32) -> Result<Step, End> {
 pub(crate) fn edit(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32) -> Result<Reply, End> {
     let shown = ctx.dll().windows.shown(edit);
     let (window, control) = super::paint::control(ctx.dll(), edit)?;
-    let plain = super::paint::plain_edit(&control.kind, Styles { style: window.style, ex_style: window.ex_style });
+    let plain = super::kind::plain_edit(&control.kind, Styles { style: window.style, ex_style: window.ex_style });
     let chosen = plain && matches!(control.kind, Kind::Edit { selection, .. } if selection.ends().0 != selection.ends().1);
     if message == WM_SETFOCUS && shown && !plain {
         return Err(unsupported(API, User32Case::VisibleControlRepaint));

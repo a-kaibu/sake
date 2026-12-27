@@ -37,7 +37,7 @@ fn contents(user: &User, edit: Hwnd) -> Result<(&[u16], Selection), End> {
     let Kind::Edit { selection, .. } = control.kind else {
         return Err(state("入力を受ける Edit が無い"));
     };
-    if !super::paint::plain_edit(&control.kind, Styles { style: window.style, ex_style: window.ex_style }) {
+    if !super::kind::plain_edit(&control.kind, Styles { style: window.style, ex_style: window.ex_style }) {
         return Err(unsupported(API, User32Case::UnmeasuredControlMessage));
     }
     Ok((window.text.units(), selection))

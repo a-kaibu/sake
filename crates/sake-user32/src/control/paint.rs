@@ -33,12 +33,10 @@ use super::super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::super::syscolor::{Color, rgb, system_color};
 use super::super::{Hwnd, Role, Window};
 use super::look::{self, Label, Look, Paints, Shown};
-use super::{Control, Kind, PBS_SMOOTH, SS_NOPREFIX, kind, statics};
+use super::{Control, Kind, PBS_SMOOTH, SS_NOPREFIX, kind::{self, plain_edit}, statics};
 
 /// 絵を描く処理の名前 (止めたときの文)。
 pub(super) const API: &str = "コントロールの描画";
-
-pub(crate) use super::kind::plain_edit;
 
 /// 一つの WM_CTLCOLOR* の答えで描く部分。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]

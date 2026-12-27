@@ -3,7 +3,7 @@
 use sake_save::Save;
 use sake::win::args::Hwnd;
 use kome::ThreadId;
-use sake_user32_core::control::Hold;
+pub use sake_user32_core::control::Hold;
 
 /// 状態を変える段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]

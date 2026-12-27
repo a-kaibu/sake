@@ -115,7 +115,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32, wpa
             let focused = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus.hwnd()) == Some(edit);
             // 見える Edit では、コンボボックスの中ならフォーカスを失った後に選択を解くとき (Windows 実機 guest/dlgstart.golden)、外の一行の
             // Edit なら加えてフォーカスのあるとき (guest/editline.golden) だけを測った。
-            let plain = super::paint::plain_edit(&control.kind, Styles { style: window.style, ex_style: window.ex_style });
+            let plain = super::kind::plain_edit(&control.kind, Styles { style: window.style, ex_style: window.ex_style });
             if shown && !(focused && plain) && (focused || new.ends().0 != new.ends().1) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
             }

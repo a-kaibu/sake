@@ -70,7 +70,7 @@ fn element(user: &User, seen: &Seen<'_>, hwnd: Hwnd, stopped: bool) -> Option<El
         _ => part(user, seen.locals, (window, user.roles.of(hwnd)), child, &text),
     };
     let takes = match user.roles.of(hwnd) {
-        Role::Control(control) => control.kind.presses() || crate::control::paint::plain_edit(&control.kind, Styles { style: window.style, ex_style: window.ex_style }),
+        Role::Control(control) => control.kind.presses() || crate::control::kind::plain_edit(&control.kind, Styles { style: window.style, ex_style: window.ex_style }),
         Role::Guest | Role::Derived(_) => true,
         Role::Dialog(_) | Role::Screen => false,
     };
