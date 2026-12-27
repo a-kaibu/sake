@@ -40,8 +40,6 @@ pub(super) struct Rounds<'a> {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 逆の比べ方 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Binary) -> Option<Binary>)]
 const fn opposite(operator: Binary) -> Option<Binary> {
     Some(match operator {
@@ -79,9 +77,6 @@ impl<'a> Lower<'a> {
     ///
     /// # 契約
     /// - 後: `saved` に戻す。回数の警告だけは残す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Self) -> ())]
     fn restore(&mut self, saved: Self) {
         let found: Vec<Note> = core::mem::take(&mut self.notes).into_iter().filter(|note| !note.wrong && note.code == "X3557").collect();
@@ -97,8 +92,6 @@ impl<'a> Lower<'a> {
     ///
     /// # 契約
     /// - 後: 他の繰り返しの中なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self) -> bool)]
     fn nested(&self) -> bool {
         self.frames.iter().any(|frame| matches!(frame, Frame::Round { .. } | Frame::Open(..)))
@@ -108,9 +101,6 @@ impl<'a> Lower<'a> {
     ///
     /// # 契約
     /// - 後: 1回以下の繰り返しの警告 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, u32, Place, bool) -> ())]
     fn counted(&mut self, count: u32, head: Place, kept: bool) {
         let hint = if kept { "consider removing [loop]" } else { "forcing loop to unroll" };
@@ -127,10 +117,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 繰り返しの文 `whole` @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Statement, Rounds) -> Result<(), Stuck>)]
     pub(super) fn repeat(&mut self, whole: &'a Statement, own: Rounds<'a>) -> Result<(), Stuck> {
         let marks = self.attributed(&whole.attributes, Spot::Loop)?;
@@ -186,8 +173,6 @@ impl<'a> Lower<'a> {
     ///
     /// # 契約
     /// - 後: `count` 回開いた今の形が、`saved` から命令の繰り返しにするより良いなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, &Self, Rounds, Place, u32) -> bool)]
     fn better(&self, saved: &Self, own: Rounds<'a>, head: Place, count: u32) -> bool {
         let start = saved.build.steps.len();
@@ -210,9 +195,6 @@ impl<'a> Lower<'a> {
     ///
     /// # 契約
     /// - 後: 並びの外を選ぶまで回る繰り返しの誤り。命令の繰り返しにしてみて分かる分も書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Rounds, Place, bool) -> Stuck)]
     fn overrun(&mut self, own: Rounds<'a>, head: Place, kept: bool) -> Stuck {
         let mut tried = self.clone();
@@ -229,10 +211,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 並びの外を選ぶ前の回まで開く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Rounds, Place) -> Result<(), Stuck>)]
     fn within(&mut self, own: Rounds<'a>, head: Place) -> Result<(), Stuck> {
         for limit in 1..=FREE {
@@ -253,10 +232,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 必ず開く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Rounds, Option<u32>, Place) -> Result<(), Stuck>)]
     fn forced(&mut self, own: Rounds<'a>, limit: Option<u32>, head: Place) -> Result<(), Stuck> {
         let plan = Plan { limit: limit.absent(Absent::Omitted, FORCED), cut: limit.is_some() };
@@ -272,10 +248,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 初めの回で必ず抜ける繰り返しなら、`if` にする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Rounds, Place) -> Result<bool, Stuck>)]
     fn once(&mut self, own: Rounds<'a>, head: Place) -> Result<bool, Stuck> {
         let saved = self.clone();
@@ -316,10 +289,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`。答えは終わりまで進んだ回数で、決まらなければ `Ok(None)`
     /// - 後: 繰り返しを開く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Rounds, Plan) -> Result<Option<u32>, Stuck>)]
     fn open(&mut self, own: Rounds<'a>, plan: Plan) -> Result<Option<u32>, Stuck> {
         let (broke, again) = (self.flag(), self.flag());
@@ -340,10 +310,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 開いた繰り返しの1回と、その後の回。`marks` は抜けた印と、次の回へ飛ばす印 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Rounds, [usize; 2], Plan, bool) -> Result<Option<u32>, Stuck>)]
     fn turn(&mut self, own: Rounds<'a>, marks: [usize; 2], plan: Plan, first: bool) -> Result<Option<u32>, Stuck> {
         let [broke, again] = marks;
@@ -389,10 +356,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 命令の繰り返し @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Rounds, Place, bool) -> Result<(), Stuck>)]
     fn round(&mut self, own: Rounds<'a>, head: Place, kept: bool) -> Result<(), Stuck> {
         let mut all: BTreeSet<(usize, usize)> = BTreeSet::new();
@@ -444,9 +408,6 @@ impl<'a> Lower<'a> {
     ///
     /// # 契約
     /// - 後: 一番内側の範囲が、二つの新しい印を持つ @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self) -> (usize, usize))]
     fn opened(&mut self) -> (usize, usize) {
         let (broke, again) = (self.flag(), self.flag());
@@ -461,10 +422,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 成分 `wanted` が回ごとに変わるとみなした繰り返し @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Rounds, &BTreeSet<(usize, usize)>) -> Result<Attempt, Stuck>)]
     fn attempt(&mut self, own: Rounds<'a>, wanted: &BTreeSet<(usize, usize)>) -> Result<Attempt, Stuck> {
         let heads = self.heads(wanted);
@@ -510,8 +468,6 @@ impl<'a> Lower<'a> {
     ///
     /// # 契約
     /// - 後: 値 `cell` が、隣の画素と違い得るか。`deep` なら、物から読んだ値は読む所が違う時だけ違う @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, Cell, bool) -> bool)]
     pub(super) fn varies(&self, cell: Cell, deep: bool) -> bool {
         let mut waiting = vec![cell];
@@ -539,9 +495,6 @@ impl<'a> Lower<'a> {
     ///
     /// # 契約
     /// - 後: 回ごとに変わる成分の値を作り、初めの値を写す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &BTreeSet<(usize, usize)>) -> Heads)]
     fn heads(&mut self, wanted: &BTreeSet<(usize, usize)>) -> Heads {
         let mut heads = Heads::new();
@@ -576,9 +529,6 @@ impl<'a> Lower<'a> {
     ///
     /// # 契約
     /// - 後: 次の回への写しを穴に入れる。答えは、変わった成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Heads, &[Exit]) -> BTreeSet<(usize, usize)>)]
     fn linked(&mut self, heads: &Heads, agains: &[Exit]) -> BTreeSet<(usize, usize)> {
         let mut changed = BTreeSet::new();
@@ -604,10 +554,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 条件が成り立たなければ `at` 番目の範囲を抜ける @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, usize, &Expr) -> Result<(), Stuck>)]
     fn departed(&mut self, at: usize, test: &Expr) -> Result<(), Stuck> {
         let flipped = match &test.node {
@@ -642,10 +589,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: `at` 番目の繰り返しの、次の回に移る。`jump` なら `continue` を積む @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, usize, bool) -> Result<(), Stuck>)]
     pub(super) fn advance(&mut self, at: usize, jump: bool) -> Result<(), Stuck> {
         let Some(&Frame::Round { step, until, .. }) = self.frames.get(at) else { return Err(Stuck::Wrong) };
@@ -672,10 +616,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 繰り返しの中身 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Statement) -> Result<(), Stuck>)]
     fn statement_in(&mut self, body: &'a Statement) -> Result<(), Stuck> {
         self.list(core::slice::from_ref(body))

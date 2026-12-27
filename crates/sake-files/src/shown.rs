@@ -8,8 +8,6 @@ use crate::times::Times;
 ///
 /// # 契約
 /// - 後: 外の口の番号と重ならない @test(processes_behave_like_linux)
-///
-/// 篩型で絞らない: 番号はどの値でも
 #[must_use]
 pub const fn pipe_number(id: u64) -> u64 {
     id.saturating_add(4)
@@ -19,8 +17,6 @@ pub const fn pipe_number(id: u64) -> u64 {
 ///
 /// # 契約
 /// - 後: 0 でない @test(processes_behave_like_linux)
-///
-/// 篩型で絞らない: 番号はどの値でも
 #[must_use]
 pub fn outside_number(number: u32) -> u64 {
     u64::from(number).saturating_add(1)

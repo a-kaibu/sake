@@ -94,8 +94,6 @@ impl Head {
     ///
     /// # 契約
     /// - 後: 欄ごとの値 @kani(descriptor_heads) @test(sake::guests acls::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 欄はゲストの値で、どの値もとる
     #[must_use]
     pub const fn read(bytes: [u8; 20]) -> Head {
         let [revision, extra, c0, c1, o0, o1, o2, o3, g0, g1, g2, g3, s0, s1, s2, s3, d0, d1, d2, d3] = bytes;
@@ -142,8 +140,6 @@ impl Head {
     ///
     /// # 契約
     /// - 後: 0 は 0。自分に続く形なら `at` からの距離、他は番地そのもの @kani(descriptor_principals) @test(sake::guests acls::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[must_use]
     pub const fn principal(&self, at: At, principal: Principal) -> u32 {
         self.target(
@@ -168,8 +164,6 @@ impl Head {
     ///
     /// # 契約
     /// - 後: 欄を書き、既定の旗を `defaulted` にする。他は変えない @kani(descriptor_principals) @test(sake::guests acls::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[must_use]
     pub const fn with_principal(self, principal: Principal, sid: u32, defaulted: bool) -> Head {
         let head = Head { control: marked(self.control, principal.defaulted(), defaulted), ..self };
@@ -193,8 +187,6 @@ impl Head {
     /// # 契約
     /// - 拒む: 一覧があるの旗が無ければ `None`
     /// - 後: 0 は 0。自分に続く形なら `at` からの距離、他は番地そのもの @kani(descriptor_fields) @test(sake::guests acls::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[must_use]
     pub const fn list(&self, at: At, list: List) -> Option<u32> {
         if self.control & list.present() == 0 {
@@ -213,8 +205,6 @@ impl Head {
     ///
     /// # 契約
     /// - 後: 無いなら一覧があるの旗だけを消し、欄と既定の旗は残す。あれば旗を立てて欄を書き、既定の旗を `defaulted` にする @kani(descriptor_fields) @test(sake::guests acls::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[must_use]
     pub const fn with_list(self, list: List, acl: Option<u32>, defaulted: bool) -> Head {
         let Some(acl) = acl else { return Head { control: self.control & !list.present(), ..self } };
@@ -243,8 +233,6 @@ impl Length {
     ///
     /// # 契約
     /// - 後: 4 の倍数に切り上げた大きさとの和 @kani(descriptor_lengths) @test(sake::guests acls::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (SID と一覧の大きさは 64 KiB までで、和は溢れない)
     #[must_use]
     pub const fn holding(self, size: u32) -> Length {
         Length(self.0.saturating_add(size.saturating_add(3) & !3))

@@ -114,8 +114,6 @@ fn each<T: Copy, F: Fn(T, T) -> T>([a, b]: Pair<T>, [c, d]: Pair<T>, change: F) 
 ///
 /// # 契約
 /// - 後: 大きい方の大きさ @test(sake::guests d2dstroke::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (計算するだけ)
 fn size<T: Number>([x, y]: Pair<T>) -> T {
     x.greater(y)
 }
@@ -125,8 +123,6 @@ impl<T: Number> Strider<T> {
     ///
     /// # 契約
     /// - 後: 始めの点にいて、一歩で終わりの点に着く差分 @test(sake::guests d2dstroke::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     fn new([a, b, c, d]: [Pair<T>; 4]) -> Strider<T> {
         let [two, six] = [2.0, 6.0].map(|value| T::wide(Real::of(value)));
         let bend = |first: Pair<T>, middle: Pair<T>, last: Pair<T>| {
@@ -202,8 +198,6 @@ impl<T: Number> Strider<T> {
 ///
 /// # 契約
 /// - 後: 隣の点を結ぶ線と曲線の離れ方が限りに入る点。歩幅は 1/1024 まで @test(sake::guests d2dstroke::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (計算するだけ)
 pub fn divided<T: Number>(curve: [[T; 2]; 4], most: T) -> Vec<([T; 2], [T; 2])> {
     let most = most.times(T::wide(Real::of(6.0)));
     let quarter = most.times(T::wide(Real::of(0.25)));

@@ -11,8 +11,6 @@ use crate::lower::convert::Sort;
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 書かれた小数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Cell) -> Option<f32>)]
 fn known(cell: Cell) -> Option<f32> {
     cell.as_word().map(f32::from_bits)
@@ -23,9 +21,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 引数 `a` と `b` の組み込み関数 `name` の警告を書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &str, Sort, &[Cell], &[Cell], Place) -> ())]
     pub(super) fn doubted(&mut self, name: &str, sort: Sort, a: &[Cell], b: &[Cell], place: Place) {
         let count = |test: fn(f32) -> bool| a.iter().filter(|&&cell| known(cell).is_some_and(test)).count();
@@ -77,9 +72,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 同じ警告を `count` 個書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, usize, Place, &str, String) -> ())]
     fn told(&mut self, count: usize, place: Place, code: &'static str, text: String) {
         for _ in 0..count {
@@ -91,9 +83,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 書かれた小数 `cells` を整数にする時の、範囲を越えた警告を書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell], bool, Place) -> ())]
     pub(super) fn exceeded(&mut self, cells: &[Cell], signed: bool, place: Place) {
         for value in cells.iter().filter_map(|&cell| known(cell)) {
@@ -112,8 +101,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 値 `cell` の、分かる範囲 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, Cell, usize) -> [f64; 2])]
     fn span(&self, cell: Cell, depth: usize) -> [f64; 2] {
         const ANY: [f64; 2] = [f64::NEG_INFINITY, f64::INFINITY];
@@ -141,8 +128,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 命令 `op` の答えの、分かる範囲 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, Op, &[Cell], usize) -> [f64; 2])]
     fn reached(&self, op: Op, own: &[Cell], depth: usize) -> [f64; 2] {
         const ANY: [f64; 2] = [f64::NEG_INFINITY, f64::INFINITY];
@@ -180,8 +165,6 @@ impl Lower<'_> {
 ///
 /// # 契約
 /// - 後: 2つの範囲の端どうしを合わせる。決まらない端は果てまで広げる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn([f64; 2], [f64; 2], fn(f64, f64) -> f64) -> [f64; 2])]
 fn both([low, high]: [f64; 2], [least, most]: [f64; 2], join: fn(f64, f64) -> f64) -> [f64; 2] {
     let (low, high) = (join(low, least), join(high, most));
@@ -192,8 +175,6 @@ fn both([low, high]: [f64; 2], [least, most]: [f64; 2], join: fn(f64, f64) -> f6
 ///
 /// # 契約
 /// - 後: 2つの範囲の積。同じ成分どうしなら 0 以上 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn((Cell, [f64; 2]), (Cell, [f64; 2])) -> [f64; 2])]
 fn times((one, left): (Cell, [f64; 2]), (two, right): (Cell, [f64; 2])) -> [f64; 2] {
     let ends = left.iter().flat_map(|left| right.iter().map(move |right| if *left == 0.0 || *right == 0.0 { 0.0 } else { left * right }));

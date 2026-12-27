@@ -44,8 +44,6 @@ pub(super) const fn group(stage: Stage) -> u32 {
 ///
 /// # 契約
 /// - 後: 呼ぶ側の `sample` と入口を足すと、検査に通るモジュールになる @test(every_step_becomes_valid_wgsl)
-///
-/// 篩型で絞らない: どの命令の並びでも (外の番号は 0 を読み、書かない)
 #[must_use]
 pub fn translate(code: &Recipe) -> String {
     let mut made = Writer { code, text: String::from(COMMON), open: Vec::new(), next: 0 };
@@ -94,7 +92,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: `line` と改行を足した @test(every_step_becomes_valid_wgsl)
-    /// - 変える: self.text
     fn line(&mut self, line: core::fmt::Arguments<'_>) {
         // String への書き込みは失敗しない。
         self.text.write_fmt(line).ok();
@@ -129,7 +126,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 長さが 0 の並びは宣言しない @test(every_step_becomes_valid_wgsl)
-    /// - 変える: self.text
     fn declarations(&mut self) {
         let files: Vec<File> = [File::Temp, File::Input, File::Output].into_iter().chain((0..self.code.arrays.len()).map(File::Array)).collect();
         for file in files {
@@ -158,7 +154,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 命令の順の文。開いたままの条件と繰り返しは閉じる @test(every_step_becomes_valid_wgsl)
-    /// - 変える: self
     fn body(&mut self) {
         self.line(format_args!("fn shade() {{"));
         self.line(format_args!("var live = vec4<u32>(0xffffffffu);"));
@@ -180,7 +175,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 入る前に続いていた並びに戻す @test(every_step_becomes_valid_wgsl)
-    /// - 変える: self.text
     fn close(&mut self, open: Open) {
         match open {
             Open::If(id) => {
@@ -200,7 +194,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 呼ぶごとに違う番号 @test(every_step_becomes_valid_wgsl)
-    /// - 変える: self.next
     const fn fresh(&mut self) -> usize {
         let id = self.next;
         self.next = self.next.saturating_add(1);
@@ -211,7 +204,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: `run.rs` の同じ命令と同じ順に読み書きする文 @test(every_step_becomes_valid_wgsl)
-    /// - 変える: self
     fn step(&mut self, step: &Step) {
         match step {
             Step::One(op, to, a) => self.parts(to, |made, part| unary(*op, &made.read(a, part))),
@@ -358,7 +350,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: `run.rs` の同じ命令と同じ引数の読み方の文 @test(every_step_becomes_valid_wgsl)
-    /// - 変える: self
     fn two(&mut self, op: Binary, to: &Write, reads: [&Read; 2]) {
         self.parts(to, |made, part| {
             let [a, b] = operands(op, reads, |read| made.read(read, part), |read| made.integer(read, part));
@@ -379,7 +370,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: `run.rs` の `both` と同じ順の文 @test(every_step_becomes_valid_wgsl)
-    /// - 変える: self
     fn both<F: Fn(&Self, usize) -> [String; 2]>(&mut self, to: [&Write; 2], act: F) {
         self.line(format_args!("{{"));
         for part in 0..PARTS {
@@ -406,7 +396,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 覆いの要素の、続いている並びだけを変える文。並びの外は書かない @test(every_step_becomes_valid_wgsl)
-    /// - 変える: self.text
     fn write(&mut self, to: &Write, values: &[String; PARTS]) {
         let Some(place) = to.place else { return };
         self.line(format_args!("{{"));
@@ -452,7 +441,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 覆いの要素だけの式を作る @test(every_step_becomes_valid_wgsl)
-    /// - 変える: self
     fn parts<F: Fn(&Self, usize) -> String>(&mut self, to: &Write, act: F) {
         let mut values = [const { String::new() }; PARTS];
         for (part, (value, wanted)) in values.iter_mut().zip(to.mask).enumerate() {
@@ -467,7 +455,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 並べ替えた標本を書く文 @test(every_step_becomes_valid_wgsl)
-    /// - 変える: self
     fn sample(&mut self, sample: &Sample) {
         let at: [String; PARTS] = core::array::from_fn(|part| self.read(&sample.at, part));
         let (given, level) = match &sample.lod {

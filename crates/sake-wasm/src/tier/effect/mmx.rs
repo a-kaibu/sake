@@ -95,8 +95,6 @@ const fn mix(op: Mix) -> Pair {
 ///
 /// # 契約
 /// - 後: 下の 64 ビットの 16 ビットの欄 i が、元の欄 (order >> 2i) & 3 になるバイトの並び @test(every_mmx_instruction_is_computed_in_the_optimizing_tier)
-///
-/// 篩型で絞らない: 即値は 8 ビットの全ての値を受け付け、並びは下位 2 ビットずつで決まる
 fn words(order: u8) -> [u8; 16] {
     let mut bytes = [0u8; 16];
     for (at, pair) in (0u32..).zip(bytes.as_chunks_mut::<2>().0) {
@@ -138,9 +136,6 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: 読む値 (x.src) と書く番地は計算してある @caller
     /// - 後: 入口の確かめが成り立てば v128 で計算して翻訳の途中の状態を命令の後にし (メモリへ書く命令は書き、レジスタへ書く命令は値を作用の値にする)、成り立たないか Wasm の命令の無い形なら `before` で Interpret で抜ける @test(mmx_blocks_run_the_same_as_the_reference_in_the_optimizing_tier) @test(every_mmx_instruction_is_computed_in_the_optimizing_tier)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, LiftedMmx, X87Step, Option<Step>, u32, Step) -> ())]
     pub(in crate::tier) fn mmx(&mut self, k: u32, op: LiftedMmx, x: X87Step, before: Option<Step>, step: u32, after: Step) {
         self.mmx_enter(before, step);
@@ -240,9 +235,6 @@ impl Tier<'_> {
     ///
     /// # 契約
     /// - 後: 下の 64 ビットが参照実行器の PSADBW と同じ値の v128 を積む命令を足す @test(every_mmx_instruction_is_computed_in_the_optimizing_tier)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, X87Step, sake_cpu::RegBits, Mm) -> ())]
     fn mmx_differences(&mut self, k: u32, x: X87Step, dst: sake_cpu::RegBits, src: Mm) {
         self.mmx_pair(k, x, dst, src, &[Instruction::I8x16MaxU]);
@@ -255,7 +247,6 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: v128 が積んである @caller
     /// - 後: 64 ビットの欄ごとに、その 8 バイトの符号なしの和の v128 にする命令を足す @test(every_mmx_instruction_is_computed_in_the_optimizing_tier) @test(every_integer_instruction_stays_in_the_module)
-    /// - 変える: self.code
     pub(super) fn sum_bytes(&mut self) {
         self.op(Instruction::I16x8ExtAddPairwiseI8x16U);
         self.op(Instruction::I32x4ExtAddPairwiseI16x8U);
@@ -271,9 +262,6 @@ impl Tier<'_> {
     ///
     /// # 契約
     /// - 後: 各欄が参照実行器の lanes::shift と同じ値 (欄の幅以上の量は、論理なら 0、算術なら符号で埋める) の v128 を積む命令を足す @test(every_mmx_instruction_is_computed_in_the_optimizing_tier)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, X87Step, (Shift, Lane), sake_cpu::RegBits, MmCount) -> ())]
     fn mmx_shift(&mut self, k: u32, x: X87Step, (op, lane): (Shift, Lane), dst: sake_cpu::RegBits, count: MmCount) {
         let most = lane.bits().saturating_sub(1);

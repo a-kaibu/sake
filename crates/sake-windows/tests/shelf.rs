@@ -2,6 +2,8 @@
 
 use sake::pe::Symbol;
 use sake::win::IN_GUEST;
+use sake::win::portable::Class;
+use sake_win64::types::{Kind, Value};
 use sake::win::api::{Api, Dll, MAX_ARGS, ORDINALS, Widths};
 use sake::win::leaf::Shelf;
 use sake::win::ole32::com::Interface;
@@ -127,14 +129,45 @@ fn no_userland_function_is_in_the_tables() {
     }
 }
 
+include!("../../sake/tests/common/x64sources.rs");
+
 /// 両方の幅の引数を受ける関数は、x64 のゲストが呼ぶ (x64 の呼び出しの道を、実機の記録と比べる試験が通る)。
 #[test]
 fn every_portable_function_is_called_by_an_x64_guest() {
-    // x64 のゲストとしてビルドするソース (guest/x64prng.c は prng.c をそのまま含む)。
-    let sources = [include_str!("../../../guest/prng.c"), include_str!("../../../guest/x64longs.c")];
+    let sources = X64_SOURCES;
     let called: Vec<&str> = Dll::ALL.iter().flat_map(|&dll| every_api(dll)).filter(|api| api.widths != Widths::Narrow).map(|api| api.name).collect();
     assert!(called.contains(&"ProcessPrng"));
     for name in called {
         assert!(sources.iter().any(|text| text.lines().any(|line| !line.starts_with("IMPORT") && line.contains(&format!("{name}(")))), "x64 のどのゲストも {name} を呼ばない");
     }
+}
+
+/// 両方の幅の行の引数の読み方は、型情報の表の引数の種類と合う。32 ビットの値とハンドルは下の 32 ビットだけを読み、形の決まった番地は
+/// 4 GiB より下か、処理の関数が 64 ビットのまま受ける。幅で形の変わる値を指す番地は、処理の関数が 64 ビットのまま受けるときだけ持てる。
+#[test]
+fn portable_arguments_are_read_as_their_signatures_say() {
+    let mut wrong = Vec::new();
+    for &dll in Dll::ALL {
+        for api in every_api(dll).filter(|api| api.widths == Widths::Both) {
+            let Some(function) = sake_win64::types::function(dll.name(), api.name) else { continue };
+            let classes = (api.classes)();
+            if classes.len() != function.params.len() {
+                wrong.push(format!("{} の引数の数: 表は {}、型は {}", api.name, function.params.len(), classes.len()));
+                continue;
+            }
+            for (at, (class, value)) in classes.iter().zip(&function.params).enumerate() {
+                let fits = match *value {
+                    Value::Word | Value::Plain(Kind::Handle) => *class == Class::Low,
+                    Value::Plain(Kind::Same(len)) => len <= 4 && *class == Class::Low,
+                    Value::Plain(Kind::Pointer | Kind::Opaque) => matches!(class, Class::Address | Class::Full),
+                    Value::Plain(Kind::Signed | Kind::Unsigned) | Value::Pointed(_) => *class == Class::Full,
+                    Value::Plain(Kind::OwnSize | Kind::Function | Kind::Interface | Kind::Union | Kind::Struct(_) | Kind::To(_)) | Value::Single | Value::Double => false,
+                };
+                if !fits {
+                    wrong.push(format!("{} の引数 {at}: 表は {value:?}、型は {class:?}", api.name));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

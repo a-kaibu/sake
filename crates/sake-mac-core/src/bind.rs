@@ -41,8 +41,6 @@ pub struct Write {
 ///
 /// # Errors
 /// 上の拒む条件なら [`Unbound`]。
-///
-/// 篩型で絞らない: ずらす量はどの値でも (番地は 2^64 で回り、置けない番地は書くときに断る)
 pub fn writes<'a>(linking: &Linking<'a>, slide: u64, symbol: impl Fn(&[u8], &[u8]) -> Option<u64>) -> Result<Vec<Write>, Unbound<'a>> {
     if let Some(other) = linking.libraries.iter().find(|library| ![LIBSYSTEM, LIBOBJC, FOUNDATION, COREFOUNDATION, APPKIT].contains(&library.name)) {
         return Err(Unbound::Library(other.name));

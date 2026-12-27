@@ -26,8 +26,6 @@ pub struct Along {
 ///
 /// # 契約
 /// - 後: `o` < `to` なら `source` より小さい @kani(centred_positions_stay_in_the_source)
-///
-/// 篩型で絞らない: どの値でも受ける (先が 0 なら 0)
 #[must_use]
 pub fn centred(o: usize, Along { source, to }: Along) -> usize {
     o.saturating_mul(2).saturating_add(1).saturating_mul(source).checked_div(to.saturating_mul(2)).absent_default(Absent::DividedByZero)
@@ -41,8 +39,6 @@ fn at(pixels: &[Pixel], width: usize, x: usize, y: usize) -> Pixel {
 ///
 /// # 契約
 /// - 後: 先の外になる元の位置は落ちる (値が `to` 以上) @test(folded_positions_match_the_measured_rows)
-///
-/// 篩型で絞らない: どの値でも受ける (元が 0 なら 0)
 #[must_use]
 pub fn folded(i: usize, Along { source, to }: Along) -> usize {
     i.saturating_mul(to).saturating_add(source.saturating_sub(1) / 2).checked_div(source).absent_default(Absent::DividedByZero)
@@ -79,8 +75,6 @@ fn all_clear(pixels: &[bool], width: usize, rows: &[usize], columns: &[usize]) -
 ///
 /// # 契約
 /// - 後: 大きさは `to` の画素の数 @test(fitted_pictures_have_the_asked_size)
-///
-/// 篩型で絞らない: 大きさはどの値でも受ける
 #[must_use]
 pub fn masked(pixels: &[bool], from: Size<usize>, to: Size<usize>) -> Vec<bool> {
     let mut out = Vec::with_capacity(to.width.saturating_mul(to.height));
@@ -97,8 +91,6 @@ pub fn masked(pixels: &[bool], from: Size<usize>, to: Size<usize>) -> Vec<bool> 
 ///
 /// # 契約
 /// - 後: 大きさは `to` の画素の数 @test(fitted_pictures_have_the_asked_size)
-///
-/// 篩型で絞らない: 大きさはどの値でも受ける
 fn picked(pixels: &[Pixel], from: Size<usize>, to: Size<usize>) -> Vec<Pixel> {
     let mut out = Vec::with_capacity(to.width.saturating_mul(to.height));
     for y in 0..to.height {
@@ -114,8 +106,6 @@ fn picked(pixels: &[Pixel], from: Size<usize>, to: Size<usize>) -> Vec<Pixel> {
 ///
 /// # 契約
 /// - 後: `f` ≦ 65535 なら `a` と `b` の大きい方を超えない @kani(blends_never_overshoot)
-///
-/// 篩型で絞らない: どの値でも受ける
 fn blend(a: u8, b: u8, f: u32, apart: bool) -> u8 {
     let left = u32::from(a).saturating_mul(65536u32.saturating_sub(f));
     let right = u32::from(b).saturating_mul(f);
@@ -127,8 +117,6 @@ fn blend(a: u8, b: u8, f: u32, apart: bool) -> u8 {
 ///
 /// # 契約
 /// - 後: `o` < `to` なら二つとも `source` より小さい @test(aligned_positions_stay_in_the_source)
-///
-/// 篩型で絞らない: どの値でも受ける
 fn aligned(o: usize, source: usize, to: usize) -> (usize, usize, u32) {
     let last = source.saturating_sub(1);
     let step = u64::clamped(last).saturating_mul(65536).checked_div(u64::clamped(to.saturating_sub(1))).absent_default(Absent::DividedByZero);
@@ -175,8 +163,6 @@ fn halved(pixels: &[Pixel], width: usize, to: Size<usize>) -> Vec<Pixel> {
 /// # 契約
 /// - 後: 大きさは `to` の画素の数 @test(fitted_pictures_have_the_asked_size)
 /// - 後: 同じ大きさなら元のまま @test(same_size_is_unchanged)
-///
-/// 篩型で絞らない: 大きさはどの値でも受ける
 #[must_use]
 pub fn fitted(pixels: &[Pixel], from: Size<usize>, to: Size<usize>) -> Vec<Pixel> {
     if to.width == 1 || to.height == 1 || from.width > to.width.saturating_mul(2) || from.height > to.height.saturating_mul(2) {

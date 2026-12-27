@@ -45,7 +45,6 @@ pub struct Spent {
 /// # 契約
 /// - 拒む: ホストが実行を止めていれば `Abort::Halted`、上限に達していれば `Abort::StepLimit` @test(a_run_goes_on_until_the_host_or_the_limit_stops_it)
 /// - 後: 上限までの残り (1 以上) @test(a_run_goes_on_until_the_host_or_the_limit_stops_it)
-/// - 変える: host
 /// - 失敗: 変えうる host — 止めたかを尋ねた後で断る @test(a_run_goes_on_until_the_host_or_the_limit_stops_it)
 #[flux_rs::spec(fn<H>(&mut H, Spent) -> Result<u64{v: v > 0}, Abort>)]
 pub fn remaining<H: Control>(host: &mut H, Spent { steps, limit }: Spent) -> Result<u64, Abort> {

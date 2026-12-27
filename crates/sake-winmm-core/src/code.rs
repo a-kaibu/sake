@@ -49,8 +49,6 @@ impl Code {
     ///
     /// # 契約
     /// - 後: MCIERR_* の番号 (0x101 から 0x148) @kani(mci_failure_codes)
-    ///
-    /// 篩型で絞らない: どの答えでも (番号を選ぶだけ)
     #[must_use]
     pub const fn word(self) -> u32 {
         match self {

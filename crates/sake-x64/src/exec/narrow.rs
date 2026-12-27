@@ -43,10 +43,7 @@ impl<'a, B: Bus<Addr64>> Window<'a, B> {
     /// # 契約
     /// - 拒む: 番地が正準でなければ `Trap(Protection)` か `Trap(Stack)`、触れられなければ `Fault`
     /// - 後: ゲストのメモリの中身は変わらない @test(random_instructions_match_the_cpu)
-    /// - 変える: self.bus
     /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい
-    ///
-    /// 篩型で絞らない: 番地は全てのビットの並び
     #[flux_rs::spec(fn(&mut Self, u32, usize, Access) -> Result<(), Exit>)]
     pub(super) fn probe(&mut self, at: u32, len: usize, access: Access) -> Result<(), Exit> {
         let addr = self.reach(at, len)?;
@@ -61,10 +58,7 @@ impl<'a, B: Bus<Addr64>> Window<'a, B> {
     /// # 契約
     /// - 拒む: 10 バイトの下の 8 バイトに触れられなければ `Fault`、正準でなければ `Trap(Protection)` か `Trap(Stack)`
     /// - 後: 64 ビットの番地 @test(random_instructions_match_the_cpu)
-    /// - 変える: self.bus
     /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい
-    ///
-    /// 篩型で絞らない: 番地は全てのビットの並び
     #[flux_rs::spec(fn(&mut Self, u32, usize, Access) -> Result<Addr64, Exit>)]
     fn halves(&mut self, at: u32, len: usize, access: Access) -> Result<Addr64, Exit> {
         if len == 10 {
@@ -111,8 +105,6 @@ impl<B: Bus<Addr64>> Bus for Window<'_, B> {
 ///
 /// # 契約
 /// - 後: EIP が RIP の下の 32 ビット、x87 の状態と、TF を落としたフラグが `old` のもの、他は始めの状態 @test(random_instructions_match_the_cpu)
-///
-/// 篩型で絞らない: 状態はどの値でも写す
 pub(super) const fn narrow_cpu(old: &Cpu) -> sake_cpu::Cpu {
     let mut cpu = sake_cpu::Cpu::new(low32(old.rip));
     cpu.fpu = old.fpu;
@@ -127,7 +119,6 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     /// - 前: `op` は x87 か MMX の命令で、メモリの相手は番地 0。`cpu` の EIP は RIP の下の 32 ビットで、TF は立っていない @caller
     /// - 拒む: 待っている隠していない例外は `Trap(FloatError)`、SSE の例外は `Trap(SimdError)`、番地が正準でなければ `Trap(Protection)` か `Trap(Stack)`、メモリに触れられなければ `Fault`
     /// - 後: `op` の作用を `cpu` とメモリに行った @test(random_instructions_match_the_cpu)
-    /// - 変える: cpu, self.bus
     /// - 失敗: 変えうる cpu, self.bus — `cpu` には、命令が止まっても残る変化 (MXCSR のフラグ・MMX の状態への移り) だけがある。Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない)
     pub(super) fn narrowed(&mut self, cpu: &mut sake_cpu::Cpu, op: sake_cpu::inst::Op, mem: Option<MemRef>) -> Result<(), Exit> {
         let inst = sake_cpu::inst::Inst { len: 1, op, atomicity: sake_cpu::inst::Atomicity::Plain, seg: sake_cpu::inst::Seg::Flat };

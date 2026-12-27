@@ -9,6 +9,7 @@
 
 pub(super) mod memo;
 
+use crate::seq::Words;
 use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
@@ -405,7 +406,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let mut steps = if window.text.is_empty() { Vec::new() } else { vec![super::view::command(ctx.dll(), hwnd, EN_UPDATE)?, super::view::command(ctx.dll(), hwnd, EN_CHANGE)?] };
     steps.extend([
         Step::Send(Send { hwnd: parent, message: WM_NOTIFYFORMAT, wparam: Param::Value(hwnd.0), lparam: Param::Value(NF_QUERY), check: Check::Equals(NFR_ANSI) }),
-        Step::Send(Send::values(parent, WM_QUERYUISTATE, 0, 0)),
+        Step::Send(Send::values(parent, Words { message: WM_QUERYUISTATE, wparam: 0, lparam: 0 })),
     ]);
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, Done::Value(TRUE))
@@ -564,7 +565,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, [me
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd) -> Vec<Step>)]
 pub(crate) fn asked(user: &User, hwnd: Hwnd) -> Vec<Step> {
-    if held(user, hwnd).is_ok() { vec![Step::Error(WinError::FILE_NOT_FOUND), Step::Send(Send::values(hwnd, EM_GETPASSWORDCHAR, 0, 0))] } else { Vec::new() }
+    if held(user, hwnd).is_ok() { vec![Step::Error(WinError::FILE_NOT_FOUND), Step::Send(Send::values(hwnd, Words { message: EM_GETPASSWORDCHAR, wparam: 0, lparam: 0 }))] } else { Vec::new() }
 }
 
 #[cfg(kani)]

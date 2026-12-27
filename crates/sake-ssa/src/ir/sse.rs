@@ -214,8 +214,6 @@ impl Chunk {
     ///
     /// # 契約
     /// - 後: 欄の値の並び (Eight は二つ、Sixteen は四つ) @test(sse_blocks_match_the_reference)
-    ///
-    /// 篩型で絞らない: 並びの長さは種類 (Eight・Sixteen) が決める。長さと種類の対応は構造体の篩型が要り、絞るものがない
     #[must_use]
     pub const fn lanes(&self) -> &[Value] {
         match self {

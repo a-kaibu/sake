@@ -14,7 +14,7 @@ use super::place::{Place, Target, look};
 
 /// ドライブの種類の関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetDriveTypeA", get_drive_type_a),
+    api!(Kernel32, "GetDriveTypeA", portable get_drive_type_a),
     api!(Kernel32, "GetDriveTypeW", get_drive_type_w),
 ];
 

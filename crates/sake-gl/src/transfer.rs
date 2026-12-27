@@ -48,8 +48,6 @@ impl Change<'_> {
     ///
     /// # 契約
     /// - 後: ずらした番号の、番号から成分への表の値 @test(indexes_are_shifted_and_looked_up)
-    ///
-    /// 篩型で絞らない: どの番号でも
     #[must_use]
     pub fn color_of_index(&self, value: f64) -> [f32; 4] {
         self.maps.color(self.shifted(value))
@@ -80,8 +78,6 @@ impl Change<'_> {
     ///
     /// # 契約
     /// - 後: 成分ごとに倍率を掛けて足し、0 から 1 にし、GL_MAP_COLOR が立っていれば成分の表を引いた値 @test(colors_are_scaled_and_looked_up)
-    ///
-    /// 篩型で絞らない: どの色でも
     #[must_use]
     pub fn color(&self, color: [f64; 4]) -> [f64; 4] {
         let ([red, green, blue, alpha], [by_red, by_green, by_blue, by_alpha]) = (color, self.transfer.color);

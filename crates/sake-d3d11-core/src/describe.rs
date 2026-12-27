@@ -87,8 +87,6 @@ impl Access {
     /// # 契約
     /// - 拒む: D3D11_USAGE の外、合わない組は `None`
     /// - 後: DYNAMIC は書くだけで結び先が要り、描く先にはならない。STAGING は結び先が無く CPU が触る。IMMUTABLE は CPU が触らない。DEFAULT の CPU の触り方は資源の種類が決める @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_usage_pairs)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
     #[must_use]
     pub const fn usage(self) -> Option<Usage> {
         let Access { usage, bind, cpu } = self;
@@ -107,8 +105,6 @@ impl Access {
 /// # 契約
 /// - 拒む: 実機の拒む組は `Bad`、測っていない旗は `Unmeasured`
 /// - 後: 定数のバッファは 16 の倍数だけの大きさで他の結び先と組まない。構造の歩幅は STRUCTURED のときだけ残る @test(sake::guests d3d11make::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 ///
 /// # Errors
 /// 実機が拒むか、答えを測っていない説明。
@@ -145,8 +141,6 @@ pub fn buffer(desc: [u32; 6]) -> Result<Resource<()>, Refused> {
 /// # 契約
 /// - 拒む: 全ての段より多ければ `None`
 /// - 後: 0 なら一番長い辺を 1 になるまで半分にした数、他は渡した数 @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_mip_counts)
-///
-/// 篩型で絞らない: 寸法と数はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn mips(size: [u32; 3], asked: u32) -> Option<u32> {
     let [width, height, depth] = size;
@@ -181,8 +175,6 @@ struct Texels {
 ///
 /// # 契約
 /// - 後: どの結び先にも、形の使い道の旗がある。旗が無くても、B8G8R8X8_TYPELESS と 2D の sRGB の二つの形は順番の無い見え方の、2D の R10G10B10_XR_BIAS_A2 は深さの他の全ての結び先を受ける @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d11lines::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗と番号はどの値でも (表を引くだけ)
 fn bound(shape: Shape, format: u32, bind: u32) -> bool {
     let spare = match (shape, format) {
         (_, BGRX_TYPELESS) | (Shape::Plane, RGBA_SRGB | BGRA_SRGB) => BIND_UNORDERED,
@@ -199,8 +191,6 @@ fn bound(shape: Shape, format: u32, bind: u32) -> bool {
 /// # 契約
 /// - 拒む: 実機の拒む組は `Bad`、測っていない組は `Unmeasured`、大きさがあふれれば `TooBig`
 /// - 後: 段の数を数え直した資源 (中身は空) @test(sake::guests d3d11make::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 fn texture(shape: Shape, texels: Texels, room: u32) -> Result<Resource<()>, Refused> {
     let Texels { size, mips: asked, array, format, samples, access, misc } = texels;
     if support(format) & room == 0 {
@@ -241,8 +231,6 @@ fn texture(shape: Shape, texels: Texels, room: u32) -> Result<Resource<()>, Refu
 /// - 拒む: 実機の拒む組は `Bad`、測っていない組は `Unmeasured`、大きさがあふれれば `TooBig`
 /// - 後: 幅は 16384、枚は 2048 まで。立方体にはならない @test(sake::guests d3d11lines::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-///
 /// # Errors
 /// 実機が拒むか、答えを測っていない説明。
 pub fn linear(desc: [u32; 8]) -> Result<Resource<()>, Refused> {
@@ -260,8 +248,6 @@ pub fn linear(desc: [u32; 8]) -> Result<Resource<()>, Refused> {
 /// # 契約
 /// - 拒む: 実機の拒む組は `Bad`、測っていない組は `Unmeasured`、大きさがあふれれば `TooBig`
 /// - 後: 立方体は正方形で枚が 6 の倍数、標本の数は形が受けて質が 0 @test(sake::guests d3d11make::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 ///
 /// # Errors
 /// 実機が拒むか、答えを測っていない説明。
@@ -286,8 +272,6 @@ pub fn plane(desc: [u32; 11]) -> Result<Resource<()>, Refused> {
 /// - 拒む: 既定の使い方で 0 でない並べ方は `Bad`。他は [`plane`] と同じ
 /// - 後: CPU から触る使い方と書き換えない使い方は、並べ方をどの値でも受けて覚える @test(sake::guests d3d11planes::the_default_host_matches_windows) @test(tests::a_default_texture_takes_no_layout)
 ///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-///
 /// # Errors
 /// 実機が拒むか、答えを測っていない説明。
 pub fn plane1(desc: [u32; 12]) -> Result<Resource<()>, Refused> {
@@ -301,8 +285,6 @@ pub fn plane1(desc: [u32; 12]) -> Result<Resource<()>, Refused> {
 /// - 拒む: 既定の使い方で 0 でない並べ方は `Bad`。他は [`volume`] と同じ
 /// - 後: CPU から触る使い方と書き換えない使い方は、並べ方をどの値でも受けて覚える @test(sake::guests d3d11planes::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-///
 /// # Errors
 /// 実機が拒むか、答えを測っていない説明。
 pub fn volume1(desc: [u32; 10]) -> Result<Resource<()>, Refused> {
@@ -315,8 +297,6 @@ pub fn volume1(desc: [u32; 10]) -> Result<Resource<()>, Refused> {
 /// # 契約
 /// - 拒む: 既定の使い方で 0 でない並べ方は `Bad`
 /// - 後: 並べ方だけを変えた資源 @test(tests::a_default_texture_takes_no_layout)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 fn laid(made: Resource<()>, layout: u32) -> Result<Resource<()>, Refused> {
     if made.usage == Usage::Default && layout != 0 {
         return Err(Refused::Bad);
@@ -329,8 +309,6 @@ fn laid(made: Resource<()>, layout: u32) -> Result<Resource<()>, Refused> {
 /// # 契約
 /// - 拒む: 実機の拒む組は `Bad`、測っていない組は `Unmeasured`、大きさがあふれれば `TooBig`
 /// - 後: 深さの面にはならず、一辺は 2048 まで @test(sake::guests d3d11make::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 ///
 /// # Errors
 /// 実機が拒むか、答えを測っていない説明。

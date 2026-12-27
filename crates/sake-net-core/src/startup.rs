@@ -25,8 +25,6 @@ pub struct Negotiated {
 /// # 契約
 /// - 拒む: Windows で測った 0.0・1.1・2.0・2.2・3.3 の他は `None`
 /// - 後: 0.0 は扱えず 2.2 として書く。1.1 は 1.1 とソケットの最大数 0x7FFF・UDP の 0xFFBB。2.0・2.2 は頼んだ版、3.3 は 2.2 で、最大数は 0 (guest/wsastart.golden の start.*) @test(sake::guests wsastart::the_default_host_matches_windows) @kani(startup_versions)
-///
-/// 篩型で絞らない: 版はどの値でも (表と比べるだけ)
 #[must_use]
 pub const fn negotiate(requested: u16) -> Option<Negotiated> {
     match requested {

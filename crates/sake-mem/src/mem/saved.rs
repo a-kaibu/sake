@@ -105,7 +105,6 @@ impl Backings {
     /// - 前: `region` には何も置いたことが無い @caller
     /// - 拒む: `kernel` の実体の内容が無いか、長さが違うか、長さの外の頁があれば `Mismatch` @test(contents_are_refused_without_their_kernel) @test(a_page_outside_its_backing_is_refused)
     /// - 後: 写したときと同じ内容。速い経路の表と翻訳したコードの頁と書き込みの数は空 @test(saved_contents_come_back_in_a_new_region)
-    /// - 変える: kernel, region
     /// - 失敗: 変えうる kernel, region — `kernel` はコードの頁の集まりを発行した数だけが変わる
     pub fn restored<R: Region + ?Sized>(kernel: &mut Kernel, region: &mut R, capacity: u64, saved: SavedBackings) -> Result<Backings, RestoreError> {
         let SavedBackings { placed, unplaced, copies, copying, peak } = saved;

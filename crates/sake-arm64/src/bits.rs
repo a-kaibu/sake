@@ -6,8 +6,6 @@
 ///
 /// # 契約
 /// - 後: `value` の下位 32 ビット @test(widths_keep_the_low_bits)
-///
-/// 篩型で絞らない: ビットの並びの切り詰めで、どの値もありうる
 #[must_use]
 pub const fn low32(value: u64) -> u32 {
     let [b0, b1, b2, b3, _, _, _, _] = value.to_le_bytes();
@@ -18,8 +16,6 @@ pub const fn low32(value: u64) -> u32 {
 ///
 /// # 契約
 /// - 後: `value` を 0 拡張した値 @test(widths_keep_the_low_bits)
-///
-/// 篩型で絞らない: ビットの並びの広げ方で、どの値もありうる
 #[must_use]
 pub const fn wide(value: u32) -> u64 {
     let [b0, b1, b2, b3] = value.to_le_bytes();
@@ -30,8 +26,6 @@ pub const fn wide(value: u32) -> u64 {
 ///
 /// # 契約
 /// - 後: `value` の下位 64 ビット @test(widths_keep_the_low_bits)
-///
-/// 篩型で絞らない: ビットの並びの切り詰めで、どの値もありうる
 #[must_use]
 pub const fn low64(value: u128) -> u64 {
     let [b0, b1, b2, b3, b4, b5, b6, b7, _, _, _, _, _, _, _, _] = value.to_le_bytes();
@@ -42,8 +36,6 @@ pub const fn low64(value: u128) -> u64 {
 ///
 /// # 契約
 /// - 後: `value` を 0 拡張した値 @test(widths_keep_the_low_bits)
-///
-/// 篩型で絞らない: ビットの並びの広げ方で、どの値もありうる
 #[must_use]
 pub const fn wide128(value: u64) -> u128 {
     let [b0, b1, b2, b3, b4, b5, b6, b7] = value.to_le_bytes();
@@ -54,8 +46,6 @@ pub const fn wide128(value: u64) -> u128 {
 ///
 /// # 契約
 /// - 後: `value` を符号つきの数として広げた値 (2 の補数) @test(widths_keep_the_low_bits)
-///
-/// 篩型で絞らない: ビットの並びの広げ方で、どの値もありうる
 #[must_use]
 pub(crate) const fn signed128(value: u64) -> u128 {
     wide128(value).wrapping_shl(64).cast_signed().wrapping_shr(64).cast_unsigned()
@@ -66,8 +56,6 @@ pub(crate) const fn signed128(value: u64) -> u128 {
 /// # 契約
 /// - 前: `bits` は 1 から 64 @flux
 /// - 後: 下位 `bits` ビットの符号つきの値 (2 の補数) @test(sign_extension_copies_the_top_bit)
-///
-/// 篩型で絞らない: 値はビットの並びで、広げた結果はどの値もありうる
 #[flux_rs::spec(fn(value: u64, bits: u32{1 <= bits && bits <= 64}) -> u64)]
 #[must_use]
 pub const fn sign_extend(value: u64, bits: u32) -> u64 {
@@ -79,8 +67,6 @@ pub const fn sign_extend(value: u64, bits: u32) -> u64 {
 ///
 /// # 契約
 /// - 後: 下位 `count` ビットが 1 で、他が 0 の値 @test(masks_have_exactly_the_asked_bits)
-///
-/// 篩型で絞らない: マスクはビットの並びで、値の範囲に意味は無い
 #[must_use]
 pub const fn ones(count: u32) -> u64 {
     match 1u64.checked_shl(count) {
@@ -103,8 +89,6 @@ pub const fn field5(word: u32, low: u32) -> u8 {
 ///
 /// # 契約
 /// - 後: ビット `low` から `count` ビットの値 @test(fields_come_from_their_bit_positions)
-///
-/// 篩型で絞らない: 欄の値は語のビットそのもので、範囲は `count` のビット演算で決まる
 #[must_use]
 pub const fn field(word: u32, low: u32, count: u32) -> u32 {
     word.wrapping_shr(low) & low32(ones(count))
@@ -114,8 +98,6 @@ pub const fn field(word: u32, low: u32, count: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: ビット `at` が 1 なら `true` @test(fields_come_from_their_bit_positions)
-///
-/// 篩型で絞らない: 語はビットの並びで、位置は 32 を法とする
 #[must_use]
 pub const fn flag(word: u32, at: u32) -> bool {
     word.wrapping_shr(at) & 1 != 0
@@ -126,8 +108,6 @@ pub const fn flag(word: u32, at: u32) -> bool {
 /// # 契約
 /// - 前: `count` は 1 から 64 @flux
 /// - 後: 欄の符号つきの値 (2 の補数) @test(fields_come_from_their_bit_positions)
-///
-/// 篩型で絞らない: 欄の値は語のビットそのもので、どの値もありうる
 #[flux_rs::spec(fn(word: u32, low: u32, count: u32{1 <= count && count <= 64}) -> u64)]
 #[must_use]
 pub const fn signed_field(word: u32, low: u32, count: u32) -> u64 {

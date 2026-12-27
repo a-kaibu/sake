@@ -19,10 +19,7 @@ const INDENT: &str = ",\n                              ";
 /// 種類 `kind` の資料 `content` を文にする。
 ///
 /// # 契約
-/// - 変える: text
 /// - 後: 注釈は最初の NUL までの文字、定数の表は 4 語ずつの行、他は読めない資料という文 @test(sake::guests d3dasmflags::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類も中身もどの値でも
 #[flux_rs::spec(fn(&mut Text, Look, u32, &[u32]))]
 pub fn write(text: &mut Text, look: Look, kind: u32, content: &[u32]) {
     match kind {

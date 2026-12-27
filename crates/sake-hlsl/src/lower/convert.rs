@@ -25,8 +25,6 @@ pub(super) enum Sort {
 ///
 /// # 契約
 /// - 後: 元の型の計算の仕方 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Scalar) -> Sort)]
 pub(super) const fn sort(scalar: Scalar) -> Sort {
     match scalar {
@@ -41,8 +39,6 @@ pub(super) const fn sort(scalar: Scalar) -> Sort {
 ///
 /// # 契約
 /// - 後: 数の型の計算の仕方。数でなければ小数とみなす @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Type) -> Sort)]
 pub(super) fn sort_of(kind: &Type) -> Sort {
     kind.as_number().map(|number| sort(number.scalar)).absent(Absent::Omitted, Sort::Real)
@@ -52,8 +48,6 @@ pub(super) fn sort_of(kind: &Type) -> Sort {
 ///
 /// # 契約
 /// - 後: 書かれた値の成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Value) -> Cell)]
 pub(super) fn word(value: Value) -> Cell {
     Cell::word(match value {
@@ -80,9 +74,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 0 か全部 1 のどちらかにした真偽 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell]) -> Vec<Cell>)]
     pub(super) fn logic(&mut self, cells: &[Cell]) -> Vec<Cell> {
         if cells.iter().all(|&cell| self.build.masked(cell)) {
@@ -95,9 +86,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 真偽を、真なら `yes`、偽なら 0 にする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell], Cell) -> Vec<Cell>)]
     fn weighed(&mut self, cells: &[Cell], yes: Cell) -> Vec<Cell> {
         self.build.each(Op::MOVC, &[cells, &[yes], &[ZERO]])
@@ -107,9 +95,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 整数を命令 `op` で小数にする。選んだ値に書かれた数があれば、選ぶ前に変える @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Op, &[Cell]) -> Vec<Cell>)]
     fn reals(&mut self, op: Op, cells: &[Cell]) -> Vec<Cell> {
         let origins: Option<Vec<(Op, Vec<Cell>)>> = cells.iter().map(|&cell| self.build.origin(cell)).collect();
@@ -135,9 +120,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 元の型を変える @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell], Sort, Sort) -> Vec<Cell>)]
     pub(super) fn cast(&mut self, cells: &[Cell], from: Sort, to: Sort) -> Vec<Cell> {
         let known: Vec<Cell> = cells.iter().copied().filter(|cell| !cell.vacant()).collect();
@@ -149,9 +131,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 決まっている値 `cells` を型 `from` から型 `to` にする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell], Sort, Sort) -> Vec<Cell>)]
     fn turned(&mut self, cells: &[Cell], from: Sort, to: Sort) -> Vec<Cell> {
         match (from, to) {
@@ -172,9 +151,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 型 `from` の値を型 `to` にする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Vec<Cell>, &Type, &Type) -> Vec<Cell>)]
     pub(super) fn convert(&mut self, cells: Vec<Cell>, from: &Type, to: &Type) -> Vec<Cell> {
         let cells = reshaped(cells, from, to);
@@ -198,9 +174,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 成分ごとに、元の型 (前の型と後の型) を変える @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell], &[Option<(Sort, Sort)>]) -> Vec<Cell>)]
     pub(super) fn recast(&mut self, cells: &[Cell], pairs: &[Option<(Sort, Sort)>]) -> Vec<Cell> {
         let mut made = Vec::new();
@@ -222,10 +195,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 型の変換の式 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Expr, &Type, Place) -> Result<Vec<Cell>, Stuck>)]
     pub(super) fn converted(&mut self, inner: &Expr, to: &Type, place: Place) -> Result<Vec<Cell>, Stuck> {
         let real = sort_of(to) == Sort::Real && to.as_number().is_some();
@@ -268,8 +238,6 @@ impl Lower<'_> {
 ///
 /// # 契約
 /// - 後: 描く先の標本の数そのままの式なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Expr) -> bool)]
 fn counted(expr: &Expr) -> bool {
     match &expr.node {
@@ -284,8 +252,6 @@ fn counted(expr: &Expr) -> bool {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 数の並び方 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Type) -> Option<Shape>)]
 const fn numeric(kind: &Type) -> Option<Shape> {
     match kind.kind {
@@ -298,8 +264,6 @@ const fn numeric(kind: &Type) -> Option<Shape> {
 ///
 /// # 契約
 /// - 後: 成分の数を合わせる。1つの数は全部の成分に配り、多ければ左上だけを残す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Vec<Cell>, &Type, &Type) -> Vec<Cell>)]
 fn reshaped(cells: Vec<Cell>, from: &Type, to: &Type) -> Vec<Cell> {
     let wanted = layout::count(to);

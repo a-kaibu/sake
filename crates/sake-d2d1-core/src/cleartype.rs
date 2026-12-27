@@ -51,8 +51,6 @@ impl Tuning {
     ///
     /// # 契約
     /// - 後: ガンマが表の 1.0 から 2.2 の 0.1 刻みのどれかならその係数、他は `None` @test(sake-d2d1-core cleartype::tests)
-    ///
-    /// 篩型で絞らない: どの値でも (表を引くだけ)
     #[must_use]
     pub fn new(gamma: Real, contrast: Real) -> Option<Tuning> {
         let &(_, ratios) = GAMMAS.iter().find(|(value, _)| gamma.equals(Real::of(*value)))?;
@@ -90,8 +88,6 @@ fn rounded(value: Real) -> i32 {
 ///
 /// # 契約
 /// - 後: (`count` × 255 + 8) / 16 (`count` が 16 を超えれば 255) @test(sake-d2d1-core cleartype::tests)
-///
-/// 篩型で絞らない: 数はどの値でも
 #[must_use]
 pub fn sampled_level(count: u8) -> u8 {
     byte((i32::from(count.min(16)).saturating_mul(255).saturating_add(8)) >> 4)
@@ -140,8 +136,6 @@ impl Shading {
     ///
     /// # 契約
     /// - 後: 上の規則の値。濃さ 0 は 0 @test(sake-d2d1-core cleartype::tests) @test(sake::guests d2dgradtext::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどれでも (丸めて収めるだけ)
     #[must_use]
     pub fn stamp(self, levels: [u8; 3], paint: [u32; 4]) -> Cover {
         let [red, green, blue, alpha] = paint;
@@ -173,8 +167,6 @@ impl Weights {
     ///
     /// # 契約
     /// - 後: 上の規則の重み。濃さ 0 の重みは 0、不透明度 1 の濃さ 255 の重みは 255 @test(sake-d2d1-core cleartype::tests)
-    ///
-    /// 篩型で絞らない: 色はどの値でも (丸めて収めるだけ)
     #[must_use]
     pub fn of(ink: [Real; 3], opacity: Real, tuning: Tuning) -> Weights {
         let [red, green, blue] = ink;
@@ -193,8 +185,6 @@ impl Weights {
     ///
     /// # 契約
     /// - 後: 上の規則の重み @test(sake-d2d1-core cleartype::tests)
-    ///
-    /// 篩型で絞らない: 色はどの値でも (丸めて収めるだけ)
     #[must_use]
     pub fn gray(ink: [Real; 3], opacity: Real) -> Weights {
         let [red, green, blue] = ink.map(|value| i32::from(byte(rounded(value * Real::of(255.0)))));
@@ -216,8 +206,6 @@ impl Weights {
     ///
     /// # 契約
     /// - 後: 色ごとの、上の規則の重み @test(sake-d2d1-core cleartype::tests)
-    ///
-    /// 篩型で絞らない: 濃さはどの値でも (計算するだけ)
     #[must_use]
     pub fn weigh(&self, levels: [u8; 3], order: Order) -> [u8; 3] {
         let ([red, green, blue], [first, second, third]) = (order.apply(levels), self.shades);
@@ -286,8 +274,6 @@ impl Rendering {
     /// # 契約
     /// - 拒む: 並びが空でも 5 個でもないか、ClearType の強さが 0 でも 1 でもないか、方法が 0 から 5 でないか、重みを作れないガンマとコントラストは `None`
     /// - 後: 空なら機械の設定。そうでなければ読んだ値の混ぜ方 @test(sake-d2d1-core cleartype::tests)
-    ///
-    /// 篩型で絞らない: 値はどれでも (比べるだけ)
     #[must_use]
     pub fn read(read: &[u32]) -> Option<Rendering> {
         match *read {

@@ -20,8 +20,6 @@ const OPTIONAL: u32 = 0x8000_0000;
 ///
 /// # 契約
 /// - 後: `c_dfDIMouse` と同じ大きさ・旗・数なら真 @kani(dinput_mouse_format)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[must_use]
 pub const fn is_mouse(words: [u32; 6]) -> bool {
     let [size, object_size, flags, data_size, count, _objects] = words;
@@ -32,8 +30,6 @@ pub const fn is_mouse(words: [u32; 6]) -> bool {
 ///
 /// # 契約
 /// - 後: 0 から 2 は 4 バイトずつの X・Y・Z の軸で、Z だけは無くてもよい。3 から 6 は 12 バイト目からの種類を問わないボタンで、後の二つは無くてもよい。どれとも違えば偽 @test(sake::guests dinput5::the_default_host_matches_windows) @kani(dinput_mouse_format)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[must_use]
 pub fn is_part(index: u32, guid: Option<[u8; 16]>, words: [u32; 3]) -> bool {
     let [x, y, z] = AXES;
@@ -54,8 +50,6 @@ pub fn is_part(index: u32, guid: Option<[u8; 16]>, words: [u32; 3]) -> bool {
 ///
 /// # 契約
 /// - 後: 右・下・前の回転の動きの 4 バイトずつ、左・右・中のボタン、四つ目のボタンの 0 @test(sake::guests dinput5::the_default_host_matches_windows) @kani(dinput_mouse_state)
-///
-/// 篩型で絞らない: 動きとボタンはどの値でも (並べるだけ)
 #[must_use]
 pub const fn state([x, y, wheel]: [i32; 3], buttons: [u8; 3]) -> [u8; 16] {
     let [x0, x1, x2, x3] = x.to_le_bytes();
@@ -69,8 +63,6 @@ pub const fn state([x, y, wheel]: [i32; 3], buttons: [u8; 3]) -> [u8; 16] {
 ///
 /// # 契約
 /// - 後: 前の 4 バイトは 0、後ろの 4 バイトは `moved` @test(sake::guests dinputwheel::the_default_host_matches_windows) @test(states_hold_the_moves_in_order)
-///
-/// 篩型で絞らない: 量はどの値でも (並べるだけ)
 #[must_use]
 pub const fn late(moved: i32) -> [u8; 8] {
     let [b0, b1, b2, b3] = moved.to_le_bytes();

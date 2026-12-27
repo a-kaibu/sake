@@ -7,8 +7,6 @@ use super::names;
 ///
 /// # 契約
 /// - 後: 表の字とレジスタの字。無い種類は `void` と `bug` @test(sake::guests d3dasmhead::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも
 const fn kind(kind: u32) -> (&'static str, &'static str) {
     match kind {
         0 => ("cbuffer", "cb"),
@@ -24,8 +22,6 @@ const fn kind(kind: u32) -> (&'static str, &'static str) {
 ///
 /// # 契約
 /// - 後: 次元の名前。多重標本の次元は標本の数 (0 なら付けない) が付く @test(sake::guests d3dasmhead::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号も数もどの値でも
 fn dimension(dimension: u32, samples: u32) -> String {
     let samples = if samples == 0 { String::new() } else { samples.cast_signed().to_string() };
     match dimension {
@@ -47,8 +43,6 @@ fn dimension(dimension: u32, samples: u32) -> String {
 ///
 /// # 契約
 /// - 後: 種類・型・次元・(5.1 の版 `ranged` なら番号)・レジスタ・数・使わない印 @test(sake::guests d3dasmhead::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 割り当てはどの値でも
 pub(super) fn row(binding: &Binding, ranged: bool) -> String {
     let [input, start, count, flags, returns, shape, samples] = binding.shape;
     let [space, identity] = binding.space;

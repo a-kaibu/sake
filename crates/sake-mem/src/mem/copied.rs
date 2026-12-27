@@ -20,9 +20,6 @@ impl Backings {
     /// # 契約
     /// - 前: 立ったビットのページはイメージの置いたページ @caller
     /// - 後: そのページは書いていない写し @test(sake::guests imgwrite::the_default_host_matches_windows)
-    /// - 変える: self.copies
-    ///
-    /// 篩型で絞らない: 位置と大きさはどの値でも (実体の中の区間を辿るだけ)
     #[flux_rs::spec(fn(&mut Self, ProcessId, BackingId, u32, Vec<u64>))]
     pub fn defer_copies(&mut self, process: ProcessId, backing: BackingId, base: u32, unwritten: Vec<u64>) {
         self.copies.defer(process, backing, base, unwritten);

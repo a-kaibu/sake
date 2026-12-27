@@ -38,8 +38,6 @@ impl Role {
     ///
     /// # 契約
     /// - 後: 署名に書く番号 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn number(self) -> u32 {
         match self {
@@ -52,8 +50,6 @@ impl Role {
     ///
     /// # 契約
     /// - 後: 出力なら、必ず書くものなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn required(self) -> bool {
         match self {
@@ -68,8 +64,6 @@ impl Role {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: レジスタを持たないか @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Self) -> Option<u32>)]
     pub(super) const fn special(self) -> Option<u32> {
         if let Self::Special(kind) = self { Some(kind) } else { None }
@@ -81,8 +75,6 @@ impl Role {
 /// # 契約
 /// - 拒む: 読めない形なら `Err`
 /// - 後: 行 `own` の役目。使えなければ、誤り @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Element, Target, bool) -> Result<Role, Note>)]
 fn role(own: &Element, target: Target, output: bool) -> Result<Role, Note> {
     let lower = own.name.to_ascii_lowercase();
@@ -143,10 +135,7 @@ fn role(own: &Element, target: Target, output: bool) -> Result<Role, Note> {
 /// # 契約
 /// - 拒む: 読めない形なら `Err`
 /// - 後: 決まった意味を確かめ、役目を入れる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: rows
 /// - 失敗: 変えうる rows — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&mut Rows, Target, bool) -> Result<(), Vec<Note>>)]
 pub(super) fn meant(rows: &mut Rows, target: Target, output: bool) -> Result<(), Vec<Note>> {
     let mut notes = Vec::new();
@@ -190,10 +179,7 @@ pub(super) fn meant(rows: &mut Rows, target: Target, output: bool) -> Result<(),
 /// # 契約
 /// - 拒む: 読めない形なら `Err`
 /// - 後: 同じ意味の入力を、1つのレジスタにまとめる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: rows
 /// - 失敗: 変えうる rows — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&mut Rows) -> Result<(), Vec<Note>>)]
 pub(super) fn shared(rows: &mut Rows) -> Result<(), Vec<Note>> {
     let mut firsts: Vec<Element> = Vec::new();
@@ -220,8 +206,6 @@ pub(super) fn shared(rows: &mut Rows) -> Result<(), Vec<Note>> {
 /// # 契約
 /// - 拒む: 読めない形なら `Err`
 /// - 後: 同じ意味の出力を断る @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Rows) -> Result<(), Vec<Note>>)]
 pub(super) fn single(rows: &Rows) -> Result<(), Vec<Note>> {
     let (mut warnings, mut wrongs) = (Vec::new(), Vec::new());
@@ -249,8 +233,6 @@ pub(super) fn single(rows: &Rows) -> Result<(), Vec<Note>> {
 ///
 /// # 契約
 /// - 後: 署名の決まりに合うか確かめる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Rows, Target, bool) -> Vec<Note>)]
 pub(super) fn verified(rows: &Rows, target: Target, output: bool) -> Vec<Note> {
     let side = if output { "Output" } else { "Input" };
@@ -285,8 +267,6 @@ impl Note {
     ///
     /// # 契約
     /// - 後: 位置 `place` の誤り @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Place, &str, String) -> Self)]
     pub(super) const fn wrong(place: Place, code: &'static str, text: String) -> Self {
         Self { place: Some(place), wrong: true, code, text }

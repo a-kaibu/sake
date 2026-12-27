@@ -25,8 +25,6 @@ pub(super) struct Counts {
 ///
 /// # 契約
 /// - 後: 命令 `own` を数える欄 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Inst) -> &[usize])]
 fn columns(own: &Inst) -> &'static [usize] {
     let indexed = own.array.is_some() || own.outs.iter().flatten().any(|out| matches!(out.target, Target::Array(..)));
@@ -87,8 +85,6 @@ fn columns(own: &Inst) -> &'static [usize] {
 ///
 /// # 契約
 /// - 後: 条件 `test` で分かれる命令を数える欄。`cbuffer` だけを見るなら、どの頂点や画素でも同じ @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Cell) -> usize)]
 const fn fork(test: Cell) -> usize {
     match test.base {
@@ -101,8 +97,6 @@ const fn fork(test: Cell) -> usize {
 ///
 /// # 契約
 /// - 後: 並び `steps` の終わりまで進むことがあるなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step]) -> bool)]
 fn falls(steps: &[Step]) -> bool {
     steps.last().is_none_or(|step| match step {
@@ -123,8 +117,6 @@ fn falls(steps: &[Step]) -> bool {
 ///
 /// # 契約
 /// - 後: 区画の中身 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step], &Seats, Counts, bool) -> Vec<u8>)]
 pub(super) fn section(steps: &[Step], seats: &Seats, counts: Counts, modern: bool) -> Vec<u8> {
     let mut words = [0_u32; 37];

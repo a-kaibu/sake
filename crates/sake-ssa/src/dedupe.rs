@@ -152,8 +152,6 @@ impl Renumber {
     /// # 契約
     /// - 拒む: 新しい番号が 32 ビットに収まらなければ `None`
     /// - 後: 元の作用ごとに、残すなら前から数えた新しい番号、除くなら `None` @test(deduplicated_loads_match_the_reference)
-    ///
-    /// 篩型で絞らない: 列はどの長さでも
     fn keeping(same: &[Option<usize>]) -> Option<Renumber> {
         let mut slots = Vec::with_capacity(same.len());
         let mut kept = 0usize;
@@ -172,8 +170,6 @@ impl Renumber {
     /// # 契約
     /// - 拒む: 除いた作用か列の外なら `None`
     /// - 後: 元の作用 `old` の新しい番号 @test(deduplicated_loads_match_the_reference)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (列の外は拒む)
     fn renumbered(&self, old: EffectId) -> Option<EffectId> {
         let rank = self.slots.get(old.index())?;
         rank.kept.then_some(rank.before)
@@ -184,8 +180,6 @@ impl Renumber {
     /// # 契約
     /// - 拒む: 列の長さを越える位置なら `None`
     /// - 後: 元の位置 `end` より前に残す作用の数 @test(deduplicated_loads_match_the_reference) @test(every_small_removal_mask_has_the_same_ranks_as_a_prefix_scan)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (列の外は拒む)
     fn kept_before(&self, end: u32) -> Option<u32> {
         let at = EffectId(end).index();
         if at == self.slots.len() {

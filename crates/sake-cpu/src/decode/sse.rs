@@ -81,7 +81,6 @@ impl Rm {
 /// - 前: `cur` は ModRM と変位を読み終えた位置 @caller
 /// - 拒む: 即値を読めなければ `u8` と同じ誤り
 /// - 後: 演算なら `Some` (CMPPS・SHUFPS・PSHUFD などは即値を読む)、他の番号と接頭辞の組なら `None` (何も読まない) @test(sake-cpu::iced any_bytes_agree_with_iced) @test(sake-x64::iced any_bytes_agree_with_iced)
-/// - 変える: cur.at
 /// - 失敗: 何も変えない @test(sake-cpu::iced any_bytes_agree_with_iced)
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefix: Mandatory, opcode: u8) -> Result<Option<Binary>, DecodeError> ensures cur: Cursor[len, #out], at <= out)]
 pub fn binary(cur: &mut Cursor<'_>, prefix: Mandatory, opcode: u8) -> Result<Option<Binary>, DecodeError> {
@@ -138,10 +137,7 @@ pub fn binary(cur: &mut Cursor<'_>, prefix: Mandatory, opcode: u8) -> Result<Opt
 /// PSRLW などの即値のシフト (0x0F の後の番号 0x71 から 0x73。0x66 の XMM の形と、接頭辞の無い MMX の形で同じ) の意味。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 番号 `opcode` と ModRM の reg の 3 ビット `field` のシフト。PSLLDQ・PSRLDQ と空きは `None` @test(sake-cpu::iced any_bytes_agree_with_iced)
-///
-/// 篩型で絞らない: 番号は全ての値を受け付け、戻り値は命令の意味
 #[must_use]
 pub const fn shift_group(opcode: u8, field: u8) -> Option<(Shift, Lane)> {
     Some(match (opcode, field) {
@@ -163,7 +159,6 @@ pub const fn shift_group(opcode: u8, field: u8) -> Option<(Shift, Lane)> {
 /// - 前: `cur` は接頭辞と 0x0F と番号 `opcode` を読み終えた位置 @caller
 /// - 拒む: 続きを読めなければ `u8` と同じ誤り、扱わない形 (SSE3 以降・接頭辞の合わない形) は `Unsupported`、レジスタとメモリの形が合わなければ `Invalid`、MMX の番号の空きは `Invalid`
 /// - 後: SSE・SSE2 の命令なら `Op::Sse`、MM レジスタを読み書きする命令なら `Op::Mmx` の `Some`、他の 2 バイトの命令の番号なら `None` (何も読まない) @test(sse_instructions_match_the_cpu) @test(sake-cpu::iced any_bytes_agree_with_iced)
-/// - 変える: cur.at, cur.stack_based
 /// - 失敗: 変えうる cur.at, cur.stack_based — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[inline(never)]
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, opcode: u8) -> Result<Option<Op>, DecodeError>
@@ -261,10 +256,7 @@ impl Lanewise {
     /// MMX の形に無いことは使い手が調べる)。
     ///
     /// # 契約
-    /// - 拒む: なし
     /// - 後: 0x60 から 0x6D、0x74 から 0x76、0xD1 から 0xD5、0xD8 から 0xEF (0xE6・0xE7 を除く)、0xF1 から 0xF6、0xF8 から 0xFE なら `Some`、他は `None` @test(sse_instructions_match_the_cpu) @test(mmx_instructions_match_the_cpu)
-    ///
-    /// 篩型で絞らない: 番号は全てのバイトを受け付け (欄ごとの演算でなければ `None`)、戻り値は命令の意味
     pub(super) const fn of(opcode: u8) -> Option<Lanewise> {
         use Lanewise::{Bits as B, Int as I, Mix as M, Shift as S};
         Some(match opcode {

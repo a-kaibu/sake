@@ -13,8 +13,6 @@ const INSERTED: usize = 32;
 ///
 /// # 契約
 /// - 後: 二つとも中の番号なら `before` の答え、外の番号があれば `false` @kani(dwrite_match_sort)
-///
-/// 篩型で絞らない: 番号はどの値でも (外なら false)
 fn goes_before<T: Copy, F: Fn(T, T) -> bool>(items: &[T], b: usize, a: usize, before: &F) -> bool {
     match (items.get(b), items.get(a)) {
         (Some(b), Some(a)) => before(*b, *a),
@@ -25,10 +23,7 @@ fn goes_before<T: Copy, F: Fn(T, T) -> bool>(items: &[T], b: usize, a: usize, be
 /// `items` の二つの番号の要素を取り替える。
 ///
 /// # 契約
-/// - 変える: items
 /// - 後: 二つとも中の番号なら取り替え、外の番号があれば変えない @kani(dwrite_match_sort)
-///
-/// 篩型で絞らない: 番号はどの値でも (外なら変えない)
 #[flux_rs::spec(fn(&mut [T], usize, usize))]
 const fn exchange<T: Copy>(items: &mut [T], a: usize, b: usize) {
     if a < items.len() && b < items.len() {
@@ -39,10 +34,7 @@ const fn exchange<T: Copy>(items: &mut [T], a: usize, b: usize) {
 /// `items` を先頭から順に、先頭より前に来るべきなら先頭へ、他は末から見て前に来るべき間だけ前へ差し込む。
 ///
 /// # 契約
-/// - 変える: items
 /// - 後: 同じ要素の並べ替えで、比べ方が弱い順序なら、同じ組の順を変えずに小さい順 @kani(dwrite_match_sort) @test(sake::guests dwmatch::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 並びはどの長さでも (先頭から順に見るだけ)
 #[flux_rs::spec(fn(&mut [T], &F))]
 pub fn inserted<T: Copy, F: Fn(T, T) -> bool>(items: &mut [T], before: &F) {
     for taken in 1..items.len() {
@@ -58,10 +50,7 @@ pub fn inserted<T: Copy, F: Fn(T, T) -> bool>(items: &mut [T], before: &F) {
 /// 三つの番号 `low`・`middle`・`high` の要素を、中央値が `middle` に来るように取り替える。
 ///
 /// # 契約
-/// - 変える: items
 /// - 後: 三つの番号の要素の並べ替えで、比べ方が弱い順序なら小さい順 @kani(dwrite_match_split)
-///
-/// 篩型で絞らない: 番号はどの値でも (外なら比べず変えない)
 #[flux_rs::spec(fn(&mut [T], usize, usize, usize, &F))]
 fn centred<T: Copy, F: Fn(T, T) -> bool>(items: &mut [T], low: usize, middle: usize, high: usize, before: &F) {
     if goes_before(items, middle, low, before) {
@@ -81,10 +70,7 @@ fn centred<T: Copy, F: Fn(T, T) -> bool>(items: &mut [T], low: usize, middle: us
 /// 同じ組をもう片側へ一つずらして場所を作る。
 ///
 /// # 契約
-/// - 変える: items
 /// - 後: 同じ要素の並べ替えで、返す範囲は中にあり、比べ方が弱い順序なら、範囲の前は軸より前、中は軸と同じ、後は軸より後 @kani(dwrite_match_split) @test(every_small_list_splits_around_its_middle) @test(sake::guests dwtypomatch::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 並びはどの長さでも (空なら空の範囲)
 #[flux_rs::spec(fn(&mut [T], &F) -> Range<usize>)]
 pub fn split<T: Copy, F: Fn(T, T) -> bool>(items: &mut [T], before: &F) -> Range<usize> {
     let end = items.len();
@@ -150,10 +136,7 @@ pub fn split<T: Copy, F: Fn(T, T) -> bool>(items: &mut [T], before: &F) -> Range
 /// `items` を Windows と同じ手順で、`before` の順に並べる。
 ///
 /// # 契約
-/// - 変える: items
 /// - 後: 32 個以下は [`inserted`] の並び。多ければ [`split`] で分けた前と後の組を、それぞれ同じ手順で並べる @test(a_long_list_ends_in_order) @test(sake::guests dwtypomatch::the_default_host_matches_windows) @test(sake::guests dwpick::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 並びはどの長さでも (分けるたびに短くなる)
 #[flux_rs::spec(fn(&mut [T], &F))]
 pub fn sorted<T: Copy, F: Fn(T, T) -> bool>(items: &mut [T], before: &F) {
     if items.len() <= INSERTED {

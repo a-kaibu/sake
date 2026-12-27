@@ -78,7 +78,6 @@ trait Decoder: Sized {
     ///
     /// # 契約
     /// - 後: 続きを復号できる @test(a_stream_in_pieces_gives_every_picture_and_sample)
-    /// - 変える: self
     #[flux_rs::spec(fn(&mut Self, &Payload))]
     fn more(&mut self, payload: &Payload);
 }
@@ -93,7 +92,6 @@ impl Decoder for Video {
 
     /// # 契約
     /// - 後: 続きを復号できる @test(a_stream_in_pieces_gives_every_picture_and_sample)
-    /// - 変える: self
     #[flux_rs::spec(fn(&mut Video, &Payload))]
     fn more(&mut self, payload: &Payload) {
         self.feed(payload);
@@ -110,7 +108,6 @@ impl Decoder for Audio {
 
     /// # 契約
     /// - 後: 続きを復号できる @test(a_stream_in_pieces_gives_every_picture_and_sample)
-    /// - 変える: self
     #[flux_rs::spec(fn(&mut Audio, &Payload))]
     fn more(&mut self, payload: &Payload) {
         self.feed(&payload.data);
@@ -134,7 +131,6 @@ impl<D: Decoder> Track<D> {
     /// # 契約
     /// - 拒む: 頭のヘッダが壊れていれば [`Broken`]
     /// - 後: 頭のヘッダが揃えば `Open` @test(facts_are_ready_when_both_headers_are)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 組を溜めた後で開けない
     fn put(&mut self, payload: Payload) -> Result<(), Broken> {
         match self {
@@ -330,10 +326,7 @@ impl Stream {
     /// # 契約
     /// - 拒む: MPEG-1 のシステムストリームでないか、組か頭のヘッダが壊れていれば [`Unplayable::Broken`]
     /// - 後: 終わりまで来た組の中身が、映像と音の復号に渡る @test(a_stream_in_pieces_gives_every_picture_and_sample)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 壊れた組の手前まで渡す
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
     #[flux_rs::spec(fn(&mut Self, &[u8]) -> Result<(), Unplayable>)]
     pub fn feed(&mut self, data: &[u8]) -> Result<(), Unplayable> {
         self.going.splitter.feed(data)?;
@@ -345,7 +338,6 @@ impl Stream {
     /// # 契約
     /// - 拒む: 途中で終わる最後の組が壊れていれば [`Unplayable::Broken`]
     /// - 後: この後の復号は、足りなければ終わりと答える @test(a_stream_in_pieces_gives_every_picture_and_sample)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 終わりにした後で、最後の組を渡せない
     pub fn end(&mut self) -> Result<(), Unplayable> {
         self.going.ended = true;
@@ -360,7 +352,6 @@ impl Stream {
     /// # 契約
     /// - 拒む: 頭のヘッダが壊れていれば [`Unplayable::Broken`]
     /// - 後: 分ける側に溜まった組は無い @test(a_stream_in_pieces_gives_every_picture_and_sample) @test(a_lone_end_code_does_not_end_the_pictures)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 映像を渡した後で音を渡せない
     fn hand_over(&mut self) -> Result<(), Unplayable> {
         let Going { splitter, video, audio, lone_end, quiet, .. } = &mut self.going;
@@ -411,7 +402,6 @@ impl Stream {
     /// # 契約
     /// - 拒む: 絵が壊れているか、調べる途中か、最初の絵に時刻が無ければ [`Unplayable`]
     /// - 後: 復号できれば [`Stream::frame`] が次の絵になり、見せる時刻を返す。組に時刻の無い絵は、前の絵の一枚分の後 @test(times_are_the_measured_ones) @test(a_stream_in_pieces_gives_every_picture_and_sample)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 壊れた絵の手前まで進む
     pub fn picture(&mut self) -> Result<Progress<Moment>, Unplayable> {
         let facts = self.known()?;
@@ -454,10 +444,7 @@ impl Stream {
     /// # 契約
     /// - 拒む: フレームが壊れているか、調べる途中なら [`Unplayable`]
     /// - 後: 流れの時刻 0 からの標本の続き。最初の音の時刻までは無音。`most` が 0 でなければ、出せたバイトは空でない @test(a_stream_in_pieces_gives_every_picture_and_sample) @test(the_sound_waits_for_its_time)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 壊れたフレームの手前まで進む
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (多くて出せるだけ)
     #[flux_rs::spec(fn(&mut Self, usize) -> Result<Progress<Vec<u8>>, Unplayable>)]
     pub fn sound(&mut self, most: usize) -> Result<Progress<Vec<u8>>, Unplayable> {
         let origin = self.known()?.origin;
@@ -515,10 +502,7 @@ impl Stream {
     /// # 契約
     /// - 拒む: 組の頭が壊れていれば [`Unplayable::Broken`]。頭を調べ終えていれば [`Unplayable::Unexamined`]
     /// - 後: [`Facts::length`] に数える @test(the_length_is_the_measured_one)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 壊れた組の手前まで渡す
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
     #[flux_rs::spec(fn(&mut Self, &[u8]) -> Result<(), Unplayable>)]
     pub fn tail(&mut self, data: &[u8]) -> Result<(), Unplayable> {
         let Stage::Examined(heads) = &mut self.stage else { return Err(Unplayable::Unexamined) };
@@ -531,8 +515,6 @@ impl Stream {
     /// # 契約
     /// - 拒む: 調べている途中で、まだ分からないか流せなければ [`Unplayable`]
     /// - 後: 分かったことは残り、何も渡していない流れになる @test(a_stream_in_pieces_gives_every_picture_and_sample)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub fn rewind(&mut self) -> Result<(), Unplayable> {
         if let Stage::Examined(_) = self.stage {
             self.stage = Stage::Known(self.facts()?.ok_or(Unplayable::Untimed)?);
@@ -586,8 +568,6 @@ impl Stream {
 ///
 /// # 契約
 /// - 後: 1 か 2 @test(facts_are_ready_when_both_headers_are)
-///
-/// 篩型で絞らない: 二つの値の表
 const fn count_of(channels: Channels) -> u16 {
     match channels {
         Channels::One => 1,
@@ -599,8 +579,6 @@ const fn count_of(channels: Channels) -> u16 {
 ///
 /// # 契約
 /// - 後: 一つは開いていて、開いた全ての復号器に決めた量より多く溜まっている @kani(quartz_movie_enough)
-///
-/// 篩型で絞らない: 長さはどの値でも (比べるだけ)
 fn enough(pictures: Option<usize>, sounds: Option<usize>) -> bool {
     (pictures.is_some() || sounds.is_some()) && pictures.is_none_or(|unread| unread > PICTURES_AHEAD) && sounds.is_none_or(|unread| unread > SOUNDS_AHEAD)
 }
@@ -610,8 +588,6 @@ fn enough(pictures: Option<usize>, sounds: Option<usize>) -> bool {
 /// # 契約
 /// - 拒む: 一枚の時間が正でないか、答えが 32 ビットに収まらなければ `None`
 /// - 後: 四捨五入したビット数 @kani(quartz_movie_bit_rate) @test(bit_rates_are_the_measured_ones)
-///
-/// 篩型で絞らない: 大きさはどの値でも (範囲は答えで分ける)
 #[must_use]
 pub fn bit_rate(bytes: u32, period: Moment) -> Option<u32> {
     let period = u64::try_from(period.0).ok().filter(|period| *period != 0)?;

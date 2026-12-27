@@ -23,9 +23,9 @@ pub static APIS: [Api; 9] = [
     api!(Kernel32, "CreateEventExA", create_event_ex_a),
     api!(Kernel32, "CreateEventExW", create_event_ex_w),
     api!(Kernel32, "OpenEventA", open_event_a),
-    api!(Kernel32, "OpenEventW", open_event_w),
-    api!(Kernel32, "SetEvent", set_event),
-    api!(Kernel32, "ResetEvent", reset_event),
+    api!(Kernel32, "OpenEventW", portable open_event_w),
+    api!(Kernel32, "SetEvent", portable set_event),
+    api!(Kernel32, "ResetEvent", portable reset_event),
     api!(Kernel32, "PulseEvent", pulse_event),
 ];
 

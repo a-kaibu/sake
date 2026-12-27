@@ -32,8 +32,6 @@ impl Coverage {
     /// # 契約
     /// - 後: 参照実行器が `pc` を実行したなら Reference、`pc` を含み命令を一つ以上実行したブロックの段 (先頭からの距離がバイト数未満) @test(every_instruction_runs_in_the_stage_it_is_forced_to)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
     pub fn stages(&self, pc: u32) -> BTreeSet<Stage> {
         let mut stages = BTreeSet::new();
         if self.interpreted.contains(&pc) {

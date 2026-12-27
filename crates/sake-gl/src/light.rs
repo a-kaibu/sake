@@ -39,8 +39,6 @@ impl Scales {
     ///
     /// # 契約
     /// - 後: 赤・緑・青・アルファの倍率 @test(emission_is_kept_in_the_channels_scale)
-    ///
-    /// 篩型で絞らない: 形式が決める
     #[must_use]
     pub const fn get(self) -> [f32; 4] {
         self.0
@@ -60,8 +58,6 @@ impl Scales {
     ///
     /// # 契約
     /// - 後: 成分ごとの `(v * 倍率) * (1 / 倍率)` @test(emission_is_kept_in_the_channels_scale)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの色でも
     #[must_use]
     pub(crate) fn round_trip(self, color: [f32; 4]) -> [f32; 4] {
         let Scales([a, b, c, d]) = self;
@@ -81,8 +77,6 @@ impl Glow {
     ///
     /// # 契約
     /// - 後: [`Glow::scaled`] は `color` の倍 @test(emission_is_kept_in_the_channels_scale)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの色でも
     #[must_use]
     pub const fn new(color: [f32; 4]) -> Glow {
         Glow(color)
@@ -92,8 +86,6 @@ impl Glow {
     ///
     /// # 契約
     /// - 後: 成分ごとの積 @test(emission_is_kept_in_the_channels_scale)
-    ///
-    /// 篩型で絞らない: どの倍率でも
     #[must_use]
     pub const fn scaled(self, scales: Scales) -> [f32; 4] {
         let (Glow([red, green, blue, alpha]), Scales([a, b, c, d])) = (self, scales);
@@ -104,8 +96,6 @@ impl Glow {
     ///
     /// # 契約
     /// - 後: 倍率を往復させた色 @test(emission_is_kept_in_the_channels_scale)
-    ///
-    /// 篩型で絞らない: どの倍率でも
     #[must_use]
     pub fn shown(self, scales: Scales) -> [f32; 4] {
         scales.round_trip(self.0)
@@ -239,8 +229,6 @@ impl Material {
     ///
     /// # 契約
     /// - 後: glGetMaterial で読める色。放射だけは倍率 `scales` を往復させた値 @test(emission_is_kept_in_the_channels_scale)
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     #[must_use]
     pub fn color(&self, which: MaterialColor, scales: Scales) -> [f32; 4] {
         match which {
@@ -255,9 +243,6 @@ impl Material {
     ///
     /// # 契約
     /// - 後: その色だけが変わる @test(tracked_colors_ignore_material_calls)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの色でも
     #[flux_rs::spec(fn(&mut Self, MaterialColor, [f32; 4]))]
     const fn paint(&mut self, which: MaterialColor, color: [f32; 4]) {
         match which {
@@ -334,7 +319,6 @@ impl Light {
     /// # 契約
     /// - 拒む: 負の値、128 を超える鋭さ、90 を超えて 180 でない角度は [`GlError::InvalidValue`] @test(light_scalars_have_ranges)
     /// - 後: その値だけが変わる @test(light_scalars_have_ranges)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(light_scalars_have_ranges)
     pub fn set(&mut self, which: LightScalar, value: f32) -> Result<(), GlError> {
         let (most, special) = match which {
@@ -376,9 +360,6 @@ impl Light {
     ///
     /// # 契約
     /// - 後: 列ごとに単精度で足した積。x と y だけを混ぜる行列では、x と y の平行移動に w を掛けず、先に足す @test(light_positions_follow_the_xy_path)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの位置でも
     #[flux_rs::spec(fn(&mut Self, [f32; 4], &Matrix))]
     pub fn place(&mut self, position: [f32; 4], modelview: &Matrix) {
         let [x, y, z, _] = position;
@@ -396,9 +377,6 @@ impl Light {
     ///
     /// # 契約
     /// - 後: 渡された光の位置を通り `direction` に垂直な面の式を目の座標にした、始めの三つの係数 @test(spot_directions_turn_with_the_inverse) @test(sake::guests glcalc::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの向きでも
     #[flux_rs::spec(fn(&mut Self, [f32; 3], &Matrix))]
     pub fn aim(&mut self, direction: [f32; 3], inverse: &Matrix) {
         let ([x, y, z], [a, b, c]) = (direction, self.given);
@@ -457,8 +435,6 @@ impl Lighting {
     /// # 契約
     /// - 拒む: 光でない語は `None` @test(lights_start_as_the_specification_says)
     /// - 後: [`Lighting::lights`] の番号と、その光 @test(lights_start_as_the_specification_says)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの語でも (光でない語は拒む)
     #[must_use]
     pub fn numbered(&self, word: u32) -> Option<(usize, Light)> {
         let index = usize::try_from(word.checked_sub(LIGHT0)?).ok()?;
@@ -469,9 +445,6 @@ impl Lighting {
     ///
     /// # 契約
     /// - 後: glColorMaterial の面の追う色だけが `color` になる @test(tracked_colors_ignore_material_calls)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの色でも
     #[flux_rs::spec(fn(&mut Self, [f32; 4]))]
     pub fn track(&mut self, color: [f32; 4]) {
         let (face, tracked) = self.tracking;
@@ -487,7 +460,6 @@ impl Lighting {
     ///
     /// # 契約
     /// - 後: `face` の材質の値。今の色が追っている色は変えない @test(tracked_colors_ignore_material_calls)
-    /// - 変える: self
     pub(crate) fn set_material(&mut self, face: Face, value: MaterialValue, tracking: bool) {
         let (tracked_face, tracked) = self.tracking;
         self.materials = by_side(self.materials, |side, mut material| {
@@ -512,8 +484,6 @@ impl Lighting {
 ///
 /// # 契約
 /// - 後: 表は `change` に表の面を、裏は裏の面を渡した答え @test(tracked_colors_ignore_material_calls)
-///
-/// 篩型で絞らない: どの材質でも (渡して答えを並べるだけ)
 fn by_side<F: Fn(Face, Material) -> Material>([front, back]: [Material; 2], change: F) -> [Material; 2] {
     [change(Face::Front, front), change(Face::Back, back)]
 }

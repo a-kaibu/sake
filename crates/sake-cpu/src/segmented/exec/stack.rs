@@ -38,10 +38,7 @@ impl<W: World> Run<'_, W> {
     /// # 契約
     /// - 拒む: 上限の外なら #SS(0)、メモリの失敗
     /// - 後: SP を幅だけ減らし、そこへ 16 ビットのセレクターを書いた (幅が 32 ビットでも、上の 16 ビットのメモリには触れない) @test(real_mode_records_match_the_80386)
-    /// - 変える: self.regs, self.world
     /// - 失敗: 変えうる self.world — Bus の実装は失敗の理由を控えてよい
-    ///
-    /// 篩型で絞らない: セレクターは 16 ビットの全ての値
     #[flux_rs::spec(fn(&mut Self, Width, u16) -> Result<(), Stop>)]
     pub(super) fn push_selector(&mut self, width: Width, selector: u16) -> Result<(), Stop> {
         let sp = self.pointer(Reg::Esp);
@@ -56,10 +53,7 @@ impl<W: World> Run<'_, W> {
     /// # 契約
     /// - 拒む: 上限の外なら #SS(0)、メモリの失敗
     /// - 後: SP の指す 16 ビットを返し、SP を幅だけ増やした (幅が 32 ビットでも、上の 16 ビットのメモリには触れない) @test(real_mode_records_match_the_80386)
-    /// - 変える: self.regs, self.world
     /// - 失敗: 変えうる self.world — Bus の実装は失敗の理由を控えてよい
-    ///
-    /// 篩型で絞らない: セレクターは 16 ビットの全ての値
     #[flux_rs::spec(fn(&mut Self, Width) -> Result<u16, Stop>)]
     pub(super) fn pop_selector(&mut self, width: Width) -> Result<u16, Stop> {
         let sp = self.pointer(Reg::Esp);

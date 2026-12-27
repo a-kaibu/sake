@@ -71,8 +71,6 @@ fn named(name: &[u8]) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: 見出しと、ソケットごとの一行。番地は伏せ (`%pK`)、参照は相手がいれば 3 で他は 2、状態はつながったことが無ければ 01 で他は 03。伝文のソケットの参照は 2 と相手にしているソケットの数 @test(sake-linux-core net::tests::each_socket_has_a_line) @test(processes_behave_like_linux)
-///
-/// 篩型で絞らない: 並びはどれでも
 #[must_use]
 pub fn local(sockets: &[Row<'_>]) -> Vec<u8> {
     let mut text = LOCAL.to_vec();
@@ -129,8 +127,6 @@ fn padded(text: &mut Vec<u8>, mut line: String, width: usize) {
 ///
 /// # 契約
 /// - 後: 見出しと、並びの順の番号を持つ行。閉じた後に残る接続は利用者も inode 番号も 0 で、消えるまでの時間 (100 分の 1 秒) を持つ @test(sake-linux-core net::tests::each_connection_has_a_line) @test(processes_behave_like_linux)
-///
-/// 篩型で絞らない: 並びはどれでも
 #[must_use]
 pub fn tcp(rows: &[InternetRow]) -> Vec<u8> {
     let mut text = TCP.to_vec();
@@ -157,8 +153,6 @@ pub fn tcp(rows: &[InternetRow]) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: 見出しと、ソケットごとの一行。受け口の占める大きさと、捨てた数を持つ @test(sake-linux-core net::tests::each_connection_has_a_line) @test(processes_behave_like_linux)
-///
-/// 篩型で絞らない: 並びはどれでも
 #[must_use]
 pub fn udp(rows: &[InternetRow]) -> Vec<u8> {
     let mut text = UDP.to_vec();

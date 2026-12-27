@@ -69,8 +69,6 @@ const PACKED: [[u8; 4]; 4] = [[0, 4, 1, 5], [6, 2, 7, 3], [1, 5, 0, 4], [7, 3, 6
 ///
 /// # 契約
 /// - 後: 列と行を表の幅で割った余りの所の値 @kani(patterns_rank_from_one)
-///
-/// 篩型で絞らない: 位置はどの値でも (繰り返す)
 fn tiled<const N: usize>(table: &[[u8; N]; N], x: u32, y: u32) -> u32 {
     let at = |place: u32| {
         let [low, ..] = place.to_le_bytes();
@@ -84,8 +82,6 @@ fn tiled<const N: usize>(table: &[[u8; N]; N], x: u32, y: u32) -> u32 {
 /// # 契約
 /// - 前: `bits` は 4 まで
 /// - 後: 1 から 4 の `bits` 乗まで。一枚の中では全て別の順位 @kani(patterns_rank_from_one) @test(patterns_hold_every_rank)
-///
-/// 篩型で絞らない: 位置はどの値でも (下のビットだけを使う)
 fn bayer(bits: u32, x: u32, y: u32) -> u32 {
     let mut rank = 0_u32;
     for at in 0..bits {
@@ -100,8 +96,6 @@ impl Pattern {
     ///
     /// # 契約
     /// - 後: 一番大きい順位 @kani(patterns_rank_from_one)
-    ///
-    /// 篩型で絞らない: 列挙の値だけ
     pub(crate) const fn ranks(self) -> u32 {
         match self {
             Pattern::Bayer4 | Pattern::Spiral4 => 16,
@@ -116,8 +110,6 @@ impl Pattern {
     ///
     /// # 契約
     /// - 後: 1 から [`Pattern::ranks`] まで @kani(patterns_rank_from_one) @test(patterns_hold_every_rank)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (繰り返す)
     pub(crate) fn rank(self, x: u32, y: u32) -> u32 {
         match self {
             Pattern::Bayer4 => bayer(2, x, y),
@@ -147,8 +139,6 @@ pub(crate) struct Cube {
 /// # 契約
 /// - 前: 段は 2 から 8
 /// - 後: 値を挟む二つの段のどちらか @kani(cube_levels_surround_the_value)
-///
-/// 篩型で絞らない: 段の数は [`Cube::of`] の値だけ
 pub(super) fn chosen(pattern: Pattern, rank: u32, levels: u32, slope: u32, value: u8) -> u32 {
     let (value, steps) = (u32::from(value), levels.saturating_sub(1).at_least_one());
     let scaled = value.wrapping_mul(steps.get());
@@ -173,8 +163,6 @@ impl Cube {
     /// # 契約
     /// - 拒む: 白黒と灰色のパレットは `None`
     /// - 後: [`Predefined::cube`] の段の数 @kani(cube_indices_fit)
-    ///
-    /// 篩型で絞らない: 列挙の値だけ
     pub(crate) const fn of(kind: Predefined) -> Option<Cube> {
         let Some((red, green, blue)) = kind.cube() else { return None };
         Some(Cube { red, green, blue })
@@ -184,8 +172,6 @@ impl Cube {
     ///
     /// # 契約
     /// - 後: 三原色ごとに模様で選んだ段の、パレットの番目 @kani(cube_indices_fit) @test(patterns_follow_the_place)
-    ///
-    /// 篩型で絞らない: 位置と画素はどれでも
     pub(crate) fn index(self, pattern: Pattern, x: u32, y: u32, [blue, green, red, _]: Pixel) -> u8 {
         let rank = pattern.rank(x, y);
         // 256 色のパレットだけ、赤と青の進みの倍率が入れ替わっている (16x16 だけに効く)。
@@ -203,8 +189,6 @@ impl Cube {
 ///
 /// # 契約
 /// - 後: 落とすビットの幅より小さい値を足して、255 に切り詰めた画素 @kani(packed_offsets_are_below_a_step)
-///
-/// 篩型で絞らない: 位置と画素はどれでも
 pub(crate) fn packed_offset([blue, green, red, alpha]: Pixel, x: u32, y: u32, wide: bool) -> Pixel {
     let [offset, ..] = tiled(&PACKED, x, y).to_le_bytes();
     let half = if wide { offset >> 1 } else { offset };

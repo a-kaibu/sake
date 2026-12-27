@@ -53,8 +53,6 @@ fn tables() -> Vec<u32> {
 ///
 /// # 契約
 /// - 後: 32 ビットに収まらなければ端 @test(cases_run_on_the_cpu)
-///
-/// 篩型で絞らない: 数はどの値でも (端で止まる)
 fn number(count: usize) -> u32 {
     u32::clamped(len64(count))
 }

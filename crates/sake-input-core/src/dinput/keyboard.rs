@@ -27,8 +27,6 @@ pub enum Header {
 /// # 契約
 /// - 拒む: `c_dfDIKeyboard` でない正しい形は `Unmeasured`
 /// - 後: 構造体の大きさが 24 でないか、データの大きさが 4 の倍数でなければ `Invalid`。`c_dfDIKeyboard` の頭なら表の番地 @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_keyboard_format)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[must_use]
 pub const fn header(words: [u32; 6]) -> Header {
     let [size, object_size, flags, data_size, count, objects] = words;
@@ -46,8 +44,6 @@ pub const fn header(words: [u32; 6]) -> Header {
 ///
 /// # 契約
 /// - 後: 番号 `index` のボタンを `index` バイト目に置く、無くてもよいオブジェクトなら真 @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_keyboard_format)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[must_use]
 pub fn is_key(index: u8, words: [u32; 3]) -> bool {
     let [offset, kind, flags] = words;

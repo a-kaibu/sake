@@ -8,6 +8,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::seq::Words;
 use kome::ThreadId;
 
 use super::frame::{WS_CAPTION, WS_POPUP};
@@ -120,7 +121,7 @@ pub(super) fn sync_paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32) -
         return Err(unsupported("DefWindowProcA", User32Case::OtherSyncPaint));
     }
     let steps = vec![
-        Step::Send(Send::values(hwnd, WM_NCPAINT, 1, 0)),
+        Step::Send(Send::values(hwnd, Words { message: WM_NCPAINT, wparam: 1, lparam: 0 })),
         Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) }),
     ];
     let thread = ctx.thread();

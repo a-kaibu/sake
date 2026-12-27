@@ -22,11 +22,11 @@ mod proofs;
 pub static APIS: [Api; 3] = [
     api!(Kernel32, "GetComputerNameA", get_computer_name_a),
     api!(Kernel32, "GetComputerNameW", get_computer_name_w),
-    api!(Kernel32, "GetComputerNameExW", get_computer_name_ex_w),
+    api!(Kernel32, "GetComputerNameExW", portable get_computer_name_ex_w),
 ];
 
 /// sake の機械の名前。
-const NAME: [u8; 4] = *b"SAKE";
+pub const NAME: [u8; 4] = *b"SAKE";
 /// 名前の長さ (0 を含まない)。
 const NAME_LEN: u32 = 4;
 const _: () = assert!(NAME.len() == 4, "NAME_LEN は名前の長さ");

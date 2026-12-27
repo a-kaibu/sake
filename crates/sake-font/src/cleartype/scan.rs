@@ -76,7 +76,6 @@ impl Lines {
     ///
     /// # 契約
     /// - 後: `on` なら交わりの位置以上、そうでなければ超える最初の真ん中の番号を、横切る番号ごとに足した @test(straight_edges_light_the_centers_on_both_sides)
-    /// - 変える: self
     fn edge(&mut self, from: At, to: At, on: bool) {
         let (low, high) = if to.0 > from.0 { (from, to) } else { (to, from) };
         let (width, height) = (high.1 - low.1, high.0 - low.0);
@@ -110,8 +109,6 @@ pub struct Over(pub i64);
 /// # 契約
 /// - 前: `d` は 0 でない
 /// - 後: `n / d` に最も近い整数 (半分は 0 から遠い方)。`d` が 0 なら 0 @kani(gdi_scan_nearest)
-///
-/// 篩型で絞らない: 整数は割るだけ
 #[must_use]
 pub const fn nearest(n: i64, Over(d): Over) -> i64 {
     let (Some(half), whole) = (d.unsigned_abs().checked_div(2), n.unsigned_abs()) else { return 0 };
@@ -144,8 +141,6 @@ pub struct Bend {
 /// # 契約
 /// - 後: 上りで入って上りで出れば灯り始め、下りで入って下りで出れば灯り終え、水平でない折り返しは両方、水平の辺が混じる折り返しは
 ///   どちらも無し。水平の辺は、入るときは左向きが上り・右向きが下り、出るときは右向きが上り・左向きが下り @kani(gdi_scan_corner)
-///
-/// 篩型で絞らない: 符号は比べるだけ
 pub const fn corner(Bend { before, after }: Bend) -> (bool, bool) {
     let up_in = before.1 > 0 || before.1 == 0 && before.0 < 0;
     let up_out = after.1 > 0 || after.1 == 0 && after.0 > 0;
@@ -322,7 +317,6 @@ impl Walk {
     ///
     /// # 契約
     /// - 後: 片が真ん中を横切る行と列ごとに一度、交わりを足した。行は上向き、列は左向きが灯り始め @test(the_worked_pieces_cross_the_measured_columns)
-    /// - 変える: rows, columns
     fn trace(mut self, rows: &mut Lines, columns: &mut Lines) {
         let (up, left) = (self.y.step > 0, self.x.step < 0);
         while !self.x.done() && !self.y.done() {
@@ -443,7 +437,6 @@ impl Scan {
     ///
     /// # 契約
     /// - 後: 上りの辺と左向きの辺は灯り始め、下りの辺と右向きの辺は灯り終えの交わり ([`Lines::edge`]) を足した @test(straight_edges_light_the_centers_on_both_sides)
-    /// - 変える: self
     fn edge(&mut self, from: At, to: At) {
         let turned = |at: At| (at.1, at.0);
         self.rows.edge(turned(from), turned(to), to.1 > from.1);
@@ -455,7 +448,6 @@ impl Scan {
     /// # 契約
     /// - 拒む: 片が [`Walk::new`] の上限を超えれば `None`
     /// - 後: 縦の極値、横の極値、[`LONGEST`] の順に分けた片ごとに、終点を頂点にしてから交わりを足した @test(curves_stay_near_the_exact_parabola)
-    /// - 変える: self, vertices
     fn curve(&mut self, vertices: &mut Vertices, from: At, control: At, to: At) -> Option<()> {
         // 分けた後ろ半分は積んでおき、前の半分から順に片付ける。
         let mut rest = vec![(from, control, to)];
@@ -494,9 +486,6 @@ impl Scan {
     /// # 契約
     /// - 拒む: 曲線の片が走査できる大きさを超えれば `None`
     /// - 後: 点が一つ以下の輪郭は何も足さない。他は終わりの点 (制御点なら前の点か間の点) から一回りの辺と曲線の交わりを足した @test(straight_edges_light_the_centers_on_both_sides)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (たどるだけ)
     #[flux_rs::spec(fn(&mut Self, &[Point]) -> Option<()>)]
     pub fn contour(&mut self, points: &[Point]) -> Option<()> {
         let at = |point: &Point| (Wrapping(point.x), Wrapping(point.y));
@@ -543,8 +532,6 @@ impl Scan {
     /// # 契約
     /// - 拒む: 灯り始めと灯り終えの数が合わない行か列があれば `None`
     /// - 後: 並べた灯り始めと灯り終えを順に組にした、空でない範囲と、`dropout` の補う標本 ([`Scan::filled`])。範囲は重なることもある @test(straight_edges_light_the_centers_on_both_sides)
-    ///
-    /// 篩型で絞らない: 交わりはどの形でも (並べるだけ)
     #[must_use]
     pub fn spans(&self, dropout: Dropout) -> Option<Vec<(i64, Vec<Span>)>> {
         let pairs = self.rows.pairs()?;
@@ -563,9 +550,6 @@ impl Scan {
     /// - 前: `pairs` は行の交わりの組、`lit` は行ごとの灯り
     /// - 拒む: 灯り始めと灯り終えの数が合わない列があれば `None`
     /// - 後: 始めと終わりが同じ番号の組のうち、両側のどちらの標本も灯っておらず、前後の行 (列) のどちらへも輪郭が続くもの (`stubs` なら続かないものも) ごとに、行を下から先に、列は上から、番号の一つ前の標本を灯した (足した標本も灯りに数える) @test(a_thin_stroke_keeps_a_sample) @test(the_upper_of_two_thin_strokes_is_kept)
-    /// - 変える: lit
-    ///
-    /// 篩型で絞らない: 交わりはどの形でも (比べて足すだけ)
     #[flux_rs::spec(fn(&Self, &[(i64, Vec<Span>)], &mut BTreeMap<i64, Vec<Span>>, bool) -> Option<()>)]
     fn filled(&self, pairs: &[(i64, Vec<Span>)], lit: &mut BTreeMap<i64, Vec<Span>>, stubs: bool) -> Option<()> {
         let is_lit = |lit: &BTreeMap<i64, Vec<Span>>, row: i64, column: i64| lit.get(&row).is_some_and(|spans| spans.iter().any(|(start, end)| (*start..*end).contains(&column)));
@@ -600,8 +584,6 @@ impl Scan {
 /// # 契約
 /// - 前: `pairs` は行の交わりの組
 /// - 後: 並べた灯り始めと灯り終えを順に組にした、空でない範囲。逆の組 (輪郭が裏返しに重なる所) も、二つの番号の間を灯す @test(straight_edges_light_the_centers_on_both_sides) @test(a_reversed_overlap_is_lit)
-///
-/// 篩型で絞らない: 交わりはどの形でも (選ぶだけ)
 fn bare(pairs: &[(i64, Vec<Span>)]) -> BTreeMap<i64, Vec<Span>> {
     let mut lit = BTreeMap::new();
     for (row, spans) in pairs {

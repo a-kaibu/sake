@@ -37,8 +37,6 @@ impl Edge {
     /// # 契約
     /// - 拒む: 上の端以上で下の端より上の行でなければ `None`
     /// - 後: 行と辺の交わる位置以上の、最小の標本 @kani(gdiplus_edge_crossings)
-    ///
-    /// 篩型で絞らない: 行はどの値でも
     fn crossing(&self, row: i32) -> Option<i32> {
         let place = i64::from(row).wrapping_mul(16);
         let (top, bottom) = (i64::from(self.top.1), i64::from(self.bottom.1));
@@ -67,8 +65,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 角が無ければ辺も無い @test(sake::guests gdipdraw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はゲストの値でどの値でも
     #[must_use]
     pub fn of(corners: &[Spot], smoothing: u32) -> Shape {
         let per = density(smoothing);
@@ -81,8 +77,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 横に長い線 (同じ長さも) は上下に、縦に長い線は左右に半画素ずつ太り、両端は菱形の角で尖る @test(sake::guests gdipdraw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はゲストの値でどの値でも
     #[must_use]
     pub fn swept(from: Spot, to: Spot, smoothing: u32) -> Shape {
         const HALF: i32 = 8;
@@ -109,8 +103,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 標本の行に辺のある画素の行を全て含む @test(sake::guests gdipdraw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 高さはどの値でも
     #[must_use]
     pub fn lines(&self, height: u32) -> Range<u32> {
         let top = self.edges.iter().map(|edge| ceil_div(edge.top.1, 16)).min();
@@ -125,8 +117,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 左から、回る向きの和が 0 から離れて 0 へ戻るまでの範囲 @test(sake::guests gdipdraw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 行はどの値でも
     fn inside(&self, row: i32) -> Vec<Samples> {
         let mut crossings: Vec<(i32, i32)> = self.edges.iter().filter_map(|edge| edge.crossing(row).map(|at| (at, edge.turn))).collect();
         crossings.sort_unstable();
@@ -148,8 +138,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 画素の中の標本の行ごとの、形の中の標本の数の和 @test(sake::guests gdipdraw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[must_use]
     pub fn strip(&self, y: u32, width: u32) -> Strip {
         let first = y.cast_signed().wrapping_mul(self.per.1);

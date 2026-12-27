@@ -19,8 +19,6 @@ const ALL: u8 = 0xF;
 /// # 契約
 /// - 拒む: x から途切れずに書くのでない組は [`Fault::Unmeasured`]
 /// - 後: 書かない組は `None` @test(sake_d3d9_core::d3d8::shaded)
-///
-/// 篩型で絞らない: どの印でも
 pub fn counts(written: &Outputs) -> Result<[Option<u32>; 8], Fault> {
     let mut counts = [None; 8];
     for (count, coordinate) in counts.iter_mut().zip(&written.coordinates) {
@@ -40,8 +38,6 @@ pub fn counts(written: &Outputs) -> Result<[Option<u32>; 8], Fault> {
 ///
 /// # 契約
 /// - 後: 書かない成分と書く成分の両方を持つ色があれば真 @test(sake_d3d9_core::d3d8::shaded)
-///
-/// 篩型で絞らない: どの印でも
 #[must_use]
 pub fn partial_colors(written: &Outputs) -> [bool; 2] {
     written.colors.map(|color| color.written != 0 && color.written != ALL)
@@ -51,8 +47,6 @@ pub fn partial_colors(written: &Outputs) -> [bool; 2] {
 ///
 /// # 契約
 /// - 後: 書いた出力だけを持つ @test(sake_d3d9_core::d3d8::shaded)
-///
-/// 篩型で絞らない: どの値でも
 #[must_use]
 pub fn shaded(made: &Outputs, counts: &[Option<u32>; 8]) -> Shaded {
     let value = |output: Output| (output.written != 0).then_some(output.value);

@@ -203,8 +203,6 @@ const fn id(kind: u32, instance: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: マウスは軸 3 つとボタン 5 つ、キーボードは dinput8.dll が 127、dinput.dll が 128 のキー。番号は重ならない @test(objects_have_distinct_ids) @test(sake::guests dinputobjects::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 世代はどちらでも (表を写すだけ)
 #[must_use]
 pub fn objects(gear: Kind, classic: bool) -> Vec<Object> {
     let mut all = Vec::new();
@@ -257,8 +255,6 @@ const KIND_FLAGS: u32 = 0x5F;
 ///
 /// # 契約
 /// - 後: 使えない旗があれば `Invalid`、測っていない旗があれば `Unmeasured`、番号や属性を求める旗があれば `Nothing`、他は種類の欄 @test(filters_select_by_kind) @test(sake::guests dinputobjects::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (比べるだけ)
 #[must_use]
 pub const fn filter(flags: u32) -> Filter {
     if flags & INVALID_FLAGS != 0 {
@@ -276,8 +272,6 @@ pub const fn filter(flags: u32) -> Filter {
 ///
 /// # 契約
 /// - 後: 0 は全て、他は dwType の種類が重なるもの @test(filters_select_by_kind)
-///
-/// 篩型で絞らない: 欄はどの値でも (比べるだけ)
 #[must_use]
 pub const fn matches(object: &Object, kinds: u32) -> bool {
     kinds == 0 || object.id & kinds != 0
@@ -296,8 +290,6 @@ pub struct Wanted {
 ///
 /// # 契約
 /// - 後: DIPH_BYOFFSET は据えた形式 `shape` の置き場、DIPH_BYID は dwType の一致するもの。無ければ DIERR_OBJECTNOTFOUND。DIPH_BYUSAGE は E_NOTIMPL、他の dwHow は DIERR_INVALIDPARAM @test(every_object_is_found_by_its_id) @test(sake::guests dinputobjects::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (比べるだけ)
 pub fn find(all: &[Object], shape: Option<Shape>, wanted: Wanted) -> Result<Object, u32> {
     for object in all {
         let found = match wanted.how {
@@ -374,8 +366,6 @@ const fn class(kind: u32, classic: bool) -> Option<Result<Class, ()>> {
 ///
 /// # 契約
 /// - 後: 知らない旗か種類 5 は `Invalid`、測っていない種類は `Unmeasured`。他はマウス、キーボードの順で、DIEDFL_INCLUDEALIASES はそれぞれの後にエミュレーションの二つを足す。DIEDFL_FORCEFEEDBACK は何も並べない @test(enumeration_lists_mice_first) @test(sake::guests dinputobjects::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類と旗はどの値でも (比べるだけ)
 #[must_use]
 pub fn enumerate(request: Request, classic: bool) -> Enumeration {
     if request.flags & !KNOWN_DEVICE_FLAGS != 0 {
@@ -418,8 +408,6 @@ const NAME: usize = 260;
 ///
 /// # 契約
 /// - 後: A は 0x244 と DirectX 3 の 0x230、W は 0x44C と 0x438 @test(sake::guests dinputobjects::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[must_use]
 pub const fn instance_size(size: u32, wide: bool) -> bool {
     matches!((size, wide), (0x244 | 0x230, false) | (0x44C | 0x438, true))
@@ -429,8 +417,6 @@ pub const fn instance_size(size: u32, wide: bool) -> bool {
 ///
 /// # 契約
 /// - 後: A は 0x13C と DirectX 3 の 0x124、W は 0x240 と 0x228 @test(sake::guests dinputobjects::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[must_use]
 pub const fn object_size(size: u32, wide: bool) -> bool {
     matches!((size, wide), (0x13C | 0x124, false) | (0x240 | 0x228, true))
@@ -482,8 +468,6 @@ impl Record {
 ///
 /// # 契約
 /// - 後: 長さは `size` @test(records_have_their_size) @test(sake::guests dinputobjects::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (その長さに切るだけ)
 #[must_use]
 pub fn instance(listed: Listed, form: Form, size: u32) -> Vec<u8> {
     let name = match listed.gear {
@@ -503,8 +487,6 @@ pub fn instance(listed: Listed, form: Form, size: u32) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: 長さは `size` @test(records_have_their_size) @test(sake::guests dinputobjects::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (その長さに切るだけ)
 #[must_use]
 pub fn record(object: &Object, wide: bool, size: u32) -> Vec<u8> {
     let mut record = Record::new(size, wide);

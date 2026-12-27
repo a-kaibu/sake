@@ -1468,3 +1468,9 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 
 - WM_UAHDRAWMENUITEM の状態の語は、MF_GRAYED だけなら MF_GRAYED と MF_DISABLED の両方と同じ (ODS_GRAYED と ODS_DISABLED)、MF_DISABLED だけなら ODS_DISABLED だけ。
 - 項目の長方形の画素は、三つの状態がどれも同じで、状態の無い項目と違う (CI の Windows で GetWindowDC から読んだ)。
+
+## SetFocus(NULL) (guest/nullfocus)
+
+- フォーカスがあれば最後のエラーを 0 にして、そのウィンドウへ WM_KILLFOCUS (wParam 0) と WM_IME_SETCONTEXT (0) を送り、前のフォーカスを返す。活性のウィンドウは変わらない。
+- フォーカスが無ければ 0 を返すだけで、最後のエラーは変えない。
+- フォーカスの無いところから SetFocus で当てるときは、最後のエラーを 0 にしてから WM_IME_SETCONTEXT と WM_SETFOCUS を送る。

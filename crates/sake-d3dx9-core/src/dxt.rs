@@ -45,8 +45,6 @@ impl Codec {
     ///
     /// # 契約
     /// - 後: 名前の 4 文字 @test(codes_round_trip)
-    ///
-    /// 篩型で絞らない: 形式はどれでも (表を引くだけ)
     #[must_use]
     pub const fn code(self) -> u32 {
         u32::from_le_bytes(match self {
@@ -63,8 +61,6 @@ impl Codec {
     /// # 契約
     /// - 拒む: 他の値は `None`
     /// - 後: その値の形式 @test(codes_round_trip)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (表を引くだけ)
     #[must_use]
     pub fn from_code(code: u32) -> Option<Codec> {
         Codec::ALL.into_iter().find(|codec| codec.code() == code)
@@ -74,8 +70,6 @@ impl Codec {
     ///
     /// # 契約
     /// - 後: DXT1 は 8、他は 16 @test(encoded_blocks_have_the_codecs_size)
-    ///
-    /// 篩型で絞らない: 形式はどれでも (表を引くだけ)
     #[must_use]
     pub const fn block_bytes(self) -> u32 {
         match self {
@@ -88,8 +82,6 @@ impl Codec {
     ///
     /// # 契約
     /// - 後: 塊の数 (幅を 4 で割って切り上げ、0 は 1) 掛ける塊のバイト数 @test(sizes_count_whole_blocks)
-    ///
-    /// 篩型で絞らない: 幅はどの値でも (収まらなければ最大で止まる)
     #[must_use]
     pub const fn row_bytes(self, width: u32) -> u32 {
         blocks(width).saturating_mul(self.block_bytes())
@@ -99,8 +91,6 @@ impl Codec {
     ///
     /// # 契約
     /// - 後: 塊の行の数掛ける [`Codec::row_bytes`] @test(sizes_count_whole_blocks)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (収まらなければ最大で止まる)
     #[must_use]
     pub fn level_bytes(self, size: Size<u32>) -> u64 {
         u64::from(blocks(size.height)).saturating_mul(u64::from(self.row_bytes(size.width)))
@@ -131,8 +121,6 @@ fn placed(at: u32, start: u32, side: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 同じ形式で幅も高さも 4 の倍数なら `true` @test(only_whole_blocks_are_copied)
-///
-/// 篩型で絞らない: 大きさはどの値でも (割るだけ)
 #[must_use]
 pub fn copied(from: Option<Codec>, to: Codec, size: Size<u32>) -> bool {
     from == Some(to) && size.width.is_multiple_of(SIDE) && size.height.is_multiple_of(SIDE)
@@ -143,8 +131,6 @@ pub fn copied(from: Option<Codec>, to: Codec, size: Size<u32>) -> bool {
 /// # 契約
 /// - 拒む: `data` が [`Codec::level_bytes`] より短ければ `None`
 /// - 後: `width * height` 画素 @test(decoded_levels_have_every_pixel) @test(sake::guests d3dxtexdxt::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさとバイトはどの値でも (足りなければ `None`)
 #[must_use]
 pub fn decode(codec: Codec, data: &[u8], size: Size<u32>, control: u16) -> Option<Vec<[f32; 4]>> {
     let x87 = Decoder(Floats::new(Mode::NEAREST, control));
@@ -281,8 +267,6 @@ fn unpacked(word: u16) -> [f32; 3] {
 /// # 契約
 /// - 拒む: `colors` が `width * height` より少ないか、表の外を読む塊 (kikizake の D3DX9.LOAD.FORMAT) は `None`
 /// - 後: [`Codec::level_bytes`] バイト @test(encoded_blocks_have_the_codecs_size) @test(sake::guests d3dxtexdxt::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさと画素はどの値でも (作れなければ `None`)
 #[must_use]
 pub fn encode(codec: Codec, colors: &[[f32; 4]], size: Size<u32>, dither: bool, control: u16) -> Option<Vec<u8>> {
     let x87 = Floats::new(Mode::NEAREST, control | CHOP);
