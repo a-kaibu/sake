@@ -3,7 +3,7 @@
 
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage;
-pub(super) use sake_ole32_core::guid::{PLAIN_LEN, equality, plain_id, plain_text};
+pub(super) use sake_ole32_core::guid::{PLAIN_LEN, equality, plain_id};
 
 use super::Rpcrt4;
 

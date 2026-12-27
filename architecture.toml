@@ -1051,7 +1051,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 4
 
 [component.sake-shader]
 about = "シェーダーのバイトコードの解析と HLSL の前処理。バイト列だけを見る"

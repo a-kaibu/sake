@@ -7,6 +7,15 @@ mod tests;
 
 /// 最高の版 (2.2)。
 pub const HIGHEST: u16 = 0x0202;
+/// WSADATA の説明の文 (szDescription、4 バイト目から)。
+const DESCRIPTION: &[u8] = b"WinSock 2.0\0";
+/// WSADATA の状態の文 (szSystemStatus、261 バイト目から)。
+const STATUS: &[u8] = b"Running\0";
+/// WSADATA の szSystemStatus の位置。
+const STATUS_AT: u32 = 4 + 257;
+/// WSADATA の iMaxSockets の位置 (iMaxUdpDg が続く)。
+const LIMITS_AT: u32 = STATUS_AT + 129;
+
 /// 頼んだ版に WSAStartup が書く WSADATA の欄と答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Negotiated {
@@ -33,5 +42,15 @@ pub const fn negotiate(requested: u16) -> Option<Negotiated> {
         0x0002 | 0x0202 => Some(Negotiated { version: requested, max_sockets: 0, max_udp: 0, supported: true }),
         0x0303 => Some(Negotiated { version: HIGHEST, max_sockets: 0, max_udp: 0, supported: true }),
         _ => None,
+    }
+}
+
+impl Negotiated {
+    /// 番地 `data` の WSADATA へ書くもの (番地と内容)。lpVendorInfo と文字列の後ろは書かない。
+    #[must_use]
+    pub fn writes(self, data: u32) -> [(u32, Vec<u8>); 3] {
+        let head = [self.version.to_le_bytes().as_slice(), &HIGHEST.to_le_bytes(), DESCRIPTION].concat();
+        let limits = [self.max_sockets.to_le_bytes(), self.max_udp.to_le_bytes()].concat();
+        [(data, head), (data.wrapping_add(STATUS_AT), STATUS.to_vec()), (data.wrapping_add(LIMITS_AT), limits)]
     }
 }
