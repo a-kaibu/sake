@@ -7,6 +7,9 @@
 #include "out.h"
 #include "user.h"
 
+typedef unsigned short WCHAR;
+typedef unsigned char BYTE;
+
 IMPORT BOOL WINAPI InitCommonControlsEx(const DWORD *init);
 IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
 IMPORT ATOM WINAPI RegisterClassW(const void *wc);
@@ -100,6 +103,8 @@ static HWND list;
 static BOOL logging;
 static void *original;
 static DWORD seen;
+/* 読む呼び出しに渡した入れ物。親に届く pszText がこれかを書く。 */
+static void *given;
 
 static void field(const char *name, DWORD value) {
     put(" ");
@@ -137,9 +142,26 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
             static WCHAR wide[] = {0x00E9, 0x65E5, 'z', 0};
             static char ansi[] = "\xe9z";
             field("item", (DWORD)info->item.item);
+            field("param", (DWORD)info->item.param);
             field("subitem", (DWORD)info->item.subitem);
             field("max", (DWORD)info->item.text_max);
-            info->item.text = info->header.code == LVN_GETDISPINFOW ? (void *)wide : (void *)ansi;
+            field("own", (DWORD)(info->item.text == given));
+            /* 利用者の値 66 の項目は、渡された入れ物に書く。他は自分の文字を指し返す。 */
+            if (info->item.param == 66) {
+                if (info->header.code == LVN_GETDISPINFOW) {
+                    WCHAR *into = (WCHAR *)info->item.text;
+                    into[0] = 0x00E9;
+                    into[1] = 'w';
+                    into[2] = 0;
+                } else {
+                    char *into = (char *)info->item.text;
+                    into[0] = '\xe9';
+                    into[1] = 'a';
+                    into[2] = 0;
+                }
+            } else {
+                info->item.text = info->header.code == LVN_GETDISPINFOW ? (void *)wide : (void *)ansi;
+            }
         }
         put("\r\n");
         return 0;
@@ -173,12 +195,14 @@ static void texts(const char *name, int row, int sub, int room) {
     item.subitem = sub;
     item.text = wide;
     item.text_max = room;
+    given = wide;
     line("  wide.length", (DWORD)SendMessageW(list, LVM_GETITEMTEXTW, (WPARAM)row, (LPARAM)&item));
     put("  wide");
     put_wide(wide);
     put("\r\n");
     item.text = ansi;
     item.text_max = room;
+    given = ansi;
     line("  ansi.length", (DWORD)SendMessageW(list, LVM_GETITEMTEXTA, (WPARAM)row, (LPARAM)&item));
     put("  ansi");
     put_ansi(ansi);
@@ -194,6 +218,7 @@ static void get(const char *name, UINT message, int row) {
     }
     item.item = row;
     item.text = buffer;
+    given = buffer;
     call(name, message, 0, &item);
     line("  param", (DWORD)item.param);
     line("  own", (DWORD)(item.text == buffer));
@@ -270,6 +295,12 @@ void entry(void) {
     call("subitem.wide", LVM_SETITEMTEXTW, 0, &item);
     item.text = third;
     call("subitem.ansi", LVM_SETITEMTEXTA, 1, &item);
+    item.mask = LVIF_TEXT | LVIF_PARAM;
+    item.item = 4;
+    item.subitem = 0;
+    item.text = CALLBACK_TEXT;
+    item.param = 66;
+    call("insert.writes", LVM_INSERTITEMW, 0, &item);
     texts("row.0", 0, 0, 32);
     texts("row.0.sub", 0, 1, 32);
     texts("row.0.short", 0, 0, 3);
@@ -279,10 +310,13 @@ void entry(void) {
     texts("row.2", 2, 0, 32);
     texts("row.3", 3, 0, 32);
     texts("row.3.short", 3, 0, 2);
+    texts("row.4", 4, 0, 32);
     get("get.wide", LVM_GETITEMW, 0);
     get("get.ansi", LVM_GETITEMA, 0);
     get("get.wide.callback", LVM_GETITEMW, 3);
     get("get.ansi.callback", LVM_GETITEMA, 3);
+    get("get.wide.writes", LVM_GETITEMW, 4);
+    get("get.ansi.writes", LVM_GETITEMA, 4);
     item.mask = LVIF_TEXT | LVIF_PARAM;
     item.item = 0;
     item.subitem = 0;
