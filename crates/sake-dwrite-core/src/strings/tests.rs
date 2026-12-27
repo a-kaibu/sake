@@ -72,6 +72,20 @@ fn a_locale_is_found_by_its_name() {
 
 proptest! {
     #[test]
+    fn a_locale_is_found_however_it_is_cased(wanted in "(en-us|ja-jp|fr-fr)", shout: bool) {
+        let table = one();
+        let mut memory = memory();
+        let written = if shout { wanted.to_uppercase() } else { wanted.clone() };
+        let bytes: Vec<u8> = written.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
+        Guest::new(&mut memory, process()).write(Va::new(NAME), &bytes).unwrap();
+        let answered = find_locale_name(strings(&table, &mut memory), (ComObject(1), Va::new(NAME), Va::new(OUT), Va::new(OUT + 4)));
+        let position = ["en-us", "ja-jp"].iter().position(|locale| *locale == wanted);
+        prop_assert_eq!(answered, Ok(Answer::new(0)));
+        prop_assert_eq!(word(&mut memory, OUT), position.map_or(u32::MAX, |at| at as u32));
+        prop_assert_eq!(word(&mut memory, OUT + 4), u32::from(position.is_some()));
+    }
+
+    #[test]
     fn a_name_is_copied_as_far_as_the_room(units in proptest::collection::vec(1_u16.., 0..20), room in 0_u32..30) {
         let mut memory = memory();
         let mut guest = Guest::new(&mut memory, process());

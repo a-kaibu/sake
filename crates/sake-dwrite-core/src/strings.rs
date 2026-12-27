@@ -92,7 +92,7 @@ enum Part {
 }
 
 /// ポインタ `this` の文字列の並び。
-fn texts<'a>(table: &'a dyn Table, this: ComObject) -> Result<&'a Texts, Halt> {
+fn texts(table: &dyn Table, this: ComObject) -> Result<&Texts, Halt> {
     table.texts(this).ok_or(Halt::Refused(DwriteCase::NotObject.into()))
 }
 
