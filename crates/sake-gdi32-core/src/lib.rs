@@ -13,6 +13,7 @@ pub mod extpen;
 pub mod halftone;
 pub mod line;
 pub mod look;
+pub mod making;
 pub mod metafile;
 pub mod mono;
 pub mod packed;
@@ -25,6 +26,7 @@ pub mod shared;
 pub mod sprite;
 pub mod stencil;
 pub mod stretch;
+pub mod strip;
 pub mod surface;
 pub mod tile;
 

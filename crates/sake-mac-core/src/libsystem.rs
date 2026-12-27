@@ -5,6 +5,7 @@
 //!
 //! macOS のシステムコールは、失敗なら桁上げの旗を立てて RAX に errno を返す。C の関数は errno へ書いて -1 を返す。
 
+use crate::ctype;
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::stdio::Function;
@@ -173,6 +174,8 @@ const FILE: usize = 64;
 const DESCRIPTOR: usize = 18;
 /// 環境の並び (`envp`) の番地を置く位置。実行の側が始める前に書く。
 pub const ENVIRONMENT: usize = FILES + FILE * (STREAMS.len() + 1);
+/// `_DefaultRuneLocale` を置く位置。
+const RUNES: usize = ENVIRONMENT + 8;
 /// 標準入力の `FILE *` の変数の名前と、位置と、指す `FILE` の位置。
 const INPUT: (&[u8], usize, usize) = (b"___stdinp", POINTERS + 8 * STREAMS.len(), FILES + FILE * STREAMS.len());
 
@@ -209,6 +212,17 @@ const fn to_errno(after: usize) -> [u8; 4] {
     // (コードは一枚の頁に収まるので、距離は一頁より小さく、下の四バイトが全て)
     let [a, b, c, d, ..] = PAGE.saturating_sub(after).to_le_bytes();
     [a, b, c, d]
+}
+
+/// `__maskrune(rune, mask)`: C のロケールでは 256 より前の文字の種類と `mask` の論理積で、他は 0。
+fn maskrune(code: &mut Vec<u8>) {
+    // xor eax, eax ; cmp edi, 256 ; jae done ; lea rcx, [rip + __runetype]
+    code.extend_from_slice(&[0x31, 0xC0, 0x81, 0xFF, 0x00, 0x01, 0x00, 0x00, 0x73, 0x0E, 0x48, 0x8D, 0x0D]);
+    let after = code.len().saturating_add(4);
+    let [a, b, c, d, ..] = PAGE.saturating_add(RUNES).saturating_add(ctype::TYPES).saturating_sub(after).to_le_bytes();
+    code.extend_from_slice(&[a, b, c, d]);
+    // mov edi, edi ; mov eax, [rcx + rdi * 4] ; and eax, esi ; done: ret
+    code.extend_from_slice(&[0x89, 0xFF, 0x8B, 0x04, 0xB9, 0x21, 0xF0, 0xC3]);
 }
 
 /// システムコール `number` を呼ぶ C の関数を足す。
@@ -359,7 +373,7 @@ pub fn library(base: u64) -> Library {
     abort(&mut code);
     symbols.push((b"_isatty", begin(&mut code)));
     isatty(&mut code);
-    for (name, bytes) in strings::FUNCTIONS.into_iter().chain([CHKSTK, ONCE]) {
+    for (name, bytes) in strings::FUNCTIONS.into_iter().chain([CHKSTK, (b"____chkstk_darwin", CHKSTK.1), ONCE]) {
         symbols.push((name, begin(&mut code)));
         code.extend_from_slice(bytes);
     }
@@ -369,6 +383,8 @@ pub fn library(base: u64) -> Library {
         symbols.push((name, begin(&mut code)));
         checked(&mut code, target, aborting);
     }
+    symbols.push((b"___maskrune", begin(&mut code)));
+    maskrune(&mut code);
     for (name, function) in HOSTED {
         symbols.push((name, begin(&mut code)));
         // mov r10, rcx (四つめの引数。syscall は RCX を壊す) ; 呼び出し ; ret
@@ -386,6 +402,9 @@ pub fn library(base: u64) -> Library {
     symbols.push((GUARD.0, PAGE.saturating_add(GUARD.1)));
     data.resize(ENVIRONMENT.saturating_add(8), 0);
     symbols.push((b"_environ", PAGE.saturating_add(ENVIRONMENT)));
+    data.resize(RUNES, 0);
+    data.extend_from_slice(&ctype::locale());
+    symbols.push((b"__DefaultRuneLocale", PAGE.saturating_add(RUNES)));
     let mut streams = [(0, 0); 2];
     for ((slot, stream), (name, descriptor)) in (0_usize..).zip(&mut streams).zip(STREAMS) {
         let pointer = POINTERS.saturating_add(slot.saturating_mul(8));

@@ -28,8 +28,9 @@ use sake::run::CodePage;
 mod proofs;
 
 /// 資源の関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     row!(User32, "LoadImageA", load_image_a, loads Unmeasured),
+    row!(User32, "LoadImageW", load_image_w, loads Unmeasured),
     row!(User32, "LoadStringA", portable load_string_a, crate::frame::FirstUse::BOTH),
     row!(User32, "LoadStringW", portable load_string_w, crate::frame::FirstUse::WideString),
 ];
@@ -53,31 +54,49 @@ const fn is_shared_small_icon(kind: u32, [width, height]: [u32; 2], flags: u32) 
     kind == IMAGE_ICON && width == SMALL_ICON && height == SMALL_ICON && flags == LR_SHARED
 }
 
+/// `LoadImageA(hinst, name, type, cx, cy, flags)`。
+///
+/// # 契約
+/// - 後: [`load_image`] の ANSI の名前の呼び出し @test(sake::guests image::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, ValueType, Extent, Extent, Flags)) -> Result<Reply, End>)]
+fn load_image_a(ctx: &mut Ctx<'_, '_, User>, args: (Hinstance, Va, ValueType, Extent, Extent, Flags)) -> Result<Reply, End> {
+    load_image(ctx, super::Encoding::Ansi, args)
+}
+
+/// `LoadImageW(hinst, name, type, cx, cy, flags)`。
+///
+/// # 契約
+/// - 後: [`load_image`] の広い文字の名前の呼び出し @test(sake::guests loadimagew::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, ValueType, Extent, Extent, Flags)) -> Result<Reply, End>)]
+fn load_image_w(ctx: &mut Ctx<'_, '_, User>, args: (Hinstance, Va, ValueType, Extent, Extent, Flags)) -> Result<Reply, End> {
+    load_image(ctx, super::Encoding::Wide, args)
+}
+
 /// モジュールの資源の像を読む。
 ///
 /// # 契約
 /// - 拒む: hinst が NULL (系の像)、LR_LOADFROMFILE、IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR 以外の種類、資源のディレクトリのあるモジュールの [`is_shared_small_icon`] でない像と無い名前、[`super::rescursor::load_icon`] の拒むもの、どのモジュールでもないハンドルは `Unsupported`
 /// - 後: 資源のディレクトリの無い実行ファイルとゲストの DLL は、名前に関わらず NULL と ERROR_RESOURCE_DATA_NOT_FOUND 。あるモジュールの共有の 16x16 のアイコンは [`super::rescursor::load_icon`] @test(sake::guests image::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, ValueType, Extent, Extent, Flags)) -> Result<Reply, End>)]
-fn load_image_a(ctx: &mut Ctx<'_, '_, User>, (hinst, name, kind, cx, cy, flags): (Hinstance, Va, ValueType, Extent, Extent, Flags)) -> Result<Reply, End> {
-    const API: &str = "LoadImageA";
+#[flux_rs::spec(fn(&mut Ctx<User>, super::Encoding, (Hinstance, Va, ValueType, Extent, Extent, Flags)) -> Result<Reply, End>)]
+fn load_image(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, (hinst, name, kind, cx, cy, flags): (Hinstance, Va, ValueType, Extent, Extent, Flags)) -> Result<Reply, End> {
+    let api = encoding.pick("LoadImageA", "LoadImageW");
     if hinst.0 == 0 {
-        return Err(unsupported(API, User32Case::NullInstanceSystemImage));
+        return Err(unsupported(api, User32Case::NullInstanceSystemImage));
     }
     if flags.0 & LR_LOADFROMFILE != 0 {
-        return Err(unsupported(API, User32Case::LoadFromFile));
+        return Err(unsupported(api, User32Case::LoadFromFile));
     }
     if kind.0 > IMAGE_LAST {
-        return Err(unsupported(API, User32Case::OtherImageType));
+        return Err(unsupported(api, User32Case::OtherImageType));
     }
     let Ok(resources) = ctx.core().resources_of(hinst.0) else {
-        return Err(unsupported(API, User32Case::NotImageHandle));
+        return Err(unsupported(api, User32Case::NotImageHandle));
     };
     if resources.is_some() {
         if is_shared_small_icon(kind.0, [cx.0, cy.0].map(i32::cast_unsigned), flags.0) {
-            return super::rescursor::load_icon(ctx, super::Encoding::Ansi, API, (hinst, name), super::cursor::IconSize::Small);
+            return super::rescursor::load_icon(ctx, encoding, api, (hinst, name), super::cursor::IconSize::Small);
         }
-        return Err(unsupported(API, User32Case::ModuleImageWithResources));
+        return Err(unsupported(api, User32Case::ModuleImageWithResources));
     }
     ctx.fail(WinError::RESOURCE_DATA_NOT_FOUND, 0)
 }

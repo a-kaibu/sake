@@ -6,9 +6,11 @@
 use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::{Point, Size};
 use sake_save::Save;
+use sake_gdi32_core::strip::{Channel, Veil, Window, asked, spread};
 use kome::Resource;
 
 use super::super::palette::HALFTONE_ENTRIES;
+pub use sake_gdi32_core::strip::{Place, Share};
 use super::super::{Dib, Object, Spare};
 use super::super::api::{dib_bits, dib_mapped};
 use super::*;
@@ -160,17 +162,6 @@ pub fn copied_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, source: Hgdi
     Ok(Some(Copied { size, pixels }))
 }
 
-/// 写す先の左上 (`x`, `y`) と大きさ、転送元の左上。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Place {
-    /// 写す先の左上。
-    pub to: (i32, i32),
-    /// 大きさ。
-    pub size: (i32, i32),
-    /// 転送元の左上。
-    pub from: (i32, i32),
-}
-
 /// `source` の一部を `onto` へ写す。
 ///
 /// # 契約
@@ -197,12 +188,9 @@ pub fn stamp_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, onto: Side, so
     blit(ctx, api, &target, area, (&source.pixels, mix, shift), (stamp.code(), &Pattern::Solid(0)))
 }
 
-/// 頼まれた左上と大きさ (負なら 0) の矩形。
-///
-/// # 契約
-/// - 後: 左上からの矩形で、幅と高さは 0 以上 @test(sake::guests imageops::the_default_host_matches_windows)
-fn asked([left, top, width, height]: [i32; 4]) -> Area {
-    Area::at(Point { x: i64::from(left), y: i64::from(top) }, Size { width: i64::from(width.max(0)), height: i64::from(height.max(0)) })
+/// 左上と大きさの並びで頼まれた矩形。
+fn boxed([left, top, width, height]: [i32; 4]) -> Area {
+    asked(Point { x: left, y: top }, sake_geom::Size { width, height })
 }
 
 /// ビットマップの矩形の画素を `pixel(x, y, 今の値)` の値にする (値はビットマップの形式の生の値、32 ビットは 0xAARRGGBB)。
@@ -213,7 +201,7 @@ fn asked([left, top, width, height]: [i32; 4]) -> Area {
 #[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, &str, Hgdi, [i32; 4], F) -> Result<(), End>)]
 pub fn edit_strip<F: FnMut(u32, u32, u32) -> u32>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, area: [i32; 4], mut pixel: F) -> Result<(), End> {
     let target = on_bitmap(ctx, api, bitmap)?;
-    for part in target.clip.intersect(asked(area)).areas() {
+    for part in target.clip.intersect(boxed(area)).areas() {
         paint(ctx, &target.pixels, *part, |x, y, old| Ok(pixel(x, y, old)))?;
     }
     Ok(())
@@ -228,17 +216,10 @@ pub fn edit_strip<F: FnMut(u32, u32, u32) -> u32>(ctx: &mut Ctx<'_, '_, Gdi>, ap
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, [i32; 4]) -> Result<Vec<Option<u32>>, End>)]
 pub fn strip_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, area: [i32; 4]) -> Result<Vec<Option<u32>>, End> {
     let source = on_bitmap(ctx, api, bitmap)?;
-    let asked = asked(area);
+    let asked = boxed(area);
     let within = asked.intersect(source.pixels.layout().bounds());
-    let mut read = if within.is_empty() { Vec::new() } else { source_pixels(ctx, api, &source.pixels, within, (&source.pixels, Mix::Same, Placing::Copied))? }.into_iter();
-    let mut pixels = Vec::new();
-    for y in asked.top..asked.bottom {
-        for x in asked.left..asked.right {
-            let inside = x >= within.left && x < within.right && y >= within.top && y < within.bottom;
-            pixels.push(if inside { Some(read.next().ok_or(state("ビットマップの画素の数"))?) } else { None });
-        }
-    }
-    Ok(pixels)
+    let read = if within.is_empty() { Vec::new() } else { source_pixels(ctx, api, &source.pixels, within, (&source.pixels, Mix::Same, Placing::Copied))? };
+    spread(Window { asked, within }, read).ok_or(state("ビットマップの画素の数"))
 }
 
 /// マスク `mask` の白い画素に当たる `bitmap` の画素を、`color` (上の 8 ビットは 0) にする。二つのビットマップの同じ矩形を使う。
@@ -251,12 +232,10 @@ pub fn tint_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, m
     let target = on_bitmap(ctx, api, bitmap)?;
     let mask = on_bitmap(ctx, api, mask)?;
     let raw = to_raw(color, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?;
-    let Place { to: (x, y), size: (width, height), from: (sx, sy) } = place;
-    let shift = (i64::from(sx).saturating_sub(i64::from(x)), i64::from(sy).saturating_sub(i64::from(y)));
-    let area = asked([x, y, width, height]);
-    let within = area.intersect(mask.pixels.layout().bounds().shift(Point { x: shift.0.wrapping_neg(), y: shift.1.wrapping_neg() }));
+    let shift = place.shift();
+    let within = place.onto().intersect(mask.pixels.layout().bounds().shift(Point { x: shift.x.wrapping_neg(), y: shift.y.wrapping_neg() }));
     for part in target.clip.intersect(within).areas() {
-        let from = part.shift(Point { x: shift.0, y: shift.1 });
+        let from = part.shift(shift);
         let mut covers = source_pixels(ctx, api, &mask.pixels, from, (&mask.pixels, Mix::Same, Placing::Copied))?.into_iter();
         paint(ctx, &target.pixels, *part, |_, _, old| Ok(if covers.next().ok_or(state("マスクの画素の数"))? & !TOP == 0 { old } else { raw }))?;
     }
@@ -275,17 +254,6 @@ pub fn holds_color(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, colo
     Ok(from_raw(raw, depth, pixels.palette()) == Some(color))
 }
 
-/// 混ぜる割合。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Share {
-    /// 画像と相手を半分ずつ。
-    #[save(1)]
-    Half,
-    /// 画像を 3、相手を 1。
-    #[save(2)]
-    Quarter,
-}
-
 /// ビットマップ `bitmap` の一部を `other` (`None` なら写す先に今ある画素) と混ぜて、同じビットマップの別の所へ写す。
 ///
 /// # 契約
@@ -294,49 +262,15 @@ pub enum Share {
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, Place, Option<Rgb>, Share) -> Result<(), End>)]
 pub fn mix_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, place: Place, other: Option<Rgb>, share: Share) -> Result<(), End> {
     let layout = on_bitmap(ctx, api, bitmap)?.pixels.layout();
-    let bits = match layout.depth() {
-        Depth::Rgb555 => 5,
-        Depth::Rgb24 | Depth::Rgb32 => 8,
+    let channel = match layout.depth() {
+        Depth::Rgb555 => Channel::Five,
+        Depth::Rgb24 | Depth::Rgb32 => Channel::Eight,
         Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 | Depth::Rgb565 => return Err(state("混ぜる帯の画素の形")),
     };
     let other = other.and_then(|color| to_raw(color, layout.depth(), &[]));
     let (columns, lines) = (layout.width().min(i32::MAX.cast_unsigned()).cast_signed(), layout.height().min(i32::MAX.cast_unsigned()).cast_signed());
     let mut pixels = strip_pixels(ctx, api, bitmap, [0, 0, columns, lines])?;
-    let index = |x: i32, y: i32| {
-        let inside = x >= 0 && y >= 0 && x < columns && y < lines;
-        if inside { usize::try_from(i64::from(y).saturating_mul(i64::from(columns)).saturating_add(i64::from(x))).ok() } else { None }
-    };
-    let Place { to: (x, y), size: (width, height), from: (sx, sy) } = place;
-    for row in 0..height {
-        for column in 0..width {
-            let from = index(sx.saturating_add(column), sy.saturating_add(row)).and_then(|at| pixels.get(at).copied()).flatten();
-            let to = index(x.saturating_add(column), y.saturating_add(row));
-            let (Some(image), Some(slot)) = (from, to.and_then(|at| pixels.get_mut(at))) else { continue };
-            *slot = slot.map(|old| mixed(image, other.absent(Absent::Omitted, old), bits, share));
-        }
-    }
+    Veil { size: sake_geom::Size { width: columns, height: lines }, place, other, channel, share }.apply(&mut pixels);
     let mut next = pixels.into_iter();
     edit_strip(ctx, api, bitmap, [0, 0, columns, lines], |_, _, old| next.next().flatten().absent(Absent::PastEnd, old))
-}
-
-/// 成分が `bits` ビットずつ三つ並ぶ画素の値 `one` と `other` を混ぜた値。
-///
-/// # 契約
-/// - 後: 各成分が、`Half` は和の半分 (8 ビットより短い成分は、それぞれの半分の切り捨ての和)、`Quarter` は `one` の 3 倍と `other` の和の 4 分の 1 (切り捨て)。三つの成分の外のビットは 0 @kani(gdi_mixed) @test(sake::guests imageramp::the_default_host_matches_windows)
-pub(crate) const fn mixed(one: u32, other: u32, bits: u32, share: Share) -> u32 {
-    let low = 1u32.wrapping_shl(bits).wrapping_sub(1);
-    let mut whole = 0;
-    let mut place = 0;
-    while place < 3 {
-        let shift = bits.wrapping_mul(place);
-        let (image, partner) = (one.wrapping_shr(shift) & low, other.wrapping_shr(shift) & low);
-        let part = match share {
-            Share::Half if bits < 8 => (image >> 1).wrapping_add(partner >> 1),
-            Share::Half => image.midpoint(partner),
-            Share::Quarter => image.wrapping_mul(3).wrapping_add(partner).wrapping_shr(2),
-        };
-        whole |= (part & low).wrapping_shl(shift);
-        place = place.wrapping_add(1);
-    }
-    whole
 }

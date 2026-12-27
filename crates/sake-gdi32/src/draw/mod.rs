@@ -53,8 +53,6 @@ use sake_raster::gdi::figure::Spot;
 use sake_raster::gdi::plane::{Patch, Plane};
 pub use self::pixel::draw_bitmap;
 pub use self::strip::{Copied, Grain, Place, Share, Side, Stamp, copied_bitmap, edit_strip, holds_color, make_strip, mix_strip, stamp_strip, strip_pixels, strip_size, tint_strip};
-#[cfg(kani)]
-pub(super) use self::strip::mixed;
 pub use self::rect::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
 pub(super) use self::shape::*;
 pub(super) use self::trace::*;

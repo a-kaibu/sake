@@ -213,18 +213,24 @@ mod tests {
         assert_eq!(fan_out("    needs: gate\n    strategy:\n      matrix:\n        a: 1\n    needs: gate\n    strategy:\n      max-parallel: 2\n      matrix:\n"), (1, 2));
     }
 
-    /// `workflow` の組に分けるジョブ (`matrix.share`) のうち、main の push で二つずつに絞っていないもの。
+    /// `workflow` の組に分けるジョブ (`matrix.share`) のうち、main の毎時の run で二つずつに絞っていないもの。
     fn crowding(workflow: &str) -> usize {
         workflow.split("      matrix:\n        share: ").collect::<Vec<_>>().split_last().map_or(0, |(_, heads)| {
-            heads.iter().filter(|head| !head.lines().last().is_some_and(|line| line.trim_start().starts_with("max-parallel: ${{ github.event_name == 'push' && 2 || "))).count()
+            heads.iter().filter(|head| !head.lines().last().is_some_and(|line| line.trim_start().starts_with("max-parallel: ${{ github.event.schedule == '7 * * * *' && 2 || "))).count()
         })
     }
 
     #[test]
-    fn a_push_to_main_leaves_runners_for_pull_requests() {
+    fn a_run_on_main_leaves_runners_for_pull_requests() {
+        let ci = include_str!("../../../.github/workflows/ci.yml");
+        assert!(ci.contains("\non:\n") && !ci.contains("\n  push:"), "main の CI は push のたびでなく毎時走らせる");
+        // 毎時の run を見分ける式は、予定の時刻と同じ書き方でないと、毎時の run が全件になる。
+        let hourly = ci.split_once("- cron: '").and_then(|(_, rest)| rest.split_once('\'')).map(|(cron, _)| format!("github.event.schedule == '{cron}'"));
+        assert!(hourly.is_some_and(|hourly| ci.contains(&format!("SAKE_HOURLY: ${{{{ {hourly} }}}}"))));
+        assert!(!ci.contains("event_name == 'schedule'"), "毎朝の run も schedule で知らされる");
         assert_eq!(crowding(include_str!("../../../.github/workflows/ci.yml")), 0);
         let free = "    strategy:\n      fail-fast: false\n      matrix:\n        share: x\n";
-        let capped = "    strategy:\n      max-parallel: ${{ github.event_name == 'push' && 2 || 6 }}\n      matrix:\n        share: x\n";
+        let capped = "    strategy:\n      max-parallel: ${{ github.event.schedule == '7 * * * *' && 2 || 6 }}\n      matrix:\n        share: x\n";
         assert_eq!(crowding(&format!("{capped}{free}")), 1);
     }
 

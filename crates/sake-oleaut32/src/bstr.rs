@@ -9,8 +9,6 @@
 //! - SysAllocStringByteLen の長さはバイトの数で、奇数でもよい。[`MOST_BYTES`] を超えれば最後のエラーを変えずに失敗する。
 //! - SysReAllocString の元が NULL なら、前の BSTR を放して NULL にし、TRUE を返す。
 
-#[cfg(kani)]
-mod proofs;
 
 use sake_num::{Absent, OrAbsent};
 use sake::end::End;
@@ -20,9 +18,11 @@ use sake::win::args::DataLength;
 use crate::cases::Oleaut32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::ole32::bstr::{EXTRA, block_of, byte_room, fill};
+use sake::win::ole32::bstr::{block_of, byte_room, fill};
 use crate::Oleaut32;
 use sake::win::{Reply, abi::{self, Guest}};
+
+use sake_oleaut32_core::bstr::{Room, Unread, room, units};
 
 use super::answer::{E_OUTOFMEMORY, Stop, failed, settled, word_at};
 
@@ -38,47 +38,6 @@ pub static APIS: [Api; 8] = [
     api!(Oleaut32, "SysStringLen", portable sys_string_len),
 ];
 
-/// ヒープに入らないと測った最も短い長さ (guest/bstr.golden の alloc.3fffffff)。
-const TOO_LONG: u32 = 0x3FFF_FFFF;
-/// ヒープに入らないと測った最も長い長さ (guest/bstr.golden の alloc.7ffffff0)。
-const TOO_LONG_LAST: u32 = 0x7FFF_FFF0;
-/// 長さとして断られる最も短い長さ。
-const REFUSED: u32 = 0x8000_0000;
-
-/// 長さ `length` (UTF-16 の単位) の BSTR の置き場所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Room {
-    /// 中身が `bytes` バイトで、置き場所が `size` バイト。
-    Fits {
-        /// 中身のバイトの数 (前の語に書く値)。
-        bytes: u32,
-        /// 前の語と終わりの 0 を足した大きさ。
-        size: u32,
-    },
-    /// 長さとして断られる。
-    Refused,
-    /// ヒープに入らない。
-    TooLong,
-    /// Windows で測っていない。
-    Unmeasured,
-}
-
-/// 長さ `length` の BSTR の置き場所。
-///
-/// # 契約
-/// - 後: 0x80000000 以上は `Refused`、0x3FFFFFFF から 0x7FFFFFF0 は `TooLong`、その間の残りは `Unmeasured`。他は中身が長さの 2 倍、置き場所はそれに 6 を足したもの (32 ビットであふれない) @test(sake::guests bstr::the_default_host_matches_windows) @kani(oleaut_bstr_room)
-pub(super) const fn room(length: u32) -> Room {
-    match length {
-        REFUSED.. => Room::Refused,
-        TOO_LONG..=TOO_LONG_LAST => Room::TooLong,
-        0..TOO_LONG => {
-            let bytes = length.saturating_mul(2);
-            Room::Fits { bytes, size: bytes.saturating_add(EXTRA) }
-        }
-        _ => Room::Unmeasured,
-    }
-}
-
 /// 元の文字列 `text` の `bytes` バイト。NULL なら `None`。
 ///
 /// # 契約
@@ -91,22 +50,16 @@ fn source(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, text: u32, bytes: 
     }
     // 読めない長い元のためにホストのメモリを取らないよう、読めたところまでだけを伸ばす。
     let mut contents = Vec::new();
-    let mut at = Va::new(text);
-    let mut left = bytes;
-    while left != 0 {
-        let count = left.min(CHUNK);
-        let Ok(chunk) = abi::read_vec(ctx.process(), ctx.env(), at, sake::guest::host_len(count)).or_fault()? else {
+    let mut left = Unread { at: text, bytes };
+    while let Some((piece, rest)) = left.split() {
+        let Ok(chunk) = abi::read_vec(ctx.process(), ctx.env(), Va::new(piece.at), sake::guest::host_len(piece.bytes)).or_fault()? else {
             return Err(unsupported(api, Oleaut32Case::BstrUnreadable));
         };
         contents.extend_from_slice(&chunk);
-        at = Va::new(at.get().wrapping_add(count));
-        left = left.saturating_sub(count);
+        left = rest;
     }
     Ok(Some(contents))
 }
-
-/// 元の文字列を一度に読むバイトの数。
-const CHUNK: u32 = 0x1_0000;
 
 /// ヒープのブロック `block` を、中身が `bytes` バイトの BSTR にする ([`fill`])。
 ///
@@ -281,7 +234,7 @@ fn sys_string_byte_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (string,): (Va,)) -> Res
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
 fn sys_string_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (string,): (Va,)) -> Result<Reply, End> {
-    settled(length(ctx, string.get()).map(|bytes| bytes >> 1))
+    settled(length(ctx, string.get()).map(units))
 }
 
 /// # 契約
@@ -291,7 +244,10 @@ fn sys_string_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (string,): (Va,)) -> Result<R
 fn sys_alloc_string_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (text, length): (Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "SysAllocStringLen";
     let (bytes, size) = match room(length.0) {
-        Room::Fits { bytes, size } => (bytes, size),
+        Room::Fits { bytes } => {
+            let Some(size) = byte_room(bytes) else { return Err(unsupported(API, Oleaut32Case::BstrLengthUnmeasured)) };
+            (bytes, size)
+        }
         Room::Refused => return Ok(Reply::Return(0)),
         Room::TooLong => return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0),
         Room::Unmeasured => return Err(unsupported(API, Oleaut32Case::BstrLengthUnmeasured)),
@@ -311,7 +267,10 @@ fn sys_alloc_string_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (text, length): (Va, Da
 fn sys_re_alloc_string_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (place, text, length): (Va, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "SysReAllocStringLen";
     let (bytes, size) = match room(length.0) {
-        Room::Fits { bytes, size } => (bytes, size),
+        Room::Fits { bytes } => {
+            let Some(size) = byte_room(bytes) else { return Err(unsupported(API, Oleaut32Case::BstrLengthUnmeasured)) };
+            (bytes, size)
+        }
         Room::Refused => return Ok(Reply::Return(FALSE)),
         Room::TooLong | Room::Unmeasured => return Err(unsupported(API, Oleaut32Case::BstrLengthUnmeasured)),
     };
