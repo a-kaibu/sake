@@ -37,6 +37,15 @@ impl Process {
         self.libc.messaging_mut().ok_or(Refused::NotPressable)?.press(serial)
     }
 
+    /// 開いたメニューの、区切りを除いて上から `index` 番目の項目を押す。
+    ///
+    /// # Errors
+    ///
+    /// 開いたメニューか、その項目が無い。
+    pub fn choose_menu(&mut self, index: u32) -> Result<(), Refused> {
+        self.libc.messaging_mut().ok_or(Refused::NotPressable)?.choose_menu(index)
+    }
+
     /// 入力先の欄に `units` を打つ。
     ///
     /// # Errors
