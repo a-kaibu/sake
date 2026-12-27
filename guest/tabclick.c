@@ -15,7 +15,9 @@ IMPORT HGDIOBJ WINAPI CreateFontA(int height, int width, int escapement, int ori
                                   DWORD underline, DWORD strikeout, DWORD charset, DWORD out_precision,
                                   DWORD clip_precision, DWORD quality, DWORD pitch, LPCSTR face);
 
+IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int command);
 IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
+IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
 IMPORT HDC WINAPI GetDC(HWND hwnd);
 IMPORT int WINAPI ReleaseDC(HWND hwnd, HDC dc);
 IMPORT HWND WINAPI GetFocus(void);
@@ -175,8 +177,9 @@ static void open(DWORD parent_style, DWORD tab_style, HGDIOBJ font) {
     int i;
     logging = FALSE;
     veto = 0;
-    parent = CreateWindowExA(0, "SakeTabParent", "parent", parent_style, 0, 0, 260, 120, NULL, NULL, GetModuleHandleA(NULL), NULL);
-    tab = CreateWindowExA(0, "SysTabControl32", "", WS_CHILD | WS_VISIBLE | tab_style, 0, 0, 240, 80, parent, (HMENU)7, GetModuleHandleA(NULL), NULL);
+    /* 見える親とそのタブは、見出しを足してから ShowWindow で見せる。 */
+    parent = CreateWindowExA(0, "SakeTabParent", "parent", parent_style & ~WS_VISIBLE, 0, 0, 260, 120, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    tab = CreateWindowExA(0, "SysTabControl32", "", WS_CHILD | ((parent_style & WS_VISIBLE) != 0 ? 0 : WS_VISIBLE) | tab_style, 0, 0, 240, 80, parent, (HMENU)7, GetModuleHandleA(NULL), NULL);
     SendMessageA(tab, WM_SETFONT_, (WPARAM)font, 0);
     for (i = 0; i < 3; i++) {
         TCITEM item = {0};
@@ -195,6 +198,11 @@ static void open(DWORD parent_style, DWORD tab_style, HGDIOBJ font) {
         field("right", (DWORD)r.right);
         field("bottom", (DWORD)r.bottom);
         put("\r\n");
+    }
+    if ((parent_style & WS_VISIBLE) != 0) {
+        ShowWindow(parent, 5);
+        UpdateWindow(parent);
+        ShowWindow(tab, 5);
     }
     inner = SetWindowLongA(tab, -4, (LONG)(size_t)watched);
     logging = TRUE;
@@ -269,7 +277,7 @@ static void more(DWORD parent_style, HGDIOBJ font) {
     release("right.answered", 0x0204u, 0x0205u, center_x[0], center_y);
     veto_right = 0;
     logging = FALSE;
-    SendMessageA(tab, TCM_SETCURSEL, (WPARAM)-1, 0);
+    line("set.none", (DWORD)SendMessageA(tab, TCM_SETCURSEL, (WPARAM)-1, 0));
     logging = TRUE;
     state();
     send_key("none.right", 0x27, 1);
@@ -277,6 +285,17 @@ static void more(DWORD parent_style, HGDIOBJ font) {
     SendMessageA(tab, TCM_SETCURSEL, (WPARAM)-1, 0);
     logging = TRUE;
     send_key("none.left", 0x25, 1);
+    logging = FALSE;
+    SendMessageA(tab, TCM_SETCURSEL, (WPARAM)-1, 0);
+    logging = TRUE;
+    logging = FALSE;
+    SendMessageA(tab, TCM_SETCURSEL, (WPARAM)-1, 0);
+    logging = TRUE;
+    send_key("none.home", 0x24, 1);
+    logging = FALSE;
+    SendMessageA(tab, TCM_SETCURSEL, (WPARAM)-1, 0);
+    logging = TRUE;
+    send_key("none.end", 0x23, 1);
     logging = FALSE;
     SendMessageA(tab, TCM_SETCURSEL, (WPARAM)-1, 0);
     logging = TRUE;
@@ -291,7 +310,7 @@ static void focus_pixels(HGDIOBJ font, int selected) {
     int x;
     int y;
     put("== focus.pixels\r\n");
-    open(0x90000000u, 0, font);
+    open(0x10CF0000u, 0, font);
     logging = FALSE;
     SetFocus(parent);
     SendMessageA(tab, TCM_SETCURSEL, (WPARAM)selected, 0);
@@ -353,17 +372,23 @@ static void sent(const char *name, UINT msg, WPARAM wparam, LPARAM lparam) {
 }
 
 /* 実際の入力で届くほかのメッセージと、見えるタブの描き直し。 */
+static LPARAM on_screen(int x, int y) {
+    RECT r;
+    GetWindowRect(tab, &r);
+    return at(r.left + x, r.top + y);
+}
+
 static void others(HGDIOBJ font) {
     put("== others\r\n");
-    open(0x90000000u, 0, font);
+    open(0x10CF0000u, 0, font);
     UpdateWindow(tab);
     put("painted:\r\n");
     UpdateWindow(tab);
     mouse("painted.click", 0x0201u, 0x0202u, center_x[1], center_y, 0);
-    sent("nchittest.item", 0x0084u, 0, at(center_x[0], center_y));
-    sent("nchittest.past", 0x0084u, 0, at(230, center_y));
-    sent("nchittest.body", 0x0084u, 0, at(10, 60));
-    sent("nchittest.outside", 0x0084u, 0, at(250, 100));
+    sent("nchittest.item", 0x0084u, 0, on_screen(center_x[0], center_y));
+    sent("nchittest.past", 0x0084u, 0, on_screen(230, center_y));
+    sent("nchittest.body", 0x0084u, 0, on_screen(10, 60));
+    sent("nchittest.outside", 0x0084u, 0, on_screen(250, 100));
     sent("setcursor", 0x0020u, (WPARAM)tab, at(1, 0x0201));
     sent("mouseactivate", 0x0021u, (WPARAM)parent, at(1, 0x0201));
     sent("mousemove.item", 0x0200u, 0, at(center_x[2], center_y));
@@ -461,15 +486,21 @@ void entry(void) {
         line("class", (DWORD)(RegisterClassA(&wc) != 0));
     }
     clicks("hidden", 0x80000000u, 0, font);
-    clicks("visible", 0x90000000u, 0, font);
+    clicks("visible", 0x10CF0000u, 0, font);
     fresh("fresh.other", font, 1, 0);
     fresh("fresh.selected", font, 0, 0);
     fresh("focus.never", font, 1, 0x8000u);
     fresh("focus.button.down", font, 0, 0x1000u);
     fresh("focus.button.down.other", font, 1, 0x1000u);
     fresh("focus.never.selected", font, 0, 0x8000u);
+    put("== focus.button.down.visible\r\n");
+    open(0x10CF0000u, 0x1000u, font);
+    SetFocus(parent);
+    UpdateWindow(tab);
+    release("focus.button.down.visible", 0x0201u, 0x0202u, center_x[1], center_y);
+    shut();
     releases("releases", 0x80000000u, 0, font);
-    releases("releases.visible", 0x90000000u, 0, font);
+    releases("releases.visible", 0x10CF0000u, 0, font);
     more(0x80000000u, font);
     focus_pixels(font, 0);
     focus_pixels(font, 2);

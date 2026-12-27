@@ -164,11 +164,6 @@ fn state_of(user: &mut User, holder: Holder) -> Result<&mut Tab, End> {
     }
 }
 
-/// 見出しの数。
-fn count(tab: &Tab) -> Result<u32, End> {
-    u32::try_from(tab.items.len()).map_err(|_| sake::win::state("タブの見出しの数が 32 ビットを超えた"))
-}
-
 /// SysTabControl32 の手続き (sakeuser32.dll の TabProc)。
 ///
 /// # 契約
@@ -237,7 +232,7 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
         // 隠れたタブでは何も起こらず、範囲の外でも 0。
         TCM_HIGHLIGHTITEM if lparam.0 == 0 => Ok(Reply::Return(0)),
         _ if application(message.0) => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
-        _ => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
+        _ => input::message(ctx, holder, (hwnd, message, wparam, lparam)),
     }
 }
 
@@ -329,11 +324,13 @@ fn paint(ctx: &mut Ctx<'_, '_, User>, holder: Holder, dc: u32) -> Result<Reply, 
     let tab = state_of(ctx.dll_mut(), holder)?;
     let texts: Vec<Vec<u8>> = tab.items.iter().map(|item| item.text.clone()).collect();
     let selected = sake::guest::host_len(tab.selected);
-    let draws = sake_user32_core::tab::paint(client, &items, selected).ok_or_else(refuse)?;
+    let focused = super::super::child::focused(ctx.dll(), holder.hwnd);
+    let draws = sake_user32_core::tab::paint(client, &items, selected, focused).ok_or_else(refuse)?;
     let mut ops = Vec::with_capacity(draws.len());
     for draw in draws {
         ops.push(match draw {
             Draw::Fill(rect, color) => Op::Fill(needs::logical_area(ctx, API, dc, rect)?, system_color(color)),
+            Draw::Dots(rect, color) => Op::Dots(needs::logical_area(ctx, API, dc, rect)?, system_color(color)),
             Draw::Label { index, at: (x, y) } => {
                 let area = needs::logical_area(ctx, API, dc, [x, y, x, y])?;
                 Op::Text((area.left, area.top), texts.get(index).cloned().ok_or_else(refuse)?, system_color(BUTTON_TEXT), Smoothing::Font)
@@ -423,7 +420,9 @@ fn get(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32, out: u32, [mask,
 
 mod insert;
 use insert::insert;
+pub(crate) mod input;
 mod selection;
+use selection::count;
 #[cfg(kani)]
 pub(super) use selection::select;
 

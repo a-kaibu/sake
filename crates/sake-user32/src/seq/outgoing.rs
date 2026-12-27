@@ -120,7 +120,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                 Arg::Block(vec![0; sake::guest::host_len(room)])
             }
             Param::Item(note) => Arg::Block(crate::derived::list::note_bytes(ctx.dll(), note)?),
-            Param::ListNote { list, note } => Arg::Block(crate::inherited::listview::note_bytes(ctx.dll(), list, note)?),
+            Param::Notice(notice) => Arg::Block(crate::inherited::notice_bytes(ctx.dll(), notice)?),
             Param::ListAsk { list, ask } => Arg::Block(crate::inherited::listview::ask_bytes(ctx.dll(), list, ask)?),
             Param::Measure(measure) => {
                 let (bytes, after) = measure.bytes();
