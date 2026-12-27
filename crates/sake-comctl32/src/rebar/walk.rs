@@ -29,6 +29,10 @@ pub(super) fn arrange(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, sized: bool, a
     let seen = seen(ctx, hwnd)?;
     let width = rebar::client_width(seen.window, seen.style);
     let bar = held(ctx.dll_mut(), hwnd)?;
+    // 欲しい幅より広い帯は測っていない。
+    if !bar.fits(width) {
+        return Err(unsupported(API, Comctl32Case::RebarMessage));
+    }
     let placed = bar.place(width);
     let height = rebar::height(&placed);
     let change = Change { height: height != bar.height, resize: rebar::outer_height(height, seen.style) != rebar::tall(seen.window) };

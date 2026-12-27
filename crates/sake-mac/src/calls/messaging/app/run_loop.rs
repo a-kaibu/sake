@@ -10,7 +10,7 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_process::input::Input;
 use crate::end;
-use super::{yes, Queued, SELECTOR_MOST, receiver, Message, send, Next, app};
+use super::{yes, Answering, Queued, SELECTOR_MOST, receiver, Message, send, Next, app};
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
     /// `queued` を送るメッセージ。相手の無い動作を受けるものが無ければ `None` (何も起きない)。
@@ -40,6 +40,23 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
         // (直前に送ったものの答え)
         let mut told = yes(cpu.reg(Reg::Rdx));
+        // (鳴ったタイマーと答え終えたシートの後始末は、次の知らせを決める前: ブロックの片付けを呼んで戻っても知らせを失わない)
+        if let Some(fired) = app(messaging)?.firing.take() {
+            self.rang(messaging, fired)?;
+        }
+        if let Some(block) = app(messaging)?.dropping.take() {
+            self.libc.heap.release(block);
+        }
+        if let Some(Answering { window, block }) = app(messaging)?.answering.take() {
+            Self::end_sheet(messaging, window)?;
+            // (終えるときは片付けずにプロセスが終わる)
+            if next != Next::Terminate
+                && let Some(message) = self.drop_block(messaging, block)?
+            {
+                send(cpu, Some(message));
+                return Ok(());
+            }
+        }
         loop {
             let state = app(messaging)?;
             let (delegate, shared, note) = (state.delegate, state.page.shared, state.page.note);
@@ -50,12 +67,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 Next::Launch => state.lifecycle.launch(),
             };
             told = false;
-            if let Some(fired) = app(messaging)?.firing.take() {
-                self.rang(messaging, fired)?;
-            }
-            if let Some(window) = app(messaging)?.answering.take() {
-                Self::end_sheet(messaging, window)?;
-            }
             let Some(notice) = notice else {
                 if next != Next::Run {
                     send(cpu, None);
@@ -63,7 +74,14 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 }
                 // (`run` は起動の後は操作を待つ。操作する呼ぶ側がいなければ、送ってくるものは無い)
                 loop {
-                    while let Some(queued) = app(messaging)?.pressed.pop_front() {
+                    loop {
+                        // (`stop:` の後は、操作を一つ送り終えたら `run` が戻る)
+                        if app(messaging)?.lifecycle.returns() {
+                            send(cpu, None);
+                            return Ok(());
+                        }
+                        let Some(queued) = app(messaging)?.pressed.pop_front() else { break };
+                        app(messaging)?.lifecycle.dispatch();
                         if let Some(message) = self.receiving(messaging, queued)? {
                             send(cpu, Some(message));
                             return Ok(());

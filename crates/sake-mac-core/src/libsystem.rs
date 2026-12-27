@@ -186,6 +186,9 @@ pub fn library(base: u64) -> Library {
     let block = data.len();
     data.resize(block.saturating_add(8), 0);
     symbols.push((b"__NSConcreteGlobalBlock", PAGE.saturating_add(block)));
+    let stacked = data.len();
+    data.resize(stacked.saturating_add(8), 0);
+    symbols.push((b"__NSConcreteStackBlock", PAGE.saturating_add(stacked)));
     // main の戻り先: mov edi, eax ; call exit
     let main_return = begin(&mut code);
     code.extend_from_slice(&[0x89, 0xC7, 0xE8]);

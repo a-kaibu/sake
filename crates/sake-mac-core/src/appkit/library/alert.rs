@@ -14,6 +14,6 @@ pub(super) fn table(assembly: &mut Assembly) -> Methods {
         (b"alertStyle", ask(AlertMethod::Style)),
         (b"addButtonWithTitle:", ask(AlertMethod::AddButton)),
     ]);
-    table.extend(methods([(b"beginSheetModalForWindow:completionHandler:", assembly.ask_with_fourth(Method::Alert(AlertMethod::Begin)))]));
+    table.extend(methods([(b"beginSheetModalForWindow:completionHandler:", assembly.send_with_fourth(Method::Alert(AlertMethod::Begin)))]));
     table
 }
