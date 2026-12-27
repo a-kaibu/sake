@@ -310,7 +310,7 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
         Some(area) => target.clip.intersect_region(&Region::rect(moved(area, dx0, dy0))),
         None => target.clip.clone(),
     };
-    let color = target.color(ctx.dll(), api, attributes.text())?;
+    let color = ctx.dll().ink(&target, api, attributes.text())?;
     let ground = Brush::Solid(attributes.background());
 
     if let Some(area) = opts.opaque {
