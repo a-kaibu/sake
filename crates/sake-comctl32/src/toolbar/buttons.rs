@@ -23,13 +23,14 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, structure: u32)
     };
     let own = toolbar::style(style).ok_or(unsupported(API, Comctl32Case::ToolbarStyle))?;
     let window = ctx.under_mut().user.windows.get_mut(Hwnd(hwnd)).ok_or(unsupported(API, Comctl32Case::ToolbarWindow))?;
-    window.style = toolbar::added(toolbar::Styles { window: window.style, own, created: style });
+    let styles = toolbar::Styles { window: window.style, own, created: style };
+    window.style = toolbar::added(styles);
     let sake_user32::Family::Child { parent, .. } = window.family else {
         return Err(unsupported(API, Comctl32Case::ToolbarWindow));
     };
     let font = sake_user32::controls::create(&mut ctx.on::<User>())?;
     let state = Toolbar { version6, ..Toolbar::default() };
-    ctx.dll_mut().toolbars.insert(hwnd, Bar { state, font: font.0, lent: false });
+    ctx.dll_mut().toolbars.insert(hwnd, Bar { state, font: font.0, lent: false, style: toolbar::told(styles) });
     user32(ctx, "SendMessageW", vec![parent.0, super::proc::NOTIFY_FORMAT, hwnd, super::proc::NOTIFY_QUERY], Stage::Notified(hwnd))
 }
 

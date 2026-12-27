@@ -33,6 +33,16 @@ pub(super) fn slice(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Targ
     cover(ctx, api, target, area, |on| sliced.under(area, on))
 }
 
+/// 描く面 `target` の装置の矩形 `area` に、不透明度を先に掛けた画素 `pixel` を重ねる。
+///
+/// # 契約
+/// - 拒む: 32 ビットでない面、画素を読み書きできなければ `End`
+/// - 後: 切り抜きの中の矩形の画素が [`over`] の値 @test(sake::guests toolbarshow6::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 前の部分を書いた後で止まる
+pub(super) fn veil(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, pixel: u32) -> Result<(), End> {
+    cover(ctx, api, target, area, |_| Some(pixel))
+}
+
 /// 描く面 `target` の装置の矩形 `area` に、装置の画素の位置の画素を返す `pixel` を重ねる。
 ///
 /// # 契約

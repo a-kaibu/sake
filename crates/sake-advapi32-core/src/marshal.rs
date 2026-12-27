@@ -170,12 +170,13 @@ pub const CERT_SIZE: u32 = 24;
 
 impl Credential {
     /// 資格情報の構造体 (CERT_CREDENTIAL_INFO など) の先頭の欄の大きさと、後ろに続くバイト。
-    fn parts(&self) -> (usize, Vec<u8>) {
+    fn parts(&self, wide_pointer: bool) -> (usize, Vec<u8>) {
+        let (name_head, blob_head) = if wide_pointer { (8, 16) } else { (4, 8) };
         let wide = |user: &[u16]| user.iter().copied().chain([0]).flat_map(u16::to_le_bytes).collect();
         match self {
             Self::Cert(hash) => (4, hash.to_vec()),
-            Self::UsernameTarget(user) | Self::PackedUsername(user) => (4, wide(user)),
-            Self::BinaryBlob(bytes) | Self::SystemBlob(bytes) => (8, bytes.clone()),
+            Self::UsernameTarget(user) | Self::PackedUsername(user) => (name_head, wide(user)),
+            Self::BinaryBlob(bytes) | Self::SystemBlob(bytes) => (blob_head, bytes.clone()),
         }
     }
 
@@ -184,8 +185,8 @@ impl Credential {
     /// # 契約
     /// - 後: [`Credential::stored`] の長さ @test(a_stored_credential_points_at_its_own_bytes)
     #[must_use]
-    pub fn stored_length(&self) -> usize {
-        let (head, body) = self.parts();
+    pub fn stored_length(&self, wide: bool) -> usize {
+        let (head, body) = self.parts(wide);
         head.saturating_add(body.len())
     }
 
@@ -195,13 +196,20 @@ impl Credential {
     /// - 拒む: 長さが 32 ビットを超えれば `None`
     /// - 後: 証明書は大きさと値、利用者の名前は名前の番地と名前、バイトの並びは大きさと番地と中身 @test(a_stored_credential_points_at_its_own_bytes) @test(sake::guests credmarshal::the_default_host_matches_windows)
     #[must_use]
-    pub fn stored(&self, at: u32) -> Option<Vec<u8>> {
-        let (head, body) = self.parts();
+    pub fn stored(&self, at: u32, wide: bool) -> Option<Vec<u8>> {
+        let (head, body) = self.parts(wide);
         let inner = at.wrapping_add(u32::try_from(head).ok()?);
+        let pointer = if wide { u64::from(inner).to_le_bytes().to_vec() } else { inner.to_le_bytes().to_vec() };
         let mut bytes = match self {
             Self::Cert(_) => CERT_SIZE.to_le_bytes().to_vec(),
-            Self::UsernameTarget(_) | Self::PackedUsername(_) => inner.to_le_bytes().to_vec(),
-            Self::BinaryBlob(blob) | Self::SystemBlob(blob) => [u32::try_from(blob.len()).ok()?.to_le_bytes(), inner.to_le_bytes()].concat(),
+            Self::UsernameTarget(_) | Self::PackedUsername(_) => pointer,
+            Self::BinaryBlob(blob) | Self::SystemBlob(blob) => {
+                let mut size = u32::try_from(blob.len()).ok()?.to_le_bytes().to_vec();
+                if wide {
+                    size.extend([0; 4]);
+                }
+                [size, pointer].concat()
+            }
         };
         bytes.extend(body);
         Some(bytes)

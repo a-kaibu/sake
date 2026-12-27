@@ -498,7 +498,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 18
-calculations = 133
+calculations = 120
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1158,8 +1158,8 @@ process_globals = []
 
 [component.sake-shell32-core]
 about = "shell32 の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["sake-core", "sake-winapi", "sake-comctl32-core", "sake-num", "flux-rs", "sake-save"]
-optional = ["proptest", "kome", "sake-ordered"]
+dependencies = ["sake-core", "sake-winapi", "sake-comctl32-core", "sake-num", "flux-rs", "sake-save", "sake-ordered"]
+optional = ["proptest", "kome"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1282,11 +1282,11 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 238
+calculations = 232
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "kome", "sake-core", "sake-gdi32-core", "sake-geom", "sake-host", "sake-input-core", "sake-kernel32-core", "sake-num", "sake-raster", "sake-tablegen", "sake-save", "sake-ordered", "sake-winapi", "sake-win64", "sake-text"]
+dependencies = ["flux-rs", "kome", "sake-core", "sake-gdi32-core", "sake-geom", "sake-host", "sake-input-core", "sake-kernel32-core", "sake-num", "sake-pe", "sake-raster", "sake-tablegen", "sake-save", "sake-ordered", "sake-winapi", "sake-win64", "sake-text"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

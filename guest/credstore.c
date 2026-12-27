@@ -352,26 +352,26 @@ static void order(void) {
 static void ansi(void) {
     static char target[] = "sake-test-ansi:\xe9";
     static char user[] = "na\xefve";
-    DWORD raw[13];
-    DWORD *found = (DWORD *)(SIZE_T)1;
+    CREDENTIAL raw;
+    CREDENTIAL *found = (CREDENTIAL *)(SIZE_T)1;
     DWORD i;
     BOOL returned;
-    for (i = 0; i < 13; i++) {
-        ((volatile DWORD *)raw)[i] = 0;
+    for (i = 0; i < sizeof(raw); i++) {
+        ((volatile BYTE *)&raw)[i] = 0;
     }
-    raw[1] = 1;
-    raw[2] = (DWORD)(SIZE_T)target;
-    raw[8] = 1;
-    raw[12] = (DWORD)(SIZE_T)user;
+    raw.type = 1;
+    raw.target = (const WCHAR *)(const void *)target;
+    raw.persist = 1;
+    raw.user = (const WCHAR *)(const void *)user;
     SetLastError(MARK);
-    answer("a.write", CredWriteA(raw, 0));
+    answer("a.write", CredWriteA(&raw, 0));
     read("a.read.wide", L"SAKE-TEST-ANSI:\x00c9", 1, 0);
     SetLastError(MARK);
     returned = CredReadA(target, 1, 0, (void **)&found);
     answer("a.read", returned);
     if (returned) {
-        bytes("a.read", ".target", (const BYTE *)(SIZE_T)found[2], 16);
-        bytes("a.read", ".user", (const BYTE *)(SIZE_T)found[12], 5);
+        bytes("a.read", ".target", (const BYTE *)found->target, 16);
+        bytes("a.read", ".user", (const BYTE *)found->user, 5);
         CredFree(found);
     }
     SetLastError(MARK);

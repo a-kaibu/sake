@@ -4,20 +4,6 @@ use super::*;
 use sake::win::step::Guest;
 use sake_windowscodecs_core::decoder::calls;
 
-/// IWICBitmapDecoder::CopyPalette。
-///
-/// # 契約
-/// - 拒む: デコーダーでない物と、パレットでないポインタなら `End`
-/// - 後: GIF のほかは引数を見ずに PALETTEUNAVAILABLE。GIF はパレットの NULL が E_INVALIDARG で、他はパレットの中身をファイルのパレットにして S_OK @test(sake::guests wicdecoder::the_default_host_matches_windows) @test(sake::guests wicframe::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — パレットへ書くために借りる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn copy_whole_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IWICBitmapDecoder::CopyPalette";
-    let file = Rc::clone(&decoding(ctx, API, this.0)?.file);
-    let Some(palette) = file.palette.clone() else { return Ok(Reply::Return(code(Refusal::PaletteUnavailable))) };
-    settled(given(out).and_then(|()| set_palette_at(ctx, API, out.get(), palette)))
-}
-
 /// IWICBitmapDecoder::GetMetadataQueryReader。
 ///
 /// # 契約
@@ -56,5 +42,34 @@ impl calls::Decoders for Windowscodecs {
             (Container::Jpeg, false) => calls::Thumbnail::Missing,
             (Container::Bmp | Container::Gif | Container::Png, _) => calls::Thumbnail::Formless,
         })
+    }
+
+    fn palette(&self, at: u32) -> Option<Option<sake_image::Palette>> {
+        match (self.objects.face_at(at), self.objects.kind_ref(at)) {
+            (Some(Face::Decoder), Some(Object::Decoder(decoding))) => Some(decoding.file.palette.clone()),
+            _ => None,
+        }
+    }
+
+    fn fill(&mut self, at: u32, palette: sake_image::Palette) -> bool {
+        let Some(Object::Palette(held)) = self.objects.kind_mut(at) else { return false };
+        *held = palette;
+        true
+    }
+
+    fn contexts(&self, at: u32) -> Option<calls::Contexts> {
+        let (decoding, _) = sake_windowscodecs_core::source::framed(&self.objects, at).ok()?;
+        Some(match decoding.file.container {
+            Container::Bmp | Container::Gif => calls::Contexts::Formless,
+            Container::Png | Container::Jpeg if decoding.file.extras.profile => calls::Contexts::Profiled,
+            Container::Jpeg if !decoding.profiled => calls::Contexts::Fresh,
+            Container::Png | Container::Jpeg => calls::Contexts::Plain,
+        })
+    }
+
+    fn answered_contexts(&mut self, at: u32) {
+        if let Some(Object::Decoder(decoding)) = self.objects.kind_mut(at) {
+            decoding.profiled = true;
+        }
     }
 }

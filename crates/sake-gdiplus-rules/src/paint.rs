@@ -12,6 +12,7 @@ pub mod part;
 pub mod row;
 pub mod recolor;
 pub mod sample;
+pub mod slant;
 pub mod shape;
 pub mod sixteen;
 pub mod trace;

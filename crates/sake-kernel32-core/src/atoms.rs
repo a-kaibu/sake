@@ -1,5 +1,6 @@
 //! アトムの表 (kernel32 の `AddAtom` の類と `GlobalAddAtom` の類)。名前と番号と参照の数だけを持つ。
 
+pub mod calls;
 #[cfg(kani)]
 mod proofs;
 

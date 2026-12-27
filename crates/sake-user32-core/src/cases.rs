@@ -205,7 +205,6 @@ sake_core::cases! {
         ForegroundElsewhere = "他のアプリが前面のとき",
         ForegroundOrActiveElsewhere = "他のアプリが前面か活性のウィンドウがあるとき",
         ForeignThreadId = "呼んだスレッドでないスレッドの番号",
-        GetDefIdWithoutDefault = "既定の押しボタンの無いダイアログの DM_GETDEFID",
         GlobalClassLookup = "DLL の大域のクラス (RichEdit) が在るときの、ゲストのクラスに無いその名前の照会・トップレベルの作成",
         GlobalClassShadowed = "ゲストが DLL の大域のクラスと同じ名前のクラスを登録したときの GetClassInfoExA",
         HeldButtonInput = "ボタンが捕まえている間の、別の捕まえ方のボタンかキー",
