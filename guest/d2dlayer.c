@@ -63,7 +63,7 @@ static void sized_line(const char *name, void *layer) {
 }
 
 /* 範囲ごとに重ねた後の、描き終えたレイヤーの大きさと、Flush と二度の重ねでの参照の数。 */
-static void sizes(void *brush) {
+static void sizes(void *brush, void *circle) {
     static const float places[][4] = {
         {2.0f, 3.0f, 12.0f, 9.0f}, {0.5f, 0.5f, 5.5f, 3.5f}, {1.0f, 1.0f, 2.0f, 2.0f}, {0.0f, 0.0f, 13.0f, 5.0f},
         {-5.0f, -5.0f, 40.0f, 30.0f}, {4.0f, 4.0f, 4.0f, 9.0f}, {30.0f, 2.0f, 40.0f, 9.0f}, {0.0f, 0.0f, 24.0f, 16.0f},
@@ -119,6 +119,53 @@ static void sizes(void *brush) {
     line("twice.end", end(target));
     line("twice.ended", references(fresh));
     release_line("twice.release", fresh);
+    parameters(&how);
+    for (i = 0; i < 7; i++) {
+        fresh = layer_new(wide);
+        how.bounds[0] = i == 1 ? 0.0f : 1.0f;
+        how.bounds[1] = 1.0f;
+        how.bounds[2] = i == 1 ? 13.0f : 3.0f;
+        how.bounds[3] = i == 2 ? 11.0f : 2.0f;
+        how.mask = NULL;
+        if (i >= 3) {
+            parameters(&how);
+            how.mask = circle;
+        }
+        if (i == 6) SLOT(CALL2, target, TARGET_SET_DPI)(target, 0x43400000, 0x43400000);
+        start();
+        if (i == 4) clip(5.0f, 5.0f, 9.0f, 9.0f, PER_PRIMITIVE);
+        if (i == 5) transform(target, 0.5f, 0.0f, 0.0f, 0.5f, 2.0f, 1.0f);
+        push(&how, fresh);
+        pop();
+        transform(target, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f);
+        if (i == 4) unclip();
+        line("size.mixed.end", end(target));
+        sized_line("size.mixed", fresh);
+        release_line("size.mixed.release", fresh);
+        if (i == 6) SLOT(CALL2, target, TARGET_SET_DPI)(target, 0x42c00000, 0x42c00000);
+    }
+    parameters(&how);
+    fresh = layer_new(NULL);
+    start();
+    push(&how, fresh);
+    line("open.flush", SLOT(CALL2, target, TARGET_FLUSH)(target, 0, 0));
+    line("open.flushed", references(fresh));
+    sized_line("open.flushed.size", fresh);
+    pop();
+    line("open.popped", references(fresh));
+    line("open.end", end(target));
+    line("open.ended", references(fresh));
+    start();
+    push(&how, fresh);
+    line("open.unbalanced", end(target));
+    line("open.unbalanced.refs", references(fresh));
+    start();
+    push(&how, fresh);
+    push(&how, fresh);
+    line("open.twice.refs", references(fresh));
+    line("open.twice.end", end(target));
+    line("open.twice.ended", references(fresh));
+    release_line("open.release", fresh);
 }
 
 /* 一つのレイヤーを重ね、中身を描いて外す。 */
@@ -366,7 +413,7 @@ void entry(void) {
     pop();
     show("layer.released", end(target));
     lifetime(brush);
-    sizes(brush);
+    sizes(brush, circle);
     release_line("sized.release", sized);
     release_line("foreign.release", foreign);
     release_line("other.release", other_target);
