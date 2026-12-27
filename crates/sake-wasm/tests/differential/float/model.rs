@@ -1,5 +1,6 @@
 //! x87 の演算の命令と、参照する答え。
 
+use sake_isa::Operands;
 use proptest::prelude::*;
 use sake_cpu::f80::{Class, F80, Integer};
 use sake_cpu::fpu::{C1, LazyC1};

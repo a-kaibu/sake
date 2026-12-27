@@ -1,5 +1,6 @@
 //! ベクトルの演算を持つ命令系の値 Packed と、その定数畳み込み。
 
+use sake_isa::Operands;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt::Debug;

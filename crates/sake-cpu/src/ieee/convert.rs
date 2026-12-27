@@ -1,5 +1,6 @@
 //! 比較、最小と最大、幅と整数の間の変換。
 
+use sake_isa::Operands;
 use core::cmp::Ordering;
 use sake_num::Clamped;
 use crate::f80::{Exceptions, Rounding, shift_round};

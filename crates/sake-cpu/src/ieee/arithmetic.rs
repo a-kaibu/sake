@@ -1,5 +1,6 @@
 //! 加減乗除と平方根。
 
+use sake_isa::Operands;
 use sake_num::{Absent, Clamped, OrAbsent as _};
 use crate::f80::{Exceptions, Rounding};
 use super::{Ieee, Mode, Operand, Size, finish, indefinite, infinity, pair, unpack, with_denormals};

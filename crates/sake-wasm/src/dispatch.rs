@@ -21,6 +21,7 @@
 //! バイト数 ([`Engine::held`]) に対する上限である。表から外した module は実行器へ返す
 //! ([`Engine::release`])。上限より大きな一つのブロックは置かず、その命令は参照実行器が実行する。
 
+use crate::abi::TrapCode;
 use sake_ordered::BTreeMap;
 
 use sake_cpu::exec::MemFault;

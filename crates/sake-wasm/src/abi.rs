@@ -40,7 +40,7 @@ pub use self::codes::{width_code, shift_code, cond_code, muldiv_code, divide_cod
 pub(crate) use self::codes::{width_from, shift_from, cond_from, muldiv_from, divide_from};
 mod transfer;
 use self::transfer::{word_at, long_at};
-pub use self::transfer::{encode, encode_simd, flags, Returned, decode, decode_simd};
+pub use self::transfer::{encode, encode_simd, Returned, decode, decode_simd};
 mod span;
 pub use self::span::{Span, Watch, Running};
 

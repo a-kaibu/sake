@@ -1,5 +1,6 @@
 //! 乗算と除算。
 
+use sake_isa::Operands;
 use crate::state::{Flags, Masked, Width};
 use super::{Update, low32, low32_signed, signed, when, wide};
 

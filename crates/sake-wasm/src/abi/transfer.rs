@@ -1,5 +1,7 @@
 //! CPU の状態と状態の記憶の間の写し。
 
+use crate::abi::TrapCode;
+use sake_isa::Operands;
 use sake_num::Clamped;
 use super::{BASELINE_STEPS, Bases, EIP, FLAGS, FS_BASE, GS_BASE, INTEGER_LEN, LAZY_A, LAZY_B, LAZY_OP, OPTIMIZED_STEPS, REGION_BASE, REGS, RUNNING, SIMD_LEN, TLB_BASE, TRAP_KIND, TRAP_VALUE, XMM_RANGE};
 

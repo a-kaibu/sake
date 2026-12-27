@@ -6,6 +6,7 @@
 mod x87;
 
 
+use sake_isa::Operands;
 use proptest::prelude::*;
 use sake_cpu::alu::{Cond, bit_test, low32, sub};
 use sake_cpu::exec::cpuid::{NAME, leaf};
