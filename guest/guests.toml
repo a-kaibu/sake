@@ -1436,6 +1436,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "product"
+about = "製品の種類 (GetProductInfo) のゲスト (`guest/product.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "frame"
 about = "枠つきのウィンドウのゲスト (`guest/frame.c`)。"
 golden = true
@@ -10339,6 +10346,13 @@ codepage = 1252
 [[guest]]
 name = "x64wintheme"
 about = "x64 の SetWindowTheme のゲスト (`guest/x64wintheme.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64product"
+about = "x64 の GetProductInfo のゲスト (`guest/x64product.c`)。"
 golden = true
 exit = 42
 machine = "x64"
