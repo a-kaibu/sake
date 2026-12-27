@@ -71,7 +71,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// シートに持たせる部品を作る。アラートが持つので、自動解放しない。
-    fn owned(&mut self, messaging: &mut Messaging, class: Class) -> Result<u64, Stop> {
+    pub(super) fn owned(&mut self, messaging: &mut Messaging, class: Class) -> Result<u64, Stop> {
         let at = self.instance(messaging, class)?;
         messaging.objects.retain(at);
         Ok(at)

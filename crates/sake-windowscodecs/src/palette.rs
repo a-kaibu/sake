@@ -2,14 +2,15 @@
 //!
 //! 全て Windows 実機 (guest/wicpalette.golden) で測った。失敗した初期化は前の中身を残し、最後のエラーはどの方法も変えない。
 
-use sake_image::{Census, Conversion, Format, Palette, Predefined};
+use sake_image::{Census, Conversion, Format, Palette};
+use sake_windowscodecs_core::palette as calls;
 
 use super::Windowscodecs;
 use super::foreign;
 use super::transform::guest_source;
 use super::converter::{refusal, source_palette};
 use super::loads::{self, inked};
-use super::objects::{Halt, add_ref, given, palette_at, query_interface, read, release, set_palette_at, settled, write};
+use super::objects::{Halt, Object, add_ref, palette_at, query_interface, release, set_palette_at, settled};
 use super::hresult::code;
 use sake_windowscodecs_core::refusal::Refusal;
 use super::source;
@@ -17,7 +18,8 @@ use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::Reply;
 use sake::win::api::api;
-use sake::win::args::{Bool32, ComObject, DataLength, EnumNumber};
+use sake::win::args::{Bool32, ComObject, DataLength};
+use sake::win::step::Guest;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -29,105 +31,34 @@ pub static IWICPALETTE: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
-        Slot::Api(api!(Windowscodecs, "IWICPalette::InitializePredefined", initialize_predefined)),
-        Slot::Api(api!(Windowscodecs, "IWICPalette::InitializeCustom", initialize_custom)),
+        Slot::Api(api!(Windowscodecs, "IWICPalette::InitializePredefined", pure(palettes) calls::initialize_predefined)),
+        Slot::Api(api!(Windowscodecs, "IWICPalette::InitializeCustom", pure(palettes) calls::initialize_custom)),
         Slot::Api(api!(Windowscodecs, "IWICPalette::InitializeFromBitmap", initialize_from_bitmap)),
-        Slot::Api(api!(Windowscodecs, "IWICPalette::InitializeFromPalette", initialize_from_palette)),
-        Slot::Api(api!(Windowscodecs, "IWICPalette::GetType", get_type)),
-        Slot::Api(api!(Windowscodecs, "IWICPalette::GetColorCount", get_color_count)),
-        Slot::Api(api!(Windowscodecs, "IWICPalette::GetColors", get_colors)),
-        Slot::Api(api!(Windowscodecs, "IWICPalette::IsBlackWhite", is_black_white)),
-        Slot::Api(api!(Windowscodecs, "IWICPalette::IsGrayscale", is_grayscale)),
-        Slot::Api(api!(Windowscodecs, "IWICPalette::HasAlpha", has_alpha)),
+        Slot::Api(api!(Windowscodecs, "IWICPalette::InitializeFromPalette", pure(palettes) calls::initialize_from_palette)),
+        Slot::Api(api!(Windowscodecs, "IWICPalette::GetType", pure(palettes) calls::get_type)),
+        Slot::Api(api!(Windowscodecs, "IWICPalette::GetColorCount", pure(palettes) calls::get_color_count)),
+        Slot::Api(api!(Windowscodecs, "IWICPalette::GetColors", pure(palettes) calls::get_colors)),
+        Slot::Api(api!(Windowscodecs, "IWICPalette::IsBlackWhite", pure(palettes) calls::is_black_white)),
+        Slot::Api(api!(Windowscodecs, "IWICPalette::IsGrayscale", pure(palettes) calls::is_grayscale)),
+        Slot::Api(api!(Windowscodecs, "IWICPalette::HasAlpha", pure(palettes) calls::has_alpha)),
     ],
 };
 
-/// WICBitmapPaletteType の決まったパレット。
-///
-/// # 契約
-/// - 拒む: 決まったパレットの番号 (2〜12) でなければ `None`
-/// - 後: 番号のパレット。[`number_of`] で元に戻る @kani(wic_palette_types_round_trip) @test(sake::guests wicpalette::the_default_host_matches_windows)
-pub(super) const fn predefined_of(number: u32) -> Option<Predefined> {
-    match number {
-        2 => Some(Predefined::BlackWhite),
-        3 => Some(Predefined::Halftone8),
-        4 => Some(Predefined::Halftone27),
-        5 => Some(Predefined::Halftone64),
-        6 => Some(Predefined::Halftone125),
-        7 => Some(Predefined::Halftone216),
-        8 => Some(Predefined::Halftone252),
-        9 => Some(Predefined::Halftone256),
-        10 => Some(Predefined::Gray4),
-        11 => Some(Predefined::Gray16),
-        12 => Some(Predefined::Gray256),
-        _ => None,
-    }
+/// パレットの方法の借りる状態。
+fn palettes<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::State<'a> {
+    let process = ctx.process();
+    let (windowscodecs, _, _, env) = ctx.layers();
+    calls::State { palettes: windowscodecs, guest: Guest::new(env, process) }
 }
 
-/// パレットの WICBitmapPaletteType。
-///
-/// # 契約
-/// - 後: 決まったパレットなら 2〜12、色を渡したパレットは 0 (WICBitmapPaletteTypeCustom) @kani(wic_palette_types_round_trip) @test(sake::guests wicpalette::the_default_host_matches_windows)
-const fn number_of(kind: Option<Predefined>) -> u32 {
-    match kind {
-        None => 0,
-        Some(Predefined::BlackWhite) => 2,
-        Some(Predefined::Halftone8) => 3,
-        Some(Predefined::Halftone27) => 4,
-        Some(Predefined::Halftone64) => 5,
-        Some(Predefined::Halftone125) => 6,
-        Some(Predefined::Halftone216) => 7,
-        Some(Predefined::Halftone252) => 8,
-        Some(Predefined::Halftone256) => 9,
-        Some(Predefined::Gray4) => 10,
-        Some(Predefined::Gray16) => 11,
-        Some(Predefined::Gray256) => 12,
+impl calls::Palettes for Windowscodecs {
+    fn palette(&self, at: u32) -> Option<&Palette> {
+        if let Some(Object::Palette(palette)) = self.objects.kind_ref(at) { Some(palette) } else { None }
     }
-}
 
-/// IWICPalette::InitializePredefined。
-///
-/// # 契約
-/// - 拒む: パレットでない物なら `End`
-/// - 後: 決まったパレットの番号でなければ E_INVALIDARG。他は中身をそのパレットにして S_OK (0 でない `transparent` なら透明な色を足す) @test(sake::guests wicpalette::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 色を読むために借りる。パレットの中身は変えない
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, EnumNumber, Bool32)) -> Result<Reply, End>)]
-fn initialize_predefined(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, number, transparent): (ComObject, EnumNumber, Bool32)) -> Result<Reply, End> {
-    settled(match predefined_of(number.0) {
-        None => Err(Refusal::InvalidArgument.into()),
-        Some(kind) => set_palette_at(ctx, "IWICPalette::InitializePredefined", this.0, Palette::predefined(kind, transparent.0 != 0)),
-    })
-}
-
-/// IWICPalette::InitializeCustom。
-///
-/// # 契約
-/// - 拒む: パレットでない物なら `End`。色を読めなければ access violation
-/// - 後: 257 色以上と、色があるのに NULL の並びは E_INVALIDARG。他は中身を渡した色にして S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 色を読むために借りる。パレットの中身は変えない
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
-fn initialize_custom(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, colors, count): (ComObject, Va, DataLength)) -> Result<Reply, End> {
-    settled(customized(ctx, this.0, colors, count.0))
-}
-
-/// [`initialize_custom`] の中身。
-///
-/// # 契約
-/// - 拒む: [`initialize_custom`] の拒むもの
-/// - 後: パレットの中身は渡した色 @test(sake::guests wicpalette::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 色を読むために借りる。パレットの中身は変えない
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, Va, u32) -> Result<(), Halt>)]
-fn customized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, colors: Va, count: u32) -> Result<(), Halt> {
-    if count > 256 || (count > 0 && colors.get() == 0) {
-        return Err(Refusal::InvalidArgument.into());
+    fn palette_mut(&mut self, at: u32) -> Option<&mut Palette> {
+        if let Some(Object::Palette(palette)) = self.objects.kind_mut(at) { Some(palette) } else { None }
     }
-    let mut held = Vec::new();
-    let mut at = colors.get();
-    for _ in 0..count {
-        held.push(read::<u32>(ctx, Va::new(at))?);
-        at = at.wrapping_add(4);
-    }
-    set_palette_at(ctx, "IWICPalette::InitializeCustom", this, Palette::custom(held).ok_or(Refusal::InvalidArgument)?)
 }
 
 /// 絵の色から `count` 色までのパレットを選ぶ。`transparent` なら透明な黒を含める。
@@ -187,97 +118,3 @@ fn initialize_from_bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, bitmap, c
         set_palette_at(ctx, API, this.0, palette)
     }))
 }
-
-/// IWICPalette::InitializeFromPalette。
-///
-/// # 契約
-/// - 拒む: パレットでない物なら `End`
-/// - 後: NULL は E_INVALIDARG。他は中身を渡したパレットの写しにして S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 色を読むために借りる。パレットの中身は変えない
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject)) -> Result<Reply, End>)]
-fn initialize_from_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, from): (ComObject, ComObject)) -> Result<Reply, End> {
-    const API: &str = "IWICPalette::InitializeFromPalette";
-    settled(palette_at(ctx, API, from.0).and_then(|palette| set_palette_at(ctx, API, this.0, palette)))
-}
-
-/// パレットから求めた語を出力先へ書く。
-///
-/// # 契約
-/// - 拒む: 出力先の NULL は E_INVALIDARG、書けなければ access violation、パレットでない物なら `End`
-/// - 後: 出力先に `of` の答え @test(sake::guests wicpalette::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Va, fn(&Palette) -> u32) -> Result<Reply, End>)]
-fn told(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, out: Va, of: fn(&Palette) -> u32) -> Result<Reply, End> {
-    settled(given(out).and_then(|()| palette_at(ctx, api, this)).and_then(|palette| write(ctx, out, &of(&palette).to_le_bytes())))
-}
-
-/// IWICPalette::GetType。
-///
-/// # 契約
-/// - 拒む: パレットでない物なら `End`。書けなければ access violation
-/// - 後: NULL は E_INVALIDARG。他は WICBitmapPaletteType を書いて S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-fn get_type(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    told(ctx, "IWICPalette::GetType", this.0, out, |palette| number_of(palette.kind()))
-}
-
-/// IWICPalette::GetColorCount。
-///
-/// # 契約
-/// - 拒む: パレットでない物なら `End`。書けなければ access violation
-/// - 後: NULL は E_INVALIDARG。他は色の数を書いて S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-fn get_color_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    told(ctx, "IWICPalette::GetColorCount", this.0, out, Palette::count)
-}
-
-/// IWICPalette::GetColors。
-///
-/// # 契約
-/// - 拒む: パレットでない物なら `End`。書けなければ access violation
-/// - 後: 並びか数の出力先の NULL は E_INVALIDARG。他は `count` 色までを書き、書いた数を書いて S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
-fn get_colors(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, count, colors, actual): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
-    settled(given(colors).and(given(actual)).and_then(|()| palette_at(ctx, "IWICPalette::GetColors", this.0)).and_then(|palette| {
-        let mut bytes = Vec::new();
-        let mut written = 0_u32;
-        for (color, _) in palette.colors().iter().zip(0..count.0) {
-            bytes.extend_from_slice(&color.to_le_bytes());
-            written = written.saturating_add(1);
-        }
-        write(ctx, colors, &bytes)?;
-        write(ctx, actual, &written.to_le_bytes())
-    }))
-}
-
-/// IWICPalette::IsBlackWhite。
-///
-/// # 契約
-/// - 拒む: パレットでない物なら `End`。書けなければ access violation
-/// - 後: NULL は E_INVALIDARG。他は黒と白の 2 色だけかを書いて S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-fn is_black_white(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    told(ctx, "IWICPalette::IsBlackWhite", this.0, out, |palette| u32::from(palette.is_black_white()))
-}
-
-/// IWICPalette::IsGrayscale。
-///
-/// # 契約
-/// - 拒む: パレットでない物なら `End`。書けなければ access violation
-/// - 後: NULL は E_INVALIDARG。他は不透明な灰色だけかを書いて S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-fn is_grayscale(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    told(ctx, "IWICPalette::IsGrayscale", this.0, out, |palette| u32::from(palette.is_gray()))
-}
-
-/// IWICPalette::HasAlpha。
-///
-/// # 契約
-/// - 拒む: パレットでない物なら `End`。書けなければ access violation
-/// - 後: NULL は E_INVALIDARG。他は不透明でない色があるかを書いて S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-fn has_alpha(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    told(ctx, "IWICPalette::HasAlpha", this.0, out, |palette| u32::from(palette.has_alpha()))
-}
-
-#[cfg(kani)]
-mod proofs;

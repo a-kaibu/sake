@@ -2,7 +2,7 @@
 //!
 //! Enter・Leave は守りの旗によらず装置の再帰する錠を取り、放す。待つスレッドは kome の合図で止め、放すスレッドが錠を渡して起こす。
 
-use kome::{Deadline, Interruptible, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitStart};
+use kome::{Deadline, ObjectId, Interruptible, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitStart};
 use sake::end::{End, or_limit};
 use sake::win::{Pending, Reply};
 use sake::win::api::{Dll, unsupported};
@@ -13,14 +13,20 @@ use sake::win::state;
 use sake_d3d11_core::gate::{Entered, Refused};
 use sake_d3d11_core::lives::Id;
 use crate::d3d11::cases::D3d11Case;
+use crate::d3d11::keyed;
 use crate::dxgi::{Dxgi, Entering};
 
 /// 本体の出来事を受ける関数。
 pub(crate) const HOOKS: Hooks = Hooks {
     waits: Some(Waits {
-        woken: |loans, process, at, _| woken(&mut enter(loans, process, at)?),
+        woken: |loans, process, at, _| {
+            let mut ctx: Ctx<'_, '_, Dxgi> = enter(loans, process, at)?;
+            let thread = ctx.thread();
+            if ctx.dll().acquiring.contains_key(&thread) { keyed::woken(&mut ctx) } else { woken(&mut ctx) }
+        },
         forget: |loans, win, thread| {
             let dxgi = Dxgi::lend(loans, win.process()).ok_or(state("dxgi の状態"))?.0;
+            dxgi.forget_acquiring(thread);
             dxgi.forget_entering(thread)
         },
     }),
@@ -80,9 +86,14 @@ pub(super) fn enter_lock(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> 
 fn woken(ctx: &mut Ctx<'_, '_, Dxgi>) -> Result<Reply, End> {
     let thread = ctx.thread();
     let entering = ctx.dll_mut().entering.remove(&thread).ok_or(state("錠を待っていないスレッドが起きた"))?;
-    let process = ctx.process();
-    ctx.env().kernel.release_object(process, entering.wake)?;
+    drop_wake(ctx, entering.wake)?;
     Ok(Reply::Return(0))
+}
+
+/// 起きたスレッドの合図 `wake` を消す。
+pub(super) fn drop_wake(ctx: &mut Ctx<'_, '_, Dxgi>, wake: ObjectId) -> Result<(), End> {
+    let process = ctx.process();
+    Ok(ctx.env().kernel.release_object(process, wake)?)
 }
 
 /// ID3D10Multithread::Leave。

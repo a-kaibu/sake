@@ -28,6 +28,10 @@ const ICC_UPDOWN_CLASS: u32 = 0x0010;
 /// SysTabControl32 のクラスの様式 (CS_GLOBALCLASS | CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW)。
 pub(super) const TAB_STYLE: u32 = 0x400B;
 
+/// ToolbarWindow32 のクラスの様式 (CS_GLOBALCLASS | CS_DBLCLKS) と背景のブラシ (guest/toolbar.golden の class)。
+pub(super) const TOOLBAR_STYLE: u32 = 0x4008;
+pub(super) const TOOLBAR_BACKGROUND: u32 = BTNFACE_BACKGROUND;
+
 /// GetClassInfoA で問えるコモンコントロールのクラスの登録の中身。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct SystemInfo {

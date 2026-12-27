@@ -94,10 +94,10 @@ fn held(dxgi: &Dxgi, api: &'static str, id: Id) -> Result<Contents, End> {
 ///
 /// # 契約
 /// - 拒む: 一枚の 2D の、標本が一つの見え方でなければ `End`
-/// - 後: 結び付いた見え方の資源・面・形の番号。結び付いていなければ `None` @test(sake::guests d3d11draw::the_default_host_matches_windows)
+/// - 後: 結び付いた見え方の資源・面・形の番号。結び付いていないか、錠を持たない深さは `None` @test(sake::guests d3d11draw::the_default_host_matches_windows) @test(sake::guests d3d11keyeddraw::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&Dxgi, &str, &Pipeline<Id>, Slot) -> Result<Option<(Id, Slab, u32)>, End>)]
 fn target(dxgi: &Dxgi, api: &'static str, pipeline: &Pipeline<Id>, slot: Slot) -> Result<Option<(Id, Slab, u32)>, End> {
-    let Some(id) = pipeline.at(slot) else { return Ok(None) };
+    let Some(id) = pipeline.at(slot).filter(|view| slot != Slot::Depth || !dxgi.view_locked_out(*view)) else { return Ok(None) };
     let View { resource: id, format, dimension, range, .. } = *dxgi.view_of(id).ok_or(state("描く先の見え方が無い"))?;
     let resource = dxgi.resource_of(id)?;
     let refused = || unsupported(api, D3d11Case::DrawTarget);
@@ -236,8 +236,8 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id
 fn render_instance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, (count, order): (u32, Order), instance: Instance) -> Result<(), End> {
     let dxgi = ctx.dll();
     let pipeline = dxgi.pipeline(context)?;
-    // 頂点シェーダも描く先も深さも無い描画は、実機では何も変えない (guest/d3d11deferred.golden)。
-    if [Slot::Shader(Stage::Vertex), Slot::Target(0), Slot::Depth].iter().all(|slot| pipeline.at(*slot).is_none()) {
+    // 書く先の無い描画は、実機では何も変えない (guest/d3d11deferred.golden・d3d11keyeddraw.golden)。
+    if pipeline.writes_nothing() && pipeline.counting.is_empty() {
         return Ok(());
     }
     let stages = [Stage::Hull, Stage::Domain, Stage::Geometry].iter().any(|stage| pipeline.at(Slot::Shader(*stage)).is_some());

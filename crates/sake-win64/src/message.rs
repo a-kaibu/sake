@@ -4,7 +4,7 @@
 //! 渡さずに断れるように [`Lparam::Unknown`] と答える。
 
 use crate::call::{Arg, Copy};
-use crate::types::{Direction, Kind, Lost};
+use crate::types::{Direction, Kind, Lost, narrow_word};
 
 /// メッセージの LPARAM。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -154,8 +154,20 @@ pub fn lay(content: Content<'_>, top: u64) -> Result<Laid, Lost> {
     }
 }
 
+/// 語 `value` を 32 ビットの語にする。上の語は 0 か、下の語の符号の繰り返し。
+///
+/// # 契約
+/// - 拒む: どちらでもなければ [`Lost`] @test(sake-win64::message tests::a_word_narrows_only_without_loss)
+/// - 後: 下の 32 ビット @test(sake-win64::message tests::a_word_narrows_only_without_loss)
+pub fn narrow(value: u64) -> Result<u32, Lost> {
+    match narrow_word(Kind::Unsigned, value) {
+        Err(Lost::Large(_)) => narrow_word(Kind::Signed, value),
+        unsigned => unsigned,
+    }
+}
+
 /// メッセージを引数に受ける関数の、引数の中のメッセージの番号の位置。WPARAM と LPARAM はその後に続く。
-const TAKING: [(&str, usize); 6] = [("DefSubclassProc", 1), ("DefWindowProcA", 1), ("DefWindowProcW", 1), ("SendDlgItemMessageW", 2), ("SendMessageA", 1), ("SendMessageW", 1)];
+const TAKING: [(&str, usize); 4] = [("DefSubclassProc", 1), ("DefWindowProcA", 1), ("DefWindowProcW", 1), ("SendDlgItemMessageW", 2)];
 
 /// x64 のコードが渡すメッセージの形を確かめられない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -167,6 +179,40 @@ pub struct Unshaped {
 /// WM_THEMECHANGED。user32 が送る WPARAM は -1 (x64 では符号を広げる)、LPARAM は 0x80000001 (0 で広げる)。
 const WM_THEMECHANGED: u32 = 0x031A;
 
+/// メッセージの番号と二つの引数の、x64 の値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Words {
+    /// 番号。
+    pub message: u64,
+    /// WPARAM。
+    pub wparam: u64,
+    /// LPARAM。
+    pub lparam: u64,
+}
+
+/// x64 のコードが渡すメッセージ `words` を、32 ビットの user32 が読む形にする。
+///
+/// # 契約
+/// - 拒む: WM_THEMECHANGED の引数が、戻すと user32 の形に化ける値 (0 で広げた -1、符号を広げた 0x80000001) なら [`Unshaped`] @test(sake-win64::message tests::the_theme_words_keep_their_widening)
+/// - 後: WM_THEMECHANGED の user32 の形の WPARAM と LPARAM は、32 ビットの関数が同じ下の語を受ける値。他は変えない @test(sake-win64::message tests::the_theme_words_keep_their_widening)
+pub fn theme_words(words: Words) -> Result<Words, Unshaped> {
+    if words.message != u64::from(WM_THEMECHANGED) {
+        return Ok(words);
+    }
+    let refused = Unshaped { message: WM_THEMECHANGED };
+    let wparam = match words.wparam {
+        u64::MAX => u64::from(u32::MAX),
+        value if value == u64::from(u32::MAX) => return Err(refused),
+        value => value,
+    };
+    let lparam = match words.lparam {
+        0x8000_0001 => 0xFFFF_FFFF_8000_0001,
+        0xFFFF_FFFF_8000_0001 => return Err(refused),
+        value => value,
+    };
+    Ok(Words { wparam, lparam, ..words })
+}
+
 /// x64 のコードが関数 `name` へ渡すメッセージの引数の値 `values` を、32 ビットの関数へ渡せる形にする。
 ///
 /// # 契約
@@ -174,19 +220,11 @@ const WM_THEMECHANGED: u32 = 0x031A;
 /// - 後: WM_THEMECHANGED の user32 の形の WPARAM と LPARAM は、32 ビットの関数が同じ下の語を受ける値。他は変えない @test(sake-win64::message tests::the_theme_words_keep_their_widening)
 pub fn narrow_words(name: &str, values: &mut [u64]) -> Result<(), Unshaped> {
     let Some((_, at)) = TAKING.iter().find(|(known, _)| *known == name) else { return Ok(()) };
-    if values.get(*at) != Some(&u64::from(WM_THEMECHANGED)) {
-        return Ok(());
-    }
-    let refused = Unshaped { message: WM_THEMECHANGED };
-    match values.get_mut(at.saturating_add(1)) {
-        Some(wparam) if *wparam == u64::MAX => *wparam = u64::from(u32::MAX),
-        Some(wparam) if *wparam == u64::from(u32::MAX) => return Err(refused),
-        Some(_) | None => {}
-    }
-    match values.get_mut(at.saturating_add(2)) {
-        Some(lparam) if *lparam == 0x8000_0001 => *lparam = 0xFFFF_FFFF_8000_0001,
-        Some(lparam) if *lparam == 0xFFFF_FFFF_8000_0001 => return Err(refused),
-        Some(_) | None => {}
+    let at = *at;
+    let Some(&[message, wparam, lparam]) = values.get(at..).and_then(<[u64]>::first_chunk::<3>) else { return Ok(()) };
+    let words = theme_words(Words { message, wparam, lparam })?;
+    if let Some(passed) = values.get_mut(at..).and_then(<[u64]>::first_chunk_mut::<3>) {
+        *passed = [words.message, words.wparam, words.lparam];
     }
     Ok(())
 }

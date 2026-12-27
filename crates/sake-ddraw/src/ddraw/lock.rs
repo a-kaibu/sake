@@ -1,5 +1,6 @@
 //! 面の Lock と Unlock、GetDC と ReleaseDC。
 
+use super::screen::present;
 use super::surface::{describe, form_of, pixels_of};
 use sake_raster::geom::{Point, Size};
 use sake::win::args::{ComObject, Flags, Hdc};
@@ -128,6 +129,7 @@ pub(super) fn unlock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, rect): (ComObject, Va)
     if !current.locks.remove(at).readonly {
         current.rewritten();
     }
+    present(ctx, this.0)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -222,5 +224,6 @@ pub(super) fn release_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hdc): (ComObject, 
         current.rewritten();
         super::needs::drop_surface_dc(ctx, &lent);
     }
+    present(ctx, this.0)?;
     Ok(Reply::Return(DD_OK))
 }

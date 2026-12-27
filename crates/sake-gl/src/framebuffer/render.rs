@@ -6,7 +6,7 @@ use sake_num::{Absent, OrAbsent as _};
 
 use super::renderbuffer::Renderbuffer;
 use super::status::Status;
-use super::{Attach, Framebuffer};
+use super::{Attach, Framebuffer, Way};
 use crate::context::Context;
 use crate::enable::Cap;
 use crate::error::GlError;
@@ -20,14 +20,14 @@ use crate::texture::level::{At, Offered, byte};
 /// 色の画像を持たない成分のある画素の値。
 const BLANK: [u8; 4] = [0, 0, 0, u8::MAX];
 
-/// 結んでいるフレームバッファーの面に `draw` を行う。呼ぶ前に、結んでいることを確かめる。
+/// 側 `way` に結んでいるフレームバッファーの面に `draw` を行う。呼ぶ前に、結んでいることを確かめる。
 ///
 /// # 契約
 /// - 拒む: 描ける形でなければ GL_INVALID_FRAMEBUFFER_OPERATION を残して `None`
 /// - 後: 付けた画像の重なる大きさの面に描き、付けた画像へ戻す。無い奥行きとステンシルの検査は切れているものとする。色を選んでいない
 ///   (GL_NONE) か色の画像が無ければ色を書かない @test(sake-gl framebuffer::tests::drawing_lands_in_the_attached_images) @test(sake::guests gl2frame::the_default_host_matches_windows)
-pub fn render<R>(context: &mut Context, shared: &mut Shared, draw: impl FnOnce(&mut Context, &mut Shared, &mut Frame) -> R) -> Option<R> {
-    let held = *context.framebuffers.current()?;
+pub fn render<R>(context: &mut Context, shared: &mut Shared, way: Way, draw: impl FnOnce(&mut Context, &mut Shared, &mut Frame) -> R) -> Option<R> {
+    let held = *context.framebuffers.current(way)?;
     if held.status(shared) != Status::Complete {
         context.record(GlError::InvalidFramebufferOperation);
         return None;
@@ -147,6 +147,6 @@ fn keep(held: &Framebuffer, shared: &mut Shared, size: [u32; 2], images: &Images
 /// - 後: 付けた画像の重なる大きさ @test(sake-gl framebuffer::tests::drawing_lands_in_the_attached_images)
 #[must_use]
 pub fn blank(context: &Context, shared: &Shared) -> Option<Frame> {
-    let [width, height] = context.framebuffers.current()?.extent(shared);
+    let [width, height] = context.framebuffers.current(Way::Draw)?.extent(shared);
     Some(Frame::new(OFFSCREEN, Size { width, height }))
 }

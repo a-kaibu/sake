@@ -1,8 +1,6 @@
 //! 失敗の HRESULT の性質。
 
-use sake_windowscodecs_core::refusal::Refusal;
-
-use super::{code, of_windows};
+use super::{Refusal, code, of_windows};
 
 /// 失敗の答えはどれも失敗の HRESULT で、互いに違う。
 #[kani::proof]

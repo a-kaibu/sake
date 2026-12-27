@@ -40,7 +40,7 @@ pub static APIS: [Api; 59] = [
     row!(User32, "DestroyWindow", portable destroy_window),
     row!(User32, "DefWindowProcA", def_window_proc_a),
     row!(User32, "DefWindowProcW", def_window_proc_w),
-    row!(User32, "SendMessageA", send_message_a),
+    row!(User32, "SendMessageA", portable send_message_a),
     row!(User32, "SendNotifyMessageA", send_notify_message_a),
     row!(User32, "SendNotifyMessageW", send_notify_message_w),
     row!(User32, "SendMessageTimeoutA", send_message_timeout_a),
@@ -172,7 +172,7 @@ pub(super) fn send(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: Ar
 pub(super) fn procedure_args(hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg) -> Vec<Arg> {
     let lparam = match lparam {
         Arg::Value(value) => Arg::Signed(value),
-        other @ (Arg::Pointer(_) | Arg::Block(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. } | Arg::Signed(_)) => other,
+        other @ (Arg::Pointer(_) | Arg::Block(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. } | Arg::Signed(_) | Arg::Exact(_) | Arg::Shaped { .. }) => other,
     };
     super::theme::widened(message, vec![Arg::Value(hwnd.0), Arg::Value(message), wparam, lparam])
 }
@@ -222,7 +222,7 @@ fn unregister_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: En
 /// # 契約
 /// - 拒む: 当たるゲストのクラスが無く、riched32 が登録した同じ名前の全体のクラスが在れば (全体のクラスを引く使い方は測っていない) `Unsupported`
 /// - 後: 当たるゲストのクラスのアトム、無ければ `None` @test(sake::guests richedit::the_default_host_matches_windows)
-pub(super) fn module_class(ctx: &Ctx<'_, '_, User>, api: &'static str, key: &[u8], instance: u32) -> Result<Option<u16>, End> {
+pub(crate) fn module_class(ctx: &Ctx<'_, '_, User>, api: &'static str, key: &[u8], instance: u32) -> Result<Option<u16>, End> {
     let found = ctx.dll().find_class(key, instance);
     if found.is_none() && super::richedit::present(ctx, key).is_some() {
         return Err(unsupported(api, User32Case::GlobalClassLookup));

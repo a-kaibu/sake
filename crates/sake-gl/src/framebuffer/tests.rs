@@ -4,7 +4,7 @@ use proptest::prelude::*;
 use sake_geom::Size;
 
 use super::renderbuffer::{MOST_SIDE, Renderbuffer, holds};
-use super::{Asked, Attach, Attaching, Binding, COLOR, DEPTH, DEPTH_STENCIL, FRAMEBUFFER, Framebuffers, RENDERBUFFER, STENCIL, Status, blank, render, target};
+use super::{Asked, Attach, Attaching, Binding, DRAW_FRAMEBUFFER, READ_FRAMEBUFFER, Way, COLOR, DEPTH, DEPTH_STENCIL, FRAMEBUFFER, Framebuffers, RENDERBUFFER, STENCIL, Status, blank, render, target};
 use crate::context::Context;
 use crate::error::GlError;
 use crate::format::Number;
@@ -35,8 +35,32 @@ fn made(internal: u32, size: Size<i32>) -> (Framebuffers, Shared) {
 
 proptest! {
     #[test]
-    fn only_one_target_is_known(word: u32) {
-        prop_assert_eq!(target(word).is_ok(), word == FRAMEBUFFER);
+    fn three_targets_are_known(word in prop_oneof![Just(FRAMEBUFFER), Just(DRAW_FRAMEBUFFER), Just(READ_FRAMEBUFFER), any::<u32>()]) {
+        prop_assert_eq!(target(word).ok(), match word {
+            FRAMEBUFFER | DRAW_FRAMEBUFFER => Some(Way::Draw),
+            READ_FRAMEBUFFER => Some(Way::Read),
+            _ => None,
+        });
+    }
+
+    #[test]
+    fn each_side_is_bound_apart(draw in 1u32..20, read in 20u32..40) {
+        let mut frames = Framebuffers::default();
+        frames.bind(Binding { target: DRAW_FRAMEBUFFER, name: draw }).unwrap();
+        prop_assert_eq!((frames.bound(Way::Draw), frames.bound(Way::Read)), (draw, 0));
+        prop_assert!(frames.current(Way::Read).is_none() && frames.current_mut(Way::Read).is_none() && frames.has_image(Way::Read, DEPTH));
+        frames.bind(Binding { target: READ_FRAMEBUFFER, name: read }).unwrap();
+        prop_assert!(frames.current(Way::Draw).is_some() && !frames.has_image(Way::Draw, DEPTH) && !frames.has_image(Way::Draw, 0x1234));
+        prop_assert_eq!((frames.bound(Way::Draw), frames.bound(Way::Read)), (draw, read));
+        let all = crate::frame::clear::Buffers::new(0x4500).unwrap();
+        let kept = frames.blitted(all);
+        prop_assert!(kept.color && !kept.depth && !kept.stencil);
+        frames.delete(&[read]);
+        prop_assert_eq!((frames.bound(Way::Draw), frames.bound(Way::Read)), (draw, 0));
+        frames.bind(Binding { target: FRAMEBUFFER, name: read }).unwrap();
+        prop_assert_eq!((frames.bound(Way::Draw), frames.bound(Way::Read)), (read, read));
+        frames.delete(&[read]);
+        prop_assert_eq!((frames.bound(Way::Draw), frames.bound(Way::Read)), (0, 0));
     }
 
     #[test]
@@ -52,11 +76,11 @@ proptest! {
     #[test]
     fn bound_names_exist(name in 1u32..100) {
         let (mut frames, mut shared) = (Framebuffers::default(), Shared::default());
-        prop_assert!(!frames.holds(name) && frames.current().is_none() && frames.current_mut().is_none());
+        prop_assert!(!frames.holds(name) && frames.current(Way::Draw).is_none() && frames.current_mut(Way::Draw).is_none());
         frames.bind(Binding { target: FRAMEBUFFER, name }).unwrap();
-        prop_assert!(frames.holds(name) && frames.bound() == name && frames.current().is_some() && frames.current_mut().is_some());
+        prop_assert!(frames.holds(name) && frames.bound(Way::Draw) == name && frames.current(Way::Draw).is_some() && frames.current_mut(Way::Draw).is_some());
         frames.delete(&[name]);
-        prop_assert!(!frames.holds(name) && frames.bound() == 0);
+        prop_assert!(!frames.holds(name) && frames.bound(Way::Draw) == 0);
         shared.renderbuffers.create(Binding { target: RENDERBUFFER, name }).unwrap();
         prop_assert!(shared.renderbuffers.holds(name) && shared.renderbuffers.get(name).is_some() && shared.renderbuffers.get_mut(name).is_some());
         shared.renderbuffers.delete(&[name]);
@@ -82,9 +106,9 @@ proptest! {
         frames.renderbuffer = 2;
         frames.forget_textures(&[2]);
         frames.forget_renderbuffers(&[other]);
-        prop_assert_eq!(frames.current().map(|held| held.color), Some(Attach::Renderbuffer(2)));
+        prop_assert_eq!(frames.current(Way::Draw).map(|held| held.color), Some(Attach::Renderbuffer(2)));
         frames.forget_renderbuffers(&[2]);
-        prop_assert_eq!((frames.current().map(|held| held.color), frames.renderbuffer), (Some(Attach::Nothing), 0));
+        prop_assert_eq!((frames.current(Way::Draw).map(|held| held.color), frames.renderbuffer), (Some(Attach::Nothing), 0));
     }
 
     #[test]
@@ -128,9 +152,9 @@ proptest! {
     #[test]
     fn status_follows_the_attached_images(width in 0i32..8, height in 0i32..8) {
         let (mut frames, shared) = made(0x1908, Size { width, height });
-        prop_assert_eq!(frames.current().unwrap().status(&shared), Status::MissingAttachment);
+        prop_assert_eq!(frames.current(Way::Draw).unwrap().status(&shared), Status::MissingAttachment);
         frames.attach_renderbuffer(&shared, to(COLOR, 2)).unwrap();
-        let held = frames.current().unwrap();
+        let held = frames.current(Way::Draw).unwrap();
         let drawn = width > 0 && height > 0;
         prop_assert_eq!(held.status(&shared), if drawn { Status::Complete } else { Status::IncompleteAttachment });
         prop_assert_eq!(held.extent(&shared), if drawn { [width, height].map(|side| u32::try_from(side).unwrap()) } else { [0, 0] });
@@ -142,7 +166,7 @@ proptest! {
         for point in [COLOR, DEPTH, STENCIL] {
             frames.attach_renderbuffer(&shared, to(point, 2)).unwrap();
         }
-        let bits = frames.current().unwrap().bits(&shared, name);
+        let bits = frames.current(Way::Draw).unwrap().bits(&shared, name);
         prop_assert_eq!(bits.is_some(), (0x0d52..=0x0d57).contains(&name));
         prop_assert!(bits.is_none_or(|bits| bits <= 32));
     }
@@ -156,7 +180,7 @@ proptest! {
         let size = [width, height].map(|side| u32::try_from(side).unwrap());
         prop_assert_eq!(blank(&context, &shared).map(|frame| frame.size()), Some((size[0], size[1])));
         let [red, green, blue] = color;
-        let done = render(&mut context, &mut shared, |_, _, frame| {
+        let done = render(&mut context, &mut shared, Way::Draw, |_, _, frame| {
             let raw = frame.channels().pack([red, green, blue]);
             frame.line_mut(crate::frame::Plane::Front, 0).fill(raw);
         });

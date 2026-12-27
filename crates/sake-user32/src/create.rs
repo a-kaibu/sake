@@ -6,7 +6,7 @@ mod system;
 use sake_user32_core::template::Styles;
 use sake::guest::Va;
 use sake::win::args::{Coord, Flags, Hinstance, Hmenu, Param};
-use super::api::{SIZE_RESTORED, SYSTEM_CLASSES, WM_CREATE, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_SIZE, module_class, send};
+use super::api::{SIZE_RESTORED, SYSTEM_CLASSES, WM_CREATE, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_SIZE, send};
 use super::class::{self, require_encoding};
 use super::{Encoding, Hwnd, Life, Rect, Window, class_key};
 use sake::end::End;
@@ -136,7 +136,7 @@ pub(super) enum CreationClass {
 /// CreateWindowExA の文字種 `encoding` のクラスの名前かアトム `class_name` を、モジュール `instance` のクラスとして引く。
 ///
 /// # 契約
-/// - 拒む: 関数と文字種の違うクラス、[`module_class`]・[`class::class_name`] の拒む名前なら `End`
+/// - 拒む: 関数と文字種の違うクラス、[`super::control::system_class`]・[`class::class_name`] の拒む名前なら `End`
 /// - 後: システムのクラスの名前か 0xC000 より小さいアトムなら `System`、ゲストのクラスならそのアトム、どちらも無ければ `Missing`。名前を読めなければ access violation を上げる答え @test(sake::guests createerr::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 名前を読むために借りる
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, u32, u32) -> Result<Result<CreationClass, Reply>, End>)]
@@ -148,7 +148,7 @@ pub(super) fn creation_class(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, cl
             if SYSTEM_CLASSES.contains(&key.as_slice()) {
                 return Ok(Ok(CreationClass::System(key)));
             }
-            module_class(ctx, api, &key, instance)?
+            super::control::system_class(ctx, api, &key, instance)?
         }
         Ok(Err(atom)) if atom < super::FIRST_ATOM => return Ok(Ok(CreationClass::System(Vec::new()))),
         Ok(Err(atom)) => Some(atom),
