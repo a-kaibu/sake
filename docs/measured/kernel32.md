@@ -401,6 +401,11 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - SRWLOCK・CONDITION_VARIABLE・INIT_ONCE は 8 バイトの一語で、下のビットの使い方は 32 ビットと同じ。INIT_ONCE は渡した 64 ビットの値の上の半分も返す。
 - 新しいスレッドは、RCX に引数を持ち、RSP が 16 の倍数より 8 小さく、x87 の制御語 0x27F、MXCSR 0x1F80 で開始関数に着く。最後のエラーは 0 ではなく 187 (ERROR_SEM_NOT_FOUND)。
 
+## x64 の待つ関数 (guest/x64waits.golden)
+
+- WaitForMultipleObjectsEx のハンドルの並びは 8 バイトずつ。どれか・全て・期限・数の範囲・同じハンドルの二度の答えは 32 ビットと同じ。
+- SignalObjectAndWait は、待つハンドルの誤りを立てる前に見る (立てる側のイベントは立たない)。いっぱいのセマフォと持っていないミューテックスは、待たずに WAIT_FAILED。
+
 ## x64 のプログラムの入口 (guest/x64call.golden、2026-12-22)
 
 - x64 の最初のスレッドは、RCX が PEB、RDX が入口の番地、RSP が 16 の倍数より 8 小さく、フラグ 0x246、x87 の制御語 0x27F、MXCSR 0x1F80 で入口に着く (guest/x64call.golden の entry.*)。
@@ -1086,3 +1091,11 @@ NUL を書く。容量 2 以上では両方とも先頭から戻り値の長さ�
 (`SetThreadPreferredUILanguages`・`SetThreadUILanguage(0x0411)`) 65536 個の言語 ID の全部を測った。名前のある ID は英語の画面と同じ
 937 個で、他は「ニュートラル言語」。名前と CP932 のバイトは crates/sake/src/win/kernel32/language/japanese.measured にあり、0411 と
 0409 の長さは日本語版の Windows のゲストの答え (guest/verlang.ja-golden) と同じ。
+
+## MoveFileExA・W の MOVEFILE_DELAY_UNTIL_REBOOT (guest/movedelay.golden、CI の windows-2025、2026-12-27)
+
+- 管理者に上げていないプロセス (CI で管理者の組を外したトークンになりすまして測った) は、元の名前があれば、元や先の有無によらず FALSE と ERROR_ACCESS_DENIED (5)。ファイルは変えない。
+- どちらのプロセスでも、COPY_ALLOWED か CREATE_HARDLINK を付けると FALSE と ERROR_INVALID_PARAMETER (87)。NULL か空の元と、空の先は ERROR_PATH_NOT_FOUND (3)。再起動の指定が無い旗 0 で先が NULL でも 3。
+- 管理者に上げたプロセスは TRUE。`HKLM\SYSTEM\CurrentControlSet\Control\Session Manager` の REG_MULTI_SZ `PendingFileRenameOperations` に、元と先の二つの文字列を足す (`PendingFileRenameOperations2` は作らない)。
+- 文字列は `*1\??\C:\…`。元は無ければ `*2`、先は親のディレクトリが無ければ `*2`。消す予定 (先が NULL) の先は空で、REPLACE_EXISTING の先は `*1!\??\…`。道筋は `.`・`..`・終わりの `\` を解いた絶対の道筋。
+- 最後のエラーは 0。ただし無いファイルを消す予定は変えない。

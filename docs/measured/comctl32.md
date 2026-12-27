@@ -22,6 +22,14 @@
 - A と W の違い: W の写しの旗は 0x3FFF で切れる。W は壊すときに写しの今の旗・呼び返し・親の数の番地を読み、RELEASE の中の書き換えにも従う。A は写しを書き換えても作ったときの値で動く。
 - 見出しの旗 (PSP_USEHEADERTITLE・PSP_USEHEADERSUBTITLE) を、その欄の入らない大きさで立てると、実機は範囲の外を読み、答えは前の呼び出し次第で、落ちることもある (comctl32.dll の 0x5C38 か 0x8750)。DestroyPropertySheetPage(NULL) は落ちる (0x884C)。sake はどれも止める。
 
+## PropertySheetW (guest/sheetwide.golden、CI の Windows、2026-12-27)
+
+ページが二つのシートを切り替えて OK で閉じる流れは、ANSI のシート (guest/sheettabs.golden の two) と呼び返し・通知・窓の並びが同じ。違いは次のとおり。
+
+- IsWindowUnicode は、枠のダイアログ・ページ・タブ・OK のボタンのどれも 1。枠もページも W のダイアログで作る。
+- A の関数で手続きを差し替えた窓は IsWindowUnicode が 0 になる (初めの記録で枠と OK が 0 に見えた理由)。
+- PSH と PSP の文字列 (題名とタブの見出し) は UTF-16。
+
 ## 作る間の平らなスクロールバー (guest/qliebars・qlieform.golden、808、2026-12-22、体験版 b502)
 
 - WM_NCCREATE の間に FlatSB_SetScrollInfo を呼ぶフォームでも、答えと GetScrollInfo の値は作った後と同じ。題名の欄のアイコンの尋ね (WM_GETICON) もその中で済み、後の列ではもう尋ねない。
@@ -47,6 +55,13 @@ comctl32 5.82 の SysTabControl32 を引き継いだ、隠れた親の中のウ�
 - 最初に足した見出しが選ばれる。TCM_SETCURSEL は前の選びを返し、範囲の外なら -1 で選びを変えない。
 - TCM_GETITEM は、文字を渡した長さに切って終わりの 0 を足し、状態の欄を 0 にする。
 - TCM_ADJUSTRECT は、左右と下を 4、上を tmHeight + 9 だけ縮める。
+
+## UninitializeFlatSB (guest/flatuninit・flatuninit6 の golden、CI の Windows、2026-12-27)
+
+- 版 6 は、NULL でも、初期化の前でも後でも、アプリが手続きを差し替えた後でも S_OK で、何もしない。
+- 版 5.82 は、スクロールバーの様式の無いウィンドウでは S_FALSE を返し、差し替えた手続きを戻す。アプリがその上に手続きを差し替えていれば手続きは残し、次の InitializeFlatSB はもう差し替えない。最後のエラーは変えない。
+- 版 5.82 のスクロールバーの様式のあるウィンドウは、InitializeFlatSB が SetWindowPos (NOSIZE・NOMOVE・NOZORDER・NOACTIVATE・FRAMECHANGED) で枠を計算し直し、手続きは WM_NCCALCSIZE の間その様式を外して渡して、戻して wParam 0 でもう一度渡す。UninitializeFlatSB は手続きを戻して同じ SetWindowPos を送り S_OK を返す。sake はこの形のウィンドウの InitializeFlatSB を拒む。
+- 版 5.82 の性質か範囲を置いた後の UninitializeFlatSB は、内部の様式を足して計算し直すことがある。sake は拒む。
 
 ## 版 5.82 の平らなスクロールバー (guest/flatform.golden、CI の Windows Server 2025、2026-12-22、体験版 9ecf)
 

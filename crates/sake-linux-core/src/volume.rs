@@ -40,8 +40,9 @@ impl Mount {
         }
     }
 
-    /// `f_fsid` の下の語 (置き場所の番号)。
-    const fn id(self) -> u64 {
+    /// 置き場所の番号 (`st_dev` と `f_fsid` の下の語)。大きい番号は 0。
+    #[must_use]
+    pub const fn device(self) -> u32 {
         match self {
             Mount::Root => 32,
             Mount::Processes => 21,
@@ -124,7 +125,7 @@ pub fn record(volume: Volume, record: Record) -> Result<Vec<u8>, Errno> {
     for value in counts {
         put(&mut out, value, count)?;
     }
-    put(&mut out, mount.id(), 4)?;
+    put(&mut out, mount.device().into(), 4)?;
     put(&mut out, 0, 4)?;
     for value in tail {
         put(&mut out, value, word)?;
@@ -153,14 +154,56 @@ pub struct Room {
     pub files: u64,
 }
 
+/// 繋いである一つの所。
+struct Listed {
+    mount: Mount,
+    /// 繋いだ先の名前。
+    point: &'static str,
+    /// ファイルシステムの種類と、繋いだものの名前。
+    kind: &'static str,
+    source: &'static str,
+    /// 大きさの設定を持つか。
+    sized: bool,
+}
+
+/// 繋いである所の全て。始めが根。
+const LISTED: [Listed; 3] = [
+    Listed { mount: Mount::Root, point: "/", kind: "tmpfs", source: "tmpfs", sized: true },
+    Listed { mount: Mount::Processes, point: "/proc", kind: "proc", source: "proc", sized: false },
+    Listed { mount: Mount::Devices, point: "/dev", kind: "devtmpfs", source: "devtmpfs", sized: true },
+];
+/// `mountinfo` の根の繋ぎの番号。続く所は一つずつ大きく、根の親は 1。
+const FIRST_MOUNT: usize = 21;
+
+/// ファイルシステムの側の設定。
+fn settings(listed: &Listed, Room { blocks, files }: Room) -> String {
+    let kibibytes = blocks.saturating_mul(BLOCK / 1024);
+    if listed.sized { format!(",size={kibibytes}k,nr_inodes={files}") } else { String::new() }
+}
+
 /// `/proc/<番号>/mounts` の内容。
 ///
 /// # 契約
 /// - 後: 根の木と `/proc` と `/dev` の三行 @test(processes_behave_like_linux) @test(sake-linux-core volume::tests::the_mounts_are_listed)
 #[must_use]
-pub fn mounts(Room { blocks, files }: Room) -> Vec<u8> {
-    let kibibytes = blocks.saturating_mul(BLOCK / 1024);
-    format!("tmpfs / tmpfs rw,relatime,size={kibibytes}k,nr_inodes={files} 0 0\nproc /proc proc rw,relatime 0 0\ndevtmpfs /dev devtmpfs rw,relatime,size={kibibytes}k,nr_inodes={files} 0 0\n").into_bytes()
+pub fn mounts(room: Room) -> Vec<u8> {
+    let line = |listed: &Listed| format!("{} {} {} rw,relatime{} 0 0\n", listed.source, listed.point, listed.kind, settings(listed, room));
+    LISTED.iter().map(line).collect::<String>().into_bytes()
+}
+
+/// `/proc/<番号>/mountinfo` の内容。
+///
+/// # 契約
+/// - 後: [`mounts`] と同じ三つの所で、装置の番号は [`Mount::device`] @test(processes_behave_like_linux) @test(sake-linux-core volume::tests::the_mount_information_names_the_devices)
+#[must_use]
+pub fn mount_info(room: Room) -> Vec<u8> {
+    let line = |(at, listed): (usize, &Listed)| {
+        let Listed { mount, point, kind, source, .. } = listed;
+        let number = FIRST_MOUNT.saturating_add(at);
+        let parent = if at == 0 { 1 } else { FIRST_MOUNT };
+        format!("{number} {parent} 0:{} / {point} rw,relatime - {kind} {source} rw{}\n", mount.device(), settings(listed, room))
+    };
+    LISTED.iter().enumerate().map(line).collect::<String>().into_bytes()
 }
 
 /// `/proc/filesystems` の内容。

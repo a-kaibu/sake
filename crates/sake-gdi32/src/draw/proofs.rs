@@ -24,15 +24,6 @@ fn gdi_device_pixels_spare() {
     }
 }
 
-/// 原点の POINT: 任意の座標が x・y の順の二つの語に戻る。
-#[kani::proof]
-#[kani::unwind(1)]
-fn gdi_origin_bytes() {
-    let (x, y): (i32, i32) = kani::any();
-    let bytes = super::clip::origin_bytes((x, y));
-    assert_eq!(u64::from_le_bytes(bytes), u64::from(y.cast_unsigned()) << 32 | u64::from(x.cast_unsigned()));
-}
-
 /// 白黒と色の間の画素: 任意の値と色で、白黒から色は白だけが背景の色で他は文字の色、色から白黒は背景と等しい値だけが白。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -60,19 +51,6 @@ fn gdi_point_counts() {
             assert!(found.len() == 3 && found[at] == counts[at] && counts[at] >= 2);
         }
         None => assert!(counts[0] < 2 || counts[1] < 2 || counts[2] < 2),
-    }
-}
-
-/// GetWindowOrgEx は、DC と書き先のどちらも在るときだけ、その原点を書く。
-#[kani::proof]
-#[kani::unwind(1)]
-fn gdi_window_origin() {
-    let origin = kani::any::<Option<(i32, i32)>>().map(|(x, y)| sake_raster::geom::Point { x, y });
-    let out: u32 = kani::any();
-    let written = super::clip::written_origin(origin, out);
-    assert!(written.is_some() == (origin.is_some() && out != 0));
-    if written.is_some() {
-        assert!(written == origin);
     }
 }
 

@@ -103,12 +103,14 @@ RegisteredOwner.size=0x00000002 error=0x000004d2 type=0x00000000 bytes=0x0000000
 RegisteredOwner=0x00000002 error=0x000004d2 type=0x00000000 bytes=0x0000012c data=cccc
 RegisteredOrganization.size=0x00000002 error=0x000004d2 type=0x00000000 bytes=0x00000000
 RegisteredOrganization=0x00000002 error=0x000004d2 type=0x00000000 bytes=0x0000012c data=cccc
+InstallationType.size=0x00000000 error=0x000004d2 type=0x00000001 bytes=0x00000007
 close=0x00000000
 open.windows_nt64.query=0x00000000 error=0x000004d2 key
 RegisteredOwner.size=0x00000002 error=0x000004d2 type=0x00000000 bytes=0x00000000
 RegisteredOwner=0x00000002 error=0x000004d2 type=0x00000000 bytes=0x0000012c data=cccc
 RegisteredOrganization.size=0x00000002 error=0x000004d2 type=0x00000000 bytes=0x00000000
 RegisteredOrganization=0x00000002 error=0x000004d2 type=0x00000000 bytes=0x0000012c data=cccc
+InstallationType.size=0x00000000 error=0x000004d2 type=0x00000001 bytes=0x00000007
 close=0x00000000
 open.windows_nt64=0x00000000 error=0x000004d2 key
 open.windows_nt32=0x00000000 error=0x000004d2 key

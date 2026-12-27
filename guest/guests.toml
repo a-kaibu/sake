@@ -643,6 +643,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiprt"
+about = "回転と傾きと裏返しの変換の下の GDI+ の絵"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipvn"
 about = "GDI+ の最近傍の縦の伸び縮み"
 golden = true
@@ -1433,6 +1439,13 @@ codepage = 1252
 name = "versionmask"
 about = "VerSetConditionMask の条件の印と VerifyVersionInfoW の版の比べのゲスト (`guest/versionmask.c`、体験版 c02c の Inno Setup の子)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "product"
+about = "製品の種類 (GetProductInfo) のゲスト (`guest/product.c`)。"
+golden = true
+exit = 42
 codepage = 1252
 
 [[guest]]
@@ -2280,6 +2293,11 @@ about = "LSA で利用者と権利の名前を引くゲスト (`guest/lsaname.c`
 golden = true
 
 [[guest]]
+name = "dropfiles"
+about = "落とされたファイルの一覧を読むゲスト (`guest/dropfiles.c`)。"
+golden = true
+
+[[guest]]
 name = "moveprogress"
 about = "MoveFileWithProgress で同じボリュームの中を移すゲスト (`guest/moveprogress.c`)。"
 golden = true
@@ -2427,6 +2445,12 @@ codepage = 1252
 [[guest]]
 name = "dcget"
 about = "メモリの DC の属性を置いて読むゲスト (`guest/dcget.c`、x64dc と同じ呼び出しの 32 ビット版)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "xformget"
+about = "メモリの DC の写像を置いて読むゲスト (`guest/xformget.c`、x64xform と同じ呼び出しの 32 ビット版)。"
 golden = true
 exit = 42
 
@@ -3374,6 +3398,20 @@ name = "loadexw"
 about = "API セットの名前などを旗つきで読み込む (LoadLibraryExW) ことを確かめるゲスト (`guest/loadexw.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "loadsets"
+about = "Notepad++ の DLL の組の後の d2d1 と dwrite の読み込みのゲスト (`guest/loadsets.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64loadsets"
+about = "x64 の loadsets のゲスト (`guest/x64loadsets.c`)。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "sysmisc"
@@ -5137,6 +5175,18 @@ machine = "x64"
 [[guest]]
 name = "flatsb"
 about = "隠れたフォームへの平らなスクロールバー (comctl32 版 6 の FlatSB_*)・RedrawWindow・WM_SETFONT・SetWindowPos のゲスト (`guest/flatsb.c`、体験版 b502 の Delphi の Forms)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "flatuninit6"
+about = "コモンコントロール版 6 の UninitializeFlatSB のゲスト (`guest/flatuninit6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "flatuninit"
+about = "コモンコントロール版 5.82 の UninitializeFlatSB のゲスト (`guest/flatuninit.c`)。"
 golden = true
 codepage = 1252
 
@@ -9672,7 +9722,7 @@ machine = "x64"
 
 [[guest]]
 name = "x64exportsrt"
-about = "x64 の bcryptprimitives.dll・userenv.dll・uxtheme.dll・bcrypt.dll・dwmapi.dll・crypt32.dll・wintrust.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
+about = "x64 の bcryptprimitives.dll・userenv.dll・uxtheme.dll・bcrypt.dll・dwmapi.dll・crypt32.dll・wintrust.dll・imagehlp.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
 golden = true
 own = true
 measured_only = true
@@ -9776,6 +9826,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64dropfiles"
+about = "x64 の落とされたファイルの一覧のゲスト (`guest/x64dropfiles.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64userenv"
 about = "x64 の GetUserProfileDirectoryW のゲスト (`guest/x64userenv.c`、rg.exe)。"
 golden = true
@@ -9824,6 +9880,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64waits"
+about = "x64 の待つ関数の縦断シナリオのゲスト (`guest/x64waits.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64proc"
 about = "x64 から DLL を読み込み、関数を名前で引く縦断シナリオのゲスト (`guest/x64proc.c`)。"
 golden = true
@@ -9845,6 +9907,13 @@ machine = "x64"
 [[guest]]
 name = "x64dc"
 about = "x64 のアプリがメモリの DC の属性を置いて読むゲスト (`guest/x64dc.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64xform"
+about = "x64 のアプリがメモリの DC の写像を置いて読むゲスト (`guest/x64xform.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -10339,6 +10408,13 @@ codepage = 1252
 [[guest]]
 name = "x64wintheme"
 about = "x64 の SetWindowTheme のゲスト (`guest/x64wintheme.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64product"
+about = "x64 の GetProductInfo のゲスト (`guest/x64product.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -11019,6 +11095,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "hiddenbar"
+about = "隠れた WS_CLIPCHILDREN の子の中に押しボタンを作るゲスト (`guest/hiddenbar.c`、Castle of the Winds)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "bigicon"
 about = "WM_SETICON で替えたアイコンと、大きいアイコンから作られる小さいアイコンを WM_GETICON で問うゲスト (`guest/bigicon.c`、体験版 2061)。"
 golden = true
@@ -11422,6 +11504,12 @@ codepage = 1252
 [[guest]]
 name = "wicstreamgifn"
 about = "ゲストの作った流れの GIF: 絵の数と後ろの絵と写しを順を変えて呼ぶ"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstreamgifl"
+about = "ゲストの作った流れの GIF の OnLoad: 塊の中身の読みの順、透明色、失敗、絵の数と写し"
 golden = true
 codepage = 1252
 
@@ -13026,6 +13114,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetwide"
+about = "comctl32 の PropertySheetW のシートの流れを問うゲスト (`guest/sheetwide.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetcancel"
 about = "comctl32 の PropertySheetA の、ページが一つのシートを PSM_PRESSBUTTON の Cancel で閉じる流れを問うゲスト (`guest/sheetcancel.c`)。"
 golden = true
@@ -13076,11 +13170,294 @@ about = "user32 の GetDpiForSystem と GetDpiForWindow のゲスト (`guest/dpi
 golden = true
 
 [[guest]]
+name = "dpictx"
+about = "DPI の意識の文脈の関数と、切り替えた後のウィンドウ (`guest/dpictx.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiraw"
+about = "DPI の意識の文脈の関数に疑似ハンドルでない値を渡すゲスト (`guest/dpiraw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiorder"
+about = "SetProcessDPIAware の後の文脈とウィンドウを読むゲスト (`guest/dpiorder.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiset"
+about = "SetProcessDpiAwarenessContext の後の文脈とウィンドウを読むゲスト (`guest/dpiset.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpimani"
+about = "manifest の dpiAware が true の実行ファイルの始めの DPI の意識を読むゲスト (`guest/dpimani.c`、資源は `guest/dpimani.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpimanipm"
+about = "manifest の dpiAware が true/pm の実行ファイルの始めの DPI の意識を読むゲスト (`guest/dpimanipm.c`、資源は `guest/dpimanipm.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpimaniv2"
+about = "manifest の dpiAwareness が PerMonitorV2 の実行ファイルの始めの DPI の意識を読むゲスト (`guest/dpimaniv2.c`、資源は `guest/dpimaniv2.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpimanigdi"
+about = "manifest の gdiScaling が true の実行ファイルの始めの DPI の意識を読むゲスト (`guest/dpimanigdi.c`、資源は `guest/dpimanigdi.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpimanifalse"
+about = "manifest の dpiAware が false の実行ファイルの始めの DPI の意識を読むゲスト (`guest/dpimanifalse.c`、資源は `guest/dpimanifalse.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpimanipermon"
+about = "manifest の dpiAware が per monitor の実行ファイルの始めの DPI の意識を読むゲスト (`guest/dpimanipermon.c`、資源は `guest/dpimanipermon.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpimanisys"
+about = "manifest の dpiAwareness が system の実行ファイルの始めの DPI の意識を読むゲスト (`guest/dpimanisys.c`、資源は `guest/dpimanisys.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpimaniv1"
+about = "manifest の dpiAwareness が PerMonitor の実行ファイルの始めの DPI の意識を読むゲスト (`guest/dpimaniv1.c`、資源は `guest/dpimaniv1.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpimaniun"
+about = "manifest の dpiAware が true で dpiAwareness が unaware の実行ファイルの始めの DPI の意識を読むゲスト (`guest/dpimaniun.c`、資源は `guest/dpimaniun.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpimanilist"
+about = "manifest の dpiAwareness が知らない語で始まる並び の実行ファイルの始めの DPI の意識を読むゲスト (`guest/dpimanilist.c`、資源は `guest/dpimanilist.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpimetrics40"
+about = "DPI ごとの寸法を、求める Windows の版が 4.0 の実行ファイルで読むゲスト (`guest/dpimetrics40.c`)。"
+golden = true
+windows = "4.0"
+codepage = 1252
+
+[[guest]]
+name = "dpimore"
+about = "プロセスの意識を -5 にした後の値と、DPI の関数の誤りの形を読むゲスト (`guest/dpimore.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter"
+about = "DPI の意識の文脈の関数を呼んだ後の最初の GetSystemMetrics の最後のエラーを読むゲスト (`guest/dpiafter.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter2"
+about = "DPI を指定する寸法の関数を呼んだ後の最初の GetSystemMetrics の最後のエラーを読むゲスト (`guest/dpiafter2.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter3"
+about = "AdjustWindowRectExForDpi を最初に呼んだときの最後のエラーと、後の最初の GetSystemMetrics を読むゲスト (`guest/dpiafter3.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter4"
+about = "SystemParametersInfoForDpi を最初に呼んだときの最後のエラーと、後の最初の GetSystemMetrics を読むゲスト (`guest/dpiafter4.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter5"
+about = "SPI_GETNONCLIENTMETRICS の SystemParametersInfoForDpi の後の最初の SM_CXSIZE の最後のエラーを読むゲスト (`guest/dpiafter5.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter6"
+about = "SPI_GETNONCLIENTMETRICS の SystemParametersInfoForDpi の後の SystemParametersInfoW の最後のエラーを読むゲスト (`guest/dpiafter6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter7"
+about = "GetSystemMetricsForDpi の後の SPI_GETNONCLIENTMETRICS の SystemParametersInfoForDpi の後の最初の SM_CXSIZE の最後のエラーを読むゲスト (`guest/dpiafter7.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter8"
+about = "全ての番号の GetSystemMetricsForDpi の後の最初の SM_CXSIZE の最後のエラーを読むゲスト (`guest/dpiafter8.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter9"
+about = "GetSystemMetricsForDpi の後の二回の SPI_GETNONCLIENTMETRICS の SystemParametersInfoForDpi と SystemParametersInfoW の最後のエラーを読むゲスト (`guest/dpiafter9.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter10"
+about = "SM_CXSIZE の GetSystemMetricsForDpi の後の SPI_GETNONCLIENTMETRICS の最後のエラーを読むゲスト (`guest/dpiafter10.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter11"
+about = "DPI 0 の SPI_GETNONCLIENTMETRICS の SystemParametersInfoForDpi を最初に呼んだとき の最後のエラーを読むゲスト (`guest/dpiafter11.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter12"
+about = "SPI_GETICONMETRICS の SystemParametersInfoForDpi の後の SPI_GETNONCLIENTMETRICS の最後のエラーを読むゲスト (`guest/dpiafter12.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter13"
+about = "全ての番号の GetSystemMetricsForDpi の後の SPI_GETNONCLIENTMETRICS の最後のエラーを読むゲスト (`guest/dpiafter13.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter14"
+about = "SPI_GETICONTITLELOGFONT と SPI_GETWORKAREA の SystemParametersInfoForDpi の後の SPI_GETNONCLIENTMETRICS の最後のエラーを読むゲスト (`guest/dpiafter14.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter15"
+about = "全ての様式の AdjustWindowRectExForDpi の後の SPI_GETNONCLIENTMETRICS の最後のエラーを読むゲスト (`guest/dpiafter15.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter16"
+about = "全ての番号と DPI の GetSystemMetricsForDpi の後の SPI_GETNONCLIENTMETRICS の最後のエラーを読むゲスト (`guest/dpiafter16.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter17"
+about = "五つの DPI の SystemParametersInfoForDpi の後の SPI_GETNONCLIENTMETRICS の最後のエラーを読むゲスト (`guest/dpiafter17.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter18"
+about = "DPI 96 の SPI_GETNONCLIENTMETRICS の SystemParametersInfoForDpi の後の SPI_GETNONCLIENTMETRICS の最後のエラーを読むゲスト (`guest/dpiafter18.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter19"
+about = "DPI 96 の SM_CXSIZE の GetSystemMetricsForDpi の後の SPI_GETNONCLIENTMETRICS の最後のエラーを読むゲスト (`guest/dpiafter19.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter20"
+about = "DPI 96 の SM_CYCAPTION の GetSystemMetricsForDpi の後の SPI_GETNONCLIENTMETRICS の最後のエラーを読むゲスト (`guest/dpiafter20.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter21"
+about = "DPI 96 の SPI_GETNONCLIENTMETRICS の SystemParametersInfoForDpi を最初の呼び出しにしたとき の後の SPI_GETNONCLIENTMETRICS の最後のエラーを読むゲスト (`guest/dpiafter21.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter22"
+about = "DPI 96 の AdjustWindowRectExForDpi の後の SPI_GETNONCLIENTMETRICSの最後のエラーを読むゲスト (`guest/dpiafter22.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter23"
+about = "SystemParametersInfoW の後の DPI 144 の SystemParametersInfoForDpiの最後のエラーを読むゲスト (`guest/dpiafter23.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter24"
+about = "DPI 96 の SM_CXSIZE の後の DPI 144 の SystemParametersInfoForDpiの最後のエラーを読むゲスト (`guest/dpiafter24.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter25"
+about = "GetSystemMetrics の SM_CXSIZE の後の DPI 144 の SystemParametersInfoForDpiの最後のエラーを読むゲスト (`guest/dpiafter25.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter26"
+about = "DPI 96 の SM_CXSIZE を繰り返したときのの最後のエラーを読むゲスト (`guest/dpiafter26.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpimetrics"
+about = "DPI を指定する寸法・窓の枠・システムの設定の関数 (`guest/dpimetrics.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "x64dpi"
 about = "x64 の GetDpiForSystem と GetDpiForWindow のゲスト (`guest/x64dpi.c`、Notepad++)。"
 golden = true
 exit = 42
 machine = "x64"
+
+[[guest]]
+name = "x64dpictx"
+about = "dpictx を x64 で動かすゲスト (`guest/x64dpictx.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64dpiorder"
+about = "dpiorder を x64 で動かすゲスト (`guest/x64dpiorder.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64dpiafter2"
+about = "dpiafter2 を x64 で動かすゲスト (`guest/x64dpiafter2.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
 
 [[guest]]
 name = "d3d11flat"
@@ -13323,6 +13700,16 @@ about = "Direct3D 11 の groupshared の記憶と組の待ち合わせのゲス�
 golden = true
 
 [[guest]]
+name = "d3d11atomic"
+about = "Direct3D 11 の計算の段の atomic の命令のゲスト (`guest/d3d11atomic.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11handle"
+about = "Direct3D 11 の共有のハンドルと OpenSharedResource のゲスト (`guest/d3d11handle.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11append"
 about = "Direct3D 11 の追記・取り出しと CopyStructureCount のゲスト (`guest/d3d11append.c`)。"
 golden = true
@@ -13365,6 +13752,13 @@ golden = true
 compat = true
 
 [[guest]]
+name = "listdrag"
+about = "隠れた SysListView32 のドラッグの始まりと、ボタンを待つ間の入力を問うゲスト (`guest/listdrag.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
+
+[[guest]]
 name = "listclick"
 about = "隠れた SysListView32 のマウスのボタンが送る知らせと選びを問うゲスト (`guest/listclick.c`)。"
 golden = true
@@ -13381,4 +13775,86 @@ codepage = 1252
 name = "sysicons"
 about = "システムのイメージ一覧を使う SHGetFileInfoW と、ネットワークのフォルダーの ITEMIDLIST を確かめるゲスト (`guest/sysicons.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "movedelay"
+about = "MoveFileEx の再起動で行う指定のゲスト (`guest/movedelay.c`、7-Zip): 旗と名前の断り方と、管理者に上げた子の予定の値。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "imagecert"
+about = "imagehlp: 証明書の表の関数のゲスト (`guest/imagecert.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "imagecertwalk"
+about = "imagehlp: 証明書の表の歩き方のゲスト (`guest/imagecertwalk.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "imagecerttail"
+about = "imagehlp: 証明書の表の後ろのバイトのゲスト (`guest/imagecerttail.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64imagecert"
+about = "imagehlp の証明書の表の関数を x64 から呼ぶゲスト (`guest/x64imagecert.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "imagedigest"
+about = "imagehlp: ImageGetDigestStream の指定と像の形のゲスト (`guest/imagedigest.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "imagedigest2"
+about = "imagehlp: ImageGetDigestStream の外す節と取り込みのゲスト (`guest/imagedigest2.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "imagedigest3"
+about = "imagehlp: ImageGetDigestStream の再配置と資源の節のゲスト (`guest/imagedigest3.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "imagedigest4"
+about = "imagehlp: ImageGetDigestStream の範囲の外と引数のゲスト (`guest/imagedigest4.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "imagedigest5"
+about = "imagehlp: ImageGetDigestStream の端の形のゲスト (`guest/imagedigest5.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "imagedigest6"
+about = "imagehlp: ImageGetDigestStream の抜く範囲の重なりのゲスト (`guest/imagedigest6.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "x64imagedigest"
+about = "ImageGetDigestStream を x64 から呼ぶゲスト (`guest/x64imagedigest.c`)。"
+golden = true
+exit = 0
+machine = "x64"
 codepage = 1252

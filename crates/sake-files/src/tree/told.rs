@@ -17,8 +17,8 @@ pub enum Told {
     Status(Process),
     /// プロセスの様子の欄の並び (`/proc/<番号>/status`)。`stat` と同じく、先頭から読むときに作る。
     Report(Process),
-    /// プロセスに繋がっている所の並び (`/proc/<番号>/mounts`)。`stat` と同じく、先頭から読むときに作る。
-    Mounts(Process),
+    /// プロセスに繋がっている所の並び (`/proc/<番号>/mounts` と `mountinfo`)。`stat` と同じく、先頭から読むときに作る。
+    Mounts(Process, MountList),
     /// CPU の様子 (`/proc/cpuinfo`)。同じく先頭から読むときに作る。
     Processors,
     /// 主記憶の様子 (`/proc/meminfo`)。同じく先頭から読むときに作る。
@@ -33,6 +33,15 @@ pub enum Told {
     LocalSockets,
     /// 動いている間は変わらないもの。
     Fixed(Fixed),
+}
+
+/// 繋がっている所の並びの形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MountList {
+    /// `/proc/<番号>/mounts` (`/etc/fstab` と同じ欄)。
+    Table,
+    /// `/proc/<番号>/mountinfo` (番号・親・装置の番号を持つ)。
+    Info,
 }
 
 /// `/proc` の、内容の変わらないファイル。

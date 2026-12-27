@@ -428,16 +428,16 @@ pub(crate) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (msg,): (MsgAt,)) -
 #[flux_rs::spec(fn(&mut Ctx<User>, Message) -> Result<u32, End>)]
 pub(crate) fn translate(ctx: &mut Ctx<'_, '_, User>, typed @ Message { message, .. }: Message) -> Result<u32, End> {
     const API: &str = "TranslateMessage";
-    let wparam = crate::message::words(API, typed)?.wparam;
     let at = ctx.at();
     match message {
         WM_KEYUP => return Ok(TRUE),
         // Alt だけの押し離しは文字にならず、TRUE (guest/menubar.golden)。
-        WM_SYSKEYDOWN | WM_SYSKEYUP if wparam == u32::from(VK_MENU.0) => return Ok(TRUE),
+        WM_SYSKEYDOWN | WM_SYSKEYUP if typed.wparam == u64::from(VK_MENU.0) => return Ok(TRUE),
         WM_SYSKEYDOWN | WM_SYSKEYUP => return Err(unsupported(API, User32Case::SysKeyMessage)),
         WM_KEYDOWN => {}
         _ => return Ok(FALSE),
     }
+    let wparam = crate::message::words(API, typed)?.wparam;
     crate::msg::ensure_queue_in(ctx, at.thread)?;
     let queue = crate::msg::queue(ctx.dll_mut(), at.thread)?;
     let unit = if wparam == u32::from(VK_PACKET.0) {

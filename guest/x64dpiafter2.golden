@@ -1,0 +1,6 @@
+dpiafter2: start
+spi=0x00000001
+screen=0x00000001
+error=0x000004d2
+size=0x00000001
+error=0x00000000

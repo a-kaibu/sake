@@ -1,0 +1,65 @@
+//! タイマーのシステムコールと、その番号。
+
+use crate::calls::time::Shape;
+
+/// タイマーのシステムコール。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimerCall {
+    /// alarm。
+    Alarm,
+    /// getitimer。
+    GetInterval,
+    /// setitimer。
+    SetInterval,
+    /// timer_create。
+    Create,
+    /// timer_settime と timer_settime64。時刻の欄の形。
+    Set(Shape),
+    /// timer_gettime と timer_gettime64。時刻の欄の形。
+    Get(Shape),
+    /// timer_getoverrun。
+    Overrun,
+    /// timer_delete。
+    Delete,
+}
+
+impl TimerCall {
+    /// i386 の番号 `number` のシステムコール。
+    ///
+    /// # 契約
+    /// - 拒む: タイマーのシステムコールの番号でなければ `None`
+    /// - 後: i386 の番号 `number` のシステムコール @test(timers_ring_like_linux) @test(processes_behave_like_linux)
+    pub(in crate::calls) const fn i386(number: u32) -> Option<TimerCall> {
+        Some(match number {
+            27 => TimerCall::Alarm,
+            104 => TimerCall::SetInterval,
+            105 => TimerCall::GetInterval,
+            259 => TimerCall::Create,
+            260 => TimerCall::Set(Shape::Long),
+            261 => TimerCall::Get(Shape::Long),
+            262 => TimerCall::Overrun,
+            263 => TimerCall::Delete,
+            408 => TimerCall::Get(Shape::Wide),
+            409 => TimerCall::Set(Shape::Wide),
+            _ => return None,
+        })
+    }
+
+    /// Arm64 の番号 `number` のシステムコール。
+    ///
+    /// # 契約
+    /// - 拒む: タイマーのシステムコールの番号でなければ `None`
+    /// - 後: Arm64 の番号 `number` のシステムコール @test(sake-linux::arm64 arm64::programs_end_like_linux)
+    pub(in crate::calls) const fn arm64(number: u32) -> Option<TimerCall> {
+        Some(match number {
+            102 => TimerCall::GetInterval,
+            103 => TimerCall::SetInterval,
+            107 => TimerCall::Create,
+            108 => TimerCall::Get(Shape::Long),
+            109 => TimerCall::Overrun,
+            110 => TimerCall::Set(Shape::Long),
+            111 => TimerCall::Delete,
+            _ => return None,
+        })
+    }
+}

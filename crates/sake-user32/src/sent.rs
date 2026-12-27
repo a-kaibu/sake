@@ -18,6 +18,7 @@
 #[cfg(kani)]
 mod proofs;
 
+pub use sake_user32_core::queue::{Sender, SenderKind};
 use crate::seq::Words;
 use sake_save::Save;
 use sake::win::args::{Lresult, Reserved};
@@ -35,7 +36,7 @@ use sake::win::{Env, Reply, state};
 
 /// 送ったメッセージの関数。
 pub static APIS: [Api; 3] = [
-    row!(User32, "InSendMessage", in_send_message),
+    row!(User32, "InSendMessage", pure(replying) sake_user32_core::queue::calls::in_send_message),
     row!(User32, "InSendMessageEx", in_send_message_ex),
     row!(User32, "ReplyMessage", reply_message),
 ];
@@ -46,42 +47,6 @@ const ISMEX_SEND: u32 = 1;
 const ISMEX_REPLIED: u32 = 8;
 /// ISMEX_NOTIFY (SendNotifyMessageA で送られた)。
 const ISMEX_NOTIFY: u32 = 2;
-
-/// 受け手が手続きで処理している、別のスレッドから送られたメッセージの送り手。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Sender {
-    /// SendMessageA で送り、答えを待っているスレッド。
-    #[save(1)]
-    Waiting(#[save(1)] ThreadId),
-    /// SendNotifyMessageA で送った (答えを待たない)。
-    #[save(2)]
-    Notify,
-}
-
-/// 送り手の種類 (InSendMessageEx が見る)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SenderKind {
-    /// SendMessageA で送り、答えを待っている。
-    Waiting,
-    /// SendMessageA で送ったスレッドが、もう終わっている。
-    Exited,
-    /// SendNotifyMessageA で送った。
-    Notify,
-}
-
-impl Sender {
-    /// 送り手の種類。
-    ///
-    /// # 契約
-    /// - 後: [`Sender::Waiting`] は [`SenderKind::Waiting`]、[`Sender::Notify`] は [`SenderKind::Notify`] @test(sake::guests notify::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn kind(self) -> SenderKind {
-        match self {
-            Sender::Waiting(_) => SenderKind::Waiting,
-            Sender::Notify => SenderKind::Notify,
-        }
-    }
-}
 
 /// 答えを待っている送り手。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -236,16 +201,13 @@ pub(crate) fn thread_exited(user: &mut User, env: &mut Env<'_>, thread: ThreadId
     Ok(())
 }
 
-/// `InSendMessage()`。
+/// 呼んだスレッドが、別のスレッドから送られたメッセージを手続きで処理している最中か。
 ///
 /// # 契約
-/// - 後: 呼び出したスレッドが別のスレッドから送られたメッセージを手続きで処理している間は TRUE、他は FALSE。最後のエラーは
-///   変えない (guest/childproc.golden の proc.*) @test(sake::guests childproc::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, ()) -> Result<Reply, End>)]
-fn in_send_message(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
+/// - 後: 手続きへ渡し始めて降ろしていない送り手があれば真 (guest/childproc.golden の proc.*) @test(sake::guests childproc::the_default_host_matches_windows)
+fn replying(ctx: &Ctx<'_, '_, User>) -> bool {
     let thread = ctx.thread();
-    let replying = ctx.dll().queues.get(&thread).is_some_and(|queue| queue.replying.active());
-    Ok(Reply::Return(if replying { TRUE } else { FALSE }))
+    ctx.dll().queues.get(&thread).is_some_and(|queue| queue.replying.active())
 }
 
 /// 別のスレッド `receiver` のウィンドウ `hwnd` へ、答えを待たずに送る (SendNotifyMessageA)。

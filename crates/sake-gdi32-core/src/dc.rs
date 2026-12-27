@@ -4,12 +4,16 @@
 
 pub mod brush_origin;
 pub mod calls;
+pub mod mapping;
+mod table;
+
+pub use table::Dcs;
 mod miter;
 
 pub use miter::MiterLimit;
 
 use sake_save::Save;
-use sake_winapi::args::{FromArg, Hdc};
+use sake_winapi::args::FromArg;
 
 use crate::colorref::ColorRef;
 use brush_origin::BrushOrigin;
@@ -285,13 +289,4 @@ impl Attributes {
     pub const fn restore_brush(&mut self) {
         self.brush_origin = self.brush_origin.restored();
     }
-}
-
-/// DC の表。DC でないハンドルには `None`。
-pub trait Dcs {
-    /// DC の属性。
-    fn attributes(&self, dc: Hdc) -> Option<&Attributes>;
-
-    /// 書き換える DC の属性。
-    fn attributes_mut(&mut self, dc: Hdc) -> Option<&mut Attributes>;
 }

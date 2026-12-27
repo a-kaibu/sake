@@ -43,6 +43,20 @@ proptest! {
     }
 
     #[test]
+    fn a_drag_keeps_one_focus_on_the_pressed_item((states, mark, item, single) in listing(), (button, double, shift, control, focused, _on_item) in clicked()) {
+        let clicked = Clicked { item: Some(item), button, double, held: Held { shift, control }, focused };
+        let listing = Listing { states: &states, mark: Some(mark), single, view: View::default() };
+        if let Some(found) = click(listing, clicked)
+            && let Some(drag) = found.drag
+        {
+            let states = run(&run(&states, single, &found.before), single, &drag);
+            let at = usize::try_from(item).unwrap();
+            prop_assert_eq!(marked(&states, FOCUSED), vec![at]);
+            prop_assert!(marked(&states, SELECTED).contains(&at));
+        }
+    }
+
+    #[test]
     fn the_message_words_name_the_point_and_keys(x in any::<i16>(), y in any::<i16>(), shift in any::<bool>(), control in any::<bool>()) {
         let [a, b] = x.to_le_bytes();
         let [c, d] = y.to_le_bytes();
