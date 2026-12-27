@@ -1,5 +1,6 @@
 //! x64 のスレッド: スタック・スレッド環境 (TEB64)・TLS を置いて始め、終わったら外す。
 
+use sake_kernel32_core::thread::layout::Stack;
 use kome::{Resource, Start, ThreadId};
 use sake_cpu::Flags;
 use sake_x64::{Cpu, Reg};
@@ -136,22 +137,22 @@ impl Windows {
         let process = self.core.process;
         let environment = self.win64.environment.ok_or(state("x64 のプロセス環境が無い"))?;
         let Room { stack, len, teb, tls } = room;
-        let top = stack.wrapping_add(len.get());
-        let sp = top.wrapping_add(FIRST_FRAME.wrapping_neg());
+        let layout = Stack { base: stack.get(), len: len.get() };
+        let top = Va::new(layout.top());
+        let sp = Va::new(layout.below_top(FIRST_FRAME));
         // 番地の上の 32 ビットは、0 で埋まったページのまま。
         let words = [
-            (TEB64_STACK_BASE, top.get()),
-            (TEB64_STACK_LIMIT, stack.get()),
-            (TEB64_FIBER, crate::win::kernel32::fiber::NOT_A_FIBER),
-            (TEB64_SELF, teb.get()),
-            (TEB64_PROCESS_ID, self.core.pid),
-            (TEB64_THREAD_ID, id),
-            (TEB64_PEB, environment.get()),
+            (teb.wrapping_add(TEB64_STACK_BASE), top.get()),
+            (teb.wrapping_add(TEB64_STACK_LIMIT), stack.get()),
+            (teb.wrapping_add(TEB64_FIBER), crate::win::kernel32::fiber::NOT_A_FIBER),
+            (teb.wrapping_add(TEB64_SELF), teb.get()),
+            (teb.wrapping_add(TEB64_PROCESS_ID), self.core.pid),
+            (teb.wrapping_add(TEB64_THREAD_ID), id),
+            (teb.wrapping_add(TEB64_PEB), environment.get()),
+            (sp, GATE_FIRST),
         ];
         words
             .into_iter()
-            .map(|(at, value)| (teb.wrapping_add(at), value))
-            .chain([(sp, GATE_FIRST)])
             .try_for_each(|(at, value)| abi::write_u32(process, env, at, value))
             .or_fault()?
             .map_err(|_| state("新しいスレッドの領域へ書けない"))?;
