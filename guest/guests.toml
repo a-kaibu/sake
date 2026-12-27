@@ -1643,6 +1643,12 @@ codepage = 1252
 two_ways = true
 
 [[guest]]
+name = "waveloop"
+about = "waveOut の繰り返し再生と waveOutBreakLoop のゲスト (`guest/waveloop.c`)。"
+golden = true
+timed = true
+
+[[guest]]
 name = "wavetext"
 about = "waveOut のエラーの文の縦断シナリオのゲスト (`guest/wavetext.c`)。"
 golden = true
