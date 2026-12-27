@@ -27,6 +27,7 @@ redraw=0x00000001
 visible=0x00000000
 show=0x00000000
 visible_now=0x00000001
+show_async.null=0x00000000
 update=0x00000001
 iconic=0x00000000
 zoomed=0x00000000
