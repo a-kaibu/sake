@@ -18,6 +18,7 @@ pub mod fixed;
 pub mod held;
 pub mod draw;
 pub mod image;
+pub mod lock;
 pub mod misc;
 pub mod pipeline;
 pub mod present;
