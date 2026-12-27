@@ -1,13 +1,14 @@
 //! DC の属性を置いて読む関数 (gdi32 の `SetBkColor`・`GetBkColor` の類)。
 //!
-//! 属性は値を確かめずに覚え、前の値を返す。NULL の DC は ERROR_INVALID_HANDLE か ERROR_INVALID_PARAMETER で失敗の値を返す。
-//! 実機の記録は guest/dcstate.golden・guest/dcattr.golden・guest/gditext.golden。
+//! 属性は値を確かめずに覚え、前の値を返す。NULL の DC は失敗の値を返す。最後のエラーは関数ごとに違う: 置く関数は ERROR_INVALID_HANDLE
+//! (SetTextCharacterExtra は ERROR_INVALID_PARAMETER、SetArcDirection は変えない)、読む関数は変えない。色と向きは ERROR_INVALID_PARAMETER
+//! (SetLayout の NULL だけは ERROR_INVALID_HANDLE)。実機の記録は guest/x64dc.golden・guest/dcget.golden・guest/dcstate.golden・
+//! guest/dcattr.golden。
 
 #[cfg(test)]
 mod tests;
 
 use sake_geom::Point;
-use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::{Color, Coord, Hdc, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
@@ -40,10 +41,10 @@ fn set(dcs: &mut dyn Dcs, dc: Hdc, which: Value, value: u32, fail: u32) -> Resul
     Ok(Answer::new(attributes(dcs, dc)?.replace(which, value)))
 }
 
-/// 属性を読む。NULL の DC は `fail`。
+/// 属性を読む。NULL の DC は最後のエラーを変えずに `fail`。
 fn get(dcs: &mut dyn Dcs, dc: Hdc, which: Value, fail: u32) -> Result<Answer, Halt> {
     if dc.0 == 0 {
-        return Ok(no_dc(fail));
+        return Ok(Answer::new(fail));
     }
     Ok(Answer::new(attributes(dcs, dc)?.word(which)))
 }
@@ -179,14 +180,14 @@ pub fn get_layout(dcs: &mut dyn Dcs, (dc,): (Hdc,)) -> Result<Answer, Halt> {
     Ok(kept(dcs, dc, Value::Layout))
 }
 
-/// `SetTextCharacterExtra`。負の間隔も覚える。
+/// `SetTextCharacterExtra`。負の間隔も覚える。NULL の DC は ERROR_INVALID_PARAMETER。
 ///
 /// # Errors
 ///
 /// DC でも NULL でもないハンドル。
 pub fn set_text_character_extra(dcs: &mut dyn Dcs, (dc, extra): (Hdc, Number)) -> Result<Answer, Halt> {
     if dc.0 == 0 {
-        return Ok(no_dc(NO_EXTRA));
+        return Ok(Answer::fail(WinError::INVALID_PARAMETER, NO_EXTRA));
     }
     let previous = attributes(dcs, dc)?.set_extra(i32::from_le_bytes(extra.0.to_le_bytes()));
     Ok(Answer::new(u32::from_le_bytes(previous.to_le_bytes())))
@@ -199,32 +200,34 @@ pub fn set_text_character_extra(dcs: &mut dyn Dcs, (dc, extra): (Hdc, Number)) -
 /// DC でも NULL でもないハンドル。
 pub fn get_text_character_extra(dcs: &mut dyn Dcs, (dc,): (Hdc,)) -> Result<Answer, Halt> {
     if dc.0 == 0 {
-        return Ok(no_dc(NO_EXTRA));
+        return Ok(Answer::new(NO_EXTRA));
     }
     Ok(Answer::new(u32::from_le_bytes(attributes(dcs, dc)?.extra().to_le_bytes())))
 }
 
-/// `SetArcDirection`。1 と 2 以外は 0 で変えない。
+/// `SetArcDirection`。1 と 2 以外は ERROR_INVALID_PARAMETER で 0 を返して変えない。NULL の DC は最後のエラーを変えずに 0。
 ///
 /// # Errors
 ///
 /// DC でも NULL でもないハンドル。
 pub fn set_arc_direction(dcs: &mut dyn Dcs, (dc, direction): (Hdc, Number)) -> Result<Answer, Halt> {
     if dc.0 == 0 {
-        return Ok(no_dc(0));
+        return Ok(Answer::new(0));
     }
-    // 覚えない向きは、前の向きでなく 0 を返す (guest/gditext.golden)。
-    Ok(Answer::new(attributes(dcs, dc)?.set_arc_direction(direction.0).absent(Absent::Unset, 0)))
+    Ok(match attributes(dcs, dc)?.set_arc_direction(direction.0) {
+        Some(previous) => Answer::new(previous),
+        None => Answer::fail(WinError::INVALID_PARAMETER, 0),
+    })
 }
 
-/// `GetArcDirection`
+/// `GetArcDirection`。NULL の DC は最後のエラーを変えずに 0。
 ///
 /// # Errors
 ///
 /// DC でも NULL でもないハンドル。
 pub fn get_arc_direction(dcs: &mut dyn Dcs, (dc,): (Hdc,)) -> Result<Answer, Halt> {
     if dc.0 == 0 {
-        return Ok(no_dc(0));
+        return Ok(Answer::new(0));
     }
     Ok(Answer::new(attributes(dcs, dc)?.arc_direction()))
 }

@@ -7,6 +7,7 @@ use proptest::prelude::*;
 use sake_geom::Point;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{Color, Coord, Hdc, Number};
+use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
@@ -56,7 +57,7 @@ proptest! {
             if puts {
                 let kept = which != 11 || value == 1 || value == 2;
                 let answer = set(&mut table, Hdc(1), value).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
-                prop_assert_eq!(answer, Answer::new(if kept { model[which] } else { 0 }));
+                prop_assert_eq!(answer, if kept { Answer::new(model[which]) } else { Answer::fail(WinError::INVALID_PARAMETER, 0) });
                 if kept {
                     model[which] = value;
                 }
@@ -68,14 +69,20 @@ proptest! {
         }
     }
 
-    /// NULL の DC はどの関数も最後のエラーを変えて失敗の値を返し、DC には何も起こらない。
+    /// NULL の DC はどの関数も DC に何もせず、最後のエラーは測った通り: 読む関数は変えず、置く関数は関数ごとのエラー。
     #[test]
     fn null_dc_changes_nothing(which in 0..PAIRS.len(), value in any::<u32>()) {
         let mut table = One(Attributes::new(Hgdi(7)));
         let (set, get, _) = PAIRS[which];
-        for answer in [set(&mut table, Hdc(0), value), get(&mut table, Hdc(0))] {
-            prop_assert!(answer.is_ok_and(|answer| answer.error.is_some()));
-        }
+        // 色と向き (8 から 10) は読むときも ERROR_INVALID_PARAMETER。
+        let read = (8..11).contains(&which).then_some(WinError::INVALID_PARAMETER);
+        let put = match which {
+            7 | 8 | 9 => Some(WinError::INVALID_PARAMETER),
+            11 => None,
+            _ => Some(WinError::INVALID_HANDLE),
+        };
+        prop_assert_eq!(set(&mut table, Hdc(0), value).map(|answer| answer.error), Ok(put));
+        prop_assert_eq!(get(&mut table, Hdc(0)).map(|answer| answer.error), Ok(read));
         prop_assert_eq!(table.0, Attributes::new(Hgdi(7)));
     }
 
@@ -102,7 +109,8 @@ proptest! {
     fn arc_direction_keeps_only_turns(direction in 0_u32..5) {
         let mut table = One(Attributes::new(Hgdi(7)));
         let turns = direction == 1 || direction == 2;
-        prop_assert_eq!(set_arc_direction(&mut table, (Hdc(1), Number(direction))), Ok(Answer::new(u32::from(turns))));
+        let told = if turns { Answer::new(1) } else { Answer::fail(WinError::INVALID_PARAMETER, 0) };
+        prop_assert_eq!(set_arc_direction(&mut table, (Hdc(1), Number(direction))), Ok(told));
         let now = if turns { direction } else { 1 };
         prop_assert_eq!(get_arc_direction(&mut table, (Hdc(1),)), Ok(Answer::new(now)));
         prop_assert_eq!(table.0.set_arc_direction(direction), turns.then_some(now));
