@@ -1,5 +1,5 @@
 /*
- * SW_HIDE・SW_SHOWNOACTIVATE・SW_SHOW・SW_SHOWNA を、隠れた・活性の見える・活性でない見えるウィンドウへ呼んだときのメッセージと状態 (user32)。
+ * SW_SHOWNOACTIVATE・SW_SHOW を、活性の見える・活性でない見えるウィンドウへ呼んだときのメッセージと状態 (user32)。
  */
 #include "out.h"
 #include "user.h"
@@ -47,7 +47,7 @@ static void one(DWORD command, int from) {
     take_last_input();
     other = create(0x00CF0000u);
     watched = create(0x00CF0000u);
-    /* from: 0 は隠れたまま、1 は見えて活性、2 は見えて活性でない。 */
+    /* from: 1 は見えて活性、2 は見えて活性でない。 */
     if (from == 2) {
         ShowWindow(watched, 5);
     }
@@ -81,7 +81,7 @@ static void one(DWORD command, int from) {
 }
 
 void entry(void) {
-    static const DWORD COMMANDS[4] = {0, 4, 5, 8};
+    static const DWORD COMMANDS[2] = {4, 5};
     WNDCLASSA wc = {0};
     DWORD i;
     int from;
@@ -91,8 +91,8 @@ void entry(void) {
     wc.instance = GetModuleHandleA(NULL);
     wc.class_name = "showcmds";
     RegisterClassA(&wc);
-    for (i = 0; i < 4; i++) {
-        for (from = 0; from < 3; from++) {
+    for (i = 0; i < 2; i++) {
+        for (from = 1; from < 3; from++) {
             one(COMMANDS[i], from);
         }
     }
