@@ -81,7 +81,7 @@ fn apply(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, edited: Edited) -> Result<Repl
     user.windows.get_mut(edit).ok_or(state("文字を持つ Edit が無い"))?.text = sake::text::Wide::new(units);
     place_caret(user, edit, caret)?;
     let mut steps = vec![Step::Succeed, notice(ctx.dll(), edit, EN_UPDATE)?];
-    if crate::family::shown(ctx.dll(), edit) {
+    if ctx.dll().windows.shown(edit) {
         steps.extend(super::paint::line_steps(ctx.dll(), edit)?);
     }
     steps.push(notice(ctx.dll(), edit, EN_CHANGE)?);
@@ -133,7 +133,7 @@ pub(super) fn key_down(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, wparam: u32) -> 
     }
     place_caret(ctx.dll_mut(), edit, caret)?;
     let mut steps = vec![Step::Succeed];
-    if crate::family::shown(ctx.dll(), edit) {
+    if ctx.dll().windows.shown(edit) {
         steps.extend(super::paint::line_steps(ctx.dll(), edit)?);
     }
     let thread = ctx.at().thread;
@@ -178,7 +178,7 @@ pub(super) fn mouse(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32, wpara
                 steps.push(Step::Focus(edit));
             }
             steps.push(Step::Effect(Effect::Caret { hwnd: edit, at }));
-            if crate::family::shown(ctx.dll(), edit) {
+            if ctx.dll().windows.shown(edit) {
                 steps.extend(super::paint::line_steps(ctx.dll(), edit)?);
             }
             steps.extend([Step::Effect(Effect::Capture { hwnd: edit, hold: Hold::Mouse }), Step::Succeed]);

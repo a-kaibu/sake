@@ -745,6 +745,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipwx"
+about = "16・48・64 ビットの色の絵を描く"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiphq"
 about = "高品質の補間の GDI+ の絵"
 golden = true
@@ -1683,6 +1689,12 @@ golden = true
 timed = true
 
 [[guest]]
+name = "waveopen"
+about = "waveOutOpen の知らせ方と指定の外れた値 (`guest/waveopen.c`)。"
+golden = true
+timed = true
+
+[[guest]]
 name = "wavetext"
 about = "waveOut のエラーの文の縦断シナリオのゲスト (`guest/wavetext.c`)。"
 golden = true
@@ -2577,6 +2589,11 @@ codepage = 1252
 [[guest]]
 name = "wnetname"
 about = "WNetGetUniversalNameA/W を道筋の形・段・入れ物の大きさごとに呼ぶゲスト (`guest/wnetname.c`)。"
+golden = true
+
+[[guest]]
+name = "imageload"
+about = "ImageLoad・ImageUnload の欄と探す場所と失敗を測るゲスト (`guest/imageload.c`)。"
 golden = true
 
 [[guest]]
@@ -5439,6 +5456,18 @@ codepage = 1252
 [[guest]]
 name = "comboex6"
 about = "コモンコントロール版 6 の ComboBoxEx32 と ReBar の帯のゲスト (`guest/comboex6.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "statuspaint"
+about = "コモンコントロール版 5.82 の msctls_statusbar32 の描画を問うゲスト (`guest/statuspaint.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "statuspaint6"
+about = "コモンコントロール版 6 の msctls_statusbar32 の描画を問うゲスト (`guest/statuspaint6.c`)。"
 golden = true
 codepage = 1252
 
@@ -8416,6 +8445,12 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "d3dxdraw"
+about = "D3DX 9 (d3dx9_35.dll) の ID3DXFont の DrawTextA・DrawTextW のゲスト (`guest/d3dxdraw.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "d3dxglyph"
 about = "D3DX 9 (d3dx9_35.dll) の ID3DXFont の GetGlyphData と字のテクスチャのゲスト (`guest/d3dxglyph.c`)。"
 golden = true
@@ -8844,6 +8879,12 @@ exit = 42
 [[guest]]
 name = "d2dbbrush"
 about = "Direct2D のビットマップのブラシの値と読み書きする方法と誤りのゲスト (`guest/d2dbbrush.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dlayer"
+about = "Direct2D のレイヤー (CreateLayer・PushLayer・PopLayer) の画素と誤りのゲスト (`guest/d2dlayer.c`)。"
 golden = true
 exit = 42
 
@@ -10309,6 +10350,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64imageload"
+about = "x64 の ImageLoad のゲスト (`guest/x64imageload.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64username"
 about = "x64 の GetUserNameA のゲスト (`guest/x64username.c`)。"
 golden = true
@@ -10462,6 +10509,13 @@ machine = "x64"
 [[guest]]
 name = "x64reg"
 about = "x64 のアプリがレジストリのキーを作る・並べる・調べる・消すゲスト (`guest/x64reg.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64sec"
+about = "x64 のアプリが使う SID とアクセス制御の一覧のゲスト (`guest/x64sec.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -13740,6 +13794,21 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "tabown"
+about = "CreateWindowExW で作る自分で描くタブを Common-Controls 6 の manifest のあるプロセスで問うゲスト (`guest/tabown.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64tabown"
+about = "guest/tabown.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "loadcc6"
 about = "Common-Controls 6 の manifest のある実行ファイルが comctl32 を名前で読み込むゲスト (`guest/loadcc6.c`、Notepad++)。"
 golden = true
@@ -14559,6 +14628,18 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2loop"
+about = "GLSL の繰り返しを確かめるゲスト (`guest/gl2loop.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2glsl"
+about = "GLSL のどの書き方がコンパイルできるかを確かめるゲスト (`guest/gl2glsl.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2function"
 about = "GLSL の利用者の関数を確かめるゲスト (`guest/gl2function.c`)。"
 golden = true
@@ -14770,3 +14851,10 @@ golden = true
 codepage = 1252
 exit = 42
 machine = "x64"
+
+[[guest]]
+name = "httpexchange"
+about = "wininet の HttpSendRequest・InternetReadFile と、127.0.0.1 の待ち受けに届くバイトのゲスト (`guest/httpexchange.c`)。"
+golden = true
+codepage = 1252
+exit = 42

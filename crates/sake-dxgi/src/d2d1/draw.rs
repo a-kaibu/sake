@@ -135,7 +135,9 @@ pub(super) fn clear(ctx: &mut Ctx<'_, '_, D2d1>, (this, color): (ComObject, Va))
     if !ready(ctx, API, this.0, None)? {
         return Ok(Reply::Return(0));
     }
-    let alpha = if target(ctx.dll(), API, this.0)?.format.alpha == IGNORED { Real::ONE } else { alpha };
+    let held = target(ctx.dll(), API, this.0)?;
+    // レイヤーの中は透けを持つので、透けを見ない描画先でも色の透けのまま塗る (guest/d2dlayer.golden の layer.clear)。
+    let alpha = if held.format.alpha == IGNORED && !held.queue.layered() { Real::ONE } else { alpha };
     paint(ctx, API, this.0, |_, canvas| Ok(Some(Step::Clear(blend::solid([red, green, blue, alpha], Real::ONE), canvas.area))))
 }
 
@@ -194,7 +196,7 @@ fn ink(dll: &D2d1, api: &'static str, brush: u32, placed: (&Canvas, &Placed)) ->
             Ramp::radial(radial, &brush.look, placed.0).map(Source::Ramp).map_err(|case| unsupported(api, D2d1Case::from(case)))
         }
         Thing::BitmapBrush(held) => super::brush::bitmap::ink(dll, api, held, placed),
-        Thing::Target(_) | Thing::Bitmap(_) | Thing::Stops(_) | Thing::Shared(_) => Err(stranger(api)),
+        Thing::Target(_) | Thing::Bitmap(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) => Err(stranger(api)),
     }
 }
 
@@ -264,7 +266,7 @@ pub(super) fn settle(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) 
     let Some(bitmap) = super::target::target(ctx.dll(), api, this)?.place.bitmap() else { return Ok(()) };
     let shared = match thing(ctx.dll(), api, bitmap)?.1 {
         Thing::Shared(shared) => Some(*shared),
-        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) => None,
+        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Layer(_) => None,
     };
     if shared.is_some() && !target(ctx.dll(), api, this)?.queue.pending() {
         return Ok(());

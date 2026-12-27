@@ -6,8 +6,8 @@ use super::api::{add_ref, query_interface, release};
 use super::drawing::draw;
 use super::compose::{get_cluster_metrics, get_layout_metrics, get_layout_metrics_1, get_line_metrics, get_line_metrics_1};
 use super::grips::{get_drawing_effect, get_inline_object, get_range_font_collection, get_typography, set_drawing_effect, set_inline_object, set_range_font_collection, set_typography};
-use sake_dwrite_core::format::{get_automatic_font_axes, get_flow_direction, get_font_size, get_font_stretch, get_font_style, get_font_weight, get_incremental_tab_stop, get_last_line_wrapping, get_optical_alignment, get_paragraph_alignment, get_reading_direction, get_text_alignment, get_vertical_glyph_orientation, get_word_wrapping, set_automatic_font_axes, set_flow_direction, set_incremental_tab_stop, set_last_line_wrapping, set_optical_alignment, set_paragraph_alignment, set_reading_direction, set_text_alignment, set_vertical_glyph_orientation, set_word_wrapping};
-use super::text::{get_font_axis_value_count, get_font_collection, get_font_fallback, get_font_family_name, get_font_family_name_length, get_line_spacing, get_line_spacing_2, get_locale_name, get_locale_name_length, get_trimming, set_font_fallback, set_line_spacing, set_line_spacing_2, set_trimming, formats};
+use sake_dwrite_core::format::{get_automatic_font_axes, get_flow_direction, get_font_axis_value_count, get_font_family_name, get_font_family_name_length, get_font_size, get_font_stretch, get_font_style, get_font_weight, get_incremental_tab_stop, get_last_line_wrapping, get_line_spacing, get_line_spacing_2, get_locale_name, get_locale_name_length, get_optical_alignment, get_paragraph_alignment, get_reading_direction, get_text_alignment, get_vertical_glyph_orientation, get_word_wrapping, set_automatic_font_axes, set_flow_direction, set_font_fallback, set_incremental_tab_stop, set_last_line_wrapping, set_line_spacing, set_line_spacing_2, set_optical_alignment, set_paragraph_alignment, set_reading_direction, set_text_alignment, set_vertical_glyph_orientation, set_word_wrapping};
+use super::text::{get_font_collection, get_font_fallback, get_trimming, set_trimming, formats, memory};
 use super::textlayout::{get_character_spacing, get_max_height, get_max_width, get_range_font_family_name, get_range_font_family_name_length, get_range_font_size, get_range_font_stretch, get_range_font_style, get_range_font_weight, get_range_locale_name, get_range_locale_name_length, get_range_strikethrough, get_range_underline, set_character_spacing, set_max_height, set_max_width, set_range_font_family_name, set_range_font_size, set_range_font_stretch, set_range_font_style, set_range_font_weight, set_range_locale_name, set_range_strikethrough, set_range_underline};
 use sake::win::api::{Dll, api};
 use sake::win::ole32::com::{Interface, Slot};
@@ -27,7 +27,7 @@ pub static IDWRITETEXTLAYOUT4: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetFlowDirection", pure(formats) set_flow_direction)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetIncrementalTabStop", pure(formats) set_incremental_tab_stop)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetTrimming", portable set_trimming)),
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetLineSpacing", portable set_line_spacing)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetLineSpacing", pure(formats) set_line_spacing)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetTextAlignment", pure(formats) get_text_alignment)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetParagraphAlignment", pure(formats) get_paragraph_alignment)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetWordWrapping", pure(formats) get_word_wrapping)),
@@ -35,16 +35,16 @@ pub static IDWRITETEXTLAYOUT4: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFlowDirection", pure(formats) get_flow_direction)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetIncrementalTabStop", pure(formats) get_incremental_tab_stop)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetTrimming", portable get_trimming)),
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetLineSpacing", portable get_line_spacing)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetLineSpacing", pure(memory) get_line_spacing)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontCollection", portable get_font_collection)),
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontFamilyNameLength", portable get_font_family_name_length)),
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontFamilyName", portable get_font_family_name)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontFamilyNameLength", pure(formats) get_font_family_name_length)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontFamilyName", pure(memory) get_font_family_name)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontWeight", pure(formats) get_font_weight)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontStyle", pure(formats) get_font_style)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontStretch", pure(formats) get_font_stretch)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontSize", pure(formats) get_font_size)),
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetLocaleNameLength", portable get_locale_name_length)),
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetLocaleName", portable get_locale_name)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetLocaleNameLength", pure(formats) get_locale_name_length)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetLocaleName", pure(memory) get_locale_name)),
         Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetMaxWidth", portable set_max_width)),
         Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetMaxHeight", portable set_max_height)),
         Slot::Api(api!(Dwrite, "IDWriteTextLayout::SetFontCollection", portable set_range_font_collection)),
@@ -95,14 +95,14 @@ pub static IDWRITETEXTLAYOUT4: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetLastLineWrapping", pure(formats) get_last_line_wrapping)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetOpticalAlignment", pure(formats) set_optical_alignment)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetOpticalAlignment", pure(formats) get_optical_alignment)),
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetFontFallback", portable set_font_fallback)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetFontFallback", pure(formats) set_font_fallback)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontFallback", portable get_font_fallback)),
         Slot::Missing("IDWriteTextLayout3::InvalidateLayout"),
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat2::SetLineSpacing", portable set_line_spacing_2)),
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat2::GetLineSpacing", portable get_line_spacing_2)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat2::SetLineSpacing", pure(memory) set_line_spacing_2)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat2::GetLineSpacing", pure(memory) get_line_spacing_2)),
         Slot::Api(api!(Dwrite, "IDWriteTextLayout3::GetLineMetrics", portable get_line_metrics_1)),
         Slot::Missing("IDWriteTextLayout4::SetFontAxisValues"),
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontAxisValueCount", portable get_font_axis_value_count)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontAxisValueCount", pure(formats) get_font_axis_value_count)),
         Slot::Missing("IDWriteTextLayout4::GetFontAxisValues"),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetAutomaticFontAxes", pure(formats) get_automatic_font_axes)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetAutomaticFontAxes", pure(formats) set_automatic_font_axes)),

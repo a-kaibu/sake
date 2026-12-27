@@ -54,6 +54,9 @@ impl Parser {
         let found = |text: &str, kind, writable| Ok(Named { text: text.to_owned(), kind, writable });
         match name {
             b"gl_Position" if vertex => return found("o.gl_Position", Kind::Vec4, true),
+            // 他の段の出力は無い。
+            b"gl_Position" => return Err(Refused::Invalid),
+            b"gl_FragColor" if vertex => return Err(Refused::Invalid),
             b"gl_FragColor" if !vertex => return found("o_color", Kind::Vec4, true),
             b"gl_Vertex" if vertex => return found("i.gl_Vertex", Kind::Vec4, false),
             b"gl_Color" if vertex => {
@@ -76,12 +79,18 @@ impl Parser {
             Storage::Attribute => (spelled("i.a_", name), false),
             Storage::Varying if vertex => (spelled("o.v_", name), true),
             Storage::Varying => (spelled("i.v_", name), false),
+            Storage::Private => (spelled("g_", name), true),
+            Storage::Constant => (spelled("g_", name), false),
         };
         Ok(Named { text, kind, writable })
     }
 
     /// 代入の左辺。`word` はもう取った名前。
     pub(crate) fn target(&mut self, word: &[u8]) -> Result<(String, Kind), Refused> {
+        // `gl_FragCoord` には、どの段でも書けない。
+        if word == b"gl_FragCoord" {
+            return Err(Refused::Invalid);
+        }
         let named = self.named(word)?;
         if !named.writable {
             return Err(Refused::Invalid);
@@ -125,15 +134,18 @@ impl Parser {
         if self.calls_function(word) {
             let invocation = self.invocation_of(word, depth)?;
             let kind = invocation.gives.ok_or(Refused::Invalid)?;
-            return Ok(Expr { node: Node::Invoke(invocation.called, invocation.arguments), kind });
+            return Ok(Expr { node: Node::Invoke(invocation.called, invocation.arguments, invocation.written), kind });
         }
         if self.calls_builtin(word) {
             return self.invocation(word, depth);
         }
+        let call = matches!(self.peek(), Some(Token::Mark(mark)) if mark == b"(");
         match self.named(word) {
             Ok(named) => Ok(Expr { node: Node::Name(named.text), kind: named.kind }),
-            // 組み込みの変数は `gl_` で始まるので、呼び出しでない他の宣言の無い名前は、必ず誤り。
-            Err(Refused::Name) if self.declares_later(word) || !(word.starts_with(b"gl_") || matches!(self.peek(), Some(Token::Mark(mark)) if mark == b"(")) => Err(Refused::Invalid),
+            Err(Refused::Name) if self.declares_later(word) => Err(Refused::Invalid),
+            // 組み込みの変数は `gl_` で始まり、関数と型は言語の名前だけなので、他の宣言の無い名前は必ず誤り。
+            Err(Refused::Name) if call && !self.exists_unread(word) => Err(Refused::Invalid),
+            Err(Refused::Name) if !call && !word.starts_with(b"gl_") => Err(Refused::Invalid),
             Err(refused) => Err(refused),
         }
     }

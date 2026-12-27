@@ -11,6 +11,7 @@ pub mod cleartype;
 pub mod dc;
 pub mod factory;
 pub mod interfaces;
+pub mod layer;
 pub mod places;
 pub mod state;
 pub mod straight;

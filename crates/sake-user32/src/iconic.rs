@@ -187,7 +187,7 @@ pub(crate) fn park(user: &mut User, hwnd: Hwnd, order: Order) -> Result<(), End>
     let normal = window.window;
     user.iconics.0.insert(hwnd, Parked::Minimized { normal, order });
     user.placing.insert(hwnd, PARKED);
-    for target in core::iter::once(hwnd).chain(family::descendants(user, hwnd)) {
+    for target in core::iter::once(hwnd).chain(user.windows.descendants(hwnd)) {
         if let Some(paint) = user.paints.get_mut(target) {
             paint.update.take();
             paint.erase = false;

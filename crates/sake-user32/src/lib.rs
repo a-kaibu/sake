@@ -155,7 +155,6 @@ use sake_save::Save;
 use sake_ordered::BTreeMap;
 
 use kome::{Instant, ThreadId};
-use sake::text::Wide;
 use sake::win::args::Hwnd;
 use self::desk::Desk;
 
@@ -198,56 +197,14 @@ pub struct Class {
     pub windows: usage::Usage,
 }
 
-pub use self::{destroy::{Destruction, Life}, family::{Family, Role}};
+pub use self::{destroy::Destruction, family::Role};
 pub use self::input::pointer::{Moves, Travel};
 
 pub use sake_user32_core::border::Border;
 /// 長方形 (left, top, right, bottom)。
 pub type Rect = sake::win::geom::Rect<i32>;
 
-/// 一つのウィンドウ。表 ([`User::windows`]) に一つだけある (Clone を実装しない。読むときは借りる)。
-#[derive(Debug, PartialEq, Eq, Save)]
-pub struct Window {
-    /// クラスのアトム。
-    pub atom: u16,
-    /// 作ったスレッド (メッセージの列の持ち主)。
-    pub thread: ThreadId,
-    /// ウィンドウの手続き。
-    pub proc_addr: u32,
-    /// WS_* の様式。
-    pub style: u32,
-    /// WS_EX_* の様式。
-    pub ex_style: u32,
-    /// 作成に渡したモジュール。
-    pub instance: u32,
-    /// 画面の座標のウィンドウの長方形。
-    pub window: Rect,
-    /// クライアントの場所と、見えるか。
-    seat: seat::Seat,
-    /// 題名。Windows と同じに UTF-16 で持ち、A 版の関数と手続きは既定の ANSI コードページで変える。
-    pub text: Wide,
-    /// 寿命の段階。
-    pub life: Life,
-    /// 家族の中の位置 (親と子の番号)。
-    pub family: Family,
-    /// 子 (Z 順の上から。GetWindow の GW_CHILD・GW_HWNDNEXT の順)。
-    pub children: Vec<Hwnd>,
-}
-
-// どのウィンドウもこの大きさを持ち、ウィンドウの表の節は十一個分をまとめて取るので、欄を足して大きくすると、ウィンドウを作る全ての実行の
-// 確保が増える (bench の alloc_bytes)。足す欄は詰め物に収めるか、持つウィンドウが少なければ [`User`] の表に置く。
-#[cfg(target_pointer_width = "64")]
-const _: () = assert!(core::mem::size_of::<Window>() <= 344, "Window が大きくなった (ウィンドウを作る実行の確保が増える)");
-
-impl Window {
-    /// 題名の欄があり、親もメニューの行も無い、重なるウィンドウか。
-    ///
-    /// # 契約
-    /// - 後: 様式に WS_CAPTION の両方のビットがあって WS_POPUP と WS_CHILD が無く、メニューも無ければ真 @test(sake::guests unitywin::the_default_host_matches_windows)
-    pub(crate) const fn plainly_captioned(&self, menu: bool) -> bool {
-        frame::captioned(self.style) && self.style & (frame::WS_POPUP | family::WS_CHILD) == 0 && !menu
-    }
-}
+pub use sake_user32_core::window::{Family, Life, NewWindow, Window};
 
 /// user32 の状態のうち、Windows でプロセスごとのもの。プロセスを切り替えるときに [`Desk`] がまとめて入れ替える。
 #[derive(Debug, Default, Save)]
@@ -295,7 +252,7 @@ pub struct User {
     /// クリップボード。
     pub(crate) clipboard: clipboard::Board,
     /// ウィンドウ。
-    pub windows: seat::WindowTable,
+    pub windows: sake_user32_core::windows::Windows,
     /// スレッドごとのメッセージの列 (最初に使ったときに作る)。
     pub queues: Queues,
     /// 関数の中で待っているスレッドの続き ([`then::Wait`])。

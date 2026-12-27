@@ -12,7 +12,7 @@ mod operand;
 
 use self::operand::{Operand, ZERO, LITERAL, thread};
 
-use super::{Binary, Lod, Moved, PARTS, Place, Read, Recipe, Sample, Stage, Step, System, Unary, Value, Write, Binding, Layout, Shared, Source, Space, Atomic};
+use super::{Binary, Lod, Moved, PARTS, Place, Read, Recipe, Exit, Sample, Stage, Step, System, Unary, Value, Write, Binding, Layout, Shared, Source, Space, Atomic};
 use sake_num::{Absent, OrAbsent as _, host_len};
 mod declared;
 use declared::Declared;

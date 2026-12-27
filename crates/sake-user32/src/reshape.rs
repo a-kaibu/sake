@@ -299,7 +299,7 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rect: Rect, client
     let exposed = resized([window.window, window.client()], [rect, client], &paint.update);
     children_case(ctx.dll(), hwnd, &exposed.update).map_err(|case| unsupported("SetWindowPos", case))?;
     let (user, surfaces, _) = super::needs::surfaces(ctx);
-    user.place(surfaces, hwnd, rect, client).ok_or(state("移すウィンドウが無い"))?;
+    user.windows.place(surfaces, hwnd, rect, client).ok_or(state("移すウィンドウが無い"))?;
     ctx.dll_mut().marks.set_size_pending(hwnd, false);
     ctx.dll_mut().paints.get_mut(hwnd).ok_or(state("移すウィンドウが無い"))?.update.replace(exposed.update);
     let frame = on_ancestors(ctx.dll(), hwnd, exposed.frame);

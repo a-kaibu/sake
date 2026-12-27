@@ -1427,6 +1427,7 @@ dependencies = [
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-usp10-core",
  "sake-winapi",
 ]
 
@@ -2771,6 +2772,7 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-tablegen",
+ "sake-text",
  "sake-win64",
  "sake-winapi",
 ]
@@ -2994,6 +2996,7 @@ dependencies = [
  "sake-core",
  "sake-image",
  "sake-num",
+ "sake-ole32-core",
  "sake-ordered",
  "sake-save",
  "sake-winapi",
@@ -3025,6 +3028,7 @@ dependencies = [
  "proptest",
  "sake-core",
  "sake-kernel32-core",
+ "sake-net-core",
  "sake-num",
  "sake-ordered",
  "sake-save",

@@ -6,7 +6,7 @@
 //! - 画素の写しは、毎回源の形式を聞いてから写しのインターフェイスの CopyPixels を呼び、呼んだ側の矩形・行の幅・置き場を
 //!   そのまま渡して、答えをそのまま返す。
 
-use sake_image::{Size, Turn};
+pub use sake_windowscodecs_core::foreign::Direct;
 use sake_save::Save;
 
 use sake::guest::Va;
@@ -27,39 +27,6 @@ use super::{
 pub(super) const TURNED_COPY: u32 = 3;
 /// IWICBitmapSourceTransform::DoesSupportTransform。
 const SUPPORTS: u32 = 6;
-
-/// ゲストの作った源の、向きを変えた写しの上の向きの変換。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Direct {
-    /// 源 (参照を一つ持つ)。
-    source: u32,
-    /// 源の向きを変えた写しのインターフェイス (参照を一つ持つ)。
-    transform: u32,
-    /// 向きの指定の語 (写しのたびにそのまま渡す)。
-    options: u32,
-    /// 向き。
-    turn: Turn,
-    /// 向きを変えた大きさ。
-    size: Size,
-}
-
-impl Direct {
-    /// 大きさの変換が、頼んだ大きさ `size` を写しのインターフェイスに任せる物 (向きは変えない)。
-    ///
-    /// # 契約
-    /// - 後: 向きの指定は 0 @test(sake::guests wicshrunk::the_default_host_matches_windows)
-    pub(super) const fn fitted(source: u32, transform: u32, size: Size) -> Direct {
-        Direct { source, transform, options: 0, turn: Turn::of_options(0), size }
-    }
-
-    /// 物を消すときに参照を返すポインタを、返す順に。
-    ///
-    /// # 契約
-    /// - 後: 源、写しのインターフェイスの順 @test(sake::guests wicturned::the_default_host_matches_windows)
-    pub(super) const fn held(&self) -> [u32; 2] {
-        [self.source, self.transform]
-    }
-}
 
 /// 源を呼んだ後の続き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
