@@ -69,7 +69,7 @@ pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -
         return Ok(Reply::Return(done));
     }
     let window = ctx.dll().window(hwnd).ok_or(state("壊すウィンドウが無い"))?;
-    if matches!((window.family, &window.role), (super::Family::Child { .. }, super::Role::Control(_)))
+    if matches!((window.family, ctx.dll().roles.of(Hwnd(hwnd))), (super::Family::Child { .. }, super::Role::Control(_)))
         && (super::control::remove::notifying(ctx.dll(), Hwnd(hwnd)).is_none() || super::control::hide::quiet_child(ctx.dll(), Hwnd(hwnd)).is_none() && super::control::hide::change_shown(ctx.dll(), Hwnd(hwnd), false).is_none())
     {
         return Err(unsupported(API, User32Case::DestroyBusyChild));

@@ -4,6 +4,8 @@
 //! - 項目の文字は左端 2 画素から。LVIR_LABEL の右端は最初の列の幅、LVIR_SELECTBOUNDS と点の当たりの右端は、文字の幅に 8 を足した
 //!   所 (空の文字はフォントに依らず 47 を足した所) で、最初の列の幅を越えない。
 //! - 画像の無い一覧の LVIR_ICON は左端も右端も 2。
+//! - 小さい像のある一覧は像が 2 画素から像の幅だけ置かれ、文字はその後ろから (guest/listimages.golden)。行全体を選ぶ一覧は、
+//!   列の中の像と文字の外の点も項目に当たる。
 
 use sake_num::Clamped;
 
@@ -21,34 +23,55 @@ const MARGIN: u32 = 8;
 /// 空の文字の幅の代わりに足す画素。
 const EMPTY: u32 = 47;
 
-/// 文字の幅 (GetTextExtentPoint32A の幅) と、最初の列の幅。
+/// 文字の幅 (GetTextExtentPoint32A の幅) と、最初の列の幅と、像の幅 (像が無ければ 0)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Label {
     /// 文字の幅。
     pub text: i32,
     /// 最初の列の幅。
     pub column: u32,
+    /// 像の幅。
+    pub icon: u32,
+}
+
+/// 項目の行の上の点が当たる部分。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Part {
+    /// 像。
+    Icon,
+    /// 文字。
+    Label,
 }
 
 impl Label {
+    /// LVIR_LABEL の左端 (像の右端)。
+    ///
+    /// # 契約
+    /// - 後: 2 に像の幅を足す @test(a_selection_ends_after_the_text_within_the_column) @test(sake::guests listimages::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn start(self) -> u32 {
+        LEFT.saturating_add(self.icon)
+    }
+
     /// LVIR_SELECTBOUNDS の右端。
     ///
     /// # 契約
-    /// - 後: 2 に文字の幅と 8 (空なら 47) を足し、列の幅で止める @test(a_selection_ends_after_the_text_within_the_column) @test(sake::guests listfont::the_default_host_matches_windows)
+    /// - 後: 文字の左端に文字の幅と 8 (空なら 47) を足し、列の幅で止める @test(a_selection_ends_after_the_text_within_the_column) @test(sake::guests listfont::the_default_host_matches_windows)
     #[must_use]
     pub fn right(self) -> u32 {
         let text = u32::clamped(self.text);
         let padded = if text == 0 { EMPTY } else { text.saturating_add(MARGIN) };
-        LEFT.saturating_add(padded).min(self.column)
+        self.start().saturating_add(padded).min(self.column)
     }
 
-    /// 横の位置 `x` (クライアント座標の画素) が項目の文字に当たるか。
+    /// 横の位置 `x` (クライアント座標の画素) が当たる部分。
     ///
     /// # 契約
-    /// - 後: 2 から右端の手前まで @test(a_selection_ends_after_the_text_within_the_column) @test(sake::guests listfont::the_default_host_matches_windows)
+    /// - 後: 2 から像の右端の手前は像、そこから右端の手前は文字、他は無し @test(a_selection_ends_after_the_text_within_the_column) @test(sake::guests listimages::the_default_host_matches_windows)
     #[must_use]
-    pub fn hit(self, x: i32) -> bool {
-        u32::try_from(x).is_ok_and(|x| x >= LEFT && x < self.right())
+    pub fn part(self, x: i32) -> Option<Part> {
+        let x = u32::try_from(x).ok().filter(|&x| x >= LEFT && x < self.right())?;
+        Some(if x < self.start() { Part::Icon } else { Part::Label })
     }
 }
 

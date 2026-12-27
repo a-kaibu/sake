@@ -355,7 +355,7 @@ pub(crate) fn key(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, mes
     };
     let buttons: Vec<Hwnd> = family::descendants(ctx.dll(), hwnd)
         .into_iter()
-        .filter(|child| matches!(ctx.dll().window(child.0).map(|window| &window.role), Some(Role::Control(Control { kind: control::Kind::PushButton { .. }, .. }))))
+        .filter(|child| matches!(ctx.dll().roles.of(*child), Role::Control(Control { kind: control::Kind::PushButton { .. }, .. })))
         .collect();
     let focus = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus.hwnd());
     let at = buttons.iter().position(|&button| focus == Some(button));

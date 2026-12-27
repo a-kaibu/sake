@@ -151,10 +151,9 @@ fn drop_list(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hwnd, End> {
         props: Vec::new(),
         family: Family::Top,
         children: Vec::new(),
-        role: Role::Derived(Box::new(Derived::DropList)),
     };
-    combo.role = Role::Derived(Box::new(Derived::ComboBox(Choice { list: Some(list) })));
-    user.open(surfaces, list, window);
+    user.roles.put(hwnd, Role::Derived(Box::new(Derived::ComboBox(Choice { list: Some(list) }))));
+    user.open(surfaces, list, window, Role::Derived(Box::new(Derived::DropList)));
     Ok(list)
 }
 

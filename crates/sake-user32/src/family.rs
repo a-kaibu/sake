@@ -251,7 +251,7 @@ pub(super) fn relative(user: &User, family: Family, rect: super::Rect) -> Option
 pub(super) fn has_shown_guest_child(user: &User, hwnd: Hwnd) -> bool {
     let Some(window) = user.windows.get(&hwnd) else { return false };
     for child in &window.children {
-        if user.windows.get(child).is_some_and(|child| child.visible() && child.role.guest_class()) {
+        if user.windows.get(child).is_some_and(super::Window::visible) && user.roles.of(*child).guest_class() {
             return true;
         }
     }
@@ -519,7 +519,7 @@ fn get_class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enco
             Err(reply) => return Ok(reply),
         };
         let atom = window.atom;
-        if atom == 0 && window.role.combo_list() {
+        if atom == 0 && ctx.dll().roles.of(hwnd).combo_list() {
             return Err(unsupported(api, User32Case::ComboListWindow));
         }
         let class = ctx.dll().local.classes.get(&atom).ok_or(state("ウィンドウのクラスが無い"))?;
