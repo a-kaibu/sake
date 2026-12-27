@@ -72,7 +72,13 @@ static void *open(const char *name, void *into, HANDLE shared, const IID *iid) {
     return answer == 0 ? got : NULL;
 }
 
-static void describe(const char *name, void *resource, void *owner) {
+static void drop(void *object) {
+    if (object != NULL) {
+        SLOT(COUNT, object, RELEASE)(object);
+    }
+}
+
+static void describe(const char *name, void *resource, void *owner, HANDLE expected) {
     DWORD desc[11];
     void *made = NULL;
     HANDLE shared = NULL;
@@ -89,7 +95,7 @@ static void describe(const char *name, void *resource, void *owner) {
     put_value("query", SLOT(QUERY, resource, QUERY_INTERFACE)(resource, &IID_SHARING, &sharing));
     if (sharing != NULL) {
         put_value("handle", SLOT(HANDLE_OF, sharing, 8)(sharing, &shared));
-        put_value("shared", (DWORD)shared);
+        put_value("matches", shared == expected);
         SLOT(COUNT, sharing, RELEASE)(sharing);
     }
     put("\r\n");
@@ -139,8 +145,8 @@ void entry(void) {
     texture("unbound", 0, 0, 0, 2);
     write(first_context, shared, 0x1000);
     opened = open("open", second, handle, &IID_TEXTURE);
-    describe("opened", opened, second);
-    describe("original", shared, first);
+    describe("opened", opened, second, handle);
+    describe("original", shared, first, handle);
     look("second.reads", second, second_context, opened);
     write(second_context, opened, 0x2000);
     look("first.reads", first, first_context, shared);
@@ -152,8 +158,8 @@ void entry(void) {
     put("own");
     put_value("same", same == shared);
     put("\r\n");
-    open("resource.iid", second, handle, &IID_RESOURCE);
-    open("sharing.iid", second, handle, &IID_SHARING);
+    drop(open("resource.iid", second, handle, &IID_RESOURCE));
+    drop(open("sharing.iid", second, handle, &IID_SHARING));
     open("buffer.iid", second, handle, &IID_BUFFER);
     open("nothing.iid", second, handle, &IID_NOTHING);
     open("null.handle", second, NULL, &IID_TEXTURE);
@@ -166,10 +172,19 @@ void entry(void) {
         line("release.own", SLOT(COUNT, same, RELEASE)(same));
     }
     look("after.release", second, second_context, opened);
-    open("after.open", second, handle, &IID_TEXTURE);
-    SLOT(COUNT, opened, RELEASE)(opened);
+    drop(open("after.open", second, handle, &IID_TEXTURE));
+    line("release.opened", SLOT(COUNT, opened, RELEASE)(opened));
+    drop(open("one.left", second, handle, &IID_TEXTURE));
     if (twice != NULL) {
-        SLOT(COUNT, twice, RELEASE)(twice);
+        line("release.twice", SLOT(COUNT, twice, RELEASE)(twice));
+    }
+    drop(open("all.gone", second, handle, &IID_TEXTURE));
+    shared = texture("later", 0, 0x28, 0, 2);
+    {
+        HANDLE later = handle_of("later.handle", shared);
+        put("later");
+        put_value("reused", later == handle);
+        put("\r\n");
     }
     {
         DWORD buffers[6] = {64, 0, 8, 0, 2, 0};
