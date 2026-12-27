@@ -1,6 +1,8 @@
 //! 描く先の画素: どこにあるか、DC が描ける所、行の帯の読み書き。
 
 mod band;
+#[cfg(test)]
+pub mod fake;
 #[cfg(kani)]
 mod proofs;
 mod target;
@@ -10,6 +12,7 @@ mod tests;
 pub use band::{band_of, read, write};
 pub use target::{Pixels, Target, clipped, device_pixels, surface_bounds, target, undrawable};
 
+use crate::brushing::Tile;
 use crate::dc::Hgdi;
 use crate::state::{Bitmap, DcState, Device, Dib};
 use crate::windowed::WindowSurfaces;
@@ -21,6 +24,12 @@ pub trait Canvas {
 
     /// 書き換える装置のビットマップ。
     fn device_mut(&mut self, handle: Hgdi) -> Option<&mut Device>;
+
+    /// 論理パレットの項目。
+    fn palette(&self, handle: Hgdi) -> Option<&[u32]>;
+
+    /// 模様のブラシの模様。
+    fn tile(&self, handle: Hgdi) -> Option<&Tile>;
 
     /// ウィンドウの面。
     fn surfaces(&self) -> &WindowSurfaces;

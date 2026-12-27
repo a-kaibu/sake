@@ -26,6 +26,9 @@ time=0x00000009 error=0x000004d2 [13:05:07]
 map.ex=0x00000005 error=0x000004d2 [NEXT]
 message=0x0000002c error=0x000004d2 [The system cannot find the file specified.
 ]
+insert.array=0x0000000a error=0x000004d2 [name 7 -16]
+insert.list=0x0000000d error=0x000004d2 [name|fffffff0]
+insert.advanced=0x00000018
 environment=0x00000001 error=0x000004d2
 environment.free=0x00000001 error=0x000004d2
 message.allocated=0x00000013 error=0x000004d2 [Access is denied.

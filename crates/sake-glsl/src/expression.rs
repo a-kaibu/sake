@@ -4,11 +4,12 @@ use crate::Refused;
 use crate::builtins;
 use crate::kind::{Kind, Operator, Sides};
 use crate::parse::Parser;
+use crate::prelude;
 use crate::tokens::{Token, Version};
 use crate::tree::{Expr, Node, Stage, Storage};
 
 /// 式の入れ子の深さの上限。これより深いソースは断る。
-const DEPTH: u8 = 64;
+pub(crate) const DEPTH: u8 = 64;
 
 /// 名前の指す値。
 struct Named {
@@ -115,13 +116,13 @@ impl Parser {
         if let Some(from) = parts.iter().find_map(|part| part.kind.order()) {
             // 行列の引数は、他の引数と並べられない。
             return match parts.into_iter().next() {
-                Some(part) if lone && self.version == Version::V120 => Ok(Expr { node: Node::Resized { value: Box::new(part), from, to: order }, kind }),
+                Some(part) if lone && self.version == Version::V120 => Ok(Expr { node: Node::Call(prelude::resized(from, order), vec![part]), kind }),
                 _ => Err(Refused::Invalid),
             };
         }
         let total = parts.iter().fold(0_usize, |sum, part| sum.saturating_add(usize::from(part.kind.components())));
         match parts.as_slice() {
-            [one] if total == 1 => Ok(Expr { node: Node::Diagonal(Box::new(one.clone()), order), kind }),
+            [one] if total == 1 => Ok(Expr { node: Node::Call(prelude::diagonal(order), vec![one.clone()]), kind }),
             _ if total == usize::from(kind.components()) => Ok(Expr { node: Node::Columns(parts), kind }),
             _ if total < usize::from(kind.components()) => Err(Refused::Invalid),
             _ => Err(Refused::Type),
@@ -134,8 +135,8 @@ impl Parser {
         !hidden && builtins::is_builtin(name)
     }
 
-    /// 組み込み関数の呼び出し。名前の後から。
-    fn invocation(&mut self, name: &[u8], depth: u8) -> Result<Expr, Refused> {
+    /// 呼び出しの `(` からの引数。
+    pub(crate) fn arguments(&mut self, depth: u8) -> Result<Vec<Expr>, Refused> {
         self.expect(b"(")?;
         let mut parts = Vec::new();
         while !self.eat(b")") {
@@ -144,7 +145,30 @@ impl Parser {
             }
             parts.push(self.sum(depth)?);
         }
+        Ok(parts)
+    }
+
+    /// 組み込み関数の呼び出し。名前の後から。
+    fn invocation(&mut self, name: &[u8], depth: u8) -> Result<Expr, Refused> {
+        let parts = self.arguments(depth)?;
         builtins::call(name, parts, self.version)
+    }
+
+    /// 型でも `ftransform` でもない名前の値。利用者の関数か、組み込み関数か、変数。
+    fn referred(&mut self, word: &[u8], depth: u8) -> Result<Expr, Refused> {
+        if self.calls_function(word) {
+            let invocation = self.invocation_of(word, depth)?;
+            let kind = invocation.gives.ok_or(Refused::Invalid)?;
+            return Ok(Expr { node: Node::Call(invocation.called, invocation.arguments), kind });
+        }
+        if self.calls_builtin(word) {
+            return self.invocation(word, depth);
+        }
+        match self.named(word) {
+            Ok(named) => Ok(Expr { node: Node::Name(named.text), kind: named.kind }),
+            Err(Refused::Name) if self.declares_later(word) => Err(Refused::Invalid),
+            Err(refused) => Err(refused),
+        }
     }
 
     /// 名前、数、組み立て、括弧。
@@ -156,11 +180,7 @@ impl Parser {
             Token::Word(word) => match Kind::named(&word) {
                 Some(kind) => self.build(kind, depth),
                 None if word == b"ftransform" => self.transform(),
-                None if self.calls_builtin(&word) => self.invocation(&word, depth),
-                None => {
-                    let named = self.named(&word)?;
-                    Ok(Expr { node: Node::Name(named.text), kind: named.kind })
-                }
+                None => self.referred(&word, depth),
             },
             Token::Mark(mark) if mark == b"(" => {
                 let inner = self.sum(depth)?;

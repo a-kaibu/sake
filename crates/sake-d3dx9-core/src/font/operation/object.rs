@@ -59,7 +59,8 @@ impl Function for Release {
             return done(left);
         }
         let font = screen.fonts.each.remove(&this.0).ok_or(Halt::Refused(FontCase::NotFont.into()))?;
-        Ok(Step::Ask(Request::Close { object: this.0, font: Box::new(font) }, Next::Released))
+        let textures = font.atlas.textures.iter().rev().copied().collect();
+        Ok(Step::Ask(Request::Close { object: this.0, font: Box::new(font) }, Next::Released { textures }))
     }
 }
 

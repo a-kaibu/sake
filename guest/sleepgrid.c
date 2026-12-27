@@ -11,6 +11,8 @@
  *
  * 実機は実行ごとに揺れるので、15 回 (sleep1.run と period1.sleep*.millis は 101 回) 測った中央の値を書く。待ち始めは割り込みの直後でも少し遅れるので、
  * 格子の境目 (15.625 ミリ秒の倍数) の直前 1 ミリ秒以内の長さは測らない (実ホストでは遅れが境目を越える)。
+ * 境目を少し越えた長さも測らない。割り込みの間隔は実行機で揺れ、32 ミリ秒 (2 回の割り込みの 0.75 ミリ秒後) は
+ * 3 ではなく 2 になる回があった (2026-12-27 の windows-2025)。23 と 39 は境目の間の中ほどに置いた長さ。
  * 1 ミリ秒の格子では、揃える Sleep から起きるのが半ミリ秒遅れただけで値が一つ小さくなる。windows-2025 で 101 回ずつ
  * 測ると 0〜17% がそうなり、5 回の中央の値は 20 組に 0〜3 組が外れた (101 回の中央の値は一度も外れない)。
  * 既定の格子も、混んだ windows-2025 では 5 回の中央の値が一つ大きくなった (wait1、2026-12-24)。測る間に他のプロセスが割り込みを細かくすると
@@ -223,14 +225,14 @@ void entry(void) {
     line("sleep0.interrupts", middle_coarse(sleep_interrupts, 0));
     line("sleep1.interrupts", middle_coarse(sleep_interrupts, 1));
     line("sleep14.interrupts", middle_coarse(sleep_interrupts, 14));
-    line("sleep16.interrupts", middle_coarse(sleep_interrupts, 16));
+    line("sleep23.interrupts", middle_coarse(sleep_interrupts, 23));
     line("sleep30.interrupts", middle_coarse(sleep_interrupts, 30));
-    line("sleep32.interrupts", middle_coarse(sleep_interrupts, 32));
+    line("sleep39.interrupts", middle_coarse(sleep_interrupts, 39));
     line("sleep1.run.interrupts", middle_of(next_interrupts, 1, RUN));
     event = CreateEventA(NULL, TRUE, FALSE, NULL);
     line("wait1.interrupts", middle_coarse(wait_interrupts, 1));
     line("wait1.result", wait_result);
-    line("wait16.interrupts", middle_coarse(wait_interrupts, 16));
+    line("wait23.interrupts", middle_coarse(wait_interrupts, 23));
     line("wait0.interrupts", middle_coarse(wait_interrupts, 0));
     line("wait0.result", wait_result);
     CloseHandle(event);

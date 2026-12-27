@@ -12,6 +12,7 @@ mod answering;
 mod testing;
 pub mod buffer;
 pub mod cases;
+pub mod converting;
 pub mod decoder;
 pub mod factory;
 pub mod grid;

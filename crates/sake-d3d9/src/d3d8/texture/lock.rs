@@ -126,28 +126,3 @@ pub(in crate::d3d8) fn add_dirty_cube(ctx: &mut Ctx<'_, '_, D3d8>, (this, face, 
     }
     add_dirty(ctx, API, this.0, face.0, part.get())
 }
-
-/// IDirect3DBaseTexture8::SetLOD。
-///
-/// # 契約
-/// - 拒む: テクスチャでなければ `End`
-/// - 後: 前の番号。MANAGED なら番号 (終わりの段まで) を据え、他はいつも 0 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Number)) -> Result<Reply, End>)]
-pub(in crate::d3d8) fn set_lod(ctx: &mut Ctx<'_, '_, D3d8>, (this, lod): (ComObject, Number)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DBaseTexture8::SetLOD";
-    let texture = ctx.dll_mut().texture_mut(API, this.0)?;
-    let managed = texture.first().is_some_and(|shape| shape.pool == POOL_MANAGED);
-    let last = texture.levels.saturating_sub(1);
-    Ok(Reply::Return(if managed { std::mem::replace(&mut texture.lod, lod.0.min(last)) } else { 0 }))
-}
-
-/// IDirect3DBaseTexture8::GetLOD。
-///
-/// # 契約
-/// - 拒む: テクスチャでなければ `End`
-/// - 後: 据えた番号 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
-pub(in crate::d3d8) fn get_lod(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DBaseTexture8::GetLOD";
-    Ok(Reply::Return(ctx.dll().texture(API, this.0)?.lod))
-}

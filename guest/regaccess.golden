@@ -1,0 +1,12 @@
+regaccess: start
+open=0x00000000
+query=0x00000002
+ type=0x00000000
+ data=0xeeeeeeee
+ size=0x00000004
+close=0x00000000
+get=0x00000002
+ type=0x00000000
+ data=0xeeeeeeee
+ size=0x00000004
+regaccess: end

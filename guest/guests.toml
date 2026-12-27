@@ -711,6 +711,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipht"
+about = "高品質の補間と双三次を移動と拡大の変換の下で使う"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipix"
+about = "番号の色の絵を描く"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiphq"
 about = "高品質の補間の GDI+ の絵"
 golden = true
@@ -1807,9 +1819,28 @@ about = "Global と Local のメモリのゲスト (`guest/globalmem.c`)。"
 golden = true
 
 [[guest]]
+name = "regaccess"
+about = "HKCU の Software\\Microsoft\\Accessibility の TextScaleFactor を問うゲスト (`guest/regaccess.c`、Notepad++)。"
+golden = true
+
+[[guest]]
+name = "x64regaccess"
+about = "guest/regaccess.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "regget"
 about = "レジストリの値を型を絞って読むゲスト (`guest/regget.c`)。"
 golden = true
+
+[[guest]]
+name = "x64regget"
+about = "guest/regget.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "reginfo"
@@ -5355,6 +5386,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "statusbar"
+about = "コモンコントロール版 5.82 の状態の帯のゲスト (`guest/statusbar.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "statusbar6"
+about = "コモンコントロール版 6 の状態の帯のゲスト (`guest/statusbar6.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "toolbarpaint"
 about = "コモンコントロール版 5.82 の ToolbarWindow32 の描画を問うゲスト (`guest/toolbarpaint.c`)。"
 golden = true
@@ -6533,6 +6576,13 @@ exit = 42
 [[guest]]
 name = "glyphdense"
 about = "GetGlyphOutlineW の形を高さ 17 と太字の高さ 18 の CP932 の全ての字で確かめるゲスト (`guest/glyphdense.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "fontcell"
+about = "正の lfHeight の機械のフォントの GetTextMetricsW (`guest/fontcell.c`)。引数は固定の高さなので、性質試験は作らない。"
 golden = true
 codepage = 1252
 behaviors = "none"
@@ -8043,6 +8093,13 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "dlglist"
+about = "ダイアログのテンプレートの SysListView32 を作るゲスト (`guest/dlglist.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "listimages"
 about = "SysListView32 の像のリストと拡張の様式と行の寸法を問うゲスト (`guest/listimages.c`)。"
 golden = true
@@ -8304,6 +8361,18 @@ safeseh = false
 [[guest]]
 name = "d3dxfont"
 about = "D3DX 9 (d3dx9_35.dll) の ID3DXFont が装置とテクスチャに呼ぶ方法のゲスト (`guest/d3dxfont.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dxglyph"
+about = "D3DX 9 (d3dx9_35.dll) の ID3DXFont の GetGlyphData と字のテクスチャのゲスト (`guest/d3dxglyph.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dxpreload"
+about = "D3DX 9 (d3dx9_35.dll) の ID3DXFont の Preload の関数と満ちたテクスチャのゲスト (`guest/d3dxpreload.c`)。"
 golden = true
 safeseh = false
 
@@ -14364,6 +14433,18 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2define"
+about = "GLSL の前処理の指令を確かめるゲスト (`guest/gl2define.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2function"
+about = "GLSL の利用者の関数を確かめるゲスト (`guest/gl2function.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2blit"
 about = "OpenGL の読むフレームバッファーと描くフレームバッファーの区別と glBlitFramebuffer を確かめるゲスト (`guest/gl2blit.c`)。"
 golden = true
@@ -14553,3 +14634,19 @@ name = "wininethandles5"
 about = "URL の道と相手の名前の 1 バイトごとの形"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "x64cryptenc"
+about = "x64 の CryptBinaryToStringA・W のゲスト (`guest/x64cryptenc.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64cryptdec"
+about = "x64 の CryptStringToBinaryA・W のゲスト (`guest/x64cryptdec.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+machine = "x64"
