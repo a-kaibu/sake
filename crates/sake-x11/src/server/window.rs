@@ -264,11 +264,41 @@ impl Windows {
         for child in self.0.get(&id).map(|window| window.children.as_slice()).absent_default(Absent::NotFound) {
             region = region.subtract(&self.covering(*child));
         }
+        self.clip(id, region, true)
+    }
+
+    /// `id` の縁と子を含めて画面に見えている所。自分や先祖より上の兄弟に覆われた所は除く。
+    pub(super) fn border_clip(&self, id: WindowId) -> Region {
+        if !self.viewable(id) || self.0.get(&id).is_none_or(|window| window.input_only) {
+            return Region::default();
+        }
+        self.outer(id).map_or_else(Region::default, |outer| self.clip(id, Region::new(outer), true))
+    }
+
+    /// `id` の中身の長方形を、先祖の中身に切り詰めたもの (兄弟と子に覆われた所も含む)。
+    pub(super) fn clipped_inner(&self, id: WindowId) -> Region {
+        if !self.viewable(id) {
+            return Region::default();
+        }
+        self.bounds(id)
+    }
+
+    /// [`Windows::clipped_inner`] を、見えていないウィンドウでも求める。
+    pub(super) fn bounds(&self, id: WindowId) -> Region {
+        self.inner(id).map_or_else(Region::default, |inner| self.clip(id, Region::new(inner), false))
+    }
+
+    /// `region` を先祖の中身に切り詰め、`covered` なら自分や先祖より上の兄弟に覆われた所を除く。
+    fn clip(&self, id: WindowId, mut region: Region, covered: bool) -> Region {
+        let empty = Region::default();
         let lineage = self.lineage(id);
         for pair in lineage.windows(2) {
             let &[below, parent] = pair else { continue };
-            let Some(clip) = self.inner(parent) else { return empty };
-            region = region.intersection(&Region::new(clip));
+            let Some(bounds) = self.inner(parent) else { return empty };
+            region = region.intersection(&Region::new(bounds));
+            if !covered {
+                continue;
+            }
             let Some(siblings) = self.0.get(&parent).map(|window| window.children.as_slice()) else { return empty };
             let mut higher = false;
             for &sibling in siblings {
