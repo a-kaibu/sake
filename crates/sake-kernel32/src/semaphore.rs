@@ -17,8 +17,8 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::{Handle, Object};
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::named::{self, Recipe};
-use sake::win::kernel32::objects::NameIn;
+use crate::named::Recipe;
+use crate::objects::NameIn;
 use sake::win::kernel32::rights::Kind;
 
 /// セマフォの関数。
@@ -43,7 +43,7 @@ pub static APIS: [Api; 7] = [
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Number, TextIn<Ansi>)) -> Result<Reply, End>)]
 fn create_semaphore_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, first, most, name): (Va, Number, Number, TextIn<Ansi>)) -> Result<Reply, End> {
-    named::create_whole(ctx, "CreateSemaphoreA", (security, name.into()), Recipe::Semaphore { first: first.0, most: most.0 })
+    crate::named::create_whole(ctx, "CreateSemaphoreA", (security, name.into()), Recipe::Semaphore { first: first.0, most: most.0 })
 }
 
 /// `CreateSemaphoreW`。
@@ -57,7 +57,7 @@ fn create_semaphore_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, first, most, n
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Number, TextIn<Wide>)) -> Result<Reply, End>)]
 fn create_semaphore_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, first, most, name): (Va, Number, Number, TextIn<Wide>)) -> Result<Reply, End> {
-    named::create_whole(ctx, "CreateSemaphoreW", (security, name.into()), Recipe::Semaphore { first: first.0, most: most.0 })
+    crate::named::create_whole(ctx, "CreateSemaphoreW", (security, name.into()), Recipe::Semaphore { first: first.0, most: most.0 })
 }
 
 /// `CreateSemaphoreExA`。
@@ -102,7 +102,7 @@ fn create_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, place: (Va, Nam
     if flags.0 != 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    named::create(ctx, api, place, recipe, access)
+    crate::named::create(ctx, api, place, recipe, access)
 }
 
 /// `OpenSemaphoreA`。
@@ -116,7 +116,7 @@ fn create_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, place: (Va, Nam
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, TextIn<Ansi>)) -> Result<Reply, End>)]
 fn open_semaphore_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, TextIn<Ansi>)) -> Result<Reply, End> {
-    named::open(ctx, "OpenSemaphoreA", Kind::Semaphore, (access, inherit, name.into()))
+    crate::named::open(ctx, "OpenSemaphoreA", Kind::Semaphore, (access, inherit, name.into()))
 }
 
 /// `OpenSemaphoreW`。
@@ -130,7 +130,7 @@ fn open_semaphore_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (A
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, TextIn<Wide>)) -> Result<Reply, End>)]
 fn open_semaphore_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, TextIn<Wide>)) -> Result<Reply, End> {
-    named::open(ctx, "OpenSemaphoreW", Kind::Semaphore, (access, inherit, name.into()))
+    crate::named::open(ctx, "OpenSemaphoreW", Kind::Semaphore, (access, inherit, name.into()))
 }
 
 /// `ReleaseSemaphore(セマフォ, 増やす数, 前の数の書き先)`。

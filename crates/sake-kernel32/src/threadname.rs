@@ -12,7 +12,7 @@ use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::Handle;
-use sake::win::kernel32::priority::{QUERY_ANY, SET_ANY, thread_id};
+use crate::priority::{QUERY_ANY, SET_ANY, thread_id};
 use sake::win::kernel32::{Kernel32, heap, needs};
 use sake::win::state;
 use sake::win::word::Word;

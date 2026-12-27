@@ -8,14 +8,14 @@ use crate::win::kernel32::Kernel32;
 
 /// Windows のどのプロセスにも初めから読み込まれている DLL (ntdll・kernel32・kernelbase) と、Windows が覚えているその
 /// パス (guest/loadexw.golden の start.*)。
-pub(super) const RESIDENT: [(&str, &str); 3] = [
+pub const RESIDENT: [(&str, &str); 3] = [
     ("kernel32", r"C:\Windows\System32\KERNEL32.DLL"),
     ("kernelbase", crate::win::modules::KERNELBASE_PATH),
     ("ntdll", r"C:\Windows\SYSTEM32\ntdll.dll"),
 ];
 
 /// API の集まりの名前から初めて読み込んだ DLL の、Windows が覚えているパス (guest/loadexw.golden)。
-pub(super) const APISET_PATHS: [(&str, &str); 3] = [
+pub const APISET_PATHS: [(&str, &str); 3] = [
     ("advapi32", r"C:\Windows\System32\advapi32.dll"),
     ("combase", r"C:\Windows\System32\combase.dll"),
     ("kernel.appcore", r"C:\Windows\SYSTEM32\kernel.appcore.dll"),
@@ -23,7 +23,7 @@ pub(super) const APISET_PATHS: [(&str, &str); 3] = [
 
 /// 一度読み込むと FreeLibrary でも放さない DLL と、それが一緒に読み込む DLL とそのパス (guest/loadexw.golden の
 /// end.user32.dll・end.gdi32.dll)。
-pub(super) const KEPT: [(&str, &str, &str); 1] = [("user32", "gdi32", r"C:\Windows\System32\GDI32.dll")];
+pub const KEPT: [(&str, &str, &str); 1] = [("user32", "gdi32", r"C:\Windows\System32\GDI32.dll")];
 
 /// DLL `stem` のファイルを Windows が覚えるパスのうち、測ったもの。
 ///
@@ -58,15 +58,17 @@ pub(super) fn measured(stem: &str) -> Option<&'static str> {
     None
 }
 
-/// 関数を一つも作らず、読み込みと export の名前 (guest/exports*.golden) だけを作る DLL。`GetProcAddress` は在る名前に
+/// 関数を一つも作らず、読み込みと export の名前 (guest/exports*.golden) だけを作る DLL。
+///
+/// `GetProcAddress` は在る名前に
 /// 呼ばれたら止まる入口を返す (guest/loaddmo.golden)。体験版 47d8 は起動で d3dx9_43.dll から D3DXCreateEffect を引き、効果を使う設定のときだけ
 /// 呼ぶ (guest/loaddx43.golden・exportsdx43.golden)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) struct NamedDll {
+pub struct NamedDll {
     /// DLL の名前 (".dll" を外した小文字)。
     pub(in crate::win) name: &'static str,
     /// 全て放したときの最後のエラー (`None` は変えない)。
-    pub(super) released: Option<WinError>,
+    pub released: Option<WinError>,
 }
 
 /// 名前だけの DLL ([`NamedDll`]) の全て。最後のエラーは終わりの関数が残すもの (guest/loaddmo.golden の最後の
@@ -83,36 +85,37 @@ pub(in crate::win) const NAMED_DLLS: [NamedDll; 4] = [
 /// # 契約
 /// - 拒む: 上に無い名前なら `None`
 /// - 後: [`NAMED_DLLS`] の同じ名前の行、無ければ `None` @test(sake::guests loaddmo::the_default_host_matches_windows)
-pub(in crate::win) fn named_dll(stem: &str) -> Option<&'static NamedDll> {
+#[must_use]
+pub fn named_dll(stem: &str) -> Option<&'static NamedDll> {
     NAMED_DLLS.iter().find(|dll| dll.name == stem)
 }
 
 /// 関数を作らず、読み込みとウィンドウのクラスだけを作る DLL と、それを読み込んだ後に Windows 実機で読み込まれていた DLL。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) struct ClassDll {
+pub struct ClassDll {
     /// DLL の名前 (".dll" を外した小文字)。
-    pub(in crate::win) name: &'static str,
+    pub name: &'static str,
     /// 読み込んだ後に、どの測った組でも (一緒に読み込まれて、または初めから) 読み込まれていた DLL の並び。
-    pub(in crate::win) loads: &'static [&'static [&'static str]],
+    pub loads: &'static [&'static [&'static str]],
     /// 読み込んだ後に読み込まれていた、sake では C のランタイムのゲストの DLL (後から読み込めないので、読み込んでいなければ
     /// GetModuleHandle は答えない)。
     pub(in crate::win) runtimes: &'static [&'static str],
     /// 測った組。
-    pub(in crate::win) sets: &'static [MeasuredSet],
+    pub sets: &'static [MeasuredSet],
 }
 
 /// クラスだけの DLL を読み込んだ後を測った一つの組。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) struct MeasuredSet {
+pub struct MeasuredSet {
     /// 測ったゲスト (guest/<名前>.golden)。
     pub(in crate::win) guest: &'static str,
     /// 読み込んだ後に読み込まれていた DLL を書いた golden の行の始まり。
     pub(in crate::win) line: &'static str,
     /// 読み込む前に読み込まれていた、他にどの DLL が一緒に読み込まれるかを測っていない表の DLL (ゲストが import した DLL)。
     /// 読み込む前の互換層のその集まりがこれと同じときだけ、この組を使う。
-    pub(in crate::win) imports: &'static [&'static str],
+    pub imports: &'static [&'static str],
     /// [`ClassDll::loads`] の他に、読み込んだ後に読み込まれていた DLL。
-    pub(in crate::win) extra: &'static [&'static str],
+    pub extra: &'static [&'static str],
     /// 読み込んだ後に読み込まれていなかった DLL。
     pub(in crate::win) absent: &'static [&'static str],
 }
@@ -121,7 +124,8 @@ pub(in crate::win) struct MeasuredSet {
 ///
 /// # 契約
 /// - 後: d3dx9_35 と d3dx9_43 と x3daudio1_7 なら真 @test(sake::guests loadaudio::the_default_host_matches_windows) @test(sake::guests loaddx43::the_default_host_matches_windows) @test(sake::guests loaddx35::the_default_host_matches_windows)
-pub(super) fn brings_user32(stem: &str) -> bool {
+#[must_use]
+pub fn brings_user32(stem: &str) -> bool {
     stem == Dll::D3dx9.name() || stem == Dll::X3daudio1_7.name() || stem == "d3dx9_43"
 }
 
@@ -131,7 +135,7 @@ pub(super) fn brings_user32(stem: &str) -> bool {
 /// # 契約
 /// - 後: user32 と gdi32 が放さない表の DLL になる @test(sake::guests loaddx43::the_default_host_matches_windows)
 /// - 変える: modules
-pub(super) fn keep_user32(modules: &mut super::TableModules) {
+pub fn keep_user32(modules: &mut super::TableModules) {
     for (kept, companion, _) in KEPT {
         for stem in [kept, companion] {
             modules.entry(stem.to_owned()).or_default().imported = true;
@@ -148,11 +152,13 @@ const RICH_LOADS: [&str; 15] = [
 /// 体験版 c02c の import の組で、riched20 と riched32 の後に [`RICH_LOADS`] の他に読み込まれていた DLL (guest/richwiz.golden)。
 const WIZARD_EXTRA: [&str; 11] = ["combase", "comctl32", "comdlg32", "mpr", "ole32", "oleaut32", "shcore", "shell32", "shlwapi", "uxtheme", "version"];
 
-/// クラスだけを作る DLL。riched20 は RichEdit20A を、riched32 は RichEdit 1.0 のクラス (RICHEDIT) を登録し、riched32 は riched20 も
+/// クラスだけを作る DLL。
+///
+/// riched20 は RichEdit20A を、riched32 は RichEdit 1.0 のクラス (RICHEDIT) を登録し、riched32 は riched20 も
 /// 読み込む。guest/richedit.golden (kernel32・user32・gdi32 を import) と guest/richctl.golden (体験版 206195984562 と同じ advapi32・
 /// kernel32・comctl32・comdlg32・gdi32・shell32・user32・ole32 を import。コモンコントロール版 6 の manifest を付けても同じ) の known、
 /// guest/richwiz.golden (体験版 c02c と同じ import と読み込みの順と manifest) の riched20 と riched32。
-pub(in crate::win) const CLASS_DLLS: [ClassDll; 2] = [
+pub const CLASS_DLLS: [ClassDll; 2] = [
     ClassDll {
         name: "riched20",
         loads: &[&RICH_LOADS],
@@ -228,7 +234,8 @@ impl ClassDll {
     ///
     /// # 契約
     /// - 後: [`ClassDll::loads`] のどれかの並びにあれば真 @test(class_dll_sets_match_their_goldens)
-    pub(in crate::win) fn always_loads(&self, stem: &str) -> bool {
+    #[must_use]
+    pub fn always_loads(&self, stem: &str) -> bool {
         self.loads.iter().any(|stems| stems.contains(&stem))
     }
 }
@@ -307,7 +314,8 @@ impl Kernel32 {
     ///
     /// # 契約
     /// - 後: import に書かれたか読み込んだ数が 0 でない、測っていない表の DLL の名前 (名前の順) @test(sake::guests richctl::the_default_host_matches_windows)
-    pub(in crate::win) fn unmeasured_loads(&self) -> Vec<&str> {
+    #[must_use]
+    pub fn unmeasured_loads(&self) -> Vec<&str> {
         let mut out = Vec::new();
         for loaded in self.loaded_stems() {
             if !measured_stem(loaded) && !super::together::measured(&self.table_modules, loaded) {
@@ -338,7 +346,8 @@ impl Kernel32 {
     /// # 契約
     /// - 拒む: 読み込んだ測っていない DLL が `target` を読み込んでいるかを測っていなければ `None`
     /// - 後: 読み込んだままなら偽。combase は、それを使う ole32 が読み込んであれば偽 (guest/winrtinit.golden)。どこからも読み込まれていないと測った組なら真 (guest/loadexw.golden) @test(sake::guests winrtinit::the_default_host_matches_windows) @test(sake::guests loadexw::the_default_host_matches_windows)
-    pub(super) fn first_load_in_windows(&self, target: &str) -> Option<bool> {
+    #[must_use]
+    pub fn first_load_in_windows(&self, target: &str) -> Option<bool> {
         if self.loaded(target) || (target == "combase" && self.loaded("ole32")) {
             return Some(false);
         }
@@ -390,15 +399,24 @@ impl Kernel32 {
 /// 1 バイトで持つ (起動のときに作る表の大きさを増やさない)。組の数が 256 以下であることは [`CLASS_DLLS`] の後の定数の検査が確かめる。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
 #[save(transparent)]
-pub(in crate::win) struct SetIndex(u8);
+pub struct SetIndex(u8);
 
 impl SetIndex {
+    /// `at` 番の組。番号が 1 バイトに入らなければ `None`。
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (入らなければ `None`)
+    #[must_use]
+    pub fn at(at: usize) -> Option<Self> {
+        u8::try_from(at).ok().map(Self)
+    }
+
     /// クラスだけの DLL `class` のこの位置の組。
     ///
     /// # 契約
     /// - 拒む: `class` の組の数を超える位置なら `None`
     /// - 後: その位置の組 @test(class_dll_sets_match_their_goldens)
-    pub(in crate::win) fn of(self, class: &ClassDll) -> Option<&'static MeasuredSet> {
+    #[must_use]
+    pub fn of(self, class: &ClassDll) -> Option<&'static MeasuredSet> {
         class.sets.get(usize::from(self.0))
     }
 }
@@ -412,21 +430,12 @@ const _: () = {
     }
 };
 
-/// 読み込む前の測っていない表の DLL `unmeasured` (名前の順) と同じ集まりを import した、クラスだけの DLL `class` の測った組の位置。
-///
-/// # 契約
-/// - 拒む: 同じ集まりの組が無ければ `None`
-/// - 後: 組の `imports` が `unmeasured` と同じ集まりならその位置 @test(class_dll_sets_match_their_goldens)
-pub(in crate::win) fn matching_set(class: &ClassDll, unmeasured: &[&str]) -> Option<SetIndex> {
-    let index = class.sets.iter().position(|set| set.imports.len() == unmeasured.len() && unmeasured.iter().all(|loaded| set.imports.contains(loaded)))?;
-    u8::try_from(index).ok().map(SetIndex)
-}
-
 /// DLL の名前 `stem` が、どのプロセスにも初めから読み込まれている DLL か。
 ///
 /// # 契約
 /// - 後: [`RESIDENT`] の DLL なら真 @test(sake::guests loadexw::the_default_host_matches_windows)
-pub(in crate::win) fn resident(stem: &str) -> bool {
+#[must_use]
+pub fn resident(stem: &str) -> bool {
     for (resident, _) in RESIDENT {
         if resident == stem {
             return true;
@@ -451,40 +460,9 @@ fn measured_stem(stem: &str) -> bool {
     false
 }
 
-/// 表がある DLL のうち、名前で読み込んだとき、Windows が覚えるパスのディレクトリの綴りが SYSTEM32 のもの (KnownDLLs に無い DLL、
-/// guest/loadusp.golden・loaddmo.golden・toolmod.golden)。
-const SEARCHED: [&str; 4] = ["msdmo", "usp10", "uxtheme", "winmm"];
-
-/// Common-Controls 6 の manifest の無いプロセスが読み込む comctl32 (版 5.82) のディレクトリ (guest/loadexw.golden の path)。
-const COMMON_CONTROLS_5: &str = r"C:\Windows\WinSxS\x86_microsoft.windows.common-controls_6595b64144ccf1df_5.82.26100.32860_none_bd20e741783c2837\";
-
-/// Common-Controls 6 の manifest のあるプロセスが読み込む comctl32 のディレクトリ (guest/loadcc6.golden の path)。
-const COMMON_CONTROLS_6: &str = r"C:\Windows\WinSxS\x86_microsoft.windows.common-controls_6595b64144ccf1df_6.0.26100.33648_none_35e60434ef6a55df\";
-
-/// 名前で読み込んだ DLL の、Windows が覚えているパス。
-///
-/// # 契約
-/// - 後: System32 の下の、渡した綴りのままの名前。拡張子 (.) が無ければ ".DLL" を足す (guest/loadexw.golden の user32.DLL・advapi32.DLL)。
-///   名前だけの DLL ([`NAMED_DLLS`]) と [`SEARCHED`] の DLL (KnownDLLs でない) のディレクトリは SYSTEM32 と綴る (guest/loaddmo.golden の path、guest/loadusp.golden)。comctl32 は manifest の求める版 (`version6`) の並びのディレクトリ (guest/loadcc6.golden) @test(sake::guests loadcc6::the_default_host_matches_windows) @test(the_loaded_paths_keep_the_measured_spelling)
-///
-/// 篩型で絞らない: 名前はどの長さでも (つなぐだけ)
-pub(super) fn named_path(stem: &str, text: &str, version6: bool) -> String {
-    let directory = if stem == "comctl32" && version6 {
-        COMMON_CONTROLS_6
-    } else if stem == "comctl32" {
-        COMMON_CONTROLS_5
-    } else if named_dll(stem).is_some() || SEARCHED.contains(&stem) {
-        r"C:\Windows\SYSTEM32\"
-    } else {
-        r"C:\Windows\System32\"
-    };
-    let tail = if text.contains('.') { "" } else { ".DLL" };
-    [directory, text, tail].concat()
-}
-
 /// ハンドルの、読み込んだ表の DLL としてのパス。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum TablePath<'a> {
+pub enum TablePath<'a> {
     /// Windows が覚えているパス。
     Known(&'a str),
     /// import に書かれた DLL で、パスを測っていない。
@@ -493,85 +471,15 @@ pub(in crate::win) enum TablePath<'a> {
     NotTable,
 }
 
-/// GetModuleFileNameA が書くパスの出どころ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum PathSource {
-    /// 実行ファイルかゲストの DLL のパス。
-    Image,
-    /// 表の DLL の、Windows が覚えているパス。
-    Table,
-    /// 表の DLL のパスを測っていない。
-    Unmeasured,
-    /// どのモジュールでもない (ERROR_MOD_NOT_FOUND)。
-    Missing,
-}
-
-/// GetModuleFileNameA が書くパスの出どころを決める。
+/// 読み込む前の測っていない表の DLL `unmeasured` (名前の順) と同じ集まりを import した、クラスだけの DLL `class` の測った組の位置。
 ///
 /// # 契約
-/// - 後: 実行ファイルかゲストの DLL のパスがあればそれ、無ければ表の DLL のパス (測っていなければ測っていない)、どれでもなければ無い @kani(module_lookup_decisions)
-pub(in crate::win) const fn path_source(image: bool, table: TablePath<'_>) -> PathSource {
-    match (image, table) {
-        (true, _) => PathSource::Image,
-        (false, TablePath::Known(_)) => PathSource::Table,
-        (false, TablePath::Unmeasured) => PathSource::Unmeasured,
-        (false, TablePath::NotTable) => PathSource::Missing,
-    }
-}
-
-/// `C:\Windows\system32\` の長さ。
-const SYSTEM32_PREFIX: usize = 20;
-
-/// `C:\Windows\system32\<名前>` の形 (区切りは `\` か `/`、大文字と小文字を区別しない) の名前の、最後の部分。
-///
-/// # 契約
-/// - 拒む: その形でなければ `None`
-/// - 後: [`system32_shaped`] が真なら前の 20 バイトを除いた残り @test(system32_names_split_like_the_trial)
-///
-/// 篩型で絞らない: 名前はどの長さでも (分けるだけ)
-pub(super) fn system32_file(text: &str) -> Option<&str> {
-    if system32_shaped(text.as_bytes()) { text.get(SYSTEM32_PREFIX..) } else { None }
-}
-
-/// 名前のバイトが `C:\Windows\system32\<区切りの無い空でない名前>` の形か。
-///
-/// # 契約
-/// - 後: 区切りで分けた部分が `C:`・`Windows`・`system32` (大文字と小文字を区別しない) と空でない一つの名前なら真 @test(system32_names_split_like_the_trial) @kani(system32_file_names)
-///
-/// 篩型で絞らない: 名前はどの長さでも (形を見るだけ)
-pub(super) fn system32_shaped(bytes: &[u8]) -> bool {
-    const PREFIX: &[u8; SYSTEM32_PREFIX] = b"c:\\windows\\system32\\";
-    let (Some(head), Some(file)) = (bytes.get(..SYSTEM32_PREFIX), bytes.get(SYSTEM32_PREFIX..)) else { return false };
-    let fixed = head.iter().zip(PREFIX).all(|(got, wanted)| match wanted {
-        b'\\' => matches!(got, b'\\' | b'/'),
-        _ => got.eq_ignore_ascii_case(wanted),
-    });
-    fixed && !file.is_empty() && !file.iter().any(|byte| matches!(byte, b'\\' | b'/'))
-}
-
-/// 表の DLL を一つ放すときの形 ([`Release::refused`] の入力)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win::kernel32) struct Release {
-    /// クラスだけの DLL そのものの最後の読み込みか。
-    pub(in crate::win::kernel32) class_last: bool,
-    /// 読み込んだクラスだけの DLL が数えうる DLL か。
-    pub(in crate::win::kernel32) counted: bool,
-    /// そのクラスだけの DLL が読み込まれているか。
-    pub(in crate::win::kernel32) class_loaded: bool,
-    /// 実行ファイルが import する DLL か。
-    pub(in crate::win::kernel32) imported: bool,
-}
-
-impl Release {
-    /// 測っていない手放しになるか: クラスだけの DLL の最後の読み込みか、読み込んだクラスだけの DLL が数えた DLL で実行ファイルが
-    /// import しないもの。実行ファイルが import する DLL は放しても読み込んだまま (GetModuleHandleA で見え続ける) なので測った通り。
-    ///
-    /// # 契約
-    /// - 後: `class_last` か、`counted` かつ `class_loaded` かつ import しないなら真 @kani(class_dll_release_rule) @test(class_dll_release_is_refused_only_where_unmeasured)
-    #[must_use]
-    pub(in crate::win::kernel32) const fn refused(self) -> bool {
-        self.class_last || (self.counted && self.class_loaded && !self.imported)
-    }
+/// - 拒む: 同じ集まりの組が無ければ `None`
+/// - 後: 組の `imports` が `unmeasured` と同じ集まりならその位置 @test(class_dll_sets_match_their_goldens)
+#[must_use]
+pub fn matching_set(class: &ClassDll, unmeasured: &[&str]) -> Option<SetIndex> {
+    let index = class.sets.iter().position(|set| set.imports.len() == unmeasured.len() && unmeasured.iter().all(|loaded| set.imports.contains(loaded)))?;
+    SetIndex::at(index)
 }
 
 #[cfg(test)]

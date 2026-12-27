@@ -14,12 +14,13 @@ use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::handles::Handle;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::close::close_handle;
-use sake::win::kernel32::file::{Asked, resize, transfer};
-use sake::win::kernel32::folders::Chars;
-use sake::win::kernel32::open::{FILE_SHARE_READ, FILE_SHARE_WRITE, create_file};
+use crate::close::close_handle;
+use sake::win::kernel32::file::{Asked, transfer};
+use crate::file::resize;
+use crate::folders::Chars;
+use crate::open::{FILE_SHARE_READ, FILE_SHARE_WRITE, create_file};
 use sake_kernel32_core::files::open::{CREATE_ALWAYS, GENERIC_READ, GENERIC_WRITE, OPEN_EXISTING};
-use sake::win::kernel32::seek::move_pointer;
+use crate::seek::move_pointer;
 use sake::win::report::{HFILE_ERROR, Report};
 use sake_cpu::exec::Access;
 

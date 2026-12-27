@@ -1,41 +1,13 @@
 //! `LoadLibraryExW` で測った名前の道 (guest/loadexw.golden・guest/apisetcom.golden・guest/winrtinit.golden)。
 
-use crate::win::error::WinError;
-
-/// LOAD_LIBRARY_SEARCH_SYSTEM32
-pub(super) const LOAD_LIBRARY_SEARCH_SYSTEM32: u32 = 0x800;
-
-/// 行き先の DLL が Windows で初めて読み込まれたときの最後のエラー。読み込んであった DLL の名前を読んでも最後のエラーは変わらない
-/// (guest/loadexw.golden の user32 の旗 0、guest/winrtinit.golden)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum First {
-    /// 変えない。
-    Keep,
-    /// この値にする。
-    Set(WinError),
-}
-
-/// DLL `target` (".dll" を外した小文字) が初めて読み込まれたときの最後のエラー。
-///
-/// # 契約
-/// - 後: combase は ERROR_FILE_NOT_FOUND、user32 は ERROR_SXS_KEY_NOT_FOUND、uxtheme は 0、comctl32 は ERROR_MOD_NOT_FOUND、他は変えない @test(sake::guests loadexw::the_default_host_matches_windows) @test(sake::guests apisetcom::the_default_host_matches_windows) @kani(load_ex_routes)
-pub(super) const fn first_load(target: &str) -> First {
-    match target.as_bytes() {
-        b"combase" => First::Set(WinError::FILE_NOT_FOUND),
-        b"comctl32" => First::Set(WinError::MOD_NOT_FOUND),
-        b"user32" => First::Set(WinError::SXS_KEY_NOT_FOUND),
-        b"uxtheme" => First::Set(WinError::SUCCESS),
-        _ => First::Keep,
-    }
-}
 
 /// `LoadLibraryExW` で測った名前一つ: 名前 (小文字、".dll" を外す) と、読み込む DLL (".dll" を外す)。
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Route {
+pub struct Route {
     /// 名前。
-    pub(super) name: &'static str,
+    pub name: &'static str,
     /// 読み込む DLL。
-    pub(super) target: &'static str,
+    pub target: &'static str,
 }
 
 /// 名前 `name` から DLL `target` への道。
@@ -47,7 +19,7 @@ const fn route(name: &'static str, target: &'static str) -> Route {
 }
 
 /// `LoadLibraryExW` で測った名前 (guest/loadexw.golden・guest/apisetcom.golden・guest/winrtinit.golden・guest/x64proc.golden)。
-pub(super) const ROUTES: [Route; 31] = [
+pub const ROUTES: [Route; 31] = [
     route("advapi32", "advapi32"),
     route("api-ms-win-appmodel-runtime-l1-1-1", "kernel.appcore"),
     route("api-ms-win-appmodel-runtime-l1-1-2", "kernel.appcore"),
@@ -81,22 +53,13 @@ pub(super) const ROUTES: [Route; 31] = [
     route("uxtheme", "uxtheme"),
 ];
 
-/// `LoadLibraryExW` の旗 `flags` を測ったか (0 と LOAD_LIBRARY_SEARCH_SYSTEM32。どちらも測った名前の答えは同じ)。
-///
-/// # 契約
-/// - 後: 0 か LOAD_LIBRARY_SEARCH_SYSTEM32 なら真、他は偽 @kani(load_ex_routes)
-///
-/// 篩型で絞らない: 旗はゲストの値で、u32 の全ての値をとる
-pub(super) const fn measured_flags(flags: u32) -> bool {
-    matches!(flags, 0 | LOAD_LIBRARY_SEARCH_SYSTEM32)
-}
-
 /// 測った名前 `stem` の道。
 ///
 /// # 契約
 /// - 拒む: 測っていない名前は None
 /// - 後: 同じ名前の道 (名前は表で一つずつ) @test(the_measured_routes_are_unique_and_keep_errors)
-pub(super) fn route_of(stem: &str) -> Option<&'static Route> {
+#[must_use]
+pub fn route_of(stem: &str) -> Option<&'static Route> {
     ROUTES.iter().find(|route| route.name == stem)
 }
 

@@ -1,5 +1,6 @@
 //! スタックの予約の大きさの証明。
 
+use crate::win::args::Flags;
 use super::{Asked, reservation};
 use crate::pe::StackSizes;
 use crate::win::error::WinError;
@@ -10,7 +11,7 @@ use crate::win::error::WinError;
 fn stack_asked() {
     let size: u32 = kani::any();
     let flags: u32 = kani::any();
-    match Asked::of(size, flags) {
+    match Asked::of(size, Flags(flags)) {
         Asked::Commit(commit) => assert!(commit == size && (flags >> 16) & 1 == 0),
         Asked::Reserve(reserve) => assert!(reserve == size && (flags >> 16) & 1 == 1),
     }
