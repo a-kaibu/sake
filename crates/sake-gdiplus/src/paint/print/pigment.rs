@@ -6,15 +6,15 @@ use super::*;
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Pigment {
     /// 筆の色の青・緑・赤。
-    color: [u8; 3],
+    pub(super) color: [u8; 3],
     /// 筆の不透明度。
-    alpha: u8,
+    pub(super) alpha: u8,
     /// 塗る標本の数ごとの不透明度。
-    inks: &'static [u8; 17],
+    pub(super) inks: &'static [u8; 17],
     /// 色の値の光の強さ。
-    linear: &'static [u8; 256],
+    pub(super) linear: &'static [u8; 256],
     /// 光の強さの色の値。
-    curved: &'static [u8; 256],
+    pub(super) curved: &'static [u8; 256],
 }
 
 /// 並び `format` の画素 `value` を読んで、何も重ねずに書き戻した値。
