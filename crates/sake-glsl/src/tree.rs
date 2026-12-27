@@ -45,6 +45,18 @@ pub(crate) enum Node {
     Name(String),
     /// 型の組み立て。
     Build(Vec<Expr>),
+    /// 列の順に並べた値からの行列の組み立て。
+    Columns(Vec<Expr>),
+    /// 対角がその値で、他が 0 の、一辺がその長さの行列。
+    Diagonal(Box<Expr>, u8),
+    /// 行列の、大きさを変えた写し。外の所は単位行列。
+    Resized {
+        value: Box<Expr>,
+        /// 写す元の一辺の長さ。
+        from: u8,
+        /// 写した先の一辺の長さ。
+        to: u8,
+    },
     /// 成分の取り出し。`xyzw` で書く。
     Pick(Box<Expr>, String),
     /// 単項の `-`。

@@ -15,6 +15,10 @@ pub enum Kind {
     Vec3,
     /// `vec4`
     Vec4,
+    /// `mat2`
+    Mat2,
+    /// `mat3`
+    Mat3,
     /// `mat4`
     Mat4,
 }
@@ -60,6 +64,8 @@ impl Kind {
             b"vec2" => Some(Self::Vec2),
             b"vec3" => Some(Self::Vec3),
             b"vec4" => Some(Self::Vec4),
+            b"mat2" => Some(Self::Mat2),
+            b"mat3" => Some(Self::Mat3),
             b"mat4" => Some(Self::Mat4),
             _ => None,
         }
@@ -73,18 +79,49 @@ impl Kind {
             Self::Vec2 => "float2",
             Self::Vec3 => "float3",
             Self::Vec4 => "float4",
+            Self::Mat2 => "float2x2",
+            Self::Mat3 => "float3x3",
             Self::Mat4 => "float4x4",
         }
     }
 
     /// 成分の数。
-    pub(crate) const fn components(self) -> u8 {
+    #[must_use]
+    pub const fn components(self) -> u8 {
         match self {
             Self::Int | Self::Float => 1,
             Self::Vec2 => 2,
             Self::Vec3 => 3,
-            Self::Vec4 => 4,
+            Self::Vec4 | Self::Mat2 => 4,
+            Self::Mat3 => 9,
             Self::Mat4 => 16,
+        }
+    }
+
+    /// 行列の一辺の長さ。行列でなければ `None`。
+    #[must_use]
+    pub const fn order(self) -> Option<u8> {
+        match self {
+            Self::Mat2 => Some(2),
+            Self::Mat3 => Some(3),
+            Self::Mat4 => Some(4),
+            Self::Int | Self::Float | Self::Vec2 | Self::Vec3 | Self::Vec4 => None,
+        }
+    }
+
+    /// ベクトルか。
+    pub(crate) const fn is_vector(self) -> bool {
+        matches!(self, Self::Vec2 | Self::Vec3 | Self::Vec4)
+    }
+
+    /// 一様変数が使う定数のレジスタの数。行列は列ごと。
+    #[must_use]
+    pub const fn registers(self) -> u8 {
+        match self {
+            Self::Int | Self::Float | Self::Vec2 | Self::Vec3 | Self::Vec4 => 1,
+            Self::Mat2 => 2,
+            Self::Mat3 => 3,
+            Self::Mat4 => 4,
         }
     }
 
@@ -114,7 +151,7 @@ impl Operator {
     /// 線形代数の積か。行列と、行列かベクトルの `*`。
     pub(crate) fn linear(self, sides: Sides) -> bool {
         let Sides { left, right } = sides;
-        let matrix = left == Kind::Mat4 || right == Kind::Mat4;
+        let matrix = left.order().is_some() || right.order().is_some();
         let scalar = [left, right].into_iter().any(|side| matches!(side, Kind::Int | Kind::Float));
         self == Self::Multiply && matrix && !scalar
     }
@@ -126,7 +163,7 @@ impl Operator {
         match (left, right) {
             (Kind::Int, Kind::Int) => Some(Kind::Int),
             (Kind::Int, _) | (_, Kind::Int) => None,
-            (Kind::Mat4, Kind::Vec4) | (Kind::Vec4, Kind::Mat4) => multiply.then_some(Kind::Vec4),
+            (matrix, vector) | (vector, matrix) if vector.is_vector() && matrix.order().is_some() => (multiply && matrix.order() == Some(vector.components())).then_some(vector),
             (one, Kind::Float) => Some(one),
             (Kind::Float, other) => Some(other),
             (one, other) => (one == other).then_some(one),
