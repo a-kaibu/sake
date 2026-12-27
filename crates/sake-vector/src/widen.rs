@@ -166,7 +166,7 @@ pub fn widened(outline: &Outline, matrix: Matrix, width: Real, look: Look) -> Re
         if lines.is_empty() && contour.pieces.is_empty() {
             return Vec::new();
         }
-        traced(&pen, &contour, (lines, matrix), look).absent_with(Absent::Declined, || {
+        traced(&pen, &contour, (lines, matrix, outline.kind == Kind::Segment), look).absent_with(Absent::Declined, || {
             let tangent = Way { x: Double::of(matrix[0]), y: Double::of(matrix[1]) };
             vec![spot(&pen, Way::straight(matrix, contour.start), tangent, still)]
         })
@@ -178,7 +178,7 @@ pub fn widened(outline: &Outline, matrix: Matrix, width: Real, look: Look) -> Re
 /// # 契約
 /// - 拒む: どの線も飛ばすほど短ければ `None`
 /// - 後: 線を囲む輪郭と、平らでない始めの端があればその輪郭 @test(sake::guests d2dstroke::the_default_host_matches_windows)
-fn traced(pen: &Pen, contour: &Contour, (lines, matrix): (Vec<Line>, Matrix), Look { caps: [begin, finish], join, .. }: Look) -> Option<Vec<Contour>> {
+fn traced(pen: &Pen, contour: &Contour, (lines, matrix, segment): (Vec<Line>, Matrix, bool), Look { caps: [begin, finish], join, .. }: Look) -> Option<Vec<Contour>> {
     let start = Way::straight(matrix, contour.start);
     let mut rails: Option<(Rails, Way, bool)> = None;
     let (mut at, mut heading) = (start, Way::NONE);
@@ -217,10 +217,9 @@ fn traced(pen: &Pen, contour: &Contour, (lines, matrix): (Vec<Line>, Matrix), Lo
         rails.at = start;
         rails.corner(pen, [heading, first], Look::after(join.rounded(round), skipped || skipped_first));
     }
-    // 直線一本で両端が平らか角なら、端の角を別の点にせず、長い線にする (guest/d2dfixed.golden の斜めの線の画素)。
+    // DrawLine の線で両端が平らか角なら、端の角を別の点にせず、長い線にする (guest/d2dfixed.golden の斜めの線と一本の道の画素)。
     let [mut begin, mut finish] = if contour.closed { [Cap::Flat, Cap::Flat] } else { [begin, finish] };
-    let single = matches!(contour.pieces.as_slice(), [Piece::Line(_)]);
-    if single && [begin, finish].iter().all(|cap| matches!(cap, Cap::Flat | Cap::Square)) {
+    if segment && [begin, finish].iter().all(|cap| matches!(cap, Cap::Flat | Cap::Square)) {
         if begin == Cap::Square && rails.square_start(-pen.ahead(pen.aim(first))) {
             begin = Cap::Flat;
         }

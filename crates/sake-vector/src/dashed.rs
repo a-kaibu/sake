@@ -83,7 +83,7 @@ pub fn coursed(outline: &Outline, stages: &[Matrix]) -> (Outline, Course) {
     let rect = match outline.kind {
         Kind::Rectangle(rect) => rect,
         Kind::Round(..) => return (placed, Course::Round),
-        Kind::Path => return (placed, Course::Path),
+        Kind::Path | Kind::Segment => return (placed, Course::Path),
     };
     let course = folded(rect);
     if let [matrix] = stages && course != Course::Point && super::cover::upright(*matrix) {

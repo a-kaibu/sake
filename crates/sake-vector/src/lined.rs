@@ -74,7 +74,7 @@ impl Canvas {
                 Kind::Rectangle(rect) if squared(look.join) => return self.framed(rect, width, false),
                 Kind::Rectangle(rect) => Some(banded(rect, width, look.join)),
                 Kind::Round(rect, [across, down]) if across.equals(down) => Some(hoop(ordered(rect), across, width)),
-                Kind::Round(..) | Kind::Path => None,
+                Kind::Round(..) | Kind::Path | Kind::Segment => None,
             };
             if let Some(contours) = edges {
                 let edges = Outline { contours, ..Outline::empty() }.through(self.matrix);
