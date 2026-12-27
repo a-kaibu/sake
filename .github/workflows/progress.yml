@@ -1,0 +1,57 @@
+name: progress
+
+# 進み具合 (API の実装状況・負債・Linux・Mac・体験版) を main から数え直して、progress ブランチに置く (ROADMAP.md)。
+# 数はどの PR も触らないブランチにだけ置くので、衝突しない。推移は progress ブランチの history.tsv に一日一行ずつ足す。
+on:
+  schedule:
+    # 5:23 JST。混み合う毎時 0 分を外す。
+    - cron: "23 20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
+
+jobs:
+  progress:
+    name: progress
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: progress
+          cache-on-failure: true
+      - uses: ./.github/actions/apt
+      - name: 前の推移を取り出す
+        run: |
+          if git fetch --depth=1 origin progress; then
+            git worktree add -B progress "$RUNNER_TEMP/progress" FETCH_HEAD
+          else
+            git worktree add --detach "$RUNNER_TEMP/progress"
+            git -C "$RUNNER_TEMP/progress" switch --orphan progress
+            cp docs/progress-history.tsv "$RUNNER_TEMP/progress/history.tsv"
+          fi
+      - name: 数える
+        run: |
+          at=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M)
+          cargo run --locked -p sake-progress -- report . "$RUNNER_TEMP/progress" "$at" "$(git rev-parse --short=8 HEAD)"
+      - name: 置く
+        working-directory: ${{ runner.temp }}/progress
+        run: |
+          git add -A
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "進み具合を数え直す"
+          git push origin progress

@@ -18,8 +18,8 @@ const EDGE: Rgb = Rgb { red: 0xBC, green: 0xBC, blue: 0xBC };
 const EMPTY: Rgb = Rgb { red: 0xE6, green: 0xE6, blue: 0xE6 };
 /// 塗りの色。
 const FILLED: Rgb = Rgb { red: 0x0F, green: 0x7B, blue: 0x0F };
-/// 測った高さ。
-pub const HEIGHT: i64 = 19;
+/// 測った高さ (guest/progcc6.golden)。光と明るくする絵は高さ 18 の絵を伸び縮みさせる。
+const HEIGHTS: core::ops::RangeInclusive<i64> = 10..=24;
 pub use sake_gdi32_core::LIGHT_SPAN;
 
 /// 塗りを明るくする絵の、左と右の縁の幅。間は一列。
@@ -77,14 +77,14 @@ const fn margins(width: i64) -> (i64, i64) {
 /// 部品 `part` を矩形 `area` に描く並び (座標は描く面のもの)。
 ///
 /// # 契約
-/// - 拒む: 高さが [`HEIGHT`] でない矩形、幅の無い矩形、幅が [`LIGHT_SPAN`] でない光は `None`
+/// - 拒む: 高さが [`HEIGHTS`] でない矩形、幅の無い矩形、幅が [`LIGHT_SPAN`] でない光は `None`
 /// - 後: 枠は縁の四つの辺と中、塗りは 上下に 1 と左右に [`margins`] を空けた一色、光は左上からの絵、明るくする絵は左右の縁を残して幅を合わせた絵 @test(sake::wizard themebar_matches_japanese_windows) @test(sake::wizard wizprog_matches_japanese_windows) @test(sake::wizard wizrange_matches_japanese_windows)
 #[must_use]
 #[flux_rs::spec(fn(Part, Area) -> Option<Vec<Op>>)]
 pub fn ops(part: Part, area: Area) -> Option<Vec<Op>> {
     let Area { left, top, right, bottom } = area;
     let width = right.checked_sub(left).filter(|width| *width > 0)?;
-    if bottom.checked_sub(top)? != HEIGHT {
+    if !HEIGHTS.contains(&bottom.checked_sub(top)?) {
         return None;
     }
     let inner = |(before, after): (i64, i64)| Area { left: left.saturating_add(before), top: top.saturating_add(1), right: right.saturating_sub(after), bottom: bottom.saturating_sub(1) };
@@ -95,7 +95,7 @@ pub fn ops(part: Part, area: Area) -> Option<Vec<Op>> {
             Some(ops)
         }
         Part::Fill => Some(vec![Op::Opaque(inner(margins(width)), FILLED)]),
-        Part::Light => (width == i64::from(LIGHT_SPAN)).then(|| vec![Op::Picture((left, top), Picture { pixels: &LIGHT, width: LIGHT_WIDTH })]),
+        Part::Light => (width == i64::from(LIGHT_SPAN)).then(|| vec![Op::Picture(area, Picture { pixels: &LIGHT, width: LIGHT_WIDTH })]),
         Part::Pulse { share } => Some(vec![Op::Sliced(area, Sliced { picture: Picture { pixels: &PULSE, width: PULSE_WIDTH }, sides: PULSE_SIDES, share })]),
     }
 }

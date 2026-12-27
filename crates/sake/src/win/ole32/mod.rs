@@ -6,6 +6,7 @@ use sake_save::Save;
 pub mod bstr;
 pub use sake_ole32_core::cases;
 pub use sake_ole32_core::classobj;
+pub use sake_ole32_core::marshal;
 pub mod coinit;
 pub mod com;
 pub mod dragdrop;
@@ -60,6 +61,9 @@ pub struct Ole32 {
     /// ドラッグして落とす先の登録。
     #[save(13, absent = dragdrop::Endpoints::default())]
     pub drops: dragdrop::Endpoints,
+    /// CoMarshalInterface の参照の控え。
+    #[save(14, absent = marshal::Marshals::default())]
+    pub marshals: marshal::Marshals,
 }
 
 impl crate::win::Windows {

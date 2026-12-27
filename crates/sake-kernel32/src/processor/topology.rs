@@ -15,6 +15,7 @@ use sake_kernel32_core::processor::{CORES, MASK, Query, Width, answer, asked};
 use sake::win::kernel32::affinity::PROCESSORS;
 use sake::end::End;
 use sake::guest::Va;
+use sake::win::portable::ProcessorInfoAt;
 use sake::win::abi::{self, Guest};
 use sake::win::args::Number;
 use sake::win::word::Word;
@@ -28,7 +29,7 @@ use sake::win::kernel32::needs;
 /// CPU の並びの関数。
 pub static APIS: [Api; 2] = [
     api!(Kernel32, "GetLogicalProcessorInformation", get_logical_processor_information),
-    api!(Kernel32, "GetLogicalProcessorInformationEx", get_logical_processor_information_ex),
+    api!(Kernel32, "GetLogicalProcessorInformationEx", portable get_logical_processor_information_ex),
 ];
 
 const _: () = assert!(PROCESSORS == MASK && PROCESSORS.count_ones() == CORES);
@@ -69,8 +70,9 @@ fn get_logical_processor_information(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, l
 ///   0 を書く)、足りる大きさで
 ///   書けない入れ物は ERROR_NOACCESS。他は [`answer`] の通りに書き、要る大きさを返す。足りなければ
 ///   ERROR_INSUFFICIENT_BUFFER で FALSE @test(sake::guests lpix::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Va, Va)) -> Result<Reply, End>)]
-fn get_logical_processor_information_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (relationship, buffer, length): (Number, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, ProcessorInfoAt, Va)) -> Result<Reply, End>)]
+fn get_logical_processor_information_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (relationship, buffer, length): (Number, ProcessorInfoAt, Va)) -> Result<Reply, End> {
+    let buffer = buffer.at();
     if length.get() == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }

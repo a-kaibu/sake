@@ -15,7 +15,7 @@ impl Kind {
     #[must_use]
     pub const fn created_error(&self) -> Option<WinError> {
         match self {
-            Self::Progress { .. } => Some(WinError::INVALID_HANDLE),
+            Self::Progress { .. } | Self::ThemedProgress { .. } => Some(WinError::INVALID_HANDLE),
             Self::RichEdit { .. } => Some(WinError::ACCESS_DENIED),
             Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::CheckBox { .. } | Self::GroupBox | Self::Edit { .. } | Self::ComboBox { .. } | Self::MessageText => None,
         }
@@ -29,7 +29,7 @@ impl Kind {
     #[must_use]
     pub const fn prepares(&self, style: u32) -> Prepares {
         match self {
-            Self::Progress { .. } => Prepares::SizeAndDialog,
+            Self::Progress { .. } | Self::ThemedProgress { .. } => Prepares::SizeAndDialog,
             Self::Edit { .. } | Self::ComboBox { .. } | Self::RichEdit { .. } => if style & super::WS_VSCROLL != 0 { Prepares::Size } else { Prepares::Nothing },
             Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::CheckBox { .. } | Self::GroupBox | Self::MessageText => Prepares::Nothing,
         }
