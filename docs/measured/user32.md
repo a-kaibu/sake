@@ -1440,6 +1440,11 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - EndDialog は、隠した後でダイアログを非活性にして持ち主を活性にする。持ち主の WM_NCACTIVATE の wParam は 1。隠した WM_WINDOWPOSCHANGED の旗は 0x1897。
 - 活性が持ち主の持つ別のポップアップのときも、ダイアログはそのポップアップから活性を受け取り (lParam はポップアップ)、ポップアップのフォーカスは持ち主を止めるときには外れない。EndDialog は持ち主を活性にし、重なりはダイアログ、ポップアップ、持ち主の順に並べ直してポップアップを持ち主の上に残す (guest/dlgsibling.golden)。
 
+## 既定の押しボタンの無いダイアログ (guest/dlgnodef.golden、CI の Windows)
+
+- DM_GETDEFID は IDOK (1) と DC_HASDEFID を返す。DM_SETDEFID で番号を 0 にした後は 0。
+- 見せる前の DM_GETDEFID は、既定の番号を決めたダイアログ (BS_DEFPUSHBUTTON の子があるか DM_SETDEFID した) にだけ送る。
+
 ## ホットキー (guest/smallwin.golden、決まりは sake-user32-core の hotkey)
 
 - 同じ (ウィンドウ、番号) に別のキーの組は重ねて登録できる。同じキーの組は別の番号でも ERROR_HOTKEY_ALREADY_REGISTERED (1409)。

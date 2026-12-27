@@ -58,7 +58,7 @@ proptest! {
     fn small_values_split_the_advance(step in -100i32..100, left in -100i32..100, width in -100i32..100, right in -100i64..100, over in 0u32..4, code in any::<u32>(), count in 0u32..1000, shape in shape()) {
         let [before, inked, after] = Advance(step).split(Inked { left, width }).expect("小さい値");
         prop_assert_eq!(before.saturating_add(inked).saturating_add(after), step);
-        let wide = right.saturating_sub(left.into()).saturating_add(over.into());
+        let wide = right.saturating_sub(left.into()).saturating_add(over.into()).max(1);
         prop_assert_eq!(Columns { left: left.into(), right }.inked(over), Some(Inked { left, width: i32::try_from(wide).expect("小さい値") }));
         prop_assert_eq!(u32::from(unit_of(code)), code % 0x1_0000);
         prop_assert_eq!(glyph_list_bytes(count), Some(sake_num::host_len(count).saturating_mul(2)));

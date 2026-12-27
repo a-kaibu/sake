@@ -9,6 +9,8 @@ use sake_ordered::BTreeMap;
 use sake_winapi::args::DataLength;
 use sake_winapi::guest::{Guest, Va};
 
+mod references;
+
 use super::{Design, Format, Formats, Memory, Table, get_font_axis_value_count, get_font_family_name, get_font_family_name_length, get_font_size, get_incremental_tab_stop, get_line_spacing, get_line_spacing_2, get_locale_name, get_locale_name_length, get_text_alignment, set_font_fallback, set_incremental_tab_stop, set_line_spacing, set_line_spacing_2, set_text_alignment};
 
 /// 形式を一つ持つ表。

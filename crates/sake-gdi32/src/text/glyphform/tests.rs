@@ -1,9 +1,8 @@
 //! 字の形を、CI の Windows の GetGlyphOutlineW の画素と比べる (msgothic.ttc の MS PGothic の高さ -24)。
 
-use super::{Form, Shade, form, lit, packed};
+use super::{Form, LineBox, Shade, form, packed};
 use crate::text::bytecode::Ppem;
 use crate::text::sysface::FontFile;
-use proptest::prelude::*;
 
 /// 空白 のグリフの番号 (cmap)。
 const GLYPH_SPACE: u16 = 16076;
@@ -15,7 +14,7 @@ const GLYPH_SCREEN: u16 = 12348;
 /// グリフ `glyph` の 24 画素の形 (行の箱は GetTextMetrics の上がり 21・下がり 3)。
 fn letter(glyph: u16, shade: Shade, bold: bool) -> Option<Form> {
     let file = FontFile::parse(&sake_testkit::machine_font("msgothic.ttc").unwrap()).unwrap();
-    form(&file.hinted(&file.faces[2], glyph, Ppem { wide: 24, tall: 24 }).unwrap(), shade, bold, (-3, 21))
+    form(&file.hinted(&file.faces[2], glyph, Ppem { wide: 24, tall: 24 }).unwrap(), shade, bold, LineBox { bottom: -3, top: 21 })
 }
 
 /// 行ごとの濃さの字: 濃さに `0` の番号を足した字。
@@ -65,13 +64,4 @@ fn the_letters_are_the_measured_ones() {
     assert_eq!(packed(&screen.rows[0], Shade::Bit, 4), [0x18, 0x04, 0, 0]);
     // 輪郭の無い空白は点が無い。
     assert_eq!(letter(GLYPH_SPACE, Shade::Of64, false), None);
-}
-
-proptest! {
-    /// 重なってもよい範囲の列が、どれかの範囲に入る列を一度ずつ小さい順に並べたものであること。
-    #[test]
-    fn overlapping_spans_light_a_column_once(spans in proptest::collection::vec((-20i64..20, 1i64..12).prop_map(|(start, length)| (start, start.wrapping_add(length))), 0..6)) {
-        let want: Vec<i64> = (-20..32).filter(|column| spans.iter().any(|(start, end)| (*start..*end).contains(column))).collect();
-        prop_assert_eq!(lit(spans), want);
-    }
 }

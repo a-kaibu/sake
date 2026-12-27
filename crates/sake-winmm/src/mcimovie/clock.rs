@@ -69,7 +69,7 @@ pub(super) fn advance(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Option<Instant>, E
     }
     let (winmm, _, env) = ctx.parts();
     let player = player(&mut winmm.movies)?;
-    player.motion = Motion::Stopped { at };
+    player.motion = Motion::Stopped { at: player.movie.stop_at(player.ends) };
     silence(player, env);
     if let Some(target) = player.notify.take() {
         mciwave::tell(ctx, id, target, Notice::Finished)?;

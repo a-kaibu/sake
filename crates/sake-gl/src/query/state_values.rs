@@ -23,6 +23,7 @@ impl Context {
             0x84e0 => one(word(TEXTURE0.saturating_add(groups.other.active))),
             0x84e1 => one(word(TEXTURE0.saturating_add(self.arrays.unit))),
             0x84e2 => one(word(UNITS)),
+            0x8869 => one(word(crate::state::MOST_ATTRIBUTES)),
             0xb11 => one(Value::Float(groups.point_size)),
             0xb21 => one(Value::Float(groups.line.width)),
             0xb25 => one(word(u32::from(groups.line.pattern))),

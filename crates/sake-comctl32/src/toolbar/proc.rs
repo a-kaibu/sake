@@ -1,5 +1,8 @@
 //! ToolbarProc のメッセージの振り分け。
 
+use super::draw::Cover;
+use super::painting::{self, Aim, FLAT};
+use crate::screen::{self, Face};
 use super::*;
 
 /// WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_PAINT・WM_ERASEBKGND・WM_GETTEXT・WM_SHOWWINDOW。
@@ -19,6 +22,10 @@ const WM_STYLECHANGED: u32 = 0x007D;
 const WM_NCCREATE: u32 = 0x0081;
 const WM_NCDESTROY: u32 = 0x0082;
 const WM_NCCALCSIZE: u32 = 0x0083;
+const WM_NCPAINT: u32 = 0x0085;
+/// GWL_STYLE (-16)。
+const GWL_STYLE: u32 = 0xFFFF_FFF0;
+const WM_ERASEBKGND: u32 = 0x0014;
 const WM_UAHDESTROYWINDOW: u32 = 0x0090;
 const WM_PARENTNOTIFY: u32 = 0x0210;
 /// WM_NOTIFYFORMAT と NF_QUERY。
@@ -60,11 +67,36 @@ pub(crate) fn toolbar_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wpar
             }
             Ok(Reply::Return(0))
         }
+        WM_STYLECHANGED if value == GWL_STYLE => {
+            let at = pointer.checked_add(4).ok_or(unsupported(API, Comctl32Case::ToolbarMessage))?;
+            let new = match ctx.read_or_raise::<u32>(Va::new(at))? {
+                Ok(new) => new,
+                Err(reply) => return Ok(reply),
+            };
+            bar(ctx.dll_mut(), window)?.style = new;
+            user32(ctx, "DefWindowProcW", vec![window, message.0, value, pointer], Stage::Defaulted)
+        }
         WM_NCCREATE | WM_DESTROY | WM_MOVE | WM_GETTEXT | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_STYLECHANGING | WM_STYLECHANGED | WM_UAHDESTROYWINDOW | WM_PARENTNOTIFY | NOTIFY_FORMAT => {
             user32(ctx, "DefWindowProcW", vec![window, message.0, value, pointer], Stage::Defaulted)
         }
         WM_SIZE => Ok(Reply::Return(0)),
-        WM_PAINT => super::draw::paint(ctx, window, value),
+        WM_NCPAINT => super::draw::frame(ctx, window),
+        WM_PAINT if value == 0 => {
+            bar(ctx.dll_mut(), window)?;
+            screen::begin(ctx, window, Face::Toolbar)
+        }
+        WM_PAINT => {
+            bar(ctx.dll_mut(), window)?;
+            painting::start(ctx, (window, value), Aim::Sent)
+        }
+        // 版 6 の平らな帯は何も塗らず、平らでない帯はウィンドウの大きさを面の色で塗る (guest/toolbarshow6.golden)。
+        WM_ERASEBKGND if value != 0 && bar(ctx.dll_mut(), window)?.state.version6 => {
+            if window_style(ctx, window)? & FLAT == 0 {
+                super::draw::face(ctx, window, value, Cover::Window)?;
+            }
+            Ok(Reply::Return(TRUE))
+        }
+        WM_ERASEBKGND if value != 0 => painting::start(ctx, (window, value), Aim::Erase),
         // 文字の大きさはボタンを足すときの書体で測るので、ボタンのある帯の書体の差し替えは記録していない。
         WM_SETFONT if value != 0 && bar(ctx.dll_mut(), window)?.state.buttons.is_empty() => {
             let held = bar(ctx.dll_mut(), window)?;
@@ -102,7 +134,7 @@ pub(crate) fn toolbar_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wpar
             bar(ctx.dll_mut(), window)?;
             Ok(Reply::Return(1))
         }
-        TB_GETSTYLE => Ok(Reply::Return(window_style(ctx, window)?)),
+        TB_GETSTYLE => Ok(Reply::Return(bar(ctx.dll_mut(), window)?.style)),
         TB_GETEXTENDEDSTYLE => {
             bar(ctx.dll_mut(), window)?;
             Ok(Reply::Return(0))

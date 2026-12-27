@@ -92,11 +92,9 @@ const fn activation_error(code_page: CodePage) -> WinError {
 pub(crate) fn focused(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, visible: bool) -> Result<Reply, End> {
     const API: &str = "CreateDialogParamA";
     let first = super::first_tab_stop(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogWithoutTabStop))?;
-    let mut steps = vec![
-        Step::Focus(first),
-        Step::Send(Send::values(hwnd, Words { message: DM_GETDEFID, wparam: 0, lparam: 0 })),
-        Step::Send(Send::values(hwnd, Words { message: WM_CHANGEUISTATE, wparam: UIS_INITIALIZE, lparam: 0 })),
-    ];
+    let mut steps = vec![Step::Focus(first)];
+    steps.extend(asking(ctx.dll(), hwnd));
+    steps.push(Step::Send(Send::values(hwnd, Words { message: WM_CHANGEUISTATE, wparam: UIS_INITIALIZE, lparam: 0 })));
     if visible {
         steps.extend(showing(ctx.dll(), hwnd));
         steps.push(Step::Succeed);
@@ -104,6 +102,15 @@ pub(crate) fn focused(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
         steps.push(Step::Error(activation_error(ctx.core().code_page)));
     }
     seq::run(ctx, thread, steps, Done::Value(hwnd.0))
+}
+
+/// 見せる前にダイアログ `hwnd` へ DM_GETDEFID を送る段。既定の番号を決めていないダイアログには送らない
+/// (Windows 実機 guest/dlgnodef.golden)。
+///
+/// # 契約
+/// - 後: 番号を決めたダイアログなら DM_GETDEFID を送る段、他は無し @test(sake::guests dlgnodef::the_default_host_matches_windows)
+fn asking(user: &User, hwnd: Hwnd) -> Option<Step> {
+    super::modal(user, hwnd).is_some_and(|modal| modal.def_chosen).then(|| Step::Send(Send::values(hwnd, Words { message: DM_GETDEFID, wparam: 0, lparam: 0 })))
 }
 
 /// ダイアログ `hwnd` を見せて、メッセージの輪に入る。
@@ -157,7 +164,7 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
         Some(Step::Focus(first))
     };
     let mut steps: Vec<Step> = refocus.into_iter().collect();
-    steps.extend((!placed).then(|| Step::Send(Send::values(hwnd, Words { message: DM_GETDEFID, wparam: 0, lparam: 0 }))));
+    steps.extend(asking(user, hwnd).filter(|_| !placed));
     steps.push(Step::Send(Send::values(hwnd, Words { message: WM_CHANGEUISTATE, wparam: UIS_INITIALIZE, lparam: 0 })));
     let shows = showing(user, hwnd);
     // 見える持ち主のあるダイアログは、WM_DWMNCRENDERINGCHANGED (1) を見せる前に受ける (guest/dlgfront.golden)。

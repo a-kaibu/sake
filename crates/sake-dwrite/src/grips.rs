@@ -1,116 +1,45 @@
-//! 文字のレイアウトの書式の範囲が持つ参照: 書体の集まりと、ゲストの描画の効果と行の中のオブジェクト。
+//! 文字のレイアウトの持つ参照の足し引きを、殻で行う。
 //!
-//! Windows 実機 (guest/dwlayobj.golden・dwlayheld.golden) の参照の数の規則: 範囲の書式を初めて変えたときから、書式の同じ範囲の一つごとに、
-//! 持つものそれぞれの参照が一つある (それまでは形式の集まりの一つだけ)。
 //! ゲストのオブジェクトの AddRef と Release は、ゲストのメソッドとして呼ぶ。
 
-use sake::win::portable::WordOut;
-use sake::win::series::{Method, methods};
-use super::Dwrite;
-use super::api::answered;
-use super::cases::DwriteCase;
-use super::collection::families;
-use super::held::{dropped, referenced};
-use super::layout::spans::Extent;
-use super::layout::state::{Layout, Style};
-use super::text::given;
-use super::textlayout::{layout_at, layout_mut, styled};
 use sake::end::End;
-use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::api::unsupported;
-use sake::win::args::{ComObject, Index};
-use super::range::TextRange;
+use sake::win::args::ComObject;
+use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
-use sake::win::ole32::com::S_OK;
+use sake::win::series::{Method, methods};
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_save::Save;
+use sake_dwrite_core::layout::grips::Grip;
+use sake_dwrite_core::touching::Touch;
 
-/// 範囲の持つ参照の一つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Grip {
-    /// 書体の集まり。
-    Collection(u32),
-    /// ゲストのオブジェクト。
-    Guest(u32),
-}
+use super::Dwrite;
+use super::held::{dropped, referenced};
 
-/// 書式の範囲 `layout` の持つ参照の全て (範囲の順)。
-///
-/// # 契約
-/// - 後: 書式をまだ変えていなければ空。他は範囲ごとの、NULL でない集まり・効果・行の中のオブジェクト @test(sake::guests dwlayheld::the_default_host_matches_windows)
-pub(super) fn gripped(layout: &Layout) -> Vec<Grip> {
-    let mut grips = Vec::new();
-    if !layout.parted {
-        return grips;
-    }
-    for span in layout.styles.all() {
-        let Style { collection, effect, inline, .. } = span.value;
-        for grip in [Grip::Collection(*collection), Grip::Guest(*effect), Grip::Guest(*inline)] {
-            if !matches!(grip, Grip::Collection(0) | Grip::Guest(0)) {
-                grips.push(grip);
-            }
-        }
-    }
-    grips
-}
+/// 参照を足し引きする頼みの出す、拒みの関数の名前。
+const API: &str = "IDWriteTextLayout";
+/// IUnknown の AddRef の番号。
+const ADD_REF: u32 = 1;
+/// IUnknown の Release の番号。
+const RELEASE: u32 = 2;
 
-/// 最後の参照を放すレイアウト `layout` の持つ参照の全て: 書式の範囲の参照と、印と、測った寸法と共に持つ参照。
-///
-/// # 契約
-/// - 後: [`gripped`] に、NULL でない印と [`Layout::held`] を足した並び @test(sake::guests dwinline::the_default_host_matches_windows)
-pub(super) fn released_grips(layout: &Layout) -> Vec<Grip> {
-    let mut grips = gripped(layout);
-    let sign = (layout.format.sign != 0).then_some(layout.format.sign);
-    grips.extend(sign.into_iter().chain(layout.held.iter().copied()).map(Grip::Guest));
-    grips
-}
+impl Carry<Dwrite> for Touch {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Dwrite>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        let (object, slot) = match self {
+            Self::Hold(collection) => return Ok(Carried::Now(referenced(ctx, API, collection)?, keep)),
+            Self::Let(collection) => return Ok(Carried::Now(dropped(ctx, API, collection)?, keep)),
+            Self::AddRef(object) => (object, ADD_REF),
+            Self::Release(object) => (object, RELEASE),
+        };
+        Ok(Carried::Later(match ctx.method_at(ComObject(object), slot)? {
+            Ok(target) => Reply::Call(Callback { target, args: vec![Arg::Value(object)], then: keep.then() }),
+            Err(reply) => reply,
+        }))
+    }
 
-/// 参照の並び `before` に無く `after` に在るもの (重なりは数で比べる)。
-///
-/// # 契約
-/// - 後: 並び `after` の順の、`before` の同じものと一つずつ組になった後の残り @kani(dwrite_layout_grips)
-pub(super) fn gained(before: &[Grip], after: &[Grip]) -> Vec<Grip> {
-    let mut paired = before.to_vec();
-    let mut left = Vec::new();
-    for grip in after {
-        match paired.iter().position(|known| known == grip) {
-            Some(at) => {
-                paired.swap_remove(at);
-            }
-            None => left.push(*grip),
-        }
+    fn received(arrived: Arrived<'_>) -> Result<u32, End> {
+        arrived.result()
     }
-    left
-}
-
-/// レイアウト `this` の書式の範囲 `extent` を `change` で変え、持つ参照の差を数え直す。
-///
-/// # 契約
-/// - 拒む: レイアウトでないポインタなら `End`。ゲストのオブジェクトの仮想関数の表を読めなければ access violation
-/// - 後: 増えた参照を先に増やし、無くなった参照を後で減らして S_OK @test(sake::guests dwlayheld::the_default_host_matches_windows) @test(sake::guests dwlayobj::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32, Extent, _) -> Result<Reply, End>)]
-pub(super) fn regripped(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, extent: Extent, change: impl Fn(&mut Style)) -> Result<Reply, End> {
-    let layout = layout_mut(ctx, api, this)?;
-    let before = gripped(layout);
-    layout.parted |= layout.styles.change(extent, change);
-    let after = gripped(layout);
-    let mut rest = Vec::new();
-    for grip in gained(&before, &after) {
-        match grip {
-            Grip::Collection(collection) => {
-                referenced(ctx, api, collection)?;
-            }
-            Grip::Guest(object) => rest.push(Method::add_ref(object)),
-        }
-    }
-    for grip in gained(&after, &before) {
-        match grip {
-            Grip::Collection(collection) => {
-                dropped(ctx, api, collection)?;
-            }
-            Grip::Guest(object) => rest.push(Method::release(object)),
-        }
-    }
-    methods(ctx, rest, S_OK)
 }
 
 /// 最後の参照を放したレイアウトの持っていたゲストのオブジェクト `objects` を放して 0 を返す。
@@ -126,119 +55,4 @@ pub(super) fn guests_released(ctx: &mut Ctx<'_, '_, Dwrite>, objects: &[Grip]) -
         Grip::Guest(object) => Some(Method::release(*object)),
     });
     methods(ctx, guests.collect(), 0)
-}
-
-/// IDWriteTextLayout::SetFontCollection。
-///
-/// # 契約
-/// - 拒む: レイアウトか集まりでないポインタなら `End`
-/// - 後: 集まりか NULL を範囲に据えて S_OK、他は [`styled`] の答え @test(sake::guests dwlayobj::the_default_host_matches_windows) @test(sake::guests dwlayheld::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, ComObject, TextRange)) -> Result<Reply, End>)]
-pub(super) fn set_range_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, range): (ComObject, ComObject, TextRange)) -> Result<Reply, End> {
-    const API: &str = "IDWriteTextLayout::SetFontCollection";
-    if value.0 != 0 {
-        families(ctx, API, value.0)?;
-    }
-    styled(ctx, API, this.0, range.words(), true, |style| style.collection = value.0)
-}
-
-/// IDWriteTextLayout::GetFontCollection。
-///
-/// # 契約
-/// - 拒む: レイアウトでないポインタなら `End`。書けない出力先は access violation
-/// - 後: 位置の集まりの参照を一つ増やしたものと、書式の同じ範囲。NULL を据えた位置は NULL @test(sake::guests dwlayobj::the_default_host_matches_windows) @test(sake::guests dwlayheld::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, WordOut, Va)) -> Result<Reply, End>)]
-pub(super) fn get_range_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, WordOut, Va)) -> Result<Reply, End> {
-    const API: &str = "IDWriteTextLayout::GetFontCollection";
-    let layout = layout_at(ctx, API, this.0)?;
-    let span = layout.styles.at(position.0);
-    let (collection, extent) = (span.value.collection, span.words());
-    if collection != 0 {
-        referenced(ctx, API, collection)?;
-    }
-    let reply = answered(ctx, out, collection)?;
-    if matches!(reply, Reply::Return(S_OK)) && range.get() != 0 { given(ctx, range, &extent) } else { Ok(reply) }
-}
-
-/// IDWriteTextLayout::SetDrawingEffect。
-///
-/// # 契約
-/// - 拒む: レイアウトでないポインタなら `End`。仮想関数の表を読めないオブジェクトは access violation
-/// - 後: オブジェクトか NULL を範囲に据えて S_OK、他は [`styled`] の答え @test(sake::guests dwlayobj::the_default_host_matches_windows) @test(sake::guests dwlayheld::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, ComObject, TextRange)) -> Result<Reply, End>)]
-pub(super) fn set_drawing_effect(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, range): (ComObject, ComObject, TextRange)) -> Result<Reply, End> {
-    styled(ctx, "IDWriteTextLayout::SetDrawingEffect", this.0, range.words(), true, |style| style.effect = value.0)
-}
-
-/// IDWriteTextLayout::SetInlineObject。
-///
-/// # 契約
-/// - 拒む: レイアウトでないポインタなら `End`。仮想関数の表を読めないオブジェクトは access violation
-/// - 後: オブジェクトか NULL を範囲に据えて S_OK、他は [`styled`] の答え @test(sake::guests dwlayobj::the_default_host_matches_windows) @test(sake::guests dwlayheld::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, ComObject, TextRange)) -> Result<Reply, End>)]
-pub(super) fn set_inline_object(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, range): (ComObject, ComObject, TextRange)) -> Result<Reply, End> {
-    styled(ctx, "IDWriteTextLayout::SetInlineObject", this.0, range.words(), true, |style| style.inline = value.0)
-}
-
-/// IDWriteTextLayout::SetTypography。
-///
-/// # 契約
-/// - 拒む: レイアウトでないポインタか、NULL でない活字の特徴なら `End` (IDWriteFactory::CreateTypography は無い)
-/// - 後: NULL (いつもの特徴) は範囲の書式を変えずに据えたことになる。答えは [`styled`] の答え @test(sake::guests dwlayobj::the_default_host_matches_windows) @test(sake::guests dwlayheld::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, ComObject, TextRange)) -> Result<Reply, End>)]
-pub(super) fn set_typography(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, range): (ComObject, ComObject, TextRange)) -> Result<Reply, End> {
-    const API: &str = "IDWriteTextLayout::SetTypography";
-    if value.0 != 0 {
-        return Err(unsupported(API, DwriteCase::GuestTypography));
-    }
-    styled(ctx, API, this.0, range.words(), true, |_| ())
-}
-
-/// 位置 `position` のゲストのオブジェクトと範囲を書き、参照を増やす。
-///
-/// # 契約
-/// - 拒む: レイアウトでないポインタなら `End`。書けない出力先と、仮想関数の表を読めないオブジェクトは access violation
-/// - 後: `chosen` の選んだオブジェクト (無ければ NULL) と、書式の同じ範囲。オブジェクトの参照が一つ増える @test(sake::guests dwlayobj::the_default_host_matches_windows) @test(sake::guests dwlayheld::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, u32), (WordOut, Va), _) -> Result<Reply, End>)]
-fn object_given(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, position): (u32, u32), (out, range): (WordOut, Va), chosen: impl Fn(&Style) -> u32) -> Result<Reply, End> {
-    let span = layout_at(ctx, api, this)?.styles.at(position);
-    let (object, extent) = (chosen(span.value), span.words());
-    let mut reply = answered(ctx, out, object)?;
-    if matches!(reply, Reply::Return(S_OK)) && range.get() != 0 {
-        reply = given(ctx, range, &extent)?;
-    }
-    if object == 0 || !matches!(reply, Reply::Return(S_OK)) {
-        return Ok(reply);
-    }
-    methods(ctx, vec![Method::add_ref(object)], S_OK)
-}
-
-/// IDWriteTextLayout::GetDrawingEffect。
-///
-/// # 契約
-/// - 拒む: [`object_given`] の拒むもの
-/// - 後: 位置の描画の効果の、[`object_given`] の答え @test(sake::guests dwlayobj::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, WordOut, Va)) -> Result<Reply, End>)]
-pub(super) fn get_drawing_effect(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, WordOut, Va)) -> Result<Reply, End> {
-    object_given(ctx, "IDWriteTextLayout::GetDrawingEffect", (this.0, position.0), (out, range), |style| style.effect)
-}
-
-/// IDWriteTextLayout::GetInlineObject。
-///
-/// # 契約
-/// - 拒む: [`object_given`] の拒むもの
-/// - 後: 位置の行の中のオブジェクトの、[`object_given`] の答え @test(sake::guests dwlayobj::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, WordOut, Va)) -> Result<Reply, End>)]
-pub(super) fn get_inline_object(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, WordOut, Va)) -> Result<Reply, End> {
-    object_given(ctx, "IDWriteTextLayout::GetInlineObject", (this.0, position.0), (out, range), |style| style.inline)
-}
-
-/// IDWriteTextLayout::GetTypography。
-///
-/// # 契約
-/// - 拒む: [`object_given`] の拒むもの
-/// - 後: NULL と、書式の同じ範囲 @test(sake::guests dwlayobj::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, WordOut, Va)) -> Result<Reply, End>)]
-pub(super) fn get_typography(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, WordOut, Va)) -> Result<Reply, End> {
-    object_given(ctx, "IDWriteTextLayout::GetTypography", (this.0, position.0), (out, range), |_| 0)
 }

@@ -60,10 +60,10 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// GetObjectType の番号。画面とウィンドウの DC (測っていない) は `None`。
+    /// GetObjectType の番号。画面とウィンドウの DC は OBJ_DC (guest/toolbarshow.golden)。
     #[must_use]
-    pub const fn object_type(self) -> Option<u32> {
-        Some(match self {
+    pub const fn object_type(self) -> u32 {
+        match self {
             Self::Pen => OBJ_PEN,
             Self::Brush => 2,
             Self::MetaDc(Format::Windows) => 4,
@@ -76,8 +76,8 @@ impl Kind {
             Self::MetaDc(Format::Enhanced) => 12,
             Self::Metafile(Format::Enhanced) => 13,
             Self::ColorSpace(_) => 14,
-            Self::ShownDc => return None,
-        })
+            Self::ShownDc => OBJ_DC,
+        }
     }
 }
 
@@ -112,7 +112,7 @@ pub trait Table {
 ///
 /// # Errors
 ///
-/// NULL 以外の GDI のオブジェクトでない値と、画面とウィンドウの DC。
+/// NULL 以外の GDI のオブジェクトでない値。
 pub fn get_object_type(table: &mut dyn Table, (object,): (Hgdi,)) -> Result<Answer, Halt> {
     let invalid = Answer::fail(WinError::INVALID_HANDLE, 0);
     if table.display(object) {
@@ -126,7 +126,7 @@ pub fn get_object_type(table: &mut dyn Table, (object,): (Hgdi,)) -> Result<Answ
         (Some(Gone::Pen), _) => Ok(Answer::new(OBJ_PEN)),
         (Some(Gone::Metafile), _) => Ok(invalid),
         (None, None) => Err(Halt::Refused(Gdi32Case::NotGdiObjectNotNull.into())),
-        (None, Some(kind)) => kind.object_type().map(Answer::new).ok_or(Halt::Refused(Gdi32Case::ScreenAndWindowDc.into())),
+        (None, Some(kind)) => Ok(Answer::new(kind.object_type())),
     }
 }
 

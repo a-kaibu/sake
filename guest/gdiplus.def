@@ -316,3 +316,7 @@ GdipDisposeImageAttributes@4
 GdipSetImageAttributesColorMatrix@24
 GdipSetImageAttributesColorKeys@20
 GdipSetImageAttributesWrapMode@16
+GdipDrawImagePoints@16
+GdipDrawImagePointsI@16
+GdipDrawImagePointsRect@48
+GdipDrawImagePointsRectI@48

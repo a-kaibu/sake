@@ -4,21 +4,17 @@
 //! 答え ([`Done`]) は、後で頼んだプロセスのバッファと OVERLAPPED へ書いて、イベントを (無ければ端を) シグナルにする。
 //! 端の合図は、同期の端にもある (Windows 実機 guest/npasync.golden)。
 
-use sake_kernel32_core::pipe::link::Done;
 use sake::win::kernel32::pipe::EndKey;
 use sake::win::kernel32::pipe::later::Signal as _;
 use sake::end::End;
-use sake::guest::Va;
 use sake::win::api::{FALSE, TRUE, unsupported};
 use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::overlapped::Status;
 use crate::overlapped::{Unbound, quieter};
 use sake::win::kernel32::ports::Binding;
 use sake::win::{Reply, state};
-use sake::win::kernel32::pipe::later::{Later, deliver, report};
 
 /// 端 `end` の長さを聞いた: 合図はシグナルになる。
 ///
@@ -28,18 +24,6 @@ use sake::win::kernel32::pipe::later::{Later, deliver, report};
 pub(crate) fn sized(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey) -> Result<(), End> {
     match ctx.dll().pipes.lamp(end) {
         Some(lamp) => lamp.set(ctx.env(), 1),
-        None => Ok(()),
-    }
-}
-
-/// 端 `end` に OVERLAPPED の要求を出した: 非同期の端の合図は下りる。
-///
-/// # 契約
-/// - 拒む: 合図を送れなければ `End`
-/// - 後: 非同期の名前のパイプの端の合図はシグナルでない @test(sake::guests npasync::the_default_host_matches_windows)
-pub(super) fn issued(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey) -> Result<(), End> {
-    match ctx.dll().pipes.lamp(end).filter(|lamp| lamp.overlapped) {
-        Some(lamp) => lamp.set(ctx.env(), 0),
         None => Ok(()),
     }
 }
@@ -79,35 +63,6 @@ pub(crate) fn quieten(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey, flags: u32) 
     let Some(quiet) = quieter(known, flags) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     if let Some(open) = ctx.dll_mut().pipes.ends.get_mut(&end) {
         open.quiet = quiet;
-    }
-    Ok(Reply::Return(TRUE))
-}
-
-/// 受け付けてすぐ済んだ要求の、呼び出しの返事。`count` は転送量を書く所 (0 なら書かない)。
-///
-/// # 契約
-/// - 拒む: [`deliver`]・[`report`] の拒むもの
-/// - 後: 成功は転送量を書いて TRUE (消していなければポートにも知らせる)。読み残しは ERROR_MORE_DATA、ポートに結んだ端の読み残しと受け付けた後の失敗は知らせて ERROR_IO_PENDING で FALSE (転送量は書かない) @test(sake::guests npasync::the_default_host_matches_windows) @test(sake::guests npport::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 途中まで書いて止まる
-pub(super) fn at_once(ctx: &mut Ctx<'_, '_, Kernel32>, later: &Later, count: Va, done: Done) -> Result<Reply, End> {
-    let failed = matches!(done, Done::Failed(_));
-    let process = ctx.process();
-    let (bytes, status) = deliver(ctx.env(), process, later, done)?;
-    let pending = failed || (status == Status::MoreData && later.port.is_some());
-    if pending || status != Status::Success || !later.quiet.port {
-        let (dll, _, env) = ctx.parts();
-        report(dll, env, (process, process), later, (bytes, status))?;
-    }
-    if pending {
-        return ctx.fail(WinError::IO_PENDING, FALSE);
-    }
-    if status == Status::MoreData {
-        return ctx.fail(sake::win::kernel32::pipe::MORE_DATA, FALSE);
-    }
-    if count != Va::new(0)
-        && let Err(reply) = ctx.write_or_raise(count, &bytes.to_le_bytes())?
-    {
-        return Ok(reply);
     }
     Ok(Reply::Return(TRUE))
 }

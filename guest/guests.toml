@@ -2641,6 +2641,13 @@ about = "実行ファイルを起こす ShellExecuteA/W/ExW のゲスト (`guest
 golden = true
 
 [[guest]]
+name = "winprops"
+about = "ウィンドウのプロパティの保管所 (SHGetPropertyStoreForWindow) のゲスト (`guest/winprops.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "devbitmap"
 about = "画面と同じ形式のビットマップの画素のゲスト (`guest/devbitmap.c`)。"
 golden = true
@@ -5540,6 +5547,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "toolbarshow"
+about = "画面に出した ToolbarWindow32 の絵を問うゲスト (`guest/toolbarshow.c`、コモンコントロール版 5.82)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "toolbarshow6"
+about = "画面に出した ToolbarWindow32 の絵を問うゲスト (`guest/toolbarshow6.c`、コモンコントロール版 6)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "toolbarpaint"
 about = "コモンコントロール版 5.82 の ToolbarWindow32 の描画を問うゲスト (`guest/toolbarpaint.c`)。"
 golden = true
@@ -6847,6 +6866,11 @@ about = "MCI の mpegvideo の一時停止・再開、状態・位置・長さ�
 golden = true
 
 [[guest]]
+name = "mciset"
+about = "MCI の mpegvideo の時間の単位、状態、大きさ、能力のゲスト (`guest/mciset.c`)。"
+golden = true
+
+[[guest]]
 name = "mcivideo"
 about = "MCI の mpegvideo を見えるウィンドウの隠れた子に映して二度閉じる間に、親と子に届くメッセージ・映すウィンドウ・フォーカスのゲスト (`guest/mcivideo.c`、体験版 7766)。"
 golden = true
@@ -7861,6 +7885,20 @@ about = "WindowFromPoint の当たりの確かめ方のゲスト (`guest/frompt.
 golden = true
 
 [[guest]]
+name = "rawinfo"
+about = "生の入力の装置の情報 (GetRawInputDeviceInfoA・W) の答えを確かめるゲスト (`guest/rawinfo.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64rawinfo"
+about = "同じゲストの x64 版 (`guest/x64rawinfo.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
+
+[[guest]]
 name = "rawmsg"
 about = "WM_INPUT の配達と GetRawInputData のゲスト (`guest/rawmsg.c`、体験版 35b2)。"
 golden = true
@@ -8578,6 +8616,13 @@ safeseh = false
 name = "d3dxdraw"
 about = "D3DX 9 (d3dx9_35.dll) の ID3DXFont の DrawTextA・DrawTextW のゲスト (`guest/d3dxdraw.c`)。"
 golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dxjoin"
+about = "ID3DXFont の DrawText が字の並びを一度に描く場合の画素のゲスト (`guest/d3dxjoin.c`)。描いた字の画素を全て書き出すので一度の実行が重く (1 億命令を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
 safeseh = false
 
 [[guest]]
@@ -9562,6 +9607,14 @@ safeseh = false
 [[guest]]
 name = "dwoutline"
 about = "DirectWrite の字の並びの輪郭を受け手へ渡す呼び出しと点のゲスト (`guest/dwoutline.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwsimoutline"
+about = "DirectWrite の模した太字と斜体の書体の輪郭と字の寸法のゲスト (`guest/dwsimoutline.c`)。"
 golden = true
 exit = 42
 codepage = 1252
@@ -10777,6 +10830,67 @@ about = "x64 のセキュリティ記述子の関数のゲスト (`guest/x64secd
 golden = true
 exit = 42
 machine = "x64"
+
+[[guest]]
+name = "x64tokenlevel"
+about = "x64 のトークンの整合性の水準のゲスト (`guest/x64tokenlevel.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64imperson"
+about = "x64 のなりすましのトークンのゲスト (`guest/x64imperson.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64accesscheck"
+about = "guest/accesscheck.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64token"
+about = "guest/token.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64credmarshal"
+about = "guest/credmarshal.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64credstore"
+about = "guest/credstore.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64credorder"
+about = "guest/credorder.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64credansi"
+about = "x64 の A 版の資格情報の列挙のゲスト (`guest/x64credansi.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
 
 [[guest]]
 name = "x64guid"
@@ -13912,6 +14026,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dlgnodef"
+about = "既定の押しボタンの無いモーダルのダイアログの DM_GETDEFID を問うゲスト (`guest/dlgnodef.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dlgplace"
 about = "持ち主のある DS_CENTER の無いダイアログの置き場を問うゲスト (`guest/dlgplace.c`)。"
 golden = true
@@ -14898,6 +15018,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2attrib"
+about = "汎用の頂点属性のゲスト (`guest/gl2attrib.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2uniarray"
 about = "配列の一様変数の要素の場所と値のゲスト (`guest/gl2uniarray.c`)。"
 golden = true
@@ -15195,3 +15321,15 @@ name = "gdipnf"
 about = "整数でない位置に色の行列や変換を組み合わせて描く"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "gdipnp"
+about = "平行四辺形に絵を描く"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "abcwest"
+about = "欧文の書体の字の三つの幅 (`guest/abcwest.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+behaviors = "none"

@@ -1,5 +1,6 @@
 //! 書体の実体 (IDWriteFontFace) の、寸法と字の番号と表の方法。数の規則は [`super::measure`] が決める。
 
+use sake_dwrite_core::simulate;
 use kome::Resource;
 
 use sake_num::{Absent, OrAbsent as _};
@@ -64,9 +65,11 @@ pub(super) fn get_design_glyph_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, gly
         Err(reply) => return Ok(reply),
     };
     let (file, face) = needs::font_file(ctx, API, look)?;
+    let [unit, ..] = look.row.metrics;
     let mut words = Vec::new();
     for glyph in glyphs {
-        words.extend(design_metrics(file.extent(face, glyph).ok_or(unsupported(API, DwriteCase::BrokenFontFile))?).map(i32::cast_unsigned));
+        let extent = file.extent(face, glyph).ok_or(unsupported(API, DwriteCase::BrokenFontFile))?;
+        words.extend(design_metrics(simulate::extent(extent, look.simulations(), unit)).map(i32::cast_unsigned));
     }
     works(ctx, Work::Design)?;
     given(ctx, out, &words)

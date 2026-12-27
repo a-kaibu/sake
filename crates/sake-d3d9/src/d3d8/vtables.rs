@@ -8,10 +8,9 @@ mod device;
 pub use self::device::{IDIRECT3DDEVICE8};
 
 use sake_d3d9_core::common::reclaim::Releasing;
-use sake_d3d9_core::d3d8::{blocks, bound, copying, create, lock, release, surfaces, targets};
+use sake_d3d9_core::d3d8::{blocks, bound, clear, copying, create, lock, release, surfaces, targets};
 use sake_d3d9_core::d3d8::{buffer, query};
 use super::chain::{create_additional_swap_chain, present, present_chain};
-use super::clear::clear;
 use super::cursor::{get_front_buffer, set_cursor_position, set_cursor_properties, show_cursor};
 use super::device::{create_device, queried};
 use sake_d3d9_core::d3d8::held;

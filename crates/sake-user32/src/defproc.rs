@@ -38,6 +38,8 @@ use sake::win::callback::{Arg, Then};
 use sake::win::error::WinError;
 use sake::win::{Reply, state};
 
+pub(super) use sake_user32_core::control::paint::{WM_CTLCOLORBTN, WM_CTLCOLOREDIT, WM_CTLCOLORSTATIC};
+
 /// 開いたメニューの追跡の知らせ。既定の処理は何もせず 0 (guest/menupopup.golden。WM_MENUCHAR の 0 は MNC_IGNORE)。
 const WM_SYSKEYDOWN: u32 = 0x0104;
 const WM_SYSKEYUP: u32 = 0x0105;
@@ -51,14 +53,8 @@ const WM_ENTERMENULOOP: u32 = 0x0211;
 const WM_EXITMENULOOP: u32 = 0x0212;
 /// WM_CTLCOLORMSGBOX。
 const WM_CTLCOLORMSGBOX: u32 = 0x0132;
-/// WM_CTLCOLOREDIT。
-pub(super) const WM_CTLCOLOREDIT: u32 = 0x0133;
 /// WM_CTLCOLORLISTBOX。
 const WM_CTLCOLORLISTBOX: u32 = 0x0134;
-/// WM_CTLCOLORBTN。
-pub(super) const WM_CTLCOLORBTN: u32 = 0x0135;
-/// WM_CTLCOLORSTATIC。
-pub(super) const WM_CTLCOLORSTATIC: u32 = 0x0138;
 /// WM_ERASEBKGND。
 pub(super) const WM_ERASEBKGND: u32 = 0x0014;
 /// WM_NOTIFY。

@@ -10,6 +10,8 @@ use sake_font::design::Extent;
 use sake_font::ttf::OutlinePoint;
 use sake_num::{Absent, OrAbsent as _};
 
+use super::simulate::shift;
+
 /// 単精度の点 (語のまま)。
 pub type Point = [u32; 2];
 
@@ -37,6 +39,8 @@ pub struct Spot {
     pub origin: [f32; 2],
     /// 横に寝かせるなら、縦の原点の高さと送り幅の半分。
     pub turned: Option<[f32; 2]>,
+    /// 斜体を模すか。
+    pub oblique: bool,
 }
 
 impl Spot {
@@ -74,7 +78,7 @@ fn raised([a, b]: [f32; 2], [c, d]: [f32; 2]) -> [f32; 2] {
 #[flux_rs::spec(fn(&[OutlinePoint], Spot, &mut Vec<Stroke>) -> Option<()>)]
 pub fn figure(contour: &[OutlinePoint], spot: Spot, strokes: &mut Vec<Stroke>) -> Option<()> {
     let bits = |point: [f32; 2]| point.map(f32::to_bits);
-    let units = |point: &OutlinePoint| [f32::from(point.x), f32::from(point.y)];
+    let units = |point: &OutlinePoint| [f32::from(point.x) + if spot.oblique { shift(point.y) } else { 0.0 }, f32::from(point.y)];
     let (Some((first, after)), Some((last, before))) = (contour.split_first(), contour.split_last()) else { return Some(()) };
     let (start, rest) = if first.on {
         (first, after)
@@ -160,7 +164,7 @@ impl Pen {
         self.at = if self.leftward { self.at - advance } else { self.at + advance };
         let [_, _, _, high] = extent.bounds;
         let turned = self.sideways.then(|| [f32::from(extent.top) + f32::from(high), f32::from(extent.width) / 2.0]);
-        Spot { scale: self.scale, origin: [left, -up], turned }
+        Spot { scale: self.scale, origin: [left, -up], turned, oblique: false }
     }
 }
 

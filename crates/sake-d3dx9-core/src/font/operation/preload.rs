@@ -5,7 +5,7 @@ use sake_winapi::args::{ComObject, Number};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Halt, Step};
 
-use super::load::{Finish, Job, Stage, advance};
+use super::load::{Finish, Item, Job, Stage, advance};
 use super::{FontCase, Function, Next, Request, Screen, Stepped, done};
 use crate::sprite::operation::INVALIDCALL;
 
@@ -44,7 +44,7 @@ impl Function for GetGlyphData {
         screen.font(this.0)?;
         let glyph = u16::try_from(glyph.0).map_err(|_too_large| Halt::Refused(FontCase::UnmeasuredRange.into()))?;
         let finish = Finish::Data { glyph, out: [texture.get(), area.get(), cell.get()] };
-        advance(screen, Job { this: this.0, rest: vec![glyph], finish })
+        advance(screen, Job { this: this.0, rest: vec![Item::Glyph(glyph)], finish })
     }
 }
 

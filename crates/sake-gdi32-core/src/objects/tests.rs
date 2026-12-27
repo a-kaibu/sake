@@ -46,7 +46,7 @@ proptest! {
     #[test]
     fn answers_follow_the_kind(kind in kind()) {
         let mut table = One(Some(kind), None);
-        let typed = kind.object_type().map(Answer::new).ok_or(Halt::Refused(Gdi32Case::ScreenAndWindowDc.into()));
+        let typed = Ok(Answer::new(kind.object_type()));
         prop_assert_eq!(get_object_type(&mut table, (Hgdi(1),)), typed);
         let unrealized = match kind {
             Kind::Brush => Ok(Answer::new(TRUE)),
