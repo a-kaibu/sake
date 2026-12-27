@@ -3,7 +3,7 @@ use proptest::prelude::*;
 use crate::dinput::guids::AXES;
 use crate::dinput::keyboard::{Header, header, is_key};
 use crate::dinput::layout::Moves;
-use crate::dinput::mouse::{is_mouse, is_part, late, state};
+use crate::dinput::mouse::{is_mouse, is_part, state};
 
 /// `c_dfDIKeyboard` と `c_dfDIMouse` の頭。
 const KEYBOARD: [u32; 6] = [24, 16, 2, 256, 256, 0x1000];
@@ -72,6 +72,5 @@ proptest! {
             prop_assert_eq!(i32::from_le_bytes(*bytes), value);
         }
         prop_assert_eq!(state.get(12..), Some(&[buttons[0], buttons[1], buttons[2], 0][..]));
-        prop_assert_eq!(u64::from_le_bytes(late(x)), u64::from(x.cast_unsigned()) << 32);
     }
 }

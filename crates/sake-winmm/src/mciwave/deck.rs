@@ -14,10 +14,8 @@ use sake_winmm_core::wave::play::{self, Player, Segment, Step, Travel};
 #[derive(Debug, Save)]
 pub(super) struct Media {
     /// 完全な名前。
-    #[save(1)]
     pub full: String,
     /// 中身。
-    #[save(2)]
     pub clip: Clip,
 }
 
@@ -25,37 +23,26 @@ pub(super) struct Media {
 #[derive(Debug, Save)]
 pub(super) struct Deck {
     /// 開いたスレッド。
-    #[save(1)]
     pub owner: ThreadId,
     /// 別名 (無ければ開いた名前)。
-    #[save(2)]
     pub name: String,
     /// 開いたファイル。
-    #[save(3)]
     pub media: Option<Media>,
     /// 位置と長さの単位。
-    #[save(4)]
     pub unit: Unit,
     /// 再生の状態。
-    #[save(5)]
     pub travel: Travel,
     /// 今の再生の終わりの位置。
-    #[save(6)]
     pub end: u32,
     /// ホストへ渡した音の終わりの位置。
-    #[save(7)]
     pub heard: u32,
     /// 終わりに知らせるウィンドウ。
-    #[save(8)]
     pub notify: Option<Hwnd>,
     /// 音の流れを開いている。
-    #[save(9)]
     pub sounding: bool,
     /// 一度だけ鳴らすために開いた (止まったら閉じる)。
-    #[save(10)]
     pub once: bool,
     /// 再生の終わりを待つスレッドを起こす資源。
-    #[save(11)]
     pub ended: Option<ObjectId>,
 }
 

@@ -20,25 +20,18 @@ use sake::win::{Reply, state};
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Opening {
     /// インスタンス。
-    #[save(1)]
     pub(super) instance: u32,
     /// テンプレート。
-    #[save(2)]
     pub(super) template: Template,
     /// 持ち主 (親の無いウィンドウ)。
-    #[save(3)]
     pub(super) owner: Option<Hwnd>,
     /// ダイアログの手続き。
-    #[save(4)]
     pub(super) dlgproc: u32,
     /// WM_INITDIALOG の引数。
-    #[save(5)]
     pub(super) param: u32,
     /// 開き方。
-    #[save(6, absent = super::Mode::Modal)]
     pub(super) mode: super::Mode,
     /// W 版の関数で開いた。
-    #[save(7, absent = false)]
     pub(super) wide: bool,
 }
 

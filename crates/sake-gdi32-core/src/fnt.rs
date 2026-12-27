@@ -23,10 +23,8 @@ const COLUMN: usize = 8;
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Letter {
     /// 送り幅。
-    #[save(1)]
     pub width: u16,
     /// 灯す点の (左からの列, 上からの行)。
-    #[save(2)]
     pub lit: Vec<(i64, i64)>,
 }
 

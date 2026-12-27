@@ -98,16 +98,12 @@ pub(super) type Choices = &'static [Steps];
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Layout {
     /// 表 3-B.2a (27 個の副帯域)。
-    #[save(1)]
     A,
     /// 表 3-B.2b (30 個)。
-    #[save(2)]
     B,
     /// 表 3-B.2c (8 個)。
-    #[save(3)]
     C,
     /// 表 3-B.2d (12 個)。
-    #[save(4)]
     D,
 }
 

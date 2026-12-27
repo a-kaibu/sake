@@ -16,49 +16,34 @@ use super::{API};
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct ListView {
     /// 列 (並びの順)。
-    #[save(1)]
     pub(super) columns: Vec<Column>,
     /// 項目 (並びの順)。
-    #[save(2)]
     pub(super) rows: Vec<Row>,
     /// 一つしか選べないか (LVS_SINGLESEL)。
-    #[save(3)]
     pub(super) single: bool,
     /// id (知らせの idFrom と wParam)。
-    #[save(4)]
     pub(super) id: u32,
     /// 知らせを受ける親。
-    #[save(5)]
     pub(super) parent: u32,
     /// WM_SETFONT で覚えたフォント (0 は一覧の既定のフォント)。
-    #[save(6)]
     pub(super) font: u32,
     /// 選びの起点。
-    #[save(7, absent = None)]
     pub(super) mark: Option<u32>,
     /// 先頭の行。`None` は、行の高さを測っていないフォントの一覧を動かして分からない。
-    #[save(8, absent = Some(0))]
     pub(super) top: Option<u32>,
     /// この後で受け流す文字の数。
-    #[save(9, absent = Swallow::default())]
     pub(super) swallow: Swallow,
     /// 初めて要るときに作る、一覧の既定のフォント (0 はまだ無い)。
-    #[save(10, absent = 0)]
     pub(super) own_font: u32,
     /// 行の高さ (画素)。
-    #[save(11, absent = 16)]
     pub(super) line: u32,
     /// ボタンが離れるのを待っている押し方。
-    #[save(12, absent = None)]
     pub(super) pressing: Option<Pressing>,
     /// 親に W の知らせを送るか (WM_NOTIFYFORMAT の答えが NFR_UNICODE)。
-    #[save(13)]
     pub(super) unicode: bool,
     /// ラベルを編集できるか (LVS_EDITLABELS)。
-    #[save(14)]
     pub(super) edit_labels: bool,
     /// CreateWindowExW で作ったか。
-    #[save(15)]
     pub(crate) wide_window: bool,
 }
 

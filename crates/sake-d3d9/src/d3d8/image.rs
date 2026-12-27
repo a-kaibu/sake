@@ -24,30 +24,23 @@ use sake::win::state;
 #[derive(Debug, Save)]
 pub(super) enum Place {
     /// CPU が Lock できる: ゲストのメモリの先頭の番地。
-    #[save(1)]
-    Guest(#[save(1)] Va),
+    Guest(Va),
     /// CPU が Lock できない色の面: [`Shape::rows`] の行を詰めた画素。
-    #[save(2)]
-    Host(#[save(1)] Vec<u8>),
+    Host(Vec<u8>),
     /// CPU が Lock できない深度の面: 画素ごとの、深度 (上の 24 ビット) とステンシル (下の 8 ビット)。
-    #[save(3)]
-    Depth(#[save(1)] Vec<u32>),
+    Depth(Vec<u32>),
 }
 
 /// 面かテクスチャの一つの段。
 #[derive(Debug, Save)]
 pub(super) struct Image {
     /// 形。
-    #[save(1)]
     pub(super) shape: Shape,
     /// 画素。
-    #[save(2)]
     pub(super) place: Place,
     /// Lock しているか。
-    #[save(3)]
     pub(super) locked: bool,
     /// 描画が読む、ゲストのメモリの画素の写し。書き換えた所のある間は `None`。
-    #[save(4)]
     pub(super) seen: Option<Vec<u8>>,
 }
 

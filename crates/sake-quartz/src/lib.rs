@@ -33,22 +33,16 @@ use sake::win::state;
 #[derive(Debug, Default, Save)]
 pub struct Quartz {
     /// フィルタグラフ。
-    #[save(1)]
     graphs: SharedObjects<graph::Face, music::Graph>,
     /// 読み込んだ音楽。
-    #[save(2)]
     songs: music::Songs,
     /// 音楽の終わりを待っているスレッド。
-    #[save(3)]
     waiting: BTreeMap<ThreadId, music::Waiting>,
     /// 開いた動画。
-    #[save(4)]
     movies: movie::Movies,
     /// フィルタグラフの出来事の列 (音楽の流れごと)。
-    #[save(5, absent = BTreeMap::new())]
     notices: BTreeMap<SoundStream, notices::Notices>,
     /// メッセージを投函するスレッドごとの、フィルタグラフのポインタと起こす印。
-    #[save(6, absent = BTreeMap::new())]
     services: BTreeMap<ThreadId, (u32, ObjectId)>,
 }
 

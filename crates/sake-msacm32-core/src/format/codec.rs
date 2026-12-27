@@ -33,10 +33,8 @@ pub(super) const IMA_SAMPLES: u32 = 88200;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Codec {
     /// IMA ADPCM (imaadp32.acm)。
-    #[save(1)]
     Ima,
     /// Microsoft ADPCM (msadp32.acm)。
-    #[save(2)]
     Ms,
 }
 

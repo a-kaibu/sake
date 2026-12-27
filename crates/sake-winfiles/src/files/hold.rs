@@ -9,10 +9,8 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Hold {
     /// 共有 (LockFileEx の LOCKFILE_EXCLUSIVE_LOCK 無し)。
-    #[save(1)]
     Shared,
     /// 排他 (LockFile と、LOCKFILE_EXCLUSIVE_LOCK)。
-    #[save(2)]
     Exclusive,
 }
 

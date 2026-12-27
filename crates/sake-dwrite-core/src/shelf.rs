@@ -13,7 +13,7 @@ pub fn bytes(count: u32, each: usize) -> Option<usize> {
 
 /// 区画の中の位置。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Place(#[save(1)] u32);
+pub struct Place(u32);
 
 impl Place {
     /// 番地 `base` に置いた区画の中の番地 @kani(dwrite_draw_shelf)

@@ -13,13 +13,10 @@ use kome::Instant;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub enum Button {
     /// 左。
-    #[save(1)]
     Left,
     /// 右。
-    #[save(2)]
     Right,
     /// 中。
-    #[save(3)]
     Middle,
 }
 
@@ -27,24 +24,18 @@ pub enum Button {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Ime {
     /// 変換を始めた。
-    #[save(1)]
     Start,
     /// 変換中の文字列が変わった。
-    #[save(2)]
     Compose {
         /// 変換中の文字列。
-        #[save(1)]
         text: String,
     },
     /// 文字列を確定した。
-    #[save(3)]
     Commit {
         /// 確定した文字列。
-        #[save(1)]
         text: String,
     },
     /// 変換を終えた。
-    #[save(4)]
     End,
 }
 
@@ -52,67 +43,48 @@ pub enum Ime {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum InputEvent {
     /// ポインタが画面の座標 (`x`, `y`) へ動いた。
-    #[save(1)]
     Move {
         /// 横。
-        #[save(1)]
         x: i32,
         /// 縦。
-        #[save(2)]
         y: i32,
     },
     /// ボタンを押した・離した。位置はその時のポインタの位置。
-    #[save(2)]
     Button {
         /// ボタン。
-        #[save(1)]
         button: Button,
         /// 押したか。
-        #[save(2)]
         down: bool,
     },
     /// ホイールを回した (120 が一段、正が奥)。
-    #[save(3)]
     Wheel {
         /// 量。
-        #[save(1)]
         delta: i16,
     },
     /// キーを押した・離した。
-    #[save(4)]
     Key {
         /// 仮想キー。
-        #[save(1)]
         vk: Vk,
         /// 走査コード。
-        #[save(2)]
         scan: Scan,
         /// 押したか。
-        #[save(3)]
         down: bool,
     },
     /// 文字を一つ送った (仮想キー VK_PACKET、UTF-16 の単位)。
-    #[save(5)]
     Text {
         /// UTF-16 の単位。
-        #[save(1)]
         unit: u16,
         /// 押したか。
-        #[save(2)]
         down: bool,
     },
     /// ホストのウィンドウがフォーカスを得た・失った (他のアプリへ移った)。
-    #[save(6)]
     Focus {
         /// 得たか。
-        #[save(1)]
         focused: bool,
     },
     /// IME。
-    #[save(7)]
-    Ime(#[save(1)] Ime),
+    Ime(Ime),
     /// 利用者が、ホストの側で最小化したウィンドウを元に戻すよう求めた (Windows のタスクバーのボタン)。
-    #[save(8)]
     Restore,
 }
 

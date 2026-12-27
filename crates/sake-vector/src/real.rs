@@ -17,7 +17,6 @@ mod ops;
 
 /// 単精度の数のビット列。`==` はビットの一致 (数としての一致は [`Real::equals`])。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Real(u32);
 
 /// SSE の不定値 (無効な演算の答え)。

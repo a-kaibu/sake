@@ -95,10 +95,8 @@ pub struct Run {
 #[derive(Clone, Debug, Default, Save)]
 pub struct Errors {
     /// 続けて写せる行。
-    #[save(1)]
     next: Option<u32>,
     /// 写す矩形の左端の一つ前から並ぶ、画素ごとの誤差の 16 倍 (青・緑・赤)。
-    #[save(2)]
     cells: Vec<[i32; 3]>,
 }
 
@@ -106,28 +104,22 @@ pub struct Errors {
 #[derive(Clone, Debug, Save)]
 enum Style {
     /// 画素だけで決まる。
-    #[save(1)]
-    Plain(#[save(1)] Write),
+    Plain(Write),
     /// ハーフトーンの三原色の段を模様で選ぶ。
-    #[save(2)]
-    Cube(#[save(1)] Pattern, #[save(2)] Cube),
+    Cube(Pattern, Cube),
     /// 16 ビットに詰める前に模様を足す。
-    #[save(3)]
-    Packed(#[save(1)] Write),
+    Packed(Write),
     /// 誤差を散らす。
-    #[save(4)]
-    Spread(#[save(1)] Depth, #[save(2)] Box<Spreading>),
+    Spread(Depth, Box<Spreading>),
 }
 
 /// 変換の道。
 #[derive(Clone, Debug, Save)]
 enum Route {
     /// 画素だけで決まる変換。
-    #[save(1)]
-    Plain(#[save(1)] Conversion),
+    Plain(Conversion),
     /// 位置か前の行によって変わる変換。
-    #[save(2)]
-    Placed(#[save(1)] Box<Placed>),
+    Placed(Box<Placed>),
 }
 
 /// 変換の頼み方。
@@ -150,11 +142,8 @@ pub struct Order<'a> {
 /// ディザとしきい値のある変換器。
 #[derive(Clone, Debug, Save)]
 pub struct Converting {
-    #[save(1)]
     from: Format,
-    #[save(2)]
     to: Format,
-    #[save(3)]
     route: Route,
 }
 

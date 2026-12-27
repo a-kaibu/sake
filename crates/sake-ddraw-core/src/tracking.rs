@@ -271,16 +271,12 @@ pub fn after_projected(status: Status, (figures, loose): (&[&[ClipVertex]], &[Cl
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Counts {
     /// 三角形の数。
-    #[save(1)]
     pub triangles: u32,
     /// 線分の数。
-    #[save(2)]
     pub lines: u32,
     /// 点の数。
-    #[save(3)]
     pub points: u32,
     /// 渡した頂点の数。
-    #[save(4)]
     pub vertices: u32,
 }
 
@@ -344,7 +340,6 @@ mod tests;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Executed {
     /// 作った頂点を囲む箱の左・右・上・下の float のビット。作る前は無い。
-    #[save(1)]
     raw: Option<[u32; 4]>,
 }
 

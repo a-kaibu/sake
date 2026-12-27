@@ -22,22 +22,16 @@ const INPUTS: u32 = u32::from_le_bytes(*b"ISGN");
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Stage {
     /// 頂点。
-    #[save(1)]
     Vertex,
     /// 外殻。
-    #[save(2)]
     Hull,
     /// 領域。
-    #[save(3)]
     Domain,
     /// 形。
-    #[save(4)]
     Geometry,
     /// 画素。
-    #[save(5)]
     Pixel,
     /// 計算。
-    #[save(6)]
     Compute,
 }
 

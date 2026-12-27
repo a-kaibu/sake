@@ -27,13 +27,10 @@ const FAR: i32 = 100;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Shape {
     /// 太さ (DWRITE_FONT_WEIGHT)。
-    #[save(1)]
     pub weight: i32,
     /// 幅 (DWRITE_FONT_STRETCH)。
-    #[save(2)]
     pub stretch: i32,
     /// 傾き (DWRITE_FONT_STYLE)。
-    #[save(3)]
     pub style: i32,
 }
 

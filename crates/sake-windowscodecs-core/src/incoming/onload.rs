@@ -16,22 +16,16 @@ mod tests;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Stage {
     /// 見出しで読んだ色の情報の中身へ移った。
-    #[save(5)]
     AtColor,
     /// 色の情報の中身を読み直した。
-    #[save(6)]
     Color,
     /// 塊の位置へ移った。
-    #[save(1)]
     AtHeader,
     /// 見出しを読んだ。
-    #[save(2)]
     Header,
     /// 中身の位置へ移った。
-    #[save(3)]
     AtBody,
     /// 中身を読んだ。
-    #[save(4)]
     Body,
 }
 
@@ -59,22 +53,16 @@ pub struct Within {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Walk {
     /// 直前の呼び出し。
-    #[save(1)]
     stage: Stage,
     /// 今の塊の位置。
-    #[save(2)]
     at: u64,
     /// 流れの大きさ。
-    #[save(3)]
     size: u64,
     /// 今の塊の中身の長さ。
-    #[save(4)]
     len: u32,
     /// 見つけた、メタデータを読む塊。
-    #[save(5, absent = Vec::new())]
     blocks: Vec<Block>,
     /// 中身を読んでいる、メタデータを読む塊。読めれば覚える。
-    #[save(6, absent = None)]
     pending: Option<Block>,
 }
 

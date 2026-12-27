@@ -6,13 +6,24 @@ use super::{Class, Lost, Portable};
 use crate::args::arg_byte;
 use crate::word::Word;
 
+#[cfg(test)]
+mod tests;
+
+/// 二語の 64 ビットの整数を、下の語 `low` と上の語 `high` からつなぐ。
+const fn joined(low: u64, high: u64) -> u64 {
+    (low & 0xFFFF_FFFF) | (high << 32)
+}
+
 /// 引数の組。
 pub trait PortableArgs: Sized {
-    /// 引数の数。
+    /// 引数の数 (x64 のスロットの数)。
     const COUNT: usize;
 
-    /// 表の行に書く引数の数。
+    /// 32 ビットの呼び出しのスタックの語の数。表の行に書く。
     const ARGS: u8;
+
+    /// x64 の呼び出しのスロットの数。表の行に書く。
+    const WIDE_ARGS: u8;
 
     /// スロットの並びを組にする。数が違えば `None`、値が型に収まらなければその理由。
     fn from_slots(slots: &[u64], width: Word) -> Option<Result<Self, Lost>>;
@@ -27,6 +38,7 @@ pub trait PortableArgs: Sized {
 impl PortableArgs for () {
     const COUNT: usize = 0;
     const ARGS: u8 = 0;
+    const WIDE_ARGS: u8 = 0;
 
     fn from_slots(slots: &[u64], _: Word) -> Option<Result<Self, Lost>> {
         slots.is_empty().then_some(Ok(()))
@@ -41,15 +53,32 @@ impl PortableArgs for () {
     }
 }
 
+/// `rest` の先頭から、引数 `P` 一つの値を取る。32 ビットの呼び出しで二語の引数は、下の語が先。
+fn take<P: Portable>(rest: &mut &[u64], width: Word) -> Option<u64> {
+    let (&low, tail) = rest.split_first()?;
+    if width == Word::Narrow && P::WORDS == 2 {
+        let (&high, tail) = tail.split_first()?;
+        *rest = tail;
+        return Some(joined(low, high));
+    }
+    *rest = tail;
+    Some(low)
+}
+
 /// 長さ `$count` の組の [`PortableArgs`]。
 macro_rules! tuples {
     ($($count:literal; $($name:ident $slot:ident),+;)+) => {$(
         impl<$($name: Portable),+> PortableArgs for ($($name,)+) {
             const COUNT: usize = $count;
-            const ARGS: u8 = arg_byte($count);
+            const ARGS: u8 = arg_byte($count $(+ $name::WORDS.saturating_sub(1))+);
+            const WIDE_ARGS: u8 = arg_byte($count);
 
             fn from_slots(slots: &[u64], width: Word) -> Option<Result<Self, Lost>> {
-                let [$($slot),+]: [u64; $count] = slots.try_into().ok()?;
+                let mut rest = slots;
+                $(let $slot = take::<$name>(&mut rest, width)?;)+
+                if !rest.is_empty() {
+                    return None;
+                }
                 Some((|| Ok(($($name::from_slot($slot, width)?,)+)))())
             }
 

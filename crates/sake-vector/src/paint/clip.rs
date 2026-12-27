@@ -13,13 +13,10 @@ use super::{Canvas, FAR};
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Clip {
     /// 画素の座標の長方形。
-    #[save(1)]
     edges: Edges,
     /// 外側の切り抜きとも重なる、描ける範囲。
-    #[save(2)]
     area: Area,
     /// 縁が滑らかか。
-    #[save(3)]
     smooth: bool,
 }
 

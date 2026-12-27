@@ -12,20 +12,15 @@ mod tests;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Motion {
     /// 動画の時刻 `at` で止まっている。
-    #[save(1)]
     Stopped {
         /// 動画の時刻。
-        #[save(1)]
         at: Duration,
     },
     /// 進んでいる。`anchor` の時刻に、動画の時刻が `base` だった。
-    #[save(2)]
     Playing {
         /// 進み始めた時刻。
-        #[save(1)]
         anchor: Instant,
         /// そのときの動画の時刻。
-        #[save(2)]
         base: Duration,
     },
 }

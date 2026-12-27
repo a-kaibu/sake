@@ -8,7 +8,6 @@ mod uuid;
 #[derive(Debug, Default, Save)]
 pub struct Rpcrt4 {
     /// UUID の関数の状態。
-    #[save(1)]
     uuids: sake_rpcrt4_core::uuid::Uuids,
 }
 

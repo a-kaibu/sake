@@ -55,40 +55,28 @@ const CUES: u32 = 0x200;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Stage {
     /// ボタンか入力欄の縁の DC の原点を、親に合わせる。
-    #[save(1)]
     Behind,
     /// 原点を戻す。
-    #[save(2)]
     Front,
     /// ボタンの DC に WM_SETFONT のフォントを選ぶ。
-    #[save(3)]
     Font,
     /// ボタンの面を描く。
-    #[save(4)]
     Face,
     /// ボタンの文字を描いて画面へ写し、DC を消す。
-    #[save(5)]
     Show,
     /// 文字の DC を消して画面へ見せる。
-    #[save(6)]
     Shown,
     /// 欄のウィンドウの DC に、並べた文書を描いて画面へ見せ、DC を消す ([`super::view::draw`])。
-    #[save(7)]
     Document,
     /// 入力欄の縁を描いて画面へ見せ、描きためた DC を消す ([`super::ink::draw_edge`])。
-    #[save(8)]
     Edge,
     /// 欄のウィンドウの DC に、入力欄の文字と選びを描いて画面へ見せ、DC を消す ([`super::ink::draw_line`])。
-    #[save(9)]
     Line,
     /// ウィンドウの DC に、ボタンの文字をその場で描いて画面へ見せ、DC を消す。
-    #[save(10)]
     Cued,
     /// 棒のウィンドウの DC に、棒を描いて画面へ見せ、DC を消す ([`super::progress::draw`])。
-    #[save(11)]
     Bar,
     /// ウィンドウの DC に、タブを描いて画面へ見せ、DC を消す ([`crate::inherited::tab::repainted`])。
-    #[save(12)]
     Tabs,
 }
 

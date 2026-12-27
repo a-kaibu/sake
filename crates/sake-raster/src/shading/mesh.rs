@@ -21,13 +21,10 @@ const GRID: i64 = 256;
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Viewport {
     /// 左上。
-    #[save(1)]
     pub corner: [f32; 2],
     /// 幅と高さ。
-    #[save(2)]
     pub size: [f32; 2],
     /// 手前と奥の深さ。
-    #[save(3)]
     pub depths: [f32; 2],
 }
 
@@ -35,13 +32,10 @@ pub struct Viewport {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Cull {
     /// 両方塗る。
-    #[save(1)]
     None,
     /// 面の上で時計回りの三角形。
-    #[save(2)]
     Clockwise,
     /// 面の上で反時計回りの三角形。
-    #[save(3)]
     Counter,
 }
 

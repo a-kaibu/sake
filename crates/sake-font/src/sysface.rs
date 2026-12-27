@@ -5,7 +5,7 @@
 //! を読む。OpenType の仕様 (Microsoft Learn の TTC の見出し・head・OS/2・post・hhea・hmtx) に従う。
 
 use sake_num::{Absent, OrAbsent as _};
-use sake_save::{Input, LoadError, Save, Writer, variant};
+use sake_save::Save;
 use super::cleartype::{Dropout, Point};
 use super::design::long_metric;
 use super::strike::Strikes;
@@ -13,17 +13,16 @@ use super::ttf::{OutlinePoint, Reader, Tables, character_map, composite, glyph_o
 use std::ops::RangeInclusive;
 use std::rc::Rc;
 
+mod saved;
+
 /// OS/2 の PANOSE のうち、使う三つ。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Panose {
     /// bFamilyType。
-    #[save(1)]
     pub family: u8,
     /// bSerifStyle。
-    #[save(2)]
     pub serif: u8,
     /// bProportion。
-    #[save(3)]
     pub proportion: u8,
 }
 
@@ -31,10 +30,8 @@ pub struct Panose {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct CharRange {
     /// usFirstCharIndex。
-    #[save(1)]
     pub first: u16,
     /// usLastCharIndex。
-    #[save(2)]
     pub last: u16,
 }
 
@@ -327,28 +324,6 @@ pub struct FontFile {
 /// 実行に添えた機械のフォント。状態ではないので、保存には入れず、読む側が渡す ([`sake_save::read_with`])。
 #[derive(Debug, Default)]
 pub struct MachineFonts(pub Vec<FontFile>);
-
-/// 機械のフォントは名前で、ゲストが渡したものは中身で書く。面は中身から読み直す。
-impl Save for FontFile {
-    fn save(&self, out: &mut Writer) {
-        match &self.machine {
-            Some(name) => out.variant(1, |out| name.save(out)),
-            None => out.variant(2, |out| self.bytes.save(out)),
-        }
-    }
-
-    fn load(input: Input<'_>) -> Result<FontFile, LoadError> {
-        match variant(input)? {
-            (1, input) => {
-                let name = String::load(input)?;
-                let MachineFonts(fonts) = input.tables()?;
-                fonts.iter().find(|font| font.machine.as_ref() == Some(&name)).cloned().ok_or(LoadError::Unlinked)
-            }
-            (2, input) => FontFile::parse(input.bytes()).ok_or(LoadError::Malformed),
-            _ => Err(LoadError::Newer),
-        }
-    }
-}
 
 /// 横に書く字の形も幅も、頼まれなければ替えない特徴 (GSUB・GPOS の FeatureTag)。
 const SETTLED: [u32; 4] = [u32::from_be_bytes(*b"ccmp"), u32::from_be_bytes(*b"jp90"), u32::from_be_bytes(*b"vert"), u32::from_be_bytes(*b"mark")];

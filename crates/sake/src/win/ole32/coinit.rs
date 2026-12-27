@@ -12,10 +12,8 @@ use sake_ole32_core::serial::guid;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Apartment {
     /// 一本のスレッド (COINIT_APARTMENTTHREADED・RO_INIT_SINGLETHREADED)。
-    #[save(1)]
     Single,
     /// 複数のスレッド (COINIT_MULTITHREADED・RO_INIT_MULTITHREADED)。
-    #[save(2)]
     Multi,
 }
 
@@ -23,10 +21,8 @@ pub enum Apartment {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Entered {
     /// 初めての初期化が決めた種類。
-    #[save(1)]
     pub apartment: Apartment,
     /// 初期化の回数 (解放の分を引いた数)。
-    #[save(2)]
     pub count: core::num::NonZeroU32,
 }
 
@@ -34,19 +30,14 @@ pub struct Entered {
 #[derive(Debug, Default, Save)]
 pub struct Com {
     /// 初期化してあるスレッド。
-    #[save(1)]
     pub entered: BTreeMap<ThreadId, Entered>,
     /// スレッドごとの OLE の初期化の回数。
-    #[save(2)]
     pub ole: BTreeMap<ThreadId, u32>,
     /// 作った GUID の数。
-    #[save(3)]
     pub guids: u64,
     /// CoCreateInstance を呼んだことがあるか。
-    #[save(4)]
     pub activated: bool,
     /// oleaut32 が読み込まれている間に、スレッドの最後の CoUninitialize をしたことがあるか。
-    #[save(5)]
     pub automated: bool,
 }
 

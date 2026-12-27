@@ -13,37 +13,26 @@ use super::*;
 #[derive(Clone, Debug, PartialEq, Save)]
 pub struct Source {
     /// 形式。
-    #[save(1)]
     pub(crate) format: Format,
     /// 比の上限。
-    #[save(2)]
     pub(crate) most: Ratio,
     /// 使っている比。
-    #[save(3)]
     pub(crate) ratio: Ratio,
     /// 声の次の番から使う比。
-    #[save(4)]
     pub(crate) next_ratio: Option<Ratio>,
     /// 知らせの受け手。
-    #[save(5)]
     pub(crate) listener: Option<Listener>,
     /// Start してあるか。
-    #[save(6)]
     pub(crate) running: bool,
     /// 待ち行列。
-    #[save(7)]
     pub(crate) queue: SourceQueue,
     /// この拍で使った標本 (声のチャンネルの順)。
-    #[save(8)]
     pub(crate) taken: Vec<f32>,
     /// 前の拍までに使って、まだ出していない標本。
-    #[save(9, absent = Vec::new())]
     pub(super) held: Vec<f32>,
     /// この拍の進みと、初めの位置。
-    #[save(10, absent = None)]
     pub(crate) course: Option<Course>,
     /// 周波数の変換が読む、直前の標本。
-    #[save(11, absent = History::default())]
     pub(super) history: History,
 }
 
@@ -51,10 +40,8 @@ pub struct Source {
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub(crate) struct Course {
     /// 進み。
-    #[save(1)]
     pub(crate) pace: Pace,
     /// 初めの位置。
-    #[save(2)]
     pub(crate) from: Position,
 }
 

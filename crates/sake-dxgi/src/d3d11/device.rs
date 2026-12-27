@@ -64,28 +64,20 @@ const BGRA_SUPPORT: u32 = 0x20;
 #[derive(Debug, Save)]
 pub(crate) struct Device {
     /// 能力の段 (D3D_FEATURE_LEVEL)。
-    #[save(1)]
     level: u32,
     /// 作った旗 (D3D11_CREATE_DEVICE_FLAG)。
-    #[save(2)]
     flags: u32,
     /// 描画器の中の誤りを例外にする旗 (D3D11_RAISE_FLAG)。
-    #[save(3)]
     raise: u32,
     /// 描画器の仕事の順 (IDXGIDevice の GPUThreadPriority)。
-    #[save(4, absent = 0)]
     urgency: i32,
     /// 出すのを待つ画面の数の上限 (IDXGIDevice1 の MaximumFrameLatency)。
-    #[save(5, absent = LATENCY)]
     latency: u32,
     /// D3D10CreateDevice で作った装置の、ドライバの種類 (D3D10_DRIVER_TYPE)。D3D11 の装置は `None`。
-    #[save(6, absent = None)]
     ten: Option<u32>,
     /// ID3D10Multithread::SetMultithreadProtected で決めた守りの旗。決めていなければ `None`。
-    #[save(7, absent = None)]
     protected: Option<bool>,
     /// ID3D10Multithread::Enter の錠。
-    #[save(8, absent = Gate::default())]
     pub(crate) gate: Gate<ThreadId>,
 }
 

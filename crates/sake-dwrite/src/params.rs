@@ -24,25 +24,18 @@ pub(super) enum Modes {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Params {
     /// ガンマ。
-    #[save(1)]
     pub(super) gamma: u32,
     /// 強めるコントラスト。
-    #[save(2)]
     pub(super) contrast: u32,
     /// 灰色の滑らかさのコントラスト。
-    #[save(3)]
     pub(super) gray: u32,
     /// ClearType の強さ。
-    #[save(4)]
     pub(super) level: u32,
     /// 画素の並び (DWRITE_PIXEL_GEOMETRY)。
-    #[save(5)]
     pub(super) geometry: u32,
     /// 描画の方法 (DWRITE_RENDERING_MODE1)。
-    #[save(6)]
     pub(super) mode: u32,
     /// 格子への合わせ方 (DWRITE_GRID_FIT_MODE)。
-    #[save(7)]
     pub(super) fit: u32,
 }
 

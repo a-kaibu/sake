@@ -43,10 +43,8 @@ const KNOWN: u32 = REMOVE | NO_LEGACY | SINK | 0x0200 | 0x0400 | 0x1000 | DEVICE
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Registration {
     /// 旗 (RIDEV_*、RIDEV_DEVNOTIFY を除く)。
-    #[save(1)]
     pub flags: u32,
     /// 受け手のウィンドウ (0 ならフォーカスのウィンドウ)。
-    #[save(2)]
     pub target: u32,
 }
 
@@ -94,7 +92,6 @@ pub(crate) const fn registering(page: u16, usage: u16, flags: u32, target: u32, 
 
 /// プロセスの登録 (頁と使い道の順)。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Registrations(pub BTreeMap<(u16, u16), Registration>);
 
 /// 機器の出来事の届け方。

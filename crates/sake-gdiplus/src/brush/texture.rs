@@ -49,13 +49,10 @@ const CLAMP: u32 = 4;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Texture {
     /// 筆の持つ絵。
-    #[save(1)]
     pub(crate) image: Image,
     /// 塗り方の番号 (`GpWrapMode`)。
-    #[save(2)]
     pub(crate) wrap: u32,
     /// 筆から塗る面への行列。
-    #[save(3)]
     pub(crate) matrix: Matrix,
 }
 

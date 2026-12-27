@@ -53,14 +53,11 @@ pub static IWICBITMAPSCALER: Interface = Interface {
 #[derive(Debug, Save)]
 pub(crate) enum State {
     /// 初期化の前。
-    #[save(1)]
     New,
     /// 知らない補間を断った後。形式だけは決まっている。
-    #[save(2)]
-    Refused(#[save(1)] Format),
+    Refused(Format),
     /// 初期化した。
-    #[save(3)]
-    Ready(#[save(1)] Scaling),
+    Ready(Scaling),
 }
 
 impl State {
@@ -94,25 +91,18 @@ impl State {
 #[derive(Debug, Save)]
 pub(crate) struct Scaling {
     /// 源。
-    #[save(1)]
     pub(super) source: u32,
     /// 源の種類。
-    #[save(2)]
     kind: Kind,
     /// 答える形式が源の形式と違うか。
-    #[save(3)]
     converts: bool,
     /// 源を読む割合。JPEG の絵だけは、答えの大きさに足りるまで縮めて読む。
-    #[save(4)]
     pub(super) shrink: Shrink,
     /// 計算。
-    #[save(5)]
     pub(super) scaler: Rc<Scaler>,
     /// 絵を読む物が答えと同じ大きさで渡し、計算せずにそのまま写すか。
-    #[save(6)]
     pub(super) direct: bool,
     /// 前の CopyPixels から残る源の行。
-    #[save(7)]
     pub(super) held: Held,
 }
 

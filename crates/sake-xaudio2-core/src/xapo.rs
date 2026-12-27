@@ -10,7 +10,6 @@ pub const FORMAT_BYTES: usize = 40;
 
 /// ゲストのヒープに取った作業場の番地。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
-#[save(transparent)]
 pub struct Block(pub u32);
 
 impl Block {

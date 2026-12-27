@@ -6,64 +6,44 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Status {
     /// 済んだ。
-    #[save(1)]
     Success,
     /// ファイルの終わりからの読み込み。
-    #[save(2)]
     EndOfFile,
     /// 他のハンドルの錠とぶつかる範囲の読み込み。
-    #[save(3)]
     Locked,
     /// 記憶域が拒んだ。
-    #[save(4)]
     Denied,
     /// 取り消した。
-    #[save(5)]
     Cancelled,
     /// 読んでいる間に受け取り先へ書けなくなった。
-    #[save(6)]
     BadBuffer,
     /// 終わりが符号つきの 64 ビットに収まらない読み出し。
-    #[save(7)]
     InvalidParameter,
     /// 掛けられない錠。
-    #[save(8)]
     LockNotGranted,
     /// 外す錠が無い。
-    #[save(9)]
     RangeNotLocked,
     /// 待つ間に相手の端が閉じた。
-    #[save(10)]
     PipeBroken,
     /// 64 ビットをあふれる錠の範囲。
-    #[save(11)]
     InvalidLockRange,
     /// その端ではできない頼み。
-    #[save(12)]
     InvalidRequest,
     /// サーバーが切ったパイプ。
-    #[save(13)]
     PipeDisconnected,
     /// もうつながっているパイプ。
-    #[save(14)]
     PipeConnected,
     /// 相手の端が閉じたパイプ。
-    #[save(15)]
     PipeClosing,
     /// 相手を待っているパイプ。
-    #[save(16)]
     PipeListening,
     /// 読むものの無い、待たない端。
-    #[save(17)]
     PipeEmpty,
     /// 済んでいない読み書きのあるパイプ。
-    #[save(18)]
     PipeBusy,
     /// 頼みに合わない段階か読み方のパイプ。
-    #[save(19)]
     InvalidPipeState,
     /// 読み残しのあるメッセージ。
-    #[save(20)]
     MoreData,
 }
 

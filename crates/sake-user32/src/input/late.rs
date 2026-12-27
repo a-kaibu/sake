@@ -22,10 +22,8 @@ const TICK: u64 = 15_625_000;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Moved {
     /// 動いたときの宛先のスレッド。
-    #[save(1)]
     thread: ThreadId,
     /// 他の入力より先に積む時刻。
-    #[save(2)]
     due: Instant,
 }
 

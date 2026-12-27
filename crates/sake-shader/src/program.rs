@@ -7,13 +7,10 @@ use super::body::Body;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Program {
     /// 版の語 (上の 16 ビットが段、下が版)。
-    #[save(1)]
     pub version: u32,
     /// 全体の旗の宣言から要る機能 (D3D_SHADER_REQUIRES)。
-    #[save(2)]
     pub needs: u32,
     /// 組の大きさ (宣言が無ければ全て 0)。
-    #[save(3)]
     pub group: [u32; 3],
 }
 
@@ -31,13 +28,10 @@ pub const fn declared(token: u32) -> u32 {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Level {
     /// 知っている版の機能レベル (D3D_FEATURE_LEVEL)。
-    #[save(1)]
-    Known(#[save(1)] u32),
+    Known(u32),
     /// 機能レベルの無い、古い版。
-    #[save(2)]
     Ancient,
     /// 知らない版。
-    #[save(3)]
     Unknown,
 }
 

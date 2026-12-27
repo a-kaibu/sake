@@ -3,6 +3,9 @@
 //! 引数は [`types`](crate::types) の表の種類の通りに狭め、形の変わる値を指す番地には写しを作る。どこを読み書きするかだけを答え、メモリには
 //! 触れない (読み書きは呼ぶ側が行う)。
 
+mod arity;
+pub use arity::Arity;
+
 use sake_save::Save;
 use crate::types::{Count, Direction, Function, Kind, Lost, Pointed, Value, narrow_word, widen_word};
 
@@ -13,16 +16,12 @@ const MAX_COPY: usize = 0x1_0000;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Copy {
     /// 64 ビットの形の値がある番地。
-    #[save(1)]
     pub at: u32,
     /// 値の種類。
-    #[save(2)]
     pub kind: Kind,
     /// 数。
-    #[save(3)]
     pub count: usize,
     /// 関数の使い方。
-    #[save(4)]
     pub direction: Direction,
 }
 
@@ -213,18 +212,6 @@ impl Form {
                 }
                 Some(used)
             }
-        }
-    }
-
-    /// stdcall で `args` 語を捨てる関数を、この並べ方で呼ぶときの語の数。
-    ///
-    /// # 契約
-    /// - 後: stdcall なら `args`、スロットなら引数ごとに二語 @test(sake-win64::call tests::slots_survive_the_flat_stack)
-    #[must_use]
-    pub const fn words(self, args: u8) -> u8 {
-        match self {
-            Form::Stdcall => args,
-            Form::Slots => args.saturating_mul(2),
         }
     }
 }

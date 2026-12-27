@@ -30,16 +30,12 @@ const FACE_BRUSH: u32 = 16;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Queries {
     /// 問うたクラスのビット ([`Known::bit`])。
-    #[save(1)]
     asked: u8,
     /// 縦の棒のある RichEdit20A を作って、版 6 の comctl32 を使い始めたか。
-    #[save(2)]
     begun: bool,
     /// プロセスのウィンドウがフォーカスを受けたことがあるか。
-    #[save(3)]
     focused: bool,
     /// 版 6 の EDIT の手続きが WM_SETFONT を受けたことがあるか。
-    #[save(4)]
     dressed: bool,
 }
 

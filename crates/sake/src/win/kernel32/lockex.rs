@@ -20,22 +20,17 @@ use crate::win::{Core, Pending};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Waiting {
     /// 待っているスレッド。
-    #[save(1)]
     pub thread: ThreadId,
     /// 掛けるハンドル。
-    #[save(2)]
     pub key: FileKey,
     /// 掛ける範囲。
-    #[save(3)]
     pub span: Span,
     /// 掛け方。
-    #[save(4)]
     pub hold: Hold,
 }
 
 /// 錠を待つスレッドの列 (並んだ順)。
 #[derive(Debug, Default, Save)]
-#[save(transparent)]
 pub struct LockWaits(VecDeque<Waiting>);
 
 impl LockWaits {

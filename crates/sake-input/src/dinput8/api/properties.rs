@@ -25,7 +25,7 @@ pub(crate) fn shape(ctx: &Ctx<'_, '_, Dinput8>, held: Device) -> Result<Option<S
     let Some(layout) = held.format() else { return Ok(None) };
     let custom = match layout {
         Layout::Custom { number, .. } => Some(ctx.dll().formats.get(host_len(number)).copied().ok_or(state("DirectInput のデータの形式の表に番号が無い"))?),
-        Layout::Keyboard | Layout::Mouse | Layout::Axis(..) | Layout::Nothing => None,
+        Layout::Keyboard | Layout::Mouse => None,
     };
     Ok(Some(Shape::new(layout, custom)))
 }

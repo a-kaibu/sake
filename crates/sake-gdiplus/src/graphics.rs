@@ -72,63 +72,45 @@ pub static APIS: [Api; 36] = [
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Target {
     /// 絵のポインタ。
-    #[save(1)]
-    Image(#[save(1)] u32),
+    Image(u32),
     /// GDI の DC。
-    #[save(2)]
-    Dc(#[save(1)] u32),
+    Dc(u32),
     /// ウィンドウ。0 は画面。
-    #[save(3)]
-    Window(#[save(1)] u32),
+    Window(u32),
 }
 
 /// 描く先。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Graphics {
     /// 画素の行き先。
-    #[save(1)]
     pub(super) target: Target,
     /// 長さの単位と倍率。
-    #[save(2)]
     pub(super) page: Page,
     /// 色の混ぜ方の質 (`CompositingQuality`)。
-    #[save(3)]
     pub(super) quality: u32,
     /// 補間の仕方 (`InterpolationMode`)。3 から 7。
-    #[save(4)]
     pub(super) interpolation: u32,
     /// 縁の滑らかさ (`SmoothingMode`)。3 から 5。
-    #[save(5)]
     pub(super) smoothing: u32,
     /// 文字の滑らかさ (`TextRenderingHint`)。0 から 5。
-    #[save(6)]
     pub(super) hint: u32,
     /// 文字の濃さの強め方 (`TextContrast`)。0 から 12。
-    #[save(7)]
     pub(super) contrast: u32,
     /// 網かけと誤差の散らしの原点。
-    #[save(8)]
     pub(super) origin: [u32; 2],
     /// 保存した設定と、開いている入れ物。
-    #[save(9, absent = Stack::default())]
     states: Stack<Settings>,
     /// ワールド変換。
-    #[save(10, absent = Matrix::IDENTITY)]
     pub(super) world: Matrix,
     /// 切り抜きの領域 (装置の画素)。
-    #[save(11, absent = Area::everything())]
     pub(super) clip: Area,
     /// 開いている入れ物の外の切り抜き。`clip` と重ねて描く。
-    #[save(12, absent = Area::everything())]
     pub(super) outer: Area,
     /// 開いている入れ物の外の変換 (移動は画素)。
-    #[save(13, absent = Matrix::IDENTITY)]
     base: Matrix,
     /// 合成の仕方 (`CompositingMode`)。1 (SourceCopy) は筆の色で置き換える。
-    #[save(14, absent = 0)]
     pub(super) mode: u32,
     /// 作ったときの DC の切り抜き。後で DC に選ぶ切り抜きは、描くのにも見える範囲にも効かない。
-    #[save(15, absent = Area::everything())]
     pub(super) device: Area,
 }
 
@@ -136,40 +118,28 @@ pub(crate) struct Graphics {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Settings {
     /// 長さの単位と倍率。
-    #[save(1)]
     pub(super) page: Page,
     /// 色の混ぜ方の質 (`CompositingQuality`)。
-    #[save(2)]
     pub(super) quality: u32,
     /// 補間の仕方 (`InterpolationMode`)。
-    #[save(3)]
     pub(super) interpolation: u32,
     /// 縁の滑らかさ (`SmoothingMode`)。
-    #[save(4)]
     pub(super) smoothing: u32,
     /// 文字の滑らかさ (`TextRenderingHint`)。
-    #[save(5)]
     pub(super) hint: u32,
     /// 文字の濃さの強め方 (`TextContrast`)。
-    #[save(6)]
     pub(super) contrast: u32,
     /// 網かけと誤差の散らしの原点。
-    #[save(7)]
     pub(super) origin: [u32; 2],
     /// ワールド変換。
-    #[save(8, absent = Matrix::IDENTITY)]
     pub(super) world: Matrix,
     /// 切り抜きの領域。
-    #[save(9, absent = Area::everything())]
     pub(super) clip: Area,
     /// 開いている入れ物の外の切り抜き。
-    #[save(10, absent = Area::everything())]
     pub(super) outer: Area,
     /// 開いている入れ物の外の変換 (移動は画素)。
-    #[save(11, absent = Matrix::IDENTITY)]
     base: Matrix,
     /// 合成の仕方 (`CompositingMode`)。
-    #[save(12, absent = 0)]
     pub(super) mode: u32,
 }
 

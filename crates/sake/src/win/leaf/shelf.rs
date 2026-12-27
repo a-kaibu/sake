@@ -183,7 +183,7 @@ impl Save for Shelf {
     }
 }
 
-/// DLL と名前で書く (export しない入口も)。読む側の一覧に無い関数は、この版が知らない関数。
+/// DLL と名前で書く (export しない入口も)。読む側の一覧に無い関数は読めない。
 impl Save for &'static Api {
     fn save(&self, out: &mut Writer) {
         (self.module, String::from(self.name)).save(out);
@@ -192,7 +192,7 @@ impl Save for &'static Api {
     fn load(input: Input<'_>) -> Result<&'static Api, LoadError> {
         let (dll, name) = <(Dll, String)>::load(input)?;
         let shelf = input.tables::<Shelf>()?;
-        shelf.row(dll, &name).or_else(|| shelf.entry(dll, &name)).or_else(|| shelf.method(dll, &name)).ok_or(LoadError::Newer)
+        shelf.row(dll, &name).or_else(|| shelf.entry(dll, &name)).or_else(|| shelf.method(dll, &name)).ok_or(LoadError::Malformed)
     }
 }
 
@@ -204,6 +204,6 @@ impl Save for &'static Interface {
 
     fn load(input: Input<'_>) -> Result<&'static Interface, LoadError> {
         let (dll, name) = <(Dll, String)>::load(input)?;
-        input.tables::<Shelf>()?.interface(dll, &name).ok_or(LoadError::Newer)
+        input.tables::<Shelf>()?.interface(dll, &name).ok_or(LoadError::Malformed)
     }
 }

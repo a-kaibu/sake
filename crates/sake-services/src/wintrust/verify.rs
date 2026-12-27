@@ -40,10 +40,8 @@ const CACHE_ONLY: u32 = 0x1000;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Waiting {
     /// 呼ばれた関数の行。
-    #[save(1)]
     api: &'static Api,
     /// 状態のハンドルを書く番地。作らなければ 0。
-    #[save(2)]
     state_at: u32,
 }
 

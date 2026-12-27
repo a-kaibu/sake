@@ -79,10 +79,8 @@ impl<T> Span<'_, T> {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Spans<T> {
     /// 位置 0 からの値。
-    #[save(1)]
     start: T,
     /// 位置 0 より後ろの、値の変わる位置と、そこからの値。
-    #[save(2)]
     changes: Vec<(u32, T)>,
 }
 
