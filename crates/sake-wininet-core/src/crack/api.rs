@@ -8,6 +8,11 @@ use super::read::{Parts, Slot, url};
 use super::write::Output;
 use super::{Mode, Parsed, Refusal, crack};
 
+/// ERROR_INTERNET_INVALID_URL (guest/crackurl.golden)。
+const INVALID_URL: WinError = WinError::code::<12005>();
+/// ERROR_INTERNET_UNRECOGNIZED_SCHEME (guest/crackurl.golden)。
+const UNRECOGNIZED_SCHEME: WinError = WinError::code::<12006>();
+
 /// 呼び出しの引数。
 #[derive(Debug, Clone, Copy)]
 pub struct Call {
@@ -70,8 +75,8 @@ pub fn crack_url(mut guest: Guest<'_>, call: Call, wide: bool, scratch: Option<V
     }
     let cracked = match cracked {
         Ok(cracked) => cracked,
-        Err(Refusal::Invalid) => return Ok(Answer::fail(WinError::INTERNET_INVALID_URL, 0)),
-        Err(Refusal::Unrecognized) => return Ok(Answer::fail(WinError::INTERNET_UNRECOGNIZED_SCHEME, 0)),
+        Err(Refusal::Invalid) => return Ok(Answer::fail(INVALID_URL, 0)),
+        Err(Refusal::Unrecognized) => return Ok(Answer::fail(UNRECOGNIZED_SCHEME, 0)),
     };
     let mut base = call.url;
     if let Some(place) = scratch {

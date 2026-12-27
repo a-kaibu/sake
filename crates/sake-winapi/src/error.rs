@@ -348,10 +348,6 @@ impl WinError {
     pub const WORKING_SET_QUOTA: WinError = WinError(1453);
     /// ERROR_DC_NOT_FOUND (消した表示の装置の DC の ReleaseDC、guest/createdc.golden の lower.release_after_delete)
     pub const DC_NOT_FOUND: WinError = WinError(1425);
-    /// ERROR_INTERNET_INVALID_URL (guest/crackurl.golden)
-    pub const INTERNET_INVALID_URL: WinError = WinError(12005);
-    /// ERROR_INTERNET_UNRECOGNIZED_SCHEME (guest/crackurl.golden)
-    pub const INTERNET_UNRECOGNIZED_SCHEME: WinError = WinError(12006);
     /// ERROR_NO_UNICODE_TRANSLATION
     pub const NO_UNICODE_TRANSLATION: WinError = WinError(1113);
     /// ERROR_TOO_MANY_POSTS
