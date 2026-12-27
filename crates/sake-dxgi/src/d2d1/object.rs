@@ -5,33 +5,23 @@
 
 use sake_save::Save;
 use super::layout;
-use super::D2d1;
 use super::bitmap::Bitmap;
 use super::brush::{Linear, Solid, Stops};
 use super::device::Device;
 use super::figure::Outline;
-use sake_d2d1_core::interfaces::{Class, Face, Wanted, wanted};
-use super::needs;
+use sake_d2d1_core::interfaces::Class;
 use super::path::Path;
 use super::stroke::Stroke;
 use super::surface::{SURFACE_REFS, Shared};
 use super::target::{Place, Target};
-use super::vtables::interface;
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::series::{Method, methods};
-use sake::win::api::unsupported;
-use sake::win::args::ComObject;
-use crate::d2d1::cases::D2d1Case;
-use sake::win::ctx::Ctx;
+use sake::win::series::Method;
 use sake_d3d11_core::lives::Id;
-use sake::win::ole32::com::S_OK;
-use sake::win::ole32::shared::Dropped;
 use sake_vector::real::Real;
 
-/// E_NOINTERFACE。
-const E_NOINTERFACE: u32 = 0x8000_4002;
+mod unknown;
+mod lookup;
+pub(super) use unknown::{answering, wanted_iid, query_interface, add_ref, release};
+pub(super) use lookup::{stranger, given, made, thing, maker, create, hand_over};
 
 /// 図形の集まり。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -275,192 +265,6 @@ impl Object {
             Object::Made(factory, Body::Group(group)) => core::iter::once(*factory).chain(group.sources.iter().copied()).collect(),
             Object::Made(factory, Body::Transformed(source, _)) => vec![*factory, *source],
             Object::Made(factory, Body::Rectangle(_) | Body::Rounded(_) | Body::Ellipse(_) | Body::Path(..) | Body::Stroke(_) | Body::Block(..)) => vec![*factory],
-        }
-    }
-}
-
-/// 装置の上で合わせた描画先でないものが生きている間、まとめて多く持つ装置の参照の数 (guest/d2dnewiid.golden の device.after)。
-const SHARED_DEVICE_REFS: usize = 2;
-
-/// 方法 `api` を、その方法を持つオブジェクトでないポインタで呼んだ終わり。
-pub(super) fn stranger(api: &'static str) -> End {
-    unsupported(api, D2d1Case::NotObject)
-}
-
-/// 方法 `api` のポインタの引数 `pointers` に NULL が無いことを確かめる。
-pub(super) fn given(api: &'static str, pointers: &[Va]) -> Result<(), End> {
-    if pointers.iter().any(|pointer| pointer.get() == 0) { Err(unsupported(api, D2d1Case::NullPointer)) } else { Ok(()) }
-}
-
-/// 方法 `api` を呼んだ `this` の、工場の作った物の状態。
-pub(super) fn made<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<(u32, &'c Body), End> {
-    match dll.objects.kind_ref(this) {
-        Some(Object::Made(factory, body)) => Ok((*factory, body)),
-        Some(Object::Factory | Object::Sink(_) | Object::Device(_) | Object::Owned(..) | Object::Renderer(_)) | None => Err(stranger(api)),
-    }
-}
-
-/// 方法 `api` を呼んだ `this` の、属する装置と、装置の物の状態。
-pub(super) fn thing<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<(u32, &'c Thing), End> {
-    match dll.objects.kind_ref(this) {
-        Some(Object::Owned(device, thing)) => Ok((*device, thing)),
-        Some(Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Device(_) | Object::Renderer(_)) | None => Err(stranger(api)),
-    }
-}
-
-/// 方法 `api` を呼んだ `this` を作った工場。
-///
-/// # 契約
-/// - 拒む: 工場の作った物か装置の物のポインタでなければ `NotObject`
-/// - 後: 工場のポインタ。装置の物は装置の工場 @test(sake::guests d2dbrush::the_default_host_matches_windows)
-pub(super) fn maker(dll: &D2d1, api: &'static str, this: u32) -> Result<u32, End> {
-    let owner = match dll.objects.kind_ref(this) {
-        Some(Object::Owned(device, _)) => dll.objects.kind_ref(*device),
-        held => held,
-    };
-    match owner {
-        Some(Object::Made(factory, _) | Object::Device(Device { factory, .. })) => Ok(*factory),
-        Some(Object::Factory | Object::Sink(_) | Object::Owned(..) | Object::Renderer(_)) | None => Err(stranger(api)),
-    }
-}
-
-/// 参照 1 の新しいオブジェクト `object` を作り、それが持つ参照を増やす。
-///
-/// # 契約
-/// - 拒む: 区画を作れないか、参照の数があふれれば `End`
-/// - 後: 新しいオブジェクトのポインタ @test(sake::guests d2dfact::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Object) -> Result<u32, End>)]
-pub(super) fn create(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, object: Object) -> Result<u32, End> {
-    let shared = object.shares().filter(|&device| !ctx.dll().objects.any(|other| other.shares() == Some(device)));
-    for held in object.holds().into_iter().chain(shared.into_iter().flat_map(|device| [device; SHARED_DEVICE_REFS])) {
-        ctx.dll_mut().objects.add_ref(held, stranger(api))?;
-    }
-    let addr = ctx.com_object(interface(object.class(), Face::Main))?;
-    ctx.dll_mut().objects.insert(Face::Main, addr, object);
-    Ok(addr)
-}
-
-/// `this` の参照を一つ増やして、出力先 `out` に書く。
-///
-/// # 契約
-/// - 拒む: オブジェクトのポインタでなければ `NotObject`
-/// - 後: 書ければ `reply`、触れられなければ access violation @test(sake::guests d2dfact::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, Va, Reply) -> Result<Reply, End>)]
-pub(super) fn hand_over(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, out: Va, reply: Reply) -> Result<Reply, End> {
-    ctx.dll_mut().objects.add_ref(this, stranger(api))?;
-    Ok(Reply::after(ctx.write_or_raise(out, &this.to_le_bytes())?, reply))
-}
-
-/// `this` のオブジェクトの、IID `iid` に答えるポインタ (無ければ作る)。参照の数は変えない。
-///
-/// # 契約
-/// - 拒む: オブジェクトのポインタでなければ `NotObject`、測っていない IID は `UnmeasuredInterface`
-/// - 後: 答えないインターフェイスなら `None`、答えるなら面ごとに決まった一つのポインタ @test(sake::guests d2dfact::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, [u8; 16]) -> Result<Option<u32>, End>)]
-pub(super) fn answering(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, iid: [u8; 16]) -> Result<Option<u32>, End> {
-    let class = ctx.dll().objects.kind_ref(this).ok_or(stranger(api))?.class();
-    let face = match wanted(class, iid).map_err(|what| unsupported(api, D2d1Case::from(what)))? {
-        Wanted::Refused => return Ok(None),
-        Wanted::Face(face) => face,
-    };
-    if let Some(known) = ctx.dll().objects.face(this, face) {
-        return Ok(Some(known));
-    }
-    let addr = ctx.com_object(interface(class, face))?;
-    ctx.dll_mut().objects.add_face(ComObject(this), face, addr)?;
-    Ok(Some(addr))
-}
-
-/// 照会の引数の IID。出力先が NULL でないことも確かめる。
-///
-/// # 契約
-/// - 拒む: NULL の IID か出力先なら `NullPointer`
-/// - 後: IID。触れられなければ access violation の答え @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Va, Va) -> Result<Result<[u8; 16], Reply>, End>)]
-pub(super) fn wanted_iid(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, iid: Va, out: Va) -> Result<Result<[u8; 16], Reply>, End> {
-    given(api, &[iid, out])?;
-    ctx.read_or_raise::<[u8; 16]>(iid)
-}
-
-/// IUnknown::QueryInterface。
-///
-/// # 契約
-/// - 拒む: Direct2D のオブジェクトでないポインタ、NULL の IID か出力先、測っていない IID なら `End`
-/// - 後: 答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE @test(sake::guests d2dfact::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D2d1>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1Resource::QueryInterface";
-    let iid = match wanted_iid(ctx, API, iid, out)? {
-        Ok(iid) => iid,
-        Err(raised) => return Ok(raised),
-    };
-    match answering(ctx, API, this.0, iid)? {
-        Some(addr) => hand_over(ctx, API, addr, out, Reply::Return(S_OK)),
-        None => Ok(Reply::Return(E_NOINTERFACE)),
-    }
-}
-
-/// IUnknown::AddRef。
-///
-/// # 契約
-/// - 拒む: Direct2D のオブジェクトでないポインタなら `End`。数があふれれば `Limit`
-/// - 後: 参照を一つ増やし、増やした後の数 @test(sake::guests d2dfact::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
-    ctx.dll_mut().objects.add_ref(this.0, stranger("ID2D1Resource::AddRef")).map(Reply::Return)
-}
-
-/// IUnknown::Release。
-///
-/// # 契約
-/// - 拒む: Direct2D のオブジェクトでないポインタなら `End`
-/// - 後: 参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない @test(sake::guests d2dfact::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn release(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "ID2D1Resource::Release";
-    let mut calls = Vec::new();
-    let left = match drop_one(ctx, API, this.0, &mut calls)? {
-        Ok(left) => return Ok(Reply::Return(left)),
-        Err(held) => held,
-    };
-    let mut returned = left;
-    while let Some(held) = returned.pop() {
-        if let Err(more) = drop_one(ctx, API, held, &mut calls)? {
-            returned.extend(more);
-        }
-    }
-    methods(ctx, calls, 0)
-}
-
-/// `this` の参照を一つ減らす。
-///
-/// # 契約
-/// - 拒む: オブジェクトのポインタでなければ `NotObject`
-/// - 後: 残りの数。最後だったなら、オブジェクトの区画を空け、持っていた参照の並び @test(sake::guests d2dfact::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, &mut Vec<Method>) -> Result<Result<u32, Vec<u32>>, End>)]
-fn drop_one(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, calls: &mut Vec<Method>) -> Result<Result<u32, Vec<u32>>, End> {
-    let object = ctx.dll().objects.kind_ref(this).ok_or(stranger(api))?;
-    let mut held = object.holds();
-    let shares = object.shares();
-    let outside = object.outside();
-    let returns = object.returns();
-    match ctx.dll_mut().objects.release(this).ok_or(stranger(api))? {
-        Dropped::Left(left) => Ok(Ok(left)),
-        Dropped::Last(faces) => {
-            if let Some(device) = shares.filter(|&device| !ctx.dll().objects.any(|other| other.shares() == Some(device))) {
-                held.extend([device; SHARED_DEVICE_REFS]);
-            }
-            calls.extend(returns);
-            for face in faces {
-                ctx.free_com_object(face)?;
-            }
-            if let Some((source, refs)) = outside {
-                for _ in 0..refs {
-                    needs::return_reference(ctx, source)?;
-                }
-            }
-            Ok(Err(held))
         }
     }
 }
