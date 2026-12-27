@@ -7,6 +7,12 @@
 
 use sake_num::len64;
 
+mod class;
+mod methods;
+
+pub use class::Class;
+pub use methods::{Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
+
 use crate::appkit::Notice;
 use crate::appkit::fonts::Channel;
 use crate::libsystem::PAGE;
@@ -37,247 +43,15 @@ pub enum Method {
     Manager(Manager),
     /// `NSColor` のメソッド。
     Color(ColorMethod),
-    /// `NSSlider` と `NSProgressIndicator` の値のメソッド。
+    /// `NSSlider`・`NSProgressIndicator`・`NSLevelIndicator` の値のメソッド。
     Range(Range),
-}
-
-/// `NSSlider` と `NSProgressIndicator` の値のメソッド。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Range {
-    /// `-setDoubleValue:`
-    SetValue,
-    /// `-setMinValue:`
-    SetLow,
-    /// `-setMaxValue:`
-    SetHigh,
-    /// `-doubleValue`
-    Value,
-    /// `-minValue`
-    Low,
-    /// `-maxValue`
-    High,
-    /// `-intValue`
-    Whole,
-    /// `-setNumberOfTickMarks:`
-    SetTicks,
-    /// `-numberOfTickMarks`
-    Ticks,
-    /// `-setAllowsTickMarkValuesOnly:`
-    SetOnlyTicks,
-    /// `-setIndeterminate:`
-    SetIndeterminate,
-    /// `-isIndeterminate`
-    IsIndeterminate,
-    /// `-incrementBy:`
-    Increment,
-    /// `-startAnimation:`
-    Start,
-    /// `-stopAnimation:`
-    Stop,
-}
-
-/// `NSFont` のメソッド。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FontMethod {
-    /// `+fontWithName:size:`
-    Named,
-    /// `-fontName`
-    Name,
-    /// `-familyName`
-    Family,
-    /// `-pointSize`
-    Size,
-}
-
-/// `NSFontManager` のメソッド。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Manager {
-    /// `+sharedFontManager`
-    Shared,
-    /// `-convertFont:toHaveTrait:`
-    Convert,
-    /// `-traitsOfFont:`
-    Traits,
-}
-
-/// `NSColor` のメソッド。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ColorMethod {
-    /// `+colorWithSRGBRed:green:blue:alpha:`
-    Srgb,
-    /// `-redComponent` などの成分。
-    Component(Channel),
-}
-
-/// `NSApplication` のメソッド。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Application {
-    /// `+sharedApplication`
-    Shared,
-    /// `-setActivationPolicy:`
-    SetActivationPolicy,
-    /// `-setDelegate:`
-    SetDelegate,
-}
-
-/// メッセージを送るメソッド。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Sending {
-    /// `-[NSApplication run]`
-    Run,
-    /// `-[NSApplication terminate:]`
-    Terminate,
-    /// `-[NSApplication finishLaunching]`
-    FinishLaunching,
-    /// `-[NSWindow performClose:]`。閉じてよいかを聞くものがあれば、それを送る。
-    PerformClose,
-    /// `performClose:` の問いの答え。
-    ShouldClose,
-    /// `-[NSButton performClick:]`
-    PerformClick,
-}
-
-/// `NSWindow` のメソッド。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Window {
-    /// `-initWithContentRect:styleMask:backing:defer:`
-    Init,
-    /// `-contentView`
-    ContentView,
-    /// `-title`
-    Title,
-    /// `-setTitle:`
-    SetTitle,
-    /// `-makeKeyAndOrderFront:`
-    OrderFront,
-    /// `-isVisible`
-    IsVisible,
-    /// `-close`
-    Close,
-    /// `-center`
-    Center,
-    /// `-setIsVisible:`
-    SetIsVisible,
-    /// `-makeMainWindow`
-    MakeMain,
-    /// `-isMainWindow`
-    IsMain,
-    /// `-makeFirstResponder:`
-    MakeFirstResponder,
-}
-
-/// `NSView` と下のクラスのメソッド。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum View {
-    /// `-initWithFrame:`
-    Init,
-    /// `-addSubview:`
-    AddSubview,
-    /// `-subviews`
-    Subviews,
-    /// `-[NSControl stringValue]`
-    StringValue,
-    /// `-[NSControl setStringValue:]`
-    SetStringValue,
-    /// `-[NSButton title]`
-    ButtonTitle,
-    /// 真偽を聞くメソッド。
-    Is(Flag),
-    /// 持ち物を決めるメソッド。
-    Set(Setting),
-    /// `-[NSButton state]`
-    State,
-    /// `-[NSButton allowsMixedState]`
-    AllowsMixed,
-    /// `-[NSControl font]`
-    Font,
-    /// `-[NSTextField textColor]`
-    TextColor,
-}
-
-/// 部品の持ち物を決めるメソッド。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Setting {
-    /// `-[NSButton setTitle:]`
-    Title,
-    /// `-[NSView setAutoresizingMask:]`
-    Resizing,
-    /// ボタンだけのもの。
-    Button(ButtonSetting),
-    /// 欄だけのもの。
-    Field(FieldSetting),
-}
-
-/// ボタンの持ち物を決めるメソッド。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ButtonSetting {
-    /// `-setBezelStyle:`
-    Bezel,
-    /// `-setState:`
-    State,
-    /// `-setAllowsMixedState:`
-    Mixed,
-    /// `-setButtonType:`
-    Type,
-    /// `-setTarget:`
-    Target,
-    /// `-setAction:`
-    Action,
-}
-
-/// 欄の持ち物を決めるメソッド。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FieldSetting {
-    /// `-setBezeled:`
-    Bezeled,
-    /// `-setDrawsBackground:`
-    Background,
-    /// `-setEditable:`
-    Editable,
-    /// `-setSelectable:`
-    Selectable,
-    /// `-[NSControl setFont:]` (欄)
-    Font,
-    /// `-setTextColor:`
-    TextColor,
-}
-
-/// 部品の真偽。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Flag {
-    /// `-[NSView isFlipped]`
-    Flipped,
-    /// `-[NSControl isEnabled]`
-    Enabled,
-    /// `-[NSTextField isEditable]`
-    Editable,
-    /// `-[NSTextField isSelectable]`
-    Selectable,
-    /// `-[NSTextField isBezeled]`
-    Bezeled,
-}
-
-/// `NSArray` のメソッド。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Array {
-    /// `-count`
-    Count,
-    /// `-objectAtIndex:`
-    ObjectAt,
-}
-
-/// 部品を作るクラスのメソッド。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Factory {
-    /// `+[NSTextField labelWithString:]`
-    Label,
-    /// `+[NSButton buttonWithTitle:target:action:]`
-    Button,
+    /// `NSTimer` と `NSRunLoop` のメソッド。
+    Timer(TimerMethod),
 }
 
 impl Method {
     /// 全ての呼び出し (番号の順)。
-    pub const ALL: [Self; 81] = [
+    pub const ALL: [Self; 91] = [
         Self::Application(Application::Shared),
         Self::Application(Application::SetActivationPolicy),
         Self::Application(Application::SetDelegate),
@@ -359,11 +133,21 @@ impl Method {
         Self::Range(Range::Increment),
         Self::Range(Range::Start),
         Self::Range(Range::Stop),
+        Self::Range(Range::SetStyle),
+        Self::Range(Range::Style),
+        Self::Timer(TimerMethod::Make),
+        Self::Timer(TimerMethod::Schedule),
+        Self::Timer(TimerMethod::IsValid),
+        Self::Timer(TimerMethod::Interval),
+        Self::Timer(TimerMethod::UserInfo),
+        Self::Timer(TimerMethod::Invalidate),
+        Self::Timer(TimerMethod::MainLoop),
+        Self::Timer(TimerMethod::Add),
     ];
 }
 
 /// ほかのライブラリから使う番地。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Imports {
     /// `NSObject` のクラス。
     pub object: Root,
@@ -371,105 +155,21 @@ pub struct Imports {
     pub send: Send,
     /// C の `exit`。
     pub exit: Exit,
+    /// 定数の文字列のクラス (Foundation)。実行ループのモードの名前に使う。
+    pub constant: Constant,
 }
 
+/// 定数の文字列のクラスの番地。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Constant(pub u64);
+
 /// `objc_msgSend` の番地。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Send(pub u64);
 
 /// C の `exit` の番地。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Exit(pub u64);
-
-/// AppKit の頁にあるクラス。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Class {
-    /// `NSResponder`
-    Responder,
-    /// `NSApplication`
-    Application,
-    /// `NSNotification`
-    Notification,
-    /// `NSWindow`
-    Window,
-    /// `NSView`
-    View,
-    /// `NSControl`
-    Control,
-    /// `NSTextField`
-    TextField,
-    /// `NSButton`
-    Button,
-    /// `NSArray`
-    Array,
-    /// `NSFont`
-    Font,
-    /// `NSFontManager`
-    FontManager,
-    /// `NSColor`
-    Color,
-    /// `NSSwitch`
-    Switch,
-    /// `NSSlider`
-    Slider,
-    /// `NSProgressIndicator`
-    ProgressIndicator,
-}
-
-impl Class {
-    /// 全てのクラス (データの頁の順)。
-    const ALL: [Self; 15] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Array, Self::Font, Self::FontManager, Self::Color, Self::Switch, Self::Slider, Self::ProgressIndicator];
-
-    const fn name(self) -> &'static [u8] {
-        match self {
-            Self::Responder => b"NSResponder",
-            Self::Application => b"NSApplication",
-            Self::Notification => b"NSNotification",
-            Self::Window => b"NSWindow",
-            Self::View => b"NSView",
-            Self::Control => b"NSControl",
-            Self::TextField => b"NSTextField",
-            Self::Button => b"NSButton",
-            Self::Array => b"NSArray",
-            Self::Font => b"NSFont",
-            Self::FontManager => b"NSFontManager",
-            Self::Color => b"NSColor",
-            Self::Switch => b"NSSwitch",
-            Self::Slider => b"NSSlider",
-            Self::ProgressIndicator => b"NSProgressIndicator",
-        }
-    }
-
-    /// 上のクラス。`None` は `NSObject`。
-    const fn superclass(self) -> Option<Self> {
-        match self {
-            Self::Responder | Self::Notification | Self::Array | Self::Font | Self::FontManager | Self::Color => None,
-            Self::Application | Self::Window | Self::View => Some(Self::Responder),
-            Self::Control | Self::ProgressIndicator => Some(Self::View),
-            Self::TextField | Self::Button | Self::Switch | Self::Slider => Some(Self::Control),
-        }
-    }
-
-    /// 取り込めるクラスとメタクラスの名前。
-    const fn symbols(self) -> Option<[&'static [u8]; 2]> {
-        match self {
-            Self::Responder => Some([b"_OBJC_CLASS_$_NSResponder", b"_OBJC_METACLASS_$_NSResponder"]),
-            Self::Application => Some([b"_OBJC_CLASS_$_NSApplication", b"_OBJC_METACLASS_$_NSApplication"]),
-            Self::Window => Some([b"_OBJC_CLASS_$_NSWindow", b"_OBJC_METACLASS_$_NSWindow"]),
-            Self::View => Some([b"_OBJC_CLASS_$_NSView", b"_OBJC_METACLASS_$_NSView"]),
-            Self::Control => Some([b"_OBJC_CLASS_$_NSControl", b"_OBJC_METACLASS_$_NSControl"]),
-            Self::TextField => Some([b"_OBJC_CLASS_$_NSTextField", b"_OBJC_METACLASS_$_NSTextField"]),
-            Self::Button => Some([b"_OBJC_CLASS_$_NSButton", b"_OBJC_METACLASS_$_NSButton"]),
-            Self::Font => Some([b"_OBJC_CLASS_$_NSFont", b"_OBJC_METACLASS_$_NSFont"]),
-            Self::FontManager => Some([b"_OBJC_CLASS_$_NSFontManager", b"_OBJC_METACLASS_$_NSFontManager"]),
-            Self::Color => Some([b"_OBJC_CLASS_$_NSColor", b"_OBJC_METACLASS_$_NSColor"]),
-            Self::Switch => Some([b"_OBJC_CLASS_$_NSSwitch", b"_OBJC_METACLASS_$_NSSwitch"]),
-            Self::Slider => Some([b"_OBJC_CLASS_$_NSSlider", b"_OBJC_METACLASS_$_NSSlider"]),
-            Self::ProgressIndicator => Some([b"_OBJC_CLASS_$_NSProgressIndicator", b"_OBJC_METACLASS_$_NSProgressIndicator"]),
-            Self::Notification | Self::Array => None,
-        }
-    }
-}
 
 /// クラスの構造体の大きさ。
 const STRUCT: usize = 40;
@@ -479,7 +179,17 @@ const SHARED: usize = CACHE + 16;
 const NOTE: usize = SHARED + 8;
 const APP: usize = NOTE + 8;
 const MANAGER: usize = APP + 8;
-const NAMES: usize = MANAGER + 8;
+const LOOP: usize = MANAGER + 8;
+/// 実行ループのモードの名前を指す変数と、その定数の文字列。
+const MODES: usize = LOOP + 8;
+const MODE_STRINGS: usize = MODES + 16;
+const NAMES: usize = MODE_STRINGS + 2 * 32;
+
+/// 実行ループのモードの、取り込む変数の名前と中身。
+const RUN_LOOP_MODES: [(&[u8], &[u8]); 2] = [(b"_NSDefaultRunLoopMode", b"kCFRunLoopDefaultMode"), (b"_NSRunLoopCommonModes", b"kCFRunLoopCommonModes")];
+
+/// 8 ビットの文字の定数の文字列の旗 (clang が作るもの)。
+const CONSTANT_FLAGS: u64 = 0x07C8;
 
 /// `performClose:` が送るセレクタ。
 const SHOULD_CLOSE: &[u8] = b"windowShouldClose:";
@@ -510,6 +220,10 @@ pub struct AppKit {
     pub note: u64,
     /// 一つだけの `NSFontManager`。
     pub manager: u64,
+    /// 主の実行ループのオブジェクト。
+    pub run_loop: u64,
+    /// 実行ループのモードの定数の文字列 (既定と共通)。
+    pub modes: [u64; 2],
     /// 送るセレクタと、その番地。
     pub selectors: [(Notice, &'static [u8], u64); 5],
     /// `windowShouldClose:` のセレクタの番地。
@@ -728,6 +442,17 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"setTarget:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Target))))),
         (b"setAction:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Action))))),
     ]);
+    let level = methods([
+        (b"doubleValue", range(&mut assembly, Range::Value)),
+        (b"setDoubleValue:", range(&mut assembly, Range::SetValue)),
+        (b"intValue", range(&mut assembly, Range::Whole)),
+        (b"minValue", range(&mut assembly, Range::Low)),
+        (b"maxValue", range(&mut assembly, Range::High)),
+        (b"setMinValue:", range(&mut assembly, Range::SetLow)),
+        (b"setMaxValue:", range(&mut assembly, Range::SetHigh)),
+        (b"levelIndicatorStyle", range(&mut assembly, Range::Style)),
+        (b"setLevelIndicatorStyle:", range(&mut assembly, Range::SetStyle)),
+    ]);
     let indicator = methods([
         (b"doubleValue", range(&mut assembly, Range::Value)),
         (b"setDoubleValue:", range(&mut assembly, Range::SetValue)),
@@ -741,6 +466,19 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"startAnimation:", range(&mut assembly, Range::Start)),
         (b"stopAnimation:", range(&mut assembly, Range::Stop)),
     ]);
+    let timer = methods([
+        (b"isValid", assembly.ask(Method::Timer(TimerMethod::IsValid))),
+        (b"timeInterval", assembly.ask(Method::Timer(TimerMethod::Interval))),
+        (b"userInfo", assembly.ask(Method::Timer(TimerMethod::UserInfo))),
+        (b"invalidate", assembly.ask(Method::Timer(TimerMethod::Invalidate))),
+    ]);
+    let timer_class = methods([
+        (b"timerWithTimeInterval:target:selector:userInfo:repeats:", assembly.ask_with_fourth(Method::Timer(TimerMethod::Make))),
+        (b"scheduledTimerWithTimeInterval:target:selector:userInfo:repeats:", assembly.ask_with_fourth(Method::Timer(TimerMethod::Schedule))),
+    ]);
+    let run_loop = methods([(b"addTimer:forMode:", assembly.ask_with_fourth(Method::Timer(TimerMethod::Add)))]);
+    let main_loop = assembly.ask(Method::Timer(TimerMethod::MainLoop));
+    let run_loop_class = methods([(b"mainRunLoop", main_loop), (b"currentRunLoop", main_loop)]);
     let manager_class = methods([(b"sharedFontManager", assembly.ask(Method::Manager(Manager::Shared)))]);
     let color = methods([
         (b"redComponent", assembly.ask(Method::Color(ColorMethod::Component(Channel::Red)))),
@@ -748,7 +486,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"blueComponent", assembly.ask(Method::Color(ColorMethod::Component(Channel::Blue)))),
         (b"alphaComponent", assembly.ask(Method::Color(ColorMethod::Component(Channel::Alpha)))),
     ]);
-    let color_class = methods([(b"colorWithSRGBRed:green:blue:alpha:", assembly.ask(Method::Color(ColorMethod::Srgb)))]);
+    let color_class = methods([(b"colorWithSRGBRed:green:blue:alpha:", assembly.ask(Method::Color(ColorMethod::Srgb))), (b"colorWithRed:green:blue:alpha:", assembly.ask(Method::Color(ColorMethod::Srgb)))]);
 
     let at = |class: Class| {
         let before = Class::ALL.iter().take_while(|known| **known != class).count();
@@ -781,6 +519,9 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             Class::Switch => (&switch, &[]),
             Class::Slider => (&slider, &[]),
             Class::ProgressIndicator => (&indicator, &[]),
+            Class::LevelIndicator => (&level, &[]),
+            Class::Timer => (&timer, &[&timer_class]),
+            Class::RunLoop => (&run_loop, &[&run_loop_class]),
             Class::Responder | Class::Notification => (const { &Vec::new() }, &[]),
         };
         let mut class_methods: Methods = meta_methods.iter().flat_map(|list| list.iter().cloned()).collect();
@@ -809,7 +550,30 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     data.resize(MANAGER, 0);
     let [manager_isa, _] = at(Class::FontManager);
     data.extend_from_slice(&manager_isa.to_le_bytes());
+    let [loop_isa, _] = at(Class::RunLoop);
+    data.extend_from_slice(&loop_isa.to_le_bytes());
+    // (取り込む変数は、定数の文字列を指す)
+    for number in 0..RUN_LOOP_MODES.len() {
+        let string = place(MODE_STRINGS.saturating_add(number.saturating_mul(32)));
+        data.extend_from_slice(&string.to_le_bytes());
+    }
     data.resize(NAMES, 0);
+    let mut modes = [0; 2];
+    for (number, ((symbol, text), slot)) in RUN_LOOP_MODES.into_iter().zip(&mut modes).enumerate() {
+        let string = MODE_STRINGS.saturating_add(number.saturating_mul(32));
+        let characters = place(data.len());
+        data.extend_from_slice(text);
+        data.push(0);
+        // 定数の文字列: isa、旗 (8 ビットの文字)、文字の番地、長さ
+        let words = [imports.constant.0, CONSTANT_FLAGS, characters, sake_num::len64(text.len())];
+        for (word, at) in words.into_iter().zip((string..).step_by(8)) {
+            if let Some(slot) = data.get_mut(at..at.saturating_add(8)) {
+                slot.copy_from_slice(&word.to_le_bytes());
+            }
+        }
+        symbols.push((symbol, place(MODES.saturating_add(number.saturating_mul(8)))));
+        *slot = place(string);
+    }
     symbols.push((b"_NSApp".as_slice(), place(APP)));
     let selectors = NOTICES.map(|(notice, name)| {
         let here = place(data.len());
@@ -820,7 +584,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let should_close = place(data.len());
     data.extend_from_slice(SHOULD_CLOSE);
     data.push(0);
-    AppKit { code: assembly.code.bytes, data, symbols, classes, shared: place(SHARED), note: place(NOTE), manager: place(MANAGER), selectors, should_close }
+    AppKit { code: assembly.code.bytes, data, symbols, classes, shared: place(SHARED), note: place(NOTE), manager: place(MANAGER), run_loop: place(LOOP), modes, selectors, should_close }
 }
 
 #[cfg(test)]

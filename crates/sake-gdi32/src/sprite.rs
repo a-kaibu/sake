@@ -1,6 +1,6 @@
 //! 視覚スタイルの小さい絵を DC の地に重ねる (uxtheme の DrawThemeBackground)。重ねる計算は `sake_gdi32_core::sprite`。
 
-use sake_raster::geom::{Point, Size};
+use sake_raster::geom::Point;
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::Gdi32Case;
@@ -12,16 +12,14 @@ use super::Gdi;
 use super::draw::{Target, paint};
 use super::surface::{Area, Depth, Rgb};
 
-/// 絵 `picture` を、描く面 `target` の装置の点 `(left, top)` から重ねる。
+/// 絵 `picture` を、描く面 `target` の装置の矩形 `area` の左上から、高さを矩形に合わせて重ねる。
 ///
 /// # 契約
 /// - 拒む: 32 ビットでない面、幅の無い絵、画素を読み書きできなければ `End`
 /// - 後: 切り抜きの中の、絵の下の画素が [`over`] の値 @test(sake::wizard themebtn_matches_japanese_windows) @test(sake::wizard themebar_matches_japanese_windows)
 /// - 失敗: 変えうる ctx — 前の部分を書いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, (i64, i64), Picture) -> Result<(), End>)]
-pub(super) fn lay(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, (left, top): (i64, i64), picture: Picture) -> Result<(), End> {
-    let (width, height) = picture.size().ok_or_else(|| sake::win::state("幅の無い絵"))?;
-    let area = Area::at(Point { x: left, y: top }, Size { width, height });
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, Area, Picture) -> Result<(), End>)]
+pub(super) fn lay(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, picture: Picture) -> Result<(), End> {
     cover(ctx, api, target, area, |on| picture.under(area, on))
 }
 

@@ -33,6 +33,7 @@ pub mod pipe;
 pub mod processor;
 pub mod process;
 pub mod status;
+pub mod sync;
 pub mod thread;
 pub mod ticks;
 pub mod version;

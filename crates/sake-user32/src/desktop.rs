@@ -106,7 +106,7 @@ impl User {
     pub fn new(screen: sake::run::Screen) -> User {
         User {
             local: super::Local::default(),
-            messages: BTreeMap::new(),
+            atoms: sake_user32_core::atoms::Atoms::default(),
             clipboard: super::clipboard::Board::default(),
             windows: super::seat::WindowTable::default(),
             raw_inputs: BTreeMap::new(),
@@ -142,16 +142,15 @@ impl User {
             blinks: BTreeMap::new(),
             raws: BTreeMap::new(),
             pages: super::page::Pages::default(),
-            ime: super::ime::Switches::default(),
+            ime: sake_user32_core::switches::Switches::default(),
             ime_contexts: sake_ordered::BTreeMap::new(),
             ime_windows: super::imewnd::ImeWindows::default(),
             quiet: super::peek::Quiet::default(),
             carets: super::caret::Carets::default(),
-            next_atom: 0,
             next_hwnd: 0,
             next_thread_timer: 0,
             next_order: 0,
-            access: super::accesskeys::AccessKeys::default(),
+            access: sake_user32_core::accesskeys::AccessKeys::default(),
             station: super::station::Handed::default(),
         }
     }

@@ -95,8 +95,9 @@ pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
     let foundation = runtime.as_ref().filter(|_| frameworks).map(|runtime| foundation::framework(FRAMEWORKS, Root(runtime.object)));
     let asks = linking.libraries.iter().any(|library| library.name == APPKIT);
     let exit = library.find(b"_exit").map(|at| appkit::Exit(LIBRARY.saturating_add(len64(at))));
+    let constant = foundation.as_ref().and_then(|foundation| foundation.find(b"___CFConstantStringClassReference")).map(appkit::Constant);
     let application = runtime.as_ref().filter(|_| asks).and_then(|runtime| {
-        let imports = appkit::Imports { object: Root(runtime.object), send: appkit::Send(runtime.find(b"_objc_msgSend")?), exit: exit? };
+        let imports = appkit::Imports { object: Root(runtime.object), send: appkit::Send(runtime.find(b"_objc_msgSend")?), exit: exit?, constant: constant? };
         Some(appkit::appkit(APPLICATION_KIT, imports))
     });
     let symbol = |from: &[u8], name: &[u8]| {
@@ -107,7 +108,8 @@ pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
         } else if from == APPKIT {
             application.as_ref()?.find(name)
         } else {
-            foundation.as_ref()?.find(name)
+            // (`NSTimer` と実行ループは Foundation の名前で、本体は AppKit の頁にある)
+            foundation.as_ref()?.find(name).or_else(|| application.as_ref()?.find(name))
         }
     };
     let writes = bind::writes(&linking, image.slide, symbol).map_err(|unbound| {

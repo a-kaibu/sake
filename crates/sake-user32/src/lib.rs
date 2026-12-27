@@ -56,7 +56,6 @@ macro_rules! row {
 extern crate flux_core;
 
 pub mod cases;
-mod accesskeys;
 mod iconic;
 mod flash;
 mod across;
@@ -185,6 +184,7 @@ pub use self::message::{Filter, Message, Target, TickCount};
 pub use sake_user32_core::changes::MessageRange;
 pub use sake::win::encoding::Encoding;
 
+use sake_user32_core::{atoms::{Atoms, FIRST_ATOM}, switches::Switches};
 use sake_gdi32::windowed::WindowSurfaces;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
@@ -199,9 +199,6 @@ use self::desk::Desk;
 pub const WM_QUIT: u32 = 0x0012;
 /// WM_TIMER。
 pub const WM_TIMER: u32 = 0x0113;
-/// 最初のクラスのアトム。
-const FIRST_ATOM: u16 = 0xC000;
-
 /// 画面の座標の点。
 pub type Point = sake::win::geom::Point<i32>;
 
@@ -438,7 +435,7 @@ pub struct User {
     pub local: Local,
     /// RegisterWindowMessageA・RegisterClipboardFormatA の名前 ([`class_key`] の形) から番号と名前へ。
     #[save(2)]
-    pub messages: BTreeMap<Vec<u8>, atoms::Registered>,
+    pub atoms: Atoms,
     /// クリップボード。
     #[save(3)]
     pub(crate) clipboard: clipboard::Board,
@@ -492,7 +489,7 @@ pub struct User {
     pub dcs: paint::Dcs,
     /// キー操作の補助の設定。
     #[save(16)]
-    pub access: accesskeys::AccessKeys,
+    pub access: sake_user32_core::accesskeys::AccessKeys,
     /// SetWindowPos で移している途中のウィンドウの、移す先の長方形 (WM_GETMINMAXINFO で収め、
     /// WM_NCCALCSIZE の答えで移す)。
     #[save(17)]
@@ -520,7 +517,7 @@ pub struct User {
     pub carets: caret::Carets,
     /// スレッドごとの IME の状態。
     #[save(26)]
-    pub ime: ime::Switches,
+    pub ime: Switches,
     /// ImmAssociateContext で付け替えたウィンドウの入力文脈 (0 は外した)。無いウィンドウはスレッドの既定。
     #[save(27)]
     pub ime_contexts: BTreeMap<Hwnd, u32>,
@@ -548,8 +545,6 @@ pub struct User {
     /// 最小化したことのあるウィンドウ。
     #[save(42, absent = iconic::Iconics::default())]
     pub(crate) iconics: iconic::Iconics,
-    #[save(36)]
-    next_atom: u16,
     #[save(37)]
     next_hwnd: u32,
     #[save(38)]
@@ -610,25 +605,12 @@ impl User {
         }
     }
 
-    /// 次のアトム。尽きたら `None`。
-    ///
-    /// # 契約
-    /// - 拒む: 0xFFFE の次は尽きて `None` (0xFFFF は返さない) @test(atoms_and_handles_are_fresh_until_they_run_out)
-    /// - 後: 0xC000 から順の、前に返していないアトム @test(atoms_and_handles_are_fresh_until_they_run_out)
-    /// - 失敗: 何も変えない @test(atoms_and_handles_are_fresh_until_they_run_out)
-    #[flux_rs::spec(fn(&mut Self) -> Option<u16>)]
-    pub fn take_atom(&mut self) -> Option<u16> {
-        let (atom, next) = atoms::next_atom(self.next_atom)?;
-        self.next_atom = next;
-        Some(atom)
-    }
-
     /// 次のウィンドウのハンドル。尽きたら `None`。
     ///
     /// # 契約
     /// - 拒む: 32 ビットを超えれば尽きて `None`
-    /// - 後: 0x0001_0002 から 2 ずつの、前に返していない、デスクトップ ([`desktop::DESKTOP`]) でないハンドル @test(atoms_and_handles_are_fresh_until_they_run_out) @kani(user_desktop_longs)
-    /// - 失敗: 何も変えない @test(atoms_and_handles_are_fresh_until_they_run_out)
+    /// - 後: 0x0001_0002 から 2 ずつの、前に返していない、デスクトップ ([`desktop::DESKTOP`]) でないハンドル @test(handles_are_fresh_until_they_run_out) @kani(user_desktop_longs)
+    /// - 失敗: 何も変えない @test(handles_are_fresh_until_they_run_out)
     pub fn take_hwnd(&mut self) -> Option<Hwnd> {
         let (hwnd, next) = desktop::next_window_handle(self.next_hwnd)?;
         self.next_hwnd = next;
@@ -711,7 +693,7 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: 無いウィンドウなら `None` で何も変えない
-    /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、(クラスの分け合うものの他の) DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、スレッドの最後のウィンドウなら既定の IME のウィンドウも消し ([`ime::Switches::windowless`])、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
+    /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、(クラスの分け合うものの他の) DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、スレッドの最後のウィンドウなら既定の IME のウィンドウも消し (`ime_windows` の始末)、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
     pub fn forget(&mut self, surfaces: &mut WindowSurfaces, hwnd: Hwnd) -> Option<Window> {
         let window = self.close(surfaces, hwnd)?;
         if let Family::Child { parent, .. } = window.family

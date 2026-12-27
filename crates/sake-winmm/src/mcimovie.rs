@@ -4,6 +4,7 @@
 //! 絵と音は映像のスレッドが仮想の時計に沿って進める ([`super::movie`])。そのスレッドは、映すウィンドウ (クラス VideoRenderer) の
 //! 持ち主でもある。待っている知らせは、再生し直す・止める・閉じるときに中断 (MCI_NOTIFY_ABORTED) として届く。
 
+use sake_winmm_core::movie::motion::Motion;
 use sake_save::Save;
 use kome::{Deadline, Duration, Instant, IoId, ObjectId, SignalOp, ThreadId};
 
@@ -83,41 +84,6 @@ impl Notice {
         match self {
             Notice::Finished => 1,
             Notice::Aborted => 4,
-        }
-    }
-}
-
-/// 再生の状態。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-enum Motion {
-    /// 動画の時刻 `at` で止まっている。
-    #[save(1)]
-    Stopped {
-        /// 動画の時刻。
-        #[save(1)]
-        at: Duration,
-    },
-    /// 進んでいる。`anchor` の時刻に、動画の時刻が `base` だった。
-    #[save(2)]
-    Playing {
-        /// 進み始めた時刻。
-        #[save(1)]
-        anchor: Instant,
-        /// そのときの動画の時刻。
-        #[save(2)]
-        base: Duration,
-    },
-}
-
-impl Motion {
-    /// 時刻 `now` の動画の時刻。
-    ///
-    /// # 契約
-    /// - 後: 進んでいれば、進み始めた時刻からの経過を足した時刻 @test(a_motion_follows_the_clock) @kani(winmm_movie_motion)
-    const fn position(self, now: Instant) -> Duration {
-        match self {
-            Motion::Stopped { at } => at,
-            Motion::Playing { anchor, base } => Duration::from_nanos(base.nanos().saturating_add(now.nanos().saturating_sub(anchor.nanos()))),
         }
     }
 }
@@ -310,12 +276,12 @@ fn advance(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Option<Instant>, End> {
     if let (Some(picture), Some(stage)) = (&step.picture, stage) {
         needs::show_picture(ctx, stage.screen, picture)?;
     }
+    let wake = step.wake(at, now);
     if sounding && !step.sound.is_empty() {
         ctx.env().outputs.push(Output::Sound(Sound::Play { stream: mciwave::stream(id), at: now, bytes: step.sound }));
     }
-    if let Some(next) = step.next {
-        let wait = Duration::from_nanos(next.nanos().saturating_sub(at.nanos()));
-        return now.checked_add(wait).map(Some).ok_or(state("動画の次の時刻"));
+    if let Some(wake) = wake {
+        return wake.map(Some).ok_or(state("動画の次の時刻"));
     }
     let (winmm, _, env) = ctx.parts();
     let player = player(&mut winmm.movies)?;
@@ -609,20 +575,4 @@ pub(super) fn serve(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
     Err(state("映像のスレッドの待ちが何も無いのに解け続けた"))
 }
 
-#[cfg(kani)]
-mod proofs;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// 止まっていれば時刻は動かず、進んでいれば、進み始めた時刻からの経過だけ進む (進み始める前の時刻では動かない)。
-    #[test]
-    fn a_motion_follows_the_clock() {
-        let base = Duration::from_nanos(7);
-        let anchor = Instant::from_nanos(100);
-        let playing = Motion::Playing { anchor, base };
-        let at = |motion: Motion, now| motion.position(Instant::from_nanos(now)).nanos();
-        assert_eq!((at(Motion::Stopped { at: base }, 500), at(playing, 99), at(playing, 100), at(playing, 130)), (7, 7, 7, 37));
-    }
-}

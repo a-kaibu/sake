@@ -9,6 +9,7 @@ use crate::end::End;
 use sake_cpu::exec::Access;
 
 use crate::guest::Va;
+use crate::win::portable::{CodeAt, IoStatusAt};
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::args::{DataLength, Number, Passed};
@@ -30,8 +31,8 @@ pub(in crate::win) static TABLES: &[&[Api]] = &[&APIS];
 
 /// 読み書きと、NTSTATUS からエラーへの写し。
 static APIS: [Api; 5] = [
-    api!(Ntdll, "NtReadFile", nt_read_file),
-    api!(Ntdll, "NtWriteFile", nt_write_file),
+    api!(Ntdll, "NtReadFile", portable nt_read_file),
+    api!(Ntdll, "NtWriteFile", portable nt_write_file),
     api!(Ntdll, "NtSetInformationFile", nt_set_information_file),
     api!(Ntdll, "RtlNtStatusToDosError", portable rtl_nt_status_to_dos_error),
     api!(Ntdll, "RtlGetNtVersionNumbers", portable rtl_get_nt_version_numbers),
@@ -55,7 +56,7 @@ fn nt_set_information_file(ctx: &mut Ctx<'_, '_, Ntdll>, (handle, block, info, l
 }
 
 /// `NtReadFile`・`NtWriteFile` の引数: ハンドル、イベント、APC の関数と引数、IO_STATUS_BLOCK、バッファ、長さ、ByteOffset、Key。
-type Transferred = (Handle, Handle, Va, Va, Va, Va, DataLength, Va, Va);
+type Transferred = (Handle, Handle, CodeAt, Va, IoStatusAt, Va, DataLength, Va, Va);
 
 /// `NtReadFile`。
 fn nt_read_file(ctx: &mut Ctx<'_, '_, Ntdll>, args: Transferred) -> Result<Reply, End> {
@@ -73,10 +74,10 @@ fn nt_write_file(ctx: &mut Ctx<'_, '_, Ntdll>, args: Transferred) -> Result<Repl
 /// - 拒む: イベント・APC・ByteOffset・Key のどれかを渡す呼び出しは Windows で測っていない。[`kernel32::file::nt_transfer`] の拒むもの
 /// - 後: [`kernel32::file::nt_transfer`] の答え @test(sake::guests ntio::the_default_host_matches_windows) @test(sake::guests x64ntio::the_default_host_matches_windows)
 fn transfer(ctx: &mut Ctx<'_, '_, Ntdll>, api: &'static str, (handle, event, apc, apc_context, block, buffer, len, offset, key): Transferred, buffer_access: Access) -> Result<Reply, End> {
-    if event.0 != 0 || [apc, apc_context, offset, key].iter().any(|given| given.get() != 0) {
+    if event.0 != 0 || [apc.at(), apc_context, offset, key].iter().any(|given| given.get() != 0) {
         return Err(unsupported(api, NtdllCase::AsynchronousTransfer));
     }
-    kernel32::file::nt_transfer(&mut ctx.base::<Kernel32>(), api, kernel32::file::Asked { handle, buffer, len: len.0 }, buffer_access, block)
+    kernel32::file::nt_transfer(&mut ctx.base::<Kernel32>(), api, kernel32::file::Asked { handle, buffer, len: len.0 }, buffer_access, block.at())
 }
 
 /// `RtlNtStatusToDosError`。

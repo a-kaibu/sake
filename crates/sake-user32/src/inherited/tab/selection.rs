@@ -1,0 +1,37 @@
+//! TCM_SETCURSEL: 見出しを選ぶ。見えるタブは選びが替われば描き直す。
+
+use sake::end::End;
+use sake::win::Reply;
+use sake::win::ctx::Ctx;
+
+use super::{NONE, count, state_of};
+use super::super::Holder;
+use crate::User;
+use crate::seq::{self, Done, Effect, Step};
+
+/// TCM_SETCURSEL: 見出しの数 `count`・今の選び `selected` のタブで `index` を選んだ、(答え, 新しい選び)。
+///
+/// # 契約
+/// - 後: 範囲の中なら前の選びを答えて `index` を選び、範囲の外 (見出しが無いときも) なら -1 で選びはそのまま @test(sake::guests qlieconf::the_default_host_matches_windows) @kani(user_tab_select)
+#[must_use]
+pub(crate) const fn select(count: u32, selected: u32, index: u32) -> (u32, u32) {
+    if index < count { (selected, index) } else { (NONE, selected) }
+}
+
+/// TCM_SETCURSEL の `index`。
+///
+/// # 契約
+/// - 拒む: WM_CREATE を受けていないタブなら `End`
+/// - 後: [`select`] の答え。見えるタブの選びが替われば描き直しを求めてから答える @test(sake::guests sheettabs::the_default_host_matches_windows)
+pub(super) fn choose(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32) -> Result<Reply, End> {
+    let tab = state_of(ctx.dll_mut(), holder)?;
+    let (answer, selected) = select(count(tab)?, tab.selected, index);
+    let changed = tab.selected != selected;
+    tab.selected = selected;
+    if !changed || !holder.visible {
+        return Ok(Reply::Return(answer));
+    }
+    // 見えるタブは後の WM_PAINT で描き直す (guest/sheettabs.golden のシートの切り替え)。
+    let thread = ctx.thread();
+    seq::run(ctx, thread, vec![Step::Effect(Effect::Invalidate(holder.hwnd))], Done::Value(answer))
+}

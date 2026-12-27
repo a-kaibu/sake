@@ -90,7 +90,7 @@ pub(super) fn hold(user: &mut User, hwnd: Hwnd, hold: Hold) {
 /// - 拒む: [`super::late::later`] の拒むもの
 /// - 後: コントロールがあれば押し方を忘れ、`hwnd` が捕まえていれば捕まえをやめて動きを覚える @test(sake::guests dlgspy::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut User, &mut Env, Hwnd) -> Result<(), End>)]
-pub(super) fn release(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd) -> Result<(), End> {
+pub(crate) fn release(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd) -> Result<(), End> {
     if let Some(control) = user.control_mut(hwnd) {
         control.hold = None;
     }

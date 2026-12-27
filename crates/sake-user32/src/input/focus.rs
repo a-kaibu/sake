@@ -89,6 +89,18 @@ pub(crate) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result
 /// - 後: 上の列を始め、終われば `then` @test(sake::guests hidfocus::the_default_host_matches_windows) @test(sake::guests dlgmodeless::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Option<Hwnd>, Done) -> Result<Reply, End>)]
 pub(crate) fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, owner: Option<Hwnd>, then: Done) -> Result<Reply, End> {
+    let mut steps = vec![Step::Succeed];
+    steps.extend(activation(ctx, top, owner)?);
+    let thread = ctx.thread();
+    seq::run(ctx, thread, steps, then)
+}
+
+/// [`activate_hidden`] が送る、隠れた `top` を活性にする段。
+///
+/// # 契約
+/// - 拒む: [`activate_hidden`] の拒むもの
+/// - 後: 上の順の段 @test(sake::guests hidfocus::the_default_host_matches_windows) @test(sake::guests listclick::the_default_host_matches_windows)
+pub(crate) fn activation(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, owner: Option<Hwnd>) -> Result<Vec<Step>, End> {
     const API: &str = "SetFocus";
     if ctx.dll().windows.values().any(|window| crate::family::listed(window.family) && window.visible()) {
         return Err(unsupported(API, User32Case::InactiveAmongShown));
@@ -106,7 +118,6 @@ pub(crate) fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, owner: Opt
     };
     let send = |message, wparam, lparam| Step::Send(Send { hwnd: top, message, wparam, lparam, check: Check::Nothing });
     let mut steps = vec![
-        Step::Succeed,
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: top, after: OTHER_APP_WINDOW, rect: [0; 4], flags: input::SWP_ZORDER })),
         Step::Effect(activate),
         send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(previous)),
@@ -116,11 +127,10 @@ pub(crate) fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, owner: Opt
     // 持ち主のあるダイアログを活性にすると、持ち主も WM_WINDOWPOSCHANGING と WM_ACTIVATEAPP を受ける (guest/dlgownedless.golden)。
     if let Some(owner) = owner {
         let pos = Param::Pos(WindowPos { hwnd: owner, after: OTHER_APP_WINDOW, rect: [0; 4], flags: SWP_OWNER_RAISE });
-        steps.insert(2, Step::Send(Send { hwnd: owner, message: WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: pos, check: Check::Nothing }));
-        steps.insert(5, Step::Send(Send::values(owner, Words { message: WM_ACTIVATEAPP, wparam: 1, lparam: previous })));
+        steps.insert(1, Step::Send(Send { hwnd: owner, message: WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: pos, check: Check::Nothing }));
+        steps.insert(4, Step::Send(Send::values(owner, Words { message: WM_ACTIVATEAPP, wparam: 1, lparam: previous })));
     }
-    let thread = ctx.thread();
-    seq::run(ctx, thread, steps, then)
+    Ok(steps)
 }
 
 /// 呼んだスレッドのフォーカスのウィンドウ。無ければ 0。

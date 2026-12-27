@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 
 use super::*;
+use crate::listview::scroll::Width;
 
 proptest! {
     #[test]
@@ -10,5 +11,19 @@ proptest! {
         let padded = if text == 0 { 49 } else { text.unsigned_abs().saturating_add(10) };
         prop_assert_eq!(right, padded.min(column));
         prop_assert_eq!(label.hit(x), x >= 2 && i64::from(x) < i64::from(right));
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_miss_names_the_first_column_or_none(x in -5i32..700, widths in proptest::collection::vec(1u32..200, 1..4)) {
+        let columns: Vec<Width> = widths.iter().map(|&width| Width(width)).collect();
+        let total: u32 = widths.iter().sum();
+        let found = missed(x, &columns);
+        match u32::try_from(x) {
+            Ok(x) if x >= total => prop_assert_eq!(found, Some(-1)),
+            Ok(x) if x < widths.first().copied().unwrap_or(0) => prop_assert_eq!(found, Some(0)),
+            Ok(_) | Err(_) => prop_assert_eq!(found, None),
+        }
     }
 }

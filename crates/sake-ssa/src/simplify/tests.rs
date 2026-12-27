@@ -2,9 +2,9 @@
 
 use alloc::vec::Vec;
 
-use crate::ir::{Input, NoVector};
+use crate::ir::{Input, Node, NoVector, Value};
 
-use super::{Node, Seen, Table, Value};
+use super::{Seen, Table};
 
 fn empty_table(room: usize) -> Table<u32, Input, NoVector> {
     Table { nodes: Vec::new(), reached: Vec::new(), seen: Seen::with_room(room), zero: None, one: None, full: false }
