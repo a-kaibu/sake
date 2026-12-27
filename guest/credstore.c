@@ -221,8 +221,8 @@ static void domain(const char *name, const TARGET *target, DWORD flags) {
 static void limits(void) {
     CREDENTIAL c;
     static WCHAR longname[33000];
-    static const DWORD lengths[] = {256, 257, 512, 513, 514, 32767, 32768};
-    static const char *const names[] = {"256", "257", "512", "513", "514", "32767", "32768"};
+    static const DWORD lengths[] = {254, 255, 256, 512, 513, 32766, 32767};
+    static const char *const names[] = {"254", "255", "256", "512", "513", "32766", "32767"};
     DWORD i, j;
     for (i = 0; i < sizeof(lengths) / sizeof(lengths[0]); i++) {
         for (j = 0; j < 32999; j++) {
@@ -313,6 +313,7 @@ static void order(void) {
     clear(&c);
     c.target = L"sake-test-order:1";
     write("o.write", &c, 0);
+    domain_credential("o.generic.certificate", L"sake-test-order-gc", 5, 0);
     list("o.list", L"sake-test-order*", 0);
     clear(&c);
     c.target = L"sake-test-order:2";
@@ -345,6 +346,7 @@ static void order(void) {
     remove("o.delete.1", L"sake-test-order:1", 1, 0);
     remove("o.delete.2", L"sake-test-order:2", 1, 0);
     remove("o.delete.3", L"sake-test-order:3", 1, 0);
+    remove("o.delete.gc", L"sake-test-order-gc", 5, 0);
 }
 
 static void ansi(void) {
@@ -374,6 +376,72 @@ static void ansi(void) {
     }
     SetLastError(MARK);
     answer("a.delete", CredDeleteA(target, 1, 0));
+}
+
+/* domain の種類の拒む名前と、名前の合わせ方と、順序と、旗。 */
+static void rules(void) {
+    DWORD type;
+    CREDENTIAL c;
+    static const char *const types[] = {"0", "1", "2", "3", "4", "5", "6"};
+    domain_credential("r.plain", L"sake-test-plain", 2, L"plain");
+    domain_credential("r.nouser", L"sake-test-nouser", 2, 0);
+    domain_credential("r.emptyuser", L"sake-test-emptyuser", 2, L"");
+    domain_credential("r.colon", L"sake-test:r", 2, L"plain");
+    domain_credential("r.backslash", L"sake-test\\r", 2, L"plain");
+    domain_credential("r.star", L"sake-test-*", 2, L"plain");
+    domain_credential("r.visible.nouser", L"sake-test-visible", 4, 0);
+    domain_credential("r.cert.nouser", L"sake-test-cert2", 3, 0);
+    domain_credential("r.cert.colon", L"sake-test:cert", 3, L"@@BAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+    domain_credential("r.generic.certificate.user", L"sake-test-gc", 5, L"domain\\name");
+    domain_credential("r.generic.certificate.marshaled", L"sake-test-gc2", 5, L"@@BAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+    for (type = 1; type <= 6; type++) {
+        put(types[type]);
+        read("r.read.colon", L"sake-test:zz", type, 0);
+        put(types[type]);
+        read("r.read.backslash", L"sake-test\\zz", type, 0);
+    }
+    list("r.list", L"sake-test*", 0);
+    domain_credential("r.exact", L"deep.host.sake-test.example", 2, L"domain\\exact");
+    domain_credential("r.outer", L"*.sake-test.example", 2, L"domain\\outer");
+    domain_credential("r.inner", L"*.host.sake-test.example", 2, L"domain\\inner");
+    asked("r.ask.deep", L"deep.host.sake-test.example", 0, 0, 0, 0, 0);
+    asked("r.ask.other", L"other.host.sake-test.example", 0, 0, 0, 0, 0);
+    asked("r.ask.twolevels", L"a.b.sake-test.example", 0, 0, 0, 0, 0);
+    asked("r.ask.bare", L"sake-test.example", 0, 0, 0, 0, 0);
+    asked("r.ask.suffix", L"xsake-test.example", 0, 0, 0, 0, 0);
+    asked("r.ask.upper", L"DEEP.HOST.SAKE-TEST.EXAMPLE", 0, 0, 0, 0, 0);
+    asked("r.ask.dnsonly", L"sake-test-plain", 0, L"deep.host.sake-test.example", 0, 0, 0);
+    asked("r.ask.netbiosonly", L"sake-test-x", L"sake-test-plain", 0, 0, 0, 0);
+    asked("r.ask.notarget", 0, L"sake-test-plain", L"sake-test-plain", 0, 0, 0);
+    remove("r.x.exact", L"deep.host.sake-test.example", 2, 0);
+    remove("r.x.outer", L"*.sake-test.example", 2, 0);
+    remove("r.x.inner", L"*.host.sake-test.example", 2, 0);
+    remove("r.x.plain", L"sake-test-plain", 2, 0);
+    remove("r.x.nouser", L"sake-test-nouser", 2, 0);
+    remove("r.x.emptyuser", L"sake-test-emptyuser", 2, 0);
+    remove("r.x.visible", L"sake-test-visible", 4, 0);
+    remove("r.x.cert2", L"sake-test-cert2", 3, 0);
+    remove("r.x.certcolon", L"sake-test:cert", 3, 0);
+    remove("r.x.gc", L"sake-test-gc", 5, 0);
+    remove("r.x.gc2", L"sake-test-gc2", 5, 0);
+    remove("r.x.a", L"sake-test:a", 1, 0);
+
+    for (type = 0; type < 3; type++) {
+        clear(&c);
+        c.target = type == 0 ? L"sake-test-seq:b" : type == 1 ? L"sake-test-seq:c" : L"sake-test-seq:a";
+        write("s.write", &c, 0);
+    }
+    list("s.list", L"sake-test-seq*", 0);
+    clear(&c);
+    c.target = L"SAKE-TEST-SEQ:B";
+    write("s.rewrite", &c, 0);
+    list("s.list.rewritten", L"sake-test-seq*", 0);
+    read("s.read.flags4", L"sake-test-seq:a", 1, 4);
+    remove("s.delete.flags80000000", L"sake-test-seq:a", 1, 0x80000000u);
+    remove("s.delete.flags4", L"sake-test-seq:a", 1, 4);
+    remove("s.delete.a", L"sake-test-seq:a", 1, 0);
+    remove("s.delete.b", L"sake-test-seq:b", 1, 0);
+    remove("s.delete.c", L"sake-test-seq:c", 1, 0);
 }
 
 void entry(void) {
@@ -579,6 +647,7 @@ void entry(void) {
     order();
     ansi();
     limits();
+    rules();
     remove("x.server", L"sake-test-server", 2, 0);
     remove("x.server2", L"sake-test-server2", 2, 0);
     remove("x.colon", L"sake-test:d", 2, 0);
