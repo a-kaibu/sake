@@ -113,6 +113,10 @@ impl Merge {
                 }
                 return;
             }
+            (Pixels::Coded(format), _) => {
+                crate::texel::encode::drawn(format, source, self.mask, line);
+                return;
+            }
             (Pixels::Halves, _) => {
                 for ((old, new), wanted) in line.chunks_mut(2).zip(source).zip(self.mask) {
                     if wanted {

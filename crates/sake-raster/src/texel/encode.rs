@@ -4,10 +4,10 @@
 
 mod surface;
 
-pub use self::surface::{color, raw, stencil, depth_range, Cleared, depth};
+pub use self::surface::{color, drawn, raw, stencil, depth_range, Cleared, depth};
 pub(super) use self::surface::{SHARED};
 
-use super::{Coding, Field, fields};
+use super::{Channel, Coding, Field, fields};
 
 /// 32 ビットの浮動小数点の語の 1.0。
 const ONE: u32 = 0x3F80_0000;

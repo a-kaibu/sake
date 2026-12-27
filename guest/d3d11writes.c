@@ -97,6 +97,8 @@ void entry(void) {
         painted("blend", &into, colors, mix);
         painted(NULL, &into, under, replace);
         painted("masked", &into, colors, masked);
+        clear(&into, 1, 1, 1, 1);
+        painted("kept", &into, colors, masked);
         drop(&into);
     }
     put("d3d11writes: end\r\n");

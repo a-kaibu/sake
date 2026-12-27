@@ -16,23 +16,65 @@ pub fn color(format: u32, color: [u32; 4]) -> Option<Vec<u8>> {
     if format == SHARED {
         return Some(shared([r, g, b]).to_le_bytes().to_vec());
     }
-    let code = |field: &Field| {
-        let bits = field.channel.of(color);
-        match field.coding {
-            Coding::Single => single(bits),
-            Coding::Half => half(bits),
-            Coding::Small => small(bits, field.width),
-            Coding::Unorm => unorm(bits, ones(field.width), Tie::Even),
-            Coding::Srgb => srgb(bits, Tie::Up),
-            Coding::Snorm => snorm(bits, field.width),
-            Coding::Uint => uint(bits, field.width),
-            Coding::Sint => sint(bits, field.width),
-            Coding::Unused => 0,
-        }
-    };
+    let code = |field: &Field| coded(field, field.channel.of(color));
     let fields = fields(format)?;
     let codes: Vec<(u32, u32)> = fields.iter().map(|field| (code(field), field.width)).collect();
     Some(packed(&codes, super::super::bytes(fields)))
+}
+
+/// 欄 `field` の、値の語 `bits` の値。
+///
+/// # 契約
+/// - 後: 欄の書き方の値 @test(sake::guests d3d11clears::the_default_host_matches_windows)
+fn coded(field: &Field, bits: u32) -> u32 {
+    match field.coding {
+        Coding::Single => single(bits),
+        Coding::Half => half(bits),
+        Coding::Small => small(bits, field.width),
+        Coding::Unorm => unorm(bits, ones(field.width), Tie::Even),
+        Coding::Srgb => srgb(bits, Tie::Up),
+        Coding::Snorm => snorm(bits, field.width),
+        Coding::Uint => uint(bits, field.width),
+        Coding::Sint => sint(bits, field.width),
+        Coding::Unused => 0,
+    }
+}
+
+/// 描くときの欄の値。単精度はビットのまま、半精度は [`drawn_half`]、sRGB の真ん中の値は偶数へ丸める。
+///
+/// # 契約
+/// - 後: 欄の書き方の値 @test(sake::guests d3d11writes::the_default_host_matches_windows)
+fn drawing(field: &Field, bits: u32) -> u32 {
+    match field.coding {
+        Coding::Single => bits,
+        Coding::Half => drawn_half(bits),
+        Coding::Srgb => srgb(bits, Tie::Even),
+        _ => coded(field, bits),
+    }
+}
+
+/// DXGI_FORMAT_B8G8R8X8_UNORM。
+const IGNORED_ALPHA: u32 = 0x58;
+
+/// 画素のシェーダーが出した色 `source` を、形 `format` の画素 `line` の書く要素 `mask` の欄へ書く。
+///
+/// # 契約
+/// - 後: 書かない要素の欄は変わらない。色の画素の形でなければ何も変えない @test(sake::guests d3d11writes::the_default_host_matches_windows)
+pub fn drawn(format: u32, source: [u32; 4], mask: [bool; 4], line: &mut [u8]) {
+    let Some(fields) = fields(format) else { return };
+    let size = super::super::bytes(fields);
+    let mut word = line.iter().take(size).rev().fold(0u128, |word, byte| word << 8 | u128::from(*byte));
+    let mut at = 0u32;
+    for field in fields {
+        if field.channel.of(mask.map(u32::from)) != 0 {
+            let room = u128::from(ones(field.width)).unbounded_shl(at);
+            // 使わないアルファの欄には 0 を書く。
+            let code = if format == IGNORED_ALPHA && field.channel == Channel::Alpha { 0 } else { drawing(field, field.channel.of(source)) };
+            word = word & !room | u128::from(code).unbounded_shl(at);
+        }
+        at = at.saturating_add(field.width);
+    }
+    line.iter_mut().zip(word.to_le_bytes()).take(size).for_each(|(old, new)| *old = new);
 }
 
 /// 整数 `values` (赤・緑・青・アルファの語) の下の桁を、そのまま欄に置いた、形 `format` の一画素。
