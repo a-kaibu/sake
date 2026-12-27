@@ -1,4 +1,4 @@
-/* コモンコントロール版 5.82 の ToolbarWindow32 と CreateToolbarEx (中身は guest/toolbar.h)。 */
+/* コモンコントロール版 5.82 の ToolbarWindow32 (中身は guest/toolbar.h)。 */
 #include "toolbar.h"
 
 void entry(void) {

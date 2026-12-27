@@ -5180,13 +5180,13 @@ codepage = 1252
 
 [[guest]]
 name = "toolbar"
-about = "コモンコントロール版 5.82 の ToolbarWindow32 と CreateToolbarEx のゲスト (`guest/toolbar.c`、7-Zip File Manager)。"
+about = "コモンコントロール版 5.82 の ToolbarWindow32 のゲスト (`guest/toolbar.c`、7-Zip File Manager)。"
 golden = true
 codepage = 1252
 
 [[guest]]
 name = "toolbar6"
-about = "コモンコントロール版 6 の ToolbarWindow32 と CreateToolbarEx のゲスト (`guest/toolbar6.c`、7-Zip File Manager)。"
+about = "コモンコントロール版 6 の ToolbarWindow32 のゲスト (`guest/toolbar6.c`、7-Zip File Manager)。"
 golden = true
 codepage = 1252
 

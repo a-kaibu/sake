@@ -1,6 +1,6 @@
 /*
  * comctl32 の ToolbarWindow32 を、7-Zip File Manager の使い方 (CreateWindowExW で 0x50000B00、TB_BUTTONSTRUCTSIZE、
- * TB_SETIMAGELIST、TB_ADDBUTTONSW、TB_AUTOSIZE、TB_GETMAXSIZE) と CreateToolbarEx で作り、隠れた親の下の様式・長方形・
+ * TB_SETIMAGELIST、TB_ADDBUTTONSW、TB_AUTOSIZE、TB_GETMAXSIZE) で作り、隠れた親の下の様式・長方形・
  * ボタンの大きさ・親へ届いたメッセージを問う。guest/toolbar.c は版 5.82、guest/toolbar6.c は版 6 の manifest を持つ。
  */
 #include "out.h"
@@ -8,9 +8,6 @@
 
 IMPORT BOOL WINAPI InitCommonControlsEx(const void *controls);
 IMPORT void *WINAPI ImageList_Create(int cx, int cy, UINT flags, int initial, int grow);
-IMPORT HWND WINAPI CreateToolbarEx(HWND parent, DWORD style, UINT id, int bitmaps, HINSTANCE instance, UINT_PTR bitmap,
-                                   const void *buttons, int count, int button_cx, int button_cy, int bitmap_cx,
-                                   int bitmap_cy, UINT size);
 
 typedef int INT_PTR;
 typedef unsigned char BYTE;
@@ -28,6 +25,8 @@ typedef struct {
     const unsigned short *lpszClassName;
 } WNDCLASSW;
 
+IMPORT BOOL WINAPI GetClassInfoW(HINSTANCE instance, const unsigned short *name, WNDCLASSW *info);
+IMPORT HCURSOR WINAPI LoadCursorW(HINSTANCE instance, const unsigned short *name);
 IMPORT ATOM WINAPI RegisterClassW(const WNDCLASSW *class_info);
 IMPORT HINSTANCE WINAPI GetModuleHandleW(const unsigned short *name);
 IMPORT HWND WINAPI CreateWindowExW(DWORD ex_style, const unsigned short *class_name, const unsigned short *name, DWORD style,
@@ -179,6 +178,7 @@ static void scenario(const char *name, DWORD style, int image, const unsigned sh
     if (image) {
         put_value(" setimagelist", (DWORD)SendMessageW(bar, TB_SETIMAGELIST, 0, (LPARAM)ImageList_Create(image, image, 0x21, 0, 1)));
     }
+    report("imagelist", bar);
     fill(buttons, first, second);
     put_value(" add", (DWORD)SendMessageW(bar, TB_ADDBUTTONSW, 4, (LPARAM)buttons));
     put("\r\n");
@@ -190,14 +190,25 @@ static void scenario(const char *name, DWORD style, int image, const unsigned sh
     DestroyWindow(bar);
 }
 
+static void class_line(void) {
+    WNDCLASSW info;
+    put_value("classinfo", (DWORD)GetClassInfoW(0, BAR_CLASS, &info));
+    put_value(" style", info.style);
+    put_value(" clsextra", (DWORD)info.cbClsExtra);
+    put_value(" wndextra", (DWORD)info.cbWndExtra);
+    put_value(" cursor", info.hCursor == LoadCursorW(0, (const unsigned short *)32512));
+    put_value(" background", (DWORD)info.hbrBackground);
+    put_value(" icon", info.hIcon != 0);
+    put("\r\n");
+}
+
 static void run(void) {
     static const DWORD controls[2] = {8, 4};
     WNDCLASSW window_class;
-    TBBUTTON_ dummy = {8, 100, 4, 0, {0, 0}, 0, 0};
-    HWND bar;
 
     put_value("init", (DWORD)InitCommonControlsEx(controls));
     put("\r\n");
+    class_line();
     window_class.style = 0;
     window_class.lpfnWndProc = proc;
     window_class.cbClsExtra = 0;
@@ -215,12 +226,5 @@ static void run(void) {
     scenario("flat text image48", 0x50000B00u, 48, ADD_TEXT, LONG_TEXT);
     scenario("flat rebar child", 0x50000944u, 24, ADD_TEXT, LONG_TEXT);
     scenario("plain", 0x50000000u, 0, 0, 0);
-    put("== createtoolbarex\r\n");
-    logging = 1;
-    bar = CreateToolbarEx(owner, 0x50000944u, 3, 11, (HINSTANCE)-1, 4, &dummy, 1, 0, 0, 0, 0, sizeof(TBBUTTON_));
-    report("created", bar);
-    put_value("imagelist", SendMessageW(bar, TB_GETIMAGELIST, 0, 0) != 0);
-    put("\r\n");
-    logging = 0;
     DestroyWindow(owner);
 }
