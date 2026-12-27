@@ -26,7 +26,7 @@ fn gdi_text_length() {
 fn gdi_text_aligned() {
     let align: u32 = kani::any();
     let values: [i32; 5] = [kani::any(), kani::any(), kani::any(), kani::any(), kani::any()];
-    let [x, y, width, height, ascent] = values.map(i64::from);
+    let [x, y, width, height, ascent] = [i64::from(values[0]), i64::from(values[1]), i64::from(values[2]), i64::from(values[3]), i64::from(values[4])];
     let got = aligned(align, Point { x, y }, Size { width, height }, ascent);
     let across = if align & 6 == 2 { width } else if align & 6 == 6 { (width >> 1) + (width & 1) } else { 0 };
     let down = if align & 0x18 == 0x18 { ascent } else if align & 0x18 == 8 { height } else { 0 };
