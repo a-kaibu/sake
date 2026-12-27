@@ -8,6 +8,7 @@ pub mod creation;
 pub mod desc;
 pub mod glyph;
 pub mod operation;
+pub mod text;
 #[cfg(test)]
 mod tests;
 
@@ -32,6 +33,8 @@ pub struct Font {
     pub handle: u32,
     /// 読み込んだ字。
     pub atlas: Atlas,
+    /// スプライトを渡さない DrawText の使う自分のスプライト (0 はまだ無い)。
+    pub sprite: u32,
 }
 
 /// GDI のフォントと、選んだ DC。

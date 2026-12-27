@@ -18,7 +18,7 @@ use super::super::input::{WM_KEYUP, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::super::retrieve::{HTCLIENT, WM_NCHITTEST, WM_PAINT};
 use super::super::seq::{self, Check, Done, Effect, Param, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
 use super::super::wintext::{WM_GETTEXT, WM_GETTEXTLENGTH};
-use super::super::{Family, Hwnd, family};
+use super::super::{Family, Hwnd};
 use super::uistate::{SHOW_ALL, UIS_INITIALIZE};
 use super::{BUTTON_PROC, Creation, Derived, WM_CHANGEUISTATE, WM_QUERYUISTATE, WM_UPDATEUISTATE};
 
@@ -97,7 +97,7 @@ const fn restyled(style: u32, wparam: u32, lparam: u32) -> Option<u32> {
 /// - 後: 親とその上が全て見えていれば真 @test(sake::wizard wizrun_matches_japanese_windows)
 #[flux_rs::spec(fn(&User, Hwnd) -> bool)]
 fn seated(user: &User, hwnd: Hwnd) -> bool {
-    matches!(user.window(hwnd.0).map(|window| window.family), Some(Family::Child { parent, .. }) if family::shown(user, parent))
+    matches!(user.window(hwnd.0).map(|window| window.family), Some(Family::Child { parent, .. }) if user.windows.shown(parent))
 }
 
 /// ボタン `hwnd` の BM_SETSTYLE。
@@ -116,7 +116,7 @@ fn restyle(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, lparam: u32) ->
         Step::Error(WinError::INVALID_HANDLE),
         send(WM_STYLECHANGED),
     ];
-    if family::shown(ctx.dll(), hwnd) {
+    if ctx.dll().windows.shown(hwnd) {
         steps.push(Step::Effect(Effect::Invalidate(hwnd)));
     }
     let thread = ctx.thread();
@@ -154,7 +154,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32, [messa
             super::remember_font(ctx, hwnd, wparam)?;
             Ok(Reply::Return(0))
         }
-        WM_SETTEXT if family::shown(ctx.dll(), hwnd) => {
+        WM_SETTEXT if ctx.dll().windows.shown(hwnd) => {
             let reply = super::set_text(ctx, BUTTON_PROC, hwnd, lparam, None)?;
             if matches!(reply, Reply::Return(TRUE)) { super::paint::renamed(ctx, hwnd) } else { Ok(reply) }
         }
@@ -173,7 +173,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32, [messa
             super::paint::focus_moved(ctx, hwnd)?;
             ctx.fail(WinError::SUCCESS, 0)
         }
-        WM_UPDATEUISTATE if [wparam, lparam] == [SHOW_ALL, 0] && family::shown(ctx.dll(), hwnd) => super::paint::cued(ctx, hwnd),
+        WM_UPDATEUISTATE if [wparam, lparam] == [SHOW_ALL, 0] && ctx.dll().windows.shown(hwnd) => super::paint::cued(ctx, hwnd),
         WM_NCCALCSIZE | WM_NCPAINT | WM_STYLECHANGING | WM_IME_SETCONTEXT | WM_GETTEXT | WM_GETTEXTLENGTH | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_CHANGEUISTATE | WM_UPDATEUISTATE | WM_QUERYUISTATE => {
             def_window_proc_a(ctx, (hwnd, MessageNumber(message), Wparam(wparam), Lparam(lparam)))
         }

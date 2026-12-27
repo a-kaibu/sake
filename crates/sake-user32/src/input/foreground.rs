@@ -73,7 +73,7 @@ pub(crate) fn set_foreground_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,
         Bring::Foreground => return seq::run(ctx, at.thread, foreground_steps(ctx.dll(), handle), Done::Value(TRUE)),
         Bring::Already => return Ok(Reply::Return(TRUE)),
         Bring::Claim => {
-            if !window.plainly_captioned(ctx.dll().bars.has(handle)) {
+            if !crate::place::fit::plainly_captioned(window, ctx.dll().bars.has(handle)) {
                 return Err(unsupported(API, User32Case::NoActiveWindow));
             }
             take_activation(ctx, API, handle)?;

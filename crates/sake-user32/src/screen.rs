@@ -69,7 +69,7 @@ pub fn show(ctx: &mut Ctx<'_, '_, User>, screen: Hwnd, picture: &Rc<Frame>) -> R
     if user.window(screen.0).is_none() {
         return Err(state("映すウィンドウが無い"));
     }
-    if !super::family::shown(user, screen) {
+    if !user.windows.shown(screen) {
         return Ok(());
     }
     surfaces.cover(screen, |row, left, pixels| picture.bgrx_row(sake_mpeg1::Start { row, left }, pixels)).ok_or(state("映すウィンドウの親が無い"))?;
@@ -105,7 +105,7 @@ fn standing(ctx: &Ctx<'_, '_, User>, target: Hwnd) -> Result<Standing, End> {
     if !super::family::listed(user.window(parent.0).ok_or(state("子の親が無い"))?.family) {
         return Err(unsupported(API, User32Case::ChildOfChild));
     }
-    Ok(Standing { parent, open: super::family::shown(user, parent), visible: window.visible(), spot: child::spot(user, target)? })
+    Ok(Standing { parent, open: user.windows.shown(parent), visible: window.visible(), spot: child::spot(user, target)? })
 }
 
 /// 映す先の親が見えていることを確かめる。

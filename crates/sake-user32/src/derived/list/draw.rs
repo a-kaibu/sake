@@ -76,7 +76,7 @@ fn steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32, pass: Pass) -> Resu
 /// - 拒む: 見えていない一覧 (描かずに何を変えるか測っていない) は `End`
 /// - 後: 全体の領域 @test(sake::wizard wizlist_matches_japanese_windows)
 fn whole(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Region, End> {
-    if !super::super::super::family::shown(ctx.dll(), hwnd) {
+    if !ctx.dll().windows.shown(hwnd) {
         return Err(unmeasured());
     }
     Ok(Region::rect(seq::window_bounds(ctx, hwnd)?))

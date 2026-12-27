@@ -135,7 +135,7 @@ impl Tree for Real {
                         }
                         if let Step::Effect(Effect::Hide(hidden) | Effect::HideChild(hidden)) = step
                         {
-                            self.user.set_visible(&mut self.surfaces, hidden, Reach::Hidden);
+                            self.user.windows.set_visible(&mut self.surfaces, hidden, Reach::Hidden);
                         }
                     }
                     then

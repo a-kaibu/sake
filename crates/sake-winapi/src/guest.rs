@@ -43,6 +43,11 @@ impl<'a> Guest<'a> {
         Self { memory, process }
     }
 
+    /// 同じメモリを短い間だけ貸す。
+    pub fn reborrow(&mut self) -> Guest<'_> {
+        Guest { memory: &mut *self.memory, process: self.process }
+    }
+
     /// `at` から `N` バイトを読む。
     ///
     /// # Errors

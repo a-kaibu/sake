@@ -106,7 +106,7 @@ pub(super) fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (Hwnd, Lre
     if modal(ctx.dll(), handle).is_none() {
         return Err(unsupported(API, User32Case::EndNonDialog));
     }
-    let shown = crate::family::shown(ctx.dll(), handle);
+    let shown = ctx.dll().windows.shown(handle);
     let owned = modeless_owner(ctx.dll(), handle);
     let held = shown || crate::family::holds_focus(ctx.dll(), handle);
     let modal = modal_mut(ctx.dll_mut(), handle)?;
