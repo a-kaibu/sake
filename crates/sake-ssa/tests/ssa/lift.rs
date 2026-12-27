@@ -83,10 +83,7 @@ fn lifted_blocks_and_their_rewrites_match_the_reference() {
         for _ in 0..block.steps.len() {
             let inst = sake_cpu::exec::fetch_decode(&mut case.ram.clone(), eip).unwrap();
             // スタックの命令は、下の型の名前で数える (どの積み下ろしに届いたかを見る)。
-            seen.insert(match inst.op {
-                Op::Stack(stack) => kind(&stack),
-                op => kind(&op),
-            });
+            seen.insert(if let Op::Stack(stack) = inst.op { kind(&stack) } else { kind(&inst.op) });
             eip = eip.wrapping_add(u32::from(inst.len));
         }
         compare(&block, &case).unwrap_or_else(|error| panic!("種 {seed} (持ち上げ): {error}"));
