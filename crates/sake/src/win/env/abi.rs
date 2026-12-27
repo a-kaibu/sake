@@ -244,7 +244,7 @@ pub fn batch<R>(process: ProcessId, env: &mut Env<'_>, mut steps: impl FnMut(&mu
 
 /// `addr` へ `text` と終わりの 0 を書く。
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, &[u8]) -> Result<(), GuestError>)]
-pub(crate) fn write_c_string(process: ProcessId, env: &mut Env<'_>, addr: Va, text: &[u8]) -> Result<(), GuestError> {
+pub fn write_c_string(process: ProcessId, env: &mut Env<'_>, addr: Va, text: &[u8]) -> Result<(), GuestError> {
     let end = addr.wrapping_add(u32::try_from(text.len()).map_err(|_| GuestError::End(crate::win::state("書く文字列の長さ")))?);
     env.mem(process, |mem| mem.write(addr, text).and_then(|()| mem.write(end, &[0])))?.map_err(GuestError::Fault)
 }

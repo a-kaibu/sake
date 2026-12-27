@@ -14,7 +14,7 @@ use sake::win::args::{Hwnd, Lparam, MessageNumber, Wparam};
 use sake::win::callback::{Arg, Callback, Then};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::kernel32::codepage::{Length, read_bytes};
+use sake_kernel32::codepage::{Length, read_bytes};
 use sake::win::leaf;
 use sake_comctl32_core::sheet::{layout, template};
 use sake_save::Save;

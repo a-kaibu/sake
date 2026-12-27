@@ -22,7 +22,7 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{ComObject, DataLength, Flags, Offset, SeekOrigin};
 use crate::cases::ShlwapiCase;
 use sake::win::ctx::Ctx;
-use sake::win::kernel32::codepage::{Length, read_bytes};
+use sake_kernel32::codepage::{Length, read_bytes};
 use sake::win::ole32::com::{Counted, IID_IUNKNOWN, Interface, Released, S_OK, Slot, added, guid, released};
 use sake::win::state;
 use super::{Shlwapi, needs};
