@@ -1,5 +1,6 @@
 //! 遅延したフラグの試験。
 
+use sake_isa::Operands;
 use sake_cpu::exec::BlockLimit;
 use sake_cpu::{Cpu, Flags, Reg};
 use sake_harness::{CODE, Rng};
@@ -57,13 +58,13 @@ fn lazy_flags_match_the_reference_alu() {
             cpu.set_reg(B, b);
             cpu.flags = Flags::from_bits(prior);
             let ran = eval(&block, &cpu, &mut sake_harness::Code { base: 0, bytes: &[] }).unwrap();
-            let expected = op.apply(a, b, prior);
+            let expected = op.apply(Operands { a, b }, prior);
             assert_eq!(ran.cpu.flags.bits(), expected, "{op:?} a={a:#x} b={b:#x} prior={prior:#x} ({round})");
             // 参照実行器の alu の演算の、決めるビットだけを適用したものと同じ。
             let width = op.width;
             let update = match op.kind {
-                LazyKind::Add => sake_cpu::alu::add(width, a, b, false).1,
-                LazyKind::Sub => sake_cpu::alu::sub(width, a, b, false).1,
+                LazyKind::Add => sake_cpu::alu::add(width, Operands { a, b }, false).1,
+                LazyKind::Sub => sake_cpu::alu::sub(width, Operands { a, b }, false).1,
                 LazyKind::Logic => sake_cpu::alu::logic(width, a).1,
             };
             assert_eq!(update.within(op.defines()).apply(Flags::from_bits(prior)).bits(), expected, "{op:?}");

@@ -1,5 +1,6 @@
 //! 一つの命令の作用。
 
+use sake_isa::Operands;
 use crate::state::Masked;
 use sake_num::{Absent, OrAbsent as _};
 
@@ -21,10 +22,10 @@ impl<B: Bus> Ctx<'_, B> {
                 let a = self.read(width, dst)?;
                 let b = self.value(width, src)?;
                 let (result, update) = match op {
-                    Alu::Add => alu::add(width, a, b, false),
-                    Alu::Adc => alu::add(width, a, b, self.carry()),
-                    Alu::Sub | Alu::Cmp => alu::sub(width, a, b, false),
-                    Alu::Sbb => alu::sub(width, a, b, self.carry()),
+                    Alu::Add => alu::add(width, Operands { a, b }, false),
+                    Alu::Adc => alu::add(width, Operands { a, b }, self.carry()),
+                    Alu::Sub | Alu::Cmp => alu::sub(width, Operands { a, b }, false),
+                    Alu::Sbb => alu::sub(width, Operands { a, b }, self.carry()),
                     Alu::And => alu::logic(width, a & b),
                     Alu::Or => alu::logic(width, a | b),
                     Alu::Xor => alu::logic(width, a ^ b),
@@ -79,8 +80,8 @@ impl<B: Bus> Ctx<'_, B> {
                 let (low, high) = (RegRef::accumulator(width), RegRef::accumulator_high(width));
                 let (a, d) = (self.old.part(low), self.old.part(high));
                 let (pair, update) = match op {
-                    MulDiv::Mul => alu::mul(width, a, value),
-                    MulDiv::Imul => alu::imul(width, a, value),
+                    MulDiv::Mul => alu::mul(width, Operands { a, b: value }),
+                    MulDiv::Imul => alu::imul(width, Operands { a, b: value }),
                     MulDiv::Div => alu::div(width, alu::Pair { low: a, high: d }, value).map_err(|error| Exit::Trap(Trap::DivideError(error)))?,
                     MulDiv::Idiv => alu::idiv(width, alu::Pair { low: a, high: d }, value).map_err(|error| Exit::Trap(Trap::DivideError(error)))?,
                 };
@@ -92,7 +93,7 @@ impl<B: Bus> Ctx<'_, B> {
             Op::Imul { width, dst, a, b } => {
                 let a = self.read(width, a)?;
                 let b = b.absent_with(Absent::Omitted, || self.old.part(dst));
-                let (result, update) = alu::imul_truncating(width, a, b);
+                let (result, update) = alu::imul_truncating(width, Operands { a, b });
                 self.next.set_part(dst, result);
                 self.flags(update);
                 Done::NOTHING
@@ -125,7 +126,7 @@ impl<B: Bus> Ctx<'_, B> {
             }
             Op::Xadd { width, dst, src } => {
                 let a = self.read(width, dst)?;
-                let (sum, update) = alu::add(width, a, self.old.part(src), false);
+                let (sum, update) = alu::add(width, Operands { a, b: self.old.part(src) }, false);
                 self.flags(update);
                 self.next.set_part(src, a);
                 Done::store(self.write(width, dst, sum))
@@ -134,7 +135,7 @@ impl<B: Bus> Ctx<'_, B> {
                 let acc = RegRef::accumulator(width);
                 let expected = self.old.part(acc);
                 let found = self.read(width, dst)?;
-                let (_, update) = alu::sub(width, expected, found, false);
+                let (_, update) = alu::sub(width, Operands { a: expected, b: found }, false);
                 self.flags(update);
                 if expected == found {
                     Done::store(self.write(width, dst, self.old.part(src)))

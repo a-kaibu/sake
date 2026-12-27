@@ -1,6 +1,7 @@
 //! SSE・SSE2 の計算の性質。整数の欄は広い整数で計算して欄の幅で割った余り、実数の欄はホストの浮動小数点と比べる。
 //! 全ての丸め方と例外の旗の値は checks/x86-oracle が実 CPU と比べる。
 
+use sake_isa::Operands;
 use core::cmp::Ordering;
 
 use proptest::prelude::*;
@@ -82,16 +83,16 @@ proptest! {
             u64::try_from(value & most).unwrap()
         };
         let whole: Vec<u64> = cut(a, width).into_iter().zip(cut(b, width)).map(|(a, b)| expected(a, b)).collect();
-        prop_assert_eq!(&cut(lanes::lanewise(width, a, b, |x, y| lanes::int(op, width, x, y)), width), &whole);
+        prop_assert_eq!(&cut(lanes::lanewise(width, Operands { a, b }, |x, y| lanes::int(op, width, Operands { a: x, b: y })), width), &whole);
         let mut control = Mxcsr::INIT;
-        prop_assert_eq!(control.binary(Binary::Int(op, width), a, b).map(|value| cut(value, width)), Ok(whole));
+        prop_assert_eq!(control.binary(Binary::Int(op, width), Operands { a, b }).map(|value| cut(value, width)), Ok(whole));
     }
 
     /// 二つの値の実数の演算は、最も近い値への丸めならホストの演算と同じ。大小は、NaN か 0 どうしなら二つ目。
     #[test]
     fn real_lanes_match_the_host(op in one_of(&FLOATS), (size, a, b) in sized()) {
         let (x, y) = (value(size, a), value(size, b));
-        let made = sse::float(op, size, a, b, Mode::NEAREST);
+        let made = sse::float(op, size, Operands { a, b }, Mode::NEAREST);
         let picks = |first: bool| if first { a } else { b };
         let expected = match op {
             Float::Min => picks(x < y),
@@ -102,7 +103,7 @@ proptest! {
             Float::Add | Float::Sqrt | Float::Rcp | Float::Rsqrt | Float::Compare(_) => stored(size, x + y),
         };
         if matches!(op, Float::Min | Float::Max) {
-            prop_assert_eq!(made, min_max(size, a, b, op == Float::Max, false));
+            prop_assert_eq!(made, min_max(size, Operands { a, b }, op == Float::Max, Mode::NEAREST));
             prop_assert_eq!(made.bits, expected);
             prop_assert_eq!(made.raised.contains(Exceptions::INVALID), x.is_nan() || y.is_nan());
         } else if value(size, expected).is_nan() {
@@ -122,7 +123,7 @@ proptest! {
         for (predicate, holds) in Predicate::ALL.into_iter().zip(answers) {
             prop_assert_eq!(predicate.holds(order), holds, "{:?}", predicate);
             prop_assert_eq!(predicate.signaling(), matches!(predicate.number(), 1 | 2 | 5 | 6));
-            let made = sse::float(Float::Compare(predicate), size, a, b, Mode::NEAREST);
+            let made = sse::float(Float::Compare(predicate), size, Operands { a, b }, Mode::NEAREST);
             let all = if size == Size::Single { 0xFFFF_FFFF } else { u64::MAX };
             prop_assert_eq!(made.bits, if holds { all } else { 0 });
             let invalid = signals(size, a) || signals(size, b) || (order.is_none() && predicate.signaling());
@@ -141,7 +142,7 @@ proptest! {
             let update = sse.compare_flags(size, signaling, 3, b.into());
             prop_assert_eq!(update.map(|update| (update.mask(), update.value())), Ok((Flags::STATUS, flags)));
             let mut control = Mxcsr::INIT;
-            prop_assert_eq!(control.compare_flags(size, signaling, a.into(), b.into()).map(Update::value), Ok(flags));
+            prop_assert_eq!(control.compare_flags(size, signaling, Operands { a: a.into(), b: b.into() }).map(Update::value), Ok(flags));
             let invalid = signals(size, a) || signals(size, b) || (signaling && order.is_none());
             prop_assert_eq!(control.bits() & Exceptions::INVALID.bits() != 0, invalid);
             prop_assert_eq!(sse.mxcsr_bits(), control.bits());
@@ -156,7 +157,7 @@ proptest! {
         for (shape, touched) in [(Lanes::scalar(size), 1), (Lanes::packed(size), from.len())] {
             prop_assert_eq!(shape.size(), size);
             prop_assert_eq!(usize::try_from(shape.count()).unwrap(), touched);
-            let results: Vec<_> = from.iter().zip(&with).take(touched).map(|(a, b)| sse::float(op, size, *a, *b, Mode::NEAREST)).collect();
+            let results: Vec<_> = from.iter().zip(&with).take(touched).map(|(a, b)| sse::float(op, size, Operands { a: *a, b: *b }, Mode::NEAREST)).collect();
             let expected: Vec<u64> = results.iter().map(|result| result.bits).chain(from.iter().copied().skip(touched)).collect();
             let mut sse = Sse::INIT;
             sse.set_xmm(dst, a);
@@ -175,7 +176,7 @@ proptest! {
     fn unmasked_exceptions_stop(cases in prop::collection::vec((one_of(&FLOATS), sized()), 1..5), masked in any::<u8>(), old in 0..0x40u16) {
         let masks = exceptions(masked.into());
         let start = Mxcsr::from_bits(masks.bits() << 7 | old);
-        let results: Vec<_> = cases.iter().map(|(op, (size, a, b))| sse::float(*op, *size, *a, *b, Mode::NEAREST)).collect();
+        let results: Vec<_> = cases.iter().map(|(op, (size, a, b))| sse::float(*op, *size, Operands { a: *a, b: *b }, Mode::NEAREST)).collect();
         let mut control = start;
         let answer = control.settle(&results);
         let raised = results.iter().fold(0, |all, result| all | result.raised.bits());

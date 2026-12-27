@@ -3,6 +3,7 @@
 //! ホスト (試験の Wasm 実行器、Node のホスト) は、メモリのアクセス ([`Import::Load`]・
 //! [`Import::Store`]) を自分のメモリで答え、それ以外の import をここへ渡す。
 
+use sake_isa::Operands;
 use sake_cpu::alu::{self, Update};
 use sake_cpu::inst::MulDiv;
 use sake_cpu::Flags;
@@ -85,11 +86,11 @@ pub fn call(import: Import, args: &[i32], results: &mut [i32]) -> Result<(), Bad
     let done: Out = match import {
         Import::Load | Import::Store => return Err(BadCall::Memory(import)),
         Import::Add => {
-            let (result, change) = alu::add(width()?, u(arg(1)?), u(arg(2)?), arg(3)? != 0);
+            let (result, change) = alu::add(width()?, Operands { a: u(arg(1)?), b: u(arg(2)?) }, arg(3)? != 0);
             update(result, change)
         }
         Import::Sub => {
-            let (result, change) = alu::sub(width()?, u(arg(1)?), u(arg(2)?), arg(3)? != 0);
+            let (result, change) = alu::sub(width()?, Operands { a: u(arg(1)?), b: u(arg(2)?) }, arg(3)? != 0);
             update(result, change)
         }
         Import::Logic => {
@@ -124,8 +125,8 @@ pub fn call(import: Import, args: &[i32], results: &mut [i32]) -> Result<(), Bad
             let width = width_from(arg(1)?).ok_or(BadCall::Code(import))?;
             let (low, high, src) = (u(arg(2)?), u(arg(3)?), u(arg(4)?));
             let done = match op {
-                MulDiv::Mul => Ok(alu::mul(width, low, src)),
-                MulDiv::Imul => Ok(alu::imul(width, low, src)),
+                MulDiv::Mul => Ok(alu::mul(width, Operands { a: low, b: src })),
+                MulDiv::Imul => Ok(alu::imul(width, Operands { a: low, b: src })),
                 MulDiv::Div => alu::div(width, alu::Pair { low, high }, src),
                 MulDiv::Idiv => alu::idiv(width, alu::Pair { low, high }, src),
             };
@@ -135,7 +136,7 @@ pub fn call(import: Import, args: &[i32], results: &mut [i32]) -> Result<(), Bad
             }
         }
         Import::ImulTruncating => {
-            let (result, change) = alu::imul_truncating(width_from(arg(0)?).ok_or(BadCall::Code(import))?, u(arg(1)?), u(arg(2)?));
+            let (result, change) = alu::imul_truncating(width_from(arg(0)?).ok_or(BadCall::Code(import))?, Operands { a: u(arg(1)?), b: u(arg(2)?) });
             update(result, change)
         }
         Import::BitScan => {

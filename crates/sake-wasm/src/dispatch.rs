@@ -21,6 +21,7 @@
 //! バイト数 ([`Engine::held`]) に対する上限である。表から外した module は実行器へ返す
 //! ([`Engine::release`])。上限より大きな一つのブロックは置かず、その命令は参照実行器が実行する。
 
+use crate::abi::TrapCode;
 use sake_ordered::BTreeMap;
 
 use sake_cpu::exec::MemFault;
@@ -110,7 +111,7 @@ pub struct Called {
     /// そのうち、最適化の段のブロックが実行した命令の数 (つないだ先の段で数える)。
     pub optimized_steps: u64,
     /// トラップの種類と値。
-    pub trap: (i32, i32),
+    pub trap: TrapCode,
     /// 最後に失敗したメモリのアクセス。
     pub fault: Option<MemFault>,
     /// 書き込みが見張った頁を書いたので、呼び出しの途中でつなぎを全て外した。
@@ -127,7 +128,7 @@ pub enum Broken<E> {
     /// 知らない理由の番号。
     Code(i32),
     /// 知らないトラップ。
-    Trap(i32, i32),
+    Trap(TrapCode),
     /// Fault で返ったのに、失敗したアクセスが無い。
     NoFault,
     /// 実行量より多く実行した。

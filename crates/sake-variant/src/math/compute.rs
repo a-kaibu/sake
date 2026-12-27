@@ -6,6 +6,7 @@
 //! - 0 での商は、VT_DECIMAL と整数の商なら DISP_E_DIVBYZERO、他は DISP_E_OVERFLOW。
 //! - VT_EMPTY との積は、もう一方の値が何でも正の 0。
 
+use sake_cpu::Operands;
 use sake_num::{Absent, OrAbsent as _};
 use super::super::amount::{Amount, Kind, Stored, UNIT, Whole};
 use super::super::decimal::{Decimal, Precise, nearest};
@@ -143,10 +144,10 @@ fn real(sum: Sum, grade: Grade, left: &Amount, right: &Amount) -> Result<Made, R
     let (first, second) = (left.double()?, right.double()?);
     let (a, b) = (first.to_bits(), second.to_bits());
     let made = f64::from_bits(match sum {
-        Sum::Subtract => ieee::add(Size::Double, a, b, true, Mode::NEAREST),
-        Sum::Multiply => ieee::mul(Size::Double, a, b, Mode::NEAREST),
-        Sum::Divide => ieee::div(Size::Double, a, b, Mode::NEAREST),
-        Sum::Add | Sum::Whole | Sum::Rest => ieee::add(Size::Double, a, b, false, Mode::NEAREST),
+        Sum::Subtract => ieee::add(Size::Double, Operands { a, b }, true, Mode::NEAREST),
+        Sum::Multiply => ieee::mul(Size::Double, Operands { a, b }, Mode::NEAREST),
+        Sum::Divide => ieee::div(Size::Double, Operands { a, b }, Mode::NEAREST),
+        Sum::Add | Sum::Whole | Sum::Rest => ieee::add(Size::Double, Operands { a, b }, false, Mode::NEAREST),
     }.bits);
     if !made.is_finite() && (sum == Sum::Divide || grade != Grade::Single) {
         return Err(Refused::Overflow);

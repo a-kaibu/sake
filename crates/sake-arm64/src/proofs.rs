@@ -8,7 +8,8 @@
 
 mod spec;
 
-use crate::alu::{add_with_carry, divide, holds, logical_immediate, shift, unary};
+use sake_isa::Operands;
+use crate::alu::{Turned, add_with_carry, divide, holds, logical_immediate, shift, unary};
 use crate::decode::decode;
 use crate::exec::data::execute;
 use crate::inst::{Cond, Data, Inst, Shift, Unary};
@@ -186,11 +187,11 @@ fn any_size() -> Size {
 #[kani::unwind(1)]
 fn additions_stay_in_size() {
     let (size, a, b): (Size, u64, u64) = (any_size(), kani::any(), kani::any());
-    let (sum, _) = add_with_carry(size, a, b, kani::any());
+    let (sum, _) = add_with_carry(size, Operands { a, b }, kani::any());
     assert!(size.cut(sum) == sum);
     // 足した和から引くと元に戻る。
-    let (sum, _) = add_with_carry(size, a, b, false);
-    assert!(add_with_carry(size, sum, !b, true).0 == size.cut(a));
+    let (sum, _) = add_with_carry(size, Operands { a, b }, false);
+    assert!(add_with_carry(size, Operands { a: sum, b: !b }, true).0 == size.cut(a));
 }
 
 /// CMP の後の条件の名前が、比べた二つの値の大小の通り。
@@ -198,7 +199,7 @@ fn additions_stay_in_size() {
 #[kani::unwind(6)]
 fn addition_flags_mean_what_the_comparisons_say() {
     let (size, a, b): (Size, u64, u64) = (any_size(), kani::any(), kani::any());
-    let (_, flags) = add_with_carry(size, a, !b, true);
+    let (_, flags) = add_with_carry(size, Operands { a, b: !b }, true);
     let (a, b) = (size.cut(a), size.cut(b));
     // 符号のビットを裏返すと、符号つきの順が符号なしの順になる。
     let (above, below) = (a ^ size.sign(), b ^ size.sign());
@@ -234,7 +235,7 @@ fn shifts_match_their_definition() {
 #[kani::unwind(7)]
 fn logical_immediates_are_never_zero_or_all_ones() {
     let size = any_size();
-    if let Some(value) = logical_immediate(size, kani::any(), kani::any(), kani::any()) {
+    if let Some(value) = logical_immediate(size, kani::any(), Turned { immr: kani::any(), imms: kani::any() }) {
         assert!(value != 0 && value != size.cut(u64::MAX) && size.cut(value) == value);
     }
 }
@@ -263,7 +264,7 @@ fn leading_bits_match_their_definition() {
 #[kani::unwind(1)]
 fn divisions_never_panic_and_stay_in_size() {
     let (size, a, b): (Size, u64, u64) = (any_size(), kani::any(), kani::any());
-    let quotient = divide(size, kani::any(), a, b);
+    let quotient = divide(size, kani::any(), Operands { a, b });
     assert!(size.cut(quotient) == quotient);
     assert!(size.cut(b) != 0 || quotient == 0);
 }
