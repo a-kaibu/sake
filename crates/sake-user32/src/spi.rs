@@ -23,6 +23,8 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_user32_core::mapping::extent;
+use sake_user32_core::paging::word_bytes;
 use sake_num::{Absent, OrAbsent};
 use sake_num::Clamped;
 use sake::win::args::{Flags, Number};
@@ -115,7 +117,8 @@ pub(crate) fn work_area(screen: Screen) -> Option<super::Rect> {
 pub(crate) fn area(screen: Screen) -> Option<Area> {
     let work = work_area(screen)?;
     let (width, height) = screen.size();
-    Some(Area { screen: Extent { width, height }, work: Extent { width: work.right.saturating_sub(work.left), height: work.bottom.saturating_sub(work.top) } })
+    let span = extent(work);
+    Some(Area { screen: Extent { width, height }, work: Extent { width: span.width, height: span.height } })
 }
 
 /// SPI_GETNONCLIENTMETRICS。
@@ -163,7 +166,7 @@ fn read_size(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, out: Va) -> Result
 #[flux_rs::spec(fn(&mut Ctx<User>, Request, &[u32]) -> Result<Answer, End>)]
 fn fixed(ctx: &mut Ctx<'_, '_, User>, request: Request, words: &'static [u32]) -> Result<Answer, End> {
     let Request { encoding, param, out, .. } = request;
-    let size = u32::clamped(words.len().saturating_mul(4));
+    let size = u32::clamped(word_bytes(words.len()));
     if param != size || read_size(ctx, encoding, out)? != size {
         return Err(unsupported(api_name(encoding), User32Case::UnmeasuredStructParam));
     }
@@ -190,7 +193,7 @@ fn access_keys(ctx: &mut Ctx<'_, '_, User>, access: Access, request: Request) ->
         Access::Set(_) => {
             let mut words = Vec::new();
             for at in 1..=ctx.dll().access.words(kind).len() {
-                let offset = u32::try_from(at.saturating_mul(4)).map_err(|_| sake::win::state("補助の設定の大きさ"))?;
+                let offset = u32::try_from(word_bytes(at)).map_err(|_| sake::win::state("補助の設定の大きさ"))?;
                 words.push(read_size(ctx, encoding, out.wrapping_add(offset))?);
             }
             for (slot, word) in ctx.dll_mut().access.words_mut(kind).iter_mut().zip(words) {

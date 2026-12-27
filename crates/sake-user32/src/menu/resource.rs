@@ -9,7 +9,8 @@
 //! - 種類の 0x0004 は右寄せ (MFT_RIGHTJUSTIFY) と読む (guest/menuflag.golden)。持ち主が描く項目のデータは名前の番地で、古い形では名前が付かない。
 //! - 名前の空の項目は名前の無い項目 (区切り) になる。
 
-use sake_user32_core::menutemplate::{Marks, Masks, Old, Page, Within, address, aligned, extended, justified, old, skipped, to_page_end};
+use sake_user32_core::menutemplate::{Marks, Masks, Old, aligned, extended, justified, old, skipped};
+use sake_user32_core::paging::{Page, Within, address, to_page_end};
 use sake_num::{Absent, OrAbsent};
 use sake::win::args::Hinstance;
 use super::item::{Fields, KINDS, Kind, Label, MFS_CHECKED, MFS_DISABLED, MFS_GRAYED, MFT_OWNERDRAW, MFT_RIGHTORDER, ItemState};

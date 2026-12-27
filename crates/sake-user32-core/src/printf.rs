@@ -213,6 +213,47 @@ pub fn arguments(format: &[u8]) -> Option<Vec<Argument>> {
     Some(out)
 }
 
+/// 整数の幅と精度と桁の数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Digits {
+    /// 幅。
+    pub width: i32,
+    /// 精度。
+    pub precision: i32,
+    /// 桁の数。
+    pub digits: i32,
+}
+
+/// 整数に足りない文字の数 (負なら足りている)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shortfall {
+    /// 精度に足りない 0。
+    pub zeros: i32,
+    /// 幅に足りない文字。
+    pub fill: i32,
+}
+
+/// 整数を精度と幅に合わせるのに足りない文字の数。`#` の `0x` は幅に数えない。
+///
+/// # 契約
+/// - 後: 0 は精度から桁の数を引いた数、詰める文字は幅から桁・その 0 (負なら 0)・`-` を引いた数 (32 ビットで回り込む) @test(shortfalls_add_up_to_the_width) @kani(printf_fill_and_refusal) @test(sake::guests printfint::the_default_host_matches_windows)
+#[must_use]
+pub const fn shortfall(Digits { width, precision, digits }: Digits, negative: bool) -> Shortfall {
+    let zeros = precision.wrapping_sub(digits);
+    let written = if zeros > 0 { zeros } else { 0 };
+    let sign: i32 = if negative { 1 } else { 0 };
+    Shortfall { zeros, fill: width.wrapping_sub(digits).wrapping_sub(written).wrapping_sub(sign) }
+}
+
+/// 幅 `width` の欄の、長さ `length` の並びに足りない文字の数。
+///
+/// # 契約
+/// - 後: 幅と長さの差 (32 ビットで回り込む) @test(shortfalls_add_up_to_the_width)
+#[must_use]
+pub const fn short_of(Spec { width, .. }: Spec, length: i32) -> i32 {
+    width.wrapping_sub(length)
+}
+
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
@@ -240,6 +281,18 @@ mod tests {
         #[test]
         fn only_ascii_units_have_an_ascii_value(unit in prop_oneof![0u16..0x200, any::<u16>()]) {
             prop_assert_eq!(ascii(unit), u8::try_from(unit).ok().filter(u8::is_ascii));
+        }
+    }
+
+    proptest! {
+        #[test]
+        fn shortfalls_add_up_to_the_width(width in 0i32..100, precision in -1i32..100, digits in 1i32..20, negative: bool) {
+            let got = super::shortfall(super::Digits { width, precision, digits }, negative);
+            prop_assert_eq!(got.zeros, precision.saturating_sub(digits));
+            let used = digits.saturating_add(got.zeros.max(0)).saturating_add(i32::from(negative));
+            prop_assert_eq!(got.fill, width.saturating_sub(used));
+            let spec = super::Spec { left: false, prefix: false, zero: false, width, precision, size: super::Size::Plain };
+            prop_assert_eq!(super::short_of(spec, digits), width.saturating_sub(digits));
         }
     }
 }

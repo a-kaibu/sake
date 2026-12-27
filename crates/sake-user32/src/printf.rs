@@ -12,6 +12,8 @@
 //! 測っていない形 (1252 の表に無い文字を A 版へ書く、932 で変換できない列のある文字列を W 版へ書く、精度が二バイトの `%c` を切る、-1 でない負の精度と `0`・`%p` の組) は
 //! 扱わない使い方として止める。
 
+use sake_user32_core::longs::Halves;
+use sake_user32_core::printf::{Digits, Shortfall, short_of, shortfall};
 use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
@@ -102,9 +104,8 @@ struct Padding {
 /// # 契約
 /// - 後: 精度から桁の数を引いた数の 0 と、幅から桁・その 0・`-` を引いた数の詰める文字 (どちらも負なら 0。32 ビットで回り込む) @kani(printf_fill_and_refusal) @test(sake::guests printfint::the_default_host_matches_windows)
 fn padding(width: i32, precision: i32, digits: i32, negative: bool) -> Padding {
-    let zeros = precision.wrapping_sub(digits);
-    let width = width.wrapping_sub(digits).wrapping_sub(zeros.max(0)).wrapping_sub(i32::from(negative));
-    Padding { zeros: positive(zeros), fill: positive(width) }
+    let Shortfall { zeros, fill } = shortfall(Digits { width, precision, digits }, negative);
+    Padding { zeros: positive(zeros), fill: positive(fill) }
 }
 
 /// 出力が途中で止まったときの、終わりの 0 の位置と返す数。
@@ -212,7 +213,7 @@ impl Page {
     #[flux_rs::sig(fn(&mut Self, Spec, &[u16], bool) -> Result<Result<(), Stop>, End>)]
     fn text(&mut self, spec: Spec, text: &[u16], converted: bool) -> Result<Result<(), Stop>, End> {
         let length = i32::try_from(text.len()).map_err(|_| state("文字の並びの長さ"))?;
-        let fill = positive(spec.width.wrapping_sub(length));
+        let fill = positive(short_of(spec, length));
         let start = self.units.len();
         if converted && text.len().saturating_add(fill) >= self.room() {
             return Ok(Err(Stop { end: start, count: start }));
@@ -363,7 +364,7 @@ impl Stack<'_, '_> {
                     Ok(high) => high,
                     Err(reply) => return Ok(Err(reply)),
                 };
-                let value = u64::from(value) | u64::from(high) << 32;
+                let value = Halves { low: value, high }.whole();
                 let long = value.cast_signed();
                 let number = if kind == Kind::Signed { (long < 0, long.unsigned_abs()) } else { (false, value) };
                 return integer(self.api, page, kind, spec, number).map(Ok);
