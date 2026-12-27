@@ -1,16 +1,21 @@
 //! テキストの形式 (IDWriteTextFormat から IDWriteTextFormat3) の値と、受ける範囲。
 
 use sake_save::Save;
-use super::real;
-use sake::win::Reply;
+use sake_winapi::step::Answer;
 
+use crate::real;
+
+mod calls;
+mod getters;
 mod values;
 
-pub(super) use values::{Design, Spacing, Trimming};
+pub use calls::*;
+pub use getters::*;
+pub use values::{Design, Spacing, Trimming};
 
 /// 一つの番号を据えて読むだけの性質。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Choice {
+pub enum Choice {
     /// 行の中の揃え (DWRITE_TEXT_ALIGNMENT)。
     Text,
     /// 段落の揃え (DWRITE_PARAGRAPH_ALIGNMENT)。
@@ -33,7 +38,7 @@ pub(super) enum Choice {
 
 /// [`Choice`] ごとの値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Choices {
+pub struct Choices {
     text: u32,
     paragraph: u32,
     wrapping: u32,
@@ -47,13 +52,14 @@ pub(super) struct Choices {
 
 impl Choices {
     /// 作ったばかりの形式の値: 最後の行は折り返し、他は 0。
-    pub(super) const NEW: Choices = Choices { text: 0, paragraph: 0, wrapping: 0, reading: 0, flow: 0, vertical: 0, last_line: 1, optical: 0, axes: 0 };
+    pub const NEW: Choices = Choices { text: 0, paragraph: 0, wrapping: 0, reading: 0, flow: 0, vertical: 0, last_line: 1, optical: 0, axes: 0 };
 
     /// 今の値。
     ///
     /// # 契約
     /// - 後: 最後に据えた値 @kani(dwrite_choice_steps) @test(sake::guests dwformat::the_default_host_matches_windows)
-    pub(super) const fn get(&self, choice: Choice) -> u32 {
+    #[must_use]
+    pub const fn get(&self, choice: Choice) -> u32 {
         match choice {
             Choice::Text => self.text,
             Choice::Paragraph => self.paragraph,
@@ -73,7 +79,7 @@ impl Choices {
     /// - 拒む: 受けない値 ([`stored`] が `None`) なら偽で何も変えない
     /// - 後: その性質だけが [`stored`] の値になって真 @kani(dwrite_choice_steps) @test(sake::guests dwformat::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, Choice, u32) -> bool)]
-    pub(super) const fn set(&mut self, choice: Choice, given: u32) -> bool {
+    pub const fn set(&mut self, choice: Choice, given: u32) -> bool {
         let Some(value) = stored(choice, given) else { return false };
         let place = match choice {
             Choice::Text => &mut self.text,
@@ -110,7 +116,7 @@ const fn stored(choice: Choice, given: u32) -> Option<u32> {
 
 /// 読む方法が返す、作るときの値とタブの幅。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Shown {
+pub enum Shown {
     /// 太さ。
     Weight,
     /// 傾き。
@@ -125,25 +131,25 @@ pub(super) enum Shown {
 
 /// 一つのテキストの形式。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub(super) struct Format {
+pub struct Format {
     /// 書体の集まりのポインタ。
-    pub(super) collection: u32,
+    pub collection: u32,
     /// フォントのファミリーの名前 (渡されたまま)。
-    pub(super) family: Vec<u16>,
+    pub family: Vec<u16>,
     /// 地域の名前 (ASCII の英字は小文字)。
-    pub(super) locale: Vec<u16>,
+    pub locale: Vec<u16>,
     /// フォントの選び方と大きさ。
-    pub(super) design: Design,
+    pub design: Design,
     /// 番号の性質。
-    pub(super) choices: Choices,
+    pub choices: Choices,
     /// タブの幅。
-    pub(super) tab: u32,
+    pub tab: u32,
     /// 行の間隔。
-    pub(super) spacing: Spacing,
+    pub spacing: Spacing,
     /// 切り方。
-    pub(super) trimming: Trimming,
+    pub trimming: Trimming,
     /// 切り詰めの印のゲストのオブジェクト (無ければ 0)。
-    pub(super) sign: u32,
+    pub sign: u32,
 }
 
 impl Format {
@@ -152,7 +158,8 @@ impl Format {
     /// # 契約
     /// - 前: `design` は [`Design::accepted`] @caller
     /// - 後: タブの幅は大きさの 4 倍、他の性質は既定の値 @test(sake::guests dwformat::the_default_host_matches_windows)
-    pub(super) const fn new(collection: u32, family: Vec<u16>, locale: Vec<u16>, design: Design) -> Format {
+    #[must_use]
+    pub const fn new(collection: u32, family: Vec<u16>, locale: Vec<u16>, design: Design) -> Format {
         Format {
             collection,
             family,
@@ -170,20 +177,21 @@ impl Format {
     ///
     /// # 契約
     /// - 後: 大きさとタブの幅は今の語を ST(0) で、他は作ったときの番号を EAX で返す @kani(dwrite_format_answers) @test(sake::guests dwformat::the_default_host_matches_windows)
-    pub(super) const fn shown(&self, shown: Shown) -> Reply {
+    #[must_use]
+    pub const fn shown(&self, shown: Shown) -> Answer {
         match shown {
-            Shown::Weight => Reply::Return(self.design.weight),
-            Shown::Style => Reply::Return(self.design.style),
-            Shown::Stretch => Reply::Return(self.design.stretch),
-            Shown::Size => Reply::ReturnSingle(self.design.size),
-            Shown::Tab => Reply::ReturnSingle(self.tab),
+            Shown::Weight => Answer::new(self.design.weight),
+            Shown::Style => Answer::new(self.design.style),
+            Shown::Stretch => Answer::new(self.design.stretch),
+            Shown::Size => Answer::single(self.design.size),
+            Shown::Tab => Answer::single(self.tab),
         }
     }
 }
 
 /// 名前の写し方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Copy {
+pub enum Copy {
     /// 入れ物が 0 単位: 何も書かずに足りない失敗。
     Nothing,
     /// 入れ物が 0x7FFFFFFF 単位を超える: 終わりの 0 だけを書いて引数の失敗。
@@ -194,11 +202,16 @@ pub(super) enum Copy {
     Whole,
 }
 
+/// 入れ物の大きさ (単位の数)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Room(pub u32);
+
 /// `length` 単位の名前を `size` 単位の入れ物へ写す写し方。
 ///
 /// # 契約
 /// - 後: 書く単位は終わりの 0 を含めて `size` を超えず、入るならちょうど `length` + 1 @kani(dwrite_name_copy) @test(sake::guests dwformat::the_default_host_matches_windows)
-pub(super) const fn copy(length: u32, size: u32) -> Copy {
+#[must_use]
+pub const fn copy(length: u32, Room(size): Room) -> Copy {
     match size {
         0 => Copy::Nothing,
         0x8000_0000..=u32::MAX => Copy::TooLarge,
@@ -206,3 +219,8 @@ pub(super) const fn copy(length: u32, size: u32) -> Copy {
         _ => Copy::Part(size.wrapping_sub(1)),
     }
 }
+
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod tests;
