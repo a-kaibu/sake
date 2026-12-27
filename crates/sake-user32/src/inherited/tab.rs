@@ -184,7 +184,7 @@ fn count(tab: &Tab) -> Result<u32, End> {
 pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     let holder = holder(ctx.dll(), API, hwnd.0)?;
     // 見えるタブの見出しやフォントを替えると描き直しが要る (Windows で測っていない)。
-    if holder.visible && matches!(message.0, TCM_SETCURSEL | TCM_INSERTITEMA | TCM_SETITEMA | TCM_HIGHLIGHTITEM | WM_SETFONT | WM_STYLECHANGED) {
+    if holder.visible && matches!(message.0, TCM_INSERTITEMA | TCM_SETITEMA | TCM_HIGHLIGHTITEM | WM_SETFONT | WM_STYLECHANGED) {
         return Err(unsupported(API, User32Case::VisibleControlRepaint));
     }
     match message.0 {
@@ -218,8 +218,14 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
         TCM_SETCURSEL => {
             let tab = state_of(ctx.dll_mut(), holder)?;
             let (answer, selected) = select(count(tab)?, tab.selected, wparam.0);
+            let changed = tab.selected != selected;
             tab.selected = selected;
-            Ok(Reply::Return(answer))
+            if !changed || !holder.visible {
+                return Ok(Reply::Return(answer));
+            }
+            // 見えるタブは後の WM_PAINT で描き直す (guest/sheettabs.golden のシートの切り替え)。
+            let thread = ctx.thread();
+            seq::run(ctx, thread, vec![Step::Effect(Effect::Invalidate(holder.hwnd))], Done::Value(answer))
         }
         TCM_GETITEMRECT => item_rect(ctx, holder, wparam.0, lparam.0),
         WM_ERASEBKGND if holder.visible => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),

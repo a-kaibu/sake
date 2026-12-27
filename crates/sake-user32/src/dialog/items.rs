@@ -40,7 +40,7 @@ fn get_dlg_item(ctx: &mut Ctx<'_, '_, User>, (hwnd, id): (Hwnd, Number)) -> Resu
     }
 }
 
-/// ダイアログ `dialog` の並び: 並びの順の子。中を並べる親は、その子を代わりに並べる。
+/// ダイアログ `dialog` の並び: 並びの順の子。中を並べる親は、見えればその子を代わりに並べる。
 pub(super) fn listed(user: &User, dialog: Hwnd, api: &'static str) -> Result<(Vec<Hwnd>, Vec<bool>), End> {
     let children = |hwnd: Hwnd| user.window(hwnd.0).map(|window| window.children.iter().rev().copied().collect::<Vec<_>>()).absent_default(Absent::NotFound);
     let (mut found, mut stops) = (Vec::new(), Vec::new());
@@ -48,7 +48,9 @@ pub(super) fn listed(user: &User, dialog: Hwnd, api: &'static str) -> Result<(Ve
     while let Some(child) = rest.pop() {
         let Some(window) = user.window(child.0) else { continue };
         match tabbing::node(Styles { style: window.style, ex_style: window.ex_style }) {
-            tabbing::Node::Parent => rest.extend(children(child)),
+            tabbing::Node::Parent if window.visible() => rest.extend(children(child)),
+            // 隠れた子ダイアログは中も自身も並ばない (プロパティシートの隠れたページ、guest/sheettabs.golden)。
+            tabbing::Node::Parent => {}
             tabbing::Node::Leaf { stop } => {
                 found.push(child);
                 stops.push(stop);

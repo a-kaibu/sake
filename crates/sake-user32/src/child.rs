@@ -454,7 +454,7 @@ pub(super) fn refused(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: CreateStep)
 /// 自分で壊す子の WM_UAHDESTROYWINDOW が戻った後に送る列: 親へ知らせ、WS_VISIBLE の子を隠す。見える親の中のボタンと Static は、隠す代わりに親を描き直す。
 ///
 /// # 契約
-/// - 拒む: [`hide_steps`] の拒む形か、フォーカスのある WS_VISIBLE の無い子 (Windows で測っていない) なら `End`
+/// - 拒む: フォーカスを中に持つ見える子か、フォーカスのある WS_VISIBLE の無い子 (Windows で測っていない) なら `End`
 /// - 後: 親への WM_PARENTNOTIFY (WM_DESTROY、[`tell_parent`]) と、WS_VISIBLE なら [`hide_steps`] @test(sake::guests childdlg::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)。見える親の中の WS_VISIBLE のボタンと Static は、親を消し直す列 ([`super::control::hide::change_shown`]) @test(sake::guests shownctl::the_default_host_matches_windows)
 pub(super) fn leave_steps(user: &User, hwnd: Hwnd, parent: Hwnd, id: u32) -> Result<Vec<Step>, End> {
     let mut steps = Vec::from_iter(tell_parent(user, hwnd, WM_DESTROY, id));
@@ -462,7 +462,11 @@ pub(super) fn leave_steps(user: &User, hwnd: Hwnd, parent: Hwnd, id: u32) -> Res
         // 見える親の中のボタンと Static は、手続きへ何も送らず親を描き直す (Windows 実機 guest/shownctl.golden の destroy)。
         steps.extend(repaint);
     } else if user.window(hwnd.0).is_some_and(super::Window::visible) {
-        steps.extend(hide_steps(user, hwnd, parent, "DestroyWindow")?);
+        // フォーカスを中に持つ見える子を壊す形は測っていない。
+        if super::family::shown(user, hwnd) && super::family::holds_focus(user, hwnd) {
+            return Err(unsupported("DestroyWindow", User32Case::ChildInShownParent));
+        }
+        steps.extend(hide_steps(user, hwnd, parent)?);
     } else if focused(user, hwnd) {
         return Err(unsupported("DestroyWindow", User32Case::DestroyHiddenFocus));
     }
@@ -484,30 +488,31 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd) -> Res
 /// ShowWindow(SW_HIDE) で、親 `parent` の中の WS_VISIBLE のゲストのクラスの子 `hwnd` を隠す。
 ///
 /// # 契約
-/// - 拒む: [`hide_steps`] の拒む形なら `End`
-/// - 後: WM_SHOWWINDOW (0) を送り、WS_VISIBLE を下ろして 0x18 (前は WS_VISIBLE だった) を返す列を始める。最後のエラーは、フォーカスを移すときだけ 0 にする @test(sake::guests childmove::the_default_host_matches_windows) @test(sake::guests dlgchild::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
+/// - 拒む: 見える子自身にフォーカスがあるか、[`hide_steps`] の拒む形なら `End`
+/// - 後: WM_SHOWWINDOW (0) を送り、WS_VISIBLE を下ろして 0x18 (前は WS_VISIBLE だった) を返す列を始める。最後のエラーは、フォーカスを移すときだけ 0 にする @test(sake::guests childmove::the_default_host_matches_windows) @test(sake::guests dlgchild::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows) @test(sake::guests sheettabs::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd) -> Result<Reply, End>)]
 pub(super) fn hide(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd) -> Result<Reply, End> {
     let thread = ctx.thread();
-    let steps = hide_steps(ctx.dll(), hwnd, parent, "ShowWindow")?;
+    // フォーカスのある見える子を隠す形は測っていない。子孫にあるフォーカスは残る (guest/sheettabs.golden)。
+    if super::family::shown(ctx.dll(), hwnd) && focused(ctx.dll(), hwnd) {
+        return Err(unsupported("ShowWindow", User32Case::ChildInShownParent));
+    }
+    let steps = hide_steps(ctx.dll(), hwnd, parent)?;
     seq::run(ctx, thread, steps, Done::Value(super::input::api::WAS_VISIBLE))
 }
 
 /// 親 `parent` の子 `hwnd` を隠す段。
 ///
 /// # 契約
-/// - 拒む: 見える子の中にフォーカスがあれば (Windows で測っていない) `ChildInShownParent`。子か親が無ければ内部の不変条件の違反
+/// - 拒む: 子か親が無ければ内部の不変条件の違反
 /// - 後: WM_SHOWWINDOW (0) を送り、WS_VISIBLE を下ろす段。見えていれば、親が WS_CLIPCHILDREN でも [`conceal_steps`] (guest/mcivideo.golden の hide)。見えていなくて `hwnd` 自身にフォーカスがあれば親へ移す段を足す (子孫にあるフォーカスは残る。guest/childnest.golden の inner.hidden・child.hidden.focused) @test(sake::guests childmove::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests childseen::the_default_host_matches_windows)
-fn hide_steps(user: &User, hwnd: Hwnd, parent: Hwnd, api: &'static str) -> Result<Vec<Step>, End> {
+fn hide_steps(user: &User, hwnd: Hwnd, parent: Hwnd) -> Result<Vec<Step>, End> {
     if !super::family::shown(user, hwnd) {
         let mut steps = vec![Step::Send(Send::values(hwnd, Words { message: WM_SHOWWINDOW, wparam: 0, lparam: 0 })), Step::Effect(Effect::HideChild(hwnd))];
         if focused(user, hwnd) {
             steps.push(Step::Focus(parent));
         }
         return Ok(steps);
-    }
-    if super::family::holds_focus(user, hwnd) {
-        return Err(unsupported(api, User32Case::ChildInShownParent));
     }
     Ok(conceal_steps(hwnd, parent, spot(user, hwnd)?))
 }
