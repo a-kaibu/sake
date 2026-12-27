@@ -14,7 +14,7 @@ use sake::win::ctx::Ctx;
 use crate::input::api::{OTHER_APP_WINDOW, own_window, take_activation};
 use crate::input::{self, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGING};
 use crate::seq::{self, Done, Effect, Param, Send, Step, Check, WindowPos};
-use crate::group::{order_steps, yield_steps};
+use crate::group::{order_steps, positioning, yield_steps};
 use crate::{Hwnd, User};
 
 /// SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE (持ち主のあるダイアログを活性にするとき持ち主が受ける WM_WINDOWPOSCHANGING の旗)。
@@ -117,7 +117,11 @@ fn pair(user: &User, to: Hwnd) -> Option<Pair> {
 /// - 後: 上の列を始め、終われば `then` @test(sake::guests setfocusowner::the_default_host_matches_windows) @test(sake::guests setfocuspopup::the_default_host_matches_windows)
 fn take_over(ctx: &mut Ctx<'_, '_, User>, Pair { popup, owner, from, to }: Pair, then: Done) -> Result<Reply, End> {
     let mut steps = yield_steps(from, to).to_vec();
-    steps.extend(order_steps(&[popup, owner], Some(to)));
+    if to == popup {
+        steps.extend(raise_popup(popup, owner));
+    } else {
+        steps.extend(order_steps(&[popup, owner], Some(to)));
+    }
     steps.extend([
         Step::Effect(Effect::Activate(to)),
         Step::Send(Send::values(to, Words { message: WM_NCACTIVATE, wparam: 1, lparam: from.0 })),
@@ -125,6 +129,22 @@ fn take_over(ctx: &mut Ctx<'_, '_, User>, Pair { popup, owner, from, to }: Pair,
     ]);
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, then)
+}
+
+/// 持ち主つきのポップアップ `popup` を持ち主 `owner` より手前の活性にする並びの段 (guest/setfocuspopup.golden)。
+///
+/// # 契約
+/// - 後: ポップアップの WM_WINDOWPOSCHANGING、最後のエラーを 0 にする段、持ち主の WM_WINDOWPOSCHANGING、ポップアップの今の長方形の WM_WINDOWPOSCHANGED の段 @test(sake::guests setfocuspopup::the_default_host_matches_windows)
+#[must_use]
+#[flux_rs::spec(fn(Hwnd, Hwnd) -> Vec<Step>)]
+fn raise_popup(popup: Hwnd, owner: Hwnd) -> Vec<Step> {
+    let changed = Param::Placed { hwnd: popup, after: OTHER_APP_WINDOW, flags: input::SWP_ZORDER_CHANGED };
+    vec![
+        positioning(popup, OTHER_APP_WINDOW, input::SWP_ZORDER),
+        Step::Succeed,
+        positioning(owner, OTHER_APP_WINDOW, SWP_OWNER_RAISE),
+        Step::Send(Send { hwnd: popup, message: input::WM_WINDOWPOSCHANGED, wparam: Param::Value(0), lparam: changed, check: Check::Nothing }),
+    ]
 }
 
 /// 隠れた活性でないウィンドウ `top` を活性にしてから、続き `then` へ進む (SetFocus と、隠れたモードレスのダイアログの最初のフォーカス)。

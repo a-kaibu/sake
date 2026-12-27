@@ -8,10 +8,12 @@ focus.popup.call
   ret=owner msg=0x00000086 result=0x00000001
   proc=owner msg=0x00000006 error=0x000004d2 wparam=0x00000000 window=popup
   ret=owner msg=0x00000006 result=0x00000000
-  proc=popup msg=0x00000046 error=0x00000000 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+  proc=popup msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
   ret=popup msg=0x00000046 result=0x00000000
-  proc=owner msg=0x00000046 error=0x00000000 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=popup
+  proc=owner msg=0x00000046 error=0x00000000 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=other
   ret=owner msg=0x00000046 result=0x00000000
+  proc=popup msg=0x00000047 error=0x00000000 wparam=0x00000000 pos=0xffffffff,0xffffffff,0x00000402,0x00000302 flags=0x00001803 after=other
+  ret=popup msg=0x00000047 result=0x00000000
   proc=popup msg=0x00000086 error=0x00000000 wparam=0x00000001 lparam=owner
   ret=popup msg=0x00000086 result=0x00000001
   proc=popup msg=0x00000006 error=0x00000000 wparam=0x00000001 window=owner
@@ -42,10 +44,12 @@ focus.child.call
   ret=owner msg=0x00000086 result=0x00000001
   proc=owner msg=0x00000006 error=0x000004d2 wparam=0x00000000 window=popup
   ret=owner msg=0x00000006 result=0x00000000
-  proc=popup msg=0x00000046 error=0x00000000 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+  proc=popup msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
   ret=popup msg=0x00000046 result=0x00000000
-  proc=owner msg=0x00000046 error=0x00000000 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=popup
+  proc=owner msg=0x00000046 error=0x00000000 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=other
   ret=owner msg=0x00000046 result=0x00000000
+  proc=popup msg=0x00000047 error=0x00000000 wparam=0x00000000 pos=0xffffffff,0xffffffff,0x00000402,0x00000302 flags=0x00001803 after=other
+  ret=popup msg=0x00000047 result=0x00000000
   proc=popup msg=0x00000086 error=0x00000000 wparam=0x00000001 lparam=owner
   ret=popup msg=0x00000086 result=0x00000001
   proc=popup msg=0x00000006 error=0x00000000 wparam=0x00000001 window=owner
