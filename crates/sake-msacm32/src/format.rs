@@ -13,10 +13,7 @@ use sake_msacm32_core::format::{Fields, Format, Head};
 /// # 契約
 /// - 拒む: 読めない形式か、[`super::driver::known`] の他の駆動部の形式なら `End`
 /// - 後: 標準の形式。IMA と Microsoft の平均のバイト数はどの値でもよい。他の欄が合わないか、どの駆動部も知らない形式なら `None` @test(sake::guests acmstream::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<super::Msacm32>, &str, u32) -> Result<Option<Format>, End>)]
 pub(super) fn read(ctx: &mut Ctx<'_, '_, super::Msacm32>, api: &'static str, addr: u32) -> Result<Option<Format>, End> {
     let words: [u32; 4] = abi::read_value(ctx.process(), ctx.env(), Va::new(addr)).or_unsupported(api, Msacm32Case::UnreadableArgs)?;

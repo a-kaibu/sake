@@ -28,9 +28,6 @@ impl Tones {
     ///
     /// # 契約
     /// - 後: 二つの明るさの平均 (半分は上へ丸める) で、二つの間 @kani(gdi_smooth_between)
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 明るさはどの値でも (証明 gdi_smooth_between が全ての値を確かめる)
     const fn middle(self) -> u8 {
         self.dark.midpoint(self.light).wrapping_add((self.dark ^ self.light) & 1)
     }
@@ -40,9 +37,6 @@ impl Tones {
     /// # 契約
     /// - 前: `now` は暗い方以上、明るい方以下
     /// - 後: 今の明るさ 12、境の二つの暗い画素 2、その先の二つの画素 2 の割合の平均 (半分は上へ丸める)。暗い方以上、明るい方以下 @kani(gdi_smooth_between)
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 明るさはどの値でも (和は 16 ビットに収まる。証明 gdi_smooth_between が全ての値を確かめる)
     fn eased(self, now: u8, beyond: [bool; 2]) -> u8 {
         let [one, two] = beyond;
         let sum = u16::from(now)
@@ -80,9 +74,6 @@ impl Weave<'_> {
 /// # 契約
 /// - 前: `first + 1 < length`
 /// - 後: 前の隣と、次の次。始めが 0 なら前の隣は 1、次の次が `length` なら `first` @kani(gdi_smooth_around)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 位置はどの値でも (証明 gdi_smooth_around が範囲を確かめる)
 const fn around(first: usize, length: usize) -> (usize, usize) {
     let before = if first == 0 { 1 } else { first.wrapping_sub(1) };
     let after = first.wrapping_add(2);
@@ -97,9 +88,6 @@ const fn around(first: usize, length: usize) -> (usize, usize) {
 ///
 /// # 契約
 /// - 後: `lit` と同じ数の明るさ。どれも二つの明るさの間で、暗い画素は暗いままか [`Tones::middle`] @kani(gdi_smooth_small) @test(sake::guests monotile::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 大きさと切れ端の長さはどの値でも (足りない画素は暗い方として読む)
 #[must_use]
 pub fn smoothed(lit: &[bool], width: usize, height: usize, tones: Tones) -> Vec<u8> {
     let weave = Weave { width, height, lit };
@@ -120,9 +108,6 @@ pub fn smoothed(lit: &[bool], width: usize, height: usize, tones: Tones) -> Vec<
 /// # 契約
 /// - 前: `corner` の右と下の画素も模様の中
 /// - 後: 市松でなければ何も変えない。他は [`smoothed`] の二つの直し方のどちらか @kani(gdi_smooth_small) @test(sake::guests monotile::the_default_host_matches_windows)
-/// - 変える: levels
-///
-/// 篩型で絞らない: 位置はどの値でも (外の画素は暗い方として読み、書かない)
 #[flux_rs::spec(fn(&Weave, Tones, (usize, usize), &mut [u8]))]
 fn smooth_square(weave: &Weave<'_>, tones: Tones, corner: (usize, usize), levels: &mut [u8]) {
     let (x, y) = corner;

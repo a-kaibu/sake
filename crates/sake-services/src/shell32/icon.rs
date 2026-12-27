@@ -45,8 +45,6 @@ enum SystemIcon {
 /// # 契約
 /// - 拒む: -3 と -31999 の他の番号 (Windows で測っていない) は ExtractIconIndex
 /// - 後: -3 はフォルダー、-31999 は無い番号 @kani(shell_system_icon)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32) -> Result<SystemIcon, Shell32Case>)]
 const fn system_icon(index: u32) -> Result<SystemIcon, Shell32Case> {
     match index.cast_signed() {
@@ -61,8 +59,6 @@ const fn system_icon(index: u32) -> Result<SystemIcon, Shell32Case> {
 /// # 契約
 /// - 拒む: 0 でなければ `ExtractIconIndex` (Windows で測っていない)
 /// - 後: 0 は受ける @kani(shell_extracts_own_first_icon)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32) -> Result<(), Shell32Case>)]
 const fn own_icon(index: u32) -> Result<(), Shell32Case> {
     if index == 0 { Ok(()) } else { Err(Shell32Case::ExtractIconIndex) }
@@ -73,10 +69,6 @@ const fn own_icon(index: u32) -> Result<(), Shell32Case> {
 /// # 契約
 /// - 拒む: 読めないか長すぎる名前、[`system_icon`] の拒む番号、実行ファイル自身の [`own_icon`] の拒む番号とアイコンの組の無い実行ファイル、imageres.dll でも実行ファイル自身でもない在るファイル (Windows で測っていない)、尽きたハンドルは `Unsupported`
 /// - 後: このファイルの頭の規則の答え。imageres.dll なら [`sake_shell32_core::folders::Shown::Icon`] の組を覚えさせる @test(sake::guests oncemarks::the_default_host_matches_windows) @test(sake::guests seldir::the_default_host_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hinstance, Va, Index)) -> Result<Reply, End>)]
 fn extract_icon_a(ctx: &mut Ctx<'_, '_, Shell32>, (_instance, file, index): (Hinstance, Va, Index)) -> Result<Reply, End> {
     let unreadable = unsupported(API, Shell32Case::UnreadableIconFile);

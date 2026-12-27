@@ -29,9 +29,6 @@ use super::{D3D_OK, D3d9, INVALIDCALL};
 /// # 契約
 /// - 拒む: 状態を渡されていないか、失われた装置の、振る舞いを測っていない方法なら `End`
 /// - 後: 第一引数のオブジェクトの装置が失われていなければ `None`、失われていれば [`while_lost`] の答え @test(sake::guests d3d9reset::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 pub(super) fn gate(loans: &mut Loans<'_>, process: ProcessId, method: &'static str, args: &[u32]) -> Result<Option<u32>, End> {
     let (d3d, _, _) = <D3d9 as DllState>::lend(loans, process).ok_or(state("状態を渡されていない葉の DLL"))?;
     if !args.first().is_some_and(|this| d3d.lost(*this)) {
@@ -48,10 +45,6 @@ pub(super) fn gate(loans: &mut Loans<'_>, process: ProcessId, method: &'static s
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: [`cooperative_level`] の答え @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9reset::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn test_cooperative_level(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     let lost = ctx.dll().device("IDirect3DDevice9::TestCooperativeLevel", this.0)?.lost;
@@ -63,10 +56,6 @@ pub(super) fn test_cooperative_level(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComO
 /// # 契約
 /// - 拒む: 装置でない、測っていない設定、無い窓、書けない設定、尽きた資源なら `End`
 /// - 後: 拒む設定か、参照を持ったままの物があれば、装置は失われて INVALIDCALL で、設定は [`failed_words`] を書き戻す。他は状態・パレット・裏の面・深度の面を作り直し、決めた設定を書き戻して D3D_OK。読めない設定ならアクセス違反の例外 @test(sake::guests d3d9reset::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 作り直す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn reset(ctx: &mut Ctx<'_, '_, D3d9>, (this, present): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::Reset";
@@ -99,10 +88,6 @@ pub(super) fn reset(ctx: &mut Ctx<'_, '_, D3d9>, (this, present): (ComObject, Va
 /// # 契約
 /// - 拒む: 装置でない、面を作れない、留めを外せないなら `End`
 /// - 後: 何も据えず、パレットの無い、新しい面を描く先にした装置 @test(sake::guests d3d9reset::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 作り直す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, (u32, u32), Present, u32) -> Result<(), End>)]
 fn rebuild(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, (device, chain): (u32, u32), settled: Present, window: u32) -> Result<(), End> {
     let settled_chain = settled.onto(window);

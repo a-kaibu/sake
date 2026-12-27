@@ -37,10 +37,6 @@ const MOST_INTERVAL: u32 = 4;
 /// # 契約
 /// - 拒む: 鎖でない、測っていない旗、垂直の帰線を待つ、見えるウィンドウの中の寸法が裏の面と違う、ウィンドウが無いなら `End`
 /// - 後: 待つ数が 4 より大きければ DXGI_ERROR_INVALID_CALL、DXGI_PRESENT_TEST は何もせず S_OK (どちらも最後のエラーを変えない)。他は見えるウィンドウなら裏の面の画素を見せ、出した数を一つ増やして S_OK、最後のエラーは 0。裏の面の中身と結び付けは残る @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 見せる途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Number, Flags)) -> Result<Reply, End>)]
 pub(in crate::dxgi) fn present(ctx: &mut Ctx<'_, '_, Dxgi>, (this, interval, flags): (ComObject, Number, Flags)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain::Present";
@@ -79,7 +75,6 @@ impl Dxgi {
     /// # 契約
     /// - 拒む: 裏の面が無ければ内部の不変条件の違反
     /// - 後: 見せる参照があれば真 @test(sake::guests d3d11swap::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
     fn outstanding(&self, buffer: Id) -> Result<bool, End> {
         let seen = |object: &Object<Kind>| object.visible() && matches!(&object.kind, Kind::Child(Child::View(view)) if view.resource == buffer);
         Ok(self.object(buffer)?.visible() || self.find(seen).is_some())
@@ -91,11 +86,8 @@ impl Dxgi {
 /// # 契約
 /// - 拒む: 鎖でない、測っていない旗か裏の面の数か形、寸法が 0 でウィンドウの中も 0 なら `End`
 /// - 後: ゲストが裏の面か見え方を持てば DXGI_ERROR_INVALID_CALL、画面へ出せない形は E_INVALIDARG で、どちらも変えない。他は文脈に結び付いた見え方を外し、中身が 0 の新しい裏の面にして S_OK。0 の数と形は前のまま、0 の寸法はウィンドウの中の寸法。最後のエラーは変えない @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 新しい裏の面を作った後で前の面を消せずに止まる
 /// - 順序: 新しい裏の面を持たせてから前の面を手放す
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Number, Span, Span, DxgiFormat, Flags)) -> Result<Reply, End>)]
 pub(in crate::dxgi) fn resize_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, width, height, format, flags): (ComObject, Number, Span, Span, DxgiFormat, Flags)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain::ResizeBuffers";
@@ -140,10 +132,6 @@ pub(in crate::dxgi) fn resize_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count,
 /// # 契約
 /// - 拒む: 鎖でない、読めない説明、測っていないウィンドウの形なら `End`
 /// - 後: 説明が NULL なら DXGI_ERROR_INVALID_CALL。他はウィンドウの中の寸法が説明の大きさになるように SetWindowPos と同じ列でウィンドウを置いて S_OK @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(in crate::dxgi) fn resize_target(ctx: &mut Ctx<'_, '_, Dxgi>, (this, mode): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain::ResizeTarget";
@@ -160,10 +148,6 @@ pub(in crate::dxgi) fn resize_target(ctx: &mut Ctx<'_, '_, Dxgi>, (this, mode): 
 /// # 契約
 /// - 拒む: 鎖でない、全画面にする、出力を渡したなら `End`
 /// - 後: 窓の中のまま S_OK。最後のエラーは変えない @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Bool32, ComObject)) -> Result<Reply, End>)]
 pub(in crate::dxgi) fn set_fullscreen_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, full, output): (ComObject, Bool32, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain::SetFullscreenState";
@@ -179,10 +163,6 @@ pub(in crate::dxgi) fn set_fullscreen_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, 
 /// # 契約
 /// - 拒む: 鎖でないか、書けない出力先なら `End`
 /// - 後: 窓の中 (0) と NULL の出力を書いて S_OK @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(in crate::dxgi) fn get_fullscreen_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, full, output): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain::GetFullscreenState";
@@ -196,9 +176,6 @@ pub(in crate::dxgi) fn get_fullscreen_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, 
 /// # 契約
 /// - 拒む: 鎖でなければ `End`
 /// - 後: 出力のあるアダプタだけ。無ければ `None` @test(sake::guests d3d11output::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn screen(dxgi: &Dxgi, api: &'static str, this: u32) -> Result<Option<Id>, End> {
     let (id, _) = dxgi.chain(api, this)?;
     let owner = dxgi.parent(dxgi.device_of(id)?)?;
@@ -210,10 +187,7 @@ fn screen(dxgi: &Dxgi, api: &'static str, this: u32) -> Result<Option<Id>, End> 
 /// # 契約
 /// - 拒む: 鎖でないか、書けない出力先なら `End`
 /// - 後: 装置のアダプタに出力があれば、尋ねるごとに新しい、アダプタの参照を一つ持つ出力で S_OK。無ければ NULL を書いて DXGI_ERROR_UNSUPPORTED。最後のエラーは変えない @test(sake::guests d3d11output::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 出力を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(in crate::dxgi) fn get_containing_output(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain::GetContainingOutput";
@@ -231,10 +205,6 @@ pub(in crate::dxgi) fn get_containing_output(ctx: &mut Ctx<'_, '_, Dxgi>, (this,
 /// # 契約
 /// - 拒む: 鎖でないか、出力のあるアダプタの装置の鎖なら `End`
 /// - 後: 出力の無いアダプタの装置の鎖は DXGI_ERROR_UNSUPPORTED で何も書かない @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(in crate::dxgi) fn get_frame_statistics(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain::GetFrameStatistics";

@@ -28,8 +28,6 @@ pub(super) enum Spelling {
 /// # 契約
 /// - 拒む: 先頭の `\` (どちらの読み方も、ここへ来るものは測っていない)、`Strict` の空の区切り (`\\` か終わりの `\`) なら `End`
 /// - 後: `\` で区切った名前の並び (`Open` は空の区切りを除く) @test(sake::guests regslash::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの長さでも (区切るだけ)
 pub(super) fn parts<'a>(api: &'static str, name: &'a [u16], spelling: Spelling) -> Result<Vec<&'a [u16]>, End> {
     if name.first() == Some(&BACKSLASH) {
         return Err(unsupported(api, Advapi32Case::KeyNameLeadingBackslash));
@@ -50,8 +48,6 @@ pub(super) fn parts<'a>(api: &'static str, name: &'a [u16], spelling: Spelling) 
 /// # 契約
 /// - 拒む: `Strict` の空の区切りなら `None`
 /// - 後: 空でなければ残す (`true`)、`Open` の空の区切りは飛ばす (`false`) @kani(registry_name_segments) @test(sake::guests regslash::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 #[must_use]
 pub(super) const fn segment(spelling: Spelling, empty: bool) -> Option<bool> {
     match (empty, spelling) {

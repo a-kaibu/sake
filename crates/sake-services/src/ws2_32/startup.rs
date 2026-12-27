@@ -36,10 +36,7 @@ const SOCKET_ERROR: u32 = 0xFFFF_FFFF;
 /// # 契約
 /// - 拒む: `negotiate` の拒む版、NULL の WSADATA、全て WSACleanup した後の WSAStartup (Windows で測っていない)、書けない WSADATA なら `End`
 /// - 後: WSADATA に `negotiate` の版・最高の版 2.2・説明・状態・最大数を書く (lpVendorInfo と文字列の後ろは書かない)。扱える版は始めた数を一つ足して 0 を返し、プロセスで最初の成功なら最後のエラーを 0 にする。扱えない版は WSAVERNOTSUPPORTED を返して最後のエラーを変えない @test(sake::guests wsastart::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — WSADATA を書く途中で止まる (始めた数は書いた後で足す)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (WsaVersion, Va)) -> Result<Reply, End>)]
 fn wsa_startup(ctx: &mut Ctx<'_, '_, Ws2_32>, (requested, data): (WsaVersion, Va)) -> Result<Reply, End> {
     const API: &str = "WSAStartup";
@@ -69,10 +66,6 @@ fn wsa_startup(ctx: &mut Ctx<'_, '_, Ws2_32>, (requested, data): (WsaVersion, Va
 /// # 契約
 /// - 拒む: スレッド環境へ書けなければ `End`
 /// - 後: 始めた数があれば一つ減らして 0 と最後のエラー 0。最後の一つなら全てのソケットの覚えを消す (guest/sockend.golden の open.*)。無ければ SOCKET_ERROR と WSANOTINITIALISED (guest/wsastart.golden の cleanup.*) @test(sake::guests wsastart::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 数を減らした後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 引数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, ()) -> Result<Reply, End>)]
 fn wsa_cleanup(ctx: &mut Ctx<'_, '_, Ws2_32>, (): ()) -> Result<Reply, End> {
     let Some(left) = ctx.dll().started.checked_sub(1) else { return ctx.fail(WinError::WSA_NOT_INITIALISED, SOCKET_ERROR) };
@@ -91,10 +84,7 @@ fn wsa_cleanup(ctx: &mut Ctx<'_, '_, Ws2_32>, (): ()) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: スレッド環境を読めなければ `End`
 /// - 後: 呼び出したスレッドの最後のエラー (guest/wsastart.golden の wsa=) @test(sake::guests wsastart::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むだけで何も変えない
-///
-/// 篩型で絞らない: 引数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, ()) -> Result<Reply, End>)]
 fn wsa_get_last_error(ctx: &mut Ctx<'_, '_, Ws2_32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.last_error()?))

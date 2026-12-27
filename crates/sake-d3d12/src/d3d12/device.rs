@@ -36,10 +36,7 @@ static CLASSES: [([u8; 16], Kind); 5] = [
 /// # 契約
 /// - 拒む: IID を読めなければ access violation
 /// - 後: IID の 16 バイトか、NULL の出力先の S_FALSE @test(sake::guests d3d12dev::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, Va, Va) -> Result<Result<[u8; 16], Reply>, End>)]
 pub(super) fn wanted(ctx: &mut Ctx<'_, '_, D3d12>, iid: Va, out: Va) -> Result<Result<[u8; 16], Reply>, End> {
     if out.get() == 0 {
@@ -53,8 +50,6 @@ pub(super) fn wanted(ctx: &mut Ctx<'_, '_, D3d12>, iid: Va, out: Va) -> Result<R
 /// # 契約
 /// - 拒む: 知らないクラスなら `None`
 /// - 後: 五つのクラスの一つの種類 @test(sake::guests d3d12dev::the_default_host_matches_windows) @kani(d3d12_classes_make_their_kinds)
-///
-/// 篩型で絞らない: クラスはどの値でも (表を引くだけ)
 pub(super) fn class_kind(class: &[u8; 16]) -> Option<Kind> {
     for (id, kind) in &CLASSES {
         if id == class {
@@ -69,10 +64,6 @@ pub(super) fn class_kind(class: &[u8; 16]) -> Option<Kind> {
 /// # 契約
 /// - 拒む: クラスか IID を読めないか出力先に書けなければ access violation
 /// - 後: 知らないクラスは出力先に触れず E_NOINTERFACE。NULL の出力先は IID を見ずに S_FALSE。他は呼ぶ度に新しいオブジェクト。最後のエラーは変えない @test(sake::guests d3d12dev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, (Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_interface(ctx: &mut Ctx<'_, '_, D3d12>, (class, iid, out): (Va, Va, Va)) -> Result<Reply, End> {
     let class = match ctx.read_or_raise::<[u8; 16]>(class)? {
@@ -90,8 +81,6 @@ pub(super) fn get_interface(ctx: &mut Ctx<'_, '_, D3d12>, (class, iid, out): (Va
 ///
 /// # 契約
 /// - 後: 検査の層・道具・外れたときの記録の設定の順で、`wanted` を答える始めの種類。どれも答えなければ検査の層 @test(sake::guests d3d12dev::the_default_host_matches_windows) @kani(d3d12_debug_kinds_answer)
-///
-/// 篩型で絞らない: IID はどの値でも (表を引くだけ)
 pub(super) fn debug_kind(wanted: &[u8; 16]) -> Kind {
     for kind in [Kind::Debug, Kind::Tools, Kind::Removed] {
         if kind.answering(wanted).is_some() {
@@ -106,10 +95,6 @@ pub(super) fn debug_kind(wanted: &[u8; 16]) -> Kind {
 /// # 契約
 /// - 拒む: IID を読めないか出力先に書けなければ access violation
 /// - 後: NULL の出力先は IID を見ずに S_FALSE。IID を答える始めの種類 (IUnknown は検査の層) の新しいオブジェクト。無ければ NULL と E_NOINTERFACE。最後のエラーは変えない @test(sake::guests d3d12dev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, (Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_debug_interface(ctx: &mut Ctx<'_, '_, D3d12>, (iid, out): (Va, Va)) -> Result<Reply, End> {
     let wanted = match wanted(ctx, iid, out)? {
@@ -124,10 +109,6 @@ pub(super) fn get_debug_interface(ctx: &mut Ctx<'_, '_, D3d12>, (iid, out): (Va,
 /// # 契約
 /// - 拒む: IID を読めなければ access violation
 /// - 後: 無い列か、WARP で入れられる機能だけの列なら S_OK で、入れてある機能が変われば生きている装置は全て外れる ([`D3d12::switch`])。他を含めば何も変えず E_NOINTERFACE。設定の値と大きさには触れない。最後のエラーは変えない @test(sake::guests d3d12rest::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 装置を外す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, (DataLength, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn enable_experimental_features(ctx: &mut Ctx<'_, '_, D3d12>, (count, iids, _configurations, _sizes): (DataLength, Va, Va, Va)) -> Result<Reply, End> {
     let mut at = iids;
@@ -147,10 +128,6 @@ pub(super) fn enable_experimental_features(ctx: &mut Ctx<'_, '_, D3d12>, (count,
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`
 /// - 後: 1 @test(sake::guests d3d12dev::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_node_count(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (ComObject,)) -> Result<Reply, End> {
     on_device(ctx, "ID3D12Device::GetNodeCount", this.0)?;
@@ -162,10 +139,6 @@ pub(super) fn get_node_count(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (ComObject,)
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`
 /// - 後: [`increment`] @test(sake::guests d3d12dev::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, (ComObject, ValueType)) -> Result<Reply, End>)]
 pub(super) fn get_descriptor_handle_increment_size(ctx: &mut Ctx<'_, '_, D3d12>, (this, kind): (ComObject, ValueType)) -> Result<Reply, End> {
     on_device(ctx, "ID3D12Device::GetDescriptorHandleIncrementSize", this.0)?;
@@ -177,10 +150,6 @@ pub(super) fn get_descriptor_handle_increment_size(ctx: &mut Ctx<'_, '_, D3d12>,
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`
 /// - 後: 実験の機能の切り替えで外れていれば DXGI_ERROR_DEVICE_RESET、他は S_OK @test(sake::guests d3d12rest::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_device_removed_reason(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (ComObject,)) -> Result<Reply, End> {
     let (_, device) = on_device(ctx, "ID3D12Device::GetDeviceRemovedReason", this.0)?;
@@ -192,10 +161,6 @@ pub(super) fn get_device_removed_reason(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`。置き場所に書けなければ access violation
 /// - 後: 装置を作ったアダプターの LUID を書き、置き場所の番地を返す @test(sake::guests d3d12given::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_adapter_luid(ctx: &mut Ctx<'_, '_, D3d12>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     let (first, _) = on_device(ctx, "ID3D12Device::GetAdapterLuid", this.0)?;
@@ -211,9 +176,6 @@ pub(super) fn get_adapter_luid(ctx: &mut Ctx<'_, '_, D3d12>, (this, out): (ComOb
 /// # 契約
 /// - 拒む: 生きている装置のポインタでなければ `End`
 /// - 後: 装置の始めのポインタと中身 @test(sake::guests d3d12dev::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn on_device(ctx: &Ctx<'_, '_, D3d12>, api: &'static str, this: u32) -> Result<(u32, Object), End> {
     let (first, object) = owner(ctx, api, this)?;
     if object.kind.is_device() { Ok((first, object)) } else { Err(unsupported(api, D3d12Case::NotDirect3dObject)) }

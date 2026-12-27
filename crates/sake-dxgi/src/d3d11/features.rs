@@ -25,10 +25,6 @@ const RGBA8_SUPPORT2: u32 = 0x106C0;
 /// # 契約
 /// - 拒む: 装置でない、読み書きできない番地、測っていない形の 3 番なら `End`
 /// - 後: 番号と大きさが合えば語を書いて S_OK、合わなければ何も書かず E_INVALIDARG。2 番は渡した形の CheckFormatSupport と同じ語 @test(sake::guests d3d11device::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ValueType, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn check_feature_support(ctx: &mut Ctx<'_, '_, Dxgi>, (this, feature, data, size): (ComObject, ValueType, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CheckFeatureSupport";

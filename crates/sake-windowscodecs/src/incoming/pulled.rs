@@ -55,8 +55,6 @@ pub(crate) struct Pull {
 ///
 /// # 契約
 /// - 後: 初期化した変換の源が流れの JPEG の絵ならその番地、他は `None` @test(sake::guests wicstjs::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表に無ければ `None`)
 pub(super) fn over(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> Option<u32> {
     let under = match ctx.dll().objects.kind_ref(this)? {
         Object::Scaler(State::Ready(scaling)) => scaling.source,
@@ -71,10 +69,7 @@ pub(super) fn over(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> Option<u32> {
 /// # 契約
 /// - 拒む: 引数の違いは [`source::asked`] の答え
 /// - 後: 流れの呼び出しか、画素を書いた答え @test(sake::guests wicstjs::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを呼んだ後で断る
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (拒む)
 pub(super) fn started(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under): (u32, u32), rect: Va, buffer: Buffer, out: Va) -> Result<Reply, Halt> {
     let size = source::facts(ctx, API, this)?.size;
     given(out)?;
@@ -107,10 +102,7 @@ pub(super) fn started(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under): (u32,
 /// # 契約
 /// - 拒む: [`pursued`] の拒むもの
 /// - 後: 流れの呼び出しか、画素を書いた答え @test(sake::guests wicstjs::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを呼んだ後で断る
-///
-/// 篩型で絞らない: 写しはどれでも
 fn next(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut copying: Copying) -> Result<Reply, Halt> {
     let pull = copying.pull.as_ref().ok_or(state("集めている源の行"))?;
     let Some(&band) = pull.bands.get(pull.read.len()) else { return finished(ctx, copying, S_OK) };
@@ -128,10 +120,7 @@ fn next(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut copying: Copying)
 /// # 契約
 /// - 拒む: 読む順を測っていない答えは `UnmeasuredFile`
 /// - 後: 流れの呼び出しか、画素を書いた答え @test(sake::guests wicstjs::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを呼んだ後で断る
-///
-/// 篩型で絞らない: 状態はどれでも
 pub(super) fn pursued(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut copying: Copying, pulled: Pulled) -> Result<Reply, Halt> {
     let (result, ready) = match pulled {
         Pulled::Ask(ask) => return asked(ctx, ticket, copying, ask),
@@ -165,10 +154,6 @@ pub(super) fn pursued(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut cop
 /// # 契約
 /// - 拒む: 書けなければ access violation の答え
 /// - 後: 読めた行で作れる画素だけを書く。失敗した写しの後は、大きさの変換は何も使い回さない @test(sake::guests wicstjs::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行を書く途中で止まる
-///
-/// 篩型で絞らない: 答えはどの値でも
 fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying, result: u32) -> Result<Reply, Halt> {
     let pull = copying.pull.ok_or(state("集めている源の行"))?;
     let to = (copying.out, copying.stride);
@@ -202,10 +187,6 @@ fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying, result: u32)
 /// # 契約
 /// - 拒む: 書けなければ access violation の答え
 /// - 後: 読めた行で作り終える出力の行を書く @test(sake::guests wicstjs::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行を書く途中で止まる
-///
-/// 篩型で絞らない: 答えはどの値でも
 fn scaled(ctx: &mut Ctx<'_, '_, Windowscodecs>, (pull, scaler): (&Pull, &Scaler), result: u32, (out, stride): (Va, u32)) -> Result<(), Halt> {
     let Object::Scaler(State::Ready(scaling)) = object_mut(ctx, API, pull.consumer)? else { return Err(state("大きさの変換").into()) };
     let mut held = std::mem::take(&mut scaling.held);
@@ -228,10 +209,6 @@ fn scaled(ctx: &mut Ctx<'_, '_, Windowscodecs>, (pull, scaler): (&Pull, &Scaler)
 /// # 契約
 /// - 拒む: 読み書きできなければ access violation の答え
 /// - 後: 読めた行の画素のある所だけを書く @test(sake::guests wicstjse::the_default_host_matches_windows) @test(sake::guests wicstjsh::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行を書く途中で止まる
-///
-/// 篩型で絞らない: 行の数はどれでも
 fn placed(ctx: &mut Ctx<'_, '_, Windowscodecs>, turned: &Turned<'_>, line: &[u8], (out, stride): (Va, u32)) -> Result<(), Halt> {
     let format = turned.scaler.map(Scaler::format).absent(Absent::Unset, turned.format);
     let width = turned.rect.size.width;

@@ -26,10 +26,7 @@ impl<D: DllState> Work<'_, '_, '_, D> {
     /// # 契約
     /// - 拒む: 円錐を読めなければ access violation。範囲の外の角なら `Stop::Angle`
     /// - 後: 外側の角が 0 なら外側の値、内側の角が一回りか長さが 0 なら内側の値、他は余弦で補った値 @test(sake::guests x3dscene::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 旗を集めた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (触れられなければ access violation)
     #[flux_rs::spec(fn(&mut Self, u32, (Vector, Single), Vector) -> Step<Factors>)]
     fn factors(&mut self, cone: u32, (toward, length): (Vector, Single), axis: Vector) -> Step<Factors> {
         let words: [u32; 8] = self.read(cone)?;
@@ -53,10 +50,7 @@ impl<D: DllState> Work<'_, '_, '_, D> {
     /// # 契約
     /// - 拒む: 円錐か答えに触れられなければ access violation。範囲の外の角なら `Stop::Angle`
     /// - 後: 頼まれた (`flags`) 欄に係数を掛けた。音量は行列の一つ目と低音の欄に掛ける @test(sake::guests x3dscene::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 前の欄を書いた後で止まる
-    ///
-    /// 篩型で絞らない: 旗と番地はどの値でも (触れられなければ access violation)
     #[flux_rs::spec(fn(&mut Self, &Handle, &Listener, &Emitter, &Settings, u32, Single) -> Step<()>)]
     pub(super) fn emitter_cone(&mut self, handle: &Handle, listener: &Listener, emitter: &Emitter, settings: &Settings, flags: u32, length: Single) -> Step<()> {
         let factors = self.factors(emitter.cone, (minus(listener.position, emitter.position), length), emitter.front)?;
@@ -79,10 +73,7 @@ impl<D: DllState> Work<'_, '_, '_, D> {
     /// # 契約
     /// - 拒む: 円錐・方位・答えに触れられなければ access violation。範囲の外の角なら `Stop::Angle`
     /// - 後: 音量は行列の一行目の全てのチャンネルと低音の欄に掛け、減衰は引いて負なら 0、残響は掛けた @test(sake::guests x3dscene::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 前の欄を書いた後で止まる
-    ///
-    /// 篩型で絞らない: 旗と番地はどの値でも (触れられなければ access violation)
     #[flux_rs::spec(fn(&mut Self, &Handle, &Listener, &Emitter, &Settings, u32, Single) -> Step<()>)]
     pub(super) fn listener_cone(&mut self, handle: &Handle, listener: &Listener, emitter: &Emitter, settings: &Settings, flags: u32, length: Single) -> Step<()> {
         let factors = self.factors(listener.cone, (minus(emitter.position, listener.position), length), listener.front)?;

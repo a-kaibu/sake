@@ -25,8 +25,6 @@ impl Selection {
     ///
     /// # 契約
     /// - 後: モジュールの説明の範囲で、始め ≦ 終わり @kani(user_edit_selection) @test(set_selection_keeps_the_order_inside_the_text) @test(sake::guests dlgfocus::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (長さに収める)
     #[must_use]
     pub const fn chosen(self, asked: Range<u32>, len: u32) -> Selection {
         let Range { start: from, end: to } = asked;
@@ -42,8 +40,6 @@ impl Selection {
     ///
     /// # 契約
     /// - 後: 始めと終わり @kani(user_edit_selection)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (写すだけ)
     #[must_use]
     pub const fn ends(self) -> (u32, u32) {
         (self.from, self.to)

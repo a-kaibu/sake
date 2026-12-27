@@ -20,10 +20,7 @@ pub static APIS: [Api; 2] = [
 /// # 契約
 /// - 拒む: 測っていない IID、書けない出力先なら `End`
 /// - 後: 答える面があれば参照 1 で S_OK、無ければ工場を作らず E_NOINTERFACE で NULL を書く @test(sake::guests dxgifirst::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, bool, (Va, Va)) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, first: bool, (iid, out): (Va, Va)) -> Result<Reply, End> {
     let id = place(ctx.dll_mut(), Kind::Factory { first, watches: Watches::default() }, Vec::new(), Vec::new())?;
@@ -39,10 +36,7 @@ fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, first: bool, (iid, out
 /// # 契約
 /// - 拒む: 測っていない IID、書けない出力先なら `End`
 /// - 後: 答える面があれば参照 1 で S_OK、無ければ E_NOINTERFACE で NULL を書く @test(sake::guests dxgifirst::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (Va, Va)) -> Result<Reply, End>)]
 fn create_dxgi_factory(ctx: &mut Ctx<'_, '_, Dxgi>, args: (Va, Va)) -> Result<Reply, End> {
     create(ctx, "CreateDXGIFactory", false, args)
@@ -53,10 +47,7 @@ fn create_dxgi_factory(ctx: &mut Ctx<'_, '_, Dxgi>, args: (Va, Va)) -> Result<Re
 /// # 契約
 /// - 拒む: 測っていない IID、書けない出力先なら `End`
 /// - 後: 答える面があれば参照 1 で S_OK、無ければ E_NOINTERFACE で NULL を書く @test(sake::guests dxgifirst::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (Va, Va)) -> Result<Reply, End>)]
 fn create_dxgi_factory1(ctx: &mut Ctx<'_, '_, Dxgi>, args: (Va, Va)) -> Result<Reply, End> {
     create(ctx, "CreateDXGIFactory1", true, args)

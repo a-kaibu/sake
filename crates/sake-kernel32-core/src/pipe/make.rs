@@ -50,8 +50,6 @@ pub struct Asked {
 /// # 契約
 /// - 拒む: 作れる引数なら `None`
 /// - 後: 向きが無いか、知らないビットか、バイトのパイプのメッセージの読み方か、1 から 255 の外の数なら引数の誤り、ACCESS_SYSTEM_SECURITY なら権利が無い @kani(named_pipe_arguments) @test(arguments_match_the_bitwise_check)
-///
-/// 篩型で絞らない: 引数はどの値でも (ビットを見るだけ)
 #[must_use]
 pub const fn refused(Asked { open, mode, most }: Asked) -> Option<Refused> {
     let unknown = open & !(DUPLEX | FIRST | WRITE_DAC | SYSTEM_SECURITY | OVERLAPPED | WRITE_THROUGH) != 0 || mode & !(NOWAIT | READ_MESSAGE | MESSAGE | LOCAL) != 0;
@@ -69,8 +67,6 @@ pub const fn refused(Asked { open, mode, most }: Asked) -> Option<Refused> {
 /// # 契約
 /// - 拒む: CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS の他は `None`
 /// - 後: OPEN_ALWAYS だけが知らせる @kani(named_pipe_arguments) @test(only_open_always_tells_of_the_pipe)
-///
-/// 篩型で絞らない: 開き方はどの値でも (比べるだけ)
 #[must_use]
 pub const fn tells_existing(how: u32) -> Option<bool> {
     match how {

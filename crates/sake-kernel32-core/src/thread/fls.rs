@@ -34,8 +34,6 @@ impl Index {
     ///
     /// # 契約
     /// - 後: 0 は [`Named::Zero`]、1 から 4079 は [`Named::Slot`]、他は [`Named::Outside`] @kani(fls_index_rules) @test(numbers_are_named_by_range)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     #[must_use]
     pub const fn named(raw: u32) -> Named {
         match raw {
@@ -59,8 +57,6 @@ impl Index {
     /// # 契約
     /// - 拒む: 次が範囲の外なら `None`
     /// - 後: `top + 1` @kani(fls_index_rules) @test(a_full_top_tells_why)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (一つ足すだけ)
     const fn next(top: u32) -> Option<Index> {
         match top.checked_add(1) {
             Some(next) if next < LIMIT => Some(Index(next)),
@@ -130,8 +126,6 @@ impl<T: Ord + Copy> Fls<T> {
     /// # 契約
     /// - 拒む: 最も大きい番号まで使っていれば [`Exhausted`] で何も変えない
     /// - 後: 使っている最も大きい番号の次 @test(calls_match_the_plain_table) @test(a_full_top_tells_why)
-    ///
-    /// 篩型で絞らない: 関数の番地はゲストが決める
     pub fn alloc(&mut self, function: u32) -> Result<Index, Exhausted> {
         let top = self.used.keys().next_back().map(|index| index.0).absent(Absent::Empty, 0);
         let Some(next) = Index::next(top) else {
@@ -147,8 +141,6 @@ impl<T: Ord + Copy> Fls<T> {
     /// # 契約
     /// - 拒む: 欄の無いスレッドは `None`
     /// - 後: 置いた値。置いていなければ 0 @test(calls_match_the_plain_table)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn get(&self, thread: T, index: Index) -> Option<u64> {
         self.values.get(&thread).map(|slots| slots.values.get(&index).copied().absent(Absent::Unset, 0))
@@ -158,8 +150,6 @@ impl<T: Ord + Copy> Fls<T> {
     ///
     /// # 契約
     /// - 後: [`Fls::get`] が `value` を答える。0 は覚えない @test(calls_match_the_plain_table)
-    ///
-    /// 篩型で絞らない: 値はゲストが決める
     pub fn set(&mut self, thread: T, index: Index, value: u64) {
         let slots = self.values.entry(thread).or_insert_with(|| {
             let born = self.next;
@@ -178,8 +168,6 @@ impl<T: Ord + Copy> Fls<T> {
     /// # 契約
     /// - 拒む: 確保していない番号は `None` で何も変えない
     /// - 後: 関数があれば、0 でない値を欄を作った順に @test(calls_match_the_plain_table)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     pub fn free(&mut self, index: Index) -> Option<Vec<Cleanup>> {
         let function = self.used.remove(&index)?;
         let mut taken: Vec<(u64, u64)> = Vec::new();
@@ -216,8 +204,6 @@ impl<T: Ord + Copy> Fls<T> {
     ///
     /// # 契約
     /// - 後: 欄が無くなり、関数のある番号の値を番号の順に @test(calls_match_the_plain_table)
-    ///
-    /// 篩型で絞らない: 記録の番地はどの値でも (表を引くだけ)
     #[must_use = "返した後始末は呼ぶ"]
     pub fn fiber_ends(&mut self, record: u32) -> Vec<Cleanup> {
         self.asleep.remove(&record).map(|slots| self.cleanups_of(&slots)).absent(Absent::Unset, Vec::new())
@@ -227,8 +213,6 @@ impl<T: Ord + Copy> Fls<T> {
     ///
     /// # 契約
     /// - 後: 今の欄は `turn.from` の眠った欄になり、`turn.to` の眠った欄が今の欄になる @test(calls_match_the_plain_table)
-    ///
-    /// 篩型で絞らない: 記録の番地はどの値でも (表を引くだけ)
     pub fn switch(&mut self, thread: T, Turn { from, to }: Turn) {
         if let Some(values) = self.values.remove(&thread) {
             self.asleep.insert(from, values);

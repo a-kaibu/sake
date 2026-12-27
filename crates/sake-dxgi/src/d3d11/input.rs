@@ -31,9 +31,6 @@ const STREAM: u32 = 0x10;
 /// # 契約
 /// - 拒む: NULL でも旗 `bind` を持つバッファでもなければ `End`
 /// - 後: バッファの番号。流し出す先に結び付けたバッファなら空 @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn readable(dxgi: &Dxgi, api: &'static str, context: Id, this: u32, bind: u32) -> Result<Option<Id>, End> {
     let Some(id) = buffer(dxgi, api, this, bind)? else {
         return Ok(None);
@@ -47,10 +44,6 @@ fn readable(dxgi: &Dxgi, api: &'static str, context: Id, this: u32, bind: u32) -
 /// # 契約
 /// - 拒む: 文脈と頂点のバッファでない、32 個の口の外、読めない番地なら `End`
 /// - 後: 口がそのバッファ (NULL と、流し出す先のバッファなら空) と、歩幅とずれ @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn ia_set_vertex_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, strides, offsets): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::IASetVertexBuffers";
@@ -72,10 +65,7 @@ pub(super) fn ia_set_vertex_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, c
 /// # 契約
 /// - 拒む: 文脈でない、32 個の口の外、書けない出力先なら `End`
 /// - 後: NULL でない出力先に、口のバッファ (参照を一つずつ増やす) か NULL・歩幅・ずれを書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn ia_get_vertex_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, out, strides, offsets): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::IAGetVertexBuffers";
@@ -105,10 +95,6 @@ pub(super) fn ia_get_vertex_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, c
 /// # 契約
 /// - 拒む: 文脈と番号のバッファでなければ `End`
 /// - 後: 番号の口がそのバッファ (NULL と、流し出す先のバッファなら空) と、形とずれ @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, DxgiFormat, Offset)) -> Result<Reply, End>)]
 pub(super) fn ia_set_index_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, index, format, offset): (ComObject, ComObject, DxgiFormat, Offset)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::IASetIndexBuffer";
@@ -124,10 +110,7 @@ pub(super) fn ia_set_index_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, index, for
 /// # 契約
 /// - 拒む: 文脈でないか、書けない出力先なら `End`
 /// - 後: NULL でない出力先に、番号のバッファ (参照を一つ増やす) か NULL・形・ずれを書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn ia_get_index_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out, format, offset): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::IAGetIndexBuffer";
@@ -147,10 +130,7 @@ pub(super) fn ia_get_index_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out, forma
 /// # 契約
 /// - 拒む: 文脈でなければ `End`
 /// - 後: 頂点のつなぎ方が渡した語 (どの値でも) @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 文脈の状態を書く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ValueType)) -> Result<Reply, End>)]
 pub(super) fn ia_set_primitive_topology(ctx: &mut Ctx<'_, '_, Dxgi>, (this, topology): (ComObject, ValueType)) -> Result<Reply, End> {
     let context = ctx.dll().context("ID3D11DeviceContext::IASetPrimitiveTopology", this.0)?;
@@ -163,10 +143,6 @@ pub(super) fn ia_set_primitive_topology(ctx: &mut Ctx<'_, '_, Dxgi>, (this, topo
 /// # 契約
 /// - 拒む: 文脈でないか、書けない出力先なら `End`
 /// - 後: 頂点のつなぎ方を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn ia_get_primitive_topology(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::IAGetPrimitiveTopology";
@@ -181,10 +157,6 @@ pub(super) fn ia_get_primitive_topology(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out)
 /// # 契約
 /// - 拒む: 文脈と流し出す先のバッファでない、四つの口の外、読めない番地なら `End`
 /// - 後: 四つの口がその順のバッファで、残りは空。同じバッファの頂点と番号の口は空になり、語も 0 に戻る。同じバッファを二つの口へ渡せば何も変えない @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn so_set_targets(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, list, offsets): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::SOSetTargets";
@@ -210,10 +182,7 @@ pub(super) fn so_set_targets(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, list, of
 /// # 契約
 /// - 拒む: 文脈でない、四つの口の外、書けない出力先なら `End`
 /// - 後: 口のバッファ (参照を一つずつ増やす) か NULL を並べて書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn so_get_targets(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, out): (ComObject, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::SOGetTargets";

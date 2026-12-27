@@ -102,9 +102,6 @@ impl Device {
     /// # 契約
     /// - 拒む: D3DCREATE_HARDWARE_VERTEXPROCESSING の無い振る舞いの旗なら `api` の `End`
     /// - 後: 頂点の計算を CPU へ替えられない装置 @test(sake::guests d3d9param::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 旗はどの値でも (一つのビットを見る)
     pub(super) fn hardware_vertices(&self, api: &'static str) -> Result<(), End> {
         let [_, _, _, behavior] = self.creation;
         if behavior & HARDWARE_VERTICES != 0 { Ok(()) } else { Err(unsupported(api, D3d9Case::DeviceBehavior)) }
@@ -119,10 +116,7 @@ const INTERVAL_ONE: u32 = 1;
 /// # 契約
 /// - 拒む: IDirect3D9 でない、既定のアダプターの HAL でない装置、測っていない振る舞いの旗か D3DPRESENT_PARAMETERS、無い窓、書けない出力先、尽きた資源なら `End`
 /// - 後: 決めた D3DPRESENT_PARAMETERS を書き戻し、参照 1 の新しい装置。IDirect3D9 の参照は一つ増え、最後のエラーはプロセスで最初の装置か、間隔が D3DPRESENT_INTERVAL_ONE の装置なら 0、他は ERROR_ACCESS_DENIED、D3DCREATE_FPU_PRESERVE が無ければ x87 の計算は単精度 @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, ValueType, Hwnd, Flags, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, focus, behavior, present, out): (ComObject, Index, ValueType, Hwnd, Flags, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3D9::CreateDevice";
@@ -159,10 +153,6 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, f
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: 前に見えていたかの 0 @test(sake::guests d3d9copy::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Bool32)) -> Result<Reply, End>)]
 pub(super) fn show_cursor(ctx: &mut Ctx<'_, '_, D3d9>, (this, _show): (ComObject, Bool32)) -> Result<Reply, End> {
     ctx.dll().device("IDirect3DDevice9::ShowCursor", this.0)?;
@@ -174,10 +164,6 @@ pub(super) fn show_cursor(ctx: &mut Ctx<'_, '_, D3d9>, (this, _show): (ComObject
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: [`dialog_answer`] の答え。最後のエラーは変わらない @test(sake::guests d3d9pal::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Bool32)) -> Result<Reply, End>)]
 pub(super) fn set_dialog_box_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this, _): (ComObject, Bool32)) -> Result<Reply, End> {
     Ok(Reply::Return(dialog_answer(ctx.dll().device("IDirect3DDevice9::SetDialogBoxMode", this.0)?.state.scene)))
@@ -197,10 +183,7 @@ pub(super) const fn dialog_answer(scene: bool) -> u32 {
 /// # 契約
 /// - 拒む: 装置でないか、書けない出力先なら `End`
 /// - 後: 作った IDirect3D9 を書き、その参照が一つ増える @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_direct3d(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetDirect3D";
@@ -213,10 +196,6 @@ pub(super) fn get_direct3d(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject,
 /// # 契約
 /// - 拒む: 装置でないか、書けない出力先なら `End`
 /// - 後: `out` に振る舞いの旗ごとの D3DCAPS9 @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_device_caps(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetDeviceCaps";
@@ -231,10 +210,6 @@ pub(super) fn get_device_caps(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObje
 /// # 契約
 /// - 拒む: 装置でない、0 番でないスワップチェーン、書けない出力先なら `End`
 /// - 後: `out` に今の表示モード @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_display_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetDisplayMode";
@@ -251,10 +226,6 @@ pub(super) fn get_display_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, out): 
 /// # 契約
 /// - 拒む: 装置でないか、書けない出力先なら `End`
 /// - 後: `out` に CreateDevice のアダプター・装置の種類・窓・振る舞いの旗 @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_creation_parameters(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetCreationParameters";
@@ -268,10 +239,6 @@ pub(super) fn get_creation_parameters(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): 
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: 1 @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_number_of_swap_chains(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     ctx.dll().device("IDirect3DDevice9::GetNumberOfSwapChains", this.0)?;
@@ -285,10 +252,7 @@ pub(super) fn get_number_of_swap_chains(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (C
 /// # 契約
 /// - 拒む: 装置でない、測っていない番号、書けない出力先なら `End`
 /// - 後: 0 番なら描く先、4 番なら深度の面を書いてその参照が一つ増え、1 番から 3 番までは NULL を書いて NOTFOUND @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_render_target(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetRenderTarget";

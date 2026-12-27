@@ -26,8 +26,6 @@ pub static APIS: [Api; 2] = [
 /// # 契約
 /// - 拒む: [`Ctx::return`] の拒むもの
 /// - 後: 渡したブロックも画素のブロックも無い @test(sake::guests gdippen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを返す途中で止まる
 pub(super) fn free_all(ctx: &mut Ctx<'_, '_, Gdiplus>) -> Result<(), End> {
     while let Some(block) = ctx.dll_mut().blocks.pop_first() {
         ctx.heap_return(block, "GdipAlloc のブロック")?;
@@ -43,10 +41,6 @@ pub(super) fn free_all(ctx: &mut Ctx<'_, '_, Gdiplus>) -> Result<(), End> {
 /// # 契約
 /// - 拒む: [`Ctx::zeroed`] の拒むもの
 /// - 後: 起きていなければ NULL で、最後のエラーは変えない。確保できなければ NULL で、最後のエラーは ERROR_NOT_ENOUGH_MEMORY。他は 8 の倍数の番地で、大きさは 0 でもよい @test(sake::guests gdippen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 確保の途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (DataLength,)) -> Result<Reply, End>)]
 fn gdip_alloc(ctx: &mut Ctx<'_, '_, Gdiplus>, (size,): (DataLength,)) -> Result<Reply, End> {
     if objects::stopped(ctx).is_some() {
@@ -65,10 +59,6 @@ fn gdip_alloc(ctx: &mut Ctx<'_, '_, Gdiplus>, (size,): (DataLength,)) -> Result<
 /// # 契約
 /// - 拒む: GdipAlloc が渡して、まだ返していないブロックでなければ `UnknownBlock`、[`Ctx::return`] の拒むもの
 /// - 後: NULL なら何もしない。他はブロックを返す。最後のエラーは変えない @test(sake::guests gdippen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを返す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va,)) -> Result<Reply, End>)]
 fn gdip_free(ctx: &mut Ctx<'_, '_, Gdiplus>, (block,): (Va,)) -> Result<Reply, End> {
     const API: &str = "GdipFree";

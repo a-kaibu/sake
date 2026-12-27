@@ -27,10 +27,7 @@ impl<D: DllState> Work<'_, '_, '_, D> {
     /// # 契約
     /// - 拒む: 点を読めなければ access violation
     /// - 後: 距離を挟む二点を結ぶ直線の値。終わりの点より遠ければ終わりの値 @test(sake::guests x3dscene::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 旗を集めた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (触れられなければ access violation)
     #[flux_rs::spec(fn(&mut Self, u32, Standard, Single) -> Step<Single>)]
     fn along(&mut self, curve: u32, standard: Standard, at: Single) -> Step<Single> {
         let (zero, one) = (self.floats.zero(), self.floats.one());
@@ -59,10 +56,7 @@ impl<D: DllState> Work<'_, '_, '_, D> {
     /// # 契約
     /// - 拒む: 曲線か方位を読めないか、答えを書けなければ access violation
     /// - 後: 頼まれた (`flags`) 欄と、頼まれていれば行列に、距離 `length` の曲線の値が在る。行列はチャンネルごとに一行目が音量で他は 0、低音のチャンネルは低音の行だけに低音の値 @test(sake::guests x3dscene::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 前の欄を書いた後で止まる
-    ///
-    /// 篩型で絞らない: 旗と番地はどの値でも (触れられなければ access violation)
     #[flux_rs::spec(fn(&mut Self, &Handle, &Emitter, &Settings, u32, Single) -> Step<()>)]
     pub(super) fn curves(&mut self, handle: &Handle, emitter: &Emitter, settings: &Settings, flags: u32, length: Single) -> Step<()> {
         let at = length / emitter.scaler;

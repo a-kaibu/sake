@@ -40,8 +40,6 @@ pub struct Styles {
 /// # 契約
 /// - 後: 様式は上の語だけ (下の語は DS_*)、拡張の様式は WS_EX_DLGMODALFRAME と WS_EX_CONTEXTHELP を除いたもの (どちらも題名の欄の
 ///   ある枠を変えない。guest/dlghelp.golden・guest/sheetpage.golden) @test(only_the_bits_that_shape_the_frame_are_kept)
-///
-/// 篩型で絞らない: 様式はどの値でも (ビットを落とすだけ)
 #[must_use]
 pub const fn framing(styles: Styles) -> Styles {
     Styles { style: styles.style & 0xFFFF_0000, ex_style: styles.ex_style & !0x0000_0401 }
@@ -224,10 +222,6 @@ impl Reader<'_> {
     /// # 契約
     /// - 拒む: 2 バイトが残っていなければ `Truncated` で、位置は変えない
     /// - 後: 小さい端の 16 ビットの語。位置を 2 進める @test(templates_round_trip_through_the_encoder)
-    /// - 変える: self.at
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (切れ端の長さと比べるだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<u16, TemplateError>)]
     fn word(&mut self) -> Result<u16, TemplateError> {
         let value = self.peek()?;
@@ -240,10 +234,6 @@ impl Reader<'_> {
     /// # 契約
     /// - 拒む: 4 バイトが残っていなければ `Truncated` で、位置は変えない
     /// - 後: 小さい端の 32 ビットの語。位置を 4 進める @test(templates_round_trip_through_the_encoder)
-    /// - 変える: self.at
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (切れ端の長さと比べるだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<u32, TemplateError>)]
     fn dword(&mut self) -> Result<u32, TemplateError> {
         let quad = self.ahead::<4>()?;
@@ -256,10 +246,6 @@ impl Reader<'_> {
     /// # 契約
     /// - 拒む: [`Reader::word`] と同じ
     /// - 後: 小さい端の符号付き 16 ビットの語 @test(templates_round_trip_through_the_encoder)
-    /// - 変える: self.at
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (切れ端の長さと比べるだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<i16, TemplateError>)]
     fn short(&mut self) -> Result<i16, TemplateError> {
         self.word().map(u16::cast_signed)
@@ -270,10 +256,6 @@ impl Reader<'_> {
     /// # 契約
     /// - 拒む: 1 バイトが残っていなければ `Truncated` で、位置は変えない
     /// - 後: そのバイト。位置を 1 進める @test(templates_round_trip_through_the_encoder)
-    /// - 変える: self.at
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (切れ端の長さと比べるだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<u8, TemplateError>)]
     fn byte(&mut self) -> Result<u8, TemplateError> {
         let value = *self.bytes.get(self.at).ok_or(TemplateError::Truncated { at: self.at })?;
@@ -286,10 +268,7 @@ impl Reader<'_> {
     /// # 契約
     /// - 拒む: 0 の語の前に切れ端が終われば `Truncated`
     /// - 後: 0 の前までの語 (0 を含まない)。位置は 0 の語の後 @test(templates_round_trip_through_the_encoder)
-    /// - 変える: self.at
     /// - 失敗: 変えうる self.at — 読んだ語の分だけ進んだ所で止まる
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (切れ端の長さと比べるだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<Vec<u16>, TemplateError>)]
     fn text(&mut self) -> Result<Vec<u16>, TemplateError> {
         let mut text = Vec::new();
@@ -307,10 +286,7 @@ impl Reader<'_> {
     /// # 契約
     /// - 拒む: 読めなければ `Truncated`
     /// - 後: 0 なら `None`、0xFFFF なら次の語の番号、他はその語からの 0 で終わる文字列 @test(templates_round_trip_through_the_encoder) @kani(user_dialog_template_names)
-    /// - 変える: self.at
     /// - 失敗: 変えうる self.at — 読んだ所まで進む
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (切れ端の長さと比べるだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<Option<Name>, TemplateError>)]
     fn name(&mut self) -> Result<Option<Name>, TemplateError> {
         let first = self.peek()?;
@@ -330,8 +306,6 @@ impl Reader<'_> {
     /// # 契約
     /// - 拒む: 2 バイトが残っていなければ `Truncated`
     /// - 後: 次の小さい端の 16 ビットの語 @test(templates_round_trip_through_the_encoder)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (切れ端の長さと比べるだけ)
     fn peek(&self) -> Result<u16, TemplateError> {
         Ok(u16::from_le_bytes(self.ahead::<2>()?))
     }
@@ -341,8 +315,6 @@ impl Reader<'_> {
     /// # 契約
     /// - 拒む: `N` バイトが残っていなければ `Truncated`
     /// - 後: 位置からの `N` バイト @test(templates_round_trip_through_the_encoder)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (切れ端の長さと比べるだけ)
     fn ahead<const N: usize>(&self) -> Result<[u8; N], TemplateError> {
         let truncated = TemplateError::Truncated { at: self.at };
         let end = self.at.checked_add(N).ok_or(truncated)?;
@@ -354,10 +326,6 @@ impl Reader<'_> {
     /// # 契約
     /// - 拒む: 境が切れ端の外でも拒まない (次の読みが `Truncated` を返す)。位置が尽きれば `Truncated`
     /// - 後: 位置を 4 の倍数へ切り上げた @test(templates_round_trip_through_the_encoder)
-    /// - 変える: self.at
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (切れ端の長さと比べるだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<(), TemplateError>)]
     fn align(&mut self) -> Result<(), TemplateError> {
         self.at = self.at.checked_add(3).ok_or(TemplateError::Truncated { at: self.at })? & !3;
@@ -369,10 +337,6 @@ impl Reader<'_> {
     /// # 契約
     /// - 拒む: `len` バイトが残っていなければ `Truncated` で、位置は変えない
     /// - 後: そのバイトの写し。位置を `len` 進める @test(templates_round_trip_through_the_encoder)
-    /// - 変える: self.at
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 位置と長さはどの値でも (切れ端の長さと比べるだけ)
     #[flux_rs::spec(fn(&mut Self, usize) -> Result<Vec<u8>, TemplateError>)]
     fn take(&mut self, len: usize) -> Result<Vec<u8>, TemplateError> {
         let end = self.at.checked_add(len).ok_or(TemplateError::Truncated { at: self.at })?;
@@ -386,10 +350,7 @@ impl Reader<'_> {
     /// # 契約
     /// - 拒む: 読めなければ `Truncated`、番号が 0x80..=0x85 でなければ `ClassOrdinal`
     /// - 後: 番号ならその六つのシステムのクラス、文字列なら名前 (0 の欄は空の名前) @test(templates_round_trip_through_the_encoder) @test(unknown_class_ordinals_are_refused)
-    /// - 変える: self.at
     /// - 失敗: 変えうる self.at — 読んだ所まで進む
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (切れ端の長さと比べるだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<ItemClass, TemplateError>)]
     fn class(&mut self) -> Result<ItemClass, TemplateError> {
         Ok(match self.name()? {
@@ -410,10 +371,7 @@ impl Reader<'_> {
     /// # 契約
     /// - 拒む: 読めなければ `Truncated`
     /// - 後: x・y・cx・cy の順の符号付き 16 ビットの語 @test(templates_round_trip_through_the_encoder)
-    /// - 変える: self.at
     /// - 失敗: 変えうる self.at — 読んだ所まで進む
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (切れ端の長さと比べるだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<DlgRect, TemplateError>)]
     fn units(&mut self) -> Result<DlgRect, TemplateError> {
         Ok(DlgRect { x: self.short()?, y: self.short()?, cx: self.short()?, cy: self.short()? })
@@ -424,10 +382,7 @@ impl Reader<'_> {
     /// # 契約
     /// - 拒む: 読めなければ `Truncated`、クラスの番号が六つの外なら `ClassOrdinal`
     /// - 後: 形 `form` の項目の頭・クラス・文字・追加のバイト @test(templates_round_trip_through_the_encoder)
-    /// - 変える: self.at
     /// - 失敗: 変えうる self.at — 読んだ所まで進む
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (切れ端の長さと比べるだけ)
     #[flux_rs::spec(fn(&mut Self, Form) -> Result<Item, TemplateError>)]
     fn item(&mut self, form: Form) -> Result<Item, TemplateError> {
         self.align()?;
@@ -459,8 +414,6 @@ impl Reader<'_> {
 /// # 契約
 /// - 拒む: バイトが足りなければ `Truncated`、版が 1 でない DLGTEMPLATEEX は `Version`、題名が番号なら `TitleOrdinal`、項目のクラスの番号が六つの外なら `ClassOrdinal`
 /// - 後: 先頭の 2 語が 1 と 0xFFFF なら DLGTEMPLATEEX、他は DLGTEMPLATE として、頭・メニュー・クラス・題名・(DS_SETFONT なら) 書体・項目の数だけの項目 @test(templates_round_trip_through_the_encoder) @test(the_trial_startdlg_template_parses)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 pub fn parse(bytes: &[u8]) -> Result<Template, TemplateError> {
     let mut reader = Reader { bytes, at: 0 };
     let first = reader.word()?;

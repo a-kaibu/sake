@@ -97,10 +97,6 @@ const fn trim_of(trimming: Trimming) -> Trim {
 /// # 契約
 /// - 拒む: 広がり方の決まりに合わない文字なら `End`
 /// - 後: 最後のタブより後ろのまとまりの縁へ余りを分けた幅。分ける縁を返す @test(sake::guests dwjustcl::the_default_host_matches_windows)
-/// - 変える: pieces
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 小数はどの値でも (計算するだけ)
 #[flux_rs::spec(fn(&str, CodePage, &mut [Piece], f32) -> Result<(), End>)]
 fn stretched(api: &'static str, page: CodePage, pieces: &mut [Piece], slack: f32) -> Result<(), End> {
     let end = inked(pieces.iter().map(|piece| &piece.cluster));
@@ -127,9 +123,6 @@ fn stretched(api: &'static str, page: CodePage, pieces: &mut [Piece], slack: f32
 /// # 契約
 /// - 拒む: [`pieces`] の `End`。縦書き・字の余白を除く揃え・[`turned`] の知らない右から読む文字・両端揃えの切り詰めなら `End`
 /// - 後: 向きが食い違えば DWRITE_E_FLOWDIRECTIONCONFLICTS、合わせる画素の比が 0 以下なら E_INVALIDARG。他は行と、行の中のまとまり @test(sake::guests dwlines::the_default_host_matches_windows) @test(sake::guests dwspacing::the_default_host_matches_windows) @test(sake::guests dwjustcl::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 失敗の答えは一つの値だけ (決まった語を返すだけ)
 pub(super) fn composed(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, layout: &Layout) -> Result<Result<Composed, u32>, End> {
     let choices = &layout.format.choices;
     let (reading, flow) = (choices.get(Choice::Reading), choices.get(Choice::Flow));
@@ -189,8 +182,6 @@ pub(super) const JUSTIFIED: u32 = 3;
 ///
 /// # 契約
 /// - 後: 上のどれかがあれば真 @test(sake::guests dwfirstdraw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: レイアウトはどの値でも (比べるだけ)
 fn is_analysed(layout: &Layout) -> bool {
     let simple = |grain: &Grain| grain.length == 1 && !grain.points.iter().any(|point| is_bare(*point));
     layout.format.choices.get(Choice::Text) == JUSTIFIED || layout.format.choices.get(Choice::Reading) == 1 || layout.styles.all().iter().any(|span| span.value.gaps != [0.0; 3]) || !grains(&layout.text, &[]).iter().all(simple)
@@ -255,8 +246,6 @@ impl Composed {
     ///
     /// # 契約
     /// - 後: 行の順のまとまりの数 @test(sake::guests dwturn::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 数の和は [`sake_dwrite_core::wrap::lines`] が決める
     fn counts(&self) -> Vec<usize> {
         self.lines.iter().map(|line| line.line.clusters).collect()
     }
@@ -284,7 +273,6 @@ impl Composed {
 /// # 契約
 /// - 拒む: [`stretched`] の `End`。両端揃えの行を切り詰めるなら `End`
 /// - 後: 上の端を除く寸法 @test(sake::guests dwlines::the_default_host_matches_windows) @test(sake::guests dwspacing::the_default_host_matches_windows) @test(sake::guests dwjustcl::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 fn placed(api: &'static str, frame: Frame, mut pieces: Vec<Piece>, empty: Rise) -> Result<Composed, End> {
     let [side, tall] = frame.sides;
     let clusters: Vec<Cluster> = pieces.iter().map(|piece| piece.cluster).collect();
@@ -344,10 +332,6 @@ fn placed(api: &'static str, frame: Frame, mut pieces: Vec<Piece>, empty: Rise) 
 /// # 契約
 /// - 拒む: レイアウトでないポインタか [`composed`] の `End`。書けない出力先は access violation
 /// - 後: 向きの食い違いは数を 0 にして、他は何も書かずにその失敗 @test(sake::guests dwjustcl::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, Option<Va>), _) -> Result<Reply, End>)]
 fn answered_with(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, total): (u32, Option<Va>), words: impl FnOnce(&mut Ctx<'_, '_, Dwrite>, Composed) -> Result<Reply, End>) -> Result<Reply, End> {
     let layout = layout_at(ctx, api, this)?.clone();
@@ -361,8 +345,6 @@ fn answered_with(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, total)
 }
 
 /// 読む向きと行の進む向きが食い違うか。
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 pub(super) const fn conflicts(layout: &Layout) -> bool {
     let choices = &layout.format.choices;
     (choices.get(Choice::Reading) >= 2) != (choices.get(Choice::Flow) >= 2)
@@ -373,7 +355,6 @@ pub(super) const fn conflicts(layout: &Layout) -> bool {
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`
 /// - 後: 左・上・幅・後ろの空白も含む幅・高さ・箱の幅と高さ・文字の向きの深さ ([`depth`]。左から読むなら 1)・行の数 @test(sake::guests dwlines::the_default_host_matches_windows) @test(sake::guests dwturn::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 fn whole_words(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, composed: &Composed) -> Result<[u32; 9], End> {
     let layout = layout_at(ctx, api, this)?;
     let Across { left, width, whole } = composed.bounds();
@@ -388,10 +369,6 @@ fn whole_words(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, composed
 /// # 契約
 /// - 拒む: [`answered_with`] の拒むもの
 /// - 後: 全体の寸法を書いて S_OK @test(sake::guests dwlines::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_layout_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     answer(ctx, Asked::Metrics { this: this.0, out: out.get() })
@@ -402,10 +379,6 @@ pub(super) fn get_layout_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (Co
 /// # 契約
 /// - 拒む: [`answered_with`] の拒むもの
 /// - 後: 全体の寸法と、後ろの空白も含む高さ (高さと同じ) を書いて S_OK @test(sake::guests dwspacing::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_layout_metrics_1(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     answer(ctx, Asked::Metrics1 { this: this.0, out: out.get() })
@@ -416,10 +389,6 @@ pub(super) fn get_layout_metrics_1(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (
 /// # 契約
 /// - 拒む: 書けない出力先は access violation
 /// - 後: 数を書き、入れ物が足りれば全てを写して S_OK、足りなければ何も写さずに E_NOT_SUFFICIENT_BUFFER @test(sake::guests dwlayobj::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &[Vec<u32>], (Va, u32, Va)) -> Result<Reply, End>)]
 fn listed(ctx: &mut Ctx<'_, '_, Dwrite>, items: &[Vec<u32>], (out, room, total): (Va, u32, Va)) -> Result<Reply, End> {
     let count = measured(items.len())?;
@@ -437,8 +406,6 @@ fn listed(ctx: &mut Ctx<'_, '_, Dwrite>, items: &[Vec<u32>], (out, room, total):
 ///
 /// # 契約
 /// - 後: 長さ・後ろの空白・改行・高さ・基線・切り詰めたかの 6 語。`more` なら行の前と後ろの余りも @test(sake::guests dwlines::the_default_host_matches_windows) @test(sake::guests dwspacing::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 小数の語はどの値でも (並べるだけ)
 fn line_words(composed: &Composed, more: bool) -> Vec<Vec<u32>> {
     let words = |Placed { line, row, trimmed, .. }: &Placed| {
         let mut words = vec![line.length, line.trailing, line.newline, row.height.to_bits(), row.baseline.to_bits(), u32::from(*trimmed)];
@@ -455,10 +422,6 @@ fn line_words(composed: &Composed, more: bool) -> Vec<Vec<u32>> {
 /// # 契約
 /// - 拒む: [`answered_with`] の拒むもの
 /// - 後: 行ごとの 6 語の、[`listed`] の答え @test(sake::guests dwlines::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn get_line_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, room, total): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     answer(ctx, Asked::Lines { this: this.0, out: out.get(), room: room.0, total: total.get(), more: false })
@@ -469,10 +432,6 @@ pub(super) fn get_line_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, room, 
 /// # 契約
 /// - 拒む: [`answered_with`] の拒むもの
 /// - 後: 行ごとの 8 語の、[`listed`] の答え @test(sake::guests dwspacing::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn get_line_metrics_1(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, room, total): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     answer(ctx, Asked::Lines { this: this.0, out: out.get(), room: room.0, total: total.get(), more: true })
@@ -483,10 +442,6 @@ pub(super) fn get_line_metrics_1(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, room
 /// # 契約
 /// - 拒む: [`answered_with`] の拒むもの
 /// - 後: まとまりごとの幅と長さと印の、[`listed`] の答え @test(sake::guests dwlines::the_default_host_matches_windows) @test(sake::guests dwjustcl::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn get_cluster_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, room, total): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     answer(ctx, Asked::Clusters { this: this.0, out: out.get(), room: room.0, total: total.get() })
@@ -497,10 +452,6 @@ pub(super) fn get_cluster_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, roo
 /// # 契約
 /// - 拒む: [`answered_with`] の拒むもの
 /// - 後: 全体の寸法、行ごとの寸法、まとまりごとの寸法を [`listed`] で書く @test(sake::guests dwlines::the_default_host_matches_windows) @test(sake::guests dwspacing::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Asked) -> Result<Reply, End>)]
 pub(super) fn measured_answer(ctx: &mut Ctx<'_, '_, Dwrite>, asked: Asked) -> Result<Reply, End> {
     match asked {

@@ -27,8 +27,6 @@ const X8R8G8B8: u32 = 22;
 ///
 /// # 契約
 /// - 後: 種類と段の数と、段の形 @test(sake::guests d3d8reset::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 fn chain(texture: &Texture) -> Chain {
     Chain { layout: texture.layout, levels: texture.levels, shapes: texture.images.iter().map(|image| image.shape).collect() }
 }
@@ -38,10 +36,7 @@ fn chain(texture: &Texture) -> Chain {
 /// # 契約
 /// - 拒む: IDirect3DDevice8 かテクスチャでない、書き換えた所の残る測っていない形の組、測っていない形式の組、Lock している段なら `End`
 /// - 後: 書き換えた所を写して D3D_OK。元が SYSTEMMEM でないか、先が DEFAULT でなければ INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows) @test(sake::guests d3d8reset::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記録を取り出した後か、途中の段まで写して止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn update_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, target): (ComObject, ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::UpdateTexture";
@@ -79,10 +74,6 @@ pub(super) fn update_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, target)
 /// # 契約
 /// - 拒む: 段が無いか、読み書きできないか、範囲が先の段に収まらなければ `api` の `End`
 /// - 後: 範囲の画素を写した @test(sake::guests d3d8lock::the_default_host_matches_windows) @test(sake::guests d3d8reset::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, (Level, Level), u32, &[Area]) -> Result<(), End>)]
 fn update_level(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, spots: (Level, Level), level: u32, parts: &[Area]) -> Result<(), End> {
     let (source, target) = (Spot::Level(spots.0), Spot::Level(spots.1));

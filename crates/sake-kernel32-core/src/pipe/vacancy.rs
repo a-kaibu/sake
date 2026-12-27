@@ -21,8 +21,6 @@ pub enum Vacancy {
 /// # 契約
 /// - 拒む: 名前のパイプがあっても空きが無ければ `None`
 /// - 後: 相手を待っている段階があれば [`Vacancy::Free`]、一つも段階が無ければ [`Vacancy::Missing`] @kani(pipe_vacancy) @test(vacancy_matches_the_listing)
-///
-/// 篩型で絞らない: 並びはどの長さでも (一つずつ見るだけ)
 pub fn judged(stages: impl Iterator<Item = Option<Stage>>) -> Option<Vacancy> {
     let mut served = false;
     for stage in stages.flatten() {

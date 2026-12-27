@@ -90,14 +90,12 @@ pub trait Backing<A = u32, P = Page>: Bus<A> {
     ///
     /// # 契約
     /// - 後: 頁 `page` に見えている実体の頁を見張る。以後、その実体の頁へのどの別名からの書き込みも watch_epoch を進める。新しく見張った頁があれば watch_epoch を進める @test(a_chained_store_through_an_alias_unlinks_the_block_it_rewrites) @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
-    /// - 変える: self
     #[flux_rs::sig(fn(&mut Self, page: P))]
     fn watch(&mut self, page: P);
     /// 見張りを全て外す。見張っていた頁があれば [`Backing::watch_epoch`] を進める。
     ///
     /// # 契約
     /// - 後: 見張りを全て外す。見張っていた頁があれば watch_epoch を進める @test(a_chained_store_through_an_alias_unlinks_the_block_it_rewrites) @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
-    /// - 変える: self
     #[flux_rs::sig(fn(&mut Self))]
     fn unwatch(&mut self);
     /// 見張りの世代: 見張った実体の頁への書き込み・見張りの追加・見張りを外すこと・見張った実体の回収のたびに進む
@@ -106,8 +104,6 @@ pub trait Backing<A = u32, P = Page>: Bus<A> {
     ///
     /// # 契約
     /// - 後: 見張りの世代 (見張った頁への書き込み・見張りの追加・外し・見張った実体の回収で進み、減らない) @test(a_chained_store_through_an_alias_unlinks_the_block_it_rewrites) @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
-    ///
-    /// 篩型で絞らない: 世代は進んだかだけを比べ、値そのものに意味は無い
     fn watch_epoch(&self) -> u64;
     /// 速い経路の表と領域。無ければ `None` (ブロックの全てのアクセスは遅い経路を通る)。
     ///
@@ -120,9 +116,6 @@ pub trait Backing<A = u32, P = Page>: Bus<A> {
     ///
     /// # 契約
     /// - 後: 速い経路で外れて遅い経路で答えた `addr` の頁を、載せられれば表に載せる (翻訳したコードの頁への書き込みは載せない)。答えは [`Filled`] @test(byte_and_word_accesses_take_the_fast_path_except_across_pages)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの 32 ビットの番地も外れうる
     #[flux_rs::sig(fn(&mut Self, addr: A, write: bool) -> Filled)]
     fn missed(&mut self, addr: A, write: bool) -> Filled;
     /// 頁 `page` に見えている実体の頁を、翻訳したコードの頁にする。以後その実体の頁への書き込みは
@@ -131,14 +124,12 @@ pub trait Backing<A = u32, P = Page>: Bus<A> {
     ///
     /// # 契約
     /// - 後: 頁 `page` に見えている実体の頁を翻訳したコードの頁にして `true` (以後その実体の頁への書き込みは速い経路を通らない)。できなければ `false` @test(a_write_to_code_read_through_the_table_takes_the_slow_path)
-    /// - 変える: self
     #[flux_rs::sig(fn(&mut Self, page: P) -> bool)]
     fn protect_code(&mut self, page: P) -> bool;
     /// 翻訳したコードの頁を全て外す (置き場を空にした後)。
     ///
     /// # 契約
     /// - 後: 翻訳したコードの頁を全て外す @test(a_full_cache_is_emptied_and_a_block_larger_than_the_cache_is_interpreted)
-    /// - 変える: self
     #[flux_rs::sig(fn(&mut Self))]
     fn release_code(&mut self);
 }
@@ -164,23 +155,17 @@ pub trait FastTable {
     ///
     /// # 契約
     /// - 後: 最初の項目のホストのメモリの中の番地 (表はこの番地から動かない) @test(a_loop_over_data_takes_the_fast_path)
-    ///
-    /// 篩型で絞らない: ホストのメモリの番地で、どの値もありうる
     fn host_addr(&self) -> usize;
     /// 全ての項目を `out` へ書く (一語 4 バイト、小さい方から)。長さが合わなければ `false`。
     ///
     /// # 契約
     /// - 後: 長さが表と同じなら全ての項目を `out` へ書いて `true` (一語 4 バイト、リトルエンディアン)。合わなければ何も書かずに `false` @test(a_loop_over_data_takes_the_fast_path)
-    /// - 変える: out
     #[flux_rs::sig(fn(&Self, out: &mut [u8]) -> bool)]
     fn copy_to(&self, out: &mut [u8]) -> bool;
     /// 番号 `slot` の項目だけを `out` へ書く ([`FastTable::copy_to`] の、その項目の部分)。無い項目なら `false`。
     ///
     /// # 契約
     /// - 後: `slot` の項目があって `out` が一つの項目の長さなら、[`FastTable::copy_to`] がその項目に書くバイトを `out` へ書いて `true`。他は何も書かずに `false` @test(a_table_copied_entry_by_entry_equals_the_whole_copy)
-    /// - 変える: out
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (無い項目は `false`)
     #[flux_rs::sig(fn(&Self, slot: u32, out: &mut [u8]) -> bool)]
     fn copy_entry(&self, slot: u32, out: &mut [u8]) -> bool;
     /// 変更の番号。項目が変わりうるたびに違う値になる (同じ値なら、前に [`FastTable::copy_to`] で写した
@@ -188,8 +173,6 @@ pub trait FastTable {
     ///
     /// # 契約
     /// - 後: 項目が変わりうる操作のたびに違う値 (同じ値の間は項目が変わらない) @test(a_loop_over_data_takes_the_fast_path)
-    ///
-    /// 篩型で絞らない: 番号は違うかだけを比べ、値そのものに意味は無い
     fn epoch(&self) -> u64;
 }
 

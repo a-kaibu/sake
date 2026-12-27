@@ -71,8 +71,6 @@ impl MessageRange {
     ///
     /// # 契約
     /// - 後: 上限 0 は下限以上。逆順は閉区間の外側、順方向は閉区間の内側 @test(a_range_holds_what_windows_takes) @test(sake::messages exhaustive_message_ranges)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     #[must_use]
     pub const fn holds(self, message: u32) -> bool {
         let Self { first, last } = self;
@@ -90,8 +88,6 @@ impl MessageRange {
 ///
 /// # 契約
 /// - 後: 上限が 0 か下限以上なら、二つの範囲が重なるとき。逆順なら、下限が並びの初めより後で、上限が並びの終わりより前のとき @kani(user_changes_covered)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 const fn reaches((first, last): (u32, u32), (start, end): (u32, u32)) -> bool {
     if last == 0 {
         first <= end
@@ -106,8 +102,6 @@ const fn reaches((first, last): (u32, u32), (start, end): (u32, u32)) -> bool {
 ///
 /// # 契約
 /// - 後: `found` なら `bit`、違えば 0 @kani(user_changes_covered)
-///
-/// 篩型で絞らない: 印はどの値でも (選ぶだけ)
 const fn when(found: bool, bit: u32) -> u32 {
     if found { bit } else { 0 }
 }
@@ -116,8 +110,6 @@ const fn when(found: bool, bit: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: QS_POSTMESSAGE と QS_SENDMESSAGE はいつも。QS_ALLPOSTMESSAGE は範囲が無いか全ての番号のとき。他は範囲がその種類の番号に及ぶとき (キーとボタンは並びで、マウスの動き・タイマ・描き直しは番号の一つずつで比べる) @kani(user_changes_covered) @test(sake::guests inputscan::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
 pub const fn covered(range: Option<MessageRange>) -> u32 {
     let Some(given) = range else { return u32::MAX };
@@ -151,9 +143,6 @@ impl Changes {
     ///
     /// # 契約
     /// - 後: `bits` の印が立つ (他の印はそのまま)。マウスの動きなら、次に及ぶ取り出しでまた立つ @kani(user_changes_follow_the_peeks)
-    /// - 変える: self.bits, self.arriving
-    ///
-    /// 篩型で絞らない: 印はどの値でも (重ねるだけ)
     #[flux_rs::spec(fn(&mut Changes, u32))]
     pub const fn mark(&mut self, bits: u32) {
         self.bits |= bits;
@@ -164,9 +153,6 @@ impl Changes {
     ///
     /// # 契約
     /// - 後: [`covered`] の印を降ろす。装置から届いたマウスの動きに及べば、列へ移して印を立てる @kani(user_changes_follow_the_peeks) @test(sake::guests inputscan::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号と時刻はどの値でも (比べて覚えるだけ)
     #[flux_rs::spec(fn(&mut Changes, Option<MessageRange>, Instant))]
     pub const fn checked(&mut self, range: Option<MessageRange>, now: Instant) {
         let covered = covered(range);
@@ -181,9 +167,6 @@ impl Changes {
     ///
     /// # 契約
     /// - 後: `mask` の印が降りる。他の印はそのまま。タイマの印は `now` までのものが降りる @kani(user_changes_follow_the_peeks)
-    /// - 変える: self.bits, self.timers
-    ///
-    /// 篩型で絞らない: 印と時刻はどの値でも
     #[flux_rs::spec(fn(&mut Changes, u32, Instant))]
     pub const fn asked(&mut self, mask: u32, now: Instant) {
         self.bits &= !mask;
@@ -196,8 +179,6 @@ impl Changes {
     ///
     /// # 契約
     /// - 後: 立っている印と `mask` の共通の部分 @kani(user_changes_follow_the_peeks)
-    ///
-    /// 篩型で絞らない: 印はどの値でも
     #[must_use]
     pub const fn pending(&self, mask: u32) -> u32 {
         self.bits & mask
@@ -207,8 +188,6 @@ impl Changes {
     ///
     /// # 契約
     /// - 後: タイマの印を降ろしていないか、最後に降ろしたのが `fired` より前なら真 @kani(user_timer_is_new_after_the_check)
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (比べるだけ)
     #[must_use]
     pub fn timer(&self, fired: Instant) -> bool {
         self.timers.is_none_or(|asked| fired > asked)

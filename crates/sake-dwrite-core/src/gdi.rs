@@ -118,6 +118,48 @@ impl Hinting {
     }
 }
 
+/// 面 `face` の字 `cell` が、どの書体でも自然な測り方の幅を [`unhinted_natural`] で決められる字なら、prep がこの大きさのグリフの命令を止めるか。
+///
+/// # 契約
+/// - 拒む: 命令を持つグリフ、埋め込みのビットマップのある大きさ、読めないグリフか実行できない prep なら `None`
+/// - 後: [`FontFile::inhibits_instructions`] の値 @test(glyphs_without_instructions_need_no_measured_table)
+#[must_use]
+pub fn unhinted(file: &FontFile, face: &Face, Cell { glyph, ppem }: Cell) -> Option<bool> {
+    if face.has_strike(u32::from(ppem)) || !file.is_plain_glyph(face, glyph)? {
+        return None;
+    }
+    file.inhibits_instructions(face, ppem)
+}
+
+/// em の単位の送り幅。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Proportion {
+    /// 送り幅 (em の単位)。
+    pub units: u16,
+    /// em の単位。
+    pub upm: u16,
+}
+
+/// 命令で動かないグリフの、自然な測り方の送り幅の画素の数。`instructions_off` は prep がグリフの命令を止めるか。
+///
+/// 送り幅を 1/64 画素に丸め、prep が命令を止める 2 ppem 以上の他は 1/12 画素を経て、整数の画素に丸める (どの丸めも半分は上へ)。CI の Windows の
+/// 全ての書体の、命令の無いグリフの、埋め込みのビットマップの無い大きさで一致する (docs/measured/dwrite.md)。
+///
+/// # 契約
+/// - 拒む: em の単位が 0 か、画素の数が 16 ビットを越えれば `None`
+/// - 後: 比例の幅と 1 画素より離れない整数の画素の数 @test(unhinted_widths_round_through_twelfths)
+#[must_use]
+pub fn unhinted_natural(Proportion { units, upm }: Proportion, ppem: u16, instructions_off: bool) -> Option<u16> {
+    let upm = u64::from(upm);
+    let fine = u64::from(units).checked_mul(u64::from(ppem))?.checked_mul(64)?.checked_add(upm / 2)?.checked_div(upm)?;
+    let pixels = if instructions_off && ppem >= 2 {
+        fine.checked_add(32)? / 64
+    } else {
+        (fine.checked_mul(12)?.checked_add(32)? / 64).checked_add(6)? / 12
+    };
+    u16::try_from(pixels).ok()
+}
+
 /// 自然な測り方を Windows 実機で測った書体の字。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Measured {
@@ -202,12 +244,8 @@ fn natural_advance(Letter { units, upm, strike, .. }: Letter, ppem: u16, Measure
     if face.instructed(glyph, ppem, strike) {
         return classic;
     }
-    let fine = scaled(units, ppem.checked_mul(64)?, upm)?;
-    // 格子への合わせを飛ばすのは、gasp が合わせない 2 から 8 ppem だけ (Meiryo の gasp は 10 ppem まで合わせないが、9 と 10 は経る)。
-    if !gridfit && (2..=8).contains(&ppem) {
-        return scaled(fine, 1, 64);
-    }
-    scaled(scaled(fine, 12, 64)?, 1, 12)
+    // 測った書体の prep が命令を止めるのは、gasp が格子への合わせを許さない 8 ppem までと同じ (Meiryo の gasp は 10 ppem まで合わせないが、prep は 9 と 10 を止めない)。
+    unhinted_natural(Proportion { units, upm }, ppem, !gridfit && ppem <= 8)
 }
 
 /// 送り幅を決める書体と字の性質。

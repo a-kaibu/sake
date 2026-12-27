@@ -16,10 +16,6 @@ use crate::cases::Advapi32Case;
 /// - 拒む: [`Bad::answer`] の拒む提供者、[`Request::shape`] の測っていない組なら `End`
 /// - 後: ハッシュを閉じて (値を取り出して) 鍵のハンドルを書いて TRUE (最後のエラーは変えない)。提供者・ハッシュ・受け取り先の
 ///   NULL は ERROR_INVALID_PARAMETER で、アルゴリズムと旗の断りは 0 を書いて FALSE @test(sake::guests cryptrc4::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーかハンドルを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, AlgorithmId, Hcrypt, Flags, Va)) -> Result<Reply, End>)]
 pub(super) fn crypt_derive_key(
     ctx: &mut Ctx<'_, '_, Advapi32>,
@@ -154,10 +150,6 @@ impl Cipher {
 /// - 後: データが NULL なら大きさを答えて TRUE。ハッシュに平文を足し (終わったハッシュは NTE_BAD_HASH_STATE で何も
 ///   変えない)、受け取り先が足りなければ大きさを書いて ERROR_MORE_DATA で FALSE、足りれば暗号にして TRUE (最後のエラーは
 ///   変えない)。`final` なら列を始めに戻す @test(sake::guests cryptrc4::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — データか大きさか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, Hcrypt, Bool32, Flags, Va, Va, Capacity)) -> Result<Reply, End>)]
 pub(super) fn crypt_encrypt(
     ctx: &mut Ctx<'_, '_, Advapi32>,
@@ -215,10 +207,6 @@ fn encrypt(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, call: Cipher, Roo
 /// - 拒む: [`Bad::answer`] の拒む鍵とハッシュ、測っていない旗、大きさとデータの NULL なら `End`
 /// - 後: 大きさ 0 の `final` は NTE_BAD_LEN で FALSE (列は戻さない)。他はその場で復号して `final` なら列を始めに戻し、
 ///   ハッシュに平文を足して (終わったハッシュは NTE_BAD_HASH_STATE で FALSE) TRUE で最後のエラーは 0 @test(sake::guests cryptrc4::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — データか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, Hcrypt, Bool32, Flags, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn crypt_decrypt(
     ctx: &mut Ctx<'_, '_, Advapi32>,
@@ -259,10 +247,6 @@ fn decrypt(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, call: Cipher, len
 /// - 拒む: [`Bad::answer`] の拒む鍵と、測っていない項目なら `End`
 /// - 後: 項目の値を [`deliver`] で渡す。大きさの NULL は ERROR_INVALID_PARAMETER、0 でない旗は NTE_BAD_FLAGS、知らない項目は
 ///   NTE_BAD_TYPE で FALSE @test(sake::guests cryptrc4::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 値か大きさか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, InfoClass, Va, Va, Flags)) -> Result<Reply, End>)]
 pub(super) fn crypt_get_key_param(
     ctx: &mut Ctx<'_, '_, Advapi32>,
@@ -297,10 +281,7 @@ pub(super) fn crypt_get_key_param(
 /// # 契約
 /// - 拒む: [`Bad::answer`] の拒むハンドルなら `End`
 /// - 後: 鍵を壊して TRUE (最後のエラーは変えない)。NULL は ERROR_INVALID_PARAMETER で FALSE @test(sake::guests cryptrc4::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。鍵は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt,)) -> Result<Reply, End>)]
 pub(super) fn crypt_destroy_key(ctx: &mut Ctx<'_, '_, Advapi32>, (key,): (Hcrypt,)) -> Result<Reply, End> {
     let found = ctx.dll().crypt.any_key(key.0).map(|_| ());

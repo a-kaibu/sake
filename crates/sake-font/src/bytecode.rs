@@ -524,6 +524,15 @@ impl<'a> Machine<'a> {
         self.hinted(code)
     }
 
+    /// prep が INSTCTRL でこの大きさのグリフの命令を止めたか。
+    ///
+    /// # 契約
+    /// - 後: INSTCTRL の旗の 1 が立てば真 @test(a_prep_can_turn_the_glyph_programs_off)
+    #[must_use]
+    pub const fn inhibits_glyph_programs(&self) -> bool {
+        self.control & 1 != 0
+    }
+
     /// 最後に [`Machine::fit`] したグリフの送り幅の画素の数。
     ///
     /// # 契約

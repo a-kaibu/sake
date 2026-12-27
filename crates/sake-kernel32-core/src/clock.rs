@@ -16,8 +16,6 @@ pub const LARGEST: u64 = 0x7FFF_FFFF_FFFF_FFFF;
 ///
 /// # 契約
 /// - 後: dwLowDateTime、dwHighDateTime の順の 8 バイト @kani(file_time_is_low_then_high)
-///
-/// 篩型で絞らない: 時刻は u64 の全ての値をとる
 #[must_use]
 pub const fn file_time(ticks: u64) -> [u8; 8] {
     ticks.to_le_bytes()
@@ -36,8 +34,6 @@ pub struct Times {
 ///
 /// # 契約
 /// - 後: `first < second` なら 0xFFFF_FFFF、等しければ 0、大きければ 1 @test(sake::guests fileattr::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 時刻はどの値でも (比べるだけ)
 #[must_use]
 pub fn order_of(Times { first, second }: Times) -> u32 {
     match first.cmp(&second) {
@@ -51,8 +47,6 @@ pub fn order_of(Times { first, second }: Times) -> u32 {
 ///
 /// # 契約
 /// - 後: `local` + `bias` 分 (64 ビットで回る) @test(sake::guests fileattr::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 時刻はどの値でも (ずらすだけ)
 #[must_use]
 pub fn to_utc(local: u64, bias: i32) -> u64 {
     local.wrapping_add(i64::from(bias).wrapping_mul(MINUTE).cast_unsigned())
@@ -62,8 +56,6 @@ pub fn to_utc(local: u64, bias: i32) -> u64 {
 ///
 /// # 契約
 /// - 後: `utc` - `bias` 分 (64 ビットで回る) @test(sake::guests clock::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 時刻はどの値でも (ずらすだけ)
 #[must_use]
 pub fn to_local(utc: u64, bias: i32) -> u64 {
     utc.wrapping_sub(i64::from(bias).wrapping_mul(MINUTE).cast_unsigned())
@@ -73,8 +65,6 @@ pub fn to_local(utc: u64, bias: i32) -> u64 {
 ///
 /// # 契約
 /// - 後: `value` (16 ビットを超えれば 0xFFFF) のリトルエンディアンの 2 バイト @test(sake::guests clock::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも (バイトへ並べるだけ)
 fn field(value: u64) -> [u8; 2] {
     u16::clamped(value).to_le_bytes()
 }
@@ -83,8 +73,6 @@ fn field(value: u64) -> [u8; 2] {
 ///
 /// # 契約
 /// - 後: 年・月・曜日 (日曜が 0)・日・時・分・秒・ミリ秒の 16 ビットの欄 @test(sake::guests clock::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 時刻はどの値でも (分解するだけ)
 #[must_use]
 pub fn calendar(ticks: u64) -> [u8; 16] {
     let (seconds, fraction) = (ticks / SECOND, ticks % SECOND);

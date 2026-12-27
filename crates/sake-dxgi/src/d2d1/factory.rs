@@ -45,8 +45,6 @@ pub static APIS: [Api; 1] = [
 ///
 /// # 契約
 /// - 後: どのビットも変えない @kani(d2d_values_are_kept)
-///
-/// 篩型で絞らない: 語はどの値でも (写すだけ)
 pub(super) fn reals<const N: usize>(words: [u32; N]) -> [Real; N] {
     words.map(Real::from_bits)
 }
@@ -55,8 +53,6 @@ pub(super) fn reals<const N: usize>(words: [u32; N]) -> [Real; N] {
 ///
 /// # 契約
 /// - 後: [`reals`] の逆 @kani(d2d_values_are_kept)
-///
-/// 篩型で絞らない: 数はどの値でも (写すだけ)
 pub(super) fn raw<const N: usize>(values: [Real; N]) -> [u32; N] {
     values.map(Real::bits)
 }
@@ -71,10 +67,7 @@ pub(super) fn length(len: usize) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 読めれば語の並び、触れられない語があれば access violation の答え @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地と数はどの値でも (一語ずつ読み、触れられない所で止まる)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Va, u32) -> Result<Result<Vec<u32>, Reply>, End>)]
 fn words(ctx: &mut Ctx<'_, '_, D2d1>, addr: Va, count: u32) -> Result<Result<Vec<u32>, Reply>, End> {
     let mut found = Vec::new();
@@ -92,10 +85,6 @@ fn words(ctx: &mut Ctx<'_, '_, D2d1>, addr: Va, count: u32) -> Result<Result<Vec
 /// # 契約
 /// - 拒む: NULL の出力先は `NullPointer`
 /// - 後: 書ければ `failure`、触れられなければ access violation @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地と値はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Va, u32) -> Result<Reply, End>)]
 pub(super) fn refuse(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va, failure: u32) -> Result<Reply, End> {
     given(api, &[out])?;
@@ -112,10 +101,7 @@ const UNSUPPORTED_FORMAT: u32 = 0x8898_2F80;
 /// # 契約
 /// - 拒む: 測っていない組か、`out` が NULL なら `End`
 /// - 後: `out` に NULL を書き、理由の HRESULT @test(sake::guests d2dstraight::the_default_host_matches_windows)
-/// - 変える: ctx.mem
 /// - 失敗: 変えない ctx
-///
-/// 篩型で絞らない: 番地と理由はどの値でも (訳して書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Va, Refused) -> Result<Reply, End>)]
 pub(super) fn refused(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va, why: Refused) -> Result<Reply, End> {
     let failure = match why {
@@ -131,8 +117,6 @@ pub(super) fn refused(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va, w
 ///
 /// # 契約
 /// - 後: [`succeeds_quietly`] なら ERROR_SUCCESS、他は ERROR_FILE_NOT_FOUND @test(sake::guests d2derriid::the_default_host_matches_windows) @test(sake::guests d2derrlevel::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 const fn error_after_creation(kind: u32, level: u32, first: bool) -> WinError {
     if succeeds_quietly(kind, level, first) { WinError::SUCCESS } else { WinError::FILE_NOT_FOUND }
 }
@@ -142,10 +126,6 @@ const fn error_after_creation(kind: u32, level: u32, first: bool) -> WinError {
 /// # 契約
 /// - 拒む: NULL の IID か出力先、測っていない IID なら `End`
 /// - 後: 呼ぶたびに新しい工場を作り、IID に答えるポインタを書いて S_OK。知らない種類と度合いは E_INVALIDARG、工場の答えない IID は E_NOINTERFACE で、どちらも NULL を書く。最後のエラーは [`error_after_creation`] @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 工場を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ValueType, Va, Va, Va)) -> Result<Reply, End>)]
 fn create_factory(ctx: &mut Ctx<'_, '_, D2d1>, (kind, iid, options, out): (ValueType, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "D2D1CreateFactory";
@@ -192,10 +172,6 @@ pub(super) fn factory(dll: &D2d1, api: &'static str, this: u32) -> Result<(), En
 /// # 契約
 /// - 拒む: 工場のポインタでなければ `NotObject`、NULL の出力先は `NullPointer`
 /// - 後: 書ければ S_OK、触れられなければ access violation @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, Body, Va) -> Result<Reply, End>)]
 fn produce(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, body: Body, out: Va) -> Result<Reply, End> {
     factory(ctx.dll(), api, this)?;
@@ -209,10 +185,6 @@ fn produce(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, body: Body
 /// # 契約
 /// - 拒む: 工場のポインタでないか、NULL の番地なら `End`
 /// - 後: 数をそのまま持つ図形 (NaN や逆さまの長方形も断らない) @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, (ComObject, Va, Va), fn([Real; N]) -> Body) -> Result<Reply, End>)]
 fn shape<const N: usize>(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, from, out): (ComObject, Va, Va), body: fn([Real; N]) -> Body) -> Result<Reply, End>
 where
@@ -230,10 +202,6 @@ where
 /// # 契約
 /// - 拒む: 工場のポインタでなければ `End`
 /// - 後: S_OK (画面の 1 インチの点の数は変わらない) @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn reload_system_metrics(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     factory(ctx.dll(), "ID2D1Factory2::ReloadSystemMetrics", this.0)?;
@@ -245,10 +213,6 @@ pub(super) fn reload_system_metrics(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComOb
 /// # 契約
 /// - 拒む: 工場のポインタでないか、NULL の出力先なら `End`
 /// - 後: 横と縦の 1 インチの点の数 (96) を書く @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_desktop_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Factory2::GetDesktopDpi";
@@ -267,10 +231,6 @@ pub(super) fn get_desktop_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down):
 /// # 契約
 /// - 拒む: 工場のポインタでないか、NULL の番地なら `End`
 /// - 後: 長方形を作って S_OK @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_rectangle_geometry(ctx: &mut Ctx<'_, '_, D2d1>, args: (ComObject, Va, Va)) -> Result<Reply, End> {
     shape(ctx, "ID2D1Factory2::CreateRectangleGeometry", args, Body::Rectangle)
@@ -281,10 +241,6 @@ pub(super) fn create_rectangle_geometry(ctx: &mut Ctx<'_, '_, D2d1>, args: (ComO
 /// # 契約
 /// - 拒む: 工場のポインタでないか、NULL の番地なら `End`
 /// - 後: 角の丸い長方形を作って S_OK @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_rounded_rectangle_geometry(ctx: &mut Ctx<'_, '_, D2d1>, args: (ComObject, Va, Va)) -> Result<Reply, End> {
     shape(ctx, "ID2D1Factory2::CreateRoundedRectangleGeometry", args, Body::Rounded)
@@ -295,10 +251,6 @@ pub(super) fn create_rounded_rectangle_geometry(ctx: &mut Ctx<'_, '_, D2d1>, arg
 /// # 契約
 /// - 拒む: 工場のポインタでないか、NULL の番地なら `End`
 /// - 後: 楕円を作って S_OK @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_ellipse_geometry(ctx: &mut Ctx<'_, '_, D2d1>, args: (ComObject, Va, Va)) -> Result<Reply, End> {
     shape(ctx, "ID2D1Factory2::CreateEllipseGeometry", args, Body::Ellipse)
@@ -309,8 +261,6 @@ pub(super) fn create_ellipse_geometry(ctx: &mut Ctx<'_, '_, D2d1>, args: (ComObj
 /// # 契約
 /// - 拒む: 図形のポインタでなければ `NotObject`
 /// - 後: 作った工場が `this` なら `true` @test(sake::guests d2dfact::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn own(dll: &D2d1, api: &'static str, this: u32, geometry: u32) -> Result<bool, End> {
     let (factory, body) = made(dll, api, geometry)?;
     if body.is_geometry() { Ok(factory == this) } else { Err(stranger(api)) }
@@ -321,10 +271,6 @@ fn own(dll: &D2d1, api: &'static str, this: u32, geometry: u32) -> Result<bool, 
 /// # 契約
 /// - 拒む: 工場のポインタでないか、NULL の出力先か、図形でないポインタを並べたなら `End`
 /// - 後: 並びの順に図形の参照を一つずつ持つ集まりを作って S_OK (空でもよい)。知らない塗り方は E_INVALIDARG、他の工場の図形があれば D2DERR_WRONG_FACTORY で、NULL を書く @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, EnumNumber, Va, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn create_geometry_group(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode, list, count, out): (ComObject, EnumNumber, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Factory2::CreateGeometryGroup";
@@ -349,10 +295,6 @@ pub(super) fn create_geometry_group(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode, li
 /// # 契約
 /// - 拒む: 工場のポインタでないか、NULL の番地か、図形でないポインタなら `End`
 /// - 後: 元の図形の参照と行列 (どの値でも) を持つ図形を作って S_OK。他の工場の図形なら D2DERR_WRONG_FACTORY で、NULL を書く @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_transformed_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, source, matrix, out): (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Factory2::CreateTransformedGeometry";
@@ -372,10 +314,6 @@ pub(super) fn create_transformed_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, so
 /// # 契約
 /// - 拒む: 工場のポインタでないか、NULL の出力先なら `End`
 /// - 後: まだ開いていない道を作って S_OK @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn create_path_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     produce(ctx, "ID2D1Factory2::CreatePathGeometry", this.0, Body::Path(Path::New, Outline::empty()), out)
@@ -386,10 +324,6 @@ pub(super) fn create_path_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (Co
 /// # 契約
 /// - 拒む: 工場のポインタでないか、NULL の番地なら `End`
 /// - 後: 線の書式を作って S_OK。[`acceptable`] でなければ E_INVALIDARG で、NULL を書く @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn create_stroke_style(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties, dashes, count, out): (ComObject, Va, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Factory2::CreateStrokeStyle";
@@ -412,10 +346,6 @@ pub(super) fn create_stroke_style(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties
 /// # 契約
 /// - 拒む: 工場のポインタでないか、NULL の出力先なら `End`
 /// - 後: 記述の値 (どの値でも) を持つ描画の状態を作って S_OK。記述が NULL なら、滑らかさと印が 0 で単位行列。文字の描き方を渡せば持って、参照を一つ足す @test(sake::guests d2dfact::the_default_host_matches_windows) @test(sake::guests d2dstateparams::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_drawing_state_block(ctx: &mut Ctx<'_, '_, D2d1>, (this, description, text, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Factory2::CreateDrawingStateBlock";
@@ -440,10 +370,6 @@ pub(super) fn create_drawing_state_block(ctx: &mut Ctx<'_, '_, D2d1>, (this, des
 /// # 契約
 /// - 拒む: 工場か描画先の作った物のポインタでないか、NULL の出力先なら `End`
 /// - 後: 作った工場の参照を一つ増やしてポインタを書く @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_factory(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Resource::GetFactory";
@@ -457,10 +383,6 @@ pub(super) fn get_factory(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, 
 /// # 契約
 /// - 拒む: NULL の出力先は `NullPointer`
 /// - 後: 書ければ戻り、触れられなければ access violation @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地と値はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Va, &[u32]) -> Result<Reply, End>)]
 pub(super) fn answer(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va, values: &[u32]) -> Result<Reply, End> {
     if values.is_empty() {

@@ -49,7 +49,6 @@ pub(super) enum Touch {
 /// # 契約
 /// - 拒む: 今の文脈が無ければ `None`。glBegin と glEnd の間は GL_INVALID_OPERATION を、`check` の誤りはその誤りを記録して `None`
 /// - 後: `check` の答え @test(sake::guests gldib::the_default_host_matches_windows)
-/// - 変える: ctx
 pub(super) fn checked<T>(ctx: &mut Ctx<'_, '_, Opengl32>, check: impl FnOnce(&Context) -> Result<T, GlError>) -> Option<T> {
     ask(ctx, |context| {
         context.outside()?;
@@ -74,7 +73,6 @@ fn rows(context: &Context, frame: &Frame, touch: Touch) -> (Range<u32>, Range<u3
 /// # 契約
 /// - 拒む: 今の文脈が無ければ `None`
 /// - 後: 今の文脈を付けた DC と描く先。大きさは変わりうるので、面を使う前に毎回合わせる @test(sake::guests glshare::the_default_host_matches_windows)
-/// - 変える: ctx
 pub(super) fn fitted(ctx: &mut Ctx<'_, '_, Opengl32>) -> Option<(Hgdi, Target)> {
     let thread = ctx.thread();
     let (dc, target, number) = ctx.dll().aimed(thread)?;
@@ -93,8 +91,6 @@ pub(super) fn fitted(ctx: &mut Ctx<'_, '_, Opengl32>) -> Option<(Hgdi, Target)> 
 /// # 契約
 /// - 拒む: 描く先の画素を読めなければ `End`
 /// - 後: 前の面の行が描く先の行と同じになる @test(sake::guests gldib::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (Hgdi, Target), &Range<u32>) -> Result<(), End>)]
 fn load(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, target): (Hgdi, Target), rows: &Range<u32>) -> Result<(), End> {
     let held = if rows.is_empty() { Vec::new() } else { needs::target_rows(ctx, api, dc, rows.clone())? };
@@ -114,8 +110,6 @@ fn load(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, target): (Hgdi,
 /// # 契約
 /// - 拒む: 今の文脈が無ければ `None`。描く先の画素を読み書きできなければ `End`
 /// - 後: 前の面の画素を描く先から読んで `draw` を行い、書いた行を描く先へ戻した、`draw` の答え @test(sake::guests gldib::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 pub(super) fn on_surface<R>(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, touch: Touch, draw: impl FnOnce(Stage<'_>) -> R) -> Result<Option<R>, End> {
     let thread = ctx.thread();
     let Some((dc, target)) = fitted(ctx) else { return Ok(None) };
@@ -133,8 +127,6 @@ pub(super) fn on_surface<R>(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, 
 /// # 契約
 /// - 拒む: 描く先の画素を書けなければ `End`
 /// - 後: 描く先の行が面の行と同じになる @test(sake::guests gldib::the_default_host_matches_windows) @test(sake::guests glshare::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (Hgdi, Target, Plane), &Range<u32>) -> Result<(), End>)]
 fn show(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, target, plane): (Hgdi, Target, Plane), rows: &Range<u32>) -> Result<(), End> {
     let Some(frame) = ctx.dll().surface(target).filter(|_| !rows.is_empty()) else { return Ok(()) };
@@ -147,8 +139,6 @@ fn show(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, target, plane):
 /// # 契約
 /// - 拒む: `answer` の拒む DC、ウィンドウの画素を書けなければ `End`
 /// - 後: 主の面を求め、裏の面があれば、裏の面がそのままウィンドウに写る。裏の面は同じまま @test(sake::guests glshare::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (Hgdi, u32), fn(Seen, u32) -> Option<Answer>) -> Result<Answer, End>)]
 pub(crate) fn flip(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, planes): (Hgdi, u32), answer: fn(Seen, u32) -> Option<Answer>) -> Result<Answer, End> {
     let aim = needs::aim(ctx, api, dc)?;
@@ -166,8 +156,6 @@ pub(crate) fn flip(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, plan
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`
 /// - 後: 知らせが無いか、どれも窓に掛からなければ全面、あれば四角の中だけが裏の面の画素になる。知らせは残らない @test(sake::guests wglext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むか書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (Hgdi, Target), u32) -> Result<(), End>)]
 fn swap(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, target): (Hgdi, Target), height: u32) -> Result<(), End> {
     let hints = ctx.dll_mut().take_hints(target);
@@ -185,8 +173,6 @@ fn swap(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, target): (Hgdi,
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`
 /// - 後: いつも 0。知らないビットは GL_INVALID_VALUE、他は [`Frame::clear`] @test(sake::guests gldib::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, u32) -> Result<Reply, End>)]
 pub(super) fn clear(ctx: &mut Ctx<'_, '_, Opengl32>, bits: u32) -> Result<Reply, End> {
     if let Some(buffers) = checked(ctx, |_| Buffers::new(bits)) {
@@ -200,8 +186,6 @@ pub(super) fn clear(ctx: &mut Ctx<'_, '_, Opengl32>, bits: u32) -> Result<Reply,
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`
 /// - 後: いつも 0。知らない演算は GL_INVALID_ENUM、累積の無い形式は GL_INVALID_OPERATION、他は [`Frame::accumulate`] @test(sake::guests glshare::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, u32, f32) -> Result<Reply, End>)]
 pub(super) fn accumulate(ctx: &mut Ctx<'_, '_, Opengl32>, operation: u32, value: f32) -> Result<Reply, End> {
     if checked(ctx, |_| Ok(())).is_some() {
@@ -219,8 +203,6 @@ pub(super) fn accumulate(ctx: &mut Ctx<'_, '_, Opengl32>, operation: u32, value:
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`
 /// - 後: いつも 0。負の大きさは GL_INVALID_VALUE、知らない面は GL_INVALID_ENUM、他は [`Copy::run`] @test(sake::guests gldib::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, [i32; 4], u32) -> Result<Reply, End>)]
 pub(super) fn copy_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, area: [i32; 4], source: u32) -> Result<Reply, End> {
     if let Some(copy) = checked(ctx, |_| {

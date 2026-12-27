@@ -378,8 +378,6 @@ fn entries(memory: &Memory<'_>, sections: &[Section], name: &[u8], step: NonZero
 /// # 契約
 /// - 拒む: 動的リンクの表が読めなければ `Linking`、ファイルに無い番地は `Outside`、番地を持たない欄は `Pointer`、形の違う一覧は `List`、Swift のクラスは `Swift`、知らない形の文字列は `Constant` @test(sake-macho objc::tests::a_broken_table_is_refused)
 /// - 後: ファイルの定めるクラスとカテゴリ、使うセレクタとクラス、文字列の定数 @test(sake-macho objc::tests::tables_read_back_as_built)
-///
-/// 篩型で絞らない: どのバイトの並びでも
 pub fn objc(file: &[u8]) -> Result<Objc<'_>, Unreadable> {
     let (program, found) = open(file).map_err(Unreadable::Linking)?;
     let (segments, sections) = (found.segments.clone(), found.sections.clone());

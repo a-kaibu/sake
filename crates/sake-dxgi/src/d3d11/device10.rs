@@ -28,10 +28,6 @@ use crate::dxgi::object::{face, put, put_words};
 /// # 契約
 /// - 拒む: 読み書きできない番地か、オブジェクトでないポインタなら `End`
 /// - 後: NULL でないポインタは同じオブジェクトの面 `shown`。参照の数は変えない @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 差し替える途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (読んで書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (u32, u32), Face) -> Result<(), End>)]
 fn reface(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (out, count): (u32, u32), shown: Face) -> Result<(), End> {
     if out == 0 {
@@ -54,10 +50,6 @@ fn reface(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (out, count): (u32, u3
 /// # 契約
 /// - 拒む: 文脈にできない面か、その段のシェーダでなければ `End`
 /// - 後: クラスの実体を渡さない、直ちの文脈の設定と同じ @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn vs_set_shader10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, shader): (ComObject, ComObject)) -> Result<Reply, End> {
     vs_set_shader(ctx, (this, shader, Va::new(0), DataLength(0)))
@@ -68,10 +60,6 @@ pub(super) fn vs_set_shader10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, shader): (ComO
 /// # 契約
 /// - 拒む: 文脈にできない面か、書けない出力先なら `End`
 /// - 後: 結び付けたシェーダの D3D10 の面 (参照を一つ増やす) か NULL @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn vs_get_shader10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     let reply = vs_get_shader(ctx, (this, out, Va::new(0), Va::new(0)))?;
@@ -84,10 +72,6 @@ pub(super) fn vs_get_shader10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObje
 /// # 契約
 /// - 拒む: 文脈にできない面か、その段のシェーダでなければ `End`
 /// - 後: クラスの実体を渡さない、直ちの文脈の設定と同じ @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn gs_set_shader10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, shader): (ComObject, ComObject)) -> Result<Reply, End> {
     gs_set_shader(ctx, (this, shader, Va::new(0), DataLength(0)))
@@ -98,10 +82,6 @@ pub(super) fn gs_set_shader10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, shader): (ComO
 /// # 契約
 /// - 拒む: 文脈にできない面か、書けない出力先なら `End`
 /// - 後: 結び付けたシェーダの D3D10 の面 (参照を一つ増やす) か NULL @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn gs_get_shader10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     let reply = gs_get_shader(ctx, (this, out, Va::new(0), Va::new(0)))?;
@@ -114,10 +94,6 @@ pub(super) fn gs_get_shader10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObje
 /// # 契約
 /// - 拒む: 文脈にできない面か、その段のシェーダでなければ `End`
 /// - 後: クラスの実体を渡さない、直ちの文脈の設定と同じ @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn ps_set_shader10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, shader): (ComObject, ComObject)) -> Result<Reply, End> {
     ps_set_shader(ctx, (this, shader, Va::new(0), DataLength(0)))
@@ -128,10 +104,6 @@ pub(super) fn ps_set_shader10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, shader): (ComO
 /// # 契約
 /// - 拒む: 文脈にできない面か、書けない出力先なら `End`
 /// - 後: 結び付けたシェーダの D3D10 の面 (参照を一つ増やす) か NULL @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn ps_get_shader10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     let reply = ps_get_shader(ctx, (this, out, Va::new(0), Va::new(0)))?;
@@ -144,10 +116,6 @@ pub(super) fn ps_get_shader10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObje
 /// # 契約
 /// - 拒む: 文脈にできない面か、書けない出力先なら `End`
 /// - 後: 口のバッファの D3D10 の面 (参照を一つずつ増やす) か NULL @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn vs_get_constant_buffers10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     let (_, _, count, out) = args;
@@ -161,10 +129,6 @@ pub(super) fn vs_get_constant_buffers10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComO
 /// # 契約
 /// - 拒む: 文脈にできない面か、書けない出力先なら `End`
 /// - 後: 口の見え方の D3D10 の面 (参照を一つずつ増やす) か NULL @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn vs_get_shader_resources10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     let (_, _, count, out) = args;
@@ -178,10 +142,6 @@ pub(super) fn vs_get_shader_resources10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComO
 /// # 契約
 /// - 拒む: 文脈にできない面か、書けない出力先なら `End`
 /// - 後: 口の標本の取り方の D3D10 の面 (参照を一つずつ増やす) か NULL @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn vs_get_samplers10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     let (_, _, count, out) = args;
@@ -195,10 +155,6 @@ pub(super) fn vs_get_samplers10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, I
 /// # 契約
 /// - 拒む: 文脈にできない面か、書けない出力先なら `End`
 /// - 後: 口のバッファの D3D10 の面 (参照を一つずつ増やす) か NULL @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn gs_get_constant_buffers10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     let (_, _, count, out) = args;
@@ -212,10 +168,6 @@ pub(super) fn gs_get_constant_buffers10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComO
 /// # 契約
 /// - 拒む: 文脈にできない面か、書けない出力先なら `End`
 /// - 後: 口の見え方の D3D10 の面 (参照を一つずつ増やす) か NULL @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn gs_get_shader_resources10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     let (_, _, count, out) = args;
@@ -229,10 +181,6 @@ pub(super) fn gs_get_shader_resources10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComO
 /// # 契約
 /// - 拒む: 文脈にできない面か、書けない出力先なら `End`
 /// - 後: 口の標本の取り方の D3D10 の面 (参照を一つずつ増やす) か NULL @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn gs_get_samplers10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     let (_, _, count, out) = args;
@@ -246,10 +194,6 @@ pub(super) fn gs_get_samplers10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, I
 /// # 契約
 /// - 拒む: 文脈にできない面か、書けない出力先なら `End`
 /// - 後: 口のバッファの D3D10 の面 (参照を一つずつ増やす) か NULL @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn ps_get_constant_buffers10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     let (_, _, count, out) = args;
@@ -263,10 +207,6 @@ pub(super) fn ps_get_constant_buffers10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComO
 /// # 契約
 /// - 拒む: 文脈にできない面か、書けない出力先なら `End`
 /// - 後: 口の見え方の D3D10 の面 (参照を一つずつ増やす) か NULL @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn ps_get_shader_resources10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     let (_, _, count, out) = args;
@@ -280,10 +220,6 @@ pub(super) fn ps_get_shader_resources10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComO
 /// # 契約
 /// - 拒む: 文脈にできない面か、書けない出力先なら `End`
 /// - 後: 口の標本の取り方の D3D10 の面 (参照を一つずつ増やす) か NULL @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn ps_get_samplers10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     let (_, _, count, out) = args;
@@ -297,10 +233,6 @@ pub(super) fn ps_get_samplers10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, I
 /// # 契約
 /// - 拒む: 文脈にできない面か、書けない出力先なら `End`
 /// - 後: 頂点の並びの D3D10 の面 (参照を一つ増やす) か NULL @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn ia_get_input_layout10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     let reply = ia_get_input_layout(ctx, (this, out))?;
@@ -313,10 +245,6 @@ pub(super) fn ia_get_input_layout10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (C
 /// # 契約
 /// - 拒む: 文脈にできない面か、書けない出力先なら `End`
 /// - 後: 口のバッファの D3D10 の面・歩幅・ずれ @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn ia_get_vertex_buffers10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, out, strides, offsets): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     let reply = ia_get_vertex_buffers(ctx, (this, start, count, out, strides, offsets))?;
@@ -329,10 +257,6 @@ pub(super) fn ia_get_vertex_buffers10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start,
 /// # 契約
 /// - 拒む: 文脈にできない面か、書けない出力先なら `End`
 /// - 後: 番号のバッファの D3D10 の面・形式・ずれ @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn ia_get_index_buffer10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out, format, offset): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     let reply = ia_get_index_buffer(ctx, (this, out, format, offset))?;
@@ -345,10 +269,6 @@ pub(super) fn ia_get_index_buffer10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out, for
 /// # 契約
 /// - 拒む: 文脈にできない面か、書けない出力先なら `End`
 /// - 後: 描く先と深さの見え方の D3D10 の面 @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn om_get_render_targets10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, targets, depth): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
     let reply = om_get_render_targets(ctx, (this, count, targets, depth))?;
@@ -362,10 +282,6 @@ pub(super) fn om_get_render_targets10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count,
 /// # 契約
 /// - 拒む: 文脈にできない面か、書けない出力先なら `End`
 /// - 後: 混ぜ方の状態の D3D10 の面・係数・覆い @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn om_get_blend_state10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, blend, factor, mask): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     let reply = om_get_blend_state(ctx, (this, blend, factor, mask))?;
@@ -378,10 +294,6 @@ pub(super) fn om_get_blend_state10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, blend, fa
 /// # 契約
 /// - 拒む: 文脈にできない面か、書けない出力先なら `End`
 /// - 後: 深さの状態の D3D10 の面と基準の値 @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn om_get_depth_stencil_state10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, depth, reference): (ComObject, Va, Va)) -> Result<Reply, End> {
     let reply = om_get_depth_stencil_state(ctx, (this, depth, reference))?;
@@ -394,10 +306,6 @@ pub(super) fn om_get_depth_stencil_state10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, d
 /// # 契約
 /// - 拒む: 文脈にできない面か、書けない出力先なら `End`
 /// - 後: 塗り方の状態の D3D10 の面か NULL @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn rs_get_state10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     let reply = rs_get_state(ctx, (this, out))?;
@@ -410,10 +318,6 @@ pub(super) fn rs_get_state10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObjec
 /// # 契約
 /// - 拒む: 文脈にできない面か、書けない出力先なら `End`
 /// - 後: 条件の D3D10 の面 (参照を一つ増やす) か NULL と、その値 @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_predication10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out, value): (ComObject, Va, Va)) -> Result<Reply, End> {
     let reply = get_predication(ctx, (this, out, value))?;
@@ -426,10 +330,6 @@ pub(super) fn get_predication10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out, value):
 /// # 契約
 /// - 拒む: 装置でない面、32 個の口の外、読めない番地なら `End`
 /// - 後: 機能の段の口の数より後ろの口は捨て、残りを結び付ける @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn ia_set_vertex_buffers10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, buffers, strides, offsets): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     let (_, device) = ctx.dll().device("ID3D10Device1::IASetVertexBuffers", this.0)?;
@@ -442,10 +342,6 @@ pub(super) fn ia_set_vertex_buffers10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start,
 /// # 契約
 /// - 拒む: 文脈にできない面か、書けない出力先なら `End`
 /// - 後: 口のバッファの D3D10 の面と、ずれ (結び付けた口は渡した値に依らず -1、空の口は 0) @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn so_get_targets10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, out, offsets): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D10Device1::SOGetTargets";
@@ -468,10 +364,6 @@ pub(super) fn so_get_targets10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, out, o
 /// # 契約
 /// - 拒む: 文脈にできない面、16 より多い範囲、測っていない大きさ、読めない番地なら `End`
 /// - 後: D3D10_VIEWPORT の整数を float にして、直ちの文脈の設定と同じ @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn rs_set_viewports10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, at): (ComObject, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D10Device1::RSSetViewports";
@@ -488,10 +380,6 @@ pub(super) fn rs_set_viewports10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, at):
 /// # 契約
 /// - 拒む: 文脈にできない面か、書けない出力先なら `End`
 /// - 後: 今の範囲を D3D10_VIEWPORT で、直ちの文脈の取り出しと同じ数だけ @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn rs_get_viewports10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, many, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D10Device1::RSGetViewports";
@@ -508,10 +396,6 @@ pub(super) fn rs_get_viewports10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, many, out):
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: 何も覚えない @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Number, Number)) -> Result<Reply, End>)]
 pub(super) fn set_text_filter_size10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _width, _height): (ComObject, Number, Number)) -> Result<Reply, End> {
     ctx.dll().device("ID3D10Device1::SetTextFilterSize", this.0)?;
@@ -523,10 +407,6 @@ pub(super) fn set_text_filter_size10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _width,
 /// # 契約
 /// - 拒む: 装置でないか、書けない出力先なら `End`
 /// - 後: NULL でない出力先に 0 @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_text_filter_size10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, width, height): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D10Device1::GetTextFilterSize";
@@ -544,10 +424,6 @@ pub(super) fn get_text_filter_size10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, width, 
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`。書けない出力先は access violation
 /// - 後: 装置の機能の段の旗を書いて S_OK。無い形は 0 を書いて E_FAIL @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DxgiFormat, Va)) -> Result<Reply, End>)]
 pub(super) fn check_format_support10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, out): (ComObject, DxgiFormat, Va)) -> Result<Reply, End> {
     let (_, device) = ctx.dll().device("ID3D10Device1::CheckFormatSupport", this.0)?;
@@ -560,10 +436,6 @@ pub(super) fn check_format_support10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format,
 /// # 契約
 /// - 拒む: 装置でないポインタ、書けない出力先なら `End`
 /// - 後: D3D10 に無い形は何も書かず E_INVALIDARG。他は ID3D11Device と同じ @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DxgiFormat, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn check_multisample_quality_levels10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, count, out): (ComObject, DxgiFormat, DataLength, Va)) -> Result<Reply, End> {
     ctx.dll().device("ID3D10Device1::CheckMultisampleQualityLevels", this.0)?;

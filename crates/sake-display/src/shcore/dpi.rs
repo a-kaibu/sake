@@ -31,8 +31,6 @@ const E_HANDLE: u32 = 0x8007_0006;
 /// # 契約
 /// - 拒む: 画面でない値は E_HANDLE の `Err`
 /// - 後: 画面なら DPI を知らないプロセスの横と縦の 96 @kani(dpi_of_monitors)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
 const fn of_monitor(monitor: u32) -> Result<[u32; 2], u32> {
     if monitor == PRIMARY { Ok(UNAWARE) } else { Err(E_HANDLE) }
 }
@@ -42,10 +40,6 @@ const fn of_monitor(monitor: u32) -> Result<[u32; 2], u32> {
 /// # 契約
 /// - 拒む: 0 でない種類 (Windows で測っていない)、書けない受け取り先は `Unsupported`
 /// - 後: 画面でない値は何も書かずに E_HANDLE、画面なら横と縦に 96 を書いて S_OK @test(sake::guests deskname::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shcore>, (Hmonitor, ValueType, Va, Va)) -> Result<Reply, End>)]
 fn get_dpi_for_monitor(ctx: &mut Ctx<'_, '_, Shcore>, (monitor, kind, x, y): (Hmonitor, ValueType, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetDpiForMonitor";

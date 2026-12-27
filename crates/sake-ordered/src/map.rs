@@ -34,8 +34,6 @@ struct Place {
 /// # 契約
 /// - 拒む: 無ければ、入れるべき行の番号の `Err`
 /// - 後: 鍵が `key` の行の番号 @test(random_operations_match_the_standard_map)
-///
-/// 篩型で絞らない: 番号の上限は `rows` の長さ (標準の二分探索の答えで、読む側は `get` で確かめる)
 #[flux_rs::spec(fn(&[(K, V)], &Q) -> Result<usize, usize>)]
 fn find<K: Borrow<Q>, V, Q: Ord + ?Sized>(rows: &[(K, V)], key: &Q) -> Result<usize, usize> {
     rows.binary_search_by(|(known, _)| known.borrow().cmp(key))
@@ -51,8 +49,6 @@ impl<K, V> BTreeMap<K, V> {
 
     /// # 契約
     /// - 後: 行の数 @test(random_operations_match_the_standard_map)
-    ///
-    /// 篩型で絞らない: 行の数はどの値でも
     #[flux_rs::spec(fn(&Self) -> usize)]
     #[must_use]
     pub fn len(&self) -> usize {
@@ -68,7 +64,6 @@ impl<K, V> BTreeMap<K, V> {
 
     /// # 契約
     /// - 後: 空の表 @test(random_operations_match_the_standard_map)
-    /// - 変える: self
     pub fn clear(&mut self) {
         self.head.clear();
         self.more.clear();
@@ -78,8 +73,6 @@ impl<K, V> BTreeMap<K, V> {
     ///
     /// # 契約
     /// - 後: `chunk` が 0 か区切りの外なら `head`、他は `more` のその区切り @test(random_operations_match_the_standard_map)
-    ///
-    /// 篩型で絞らない: 区切りの外の番号も受ける (`head` を答える)
     #[flux_rs::spec(fn(&Self, usize) -> &Vec<(K, V)>)]
     fn chunk(&self, chunk: usize) -> &Vec<(K, V)> {
         chunk.checked_sub(1).and_then(|at| self.more.get(at)).absent(Absent::PastEnd, &self.head)
@@ -89,9 +82,6 @@ impl<K, V> BTreeMap<K, V> {
     ///
     /// # 契約
     /// - 後: `chunk` が 0 か区切りの外なら `head`、他は `more` のその区切り @test(random_operations_match_the_standard_map)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 区切りの外の番号も受ける (`head` を答える)
     #[flux_rs::spec(fn(&mut Self, usize) -> &mut Vec<(K, V)>)]
     fn chunk_mut(&mut self, chunk: usize) -> &mut Vec<(K, V)> {
         chunk.checked_sub(1).and_then(|at| self.more.get_mut(at)).absent(Absent::PastEnd, &mut self.head)
@@ -102,7 +92,6 @@ impl<K, V> BTreeMap<K, V> {
     /// # 契約
     /// - 拒む: 位置に行が無ければ `None`
     /// - 後: 外した行 @test(random_operations_match_the_standard_map)
-    /// - 変える: self
     fn take(&mut self, place: Place) -> Option<(K, V)> {
         let rows = self.chunk_mut(place.chunk);
         if place.row >= rows.len() {
@@ -119,7 +108,6 @@ impl<K, V> BTreeMap<K, V> {
     ///
     /// # 契約
     /// - 後: `more` に空の区切りが無く、`head` が空なのは表が空のときだけ @test(random_operations_match_the_standard_map)
-    /// - 変える: self
     fn drop_empty(&mut self) {
         self.more.retain(|rows| !rows.is_empty());
         if self.head.is_empty() && !self.more.is_empty() {
@@ -135,7 +123,6 @@ impl<K, V> BTreeMap<K, V> {
 
     /// # 契約
     /// - 後: 行を鍵の順に巡り、値を変えられる @test(iterators_go_both_ways)
-    /// - 変える: self
     pub fn iter_mut(&mut self) -> IterMut<'_, K, V> {
         Rows { front: self.head.iter_mut(), middle: self.more.iter_mut(), back: [].iter_mut() }
     }
@@ -154,7 +141,6 @@ impl<K, V> BTreeMap<K, V> {
 
     /// # 契約
     /// - 後: 値を鍵の順に巡り、変えられる @test(iterators_go_both_ways)
-    /// - 変える: self
     pub fn values_mut(&mut self) -> impl DoubleEndedIterator<Item = &mut V> {
         self.iter_mut().map(|(_, value)| value)
     }
@@ -190,14 +176,12 @@ impl<K, V> BTreeMap<K, V> {
     /// # 契約
     /// - 拒む: 空なら `None`
     /// - 後: 鍵の最も小さい行を外して返す @test(random_operations_match_the_standard_map)
-    /// - 変える: self
     pub fn pop_first(&mut self) -> Option<(K, V)> {
         self.take(Place { chunk: 0, row: 0 })
     }
 
     /// # 契約
     /// - 後: `keep` が真を返す行だけを残す (鍵の順に一度ずつ問う) @test(random_operations_match_the_standard_map)
-    /// - 変える: self
     pub fn retain(&mut self, mut keep: impl FnMut(&K, &mut V) -> bool) {
         for rows in iter::once(&mut self.head).chain(&mut self.more) {
             let mut at: usize = 0;
@@ -230,8 +214,6 @@ impl<K: Ord, V> BTreeMap<K, V> {
     ///
     /// # 契約
     /// - 後: 初めの鍵が `key` 以下の最後の区切り。無ければ `head` @test(random_operations_match_the_standard_map)
-    ///
-    /// 篩型で絞らない: 番号の上限は `more` の長さ (読む側は外の番号でも `head` を読む)
     #[flux_rs::spec(fn(&Self, &Q) -> usize)]
     fn chunk_of<Q: Ord + ?Sized>(&self, key: &Q) -> usize
     where
@@ -265,7 +247,6 @@ impl<K: Ord, V> BTreeMap<K, V> {
     /// # 契約
     /// - 前: `place` は [`BTreeMap::seek`] が答えた、行を入れるべき位置。答えた位置へすぐに行を入れる (入れるまで空の区切りが残りうる) @caller
     /// - 後: 行を入れるべき位置。その区切りは上限に届いていない @test(random_operations_match_the_standard_map) @test(a_chunk_never_holds_more_than_its_capacity)
-    /// - 変える: self
     fn room(&mut self, place: Place) -> Place {
         let rows = self.chunk_mut(place.chunk);
         // 始めの確保は一度にまとめる (4・8 と伸ばすと、行が少ない表でも確保が重なる。標準の B 木の葉は 11 行分を一度に確保する)。
@@ -312,7 +293,6 @@ impl<K: Ord, V> BTreeMap<K, V> {
     /// # 契約
     /// - 拒む: 鍵が無ければ `None`
     /// - 後: 鍵 `key` の値 (変えられる) @test(random_operations_match_the_standard_map)
-    /// - 変える: self
     pub fn get_mut<Q: Ord + ?Sized>(&mut self, key: &Q) -> Option<&mut V>
     where
         K: Borrow<Q>,
@@ -336,7 +316,6 @@ impl<K: Ord, V> BTreeMap<K, V> {
     /// # 契約
     /// - 拒む: しない (`None` は前の値が無いことを表す)
     /// - 後: 鍵 `key` の値を `value` にし、前の値。無かったら `None` (有れば鍵は前のまま) @test(random_operations_match_the_standard_map)
-    /// - 変える: self
     pub fn insert(&mut self, key: K, value: V) -> Option<V> {
         let (place, found) = self.seek(&key);
         if found {
@@ -351,7 +330,6 @@ impl<K: Ord, V> BTreeMap<K, V> {
     /// # 契約
     /// - 拒む: 鍵が無ければ `None`
     /// - 後: 鍵 `key` の行を外し、その値 @test(random_operations_match_the_standard_map)
-    /// - 変える: self
     pub fn remove<Q: Ord + ?Sized>(&mut self, key: &Q) -> Option<V>
     where
         K: Borrow<Q>,
@@ -362,21 +340,18 @@ impl<K: Ord, V> BTreeMap<K, V> {
 
     /// # 契約
     /// - 後: 鍵 `key` の行を入れるか変えるための口 @test(entries_match_the_standard_map)
-    /// - 変える: self
     pub const fn entry(&mut self, key: K) -> Entry<'_, K, V> {
         Entry { map: self, key }
     }
 
     /// # 契約
     /// - 後: `other` の行を全て移し (同じ鍵は `other` の値)、`other` を空にする @test(random_operations_match_the_standard_map)
-    /// - 変える: self, other
     pub fn append(&mut self, other: &mut Self) {
         self.extend(mem::take(other));
     }
 
     /// # 契約
     /// - 後: 鍵が `key` 以上の行を外して別の表にし、それを返す @test(random_operations_match_the_standard_map)
-    /// - 変える: self
     #[must_use]
     pub fn split_off<Q: Ord + ?Sized>(&mut self, key: &Q) -> Self
     where
@@ -431,7 +406,6 @@ impl<K: Ord, V> BTreeMap<K, V> {
 
     /// # 契約
     /// - 後: 鍵が範囲に入る行を順に巡り、値を変えられる (逆の範囲なら何も巡らない) @test(ranges_match_the_standard_map)
-    /// - 変える: self
     pub fn range_mut<Q: Ord + ?Sized>(&mut self, range: impl RangeBounds<Q>) -> IterMut<'_, K, V>
     where
         K: Borrow<Q>,
@@ -527,7 +501,6 @@ impl<K, V> Default for BTreeMap<K, V> {
 impl<K: fmt::Debug, V: fmt::Debug> fmt::Debug for BTreeMap<K, V> {
     /// # 契約
     /// - 後: 標準の対応表と同じ書き方 @test(equality_order_and_text_match_the_standard_map)
-    /// - 変える: f
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_map().entries(self.iter()).finish()
     }
@@ -563,7 +536,6 @@ impl<K: Ord, V: Ord> Ord for BTreeMap<K, V> {
 impl<K: Hash, V: Hash> Hash for BTreeMap<K, V> {
     /// # 契約
     /// - 後: 行の数と行の並びだけで決まる (等しい表は同じ) @test(equality_order_and_text_match_the_standard_map)
-    /// - 変える: state
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.len().hash(state);
         self.iter().for_each(|row| row.hash(state));
@@ -573,7 +545,6 @@ impl<K: Hash, V: Hash> Hash for BTreeMap<K, V> {
 impl<K: Ord, V> Extend<(K, V)> for BTreeMap<K, V> {
     /// # 契約
     /// - 後: 行を順に [`BTreeMap::insert`] で入れる @test(random_operations_match_the_standard_map)
-    /// - 変える: self
     fn extend<I: IntoIterator<Item = (K, V)>>(&mut self, rows: I) {
         for (key, value) in rows {
             self.insert(key, value);

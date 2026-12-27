@@ -36,8 +36,6 @@ pub struct Layout {
 ///
 /// # 契約
 /// - 後: 今の大きさかその 4 小さい大きさなら、その語数の [`Sizing::Words`]。0・100・版に固有の大きさは [`Sizing::Refused`]。他は [`Sizing::Unmeasured`] @test(a_size_is_measured_only_at_the_current_and_older_layouts)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[must_use]
 pub fn sizing(size: u32, layout: Layout) -> Sizing {
     let current = layout.words.saturating_mul(WORD);
