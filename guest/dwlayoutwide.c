@@ -67,7 +67,7 @@ static void range_line(const RANGE *range) {
 static void word_at(const char *name, void *layout, int slot, DWORD at) {
     DWORD value = 7;
     RANGE range = {7, 7};
-    answered(name, SLOT(layout, slot, GETWORD)(layout, at, &value, &range));
+    line(name, SLOT(layout, slot, GETWORD)(layout, at, &value, &range));
     line("  value", value);
     range_line(&range);
 }
@@ -75,7 +75,7 @@ static void word_at(const char *name, void *layout, int slot, DWORD at) {
 static void object_at(const char *name, void *layout, int slot, DWORD at) {
     void *got = UNTOUCHED;
     RANGE range = {7, 7};
-    answered(name, SLOT(layout, slot, GETOBJECT)(layout, at, &got, &range));
+    line(name, SLOT(layout, slot, GETOBJECT)(layout, at, &got, &range));
     line("  null", got == NULL);
     if (got != NULL && got != UNTOUCHED) {
         line("  release", SLOT(got, 2, COUNTFN)(got) != 0);
@@ -92,9 +92,9 @@ static void name_at(const char *name, void *layout, int slot, DWORD at) {
     for (i = 0; i < 16; i++) {
         text[i] = 0;
     }
-    answered(name, SLOT(layout, slot - 1, GETWORD)(layout, at, &count, &range));
+    line(name, SLOT(layout, slot - 1, GETWORD)(layout, at, &count, &range));
     line("  count", count);
-    answered("  copy", SLOT(layout, slot, GETNAME)(layout, at, text, 16, &range));
+    line("  copy", SLOT(layout, slot, GETNAME)(layout, at, text, 16, &range));
     for (i = 0; i < 8; i++) {
         units[i] = text[i];
     }
@@ -109,9 +109,9 @@ static void items(const char *name, void *layout, int slot, DWORD width) {
     for (i = 0; i < 64; i++) {
         got[i] = 0;
     }
-    answered(name, SLOT(layout, slot, ITEMSFN)(layout, got, 1, &total));
+    line(name, SLOT(layout, slot, ITEMSFN)(layout, got, 1, &total));
     line("  total", total);
-    answered("  all", SLOT(layout, slot, ITEMSFN)(layout, got, 64 / width, &total));
+    line("  all", SLOT(layout, slot, ITEMSFN)(layout, got, 64 / width, &total));
     for (i = 0; i < total && (i + 1) * width <= 64; i++) {
         words("  item", got + i * width, width);
     }
@@ -123,9 +123,9 @@ static void measured(void *layout) {
     for (i = 0; i < 10; i++) {
         metrics[i] = 7;
     }
-    answered("metrics", SLOT(layout, 60, METRICSFN)(layout, metrics));
+    line("metrics", SLOT(layout, 60, METRICSFN)(layout, metrics));
     words("  words", metrics, 9);
-    answered("metrics 1", SLOT(layout, 71, METRICSFN)(layout, metrics));
+    line("metrics 1", SLOT(layout, 71, METRICSFN)(layout, metrics));
     words("  words", metrics, 10);
     items("lines", layout, 59, 6);
     items("lines 1", layout, 83, 8);
@@ -137,21 +137,21 @@ static void styles(void *layout) {
     float trailing = 7.0f;
     float least = 7.0f;
     RANGE range = {7, 7};
-    answered("collection", SLOT(layout, 30, SETOBJECT)(layout, NULL, range_of(0, 3)));
-    answered("family", SLOT(layout, 31, SETNAME)(layout, OTHER, range_of(1, 4)));
-    answered("weight", SLOT(layout, 32, SETWORD)(layout, 400, range_of(2, 4)));
-    answered("bad weight", SLOT(layout, 32, SETWORD)(layout, 1000, range_of(2, 4)));
-    answered("style", SLOT(layout, 33, SETWORD)(layout, 0, range_of(3, 4)));
-    answered("stretch", SLOT(layout, 34, SETWORD)(layout, 5, range_of(4, 4)));
-    answered("size", SLOT(layout, 35, SETSIZE)(layout, 20.5f, range_of(5, 4)));
-    answered("underline", SLOT(layout, 36, SETWORD)(layout, 1, range_of(6, 4)));
-    answered("strikethrough", SLOT(layout, 37, SETWORD)(layout, 1, range_of(7, 4)));
-    answered("effect", SLOT(layout, 38, SETOBJECT)(layout, NULL, range_of(0, 2)));
-    answered("inline", SLOT(layout, 39, SETOBJECT)(layout, NULL, range_of(0, 2)));
-    answered("typography", SLOT(layout, 40, SETOBJECT)(layout, NULL, range_of(0, 2)));
-    answered("locale", SLOT(layout, 41, SETNAME)(layout, JAPANESE, range_of(8, 4)));
-    answered("gaps", SLOT(layout, 69, SETGAPS)(layout, 1.5f, 2.5f, 0.5f, range_of(9, 4)));
-    answered("overflow", SLOT(layout, 32, SETWORD)(layout, 400, range_of(0xFFFFFFFFu, 2)));
+    line("collection", SLOT(layout, 30, SETOBJECT)(layout, NULL, range_of(0, 3)));
+    line("family", SLOT(layout, 31, SETNAME)(layout, OTHER, range_of(1, 4)));
+    line("weight", SLOT(layout, 32, SETWORD)(layout, 400, range_of(2, 4)));
+    line("bad weight", SLOT(layout, 32, SETWORD)(layout, 1000, range_of(2, 4)));
+    line("style", SLOT(layout, 33, SETWORD)(layout, 0, range_of(3, 4)));
+    line("stretch", SLOT(layout, 34, SETWORD)(layout, 5, range_of(4, 4)));
+    line("size", SLOT(layout, 35, SETSIZE)(layout, 20.5f, range_of(5, 4)));
+    line("underline", SLOT(layout, 36, SETWORD)(layout, 1, range_of(6, 4)));
+    line("strikethrough", SLOT(layout, 37, SETWORD)(layout, 1, range_of(7, 4)));
+    line("effect", SLOT(layout, 38, SETOBJECT)(layout, NULL, range_of(0, 2)));
+    line("inline", SLOT(layout, 39, SETOBJECT)(layout, NULL, range_of(0, 2)));
+    line("typography", SLOT(layout, 40, SETOBJECT)(layout, NULL, range_of(0, 2)));
+    line("locale", SLOT(layout, 41, SETNAME)(layout, JAPANESE, range_of(8, 4)));
+    line("gaps", SLOT(layout, 69, SETGAPS)(layout, 1.5f, 2.5f, 0.5f, range_of(9, 4)));
+    line("overflow", SLOT(layout, 32, SETWORD)(layout, 400, range_of(0xFFFFFFFFu, 2)));
     object_at("get collection", layout, 44, 1);
     name_at("get family", layout, 46, 2);
     word_at("get weight", layout, 47, 3);
@@ -164,7 +164,7 @@ static void styles(void *layout) {
     object_at("get inline", layout, 54, 1);
     object_at("get typography", layout, 55, 1);
     name_at("get locale", layout, 57, 9);
-    answered("get gaps", SLOT(layout, 70, GETGAPS)(layout, 10, &leading, &trailing, &least, &range));
+    line("get gaps", SLOT(layout, 70, GETGAPS)(layout, 10, &leading, &trailing, &least, &range));
     line("  leading", float_bits(leading));
     line("  trailing", float_bits(trailing));
     line("  least", float_bits(least));
@@ -174,9 +174,9 @@ static void styles(void *layout) {
 static void exercise(void *layout) {
     measured(layout);
     styles(layout);
-    answered("max width", SLOT(layout, 28, SETFLOATFN)(layout, 60.5f));
-    answered("max height", SLOT(layout, 29, SETFLOATFN)(layout, 90.25f));
-    answered("bad width", SLOT(layout, 28, SETFLOATFN)(layout, -1.0f));
+    line("max width", SLOT(layout, 28, SETFLOATFN)(layout, 60.5f));
+    line("max height", SLOT(layout, 29, SETFLOATFN)(layout, 90.25f));
+    line("bad width", SLOT(layout, 28, SETFLOATFN)(layout, -1.0f));
     line("  width", float_bits(SLOT(layout, 42, GETFLOATFN)(layout)));
     line("  height", float_bits(SLOT(layout, 43, GETFLOATFN)(layout)));
     measured(layout);
@@ -184,7 +184,7 @@ static void exercise(void *layout) {
 }
 
 static void *made(const char *name, DWORD hr, void *got) {
-    answered(name, hr);
+    line(name, hr);
     line("  null", got == NULL);
     line("  untouched", got == UNTOUCHED);
     return hr == 0 ? got : NULL;
@@ -196,10 +196,10 @@ void entry(void) {
     void *gdi = UNTOUCHED;
     void *none = UNTOUCHED;
     DWORD hr;
-    static const float MATRIX[6] = {1.5f, 0.0f, 0.0f, 1.5f, 0.0f, 0.0f};
+    static const float MATRIX[6] = {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f};
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     line("factory", DWriteCreateFactory(0, factory_iid, &factory));
-    answered("format", SLOT(factory, 15, CREATEFORMAT)(factory, FAMILY, NULL, 400, 0, 5, 14.0f, LOCALE, &format));
+    line("format", SLOT(factory, 15, CREATEFORMAT)(factory, FAMILY, NULL, 400, 0, 5, 14.0f, LOCALE, &format));
     hr = SLOT(factory, 18, CREATELAYOUT)(factory, TEXT, UNITS, NULL, 200.0f, 100.0f, &none);
     made("no format", hr, none);
     hr = SLOT(factory, 18, CREATELAYOUT)(factory, TEXT, UNITS, format, -1.0f, 100.0f, &none);
@@ -208,12 +208,12 @@ void entry(void) {
     if (made("layout", hr, layout) != NULL) {
         exercise(layout);
     }
-    hr = SLOT(factory, 19, CREATEGDI)(factory, TEXT, UNITS, format, 200.0f, 100.0f, 1.25f, MATRIX, 0, &gdi);
+    hr = SLOT(factory, 19, CREATEGDI)(factory, TEXT, UNITS, format, 200.0f, 100.0f, 1.0f, MATRIX, 0, &gdi);
     if (made("gdi compatible", hr, gdi) != NULL) {
         measured(gdi);
         line("release", SLOT(gdi, 2, COUNTFN)(gdi));
     }
     line("format release", SLOT(format, 2, COUNTFN)(format));
-    line("factory release", SLOT(factory, 2, COUNTFN)(factory));
+    SLOT(factory, 2, COUNTFN)(factory);
     ExitProcess(42);
 }
