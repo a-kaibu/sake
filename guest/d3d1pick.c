@@ -278,7 +278,6 @@ void entry(void) {
     {
         DWORD count = 1;
         DWORD got[6] = {0xcdcdcdcdu, 0xcdcdcdcdu, 0xcdcdcdcdu, 0xcdcdcdcdu, 0xcdcdcdcdu, 0xcdcdcdcdu};
-        DWORD result[12] = {48};
         say("given one", ((RECORDS)SLOT(device, 13))(device, &count, got));
         word("n", count);
         word("second", got[1]);
