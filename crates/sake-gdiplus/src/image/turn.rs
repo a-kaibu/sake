@@ -34,8 +34,6 @@ const fn corner((x, y): (u32, u32)) -> Corner {
 ///
 /// # 契約
 /// - 後: [`convert::turned`] が読む変換を持てば真 @test(sake::guests gdiphbm::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 pub(super) fn reads_as(to: PixelFormat, from: (PixelFormat, &Palette)) -> bool {
     convert::turned(Way::Read, from, to, 0, |_| None).is_some()
 }
@@ -45,10 +43,6 @@ pub(super) fn reads_as(to: PixelFormat, from: (PixelFormat, &Palette)) -> bool {
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 変換できる並びの組なら写して真、できなければ何も写さずに偽。行の端のバイトの長方形の外の画素は、同じ並びをバイトの境から読むときは続きの画素を写し、他は変えない。触れられなければ access violation の答え @test(sake::guests gdiplock::the_default_host_matches_windows) @test(sake::guests gdipconv::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中で止まる
-///
-/// 篩型で絞らない: 大きさはゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, Way, (&Side, &Side), (u32, u32)) -> Result<Result<bool, Reply>, End>)]
 pub(super) fn turn_area(ctx: &mut Ctx<'_, '_, Gdiplus>, way: Way, (from, to): (&Side, &Side), (width, height): (u32, u32)) -> Result<Result<bool, Reply>, End> {
     let formats = (from.plane.format, to.plane.format);

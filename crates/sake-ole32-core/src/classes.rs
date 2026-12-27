@@ -47,8 +47,6 @@ pub enum Check {
 ///
 /// # 契約
 /// - 後: 測った断る値があれば `Refuse`、次に測った通る値の組は `Accept`、通る文脈の 0x10 の旗は `Agile`、他は `Unmeasured` @kani(class_check) @test(the_checks_follow_windows)
-///
-/// 篩型で絞らない: ゲストの引数はどの値でも (表を引くだけ)
 #[must_use]
 pub const fn check(context: u32, flags: u32) -> Check {
     let context_valid = matches!(context, 0 | 1 | 4 | 5 | 8 | 0x10 | 0x11);
@@ -90,8 +88,6 @@ impl Entry {
     ///
     /// # 契約
     /// - 後: 見え方は冒頭の規則 @kani(class_entry) @test(the_table_agrees_with_a_list)
-    ///
-    /// 篩型で絞らない: 文脈と旗はどの値でも (ビットを読むだけ)
     const fn new(class: Clsid, object: u32, context: u32, flags: u32) -> Entry {
         let shown = flags & SUSPENDED == 0 && (context & INPROC != 0 || flags & MULTIPLE_USE != 0);
         Entry { class, object, inproc: shown, local: context & LOCAL != 0, single: flags & (MULTIPLE_USE | MULTI_SEPARATE) == 0 }
@@ -118,9 +114,6 @@ impl Table {
     /// # 契約
     /// - 拒む: クッキーが尽きれば `None`
     /// - 後: 0 でない、まだ渡していないクッキー @test(the_table_agrees_with_a_list)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番地・文脈・旗はどの値でも (覚えるだけ)
     pub fn register(&mut self, class: Clsid, object: u32, context: u32, flags: u32) -> Option<u32> {
         let cookie = self.issued.checked_add(1)?;
         self.issued = cookie;
@@ -134,9 +127,6 @@ impl Table {
     /// # 契約
     /// - 拒む: 見える登録が無ければ `None`
     /// - 後: 一番新しい見える登録のオブジェクト。一度きりなら次は見えない @test(the_table_agrees_with_a_list)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: クラスはどのバイト列でも
     pub fn take(&mut self, class: &Clsid) -> Option<u32> {
         let entry = self.live.values_mut().rev().find(|entry| entry.inproc && entry.class == *class)?;
         entry.inproc = !entry.single;
@@ -148,9 +138,6 @@ impl Table {
     /// # 契約
     /// - 拒む: 無いクッキーは `None`
     /// - 後: 登録は無い @test(the_table_agrees_with_a_list)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: クッキーはどの値でも
     pub fn revoke(&mut self, cookie: u32) -> Option<u32> {
         self.live.remove(&cookie).map(|entry| entry.object)
     }
@@ -159,9 +146,6 @@ impl Table {
     ///
     /// # 契約
     /// - 後: 表に登録は無い。クラスを登録したことは覚えたまま @test(the_table_agrees_with_a_list)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも
     pub fn drain(&mut self) -> Vec<u32> {
         core::mem::take(&mut self.live).into_values().rev().map(|entry| entry.object).collect()
     }

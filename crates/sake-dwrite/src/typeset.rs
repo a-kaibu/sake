@@ -76,7 +76,6 @@ struct Strip<'a> {
 /// # 契約
 /// - 拒む: [`Fit::new`] と [`Fit::rise`] の `End`
 /// - 後: 合わせないレイアウトは [`rise`]、合わせるレイアウトは画素に合わせた寸法 @test(sake::guests dwgdilay::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 fn risen<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, compatible: Option<Compatible>, (look, size): (Look, f32), gap: bool) -> Result<(Rise, Option<Fit<'a>>), End> {
     let Some(compatible) = compatible else { return Ok((rise(look.row.metrics, size, gap), None)) };
     let fit = Fit::new(ctx, api, compatible, look, size, gap)?;
@@ -89,9 +88,6 @@ fn risen<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, compatible: Option
 /// # 契約
 /// - 拒む: 集まりに無い家族か、書体の無い家族なら `End`
 /// - 後: 家族の行と書体 @test(sake::guests dwheight::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn base_of(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, factory: u32, style: &Style) -> Result<(&'static FamilyRow, Look), End> {
     let rows = if style.collection == 0 { usual_families(ctx, api, factory)? } else { families(ctx, api, style.collection)? };
     let row = family_named(rows, &style.family).and_then(|index| rows.get(index)).ok_or(unsupported(api, DwriteCase::AbsentLayoutFamily))?;
@@ -112,7 +108,6 @@ const fn wanted(style: &Style) -> Shape {
 /// # 契約
 /// - 拒む: [`base_of`] と [`covering`] の `End`。どの書体も持たない文字なら `End`
 /// - 後: 文字列の初めからの、隙間の無い並び。書式の範囲を跨がない @test(sake::guests dwlines::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 fn strips<'a>(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &'a Layout) -> Result<Vec<Strip<'a>>, End> {
     let mut strips: Vec<Strip<'a>> = Vec::new();
     for span in layout.styles.all() {
@@ -158,7 +153,6 @@ fn strips<'a>(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &'a Layout) 
 /// # 契約
 /// - 拒む: 機械に無いか読めない書体のファイル、用字系の決まる文字の無い段落の、書体が結合する記号とするグリフ、[`substituted`] の組み立てられない並びなら `End`
 /// - 後: 記号を全て合成できる字は合成した字のグリフ、異体字の選択は前のグリフに入る。ZWJ は幅 0 の空白のグリフ。書体が結合する記号とするグリフは幅 0。太く模倣した書体の送り幅は em の 1/50 の単位だけ広い @test(sake::guests dwlines::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 fn drawn(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, strip: &Strip<'_>, fit: Option<&Fit<'_>>, grains: &[Grain]) -> Result<Vec<(Drawn, usize)>, End> {
     const SPACE: u32 = 0x20;
     let broken = || unsupported(api, DwriteCase::BrokenFontFile);
@@ -226,7 +220,6 @@ fn drawn(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, strip: &Strip<'_>, fit: O
 /// # 契約
 /// - 拒む: [`drawn`] の `End`
 /// - 後: 字を描かない並びは幅 0。他は字の送り幅の和 (間隔の最小より小さければ最小) に前と後ろの間隔を足した幅。合字のまとまりの役目は初めの、折り返しの印は終わりのもの @test(sake::guests dwlines::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 fn joined(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, (strip, rise, backward): (&Strip<'_>, Rise, bool), fit: Option<&Fit<'_>>, grains: &[Grain]) -> Result<Vec<Piece>, End> {
     let size = strip.style.size;
     let run = if strip.bare { Vec::new() } else { drawn(ctx, api, strip, fit, grains)? };
@@ -255,7 +248,6 @@ fn joined(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, (strip, rise, backward):
 /// - 拒む: 測っていないオブジェクトなら `End`
 /// - 後: 幅はオブジェクトの幅 (字の間隔を含む)、上がりは基線、下がりは残りの高さ。折り返せるかは範囲の終わりの文字の折り返しを後ろの条件で
 ///   直したもの、空白の印は範囲の全てが空白のとき @test(sake::guests dwinline::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 fn object_piece(measured: &Measured, (strip, backward): (&Strip<'_>, bool), grains: &[Grain]) -> Result<Piece, End> {
     let item = measured.item(strip.object).ok_or(state("測っていない行の中のオブジェクト"))?;
     let [width, ..] = item.metrics.map(f32::from_bits);
@@ -273,9 +265,6 @@ fn object_piece(measured: &Measured, (strip, backward): (&Strip<'_>, bool), grai
 ///
 /// # 契約
 /// - 後: オブジェクトの前のまとまりだけが [`conditioned`] の折り返しになる @test(sake::guests dwinline::the_default_host_matches_windows)
-/// - 変える: pieces
-///
-/// 篩型で絞らない: まとまりはどの並びでも (隣を見るだけ)
 #[flux_rs::spec(fn(&mut [Piece], &Measured) -> Result<(), End>)]
 fn preceded(pieces: &mut [Piece], measured: &Measured) -> Result<(), End> {
     for index in 1..pieces.len() {
@@ -296,7 +285,6 @@ fn preceded(pieces: &mut [Piece], measured: &Measured) -> Result<(), End> {
 /// # 契約
 /// - 拒む: 書体のファイルが機械に無いか、書体の無い文字などの扱わない使い方なら `End`
 /// - 後: 文字列の初めからの全てのまとまりと、終わりの書式の家族の寸法 @test(sake::guests dwlines::the_default_host_matches_windows) @test(sake::guests dwheight::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 pub(super) fn pieces(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &Layout) -> Result<(Vec<Piece>, Rise), End> {
     let gap = layout.format.spacing.gap != 1;
     let backward = layout.format.choices.get(Choice::Reading) == 1;

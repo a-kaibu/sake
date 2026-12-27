@@ -40,8 +40,6 @@ impl Place {
     /// # 契約
     /// - 拒む: 2^32 以上になれば `None`
     /// - 後: 位置に `len` を足した値 @test(moving_is_adding) @test(sake::guests olestream::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (越えれば拒む)
     #[must_use]
     pub const fn after(self, len: u32) -> Option<u32> {
         self.at.checked_add(len)
@@ -54,8 +52,6 @@ impl Place {
     /// # 契約
     /// - 拒む: 動けない位置と、知らない起点は `None` (STG_E_SEEKERROR)
     /// - 後: 動いた後の位置 @kani(ole_stream_places) @test(sake::guests olestream::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの引数はどの値でも (動けなければ `None`)
     #[must_use]
     pub const fn moved(self, origin: Origin, by: i32) -> Option<u32> {
         match origin.0 {
@@ -71,8 +67,6 @@ impl Place {
     /// # 契約
     /// - 拒む: ブロックが流れより小さければ `None` (Windows はブロックの外を読み書きする)
     /// - 後: ブロックの始まりに位置を足した番地 @test(a_place_is_inside_its_block) @test(sake::guests olestream::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
     #[must_use]
     pub const fn inside(self, block: Block) -> Option<u32> {
         if block.size < self.size { None } else { Some(block.start.wrapping_add(self.at)) }

@@ -62,10 +62,7 @@ pub(super) struct Shaped {
 /// # 契約
 /// - 拒む: 読めない場所、文字の種類と fNoGlyphIndex の他のビット (右から左・前後の繋がり・論理の順) なら `Unsupported`
 /// - 後: 文字の種類と fNoGlyphIndex @test(sake::guests uspshape::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, u32) -> Result<u16, End>)]
 pub(super) fn analysis_of(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, at: u32) -> Result<u16, End> {
     let word = read_unit(ctx, api, at)?;
@@ -80,9 +77,6 @@ pub(super) fn analysis_of(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, at: u
 /// # 契約
 /// - 拒む: 測っていない文字と文字の種類、グリフを引けない書体なら `End`
 /// - 後: 数字の種類で書体が十の数字を持たなければ `None`。他は文字ごとに [`glyph_of`] のグリフと印 @test(sake::guests uspshape::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Usp10>, &str, &Font, &[u16], u16) -> Result<Option<Shaped>, End>)]
 pub(super) fn shaped(ctx: &Ctx<'_, '_, Usp10>, api: &'static str, font: &Font, units: &[u16], script: u16) -> Result<Option<Shaped>, End> {
     let gdi = ctx.under();
@@ -112,8 +106,6 @@ pub(super) fn shaped(ctx: &Ctx<'_, '_, Usp10>, api: &'static str, font: &Font, u
 /// # 契約
 /// - 拒む: 測っていない文字と制御文字なら `Unsupported`
 /// - 後: 番号は文字そのもの @test(sake::guests uspshape::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&str, &[u16]) -> Result<Shaped, End>)]
 fn unshaped(api: &'static str, units: &[u16]) -> Result<Shaped, End> {
     let mut visible = Vec::with_capacity(units.len());
@@ -129,10 +121,6 @@ fn unshaped(api: &'static str, units: &[u16]) -> Result<Shaped, End> {
 /// # 契約
 /// - 拒む: 読めない引数、[`cached_font`] と [`shaped`] の拒むもの、[`analysis_of`] の拒む SCRIPT_ANALYSIS、書けない出力先なら `Unsupported`
 /// - 後: NULL の引数 (塊を除く) と負の数と 1 より少ない部屋は E_INVALIDARG、0 文字は数に 0 を書いて S_OK で、どちらも最後のエラーを変えない。他は最後のエラーを 0 にして、SCRIPT_CACHE も DC も無ければ E_PENDING、書体に数字が無ければ USP_E_SCRIPT_NOT_IN_FONT、文字より少ない部屋は E_OUTOFMEMORY、NULL の塊は E_FAIL、他は [`shaped`] と一文字ずつの塊を書いて S_OK @test(sake::guests uspshape::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, (Hdc, Va, Va, ShapeChars, GlyphRoom, Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn script_shape(
     ctx: &mut Ctx<'_, '_, Usp10>,
@@ -192,10 +180,7 @@ pub(super) struct Run {
 /// # 契約
 /// - 拒む: [`glyph_sides`] の拒むもの、溢れる幅なら `End`
 /// - 後: [`Placed`] の進みと三つの幅 @test(sake::guests uspshape::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで幅を覚えて止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, u32, u32, &[u16], &[u16]) -> Result<Run, End>)]
 pub(super) fn placed(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, dc: u32, cell: u32, glyphs: &[u16], visible: &[u16]) -> Result<Run, End> {
     let mut found = Placed::default();
@@ -215,9 +200,6 @@ pub(super) fn placed(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, dc: u32, c
 /// # 契約
 /// - 拒む: gdi32 の拒むもの、溢れる幅なら `End`
 /// - 後: 進みは文字の送り幅で、余白は 0 @test(sake::guests uspshape::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Usp10>, &str, &Font, &[u16]) -> Result<Run, End>)]
 fn spaced(ctx: &Ctx<'_, '_, Usp10>, api: &'static str, font: &Font, units: &[u16]) -> Result<Run, End> {
     let mut found = Placed::default();
@@ -234,10 +216,6 @@ fn spaced(ctx: &Ctx<'_, '_, Usp10>, api: &'static str, font: &Font, units: &[u16
 /// # 契約
 /// - 拒む: 読めない引数、[`cached_font`] と [`placed`] の拒むもの、[`analysis_of`] の拒む SCRIPT_ANALYSIS、書けない出力先なら `Unsupported`
 /// - 後: NULL の引数 (ずらしと余白を除く) と負の数は E_INVALIDARG、0 個は余白に 0 を書いて S_OK で、どちらも最後のエラーを変えない。他は最後のエラーを 0 にして、SCRIPT_CACHE も DC も無ければ E_PENDING、NULL のずらしは E_FAIL、他は 0 のずらしと進みを書いて、覚えていないグリフを測る DC が無ければその前までで E_PENDING、[`placeable`] でなければ E_FAIL、他は余白 ([`edges`]、NULL なら書かない) も書いて S_OK @test(sake::guests uspshape::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, (Hdc, Va, Va, GlyphCount, Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn script_place(
     ctx: &mut Ctx<'_, '_, Usp10>,

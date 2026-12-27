@@ -60,8 +60,6 @@ impl Search {
     /// # 契約
     /// - 拒む: 四つの組のほかの旗なら `None` @test(sake::guests ddlisted::the_default_host_matches_windows)
     /// - 後: 組の列挙 @kani(ddraw_search_flags) @test(sake::guests ddlisted::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 旗はどの値でも (照らすだけ)
     pub(super) const fn of_flags(flags: u32) -> Option<Self> {
         match flags {
             0x11 => Some(Self::All),
@@ -78,8 +76,6 @@ impl Search {
     /// - 拒む: DDSD_LPSURFACE は E_INVALIDARG、次に dwCaps4 と、使えない dwCaps3 と dwCaps2 の 0x1 は DDERR_INVALIDCAPS (DDSD_CAPS が無くても)、次に幅と高さの片方だけと
     ///   バッファの性質は E_INVALIDARG、作れる面の列挙ではキーも E_INVALIDARG @test(sake::guests ddsearch::the_default_host_matches_windows) @test(sake::guests ddfound::the_default_host_matches_windows)
     /// - 後: ほかの記述は `Ok`
-    ///
-    /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
     pub(super) const fn accepts(self, desc: &SurfaceDesc) -> Result<(), u32> {
         if desc.flags & DDSD_LPSURFACE != 0 {
             return Err(E_INVALIDARG);
@@ -97,8 +93,6 @@ impl Search {
 /// # 契約
 /// - 後: `asked` の旗のある性質 (三つの語)・高さ・幅・形式 (大きさの欄も)・裏の面の数・段の数・転送元のキーが全て同じなら真。転送先のキーは 0 だけに合い、
 ///   オーバレイのキーには合わない。ほかの旗は見ない @test(sake::guests ddsearch::the_default_host_matches_windows) @test(sake::guests ddfound::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 欄はどの値でも (比べるだけ)
 pub(super) fn answers(asked: &SurfaceDesc, made: &SurfaceDesc) -> bool {
     let free = |flag: u32| asked.flags & flag == 0;
     (free(DDSD_CAPS) || asked.caps == made.caps)
@@ -131,8 +125,6 @@ impl Listed {
     /// # 契約
     /// - 拒む: 番地のオブジェクトが無いか、番号が違うか (後から作った別のオブジェクト)、面でなければ `None`
     /// - 後: 並べた面の番地 @test(sake::guests ddenumref::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     fn live(self, ddraw: &Ddraw) -> Option<u32> {
         let object = ddraw.objects.get(&self.at)?;
         (object.serial == self.serial && matches!(object.kind, Kind::Surface(_))).then_some(self.at)
@@ -233,10 +225,7 @@ impl Creatable {
     /// # 契約
     /// - 拒む: 残りが無ければ `None`。画面の大きさが面にできないか、大きすぎる面なら `End`
     /// - 後: 大きさごとに、形式の並びを順に `rounds` 回。形式の大きさの欄だけは指定のまま。CreateSurface の断る組は渡さない @test(sake::guests ddsearch::the_default_host_matches_windows) @test(sake::guests ddfound::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る組を過ぎた後で止まる
-    ///
-    /// 篩型で絞らない: 記述はどの値でも (計画に渡すだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<Option<Vec<u8>>, End>)]
     fn next(&mut self) -> Result<Option<Vec<u8>>, End> {
         while let Some(desc) = self.tried() {
@@ -253,9 +242,6 @@ impl Creatable {
     /// # 契約
     /// - 拒む: 画面の大きさが面にできないか、大きすぎる面なら `End`
     /// - 後: CreateSurface の断る記述なら `None`。作れれば、作った面の記述。ビデオメモリの面の行の幅の欄は 0 で、テクスチャの段と、形式の大きさの欄があれば DDSD_FVF の旗は指定のまま @test(sake::guests ddsearch::the_default_host_matches_windows)
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 記述はどの値でも (計画に渡すだけ)
     fn offered(&self, desc: &SurfaceDesc) -> Result<Option<Vec<u8>>, End> {
         let Ok(plan) = plan(self.version, desc, self.exclusive) else { return Ok(None) };
         let plane = root_plane((self.width, self.height), &plan)?;
@@ -304,9 +290,6 @@ impl Walk {
     /// # 契約
     /// - 拒む: 面のオブジェクトが無ければ `End` (内部の不変条件の違反)
     /// - 後: 並べた面を順に、`version` の番地と形の記述で渡す列挙 @test(sake::guests ddrefs::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) fn new(ddraw: &Ddraw, target: u32, context: u32, version: SurfaceVersion, surfaces: &[u32]) -> Result<Self, End> {
         let mut rest = Vec::new();
         for at in surfaces.iter().rev() {
@@ -320,11 +303,7 @@ impl Walk {
 /// 並べた面の末尾から、もう無い面を除いて取り出した、まだある面。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: まだある最後の面の番地。無ければ `None` @test(sake::guests ddenumref::the_default_host_matches_windows)
-/// - 変える: rest
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&mut Vec<Listed>, &Ddraw) -> Option<u32>)]
 fn next_live(rest: &mut Vec<Listed>, ddraw: &Ddraw) -> Option<u32> {
     while let Some(listed) = rest.pop() {
@@ -344,10 +323,7 @@ fn next_live(rest: &mut Vec<Listed>, ddraw: &Ddraw) -> Option<u32> {
 /// - 拒む: 参照の数か区画が尽きれば `Limit`
 /// - 後: もう無い面を除いて、まだある次の面に参照を一つ足し、列挙の版の番地と記述で呼び返しを呼ぶ。作れる面なら NULL と記述で呼ぶ。続きは残り。
 ///   残りが無ければ DD_OK @test(sake::guests ddenumref::the_default_host_matches_windows) @test(sake::guests ddrefs::the_default_host_matches_windows) @test(sake::guests ddsearch::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 版の番地を作った後で参照の数が尽きる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, Walk) -> Result<Reply, End>)]
 pub(super) fn call_surface(ctx: &mut Ctx<'_, '_, Ddraw>, mut walk: Walk) -> Result<Reply, End> {
     let version = walk.version;
@@ -372,10 +348,7 @@ pub(super) fn call_surface(ctx: &mut Ctx<'_, '_, Ddraw>, mut walk: Walk) -> Resu
 /// - 後: 実機どおり、この DirectDraw の面のうち旗と記述の選ぶものを作ったのと逆の順で、呼んだ版の面の番地に参照を一つ足して呼び返す。
 ///   作れる面の列挙なら [`Creatable`]。呼び返しが NULL か、四つの組でない旗か、作った面の全てでないのに記述が NULL か、記述の大きさが版のものでなければ
 ///   E_INVALIDARG、次に [`Search::accepts`] の誤り @test(sake::guests ddlisted::the_default_host_matches_windows) @test(sake::guests ddsearch::the_default_host_matches_windows) @test(sake::guests ddrefs::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記述を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Va, Param, Va)) -> Result<Reply, End>)]
 pub(super) fn enum_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, desc, context, target): (ComObject, Flags, Va, Param, Va)) -> Result<Reply, End> {
     let draw = draw_version(ctx.dll(), API_ENUM, this.0)?;
@@ -430,10 +403,7 @@ pub(super) fn enum_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, desc, co
 /// # 契約
 /// - 拒む: 参照の数か区画が尽きれば `Limit`
 /// - 後: 作った面の列挙で結果が 0 なら DD_OK、さもなければ残りの面で [`call_surface`] @test(sake::guests ddcaps::the_default_host_matches_windows) @test(sake::guests ddenumref::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`call_surface`] に従う @test(sake::guests ddenumref::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, Walk, u32) -> Result<Reply, End>)]
 pub fn enum_surfaces_returned(ctx: &mut Ctx<'_, '_, Ddraw>, walk: Walk, result: u32) -> Result<Reply, End> {
     if result == 0 && matches!(walk.rest, Rest::Made(_)) {

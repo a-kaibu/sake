@@ -57,8 +57,6 @@ pub(crate) enum Verb {
 ///
 /// # 契約
 /// - 後: 欄 0・1・2・6・7・8 から 13 が上の値なら真 @kani(shell_execute_shape)
-///
-/// 篩型で絞らない: 欄はどの値でも (比べるだけ)
 pub(crate) const fn measured_shape(fields: &[u32; FIELDS]) -> bool {
     fields[0] == INFO_SIZE
         && fields[1] == MEASURED_MASK
@@ -78,8 +76,6 @@ pub(crate) const fn measured_shape(fields: &[u32; FIELDS]) -> bool {
 /// # 契約
 /// - 拒む: NULL でも `runas` でもなければ `None` @kani(shell_execute_verb)
 /// - 後: NULL は [`Verb::Default`]、ちょうど `runas` は [`Verb::RunAs`] @kani(shell_execute_verb)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 pub(crate) const fn verb_of(verb: Option<&[u8]>) -> Option<Verb> {
     match verb {
         None => Some(Verb::Default),
@@ -96,10 +92,7 @@ pub(crate) const fn verb_of(verb: Option<&[u8]>) -> Option<Verb> {
 /// - 後: 有るファイルは読み込みを出してスレッドを止め、読み終えたら子を起こして hInstApp 0x2A・hProcess を書き TRUE と最後の
 ///   エラー 0 (runas は管理者に上げた子)。無いファイルの runas は hInstApp 2・hProcess NULL を書いて FALSE と
 ///   ERROR_FILE_NOT_FOUND (guest/runas.golden) @test(sake::guests runas::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (Va,)) -> Result<Reply, End>)]
 fn shell_execute_ex_a(ctx: &mut Ctx<'_, '_, Shell32>, (info,): (Va,)) -> Result<Reply, End> {
     const API: &str = "ShellExecuteExA";

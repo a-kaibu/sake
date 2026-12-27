@@ -123,7 +123,6 @@ type SidArgs = (Va, Va, Va, Va, Va, Va, Va);
 /// # 契約
 /// - 拒む: 別の機械は `Unsupported`
 /// - 後: 壊れた SID は ERROR_INVALID_PARAMETER、知らない SID は ERROR_NONE_MAPPED で大きさに触れない。名前か領域が入れ物に収まらなければ、両方の大きさに 0 を含めた長さを書いて ERROR_INSUFFICIENT_BUFFER。収まれば番地が NULL でない文字列を書き、長さと種類を書いて TRUE (最後のエラーは変えない) @test(sake::guests accounts::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 一部を書いた後で書けない
 fn lookup_account_sid(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (system, sid, name, name_size, domain, domain_size, kind): SidArgs) -> Result<Reply, End> {
     if let Err(reply) = this_machine(ctx, api, chars, system)? {
@@ -196,7 +195,6 @@ type NameArgs = (Va, Va, Va, Va, Va, Va, Va);
 /// # 契約
 /// - 拒む: 別の機械は `Unsupported`
 /// - 後: 知らない名前は ERROR_NONE_MAPPED で大きさに触れない。SID か領域が入れ物に収まらなければ、SID の大きさと 0 を含めた領域の長さを書いて ERROR_INSUFFICIENT_BUFFER。収まれば SID と領域と領域の長さと種類を書いて TRUE (SID の大きさと最後のエラーは変えない) @test(sake::guests accounts::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 一部を書いた後で書けない
 fn lookup_account_name(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (system, account_name, sid, sid_size, domain, domain_size, kind): NameArgs) -> Result<Reply, End> {
     if let Err(reply) = this_machine(ctx, api, chars, system)? {
@@ -246,7 +244,6 @@ fn lookup_account_name_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: NameArgs) -> Res
 /// # 契約
 /// - 拒む: 別の機械は `Unsupported`
 /// - 後: 特権の番号でなければ ERROR_NO_SUCH_PRIVILEGE で大きさに触れない。収まらなければ 0 を含めた長さを書いて ERROR_INSUFFICIENT_BUFFER。収まれば名前と長さを書いて TRUE で最後のエラーは 0 @test(sake::guests accounts::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 一部を書いた後で書けない
 fn lookup_privilege_name(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (system, luid, name, size): (Va, Va, Va, Va)) -> Result<Reply, End> {
     // W 版でも機械の名前は同じに扱う (UTF-16)。

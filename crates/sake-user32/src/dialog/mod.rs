@@ -665,8 +665,8 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
         return Err(unsupported(API, User32Case::DialogLargerThanWorkArea));
     }
     let (left, top) = if center {
-        let left = centered(work.left, work.right, outer_width).ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
-        let top = centered(work.top, work.bottom, outer_height).ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
+        let left = centered(work.left..work.right, outer_width).ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
+        let top = centered(work.top..work.bottom, outer_height).ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
         (left, top)
     } else {
         // DS_CENTER の無いダイアログは、持ち主のクライアントの左上から (持ち主が無いか DS_ABSALIGN なら画面の左上から) 置く。
@@ -738,7 +738,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
         };
         let plan = control::plan(&item.class, Styles { style: item.style, ex_style: item.ex_style }, Surroundings { blank: text.is_empty(), comctl32 }).map_err(|case| unsupported(API, case))?;
         let [x, y, cx, cy] = to_pixels([i32::from(item.units.x), i32::from(item.units.y), i32::from(item.units.cx), i32::from(item.units.cy)], units);
-        let (cx, cy) = control::created_size(&plan.kind, cx, cy);
+        let Size { width: cx, height: cy } = control::created_size(&plan.kind, Size { width: cx, height: cy });
         let (cy, kind) = match plan.kind {
             Kind::ComboBox { list, .. } => (units.1.saturating_add(control::COMBO_EXTRA_HEIGHT), Kind::ComboBox { list, dropped: cy }),
             other @ (Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. }) => (cy, other),

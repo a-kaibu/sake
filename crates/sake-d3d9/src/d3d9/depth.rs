@@ -24,8 +24,6 @@ const LONGEST: u32 = LARGEST + 1;
 ///
 /// # 契約
 /// - 後: 深度の使い道で DEFAULT に置く面。Lock できる形式なら Lock できる @test(sake::guests d3d9chain::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (覚えるだけ)
 const fn depth_image(format: DepthFormat, width: u32, height: u32, samples: [u32; 2]) -> Image {
     let mut image = Image::new(Shape { format: format.word(), usage: USAGE_DEPTHSTENCIL, pool: POOL_DEFAULT, width, height, depth: 1 }, Pixels::Depth(samples));
     image.lockable = format.lockable();
@@ -37,10 +35,6 @@ const fn depth_image(format: DepthFormat, width: u32, height: u32, samples: [u32
 /// # 契約
 /// - 拒む: 尽きた資源なら `End`
 /// - 後: 求めていれば、裏の面の大きさの、装置 `device` の持つ新しい面の番地 @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (覚えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, Present) -> Result<Option<u32>, End>)]
 pub(super) fn automatic_depth(ctx: &mut Ctx<'_, '_, D3d9>, device: u32, settled: Present) -> Result<Option<u32>, End> {
     match settled.depth {
@@ -54,10 +48,7 @@ pub(super) fn automatic_depth(ctx: &mut Ctx<'_, '_, D3d9>, device: u32, settled:
 /// # 契約
 /// - 拒む: 装置でない、共有のハンドル、測っていない標本の組か大きさ、書けない出力先、尽きた資源なら `End`
 /// - 後: 参照 1 の新しい深度の面で D3D_OK。装置の参照が一つ増える。深度の面にならない形式か 0 の一辺は NULL を書いて INVALIDCALL @test(sake::guests d3d9chain::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Number, Number, D3dFormat, ValueType, Number, Bool32, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, width, height, format, samples, quality, _discard, out, shared): (ComObject, Number, Number, D3dFormat, ValueType, Number, Bool32, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::CreateDepthStencilSurface";
@@ -80,10 +71,7 @@ pub(super) fn create_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, w
 /// # 契約
 /// - 拒む: 装置でないか、Direct3D 9 の面でないオブジェクトなら `End`
 /// - 後: 深度の面なら据えて D3D_OK で、見せる参照は変わらない。NULL なら外して D3D_OK、深度の面でない面なら据えた面を変えず INVALIDCALL @test(sake::guests d3d9chain::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 据えた後で前の面を消せずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn set_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, surface): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::SetDepthStencilSurface";
@@ -106,10 +94,7 @@ pub(super) fn set_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, surf
 /// # 契約
 /// - 拒む: 装置でないか、書けない出力先なら `End`
 /// - 後: 深度の面が在れば書いてその参照が一つ増え、無ければ NULL を書いて NOTFOUND @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetDepthStencilSurface";

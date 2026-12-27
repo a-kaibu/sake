@@ -20,8 +20,6 @@ impl Globals {
     ///
     /// # 契約
     /// - 後: 最後に [`Globals::put`] で置いたブロック。置いていないか除いていれば `None` @test(owners_mirror_the_blocks)
-    ///
-    /// 篩型で絞らない: 手はどの値でも (引くだけ)
     #[must_use]
     pub fn block(&self, handle: u32) -> Option<Moveable> {
         self.moveable.get(&handle).copied()
@@ -31,8 +29,6 @@ impl Globals {
     ///
     /// # 契約
     /// - 後: 今の中身の先頭が `data` のブロックの手 @test(owners_mirror_the_blocks)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (引くだけ)
     #[must_use]
     pub fn owner(&self, data: u32) -> Option<u32> {
         self.owners.get(&data).copied()
@@ -42,9 +38,6 @@ impl Globals {
     ///
     /// # 契約
     /// - 後: 前の中身は誰のものでもなく、`block` の中身の持ち主は `handle` @test(owners_mirror_the_blocks)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 手はどの値でも (置くだけ)
     pub fn put(&mut self, handle: u32, block: Moveable) {
         self.remove(handle);
         self.moveable.insert(handle, block);
@@ -57,9 +50,6 @@ impl Globals {
     ///
     /// # 契約
     /// - 後: ブロックも、その中身の持ち主も無い @test(owners_mirror_the_blocks)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 手はどの値でも (除くだけ)
     pub fn remove(&mut self, handle: u32) {
         if let Some(Moveable { data: Some(data), .. }) = self.moveable.remove(&handle) {
             self.owners.remove(&data);

@@ -28,8 +28,6 @@ const MISSING: u32 = u32::MAX;
 /// # 契約
 /// - 拒む: 数が 0 以下か、`index` が数以上なら `None`
 /// - 後: `index` の 4 倍 @kani(search_places)
-///
-/// 篩型で絞らない: 数はどの値でも (範囲を確かめるだけ)
 const fn place(count: i32, index: u32) -> Option<u32> {
     if count <= 0 || index >= count.unsigned_abs() {
         return None;
@@ -40,10 +38,7 @@ const fn place(count: i32, index: u32) -> Option<u32> {
 /// # 契約
 /// - 拒む: kome の失敗は `End`。読めない配列はアクセス違反の答え
 /// - 後: `keys` の初めの `key` と同じ番号の `values` の値、無ければ -1。最後のエラーは変えない @test(sake::guests shlmisc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va, DataLength, Number)) -> Result<Reply, End>)]
 fn sh_search_map_int(ctx: &mut Ctx<'_, '_, Shlwapi>, (keys, values, count, key): (Va, Va, DataLength, Number)) -> Result<Reply, End> {
     let mut index = 0u32;

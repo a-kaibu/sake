@@ -13,8 +13,6 @@ pub struct Halves {
 ///
 /// # 契約
 /// - 後: 上位を上の 32 ビットに置いた値 @test(sake::guests versionmask::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも (つなぐだけ)
 #[must_use]
 pub fn joined(Halves { low, high }: Halves) -> u64 {
     u64::from(high).wrapping_shl(32) | u64::from(low)
@@ -49,8 +47,6 @@ const SHOWN: [u32; 6] = [6, 2, 9200, 2, 0, 0];
 /// # 契約
 /// - 拒む: 種類の印に 9 以上のビットがあれば (測っていない) `None`
 /// - 後: 印が 0 なら `mask`。他は一番上のビットの番号 × 3 の場所へ `condition` の下の 3 ビットと最上位のビットを OR で足した値 (guest/versionmask.golden の bit*・major.cond*・minor_major・all・over・keep) @kani(version_condition_mask) @test(sake::guests versionmask::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 印と値はどの値でも (ビットを足すだけ)
 #[must_use]
 pub fn condition_mask(mask: u64, type_mask: u32, condition: u8) -> Option<u64> {
     if type_mask == 0 {
@@ -69,8 +65,6 @@ pub fn condition_mask(mask: u64, type_mask: u32, condition: u8) -> Option<u64> {
 ///
 /// # 契約
 /// - 後: `index` × 3 の場所の 3 ビット @kani(version_verify_answer)
-///
-/// 篩型で絞らない: 値はどの値でも (ビットを取り出すだけ)
 #[must_use]
 pub const fn condition_of(mask: u64, index: u32) -> u8 {
     let [field, ..] = (mask.wrapping_shr(index.wrapping_mul(3)) & 7).to_le_bytes();
@@ -97,8 +91,6 @@ pub enum Verdict {
 /// # 契約
 /// - 拒む: 測った形 (種類の印 0、major だけの等しいか条件 0、ビルド番号だけの以上、プラットフォームだけの等しい、[`RANKED_TYPES`] の組の全部の以上) の他は `None`
 /// - 後: 種類の印 0 は [`Verdict::BadArguments`]、条件 0 は [`Verdict::Holds`]、他は見せる版 6.2.9200 (サービスパック 0.0) との比べ。組は (major, minor, サービスパックの major, minor) から選んだ欄の辞書の順 (guest/versionmask.golden) @kani(version_verify_answer) @test(sake::guests versionmask::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (比べるだけ)
 #[must_use]
 pub fn verdict(type_mask: u32, mask: u64, requested: Requested) -> Option<Verdict> {
     let [major, _, build, platform, _, _] = requested.0;
@@ -130,8 +122,6 @@ pub fn verdict(type_mask: u32, mask: u64, requested: Requested) -> Option<Verdic
 /// # 契約
 /// - 拒む: 選んだ欄に「以上」でない条件があれば `None`
 /// - 後: 選んだ欄の (見せる版) >= (求める版) の辞書の順の答え (guest/versionmask.golden の q*) @kani(version_verify_answer)
-///
-/// 篩型で絞らない: 引数はどの値でも (比べるだけ)
 fn ranked_holds(type_mask: u32, mask: u64, requested: &Requested) -> Option<bool> {
     for (bit, field, place) in RANKED {
         if type_mask & bit == 0 {

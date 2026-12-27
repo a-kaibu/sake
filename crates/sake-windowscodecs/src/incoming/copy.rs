@@ -64,8 +64,6 @@ impl Idat {
     ///
     /// # 契約
     /// - 後: 何も読んでいない @test(sake::guests wicpixels::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     pub(crate) fn new(at: u64, len: u32, size: u64) -> Idat {
         Idat { at, len, fetching: None, next: 0, tally: Tally::default(), picture: None, size }
     }
@@ -74,9 +72,6 @@ impl Idat {
     ///
     /// # 契約
     /// - 後: [`Idat::new`] と同じ @test(sake::guests wicpixels::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     fn restart(&mut self) {
         *self = Idat::new(self.at, self.len, self.size);
     }
@@ -132,10 +127,7 @@ impl Copying {
 /// # 契約
 /// - 拒む: 引数の違いは [`source::asked`] の答え、画素の塊の位置を持たない古い保存のデコーダーは `ForeignStream`
 /// - 後: 流れの呼び出しか、画素を書いた答え。他の物なら `None` @test(sake::guests wicpixels::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを呼んだ後で断る
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (拒む)
 pub(crate) fn started(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, buffer: Buffer, out: Va) -> Result<Option<Reply>, Halt> {
     if let Some(source) = pulled::over(ctx, this) {
         return pulled::started(ctx, (this, source), rect, buffer, out).map(Some);
@@ -177,9 +169,6 @@ pub(crate) fn started(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va,
 /// # 契約
 /// - 拒む: 番号があふれれば `Limit`
 /// - 後: まだ使っていない番号 @test(sake::guests wicpixels::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 状態はどれでも
 pub(super) fn ticketed(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<u32, Halt> {
     let ticket = ctx.dll().next_opening;
     ctx.dll_mut().next_opening = ticket.checked_add(1).ok_or(sake::end::End::Limit(kome::Resource::Objects))?;
@@ -191,10 +180,7 @@ pub(super) fn ticketed(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<u32, Halt
 /// # 契約
 /// - 拒む: 知らない番号は `End`。測っていない答えは `UnmeasuredFile`
 /// - 後: 次の呼び出しか、画素を書いた答え @test(sake::guests wicpixels::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを呼んだ後で断る
-///
-/// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
 pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
     let mut copying = ctx.dll_mut().copies.remove(&ticket).ok_or(state("画素を写す途中"))?;
     let answer = answered(ctx, copying.waiting, result, contents)?;
@@ -230,10 +216,6 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, result
 /// # 契約
 /// - 拒む: デコーダーが無くなっていれば `End`
 /// - 後: 見出しと、読み具合の貸し出し @test(sake::guests wicpixels::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 fn headed<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, this: u32) -> Result<(Rc<[u8]>, &'c mut Idat), Halt> {
     let head = Rc::clone(&frame::framed(ctx, API, this)?.0.data);
     Ok((head, idat_of(ctx, this)?))
@@ -244,10 +226,6 @@ fn headed<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, this: u32) -> Result<(Rc<
 /// # 契約
 /// - 拒む: デコーダーが無くなっていれば `End`
 /// - 後: 読み具合を貸す @test(sake::guests wicpixels::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 fn idat_of<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, this: u32) -> Result<&'c mut Idat, Halt> {
     Ok(frame::settle(ctx, API, this)?.idat.as_mut().ok_or(state("画素の読み具合"))?)
 }
@@ -256,8 +234,6 @@ fn idat_of<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, this: u32) -> Result<&'c
 ///
 /// # 契約
 /// - 後: 読んだ中身 @test(sake::guests wicpixels::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 状態はどれでも
 fn fetched(fetching: Option<&Fetching>) -> &[u8] {
     fetching.map(Fetching::pixels).absent(Absent::Unset, &[])
 }
@@ -266,10 +242,6 @@ fn fetched(fetching: Option<&Fetching>) -> &[u8] {
 ///
 /// # 契約
 /// - 後: 展開できるバイト数が要る数に届けば真 @test(sake::guests wicpixels::the_default_host_matches_windows) @test(sake::guests wiconload::the_default_host_matches_windows)
-/// - 変える: idat の展開の数え
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 中身はどのバイト列でも
 fn reached(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: &Copying) -> Result<bool, Halt> {
     let (head, idat) = headed(ctx, copying.this)?;
     let pixels = fetched(idat.fetching.as_ref());
@@ -283,10 +255,6 @@ fn reached(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: &Copying) -> Result<bo
 /// # 契約
 /// - 拒む: 展開できない中身は `UnmeasuredFile`
 /// - 後: 流れの呼び出しか、画素を書いた答え @test(sake::guests wicpixels::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行を書く途中で止まる
-///
-/// 篩型で絞らない: 写しはどれでも
 fn advanced(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, copying: Copying) -> Result<Reply, Halt> {
     if reached(ctx, &copying)? {
         return written(ctx, &copying, true);
@@ -306,10 +274,7 @@ fn advanced(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, copying: Copying)
 /// # 契約
 /// - 拒む: [`prepared`] の拒むもの
 /// - 後: 方法の呼び出し @test(sake::guests wicpixels::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 置き場を取った後で断る
-///
-/// 篩型で絞らない: 呼び出しはどれでも
 pub(super) fn asked(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut copying: Copying, ask: Ask) -> Result<Reply, Halt> {
     let (target, args, waiting) = prepared(ctx, copying.stream, ask)?;
     copying.waiting = waiting;
@@ -322,10 +287,6 @@ pub(super) fn asked(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut copyi
 /// # 契約
 /// - 拒む: 画素の壊れた絵は `UnmeasuredFile`、失敗で止まった組み込んだ絵も同じ
 /// - 後: 流れが届く行は絵の画素、届かない行は 0 @test(sake::guests wicpixels::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行を書く途中で止まる
-///
-/// 篩型で絞らない: 写しはどれでも
 fn written(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: &Copying, whole: bool) -> Result<Reply, Halt> {
     let (head, idat) = headed(ctx, copying.this)?;
     let pixels = fetched(idat.fetching.as_ref());
@@ -356,10 +317,6 @@ fn written(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: &Copying, whole: bool)
 /// # 契約
 /// - 拒む: 絵の外の矩形と書けない置き場は [`frame::drawn`] と [`source::laid`] の答え
 /// - 後: 矩形の行の画素 @test(sake::guests wicpixels::the_default_host_matches_windows) @test(sake::guests wicstreambmp::the_default_host_matches_windows) @test(sake::guests wicstreamjpg::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行を書く途中で止まる
-///
-/// 篩型で絞らない: 矩形はどれでも (拒む)
 pub(super) fn placed(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: &Copying, picture: &Picture, rect: Rect) -> Result<(), Halt> {
     let seen: Vec<u32> = lines(rect).collect();
     let rows = frame::drawn(picture, rect, &seen)?;

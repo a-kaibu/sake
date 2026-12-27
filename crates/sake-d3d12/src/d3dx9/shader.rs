@@ -52,9 +52,6 @@ impl From<End> for Stop {
 /// # 契約
 /// - 拒む: 読めない語なら access violation の答え
 /// - 後: 版の語から終わりの語までの列 @test(sake::guests d3dxshader::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
 fn load(ctx: &mut Ctx<'_, '_, D3dx9>, code: Va) -> Result<Vec<u32>, Stop> {
     read::gather(|at| {
         let from = Va::new(Stride { base: code.get(), step: 4 }.at(at));
@@ -84,9 +81,6 @@ fn put(ctx: &mut Ctx<'_, '_, D3dx9>, to: Va, words: &[u32]) -> Result<Result<(),
 /// # 契約
 /// - 拒む: 読めないコードは access violation
 /// - 後: 版の語から終わりの語までのバイト数 @test(sake::guests d3dxshader::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va,)) -> Result<Reply, End>)]
 fn size(ctx: &mut Ctx<'_, '_, D3dx9>, (code,): (Va,)) -> Result<Reply, End> {
     if code.get() == 0 {
@@ -103,9 +97,6 @@ fn size(ctx: &mut Ctx<'_, '_, D3dx9>, (code,): (Va,)) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 読めないコードは access violation
 /// - 後: 初めの語 @test(sake::guests d3dxshader::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va,)) -> Result<Reply, End>)]
 fn version(ctx: &mut Ctx<'_, '_, D3dx9>, (code,): (Va,)) -> Result<Reply, End> {
     if code.get() == 0 {
@@ -122,10 +113,7 @@ fn version(ctx: &mut Ctx<'_, '_, D3dx9>, (code,): (Va,)) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 読めないコードと書けない出力先は access violation
 /// - 後: NULL のコードは INVALIDCALL、シェーダーでない版は D3DXERR_INVALIDDATA、無ければ S_FALSE で、どれも出力先に 0 を書く。在れば番地と長さを書いて D3D_OK @test(sake::guests d3dxshader::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 番地を書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Fourcc, Va, Va)) -> Result<Reply, End>)]
 fn find_comment(ctx: &mut Ctx<'_, '_, D3dx9>, (code, four, data, bytes): (Va, Fourcc, Va, Va)) -> Result<Reply, End> {
     let (result, at, length) = if code.get() == 0 {
@@ -183,10 +171,7 @@ fn semantics(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, side: Side, (code,
 /// # 契約
 /// - 拒む: 読めないコードと書けない出力先は access violation。測っていないコードなら `End`
 /// - 後: [`read::semantics`] の入力の並びと個数を書いて D3D_OK。NULL のコードは何も書かず INVALIDCALL、シェーダーでない版は個数 0 で D3DXERR_INVALIDDATA @test(sake::guests d3dxshader::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn input_semantics(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, Va, Va)) -> Result<Reply, End> {
     semantics(ctx, "D3DXGetShaderInputSemantics", Side::Input, args)
@@ -197,10 +182,7 @@ fn input_semantics(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, Va, Va)) -> Result<R
 /// # 契約
 /// - 拒む: [`input_semantics`] と同じ
 /// - 後: [`read::semantics`] の出力の並びと個数を書いて D3D_OK。他は [`input_semantics`] と同じ @test(sake::guests d3dxshader::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn output_semantics(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, Va, Va)) -> Result<Reply, End> {
     semantics(ctx, "D3DXGetShaderOutputSemantics", Side::Output, args)
@@ -211,10 +193,7 @@ fn output_semantics(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, Va, Va)) -> Result<
 /// # 契約
 /// - 拒む: NULL か読めないコードと書けない出力先は access violation。壊れた定数の表なら `End`
 /// - 後: コードの中の名前の番地を表の順に書き、個数を書いて D3D_OK。シェーダーでない版は個数 0 で D3DXERR_INVALIDDATA @test(sake::guests d3dxshader::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前の番地を書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn samplers(ctx: &mut Ctx<'_, '_, D3dx9>, (code, names, count): (Va, Va, Va)) -> Result<Reply, End> {
     // NULL のコードは、実機も番地 0 を読んで止まる。

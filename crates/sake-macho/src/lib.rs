@@ -111,8 +111,6 @@ impl Rights {
     ///
     /// # 契約
     /// - 後: 両方にある権限。読みが無ければ何もできない @kani(a_right_needs_both_masks_and_reading)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (下の三ビットだけを読む)
     #[must_use]
     pub const fn of(now: u32, most: u32) -> Self {
         match now & most & 7 {
@@ -170,8 +168,6 @@ impl Region<'_> {
     ///
     /// # 契約
     /// - 後: 範囲のすぐ後の番地 @test(every_image_is_whole_pages_of_its_own)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (読み込みの作る範囲は END を越えない)
     #[must_use]
     pub const fn end(&self) -> u64 {
         self.start.saturating_add(self.size)
@@ -222,8 +218,6 @@ pub struct Image<'a> {
 /// # 契約
 /// - 拒む: macOS が始めないファイルなら、その理由 @test(every_file_starts_as_on_macos)
 /// - 後: 始めるときの範囲・入口・スタック @test(every_file_starts_as_on_macos)
-///
-/// 篩型で絞らない: ずらす量はどの値でも (番地が収まらなければ Killed)
 pub fn load(file: &[u8], slide: u64) -> Result<Image<'_>, Refusal> {
     let slice = fat::choose(file)?;
     let head = Head::read(file, &slice)?;

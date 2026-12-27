@@ -17,9 +17,6 @@ const MEGAHERTZ: u64 = TIME_STAMP_HZ / 1_000_000;
 /// # 契約
 /// - 前: `machine` に HARDWARE の子は無い @caller
 /// - 後: 製造者の名前と CPU の名前と速さの値を知っているキー @test(sake::guests cpukey::the_default_host_matches_windows)
-/// - 変える: registry
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(&mut Registry, KeyId))]
 pub(super) fn add(registry: &mut Registry, machine: KeyId) {
     let mut at = machine;

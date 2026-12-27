@@ -14,9 +14,6 @@ use sake_gdi32::text::sysface::FontFile;
 ///
 /// # 契約
 /// - 後: 画面の HMONITOR なら真 @test(sake::guests dwparams::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
 pub(super) const fn is_monitor(_: &Ctx<'_, '_, Dwrite>, handle: u32) -> bool {
     handle == sake_user32::monitors::PRIMARY
 }
@@ -25,8 +22,6 @@ pub(super) const fn is_monitor(_: &Ctx<'_, '_, Dwrite>, handle: u32) -> bool {
 ///
 /// # 契約
 /// - 後: 大文字と小文字、`-` と `_` を区別せずに、表の名前と同じなら真 @test(sake::guests dwlocale::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの並びでも (表と比べるだけ)
 pub(super) fn is_installed_locale(key: &[u16]) -> bool {
     sake_kernel32_core::locale::names::is_listed(key)
 }
@@ -36,9 +31,6 @@ pub(super) fn is_installed_locale(key: &[u16]) -> bool {
 /// # 契約
 /// - 拒む: 機械に無ければ `None`
 /// - 後: 道筋の最後の名前が、大文字と小文字を区別せずに同じファイル @test(sake::guests dwface::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 道筋はどの並びでも (比べるだけ)
 fn machine_file<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, path: &str) -> Option<&'a FontFile> {
     let name = path.rsplit('\\').next()?;
     ctx.under().system.iter().find(|file| file.machine.as_deref().is_some_and(|known| known.eq_ignore_ascii_case(name)))
@@ -57,9 +49,6 @@ pub(super) fn machine_face<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, look: Look) -> Opti
 /// # 契約
 /// - 拒む: 機械に無いファイルの書体なら `api` の `End`
 /// - 後: ファイルと面の番号 @test(sake::guests dwface::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 書体はどれでも (表を引くだけ)
 pub(super) fn font_file<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, look: Look) -> Result<(&'a FontFile, usize), End> {
     machine_face(ctx, look).ok_or(unsupported(api, DwriteCase::AbsentFontFile))
 }
@@ -68,9 +57,6 @@ pub(super) fn font_file<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, loo
 ///
 /// # 契約
 /// - 後: 機械のフォントのファイルなら、書体の head の表の変更の時刻。無いか読めなければ 0 @test(sake::guests dwobj::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 道筋はどの並びでも (比べるだけ)
 pub(super) fn font_time(ctx: &Ctx<'_, '_, Dwrite>, path: &str) -> u64 {
     machine_file(ctx, path).and_then(FontFile::modified).absent_default(Absent::NotFound)
 }

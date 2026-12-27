@@ -26,8 +26,6 @@ impl Algorithm {
     /// # 契約
     /// - 拒む: CALG_MD5 と CALG_SHA1 でなければ `None`
     /// - 後: 番号の種類 @kani(advapi_crypt_algorithms)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     pub(super) const fn of(id: u32) -> Option<Algorithm> {
         match id {
             CALG_MD5 => Some(Algorithm::Md5),
@@ -40,8 +38,6 @@ impl Algorithm {
     ///
     /// # 契約
     /// - 後: CALG_MD5 は MD5、CALG_SHA1 は SHA-1 @test(sake::guests crypta::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 種類ごとに決まった値を返すだけ
     const fn hash(self) -> Hash {
         match self {
             Algorithm::Md5 => Hash::Md5,
@@ -53,8 +49,6 @@ impl Algorithm {
     ///
     /// # 契約
     /// - 後: [`Algorithm::of`] の逆 @kani(advapi_crypt_algorithms)
-    ///
-    /// 篩型で絞らない: 種類ごとに決まった値を返すだけ
     pub(super) const fn id(self) -> u32 {
         match self {
             Algorithm::Md5 => CALG_MD5,
@@ -66,8 +60,6 @@ impl Algorithm {
     ///
     /// # 契約
     /// - 後: MD5 は 16、SHA-1 は 20 バイト @kani(advapi_crypt_algorithms) @test(sake::guests crypta::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 種類ごとに決まった値を返すだけ
     pub(super) const fn size(self) -> u32 {
         match self {
             Algorithm::Md5 => 16,
@@ -128,9 +120,6 @@ impl Hashing {
     /// # 契約
     /// - 前: 値を取り出していない (後なら何も変えない)
     /// - 後: 今までのデータの後に `bytes` を続けたハッシュ @test(sake::guests crypta::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (足すだけ)
     #[flux_rs::spec(fn(&mut Self, &[u8]))]
     pub(super) fn add(&mut self, bytes: &[u8]) {
         match &mut self.state {
@@ -143,9 +132,6 @@ impl Hashing {
     ///
     /// # 契約
     /// - 後: 足したデータのハッシュ ([`Algorithm::size`] バイト)。何度でも同じ値 @test(sake::guests cryptmd5::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 値はどのバイトでも (ハッシュの値)
     #[flux_rs::spec(fn(&mut Self) -> Vec<u8>)]
     pub(super) fn value(&mut self) -> Vec<u8> {
         let value = match &self.state {

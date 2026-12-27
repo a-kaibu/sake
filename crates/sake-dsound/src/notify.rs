@@ -34,10 +34,6 @@ fn notify_buffer(ctx: &Ctx<'_, '_, Dsound>, this: u32) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: 読めない IID・書けない出力先なら `End`
 /// - 後: IID_IDirectSoundNotify は本体、IID_IUnknown は facade、他は NULL と E_NOINTERFACE @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照や facade を作るか書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn query_interface_notify(ctx: &mut Ctx<'_, '_, Dsound>, this: u32, iid: u32, out: u32) -> Result<Reply, End> {
     let wanted = dread(ctx, API, iid, 16)?;
@@ -83,10 +79,6 @@ fn reset_tracking(buffer: &mut super::Buffer, now: kome::Instant) {
 /// # 契約
 /// - 拒む: Notify でない、読めない位置の列なら `End`
 /// - 後: count 0 は通知を消す。positions NULL、範囲外か重複する位置、NULL/不正なイベントは E_INVALIDARG。正しければ通知を覚える @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むか、覚えた後で合図する途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (ComObject, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn set_notification_positions(ctx: &mut Ctx<'_, '_, Dsound>, (this, count, positions): (ComObject, DataLength, Va)) -> Result<Reply, End> {
     let target = notify_buffer(ctx, this.0)?;
@@ -151,10 +143,6 @@ pub(crate) fn scan_stop(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<()
 /// - 前: 移動直前まで走査済み @caller
 /// - 拒む: scan の拒むものなら `End`
 /// - 後: 再生位置を先へ移すと越えた通知を合図する。戻すときは周回と数えない @test(exhaustive_notification_ranges)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 合図の途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, u32, u32, u32) -> Result<(), End>)]
 pub(super) fn scan_seek(ctx: &mut Ctx<'_, '_, Dsound>, target: u32, from: u32, to: u32) -> Result<(), End> {
     scan_mode(ctx, target, false, Some((from, to)))

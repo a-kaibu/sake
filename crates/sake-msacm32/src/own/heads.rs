@@ -18,8 +18,6 @@ impl OwnFlow {
     /// # 契約
     /// - 拒む: 用意したままの頭でなければ `None`
     /// - 後: 用意したときの元と先 @test(sake::guests acmuser::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表に無ければ拒む)
     pub(in crate) fn head(&self, at: u32) -> Option<Buffers> {
         self.prepared.get(&at).copied()
     }
@@ -30,8 +28,6 @@ impl OwnFlow {
 /// # 契約
 /// - 拒む: 足した駆動部の流れでなければ `None`
 /// - 後: 開いた流れ @test(sake::guests acmuser::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表に無ければ拒む)
 fn begun(ctx: &Ctx<'_, '_, Msacm32>, handle: u32) -> Option<Begun> {
     ctx.dll().flows.get(&handle).map(|flow| flow.begun)
 }
@@ -41,10 +37,7 @@ fn begun(ctx: &Ctx<'_, '_, Msacm32>, handle: u32) -> Option<Begun> {
 /// # 契約
 /// - 拒む: [`start`] の拒むもの
 /// - 後: 足した駆動部の流れでなければ `None`、他は手順の答え @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表に無ければ `None`)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, _) -> Result<Option<Reply>, End>)]
 fn on<F: FnOnce(Begun) -> Operation>(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, operation: F) -> Result<Option<Reply>, End> {
     let Some(begun) = begun(ctx, handle) else { return Ok(None) };
@@ -56,10 +49,7 @@ fn on<F: FnOnce(Begun) -> Operation>(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32
 /// # 契約
 /// - 拒む: [`start`] の拒むもの
 /// - 後: 足した駆動部の流れでなければ `None`、他は [`super::flow::end`] の答え @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表に無ければ `None`)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32) -> Result<Option<Reply>, End>)]
 pub(in crate) fn end(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32) -> Result<Option<Reply>, End> {
     on(ctx, handle, |begun| Operation::End { handle, begun })
@@ -70,10 +60,7 @@ pub(in crate) fn end(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32) -> Result<Opti
 /// # 契約
 /// - 拒む: [`start`] の拒むもの
 /// - 後: 足した駆動部の流れでなければ `None`、他は [`super::flow::size`] の答え @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (駆動部が決める)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, bool, u32) -> Result<Option<Reply>, End>)]
 pub(in crate) fn size(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, bytes: u32, back: bool, out: u32) -> Result<Option<Reply>, End> {
     on(ctx, handle, |begun| Operation::Size { begun, bytes, back, out })
@@ -84,10 +71,7 @@ pub(in crate) fn size(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, bytes: u32, b
 /// # 契約
 /// - 拒む: [`start`] の拒むもの
 /// - 後: 足した駆動部の流れでなければ `None`、他は [`super::flow::prepare`] の答え @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (駆動部が決める)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, (u32, Buffers)) -> Result<Option<Reply>, End>)]
 pub(in crate) fn prepare(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, at: u32, (status, buffers): (u32, Buffers)) -> Result<Option<Reply>, End> {
     on(ctx, handle, |begun| Operation::Prepare { handle, begun, head: Head { at, status, buffers } })
@@ -98,10 +82,7 @@ pub(in crate) fn prepare(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, at: u32, (
 /// # 契約
 /// - 拒む: [`start`] の拒むもの
 /// - 後: 足した駆動部の流れでなければ `None`、他は [`super::flow::unprepare`] の答え @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (駆動部が決める)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, (u32, Buffers), Buffers) -> Result<Option<Reply>, End>)]
 pub(in crate) fn unprepare(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, at: u32, (status, buffers): (u32, Buffers), before: Buffers) -> Result<Option<Reply>, End> {
     on(ctx, handle, |begun| Operation::Unprepare { handle, begun, head: Head { at, status, buffers }, before })
@@ -112,10 +93,7 @@ pub(in crate) fn unprepare(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, at: u32,
 /// # 契約
 /// - 拒む: [`start`] の拒むもの
 /// - 後: 足した駆動部の流れでなければ `None`、他は [`super::flow::convert`] の答え @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (駆動部が決める)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, (u32, Buffers), u32) -> Result<Option<Reply>, End>)]
 pub(in crate) fn convert(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, at: u32, (status, buffers): (u32, Buffers), flags: u32) -> Result<Option<Reply>, End> {
     on(ctx, handle, |begun| Operation::Convert { begun, head: Head { at, status, buffers }, flags })

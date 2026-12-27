@@ -49,8 +49,6 @@ pub struct DateFlags {
 /// # 契約
 /// - 拒む: 知らない旗、書式を選ぶ旗か向きの旗を二つ以上、書式と一緒の書式を選ぶ旗と NO_USER_OVERRIDE、A 版の左から・右からの旗なら `None`
 /// - 後: 旗の意味 (書式を選ぶ旗が無ければ短い書式、自動の向きは左から) @kani(date_flag_rules) @test(sake::guests datefmt::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットを分けるだけ)
 #[must_use]
 pub const fn date_flags(flags: u32, Call { given, wide }: Call) -> Option<DateFlags> {
     if given && flags & (SHORT_DATE | LONG_DATE | YEAR_MONTH | NO_USER_OVERRIDE) != 0 {
@@ -77,8 +75,6 @@ pub const fn date_flags(flags: u32, Call { given, wide }: Call) -> Option<DateFl
 /// # 契約
 /// - 拒む: 知らない旗か、書式と一緒の NO_USER_OVERRIDE なら `None`
 /// - 後: 旗の意味 @kani(time_flag_rules) @test(sake::guests datefmt::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットを分けるだけ)
 #[must_use]
 pub const fn time_flags(flags: u32, given: bool) -> Option<(Omit, bool)> {
     let own = NO_MINUTES | NO_SECONDS | NO_MARKER | TWENTY_FOUR_HOURS;

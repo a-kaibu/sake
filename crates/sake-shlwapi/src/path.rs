@@ -97,10 +97,7 @@ enum Family {
 /// # 契約
 /// - 拒む: [`needs::walk_characters`] の拒むもの
 /// - 後: A の関数が歩いて、user32 がまだ読み込まれていなかったなら ERROR_SXS_KEY_NOT_FOUND、他は `None`。A の関数が歩けば user32 は読み込まれている @test(sake::guests pathwarm_matches_japanese_windows) @test(sake::guests pathgrid_matches_japanese_windows) @test(sake::guests delaymods::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`super::needs::walk_characters`] の失敗
-///
-/// 篩型で絞らない: 列挙子を写すだけ
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, bool) -> Result<Option<WinError>, End>)]
 fn begin(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, walked: bool) -> Result<Option<WinError>, End> {
     if family == Family::Ansi && walked { super::needs::walk_characters(ctx, api) } else { Ok(None) }
@@ -111,10 +108,7 @@ fn begin(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, walk
 /// # 契約
 /// - 拒む: 読めなければ `Unsupported`。kome の失敗は `End`
 /// - 後: 終わりの 0 の前までの単位 (A はバイトを単位にする) @test(sake::guests pathgrid::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, u32) -> Result<Vec<u16>, End>)]
 fn read_any(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, at: u32) -> Result<Vec<u16>, End> {
     let read = match family {
@@ -131,10 +125,7 @@ fn read_any(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, a
 /// # 契約
 /// - 拒む: [`read_any`] の拒むものと、MAX_PATH を超える長さは `Unsupported`
 /// - 後: [`read_any`] の答え @test(sake::guests pathgrid::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, u32) -> Result<Vec<u16>, End>)]
 fn read_text(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, at: u32) -> Result<Vec<u16>, End> {
     let units = read_any(ctx, api, family, at)?;
@@ -168,10 +159,6 @@ fn write_changes(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Fami
 /// # 契約
 /// - 拒む: NULL の文字列、NULL の拡張子の PathRenameExtension、読めない・書けない文字列と拡張子、MAX_PATH を超える文字列は `Unsupported`。kome の失敗は `End`
 /// - 後: [`apply`] の答え (位置は `path` からの単位の数のアドレス、NULL は 0、真偽は 1 と 0、返り値の無い関数は 0) を返し、書き換えたバッファの変わった単位を書く。初めて字を歩く呼び出しは [`begin`] の最後のエラー @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgridw::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, Op, u32, Option<u32>) -> Result<Reply, End>)]
 fn run(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, op: Op, path: u32, ext: Option<u32>) -> Result<Reply, End> {
     if path == 0 {
@@ -218,10 +205,7 @@ mod proofs;
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::RemoveFileSpec` @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_remove_file_spec_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathRemoveFileSpecA", Family::Ansi, Op::RemoveFileSpec, path.get(), None)
@@ -232,10 +216,7 @@ fn path_remove_file_spec_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Re
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::RemoveFileSpec` @test(sake::guests pathgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_remove_file_spec_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathRemoveFileSpecW", Family::Wide, Op::RemoveFileSpec, path.get(), None)
@@ -246,10 +227,7 @@ fn path_remove_file_spec_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Re
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::FindFileName` @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_find_file_name_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathFindFileNameA", Family::Ansi, Op::FindFileName, path.get(), None)
@@ -260,10 +238,7 @@ fn path_find_file_name_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Resu
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::FindFileName` @test(sake::guests pathgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_find_file_name_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathFindFileNameW", Family::Wide, Op::FindFileName, path.get(), None)
@@ -274,10 +249,7 @@ fn path_find_file_name_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Resu
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::FindExtension` @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_find_extension_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathFindExtensionA", Family::Ansi, Op::FindExtension, path.get(), None)
@@ -288,10 +260,7 @@ fn path_find_extension_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Resu
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::FindExtension` @test(sake::guests pathgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_find_extension_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathFindExtensionW", Family::Wide, Op::FindExtension, path.get(), None)
@@ -302,10 +271,7 @@ fn path_find_extension_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Resu
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::RemoveBackslash` @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_remove_backslash_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathRemoveBackslashA", Family::Ansi, Op::RemoveBackslash, path.get(), None)
@@ -316,10 +282,7 @@ fn path_remove_backslash_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Re
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::RemoveBackslash` @test(sake::guests pathgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_remove_backslash_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathRemoveBackslashW", Family::Wide, Op::RemoveBackslash, path.get(), None)
@@ -330,10 +293,7 @@ fn path_remove_backslash_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Re
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::AddBackslash` @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_add_backslash_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathAddBackslashA", Family::Ansi, Op::AddBackslash, path.get(), None)
@@ -344,10 +304,7 @@ fn path_add_backslash_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Resul
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::AddBackslash` @test(sake::guests pathgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_add_backslash_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathAddBackslashW", Family::Wide, Op::AddBackslash, path.get(), None)
@@ -358,10 +315,7 @@ fn path_add_backslash_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Resul
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::StripPath` @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_strip_path_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathStripPathA", Family::Ansi, Op::StripPath, path.get(), None)
@@ -372,10 +326,7 @@ fn path_strip_path_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<R
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::StripPath` @test(sake::guests pathgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_strip_path_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathStripPathW", Family::Wide, Op::StripPath, path.get(), None)
@@ -386,10 +337,7 @@ fn path_strip_path_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<R
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::IsRelative` @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_is_relative_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathIsRelativeA", Family::Ansi, Op::IsRelative, path.get(), None)
@@ -400,10 +348,7 @@ fn path_is_relative_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::IsRelative` @test(sake::guests pathgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_is_relative_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathIsRelativeW", Family::Wide, Op::IsRelative, path.get(), None)
@@ -414,10 +359,7 @@ fn path_is_relative_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::IsUnc` @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_is_unc_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathIsUNCA", Family::Ansi, Op::IsUnc, path.get(), None)
@@ -428,10 +370,7 @@ fn path_is_unc_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::IsUnc` @test(sake::guests pathgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_is_unc_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathIsUNCW", Family::Wide, Op::IsUnc, path.get(), None)
@@ -442,10 +381,7 @@ fn path_is_unc_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: NULL は偽、他は [`run`] の `Op::IsNetworkPath` @test(sake::guests pathnet::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_is_network_path_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     if path.get() == 0 {
@@ -459,10 +395,7 @@ fn path_is_network_path_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Res
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: NULL は偽、他は [`run`] の `Op::IsNetworkPath` @test(sake::guests pathnet::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_is_network_path_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     if path.get() == 0 {
@@ -476,10 +409,7 @@ fn path_is_network_path_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Res
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::IsRoot` @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_is_root_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathIsRootA", Family::Ansi, Op::IsRoot, path.get(), None)
@@ -490,10 +420,7 @@ fn path_is_root_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Repl
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::IsRoot` @test(sake::guests pathgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_is_root_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathIsRootW", Family::Wide, Op::IsRoot, path.get(), None)
@@ -504,10 +431,7 @@ fn path_is_root_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Repl
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::StripToRoot` @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_strip_to_root_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathStripToRootA", Family::Ansi, Op::StripToRoot, path.get(), None)
@@ -518,10 +442,7 @@ fn path_strip_to_root_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Resul
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::StripToRoot` @test(sake::guests pathgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_strip_to_root_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathStripToRootW", Family::Wide, Op::StripToRoot, path.get(), None)
@@ -532,10 +453,7 @@ fn path_strip_to_root_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Resul
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::SkipRoot` @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_skip_root_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathSkipRootA", Family::Ansi, Op::SkipRoot, path.get(), None)
@@ -546,10 +464,7 @@ fn path_skip_root_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Re
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::SkipRoot` @test(sake::guests pathgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_skip_root_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathSkipRootW", Family::Wide, Op::SkipRoot, path.get(), None)
@@ -560,10 +475,7 @@ fn path_skip_root_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Re
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::FindNextComponent` @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_find_next_component_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathFindNextComponentA", Family::Ansi, Op::FindNextComponent, path.get(), None)
@@ -574,10 +486,7 @@ fn path_find_next_component_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) ->
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::FindNextComponent` @test(sake::guests pathgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_find_next_component_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathFindNextComponentW", Family::Wide, Op::FindNextComponent, path.get(), None)
@@ -588,10 +497,7 @@ fn path_find_next_component_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) ->
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::GetDriveNumber` @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_get_drive_number_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathGetDriveNumberA", Family::Ansi, Op::GetDriveNumber, path.get(), None)
@@ -602,10 +508,7 @@ fn path_get_drive_number_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Re
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::GetDriveNumber` @test(sake::guests pathgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_get_drive_number_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathGetDriveNumberW", Family::Wide, Op::GetDriveNumber, path.get(), None)
@@ -616,10 +519,7 @@ fn path_get_drive_number_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Re
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::RemoveExtension` @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_remove_extension_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathRemoveExtensionA", Family::Ansi, Op::RemoveExtension, path.get(), None)
@@ -630,10 +530,7 @@ fn path_remove_extension_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Re
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::RemoveExtension` @test(sake::guests pathgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_remove_extension_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathRemoveExtensionW", Family::Wide, Op::RemoveExtension, path.get(), None)
@@ -644,10 +541,7 @@ fn path_remove_extension_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Re
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::UnquoteSpaces` @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_unquote_spaces_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathUnquoteSpacesA", Family::Ansi, Op::UnquoteSpaces, path.get(), None)
@@ -658,10 +552,7 @@ fn path_unquote_spaces_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Resu
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::UnquoteSpaces` @test(sake::guests pathgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_unquote_spaces_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathUnquoteSpacesW", Family::Wide, Op::UnquoteSpaces, path.get(), None)
@@ -672,10 +563,7 @@ fn path_unquote_spaces_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Resu
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::RemoveBlanks` @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_remove_blanks_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathRemoveBlanksA", Family::Ansi, Op::RemoveBlanks, path.get(), None)
@@ -686,10 +574,7 @@ fn path_remove_blanks_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Resul
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::RemoveBlanks` @test(sake::guests pathgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_remove_blanks_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathRemoveBlanksW", Family::Wide, Op::RemoveBlanks, path.get(), None)
@@ -700,10 +585,7 @@ fn path_remove_blanks_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Resul
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::IsFileSpec` @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_is_file_spec_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathIsFileSpecA", Family::Ansi, Op::IsFileSpec, path.get(), None)
@@ -714,10 +596,7 @@ fn path_is_file_spec_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::IsFileSpec` @test(sake::guests pathgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_is_file_spec_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathIsFileSpecW", Family::Wide, Op::IsFileSpec, path.get(), None)
@@ -728,10 +607,7 @@ fn path_is_file_spec_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::RemoveArgs` @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_remove_args_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathRemoveArgsA", Family::Ansi, Op::RemoveArgs, path.get(), None)
@@ -742,10 +618,7 @@ fn path_remove_args_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::RemoveArgs` @test(sake::guests pathgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_remove_args_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathRemoveArgsW", Family::Wide, Op::RemoveArgs, path.get(), None)
@@ -756,10 +629,7 @@ fn path_remove_args_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::GetArgs` @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_get_args_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathGetArgsA", Family::Ansi, Op::GetArgs, path.get(), None)
@@ -770,10 +640,7 @@ fn path_get_args_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Rep
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::GetArgs` @test(sake::guests pathgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_get_args_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathGetArgsW", Family::Wide, Op::GetArgs, path.get(), None)
@@ -784,10 +651,7 @@ fn path_get_args_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Rep
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::IsUncServer` @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_is_unc_server_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathIsUNCServerA", Family::Ansi, Op::IsUncServer, path.get(), None)
@@ -798,10 +662,7 @@ fn path_is_unc_server_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Resul
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::IsUncServer` @test(sake::guests pathgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_is_unc_server_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathIsUNCServerW", Family::Wide, Op::IsUncServer, path.get(), None)
@@ -812,10 +673,7 @@ fn path_is_unc_server_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Resul
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::IsUncServerShare` @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_is_unc_server_share_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathIsUNCServerShareA", Family::Ansi, Op::IsUncServerShare, path.get(), None)
@@ -826,10 +684,7 @@ fn path_is_unc_server_share_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) ->
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::IsUncServerShare` @test(sake::guests pathgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_is_unc_server_share_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathIsUNCServerShareW", Family::Wide, Op::IsUncServerShare, path.get(), None)
@@ -840,10 +695,7 @@ fn path_is_unc_server_share_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) ->
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::QuoteSpaces` @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_quote_spaces_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathQuoteSpacesA", Family::Ansi, Op::QuoteSpaces, path.get(), None)
@@ -854,10 +706,7 @@ fn path_quote_spaces_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::QuoteSpaces` @test(sake::guests pathgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_quote_spaces_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathQuoteSpacesW", Family::Wide, Op::QuoteSpaces, path.get(), None)
@@ -868,10 +717,7 @@ fn path_quote_spaces_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::AddExtension` @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
 fn path_add_extension_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, ext): (Va, Va)) -> Result<Reply, End> {
     run(ctx, "PathAddExtensionA", Family::Ansi, Op::AddExtension, path.get(), Some(ext.get()))
@@ -882,10 +728,7 @@ fn path_add_extension_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, ext): (Va, Va)) -
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::AddExtension` @test(sake::guests pathgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
 fn path_add_extension_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, ext): (Va, Va)) -> Result<Reply, End> {
     run(ctx, "PathAddExtensionW", Family::Wide, Op::AddExtension, path.get(), Some(ext.get()))
@@ -896,10 +739,7 @@ fn path_add_extension_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, ext): (Va, Va)) -
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::RenameExtension` @test(sake::guests pathgrid::the_default_host_matches_windows) @test(sake::guests pathgrid_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
 fn path_rename_extension_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, ext): (Va, Va)) -> Result<Reply, End> {
     run(ctx, "PathRenameExtensionA", Family::Ansi, Op::RenameExtension, path.get(), Some(ext.get()))
@@ -910,10 +750,7 @@ fn path_rename_extension_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, ext): (Va, Va)
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
 /// - 後: [`run`] の `Op::RenameExtension` @test(sake::guests pathgridw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
 fn path_rename_extension_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, ext): (Va, Va)) -> Result<Reply, End> {
     run(ctx, "PathRenameExtensionW", Family::Wide, Op::RenameExtension, path.get(), Some(ext.get()))

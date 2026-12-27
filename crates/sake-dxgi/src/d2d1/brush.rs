@@ -72,8 +72,6 @@ impl Stops {
     ///
     /// # 契約
     /// - 後: 色が一つより少なくなく、混ぜ方が 0 か 1、外の塗り方が 0 から 2 なら `true` @kani(d2d_stop_collections) @test(sake::guests d2dbrush::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     pub(super) const fn acceptable(count: u32, gamma: u32, extend: u32) -> bool {
         count != 0 && gamma <= LAST_GAMMA && extend <= LAST_EXTEND
     }
@@ -84,10 +82,7 @@ impl Stops {
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 記述の値。NULL なら濃さ 1 と単位行列、触れられなければ access violation の答え @test(sake::guests d2dbrush::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Va) -> Result<Result<Look, Reply>, End>)]
 fn look(ctx: &mut Ctx<'_, '_, D2d1>, from: Va) -> Result<Result<Look, Reply>, End> {
     if from.get() == 0 {
@@ -152,10 +147,6 @@ pub(super) fn stops<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<&
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、NULL の色か出力先なら `End`
 /// - 後: 色と記述の値をそのまま持つブラシを作って S_OK @test(sake::guests d2dbrush::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_solid_color_brush(ctx: &mut Ctx<'_, '_, D2d1>, (this, color, properties, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::CreateSolidColorBrush";
@@ -176,10 +167,6 @@ pub(super) fn create_solid_color_brush(ctx: &mut Ctx<'_, '_, D2d1>, (this, color
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、NULL の並びか出力先なら `End`
 /// - 後: 色の並びを順のまま持つ物を作って S_OK。色が無いか、知らない混ぜ方か外の塗り方なら E_INVALIDARG で、NULL を書く @kani(d2d_stop_collections) @test(sake::guests d2dbrush::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, DataLength, EnumNumber, EnumNumber, Va)) -> Result<Reply, End>)]
 pub(super) fn create_gradient_stop_collection(ctx: &mut Ctx<'_, '_, D2d1>, (this, from, count, gamma, extend, out): (ComObject, Va, DataLength, EnumNumber, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::CreateGradientStopCollection";
@@ -205,10 +192,6 @@ pub(super) fn create_gradient_stop_collection(ctx: &mut Ctx<'_, '_, D2d1>, (this
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、色の並びでないポインタか、NULL の点か出力先なら `End`
 /// - 後: 二つの点と記述の値をそのまま持ち、色の並びの参照を一つ持つブラシを作って S_OK @test(sake::guests d2dbrush::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va, ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn create_linear_gradient_brush(ctx: &mut Ctx<'_, '_, D2d1>, (this, line, properties, stops, out): (ComObject, Va, Va, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::CreateLinearGradientBrush";
@@ -230,10 +213,6 @@ pub(super) fn create_linear_gradient_brush(ctx: &mut Ctx<'_, '_, D2d1>, (this, l
 /// # 契約
 /// - 拒む: その物のポインタでなければ `End`
 /// - 後: 濃さをそのまま持つ (負、NaN、無限大も) @test(sake::guests d2dbrush::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Real)) -> Result<Reply, End>)]
 pub(super) fn set_opacity(ctx: &mut Ctx<'_, '_, D2d1>, (this, opacity): (ComObject, Real)) -> Result<Reply, End> {
     const API: &str = "ID2D1Brush::SetOpacity";
@@ -245,10 +224,7 @@ pub(super) fn set_opacity(ctx: &mut Ctx<'_, '_, D2d1>, (this, opacity): (ComObje
 /// # 契約
 /// - 拒む: その物のポインタでないか、NULL の番地なら `End`
 /// - 後: 行列をそのまま持つ @test(sake::guests d2dbrush::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn set_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, matrix): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Brush::SetTransform";
@@ -264,10 +240,6 @@ pub(super) fn set_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, matrix): (ComObj
 /// # 契約
 /// - 拒む: その物のポインタでなければ `End`
 /// - 後: 濃さ (ST(0)) @test(sake::guests d2dbrush::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_opacity(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1Brush::GetOpacity";
@@ -279,10 +251,6 @@ pub(super) fn get_opacity(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) ->
 /// # 契約
 /// - 拒む: その物のポインタでないか、NULL の番地なら `End`
 /// - 後: 6 個の数を書く @test(sake::guests d2dbrush::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Brush::GetTransform";
@@ -295,10 +263,7 @@ pub(super) fn get_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject
 /// # 契約
 /// - 拒む: その物のポインタでないか、NULL の番地なら `End`
 /// - 後: 色をそのまま持つ @test(sake::guests d2dbrush::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn set_color(ctx: &mut Ctx<'_, '_, D2d1>, (this, color): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1SolidColorBrush::SetColor";
@@ -317,10 +282,6 @@ pub(super) fn set_color(ctx: &mut Ctx<'_, '_, D2d1>, (this, color): (ComObject, 
 /// # 契約
 /// - 拒む: その物のポインタでないか、NULL の番地なら `End`
 /// - 後: 赤、緑、青、透けを書いて、書いた番地 @test(sake::guests d2dbrush::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_color(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1SolidColorBrush::GetColor";
@@ -333,10 +294,6 @@ pub(super) fn get_color(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va
 /// # 契約
 /// - 拒む: その物のポインタでなければ `End`
 /// - 後: 始めの点をそのまま持つ @test(sake::guests d2dbrush::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Real, Real)) -> Result<Reply, End>)]
 pub(super) fn set_start_point(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y): (ComObject, Real, Real)) -> Result<Reply, End> {
     const API: &str = "ID2D1LinearGradientBrush::SetStartPoint";
@@ -349,10 +306,6 @@ pub(super) fn set_start_point(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y): (ComObj
 /// # 契約
 /// - 拒む: その物のポインタでないか、NULL の番地なら `End`
 /// - 後: 始めの点を書いて、書いた番地 @test(sake::guests d2dbrush::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_start_point(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1LinearGradientBrush::GetStartPoint";
@@ -365,10 +318,6 @@ pub(super) fn get_start_point(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObje
 /// # 契約
 /// - 拒む: その物のポインタでなければ `End`
 /// - 後: 終わりの点をそのまま持つ @test(sake::guests d2dbrush::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Real, Real)) -> Result<Reply, End>)]
 pub(super) fn set_end_point(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y): (ComObject, Real, Real)) -> Result<Reply, End> {
     const API: &str = "ID2D1LinearGradientBrush::SetEndPoint";
@@ -381,10 +330,6 @@ pub(super) fn set_end_point(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y): (ComObjec
 /// # 契約
 /// - 拒む: その物のポインタでないか、NULL の番地なら `End`
 /// - 後: 終わりの点を書いて、書いた番地 @test(sake::guests d2dbrush::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_end_point(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1LinearGradientBrush::GetEndPoint";
@@ -397,10 +342,6 @@ pub(super) fn get_end_point(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject
 /// # 契約
 /// - 拒む: その物のポインタでないか、NULL の番地なら `End`
 /// - 後: 色の並びの参照を一つ増やしてポインタを書く @test(sake::guests d2dbrush::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_gradient_stop_collection(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1LinearGradientBrush::GetGradientStopCollection";
@@ -414,10 +355,6 @@ pub(super) fn get_gradient_stop_collection(ctx: &mut Ctx<'_, '_, D2d1>, (this, o
 /// # 契約
 /// - 拒む: その物のポインタでなければ `End`
 /// - 後: 色の数 @test(sake::guests d2dbrush::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_gradient_stop_count(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1GradientStopCollection::GetGradientStopCount";
@@ -429,10 +366,6 @@ pub(super) fn get_gradient_stop_count(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (Com
 /// # 契約
 /// - 拒む: その物のポインタでないか、NULL の番地なら `End`
 /// - 後: 初めの `count` 色を順に書く。持つ色より後の欄は変えない @test(sake::guests d2dbrush::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn get_gradient_stops(ctx: &mut Ctx<'_, '_, D2d1>, (this, out, count): (ComObject, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "ID2D1GradientStopCollection::GetGradientStops";
@@ -446,10 +379,6 @@ pub(super) fn get_gradient_stops(ctx: &mut Ctx<'_, '_, D2d1>, (this, out, count)
 /// # 契約
 /// - 拒む: その物のポインタでなければ `End`
 /// - 後: 混ぜ方 @test(sake::guests d2dbrush::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_color_interpolation_gamma(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1GradientStopCollection::GetColorInterpolationGamma";
@@ -461,10 +390,6 @@ pub(super) fn get_color_interpolation_gamma(ctx: &mut Ctx<'_, '_, D2d1>, (this,)
 /// # 契約
 /// - 拒む: その物のポインタでなければ `End`
 /// - 後: 範囲の外の塗り方 @test(sake::guests d2dbrush::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_extend_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1GradientStopCollection::GetExtendMode";

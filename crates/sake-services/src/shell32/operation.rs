@@ -55,10 +55,7 @@ const INTO_ITSELF: u32 = 0x76;
 /// # 契約
 /// - 拒む: [`operate`] の拒むもの
 /// - 後: [`operate`] の答え @test(sake::guests shfileop::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで操作して止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (Va,)) -> Result<Reply, End>)]
 fn sh_file_operation_a(ctx: &mut Ctx<'_, '_, Shell32>, (operation,): (Va,)) -> Result<Reply, End> {
     operate(ctx, "SHFileOperationA", operation, Chars::Ansi)
@@ -69,10 +66,7 @@ fn sh_file_operation_a(ctx: &mut Ctx<'_, '_, Shell32>, (operation,): (Va,)) -> R
 /// # 契約
 /// - 拒む: [`operate`] の拒むもの
 /// - 後: [`operate`] の答え @test(sake::guests shfileop::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで操作して止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (Va,)) -> Result<Reply, End>)]
 fn sh_file_operation_w(ctx: &mut Ctx<'_, '_, Shell32>, (operation,): (Va,)) -> Result<Reply, End> {
     operate(ctx, "SHFileOperationW", operation, Chars::Wide)
@@ -89,10 +83,7 @@ fn field(bytes: &[u8; STRUCTURE], at: usize) -> u32 {
 /// - 拒む: 読めないか書けない構造体、窓を出すか測っていない旗、測っていない形の元と行き先、断られた操作は `Unsupported`
 /// - 後: 元の無い (NULL) 呼び出しと知らない機能は 0x57 で最後のエラーを変えない。他は aborted と mappings を 0 にし、
 ///   最後のエラーを 0 にして操作の番号を返す @test(sake::guests shfileop::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで操作して止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, Va, Chars) -> Result<Reply, End>)]
 fn operate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, operation: Va, chars: Chars) -> Result<Reply, End> {
     let mut bytes = [0u8; STRUCTURE];

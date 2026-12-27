@@ -37,8 +37,6 @@ impl Chunk {
     ///
     /// # 契約
     /// - 後: MMCKINFO の欄の順の塊 @kani(winmm_chunk_words)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (写すだけ)
     pub(super) const fn from_words([id, size, form, offset, flags]: [u32; 5]) -> Chunk {
         Chunk { id, size, form, offset, flags }
     }
@@ -71,8 +69,6 @@ impl Find {
     /// # 契約
     /// - 拒む: 0・MMIO_FINDCHUNK・MMIO_FINDRIFF・MMIO_FINDLIST の他の旗 (測っていない) なら `None`
     /// - 後: 0 は次の塊、MMIO_FINDCHUNK は名前 ckid、MMIO_FINDRIFF と MMIO_FINDLIST は種類 fccType の RIFF と LIST @kani(winmm_find_accepts) @test(sake::guests mmiomem::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 旗はどの値でも (比べるだけ)
     pub(super) const fn of(flags: u32, wanted: Chunk) -> Option<Find> {
         match flags {
             0 => Some(Find::Next),
@@ -87,8 +83,6 @@ impl Find {
     ///
     /// # 契約
     /// - 後: 次の塊なら真、名前なら `id` が同じとき、RIFF・LIST なら `id` と `form` が共に同じとき真 @kani(winmm_find_accepts)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (比べるだけ)
     pub(super) const fn accepts(self, id: u32, form: u32) -> bool {
         match self {
             Find::Next => true,
@@ -103,8 +97,6 @@ impl Find {
 /// # 契約
 /// - 拒む: 偶数に切り上げた大きさ (0xFFFFFFFF は回って 0) を足した位置が 31 ビットを越えれば `None` (guest/mmiomem.golden の up.back・up.large・up.negative)
 /// - 後: `offset` に偶数に切り上げた大きさを足した位置 (walk.odd.ascend・up.odd) @kani(winmm_chunk_end) @test(sake::guests mmiomem::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (越えれば拒む)
 #[must_use]
 pub(super) const fn chunk_end(offset: u32, size: u32) -> Option<u32> {
     match offset.checked_add(size.wrapping_add(size & 1)) {
@@ -117,8 +109,6 @@ pub(super) const fn chunk_end(offset: u32, size: u32) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 頭 (`offset` の 8 バイト前) が親の中身の終わり以後なら真 (guest/mmiomem.golden の bound.6c は真、bound.6d は偽) @kani(winmm_beyond_parent) @test(sake::guests mmiomem::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (広い整数で比べるだけ)
 #[must_use]
 pub(super) fn beyond_parent(offset: u32, parent: Chunk) -> bool {
     let start = u64::from(parent.offset).saturating_add(u64::from(HEADER_LEN));

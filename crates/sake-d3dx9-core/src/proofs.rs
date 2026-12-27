@@ -4,7 +4,7 @@ use sake_float::Floats;
 use sake_cpu::ieee::Mode;
 use sake_mem::guest::{Extent, Va, overlaps};
 
-use crate::layout::laid_apart;
+use crate::layout::{Arrays, laid_apart};
 use crate::matrix::{self, Matrix};
 use crate::stack::Levels;
 use crate::vector::{Route, bulk};
@@ -55,7 +55,7 @@ impl Layout {
     }
 
     fn accepted(&self) -> bool {
-        laid_apart::<2, 4>((Va::new(self.out), u32::from(self.out_step), Va::new(self.input), u32::from(self.in_step)), u32::from(self.count))
+        laid_apart::<2, 4>(Arrays { out: Va::new(self.out), out_step: u32::from(self.out_step), input: Va::new(self.input), in_step: u32::from(self.in_step) }, u32::from(self.count))
     }
 
     /// 並びの終わりの番地。
@@ -133,7 +133,7 @@ fn d3dx_nested_layouts() {
 #[kani::unwind(1)]
 fn d3dx_shader_lengths() {
     let (version, token): (u32, u32) = (kani::any(), kani::any());
-    let length = crate::shader::tail(version, token);
+    let length = crate::shader::tail(crate::shader::Instruction { version, token });
     let note = token & 0xFFFF == 0xFFFE;
     let long = (version >> 8) & 0xFF >= 2;
     if note {

@@ -2923,13 +2923,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 packed u32,
   3 list { 1 u32, 2 array 4 packed u32, },
 };
-`sake_d3d9::d3d8::texture::Layout` = <
-  1 {},
-  2 {},
-  3 {},
->;
 `sake_d3d9::d3d8::texture::Texture` = {
-  1 `sake_d3d9::d3d8::texture::Layout`,
+  1 `sake_d3d9_core::d3d8::update::Layout`,
   2 u32,
   3 list `sake_d3d9::d3d8::image::Image`,
   4 { 1? u32, },
@@ -3146,6 +3141,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 list { 1 `sake_d3d9_core::d3d8::state::Key`, 2 packed u32, },
   2 { 1? list { 1 `sake_d3d9_core::d3d8::state::Key`, 2 packed u32, }, },
 };
+`sake_d3d9_core::d3d8::update::Layout` = <
+  1 {},
+  2 {},
+  3 {},
+>;
 `sake_d3d9_core::d3d9::bits::DepthFormat` = <
   1 {},
   2 {},
@@ -6282,6 +6282,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 list { 1 u32, 2 `sake_kernel32_core::process::toolhelp::Snapshot`, },
   2 u32,
 };
+`sake_kernel32_core::sessions::Server` = <
+  1 {},
+  2 {},
+  3 {},
+>;
 `sake_kernel32_core::sortkey::ready::Sorting` = <
   1 {},
   2 {},
@@ -7772,6 +7777,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_services::wtsapi32::Wtsapi32` = {
   1 list { 1 u32, 2 `sake_services::wtsapi32::session::Registration`, },
+  2? list { 1 u32, 2 `sake_kernel32_core::sessions::Server`, },
 };
 `sake_services::wtsapi32::session::Registration` = {
   1 `sake_services::wtsapi32::session::Scopes`,
@@ -10291,6 +10297,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_windowscodecs_core::incoming::exif::Read` = {
   1 u32,
   2 u32,
+  3? { 1? u32, },
 };
 `sake_windowscodecs_core::incoming::lines::Layout` = {
   1 u64,
@@ -10341,6 +10348,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6? bool,
   7? list `sake_windowscodecs_core::incoming::markers::Later`,
   8? { 1? `sake_windowscodecs_core::incoming::exif::Plan`, },
+  9? { 1? `sake_windowscodecs_core::incoming::exif::Plan`, },
 };
 `sake_windowscodecs_core::incoming::markers::Step` = <
   1 {},

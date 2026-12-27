@@ -43,8 +43,6 @@ pub const fn ten(power: u32) -> u128 {
 ///
 /// # 契約
 /// - 後: 128 ビットの上は 0 @kani(oleaut_decimal_words)
-///
-/// 篩型で絞らない: 128 以上のずらしは 0 (値は Flux の扱う整数より広い)
 #[must_use]
 pub(crate) const fn word(value: u128, shift: u32) -> u32 {
     let Some(value) = value.checked_shr(shift) else { return 0 };
@@ -61,8 +59,6 @@ pub struct By(pub u128);
 /// # 契約
 /// - 拒む: `by` が 0 なら 0
 /// - 後: 商との差は半分以下で、ちょうど半分なら偶数 @kani(oleaut_nearest)
-///
-/// 篩型で絞らない: 値はどの値でも (除算の後の大小で決めるだけ)
 #[must_use]
 pub const fn nearest(value: u128, By(by): By) -> u128 {
     let (Some(quotient), Some(rest)) = (value.checked_div(by), value.checked_rem(by)) else {
@@ -103,8 +99,6 @@ fn scaled(value: f64, power: i32) -> f64 {
 ///
 /// # 契約
 /// - 後: (残りの整数, 残りの桁の数)。除くのは `scale` と `most` の桁まで。下のビットが 0 でない塊は割り切れないので試さず、試した塊が割り切れなければその幅は終わる @test(sake::guests varnumber::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 桁の数は飽和の引き算で減るだけ
 fn trimmed(mut value: u128, mut scale: u32, most: u32) -> (u128, u32) {
     let mut left = scale.min(most);
     for width in [8u32, 4, 2, 1] {
@@ -124,8 +118,6 @@ impl Decimal {
     /// # 契約
     /// - 拒む: 桁の数が 28 を超えるか、符号が 0 と 0x80 以外なら `None`
     /// - 後: 種類の語の上に桁の数と符号、次の語に上の 32 ビット、下の二語に下と中の 32 ビット @kani(oleaut_decimal_words)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (欄を読むだけ)
     #[must_use]
     pub fn read(words: [u32; 4]) -> Option<Decimal> {
         let [head, high, low, middle] = words;
@@ -142,8 +134,6 @@ impl Decimal {
     /// # 契約
     /// - 拒む: 桁の数が 28 を超えれば `None`
     /// - 後: 符号は印のバイトの一番上のビットだけで決まり、他は [`Decimal::read`] と同じ @kani(oleaut_decimal_words)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (欄を読むだけ)
     #[must_use]
     pub fn compared([head, high, low, middle]: [u32; 4]) -> Option<Decimal> {
         Decimal::read([head & 0x80FF_FFFF, high, low, middle])
@@ -153,8 +143,6 @@ impl Decimal {
     ///
     /// # 契約
     /// - 後: 桁の数によらず値で比べ、0 は符号が違っても等しい @test(sake::guests varcmp::the_default_host_matches_windows) @test(sake::guests varcmpedge::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub fn order(&self, other: &Decimal) -> core::cmp::Ordering {
         let parts = |of: &Decimal| {
@@ -175,8 +163,6 @@ impl Decimal {
     ///
     /// # 契約
     /// - 後: [`Decimal::read`] の逆 @kani(oleaut_decimal_words)
-    ///
-    /// 篩型で絞らない: 種類はどの値でも (欄へ置くだけ)
     #[must_use]
     pub fn words(self, kind: u16) -> [u32; 4] {
         let sign = if self.negative { NEGATIVE } else { 0 };
@@ -188,8 +174,6 @@ impl Decimal {
     /// # 契約
     /// - 拒む: 96 ビットに入らなければ `None`
     /// - 後: その値 @kani(oleaut_decimal_words)
-    ///
-    /// 篩型で絞らない: 値の幅は比べて決める
     #[must_use]
     pub fn of(negative: bool, scale: u32, value: u128) -> Option<Decimal> {
         (value < LIMIT).then_some(Decimal { negative, scale, value })
@@ -199,8 +183,6 @@ impl Decimal {
     ///
     /// # 契約
     /// - 後: 丸めた大きさ (符号は見ない) @test(sake::guests vardec::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 冪は飽和するだけ
     #[must_use]
     pub const fn rounded(self, places: u32) -> u128 {
         if self.scale >= places {
@@ -214,8 +196,6 @@ impl Decimal {
     ///
     /// # 契約
     /// - 後: 上の 32 ビットと下の 64 ビットを足してから 10 の冪で一度割った値 @test(sake::guests vardec::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub fn real(self) -> f64 {
         let part = |shift: u32| f64::from(word(self.value, shift));
@@ -229,8 +209,6 @@ impl Decimal {
     /// # 契約
     /// - 拒む: 96 ビットに入らない数と、有限でない数は `None`
     /// - 後: 桁の数を指数から見積もり、足りなければ一桁増やして整数へ丸め、終わりの 0 を除く。小さすぎる数は符号の無い 0 @test(sake::guests varnumber::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 数は篩型に載らない (指数の計算は飽和)
     #[must_use]
     pub fn from_real(value: f64, precise: Precise) -> Option<Decimal> {
         const ZERO: Decimal = Decimal { negative: false, scale: 0, value: 0 };

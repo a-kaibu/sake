@@ -72,8 +72,6 @@ pub enum Item {
 /// # 契約
 /// - 拒む: どの月でもなければ `None`
 /// - 後: 1 から 12 @test(sake::guests varday::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 fn month(word: &str) -> Option<u32> {
     if word.len() < MONTH_LETTERS {
         return None;
@@ -94,8 +92,6 @@ struct Scanner<'a> {
 /// # 契約
 /// - 拒む: 読めない文字か綴りが在れば DISP_E_TYPEMISMATCH。英語で始めの印に続く名前は `Case`
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests varday::the_default_host_matches_windows) @test(sake::guests varjapan::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 pub(crate) fn items(units: &[u16], locale: Locale) -> Result<Vec<Item>, Refused> {
     let mut scanner = Scanner { cursor: Cursor::new(units, locale), items: Vec::new(), apart: false };
     loop {
@@ -129,10 +125,7 @@ impl Scanner<'_> {
     /// # 契約
     /// - 拒む: 31 ビットに入らない数は DISP_E_TYPEMISMATCH
     /// - 後: 先頭の 0 は数えない @test(sake::guests varday::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読み進めた後で止まる
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Refused>)]
     fn number(&mut self) -> Result<(), Refused> {
         let digits = self.cursor.digits(10);
@@ -160,10 +153,7 @@ impl Scanner<'_> {
     /// # 契約
     /// - 拒む: 月でも印でも元号でもなければ DISP_E_TYPEMISMATCH、英語で始めの印に続く名前は `Case`
     /// - 後: 規則はこのファイルの先頭 @test(sake::guests varday::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読み進めた後で止まる
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Self, bool) -> Result<(), Refused>)]
     fn word(&mut self, after_number: bool) -> Result<(), Refused> {
         let word = self.cursor.letters();
@@ -199,10 +189,7 @@ impl Scanner<'_> {
     /// # 契約
     /// - 拒む: 点の後に、空白でも日の区切りでもない文字が続けば DISP_E_TYPEMISMATCH
     /// - 後: 次の数字は離して書く @test(sake::guests varday::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読み進めた後で止まる
-    ///
-    /// 篩型で絞らない: 月は覚えるだけ
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), Refused>)]
     fn month(&mut self, month: u32) -> Result<(), Refused> {
         self.items.push(Item::Month(month));
@@ -221,10 +208,7 @@ impl Scanner<'_> {
     /// # 契約
     /// - 拒む: 午前・午後・元号・元年のどれでもなければ DISP_E_TYPEMISMATCH
     /// - 後: 元年は元号のすぐ後だけで、1 年になる @test(sake::guests varjapan::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読み進めた後で止まる
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Refused>)]
     fn japanese(&mut self) -> Result<(), Refused> {
         let item = if self.cursor.word("午前") {

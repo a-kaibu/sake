@@ -19,10 +19,6 @@ pub static APIS: [Api; 1] = [
 /// # 契約
 /// - 拒む: user32 の TrackMouseEvent の拒むもの
 /// - 後: user32 の TrackMouseEvent の答え @test(sake::guests trackcc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 追跡を替えた後で WM_MOUSELEAVE を積む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Va,)) -> Result<Reply, End>)]
 fn track_mouse_event(ctx: &mut Ctx<'_, '_, Comctl32>, (event,): (Va,)) -> Result<Reply, End> {
     needs::track_mouse(ctx, event.get())

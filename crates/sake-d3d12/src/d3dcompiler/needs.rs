@@ -18,10 +18,7 @@ use super::D3dcompiler;
 /// # 契約
 /// - 拒む: 入口が尽きたら `Unsupported`、kernel32 に無い名前なら `End`
 /// - 後: 同じ関数なら同じ番地 @test(sake::guests d3dfiles::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 新しい入口を足した後で範囲を超えると分かる
-///
-/// 篩型で絞らない: 名前はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, &str) -> Result<u32, End>)]
 pub(super) fn kernel(ctx: &mut Ctx<'_, '_, D3dcompiler>, name: &'static str) -> Result<u32, End> {
     ctx.function_address(api::Dll::Kernel32, name)
@@ -32,10 +29,7 @@ pub(super) fn kernel(ctx: &mut Ctx<'_, '_, D3dcompiler>, name: &'static str) -> 
 /// # 契約
 /// - 拒む: 範囲のどこかを読めなければ `Fault`
 /// - 後: 番地からのバイト @test(sake::guests d3dpremix::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地と大きさはどの値でも (読めなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, u32, u32) -> Result<Vec<u8>, GuestError>)]
 pub(super) fn bytes(ctx: &mut Ctx<'_, '_, D3dcompiler>, at: u32, size: u32) -> Result<Vec<u8>, GuestError> {
     let (at, size) = (Va::new(at), host_len(size));
@@ -48,10 +42,7 @@ pub(super) fn bytes(ctx: &mut Ctx<'_, '_, D3dcompiler>, at: u32, size: u32) -> R
 /// # 契約
 /// - 拒む: 読めなければ access violation の答え
 /// - 後: 0 の前のバイト @test(sake::guests d3dpremix::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
 pub(super) fn c_text(ctx: &mut Ctx<'_, '_, D3dcompiler>, at: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     if at == 0 {
@@ -69,10 +60,7 @@ pub(super) fn c_text(ctx: &mut Ctx<'_, '_, D3dcompiler>, at: u32) -> Result<Resu
 /// # 契約
 /// - 拒む: 読めなければ access violation の答え
 /// - 後: NULL か、0 の終わりまで読める @test(sake::guests d3dcompargs::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, u32) -> Result<Result<(), Reply>, End>)]
 pub(super) fn wide_ends(ctx: &mut Ctx<'_, '_, D3dcompiler>, at: u32) -> Result<Result<(), Reply>, End> {
     if at == 0 {

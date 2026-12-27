@@ -20,10 +20,6 @@ const TYPE_SURFACE: u32 = 1;
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 1 @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn surface_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     ctx.dll().image("IDirect3DSurface9::GetType", this.0)?;
@@ -35,10 +31,6 @@ pub(super) fn surface_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -
 /// # 契約
 /// - 拒む: 面でないか、書けない出力先なら `End`
 /// - 後: `out` に D3DSURFACE_DESC @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_desc(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSurface9::GetDesc";
@@ -52,10 +44,6 @@ pub(super) fn get_desc(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)
 /// # 契約
 /// - 拒む: [`lock_image`] が拒めば `End`
 /// - 後: [`lock_image`] @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va, Flags)) -> Result<Reply, End>)]
 pub(super) fn lock_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, rect, flags): (ComObject, Va, Va, Flags)) -> Result<Reply, End> {
     lock_image(ctx, "IDirect3DSurface9::LockRect", Spot::Surface(this.0), out.get(), rect.get(), flags.0)
@@ -66,10 +54,6 @@ pub(super) fn lock_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, rect, flags)
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 面は Lock していない @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn unlock_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(Reply::Return(unlock_image(ctx.dll_mut(), "IDirect3DSurface9::UnlockRect", Spot::Surface(this.0))?))
@@ -80,10 +64,7 @@ pub(super) fn unlock_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,))
 /// # 契約
 /// - 拒む: [`lend_dc`] が拒めば `End`
 /// - 後: [`lend_dc`] @test(sake::guests d3d9tex::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_surface_dc(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     Ok(Reply::Return(lend_dc(ctx, "IDirect3DSurface9::GetDC", this.0, out.get())?))
@@ -94,10 +75,6 @@ pub(super) fn get_surface_dc(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObjec
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: [`return_dc`] @test(sake::guests d3d9tex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Hdc)) -> Result<Reply, End>)]
 pub(super) fn release_surface_dc(ctx: &mut Ctx<'_, '_, D3d9>, (this, hdc): (ComObject, Hdc)) -> Result<Reply, End> {
     Ok(Reply::Return(return_dc(ctx, "IDirect3DSurface9::ReleaseDC", this.0, hdc.0)?))
@@ -108,10 +85,7 @@ pub(super) fn release_surface_dc(ctx: &mut Ctx<'_, '_, D3d9>, (this, hdc): (ComO
 /// # 契約
 /// - 拒む: 装置でない、共有のハンドル、空の大きさか SYSTEMMEM か DEFAULT の X8R8G8B8 か A8R8G8B8 でない面、書けない出力先、尽きた資源なら `End`
 /// - 後: 参照 1 の、画素の全て 0 の新しい面 @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9shade::the_default_host_matches_windows) @test(sake::guests d3d9copy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 領域かオブジェクトを作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Number, Number, D3dFormat, D3dPool, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_offscreen_plain_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, width, height, format, pool, out, shared): (ComObject, Number, Number, D3dFormat, D3dPool, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::CreateOffscreenPlainSurface";
@@ -144,10 +118,6 @@ pub(super) fn create_offscreen_plain_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this,
 /// # 契約
 /// - 拒む: 装置でないか、[`copy_to_memory`] が拒めば `End`
 /// - 後: `memory` の画素は `target` の画素 @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn get_render_target_data(ctx: &mut Ctx<'_, '_, D3d9>, (this, target, memory): (ComObject, ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetRenderTargetData";

@@ -81,8 +81,6 @@ impl Start {
     ///
     /// # 契約
     /// - 後: 出力先の無い全体の写し @test(sake::guests wiclazy::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[must_use]
     pub(super) const fn filling(source: u32, fill: Fill) -> Start {
         Start { source, out: 0, part: Part::Fill(fill) }
@@ -177,10 +175,7 @@ pub enum Step {
 /// - 前: 工場と出力先と源は確かめた後 @caller
 /// - 拒む: 源の表を読めなければ access violation
 /// - 後: GetPixelFormat の呼び出し @test(sake::guests wicguestbmp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(crate) fn start(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, out: Va, part: Part) -> Result<Reply, Halt> {
     formatted(ctx, source, Step::Format(Start { source, out: out.get(), part }))
 }
@@ -190,10 +185,7 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, out: Va, 
 /// # 契約
 /// - 拒む: 源の表を読めなければ access violation
 /// - 後: GetPixelFormat の呼び出し @test(sake::guests wicguestbmp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも
 fn formatted(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, step: Step) -> Result<Reply, Halt> {
     asked(ctx, source, GET_PIXEL_FORMAT, vec![Arg::Block(vec![0; 16])], super::Step::Create(step))
 }
@@ -203,8 +195,6 @@ fn formatted(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, step: Step) -> R
 /// # 契約
 /// - 拒む: 源の外か空の矩形は `InvalidArgument`
 /// - 後: 全体の作り方は源の全体、矩形の作り方は [`sake_windowscodecs_core::rect::cut`]。終わりが大きすぎる矩形は `None` @test(sake::guests wicguestbmp::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (拒む)
 fn chosen(part: Part, under: Size) -> Result<Option<Rect>, Refusal> {
     let Part::Cut { x, y, width, height } = part else { return Ok(Some(under.full())) };
     match (cut(Wish { start: x, count: width }, under.width), cut(Wish { start: y, count: height }, under.height)) {
@@ -220,10 +210,6 @@ fn chosen(part: Part, under: Size) -> Result<Option<Rect>, Refusal> {
 /// - 前: `contents` は渡した場所の今の中身 @caller
 /// - 拒む: 源の答えの失敗はそのまま返す。源がほかのインターフェイスに答えれば `ForeignInterface`、知らない形式なら `UnmeasuredFormat` で止まる
 /// - 後: 次の呼び出しか、作る方法の答え @test(sake::guests wicguestbmp::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの答えはどの値でも
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
     match step {
         Step::Format(start) => {
@@ -321,8 +307,6 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
 /// # 契約
 /// - 拒む: 渡した場所が無ければ `End`
 /// - 後: 横と縦の double の語 @test(sake::guests wicguestbmp::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイト列はどれでも (拒む)
 fn resolution_in(contents: &[Vec<u8>]) -> Result<[u32; 4], Halt> {
     let [across, down] = contents else { return Err(state("GetResolution に渡した場所").into()) };
     let words = |bytes: &[u8]| -> Result<[u32; 2], End> {
@@ -340,9 +324,6 @@ fn resolution_in(contents: &[Vec<u8>]) -> Result<[u32; 4], Halt> {
 /// # 契約
 /// - 拒む: WIC の物でなければ `End`
 /// - 後: 0 は何もしない @test(sake::guests wicguestbmp::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 pub(super) fn dropped(ctx: &mut Ctx<'_, '_, Windowscodecs>, palette: u32) -> Result<(), Halt> {
     if palette != 0 {
         drop_reference(ctx, API, palette)?;
@@ -355,10 +336,6 @@ pub(super) fn dropped(ctx: &mut Ctx<'_, '_, Windowscodecs>, palette: u32) -> Res
 /// # 契約
 /// - 拒む: ブロックを取れなければ `OutOfMemory`、源の表を読めなければ access violation
 /// - 後: CopyPixels の呼び出し @test(sake::guests wicguestbmp::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取る途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (拒む)
 fn copy(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying) -> Result<Reply, Halt> {
     let Copying { source, rect, format, .. } = copying;
     if copying.view {
@@ -381,10 +358,7 @@ fn copy(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying) -> Result<Reply,
 /// # 契約
 /// - 拒む: 出力先に書けなければ access violation
 /// - 後: 出力先に新しいビットマップと S_OK @test(sake::guests wicview::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: 引数はどの値でも
 fn viewed(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying) -> Result<Reply, Halt> {
     let Copying { source, rect, format, resolution, palette, out, .. } = copying;
     let colors = if palette == 0 { None } else { Some(palette_at(ctx, API, palette)?) };
@@ -399,10 +373,7 @@ fn viewed(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying) -> Result<Repl
 /// # 契約
 /// - 拒む: 源の失敗はそのまま返してブロックを返す。出力先に書けなければ access violation
 /// - 後: 出力先に新しいビットマップと S_OK @test(sake::guests wicguestbmp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの答えはどの値でも
 fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying, held: Held, result: u32) -> Result<Reply, Halt> {
     let Copying { source, rect, format, resolution, palette, out, fill, view: _ } = copying;
     if failed(result) {

@@ -39,8 +39,6 @@ enum Owned {
 ///
 /// # 契約
 /// - 後: 種類ごとの持ち物 (放す順の逆) @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwhold::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (載せるだけ)
 fn owned(this: u32, kind: &Kind) -> Vec<Owned> {
     match kind {
         Kind::Factory(_) | Kind::Params(_) | Kind::Substitution | Kind::Loader | Kind::Strings(_) => Vec::new(),
@@ -71,9 +69,6 @@ fn owned(this: u32, kind: &Kind) -> Vec<Owned> {
 /// # 契約
 /// - 拒む: DirectWrite のオブジェクトでないポインタなら `End`
 /// - 後: 種類と状態を貸す @test(sake::guests dwobj::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 pub(super) fn kind_at<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a Kind, End> {
     ctx.dll().objects.kind_ref(this).ok_or(unsupported(api, DwriteCase::NotObject))
 }
@@ -83,9 +78,6 @@ pub(super) fn kind_at<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this:
 /// # 契約
 /// - 拒む: 集まりのポインタでなければ `End`
 /// - 後: 作った工場 @test(sake::guests dwobj::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 pub(super) fn factory_of(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<u32, End> {
     let Kind::Collection { factory, .. } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok(*factory)
@@ -96,9 +88,6 @@ pub(super) fn factory_of(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32
 /// # 契約
 /// - 拒む: 家族のポインタでなければ `End`
 /// - 後: 表の家族と、集まりと自分のポインタ @test(sake::guests dwobj::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 pub(super) fn family_at(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<(&'static FamilyRow, Home), End> {
     let Kind::Family { collection, row } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok((row, Home { collection: *collection, family: this }))
@@ -109,9 +98,6 @@ pub(super) fn family_at(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32)
 /// # 契約
 /// - 拒む: 書体のポインタでなければ `End`
 /// - 後: 書体と、集まりと家族のポインタ @test(sake::guests dwobj::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 pub(super) fn font_at(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<(Look, Home), End> {
     let Kind::Font { home, look } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok((*look, *home))
@@ -122,9 +108,6 @@ pub(super) fn font_at(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -
 /// # 契約
 /// - 拒む: 書体の実体のポインタでなければ `End`
 /// - 後: 実体の写し @test(sake::guests dwface::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 pub(super) fn face_at(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<FontFace, End> {
     let Kind::FontFace { face, .. } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok(*face)
@@ -135,10 +118,6 @@ pub(super) fn face_at(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -
 /// # 契約
 /// - 拒む: 工場のポインタでなければ `End`
 /// - 後: 工場の状態を貸す @test(sake::guests dwowner::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32) -> Result<&mut Factory, End>)]
 pub(super) fn factory_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a mut Factory, End> {
     let Some(Kind::Factory(factory)) = ctx.dll_mut().objects.kind_mut(this) else { return Err(unsupported(api, DwriteCase::NotObject)) };
@@ -150,10 +129,6 @@ pub(super) fn factory_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>, api: &'static st
 /// # 契約
 /// - 拒む: DirectWrite のオブジェクトでないポインタなら `End`。数があふれれば `Limit`
 /// - 後: 増やした後の数 @test(sake::guests dwfactory::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ポインタはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32) -> Result<u32, End>)]
 pub(super) fn referenced(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<u32, End> {
     ctx.dll_mut().objects.add_ref(this, unsupported(api, DwriteCase::NotObject))
@@ -164,10 +139,6 @@ pub(super) fn referenced(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this:
 /// # 契約
 /// - 拒む: DirectWrite のオブジェクトでないポインタか、持ち物をゲストが多く放して忘れていれば `End`
 /// - 後: 残りの参照の数 (最後だったなら 0)。最後だった共有の工場は、次の共有の工場を新しく作るように忘れる @test(sake::guests dwowner::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwhold::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — オブジェクトを忘れた後で区画を空ける途中で止まる
-///
-/// 篩型で絞らない: ポインタはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32) -> Result<u32, End>)]
 pub(super) fn dropped(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<u32, End> {
     let mut first = None;

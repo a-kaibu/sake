@@ -74,8 +74,6 @@ impl Layout {
     ///
     /// # 契約
     /// - 後: 項目の数 × 項目のバイト数 (あふれは飽和) @test(sake::guests imagelist::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 大きさは `header_of` が作ったもの (掛けるだけ)
     #[must_use]
     pub const fn palette_bytes(&self) -> u32 {
         self.palette_len.saturating_mul(self.entry)
@@ -129,8 +127,6 @@ fn word(bytes: &[u8], at: usize) -> Option<u32> {
 /// # 契約
 /// - 拒む: 見出しが短ければ `Unmeasured`
 /// - 後: 見出しの大きさ 40 と 12 だけを読み、planes 1、ビット数と圧縮の組 (1・4・8 の BI_RGB、8 の RLE8、4 の RLE4、16・24・32 の BI_RGB、16・32 の BI_BITFIELDS)、色表の項目の数が 2^ビット数以下、8 ビットより広い形で biClrUsed 0、正の幅と 0 でない高さ、16M 画素以下、RLE は 0 でない biSizeImage のものを `Layout` にする。負の高さは絶対値の高さで同じ規則の `TopDown` @kani(packed_header_rules)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[must_use]
 pub fn header_of(head: &[u8]) -> Header {
     let Some(size) = word(head, 0) else { return Header::Unmeasured(Refused::HeaderShort) };
@@ -246,9 +242,6 @@ impl Pixels {
     ///
     /// # 契約
     /// - 後: 上の行と下の行を入れ替えた色と残すバイト @test(sake::guests bmpmake::the_default_host_matches_windows)
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 幅はどの値でも (0 は 1 と同じ)
     #[must_use]
     pub fn flipped(self, width: usize) -> Pixels {
         let mut colors = Vec::with_capacity(self.colors.len());
@@ -281,9 +274,6 @@ fn color(layout: &Layout, bytes: &[u8], index: u32) -> Option<Rgb> {
 /// # 契約
 /// - 拒む: 中身が画素の終わりに届かなければ `None`
 /// - 後: 見出しの言う場所と長さの切れ端と、画素の数での幅と高さ @test(sake::guests loadbitmap::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn pixel_bytes<'a>(layout: &Layout, bytes: &'a [u8]) -> Option<(&'a [u8], usize, usize)> {
     let start = usize::try_from(layout.bits_at).ok()?;
     let len = usize::try_from(layout.bits_len).ok()?;
@@ -296,8 +286,6 @@ fn pixel_bytes<'a>(layout: &Layout, bytes: &'a [u8]) -> Option<(&'a [u8], usize,
 /// # 契約
 /// - 拒む: 中身が画素の終わりに届かないか、色表の外の番号の画素は `None`
 /// - 後: 上の行からの幅 × 高さの色。番号は色表の色、マスクは `Widen::Repeat` で広げ (8 ビットより広いチャンネルは上の 8 ビット)、RLE は符号の通りに書き、書かれない画素は黒。32 ビットの BI_RGB だけ残すバイトを返す @test(sake::guests loadbitmap::the_default_host_matches_windows) @kani(packed_rle_rules)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[must_use]
 pub fn decode(layout: &Layout, bytes: &[u8]) -> Option<Pixels> {
     let (bits, width, height) = pixel_bytes(layout, bytes)?;
@@ -342,8 +330,6 @@ pub fn decode(layout: &Layout, bytes: &[u8]) -> Option<Pixels> {
 /// # 契約
 /// - 拒む: 中身が画素の終わりに届かなければ `None`
 /// - 後: 幅 × 高さの、16 ビットと 32 ビットの画素の値にマスクの外のビットがあるか。他の形は全て偽 @test(sake::guests dibmono::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[must_use]
 pub fn unused_bits(layout: &Layout, bytes: &[u8]) -> Option<Vec<bool>> {
     let (masks, size) = match layout.coding {
@@ -399,9 +385,6 @@ fn packed_pixel(layout: &Layout, bytes: &[u8], row: &[u8], x: usize) -> Option<(
 ///
 /// # 契約
 /// - 後: 連続 (数・値) はその数の画素に値 (4 ビットは上と下のにぶるを交互に) を、0・0 は次の行の左端へ、0・1 は終わり、0・2・dx・dy は右へ dx・上へ dy 進み、0・n (3 以上) は続く n 個の値 (2 バイトの境へ揃える) を書く @kani(packed_rle_rules) @test(sake::guests loadbitmap::the_default_host_matches_windows)
-/// - 変える: indexes
-///
-/// 篩型で絞らない: 位置と長さはどの値でも (届かなければ止まる)
 #[flux_rs::spec(fn(&[u8], bool, usize, usize, &mut [Option<u8>]))]
 fn expand_rle(code: &[u8], nibbles: bool, width: usize, height: usize, indexes: &mut [Option<u8>]) {
     let (mut x, mut y, mut at) = (0usize, 0usize, 0usize);

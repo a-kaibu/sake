@@ -24,8 +24,6 @@ const WESTERN_UNITS: [u16; 32] = [
 /// - 拒む: 1252 の表に無い文字 (U+0080 から U+009F の、下の五つでない制御文字と、表の外の文字) は `None`
 /// - 後: ASCII と U+00A0 から U+00FF と、バイトに文字の無い U+0081・U+008D・U+008F・U+0090・U+009D はそのままの値、表の 27 文字は 0x80 から 0x9F のバイト ([`western_unit`] の逆) @kani(codepage_western_round_trip) @test(sake::guests loadstr::the_default_host_matches_windows) @test(sake::guests urlchars::the_default_host_matches_windows)
 #[must_use]
-///
-/// 篩型で絞らない: 字はどの値でも (表を引くだけ)
 pub fn western(unit: u16) -> Option<u8> {
     match unit {
         0..=0x7F | 0x81 | 0x8D | 0x8F | 0x90 | 0x9D | 0xA0..=0xFF => u8::try_from(unit).ok(),
@@ -39,8 +37,6 @@ include!(concat!(env!("OUT_DIR"), "/bestfit_table.rs"));
 ///
 /// # 契約
 /// - 後: ASCII はそのまま、他は測ったバイト、測って `?` だったものは `?` (guest/bestfit.golden) @test(western_fit_matches_windows) @test(sake::guests mmiowide::the_default_host_matches_windows) @test(sake::guests menuwide::the_default_host_matches_windows) @test(sake::guests accelmake::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 字はどの値でも (表を引くだけ)
 #[must_use]
 pub fn western_fit(unit: u16) -> u8 {
     match u8::try_from(unit) {
@@ -54,8 +50,6 @@ pub fn western_fit(unit: u16) -> u8 {
 /// # 契約
 /// - 後: 表の 27 個は表の文字、他はバイトと同じ値 @test(sake::guests charlower::the_default_host_matches_windows)
 #[must_use]
-///
-/// 篩型で絞らない: バイトはどの値でも (表を引くだけ)
 pub fn western_unit(byte: u8) -> u16 {
     // 一バイトごとに呼ばれるので、表を探さず位置で引く。
     match byte.checked_sub(0x80).and_then(|at| WESTERN_UNITS.get(usize::from(at))) {
@@ -68,8 +62,6 @@ pub fn western_unit(byte: u8) -> u16 {
 ///
 /// # 契約
 /// - 後: 表の文字 ([`western`]) と、置き換えるなら似た文字 ([`western_fit`]) はそのバイト、他 (バイトに文字のある範囲の制御文字と代用の単位も) は既定の文字 @test(sake::guests western::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 字はどの値でも (表を引くだけ)
 #[must_use]
 pub fn encode(unit: u16, best_fit: bool) -> Encoded {
     match western(unit) {
@@ -103,8 +95,6 @@ const PARTS: [(u16, [u16; 2]); 60] = [
 /// # 契約
 /// - 拒む: 分けない文字は `None`
 /// - 後: 60 個の文字の、基底の文字と記号 @test(sake::guests western::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 字はどの値でも (表を引くだけ)
 #[must_use]
 pub fn decompose(unit: u16) -> Option<[u16; 2]> {
     PARTS.binary_search_by_key(&unit, |(key, _)| *key).ok().and_then(|at| PARTS.get(at)).map(|(_, parts)| *parts)

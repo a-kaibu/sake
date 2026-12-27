@@ -56,7 +56,6 @@ pub(crate) fn write(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, offset: u32, bytes: &[u
 /// # 契約
 /// - 拒む: 資源でなければ内部の不変条件の違反
 /// - 後: 後で資源が変わっても変わらない中身
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id) -> Result<Contents, End>)]
 pub(crate) fn contents(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id) -> Result<Contents, End> {
@@ -73,8 +72,6 @@ pub(crate) fn contents(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id) -> Result<Contents, 
 /// # 契約
 /// - 拒む: 中身をホストが持つ資源でなければ内部の不変条件の違反
 /// - 後: 中身は `new`
-/// - 変える: dxgi
-/// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&mut Dxgi, Id, Contents) -> Result<(), End>)]
 pub(super) fn replace(dxgi: &mut Dxgi, id: Id, new: Contents) -> Result<(), End> {
     let Memory::Host(old) = &mut dxgi.resource_mut(id)?.memory else { return Err(outside()) };

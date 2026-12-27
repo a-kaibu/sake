@@ -36,8 +36,6 @@ pub(super) type Table = Sockets<Handle, SocketKey>;
 ///
 /// # 契約
 /// - 後: 理由の名前の番号 @test(sake::guests sockopen::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 全ての理由を扱う
 pub(super) const fn error_of(refusal: Refusal) -> WinError {
     match refusal {
         Refusal::Invalid => WinError::WSA_INVALID,
@@ -62,10 +60,6 @@ pub(super) fn held(ctx: &Ctx<'_, '_, Ws2_32>, handle: Handle) -> Held<SocketKey>
 /// # 契約
 /// - 拒む: 測っていない組合せは `Unsupported`。ハンドルの表が一杯なら `End`。最後のエラーを書けなければ End
 /// - 後: 始めていなければ WSANOTINITIALISED。[`choose`] のソケットのハンドルと最後のエラー 0、または INVALID_SOCKET とそのエラー @test(sake::guests sockopen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ソケットを作った後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (AddressFamily, SocketKind, Protocol)) -> Result<Reply, End>)]
 fn socket(ctx: &mut Ctx<'_, '_, Ws2_32>, (family, kind, protocol): (AddressFamily, SocketKind, Protocol)) -> Result<Reply, End> {
     const API: &str = "socket";
@@ -90,10 +84,6 @@ fn socket(ctx: &mut Ctx<'_, '_, Ws2_32>, (family, kind, protocol): (AddressFamil
 /// # 契約
 /// - 拒む: 閉じた後で別の物が同じ番号を使っているソケットは `Unsupported`。最後のエラーを書けなければ End
 /// - 後: 始めていなければ WSANOTINITIALISED、ソケットでなければ WSAENOTSOCK で SOCKET_ERROR。他は覚えとハンドルを消して 0 と最後のエラー 0 (モジュールの説明の規則) @test(sake::guests sockend::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ハンドルを消した後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle,)) -> Result<Reply, End>)]
 fn closesocket(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket,): (SocketHandle,)) -> Result<Reply, End> {
     if ctx.dll().started == 0 {
@@ -118,9 +108,6 @@ fn closesocket(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket,): (SocketHandle,)) -> Res
 /// # 契約
 /// - 拒む: 閉じたハンドルの覚えの残る番号と、下位の 2 ビットを立てた番号は `Unsupported`
 /// - 後: 開いているソケットの通し番号。始めていなければ WSANOTINITIALISED、ソケットでなければ WSAENOTSOCK @test(sake::guests sockend::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ソケットの番号はゲストの値で、u32 の全ての値をとる
 pub(super) fn find(ctx: &Ctx<'_, '_, Ws2_32>, api: &'static str, socket: u32) -> Result<Result<SocketKey, WinError>, End> {
     if ctx.dll().started == 0 {
         return Ok(Err(WinError::WSA_NOT_INITIALISED));

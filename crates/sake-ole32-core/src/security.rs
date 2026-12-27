@@ -57,8 +57,6 @@ impl Request {
     ///
     /// # 契約
     /// - 後: 冒頭の条件を全て満たせば真 @kani(security_valid) @test(sake::guests comerrs::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの値はどれでも (比べるだけ)
     #[must_use]
     pub const fn valid(self) -> bool {
         let level = self.level;
@@ -99,9 +97,6 @@ impl Security {
     ///
     /// # 契約
     /// - 後: 引数が正しくなければ E_INVALIDARG、決めた後は RPC_E_TOO_LATE、他は決めて S_OK。最後のエラーは冒頭の条件 @kani(security_answer) @test(sake::guests comerrs::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ゲストの値はどれでも
     pub const fn initialize(&mut self, request: Request) -> Answer {
         let first = !self.asked;
         self.asked = true;
@@ -127,7 +122,6 @@ impl Security {
     ///
     /// # 契約
     /// - 後: 作りたての状態 @kani(security_answer)
-    /// - 変える: self
     pub const fn end(&mut self) {
         self.asked = false;
         self.set = false;

@@ -34,12 +34,21 @@ const fn major(version: u32) -> u32 {
     (version >> 8) & 0xFF
 }
 
+/// シェーダーの版と命令の先頭の語。
+#[derive(Clone, Copy, Debug)]
+pub struct Instruction {
+    /// 版。
+    pub version: u32,
+    /// 命令の語。
+    pub token: u32,
+}
+
 /// 版の語 `version` のコードで、語 `token` の命令の後ろに決まって続く語の数。1.x の引数の語の数は前もって決まらないので `None`。
 ///
 /// # 契約
 /// - 後: 注釈は上の半分の 15 ビット、2.0 からの命令は 24 ビット目からの 4 ビット、1.x の `def` は 5、1.x の他の命令は `None` @test(every_instruction_is_walked) @kani(d3dx_shader_lengths)
 #[must_use]
-pub const fn tail(version: u32, token: u32) -> Option<u32> {
+pub const fn tail(Instruction { version, token }: Instruction) -> Option<u32> {
     if token & 0xFFFF == COMMENT {
         Some((token >> 16) & 0x7FFF)
     } else if major(version) >= 2 {
@@ -67,7 +76,7 @@ pub fn gather<E>(mut read: impl FnMut(u32) -> Result<u32, E>) -> Result<Vec<u32>
         if token == END {
             return Ok(words);
         }
-        match tail(version, token) {
+        match tail(Instruction { version, token }) {
             Some(length) => {
                 for _ in 0..length {
                     words.push(read(next)?);
@@ -113,7 +122,7 @@ pub fn items(code: &[u32]) -> Vec<Item<'_>> {
         if *token == END {
             break;
         }
-        let length = match tail(*version, *token) {
+        let length = match tail(Instruction { version: *version, token: *token }) {
             Some(length) => host_len(length),
             None => after.iter().take_while(|word| **word & OPERAND != 0).count(),
         };
