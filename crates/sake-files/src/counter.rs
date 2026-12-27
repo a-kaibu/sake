@@ -1,0 +1,115 @@
+//! 数を数える口 (Linux の eventfd): 書いた数を足し、読むと取り出す。
+
+use sake_net_core::local::Ready;
+
+use crate::store::Store;
+use crate::table::{Status, Target};
+use crate::{Answer, Files, Refusal};
+
+/// 持てる最も大きい数。
+const MOST: u64 = u64::MAX - 1;
+
+/// 読み書き一つの長さ。
+pub(crate) const COUNT_LEN: usize = 8;
+
+/// 読みで取り出す分。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Counting {
+    /// 持っている数の全て。
+    Whole,
+    /// 1 ずつ (`EFD_SEMAPHORE`)。
+    One,
+}
+
+/// 数を数える口の中身。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Counter {
+    count: u64,
+    counting: Counting,
+}
+
+impl Counter {
+    /// `initial` を持つ口。
+    pub(crate) const fn new(initial: u64, counting: Counting) -> Counter {
+        Counter { count: initial, counting }
+    }
+
+    /// 取り出した数。持っている数が 0 なら `Refusal::WouldBlock`。
+    pub(crate) fn take(&mut self) -> Result<u64, Refusal> {
+        let taken = match self.counting {
+            Counting::Whole => self.count,
+            Counting::One => self.count.min(1),
+        };
+        if taken == 0 {
+            return Err(Refusal::WouldBlock);
+        }
+        self.count = self.count.saturating_sub(taken);
+        Ok(taken)
+    }
+
+    /// `value` を足す。`u64::MAX` は `Refusal::Invalid`、足すと持てる数を超えるなら `Refusal::WouldBlock`。
+    pub(crate) const fn add(&mut self, value: u64) -> Result<(), Refusal> {
+        if value > MOST {
+            return Err(Refusal::Invalid);
+        }
+        match self.count.checked_add(value) {
+            Some(count) if count <= MOST => {
+                self.count = count;
+                Ok(())
+            }
+            Some(_) | None => Err(Refusal::WouldBlock),
+        }
+    }
+
+    /// 待たずにできること。数があれば読め、1 を足せれば書ける。
+    pub(crate) const fn ready(self) -> Ready {
+        Ready { read: self.count > 0, write: self.count < MOST, ended: false, unread: false, banded: false, shut: false }
+    }
+}
+
+impl<S: Store> Files<S> {
+    /// 数を数える口を、空いている記述子に開く。
+    ///
+    /// # 契約
+    /// - 拒む: 空いた記述子が無ければ `Refusal::TooManyOpen`
+    /// - 後: 持っている数は `initial` @test(event_counters_match_linux)
+    pub fn counter(&mut self, initial: u32, counting: Counting, status: Status, close_on_exec: bool) -> Answer<i32> {
+        self.table.counter(Counter::new(u64::from(initial), counting), status, close_on_exec)
+    }
+
+    /// 記述子が数を数える口か。
+    #[must_use]
+    pub fn counts(&self, fd: i32) -> bool {
+        self.counter_number(fd).is_ok()
+    }
+
+    /// 数を取り出す。
+    ///
+    /// # 契約
+    /// - 拒む: 数を数える口でなければ `Refusal::Invalid`、持っている数が 0 なら `Refusal::WouldBlock`
+    /// - 後: 取り出した数。1 ずつの口なら 1 @test(event_counters_match_linux)
+    pub fn take_count(&mut self, fd: i32) -> Answer<u64> {
+        let id = self.counter_number(fd)?;
+        Ok(self.table.counter_mut(id)?.take()?)
+    }
+
+    /// 数を足す。
+    ///
+    /// # 契約
+    /// - 拒む: 数を数える口でないか `value` が `u64::MAX` なら `Refusal::Invalid`、持てる数を超えるなら `Refusal::WouldBlock`
+    /// - 後: 持っている数が `value` だけ増える @test(event_counters_match_linux)
+    pub fn add_count(&mut self, fd: i32, value: u64) -> Answer<()> {
+        let id = self.counter_number(fd)?;
+        Ok(self.table.counter_mut(id)?.add(value)?)
+    }
+
+    fn counter_number(&self, fd: i32) -> Answer<u64> {
+        match self.table.description(fd)?.target {
+            Target::Counter(id) => Ok(id),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Outside(_) => Err(Refusal::Invalid.into()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

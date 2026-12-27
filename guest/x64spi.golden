@@ -1,0 +1,26 @@
+width=0x00000001
+wheel
+ ok=0x00000001
+ error=0x00000055
+ lines=0x00000003
+nonclient
+ ok=0x00000001
+ error=0x00000000
+ metric=0x00000001
+ metric=0x00000011
+ metric=0x00000011
+ metric=0x00000024
+ metric=0x00000016
+icon_font
+ ok=0x00000001
+ error=0x00000055
+ height=0xfffffff4
+ weight=0x00000190
+work
+ ok=0x00000001
+ error=0x00000055
+ right=0x00000001
+wheel_a
+ ok=0x00000001
+ error=0x00000055
+ lines=0x00000003

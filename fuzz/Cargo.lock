@@ -643,6 +643,7 @@ dependencies = [
  "sake-variant",
  "sake-vector",
  "sake-win16",
+ "sake-win16-core",
  "sake-win64",
  "sake-winfiles",
  "sake-x64",
@@ -1754,6 +1755,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-win16-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake-cpu",
+ "sake-mem",
+ "sake-num",
+ "sake-ordered",
+ "sake-pe",
+ "sake-save",
+ "sake-win16",
+]
+
+[[package]]
 name = "sake-win64"
 version = "0.1.0"
 dependencies = [
@@ -1799,6 +1815,7 @@ dependencies = [
  "sake-user32",
  "sake-windowscodecs",
  "sake-winmm",
+ "sake-wow",
  "sha2",
 ]
 
@@ -1871,6 +1888,19 @@ dependencies = [
  "sake-mpeg1",
  "sake-num",
  "sake-save",
+]
+
+[[package]]
+name = "sake-wow"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-cpu",
+ "sake-num",
+ "sake-win16",
+ "sake-win16-core",
 ]
 
 [[package]]

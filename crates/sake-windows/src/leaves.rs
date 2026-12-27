@@ -39,7 +39,7 @@ macro_rules! leaves {
         by_name!(Shared { $($shared = $shared_at;)* });
 
         /// 本体と全ての葉の DLL の関数の一覧。
-        pub const SHELF: Shelf = Shelf::new(LEAVES);
+        pub const SHELF: Shelf = Shelf::new(LEAVES, sake_wow::STEPS);
 
         const LEAVES: &[&Leaf] = &[$(&$($own_in)::+::LEAF,)* $(&$($shared_in)::+::LEAF,)* $(&$($other_in)::+::LEAF,)*];
 

@@ -392,8 +392,8 @@ pub(crate) fn label(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8], prefix: bool
 /// 親の答え `brush` を受けて、コントロール `hwnd` の部分 `part` を DC `dc` に描き、画面へ見せる (壊れていれば何もしない)。
 ///
 /// # 契約
-/// - 拒む: 既定のブラシでない答え、文字の色か背景の色を替えた DC、測っていない見え方、制御文字のある文字、収まらない文字、描けないフォントなら `End`
-/// - 後: [`look::ops`] の絵を描いた @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 拒む: 押しボタンの他の、既定のブラシでない答えと文字の色か背景の色を替えた DC、測っていない見え方、制御文字のある文字、収まらない文字、描けないフォントなら `End`
+/// - 後: [`look::ops`] の絵を描いた @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests ctlbrush::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Part, Hgdi, u32) -> Result<(), End>)]
 pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi, brush: u32) -> Result<(), End> {
     // 親の手続きがコントロールを壊したなら、描くものが無い。
@@ -410,12 +410,16 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
     let (message, _) = asks(&kind, style, ex_style).map_err(refuse)?;
     // MessageBox の本文は、箱が白 (COLOR_WINDOW) を答える。
     let back = if matches!(kind, Kind::MessageText) { Color::Window } else { color_of(message).ok_or(state("コントロールの色の問い"))? };
-    if brush != needs::system_brush(ctx, back.index()) {
+    // 押しボタンは親の答えるブラシと DC の色を使わず、面と文字をシステムの色で描く (guest/ctlbrush.golden)。
+    let push = matches!(kind, Kind::PushButton { .. });
+    let face = needs::system_brush(ctx, back.index());
+    if !push && brush != face {
         return Err(refuse(User32Case::ControlColorBrush));
     }
-    if needs::dc_colors(ctx, dc) != Some([Color::WindowText, back].map(|color| ColorRef::of(system_color(color.index()))).into()) {
+    if !push && needs::dc_colors(ctx, dc) != Some([Color::WindowText, back].map(|color| ColorRef::of(system_color(color.index()))).into()) {
         return Err(refuse(User32Case::ControlColorChanged));
     }
+    let brush = if push { face } else { brush };
     needs::select_font(ctx, dc, font);
     let enabled = style & family::WS_DISABLED == 0;
     let room = (i64::from(width), i64::from(height));

@@ -11,6 +11,9 @@ use sake_guestbuild::tool::{output, read, tell};
 
 use crate::{git, run};
 
+/// 毎時の main の run を指す、知らせの名前の代わり (ci.yml の `SAKE_HOURLY`)。
+const HOURLY: &str = "hourly";
+
 /// CI の環境変数。手元では空。
 fn from(name: &str) -> String {
     std::env::var(name).unwrap_or_default()
@@ -62,11 +65,11 @@ fn base(event: &str) -> Result<Option<String>, String> {
     match event {
         // 試す合流のコミットの、main の側の親。イベントの base は、PR を開いたときの古い main のままのことがある。
         "pull_request" => commit("HEAD^2").and_then(|_| commit("HEAD^1")).map(Some),
-        // 最後に成功した main の run のコミット。失敗した run と、待つ間に新しい push に置き換えられた run の分も合わせて確かめる。
-        "push" => {
-            let last = api("actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1", ".workflow_runs[0].head_sha // empty")?;
+        // 最後に成功した main の run のコミット。失敗した run と、その後に入ったコミットの分を合わせて確かめる。
+        HOURLY => {
+            let last = api("actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1", ".workflow_runs[0].head_sha // empty")?;
             let ours = !last.is_empty() && Command::new("git").args(["merge-base", "--is-ancestor", &last, "HEAD"]).status().is_ok_and(|status| status.success());
-            Ok(Some(if ours { last } else { from("PUSH_BEFORE") }))
+            Ok(ours.then_some(last))
         }
         _ => Ok(None),
     }
@@ -75,11 +78,11 @@ fn base(event: &str) -> Result<Option<String>, String> {
 /// 重いジョブと、早いジョブ (リンター・clippy・試験) を走らせるか。
 ///
 /// 下書きの PR ではどちらも走らせない: 手元で同じ検査ができ、途中の push が同時実行の枠 20 を塞ぐ。下書きの印は run を始めた知らせの中身でなく、今の PR に
-/// 問う: push の直後に下書きを外すと、push の run が残ることがあり、知らせの中身で決めると、重いジョブが一度も走らないまま緑に見えた。main の push の
+/// 問う: push の直後に下書きを外すと、push の run が残ることがあり、知らせの中身で決めると、重いジョブが一度も走らないまま緑に見えた。main の毎時の run の
 /// 重いジョブは、合流の前に PR の run が同じ変更で走らせたもの。
 fn ready(event: &str) -> Result<(bool, bool), String> {
     let number = from("PR_NUMBER");
-    if event == "push" {
+    if event == HOURLY {
         return Ok((false, true));
     }
     let ready = number.is_empty() || api(&format!("pulls/{number}"), ".draft")? == "false";
@@ -88,10 +91,12 @@ fn ready(event: &str) -> Result<(bool, bool), String> {
 
 /// この run の答えを `GITHUB_OUTPUT` に書く。
 pub fn write() -> Result<bool, String> {
-    let event = from("GITHUB_EVENT_NAME");
+    let event = if from("SAKE_HOURLY") == "true" { HOURLY.to_owned() } else { from("GITHUB_EVENT_NAME") };
     let base = base(&event)?;
     let (heavy, light) = ready(&event)?;
     let change = base.as_deref().map(git::change).transpose()?;
+    // 前に通ってから何も入っていなければ、毎時の run は何も確かめない。
+    let light = light && !(event == HOURLY && change.as_ref().is_some_and(|change| change.files.is_empty()));
     if let Some(change) = change.as_ref().filter(|_| event == "pull_request") {
         suite::tightened(change)?;
     }

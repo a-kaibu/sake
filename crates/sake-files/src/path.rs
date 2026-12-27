@@ -81,7 +81,7 @@ impl<S: Store> Files<S> {
         let start = match path.from {
             From::Open(fd) if !path.name.starts_with(b"/") => match self.table.description(fd)?.target {
                 Target::Node(id) => id,
-                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => return Err(Refusal::NotDirectory.into()),
+                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) => return Err(Refusal::NotDirectory.into()),
             },
             From::Current | From::Open(_) => self.tree.current()?,
         };
@@ -153,6 +153,7 @@ impl<S: Store> Files<S> {
             Err(Failure::Unnamed(Unnamed::Pipe(id))) => self.table.pipe_state(id),
             Err(Failure::Unnamed(Unnamed::Outside { number, .. })) => Ok(Shown::Outside(number)),
             Err(Failure::Unnamed(Unnamed::Socket(id))) => self.table.socket_shown(id),
+            Err(Failure::Unnamed(Unnamed::Counter)) => Ok(Shown::Anonymous),
             Err(other) => Err(other),
         }
     }
@@ -210,6 +211,7 @@ impl<S: Store> Files<S> {
                 Manner::Linux => Err(Failure::Unmeasured(Case::Superuser)),
                 Manner::Xnu => Err(Failure::Unmeasured(Case::Outside)),
             },
+            Target::Counter(_) => Err(Refusal::NotSupported.into()),
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
             Target::Socket(id) | Target::Inet(id) | Target::Route(id) => {
                 let now = self.tree.now();

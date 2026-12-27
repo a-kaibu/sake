@@ -24,6 +24,7 @@ pub mod projection;
 #[cfg(kani)]
 mod proofs;
 pub mod rotation;
+pub mod save;
 pub mod shader;
 pub mod stack;
 pub mod texture;

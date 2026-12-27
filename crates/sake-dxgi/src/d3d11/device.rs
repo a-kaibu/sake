@@ -638,5 +638,5 @@ fn born(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, adapter: u32, device: De
 /// - 後: 作ったときの段 @test(sake::guests d3d10make::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_feature_level_ten(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
-    Ok(Reply::Return(ctx.dll().device("ID3D10Device1::GetFeatureLevel", this.0)?.1.level))
+    Ok(Reply::Return(ctx.dll().level_now("ID3D10Device1::GetFeatureLevel", this.0)?))
 }
