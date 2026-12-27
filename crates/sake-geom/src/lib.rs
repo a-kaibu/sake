@@ -328,6 +328,21 @@ impl Rect<i32> {
         })
     }
 
+    /// `origin` を原点にした座標へ動かす。[`Rect::relative_to`] と違い、前や上にはみ出た矩形は負の辺になる。
+    ///
+    /// # 契約
+    /// - 拒む: どれかの辺があふれれば `None` @test(tests::moving_back_undoes_moving)
+    /// - 後: 四辺から `origin` を引いた矩形 @test(tests::moving_back_undoes_moving)
+    #[must_use]
+    pub fn moved_back(self, origin: Point<i32>) -> Option<Self> {
+        Some(Rect {
+            left: self.left.checked_sub(origin.x)?,
+            top: self.top.checked_sub(origin.y)?,
+            right: self.right.checked_sub(origin.x)?,
+            bottom: self.bottom.checked_sub(origin.y)?,
+        })
+    }
+
     /// # 契約
     /// - 後: クライアントの左上を足して画面の座標を返す。32 ビットで回る @test(exhaustive_client_coordinates)
     #[must_use]

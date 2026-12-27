@@ -18,13 +18,14 @@ pub(super) enum First {
 /// DLL `target` (".dll" を外した小文字) が初めて読み込まれたときの最後のエラー。
 ///
 /// # 契約
-/// - 後: combase は ERROR_FILE_NOT_FOUND、user32 は ERROR_SXS_KEY_NOT_FOUND、uxtheme は 0、comctl32 は ERROR_MOD_NOT_FOUND、他は変えない @test(sake::guests loadexw::the_default_host_matches_windows) @test(sake::guests apisetcom::the_default_host_matches_windows) @kani(load_ex_routes)
+/// - 後: combase と dwmapi は ERROR_FILE_NOT_FOUND、user32 は ERROR_SXS_KEY_NOT_FOUND、uxtheme・d2d1・wintrust は 0、comctl32 は ERROR_MOD_NOT_FOUND、dwrite は ERROR_INSUFFICIENT_BUFFER、他は変えない @test(sake::guests loadexw::the_default_host_matches_windows) @test(sake::guests apisetcom::the_default_host_matches_windows) @kani(load_ex_routes)
 pub(super) const fn first_load(target: &str) -> First {
     match target.as_bytes() {
-        b"combase" => First::Set(WinError::FILE_NOT_FOUND),
+        b"combase" | b"dwmapi" => First::Set(WinError::FILE_NOT_FOUND),
         b"comctl32" => First::Set(WinError::MOD_NOT_FOUND),
         b"user32" => First::Set(WinError::SXS_KEY_NOT_FOUND),
-        b"uxtheme" => First::Set(WinError::SUCCESS),
+        b"d2d1" | b"uxtheme" | b"wintrust" => First::Set(WinError::SUCCESS),
+        b"dwrite" => First::Set(WinError::INSUFFICIENT_BUFFER),
         _ => First::Keep,
     }
 }

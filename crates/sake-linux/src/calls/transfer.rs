@@ -38,6 +38,8 @@ enum Source {
 const VECTOR_LIMIT: u32 = 1024;
 /// パイプが一度に写す長さ。途中で触れられない番地に当たると、写し終えたこの長さの倍数だけが転送される。
 const PIPE_PIECE: usize = 4096;
+/// 数を数える口の、読み書き一つの長さ。
+const COUNT_LEN: u64 = 8;
 /// ファイルを一度に写す長さ。
 const FILE_PIECE: usize = 1 << 16;
 /// `O_LARGEFILE` の無い記述子で届く、最も大きい位置 (MAX_NON_LFS)。
@@ -95,6 +97,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Some(Port::Output(_)) => Direction::Write,
             None => {
                 let fd = descriptor.cast_signed();
+                if self.disk.files.counts(fd) {
+                    return Some(Direction::Counter);
+                }
                 match self.disk.files.device(fd).ok()? {
                     Some(device) => {
                         let access = self.disk.files.opened(fd).ok()?.access;
@@ -284,6 +289,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             return self.read_device(device, pieces);
         }
+        if self.disk.files.counts(fd) {
+            return self.read_counter(fd, pieces);
+        }
         self.within(fd, None, asked(pieces), Access::reads)?;
         self.tick();
         // (長さが 0 でも、読める記述子かは確かめる)
@@ -426,6 +434,89 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
     }
 
+    /// 数を数える口から、数を一つ読む。
+    ///
+    /// # 契約
+    /// - 拒む: 長さの合計が 8 に足りなければ EINVAL、数が 0 で待たない印があれば EAGAIN、写せなければ EFAULT (数は取り出したまま)
+    /// - 後: 8 @test(event_counters_match_linux)
+    #[flux_rs::spec(fn(&mut Self, i32, &[Piece]) -> Result<u64, Failure>)]
+    fn read_counter(&mut self, fd: i32, pieces: &[Piece]) -> Result<u64, Failure> {
+        if asked(pieces) < COUNT_LEN {
+            return Err(Errno::Invalid.into());
+        }
+        let value = match self.disk.files.take_count(fd) {
+            Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => return Err(self.blocked(fd, 0)?),
+            other => other.map_err(failure)?,
+        };
+        let bytes = value.to_le_bytes();
+        let mut left: &[u8] = &bytes;
+        for &(start, len) in pieces {
+            let (part, after) = left.split_at(left.len().min(transfer(len)));
+            if self.memory.copy_out(start, part)? < part.len() {
+                return Err(Errno::BadAddress.into());
+            }
+            left = after;
+        }
+        Ok(COUNT_LEN)
+    }
+
+    /// 数を数える口へ書く。並びは一つずつを別の書き込みとして足す (Linux)。
+    ///
+    /// # 契約
+    /// - 拒む: 始めの並びの長さが 8 でないか数が `u64::MAX` なら EINVAL、読めなければ EFAULT、足せず待たない印があれば EAGAIN
+    /// - 後: 足した数の 8 倍 (待つ前の分を足す) @test(event_counters_match_linux)
+    #[flux_rs::spec(fn(&mut Self, i32, &[Piece]) -> Result<u64, Failure>)]
+    fn write_counter(&mut self, fd: i32, pieces: &[Piece]) -> Result<u64, Failure> {
+        let before = self.done();
+        let mut done = 0u64;
+        for (index, &(start, len)) in pieces.iter().enumerate() {
+            // (二つ目からの、長さの無い並びは飛ばす)
+            if len == 0 && index > 0 {
+                continue;
+            }
+            if done >= before {
+                match self.add_from(fd, start, len) {
+                    Ok(()) => {}
+                    Err(Failure::Errno(Errno::Again)) => match self.blocked(fd, done)? {
+                        Failure::Waits(waits) => return Err(Failure::Waits(waits)),
+                        again if done == 0 => return Err(again),
+                        Failure::Errno(_) | Failure::Unsupported(_) | Failure::End(_) | Failure::Killed(_) => return Ok(done),
+                    },
+                    Err(Failure::Errno(_)) if done > 0 => return Ok(done),
+                    Err(refused) => return Err(refused),
+                }
+            }
+            done = done.saturating_add(COUNT_LEN);
+        }
+        Ok(done)
+    }
+
+    /// `at` の 8 バイトの数を足す。
+    fn add_from(&mut self, fd: i32, at: u64, len: u64) -> Result<(), Failure> {
+        if len != COUNT_LEN {
+            return Err(Errno::Invalid.into());
+        }
+        let mut value = [0; 8];
+        if self.memory.copy_in(at, &mut value)? < value.len() {
+            return Err(Errno::BadAddress.into());
+        }
+        self.disk.files.add_count(fd, u64::from_le_bytes(value)).map_err(failure)
+    }
+
+    /// writev(2)。`count` 個の並びは `at` にある。
+    ///
+    /// # 契約
+    /// - 拒む: 並びを使えなければその理由、書けなければ `write` の理由
+    /// - 後: 書いた長さ。並びの長さが全て 0 なら、数を数える口でも 0 @test(event_counters_match_linux)
+    #[flux_rs::spec(fn(&mut Self, u32, Address, u64) -> Result<u64, Failure>)]
+    pub(super) fn write_vector(&mut self, descriptor: u32, at: Address, count: u64) -> Result<u64, Failure> {
+        let pieces = self.pieces(descriptor, at, count)?;
+        if asked(&pieces) == 0 && self.disk.files.counts(descriptor.cast_signed()) {
+            return Ok(0);
+        }
+        self.write(descriptor, &pieces)
+    }
+
     /// パイプが使えないときの答え。`done` は写し終えた長さ。
     ///
     /// # 契約
@@ -537,6 +628,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         if let Sink::Name(process) = sink {
             return self.write_name(process, pieces);
+        }
+        if sink == Sink::File && self.disk.files.counts(descriptor.cast_signed()) {
+            return self.write_counter(descriptor.cast_signed(), pieces);
         }
         self.within(descriptor.cast_signed(), None, asked(pieces), Access::writes)?;
         if sink == Sink::File && self.datagrams(descriptor.cast_signed()) {
@@ -872,7 +966,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     return if count == 0 { Ok(0) } else { Err(Errno::Invalid.into()) };
                 }
             },
-            Shown::Pipe { .. } | Shown::Outside(_) => return Err(Errno::Invalid.into()),
+            Shown::Pipe { .. } | Shown::Outside(_) | Shown::Anonymous => return Err(Errno::Invalid.into()),
             // (ソケットからは、読むのと同じ理由で断られる。読めるようになるのは、繋いでから)
             Shown::Socket { .. } if self.disk.files.socket_piece(source).is_some() => return Err(Failure::Unsupported(Case::SocketOperation)),
             Shown::Socket { .. } => {

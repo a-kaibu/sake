@@ -2,7 +2,7 @@
 
 use sake_save::Save;
 use sake_kernel32_core::boundary::{fixed_gate, gate_at, gate_index};
-use super::{Windows, api, kernel32, state, userland, win16, win64};
+use super::{Windows, api, kernel32, state, userland, win64};
 use super::api::{Api, Dll};
 use crate::end::{End, Unsupported};
 use crate::pe::{Import, Symbol};
@@ -58,7 +58,7 @@ pub(super) enum GateTarget {
     Segmented,
     /// 16 ビットのプログラムの手続きの、32 ビットの側から呼ぶ入口。
     #[save(14)]
-    Procedure(#[save(1)] win16::Procedure),
+    Procedure(#[save(1)] sake_win16_core::system::Procedure),
     /// x64 のコードが呼ぶ関数。
     #[save(15)]
     Wide(#[save(1)] Box<win64::Wide>),
