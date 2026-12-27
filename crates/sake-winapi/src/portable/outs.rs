@@ -8,6 +8,9 @@ use super::{Class, Lost, Portable};
 use crate::args::FromArg;
 use crate::word::Word;
 
+#[cfg(test)]
+mod tests;
+
 /// 書き戻し先に書くバイト (プログラムの番地の幅)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Encoded {
