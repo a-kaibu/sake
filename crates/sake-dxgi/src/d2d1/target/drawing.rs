@@ -101,9 +101,7 @@ pub(in crate::d2d1) fn flush(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second):
     }
     let layered = target.queue.layered();
     let Fault { code, tags } = target.scene.flush(target.state.tags);
-    if !layered {
-        crate::d2d1::layer::give_back(ctx, API, this.0)?;
-    }
+    crate::d2d1::layer::give_back(ctx, API, this.0, layered)?;
     Ok(Reply::after(write_tags(ctx, [first, second], tags)?, Reply::Return(code)))
 }
 
@@ -129,7 +127,7 @@ pub(in crate::d2d1) fn end_draw(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, secon
     if layered {
         crate::d2d1::layer::close(ctx, API, this.0)?;
     }
-    crate::d2d1::layer::give_back(ctx, API, this.0)?;
+    crate::d2d1::layer::give_back(ctx, API, this.0, false)?;
     if drawing && code == S_OK {
         crate::d2d1::present::present(ctx, API, this.0)?;
     }

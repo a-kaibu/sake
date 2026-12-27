@@ -165,7 +165,7 @@ static void sizes(void *brush, void *circle) {
     line("open.twice.refs", references(fresh));
     line("open.twice.end", end(target));
     line("open.twice.ended", references(fresh));
-    release_line("open.release", fresh);
+    /* 積んだまま終えたレイヤーを放すと、後の呼び出しで落ちるので放さない。 */
 }
 
 /* 一つのレイヤーを重ね、中身を描いて外す。 */

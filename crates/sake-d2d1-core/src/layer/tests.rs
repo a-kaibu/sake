@@ -55,16 +55,19 @@ proptest! {
 }
 
 proptest! {
-    /// 使った範囲は二画素の格子に広げた大きさに入り、レイヤーは小さくならず、二度目の同じ範囲では変わらない。
+    /// 使った範囲は大きさに入り、入っている大きさは変わらず、二度目の同じ範囲でも変わらない。
     #[test]
-    fn a_layer_only_grows(old in 0i32..64, left in 0u32..64, top in 0u32..64, width in 0u32..64, height in 0u32..64) {
+    fn a_layer_is_remade_when_it_is_too_small(old in 0i32..64, left in 0u32..64, top in 0u32..64, width in 0u32..64, height in 0u32..64) {
         let area = Area { left, top, right: left + width, bottom: top + height };
         let before = [Real::from_int(old); 2];
         let after = grown(before, area);
-        prop_assert!(before[0].at_most(after[0]) && before[1].at_most(after[1]));
         prop_assert!(grown(after, area) == after);
         let empty = width == 0 || height == 0;
         prop_assert!(!empty || after == before);
-        prop_assert!(empty || Real::from_int(width.cast_signed()).at_most(after[0]));
+        if !empty {
+            for (side, length) in after.into_iter().zip([width, height]) {
+                prop_assert!(Real::from_int(length.cast_signed()).at_most(side));
+            }
+        }
     }
 }

@@ -102,16 +102,17 @@ pub(super) fn push_layer(ctx: &mut Ctx<'_, '_, D2d1>, (this, parameters, layer):
     let made: Layer = canvas.layer(bounds, mask.as_ref().map(|figure| (figure, words.place)), calls::opacity(words.opacity, brush)).map_err(|case| unsupported(API, D2d1Case::from(case)))?;
     let held = change(ctx, API, this.0)?;
     let name = if layer == 0 { UNNAMED } else { layer };
+    let area = made.extent;
     if held.scene.push_layer(name, held.state.tags) {
-        let area = made.extent;
         held.queue.add(Step::PushLayer(Box::new(made)));
-        if layer != 0 {
-            ctx.dll_mut().objects.add_ref(layer, stranger(API))?;
-            ctx.dll_mut().objects.add_ref(layer, stranger(API))?;
-            change(ctx, API, this.0)?.layers.push((layer, area));
-        }
     } else {
         held.queue.abandon();
+    }
+    // 二度積みで断る呼び出しも、参照は増える。
+    if layer != 0 {
+        ctx.dll_mut().objects.add_ref(layer, stranger(API))?;
+        ctx.dll_mut().objects.add_ref(layer, stranger(API))?;
+        change(ctx, API, this.0)?.layers.push((layer, area));
     }
     Ok(Reply::Return(0))
 }
@@ -153,18 +154,25 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -
     Ok(())
 }
 
-/// 描画先 `this` の使い終えたレイヤーの大きさを広げて、持つ参照を返す。
+/// 描画先 `this` の使ったレイヤーの大きさを直し、`kept` でなければ持つ参照を返す。
 ///
 /// # 契約
 /// - 拒む: 描画先かレイヤーのポインタでなければ `End`
-/// - 後: レイヤーの大きさは [`calls::grown`]、参照は積むたびに足した二つを返し、描画先は何も持たない @test(sake::guests d2dlayer::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<(), End>)]
-pub(super) fn give_back(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<(), End> {
-    for (layer, area) in core::mem::take(&mut change(ctx, api, this)?.layers) {
+/// - 後: レイヤーの大きさは [`calls::grown`]。`kept` でなければ、参照は積むたびに足した二つを返し、描画先は何も持たない @test(sake::guests d2dlayer::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, bool) -> Result<(), End>)]
+pub(super) fn give_back(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, kept: bool) -> Result<(), End> {
+    let used = core::mem::take(&mut change(ctx, api, this)?.layers);
+    for &(layer, area) in &used {
         match ctx.dll_mut().objects.kind_mut(layer) {
             Some(Object::Owned(_, Thing::Layer(size))) => *size = calls::grown(*size, area),
             _ => return Err(stranger(api)),
         }
+    }
+    if kept {
+        change(ctx, api, this)?.layers = used;
+        return Ok(());
+    }
+    for (layer, _) in used {
         release(ctx, (ComObject(layer),))?;
         release(ctx, (ComObject(layer),))?;
     }
