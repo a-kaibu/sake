@@ -566,10 +566,8 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 if send.message == input::WM_ACTIVATE && matches!(send.wparam, Param::Value(input::WA_INACTIVE) | Param::Inactive(_))
                 {
                     let moves = ctx.dll().desktop.pointer.moves();
-                    if let Some(window) = ctx.dll_mut().windows.get_mut(send.hwnd) {
-                        window.deactivations = window.deactivations.checked_add(1).ok_or(state("WM_ACTIVATE の回数が 32 ビットを超えた"))?;
-                        window.left = moves;
-                        let now = window.deactivations;
+                    if ctx.dll().window(send.hwnd.0).is_some() {
+                        let now = ctx.dll_mut().marks.deactivated(send.hwnd, moves).ok_or(state("WM_ACTIVATE の回数が 32 ビットを超えた"))?;
                         let alarms = ctx.dll().desktop.feeds.lost(send.hwnd, now);
                         input::ring(ctx.env(), alarms)?;
                     }

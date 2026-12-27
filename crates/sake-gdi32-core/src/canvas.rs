@@ -1,0 +1,38 @@
+//! 描く先の画素: どこにあるか、DC が描ける所、行の帯の読み書き。
+
+mod band;
+#[cfg(kani)]
+mod proofs;
+mod target;
+#[cfg(test)]
+mod tests;
+
+pub use band::{band_of, read, write};
+pub use target::{Pixels, Target, clipped, device_pixels, surface_bounds, target, undrawable};
+
+use crate::dc::Hgdi;
+use crate::state::{Bitmap, DcState, Device, Dib};
+use crate::windowed::WindowSurfaces;
+
+/// 描く先が借りる、ビットマップの表とウィンドウの面。
+pub trait Canvas {
+    /// ハンドルのビットマップ。
+    fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap>;
+
+    /// 書き換える装置のビットマップ。
+    fn device_mut(&mut self, handle: Hgdi) -> Option<&mut Device>;
+
+    /// ウィンドウの面。
+    fn surfaces(&self) -> &WindowSurfaces;
+
+    /// 書き換えるウィンドウの面。
+    fn surfaces_mut(&mut self) -> &mut WindowSurfaces;
+
+    /// DC が選んでいる DIB。
+    fn selected_dib(&self, dc: &DcState) -> Option<&Dib> {
+        match self.bitmap(dc.bitmap()?)? {
+            Bitmap::Dib(dib) => Some(dib),
+            Bitmap::Default | Bitmap::Device(_) | Bitmap::Artwork(_) => None,
+        }
+    }
+}

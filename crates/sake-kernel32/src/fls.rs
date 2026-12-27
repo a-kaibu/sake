@@ -13,28 +13,25 @@
 //!
 //! 値は番地の幅で持つ: x64 の C の実行時は、作りかけの印に幅いっぱいの -1 を置く (guest/x64fls.golden)。
 
-use sake::win::portable::CodeAt;
+use sake::win::portable::{CodeAt, LongPtr};
 use sake::end::End;
 use sake::win::api::{unsupported, Api, FALSE, TRUE, api};
 use sake::win::cases::Kernel32Case;
 use sake::win::ctx::{FromArg, Ctx};
 use sake_kernel32_core::thread::fls::{Index, Named, Exhausted};
 use sake_num::{Absent, OrAbsent as _};
-use sake::guest::Va;
-use sake::win::args::{WideHigh, WideLow};
 use sake::win::callback::FlsDone;
 use sake::win::error::WinError;
 use sake::win::kernel32::Kernel32;
 use sake::win::Reply;
-use sake_kernel32_core::files::seek::{Halves, join};
 use sake::win::kernel32::fls::{cleanups, listed};
 
 /// ファイバーごとの記憶域の関数。
 pub static APIS: [Api; 5] = [
     api!(Kernel32, "FlsAlloc", portable fls_alloc),
-    api!(Kernel32, "FlsGetValue", fls_get_value),
-    api!(Kernel32, "FlsGetValue2", fls_get_value2),
-    api!(Kernel32, "FlsSetValue", fls_set_value),
+    api!(Kernel32, "FlsGetValue", address_answer fls_get_value),
+    api!(Kernel32, "FlsGetValue2", address_answer fls_get_value2),
+    api!(Kernel32, "FlsSetValue", portable fls_set_value),
     api!(Kernel32, "FlsFree", portable fls_free),
 ];
 
@@ -53,25 +50,34 @@ fn fls_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (callback,): (CodeAt,)) -> Result<
     }
 }
 
+/// 番地の幅の値 `value` を呼んだプログラムに返す答え。32 ビットのプログラムには下の語だけを返し、EDX は変えない。
+const fn answered(ctx: &Ctx<'_, '_, Kernel32>, value: u64) -> Reply {
+    if ctx.view().is_wide() {
+        return Reply::Return64(value);
+    }
+    let (low, _) = sake::win::ticks::return_words_64(value);
+    Reply::Return(low)
+}
+
 /// # 契約
 /// - 拒む: [`load`] の拒むもの
-/// - 後: 値の下の 32 ビット (32 ビットのプログラムの値はそれで全て) @test(sake::guests fls::the_default_host_matches_windows)
+/// - 後: 値。32 ビットのプログラムには下の 32 ビット (その値はそれで全て) @test(sake::guests fls::the_default_host_matches_windows) @test(sake::guests x64fls::the_default_host_matches_windows)
 fn fls_get_value(ctx: &mut Ctx<'_, '_, Kernel32>, (raw,): (Raw,)) -> Result<Reply, End> {
-    let (low, _) = sake::win::ticks::return_words_64(load(ctx, "FlsGetValue", raw.get())?);
-    Ok(Reply::Return(low))
+    let value = load(ctx, "FlsGetValue", raw.get())?;
+    Ok(answered(ctx, value))
 }
 
 /// # 契約
 /// - 拒む: [`put`] の拒むもの
-/// - 後: [`put`] の結果 @test(sake::guests fls::the_default_host_matches_windows)
-fn fls_set_value(ctx: &mut Ctx<'_, '_, Kernel32>, (raw, value): (Raw, Va)) -> Result<Reply, End> {
-    put(ctx, "FlsSetValue", raw.get(), u64::from(value.get()))
+/// - 後: [`put`] の結果 @test(sake::guests fls::the_default_host_matches_windows) @test(sake::guests x64fls::the_default_host_matches_windows)
+fn fls_set_value(ctx: &mut Ctx<'_, '_, Kernel32>, (raw, value): (Raw, LongPtr)) -> Result<Reply, End> {
+    put(ctx, "FlsSetValue", raw.get(), value.0)
 }
 
 /// 最後のエラーを変えない [`fls_get_value`]。
 fn fls_get_value2(ctx: &mut Ctx<'_, '_, Kernel32>, (raw,): (Raw,)) -> Result<Reply, End> {
-    let (low, _) = sake::win::ticks::return_words_64(peek(ctx, "FlsGetValue2", raw.get())?.absent(Absent::NotFound, 0));
-    Ok(Reply::Return(low))
+    let value = peek(ctx, "FlsGetValue2", raw.get())?.absent(Absent::NotFound, 0);
+    Ok(answered(ctx, value))
 }
 
 /// # 契約
@@ -110,29 +116,6 @@ fn put(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, raw: u32, value: u64)
     let thread = ctx.thread();
     ctx.dll_mut().fls.set(thread, index, value);
     Ok(Reply::Return(TRUE))
-}
-
-/// `FlsPeek(index)`: x64 のプログラムの FlsGetValue2。
-pub(crate) fn fls_peek(ctx: &mut Ctx<'_, '_, Kernel32>, (raw,): (Raw,)) -> Result<Reply, End> {
-    Ok(Reply::Return64(peek(ctx, "FlsGetValue2", raw.get())?.absent(Absent::NotFound, 0)))
-}
-
-/// `FlsLoad(index)`: x64 のプログラムの FlsGetValue。
-///
-/// # 契約
-/// - 拒む: [`load`] の拒むもの
-/// - 後: 64 ビットの値 @test(sake::guests x64fls::the_default_host_matches_windows)
-pub(crate) fn fls_load(ctx: &mut Ctx<'_, '_, Kernel32>, (raw,): (Raw,)) -> Result<Reply, End> {
-    Ok(Reply::Return64(load(ctx, "FlsGetValue", raw.get())?))
-}
-
-/// `FlsStore(index, value)`: x64 のプログラムの FlsSetValue。値は 64 ビット。
-///
-/// # 契約
-/// - 拒む: [`put`] の拒むもの
-/// - 後: [`put`] の結果 @test(sake::guests x64fls::the_default_host_matches_windows)
-pub(crate) fn fls_store(ctx: &mut Ctx<'_, '_, Kernel32>, (raw, WideLow(low), WideHigh(high)): (Raw, WideLow, WideHigh)) -> Result<Reply, End> {
-    put(ctx, "FlsSetValue", raw.get(), join(Halves { low, high }))
 }
 
 /// ゲストが渡した番号 (確かめる前)。

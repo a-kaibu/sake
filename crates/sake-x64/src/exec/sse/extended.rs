@@ -1,15 +1,17 @@
 //! SSSE3・SSE4.1 の命令の作用。値の計算は sake-cpu の [`sake_cpu::sse::extended`]。
 
+use sake_cpu::ieee::Size;
 use sake_cpu::sse::extended::test_bits;
 use sake_cpu::sse::lanes::{count, lane, with_lane};
 use sake_isa::{Addr64, Bus, Operands};
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::inst::Place;
-use crate::inst::sse::{Choice, Extended, Lane, Xmm};
+use crate::inst::sse::{Choice, Extended, Lane, Lanes, Xmm};
 use crate::state::{Width, XmmReg};
 
 use super::super::{Ctx, Done, Exit};
+use super::simd_error;
 
 /// 欄と同じ大きさの、汎用の読み書きの幅。
 const fn general(width: Lane) -> Width {
@@ -64,5 +66,19 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             Place::Reg(_) => self.put(Width::W64, dst, value),
             Place::Mem(_) => self.put(general(width), dst, value),
         }
+    }
+
+    /// ROUNDPS・ROUNDPD・ROUNDSS・ROUNDSD。
+    pub(super) fn round(&mut self, lanes: Lanes, control: u8, dst: XmmReg, src: Xmm) -> Result<Done, Exit> {
+        let second = self.xmm(src, lanes.bytes(), lanes.bytes() == 16)?;
+        let value = self.next.mxcsr.round(lanes, Operands { a: self.old.xmm(dst), b: second }, control).map_err(simd_error)?;
+        Ok(self.set_xmm(dst, value))
+    }
+
+    /// DPPS・DPPD。
+    pub(super) fn dot_product(&mut self, size: Size, control: u8, dst: XmmReg, src: Xmm) -> Result<Done, Exit> {
+        let second = self.xmm(src, 16, true)?;
+        let value = self.next.mxcsr.dot_product(size, Operands { a: self.old.xmm(dst), b: second }, control).map_err(simd_error)?;
+        Ok(self.set_xmm(dst, value))
     }
 }

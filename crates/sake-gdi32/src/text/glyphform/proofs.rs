@@ -1,6 +1,7 @@
 //! 字の形の純な関数の証明。
 
-use super::{Ppem, Shade, clamped, covered, is_measured, packed, sampled, smear};
+use super::{Ppem, Shade, clamped, covered, is_gray_measured, is_measured, packed, sampled, smear};
+use super::Smoothing;
 
 /// 任意の形。
 fn shade() -> Shade {
@@ -126,4 +127,14 @@ fn gdi_hinted_units() {
     assert_eq!(at % samples, 0);
     assert_eq!(at / samples, units);
     assert_eq!(sampled(units + 1, samples) - at, samples);
+}
+
+/// 任意の大きさと太さと滑らかさの手段で、灰色の命令で描くと確かめたのは横と縦が同じ 9 から 72 画素の、太字でなく手段のあるものだけであること。
+#[kani::proof]
+fn gdi_form_gray_sizes() {
+    let size = Ppem { wide: kani::any(), tall: kani::any() };
+    let bold: bool = kani::any();
+    let smoothing: Smoothing = kani::any();
+    let plain = smoothing == Smoothing::Plain;
+    assert_eq!(is_gray_measured(size, bold, smoothing), !bold && !plain && size.wide == size.tall && size.tall >= 9 && size.tall <= 72);
 }

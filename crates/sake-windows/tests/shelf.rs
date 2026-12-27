@@ -156,7 +156,7 @@ fn every_portable_function_is_called_by_an_x64_guest() {
 fn portable_arguments_are_read_as_their_signatures_say() {
     let mut wrong = Vec::new();
     for &dll in Dll::ALL {
-        for api in every_api(dll).filter(|api| api.widths == Widths::Both) {
+        for api in every_api(dll).filter(|api| matches!(api.widths, Widths::Both | Widths::BothAddressAnswer)) {
             let Some(function) = sake_win64::types::function(dll.name(), api.name) else { continue };
             // 型の表は、可変長引数の列を引数に数えない。
             let mut classes = (api.classes)();

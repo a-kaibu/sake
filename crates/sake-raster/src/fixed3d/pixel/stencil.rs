@@ -136,6 +136,23 @@ pub struct Stencil {
     pub then: [StencilOp; 3],
 }
 
+impl Stencil {
+    /// 格納の値 `old` の画素の答え。`near` は深度の試験の答え。
+    ///
+    /// # 契約
+    /// - 後: 通るのは両方の試験に通ったときだけで、値は答えに合わせた変え方を書く桁にだけ入れたもの @kani(stencil_keeps_the_unwritten_bits)
+    pub(crate) fn applied(self, old: u8, near: bool) -> (bool, u8) {
+        let Stencil { compare, reference, mask, write, then: [fail, hidden, pass] } = self;
+        let kept = compare.holds(reference & mask, old & mask);
+        let change = match (kept, near) {
+            (false, _) => fail,
+            (true, false) => hidden,
+            (true, true) => pass,
+        };
+        (kept && near, (old & !write) | (change.value(old, reference) & write))
+    }
+}
+
 /// 深度の試験。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Depth {

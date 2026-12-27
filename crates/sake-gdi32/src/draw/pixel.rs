@@ -78,7 +78,7 @@ pub(super) fn mix_of(gdi: &Gdi, api: &'static str, source: &Target, target: &Tar
     }
     let colored = if from { target } else { source };
     let value = |color: ColorRef| {
-        let color = colored.color(gdi, api, color)?;
+        let color = gdi.ink(colored, api, color)?;
         to_raw(color, colored.pixels.layout().depth(), colored.pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))
     };
     let back = value(colored.dc.attributes.background())?;
@@ -118,7 +118,7 @@ pub(crate) fn copy_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32
     let target = draw_target(ctx, api, dc)?;
     let source = match ctx.dll().bitmap(bitmap) {
         Some(Bitmap::Dib(dib)) => Pixels::Guest(dib.clone()),
-        Some(Bitmap::Device(device)) => device_pixels(bitmap, device)?,
+        Some(Bitmap::Device(device)) => sake_gdi32_core::canvas::device_pixels(bitmap, device).map_err(|halt| stopped(api, halt))?,
         Some(Bitmap::Artwork(_)) => return Err(unsupported(api, Gdi32Case::ArtworkPixels)),
         Some(Bitmap::Default) | None => return Err(unsupported(api, Gdi32Case::DefaultMonoBitmapSource)),
     };
@@ -290,7 +290,7 @@ fn put_pixel(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, value): (
         return Ok(written.colorref());
     }
     let target = draw_target(ctx, api, dc.0)?;
-    let wanted = target.color(ctx.dll(), api, ColorRef::new(value.0))?;
+    let wanted = ctx.dll().ink(&target, api, ColorRef::new(value.0))?;
     let Some(at) = point(&target, &target.dc.pixel_lay(api, bits(ctx))?, x.0.cast_unsigned(), y.0.cast_unsigned()) else { return Ok(CLR_INVALID) };
     let (depth, palette) = (target.pixels.layout().depth(), target.pixels.palette());
     // SetPixel は 1 bpp でも最近色。ペン描画の完全一致とは異なる (gdi.golden の dib1.setpixel.near)。
