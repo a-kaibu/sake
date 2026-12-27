@@ -3,6 +3,7 @@
 use crate::calls::time::Shape;
 use crate::abi::Abi;
 use crate::calls::Call;
+use crate::calls::timer::TimerCall;
 use sake_linux_core::privileged::Privileged;
 
 /// 名前と記述子へのシステムコール。
@@ -445,9 +446,6 @@ const fn i386(number: u32) -> Option<Call> {
         125 => Call::Protect,
         145 => Call::ReadVector,
         146 => Call::WriteVector,
-        27 => Call::Alarm,
-        104 => Call::SetTimer,
-        105 => Call::GetTimer,
         162 => Call::Sleep,
         168 => Call::Poll,
         172 => Call::ProcessControl,
@@ -535,9 +533,10 @@ const fn i386(number: u32) -> Option<Call> {
         403 => Call::Clock64,
         406 => Call::Resolution64,
         407 => Call::SleepClock64,
-        _ => match FileCall::i386(number) {
-            Some(call) => Call::File(call),
-            None => return None,
+        _ => match (FileCall::i386(number), TimerCall::i386(number)) {
+            (Some(call), _) => Call::File(call),
+            (None, Some(call)) => Call::Timers(call),
+            (None, None) => return None,
         },
     })
 }
@@ -584,8 +583,6 @@ const fn arm64(number: u32) -> Option<Call> {
         96 => Call::ThreadAddress,
         99 => Call::RobustList,
         101 => Call::Sleep,
-        102 => Call::GetTimer,
-        103 => Call::SetTimer,
         113 => Call::Clock,
         114 => Call::Resolution,
         115 => Call::SleepClock,
@@ -649,9 +646,10 @@ const fn arm64(number: u32) -> Option<Call> {
         278 => Call::Random,
         281 => Call::ExecuteAt,
         293 => Call::Restartable,
-        _ => match FileCall::arm64(number) {
-            Some(call) => Call::File(call),
-            None => return None,
+        _ => match (FileCall::arm64(number), TimerCall::arm64(number)) {
+            (Some(call), _) => Call::File(call),
+            (None, Some(call)) => Call::Timers(call),
+            (None, None) => return None,
         },
     })
 }
