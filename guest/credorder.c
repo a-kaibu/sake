@@ -33,13 +33,14 @@ IMPORT void WINAPI CredFree(void *buffer);
 #define PREFIX L"sake-order-"
 
 static CREDENTIAL c;
+static const WCHAR *user_name = L"u";
 static unsigned char blob[2] = { 1, 2 };
 
 static void write_one(const WCHAR *target, DWORD type, DWORD persist) {
     c.type = type;
     c.target = target;
     c.persist = persist;
-    c.user = L"u";
+    c.user = user_name;
     c.blob = blob;
     c.size = 2;
     if (!CredWriteW(&c, 0)) {
@@ -122,6 +123,7 @@ IMPORT DWORD WINAPI GetEnvironmentVariableW(const WCHAR *name, WCHAR *value, DWO
 /* 資格情報の置き場のファイル名を調べる。 */
 static char seen[200][80];
 static DWORD seen_count;
+static BOOL quiet;
 static union {
     DWORD align;
     unsigned char bytes[592];
@@ -176,8 +178,10 @@ static void fresh(const WCHAR *variable) {
                 seen[seen_count][j] = text[j];
             }
             seen_count++;
-            put(" ");
-            put(text);
+            if (!quiet) {
+                put(" ");
+                put(text);
+            }
         }
     } while (FindNextFileW(find, data.bytes));
     FindClose(find);
@@ -212,9 +216,47 @@ static void file_names(void) {
     clear();
 }
 
+
+/* 一つだけ書いたときのファイル名。 */
+static void only(const char *name, const WCHAR *target, DWORD type) {
+    clear();
+    CredDeleteW(target, type, 0);
+    seen_count = 0;
+    quiet = 1;
+    fresh(L"LOCALAPPDATA");
+    quiet = 0;
+    put(name);
+    put(":");
+    write_one(target, type, LOCAL);
+    fresh(L"LOCALAPPDATA");
+    put("\r\n");
+    CredDeleteW(target, type, 0);
+}
+
+static void file_inputs(void) {
+    only("o.a", PREFIX L"a", GENERIC);
+    user_name = L"v";
+    only("o.a.user", PREFIX L"a", GENERIC);
+    user_name = L"u";
+    blob[0] = 9;
+    only("o.a.blob", PREFIX L"a", GENERIC);
+    blob[0] = 1;
+    c.comment = L"x";
+    only("o.a.comment", PREFIX L"a", GENERIC);
+    c.comment = 0;
+    only("o.A", PREFIX L"A", GENERIC);
+    only("o.a.password", PREFIX L"a", PASSWORD);
+    only("s.a", L"a", GENERIC);
+    only("s.b", L"b", GENERIC);
+    only("s.A", L"A", GENERIC);
+    only("s.aa", L"aa", GENERIC);
+    only("s.a.password", L"a", PASSWORD);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     file_names();
+    file_inputs();
     series("letters", letters, 16, LOCAL, 0);
     series("letters.again", letters, 16, LOCAL, 0);
     series("letters.reverse", letters, 16, LOCAL, 1);
