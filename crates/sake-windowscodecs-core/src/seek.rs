@@ -2,6 +2,8 @@
 
 use super::refusal::Refusal;
 
+#[cfg(kani)]
+mod proofs;
 #[cfg(test)]
 mod tests;
 
