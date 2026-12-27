@@ -13,10 +13,15 @@ use sake::win::abi::{self, Guest};
 use kome::{SignalMode, SignalOp, SignalSpec, ThreadId};
 
 mod dispatcher;
+mod enqueue;
+mod window_proc;
+#[cfg(kani)]
+pub(crate) use window_proc::window_proc_target;
+pub(crate) use window_proc::{call_window_proc_a, call_window_proc_w};
 
 pub use dispatcher::Dispatcher;
 use super::paint::PaintSender;
-use super::api::{procedure_args, send, window_or_fail};
+use super::api::{send, window_or_fail};
 use super::postable::{LAST_MESSAGE, PostTo, Posting, posting};
 use super::retrieve::{How, Out, Retrieve, retrieve_with};
 pub(crate) use super::message::read_msg;
@@ -279,47 +284,6 @@ fn send_notify_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (super::Enc
     send(ctx, hwnd, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0), Then::Value(TRUE))
 }
 
-/// CallWindowProcA が呼ぶ番地: 手続き `proc` (`wide` は W で登録したクラスの手続きか)。
-///
-/// # 契約
-/// - 拒む: NULL は `NullWindowProc`、W のクラスの手続きは `WideClass` (どちらも Windows で測っていない) @kani(user_window_proc_target)
-/// - 後: 他は `proc` そのもの @test(sake::guests ovlstatic::the_default_host_matches_windows) @kani(user_window_proc_target)
-pub(super) const fn window_proc_target(proc: u32, wide: bool) -> Result<u32, User32Case> {
-    if proc == 0 {
-        return Err(User32Case::NullWindowProc);
-    }
-    if wide {
-        return Err(User32Case::WideClass);
-    }
-    Ok(proc)
-}
-
-/// # 契約
-/// - 拒む: NULL の手続き、W で登録したクラスの手続き (文字の変換を測っていない) なら `End`
-/// - 後: 手続き `proc` を (hwnd, message, wparam, lparam) で呼び、その値を返す。ウィンドウを確かめず、最後のエラーを変えない (Windows 実機 guest/ovlstatic.golden の after) @test(sake::guests ovlstatic::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
-pub(super) fn call_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (proc, hwnd, message, wparam, lparam): (Va, Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
-    const API: &str = "CallWindowProcA";
-    let wide = ctx.dll().local.classes.values().any(|class| class.proc_addr == proc.get() && matches!(class.encoding, Encoding::Wide));
-    let target = window_proc_target(proc.get(), wide).map_err(|case| unsupported(API, case))?;
-    Ok(Reply::Call(Callback { target, args: procedure_args(hwnd, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0)), then: Then::Result }))
-}
-
-/// # 契約
-/// - 拒む: NULL の手続き、A で登録したクラスの手続き (文字の変換を測っていない) なら `End`
-/// - 後: 手続き `proc` を (hwnd, message, wparam, lparam) で呼び、その値を返す。最後のエラーを変えない (guest/wideclass.golden の call) @test(sake::guests wideclass::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
-pub(super) fn call_window_proc_w(ctx: &mut Ctx<'_, '_, User>, (proc, hwnd, message, wparam, lparam): (Va, Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
-    const API: &str = "CallWindowProcW";
-    if proc.get() == 0 {
-        return Err(unsupported(API, User32Case::NullWindowProc));
-    }
-    if ctx.dll().local.classes.values().any(|class| class.proc_addr == proc.get() && matches!(class.encoding, Encoding::Ansi)) {
-        return Err(unsupported(API, User32Case::OtherEncodingText));
-    }
-    Ok(Reply::Call(Callback { target: proc.get(), args: procedure_args(hwnd, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0)), then: Then::Result }))
-}
-
 /// # 契約
 /// - 拒む: HWND_BROADCAST、または [`posting`] の拒むメッセージなら `End`
 /// - 後: [`LAST_MESSAGE`] を超える番号は INVALID_PARAMETER で FALSE。無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。[`posting`] が投函できないとしたメッセージはその最後のエラーで FALSE。そうでなければ持ち主のスレッド (0 なら呼んだスレッド) の列へ [`posting`] の wParam で積んで TRUE @test(sake::guests postsys::the_default_host_matches_windows)
@@ -360,11 +324,7 @@ pub(super) fn post_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encodi
         Posting::Dropped => return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(TRUE)),
         Posting::Failed(error) => return ctx.fail(error, FALSE),
     };
-    let time = TickCount::at(ctx.now());
-    let pt = ctx.dll().desktop.cursor;
-    let (user, _, env) = ctx.parts();
-    post(user, env, owner, Message { hwnd: hwnd.0, message: message.0, wparam: u64::from(wparam), lparam: sake_user32_core::message::signed(lparam.0), time, pt })?;
-    Ok(Reply::Return(TRUE))
+    enqueue::enqueue(ctx, owner, hwnd, Words { message: message.0, wparam, lparam: lparam.0 })
 }
 
 /// `PostThreadMessageA(idThread, Msg, wParam, lParam)`。
@@ -401,11 +361,7 @@ pub(super) fn post_thread_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): 
         Posting::Failed(error) => return ctx.fail(error, FALSE),
         Posting::Dropped => return Err(state("捨てる投函は先に答えた")),
     };
-    let time = TickCount::at(ctx.now());
-    let pt = ctx.dll().desktop.cursor;
-    let (user, _, env) = ctx.parts();
-    post(user, env, thread, Message { hwnd: 0, message: message.0, wparam: u64::from(wparam), lparam: sake_user32_core::message::signed(lparam.0), time, pt })?;
-    Ok(Reply::Return(TRUE))
+    enqueue::enqueue(ctx, thread, Hwnd(0), Words { message: message.0, wparam, lparam: lparam.0 })
 }
 
 /// 呼んだスレッドの列に WM_QUIT の印 (`code`) を立て、合図を送って 0。

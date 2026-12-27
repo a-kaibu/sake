@@ -8,19 +8,18 @@ use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
 
 use super::press::Press;
-use super::{Act, state_of, then, WM_MOUSEMOVE, WM_RBUTTONUP, API};
+use super::{Act, state_of, then, API};
 use crate::User;
 use crate::cases::User32Case;
 use crate::inherited::Inherited;
-use crate::input::{WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP};
+use crate::input::WM_KEYDOWN;
 use crate::message::{Filter, Message, Target as Wanting};
 use crate::msg::Dispatcher;
 use crate::retrieve::{How, Out, Retrieve};
-use crate::seq::{self, Done};
-
-const VK_ESCAPE: u32 = 0x1B;
-/// 他のボタンのメッセージの終わり (WM_MOUSEWHEEL の手前)。
-const WM_MBUTTONDBLCLK: u32 = 0x0209;
+use crate::seq::{self, Done, Step};
+use sake_geom::Point;
+use sake_user32_core::listview::drag::{self, Grip, Taken, Waiting};
+use sake_user32_core::listview::mouse::Button;
 
 /// ボタンが離れるのを待つ一覧の、取り出しへ進む。待つものが無ければ 0。
 ///
@@ -39,8 +38,9 @@ pub(crate) fn awaiting(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd
 /// ボタンが離れるのを待つ間に取り出した `message`。
 ///
 /// # 契約
-/// - 拒む: 捕まえを失う、押した所からの移動 (ドラッグ)、他のボタン、Esc
-/// - 後: 左か右のボタンが離れれば捕まえを放して残りの段を行い 0、他は宛先へ配って待ち続ける @test(sake::guests listclick::the_default_host_matches_windows)
+/// - 拒む: 捕まえを失う、[`drag::waiting`] の測っていないメッセージ
+/// - 後: 左か右のボタンが離れれば捕まえを放して残りの段を行い 0、境を越えて動けば捕まえを放してドラッグの段を行い 0、キーと他は
+///   宛先へ配って待ち続ける @test(sake::guests listclick::the_default_host_matches_windows) @test(sake::guests listdrag::the_default_host_matches_windows)
 pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, message: Message) -> Result<Reply, End> {
     if !matches!(ctx.dll().inherited.get(&hwnd), Some(Inherited::List(list)) if list.pressing.is_some()) {
         return Ok(Reply::Return(0));
@@ -52,26 +52,40 @@ pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
     let Some(pressing) = list.pressing.as_ref() else {
         return Ok(Reply::Return(0));
     };
-    // 待つボタンでなくても、離れたメッセージで輪は終わり、そのメッセージは配らない。
-    if message.hwnd == hwnd.0 && matches!(message.message, WM_LBUTTONUP | WM_RBUTTONUP) {
-        let Some(mut pressing) = list.pressing.take() else {
-            return Ok(Reply::Return(0));
-        };
-        let mut steps = vec![then(hwnd, Act::Press(Press::Uncapture))];
-        steps.append(&mut pressing.rest);
-        return seq::run(ctx, thread, steps, Done::Value(0));
+    let button = if pressing.right { Button::Right } else { Button::Left };
+    let grip = Grip { button, at: Point { x: pressing.x, y: pressing.y }, draggable: pressing.drag.is_some() };
+    let taken = Taken { message: message.message, own: message.hwnd == hwnd.0, pt: Point { x: message.pt.x, y: message.pt.y } };
+    match drag::waiting(grip, taken) {
+        // 待つボタンでなくても、離れたメッセージで輪は終わり、そのメッセージは配らない。
+        Waiting::Release => {
+            let Some(pressing) = list.pressing.take() else {
+                return Ok(Reply::Return(0));
+            };
+            uncapture(ctx, thread, hwnd, pressing.rest)
+        }
+        Waiting::Drag => {
+            let Some(steps) = list.pressing.take().and_then(|pressing| pressing.drag) else {
+                return Ok(Reply::Return(0));
+            };
+            uncapture(ctx, thread, hwnd, steps)
+        }
+        Waiting::Stay => awaiting(ctx, thread, hwnd),
+        Waiting::Dispatch => {
+            if message.message == WM_KEYDOWN {
+                crate::input::api::translate(ctx, message)?;
+            }
+            match crate::msg::dispatch(ctx, message, Dispatcher::Press(hwnd))? {
+                Reply::Return(_) => awaiting(ctx, thread, hwnd),
+                reply @ (Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_) | Reply::Fiber(_)) => Ok(reply),
+            }
+        }
+        Waiting::Unmeasured => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
     }
-    let moved = message.message == WM_MOUSEMOVE && (message.pt.x, message.pt.y) != (pressing.x, pressing.y);
-    let pressed = (WM_LBUTTONDOWN..=WM_MBUTTONDBLCLK).contains(&message.message);
-    let escaped = message.message == WM_KEYDOWN && message.wparam == u64::from(VK_ESCAPE);
-    if moved || pressed || escaped {
-        return Err(unsupported(API, User32Case::UnmeasuredControlMessage));
-    }
-    if message.message == WM_MOUSEMOVE {
-        return awaiting(ctx, thread, hwnd);
-    }
-    match crate::msg::dispatch(ctx, message, Dispatcher::Press(hwnd))? {
-        Reply::Return(_) => awaiting(ctx, thread, hwnd),
-        reply @ (Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_) | Reply::Fiber(_)) => Ok(reply),
-    }
+}
+
+/// 捕まえを放して、段 `rest` を行う。
+fn uncapture(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, rest: Vec<Step>) -> Result<Reply, End> {
+    let mut steps = vec![then(hwnd, Act::Press(Press::Uncapture))];
+    steps.extend(rest);
+    seq::run(ctx, thread, steps, Done::Value(0))
 }

@@ -26,6 +26,9 @@ pub struct Sheet {
     /// ページの数。
     #[save(6, absent = 1)]
     pub(super) pages: u32,
+    /// PropertySheetW で開いたか。
+    #[save(7, absent = false)]
+    pub(super) wide: bool,
 }
 
 /// ページを作った後の、置き直すシート。
