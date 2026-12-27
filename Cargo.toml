@@ -131,6 +131,8 @@ sake-xaudio2-core = { path = "crates/sake-xaudio2-core" }
 # Windows のハードリンクの数を読む (sake-host-native。標準ライブラリの安定版に無い)。
 winapi-util = "0.1.11"
 # JPEG の解読 (sake-image)。unsafe の速い経路 (x86・neon) は入れない。libjpeg-turbo との一致は版ごとに試験で確かめるので固定する。
+# XMP の XML が整形式かを確かめる (unsafe なし)。
+roxmltree = "0.21"
 zune-jpeg = { version = "=0.5.17", default-features = false, features = ["std", "arith"] }
 # PNG の zlib の流れの解読 (sake-image)。zlib と同じ順に読むので、壊れた流れも同じ所で止まる。std を入れず、CPU ごとの
 # 実行時の切り替えはしない。

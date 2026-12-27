@@ -52,8 +52,6 @@ const ACTIVE_CAPTION: u32 = 1;
 ///
 /// # 契約
 /// - 後: 盛り上がる縁 (WS_EX_WINDOWEDGE) は 2、無くて WS_EX_STATICEDGE なら 1。WS_BORDER か WS_DLGFRAME か WS_EX_DLGMODALFRAME なら 1、太い枠か、版 6.0 からの (`era` が `Padded` の) 題名の欄なら 5 を足す @kani(user_info_borders) @test(sake::guests infostyle400::the_default_host_matches_windows) @test(sake::guests infostyle::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 const fn borders(era: FrameEra, style: u32, ex_style: u32) -> u32 {
     let edge = if ex_style & WS_EX_WINDOWEDGE != 0 {
         2u32
@@ -71,8 +69,6 @@ const fn borders(era: FrameEra, style: u32, ex_style: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 左・上・右・下 @test(sake::guests wininfo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 座標はどの値でも (写すだけ)
 const fn words(rect: Rect) -> [u32; 4] {
     [rect.left.cast_unsigned(), rect.top.cast_unsigned(), rect.right.cast_unsigned(), rect.bottom.cast_unsigned()]
 }
@@ -81,8 +77,6 @@ const fn words(rect: Rect) -> [u32; 4] {
 ///
 /// # 契約
 /// - 後: 欄を並べ、終わりに版 ([`CREATOR_VERSION`]) を足す @test(sake::guests wininfo::the_default_host_matches_windows) @test(sake::guests deskinfo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 欄はどの値でも (並べるだけ)
 fn fields((window, client): (Rect, Rect), (style, ex_style): (u32, u32), (status, border): (u32, u32), atom: u32) -> Vec<u8> {
     let ([a, b, c, d], [e, f, g, h]) = (words(window), words(client));
     le_bytes(&[a, b, c, d, e, f, g, h, style, ex_style, status, border, border, atom | CREATOR_VERSION])
@@ -91,10 +85,6 @@ fn fields((window, client): (Rect, Rect), (style, ex_style): (u32, u32), (status
 /// # 契約
 /// - 拒む: kome の失敗か、最後のエラーを書けなければ `End`
 /// - 後: cbSize の後ろの 56 バイトを書いて TRUE。cbSize が 60 でなければ最後のエラーを ERROR_INVALID_PARAMETER にする。無いウィンドウは何も書かずに ERROR_INVALID_WINDOW_HANDLE で FALSE。読み書きできなければ access violation @test(sake::guests wininfo::the_default_host_matches_windows) @test(sake::guests infostyle::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 欄を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
 fn get_window_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, info): (Hwnd, Va)) -> Result<Reply, End> {
     let fields = if hwnd.0 == desktop::DESKTOP {
@@ -131,10 +121,6 @@ fn get_window_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, info): (Hwnd, Va)) -> Res
 /// # 契約
 /// - 拒む: W で登録したクラスなら `api` の `Unsupported`、最後のエラーを書けなければ `End`
 /// - 後: クラスの名前 (デスクトップは #32769)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 を返す答え @test(sake::guests wininfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
 fn class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     if hwnd == desktop::DESKTOP {
@@ -156,8 +142,6 @@ fn class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Resu
 /// # 契約
 /// - 拒む: 大きさが 0 か 1 なら `None`
 /// - 後: 長さが `size - 1` 以下の、一番長い前の部分 @kani(user_real_class_fits)
-///
-/// 篩型で絞らない: 大きさはどの値でも (狭めるだけ)
 fn fitted<T>(name: &[T], size: u32) -> Option<&[T]> {
     let room = host_len(size.checked_sub(1)?);
     if room == 0 {
@@ -169,10 +153,6 @@ fn fitted<T>(name: &[T], size: u32) -> Option<&[T]> {
 /// # 契約
 /// - 拒む: [`class_name`] の拒むもの
 /// - 後: 本当のクラスの名前を大きさ -1 バイトまで終わりの 0 と一緒に書き、書いた長さを返す。大きさが 0 なら何も書かず、1 なら 0 だけを書いて ERROR_INSUFFICIENT_BUFFER で 0。書けなければ access violation @test(sake::guests wininfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前か最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, DataLength)) -> Result<Reply, End>)]
 fn real_get_window_class_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (Hwnd, Va, DataLength)) -> Result<Reply, End> {
     let name = match class_name(ctx, "RealGetWindowClassA", hwnd.0)? {
@@ -194,10 +174,6 @@ fn real_get_window_class_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (H
 /// # 契約
 /// - 拒む: [`class_name`] の拒むもの。コードページで読めない名前なら内部の不変条件の違反
 /// - 後: 本当のクラスの名前を大きさ -1 単位まで終わりの 0 と一緒に書き、書いた長さを返す。大きさが 0 か 1 なら何も書かずに ERROR_INSUFFICIENT_BUFFER で 0。書けなければ access violation @test(sake::guests wininfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前か最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, DataLength)) -> Result<Reply, End>)]
 fn real_get_window_class_w(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (Hwnd, Va, DataLength)) -> Result<Reply, End> {
     let name = match class_name(ctx, "RealGetWindowClassW", hwnd.0)? {

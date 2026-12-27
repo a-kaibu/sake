@@ -55,10 +55,6 @@ const fn answer(held: bool, action: Action) -> Result<bool, WinError> {
 /// # 契約
 /// - 拒む: 別のスレッドのウィンドウなら `Unsupported`。[`super::imewnd::missing`] の拒むもの
 /// - 後: 無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。あれば [`answer`] の答え @test(sake::guests shutblock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, Action) -> Result<Reply, End>)]
 fn change(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32, action: Action) -> Result<Reply, End> {
     let thread = ctx.at().thread;
@@ -78,10 +74,7 @@ fn change(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32, action: Act
 /// # 契約
 /// - 拒む: 別のスレッドのウィンドウ、NULL か空か 256 語以上の理由なら `Unsupported`
 /// - 後: [`answer`] の答え。読めない理由は access violation @test(sake::guests shutblock::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`change`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
 fn shutdown_block_reason_create(ctx: &mut Ctx<'_, '_, User>, (hwnd, reason): (Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "ShutdownBlockReasonCreate";
@@ -101,10 +94,7 @@ fn shutdown_block_reason_create(ctx: &mut Ctx<'_, '_, User>, (hwnd, reason): (Hw
 /// # 契約
 /// - 拒む: 別のスレッドのウィンドウなら `Unsupported`
 /// - 後: [`answer`] の答え @test(sake::guests shutblock::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`change`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn shutdown_block_reason_destroy(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     change(ctx, "ShutdownBlockReasonDestroy", hwnd.0, Action::Destroy)

@@ -31,9 +31,6 @@ impl Refresh {
     /// # 契約
     /// - 拒む: 書き換えの時刻が来ていなければ偽で、何も変えない @kani(gdi_refresh_pass)
     /// - 後: 来ていれば真で、次の書き換えは `nanos` の一周期の後 (64 ビットに収まらなければその最大) @kani(gdi_refresh_pass)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (溢れれば最大にする)
     #[flux_rs::spec(fn(&mut Self, u64) -> bool)]
     pub(super) const fn pass(&mut self, nanos: u64) -> bool {
         let due = nanos >= self.0;
@@ -47,8 +44,6 @@ impl Refresh {
     ///
     /// # 契約
     /// - 後: [`Refresh::pass`] が真になる最も早い時刻 @kani(gdi_refresh_pass)
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも
     pub(super) const fn next(self) -> u64 {
         self.0
     }
@@ -59,7 +54,6 @@ impl WindowSurfaces {
     ///
     /// # 契約
     /// - 後: 前に呼んでから書き換えの時刻が来ていれば、DC を返していないウィンドウの面も、描いたものは全てホストへの出力に足した。来ていなければ何もしない @test(a_window_drawn_through_a_kept_dc_reaches_the_host)
-    /// - 変える: self, env
     pub fn refreshed(&mut self, env: &mut Env<'_>) {
         if !self.refresh.pass(env.kernel.now().nanos()) {
             return;

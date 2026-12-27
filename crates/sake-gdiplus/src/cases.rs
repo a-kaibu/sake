@@ -59,7 +59,7 @@ sake::cases! {
         UnmeasuredLetterSize = "描いて測っていない大きさの字を描くこと",
         UndrawableLetter = "形を読めないか、その滑らかさで描いて測っていない書体の字を描くこと",
         DecoratedText = "太らせるか傾けて作る字を描くこと",
-        UnderlinedHotkey = "アクセス キーの下線を引く文章を描くこと",
+        UnderlinedHotkey = "アクセス キーの下線を、送り幅の一定でない書体・手前に寄せない文章・`&&` のある文章に引くこと",
         PatternedText = "一色でない筆で文章を描くこと",
         PrintedFormat = "パレットの絵か 64 ビットの絵に文章を描くこと、または 32 ビットでない絵に色ごとの濃さの字か光の強さで混ぜる字を描くこと",
         OversizedText = "32 ビットの整数に入らない大きさの文章",

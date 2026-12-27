@@ -4,58 +4,21 @@
 //! 絵は一番近いテクセルで 32x32 に写し、アルファが 0xFF の画素だけが見える。
 
 use sake::win::state;
+use sake_raster::geom::Point;
 use sake::win::args::{Pixel, Bool32, ComObject, Coord, Flags};
 use super::screen::display_mode;
 use super::image::{POOL_SYSTEMMEM, Shape, Spot, load, store};
 use super::needs::{current_cursor, destroy_cursor, insert_cursor, point_at, screen, select_cursor};
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
-use sake::guest::host_len;
+use sake_d3d9_core::d3d8::cursor::{Copied, SIDE, Screen, Source, show};
+use sake_d3d9_core::d3d8::feed::words;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use sake_user32::cursor::{Cursor, Xor};
 
-/// 印の一辺の画素の数。
-const SIDE: u32 = 32;
 /// D3DFMT_A8R8G8B8。
 const A8R8G8B8: u32 = 21;
-
-/// 一辺 `from` の絵の `at` 番の画素の、一辺 `to` の絵での番号。
-///
-/// # 契約
-/// - 拒む: 積が 32 ビットに収まらないか、`to` が 0 なら `None`
-/// - 後: 小さい方へ丸めた番号。`at` が絵の中なら答えも中 @test(sake::guests d3d8cursor::the_default_host_matches_windows) @kani(d3d8_cursor_spots)
-pub(super) const fn scaled(at: u32, to: u32, from: u32) -> Option<u32> {
-    match at.checked_mul(to) {
-        Some(product) => product.checked_div(from),
-        None => None,
-    }
-}
-
-/// 幅 `width`、高さ `height` の絵の画素の並び `texels` (0xAARRGGBB) から作る、`hot` を指す印。
-///
-/// # 契約
-/// - 拒む: 大きさが 2 の冪でないか、指す所が絵の外なら `None`
-/// - 後: 32x32 に写した印。アルファが 0xFF でない画素は、AND の面が 1 で色が 0 @test(sake::guests d3d8cursor::the_default_host_matches_windows)
-fn picture(texels: &[u32], (width, height): (u32, u32), (x, y): (u32, u32)) -> Option<Cursor> {
-    if !width.is_power_of_two() || !height.is_power_of_two() || x >= width || y >= height {
-        return None;
-    }
-    let (mut colors, mut and) = (Vec::new(), Vec::new());
-    for row in 0..SIDE {
-        let mut line = 0u32;
-        for column in 0..SIDE {
-            let at = scaled(row, height, SIDE)?.checked_mul(width)?.checked_add(scaled(column, width, SIDE)?)?;
-            let texel = *texels.get(host_len(at))?;
-            let is_solid = texel >> 24 == 0xFF;
-            colors.push(if is_solid { texel } else { 0 });
-            line = line << 1 | u32::from(!is_solid);
-        }
-        and.extend(line.to_be_bytes());
-    }
-    let hot = (scaled(x, SIDE, width)?.cast_signed(), scaled(y, SIDE, height)?.cast_signed());
-    Some(Cursor { hot, size: (SIDE, SIDE), and, xor: Xor::Solid(colors), odd: false })
-}
 
 /// 装置 `this` に渡した面 `surface` の形。
 ///
@@ -77,8 +40,8 @@ pub(super) fn set_cursor_properties(ctx: &mut Ctx<'_, '_, D3d8>, (this, x, y, su
     const API: &str = "IDirect3DDevice8::SetCursorProperties";
     let Some(shape) = named(ctx, API, this.0, surface.0)? else { return Ok(Reply::Return(INVALIDCALL)) };
     let made = if shape.format == A8R8G8B8 {
-        let texels: Vec<u32> = load(ctx, API, Spot::Object(surface.0))?.as_chunks::<4>().0.iter().map(|texel| u32::from_le_bytes(*texel)).collect();
-        picture(&texels, (shape.width, shape.height), (x.0, y.0))
+        let texels: Vec<u32> = words(&load(ctx, API, Spot::Object(surface.0))?);
+        Source { width: shape.width, height: shape.height, hot: Point { x: x.0, y: y.0 } }.picture(&texels).map(|made| Cursor { hot: (made.hot.x, made.hot.y), size: (SIDE, SIDE), and: made.and, xor: Xor::Solid(made.colors), odd: false })
     } else {
         None
     };
@@ -143,12 +106,7 @@ pub(super) fn get_front_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, surface): (Co
     let opaque = if ctx.dll().full.contains_key(&this.0) { 0 } else { 0xFF };
     let mut pixels = load(ctx, API, Spot::Object(surface.0))?;
     let (pitch, _) = shape.rows().ok_or(state("面の行の幅"))?;
-    let rows = pixels.chunks_exact_mut(host_len(pitch).max(1)).zip(shown.chunks_exact(host_len(width.saturating_mul(4)).max(1)));
-    for (to, from) in rows {
-        for ([blue, green, red, alpha], [b, g, r, _]) in to.as_chunks_mut::<4>().0.iter_mut().zip(from.as_chunks::<4>().0) {
-            (*blue, *green, *red, *alpha) = (*b, *g, *r, opaque);
-        }
-    }
+    show(Screen { pixels: &shown, width }, Copied { pixels: &mut pixels, pitch, alpha: opaque });
     store(ctx, API, Spot::Object(surface.0), pixels)?;
     Ok(Reply::Return(D3D_OK))
 }

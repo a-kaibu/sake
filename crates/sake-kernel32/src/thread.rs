@@ -1,5 +1,6 @@
 //! スレッド (kernel32 の CreateThread・GetExitCodeThread・GetCurrentThreadId)。
 
+use sake::win::portable::SecurityIn;
 use sake::win::args::{DataLength, Flags};
 use kome::Resource;
 use sake::win::error::WinError;
@@ -118,7 +119,7 @@ struct New {
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn started(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, New { security, stack, start, parameter, flags, id_out }: New) -> Result<Reply, End> {
-    crate::folders::security::plain_security(ctx, api, security.get())?;
+    crate::folders::security::plain_security(ctx, api, SecurityIn::narrow(security))?;
     let begin = if flags.0 & CREATE_SUSPENDED == 0 { kome::Start::Ready } else { kome::Start::Suspended };
     let stack = match reservation(ctx.core().stack, Asked::of(stack.0, flags)) {
         Ok(stack) => stack,

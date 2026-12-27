@@ -37,6 +37,9 @@ pub struct Ws2_32 {
     /// 止まったことのあるスレッドごとの鈴。スレッドの終わりに返す。
     #[save(5, absent = BTreeMap::new())]
     bells: BTreeMap<ThreadId, ObjectId>,
+    /// 名前の答えを呼ぶ側に待っているスレッドの `getaddrinfo`。
+    #[save(6, absent = BTreeMap::new())]
+    looking: BTreeMap<ThreadId, resolve::Looking>,
 }
 
 sake::win::leaf::leaf!(Ws2_32, Ws2_32, beside Sakenet, hooks sake::win::leaf::Hooks { thread_ended: Some(address::thread_ended), waits: Some(waits::WAITS), ..sake::win::leaf::Hooks::NONE });

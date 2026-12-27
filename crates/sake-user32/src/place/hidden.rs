@@ -39,8 +39,6 @@ impl Order {
     /// # 契約
     /// - 拒む: HWND_NOTOPMOST と HWND_TOPMOST の他は `None`
     /// - 後: HWND_NOTOPMOST と HWND_TOPMOST はその並べ方 @kani(user_hidden_order)
-    ///
-    /// 篩型で絞らない: 後ろの窓はどの値でも (比べるだけ)
     pub(crate) const fn of(after: u32) -> Option<Self> {
         match after {
             HWND_NOTOPMOST => Some(Self::NoTopmost),
@@ -99,8 +97,6 @@ impl HiddenMove {
     /// # 契約
     /// - 拒む: 長方形が変わらなければ `None` @kani(user_hidden_move)
     /// - 後: 上の旗 @kani(user_hidden_move) @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 真偽の組だけ
     pub(crate) const fn changed_flags(self) -> Option<u32> {
         match self {
             Self::Same => None,
@@ -121,8 +117,6 @@ impl HiddenMove {
 ///
 /// # 契約
 /// - 後: 左上が違うか、大きさが違うか @kani(user_reveal_shape)
-///
-/// 篩型で絞らない: 長方形はどの値でも (比べるだけ)
 pub(super) const fn changes(from: Rect, to: Rect) -> (bool, bool) {
     let sized = from.right.wrapping_sub(from.left) != to.right.wrapping_sub(to.left) || from.bottom.wrapping_sub(from.top) != to.bottom.wrapping_sub(to.top);
     (from.left != to.left || from.top != to.top, sized)
@@ -135,8 +129,6 @@ pub(super) const fn changes(from: Rect, to: Rect) -> (bool, bool) {
 /// # 契約
 /// - 拒む: 見えるウィンドウ、メニューの行の無いか題名の欄の無いかポップアップでないウィンドウ、他のウィンドウが活性のとき、活性にしながら位置か大きさを変えない形、HWND_TOPMOST で上の形でないなら、その場合 @kani(user_hidden_move)
 /// - 後: 上の形 @kani(user_hidden_move)
-///
-/// 篩型で絞らない: 様式と長方形はどの値でも (比べるだけ)
 pub(crate) const fn hidden_move(visible: bool, style: u32, menu: bool, standing: Standing, order: Order, from: Rect, to: Rect) -> Result<HiddenMove, User32Case> {
     if visible {
         return Err(User32Case::ReplaceVisible);
@@ -164,11 +156,7 @@ pub(crate) const fn hidden_move(visible: bool, style: u32, menu: bool, standing:
 /// - 前: `handle` は呼んだスレッドのウィンドウ @caller
 /// - 拒む: [`hidden_move`] の拒む形なら `End`
 /// - 後: 移す先を覚えて、このモジュールの頭の順の列を始めて TRUE。活性にするなら IME のウィンドウを並べ直す前と覚え、もう活性なら並べ直したことにする ([`crate::Local::unsorted`])。HWND_TOPMOST は WS_EX_TOPMOST も立てる。最後のエラーは 0 @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests swpfirst::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
-///
-/// 篩型で絞らない: 番地や長方形はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Order, [i32; 4]) -> Result<Reply, End>)]
 pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, order: Order, rect: [i32; 4]) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";

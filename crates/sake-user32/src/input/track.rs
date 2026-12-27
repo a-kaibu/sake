@@ -35,7 +35,6 @@ const TME_QUERY: u32 = 0x4000_0000;
 /// # 契約
 /// - 拒む: `queue_input` の拒むもの
 /// - 後: 追跡しているウィンドウがカーソルの下の最も前のウィンドウでなければ、追跡を終えてそのウィンドウへ WM_MOUSELEAVE を積む。他は何もしない @test(the_track_scenario_translated_matches_windows)
-/// - 変える: env, user
 /// - 失敗: 変えうる env, user — 追跡を終えた後で `queue_input` が止まる
 fn leave(user: &mut User, env: &mut Env<'_>) -> Result<(), End> {
     let Some(tracked) = user.desktop.tracking else { return Ok(()) };
@@ -55,7 +54,6 @@ const WM_MOUSELEAVE: u32 = 0x02A3;
 /// # 契約
 /// - 拒む: `queue_input` の拒むもの
 /// - 後: 追跡しているウィンドウがカーソルの下に無ければ追跡を終え、下にこのアプリの別のウィンドウがあれば WM_MOUSELEAVE を積み、無ければ届けていない離れとして覚える @test(the_track_scenario_translated_matches_windows)
-/// - 変える: env, user
 /// - 失敗: 変えうる env, user — 追跡を終えた後で `queue_input` が止まる
 pub(super) fn moved_out(user: &mut User, env: &mut Env<'_>) -> Result<(), End> {
     let Some(tracked) = user.desktop.tracking else { return Ok(()) };
@@ -78,7 +76,6 @@ pub(super) fn moved_out(user: &mut User, env: &mut Env<'_>) -> Result<(), End> {
 /// # 契約
 /// - 拒む: `queue_input` の拒むもの
 /// - 後: 届けていない離れを消し、あればそのウィンドウへ WM_MOUSELEAVE を積む @test(the_track_scenario_translated_matches_windows)
-/// - 変える: env, user
 /// - 失敗: 変えうる env, user — 離れを消した後で `queue_input` が止まる
 pub(super) fn deliver_leaving(user: &mut User, env: &mut Env<'_>) -> Result<(), End> {
     match user.desktop.leaving.take() {
@@ -105,8 +102,6 @@ impl Asked {
     ///
     /// # 契約
     /// - 後: 大きさが 16 でなければ旗によらず `BadSize`、他は旗がちょうど TME_QUERY か TME_LEAVE のときだけその頼み @kani(track_mouse_asked) @test(sake::guests track::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どのバイトの並びでも (分けるだけ)
     const fn of(bytes: [u8; 16]) -> Self {
         let [s0, s1, s2, s3, f0, f1, f2, f3, h0, h1, h2, h3, _, _, _, _] = bytes;
         if u32::from_le_bytes([s0, s1, s2, s3]) != SIZE {
@@ -124,8 +119,6 @@ impl Asked {
 ///
 /// # 契約
 /// - 後: 大きさ 16、追跡していれば TME_LEAVE とそのウィンドウ (していなければ 0 と NULL)、hover 0 @kani(track_mouse_asked) @test(sake::guests track::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ウィンドウはどの値でも (写すだけ)
 const fn told(tracked: Option<Hwnd>) -> [u32; 4] {
     match tracked {
         Some(hwnd) => [SIZE, TME_LEAVE, hwnd.0, 0],

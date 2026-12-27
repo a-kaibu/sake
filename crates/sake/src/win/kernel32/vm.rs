@@ -24,6 +24,7 @@ use crate::end::{End, Unsupported, or_limit};
 use crate::guest::{GRANULE, PAGE, PageLen, Va, align_down, align_up};
 use sake_kernel32_core::memory::alloc::{self, AllocKind, Kind, Refused, Side, alloc_kind, top_of_gap};
 use sake_kernel32_core::memory::pages::{self, Pages};
+use sake_kernel32_core::memory::regions::{self, Ends, Region};
 pub use sake_kernel32_core::memory::alloc::{MEM_COMMIT, MEM_LARGE_PAGES, MEM_PHYSICAL, MEM_RESERVE, MEM_RESET, MEM_RESET_UNDO, MEM_TOP_DOWN, MEM_WRITE_WATCH};
 use crate::win::USER_FIRST;
 use crate::win::USER_LAST;
@@ -33,21 +34,10 @@ use crate::load::Placed;
 use crate::pe::{Image, Import, Width};
 use kome::{ProcessId, ProcessPhase};
 
-/// 両端を含む範囲 `first..=last` のバイト数 (`u64::from` は定数の中では呼べないので u32 で数え、使う所で広げる)。
-/// 前提の下では回り込まないので、回り込む演算は厳密な引き算と足し算に一致する。
-///
-/// # 契約
-/// - 前: `first <= last` で、`last - first` は `u32::MAX` より小さい @flux
-/// - 後: `last - first + 1` @test(spans_count_both_ends)
-#[flux_rs::spec(fn(first: u32, last: u32{first <= last && last - first < 4294967295}) -> u32)]
-const fn span(first: u32, last: u32) -> u32 {
-    last.wrapping_sub(first).wrapping_add(1)
-}
-
 /// 利用者の範囲の大きさ。
-const USER_SPAN: u32 = span(USER_FIRST, USER_LAST);
+const USER_SPAN: u32 = Ends { first: USER_FIRST, last: USER_LAST }.len();
 /// システムの範囲の大きさ。
-const SYSTEM_SPAN: u32 = span(SYSTEM_FIRST, SYSTEM_LAST);
+const SYSTEM_SPAN: u32 = Ends { first: SYSTEM_FIRST, last: SYSTEM_LAST }.len();
 
 /// 範囲を記録する所 (このモジュール) の証。kome のマッピングを直に置く・外す `Env` の口 (`commit`・
 /// `reserve`・`map`・`unmap`) はこれを求める。欄が非公開なので、作れるのはこのモジュールだけ。
@@ -61,12 +51,11 @@ const RECORDING: Recording = Recording(());
 /// # 契約
 /// - 拒む: 資源が尽きるか kome の失敗なら `End`
 /// - 後: 二つの範囲を内容の無い予約にする @test(sake::guests vquery::the_default_host_matches_windows)
-/// - 変える: env
 /// - 失敗: 変えうる env — 塞ぐ途中で止まる (後片付けは実行統括がプロセスごと行う)
 pub(in crate::win) fn block_unusable(env: &mut Env<'_>, process: ProcessId) -> Result<(), End> {
     let blocked = [
         (0, u64::from(USER_FIRST)),
-        (SHARED_FIRST, u64::from(SHARED_FIRST.wrapping_neg())),
+        (SHARED_FIRST, regions::above(SHARED_FIRST)),
     ];
     for (first, len) in blocked {
         env.reserve(&RECORDING, process, Va::new(first), len)?.map_err(End::Limit)?;
@@ -89,8 +78,6 @@ const _: () = assert!(GATE_SLOT == 16, "入口のバイトは枠の大きさ");
 ///
 /// # 契約
 /// - 後: GATE_FIRST から GATE_LAST までなら真 @test(the_entries_are_found_at_both_ends)
-///
-/// 篩型で絞らない: 番地はどの値でも (比べるだけ)
 pub(in crate::win) fn is_gate(addr: kome::GuestAddr) -> bool {
     let first = u64::from(GATE_FIRST);
     let last = u64::from(GATE_LAST);
@@ -104,7 +91,6 @@ pub(in crate::win) fn is_gate(addr: kome::GuestAddr) -> bool {
 /// - 前: `addr` は境界の入口の範囲で、そのページはまだ置いていない @caller
 /// - 拒む: 資源が尽きるか kome の失敗なら `End`
 /// - 後: そのページは読んで実行できる、枠ごとの [`GATE_CODE`] @test(sake::guests apistub::the_default_host_matches_windows)
-/// - 変える: env
 /// - 失敗: 変えうる env — 置く途中で止まる (後片付けは実行統括がプロセスごと行う)
 pub(in crate::win) fn place_gate(env: &mut Env<'_>, process: ProcessId, addr: kome::GuestAddr) -> Result<(), End> {
     let len = u64::from(PAGE);
@@ -114,7 +100,7 @@ pub(in crate::win) fn place_gate(env: &mut Env<'_>, process: ProcessId, addr: ko
         env.kernel.release_backing(process, backing)?;
         return Err(End::Limit(Resource::HostMemory));
     }
-    let page = kome::GuestAddr::new(addr.get() & !u64::from(PAGE - 1));
+    let page = kome::GuestAddr::new(regions::page_of(addr.get()));
     let range = GuestRange::new(page, len).ok_or(state("境界の入口のページの範囲"))?;
     or_limit(env.map(&RECORDING, process, range, MapSource::Backing { backing, offset: BackingOffset::new(0) }, Prot::READ_EXECUTE))?.map_err(End::Limit)?;
     env.kernel.release_backing(process, backing)?;
@@ -136,10 +122,9 @@ pub const MEM_IMAGE: u32 = 0x100_0000;
 pub const MEM_MAPPED: u32 = 0x4_0000;
 /// PAGE_EXECUTE_WRITECOPY (イメージの確保の時の権限)
 const PAGE_EXECUTE_WRITECOPY: u32 = 0x80;
-/// PAGE_GUARD (見張りの修飾)
-const PAGE_GUARD: u32 = 0x100;
-/// PAGE_NOCACHE
-const PAGE_NOCACHE: u32 = 0x200;
+use sake_kernel32_core::memory::protect::PAGE_GUARD;
+use sake_kernel32_core::memory::protect::executed;
+pub use sake_kernel32_core::memory::protect::{PageProtect, Protect, Protection, protect};
 /// 32 ビットのプロセス (大きなアドレスを使わない実行ファイル) の利用者の範囲の最後のアドレス。
 /// その上の 64 KiB は VirtualQuery が ERROR_INVALID_PARAMETER で断る (guest/vquery.golden の outside.top)。
 pub const USER_LIMIT: u32 = 0x7FFE_FFFF;
@@ -157,139 +142,6 @@ const API_ALLOC: &str = "VirtualAlloc";
 const API_FREE: &str = "VirtualFree";
 const API_QUERY: &str = "VirtualQuery";
 
-/// ページの保護の指定 (`PAGE_*`)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PageProtect {
-    /// PAGE_NOACCESS
-    NoAccess,
-    /// PAGE_READONLY
-    ReadOnly,
-    /// PAGE_READWRITE
-    ReadWrite,
-    /// PAGE_EXECUTE (kome の権限は PAGE_EXECUTE_READ と同じで、違いは [`sake_kernel32_core::memory::marks::Marks`] が覚える)
-    Execute,
-    /// PAGE_EXECUTE_READ
-    ExecuteRead,
-    /// PAGE_EXECUTE_READWRITE
-    ExecuteReadWrite,
-}
-
-impl PageProtect {
-    /// kome の権限が互いに違う五つの指定。
-    const ALL: [PageProtect; 5] = [PageProtect::NoAccess, PageProtect::ReadOnly, PageProtect::ReadWrite, PageProtect::ExecuteRead, PageProtect::ExecuteReadWrite];
-
-    /// `PAGE_*` の値。
-    ///
-    /// # 契約
-    /// - 後: `PAGE_*` の値 ([`protect`] の逆) @test(every_protect_value_has_one_meaning)
-    #[must_use]
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    pub const fn value(self) -> u32 {
-        match self {
-            PageProtect::NoAccess => 0x01,
-            PageProtect::ReadOnly => 0x02,
-            PageProtect::ReadWrite => 0x04,
-            PageProtect::Execute => 0x10,
-            PageProtect::ExecuteRead => 0x20,
-            PageProtect::ExecuteReadWrite => 0x40,
-        }
-    }
-
-    /// kome の権限から。
-    ///
-    /// # 契約
-    /// - 拒む: 五つの指定のどれの権限でもなければ `None`
-    /// - 後: 権限が `prot` の指定 ([`PageProtect::prot`] の逆。PAGE_EXECUTE は PAGE_EXECUTE_READ と答える) @test(every_protect_value_has_one_meaning)
-    #[must_use]
-    pub fn from_prot(prot: Prot) -> Option<PageProtect> {
-        PageProtect::ALL.into_iter().find(|candidate| candidate.prot() == prot)
-    }
-
-    /// kome の権限。
-    ///
-    /// # 契約
-    /// - 後: kome の権限 @test(sake::headless the_default_host_matches_windows)
-    #[must_use]
-    pub const fn prot(self) -> Prot {
-        match self {
-            PageProtect::NoAccess => Prot::NONE,
-            PageProtect::ReadOnly => Prot::READ,
-            PageProtect::ReadWrite => Prot::READ_WRITE,
-            PageProtect::Execute | PageProtect::ExecuteRead => Prot::READ_EXECUTE,
-            PageProtect::ExecuteReadWrite => Prot::READ_WRITE_EXECUTE,
-        }
-    }
-}
-
-/// 五つの権限の一つと、見張りの修飾 (PAGE_GUARD) の有無。Windows は PAGE_NOACCESS に見張りを付けさせない
-/// (guest/guard.golden の alloc.noaccess_guard・protect.noaccess_guard) ので、作る口 [`protect`] は
-/// その組を作らない。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Protection {
-    /// 見張りの下の権限。
-    page: PageProtect,
-    /// 見張りがあるか。
-    guard: bool,
-}
-
-impl Protection {
-    /// 見張りの無い権限。
-    ///
-    /// # 契約
-    /// - 後: 権限 `page` で見張りの無い指定 @test(every_protect_value_has_one_meaning)
-    #[must_use]
-    pub const fn plain(page: PageProtect) -> Protection {
-        Protection { page, guard: false }
-    }
-
-    /// `PAGE_*` の値 (見張りがあれば PAGE_GUARD を足す)。
-    ///
-    /// # 契約
-    /// - 後: 権限の `PAGE_*` に、見張りがあれば PAGE_GUARD を足した値 ([`protect`] の逆) @test(every_protect_value_has_one_meaning)
-    ///
-    /// 篩型で絞らない: `PAGE_*` は値の集まりで、範囲で述べる数ではない
-    #[must_use]
-    pub const fn value(self) -> u32 {
-        self.page.value() | if self.guard { PAGE_GUARD } else { 0 }
-    }
-
-    /// kome の権限 (見張りがあれば kome の見張りの印を付ける)。
-    ///
-    /// # 契約
-    /// - 後: 権限の kome の権限に、見張りがあれば見張りの印を付けた権限 @test(every_protect_value_has_one_meaning) @test(sake::guests guard::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn prot(self) -> Prot {
-        let prot = self.page.prot();
-        if self.guard { prot.guarded() } else { prot }
-    }
-
-    /// kome の権限から。
-    ///
-    /// # 契約
-    /// - 拒む: 見張りの下が五つの権限のどれでもないか、見張りのある PAGE_NOACCESS なら `None`
-    /// - 後: 権限が `prot` の指定 ([`Protection::prot`] の逆。PAGE_EXECUTE は PAGE_EXECUTE_READ と答える) @test(every_protect_value_has_one_meaning)
-    #[must_use]
-    pub fn from_prot(prot: Prot) -> Option<Protection> {
-        let page = PageProtect::from_prot(prot.unguarded())?;
-        let guard = prot.is_guarded();
-        (!guard || page != PageProtect::NoAccess).then_some(Protection { page, guard })
-    }
-}
-
-/// 保護の指定を解釈した結果。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Protect {
-    /// 扱える指定。
-    Valid(Protection),
-    /// Windows が `ERROR_INVALID_PARAMETER` で拒む指定。
-    Invalid,
-    /// 書くまでの写しの指定 (PAGE_WRITECOPY・PAGE_EXECUTE_WRITECOPY)。写像とイメージのページだけに付き、書いた後の権限を持つ。
-    WriteCopy(Protection),
-    /// 対応範囲に無い指定。
-    Unsupported(Kernel32Case),
-}
-
 /// 確定したページの `VirtualQuery` の見え方の `PAGE_*`。イメージのまだ書いていないページは、書ける権限なら
 /// 書くまでの写し (PAGE_WRITECOPY・PAGE_EXECUTE_WRITECOPY)、書けない権限ならその権限 (guest/vprotimg.golden の
 /// header.rw・header.back・data.ro)。
@@ -297,8 +149,6 @@ pub enum Protect {
 /// # 契約
 /// - 拒む: 五つの指定のどれの権限でもなければ内部の状態の誤り
 /// - 後: 書くまでの写しで書ける権限なら [`copy_protect`]、そうでなければ権限の `PAGE_*` @test(sake::guests vprotimg::the_default_host_matches_windows) @test(sake::guests imgwrite::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: `PAGE_*` は値の集まりで、範囲で述べる数ではない
 fn shown_protect(shown: Shown) -> Result<u32, End> {
     let open = shown.prot.unguarded();
     // kome の書き込み時の複製 (FILE_MAP_COPY の見え方の、まだ書いていないページ。guest/filemap.golden の view.copy.query)。
@@ -309,36 +159,6 @@ fn shown_protect(shown: Shown) -> Result<u32, End> {
         return Ok(copy_protect(open) | if shown.prot.is_guarded() { PAGE_GUARD } else { 0 });
     }
     Ok(Protection::from_prot(shown.prot).ok_or(state("PAGE_* に無い権限"))?.value())
-}
-
-/// `PAGE_*` の値を解釈する。
-///
-/// # 契約
-/// - 後: `PAGE_*` の値の解釈。六つの権限はそのまま、PAGE_NOACCESS の他の五つには PAGE_GUARD を付けられる。PAGE_GUARD だけ・PAGE_NOACCESS|PAGE_GUARD・PAGE_GUARD|PAGE_NOCACHE は無効 (guest/guard.golden の alloc.* と protect.*)。書くまでの写しは書いた後の権限の [`Protect::WriteCopy`]。他の修飾は扱わない。他は無効 @kani(protect_values_round_trip) @test(every_protect_value_has_one_meaning) @test(sake::guests guard::the_default_host_matches_windows)
-#[must_use]
-///
-/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-pub const fn protect(value: u32) -> Protect {
-    let guard = value & PAGE_GUARD != 0;
-    if guard && value & PAGE_NOCACHE != 0 {
-        return Protect::Invalid;
-    }
-    // PAGE_NOCACHE・PAGE_WRITECOMBINE は扱わない。
-    if value & 0x600 != 0 {
-        return Protect::Unsupported(Kernel32Case::PageCache);
-    }
-    let page = match value & !PAGE_GUARD {
-        0x01 if !guard => PageProtect::NoAccess,
-        0x02 => PageProtect::ReadOnly,
-        0x04 => PageProtect::ReadWrite,
-        0x20 => PageProtect::ExecuteRead,
-        0x40 => PageProtect::ExecuteReadWrite,
-        0x08 => return Protect::WriteCopy(Protection { page: PageProtect::ReadWrite, guard }),
-        0x80 => return Protect::WriteCopy(Protection { page: PageProtect::ExecuteReadWrite, guard }),
-        0x10 => PageProtect::Execute,
-        _ => return Protect::Invalid,
-    };
-    Protect::Valid(Protection { page, guard })
 }
 
 /// 利用者の範囲の確保の出どころ。`VirtualQuery` が Windows と同じ形で答えられるか、`VirtualFree` が
@@ -481,8 +301,6 @@ impl BasicInfo {
     /// # 契約
     /// - 後: 七つの 32 ビットの欄をこの順にリトルエンディアンで並べた 28 バイト @test(sake::guests vquery::the_default_host_matches_windows)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
     pub fn bytes(self) -> [u8; 28] {
         let fields = [self.base, self.allocation, self.allocation_protect, self.size, self.state, self.protect, self.kind];
         let mut out = [0u8; 28];
@@ -498,24 +316,20 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 記録した確保の長さの和 (32 ビットを超えれば u32::MAX) @test(the_krkrboot_scenario_translated_matches_windows)
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub(in crate::win) fn allocated_bytes(&self) -> u32 {
-        self.own.kernel32.allocations.values().fold(0u32, |sum, allocation| sum.saturating_add(allocation.len))
+        regions::total(self.own.kernel32.allocations.values().map(|allocation| allocation.len))
     }
 
     /// `addr` を含む確保の先頭と確保。
     fn allocation_of(&self, addr: u32) -> Option<(u32, Allocation)> {
         let (&base, &allocation) = self.own.kernel32.allocations.range(..=addr).next_back()?;
-        (addr.wrapping_sub(base) < allocation.len).then_some((base, allocation))
+        Region { base, len: allocation.len }.contains(addr).then_some((base, allocation))
     }
 
     /// `addr` を含む置いたイメージの基底。
     ///
     /// # 契約
     /// - 後: `addr` がイメージの確保の中なら、その先頭。他は `None` @test(sake::guests x64unwind::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub(in crate::win) fn image_at(&self, addr: u32) -> Option<u32> {
         self.allocation_of(addr).and_then(|(base, allocation)| matches!(allocation.origin, Origin::Image).then_some(base))
     }
@@ -537,8 +351,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: VirtualAlloc の領域でもイメージでもない確保の中なら `End`
     /// - 後: `addr` を含む VirtualAlloc の領域かイメージの先頭と長さ。どの確保にも入らなければ `None` @test(sake::guests vprotimg::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: アドレスはゲストの値で、u32 の全ての値をとる
     fn protectable_region(&self, api: &'static str, addr: u32) -> Result<Option<(u32, u32)>, End> {
         match self.allocation_of(addr) {
             None => Ok(None),
@@ -562,9 +374,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: アドレスが 32 ビットを超えれば内部の不変条件の違反。kome の失敗なら `End`
     /// - 後: 利用者の範囲で `len` バイトが入る、確保の粒度に揃った最も高い空き。無ければ `None` @test(sake::guests valloctop::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     fn find_user_top(&self, env: &Env<'_>, len: u32) -> Result<Option<Va>, End> {
         const USER_END: u32 = USER_FIRST.wrapping_add(USER_SPAN);
         let narrow = |addr: kome::GuestAddr| u32::try_from(addr.get()).map_err(|_| state("32 ビットに収まらないマッピング"));
@@ -586,10 +395,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(Err(資源))` (何も記録しない)
     /// - 後: 利用者の範囲の最も低い空きに読み書きできる確保を置き、記録してその先頭を返す @test(sake::guests vquery::the_default_host_matches_windows)
-    /// - 変える: env, self.own.kernel32
-    /// - 失敗: 変えうる env — 確定の途中で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, PageLen, Origin) -> Result<Result<Va, Resource>, End>)]
     pub fn allocate(&mut self, env: &mut Env<'_>, len: PageLen, origin: Origin) -> Result<Result<Va, Resource>, End> {
         self.allocate_as(env, len, origin, PageProtect::ReadWrite)
@@ -612,10 +417,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(Err(資源))` (何も記録しない)
     /// - 後: 利用者の範囲の最も低い空きに置いた頭のページの先頭 (VirtualQuery はイメージの頭と答える) @test(sake::guests vwalk::the_default_host_matches_windows)
-    /// - 変える: env, self.own.kernel32
-    /// - 失敗: 変えうる env — 確定の途中で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env) -> Result<Result<Va, Resource>, End>)]
     pub(in crate::win) fn place_table_header(&mut self, env: &mut Env<'_>) -> Result<Result<Va, Resource>, End> {
         let Some(base) = self.find_user(env, PAGE)? else { return Ok(Err(Resource::Mappings)) };
@@ -633,10 +434,7 @@ impl Windows {
     /// - 前: `len` と `commit` はページの倍数で、`commit` は `len` 以下 @caller
     /// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(Err(資源))` (何も記録しない)
     /// - 後: 利用者の範囲の最も低い空きを予約し、先頭の `commit` バイトを確定し、記録してその先頭を返す @test(sake::guests heapcommit::the_default_host_matches_windows)
-    /// - 変える: env, self.own.kernel32
     /// - 失敗: 変えうる env, self.own.kernel32 — 予約した後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32, Origin) -> Result<Result<Va, Resource>, End>)]
     pub(in crate::win) fn reserve_committing(&mut self, env: &mut Env<'_>, len: u32, commit: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
         let Some(base) = self.find_user(env, len)? else { return Ok(Err(Resource::Mappings)) };
@@ -647,7 +445,7 @@ impl Windows {
         if commit == 0 {
             return Ok(Ok(base));
         }
-        match self.commit_pages(env, Pages { first: base.get(), end: base.get().wrapping_add(commit) }, Prot::READ_WRITE)? {
+        match self.commit_pages(env, Region { base: base.get(), len: commit }.pages(), Prot::READ_WRITE)? {
             Ok(()) => Ok(Ok(base)),
             Err(resource) => {
                 self.release(env, base)?;
@@ -662,20 +460,16 @@ impl Windows {
     /// - 前: 範囲は予約した確保の中の、まだ確定していないページ @caller
     /// - 拒む: 並びを読めない、または戻せなければ `End`。資源が足りなければ `Ok(Err(資源))` (確定しない)
     /// - 後: 範囲を確定して読み書きできるようにする @test(sake::guests heapcommit::the_default_host_matches_windows)
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 確定したページを戻す途中で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32) -> Result<Result<(), Resource>, End>)]
     pub(in crate::win) fn commit_reserved(&mut self, env: &mut Env<'_>, first: u32, len: u32) -> Result<Result<(), Resource>, End> {
-        let end = first.checked_add(len).ok_or(state("確定の範囲の終わり"))?;
+        let end = Region { base: first, len }.end().ok_or(state("確定の範囲の終わり"))?;
         self.commit_pages(env, Pages { first, end }, Prot::READ_WRITE)
     }
 
     /// [`Windows::allocate`] で取った確保を外し、記録を消す。
     pub fn release(&mut self, env: &mut Env<'_>, base: Va) -> Result<(), End> {
         let allocation = self.own.kernel32.allocations.remove(&base.get()).ok_or(state("記録の無い確保を外す"))?;
-        self.own.kernel32.page_marks.forget(Pages { first: base.get(), end: base.get().saturating_add(allocation.len) });
+        self.own.kernel32.page_marks.forget(Region { base: base.get(), len: allocation.len }.pages());
         self.unmap(env, base, allocation.len)
     }
 
@@ -701,8 +495,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: システムの範囲の外なら内部の不変条件の違反 (利用者の範囲は記録とともに [`Windows::release`] で外す)。kome の失敗なら `End`
     /// - 後: プロセスが生きていればそのページを外す @test(sake::guests threadexit::the_default_host_matches_windows)
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 外す途中で止まる
     pub(in crate::win) fn release_system_page(&mut self, env: &mut Env<'_>, base: Va) -> Result<(), End> {
         if !(SYSTEM_FIRST..=SYSTEM_LAST).contains(&base.get()) {
             return Err(state("システムの範囲の外のページを記録なしに外す"));
@@ -729,10 +521,7 @@ impl Windows {
     /// - 前: `image` は読んだ PE のイメージ @caller
     /// - 拒む: `load::place` の拒むもの、長さ 0 のイメージなら `End`
     /// - 後: イメージを置いて確保として記録し、置いた結果を返す @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 置く途中で止まりうる。止めた実行は再開しない @test(any_damaged_library_keeps_the_runtime_whole)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない (イメージはファイルのまま)
     #[flux_rs::spec(fn(&mut Self, &mut Env, Image<A>, fn(&mut Windows, &Import) -> Result<u32, End>) -> Result<Placed, End>)]
     pub(in crate::win) fn place_image<A: Width>(&mut self, env: &mut Env<'_>, image: Image<A>, bind: fn(&mut Windows, &Import) -> Result<u32, End>) -> Result<Placed, End> {
         let size = image.size();
@@ -749,10 +538,6 @@ impl Windows {
     /// - 前: `placed` は `load::place` が `len` バイトのイメージを置いた結果 @caller
     /// - 拒む: 長さ 0 なら `End`
     /// - 後: イメージを確保として記録し、書き換えたページを覚える @test(sake::guests vquery::the_default_host_matches_windows)
-    /// - 変える: self.own.kernel32, self.core
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &Placed, u32) -> Result<(), End>)]
     fn record_image(&mut self, placed: &Placed, len: u32) -> Result<(), End> {
         let len = align_up(len, sake_mem::guest::To(PAGE)).filter(|len| *len != 0).ok_or(state("長さ 0 のイメージ"))?;
@@ -769,14 +554,12 @@ impl Windows {
     /// - 後: 0x7FFF_1000 から 0xFFFE_FFFF は WOW64 の上の半分の予約 (確保の先頭 0x7FFF_0000)。利用者の範囲の外の他は INVALID_PARAMETER。確保の中なら、そのページからの状態 (確定・予約) と
     ///   権限が同じ並び。互換層の入口・スレッドとプロセスの環境・共有のページは [`fixed`] の答え。どの確保にも無ければ、次のマッピングまでの空き (MEM_FREE、PAGE_NOACCESS) @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests vwalk::the_default_host_matches_windows)
     /// - 失敗: 何も変えない @test(sake::guests vquery::any_working_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub fn virtual_query(&self, env: &Env<'_>, addr: u32) -> Result<Result<BasicInfo, WinError>, End> {
         let unsupported = |case: Kernel32Case| End::Unsupported(Unsupported::Api { api: API_QUERY, case: case.into() });
         let page = align_down(addr, sake_mem::guest::To(PAGE));
         if (HIGH_FIRST..HIGH_END).contains(&addr) {
             let protect = PageProtect::ReadOnly.value();
-            return Ok(Ok(BasicInfo { base: page, allocation: HIGH_RESERVE, allocation_protect: protect, size: HIGH_END.wrapping_sub(page), state: MEM_RESERVE, protect: 0, kind: MEM_PRIVATE }));
+            return Ok(Ok(BasicInfo { base: page, allocation: HIGH_RESERVE, allocation_protect: protect, size: Pages { first: page, end: HIGH_END }.len(), state: MEM_RESERVE, protect: 0, kind: MEM_PRIVATE }));
         }
         if addr > USER_LIMIT {
             return Ok(Err(WinError::INVALID_PARAMETER));
@@ -804,9 +587,9 @@ impl Windows {
             Shape::Same(kind) => kind,
             Shape::Unsupported(case) => return Err(unsupported(case)),
         };
-        let end = allocation_base.checked_add(allocation.len).ok_or(state("確保の終わり"))?;
+        let end = Region { base: allocation_base, len: allocation.len }.end().ok_or(state("確保の終わり"))?;
         let (state_of, size) = self.same_run(env, Pages { first: page, end })?;
-        let next = page.wrapping_add(size);
+        let next = Region { base: page, len: size }.pages().end;
         if allocation.origin == Origin::Image && self.core.patched_pages.range(page..next).next().is_some() {
             // DYNAMIC_BASE の印の無いイメージを動かしたときの、書き換えた書き込めるページを Windows がどう答えるかは測っていない
             // (印のあるイメージは書くまでの写しのまま。guest/vwalk.golden の moved。import の表へ書いたページは書いたページと同じ
@@ -826,9 +609,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 先頭か並びの中に穴がある、またはマッピングが 32 ビットに収まらなければ `End`
     /// - 後: 先頭のページの状態 (確定ならその `PAGE_*`) と、同じ状態と見え方が続くバイト数 @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests imgwrite::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     fn same_run(&self, env: &Env<'_>, pages: Pages) -> Result<(Option<u32>, u32), End> {
         let (head, mut at) = self.mapping_run(env, pages.first, pages.end)?;
         while at < pages.end {
@@ -838,7 +618,7 @@ impl Windows {
             }
             at = next;
         }
-        Ok((head, at.wrapping_sub(pages.first)))
+        Ok((head, Pages { first: pages.first, end: at }.len()))
     }
 
     /// `at` からのマッピングの状態と、同じ見え方の終わり (`end` で切る)。書くまでの写しのページと
@@ -847,9 +627,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: `at` にマッピングが無い、またはマッピングが 32 ビットに収まらなければ `End`
     /// - 後: 確定していればその見え方の `PAGE_*` (予約だけなら `None`) と、マッピングの終わり・写しかどうかの変わり目・実行だけの印の変わり目・`end` の最も小さいもの @test(sake::guests imgwrite::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     fn mapping_run(&self, env: &Env<'_>, at: u32, end: u32) -> Result<(Option<u32>, u32), End> {
         match self.mapping_span(env, at, end)? {
             (None, until) => Ok((None, until)),
@@ -857,8 +634,7 @@ impl Windows {
                 let (copy, split) = env.copies().unwritten_run(self.core.process, &(at..until));
                 let shown = shown_protect(Shown { prot, copy })?;
                 let (execute, marked) = self.own.kernel32.page_marks.execute_run(&(at..split));
-                let guard = shown & PAGE_GUARD;
-                Ok((Some(if execute { PageProtect::Execute.value() | guard } else { shown }), marked))
+                Ok((Some(if execute { executed(shown) } else { shown }), marked))
             }
         }
     }
@@ -935,10 +711,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 扱わない種類か権限か範囲なら `End`
     /// - 後: 無効な種類・権限・大きさは INVALID_PARAMETER。新しい領域なら予約して (求めれば確定して) その先頭 (場所を任され MEM_TOP_DOWN なら最も高い空き)。予約した領域の中の確定ならそのページを確定してその先頭。範囲が違えば INVALID_ADDRESS、資源が足りなければ NOT_ENOUGH_MEMORY @test(sake::headless the_default_host_matches_windows)
-    /// - 変える: env, self.own.kernel32
     /// - 失敗: 変えうる env, self.own.kernel32 — 予約した後や確定を戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, Va, DataLength, Number, Wanted) -> Result<Result<u32, WinError>, End>)]
     pub fn virtual_alloc(
         &mut self,
@@ -961,7 +734,7 @@ impl Windows {
         let page_protect = match protect(protect_value) {
             Protect::Valid(page_protect) => page_protect,
             Protect::Invalid | Protect::WriteCopy(_) => return Ok(Err(WinError::INVALID_PARAMETER)),
-            Protect::Unsupported(case) => return Err(unsupported(case)),
+            Protect::PageCache => return Err(unsupported(Kernel32Case::PageCache)),
         };
         // 初めの 64 KiB の中の番地は、種類によらず拒む (guest/othermem.golden の alloc committed の low)。
         if size == 0 || (1..USER_FIRST).contains(&addr) {
@@ -980,7 +753,7 @@ impl Windows {
                 if self.commit_pages(env, pages, page_protect.prot())?.is_err() {
                     return Ok(Err(WinError::NOT_ENOUGH_MEMORY));
                 }
-                self.own.kernel32.page_marks.changed(pages, Changed { execute: page_protect.page == PageProtect::Execute, faults: faults(page_protect.prot()) });
+                self.own.kernel32.page_marks.changed(pages, Changed { execute: page_protect.page() == PageProtect::Execute, faults: faults(page_protect.prot()) });
                 Ok(Ok(pages.first))
             }
         }
@@ -992,10 +765,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 扱わない権限か確保 (イメージでない確保への書くまでの写しの指定を含む) なら `End`
     /// - 後: 無効な権限か大きさ 0 は INVALID_PARAMETER。範囲の全てのページが VirtualAlloc の領域かイメージの中で確定していれば権限を変えて、先頭のページの前の見え方 (イメージのまだ書いていないページで書ける権限なら PAGE_WRITECOPY・PAGE_EXECUTE_WRITECOPY)。イメージへの PAGE_WRITECOPY・PAGE_EXECUTE_WRITECOPY は書いた後の権限で置き、まだ書いていないページは写しのまま。違えば INVALID_ADDRESS。写像の見え方の中は [`Windows::protect_view`] の答え。失敗には受け取り先へ書く値 (無効な指定は 0、確定していないページは PAGE_NOACCESS) を添える @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests vprotimg::the_default_host_matches_windows) @test(sake::guests filemap::the_default_host_matches_windows)
-    /// - 変える: env, self.own.kernel32
     /// - 失敗: 変えうる env — 権限を変える途中で止まる @test(sake::guests vquery::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, Va, DataLength, Wanted) -> Result<Result<u32, (WinError, u32)>, End>)]
     pub fn virtual_protect(&mut self, env: &mut Env<'_>, addr: Va, size: DataLength, protect_value: Wanted) -> Result<Result<u32, (WinError, u32)>, End> {
         let (addr, size, protect_value) = (addr.get(), size.0, protect_value.0);
@@ -1011,10 +781,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 扱わない権限か確保 (イメージでない確保への書くまでの写しの指定を含む) なら `End`
     /// - 後: [`Windows::virtual_protect`] の、見え方でない確保の答え @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests vprotimg::the_default_host_matches_windows)
-    /// - 変える: env, self.own.kernel32
     /// - 失敗: 変えうる env — 権限を変える途中で止まる @test(sake::guests vquery::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32, u32) -> Result<Result<u32, WinError>, End>)]
     fn protect_private(&mut self, env: &mut Env<'_>, addr: u32, size: u32, protect_value: u32) -> Result<Result<u32, WinError>, End> {
         const API: &str = "VirtualProtect";
@@ -1023,11 +790,11 @@ impl Windows {
             Protect::Valid(page_protect) => page_protect,
             // イメージのページの書くまでの写しの指定は、書いた後の権限で置き、まだ書いていないページは写しのまま
             // 見せる (guest/vprotimg.golden の data.writecopy・data.after_write・text.exec_writecopy)。
-            Protect::WriteCopy(written) if image && !written.guard => written,
+            Protect::WriteCopy(written) if image && !written.is_guarded() => written,
             Protect::WriteCopy(_) if image => return Err(End::Unsupported(Unsupported::Api { api: API, case: Kernel32Case::PageWriteCopy.into() })),
             // 自分だけのメモリには付かない (guest/othermem.golden の page protection=0x00000008・0x00000080)。
             Protect::Invalid | Protect::WriteCopy(_) => return Ok(Err(WinError::INVALID_PARAMETER)),
-            Protect::Unsupported(case) => return Err(End::Unsupported(Unsupported::Api { api: API, case: case.into() })),
+            Protect::PageCache => return Err(End::Unsupported(Unsupported::Api { api: API, case: Kernel32Case::PageCache.into() })),
         };
         if size == 0 {
             return Ok(Err(WinError::INVALID_PARAMETER));
@@ -1050,7 +817,7 @@ impl Windows {
                 or_limit(env.protect(self.core.process, range, page_protect.prot()))?.map_err(End::Limit).map(|_| ())?;
             }
         }
-        self.own.kernel32.page_marks.changed(pages, Changed { execute: page_protect.page == PageProtect::Execute, faults: faults(page_protect.prot()) });
+        self.own.kernel32.page_marks.changed(pages, Changed { execute: page_protect.page() == PageProtect::Execute, faults: faults(page_protect.prot()) });
         Ok(Ok(old))
     }
 
@@ -1088,12 +855,12 @@ impl Windows {
         }
         self.own.kernel32.allocations.insert(base, Allocation { len, protect: page_protect.value(), origin: Origin::Virtual });
         if commit {
-            let pages = Pages { first: base, end: base.wrapping_add(len) };
+            let pages = Region { base, len }.pages();
             if self.commit_pages(env, pages, page_protect.prot())?.is_err() {
                 self.release(env, Va::new(base))?;
                 return Ok(Err(WinError::NOT_ENOUGH_MEMORY));
             }
-            self.own.kernel32.page_marks.changed(pages, Changed { execute: page_protect.page == PageProtect::Execute, faults: faults(page_protect.prot()) });
+            self.own.kernel32.page_marks.changed(pages, Changed { execute: page_protect.page() == PageProtect::Execute, faults: faults(page_protect.prot()) });
         }
         Ok(Ok(base))
     }
@@ -1103,10 +870,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 領域の途中からの長さ 0 の MEM_DECOMMIT、または外せなければ `End`
     /// - 後: MEM_RELEASE は領域の先頭で長さ 0 なら領域を全て外す。MEM_DECOMMIT は領域の中の確定したページを予約へ戻す。違えば INVALID_PARAMETER か INVALID_ADDRESS @test(sake::headless the_default_host_matches_windows)
-    /// - 変える: env, self.own.kernel32
     /// - 失敗: 変えうる env, self.own.kernel32 — 覚えを消した後や戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, Va, DataLength, Number) -> Result<Result<(), WinError>, End>)]
     pub fn virtual_free(&mut self, env: &mut Env<'_>, addr: Va, size: DataLength, kind: Number) -> Result<Result<(), WinError>, End> {
         let (addr, size, kind) = (addr.get(), size.0, kind.0);
@@ -1139,7 +903,7 @@ impl Windows {
                             case: Kernel32Case::PartialDecommitZero.into(),
                         }));
                     }
-                    Pages { first: base, end: base.wrapping_add(len) }
+                    Region { base, len }.pages()
                 } else {
                     match Pages::covering(Span { start: addr, len: size }) {
                         Some(pages) if pages.within(Span { start: base, len }) => pages,
@@ -1166,7 +930,7 @@ fn faults(prot: Prot) -> bool {
 
 /// `page` から `end` までの空き。
 const fn free(page: u32, end: u32) -> BasicInfo {
-    BasicInfo { base: page, allocation: 0, allocation_protect: 0, size: end.wrapping_sub(page), state: MEM_FREE, protect: PageProtect::NoAccess.value(), kind: 0 }
+    BasicInfo { base: page, allocation: 0, allocation_protect: 0, size: Pages { first: page, end }.len(), state: MEM_FREE, protect: PageProtect::NoAccess.value(), kind: 0 }
 }
 
 #[cfg(kani)]
@@ -1183,33 +947,6 @@ pub use self::view::View;
 mod tests {
     use super::*;
 
-    #[test]
-    fn every_protect_value_has_one_meaning() {
-        let valid = [(0x01, PageProtect::NoAccess), (0x02, PageProtect::ReadOnly), (0x04, PageProtect::ReadWrite), (0x10, PageProtect::Execute), (0x20, PageProtect::ExecuteRead), (0x40, PageProtect::ExecuteReadWrite)];
-        for value in 0..0x800u32 {
-            let guard = value & PAGE_GUARD != 0;
-            let page = valid.iter().find(|(raw, _)| *raw == value & !PAGE_GUARD).map(|(_, page)| *page);
-            let expected = page.filter(|page| !guard || *page != PageProtect::NoAccess).map(|page| Protection { page, guard });
-            match protect(value) {
-                Protect::Valid(protection) => {
-                    assert_eq!(Some(protection), expected, "{value:#x}");
-                    assert_eq!(protection.value(), value, "{value:#x}");
-                    let page = if protection.page == PageProtect::Execute { PageProtect::ExecuteRead } else { protection.page };
-                    assert_eq!(Protection::from_prot(protection.prot()), Some(Protection { page, guard }), "{value:#x}");
-                    assert_eq!(PageProtect::from_prot(protection.page.prot()), Some(page), "{value:#x}");
-                }
-                Protect::Invalid => assert!(expected.is_none() && (value & 0x600 == 0 || guard && value & PAGE_NOCACHE != 0) && ![0x08, 0x80].contains(&(value & !PAGE_GUARD)), "{value:#x}"),
-                Protect::WriteCopy(written) => {
-                    let page = if value & 0x08 != 0 { PageProtect::ReadWrite } else { PageProtect::ExecuteReadWrite };
-                    assert!([0x08, 0x80].contains(&(value & !PAGE_GUARD)) && written == Protection { page, guard }, "{value:#x}");
-                }
-                Protect::Unsupported(_) => assert!(expected.is_none() && !(guard && value & PAGE_NOCACHE != 0), "{value:#x}"),
-            }
-        }
-        assert_eq!(Protection::plain(PageProtect::ReadWrite).value(), 0x04);
-        assert_eq!(Protection::from_prot(Prot::NONE.guarded()), None);
-    }
-
     /// 入口の範囲は両端を含み、隣の番地は含まない。
     #[test]
     fn the_entries_are_found_at_both_ends() {
@@ -1218,12 +955,10 @@ mod tests {
         assert_eq!([at(super::USER_LAST), at(super::GATE_LAST + 1)], [false, false]);
     }
 
-    /// 両端を含むので、一点の範囲は 1 バイト、ゲートの範囲は 64 KiB、利用者の範囲は 2 GiB から下の 64 KiB と
-    /// ゲートから上の 1 MiB を引いた大きさ、システムの範囲は 256 KiB。
+    /// ゲートの範囲は 64 KiB、利用者の範囲は 2 GiB から下の 64 KiB とゲートから上の 1 MiB を引いた大きさ、
+    /// システムの範囲は 256 KiB。
     #[test]
-    fn spans_count_both_ends() {
-        assert_eq!(span(5, 5), 1);
-        assert_eq!(span(0, u32::MAX - 1), u32::MAX);
+    fn the_ranges_have_their_measured_sizes() {
         assert_eq!(USER_SPAN, 0x7FEF_0000);
         assert_eq!(SYSTEM_SPAN, 0x4_0000);
     }

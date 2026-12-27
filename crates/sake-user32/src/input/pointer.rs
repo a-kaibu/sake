@@ -49,8 +49,6 @@ const DOUBLED_ABOVE: u32 = 6;
 /// # 契約
 /// - 拒む: 無し
 /// - 後: 大きさが 6 までの動きはそのまま、越えれば半分 (0 へ切り捨てる) @test(sake::guests dinput5::the_default_host_matches_windows) @kani(user_pointer_unaccelerated)
-///
-/// 篩型で絞らない: 動きはどの値でも (比べて割るだけ)
 #[must_use]
 pub const fn unaccelerated(moved: i32) -> i32 {
     if moved.unsigned_abs() > DOUBLED_ABOVE { moved / 2 } else { moved }
@@ -120,7 +118,6 @@ impl Pointer {
     ///
     /// # 契約
     /// - 後: 合計に `more` を足す @kani(user_pointer_travel)
-    /// - 変える: self
     pub const fn moved(&mut self, more: Travel) {
         self.travel = self.travel.and(more);
     }
@@ -129,7 +126,6 @@ impl Pointer {
     ///
     /// # 契約
     /// - 後: 前の位置からの動き ([`Pointer::carried`]) を合計に足し、`to` を覚える @kani(user_pointer_travel)
-    /// - 変える: self
     pub const fn host_moved(&mut self, to: Point) {
         let from = self.at;
         self.at = to;
@@ -140,7 +136,6 @@ impl Pointer {
     ///
     /// # 契約
     /// - 後: 軸ごとに、差の [`unaccelerated`] を合計に足す @test(sake::guests dinput5::the_default_host_matches_windows) @kani(user_pointer_travel)
-    /// - 変える: self
     pub const fn carried(&mut self, from: Point, to: Point) {
         self.moved(Travel { x: unaccelerated(to.x.wrapping_sub(from.x)), y: unaccelerated(to.y.wrapping_sub(from.y)), wheel: 0 });
     }
@@ -149,7 +144,6 @@ impl Pointer {
     ///
     /// # 契約
     /// - 後: [`Pointer::carried`] と同じ動きを合計に足し、機器の合計 ([`Moves::device`]) は変えない @test(sake::guests dinputformat::the_default_host_matches_windows) @kani(user_pointer_travel)
-    /// - 変える: self
     pub const fn placed(&mut self, from: Point, to: Point) {
         let before = self.travel;
         self.carried(from, to);
@@ -169,7 +163,6 @@ impl Pointer {
     ///
     /// # 契約
     /// - 後: そのボタンを押しているかは `down`。他のボタンは変えない @kani(user_pointer_buttons)
-    /// - 変える: self
     pub fn press(&mut self, button: Button, down: bool) {
         if let Some(held) = self.buttons.get_mut(slot(button)) {
             *held = down;
@@ -180,8 +173,6 @@ impl Pointer {
     ///
     /// # 契約
     /// - 後: 押しているボタンが 0x80、他は 0 @test(sake::guests dinput5::the_default_host_matches_windows) @kani(user_pointer_buttons)
-    ///
-    /// 篩型で絞らない: どのボタンの組でも (並べるだけ)
     #[must_use]
     pub fn buttons(&self) -> [u8; 3] {
         self.buttons.map(|held| if held { 0x80 } else { 0 })
@@ -193,8 +184,6 @@ impl Pointer {
 /// # 契約
 /// - 拒む: 0 から 65535 でない座標なら `None`
 /// - 後: 画面を 65536 に分けた座標のある画素 @test(sake::guests dinput5::the_default_host_matches_windows) @kani(user_absolute_pixel)
-///
-/// 篩型で絞らない: 座標と長さはどの値でも (座標の範囲を確かめる)
 #[must_use]
 pub fn absolute_pixel(at: i32, extent: i32) -> Option<i32> {
     match at {

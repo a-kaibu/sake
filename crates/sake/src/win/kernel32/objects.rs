@@ -63,7 +63,7 @@ pub struct Entry {
 /// ハンドルを閉じた結果。
 #[must_use]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Closed {
+pub enum Closed {
     /// まだ他のハンドルが開いている。
     Open,
     /// 最後のハンドルだった (名前も消えた)。
@@ -85,10 +85,7 @@ impl Objects {
     /// 名前 `name` のオブジェクト。
     ///
     /// # 契約
-    /// - 拒む: なし
     /// - 後: 名前の表にあればそのオブジェクト (種類つき)、無ければ None @test(sake::guests namedmutex::the_default_host_matches_windows)
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
     #[must_use]
     pub fn find(&self, name: &ObjectName) -> Option<Shared> {
         self.names.get(name).copied()
@@ -100,8 +97,6 @@ impl Objects {
     /// - 前: `object` の最初のハンドルは表に入れた、`name` は名前の表に無い @caller
     /// - 拒む: `object` か `name` が既にあれば `state` の失敗
     /// - 後: ハンドルの数は 1 で、名前があれば名前から `object` を引ける @test(sake::guests namedmutex::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub fn insert(&mut self, object: Shared, name: Option<ObjectName>) -> Result<(), End> {
         if self.entries.contains_key(&object) {
             return Err(state("登録するオブジェクトが既にある"));
@@ -122,8 +117,6 @@ impl Objects {
     /// - 前: `object` の新しいハンドルを表に入れた @caller
     /// - 拒む: 登録が無いか、ハンドルの数が溢れれば `state` の失敗
     /// - 後: ハンドルの数が一つ増える @test(sake::guests namedmutex::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub fn opened(&mut self, object: Shared) -> Result<(), End> {
         let entry = self.entries.get_mut(&object).ok_or(state("開いたオブジェクトの登録が無い"))?;
         entry.handles = entry.handles.checked_add(1).ok_or(state("オブジェクトのハンドルの数"))?;
@@ -136,9 +129,7 @@ impl Objects {
     /// - 前: `object` のハンドルは表から外した @caller
     /// - 拒む: 登録が無いか、数が 0 なら `state` の失敗
     /// - 後: ハンドルの数が一つ減る。0 になれば登録と名前が無くなって `Last`、他は `Open` @test(sake::guests namedmutex::the_default_host_matches_windows) @test(sake::guests mutex::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    pub(in crate::win) fn closed(&mut self, object: Shared) -> Result<Closed, End> {
+    pub fn closed(&mut self, object: Shared) -> Result<Closed, End> {
         let entry = self.entries.get_mut(&object).ok_or(state("閉じるオブジェクトの登録が無い"))?;
         let handles = entry.handles.checked_sub(1).ok_or(state("オブジェクトのハンドルの数"))?;
         if handles != 0 {

@@ -148,8 +148,6 @@ impl Step {
     ///
     /// # 契約
     /// - 後: 値の引数の送る段 @test(sake::guests dlgspy::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号と引数はどの値でも (写すだけ)
     #[must_use]
     pub const fn tell(hwnd: Hwnd, words: Words) -> Step {
         Step::Send(Send::values(hwnd, words))

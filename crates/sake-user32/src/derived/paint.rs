@@ -109,8 +109,6 @@ fn painted(user: &User, hwnd: Hwnd) -> Option<(&Window, &Derived)> {
 ///
 /// # 契約
 /// - 後: `length` でない答えなら止まる WM_GETTEXTLENGTH の段 @test(sake::wizard wizpaint_matches_japanese_windows) @test(sake::wizard wizrun_matches_japanese_windows)
-///
-/// 篩型で絞らない: 長さはどの値でも (写すだけ)
 #[flux_rs::spec(fn(Hwnd, u32) -> Step)]
 const fn ask_length(hwnd: Hwnd, length: u32) -> Step {
     Step::Send(Send { hwnd, message: WM_GETTEXTLENGTH, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Equals(length) })
@@ -121,8 +119,6 @@ const fn ask_length(hwnd: Hwnd, length: u32) -> Step {
 /// # 契約
 /// - 拒む: 空の文字 (尋ね方を測っていない) と、変換できない文字は `End`
 /// - 後: 違う長さか文字を答えれば止まる段の並び @test(sake::wizard wizpaint_matches_japanese_windows) @test(sake::wizard wizja_matches_japanese_windows)
-///
-/// 篩型で絞らない: 文字はどの長さでも (数えるだけ)
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd, &Wide, usize) -> Result<Vec<Step>, End>)]
 fn ask_text(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, text: &Wide, pairs: usize) -> Result<Vec<Step>, End> {
     let refuse = || unsupported(API, User32Case::UnmeasuredControlFace);
@@ -145,8 +141,6 @@ fn ask_text(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, text: &Wide, pairs: usize) -> R
 /// # 契約
 /// - 拒む: 全体でない更新の領域なら `End`
 /// - 後: 領域と段 @test(sake::wizard wizrich_matches_japanese_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<(Region, Vec<Step>), End>)]
 pub(crate) fn begin(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Region, Vec<Step>), End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
@@ -163,7 +157,6 @@ pub(crate) fn begin(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Region, Vec<
 /// # 契約
 /// - 拒む: 測っていない大きさ、[`begin`] と [`ask_text`] の拒むものなら `End`
 /// - 後: 消去を求められていれば最後のエラーを変えずに自分へ WM_ERASEBKGND を送り (guest/wizrich.ja-golden)、このファイルの頭の順の列を始めて 0 @test(sake::wizard wizpaint_matches_japanese_windows) @test(sake::wizard wizrich_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 pub(super) fn button(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let (_, mut steps) = begin(ctx, hwnd)?;
@@ -178,7 +171,6 @@ pub(super) fn button(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, E
 /// # 契約
 /// - 拒む: [`face_steps`] の拒むものなら `End`
 /// - 後: 最後のエラーを 0 にし、ウィンドウの DC で親へ WM_CTLCOLORBTN を送ってから、全体を [`face_steps`] で描いて TRUE を返す列を始める。更新の領域は変えない @test(sake::wizard wizmemo_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 pub(super) fn renamed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
@@ -198,7 +190,6 @@ pub(super) fn renamed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, 
 /// # 契約
 /// - 拒む: 測っていない大きさと、[`ask_text`] の拒むものなら `End`
 /// - 後: このファイルの頭の順の段 @test(sake::wizard wizpaint_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 fn face_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("描くボタンが無い"))?;
@@ -234,7 +225,6 @@ fn face_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>, End>
 /// # 契約
 /// - 拒む: 測っていない大きさ、[`ask_text`] の拒むものなら `End`
 /// - 後: 隠さない状態にし、このファイルの頭の順でその場で描き、最後のエラーを 0 にして 0 を返す列を始める。更新の領域は変えない @test(sake::wizard wizcues_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 状態を替えた後で止まる
 pub(super) fn cued(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
@@ -260,8 +250,6 @@ pub(super) fn cued(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End
 ///
 /// # 契約
 /// - 後: 0 でない答えなら止まる WM_NOTIFY の段 @test(sake::wizard wizpaint_matches_japanese_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[flux_rs::spec(fn((Hwnd, u32), Hwnd, Hgdi, u32) -> Step)]
 const fn draw_notice((parent, id): (Hwnd, u32), button: Hwnd, dc: Hgdi, stage: u32) -> Step {
     Step::Send(Send { hwnd: parent, message: WM_NOTIFY, wparam: Param::Value(id), lparam: Param::CustomDraw { button, dc, stage }, check: Check::Equals(0) })
@@ -272,10 +260,7 @@ const fn draw_notice((parent, id): (Hwnd, u32), button: Hwnd, dc: Hgdi, stage: u
 /// # 契約
 /// - 拒む: [`ask_text`] の拒むもの、残った消去なら `End`
 /// - 後: 更新の領域へ [`write_steps`] で描いて更新の領域を空にし、0 を返す列を始める @test(sake::wizard wizpaint_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (選ぶだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn label(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("描く文字が無い"))?;
@@ -294,10 +279,7 @@ pub(super) fn label(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Resul
 /// # 契約
 /// - 拒む: [`ask_text`] の拒むものなら `End`
 /// - 後: 全体を [`write_steps`] で描き、文字が空でなければ最後のエラーを 0 にして、TRUE を返す列を始める。更新の領域は変えない @test(sake::wizard wiznext_matches_japanese_windows) @test(sake::wizard wizrun_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (選ぶだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn rewritten(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<Reply, End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
@@ -314,10 +296,7 @@ pub(super) fn rewritten(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> R
 /// # 契約
 /// - 拒む: [`ask_text`] の拒むものなら `End`
 /// - 後: このファイルの頭の順の段 @test(sake::wizard wizpaint_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
-///
-/// 篩型で絞らない: 領域はどの形でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, Region) -> Result<Vec<Step>, End>)]
 fn write_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32, area: Region) -> Result<Vec<Step>, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("描く文字が無い"))?;
@@ -337,8 +316,6 @@ fn write_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32, area: Region)
 /// # 契約
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
 /// - 後: 見えていれば更新の領域がクライアントの全体で、消去の求めは変えない @test(sake::wizard wizpaint_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
 pub(super) fn focus_moved(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
     if super::super::family::shown(ctx.dll(), hwnd) {
@@ -352,8 +329,6 @@ pub(super) fn focus_moved(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(),
 /// # 契約
 /// - 拒む: 無いボタンは内部の不変条件の違反
 /// - 後: 通知の頭・段 `stage`・DC・クライアントの全体・状態 ([`item_state`]) @test(sake::wizard wizpaint_matches_japanese_windows)
-///
-/// 篩型で絞らない: 段はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&User, Hwnd, Hgdi, u32) -> Result<Vec<u8>, End>)]
 pub(crate) fn custom_draw(user: &User, hwnd: Hwnd, dc: Hgdi, stage: u32) -> Result<Vec<u8>, End> {
     let window = user.window(hwnd.0).ok_or(state("描くボタンが無い"))?;
@@ -367,8 +342,6 @@ pub(crate) fn custom_draw(user: &User, hwnd: Hwnd, dc: Hgdi, stage: u32) -> Resu
 ///
 /// # 契約
 /// - 後: フォーカスがあれば CDIS_FOCUS、点線と下線を隠していなければ CDIS_SHOWKEYBOARDCUES @kani(user_themed_button_state)
-///
-/// 篩型で絞らない: 真偽を写すだけ
 #[must_use]
 #[flux_rs::spec(fn(bool, bool) -> u32)]
 const fn item_state(focused: bool, hidden: bool) -> u32 {
@@ -381,8 +354,6 @@ const fn item_state(focused: bool, hidden: bool) -> u32 {
 /// # 契約
 /// - 拒む: 既定の ANSI コードページにできない文字は `End`
 /// - 後: ウィンドウの文字の後ろを 0 で埋めた `room` バイト。無いウィンドウは全て 0 @test(sake::wizard wizpaint_matches_japanese_windows)
-///
-/// 篩型で絞らない: 大きさは [`ask_text`] が決めたもの
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd, u32) -> Result<Vec<u8>, End>)]
 pub(crate) fn answered_text(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, room: u32) -> Result<Vec<u8>, End> {
     let mut bytes = match ctx.dll().window(hwnd.0) {
@@ -398,10 +369,6 @@ pub(crate) fn answered_text(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, room: u32) -> R
 /// # 契約
 /// - 拒む: ボタンの COLOR_3DFACE の単色でないブラシか、黒でない文字の色。文字の DC の背景の色と違うブラシ。[`write`] の拒むもの
 /// - 後: ボタンと入力欄 ([`super::ink::colored`]) は確かめるだけ。一覧は答えを見ずに、背景を塗らない DC にする。文字は面を塗り、折り返した行を書いた @test(sake::wizard wizpaint_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hgdi, u32) -> Result<(), End>)]
 pub(crate) fn colored(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, brush: u32) -> Result<(), End> {
     let Some((window, derived)) = painted(ctx.dll(), hwnd) else { return Ok(()) };
@@ -440,10 +407,6 @@ pub(crate) fn colored(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, brush: 
 /// # 契約
 /// - 拒む: 変換できない文字、[`super::super::drawtext::wrapped_rows`] と [`needs::draw_look`] の拒むもの
 /// - 後: 塗りと行を描いた @test(sake::wizard wizpaint_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (切り抜く)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hgdi, (Hgdi, Rgb), (u32, u32)) -> Result<(), End>)]
 fn write(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, (brush, text): (Hgdi, Rgb), (width, height): (u32, u32)) -> Result<(), End> {
     let refuse = || unsupported(API, User32Case::UnmeasuredControlFace);
@@ -466,8 +429,6 @@ fn write(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, (brush, text): (Hgdi
 /// # 契約
 /// - 拒む: [`super::super::control::paint::label`] と [`needs::draw_look`] の拒むもの
 /// - 後: & を解いた文字を黒で、幅と高さの真ん中に書いた @test(sake::wizard wizpaint_matches_japanese_windows) @test(sake::wizard wiznext_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
 fn caption(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<(), End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("描くボタンが無い"))?;
     let (width, height) = window.client().size();
@@ -491,8 +452,6 @@ fn caption(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<(), End>
 /// # 契約
 /// - 拒む: 親の描いた背景が COLOR_3DFACE の一色でないボタンの面 (隅の色が混ざる)、[`caption`] の拒むもの
 /// - 後: [`Stage`] の通り。手続きが壊したウィンドウは、DC を消すだけ @test(sake::wizard wizpaint_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
 pub(crate) fn advance(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, stage: Stage) -> Result<(), End> {
     let found = painted(ctx.dll(), hwnd).map(|(window, derived)| (window.client(), (window.family, window.window), derived.clone()));
     match (stage, found) {
@@ -577,7 +536,6 @@ pub(crate) fn advance(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, stage: 
 ///
 /// # 契約
 /// - 後: [`sake_gdi32::windowed::WindowSurfaces::present`] と同じ @test(sake::wizard wizpaint_matches_japanese_windows)
-/// - 変える: ctx
 pub(super) fn present(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) {
     super::super::needs::present(ctx, hwnd);
 }

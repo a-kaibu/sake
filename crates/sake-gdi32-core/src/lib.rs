@@ -16,6 +16,8 @@ pub mod look;
 pub mod metafile;
 pub mod packed;
 pub mod placement;
+pub mod shared;
+pub mod sprite;
 pub mod surface;
 
 /// 進み具合の棒の上を流れる光の幅。

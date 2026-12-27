@@ -10,8 +10,6 @@ const LOGPIXELSY: i32 = 96;
 ///
 /// # 契約
 /// - 後: x と cx は MulDiv(値, 横, 4)、y と cy は MulDiv(値, 縦, 8) (Windows 実機 guest/dialog.golden の map と子の rect) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_dialog_units_to_pixels)
-///
-/// 篩型で絞らない: 値はどの値でも (MulDiv で計算する)
 #[must_use]
 pub fn to_pixels([x, y, cx, cy]: [i32; 4], (across, down): (i32, i32)) -> [i32; 4] {
     let (across, down) = (Ratio { num: across, den: 4 }, Ratio { num: down, den: 8 });
@@ -23,8 +21,6 @@ pub fn to_pixels([x, y, cx, cy]: [i32; 4], (across, down): (i32, i32)) -> [i32; 
 /// # 契約
 /// - 拒む: 左端が 32 ビットに収まらなければ `None`
 /// - 後: `low` + (`high` - `low` - `size`) / 2 (0 へ向けて切り捨て) @kani(user_dialog_centered)
-///
-/// 篩型で絞らない: 値はどの値でも (64 ビットで計算して収まらなければ拒む)
 #[must_use]
 pub fn centered(range: Range<i32>, size: i32) -> Option<i32> {
     let Range { start: low, end: high } = range;
@@ -36,8 +32,6 @@ pub fn centered(range: Range<i32>, size: i32) -> Option<i32> {
 ///
 /// # 契約
 /// - 後: 8 ポイントは -11 (Windows 実機 guest/dialog.golden の font.height) @test(sake::guests dialog::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ポイントはどの値でも (MulDiv で計算する)
 #[must_use]
 pub(super) fn font_height(points: u16) -> i32 {
     mul_div(i32::from(points), Ratio { num: LOGPIXELSY, den: 72 }).saturating_neg()

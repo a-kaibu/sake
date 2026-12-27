@@ -60,6 +60,7 @@ use sake_save::Save;
 use sake_ordered::BTreeMap;
 
 use crate::win::handles::Handle;
+use sake_kernel32_core::critical::records::{Records, Section};
 
 /// kernel32 の状態 (プロセスの [`crate::win::Windows`] の一部)。
 #[derive(Debug, Save)]
@@ -90,13 +91,13 @@ pub struct Kernel32 {
     pub finds: find::Finds,
     /// クリティカルセクション: ゲストの構造のアドレスから、所有の状態へ。
     #[save(9)]
-    pub sections: BTreeMap<u32, sync::Section>,
+    pub sections: BTreeMap<u32, Section>,
     /// 待たせたセクションの記録の置き場の使い方。
     #[save(10)]
-    pub section_records: sync::Records,
+    pub section_records: Records,
     /// 錠・条件変数・一度だけの初期化で待つスレッドの列。
     #[save(11)]
-    pub(in crate::win) parking: park::Parking,
+    pub parking: park::Parking,
     /// パイプ (システム全体)。
     #[save(12)]
     pub pipes: pipe::Pipes,
@@ -235,7 +236,7 @@ impl Default for Kernel32 {
             settings: settings::Settings::START,
             finds: find::Finds::default(),
             sections: BTreeMap::new(),
-            section_records: sync::Records::default(),
+            section_records: Records::default(),
             parking: park::Parking::default(),
             pipes: pipe::Pipes::default(),
             null_position: 0,

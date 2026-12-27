@@ -50,8 +50,6 @@ pub(super) struct Exposed {
 ///
 /// # 契約
 /// - 後: 左上が原点の、幅と高さの同じ矩形 @test(sake::guests formmove::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 四辺はどの値でも (大きさを取るだけ)
 fn extent(rect: Rect) -> Area {
     let (width, height) = rect.size();
     Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) })
@@ -61,8 +59,6 @@ fn extent(rect: Rect) -> Area {
 ///
 /// # 契約
 /// - 後: 描いてある所は前と後のクライアントの (左上をそろえた) 重なりから `update` を除いたもの。更新の領域は新しいクライアントの残り、枠の領域は前と後のウィンドウと (クライアントと共に動いた) `update` の和の残り @test(resizing_repaints_all_but_the_drawn_client) @test(sake::guests formmove::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 四辺はどの値でも (領域を引くだけ)
 pub(super) fn resized(old: [Rect; 2], new: [Rect; 2], update: &Region) -> Exposed {
     let [old_window, old_client] = old;
     let [new_window, new_client] = new;
@@ -81,8 +77,6 @@ pub(super) fn resized(old: [Rect; 2], new: [Rect; 2], update: &Region) -> Expose
 ///
 /// # 契約
 /// - 後: 前のウィンドウから後のウィンドウを除いた所と、動いた `update` の和 @test(moving_repaints_the_uncovered_and_pending_parts) @test(sake::guests formmove::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 四辺はどの値でも (領域を引くだけ)
 pub(super) fn moved(old: Rect, new: [Rect; 2], update: &Region) -> Region {
     let [window, client] = new;
     let uncovered = combine_scanline(&[area(old)], &[area(window)], Mode::Diff);
@@ -95,8 +89,6 @@ pub(super) fn moved(old: Rect, new: [Rect; 2], update: &Region) -> Region {
 /// # 契約
 /// - 拒む: 前面で活性でない、題名の欄が無いかポップアップか子かスクロールバーの様式かメニューの行のあるなら、その場合 @kani(user_reshape_style_case)
 /// - 後: 測った形なら `Ok(())`
-///
-/// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
 pub(super) const fn style_case(foreground: bool, style: u32, menu: bool) -> Result<(), User32Case> {
     if !foreground {
         return Err(User32Case::ReshapeInactive);
@@ -113,8 +105,6 @@ pub(super) const fn style_case(foreground: bool, style: u32, menu: bool) -> Resu
 /// # 契約
 /// - 拒む: 子のある、アイコンをまだ尋ねていない、他の見えるウィンドウに重なるなら、その場合 @kani(user_reshape_around_case)
 /// - 後: 測った形なら `Ok(())`
-///
-/// 篩型で絞らない: 整数を受け取らない
 pub(super) const fn around_case(children: bool, asked: bool, covers: bool) -> Result<(), User32Case> {
     if children {
         return Err(User32Case::ReshapeWithChildren);
@@ -144,11 +134,7 @@ pub(super) fn reshape_case(user: &User, handle: Hwnd, window: &Window) -> Result
 /// - 前: `flags` は [`MOVE_FLAGS`] か [`SIZE_FLAGS`] か [`STAY_FLAGS`] @caller
 /// - 拒む: 無いウィンドウ、長方形を変えるときの [`reshape_case`] の拒む形、WM_GETMINMAXINFO の既定の範囲が大きさを変える形なら `End`
 /// - 後: 移す先を覚えて、このモジュールの始めに書いた列を始めて TRUE @test(sake::guests formmove::the_default_host_matches_windows) @test(sake::guests qlieform::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
-///
-/// 篩型で絞らない: 番地や長方形はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, [i32; 4], u32) -> Result<Reply, End>)]
 pub(super) fn reshape(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, given: [i32; 4], flags: u32) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";
@@ -194,8 +180,6 @@ pub(super) fn reshape(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, given: [i32; 4], f
 ///
 /// # 契約
 /// - 後: 上の二つの段と、メニューの行があればその間に最後のエラーを 0 にする段 @test(sake::guests formmove::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
 pub(super) fn repaint(hwnd: Hwnd, row: bool) -> Vec<Step> {
     let mut steps = vec![Step::Send(Send { hwnd, message: WM_NCPAINT, wparam: Param::Exposed(hwnd), lparam: Param::Value(0), check: Check::Nothing })];
     if row {
@@ -209,7 +193,6 @@ pub(super) fn repaint(hwnd: Hwnd, row: bool) -> Vec<Step> {
 ///
 /// # 契約
 /// - 後: 面があれば、描いた印を付けてホストへ見せる @test(a_resized_form_keeps_its_pixels)
-/// - 変える: ctx
 fn show_again(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) {
     let (_, surfaces, env) = super::needs::surfaces(ctx);
     surfaces.redraw_same(hwnd);
@@ -221,10 +204,7 @@ fn show_again(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) {
 /// # 契約
 /// - 拒む: ウィンドウか移す先が無ければ内部の不変条件の違反
 /// - 後: 移す先へ運び、面をホストへ見せ直す。描き直しを待つ領域があれば [`moved`] の領域を覚えて [`repaint`] の段、無ければ段は無い @test(sake::guests formmove::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 運んだ後で、ウィンドウが無いと分かる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Vec<Step>, End>)]
 pub(super) fn carry_shown(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>, End> {
     let old = ctx.dll().window(hwnd.0).ok_or(state("移すウィンドウが無い"))?.window;
@@ -244,8 +224,6 @@ pub(super) fn carry_shown(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec
 ///
 /// # 契約
 /// - 後: 親の無いウィンドウなら `region`、子なら全ての先祖のクライアントとの重なり (Windows 実機 guest/formstay.golden の align: 縮んだ親の外の、子の前の枠は描かせない) @test(sake::guests formstay::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 fn on_ancestors(user: &User, hwnd: Hwnd, region: Region) -> Region {
     let parent = |hwnd: Hwnd| match user.window(hwnd.0)?.family {
         super::Family::Child { parent, .. } => Some(parent),
@@ -292,8 +270,6 @@ pub(super) fn reframe_case(user: &User, handle: Hwnd, window: &Window) -> Result
 ///
 /// # 契約
 /// - 後: 上の答え @test(sake::guests formmove::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
 fn in_front(user: &User, handle: Hwnd) -> bool {
     user.desktop.activation.focused() && user.desktop.activation.active() == Some(handle) && !user.desktop.activation.behind()
 }
@@ -313,10 +289,7 @@ fn covers(user: &User, handle: Hwnd, window: &Window) -> bool {
 /// # 契約
 /// - 拒む: ウィンドウの DC を渡したままの長方形の変化 (長方形が同じ枠の描き直しは受け、渡した DC はそのまま描ける @test(sake::guests drawbar::the_default_host_matches_windows))、[`children_case`] の拒む形なら `End`。ウィンドウが無ければ内部の不変条件の違反
 /// - 後: ウィンドウとクライアントを替えて子孫をクライアントの左上と共に運び、面の描いてある所を左上をそろえて写し、更新の領域を [`resized`] にして枠の領域を覚え、面をホストへ見せ直す @test(sake::guests formmove::the_default_host_matches_windows) @test(a_resized_form_keeps_its_pixels)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移した後でウィンドウが無いと分かる
-///
-/// 篩型で絞らない: 長方形はどの値でも (領域の演算をするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Rect, Rect) -> Result<(), End>)]
 pub(super) fn resize(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rect: Rect, client: Rect) -> Result<(), End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("移すウィンドウが無い"))?;

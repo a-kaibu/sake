@@ -51,7 +51,6 @@ impl Desk {
     ///
     /// # 契約
     /// - 後: 二つの DLL の `local` は `process` のもので、前に出していたプロセスのものはしまってある @test(sake::guests childproc::the_default_host_matches_windows)
-    /// - 変える: self
     fn turn(&mut self, process: ProcessId) {
         if self.current == Some(process) {
             return;

@@ -5,9 +5,10 @@ use super::copy::{Corner, extent, placed};
 use super::sizes::{known_version, texture_memory_left};
 use super::surface::Shape;
 use super::present::{Defaults, Present};
-use super::bits::{DepthFormat, clear_flags, full_chain, level_size, lock_part, lockable, single_control};
+use super::bits::{DepthFormat, clear_flags, full_chain, level_size, lock_part, Mip, lockable, single_control};
 use super::draw::Primitive;
-use super::reset::{clears_last_error, failed_words, refuses, used_interval_one};
+use sake_raster::geom::Size;
+use super::reset::{Passed, clears_last_error, failed_words, refuses, used_interval_one};
 use super::state::{Key, Layout};
 use crate::common::indices::width;
 use crate::common::is_transform;
@@ -20,14 +21,14 @@ fn d3d9_level_sizes() {
     let (width, height): (u32, u32) = (kani::any(), kani::any());
     let level: u32 = kani::any();
     kani::assume(level < 32);
-    let size = level_size(width, level);
+    let size = level_size(width, Mip(level));
     assert!(size >= 1);
     assert!(size == width >> level || (size == 1 && width >> level == 0));
-    assert_eq!(level_size(width, level + 1), (size >> 1).max(1));
+    assert_eq!(level_size(width, Mip(level + 1)), (size >> 1).max(1));
     kani::assume(width != 0 && height != 0);
-    let levels = full_chain(width, height);
+    let levels = full_chain(Size { width, height });
     assert!((1..=32).contains(&levels));
-    let one = |level: u32| level_size(width, level) == 1 && level_size(height, level) == 1;
+    let one = |level: u32| level_size(width, Mip(level)) == 1 && level_size(height, Mip(level)) == 1;
     assert!(one(levels - 1));
     assert!(levels == 1 || !one(levels - 2));
 }
@@ -77,7 +78,7 @@ fn d3d9_lock_rects() {
     let (width, height): (u32, u32) = (kani::any(), kani::any());
     let (left, top, right, bottom) = (i64::from(rect.left), i64::from(rect.top), i64::from(rect.right), i64::from(rect.bottom));
     let inside = left >= 0 && top >= 0 && left < right && top < bottom && right <= i64::from(width) && bottom <= i64::from(height);
-    match lockable(&rect, width, height) {
+    match lockable(&rect, Size { width, height }) {
         Some(part) => {
             assert!(inside);
             assert!((i64::from(part.left), i64::from(part.top), i64::from(part.right), i64::from(part.bottom)) == (left, top, right, bottom));
@@ -85,7 +86,7 @@ fn d3d9_lock_rects() {
         None => assert!(!inside),
     }
     let cornered = left >= 0 && top >= 0 && left < right && top < bottom && left < i64::from(width) && top < i64::from(height);
-    match lock_part(&rect, width, height) {
+    match lock_part(&rect, Size { width, height }) {
         Some(part) => {
             assert!(cornered);
             let kept = (right.min(i64::from(width)), bottom.min(i64::from(height)));
@@ -205,8 +206,8 @@ fn d3d9_reset_rules() {
     }
     assert!(words[8] == 1 || !refuses(&words));
     let (was_lost, used, interval): (bool, bool, u32) = (kani::any(), kani::any(), kani::any());
-    assert_eq!(clears_last_error(was_lost, used, interval), was_lost || (interval == 1 && !used));
-    assert!(!clears_last_error(false, used_interval_one(used, interval), interval));
+    assert_eq!(clears_last_error(Passed { was_lost, used, interval }), was_lost || (interval == 1 && !used));
+    assert!(!clears_last_error(Passed { was_lost: false, used: used_interval_one(used, interval), interval }));
 }
 
 /// 受けた設定の語は、読んで書いて変わらない。

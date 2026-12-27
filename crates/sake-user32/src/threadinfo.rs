@@ -71,9 +71,6 @@ impl Popups {
     ///
     /// # 契約
     /// - 後: `root` の答えは `hwnd`。覚えた印を返す @test(sake::guests guiinfo::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Popups, Hwnd, Hwnd) -> Noted)]
     pub(super) fn activated(&mut self, root: Hwnd, hwnd: Hwnd) -> Noted {
         if root == hwnd {
@@ -88,8 +85,6 @@ impl Popups {
     ///
     /// # 契約
     /// - 後: 覚えたウィンドウ、無ければ `root` @test(sake::guests guiinfo::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     fn last(&self, root: Hwnd) -> Hwnd {
         self.0.get(&root).copied().absent(Absent::Unset, root)
     }
@@ -98,9 +93,6 @@ impl Popups {
     ///
     /// # 契約
     /// - 後: 一番上の持ち主としての `hwnd` を忘れ、最後に活性だったのが `hwnd` なら `owner` とする (隠れただけでは変わらない) @test(sake::guests lastpopup::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Popups, Hwnd, Option<Hwnd>))]
     pub fn forget(&mut self, hwnd: Hwnd, owner: Option<Hwnd>) {
         self.0.retain(|root, last| {
@@ -116,8 +108,6 @@ impl Popups {
 /// # 契約
 /// - 拒む: 答えが `root` 自身になるか、`root` が無くなれば `None`
 /// - 後: `last` が `gone` ならその持ち主、他は `last` @kani(user_popup_after_loss)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
 fn left(root: Hwnd, last: Hwnd, (gone, owner): (Hwnd, Option<Hwnd>)) -> Option<Hwnd> {
     let next = if last == gone { owner? } else { last };
     (root != gone && next != root).then_some(next)
@@ -128,9 +118,6 @@ impl User {
     ///
     /// # 契約
     /// - 後: 活性のウィンドウは `hwnd` で、`behind` なら前面でない。持ち主を辿った一番上のウィンドウの、最後に活性だったウィンドウも `hwnd` @test(sake::guests guiinfo::the_default_host_matches_windows)
-    /// - 変える: self.desktop
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut User, Hwnd, bool))]
     pub(super) fn activate(&mut self, hwnd: Hwnd, behind: bool) {
         let mut root = hwnd;
@@ -151,8 +138,6 @@ impl User {
 ///
 /// # 契約
 /// - 後: `thread` の作ったウィンドウならハンドル、他は 0 @test(sake::guests guiinfo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 fn owned_by(user: &User, thread: ThreadId, hwnd: Option<Hwnd>) -> u32 {
     hwnd.filter(|hwnd| user.window(hwnd.0).is_some_and(|window| window.thread == thread)).map(|hwnd| hwnd.0).absent(Absent::Unset, 0)
 }
@@ -162,8 +147,6 @@ fn owned_by(user: &User, thread: ThreadId, hwnd: Option<Hwnd>) -> u32 {
 /// # 契約
 /// - 拒む: 無いか、呼んだスレッドの他でメッセージの列をまだ持たなければ `None`
 /// - 後: 番号 `id` のスレッド @test(sake::guests threadinfo::the_default_host_matches_windows) @test(sake::guests queuestat::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn thread_with_queue(ctx: &Ctx<'_, '_, User>, id: u32) -> Option<ThreadId> {
     let found = ctx.core().thread_with_id(id);
     found.filter(|thread| *thread == ctx.thread() || ctx.dll().queues.get(thread).is_some())
@@ -174,8 +157,6 @@ pub(super) fn thread_with_queue(ctx: &Ctx<'_, '_, User>, id: u32) -> Option<Thre
 /// # 契約
 /// - 拒む: 番号 0 で、別のスレッドのウィンドウが前面へ来る途中か、このアプリのウィンドウが前面でなければ `Unsupported`
 /// - 後: このプロセスの番号 `id` のスレッド。無いか、呼んだスレッドの他でメッセージの列をまだ持たなければ `None` @test(sake::guests threadinfo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn asked_thread(ctx: &Ctx<'_, '_, User>, id: u32) -> Result<Option<ThreadId>, End> {
     if id != 0 {
         return Ok(thread_with_queue(ctx, id));
@@ -191,10 +172,6 @@ fn asked_thread(ctx: &Ctx<'_, '_, User>, id: u32) -> Result<Option<ThreadId>, En
 /// # 契約
 /// - 拒む: [`asked_thread`] の拒むもの、スレッドのキャレットをコントロールが持つか、kome の失敗か、最後のエラーを書けなければ `End`
 /// - 後: 番号のスレッドの印 (0)、活性・フォーカス・捕まえのウィンドウ、メニューと動かし中のウィンドウ (NULL)、挿入点のウィンドウと長方形を cbSize の後ろへ書いて TRUE。cbSize が 48 でないか、番号のスレッドが無ければ、何も書かずに ERROR_INVALID_PARAMETER で FALSE。読み書きできなければ access violation @test(sake::guests guiinfo::the_default_host_matches_windows) @test(sake::guests threadinfo::the_default_host_matches_windows) @test(sake::guests wininfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 欄を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (ThreadNumber, Va)) -> Result<Reply, End>)]
 fn get_gui_thread_info(ctx: &mut Ctx<'_, '_, User>, (id, info): (ThreadNumber, Va)) -> Result<Reply, End> {
     let size = match ctx.read_or_raise::<u32>(info)? {
@@ -222,10 +199,6 @@ fn get_gui_thread_info(ctx: &mut Ctx<'_, '_, User>, (id, info): (ThreadNumber, V
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: [`Popups::last`] (持ち主のあるウィンドウと子とデスクトップは自分)。最後のエラーは変えない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL @test(sake::guests lastpopup::the_default_host_matches_windows) @test(sake::guests guiinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn get_last_active_popup(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     if hwnd.0 == super::desktop::DESKTOP {

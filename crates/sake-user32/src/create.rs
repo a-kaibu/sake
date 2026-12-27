@@ -50,8 +50,6 @@ type Creation = (Flags, Va, Va, Flags, Coord, Coord, Coord, Coord, Hwnd, Hmenu, 
 ///
 /// # 契約
 /// - 後: x・y を `rect` の左上、拡張の様式を `ex_style` にし、他はそのままの引数 @test(the_frame_scenario_translated_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 const fn created(args: [u32; 12], rect: Rect, ex_style: u32) -> [u32; 12] {
     let [_, class, name, style, _, _, cx, cy, parent, menu, instance, param] = args;
     [ex_style, class, name, style, rect.left.cast_unsigned(), rect.top.cast_unsigned(), cx, cy, parent, menu, instance, param]
@@ -66,10 +64,7 @@ pub(super) fn create_struct(args: &[u32; 12]) -> Vec<u8> {
 /// # 契約
 /// - 拒む: [`create_window_ex`] の拒むもの
 /// - 後: [`create_window_ex`] の A 版 @test(sake::guests createerr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`create_window_ex`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Creation) -> Result<Reply, End>)]
 pub(super) fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: Creation) -> Result<Reply, End> {
     create_window_ex(ctx, Encoding::Ansi, args)
@@ -78,10 +73,7 @@ pub(super) fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: Creation) ->
 /// # 契約
 /// - 拒む: [`create_window_ex`] の拒むもの
 /// - 後: [`create_window_ex`] の W 版 @test(sake::guests widewin::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`create_window_ex`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Creation) -> Result<Reply, End>)]
 pub(super) fn create_window_ex_w(ctx: &mut Ctx<'_, '_, User>, args: Creation) -> Result<Reply, End> {
     create_window_ex(ctx, Encoding::Wide, args)
@@ -90,10 +82,7 @@ pub(super) fn create_window_ex_w(ctx: &mut Ctx<'_, '_, User>, args: Creation) ->
 /// # 契約
 /// - 拒む: 親か持ち主 (重なるウィンドウのデスクトップは除く) を渡す W 版 (Windows で測っていない)、[`create_top`]・[`super::child::create`]・[`super::richedit::create_child`]・[`super::control::child::create_child`] の拒むもの、[`owner_of`] の拒む持ち主なら `End`。クラスの名前を読めなければ access violation
 /// - 後: 親か持ち主を渡さないか、デスクトップを親にした重なるウィンドウ (CREATESTRUCT の親は渡したまま。guest/widewin.golden) なら持ち主の無いウィンドウ、渡せば、ダイアログの子の RichEdit か、WS_CHILD があれば子のコントロールか子のウィンドウ、無ければ持ち主のあるウィンドウを作り始める @test(sake::guests createerr::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @test(sake::guests childwin::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読んだ後か、[`create_top`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, Creation) -> Result<Reply, End>)]
 fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (ex_style, class, title, style, x, y, cx, cy, parent, menu, instance, param): Creation) -> Result<Reply, End> {
     let at = ctx.at();
@@ -151,10 +140,7 @@ pub(super) enum CreationClass {
 /// # 契約
 /// - 拒む: 関数と文字種の違うクラス、[`module_class`]・[`class::class_name`] の拒む名前なら `End`
 /// - 後: システムのクラスの名前か 0xC000 より小さいアトムなら `System`、ゲストのクラスならそのアトム、どちらも無ければ `Missing`。名前を読めなければ access violation を上げる答え @test(sake::guests createerr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, u32, u32) -> Result<Result<CreationClass, Reply>, End>)]
 pub(super) fn creation_class(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, class_name: u32, instance: u32) -> Result<Result<CreationClass, Reply>, End> {
     let api = encoding.create_window();
@@ -182,10 +168,7 @@ pub(super) fn creation_class(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, cl
 /// # 契約
 /// - 拒む: ウィンドウの番号が尽きれば `Limit`。クラスが無ければ内部の不変条件の違反
 /// - 後: クラスのウィンドウの数を足し、使った印を付けて、上の答え @test(sake::guests createerr::the_default_host_matches_windows)
-/// - 変える: user
 /// - 失敗: 変えうる user — 数を足した後で番号が尽きる
-///
-/// 篩型で絞らない: アトムはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut User, u16) -> Result<(Hwnd, u32, u32), End>)]
 pub(super) fn enlist(user: &mut User, atom: u16) -> Result<(Hwnd, u32, u32), End> {
     let class = user.local.classes.get_mut(&atom).ok_or(state("引いたクラスが無い"))?;
@@ -200,8 +183,6 @@ pub(super) fn enlist(user: &mut User, atom: u16) -> Result<(Hwnd, u32, u32), End
 /// # 契約
 /// - 拒む: 無いウィンドウ・デスクトップ・メッセージだけのウィンドウの親 (HWND_MESSAGE)・子のウィンドウ・別のスレッドのウィンドウ・作成か破棄の途中のウィンドウ (Windows で測っていない) ならその場合
 /// - 後: 呼んだスレッドの生きた親の無いウィンドウ @test(sake::guests ownedpop::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn owner_of(user: &User, thread: ThreadId, parent: u32) -> Result<Hwnd, User32Case> {
     let window = user.window(parent).ok_or(User32Case::MissingOwner)?;
     if window.thread != thread {
@@ -221,11 +202,8 @@ fn owner_of(user: &User, thread: ThreadId, parent: u32) -> Result<Hwnd, User32Ca
 /// # 契約
 /// - 拒む: 関数と文字種の違うクラス、W 版の Static、[`super::frame::placement`] の拒む様式・位置・大きさ、[`entry_error`] の拒むもの、ゲストのクラスに無い今在る RichEdit のクラスの名前、メニューでないハンドル・他のウィンドウのメニュー、[`super::menu::resource::load_class_menu`] の拒むクラスのメニュー、他のウィンドウのあるスレッドのモジュールに無いクラスのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
 /// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他はクラスのウィンドウの数を足し、(メニューを渡さずクラスにメニューの名前があれば、モジュールに在るそのメニューを新しく作って持たせ、無ければメニューを持たせず、) 作成の途中のウィンドウを登録して、[`entry_error`] の最後のエラーを書き、重なるウィンドウには WM_GETMINMAXINFO、ポップアップには WM_NCCREATE を送る @test(sake::guests createerr::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — クラスのメニューを作った後か、クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか、最後のエラーを書くか、手続きが無いと分かって止まる
 /// - 順序: クラスの数を足してからウィンドウを登録し、その後で最初のメッセージを送る
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, [u32; 12], super::Family) -> Result<Reply, End>)]
 fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], family: super::Family) -> Result<Reply, End> {
     let at = ctx.at();
@@ -327,11 +305,8 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
 /// # 契約
 /// - 拒む: [`super::class::icon::window_begins`] と [`super::frame::MetricsOnce::first`] の拒むものなら `End`
 /// - 後: 書く最後のエラー (書かなければ `None`) @test(sake::guests iconclass::the_default_host_matches_windows) @test(sake::guests iconfirst::the_default_host_matches_windows) @test(sake::guests iconadjust::the_default_host_matches_windows) @test(sake::guests oncepopup::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — クラスの小さいアイコンを作った後で準備が拒む
 /// - 順序: クラスの小さいアイコンを作ってから準備を共にする
-///
-/// 篩型で絞らない: アトムはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u16) -> Result<Option<WinError>, End>)]
 fn entry_error(ctx: &mut Ctx<'_, '_, User>, api: &'static str, atom: u16) -> Result<Option<WinError>, End> {
     let error = super::class::icon::window_begins(ctx.dll_mut(), api, atom)?;
@@ -344,11 +319,7 @@ fn entry_error(ctx: &mut Ctx<'_, '_, User>, api: &'static str, atom: u16) -> Res
 /// # 契約
 /// - 拒む: 子でないウィンドウの WM_NCCREATE が 0 か WM_CREATE が -1 を返せば `End`。作成の途中のウィンドウか引数が無いか、MINMAXINFO が 40 バイトか WM_NCCALCSIZE の長方形が 16 バイトでなければ内部の不変条件の違反
 /// - 後: (重なるウィンドウは WM_GETMINMAXINFO の答えの範囲に大きさを収めてから) WM_NCCREATE、WM_NCCALCSIZE、WM_CREATE、(ポップアップだけ) WM_SIZE と WM_MOVE を Windows と同じ順で一つずつ送り、WM_NCCALCSIZE の答えをクライアントの長方形にする。スレッドに他のウィンドウが無ければ WM_NCCREATE が戻った後で最後のエラーを 0 にする。最後のメッセージが戻ればウィンドウを生かし、作成の引数を忘れてハンドルを返す。子のウィンドウは WM_MOVE に親のクライアントの左上からの位置を入れ、その後を [`super::child::created`]、断られた後を [`super::child::refused`] が続ける @test(sake::guests childwin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 大きさか WM_NCCALCSIZE の答えをウィンドウに入れた後で手続きが無いと分かるか、最後のエラーを書く途中で止まる
 /// - 順序: (WM_GETMINMAXINFO →) WM_NCCREATE → WM_NCCALCSIZE → WM_CREATE (→ WM_SIZE → WM_MOVE)
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, CreateStep, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(super) fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step: CreateStep, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let args = *ctx.dll().creating.get(&hwnd).ok_or(state("作成の途中のウィンドウの引数が無い"))?;
@@ -410,8 +381,6 @@ pub(super) fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: H
 /// # 契約
 /// - 拒む: WS_VISIBLE で作るのに [`super::shown::shown_behind`] の偽の組のとき、投函の kome の失敗か、最後のエラーを書けないなら `End`
 /// - 後: ウィンドウがあれば生かし、作成の引数を忘れ、プロセスで最初の子のあるウィンドウなら最後のエラーを 0 にし、題名の欄のある親の無いウィンドウなら WM_DWMNCRENDERINGCHANGED を投函して、ハンドルを返す答え。WS_VISIBLE で作るなら、見せる列 ([`super::input::api::empty_popup_steps`]) を始めて、終えたらハンドルを返す @test(sake::guests createvis::the_default_host_matches_windows) @test(the_frame_scenario_translated_matches_windows) @test(sake::guests movewin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ウィンドウを生かした後で投函の途中で止まる
 pub(super) fn created_window(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
     let api = ctx.dll().encoding(hwnd).ok_or(state("作ったウィンドウの文字種が無い"))?.create_window();
     // WS_VISIBLE で作るウィンドウは、作る列の後で ShowWindow(SW_SHOW) と同じ列を送る (guest/createvis.golden)。
@@ -444,8 +413,6 @@ pub(super) fn created_window(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd
 /// # 契約
 /// - 拒む: 投函の kome の失敗なら `End`
 /// - 後: wParam が描けば 1、描かなければ 0 のメッセージを一つ投函する @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 投函の途中で止まる
 pub(super) fn post_rendering(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, drawn: bool) -> Result<(), End> {
     let time = super::TickCount::at(ctx.now());
     let pt = ctx.dll().desktop.cursor;

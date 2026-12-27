@@ -10,7 +10,6 @@ advapi32	FreeSid	-	-
 advapi32	GetSidSubAuthority	-	-
 advapi32	GetSidSubAuthorityCount	-	-
 advapi32	OpenProcessToken	nonzero	-
-advapi32	RegCreateKeyExW	zero	-
 advapi32	RegEnumKeyExW	-	-
 advapi32	RegQueryInfoKeyW	-	-
 advapi32	RegQueryValueExA	-	-
@@ -18,16 +17,6 @@ advapi32	RegQueryValueExW	-	-
 bcrypt	BCryptCreateHash	zero	-
 kernel.appcore	AppPolicyGetProcessTerminationMethod	-	-
 kernel32	AddVectoredExceptionHandler	-	1
-kernel32	CreateDirectoryA	-	-
-kernel32	CreateDirectoryW	-	-
-kernel32	CreateEventA	-	-
-kernel32	CreateEventW	-	-
-kernel32	CreateFileA	-	-
-kernel32	CreateFileMappingW	-	-
-kernel32	CreateFileW	-	-
-kernel32	CreateMutexW	-	-
-kernel32	CreatePipe	nonzero	-
-kernel32	CreateSemaphoreW	-	-
 kernel32	CreateThread	-	2
 kernel32	DeleteCriticalSection	-	0
 kernel32	ExitProcess	-	-

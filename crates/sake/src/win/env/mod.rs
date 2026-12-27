@@ -75,7 +75,6 @@ impl<'a> Env<'a> {
     ///
     /// # 契約
     /// - 後: 渡したものを貸す環境 @test(sake::headless the_default_host_matches_windows)
-    /// - 変える: backings, drawn, host, kernel, outgoing, outputs, region
     pub fn new(
         kernel: &'a mut Kernel,
         backings: &'a mut Backings,
@@ -92,9 +91,6 @@ impl<'a> Env<'a> {
     ///
     /// # 契約
     /// - 後: 次の [`crate::host::Clock::ran`] の仕事に `pixels` を足す @test(drawn_pixels_are_reported_once)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 数はどの値でも (数えるだけ)
     #[flux_rs::spec(fn(&mut Self, u64))]
     pub const fn drew(&mut self, pixels: u64) {
         self.drawn.add(pixels);
@@ -113,7 +109,6 @@ impl<'a> Env<'a> {
     /// # 契約
     /// - 拒む: メモリの経路そのものが壊れれば `Broken`@test(a_host_failure_and_a_hang_return_every_host_file)
     /// - 後: `access` をそのプロセスのメモリで行った結果。見張りのページに触れていれば、そのページの見張りを外した (Windows は関数がゲストのバッファで見張りに触れても外す。guest/guard.golden の api_out) @test(sake::headless the_default_host_matches_windows) @test(sake::guests guard::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — `access` が書いた後で経路の障害が分かる @test(a_host_failure_and_a_hang_return_every_host_file)
     fn mem<R>(&mut self, process: ProcessId, mut access: impl FnMut(&mut Memory<'_>) -> R) -> Result<R, End> {
         // 直せるページに当たるたびに一つのページを写すか置くので、やり直しは利用者の範囲のページの数で尽きる。
@@ -145,8 +140,6 @@ impl<'a> Env<'a> {
     /// # 契約
     /// - 拒む: ページを写せないか置けなければ `End`
     /// - 後: 書き込み時の複製のページは写し ([`Env::privatize`])、関数の入口のページは置いた @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests apistub::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 実体を作った後で写すか置く途中で止まる
     pub(crate) fn repair(&mut self, process: ProcessId, repair: Repair) -> Result<(), End> {
         match repair {
             Repair::Copy(addr) => self.privatize(process, addr),
@@ -160,10 +153,7 @@ impl<'a> Env<'a> {
     /// # 契約
     /// - 拒む: そのページが書き込み時の複製でないか、実体を作れない・置けない・kome が差し替えを拒めば `End`
     /// - 後: そのページだけが新しい実体を、元の内容のまま書ける権限で見せる (隣のページは共有のまま。guest/filemap.golden の view.copy.query_second) @test(sake::guests filemap::the_default_host_matches_windows)
-    /// - 変える: self.backings, self.kernel, self.region
     /// - 失敗: 変えうる self.backings, self.kernel, self.region — 実体を作った後で差し替える途中で止まる (実体は参照を放して kome が回収する)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, ProcessId, kome::GuestAddr) -> Result<(), End>)]
     fn privatize(&mut self, process: ProcessId, addr: kome::GuestAddr) -> Result<(), End> {
         let page = addr.get() & !u64::from(sake_guestmem::PAGE - 1);
@@ -188,10 +178,6 @@ impl<'a> Env<'a> {
     /// # 契約
     /// - 拒む: そのページにマッピングが無いか、kome が権限の変更を断れば `End`
     /// - 後: そのページだけの権限を、見張りを外した同じ権限にした (隣のページの見張りは残る。guest/guard.golden の query.page1_after_read) @test(sake::guests guard::the_default_host_matches_windows)
-    /// - 変える: self.backings, self.kernel
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, ProcessId, kome::GuestAddr) -> Result<(), End>)]
     pub(crate) fn unguard(&mut self, process: ProcessId, addr: kome::GuestAddr) -> Result<(), End> {
         let page = addr.get() & !u64::from(sake_guestmem::PAGE - 1);
@@ -206,11 +192,8 @@ impl<'a> Env<'a> {
     /// # 契約
     /// - 拒む: 長さ 0 なら内部の不変条件の違反。kome の失敗なら `End` @test(a_host_failure_and_a_hang_return_every_host_file)
     /// - 後: 空いている範囲へ 0 で埋めた実体を置く。実体かマッピングを作れなければその資源。内容を置けなければ、台帳に置けなかった実体として残して参照を放し `HostMemory` (kome の回収で台帳から消える) @test(sake::headless the_default_host_matches_windows) @test(sake::vmfail vmfail::a_refused_allocation_reaches_the_guest)
-    /// - 変える: self.backings, self.kernel, self.region
     /// - 失敗: 変えうる self.backings, self.kernel, self.region — 実体を作った後で置く途中で止まる @test(a_host_failure_and_a_hang_return_every_host_file)
     /// - 順序: 実体を作って覚え、置いてから実体の参照を放す (以後はマッピングだけが生かす) @test(cancelling_anywhere_returns_every_host_file)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &crate::win::kernel32::vm::Recording, ProcessId, Va, u32, Prot) -> Result<Result<(), Resource>, End>)]
     pub(crate) fn commit(&mut self, _recording: &crate::win::kernel32::vm::Recording, process: ProcessId, base: Va, len: u32, prot: Prot) -> Result<Result<(), Resource>, End> {
         let range = base.range(u64::from(len)).ok_or(End::Broken(Broken::State("長さ 0 の確保")))?;
@@ -235,10 +218,6 @@ impl<'a> Env<'a> {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: 0 で埋めた実体を作って置き、その実体を返す。作れなければその資源。置けなければ参照を放して `HostMemory` (kome の回収で台帳から消える) @test(sake::guests filemap::the_default_host_matches_windows)
-    /// - 変える: self.backings, self.kernel, self.region
-    /// - 失敗: 変えうる self.backings, self.kernel, self.region — 実体を作った後で置く途中で止まる
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (kome が拒む)
     #[flux_rs::spec(fn(&mut Self, ProcessId, u64) -> Result<Result<BackingId, Resource>, End>)]
     pub fn create_shared(&mut self, process: ProcessId, len: u64) -> Result<Result<BackingId, Resource>, End> {
         let backing = match or_limit(self.kernel.create_backing(process, len))? {
@@ -257,10 +236,7 @@ impl<'a> Env<'a> {
     /// # 契約
     /// - 拒む: 長さ 0 なら内部の不変条件の違反。kome の失敗なら `End` @test(a_host_failure_and_a_hang_return_every_host_file)
     /// - 後: 空いている範囲を内容の無い予約にする。できなければその資源 @test(sake::headless the_default_host_matches_windows)
-    /// - 変える: self.backings, self.kernel
     /// - 失敗: 変えうる self.backings, self.kernel — 予約の途中で止まる @test(a_host_failure_and_a_hang_return_every_host_file)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &crate::win::kernel32::vm::Recording, ProcessId, Va, u64) -> Result<Result<(), Resource>, End>)]
     pub(crate) fn reserve(&mut self, _recording: &crate::win::kernel32::vm::Recording, process: ProcessId, base: Va, len: u64) -> Result<Result<(), Resource>, End> {
         let range = base.range(len).ok_or(End::Broken(Broken::State("長さ 0 の予約")))?;
@@ -271,7 +247,6 @@ impl<'a> Env<'a> {
     /// # 契約
     /// - 拒む: kome の `map` が拒めばそれ (何も変えない) @test(sake::guests image::the_default_host_matches_windows)
     /// - 後: kome の `map` の後と同じで、速い経路の表へ知らせた @test(sake::guests image::the_default_host_matches_windows)
-    /// - 変える: self.backings, self.kernel
     /// - 失敗: 何も変えない @test(sake::memory memory::accesses_are_whole_or_change_nothing)
     pub(crate) fn map(&mut self, _recording: &crate::win::kernel32::vm::Recording, process: ProcessId, range: GuestRange, source: MapSource, prot: Prot) -> Result<MapGen, kome::Error> {
         self.backings.map(self.kernel, process, range, source, prot)
@@ -282,10 +257,7 @@ impl<'a> Env<'a> {
     /// # 契約
     /// - 拒む: kome の `unmap` が拒めばそれ (何も変えない) @test(sake::headless the_default_host_matches_windows)
     /// - 後: kome の `unmap` の後と同じで、外したバイト数を返す @test(sake::headless the_default_host_matches_windows)
-    /// - 変える: self.backings, self.kernel
     /// - 失敗: 何も変えない @test(sake::memory memory::accesses_are_whole_or_change_nothing)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &crate::win::kernel32::vm::Recording, ProcessId, GuestRange) -> Result<u64, kome::Error>)]
     pub(crate) fn unmap(&mut self, _recording: &crate::win::kernel32::vm::Recording, process: ProcessId, range: GuestRange) -> Result<u64, kome::Error> {
         self.backings.unmap(self.kernel, process, range)
@@ -305,9 +277,6 @@ impl<'a> Env<'a> {
     /// # 契約
     /// - 前: 立ったビットのページはイメージの置いたページ @caller
     /// - 後: そのページは書いていない写し @test(sake::guests imgwrite::the_default_host_matches_windows)
-    /// - 変える: self.backings
-    ///
-    /// 篩型で絞らない: 位置と大きさはどの値でも (実体の中の区間を辿るだけ)
     #[flux_rs::spec(fn(&mut Self, ProcessId, BackingId, u32, Vec<u64>))]
     pub fn defer_copies(&mut self, process: ProcessId, backing: BackingId, base: u32, unwritten: Vec<u64>) {
         self.backings.defer_copies(process, backing, base, unwritten);
@@ -318,7 +287,6 @@ impl<'a> Env<'a> {
     /// # 契約
     /// - 拒む: kome の `protect` が拒めばそれ (何も変えない) @test(sake::headless the_default_host_matches_windows)
     /// - 後: kome の `protect` の後と同じで、速い経路の表へ知らせた @test(sake::headless the_default_host_matches_windows)
-    /// - 変える: self.backings, self.kernel
     /// - 失敗: 何も変えない @test(sake::memory memory::accesses_are_whole_or_change_nothing)
     pub fn protect(&mut self, process: ProcessId, range: GuestRange, prot: Prot) -> Result<MapGen, kome::Error> {
         self.backings.protect(self.kernel, process, range, prot)
@@ -329,10 +297,7 @@ impl<'a> Env<'a> {
     /// # 契約
     /// - 拒む: 置けなければ `OutOfHostMemory` (何も変えない)。置いた後で埋められなければ偽
     /// - 後: 実体を領域に置き、先頭から `contents` を写す @test(sake::guests image::the_default_host_matches_windows)
-    /// - 変える: self.backings, self.region
     /// - 失敗: 変えうる self.backings, self.region — 置いた後で埋められない @test(sake::dll dll::any_damaged_library_keeps_the_runtime_whole)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn(&mut Self, BackingId, u64, &[u8]) -> Result<bool, OutOfHostMemory>)]
     pub fn fill(&mut self, backing: BackingId, len: u64, contents: &[u8]) -> Result<bool, OutOfHostMemory> {
         self.backings.insert(self.region, backing, len)?;
@@ -343,11 +308,8 @@ impl<'a> Env<'a> {
     ///
     /// # 契約
     /// - 後: 実体の中なら `data` を書いて頁の書き込みを数え真、外へ出れば何もせず偽 @test(sake::guests filemapro::the_default_host_matches_windows)
-    /// - 変える: self.backings, self.region
-    ///
-    /// 篩型で絞らない: 位置と切れ端はどの値でも (実体の外は偽)
     #[flux_rs::spec(fn(&mut Self, BackingId, u64, &[u8]) -> bool)]
-    pub(crate) fn write_shared(&mut self, backing: BackingId, offset: u64, data: &[u8]) -> bool {
+    pub fn write_shared(&mut self, backing: BackingId, offset: u64, data: &[u8]) -> bool {
         self.backings.write(self.region, backing, offset, data)
     }
 
@@ -355,7 +317,6 @@ impl<'a> Env<'a> {
     ///
     /// # 契約
     /// - 後: `io` の中身を覚える @test(sake::headless the_default_host_matches_windows)
-    /// - 変える: self.outgoing
     pub fn send(&mut self, io: IoId, outgoing: Outgoing) {
         self.outgoing.insert(io, outgoing);
     }

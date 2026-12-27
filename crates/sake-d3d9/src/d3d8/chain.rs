@@ -1,5 +1,9 @@
 //! 裏の面の並びと、窓へ出すこと: Present・GetBackBuffer・追加のスワップチェーン。
 
+use sake_d3d9_core::d3d8::address::{Word, turn};
+use sake_d3d9_core::d3d8::present::Presented;
+use sake_raster::geom::Size;
+use sake_d3d9_core::d3d8::present::Window;
 use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Index, ValueType};
@@ -128,7 +132,7 @@ fn show(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, chain: &Chain, asked: Sh
     let shape = ctx.dll().image(api, back)?.shape;
     let surface = (shape.width, shape.height);
     let client = super::needs::client_area(ctx, window).ok_or(unsupported(api, D3d8Case::WindowMissing))?;
-    let Some(axes) = placed(source, target, surface, client) else { return Ok(Reply::Return(INVALIDCALL)) };
+    let Some(axes) = placed(Presented { source, target, surface: Size { width: surface.0, height: surface.1 }, client: Size { width: client.0, height: client.1 } }) else { return Ok(Reply::Return(INVALIDCALL)) };
     let mut full = false;
     for covering in ctx.dll_mut().full.values_mut().filter(|covering| covering.window == chain.window) {
         covering.presented = true;
@@ -143,7 +147,7 @@ fn show(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, chain: &Chain, asked: Sh
             }
             super::needs::show(ctx, window, pixels)?;
         } else {
-            super::needs::draw(ctx, window, |canvas| stretch(&pixels, surface, axes, canvas, client.0))?;
+            super::needs::draw(ctx, window, |canvas| stretch(&pixels, Size { width: surface.0, height: surface.1 }, axes, Window { pixels: canvas, width: client.0 }))?;
         }
     }
     if chain.front != 0 {
@@ -180,7 +184,7 @@ fn flip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, chain: &Chain) -> Result
     for &surface in &ring {
         pixels.push(load(ctx, api, Spot::Object(surface))?);
     }
-    pixels.rotate_left(1);
+    turn(&mut pixels);
     for (&surface, pixels) in ring.iter().zip(pixels) {
         store(ctx, api, Spot::Object(surface), pixels)?;
     }
@@ -278,7 +282,7 @@ pub(super) fn create_additional_swap_chain(ctx: &mut Ctx<'_, '_, D3d8>, (this, p
 /// - 後: 数だけを書いた @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, u32) -> Result<(), End>)]
 pub(super) fn put_count(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, present: u32, count: u32) -> Result<(), End> {
-    put_words(ctx, api, present.wrapping_add(COUNT.wrapping_mul(4)), &[count])
+    put_words(ctx, api, Word { base: present, index: COUNT }.address(), &[count])
 }
 
 /// 置き換える形式 ([`replaced_format`](super::settle::replaced_format)) があれば、拒む前に頼みの語へ書き戻す。
@@ -289,7 +293,7 @@ pub(super) fn put_count(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, present:
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, _, Verdict) -> Result<(), End>)]
 pub(super) fn put_format(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, present: u32, words: [u32; PRESENT], verdict: Verdict) -> Result<(), End> {
     match (replaced_format(words), verdict) {
-        (Some(format), Verdict::Accepted(_) | Verdict::Unmoded) => put_words(ctx, api, present.wrapping_add(FORMAT.wrapping_mul(4)), &[format]),
+        (Some(format), Verdict::Accepted(_) | Verdict::Unmoded) => put_words(ctx, api, Word { base: present, index: FORMAT }.address(), &[format]),
         _ => Ok(()),
     }
 }

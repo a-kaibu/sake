@@ -87,10 +87,6 @@ enum Key {
 /// # 契約
 /// - 拒む: 読めなければ access violation の `Err(reply)`。コードページに無い字の名前なら `api` の `Unsupported`
 /// - 後: モジュールの説明の読み方 @test(the_atoms_scenario_translated_matches_windows) @test(sake::guests propwide::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, Va) -> Result<Result<Key, Reply>, End>)]
 fn key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, name: Va) -> Result<Result<Key, Reply>, End> {
     match u16::try_from(name.get()) {
@@ -122,10 +118,6 @@ fn key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, name:
 /// # 契約
 /// - 拒む: 無ければ `None`
 /// - 後: 外したプロパティ。残りは、外した所に最後のものが入り、他は動かない @kani(user_prop_taken) @test(sake::guests propwide::the_default_host_matches_windows)
-/// - 変える: props
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (無ければ `None`)
 #[flux_rs::spec(fn(&mut Vec<Prop>, u16) -> Option<Prop>)]
 fn taken(props: &mut Vec<Prop>, atom: u16) -> Option<Prop> {
     let index = props.iter().position(|prop| prop.atom == atom)?;
@@ -137,10 +129,6 @@ fn taken(props: &mut Vec<Prop>, atom: u16) -> Option<Prop> {
 /// # 契約
 /// - 拒む: [`key`] の拒む名前、アトムの番号が尽きれば `End`
 /// - 後: 名前ならグローバルのアトムを足し、そのアトムのプロパティのデータを置き換えるか足して TRUE (最後のエラーは変えない)。無いウィンドウ、NULL、誤った名前はモジュールの説明のエラーで 0 @test(the_atoms_scenario_translated_matches_windows) @test(sake::guests propwide::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, (Hwnd, Va, KernelHandle)) -> Result<Reply, End>)]
 fn set_prop(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, name, data): (Hwnd, Va, KernelHandle)) -> Result<Reply, End> {
     let api = encoding.pick("SetPropA", "SetPropW");
@@ -170,10 +158,6 @@ fn set_prop(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, name, data):
 /// # 契約
 /// - 拒む: [`key`] の拒む名前なら `End`
 /// - 後: そのアトムのプロパティのデータ (無ければ 0。最後のエラーは変えない)。無いウィンドウ、表に無い名前、誤った名前はモジュールの説明のエラーで 0。コンボボックスの開く一覧はプロパティの無いウィンドウ @test(the_atoms_scenario_translated_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows) @test(sake::guests propwide::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, (Hwnd, Va)) -> Result<Reply, End>)]
 fn get_prop(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, name): (Hwnd, Va)) -> Result<Reply, End> {
     // コンボボックスの開く一覧は本当のウィンドウで、ゲストの付けたプロパティを持たない。
@@ -196,10 +180,6 @@ fn get_prop(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, name): (Hwnd
 /// # 契約
 /// - 拒む: [`key`] の拒む名前なら `End`。NULL、表に無い名前、誤った名前は、モジュールの説明のエラーで 0 の `Err(reply)`
 /// - 後: 番号はそのアトムと偽、表に在る名前はそのアトムと真 @test(sake::guests propwide::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, Va) -> Result<Result<(u16, bool), Reply>, End>)]
 fn found(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, name: Va) -> Result<Result<(u16, bool), Reply>, End> {
     let error = match key(ctx, api, encoding, name)? {
@@ -220,10 +200,6 @@ fn found(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, nam
 /// # 契約
 /// - 拒む: [`key`] の拒む名前なら `End`
 /// - 後: そのアトムのプロパティを外してデータを返す (無ければ 0。最後のエラーは変えない)。名前で指したか、名前で付けたプロパティなら、グローバルのアトムの参照の数を一つ減らす。無いウィンドウ、表に無い名前、誤った名前はモジュールの説明のエラーで 0 @test(the_atoms_scenario_translated_matches_windows) @test(sake::guests propwide::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, (Hwnd, Va)) -> Result<Reply, End>)]
 fn remove_prop(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, name): (Hwnd, Va)) -> Result<Reply, End> {
     let api = encoding.pick("RemovePropA", "RemovePropW");
@@ -248,9 +224,6 @@ fn remove_prop(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, name): (H
 ///
 /// # 契約
 /// - 後: 名前で付けたプロパティごとに、そのアトムの参照の数を一つ減らす @test(the_atoms_scenario_translated_matches_windows)
-/// - 変える: atoms
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(&mut Atoms, &[Prop]))]
 pub(crate) fn release_props(atoms: &mut Atoms, props: &[Prop]) {
     for prop in props {
@@ -286,10 +259,6 @@ impl PropWalk {
     /// # 契約
     /// - 拒む: A 版で、名前にコードページで測っていない文字があれば `Unsupported`
     /// - 後: 整数のアトムは番号、名前のアトムは名前をスタックに置いて、データと共に渡す。名前のアトムが消えていれば ERROR_INVALID_HANDLE にして飛ばす @test(sake::guests propwide::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-    ///
-    /// 篩型で絞らない: 答えはどの値でも (写すだけ)
     #[flux_rs::spec(fn(Self, &mut Ctx<User>, u32) -> Result<Reply, End>)]
     fn next(mut self, ctx: &mut Ctx<'_, '_, User>, answer: u32) -> Result<Reply, End> {
         while let Some(prop) = self.rest.pop() {
@@ -314,8 +283,6 @@ impl PropWalk {
     /// # 契約
     /// - 拒む: A 版で、コードページで測っていない文字があれば `Unsupported`
     /// - 後: A 版は既定のコードページ (無い文字は `?`)、W 版は UTF-16 のバイト @test(sake::guests propwide::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 名前はどの長さでも (写すだけ)
     fn spelled(&self, ctx: &Ctx<'_, '_, User>, units: &[u16]) -> Result<Vec<u8>, End> {
         let mut bytes = match self.encoding {
             Encoding::Ansi => codepage::ansi(units, ctx.core().code_page).ok_or(unsupported(self.api(), User32Case::PropNameOutsideCodePage))?,
@@ -339,10 +306,7 @@ impl PropWalk {
 /// # 契約
 /// - 拒む: [`PropWalk::next`] の拒むもの
 /// - 後: 0 なら止めて 0、他は次のプロパティへ。次が無ければその答え @test(sake::guests propwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`PropWalk::next`] に従う
-///
-/// 篩型で絞らない: 答えはどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, PropWalk, u32) -> Result<Reply, End>)]
 pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, walk: PropWalk, result: u32) -> Result<Reply, End> {
     if result == 0 { Ok(Reply::Return(0)) } else { walk.next(ctx, result) }
@@ -353,10 +317,6 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, walk: PropWalk, result: u32)
 /// # 契約
 /// - 拒む: [`PropWalk::next`] の拒むもの
 /// - 後: 今の並びの順に呼び返す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で -1、渡すものが無ければ -1 @test(sake::guests propwide::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, (Hwnd, Va), Option<Param>) -> Result<Reply, End>)]
 fn enum_props(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, proc_addr): (Hwnd, Va), data: Option<Param>) -> Result<Reply, End> {
     let rest = match window_or_fail(ctx, hwnd.0, NONE_CALLED)? {
@@ -369,10 +329,7 @@ fn enum_props(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, proc_addr)
 /// # 契約
 /// - 拒む: [`set_prop`] の拒むもの
 /// - 後: [`set_prop`] の A 版 @test(the_atoms_scenario_translated_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`set_prop`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, KernelHandle)) -> Result<Reply, End>)]
 fn set_prop_a(ctx: &mut Ctx<'_, '_, User>, asked: (Hwnd, Va, KernelHandle)) -> Result<Reply, End> {
     set_prop(ctx, Encoding::Ansi, asked)
@@ -381,10 +338,7 @@ fn set_prop_a(ctx: &mut Ctx<'_, '_, User>, asked: (Hwnd, Va, KernelHandle)) -> R
 /// # 契約
 /// - 拒む: [`set_prop`] の拒むもの
 /// - 後: [`set_prop`] の W 版 @test(sake::guests propwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`set_prop`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, KernelHandle)) -> Result<Reply, End>)]
 fn set_prop_w(ctx: &mut Ctx<'_, '_, User>, asked: (Hwnd, Va, KernelHandle)) -> Result<Reply, End> {
     set_prop(ctx, Encoding::Wide, asked)
@@ -393,10 +347,7 @@ fn set_prop_w(ctx: &mut Ctx<'_, '_, User>, asked: (Hwnd, Va, KernelHandle)) -> R
 /// # 契約
 /// - 拒む: [`get_prop`] の拒むもの
 /// - 後: [`get_prop`] の A 版 @test(the_atoms_scenario_translated_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`get_prop`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
 fn get_prop_a(ctx: &mut Ctx<'_, '_, User>, asked: (Hwnd, Va)) -> Result<Reply, End> {
     get_prop(ctx, Encoding::Ansi, asked)
@@ -405,10 +356,7 @@ fn get_prop_a(ctx: &mut Ctx<'_, '_, User>, asked: (Hwnd, Va)) -> Result<Reply, E
 /// # 契約
 /// - 拒む: [`get_prop`] の拒むもの
 /// - 後: [`get_prop`] の W 版 @test(sake::guests propwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`get_prop`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
 fn get_prop_w(ctx: &mut Ctx<'_, '_, User>, asked: (Hwnd, Va)) -> Result<Reply, End> {
     get_prop(ctx, Encoding::Wide, asked)
@@ -417,10 +365,7 @@ fn get_prop_w(ctx: &mut Ctx<'_, '_, User>, asked: (Hwnd, Va)) -> Result<Reply, E
 /// # 契約
 /// - 拒む: [`remove_prop`] の拒むもの
 /// - 後: [`remove_prop`] の A 版 @test(the_atoms_scenario_translated_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`remove_prop`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
 fn remove_prop_a(ctx: &mut Ctx<'_, '_, User>, asked: (Hwnd, Va)) -> Result<Reply, End> {
     remove_prop(ctx, Encoding::Ansi, asked)
@@ -429,10 +374,7 @@ fn remove_prop_a(ctx: &mut Ctx<'_, '_, User>, asked: (Hwnd, Va)) -> Result<Reply
 /// # 契約
 /// - 拒む: [`remove_prop`] の拒むもの
 /// - 後: [`remove_prop`] の W 版 @test(sake::guests propwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`remove_prop`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
 fn remove_prop_w(ctx: &mut Ctx<'_, '_, User>, asked: (Hwnd, Va)) -> Result<Reply, End> {
     remove_prop(ctx, Encoding::Wide, asked)
@@ -441,10 +383,7 @@ fn remove_prop_w(ctx: &mut Ctx<'_, '_, User>, asked: (Hwnd, Va)) -> Result<Reply
 /// # 契約
 /// - 拒む: [`enum_props`] の拒むもの
 /// - 後: [`enum_props`] の A 版 (呼び返しの引数は三つ) @test(sake::guests propwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`enum_props`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
 fn enum_props_a(ctx: &mut Ctx<'_, '_, User>, asked: (Hwnd, Va)) -> Result<Reply, End> {
     enum_props(ctx, Encoding::Ansi, asked, None)
@@ -453,10 +392,7 @@ fn enum_props_a(ctx: &mut Ctx<'_, '_, User>, asked: (Hwnd, Va)) -> Result<Reply,
 /// # 契約
 /// - 拒む: [`enum_props`] の拒むもの
 /// - 後: [`enum_props`] の W 版 (呼び返しの引数は三つ) @test(sake::guests propwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`enum_props`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
 fn enum_props_w(ctx: &mut Ctx<'_, '_, User>, asked: (Hwnd, Va)) -> Result<Reply, End> {
     enum_props(ctx, Encoding::Wide, asked, None)
@@ -465,10 +401,7 @@ fn enum_props_w(ctx: &mut Ctx<'_, '_, User>, asked: (Hwnd, Va)) -> Result<Reply,
 /// # 契約
 /// - 拒む: [`enum_props`] の拒むもの
 /// - 後: [`enum_props`] の A 版 (呼び返しの四つ目の引数は `data`) @test(sake::guests propwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`enum_props`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, Param)) -> Result<Reply, End>)]
 fn enum_props_ex_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, proc_addr, data): (Hwnd, Va, Param)) -> Result<Reply, End> {
     enum_props(ctx, Encoding::Ansi, (hwnd, proc_addr), Some(data))
@@ -477,10 +410,7 @@ fn enum_props_ex_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, proc_addr, data): (Hwnd, 
 /// # 契約
 /// - 拒む: [`enum_props`] の拒むもの
 /// - 後: [`enum_props`] の W 版 (呼び返しの四つ目の引数は `data`) @test(sake::guests propwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`enum_props`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, Param)) -> Result<Reply, End>)]
 fn enum_props_ex_w(ctx: &mut Ctx<'_, '_, User>, (hwnd, proc_addr, data): (Hwnd, Va, Param)) -> Result<Reply, End> {
     enum_props(ctx, Encoding::Wide, (hwnd, proc_addr), Some(data))
