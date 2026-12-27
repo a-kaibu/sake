@@ -58,7 +58,7 @@ proptest! {
     /// 使った範囲は大きさに入り、入っている大きさは変わらず、二度目の同じ範囲でも変わらない。
     #[test]
     fn a_layer_is_remade_when_it_is_too_small(old in 0i32..64, left in 0u32..64, top in 0u32..64, width in 0u32..64, height in 0u32..64) {
-        let area = Area { left, top, right: left + width, bottom: top + height };
+        let area = Area { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
         let before = [Real::from_int(old); 2];
         let after = grown(before, area);
         prop_assert!(grown(after, area) == after);
