@@ -3,11 +3,11 @@
 //! 全て Windows 実機 (guest/msimg.golden・guest/gdiblend.golden・guest/gditrans.golden) で測った。
 //! - 転送先は DC の原点と clip に従う。転送元は DC の原点に従い、clip は見ない。
 //! - 転送元の矩形が転送元のビットマップからはみ出れば、何も描かずに ERROR_INVALID_PARAMETER。転送先は clip で切るだけ。
-//! - 画素の合わせ方と伸縮の番号は [`sake_gdi32_core::blend`]。
+//! - 画素の合わせ方と伸縮の番号と書き込みは [`sake_gdi32_core::blend`]。
 
 use crate::mapping::Mapped as _;
 use sake_num::{Absent, OrAbsent};
-use sake_gdi32_core::blend::{Bgra, Cells, Extents, Formula, Sample, Sizes, channels, packed};
+use sake_gdi32_core::blend::{Blended, Cells, Extents, Formula, Sizes, channels};
 use sake_raster::geom::{Point, Size};
 use crate::cases::Gdi32Case;
 use sake::win::args::{Blend, Color, Coord, Extent, Hdc};
@@ -80,36 +80,10 @@ fn job(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (target, source): (Target,
     Ok(Some(Job { target, area, pixels, size: [swidth, sheight] }))
 }
 
-/// 注文の転送先の clip の中の画素ごとに、転送元と転送先の画素を `formula` で合わせて書く。
+/// 転送元の矩形を読み、[`Blended::draw`] で転送先へ書く。
 ///
 /// # 契約
-/// - 拒む: 帯を読み書きできなければ `End`
-/// - 後: 転送先の画素 (青・緑・赤・上の 8 ビット) を [`Formula::mixed`] の値にする。`None` なら元の値のまま @test(sake::guests msimg::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 前の矩形を書いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Job, Formula) -> Result<(), End>)]
-fn combine(ctx: &mut Ctx<'_, '_, Gdi>, job: &Job, formula: Formula) -> Result<(), End> {
-    let depth = job.target.pixels.layout().depth();
-    let [width, height] = job.size;
-    let sample = Sample { area: job.area, source: sake_geom::Size { width, height } };
-    let clipped = job.target.clip.intersect(job.area);
-    for part in clipped.areas() {
-        paint(ctx, &job.target.pixels, *part, |px, py, old| {
-            let index = sample.index(sake_geom::Point { x: i64::from(px), y: i64::from(py) }).ok_or(state("転送元の画素の位置"))?;
-            let source = *job.pixels.get(index).ok_or(state("転送元の画素の位置"))?;
-            let target = channels(old, depth).ok_or(state("直接の色の画素"))?;
-            match formula.mixed(Cells { source, target }) {
-                Some(mixed) => Ok(packed(Bgra(mixed), depth).ok_or(state("直接の色の画素"))?),
-                None => Ok(old),
-            }
-        })?;
-    }
-    Ok(())
-}
-
-/// 転送元の矩形を読み、[`combine`] で転送先へ書く。
-///
-/// # 契約
-/// - 拒む: [`job`] と [`combine`] の拒むもの
+/// - 拒む: [`job`] と [`Blended::draw`] の拒むもの
 /// - 後: 転送元の矩形が面をはみ出れば何も描かずに ERROR_INVALID_PARAMETER で FALSE。他は `formula` の値を書いて TRUE @test(sake::guests msimg::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Target, &Target), [u32; 8], Formula) -> Result<Reply, End>)]
@@ -117,7 +91,11 @@ fn transfer(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, surfaces: (Target, &T
     let Some(job) = job(ctx, api, surfaces, place)? else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
-    combine(ctx, &job, formula)?;
+    let [width, height] = job.size;
+    let blended = Blended { pixels: &job.pixels, size: sake_geom::Size { width, height }, formula };
+    let process = ctx.core().process;
+    let (gdi, _, _, env) = ctx.layers();
+    blended.draw(gdi, &mut sake::win::step::Guest::new(env, process), &job.target, job.area).map_err(|halt| stopped(api, halt))?;
     Ok(Reply::Return(TRUE))
 }
 
