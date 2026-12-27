@@ -120,6 +120,39 @@ static DWORD WINAPI waiter(void *arg) {
     return 0;
 }
 
+typedef void(WINAPI *CLEAR)(void *context, void *view, const float *color);
+typedef void(WINAPI *COPY_REGION)(void *context, void *into, DWORD part, DWORD x, DWORD y, DWORD z, void *from, DWORD from_part, const void *box);
+
+/* 錠を持たない装置の命令が、錠付きの資源を変えるか。 */
+static void unheld(void) {
+    static const DWORD PLAIN[11] = {SIDE, SIDE, 1, 1, BGRA, 1, 0, 0, 0x28, 0, 0};
+    static const DWORD STAGED[11] = {SIDE, SIDE, 1, 1, BGRA, 1, 0, USAGE_STAGING, 0, 0x30000, 0x100};
+    static const float RED[4] = {1.0f, 0.0f, 0.0f, 1.0f};
+    void *keyed_one, *plain_one = NULL, *view = NULL, *mutex, *staged = NULL;
+    MAPPED mapped = {NULL, 0, 0};
+    keyed_one = texture("unheld", 0, 0x28, 0, 0x100);
+    mutex = keyed("unheld.mutex", keyed_one);
+    acquire("unheld.acquire", mutex, 0, 0);
+    write(first_context, keyed_one, 0x4000);
+    release("unheld.release", mutex, 0);
+    line("view", SLOT(MAKE_VIEW, first, DEVICE3_CREATE_RENDER_TARGET_VIEW)(first, keyed_one, NULL, &view));
+    SLOT(CLEAR, first_context, CONTEXT2_CLEAR_RENDER_TARGET_VIEW)(first_context, view, RED);
+    write(first_context, keyed_one, 0x5000);
+    line("plain", SLOT(MAKE_DATA, first, DEVICE3_CREATE_TEXTURE_2D)(first, PLAIN, NULL, &plain_one));
+    write(first_context, plain_one, 0x6000);
+    SLOT(COPY_REGION, first_context, CONTEXT2_COPY_SUBRESOURCE_REGION)(first_context, keyed_one, 0, 0, 0, 0, plain_one, 0, NULL);
+    SLOT(COPY_ALL, first_context, CONTEXT2_COPY_RESOURCE)(first_context, plain_one, keyed_one);
+    look("copied.out", first, first_context, plain_one);
+    acquire("unheld.again", mutex, 0, 0);
+    look("kept", first, first_context, keyed_one);
+    release("unheld.done", mutex, 0);
+    line("staged", SLOT(MAKE_DATA, first, DEVICE3_CREATE_TEXTURE_2D)(first, STAGED, NULL, &staged));
+    put("staged.map");
+    put_value("hr", SLOT(MAP_CALL, first_context, CONTEXT2_MAP)(first_context, staged, 0, 3, 0, &mapped));
+    put_value("null", mapped.data == NULL);
+    put("\r\n");
+}
+
 void entry(void) {
     void *shared, *plain, *opened = NULL, *mine, *theirs, *ordinary;
     void *sharing = NULL;
@@ -180,10 +213,12 @@ void entry(void) {
     acquire("low.only", mine, 5, 0);
     line("acquire.high", SLOT(ACQUIRE, mine, 8)(mine, 5, 1, 0));
 
+    drop(sharing);
     drop(mine);
     line("release.holder", SLOT(COUNT, shared, RELEASE)(shared));
     acquire("after.holder.gone", theirs, 5, 0);
     release("after.release", theirs, 0);
+    unheld();
     put("d3d11keyed: end\r\n");
     ExitProcess(42);
 }
