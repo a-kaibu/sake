@@ -123,6 +123,7 @@ sake-version-core = { path = "crates/sake-version-core" }
 sake-wasm = { path = "crates/sake-wasm" }
 sake-wasmi = { path = "crates/sake-wasmi" }
 sake-win16 = { path = "crates/sake-win16" }
+sake-win16-core = { path = "crates/sake-win16-core" }
 sake-win64 = { path = "crates/sake-win64" }
 sake-windows = { path = "crates/sake-windows" }
 sake-windowscodecs = { path = "crates/sake-windowscodecs" }
@@ -130,6 +131,7 @@ sake-windowscodecs-core = { path = "crates/sake-windowscodecs-core" }
 sake-winfiles = { path = "crates/sake-winfiles" }
 sake-winmm = { path = "crates/sake-winmm" }
 sake-winmm-core = { path = "crates/sake-winmm-core" }
+sake-wow = { path = "crates/sake-wow" }
 sake-x11 = { path = "crates/sake-x11" }
 sake-x64 = { path = "crates/sake-x64" }
 sake-xaudio2-core = { path = "crates/sake-xaudio2-core" }

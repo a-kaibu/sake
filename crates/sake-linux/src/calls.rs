@@ -107,6 +107,8 @@ pub enum Call {
     Protect,
     /// uname。
     Name,
+    /// personality。
+    Personality,
     /// getpid、gettid (最初のスレッドの番号はプロセスの番号)。
     Process,
     /// getppid。
@@ -749,7 +751,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             Call::ReadVector => self.read_vector(first32, second, third),
             Call::Write => self.write(first32, &[(second, third)]),
-            Call::WriteVector => self.pieces(first32, second, third).and_then(|pieces| self.write(first32, &pieces)),
+            Call::WriteVector => self.write_vector(first32, second, third),
             Call::Break => self.memory.set_break(first).map_err(Failure::End),
             Call::Map => self.map_memory(FileMap { at: first, len: second, bits: third32, flags: fourth32, descriptor: fifth32, offset: sixth.saturating_mul(u64::from(sake_mem::guest::PAGE)) }),
             Call::MapBytes => {
@@ -758,6 +760,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::Unmap => self.memory.unmap(first, second),
             Call::Protect => self.memory.protect(first, second, third),
             Call::Name => self.name(first),
+            Call::Personality => self.personality(first32),
             Call::Process => Ok(self.identity().process.into()),
             Call::ThreadNumber => Ok(self.number.into()),
             // set_tid_address の答えもスレッドの番号。覚えた番地には、このメモリを手放すときに 0 を書く。
@@ -861,6 +864,18 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: `pieces` のどれも利用者の番地に収まる @test(sake-linux::arm64 arm64::programs_end_like_linux)
     fn reach(&self, pieces: &[Piece]) -> Result<(), Errno> {
         if pieces.iter().all(|(start, len)| self.abi.reaches(*start, *len)) { Ok(()) } else { Err(Errno::BadAddress) }
+    }
+
+    /// personality(2)。
+    ///
+    /// # 契約
+    /// - 拒む: uname の答えや番地の割り当てを変える旗は扱わない使い方
+    /// - 後: 呼ぶ前の旗。尋ねる値でなければ、旗は `asked` @test(processes_behave_like_linux)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<u64, Failure>)]
+    fn personality(&mut self, asked: u32) -> Result<u64, Failure> {
+        let before = self.thread.persona;
+        self.thread.persona = before.asked(asked).ok_or(Failure::Unsupported(Case::Personality))?;
+        Ok(before.value().into())
     }
 
     /// uname(2)。機械の名前は AT_PLATFORM と同じ (i386 では `setarch i386` と同じく i686)。

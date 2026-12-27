@@ -113,6 +113,8 @@ pub enum Direction {
     Write,
     /// ディレクトリか、ゲストの作ったパイプなど、普通のファイルでも装置でもないもの。
     File,
+    /// 数を数える口。内容を持たず、どう開いていても対応づけられない。
+    Counter,
     /// 普通のファイル。
     Regular {
         /// 読めるように開いたか。
@@ -929,7 +931,7 @@ const fn refused_pipe(direction: Direction, kind: u32, bits: u32) -> Failure {
         MAP_SHARED | MAP_PRIVATE => match direction {
             Direction::Write => Failure::Errno(Errno::Access),
             Direction::Read if kind == MAP_SHARED && bits & PROT_WRITE != 0 => Failure::Errno(Errno::Access),
-            Direction::Read => Failure::Errno(Errno::NoDevice),
+            Direction::Read | Direction::Counter => Failure::Errno(Errno::NoDevice),
             // (装置は、呼ぶ前に分けてある)
             Direction::File | Direction::Regular { .. } | Direction::Device { .. } => Failure::Unsupported(Case::FileMapping),
         },

@@ -56,7 +56,7 @@ fn patch<F: FnOnce(u64) -> u64>(contents: &mut [u8], (at, bytes): (u32, u32), f:
     if len > value.len() {
         return Err(state("番地の幅"));
     }
-    let place = contents.get_mut(start..start.saturating_add(len)).ok_or(state("イメージの外の場所"))?;
+    let place = contents.get_mut(start..).and_then(|tail| tail.get_mut(..len)).ok_or(state("イメージの外の場所"))?;
     value.iter_mut().zip(place.iter()).for_each(|(to, from)| *to = *from);
     place.iter_mut().zip(f(u64::from_le_bytes(value)).to_le_bytes()).for_each(|(to, from)| *to = from);
     Ok(())
@@ -132,7 +132,7 @@ pub(crate) fn place<A: Width, F: FnMut(&Import) -> Result<u32, End>>(
     let mut first = 0usize;
     while first < pages.len() {
         let Run { prot, offset, len, next } = run_from(&pages, first).ok_or(state("ページの表"))?;
-        let range = Va::new(base).checked_add(offset).and_then(|at| at.range(u64::from(len))).ok_or(state("ページの範囲"))?;
+        let range = Region { base, len: offset }.end().map(Va::new).and_then(|at| at.range(u64::from(len))).ok_or(state("ページの範囲"))?;
         let source = match prot {
             Some(_) => MapSource::Backing { backing, offset: BackingOffset::new(u64::from(offset)) },
             None => MapSource::Reserved,
