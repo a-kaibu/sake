@@ -9,6 +9,7 @@ extern crate flux_core;
 pub mod appkit;
 pub mod bind;
 pub mod calendar;
+pub mod math;
 pub mod ctype;
 pub mod foundation;
 pub mod format;

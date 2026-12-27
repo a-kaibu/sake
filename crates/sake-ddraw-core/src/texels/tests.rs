@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Texels, texstate_default};
+use super::{Put, Stage, Texels, texstate_default};
 
 /// 段の状態を置くか、レンダーステートが変わるか。
 #[derive(Clone, Copy, Debug)]
@@ -18,7 +18,7 @@ fn change() -> impl Strategy<Value = Change> {
 
 fn apply(texels: &mut Texels, change: Change) {
     match change {
-        Change::Stage(index, value) => texels.put(index, value),
+        Change::Stage(index, value) => texels.put(Put { index, value }),
         Change::Render(index, value) => texels.follow(index, value),
     }
 }
@@ -68,7 +68,7 @@ proptest! {
                 loose = value == 2 || value == 6;
             }
         }
-        prop_assert_eq!(texels.at(asked), expected.unwrap_or_else(|| texstate_default(0, asked)));
+        prop_assert_eq!(texels.at(asked), expected.unwrap_or_else(|| texstate_default(Stage { stage: 0, state: asked })));
         prop_assert_eq!(texels.loose(), loose);
     }
 

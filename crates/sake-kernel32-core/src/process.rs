@@ -104,3 +104,17 @@ pub fn startup_record(startup: Startup) -> [u8; STARTUP_INFO_LEN] {
     }
     bytes
 }
+
+/// 64 ビットの STARTUPINFO の、欄を置いた 8 バイトごとの語。ハンドルは符号を広げる。
+///
+/// # 契約
+/// - 後: cb (104) は語 0、lpDesktop は語 2、lpTitle は語 3、dwFlags は語 7 の上、wShowWindow は語 8 の下、標準のハンドルは語 10 から 12。
+///   他は 0 @test(startup_records_place_each_field)
+#[must_use]
+pub fn wide_startup_record(startup: Startup) -> [u64; 13] {
+    let Startup { desktop, title, input, output, error, flags, show } = startup;
+    let handle = |value: u32| i64::from(value.cast_signed()).cast_unsigned();
+    let [f0, f1, f2, f3] = flags.to_le_bytes();
+    let flags = u64::from_le_bytes([0, 0, 0, 0, f0, f1, f2, f3]);
+    [104, 0, u64::from(desktop), u64::from(title), 0, 0, 0, flags, u64::from(show), 0, handle(input), handle(output), handle(error)]
+}

@@ -133,14 +133,15 @@ pub fn scatter_copy(format: PixelFormat, row: &mut [u8], (colors, strip): (&[u32
     Some(())
 }
 
-/// 並び `format` の行 `row` に、不透明度を掛けた色 `colors` を重ねる。行の始めの画素の番地は `address`、散らす表の位置は `corner`。光の強さで混ぜるなら `gamma`。
+/// 並び `format` の行 `row` に、不透明度を掛けた色 `colors` を重ねる。行の始めの画素の番地は `address`、散らす表の位置は `at`。光の強さで混ぜるなら `gamma`。
 ///
 /// # 契約
 /// - 拒む: 行が色より短ければ `None`
 /// - 後: 書く画素を、散らして切り捨てた色にする @test(sake::guests gdipdith::the_default_host_matches_windows) @test(sake::guests gdiptile::the_default_host_matches_windows)
 /// - 失敗: 変えうる row — 短い行の終わりまで書く
-#[flux_rs::spec(fn(PixelFormat, bool, &mut [u8], &[u32], (u32, (u32, u32))) -> Option<()>)]
-pub fn scatter_row(format: PixelFormat, gamma: bool, row: &mut [u8], colors: &[u32], (address, (column, line)): (u32, (u32, u32))) -> Option<()> {
+#[flux_rs::spec(fn(PixelFormat, bool, &mut [u8], &[u32], (u32, Scattered)) -> Option<()>)]
+pub fn scatter_row(format: PixelFormat, gamma: bool, row: &mut [u8], colors: &[u32], (address, at): (u32, Scattered)) -> Option<()> {
+    let (column, line) = at.phase();
     let columns = if gamma { run_columns(colors, column & 3) } else { (column & 3..).take(colors.len()).collect() };
     for ((index, color), column) in (0u32..).zip(colors).zip(columns) {
         let written = if gamma { cover(*color) != Cover::Clear } else { drawn(colors, address, host_len(index)) };

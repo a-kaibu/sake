@@ -2004,6 +2004,7 @@ name = "sake-mac-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "libm",
  "proptest",
  "sake-geom",
  "sake-macho",

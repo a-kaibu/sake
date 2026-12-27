@@ -3,6 +3,7 @@
 //! guest/d2dwic.golden で測った。源の画素は変換せず、源の形式に対応する DXGI の形式のビットマップへそのまま写す。
 //! 調べる順は、源の形式、透けの扱い、記述の形式。
 
+use sake_geom::Size;
 use sake_save::Save;
 use sake_vector::form::{Format, IGNORED, PREMULTIPLIED, RGBA, BGRA};
 
@@ -60,6 +61,15 @@ const STRAIGHT_RGBA: [u8; 16] = [0x2D, 0xAD, 0xC7, 0xF5, 0x8D, 0x6A, 0xDD, 0x43,
 const RGB: [u8; 16] = [0x95, 0x6B, 0x8C, 0xD9, 0xFE, 0x3E, 0xD6, 0x47, 0xBB, 0x25, 0xEB, 0x17, 0x48, 0xAB, 0x0C, 0xF1];
 /// GUID_WICPixelFormat8bppAlpha。
 const ALPHA: [u8; 16] = [0x16, 0x01, 0xCD, 0xE6, 0xBA, 0xEE, 0x61, 0x41, 0xAA, 0x85, 0x27, 0xDD, 0x9F, 0xB3, 0xA8, 0x95];
+
+/// ビットマップの記述。0 は源に任せ、記述が無ければ両方 0。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Named {
+    /// 形式 (DXGI_FORMAT)。
+    pub format: u32,
+    /// 透けの扱い (D2D1_ALPHA_MODE)。
+    pub alpha: u32,
+}
 
 impl Source {
     /// 全ての形式。
@@ -129,12 +139,12 @@ impl Source {
         }
     }
 
-    /// 形式 `format`、透けの扱い `alpha` を頼む記述 (0 は源に任せる。記述が無ければ両方 0) で作るビットマップの形式。
+    /// 記述 `named` で作るビットマップの形式。
     ///
     /// # 契約
     /// - 拒む: 持てない透けの扱いは [`Refused::PixelFormat`]、源の形式でも 0 でもない形式は [`Refused::Argument`]
     /// - 後: 源の形式に対応する DXGI の形式と、頼んだか源の透けの扱い @kani(d2d_wic_bitmaps) @test(sake-d2d1-core wic::tests)
-    pub const fn bitmap(self, format: u32, alpha: u32) -> Result<Format, Refused> {
+    pub const fn bitmap(self, Named { format, alpha }: Named) -> Result<Format, Refused> {
         let alpha = if alpha == 0 { self.alpha() } else { alpha };
         if !self.holds(alpha) {
             Err(Refused::PixelFormat)
@@ -150,7 +160,7 @@ impl Source {
     /// # 契約
     /// - 拒む: 32 ビットの数に入らなければ [`Refused::Memory`]
     /// - 後: 幅に一画素のバイト数を掛けた行と、行に高さを掛けた全体 @test(sake-d2d1-core wic::tests)
-    pub const fn lines(self, [width, height]: [u32; 2]) -> Result<(u32, u32), Refused> {
+    pub const fn lines(self, Size { width, height }: Size<u32>) -> Result<(u32, u32), Refused> {
         let Some(stride) = width.checked_mul(self.bytes()) else { return Err(Refused::Memory) };
         match stride.checked_mul(height) {
             Some(size) => Ok((stride, size)),

@@ -28,12 +28,21 @@ pub enum Decision {
     },
 }
 
-/// 大きさ `size`・種類 `classes` の InitCommonControlsEx を、登録済みの種類 `registered` で決める。
+/// INITCOMMONCONTROLSEX の欄。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Asked {
+    /// 大きさ。
+    pub size: u32,
+    /// 種類。
+    pub classes: u32,
+}
+
+/// InitCommonControlsEx の答えを、登録済みの種類 `registered` で決める。
 ///
 /// # 契約
 /// - 後: 大きさが 8 でないかビット 14 から 30 があれば `Refuse`、ビット 8 から 13 の二度目なら `Unmeasured`、他は種類を足して `Register` (ビット 0 から 7 の二度目なら `again`) @test(sake::guests commctl::the_default_host_matches_windows) @kani(comctl_init_decision)
 #[must_use]
-pub const fn decide(size: u32, classes: u32, registered: u32) -> Decision {
+pub const fn decide(Asked { size, classes }: Asked, registered: u32) -> Decision {
     if size != SIZE || classes & REFUSED != 0 {
         return Decision::Refuse;
     }

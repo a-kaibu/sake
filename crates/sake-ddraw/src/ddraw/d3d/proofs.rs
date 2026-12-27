@@ -59,12 +59,13 @@ fn ddraw_stage_writes() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn ddraw_stage_defaults() {
+    use sake_ddraw_core::texels::{Stage, texstate_default};
     let (stage, state): (u32, u32) = kani::any();
-    let value = sake_ddraw_core::texels::texstate_default(stage, state);
+    let value = texstate_default(Stage { stage, state });
     if stage != 0 && (state == 1 || state == 4) {
         assert_eq!(value, 1);
     } else {
-        assert_eq!(value, sake_ddraw_core::texels::texstate_default(0, state));
+        assert_eq!(value, texstate_default(Stage { stage: 0, state }));
     }
     if state == 0 || state > 21 {
         assert_eq!(value, if state == 0 { 0xffff_ffff } else { 0 });
