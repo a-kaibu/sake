@@ -4705,10 +4705,7 @@ ja-JP apart 571
  fe00
 ja-JP apart 683
  fe00
-ja as 1
-fr-FR as 0
- as 1
-zh-CN as 5
+zh-CN as 2
 zh-CN group 0 "Ebrima"/400/5/0/0
  0000
 zh-CN group 1 none
@@ -6532,7 +6529,7 @@ zh-CN apart 577
  fe00
 zh-CN apart 689
  fe00
-zh-TW as 6
+zh-TW as 3
 zh-TW group 0 "Ebrima"/400/5/0/0
  0000
 zh-TW group 1 none
@@ -8383,7 +8380,7 @@ zh-TW apart 588
  fe00
 zh-TW apart 700
  fe00
-ko-KR as 7
+ko-KR as 4
 ko-KR group 0 "Ebrima"/400/5/0/0
  0000
 ko-KR group 1 none
@@ -10736,7 +10733,7 @@ ko-KR apart 574
  fe00
 ko-KR apart 686
  fe00
-zh-HK as 8
+zh-HK as 5
 zh-HK group 0 "Ebrima"/400/5/0/0
  0000
 zh-HK group 1 none
@@ -12592,27 +12589,27 @@ splitting=0x000000cb
 ja class 1
 ja-JP class 1
 ja-JP_radstr class 1
-ko class 7
-ko-KP class 7
-ko-KR class 7
-zh-CN class 5
-zh-CN_phoneb class 5
-zh-CN_stroke class 5
-zh-Hans class 5
-zh-Hans-HK class 5
-zh-Hans-MO class 5
-zh-Hant class 6
-zh-HK class 8
-zh-HK_radstr class 6
-zh-MO class 6
-zh-MO_radstr class 6
-zh-MO_stroke class 6
-zh-SG class 5
-zh-SG_phoneb class 5
-zh-SG_stroke class 5
-zh-TW class 6
-zh-TW_pronun class 6
-zh-TW_radstr class 6
+ko class 4
+ko-KP class 4
+ko-KR class 4
+zh-CN class 2
+zh-CN_phoneb class 2
+zh-CN_stroke class 2
+zh-Hans class 2
+zh-Hans-HK class 2
+zh-Hans-MO class 2
+zh-Hant class 3
+zh-HK class 5
+zh-HK_radstr class 3
+zh-MO class 3
+zh-MO_radstr class 3
+zh-MO_stroke class 3
+zh-SG class 2
+zh-SG_phoneb class 2
+zh-SG_stroke class 2
+zh-TW class 3
+zh-TW_pronun class 3
+zh-TW_radstr class 3
 locales=0x000003a0
 lacks 0 "Ebrima"/400/5/0/0
  000c,001d,0138,017f-0180,0182-0185,018b-018d,0195,019b-019c,01a0-01a3,01a6-01a8,01aa-01ab,01af-01b0,01ba-01bf,01c4-01cc,01f0-01f3,01f6-01f7
@@ -17498,20 +17495,20 @@ lacks 0 "MingLiU_HKSCS-ExtB"/400/5/0/0
 ja-jp class 1
 JA class 1
 ja-us class 1
-ko-kr class 7
-ko-us class 7
-KO class 7
-zh-cn class 5
-zh-hans class 5
-zh-hans-us class 5
-zh-hant class 6
-zh-hant-us class 6
-zh-hant-hk class 6
-zh-hk class 8
-zh-HK-x class 8
-zh-tw class 6
-zh-mo class 6
-zh-sg class 5
+ko-kr class 4
+ko-us class 4
+KO class 4
+zh-cn class 2
+zh-hans class 2
+zh-hans-us class 2
+zh-hant class 3
+zh-hant-us class 3
+zh-hant-hk class 3
+zh-hk class 5
+zh-HK-x class 5
+zh-tw class 3
+zh-mo class 3
+zh-sg class 2
 scales=0x00000000
 wrong=0x00000000
 odds=0x00000000

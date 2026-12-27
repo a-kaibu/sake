@@ -5,9 +5,17 @@ use std::num::{NonZeroU32, NonZeroU64};
 use kome::Instant;
 use proptest::prelude::*;
 
-use super::{Periods, TICK_PHASE_NANOS, expiry_nanos, interrupt_at_or_after, passed_nanos, return_words_64, tick_count_millis, time_millis};
+use super::{Past, Periods, filetime_at, TICK_PHASE_NANOS, expiry_nanos, interrupt_at_or_after, passed_nanos, return_words_64, tick_count_millis, time_millis};
 
 proptest! {
+    #[test]
+    fn a_past_moment_is_earlier_on_the_wall(wall in 1_000_000_000_000u64.., now: u32, back: u32) {
+        let now = u64::from(now).saturating_add(u64::from(back));
+        let at = now.saturating_sub(u64::from(back));
+        prop_assert_eq!(filetime_at(Past { wall, now, at }), wall.saturating_sub(u64::from(back) / 100));
+        prop_assert_eq!(filetime_at(Past { wall, now, at: now }), wall);
+    }
+
     /// 最も細かい要求が間隔を決め、取り消すと戻る。
     #[test]
     fn the_finest_request_sets_the_interval(periods in proptest::collection::vec(1_u32..40, 0..6)) {

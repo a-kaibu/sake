@@ -15,6 +15,7 @@ pub mod descriptor;
 pub mod entries;
 pub mod inherit;
 pub mod key;
+pub mod marshal;
 pub mod private_key;
 pub mod privilege;
 pub mod public_key;
