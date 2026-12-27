@@ -9,7 +9,7 @@
 //! - WSAGetLastError は最後のエラー (GetLastError と同じ値)。
 
 use sake::win::args::WsaVersion;
-use sake_net_core::startup::{HIGHEST, negotiate};
+use sake_net_core::startup::negotiate;
 use crate::ws2_32::cases::Ws2_32Case;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, api, unsupported};
@@ -31,15 +31,6 @@ pub static APIS: [Api; 3] = [
 const WSAVERNOTSUPPORTED: u32 = 10092;
 /// SOCKET_ERROR。
 const SOCKET_ERROR: u32 = 0xFFFF_FFFF;
-/// WSADATA の説明の文 (szDescription、4 バイト目から)。
-const DESCRIPTION: &[u8] = b"WinSock 2.0\0";
-/// WSADATA の状態の文 (szSystemStatus、261 バイト目から)。
-const STATUS: &[u8] = b"Running\0";
-/// WSADATA の szSystemStatus の位置。
-const STATUS_AT: u32 = 4 + 257;
-/// WSADATA の iMaxSockets の位置 (iMaxUdpDg が続く)。
-const LIMITS_AT: u32 = STATUS_AT + 129;
-
 /// `WSAStartup(版, WSADATA)`。
 ///
 /// # 契約
@@ -57,16 +48,9 @@ fn wsa_startup(ctx: &mut Ctx<'_, '_, Ws2_32>, (requested, data): (WsaVersion, Va
     if data.get() == 0 {
         return Err(unsupported(API, Ws2_32Case::NullWsaData));
     }
-    let [v0, v1] = negotiated.version.to_le_bytes();
-    let [h0, h1] = HIGHEST.to_le_bytes();
-    let mut head = vec![v0, v1, h0, h1];
-    head.extend_from_slice(DESCRIPTION);
-    let [s0, s1] = negotiated.max_sockets.to_le_bytes();
-    let [u0, u1] = negotiated.max_udp.to_le_bytes();
-    let base = data;
     let process = ctx.core().process;
-    for (at, bytes) in [(0, head), (STATUS_AT, STATUS.to_vec()), (LIMITS_AT, vec![s0, s1, u0, u1])] {
-        abi::write_bytes(process, ctx.env(), base.wrapping_add(at), &bytes).or_unsupported(API, Ws2_32Case::UnwritableWsaData)?;
+    for (at, bytes) in negotiated.writes(data.get()) {
+        abi::write_bytes(process, ctx.env(), Va::new(at), &bytes).or_unsupported(API, Ws2_32Case::UnwritableWsaData)?;
     }
     if !negotiated.supported {
         return Ok(Reply::Return(WSAVERNOTSUPPORTED));

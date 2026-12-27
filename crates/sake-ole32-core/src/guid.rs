@@ -219,6 +219,25 @@ pub fn plain_text(id: &Clsid) -> [u8; PLAIN_LEN + 1] {
     text
 }
 
+/// 文字列の一単位の幅。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Width {
+    /// 一バイト (A の関数)。
+    Narrow,
+    /// 二バイト (W の関数)。
+    Wide,
+}
+
+/// [`plain_text`] を幅 `width` の単位で並べた、ゲストのブロックの中身。
+#[must_use]
+pub fn plain_block(id: &Clsid, width: Width) -> Vec<u8> {
+    let text = plain_text(id);
+    match width {
+        Width::Narrow => text.to_vec(),
+        Width::Wide => text.iter().flat_map(|unit| [*unit, 0]).collect(),
+    }
+}
+
 /// 波括弧の無い文字列 `text` (終わりの 0 を含まない) の GUID (rpcrt4 の UuidFromString)。
 ///
 /// # 契約

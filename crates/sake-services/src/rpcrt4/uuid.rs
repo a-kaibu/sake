@@ -22,6 +22,7 @@ use sake::win::ctx::Ctx;
 use sake::win::encoding::Encoding;
 use sake::win::error::WinError;
 use crate::rpcrt4::{Rpcrt4, needs};
+use sake_ole32_core::guid::{Width, plain_block};
 use sake_ole32_core::sequential::sequential;
 
 #[cfg(kani)]
@@ -54,9 +55,8 @@ type Uuid = [u8; 16];
 /// 0 の UUID。
 const NIL: Uuid = [0; 16];
 
-/// 文字列と終わりの 0 の、A のバイト数 (W は倍)。
-const TEXT_SIZE: u32 = 37;
-const _: () = assert!(needs::PLAIN_LEN + 1 == 37);
+/// 読む文字列の上限 (終わりの 0 を含む)。
+const READ_LIMIT: usize = needs::PLAIN_LEN + 1;
 
 /// rpcrt4 が自分を初期化していなければ初期化する。
 ///
@@ -122,10 +122,13 @@ fn to_string(ctx: &mut Ctx<'_, '_, Rpcrt4>, api: &'static str, at: u32, out: u32
         Err(raised) => return Ok(raised),
     };
     start(ctx)?;
-    let text = needs::plain_text(&id);
-    let wide = encoding == Encoding::Wide;
-    let bytes: Vec<u8> = if wide { text.iter().flat_map(|unit| [*unit, 0]).collect() } else { text.to_vec() };
-    let block = ctx.heap_alloc(TEXT_SIZE << u32::from(wide))?.ok_or(unsupported(api, Rpcrt4Case::HeapExhausted))?;
+    let width = match encoding {
+        Encoding::Ansi => Width::Narrow,
+        Encoding::Wide => Width::Wide,
+    };
+    let bytes = plain_block(&id, width);
+    let size = u32::try_from(bytes.len()).map_err(|_| unsupported(api, Rpcrt4Case::HeapExhausted))?;
+    let block = ctx.heap_alloc(size)?.ok_or(unsupported(api, Rpcrt4Case::HeapExhausted))?;
     if let Err(raised) = ctx.write_or_raise(Va::new(block), &bytes)? {
         return Ok(raised);
     }
@@ -193,7 +196,7 @@ fn uuid_from_string_a(ctx: &mut Ctx<'_, '_, Rpcrt4>, (text, out): (Va, Va)) -> R
     }
     start(ctx)?;
     let at = ctx.at();
-    match abi::read_c_string(ctx.process(), ctx.env(), text, needs::PLAIN_LEN + 1).or_raise(at)? {
+    match abi::read_c_string(ctx.process(), ctx.env(), text, READ_LIMIT).or_raise(at)? {
         Ok(bytes) => {
             let units = bytes.and_then(|bytes| needs::widened(ctx, &bytes));
             from_units(ctx, units.as_deref(), out.get())
@@ -217,7 +220,7 @@ fn uuid_from_string_w(ctx: &mut Ctx<'_, '_, Rpcrt4>, (text, out): (Va, Va)) -> R
         return answer(ctx, out.get(), &NIL, RPC_S_OK);
     }
     let at = ctx.at();
-    match abi::read_wide(ctx.process(), ctx.env(), text, needs::PLAIN_LEN + 1).or_raise(at)? {
+    match abi::read_wide(ctx.process(), ctx.env(), text, READ_LIMIT).or_raise(at)? {
         Ok(units) => from_units(ctx, units.as_ref().map(sake::text::Wide::units), out.get()),
         Err(raised) => Ok(raised),
     }
