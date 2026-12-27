@@ -15,6 +15,7 @@ mod fields;
 mod method;
 mod methods;
 mod ranges;
+mod styles;
 mod tabs;
 mod timers;
 
@@ -25,7 +26,6 @@ pub use tabs::TabMethod;
 pub use methods::{AlertMethod, Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
 
 use crate::appkit::Notice;
-use crate::appkit::fonts::Channel;
 use crate::libsystem::PAGE;
 use crate::objc::Definition;
 use crate::objc::library::{Call, Code, Root, named};
@@ -293,26 +293,9 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let made = assembly.ask_with_fourth(Method::Factory(Factory::Button));
     let pushed = methods([(b"buttonWithTitle:target:action:", made)]);
 
-    let font = methods([
-        (b"fontName", assembly.ask(Method::Font(FontMethod::Name))),
-        (b"familyName", assembly.ask(Method::Font(FontMethod::Family))),
-        (b"pointSize", assembly.ask(Method::Font(FontMethod::Size))),
-    ]);
-    let font_class = methods([(b"fontWithName:size:", assembly.ask(Method::Font(FontMethod::Named)))]);
-    let manager = methods([
-        (b"convertFont:toHaveTrait:", assembly.ask_with_fourth(Method::Manager(Manager::Convert))),
-        (b"traitsOfFont:", assembly.ask(Method::Manager(Manager::Traits))),
-    ]);
     let [slider, level, indicator] = ranges::tables(&mut assembly);
     let [timer, timer_class, run_loop, run_loop_class] = timers::tables(&mut assembly);
-    let manager_class = methods([(b"sharedFontManager", assembly.ask(Method::Manager(Manager::Shared)))]);
-    let color = methods([
-        (b"redComponent", assembly.ask(Method::Color(ColorMethod::Component(Channel::Red)))),
-        (b"greenComponent", assembly.ask(Method::Color(ColorMethod::Component(Channel::Green)))),
-        (b"blueComponent", assembly.ask(Method::Color(ColorMethod::Component(Channel::Blue)))),
-        (b"alphaComponent", assembly.ask(Method::Color(ColorMethod::Component(Channel::Alpha)))),
-    ]);
-    let color_class = methods([(b"colorWithSRGBRed:green:blue:alpha:", assembly.ask(Method::Color(ColorMethod::Srgb))), (b"colorWithRed:green:blue:alpha:", assembly.ask(Method::Color(ColorMethod::Srgb)))]);
+    let [font, font_class, manager, manager_class, color, color_class] = styles::tables(&mut assembly);
 
     let at = |class: Class| {
         let before = Class::ALL.iter().take_while(|known| **known != class).count();
