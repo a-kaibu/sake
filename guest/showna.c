@@ -35,7 +35,8 @@ static HWND watched;
 static int recording;
 
 static LRESULT WINAPI proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
-    if (recording && message != 0x20 && message != 0x84 && message != 0x200) {
+    /* シェルが後から送る WM_GETICON と登録されたメッセージは、呼び出しの結果でなく時刻で変わるので数えない。 */
+    if (recording && message != 0x20 && message != 0x7F && message != 0x84 && message != 0x200 && message < 0xC000u) {
         line(hwnd == watched ? "  msg" : "  other", message);
         line("   wparam", message == 0x18 || message == 0x86 || message == 0x1C || message == 0x6 || message == 0x281 || message == 0x85 || message == 0x5 ? (DWORD)(wparam & 0xFFFFFFu) : 0);
     }
