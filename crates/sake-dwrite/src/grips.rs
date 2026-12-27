@@ -11,7 +11,7 @@ use sake::win::series::{Method, methods};
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_save::Save;
 use sake_dwrite_core::layout::grips::Grip;
-use sake_dwrite_core::layout::setters::Touch;
+use sake_dwrite_core::touching::Touch;
 
 use super::Dwrite;
 use super::held::{dropped, referenced};
