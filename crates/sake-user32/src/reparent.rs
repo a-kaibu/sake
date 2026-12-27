@@ -5,6 +5,7 @@
 //! 隠した子はその後で見せ直す。返り値は前の親で、最後のエラーは変えない。自分自身か子孫を親にすると、ERROR_INVALID_PARAMETER で
 //! NULL を返す。
 
+use crate::seq::Words;
 use sake::end::End;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
@@ -119,7 +120,7 @@ pub(crate) fn set_parent(ctx: &mut Ctx<'_, '_, User>, (child, parent): (Hwnd, Hw
         Step::Send(Send { hwnd: child, message, wparam: Param::Value(0), lparam: Param::Pos(WindowPos { hwnd: child, after: 0, rect, flags }), check: Check::Nothing })
     };
     let mut steps = if visible { child::conceal_steps(child, old, before) } else { Vec::new() };
-    steps.extend([place(WM_WINDOWPOSCHANGING, [x, y, 0, 0], MOVING_FLAGS), Step::Send(Send::values(child, WM_CHILDACTIVATE, 0, 0))]);
+    steps.extend([place(WM_WINDOWPOSCHANGING, [x, y, 0, 0], MOVING_FLAGS), Step::Send(Send::values(child, Words { message: WM_CHILDACTIVATE, wparam: 0, lparam: 0 }))]);
     let mut after = before;
     if parent != old {
         let origin = family::origin(user, Family::Child { parent, id }).ok_or(state("次の親が無い"))?;

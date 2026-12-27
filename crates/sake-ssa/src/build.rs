@@ -31,8 +31,6 @@ pub(crate) trait Breadth: Copy {
 }
 
 impl Breadth for Width {
-    ///
-    /// 篩型で絞らない: 幅の表の値
     fn bits(self) -> u32 {
         self.bits()
     }
@@ -43,8 +41,6 @@ impl Breadth for Width {
 struct Doubled<B>(B);
 
 impl<B: Breadth> Breadth for Doubled<B> {
-    ///
-    /// 篩型で絞らない: 幅の表の値の倍
     fn bits(self) -> u32 {
         self.0.bits().wrapping_mul(2)
     }
@@ -266,7 +262,6 @@ impl<M: Isa> Builder<M> {
     ///
     /// # 契約
     /// - 後: sake-cpu の alu::imul_truncating と同じ (幅 `width` の切った積, STATUS のフラグの値) @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference)
-    /// - 変える: self.full, self.nodes
     pub(crate) fn imul(&mut self, width: impl Breadth, a: Value, b: Value) -> (Value, Value) {
         let (low, _, flags) = self.widening(true, width, a, b);
         (low, flags)
@@ -279,7 +274,6 @@ impl<M: Isa> Builder<M> {
     /// # 契約
     /// - 前: `a`・`b` は幅 `width` の値 @caller
     /// - 後: sake-cpu の alu::mul・alu::imul と同じ (積の下位, 積の上位, STATUS のフラグの値)。32 ビットの上位は上位の積 (MulHighU・MulHigh)、狭い幅は 32 ビットの積を幅だけずらす @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference)
-    /// - 変える: self.full, self.nodes
     pub(crate) fn widening(&mut self, signed: bool, width: impl Breadth, a: Value, b: Value) -> (Value, Value, Value) {
         let (a, b) = if signed { (self.sign_extend(width, a), self.sign_extend(width, b)) } else { (a, b) };
         let product = self.bin(Bin::Mul, a, b);
@@ -315,7 +309,6 @@ impl<M: Isa> Builder<M> {
     /// # 契約
     /// - 前: `low`・`high`・`divisor` は幅 `width` の値 @caller
     /// - 後: sake-cpu の alu::div・alu::idiv と同じ (#DE にならない入力の商と余りを幅に切った値, 除数が 0 なら 1, 商が幅に収まらなければ 1) @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference)
-    /// - 変える: self.full, self.nodes
     pub(crate) fn divide(&mut self, signed: bool, width: impl Breadth, low: Value, high: Value, divisor: Value) -> Divided {
         let zero = self.bin_n(Bin::Eq, divisor, 0);
         let (div, rem, over) = if signed { (Wide::DivS, Wide::RemS, Wide::OverS) } else { (Wide::DivU, Wide::RemU, Wide::OverU) };
@@ -364,7 +357,6 @@ impl<M: Isa> Builder<M> {
     ///
     /// # 契約
     /// - 後: sake-cpu の alu::bit_scan と同じ (`a` が 0 でなければ最も下 (`reverse` なら最も上) の 1 のビットの位置, `a` が 0 なら 1, STATUS のフラグの値) @test(bit_scans_keep_the_destination_when_the_source_is_zero) @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference)
-    /// - 変える: self.full, self.nodes
     pub(crate) fn bit_scan(&mut self, reverse: bool, width: impl Breadth, a: Value) -> (Value, Value, Value) {
         let a = self.bin_c(Bin::And, a, width.cover());
         let zero = self.bin_n(Bin::Eq, a, 0);
@@ -383,7 +375,6 @@ impl<M: Isa> Builder<M> {
     ///
     /// # 契約
     /// - 後: sake-cpu の alu::add と同じ式の (幅 `width` の結果, STATUS のフラグの値)。`carry` は 0 か 1 @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.full, self.nodes
     pub(crate) fn add(&mut self, width: impl Breadth, a: Value, b: Value, carry: Value) -> (Value, Value) {
         let (a, b, r) = self.carried(Bin::Add, width, a, b, carry);
         // 繰り上がりは、結果が a より小さいか、a と等しくて carry が 1 のとき。
@@ -399,7 +390,6 @@ impl<M: Isa> Builder<M> {
     ///
     /// # 契約
     /// - 後: sake-cpu の alu::sub と同じ式の (幅 `width` の結果, STATUS のフラグの値)。`borrow` は 0 か 1 @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.full, self.nodes
     pub(crate) fn sub(&mut self, width: impl Breadth, a: Value, b: Value, borrow: Value) -> (Value, Value) {
         let (a, b, r) = self.carried(Bin::Sub, width, a, b, borrow);
         // 借りは a < b + borrow、すなわち a < b か、a = b で borrow が 1 のとき。
@@ -441,7 +431,6 @@ impl<M: Isa> Builder<M> {
     ///
     /// # 契約
     /// - 後: sake-cpu の alu::logic と同じ (幅に切った結果, フラグの値。CF・OF・AF は 0) @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.full, self.nodes
     pub(crate) fn logic(&mut self, width: impl Breadth, result: Value) -> (Value, Value) {
         let r = self.bin_c(Bin::And, result, width.cover());
         let [sf, zf, pf] = self.szp(width, r);
@@ -454,7 +443,6 @@ impl<M: Isa> Builder<M> {
     ///
     /// # 契約
     /// - 後: sake-cpu の alu::shift の SHL・SHR・SAR と同じ式の (結果, STATUS のフラグの値)。`count` が 1 から 31 のときに正しい @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.full, self.nodes
     pub(crate) fn shift(&mut self, op: Shift3, width: impl Breadth, a: Value, count: Value) -> (Value, Value) {
         let bits = self.c(M::Word::from(width.bits()));
         let less = self.bin_n(Bin::Sub, count, 1);
@@ -500,7 +488,6 @@ impl<M: Isa> Builder<M> {
     ///
     /// # 契約
     /// - 後: sake-cpu の alu::shift の ROL・ROR と同じ式の (結果, CF・OF の値)。回数を幅で割った余りだけ回す @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(rotates_match_the_reference_for_every_count)
-    /// - 変える: self.full, self.nodes
     pub(crate) fn rotate(&mut self, left: bool, width: impl Breadth, a: Value, count: Value) -> (Value, Value) {
         // 余りが 0 なら、反対向きのシフトは全てを押し出すか (幅が語より狭い) 動かさない (幅が語と同じ) ので、二つの和は
         // 元の値のままになる。
@@ -532,7 +519,6 @@ impl<M: Isa> Builder<M> {
     /// - 前: lazy が今の EFLAGS を表す @caller
     /// - 拒む: CF を引き継ぐ、SUB でない、または比較以外の条件なら None
     /// - 後: operand の幅で比較し、cond が EFLAGS で成り立つか (0 か 1) を返す @test(sake-wasm::differential compiler::sub_predicates_keep_flags_and_fault_boundaries)
-    /// - 変える: self.full, self.nodes
     pub(crate) fn sub_predicate(&mut self, cond: Cond, lazy: Lazy<LazyOp<impl Breadth>>) -> Option<Value> {
         if lazy.op.kind != LazyKind::Sub || lazy.op.keeps_carry {
             return None;
@@ -568,7 +554,6 @@ impl<M: Isa> Builder<M> {
     ///
     /// # 契約
     /// - 後: 条件 `cond` が EFLAGS の値 `flags` で成り立つか (0 か 1) @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.full, self.nodes
     pub(crate) fn cond(&mut self, cond: Cond, flags: Value) -> Value {
         match cond {
             Cond::O => self.flag(flags, Flags::OF),

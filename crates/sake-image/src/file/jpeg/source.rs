@@ -16,8 +16,6 @@ impl<'a> Source<'a> {
     ///
     /// # 契約
     /// - 後: 扱っていない印の無い、初めの位置 @test(jpegs_match_the_reference)
-    ///
-    /// 篩型で絞らない: ファイルはどのバイト列でも
     pub(super) const fn new(data: &'a [u8]) -> Source<'a> {
         Source { data, at: 0, marker: None }
     }
@@ -26,9 +24,6 @@ impl<'a> Source<'a> {
     ///
     /// # 契約
     /// - 後: ファイルのバイト。終わりの後は `FF` と `D9` の繰り返し @test(broken_jpegs_answer_as_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&mut Self) -> u8)]
     pub(super) fn byte(&mut self) -> u8 {
         let past = if self.at.wrapping_sub(self.data.len()).is_multiple_of(2) { 0xff } else { 0xd9 };
@@ -41,9 +36,6 @@ impl<'a> Source<'a> {
     ///
     /// # 契約
     /// - 後: 16 ビットの値 @test(jpegs_match_the_reference)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&mut Self) -> u16)]
     pub(super) fn word(&mut self) -> u16 {
         let high = self.byte();
@@ -54,9 +46,6 @@ impl<'a> Source<'a> {
     ///
     /// # 契約
     /// - 後: 終わりを越えてもよい @test(jpegs_match_the_reference)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 数はどの値でも
     #[flux_rs::spec(fn(&mut Self, usize))]
     pub(super) const fn skip(&mut self, count: usize) {
         self.at = self.at.saturating_add(count);
@@ -66,9 +55,6 @@ impl<'a> Source<'a> {
     ///
     /// # 契約
     /// - 後: 印でないバイトと、印の前の余りの `FF` を飛ばした印 @test(jpegs_match_the_reference)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&mut Self) -> u8)]
     pub(super) fn next_marker(&mut self) -> u8 {
         loop {

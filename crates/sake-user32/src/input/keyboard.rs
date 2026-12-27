@@ -25,16 +25,16 @@ use sake::win::Reply;
 
 /// キーボードの配列の関数。
 pub static APIS: [Api; 14] = [
-    row!(User32, "GetKeyboardLayout", get_keyboard_layout, crate::frame::FirstUse::BOTH),
+    row!(User32, "GetKeyboardLayout", portable get_keyboard_layout, crate::frame::FirstUse::BOTH),
     row!(User32, "GetKeyboardLayoutNameA", get_keyboard_layout_name_a),
     row!(User32, "LoadKeyboardLayoutA", load_keyboard_layout_a, loads Unmeasured),
-    row!(User32, "GetKeyboardState", get_keyboard_state),
+    row!(User32, "GetKeyboardState", portable get_keyboard_state),
     row!(User32, "SetKeyboardState", set_keyboard_state),
     row!(User32, "MapVirtualKeyExA", map_virtual_key_ex_a, crate::frame::FirstUse::CALLED),
     row!(User32, "MapVirtualKeyA", map_virtual_key_a, crate::frame::FirstUse::CALLED),
-    row!(User32, "MapVirtualKeyW", map_virtual_key_w, crate::frame::FirstUse::CALLED),
+    row!(User32, "MapVirtualKeyW", portable map_virtual_key_w, crate::frame::FirstUse::CALLED),
     row!(User32, "MapVirtualKeyExW", map_virtual_key_ex_w, crate::frame::FirstUse::CALLED),
-    row!(User32, "ToAscii", to_ascii, crate::frame::FirstUse::CALLED),
+    row!(User32, "ToAscii", portable to_ascii, crate::frame::FirstUse::CALLED),
     row!(User32, "ToAsciiEx", to_ascii_ex, crate::frame::FirstUse::CALLED),
     row!(User32, "ToUnicode", to_unicode, crate::frame::FirstUse::CALLED),
     row!(User32, "ToUnicodeEx", to_unicode_ex, crate::frame::FirstUse::CALLED),

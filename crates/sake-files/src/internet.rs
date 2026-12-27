@@ -61,9 +61,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 記述子が空いていなければ `Refusal::TooManyOpen`
     /// - 後: 番地を持たないソケット @test(processes_behave_like_linux)
-    /// - 変える: self.table
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     pub fn internet_socket(&mut self, status: Status, close_on_exec: bool) -> Answer<i32> {
         let fd = self.table.internet_socket(SocketKind::Stream, status, close_on_exec)?;
         self.table.own_internet(fd, self.own.identity.user)?;
@@ -84,9 +81,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 空いた記述子が無ければ `Refusal::TooManyOpen`
     /// - 後: 番地の無いソケット @test(sake-files datagram::tests::datagrams_reach_the_bound_socket)
-    /// - 変える: self.table
-    ///
-    /// 篩型で絞らない: 数を受け取らない
     pub fn datagram_socket(&mut self, status: Status, close_on_exec: bool) -> Answer<i32> {
         let fd = self.table.internet_socket(SocketKind::Datagram, status, close_on_exec)?;
         self.table.own_internet(fd, self.own.identity.user)?;
@@ -99,9 +93,6 @@ impl<S: Store> Files<S> {
     /// - 拒む: `AF_INET` のソケットでなければ `Refusal::NotSocket`、機械の番地でなければ `Refusal::AddressNotAvailable`、
     ///   特権なく 1024 未満なら `Refusal::Denied`、持っていれば `Refusal::Invalid`、使われていれば `Refusal::AddressInUse`
     /// - 後: port が 0 なら空いた port を持つ @test(processes_behave_like_linux)
-    /// - 変える: self.table
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     pub fn internet_bind(&mut self, fd: i32, wanted: Endpoint) -> Answer<()> {
         let Target::Inet(id) = self.table.description(fd)?.target else { return Err(Refusal::NotSocket.into()) };
         let right = if self.own.identity.user == 0 { Right::Privileged } else { Right::Ordinary };
@@ -153,9 +144,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: `AF_INET` のソケットでなければ `Refusal::NotSocket`、つながっていれば `Refusal::Invalid`
     /// - 後: 番地が無ければ空いた port を持つ @test(sake-files internet::tests::a_connection_is_accepted_and_carries_bytes)
-    /// - 変える: self.table
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     pub fn internet_listen(&mut self, fd: i32, backlog: u32) -> Answer<()> {
         let id = self.internet_stream(fd)?;
         if self.table.streams().holds(id) {
@@ -180,10 +168,7 @@ impl<S: Store> Files<S> {
     ///   `Refusal::WouldBlock`。待たない記述子は `Refusal::InProgress`、その途中は `Refusal::AlreadyInProgress`、
     ///   失敗を知らせ終えた後は `Refusal::ConnectionAborted`
     /// - 後: 受け付けを待つ接続ができる @test(sake-files internet::tests::a_connection_is_accepted_and_carries_bytes)
-    /// - 変える: self.table
     /// - 失敗: 変えうる self.table — 空いた port を持ったまま断るか、後で知らせる成り行きを残す
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     pub fn internet_connect(&mut self, fd: i32, to: Endpoint) -> Answer<()> {
         let id = self.internet_number(fd)?;
         let nonblocking = self.table.description(fd)?.opened.status.has(Status::NONBLOCK);
@@ -248,8 +233,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 流れのソケットでなければ `Refusal::NotSocket` か `Refusal::NotSupported`
     /// - 後: 外の相手なら真、ループバックと未接続は偽 @test(sake-files remote::tests::a_dial_is_answered_and_carries_bytes)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub fn internet_outside(&self, fd: i32) -> Answer<bool> {
         let id = self.internet_number(fd)?;
         let linked = self.table.internet_remote(id).is_some_and(|to| {
@@ -264,8 +247,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`、インターネットのソケットでなければ `Refusal::NotSocket` か `Refusal::NotSupported`
     /// - 後: 断られた接続は両方、繋いでいない流れはどちらでもない @test(sake-files internet::tests::halves_follow_shutdown_on_both_ends)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub fn internet_halves(&self, fd: i32) -> Answer<Shut> {
         let id = self.internet_number(fd)?;
         if matches!(self.table.attempts().of(id), Some(Attempt::Failed { .. })) {
@@ -279,9 +260,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: ソケットでなければ `Refusal::NotSocket`
     /// - 後: 同じ失敗は二度返さない @test(sake-files internet::tests::a_nonblocking_connection_reports_later)
-    /// - 変える: self.table
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub fn socket_fault(&mut self, fd: i32) -> Answer<Option<Refusal>> {
         self.table.fault(fd)
     }
@@ -291,9 +269,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: ソケットでなければ `Refusal::NotSocket`
     /// - 後: 重なる番地と port は、双方が頼んでいて待ち受けていなければ持てる @test(sake-files internet::tests::a_closed_server_port_stays_for_a_minute)
-    /// - 変える: self.table
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub fn set_reuse(&mut self, fd: i32, reuse: bool) -> Answer<()> {
         self.table.set_reuse(fd, reuse)
     }
@@ -302,8 +277,6 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 後: 持ち主の利用者と inode 番号を持つ @test(sake-files internet::tests::a_closed_server_port_stays_for_a_minute)
-    ///
-    /// 篩型で絞らない: どの値でも
     #[must_use]
     pub fn internet_rows(&self, transport: Transport) -> Vec<InternetRow> {
         self.table.internet_rows(transport)
@@ -314,8 +287,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: ソケットでなければ `Refusal::NotSocket`
     /// - 後: `AF_INET` のソケットは流れ @test(sake-files internet::tests::a_nonblocking_connection_reports_later)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub fn socket_facts(&self, fd: i32) -> Answer<Facts> {
         match self.table.description(fd)?.target {
             Target::Inet(id) => Ok(Facts { family: Family::Internet, kind: self.table.internet_kind(id)?, listening: self.table.listening(id), reuse: self.table.reuse(fd)?, reports: self.table.reports(id) }),
@@ -332,9 +303,6 @@ impl<S: Store> Files<S> {
     /// - 拒む: `AF_UNIX` なら `Refusal::NotSupported`、ソケットでなければ `Refusal::NotSocket`
     /// - 後: 受けるなら、相手を決めていない伝文のソケットにも届かなかったことが残る
     ///   @test(sake-files datagram::tests::reports_reach_an_unconnected_socket)
-    /// - 変える: self.table
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     pub fn set_reports(&mut self, fd: i32, reports: bool) -> Answer<()> {
         self.table.set_reports(fd, reports)
     }
@@ -344,9 +312,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 待ち受けていなければ `Refusal::Invalid`、接続が無ければ `Refusal::WouldBlock`
     /// - 後: つながったソケットの記述子 @test(sake-files internet::tests::a_connection_is_accepted_and_carries_bytes)
-    /// - 変える: self.table
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     pub fn internet_accept(&mut self, fd: i32, status: Status, close_on_exec: bool) -> Answer<i32> {
         let id = self.internet_stream(fd)?;
         if !self.table.listeners().listening(id) {
@@ -360,8 +325,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: つながっていないか、切れていれば `Refusal::NotConnected`
     /// - 後: 相手の番地 @test(sake-files internet::tests::a_connection_is_accepted_and_carries_bytes)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub fn internet_peer(&self, fd: i32) -> Answer<Endpoint> {
         let id = self.internet_number(fd)?;
         if let Some(peer) = self.table.datagrams().peer(id) {
@@ -380,10 +343,7 @@ impl<S: Store> Files<S> {
     /// - 拒む: つながっていないか送れなければ `Refusal::NoReader`、切断を知らせる一度は `Refusal::ConnectionReset`、
     ///   相手の列が一杯なら `Refusal::WouldBlock`
     /// - 後: 相手が読める @test(sake-files internet::tests::a_connection_is_accepted_and_carries_bytes)
-    /// - 変える: self.table
     /// - 失敗: 変えうる self.table — 知らせた切断を忘れる
-    ///
-    /// 篩型で絞らない: 内容はどれでも
     pub fn internet_send(&mut self, fd: i32, data: &[u8]) -> Answer<usize> {
         let id = self.internet_number(fd)?;
         if !self.table.streams().holds(id) {
@@ -409,9 +369,6 @@ impl<S: Store> Files<S> {
     /// - 拒む: つながっていなければ `Refusal::NotConnected`、何も無ければ `Refusal::WouldBlock`、切断を知らせる一度は
     ///   `Refusal::ConnectionReset`
     /// - 後: 写した長さ。終わりなら 0 @test(sake-files internet::tests::a_connection_is_accepted_and_carries_bytes)
-    /// - 変える: self.table, out
-    ///
-    /// 篩型で絞らない: 長さはどの値でも
     pub fn internet_receive(&mut self, fd: i32, out: &mut [u8], keep: bool) -> Answer<usize> {
         let id = self.internet_number(fd)?;
         if !self.table.streams().holds(id) {
@@ -427,9 +384,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 待ち受けていれば扱わない使い方、つながっていなければ `Refusal::NotConnected`
     /// - 後: 閉じた向き @test(sake-files internet::tests::a_connection_is_accepted_and_carries_bytes)
-    /// - 変える: self.table
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     pub fn internet_shutdown(&mut self, fd: i32, shut: Shut) -> Answer<()> {
         let id = self.internet_number(fd)?;
         if self.table.listening(id) {

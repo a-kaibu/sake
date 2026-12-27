@@ -48,8 +48,6 @@ impl Dot {
     ///
     /// # 契約
     /// - 後: 前の回りの終わりと、次の回りの始めを、曲線の位置から測った二つの長さ @test(sake::guests d2dstroke::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     #[must_use]
     pub fn distances(&self, edge: &Edge) -> [Double; 2] {
         let [phase, turns] = edge.held;
@@ -98,9 +96,6 @@ impl Cursor {
     ///
     /// # 契約
     /// - 後: 角と同じ位置なら角。輪郭の終わりより先なら無限に遠い位置 @test(sake::guests d2dstroke::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     #[flux_rs::spec(fn(&mut Self, &[Edge], (Double, Double), Cycle) -> (Double, Option<Double>))]
     fn cut(&mut self, edges: &[Edge], (prefix, turn): (Double, Double), cycle: Cycle) -> (Double, Option<Double>) {
         while let Some(edge) = edges.get(self.edge) {
@@ -223,7 +218,6 @@ impl Ruler<'_> {
     ///
     /// # 契約
     /// - 後: 角の近くなら角。角からは位置を測り直す @test(sake::guests d2dstroke::the_default_host_matches_windows)
-    /// - 変える: progress
     fn cut(&self, progress: &mut Progress, mark: Mark) -> (Double, Option<Double>) {
         let Cycle { phase, period, scale } = self.cycle;
         let period = period.larger(SHORTEST);
@@ -270,8 +264,6 @@ impl Ruler<'_> {
     /// # 契約
     /// - 拒む: 閉じた輪郭か、長さの無い線で終わる輪郭か、もう終わりまで点のある輪郭の間なら `None`
     /// - 後: 点なら輪郭の終わりまでの点。間なら、終わりの点だけの長さの無い点 @test(sake::guests d2dstroke::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     fn last(&self, progress: &Progress, index: usize) -> Option<Span> {
         let (zero, length, from) = (Double::ZERO, self.length(), progress.from);
         let tail = self.edges.last().is_some_and(|edge| !edge.advances());
@@ -287,8 +279,6 @@ impl Ruler<'_> {
     /// # 契約
     /// - 拒む: 点と間が [`MOST`] 個で終わりに届かなければ `LongDashes`
     /// - 後: 輪郭の始めから順の点 @test(sake::guests d2dstroke::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     pub fn spans(&self, lengths: &[Double]) -> Result<Vec<Span>, Refusal> {
         let (zero, length) = (Double::ZERO, self.length());
         let Cycle { phase, scale, .. } = self.cycle;

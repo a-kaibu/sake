@@ -56,7 +56,6 @@ impl Display for Missing {
     ///
     /// # 契約
     /// - 後: `missing` が一つなら単数、他は複数の名前と、赤から順に `r/0` の形で、`missing` の印に `*` を付けた並び @test(sake::guests asmps10::the_default_host_matches_windows)
-    /// - 変える: out
     fn fmt(&self, out: &mut Formatter<'_>) -> Result {
         let Missing(Channels(missing)) = self;
         out.write_str(if missing.is_power_of_two() { "component(*)" } else { "components(*)" })
@@ -77,7 +76,6 @@ impl Display for Fault {
     ///
     /// # 契約
     /// - 後: Windows と同じ番号と文 @test(sake::guests asmps10::the_default_host_matches_windows)
-    /// - 変える: out
     fn fmt(&self, out: &mut Formatter<'_>) -> Result {
         match self {
             Fault::UnexpectedToken(token) => write!(out, "error X2000: syntax error : unexpected token '{token}'"),

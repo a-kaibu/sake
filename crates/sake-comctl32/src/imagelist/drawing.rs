@@ -30,7 +30,7 @@ use super::{Blend, List, list_of};
 
 /// 画像を描く関数。
 pub static APIS: [Api; 2] = [
-    api!(Comctl32, "ImageList_Draw", image_list_draw),
+    api!(Comctl32, "ImageList_Draw", portable image_list_draw),
     api!(Comctl32, "ImageList_DrawEx", image_list_draw_ex),
 ];
 

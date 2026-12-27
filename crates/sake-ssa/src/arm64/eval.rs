@@ -14,20 +14,14 @@ use super::{Arm64, Data, Effect, Input, State, with_values};
 impl Guest for Arm64 {
     type Cpu = Cpu;
 
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     fn admit(cpu: &Cpu, start: u64) -> Result<(), Refused> {
         if cpu.pc == start { Ok(()) } else { Err(Refused::Elsewhere) }
     }
 
-    ///
-    /// 篩型で絞らない: 状態の値はどの値でも
     fn input(cpu: &Cpu, input: Input) -> Datum<u64> {
         input.read(cpu)
     }
 
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     #[flux_rs::spec(fn<B, V>(&mut B, Effect, &V) -> Result<Done, Refused>)]
     fn perform<B: Bus<Addr64>, V: Values>(bus: &mut B, effect: Effect, values: &V) -> Result<Done, Refused> {
         Ok(match effect {
@@ -80,8 +74,6 @@ impl Guest for Arm64 {
         })
     }
 
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     fn after<V: Values>(entry: &Cpu, state: State, values: &V) -> Result<Cpu, Refused> {
         let mut cpu = with_values(entry, |input| state.of(input).and_then(|new| match input.kind() {
             Kind::Word => values.word(new).ok().map(Datum::Word),
@@ -91,8 +83,6 @@ impl Guest for Arm64 {
         Ok(cpu)
     }
 
-    ///
-    /// 篩型で絞らない: ビットの並びはどの値でも
     fn flags(cpu: &Cpu) -> u64 {
         cpu.nzcv.register()
     }

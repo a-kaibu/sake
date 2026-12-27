@@ -7,6 +7,7 @@
 //! WM_CAPTURECHANGED (0、新しく捕まえたウィンドウ) を送る。捕まえが替わると、カーソルの位置の WM_MOUSEMOVE を
 //! 新しい宛先へ積む (Windows 実機: ReleaseCapture の後でカーソルの下のウィンドウが受ける)。
 
+use crate::seq::Words;
 use sake_num::{Absent, OrAbsent};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
@@ -20,9 +21,9 @@ use sake::win::Reply;
 
 /// マウスの捕まえの関数。
 pub static APIS: [Api; 3] = [
-    row!(User32, "SetCapture", set_capture),
-    row!(User32, "ReleaseCapture", release_capture),
-    row!(User32, "GetCapture", get_capture),
+    row!(User32, "SetCapture", portable set_capture),
+    row!(User32, "ReleaseCapture", portable release_capture),
+    row!(User32, "GetCapture", portable get_capture),
 ];
 
 /// WM_CAPTURECHANGED。
@@ -47,7 +48,7 @@ fn change(ctx: &mut Ctx<'_, '_, User>, next: Option<Hwnd>, value: u32) -> Result
     crate::input::late::later(user, env)?;
     match previous {
         Some(lost) => {
-            let send = Send::values(lost, WM_CAPTURECHANGED, 0, next.map(|hwnd| hwnd.0).absent(Absent::Unset, 0));
+            let send = Send::values(lost, Words { message: WM_CAPTURECHANGED, wparam: 0, lparam: next.map(|hwnd| hwnd.0).absent(Absent::Unset, 0) });
             seq::run(ctx, at.thread, vec![Step::Send(send)], Done::Value(value))
         }
         None => Ok(Reply::Return(value)),

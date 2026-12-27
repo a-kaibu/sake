@@ -42,6 +42,7 @@ uxtheme
 version
 winhttp
 winmm
+wintrust
 ws2_32
 wtsapi32
 xinput1_3

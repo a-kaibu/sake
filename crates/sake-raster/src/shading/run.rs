@@ -30,8 +30,6 @@ pub(super) trait Sampling {
     ///
     /// # 契約
     /// - 後: 並べ替える前の、四つの要素
-    ///
-    /// 篩型で絞らない: 座標と口はどの値でも (外の番号は拒むか端へ写す)
     fn sample(&self, view: usize, sampler: usize, at: &Register, level: Level<'_>) -> Register;
 }
 
@@ -48,8 +46,6 @@ pub(super) enum Level<'a> {
 ///
 /// # 契約
 /// - 後: どの番号も `act` の答え
-///
-/// 篩型で絞らない: 語はどの値でも (計算に渡すだけ)
 fn each<F: Fn(u32) -> u32>(a: &Lane, act: F) -> Lane {
     let mut made = *a;
     for made in &mut made {
@@ -62,8 +58,6 @@ fn each<F: Fn(u32) -> u32>(a: &Lane, act: F) -> Lane {
 ///
 /// # 契約
 /// - 後: どの番号も `act` の答え
-///
-/// 篩型で絞らない: 語はどの値でも (計算に渡すだけ)
 fn pair<F: Fn(u32, u32) -> u32>(a: &Lane, b: &Lane, act: F) -> Lane {
     let mut made = *a;
     for (made, b) in made.iter_mut().zip(b) {
@@ -92,8 +86,6 @@ fn compared<F: Fn(f32, f32) -> bool>(a: &Lane, b: &Lane, act: F) -> Lane {
 ///
 /// # 契約
 /// - 後: 真は全てのビットが 1、偽は 0
-///
-/// 篩型で絞らない: 整数を受け取らず、返す語は二つだけ
 const fn truth(value: bool) -> u32 {
     if value { u32::MAX } else { 0 }
 }
@@ -187,8 +179,6 @@ pub(super) fn operands<T, P: Fn(&Read) -> T, I: Fn(&Read) -> T>(op: Binary, [a, 
 ///
 /// # 契約
 /// - 後: 64 ビットの積の上の半分 @test(integer_halves_match_wide_arithmetic)
-///
-/// 篩型で絞らない: 値はどの値でも
 pub(super) fn unsigned_high(a: u32, b: u32) -> u32 {
     let [_, _, _, _, p, q, r, s] = u64::from(a).wrapping_mul(u64::from(b)).to_le_bytes();
     u32::from_le_bytes([p, q, r, s])
@@ -198,8 +188,6 @@ pub(super) fn unsigned_high(a: u32, b: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 符号を保って広げた積の上の半分 @test(integer_halves_match_wide_arithmetic)
-///
-/// 篩型で絞らない: 値はどの値でも
 pub(super) fn signed_high(a: u32, b: u32) -> u32 {
     let [_, _, _, _, p, q, r, s] = i64::from(a.cast_signed()).wrapping_mul(i64::from(b.cast_signed())).to_le_bytes();
     u32::from_le_bytes([p, q, r, s])
@@ -209,8 +197,6 @@ pub(super) fn signed_high(a: u32, b: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: `factors` の要素の積を `act` で順に足したもの @test(a_shader_runs_every_lane)
-///
-/// 篩型で絞らない: 幅はどの値でも (0 でも初めの要素の積)
 pub(super) fn inner<T, F: Fn(usize) -> (T, T), G: Fn(Binary, &T, &T) -> T>(width: usize, factors: F, act: G) -> T {
     let product = |part| {
         let (a, b) = factors(part);
@@ -227,8 +213,6 @@ pub(super) fn inner<T, F: Fn(usize) -> (T, T), G: Fn(Binary, &T, &T) -> T>(width
 ///
 /// # 契約
 /// - 後: ホストの番地の幅に依らず同じ番号 @test(a_moved_index_wraps_at_32_bits)
-///
-/// 篩型で絞らない: 番号はどの値でも (外は呼ぶ側が 0 にする)
 pub(super) fn moved_to(at: usize, more: u32) -> usize {
     host_len(word(at).wrapping_add(more))
 }
@@ -237,8 +221,6 @@ pub(super) fn moved_to(at: usize, more: u32) -> usize {
 ///
 /// # 契約
 /// - 後: ホストの番地の幅に依らず同じ値 @test(a_moved_index_wraps_at_32_bits)
-///
-/// 篩型で絞らない: 番号はどの値でも (下位を取るだけ)
 pub(super) fn word(at: usize) -> u32 {
     let [b0, b1, b2, b3, ..] = sake_num::len64(at).to_le_bytes();
     u32::from_le_bytes([b0, b1, b2, b3])
@@ -291,8 +273,6 @@ impl<'a> Machine<'a> {
     ///
     /// # 契約
     /// - 後: 並びの外は 0 @test(a_shader_runs_every_lane)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (外は 0)
     fn stored(&self, place: Place, more: u32, part: usize) -> Lane {
         let from = |file: &[Register], at: usize| file.get(moved_to(at, more)).and_then(|register| register.get(part)).copied().absent(Absent::PastEnd, NONE);
         let word = |file: &[[u32; PARTS]], at: usize| [file.get(moved_to(at, more)).and_then(|register| register.get(part)).copied().absent(Absent::PastEnd, 0); LANES];
@@ -319,8 +299,6 @@ impl<'a> Machine<'a> {
     ///
     /// # 契約
     /// - 後: 並べ替え・番号のずれ・絶対値・符号の順に求めた値 @test(a_shader_runs_every_lane)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (外は 0)
     fn read(&self, read: &Read, part: usize) -> Lane {
         let value = match &read.value {
             Value::Literal(parts) => [parts.get(part).copied().absent(Absent::PastEnd, 0); LANES],
@@ -366,7 +344,6 @@ impl<'a> Machine<'a> {
     ///
     /// # 契約
     /// - 後: 覆いの要素の、続いている並びだけが変わる。並びの外は書かない @test(a_shader_runs_every_lane)
-    /// - 変える: self
     fn write(&mut self, to: &Write, value: &Register, live: &Lane) {
         let Some(place) = to.place else { return };
         let shift = to.moved.map(|moved| self.shift(moved));
@@ -409,9 +386,6 @@ impl<'a> Machine<'a> {
     ///
     /// # 契約
     /// - 後: 覆いの要素の値を全て求めてから書く (書く先を読む命令も、前の値を読む) @test(a_shader_runs_every_lane)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 語はどの値でも (並べ替えるだけ)
     fn parts<F: Fn(&Self, usize) -> Lane>(&mut self, to: &Write, live: &Lane, act: F) {
         let mut made = [NONE; PARTS];
         for (part, (made, wanted)) in made.iter_mut().zip(to.mask).enumerate() {
@@ -426,8 +400,6 @@ impl<'a> Machine<'a> {
     ///
     /// # 契約
     /// - 後: 整数の並び @test(a_shader_runs_every_lane)
-    ///
-    /// 篩型で絞らない: 要素はどの値でも
     fn integer(&self, read: &Read, part: usize) -> Lane {
         let value = self.read(&Read { negative: false, ..*read }, part);
         if read.negative { unary(Unary::Negate, &value) } else { value }
@@ -437,7 +409,6 @@ impl<'a> Machine<'a> {
     ///
     /// # 契約
     /// - 後: `act` の二つの値を、二つの書く先の覆いの要素に書いた @test(a_shader_runs_every_lane)
-    /// - 変える: self
     fn both<F: Fn(&Self, usize) -> [Lane; 2]>(&mut self, to: [&Write; 2], live: &Lane, act: F) {
         let mut made = [[NONE; PARTS]; 2];
         let [first, second] = &mut made;
@@ -461,7 +432,6 @@ impl<'a> Machine<'a> {
     ///
     /// # 契約
     /// - 後: 並べ替えた標本を書いた @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    /// - 変える: self
     fn sample<S: Sampling>(&mut self, sample: &Sample, live: &Lane, from: &S) {
         let at = self.register(&sample.at);
         let found = match &sample.lod {
@@ -476,7 +446,6 @@ impl<'a> Machine<'a> {
     ///
     /// # 契約
     /// - 後: 出力・深さ・捨てていない並びは、全ての並びを別々に進めたものと同じ @test(a_shader_runs_every_lane) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    /// - 変える: self
     pub(super) fn run<S: Sampling>(&mut self, from: &S) {
         let mut live = ALL;
         self.kept = ALL;

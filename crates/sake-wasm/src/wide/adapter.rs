@@ -79,8 +79,6 @@ fn access(load: bool, host_at: u32) -> Function {
 ///
 /// # 契約
 /// - 後: ブロックの import と同じ型の `load`・`store`・`compute` を export し、値を `host_at` の領域で受け渡してホストを呼ぶ module @test(the_wide_adapter_carries_values_both_ways) @test(the_wide_adapter_traps_on_a_refused_call)
-///
-/// 篩型で絞らない: 位置はどの値でも (即値へ写すだけ)
 #[must_use]
 pub fn module(host_at: u32) -> Vec<u8> {
     let mut types = TypeSection::new();

@@ -15,14 +15,11 @@ struct Word([u8; 4]);
 
 /// # 契約
 /// - 後: 番地 `addr` の、`access` の失敗 (置いていないメモリ) @test(a_returned_float_is_loaded_like_fld)
-///
-/// 篩型で絞らない: 番地は 32 ビットの全ての値をとる
 const fn absent(addr: u32, access: Access) -> MemFault {
     MemFault { addr, access, cause: Cause::NotPresent }
 }
 
 impl Bus for Word {
-    /// 篩型で絞らない: 切れ端の長さは呼ぶ側が決め、どの長さも受け付ける
     #[flux_rs::spec(fn(&mut Self, u32, &mut [u8]) -> Result<(), MemFault>)]
     fn load(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
         if addr != 0 || out.len() != self.0.len() {
@@ -32,13 +29,11 @@ impl Bus for Word {
         Ok(())
     }
 
-    /// 篩型で絞らない: 切れ端の長さは呼ぶ側が決め、どの長さも受け付ける
     #[flux_rs::spec(fn(&mut Self, u32, &mut [u8]) -> Result<(), MemFault>)]
     fn fetch(&mut self, addr: u32, _out: &mut [u8]) -> Result<(), MemFault> {
         Err(absent(addr, Access::Execute))
     }
 
-    /// 篩型で絞らない: 切れ端の長さは呼ぶ側が決め、どの長さも受け付ける
     #[flux_rs::spec(fn(&mut Self, u32, &[u8]) -> Result<(), MemFault>)]
     fn store(&mut self, addr: u32, data: &[u8]) -> Result<(), MemFault> {
         if addr != 0 || data.len() != self.0.len() {
@@ -54,10 +49,7 @@ impl Bus for Word {
 /// # 契約
 /// - 拒む: 隠していない x87 の例外が待っていれば、FLD と同じ [`Exit::Trap`]
 /// - 後: x87 の状態が、`bits` を置いたメモリからの FLD m32 の後と同じ (積む先が空きでなければ不定値と IE・SF・C1)。他のレジスタと EIP は変わらず、一命令ごとのトラップも起こさない @test(a_returned_float_is_loaded_like_fld)
-/// - 変える: cpu.fpu
 /// - 失敗: 何も変えない @test(a_returned_float_is_loaded_like_fld)
-///
-/// 篩型で絞らない: 値は生のビットの並びで、添字・長さには使わない
 #[flux_rs::spec(fn(&mut Cpu, u32) -> Result<(), Exit>)]
 pub fn load_single(cpu: &mut Cpu, bits: u32) -> Result<(), Exit> {
     let load = Op::X87(X87::Load(Operand::Real(MemRef::absolute(0), Real::F32)));
@@ -74,10 +66,7 @@ pub fn load_single(cpu: &mut Cpu, bits: u32) -> Result<(), Exit> {
 /// # 契約
 /// - 拒む: 隠していない x87 の例外が待っていれば、FSTP と同じ [`Exit::Trap`]
 /// - 後: 返す値と x87 の状態が、FSTP m32 の後と同じ (ST(0) が空なら不定値と IE・SF)。他のレジスタと EIP は変わらない @test(a_stored_float_is_popped_like_fstp)
-/// - 変える: cpu.fpu
 /// - 失敗: 何も変えない @test(a_stored_float_is_popped_like_fstp)
-///
-/// 篩型で絞らない: 値は生のビットの並びで、添字・長さには使わない
 #[flux_rs::spec(fn(&mut Cpu) -> Result<u32, Exit>)]
 pub fn store_single(cpu: &mut Cpu) -> Result<u32, Exit> {
     let store = Op::X87(X87::Store { dst: Operand::Real(MemRef::absolute(0), Real::F32), pop: true, truncate: false });

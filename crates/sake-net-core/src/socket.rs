@@ -102,8 +102,6 @@ pub enum Choice {
 ///
 /// # 契約
 /// - 後: AF_INET と AF_INET6 の、SOCK_STREAM と手順 0・TCP、SOCK_DGRAM と手順 0・UDP は作る。測った誤り (guest/sockopen.golden の bad.*・unspecified*) はその理由、他は測っていない @kani(socket_choices) @test(sake::guests sockopen::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はゲストの値で、u32 の全ての値をとる
 #[must_use]
 pub const fn choose(family: u32, kind: u32, protocol: u32) -> Choice {
     match family {
@@ -137,8 +135,6 @@ pub enum SocketOption {
 /// # 契約
 /// - 拒む: 測っていない設定は `None`
 /// - 後: 段と番号の組の設定 @kani(option_answers)
-///
-/// 篩型で絞らない: 段と番号はゲストの値で、u32 の全ての値をとる
 #[must_use]
 pub const fn option_of(level: u32, name: u32) -> Option<SocketOption> {
     match (level, name) {
@@ -164,8 +160,6 @@ pub enum Got {
 ///
 /// # 契約
 /// - 後: モジュールの説明の規則。SO_ERROR は、sake のソケットに遅れて届く失敗が無いので 0 @kani(option_answers) @test(sake::guests sockopen::the_default_host_matches_windows) @test(sake::guests sockend::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長さはゲストの値で、u32 の全ての値をとる
 #[must_use]
 pub const fn got(kind: Kind, option: SocketOption, length: u32) -> Got {
     match (option, kind) {
@@ -257,8 +251,6 @@ impl<H: Copy + PartialEq, K: Copy + Ord> Sockets<H, K> {
     /// # 契約
     /// - 拒む: 番号を使い切っていれば `None`
     /// - 後: まだ使っていない番号 @test(sake_net_core socket::tests::the_table_matches_the_model)
-    ///
-    /// 篩型で絞らない: 引数を受け取らない
     #[must_use]
     pub fn serial(&self) -> Option<u32> {
         self.next.checked_add(1).map(|_| self.next)
@@ -268,7 +260,6 @@ impl<H: Copy + PartialEq, K: Copy + Ord> Sockets<H, K> {
     ///
     /// # 契約
     /// - 後: 覚えが一つ増え、次の通し番号が一つ進む。同じ番号の前の覚え (CloseHandle で閉じたソケット) は消える (guest/winbind.golden の closed by CloseHandle) @test(sake_net_core socket::tests::the_table_matches_the_model)
-    /// - 変える: self
     pub fn add(&mut self, key: K, handle: H, (kind, family): (Kind, Family)) {
         let stale = self.entries.iter().find(|(_, socket)| socket.handle == handle).map(|(old, _)| *old);
         if let Some(old) = stale {
@@ -282,8 +273,6 @@ impl<H: Copy + PartialEq, K: Copy + Ord> Sockets<H, K> {
     ///
     /// # 契約
     /// - 後: [`Lookup`] の分け方 @test(sake_net_core socket::tests::the_table_matches_the_model)
-    ///
-    /// 篩型で絞らない: 番号はゲストの値で、どの値でもある
     #[must_use]
     pub fn lookup(&self, handle: H, held: Held<K>) -> Lookup<K> {
         let remembered = self.entries.iter().find(|(_, socket)| socket.handle == handle).map(|(key, _)| *key);
@@ -300,7 +289,6 @@ impl<H: Copy + PartialEq, K: Copy + Ord> Sockets<H, K> {
     ///
     /// # 契約
     /// - 後: モジュールの説明の規則で覚えを消し、ハンドルも閉じるかを答える @test(sake_net_core socket::tests::the_table_matches_the_model)
-    /// - 変える: self
     pub fn close(&mut self, handle: H, held: Held<K>) -> Close {
         match self.lookup(handle, held) {
             Lookup::Open(key) => {
@@ -326,7 +314,6 @@ impl<H: Copy + PartialEq, K: Copy + Ord> Sockets<H, K> {
     ///
     /// # 契約
     /// - 後: 覚えが無い @test(sake_net_core socket::tests::the_table_matches_the_model)
-    /// - 変える: self.entries
     pub fn forget(&mut self) {
         self.entries.clear();
     }

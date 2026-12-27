@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Bitmap, decode, decode_level, loaded_info, power_of_two};
+use super::{Bitmap, Place, decode, decode_level, decode_place, loaded_info, power_of_two};
 use crate::image::{FileFormat, Info, Resource, info};
 use crate::load::Format;
 
@@ -63,6 +63,7 @@ proptest::proptest! {
         let data = file(32, 0, 2);
         let found = info(&data);
         proptest::prop_assert_eq!(found.and_then(|info| decode_level(&data, info, level).ok()), read(&data));
+        proptest::prop_assert_eq!(found.and_then(|info| decode_place(&data, info, Place { face: level, level }).ok()), read(&data));
     }
 }
 

@@ -50,8 +50,6 @@ pub fn inner(cells: &[Cell]) -> Range<usize> {
 ///
 /// # 契約
 /// - 後: 前から順 @test(sake::guests gdippace::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 範囲はどれでも (外は読まない)
 fn blanks(cells: &[Cell], inside: Range<usize>) -> Vec<usize> {
     let mut found = Vec::new();
     for (at, cell) in cells.iter().enumerate().take(inside.end).skip(inside.start) {
@@ -66,8 +64,6 @@ fn blanks(cells: &[Cell], inside: Range<usize>) -> Vec<usize> {
 ///
 /// # 契約
 /// - 後: 前から順。範囲の終わりの字は無い @test(sake::guests gdippace::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 範囲はどれでも (外は読まない)
 fn joints(cells: &[Cell], inside: Range<usize>) -> Vec<usize> {
     let followers = cells.iter().take(inside.end).skip(1);
     let mut found = Vec::new();
@@ -84,8 +80,6 @@ fn joints(cells: &[Cell], inside: Range<usize>) -> Vec<usize> {
 /// # 契約
 /// - 拒む: `by` が 0 なら 0
 /// - 後: 商との違いは半分以下 @kani(gdiplus_text_even_shares)
-///
-/// 篩型で絞らない: 数はどの値でも (溢れは止める)
 #[must_use]
 pub fn nearest(value: i64, by: i64) -> i64 {
     floor_div(value.saturating_mul(2).saturating_add(by), by.saturating_mul(2))
@@ -95,8 +89,6 @@ pub fn nearest(value: i64, by: i64) -> i64 {
 ///
 /// # 契約
 /// - 後: 全ての分の和は `total`。どの分も、割った数を挟む二つの整数のどちらか @kani(gdiplus_text_even_shares)
-///
-/// 篩型で絞らない: 数はどの値でも (溢れは止める)
 #[must_use]
 pub fn share(total: i64, count: i64, at: i64) -> i64 {
     let until = |at: i64| nearest(total.saturating_mul(at), count);
@@ -120,9 +112,6 @@ fn counted(places: &[usize]) -> i64 {
 ///
 /// # 契約
 /// - 後: どの場所にも同じ回数だけ足し、割り切れない回数は後ろの場所から一度ずつ足す。場所が無ければ変えない @test(sake::guests gdippace::the_default_host_matches_windows)
-/// - 変える: widths
-///
-/// 篩型で絞らない: 場所と数はどの値でも (外は変えない)
 #[flux_rs::spec(fn(&mut [i64], &[usize], i64, i64))]
 fn nudge_last(widths: &mut [i64], places: &[usize], count: i64, change: i64) {
     let all = counted(places);
@@ -214,8 +203,6 @@ struct Sums {
 ///
 /// # 契約
 /// - 後: 範囲の字の和 @test(sake::guests gdippace::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 範囲はどれでも (外は読まない)
 fn sums(cells: &[Cell], inside: Range<usize>) -> Sums {
     let mut sum = Sums { letters: 0, blanks: 0, runs: 0, blank_nominal: 0, blank_stepped: 0, nominal: 0, stepped: 0 };
     let mut after_blank = false;
@@ -262,8 +249,6 @@ impl Fit {
     /// # 契約
     /// - 後: 空白の測った幅より少ない余りで、空白の幅が下限を下回らなければ空白を均す。他は空白を決めた幅にして、残りを空白の直前でない、
     ///   終わりの字でない字の後ろに配る @test(sake::guests gdippace::the_default_host_matches_windows) @test(sake::guests gdiptail::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 余りはどの値でも (溢れは止める)
     fn share(self, sum: &Sums, rest: i64) -> Share {
         let spaces = sum.blank_nominal.saturating_mul(self.scale).saturating_add(ONE_PIXEL / 2) / ONE_PIXEL;
         let sixth = self.upm.saturating_mul(self.scale).saturating_add(5 * ONE_PIXEL) / (6 * ONE_PIXEL);
@@ -362,8 +347,6 @@ impl Scale {
     ///
     /// # 契約
     /// - 後: 一番近い整数 @test(sake::guests gdippace::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 数はどの値でも
     #[must_use]
     pub fn units(self, pixels: Real) -> i64 {
         i64::from(whole(pixels * GRID / self.em))
@@ -374,8 +357,6 @@ impl Scale {
     /// # 契約
     /// - 拒む: `units` が 32 ビットに入らなければ `None`
     /// - 後: 一番近い整数 @test(sake::guests gdippace::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも
     #[must_use]
     pub fn parts(self, units: i64, parts: i32) -> Option<i64> {
         i32::try_from(units).ok().map(|units| i64::from(whole(Real::from_int(units) * self.em / GRID * Real::from_int(parts))))
@@ -396,8 +377,6 @@ impl Scale {
     ///
     /// # 契約
     /// - 後: [`Scale::units`] の長さ @test(sake::guests gdippace::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 送り幅は書体の値でどの値でも
     fn hinted(self, cell: &Cell) -> i64 {
         self.units(Real::from_int(cell.step))
     }
@@ -407,8 +386,6 @@ impl Scale {
     /// # 契約
     /// - 後: 始めの空白は、字の間を広げない測った幅。間の空白は [`blank_width`] の幅。残りは字の間の 1 画素ずつで吸う。
     ///   変えなければ、間の字はどれも命令の決めた幅 @test(sake::guests gdippace::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 幅はどの値でも (溢れは止める)
     #[must_use]
     pub fn fit_laid(self, cells: &[Cell], change: i64) -> Vec<i64> {
         let mut widths: Vec<i64> = cells.iter().map(|cell| self.hinted(cell)).collect();
@@ -483,8 +460,6 @@ pub fn leading(cells: &[Cell]) -> i64 {
 /// - 後: 間の並びは、足りない幅だけ変えてずらさない。始めに寄せる行の終わりの並びと、終わりに寄せる行の初めの並びは、em 一つまで広げず、余りまで詰めない。
 ///   余りは、始めに寄せる行では終わりの字の右の余りと余白、終わりに寄せる行では余白で、終わりに寄せる行の並びは変えない分だけずれる。
 ///   真ん中の行の終わりの並びは、詰める幅に終わりの字の右の余りを足し、一つだけの並びなら変える代わりに半分だけずれる @test(sake::guests gdippace::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 幅はどの値でも (溢れは止める)
 #[must_use]
 pub fn settled(missing: i64, slack: Slack, (align, first, last): (u32, bool, bool)) -> (i64, i64) {
     let kept = |least: i64| missing.min(EM_UNITS).max(least.max(0).saturating_neg());
@@ -512,8 +487,6 @@ pub fn settled(missing: i64, slack: Slack, (align, first, last): (u32, bool, boo
 ///
 /// # 契約
 /// - 後: 半画素からは切り上げる @test(sake::guests gdippace::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長さはどの値でも (溢れは止める)
 fn grains(units: i64, grain: i64) -> i64 {
     floor_div(units.saturating_abs().saturating_add(floor_div(grain, 2)), grain)
 }
@@ -523,8 +496,6 @@ fn grains(units: i64, grain: i64) -> i64 {
 /// # 契約
 /// - 後: 均した違いを測った幅に足して [`LEAST`] に届かなければ、広げるときは測った幅の 2 倍、詰めるときは [`LEAST`]。詰める幅が空白の測った幅の半分以上でも
 ///   [`LEAST`]。他は均した違いを足した幅で、測った幅の 2 倍まで @test(sake::guests gdippace::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 幅はどの値でも (溢れは止める)
 fn blank_width(gaps: &Gaps, change: i64, width: i64) -> i64 {
     let nominal = gaps.count.saturating_mul(gaps.first.nominal);
     let short = nominal.saturating_add(change) < gaps.count.saturating_mul(LEAST);

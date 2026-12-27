@@ -127,10 +127,7 @@ fn reach(addr: u64, len: u8, segment: Segment) -> Result<Addr64, Exit> {
 /// - 前: `at` から `bytes` の長さ (1 ページまで) が全て正準の番地にある @caller
 /// - 拒む: 触れられなければ、触れられない最初のページの `Fault`
 /// - 後: `bytes` は読んだ値。ゲストのメモリの中身は変わらない @test(random_instructions_match_the_cpu)
-/// - 変える: bus
 /// - 失敗: 変えうる bus — 前のページの分は読み終えている。Bus の実装は失敗の理由を控えてよい
-///
-/// 篩型で絞らない: 番地は全てのビットの並び
 #[flux_rs::spec(fn(&mut B, Addr64, &mut [u8], Access) -> Result<(), Exit>)]
 fn touch<B: Bus<Addr64>>(bus: &mut B, at: Addr64, bytes: &mut [u8], access: Access) -> Result<(), Exit> {
     let start = at.get();
@@ -200,10 +197,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     /// # 契約
     /// - 拒む: 読めなければ `Fault`。書き戻す命令で、読めた前の部分に書けなければ、その書き込みの失敗 @test(random_instructions_match_the_cpu)
     /// - 後: `out` に `addr` からの値
-    /// - 変える: self.bus, out
     /// - 失敗: 変えうる self.bus, out — Bus の実装は失敗の理由を控えてよい。ゲストのメモリは、書けるかを確かめるために同じ値を書くことがあるが、値は変わらない
-    ///
-    /// 篩型で絞らない: 番地は全てのビットの並び
     #[flux_rs::spec(fn(&mut Self, Addr64, &mut [u8]) -> Result<(), Exit>)]
     fn load_bytes(&mut self, addr: Addr64, out: &mut [u8]) -> Result<(), Exit> {
         let Err(fault) = self.bus.load(addr, out) else { return Ok(()) };
@@ -381,10 +375,7 @@ fn fetch<B: Bus<Addr64>>(bus: &mut B, rip: u64) -> ([u8; 15], u8, Option<Exit>) 
 /// # 契約
 /// - 拒む: 読めなければ `Fault`、15 バイトを超えれば `Trap(TooLong)`、扱わない命令は `Unsupported`、定義されていない命令は `Trap(InvalidOpcode)`
 /// - 後: `rip` の命令の解読 @test(sake-x64::exec contract::unsupported_and_undefined_instructions_are_different) @test(sake-x64::exec contract::an_instruction_longer_than_fifteen_bytes_is_refused)
-/// - 変える: bus
 /// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない) @test(sake-x64::exec contract::fetching_past_the_end_of_memory_faults_as_execute)
-///
-/// 篩型で絞らない: 番地は全ての値を受け付け、戻り値は命令
 #[flux_rs::spec(fn(&mut B, u64) -> Result<Inst, Exit>)]
 pub fn fetch_decode<B: Bus<Addr64>>(bus: &mut B, rip: u64) -> Result<Inst, Exit> {
     let (bytes, len, stopped) = fetch(bus, rip);
@@ -403,7 +394,6 @@ pub fn fetch_decode<B: Bus<Addr64>>(bus: &mut B, rip: u64) -> Result<Inst, Exit>
 /// # 契約
 /// - 拒む: 止まる理由 (fault、扱わない命令、CPU の例外、ソフトウェア割り込み、SYSCALL、一命令ごとのトラップ)
 /// - 後: 命令を一つ (文字列命令では一回の繰り返し) 実行し、書き込みは他の全ての読み出しの後に一度だけ行い、未定義にしたフラグのビットを返す @test(random_instructions_match_the_cpu) @test(sake-x64::exec contract::a_rep_instruction_runs_one_element_per_step)
-/// - 変える: bus, cpu
 /// - 失敗: 変えうる cpu, bus — [`completed`] が 1 の理由 (INT3・INT n・SYSCALL・一命令ごとのトラップ) では命令は完了して状態とメモリを書く。CALL の分岐先が正準でないときは戻る番地だけを、#XM では MXCSR のフラグを、MMX の命令は x87 から MMX の状態への移りを書く。他では何も変えない @test(sake-x64::exec contract::a_refused_instruction_changes_nothing)
 pub fn step<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B) -> Result<Stepped, Exit> {
     let inst = fetch_decode(bus, cpu.rip)?;
@@ -415,7 +405,6 @@ pub fn step<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B) -> Result<Stepped, Exit>
 /// # 契約
 /// - 拒む: [`step`] と同じ (読めない・解読できない命令を除く)
 /// - 後: [`step`] と同じ。次の RIP は今の RIP に `inst.len` を足した値 @test(random_instructions_match_the_cpu)
-/// - 変える: bus, cpu
 /// - 失敗: 変えうる cpu, bus — [`step`] と同じ @test(sake-x64::exec contract::a_refused_instruction_changes_nothing)
 pub fn step_inst<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, inst: Inst) -> Result<Stepped, Exit> {
     let single_step = cpu.flags.any(Flags::TF);
@@ -478,9 +467,6 @@ pub const fn completed(exit: Exit) -> u64 {
 ///
 /// # 契約
 /// - 後: 境界 `gate` に入るか (その命令を読まずに)、`budget` 個の命令を完了するか、命令が止まるまで実行し、止まった理由と完了した命令の数 @test(sake-x64::exec contract::running_stops_at_the_gate_and_the_budget)
-/// - 変える: bus, cpu
-///
-/// 篩型で絞らない: 実行量は全ての値を受け付ける。完了の数は実行量を超えないが、繰り返しの不変条件は篩型に書けない
 #[flux_rs::spec(fn(&mut Cpu, &mut B, Option<Gate<Addr64>>, u64) -> Ran)]
 pub fn run<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, gate: Option<Gate<Addr64>>, budget: u64) -> Ran {
     let mut steps = 0u64;
@@ -502,8 +488,6 @@ pub fn run<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, gate: Option<Gate<Addr64>
 impl Interpreted for Cpu {
     type Exit = Exit;
 
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn(&mut Self, &mut B, u64) -> Ran)]
     fn interpret<B: Bus<Addr64>>(&mut self, bus: &mut B, budget: u64) -> Ran {
         run(self, bus, None, budget)

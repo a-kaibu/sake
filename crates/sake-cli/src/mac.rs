@@ -24,8 +24,6 @@ pub(crate) const HELP: &str = "  sake mac [--steps <上限>] <Mac の実行フ�
 ///
 /// # 契約
 /// - 後: 終了したならその終了コード、シグナルなら shell と同じ 128 + 番号、他は終わり方を標準エラーへ書いて NOT_EXITED @test(a_mac_command_runs_with_its_arguments)
-///
-/// 篩型で絞らない: 命令の数はどの値でも (書くだけ)
 fn finish(end: End, steps: u64) -> ExitCode {
     match end {
         End::Exited(code) => ExitCode::from(code),
@@ -45,8 +43,6 @@ fn finish(end: End, steps: u64) -> ExitCode {
 /// # 契約
 /// - 拒む: 実行ファイルが無いか、読めないか、上限が読めなければ、理由を標準エラーへ書き、使い方の誤りの終了コード @test(a_mac_command_runs_with_its_arguments)
 /// - 後: 残りの引数を渡して実行した終わり方の終了コード @test(a_mac_command_runs_with_its_arguments)
-///
-/// 篩型で絞らない: 引数はどの並びでも (使えなければ拒む)
 pub(crate) fn main(args: &[String]) -> Result<ExitCode, ExitCode> {
     let usage = |message: &str| {
         eprintln!("sake: {message}\n使い方:\n{HELP}");

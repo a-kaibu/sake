@@ -23,8 +23,6 @@ type Reads = BTreeMap<usize, Vec<(u32, u8, bool)>>;
 ///
 /// # 契約
 /// - 後: 位置の無い誤り @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&str, String) -> Note)]
 const fn loose(code: &'static str, text: String) -> Note {
     Note { place: None, wrong: true, code, text }
@@ -34,8 +32,6 @@ const fn loose(code: &'static str, text: String) -> Note {
 ///
 /// # 契約
 /// - 後: 使った物 `keys` と `cbuffer` `reads` の、置き場所の誤り @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Lowered, &BTreeSet<(usize, u32)>, &Reads) -> Vec<Note>)]
 pub(super) fn checked(own: &Lowered<'_>, keys: &BTreeSet<(usize, u32)>, reads: &Reads) -> Vec<Note> {
     if let Some(note) = spilled(own).or_else(|| heavy(own)) {
@@ -54,8 +50,6 @@ pub(super) fn checked(own: &Lowered<'_>, keys: &BTreeSet<(usize, u32)>, reads: &
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 変数 `number` の、置いた `cbuffer` と、始めと終わり @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Lowered, usize) -> Option<(usize, u32, u32)>)]
 fn range(own: &Lowered<'_>, number: usize) -> Option<(usize, u32, u32)> {
     let &(block, start) = own.seats.get(&number)?;
@@ -68,8 +62,6 @@ fn range(own: &Lowered<'_>, number: usize) -> Option<(usize, u32, u32)> {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 入力か出力のレジスタの数が、対象の上限を越える誤り @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Lowered) -> Option<Note>)]
 fn spilled(own: &Lowered<'_>) -> Option<Note> {
     let target = own.ask.target;
@@ -86,8 +78,6 @@ fn spilled(own: &Lowered<'_>) -> Option<Note> {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 大き過ぎる `cbuffer` @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Lowered) -> Option<Note>)]
 fn heavy(own: &Lowered<'_>) -> Option<Note> {
     own.program.blocks.iter().find_map(|block| {
@@ -103,8 +93,6 @@ fn heavy(own: &Lowered<'_>) -> Option<Note> {
 ///
 /// # 契約
 /// - 後: 使った `cbuffer` の中で、書かれた位置が重なる変数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Lowered, &Reads) -> Vec<Note>)]
 fn crossed(own: &Lowered<'_>, reads: &Reads) -> Vec<Note> {
     let program = own.program;
@@ -144,8 +132,6 @@ fn crossed(own: &Lowered<'_>, reads: &Reads) -> Vec<Note> {
 ///
 /// # 契約
 /// - 後: `cbuffer` の番号の誤り @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Lowered, &Reads) -> Vec<Note>)]
 fn numbered(own: &Lowered<'_>, reads: &Reads) -> Vec<Note> {
     let number = |block: &Block| block.register.as_ref().filter(|_| !block.texture).map(|register| register.number);
@@ -172,8 +158,6 @@ fn numbered(own: &Lowered<'_>, reads: &Reads) -> Vec<Note> {
 ///
 /// # 契約
 /// - 後: 使った標本の取り方 (`sampler`) か、使ったテクスチャの、番号の誤り @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Lowered, &BTreeSet<(usize, u32)>, bool) -> Vec<Note>)]
 fn things(own: &Lowered<'_>, keys: &BTreeSet<(usize, u32)>, sampler: bool) -> Vec<Note> {
     let (letter, word, limit) = if sampler { (b's', "sampler", 16) } else { (b't', "texture", 128) };
@@ -233,8 +217,6 @@ fn things(own: &Lowered<'_>, keys: &BTreeSet<(usize, u32)>, sampler: bool) -> Ve
 ///
 /// # 契約
 /// - 後: 大き過ぎて検査を通らない `cbuffer` の宣言の誤り。`sizes` は宣言の順の大きさ、`before` は前に並ぶ命令の数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(_, usize) -> Vec<Note>)]
 pub(super) fn oversized(sizes: impl Iterator<Item = u32>, before: usize) -> Vec<Note> {
     let Some((at, size)) = sizes.enumerate().find(|own| own.1 > ROWS) else { return Vec::new() };
@@ -250,8 +232,6 @@ pub(super) fn oversized(sizes: impl Iterator<Item = u32>, before: usize) -> Vec<
 ///
 /// # 契約
 /// - 後: 命令の語 `words` の中の、`skip` 個目の入力を補間し直す命令が、補間しない入力を読む誤り @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[u32], usize) -> Note)]
 pub(super) fn uneven(words: &[u32], skip: usize) -> Note {
     let (mut at, mut count, mut left) = (0, 0_usize, skip);

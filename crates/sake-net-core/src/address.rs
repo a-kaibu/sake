@@ -16,8 +16,6 @@ mod tests;
 ///
 /// # 契約
 /// - 後: 下位の 2 バイトを入れ替えた 16 ビットの値 (上位の 16 ビットは答えに出ない) @kani(ws2_byte_orders)
-///
-/// 篩型で絞らない: 語はどの値でも (入れ替えるだけ)
 #[must_use]
 pub const fn swapped_short(value: u32) -> u32 {
     let [low, high, ..] = value.to_le_bytes();
@@ -28,8 +26,6 @@ pub const fn swapped_short(value: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 0x09 から 0x0D と 0x20 だけが真 (guest/netaddr.golden の space.after) @test(addresses_match_the_windows_grid) @kani(ws2_address_ends)
-///
-/// 篩型で絞らない: 字はどの値でも (比べるだけ)
 const fn ends_address(unit: u8) -> bool {
     matches!(unit, 0x09..=0x0D | 0x20)
 }
@@ -38,8 +34,6 @@ const fn ends_address(unit: u8) -> bool {
 ///
 /// # 契約
 /// - 後: `0x`・`0X` なら 16 とその後ろ、`0` に十進の数字が続けば 8 と `0` の後ろ、他は 10 と `at` @kani(ws2_address_field)
-///
-/// 篩型で絞らない: 切れ端と位置はどの値でも (外は字が無いのと同じ)
 fn radix(text: &[u8], at: usize) -> (u32, usize) {
     if text.get(at) != Some(&b'0') {
         return (10, at);
@@ -56,8 +50,6 @@ fn radix(text: &[u8], at: usize) -> (u32, usize) {
 /// # 契約
 /// - 拒む: 数字が一つも無いか、一桁を足した値が前の値より小さくなれば `None`
 /// - 後: 基数の数字が続く限りを読んだ、32 ビットで折り返した値 @test(addresses_match_the_windows_grid) @kani(ws2_address_field)
-///
-/// 篩型で絞らない: 切れ端と位置はどの値でも (外は字が無いのと同じ)
 fn field(text: &[u8], at: usize) -> Option<(u32, usize)> {
     let (base, start) = radix(text, at);
     let mut value = 0u32;
@@ -78,8 +70,6 @@ fn field(text: &[u8], at: usize) -> Option<(u32, usize)> {
 /// # 契約
 /// - 拒む: 最後でない部品が 255 を超えるか、最後の部品が残りのバイトに収まらなければ `None`
 /// - 後: 最後でない部品は一バイトずつ上から、最後の部品は残りのバイトを全て使う @kani(ws2_address_joined)
-///
-/// 篩型で絞らない: 部品の値と数はどれでも (収まらなければ `None`)
 const fn joined(fields: [u32; 4], count: usize) -> Option<u32> {
     let [a, b, c, d] = fields;
     let (heads, tail, bits) = match count {
@@ -101,8 +91,6 @@ const fn joined(fields: [u32; 4], count: usize) -> Option<u32> {
 /// # 契約
 /// - 拒む: 住所として読めなければ `None`
 /// - 後: 空白一つだけなら 0、他は `.` で区切った 1 つから 4 つの部品の [`joined`] で、後は終わりか空白 @test(addresses_match_the_windows_grid) @test(every_octet_reads_back)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[must_use]
 pub fn parsed(text: &[u8]) -> Option<u32> {
     if text == b" " {
@@ -127,8 +115,6 @@ pub fn parsed(text: &[u8]) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 先頭の 0 の無い十進の字が後ろの `桁の数` 個に並ぶ @kani(ws2_octet_digits)
-///
-/// 篩型で絞らない: バイトはどの値でも (桁に分けるだけ)
 const fn octet_digits(octet: u8) -> ([u8; 3], usize) {
     let used = match octet {
         0..=9 => 1,
@@ -142,8 +128,6 @@ const fn octet_digits(octet: u8) -> ([u8; 3], usize) {
 ///
 /// # 契約
 /// - 後: 四つのバイトの先頭の 0 の無い十進を `.` で区切り、終わりの 0 を足した 16 バイト以下の列 @test(every_octet_reads_back)
-///
-/// 篩型で絞らない: 住所はどの値でも (写すだけ)
 #[must_use]
 pub fn dotted(address: u32) -> Vec<u8> {
     let mut text = Vec::new();

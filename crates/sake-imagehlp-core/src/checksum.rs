@@ -39,8 +39,6 @@ pub enum Header {
 ///
 /// # 契約
 /// - 後: `MZ` と、像の中に FILE_HEADER より後ろまである `PE\0\0` があれば、版で分けた位置。他は `Missing` @kani(checksum_headers_stay_inside)
-///
-/// 篩型で絞らない: 像はどのバイトの並びでも (読むだけ)
 #[must_use]
 pub fn header(image: &[u8]) -> Header {
     if image.len() < DOS_SIZE || !image.starts_with(b"MZ") {
@@ -60,8 +58,6 @@ pub fn header(image: &[u8]) -> Header {
 ///
 /// # 契約
 /// - 後: 1 の補数の和 (16 ビットに収まる) @kani(checksum_order)
-///
-/// 篩型で絞らない: バイトはどの値でも (足すだけ)
 #[must_use]
 pub fn summed(sum: u32, bytes: &[u8]) -> u32 {
     let mut sum = sum;
@@ -77,8 +73,6 @@ pub fn summed(sum: u32, bytes: &[u8]) -> u32 {
 ///
 /// # 契約
 /// - 後: 上の 16 ビットを下の 16 ビットに足した値 @kani(checksum_order)
-///
-/// 篩型で絞らない: 語はどの値でも (足すだけ)
 const fn folded(sum: u32) -> u32 {
     (sum & 0xFFFF).wrapping_add(sum >> 16)
 }
@@ -88,8 +82,6 @@ const fn folded(sum: u32) -> u32 {
 /// # 契約
 /// - 拒む: 欄の前で終わる像は `HeaderCutShort`、奇数の位置で奇数の長さの像は `OddHeaderAndLength`
 /// - 後: 欄の前の語、欄の後の語の和。奇数の位置なら、欄の直前と像の終わりの半端なバイトを足さない @kani(checksum_ignores_its_field)
-///
-/// 篩型で絞らない: 位置はどの値でも (像の外は拒む)
 pub fn image_sum(image: &[u8], at: usize) -> Result<u32, Cut> {
     let field = at.saturating_add(FIELD);
     let odd = at & 1 == 1;
@@ -129,8 +121,6 @@ pub struct Mapped {
 /// # 契約
 /// - 拒む: [`image_sum`] の拒む像と、欄か見出しの位置の欄を読めない像 (`HeaderCutShort`)
 /// - 後: 見出しが無ければ 0 と全ての語の和に長さを足したもので番地 0、知らない版なら全て 0、他は欄の値と [`image_sum`] に長さを足したもので見出しの番地 @test(sake::guests checksum::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 像はどのバイトの並びでも (読むだけ)
 pub fn sums(image: &[u8], Mapped { base, length }: Mapped) -> Result<Sums, Cut> {
     Ok(match header(image) {
         Header::Missing => Sums { stored: 0, computed: summed(0, image).wrapping_add(length), header: 0 },

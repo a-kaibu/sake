@@ -19,9 +19,9 @@ use crate::api::dc_ref_of;
 
 /// 文字列の寸法の W の関数。
 pub static APIS: [Api; 3] = [
-    api!(Gdi32, "GetTextExtentPointW", get_text_extent_point_w),
-    api!(Gdi32, "GetTextExtentPoint32W", get_text_extent_point32_w),
-    api!(Gdi32, "GetTextExtentExPointW", get_text_extent_ex_point_w),
+    api!(Gdi32, "GetTextExtentPointW", portable get_text_extent_point_w),
+    api!(Gdi32, "GetTextExtentPoint32W", portable get_text_extent_point32_w),
+    api!(Gdi32, "GetTextExtentExPointW", portable get_text_extent_ex_point_w),
 ];
 
 /// 測った文字列。

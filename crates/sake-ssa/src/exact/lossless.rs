@@ -107,9 +107,6 @@ pub(crate) trait Lossless: Floats {
     /// # 契約
     /// - 前: `op` は和・差・積・商のどれかで、`r` は [`Floats::arithmetic`] の答え @caller
     /// - 後: 仮定が [`Rounding::Exact`] なら、`extent` の欄の一つでも `r` が正確でないときに抜ける作用 @test(exact_x64_floats_match_the_reference_at_the_edges)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, FloatBin, Size, Extent, [V128; 2], V128) -> ())]
     fn kept(&mut self, op: FloatBin, size: Size, extent: Extent, [a, b]: [V128; 2], r: V128) {
         if !self.unrounded() {
@@ -135,7 +132,6 @@ pub(crate) trait Lossless: Floats {
     /// # 契約
     /// - 前: `r` は [`Floats::root`] の答え @caller
     /// - 後: 仮定が [`Rounding::Exact`] なら、`extent` の欄の一つでも `r` の二乗が `a` でないときに抜ける作用 @test(exact_x64_floats_match_the_reference_at_the_edges)
-    /// - 変える: self
     fn kept_root(&mut self, size: Size, extent: Extent, a: V128, r: V128) {
         if self.unrounded() {
             self.require_product(size, extent, r, r, a);
@@ -147,7 +143,6 @@ pub(crate) trait Lossless: Floats {
     /// # 契約
     /// - 前: `r` は [`Floats::demoted`] の答え @caller
     /// - 後: 仮定が [`Rounding::Exact`] なら、`extent` の倍精度の欄の一つでも `r` が `a` と違うときに抜ける作用 @test(exact_x64_floats_match_the_reference_at_the_edges)
-    /// - 変える: self
     fn kept_narrow(&mut self, extent: Extent, a: V128, r: V128) {
         if self.unrounded() {
             let wide = self.vector(Packed::Un(VectorUn::Change(Change::Promote), r));
@@ -159,7 +154,6 @@ pub(crate) trait Lossless: Floats {
     ///
     /// # 契約
     /// - 後: 仮定が [`Rounding::Exact`] なら、`extent` の欄の一つでも `whole` が `a` と違うときに抜ける作用 @test(exact_x64_floats_match_the_reference_at_the_edges)
-    /// - 変える: self
     fn kept_whole(&mut self, size: Size, extent: Extent, a: V128, whole: V128) {
         if self.unrounded() {
             self.require_same(size, extent, whole, a);
@@ -170,7 +164,6 @@ pub(crate) trait Lossless: Floats {
     ///
     /// # 契約
     /// - 後: 仮定が [`Rounding::Exact`] なら、`extent` の欄の一つでも `r` を整数へ戻した値が `ints` と違うときに抜ける作用 @test(exact_x64_floats_match_the_reference_at_the_edges) @test(exact_arm64_floats_match_the_reference_at_the_edges)
-    /// - 変える: self
     fn kept_ints(&mut self, signed: Sign, extent: Extent, ints: V128, r: V128) {
         if self.unrounded() {
             // 型の範囲の外へ切り上がった欄は、戻すと端へ飽和して元の値に見える。
@@ -185,9 +178,6 @@ pub(crate) trait Lossless: Floats {
     ///
     /// # 契約
     /// - 後: 仮定が [`Rounding::Exact`] なら、`r` を整数へ戻した値が `int` と違うときに抜ける作用 @test(exact_x64_floats_match_the_reference_at_the_edges) @test(exact_arm64_floats_match_the_reference_at_the_edges)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, Sign, Size, Value, V128) -> ())]
     fn kept_word(&mut self, signed: Sign, size: Size, int: Value, r: V128) {
         if self.unrounded() {
@@ -204,9 +194,6 @@ pub(crate) trait Lossless: Floats {
     ///
     /// # 契約
     /// - 後: 仮定が [`Rounding::Exact`] なら、`extent` の欄の一つでも `a + b` が正確でないか、`lost` が 0 でないときに抜ける作用 @test(exact_arm64_floats_match_the_reference_at_the_edges)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, Extent, [V128; 2], V128) -> ())]
     fn kept_sum(&mut self, extent: Extent, [a, b]: [V128; 2], lost: V128) {
         if self.unrounded() {

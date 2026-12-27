@@ -16,8 +16,6 @@ const LAST: f64 = 255.0;
 ///
 /// # 契約
 /// - 後: 冪が 0.0005 になる余弦から 1 までを 255 に分けた表の、最も近い点の値。それより小さい余弦は 0、表の終わりより大きい余弦は 1 @test(powers_come_from_a_table) @test(sake::guests gldraw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも
 #[must_use]
 fn power(cosine: f32, exponent: f32) -> f32 {
     let exponent = f64::from(exponent);
@@ -34,8 +32,6 @@ fn power(cosine: f32, exponent: f32) -> f32 {
 ///
 /// # 契約
 /// - 後: 三つの積を先頭から足した和 @test(lights_add_up)
-///
-/// 篩型で絞らない: どの向きでも
 const fn dot([a, b, c]: [f32; 3], [d, e, f]: [f32; 3]) -> f32 {
     a * d + b * e + c * f
 }
@@ -44,8 +40,6 @@ const fn dot([a, b, c]: [f32; 3], [d, e, f]: [f32; 3]) -> f32 {
 ///
 /// # 契約
 /// - 後: 赤 0.3・緑 0.59・青 0.11 の割合の和 @test(indexes_move_between_the_material_indexes)
-///
-/// 篩型で絞らない: どの色でも
 const fn luma(color: Glow) -> f32 {
     let [red, green, blue, _] = color.scaled(Scales::ONE);
     0.30 * red + 0.59 * green + 0.11 * blue
@@ -55,8 +49,6 @@ const fn luma(color: Glow) -> f32 {
 ///
 /// # 契約
 /// - 後: 長さの逆数を成分ごとに掛けた向き。長さが 0 の向きは 0 のまま @test(lights_add_up) @test(sake::guests gldraw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの向きでも
 #[must_use]
 pub fn unit(vector: [f32; 3]) -> ([f32; 3], f32) {
     let length = dot(vector, vector).sqrt();
@@ -155,8 +147,6 @@ impl Lighting {
     ///
     /// # 契約
     /// - 後: 番号の順。切れている光の所は `None` @test(lights_add_up)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     fn lit(&self, enables: Enables) -> [Option<&Light>; LIGHTS] {
         let mut lit = [None; LIGHTS];
         for (slot, (light, cap)) in lit.iter_mut().zip(self.lights.iter().zip(CAPS)) {
@@ -173,8 +163,6 @@ impl Lighting {
     /// - 後: 放射・場面の環境光・入っている光の和を 0 から 1 に止めた色。アルファは拡散光のもの。和は倍率を掛けた値で取り、
     ///   弱まらない光だけなら環境光を先に全て足し、光ごとに鏡面光・拡散光を足す。他は光の順に、弱まる光は環境光・鏡面光・
     ///   拡散光の和に弱まりを掛けてから足す @test(lights_add_up) @test(cones_and_distances_weaken_the_light) @test(sake::guests gldraw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どの値でも
     #[must_use]
     pub fn shade(&self, enables: Enables, material: &Material, spot: &Spot, scales: Scales) -> [f32; 4] {
         let [red, green, blue, _] = material.specular;

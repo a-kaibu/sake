@@ -30,8 +30,6 @@ impl Channel {
     ///
     /// # 契約
     /// - 後: 色の順の番の値 @test(sake::guests d3d11clears::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (選ぶだけ)
     #[must_use]
     pub const fn of(self, values: [u32; 4]) -> u32 {
         let [red, green, blue, alpha] = values;
@@ -90,8 +88,6 @@ impl Field {
 /// # 契約
 /// - 拒む: 一色ずつ欄を持つ画素の形でなければ `None`
 /// - 後: 幅の和が画素のビット数になる欄の並び @test(sake::guests d3d11clears::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
 pub const fn fields(format: u32) -> Option<&'static [Field]> {
     Some(match format {
@@ -153,8 +149,6 @@ pub const fn fields(format: u32) -> Option<&'static [Field]> {
 ///
 /// # 契約
 /// - 後: 幅の和を 8 で割った数 @test(sake::guests d3d11clears::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 欄はどの値でも (足すだけ)
 #[must_use]
 pub fn bytes(fields: &[Field]) -> usize {
     sake_num::host_len(fields.iter().map(|field| field.width).fold(0, u32::saturating_add) >> 3)
@@ -164,8 +158,6 @@ pub fn bytes(fields: &[Field]) -> usize {
 ///
 /// # 契約
 /// - 後: 欄が整数の書き方の形だけ真 @test(sake::guests d3d11clears::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
 pub fn integral(format: u32) -> bool {
     fields(format).is_some_and(|fields| fields.iter().any(|field| matches!(field.coding, Uint | Sint)))

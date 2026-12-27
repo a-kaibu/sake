@@ -51,8 +51,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 折り返す 32 ビットの (幅 - 5) * 1100、傾き * 700、(太さ - 400) * 5 @kani(dwrite_match_arrows)
-    ///
-    /// 篩型で絞らない: 頼まれる値はどの値でも (折り返して計算する)
     #[must_use]
     pub const fn arrow(self) -> [i32; 3] {
         [self.stretch.wrapping_sub(5).wrapping_mul(1100), self.style.wrapping_mul(700), self.weight.wrapping_sub(400).wrapping_mul(5)]
@@ -62,8 +60,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 太字の模倣は太さを 700 に、斜体の模倣は傾きを 1 にする。他は変えない @kani(dwrite_match_simulations)
-    ///
-    /// 篩型で絞らない: 印はどの並びでも (場合を分けるだけ)
     #[must_use]
     pub const fn simulated(self, simulations: u32) -> Self {
         Self {
@@ -77,8 +73,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 太さは 550 以下の書体に、550 を超えて差が 100 を超える太さを頼まれたときだけ 700、傾きは立った書体に 0 でない傾きを頼まれたときだけ 1。幅は変えない @kani(dwrite_match_simulations) @test(sake::guests dwbold::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 頼まれる値はどの値でも (比べるだけ)
     #[must_use]
     pub const fn drawn(self, wanted: Shape) -> Drawn {
         let bold = wanted.weight > BOLDER && self.weight <= BOLDER && wanted.weight.wrapping_sub(self.weight) > FAR;
@@ -92,8 +86,6 @@ impl Shape {
 ///
 /// # 契約
 /// - 後: 折り返す 32 ビットの積の和 @kani(dwrite_match_arrows)
-///
-/// 篩型で絞らない: 矢はどの値でも (折り返して計算する)
 pub(crate) const fn dot([a, b, c]: [i32; 3], [d, e, f]: [i32; 3]) -> i32 {
     a.wrapping_mul(d).wrapping_add(b.wrapping_mul(e)).wrapping_add(c.wrapping_mul(f))
 }
@@ -102,8 +94,6 @@ pub(crate) const fn dot([a, b, c]: [i32; 3], [d, e, f]: [i32; 3]) -> i32 {
 ///
 /// # 契約
 /// - 後: 折り返す 32 ビットの成分ごとの差 @kani(dwrite_match_arrows)
-///
-/// 篩型で絞らない: 矢はどの値でも (折り返して計算する)
 pub(crate) const fn apart([a, b, c]: [i32; 3], [d, e, f]: [i32; 3]) -> [i32; 3] {
     [a.wrapping_sub(d), b.wrapping_sub(e), c.wrapping_sub(f)]
 }
@@ -112,8 +102,6 @@ pub(crate) const fn apart([a, b, c]: [i32; 3], [d, e, f]: [i32; 3]) -> [i32; 3] 
 ///
 /// # 契約
 /// - 後: 差の長さの二乗と、`wanted` との内積で [`preferred`] を決めた答え @test(sake::guests dwmatch::the_default_host_matches_windows) @test(sake::guests dwtypomatch::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 矢はどの値でも (折り返して計算する)
 fn better(a: Drawn, b: Drawn, wanted: [i32; 3]) -> bool {
     let judged = |arrow: [i32; 3]| {
         let gap = apart(arrow, wanted);
@@ -135,8 +123,6 @@ pub(crate) struct Judged {
 ///
 /// # 契約
 /// - 後: 幅と傾きが同じで片方だけが太い模倣なら、もう片方が 550 を超える太さのとき、その本物が合う。他は差が小さい方、同じなら内積が大きい方、同じなら幅・傾き・太さの順に大きい方、形も同じなら模倣の印が小さい方 (本物の斜体が斜めの模倣より先)。互いに合うことも、自分より合うことも無い @kani(dwrite_match_order)
-///
-/// 篩型で絞らない: 合い方はどの値でも (比べるだけ)
 pub(crate) fn preferred((a, near): (Drawn, Judged), (b, far): (Drawn, Judged)) -> bool {
     let alike = a.shape.stretch == b.shape.stretch && a.shape.style == b.shape.style;
     match (a.simulations & BOLD == 0, b.simulations & BOLD == 0) {
@@ -181,8 +167,6 @@ pub struct Chosen {
 ///
 /// # 契約
 /// - 後: 一番が無いか、`made` が [`better`] なら `made`、他は一番 @test(a_known_set_always_decides)
-///
-/// 篩型で絞らない: 矢はどの値でも (比べるだけ)
 fn challenge(winner: Option<Chosen>, made: Chosen, arrow: [i32; 3]) -> Chosen {
     match winner {
         Some(best) if !better(made.drawn, best.drawn, arrow) => best,
@@ -198,8 +182,6 @@ fn challenge(winner: Option<Chosen>, made: Chosen, arrow: [i32; 3]) -> Chosen {
 /// # 契約
 /// - 拒む: 分からない書体の扱いで答えが変わるなら [`Undecided`]
 /// - 後: 選んでよい書体の中で上の規則で残ったもの。無ければ `None` @test(an_unknown_face_matters_only_when_the_answer_depends_on_it) @test(sake::guests dwgdiseg::the_default_host_matches_windows) @test(sake::guests dwfall::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 頼まれる値はどの値でも (折り返して計算する)
 pub fn survivor(candidates: &[Candidate], wanted: Shape, slanted: bool) -> Result<Option<Chosen>, Undecided> {
     let arrow = wanted.arrow();
     let (mut order, mut last) = (Vec::new(), Vec::new());
@@ -239,8 +221,6 @@ pub fn survivor(candidates: &[Candidate], wanted: Shape, slanted: bool) -> Resul
 ///
 /// # 契約
 /// - 後: 書体を一つずつ、足した模倣と共に、[`better`] の順に [`sorted`] で並べたもの @test(every_face_is_ranked_once) @test(sake::guests dwmatch::the_default_host_matches_windows) @test(sake::guests dwbold::the_default_host_matches_windows) @test(sake::guests dwtypomatch::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 頼まれる値はどの値でも (折り返して計算する)
 #[must_use]
 pub fn ranking(shapes: &[Shape], wanted: Shape) -> Vec<Chosen> {
     let arrow = wanted.arrow();

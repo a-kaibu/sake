@@ -10,8 +10,6 @@ const FARTHEST: f32 = 32769.0;
 /// # 契約
 /// - 拒む: 数でない語を除く、測っていない大きさの位置か寸法は `None`
 /// - 後: 幅と高さが 0 以上で、深さが 0 から 1 の中の昇順なら真。数でない語は偽 @test(sake::guests d3d11swap::the_default_host_matches_windows) @kani(d3d11_viewports)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[must_use]
 pub fn viewport(words: [u32; 6]) -> Option<bool> {
     let [left, top, width, height, near, far] = words.map(f32::from_bits);
@@ -28,8 +26,6 @@ pub fn viewport(words: [u32; 6]) -> Option<bool> {
 ///
 /// # 契約
 /// - 後: 右が左以上で下が上以上なら真 @test(sake::guests d3d11swap::the_default_host_matches_windows) @kani(d3d11_scissors)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn scissor(rect: [u32; 4]) -> bool {
     let [left, top, right, bottom] = rect;
@@ -40,8 +36,6 @@ pub const fn scissor(rect: [u32; 4]) -> bool {
 ///
 /// # 契約
 /// - 後: 整数は最も近い float。32769 以下の大きさは同じ値 @test(tests::a_ten_viewport_survives_the_round_trip)
-///
-/// 篩型で絞らない: 語はどの値でも (写すだけ)
 #[must_use]
 pub fn from_ten(viewport: [u32; 6]) -> [u32; 6] {
     let [left, top, width, height, near, far] = viewport;
@@ -54,8 +48,6 @@ pub fn from_ten(viewport: [u32; 6]) -> [u32; 6] {
 ///
 /// # 契約
 /// - 後: 左・上・幅・高さは 0 へ向かって切り捨てた整数 @test(tests::a_ten_viewport_survives_the_round_trip)
-///
-/// 篩型で絞らない: 語はどの値でも (写すだけ)
 #[must_use]
 pub fn to_ten(viewport: [u32; 6]) -> [u32; 6] {
     let [left, top, width, height, near, far] = viewport;

@@ -5,6 +5,7 @@
 //! 一番外のダイアログの並びを移す先 (無ければ初め) から一周して既定の押しボタンを既定でなくし、移す先が押しボタンなら既定にする。そうでなければ元に
 //! もう一度符号を聞き、既定でない押しボタンなら既定に戻す。
 
+use crate::seq::Words;
 use sake::end::End;
 use sake::win::api::TRUE;
 use sake::win::ctx::Ctx;
@@ -114,7 +115,7 @@ pub(super) fn walked(user: &User, target: Target, old: Option<(Hwnd, u32)>) -> R
         steps.extend([ask(*child, WM_GETDLGCODE, 0, 0), follow(Act::Strip(*child))]);
     }
     match (target.to, old) {
-        (Some(to), _) if target.push => steps.push(Step::tell(to, BM_SETSTYLE, DEFAULT, 1)),
+        (Some(to), _) if target.push => steps.push(Step::tell(to, Words { message: BM_SETSTYLE, wparam: DEFAULT, lparam: 1 })),
         (_, Some(old)) => steps.extend([ask(old, WM_GETDLGCODE, 0, 0), follow(Act::Restore(old))]),
         (_, None) => {}
     }
@@ -128,5 +129,5 @@ pub(super) fn walked(user: &User, target: Target, old: Option<(Hwnd, u32)>) -> R
 ///
 /// 篩型で絞らない: 符号はどの値でも (ビットを見るだけ)
 pub(super) fn restored(old: Hwnd, code: u32) -> Vec<Step> {
-    if code & DLGC_UNDEFPUSHBUTTON != 0 { vec![Step::tell(old, BM_SETSTYLE, DEFAULT, 1)] } else { Vec::new() }
+    if code & DLGC_UNDEFPUSHBUTTON != 0 { vec![Step::tell(old, Words { message: BM_SETSTYLE, wparam: DEFAULT, lparam: 1 })] } else { Vec::new() }
 }

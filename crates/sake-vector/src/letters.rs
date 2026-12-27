@@ -58,9 +58,6 @@ impl Letters {
     ///
     /// # 契約
     /// - 後: 範囲の中の重みのある画素は、重ねた順の終わりにある @test(sake-vector letters::tests)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (範囲と比べるだけ)
     pub fn add(&mut self, area: Area, [x, y]: [i64; 2], weights: [u8; 3]) {
         let (Ok(x), Ok(y)) = (u32::try_from(x), u32::try_from(y)) else { return };
         if weights != [0; 3] && x >= area.left && x < area.right && y >= area.top && y < area.bottom {
@@ -81,7 +78,6 @@ impl Letters {
     ///
     /// # 契約
     /// - 後: 上の式の画素 @test(sake-vector letters::tests)
-    /// - 変える: image
     pub fn lay(&self, image: &mut Image) {
         for Dot { at: [x, y], weights } in self.dots.iter().copied() {
             if let Some([blue, green, red, alpha]) = image.color(x, y) {
@@ -134,9 +130,6 @@ impl Stamps {
     ///
     /// # 契約
     /// - 後: 範囲の中の透けのある画素は、重ねた順の終わりにある @test(sake-vector letters::tests)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (範囲と比べるだけ)
     pub fn add(&mut self, area: Area, [x, y]: [i64; 2], Cover { color, alpha }: Cover) {
         let (Ok(x), Ok(y)) = (u32::try_from(x), u32::try_from(y)) else { return };
         if alpha != [0; 3] && x >= area.left && x < area.right && y >= area.top && y < area.bottom {
@@ -157,7 +150,6 @@ impl Stamps {
     ///
     /// # 契約
     /// - 後: 上の式の画素 @test(sake-vector letters::tests)
-    /// - 変える: image
     pub fn lay(&self, image: &mut Image) {
         for Stamped { at: [x, y], color: [red, green, blue], alpha: [by_red, by_green, by_blue] } in self.dots.iter().copied() {
             if let Some([under_blue, under_green, under_red, alpha]) = image.color(x, y) {

@@ -334,7 +334,7 @@ static inline DWORD bitmap(DWORD width, DWORD height, DWORD bits) {
     return header[0];
 }
 
-static void ended(HRESULT hr, const void *texture) {
+static inline void ended(HRESULT hr, const void *texture) {
     DWORD list[1];
     list[0] = texture == (const void *)0xAAAAAAAAu ? D : texture == NULL ? 0xEu : number_of(texture);
     said("=", (DWORD)hr, list, 1);

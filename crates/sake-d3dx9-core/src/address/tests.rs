@@ -2,7 +2,7 @@ use proptest::prelude::{any, prop_assert_eq, proptest};
 
 use sake_geom::Rect;
 
-use super::{Rows, Stride, dword_length, extent, signed_extent};
+use super::{Rows, Slices, Stride, dword_length, extent, signed_extent};
 
 proptest! {
     #![proptest_config(crate::samples::config())]
@@ -19,6 +19,14 @@ proptest! {
     fn rows_end_after_the_last_line(pitch in any::<u32>(), line in any::<u32>(), height in any::<u32>()) {
         let wide = u128::from(height.saturating_sub(1)).wrapping_mul(u128::from(pitch)).wrapping_add(u128::from(line));
         prop_assert_eq!(Rows { pitch, line, height }.length(), u32::try_from(wide).ok());
+    }
+
+    #[test]
+    fn slices_end_after_the_last_one(pitch in any::<u32>(), line in any::<u32>(), height in any::<u32>(), apart in any::<u32>(), depth in any::<u32>()) {
+        let rows = Rows { pitch, line, height };
+        let last = u128::from(depth.saturating_sub(1)).wrapping_mul(u128::from(apart));
+        let wide = rows.length().and_then(|one| u32::try_from(last.wrapping_add(u128::from(one))).ok());
+        prop_assert_eq!(Slices { rows, pitch: apart, depth }.length(), wide);
     }
 
     #[test]

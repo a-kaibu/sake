@@ -42,8 +42,6 @@ impl Register {
     /// # 契約
     /// - 拒む: 規則を持たない種類なら `None`
     /// - 後: 種類はビット 28 から 30 と、11 と 12 を上の 2 ビットにした番号、番号は下の 11 ビット @test(the_register_word_is_split) @kani(d3d9_register_words)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ビットを読むだけ)
     pub const fn from_word(word: u32) -> Option<Register> {
         let file = match word >> 28 & 7 | word >> 8 & 0x18 {
             0 => File::Temp,
@@ -80,8 +78,6 @@ impl Target {
     /// # 契約
     /// - 拒む: 書く成分が無いか、飽和 (_sat) と精度 (_pp) の外の修飾・倍率・相対の番地があれば `None`
     /// - 後: 種類・番号・成分・飽和 @kani(d3d9_register_words)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ビットを読むだけ)
     pub fn from_word(word: u32) -> Option<Target> {
         let mask = word >> 16 & 0xF;
         if word & 0x8FC0_E000 != 0x8000_0000 || mask == 0 {
@@ -116,8 +112,6 @@ impl Source {
     /// # 契約
     /// - 拒む: 符号の逆転の外の修飾があれば `None`
     /// - 後: 種類・番号・入れ替え・相対の番地・符号の逆転 @kani(d3d9_register_words)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ビットを読むだけ)
     pub fn from_word(word: u32) -> Option<Source> {
         if word & 0x8E00_C000 != 0x8000_0000 {
             return None;
@@ -145,8 +139,6 @@ impl Source {
     ///
     /// # 契約
     /// - 後: 下の 4 ビットの集まり @test(the_swizzle_picks_the_read_components)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (下の 4 ビットだけを見る)
     pub(super) const fn components(&self, places: u32) -> u32 {
         let [x, y, z, w] = self.picks();
         (if places & 1 != 0 { 1 << x } else { 0 }) | (if places & 2 != 0 { 1 << y } else { 0 }) | (if places & 4 != 0 { 1 << z } else { 0 }) | (if places & 8 != 0 { 1 << w } else { 0 })
@@ -180,8 +172,6 @@ impl Source {
 ///
 /// # 契約
 /// - 後: 名前の順に空白で区切り、`marked` の成分の前だけに `*` @test(sake::guests d3d9rule::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 集まりはどの値でも (下の 4 ビットだけを見る)
 pub(super) fn starred(names: [&str; 4], marked: u32) -> String {
     let [x, y, z, w] = names;
     [(1, x), (2, y), (4, z), (8, w)].map(|(bit, name)| if marked & bit == 0 { name.to_owned() } else { format!("*{name}") }).join(" ")
@@ -191,8 +181,6 @@ pub(super) fn starred(names: [&str; 4], marked: u32) -> String {
 ///
 /// # 契約
 /// - 後: 一つなら空、他は "s" @test(sake::guests d3d9rule::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 集まりはどの値でも (数えるだけ)
 pub(super) const fn plural(marked: u32) -> &'static str {
     if marked.is_power_of_two() { "" } else { "s" }
 }

@@ -16,6 +16,7 @@ pub mod sakenet;
 pub mod sfc;
 pub mod shell32;
 pub mod version;
+pub mod wintrust;
 pub mod winhttp;
 pub mod ws2_32;
 pub mod wtsapi32;

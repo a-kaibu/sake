@@ -146,7 +146,6 @@ impl Tier<'_> {
     ///
     /// # 契約
     /// - 後: MMX の命令があれば、ok を「隠していない例外が待っておらず、入口で読むレジスタが倍精度で置いてなく、最初の命令がメモリへ書くなら TOP が 0」にし、入口で読むレジスタの仮数を局所変数へ読む命令を足す @test(mmx_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-    /// - 変える: self.code
     pub(super) fn mmx_entry(&mut self) {
         let plan = self.mmx.plan;
         if !plan.any {
@@ -204,7 +203,6 @@ impl Tier<'_> {
     ///
     /// # 契約
     /// - 後: MMX の命令があれば、周の中でここまでに書いたレジスタと TOP・空きの印と、周を一度でも終えていれば前の周が書いた残りのレジスタと (周の中でまだ MMX の命令を終えていなければ) 周の終わりの TOP・空きの印を、記憶へ書く命令を足す @test(mmx_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-    /// - 変える: self.code
     pub(super) fn mmx_flush(&mut self, step: Option<Step>) {
         let State { plan, mark, dirty, checked: _ } = self.mmx;
         if !plan.any {
