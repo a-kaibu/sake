@@ -9,7 +9,7 @@
 
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int command);
 IMPORT BOOL WINAPI FlashWindow(HWND hwnd, BOOL invert);
-IMPORT HWND WINAPI GetActiveWindow(void);
+IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
 IMPORT BOOL WINAPI SetForegroundWindow(HWND hwnd);
 IMPORT HWND WINAPI GetForegroundWindow(void);
 
@@ -64,49 +64,82 @@ static HWND create(const char *title, int show) {
     return hwnd;
 }
 
-static void flashes(const char *which, HWND hwnd) {
-    FLASH info;
-    put(which);
+/* 呼び出しの並び `calls` (T は TRUE、F は FALSE、. はメッセージを処理する) を一つのウィンドウに行い、呼び出しごとの戻り値を書く。 */
+static void sequence(const char *calls, HWND hwnd) {
+    put("  ");
+    put(calls);
     put("\r\n");
-    line("  foreground", (DWORD)(GetForegroundWindow() == hwnd));
-    line("  active", (DWORD)(GetActiveWindow() == hwnd));
-    SetLastError(MARK);
-    row("  on", (DWORD)FlashWindow(hwnd, TRUE));
-    row("  on.again", (DWORD)FlashWindow(hwnd, TRUE));
-    row("  on.third", (DWORD)FlashWindow(hwnd, TRUE));
-    row("  off", (DWORD)FlashWindow(hwnd, FALSE));
-    row("  off.again", (DWORD)FlashWindow(hwnd, FALSE));
-    row("  on.after.off", (DWORD)FlashWindow(hwnd, TRUE));
-    row("  off.after", (DWORD)FlashWindow(hwnd, FALSE));
+    for (; *calls; calls++) {
+        if (*calls == '.') {
+            drain();
+            put("  .\r\n");
+        } else {
+            line("  =", (DWORD)FlashWindow(hwnd, *calls == 'T'));
+        }
+    }
+}
+
+static void stops(HWND hwnd) {
+    FLASH info;
     info.size = sizeof(info);
     info.hwnd = hwnd;
-    info.flags = 3;
     info.count = 0;
     info.timeout = 0;
-    row("  ex.all", (DWORD)FlashWindowEx(&info));
-    row("  ex.active", (DWORD)(GetActiveWindow() == hwnd));
+    put("  ex\r\n");
     info.flags = 0;
-    row("  ex.stop", (DWORD)FlashWindowEx(&info));
-    drain();
+    line("  stop", (DWORD)FlashWindowEx(&info));
+    info.flags = 3;
+    line("  all", (DWORD)FlashWindowEx(&info));
+    line("  all", (DWORD)FlashWindowEx(&info));
+    info.flags = 0;
+    line("  stop", (DWORD)FlashWindowEx(&info));
+    line("  on", (DWORD)FlashWindow(hwnd, TRUE));
+    info.flags = 1;
+    line("  caption", (DWORD)FlashWindowEx(&info));
+    info.flags = 0;
+    line("  stop", (DWORD)FlashWindowEx(&info));
+    line("  off", (DWORD)FlashWindow(hwnd, FALSE));
 }
+
+static const char *SEQUENCES[] = {"TTTTTT", "FFFF", "TFFTTF", "TTFTTF", "TFTFTF", "T.T.T.F.F", "TTTFFFTTT"};
 
 void entry(void) {
     WNDCLASSA wc = {0};
     HWND a, b;
+    DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("flashw: start\r\n");
     wc.proc = proc;
     wc.instance = GetModuleHandleA(NULL);
     wc.class_name = "flashw";
     RegisterClassA(&wc);
+    for (i = 0; i < sizeof(SEQUENCES) / sizeof(SEQUENCES[0]); i++) {
+        take_last_input();
+        a = create("a", 5);
+        SetForegroundWindow(a);
+        b = create("b", 8);
+        drain();
+        logging = 1;
+        put("active\r\n");
+        line("  foreground", (DWORD)(GetForegroundWindow() == a));
+        sequence(SEQUENCES[i], a);
+        put("inactive\r\n");
+        sequence(SEQUENCES[i], b);
+        logging = 0;
+        DestroyWindow(a);
+        DestroyWindow(b);
+        drain();
+    }
     take_last_input();
     a = create("a", 5);
     SetForegroundWindow(a);
     b = create("b", 8);
     drain();
     logging = 1;
-    flashes("active", a);
-    flashes("inactive", b);
+    put("active\r\n");
+    stops(a);
+    put("inactive\r\n");
+    stops(b);
     logging = 0;
 
     SetLastError(MARK);
