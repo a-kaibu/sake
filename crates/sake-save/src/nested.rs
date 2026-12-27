@@ -1,11 +1,8 @@
 //! 別に作った保存の全体を、中身に持つ欄。
 
-use alloc::boxed::Box;
 use alloc::vec::Vec;
 use core::any::Any;
 use core::marker::PhantomData;
-
-use crate::shape::{Shape, Shapes};
 use crate::{Input, LoadError, Save, Writer, read_with, write};
 
 /// `T` の保存 ([`write`])。読むのに要る表が揃ってから [`Nested::read_with`] で読む。バイト列と同じ形で書く。
@@ -39,9 +36,5 @@ impl<T: Save> Save for Nested<T> {
 
     fn load(input: Input<'_>) -> Result<Nested<T>, LoadError> {
         Ok(Nested { bytes: Vec::load(input)?, of: PhantomData })
-    }
-
-    fn shape(shapes: &Shapes) -> Shape {
-        Shape::Nested(Box::new(T::shape(shapes)))
     }
 }
