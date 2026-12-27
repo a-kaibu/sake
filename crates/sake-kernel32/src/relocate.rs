@@ -34,12 +34,12 @@ use crate::mapping::backed::{USER_MAPPED_FILE, held_below, follow_move, held};
 use sake::win::kernel32::path::Ending;
 use sake::win::kernel32::stat::file_time;
 
+pub mod ex;
+
 /// 関数の表。
-pub static APIS: [Api; 8] = [
+pub static APIS: [Api; 6] = [
     api!(Kernel32, "MoveFileA", move_file_a),
     api!(Kernel32, "MoveFileW", portable move_file_w),
-    api!(Kernel32, "MoveFileExA", move_file_ex_a),
-    api!(Kernel32, "MoveFileExW", portable move_file_ex_w),
     api!(Kernel32, "MoveFileWithProgressA", move_file_with_progress_a),
     api!(Kernel32, "MoveFileWithProgressW", portable move_file_with_progress_w),
     api!(Kernel32, "CopyFileA", copy_file_a),
@@ -203,27 +203,9 @@ fn move_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, (from, to): (Va, Va)) -> Result<
 /// - 後: REPLACE_EXISTING なら先に在るファイルを置き換えて `move_pair` で移す。COPY_ALLOWED・WRITE_THROUGH・0x100 は答えを変えない @test(sake::guests movecopy::the_default_host_matches_windows) @test(sake::guests movecopyw::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — `relocate` の失敗
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Va, Flags)) -> Result<Reply, End>)]
-fn move_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (from, to, flags): (Va, Va, Flags)) -> Result<Reply, End> {
+pub(super) fn move_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (from, to, flags): (Va, Va, Flags)) -> Result<Reply, End> {
     let replace = move_flags(flags.0).ok_or_else(|| unsupported(api, Kernel32Case::MoveFlagsUnmeasured))?;
     relocate(ctx, api, chars, from.get(), to.get(), Ask::Move { replace })
-}
-
-/// # 契約
-/// - 拒む: `move_file_ex` の拒むもの
-/// - 後: `move_file_ex` の答え (名前は既定の ANSI コードページ) @test(sake::guests movecopy::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `move_file_ex` の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Flags)) -> Result<Reply, End>)]
-fn move_file_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Flags)) -> Result<Reply, End> {
-    move_file_ex(ctx, "MoveFileExA", Chars::Ansi, args)
-}
-
-/// # 契約
-/// - 拒む: MoveFileExA と同じ
-/// - 後: MoveFileExA と同じ (名前は UTF-16) @test(sake::guests movecopyw::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `relocate` の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Flags)) -> Result<Reply, End>)]
-fn move_file_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Flags)) -> Result<Reply, End> {
-    move_file_ex(ctx, "MoveFileExW", Chars::Wide, args)
 }
 
 /// `MoveFileWithProgressA(元, 先, 進み具合の関数, 渡す値, 旗)`。

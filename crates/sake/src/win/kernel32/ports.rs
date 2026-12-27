@@ -5,6 +5,7 @@
 //! 動いている数が作った時の上限に届いている間は知らせを渡さず、受けたスレッドが別のことを待つと次のスレッドへ渡す (Windows 実機:
 //! guest/iocp.golden の woken・limit)。起こすのには、番地ごとの列 ([`super::park`]) と同じスレッドごとの合図を使う。
 
+pub use sake_kernel32_core::handles::PortKey;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 use std::collections::VecDeque;
@@ -16,17 +17,6 @@ use crate::guest::Va;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::overlapped::Status;
 use crate::win::{Env, state};
-
-/// 完了ポートの識別と、そのハンドルを待つ合図。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-pub struct PortKey {
-    /// 作った順の番号 (使い回さない)。
-    #[save(1)]
-    number: u32,
-    /// 知らせが残る間だけ立つ合図。
-    #[save(2)]
-    pub ready: ObjectId,
-}
 
 /// ファイルを結んだポートと、知らせに付ける値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -165,7 +155,7 @@ impl Ports {
     /// - 後: 知らせも待つスレッドも無いポートの鍵 @test(the_newest_waiter_takes_the_packet)
     #[flux_rs::spec(fn(&mut Ports, u32, ObjectId) -> PortKey)]
     pub fn insert(&mut self, limit: u32, ready: ObjectId) -> PortKey {
-        let key = PortKey { number: self.next, ready };
+        let key = PortKey::new(self.next, ready);
         self.next = self.next.wrapping_add(1);
         self.ports.insert(key, Port { limit, running: 0, packets: VecDeque::new(), waiters: Vec::new() });
         key

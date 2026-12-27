@@ -1,0 +1,35 @@
+use proptest::prelude::*;
+
+use super::*;
+
+/// 四分の一ずつの回転と裏返しの変換。移動は整数で、描く先は 64×64 の中。
+fn lined(turns: i32, flip: bool) -> Matrix {
+    let turned = Matrix::IDENTITY.translated(Real::from_int(32), Real::from_int(32), Order::Prepend).rotated(Real::from_int(turns.saturating_mul(90)), Order::Prepend);
+    if flip { turned.scaled(-Real::ONE, Real::ONE, Order::Prepend) } else { turned }
+}
+
+proptest! {
+    /// 四分の一の回転と裏返しで、整数の位置に等倍で置くと、元の画素はどれも一度ずつ写る。
+    #[test]
+    fn quarter_turns_copy_every_pixel_once(width in 1u32..6, height in 1u32..6, turns in 0i32..4, flip: bool) {
+        let dest = Boxed { x: 0, y: 0, width: width.cast_signed(), height: height.cast_signed() };
+        let tilted = Tilted::new(&lined(turns, flip), Setting { dest, source: Size { width, height } }).expect("置ける");
+        let mut taken = Vec::new();
+        for y in 0..64 {
+            for tap in tilted.taps(Line { y, width: 64 }, 0..64, Filter::Nearest).into_iter().flatten() {
+                let Tap::Copy(at) = tap else { panic!("写す") };
+                taken.push((at.row, at.column));
+            }
+        }
+        taken.sort_unstable();
+        let all: Vec<(i64, i64)> = (0..i64::from(height)).flat_map(|row| (0..i64::from(width)).map(move |column| (row, column))).collect();
+        prop_assert_eq!(taken, all);
+    }
+
+    /// 同じ色の画素を混ぜると、どの重みでもその色になる。
+    #[test]
+    fn a_flat_picture_stays_flat(color: u32, across: u8, down: u8, down_first: bool) {
+        let cross = Cross { across: Blend { first: 0, weight: across }, down: Blend { first: 0, weight: down }, down_first };
+        prop_assert_eq!(cross.mix(|_| Ok::<u32, ()>(color)), Ok(color));
+    }
+}

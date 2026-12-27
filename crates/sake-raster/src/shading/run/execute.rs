@@ -154,6 +154,12 @@ impl Machine<'_> {
                         }
                     }
                 }
+                Step::Atomic(op, to, source, [index, offset], compare, value) => self.atomic(*op, to.as_ref(), source, [index, offset, value], compare.as_ref(), &live),
+                Step::Insert(to, width, offset, value, base) => self.parts(to, &live, |machine, part| {
+                    let field = pair(&machine.integer(width, part), &machine.integer(offset, part), field_mask);
+                    let moved = pair(&machine.integer(value, part), &machine.integer(offset, part), u32::wrapping_shl);
+                    select(&field, &moved, &machine.integer(base, part))
+                }),
                 Step::Meet => {
                     self.live = live;
                     self.frames = frames;
