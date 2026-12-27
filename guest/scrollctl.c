@@ -101,6 +101,72 @@ typedef struct {
 
 IMPORT int WINAPI SetScrollInfo(HWND hwnd, int bar, const SCROLLINFO *info, BOOL redraw);
 
+typedef unsigned short WORD;
+typedef LRESULT(CALLBACK *DLGPROC)(HWND, UINT, WPARAM, LPARAM);
+
+IMPORT HWND WINAPI CreateDialogIndirectParamA(HINSTANCE instance, const void *template_, HWND owner, DLGPROC proc, LPARAM param);
+IMPORT HWND WINAPI GetDlgItem(HWND hwnd, int id);
+IMPORT BOOL WINAPI MoveWindow(HWND hwnd, int x, int y, int cx, int cy, BOOL repaint);
+
+/* DLGTEMPLATE (旧い形)。WORD の列で作り、項目は番地の 4 バイトの境界に置く。 */
+static __attribute__((aligned(4))) WORD template_[1024];
+static int used;
+
+static void word(WORD value) {
+    template_[used++] = value;
+}
+
+static void dword(DWORD value) {
+    word((WORD)value);
+    word((WORD)(value >> 16));
+}
+
+/* 300x200 単位の隠れたポップアップに ScrollBar の項目を置く。 */
+static void begin_template(WORD count) {
+    used = 0;
+    dword(0x80000040u);
+    dword(0);
+    word(count);
+    word(0);
+    word(0);
+    word(300);
+    word(200);
+    word(0);
+    word(0);
+    word(0);
+    word(8);
+    word(77);
+    word(83);
+    word(32);
+    word(83);
+    word(104);
+    word(101);
+    word(108);
+    word(108);
+    word(32);
+    word(68);
+    word(108);
+    word(103);
+    word(0);
+}
+
+static void add_item(DWORD style, int id) {
+    if (used & 1) {
+        word(0);
+    }
+    dword(style);
+    dword(0);
+    word(0);
+    word(0);
+    word(10);
+    word(10);
+    word((WORD)id);
+    word(0xFFFF);
+    word(0x0084);
+    word(0);
+    word(0);
+}
+
 static const Item ITEMS[] = {
     {5, 5, 5, 60, 0x50000001u, 100, 50, 0},
     {13, 5, 6, 60, 0x50000001u, 100, 50, 0},
@@ -208,25 +274,33 @@ static void draw(HWND window, int index) {
     }
 }
 
+static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    (void)hwnd;
+    (void)msg;
+    (void)wparam;
+    (void)lparam;
+    return 0;
+}
+
 void entry(void) {
-    static WNDCLASSA wc;
     static HWND bars[COUNT];
     HINSTANCE module = GetModuleHandleA(NULL);
     HWND owner;
     int i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("scrollctl: start\r\n");
-    wc.proc = DefWindowProcA;
-    wc.instance = module;
-    wc.background = (HBRUSH)6;
-    wc.class_name = "SakeScrollCtl";
-    RegisterClassA(&wc);
-    owner = CreateWindowExA(0, "SakeScrollCtl", "owner", 0x80000000u, 40, 40, WIDTH, HEIGHT, NULL, NULL, module, NULL);
+    begin_template((WORD)COUNT);
+    for (i = 0; i < (int)COUNT; i++) {
+        add_item(ITEMS[i].style, 10 + i);
+    }
+    owner = CreateDialogIndirectParamA(module, template_, NULL, dialog_proc, 0);
+    MoveWindow(owner, 40, 40, WIDTH, HEIGHT, FALSE);
     for (i = 0; i < (int)COUNT; i++) {
         const Item *item = &ITEMS[i];
         int low = -1;
         int high = -1;
-        bars[i] = CreateWindowExA(0, "SCROLLBAR", "", item->style, item->x, item->y, item->cx, item->cy, owner, (HMENU)(UINT)(10 + i), module, NULL);
+        bars[i] = GetDlgItem(owner, 10 + i);
+        MoveWindow(bars[i], item->x, item->y, item->cx, item->cy, FALSE);
         put_number("bar", (DWORD)i);
         put_number(" made", bars[i] != NULL);
         put_number(" code", (DWORD)SendMessageA(bars[i], 0x0087u, 0, 0));
