@@ -1,5 +1,6 @@
 //! ビットマップ (ID2D1Bitmap) の作り方と、読む方法、写す方法 (guest/d2dbitmap.golden と、guest/d2dpaint.golden の bitmap.changed・child.* の行)。
 
+use sake_geom::Point;
 use sake_d2d1_core::places::{First, Line, Pixels, Table, per_dip};
 use sake_num::{Absent, OrAbsent as _};
 use sake_raster::geom::Size;
@@ -103,7 +104,7 @@ pub(super) fn create_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, width, height, f
     let Some(dots) = form::dots(reals([across, down]), default) else {
         return refuse(ctx, API, out, E_INVALIDARG);
     };
-    let format = match form::bitmap_format(pixels, code, alpha).map_err(|case| unsupported(API, D2d1Case::from(case)))? {
+    let format = match form::bitmap_format(pixels, form::Requested { code, alpha }).map_err(|case| unsupported(API, D2d1Case::from(case)))? {
         Ok(format) => format,
         Err(failure) => return refuse(ctx, API, out, failure),
     };
@@ -137,7 +138,7 @@ fn fill_rows(ctx: &mut Ctx<'_, '_, D2d1>, image: &mut Image, area: Area, (from, 
         if let Err(raised) = abi::read_into(process, ctx.env(), Va::new(Table { base: from.get(), stride: pitch }.at(row)), &mut bytes).or_raise(at)? {
             return Ok(Err(raised));
         }
-        image.put_row(area.left, First(area.top).row(row), &bytes);
+        image.put_row(Point { x: area.left, y: First(area.top).row(row) }, &bytes);
     }
     Ok(Ok(()))
 }
@@ -238,7 +239,7 @@ fn copy(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, point): (u32, Va)
     if held.image.format() != image.format() {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    held.image.copy(point, image, area);
+    held.image.copy(point.into(), image, area);
     Ok(Reply::Return(S_OK))
 }
 

@@ -55,13 +55,36 @@ pub struct Format {
 /// 作る方法の答え: 作れる値か、HRESULT。
 pub type Answer<T> = Result<T, u32>;
 
+/// ウィンドウの描画先の頼み (D2D1_RENDER_TARGET_PROPERTIES と HWND の性質)。
+#[derive(Clone, Copy, Debug)]
+pub struct Window {
+    /// D2D1_RENDER_TARGET_TYPE。
+    pub kind: u32,
+    /// D2D1_RENDER_TARGET_USAGE。
+    pub usage: u32,
+    /// D2D1_FEATURE_LEVEL。
+    pub level: u32,
+    /// D2D1_PRESENT_OPTIONS。
+    pub present: u32,
+}
+
 /// ウィンドウの描画先の記述の、形式の他の番号が正しいか。
 ///
 /// # 契約
 /// - 後: 種類が 0 から 2、使い方と見せ方が知っている印だけ、機能の度合いが 0 か Direct3D 9.1 か 10.0 なら `true` @kani(d2d_window_targets) @test(sake::guests d2dtarget::the_default_host_matches_windows)
 #[must_use]
-pub const fn known_window(kind: u32, usage: u32, level: u32, present: u32) -> bool {
+pub const fn known_window(asked: Window) -> bool {
+    let Window { kind, usage, level, present } = asked;
     kind <= LAST_TYPE && usage & !USAGES == 0 && matches!(level, 0 | 0x9100 | 0xA000) && present & !PRESENTS == 0
+}
+
+/// 頼んだ画素の形式 (D2D1_PIXEL_FORMAT)。
+#[derive(Clone, Copy, Debug)]
+pub struct Requested {
+    /// DXGI_FORMAT の番号。
+    pub code: u32,
+    /// D2D1_ALPHA_MODE。
+    pub alpha: u32,
 }
 
 /// ウィンドウの描画先に `code` と `alpha` を頼んだときの形式。
@@ -69,7 +92,8 @@ pub const fn known_window(kind: u32, usage: u32, level: u32, present: u32) -> bo
 /// # 契約
 /// - 拒む: 測っていない形式の番号は `UnmeasuredFormat`
 /// - 後: 知らない透けの扱いは E_INVALIDARG。形式は 0 (BGRA と見る)・RGBA・BGRA だけ、透けは 0 (見ないとする)・掛けた色・見ないだけで、他は WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT @kani(d2d_window_targets) @test(sake::guests d2dtarget::the_default_host_matches_windows)
-pub const fn window_format(code: u32, alpha: u32) -> Result<Answer<Format>, Refusal> {
+pub const fn window_format(asked: Requested) -> Result<Answer<Format>, Refusal> {
+    let Requested { code, alpha } = asked;
     let alpha = match alpha {
         0 | IGNORED => IGNORED,
         PREMULTIPLIED => PREMULTIPLIED,
@@ -100,7 +124,8 @@ const fn listed(codes: &[u32], code: u32) -> bool {
 /// # 契約
 /// - 拒む: 測っていない形式の番号は `UnmeasuredFormat`
 /// - 後: 形式の 0 は親の形式、透けの 0 は掛けた色。色を持つ形式は掛けた色か透けを見ない色、覆いだけの形式は掛けた色か掛けない色で、他は WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT @kani(d2d_child_formats) @test(sake::guests d2dtarget::the_default_host_matches_windows)
-pub const fn child_format(parent: Format, code: u32, alpha: u32) -> Result<Answer<Format>, Refusal> {
+pub const fn child_format(parent: Format, asked: Requested) -> Result<Answer<Format>, Refusal> {
+    let Requested { code, alpha } = asked;
     if !listed(&CHILD_MEASURED, code) {
         return Err(Refusal::UnmeasuredFormat);
     }
@@ -117,7 +142,8 @@ pub const fn child_format(parent: Format, code: u32, alpha: u32) -> Result<Answe
 /// # 契約
 /// - 拒む: 作れる大きさの圧縮した形式と、測っていない形式の番号は `UnmeasuredFormat`
 /// - 後: 頼んだとおりの組。圧縮した形式 (BC1) は、色の形式と同じ透けの扱いで、辺が 4 の倍数でなければ E_INVALIDARG。色の形式は掛けた色か透けを見ない色、透けの無い形式は見ない色だけ、覆いだけの形式は掛けた色か掛けない色で、他は WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT @kani(d2d_bitmap_formats) @test(sake::guests d2dbitmap::the_default_host_matches_windows)
-pub const fn bitmap_format([width, height]: [u32; 2], code: u32, alpha: u32) -> Result<Answer<Format>, Refusal> {
+pub const fn bitmap_format(size: [u32; 2], asked: Requested) -> Result<Answer<Format>, Refusal> {
+    let ([width, height], Requested { code, alpha }) = (size, asked);
     let fits = match code {
         0 => false,
         2 | 10 | 11 | 24 | RGBA | 29 | BGRA | 91 => matches!(alpha, PREMULTIPLIED | IGNORED),

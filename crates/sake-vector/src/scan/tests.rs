@@ -1,5 +1,6 @@
 //! 多角形を塗る表を、点を一つずつ巻き数で調べた答えと照らす。
 
+use sake_geom::Point;
 use proptest::prelude::*;
 
 use super::{Area, Mask, Sampling, level};
@@ -35,7 +36,7 @@ proptest! {
                 let turns = turns(&polygons, point.map(|at| at.strict_mul(i64::from(grid))), samples);
                 if winding { turns != 0 } else { turns % 2 != 0 }
             }).count();
-            prop_assert_eq!(mask.level(x, y), level(u32::try_from(inside).unwrap().strict_mul(if samples == 8 { 1 } else { 64 })));
+            prop_assert_eq!(mask.level(Point { x, y }), level(u32::try_from(inside).unwrap().strict_mul(if samples == 8 { 1 } else { 64 })));
         }
     }
 }
