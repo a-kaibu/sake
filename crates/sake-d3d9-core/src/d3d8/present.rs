@@ -6,7 +6,7 @@
 #[cfg(test)]
 mod tests;
 
-use sake_num::{Clamped, host_len};
+use sake_num::{Absent, Clamped, OrAbsent, host_len};
 
 /// D3DSWAPEFFECT_DISCARD。
 const DISCARD: u32 = 1;
@@ -80,7 +80,7 @@ pub fn placed(source: Option<[i32; 4]>, target: Option<[i32; 4]>, surface: (u32,
         (Span { start: left, end: right }, Span { start: top, end: bottom })
     };
     let whole = |(width, height): (u32, u32)| (Span { start: 0, end: i64::from(width) }, Span { start: 0, end: i64::from(height) });
-    let given = |rect: Option<[i32; 4]>, size| rect.map_or_else(|| whole(size), spans);
+    let given = |rect: Option<[i32; 4]>, size| rect.map(spans).absent_with(Absent::Omitted, || whole(size));
     let (from_across, from_down) = given(source, surface);
     let (to_across, to_down) = given(target, client);
     if [from_across, from_down, to_across, to_down].iter().any(|span| span.is_empty()) {
@@ -157,14 +157,14 @@ pub fn stretch(from: &[u8], surface: (u32, u32), (across, down): (Axis, Axis), i
     let (columns, rows) = (samples(across, surface.0), samples(down, surface.1));
     let pixel = |x: usize, y: usize| -> [u8; 4] {
         let at = y.saturating_mul(pitch(surface.0)).saturating_add(x.saturating_mul(4));
-        from.get(at..).and_then(|rest| rest.first_chunk()).copied().unwrap_or_default()
+        from.get(at..).and_then(|rest| rest.first_chunk()).copied().absent_default(Absent::PastEnd)
     };
     let (left, top) = (usize::clamped(across.to.start), usize::clamped(down.to.start));
     for (row, down) in into.chunks_exact_mut(pitch(width)).skip(top).zip(&rows) {
         for (target, across) in row.as_chunks_mut::<4>().0.iter_mut().skip(left).zip(&columns) {
             let [a, b, c, d] = [pixel(across.first, down.first), pixel(across.second, down.first), pixel(across.first, down.second), pixel(across.second, down.second)];
             let channel = |k: usize| {
-                let at = |p: [u8; 4]| p.get(k).copied().unwrap_or(0);
+                let at = |p: [u8; 4]| p.get(k).copied().absent(Absent::PastEnd, 0);
                 mix(mix(at(a), at(c), down.weight), mix(at(b), at(d), down.weight), across.weight)
             };
             *target = [channel(0), channel(1), channel(2), 0];

@@ -11,7 +11,7 @@ use sake_save::Save;
 use sake_ordered::BTreeMap;
 
 use crate::common::{IDENTITY, ONE, is_transform};
-use sake_num::host_len;
+use sake_num::{Absent, OrAbsent, host_len};
 
 include!(concat!(env!("OUT_DIR"), "/d3d9_state.rs"));
 include!(concat!(env!("OUT_DIR"), "/d3d9_blocks.rs"));
@@ -470,7 +470,7 @@ impl State {
     #[flux_rs::spec(fn(&mut Self, Key, Words) -> Option<u32>)]
     #[must_use]
     pub fn put(&mut self, key: Key, words: Words) -> Option<u32> {
-        let old = self.recording.as_mut().unwrap_or(&mut self.values).insert(key, words)?;
+        let old = self.recording.as_mut().absent(Absent::Unset, &mut self.values).insert(key, words)?;
         key.held(&old)
     }
 

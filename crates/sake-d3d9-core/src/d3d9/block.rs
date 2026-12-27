@@ -2,6 +2,7 @@
 //!
 //! 記録したブロックは触った状態だけを、種類で作ったブロックは種類の覆う状態だけを戻す (guest/d3d9block.golden)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
 use super::state::{Key, State, Values, Words};
@@ -62,7 +63,7 @@ impl Block {
             Scope::Recorded => {
                 let mut now = Values::new();
                 for (key, before) in &self.values {
-                    now.insert(*key, state.value(*key).map_or_else(|| before.clone(), |words| taken(*key, words)));
+                    now.insert(*key, state.value(*key).map(|words| taken(*key, words)).absent_with(Absent::Unset, || before.clone()));
                 }
                 now
             }

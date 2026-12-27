@@ -7,7 +7,7 @@ use sake_save::Save;
 use sake_ordered::BTreeMap;
 
 use crate::common::{IDENTITY, ONE};
-use sake_num::host_len;
+use sake_num::{Absent, OrAbsent, host_len};
 
 include!(concat!(env!("OUT_DIR"), "/d3d8_state.rs"));
 
@@ -243,7 +243,7 @@ impl State {
     /// - 後: 今の語 @test(sake::guests d3d8state::the_default_host_matches_windows)
     #[must_use]
     pub fn word(&self, key: Key, at: usize) -> u32 {
-        self.value(key).and_then(|words| words.get(at)).copied().unwrap_or(0)
+        self.value(key).and_then(|words| words.get(at)).copied().absent(Absent::Unset, 0)
     }
 
     /// 点けた光の番号。
@@ -265,7 +265,7 @@ impl State {
     #[flux_rs::spec(fn(&mut Self, Key, Vec<u32>) -> Option<Vec<u32>>)]
     #[must_use]
     pub fn put(&mut self, key: Key, words: Vec<u32>) -> Option<Vec<u32>> {
-        self.recording.as_mut().unwrap_or(&mut self.values).insert(key, words)
+        self.recording.as_mut().absent(Absent::Unset, &mut self.values).insert(key, words)
     }
 }
 
