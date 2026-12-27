@@ -56,7 +56,7 @@ struct Lent<A, P> {
 }
 
 /// 番号と三つの引数の演算の答え ([`sake_wasm::wide::answer`])。
-type Compute = fn(u32, u64, u64, u64) -> Option<u64>;
+type Compute = fn(u32, [u64; 3]) -> Option<u64>;
 
 /// 呼び出しの間だけ置く [`Lent`]。
 type Lending<A, P> = Cell<Option<Lent<A, P>>>;
@@ -160,8 +160,8 @@ pub(crate) fn wide_memory(load: bool, addr: u64, len: u32, running_at: u64) -> i
 /// # 契約
 /// - 拒む: 64 ビットのブロックの呼び出しの外か、知らない演算の番号なら `None`
 /// - 後: 動いているブロックの CPU の演算 `code` の答え @test(a_wide_product_on_node_is_computed_by_the_host)
-pub(crate) fn wide_compute(code: u32, a: u64, b: u64, c: u64) -> Option<u64> {
-    (WIDE_LENT.with(Cell::get)?.compute)(code, a, b, c)
+pub(crate) fn wide_compute(code: u32, values: [u64; 3]) -> Option<u64> {
+    (WIDE_LENT.with(Cell::get)?.compute)(code, values)
 }
 
 /// 受け口の `jit_load`: `len` (1・2・4) バイトを読んだ値、失敗なら 1 << 32、約束に合わない
@@ -438,7 +438,7 @@ impl Engine for JsEngine<u32> {
             x87.copy_from_slice(&abi::encode_x87(cpu));
         }
         FAULT.with(|cell| cell.set(None));
-        let lent = Lent { bus: core::ptr::from_mut(bus).cast::<()>(), access: access::<u32, Page, B>, code, chain: core::ptr::from_ref(chain), compute: |_, _, _, _| None };
+        let lent = Lent { bus: core::ptr::from_mut(bus).cast::<()>(), access: access::<u32, Page, B>, code, chain: core::ptr::from_ref(chain), compute: |_, _| None };
         let (number, unlinked) = enter(&LENT, lent, *module, &mut state, run.budget)?;
         let (integer, rest) = state.split_at(abi::INTEGER_LEN);
         let (simd, x87) = rest.split_at(abi::SIMD_LEN);
