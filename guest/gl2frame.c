@@ -141,7 +141,7 @@ static void colored(DWORD frame, DWORD renderbuffer) {
 static void buffers(DWORD renderbuffer) {
     DWORD frame = 0;
     gen_frames(1, &frame);
-    integer("window draw buffer", 0x0C01);
+    integer("bound draw buffer", 0x0C01);
     bind_frame(FRAMEBUFFER, frame);
     integer("draw buffer", 0x0C01);
     integer("read buffer", 0x0C02);
