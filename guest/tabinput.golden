@@ -1,1 +1,42 @@
-tabinput: probe
+tabinput: start
+shown:
+  now cursel=0x00000000 focus=win
+over.third:
+  now cursel=0x00000000 focus=win
+third.down:
+  win msg=0x00000210 wparam=0x00000201 lparam=0x000b008c
+  tab msg=0x00000021 wparam=win
+  win msg=0x00000021 wparam=win
+  peek msg=0x00000201 to=tab lparam=0x000b008c
+  tab msg=0x00000201 wparam=0x00000001 lparam=0x000b008c
+  win msg=0x0000004e code=0xfffffdd8 cursel=0x00000000
+  win msg=0x0000004e code=0xfffffdd9 cursel=0x00000002
+  now cursel=0x00000002 focus=win
+third.up:
+  peek msg=0x00000202 to=tab lparam=0x000b008c
+  tab msg=0x00000202 wparam=0x00000000 lparam=0x000b008c
+  win msg=0x0000004e code=0xfffffffe cursel=0x00000002
+  now cursel=0x00000002 focus=win
+over.same:
+  now cursel=0x00000002 focus=win
+same.down:
+  win msg=0x00000210 wparam=0x00000201 lparam=0x000b008c
+  tab msg=0x00000021 wparam=win
+  win msg=0x00000021 wparam=win
+  now cursel=0x00000002 focus=win
+same.up:
+  peek msg=0x00000202 to=tab lparam=0x000b008c
+  tab msg=0x00000202 wparam=0x00000000 lparam=0x000b008c
+  win msg=0x0000004e code=0xfffffffe cursel=0x00000002
+  now cursel=0x00000002 focus=win
+over.body:
+  now cursel=0x00000002 focus=win
+body.down:
+  peek msg=0x00000201 to=win lparam=0x003c000a
+  win msg=0x00000201 wparam=0x00000001 lparam=0x003c000a
+  now cursel=0x00000002 focus=win
+body.up:
+  peek msg=0x00000202 to=win lparam=0x003c000a
+  win msg=0x00000202 wparam=0x00000000 lparam=0x003c000a
+  now cursel=0x00000002 focus=win
+tabinput: end
