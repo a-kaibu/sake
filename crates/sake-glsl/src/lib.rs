@@ -5,15 +5,20 @@
 
 mod build;
 mod builtins;
+mod construct;
 mod emit;
 mod expression;
 mod functions;
 mod kind;
+mod lower;
+mod operators;
 mod parse;
 mod prelude;
 mod source;
+mod statement;
 mod tokens;
 mod tree;
+mod write;
 
 #[cfg(test)]
 mod tests;
