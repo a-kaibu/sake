@@ -123,11 +123,29 @@ static sword clock_at(word number, word clock, u64 *at) {
     return answer;
 }
 
+// 時計の刻み。粗い時計の刻みはカーネルの設定で変わるので、値は比べない。
+static void resolution(word number, u32 clock) {
+    static u64 told[2];
+    sword answer = call3(number, clock, (word)told, 0);
+    hex("getres", (word)answer);
+    if (!answer && clock != 5 && clock != 6) {
+        // 時刻の欄は、`long` の形なら語の幅、64 ビットの形なら 8 バイト。
+        int longs = number == SYS_clock_getres && sizeof(word) == 4;
+        u32 *narrow = (u32 *)told;
+        hex("res-seconds", (word)(longs ? narrow[0] : told[0]));
+        hex("res-nanos", (word)(longs ? narrow[1] : told[1]));
+    }
+    hex("getres-nowhere", (word)call3(number, clock, 16, 0));
+    hex("getres-unread", (word)call3(number, clock, 0, 0));
+}
+
 static void clocks(void) {
 #ifdef __aarch64__
     const word wide = SYS_clock_gettime;
+    const word wide_resolution = SYS_clock_getres;
 #else
     const word wide = SYS_clock_gettime64;
+    const word wide_resolution = SYS_clock_getres_time64;
 #endif
     for (u32 round = 0; round < 20; round++) {
         // (16 から 23 は 6.17 から補助の時計。どの版にも無い番号を使う)
@@ -141,6 +159,8 @@ static void clocks(void) {
         if (!again) hex("order", second != ~0ull && first <= second);
         hex("clock-nowhere", (word)call3(SYS_clock_gettime, clock, 16, 0));
         hex("clock64-edge", (word)call3(wide, clock, (word)(area + 8192 - 8), 0));
+        resolution(SYS_clock_getres, clock);
+        resolution(wide_resolution, clock);
     }
     u64 now;
     clock_at(SYS_clock_gettime, 0, &now);

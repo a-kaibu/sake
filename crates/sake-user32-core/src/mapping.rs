@@ -5,7 +5,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
-use sake_geom::Point;
+use sake_geom::{Point, Rect, Size};
 
 /// `corner` の、`origin` を原点にした座標。
 ///
@@ -58,4 +58,52 @@ pub const fn points_bytes(count: u32) -> u32 {
 #[must_use]
 pub fn wide_difference(corner: Point<i32>, origin: Point<i32>) -> Point<i64> {
     Point { x: i64::from(corner.x).saturating_sub(i64::from(origin.x)), y: i64::from(corner.y).saturating_sub(i64::from(origin.y)) }
+}
+
+/// `point` を `by` だけ動かした点。
+///
+/// # 契約
+/// - 後: 成分ごとの和 (32 ビットで回る) @test(translations_wrap_and_undo)
+#[must_use]
+pub const fn translated(point: Point<i32>, by: Point<i32>) -> Point<i32> {
+    Point { x: point.x.wrapping_add(by.x), y: point.y.wrapping_add(by.y) }
+}
+
+/// 長方形の幅と高さ (32 ビットで回る。裏返しは負)。
+///
+/// # 契約
+/// - 後: 右と左の差と、下と上の差 @test(translations_wrap_and_undo)
+#[must_use]
+pub const fn extent(rect: Rect<i32>) -> Size<i32> {
+    Size { width: rect.right.wrapping_sub(rect.left), height: rect.bottom.wrapping_sub(rect.top) }
+}
+
+/// 全画面にするウィンドウの、前のウィンドウとクライアントと画面の長方形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Spread {
+    /// 前のウィンドウの長方形。
+    pub window: Rect<i32>,
+    /// 前のクライアントの長方形。
+    pub client: Rect<i32>,
+    /// 画面の長方形。
+    pub screen: Rect<i32>,
+}
+
+/// 全画面にしたウィンドウのクライアントの長方形。大きさが変われば画面の全体、同じなら前の枠の幅が残る。
+///
+/// # 契約
+/// - 拒む: 枠の幅を足した辺が 32 ビットに収まらなければ `None`
+/// - 後: 上の長方形 (guest/d3d8full.golden) @test(a_spread_window_keeps_its_frame_only_at_the_same_size)
+#[must_use]
+pub fn spread_client(Spread { window, client, screen }: Spread) -> Option<Rect<i32>> {
+    if extent(window) != extent(screen) {
+        return Some(screen);
+    }
+    let shifted = |edge: i32, from: i32, to: i32| edge.checked_sub(from).and_then(|inset| to.checked_add(inset));
+    Some(Rect {
+        left: shifted(client.left, window.left, screen.left)?,
+        top: shifted(client.top, window.top, screen.top)?,
+        right: shifted(client.right, window.right, screen.right)?,
+        bottom: shifted(client.bottom, window.bottom, screen.bottom)?,
+    })
 }
