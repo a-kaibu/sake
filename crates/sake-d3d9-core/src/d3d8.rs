@@ -30,6 +30,7 @@ pub mod shading;
 #[cfg(kani)]
 mod proofs;
 pub mod state;
+pub mod targets;
 pub mod texture;
 pub mod update;
 mod words;

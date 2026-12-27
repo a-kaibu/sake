@@ -29,6 +29,9 @@ use sake::win::{Env, Pending, Reply, Windows, state};
 
 use super::Winmm;
 
+/// WM_USER。
+const WM_USER: u32 = 0x400;
+
 /// winmm が作るスレッドの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Service {
@@ -91,6 +94,22 @@ pub(super) fn window_exists(ctx: &Ctx<'_, '_, Winmm>, hwnd: Hwnd) -> bool {
 pub(super) fn post_to_window(ctx: &mut Ctx<'_, '_, Winmm>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<(), End> {
     let (_, desk, _, env) = ctx.layers();
     sake_user32::msg::post_to_window(&mut desk.user, env, hwnd, Words { message, wparam, lparam })
+}
+
+/// 番号 `number` のスレッドの列へ、知らせと、Windows の winmm が続けて積む WM_USER を積む (guest/waveopen.golden)。
+/// そのスレッドが無いか、呼んだスレッドの他でメッセージの列をまだ持たなければ何もしない。
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32, u32, u32) -> Result<(), End>)]
+pub(super) fn post_to_thread(ctx: &mut Ctx<'_, '_, Winmm>, number: u32, message: u32, wparam: u32, lparam: u32) -> Result<(), End> {
+    let Some(thread) = ctx.core().thread_with_id(number) else { return Ok(()) };
+    let calling = thread == ctx.thread();
+    let (_, desk, _, env) = ctx.layers();
+    if !calling && desk.user.queues.get(&thread).is_none() {
+        return Ok(());
+    }
+    for words in [Words { message, wparam, lparam }, Words { message: WM_USER, wparam: 0, lparam: 0 }] {
+        sake_user32::threadinfo::post_to_thread(&mut desk.user, env, thread, words)?;
+    }
+    Ok(())
 }
 
 /// 動画のファイルの関数 `api` の名前の引数 `name` を読み、kernel32 の今のディレクトリから記憶域の道筋にする。

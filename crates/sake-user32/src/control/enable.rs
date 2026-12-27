@@ -9,7 +9,7 @@ use sake::win::api::unsupported;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::seq::{self, Done, Effect, Send, Step, Words};
-use crate::{Hwnd, User, family};
+use crate::{Hwnd, User};
 use sake::win::{Reply, state};
 use sake::win::api::FALSE;
 
@@ -21,7 +21,7 @@ use super::{Kind, paint};
 /// - 拒む: 見えるもののうち、押しボタンと、使えなくしたコンボボックスの他 (Windows で測っていない) は `VisibleControlRepaint`。中の Edit の無いコンボボックスは内部の不変条件の違反
 /// - 後: コンボボックスは中の Edit の WS_DISABLED も同じにし (Windows 実機 guest/dxmenu.golden: 止めたコンボボックスの Edit は WM_CTLCOLORSTATIC を送る)、見えればモジュールの説明のとおりに描き直して 0 @test(sake::guests sfxpress::the_default_host_matches_windows) @test(sake::guests ctlinput::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests sheetapply::the_default_host_matches_windows)
 pub(super) fn changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, kind: &Kind, enabled: bool) -> Result<Reply, End> {
-    let shown = family::shown(ctx.dll(), hwnd);
+    let shown = ctx.dll().windows.shown(hwnd);
     if shown && !(matches!(kind, Kind::PushButton { .. } | Kind::OwnerButton) || matches!(kind, Kind::ComboBox { .. }) && !enabled) {
         return Err(unsupported("ControlProc", User32Case::VisibleControlRepaint));
     }

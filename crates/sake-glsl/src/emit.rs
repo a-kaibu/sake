@@ -5,6 +5,7 @@ use crate::expression::spelled;
 use crate::functions::mangled;
 use crate::prelude;
 use crate::kind::Kind;
+use crate::lower::GIVEN;
 use crate::tree::{Function, Global, Parameter, Passing, Shader, Stage, Statement, Storage, Variable};
 use crate::write::body;
 
@@ -41,16 +42,12 @@ fn defined(out: &mut String, functions: &[Function], at: usize, done: &mut [bool
         };
         format!("{passing} {} {}", variable.kind.hlsl(), spelled("l_", &variable.name))
     }).collect();
-    let gives = match function.result {
-        Some(kind) => kind.hlsl(),
-        None => "void",
-    };
-    out.push_str(&format!("{gives} {}({}) {{\n", mangled(at, &function.name), params.join(", ")));
-    body(out, statements);
-    // 終わりまで来た時の値は言語では不定。翻訳器は全ての道に `return` を求める。
-    if let Some(kind) = function.result.filter(|_| !matches!(statements.last(), Some(Statement::Return(_)))) {
-        out.push_str(&format!("    return ({})0;\n", kind.hlsl()));
+    let mut params = params;
+    if let Some(kind) = function.result {
+        params.push(format!("inout {} {GIVEN}", kind.hlsl()));
     }
+    out.push_str(&format!("void {}({}) {{\n", mangled(at, &function.name), params.join(", ")));
+    body(out, statements);
     out.push_str("}\n");
     Ok(())
 }
@@ -58,6 +55,12 @@ fn defined(out: &mut String, functions: &[Function], at: usize, done: &mut [bool
 /// 利用者の関数と、`main` の中身の関数。
 fn code(shader: &Shader) -> Result<String, Refused> {
     let mut out = String::new();
+    for Global { storage, variable, value } in &shader.globals {
+        if matches!(storage, Storage::Private | Storage::Constant) {
+            out.push_str("static ");
+            body(&mut out, &[Statement::Declare(spelled("g_", &variable.name), variable.kind, value.clone())]);
+        }
+    }
     let mut done = vec![false; shader.functions.len()];
     for &called in &shader.calls {
         defined(&mut out, &shader.functions, called, &mut done)?;
@@ -77,7 +80,7 @@ fn code(shader: &Shader) -> Result<String, Refused> {
 /// 種類が `storage` の大域の変数。
 fn globals(shader: &Shader, storage: Storage) -> Vec<&Variable> {
     let mut found = Vec::new();
-    for Global { storage: kept, variable } in &shader.globals {
+    for Global { storage: kept, variable, .. } in &shader.globals {
         if *kept == storage {
             found.push(variable);
         }

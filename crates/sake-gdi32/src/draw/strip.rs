@@ -15,6 +15,7 @@ pub use sake_gdi32_core::strip::{Place, Share};
 use super::super::{Dib, Object, Spare};
 use super::super::api::{dib_bits, dib_mapped};
 use super::*;
+use sake_gdi32_core::blt::Source;
 
 /// 転送先と転送元の論理積の ROP3 の番号 (SRCAND)。
 const AND: u8 = 0x88;
@@ -193,7 +194,7 @@ pub fn stamp_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, onto: Side, so
     let from = on(&source.dc, sx, sy)?;
     let shift = (from.left.saturating_sub(area.left), from.top.saturating_sub(area.top));
     let mix = mix_of(ctx.dll(), api, &source, &target)?;
-    blit(ctx, api, &target, area, (&source.pixels, mix, shift), (stamp.code(), &Pattern::Solid(0)))
+    blit(ctx, api, &target, area, Source { pixels: &source.pixels, mix, shift }, (stamp.code(), &Pattern::Solid(0)))
 }
 
 /// 左上と大きさの並びで頼まれた矩形。

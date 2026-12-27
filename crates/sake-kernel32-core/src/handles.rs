@@ -12,7 +12,7 @@ mod tests;
 pub mod token;
 
 pub use self::keys::{ChangeWatch, ChildProcess, ChildThread, FileKey, PortKey, SectionRights, WatchKey};
-pub use self::object::{MutexRef, Object, Signal, SocketKey, ThreadRef};
+pub use self::object::{MutexRef, NetOwner, Object, Signal, SocketKey, ThreadRef};
 pub use crate::sync::EndKey;
 pub use sake_winapi::args::Handle;
 
