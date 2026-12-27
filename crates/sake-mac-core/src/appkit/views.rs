@@ -17,6 +17,7 @@ mod windows;
 
 pub use combo::{Choice, Combo, Offered};
 pub use controls::{Caret, Ink, Look, Sends, Style, Switch, Toggle, Wiring};
+pub use decor::Layering;
 pub use kind::Kind;
 pub use outcomes::{Click, Pressed, Refused};
 pub use tabs::{Placing, TabItem};

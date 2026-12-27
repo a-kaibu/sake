@@ -4,7 +4,7 @@ use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_mac_core::appkit::library::{Class, DecorMethod, Named};
-use sake_mac_core::appkit::views::Kind;
+use sake_mac_core::appkit::views::{Kind, Layering};
 use sake_process::input::Input;
 use sake_x64::{Cpu, Reg};
 
@@ -29,7 +29,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 }
                 if app(messaging)?.screen.views.get(&this).ok_or_else(receiver)?.layer.is_none() {
                     let layer = self.owned(messaging, Class::Layer)?;
-                    app(messaging)?.screen.give_layer(this, layer);
+                    app(messaging)?.screen.give_layer(Layering { view: this, layer });
                 }
                 0
             }

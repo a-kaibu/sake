@@ -8,6 +8,7 @@
 use sake_num::len64;
 
 mod alert;
+mod buttons;
 mod class;
 mod combo;
 mod containers;
@@ -269,31 +270,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let array = methods([(b"count", assembly.ask(Method::Array(Array::Count))), (b"objectAtIndex:", assembly.ask(Method::Array(Array::ObjectAt)))]);
     let [control, field] = fields::tables(&mut assembly);
     let combo = combo::table(&mut assembly);
-    let title = assembly.ask(Method::View(View::ButtonTitle));
-    let click = assembly.once(Sending::PerformClick);
-    let button = methods([
-        (b"title", title),
-        (b"performClick:", click),
-        (b"setTitle:", assembly.ask(Method::View(View::Set(Setting::Title)))),
-        (b"setBezelStyle:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Bezel))))),
-        (b"setTarget:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Target))))),
-        (b"setAction:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Action))))),
-        (b"setState:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::State))))),
-        (b"setAllowsMixedState:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Mixed))))),
-        (b"setButtonType:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Type))))),
-        (b"state", assembly.ask(Method::View(View::State))),
-        (b"allowsMixedState", assembly.ask(Method::View(View::AllowsMixed))),
-    ]);
-    let switch = methods([
-        (b"performClick:", click),
-        (b"setTarget:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Target))))),
-        (b"setAction:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Action))))),
-        (b"setState:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::State))))),
-        (b"state", assembly.ask(Method::View(View::State))),
-    ]);
-    let label = methods([(b"labelWithString:", assembly.ask(Method::Factory(Factory::Label)))]);
-    let made = assembly.ask_with_fourth(Method::Factory(Factory::Button));
-    let pushed = methods([(b"buttonWithTitle:target:action:", made)]);
+    let [button, switch, label, pushed] = buttons::tables(&mut assembly);
 
     let [slider, level, indicator] = ranges::tables(&mut assembly);
     let [timer, timer_class, run_loop, run_loop_class] = timers::tables(&mut assembly);

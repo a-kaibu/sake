@@ -2,6 +2,15 @@
 
 use super::Screen;
 
+/// 部品と、持たせる層。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Layering {
+    /// 部品。
+    pub view: u64,
+    /// 層のオブジェクト。
+    pub layer: u64,
+}
+
 impl Screen {
     /// 部品 `at` の `layer`。`setWantsLayer:` の前の、窓に入っていない部品は nil (0)。
     ///
@@ -17,11 +26,12 @@ impl Screen {
         }
     }
 
-    /// 部品 `at` に層 `layer` を持たせる。部品でないか、もう持っていれば `false`。
+    /// 部品に層を持たせる。部品でないか、もう持っていれば `false`。
     ///
     /// # 契約
     /// - 後: 層は一つ @test(sake-mac-core appkit::views::decor::tests::a_layer_is_the_one_given)
-    pub fn give_layer(&mut self, at: u64, layer: u64) -> bool {
+    pub fn give_layer(&mut self, layering: Layering) -> bool {
+        let Layering { view: at, layer } = layering;
         match self.views.get_mut(&at) {
             Some(view) if view.layer.is_none() => {
                 view.layer = Some(layer);
