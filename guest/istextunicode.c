@@ -172,7 +172,7 @@ static DWORD weighed(DWORD n, DWORD k, int at_end, int odd) {
 }
 
 static void weights(void) {
-    static const DWORD LENGTHS[] = {48, 64, 96, 128, 160, 200, 255, 256};
+    static const DWORD LENGTHS[] = {48, 64, 96, 128, 160, 200, 255, 256, 300, 600};
     DWORD index, n, k;
     put("weights:\r\n");
     for (index = 0; index < 40 + sizeof(LENGTHS) / sizeof(LENGTHS[0]); index++) {
