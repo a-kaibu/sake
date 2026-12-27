@@ -26,6 +26,7 @@ pub mod pipeline;
 mod pixels;
 pub mod present;
 pub mod query;
+pub mod release;
 pub mod render;
 pub mod resource;
 pub mod shaded;

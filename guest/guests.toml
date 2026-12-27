@@ -6928,6 +6928,12 @@ about = "見えるウィンドウの中の隠れた子の作成・並べ替え�
 golden = true
 
 [[guest]]
+name = "staticset"
+about = "見えている Static の文字を書き換えたときの描き直しを問うゲスト (`guest/staticset.c`、7-Zip の 7zG.exe の展開の窓)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "shownctl"
 about = "見えるウィンドウの中の子のコントロール (ボタン・Static) の作成・出し入れ・破棄のゲスト (`guest/shownctl.c`)。"
 golden = true
@@ -15183,5 +15189,11 @@ codepage = 1252
 [[guest]]
 name = "gdipna"
 about = "反転や回転の絵に色の行列と透過色を指定して描く"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipnf"
+about = "整数でない位置に色の行列や変換を組み合わせて描く"
 golden = true
 codepage = 1252

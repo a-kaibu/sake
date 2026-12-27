@@ -122,10 +122,9 @@ pub(crate) fn activate(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, 
 /// - 後: 同じところまでなら、次からは最後のエラーを変えない @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicbitmap::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Listed) -> Result<(), End>)]
 pub(super) fn looked_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, listed: Listed) -> Result<(), End> {
-    if ctx.dll().listed >= listed {
+    if !ctx.dll_mut().listed.reach(listed) {
         return Ok(());
     }
-    ctx.dll_mut().listed = listed;
     ctx.set_last_error(WinError::SUCCESS)
 }
 
