@@ -3,6 +3,7 @@
 //! 復号の途中は [`Stream`] が持ち、ここはゲストのメモリとの受け渡しだけをする。呼ぶのは sake の quartz.dll だけなので、知らない番号は
 //! 互換層の状態の誤りになる。
 
+use sake_quartz_core::rows::{Row, bottom_up};
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::BTreeMap;
@@ -371,29 +372,7 @@ fn pixels(frame: &Frame, bits: u32) -> Option<Vec<u8>> {
     };
     let mut whole = Vec::new();
     frame.bgrx(&mut whole);
-    Some(bottom_up(&whole, usize::from(frame.size().width()), kept))
-}
-
-/// B・G・R・0 の画素 `whole` (上の行から、一行 `width` 画素) の、下の行からの、一画素 `kept` バイトの並び。
-///
-/// # 契約
-/// - 後: 行は下から上へ、一行は画素の初めの `kept` バイト (4 なら全て、他は 3) を左から並べて 4 バイトの境まで 0 @kani(quartz_movie_rows)
-///
-/// 篩型で絞らない: 幅はどの値でも (溢れれば飽和し、行が無いので空になる)
-fn bottom_up(whole: &[u8], width: usize, kept: usize) -> Vec<u8> {
-    let stride = width.saturating_mul(kept).next_multiple_of(4);
-    let rows = whole.chunks_exact(width.saturating_mul(4).max(1));
-    let mut out = Vec::with_capacity(stride.saturating_mul(rows.len()));
-    for row in rows.rev() {
-        let end = out.len().saturating_add(stride);
-        if kept == 4 {
-            out.extend_from_slice(row);
-        } else {
-            out.extend(row.as_chunks::<4>().0.iter().flat_map(|[blue, green, red, _]| [*blue, *green, *red]));
-        }
-        out.resize(end, 0);
-    }
-    out
+    Some(bottom_up(&whole, Row { width: usize::from(frame.size().width()), kept }))
 }
 
 #[cfg(kani)]

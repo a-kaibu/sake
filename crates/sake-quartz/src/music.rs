@@ -31,7 +31,7 @@ use sake::win::{Answered, Pending, Reply, Whole, state};
 use super::playback::{FilterState, Left, Playback};
 use super::events::{self, Lamp, Out};
 use super::notices::{EC_COMPLETE, EC_PAUSED};
-use super::score::{self, Unread};
+use sake_quartz_core::score::{self, Gap, Unread};
 use super::{Quartz, needs};
 
 /// S_FALSE (再生と一時停止を始めたが、まだ済んでいない)。
@@ -61,10 +61,6 @@ const PEEK: Duration = Duration::from_nanos(10_000_000);
 /// IBasicAudio の音量の下限 (百分の一デシベル)。上限は 0。
 const VOLUME_FLOOR: i32 = -10_000;
 
-/// 音楽の流れの番号の刻み (DirectSound のバッファの番号は 16 の倍数、HWAVEOUT は奇数、動画は 2)。
-const STREAM_STEP: u32 = 16;
-/// 音楽の流れの番号を [`STREAM_STEP`] で割った余り。
-const STREAM_AT: u32 = 4;
 
 /// 一つのフィルタグラフの、音楽の状態。
 #[derive(Clone, Copy, Debug, Default, Save)]
@@ -159,7 +155,7 @@ impl Songs {
     /// 篩型で絞らない: 切れ端はどの長さでも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, &[u8]) -> Option<SoundStream>)]
     fn insert(&mut self, file: &[u8]) -> Option<SoundStream> {
-        let stream = SoundStream(self.made.checked_mul(STREAM_STEP)?.checked_add(STREAM_AT)?);
+        let stream = SoundStream(sake_quartz_core::time::numbered(self.made)?);
         self.made = self.made.checked_add(1)?;
         self.files.insert(stream, file.to_vec());
         Some(stream)
@@ -272,12 +268,19 @@ pub(super) fn settled(ctx: &mut Ctx<'_, '_, Quartz>, Finished { io, file, outcom
     let value = match score::length(bytes) {
         Ok(length) => {
             let stream = ctx.dll_mut().songs.insert(bytes).ok_or(End::Limit(kome::Resource::Objects))?;
-            graph(ctx, API, this)?.song = Some((stream, Playback::new(length)));
+            graph(ctx, API, this)?.song = Some((stream, Playback::new(Duration::from_nanos(length))));
             S_OK
         }
         Err(Unread::Empty) => UNKNOWN_FILE,
         Err(Unread::Broken) => BROKEN_FILE,
-        Err(Unread::Unmeasured(case)) => return Err(unsupported(API, case)),
+        Err(Unread::Unmeasured(gap)) => {
+            let case = match gap {
+                Gap::Division => QuartzCase::MidiDivision,
+                Gap::TooLong => QuartzCase::MidiTooLong,
+                Gap::NotMidi => QuartzCase::NotMidi,
+            };
+            return Err(unsupported(API, case));
+        }
     };
     let (_, core, env) = ctx.parts();
     core.files.finish_reading(file, expected, env.host);
