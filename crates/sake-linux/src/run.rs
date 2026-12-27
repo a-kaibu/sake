@@ -29,7 +29,7 @@ use crate::program::{self, Unreadable};
 use crate::groups::{self, Member, Recipient};
 use sake_linux_core::jobcontrol;
 use sake_linux_core::robust;
-use sake_linux_core::futex::Wake;
+use sake_linux_core::futex::{Key, Wake};
 use sake_linux_core::net;
 use sake_linux_core::system::{self, Counted, Load, System, Usage, Words};
 use sake_process::space::PAGE_BYTES;
@@ -1263,8 +1263,7 @@ impl<M: Machine> Processes<M> {
             // (書けない番地でも、Linux は手放す)
             if cleared_at != 0 && memory.copy_out(cleared_at, &0_u32.to_le_bytes())? == 4 {
                 let key = calls::shared_key(&memory, space, cleared_at);
-                let Futexes { waiters, order } = &mut self.futexes;
-                waiters.wake(key, Wake { wanted: 1, bitset: u32::MAX }, order);
+                wake_one(&mut self.futexes, key);
             }
             memory.space.end_thread(running)?;
         } else {
@@ -1811,9 +1810,14 @@ impl<M: Machine> robust::Memory for Robust<'_, M> {
     fn wake(&mut self, at: u64) {
         // (カーネルは共有の鍵で起こす。自分だけの鍵で待つ者は起きない)
         let key = calls::shared_key(&self.memory, self.space, at);
-        let Futexes { waiters, order } = &mut *self.futexes;
-        waiters.wake(key, Wake { wanted: 1, bitset: u32::MAX }, order);
+        wake_one(self.futexes, key);
     }
+}
+
+/// カーネルがスレッドの終わりに起こすのと同じに、`key` の列の待ち手を一つ起こす。
+fn wake_one(futexes: &mut Futexes, key: Key<ProcessId>) {
+    let Futexes { waiters, order } = futexes;
+    waiters.wake(key, Wake { wanted: 1, bitset: u32::MAX }, order);
 }
 
 /// 子が止まったか続いたことの SIGCHLD を、`signals` が望めば残す。
