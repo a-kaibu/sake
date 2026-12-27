@@ -145,6 +145,27 @@ static void special(void *point, void *linear) {
     drop(&into);
 }
 
+/* 有限でない値と小さい値を並べた 4×4 を、二つの向きの端数が 0 の所と 0 でない所で混ぜる。 */
+static void grid(void *linear) {
+    static const DWORD WORDS[8] = {0x7F800000, 0xFF800000, 0x7FC00002, 0x7F800003, 0x00000007, 0x3F800000, 0xC0400000, 0x00800000};
+    static DWORD texels[16];
+    TEXTURE2 desc = {4, 4, 1, 1, 41, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0};
+    INITIAL data = {texels, 16, 0};
+    TARGET into = target(16, 16, FLOATS);
+    void *memory, *view;
+    DWORD i;
+    for (i = 0; i < 16; i++) {
+        texels[i] = WORDS[next() >> 3 & 7];
+    }
+    memory = texture(&desc, &data);
+    view = view_of(memory);
+    sampled("grid.centres", &into, view, linear, -0.375f, 1.375f);
+    sampled("grid.shifted", &into, view, linear, 0.0f, 1.0f);
+    release(view);
+    release(memory);
+    drop(&into);
+}
+
 void entry(void) {
     void *point, *linear;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -156,6 +177,7 @@ void entry(void) {
     formats(point, linear, edged(0), edged(0x15));
     decoded(point);
     special(point, linear);
+    grid(linear);
     put("d3d11texels: end\r\n");
     ExitProcess(42);
 }
