@@ -525,7 +525,7 @@ pub struct User {
     #[save(52, absent = Default::default())]
     pub(crate) flashes: sake_user32_core::flash::calls::Flashes,
     /// DPI の意識。
-    #[save(53, absent = Default::default())]
+    #[save(55, absent = Default::default())]
     pub(crate) dpi: sake_user32_core::dpi::calls::Awareness,
 }
 
