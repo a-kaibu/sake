@@ -2999,7 +2999,8 @@ static void route_listing(int route, unsigned short kind) {
     static struct { struct netlink_header header; unsigned char body[16]; } request;
     static unsigned char room[32768];
     static const unsigned short links[] = {1, 2, 3, 4, 6, 13, 16, 17, 27, 30, 31, 32, 33};
-    request = (__typeof__(request)){{32, kind, 0x301, 5, 0}, {0}};
+    // (経路と規則は IPv4 だけを尋ねる。家族を指定しないと、IPv6 の使える機械は IPv6 の分も並べる)
+    request = (__typeof__(request)){{32, kind, 0x301, 5, 0}, {kind == 18 ? 0 : 2}};
     number("ask", six(CALL_SENDTO, (word)route, (word)&request, 32, 0, 0, 0));
     for (int done = 0; !done;) {
         sword length = six(CALL_RECVFROM, (word)route, (word)room, sizeof room, 0, 0, 0);
