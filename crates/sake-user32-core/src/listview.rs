@@ -25,7 +25,6 @@ pub mod scroll;
 mod tests;
 
 pub use mark::{Removed, mark_deleted, mark_inserted};
-
 /// LVIS_FOCUSED。
 pub const FOCUSED: u32 = 0x0001;
 /// LVIS_SELECTED。

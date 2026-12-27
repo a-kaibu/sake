@@ -13,6 +13,7 @@ use sake::win::abi::{self, Guest};
 use kome::{SignalMode, SignalOp, SignalSpec, ThreadId};
 
 mod dispatcher;
+mod enqueue;
 
 pub use dispatcher::Dispatcher;
 use super::paint::PaintSender;
@@ -360,11 +361,7 @@ pub(super) fn post_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encodi
         Posting::Dropped => return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(TRUE)),
         Posting::Failed(error) => return ctx.fail(error, FALSE),
     };
-    let time = TickCount::at(ctx.now());
-    let pt = sake_user32_core::posted::point(sake_user32_core::posted::Posted { message: message.0, lparam: lparam.0 }, ctx.dll().desktop.cursor);
-    let (user, _, env) = ctx.parts();
-    post(user, env, owner, Message { hwnd: hwnd.0, message: message.0, wparam: u64::from(wparam), lparam: sake_user32_core::message::signed(lparam.0), time, pt })?;
-    Ok(Reply::Return(TRUE))
+    enqueue::enqueue(ctx, owner, hwnd, Words { message: message.0, wparam, lparam: lparam.0 })
 }
 
 /// `PostThreadMessageA(idThread, Msg, wParam, lParam)`。
@@ -401,11 +398,7 @@ pub(super) fn post_thread_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): 
         Posting::Failed(error) => return ctx.fail(error, FALSE),
         Posting::Dropped => return Err(state("捨てる投函は先に答えた")),
     };
-    let time = TickCount::at(ctx.now());
-    let pt = sake_user32_core::posted::point(sake_user32_core::posted::Posted { message: message.0, lparam: lparam.0 }, ctx.dll().desktop.cursor);
-    let (user, _, env) = ctx.parts();
-    post(user, env, thread, Message { hwnd: 0, message: message.0, wparam: u64::from(wparam), lparam: sake_user32_core::message::signed(lparam.0), time, pt })?;
-    Ok(Reply::Return(TRUE))
+    enqueue::enqueue(ctx, thread, Hwnd(0), Words { message: message.0, wparam, lparam: lparam.0 })
 }
 
 /// 呼んだスレッドの列に WM_QUIT の印 (`code`) を立て、合図を送って 0。
