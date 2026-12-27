@@ -17,10 +17,14 @@
 #[cfg(test)]
 mod tests;
 
+mod ace;
+mod layout;
+use self::ace::{Ace, Family, family};
+pub use self::layout::{Explicit, Position, ObjectsAndSid, ObjectsAndName};
+
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::account::{Account, USER_NAME};
-use crate::sid::len as sid_len;
 
 /// 一覧の頭の大きさ。
 const HEAD: usize = 8;
@@ -113,108 +117,6 @@ pub struct Entry {
     pub inheritance: Inheritance,
     /// 持ち主。
     pub trustee: Trustee,
-}
-
-/// 項目の種類の組。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Family {
-    /// 許し。
-    Allow,
-    /// 拒み。
-    Deny,
-    /// 監査。
-    Audit,
-    /// 警報。
-    Alarm,
-    /// 持ち主で相手にしない種類。
-    Other,
-}
-
-/// 種類 `kind` の組と、型付きか。
-const fn family(kind: u8) -> (Family, bool) {
-    match kind {
-        0 => (Family::Allow, false),
-        1 => (Family::Deny, false),
-        2 => (Family::Audit, false),
-        3 => (Family::Alarm, false),
-        5 => (Family::Allow, true),
-        6 => (Family::Deny, true),
-        7 => (Family::Audit, true),
-        8 => (Family::Alarm, true),
-        _ => (Family::Other, false),
-    }
-}
-
-/// 組 `wanted` の種類の番号 (型付きか `object`)。
-const fn kind_of(wanted: Family, object: bool) -> u8 {
-    let plain: u8 = match wanted {
-        Family::Allow | Family::Other => 0,
-        Family::Deny => 1,
-        Family::Audit => 2,
-        Family::Alarm => 3,
-    };
-    // 型付きの種類は、素の種類の 5 つ後 (ACCESS_ALLOWED_OBJECT_ACE_TYPE から)。
-    if object { plain.saturating_add(5) } else { plain }
-}
-
-/// 古い項目か足す項目。
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Ace {
-    /// 種類。
-    kind: u8,
-    /// 旗。
-    flags: u8,
-    /// 権利。
-    mask: u32,
-    /// 権利の後のバイト。
-    body: Vec<u8>,
-    /// 古い一覧の、最初の許しより前の項目か。
-    leading: bool,
-}
-
-impl Ace {
-    /// 一覧の先頭の項目を読み、残りと分ける。
-    fn split(bytes: &[u8]) -> Option<(Self, &[u8])> {
-        let &[kind, flags, low, high, one, two, three, four] = bytes.first_chunk::<8>()?;
-        let size = usize::from(u16::from_le_bytes([low, high]));
-        let (ace, rest) = bytes.split_at_checked(size)?;
-        Some((Self { kind, flags, mask: u32::from_le_bytes([one, two, three, four]), body: ace.get(8..)?.to_vec(), leading: false }, rest))
-    }
-
-    /// 足す項目。
-    fn new(wanted: Family, flags: u8, mask: u32, trustee: &Trustee) -> Self {
-        let body = trustee.object.iter().flatten().chain(&trustee.sid).copied().collect();
-        Self { kind: kind_of(wanted, trustee.object.is_some()), flags, mask, body, leading: false }
-    }
-
-    /// 項目のバイト数。
-    const fn size(&self) -> usize {
-        self.body.len().saturating_add(8)
-    }
-
-    /// この項目の持ち主が `trustee` か。
-    fn held_by(&self, trustee: &Trustee) -> bool {
-        let (held, object) = family(self.kind);
-        if held == Family::Other || object != trustee.object.is_some() {
-            return false;
-        }
-        let part = trustee.object.as_deref().absent_default(Absent::Omitted);
-        let Some(sid) = self.body.strip_prefix(part) else { return false };
-        sid.get(1).is_some_and(|&count| sid.get(..sid_len(count)) == Some(&trustee.sid[..]))
-    }
-
-    /// 引き継いだ項目か。
-    const fn inherited(&self) -> bool {
-        self.flags & INHERITED != 0
-    }
-
-    fn write(&self, into: &mut Vec<u8>) -> Option<()> {
-        let [low, high] = u16::try_from(self.size()).ok()?.to_le_bytes();
-        into.extend_from_slice(&[self.kind, self.flags, low, high]);
-        into.extend_from_slice(&self.mask.to_le_bytes());
-        into.extend_from_slice(&self.body);
-        Some(())
-    }
 }
 
 /// 組み立て中の一覧。
@@ -337,116 +239,4 @@ pub fn merged(Old(old): Old<'_>, entries: &[Entry]) -> Option<Vec<u8>> {
     acl.append(&mut list);
     acl.resize(size.max(acl.len()), 0);
     Some(acl)
-}
-
-/// EXPLICIT_ACCESS の 1 つ (32 ビット、32 バイト)。
-#[derive(Clone, Copy, Debug)]
-pub struct Explicit {
-    /// 権利。
-    pub mask: u32,
-    /// 仕方の番号。
-    pub mode: u32,
-    /// 継承の旗の語。
-    pub inheritance: u32,
-    /// TRUSTEE の MultipleTrusteeOperation。
-    pub operation: u32,
-    /// TRUSTEE の TrusteeForm。
-    pub form: u32,
-    /// TRUSTEE の ptstrName の値。
-    pub name: u32,
-}
-
-impl Explicit {
-    /// 構造体のバイト数。
-    pub const BYTES: u32 = 32;
-
-    /// 並びの先頭 `list` の、番号 `index` の構造体の番地。
-    #[must_use]
-    pub const fn at(list: u32, Position(index): Position) -> u32 {
-        list.wrapping_add(index.wrapping_mul(Self::BYTES))
-    }
-
-    /// 構造体のバイトから。
-    #[must_use]
-    pub fn read(bytes: [u8; 32]) -> Self {
-        let [mask, mode, inheritance, _, operation, form, _, name] = words(&bytes);
-        Self { mask, mode, inheritance, operation, form, name }
-    }
-}
-
-/// 構造体のバイトの、little endian の語。
-fn words<const N: usize>(bytes: &[u8]) -> [u32; N] {
-    let mut words = [0; N];
-    for (word, chunk) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
-        *word = u32::from_le_bytes(*chunk);
-    }
-    words
-}
-
-/// 並びの中の番号。
-#[derive(Clone, Copy, Debug)]
-pub struct Position(pub u32);
-
-/// 型付きの項目の、権利と SID の間のバイト: ObjectsPresent と、そのビット 1・2 の言う GUID。
-fn object_part(present: u32, [object, inherited]: [[u32; 4]; 2]) -> Vec<u8> {
-    let mut words = vec![present];
-    if present & 1 != 0 {
-        words.extend(object);
-    }
-    if present & 2 != 0 {
-        words.extend(inherited);
-    }
-    words.into_iter().flat_map(u32::to_le_bytes).collect()
-}
-
-/// OBJECTS_AND_SID (40 バイト) の語。
-#[derive(Clone, Copy, Debug)]
-pub struct ObjectsAndSid(pub [u32; 10]);
-
-impl ObjectsAndSid {
-    /// 構造体のバイトから。
-    #[must_use]
-    pub fn read(bytes: [u8; 40]) -> Self {
-        Self(words(&bytes))
-    }
-
-    /// 構造体 `at` の SID の番地の欄。Windows はここを先に読む。
-    #[must_use]
-    pub const fn sid_field(at: u32) -> u32 {
-        at.wrapping_add(36)
-    }
-
-    /// 型付きの項目の、権利と SID の間のバイトと、SID の番地。
-    #[must_use]
-    pub fn split(&self) -> (Vec<u8>, u32) {
-        let [present, type_one, type_two, type_three, type_four, one, two, three, four, sid] = self.0;
-        (object_part(present, [[type_one, type_two, type_three, type_four], [one, two, three, four]]), sid)
-    }
-}
-
-/// OBJECTS_AND_NAME (20 バイト) の語: ObjectsPresent、物の種類、型の名前、引き継ぐ型の名前、持ち主の名前。
-#[derive(Clone, Copy, Debug)]
-pub struct ObjectsAndName(pub [u32; 5]);
-
-impl ObjectsAndName {
-    /// 構造体のバイトから。
-    #[must_use]
-    pub fn read(bytes: [u8; 20]) -> Self {
-        Self(words(&bytes))
-    }
-
-    /// 型の名前を引くか (ObjectsPresent のビット 1・2)。ディレクトリのサービスが無いので、引くなら SetEntriesInAcl は断る
-    /// (名前の番地が NULL でも)。
-    #[must_use]
-    pub const fn names_type(&self) -> bool {
-        let [present, ..] = self.0;
-        present & 3 != 0
-    }
-
-    /// 型付きの項目の、権利と SID の間のバイトと、持ち主の名前の番地。
-    #[must_use]
-    pub fn split(&self) -> (Vec<u8>, u32) {
-        let [present, _, _, _, name] = self.0;
-        (object_part(present, [[0; 4]; 2]), name)
-    }
 }
