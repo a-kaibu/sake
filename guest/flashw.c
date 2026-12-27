@@ -8,8 +8,8 @@
 #include "user.h"
 #include "input.h"
 
+IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int command);
 IMPORT BOOL WINAPI FlashWindow(HWND hwnd, BOOL invert);
-IMPORT BOOL WINAPI SetForegroundWindow(HWND hwnd);
 IMPORT HWND WINAPI GetActiveWindow(void);
 IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
 IMPORT BOOL WINAPI IsDialogMessageW(HWND dialog, MSG *message);
@@ -59,7 +59,9 @@ static void drain(void) {
 }
 
 static HWND create(const char *title) {
-    return CreateWindowExA(0, "flashw", title, WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, 200, 100, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    HWND hwnd = CreateWindowExA(0, "flashw", title, 0x00CF0000u, 0, 0, 200, 100, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    ShowWindow(hwnd, 5);
+    return hwnd;
 }
 
 static void flashes(const char *which, HWND hwnd) {
@@ -92,10 +94,9 @@ void entry(void) {
     wc.instance = GetModuleHandleA(NULL);
     wc.class_name = "flashw";
     RegisterClassA(&wc);
-    a = create("a");
     b = create("b");
     take_last_input();
-    SetForegroundWindow(a);
+    a = create("a");
     drain();
     logging = 1;
     flashes("active", a);
