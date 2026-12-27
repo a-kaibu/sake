@@ -7,6 +7,7 @@
 #include "d2dpaint.h"
 
 #define LAYER_GET_SIZE 4
+#define CONTEXT_PUSH_LAYER1 86
 #define BIG 3.402823466e38f
 
 /* D2D1_LAYER_PARAMETERS の 15 語。 */
@@ -62,6 +63,68 @@ static void layered(const char *name, const struct layer_parameters *how, void *
     content(brush, other);
     pop();
     show(name, end(target));
+}
+
+static void sized_line(const char *name, void *layer) {
+    DWORD got[4];
+    fill(got, 4);
+    SLOT(CALL1, layer, LAYER_GET_SIZE)(layer, (DWORD)got);
+    words(name, got, 3);
+}
+
+/* 参照と大きさが、重ねる、外す、描き終える、次の一枚で、どう変わるか。 */
+static void lifetime(void *brush) {
+    static const DWORD context_iid[4] = {0xe8f7fe7a, 0x466d191c, 0x975695ad, 0x98a9bddf};
+    struct layer_parameters how;
+    void *fresh, *context = NULL;
+    parameters(&how);
+    how.bounds[0] = 2.0f;
+    how.bounds[1] = 3.0f;
+    how.bounds[2] = 12.0f;
+    how.bounds[3] = 9.0f;
+    fresh = layer_new(NULL);
+    line("life.created", references(fresh));
+    start();
+    line("life.drawing", references(fresh));
+    push(&how, fresh);
+    line("life.pushed", references(fresh));
+    sized_line("life.pushed.size", fresh);
+    pop();
+    line("life.popped", references(fresh));
+    sized_line("life.popped.size", fresh);
+    line("life.end", end(target));
+    line("life.ended", references(fresh));
+    sized_line("life.ended.size", fresh);
+    start();
+    line("life.next", references(fresh));
+    line("life.next.end", end(target));
+    line("life.idle", references(fresh));
+    how.options = 2;
+    start();
+    push(&how, fresh);
+    pop();
+    line("life.options", end(target));
+    how.options = 1;
+    start();
+    push(&how, fresh);
+    content(brush, brush);
+    pop();
+    show("life.cleartype", end(target));
+    how.options = 0;
+    how.antialias = 2;
+    start();
+    push(&how, fresh);
+    pop();
+    line("life.antialias", end(target));
+    how.antialias = 0;
+    line("life.context", SLOT(CALL2, target, D3D9_QUERY_INTERFACE)(target, (DWORD)context_iid, (DWORD)&context));
+    start();
+    SLOT(CALL2, context, CONTEXT_PUSH_LAYER1)(context, (DWORD)&how, (DWORD)fresh);
+    content(brush, brush);
+    pop();
+    show("life.context1", end(target));
+    release(context);
+    release_line("life.release", fresh);
 }
 
 void entry(void) {
@@ -227,6 +290,7 @@ void entry(void) {
     content(brush, half);
     pop();
     show("layer.released", end(target));
+    lifetime(brush);
     release_line("sized.release", sized);
     release_line("foreign.release", foreign);
     release_line("other.release", other_target);
