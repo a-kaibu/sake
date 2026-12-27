@@ -107,9 +107,22 @@ pub struct Matrix {
     gains: Vec<f32>,
 }
 
+/// 単精度の数 `count` 個のバイトの数。
+///
+/// # 契約
+/// - 後: 4 倍 (あふれは飽和) @test(cells_are_single_floats)
+#[must_use]
+pub const fn bytes_of(count: usize) -> usize {
+    count.saturating_mul(size_of::<f32>())
+}
+
 impl Matrix {
     /// 欄の数。
-    fn cells(from: Channels, to: Channels) -> usize {
+    ///
+    /// # 契約
+    /// - 後: 送り手と受け手のチャンネルの数の積 @test(cells_are_single_floats)
+    #[must_use]
+    pub fn cells(from: Channels, to: Channels) -> usize {
         usize::from(from.count()).saturating_mul(usize::from(to.count()))
     }
 

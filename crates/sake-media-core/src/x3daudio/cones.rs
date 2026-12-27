@@ -5,7 +5,7 @@ use sake_float::Single;
 use super::build::Opening;
 use super::calculate::{LPF_DIRECT, LPF_REVERB, MATRIX, REVERB};
 use super::layout::{EPSILON, TURN};
-use super::scene::{Emitter, Handle, Listener, Settings, Vector, minus};
+use super::scene::{Cell, Emitter, Handle, Listener, Settings, Vector, minus};
 use super::work::{Memory, Step, Work};
 
 /// 円錐の、音量・減衰・残響の係数。
@@ -78,7 +78,7 @@ impl<M: Memory> Work<'_, M> {
         let factors = self.factors(listener.cone, (minus(emitter.position, listener.position), length), listener.front)?;
         if flags & MATRIX != 0 {
             for channel in 0..emitter.channels {
-                self.scale(settings.cell(0, channel), factors.volume)?;
+                self.scale(settings.cell(Cell { row: 0, column: channel }), factors.volume)?;
             }
             if handle.lfe != u32::MAX && emitter.channels == 1 {
                 self.scale(settings.matrix.wrapping_add(handle.lfe.wrapping_mul(4)), factors.volume)?;
@@ -87,7 +87,7 @@ impl<M: Memory> Work<'_, M> {
                 for channel in 0..emitter.channels {
                     let azimuth = self.value(emitter.azimuths.wrapping_add(channel.wrapping_mul(4)))?;
                     if self.equals(azimuth, turn) {
-                        self.scale(settings.cell(handle.lfe, channel), factors.volume)?;
+                        self.scale(settings.cell(Cell { row: handle.lfe, column: channel }), factors.volume)?;
                     }
                 }
             }

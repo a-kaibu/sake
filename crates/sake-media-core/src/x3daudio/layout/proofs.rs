@@ -1,7 +1,7 @@
 //! 話者の配置と行列の欄の番号の性質。値の計算は guest/x3dplace.golden と guest/x3dscene.golden が確かめる。
 
-use super::{Speakers, low_channel, row, speakers, spread_rows, spreads};
-use crate::x3daudio::scene::Settings;
+use super::{Rows, Speakers, low_channel, speakers};
+use crate::x3daudio::scene::{Cell, Settings};
 
 /// SPEAKER_FRONT_CENTER。
 const CENTER: u32 = 0x4;
@@ -40,11 +40,10 @@ fn x3d_rows() {
     let (index, other): (u32, u32) = (kani::any(), kani::any());
     let count = u32::try_from(around.len()).unwrap();
     kani::assume(index < other && other < count);
-    let low = low_channel(mask);
-    let of = |index| row(index, mask, centerless, low != u32::MAX);
-    let (near, far) = (of(index), of(other));
+    let rows = Rows { mask, low: low_channel(mask), centerless };
+    let (near, far) = (rows.of(index), rows.of(other));
     assert!(near < far && far < mask.count_ones());
-    assert!(spreads(low, centerless, near) && spreads(low, centerless, far));
+    assert!(rows.spreads(near) && rows.spreads(far));
 }
 
 /// 範囲: 全ての 32 ビットの配置と、中央を使わないか。均す行の数が、一行ずつ数えた数と同じ。
@@ -52,14 +51,14 @@ fn x3d_rows() {
 #[kani::unwind(33)]
 fn x3d_spread_rows() {
     let (mask, centerless) = placed();
-    let (rows, low) = (mask.count_ones(), low_channel(mask));
+    let (all, rows) = (mask.count_ones(), Rows { mask, low: low_channel(mask), centerless });
     let mut count = 0;
     for row in 0..32 {
-        if row < rows && spreads(low, centerless, row) {
+        if row < all && rows.spreads(row) {
             count += 1;
         }
     }
-    assert_eq!(spread_rows(rows, low, centerless), count);
+    assert_eq!(rows.spread(all), count);
 }
 
 /// 範囲: 64 までの行と列の行列の二つの欄と、全ての番地。欄が違えば番地も違う。
@@ -72,9 +71,9 @@ fn x3d_cell() {
     let (other_row, other_column): (u8, u8) = (kani::any(), kani::any());
     kani::assume(from <= 64 && to <= 64 && row < to && other_row < to && column < from && other_column < from);
     let index = u32::from(row) * u32::from(from) + u32::from(column);
-    let cell = settings.cell(u32::from(row), u32::from(column));
+    let cell = settings.cell(Cell { row: u32::from(row), column: u32::from(column) });
     assert_eq!(cell, matrix.wrapping_add(index * 4));
-    let other = settings.cell(u32::from(other_row), u32::from(other_column));
+    let other = settings.cell(Cell { row: u32::from(other_row), column: u32::from(other_column) });
     assert_eq!(cell == other, (row, column) == (other_row, other_column));
 }
 

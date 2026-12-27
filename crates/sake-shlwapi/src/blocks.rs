@@ -24,9 +24,11 @@ use sake::win::ctx::Ctx;
 use sake::win::env::abi::{self, Guest};
 use sake::win::error::WinError;
 use sake::win::kernel32::codepage::cp932::{self, Invalid};
-use sake_kernel32::codepage::{Length, read_bytes, read_units};
 use sake::win::kernel32::codepage::western_unit;
+use sake_kernel32::codepage::{Length, read_bytes, read_units};
 use sake::run::CodePage;
+
+use sake_shlwapi_core::family::Family;
 
 use super::Shlwapi;
 
@@ -99,15 +101,6 @@ const fn freed(shared: u32, kept: Option<Owner>, asked: Owner) -> Option<bool> {
     }
 }
 
-/// `units` 単位の文字列の写しの大きさ (終わりの 0 を含むバイトの数)。
-///
-/// # 契約
-/// - 拒む: 32 ビットに収まらない大きさは `None`
-/// - 後: 単位の数に 1 を足した 2 倍 @kani(duplicate_sizes)
-fn duplicate_size(units: usize) -> Option<u32> {
-    u32::try_from(units).ok()?.checked_add(1)?.checked_mul(2)
-}
-
 /// 単位の列 `units` (終わりの 0 を含まない) の写しを作り、番地を `out` に書く。
 ///
 /// # 契約
@@ -116,7 +109,7 @@ fn duplicate_size(units: usize) -> Option<u32> {
 /// - 失敗: 変えうる ctx — ブロックを取った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, &[u16], Va) -> Result<Reply, End>)]
 fn duplicate(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, units: &[u16], out: Va) -> Result<Reply, End> {
-    let size = duplicate_size(units.len()).ok_or(unsupported(api, ShlwapiCase::OutOfHeap))?;
+    let size = Family::Wide.terminated(units.len()).ok_or(unsupported(api, ShlwapiCase::OutOfHeap))?;
     let block = ctx.heap_alloc(size)?.ok_or(unsupported(api, ShlwapiCase::OutOfHeap))?;
     let bytes: Vec<u8> = units.iter().chain(core::iter::once(&0)).flat_map(|unit| unit.to_le_bytes()).collect();
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), &bytes).or_unsupported(api, ShlwapiCase::OutOfHeap)?;
