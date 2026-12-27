@@ -8849,6 +8849,19 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwfmtwide"
+about = "DirectWrite の文字の形式の作り方と方法のゲスト (`guest/dwfmtwide.c`、Notepad++)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64dwfmtwide"
+about = "x64 の文字の形式の作り方と方法のゲスト (`guest/x64dwfmtwide.c`、Notepad++)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "dwmonitor"
 about = "DirectWrite の機械の描画の設定を作る方法のゲスト (`guest/dwmonitor.c`、Notepad++)。"
 golden = true
