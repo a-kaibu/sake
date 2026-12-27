@@ -1,5 +1,6 @@
 //! DefDlgProcA: ダイアログの手続きを呼び、その答えか既定の処理の答えを返す。
 
+use crate::seq::Words;
 use crate::api::procedure_args;
 use sake_user32_core::le::dword;
 use sake::end::End;
@@ -151,7 +152,7 @@ fn default(ctx: &mut Ctx<'_, '_, User>, wide: bool, hwnd: Hwnd, message: u32, wp
             }
             let first = first_tab_stop(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogWithoutTabStop))?;
             let thread = ctx.at().thread;
-            crate::seq::run(ctx, thread, vec![Step::Send(Send::values(first, control::WM_GETDLGCODE, 0, 0)), Step::Focus(first)], Done::Value(0))
+            crate::seq::run(ctx, thread, vec![Step::Send(Send::values(first, Words { message: control::WM_GETDLGCODE, wparam: 0, lparam: 0 })), Step::Focus(first)], Done::Value(0))
         }
         // ダイアログとコントロールのクラスのカーソルは矢印 (子の上でも、親のダイアログが決める)。
         crate::retrieve::WM_SETCURSOR => {

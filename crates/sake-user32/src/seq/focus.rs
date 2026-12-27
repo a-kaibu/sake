@@ -1,5 +1,6 @@
 //! フォーカスを移す・外す段。
 
+use crate::seq::Words;
 use super::Effect;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
@@ -71,19 +72,19 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
             if let Some(window) = windows.get_mut(hwnd) {
                 window.ime_status_open = false;
             }
-            let left = Step::Send(Send::values(current, WM_KILLFOCUS, hwnd.0, 0));
+            let left = Step::Send(Send::values(current, Words { message: WM_KILLFOCUS, wparam: hwnd.0, lparam: 0 }));
             // 最後のエラーは、このアプリが前面なら WM_KILLFOCUS の前に、他のアプリが前面なら後に 0 になる。
             let [first, second] = if ctx.dll().desktop.activation.behind() { [left, Step::Succeed] } else { [Step::Succeed, left] };
             let mut steps = vec![
                 first,
                 second,
-                Step::Send(Send::values(current, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL)),
-                Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL)),
+                Step::Send(Send::values(current, Words { message: WM_IME_SETCONTEXT, wparam: 0, lparam: ISC_SHOWUIALL })),
+                Step::Send(Send::values(hwnd, Words { message: WM_IME_SETCONTEXT, wparam: 1, lparam: ISC_SHOWUIALL })),
             ];
             // 開いていた状態の窓は、得る側の WM_IME_SETCONTEXT の後で引き継ぐ (開いた知らせは送らない)。
             steps.extend(open.then_some(Step::Effect(Effect::StatusOpen(hwnd))));
             steps.extend(crate::derived::asked(ctx.dll(), hwnd));
-            steps.push(Step::Send(Send::values(hwnd, WM_SETFOCUS, current.0, 0)));
+            steps.push(Step::Send(Send::values(hwnd, Words { message: WM_SETFOCUS, wparam: current.0, lparam: 0 })));
             Ok(steps)
         }
         None => {
@@ -97,8 +98,8 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
                 window.ime_status_open = window.visible();
             }
             let partner = ctx.dll().desktop.partner_word();
-            let context = Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL));
-            let set_focus = Step::Send(Send::values(hwnd, WM_SETFOCUS, partner, 0));
+            let context = Step::Send(Send::values(hwnd, Words { message: WM_IME_SETCONTEXT, wparam: 1, lparam: ISC_SHOWUIALL }));
+            let set_focus = Step::Send(Send::values(hwnd, Words { message: WM_SETFOCUS, wparam: partner, lparam: 0 }));
             if ctx.dll().ime_detached(hwnd) {
                 return Ok(vec![context, Step::Error(WinError::INVALID_HANDLE), set_focus]);
             }
@@ -171,7 +172,7 @@ pub(crate) fn refocus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd)
 pub(super) fn unfocus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Vec<Step> {
     let Some(hwnd) = ctx.dll_mut().queues.get_mut(&thread).and_then(|queue| queue.focus.take()) else { return Vec::new() };
     let partner = ctx.dll().desktop.partner_word();
-    vec![Step::Send(Send::values(hwnd, WM_KILLFOCUS, partner, 0)), Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL))]
+    vec![Step::Send(Send::values(hwnd, Words { message: WM_KILLFOCUS, wparam: partner, lparam: 0 })), Step::Send(Send::values(hwnd, Words { message: WM_IME_SETCONTEXT, wparam: 0, lparam: ISC_SHOWUIALL }))]
 }
 
 /// フォーカスを WM_KILLFOCUS を送らずに外す段。
@@ -181,5 +182,5 @@ pub(super) fn unfocus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Vec<Step
 /// - 変える: ctx
 pub(super) fn drop_focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Vec<Step> {
     let Some(hwnd) = ctx.dll_mut().queues.get_mut(&thread).and_then(|queue| queue.focus.take()) else { return Vec::new() };
-    vec![Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL))]
+    vec![Step::Send(Send::values(hwnd, Words { message: WM_IME_SETCONTEXT, wparam: 0, lparam: ISC_SHOWUIALL }))]
 }

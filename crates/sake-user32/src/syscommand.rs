@@ -4,6 +4,7 @@
 //! WM_CLOSE を送り、システムの番号でない番号は何もしない。止まっているウィンドウと、マウスを捕まえたウィンドウのある間は、どの番号も何もしない。
 //! 答えは 0 で、最後のエラーは変えない (WM_CLOSE の処理が変えれば別)。
 
+use crate::seq::Words;
 use super::api::WM_CLOSE;
 use super::family::WS_DISABLED;
 use super::seq::{self, Done, Send, Step};
@@ -71,7 +72,7 @@ pub(super) fn system_command(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u3
         return Ok(Reply::Return(0));
     }
     match command(wparam) {
-        Command::Close => seq::run(ctx, at.thread, vec![Step::Send(Send::values(hwnd, WM_CLOSE, 0, 0))], Done::Value(0)),
+        Command::Close => seq::run(ctx, at.thread, vec![Step::Send(Send::values(hwnd, Words { message: WM_CLOSE, wparam: 0, lparam: 0 }))], Done::Value(0)),
         Command::System if wparam & !0xF == SC_RESTORE && ctx.dll().iconics.minimized(hwnd) => crate::iconic::restore(ctx, "DefWindowProcA", hwnd, 0),
         // メニューの行のクリック (lParam は画面の点)。
         Command::System if wparam == SC_MOUSEMENU_BAR => crate::menu::tracking::bar_track(ctx, hwnd, BarStart::Click(crate::defproc::point(lparam))),

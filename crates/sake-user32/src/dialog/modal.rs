@@ -4,6 +4,7 @@
 //! 他ならダイアログへ DM_GETDEFID を送ってから、子へ渡す (DM_GETDEFID の番号は替わらない)。手続きから戻る度に、EndDialog が済んでいればダイアログを壊して
 //! その値を返す。
 
+use crate::seq::Words;
 use sake_num::{Absent, OrAbsent};
 use kome::ThreadId;
 
@@ -116,7 +117,7 @@ pub(crate) fn idle(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) ->
     let Some(state_now) = modal(ctx.dll(), hwnd) else { return Ok(None) };
     let (Some(owner), false) = (state_now.owner, state_now.idle_told) else { return Ok(None) };
     super::modal_mut(ctx.dll_mut(), hwnd)?.idle_told = true;
-    let steps = vec![Step::Send(Send::values(owner, WM_ENTERIDLE, 0, hwnd.0))];
+    let steps = vec![Step::Send(Send::values(owner, Words { message: WM_ENTERIDLE, wparam: 0, lparam: hwnd.0 }))];
     seq::run(ctx, thread, steps, Done::Modal(hwnd)).map(Some)
 }
 
@@ -153,12 +154,12 @@ fn press(user: &User, hwnd: Hwnd, target: Hwnd, message: Message) -> Result<Vec<
         // 押しボタンの既定を外して回るとき、子ごとに WM_GETDLGCODE を送る (コントロールの手続きの答えは同じなので、ゲストの子だけに見える)。
         for child in user.window(hwnd.0).map(|window| window.children.as_slice()).absent(Absent::NotFound, &[]) {
             if user.window(child.0).is_some_and(|window| window.role == Role::Guest) {
-                steps.push(Step::Send(Send::values(*child, WM_GETDLGCODE, 0, 0)));
+                steps.push(Step::Send(Send::values(*child, Words { message: WM_GETDLGCODE, wparam: 0, lparam: 0 })));
             }
         }
         // 既に既定のボタンは、外してから DM_GETDEFID の答えの既定として付け直す。
         if already {
-            steps.push(Step::Send(Send::values(hwnd, DM_GETDEFID, 0, 0)));
+            steps.push(Step::Send(Send::values(hwnd, Words { message: DM_GETDEFID, wparam: 0, lparam: 0 })));
         }
         steps.extend(become_default(target, true));
     } else if family::has_shown_guest_child(user, hwnd) {
@@ -168,8 +169,8 @@ fn press(user: &User, hwnd: Hwnd, target: Hwnd, message: Message) -> Result<Vec<
         if child_by_id(user, hwnd, id).and_then(default_of) == Some(false) {
             return Err(User32Case::PushButtonDefaultChange);
         }
-        steps.push(Step::Send(Send::values(hwnd, DM_GETDEFID, 0, 0)));
+        steps.push(Step::Send(Send::values(hwnd, Words { message: DM_GETDEFID, wparam: 0, lparam: 0 })));
     }
-    steps.push(Step::Send(Send::values(target, message.message, message.wparam, message.lparam)));
+    steps.push(Step::Send(Send::values(target, Words { message: message.message, wparam: message.wparam, lparam: message.lparam })));
     Ok(steps)
 }

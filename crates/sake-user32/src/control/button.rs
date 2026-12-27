@@ -11,6 +11,7 @@
 //! - フォーカスを失うボタンは、その場の描き直しの他に、更新の領域に入る (消去は求めない)。BM_SETSTYLE は様式を替え、lParam が 0 で
 //!   なければ消去と共に描き直しを求める (次の WM_PAINT が WM_ERASEBKGND を自分へ送る)。
 
+use crate::seq::Words;
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
@@ -122,15 +123,15 @@ fn release_steps(user: &User, hwnd: Hwnd, kind: &Kind, pressed: bool) -> Result<
     };
     let mut steps = Vec::new();
     if pressed {
-        steps.push(Step::tell(hwnd, BM_SETSTATE, 0, 0));
+        steps.push(Step::tell(hwnd, Words { message: BM_SETSTATE, wparam: 0, lparam: 0 }));
         if let Kind::CheckBox { automatic: true, checked } = kind {
-            steps.push(Step::tell(hwnd, BM_SETCHECK, u32::from(!*checked), 0));
+            steps.push(Step::tell(hwnd, Words { message: BM_SETCHECK, wparam: u32::from(!*checked), lparam: 0 }));
         }
     }
     steps.push(Step::Effect(Effect::Release(hwnd)));
-    steps.push(Step::tell(hwnd, WM_CAPTURECHANGED, 0, 0));
+    steps.push(Step::tell(hwnd, Words { message: WM_CAPTURECHANGED, wparam: 0, lparam: 0 }));
     if pressed {
-        steps.push(Step::Send(Send::values(parent, WM_COMMAND, id & 0xFFFF, hwnd.0)));
+        steps.push(Step::Send(Send::values(parent, Words { message: WM_COMMAND, wparam: id & 0xFFFF, lparam: hwnd.0 })));
     }
     Ok(steps)
 }
@@ -167,7 +168,7 @@ fn input_steps(user: &User, hwnd: Hwnd, message: u32, (wparam, lparam): (u32, u3
     let (kind, pressed, hold) = button(user, hwnd)?;
     let inside = point_inside(lparam, user.window(hwnd.0).ok_or(state("ボタンのコントロールが無い"))?.client().size());
     if message == WM_MOUSEMOVE {
-        return Ok(if hold == Some(Hold::Mouse) { vec![Step::tell(hwnd, BM_SETSTATE, u32::from(inside), 0)] } else { Vec::new() });
+        return Ok(if hold == Some(Hold::Mouse) { vec![Step::tell(hwnd, Words { message: BM_SETSTATE, wparam: u32::from(inside), lparam: 0 })] } else { Vec::new() });
     }
     if !family::shown(user, hwnd) {
         return Err(unsupported(API, User32Case::HiddenButtonClick));
@@ -176,7 +177,7 @@ fn input_steps(user: &User, hwnd: Hwnd, message: u32, (wparam, lparam): (u32, u3
     if disabled || user.desktop.capture.is_some_and(|other| other != hwnd) {
         return Err(unsupported(API, User32Case::DisabledButtonPress));
     }
-    let press = |hold: Hold, down: bool| vec![Step::Focus(hwnd), Step::Effect(Effect::Capture { hwnd, hold }), Step::tell(hwnd, BM_SETSTATE, u32::from(down), 0)];
+    let press = |hold: Hold, down: bool| vec![Step::Focus(hwnd), Step::Effect(Effect::Capture { hwnd, hold }), Step::tell(hwnd, Words { message: BM_SETSTATE, wparam: u32::from(down), lparam: 0 })];
     match (message, hold, wparam == VK_SPACE) {
         (WM_LBUTTONDOWN | WM_LBUTTONDBLCLK, None, _) => Ok(press(Hold::Mouse, inside)),
         (WM_KEYDOWN, None, true) => Ok(press(Hold::Key, true)),
@@ -240,7 +241,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, (wp
             if !family::shown(ctx.dll(), hwnd) {
                 return Err(unsupported(API, User32Case::HiddenButtonClick));
             }
-            vec![Step::tell(hwnd, WM_LBUTTONDOWN, 0, 0), Step::tell(hwnd, WM_LBUTTONUP, 0, 0)]
+            vec![Step::tell(hwnd, Words { message: WM_LBUTTONDOWN, wparam: 0, lparam: 0 }), Step::tell(hwnd, Words { message: WM_LBUTTONUP, wparam: 0, lparam: 0 })]
         }
         _ => input_steps(ctx.dll(), hwnd, message, (wparam, lparam))?,
     };
