@@ -1698,6 +1698,7 @@ dependencies = [
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-shape",
  "sake-tablegen",
  "sake-testkit",
  "sake-win16",
@@ -2619,6 +2620,8 @@ dependencies = [
  "flux-rs",
  "harfrust",
  "proptest",
+ "sake-font",
+ "sake-testkit",
 ]
 
 [[package]]

@@ -2,17 +2,7 @@
 //! dlgrich.golden・oncedialog.golden)。
 
 use super::{History, MetricsOnce};
-
-/// ダイアログの子を作ると済む準備。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Prepares {
-    /// 済ませない。
-    Nothing,
-    /// 最初の SM_CXSIZE の準備。
-    Size,
-    /// 最初の SM_CXSIZE の準備と、最初のダイアログの準備。
-    SizeAndDialog,
-}
+pub use sake_user32_core::control::Prepares;
 
 impl MetricsOnce {
     /// ダイアログの子を作ったときの準備を済ませる。

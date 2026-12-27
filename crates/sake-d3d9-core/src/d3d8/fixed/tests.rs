@@ -40,6 +40,7 @@ pub(crate) struct Unit {
     blocks: BTreeMap<u32, Block>,
     target: u32,
     depth: Option<u32>,
+    pub(crate) lost: bool,
 }
 
 /// 装置 1 つか、装置でないもの。
@@ -63,8 +64,8 @@ impl Deviced for Thing {
     fn device(&mut self) -> Option<Parts<'_>> {
         match self {
             Thing::Device(unit) => {
-                let Unit { state, clip, palettes, gamma, vertex, pixel, drawing, blocks, target, depth } = &mut **unit;
-                Some(Parts { state, clip_status: clip, palettes, vertex_shaders: vertex, pixel_shaders: pixel, gamma, target, depth, factory: FACTORY, creation: CREATION, drawing, blocks })
+                let Unit { state, clip, palettes, gamma, vertex, pixel, drawing, blocks, target, depth, lost } = &mut **unit;
+                Some(Parts { state, clip_status: clip, palettes, vertex_shaders: vertex, pixel_shaders: pixel, gamma, target, depth, factory: FACTORY, creation: CREATION, drawing, blocks, lost: *lost })
             }
             Thing::Held(_) | Thing::Surface(_) | Thing::Other => None,
         }

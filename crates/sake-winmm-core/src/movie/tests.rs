@@ -102,3 +102,24 @@ proptest::proptest! {
         proptest::prop_assert_eq!(wake, wait.map(|wait| now.checked_add(wait)));
     }
 }
+
+#[test]
+fn positions_count_the_pictures() -> Result<(), Broken> {
+    let movie = Movie::open(CLIP)?;
+    assert_eq!(movie.frames(), 45);
+    let at = |nanos| movie.frame_at(Duration::from_nanos(nanos));
+    assert_eq!((at(0), at(33_366_666), at(33_366_667), at(1_000_000_000), at(u64::MAX)), (0, 0, 1, 29, 45));
+    Ok(())
+}
+
+/// コマの番号は時刻とともに増え、絵の数を越えない。
+#[test]
+fn frame_numbers_grow_up_to_the_length() -> Result<(), String> {
+    let movie = Movie::open(CLIP).map_err(|broken| format!("{broken:?}"))?;
+    let check = |(early, late): (u64, u64)| {
+        let (first, second) = (movie.frame_at(Duration::from_nanos(early)), movie.frame_at(Duration::from_nanos(early.saturating_add(late))));
+        prop_assert!(first <= second && second <= movie.frames());
+        Ok(())
+    };
+    TestRunner::default().run(&(proptest::num::u64::ANY, proptest::num::u64::ANY), check).map_err(|error| error.to_string())
+}

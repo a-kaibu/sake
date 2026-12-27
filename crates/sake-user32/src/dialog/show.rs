@@ -131,9 +131,12 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
         return crate::input::focus::activate_hidden(ctx, hwnd, (owner, behind), Done::DialogShow(hwnd));
     }
     if user.desktop.activation.active() != Some(hwnd) {
-        let owner = owner.filter(|owner| user.desktop.activation.active() == Some(*owner) && !user.desktop.activation.behind());
-        let (Some(owner), Some(first)) = (owner, first) else { return Err(unsupported(API, User32Case::DialogShowInactive)) };
-        return taken_over(ctx, thread, hwnd, (owner, first));
+        // 活性を持つのは持ち主か、持ち主の持つ別のウィンドウ。
+        let held = user.desktop.activation.active().filter(|_| !user.desktop.activation.behind()).filter(|held| {
+            owner.is_some_and(|owner| owner == *held || user.window(held.0).is_some_and(|window| family::owner(window.family) == Some(owner)))
+        });
+        let (Some(held), Some(first)) = (held, first) else { return Err(unsupported(API, User32Case::DialogShowInactive)) };
+        return taken_over(ctx, thread, hwnd, (held, first));
     }
     let focus = user.queues.get(&thread).and_then(|queue| queue.focus.hwnd());
     // WM_INITDIALOG が 0 を返して自分でフォーカスを置いたダイアログは、フォーカスを動かさず DM_GETDEFID も送らない

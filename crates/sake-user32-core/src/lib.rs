@@ -25,6 +25,7 @@ pub mod charstep;
 pub mod child;
 pub mod classscope;
 pub mod clipboard;
+pub mod control;
 pub mod color;
 #[cfg(test)]
 mod corners;

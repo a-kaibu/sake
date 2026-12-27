@@ -2,10 +2,11 @@
 //! ウィンドウの手続きに届くメッセージとホストの見せる画面を確かめる。
 
 use self::common::{hosted, kept, passes};
+use self::dialog16::{on_machine_fonts, returns_seven};
 use kome::Instant;
 use sake::end::{End, Unsupported};
 use sake::host::{InputEvent, Scan, Vk};
-use sake::run::{CodePage, Options};
+use sake::run::Options;
 use sake_host_fake::{Behavior, FakeHost};
 use sake_gdi32::cases::Gdi32Case;
 use sake_testkit::ne::{Program, Word};
@@ -15,6 +16,8 @@ use sake_windows::Run;
 mod common;
 #[path = "common/machine_fonts.rs"]
 mod machine_fonts;
+#[path = "common/dialog16.rs"]
+mod dialog16;
 
 /// ウィンドウの手続きの引数 lParam・wParam・ウィンドウの、BP からの位置。
 const LONG: u8 = 6;
@@ -918,17 +921,7 @@ fn a_dialog_box_runs_its_procedure() {
     program.leave_procedure();
     program.place(start);
     let name = program.data(b"Dlg\0");
-    let [address] = program.rooms([4]);
-    program.put_label(address, procedure);
-    // PUSH DS (実体)
-    program.raw(&[0x1E]);
-    program.push_far(name);
-    program.push(0);
-    program.push_far_at(address);
-    program.call("USER", "DIALOGBOX");
-    program.expect(Word::Ax, 7);
-    program.exit(0);
-    assert_eq!(on_machine_fonts(program, FakeHost::new(Behavior::default())).expect("機械のフォントで走る"), End::Exited { code: 0, exception: None });
+    returns_seven(program, procedure, name);
 }
 
 /// 資源は大域ヒープの塊に読み込む。同じ資源は返すまで同じ塊で、文字列の表もファイルのままの中身になる。
@@ -1041,12 +1034,6 @@ fn a_message_box_of_a_16_bit_program_answers_the_button_of_the_key() {
     host.add_input(at, InputEvent::Key { vk: Vk(0x1B), scan: Scan { code: 0x01, extended: false }, down: true });
     host.add_input(at, InputEvent::Key { vk: Vk(0x1B), scan: Scan { code: 0x01, extended: false }, down: false });
     assert_eq!(on_machine_fonts(program, host).expect("機械のフォントで走る"), End::Exited { code: 0, exception: None });
-}
-
-/// 機械のフォントを持つホストで `program` を走らせた終わり方。
-fn on_machine_fonts(program: Program, mut host: FakeHost) -> Result<End, String> {
-    let exe = program.build().ok_or_else(|| "組めないプログラム".to_owned())?;
-    machine_fonts::with_machine_fonts(|fonts| Ok(host.run(sake::run::Program::exe(&exe).with_fonts(fonts), Options { code_page: CodePage::Western, step_limit: 20_000_000, ..Options::default() }).end))
 }
 
 #[test]

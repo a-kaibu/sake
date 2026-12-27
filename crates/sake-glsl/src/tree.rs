@@ -63,6 +63,8 @@ pub(crate) enum Node {
     Componentwise(Vec<Expr>),
     /// 成分の取り出し。`xyzw` で書く。
     Pick(Box<Expr>, String),
+    /// 一様変数の名前の `sampler2D` を、座標で標本する (`texture2D`)。
+    Sample(String, Box<Expr>),
     /// HLSL での名前の配列の要素。
     Element(String, Box<Expr>),
     /// 単項の `-`。

@@ -78,7 +78,7 @@ struct Place {
 ///
 /// # 契約
 /// - 拒む: 整数でないか負の大きさや、整数でない位置と元の範囲や、大きさの無い元の範囲なら `ImageShape`、大きさの無い指定で、絵か描く先の解像度が画面と違うか、ファイルの絵を変換して描くなら `ImageDpi`、描く先が [`canvas_of`] の拒む DC かウィンドウなら `PaintedDevice`、
-///   光の強さで混ぜるなら `DrawnGamma`、回転や傾きや反転の変換で色の変え方を指定するか、斜めの回転へ元の範囲を指定して双線形で描くか、長さの単位で画素が 1 でなければ `TransformedDrawing`、双三次や高品質の拡大縮小なら `ImageSampling`、
+///   光の強さで混ぜるなら `DrawnGamma`、斜めの回転へ元の範囲を指定して双線形で描くか、長さの単位で画素が 1 でなければ `TransformedDrawing`、双三次や高品質の拡大縮小なら `ImageSampling`、
 ///   灰色など描けない色の絵か、色の変え方を指定した番号・555・48・64 ビットの絵か、描く先と同じ絵なら `ImageSource`
 /// - 後: 描く先か絵が NULL なら InvalidParameter、絵を貸し出していれば ObjectBusy。大きさが 0 なら何も描かず Ok @test(sake::guests gdipdi::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, u32), Place) -> Result<Reply, End>)]
@@ -146,9 +146,8 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
             let (Some(across), Some(down)) = (across, down) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
             Some((across, down))
         }
-        // 回転や傾きや反転は、色の変え方の無いものだけを描く。元の範囲の指定は、恒等の変換の裏返しで測った。
-        None if adjust.is_none() => None,
-        None => return Err(unsupported(api, GdiplusCase::TransformedDrawing)),
+        // 回転や傾きや反転は、描く画素ごとに元の画素を引く (guest/gdiprt.golden)。
+        None => None,
     };
     // 双三次と高品質の補間は、変換後の位置と大きさが整数で、色の行列とキーの無い形を測った。
     let device = straight.and_then(onto_pixels);

@@ -49,6 +49,8 @@ pub(in crate::ddraw) fn query_interface_part(ctx: &mut Ctx<'_, '_, Ddraw>, (this
         Part::Viewport
     } else if matches!(object, Kind::Light(_)) {
         Part::Light
+    } else if matches!(object, Kind::ExecuteBuffer(_)) {
+        Part::ExecuteBuffer
     } else {
         return Err(unsupported(API, DdrawCase::OtherDirectDrawKind));
     };

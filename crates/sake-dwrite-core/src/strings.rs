@@ -51,7 +51,7 @@ pub fn alike(name: &str, given: &[u16]) -> bool {
 /// # 契約
 /// - 拒む: 32 ビットに収まらなければ内部の不変条件の違反 (ゲストの 32 ビットの空間から読む名前は収まる)
 /// - 後: 同じ数 @test(tests::a_count_is_the_same_number)
-fn counted(length: usize) -> Result<u32, Halt> {
+pub(crate) fn counted(length: usize) -> Result<u32, Halt> {
     u32::try_from(length).map_err(|_| Halt::Refused(DwriteCase::LongString.into()))
 }
 
@@ -220,4 +220,4 @@ pub fn get_string(strings: Strings<'_>, args: (ComObject, Index, Va, DataLength)
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

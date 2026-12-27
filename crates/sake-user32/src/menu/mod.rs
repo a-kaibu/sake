@@ -17,9 +17,7 @@
 pub(crate) mod font;
 pub(crate) mod init;
 pub(crate) mod system;
-pub(crate) mod state;
 pub(crate) mod info;
-pub(crate) mod marks;
 pub(crate) mod names;
 pub(crate) mod edit;
 pub(crate) mod set;
@@ -31,14 +29,14 @@ pub(crate) mod tracking;
 use sake_user32_core::mapping::extent;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
-use sake_num::Clamped;
-use sake::win::args::{Hmenu, MenuItem};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
 use sake::win::abi::{self, Guest};
 
-pub use sake_user32_core::menu::{CommandId, Item, Menu, Menus, NotMenu};
+pub use sake_user32_core::menu::{CommandId, Item, Menu, Menus};
+use sake_user32_core::menu::calls::{self, Menuing};
+use crate::frame::FirstUse;
 pub(crate) use sake_user32_core::menu::item;
 use self::font::{MenuFont, TEXT_HEIGHT};
 pub use self::font::{ITEM_HEIGHT, ITEM_PAD};
@@ -51,13 +49,6 @@ use sake::win::api::{Api, At, unsupported};
 use sake::win::error::WinError;
 use sake_gdi32::Hgdi;
 use sake::win::{Reply, access_violation};
-
-/// メニューの関数。
-pub static APIS: [Api; 3] = [
-    row!(User32, "GetMenuItemCount", portable get_menu_item_count, crate::frame::FirstUse::CALLED),
-    row!(User32, "GetSubMenu", portable get_sub_menu, crate::frame::FirstUse::CALLED),
-    row!(User32, "GetMenuItemID", portable get_menu_item_id, crate::frame::FirstUse::CALLED),
-];
 
 /// メニューの行を並べる処理の名前 (WM_NCCALCSIZE と WM_UAHMEASUREMENUITEM の既定の処理)。
 pub(super) const LAYOUT: &str = "DefWindowProcA";
@@ -99,44 +90,6 @@ impl User {
         if let Some(before) = self.bars.put(hwnd, (menu != 0).then_some(menu)) {
             self.menus.release(before);
         }
-    }
-}
-
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: メニューなら項目の数 (最後のエラーは変えない)。他は ERROR_INVALID_MENU_HANDLE で -1 @test(sake::guests menu::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu,)) -> Result<Reply, End>)]
-fn get_menu_item_count(ctx: &mut Ctx<'_, '_, User>, (menu,): (Hmenu,)) -> Result<Reply, End> {
-    let Some(found) = ctx.dll().menus.get(menu.0) else {
-        return ctx.fail(WinError::INVALID_MENU_HANDLE, u32::MAX);
-    };
-    Ok(Reply::Return(u32::clamped(found.items.len())))
-}
-
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: その位置の項目がサブメニューならそのハンドル。サブメニューでない項目と範囲の外 (負も) は NULL (最後のエラーは変えない)。メニューでなければ ERROR_INVALID_MENU_HANDLE で NULL @test(sake::guests menu::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem)) -> Result<Reply, End>)]
-fn get_sub_menu(ctx: &mut Ctx<'_, '_, User>, (menu, position): (Hmenu, MenuItem)) -> Result<Reply, End> {
-    let menus = &ctx.dll().menus;
-    if menus.get(menu.0).is_none() {
-        return ctx.fail(WinError::INVALID_MENU_HANDLE, 0);
-    }
-    Ok(Reply::Return(menus.item(menu.0, sake::guest::host_len(position.0)).and_then(|item| item.sub).absent(Absent::NotFound, 0)))
-}
-
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: その位置の項目の番号。サブメニューの項目は -1 (最後のエラーは変えない)。範囲の外 (負も) は ERROR_INVALID_PARAMETER で -1。メニューでなければ ERROR_INVALID_MENU_HANDLE で -1 @test(sake::guests menu::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem)) -> Result<Reply, End>)]
-fn get_menu_item_id(ctx: &mut Ctx<'_, '_, User>, (menu, position): (Hmenu, MenuItem)) -> Result<Reply, End> {
-    let menus = &ctx.dll().menus;
-    if menus.get(menu.0).is_none() {
-        return ctx.fail(WinError::INVALID_MENU_HANDLE, u32::MAX);
-    }
-    match menus.item(menu.0, sake::guest::host_len(position.0)) {
-        Some(item) => Ok(Reply::Return(item.number())),
-        None => ctx.fail(WinError::INVALID_PARAMETER, u32::MAX),
     }
 }
 
@@ -428,8 +381,30 @@ pub(super) fn draw_item_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, position: u32
     Ok(sake::guest::le_bytes(&words))
 }
 
-#[cfg(test)]
-mod tests;
-
 #[cfg(kani)]
 mod proofs;
+
+/// メニューの表だけを見る関数の借りる状態。
+pub(crate) fn menuing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Menuing<'a> {
+    let user = ctx.dll_mut();
+    Menuing { menus: &mut user.menus, bars: &user.bars }
+}
+
+/// メニューの表だけを見る関数の表。
+pub static APIS: [Api; 15] = [
+    row!(User32, "GetMenuItemCount", pure(menuing) calls::get_menu_item_count, FirstUse::CALLED),
+    row!(User32, "GetSubMenu", pure(menuing) calls::get_sub_menu, FirstUse::CALLED),
+    row!(User32, "GetMenuItemID", pure(menuing) calls::get_menu_item_id, FirstUse::CALLED),
+    row!(User32, "GetMenuState", pure(menuing) calls::get_menu_state, FirstUse::CALLED),
+    row!(User32, "CheckMenuItem", pure(menuing) calls::check_menu_item),
+    row!(User32, "EnableMenuItem", pure(menuing) calls::enable_menu_item),
+    row!(User32, "CheckMenuRadioItem", pure(menuing) calls::check_menu_radio_item, FirstUse::CALLED),
+    row!(User32, "GetMenuCheckMarkDimensions", pure(menuing) calls::get_menu_check_mark_dimensions, FirstUse::CALLED),
+    row!(User32, "IsMenu", pure(menuing) calls::is_menu, FirstUse::CALLED),
+    row!(User32, "SetMenuItemBitmaps", pure(menuing) calls::set_menu_item_bitmaps, FirstUse::CALLED),
+    row!(User32, "SetMenuDefaultItem", pure(menuing) calls::set_menu_default_item),
+    row!(User32, "GetMenuDefaultItem", pure(menuing) calls::get_menu_default_item),
+    row!(User32, "CreateMenu", pure(menuing) calls::create_menu, FirstUse::CALLED),
+    row!(User32, "CreatePopupMenu", pure(menuing) calls::create_menu, FirstUse::CALLED),
+    row!(User32, "DestroyMenu", pure(menuing) calls::destroy_menu),
+];
