@@ -58,10 +58,8 @@ impl Recolor<'_> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct ColorKey {
     /// 下の色 (不透明度は見ない)。
-    #[save(1)]
     pub low: u32,
     /// 上の色 (不透明度は見ない)。
-    #[save(2)]
     pub high: u32,
 }
 
