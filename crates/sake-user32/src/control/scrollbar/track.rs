@@ -165,22 +165,23 @@ fn moved(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (shape, held
         steps.extend(paint_steps(ctx, hwnd, false)?);
         return then_wait(ctx, thread, hwnd, steps);
     }
-    let over = hit(shape, held.range, pt) == Some(press.part);
-    if over != press.over {
-        keep(ctx.dll_mut(), hwnd, Held { press: Some(Press { over, ..press }), ..held })?;
-        redraw_part(ctx, hwnd, (shape, held), (press.part, over))?;
-    }
+    follow(ctx, hwnd, (shape, held), press)?;
     awaiting(ctx, thread, hwnd)
 }
 
-/// 繰り返しの時刻: 指す点が押した部分の上ならもう一度知らせる (つまみが追いつけば溝の繰り返しは止まる)。
-fn repeat(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (shape, held): (Shape, Held), press: Press) -> Result<Reply, End> {
+/// 指す点 (`press.at`) が押した部分の上かを覚え、変われば押した形を切り替える。上なら真。
+fn follow(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (shape, held): (Shape, Held), press: Press) -> Result<bool, End> {
     let over = hit(shape, held.range, press.at) == Some(press.part);
     if over != press.over {
         keep(ctx.dll_mut(), hwnd, Held { press: Some(Press { over, ..press }), ..held })?;
         redraw_part(ctx, hwnd, (shape, held), (press.part, over))?;
     }
-    if !over {
+    Ok(over)
+}
+
+/// 繰り返しの時刻: 指す点が押した部分の上ならもう一度知らせる (つまみが追いつけば溝の繰り返しは止まる)。
+fn repeat(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (shape, held): (Shape, Held), press: Press) -> Result<Reply, End> {
+    if !follow(ctx, hwnd, (shape, held), press)? {
         return awaiting(ctx, thread, hwnd);
     }
     let steps = vec![tell(ctx.dll(), hwnd, shape.vertical, (code(press.part), held.range.pos))?];
