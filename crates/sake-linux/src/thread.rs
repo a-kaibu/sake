@@ -7,8 +7,7 @@ use std::ffi::CStr;
 use sake_linux_core::jobcontrol::Job;
 use sake_linux_core::persona::Persona;
 use sake_linux_core::priority::{Holder, Niceness};
-use sake_linux_core::signals::ProcessSignals;
-use sake_linux_core::timer::Timer;
+use sake_linux_core::{posix_timer::Alarms, signals::ProcessSignals};
 
 use crate::errno::Errno;
 use crate::groups::Member;
@@ -70,8 +69,8 @@ pub(crate) struct ProcessState {
     executed: bool,
     /// プロセスの始まった時刻 (起動からのナノ秒)。
     pub(crate) started: u64,
-    /// 実時間のタイマー。実行するファイルを入れ替えても残り、写した子には無い。
-    pub(crate) timer: Timer,
+    /// タイマー。実行するファイルを入れ替えても `ITIMER_REAL` は残り、写した子にはどれも無い。
+    pub(crate) timer: Alarms,
     /// シグナルの動作と、プロセスへ送られたシグナル。
     pub(crate) handlers: ProcessSignals,
     /// ジョブ制御の様子。
@@ -84,7 +83,7 @@ impl ProcessState {
     /// 番号が `identity` の、始めのプロセス。
     pub(crate) fn new(identity: Identity) -> ProcessState {
         let Identity { process, parent, process_group, session, .. } = identity;
-        ProcessState { process, parent, process_group, session, account: Account::default(), executed: true, started: 0, timer: Timer::OFF, handlers: ProcessSignals::default(), job: Job::default(), departed: None }
+        ProcessState { process, parent, process_group, session, account: Account::default(), executed: true, started: 0, timer: Alarms::default(), handlers: ProcessSignals::default(), job: Job::default(), departed: None }
     }
 
     /// プロセスの番号。
@@ -110,10 +109,11 @@ impl ProcessState {
     /// 実行するファイルが入れ替わる。
     ///
     /// # 契約
-    /// - 後: 番号と使った量と始まった時刻とタイマーは同じで、シグナルの動作は無視の他が既定になる @test(running_programs_match_linux) @test(processes_behave_like_linux)
+    /// - 後: 番号と使った量と始まった時刻と `ITIMER_REAL` は同じで `timer_create` のタイマーは無く、シグナルの動作は無視の他が既定になる @test(running_programs_match_linux) @test(processes_behave_like_linux)
     pub(crate) fn execute(&mut self) {
         self.executed = true;
         self.departed = None;
+        self.timer.execute();
         self.handlers.execute();
     }
 
@@ -149,7 +149,7 @@ impl ProcessState {
             account: Account::default(),
             executed: false,
             started: self.started,
-            timer: Timer::OFF,
+            timer: Alarms::default(),
             handlers: self.handlers.forked(),
             job: Job::default(),
             departed: None,

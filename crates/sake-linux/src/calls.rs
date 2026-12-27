@@ -50,7 +50,7 @@ pub(crate) use runtime::shared_key;
 mod signal;
 mod usage;
 mod sleep;
-mod timer;
+pub(crate) mod timer;
 mod socket;
 pub(crate) use socket::socket_kind;
 pub(crate) mod stat;
@@ -275,12 +275,8 @@ pub enum Call {
     Resolution,
     /// i386 の clock_getres_time64。
     Resolution64,
-    /// alarm。
-    Alarm,
-    /// getitimer。
-    GetTimer,
-    /// setitimer。
-    SetTimer,
+    /// タイマー。
+    Timers(timer::TimerCall),
     /// nanosleep。
     Sleep,
     /// clock_nanosleep (時刻の欄は `long`)。
@@ -912,9 +908,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::Clock64 => self.clock(first32, second, Shape::Wide),
             Call::Resolution => self.clock_resolution(first32, second, Shape::Long),
             Call::Resolution64 => self.clock_resolution(first32, second, Shape::Wide),
-            Call::Alarm => Ok(self.alarm(first32)),
-            Call::GetTimer => self.get_timer(first32, second),
-            Call::SetTimer => self.set_timer(first32, second, third),
+            Call::Timers(call) => self.timers(call, [first, second, third, fourth]),
             Call::Sleep => self.sleep(1, 0, first, Shape::Long),
             Call::SleepClock => self.sleep(first32, second32, third, Shape::Long),
             Call::SleepClock64 => self.sleep(first32, second32, third, Shape::Wide),
