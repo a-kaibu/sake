@@ -1,5 +1,7 @@
 //! `setlocale` の持つ地域。C の地域は二つの名前 (`C` と `POSIX`) で呼べ、呼んだ名前を分類ごとに覚える。
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// C の地域の名前。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Name {
@@ -124,7 +126,7 @@ pub struct Locale {
 
 impl Locale {
     fn of(self, part: Part) -> Name {
-        Part::ALL.iter().zip(self.names).find(|(known, _)| **known == part).map_or(Name::C, |(_, name)| name)
+        Part::ALL.iter().zip(self.names).find(|(known, _)| **known == part).map(|(_, name)| name).absent(Absent::NotFound, Name::C)
     }
 
     /// `part` の名前を `name` にする。

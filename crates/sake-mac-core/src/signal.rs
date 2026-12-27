@@ -1,5 +1,7 @@
 //! シグナルと、自分へ送ったときの既定の動き。
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// プロセスを終わらせるシグナル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Signal {
@@ -128,7 +130,7 @@ pub fn sent(number: i32) -> Sent {
     match number {
         0 | 16 | 19 | 20 | 23 | 28 | 29 => Sent::Dropped,
         17 | 18 | 21 | 22 => Sent::Stops,
-        other => Signal::ALL.into_iter().find(|signal| i32::from(signal.number()) == other).map_or(Sent::Invalid, Sent::Ends),
+        other => Signal::ALL.into_iter().find(|signal| i32::from(signal.number()) == other).map(Sent::Ends).absent(Absent::NotFound, Sent::Invalid),
     }
 }
 
