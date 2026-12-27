@@ -11459,6 +11459,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstreamgifl"
+about = "ゲストの作った流れの GIF の OnLoad: 塊の中身の読みの順、透明色、失敗、絵の数と写し"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgcut"
 about = "途中で切れた段階の無い JPEG を開いて写した画素 (灰色、4:4:4、4:2:2、4:2:0、再開の印)"
 golden = true
@@ -13359,6 +13365,11 @@ golden = true
 [[guest]]
 name = "d3d11shared"
 about = "Direct3D 11 の groupshared の記憶と組の待ち合わせのゲスト (`guest/d3d11shared.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11atomic"
+about = "Direct3D 11 の計算の段の atomic の命令のゲスト (`guest/d3d11atomic.c`)。"
 golden = true
 
 [[guest]]

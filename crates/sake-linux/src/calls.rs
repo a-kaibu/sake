@@ -54,7 +54,7 @@ pub(crate) mod timer;
 mod socket;
 pub(crate) use socket::socket_kind;
 pub(crate) mod stat;
-mod volume;
+pub(crate) mod volume;
 pub(crate) mod time;
 mod touch;
 mod transfer;

@@ -40,6 +40,7 @@
 - DevicePath・MediaPathUnexpanded・ProgramFilesPath は REG_EXPAND_SZ で、RegQueryValueExA は展開しない。
 - 無い値を受け取り先 NULL で尋ねると種類も大きさも 0 になる。受け取り先があれば大きさは変わらない。
 - Windows NT\CurrentVersion の RegisteredOwner と RegisteredOrganization は、どちらの見え方にも無い (ERROR_FILE_NOT_FOUND)。
+- Windows NT\CurrentVersion の InstallationType はワークステーションで Client、サーバーで Server で、大きさは同じ。sake は見せる Windows (Home) の Client を持つ。
 - KEY_WOW64_64KEY と KEY_WOW64_32KEY の両方は ERROR_INVALID_PARAMETER (0x57) で、受け取り先は NULL。関数の値で返すだけで、最後のエラーはどれも変えない。
 
 ## アクセス制御の一覧 (guest/acls.golden・aclforms.golden・rawptr.golden、CI の Windows、2026-12-22)

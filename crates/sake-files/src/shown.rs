@@ -2,6 +2,7 @@
 
 use sake_net_core::local::SocketLink;
 use crate::Identity;
+use crate::volume::Mounted;
 use crate::times::Times;
 
 /// パイプかソケットの `id` の inode 番号。
@@ -73,8 +74,8 @@ pub struct Stat {
     pub held: u64,
     /// 時刻。
     pub times: Times,
-    /// カーネルが作って見せているもの (`/proc` の下) か。
-    pub kernel: bool,
+    /// 置かれている所。
+    pub mounted: Mounted,
 }
 
 /// 開いたものの示し方。
