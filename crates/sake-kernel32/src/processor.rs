@@ -27,7 +27,8 @@ use sake::win::kernel32::Kernel32;
 use sake_cpu::exec::cpuid::leaf;
 
 /// 処理器の機能の関数。
-pub static APIS: [Api; 8] = [
+pub static APIS: [Api; 9] = [
+    api!(Kernel32, "GetLargePageMinimum", portable large_page_minimum),
     api!(Kernel32, "IsProcessorFeaturePresent", portable is_processor_feature_present),
     api!(Kernel32, "GetSystemInfo", portable get_system_info),
     api!(Kernel32, "GetNativeSystemInfo", portable get_native_system_info),
@@ -37,6 +38,17 @@ pub static APIS: [Api; 8] = [
     api!(Kernel32, "GetActiveProcessorCount", processors_in_group),
     api!(Kernel32, "GetMaximumProcessorCount", processors_in_group),
 ];
+
+/// 大きいページの最小の大きさ (x86 の PAE の 2MB。guest/largepage.golden)。
+const LARGE_PAGE: u32 = 0x20_0000;
+
+/// `GetLargePageMinimum`。
+///
+/// # 契約
+/// - 後: 最後のエラーを変えずに [`LARGE_PAGE`] を返す @test(sake::guests largepage::the_default_host_matches_windows)
+const fn large_page_minimum(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+    Ok(Reply::Return(LARGE_PAGE))
+}
 
 /// 見せる処理器の組の数 (4 つの CPU は 1 つの組に収まる)。
 const GROUPS: u32 = 1;
