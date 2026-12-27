@@ -45,12 +45,16 @@ pub struct Asked {
     pub frequency: u32,
 }
 
+/// 今の画面の大きさ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Now(pub (u32, u32));
+
 /// 今の画面が `now` の大きさのとき、求めた設定があるか。
 ///
 /// # 契約
 /// - 拒む: 測った最大より大きい dmSize、欄の途中までの dmSize で縦横の両方を求めないもの、測っていない dmFields の旗、0 でない dmDisplayFlags なら、その場合 @kani(user_display_asked)
 /// - 後: dmFields に届かない dmSize なら真。欄の途中までの dmSize なら偽。それ以外は、求めた欄の全てに合う設定が番号の順の設定にあるか @kani(user_display_asked) @test(sake::guests cdstest::the_default_host_matches_windows) @test(switching_keeps_the_rules)
-pub fn available(asked: Asked, now: (u32, u32)) -> Result<bool, User32Case> {
+pub fn available(asked: Asked, now: Now) -> Result<bool, User32Case> {
     let has = |field: u32| asked.fields & field != 0;
     if asked.size <= SIZE_WITHOUT_FIELDS {
         return Ok(true);
@@ -64,8 +68,8 @@ pub fn available(asked: Asked, now: (u32, u32)) -> Result<bool, User32Case> {
     if asked.fields & !FIELDS_KNOWN != 0 || (has(FIELD_FLAGS) && asked.flags != 0) {
         return Err(User32Case::OtherDevModeFields);
     }
-    let width = if has(FIELD_WIDTH) { asked.place.0 } else { now.0 };
-    let height = if has(FIELD_HEIGHT) { asked.place.1 } else { now.1 };
+    let width = if has(FIELD_WIDTH) { asked.place.0 } else { now.0.0 };
+    let height = if has(FIELD_HEIGHT) { asked.place.1 } else { now.0.1 };
     let depth = if asked.bits == 24 { 32 } else { asked.bits };
     let deep = !has(FIELD_BITS) || DEPTHS.contains(&depth);
     let refreshed = !has(FIELD_FREQUENCY) || matches!(asked.frequency, DEFAULT_FREQUENCY | FREQUENCY);

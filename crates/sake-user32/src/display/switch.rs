@@ -16,6 +16,7 @@ use sake_user32_core::screenchange::{Announce, Monitor, Tops, View};
 use sake_user32_core::screenmode::Screens;
 
 use crate::User;
+use crate::display::pixels;
 use crate::family::listed;
 
 /// WM_DISPLAYCHANGE。
@@ -26,12 +27,6 @@ struct Desk<'a> {
     user: &'a mut User,
     surfaces: &'a mut WindowSurfaces,
     thread: ThreadId,
-}
-
-/// 画面の幅と高さの語。
-const fn pixels(screen: Screen) -> (u32, u32) {
-    let (width, height) = screen.size();
-    (width.cast_unsigned(), height.cast_unsigned())
 }
 
 impl Monitor for Desk<'_> {

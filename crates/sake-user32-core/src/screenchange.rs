@@ -9,7 +9,7 @@ mod calls;
 mod tests;
 
 use sake_core::end::Case;
-use sake_winapi::args::{Flags, Hwnd, Lresult};
+use sake_winapi::args::{Hwnd, Lresult};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, OrFault as _, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Step};
@@ -17,7 +17,7 @@ use sake_winapi::step::{Answer, Ask, Halt, Step};
 use crate::cases::User32Case;
 use crate::screenmode::{Screens, Text};
 
-pub use asked::{Asked, available};
+pub use asked::{Asked, Now, available};
 pub use calls::{ChangeDisplaySettingsA, ChangeDisplaySettingsExA, ChangeDisplaySettingsExW, ChangeDisplaySettingsW};
 
 /// CDS_TEST。
@@ -157,7 +157,7 @@ fn test(mut view: View<'_>, call: Call) -> Changed {
     let now = view.monitor.screens().now;
     let deep = fields & FIELD_BITS != 0 && matches!(bits, 8 | 16) && asked.size >= asked::SIZE_WHOLE;
     // 8・16 ビットの設定は 32 ビットのプログラムにだけある。
-    let there = available(asked, now).map_err(refused)? && !(deep && view.wide_program);
+    let there = available(asked, Now(now)).map_err(refused)? && !(deep && view.wide_program);
     let value = if there { SUCCESSFUL } else { BAD_MODE };
     Ok(Step::Done(if deep { Answer::fail(WinError::NO_MORE_FILES, value) } else { Answer::new(value) }))
 }
