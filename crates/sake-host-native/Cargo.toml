@@ -21,6 +21,7 @@ sake-num.workspace = true
 winapi-util.workspace = true
 
 [dev-dependencies]
+sake-trace.workspace = true
 proptest.workspace = true
 sake-harness.workspace = true
 sake-host-fake.workspace = true

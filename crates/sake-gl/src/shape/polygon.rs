@@ -244,7 +244,7 @@ impl Painter<'_> {
         };
         let [_, _, _, alpha] = bytes;
         let rounding = if self.has(Cap::Blend) { Rounding::Weighted(alpha) } else { Rounding::Scaled };
-        self.tile(&Fragment { color: bytes.map(f32::from), rounding, ..*fragment }, None);
+        self.pen.put_span(&Fragment { color: bytes.map(f32::from), rounding, ..*fragment });
     }
 
     /// 切った多角形 `corners` の、角ごとの辺の奥行きのずれ。

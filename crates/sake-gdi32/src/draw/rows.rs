@@ -1,124 +1,15 @@
-//! 転送先の画素を見ない転送 (SRCCOPY) の、行ごとの書き込み。
-//!
-//! 画素ごとに ROP と伸縮の写像を計算する [`super::paint`] を通さず、転送元の行をそのまま面の行へ写す。動画のように画面の
-//! 大きさの絵を毎回出すゲームでは、転送がほとんどの時間を占める (docs/measurements.md)。
+//! 行ごとの画素 ([`Rows`]) を面へ書く。
 
-use sake_num::{Absent, OrAbsent};
-use std::borrow::Cow;
-use std::ops::Range;
-
-use super::{Area, Pixels, ScaledBlit, band_of, band_range, read_target_band, scaled_span, write_band};
+use super::{Area, Pixels, band_of, band_range, read_target_band, write_band};
 use sake::end::End;
 use sake::guest::host_len;
 use sake::win::ctx::Ctx;
 use crate::{Bitmap, Format, Gdi, Hgdi};
 use crate::surface::Depth;
+use sake_gdi32_core::rows::{Rows, Strip, overlay};
 use sake_geom::Point;
 use crate::windowed::Pane;
 use sake::win::state;
-
-/// 転送先の矩形の行ごとの、転送先の形式の画素。
-pub(super) struct Rows<'a> {
-    pixels: Cow<'a, [u32]>,
-    /// 上の行から、行の画素の `pixels` の中の範囲 (同じ転送元の行を何度使ってもよい)。
-    rows: Vec<Range<usize>>,
-}
-
-impl<'a> Rows<'a> {
-    /// 幅 `width` の行が隙間なく並ぶ `pixels`。
-    ///
-    /// # 契約
-    /// - 後: 上から `width` 画素ずつの行 (端数の画素は使わない)。`width` が 0 なら行は無い @test(replaced_rows_match_pointwise)
-    pub(super) fn packed(pixels: &'a [u32], width: usize) -> Rows<'a> {
-        let count = pixels.len().checked_div(width).absent(Absent::DividedByZero, 0);
-        let rows = (0..count).map(|at| at.saturating_mul(width)..at.saturating_add(1).saturating_mul(width)).collect();
-        Rows { pixels: Cow::Borrowed(pixels), rows }
-    }
-
-    /// 伸縮の注文 `job` の、転送先の部分 `part` に写す画素。軸ごとの写像は一度だけ求め、等倍なら転送元の行をそのまま使い、
-    /// 他は転送元の行ごとに一度だけ組み立てる。
-    ///
-    /// # 契約
-    /// - 拒む: 転送元が sw × sh の並びでないか、転送先の画素のどれかが転送元の一画素に決まらなければ (畳む縮小) `None`
-    /// - 後: 部分の画素ごとに `scaled_pixel` と同じ値 @test(scaled_rows_match_pointwise)
-    pub(super) fn scaled(job: &ScaledBlit<'a>, part: Area) -> Option<Rows<'a>> {
-        let (width, height) = (usize::try_from(job.sw).ok()?, usize::try_from(job.sh).ok()?);
-        if job.pixels.len() != width.checked_mul(height)? {
-            return None;
-        }
-        let columns = (part.left..part.right).map(|x| mapped(x.checked_sub(job.area.left)?, job.sw, job.dw, job.mode, job.sh == job.dh)).collect::<Option<Vec<_>>>()?;
-        let lines = (part.top..part.bottom).map(|y| mapped(y.checked_sub(job.area.top)?, job.sh, job.dh, job.mode, job.sw == job.dw)).collect::<Option<Vec<_>>>()?;
-        let first = columns.first().copied().absent(Absent::Empty, 0);
-        if columns.iter().zip(first..).all(|(column, at)| *column == at) {
-            let rows = lines.iter().map(|line| {
-                let start = line.checked_mul(width)?.checked_add(first)?;
-                Some(start..start.checked_add(columns.len())?)
-            });
-            return Some(Rows { pixels: Cow::Borrowed(job.pixels), rows: rows.collect::<Option<_>>()? });
-        }
-        let mut pixels = Vec::new();
-        let mut rows: Vec<Range<usize>> = Vec::with_capacity(lines.len());
-        let mut previous = None;
-        for line in lines {
-            if previous != Some(line) {
-                let start = line.checked_mul(width)?;
-                let source = job.pixels.get(start..start.checked_add(width)?)?;
-                for column in &columns {
-                    pixels.push(*source.get(*column)?);
-                }
-                previous = Some(line);
-            }
-            rows.push(pixels.len().saturating_sub(columns.len())..pixels.len());
-        }
-        Some(Rows { pixels: Cow::Owned(pixels), rows })
-    }
-
-    /// 上から `at` 番目の行。
-    ///
-    /// # 契約
-    /// - 拒む: 行が無ければ `None`
-    /// - 後: 行の画素の並び @test(replaced_rows_match_pointwise)
-    pub(super) fn row(&self, at: usize) -> Option<&[u32]> {
-        self.pixels.get(self.rows.get(at)?.clone())
-    }
-
-    /// 組み立てた画素の数 (転送元をそのまま使うなら 0)。
-    #[cfg(test)]
-    pub(super) const fn built(&self) -> usize {
-        match &self.pixels {
-            Cow::Borrowed(_) => 0,
-            Cow::Owned(pixels) => pixels.len(),
-        }
-    }
-}
-
-/// 転送先の一つの軸の位置 `at` に写る、転送元のただ一つの位置。
-///
-/// # 契約
-/// - 拒む: 指定先が範囲外か、通常の写像が一画素を選べなければ None
-/// - 後: 通常の伸縮転送と同じ転送元の画素番号 @test(scaled_rows_match_pointwise)
-fn mapped(at: i64, src: i64, dst: i64, mode: u32, other_unscaled: bool) -> Option<usize> {
-    if !(0..dst).contains(&at) {
-        return None;
-    }
-    let span = scaled_span(at, src, dst, mode, other_unscaled).ok()?;
-    if !(0..src).contains(&span.start) || span.end.checked_sub(span.start)? != 1 {
-        return None;
-    }
-    usize::try_from(span.start).ok()
-}
-
-/// 面の一行の列 `left` からの 32 ビットの画素 `line` のうち、列 `from` からの `row` と重なる所を `row` の画素にする。
-///
-/// # 契約
-/// - 後: 重なる列の画素は `row` の対応する値、他は前のまま @test(an_overlaid_row_changes_only_the_shared_columns)
-#[flux_rs::spec(fn(&mut [[u8; 4]], usize, &[u32], usize) -> ())]
-pub(super) fn overlay(line: &mut [[u8; 4]], left: usize, row: &[u32], from: usize) {
-    let shown = row.get(left.saturating_sub(from)..).absent_default(Absent::PastEnd);
-    for (quad, raw) in line.iter_mut().skip(from.saturating_sub(left)).zip(shown) {
-        *quad = raw.to_le_bytes();
-    }
-}
 
 /// カラー装置ビットマップの矩形を `rows` の画素にする。
 ///
@@ -178,7 +69,7 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, area: Area, r
         let (top, left) = (host_len(top), host_len(left));
         return ctx.dll_mut().windows.cover(*hwnd, |y, from, line| {
             if let Some(row) = y.checked_sub(top).and_then(|at| rows.row(at)) {
-                overlay(line.as_chunks_mut::<4>().0, from, row, left);
+                overlay(line.as_chunks_mut::<4>().0, from, Strip { from: left, row });
             }
         }).ok_or(state("DC のウィンドウが無い"));
     }

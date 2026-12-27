@@ -25,6 +25,26 @@ pub const DATE: u16 = 7;
 /// VT_DECIMAL。
 pub const DECIMAL: u16 = 0xE;
 
+/// 64 ビットの値の、下の 32 ビットと上の 32 ビット。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Halves {
+    /// 下の 32 ビット。
+    pub low: u32,
+    /// 上の 32 ビット。
+    pub high: u32,
+}
+
+impl Halves {
+    /// 一つの 64 ビットの値。
+    #[must_use]
+    pub fn joined(self) -> u64 {
+        u64::from(self.high) << 32 | u64::from(self.low)
+    }
+}
+
+#[cfg(test)]
+mod tests;
+
 /// 変えられない理由。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Refused {

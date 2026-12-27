@@ -181,3 +181,12 @@ RegQueryValueExA の戻り値・型・バイト数・4 バイトの受け取り�
 - イベントは、DACL を引くと中身の無い記述子が返って最後のエラーが ERROR_INVALID_HANDLE になり、置くと ERROR_NO_SECURITY_ON_OBJECT。
 - フォルダーのハンドルで置いた DACL は下に受け継がれる。開いた後に名前を変えたファイルには、そのハンドルで置ける。
 - 成功と失敗の最後のエラーは名前で引く関数と同じで、引く成功は 87、DACL を置く成功は 1008、所有者と組だけを置く成功は変えない。
+
+## 資格情報を名前に直す関数 (guest/credmarshal.golden、rawptr.golden)
+
+- 名前は `@@`、種類の 1 文字 (1 から 5 が `B`〜`F`)、中身。BinaryBlob (3) は種類の文字の後に 07 08 0C 0A 0D、BinaryBlobForSystem (5) は 08 07 0C 0A 0D の 5 文字が入る。
+- CredUnmarshalCredential は BinaryBlob (3) の名前を読まない。Marshal が作った名前をそのまま渡しても ERROR_INVALID_PARAMETER。
+- 種類の文字が 64 文字の表にあれば、中身が読めなくても種類の受け取り先にその値を書く。
+- A 版でも構造体の中の利用者の名前は UTF-16。A と W の違いは直した名前の文字の幅だけ。
+- CredGetSessionTypes は種類 1 から 6 に 3、0 と 7 以上に 0。NULL の配列は数が 0 でも 1780。成功すると最後のエラーは 0。
+- CredFree に読めない番地を渡すと、LocalFree と同じに ERROR_NOACCESS。

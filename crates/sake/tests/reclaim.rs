@@ -14,7 +14,7 @@ use sake::run::{ExeName, Options, Program, Reference};
 use sake::run::{Slice, Wait};
 use sake::session::{Advanced, Flow, Started};
 use sake_windows::{Run, Session};
-use sake::trace::Event;
+use sake_trace::Event;
 use sake_testkit::{HEADLESS, HEADLESS_DATA, HEADLESS_EXIT};
 
 fn host(behavior: Behavior, data: &[u8]) -> FakeHost {

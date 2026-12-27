@@ -573,6 +573,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "roxmltree"
+version = "0.21.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
 name = "rsa"
 version = "0.9.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -702,6 +711,7 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-user32",
+ "sake-win64",
 ]
 
 [[package]]
@@ -1597,6 +1607,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-trace"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-core",
+ "sake-crt",
+ "sake-num",
+ "sake-ordered",
+ "sha2",
+]
+
+[[package]]
 name = "sake-user32"
 version = "0.1.0"
 dependencies = [
@@ -1739,6 +1763,7 @@ dependencies = [
  "sake-save",
  "sake-services",
  "sake-shlwapi",
+ "sake-trace",
  "sake-user32",
  "sake-windowscodecs",
  "sake-winmm",
@@ -1767,6 +1792,7 @@ name = "sake-windowscodecs-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "roxmltree",
  "sake-image",
  "sake-num",
  "sake-save",

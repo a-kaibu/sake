@@ -1,7 +1,7 @@
 //! ヒープの覚えの試験: 8 バイトの単位の一つずつに持ち主を書いた地図に、乱数で作った呼び出しの列を同じ順に当てる。
 
 use sake_geom::Span;
-use super::{Align, Block, Heap};
+use super::{Align, Block, Growth, Heap, Tail};
 use super::walk::{Kind, Step, walk};
 use proptest::prelude::*;
 
@@ -183,5 +183,26 @@ proptest! {
         prop_assert!(covered.windows(2).all(|pair| pair[0] <= pair[1]));
         let inside = REGIONS[0].saturating_add(1);
         prop_assert_eq!(walk(&heap, &areas, Some((inside, Kind::Region))), Step::Stale);
+    }
+}
+
+proptest! {
+    #[test]
+    fn growth_fits_the_reservation(committed in 0u32..0x1000_0000, room in 0u32..0x10_0000, capacity in 0u32..0x10_0000, align in 8u32..=16) {
+        let growth = Growth { end: committed.saturating_add(room), committed, capacity, align, page: 0x1000 };
+        let need = u64::from(capacity).saturating_add(u64::from(align));
+        let len = need.div_ceil(0x1000).saturating_mul(0x1000);
+        prop_assert_eq!(growth.len().map(u64::from), (len <= u64::from(room)).then_some(len));
+        prop_assert_eq!(growth.is_empty(), growth.len().is_none_or(|len| len == 0));
+        if let Some(len) = growth.len() {
+            prop_assert!(growth.after(len) <= growth.end && growth.after(len).saturating_sub(committed) == len);
+        }
+    }
+
+    #[test]
+    fn the_tail_starts_after_the_old_bytes(target in 0u32..0x1000_0000, old in 0u32..0x10_0000, size in 0u32..0x10_0000) {
+        let tail = Tail { target, old, size }.zeroed();
+        prop_assert_eq!(tail.start.saturating_sub(target), old);
+        prop_assert_eq!(tail.len, size.saturating_sub(old));
     }
 }
