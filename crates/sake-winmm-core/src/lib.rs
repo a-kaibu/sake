@@ -11,5 +11,6 @@ pub mod code;
 pub mod mmio;
 pub mod movie;
 pub mod unit;
+pub mod wasapi;
 pub mod wave;
 pub mod words;

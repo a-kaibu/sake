@@ -185,7 +185,7 @@ impl PublicKey {
     pub const fn pad_flags(&self, requested: u32) -> PadFlags {
         match (self.algorithm(), requested) {
             (Algorithm::Rsa, 0) => PadFlags(PAD_PSS),
-            (Algorithm::Rsa | Algorithm::Ecdsa { .. }, _) => PadFlags(requested),
+            (Algorithm::Rsa | Algorithm::Ecdsa { .. } | Algorithm::Ecdh { .. }, _) => PadFlags(requested),
         }
     }
 
@@ -201,7 +201,7 @@ impl PublicKey {
         }
         match self.algorithm() {
             Algorithm::Rsa => self.verify_rsa(padding, flags, hash, signature),
-            Algorithm::Ecdsa { curve } => {
+            Algorithm::Ecdsa { curve } | Algorithm::Ecdh { curve } => {
                 // 旗は 0 か BCRYPT_PAD_PKCS1 を受け、padding info は受けない。
                 if (flags.0 != 0 && flags.0 != PAD_PKCS1) || padding != Padding::None || signature.len() != curve.size().saturating_mul(2) {
                     return Some(INVALID_PARAMETER);

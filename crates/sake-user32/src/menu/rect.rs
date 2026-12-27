@@ -18,7 +18,8 @@ use super::super::frame::Insets;
 use super::super::{Hwnd, Rect};
 use super::super::seq::{self, Check, Done, Param, Send, Step};
 use super::item::MFT_RIGHTJUSTIFY;
-use super::{BAR_EXTRA, ITEM_HEIGHT, LAYOUT, Measure, WM_UAHINITMENU, WRAP_ROOM, widths};
+use super::{ITEM_HEIGHT, LAYOUT, Measure, WM_UAHINITMENU, widths};
+use sake_user32_core::menubar::{Row, Strip, justify, layout, on_screen};
 use sake::end::End;
 use sake::win::api::{Api, At, unsupported};
 use sake_gdi32::Hgdi;
@@ -133,53 +134,8 @@ fn item_rect(ctx: &mut Ctx<'_, '_, User>, relaying: Relaying) -> Result<Reply, E
         return Err(unsupported(API, User32Case::ItemOutOfRange));
     };
     let (left, top) = (window.window.left, window.window.top);
-    let screen = Rect { left: found.left.saturating_add(left), top: found.top.saturating_add(top), right: found.right.saturating_add(left), bottom: found.bottom.saturating_add(top) };
+    let screen = on_screen(*found, Point { x: left, y: top });
     super::super::frame::write_rect(ctx, relaying.at, relaying.rect, screen, 1)
-}
-
-/// 右寄せ (MFT_RIGHTJUSTIFY) の初めの項目から後ろの項目 `items` を、後ろから順に右の端 `right` へ詰める。行の上下は変えない。
-///
-/// Windows 実機 (guest/menuright.golden) は、後ろから詰めた位置と並べた位置を符号の無い数として比べ、大きいときだけ移す。
-/// 折り返した前の行の項目は、詰めた位置が左の端より左になれば負の位置へ移り、0 以上で並べた位置より左なら動かない。
-///
-/// # 契約
-/// - 後: 幅と上下は変えない。最後の行の項目は右の端まで詰める @test(sake::guests menuright::the_default_host_matches_windows)
-fn justify(items: &mut [Rect], right: i32) {
-    let mut edge = right;
-    for item in items.iter_mut().rev() {
-        let width = item.right.saturating_sub(item.left);
-        let left = edge.saturating_sub(width);
-        if left.cast_unsigned() > item.left.cast_unsigned() {
-            item.left = left;
-            item.right = edge;
-        }
-        edge = left;
-    }
-}
-
-/// 項目を左から並べる。`at` は行の左端 (`left`) と最初の行の上 (`top`)、`right` は行の右端 (ウィンドウの左上からの座標)。
-///
-/// # 契約
-/// - 拒む: 行の初めの項目が一つで行に収まらなければ `End`
-/// - 後: 各項目の長方形と、メニューの行の全体の高さ (行の数 × ITEM_HEIGHT + 1)。項目は右が `right - WRAP_ROOM` を越えれば次の行の左へ移る @test(sake::guests menu::the_default_host_matches_windows)
-pub fn layout(widths: &[i32], at: Point<i32>, right: i32) -> Result<(Vec<Rect>, i32), End> {
-    let Point { x: left, y: top } = at;
-    let limit = right.saturating_sub(WRAP_ROOM);
-    let mut rects = Vec::with_capacity(widths.len());
-    let (mut x, mut y, mut lines) = (left, top, 1i32);
-    for &width in widths {
-        if x != left && x.saturating_add(width) > limit {
-            x = left;
-            y = y.saturating_add(ITEM_HEIGHT);
-            lines = lines.saturating_add(1);
-        }
-        if x.saturating_add(width) > limit {
-            return Err(unsupported(LAYOUT, User32Case::ItemOverflowsRow));
-        }
-        rects.push(Rect { left: x, top: y, right: x.saturating_add(width), bottom: y.saturating_add(ITEM_HEIGHT) });
-        x = x.saturating_add(width);
-    }
-    Ok((rects, lines.saturating_mul(ITEM_HEIGHT).saturating_add(BAR_EXTRA)))
 }
 
 /// 幅 `width` のウィンドウ `hwnd` のメニューの行を並べる (覚えない)。
@@ -193,7 +149,8 @@ pub(super) fn bar_layout(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, width: i32) -> Res
     let insets = super::super::frame::window_insets("DefWindowProcA", super::super::frame::era("DefWindowProcA", ctx.core())?, window)?;
     let item_widths: Vec<i32> = widths(ctx, handle)?.into_iter().map(|(_, item)| item).collect();
     let right = width.saturating_sub(insets.border);
-    let (mut items, height) = layout(&item_widths, Point { x: insets.border, y: insets.top }, right)?;
+    let strip = Strip { at: Point { x: insets.border, y: insets.top }, right, item_height: ITEM_HEIGHT };
+    let Row { mut items, height } = layout(&item_widths, strip).map_err(|_| unsupported(LAYOUT, User32Case::ItemOverflowsRow))?;
     let menu = ctx.dll().menus.bar(handle).ok_or(unsupported(LAYOUT, User32Case::DestroyedMenu))?;
     if let Some(from) = menu.items.iter().position(|item| item.kind.has(MFT_RIGHTJUSTIFY))
         && let Some(tail) = items.get_mut(from..)

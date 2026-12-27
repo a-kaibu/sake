@@ -3,6 +3,7 @@
 //! 写しは作ったときの一覧で、後から変わらない。並びは EnumProcessModules と同じで先頭は実行ファイル (guest/toolmod.golden)。
 //! ANSI の `Module32Next` は th32ProcessID を書かない (実機は入れ物の値のまま)。
 
+use sake_kernel32_core::memory::regions::At as Offset;
 use sake_kernel32_core::process::Width;
 
 use super::{filled, opened};
@@ -44,7 +45,7 @@ const PROCESS_AT: usize = 4;
 fn image_size(ctx: &mut Ctx<'_, '_, Kernel32>, base: u32) -> Result<u32, End> {
     let word = |ctx: &mut Ctx<'_, '_, Kernel32>, at: u32| ctx.read_or_raise::<u32>(Va::new(at))?.map_err(|_| state("モジュールの見出しを読めない"));
     let header = word(ctx, base.wrapping_add(0x3C))?;
-    word(ctx, base.wrapping_add(header).wrapping_add(0x50))
+    word(ctx, Offset { base: Offset { base, offset: header }.address(), offset: 0x50 }.address())
 }
 
 /// 今のモジュールの一覧。

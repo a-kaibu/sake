@@ -8,6 +8,8 @@
 //! - 本文の Static は (7, 14) から、幅は箱の幅 - 27、高さは行の数 × 8 + 1 (本文が空なら 2)。
 //! - 箱の高さは Static の高さ + 53。ボタンは下から 20 の所に 50 × 14 で、右の端から 10 を空けて右に寄せる。
 
+use sake_geom::Rect;
+
 /// ダイアログの単位の横の基準 (画素)。
 pub const BASE_X: i32 = 6;
 /// ダイアログの単位の縦の基準 (画素)。本文の 1 行の高さでもある。
@@ -342,6 +344,101 @@ pub fn origin(screen: i32, room: i32, units: (i32, i32)) -> Option<(i32, i32)> {
     Some((scaled(x.max(0), BASE_X, 4)?, scaled(y.max(0), BASE_Y, 8)?))
 }
 
+/// 本文の下の、ボタンを置く帯の高さ (画素)。
+const STRIP: i64 = 42;
+
+/// 作業の領域の高さに足す、箱を置く縦の余地 (画素)。
+const ROOM_MARGIN: i32 = 15;
+
+/// 箱を置く画面の幅と縦の余地。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Room {
+    /// 画面の幅。
+    pub across: i32,
+    /// 縦の余地。
+    pub down: i32,
+}
+
+/// 作業の領域 `work` での [`origin`] に渡す幅と余地。
+///
+/// # 契約
+/// - 後: 幅は領域の幅、余地は領域の高さ + 15 (端で止まる) @test(the_room_is_the_work_area_and_a_margin)
+#[must_use]
+pub const fn room(work: Rect<i32>) -> Room {
+    Room { across: work.right.saturating_sub(work.left), down: work.bottom.saturating_sub(work.top).saturating_add(ROOM_MARGIN) }
+}
+
+/// 背景を上の白と下の帯に分ける行。
+///
+/// # 契約
+/// - 後: 高さから帯の高さを引いた行 (0 より上) @test(the_strip_is_at_the_bottom)
+#[must_use]
+pub fn split(height: i64) -> i64 {
+    height.saturating_sub(STRIP).max(0)
+}
+
+/// WM_COMMAND の `wparam` が BN_CLICKED なら、ボタンの番号。
+///
+/// # 契約
+/// - 後: 上位の 16 ビット (通知の番号) が 0 なら下位の 16 ビット、他は `None` @test(only_clicks_name_a_button)
+#[must_use]
+pub const fn clicked(wparam: u32) -> Option<u32> {
+    let [low0, low1, high0, high1] = wparam.to_le_bytes();
+    match (high0, high1) {
+        (0, 0) => Some(u32::from_le_bytes([low0, low1, 0, 0])),
+        _ => None,
+    }
+}
+
+/// 本文の字の平均の幅 `average` のときのタブの間隔。
+///
+/// # 契約
+/// - 拒む: 32 ビットに収まらなければ `None`
+/// - 後: 平均の幅の 8 倍 @test(tabs_stop_at_multiples)
+#[must_use]
+pub const fn tab_width(average: i32) -> Option<i32> {
+    average.checked_mul(8)
+}
+
+/// 左端からの位置 `x` の次の、幅 `tab` ごとのタブの位置 (`tab` が 0 以下なら `x`)。
+///
+/// # 契約
+/// - 後: `tab` が正なら `x` より右の最初の倍数 (負でない `x`)、他は `x` @test(tabs_stop_at_multiples)
+#[must_use]
+pub const fn tab_stop(Step { x, by: tab }: Step) -> i64 {
+    match x.checked_div(tab) {
+        Some(passed) if tab > 0 => passed.saturating_add(1).saturating_mul(tab),
+        _ => x,
+    }
+}
+
+/// 行の中の位置 `x` と、そこからの幅 `by`。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Step {
+    /// 位置。
+    pub x: i64,
+    /// 幅。
+    pub by: i64,
+}
+
+/// 幅 `by` の字の後の位置。
+///
+/// # 契約
+/// - 後: 和 (端で止まる) @test(tabs_stop_at_multiples)
+#[must_use]
+pub const fn past(Step { x, by }: Step) -> i64 {
+    x.saturating_add(by)
+}
+
+/// 本文の `row` 行目の上端。
+///
+/// # 契約
+/// - 後: 行の数に [`BASE_Y`] を掛けた値 (端で止まる) @test(tabs_stop_at_multiples)
+#[must_use]
+pub fn line_top(row: i64) -> i64 {
+    row.saturating_mul(i64::from(BASE_Y))
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -358,8 +455,41 @@ mod tests {
         assert_eq!([beside(0, 3, Way::Previous), beside(2, 3, Way::Next), beside(0, 1, Way::Next)], [2, 0, 0]);
     }
 
-    use super::{Count, Glyph, Layout, WRAP, layout, wrap};
+    use super::{Count, Glyph, Layout, Room, Step, WRAP, clicked, layout, line_top, past, room, split, tab_stop, tab_width, wrap};
     use proptest::prelude::*;
+    use sake_geom::Rect;
+
+    proptest! {
+        #[test]
+        fn the_room_is_the_work_area_and_a_margin(left in -1000i32..1000, top in -1000i32..1000, width in 0i32..4000, height in 0i32..4000) {
+            let work = Rect { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
+            prop_assert_eq!(room(work), Room { across: width, down: height.saturating_add(15) });
+        }
+
+        #[test]
+        fn the_strip_is_at_the_bottom(height in any::<i64>()) {
+            let got = split(height);
+            prop_assert_eq!(got, height.saturating_sub(42).max(0));
+        }
+
+        #[test]
+        fn only_clicks_name_a_button(wparam in any::<u32>()) {
+            prop_assert_eq!(clicked(wparam), (wparam >> 16 == 0).then_some(wparam & 0xFFFF));
+        }
+
+        #[test]
+        fn tabs_stop_at_multiples(x in 0i64..100_000, tab in -10i64..500, average in any::<i32>(), row in 0i64..1000) {
+            let got = tab_stop(Step { x, by: tab });
+            if tab > 0 {
+                prop_assert!(got > x && got.saturating_sub(x) <= tab && got.checked_rem(tab) == Some(0));
+            } else {
+                prop_assert_eq!(got, x);
+            }
+            prop_assert_eq!(tab_width(average).map(i64::from), i32::try_from(i64::from(average).saturating_mul(8)).ok().map(i64::from));
+            prop_assert_eq!(past(Step { x, by: tab }), x.saturating_add(tab));
+            prop_assert_eq!(line_top(row), row.saturating_mul(13));
+        }
+    }
 
     /// (本文の幅, 行, 題名の幅, ボタン, クライアントの大きさ, Static の大きさ, ボタンの左端)。
     type Case = (i32, i32, i32, Count, (i32, i32), (i32, i32), &'static [i32]);

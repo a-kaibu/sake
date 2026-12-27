@@ -19,7 +19,6 @@ mod field;
 mod ink;
 pub mod paint;
 pub(super) mod bar;
-mod document;
 pub(super) mod list;
 mod rich;
 pub mod stream;
