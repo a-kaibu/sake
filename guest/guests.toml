@@ -2303,6 +2303,11 @@ about = "SHChangeNotify の関連付けの知らせの後のラストエラー�
 golden = true
 
 [[guest]]
+name = "shchange3"
+about = "どの shell32 の呼び出しの後から関連付けの知らせのラストエラーが 0 になるかを子プロセスごとに見るゲスト (`guest/shchange3.c`)。"
+golden = true
+
+[[guest]]
 name = "moveprogress"
 about = "MoveFileWithProgress で同じボリュームの中を移すゲスト (`guest/moveprogress.c`)。"
 golden = true
