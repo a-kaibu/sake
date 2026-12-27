@@ -18,16 +18,12 @@ const VERTEX_SHADER: u32 = 0x8b31;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Shader {
     /// 段の語。
-    #[save(1)]
     pub(crate) word: u32,
     /// 渡されたソース。
-    #[save(2)]
     pub(crate) source: Vec<u8>,
     /// コンパイルに成功したときのソース。
-    #[save(3)]
     pub(crate) compiled: Option<Vec<u8>>,
     /// 消すように言われたが、プログラムに付いている。
-    #[save(4)]
     pub(crate) doomed: bool,
 }
 
@@ -35,10 +31,8 @@ pub struct Shader {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Stages {
     /// 頂点。
-    #[save(1)]
     pub vertex: Option<Vec<u8>>,
     /// 画素。
-    #[save(2)]
     pub fragment: Option<Vec<u8>>,
 }
 
@@ -46,19 +40,14 @@ pub struct Stages {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Program {
     /// 付けたシェーダーの名前。付けた順。
-    #[save(1)]
     pub(crate) attached: Vec<u32>,
     /// 最後のリンクの成果。失敗か、まだなら無い。
-    #[save(2)]
     pub(crate) linked: Option<Stages>,
     /// glValidateProgram の答え。
-    #[save(3)]
     pub(crate) validated: bool,
     /// 消すように言われたが、使っている文脈がある。
-    #[save(4)]
     pub(crate) doomed: bool,
     /// このプログラムを使っている文脈の数。
-    #[save(5)]
     pub(crate) users: u32,
 }
 
@@ -66,11 +55,9 @@ pub struct Program {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Object {
     /// シェーダー。
-    #[save(1)]
-    Shader(#[save(1)] Shader),
+    Shader(Shader),
     /// プログラム。
-    #[save(2)]
-    Program(#[save(1)] Program),
+    Program(Program),
 }
 
 /// コンパイルの結果。
@@ -86,7 +73,6 @@ pub enum Compiled {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Shaders {
     /// 名前ごとのもの。
-    #[save(1)]
     objects: Box<BTreeMap<u32, Object>>,
 }
 
