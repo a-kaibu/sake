@@ -11,6 +11,7 @@ pub mod blend;
 pub mod colorref;
 pub mod dash;
 pub mod extpen;
+pub mod fnt;
 pub mod halftone;
 pub mod letters;
 pub mod line;
