@@ -14,6 +14,17 @@ use crate::grow::Repaint;
 use crate::{Hwnd, Rect, User, moving};
 use sake::win::{Reply, state};
 
+/// 値の引数で送るメッセージの語。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Words {
+    /// 番号。
+    pub message: u32,
+    /// 一つ目の引数。
+    pub wparam: u32,
+    /// 二つ目の引数。
+    pub lparam: u32,
+}
+
 /// 送る間だけのウィンドウの DC (クライアントの全体に描ける。メニューの行のメッセージの UAHMENU の DC)。
 ///
 /// # 契約

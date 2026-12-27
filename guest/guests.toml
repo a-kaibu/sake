@@ -13113,3 +13113,10 @@ name = "gl2multi"
 about = "OpenGL 2.x の複数のテクスチャを確かめるゲスト (`guest/gl2multi.c`)。"
 golden = true
 compat = true
+
+[[guest]]
+name = "listclick"
+about = "隠れた SysListView32 のマウスのボタンが送る知らせと選びを問うゲスト (`guest/listclick.c`)。"
+golden = true
+behaviors = "none"
+exit = 42

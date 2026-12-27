@@ -29,7 +29,7 @@ use crate::cases::User32Case;
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
 use super::super::child::WM_PARENTNOTIFY;
 use super::super::control::{WM_GETDLGCODE, WM_GETFONT, WM_SETFONT};
-use super::super::input::{WM_KEYDOWN, WM_KEYUP};
+use super::super::input::{WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP};
 use super::super::input::api::WM_CHAR;
 use super::super::derived::WM_QUERYUISTATE;
 use super::super::defproc::{NF_QUERY, NFR_ANSI, WM_NOTIFY, WM_NOTIFYFORMAT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a, WM_SHOWWINDOW};
@@ -37,6 +37,15 @@ use super::super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::super::seq::{self, Check, Param, Send, Step};
 use super::{Inherited, Holder, application, holder, text_at};
 use super::tab::cut;
+
+mod note;
+mod press;
+mod tracking;
+
+pub use note::{Ask, Note};
+pub(crate) use note::{answered, ask_bytes, note_bytes};
+pub(crate) use tracking::{awaiting, deliver};
+use press::{Pressing, button_down};
 
 const API: &str = "ListViewProc";
 /// SysListView32 の名前を比べるための形。
@@ -85,9 +94,19 @@ const LVN_GETDISPINFOA: u32 = 0xFFFF_FF6A;
 const LVN_KEYDOWN: u32 = 0xFFFF_FF65;
 const LVN_ITEMACTIVATE: u32 = 0xFFFF_FF8E;
 const NM_RETURN: u32 = 0xFFFF_FFFC;
-/// LVKF_*。
-const LVKF_CONTROL: u32 = 0x0002;
-const LVKF_SHIFT: u32 = 0x0004;
+const NM_SETFOCUS: u32 = 0xFFFF_FFF9;
+const NM_KILLFOCUS: u32 = 0xFFFF_FFF8;
+const WM_SETFOCUS: u32 = 0x0007;
+const WM_KILLFOCUS: u32 = 0x0008;
+const WM_CONTEXTMENU: u32 = 0x007B;
+const WM_MOUSEMOVE: u32 = 0x0200;
+const WM_LBUTTONDBLCLK: u32 = 0x0203;
+const WM_RBUTTONDOWN: u32 = 0x0204;
+const WM_RBUTTONUP: u32 = 0x0205;
+const WM_RBUTTONDBLCLK: u32 = 0x0206;
+const WM_CAPTURECHANGED: u32 = 0x0215;
+const WM_IME_SETCONTEXT: u32 = 0x0281;
+const WM_IME_NOTIFY: u32 = 0x0282;
 /// DLGC_WANTARROWS と DLGC_WANTCHARS。
 const DLGC_WANTS: u32 = 0x0081;
 /// 仮想キー。
@@ -174,6 +193,9 @@ pub struct ListView {
     /// 行の高さ (画素)。
     #[save(11, absent = 16)]
     line: u32,
+    /// ボタンが離れるのを待っている押し方。
+    #[save(12, absent = None)]
+    pressing: Option<Pressing>,
 }
 
 impl ListView {
@@ -208,70 +230,6 @@ impl Row {
             *cell = text;
         }
     }
-}
-
-/// 親へ送る NMLISTVIEW の中身 (送るときの一覧の状態で作る)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Note {
-    /// LVN_ITEMCHANGING (状態)。
-    #[save(1)]
-    Changing(#[save(1)] Change),
-    /// LVN_ITEMCHANGED (状態)。`was` は変える前の、変える欄の値。
-    #[save(2)]
-    Changed {
-        #[save(1)]
-        change: Change,
-        #[save(2)]
-        was: u32,
-    },
-    /// 文字か利用者の値を替える前後の知らせ。
-    #[save(3)]
-    Edited {
-        /// 項目。
-        #[save(1)]
-        item: u32,
-        /// 後の知らせか。
-        #[save(2)]
-        after: bool,
-        /// uChanged。
-        #[save(3)]
-        changed: u32,
-    },
-    /// LVN_INSERTITEM。
-    #[save(4)]
-    Inserted(#[save(1)] u32),
-    /// LVN_DELETEITEM。
-    #[save(5)]
-    Deleting(#[save(1)] u32),
-    /// LVN_DELETEALLITEMS。
-    #[save(6)]
-    DeletingAll,
-    /// LVN_KEYDOWN。
-    #[save(7)]
-    Key(#[save(1)] u32),
-    /// NM_RETURN。
-    #[save(8)]
-    Return,
-    /// LVN_ITEMACTIVATE。
-    #[save(9)]
-    Activate(#[save(1)] Held),
-}
-
-/// 親に文字を問う NMLVDISPINFO の中身。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Ask {
-    /// 項目。
-    #[save(1)]
-    item: u32,
-    /// 副項目。
-    #[save(2)]
-    subitem: u32,
-    /// 呼び出し側の入れ物。
-    #[save(3)]
-    buffer: u32,
-    /// 入れ物の大きさ。
-    #[save(4)]
-    room: u32,
 }
 
 /// 親の答えを待って進める段。
@@ -381,6 +339,9 @@ pub enum Act {
     /// キーの動きの後で、項目を見えるようにする。
     #[save(17)]
     Show(#[save(1)] u32),
+    /// マウスのボタンの段。
+    #[save(18)]
+    Press(#[save(1)] press::Press),
 }
 
 /// CreateWindowExA で作る SysListView32。
@@ -416,75 +377,6 @@ const fn then(list: Hwnd, act: Act) -> Step {
 /// 状態を変える段。
 const fn commit(list: Hwnd, apply: Change, told: Change) -> Step {
     then(list, Act::Commit { apply, told })
-}
-
-/// NMLISTVIEW の中身。
-///
-/// # 契約
-/// - 拒む: 一覧の無いウィンドウなら `End`
-/// - 後: 知らせ `note` の欄。利用者の値は項目のもの (LVN_INSERTITEM と LVN_DELETEALLITEMS は 0) @test(sake::guests listview::the_default_host_matches_windows)
-pub(crate) fn note_bytes(user: &User, hwnd: Hwnd, note: Note) -> Result<Vec<u8>, End> {
-    let Some(Inherited::List(list)) = user.inherited.get(&hwnd) else {
-        return Err(unsupported(API, User32Case::DerivedControlState));
-    };
-    match note {
-        Note::Key(vk) => {
-            // NMLVKEYDOWN は詰めた形で、仮想キー (2 バイト) の後の flags は 0。
-            let mut block = le_bytes(&[hwnd.0, list.id, LVN_KEYDOWN]);
-            block.extend(vk.to_le_bytes().into_iter().take(2));
-            block.extend_from_slice(&[0; 4]);
-            return Ok(block);
-        }
-        Note::Return => return Ok(le_bytes(&[hwnd.0, list.id, NM_RETURN])),
-        Note::Activate(held) => {
-            // 実機の uNewState・uOldState・lParam は定まらない値で、ここでは 0。ptAction はキーなら (-1, -1)。
-            let focused = model::next(&list.states(), None, model::FOCUSED).absent(Absent::NotFound, NONE);
-            let flags = if held.control { LVKF_CONTROL } else { 0 } | if held.shift { LVKF_SHIFT } else { 0 };
-            return Ok(le_bytes(&[hwnd.0, list.id, LVN_ITEMACTIVATE, focused, 0, 0, 0, 0, NONE, NONE, 0, flags]));
-        }
-        Note::Changing(_) | Note::Changed { .. } | Note::Edited { .. } | Note::Inserted(_) | Note::Deleting(_) | Note::DeletingAll => {}
-    }
-    let param = |item| list.row(item).map(|row| row.param).ok_or(sake::win::state("知らせる項目が無い"));
-    let (code, item, new, old, changed, param) = match note {
-        Note::Changing(change) => {
-            let held = list.row(change.item).map(|row| row.state).ok_or(sake::win::state("知らせる項目が無い"))?;
-            (LVN_ITEMCHANGING, change.item, change.bits, change.current(held), LVIF_STATE, param(change.item)?)
-        }
-        Note::Changed { change, was } => (LVN_ITEMCHANGED, change.item, change.bits, was, LVIF_STATE, param(change.item)?),
-        Note::Edited { item, after, changed } => (if after { LVN_ITEMCHANGED } else { LVN_ITEMCHANGING }, item, 0, 0, changed, param(item)?),
-        Note::Inserted(item) => (LVN_INSERTITEM, item, 0, 0, 0, 0),
-        Note::Deleting(item) => (LVN_DELETEITEM, item, 0, 0, 0, param(item)?),
-        Note::DeletingAll => (LVN_DELETEALLITEMS, NONE, 0, 0, 0, 0),
-        Note::Key(_) | Note::Return | Note::Activate(_) => return Err(sake::win::state("キーの知らせは NMLISTVIEW でない")),
-    };
-    Ok(le_bytes(&[hwnd.0, list.id, code, item, 0, new, old, changed, 0, 0, param]))
-}
-
-/// NMLVDISPINFOA の中身。
-///
-/// # 契約
-/// - 拒む: 一覧の無いウィンドウか、項目が無ければ `End`
-/// - 後: 文字を問う欄と呼び出し側の入れ物 @test(sake::guests listview::the_default_host_matches_windows)
-pub(crate) fn ask_bytes(user: &User, hwnd: Hwnd, ask: Ask) -> Result<Vec<u8>, End> {
-    let Some(Inherited::List(list)) = user.inherited.get(&hwnd) else {
-        return Err(unsupported(API, User32Case::DerivedControlState));
-    };
-    let row = list.row(ask.item).ok_or(sake::win::state("問う項目が無い"))?;
-    let mut words = vec![hwnd.0, list.id, LVN_GETDISPINFOA, LVIF_TEXT, ask.item, ask.subitem, 0, 0, ask.buffer, ask.room, 0, row.param];
-    words.extend_from_slice(&[0; ITEM_REST]);
-    Ok(le_bytes(&words))
-}
-
-/// NMLVDISPINFOA の手続きが戻った中身の pszText。
-///
-/// # 契約
-/// - 拒む: 中身が短いか、親が項目に覚えさせる LVIF_DI_SETITEM を立てたか、pszText が 0 なら `None`
-/// - 後: 親の答えた文字の番地 @test(sake::guests listview::the_default_host_matches_windows)
-pub(crate) fn answered(block: &[u8]) -> Option<u32> {
-    /// LVIF_DI_SETITEM。
-    const KEEP: u32 = 0x1000;
-    let word = |index: usize| block.as_chunks::<4>().0.get(index).map(|&bytes| u32::from_le_bytes(bytes));
-    (word(3)? & KEEP == 0).then(|| word(8)).flatten().filter(|&text| text != 0)
 }
 
 /// 親に尋ねながら組を順に行う段。
@@ -734,7 +626,15 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
             ctx.dll_mut().inherited.remove(&holder.hwnd);
             Ok(Reply::Return(0))
         }
-        WM_SIZE | WM_KEYUP => Ok(Reply::Return(0)),
+        WM_SIZE | WM_KEYUP | WM_MOUSEMOVE | WM_LBUTTONUP | WM_RBUTTONUP | WM_CAPTURECHANGED => Ok(Reply::Return(0)),
+        WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONDBLCLK => button_down(ctx, hwnd, message.0, (wparam.0, lparam.0)),
+        WM_SETFOCUS | WM_KILLFOCUS => {
+            let code = if message.0 == WM_SETFOCUS { NM_SETFOCUS } else { NM_KILLFOCUS };
+            let list = state_of(ctx.dll_mut(), hwnd)?;
+            let steps = vec![notify(list, hwnd, Note::Plain(code), Check::Nothing)];
+            seq::answering(ctx, steps, 0)
+        }
+        WM_CONTEXTMENU | WM_IME_SETCONTEXT | WM_IME_NOTIFY => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
         WM_SETFONT => set_font(ctx, hwnd, wparam.0),
         WM_GETFONT => Ok(Reply::Return(font_of(ctx, hwnd)?.0)),
         LVM_GETITEMCOUNT => Ok(Reply::Return(state_of(ctx.dll_mut(), hwnd)?.count()?)),
@@ -1140,6 +1040,7 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
             vec![notify(list, hwnd, Note::Changing(change), Check::Answer), then(hwnd, Act::Unfocus { change, then: follow })]
         }
         Act::Unfocus { change, then: follow } => unfocused(hwnd, change, follow, answer),
+        Act::Press(step) => press::act(ctx, hwnd, step, answer)?,
         Act::Follow(follow) => {
             let states = list.states();
             let plans = keys::follow(&states, follow, list.single).ok_or(sake::win::state("移る先の項目が無い"))?;
