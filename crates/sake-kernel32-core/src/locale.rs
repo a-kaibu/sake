@@ -2,6 +2,9 @@
 
 #[cfg(kani)]
 mod proofs;
+pub mod calls;
+mod entries;
+pub mod installed;
 pub mod names;
 
 use sake_ordered::BTreeSet;

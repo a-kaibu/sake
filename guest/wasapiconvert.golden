@@ -1,0 +1,1366 @@
+wasapiconvert: start
+initialize=0x00000000
+least rate=0x00001f40 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x80000000 length=0x00000000
+  initialize=0x00000000
+  size=0x000000be
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x00001f40 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00000000
+  initialize=0x00000000
+  size=0x000000f2
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00001f40 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000186a0
+  initialize=0x00000000
+  size=0x000000f2
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00001f40 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000493e0
+  initialize=0x00000000
+  size=0x000000f2
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00001f40 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x00000320
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00001f40 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00bc614e
+  initialize=0x00000000
+  size=0x00002695
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00001f40 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x05f5e100
+  initialize=0x00000000
+  size=0x00013880
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x00002b11 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x80000000 length=0x00000000
+  initialize=0x00000000
+  size=0x00000102
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x00002b11 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00000000
+  initialize=0x00000000
+  size=0x00000136
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00002b11 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000186a0
+  initialize=0x00000000
+  size=0x00000136
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00002b11 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000493e0
+  initialize=0x00000000
+  size=0x0000014b
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00002b11 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x0000044f
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00002b11 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00bc614e
+  initialize=0x00000000
+  size=0x0000352b
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00002b11 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x05f5e100
+  initialize=0x00000000
+  size=0x0001aeaa
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x00002ee0 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x80000000 length=0x00000000
+  initialize=0x00000000
+  size=0x00000116
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x00002ee0 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00000000
+  initialize=0x00000000
+  size=0x0000014a
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00002ee0 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000186a0
+  initialize=0x00000000
+  size=0x0000014a
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00002ee0 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000493e0
+  initialize=0x00000000
+  size=0x00000168
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00002ee0 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x000004b0
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00002ee0 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00bc614e
+  initialize=0x00000000
+  size=0x000039df
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00002ee0 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x05f5e100
+  initialize=0x00000000
+  size=0x0001d4c0
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x00003e80 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x80000000 length=0x00000000
+  initialize=0x00000000
+  size=0x0000016e
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x00003e80 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00000000
+  initialize=0x00000000
+  size=0x000001a2
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00003e80 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000186a0
+  initialize=0x00000000
+  size=0x000001a2
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00003e80 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000493e0
+  initialize=0x00000000
+  size=0x000001e0
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00003e80 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x00000640
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00003e80 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00bc614e
+  initialize=0x00000000
+  size=0x00004d29
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00003e80 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x05f5e100
+  initialize=0x00000000
+  size=0x00027100
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x00005622 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x80000000 length=0x00000000
+  initialize=0x00000000
+  size=0x000001f4
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x00005622 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00000000
+  initialize=0x00000000
+  size=0x00000228
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00005622 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000186a0
+  initialize=0x00000000
+  size=0x00000228
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00005622 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000493e0
+  initialize=0x00000000
+  size=0x00000296
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00005622 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x0000089d
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00005622 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00bc614e
+  initialize=0x00000000
+  size=0x00006a56
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00005622 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x05f5e100
+  initialize=0x00000000
+  size=0x00035d54
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x00005dc0 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x80000000 length=0x00000000
+  initialize=0x00000000
+  size=0x0000021e
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x00005dc0 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00000000
+  initialize=0x00000000
+  size=0x00000252
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00005dc0 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000186a0
+  initialize=0x00000000
+  size=0x00000252
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00005dc0 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000493e0
+  initialize=0x00000000
+  size=0x000002d0
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00005dc0 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x00000960
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00005dc0 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00bc614e
+  initialize=0x00000000
+  size=0x000073be
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00005dc0 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x05f5e100
+  initialize=0x00000000
+  size=0x0003a980
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x00007d00 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x80000000 length=0x00000000
+  initialize=0x00000000
+  size=0x000002ce
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x00007d00 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00000000
+  initialize=0x00000000
+  size=0x00000302
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00007d00 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000186a0
+  initialize=0x00000000
+  size=0x00000302
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00007d00 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000493e0
+  initialize=0x00000000
+  size=0x000003c0
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00007d00 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x00000c80
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00007d00 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00bc614e
+  initialize=0x00000000
+  size=0x00009a52
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00007d00 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x05f5e100
+  initialize=0x00000000
+  size=0x0004e200
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x0000ac44 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x80000000 length=0x00000000
+  initialize=0x00000000
+  size=0x000003d8
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x0000ac44 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00000000
+  initialize=0x00000000
+  size=0x0000040c
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x0000ac44 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000186a0
+  initialize=0x00000000
+  size=0x0000040c
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x0000ac44 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000493e0
+  initialize=0x00000000
+  size=0x0000052b
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x0000ac44 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x0000113a
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x0000ac44 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00bc614e
+  initialize=0x00000000
+  size=0x0000d4ac
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x0000ac44 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x05f5e100
+  initialize=0x00000000
+  size=0x0006baa8
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x0000bb80 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x80000000 length=0x00000000
+  initialize=0x00000000
+  size=0x00000420
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x0000bb80 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00000000
+  initialize=0x00000000
+  size=0x00000420
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x0000bb80 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000186a0
+  initialize=0x00000000
+  size=0x00000420
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x0000bb80 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000493e0
+  initialize=0x00000000
+  size=0x000005a0
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x0000bb80 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x000012c0
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x0000bb80 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00bc614e
+  initialize=0x00000000
+  size=0x0000e77b
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x0000bb80 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x05f5e100
+  initialize=0x00000000
+  size=0x00075300
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x00015888 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x80000000 length=0x00000000
+  initialize=0x00000000
+  size=0x000007aa
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x00015888 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00000000
+  initialize=0x00000000
+  size=0x00000808
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00015888 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000186a0
+  initialize=0x00000000
+  size=0x00000808
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00015888 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000493e0
+  initialize=0x00000000
+  size=0x00000a56
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00015888 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x00002274
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00015888 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00bc614e
+  initialize=0x00000000
+  size=0x0001a959
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00015888 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x05f5e100
+  initialize=0x00000000
+  size=0x000d7550
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x00017700 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x80000000 length=0x00000000
+  initialize=0x00000000
+  size=0x00000858
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x00017700 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00000000
+  initialize=0x00000000
+  size=0x000008be
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00017700 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000186a0
+  initialize=0x00000000
+  size=0x000008be
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00017700 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000493e0
+  initialize=0x00000000
+  size=0x00000b40
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00017700 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x00002580
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00017700 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00bc614e
+  initialize=0x00000000
+  size=0x0001cef7
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x00017700 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x05f5e100
+  initialize=0x00000000
+  size=0x000ea600
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x0002b110 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x80000000 length=0x00000000
+  initialize=0x00000000
+  size=0x00000f4e
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x0002b110 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00000000
+  initialize=0x00000000
+  size=0x0000100a
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x0002b110 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000186a0
+  initialize=0x00000000
+  size=0x0000100a
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x0002b110 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000493e0
+  initialize=0x00000000
+  size=0x000014ac
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x0002b110 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x000044e8
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x0002b110 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00bc614e
+  initialize=0x00000000
+  size=0x000352b2
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x0002b110 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x05f5e100
+  initialize=0x00000000
+  size=0x001aeaa0
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x0002ee00 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x80000000 length=0x00000000
+  initialize=0x00000000
+  size=0x000010aa
+  latency=0x00000000
+  padding=0x00000000
+least rate=0x0002ee00 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00000000
+  initialize=0x00000000
+  size=0x00001176
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x0002ee00 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000186a0
+  initialize=0x00000000
+  size=0x00001176
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x0002ee00 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000493e0
+  initialize=0x00000000
+  size=0x00001680
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x0002ee00 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x00004b00
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x0002ee00 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x00bc614e
+  initialize=0x00000000
+  size=0x00039ded
+  latency=0x00000000
+  padding=0x00000000
+length rate=0x0002ee00 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x05f5e100
+  initialize=0x00000000
+  size=0x001d4c00
+  latency=0x00000000
+  padding=0x00000000
+rate.low rate=0x00000001 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x80000000 length=0x00000000
+  initialize=0x88890008
+rate.low rate=0x00000002 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x80000000 length=0x00000000
+  initialize=0x88890008
+rate.high rate=0x0005dc01 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x80000000 length=0x00000000
+  initialize=0x88890008
+rate.high rate=0x000bb800 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x80000000 length=0x00000000
+  initialize=0x88890008
+channels rate=0x0000ac44 channels=0x00000001 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x0000113a
+  latency=0x00000000
+  padding=0x00000000
+channels.wide rate=0x0000bb80 channels=0x00000001 bits=0x00000010 tag=0x0000fffe flags=0x88000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x000012c0
+  latency=0x00000000
+  padding=0x00000000
+channels rate=0x0000ac44 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x0000113a
+  latency=0x00000000
+  padding=0x00000000
+channels.wide rate=0x0000bb80 channels=0x00000002 bits=0x00000010 tag=0x0000fffe flags=0x88000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x000012c0
+  latency=0x00000000
+  padding=0x00000000
+channels rate=0x0000ac44 channels=0x00000003 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000f4240
+  initialize=0x80070057
+channels.wide rate=0x0000bb80 channels=0x00000003 bits=0x00000010 tag=0x0000fffe flags=0x88000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x000012c0
+  latency=0x00000000
+  padding=0x00000000
+channels rate=0x0000ac44 channels=0x00000006 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000f4240
+  initialize=0x80070057
+channels.wide rate=0x0000bb80 channels=0x00000006 bits=0x00000010 tag=0x0000fffe flags=0x88000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x000012c0
+  latency=0x00000000
+  padding=0x00000000
+channels rate=0x0000ac44 channels=0x00000008 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000f4240
+  initialize=0x80070057
+channels.wide rate=0x0000bb80 channels=0x00000008 bits=0x00000010 tag=0x0000fffe flags=0x88000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x000012c0
+  latency=0x00000000
+  padding=0x00000000
+channels rate=0x0000ac44 channels=0x00000009 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000f4240
+  initialize=0x80070057
+channels.wide rate=0x0000bb80 channels=0x00000009 bits=0x00000010 tag=0x0000fffe flags=0x88000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x000012c0
+  latency=0x00000000
+  padding=0x00000000
+channels rate=0x0000ac44 channels=0x00000012 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000f4240
+  initialize=0x80070057
+channels.wide rate=0x0000bb80 channels=0x00000012 bits=0x00000010 tag=0x0000fffe flags=0x88000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x000012c0
+  latency=0x00000000
+  padding=0x00000000
+channels rate=0x0000ac44 channels=0x00000020 bits=0x00000010 tag=0x00000001 flags=0x88000000 length=0x000f4240
+  initialize=0x80070057
+channels.wide rate=0x0000bb80 channels=0x00000020 bits=0x00000010 tag=0x0000fffe flags=0x88000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x000012c0
+  latency=0x00000000
+  padding=0x00000000
+bits8 rate=0x0000ac44 channels=0x00000001 bits=0x00000008 tag=0x00000001 flags=0x80000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x0000113a
+  latency=0x00000000
+  padding=0x00000000
+bits24 rate=0x0000ac44 channels=0x00000002 bits=0x00000018 tag=0x00000001 flags=0x80000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x0000113a
+  latency=0x00000000
+  padding=0x00000000
+bits32 rate=0x0000ac44 channels=0x00000002 bits=0x00000020 tag=0x00000001 flags=0x80000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x0000113a
+  latency=0x00000000
+  padding=0x00000000
+float32 rate=0x0000ac44 channels=0x00000002 bits=0x00000020 tag=0x00000003 flags=0x80000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x0000113a
+  latency=0x00000000
+  padding=0x00000000
+float64 rate=0x0000ac44 channels=0x00000002 bits=0x00000040 tag=0x00000003 flags=0x80000000 length=0x000f4240
+  initialize=0x88890008
+float16 rate=0x0000ac44 channels=0x00000002 bits=0x00000010 tag=0x00000003 flags=0x80000000 length=0x000f4240
+  initialize=0x80070057
+wide.float rate=0x0000ac44 channels=0x00000002 bits=0x00000020 tag=0x0000fffe flags=0x80000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x0000113a
+  latency=0x00000000
+  padding=0x00000000
+wide.mask rate=0x0000ac44 channels=0x00000006 bits=0x00000010 tag=0x0000fffe flags=0x80000000 length=0x000f4240
+  initialize=0x00000000
+  size=0x0000113a
+  latency=0x00000000
+  padding=0x00000000
+bits12 rate=0x0000ac44 channels=0x00000002 bits=0x0000000c tag=0x00000001 flags=0x80000000 length=0x000f4240
+  initialize=0x80070057
+zero.channels rate=0x0000ac44 channels=0x00000000 bits=0x00000010 tag=0x00000001 flags=0x80000000 length=0x000f4240
+  initialize=0x80070057
+zero.rate rate=0x00000000 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x80000000 length=0x000f4240
+  initialize=0x80070057
+alaw rate=0x00001f40 channels=0x00000001 bits=0x00000008 tag=0x00000006 flags=0x80000000 length=0x000f4240
+  initialize=0x88890008
+mulaw rate=0x00001f40 channels=0x00000001 bits=0x00000008 tag=0x00000007 flags=0x80000000 length=0x000f4240
+  initialize=0x88890008
+average rate=0x0000ac44 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x80000000 length=0x000f4240
+  initialize=0x80070057
+align rate=0x0000ac44 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x80000000 length=0x000f4240
+  initialize=0x80070057
+negative rate=0x0000ac44 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x80000000 length=0xffffffff
+  initialize=0x80070057
+quality.only rate=0x0000ac44 channels=0x00000002 bits=0x00000010 tag=0x00000001 flags=0x08000000 length=0x00000000
+  initialize=0x80070057
+supported.44100=0x00000001
+  closest=set
+drain rate=0x00001f40 channels=0x00000002 flags=0x80000000
+  initialize=0x00000000
+  size=0x00000c80
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x00000c80
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x00001f40 channels=0x00000002 flags=0x88000000
+  initialize=0x00000000
+  size=0x00000c80
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x00000c80
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x00002b11 channels=0x00000002 flags=0x80000000
+  initialize=0x00000000
+  size=0x0000113a
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x0000113a
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x00002b11 channels=0x00000002 flags=0x88000000
+  initialize=0x00000000
+  size=0x0000113a
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x0000113a
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x00002ee0 channels=0x00000002 flags=0x80000000
+  initialize=0x00000000
+  size=0x000012c0
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x000012c0
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x00002ee0 channels=0x00000002 flags=0x88000000
+  initialize=0x00000000
+  size=0x000012c0
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x000012c0
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x00003e80 channels=0x00000002 flags=0x80000000
+  initialize=0x00000000
+  size=0x00001900
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x00001900
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x00003e80 channels=0x00000002 flags=0x88000000
+  initialize=0x00000000
+  size=0x00001900
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x00001900
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x00005622 channels=0x00000002 flags=0x80000000
+  initialize=0x00000000
+  size=0x00002274
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x00002274
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x00005622 channels=0x00000002 flags=0x88000000
+  initialize=0x00000000
+  size=0x00002274
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x00002274
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x00005dc0 channels=0x00000002 flags=0x80000000
+  initialize=0x00000000
+  size=0x00002580
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x00002580
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x00005dc0 channels=0x00000002 flags=0x88000000
+  initialize=0x00000000
+  size=0x00002580
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x00002580
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x00007d00 channels=0x00000002 flags=0x80000000
+  initialize=0x00000000
+  size=0x00003200
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x00003200
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x00007d00 channels=0x00000002 flags=0x88000000
+  initialize=0x00000000
+  size=0x00003200
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x00003200
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x0000ac44 channels=0x00000002 flags=0x80000000
+  initialize=0x00000000
+  size=0x000044e8
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x000044e8
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x0000ac44 channels=0x00000002 flags=0x88000000
+  initialize=0x00000000
+  size=0x000044e8
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x000044e8
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x0000bb80 channels=0x00000002 flags=0x80000000
+  initialize=0x00000000
+  size=0x00004b00
+  first
+  primed=0x00000001
+  steady=0x00000001
+  several=0x00000001
+  after.stop
+  primed=0x00000001
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000001
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000001
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x00004b00
+  one.left=0x00000000
+  after.one
+  primed=0x00000001
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x0000bb80 channels=0x00000002 flags=0x88000000
+  initialize=0x00000000
+  size=0x00004b00
+  first
+  primed=0x00000001
+  steady=0x00000001
+  several=0x00000001
+  after.stop
+  primed=0x00000001
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000001
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000001
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x00004b00
+  one.left=0x00000000
+  after.one
+  primed=0x00000001
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x00015888 channels=0x00000002 flags=0x80000000
+  initialize=0x00000000
+  size=0x000089d0
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x000089d0
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x00015888 channels=0x00000002 flags=0x88000000
+  initialize=0x00000000
+  size=0x000089d0
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x000089d0
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x00017700 channels=0x00000002 flags=0x80000000
+  initialize=0x00000000
+  size=0x00009600
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x00009600
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x00017700 channels=0x00000002 flags=0x88000000
+  initialize=0x00000000
+  size=0x00009600
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x00009600
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x0002b110 channels=0x00000002 flags=0x80000000
+  initialize=0x00000000
+  size=0x000113a0
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x000113a0
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x0002b110 channels=0x00000002 flags=0x88000000
+  initialize=0x00000000
+  size=0x000113a0
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x000113a0
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x0002ee00 channels=0x00000002 flags=0x80000000
+  initialize=0x00000000
+  size=0x00012c00
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x00012c00
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+drain rate=0x0002ee00 channels=0x00000002 flags=0x88000000
+  initialize=0x00000000
+  size=0x00012c00
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x00012c00
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+drain.mono rate=0x0000bb80 channels=0x00000001 flags=0x88000000
+  initialize=0x00000000
+  size=0x00004b00
+  first
+  primed=0x00000001
+  steady=0x00000001
+  several=0x00000001
+  after.stop
+  primed=0x00000001
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000001
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000001
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x00004b00
+  one.left=0x00000000
+  after.one
+  primed=0x00000001
+  steady=0x00000001
+  several=0x00000001
+drain.mono rate=0x00005622 channels=0x00000001 flags=0x88000000
+  initialize=0x00000000
+  size=0x00002274
+  first
+  primed=0x00000001
+  steady=0x00000000
+  several=0x00000001
+  after.stop
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  left=0x00000000
+  after.empty
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  reset.left=0x00000000
+  after.reset
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+  initialize=0x00000000
+  size=0x00002274
+  one.left=0x00000000
+  after.one
+  primed=0x00000000
+  steady=0x00000001
+  several=0x00000001
+wasapiconvert: end

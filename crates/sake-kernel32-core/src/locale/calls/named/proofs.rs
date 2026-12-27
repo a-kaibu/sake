@@ -2,7 +2,7 @@
 //! 縦断試験。
 
 use super::default_locale_name;
-use sake::run::CodePage;
+use crate::codepage::CodePage;
 
 /// 範囲: 利用者の既定の地域の名前は 932 で ja-JP、1252 で en-US (どちらも 0 を足して 6 単位)。
 #[kani::proof]
@@ -49,7 +49,7 @@ fn locale_default_lookup() {
     let number: bool = kani::any();
     let has_text: bool = kani::any();
     let value: Option<u32> = kani::any();
-    let entry = sake_kernel32_core::locale::names::Defaulted { name: "ja-JP", lctype: kani::any(), text: if has_text { Some("x") } else { None }, number: value };
+    let entry = crate::locale::names::Defaulted { name: "ja-JP", lctype: kani::any(), text: if has_text { Some("x") } else { None }, number: value };
     let answer = super::answer_of(if present { Some(&entry) } else { None }, number);
     match (present, number, has_text, value) {
         (false, ..) => assert!(matches!(answer, super::Defaulted::Unmeasured)),
@@ -65,10 +65,10 @@ fn locale_default_lookup() {
 fn locale_id_names() {
     let locale: u32 = kani::any();
     let japanese: bool = kani::any();
-    let code_page = if japanese { sake::run::CodePage::Japanese } else { sake::run::CodePage::Western };
+    let code_page = if japanese { CodePage::Japanese } else { CodePage::Western };
     let name = super::lcid_name(locale, code_page);
     assert!(name.is_some() == matches!(locale, 0 | 0x411 | 0x409 | 0x400 | 0x800));
     assert!(matches!(super::lcid_name(0x411, code_page), Some("ja-JP")));
-    assert!(matches!(super::lcid_name(0x800, sake::run::CodePage::Western), Some("en-US")));
-    assert!(matches!(super::lcid_name(0, sake::run::CodePage::Japanese), Some("ja-JP")));
+    assert!(matches!(super::lcid_name(0x800, CodePage::Western), Some("en-US")));
+    assert!(matches!(super::lcid_name(0, CodePage::Japanese), Some("ja-JP")));
 }

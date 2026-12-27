@@ -136,7 +136,7 @@ impl User {
             inherited: BTreeMap::new(),
             cursors: super::cursor::Cursors::default(),
             touches: BTreeMap::new(),
-            long_highs: BTreeMap::new(),
+            words: sake_user32_core::windowwords::WindowWords::default(),
             shows: BTreeMap::new(),
             flashes: sake_user32_core::flash::calls::Flashes::default(),
             dpi: sake_user32_core::dpi::calls::Awareness::default(),

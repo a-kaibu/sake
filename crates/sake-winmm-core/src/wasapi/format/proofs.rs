@@ -10,8 +10,8 @@ fn wasapi_verdicts() {
     match shape.verdict() {
         Ok(Verdict::Accepted(sample)) => {
             assert!(shape.rate == RATE && shape.channels == CHANNELS);
-            assert_eq!(u32::from(shape.align), sample.frame());
-            assert_eq!(shape.average, RATE * sample.frame());
+            assert_eq!(u32::from(shape.align), u32::from(sample.width()) * u32::from(CHANNELS));
+            assert_eq!(shape.average, RATE * u32::from(sample.width()) * u32::from(CHANNELS));
             assert_eq!(shape.bits, sample.width() * 8);
         }
         Ok(Verdict::Different) => assert!(shape.rate != RATE || shape.channels != CHANNELS),

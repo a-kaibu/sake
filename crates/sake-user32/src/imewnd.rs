@@ -237,7 +237,7 @@ mod tests {
         let own = window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new());
         let thread = own.thread;
         assert_eq!(default_window(&mut user, thread).ok(), Some(None));
-        user.open(&mut WindowSurfaces::new(sake::run::Screen::Xga), Hwnd(2), own, crate::Role::Guest);
+        user.open(&mut WindowSurfaces::new(sake::run::Screen::Xga), Hwnd(2), own, crate::Role::Guest.into());
         let ime = default_window(&mut user, thread).ok().flatten().map_or(0, |hwnd| hwnd.0);
         assert!(ime != 0 && !missing(&user, ime) && missing(&user, 4));
         assert_eq!(user.forget(&mut WindowSurfaces::new(sake::run::Screen::Xga), Hwnd(2)), Some(Vec::new()));

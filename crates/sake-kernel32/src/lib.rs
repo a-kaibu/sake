@@ -84,8 +84,6 @@ pub mod global;
 mod hfile;
 mod interlocked;
 pub mod language;
-mod localeid;
-pub mod localename;
 mod longname;
 pub mod lookup;
 mod machine;
@@ -95,7 +93,6 @@ pub mod memstatus;
 mod message;
 mod muldiv;
 mod nls;
-mod nls_table;
 mod openfile;
 mod ordinal;
 mod othermem;
@@ -172,8 +169,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &language::APIS,
     &library::APIS,
     &link::APIS,
-    &localeid::APIS,
-    &localename::APIS,
     &lock::APIS,
     &lockex::APIS,
     &longname::APIS,

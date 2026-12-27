@@ -11,7 +11,7 @@ proptest! {
     #[test]
     fn only_the_selected_page_is_in_the_window(places in prop::collection::vec(0_usize..4, 1..5), chosen in 0_usize..6) {
         let mut screen = Screen::default();
-        screen.place(1, Kind::Tabs { items: Vec::new(), selected: None });
+        screen.place(1, Kind::Tabs { items: Vec::new(), selected: None, position: 1 });
         let mut order: Vec<u64> = Vec::new();
         for (at, place) in (10_u64..).zip(places) {
             let page = at.saturating_add(100);

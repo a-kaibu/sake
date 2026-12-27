@@ -202,8 +202,6 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, 
         window: rect,
         seat: super::seat::Seat::default(),
         text: sake::text::Wide::default(),
-        user_data: 0,
-        extra: vec![0; sake::guest::host_len(extra)].into(),
         life: Life::Unborn,
         update: super::update::Update::default(),
         erase: false,
@@ -220,7 +218,7 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, 
     };
     ctx.parts().1.deeds.mark(sake::win::companions::Deed::Window);
     let (user, surfaces, _) = super::needs::surfaces(ctx);
-    user.open(surfaces, hwnd, window, Role::Guest);
+    user.open(surfaces, hwnd, window, crate::roles::Birth { role: Role::Guest, extra: sake::guest::host_len(extra) });
     // 木から外した親の下では、番号を取ったウィンドウへ WM_NCDESTROY だけが届く (Windows 実機 guest/destroynest.golden の `t/tz/create t`)。
     if freeing {
         ctx.set_last_error(WinError::INVALID_PARAMETER)?;

@@ -2,6 +2,8 @@
 //!
 //! Windows 実機 (guest/wasapiflags.golden) で測った。
 
+use super::convert::Quality;
+
 /// AUDCLNT_STREAMFLAGS_EVENTCALLBACK。
 const EVENT_CALLBACK: u32 = 0x0004_0000;
 /// AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM。
@@ -24,8 +26,8 @@ pub enum Flagged {
     Accepted {
         /// 装置の周期ごとにイベントで知らせる。
         evented: bool,
-        /// 混ぜる形式と違う形式も受けて変換する。
-        converting: bool,
+        /// 混ぜる形式と違う形式も受けて変換するなら、その質。
+        converting: Option<Quality>,
     },
     /// この返り値で断る。
     Refused(u32),
@@ -39,8 +41,12 @@ pub enum Flagged {
 /// - 後: 流れの形を変えない旗の組は受け (SRC_DEFAULT_QUALITY は AUTOCONVERTPCM と合わせる)、測った一つだけの知らない旗は断る @test(flags_follow_the_measured_table)
 #[must_use]
 pub const fn flags(flags: u32) -> Flagged {
-    let converting = flags & AUTO_CONVERT != 0;
-    if flags & !(PLAIN | SOURCE_QUALITY) == 0 && (converting || flags & SOURCE_QUALITY == 0) {
+    let converting = match (flags & AUTO_CONVERT != 0, flags & SOURCE_QUALITY != 0) {
+        (false, _) => None,
+        (true, false) => Some(Quality::Fast),
+        (true, true) => Some(Quality::Default),
+    };
+    if flags & !(PLAIN | SOURCE_QUALITY) == 0 && (converting.is_some() || flags & SOURCE_QUALITY == 0) {
         return Flagged::Accepted { evented: flags & EVENT_CALLBACK != 0, converting };
     }
     match flags {
