@@ -34,9 +34,8 @@ const FIRST_PLACE: &str = "target/first-inputs";
 const OUTPUTS: &str = "target";
 /// ゲストが読む DLL とデータ。
 const BESIDE: [(&str, &str); 4] = [(BUILT, "dllbase.dll"), (BUILT, "capture_owner_image.dll"), (BUILT, "dllmod.dll"), (SOURCES, "data.txt")];
-/// 一つのゲストを動かす時間の上限。止まったゲストを打ち切るためのもので、いつも 60 秒を超える guest/dwfallmap.c が遅い CI の機械で 2 倍に
-/// なっても打ち切らない長さ。
-const LIMIT: Duration = Duration::from_secs(300);
+/// 一つのゲストを動かす時間の上限。
+const LIMIT: Duration = Duration::from_secs(120);
 /// sake で並べて動かす組の数。
 const WORKERS: usize = 4;
 /// 既定の時計の割り込みの間隔 (100 ナノ秒の単位)。
