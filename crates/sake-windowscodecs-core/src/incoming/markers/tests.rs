@@ -1,5 +1,6 @@
 use proptest::prelude::*;
 
+use crate::incoming::xmp;
 use super::super::fake::Fake;
 use super::*;
 
@@ -175,11 +176,27 @@ fn a_long_xmp_packet_is_read_in_two_parts() {
 }
 
 #[test]
+fn a_broken_xmp_segment_is_refused_after_its_reads() {
+    let data = with_app1(b"http://ns.adobe.com/xap/1.0/\0", b"<a></b>");
+    let end = data.len();
+    let (trace, done) = run(&data, None);
+    let items = pieces(end, &[(4, 2), (2, 33), (35, 7), (35, 7), (35, 7)]);
+    assert!(trace.contains(&format!("{items} s1:0 s0:{end}n")), "{trace}");
+    assert_eq!(done, Marked::Failed(xmp::INVALID));
+    // 根が違うと、開くときと同じ順に読んでから断る。
+    let data = with_app1(b"http://ns.adobe.com/xap/1.0/\0", b"<abcde/>");
+    let end = data.len();
+    let (trace, done) = run(&data, None);
+    let items = pieces(end, &[(4, 2), (2, 33), (35, 8), (35, 8)]);
+    assert!(trace.contains(&format!("{items} s1:0 s0:{end}n")), "{trace}");
+    assert_eq!(done, Marked::Failed(xmp::BAD_HEADER));
+}
+
+#[test]
 fn other_segments_are_not_measured() {
     for data in [
         &b"\xff\xd8\xff\xe2\0\x0eICC_PROFILE\0\xff\xe2\0\x0eICC_PROFILE\0\xff\xda\0\x02"[..],
         b"\xff\xd8\xff\xed\0\x10Photoshop 9.9\0\xff\xda\0\x02",
-        b"\xff\xd8\xff\xe1\0\x1fhttp://ns.adobe.com/xap/1.0/\0\xff\xda\0\x02",
         b"\xff\xd8\xff\xed\0\x10Photoshop 3.0\0\xff\xed\0\x10Photoshop 3.0\0\xff\xda\0\x02",
         &[0xff, 0xd8, 0xff, 0xe0, 0, 7, b'J', b'F', b'I', b'F', 0, 0xff, 0xda, 0, 2],
         &[0xff, 0xd8, 0xff, 0xe1, 0, 7, b'E', b'x', b'i', b'f', 0, 0xff, 0xda, 0, 2],
@@ -203,7 +220,7 @@ fn unknown_segments_are_read_whole() {
 
 #[test]
 fn a_segment_that_straddles_a_read_is_passed_at_its_length() {
-    let segment = |unknown| Segment { at: 4088, len: 100, jfif: None, unknown, probe: None, profile: false, later: Vec::new(), exif: None, photoshop: None, xmp: None };
+    let segment = |unknown| Segment { at: 4088, len: 100, jfif: None, unknown, probe: None, profile: false, later: Vec::new(), exif: None, photoshop: None, xmp: None, fault: None };
     assert_eq!((segment(true).passed(), segment(false).passed()), (4092, 4190));
 }
 
@@ -258,7 +275,7 @@ fn app2_and_app13_are_read_as_they_are_passed() {
             assert_eq!(run(&data, Some(fail)).1, Marked::Unmeasured, "{marker} {fail}");
         }
     }
-    assert_eq!(Segment { at: 2, len: 14, jfif: None, unknown: true, probe: None, profile: false, later: Vec::new(), exif: None, photoshop: None, xmp: None }.probed(0, 0), None);
+    assert_eq!(Segment { at: 2, len: 14, jfif: None, unknown: true, probe: None, profile: false, later: Vec::new(), exif: None, photoshop: None, xmp: None, fault: None }.probed(0, 0), None);
     let (mut markers, _) = Markers::new(&found(&only(0xed), 0)).unwrap();
     // 10 バイトに満たない先の読みは測っていない。
     let cut = only(0xed);
