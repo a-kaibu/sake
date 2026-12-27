@@ -425,6 +425,48 @@ static void vetoed(const char *name, HWND parent) {
     veto = 0;
 }
 
+IMPORT BOOL WINAPI SetCursorPos(int x, int y);
+IMPORT BOOL WINAPI GetCursorPos(POINT *point);
+IMPORT BOOL WINAPI PostThreadMessageA(DWORD thread, UINT msg, WPARAM wparam, LPARAM lparam);
+IMPORT DWORD WINAPI GetCurrentThreadId(void);
+
+/* 積んだメッセージの pt が lParam の点 (1) か、カーソル (2) か、他かを書く。 */
+static void source(const char *name, HWND hwnd, UINT message, int x, int y, int to_thread) {
+    POINT cursor;
+    MSG msg;
+    DWORD kind;
+    SetCursorPos(100, 100);
+    GetCursorPos(&cursor);
+    if (to_thread) {
+        PostThreadMessageA(GetCurrentThreadId(), message, 0, at(x, y));
+    } else {
+        PostMessageA(hwnd, message, 0, at(x, y));
+    }
+    put(name);
+    field("msg", message);
+    if (PeekMessageA(&msg, hwnd, message, message, PM_REMOVE)) {
+        kind = msg.pt.x == x && msg.pt.y == y ? 1u : msg.pt.x == cursor.x && msg.pt.y == cursor.y ? 2u : 0u;
+        field("kind", kind);
+    }
+    put("\r\n");
+}
+
+static void sources(HWND parent) {
+    static const UINT messages[] = {0x0084u, 0x00A0u, 0x00A1u, 0x0100u, 0x0102u, 0x0200u, 0x0201u, 0x0202u, 0x0203u, 0x0204u, 0x0205u,
+                                    0x0207u, 0x0208u, 0x0209u, 0x020Au, 0x020Bu, 0x020Eu, 0x0400u};
+    unsigned i;
+    put("== sources\r\n");
+    open(parent, LVS_REPORT, 150, 1);
+    logging = FALSE;
+    for (i = 0; i < sizeof(messages) / sizeof(messages[0]); i++) {
+        source("  window", list, messages[i], 1234, 567, 0);
+    }
+    source("  negative", list, 0x0200u, -5, -7, 0);
+    source("  thread", NULL, 0x0200u, 1234, 567, 1);
+    source("  null", NULL, 0x0200u, 1234, 567, 0);
+    shut(parent);
+}
+
 void entry(void) {
     static const DWORD init[2] = {8, ICC_LISTVIEW_CLASSES};
     HINSTANCE module = GetModuleHandleA(NULL);
@@ -481,6 +523,7 @@ void entry(void) {
     chosen("other.shift", parent, 1, 0x0201u, 4, 4);
     chosen("other.right", parent, 1, 0x0204u, 0, 4);
     vetoed("vetoed", parent);
+    sources(parent);
     put("listdrag: end\r\n");
     ExitProcess(42);
 }
