@@ -13,7 +13,10 @@ use super::ramp::weighted_sum;
 use crate::Refusal;
 use crate::real::{Double, Real};
 
+mod brush;
+mod extend;
 mod walk;
+pub use extend::Extend;
 pub use walk::{Walk, between, Drawing};
 
 #[cfg(kani)]
@@ -50,7 +53,12 @@ enum Route {
         turned: bool,
     },
     /// 画素ごとに、描く先の画素からビットマップの画素へ移す。
-    Slanted(Slant),
+    Slanted {
+        /// 移し方。
+        slant: Slant,
+        /// 混ぜるとき、横の二つを先に混ぜるか (ブラシの変換が横と縦を混ぜる)。
+        rows: bool,
+    },
 }
 
 /// 斜めの行列で描く先の画素からビットマップの位置へ戻る計算と、重みの丸め方。ビットマップの画素の数で変わる。
@@ -168,9 +176,18 @@ impl Drawing {
         if !placed.upright() {
             let single = Slant::Single { back, tall: tall.is_power_of_two() };
             let slant = if wide.is_power_of_two() { single } else { Slant::Double(ahead(canvas.matrix, taken)) };
-            return Ok(Some(Picture { drawing: self, route: Route::Slanted(slant) }));
+            return Ok(Some(Picture { drawing: self, route: Route::Slanted { slant, rows: false } }));
         }
-        let ([xu, xv, yu, yv, u, v], [wide, tall]) = (back, [wide, tall].map(count));
+        self.walked(placed, back).map(Some)
+    }
+
+    /// 横と縦を混ぜない行列 `back` で戻して、`placed` の横と縦を別々に歩く引き方。
+    ///
+    /// # 契約
+    /// - 拒む: 16.16 で歩けない位置は `WideSampling`
+    /// - 後: 画素の中心を戻した位置の歩き。混ぜるときは半画素戻す @test(sake::guests d2dpaint::the_default_host_matches_windows) @test(sake::guests d2dbbrushfill::the_default_host_matches_windows)
+    fn walked(self, placed: &Placed, back: Matrix) -> Result<Picture, Refusal> {
+        let ([xu, xv, yu, yv, u, v], [wide, tall]) = (back, self.image.pixels().map(count));
         let turned = !(xv.is_zero() && yu.is_zero());
         let ([left, top], [right, bottom]) = (placed.origin, placed.end);
         let centre = if self.linear { Real::HALF } else { Real::ZERO };
@@ -180,7 +197,7 @@ impl Drawing {
         } else {
             (walk([left, right], xu, u, wide)?, walk([top, bottom], yv, v, tall)?)
         };
-        Ok(Some(Picture { drawing: self, route: Route::Upright { across, down, turned } }))
+        Ok(Picture { drawing: self, route: Route::Upright { across, down, turned } })
     }
 }
 
@@ -210,23 +227,24 @@ fn ahead(matrix: Matrix, taken: &Taken) -> Matrix {
 }
 
 impl Picture {
-    /// ビットマップの画素 (`x`, `y`)。外は一番近い端の画素。
+    /// ビットマップの画素 (`x`, `y`)。外は塗り方の決める画素。
     ///
     /// # 契約
-    /// - 後: 端に寄せた画素の色。画素が無ければ透けた黒 @test(sake::guests d2dpaint::the_default_host_matches_windows)
+    /// - 後: [`Extend::index`] の画素の色。画素が無ければ透けた黒 @test(sake::guests d2dpaint::the_default_host_matches_windows)
     fn texel(&self, x: i32, y: i32) -> Pixel {
         let [width, height] = self.drawing.image.pixels();
-        let held = |at: i32, size: u32| at.max(0).cast_unsigned().min(size.saturating_sub(1));
-        let [blue, green, red, alpha] = self.drawing.image.color(Point { x: held(x, width), y: held(y, height) }).absent(Absent::PastEnd, [0; 4]);
+        let [across, down] = self.drawing.extend;
+        let [blue, green, red, alpha] = self.drawing.image.color(Point { x: across.index(x, width), y: down.index(y, height) }).absent(Absent::PastEnd, [0; 4]);
         [blue, green, red, if self.drawing.opaque { 255 } else { alpha }]
     }
 
     /// 描く先の画素 `place` を `slant` で移した位置の色。
     ///
     /// # 契約
-    /// - 後: 混ぜるなら、[`Slant::rounding`] で丸めた重みで縦に混ぜた二つを横に混ぜ、[`faded`] で濃さを掛けた色 @test(sake::guests d2dshape::the_default_host_matches_windows) @test(sake::guests d2dedge::the_default_host_matches_windows)
-    fn slanted(&self, slant: Slant, place: [u32; 2]) -> Pixel {
-        let ([across, down], [first, second]) = (slant.position(place), slant.rounding());
+    /// - 後: 混ぜるなら、`rows` なら最も近い段へ丸めた重みで横に混ぜた二つを縦に 1/256 で丸めながら混ぜ、他は [`Slant::rounding`] で丸めた重みで縦に混ぜた二つを 7 ビット多く持ったまま横に混ぜ、濃さを掛けた色 @test(sake::guests d2dshape::the_default_host_matches_windows) @test(sake::guests d2dedge::the_default_host_matches_windows)
+    fn slanted(&self, (slant, rows): (Slant, bool), place: [u32; 2]) -> Pixel {
+        // 横から混ぜるときは、どの大きさでも最も近い段へ丸める。
+        let ([across, down], [first, second]) = (slant.position(place), if rows { [Double::exact(0.5); 2] } else { slant.rounding() });
         let opacity = share(self.drawing.opacity);
         let whole = |at: Double| at.floored().real().floored();
         if !self.drawing.linear {
@@ -239,6 +257,10 @@ impl Picture {
             (whole(at).wrapping_add(part >> 8), weight)
         };
         let ((x, along), (y, below)) = (split(across, first), split(down, second));
+        if rows {
+            let row = |y: i32| between(self.texel(x, y), self.texel(x.wrapping_add(1), y), along);
+            return scaled(between(row(y), row(y.wrapping_add(1)), below), byte(opacity));
+        }
         let pair = |x: i32| weighted_sum([self.texel(x, y), self.texel(x, y.wrapping_add(1))].map(|texel| texel.map(u32::from)), below).map(|value| value >> 1);
         faded(weighted_sum([pair(x), pair(x.wrapping_add(1))], along).map(|value| value >> 7), opacity)
     }
@@ -252,7 +274,7 @@ impl Picture {
         let Point { x, y } = at;
         let (column, row, turned) = match &self.route {
             Route::Upright { across, down, turned } => (across, down, *turned),
-            Route::Slanted(slant) => return self.slanted(*slant, [x, y]),
+            Route::Slanted { slant, rows } => return self.slanted((*slant, *rows), [x, y]),
         };
         let color = if self.drawing.linear {
             let ((first, first_weight), (second, second_weight)) = (column.weighted(x), row.weighted(y));

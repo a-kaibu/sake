@@ -50,7 +50,7 @@ pub const fn lifted(op: Sse) -> bool {
         | Sse::ConvertToInt { .. }
         | Sse::Flush(_)
         | Sse::Fence => true,
-        Sse::MaskedStore { .. } | Sse::SaveAll { .. } | Sse::RestoreAll { .. } | Sse::LoadControl(_) => false,
+        Sse::Extended { .. } | Sse::MaskedStore { .. } | Sse::SaveAll { .. } | Sse::RestoreAll { .. } | Sse::LoadControl(_) => false,
     }
 }
 
@@ -177,7 +177,7 @@ impl Exec<'_> {
                 self.read(Width::W8, Place::Mem(mem));
             }
             Sse::Fence => {}
-            Sse::MaskedStore { .. } | Sse::SaveAll { .. } | Sse::RestoreAll { .. } | Sse::LoadControl(_) => return false,
+            Sse::Extended { .. } | Sse::MaskedStore { .. } | Sse::SaveAll { .. } | Sse::RestoreAll { .. } | Sse::LoadControl(_) => return false,
         }
         true
     }

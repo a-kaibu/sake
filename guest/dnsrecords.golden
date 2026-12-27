@@ -1,0 +1,289 @@
+plain 0 =0 0
+plain 1 =7b 7b
+plain 2 =0 0
+plain 3 =7b 7b
+plain 4 =7b 7b
+plain 5 =7b 7b
+plain 6 =0 0
+plain 7 =57 57
+bad 0 =2558 2558
+bad 1 =7b 7b
+bad 2 =2558 2558
+bad 3 =7b 7b
+bad 4 =7b 7b
+bad 5 =7b 7b
+bad 6 =0 0
+bad 7 =57 57
+under 0 =2554 2554
+under 1 =7b 7b
+under 2 =2554 2554
+under 3 =7b 7b
+under 4 =7b 7b
+under 5 =0 0
+under 6 =0 0
+under 7 =57 57
+ansi 0 =2554 7b
+ansi 1 =7b 7b
+ansi 2 =2554 7b
+ansi 3 =7b 7b
+ansi 4 =7b 7b
+ansi 5 =7b 7b
+ansi 6 =0 7b!459
+ansi 7 =57 7b
+utf8 0 =2554 2554
+utf8 1 =7b 7b
+utf8 2 =2554 2554
+utf8 3 =7b 7b
+utf8 4 =7b 7b
+utf8 5 =7b 7b
+utf8 6 =0 0
+utf8 7 =57 57
+label 0 =2554 2554
+label 1 =2554 2554
+label 2 =2554 2554
+label 3 =2554 2554
+label 4 =7b 7b
+label 5 =7b 7b
+label 6 =0 0
+label 7 =57 57
+mixed 0 =2558 2558
+mixed 1 =2558 2558
+mixed 2 =2558 2558
+mixed 3 =2558 2558
+mixed 4 =7b 7b
+mixed 5 =7b 7b
+mixed 6 =0 0
+mixed 7 =57 57
+starred 0 =2558 2558
+starred 1 =7b 7b
+starred 2 =2558 2558
+starred 3 =7b 7b
+starred 4 =2554 2554
+starred 5 =7b 7b
+starred 6 =0 0
+starred 7 =57 57
+service 0 =2554 2554
+service 1 =7b 7b
+service 2 =2554 2554
+service 3 =7b 7b
+service 4 =7b 7b
+service 5 =2554 2554
+service 6 =0 0
+service 7 =57 57
+empty 0 =7b 7b
+empty 1 =7b 7b
+empty 2 =7b 7b
+empty 3 =7b 7b
+empty 4 =7b 7b
+empty 5 =7b 7b
+empty 6 =0!57 0!57
+empty 7 =7b 7b
+number 0 =0 0
+number 1 =7b 7b
+number 2 =0 0
+number 3 =7b 7b
+number 4 =7b 7b
+number 5 =7b 7b
+number 6 =2559 2559
+number 7 =57 57
+star 0 =2558 2558
+star 1 =7b 7b
+star 2 =2558 2558
+star 3 =7b 7b
+star 4 =0 0
+star 5 =7b 7b
+star 6 =0 0
+star 7 =57 57
+null a=7b u=7b
+same =1
+dot =1
+accent =1
+data =0
+length =1
+type =0
+bit0 =1
+bit1 =1
+bit2 =1
+bit3 =1
+bit4 =1
+bit5 =1
+bit6 =1
+bit7 =1
+bit8 =1
+bit9 =1
+bita =1
+bitb =1
+bitc =1
+bitd =1
+bite =1
+bitf =1
+bit10 =0
+bit11 =1
+bit12 =1
+bit13 =1
+bit14 =1
+bit15 =1
+bit16 =1
+bit17 =1
+bit18 =1
+bit19 =1
+bit1a =1
+bit1b =1
+bit1c =1
+bit1d =1
+bit1e =1
+bit1f =1
+first-wide =1
+first-wide-differ =0
+first-ansi =1
+first-narrow =1
+zero-utf8 =1
+ansi-accent =1
+bad-utf8 =1
+bad-utf8-differ =0
+noname =1
+onename =0
+n2 =111
+n5 =111
+nc =111
+ne =111
+nf =111
+n11 =111
+n12 =111
+n15 =111
+n21 =111
+n6 =111
+n27 =000
+n24 =000
+n1e =000
+na =000
+nb =000
+n63 =000
+sd =100
+s10 =100
+s13 =100
+s14 =100
+naptr1 =10
+naptr2 =00
+naptr3 =00
+naptr4 =11
+v1 =4 2008 s 1 xxxx------------------------------------ 1
+v1c =28 2008 ssssssssss 1 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 0
+va =28 2008 ssssssssss 1 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 0
+v18 =22 3008 ssssscscc 1 xxxxxxxxxxxxxxxxxxxxppppxxxxxx---------- 1
+v19 =10 2008 sssc 1 xxxxxx--xxxxxx-------------------------- 1
+v29 =c 2008 ssc 1 xx--xxxxxx------------------------------ 1
+v2b =10 2008 sssc 1 xxxxxx--xxxxxx-------------------------- 1
+v2e =22 3008 ssssscscc 1 xxxxxxxxxxxxxxxxxxxxppppxxxxxx---------- 1
+v2f =12 3008 csscc 1 ppppxx--xxxxxx-------------------------- 1
+v30 =10 2008 sssc 1 xxxxxx--xxxxxx-------------------------- 1
+v31 =e 2008 sscc 1 xxxxxxxxxx------------------------------ 1
+v32 =13 2008 ssssc 1 xxxxxxxxxxxxxxxxx----------------------- 1
+v33 =10 2008 sssc 1 xxxxx---xxxxxx-------------------------- 1
+v34 =f 2008 cscc 1 xxx-xx---xxxxxx------------------------- 1
+vf9 =28 3008 ccccsssssc 0 ppppppppppppppppxxxxxxxxxxxxxxxxxxxxxxxx 0
+vfa =28 3008 ccccsssssc 0 ppppppppppppppppxxxxxxxxxxxxxxxxxxxxxxxx 0
+vff01 =28 2008 ssssssssss 1 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 0
+m0 =0
+m1 =1
+m1 f 8 3008 258 0 "h<e9>.com" "target.example.com" a
+m2 =1
+m2 f 8 3010 258 0 "h<c3><a9>.com" "target.example.com" a
+m3 =1
+m3 f 8 3018 258 0 "h<e9>.com" "target.example.com" a
+m4 =0
+a0 =1
+a0 1 0 2008 258 0 "Host.example.com" 
+a2 =1
+a2 1 4 2008 258 0 "Host.example.com" 04030201
+aaaa4 =1
+aaaa4 1c 4 2008 258 0 "Host.example.com" 04030201
+cname =1
+cname 5 4 3010 258 0 "Host.example.com" "target.example.com"
+srv =1
+srv 21 c 3008 258 0 "Host.example.com" "target.example.com" a 0 7
+soa =1
+soa 6 1c 3010 258 0 "Host.example.com" "h<c3><a9>.com" "target.example.com" 1 2 3 4 5
+minfo =1
+minfo e 8 3008 258 0 "Host.example.com" "h<e9>.com" "target.example.com"
+txt0 =1
+txt0 10 8 3010 258 0 "Host.example.com" 0
+txt1 =1
+txt1 10 c 3010 258 0 "Host.example.com" 1 "target.example.com"
+txt2 =1
+txt2 10 10 3010 258 0 "Host.example.com" 2 "target.example.com" "h<c3><a9>.com"
+txt3 =1
+txt3 10 14 3010 258 0 "Host.example.com" 3 "target.example.com" "h<c3><a9>.com" "target.example.com"
+raw =1
+raw 63 5 2008 258 0 "Host.example.com" 4142434445
+cname-null =0
+minfo-null =0
+noname =1
+noname 1 4 8 258 0 - 04030201
+charset0-in0 =0
+charset0-in1 =1
+charset0-in1 1 4 2008 258 0 "Host.example.com" 04030201
+charset0-utf8 =1
+charset0-utf8 1 4 2008 258 0 "h<e9>.com" 04030201
+bad-utf8 =0
+own-charset =1
+own-charset 1 4 2008 258 0 "h<e9>.com" 04030201
+lone-utf8 =1
+lone-utf8 5 4 3010 258 0 "Host.example.com" "a<ef><bf><bd><e4><b8><80>.com"
+lone-ansi =1
+lone-ansi 5 4 3018 258 0 "Host.example.com" "a??.com"
+flags 1 4 12017 258 1234 "Host.example.com" 04030201
+samebuf +2008 =1008 =8
+samebuf 1 4 2008 258 0 "Host.example.com" 04030201
+samebuf 5 4 1008 258 0 "Host.example.com" "target.example.com"
+samebuf 1 4 8 258 0 "Host.example.com" 04030201
+sametext +2010 +3010 +2010
+sametext 1 4 2010 258 0 "Host.example.com" 04030201
+sametext 5 4 3010 258 0 "host.example.com" "target.example.com"
+sametext 1 4 2010 258 0 "Host.example.com" 04030201
+nulls =8 =1008 +2008
+nulls 1 4 8 258 0 - 04030201
+nulls 5 4 1008 258 0 - "target.example.com"
+nulls 1 4 2008 258 0 "Host.example.com" 04030201
+mid +2018 +1018 +2018
+mid 1 4 2018 258 0 "Host.example.com" 04030201
+mid 5 4 1018 258 0 - "target.example.com"
+mid 1 4 2018 258 0 "Host.example.com" 04030201
+setcopy-null =0
+setcopy-bad =0
+order =1
+noout =0
+empty-first =0
+empty-first 1 4 2008 258 0 "Host.example.com" 05030201
+empty-first 1 4 2008 5 0 "host.example.com." 04030201
+empty-second =0
+empty-second 1 4 2008 258 0 "Host.example.com" 04030201
+empty-second 1 4 2008 258 0 "Host.example.com" 05030201
+empty-both =0
+twice =0
+twice 1 4 2008 258 0 "Host.example.com" 04030201
+once =1
+part =0
+part 1 4 2008 258 0 "Host.example.com" 04030201
+part 1 4 2008 258 0 "other.example.com" 04030201
+charset0 =0
+utf8 =0
+utf8 1 4 2010 258 0 "h<c3><a9>.com" 04030201
+utf8 1 4 2010 258 0 "h<c3><89>.com" 05030201
+d1 =ff 0
+d2 =ff 10
+d3 =ff 110
+d4 =ff 1110
+aab =2 1010
+abb =1 0110
+aba =1 0110
+names =2 1010
+middle =2 1010
+section =2 1010
+detach-null =0
+delete =0
+charset =0
+charset-differ =1
+dot =0
+onename =1
+thenno =0

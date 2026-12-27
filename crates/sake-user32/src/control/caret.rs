@@ -101,6 +101,20 @@ fn held(user: &User, thread: ThreadId, edit: Hwnd) -> Option<Blink> {
     user.blinks.get(&thread).copied().filter(|caret| caret.hwnd == edit)
 }
 
+/// スレッドのキャレットを持つ一行の入力欄の、挿入点の左上 (欄のクライアントの座標)。持つ欄が無ければ `None`。
+///
+/// # 契約
+/// - 拒む: [`area`] の拒むもの
+/// - 後: 上の値 @test(sake::guests editline::the_default_host_matches_windows)
+pub(crate) fn position(ctx: &mut Ctx<'_, '_, User>) -> Result<Option<(i64, i64)>, End> {
+    let Some(edit) = ctx.dll().blinks.get(&ctx.thread()).map(|caret| caret.hwnd) else { return Ok(None) };
+    if !matches!(super::paint::control(ctx.dll(), edit)?.1.kind, Kind::Edit { .. }) {
+        return Ok(None);
+    }
+    let area = area(ctx, edit)?;
+    Ok(Some((area.left, area.top)))
+}
+
 /// Edit `edit` がスレッド `thread` のキャレットを持つか。
 ///
 /// # 契約
@@ -228,11 +242,11 @@ fn area(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<Area, End> {
     let end = sake::guest::host_len(selection.ends().1);
     let before = window.text.units().get(..end).ok_or(state("Edit の選択の終わりが文字の外"))?;
     let before = sake::win::kernel32::codepage::ansi(before, ctx.core().code_page).ok_or(unsupported(API, User32Case::ControlTextMarks))?;
-    let left = paint::margins(ctx, edit)?.0;
+    let at = super::kind::frame(window.ex_style).origin(paint::margins(ctx, edit)?.0);
     let dc = paint::control_dc(ctx, edit, false)?;
     let size = crate::needs::text_size(ctx, dc, &before)?;
     crate::needs::discard_dc(ctx, dc);
-    Ok(look::caret_area(size, look::Along { left: i64::from(left), before: size.width }))
+    Ok(look::caret_area(size, look::Along { at, before: size.width }))
 }
 
 /// Edit `edit` の矩形 `area` の色を反転する。

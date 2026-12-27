@@ -8638,6 +8638,18 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dbbrush"
+about = "Direct2D のビットマップのブラシの値と読み書きする方法と誤りのゲスト (`guest/d2dbbrush.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dbbrushfill"
+about = "Direct2D のビットマップのブラシで塗った画素のゲスト (`guest/d2dbbrushfill.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dwic"
 about = "WIC の絵の源から Direct2D のビットマップを作る答えと、呼ばれる源の方法と画素のゲスト (`guest/d2dwic.c`)。"
 golden = true
@@ -14339,3 +14351,9 @@ name = "pathget"
 about = "パスを記録して読み出すゲスト (`guest/pathget.c`、x64path と同じ呼び出しの 32 ビット版)。"
 golden = true
 exit = 42
+
+[[guest]]
+name = "dnsrecords"
+about = "dnsapi: レコードの比較・複写・組の切り離しと名前の確かめのゲスト (`guest/dnsrecords.c`)。"
+golden = true
+codepage = 1252

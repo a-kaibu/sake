@@ -23,7 +23,6 @@ use sake_windowscodecs_core::buffer::{Lines, cached, wide_enough};
 use sake_windowscodecs_core::lock::Locks;
 use sake_windowscodecs_core::rect::{Wish, cut};
 use sake_windowscodecs_core::refusal::Refusal;
-use super::scaler::State;
 use super::transform::{Turning, guest_source};
 use super::source;
 use sake::end::End;
@@ -36,7 +35,10 @@ use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, Slot};
 
 mod bitmaps;
+mod created;
 
+use created::factories;
+use sake_windowscodecs_core::factory::calls;
 use bitmaps::{create_bitmap, create_bitmap_from_memory, create_bitmap_from_source, create_bitmap_from_source_rect};
 
 /// 二つの工場に共通の並び (wincodec.h の宣言の順)。
@@ -52,12 +54,12 @@ macro_rules! factory_slots {
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateComponentInfo", create_component_info)),
             Slot::Missing("IWICImagingFactory::CreateDecoder"),
             Slot::Missing("IWICImagingFactory::CreateEncoder"),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreatePalette", create_palette)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateFormatConverter", create_format_converter)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapScaler", create_bitmap_scaler)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapClipper", create_bitmap_clipper)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFlipRotator", create_bitmap_flip_rotator)),
-            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateStream", create_stream)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreatePalette", step(factories) calls::CreatePalette)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateFormatConverter", step(factories) calls::CreateFormatConverter)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapScaler", step(factories) calls::CreateBitmapScaler)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapClipper", step(factories) calls::CreateBitmapClipper)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFlipRotator", step(factories) calls::CreateBitmapFlipRotator)),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateStream", step(factories) calls::CreateStream)),
             Slot::Missing("IWICImagingFactory::CreateColorContext"),
             Slot::Missing("IWICImagingFactory::CreateColorTransformer"),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmap", create_bitmap)),
@@ -157,17 +159,6 @@ pub(super) fn format_at(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str,
     Err(Refusal::ComponentNotFound.into())
 }
 
-/// 工場の、引数が出力先だけの作り手。
-///
-/// # 契約
-/// - 拒む: 工場でない物なら `End`、出力先に書けなければ access violation
-/// - 後: 出力先の NULL は E_INVALIDARG。他は参照 1 の `object` を書いて S_OK @test(sake::guests wicfactory::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Va, Object) -> Result<Reply, End>)]
-fn fresh(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, out: Va, object: Object) -> Result<Reply, End> {
-    settled(factory(ctx, api, this).and(given(out)).and_then(|()| hand_out(ctx, object, out)))
-}
-
 /// `this` が工場であること。
 ///
 /// # 契約
@@ -175,76 +166,6 @@ fn fresh(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, out
 /// - 後: `this` は工場 @test(sake::guests wicfactory::the_default_host_matches_windows)
 pub(super) fn factory(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<(), Halt> {
     if matches!(object(ctx, api, this)?, Object::Factory) { Ok(()) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject).into()) }
-}
-
-/// IWICImagingFactory::CreatePalette。
-///
-/// # 契約
-/// - 拒む: [`fresh`] と同じ
-/// - 後: 色の無いパレットを作る @test(sake::guests wicfactory::the_default_host_matches_windows) @test(sake::guests wicpalette::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-fn create_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    fresh(ctx, "IWICImagingFactory::CreatePalette", this.0, out, Object::Palette(sake_image::Palette::default()))
-}
-
-/// IWICImagingFactory::CreateFormatConverter。
-///
-/// # 契約
-/// - 拒む: [`fresh`] と同じ
-/// - 後: 初期化の前の変換器を作る @test(sake::guests wicfactory::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-fn create_format_converter(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    fresh(ctx, "IWICImagingFactory::CreateFormatConverter", this.0, out, Object::Converter(Converter::New))
-}
-
-/// IWICImagingFactory::CreateBitmapScaler。
-///
-/// # 契約
-/// - 拒む: [`fresh`] と同じ
-/// - 後: 初期化の前の大きさの変換を作る @test(sake::guests wicfactory::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-fn create_bitmap_scaler(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    fresh(ctx, "IWICImagingFactory::CreateBitmapScaler", this.0, out, Object::Scaler(State::New))
-}
-
-/// IWICImagingFactory::CreateBitmapClipper。
-///
-/// # 契約
-/// - 拒む: [`fresh`] と同じ
-/// - 後: 初期化の前の切り抜きを作る @test(sake::guests wicfactory::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-fn create_bitmap_clipper(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    fresh(ctx, "IWICImagingFactory::CreateBitmapClipper", this.0, out, Object::Clipper(None))
-}
-
-/// IWICImagingFactory::CreateBitmapFlipRotator。
-///
-/// # 契約
-/// - 拒む: [`fresh`] と同じ
-/// - 後: 初期化の前の向きの変換を作る @test(sake::guests wicfactory::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-fn create_bitmap_flip_rotator(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    fresh(ctx, "IWICImagingFactory::CreateBitmapFlipRotator", this.0, out, Object::Turner(Turning::New))
-}
-
-/// IWICImagingFactory::CreateStream。
-///
-/// # 契約
-/// - 拒む: [`fresh`] と同じ。流れの番号が尽きれば `Limit`
-/// - 後: 初期化の前の IWICStream を作る @test(sake::guests wicstream::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 流れを作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-fn create_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IWICImagingFactory::CreateStream";
-    settled(factory(ctx, API, this.0).and(given(out)).and_then(|()| {
-        let number = flow::opened_flow(ctx.dll_mut(), Flow::New)?;
-        hand_out(ctx, Object::Stream(number), out)
-    }))
 }
 
 /// WICDecodeMetadataCacheOnLoad。
