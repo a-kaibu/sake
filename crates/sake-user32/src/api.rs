@@ -51,7 +51,7 @@ pub static APIS: [Api; 61] = [
     row!(User32, "RegisterClassW", register_class_w, crate::frame::FirstUse::CALLED),
     row!(User32, "GetClassInfoW", get_class_info_w, crate::frame::FirstUse::CALLED),
     row!(User32, "CallWindowProcA", call_window_proc_a),
-    row!(User32, "PostMessageA", post_message_a),
+    row!(User32, "PostMessageA", portable post_message_a),
     row!(User32, "PostThreadMessageA", post_thread_message_a),
     row!(User32, "GetMessageA", portable get_message_a),
     row!(User32, "DispatchMessageA", portable dispatch_message_a),

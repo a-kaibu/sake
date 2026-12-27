@@ -154,7 +154,7 @@ pub fn lay(content: Content<'_>, top: u64) -> Result<Laid, Lost> {
 }
 
 /// メッセージを引数に受ける関数の、引数の中のメッセージの番号の位置。WPARAM と LPARAM はその後に続く。
-const TAKING: [(&str, usize); 8] = [("DefSubclassProc", 1), ("DefWindowProcA", 1), ("DefWindowProcW", 1), ("PostMessageA", 1), ("PostMessageW", 1), ("SendDlgItemMessageW", 2), ("SendMessageA", 1), ("SendMessageW", 1)];
+const TAKING: [(&str, usize); 6] = [("DefSubclassProc", 1), ("DefWindowProcA", 1), ("DefWindowProcW", 1), ("SendDlgItemMessageW", 2), ("SendMessageA", 1), ("SendMessageW", 1)];
 
 /// x64 のコードが渡すメッセージの形を確かめられない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

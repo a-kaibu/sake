@@ -331,10 +331,11 @@ fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, table, msg):
     let Ok(posted) = crate::msg::read_msg(ctx, msg)? else {
         return Err(unsupported(api, User32Case::UnreadableMsg));
     };
-    let crate::seq::Words { message, wparam, .. } = crate::message::words(api, posted)?;
+    let message = posted.message;
     if !matches!(message, WM_KEYDOWN | WM_SYSKEYDOWN | WM_CHAR | WM_SYSCHAR) || hwnd.0 == 0 {
         return Ok(Reply::Return(0));
     }
+    let wparam = crate::message::words(api, posted)?.wparam;
     let Some(window) = ctx.dll().window(hwnd.0) else {
         return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0));
     };

@@ -3,7 +3,7 @@
 use sake_user32_core::notify::{Notify, Refusal, notify, timeout_flags_known};
 use sake::win::args::{Flags, Lparam, MessageNumber, Millis, Number, ThreadNumber, TimerNumber, Wparam};
 use crate::cases::User32Case;
-use sake::win::{ctx::Ctx, portable::MsgAt};
+use sake::win::{ctx::Ctx, portable::{MessageLparam, MessageWparam, MsgAt}};
 use sake::win::error::WinError;
 use crate::User;
 use crate::Setting;
@@ -324,8 +324,8 @@ pub(super) fn call_window_proc_w(ctx: &mut Ctx<'_, '_, User>, (proc, hwnd, messa
 /// - 拒む: HWND_BROADCAST、または [`posting`] の拒むメッセージなら `End`
 /// - 後: [`LAST_MESSAGE`] を超える番号は INVALID_PARAMETER で FALSE。無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。[`posting`] が投函できないとしたメッセージはその最後のエラーで FALSE。そうでなければ持ち主のスレッド (0 なら呼んだスレッド) の列へ [`posting`] の wParam で積んで TRUE @test(sake::guests postsys::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 積んだ後で合図を送れずに止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
-pub(super) fn post_message_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, MessageWparam, MessageLparam)) -> Result<Reply, End>)]
+pub(super) fn post_message_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, MessageWparam, MessageLparam)) -> Result<Reply, End> {
     post_message(ctx, (Encoding::Ansi, "PostMessageA"), args)
 }
 
@@ -335,8 +335,8 @@ pub(super) fn post_message_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNu
 /// - 拒む: HWND_BROADCAST、または [`posting`] の拒むメッセージなら `End`
 /// - 後: [`LAST_MESSAGE`] を超える番号は INVALID_PARAMETER で FALSE。無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。[`posting`] が投函できないとしたメッセージはその最後のエラーで FALSE。そうでなければ持ち主のスレッド (0 なら呼んだスレッド) の列へ [`posting`] の wParam で積んで TRUE @test(sake::guests postsys::the_default_host_matches_windows) @test(sake::guests msgwide::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 積んだ後で合図を送れずに止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, (Encoding, &str), (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
-pub(super) fn post_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encoding, &'static str), (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Encoding, &str), (Hwnd, MessageNumber, MessageWparam, MessageLparam)) -> Result<Reply, End>)]
+pub(super) fn post_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encoding, &'static str), (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, MessageWparam, MessageLparam)) -> Result<Reply, End> {
     let at = ctx.at();
     if hwnd.0 == HWND_BROADCAST {
         return Err(unsupported(api, User32Case::Broadcast));
@@ -363,7 +363,7 @@ pub(super) fn post_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encodi
     let time = TickCount::at(ctx.now());
     let pt = ctx.dll().desktop.cursor;
     let (user, _, env) = ctx.parts();
-    post(user, env, owner, Message { hwnd: hwnd.0, message: message.0, wparam: u64::from(wparam), lparam: sake_user32_core::message::signed(lparam.0), time, pt })?;
+    post(user, env, owner, Message { hwnd: hwnd.0, message: message.0, wparam, lparam: lparam.0, time, pt })?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -389,7 +389,7 @@ pub(super) fn post_thread_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): 
     if message.0 > LAST_MESSAGE {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let rule = posting((encoding, ctx.core().code_page), PostTo::Thread, message.0, wparam.0, lparam.0).map_err(|case| unsupported(api, case))?;
+    let rule = posting((encoding, ctx.core().code_page), PostTo::Thread, message.0, u64::from(wparam.0), sake_user32_core::message::signed(lparam.0)).map_err(|case| unsupported(api, case))?;
     if rule == Posting::Dropped {
         return super::imewnd::missing(ctx, 0, crate::imewnd::Answer(TRUE));
     }
@@ -404,7 +404,7 @@ pub(super) fn post_thread_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): 
     let time = TickCount::at(ctx.now());
     let pt = ctx.dll().desktop.cursor;
     let (user, _, env) = ctx.parts();
-    post(user, env, thread, Message { hwnd: 0, message: message.0, wparam: u64::from(wparam), lparam: sake_user32_core::message::signed(lparam.0), time, pt })?;
+    post(user, env, thread, Message { hwnd: 0, message: message.0, wparam, lparam: sake_user32_core::message::signed(lparam.0), time, pt })?;
     Ok(Reply::Return(TRUE))
 }
 
