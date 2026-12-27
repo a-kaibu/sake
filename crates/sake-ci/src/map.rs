@@ -222,8 +222,11 @@ mod tests {
     #[test]
     fn the_workflows_keep_and_fetch_the_table_as_the_artifact() {
         let kept = format!("name: {ARTIFACT}\n          path: target/maps\n");
-        for workflow in [include_str!("../../../.github/workflows/nightly.yml"), include_str!("../../../.github/workflows/maps.yml")] {
-            assert!(workflow.contains(&kept) && !workflow.contains("actions/cache/save"));
+        let maps = include_str!("../../../.github/workflows/maps.yml");
+        assert!(maps.contains(&kept) && !maps.contains("actions/cache/save"));
+        // 週のどの日も表を作り直す。日曜の抜けた表は、足したゲストを知らないまま PR に使われた。
+        for workflow in [include_str!("../../../.github/workflows/nightly.yml"), include_str!("../../../.github/workflows/weekly.yml")] {
+            assert!(workflow.contains("uses: ./.github/workflows/maps.yml"));
         }
         assert_eq!(include_str!("../../../.github/workflows/ci.yml").matches("sake-ci fetch-maps").count(), 2);
     }

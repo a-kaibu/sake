@@ -62,65 +62,11 @@ jobs:
       pull-requests: read
       packages: read
 
-  map:
+  # 試験の表 (maps.yml)。ジョブの中身は、表だけを手で作り直すときと、週次の run と同じ。
+  maps:
     needs: gate
     if: needs.gate.outputs.run == 'true'
-    # 試験ごとに通った関数を記録する (計測を入れた試験は遅いので分ける)。
-    name: map ${{ matrix.part }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      # PR の検査と枠を取り合わないように、二つずつ。
-      max-parallel: 2
-      matrix:
-        part: [1, 2, 3, 4]
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - run: rustup show active-toolchain || rustup toolchain install
-      - name: 道具
-        run: |
-          rustup component add llvm-tools
-          rustup target add i686-unknown-linux-musl
-      - uses: ./.github/actions/test-tools
-      - uses: ./.github/actions/tools
-      - name: 試験ごとに通った関数
-        run: |
-          sake-ci fonts
-          sake-ci map ${{ matrix.part }}/${{ strategy.job-total }} target/reached
-      # 落ちた試験があっても (このジョブは赤になる)、通った試験の記録は表にする。小さいファイルが数千あるので、一つにまとめて渡す。
-      - name: 記録をまとめる
-        if: "!cancelled()"
-        run: tar -czf reached.tar.gz -C target reached
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: "!cancelled()"
-        with:
-          name: reached-${{ matrix.part }}
-          path: reached.tar.gz
-          retention-days: 1
-
-  maps:
-    name: maps
-    needs: [gate, map]
-    if: "!cancelled() && needs.gate.outputs.run == 'true'"
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: ./.github/actions/tools
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          pattern: reached-*
-          path: target/packed
-      - name: 試験の表
-        run: |
-          for packed in target/packed/*/reached.tar.gz; do tar -xzf "$packed" -C "$(dirname "$packed")"; done
-          sake-ci maps target/packed
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: maps
-          path: target/maps
-          retention-days: 30
+    uses: ./.github/workflows/maps.yml
 
   mutants:
     # この一日の変更の行に変異を当て (cargo-mutants)、試験が捕まえない変異があれば赤にする。初めに変異の無い木の試験が
@@ -317,7 +263,7 @@ jobs:
 
   report:
     name: report
-    needs: [gate, checks, map, maps, mutants, records, sail, ship, gpu, dst, dst-all, dst-unix]
+    needs: [gate, checks, maps, mutants, records, sail, ship, gpu, dst, dst-all, dst-unix]
     if: "!cancelled() && needs.gate.outputs.run == 'true'"
     runs-on: ubuntu-24.04
     timeout-minutes: 5
