@@ -37,7 +37,7 @@ pub(super) fn dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: C
     let error = if winmm.any_open() { WinError::SXS_KEY_NOT_FOUND } else { WinError::SUCCESS };
     let (written, answer) = match wish {
         Wish::Copy(keep) => {
-            let mut bytes = named.route().caps().bytes(chars);
+            let mut bytes = caps_of(named.route()).bytes(chars);
             bytes.truncate(host_len(keep));
             (abi::write_bytes(core.process, env, caps, &bytes).or_none()?.is_some(), MMSYSERR_NOERROR)
         }

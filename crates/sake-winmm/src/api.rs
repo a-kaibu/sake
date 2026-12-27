@@ -3,36 +3,29 @@
 mod playback;
 use self::playback::{wave_out_close, wave_out_pause, wave_out_restart, wave_out_reset, wave_out_get_position, wave_out_break_loop};
 mod notices;
+mod open;
 use self::notices::{announce, deliver, settle, mark_done, wake};
 pub(super) use self::notices::{serve};
 mod headers;
 use self::headers::{wave_out_prepare_header, wave_out_unprepare_header, wave_out_write};
-use sake_winmm_core::flags::{CallbackKind, callback_kind, unaccepted};
-use sake::win::args::{DeviceNumber, Flags, Param};
-use crate::cases::WinmmCase;
+use sake_winmm_core::wave::open::WaveOutOpen;
 use sake::win::abi::{self, Guest};
-use kome::{ProcessId, Resource};
+use kome::ProcessId;
 
-use super::device::{Device, FormatError, Pcm, WaveFormat};
-use super::needs::{self, Service};
-use super::waveinfo::Route;
-use super::{Notify, Wave, Winmm};
+use super::Winmm;
 use sake::end::End;
 use sake::guest::Va;
-use sake::host::{Output, Sound, SoundStream};
 use sake::run::Speakers;
-use sake::win::api::{Api, api, unsupported};
+use sake::win::api::{Api, Widths, api};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::handles::Handle;
-use sake::win::args::Hwnd;
 use sake::win::{Env, Reply};
 
 /// 実装している winmm の関数。
 pub static APIS: [Api; 12] = [
     api!(Winmm, "waveInGetNumDevs", wave_in_get_num_devs, loads WaveDevices),
     api!(Winmm, "waveOutGetNumDevs", wave_out_get_num_devs, loads WaveDevices),
-    api!(Winmm, "waveOutOpen", wave_out_open, loads Unmeasured),
+    Api { widths: Widths::Narrow, classes: Vec::new, ..api!(Winmm, "waveOutOpen", step(open::devices) WaveOutOpen, loads Unmeasured) },
     api!(Winmm, "waveOutClose", wave_out_close),
     api!(Winmm, "waveOutPrepareHeader", wave_out_prepare_header),
     api!(Winmm, "waveOutUnprepareHeader", wave_out_unprepare_header),
@@ -46,18 +39,10 @@ pub static APIS: [Api; 12] = [
 
 /// MMSYSERR_* と WAVERR_*。
 const MMSYSERR_NOERROR: u32 = 0;
-const MMSYSERR_BADDEVICEID: u32 = 2;
 const MMSYSERR_INVALHANDLE: u32 = 5;
-const MMSYSERR_INVALFLAG: u32 = 10;
-const MMSYSERR_INVALPARAM: u32 = 11;
 const WAVERR_BADFORMAT: u32 = 32;
 const WAVERR_STILLPLAYING: u32 = 33;
 const WAVERR_UNPREPARED: u32 = 34;
-/// waveOutOpen の指定。
-const WAVE_FORMAT_QUERY: u32 = 0x0000_0001;
-const WAVE_MAPPED: u32 = 0x0000_0004;
-/// 装置を選ばせる番号 (WAVE_MAPPER)。
-const WAVE_MAPPER: u32 = 0xFFFF_FFFF;
 /// WAVEHDR の dwFlags。
 /// WAVEHDR の大きさと、dwFlags の位置。
 const WAVEHDR_LEN: u32 = 32;
@@ -119,88 +104,6 @@ fn wave_out_get_num_devs(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, 
         Speakers::Virtual => 1,
         Speakers::None => 0,
     }))
-}
-
-/// WAVEFORMATEX を読んで確かめる。
-#[flux_rs::spec(fn(ProcessId, &mut Env, &str, u32) -> Result<Result<Pcm, u32>, End>)]
-fn format(process: ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32) -> Result<Result<Pcm, u32>, End> {
-    let words = read_words::<4>(process, env, addr)?.ok_or(unsupported(api, WinmmCase::UnreadableWaveFormat))?;
-    let [tag_channels, rate, avg, align_bits] = words;
-    let [tag_low, tag_high, channels_low, channels_high] = tag_channels.to_le_bytes();
-    let [align_low, align_high, bits_low, bits_high] = align_bits.to_le_bytes();
-    let pcm = Pcm::new(WaveFormat {
-        tag: u16::from_le_bytes([tag_low, tag_high]),
-        channels: u16::from_le_bytes([channels_low, channels_high]),
-        rate,
-        avg,
-        block: u16::from_le_bytes([align_low, align_high]),
-        bits: u16::from_le_bytes([bits_low, bits_high]),
-    });
-    match pcm {
-        Ok(pcm) => Ok(Ok(pcm)),
-        Err(FormatError::Bad) => Ok(Err(WAVERR_BADFORMAT)),
-        Err(FormatError::ManyChannels) => Err(unsupported(api, WinmmCase::ThreeOrMoreChannels)),
-    }
-}
-
-/// 通知の仕方を読む。無いウィンドウは `None`。
-fn notify(ctx: &Ctx<'_, '_, Winmm>, flags: u32, callback: u32, instance: u32) -> Option<Notify> {
-    Some(match callback_kind(flags) {
-        CallbackKind::Nothing => Notify::Nothing,
-        CallbackKind::Event => Notify::Event(Handle(callback)),
-        CallbackKind::Thread => Notify::Thread(callback),
-        CallbackKind::Function | CallbackKind::Window if callback == 0 => Notify::Nothing,
-        CallbackKind::Function => Notify::Function { proc_addr: callback, instance },
-        CallbackKind::Window if needs::window_exists(ctx, Hwnd(callback)) => Notify::Window(Hwnd(callback)),
-        CallbackKind::Window => return None,
-    })
-}
-
-/// # 契約
-/// - 拒む: `format` の拒むもの、書けない HWAVEOUT の出力先なら `End`。ハンドルや資源が尽きれば `Limit`
-/// - 後: Windows と同じ順で、無いウィンドウへの知らせなら MMSYSERR_INVALPARAM、受けない指定なら MMSYSERR_INVALFLAG、出力先が NULL なら MMSYSERR_INVALPARAM、装置が無いか番号が違えば MMSYSERR_BADDEVICEID、WAVE_MAPPER に WAVE_MAPPED なら MMSYSERR_INVALFLAG、形式の誤りなら WAVERR_BADFORMAT、問い合わせなら MMSYSERR_NOERROR。他は通知のスレッドと起こす印を作り、HWAVEOUT を書き、装置を登録してホストへ開いたと知らせ、最後のエラーを 0 にして WOM_OPEN を届ける @test(sake::guests waveinfo::the_default_host_matches_windows) @test(sake::guests waveopen::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 通知のスレッドと起こす印を作った後で HWAVEOUT を書けずに止まる
-/// - 順序: 知らせ先の窓・指定・出力先・装置の番号・形式の順に確かめ、HWAVEOUT を書いてから装置を登録し、その後で WOM_OPEN を届ける
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, DeviceNumber, Va, Param, Param, Flags)) -> Result<Reply, End>)]
-fn wave_out_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, device, format_addr, callback, instance, flags): (Va, DeviceNumber, Va, Param, Param, Flags)) -> Result<Reply, End> {
-    const API: &str = "waveOutOpen";
-    let query = flags.0 & WAVE_FORMAT_QUERY != 0;
-    // 調べる順は Windows 実機と同じ: 知らせ先の窓、受けない指定、出力先の NULL、装置の番号、形式。
-    let Some(notify) = notify(ctx, flags.0, callback.0, instance.0) else { return Ok(Reply::Return(MMSYSERR_INVALPARAM)) };
-    if unaccepted(flags.0) {
-        return Ok(Reply::Return(MMSYSERR_INVALFLAG));
-    }
-    if !query && out.get() == 0 {
-        return Ok(Reply::Return(MMSYSERR_INVALPARAM));
-    }
-    // 装置が無ければ、どの番号も WAVE_MAPPER も無い装置 (Windows 実機: 音の装置の無い CI)。
-    let route = match ctx.core().speakers {
-        Speakers::None => None,
-        Speakers::Virtual => Route::of(device.0),
-    };
-    let Some(route) = route else { return Ok(Reply::Return(MMSYSERR_BADDEVICEID)) };
-    if flags.0 & WAVE_MAPPED != 0 && device.0 == WAVE_MAPPER {
-        return Ok(Reply::Return(MMSYSERR_INVALFLAG));
-    }
-    let (_, core, env) = ctx.parts();
-    let pcm = match format(core.process, env, API, format_addr.get())? {
-        Ok(pcm) => pcm,
-        Err(code) => return Ok(Reply::Return(code)),
-    };
-    if query {
-        return Ok(Reply::Return(MMSYSERR_NOERROR));
-    }
-    let handle = ctx.dll_mut().take_handle().ok_or(End::Limit(Resource::Objects))?;
-    let (service, wake) = needs::spawn_service(ctx, Service::Wave, handle)?;
-    let (winmm, core, env) = ctx.parts();
-    if !write_word(core.process, env, out.get(), handle)? {
-        return Err(unsupported(API, WinmmCase::UnwritableWaveOutOut));
-    }
-    winmm.services.insert(service, handle);
-    winmm.waves.insert(handle, Wave { device: Device::new(pcm), route, notify, service, wake, calls: std::collections::VecDeque::new(), closed: false });
-    env.outputs.push(Output::Sound(Sound::Open { stream: SoundStream(handle), format: super::device::sound(pcm) }));
-    ctx.set_last_error(WinError::SUCCESS)?;
-    announce(ctx, handle, WOM_OPEN)
 }
 
 /// 開いている装置。無ければ MMSYSERR_INVALHANDLE を返す。
