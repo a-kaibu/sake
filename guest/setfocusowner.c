@@ -60,6 +60,7 @@ void entry(void) {
     HWND child;
     HWND inner;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
+    on_screen = 1;
     put("setfocusowner: start\r\n");
     wc.proc = naming_proc;
     wc.instance = module;
