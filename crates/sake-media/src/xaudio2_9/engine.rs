@@ -19,9 +19,9 @@ use super::state::{Generation, Resting, Xaudio2, any_owner, caller, owner, time,
 use super::{REFUSED, S_OK, output, service, vtables};
 
 /// IID_IXAudio2 (2.9)。
-const IID_IXAUDIO2: [u8; 16] = guid(0x2B02_E3CF, 0x2E0B, 0x4EC3, [0xBE, 0x45, 0x1B, 0x2A, 0x3F, 0xE7, 0x21, 0x0D]);
+const IID_IXAUDIO2: [u8; 16] = guid(0x2B02E3CF_2E0B_4EC3_BE45_1B2A3FE7210D);
 /// IID_IXAudio2 (2.7)。
-pub(super) const IID_IXAUDIO27: [u8; 16] = guid(0x8BCF_1F58, 0x9FE7, 0x4583, [0x8A, 0xC6, 0xE2, 0xAD, 0xC4, 0x65, 0xC8, 0xBB]);
+pub(super) const IID_IXAUDIO27: [u8; 16] = guid(0x8BCF1F58_9FE7_4583_8AC6_E2ADC465C8BB);
 /// E_NOINTERFACE。
 const E_NOINTERFACE: u32 = 0x8000_4002;
 /// 版ごとの IXAudio2 の IID。

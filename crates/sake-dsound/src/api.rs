@@ -51,15 +51,15 @@ pub(super) const DSERR_UNINITIALIZED: u32 = 0x8878_00AA;
 pub(super) const SPEAKER_CONFIG: u32 = 0x0014_0004;
 
 /// IID_IDirectSound。
-pub(super) const IID_IDIRECTSOUND: [u8; 16] = guid(0x279A_FA83, 0x4981, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
+pub(super) const IID_IDIRECTSOUND: [u8; 16] = guid(0x279AFA83_4981_11CE_A521_0020AF0BE560);
 /// IID_IDirectSound8。
-pub(super) const IID_IDIRECTSOUND8: [u8; 16] = guid(0xC50A_7E93, 0xF395, 0x4834, [0x9E, 0xF6, 0x7F, 0xA9, 0x9D, 0xE5, 0x09, 0x66]);
+pub(super) const IID_IDIRECTSOUND8: [u8; 16] = guid(0xC50A7E93_F395_4834_9EF6_7FA99DE50966);
 /// IID_IDirectSoundBuffer8。
-pub(super) const IID_IDIRECTSOUNDBUFFER8: [u8; 16] = guid(0x6825_A449, 0x7524, 0x4D82, [0x92, 0x0F, 0x50, 0xE3, 0x6A, 0xB3, 0xAB, 0x1E]);
+pub(super) const IID_IDIRECTSOUNDBUFFER8: [u8; 16] = guid(0x6825A449_7524_4D82_920F_50E36AB3AB1E);
 /// IID_IDirectSoundBuffer。
-pub(super) const IID_IDIRECTSOUNDBUFFER: [u8; 16] = guid(0x279A_FA85, 0x4981, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
+pub(super) const IID_IDIRECTSOUNDBUFFER: [u8; 16] = guid(0x279AFA85_4981_11CE_A521_0020AF0BE560);
 /// IID_IDirectSoundNotify。
-pub(super) const IID_IDIRECTSOUNDNOTIFY: [u8; 16] = guid(0xB021_0783, 0x89CD, 0x11D0, [0xAF, 0x08, 0x00, 0xA0, 0xC9, 0x25, 0xCD, 0x16]);
+pub(super) const IID_IDIRECTSOUNDNOTIFY: [u8; 16] = guid(0xB0210783_89CD_11D0_AF08_00A0C925CD16);
 
 /// ゲストのメモリの `len` バイト。読めなければ扱わない使い方。
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, &str, u32, u32) -> Result<Vec<u8>, End>)]

@@ -364,7 +364,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 5
 
 [component.sake-dst]
 about = "決定的シミュレーション試験の骨組み: 種から世界を作り、性質を破った世界を小さくする。製品のコードは依存しない"
@@ -471,7 +470,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 18
-calculations = 341
+calculations = 297
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -630,7 +629,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 1
 calculations = 7
 
 [component.sake-input-core]
@@ -643,7 +641,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 3
 
 [component.sake-isa]
 about = "CPU の種類に依らない語彙: 番地の幅を型に持つメモリアクセス、その失敗、境界の範囲"
@@ -706,7 +703,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 5
 unproven = 10
 
 [component.sake-linux-core]
@@ -719,30 +715,27 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 17
 unproven = 3
 
 [component.sake-mac]
 about = "Mac Personality: 静的な x86-64 の Mach-O を kome の上で動かす。システムコールの番号・errno・シグナルの決め方はここだけが持つ"
-dependencies = ["sake-num", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-mac-core", "sake-net-core", "sake-macho", "sake-mem", "sake-process", "sake-x64", "sake-ordered", "sake-scene"]
+dependencies = ["sake-num", "sake-geom", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-mac-core", "sake-net-core", "sake-macho", "sake-mem", "sake-process", "sake-x64", "sake-ordered", "sake-scene"]
 unsafe = false
 host_io = ["tests/messaging.rs"]
 io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 3
 
 [component.sake-mac-core]
 about = "Mac のコマンドの、ゲストのメモリも実行の文脈も知らない計算: 自前の libSystem の機械語と、動的リンカが書く番地"
-dependencies = ["sake-num", "flux-rs", "sake-macho", "sake-ordered", "sake-scene"]
+dependencies = ["sake-num", "sake-geom", "flux-rs", "sake-macho", "sake-ordered", "sake-scene"]
 unsafe = false
 host_io = []
 io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 3
 
 [component.sake-macho]
 about = "Mac の実行ファイル (Mach-O、x86-64) の読み込み: バイト列から、始めるときのメモリ・入口・スタックと、動的リンカと Objective-C の表を読む純粋な計算"
@@ -818,7 +811,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 1
 
 [component.sake-msacm32-core]
 about = "msacm32 の駆動部の、PCM の変換と ADPCM の復号と圧縮の純粋な計算。ゲストの状態もホストも持たない"
@@ -830,11 +822,10 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 3
 
 [component.sake-net-core]
 about = "通信の DLL の計算と、OS に依らないソケットの状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["sake-num", "flux-rs", "sake-ordered", "sake-save"]
+dependencies = ["sake-kernel32-core", "sake-num", "flux-rs", "sake-ordered", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -864,7 +855,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 1
 
 [component.sake-ole32]
 about = "葉の DLL の ole32 (COM の初期化・クラス・流れ・エラーの情報・WMI)。状態は sake の持つ ole32 の状態を借りる"
@@ -1386,7 +1376,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 2
 
 [component.sake-wow]
 about = "16 ビットのプログラムの関数 (KERNEL・USER・GDI・WIN87EM) を、引数の幅を変えて 32 ビットの関数で行う層。状態は sake の持つ 16 ビットの状態を借りる"

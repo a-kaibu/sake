@@ -315,7 +315,7 @@ fn enumerate(ctx: &mut Ctx<'_, '_, Msacm32>, target: u32, instance: u32, mut res
 /// - 後: 0 なら列挙を終え、他は次の駆動部 @test(sake::guests dxsound::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる @test(sake::guests dxsound::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, Vec<(u32, u32)>, u32) -> Result<Reply, End>)]
-pub fn returned(ctx: &mut Ctx<'_, '_, Msacm32>, target: u32, instance: u32, rest: Vec<(u32, u32)>, result: u32) -> Result<Reply, End> {
+pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Msacm32>, target: u32, instance: u32, rest: Vec<(u32, u32)>, result: u32) -> Result<Reply, End> {
     enumerate(ctx, target, instance, if result == 0 { Vec::new() } else { rest })
 }
 

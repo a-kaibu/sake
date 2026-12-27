@@ -34,9 +34,9 @@ const ANY_STATE: u32 = 0xF;
 const VT_LPWSTR: u32 = 31;
 
 /// PKEY_Device_DeviceDesc・PKEY_Device_FriendlyName の束。
-const DEVICE_KEYS: [u8; 16] = guid(0xA45C_254E, 0xDF1C, 0x4EFD, [0x80, 0x20, 0x67, 0xD1, 0x46, 0xA8, 0x50, 0xE0]);
+const DEVICE_KEYS: [u8; 16] = guid(0xA45C254E_DF1C_4EFD_8020_67D146A850E0);
 /// PKEY_DeviceInterface_FriendlyName の束。
-const INTERFACE_KEYS: [u8; 16] = guid(0x026E_516E, 0xB814, 0x414B, [0x83, 0xCD, 0x85, 0x6D, 0x6F, 0xEF, 0x48, 0x22]);
+const INTERFACE_KEYS: [u8; 16] = guid(0x026E516E_B814_414B_83CD_856D6FEF4822);
 
 /// 名前の項目。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
