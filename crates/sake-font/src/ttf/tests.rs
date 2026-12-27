@@ -1,6 +1,7 @@
 //! グリフの輪郭の読み方。
 
-use super::{Part, Reader, Ttf, composite, glyph_of, glyph_offset, instructions, kerning_at, outline, parse, segments, tables_at};
+use super::{Part, Reader, Ttf, composite, glyph_of, glyph_offset, instructions, outline, parse, segments, tables_at};
+use crate::sysface::kerning_at;
 use proptest::prelude::*;
 
 /// 一つの輪郭で四つの点のグリフ。座標の差の四つの書き方 (前と同じ・16 ビット・負の 1 バイト・正の 1 バイト) を全て使い、

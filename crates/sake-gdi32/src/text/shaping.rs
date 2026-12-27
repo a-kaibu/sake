@@ -5,6 +5,7 @@
 use sake::end::End;
 use sake::run::CodePage;
 use sake::win::api::unsupported;
+use sake_font::sysface::kerning_at;
 use sake_shape::{Em, Positioning, kerned};
 
 use super::font::{Bound, Font};
@@ -107,7 +108,7 @@ impl Gdi {
             }
             Fonted::Memory(face, _) => {
                 let tables = match font.bound {
-                    Bound::Memory(id) => self.registered_kerning(id),
+                    Bound::Memory(id) => self.registration(id).and_then(|registered| kerning_at(&registered.bytes, 0)),
                     Bound::System(_) | Bound::Nothing | Bound::Raster => None,
                 };
                 (tables.ok_or_else(unmeasured)?, Em { pixels: u32::from(face.upm), units: face.upm }, false)
