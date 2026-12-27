@@ -133,14 +133,14 @@ pub(crate) fn set_trimming(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options, sign):
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`。書けなければ access violation
 /// - 後: 切り方の三つの語と、切った印 (参照を一つ増やしたもの。無ければ NULL) を書いて S_OK @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwinline::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(crate) fn get_trimming(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options, sign): (ComObject, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, WordOut)) -> Result<Reply, End>)]
+pub(crate) fn get_trimming(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options, sign): (ComObject, Va, WordOut)) -> Result<Reply, End> {
     let shape = format(ctx, "IDWriteTextFormat::GetTrimming", this.0)?;
     let (words, object) = (shape.trimming.words(), shape.sign);
     if let Err(reply) = ctx.write_or_raise(options, &words.map(u32::to_le_bytes).concat())? {
         return Ok(reply);
     }
-    let reply = given(ctx, sign, &[object])?;
+    let reply = answered(ctx, sign, object)?;
     if object != 0 && matches!(reply, Reply::Return(S_OK)) { methods(ctx, vec![Method::add_ref(object)], S_OK) } else { Ok(reply) }
 }
 
@@ -247,10 +247,10 @@ pub(crate) fn get_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (C
 /// # 契約
 /// - 拒む: 形式でないポインタなら `End`。書けなければ access violation
 /// - 後: NULL (機械の代わりのフォント) を書いて S_OK @test(sake::guests dwformat::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(crate) fn get_font_fallback(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, WordOut)) -> Result<Reply, End>)]
+pub(crate) fn get_font_fallback(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, WordOut)) -> Result<Reply, End> {
     format(ctx, "IDWriteTextFormat::GetFontFallback", this.0)?;
-    given(ctx, out, &[0])
+    answered(ctx, out, 0)
 }
 
 /// IDWriteTextFormat::GetFontAxisValueCount。
