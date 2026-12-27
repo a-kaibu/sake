@@ -16,7 +16,7 @@ use sake_d3dx9_core::address::Stride;
 use sake_d3dx9_core::profile::{self as rules, CAPS_WORDS, Kind, Profile};
 use sake_save::Save;
 
-use super::{D3dx9, load, file, texture, fill, from_surface, save};
+use super::{D3dx9, load, file, texture, fill, from_surface, save, constants};
 
 /// D3DCAPS9 のバイト数。
 const CAPS_BYTES: usize = CAPS_WORDS * 4;
@@ -60,6 +60,9 @@ pub enum Asked {
     /// 面から面へ読み込む頼み。
     #[save(8)]
     Surface(#[save(1)] from_surface::Step),
+    /// 定数の値を装置へ書く頼み。
+    #[save(9)]
+    Constants(#[save(1)] constants::set::Job),
 }
 
 /// D3DXCheckVersion。
@@ -134,6 +137,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, asked: Asked, result: u32, 
         Asked::Surface(_) => return Err(state("面から面への読み込みの続きが名前の続きに来た")),
         Asked::Load(_) => return Err(state("画素の読み込みの続きが名前の続きに来た")),
         Asked::File(_) => return Err(state("ファイルのテクスチャの続きが名前の続きに来た")),
+        Asked::Constants(_) => return Err(state("定数の続きが名前の続きに来た")),
         Asked::Fill(_) => return Err(state("関数で塗る続きが名前の続きに来た")),
         Asked::Save(_) => return Err(state("画像ファイルにする続きが名前の続きに来た")),
     };
