@@ -77,12 +77,14 @@ fn dialog(screen: &Screen, sheet: &Sheet) -> Element {
 /// - 後: 出ている窓ごとに、中身の部品の下の部品を足した順に並べる @test(sake-mac-core appkit::views::tests::typing_goes_to_the_only_field)
 #[must_use]
 pub fn scene(screen: &Screen) -> Scene {
-    let mut shown: Vec<_> = screen.windows.values().filter(|window| window.visible).collect();
-    shown.sort_by_key(|window| core::cmp::Reverse(window.raised));
-    let windows = shown.into_iter().map(|window| {
+    let mut shown: Vec<_> = screen.windows.iter().filter(|(_, window)| window.visible).collect();
+    shown.sort_by_key(|(_, window)| core::cmp::Reverse(window.raised));
+    let windows = shown.into_iter().map(|(at, window)| {
         let mut children: Vec<_> = element(screen, window.content, 0).map(|content| content.children).into_iter().flatten().collect();
         // (付いたシートは窓の下の対話の枠。読み上げの名前は "alert")
-        children.extend(screen.sheets.iter().filter(|(found, _)| screen.windows.get(found).is_some_and(|found| found.serial == window.serial)).map(|(_, sheet)| dialog(screen, sheet)));
+        if let Some(sheet) = screen.sheets.get(at) {
+            children.push(dialog(screen, sheet));
+        }
         Element { id: Id(window.serial), kind: Role::Window, name: Text::new(&window.title), reach: Reach::Inert, focused: false, menu: Vec::new(), children }
     });
     Scene::new(windows.collect())

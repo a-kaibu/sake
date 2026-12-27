@@ -144,7 +144,10 @@ impl App {
     /// 操作の結果の動作を溜める。
     fn queue(&mut self, pressed: Pressed) {
         match pressed {
-            Pressed::Send { target: Target(receiver), action: Action(selector), sender } => self.pressed.push_back(Queued::Message(self.message(receiver, selector, sender))),
+            Pressed::Send { target: Target(receiver), action: Action(selector), sender } => {
+                let message = self.message(receiver, selector, sender);
+                self.pressed.push_back(Queued::Message(message));
+            }
             Pressed::Answer { window, code } => self.pressed.push_back(Queued::Answer { window, code }),
             Pressed::Chain { action: Action(selector), sender } => self.pressed.push_back(Queued::Chain { selector, sender }),
             Pressed::Focused | Pressed::Nothing => {}
