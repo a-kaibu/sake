@@ -175,7 +175,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         picture: Size { width: plane.width, height: plane.height },
         origin: Point { x: origin[0], y: origin[1] },
         extent: Size { width: extent[0], height: extent[1] },
-        folded: wrap.is_some(),
+        wrap,
     };
     let (laying, area) = if matches!(sampling, Sampling::Cubic | Sampling::Stretched(_)) {
         let Some(laying) = smooth(sampling, frame) else { return Err(unsupported(api, GdiplusCase::ImageSampling)) };

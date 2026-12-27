@@ -4,7 +4,7 @@ use super::D3d8;
 use super::object::{pin, unpin};
 use sake::end::End;
 use sake::win::ctx::Ctx;
-pub(super) use sake_d3d9_core::d3d8::state::{Key, RENDER_STATES, STAGE_COUNT, STAGE_STATES, STREAMS, State, Values, full_view};
+pub(super) use sake_d3d9_core::d3d8::state::{Key, STAGE_COUNT, STREAMS, State, Values, full_view};
 
 /// 装置 `device` の状態 `key` に値 `words` を据える。塊を記録しているときは装置の値を変えず、塊に足す。
 ///

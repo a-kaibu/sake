@@ -1,5 +1,7 @@
 //! `NSLog` と、`NSProcessInfo`・`NSBundle`。
 
+use std::path::Path;
+
 use sake_mac::end::End;
 
 use crate::runs;
@@ -25,5 +27,15 @@ fn logs_and_names_answer_as_recorded() {
     }).collect();
     assert_eq!(lines, [" a|MainMenu/File/New", " a|already", " a|two words 1 2 3 4 5 6"]);
     let expected = "process [a] same 1 1\nlocalized [About %@]\nlocalized value nil [New]\nlocalized value [Other]\n";
+    assert_eq!(String::from_utf8(out).unwrap(), expected);
+}
+
+#[test]
+fn menus_answer_as_recorded() {
+    let (end, out, _) = runs::execute_both(&build("menus", false), b"/private/tmp/a", &[b"a"], &[]);
+    assert_eq!(end, End::Exited(0), "{}", String::from_utf8_lossy(&out));
+    let golden = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guest/mac/golden/appkit-mainmenu.stdout")).unwrap();
+    // (`NSLog` の行を受けた所は、行の中の改行で `]` だけの行も持つ)
+    let expected: String = golden.split_inclusive('\n').skip_while(|line| !line.starts_with("bundle ")).collect();
     assert_eq!(String::from_utf8(out).unwrap(), expected);
 }

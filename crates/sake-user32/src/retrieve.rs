@@ -328,7 +328,7 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
 fn paint(ctx: &Ctx<'_, '_, User>, thread: ThreadId, filter: Filter, now: Instant) -> Option<Message> {
     let user = ctx.dll();
     let due = |hwnd: Hwnd| user.windows.get(&hwnd).is_some_and(|window| {
-        window.thread == thread && !window.update.is_empty() && filter.accepts(hwnd, WM_PAINT) && super::family::shown(user, hwnd)
+        window.thread == thread && user.dirty(hwnd) && filter.accepts(hwnd, WM_PAINT) && super::family::shown(user, hwnd)
     });
     let mut waiting = user.windows.keys().copied().filter(|hwnd| due(*hwnd));
     let first = waiting.next()?;

@@ -93,7 +93,7 @@ pub fn place_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, bar, i
         return Err(unsupported(api, User32Case::ScrollOtherCall));
     }
     let window = ctx.dll().window(hwnd).ok_or(sake::win::state("範囲を置くウィンドウが無い"))?;
-    let creating = matches!(window.life, super::Life::Unborn | super::Life::Creating) && window.border == super::Border::Raw;
+    let creating = matches!(window.life, super::Life::Unborn | super::Life::Creating) && ctx.dll().paints.get(Hwnd(hwnd)).is_some_and(|paint| paint.border == super::Border::Raw);
     if creating || !super::frame::captioned(window.style) && window.style & WS_CHILD != 0 && !window.visible() {
         return quiet_range(ctx, api, Hwnd(hwnd), side, (mask, given), creating);
     }

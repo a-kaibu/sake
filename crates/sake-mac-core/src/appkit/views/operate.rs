@@ -102,6 +102,9 @@ impl Screen {
     /// - 拒む: 無い番号と、押せる部品でないものは `NotPressable`
     /// - 後: ボタンは送る動作を返し、欄は入力先になる @test(sake-mac-core appkit::views::tests::typing_goes_to_the_only_field)
     pub fn press(&mut self, serial: u32) -> Result<Pressed, Refused> {
+        if let Some(pressed) = self.press_menu(serial) {
+            return pressed;
+        }
         if let Some(pressed) = self.press_list(serial) {
             return pressed;
         }
@@ -136,6 +139,14 @@ impl Screen {
         }
     }
 
+    /// 開いた一覧とメニューがあれば、ほかの操作は届かない。
+    fn idle(&self) -> Result<(), Refused> {
+        if self.open_list().is_some() {
+            return Err(Refused::ListOpen);
+        }
+        if self.menus.open.is_empty() { Ok(()) } else { Err(Refused::MenuOpen) }
+    }
+
     /// `at` の部品の配線。
     fn wiring(&self, at: u64) -> Wiring {
         match self.views.get(&at).map(|view| &view.kind) {
@@ -151,7 +162,10 @@ impl Screen {
     /// - 後: macOS の記録 (`guest/mac/golden/appkit-chain.stdout`) と同じ順 @test(sake-mac-core appkit::views::tests::an_action_without_a_target_starts_at_the_first_responder)
     #[must_use]
     pub fn chain(&self, sender: u64) -> Vec<u64> {
-        let Some((&window, content)) = self.windows.iter().find(|(_, window)| self.holds(window.content, sender)).map(|(at, window)| (at, window.content)) else { return Vec::new() };
+        // (メニューの項目の動作は、キーウィンドウから辿る)
+        let within = if self.menus.items.contains_key(&sender) { self.front() } else { Some(sender) };
+        let held = |within| self.windows.iter().find(|(_, window)| self.holds(window.content, within)).map(|(at, window)| (at, window.content));
+        let Some((&window, content)) = within.and_then(held) else { return Vec::new() };
         let mut chain = Vec::new();
         let mut at = self.focus.filter(|focus| self.holds(content, *focus));
         // (上をたどる回数は部品の数まで)
@@ -171,9 +185,7 @@ impl Screen {
     /// - 後: 欄の中身は `units`。打った文字の入る所は、アプリが文字を入れたときと同じ @test(sake-mac-core appkit::views::tests::setting_replaces_the_value)
     /// - 後: スライダーは値を範囲に入れて、動作を送る @test(sake-mac-core appkit::views::tests::setting_a_slider_sends_its_action)
     pub fn put(&mut self, serial: u32, units: &[u16]) -> Result<Pressed, Refused> {
-        if self.open_list().is_some() {
-            return Err(Refused::ListOpen);
-        }
+        self.idle()?;
         let found = self.views.keys().copied().find(|at| self.views.get(at).is_some_and(|view| view.serial == serial));
         let at = found.ok_or(Refused::NotEditable)?;
         if self.behind_sheet(at) {
@@ -203,9 +215,7 @@ impl Screen {
     /// - 拒む: 入力先が無ければ `NoFocus`、打った文字の入る所が分からなければ `Caret`
     /// - 後: 中身の後ろに足す @test(sake-mac-core appkit::views::tests::typing_goes_to_the_only_field)
     pub fn type_text(&mut self, units: &[u16]) -> Result<(), Refused> {
-        if self.open_list().is_some() {
-            return Err(Refused::ListOpen);
-        }
+        self.idle()?;
         if self.focus.is_some_and(|focus| self.behind_sheet(focus)) {
             return Err(Refused::BehindSheet);
         }

@@ -10,6 +10,28 @@ pub const GATE_LAST: u32 = 0x7FF0_FFFF;
 /// 境界の一つの入口の幅。
 pub const GATE_SLOT: u32 = 16;
 
+/// 利用者の領域の最初のアドレス (それより下は、無効なポインタを捕まえるために空けておく)。
+pub const USER_FIRST: u32 = 0x0001_0000;
+/// 利用者が確保できる領域の最後のアドレス。
+pub const USER_LAST: u32 = 0x7FEF_FFFF;
+/// プロセスとスレッドの環境の領域を置く範囲。
+pub const SYSTEM_FIRST: u32 = 0x7FFA_0000;
+/// システムの範囲の最後。
+pub const SYSTEM_LAST: u32 = 0x7FFD_FFFF;
+/// カーネルと共有する領域。
+pub const SHARED_FIRST: u32 = 0x7FFE_0000;
+/// 共有する領域の最後。
+pub const SHARED_LAST: u32 = 0x7FFE_0FFF;
+
+/// `VirtualQuery` が利用者の範囲の上の端とする番地。
+pub const USER_LIMIT: u32 = 0x7FFE_FFFF;
+/// 利用者の範囲の上の予約の先頭。
+pub const HIGH_RESERVE: u32 = 0x7FFF_0000;
+/// 利用者の範囲の上の予約の終わり。
+pub const HIGH_END: u32 = 0xFFFF_0000;
+/// 利用者の範囲の上の予約のうち、`VirtualQuery` が予約と答える先頭。
+pub const HIGH_FIRST: u32 = 0x7FFF_1000;
+
 /// 境界の入口の表の `index` 番目のアドレス。
 ///
 /// # 契約

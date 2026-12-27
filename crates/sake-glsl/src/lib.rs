@@ -4,6 +4,7 @@
 //! 読める書き方の外は、コンパイルの成否を推し量らずに [`Refused`] で断る。
 
 mod build;
+mod builtins;
 mod emit;
 mod expression;
 mod kind;

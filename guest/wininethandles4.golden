@@ -1,0 +1,47 @@
+net=1!0
+port0=1!0
+portbig=1!0
+r0=1!0
+url-port0=1 n=9!0 [http://h/<0>]
+r0s=1!0
+url-port0s=1 n=d!0 [https://h:80/<0>]
+rb=1!0
+url-portbig=1 n=e!0 [http://h:4464/<0>]
+weird-host=1!0
+rw=1!0
+url-weird=1 n=f!0 [http://a%2fb:c/<0>]
+c=1!0
+user-empty=1 n=0!0 [<0>]
+password-empty=1 n=0!0 [<0>]
+nouser=1!0
+user-null=1 n=0!0 [<0>]
+password-nouser=1 n=2!0 [pw<0>]
+r=1!0
+url-w-small=0 n=14!7a
+url-w-fit=0 n=14!7a
+url-w-fit2=1 n=9!0 [h<0>t<0>t<0>p<0>:<0>/<0>/<0>h<0>/<0><0><0>]
+url-a-fit=0 n=a!7a
+url-a-fit2=1 n=9!0 [http://h/<0>]
+agent-w-small=0 n=c!7a
+connect-on-connection=0!2ef2
+connect-on-request=0!2ef2
+request-on-request=0!2ef2
+add-on-net=0!2ef2
+url-on-connection=0 n=0!2ef2
+timeout-connection=1 n=4!0 v=7530
+set-global=1!0
+later-net=1!0
+inherits-global=1 n=4!0 v=10e1
+connect-default=1 n=4!0 v=ea60
+null-agent=1 n=0!0 [<0>]
+set-wide=1!0
+set-wide-value=1 n=4!0 v=10e1
+short-word=0!7a
+short-word-size=4
+null-word=0!7a
+null-word-size=4
+no-size-null=0 n=13!7a
+replace-absent-empty=0!2f76
+replace-absent=1!0
+after-replace-absent=1 n=1c!0 [GET / HTTP/1.1<d><a>X-New: 1<d><a><d><a>]
+err-option-net=1 n=4!0 v=7530

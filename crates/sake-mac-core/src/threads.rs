@@ -67,6 +67,12 @@ impl Threads {
         self.entries.iter_mut().find(|entry| entry.id == id)
     }
 
+    /// `id` が最初のスレッドの後に作ったスレッドか。
+    #[must_use]
+    pub fn created(&self, id: Id) -> bool {
+        self.entries.iter().any(|entry| entry.id == id)
+    }
+
     /// スレッド `id` が `value` を返して終わる。
     pub fn finish(&mut self, id: Id, value: u64) {
         if let Some(entry) = self.entry(id) {

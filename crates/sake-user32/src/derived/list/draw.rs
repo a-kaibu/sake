@@ -119,7 +119,7 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, gained: bool) -> Re
     let (flags, code) = if gained { (SELECTED | FOCUSED, LBN_SETFOCUS) } else { (SELECTED, LBN_KILLFOCUS) };
     let mut found = steps(ctx, hwnd, font, Pass { area: area.clone(), colored: false, draws: vec![(index, FOCUS, flags)] })?;
     found.push(command(ctx.dll(), hwnd, code)?);
-    ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("一覧のウィンドウが無い"))?.update.replace(area);
+    ctx.dll_mut().paints.get_mut(hwnd).ok_or(state("一覧のウィンドウが無い"))?.update.replace(area);
     change(ctx.dll_mut(), hwnd, |items| items.focused = gained)?;
     seq::answering(ctx, found, 0)
 }
@@ -132,10 +132,10 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, gained: bool) -> Re
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let whole = whole(ctx, hwnd)?;
-    let window = ctx.dll().window(hwnd.0).ok_or(state("描く一覧が無い"))?;
-    let update = Region::clone(&window.update);
+    let paint = ctx.dll().paints.get(hwnd).ok_or(state("描く一覧が無い"))?;
+    let (update, erase) = (Region::clone(&paint.update), paint.erase);
     let [part] = update.areas() else { return Err(unmeasured()) };
-    if window.erase {
+    if erase {
         return Err(unmeasured());
     }
     let list = items(ctx.dll(), hwnd)?;

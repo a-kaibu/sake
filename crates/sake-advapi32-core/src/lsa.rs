@@ -5,7 +5,15 @@
 //! STATUS_ACCESS_DENIED になる (docs/measured/lsa.md)。LsaAddAccountRights は開いたハンドルの権利でなく、呼ぶプロセスが
 //! 管理者に上げたものかで決まる。
 
+pub mod blocks;
+pub mod by_name;
+pub mod by_sid;
+pub mod call;
+pub mod domains;
 pub mod names;
+pub mod query;
+pub mod rights;
+pub mod sids;
 #[cfg(test)]
 mod tests;
 

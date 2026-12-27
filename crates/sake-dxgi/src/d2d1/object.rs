@@ -104,6 +104,7 @@ impl Thing {
                 Place::Window { .. } => Class::WindowTarget,
                 Place::Bitmap(_) => Class::BitmapTarget,
                 Place::Dc { .. } => Class::DcTarget,
+                Place::Wic { .. } => Class::WicTarget,
                 Place::Context | Place::Bound(_) => Class::Context,
             },
             Thing::Bitmap(_) | Thing::Shared(_) => Class::Bitmap,
