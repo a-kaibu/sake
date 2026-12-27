@@ -53,6 +53,9 @@ static void rendering(void) {
     controls("precision7", 7, 512, 512);
     controls("large", 2, 0x10000, 0x10000);
     controls("float32", 5, 512, 512);
+    controls("no width", 1, 0, 5);
+    controls("no height", 1, 5, 0);
+    controls("precision6", 6, 8, 8);
 }
 
 static void priorities(void) {
