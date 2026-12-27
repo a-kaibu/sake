@@ -8,11 +8,13 @@ mod controls;
 mod operate;
 mod outcomes;
 mod sheets;
+mod tabs;
 mod tuning;
 mod windows;
 
 pub use controls::{Caret, Ink, Look, Sends, Style, Switch, Toggle, Wiring};
 pub use outcomes::{Click, Pressed, Refused};
+pub use tabs::{Placing, TabItem};
 pub use sheets::{Alert, Answer, Attaching, DEFAULT_TITLE, Sheet};
 pub use tuning::Tuning;
 pub use windows::{Opening, Window};
@@ -30,6 +32,13 @@ pub enum Kind {
         title: Vec<u16>,
         /// 題を読み上げる文字の、画面の木の番号。
         caption: u32,
+    },
+    /// `NSTabView`。
+    Tabs {
+        /// 項目。並びの順。
+        items: Vec<u64>,
+        /// 選んでいる項目。
+        selected: Option<u64>,
     },
     /// `NSScrollView`。
     Scroll {
@@ -140,6 +149,8 @@ pub struct Screen {
     pub focus: Option<u64>,
     /// シートの付いた窓と、そのシート。
     pub sheets: BTreeMap<u64, Sheet>,
+    /// 番地から `NSTabViewItem`。
+    pub tab_items: BTreeMap<u64, TabItem>,
     /// これまでに配った番号。
     given: u32,
 }
@@ -226,7 +237,7 @@ impl Screen {
                 self.focus = None;
                 true
             }
-            Some(Kind::Box { .. } | Kind::Scroll { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => false,
+            Some(Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => false,
         }
     }
 

@@ -14,9 +14,11 @@ mod fields;
 mod method;
 mod methods;
 mod ranges;
+mod tabs;
 
 pub use class::Class;
 pub use method::Method;
+pub use tabs::TabMethod;
 pub use methods::{AlertMethod, Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
 
 use crate::appkit::Notice;
@@ -258,6 +260,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     ]);
     let alert = alert::table(&mut assembly);
     let [titled, scroll] = containers::tables(&mut assembly);
+    let [tabbed, heading] = tabs::tables(&mut assembly);
     let array = methods([(b"count", assembly.ask(Method::Array(Array::Count))), (b"objectAtIndex:", assembly.ask(Method::Array(Array::ObjectAt)))]);
     let [control, field] = fields::tables(&mut assembly);
     let title = assembly.ask(Method::View(View::ButtonTitle));
@@ -344,6 +347,8 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             Class::Alert => (&alert, &[]),
             Class::Box => (&titled, &[]),
             Class::ScrollView => (&scroll, &[]),
+            Class::TabView => (&tabbed, &[]),
+            Class::TabViewItem => (&heading, &[]),
             Class::Control => (&control, &[]),
             Class::TextField => (&field, &[&label]),
             Class::Button => (&button, &[&pushed]),
