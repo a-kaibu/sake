@@ -102,13 +102,18 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         Ok(u64::from_le_bytes(word))
     }
 
-    /// `getenv`: 環境の並びの「名前=値」のうち、名前が `at` の文字列の `=` の手前と同じ最初の値の番地。無ければ NULL。
+    /// `getenv(name)`。
     pub(super) fn variable(&mut self, at: u64) -> Result<u64, Stop> {
         let mut name = self.whole(at)?;
         // (macOS は名前を最初の `=` で切る)
         if let Some(cut) = name.iter().position(|byte| *byte == b'=') {
             name.truncate(cut);
         }
+        self.environment(&name)
+    }
+
+    /// 環境の並びの「名前=値」のうち、名前が `name` の最初の値の番地。無ければ NULL。
+    pub(super) fn environment(&mut self, name: &[u8]) -> Result<u64, Stop> {
         let slot = LIBRARY.saturating_add(len64(sake_mac_core::libsystem::PAGE.saturating_add(sake_mac_core::libsystem::ENVIRONMENT)));
         let mut entry = self.word(slot)?;
         loop {
@@ -118,7 +123,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             }
             let value = len64(name.len()).saturating_add(1);
             let known = self.string(text, name.len().saturating_add(1))?;
-            if known.strip_prefix(name.as_slice()) == Some(b"=") {
+            if known.strip_prefix(name) == Some(b"=") {
                 return Ok(text.wrapping_add(value));
             }
             entry = entry.wrapping_add(8);
