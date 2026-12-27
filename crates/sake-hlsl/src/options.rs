@@ -59,6 +59,15 @@ const CLASH: u32 = 0x30;
 /// 翻訳が内部の誤りで終わった時の文。
 const ABORTED: &[u8] = b"internal error: compilation aborted unexpectedly\n";
 
+/// 容器を使う相手。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reader {
+    /// ゲスト。容器は Windows の翻訳器と同じバイトでなければならず、そうできないソースは断る。
+    Guest,
+    /// sake の命令の読み手。実行した答えが正しければ、命令の並びは Windows と違ってよい。
+    Machine,
+}
+
 /// 翻訳の指定。
 #[derive(Clone, Copy, Debug)]
 pub struct Order<'a> {
@@ -76,6 +85,8 @@ pub struct Order<'a> {
     pub naming: Naming,
     /// マクロの名前と値。
     pub defines: &'a [(Vec<u8>, Vec<u8>)],
+    /// 容器を使う相手。
+    pub reader: Reader,
 }
 
 /// 答えの出ない訳。
@@ -280,7 +291,7 @@ fn translated(mut state: State, order: Order<'_>) -> Result<Outcome, Halted> {
         return Ok(Outcome::new(Verdict::Made { result: FAILED, code: None }, state));
     }
     let Entry::Named(entry) = order.entry else { return Err(Halted::Entry) };
-    let (result, code) = match lower(&program, Ask { target, entry, row: order.flags & ROW != 0, flags: order.flags | MARK }) {
+    let (result, code) = match lower(&program, Ask { target, entry, row: order.flags & ROW != 0, flags: order.flags | MARK, reader: order.reader }) {
         Ok((code, notes)) => {
             written(&mut state, &notes);
             if state.wrong { (RAISED, None) } else { (DONE, Some(code)) }

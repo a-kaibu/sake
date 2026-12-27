@@ -6312,11 +6312,6 @@ about = "値を入れていない変数・並びの要素・出力のあるソ�
 golden = true
 
 [[guest]]
-name = "d3dcompiletable"
-about = "全ての要素が書かれた数の並びを変わる番号で書き換えるソースへの D3DCompile の答えのゲスト (`guest/d3dcompiletable.c`)。"
-golden = true
-
-[[guest]]
 name = "d3dcompargs"
 about = "D3DCompile・D3DCompile2・D3DCompileFromFile の引数の扱いのゲスト (`guest/d3dcompargs.c`)。"
 golden = true

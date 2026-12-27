@@ -148,9 +148,10 @@ impl Lower<'_> {
                 }
                 Ok(())
             }
-            // 表は読むだけ。番号で書く並びは、番号で引く並びにして読み直す。
-            Root::Table(number) => Err(Stuck::Array(number)),
-            Root::Constant(_) => Err(Stuck::Refused(Refusal::ConstantWrite)),
+            // 表は読むだけ。番号で書く並びは、番号で引く並びにして読み直す。Windows の翻訳器の並べ方はこれと
+            // 違うので、ゲストに渡す容器では断る。
+            Root::Table(number) if self.reader == crate::options::Reader::Machine => Err(Stuck::Array(number)),
+            Root::Constant(_) | Root::Table(_) => Err(Stuck::Refused(Refusal::ConstantWrite)),
         }
     }
 
