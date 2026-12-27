@@ -12880,3 +12880,9 @@ name = "gl2buffer"
 about = "OpenGL 2.x のバッファ オブジェクトを確かめるゲスト (`guest/gl2buffer.c`)。"
 golden = true
 compat = true
+
+[[guest]]
+name = "gl2multi"
+about = "OpenGL 2.x の複数のテクスチャと混ぜ方の追加を確かめるゲスト (`guest/gl2multi.c`)。"
+golden = true
+compat = true
