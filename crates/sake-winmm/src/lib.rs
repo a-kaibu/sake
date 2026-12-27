@@ -99,6 +99,8 @@ impl Winmm {
     fn service_of(&self, thread: ThreadId) -> Option<Service> {
         if self.timers.serves(thread) {
             Some(Service::Timer)
+        } else if self.audio.paces(thread) {
+            Some(Service::Stream)
         } else if self.movies.serves(thread) {
             Some(Service::Movie)
         } else {
@@ -205,6 +207,7 @@ fn serve(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), thread
     let ctx = &mut enter(loans, (win, env), At { thread, eip })?;
     match service {
         Service::Timer => timer::serve(ctx),
+        Service::Stream => wasapi::pacer::serve(ctx),
         Service::Movie => mcimovie::serve(ctx),
         Service::Wave => api::serve(ctx),
     }

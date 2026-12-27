@@ -15,6 +15,7 @@
 
 use sake_save::Save;
 pub mod drag;
+pub mod ex;
 pub mod keys;
 pub mod label;
 mod mark;
@@ -24,7 +25,6 @@ pub mod scroll;
 pub mod search;
 #[cfg(test)]
 mod tests;
-
 pub use mark::{Removed, mark_deleted, mark_inserted};
 /// LVIS_FOCUSED。
 pub const FOCUSED: u32 = 0x0001;

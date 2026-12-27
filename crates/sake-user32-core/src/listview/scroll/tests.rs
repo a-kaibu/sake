@@ -3,7 +3,7 @@ use proptest::prelude::*;
 use super::*;
 
 fn view() -> impl Strategy<Value = View> {
-    (0u32..50, 0u32..12, 1u32..40).prop_map(|(top, page, row)| View { top, page, row })
+    (0u32..50, 0u32..12, 1u32..40, 0u32..30).prop_map(|(top, page, row, head)| View { top, page, row, head })
 }
 
 proptest! {
@@ -19,15 +19,15 @@ proptest! {
                 let [_, top, _, bottom] = view.bounds(item, &[]);
                 prop_assert!(item < count && top.cast_signed() <= y && y < bottom.cast_signed());
             }
-            None => prop_assert!(y < 0 || u32::try_from(y).is_ok_and(|y| y.checked_div(view.row).is_some_and(|row| row.saturating_add(view.top) >= count))),
+            None => prop_assert!(u32::try_from(y).ok().and_then(|y| y.checked_sub(view.head)).is_none_or(|y| y.checked_div(view.row).is_some_and(|row| row.saturating_add(view.top) >= count))),
         }
     }
 
     #[test]
-    fn a_page_is_the_whole_rows_of_the_height(top in any::<u32>(), height in any::<u32>()) {
-        let view = View::of(top, Height(height), RowHeight::DEFAULT);
+    fn a_page_is_the_whole_rows_of_the_height(top in any::<u32>(), height in any::<u32>(), head in 0u32..40) {
+        let view = View::of(top, Height(height), RowHeight::DEFAULT, Header(head));
         prop_assert_eq!(view.top, top);
-        prop_assert_eq!(view.page, height.wrapping_div(16));
+        prop_assert_eq!(view.page, height.saturating_sub(head).wrapping_div(16));
     }
 
     #[test]
@@ -36,7 +36,7 @@ proptest! {
         let [left, top, right, bottom] = view.bounds(item, &columns);
         prop_assert_eq!((left, right), (0, widths.iter().sum::<u32>()));
         // 上へ出た行の上端は、2 の補数の負の数。
-        let expected = i64::from(item).saturating_sub(i64::from(view.top)).saturating_mul(i64::from(view.row));
+        let expected = i64::from(item).saturating_sub(i64::from(view.top)).saturating_mul(i64::from(view.row)).saturating_add(i64::from(view.head));
         prop_assert_eq!(i64::from(top.cast_signed()), expected);
         prop_assert_eq!(bottom, top.wrapping_add(view.row));
     }

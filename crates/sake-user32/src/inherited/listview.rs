@@ -19,6 +19,7 @@ use sake_user32_core::listview::{self as model, Change, Plan};
 use sake_user32_core::listview::scroll::RowHeight;
 use sake_gdi32::Hgdi;
 use sake_user32_core::listview::keys::Phase;
+use sake_user32_core::listview::ex::ExChange;
 use crate::{Encoding, User};
 use crate::cases::User32Case;
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
@@ -36,6 +37,7 @@ use super::{Inherited, Holder, application, holder};
 mod note;
 mod act;
 mod fetch;
+mod images;
 mod items;
 mod keyboard;
 mod messages;
@@ -47,6 +49,8 @@ mod tracking;
 mod typing;
 
 pub use act::Act;
+pub use images::ImageThen;
+pub(crate) use images::returned as images_returned;
 pub(crate) use act::act;
 pub use note::{Ask, Note};
 pub use state::ListView;
@@ -163,8 +167,10 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
             if own != 0 {
                 crate::needs::delete_font(ctx, Hgdi(own));
             }
+            let images = state_of(ctx.dll_mut(), hwnd)?.images;
+            let destroying = images::destroy(ctx, images)?;
             ctx.dll_mut().inherited.remove(&holder.hwnd);
-            Ok(Reply::Return(0))
+            Ok(destroying.absent(Absent::Unset, Reply::Return(0)))
         }
         // 隠れた一覧の打った字の問い (LVM_GETISEARCHSTRINGA) は、打った直後でも 0 (Windows 実機 guest/listtype.golden)。
         WM_SIZE | WM_KEYUP | WM_MOUSEMOVE | WM_LBUTTONUP | WM_RBUTTONUP | WM_CAPTURECHANGED | LVM_GETISEARCHSTRINGA => Ok(Reply::Return(0)),
@@ -247,6 +253,10 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
             let old = core::mem::replace(&mut list.unicode, wparam.0 != 0);
             Ok(Reply::Return(u32::from(old)))
         }
+        LVM_SETIMAGELIST => images::set(ctx, hwnd, wparam.0, lparam.0),
+        LVM_GETIMAGELIST => images::get(ctx, hwnd, wparam.0),
+        LVM_SETEXTENDEDLISTVIEWSTYLE => images::set_extended(ctx, hwnd, ExChange { mask: wparam.0, value: lparam.0 }),
+        LVM_GETEXTENDEDLISTVIEWSTYLE => Ok(Reply::Return(state_of(ctx.dll_mut(), hwnd)?.extended.flags)),
         LVM_DELETEITEM => delete(ctx, hwnd, wparam.0),
         LVM_DELETEALLITEMS => seq::answering(ctx, vec![then(hwnd, Act::DeleteAll)], TRUE),
         _ if application(message.0) => fallback(ctx, (hwnd, message, wparam, lparam)),
@@ -269,7 +279,8 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(sake::win::state("作るウィンドウが無い"))?;
     let id = super::super::family::menu_field(window.family, None);
     let wide_window = ctx.dll().inherited.get(&hwnd).is_some_and(Inherited::made_wide);
-    let list = ListView { wide_window, single: split.single, id, parent: parent.0, edit_labels: split.rest & LVS_EDITLABELS != 0, top: Some(0), line: RowHeight::DEFAULT.0, ..ListView::default() };
+    let images = images::Images { shared: split.rest & LVS_SHAREIMAGELISTS != 0, ..images::Images::default() };
+    let list = ListView { images, wide_window, single: split.single, id, parent: parent.0, edit_labels: split.rest & LVS_EDITLABELS != 0, top: Some(0), line: RowHeight::DEFAULT.0, ..ListView::default() };
     ctx.dll_mut().inherited.insert(hwnd, Inherited::List(list));
     let ask = Step::Send(Send { hwnd: parent, message: WM_NOTIFYFORMAT, wparam: Param::Value(hwnd.0), lparam: Param::Value(NF_QUERY), check: Check::Answer });
     let state = Step::Send(Send { hwnd: parent, message: WM_QUERYUISTATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Equals(0) });

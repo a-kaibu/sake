@@ -1,6 +1,10 @@
 //! 一覧が受けるメッセージと送る知らせの番号 ([`super`])。
 
 /// LVM_*。
+pub(super) const LVM_GETIMAGELIST: u32 = 0x1002;
+pub(super) const LVM_SETIMAGELIST: u32 = 0x1003;
+pub(super) const LVM_SETEXTENDEDLISTVIEWSTYLE: u32 = 0x1036;
+pub(super) const LVM_GETEXTENDEDLISTVIEWSTYLE: u32 = 0x1037;
 pub(super) const LVM_GETITEMCOUNT: u32 = 0x1004;
 pub(super) const LVM_GETITEMA: u32 = 0x1005;
 pub(super) const LVM_SETITEMA: u32 = 0x1006;
