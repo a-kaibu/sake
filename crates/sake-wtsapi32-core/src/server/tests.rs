@@ -10,7 +10,8 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::{Close, Enumerate, Free, Open, Query, Querying, Servers, Serving};
-use crate::ask::{Block, Release};
+use crate::ask::Block;
+use sake_winapi::alloc::Release;
 
 /// 出力先の二つの語 (4096 と 4100) と名前 (4200) と、ヒープのブロックに使う場所 (8192)。
 fn memory() -> BTreeMap<u32, u8> {
