@@ -102,6 +102,10 @@ static void cases(void) {
     texture_case("dds mips 565", 8, 4, 0, R5G6B5, DDS);
     texture_case("dds mips dxt1", 8, 8, 0, DXT1, DDS);
     texture_case("tga mips 565", 8, 4, 0, R5G6B5, TGA);
+    {
+        static const long full[4] = {0, 0, 3, 2};
+        surface_case("rect full", 3, 2, A8R8G8B8, BMP, full);
+    }
     surface_case("jpg", 3, 2, A8R8G8B8, JPG, NULL);
     surface_case("png", 3, 2, A8R8G8B8, PNG, NULL);
     surface_case("ppm", 3, 2, A8R8G8B8, PPM, NULL);
