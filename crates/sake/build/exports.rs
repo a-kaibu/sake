@@ -98,14 +98,16 @@ fn put_names(out: &mut String, names: &[&String]) {
     out.push_str("],");
 }
 
-/// 32 ビットの DLL の golden をつないだ `narrow` と guest/x64exports.golden `wide` から `X64_EXPORTS` を作る: 測った x64 の DLL ごとの、
+/// 32 ビットの DLL の golden をつないだ `narrow` と guest/x64exports*.golden `wide` から `X64_EXPORTS` を作る: 測った x64 の DLL ごとの、
 /// x64 だけにある名前と 32 ビットだけにある名前 (どちらも昇順)。二つの版の名前はほとんど同じなので、違いだけを持つ。
 pub fn generate_wide(narrow: &str, wide: &str) -> Result<String, String> {
     let narrow: BTreeMap<String, BTreeSet<String>> = parse(narrow)?.into_iter().map(|dll| (dll.stem, dll.names.into_iter().collect())).collect();
     let wide: BTreeMap<String, BTreeSet<String>> = parse(wide)?.into_iter().map(|dll| (dll.stem, dll.names.into_iter().collect())).collect();
+    // 32 ビットの版を測っていない DLL (userenv) は、違いを持てないので x64 でも測っていないままにする。
+    let wide: BTreeMap<String, BTreeSet<String>> = wide.into_iter().filter(|(stem, _)| narrow.contains_key(stem)).collect();
     let mut out = String::new();
     out.item(
-        "guest/x64exports.golden の DLL ごとの、x64 だけの名前と 32 ビットだけの名前 (DLL の名前の順、名前はバイトの昇順)。",
+        "guest/x64exports*.golden の DLL ごとの、x64 だけの名前と 32 ビットだけの名前 (DLL の名前の順、名前はバイトの昇順)。",
         format_args!("pub(in crate::win) static X64_EXPORTS: [(&str, &[&str], &[&str]); {}] = [", wide.len()),
     );
     for (stem, names) in &wide {

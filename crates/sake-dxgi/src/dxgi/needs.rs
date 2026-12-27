@@ -103,7 +103,7 @@ pub(super) fn window_face(ctx: &Ctx<'_, '_, Dxgi>, hwnd: Hwnd) -> Option<WindowF
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Hwnd, Shaded) -> Result<(), End>)]
 pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, Dxgi>, hwnd: Hwnd, face: Shaded) -> Result<(), End> {
     let (_, desk, _, env) = ctx.layers();
-    desk.gdi.windows.hang_over(env, hwnd, Shown::Shaded(Box::new(face)))
+    desk.show_face(env, hwnd, Shown::Shaded(Box::new(face)))
 }
 
 /// ウィンドウ `hwnd` の中を `size` (幅と高さ) にする (user32 の SetWindowPos の列)。

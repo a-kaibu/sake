@@ -56,6 +56,13 @@ comctl32 5.82 の SysTabControl32 を引き継いだ、隠れた親の中のウ�
 - TCM_GETITEM は、文字を渡した長さに切って終わりの 0 を足し、状態の欄を 0 にする。
 - TCM_ADJUSTRECT は、左右と下を 4、上を tmHeight + 9 だけ縮める。
 
+## UninitializeFlatSB (guest/flatuninit・flatuninit6 の golden、CI の Windows、2026-12-27)
+
+- 版 6 は、NULL でも、初期化の前でも後でも、アプリが手続きを差し替えた後でも S_OK で、何もしない。
+- 版 5.82 は、スクロールバーの様式の無いウィンドウでは S_FALSE を返し、差し替えた手続きを戻す。アプリがその上に手続きを差し替えていれば手続きは残し、次の InitializeFlatSB はもう差し替えない。最後のエラーは変えない。
+- 版 5.82 のスクロールバーの様式のあるウィンドウは、InitializeFlatSB が SetWindowPos (NOSIZE・NOMOVE・NOZORDER・NOACTIVATE・FRAMECHANGED) で枠を計算し直し、手続きは WM_NCCALCSIZE の間その様式を外して渡して、戻して wParam 0 でもう一度渡す。UninitializeFlatSB は手続きを戻して同じ SetWindowPos を送り S_OK を返す。sake はこの形のウィンドウの InitializeFlatSB を拒む。
+- 版 5.82 の性質か範囲を置いた後の UninitializeFlatSB は、内部の様式を足して計算し直すことがある。sake は拒む。
+
 ## 版 5.82 の平らなスクロールバー (guest/flatform.golden、CI の Windows Server 2025、2026-12-22、体験版 9ecf)
 
 - 版 6 の manifest が無い実行ファイルの InitializeFlatSB は、ウィンドウの手続きを差し替えて TRUE を返す。無いウィンドウは

@@ -1,3 +1,4 @@
+use super::rows;
 use proptest::prelude::*;
 
 use super::{Change, FOCUSED, Plan, SELECTED, Target, Wanted, count, delete, edited, held as only_held, inserted, next, set_state, Mask, style, mark_inserted, mark_deleted, Removed};
@@ -141,5 +142,38 @@ proptest! {
         prop_assert_eq!(mark_deleted(Some(mark), Removed { at, left: 0 }), None);
         prop_assert_eq!(mark_inserted(None, at), None);
         prop_assert_eq!(mark_deleted(None, Removed { at, left: 1 }), None);
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_fitted_text_is_the_start_of_the_text_and_ends_in_zero(text in proptest::collection::vec(any::<u16>(), 0..40), room in 0_usize..48) {
+        let fitted = rows::fitted(&text, room);
+        let Some(out) = fitted else {
+            prop_assert_eq!(room, 0);
+            return Ok(());
+        };
+        prop_assert!(out.len() <= room);
+        prop_assert_eq!(out.last(), Some(&0));
+        let kept = out.len().saturating_sub(1);
+        prop_assert_eq!(out.get(..kept), text.get(..kept));
+        prop_assert!(kept == text.len() || out.len() == room);
+    }
+
+    #[test]
+    fn a_converted_text_ends_in_zero_only_when_it_fits(text in proptest::collection::vec(1_u8.., 0..40), room in 0_usize..48) {
+        let out = rows::converted(&text, room);
+        let expected: Vec<u8> = text.iter().copied().chain([0]).take(room).collect();
+        prop_assert_eq!(out, Some(expected));
+    }
+
+    #[test]
+    fn cells_keep_what_was_set_last(sets in proptest::collection::vec((0_u32..6, proptest::option::of(proptest::collection::vec(any::<u16>(), 0..4))), 0..20), asked in 0_u32..8) {
+        let mut row = rows::Row { cells: Vec::new(), state: 0, param: 0 };
+        for (subitem, text) in &sets {
+            row.set_cell(*subitem, text.clone());
+        }
+        let last = sets.iter().rev().find(|(subitem, _)| *subitem == asked).and_then(|(_, text)| text.as_ref());
+        prop_assert_eq!(row.cell(asked), last);
     }
 }

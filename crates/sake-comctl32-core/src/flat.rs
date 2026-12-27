@@ -12,6 +12,62 @@ pub const WM_NCDESTROY: u32 = 0x0082;
 /// WSB_PROP_VBKGCOLOR・WSB_PROP_HBKGCOLOR・WSB_PROP_VSTYLE・WSB_PROP_HSTYLE。
 pub const MEASURED_PROPS: u32 = 0x0040 | 0x0080 | 0x0100 | 0x0200;
 
+/// 版 5.82 の手続きを差し替えたウィンドウの今の状態。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Installed {
+    /// UninitializeFlatSB で解いていないか。
+    pub active: bool,
+    /// 平らなスクロールバーの性質か範囲を置いたか。
+    pub adjusted: bool,
+}
+
+/// 版 5.82 の InitializeFlatSB のすること。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Init {
+    /// 解いていない手続きがあるので何もしない。
+    Nothing,
+    /// 手続きを差し替える。
+    Replace,
+    /// アプリの手続きの下に残った手続きをまた使う。
+    Reactivate,
+}
+
+/// 版 5.82 の InitializeFlatSB のすること。`installed` はウィンドウの今の差し替え。
+///
+/// # 契約
+/// - 後: 差し替えが無ければ [`Init::Replace`]、解いた差し替えが残っていれば [`Init::Reactivate`]、他は [`Init::Nothing`] @kani(comctl_flat_installs) @test(sake::guests flatuninit::the_default_host_matches_windows)
+#[must_use]
+pub const fn initialize(installed: Option<Installed>) -> Init {
+    match installed {
+        None => Init::Replace,
+        Some(Installed { active: false, .. }) => Init::Reactivate,
+        Some(_) => Init::Nothing,
+    }
+}
+
+/// 版 5.82 の UninitializeFlatSB のすること。返す HRESULT はどちらも S_FALSE。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Uninit {
+    /// 使っていないので何もしない。
+    Idle,
+    /// 差し替えを解く。
+    Release,
+}
+
+/// 版 5.82 の UninitializeFlatSB のすること。
+///
+/// # 契約
+/// - 拒む: 性質か範囲を置いた後の解いていないウィンドウは `None` (実機は内部の様式を足して計算し直し、その形が定まらない) @kani(comctl_flat_uninstalls)
+/// - 後: 解いていない差し替えは [`Uninit::Release`]、他は [`Uninit::Idle`] @kani(comctl_flat_uninstalls) @test(sake::guests flatuninit::the_default_host_matches_windows)
+#[must_use]
+pub const fn uninitialize(installed: Option<Installed>) -> Option<Uninit> {
+    match installed {
+        Some(Installed { active: true, adjusted: true }) => None,
+        Some(Installed { active: true, adjusted: false }) => Some(Uninit::Release),
+        None | Some(Installed { active: false, .. }) => Some(Uninit::Idle),
+    }
+}
+
 /// FlatSB_SetScrollProp に答えるウィンドウ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Window {

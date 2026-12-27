@@ -23,6 +23,8 @@ const LVN_KEYDOWN: u32 = 0xFFFF_FF65;
 
 const LVN_GETDISPINFOA: u32 = 0xFFFF_FF6A;
 
+const LVN_GETDISPINFOW: u32 = 0xFFFF_FF4F;
+
 const LVN_DELETEALLITEMS: u32 = 0xFFFF_FF98;
 
 const LVN_DELETEITEM: u32 = 0xFFFF_FF99;
@@ -202,7 +204,8 @@ pub(crate) fn ask_bytes(user: &User, hwnd: Hwnd, ask: Ask) -> Result<Vec<u8>, En
         return Err(unsupported(API, User32Case::DerivedControlState));
     };
     let row = list.row(ask.item).ok_or(sake::win::state("問う項目が無い"))?;
-    let mut words = vec![hwnd.0, list.id, LVN_GETDISPINFOA, LVIF_TEXT, ask.item, ask.subitem, 0, 0, ask.buffer, ask.room, 0, row.param];
+    let code = if list.unicode { LVN_GETDISPINFOW } else { LVN_GETDISPINFOA };
+    let mut words = vec![hwnd.0, list.id, code, LVIF_TEXT, ask.item, ask.subitem, 0, 0, ask.buffer, ask.room, 0, row.param];
     words.extend_from_slice(&[0; ITEM_REST]);
     Ok(le_bytes(&words))
 }

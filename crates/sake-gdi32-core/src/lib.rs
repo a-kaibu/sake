@@ -38,8 +38,10 @@ pub mod stretch;
 pub mod strip;
 pub mod surface;
 pub mod window;
+pub mod windowed;
 pub mod tile;
 pub mod transfer;
+pub mod tools;
 pub mod typeset;
 
 /// 進み具合の棒の上を流れる光の幅。

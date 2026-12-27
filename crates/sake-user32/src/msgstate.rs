@@ -16,6 +16,7 @@ use super::{Hwnd, User};
 use sake_user32_core::changes::{QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_PAINT, QS_TIMER};
 use super::input::late;
 use super::queue::Last;
+use sake_user32_core::queue::calls;
 use sake::end::End;
 use sake::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::cases::User32Case;
@@ -31,9 +32,9 @@ pub static APIS: [Api; 8] = [
     row!(User32, "GetCaretBlinkTime", portable get_caret_blink_time),
     row!(User32, "GetDoubleClickTime", portable get_double_click_time),
     row!(User32, "GetInputState", get_input_state),
-    row!(User32, "GetMessageExtraInfo", get_message_extra_info),
-    row!(User32, "GetMessagePos", get_message_pos),
-    row!(User32, "GetMessageTime", portable get_message_time),
+    row!(User32, "GetMessageExtraInfo", pure(last) calls::get_message_extra_info),
+    row!(User32, "GetMessagePos", pure(last) calls::get_message_pos),
+    row!(User32, "GetMessageTime", pure(last) calls::get_message_time),
     row!(User32, "GetQueueStatus", get_queue_status),
     row!(User32, "SetMessageExtraInfo", set_message_extra_info),
 ];
@@ -147,24 +148,6 @@ fn get_input_state(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
 /// - 後: 最後の値。列が無いかまだ取り出していなければどれも 0 @test(sake::guests msgstate::the_default_host_matches_windows)
 fn last(ctx: &Ctx<'_, '_, User>) -> Last {
     ctx.dll().queues.get(&ctx.thread()).map_or_default(|queue| queue.last)
-}
-
-/// # 契約
-/// - 後: 最後に取り出したメッセージの時刻 ([`last`])。最後のエラーは変えない @test(sake::guests msgstate::the_default_host_matches_windows)
-fn get_message_time(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(last(ctx).time))
-}
-
-/// # 契約
-/// - 後: 最後に取り出したメッセージの位置 (下位の語が横、上位の語が縦) ([`last`])。最後のエラーは変えない @test(sake::guests msgstate::the_default_host_matches_windows)
-fn get_message_pos(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(last(ctx).pos))
-}
-
-/// # 契約
-/// - 後: 最後に取り出したメッセージの追加の語か、その後で SetMessageExtraInfo が置いた値 ([`last`])。最後のエラーは変えない @test(sake::guests msgstate::the_default_host_matches_windows) @test(sake::guests inputextra::the_default_host_matches_windows)
-fn get_message_extra_info(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(last(ctx).extra))
 }
 
 /// # 契約

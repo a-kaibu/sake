@@ -10,6 +10,7 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{Coord, EnumNumber, Extent, GpAttributes, GpGraphics, GpImage};
 use sake::win::ctx::Ctx;
 use sake_gdiplus_rules::paint::area::{ROUGH, reach};
+use sake_gdiplus_rules::paint::cubic::Cubic;
 use sake_gdiplus_rules::paint::sample::{Boxed, Span, Taken, covered, laid, whole_rect};
 use sake_gdiplus_rules::paint::turned::{Setting, Tilted};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
@@ -49,6 +50,9 @@ const NEAREST: u32 = 5;
 
 /// 双線形の補間 (`InterpolationModeBilinear`。既定と low quality もこの番号になる)。
 const BILINEAR: u32 = 3;
+
+/// 双三次の補間 (`InterpolationModeBicubic`)。
+const BICUBIC: u32 = 4;
 
 /// 絵を置く位置と大きさと、元の範囲。大きさが無ければ絵の大きさ、元の範囲が無ければ絵の全体。
 #[derive(Clone, Copy, Debug)]
@@ -134,12 +138,16 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         _ if spans.is_some_and(|(across, down)| across.copies() && down.copies()) => Sampling::Nearest,
         NEAREST => Sampling::Nearest,
         BILINEAR => Sampling::Bilinear,
+        // 双三次は、恒等の変換で整数の位置に置き、元の範囲と色の変え方の無いものだけを測った。
+        BICUBIC if held.placing().is_identity() && part.is_none() && adjust.is_none() => Sampling::Cubic,
         _ => return Err(unsupported(api, GdiplusCase::ImageSampling)),
     };
     if !matches!(plane.format, PixelFormat::Argb32 | PixelFormat::Pargb32 | PixelFormat::Rgb32 | PixelFormat::Rgb24 | PixelFormat::Rgb565 | PixelFormat::Argb1555) {
         return Err(unsupported(api, GdiplusCase::ImageSource));
     }
-    let (laying, area) = if let Some((across, down)) = spans {
+    let (laying, area) = if sampling == Sampling::Cubic {
+        (Laying::Cubic(Cubic { dest, source: Size { width: plane.width, height: plane.height } }), reach([dest.x, dest.y, dest.width, dest.height].map(Real::from_int), ROUGH, canvas.size))
+    } else if let Some((across, down)) = spans {
         let Some(Boxed { x: left, y: top, width: wide, height: tall }) = covered(across, down) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
         if wide <= 0 || tall <= 0 {
             return Ok(Status::Ok.reply());
