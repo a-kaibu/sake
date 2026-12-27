@@ -8366,6 +8366,18 @@ about = "Direct2D のウィンドウの描画先へ描いた長方形・ビッ�
 golden = true
 
 [[guest]]
+name = "d2dradial"
+about = "Direct2D の円形グラデーションのブラシの値と方法の答えのゲスト (`guest/d2dradial.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dradialfill"
+about = "Direct2D の円形グラデーションのブラシで塗った画素のゲスト (`guest/d2dradialfill.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dwic"
 about = "WIC の絵の源から Direct2D のビットマップを作る答えと、呼ばれる源の方法と画素のゲスト (`guest/d2dwic.c`)。"
 golden = true
