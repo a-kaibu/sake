@@ -14,8 +14,6 @@ type Grid = Vec<Vec<Cell>>;
 ///
 /// # 契約
 /// - 後: 行と列を入れ替える @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Vec<Cell>]) -> Grid)]
 fn flipped(grid: &[Vec<Cell>]) -> Grid {
     let width = grid.first().map(Vec::len).absent(Absent::Empty, 0);
@@ -26,8 +24,6 @@ fn flipped(grid: &[Vec<Cell>]) -> Grid {
 ///
 /// # 契約
 /// - 後: どの行も1つのレジスタから読めるなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Vec<Cell>]) -> bool)]
 fn lined(grid: &[Vec<Cell>]) -> bool {
     grid.iter().all(|row| row.first().is_none_or(|first| row.iter().all(|cell| first.mates(*cell))))
@@ -37,8 +33,6 @@ fn lined(grid: &[Vec<Cell>]) -> bool {
 ///
 /// # 契約
 /// - 後: 型 `kind` の成分を行と列に分ける @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Type, &[Cell]) -> Grid)]
 fn grid(kind: &Type, cells: &[Cell]) -> Grid {
     let width = match kind.as_number().map(|number| number.shape) {
@@ -52,8 +46,6 @@ fn grid(kind: &Type, cells: &[Cell]) -> Grid {
 ///
 /// # 契約
 /// - 後: 並び `cells` の、番号 `at` の成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Cell], &[usize]) -> Vec<Cell>)]
 fn pick(cells: &[Cell], at: &[usize]) -> Vec<Cell> {
     at.iter().filter_map(|&at| cells.get(at)).copied().collect()
@@ -64,9 +56,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 成分の数に合う内積の命令の答えの一つの成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Sort, &[Cell], &[Cell]) -> Cell)]
     pub(super) fn dot(&mut self, sort: Sort, left: &[Cell], right: &[Cell]) -> Cell {
         let made = if sort == Sort::Real {
@@ -87,9 +76,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 並び `line` で、行 `rows` を重ねた和。`behind` なら並びを右に置く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Sort, &[Cell], &[Vec<Cell>], bool) -> Vec<Cell>)]
     fn blended(&mut self, sort: Sort, line: &[Cell], rows: &[Vec<Cell>], behind: bool) -> Vec<Cell> {
         let (times, plus) = if sort == Sort::Real { (Op::MUL, Op::MAD) } else { (Op::IMUL, Op::IMAD) };
@@ -110,9 +96,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 横の並びと行列の積。`behind` なら並びを右に置く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Sort, &[Cell], &Grid, bool) -> Vec<Cell>)]
     fn across(&mut self, sort: Sort, line: &[Cell], grid: &Grid, behind: bool) -> Vec<Cell> {
         let columns = flipped(grid);
@@ -127,9 +110,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 行列と縦の並びの積 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Sort, &Grid, &[Cell]) -> Vec<Cell>)]
     fn down(&mut self, sort: Sort, grid: &Grid, line: &[Cell]) -> Vec<Cell> {
         self.across(sort, line, &flipped(grid), true)
@@ -139,9 +119,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 行と列の内積か、列の倍の和で作った積の成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, [&Type; 2], &[Cell], &[Cell]) -> Vec<Cell>)]
     pub(super) fn product(&mut self, kinds: [&Type; 2], left: &[Cell], right: &[Cell]) -> Vec<Cell> {
         let [own, other] = kinds;
@@ -169,8 +146,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 行と列を入れ替えた成分の並び @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Type, &[Cell]) -> Vec<Cell>)]
     pub(super) fn transposed(kind: &Type, cells: &[Cell]) -> Vec<Cell> {
         flipped(&grid(kind, cells)).concat()
@@ -180,9 +155,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 三つの成分の外積の命令の答え @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell], &[Cell]) -> Vec<Cell>)]
     pub(super) fn cross(&mut self, left: &[Cell], right: &[Cell]) -> Vec<Cell> {
         let (forth, back) = ([1, 2, 0], [2, 0, 1]);
@@ -196,10 +168,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 2・3・4 次の行列式の命令の答え @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Type, &[Cell]) -> Result<Vec<Cell>, Stuck>)]
     pub(super) fn determinant(&mut self, kind: &Type, cells: &[Cell]) -> Result<Vec<Cell>, Stuck> {
         let rows = grid(kind, cells);

@@ -9,6 +9,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::seq::Words;
 use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
 use crate::cases::User32Case;
@@ -82,7 +83,7 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, form: Hwnd, owner: Hwnd) -> Resu
     window.size_pending = false;
     let client = window.client();
     let (width, height) = client.size();
-    let values = |hwnd, message, wparam, lparam| Step::Send(Send::values(hwnd, message, wparam, lparam));
+    let values = |hwnd, message, wparam, lparam| Step::Send(Send::values(hwnd, Words { message, wparam, lparam }));
     let mut steps = vec![values(form, WM_SHOWWINDOW, 1, 0)];
     let after = if let Some(active) = active {
         steps.extend(from_root_steps(ctx.dll(), form, owner, active));
@@ -132,7 +133,7 @@ fn from_root_steps(user: &User, form: Hwnd, owner: Hwnd, active: Hwnd) -> Vec<St
 #[flux_rs::spec(fn(Hwnd, Hwnd, Option<Hwnd>) -> Vec<Step>)]
 fn from_nothing_steps(form: Hwnd, owner: Hwnd, child: Option<Hwnd>) -> Vec<Step> {
     let pos = |hwnd, flags| super::group::positioning(hwnd, OTHER_APP_WINDOW, flags);
-    let values = |hwnd, message, wparam, lparam| Step::Send(Send::values(hwnd, message, wparam, lparam));
+    let values = |hwnd, message, wparam, lparam| Step::Send(Send::values(hwnd, Words { message, wparam, lparam }));
     let mut steps = vec![
         pos(form, SWP_SHOW),
         Step::Succeed,
@@ -233,8 +234,8 @@ pub(super) fn deactivation_steps(form: Hwnd, owner: Hwnd) -> Vec<Step> {
     let mut steps = Vec::new();
     for step in input::deactivation_steps(form, OTHER_APP_THREAD) {
         steps.push(step);
-        if step == Step::Send(Send::values(form, WM_ACTIVATEAPP, 0, OTHER_APP_THREAD)) {
-            steps.push(Step::Send(Send::values(owner, WM_ACTIVATEAPP, 0, OTHER_APP_THREAD)));
+        if step == Step::Send(Send::values(form, Words { message: WM_ACTIVATEAPP, wparam: 0, lparam: OTHER_APP_THREAD })) {
+            steps.push(Step::Send(Send::values(owner, Words { message: WM_ACTIVATEAPP, wparam: 0, lparam: OTHER_APP_THREAD })));
         }
     }
     steps

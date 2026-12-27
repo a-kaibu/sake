@@ -38,8 +38,6 @@ const fn major(version: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 注釈は上の半分の 15 ビット、2.0 からの命令は 24 ビット目からの 4 ビット、1.x の `def` は 5、1.x の他の命令は `None` @test(every_instruction_is_walked) @kani(d3dx_shader_lengths)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn tail(version: u32, token: u32) -> Option<u32> {
     if token & 0xFFFF == COMMENT {
@@ -58,8 +56,6 @@ pub const fn tail(version: u32, token: u32) -> Option<u32> {
 /// # 契約
 /// - 拒む: `read` の拒むときは、その拒み
 /// - 後: 版の語で始まり、命令の並びの終わりの語で終わる列。語の番号が 32 ビットを越えるコードはそこまで @test(every_instruction_is_walked)
-///
-/// 篩型で絞らない: 語はどの値でも (終わりの語まで読む)
 pub fn gather<E>(mut read: impl FnMut(u32) -> Result<u32, E>) -> Result<Vec<u32>, E> {
     let version = read(0)?;
     let mut words = vec![version];
@@ -108,8 +104,6 @@ pub struct Item<'a> {
 ///
 /// # 契約
 /// - 後: 版の語と終わりの語の間を、隙間なく分けたもの @test(every_instruction_is_walked)
-///
-/// 篩型で絞らない: 列はどの値でも (短ければそこまで)
 #[must_use]
 pub fn items(code: &[u32]) -> Vec<Item<'_>> {
     let mut found = Vec::new();
@@ -145,8 +139,6 @@ pub enum Refusal {
 /// # 契約
 /// - 拒む: 版が頂点・画素・テクスチャのシェーダーでなければ [`Refusal::NotShader`]
 /// - 後: 目印の後ろに一語より多く持つ初めの注釈の、目印の次の語の位置と長さ。無ければ `None` @test(comments_with_a_body_are_found) @test(sake::guests d3dxshader::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (無ければ無い)
 pub fn comment(code: &[u32], four: u32) -> Result<Option<(u32, u32)>, Refusal> {
     let version = code.first().copied().ok_or(Refusal::NotShader)?;
     if !matches!(family(version), VERTEX | PIXEL | TEXTURE) {
@@ -237,8 +229,6 @@ fn numbered(numbers: Vec<u32>, usage: u32) -> Vec<(u32, u32)> {
 /// # 契約
 /// - 拒む: 版が頂点・画素のシェーダーでなければ [`Refusal::NotShader`]。大きい番号が 1 から 3 でないなら [`Refusal::Unmeasured`]
 /// - 後: 版と向きの規則の並び @test(written_registers_are_listed_once_in_order) @test(sake::guests d3dxshader::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (知らないレジスターは並びに入らない)
 pub fn semantics(code: &[u32], side: Side) -> Result<Vec<(u32, u32)>, Refusal> {
     let version = code.first().copied().ok_or(Refusal::NotShader)?;
     let pixel = match family(version) {
@@ -299,8 +289,6 @@ pub fn semantics(code: &[u32], side: Side) -> Result<Vec<(u32, u32)>, Refusal> {
 /// # 契約
 /// - 拒む: 定数の情報が語の境に無いか、定数か名前が表の外なら `None`
 /// - 後: レジスターの組がサンプラーの定数の名前の位置を、表の定数の順に @test(only_the_samplers_are_named) @test(sake::guests d3dxshader::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (表の外なら拒む)
 #[must_use]
 pub fn sampler_names(table: &[u32]) -> Option<Vec<u32>> {
     /// レジスターの組: サンプラー (D3DXRS_SAMPLER)。
@@ -331,8 +319,6 @@ pub fn sampler_names(table: &[u32]) -> Option<Vec<u32>> {
 /// # 契約
 /// - 拒む: 版が頂点・画素のシェーダーでなければ [`Refusal::NotShader`]。定数の表が壊れていれば [`Refusal::Unmeasured`]
 /// - 後: 画素シェーダーの定数の表のサンプラーの名前の位置。頂点シェーダーか表が無ければ空 @test(sake::guests d3dxshader::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (表が無ければ空)
 pub fn samplers(code: &[u32]) -> Result<Vec<u32>, Refusal> {
     let version = code.first().copied().ok_or(Refusal::NotShader)?;
     match family(version) {

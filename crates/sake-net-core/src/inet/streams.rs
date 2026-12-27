@@ -139,10 +139,7 @@ impl Streams {
     /// - 拒む: 送る向きを閉じたか切れていれば `Trouble::NoReader`、知らせていない切断があれば一度だけ
     ///   `Trouble::ConnectionReset`、相手の列が一杯なら `Trouble::WouldBlock`
     /// - 後: 相手の列の後ろに、空きの分だけ入る @test(sake-net-core inet::streams::tests::what_is_sent_arrives_in_order)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 知らせた切断を忘れる @test(sake-net-core inet::streams::tests::closing_with_unread_data_resets)
-    ///
-    /// 篩型で絞らない: 番号と内容はどれでも
     pub fn send(&mut self, from: u64, data: &[u8]) -> Answer<usize> {
         let end = self.at_mut(from)?;
         if end.fate == Fate::Reset {
@@ -177,9 +174,6 @@ impl Streams {
     /// # 契約
     /// - 拒む: 何も無く、切断を知らせていなければ一度の `Trouble::ConnectionReset`、相手が開いていれば `Trouble::WouldBlock`
     /// - 後: 写した長さ。終わりなら 0 @test(sake-net-core inet::streams::tests::what_is_sent_arrives_in_order)
-    /// - 変える: out
-    ///
-    /// 篩型で絞らない: 長さはどの値でも
     pub fn peek(&self, at: u64, out: &mut [u8]) -> Answer<usize> {
         let end = self.at(at)?;
         if out.is_empty() {
@@ -205,9 +199,6 @@ impl Streams {
     /// # 契約
     /// - 拒む: [`Streams::peek`] と同じ。`Trouble::ConnectionReset` は一度だけ
     /// - 後: 読んだ分は列から無くなる @test(sake-net-core inet::streams::tests::what_is_sent_arrives_in_order)
-    /// - 変える: self, out
-    ///
-    /// 篩型で絞らない: 長さはどの値でも
     pub fn take(&mut self, at: u64, out: &mut [u8]) -> Answer<usize> {
         let out_is_empty = out.is_empty();
         let got = self.peek(at, out);
@@ -227,9 +218,6 @@ impl Streams {
     ///
     /// # 契約
     /// - 後: 閉じた向きは閉じたまま @test(sake-net-core inet::streams::tests::a_shut_reader_still_receives)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub fn shutdown(&mut self, id: u64, shut: Shut) -> Answer<()> {
         let end = self.at_mut(id)?;
         end.first |= shut.write && !end.finished;
@@ -254,9 +242,6 @@ impl Streams {
     /// # 契約
     /// - 後: 先に送りを終えて、読み残しも切断も無ければ番地と port が残る
     ///   @test(sake-net-core inet::streams::tests::only_the_side_that_closed_first_lingers)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (つながっていなければ `None`)
     pub fn close(&mut self, id: u64) -> Option<Parting> {
         let gone = self.0.remove(&id)?;
         let unread = !gone.inbox.is_empty();
@@ -282,9 +267,6 @@ impl Streams {
     ///
     /// # 契約
     /// - 後: 同じ失敗は二度返さない @test(sake-net-core inet::streams::tests::a_pending_failure_is_taken_once)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub fn fault(&mut self, id: u64) -> Option<Trouble> {
         let end = self.0.get_mut(&id)?;
         let fault = match end.fate {
@@ -300,8 +282,6 @@ impl Streams {
     ///
     /// # 契約
     /// - 後: 閉じ切れば `None` @test(sake-net-core inet::streams::tests::a_connection_is_listed_until_both_ends_finish)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     #[must_use]
     pub fn listed(&self, id: u64) -> Option<(Phase, usize)> {
         let end = self.0.get(&id)?;
@@ -338,8 +318,6 @@ impl Streams {
     ///
     /// # 契約
     /// - 後: 先に終えた側だけ @test(sake-net-core inet::streams::tests::a_connection_is_listed_until_both_ends_finish)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     #[must_use]
     pub fn waited_out(&self, id: u64) -> bool {
         self.0.get(&id).is_some_and(|end| end.first && end.shut.write && end.finished)
@@ -362,8 +340,6 @@ impl Streams {
     /// # 契約
     /// - 後: つながっていなければ、どちらの向きも進む
     ///   @test(sake-net-core inet::streams::tests::a_closed_peer_takes_one_more_send)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     #[must_use]
     pub fn halves(&self, id: u64) -> Shut {
         let broken = self.broken(id);
@@ -374,8 +350,6 @@ impl Streams {
     ///
     /// # 契約
     /// - 後: 相手の列が一杯なら書けない @test(sake-net-core inet::streams::tests::a_full_queue_stops_the_sender)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub fn ready(&self, id: u64) -> Answer<Ready> {
         let end = self.at(id)?;
         let full = end.fate == Fate::Open && self.at(end.peer)?.inbox.len() >= CAPACITY;

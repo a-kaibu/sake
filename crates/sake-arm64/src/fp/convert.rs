@@ -19,9 +19,6 @@ pub struct Fixed {
 ///
 /// # 契約
 /// - 後: 丸め方 `rounding` で正しく丸めた値。NaN は仮数の上のビットを残して静かにする @test(conversions_match_the_host)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(Precision, Precision, u64, Rounding, &mut Env) -> u64)]
 pub fn convert(from: Precision, to: Precision, bits: u64, rounding: Rounding, env: &mut Env) -> u64 {
     let x = unpack(from, bits, env);
@@ -54,9 +51,6 @@ pub fn convert(from: Precision, to: Precision, bits: u64, rounding: Rounding, en
 ///
 /// # 契約
 /// - 後: 丸め方 `rounding` の整数の値 (0 になれば元の符号の 0)。`exact` なら、変わったとき IXC が積もる @test(integers_round_in_every_direction)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(Precision, u64, Rounding, bool, &mut Env) -> u64)]
 pub fn round_to_integral(precision: Precision, bits: u64, rounding: Rounding, exact: bool, env: &mut Env) -> u64 {
     let x = match nonzero(precision, bits, env) {
@@ -81,9 +75,6 @@ pub fn round_to_integral(precision: Precision, bits: u64, rounding: Rounding, ex
 ///
 /// # 契約
 /// - 後: 丸め方 `rounding` の値 (幅の外のビットは 0)。入らなければ端の値、NaN なら 0 で、どちらも IOC だけが積もる @test(conversions_match_the_host)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(Precision, u64, Fixed, Rounding, &mut Env) -> u64)]
 pub fn to_fixed(precision: Precision, bits: u64, to: Fixed, rounding: Rounding, env: &mut Env) -> u64 {
     let x = unpack(precision, bits, env);
@@ -120,9 +111,6 @@ pub fn to_fixed(precision: Precision, bits: u64, to: Fixed, rounding: Rounding, 
 ///
 /// # 契約
 /// - 後: FPCR の丸め方で正しく丸めた値。0 は +0 @test(conversions_match_the_host)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(Precision, u64, Fixed, &mut Env) -> u64)]
 pub const fn from_fixed(precision: Precision, value: u64, from: Fixed, env: &mut Env) -> u64 {
     let value = if from.signed { sign_extend(value, from.size.bits()) } else { from.size.cut(value) };

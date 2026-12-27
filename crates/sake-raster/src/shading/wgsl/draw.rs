@@ -43,8 +43,6 @@ pub struct Work {
 ///
 /// # 契約
 /// - 後: 32 ビットに収まらなければ端 @test(cases_run_on_the_cpu)
-///
-/// 篩型で絞らない: 数はどの値でも (端で止まる)
 fn number(count: usize) -> u32 {
     u32::clamped(len64(count))
 }
@@ -84,8 +82,6 @@ impl Covered {
 ///
 /// # 契約
 /// - 後: [`Covered::of`] の語の下と上の 16 ビット @test(cases_run_on_the_cpu)
-///
-/// 篩型で絞らない: 語はどの値でも (分けるだけ)
 const fn halves(span: u32) -> [u16; 2] {
     let [low, high, left, right] = span.to_le_bytes();
     [u16::from_le_bytes([low, high]), u16::from_le_bytes([left, right])]

@@ -21,8 +21,6 @@ fn relative(after: u64, distance: [u8; 4]) -> u64 {
 ///
 /// # 契約
 /// - 後: `mov rdi, rax` の後の `call rel32` か `call [rip+x]` の先 @test(sake-mac-core objc::returns::tests::the_receiving_calls_are_read)
-///
-/// 篩型で絞らない: どのバイトの並びでも
 #[must_use]
 pub fn receiving(code: &[u8], back: u64) -> Option<Receiving> {
     match *code {
@@ -36,8 +34,6 @@ pub fn receiving(code: &[u8], back: u64) -> Option<Receiving> {
 ///
 /// # 契約
 /// - 後: `jmp [rip+x]` の欄の番地 @test(sake-mac-core objc::returns::tests::the_receiving_calls_are_read)
-///
-/// 篩型で絞らない: どのバイトの並びでも
 #[must_use]
 pub fn jump(code: &[u8], at: u64) -> Option<u64> {
     match *code {

@@ -85,8 +85,6 @@ pub struct MemRef {
 impl MemRef {
     /// 番地 `addr` そのもの (平らなセグメント、基底・指標なし、32 ビットの番地) を指す相手。
     ///
-    /// 篩型で絞らない: 番地は 32 ビットの全ての値をとる
-    ///
     /// # 契約
     /// - 後: どのレジスタの値でも、セグメントの基底を足した後の番地が `addr` になる相手 @test(x87_blocks_match_the_reference)
     #[must_use]
@@ -258,8 +256,6 @@ impl LoopKind {
     ///
     /// # 契約
     /// - 後: JCXZ・JECXZ は数を変えず、0 なら分岐。他は 1 減らし (番地の幅で回る)、0 でなく ZF の条件も成り立てば分岐 @test(the_reference_interpreter_matches_the_real_cpu)
-    ///
-    /// 篩型で絞らない: 数は番地の幅で回る値で、添字・長さには使わない
     #[must_use]
     pub const fn count(self, counter: u32, zero: bool, addr: AddrSize) -> (u32, bool) {
         let left = counter.wrapping_sub(1) & addr.mask();
@@ -788,8 +784,6 @@ impl Inst {
     /// # 契約
     /// - 拒む: `len` が 1 から [`crate::decode::MAX_LEN`] でなければ `None`
     /// - 後: 長さ `len`、命令 `op`、不可分さ `atomicity`、セグメントを替える接頭辞の無い命令 @test(sake-cpu::decode an_instruction_is_built_only_with_a_decodable_length)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (1 から 15 でなければ拒む)
     #[must_use]
     pub const fn new(len: u8, op: Op, atomicity: Atomicity) -> Option<Inst> {
         if len == 0 || len > crate::decode::MAX_LEN {

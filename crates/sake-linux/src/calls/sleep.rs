@@ -21,10 +21,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 無い時計なら EINVAL、待てない時計なら EOPNOTSUPP、読めない番地なら EFAULT、正しくない時間なら EINVAL。使った CPU の時間と、記述子の指す時計は扱わない使い方
     /// - 後: `at` の時間が過ぎるか、旗があれば時計がその時刻になるまで待った。待つ間は他のプロセスが進む @test(sleeping_matches_linux) @test(sleeping_takes_the_asked_time)
-    /// - 変える: self.host, self.memory
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, u32, Address, Shape) -> Result<u64, Failure>)]
     pub(super) fn sleep(&mut self, clock: u32, flags: u32, at: Address, shape: Shape) -> Result<u64, Failure> {
         match clock {

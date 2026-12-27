@@ -12,6 +12,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::seq::Words;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::win::args::Bool32;
@@ -147,7 +148,7 @@ fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (Hwnd, Bool32)
         Switch::Announce(target) => {
             super::msg::ensure_queue_in(ctx, thread)?;
             super::msg::queue(ctx.dll_mut(), thread)?.ime_started = true;
-            let context = |active| Step::tell(target, WM_IME_SETCONTEXT, active, ISC_SHOWUIALL);
+            let context = |active| Step::tell(target, Words { message: WM_IME_SETCONTEXT, wparam: active, lparam: ISC_SHOWUIALL });
             seq::run(ctx, thread, vec![Step::Succeed, context(0), context(1), last], Done::Value(u32::from(was)))
         }
         Switch::Silent => ctx.fail(WinError::SUCCESS, u32::from(was)),
@@ -170,7 +171,7 @@ pub fn notify(ctx: &mut Ctx<'_, '_, User>, target: Hwnd, notices: [Option<u32>; 
     let mut steps = Vec::new();
     for code in notices.into_iter().flatten() {
         steps.push(Step::Succeed);
-        steps.push(Step::tell(target, WM_IME_NOTIFY, code, 0));
+        steps.push(Step::tell(target, Words { message: WM_IME_NOTIFY, wparam: code, lparam: 0 }));
     }
     steps.push(Step::Succeed);
     seq::run(ctx, thread, steps, Done::Value(TRUE))

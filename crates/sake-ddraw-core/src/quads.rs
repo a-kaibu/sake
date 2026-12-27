@@ -28,8 +28,6 @@ pub struct Texture {
 /// # 契約
 /// - 拒む: 整数から 0.5 を引いた値でないか、整数が i32 に収まらなければ `None` @kani(ddraw_hal_edges_are_half_a_pixel_early)
 /// - 後: 座標に 0.5 を足した整数 @kani(ddraw_hal_edges_are_half_a_pixel_early)
-///
-/// 篩型で絞らない: ビットはどの値でも (NaN と無限も None で返す全関数)
 #[must_use]
 pub fn pixel_edge(bits: u32) -> Option<i32> {
     let doubled = fixed(bits)?.checked_add(1 << 31)?;
@@ -44,8 +42,6 @@ pub fn pixel_edge(bits: u32) -> Option<i32> {
 /// # 契約
 /// - 拒む: 座標が「0 から `size` までの整数 ÷ `size`」を f32 に丸めた値のどれでもなければ `None` @kani(ddraw_hal_texels_come_back)
 /// - 後: その整数 @kani(ddraw_hal_texels_come_back)
-///
-/// 篩型で絞らない: ビットと大きさはどの値でも (届かなければ None で返す全関数)
 #[must_use]
 pub fn texel_edge(bits: u32, size: u16) -> Option<u16> {
     let scaled = fixed(bits)?.checked_mul(i128::from(size))?.checked_add(1 << 31)?;
@@ -59,8 +55,6 @@ pub fn texel_edge(bits: u32, size: u16) -> Option<u16> {
 /// # 契約
 /// - 拒む: 奥行と rhw が 1 でない、角が半画素ずれの矩形でない、テクスチャの座標がテクセルの境でない、二つの矩形の大きさが違うか空なら `None` @test(sake_ddraw_core::quads::tests::only_aligned_quads_are_copies)
 /// - 後: テクスチャの矩形と描画先の矩形 (描画先からはみ出してもよい) @test(sake_ddraw_core::quads::tests::only_aligned_quads_are_copies) @test(sake_ddraw_core::quads::tests::a_quad_on_the_edges_is_its_two_rects)
-///
-/// 篩型で絞らない: 頂点の語はどの値でも (届かなければ None で返す全関数)
 #[must_use]
 pub fn quad(corners: &[[u32; WORDS]; 4], Texture { width, height }: Texture) -> Option<(Rect, Rect)> {
     const ONE: u32 = 0x3f80_0000;
@@ -87,8 +81,6 @@ pub fn quad(corners: &[[u32; WORDS]; 4], Texture { width, height }: Texture) -> 
 ///
 /// # 契約
 /// - 後: 左上が `at` で、幅と高さが `size` と同じ @test(sake_ddraw_core::quads::tests::a_placed_rect_keeps_its_size)
-///
-/// 篩型で絞らない: 座標はどの値でも (届かなければ None で返す全関数)
 #[must_use]
 pub fn placed_at(at: Point<i32>, size: &Rect) -> Option<Rect> {
     let end = |start: i32, side: Option<u32>| start.checked_add(i32::try_from(side?).ok()?);
@@ -111,8 +103,6 @@ impl Cut {
     ///
     /// # 契約
     /// - 後: `seen` を、`to` の左上から `from` の左上への差だけ動かした矩形 @test(sake_ddraw_core::quads::tests::a_cut_moves_with_the_quad)
-    ///
-    /// 篩型で絞らない: 座標はどの値でも (届かなければ None で返す全関数)
     #[must_use]
     pub fn source(self) -> Option<Rect> {
         let Cut { from, to, seen } = self;

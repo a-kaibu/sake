@@ -59,9 +59,9 @@ use sake::win::{Reply, access_violation};
 
 /// メニューの関数。
 pub static APIS: [Api; 3] = [
-    row!(User32, "GetMenuItemCount", get_menu_item_count, crate::frame::FirstUse::CALLED),
-    row!(User32, "GetSubMenu", get_sub_menu, crate::frame::FirstUse::CALLED),
-    row!(User32, "GetMenuItemID", get_menu_item_id, crate::frame::FirstUse::CALLED),
+    row!(User32, "GetMenuItemCount", portable get_menu_item_count, crate::frame::FirstUse::CALLED),
+    row!(User32, "GetSubMenu", portable get_sub_menu, crate::frame::FirstUse::CALLED),
+    row!(User32, "GetMenuItemID", portable get_menu_item_id, crate::frame::FirstUse::CALLED),
 ];
 
 /// メニューの行を並べる処理の名前 (WM_NCCALCSIZE と WM_UAHMEASUREMENUITEM の既定の処理)。

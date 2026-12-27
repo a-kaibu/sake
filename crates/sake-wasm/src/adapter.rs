@@ -118,8 +118,6 @@ const SINGLE: [Field; 1] = [f(0, 0, 32)];
 /// # 契約
 /// - 後: 演算 `import` の結果の置き場 (結果の順)。メモリのアクセスは空。どの置き場も語の 63 ビット目を使わない @test(every_result_fits_its_field)
 #[must_use]
-///
-/// 篩型で絞らない: 決まった並びを返すだけ (長さは型に出ない)
 pub const fn fields(import: Import) -> &'static [Field] {
     match import {
         Import::Load | Import::Store => &[],
@@ -150,8 +148,6 @@ fn words(import: Import) -> u32 {
 /// - 拒む: 結果の数が置き場の数と違うか、どれかの結果が幅に収まらないか、詰めた語が負なら `None`
 /// - 後: 結果 `results` のうち語 `word` に置くものを詰めた語 (0 以上) @test(every_result_fits_its_field) @test(arith_matches_helpers)
 #[must_use]
-///
-/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
 pub fn pack(import: Import, results: &[i32], word: u32) -> Option<i64> {
     let layout = fields(import);
     if layout.len() != results.len() {
@@ -181,8 +177,6 @@ pub const MAX_WORDS: usize = 2;
 /// # 契約
 /// - 後: 演算 `import` を引数 `args` で一度だけ計算した全ての語。演算でない、引数の数が違う、計算が失敗する、結果が置き場に収まらないなら全て -1 @test(arith_matches_helpers) @test(answer_refuses_other_arities) @test(each_arith_call_through_the_adapter_computes_once)
 #[must_use]
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
 pub fn answer(import: Import, args: &[i32]) -> [i64; MAX_WORDS] {
     let failed = [-1; MAX_WORDS];
     let (params, results) = import.arity();
@@ -266,7 +260,6 @@ fn otherwise_block(body: &mut Function, call: u32, local: u32) {
 ///
 /// # 契約
 /// - 後: `load(addr, len) -> status` の本体: 1・2・4 バイトは jit_load の答えを受け渡しの領域へ置き、他の長さは load_block を呼ぶ。約束に合わない答えは trap @test(memory_matches_ram)
-/// - 変える: body
 fn load(body: &mut Function) {
     word_path(body);
     body.instruction(&Instruction::Call(LOAD));
@@ -301,7 +294,6 @@ fn load(body: &mut Function) {
 ///
 /// # 契約
 /// - 後: `store(addr, len) -> status` の本体: 1・2・4 バイトは受け渡しの領域の値と RUNNING で jit_store を呼び、他の長さは store_block を呼ぶ。約束に合わない答えは trap @test(memory_matches_ram)
-/// - 変える: body
 fn store(body: &mut Function) {
     word_path(body);
     for (len, load) in [(1, Instruction::I32Load8U(scratch(0))), (2, Instruction::I32Load16U(scratch(1)))] {
@@ -327,7 +319,6 @@ fn store(body: &mut Function) {
 /// # 契約
 /// - 前: `import` は演算の import @caller
 /// - 後: 演算の口を引数のまま呼び、二語の演算なら jit_high も受け、負なら trap し、置き場ごとに結果を取り出して積む命令を書く @test(arith_matches_helpers)
-/// - 変える: body
 fn arith(body: &mut Function, import: Import) {
     let (params, _) = import.arity();
     let params = u32::from(params);
@@ -361,8 +352,6 @@ fn arith(body: &mut Function, import: Import) {
 /// # 契約
 /// - 後: 受け口の module: ブロックの import と同じ名前・型の関数を Import::ALL の順に、その後に `float` を export し、ホストの口 (HOST_IMPORTS と演算の口) を import する @test(exports_every_import_with_its_type) @test(arith_lists_every_operation_in_order)
 #[must_use]
-///
-/// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
 pub fn module() -> Vec<u8> {
     let mut types = TypeSection::new();
     let host_types: [(&[ValType], &[ValType]); 6] = [

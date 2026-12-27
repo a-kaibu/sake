@@ -24,8 +24,6 @@ impl Unit {
     /// # 契約
     /// - 拒む: WAVE の装置に無い番号なら `None`
     /// - 後: 0 はミリ秒、8 はバイト、9 はフレーム @kani(mci_units)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     #[must_use]
     pub const fn of(word: u32) -> Option<Unit> {
         match word {
@@ -40,8 +38,6 @@ impl Unit {
     ///
     /// # 契約
     /// - 後: [`Unit::of`] で同じ単位に戻る番号 @kani(mci_units)
-    ///
-    /// 篩型で絞らない: どの単位でも (番号を選ぶだけ)
     #[must_use]
     pub const fn word(self) -> u32 {
         match self {
@@ -55,8 +51,6 @@ impl Unit {
     ///
     /// # 契約
     /// - 後: 単位の英語の名前 @test(sake::guests mciwave::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どの単位でも (名前を選ぶだけ)
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -70,8 +64,6 @@ impl Unit {
     ///
     /// # 契約
     /// - 後: バイトはそのまま、フレームは切り捨て、ミリ秒は最も近い整数 (半分は切り上げ)。32 ビットの上限で止まる @kani(mci_positions) @test(sake::guests mciwave::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどれでも (0 の割る数は 1 として割る)
     #[must_use]
     pub fn measure(self, bytes: u32, rate: u32, block: u32) -> u32 {
         match self {
@@ -85,8 +77,6 @@ impl Unit {
     ///
     /// # 契約
     /// - 後: ミリ秒は最も近いバイト (半分は切り上げ)、フレームは掛け、フレームの初めへ切り捨てる。32 ビットの上限で止まる @kani(mci_positions) @test(sake::guests mciwave::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどれでも (上限で止まる)
     #[must_use]
     pub fn place(self, value: u32, rate: u32, block: u32) -> u32 {
         let bytes = match self {
@@ -102,8 +92,6 @@ impl Unit {
 ///
 /// # 契約
 /// - 後: 半分は切り上げた商。割る数が 0 なら 0、32 ビットに収まらなければ上限 @kani(mci_positions)
-///
-/// 篩型で絞らない: 値はどれでも (64 ビットで計算する)
 fn scaled(value: u32, times: u32, over: u32) -> u32 {
     let product = u64::from(value).saturating_mul(u64::from(times)).saturating_add(u64::from(over >> 1));
     let quotient = product.checked_div(u64::from(over)).absent(Absent::DividedByZero, 0).min(u64::from(u32::MAX));

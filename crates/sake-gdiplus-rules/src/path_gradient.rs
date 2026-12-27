@@ -54,8 +54,6 @@ const SURROUND: u32 = 0xffff_ffff;
 ///
 /// # 契約
 /// - 後: 横の最も小さい値は、等しいか NaN なら後の点の値。縦の最も小さい値と、どちらの最も大きい値も、等しいか NaN なら前の値 @test(the_path_gradient_shapes_match_the_windows_grid)
-///
-/// 篩型で絞らない: 点はゲストの値でどの値でも
 fn bounds(first: Point, others: &[Point]) -> [Real; 4] {
     let (mut least, mut most) = (first, first);
     for point in others {
@@ -70,8 +68,6 @@ fn bounds(first: Point, others: &[Point]) -> [Real; 4] {
 /// # 契約
 /// - 拒む: 点の数が INT に入らなければ `None`
 /// - 後: 前から順に足した和を、数で割った点 @test(the_path_gradient_shapes_match_the_windows_grid)
-///
-/// 篩型で絞らない: 点はゲストの値でどの値でも
 fn middle(points: &[Point]) -> Option<Point> {
     let count = Real::from_int(i32::try_from(points.len()).ok()?);
     let mut sum = Point { x: Real::ZERO, y: Real::ZERO };
@@ -87,8 +83,6 @@ impl PathGradient {
     /// # 契約
     /// - 拒む: 塗り方が 0 から 4 でないか、点が二つより少ないか、囲む長方形の幅か高さが 0 なら `None`
     /// - 後: 中心は点の平均、囲む色は全て不透明な白、係数は一つ (1)、倍率は 0 @test(the_path_gradient_shapes_match_the_windows_grid)
-    ///
-    /// 篩型で絞らない: 色と番号はゲストの値でどの値でも
     #[must_use]
     pub fn around(points: &[Point], (color, wrap): (u32, u32)) -> Option<PathGradient> {
         let (first, others) = points.split_first()?;
@@ -113,9 +107,6 @@ impl PathGradient {
     ///
     /// # 契約
     /// - 後: 4 までの番号に替わる。5 からの番号では何も変わらない @kani(gdiplus_path_gradient_wraps)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はゲストの値でどの値でも
     #[flux_rs::spec(fn(&mut Self, u32))]
     pub const fn rewrap(&mut self, wrap: u32) {
         if wrap <= CLAMP {
@@ -127,9 +118,6 @@ impl PathGradient {
     ///
     /// # 契約
     /// - 後: `given` より後の点は、`given` の終わりの色になる。空なら変わらない @kani(gdiplus_path_gradient_colors)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 色はゲストの値でどの値でも
     #[flux_rs::spec(fn(&mut Self, &[u32]))]
     pub fn surround_with(&mut self, given: &[u32]) {
         let Some(last) = given.last() else { return };
@@ -143,8 +131,6 @@ impl PathGradient {
     ///
     /// # 契約
     /// - 後: 終わりに続く同じ色を一つに数えた数。全て同じなら 1 @kani(gdiplus_path_gradient_colors)
-    ///
-    /// 篩型で絞らない: 色はゲストの値でどの値でも
     #[must_use]
     pub fn told_colors(&self) -> u32 {
         let mut told = 1;

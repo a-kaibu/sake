@@ -10,8 +10,6 @@ mod tests;
 ///
 /// # 契約
 /// - 後: 行の順に、画素ごとの深度を 8 ビット上へ寄せた値。行の残りの byte は読まない @test(sake_d3d9_core::d3d8::depth) @test(sake::guests d3d8depth::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長さも幅もどの値でも (ある画素だけを読む)
 #[must_use]
 pub fn widened(pixels: &[u8], pitch: usize, width: usize) -> Vec<u32> {
     let mut depths = Vec::new();
@@ -27,9 +25,6 @@ pub fn widened(pixels: &[u8], pitch: usize, width: usize) -> Vec<u32> {
 ///
 /// # 契約
 /// - 後: 画素ごとに置き場の値の 8 ビット目から上の 16 ビット。行の残りの byte は変えない @test(sake_d3d9_core::d3d8::depth) @test(sake::guests d3d8depth::the_default_host_matches_windows)
-/// - 変える: pixels
-///
-/// 篩型で絞らない: 長さも幅もどの値でも (ある画素だけを書く)
 pub fn narrow(depths: &[u32], pixels: &mut [u8], pitch: usize, width: usize) {
     for (row, line) in pixels.chunks_exact_mut(pitch.max(1)).zip(depths.chunks(width.max(1))) {
         for (pixel, depth) in row.as_chunks_mut::<2>().0.iter_mut().zip(line.iter().take(width)) {

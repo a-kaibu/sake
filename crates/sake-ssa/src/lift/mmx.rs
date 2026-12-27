@@ -68,8 +68,6 @@ enum Conversion {
 /// # 契約
 /// - 拒む: 変換でない命令・MM レジスタから読む CVTPI2PS と CVTPI2PD・CVTPD2PI と CVTTPD2PI なら `None`
 /// - 後: 命令の欄を移した形 @test(conversions_between_mmx_and_xmm_match_the_reference)
-///
-/// 篩型で絞らない: 欄を移すだけ
 const fn conversion(op: Mmx) -> Option<Conversion> {
     match op {
         Mmx::FromInts { size, dst, src: Mm::Mem(mem) } => Some(Conversion::FromInts { size, dst, mem }),
@@ -132,9 +130,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 持ち上げる命令なら、(メモリを読むなら待つ確かめと) 読み出しの作用、計算 (書く命令は書く番地つき) の作用を足し、32 ビットのレジスタへ書く命令ならその値を入れて真。持ち上げない命令なら何も足さずに偽 @test(mmx_blocks_match_the_reference)
-    /// - 変える: self.b, self.next
-    ///
-    /// 篩型で絞らない: 番地と長さはどの値でも (命令を持ち上げるだけ)
     #[flux_rs::spec(fn(&mut Self, Mmx, u32, u8) -> bool)]
     pub(super) fn mmx(&mut self, op: Mmx, at: u32, len: u8) -> bool {
         if let Some(conversion) = conversion(op) {
@@ -197,9 +192,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: FromInts は XMM の変換の作用 (単精度は上の 64 ビットを残す)。ToInts は待つ確かめ、二つの欄の変換の作用、MM レジスタへ置く MMX の作用を足す @test(conversions_between_mmx_and_xmm_match_the_reference) @test(mmx_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-    /// - 変える: self.b
-    ///
-    /// 篩型で絞らない: 番地と長さはどの値でも (命令を持ち上げるだけ)
     #[flux_rs::spec(fn(&mut Self, Conversion, u32, u8) -> ())]
     fn mmx_conversion(&mut self, conversion: Conversion, at: u32, len: u8) {
         match conversion {

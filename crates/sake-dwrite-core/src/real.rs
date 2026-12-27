@@ -54,8 +54,6 @@ pub const fn portion(bits: u32) -> bool {
 ///
 /// # 契約
 /// - 後: 単精度の値として NaN でなければ真 @kani(dwrite_float_ranges)
-///
-/// 篩型で絞らない: 符号のビットを除く演算は篩型に載らない (全ての語は proofs が確かめる)
 #[must_use]
 pub const fn number(bits: u32) -> bool {
     bits & !NEGATIVE_ZERO <= INFINITE
@@ -65,8 +63,6 @@ pub const fn number(bits: u32) -> bool {
 ///
 /// # 契約
 /// - 後: 単精度で 2 を掛けた値 @kani(dwrite_four_times)
-///
-/// 篩型で絞らない: 指数の桁の計算は篩型に載らない (全ての正の語は proofs が確かめる)
 const fn twice(bits: u32) -> u32 {
     /// 指数を一つ増やす足し数 (2 倍)。
     const DOUBLE: u32 = 0x0080_0000;
@@ -85,8 +81,6 @@ const fn twice(bits: u32) -> u32 {
 /// # 契約
 /// - 前: `bits` は [`positive`] @caller
 /// - 後: 単精度で 4 を掛けた値 @kani(dwrite_four_times)
-///
-/// 篩型で絞らない: 指数の桁の計算は篩型に載らない (全ての正の語は proofs が確かめる)
 #[must_use]
 pub const fn four_times(bits: u32) -> u32 {
     twice(twice(bits))

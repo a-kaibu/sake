@@ -73,8 +73,6 @@ pub struct Dividend {
 ///
 /// # 契約
 /// - 後: 幅に収めた `a + b + carry` と、六つの状態のフラグ @kani(additions_and_subtractions_are_exact) @test(random_instructions_match_the_cpu)
-///
-/// 篩型で絞らない: 値は全てのビットの並び
 #[must_use]
 pub const fn add(width: Width, operands: Operands, carry: bool) -> (u64, Update) {
     let Operands { a, b } = operands;
@@ -94,8 +92,6 @@ pub const fn add(width: Width, operands: Operands, carry: bool) -> (u64, Update)
 ///
 /// # 契約
 /// - 後: 幅に収めた `a - b - borrow` と、六つの状態のフラグ @kani(additions_and_subtractions_are_exact) @test(random_instructions_match_the_cpu)
-///
-/// 篩型で絞らない: 値は全てのビットの並び
 #[must_use]
 pub const fn sub(width: Width, operands: Operands, borrow: bool) -> (u64, Update) {
     let Operands { a, b } = operands;
@@ -115,8 +111,6 @@ pub const fn sub(width: Width, operands: Operands, borrow: bool) -> (u64, Update
 ///
 /// # 契約
 /// - 後: 幅に収めた `result` と、CF・OF が 0、AF が未定義のフラグ @test(random_instructions_match_the_cpu)
-///
-/// 篩型で絞らない: 値は全てのビットの並び
 #[must_use]
 pub const fn logic(width: Width, result: u64) -> (u64, Update) {
     if let Some(width) = narrow(width) {
@@ -129,8 +123,6 @@ pub const fn logic(width: Width, result: u64) -> (u64, Update) {
 ///
 /// # 契約
 /// - 後: 幅に収めた `a + 1` と、CF を除く状態のフラグ @test(random_instructions_match_the_cpu)
-///
-/// 篩型で絞らない: 値は全てのビットの並び
 #[must_use]
 pub const fn inc(width: Width, a: u64) -> (u64, Update) {
     let (result, update) = add(width, Operands { a, b: 1 }, false);
@@ -141,8 +133,6 @@ pub const fn inc(width: Width, a: u64) -> (u64, Update) {
 ///
 /// # 契約
 /// - 後: 幅に収めた `a - 1` と、CF を除く状態のフラグ @test(random_instructions_match_the_cpu)
-///
-/// 篩型で絞らない: 値は全てのビットの並び
 #[must_use]
 pub const fn dec(width: Width, a: u64) -> (u64, Update) {
     let (result, update) = sub(width, Operands { a, b: 1 }, false);
@@ -153,8 +143,6 @@ pub const fn dec(width: Width, a: u64) -> (u64, Update) {
 ///
 /// # 契約
 /// - 後: 幅に収めた結果とフラグ。切り詰めた回数が 0 ならフラグは変えない @kani(shifts_never_panic) @test(random_instructions_match_the_cpu)
-///
-/// 篩型で絞らない: 値は全てのビットの並びで、回数は剰余で取る
 #[must_use]
 pub const fn shift(op: Shift, width: Width, a: u64, count: u32, flags: Flags) -> (u64, Update) {
     if let Some(width) = narrow(width) {
@@ -211,8 +199,6 @@ pub const fn shift(op: Shift, width: Width, a: u64, count: u32, flags: Flags) ->
 ///
 /// # 契約
 /// - 後: 幅に収めた結果とフラグ。切り詰めた回数が 0 ならフラグは変えない @kani(shifts_never_panic) @test(random_instructions_match_the_cpu)
-///
-/// 篩型で絞らない: 値は全てのビットの並びで、回数は剰余で取る
 #[must_use]
 pub const fn double_shift(left: bool, width: Width, operands: Operands, count: u32) -> (u64, Update) {
     let Operands { a, b } = operands;
@@ -255,8 +241,6 @@ const fn multiplied(overflow: bool) -> Update {
 ///
 /// # 契約
 /// - 後: 幅の 2 倍の積と、上の半分が 0 でなければ立つ CF・OF @test(random_instructions_match_the_cpu)
-///
-/// 篩型で絞らない: 値は全てのビットの並び
 #[must_use]
 pub const fn mul(width: Width, operands: Operands) -> (Pair, Update) {
     let Operands { a, b } = operands;
@@ -272,8 +256,6 @@ pub const fn mul(width: Width, operands: Operands) -> (Pair, Update) {
 ///
 /// # 契約
 /// - 後: 幅の 2 倍の符号つきの積と、積が幅に収まらなければ立つ CF・OF @test(random_instructions_match_the_cpu)
-///
-/// 篩型で絞らない: 値は全てのビットの並び
 #[must_use]
 pub const fn imul(width: Width, operands: Operands) -> (Pair, Update) {
     let Operands { a, b } = operands;
@@ -295,8 +277,6 @@ const fn sign_fill(value: u64) -> u64 {
 /// # 契約
 /// - 拒む: 除数が 0 なら `ByZero`、商が幅に収まらなければ `Overflow` @test(divisions_refuse_quotients_that_do_not_fit)
 /// - 後: 商 (`low`) と余り (`high`) と、六つの状態のフラグが未定義の更新 @test(random_instructions_match_the_cpu)
-///
-/// 篩型で絞らない: 値は全てのビットの並び
 pub const fn div(width: Width, dividend: Dividend) -> Result<(Pair, Update), DivideError> {
     let Dividend { low, high, divisor } = dividend;
     if let Some(width) = narrow(width) {
@@ -321,8 +301,6 @@ pub const fn div(width: Width, dividend: Dividend) -> Result<(Pair, Update), Div
 /// # 契約
 /// - 拒む: 除数が 0 なら `ByZero`、商が幅に収まらなければ `Overflow` @test(divisions_refuse_quotients_that_do_not_fit)
 /// - 後: 商 (`low`) と余り (`high`) と、六つの状態のフラグが未定義の更新 @test(random_instructions_match_the_cpu)
-///
-/// 篩型で絞らない: 値は全てのビットの並び
 pub const fn idiv(width: Width, dividend: Dividend) -> Result<(Pair, Update), DivideError> {
     let Dividend { low, high, divisor } = dividend;
     if let Some(width) = narrow(width) {
@@ -350,8 +328,6 @@ pub const fn idiv(width: Width, dividend: Dividend) -> Result<(Pair, Update), Di
 ///
 /// # 契約
 /// - 後: 幅の値が 0 なら `None` と立った ZF、でなければ見つけたビットの番号と落ちた ZF。他の状態のフラグは未定義 @test(random_instructions_match_the_cpu)
-///
-/// 篩型で絞らない: 値は全てのビットの並びで、番号は読むだけ
 #[must_use]
 pub const fn bit_scan(reverse: bool, width: Width, a: u64) -> (Option<u64>, Update) {
     let a = a & width.mask();
@@ -369,8 +345,6 @@ pub const fn bit_scan(reverse: bool, width: Width, a: u64) -> (Option<u64>, Upda
 ///
 /// # 契約
 /// - 後: 幅の値の 1 の数と、値が 0 なら立つ ZF (他の状態のフラグは 0) @test(random_instructions_match_the_cpu)
-///
-/// 篩型で絞らない: 値は全てのビットの並び
 #[must_use]
 pub const fn population(width: Width, a: u64) -> (u64, Update) {
     let a = a & width.mask();

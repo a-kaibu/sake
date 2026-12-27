@@ -27,10 +27,7 @@ impl Disk {
     /// # 契約
     /// - 拒む: 長さを調べられない、位置を移せない、または読めなければその失敗
     /// - 後: 終わりより前なら `offset` から終わりか `len` バイトまでの内容、終わり以後なら空 @test(reading_past_the_end_is_empty_at_any_offset)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 位置を移した後で止まる
-    ///
-    /// 篩型で絞らない: 位置と長さはどの値でも (終わり以後は空)
     #[flux_rs::spec(fn(&mut Self, u64, u32) -> io::Result<Vec<u8>>)]
     pub(crate) fn read(&mut self, offset: u64, len: u32) -> io::Result<Vec<u8>> {
         let mut data = Vec::new();
@@ -47,10 +44,6 @@ impl Disk {
     /// # 契約
     /// - 拒む: 位置を移せないか、書けなければその失敗
     /// - 後: `offset` から `data` の全てが入る @test(the_written_bytes_are_read_back)
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 位置を移した後か、書く途中で止まる
-    ///
-    /// 篩型で絞らない: 位置と切れ端の長さはどの値でも (ホストへ渡すだけ)
     #[flux_rs::spec(fn(&mut Self, u64, &[u8]) -> io::Result<()>)]
     pub(crate) fn write(&mut self, offset: u64, data: &[u8]) -> io::Result<()> {
         self.0.seek(SeekFrom::Start(offset))?;
@@ -62,9 +55,6 @@ impl Disk {
     /// # 契約
     /// - 拒む: ホストが長さを変えられなければその失敗
     /// - 後: 長さは `len` で、伸びた分は 0 @test(the_written_bytes_are_read_back)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (ホストへ渡すだけ)
     pub(crate) fn resize(&self, len: u64) -> io::Result<()> {
         self.0.set_len(len)
     }

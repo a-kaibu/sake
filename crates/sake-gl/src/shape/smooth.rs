@@ -24,8 +24,6 @@ pub struct Place {
 ///
 /// # 契約
 /// - 後: 最も近い値 @test(places_are_biased)
-///
-/// 篩型で絞らない: どの整数でも
 #[must_use]
 pub fn single(value: i64) -> f32 {
     narrow(real(value))
@@ -35,8 +33,6 @@ pub fn single(value: i64) -> f32 {
 ///
 /// # 契約
 /// - 後: 切り捨てた整数。数でない値は 0 @test(places_are_biased)
-///
-/// 篩型で絞らない: どの値でも
 #[must_use]
 pub fn cut(value: f32) -> i64 {
     whole(f64::from(value))
@@ -47,8 +43,6 @@ pub fn cut(value: f32) -> i64 {
 /// # 契約
 /// - 拒む: 面の外なら `None`
 /// - 後: 足した数だけ戻した所 @test(places_are_biased) @kani(gl_shape_biased)
-///
-/// 篩型で絞らない: どの列でも
 #[must_use]
 pub fn unbiased(at: i64) -> Option<u32> {
     u32::try_from(at.saturating_sub(BIAS_WHOLE)).ok()
@@ -58,8 +52,6 @@ pub fn unbiased(at: i64) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 両端に同じ数を足した範囲 @test(places_are_biased)
-///
-/// 篩型で絞らない: どの範囲でも
 #[must_use]
 pub fn biased(core::ops::Range { start: low, end: high }: core::ops::Range<u32>) -> core::ops::Range<i64> {
     BIAS_WHOLE.saturating_add(i64::from(low))..BIAS_WHOLE.saturating_add(i64::from(high))
@@ -70,8 +62,6 @@ impl Place {
     ///
     /// # 契約
     /// - 後: 大きさの半分から 1/256 を引いた倍率を掛け、w の逆数を掛け、中央を足した単精度の値 @test(places_are_biased)
-    ///
-    /// 篩型で絞らない: どの座標でも
     #[must_use]
     pub fn new([x, y, _, w]: [f32; 4], area: Area, height: u32) -> Place {
         let whole = |value: u32| single(i64::from(value));
@@ -88,8 +78,6 @@ impl Place {
     ///
     /// # 契約
     /// - 後: 右と下の辺の上か外は、辺から 1/256 だけ内側 @test(places_are_biased)
-    ///
-    /// 篩型で絞らない: どの点でも
     #[must_use]
     pub fn inside(self, area: Area, height: u32) -> Place {
         let whole = |value: u32| single(i64::from(value));
@@ -104,8 +92,6 @@ impl Place {
 ///
 /// # 契約
 /// - 後: 三つの角を並べ替えたもの。同じ行の角は測った順 @test(corners_are_sorted_by_row) @kani(gl_shape_sorted)
-///
-/// 篩型で絞らない: どの値でも
 #[must_use]
 pub fn by_row<T>([a, b, c]: [(T, Place); 3]) -> [(T, Place); 3] {
     let (p, q, r) = (a.1.y, b.1.y, c.1.y);
@@ -153,8 +139,6 @@ impl Side {
     ///
     /// # 契約
     /// - 後: 三つ目の角と同じ側なら真 @test(samples_inside_are_counted)
-    ///
-    /// 篩型で絞らない: どの点でも
     fn holds(&self, x: f32, y: f32) -> bool {
         ((self.across * x + self.down * y) + self.rest > 0.0) == self.positive
     }
@@ -177,8 +161,6 @@ pub struct Patch {
 ///
 /// # 契約
 /// - 後: 三つの値の最も小さい値と最も大きい値 @test(samples_inside_are_counted)
-///
-/// 篩型で絞らない: どの値でも
 const fn ends([a, b, c]: [f32; 3]) -> (f32, f32) {
     (a.min(b).min(c), a.max(b).max(c))
 }
@@ -187,8 +169,6 @@ const fn ends([a, b, c]: [f32; 3]) -> (f32, f32) {
 ///
 /// # 契約
 /// - 後: 標本が一つでも内側にある画素。割合は内側の標本の数、色を取る点は内側の標本を囲む箱の中央。1/8 に切り捨てた角の面積が 0 なら無い @test(samples_inside_are_counted)
-///
-/// 篩型で絞らない: 一辺は 4 か 8
 pub(crate) fn patches(places: [Place; 3], side: u8, bounds: Bounds, mut each: impl FnMut(&Patch)) {
     let [p, q, r] = places;
     let [a, b, c] = places.map(|place| [place.x, place.y].map(|at| (at * 8.0).trunc() / 8.0));
@@ -235,8 +215,6 @@ pub(crate) fn patches(places: [Place; 3], side: u8, bounds: Bounds, mut each: im
 ///
 /// # 契約
 /// - 後: 単精度で計算した面積が 0 なら真 @test(samples_inside_are_counted)
-///
-/// 篩型で絞らない: どの点でも
 #[must_use]
 pub const fn flat([ax, ay]: [f32; 2], [bx, by]: [f32; 2], [cx, cy]: [f32; 2]) -> bool {
     (ax - cx) * (by - cy) - (ay - cy) * (bx - cx) == 0.0
@@ -258,8 +236,6 @@ impl Level {
     ///
     /// # 契約
     /// - 後: 単精度の外積から作った式 @test(levels_pass_through_the_corners)
-    ///
-    /// 篩型で絞らない: どの値でも
     #[must_use]
     pub fn new([a, b, c]: [Place; 3], [p, q, r]: [f32; 3]) -> Level {
         let ([x1, y1, z1], [x2, y2, z2]) = ([b.x - a.x, b.y - a.y, q - p], [c.x - a.x, c.y - a.y, r - p]);
@@ -271,8 +247,6 @@ impl Level {
     ///
     /// # 契約
     /// - 後: [`Level::at`] の傾き @test(levels_pass_through_the_corners)
-    ///
-    /// 篩型で絞らない: どの平面でも
     #[must_use]
     pub const fn slope(&self) -> [f32; 2] {
         [-self.across, -self.down]
@@ -282,8 +256,6 @@ impl Level {
     ///
     /// # 契約
     /// - 後: 式の単精度の値 @test(levels_pass_through_the_corners)
-    ///
-    /// 篩型で絞らない: どの点でも
     #[must_use]
     pub const fn at(&self, [x, y]: [f32; 2]) -> f32 {
         -((self.across * x + self.down * y) + self.rest)
@@ -294,8 +266,6 @@ impl Level {
 ///
 /// # 契約
 /// - 後: 番号の下 4 ビットを、15 倍して丸めた割合に替えた番号 @test(covers_go_into_the_low_bits_of_the_index)
-///
-/// 篩型で絞らない: どの番号でも
 #[must_use]
 pub(crate) fn covered_index(index: f32, cover: f32) -> f32 {
     single(cut(index) & !15 | cut(cover * 15.0 + 0.5))

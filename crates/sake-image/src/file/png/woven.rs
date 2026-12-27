@@ -30,8 +30,6 @@ impl Pass {
     ///
     /// # 契約
     /// - 後: 上の端から始まって、行のある段なら真 @test(woven_pictures_keep_whole_passes)
-    ///
-    /// 篩型で絞らない: 段はどれでも
     const fn first(&self) -> bool {
         let (_, top, _, _) = self.grid;
         top == 0 && self.height > 0
@@ -41,8 +39,6 @@ impl Pass {
     ///
     /// # 契約
     /// - 後: 始まりに、行の数だけ一行のバイト数を足した所 @test(woven_pictures_keep_whole_passes)
-    ///
-    /// 篩型で絞らない: 段はどれでも
     const fn end(&self) -> usize {
         self.start.saturating_add(self.height.saturating_mul(self.line))
     }
@@ -52,8 +48,6 @@ impl Pass {
     /// # 契約
     /// - 拒む: 番地の幅に収まらない行の数は `Pixels`
     /// - 後: `rows` 行目より上の、段の最後の行の終わり @test(a_partial_woven_stream_gives_the_rows_it_reaches)
-    ///
-    /// 篩型で絞らない: 行はどの値でも
     fn reach(&self, rows: u32) -> Result<usize, Fault> {
         let (_, top, _, down) = self.grid;
         let count = usize::try_from(rows.saturating_sub(top).div_ceil(down)).map_err(|_| Fault::Pixels)?.min(self.height);
@@ -65,10 +59,7 @@ impl Pass {
     /// # 契約
     /// - 拒む: 番地の幅に収まらなければ `Pixels`
     /// - 後: 段の画素だけが変わる @test(woven_pictures_keep_whole_passes)
-    /// - 変える: rows
     /// - 失敗: 変えうる rows — そこまでの画素を置いた後で止まる
-    ///
-    /// 篩型で絞らない: 行はどのバイト列でも
     #[flux_rs::spec(fn(&Self, &[Vec<u8>], &mut Rows, u32) -> Result<(), Fault>)]
     fn lay(&self, lines: &[Vec<u8>], rows: &mut Rows, bits: u32) -> Result<(), Fault> {
         let (left, top, across, down) = self.grid;
@@ -90,8 +81,6 @@ impl Pass {
 /// # 契約
 /// - 拒む: 番地の幅に収まらない絵は `Pixels`
 /// - 後: 7 つの段。幅か高さの無い段は 0 行 @test(woven_pictures_keep_whole_passes)
-///
-/// 篩型で絞らない: 大きさはどの値でも (拒む)
 fn passes(size: Size, bits: u32) -> Result<Vec<Pass>, Fault> {
     let mut passes = Vec::new();
     let mut start = 0_usize;
@@ -112,8 +101,6 @@ fn passes(size: Size, bits: u32) -> Result<Vec<Pass>, Fault> {
 /// # 契約
 /// - 拒む: 番地の幅に収まらない絵は `Pixels`
 /// - 後: 7 段の並び @test(woven_pictures_keep_whole_passes)
-///
-/// 篩型で絞らない: 大きさはどの値でも (拒む)
 pub(super) fn lines(size: Size, bits: u32) -> Result<Vec<(usize, usize)>, Fault> {
     Ok(passes(size, bits)?.iter().map(|pass| (pass.line, pass.height)).collect())
 }
@@ -125,8 +112,6 @@ pub(super) fn lines(size: Size, bits: u32) -> Result<Vec<(usize, usize)>, Fault>
 /// # 契約
 /// - 拒む: [`passes`] の拒むもの
 /// - 後: 段ごとの、`rows` 行目より上の行の終わりのうち最も後。全ての行なら 7 段目の終わり @test(a_partial_woven_stream_gives_the_rows_it_reaches)
-///
-/// 篩型で絞らない: 大きさと行はどの値でも (拒む)
 pub(super) fn length(size: Size, bits: u32, rows: u32) -> Result<usize, Fault> {
     let mut length = 0_usize;
     for pass in passes(size, bits)? {
@@ -142,8 +127,6 @@ pub(super) fn length(size: Size, bits: u32, rows: u32) -> Result<usize, Fault> {
 ///
 /// # 契約
 /// - 後: 足すと `end` になる @test(woven_pictures_keep_whole_passes)
-///
-/// 篩型で絞らない: 段の並びはどの値でも
 fn turns(passes: &[Pass], end: usize) -> Runs {
     let mut turns = Vec::new();
     let mut held = 0_usize;
@@ -164,8 +147,6 @@ fn turns(passes: &[Pass], end: usize) -> Runs {
 /// # 契約
 /// - 拒む: 番地の幅に収まらない絵は `Pixels`
 /// - 後: 6 段目までは [`turns`] の回ごとに揃った分だけ残り、終わりの揃わない行はフィルタを戻さない。0 行目を作る回の途中で流れが決まりどおりに終わっていれば、足りなかった段の初めの行も、フィルタを戻さずにあるだけ残る。7 段目は [`straight`] と同じ行が残る @test(woven_pictures_keep_whole_passes)
-///
-/// 篩型で絞らない: 大きさはどの値でも (拒む)
 pub(super) fn woven(found: &Chunks<'_>, size: Size, bits: u32) -> Result<Rows, Fault> {
     let len = row_len(size.width, bits)?;
     let mut rows = Rows::new(vec![0; len]);

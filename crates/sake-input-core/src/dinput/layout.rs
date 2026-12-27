@@ -63,8 +63,6 @@ impl Layout {
     ///
     /// # 契約
     /// - 後: 形式の dwDataSize @test(sake::guests dinputwheel::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 形を数に引くだけ
     #[must_use]
     pub const fn size(self) -> u32 {
         match self {
@@ -82,8 +80,6 @@ impl Axis {
     ///
     /// # 契約
     /// - 後: X は右、Y は下、Wheel は前の回転の動き @test(sake::guests dinputwheel::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 動きはどの値でも (選ぶだけ)
     #[must_use]
     pub const fn of(self, [x, y, wheel]: [i32; 3]) -> i32 {
         match self {

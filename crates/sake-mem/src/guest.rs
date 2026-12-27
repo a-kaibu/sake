@@ -28,8 +28,6 @@ impl Va {
     /// # 契約
     /// - 後: 数値 `value` のアドレス @test(addresses_follow_wide_arithmetic)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn new(value: u32) -> Va {
         Va(value)
     }
@@ -39,8 +37,6 @@ impl Va {
     /// # 契約
     /// - 後: ゲストのアドレスとしての数値 @test(addresses_follow_wide_arithmetic)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn get(self) -> u32 {
         self.0
     }
@@ -50,8 +46,6 @@ impl Va {
     /// # 契約
     /// - 後: `by` バイト先 (2^32 で割った余り) @test(addresses_follow_wide_arithmetic)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn wrapping_add(self, by: u32) -> Va {
         Va(self.0.wrapping_add(by))
     }
@@ -62,8 +56,6 @@ impl Va {
     /// - 拒む: アドレス空間の終わりを越えるなら `None`
     /// - 後: `by` バイト先 @test(addresses_follow_wide_arithmetic)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn checked_add(self, by: u32) -> Option<Va> {
         match self.0.checked_add(by) {
             Some(value) => Some(Va(value)),
@@ -98,8 +90,6 @@ impl Va {
     /// - 拒む: `len` が 0 (か範囲が終わりを越える) なら `None`
     /// - 後: ここから `len` バイトの範囲 @test(ranges_start_at_the_address)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn range(self, len: u64) -> Option<GuestRange> {
         GuestRange::new(self.kome(), len)
     }
@@ -117,8 +107,6 @@ pub struct Ptr(u64);
 
 impl Ptr {
     /// 数値から作る。
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     #[must_use]
     pub const fn new(value: u64) -> Ptr {
         Ptr(value)
@@ -129,8 +117,6 @@ impl Ptr {
     /// # 契約
     /// - 拒む: 4 GiB から先なら `None`
     /// - 後: 同じ数値の番地 @test(a_pointer_is_near_exactly_below_four_gib)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (収まらなければ断る)
     #[must_use]
     pub fn near(self) -> Option<Va> {
         u32::try_from(self.0).ok().map(Va)
@@ -148,8 +134,6 @@ pub struct To(pub u32);
 /// - 拒む: 32 ビットで表せなければ `None`
 /// - 後: `value` 以上で一番小さい `align` の倍数 @test(alignment_picks_the_nearest_multiple)
 #[must_use]
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub const fn align_up(value: u32, To(align): To) -> Option<u32> {
     let mask = align.wrapping_sub(1);
     match value.checked_add(mask) {
@@ -164,8 +148,6 @@ pub const fn align_up(value: u32, To(align): To) -> Option<u32> {
 /// - 前: `align` は 2 の冪 @caller
 /// - 後: `value` 以下で一番大きい `align` の倍数 @test(alignment_picks_the_nearest_multiple)
 #[must_use]
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub const fn align_down(value: u32, To(align): To) -> u32 {
     value & !align.wrapping_sub(1)
 }
@@ -189,8 +171,6 @@ impl PageLen {
     /// - 拒む: 32 ビットで表せなければ `None`
     /// - 後: `bytes` 以上で一番小さい、0 でないページの倍数 @test(page_lengths_are_whole_pages)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (切り上げるだけ)
     pub const fn covering(bytes: u32) -> Option<PageLen> {
         match align_up(bytes, To(PAGE)) {
             Some(0) => Some(PageLen(PAGE)),
@@ -205,8 +185,6 @@ impl PageLen {
     /// - 拒む: 32 ビットで表せなければ `None`
     /// - 後: `bytes` 以上で一番小さい、0 でない粒度の倍数 @test(page_lengths_are_whole_pages)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (切り上げるだけ)
     pub const fn granules(bytes: u32) -> Option<PageLen> {
         match align_up(bytes, To(GRANULE)) {
             Some(0) => Some(PageLen::GRANULE),
@@ -220,8 +198,6 @@ impl PageLen {
     /// # 契約
     /// - 後: 0 でないページの倍数 @test(page_lengths_are_whole_pages)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (写すだけ)
     pub const fn get(self) -> u32 {
         self.0
     }
@@ -242,8 +218,6 @@ pub struct Extent {
 ///
 /// # 契約
 /// - 後: 共に 0 でない長さで、重なる所があれば真 (32 ビットの終わりは越えないものとする) @kani(guest_ranges_overlap)
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[must_use]
 pub fn overlaps(Extent { at: a, len: a_len }: Extent, Extent { at: b, len: b_len }: Extent) -> bool {
     let (a, b) = (u64::from(a), u64::from(b));
@@ -255,8 +229,6 @@ pub fn overlaps(Extent { at: a, len: a_len }: Extent, Extent { at: b, len: b_len
 ///
 /// # 契約
 /// - 後: 同じ値 @kani(acm_pcm_sizes)
-///
-/// 篩型で絞らない: 数はどの値でも (写すだけ)
 #[must_use]
 pub const fn long(value: u32) -> u64 {
     let [a, b, c, d] = value.to_le_bytes();
@@ -269,9 +241,6 @@ pub trait Little: Copy {
     ///
     /// # 契約
     /// - 後: `out` の後ろに `self` の `to_le_bytes` が足された @test(little_endian_lists_join_their_bytes)
-    /// - 変える: out
-    ///
-    /// 篩型で絞らない: 値はどの値でも (写すだけ)
     #[flux_rs::spec(fn(Self, &mut Vec<u8>))]
     fn extend_le(self, out: &mut Vec<u8>);
 }
@@ -294,8 +263,6 @@ little!(u16, u32, u64, i32, i64);
 /// # 契約
 /// - 後: 各値の小さい端のバイトを順につないだ列 @test(little_endian_lists_join_their_bytes)
 #[must_use]
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
 pub fn le_bytes<T: Little>(values: &[T]) -> Vec<u8> {
     let mut out = Vec::with_capacity(core::mem::size_of_val(values));
     for &value in values {

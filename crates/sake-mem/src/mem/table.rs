@@ -22,9 +22,6 @@ pub(super) trait Word: TlbWord + 'static {
     ///
     /// # 契約
     /// - 後: `out` がちょうど 3 語の長さなら、`entry` の 3 語の小さい端の並びにして真。違えば何も書かずに偽 @test(sake::memory memory::a_table_copied_entry_by_entry_equals_the_whole_copy)
-    /// - 変える: out
-    ///
-    /// 篩型で絞らない: 語はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&TlbEntry<Self>, &mut [u8]) -> bool)]
     fn write(entry: &TlbEntry<Self>, out: &mut [u8]) -> bool;
     /// `process` の、この幅の表。
@@ -49,28 +46,20 @@ fn write_words<const N: usize>(words: &[[u8; N]; 3], out: &mut [u8]) -> bool {
 impl Word for u32 {
     const LAST: u64 = 0xFFFF_FFFF;
 
-    ///
-    /// 篩型で絞らない: 語はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&TlbEntry<u32>, &mut [u8]) -> bool)]
     fn write(entry: &TlbEntry<u32>, out: &mut [u8]) -> bool {
         write_words(&[entry.read().to_le_bytes(), entry.write().to_le_bytes(), entry.addend().to_le_bytes()], out)
     }
 
-    ///
-    /// 篩型で絞らない: 整数を扱わない (表を引くだけ)
     fn table(tlbs: &Tlbs, process: ProcessId) -> Option<&Table<u32>> {
         tlbs.narrow.get(&process)
     }
 
-    ///
-    /// 篩型で絞らない: 整数を扱わない (表を引くだけ)
     #[flux_rs::spec(fn(&mut Tlbs, ProcessId) -> Option<&mut Table<u32>>)]
     fn table_mut(tlbs: &mut Tlbs, process: ProcessId) -> Option<&mut Table<u32>> {
         tlbs.narrow.get_mut(&process)
     }
 
-    ///
-    /// 篩型で絞らない: 整数を扱わない (表を引くだけ)
     #[flux_rs::spec(fn(&mut Tlbs, ProcessId, Table<u32>))]
     fn insert(tlbs: &mut Tlbs, process: ProcessId, table: Table<u32>) {
         tlbs.narrow.insert(process, table);
@@ -80,28 +69,20 @@ impl Word for u32 {
 impl Word for u64 {
     const LAST: u64 = u64::MAX;
 
-    ///
-    /// 篩型で絞らない: 語はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&TlbEntry<u64>, &mut [u8]) -> bool)]
     fn write(entry: &TlbEntry<u64>, out: &mut [u8]) -> bool {
         write_words(&[entry.read().to_le_bytes(), entry.write().to_le_bytes(), entry.addend().to_le_bytes()], out)
     }
 
-    ///
-    /// 篩型で絞らない: 整数を扱わない (表を引くだけ)
     fn table(tlbs: &Tlbs, process: ProcessId) -> Option<&Table<u64>> {
         tlbs.wide.get(&process)
     }
 
-    ///
-    /// 篩型で絞らない: 整数を扱わない (表を引くだけ)
     #[flux_rs::spec(fn(&mut Tlbs, ProcessId) -> Option<&mut Table<u64>>)]
     fn table_mut(tlbs: &mut Tlbs, process: ProcessId) -> Option<&mut Table<u64>> {
         tlbs.wide.get_mut(&process)
     }
 
-    ///
-    /// 篩型で絞らない: 整数を扱わない (表を引くだけ)
     #[flux_rs::spec(fn(&mut Tlbs, ProcessId, Table<u64>))]
     fn insert(tlbs: &mut Tlbs, process: ProcessId, table: Table<u64>) {
         tlbs.wide.insert(process, table);
@@ -113,8 +94,6 @@ impl<W: Word> Table<W> {
     ///
     /// # 契約
     /// - 後: `tlb` を持つ表 @test(sake::translated translated::the_headless_scenario_translated_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub(super) const fn new(tlb: SoftTlb<W>) -> Table<W> {
         Table { tlb }
     }
@@ -124,7 +103,6 @@ impl<W: Word> Table<W> {
     ///
     /// # 契約
     /// - 後: SoftTlb::sync と同じ @test(sake::translated translated::the_headless_scenario_translated_matches_windows)
-    /// - 変える: self.tlb
     pub(super) fn sync(&mut self, kernel: &Kernel, code: &CodePages) {
         // どう変えたかは要らない: 変えていれば SoftTlb::edits が進み、写しを持つ実行器はそれを見る。
         match self.tlb.sync(kernel, code) {
@@ -137,8 +115,6 @@ impl<W: Word> Table<W> {
     /// # 契約
     /// - 拒む: 実行のためのアクセスか、`addr` の頁の項目の `access` の側が当たらなければ `None`
     /// - 後: SoftTlb::probe と同じ (基準の経路が `addr` に届ける実体の位置の、線形領域の中の位置) @test(sake::memory memory::accesses_are_whole_or_change_nothing)
-    ///
-    /// 篩型で絞らない: 位置は線形領域のどこでもありうる。
     pub(super) fn lookup(&self, addr: GuestAddr, access: Access) -> Option<u64> {
         self.tlb.probe(addr, access).map(kome::LinearOffset::get)
     }
@@ -148,9 +124,6 @@ impl<W: Word> Table<W> {
     /// # 契約
     /// - 拒む: SoftTlb::fill と同じ
     /// - 後: SoftTlb::fill と同じく載せられれば載せる (載せられない頁は遅い経路のまま)。項目を変えれば変更の番号が進む。答えが Only なら、その項目のほかは呼ぶ前と同じ @test(sake::memory memory::a_table_copied_entry_by_entry_equals_the_whole_copy)
-    /// - 変える: self.tlb
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, &Kernel, &LinearLayout, &CodePages, GuestAddr, Access) -> Filled)]
     pub(super) fn fill(&mut self, kernel: &Kernel, layout: &LinearLayout, code: &CodePages, addr: GuestAddr, access: Access) -> Filled {
         let before = self.tlb.edits();
@@ -168,8 +141,6 @@ impl<W: Word> Table<W> {
     /// # 契約
     /// - 拒む: SoftTlb::protect_code と同じ
     /// - 後: SoftTlb::protect_code と同じ。項目を変えれば変更の番号が進む @test(sake::translated translated::the_headless_scenario_translated_matches_windows)
-    /// - 変える: code, self.tlb
-    /// - 失敗: 何も変えない
     pub(super) fn protect_code(&mut self, kernel: &Kernel, code: &mut CodePages, addr: GuestAddr, by: Translator<'_>) -> Result<BackingPage, NotFast> {
         self.tlb.protect_code(kernel, code, addr, by)
     }
@@ -178,7 +149,6 @@ impl<W: Word> Table<W> {
     ///
     /// # 契約
     /// - 後: SoftTlb::bar_writes と同じ。項目を変えれば変更の番号が進む @test(sake::translated translated::the_headless_scenario_translated_matches_windows)
-    /// - 変える: self.tlb
     pub(super) fn bar_writes(&mut self, page: BackingPage) {
         self.tlb.bar_writes(page);
     }

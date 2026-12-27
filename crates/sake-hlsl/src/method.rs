@@ -27,8 +27,6 @@ impl Struct {
     ///
     /// # 契約
     /// - 後: 誤りの文に書く、要素や関数の名前 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &[u8]) -> Vec<u8>)]
     pub(super) fn titled(&self, name: &[u8]) -> Vec<u8> {
         let own: &[u8] = if self.name.is_empty() { b"<unnamed>" } else { &self.name };
@@ -39,8 +37,6 @@ impl Struct {
     ///
     /// # 契約
     /// - 後: 書かれた順の、`interface` だけの並び @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self) -> Vec<Rc<Struct>>)]
     fn interfaces(&self) -> Vec<Rc<Struct>> {
         let mut own = Vec::new();
@@ -56,8 +52,6 @@ impl Struct {
     ///
     /// # 契約
     /// - 後: 名前 `name` の関数の番号。無ければ、継いだ構造体から探す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &[u8]) -> Vec<usize>)]
     pub(super) fn methods(&self, name: &[u8]) -> Vec<usize> {
         let own = self.body.named(name);
@@ -71,8 +65,6 @@ impl Struct {
     ///
     /// # 契約
     /// - 後: 名前 `name` の、`interface` のものでない関数の番号 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &[u8]) -> Vec<usize>)]
     fn concrete(&self, name: &[u8]) -> Vec<usize> {
         let mut own = self.body.named(name);
@@ -90,8 +82,6 @@ impl Struct {
     ///
     /// # 契約
     /// - 後: `other` か、それを継いだものなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Rc<Self>, &Rc<Self>) -> bool)]
     pub(super) fn is(self: &Rc<Self>, other: &Rc<Self>) -> bool {
         self == other || self.bases.iter().any(|base| base.is(other))
@@ -104,10 +94,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 構造体の中の関数。名前 `token` の後ろの `(` から読む @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Rc<Struct>, &Head, Token, Vec<Attribute>, &[usize]) -> Result<(usize, Option<Later>), Halt>)]
     pub(super) fn declared(
         &mut self,
@@ -161,10 +148,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: `{` から、対になる `}` までの字句 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Result<Vec<Token>, Halt>)]
     fn braces(&mut self) -> Result<Vec<Token>, Halt> {
         let (mut all, mut depth) = (Vec::new(), 0_usize);
@@ -191,10 +175,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 溜めておいた中身を読む @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Vec<Later>) -> Result<(), Halt>)]
     pub(super) fn bodies(&mut self, all: Vec<Later>) -> Result<(), Halt> {
         for own in all {
@@ -220,10 +201,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 関数 `number` の中身を読み、要素と引数の名前の表を閉じる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, usize, Option<usize>) -> Result<(), Halt>)]
     fn filled(&mut self, number: usize, this: Option<usize>) -> Result<(), Halt> {
         if let Some(own) = self.program.functions.get_mut(number) {
@@ -239,10 +217,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 構造体の要素の名前の表を開く。答えは `this` の変数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Rc<Struct>, bool) -> Option<usize>)]
     fn frame(&mut self, owner: &Rc<Struct>, fixed: bool) -> Option<usize> {
         self.scopes.open();
@@ -272,9 +247,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 構造体の `static` の変数を名前の表に置く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Struct) -> ())]
     fn shared(&mut self, owner: &Struct) {
         for base in &owner.bases {
@@ -290,8 +262,6 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: `構造体::名前` を、構造体と名前に分ける @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &[u8]) -> Option<(Rc<Struct>, Vec<u8>)>)]
     pub(super) fn split(&self, name: &[u8]) -> Option<(Rc<Struct>, Vec<u8>)> {
         let at = name.windows(2).rposition(|pair| pair == b"::")?;
@@ -307,10 +277,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 構造体の外に書かれた、関数 `構造体::名前` の中身 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, (Rc<Struct>, Vec<u8>), &Head, Token, Vec<Attribute>) -> Result<(), Halt>)]
     pub(super) fn outside(&mut self, class: (Rc<Struct>, Vec<u8>), head: &Head, token: Token, attributes: Vec<Attribute>) -> Result<(), Halt> {
         let (owner, name) = class;
@@ -361,9 +328,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 構造体の外に書かれた、`static` の変数 `構造体::名前`。`name` にその形の名前を渡す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &[u8], &Type, Option<crate::tree::Initial>, Place) -> ())]
     pub(super) fn given_outside(&mut self, name: &[u8], kind: &Type, initial: Option<crate::tree::Initial>, place: Place) {
         let quoted = [b"'", name, b"': "].concat();
@@ -389,9 +353,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: `interface` の関数を全部持つか確かめる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Rc<Struct>, Place) -> ())]
     pub(super) fn implemented(&mut self, owner: &Rc<Struct>, place: Place) {
         if owner.word == "interface" {
@@ -413,8 +374,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 今の関数の `this` @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, Place) -> Maybe)]
     pub(super) fn this(&self, place: Place) -> Maybe {
         let number = self.within.and_then(|own| self.program.functions.get(own)?.this)?;
@@ -426,8 +385,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 名前だけで呼べる構造体の関数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &[u8]) -> Vec<usize>)]
     pub(super) fn nearby(&self, name: &[u8]) -> Vec<usize> {
         if let Some((owner, last)) = self.split(name) {
@@ -441,9 +398,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 名前だけの、構造体の関数の呼び出し @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &[usize], Vec<Maybe>, Place) -> Maybe)]
     pub(super) fn implicit_call(&mut self, all: &[usize], arguments: Vec<Maybe>, place: Place) -> Maybe {
         let (number, given) = self.selected(all, arguments, place, "function")?;
@@ -464,9 +418,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 物の要素を、物無しで使ったと書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Place) -> ())]
     pub(super) fn instance(&mut self, place: Place) {
         let own = self.within.and_then(|number| self.program.functions.get(number)).map(|own| own.name.clone()).absent_with(Absent::PastEnd, Vec::new);
@@ -477,9 +428,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 構造体の値 `object` の関数の呼び出し @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Expr, &[u8], Vec<Maybe>, Place) -> Maybe)]
     pub(super) fn send(&mut self, object: Expr, name: &[u8], arguments: Vec<Maybe>, place: Place) -> Maybe {
         let all = object.kind.as_struct().map(|own| own.methods(name)).absent_with(Absent::Omitted, Vec::new);
@@ -501,9 +449,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 選んだ関数 `number` に `object` を付けて呼び出す式 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Expr, usize, &[u8], Vec<Expr>, Place) -> Maybe)]
     fn sent(&mut self, object: Expr, number: usize, name: &[u8], given: Vec<Expr>, place: Place) -> Maybe {
         let made = self.invoke(number, name, given, place)?;
@@ -516,10 +461,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 同じ名前の構造体の関数 `all` から、引数に合うものを選ぶ @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &[usize], Vec<Maybe>, Place, &str) -> Option<(usize, Vec<Expr>)>)]
     fn selected(&mut self, all: &[usize], arguments: Vec<Maybe>, place: Place, word: &str) -> Option<(usize, Vec<Expr>)> {
         let name = all.first().and_then(|number| self.program.functions.get(*number)).map(|own| own.name.clone())?;
@@ -540,8 +482,6 @@ impl Compiler {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: `from` の値を `interface` の型 `to` で受け取れるか @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&Type, &Type) -> Option<shapes::Fit>)]
 pub(super) fn upward(from: &Type, to: &Type) -> Option<shapes::Fit> {
     let wanted = to.as_struct().filter(|own| own.word == "interface")?;

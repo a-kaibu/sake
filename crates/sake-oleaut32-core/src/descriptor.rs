@@ -38,8 +38,6 @@ const IID_REST: [u8; 12] = [0, 0, 0, 0, 0xC0, 0, 0, 0, 0, 0, 0, 0x46];
 ///
 /// # 契約
 /// - 後: 次元ごとに [`BOUND`] バイト @test(prop::the_lengths_add_up)
-///
-/// 篩型で絞らない: 数はどの値でも (あふれない)
 #[must_use]
 pub fn bounds_len(dims: u16) -> u32 {
     u32::from(dims).saturating_mul(BOUND)
@@ -49,8 +47,6 @@ pub fn bounds_len(dims: u16) -> u32 {
 ///
 /// # 契約
 /// - 後: 次元ごとに 4 バイト @test(prop::the_lengths_add_up)
-///
-/// 篩型で絞らない: 数はどの値でも (あふれない)
 #[must_use]
 pub fn indices_len(dims: u16) -> u32 {
     u32::from(dims).saturating_mul(4)
@@ -60,8 +56,6 @@ pub fn indices_len(dims: u16) -> u32 {
 ///
 /// # 契約
 /// - 後: [`HIDDEN`] と [`HEAD`] と範囲 @test(prop::the_lengths_add_up)
-///
-/// 篩型で絞らない: 数はどの値でも (あふれない)
 #[must_use]
 pub fn whole_len(dims: u16) -> u32 {
     bounds_len(dims).saturating_add(HIDDEN).saturating_add(HEAD)
@@ -71,8 +65,6 @@ pub fn whole_len(dims: u16) -> u32 {
 ///
 /// # 契約
 /// - 後: [`whole_len`] と `room` の和。32 ビットを超えれば一番大きい値 (ヒープが断る) @test(prop::the_lengths_add_up)
-///
-/// 篩型で絞らない: 大きさはどの値でも (あふれを抑える)
 #[must_use]
 pub fn block_len(dims: u16, room: u32) -> u32 {
     whole_len(dims).saturating_add(room)
@@ -83,8 +75,6 @@ pub fn block_len(dims: u16, room: u32) -> u32 {
 /// # 契約
 /// - 拒む: 0 か `dims` を超える次元は `None`
 /// - 後: 右の次元から順に並ぶ範囲の位置 @test(prop::the_bounds_are_stored_from_the_right)
-///
-/// 篩型で絞らない: 次元はどの値でも (範囲を確かめる)
 #[must_use]
 pub fn bound_at(dims: u16, dim: u32) -> Option<u32> {
     let stored = u32::from(dims).checked_sub(dim).filter(|_| dim != 0)?;
@@ -96,8 +86,6 @@ pub fn bound_at(dims: u16, dim: u32) -> Option<u32> {
 /// # 契約
 /// - 拒む: 記述と合わせて 0x7FFFFFFF を超えれば `None`
 /// - 後: 大きさと数の積 @test(prop::a_vector_fits_with_its_descriptor)
-///
-/// 篩型で絞らない: 大きさはどの値でも (あふれを確かめて掛ける)
 #[must_use]
 pub fn vector_room(element: u32, bound: Bound) -> Option<u32> {
     layout::size(element, &[bound]).filter(|room| *room <= VECTOR_MOST - VECTOR_DATA)
@@ -121,8 +109,6 @@ impl Front {
     ///
     /// # 契約
     /// - 後: IID を置く型は IID、型を置く型は置き場所の終わりの語に型、他は 0。旗には置いたものの旗が加わる @test(prop::the_front_reads_back)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub fn bytes(self) -> [u8; FRONT] {
         let kept = self.vartype.map(layout::hidden).absent(Absent::Omitted, 0);
@@ -150,8 +136,6 @@ impl Front {
 ///
 /// # 契約
 /// - 後: [`CREATE_VECTOR`] の他は変わらない @test(prop::only_the_vector_flag_goes)
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットを落とすだけ)
 #[must_use]
 pub const fn detached(features: u16) -> u16 {
     features & !CREATE_VECTOR
@@ -215,8 +199,6 @@ impl Elements {
     ///
     /// # 契約
     /// - 後: 範囲に収まる要素だけ。範囲が空か要素の大きさが 0 なら一つも無い @kani(safearray_elements_stay_inside) @test(prop::the_elements_stay_inside)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (32 ビットで回る)
     #[must_use]
     pub fn new(owned: Owned, data: Data, bytes: Range<u32>, job: Job) -> Elements {
         let left = bytes.end.saturating_sub(bytes.start).checked_div(data.element).absent(Absent::DividedByZero, 0);
@@ -228,8 +210,6 @@ impl Elements {
     /// # 契約
     /// - 拒む: 残っていなければ `None`
     /// - 後: 残りは一つ少なく、番地と元の番地が要素一つ分進む @kani(safearray_elements_stay_inside) @test(prop::the_elements_stay_inside)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub fn step(self) -> Option<(Element, Elements)> {
         let left = self.left.checked_sub(1)?;

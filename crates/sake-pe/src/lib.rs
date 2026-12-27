@@ -250,8 +250,6 @@ impl<A: Width> Image<A> {
     /// # 契約
     /// - 後: イメージの大きさ (内容のバイト数) @test(every_guest_image_reads_the_same_as_object)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (欄を返すだけ)
     pub fn size(&self) -> u32 {
         u32::clamped(self.contents.len())
     }
@@ -408,8 +406,6 @@ fn mark(pages: &mut [Option<Prot>], rva: u32, len: u32, prot: Prot) -> Option<()
 /// - 拒む: 読めない、壊れた、または扱わない形の PE (DLL を含む) なら、その理由
 /// - 後: 置く前の実行ファイルのイメージ (内容、ページの権限、再配置、import、export、TLS) @test(every_guest_image_reads_the_same_as_object)
 /// - 失敗: 何も変えない @test(a_damaged_header_still_reads_the_same_as_object)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ — 届かなければ Err で返す)
 pub fn parse<A: Width>(file: &[u8]) -> Result<Image<A>, PeError> {
     parse_image(file, false)
 }
@@ -419,8 +415,6 @@ pub fn parse<A: Width>(file: &[u8]) -> Result<Image<A>, PeError> {
 /// # 契約
 /// - 拒む: PE32+ の頭でない、`header` が任意ヘッダの終わりに届かない、または表がイメージの外なら `None`
 /// - 後: 例外のディレクトリの表。ディレクトリが無ければ空の表 @test(sake-pe::unwind_search the_header_of_an_image_names_its_table)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (届かなければ None)
 #[must_use]
 pub fn exception_table(header: &[u8]) -> Option<unwind::Functions> {
     if header.get(..2)? != b"MZ" {
@@ -442,8 +436,6 @@ pub fn exception_table(header: &[u8]) -> Option<unwind::Functions> {
 /// - 拒む: 読めない、壊れた、または扱わない形の PE (DLL でないものを含む) なら、その理由
 /// - 後: 置く前の DLL のイメージ @test(exports_are_read_by_name_ordinal_and_forward)
 /// - 失敗: 何も変えない @test(any_damaged_library_keeps_the_runtime_whole)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ — 届かなければ Err で返す)
 pub fn parse_dll<A: Width>(file: &[u8]) -> Result<Image<A>, PeError> {
     parse_image(file, true)
 }

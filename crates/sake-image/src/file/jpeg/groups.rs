@@ -36,8 +36,6 @@ impl Reading {
     ///
     /// # 契約
     /// - 後: 前に読んだ行の次の行 @kani(skipped_rows_are_above)
-    ///
-    /// 篩型で絞らない: 行はどの値でも
     #[must_use]
     pub const fn next(self) -> u32 {
         self.next
@@ -47,8 +45,6 @@ impl Reading {
     ///
     /// # 契約
     /// - 後: 次の行は `y` の次 @kani(skipped_rows_are_above)
-    ///
-    /// 篩型で絞らない: 行はどの値でも
     #[must_use]
     pub const fn after(y: u32) -> Reading {
         Reading { next: y.wrapping_add(1), held: 0 }
@@ -60,8 +56,6 @@ impl Groups {
     ///
     /// # 契約
     /// - 後: 組の途中から単位の終わりより手前へ飛び、組の中の位置が下がらなければ、前の組の同じ位置の行。他は `y` 行目 @kani(skipped_rows_are_above) @test(skipped_rows_match_windows)
-    ///
-    /// 篩型で絞らない: 行はどの値でも
     #[must_use]
     pub fn read(self, reading: Reading, y: u32) -> (u32, Reading) {
         let at = if y < reading.next { Reading::default() } else { reading };

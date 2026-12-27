@@ -178,7 +178,6 @@ impl Textures {
     ///
     /// # 契約
     /// - 後: [`Textures::object`] と同じもの @test(sake-gl texture::tests::names_are_bound_to_one_target)
-    /// - 変える: self, shared
     pub(crate) fn object_mut<'a>(&'a mut self, shared: &'a mut Shared, target: Target) -> &'a mut Object {
         self.keys.get(target).and_then(|key| shared.textures.get_mut(key)).absent_with(Absent::NotFound, || self.defaults.get_mut(target))
     }
@@ -198,7 +197,6 @@ impl Textures {
     ///
     /// # 契約
     /// - 後: 他の文脈は、今の値をこのテクスチャの値として受け取る @test(sake-gl texture::tests::values_reach_other_contexts_when_another_name_is_bound)
-    /// - 変える: self, shared
     pub fn settle(&mut self, shared: &mut Shared, target: Target) {
         let Held { params, .. } = *self.held.get(target);
         self.object_mut(shared, target).params = params;
@@ -209,7 +207,6 @@ impl Textures {
     /// # 契約
     /// - 拒む: 別の種類の名前は [`GlError::InvalidOperation`]
     /// - 後: 知らない名前には新しいテクスチャを作る。値はテクスチャのもの @test(sake-gl texture::tests::names_are_bound_to_one_target)
-    /// - 変える: self, shared
     /// - 失敗: 何も変えない @test(sake-gl texture::tests::names_are_bound_to_one_target)
     #[flux_rs::spec(fn(&mut Self, &mut Shared, Target, u32) -> Result<(), GlError>)]
     pub fn bind(&mut self, shared: &mut Shared, target: Target, name: u32) -> Result<(), GlError> {
@@ -226,7 +223,6 @@ impl Textures {
     ///
     /// # 契約
     /// - 後: 0 と使っていない名前は飛ばす。今の名前を消すと、初めのテクスチャが今のものになる @test(sake-gl texture::tests::deleted_names_are_free_again)
-    /// - 変える: self, shared
     #[flux_rs::spec(fn(&mut Self, &mut Shared, &[u32]))]
     pub fn delete(&mut self, shared: &mut Shared, names: &[u32]) {
         for name in names {
@@ -244,7 +240,6 @@ impl Textures {
     ///
     /// # 契約
     /// - 後: 名前は 0 @test(sake-gl texture::tests::deleted_names_are_free_again)
-    /// - 変える: self, shared
     pub(crate) fn unbind(&mut self, shared: &mut Shared, target: Target) {
         self.settle(shared, target);
         if let Some(old) = self.keys.get_mut(target).take() {
@@ -257,7 +252,6 @@ impl Textures {
     ///
     /// # 契約
     /// - 後: テクスチャを持たない名前は飛ばす。優先度は 0 から 1 @test(sake-gl texture::tests::parameters_are_read_back)
-    /// - 変える: self, shared
     #[flux_rs::spec(fn(&mut Self, &mut Shared, &[u32], &[f32]))]
     pub fn prioritize(&mut self, shared: &mut Shared, names: &[u32], priorities: &[f32]) {
         for (name, priority) in names.iter().zip(priorities) {
@@ -276,7 +270,6 @@ impl Textures {
     /// # 契約
     /// - 拒む: 別の種類のテクスチャになった名前は [`GlError::InvalidOperation`]
     /// - 後: 名前と、そのテクスチャの値が戻る @test(sake-gl texture::tests::popped_attributes_bind_again)
-    /// - 変える: self, shared
     /// - 失敗: 変えうる self, shared — 名前と値は戻り、今のテクスチャだけが替わらない @test(sake-gl texture::tests::popped_attributes_bind_again)
     pub fn give_back(&mut self, shared: &mut Shared, saved: &Pair<Held>) -> Result<(), GlError> {
         let mut bound = Ok(());
@@ -294,7 +287,6 @@ impl Textures {
     ///
     /// # 契約
     /// - 後: 名前も、使う他の文脈も無いテクスチャは片付く @test(sake-gl texture::tests::deleted_textures_stay_while_they_are_bound)
-    /// - 変える: self, shared
     pub(crate) fn release(&mut self, shared: &mut Shared) {
         for target in Target::ALL {
             self.unbind(shared, *target);

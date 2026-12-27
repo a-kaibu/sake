@@ -27,8 +27,6 @@ impl Matrix {
     ///
     /// # 契約
     /// - 後: 各行の四つの積を先頭から順に単精度で足した和 @test(products_keep_the_sign_of_zero)
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     #[must_use]
     pub const fn apply(&self, v: [f32; 4]) -> [f32; 4] {
         let Matrix([[a0, a1, a2, a3], [b0, b1, b2, b3], [c0, c1, c2, c3], [d0, d1, d2, d3]]) = *self;
@@ -45,8 +43,6 @@ impl Matrix {
     ///
     /// # 契約
     /// - 後: 各行の四つの積を、最後の列のものから順に単精度で足した和 @test(vertices_start_from_their_w)
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     #[must_use]
     pub const fn project(&self, v: [f32; 4]) -> [f32; 4] {
         let Matrix([a, b, c, d]) = *self;
@@ -153,8 +149,6 @@ impl Matrix {
     ///
     /// # 契約
     /// - 後: 軸を保つ回転の行列。軸の長さが 0 なら対角が `c` の行列 @kani(gl_matrix_rotation) @test(sake::guests glcalc::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どの数でも (計算するだけ)
     const fn turned([x, y, z]: [f32; 3], s: f32, c: f32) -> Matrix {
         let rest = 1.0 - c;
         let (xx, yy, zz) = (x * x, y * y, z * z);
@@ -266,8 +260,6 @@ fn reciprocal(value: f32) -> Option<f32> {
 ///
 /// # 契約
 /// - 後: `x` と `y` の外積 @test(inverses_undo_the_matrix)
-///
-/// 篩型で絞らない: どの値でも (受け取って計算するだけ)
 const fn cross([x0, x1, x2]: [f32; 3], [y0, y1, y2]: [f32; 3]) -> [f32; 3] {
     [x1 * y2 - x2 * y1, x2 * y0 - x0 * y2, x0 * y1 - x1 * y0]
 }
@@ -277,8 +269,6 @@ const fn cross([x0, x1, x2]: [f32; 3], [y0, y1, y2]: [f32; 3]) -> [f32; 3] {
 ///
 /// # 契約
 /// - 後: 除く行の順の、項の組 @test(inverses_undo_the_matrix)
-///
-/// 篩型で絞らない: どの値でも (受け取って計算するだけ)
 const fn minors([x0, x1, x2, x3]: [f32; 4], [y0, y1, y2, y3]: [f32; 4], [z0, z1, z2, z3]: [f32; 4]) -> [[f32; 3]; 4] {
     let [ax, ay, az] = [y2 * z3 - y3 * z2, z2 * x3 - z3 * x2, x2 * y3 - x3 * y2];
     let [bx, by, bz] = [y0 * z1 - y1 * z0, z0 * x1 - z1 * x0, x0 * y1 - x1 * y0];
@@ -289,8 +279,6 @@ const fn minors([x0, x1, x2, x3]: [f32; 4], [y0, y1, y2, y3]: [f32; 4], [z0, z1,
 ///
 /// # 契約
 /// - 後: 項を始めから足した和 @test(inverses_undo_the_matrix)
-///
-/// 篩型で絞らない: どの値でも (受け取って計算するだけ)
 const fn even([x, y, z]: [f32; 3]) -> f32 {
     x + y + z
 }
@@ -299,8 +287,6 @@ const fn even([x, y, z]: [f32; 3]) -> f32 {
 ///
 /// # 契約
 /// - 後: 二つ目の項から足し、始めの項を最後に足した和の符号を変えた値 @test(inverses_undo_the_matrix)
-///
-/// 篩型で絞らない: どの値でも (受け取って計算するだけ)
 const fn odd([x, y, z]: [f32; 3]) -> f32 {
     -(y + z + x)
 }

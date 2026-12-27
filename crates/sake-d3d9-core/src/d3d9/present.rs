@@ -33,8 +33,6 @@ impl AutoDepth {
     /// # 契約
     /// - 拒む: 作るかの語が 0 か 1 でないか、作る形式を測っていなければ `None`
     /// - 後: [`AutoDepth::words`] の逆 @kani(d3d9_present_round_trip)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (分けるだけ)
     const fn from_words(enabled: u32, word: u32) -> Option<AutoDepth> {
         match (enabled, DepthFormat::from_word(word)) {
             (0, _) => Some(AutoDepth::Absent { word }),
@@ -104,8 +102,6 @@ impl Present {
     /// # 契約
     /// - 拒む: 窓に描かない、標本の数か質が 0 でない、形式が 0・X8R8G8B8・A8R8G8B8 でない、表への出し方が、裏の面が三つまでの DISCARD か FLIP か、一つの COPY でない、深度の形式が D16・D24X8・D24S8 でない、更新の速さが 0 でなければ `None`
     /// - 後: 語の並びの順の欄 @test(sake::guests d3d9init::the_default_host_matches_windows) @kani(d3d9_present_round_trip)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (測っていない値は拒む)
     #[must_use]
     pub fn from_words(words: [u32; 14]) -> Option<Self> {
         let [width, height, format, count, samples, quality, swap, window, windowed, depth, depth_format, flags, refresh, interval] = words;
@@ -119,8 +115,6 @@ impl Present {
     ///
     /// # 契約
     /// - 後: [`Present::from_words`] の逆 @kani(d3d9_present_round_trip)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (並べるだけ)
     #[must_use]
     pub const fn words(self) -> [u32; 14] {
         let [depth, depth_format] = self.depth.words();
@@ -131,8 +125,6 @@ impl Present {
     ///
     /// # 契約
     /// - 後: 窓は `window` で、他の欄は変わらない @test(sake::guests d3d9chain::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (覚えるだけ)
     #[must_use]
     pub const fn onto(self, window: u32) -> Self {
         Present { window, ..self }
@@ -142,8 +134,6 @@ impl Present {
     ///
     /// # 契約
     /// - 後: 幅と高さが 0 なら `defaults` の、形式が 0 なら `defaults` の形式、数が 0 なら 1。他の欄は変わらない @test(sake::guests d3d9init::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (選ぶだけ)
     #[must_use]
     pub fn settled(self, defaults: Defaults) -> Self {
         let or = |given: u32, else_: u32| if given == 0 { else_ } else { given };
@@ -157,8 +147,6 @@ impl Present {
 ///
 /// # 契約
 /// - 後: 上の四つのどれかなら真 @test(sake::guests d3d9chain::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (分けるだけ)
 #[must_use]
 pub const fn refused(words: &[u32; 14]) -> bool {
     let [_, _, _, count, _, _, swap, _, windowed, ..] = *words;

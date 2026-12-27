@@ -21,7 +21,6 @@ pub(crate) enum Unreadable {
 /// # 契約
 /// - 拒む: どちらかを読めなければ、どちらが何で読めないか @test(dynamic_programs_start_like_linux)
 /// - 後: 実行ファイルと、PT_INTERP があれば動的リンカ @test(dynamic_programs_start_like_linux)
-/// - 変える: files
 /// - 失敗: 変えうる files — 読んだ時刻だけ
 pub(crate) fn read<S: Store>(files: &mut Files<S>, code: &[u8], abi: Abi) -> Result<Program, Unreadable> {
     let main = elf::parse(code, abi).map_err(Unreadable::Program)?;

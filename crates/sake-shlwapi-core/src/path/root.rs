@@ -6,8 +6,6 @@ use super::{BACKSLASH, COLON, Form, NUL, QUESTION, at, find_head};
 ///
 /// # 契約
 /// - 後: A-Z か a-z なら真 @kani(path_skip_root_never_panics)
-///
-/// 篩型で絞らない: 単位はどの値でも (比べるだけ)
 pub(super) const fn alpha(unit: u16) -> bool {
     matches!(unit, 0x41..=0x5A | 0x61..=0x7A)
 }
@@ -16,8 +14,6 @@ pub(super) const fn alpha(unit: u16) -> bool {
 ///
 /// # 契約
 /// - 後: `i` の単位が英字で次が `:` なら真 @kani(path_get_drive_number_never_panics)
-///
-/// 篩型で絞らない: 位置はどの値でも (外は 0)
 pub(super) fn drive_at(s: &[u16], i: usize) -> bool {
     alpha(at(s, i)) && at(s, i.saturating_add(1)) == COLON
 }
@@ -26,8 +22,6 @@ pub(super) fn drive_at(s: &[u16], i: usize) -> bool {
 ///
 /// # 契約
 /// - 後: 先頭の `prefix` の長さの単位が `prefix` と等しい (`fold` なら ASCII の大文字を小文字にして) @kani(path_skip_root_never_panics)
-///
-/// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 pub(super) fn starts(s: &[u16], prefix: &[u8], fold: bool) -> bool {
     let low = |unit: u16| if fold && matches!(unit, 0x41..=0x5A) { unit.saturating_add(0x20) } else { unit };
     // 短い文字列は字を比べる前に外れる (足りない所は終わりの 0 で、接頭辞に 0 は無い)。
@@ -38,8 +32,6 @@ pub(super) fn starts(s: &[u16], prefix: &[u8], fold: bool) -> bool {
 ///
 /// # 契約
 /// - 後: W で、大小を区別せずに `\\?\UNC\` で始まれば真 @test(sake::guests pathgridw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 pub(super) fn prefixed_unc(form: Form, s: &[u16]) -> bool {
     form.prefixes() && starts(s, b"\\\\?\\unc\\", true)
 }
@@ -48,8 +40,6 @@ pub(super) fn prefixed_unc(form: Form, s: &[u16]) -> bool {
 ///
 /// # 契約
 /// - 後: W で、`\\?\` に続いて英字と `:` なら真 @test(sake::guests pathgridw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 pub(super) fn prefixed_disk(form: Form, s: &[u16]) -> bool {
     form.prefixes() && starts(s, b"\\\\?\\", false) && drive_at(s, 4)
 }
@@ -60,8 +50,6 @@ pub(super) fn prefixed_disk(form: Form, s: &[u16]) -> bool {
 ///
 /// # 契約
 /// - 後: 先頭が根のドライブの文字で次が `:` なら真 @test(sake::guests pathgridw::the_default_host_matches_windows) @kani(path_skip_root_never_panics)
-///
-/// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 pub(super) fn root_drive_at(form: Form, s: &[u16]) -> bool {
     let unit = at(s, 0);
     let letter = alpha(unit) || (form.prefixes() && matches!(unit, 0xC0..=0xFF) && unit != 0xD7 && unit != 0xF7);
@@ -77,8 +65,6 @@ pub(super) const VOLUME_END: usize = 48;
 ///
 /// # 契約
 /// - 後: W で、`\\?\` に大小を区別しない `Volume`、`{`、8-4-4-4-12 の 16 進と `-`、`}` が続けば真 @test(sake::guests pathgridw::the_default_host_matches_windows) @kani(path_skip_root_never_panics)
-///
-/// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 pub(super) fn prefixed_volume(form: Form, s: &[u16]) -> bool {
     if !(form.prefixes() && starts(s, b"\\\\?\\volume{", true)) {
         return false;
@@ -102,8 +88,6 @@ pub(super) fn prefixed_volume(form: Form, s: &[u16]) -> bool {
 ///
 /// # 契約
 /// - 後: 先頭の 3 単位が `\\?` なら真 @kani(path_skip_root_never_panics)
-///
-/// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 pub(super) fn question(s: &[u16]) -> bool {
     at(s, 0) == BACKSLASH && at(s, 1) == BACKSLASH && at(s, 2) == QUESTION
 }
@@ -112,8 +96,6 @@ pub(super) fn question(s: &[u16]) -> bool {
 ///
 /// # 契約
 /// - 後: `\\` で始まり `\\?` でなければ真 @kani(path_is_unc_never_panics)
-///
-/// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 pub(super) fn plain_unc(s: &[u16]) -> bool {
     at(s, 0) == BACKSLASH && at(s, 1) == BACKSLASH && at(s, 2) != QUESTION
 }
@@ -123,8 +105,6 @@ pub(super) fn plain_unc(s: &[u16]) -> bool {
 ///
 /// # 契約
 /// - 後: `i` 以後の初めの字の頭の `\` の次の位置と真、無ければ文字列の長さと偽 @test(sake win::shlwapi::path::rules::tests::the_rules_match_the_windows_grids) @kani(path_skip_root_never_panics)
-///
-/// 篩型で絞らない: 位置はどの値でも (終わりで止まる)
 pub(super) fn next_segment(form: Form, s: &[u16], i: usize) -> (bool, usize) {
     match find_head(form.walk(), s, i, BACKSLASH) {
         Some(place) => (true, place.saturating_add(1)),
@@ -137,8 +117,6 @@ pub(super) fn next_segment(form: Form, s: &[u16], i: usize) -> (bool, usize) {
 /// # 契約
 /// - 拒む: 根の形で始まらなければ `None`
 /// - 後: `\\?\UNC\` は 7、`\\?\X:` は `\` が続けば 6 で他は 5、`\\` は 1、`\` は 0、`X:` は `\` が続けば 2 で他は 1 @test(sake::guests pathgridw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 pub(super) fn root_mark(form: Form, s: &[u16]) -> Option<usize> {
     if prefixed_unc(form, s) {
         return Some(7);
@@ -162,8 +140,6 @@ pub(super) fn root_mark(form: Form, s: &[u16]) -> Option<usize> {
 ///
 /// # 契約
 /// - 後: `\`・`X:\`・`\\server`・`\\server\share` (と W の `\\?\X:\`・`\\?\UNC\server\share`) なら真 @test(sake::guests pathgridw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 pub(super) fn root_only(form: Form, s: &[u16]) -> bool {
     let Some(mark) = root_mark(form, s) else { return false };
     if prefixed_unc(form, s) || plain_unc(s) {
@@ -186,8 +162,6 @@ pub(super) fn root_only(form: Form, s: &[u16]) -> bool {
 /// # 契約
 /// - 拒む: 空、根が無い、A の扱わない `\\?` の形は `None`
 /// - 後: 根の印の次の位置。UNC はサーバーと (空でなければ) 共有の名前の後ろ @test(sake::guests pathgridw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
 pub(super) fn after_root(form: Form, s: &[u16]) -> Option<usize> {
     if s.is_empty() || (question(s) && !prefixed_unc(form, s) && !prefixed_disk(form, s) && !prefixed_volume(form, s)) {
         return None;

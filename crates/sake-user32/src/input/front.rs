@@ -5,6 +5,7 @@
 //! WM_WINDOWPOSCHANGED の後で活性にする。SetWindowPos と BringWindowToTop は、WM_WINDOWPOSCHANGING の後で前の活性を外し、
 //! もう一度 WM_WINDOWPOSCHANGING を送って活性にしてから、描き直して WM_WINDOWPOSCHANGED を送る。
 
+use crate::seq::Words;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -167,11 +168,11 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, 
                 // 同じウィンドウの中の移し直しは、IME の状態の窓の開閉を知らせない。
                 steps.extend([
                     Step::Effect(Effect::StatusClose(hwnd)),
-                    Step::Send(Send::values(hwnd, WM_KILLFOCUS, hwnd.0, 0)),
-                    Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL)),
-                    Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL)),
+                    Step::Send(Send::values(hwnd, Words { message: WM_KILLFOCUS, wparam: hwnd.0, lparam: 0 })),
+                    Step::Send(Send::values(hwnd, Words { message: WM_IME_SETCONTEXT, wparam: 0, lparam: ISC_SHOWUIALL })),
+                    Step::Send(Send::values(hwnd, Words { message: WM_IME_SETCONTEXT, wparam: 1, lparam: ISC_SHOWUIALL })),
                     Step::Effect(Effect::StatusOpen(hwnd)),
-                    Step::Send(Send::values(hwnd, WM_SETFOCUS, hwnd.0, 0)),
+                    Step::Send(Send::values(hwnd, Words { message: WM_SETFOCUS, wparam: hwnd.0, lparam: 0 })),
                 ]);
             }
         }

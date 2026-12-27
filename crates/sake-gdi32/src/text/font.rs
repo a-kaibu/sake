@@ -39,9 +39,9 @@ use sake::win::division::floor_div;
 pub static APIS: [Api; 7] = [
     api!(Gdi32, "CreateFontIndirectA", create_font_indirect_a),
     api!(Gdi32, "CreateFontIndirectExW", create_font_indirect_ex_w),
-    api!(Gdi32, "CreateFontIndirectW", create_font_indirect_w),
+    api!(Gdi32, "CreateFontIndirectW", portable create_font_indirect_w),
     api!(Gdi32, "CreateFontA", create_font_a),
-    api!(Gdi32, "CreateFontW", create_font_w),
+    api!(Gdi32, "CreateFontW", portable create_font_w),
     api!(Gdi32, "AddFontMemResourceEx", add_font_mem_resource_ex),
     api!(Gdi32, "RemoveFontMemResourceEx", remove_font_mem_resource_ex),
 ];

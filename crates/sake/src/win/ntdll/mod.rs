@@ -35,8 +35,8 @@ static APIS: [Api; 5] = [
     api!(Ntdll, "NtReadFile", nt_read_file),
     api!(Ntdll, "NtWriteFile", nt_write_file),
     api!(Ntdll, "NtSetInformationFile", nt_set_information_file),
-    api!(Ntdll, "RtlNtStatusToDosError", rtl_nt_status_to_dos_error),
-    api!(Ntdll, "RtlGetNtVersionNumbers", rtl_get_nt_version_numbers),
+    api!(Ntdll, "RtlNtStatusToDosError", portable rtl_nt_status_to_dos_error),
+    api!(Ntdll, "RtlGetNtVersionNumbers", portable rtl_get_nt_version_numbers),
 ];
 
 /// FILE_INFORMATION_CLASS の FileBasicInformation。

@@ -21,8 +21,6 @@ impl Part {
     ///
     /// # 契約
     /// - 後: 幅は右引く左、高さは下引く上。右が左より小さければ 0 (上下も同じ) @test(a_cut_keeps_the_pixels_of_the_rectangle)
-    ///
-    /// 篩型で絞らない: どの値でも (下回れば 0)
     #[must_use]
     pub const fn size(self) -> Size<u32> {
         extent(self.from)
@@ -33,8 +31,6 @@ impl Part {
     /// # 契約
     /// - 拒む: 矩形が画素の外へ出れば `None`
     /// - 後: 矩形の行を上から並べたもの @test(a_cut_keeps_the_pixels_of_the_rectangle)
-    ///
-    /// 篩型で絞らない: どの値でも (外へ出れば拒む)
     #[must_use]
     pub fn cut<T: Copy>(self, pixels: &[T], step: usize) -> Option<Vec<T>> {
         let Rect { left, top, .. } = self.from;

@@ -128,8 +128,6 @@ pub struct Layout {
 ///
 /// # 契約
 /// - 後: 読み・書き・実行の旗の権限で、書けるか実行できれば読める @test(memory_answers_as_macos_did)
-///
-/// 篩型で絞らない: 旗はどのビットの組でも (他のビットは見ない)
 const fn protection(bits: u32) -> Prot {
     granting(Allowed { read: bits & PROT_READ != 0, write: bits & PROT_WRITE != 0, execute: bits & PROT_EXECUTE != 0 })
 }
@@ -153,8 +151,6 @@ const fn granted(rights: Rights) -> Prot {
 /// # 契約
 /// - 拒む: `at` がページの境でないか、終わりが 64 ビットに収まらなければ `None`
 /// - 後: `size` バイトを含む、最も近いページの境 @kani(mac_range_is_its_pages)
-///
-/// 篩型で絞らない: 番地と長さはどの値でも (ゲストが決める)
 const fn range_end(at: u64, size: u64) -> Option<u64> {
     if page_down(at) != at {
         return None;
@@ -179,8 +175,6 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: kome の失敗と資源の上限なら `End`、範囲がスタックに掛かれば対応範囲の外
     /// - 後: 範囲の内容と続く 0 のページ、塞いだ所の下と 0 のスタック @test(every_file_ends_as_on_macos)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (重なれば止まる)
     pub fn place(&mut self, image: &Image<'_>, stack: Taken, stack_top: u64) -> Result<(), End> {
         for region in &image.regions {
             let end = region.start.saturating_add(region.size);
@@ -212,10 +206,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: kome の失敗と資源の上限なら `End`、実行ファイルの範囲に掛かれば対応範囲の外
     /// - 後: 読んで実行できるコードの頁と、読み書きできるデータの頁 @test(a_dynamic_command_calls_libsystem)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 始める前なので、実行は終わる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (重なれば止まる)
     pub(crate) fn library(&mut self, at: u64, code: &[u8]) -> Result<(), End> {
         let data = at.saturating_add(PAGE_BYTES);
         let end = data.saturating_add(PAGE_BYTES);
@@ -234,10 +225,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 前: `at` への `access` は今失敗した @caller
     /// - 拒む: kome の失敗と資源の上限なら `End`
     /// - 後: 内容を置いてやり直せるなら `None`、何も対応していなければ SIGSEGV、許されないか内容が無ければ SIGBUS @test(every_file_ends_as_on_macos)
-    /// - 変える: self, files
     /// - 失敗: 変えうる self, files — 内容を置く途中で止まる @test(memory_out_of_resources_stops)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (範囲を確かめる)
     #[flux_rs::spec(fn<S>(&mut Self, &mut Files<S>, u64, Access) -> Result<Option<Signal>, End>)]
     pub fn touch<S: Store>(&mut self, files: &mut Files<S>, at: u64, access: Access) -> Result<Option<Signal>, End> {
         if self.demand(files).touch(at, access)? {
@@ -252,10 +240,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: メモリの経路の障害か kome の失敗なら `Abort`
     /// - 後: 先頭から読めた長さ @test(memory_answers_as_macos_did)
-    /// - 変える: out, self, files
     /// - 失敗: 変えうる out, self, files — 前の部分を読んだ後で止まる @test(memory_out_of_resources_stops)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
     #[flux_rs::spec(fn<S>(&mut Self, &mut Files<S>, u64, &mut [u8]) -> Result<usize, Abort>)]
     pub fn copy_in<S: Store>(&mut self, files: &mut Files<S>, at: u64, out: &mut [u8]) -> Result<usize, Abort> {
         self.demand(files).copy_in(at, out)
@@ -266,10 +251,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: メモリの経路の障害か kome の失敗なら `Abort`
     /// - 後: 先頭から書けた長さ @test(memory_answers_as_macos_did)
-    /// - 変える: self, files
     /// - 失敗: 変えうる self, files — 前の部分を書いた後で止まる @test(memory_out_of_resources_stops)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
     #[flux_rs::spec(fn<S>(&mut Self, &mut Files<S>, u64, &[u8]) -> Result<usize, Abort>)]
     pub fn copy_out<S: Store>(&mut self, files: &mut Files<S>, at: u64, data: &[u8]) -> Result<usize, Abort> {
         self.demand(files).copy_out(at, data)
@@ -285,8 +267,6 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: 使われていない所があれば ENOMEM
     /// - 後: 範囲に掛かる全ての範囲 @test(memory_answers_as_macos_did)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
     fn mapped(&self, start: u64, end: u64) -> Result<Vec<Area>, Failure> {
         let mut at = start;
         let mut found = Vec::new();
@@ -316,10 +296,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: `at` がページの境でない、長さが 0、終わりが 64 ビットに収まらないなら EINVAL、page zero なら確かめていない使い方
     /// - 後: 範囲には何も対応していない。初めから何も無くてもよい @test(memory_answers_as_macos_did)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 資源の上限なら何も変えない @test(memory_out_of_resources_stops)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<(), Failure>)]
     pub fn unmap(&mut self, at: u64, size: u64) -> Result<(), Failure> {
         let end = range_end(at, size).filter(|end| *end > at).ok_or(Refusal::Invalid)?;
@@ -332,10 +309,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: `at` がページの境でないか断る旗なら EINVAL、対応の無い所があれば ENOMEM、書けない記述子で共有したファイルに書く権限を足すなら EACCES。page zero、署名の旗、権限の上限を知らない範囲 (実行ファイルとスタック) に権限を足すのは確かめていない使い方
     /// - 後: 範囲の権限は `bits` のもの @test(memory_answers_as_macos_did)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断れば何も変えない @test(memory_answers_as_macos_did)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64, u64, u32) -> Result<(), Failure>)]
     pub fn protect(&mut self, at: u64, size: u64, bits: u32) -> Result<(), Failure> {
         let end = range_end(at, size).ok_or(Refusal::Invalid)?;
@@ -374,8 +348,6 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: `at` がページの境でない、長さが 0、相いれない旗なら EINVAL、対応の無い所があれば ENOMEM、page zero なら確かめていない使い方
     /// - 後: 範囲の全てが対応している @test(memory_answers_as_macos_did)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     pub fn sync(&self, at: u64, size: u64, flags: u32) -> Result<(), Failure> {
         let end = range_end(at, size).filter(|end| *end > at).ok_or(Refusal::Invalid)?;
         if flags & MS_ASYNC != 0 && flags & MS_SYNC != 0 {
@@ -390,10 +362,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: macOS と同じ順に、正しくない長さ・旗・番地・印なら EINVAL、開いていない記述子なら EBADF、開き方の許さない権限なら EACCES、置く所が無ければ ENOMEM。4 GiB より下と page zero は確かめていない使い方
     /// - 後: 置いた番地 (ファイルなら、ページの中の位置を足す)。長さが 0 なら何も置かずに 0。ファイルの内容は、共有するなら常に同じもの、しないなら今のもので後の書き込みは見えない @test(memory_answers_as_macos_did)
-    /// - 変える: self, files
     /// - 失敗: 変えうる self, files — 決まった番地へ置くとき、前の対応を外した後で資源が尽きる @test(memory_out_of_resources_stops)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn<S>(&mut Self, &mut Files<S>, Request) -> Result<u64, Failure>)]
     pub fn map<S: Store>(&mut self, files: &mut Files<S>, request: Request) -> Result<u64, Failure> {
         let shape = request::shape(&request).ok_or(Refusal::Invalid)?;
@@ -443,8 +412,6 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: 入る空きが無ければ `None`
     /// - 後: `wish` 以上のページの境で、どの使われている範囲とも重ならない @test(memory_answers_as_macos_did)
-    ///
-    /// 篩型で絞らない: 番地と長さはどの値でも (比べるだけ)
     fn room(&self, wish: u64, bytes: u64) -> Option<u64> {
         let low = wish.checked_next_multiple_of(PAGE_BYTES)?.max(SEARCH_LOWEST).max(self.layout.lowest);
         lowest_gap(self.layout.areas.as_slice(), &(low..USER_END), Wanted { len: bytes, gap: 0 })
@@ -476,7 +443,6 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: ファイルの層の失敗、kome の失敗と資源の上限なら `Failure`
     /// - 後: ファイルの終わりを含むページまでは、今の内容か、前に置いた内容がある @test(memory_answers_as_macos_did)
-    /// - 変える: self, files
     /// - 失敗: 変えうる self, files — 前のページを置いた後で止まる @test(memory_out_of_resources_stops)
     pub fn follow<S: Store>(&mut self, files: &mut Files<S>) -> Result<(), Failure> {
         self.layout.shares.follow(&mut self.space, &self.layout.areas, files)?;

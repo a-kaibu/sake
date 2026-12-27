@@ -37,9 +37,6 @@ impl Slab {
     ///
     /// # 契約
     /// - 後: 面の外なら空 @test(fills_keep_the_masked_bits)
-    /// - 変える: bytes
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (外は空)
     fn line<'a>(&self, bytes: &'a mut [u8], y: usize, columns: Range<usize>, size: usize) -> &'a mut [u8] {
         let start = y.checked_mul(self.row).and_then(|y| self.offset.checked_add(y));
         let place = start.and_then(|start| Some(start.checked_add(columns.start.checked_mul(size)?)?..start.checked_add(columns.end.checked_mul(size)?)?));
@@ -66,7 +63,6 @@ impl Fill {
     ///
     /// # 契約
     /// - 後: 覆いが 1 のビットは画素、他は元のまま @test(fills_keep_the_masked_bits)
-    /// - 変える: bytes
     fn paint(&self, bytes: &mut [u8]) {
         let whole = self.mask.iter().all(|bits| *bits == u8::MAX);
         for surface in &self.surfaces {
@@ -113,8 +109,6 @@ impl Pixels {
     ///
     /// # 契約
     /// - 後: 並びの一画素の大きさ
-    ///
-    /// 篩型で絞らない: 並びごとに定まった値
     const fn size(self) -> usize {
         match self {
             Pixels::Rgba | Pixels::Bgra | Pixels::Single | Pixels::Uints => 4,
@@ -189,8 +183,6 @@ impl Program {
 ///
 /// # 契約
 /// - 後: 組の無い番号は既定の値 @test(a_drawn_square_samples_an_unpainted_target)
-///
-/// 篩型で絞らない: 語はどの値でも (欠けた要素を埋めるだけ)
 fn placed<T: Default>(pairs: Vec<(u32, T)>) -> Vec<T> {
     let mut made = Vec::new();
     for (slot, value) in pairs {
@@ -285,8 +277,6 @@ impl Action {
     ///
     /// # 契約
     /// - 後: 標本する資源の深さの一番大きいもの @test(a_drawn_square_samples_an_unpainted_target)
-    ///
-    /// 篩型で絞らない: 連なりの深さはどの値でも (大きい方を選ぶだけ)
     pub(super) fn depth(&self) -> usize {
         match self {
             Action::Fill(..) => 0,
@@ -298,7 +288,6 @@ impl Action {
     ///
     /// # 契約
     /// - 後: 命令の画素だけが変わる @test(fills_keep_the_masked_bits) @test(a_drawn_square_samples_an_unpainted_target)
-    /// - 変える: painter, planes
     pub(super) fn paint(&self, painter: &mut Painter, planes: &mut [Vec<u8>]) {
         match self {
             Action::Fill(at, fill) => {
@@ -335,8 +324,6 @@ impl Vertices {
     ///
     /// # 契約
     /// - 後: 外の番号は無し @test(sake::guests d3d11flat::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     fn held(&self, index: u32) -> &[u32] {
         let start = host_len(index).saturating_mul(self.held_width);
         self.held.get(start..start.saturating_add(self.held_width)).absent_default(Absent::PastEnd)
@@ -346,8 +333,6 @@ impl Vertices {
     ///
     /// # 契約
     /// - 後: 外の番号は、数でない位置 (何も塗らない) @test(a_drawn_square_samples_an_unpainted_target)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (外は塗らない)
     fn corner(&self, index: u32) -> Corner<'_> {
         let at = host_len(index);
         let start = at.saturating_mul(self.width);
@@ -367,8 +352,6 @@ impl Sampling for Nothing {
     ///
     /// # 契約
     /// - 後: 0
-    ///
-    /// 篩型で絞らない: 座標と口はどの値でも (外の番号は拒むか端へ写す)
     fn sample(&self, _view: usize, _sampler: usize, _at: &Register, _level: Level<'_>) -> Register {
         [NONE; PARTS]
     }
@@ -388,8 +371,6 @@ impl Sampling for Sheets<'_> {
     ///
     /// # 契約
     /// - 後: 結び付けていない口は 0 @test(a_drawn_square_samples_an_unpainted_target)
-    ///
-    /// 篩型で絞らない: 座標と口はどの値でも (外の番号は拒むか端へ写す)
     fn sample(&self, view: usize, sampler: usize, at: &Register, level: Level<'_>) -> Register {
         let (Some(Some((texture, bytes))), Some(Some(sampler))) = (self.textures.get(view), self.samplers.get(sampler)) else { return [NONE; PARTS] };
         texture.sample(bytes, sampler, at, level)
@@ -530,7 +511,6 @@ impl Draw {
     ///
     /// # 契約
     /// - 後: 覆った画素だけを、三角形の順に、深さの試しと画素シェーダーと混ぜを通して塗る @test(a_drawn_square_samples_an_unpainted_target) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    /// - 変える: painter, color, deep
     pub(super) fn paint(&self, painter: &mut Painter, color: &mut [u8], deep: &mut [u8]) {
         let sheets = Sheets {
             textures: placed(self.textures.iter().map(|(slot, texture)| (*slot, Some((texture, painter.bytes(&texture.memory))))).collect()),
@@ -566,9 +546,6 @@ impl Draw {
     ///
     /// # 契約
     /// - 後: 覆って、試しを通り、捨てられない画素だけを塗る @test(a_drawn_square_samples_an_unpainted_target) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    /// - 変える: machine, color, deep
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (面の外は塗らない)
     fn block(&self, (face, firsts): (&Face, &[u32]), (corner, spans): ([u16; 2], &[Range<u16>; 2]), sheets: &Sheets<'_>, machine: &mut Machine<'_>, color: &mut [u8], deep: &mut [u8]) {
         let front = face.clockwise != self.counter;
         let places = Quads(corner);

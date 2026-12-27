@@ -140,9 +140,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 誤りを書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Place, &str, String) -> Stuck)]
     pub(super) fn wrong(&mut self, place: Place, code: &'static str, text: String) -> Stuck {
         self.notes.push(Note::wrong(place, code, text));
@@ -153,9 +150,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 対象に命令の無い式の、仮の値。他に誤りが無ければ誤りになる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Expr) -> Vec<Cell>)]
     fn unmapped(&mut self, expr: &Expr) -> Vec<Cell> {
         self.homeless.get_or_insert(expr.place);
@@ -166,9 +160,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 警告を書く。同じ警告は1度だけ書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Place, &str, String) -> ())]
     pub(super) fn warn(&mut self, place: Place, code: &'static str, text: String) {
         let note = Note { place: Some(place), wrong: false, code, text };
@@ -181,9 +172,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 新しい隠れた変数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self) -> usize)]
     pub(super) fn flag(&mut self) -> usize {
         let number = self.program.variables.len().saturating_add(self.made);

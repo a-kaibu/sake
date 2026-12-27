@@ -39,8 +39,6 @@ pub struct Letter {
 ///
 /// # 契約
 /// - 後: 一番近い画素の境 @test(the_pixel_is_within_half) @test(sake::guests gdipstr::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも
 #[must_use]
 pub fn pixel(value: Real) -> i64 {
     i64::from(whole(value))
@@ -51,8 +49,6 @@ pub fn pixel(value: Real) -> i64 {
 /// # 契約
 /// - 拒む: 大き過ぎる余りなら `None`
 /// - 後: 画素の 1/6 の一番近い数、同じ近さなら小さい方 @test(the_sampled_spill_is_within_a_twelfth) @test(sake::guests gdiptail::the_default_host_matches_windows) @test(sake::guests gdippace::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長さはどの値でも
 #[must_use]
 pub fn sampled(past: i64) -> Option<Real> {
     let spill = Real::from_int(i32::try_from(past).ok()?.checked_neg()?);
@@ -63,8 +59,6 @@ pub fn sampled(past: i64) -> Option<Real> {
 ///
 /// # 契約
 /// - 後: 送り幅の和から、最も右まで塗る字の右の端を引いた長さ。字が無ければ 0 @test(the_tail_is_what_the_last_step_leaves) @test(sake::guests gdippace::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも
 #[must_use]
 pub fn tail(letters: impl IntoIterator<Item = Letter>) -> i64 {
     let mut end = 0_i64;
@@ -105,8 +99,6 @@ impl Design {
     /// # 契約
     /// - 後: 端の字から送り幅を足しながら取った余白の一番小さい値。余白と送り幅は設計の単位に丸めてから `scale` で画素にする。字が無ければ 0
     ///   @test(an_outer_letter_with_room_does_not_overhang) @test(sake::guests gdiptail::the_default_host_matches_windows) @test(sake::guests gdippace::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも
     #[must_use]
     pub fn reach(self, side: Side, letters: impl IntoIterator<Item = Letter>) -> i64 {
         let ppem = i64::from(self.ppem);
@@ -148,8 +140,6 @@ impl Room {
     /// - 拒む: 大き過ぎる余りなら `None`
     /// - 後: 余りがあれば、測った幅から 1/16 画素を引いて丸めた数に、1/6 に丸めた余りの画素の数と 1 を足す。
     ///   塗る所が送り幅からはみ出せば、はみ出す長さと 3/64 画素を引いてから丸める @test(without_a_tail_the_room_is_the_rounded_width) @test(sake::guests gdiptail::the_default_host_matches_windows) @test(sake::guests gdippace::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも
     #[must_use]
     pub fn of(self, width: Real, past: i64) -> Option<i64> {
         let near = sampled(past)?;
@@ -177,8 +167,6 @@ impl Lengths<'_> {
     /// # 契約
     /// - 拒む: 32 ビットに入らなければ `None`
     /// - 後: [`Ruler::world`] に `dots` を掛けた長さ @test(sake::guests gdippace::the_default_host_matches_windows) @test(strung_places_follow_the_widths)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも
     #[must_use]
     pub fn pixels(self, units: i64) -> Option<Real> {
         i32::try_from(units).ok().map(|units| self.ruler.world(units) * self.dots)
@@ -213,8 +201,6 @@ impl Advances<'_> {
     /// # 契約
     /// - 拒む: 大き過ぎる長さなら `None`
     /// - 後: 始めの空白は測った幅の和を形の細かさに丸めた所、後は画素に丸めた始まりに幅を足した所 @test(strung_places_follow_the_widths) @test(sake::guests gdippace::the_default_host_matches_windows) @test(sake::guests gdipstr::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも
     #[must_use]
     pub fn strung(&self, lengths: Lengths<'_>) -> Option<Strung> {
         let inside = inner(self.cells);
@@ -246,8 +232,6 @@ impl Advances<'_> {
 ///
 /// # 契約
 /// - 後: 正の幅か高さの向きだけ、両端の [`first_pixel`] の範囲 @test(only_positive_sides_clip) @test(sake::guests gdipstr::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長方形はゲストの値でどの値でも
 #[must_use]
 pub fn clipped([left, top, width, height]: [Real; 4]) -> [Option<(i64, i64)>; 2] {
     [(left, width), (top, height)].map(|(from, length)| {
