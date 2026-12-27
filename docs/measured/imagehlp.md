@@ -29,3 +29,11 @@ ImageGetCertificateHeader・ImageGetCertificateData・ImageEnumerateCertificates
 - 取り込みの情報 (4) が無ければ、記述子の TimeDateStamp と ForwarderChain、そして IAT を抜く。IAT は IAT のディレクトリ (12) があればその範囲、無ければ FirstThunk から OriginalFirstThunk の列の長さ。大きさ 0 の範囲は中身を二つに分ける。
 - 節の中身がファイルの長さを頁に上げた終わりを超えれば、そこまで呼んでから ERROR_INVALID_PARAMETER。
 - 関数が FALSE を返すと ERROR_OPERATION_ABORTED。ファイルの位置は動かない。読み取りのハンドルでよい。
+
+## ImageLoad・ImageUnload (guest/imageload.golden・x64imageload.golden)
+
+- 読み込んだ像は一覧に持つ。渡した名前が一覧の ModuleName と ASCII の大小を区別せず同じなら、同じ構造体を返して最後のエラーを変えない。解放は一度でよい。
+- 名前のとおりに開けなければ、DllPath を SearchPath で探す (拡張子の無い名前には .exe を足す)。探したときの ModuleName は道筋全部なので、拡張子の無い名前を二度読むと別の構造体になる。
+- ファイルのハンドルは開いたままで、SizeOfImage の欄はファイルの大きさ。写しは読み取りだけで、読み込み中もファイルは書き込みでも削除でも開ける。
+- 成功すれば最後のエラーは 0。無い名前は 2、PE でなければ 11、空のファイルは 1006、空の名前は 87。一覧に無い構造体の ImageUnload は 87。x86 の Windows は同じ構造体を二度解放するとヒープが壊れるので、ゲストは一度だけ解放する。
+- sake はシステムの DLL の中身をファイルとして持たないので、それを指す名前の ImageLoad は拒む。

@@ -1,0 +1,73 @@
+//! ウィンドウのクライアントの描ける所: 先祖のクライアントの中と、WS_CLIPCHILDREN の見える子の外。
+
+use sake_gdi32_core::surface::{Area, Region};
+use sake_geom::{Point, Size};
+use sake_raster::gdi::region::{Mode, combine_scanline};
+use sake_winapi::args::Hwnd;
+
+use super::Windows;
+use crate::paints::local;
+use crate::styles::WS_CLIPCHILDREN;
+use crate::window::{Family, Window};
+
+impl Windows {
+    /// 子のウィンドウ `hwnd` のクライアントのうち描ける所 (子のクライアントの座標): 全ての先祖のクライアントの中。隠れた子は空。
+    ///
+    /// # 契約
+    /// - 拒む: 無いウィンドウか、親の無いウィンドウ (描ける範囲を狭めない) なら `None`
+    /// - 後: 自分か先祖のどれかが隠れていれば空、他は子のクライアントと全ての先祖のクライアントの重なり @test(the_surfaces_follow_the_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
+    #[must_use]
+    pub fn child_area(&self, hwnd: Hwnd) -> Option<Area> {
+        let window = self.0.get(&hwnd)?;
+        let Family::Child { parent, .. } = window.family else { return None };
+        if !self.shown(hwnd) {
+            return Some(Area::at(Point { x: 0, y: 0 }, Size { width: 0, height: 0 }));
+        }
+        let origin = Point { x: window.client().left, y: window.client().top };
+        let mut area = local(window.client(), origin);
+        let mut above = Some(parent);
+        while let Some(entry) = above.and_then(|next| self.0.get(&next)) {
+            area = area.intersect(local(entry.client(), origin));
+            above = match entry.family {
+                Family::Child { parent, .. } => Some(parent),
+                Family::Top | Family::Owned { .. } => None,
+            };
+        }
+        Some(area)
+    }
+
+    /// `region` (ウィンドウ `hwnd` のクライアントの座標) のうち、子なら見えている所 ([`Self::child_area`])、WS_CLIPCHILDREN のウィンドウなら
+    /// 見える子の下を除いた所 (Windows 実機 guest/formshow.golden: クライアントを覆う子のあるフォームには WM_PAINT は来るが、rcPaint は空)。
+    ///
+    /// # 契約
+    /// - 後: 子なら `region` と見えている所の重なり、他は `region`。WS_CLIPCHILDREN があれば、そこから見える子のウィンドウの長方形を除いた残り @test(the_surfaces_follow_the_windows) @test(sake::guests formshow::the_default_host_matches_windows)
+    #[must_use]
+    pub fn uncovered(&self, hwnd: Hwnd, region: Region) -> Region {
+        let mut left = match self.child_area(hwnd) {
+            Some(area) => region.intersect(area),
+            None => region,
+        };
+        let Some(window) = self.0.get(&hwnd).filter(|window| window.style & WS_CLIPCHILDREN != 0) else { return left };
+        let origin = Point { x: window.client().left, y: window.client().top };
+        for child in window.children.iter().filter_map(|child| self.0.get(child)).filter(|child| child.visible()) {
+            left = combine_scanline(left.areas(), &[local(child.window, origin)], Mode::Diff);
+        }
+        left
+    }
+
+    /// ウィンドウ `hwnd` のクライアントのうち描ける所。狭める物 (子の見える範囲と、WS_CLIPCHILDREN の見える子) が無ければ `None`。
+    ///
+    /// # 契約
+    /// - 拒む: なし (`None` は狭めない答え)
+    /// - 後: 子か、見える子のある WS_CLIPCHILDREN のウィンドウなら、クライアントの全体を [`Self::uncovered`] で狭めた所、他は `None` @test(the_surfaces_follow_the_windows) @test(sake::guests formshow::the_default_host_matches_windows)
+    #[must_use]
+    pub fn visible_part(&self, hwnd: Hwnd) -> Option<Region> {
+        let window = self.0.get(&hwnd)?;
+        let clipped = window.style & WS_CLIPCHILDREN != 0 && window.children.iter().any(|child| self.0.get(child).is_some_and(Window::visible));
+        if !clipped && self.child_area(hwnd).is_none() {
+            return None;
+        }
+        let (width, height) = window.client().size();
+        Some(self.uncovered(hwnd, Region::rect(Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) }))))
+    }
+}

@@ -1,64 +1,18 @@
-//! IDWriteTextFormat の、フォント、切り方、行の間隔、代わりのフォント、集まり、軸の方法。
+//! IDWriteTextFormat の、切り方と、集まりと代わりのフォントのポインタを返す方法。
 
 use sake::win::portable::WordOut;
-use super::{format, format_mut, given, name, measured, taken};
+use super::{format, format_mut, taken};
 use super::super::api::{E_INVALIDARG, answered};
-use super::super::cases::DwriteCase;
-use super::super::format::{Spacing, Trimming};
+use super::super::format::Trimming;
 use super::super::held::referenced;
 use super::super::Dwrite;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::api::unsupported;
-use sake::win::args::{ComObject, DataLength, EnumNumber, SingleBits};
+use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::series::{Method, methods};
 use sake::win::ole32::com::S_OK;
-
-/// IDWriteTextFormat::GetFontFamilyNameLength。
-///
-/// # 契約
-/// - 拒む: 形式でないポインタなら `End`
-/// - 後: ファミリーの名前 (渡されたまま)の、終わりの 0 を含めない長さ @test(sake::guests dwformat::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
-pub(crate) fn get_font_family_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
-    measured(format(ctx, "IDWriteTextFormat::GetFontFamilyNameLength", this.0)?.family.len()).map(Reply::Return)
-}
-
-/// IDWriteTextFormat::GetFontFamilyName。
-///
-/// # 契約
-/// - 拒む: 形式でないポインタなら `End`。写し先が NULL なら `End`、書けなければ access violation
-/// - 後: ファミリーの名前 (渡されたまま)を [`name`] で写す @test(sake::guests dwformat::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
-pub(crate) fn get_font_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, size): (ComObject, Va, DataLength)) -> Result<Reply, End> {
-    const API: &str = "IDWriteTextFormat::GetFontFamilyName";
-    let units = format(ctx, API, this.0)?.family.clone();
-    name(ctx, API, units, (out, size.0))
-}
-
-/// IDWriteTextFormat::GetLocaleNameLength。
-///
-/// # 契約
-/// - 拒む: 形式でないポインタなら `End`
-/// - 後: 地域の名前 (英字は小文字)の、終わりの 0 を含めない長さ @test(sake::guests dwformat::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
-pub(crate) fn get_locale_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
-    measured(format(ctx, "IDWriteTextFormat::GetLocaleNameLength", this.0)?.locale.len()).map(Reply::Return)
-}
-
-/// IDWriteTextFormat::GetLocaleName。
-///
-/// # 契約
-/// - 拒む: 形式でないポインタなら `End`。写し先が NULL なら `End`、書けなければ access violation
-/// - 後: 地域の名前 (英字は小文字)を [`name`] で写す @test(sake::guests dwformat::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
-pub(crate) fn get_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, size): (ComObject, Va, DataLength)) -> Result<Reply, End> {
-    const API: &str = "IDWriteTextFormat::GetLocaleName";
-    let units = format(ctx, API, this.0)?.locale.clone();
-    name(ctx, API, units, (out, size.0))
-}
 
 /// IDWriteTextFormat::SetTrimming。
 ///
@@ -104,91 +58,6 @@ pub(crate) fn get_trimming(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options, sign):
     if object != 0 && matches!(reply, Reply::Return(S_OK)) { methods(ctx, vec![Method::add_ref(object)], S_OK) } else { Ok(reply) }
 }
 
-/// 行の間隔を据える。
-///
-/// # 契約
-/// - 拒む: 形式でないポインタなら `End`
-/// - 後: 受ける間隔なら据えて S_OK、他は何も変えずに E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32, Spacing) -> Result<Reply, End>)]
-fn space(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, spacing: Spacing) -> Result<Reply, End> {
-    let format = format_mut(ctx, api, this)?;
-    let accepted = spacing.accepted();
-    if accepted {
-        format.spacing = spacing;
-    }
-    Ok(taken(accepted))
-}
-
-/// IDWriteTextFormat::SetLineSpacing。
-///
-/// # 契約
-/// - 拒む: 形式でないポインタなら `End`
-/// - 後: 受ける値なら、前に置く割合とフォントの間隔の使い方を 0 にして据えて S_OK、他は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber, SingleBits, SingleBits)) -> Result<Reply, End>)]
-pub(crate) fn set_line_spacing(ctx: &mut Ctx<'_, '_, Dwrite>, (this, method, height, baseline): (ComObject, EnumNumber, SingleBits, SingleBits)) -> Result<Reply, End> {
-    space(ctx, "IDWriteTextFormat::SetLineSpacing", this.0, Spacing::of([method.0, height.0, baseline.0, 0, 0]))
-}
-
-/// IDWriteTextFormat::GetLineSpacing。
-///
-/// # 契約
-/// - 拒む: 形式でないポインタなら `End`。書けなければ access violation
-/// - 後: 決め方・高さ・基線を順に書いて S_OK @test(sake::guests dwformat::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
-pub(crate) fn get_line_spacing(ctx: &mut Ctx<'_, '_, Dwrite>, (this, method, height, baseline): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
-    let [first, second, third, ..] = format(ctx, "IDWriteTextFormat::GetLineSpacing", this.0)?.spacing.words();
-    for (out, word) in [(method, first), (height, second), (baseline, third)] {
-        if let Err(reply) = ctx.write_or_raise(out, &word.to_le_bytes())? {
-            return Ok(reply);
-        }
-    }
-    Ok(Reply::Return(S_OK))
-}
-
-/// IDWriteTextFormat2::SetLineSpacing。
-///
-/// # 契約
-/// - 拒む: 形式でないポインタなら `End`。読めなければ access violation
-/// - 後: 受ける五つの値なら据えて S_OK。NULL と受けない値は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(crate) fn set_line_spacing_2(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDWriteTextFormat2::SetLineSpacing";
-    format(ctx, API, this.0)?;
-    if options.get() == 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    match ctx.read_or_raise::<[u32; 5]>(options)? {
-        Ok(words) => space(ctx, API, this.0, Spacing::of(words)),
-        Err(reply) => Ok(reply),
-    }
-}
-
-/// IDWriteTextFormat2::GetLineSpacing。
-///
-/// # 契約
-/// - 拒む: 形式でないポインタなら `End`。書けなければ access violation
-/// - 後: 五つの値を書いて S_OK @test(sake::guests dwformat::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(crate) fn get_line_spacing_2(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options): (ComObject, Va)) -> Result<Reply, End> {
-    let words = format(ctx, "IDWriteTextFormat2::GetLineSpacing", this.0)?.spacing.words();
-    given(ctx, options, &words)
-}
-
-/// IDWriteTextFormat::SetFontFallback。
-///
-/// # 契約
-/// - 拒む: 形式でないポインタなら `End`。NULL でない代わりのフォントなら `End`
-/// - 後: NULL (機械の代わりのフォント) を据えて S_OK @test(sake::guests dwformat::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, ComObject)) -> Result<Reply, End>)]
-pub(crate) fn set_font_fallback(ctx: &mut Ctx<'_, '_, Dwrite>, (this, fallback): (ComObject, ComObject)) -> Result<Reply, End> {
-    const API: &str = "IDWriteTextFormat::SetFontFallback";
-    format(ctx, API, this.0)?;
-    if fallback.0 != 0 {
-        return Err(unsupported(API, DwriteCase::GuestFallback));
-    }
-    Ok(Reply::Return(S_OK))
-}
-
 /// IDWriteTextFormat::GetFontCollection。
 ///
 /// # 契約
@@ -211,15 +80,4 @@ pub(crate) fn get_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (C
 pub(crate) fn get_font_fallback(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, WordOut)) -> Result<Reply, End> {
     format(ctx, "IDWriteTextFormat::GetFontFallback", this.0)?;
     answered(ctx, out, 0)
-}
-
-/// IDWriteTextFormat::GetFontAxisValueCount。
-///
-/// # 契約
-/// - 拒む: 形式でないポインタなら `End`
-/// - 後: 据えた軸の値の数 (CreateTextFormat の形式は 0) @test(sake::guests dwformat::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
-pub(crate) fn get_font_axis_value_count(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
-    format(ctx, "IDWriteTextFormat::GetFontAxisValueCount", this.0)?;
-    Ok(Reply::Return(0))
 }

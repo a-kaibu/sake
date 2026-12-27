@@ -58,7 +58,7 @@ pub(in crate::d2d1) fn draw_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, bitmap, p
         return Ok(Reply::Return(0));
     }
     paint(ctx, API, this.0, |dll, canvas| {
-        let held = crate::d2d1::bitmap::bitmap(dll, API, bitmap.0)?;
+        let held = crate::d2d1::bitmap::source(dll, API, bitmap.0)?;
         let drawing = Drawing { image: held.image.clone(), scale: held.scale, opacity, linear: sampling.0 == LAST_SAMPLING, opaque: false, extend: [Extend::Clamp; 2] };
         let planned = spread(&canvas, drawing, place, source).map_err(|case| unsupported(API, case))?;
         Ok(planned.map(|(placed, source)| Step::Fill(placed, Box::new(source))))

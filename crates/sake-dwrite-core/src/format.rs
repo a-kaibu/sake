@@ -7,10 +7,12 @@ use crate::real;
 
 mod calls;
 mod getters;
+mod memory;
 mod values;
 
 pub use calls::*;
 pub use getters::*;
+pub use memory::*;
 pub use values::{Design, Spacing, Trimming};
 
 /// 一つの番号を据えて読むだけの性質。

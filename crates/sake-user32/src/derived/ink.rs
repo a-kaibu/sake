@@ -30,7 +30,7 @@ use sake::win::{Reply, state};
 use super::super::defproc::{PRF_CLIENT, WM_CTLCOLOREDIT, WM_CTLCOLORSTATIC, WM_ERASEBKGND, WM_NCPAINT, WM_PRINTCLIENT};
 use super::super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::super::syscolor::{Color, rgb};
-use super::super::{Family, Hwnd, Point, family, needs};
+use super::super::{Family, Hwnd, Point, needs};
 use super::{Derived, EDIT_PROC as API};
 use super::field::{self, Field, Line, memo};
 use super::paint::Stage;
@@ -255,7 +255,7 @@ pub(super) fn slide(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Re
     if sent == field.sent() {
         return Ok(Reply::Return(TRUE));
     }
-    if !family::shown(ctx.dll(), hwnd) {
+    if !ctx.dll().windows.shown(hwnd) {
         return Err(unmeasured());
     }
     let mut steps = vec![Step::Succeed];
@@ -271,7 +271,7 @@ pub(super) fn slide(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Re
 /// - 後: このファイルの頭の順の列を始めて 1 @test(sake::wizard wizedit_matches_japanese_windows)
 /// - 失敗: 変えうる ctx — 挿入点を置いた後で止まる
 pub(super) fn gain(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Result<Reply, End> {
-    if field.active() || !family::shown(ctx.dll(), hwnd) {
+    if field.active() || !ctx.dll().windows.shown(hwnd) {
         return Err(unmeasured());
     }
     let (at, room) = if field.many() { (memo::caret(ctx, hwnd, field)?, memo::inside(ctx.dll(), hwnd)?) } else { caret(ctx, hwnd, field)? };

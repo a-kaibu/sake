@@ -1,5 +1,6 @@
 //! WAVE の再生の位置と能力の証明。
 
+use super::open::Route;
 use kome::Instant;
 
 use super::pcm::{Pcm, WaveFormat};
@@ -31,4 +32,17 @@ fn mci_capabilities() {
         Some(value) => assert!(if item == 4 { value == 0x20A } else { value <= 1 }),
         None => assert!(item == 0 || (item > 9 && item != 0x4001 && item != 0x4002)),
     }
+}
+
+/// 番号の先は 0 と WAVE_MAPPER だけで、先の番号から同じ先へ戻る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn wave_routes() {
+    let id: u32 = kani::any();
+    match Route::of(id) {
+        Some(route) => assert_eq!(route.id(), id),
+        None => assert!(id != 0 && id != u32::MAX),
+    }
+    let route: Route = kani::any();
+    assert_eq!(Route::of(route.id()), Some(route));
 }

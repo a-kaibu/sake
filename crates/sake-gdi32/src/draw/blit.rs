@@ -5,11 +5,12 @@ use sake::guest::Va;
 use sake::win::args::{Coord, DataLength, Extent, Hbitmap, Hdc, Number, RasterOp};
 
 use crate::cases::Gdi32Case;
-use sake_raster::gdi::colormap::Colormap;
-use sake_raster::gdi::gradient::{self, Corner, Dither, Ink, Ramp, Shade, Span};
+use sake_raster::gdi::gradient::{self, Corner};
+use sake_gdi32_core::blt::{Figures, Gradient};
 use crate::mapping::{Mapped as _, Shift};
-use crate::surface::{Operands, Region};
+use crate::surface::Operands;
 use super::pixel::{Mix, Placing, mix_of};
+use sake_gdi32_core::blt::{self, Source};
 use super::rows::replace;
 use sake_gdi32_core::parallelogram::{Parallelogram, Pick, Shape};
 use sake_gdi32_core::rows::Rows;
@@ -17,7 +18,7 @@ use sake_gdi32_core::stencil::Stencil;
 use sake_gdi32_core::stretch::Stretch;
 use sake_raster::gdi::halftone;
 use super::*;
-use sake_gdi32_core::transfer::{Elements, Move, Reach, halftone_fits, row_len, sized_area, vertex_bytes};
+use sake_gdi32_core::transfer::{Elements, Move, halftone_fits, sized_area, vertex_bytes};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Gdi;
@@ -82,7 +83,7 @@ pub(crate) fn bit_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, sour
     if let Some(pat) = &input.pat {
         // 裏の画面に描いた文字は、写した先でも読める。
         let moved = if code == SRCCOPY { texts::carried(ctx, API, &input.source, (&input.target, input.area), input.shift)? } else { Vec::new() };
-        blit(ctx, API, &input.target, input.area, (&input.source.pixels, input.mix, input.shift), (code, pat))?;
+        blit(ctx, API, &input.target, input.area, Source { pixels: &input.source.pixels, mix: input.mix, shift: input.shift }, (code, pat))?;
         texts::carry(ctx, API, &input.target, moved)?;
     }
     Ok(Reply::Return(TRUE))
@@ -104,36 +105,12 @@ pub(super) fn blit_entry(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rop: u32
     Ok(Some((code, input)))
 }
 
-/// 転送の矩形の並びごとに、転送元の画素を全て読んだ並び (書くのは呼び出し側)。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, Area, (&Pixels, Mix, (i64, i64))) -> Result<Vec<(Area, Vec<u32>)>, End>)]
-pub(super) fn read_blit_parts(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, (source, mix, (dx, dy)): (&Pixels, Mix, (i64, i64))) -> Result<Vec<(Area, Vec<u32>)>, End> {
-    let mut parts = Vec::new();
-    for part in target.clip.intersect(area).areas() {
-        let from = part.shift(Point { x: dx, y: dy });
-        if from.intersect(source.layout().bounds()) != from {
-            return Err(unsupported(api, Gdi32Case::BltOutsideSourceBitmap));
-        }
-        parts.push((*part, source_pixels(ctx, api, source, from, (&target.pixels, mix, Placing::Copied))?));
-    }
-    Ok(parts)
-}
-
-/// 転送元の画素を ROP で転送先の clip と重なる矩形へ写す。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, Area, (&Pixels, Mix, (i64, i64)), (u8, &Pattern)) -> Result<(), End>)]
-pub(super) fn blit(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, (source, mix, (dx, dy)): (&Pixels, Mix, (i64, i64)), (code, pat): (u8, &Pattern)) -> Result<(), End> {
-    // 転送元のビットマップの外に写る画素は描かない (guest/bmpmake.golden の copied)。
-    let within = Reach { area, bounds: source.layout().bounds() }.within(sake_geom::Point { x: dx, y: dy });
-    let parts = read_blit_parts(ctx, api, target, within, (source, mix, (dx, dy)))?;
-    for (part, pixels) in parts {
-        if code == SRCCOPY {
-            let width = row_len(part).ok_or(state("転送元の画素の数"))?;
-            replace(ctx, &target.pixels, part, &Rows::packed(&pixels, width))?;
-            continue;
-        }
-        let mut next = pixels.into_iter();
-        let pat = pat.laid(part, Reading::of_rop3(code)).map_err(|halt| stopped("GDI の描画", halt))?;
-        paint(ctx, &target.pixels, part, |x, y, old| Ok(rop3(code, Operands { pattern: pat.at(Point { x, y }), source: next.next().ok_or(state("転送元の画素の数"))?, destination: old })))?;
-    }
+/// 転送元の画素を ROP で転送先の clip と重なる矩形へ写し ([`blt::blit`])、写した画素の数をホストへ知らせる。
+pub(super) fn blit(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, source: Source<'_>, raster: (u8, &Pattern)) -> Result<(), End> {
+    let process = ctx.core().process;
+    let (gdi, _, _, env) = ctx.layers();
+    let copied = blt::blit(gdi, &mut sake::win::step::Guest::new(env, process), target, area, source, raster).map_err(|halt| stopped(api, halt))?;
+    ctx.env().drew(copied);
     Ok(())
 }
 
@@ -171,7 +148,10 @@ pub(crate) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, sou
         }
     };
     // 転送の矩形の並びごとに、転送元を全部読んでから書く。マスクの位置は転送先の矩形の原点からのずれ。
-    let parts = read_blit_parts(ctx, API, &target, area, (&source.pixels, input.mix, shift))?;
+    let process = ctx.core().process;
+    let (gdi, _, _, env) = ctx.layers();
+    let from = Source { pixels: &source.pixels, mix: input.mix, shift };
+    let parts = blt::read_parts(gdi, &mut sake::win::step::Guest::new(env, process), &target, area, from).map_err(|halt| stopped(API, halt))?;
     let stencil = mask_pixels.as_ref().map(|mask| (Stencil { size: Size { width: mask.width, height: mask.height }, origin: sake_geom::Point { x: area.left, y: area.top }, start: sake_geom::Point { x: mx.0, y: my.0 } }, mask));
     for (part, pixels) in parts {
         let mut next = pixels.into_iter();
@@ -295,6 +275,11 @@ impl Vertex {
     }
 }
 
+/// GRADIENT_FILL_RECT_V。
+const RECT_V: u32 = 1;
+/// GRADIENT_FILL_TRIANGLE。
+const TRIANGLES: u32 = 2;
+
 /// GradientFill と GdiGradientFill: 矩形と三角形のグラデーション。
 ///
 /// 実機で測った規則 (guest/gdigrad.golden、guest/msimg.golden、guest/gradtri.golden、guest/gradrect.golden):
@@ -327,106 +312,17 @@ pub fn fill_gradient(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, vertice
     let Some(extent) = gradient::extent(&corners, indices.iter().copied()) else { return Ok(Reply::Return(FALSE)) };
     let clipped = target.clip.intersect(extent);
     let Some(bounds) = clipped.bounds() else { return Ok(Reply::Return(TRUE)) };
-    let map = colormap_of(&target.pixels);
-    let ink = ink_of(&target.pixels, map.as_ref(), ctx.dll().halftone_palette(target.dc.palette));
-    if mode.0 == TRIANGLES {
+    let halftone_palette = ctx.dll().halftone_palette(target.dc.palette);
+    let figures = if mode.0 == TRIANGLES {
         let mesh: Vec<[u32; 3]> = indices.as_chunks::<3>().0.to_vec();
-        let (shades, drawn) = gradient::triangles(corners, &mesh, extent, bounds);
-        for shade in &shades {
-            gradient_triangle(ctx, &target, &clipped, ink, shade)?;
-        }
-        return Ok(Reply::Return(if drawn { TRUE } else { FALSE }));
-    }
-    for &[first, second] in indices.as_chunks::<2>().0 {
-        let (Some(first), Some(second)) = (corners.get(host_len(first)).copied(), corners.get(host_len(second)).copied()) else { continue };
-        gradient_rect(ctx, &target, &clipped, ink, &gradient::rectangle([first, second], mode.0 == RECT_V))?;
-    }
-    Ok(Reply::Return(TRUE))
-}
-
-/// 面の色表の逆引きの表。直の色の面は `None`。
-///
-/// # 契約
-/// - 後: 上の通り @test(sake::guests gradpal::the_default_host_matches_windows)
-fn colormap_of(pixels: &Pixels) -> Option<Colormap> {
-    pixels.layout().depth().masks().is_none().then(|| {
-        let colors: Vec<[u8; 3]> = pixels.palette().iter().map(|quad| quad.rgb()).map(|color| [color.red, color.green, color.blue]).collect();
-        Colormap::new(&colors)
-    })
-}
-
-/// グラデーションを塗る面の画素の形式。`map` は [`colormap_of`] の表で、`halftone` は DC のパレットが中間調のパレットか。
-/// 白黒のビットマップには何も描かれないので `None` (GradientFill は TRUE を返して画素を変えない。guest/gradpal.golden)。
-///
-/// # 契約
-/// - 後: 上の通り @test(sake::guests gradrect::the_default_host_matches_windows) @test(sake::guests gradpal::the_default_host_matches_windows)
-fn ink_of<'a>(pixels: &Pixels, map: Option<&'a Colormap>, halftone: bool) -> Option<Ink<'a>> {
-    if matches!(pixels, Pixels::Device { format: Format::Mono, .. }) {
-        return None;
-    }
-    match pixels.layout().depth() {
-        Depth::Indexed1 => map.map(|map| Ink::Indexed(map, Dither::Bilevel)),
-        Depth::Indexed4 => map.map(|map| Ink::Indexed(map, Dither::Cube3)),
-        Depth::Indexed8 => map.map(|map| Ink::Indexed(map, if halftone { Dither::Cube6 } else { Dither::Cube3 })),
-        Depth::Rgb555 => Some(Ink::Rgb555),
-        Depth::Rgb565 => Some(Ink::Rgb565),
-        Depth::Rgb24 => Some(Ink::Bgr24),
-        Depth::Rgb32 => Some(Ink::Bgra32),
-    }
-}
-
-/// 一行の区間の `part` の中の画素を塗る。
-///
-/// # 契約
-/// - 拒む: 帯を読み書きできないか、番号の色の面で逆引きの表に書かれないますの色なら `End`
-/// - 後: `part` の中の区間の画素を [`gradient::Span::at`] の色にする。`ink` が `None` なら何も変えない @test(sake::guests gradtri::the_default_host_matches_windows) @test(sake::guests gradrect::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 書けない帯の前の画素を書いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, Area, Option<Ink>, i64, &Span) -> Result<(), End>)]
-fn gradient_span(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, part: Area, ink: Option<Ink<'_>>, y: i64, span: &Span) -> Result<(), End> {
-    let row = Area { left: span.left.max(part.left), top: y, right: span.right.min(part.right), bottom: y.saturating_add(1) };
-    let Some(ink) = ink.filter(|_| row.left < row.right) else { return Ok(()) };
-    paint(ctx, &target.pixels, row, |x, y, _| ink.encode(span.at(i64::from(x)), Point { x: i64::from(x), y: i64::from(y) }).ok_or(unsupported("GradientFill", Gdi32Case::GradientColorOffTable)))
-}
-
-/// 三角形の clip の中の画素を塗る。
-///
-/// # 契約
-/// - 前: `ink` は `target` の面の形式
-/// - 拒む: 帯を読み書きできなければ `End`
-/// - 後: `clip` の中の区間の画素を塗る @test(sake::guests gradtri::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 前の行を書いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &Region, Option<Ink>, &Shade) -> Result<(), End>)]
-fn gradient_triangle(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, clip: &Region, ink: Option<Ink<'_>>, shade: &Shade) -> Result<(), End> {
-    let (top, bottom) = shade.rows();
-    for part in clip.areas() {
-        for y in top.max(part.top)..bottom.min(part.bottom) {
-            let Some(span) = shade.span(y) else { continue };
-            gradient_span(ctx, target, *part, ink, y, &span)?;
-        }
-    }
-    Ok(())
-}
-
-/// GRADIENT_FILL_RECT_V。
-const RECT_V: u32 = 1;
-/// GRADIENT_FILL_TRIANGLE。
-const TRIANGLES: u32 = 2;
-
-/// 矩形の clip の中の画素を塗る。
-///
-/// # 契約
-/// - 前: `ink` は `target` の面の形式
-/// - 拒む: 帯を読み書きできなければ `End`
-/// - 後: `clip` の中の画素を [`Ramp::span`] の色にする @test(sake::guests msimg::the_default_host_matches_windows) @test(sake::guests gradrect::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 前の行を書いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &Region, Option<Ink>, &Ramp) -> Result<(), End>)]
-fn gradient_rect(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, clip: &Region, ink: Option<Ink<'_>>, ramp: &Ramp) -> Result<(), End> {
-    for part in clip.intersect(ramp.area()).areas() {
-        for y in part.top..part.bottom {
-            gradient_span(ctx, target, *part, ink, y, &ramp.span(y))?;
-        }
-    }
-    Ok(())
+        Figures::Triangles(mesh)
+    } else {
+        Figures::Rectangles { pairs: indices.as_chunks::<2>().0.to_vec(), vertical: mode.0 == RECT_V }
+    };
+    let process = ctx.core().process;
+    let (gdi, _, _, env) = ctx.layers();
+    let drawn = Gradient { corners, figures, extent, halftone_palette }.draw(gdi, &mut sake::win::step::Guest::new(env, process), &target, &clipped, bounds).map_err(|halt| stopped(api, halt))?;
+    Ok(Reply::Return(if drawn { TRUE } else { FALSE }))
 }
 
 /// # 契約
@@ -500,7 +396,7 @@ pub(crate) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, 
     if swidth.0 != 0 && sheight.0 != 0 && width.0 != 0 && height.0 != 0 && srect.intersect(input.source.pixels.layout().bounds()) != srect {
         return Err(unsupported(API, Gdi32Case::BltOutsideSourceBitmap));
     }
-    let placing = Placing::between((width.0.cast_unsigned(), height.0.cast_unsigned()), (swidth.0.cast_unsigned(), sheight.0.cast_unsigned()));
+    let placing = Placing::of_scaled((width.0, height.0) != (swidth.0, sheight.0));
     let pixels = if width.0 != 0 && height.0 != 0 && swidth.0 != 0 && sheight.0 != 0 { source_pixels(ctx, API, &input.source.pixels, srect, (&input.target.pixels, input.mix, placing))? } else { Vec::new() };
     // 転送先の画素ごとに転送元を選ぶ。縮む方向ではモードに従って畳む。
     let (sw, sh) = (i64::from(swidth.0), i64::from(sheight.0));

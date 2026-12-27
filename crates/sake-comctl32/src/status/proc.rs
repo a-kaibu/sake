@@ -10,7 +10,9 @@ const WM_DESTROY: u32 = 0x0002;
 const WM_MOVE: u32 = 0x0003;
 const WM_SIZE: u32 = 0x0005;
 const WM_SHOWWINDOW: u32 = 0x0018;
+const WM_SETFONT: u32 = 0x0030;
 const WM_GETFONT: u32 = 0x0031;
+const WM_PAINT: u32 = 0x000F;
 const WM_WINDOWPOSCHANGING: u32 = 0x0046;
 const WM_WINDOWPOSCHANGED: u32 = 0x0047;
 const WM_STYLECHANGING: u32 = 0x007C;
@@ -54,8 +56,8 @@ fn create(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, structure: u32) -> Result<
     };
     let version6 = needs::is_version6(ctx)?;
     let font = sake_user32::controls::create(&mut ctx.on::<User>())?;
-    let (_, tall) = sake_user32::controls::size(&mut ctx.on::<User>(), API, font, b"")?;
-    let state = Status { parts: vec![Part { end: -1, text }], font: font.0, version6, height: status::height(tall, version6) };
+    let (tall, leading) = sake_user32::controls::tall_and_leading(&mut ctx.on::<User>(), API, font)?;
+    let state = Status { parts: vec![Part { end: -1, text }], font: font.0, lent: false, version6, height: status::height(status::Letters { tall, leading }, version6) };
     ctx.dll_mut().statuses.insert(hwnd, state);
     user32(ctx, "SendMessageW", vec![parent.0, WM_NOTIFYFORMAT, hwnd, NF_QUERY], Stage::Notified(hwnd))
 }
@@ -63,7 +65,7 @@ fn create(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, structure: u32) -> Result<
 /// msctls_statusbar32 の手続き。
 ///
 /// # 契約
-/// - 拒む: 画面に出す描画のメッセージ、測っていないメッセージと引数、状態の無いウィンドウへの SB_* なら `End`
+/// - 拒む: wParam が 0 の WM_PAINT、測っていないメッセージと引数、状態の無いウィンドウへの SB_* なら `End`
 /// - 後: 作成・破棄・位置のメッセージは DefWindowProcW と同じ、SB_* は帯の状態を読み書きする @test(sake::guests statusbar::the_default_host_matches_windows) @test(sake::guests statusbar6::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 呼んだ user32 の関数の失敗
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
@@ -72,7 +74,7 @@ pub(crate) fn status_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wpara
     match message.0 {
         WM_CREATE => create(ctx, window, pointer),
         WM_NCDESTROY => {
-            if let Some(Status { font, .. }) = ctx.dll_mut().statuses.remove(&window) {
+            if let Some(Status { font, lent: false, .. }) = ctx.dll_mut().statuses.remove(&window) {
                 sake_user32::controls::delete(&mut ctx.on::<User>(), sake_gdi32::Hgdi(font));
             }
             Ok(Reply::Return(0))
@@ -81,6 +83,8 @@ pub(crate) fn status_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wpara
             user32(ctx, "DefWindowProcW", vec![window, message.0, value, pointer], Stage::Defaulted)
         }
         WM_SIZE => settle(ctx, window),
+        WM_PAINT => draw::paint(ctx, window, value),
+        WM_SETFONT => draw::set_font(ctx, window, value),
         WM_GETFONT => Ok(Reply::Return(held(ctx.dll_mut(), window)?.font)),
         SB_SETPARTS => parts::set(ctx, window, value, pointer),
         SB_GETPARTS => parts::ends(ctx, window, value, pointer),

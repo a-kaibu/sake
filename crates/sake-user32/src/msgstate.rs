@@ -62,7 +62,7 @@ const fn status(flags: u32, waiting: u32, fresh: u32) -> Option<u32> {
 pub(super) fn waiting(user: &User, thread: ThreadId, now: Instant) -> Result<u32, End> {
     let queue = user.queues.get(&thread).ok_or(state("メッセージの列が無い"))?;
     let timer = user.timers.iter().any(|timer| timer.thread == thread && timer.fires() <= now);
-    let paint = user.windows.iter().any(|(hwnd, window)| window.thread == thread && user.dirty(*hwnd) && super::family::shown(user, *hwnd));
+    let paint = user.windows.iter().any(|(hwnd, window)| window.thread == thread && user.dirty(*hwnd) && user.windows.shown(*hwnd));
     Ok(queue.waiting() | if timer { QS_TIMER } else { 0 } | if paint { QS_PAINT } else { 0 })
 }
 
@@ -74,7 +74,7 @@ pub(super) fn waiting(user: &User, thread: ThreadId, now: Instant) -> Result<u32
 pub(super) fn fresh(user: &User, thread: ThreadId, now: Instant) -> Result<u32, End> {
     let changes = user.queues.get(&thread).ok_or(state("メッセージの列が無い"))?.changes();
     let timer = user.timers.iter().any(|timer| timer.thread == thread && timer.fires() <= now && changes.timer(timer.fires()));
-    let paint = user.windows.iter().any(|(hwnd, window)| window.thread == thread && user.newly_dirty(*hwnd) && super::family::shown(user, *hwnd));
+    let paint = user.windows.iter().any(|(hwnd, window)| window.thread == thread && user.newly_dirty(*hwnd) && user.windows.shown(*hwnd));
     Ok(changes.pending(u32::MAX) | if timer { QS_TIMER } else { 0 } | if paint { QS_PAINT } else { 0 })
 }
 
@@ -99,7 +99,7 @@ pub(super) fn painted_noticed(user: &mut User, thread: ThreadId) {
 /// - 後: 更新の領域の新しい印がある見えるウィンドウ @test(sake::guests inputstate::the_default_host_matches_windows)
 fn freshly_painted(user: &User, thread: ThreadId) -> Option<Hwnd> {
     for (hwnd, window) in &user.windows {
-        if window.thread == thread && user.newly_dirty(*hwnd) && super::family::shown(user, *hwnd) {
+        if window.thread == thread && user.newly_dirty(*hwnd) && user.windows.shown(*hwnd) {
             return Some(*hwnd);
         }
     }

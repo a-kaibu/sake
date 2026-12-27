@@ -21,6 +21,7 @@ flux-rs.workspace = true
 sake-geom.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true
+sake-text.workspace = true
 sake-winapi.workspace = true
 sake-win64.workspace = true
 

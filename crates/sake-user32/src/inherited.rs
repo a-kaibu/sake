@@ -110,7 +110,7 @@ fn holder(user: &User, api: &'static str, hwnd: u32) -> Result<Holder, End> {
     let Family::Child { parent, .. } = window.family else {
         return Err(unsupported(api, User32Case::ControlProcOnOtherWindow));
     };
-    Ok(Holder { hwnd: Hwnd(hwnd), parent, style: window.style, visible: super::family::shown(user, Hwnd(hwnd)) })
+    Ok(Holder { hwnd: Hwnd(hwnd), parent, style: window.style, visible: user.windows.shown(Hwnd(hwnd)) })
 }
 
 /// 元の手続きが読まない、アプリケーションの間の番号 (WM_APP から 0xBFFF) のメッセージか。Delphi の VCL は、親へ来た知らせを
