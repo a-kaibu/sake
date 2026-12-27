@@ -81,10 +81,13 @@ static DWORD start_of(const Made *made, DWORD level) {
 }
 
 /* 0 でない画素のある行を、行の番号、初めの列、そこからの画素で書く。 */
+/* 0 でなければ、UnlockRect で画素を書き出さない。 */
+static int hidden;
+
 static void shown_level(const Made *made, DWORD level) {
     DWORD width = side(made->width, level), height = side(made->height, level), x, y;
     const DWORD *from = made->pixels + start_of(made, level);
-    for (y = 0; y < height; y++) {
+    for (y = 0; y < height && !hidden; y++) {
         const DWORD *row = from + y * width;
         DWORD first = width, last = 0;
         for (x = 0; x < width; x++) {

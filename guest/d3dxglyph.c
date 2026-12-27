@@ -1,43 +1,29 @@
 /*
- * ID3DXFont の字のテクスチャと描画。d3dxfont.c の偽の装置を使う。
+ * ID3DXFont の字のテクスチャ。d3dxfont.c の偽の装置を使う。
  *
- * GetGlyphData の答え、字のテクスチャに書く画素、DrawTextW が装置に呼ぶ方法と、同じ DC の GetGlyphOutlineW の字の形を並べる。
+ * GetGlyphData の答え、Preload の四つの関数が装置に呼ぶ方法と、字のテクスチャに書く画素を並べる。
  */
 #define D3DXGLYPH
 #include "d3dxfont.c"
 
 typedef HRESULT(WINAPI *PRELOAD)(void *, UINT, UINT);
 typedef HRESULT(WINAPI *GLYPH)(void *, UINT, void **, void *, void *);
-typedef HRESULT(WINAPI *PRELOAD_TEXT)(void *, const WCHAR *, INT);
-typedef INT(WINAPI *DRAW_TEXT)(void *, void *, const WCHAR *, INT, void *, DWORD, DWORD);
+typedef HRESULT(WINAPI *PRELOAD_TEXT_A)(void *, const char *, INT);
+typedef HRESULT(WINAPI *PRELOAD_TEXT_W)(void *, const WCHAR *, INT);
 
-IMPORT BOOL WINAPI GetCharABCWidthsI(HDC dc, UINT first, UINT count, const unsigned short *glyphs, void *abc);
 IMPORT DWORD WINAPI GetGlyphIndicesW(HDC dc, const WCHAR *text, int count, unsigned short *glyphs, DWORD flags);
-IMPORT DWORD WINAPI GetGlyphOutlineW(HDC dc, UINT code, UINT format, void *metrics, DWORD size, void *buffer, const void *matrix);
 
-/* GetGlyphOutlineW(GGO_GLYPH_INDEX) の GLYPHMETRICS と形。 */
-static void outline(void *dc, unsigned short glyph, UINT format) {
-    static const DWORD identity[4] = {0x00010000u, 0, 0, 0x00010000u};
-    static DWORD bits[512];
-    DWORD metrics[5];
-    DWORD size;
-    fill(metrics, 0, 5);
-    fill(bits, 0, 512);
-    size = GetGlyphOutlineW(dc, glyph, format | 0x80u, metrics, sizeof bits, bits, identity);
-    put("outline ");
-    put_hex(format);
-    put(" ");
-    put_hex(glyph);
-    put(" = ");
-    put_hex(size);
-    put("\r\n");
-    if (size != 0xFFFFFFFFu && size <= sizeof bits) {
-        words("gm", metrics, 5);
-        words("bits", bits, size / 4);
-    }
+/* テクスチャの番号と、左上、右下の隅、下の端の画素。 */
+static void corners(const Made *made) {
+    DWORD seen[4];
+    seen[0] = made->number;
+    seen[1] = made->pixels[0];
+    seen[2] = made->pixels[made->width * made->height - 1];
+    seen[3] = made->pixels[made->width * (made->height - 1)];
+    words("corners", seen, 4);
 }
 
-static void glyph_data(unsigned short glyph) {
+static void glyph_data(UINT glyph) {
     DWORD box[4], cell[2];
     void *texture = NULL;
     fill(box, 0, 4);
@@ -46,108 +32,99 @@ static void glyph_data(unsigned short glyph) {
     put(texture != NULL ? "texture\r\n" : "no texture\r\n");
     words("box", box, 4);
     words("cell", cell, 2);
-}
-
-static void drawn(const char *what, const WCHAR *text, DWORD flags, DWORD color) {
-    DWORD rect[4];
-    rect[0] = 10;
-    rect[1] = 20;
-    rect[2] = 300;
-    rect[3] = 200;
-    put(what);
-    put(" = ");
-    put_hex((DWORD)METHOD(font, 15, DRAW_TEXT)(font, NULL, text, -1, rect, flags, color));
-    put("\r\n");
-    words("rect", rect, 4);
-}
-
-static void one_face(INT height, UINT weight, const WCHAR *face) {
-    static const WCHAR text[] = L"Ag i";
-    static const WCHAR lines[] = L"To AV\nfi y";
-    unsigned short glyphs[4];
-    DWORD i;
-    void *dc;
-    made_count = 0;
-    vertex_made = 0;
-    block_made = 0;
-    index_made = 0;
-    font = NULL;
-    said("Create", D3DXCreateFontW(&device, height, 0, weight, 1, 0, 1, 0, 0, 0, face, &font));
-    if (font == NULL) {
-        return;
+    if (texture != NULL) {
+        corners((const Made *)texture);
     }
-    dc = ((void *(WINAPI *)(void *))(*(void ***)font)[8])(font);
-    GetGlyphIndicesW(dc, text, 4, glyphs, 0);
-    for (i = 0; i < 4; i++) {
-        outline(dc, glyphs[i], 1); /* GGO_BITMAP */
-        outline(dc, glyphs[i], 6); /* GGO_GRAY8_BITMAP */
-    }
-    said("PreloadTextW", METHOD(font, 13, PRELOAD_TEXT)(font, text, -1));
-    for (i = 0; i < 4; i++) {
-        glyph_data(glyphs[i]);
-    }
-    said("PreloadCharacters", METHOD(font, 10, PRELOAD)(font, 'B', 'C'));
-    drawn("DrawTextW calc", text, 0x400, 0xFFFFFFFFu);
-    drawn("DrawTextW", text, 0, 0xFF00FF00u);
-    drawn("DrawTextW lines", lines, 0x1u | 0x4u, 0x80FF0000u);
-    plain_font("Release", 2);
 }
 
-/* 形を読まずに、GetGlyphOutlineW(GGO_GLYPH_INDEX) の戻り値と GLYPHMETRICS。 */
-static void sized(void *dc, unsigned short glyph, UINT format) {
-    static const DWORD identity[4] = {0x00010000u, 0, 0, 0x00010000u};
-    DWORD gm[5];
-    fill(gm, 0, 5);
-    put("sized ");
-    put_hex(format);
-    put(" = ");
-    put_hex(GetGlyphOutlineW(dc, glyph, format | 0x80u, gm, 0, NULL, identity));
-    put("\r\n");
-    words("gm", gm, 5);
-}
-
-/* 字の置き方の式を決めるための、多くの字の寸法と GetGlyphData の箱。 */
-static void placed(INT height, const WCHAR *face) {
-    static const WCHAR text[] = L"ABIJMWijl.,'-_mw1fgy@|";
-    unsigned short glyphs[22];
-    DWORD metrics[15], widths[3];
-    DWORD i;
-    void *dc;
+static int created(INT height, const WCHAR *face) {
     made_count = 0;
     vertex_made = 0;
     block_made = 0;
     index_made = 0;
     font = NULL;
     said("Create", D3DXCreateFontW(&device, height, 0, 400, 1, 0, 1, 0, 0, 0, face, &font));
-    if (font == NULL) {
+    return font != NULL;
+}
+
+/* 字の置き方: 一字ずつ GetGlyphData で読み込む。 */
+static void placed(INT height, const WCHAR *face) {
+    static const WCHAR text[] = L"ABIJMWijl.,'-_mw1fgy@| ";
+    unsigned short glyphs[23];
+    DWORD metrics[15];
+    DWORD i;
+    void *dc;
+    if (!created(height, face)) {
         return;
     }
     dc = ((void *(WINAPI *)(void *))(*(void ***)font)[8])(font);
     fill(metrics, 0, 15);
     GetTextMetricsW(dc, metrics);
     words("metrics", metrics, 15);
-    GetGlyphIndicesW(dc, text, 22, glyphs, 0);
-    for (i = 0; i < 22; i++) {
-        sized(dc, glyphs[i], 1); /* GGO_BITMAP */
-        sized(dc, glyphs[i], 6); /* GGO_GRAY8_BITMAP */
-        fill(widths, 0, 3);
-        GetCharABCWidthsI(dc, glyphs[i], 1, NULL, widths);
-        words("abc", widths, 3);
+    GetGlyphIndicesW(dc, text, 23, glyphs, 0);
+    for (i = 0; i < 23; i++) {
         glyph_data(glyphs[i]);
     }
+    glyph_data(glyphs[0]);
     plain_font("Release", 2);
+}
+
+/* 読み込む四つの関数の順と、引数の端。 */
+static void preloads(void) {
+    static const WCHAR text[] = L"Ag iA";
+    DWORD i;
+    void *texture = NULL;
+    void *dc;
+    unsigned short glyphs[5];
+    if (!created(16, L"MS Gothic")) {
+        return;
+    }
+    dc = ((void *(WINAPI *)(void *))(*(void ***)font)[8])(font);
+    GetGlyphIndicesW(dc, text, 5, glyphs, 0);
+    words("indices", (const DWORD *)glyphs, 2);
+    said("PreloadTextW NULL", METHOD(font, 13, PRELOAD_TEXT_W)(font, NULL, -1));
+    said("PreloadTextW 0", METHOD(font, 13, PRELOAD_TEXT_W)(font, text, 0));
+    said("PreloadTextA NULL", METHOD(font, 12, PRELOAD_TEXT_A)(font, NULL, -1));
+    said("PreloadTextW 2", METHOD(font, 13, PRELOAD_TEXT_W)(font, text, 2));
+    said("PreloadTextW", METHOD(font, 13, PRELOAD_TEXT_W)(font, text, -1));
+    said("PreloadTextA", METHOD(font, 12, PRELOAD_TEXT_A)(font, "xiy", -1));
+    said("PreloadCharacters", METHOD(font, 10, PRELOAD)(font, 'B', 'D'));
+    said("PreloadCharacters again", METHOD(font, 10, PRELOAD)(font, 'A', 'B'));
+    said("PreloadCharacters reversed", METHOD(font, 10, PRELOAD)(font, 'F', 'E'));
+    said("PreloadGlyphs", METHOD(font, 11, PRELOAD)(font, 0, 4));
+    said("PreloadGlyphs reversed", METHOD(font, 11, PRELOAD)(font, 9, 8));
+    for (i = 0; i < 2; i++) {
+        said("GetGlyphData NULL", METHOD(font, 9, GLYPH)(font, glyphs[i * 2], NULL, NULL, NULL));
+    }
+    said("GetGlyphData far", METHOD(font, 9, GLYPH)(font, 0xFFFF, &texture, NULL, NULL));
+    put(texture != NULL ? "texture\r\n" : "no texture\r\n");
+    glyph_data(0xFFFE);
+    plain_font("Release", 2);
+}
+
+/* テクスチャが満ちた後。升目が 64 の書体は 1 枚に 16 字。 */
+static void overflowed(void) {
+    DWORD i;
+    if (!created(-40, L"Verdana")) {
+        return;
+    }
+    hidden = 1;
+    said("PreloadGlyphs", METHOD(font, 11, PRELOAD)(font, 3, 40));
+    for (i = 3; i <= 40; i++) {
+        glyph_data(i);
+    }
+    plain_font("Release", 2);
+    hidden = 0;
 }
 
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     page = 4;
-    one_face(16, 400, L"MS Gothic");
-    one_face(-20, 400, L"Verdana");
-    one_face(32, 400, L"Microsoft Sans Serif");
     placed(16, L"MS Gothic");
     placed(-20, L"Verdana");
-    placed(32, L"Microsoft Sans Serif");
     placed(-13, L"Segoe UI");
+    preloads();
+    overflowed();
     put("d3dxglyph: end\r\n");
     ExitProcess(42);
 }
