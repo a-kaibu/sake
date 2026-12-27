@@ -144,6 +144,28 @@ static void clear(void) {
 #define TYPE_SAMPLER2D 12
 #define TYPE_VOID 0
 
+/* 表の定数の並び: 0 は名前の順 (fxc の並べ方)、1 は書いた順、2 は書いた順の逆。 */
+static DWORD order;
+
+static int before(const char *a, const char *b) {
+    while (*a != 0 && *a == *b) {
+        a++;
+        b++;
+    }
+    return (BYTE)*a < (BYTE)*b;
+}
+
+static void sort_by_name(WANTED *list, DWORD n) {
+    DWORD i, j;
+    for (i = 1; i < n; i++) {
+        for (j = i; j > 0 && before(list[j].name, list[j - 1].name); j--) {
+            WANTED swap = list[j];
+            list[j] = list[j - 1];
+            list[j - 1] = swap;
+        }
+    }
+}
+
 static void standard(DWORD version) {
     static WANTED list[16];
     DWORD members, value, n = 0, at;
@@ -177,6 +199,15 @@ static void standard(DWORD version) {
     list[n++] = (WANTED){"tint", FLOAT_SET, 16, 1, float4, value};
     /* 表の形より使うレジスタが少ない行列。 */
     list[n++] = (WANTED){"short", FLOAT_SET, 17, 2, type(COLUMN_MATRIX, TYPE_FLOAT, 4, 4, 1, 0, 0), 0};
+    if (order == 0) {
+        sort_by_name(list, n);
+    } else if (order == 2) {
+        for (at = 0; at < n / 2; at++) {
+            WANTED swap = list[at];
+            list[at] = list[n - 1 - at];
+            list[n - 1 - at] = swap;
+        }
+    }
     build(version, list, n);
 }
 
@@ -326,7 +357,6 @@ static void named(void *table) {
     handle("light>dir", METHOD(table, 9, NAMED_OF)(table, light, "dir"));
     handle("light>[1].power", METHOD(table, 9, NAMED_OF)(table, light, "[1].power"));
     handle("light>nothing", METHOD(table, 9, NAMED_OF)(table, light, "nothing"));
-    handle("null name", METHOD(table, 9, NAMED_OF)(table, NULL, NULL));
     handle("by string", METHOD(table, 10, CHILD_OF)(table, "weights", 1));
     handle("child of string", METHOD(table, 8, CHILD_OF)(table, "light", 0));
     handle("child of nothing", METHOD(table, 8, CHILD_OF)(table, "nothing", 0));
@@ -337,7 +367,6 @@ static void named(void *table) {
     line("sampler maps[1]", METHOD(table, 7, SAMPLER_OF)(table, "maps[1]"));
     line("sampler color", METHOD(table, 7, SAMPLER_OF)(table, "color"));
     line("sampler nothing", METHOD(table, 7, SAMPLER_OF)(table, "nothing"));
-    line("sampler null", METHOD(table, 7, SAMPLER_OF)(table, NULL));
 }
 
 /* GetConstantDesc の数と失敗。 */
@@ -410,20 +439,23 @@ static void broken(const char *name, DWORD at, DWORD value) {
     made(name, code);
 }
 
-static void broken_cases(void) {
-    static const DWORD NONE[] = {0xFFFF0300u, 0x0000FFFFu};
-    static const DWORD ODD[] = {0x12345678u, 0x0000FFFFu};
-    made("null code", NULL);
-    made("no table", NONE);
-    made("odd version", ODD);
-    broken("size 24", 0, 24);
-    broken("size 32", 0, 32);
-    broken("other version", 8, 0xFFFF0200u);
-    broken("creator outside", 4, 0x10000);
-    broken("target outside", 24, 0x10000);
-    broken("infos outside", 16, 0x10000);
-    broken("constants many", 12, 1000);
-}
+static const DWORD NONE[] = {0xFFFF0300u, 0x0000FFFFu};
+static const DWORD ODD[] = {0x12345678u, 0x0000FFFFu};
+static void null_code(void) { made("null code", NULL); }
+static void no_table(void) { made("no table", NONE); }
+static void odd_version(void) { made("odd version", ODD); }
+static void size_24(void) { broken("size 24", 0, 24); }
+static void size_32(void) { broken("size 32", 0, 32); }
+static void other_version(void) { broken("other version", 8, 0xFFFF0200u); }
+static void creator_outside(void) { broken("creator outside", 4, 0x10000); }
+static void target_outside(void) { broken("target outside", 24, 0x10000); }
+static void infos_outside(void) { broken("infos outside", 16, 0x10000); }
+static void constants_many(void) { broken("constants many", 12, 1000); }
+
+/* NULL の名前と、名前で表を引かない呼び出し。 */
+static void *held;
+static void null_name(void) { handle("null name", METHOD(held, 9, NAMED_OF)(held, NULL, NULL)); }
+static void null_sampler(void) { line("sampler null", METHOD(held, 7, SAMPLER_OF)(held, NULL)); }
 
 static void first(void) {
     void *table = NULL;
@@ -462,6 +494,25 @@ static void vertex(void) {
     line("released", METHOD(table, 2, COUNT_OF)(table));
 }
 
+static void ordered(const char *name, DWORD wanted) {
+    void *table = NULL;
+    DWORD i;
+    order = wanted;
+    standard(0xFFFF0300u);
+    put(name);
+    line("", (DWORD)D3DXGetShaderConstantTable(code, &table));
+    handle_count = 0;
+    for (i = 0; i < 12; i++) {
+        handle(" top", METHOD(table, 8, CHILD_OF)(table, NULL, i));
+    }
+    named(table);
+    line("released", METHOD(table, 2, COUNT_OF)(table));
+    order = 0;
+}
+
+static void written(void) { ordered("written order", 1); }
+static void reversed(void) { ordered("reversed order", 2); }
+
 static void tried(const char *name, void (*body_of)(void)) {
     if (escapes(body_of)) {
         put(name);
@@ -475,7 +526,22 @@ void entry(void) {
     tried("first", first);
     tried("vertex", vertex);
     standard(0xFFFF0300u);
-    tried("broken", broken_cases);
+    tried("written", written);
+    tried("reversed", reversed);
+    standard(0xFFFF0300u);
+    D3DXGetShaderConstantTable(code, &held);
+    tried("null name", null_name);
+    tried("null sampler", null_sampler);
+    tried("null code", null_code);
+    tried("no table", no_table);
+    tried("odd version", odd_version);
+    tried("size 24", size_24);
+    tried("size 32", size_32);
+    tried("other version", other_version);
+    tried("creator outside", creator_outside);
+    tried("target outside", target_outside);
+    tried("infos outside", infos_outside);
+    tried("constants many", constants_many);
     tried("null out", null_out);
     put("d3dxconst: end\r\n");
     ExitProcess(42);
