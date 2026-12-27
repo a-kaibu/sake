@@ -24,6 +24,8 @@
 # - exports: link に渡す /export (実行ファイル自身の export の転送を確かめる)。
 # - own: golden を どれかの crate の tests/<name>.rs (tests があればその名前) が自分で比べる (DLL・データ・引数が要る)。他の golden のゲストは
 #   crates/sake/tests/guests.rs がこの一覧から試験を作る。
+# - compat: true なら、CI の Windows は Microsoft の互換パック (OpenGLOn12) を入れた後で動かす (GPU のドライバーのある PC の
+#   OpenGL 2.x 以降の答え)。入れると素の OpenGL の版が変わるので、他のゲストを全て動かした後になる。
 # - measured_only: golden は Windows 実機で測った表で、sake は同じ出力を作らない (CI の Windows は実機だけで動かす)。
 #   own のゲストだけが持てる。
 # - tests: own の golden を比べる試験のファイルの名前 (既定 <name>)。いくつかのゲストの出力を合わせて一つの表にするとき。
@@ -607,6 +609,18 @@ codepage = 1252
 [[guest]]
 name = "gdipdj"
 about = "GDI+ の最近傍の伸び縮みで写す元の画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipdk"
+about = "GDI+ の双線形の伸び縮みの大きさと色の並び"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipdl"
+about = "GDI+ の伸び縮みの始まりの位置と補間の指定"
 golden = true
 codepage = 1252
 
@@ -2221,6 +2235,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "largepage"
+about = "大きいページの最小の大きさ (GetLargePageMinimum) のゲスト (`guest/largepage.c`、7-Zip)。"
+golden = true
+
+[[guest]]
 name = "moveprogress"
 about = "MoveFileWithProgress で同じボリュームの中を移すゲスト (`guest/moveprogress.c`)。"
 golden = true
@@ -2932,6 +2951,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "credstore"
+about = "資格情報の書き込み・読み出し・列挙・削除の関数を確かめるゲスト (`guest/credstore.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "shfolder"
 about = "特別なフォルダーの ITEMIDLIST (SHGetSpecialFolderLocation・SHGetPathFromIDListA) を確かめるゲスト (`guest/shfolder.c`)。"
 golden = true
@@ -3156,6 +3181,12 @@ codepage = 1252
 [[guest]]
 name = "msgbox"
 about = "MessageBoxA の寸法と子と戻り値のゲスト (`guest/msgbox.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "msgboxw"
+about = "MessageBoxW の寸法と子と戻り値のゲスト (`guest/msgboxw.c`、中身は `guest/msgbox.c`。7-Zip の 7zG)。"
 golden = true
 codepage = 1252
 
@@ -5237,6 +5268,11 @@ golden = true
 [[guest]]
 name = "d3d8cube"
 about = "立方体のテクスチャを描く Direct3D 8 のゲスト (`guest/d3d8cube.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8temp"
+about = "段の答えを TEMP に置く Direct3D 8 のゲスト (`guest/d3d8temp.c`)。"
 golden = true
 
 [[guest]]
@@ -7485,6 +7521,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "listpage"
+about = "隠れた SysListView32 の行の矩形と、ページ送りとスクロールが何をするかを問うゲスト (`guest/listpage.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "listview"
 about = "SysListView32 の列と項目と選びの状態と、親へ送る知らせを問うゲスト (`guest/listview.c`)。"
 golden = true
@@ -7835,6 +7877,13 @@ safeseh = false
 [[guest]]
 name = "d3dxsave"
 about = "d3dx9_35.dll の D3DXSave{Surface,Texture}ToFileInMemory が面とテクスチャを呼ぶ順と、作る画像ファイルのバイト列のゲスト (`guest/d3dxsave.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxsurf"
+about = "d3dx9_35.dll の D3DXLoadSurfaceFromSurface が面を呼ぶ順と書く画素と、D3DXCreateBuffer のバッファのゲスト (`guest/d3dxsurf.c`)。"
 golden = true
 codepage = 1252
 safeseh = false
@@ -9426,6 +9475,12 @@ machine = "x64"
 [[guest]]
 name = "x64prng"
 about = "x64 の ProcessPrng のゲスト (`guest/x64prng.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64largepage"
+about = "x64 の GetLargePageMinimum のゲスト (`guest/x64largepage.c`)。"
 golden = true
 machine = "x64"
 
@@ -11723,6 +11778,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "ncryptecdh"
+about = "ncrypt の ECDH の鍵の合意と導出のゲスト (`guest/ncryptecdh.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ncryptecdhprop"
+about = "ncrypt の ECDH の鍵のプロパティと署名と使い道のゲスト (`guest/ncryptecdhprop.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ncryptecdhname"
+about = "ncrypt の名前の付いた ECDH の鍵と暗号化の断りのゲスト (`guest/ncryptecdhname.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "ncryptkey"
 about = "ncrypt の名前の無い鍵と署名のゲスト (`guest/ncryptkey.c`)。"
 golden = true
@@ -12253,6 +12326,12 @@ undrawn_menus = true
 [[guest]]
 name = "showpopinit"
 about = "持ち主のある見えるポップアップが WM_CREATE の中で子のボタンを作るゲスト (`guest/showpopinit.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "showpopmax"
+about = "持ち主のある見えるポップアップを SW_SHOWMAXIMIZED で見せるゲスト (`guest/showpopmax.c`)。"
 golden = true
 codepage = 1252
 
@@ -12801,3 +12880,9 @@ name = "xaudiorel"
 about = "XAudio2 の効果の列を残したエンジンの解放の順のゲスト (`guest/xaudiorel.c`)。呼び出しの間に回る拍の数で書く行が変わるので、振る舞いの性質試験は作らない。"
 golden = true
 behaviors = "none"
+
+[[guest]]
+name = "gl2buffer"
+about = "OpenGL 2.x のバッファ オブジェクトを確かめるゲスト (`guest/gl2buffer.c`)。"
+golden = true
+compat = true

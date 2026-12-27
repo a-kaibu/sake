@@ -2,6 +2,7 @@
 
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
+use crate::buffer::{Bindings, Source};
 use crate::command::Command;
 use crate::component::Component;
 use crate::context::Context;
@@ -217,7 +218,7 @@ impl Array {
             Array::Index => (1, Kind::Float),
             Array::Edge => (1, Kind::UnsignedByte),
         };
-        Track { size, kind, stride: 0, at: 0, enabled: false }
+        Track { size, kind, stride: 0, at: 0, enabled: false, buffer: 0 }
     }
 
     /// 要素のバイト `bytes` の呼び出し。
@@ -269,6 +270,9 @@ pub struct Track {
     /// glEnableClientState で使うことにしたか。
     #[save(5)]
     pub enabled: bool,
+    /// 並びを置いたバッファの名前。0 はゲストのメモリで、他は [`Track::at`] がバッファの中の位置。
+    #[save(6, absent = 0)]
+    pub buffer: u32,
 }
 
 impl Track {
@@ -390,14 +394,19 @@ pub struct Arrays {
     /// 縁。
     #[save(6)]
     edge: Track,
+    /// 束ねたバッファ。
+    #[save(7, absent = Bindings::default())]
+    pub bound: Bindings,
 }
+
+
 
 /// 要素の呼び出しの順。位置は最後。
 const ORDER: [Array; 6] = [Array::Edge, Array::Coord, Array::Color, Array::Index, Array::Normal, Array::Vertex];
 
 impl Arrays {
     /// 文脈を作ったときの配列。
-    pub const START: Arrays = Arrays { vertex: Array::Vertex.start(), normal: Array::Normal.start(), color: Array::Color.start(), index: Array::Index.start(), coord: Array::Coord.start(), edge: Array::Edge.start() };
+    pub const START: Arrays = Arrays { vertex: Array::Vertex.start(), normal: Array::Normal.start(), color: Array::Color.start(), index: Array::Index.start(), coord: Array::Coord.start(), edge: Array::Edge.start(), bound: Bindings { array: 0, element: 0 } };
 
     /// 配列 `array`。
     ///
@@ -468,8 +477,9 @@ impl Arrays {
         if !array.sizes().contains(&size) || stride < 0 {
             return Err(GlError::InvalidValue);
         }
+        let buffer = self.bound.array;
         let track = self.track(array);
-        *track = Track { size, kind, stride, at, enabled: track.enabled };
+        *track = Track { size, kind, stride, at, enabled: track.enabled, buffer };
         Ok(())
     }
 
@@ -493,12 +503,13 @@ impl Arrays {
         ];
         self.edge.enabled = false;
         self.index.enabled = false;
+        let buffer = self.bound.array;
         let mut next = at;
         for (array, part) in parts {
             let track = self.track(array);
             track.enabled = part.is_some();
             if let Some((size, kind)) = part {
-                *track = Track { size, kind, stride, at: next, enabled: true };
+                *track = Track { size, kind, stride, at: next, enabled: true, buffer };
                 next = next.wrapping_add(track.len());
             }
         }
@@ -513,6 +524,20 @@ impl Arrays {
         Ok(())
     }
 
+    /// 消したバッファ `name` を指す束ねと並びを、無しに戻す (glDeleteBuffers)。
+    ///
+    /// # 契約
+    /// - 後: `name` を指すものは 0、他はそのまま @test(deleted_buffers_are_dropped_from_the_arrays)
+    pub fn forget(&mut self, name: u32) {
+        self.bound.forget(name);
+        for array in ORDER {
+            let track = self.track(array);
+            if track.buffer == name {
+                track.buffer = 0;
+            }
+        }
+    }
+
     /// 要素 `element` の呼び出しを、`read` で読んだ値から作って `made` の後に足す (glArrayElement)。
     ///
     /// # 契約
@@ -520,13 +545,13 @@ impl Arrays {
     /// - 後: 使う配列の要素を [`ORDER`] の順に読んだ呼び出し @test(elements_become_their_calls)
     /// - 失敗: 変えうる made — 読めない配列より前の呼び出しが残る @test(elements_become_their_calls)
     #[flux_rs::spec(fn<E, R>(&Self, u32, &mut R, &mut Vec<Command>) -> Result<(), E>)]
-    pub fn element<E, R: FnMut(u32, &mut [u8]) -> Result<(), E>>(&self, element: u32, read: &mut R, made: &mut Vec<Command>) -> Result<(), E> {
+    pub fn element<E, R: FnMut(Source, &mut [u8]) -> Result<(), E>>(&self, element: u32, read: &mut R, made: &mut Vec<Command>) -> Result<(), E> {
         for array in ORDER {
             let track = self.get(array);
             if track.enabled {
                 let mut bytes = [0; 32];
                 let (part, _) = bytes.split_at_mut_checked(crate::number::index(track.len())).absent_default(Absent::OutOfRange);
-                read(track.place(element), part)?;
+                read(Source { buffer: track.buffer, at: track.place(element) }, part)?;
                 made.push(array.command(track.kind, part));
             }
         }

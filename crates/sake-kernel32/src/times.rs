@@ -4,6 +4,7 @@
 //! ときに走っていたスレッドに付けるので、答えは割り込みの間隔 ([`TICK`]) の倍数になる (guest/cputime.golden)。sake の命令は
 //! どれも利用者の側で走るので、核の時間は 0 で、待っている間の CPU の時間はシステムの空きに入る。
 
+use sake_kernel32_core::counts::Since;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::{Api, FALSE, TRUE, api};
@@ -50,7 +51,7 @@ const fn charged(nanos: u64) -> u64 {
 /// - 後: 空きは全ての CPU の時間から使った時間を引いた [`TICK`] の倍数、核は空きと同じ (空きを含むので)、利用者は `user` @kani(charged_time)
 fn system(uptime: u64, user: u64) -> [u64; 3] {
     let whole = whole_ticks(uptime).saturating_mul(u64::from(PROCESSORS.count_ones()));
-    let idle = whole.saturating_sub(user);
+    let idle = Since { from: user, to: whole }.passed();
     [idle, idle, user]
 }
 

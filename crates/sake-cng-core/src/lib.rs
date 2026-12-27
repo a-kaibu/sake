@@ -87,6 +87,13 @@ pub enum Algorithm {
         #[save(1)]
         curve: Curve,
     },
+    /// "ECDH_P256"・"ECDH_P384"・"ECDH_P521" (ncrypt の鍵の保管の提供者だけ)。
+    #[save(3)]
+    Ecdh {
+        /// 曲線。
+        #[save(1)]
+        curve: Curve,
+    },
 }
 
 /// 名前の付いたアルゴリズム。
@@ -95,6 +102,13 @@ const NAMES: [(&str, Algorithm); 4] = [
     ("ECDSA_P256", Algorithm::Ecdsa { curve: Curve::P256 }),
     ("ECDSA_P384", Algorithm::Ecdsa { curve: Curve::P384 }),
     ("ECDSA_P521", Algorithm::Ecdsa { curve: Curve::P521 }),
+];
+
+/// 鍵の合意のアルゴリズムの名前。ncrypt の鍵の保管の提供者が持つ。
+const AGREEMENT_NAMES: [(&str, Algorithm); 3] = [
+    ("ECDH_P256", Algorithm::Ecdh { curve: Curve::P256 }),
+    ("ECDH_P384", Algorithm::Ecdh { curve: Curve::P384 }),
+    ("ECDH_P521", Algorithm::Ecdh { curve: Curve::P521 }),
 ];
 
 /// アルゴリズムの名前の答え。
@@ -113,7 +127,20 @@ pub enum Named {
 /// - 後: 字が同じなら `Known`、ASCII の大文字と小文字だけが違えば `OtherCase` @test(names_are_exact)
 #[must_use]
 pub fn algorithm_named(name: &[u16]) -> Option<Named> {
-    NAMES.iter().find_map(|&(text, algorithm)| {
+    found_in(&NAMES, name)
+}
+
+/// 鍵の保管の提供者が作れる、`name` のアルゴリズム。[`algorithm_named`] の名前と鍵の合意の名前。
+///
+/// # 契約
+/// - 後: [`algorithm_named`] と同じ読み方 @test(stored_names_add_the_agreements)
+#[must_use]
+pub fn stored_algorithm_named(name: &[u16]) -> Option<Named> {
+    found_in(&NAMES, name).or_else(|| found_in(&AGREEMENT_NAMES, name))
+}
+
+fn found_in(table: &[(&str, Algorithm)], name: &[u16]) -> Option<Named> {
+    table.iter().find_map(|&(text, algorithm)| {
         if name.iter().copied().eq(text.encode_utf16()) {
             return Some(Named::Known(algorithm));
         }

@@ -19,6 +19,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::counts::Word;
 use sake_num::{Absent, OrAbsent as _};
 use sake_kernel32_core::atoms::{Atoms, FIRST_STRING_ATOM, NAME_MAX, Named, classify};
 use sake::win::args::{DataLength, Scalar};
@@ -157,7 +158,7 @@ fn wanted(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, scope: Scope, char
     if named == Named::Empty && purpose == Purpose::Find {
         return ctx.fail(WinError::INVALID_NAME, 0).map(Err);
     }
-    if name >> 16 != 0 && !connected(ctx, api, scope)? {
+    if Word(name).high() != 0 && !connected(ctx, api, scope)? {
         return ctx.fail(WinError::ACCESS_DENIED, 0).map(Err);
     }
     let refused = match named {

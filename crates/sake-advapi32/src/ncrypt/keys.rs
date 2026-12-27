@@ -1,21 +1,21 @@
 //! ncrypt の鍵の関数。ゲストから値を読み、[`sake_cng_core::ncrypt`] に答えを出させて書き戻す。
 
+use sake_advapi32_core::random::Stream;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::args::{Capacity, Flags};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
+use sake_cng_core::ncrypt::agreement::{Agreeing, Deriving, Parameter};
 use sake_cng_core::ncrypt::crypt::{Crypting, Direction, Gate, Given, OaepInfo, dangling_label};
 use sake_cng_core::ncrypt::{Answer, Creation, Export, Flagged, Import, Opening, Signing, Verification};
+use sake_cng_core::Output;
 use sake_cng_core::storage::{INVALID_HANDLE, INVALID_PARAMETER, NULL_REF, SUCCESS};
 
 use super::cases::NcryptCase;
 use super::{Ncrypt, ObjectHandle, put, refused_provider};
 use crate::cng_guest::{Refusal, bytes_at, give, key_name_at, name_at, room, seed, signed_input, word_at};
-
-/// 乱数の番号の始まり (bcrypt と `CryptGenRandom` の番号と重ならない)。
-const FIRST_RANDOM: u64 = 1 << 61;
 
 /// API `api` の、扱わない使い方 `case`。
 fn refusal(api: &'static str, case: NcryptCase) -> Refusal {
@@ -71,7 +71,7 @@ pub(super) fn create_persisted_key(
 pub(super) fn finalize_key(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(handle), Flags(flags)): (ObjectHandle, Flags)) -> Result<Reply, End> {
     const API: &str = "NCryptFinalizeKey";
     let refusal = refusal(API, NcryptCase::UnmeasuredCreate);
-    let seed = if ctx.dll().keys.pending(handle) { seed(refusal, FIRST_RANDOM, &mut ctx.dll_mut().randoms)? } else { [0; 32] };
+    let seed = if ctx.dll().keys.pending(handle) { seed(Stream::KeyStorage, &mut ctx.dll_mut().randoms) } else { [0; 32] };
     let answer = ctx.dll_mut().keys.finalize(Flagged { handle, flags }, seed).ok_or(refusal.end())?;
     answered(ctx, refusal, answer, (Va::new(0), Va::new(0)))
 }
@@ -97,7 +97,11 @@ pub(super) fn import_key(
     let kind = name_at(ctx, refusal(API, NcryptCase::UnreadableName), kind)?;
     let blob = if input.get() == 0 { None } else { Some(bytes_at(ctx, unmeasured, input, length)?) };
     let request = Import { kind: kind.as_deref(), blob: blob.as_deref(), flags };
-    match ctx.dll_mut().keys.import(request).ok_or(unmeasured.end())? {
+    let imported = ctx.dll_mut().keys.import(request).ok_or(unmeasured.end())?;
+    if imported.cleared {
+        ctx.set_last_error(WinError::SUCCESS)?;
+    }
+    match imported.result {
         Ok(key) => {
             ctx.dll_mut().keys.opened_by(Opening { key, provider });
             put(ctx, API, out, key)?;
@@ -146,7 +150,7 @@ pub(super) fn sign_hash(
     }
     let form = ctx.dll().keys.info_form(Flagged { handle, flags });
     let (padding, hash) = signed_input(ctx, unmeasured, form, (padding, hash, hash_length))?;
-    let seed = if ctx.dll().keys.signs(handle) { seed(unmeasured, FIRST_RANDOM, &mut ctx.dll_mut().randoms)? } else { [0; 32] };
+    let seed = if ctx.dll().keys.signs(handle) { seed(Stream::KeyStorage, &mut ctx.dll_mut().randoms) } else { [0; 32] };
     let request = Signing { padding, flags, hash: &hash, room: room(out, length) };
     let answer = ctx.dll().keys.sign(handle, request, seed).ok_or(unmeasured.end())?;
     answered(ctx, unmeasured, answer, (out, result))
@@ -232,7 +236,7 @@ fn crypt(
     }
     let input = bytes_at(ctx, unmeasured, input, input_length)?;
     let seed = match direction {
-        Direction::Encrypt => seed(unmeasured, FIRST_RANDOM, &mut ctx.dll_mut().randoms)?,
+        Direction::Encrypt => seed(Stream::KeyStorage, &mut ctx.dll_mut().randoms),
         Direction::Decrypt => [0; 32],
     };
     let request = Crypting { direction, flags, input: &input, info: &info, room: room(out, length) };
@@ -247,3 +251,73 @@ fn on_key_status(ctx: &mut Ctx<'_, '_, Ncrypt>, status: u32, on_key: bool) -> Re
     }
     Ok(Reply::Return(status))
 }
+
+/// `NCryptSecretAgreement(秘密の鍵, 相手の鍵, 値の出力先, 旗)`。
+///
+/// # 契約
+/// - 拒む: 二つとも鍵なのに NULL の出力先、[`sake_cng_core::ncrypt::NcryptKeys::agree`] の拒むもの、書けない出力先は `Unsupported`
+/// - 後: agree の答え。成功は値のハンドルを書き、鍵を二つ指していれば最後のエラーは 0 @test(sake::guests ncryptecdh::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 値を置いた後で書けずに止まる
+pub(super) fn secret_agreement(
+    ctx: &mut Ctx<'_, '_, Ncrypt>,
+    (ObjectHandle(private), ObjectHandle(public), out, Flags(flags)): (ObjectHandle, ObjectHandle, Va, Flags),
+) -> Result<Reply, End> {
+    const API: &str = "NCryptSecretAgreement";
+    let unmeasured = refusal(API, NcryptCase::UnmeasuredAgreement);
+    if ctx.dll().keys.holds(private) && ctx.dll().keys.holds(public) && out.get() == 0 {
+        return Err(unmeasured.end());
+    }
+    let agreed = ctx.dll_mut().keys.agree(Agreeing { private, public, flags }).ok_or(unmeasured.end())?;
+    if let Some(secret) = agreed.secret {
+        put(ctx, API, out, secret)?;
+    }
+    on_key_status(ctx, agreed.status, agreed.on_keys)
+}
+
+/// NCryptBufferDesc `at` の中身。NULL なら空。
+///
+/// # 契約
+/// - 拒む: 読めないもの、64 を超える数は `Unsupported`
+/// - 後: 並びの順の種類と中身 @test(sake::guests ncryptecdh::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
+fn parameters_at(ctx: &mut Ctx<'_, '_, Ncrypt>, unmeasured: Refusal, at: Va) -> Result<Vec<Parameter>, End> {
+    let mut parameters = Vec::new();
+    if at.get() == 0 {
+        return Ok(parameters);
+    }
+    let count = word_at(ctx, unmeasured, Va::new(at.get().wrapping_add(4)))?;
+    if count > PARAMETER_LIMIT {
+        return Err(unmeasured.end());
+    }
+    let mut buffer = word_at(ctx, unmeasured, Va::new(at.get().wrapping_add(8)))?;
+    for _ in 0..count {
+        let length = Capacity(word_at(ctx, unmeasured, Va::new(buffer))?);
+        let kind = word_at(ctx, unmeasured, Va::new(buffer.wrapping_add(4)))?;
+        let value = Va::new(word_at(ctx, unmeasured, Va::new(buffer.wrapping_add(8)))?);
+        parameters.push(Parameter { kind, value: bytes_at(ctx, unmeasured, value, length)? });
+        buffer = buffer.wrapping_add(BUFFER_SIZE);
+    }
+    Ok(parameters)
+}
+
+/// `NCryptDeriveKey(値, 方式, 引数, 出力先, 大きさ, 要る大きさの出力先, 旗)`。
+///
+/// # 契約
+/// - 拒む: 読めないもの、[`sake_cng_core::ncrypt::NcryptKeys::derive`] の拒むもの、書けない出力先は `Unsupported`
+/// - 後: derive の答えを書く。最後のエラーは変えない @test(sake::guests ncryptecdh::the_default_host_matches_windows)
+pub(super) fn derive_key(
+    ctx: &mut Ctx<'_, '_, Ncrypt>,
+    (ObjectHandle(secret), kdf, list, out, length, result, Flags(flags)): (ObjectHandle, Va, Va, Va, Capacity, Va, Flags),
+) -> Result<Reply, End> {
+    let unmeasured = refusal("NCryptDeriveKey", NcryptCase::UnmeasuredDerive);
+    let kdf = name_at(ctx, unmeasured, kdf)?;
+    let parameters = parameters_at(ctx, unmeasured, list)?;
+    let request = Deriving { kdf: kdf.as_deref(), parameters: &parameters, flags, room: room(out, length) };
+    let derived = ctx.dll().keys.derive(secret, result.get() != 0, request).ok_or(unmeasured.end())?;
+    give(ctx, unmeasured, Output { status: derived.status, length: derived.length, bytes: derived.bytes }, (out, result))
+}
+
+/// 読む NCryptBuffer の数の上限。
+const PARAMETER_LIMIT: u32 = 64;
+/// NCryptBuffer の大きさ (32 ビット)。
+const BUFFER_SIZE: u32 = 12;

@@ -7,6 +7,8 @@ mod tests;
 
 use sake_geom::{Point, Rect, Size};
 
+use crate::styles::{WS_BORDER, WS_CAPTION, WS_DLGFRAME, WS_THICKFRAME};
+
 /// ウィンドウの長方形からクライアントの長方形への、四辺の幅。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Insets {
@@ -74,6 +76,48 @@ impl Insets {
             bottom: window.bottom.saturating_sub(self.border),
         }
     }
+}
+
+/// 枠の太さと帯の高さ (GetSystemMetrics と実行ファイルの版で決まる値)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Widths {
+    /// WS_BORDER だけの枠 (SM_CXBORDER)。
+    pub border: i32,
+    /// WS_DLGFRAME だけの枠。
+    pub dialog: i32,
+    /// 太い枠の無い、題名の欄のあるウィンドウの枠。
+    pub captioned: i32,
+    /// 太い枠。
+    pub sizing: i32,
+    /// 題名の欄の高さ (SM_CYCAPTION)。
+    pub caption: i32,
+    /// メニューの行の高さ (SM_CYMENU)。
+    pub menu: i32,
+}
+
+/// 様式 `style` とメニューの有無 `menu` の枠の幅。四辺の内側の縁 (`edge`) は 0。
+///
+/// # 契約
+/// - 後: 枠は WS_CAPTION の二つのビットと WS_THICKFRAME で決まる。太い枠だけは `sizing - border`、上は題名の欄があれば `caption`、メニューがあれば `menu` を足す @test(the_frame_width_follows_the_style)
+#[must_use]
+pub const fn framed(style: u32, menu: bool, widths: Widths) -> Insets {
+    let edges = style & WS_CAPTION;
+    let border = match (edges, style & WS_THICKFRAME != 0) {
+        (0, false) => 0,
+        (0, true) => widths.sizing.saturating_sub(widths.border),
+        (WS_BORDER, false) => widths.border,
+        (WS_DLGFRAME, false) => widths.dialog,
+        (_, false) => widths.captioned,
+        (_, true) => widths.sizing,
+    };
+    let mut top = border;
+    if edges == WS_CAPTION {
+        top = top.saturating_add(widths.caption);
+    }
+    if menu {
+        top = top.saturating_add(widths.menu);
+    }
+    Insets { border, top, edge: 0 }
 }
 
 /// `origin` から `by` だけ動かした点。

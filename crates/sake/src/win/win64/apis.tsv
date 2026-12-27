@@ -8,11 +8,7 @@ comctl32	GetWindowSubclass	always	1
 comctl32	RemoveWindowSubclass	-	1
 comctl32	SetWindowSubclass	-	1
 kernel.appcore	AppPolicyGetProcessTerminationMethod	-	-
-kernel32	ExitProcess	-	-
-kernel32	ExitThread	-	-
 kernel32	FormatMessageW	-	-
-kernel32	FreeLibrary	-	-
-kernel32	FreeLibraryAndExitThread	-	-
 kernel32	GetLogicalProcessorInformationEx	-	1
 kernel32	GetProcAddress	-	-
 kernel32	GetStartupInfoA	always	-
@@ -25,8 +21,6 @@ kernel32	SizeofResource	-	-
 kernel32	UnmapViewOfFile	-	0
 ntdll	NtReadFile	-	2,4
 ntdll	NtWriteFile	-	2,4
-ole32	CoUninitialize	-	-
-ole32	OleUninitialize	-	-
 oleaut32	VariantClear	-	0
 oleaut32	VariantCopy	-	0,1
 sake	CrtUnsupported	-	-

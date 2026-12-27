@@ -172,6 +172,7 @@ dependencies = [
  "ff",
  "generic-array",
  "group",
+ "hkdf",
  "rand_core",
  "sec1",
  "subtle",
@@ -279,6 +280,15 @@ dependencies = [
  "read-fonts",
  "smallvec",
  "yoke",
+]
+
+[[package]]
+name = "hkdf"
+version = "0.12.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7b5f8eb2ad728638ea2c7d47a21db23b7b58a72ed6a38256b8a1849f15fbbdf7"
+dependencies = [
+ "hmac",
 ]
 
 [[package]]
@@ -666,9 +676,11 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-cng-core",
+ "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sha1",
 ]
 
 [[package]]
@@ -1069,6 +1081,7 @@ dependencies = [
  "sake-num",
  "sake-raster",
  "sake-save",
+ "sake-tablegen",
 ]
 
 [[package]]

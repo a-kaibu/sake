@@ -17,9 +17,36 @@ use super::asm::{Assembly, assemble};
 use super::{D3dx9, needs};
 
 /// 実装している d3dx9 の関数。
-pub static APIS: [Api; 1] = [
+pub static APIS: [Api; 2] = [
+    api!(D3dx9, "D3DXCreateBuffer", create_buffer),
     api!(D3dx9, "D3DXAssembleShader", assemble_shader),
 ];
+
+/// D3DERR_INVALIDCALL。
+const INVALIDCALL: u32 = 0x8876_086C;
+/// E_OUTOFMEMORY。
+const OUT_OF_MEMORY: u32 = 0x8007_000E;
+
+/// D3DXCreateBuffer — `size` バイトの ID3DXBuffer を作る。
+///
+/// # 契約
+/// - 拒む: 区画を取れなければ `Limit`。出力先に書けなければ access violation
+/// - 後: NULL の出力先は D3DERR_INVALIDCALL。ヒープに入らない大きさは出力先を変えず E_OUTOFMEMORY で、最後のエラーは ERROR_NOT_ENOUGH_MEMORY。他は新しいバッファを書いて S_OK で、最後のエラーは 0 @test(sake::guests d3dxsurf::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — バッファを作った後で止まる
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (DataLength, Va)) -> Result<Reply, End>)]
+fn create_buffer(ctx: &mut Ctx<'_, '_, D3dx9>, (size, out): (DataLength, Va)) -> Result<Reply, End> {
+    if out.get() == 0 {
+        return Ok(Reply::Return(INVALIDCALL));
+    }
+    let Some(buffer) = needs::new_buffer(ctx, size.0)? else {
+        ctx.set_last_error(WinError::NOT_ENOUGH_MEMORY)?;
+        return Ok(Reply::Return(OUT_OF_MEMORY));
+    };
+    Ok(match ctx.write_or_raise(out, &buffer.to_le_bytes())? {
+        Ok(()) => Reply::Return(S_OK),
+        Err(reply) => reply,
+    })
+}
 
 /// D3DXSHADER_SKIPVALIDATION。
 const SKIP_VALIDATION: u32 = 2;

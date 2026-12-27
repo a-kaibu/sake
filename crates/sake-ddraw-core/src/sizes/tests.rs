@@ -16,3 +16,14 @@ proptest! {
         prop_assert_eq!(light_of(size, LightWords { first: short, second: long }), expected);
     }
 }
+
+proptest! {
+    #[test]
+    fn a_flip_turns_the_ring(ring in prop::collection::vec(any::<u32>(), 1..8), steps in 0..20usize) {
+        let made = turned(&ring, steps);
+        prop_assert_eq!(made.len(), ring.len());
+        for (at, value) in made.iter().enumerate() {
+            prop_assert_eq!(*value, ring.iter().cycle().nth(at.wrapping_add(steps)).copied().unwrap());
+        }
+    }
+}

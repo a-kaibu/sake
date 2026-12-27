@@ -358,6 +358,7 @@ IsDBCSLeadByte@4
 IsDBCSLeadByteEx@8
 IsDebuggerPresent@0
 IsProcessorFeaturePresent@4
+GetLargePageMinimum@0
 IsThreadAFiber@0
 IsThreadpoolTimerSet@4
 IsValidCodePage@4

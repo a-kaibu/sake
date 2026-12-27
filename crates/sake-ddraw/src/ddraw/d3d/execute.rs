@@ -8,8 +8,7 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::args::{ComObject, Flags, Number, ValueType};
 use sake::win::ctx::Ctx;
-use sake_ddraw_core::execute::{Step, run};
-use sake_num::Clamped;
+use sake_ddraw_core::execute::{Data, Parts, Step, run, vertex_count};
 use sake_ddraw_core::tracking::holds;
 use sake_save::Save;
 
@@ -158,13 +157,9 @@ pub(in crate::ddraw) fn execute(ctx: &mut Ctx<'_, '_, Ddraw>, (this, given, view
     let Some(window) = window.filter(|_| attached == Some(core) && in_scene && !locked && (flags.0 == CLIPPED || flags.0 == UNCLIPPED)) else {
         return Err(unsupported(API, DdrawCase::OtherExecuteBuffer));
     };
-    let [_, vertex_offset, vertex_count, instruction_offset, instruction_length, ..] = data;
+    let [_, vertex_offset, vertices, instruction_offset, instruction_length, ..] = data;
     let bytes = read_in(ctx, API, memory, size)?;
-    let at = usize::clamped(instruction_offset);
-    let stream = bytes.get(at..at.saturating_add(usize::clamped(instruction_length)));
-    let source = bytes.get(usize::clamped(vertex_offset)..);
-    let count = u16::try_from(vertex_count);
-    let (Some(stream), Some(source), Ok(count)) = (stream, source, count) else { return Err(unsupported(API, DdrawCase::OtherExecuteBuffer)) };
+    let Some(Parts { stream, source, count }) = (Data { vertex_offset, vertex_count: vertices, instruction_offset, instruction_length }).parts(&bytes) else { return Err(unsupported(API, DdrawCase::OtherExecuteBuffer)) };
     let done = run(stream, source, count).map_err(|_refusal| unsupported(API, DdrawCase::OtherExecuteBuffer))?;
     let [x, y, width, height] = window.area;
     // ビューポートの外に作った頂点の範囲は、実機の答えを測っていない。
@@ -178,7 +173,7 @@ pub(in crate::ddraw) fn execute(ctx: &mut Ctx<'_, '_, Ddraw>, (this, given, view
                 if ready_with(ctx.dll_mut(), API, core, view.0, TLVERTEX, UNTRACKED)?.is_some() {
                     return Err(unsupported(API, DdrawCase::OtherExecuteBuffer));
                 }
-                let count = u32::clamped(bytes.len() / sake_ddraw_core::execute::VERTEX);
+                let count = vertex_count(&bytes);
                 draw_bytes(ctx, API, core, (kind, TLVERTEX, count), (&bytes, &[]))?
             }
         };

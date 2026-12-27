@@ -1,5 +1,5 @@
 use super::{LIGHT_WORDS, LIGHT2_WORDS, Window, fits, lamp, light_accepted, material_fill, material_words, walked};
-use super::{IID_IUNKNOWN, LIGHT, Part, VIEWPORTS, edges};
+use super::{IID_IUNKNOWN, clearable, LIGHT, Part, VIEWPORTS, edges};
 use proptest::prelude::*;
 
 fn bits(values: [f32; 6]) -> [u32; 6] {
@@ -232,5 +232,13 @@ proptest! {
         let (left, top, right, bottom) = edges(area);
         prop_assert_eq!((left.cast_unsigned(), top.cast_unsigned()), (x, y));
         prop_assert_eq!((right.cast_unsigned(), bottom.cast_unsigned()), (x.saturating_add(width), y.saturating_add(height)));
+    }
+}
+
+proptest! {
+    #[test]
+    fn depth_needs_a_depth_surface(flags in 0..4u32) {
+        prop_assert_eq!(clearable(flags, true), flags);
+        prop_assert_eq!(clearable(flags, false), flags % 2);
     }
 }
