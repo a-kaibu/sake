@@ -1,4 +1,4 @@
-//! 文字のレイアウト (IDWriteTextLayout) を作る工場の方法と、範囲ごとの書式の設定と取得。
+//! 文字のレイアウト (IDWriteTextLayout) を作る工場の方法と、範囲の方法に貸す表。
 //!
 //! 範囲と値の決まりは Windows 実機 (guest/dwrange.golden) で測った。全体の形式の方法は [`super::text`] が形式と共に受ける。
 
@@ -6,12 +6,10 @@ use sake::win::portable::WordOut;
 use super::api::{E_INVALIDARG, made, thrown};
 use super::cases::DwriteCase;
 use super::factory::begun;
-use super::grips::regripped;
 use super::held::{kind_at, referenced};
-use super::layout::spans::{Extent, Requested};
-use super::layout::state::{Compatible, Layout, Style};
+use super::layout::state::{Compatible, Layout};
 use super::object::Kind;
-use super::text::{read_items, taken};
+use super::text::read_items;
 use super::{Dwrite, real};
 use sake::end::End;
 use sake::guest::Va;
@@ -23,12 +21,6 @@ use sake::win::series::{Method, methods};
 use sake::win::ole32::com::S_OK;
 use sake::win::step::Guest;
 use sake_dwrite_core::layout::calls::{Layouts, Table};
-
-mod names;
-mod ranges;
-
-pub(super) use names::{set_character_spacing, set_range_font_family_name, set_range_locale_name};
-pub(super) use ranges::{set_range_font_size, set_range_font_stretch, set_range_font_style, set_range_font_weight, set_range_strikethrough, set_range_underline};
 
 impl Table for Dwrite {
     fn layout(&self, this: ComObject) -> Option<&Layout> {
@@ -42,6 +34,10 @@ impl Table for Dwrite {
         let Some(Kind::Layout(layout)) = self.objects.kind_mut(this.0) else { return None };
         layout.measured = None;
         Some(layout)
+    }
+
+    fn holds_collection(&self, this: ComObject) -> bool {
+        matches!(self.objects.kind_ref(this.0), Some(Kind::Collection { .. }))
     }
 }
 
@@ -59,18 +55,6 @@ pub(super) fn layouts<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>) -> Layouts<'a> {
 /// - 後: 状態を貸す @test(sake::guests dwrange::the_default_host_matches_windows)
 pub(super) fn layout_at<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a Layout, End> {
     let Kind::Layout(layout) = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
-    Ok(layout)
-}
-
-/// レイアウト `this` を、書き換えられる形で借りる。測った寸法は忘れる。
-///
-/// # 契約
-/// - 拒む: レイアウトでないポインタなら `End`
-/// - 後: 状態を貸す @test(sake::guests dwrange::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32) -> Result<&mut Layout, End>)]
-pub(super) fn layout_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a mut Layout, End> {
-    let Some(Kind::Layout(layout)) = ctx.dll_mut().objects.kind_mut(this) else { return Err(unsupported(api, DwriteCase::NotObject)) };
-    layout.measured = None;
     Ok(layout)
 }
 
@@ -140,19 +124,4 @@ pub(super) fn create_gdi_compatible_text_layout(ctx: &mut Ctx<'_, '_, Dwrite>, (
     };
     let compatible = Compatible { scale: f32::from_bits(scale.0), matrix, natural: natural.0 != 0 };
     laid_out(ctx, API, (this.0, format.0, out), (string, length.0), [width.0, height.0], Some(compatible))
-}
-
-/// レイアウト `this` の位置 `first` から `length` の書式を `change` で変える。`accepted` は値を受けるか。
-///
-/// # 契約
-/// - 拒む: レイアウトでないポインタなら `End`
-/// - 後: 受けない値と、初めと長さの和が 32 ビットに収まらない範囲は E_INVALIDARG。他は範囲の書式だけを変えて S_OK。文字列の外の範囲も受ける @test(sake::guests dwrange::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`regripped`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32, [u32; 2], bool, _) -> Result<Reply, End>)]
-pub(super) fn styled(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, [first, length]: [u32; 2], accepted: bool, change: impl Fn(&mut Style)) -> Result<Reply, End> {
-    layout_at(ctx, api, this)?;
-    match Extent::new(Requested { first, length }).filter(|_| accepted) {
-        Some(extent) => regripped(ctx, api, this, extent, change),
-        None => Ok(taken(false)),
-    }
 }

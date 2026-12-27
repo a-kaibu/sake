@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Answer, Asked, Duplicate, Kind, KindNumber, Label, Level, LevelNumber, Question, Rights, ThreadRights, Token, Worn};
+use super::{Answer, Asked, AttributeFields, Duplicate, Kind, KindNumber, Label, Level, LevelNumber, Question, Rights, ThreadRights, Token, Worn};
 
 /// どれかの水準。
 fn level() -> impl Strategy<Value = Level> {
@@ -51,10 +51,10 @@ proptest! {
     }
 
     #[test]
-    fn a_short_buffer_gets_no_value(token in token(), class in prop_oneof![Just(8u32), Just(9), Just(18), Just(20), Just(25), any::<u32>()], length in 0u32..24, elevated in any::<bool>()) {
-        match token.answer(Question { class, length, elevated }) {
+    fn a_short_buffer_gets_no_value(token in token(), class in prop_oneof![Just(8u32), Just(9), Just(18), Just(20), Just(25), any::<u32>()], length in 0u32..32, elevated in any::<bool>(), wide in any::<bool>()) {
+        match token.answer(Question { class, length, elevated, wide }) {
             Some(Answer::Value(_)) => prop_assert!(length >= 4),
-            Some(Answer::Label(_)) => prop_assert!(length >= 20),
+            Some(Answer::Label(_)) => prop_assert!(length >= Label::len(wide)),
             Some(Answer::Short(needed)) => prop_assert!(length < needed),
             Some(Answer::Denied) => prop_assert!(!token.rights.query()),
             Some(Answer::NotImpersonation) => prop_assert_eq!(token.kind, Kind::Primary),
@@ -66,5 +66,22 @@ proptest! {
     fn a_label_points_eight_bytes_into_its_buffer(buffer in any::<u32>(), level in any::<u32>()) {
         let [sid, _, _, _, part] = Label { buffer, level }.words();
         prop_assert_eq!((sid, part), (buffer.wrapping_add(8), level));
+    }
+
+    #[test]
+    fn a_wide_label_keeps_the_sid_after_an_eight_byte_pointer(buffer in any::<u32>(), level in any::<u32>()) {
+        let label = Label { buffer, level };
+        let [_, attributes, head, authority, part] = label.words();
+        prop_assert_eq!(label.places(false), vec![(buffer, label.words().to_vec())]);
+        prop_assert_eq!(label.places(true), vec![(buffer, vec![buffer.wrapping_add(16), 0, attributes]), (buffer.wrapping_add(16), vec![head, authority, part])]);
+        prop_assert_eq!((Label::len(false), Label::len(true)), (20, 28));
+    }
+
+    #[test]
+    fn attribute_fields_follow_the_pointer_width(at in any::<u32>(), wide in any::<bool>()) {
+        let fields = AttributeFields::of(at, wide);
+        let word = if wide { 8 } else { 4 };
+        prop_assert_eq!(fields.descriptor.wrapping_sub(at), word);
+        prop_assert_eq!(fields.inherit.wrapping_sub(fields.descriptor), word);
     }
 }

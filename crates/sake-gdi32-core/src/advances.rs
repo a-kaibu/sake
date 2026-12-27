@@ -172,7 +172,8 @@ impl Columns {
     /// 左の端と、太らせる幅 `over` を足した幅の字。32 ビットを越えれば `None`。
     #[must_use]
     pub fn inked(self, over: u32) -> Option<Inked> {
-        let width = self.right.checked_sub(self.left)?.checked_add(i64::from(over))?;
+        // 列の幅が無くなる細い字も、幅は 1 (Windows 実機 guest/abcwest.golden の高さ -8 の「l」)。
+        let width = self.right.checked_sub(self.left)?.checked_add(i64::from(over))?.max(1);
         Some(Inked { left: i32::try_from(self.left).ok()?, width: i32::try_from(width).ok()? })
     }
 }

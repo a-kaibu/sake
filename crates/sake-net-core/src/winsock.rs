@@ -202,6 +202,7 @@ impl<O: Copy + Ord> Machine<O> {
         self.reasons.remove(&number);
         self.mailboxes.remove(&number);
         self.outside.dials.remove(&number);
+        self.outside.distrust.remove(&number);
         self.ports.release(number);
     }
 

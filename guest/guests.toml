@@ -8603,6 +8603,13 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "d3dxjoin"
+about = "ID3DXFont の DrawText が字の並びを一度に描く場合の画素のゲスト (`guest/d3dxjoin.c`)。描いた字の画素を全て書き出すので一度の実行が重く (1 億命令を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+safeseh = false
+
+[[guest]]
 name = "d3dxglyph"
 about = "D3DX 9 (d3dx9_35.dll) の ID3DXFont の GetGlyphData と字のテクスチャのゲスト (`guest/d3dxglyph.c`)。"
 golden = true
@@ -9584,6 +9591,14 @@ safeseh = false
 [[guest]]
 name = "dwoutline"
 about = "DirectWrite の字の並びの輪郭を受け手へ渡す呼び出しと点のゲスト (`guest/dwoutline.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwsimoutline"
+about = "DirectWrite の模した太字と斜体の書体の輪郭と字の寸法のゲスト (`guest/dwsimoutline.c`)。"
 golden = true
 exit = 42
 codepage = 1252
@@ -10799,6 +10814,36 @@ about = "x64 のセキュリティ記述子の関数のゲスト (`guest/x64secd
 golden = true
 exit = 42
 machine = "x64"
+
+[[guest]]
+name = "x64tokenlevel"
+about = "x64 のトークンの整合性の水準のゲスト (`guest/x64tokenlevel.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64imperson"
+about = "x64 のなりすましのトークンのゲスト (`guest/x64imperson.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64accesscheck"
+about = "guest/accesscheck.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64token"
+about = "guest/token.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
 
 [[guest]]
 name = "x64guid"
@@ -14920,6 +14965,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2attrib"
+about = "汎用の頂点属性のゲスト (`guest/gl2attrib.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2uniarray"
 about = "配列の一様変数の要素の場所と値のゲスト (`guest/gl2uniarray.c`)。"
 golden = true
@@ -15217,3 +15268,9 @@ name = "gdipnf"
 about = "整数でない位置に色の行列や変換を組み合わせて描く"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "abcwest"
+about = "欧文の書体の字の三つの幅 (`guest/abcwest.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+behaviors = "none"

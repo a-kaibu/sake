@@ -7,6 +7,8 @@ extern crate flux_core;
 
 mod answers;
 mod arrays;
+mod attributes;
+mod entries;
 mod buffers;
 mod borrowed;
 pub mod cases;
@@ -125,7 +127,7 @@ fn lent<'l>(loans: &'l mut Loans<'_>, process: ProcessId) -> Result<&'l mut Open
     Ok(Opengl32::lend(loans, process).ok_or(state("opengl32 の状態"))?.0)
 }
 
-sake::win::leaf::leaf!(Opengl32, Opengl32, over Desk, entries &extensions::ENTRIES, hooks HOOKS);
+sake::win::leaf::leaf!(Opengl32, Opengl32, over Desk, entries &entries::ENTRIES, hooks HOOKS);
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
 pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[

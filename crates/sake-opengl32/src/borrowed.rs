@@ -1,4 +1,4 @@
-//! gdi32 の画素の形式の関数 (ChoosePixelFormat など) の中身。gdi32 が、opengl32 を載せてから呼ぶ ([`super::extensions::ENTRIES`])。規則は [`super::formats`] と
+//! gdi32 の画素の形式の関数 (ChoosePixelFormat など) の中身。gdi32 が、opengl32 を載せてから呼ぶ ([`super::entries::ENTRIES`])。規則は [`super::formats`] と
 //! 同じで、違うのは GetPixelFormat の最後のエラー。全て Windows 実機 (guest/pixfmt.golden・guest/pixopen.golden) で測った。
 
 use sake::end::End;

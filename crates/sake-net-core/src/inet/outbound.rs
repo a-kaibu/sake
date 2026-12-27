@@ -1,5 +1,7 @@
 //! 機械の外の相手との TCP を運ぶ呼ぶ側の口。OS の層はこれを実装し、呼ぶ側 (自分の通信の手段を持つ) はこれだけを使う。
 
+use sake_save::Save;
+
 use super::Endpoint;
 use super::attempts::Unreached;
 
@@ -78,4 +80,25 @@ pub trait Outbound {
     fn bounce(&mut self, sender: Self::Sender, why: Unreached);
     /// `sender` のソケットがまだあり、返事を受けうるか。
     fn listening(&self, sender: Self::Sender) -> bool;
+}
+
+/// TLS の相手を信じられなかった訳。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Distrust {
+    /// 証明書の発行元を信じられない。
+    Issuer,
+    /// 証明書の期限の外。
+    Date,
+    /// 証明書が相手の名前のものでない。
+    Name,
+    /// 握手ができない。
+    Handshake,
+}
+
+/// TLS で包む接続も引き受ける呼ぶ側の口。TLS は呼ぶ側が話し、ゲストの側は平文を運ぶ。
+pub trait SecureOutbound: Outbound {
+    /// まだ受け取っていない、TLS でつないでほしい接続と番地と、証明書を照らす名前。
+    fn secure_dials(&mut self) -> Vec<(Self::Dialer, Endpoint, String)>;
+    /// 相手を信じられなかった。
+    fn distrusted(&mut self, dialer: Self::Dialer, why: Distrust);
 }
