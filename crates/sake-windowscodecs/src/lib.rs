@@ -36,6 +36,7 @@ pub mod transform;
 
 use sake_save::Save;
 use sake_windowscodecs_core::incoming::sniffing::Sniffing;
+use sake_windowscodecs_core::listed::Listed;
 use sake_ordered::BTreeMap;
 
 use kome::IoId;
@@ -88,18 +89,6 @@ pub struct Windowscodecs {
     sniffing: Sniffing,
     /// ゲームの流れの画素を写す途中 (番号から)。
     copies: BTreeMap<u32, incoming::copy::Copying>,
-}
-
-/// 読んだ部品の表。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Save)]
-enum Listed {
-    /// まだ読んでいない。
-    #[default]
-    Nothing,
-    /// CanConvert が、知っている形式の間の変換器を探した。
-    Converters,
-    /// 知らない形式を探して、全てを読んだ。
-    Everything,
 }
 
 sake::win::leaf::leaf!(Windowscodecs, Windowscodecs, continues Next, reads READS, interfaces &objects::INTERFACES, classes &CLASSES, hooks Hooks { apartments_ended: Some(loads::apartments_ended), ..Hooks::NONE });

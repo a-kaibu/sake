@@ -14,6 +14,7 @@ pub mod image;
 pub mod interfaces;
 pub mod layer;
 pub mod places;
+pub mod query;
 pub mod state;
 pub mod stops;
 pub mod straight;

@@ -724,3 +724,8 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - 他が開いているファイル: 共有なしで持たれていれば両方とも NULL で 32。読み書きの共有で持たれていれば EMF は 32。
 - 読み取り専用・隠し・システムのファイルは NULL で 5。無いディレクトリは 3、ディレクトリは 5、使えない字の名前は 123。
 - EMF の DC の DeleteDC は TRUE で、その後の GetObjectType と CloseEnhMetaFile は ERROR_INVALID_HANDLE。ファイルを書く DC なら、ファイルは開いたまま残る。WMF の DC の DeleteDC は FALSE で DC が残る。
+
+## 欧文の書体の字の三つの幅 (guest/abcwest.golden、CI の Windows、2026-12-27)
+
+- Verdana と Segoe UI の通常の太さ (em が 8 から 24 と 32 画素、ASCII) の GetCharABCWidthsW は、字の命令を実行した輪郭の列。白黒の DC は白黒の実行で全部一致し、色の深い DC は ClearType の実行で一致する (sake が合わない 31 字は断る)。
+- 点の無いグリフは命令を実行せず [a, 1, c]。列の幅が無くなる細い字も幅は 1。

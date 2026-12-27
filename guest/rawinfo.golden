@@ -1,0 +1,131 @@
+list.ok=0x00000001
+[mouse A]
+name.size returned=0x00000000 error=0x000004d2 kept=0x00000000 zero=0x00000000
+name.positive=0x00000001
+name.short returned=0xffffffff error=0x0000007a kept=0x00000000 zero=0x00000000
+name.short.needed=0x00000001
+name.got.is_length=0x00000000
+name.got.is_length_and_end=0x00000001
+name.needed.is_length_and_end=0x00000000
+name.needed.is_twice=0x00000001
+name.end=0x00000000
+name.got.is_needed=0x00000000
+name.got.size_is_given=0x00000001
+name.got.error=0x000004d2
+name.got.device_path=0x00000001
+name.exact.is_length_and_end=0x00000001
+name.exact.kept=0x00000001
+name.exact.error=0x000004d2
+name.one_less returned=0xffffffff error=0x0000007a kept=0x00000000 zero=0x00000000
+name.one_less.size=0x00000001
+info.size returned=0x00000000 error=0x000004d2 kept=0x00000000 zero=0x00000000
+info.size.is_32=0x00000001
+info.short returned=0xffffffff error=0x0000007a kept=0x00000000 zero=0x00000000
+info.short.needed=0x00000001
+info.got returned=0x00000020 error=0x000004d2 kept=0x00000001 zero=0x00000000
+info.cb=0x00000020
+info.type_matches=0x00000001
+info.no_cb returned=0x00000020 error=0x000004d2 kept=0x00000001 zero=0x00000000
+preparsed returned=0x00000000 error=0x000004d2 kept=0x00000001 zero=0x00000001
+preparsed.buffer returned=0x00000000 error=0x000004d2 kept=0x00000001 zero=0x00000000
+command returned=0xffffffff error=0x00000057 kept=0x00000001 zero=0x00000001
+command.buffer returned=0xffffffff error=0x00000057 kept=0x00000001 zero=0x00000000
+[mouse W]
+name.size returned=0x00000000 error=0x000004d2 kept=0x00000000 zero=0x00000000
+name.positive=0x00000001
+name.short returned=0xffffffff error=0x0000007a kept=0x00000000 zero=0x00000000
+name.short.needed=0x00000001
+name.got.is_length=0x00000000
+name.got.is_length_and_end=0x00000001
+name.needed.is_length_and_end=0x00000001
+name.needed.is_twice=0x00000000
+name.end=0x00000000
+name.got.is_needed=0x00000001
+name.got.size_is_given=0x00000001
+name.got.error=0x000004d2
+name.got.device_path=0x00000001
+name.exact.is_length_and_end=0x00000001
+name.exact.kept=0x00000001
+name.exact.error=0x000004d2
+name.one_less returned=0xffffffff error=0x0000007a kept=0x00000000 zero=0x00000000
+name.one_less.size=0x00000001
+info.size returned=0x00000000 error=0x000004d2 kept=0x00000000 zero=0x00000000
+info.size.is_32=0x00000001
+info.short returned=0xffffffff error=0x0000007a kept=0x00000000 zero=0x00000000
+info.short.needed=0x00000001
+info.got returned=0x00000020 error=0x000004d2 kept=0x00000001 zero=0x00000000
+info.cb=0x00000020
+info.type_matches=0x00000001
+info.no_cb returned=0x00000020 error=0x000004d2 kept=0x00000001 zero=0x00000000
+preparsed returned=0x00000000 error=0x000004d2 kept=0x00000001 zero=0x00000001
+preparsed.buffer returned=0x00000000 error=0x000004d2 kept=0x00000001 zero=0x00000000
+command returned=0xffffffff error=0x00000057 kept=0x00000001 zero=0x00000001
+command.buffer returned=0xffffffff error=0x00000057 kept=0x00000001 zero=0x00000000
+[keyboard A]
+name.size returned=0x00000000 error=0x000004d2 kept=0x00000000 zero=0x00000000
+name.positive=0x00000001
+name.short returned=0xffffffff error=0x0000007a kept=0x00000000 zero=0x00000000
+name.short.needed=0x00000001
+name.got.is_length=0x00000000
+name.got.is_length_and_end=0x00000001
+name.needed.is_length_and_end=0x00000000
+name.needed.is_twice=0x00000001
+name.end=0x00000000
+name.got.is_needed=0x00000000
+name.got.size_is_given=0x00000001
+name.got.error=0x000004d2
+name.got.device_path=0x00000001
+name.exact.is_length_and_end=0x00000001
+name.exact.kept=0x00000001
+name.exact.error=0x000004d2
+name.one_less returned=0xffffffff error=0x0000007a kept=0x00000000 zero=0x00000000
+name.one_less.size=0x00000001
+info.size returned=0x00000000 error=0x000004d2 kept=0x00000000 zero=0x00000000
+info.size.is_32=0x00000001
+info.short returned=0xffffffff error=0x0000007a kept=0x00000000 zero=0x00000000
+info.short.needed=0x00000001
+info.got returned=0x00000020 error=0x000004d2 kept=0x00000001 zero=0x00000000
+info.cb=0x00000020
+info.type_matches=0x00000001
+info.no_cb returned=0x00000020 error=0x000004d2 kept=0x00000001 zero=0x00000000
+preparsed returned=0x00000000 error=0x000004d2 kept=0x00000001 zero=0x00000001
+preparsed.buffer returned=0x00000000 error=0x000004d2 kept=0x00000001 zero=0x00000000
+command returned=0xffffffff error=0x00000057 kept=0x00000001 zero=0x00000001
+command.buffer returned=0xffffffff error=0x00000057 kept=0x00000001 zero=0x00000000
+[keyboard W]
+name.size returned=0x00000000 error=0x000004d2 kept=0x00000000 zero=0x00000000
+name.positive=0x00000001
+name.short returned=0xffffffff error=0x0000007a kept=0x00000000 zero=0x00000000
+name.short.needed=0x00000001
+name.got.is_length=0x00000000
+name.got.is_length_and_end=0x00000001
+name.needed.is_length_and_end=0x00000001
+name.needed.is_twice=0x00000000
+name.end=0x00000000
+name.got.is_needed=0x00000001
+name.got.size_is_given=0x00000001
+name.got.error=0x000004d2
+name.got.device_path=0x00000001
+name.exact.is_length_and_end=0x00000001
+name.exact.kept=0x00000001
+name.exact.error=0x000004d2
+name.one_less returned=0xffffffff error=0x0000007a kept=0x00000000 zero=0x00000000
+name.one_less.size=0x00000001
+info.size returned=0x00000000 error=0x000004d2 kept=0x00000000 zero=0x00000000
+info.size.is_32=0x00000001
+info.short returned=0xffffffff error=0x0000007a kept=0x00000000 zero=0x00000000
+info.short.needed=0x00000001
+info.got returned=0x00000020 error=0x000004d2 kept=0x00000001 zero=0x00000000
+info.cb=0x00000020
+info.type_matches=0x00000001
+info.no_cb returned=0x00000020 error=0x000004d2 kept=0x00000001 zero=0x00000000
+preparsed returned=0x00000000 error=0x000004d2 kept=0x00000001 zero=0x00000001
+preparsed.buffer returned=0x00000000 error=0x000004d2 kept=0x00000001 zero=0x00000000
+command returned=0xffffffff error=0x00000057 kept=0x00000001 zero=0x00000001
+command.buffer returned=0xffffffff error=0x00000057 kept=0x00000001 zero=0x00000000
+[bad]
+no_device returned=0xffffffff error=0x00000006 kept=0x00000001 zero=0x00000001
+bad_device returned=0xffffffff error=0x00000006 kept=0x00000001 zero=0x00000001
+bad_device.info returned=0xffffffff error=0x00000006 kept=0x00000001 zero=0x00000000
+bad_command returned=0xffffffff error=0x00000006 kept=0x00000001 zero=0x00000001
+no_size returned=0xffffffff error=0x000003e6

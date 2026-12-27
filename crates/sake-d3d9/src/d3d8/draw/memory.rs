@@ -1,6 +1,9 @@
 //! 描画が読み書きするゲストのメモリ: 頂点と番号、テクスチャ、描く先と深度。
 
 use super::*;
+use crate::d3d8::resource::resourcing;
+use crate::d3d8::state::ended;
+use sake_d3d9_core::d3d8::pixels;
 
 /// `len` バイトを `from` から読む。
 ///
@@ -61,46 +64,24 @@ pub(super) fn lift(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, target: u32) 
     load(ctx, api, Spot(target))
 }
 
-/// 深度の面 `depth` の画素を、描くときの置き場として取り出す。[`put_depths`] で戻すまで面の置き場は空である。
+/// 深度の面 `depth` の画素を、描くときの置き場として取り出す ([`pixels::take_depths`])。
 ///
 /// # 契約
 /// - 拒む: 深度の面でなければ `api` の `End`
-/// - 後: 画素ごとの深度とステンシル。CPU が Lock できる面はゲストのメモリの画素から作る @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d8depth::the_default_host_matches_windows)
+/// - 後: 画素ごとの深度とステンシル @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d8depth::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32) -> Result<Vec<u32>, End>)]
 pub(in crate::d3d8) fn take_depths(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, depth: u32) -> Result<Vec<u32>, End> {
-    let image = ctx.dll_mut().image_mut(api, depth)?;
-    let (shape, format) = (image.shape, image.shape.format);
-    match &mut image.place {
-        Place::Depth(pixels) => Ok(std::mem::take(pixels)),
-        Place::Guest(_) if format == D16_LOCKABLE => {
-            let pixels = load(ctx, api, Spot(depth))?;
-            let (pitch, _) = shape.rows().ok_or(state("面の行の幅"))?;
-            Ok(widened(&pixels, Lines { pitch: host_len(pitch), width: host_len(shape.width) }))
-        }
-        Place::Guest(_) | Place::Host(_) => Err(unsupported(api, D3d8Case::DrawState)),
-    }
+    let mut view = resourcing(ctx);
+    pixels::take_depths(view.objects, &mut view.guest, depth).map_err(|halt| ended(ctx, api, halt))
 }
 
-/// [`take_depths`] で取り出した置き場 `depths` を深度の面 `depth` へ戻す。
+/// [`take_depths`] で取り出した置き場 `depths` を深度の面 `depth` へ戻す ([`pixels::put_depths`])。
 ///
 /// # 契約
 /// - 拒む: 深度の面でなければ `api` の `End`
 /// - 後: 面の深度が `depths` @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d8depth::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Vec<u32>) -> Result<(), End>)]
 pub(in crate::d3d8) fn put_depths(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, depth: u32, depths: Vec<u32>) -> Result<(), End> {
-    let image = ctx.dll_mut().image_mut(api, depth)?;
-    let shape = image.shape;
-    match &mut image.place {
-        Place::Depth(pixels) => {
-            *pixels = depths;
-            Ok(())
-        }
-        Place::Guest(_) if shape.format == D16_LOCKABLE => {
-            let mut pixels = load(ctx, api, Spot(depth))?;
-            let (pitch, _) = shape.rows().ok_or(state("面の行の幅"))?;
-            narrow(&depths, &mut pixels, Lines { pitch: host_len(pitch), width: host_len(shape.width) });
-            store(ctx, api, Spot(depth), pixels)
-        }
-        Place::Guest(_) | Place::Host(_) => Err(unsupported(api, D3d8Case::DrawState)),
-    }
+    let mut view = resourcing(ctx);
+    pixels::put_depths(view.objects, &mut view.guest, depth, depths).map_err(|halt| ended(ctx, api, halt))
 }

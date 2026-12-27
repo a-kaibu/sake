@@ -1,6 +1,8 @@
 //! 決まった入力と性質で確かめる。
 
 
+use proptest::prelude::*;
+
 use crate::component::Component;
 use crate::shared::Shared;
 use crate::light::Glow;
@@ -23,6 +25,18 @@ fn missing_coords_are_filled() {
     assert!(!Command::TexEnv(0x2300, 0x2200, Given::One(8448.0)).is_modern());
     assert!(!Command::Flush.is_modern());
     assert!(Command::DrawBuffer(0x8ce0).is_modern() && Command::ReadBuffer(0x8ce0).is_modern() && !Command::DrawBuffer(0x405).is_modern());
+}
+
+proptest! {
+    /// 足りない成分は (0, 0, 0, 1) のもの。
+    #[test]
+    fn missing_attribute_parts_are_filled(values in proptest::collection::vec(-4.0_f32..4.0, 0..6), index in any::<u32>()) {
+        let Command::VertexAttrib(at, held) = Command::vertex_attribute(index, &values) else { panic!("属性の呼び出し") };
+        prop_assert_eq!(at, index);
+        for (slot, value) in held.iter().enumerate() {
+            prop_assert_eq!(*value, values.get(slot).copied().unwrap_or(if slot == 3 { 1.0 } else { 0.0 }));
+        }
+    }
 }
 
 #[test]

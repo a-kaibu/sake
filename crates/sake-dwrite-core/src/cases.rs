@@ -19,6 +19,7 @@ sake_core::cases! {
         NotObject = "その方法を持つ DirectWrite のオブジェクトでないポインタ",
         NullNameBuffer = "名前の写し先が NULL (Windows は __fastfail でプロセスを終える)",
         OpticalLayout = "字の余白を除いて揃える (SetOpticalAlignment) レイアウトの寸法",
+        SimulatedOutline = "模した太字の書体と、横に寝かせた模した斜体の書体の輪郭",
         StrangeFace = "集まりに無い書体の実体を渡す GetFontFromFontFace",
         StrangeStretch = "両端揃えの行の中の、広がり方が一つの字の縁の決まりに合わない文字",
         StrangeSource = "公開されていないインターフェイスの照会に応じるか、長さ 0 の読める文字列か地域を答える IDWriteTextAnalysisSource",

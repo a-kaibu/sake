@@ -19,28 +19,3 @@ pub(super) fn get_picture_metadata(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, 
     }))
 }
 
-/// IWICBitmapFrameDecode::GetColorContexts。
-///
-/// # 契約
-/// - 拒む: 絵でない物と、色のプロファイルを持つ絵なら `End`。書けなければ access violation
-/// - 後: BMP と GIF は引数を見ずに UNSUPPORTEDOPERATION。PNG と JPEG は数の出力先の NULL が E_INVALIDARG で、他は 0 を書いて S_OK (渡した物は触らない)。JPEG は初めて答えるときに最後のエラーを 0 にする @test(sake::guests wicdecoder::the_default_host_matches_windows) @test(sake::guests wicjpeg::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_picture_contexts(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _, _, count): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IWICBitmapFrameDecode::GetColorContexts";
-    let decoding = framed(ctx, API, this.0)?.0;
-    let (container, profile, profiled) = (decoding.file.container, decoding.file.extras.profile, decoding.profiled);
-    if matches!(container, Container::Bmp | Container::Gif) {
-        return Ok(Reply::Return(code(Refusal::UnsupportedOperation)));
-    }
-    settled(given(count).and_then(|()| {
-        if profile {
-            return Err(unsupported(API, WindowscodecsCase::ColorProfile).into());
-        }
-        if container == Container::Jpeg && !profiled {
-            settle(ctx, API, this.0)?.profiled = true;
-            ctx.set_last_error(WinError::SUCCESS)?;
-        }
-        write(ctx, count, &[0; 4])
-    }))
-}
-

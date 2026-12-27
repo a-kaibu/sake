@@ -59,6 +59,10 @@ macro_rules! width_shaped {
 width_shaped! {
     /// SECURITY_ATTRIBUTES を指す引数。構造体の形は番地の幅で違う (記述子の欄が 4 バイトか 8 バイト) ので、欄の場所はこの型が持つ。
     SecurityIn,
+    /// CREDENTIAL を指す引数。番地の欄の幅が違う。
+    CredentialAt,
+    /// CREDENTIAL_TARGET_INFORMATION を指す引数。番地の欄の幅が違う。
+    TargetInformationAt,
     /// HANDLE の並びを指す引数。要素の大きさは番地の幅で違う。
     HandlesIn,
     /// SYSTEM_INFO の書き戻し先。番地とマスクの欄は幅で違う。

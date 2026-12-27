@@ -25,6 +25,7 @@ pub mod charstep;
 pub mod child;
 pub mod classscope;
 pub mod clipboard;
+pub mod control;
 pub mod color;
 #[cfg(test)]
 mod corners;
@@ -66,6 +67,7 @@ pub mod printf;
 pub mod props;
 pub mod rawwords;
 pub mod rawdata;
+pub mod rawinfo;
 pub mod progress;
 pub mod queue;
 pub mod fronting;

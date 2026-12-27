@@ -1,4 +1,5 @@
 use super::{Movie, span};
+use super::query::TimeFormat;
 use kome::Duration;
 use proptest::prelude::{ProptestConfig, prop};
 use proptest::test_runner::{TestCaseError, TestRunner};
@@ -101,4 +102,35 @@ proptest::proptest! {
         let wake = step.wake(Duration::from_nanos(at), kome::Instant::from_nanos(now)).map(|wake| wake.map(kome::Instant::nanos));
         proptest::prop_assert_eq!(wake, wait.map(|wait| now.checked_add(wait)));
     }
+}
+
+#[test]
+fn positions_count_the_pictures() -> Result<(), Broken> {
+    let movie = Movie::open(CLIP)?;
+    assert_eq!(movie.frames(), 45);
+    let at = |nanos| movie.frame_at(Duration::from_nanos(nanos));
+    // 最初の絵は 10911112 ns (guest/mciset.golden の位置の区切り)。
+    assert_eq!((at(0), at(44_277_778), at(44_277_779), at(1_000_000_000), at(u64::MAX)), (0, 0, 1, 29, 45));
+    let millisecond = |nanos| movie.millisecond_at(Duration::from_nanos(nanos));
+    assert_eq!((movie.milliseconds(), millisecond(0), millisecond(675_900_000), millisecond(1_515_000_000), millisecond(u64::MAX)), (1516, 0, 675, 1515, 1516));
+    let stops = [TimeFormat::Milliseconds, TimeFormat::Frames].map(|format| movie.stop_at(format));
+    assert_eq!(stops.map(|at| (movie.frame_at(at), movie.millisecond_at(at))), [(45, 1516), (45, 1512)]);
+    Ok(())
+}
+
+/// コマの番号は時刻とともに増え、絵の数を越えない。
+#[test]
+fn frame_numbers_grow_up_to_the_length() -> Result<(), String> {
+    let movie = Movie::open(CLIP).map_err(|broken| format!("{broken:?}"))?;
+    let check = |(early, late): (u64, u64)| {
+        let (first, second) = (movie.frame_at(Duration::from_nanos(early)), movie.frame_at(Duration::from_nanos(early.saturating_add(late))));
+        prop_assert!(first <= second && second <= movie.frames());
+        for format in [TimeFormat::Frames, TimeFormat::Milliseconds] {
+            let stop = movie.stop_at(format);
+            prop_assert_eq!(movie.frame_at(stop), movie.frames());
+        }
+        prop_assert!(movie.millisecond_at(Duration::from_nanos(early)) <= movie.milliseconds());
+        Ok(())
+    };
+    TestRunner::default().run(&(proptest::num::u64::ANY, proptest::num::u64::ANY), check).map_err(|error| error.to_string())
 }

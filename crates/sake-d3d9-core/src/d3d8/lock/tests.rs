@@ -32,6 +32,7 @@ pub(in crate::d3d8) struct Own {
     pub(in crate::d3d8) locked: bool,
     pub(in crate::d3d8) seen: Option<Vec<u8>>,
     pub(in crate::d3d8) host: Option<Vec<u8>>,
+    pub(in crate::d3d8) buried: Option<Vec<u32>>,
 }
 
 impl Own {
@@ -93,6 +94,13 @@ impl Latching for Face {
         }
     }
 
+    fn buried(&mut self, level: Option<usize>) -> Option<&mut Vec<u32>> {
+        match (self, level) {
+            (Face::Surface(own), None) => own.buried.as_mut(),
+            (Face::Device(_) | Face::Surface(_) | Face::Texture { .. } | Face::Level, _) => None,
+        }
+    }
+
     fn marks(&mut self) -> Option<&mut Vec<Dirty<Area>>> {
         match self {
             Face::Texture { marks, .. } => Some(marks),
@@ -103,7 +111,7 @@ impl Latching for Face {
 
 pub(in crate::d3d8) fn own(pool: u32) -> Own {
     let shape = Shape { format: 21, usage: 0, pool, samples: 0, width: SIDE, height: SIDE, depth: 1 };
-    Own { shape, base: Some(Va::new(PIXELS)), locked: false, seen: Some(vec![1]), host: None }
+    Own { shape, base: Some(Va::new(PIXELS)), locked: false, seen: Some(vec![1]), host: None, buried: None }
 }
 
 pub(in crate::d3d8) fn world(layout: Layout, pool: u32) -> World<Face> {

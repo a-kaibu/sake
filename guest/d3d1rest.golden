@@ -1,0 +1,19 @@
+d3d1rest: start
+  root hr=0x00000000  third hr=0x00000000
+  target hr=0x00000000  image hr=0x00000000  device hr=0x00000000  texture hr=0x00000000  texture2 hr=0x00000000
+  buffer hr=0x00000000  view hr=0x00000000  material hr=0x00000000  light hr=0x00000000
+  root initialize hr=0x88760005
+  texture initialize hr=0x88760005
+  buffer initialize hr=0x88760005
+  view initialize hr=0x88760005
+  material initialize hr=0x88760005
+  light initialize hr=0x88760005
+  buffer query hr=0x00000000 got=0x00000001 same=0x00000001 refs=0x00000001
+  buffer query hr=0x00000000 got=0x00000001 same=0x00000001 refs=0x00000001
+  buffer query hr=0x80004002 got=0x00000000
+  validate null hr=0x80004001  validate hr=0x80004001 offset=0x00000000
+  optimize hr=0x80004001  optimize one hr=0x80070057
+  evict hr=0x00000000
+  changed hr=0x00000000  changed far hr=0x00000000
+ light=0x00000000 material=0x00000000 view=0x00000000 buffer=0x00000000 newer=0x00000002 texture=0x00000001 device=0x00000001 image=0x00000000 target=0x00000000 third=0x00000002 root=0x00000001
+d3d1rest: exit

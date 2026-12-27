@@ -5,11 +5,11 @@
 use sake::end::End;
 use sake::run::CodePage;
 use sake::win::api::unsupported;
-use sake_font::sysface::kerning_at;
+use sake_font::sysface::{Kerning, kerning_at};
 use sake_shape::{Em, Positioning, kerned};
 
 use super::font::{Bound, Font};
-use super::measured;
+use super::{measured, system};
 pub use super::tables::Reshaped;
 pub use super::draw::Behind;
 pub use super::draw::ext::{Frame, glyph_run};
@@ -17,6 +17,24 @@ pub use super::smooth::Smooth;
 use super::widths::{Fonted, Shape, machine};
 use crate::cases::Gdi32Case;
 use crate::{Gdi, Hgdi, Life, Object};
+
+/// グリフの並び `glyphs` の詰め幅。GPOS が無く kern の表のある書体、`exact` でないのに詰める組のある並び、読めない表は `None`。
+fn added(tables: Kerning<'_>, em: Em, exact: bool, glyphs: &[u16]) -> Option<Vec<i32>> {
+    let Some(gpos) = tables.gpos else {
+        return (!tables.pairs).then(|| vec![0; glyphs.len()]);
+    };
+    let found = kerned(Positioning { gpos, gdef: tables.gdef }, em, glyphs)?;
+    (exact || found.iter().all(|add| *add == 0)).then_some(found)
+}
+
+/// 機械の書体の詰め幅。
+///
+/// # 契約
+/// - 拒む: [`added`] の拒むものは `None`
+/// - 後: 書体の大きさに合わせた [`sake_shape::kerned`] の数 @test(sake::guests uspshape::the_default_host_matches_windows)
+pub(super) fn machine_kerns(found: &system::Sized<'_>, glyphs: &[u16]) -> Option<Vec<i32>> {
+    added(found.file.kerning(found.face)?, Em { pixels: found.size.tall, units: found.face.upm }, found.size.wide == found.size.tall, glyphs)
+}
 
 impl Gdi {
     /// DC `dc` に選んだ論理フォント。
@@ -102,10 +120,7 @@ impl Gdi {
     pub fn shaping_kerns(&self, api: &'static str, font: &Font, glyphs: &[u16]) -> Result<Vec<i32>, End> {
         let unmeasured = || unsupported(api, Gdi32Case::UnmeasuredKerning);
         let (tables, em, exact) = match self.shaping_bound(api, font)? {
-            Fonted::Machine(found, _) => {
-                let tables = found.file.kerning(found.face).ok_or_else(unmeasured)?;
-                (tables, Em { pixels: found.size.tall, units: found.face.upm }, found.size.wide == found.size.tall)
-            }
+            Fonted::Machine(found, _) => return machine_kerns(&found, glyphs).ok_or_else(unmeasured),
             Fonted::Memory(face, _) => {
                 let tables = match font.bound {
                     Bound::Memory(id) => self.registration(id).and_then(|registered| kerning_at(&registered.bytes, 0)),
@@ -115,14 +130,7 @@ impl Gdi {
             }
             Fonted::Raster(_) | Fonted::Stock => return Err(unsupported(api, Gdi32Case::NonDefaultFont)),
         };
-        let Some(gpos) = tables.gpos else {
-            return if tables.pairs { Err(unmeasured()) } else { Ok(vec![0; glyphs.len()]) };
-        };
-        let found = kerned(Positioning { gpos, gdef: tables.gdef }, em, glyphs).ok_or_else(unmeasured)?;
-        if !exact && found.iter().any(|add| *add != 0) {
-            return Err(unmeasured());
-        }
-        Ok(found)
+        added(tables, em, exact, glyphs).ok_or_else(unmeasured)
     }
 
     /// 書体 `font` の持つグリフの数。

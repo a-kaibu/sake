@@ -21,7 +21,15 @@ pub struct Current {
     pub raster: Raster,
     /// 単位 1 のテクスチャの座標 ([`Current::coords`] は単位 0)。
     pub second: [f32; 4],
+    /// 汎用の頂点属性の値 (glVertexAttrib)。
+    pub generic: Generic,
 }
+
+/// 汎用の頂点属性の数 (GL_MAX_VERTEX_ATTRIBS)。
+pub const MOST_ATTRIBUTES: u32 = 16;
+
+/// すべての汎用の頂点属性の値。番号の順。
+pub type Generic = [[f32; 4]; 16];
 
 impl Current {
     /// 単位の語 `unit` のテクスチャの座標を置く。単位の外の語は何もしない (実機は誤りを立てない)。

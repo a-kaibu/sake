@@ -11,6 +11,8 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
 use sake::win::args::Number;
 use sake::win::ctx::Ctx;
+use sake::win::portable::WordOut;
+use sake::win::word::Word;
 use sake::win::error::WinError;
 use sake_advapi32_core::marshal::{Array, CERT_SIZE, Credential, Kind, session_types, unmarshal};
 
@@ -23,10 +25,10 @@ pub static APIS: [Api; 8] = [
     api!(Advapi32, "CredGetSessionTypes", portable cred_get_session_types),
     api!(Advapi32, "CredIsMarshaledCredentialA", portable cred_is_marshaled_credential_a),
     api!(Advapi32, "CredIsMarshaledCredentialW", portable cred_is_marshaled_credential_w),
-    api!(Advapi32, "CredMarshalCredentialA", cred_marshal_credential_a),
-    api!(Advapi32, "CredMarshalCredentialW", cred_marshal_credential_w),
-    api!(Advapi32, "CredUnmarshalCredentialA", cred_unmarshal_credential_a),
-    api!(Advapi32, "CredUnmarshalCredentialW", cred_unmarshal_credential_w),
+    api!(Advapi32, "CredMarshalCredentialA", portable cred_marshal_credential_a),
+    api!(Advapi32, "CredMarshalCredentialW", portable cred_marshal_credential_w),
+    api!(Advapi32, "CredUnmarshalCredentialA", portable cred_unmarshal_credential_a),
+    api!(Advapi32, "CredUnmarshalCredentialW", portable cred_unmarshal_credential_w),
 ];
 
 /// 読む名前の長さの上限。
@@ -91,6 +93,16 @@ fn credential_at(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, kind: Kind,
             }
         };
     }
+    let wide = ctx.view().is_wide();
+    let word = if wide { Word::Wide } else { Word::Narrow };
+    macro_rules! pointer {
+        ($at:expr) => {
+            match ctx.pointer_at($at, word)? {
+                Ok(value) => value,
+                Err(reply) => return Ok(Err(reply)),
+            }
+        };
+    }
     Ok(Ok(match kind {
         Kind::Cert => {
             if read!(at, u32) < CERT_SIZE {
@@ -100,7 +112,7 @@ fn credential_at(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, kind: Kind,
             }
         }
         Kind::UsernameTarget | Kind::PackedUsername => {
-            let name = Va::new(read!(at, u32));
+            let name = Va::new(pointer!(at));
             match text(ctx, api, Chars::Wide, name)? {
                 Ok(Some(user)) if !user.is_empty() => Some(match kind {
                     Kind::PackedUsername => Credential::PackedUsername(user),
@@ -111,7 +123,8 @@ fn credential_at(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, kind: Kind,
             }
         }
         Kind::BinaryBlob | Kind::SystemBlob => {
-            let [size, data] = read!(at, [u32; 2]);
+            let size = read!(at, u32);
+            let data = if wide { pointer!(at.wrapping_add(8)) } else { pointer!(at.wrapping_add(4)) };
             if size > LARGEST {
                 return Err(unsupported(api, Advapi32Case::CredentialBlobOver16m));
             }
@@ -132,7 +145,7 @@ fn credential_at(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, kind: Kind,
 /// # 契約
 /// - 拒む: [`credential_at`] と同じ
 /// - 後: 名前を新しいブロックに置いて番地を書いて TRUE (最後のエラーは変えない)。種類が 1 から 5 の他と、NULL の構造体と、名前に直せない中身は、受け取り先に触れずに ERROR_INVALID_PARAMETER の FALSE @test(sake::guests credmarshal::the_default_host_matches_windows) @test(sake::guests rawptr::the_default_host_matches_windows)
-fn marshal(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (kind, credential, out): (Number, Va, Va)) -> Result<Reply, End> {
+fn marshal(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (kind, credential, out): (Number, Va, WordOut)) -> Result<Reply, End> {
     let Some(kind) = Kind::from_number(kind.0).filter(|_| credential.get() != 0) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
@@ -150,7 +163,7 @@ fn marshal(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (ki
     if let Err(reply) = ctx.write_or_raise(Va::new(at), &bytes)? {
         return Ok(reply);
     }
-    Ok(Reply::after(ctx.write_or_raise(out, &at.to_le_bytes())?, Reply::Return(TRUE)))
+    Ok(Reply::after(ctx.write_or_raise(out.at(), &out.encoded(at))?, Reply::Return(TRUE)))
 }
 
 /// 資格情報の構造体を新しいブロックに作る。
@@ -159,8 +172,9 @@ fn marshal(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (ki
 /// - 拒む: [`block`] と同じ
 /// - 後: 証明書は大きさと値、利用者の名前は名前の番地と名前、バイトの並びは大きさと番地と中身 @test(sake::guests credmarshal::the_default_host_matches_windows)
 fn structure(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, credential: &Credential) -> Result<Result<u32, Reply>, End> {
-    let at = block(ctx, api, credential.stored_length())?;
-    let bytes = credential.stored(at).ok_or(unsupported(api, Advapi32Case::HeapExhausted))?;
+    let wide = ctx.view().is_wide();
+    let at = block(ctx, api, credential.stored_length(wide))?;
+    let bytes = credential.stored(at, wide).ok_or(unsupported(api, Advapi32Case::HeapExhausted))?;
     Ok(match ctx.write_or_raise(Va::new(at), &bytes)? {
         Ok(()) => Ok(at),
         Err(reply) => Err(reply),
@@ -172,7 +186,7 @@ fn structure(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, credential: &Cr
 /// # 契約
 /// - 拒む: [`text`] と [`structure`] の拒むもの
 /// - 後: 読めた名前は種類と新しいブロックの構造体を書いて TRUE (最後のエラーは変えない)。他は、種類の文字があれば種類を書き、構造体の受け取り先に NULL を書いて ERROR_INVALID_PARAMETER の FALSE @test(sake::guests credmarshal::the_default_host_matches_windows) @test(sake::guests rawptr::the_default_host_matches_windows)
-fn unmarshal_to(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (name, kind, out): (Va, Va, Va)) -> Result<Reply, End> {
+fn unmarshal_to(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (name, kind, out): (Va, Va, WordOut)) -> Result<Reply, End> {
     let name = match text(ctx, api, chars, name)? {
         Ok(name) => name,
         Err(reply) => return Ok(reply),
@@ -191,7 +205,7 @@ fn unmarshal_to(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars
         },
         None => 0,
     };
-    if let Err(reply) = ctx.write_or_raise(out, &at.to_le_bytes())? {
+    if let Err(reply) = ctx.write_or_raise(out.at(), &out.encoded(at))? {
         return Ok(reply);
     }
     if credential.is_some() { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::INVALID_PARAMETER, FALSE) }
@@ -215,22 +229,22 @@ fn is_marshaled(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars
 }
 
 /// [`marshal`] (A 版)。
-fn cred_marshal_credential_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Number, Va, Va)) -> Result<Reply, End> {
+fn cred_marshal_credential_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Number, Va, WordOut)) -> Result<Reply, End> {
     marshal(ctx, "CredMarshalCredentialA", Chars::Ansi, args)
 }
 
 /// [`marshal`] (W 版)。
-fn cred_marshal_credential_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Number, Va, Va)) -> Result<Reply, End> {
+fn cred_marshal_credential_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Number, Va, WordOut)) -> Result<Reply, End> {
     marshal(ctx, "CredMarshalCredentialW", Chars::Wide, args)
 }
 
 /// [`unmarshal_to`] (A 版)。
-fn cred_unmarshal_credential_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Va, Va, Va)) -> Result<Reply, End> {
+fn cred_unmarshal_credential_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Va, Va, WordOut)) -> Result<Reply, End> {
     unmarshal_to(ctx, "CredUnmarshalCredentialA", Chars::Ansi, args)
 }
 
 /// [`unmarshal_to`] (W 版)。
-fn cred_unmarshal_credential_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Va, Va, Va)) -> Result<Reply, End> {
+fn cred_unmarshal_credential_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Va, Va, WordOut)) -> Result<Reply, End> {
     unmarshal_to(ctx, "CredUnmarshalCredentialW", Chars::Wide, args)
 }
 

@@ -88,6 +88,24 @@
 - CI の実機 (Windows Server 2025) は前面を取れない: 取り戻すときの WM_NCACTIVATE の wParam は 0 で、並べ替えの WM_WINDOWPOSCHANGED が届かない
   (guest/windows-2025/mcivideo.diff)。他の順は同じ。
 
+## 動画の一時停止・再開・状態 (guest/mcipause.golden、CI の Windows Server 2025、3 回同じ)
+
+- MCI_PAUSE はどの状態からでも一時停止 (MCI_MODE_PAUSE) になる。MCI_RESUME は停止と一時停止から再生を始め (終わりの位置でも直後は再生)、
+  再生中は何も変えない。
+- MCI_PAUSE・MCI_RESUME に MCI_NOTIFY を付けると、待っている知らせを置き換え (2)、自分の知らせ (1) を直ちに届ける。付けなければ待っている
+  知らせは残り、再生が終われば届く。
+- 一時停止からの MCI_FROM の無い MCI_PLAY は、MCI_NOTIFY があれば待っている知らせを置き換え (2)、無ければ残す。他の MCI_PLAY は中断 (4)。
+- MCI_STATUS_LENGTH は映像の絵の数、MCI_STATUS_POSITION は時刻に入るコマの番号 (絵の数まで)。
+
+## 動画の時間の単位・状態・大きさ・能力 (guest/mciset.golden、CI の Windows Server 2025、3 回同じ)
+
+- MCI_SET_TIME_FORMAT はミリ秒 (0) とコマ (3) を受け、1・2・9・10 と知らない値は MCIERR_UNSUPPORTED_FUNCTION。指定の無い MCI_SET も同じ。
+- ミリ秒の長さは、最後の絵が出る時刻と音の終わりの遅い方までのミリ秒に 1 を足した整数。コマの長さは絵の数。
+- コマの位置は、最初の絵の時刻からの時間に入る絵の間の数 (絵の数まで)。ミリ秒の位置は長さまで。
+- 終わりまで再生した位置は、再生を始めた単位の終わり (ミリ秒なら長さ)。その後で単位を変えると、その時刻を換えた値になる。
+- MCI_WHERE の元と行き先は (0, 0, 幅, 高さ)、指定が無ければ MCIERR_MISSING_PARAMETER。
+- 復号器は並びの終わりの符号の無い動画の最後の 2 枚を出さないが、位置と長さは絵の数え方どおり。
+
 ## 装置の数 (guest/oncewavein.golden、808、2026-12-22、体験版 35b2)
 
 - waveOutGetNumDevs と waveInGetNumDevs は、合わせてプロセスで初めの一度だけ最後のエラーを 0 にし、以後は変えない。

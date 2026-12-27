@@ -261,3 +261,4 @@ Windows の glu32 が opengl32 に出す呼び出しを引数のビットまで�
 - 配列 (guest/gl2array.golden)。長さが 0 か整数でない宣言、整数でない番号、範囲の外の書かれた番号 (負の番号も)、1.10 の初めの値と `.length()` はコンパイルに失敗する。
 - 配列の一様変数の場所 (guest/gl2uniarray.golden)。`name[]` は `name[0]` と同じで、配列でない名前にも `[0]` が書ける。先頭の 0 のある番号と範囲の外の番号は -1。配列への glUniform は、後ろにはみ出す組を捨てる。
 - `texture2D` (guest/gl2texture.golden)。単位の今の 2D のテクスチャを Direct3D の標本の規則で引く。段の揃っていないテクスチャは黒で不透明。`sampler2D` の一様変数には glUniform1i だけが置け、glUniform1f は GL_INVALID_OPERATION。
+- 汎用の頂点属性 (guest/gl2attrib.golden)。番号 0 は頂点の位置と同じもので、glVertexAttrib(0, ...) は頂点を渡す。`gl_Vertex` を読まない段の属性は 0 から場所を割り当てる。

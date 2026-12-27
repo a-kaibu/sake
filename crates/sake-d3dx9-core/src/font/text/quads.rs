@@ -59,12 +59,12 @@ fn quad(loaded: &Loaded, pen: [i32; 2], clip: Option<[i32; 4]>) -> Option<Quad> 
     (source[0] < source[2] && source[1] < source[3]).then_some(Quad { texture: loaded.texture, source, center: [across.center, down.center], position: [across.position, down.position] })
 }
 
-/// 並べた字の Draw の列。`loaded` は字の番号の読み込んだ字。
+/// 並べた字の Draw の列。`loaded` は何番目の字の読み込んだ字。
 ///
 /// # 契約
 /// - 後: 切り取りがあれば、どの字も矩形の中だけを描く @test(clipped_quads_stay_inside_the_rectangle)
 #[must_use]
-pub fn quads(letters: &[Letter], laid: &Laid, frame: &Frame, loaded: impl Fn(u16) -> Option<Loaded>) -> Vec<Quad> {
+pub fn quads(letters: &[Letter], laid: &Laid, frame: &Frame, loaded: impl Fn(usize) -> Option<Loaded>) -> Vec<Quad> {
     let clip = frame.rect.filter(|_| frame.flags & NOCLIP == 0);
     let [x, mut y, width, _] = laid.block;
     let mut lines = laid.lines.as_slice();
@@ -86,8 +86,8 @@ pub fn quads(letters: &[Letter], laid: &Laid, frame: &Frame, loaded: impl Fn(u16
         } else {
             x
         };
-        for (letter, pen) in letters.iter().zip(&laid.pens).take(line.end).skip(line.first) {
-            out.extend(loaded(letter.glyph).and_then(|loaded| quad(&loaded, [left.saturating_add(*pen), y], clip)));
+        for (at, pen) in (0..letters.len()).zip(&laid.pens).take(line.end).skip(line.first) {
+            out.extend(loaded(at).and_then(|loaded| quad(&loaded, [left.saturating_add(*pen), y], clip)));
         }
         y = y.saturating_add(frame.height);
     }

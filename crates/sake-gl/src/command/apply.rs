@@ -27,15 +27,11 @@ impl Context {
         match *command {
             Command::Begin(primitive) => {
                 self.drawing = Some(known(Primitive::new(primitive))?);
-                self.batch = Batch { camera: self.camera(), vertices: Vec::new() };
+                self.batch = Batch { camera: self.camera(), vertices: Vec::new(), generics: Vec::new() };
                 self.settle(shared);
             }
-            Command::Vertex(place) => {
-                if let Some(drawing) = self.drawing {
-                    let vertex = self.vertex(&self.batch.camera, place, drawing);
-                    self.batch.vertices.push(vertex);
-                }
-            }
+            Command::Vertex(place) => self.give(place),
+            Command::VertexAttrib(index, value) => self.set_attribute(index, value)?,
             Command::Flush => {}
             Command::Enable(cap, on) => {
                 let cap = known(Cap::new(cap))?;

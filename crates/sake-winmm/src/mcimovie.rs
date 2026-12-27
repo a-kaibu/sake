@@ -10,9 +10,12 @@ pub(super) use self::clock::{wake, serve};
 mod opening;
 pub(super) use self::opening::{open, settled};
 mod commands;
+mod queries;
+use self::queries::{capabilities, place, set, status};
 use self::commands::player;
 pub(super) use self::commands::{command};
 use sake_winmm_core::movie::motion::Motion;
+use sake_winmm_core::movie::query::TimeFormat;
 use sake_save::Save;
 use kome::{IoId, ObjectId, ThreadId};
 
@@ -35,13 +38,18 @@ pub(super) const MPEGVIDEO: &str = "mpegvideo";
 /// MM_MCINOTIFY。
 pub(super) const MM_MCINOTIFY: u32 = 0x03B9;
 
-/// MCI_CLOSE・MCI_PLAY・MCI_STOP・MCI_STATUS・MCI_WINDOW・MCI_PUT。
+/// MCI の命令の番号。
 const MCI_CLOSE: u32 = 0x0804;
 const MCI_PLAY: u32 = 0x0806;
 const MCI_STOP: u32 = 0x0808;
+const MCI_PAUSE: u32 = 0x0809;
+const MCI_GETDEVCAPS: u32 = 0x080B;
+const MCI_SET: u32 = 0x080D;
 const MCI_STATUS: u32 = 0x0814;
 const MCI_WINDOW: u32 = 0x0841;
 const MCI_PUT: u32 = 0x0842;
+const MCI_WHERE: u32 = 0x0843;
+const MCI_RESUME: u32 = 0x0855;
 
 /// MCI_NOTIFY。
 const MCI_NOTIFY: u32 = 1;
@@ -49,10 +57,10 @@ const MCI_NOTIFY: u32 = 1;
 const MCI_WAIT: u32 = 2;
 /// MCI_FROM。
 const MCI_FROM: u32 = 4;
-/// MCI_STATUS_ITEM。
+/// MCI_STATUS_ITEM (MCI_GETDEVCAPS_ITEM も同じ値)。
 const STATUS_ITEM: u32 = 0x0100;
-/// MCI_STATUS_MODE。
-const STATUS_MODE: u32 = 4;
+/// MCI_SET_TIME_FORMAT。
+const SET_TIME_FORMAT: u32 = 0x0400;
 /// MCI_DGV_WINDOW_HWND | MCI_DGV_WINDOW_STATE | MCI_DGV_WINDOW_ENABLE_STRETCH。
 const WINDOW_FLAGS: u32 = 0x0015_0000;
 /// MCI_DGV_RECT | MCI_DGV_PUT_DESTINATION。
@@ -61,11 +69,6 @@ const PUT_FLAGS: u32 = 0x0005_0000;
 /// 閉じた装置への MCI_STOP の答え。
 const CLOSED_DEVICE: u32 = 0x0112;
 
-/// MCI_MODE_STOP。
-const MODE_STOP: u32 = 0x020D;
-/// MCI_MODE_PLAY。
-const MODE_PLAY: u32 = 0x020E;
-
 /// 知らせの理由 (MM_MCINOTIFY の wParam)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Notice {
@@ -73,16 +76,19 @@ pub(super) enum Notice {
     Finished,
     /// 途中で止めた (MCI_NOTIFY_ABORTED)。
     Aborted,
+    /// 別の命令の知らせに置き換えた (MCI_NOTIFY_SUPERSEDED)。
+    Superseded,
 }
 
 impl Notice {
     /// wParam の値。
     ///
     /// # 契約
-    /// - 後: MCI_NOTIFY_SUCCESSFUL か MCI_NOTIFY_ABORTED @test(sake::guests mcistop::the_default_host_matches_windows)
+    /// - 後: MCI_NOTIFY_SUCCESSFUL か MCI_NOTIFY_ABORTED か MCI_NOTIFY_SUPERSEDED @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mcipause::the_default_host_matches_windows)
     pub(super) const fn word(self) -> u32 {
         match self {
             Notice::Finished => 1,
+            Notice::Superseded => 2,
             Notice::Aborted => 4,
         }
     }
@@ -109,6 +115,10 @@ struct Player {
     /// 再生の途中の動画。
     movie: Movie,
     motion: Motion,
+    /// 位置と長さの単位。
+    format: TimeFormat,
+    /// 進んでいる再生の、終わりの位置を決める単位 (再生を始めたときの単位)。
+    ends: TimeFormat,
     /// 再生し終えたときに知らせるウィンドウ。
     notify: Option<Hwnd>,
     stage: Option<Stage>,
@@ -219,4 +229,14 @@ fn succeed(ctx: &mut Ctx<'_, '_, Winmm>, error: WinError) -> Result<Reply, End> 
 fn abort(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
     let waiting = ctx.dll_mut().movies.player.as_mut().and_then(|player| Some((player.id, player.notify.take()?)));
     waiting.into_iter().try_for_each(|(id, target)| mciwave::tell(ctx, id, target, Notice::Aborted))
+}
+
+/// 待っている知らせを、置き換えた知らせとして届ける。
+///
+/// # 契約
+/// - 拒む: 積めなければ `End`
+/// - 後: 待っている知らせが無い。あったなら MCI_NOTIFY_SUPERSEDED を届ける @test(sake::guests mcipause::the_default_host_matches_windows)
+fn supersede(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
+    let waiting = ctx.dll_mut().movies.player.as_mut().and_then(|player| Some((player.id, player.notify.take()?)));
+    waiting.into_iter().try_for_each(|(id, target)| mciwave::tell(ctx, id, target, Notice::Superseded))
 }

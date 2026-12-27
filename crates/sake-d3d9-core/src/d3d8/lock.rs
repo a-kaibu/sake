@@ -42,6 +42,9 @@ pub trait Latching: Shaped {
     /// `level` が `None` なら自分の中身を持つ面、他はテクスチャの `level` 番目の段。
     fn latch(&mut self, level: Option<usize>) -> Option<Latch<'_>>;
 
+    /// `level` ([`Latching::latch`] と同じ指し方) が CPU が Lock できない深度の面なら、画素ごとの深度とステンシル。
+    fn buried(&mut self, level: Option<usize>) -> Option<&mut Vec<u32>>;
+
     /// テクスチャの、面ごとの書き換えた所。
     fn marks(&mut self) -> Option<&mut Vec<Dirty<Area>>>;
 }
