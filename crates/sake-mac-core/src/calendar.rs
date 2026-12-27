@@ -3,7 +3,9 @@
 use sake_num::{Absent, OrAbsent as _};
 
 mod format;
+mod parse;
 pub use format::{Zoned, format};
+pub use parse::{Parsed, Request, parse};
 
 /// 一日の秒の数。
 const DAY: i64 = 86_400;
