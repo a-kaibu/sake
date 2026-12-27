@@ -346,6 +346,12 @@ word_args! {
     ExitNumber,
     /// 例外の番号。
     ExceptionCode,
+    /// SID を指す値 (PSID)。型の表ではハンドルで、下の 32 ビットを読む。
+    Psid,
+    /// 資源の場所のハンドル (HRSRC)。
+    Hrsrc,
+    /// UTF-16 の一単位の値 (WCHAR の引数)。
+    WideUnit,
     /// 文字コードのバイト (BYTE の引数)。
     CharByte,
     /// 頼む優先度の番号。

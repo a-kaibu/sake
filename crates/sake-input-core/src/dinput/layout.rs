@@ -75,17 +75,28 @@ impl Layout {
     }
 }
 
+/// 三つの軸の動き。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Moves {
+    /// 右へ。
+    pub x: i32,
+    /// 下へ。
+    pub y: i32,
+    /// 前の回転。
+    pub wheel: i32,
+}
+
 impl Axis {
     /// 動き `moved` のこの軸の量。
     ///
     /// # 契約
     /// - 後: X は右、Y は下、Wheel は前の回転の動き @test(sake::guests dinputwheel::the_default_host_matches_windows)
     #[must_use]
-    pub const fn of(self, [x, y, wheel]: [i32; 3]) -> i32 {
+    pub const fn of(self, moved: Moves) -> i32 {
         match self {
-            Axis::X => x,
-            Axis::Y => y,
-            Axis::Wheel => wheel,
+            Axis::X => moved.x,
+            Axis::Y => moved.y,
+            Axis::Wheel => moved.wheel,
         }
     }
 }

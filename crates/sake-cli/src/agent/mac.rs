@@ -73,7 +73,7 @@ const fn reason(refused: Refused) -> &'static str {
         Refused::NoFocus => "文字を打つ欄が選ばれていない (click で欄を選ぶ)",
         Refused::Mixed => "混在のスイッチは、押した後の状態を macOS で測っていない",
         Refused::NotEditable => "中身を置き換えられる欄でない",
-        Refused::Chain => "相手の無いボタンの動作は応答の連なりを辿る (macOS で測っていない)",
+        Refused::NotNumber => "スライダーの値は数",
         Refused::Caret => "アプリが文字を入れた欄は、打った文字の入る所を macOS で測っていない",
     }
 }

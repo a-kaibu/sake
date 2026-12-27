@@ -36,8 +36,8 @@ pub use sake_win64::types::Lost;
 
 use super::api::{Call, Form, MAX_ARGS};
 use super::args::{
-    AccessMask, Bool32, Capacity, ClipboardFormat, CodePageNumber, Color, Coord, Csidl, DataLength, EnumNumber, ExitNumber, Extent, Flags, FromArg,
-    Haccel, Hbitmap, Hbrush, Hcrypt, Hdc, HeapHandle, Hglobal, Hicon, Himc, Hinstance, Hkey, Hmenu, Hmonitor, Hrgn, Htheme, Hwnd, ImageList, Index,
+    AccessMask, Bool32, Capacity, ClipboardFormat, CodePageNumber, Color, Coord, Csidl, DataLength, EnumNumber, ExceptionCode, ExitNumber, Extent, Flags, FromArg,
+    Haccel, Hbitmap, Hbrush, Hcrypt, Hdc, HeapHandle, Hglobal, Hicon, Himc, Hinstance, Hrsrc, Psid, WideUnit, Hkey, Hmenu, Hmonitor, Hrgn, Htheme, Hwnd, ImageList, Index,
     AlgorithmId, InfoClass, ProviderType, LocaleNumber, MenuItem, Millis, Number, Offset, Options, Protection, Param, Passed, ProcessNumber, RasterOp, RecordableDc, Reserved, ScanCode, ScrollBar, SeekOrigin,
     ShowCommand, TextIn, TextOut, ThreadNumber, ValueType, VirtualKey, WindowWord, WordInOut,
 };
@@ -128,7 +128,7 @@ macro_rules! portable_address {
 }
 
 crate::portable_low!(Hdc, Hwnd, Index, WindowWord, Handle);
-crate::portable_low!(AccessMask, Bool32, Capacity, CodePageNumber, DataLength, ExitNumber, Flags, HeapHandle, Hglobal, Hinstance, LocaleNumber, Millis, Number, Offset, Passed, ProcessNumber, SeekOrigin);
+crate::portable_low!(AccessMask, Bool32, Capacity, CodePageNumber, DataLength, ExceptionCode, ExitNumber, Flags, HeapHandle, Hglobal, Hinstance, Hrsrc, Psid, WideUnit, LocaleNumber, Millis, Number, Offset, Passed, ProcessNumber, SeekOrigin);
 crate::portable_low!(Hkey);
 crate::portable_low!(ValueType);
 crate::portable_low!(Reserved);

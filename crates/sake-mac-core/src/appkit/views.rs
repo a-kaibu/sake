@@ -6,6 +6,8 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use sake_scene::Check;
 
+use super::range::{Amount, Bar, Ends, Slider};
+
 /// 部品の種類と、種類ごとの持ち物。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -42,6 +44,41 @@ pub enum Kind {
         /// 押したときに送る相手とセレクタ。
         wiring: Wiring,
     },
+    /// `NSSlider`。
+    Slider {
+        /// 値と目盛り。
+        slider: Slider,
+        /// 値を動かしたときに送る相手とセレクタ。
+        wiring: Wiring,
+    },
+    /// `NSProgressIndicator`。
+    Bar {
+        /// 値。
+        bar: Bar,
+        /// `startAnimation:` の後で、`stopAnimation:` の前。
+        animating: bool,
+    },
+}
+
+/// 範囲を持つ部品の持ち物を変える操作。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tuning {
+    /// `setDoubleValue:`
+    Value(Amount),
+    /// `setMinValue:`
+    Low(Amount),
+    /// `setMaxValue:`
+    High(Amount),
+    /// `setNumberOfTickMarks:`
+    Ticks(u32),
+    /// `setAllowsTickMarkValuesOnly:`
+    OnlyTicks(bool),
+    /// `setIndeterminate:`
+    Indeterminate(bool),
+    /// `incrementBy:`
+    Increment(Amount),
+    /// `startAnimation:` と `stopAnimation:`
+    Animate(bool),
 }
 
 /// ボタンの状態。混在は、許したボタンだけが持つ。
@@ -293,10 +330,28 @@ pub enum Pressed {
         /// 押したボタンの番地。
         sender: u64,
     },
+    /// 相手の無い動作を、応答の連なりの受けるものに送る。
+    Chain {
+        /// セレクタ。
+        action: Action,
+        /// 操作した部品の番地。
+        sender: u64,
+    },
     /// 欄が入力先になった。
     Focused,
     /// 動作の無いボタンで、何も起きない。
     Nothing,
+}
+
+impl Pressed {
+    /// 部品 `sender` が `wiring` で送るもの。
+    const fn from_sends(sends: Sends, wiring: Wiring, sender: u64) -> Self {
+        match sends {
+            Sends::To(target, action) => Self::Send { target, action, sender },
+            Sends::Chain => Self::Chain { action: Action(wiring.action), sender },
+            Sends::Nothing => Self::Nothing,
+        }
+    }
 }
 
 /// 操作できない理由。
@@ -312,8 +367,8 @@ pub enum Refused {
     Mixed,
     /// 中身を置き換えられる欄でない。
     NotEditable,
-    /// 相手の無い動作が応答の連なりを辿る形は測っていない。
-    Chain,
+    /// スライダーの値が数でない。
+    NotNumber,
 }
 
 /// 押したときに送る相手の番地。
@@ -508,7 +563,7 @@ impl Screen {
                 self.focus = None;
                 true
             }
-            Some(Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. }) | None => false,
+            Some(Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. }) | None => false,
         }
     }
 
@@ -568,7 +623,50 @@ impl Screen {
                 *look = next;
                 true
             }
-            Some(Kind::Button { .. } | Kind::View | Kind::Field { .. } | Kind::Switch { .. }) | None => false,
+            Some(Kind::Button { .. } | Kind::View | Kind::Field { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. }) | None => false,
+        }
+    }
+
+    /// `at` のスライダーか進み具合の棒を変える。その部品に無い操作と、測っていない値は `false`。
+    ///
+    /// # 契約
+    /// - 拒む: スライダーでも棒でもない部品 @test(sake-mac-core appkit::views::tests::a_range_is_tuned_by_its_own_setters)
+    /// - 後: 値の決まりは [`Slider`] と [`Bar`] @test(sake-mac-core appkit::views::tests::a_range_is_tuned_by_its_own_setters)
+    pub fn tune(&mut self, at: u64, tuning: Tuning) -> bool {
+        match self.views.get_mut(&at).map(|view| &mut view.kind) {
+            Some(Kind::Slider { slider, .. }) => {
+                let next = match tuning {
+                    Tuning::Value(value) => slider.set(value),
+                    Tuning::Low(low) => slider.with_ends(Ends { low, ..slider.ends() }),
+                    Tuning::High(high) => slider.with_ends(Ends { high, ..slider.ends() }),
+                    Tuning::Ticks(ticks) => slider.with_ticks(ticks),
+                    Tuning::OnlyTicks(only) => slider.with_only_ticks(only),
+                    Tuning::Indeterminate(_) | Tuning::Increment(_) | Tuning::Animate(_) => None,
+                };
+                next.map(|next| *slider = next).is_some()
+            }
+            Some(Kind::Bar { bar, animating }) => match tuning {
+                Tuning::Value(value) => bar.set(value).map(|next| *bar = next).is_some(),
+                Tuning::Increment(by) => bar.increment(by).map(|next| *bar = next).is_some(),
+                Tuning::Low(low) => {
+                    *bar = bar.with_ends(Ends { low, ..bar.ends() });
+                    true
+                }
+                Tuning::High(high) => {
+                    *bar = bar.with_ends(Ends { high, ..bar.ends() });
+                    true
+                }
+                Tuning::Indeterminate(indeterminate) => {
+                    bar.indeterminate = indeterminate;
+                    true
+                }
+                Tuning::Animate(on) => {
+                    *animating = on;
+                    true
+                }
+                Tuning::Ticks(_) | Tuning::OnlyTicks(_) => false,
+            },
+            Some(Kind::View | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. }) | None => false,
         }
     }
 
@@ -576,7 +674,7 @@ impl Screen {
     fn button(&self, at: u64) -> Option<(Look, Toggle, Wiring)> {
         match self.views.get(&at).map(|view| &view.kind) {
             Some(Kind::Button { look, toggle, wiring, .. }) => Some((*look, *toggle, *wiring)),
-            Some(Kind::View | Kind::Field { .. } | Kind::Switch { .. }) | None => None,
+            Some(Kind::View | Kind::Field { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. }) | None => None,
         }
     }
 
@@ -611,9 +709,7 @@ impl Screen {
         let found = self.views.keys().copied().find(|at| self.views.get(at).is_some_and(|view| view.serial == serial));
         let at = found.ok_or(Refused::NotPressable)?;
         match self.click(at) {
-            Click::Sends(Sends::To(target, action)) => return Ok(Pressed::Send { target, action, sender: at }),
-            Click::Sends(Sends::Nothing) => return Ok(Pressed::Nothing),
-            Click::Sends(Sends::Chain) => return Err(Refused::Chain),
+            Click::Sends(sends) => return Ok(Pressed::from_sends(sends, self.wiring(at), at)),
             Click::Mixed => return Err(Refused::Mixed),
             Click::NotButton => {}
         }
@@ -625,24 +721,62 @@ impl Screen {
                 }
                 Ok(Pressed::Focused)
             }
-            Some(Kind::View | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. }) | None => Err(Refused::NotPressable),
+            Some(Kind::View | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. }) | None => Err(Refused::NotPressable),
         }
+    }
+
+    /// `at` の部品の配線。
+    fn wiring(&self, at: u64) -> Wiring {
+        match self.views.get(&at).map(|view| &view.kind) {
+            Some(Kind::Button { wiring, .. } | Kind::Switch { wiring, .. } | Kind::Slider { wiring, .. }) => *wiring,
+            Some(Kind::View | Kind::Field { .. } | Kind::Bar { .. }) | None => Wiring::default(),
+        }
+    }
+
+    /// `sender` を操作したときの応答の連なりの、部品と窓の所: 窓の入力先 (無ければ窓) から上の部品を辿り、窓で終わる。
+    /// 操作した窓はキーウィンドウになる。
+    ///
+    /// # 契約
+    /// - 後: macOS の記録 (`guest/mac/golden/appkit-chain.stdout`) と同じ順 @test(sake-mac-core appkit::views::tests::an_action_without_a_target_starts_at_the_first_responder)
+    #[must_use]
+    pub fn chain(&self, sender: u64) -> Vec<u64> {
+        let Some((&window, content)) = self.windows.iter().find(|(_, window)| self.holds(window.content, sender)).map(|(at, window)| (at, window.content)) else { return Vec::new() };
+        let mut chain = Vec::new();
+        let mut at = self.focus.filter(|focus| self.holds(content, *focus));
+        // (上をたどる回数は部品の数まで)
+        for _ in 0..=self.views.len() {
+            let Some(found) = at else { break };
+            chain.push(found);
+            at = self.views.get(&found).and_then(|view| view.parent);
+        }
+        chain.push(window);
+        chain
     }
 
     /// 番号 `serial` の欄の中身を `units` にする (アクセシビリティの値の設定)。
     ///
     /// # 契約
-    /// - 拒む: 無い番号と、欄でない部品は `NotEditable`
-    /// - 後: 中身は `units`。打った文字の入る所は、アプリが文字を入れたときと同じ @test(sake-mac-core appkit::views::tests::setting_replaces_the_value)
-    pub fn put(&mut self, serial: u32, units: &[u16]) -> Result<(), Refused> {
+    /// - 拒む: 無い番号と、欄でもスライダーでもない部品は `NotEditable`。スライダーに数でない文字は `NotNumber`
+    /// - 後: 欄の中身は `units`。打った文字の入る所は、アプリが文字を入れたときと同じ @test(sake-mac-core appkit::views::tests::setting_replaces_the_value)
+    /// - 後: スライダーは値を範囲に入れて、動作を送る @test(sake-mac-core appkit::views::tests::setting_a_slider_sends_its_action)
+    pub fn put(&mut self, serial: u32, units: &[u16]) -> Result<Pressed, Refused> {
         let found = self.views.keys().copied().find(|at| self.views.get(at).is_some_and(|view| view.serial == serial));
-        let view = found.and_then(|at| self.views.get_mut(&at)).ok_or(Refused::NotEditable)?;
+        let at = found.ok_or(Refused::NotEditable)?;
+        let view = self.views.get_mut(&at).ok_or(Refused::NotEditable)?;
         match &mut view.kind {
             Kind::Field { value, caret, style: Style { editable: true, .. }, .. } => {
                 (*caret, *value) = (Caret::after_setting(units), units.to_vec());
-                Ok(())
+                Ok(Pressed::Nothing)
             }
-            Kind::View | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } => Err(Refused::NotEditable),
+            Kind::Slider { slider, wiring } => {
+                // (数の文字は ASCII だけ)
+                let bytes: Option<Vec<u8>> = units.iter().map(|&unit| u8::try_from(unit).ok()).collect();
+                let number = bytes.as_deref().and_then(|bytes| core::str::from_utf8(bytes).ok()).and_then(|text| text.trim().parse().ok()).and_then(Amount::new);
+                *slider = slider.set(number.ok_or(Refused::NotNumber)?).ok_or(Refused::NotEditable)?;
+                let wiring = *wiring;
+                Ok(Pressed::from_sends(wiring.sends(), wiring, at))
+            }
+            Kind::View | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Bar { .. } => Err(Refused::NotEditable),
         }
     }
 
@@ -663,7 +797,7 @@ impl Screen {
                 Ok(())
             }
             Kind::Field { caret: Caret::Unknown, .. } => Err(Refused::Caret),
-            Kind::View | Kind::Button { .. } | Kind::Switch { .. } => Err(Refused::NoFocus),
+            Kind::View | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } => Err(Refused::NoFocus),
         }
     }
 

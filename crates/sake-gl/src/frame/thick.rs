@@ -2,6 +2,7 @@
 //! Windows 実機)。
 
 use sake_num::{Absent, OrAbsent};
+use crate::blending::Modern;
 use crate::frame::blend::{byte, factors};
 use crate::frame::cells::largest;
 use crate::names::{DestFactor, SourceFactor};
@@ -63,6 +64,23 @@ pub(crate) fn blended_thick(blend: (SourceFactor, DestFactor), pair: Thick, add:
     [mix(red, held_red, red_scale, red_bits), mix(green, held_green, green_scale, green_bits), mix(blue, held_blue, blue_scale, blue_bits), mix(alpha, held_alpha, alpha_scale, alpha_bits)]
 }
 
+/// 2.x の混ぜ方で混ぜた色。`source` は色の成分と、その倍率。`add` は切り捨てる前に足す値 (ディザの値。無ければ半分)。
+///
+/// # 契約
+/// - 後: 0 から 1 で混ぜ、成分の最も大きい値を掛けて切り捨てた値。アルファの無い面のアルファは 1 として混ぜ、0 を返す @test(modern_blends_round_to_the_face)
+#[must_use]
+pub(crate) fn blended_modern((modern, classic): (&Modern, (SourceFactor, DestFactor)), [color, scales]: [[f32; 4]; 2], Cell { held: [held_red, held_green, held_blue], bits: [red_bits, green_bits, blue_bits] }: Cell, held_alpha: Option<u8>, add: Option<f32>) -> [u8; 4] {
+    let [red, green, blue, alpha] = color;
+    let [red_scale, green_scale, blue_scale, alpha_scale] = scales;
+    let source = [red / red_scale, green / green_scale, blue / blue_scale, alpha / alpha_scale].map(|value| value.clamp(0.0, 1.0));
+    let unit = |held: u8, bits: u8| f32::from(held) / f32::from(largest(bits).max(1));
+    let held = [unit(held_red, red_bits), unit(held_green, green_bits), unit(held_blue, blue_bits), held_alpha.map(|held| unit(held, 8)).absent(Absent::NotFound, 1.0)];
+    let [red, green, blue, alpha] = modern.mixed(classic, source, held);
+    let add = add.absent(Absent::Omitted, 0.5);
+    let stored = |value: f32, bits: u8| low_bits(value * f32::from(largest(bits)) + add, bits);
+    [stored(red, red_bits), stored(green, green_bits), stored(blue, blue_bits), held_alpha.map(|_| stored(alpha, 8)).absent(Absent::NotFound, 0)]
+}
+
 /// 混ぜる先の画素。
 #[derive(Clone, Copy, Debug)]
 pub struct Cell {
@@ -91,10 +109,20 @@ pub fn weighted((_, dest): (SourceFactor, DestFactor), [red, green, blue, _]: [f
 
 #[cfg(test)]
 mod tests {
-    use super::{Cell, Thick, blended_thick, stored_thick, weighted};
+    use super::{Cell, Thick, blended_modern, blended_thick, stored_thick, weighted};
+    use crate::blending::{Equation, Modern};
     use crate::names::{DestFactor, SourceFactor};
 
     const EIGHT: [u8; 4] = [8, 8, 8, 0];
+
+    #[test]
+    fn modern_blends_round_to_the_face() {
+        let subtract = Modern { color: Equation::Subtract, alpha: Equation::Subtract, ..Modern::START };
+        let cell = Cell { held: [0, 255, 0], bits: [8, 8, 8] };
+        let one = (SourceFactor::One, DestFactor::One);
+        assert_eq!(blended_modern((&subtract, one), [[1.0, 0.0, 0.0, 1.0], [1.0; 4]], cell, None, None), [255, 0, 0, 0]);
+        assert_eq!(blended_modern((&Modern::START, one), [[255.0, 0.0, 128.0, 0.0], [255.0; 4]], cell, Some(255), None), [255, 255, 128, 255]);
+    }
 
     #[test]
     fn thick_colors_wrap_around() {

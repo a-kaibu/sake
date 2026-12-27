@@ -1,26 +1,26 @@
 //! DirectInput のインターフェイスと装置の GUID (DirectX 9 SDK の dinput.h)。
 
 use super::object::{Edition, Face, Kind};
-use sake::win::ole32::com::{IID_IUNKNOWN, guid};
+use sake::win::ole32::com::{IID_IUNKNOWN, guid, with_data1};
 use sake_input_core::dinput::custom;
 use sake_input_core::dinput::guids::{Instance, Named, named, system_device};
 
 /// IID_IDirectInput8A。
-const IID_INPUT_A: [u8; 16] = guid(0xBF79_8030, 0x483A, 0x4DA2, [0xAA, 0x99, 0x5D, 0x64, 0xED, 0x36, 0x97, 0x00]);
+const IID_INPUT_A: [u8; 16] = guid(0xBF798030_483A_4DA2_AA99_5D64ED369700);
 /// IID_IDirectInput8W。
-const IID_INPUT_W: [u8; 16] = guid(0xBF79_8031, 0x483A, 0x4DA2, [0xAA, 0x99, 0x5D, 0x64, 0xED, 0x36, 0x97, 0x00]);
+const IID_INPUT_W: [u8; 16] = guid(0xBF798031_483A_4DA2_AA99_5D64ED369700);
 /// IID_IDirectInputDevice8A。
-const IID_DEVICE_A: [u8; 16] = guid(0x54D4_1080, 0xDC15, 0x4833, [0xA4, 0x1B, 0x74, 0x8F, 0x73, 0xA3, 0x81, 0x79]);
+const IID_DEVICE_A: [u8; 16] = guid(0x54D41080_DC15_4833_A41B_748F73A38179);
 /// IID_IDirectInputDevice8W。
-const IID_DEVICE_W: [u8; 16] = guid(0x54D4_1081, 0xDC15, 0x4833, [0xA4, 0x1B, 0x74, 0x8F, 0x73, 0xA3, 0x81, 0x79]);
+const IID_DEVICE_W: [u8; 16] = guid(0x54D41081_DC15_4833_A41B_748F73A38179);
 /// IID_IDirectInputA・IID_IDirectInput2A・IID_IDirectInput7A。
 const CLASSIC_INPUT_A: [[u8; 16]; 3] = [old_input(0x8952_1360), old_input(0x5944_E662), newer_input(0x9A4C_B684)];
 /// IID_IDirectInputW・IID_IDirectInput2W・IID_IDirectInput7W。
 const CLASSIC_INPUT_W: [[u8; 16]; 3] = [old_input(0x8952_1361), old_input(0x5944_E663), newer_input(0x9A4C_B685)];
 /// IID_IDirectInputDeviceA・IID_IDirectInputDevice2A・IID_IDirectInputDevice7A。
-const CLASSIC_DEVICE_A: [[u8; 16]; 3] = [old_device(0x5944_E680), old_device(0x5944_E682), guid(0x57D7_C6BC, 0x2356, 0x11D3, [0x8E, 0x9D, 0x00, 0xC0, 0x4F, 0x68, 0x44, 0xAE])];
+const CLASSIC_DEVICE_A: [[u8; 16]; 3] = [old_device(0x5944_E680), old_device(0x5944_E682), guid(0x57D7C6BC_2356_11D3_8E9D_00C04F6844AE)];
 /// IID_IDirectInputDeviceW・IID_IDirectInputDevice2W・IID_IDirectInputDevice7W。
-const CLASSIC_DEVICE_W: [[u8; 16]; 3] = [old_device(0x5944_E681), old_device(0x5944_E683), guid(0x57D7_C6BD, 0x2356, 0x11D3, [0x8E, 0x9D, 0x00, 0xC0, 0x4F, 0x68, 0x44, 0xAE])];
+const CLASSIC_DEVICE_W: [[u8; 16]; 3] = [old_device(0x5944_E681), old_device(0x5944_E683), guid(0x57D7C6BD_2356_11D3_8E9D_00C04F6844AE)];
 
 /// GUID_Joystick の最初の語。
 const JOYSTICK: u32 = 0x6F1D_2B70;
@@ -28,17 +28,17 @@ const JOYSTICK: u32 = 0x6F1D_2B70;
 
 /// 最初の語が `data1` の、IDirectInput・IDirectInput2 の IID。
 const fn old_input(data1: u32) -> [u8; 16] {
-    guid(data1, 0xAA8A, 0x11CF, [0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00])
+    with_data1(guid(0x00000000_AA8A_11CF_BFC7_444553540000), data1)
 }
 
 /// 最初の語が `data1` の、IDirectInput7 の IID。
 const fn newer_input(data1: u32) -> [u8; 16] {
-    guid(data1, 0x236D, 0x11D3, [0x8E, 0x9D, 0x00, 0xC0, 0x4F, 0x68, 0x44, 0xAE])
+    with_data1(guid(0x00000000_236D_11D3_8E9D_00C04F6844AE), data1)
 }
 
 /// 最初の語が `data1` の、IDirectInputDevice・IDirectInputDevice2 の IID。
 const fn old_device(data1: u32) -> [u8; 16] {
-    guid(data1, 0xC92E, 0x11CF, [0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00])
+    with_data1(guid(0x00000000_C92E_11CF_BFC7_444553540000), data1)
 }
 
 /// `kind` のオブジェクトへの照会 `iid` が求める面。

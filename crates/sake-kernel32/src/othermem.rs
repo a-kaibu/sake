@@ -5,11 +5,13 @@
 //! 書けない所があればそこまで写す。どちらも途中で止まれば ERROR_PARTIAL_COPY (guest/othermem.golden の large)。
 //! WriteProcessMemory は書く前に始めのページの権限を見て、実行のページなら書く間だけ書けるようにする。
 
+use sake_kernel32_core::counts::Remaining;
+use sake_kernel32_core::counts::InPage;
 use sake_kernel32_core::memory::regions::At as Offset;
 use sake_kernel32_core::memory::regions::Region;
 use sake::win::portable::ByteSize;
 use sake::end::End;
-use sake::guest::{PAGE, Va, host_len};
+use sake::guest::{Va, host_len};
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -94,7 +96,7 @@ fn copy(ctx: &mut Ctx<'_, '_, Kernel32>, from: u32, to: u32, len: u32) -> Result
     let mut rest = bytes.as_slice();
     while !rest.is_empty() {
         let Some(target) = Region { base: to, len: done }.end() else { return Ok(done) };
-        let part = len.wrapping_sub(done).min(PAGE.wrapping_sub(target % PAGE));
+        let part = Remaining { total: len, done }.left().min(InPage(target).rest());
         let (now, later) = rest.split_at(host_len(part).min(rest.len()));
         if abi::write_bytes(ctx.process(), ctx.env(), Va::new(target), now).or_fault()?.is_err() {
             return Ok(done);

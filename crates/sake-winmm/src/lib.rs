@@ -209,7 +209,7 @@ impl Continues for Winmm {
 }
 
 /// CLSID_MMDeviceEnumerator {BCDE0395-E52F-467C-8E3D-C4579291692E}。
-const CLSID_MM_DEVICE_ENUMERATOR: [u8; 16] = guid(0xBCDE_0395, 0xE52F, 0x467C, [0x8E, 0x3D, 0xC4, 0x57, 0x92, 0x91, 0x69, 0x2E]);
+const CLSID_MM_DEVICE_ENUMERATOR: [u8; 16] = guid(0xBCDE0395_E52F_467C_8E3D_C4579291692E);
 
 /// CoCreateInstance で作れるクラス。
 static CLASSES: [Class; 1] = [
