@@ -9,14 +9,10 @@ use super::screen::{Agent, build, button};
 #[test]
 fn a_captured_sheet_block_closes_the_window_and_stops() {
     let mut agent = Agent::start(&build("closing", false));
-    assert_eq!(agent.wait(), Progress::Waiting);
-    agent.press(&button("Close"));
-    assert_eq!(agent.wait(), Progress::Waiting);
-    agent.press(&button("No"));
-    assert_eq!(agent.wait(), Progress::Waiting);
-    agent.press(&button("Close"));
-    assert_eq!(agent.wait(), Progress::Waiting);
-    agent.press(&button("Yes"));
+    for title in ["Close", "No", "Close", "Yes"] {
+        assert_eq!(agent.wait(), Progress::Waiting);
+        agent.press(&button(title));
+    }
     assert_eq!(agent.wait(), Progress::Over(End::Exited(0)));
     let asked = "should close: visible 1 held 1\nbegun: held 2\n";
     let answered = "handler 1001 held 2\n";
