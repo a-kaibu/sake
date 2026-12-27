@@ -1,4 +1,4 @@
-/* "MS Shell Dlg" と "Microsoft Sans Serif" の高さごとの寸法と字の画素を書くゲスト。字は命令の実行の画素を測った大きさだけで描く。 */
+/* "MS Shell Dlg" と "Microsoft Sans Serif" の高さごとの寸法と字の画素を書くゲスト。文字列の幅と字は、命令の実行の画素を測った大きさだけで調べる。 */
 #include "out.h"
 #include "gdi.h"
 
@@ -37,11 +37,11 @@ void entry(void) {
             DWORD sum = 2166136261u;
             SelectObject(dc, CreateFontA(heights[h], 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 0, 0, faces[f]));
             GetTextMetricsA(dc, tm);
-            GetTextExtentPoint32A(dc, "ABCabc gjy 0123", 15, size);
             for (i = 0; i < WIDE * TALL; i++) {
                 bits[i] = 0x00FFFFFF;
             }
             if (drawn(-heights[h], f)) {
+                GetTextExtentPoint32A(dc, "ABCabc gjy 0123", 15, size);
                 TextOutA(dc, 4, 4, "ABCabc gjy 0123", 15);
             }
             for (i = 0; i < WIDE * TALL; i++) {
