@@ -26,7 +26,7 @@ pub static APIS: [Api; 3] = [
 ];
 
 /// sake の機械の名前。
-const NAME: [u8; 4] = *b"SAKE";
+pub const NAME: [u8; 4] = *b"SAKE";
 /// 名前の長さ (0 を含まない)。
 const NAME_LEN: u32 = 4;
 const _: () = assert!(NAME.len() == 4, "NAME_LEN は名前の長さ");
