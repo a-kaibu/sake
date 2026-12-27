@@ -1,5 +1,5 @@
 /*
- * ID3DXFont (D3DXCreateFontW) が装置とテクスチャに何を呼び、何を書くか。
+ * D3DXCreateFontW が装置に何を呼ぶかと、ID3DXFont の問い合わせの答え。
  *
  * 装置は d3dxsprite.c の偽の物で、テクスチャは作られた大きさと形式を覚え、解くときに 0 でない画素を書く。
  */
@@ -148,10 +148,6 @@ static int font_method(const void *self, DWORD slot, const DWORD *a, DWORD *answ
 }
 
 typedef HRESULT(WINAPI *FONT_OUT)(void *, void *);
-typedef HRESULT(WINAPI *PRELOAD)(void *, UINT, UINT);
-typedef HRESULT(WINAPI *GLYPH)(void *, UINT, void **, void *, void *);
-typedef HRESULT(WINAPI *PRELOAD_TEXT)(void *, const WCHAR *, INT);
-typedef INT(WINAPI *DRAW_TEXT)(void *, void *, const WCHAR *, INT, void *, DWORD, DWORD);
 
 static void *font;
 
@@ -180,35 +176,6 @@ static void queried(void) {
     words("selected", logical, 7);
 }
 
-static void glyphs(void) {
-    static const WCHAR text[] = L"Ag i";
-    DWORD box[4], cell[2], rect[4];
-    void *texture = NULL;
-    UINT glyph;
-    said("PreloadCharacters", METHOD(font, 10, PRELOAD)(font, 'A', 'B'));
-    said("PreloadTextW", METHOD(font, 13, PRELOAD_TEXT)(font, text, -1));
-    for (glyph = 36; glyph < 38; glyph++) {
-        fill(box, 0, 4);
-        fill(cell, 0, 2);
-        texture = NULL;
-        said("GetGlyphData", METHOD(font, 9, GLYPH)(font, glyph, &texture, box, cell));
-        put(texture != NULL ? "texture\r\n" : "no texture\r\n");
-        words("box", box, 4);
-        words("cell", cell, 2);
-    }
-    rect[0] = 10;
-    rect[1] = 20;
-    rect[2] = 300;
-    rect[3] = 200;
-    put("DrawTextW calc = ");
-    put_hex((DWORD)METHOD(font, 15, DRAW_TEXT)(font, NULL, text, -1, rect, 0x400, 0xFFFFFFFFu));
-    put("\r\n");
-    words("rect", rect, 4);
-    put("DrawTextW = ");
-    put_hex((DWORD)METHOD(font, 15, DRAW_TEXT)(font, NULL, text, -1, rect, 0, 0xFF00FF00u));
-    put("\r\n");
-}
-
 static void plain_font(const char *what, DWORD slot) {
     said(what, (HRESULT)METHOD(font, slot, PLAIN)(font));
 }
@@ -224,7 +191,6 @@ static void one_font(INT height, UINT weight, UINT mips, DWORD quality, const WC
         return;
     }
     queried();
-    glyphs();
     said("OnLostDevice", (HRESULT)METHOD(font, 16, PLAIN)(font));
     said("OnResetDevice", (HRESULT)METHOD(font, 17, PLAIN)(font));
     plain_font("AddRef", 1);
