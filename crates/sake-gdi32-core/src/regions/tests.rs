@@ -70,8 +70,9 @@ proptest! {
         for (slot, word) in header.as_chunks_mut::<4>().0.iter_mut().zip(words) {
             *slot = word.to_le_bytes();
         }
-        let [_, _, count, ..] = words;
+        let [_, _, count, bytes, ..] = words;
         prop_assert_eq!(header_rects(&header), count);
+        prop_assert_eq!(super::header_bytes(&header), bytes);
     }
 
     #[test]

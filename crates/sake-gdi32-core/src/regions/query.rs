@@ -1,5 +1,7 @@
 //! 領域のオブジェクトを調べて書き換える関数 (`CombineRgn` の類、guest/gdirgn.golden・guest/gdiclip.golden・guest/x64rgn.golden)。
-//! NULL のハンドルは 0 を返して最後のエラーを ERROR_INVALID_HANDLE にし (RectInRegion は変えない)、領域でないハンドルは扱わない。
+//!
+//! NULL のハンドルは 0 を返す。CombineRgn・PtInRegion・GetRegionData は最後のエラーを ERROR_INVALID_HANDLE にし、他は変えない。領域で
+//! ないハンドルは扱わない。
 
 use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use sake_raster::gdi::region::{Area, Held, Mode, combine_scanline};
@@ -41,7 +43,7 @@ fn bound(region: &Held) -> Area {
 /// 領域でないハンドル。
 pub fn set_rect_rgn(regions: &mut dyn Regions, (region, left, top, right, bottom): (Hrgn, Coord, Coord, Coord, Coord)) -> Result<Answer, Halt> {
     if region.0 == 0 {
-        return Ok(no_handle());
+        return Ok(Answer::new(0));
     }
     *held_mut(regions, region)? = sake_raster::gdi::region::Region::rect(ordered_box([left.0, top.0, right.0, bottom.0])).into();
     Ok(Answer::new(1))
@@ -106,7 +108,7 @@ pub fn rect_in_region(mut state: Shaping<'_>, (region, rect): (Hrgn, Va)) -> Res
 /// 領域でないハンドル。
 pub fn offset_rgn(regions: &mut dyn Regions, (region, across, down): (Hrgn, Coord, Coord)) -> Result<Answer, Halt> {
     if region.0 == 0 {
-        return Ok(no_handle());
+        return Ok(Answer::new(0));
     }
     let held = held_mut(regions, region)?;
     *held = held.offset(Point { x: i64::from(across.0), y: i64::from(down.0) });
@@ -120,7 +122,7 @@ pub fn offset_rgn(regions: &mut dyn Regions, (region, across, down): (Hrgn, Coor
 /// 領域でないハンドル。
 pub fn equal_rgn(regions: &mut dyn Regions, (first, second): (Hrgn, Hrgn)) -> Result<Answer, Halt> {
     if first.0 == 0 || second.0 == 0 {
-        return Ok(no_handle());
+        return Ok(Answer::new(0));
     }
     let same = held(regions, first)?.points() == held(regions, second)?.points();
     Ok(Answer::new(u32::from(same)))
@@ -155,13 +157,14 @@ pub fn get_region_data(mut state: Shaping<'_>, (region, count, data): (Hrgn, Dat
 /// 領域でないハンドルと、書けない RECT。
 pub fn get_rgn_box(mut state: Shaping<'_>, (region, rect): (Hrgn, Va)) -> Result<Answer, Halt> {
     if region.0 == 0 {
-        return Ok(no_handle());
-    }
-    if rect.get() == 0 {
         return Ok(Answer::new(0));
     }
     let held = held(state.regions, region)?;
     let bytes = rect_bytes(bound(held));
-    state.guest.write(rect, &bytes).map_err(|_| Halt::Refused(Gdi32Case::UnwritableRect.into()))?;
+    // NULL の RECT は access violation (Windows 実機)。他の書けない番地は扱わない。
+    match state.guest.write(rect, &bytes) {
+        Err(fault) if rect.get() == 0 => return Err(fault),
+        written => written.map_err(|_| Halt::Refused(Gdi32Case::UnwritableRect.into()))?,
+    }
     Ok(Answer::new(complexity(held.points())))
 }

@@ -184,7 +184,14 @@ static void errors(void) {
     TOLD("extnodata", ExtCreateRegion(0, size, 0) != 0);
     TOLD("extsmall", ExtCreateRegion(0, 31, saved) != 0);
     TOLD("extheader", ExtCreateRegion(0, 32, saved) != 0);
-    TOLD("norectbox", GetRgnBox(a, 0));
+    saved[3] = 0;
+    TOLD("extnosize", ExtCreateRegion(0, size - 1, saved) != 0);
+    saved[2] = 2;
+    saved[3] = 32;
+    TOLD("extbothlarge", ExtCreateRegion(0, size, saved) != 0);
+    saved[2] = 1;
+    saved[3] = 4096;
+    TOLD("extbigsize", ExtCreateRegion(0, size, saved) != 0);
     DeleteObject(a);
     DeleteObject(c);
 }

@@ -11,7 +11,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use super::{Array, Regions, data_len, element, header_rects, is_identity, is_winding, ordered_box};
+use super::{Array, Regions, data_len, element, header_bytes, header_rects, is_identity, is_winding, ordered_box};
 use crate::cases::Gdi32Case;
 
 /// 領域の表とゲストのメモリ。
@@ -148,8 +148,8 @@ pub fn create_poly_polygon_rgn(mut state: Shaping<'_>, (points, counts, polygons
 
 /// `ExtCreateRegion`
 ///
-/// RGNDATA の見出し (32 バイト) と矩形の並びを読む。大きさが 32 より小さいか NULL なら ERROR_INVALID_PARAMETER、矩形の数が大きさに入らなければ最後の
-/// エラーを変えずに NULL。XFORM は単位行列なら通る
+/// RGNDATA の見出し (32 バイト) と矩形の並びを読む。大きさが 32 より小さいか NULL か、矩形の並びのバイト数 (nRgnSize) が大きさに入らなければ
+/// ERROR_INVALID_PARAMETER、矩形の数 (nCount) が大きさに入らなければ最後のエラーを変えずに NULL。XFORM は単位行列なら通る
 /// (guest/gdiclip.golden)。読めないデータは access violation で、見出しは +8 の語から読む (guest/gdibadptr.golden の extrgn)。
 ///
 /// # Errors
@@ -169,6 +169,11 @@ pub fn ext_create_region(mut state: Shaping<'_>, (xform, count, data): (Va, Data
     state.guest.read::<4>(data.wrapping_add(8))?;
     let header = state.guest.read::<32>(data)?;
     let rects = header_rects(&header);
+    // 見出しの nRgnSize (矩形の並びのバイト数) が大きさに入らなければ ERROR_INVALID_PARAMETER、nCount の数の矩形が入らなければ
+    // 最後のエラーを変えない。
+    if count.0 < 32u32.saturating_add(header_bytes(&header)) {
+        return Ok(invalid);
+    }
     if count.0 < data_len(rects) {
         return Ok(Answer::new(0));
     }
