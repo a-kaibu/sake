@@ -1,5 +1,6 @@
 //! 頂点と番号の並びからの描画: DrawPrimitive・DrawIndexedPrimitive と、それぞれの UP。
 
+use sake_d3d9_core::d3d8::address::{Past, rebase};
 use sake::win::args::{ComObject, D3dFormat, DataLength, Index, ValueType};
 use super::image::{D16_LOCKABLE, Image, Place, Spot, load, store};
 use sake_d3d9_core::d3d8::depth::{narrow, widened};
@@ -299,7 +300,7 @@ fn draw_stream(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, (plan,
                 None => stream(ctx.dll(), api, this)?,
             };
             let Some(reach) = plan.reach(order, stream.stride, stream.length).map_err(|refusal| refused(api, refusal))? else { return Ok(D3D_OK) };
-            let from = stream.base.checked_add(reach.skip).ok_or_else(outside)?;
+            let from = Past { base: stream.base, skip: reach.skip }.checked().ok_or_else(outside)?;
             let vertices = read(ctx, api, from, reach.len)?;
             draw(ctx, api, this, &Mesh { plan, vertices: Vertices::Read(&vertices, &reach) })
         }
@@ -397,10 +398,8 @@ pub(super) fn draw_indexed_primitive(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, _
     let (from, length, format) = (buffer.base.get(), buffer.length, buffer.form);
     let width = indices::width(format).ok_or_else(outside)?;
     let (skip, len) = index_range(width, (start.0, planned.0.vertices()), length).map_err(|refusal| refused(API, refusal))?;
-    let mut order = read_indices(ctx, API, from.checked_add(skip).ok_or_else(outside)?, len, width)?;
-    for index in &mut order {
-        *index = index.wrapping_add(base);
-    }
+    let mut order = read_indices(ctx, API, Past { base: from, skip }.checked().ok_or_else(outside)?, len, width)?;
+    rebase(&mut order, base);
     Ok(Reply::Return(draw_stream(ctx, API, this.0, planned, Streams::Bound, &order)?))
 }
 

@@ -22,14 +22,6 @@ const MOST_BACKS: u32 = 3;
 const LOCKABLE: u32 = 1;
 /// Reset で測った旗の限り。
 const RESET_FLAGS: u32 = 4;
-/// D3DCREATE_PUREDEVICE。
-const PUREDEVICE: u32 = 0x10;
-/// D3DCREATE_SOFTWARE_VERTEXPROCESSING。
-pub(super) const SOFTWARE: u32 = 0x20;
-/// D3DCREATE_HARDWARE_VERTEXPROCESSING。
-const HARDWARE: u32 = 0x40;
-/// D3DCREATE_MIXED_VERTEXPROCESSING。
-const MIXED: u32 = 0x80;
 
 /// 何を作るための検査か。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -178,25 +170,3 @@ pub(super) const fn settled_count(asked: u32, swap: u32) -> Option<u32> {
     Some(if asked == 0 { 1 } else if asked > most { most } else { asked })
 }
 
-/// 振る舞いの旗の検査の答え。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Behavior {
-    /// 受ける。
-    Accepted,
-    /// 最後のエラーを変えずに拒む。
-    Refused,
-    /// 最後のエラーを 0 にして拒む。
-    Impure,
-}
-
-/// 振る舞いの旗 `flags` の検査。
-///
-/// # 契約
-/// - 後: 頂点の処理の旗 (0x20・0x40・0x80) が丁度一つで、D3DCREATE_PUREDEVICE はハードウェアの処理とだけなら受ける @test(sake::guests d3d8init::the_default_host_matches_windows) @kani(d3d8_behaviors)
-pub(super) const fn behavior(flags: u32) -> Behavior {
-    match (flags & (SOFTWARE | HARDWARE | MIXED), flags & PUREDEVICE) {
-        (SOFTWARE | MIXED, 0) | (HARDWARE, _) => Behavior::Accepted,
-        (SOFTWARE | MIXED, _) => Behavior::Impure,
-        _ => Behavior::Refused,
-    }
-}
