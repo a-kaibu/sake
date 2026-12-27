@@ -4,7 +4,7 @@
 
 use sake_save::Save;
 
-pub use store::Scrolls;
+pub use store::{Scroll, Scrolls};
 
 #[cfg(kani)]
 mod proofs;
@@ -348,26 +348,6 @@ impl Arrows {
         };
         Arrows { bits }
     }
-}
-
-/// ウィンドウのスクロールバーの覚え。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub struct Scroll {
-    /// 置いた範囲の覚え。
-    #[save(1)]
-    pub memory: Memory,
-    /// 前の置き方の跡。
-    #[save(2)]
-    pub trail: Trail,
-    /// 範囲の呼び出しが決めた出し入れ。
-    #[save(3, absent = Wanted::default())]
-    pub wanted: Wanted,
-    /// 使えなくした矢印。
-    #[save(4, absent = Arrows::default())]
-    pub arrows: Arrows,
-    /// ShowScrollBar か EnableScrollBar を呼んだ後か。
-    #[save(5, absent = false)]
-    pub toggled: bool,
 }
 
 /// 範囲を置いた結果。
