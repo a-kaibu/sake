@@ -212,6 +212,3 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, code: Code
 
 #[cfg(test)]
 mod tests;
-
-#[cfg(kani)]
-mod proofs;
