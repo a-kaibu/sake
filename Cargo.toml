@@ -97,6 +97,7 @@ sake-prof = { path = "crates/sake-prof" }
 sake-quartz = { path = "crates/sake-quartz" }
 sake-quartz-core = { path = "crates/sake-quartz-core" }
 sake-raster = { path = "crates/sake-raster" }
+sake-run = { path = "crates/sake-run" }
 sake-runner = { path = "crates/sake-runner" }
 sake-save = { path = "crates/sake-save" }
 sake-save-macros = { path = "crates/sake-save-macros" }

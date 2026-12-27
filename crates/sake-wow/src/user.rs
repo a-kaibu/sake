@@ -6,7 +6,7 @@ use sake::win::api::Dll::{self, Gdi32, Kernel32, User32};
 use sake::win::api::unsupported;
 use sake::win::cases::Win16Case;
 use sake::win::ctx::Ctx;
-use sake::win::printf::{Argument, arguments};
+use sake_user32_core::printf::{Argument, arguments};
 use sake::win::state;
 use sake::win::win16::{Win16, needs};
 use sake_win16::layout::{self, PAINT, POINT, RECT};

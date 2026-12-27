@@ -30,6 +30,7 @@ pub mod order;
 pub mod placing;
 pub mod pointer;
 pub mod popup;
+pub mod printf;
 pub mod progress;
 pub mod fronting;
 pub mod rects;

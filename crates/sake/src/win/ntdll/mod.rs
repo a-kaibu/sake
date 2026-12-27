@@ -3,8 +3,6 @@
 //! 読み書きは kernel32 の ReadFile・WriteFile と同じ転送で、結果の伝え方だけが違う ([`Report::Status`]): 最後のエラーを変えず、
 //! IO_STATUS_BLOCK へ NTSTATUS と転送量を書いて NTSTATUS を返す。Windows の答えは guest/ntio.golden で測った。
 
-pub mod cases;
-
 use sake_save::Save;
 
 use crate::end::End;

@@ -18,7 +18,7 @@ use sake_cpu::segmented::exec::{FarGate, Stop};
 use sake_win16::selector::Descriptor;
 use sake_win16_core::system::{Procedure, System, Task};
 
-pub mod cases;
+pub use sake_win16_core::cases;
 mod load;
 pub mod needs;
 mod world;
