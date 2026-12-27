@@ -391,23 +391,6 @@ pub(super) const fn frame_step(hwnd: Hwnd, region: Param) -> Step {
     Step::Send(Send { hwnd, message: WM_NCPAINT, wparam: region, lparam: Param::Value(0), check: Check::Nothing })
 }
 
-/// 見える親 `parent` の中で、`spot` にある見える子 `hwnd` を隠す段。
-///
-/// # 契約
-/// - 後: 子へ WM_SHOWWINDOW (0)・WM_WINDOWPOSCHANGING、隠す、親へ WM_ERASEBKGND、子へ WM_WINDOWPOSCHANGED、面をホストへ見せる段。親の更新の領域は残る @test(sake::guests mcivideo::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
-pub(super) fn conceal_steps(hwnd: Hwnd, parent: Hwnd, spot: Spot) -> Vec<Step> {
-    let Spot { rect, place } = spot;
-    vec![
-        Step::Send(Send::values(hwnd, Words { message: WM_SHOWWINDOW, wparam: 0, lparam: 0 })),
-        placing(hwnd, WM_WINDOWPOSCHANGING, [0; 4], CONCEAL_FLAGS),
-        Step::Effect(Effect::HideChild(hwnd)),
-        Step::Effect(Effect::Uncover { hwnd: parent, rect }),
-        erase(parent),
-        placing(hwnd, WM_WINDOWPOSCHANGED, place, CONCEAL_FLAGS | PLACED_FLAGS),
-        Step::Effect(Effect::Present(parent)),
-    ]
-}
-
 /// 後ろの窓が 0 の WINDOWPOS のメッセージの段。
 ///
 /// # 契約
@@ -520,6 +503,8 @@ pub(super) fn focused(user: &User, hwnd: Hwnd) -> bool {
 }
 
 pub mod arrange;
+mod conceal;
+pub(crate) use conceal::conceal_steps;
 pub(super) mod shift;
 #[cfg(kani)]
 mod proofs;

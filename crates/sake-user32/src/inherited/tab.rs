@@ -114,15 +114,6 @@ const TCS_MULTILINE: u32 = 0x0200;
 /// TCS_HOTTRACK。
 const TCS_HOTTRACK: u32 = 0x0040;
 
-/// TCM_SETCURSEL: 見出しの数 `count`・今の選び `selected` のタブで `index` を選んだ、(答え, 新しい選び)。
-///
-/// # 契約
-/// - 後: 範囲の中なら前の選びを答えて `index` を選び、範囲の外 (見出しが無いときも) なら -1 で選びはそのまま @test(sake::guests qlieconf::the_default_host_matches_windows) @kani(user_tab_select)
-#[must_use]
-pub(super) const fn select(count: u32, selected: u32, index: u32) -> (u32, u32) {
-    if index < count { (selected, index) } else { (NONE, selected) }
-}
-
 /// TCM_ADJUSTRECT (wParam 0): タブの長方形 `rect` から、フォントの高さ `height` のときの中身の長方形。`row` は見出しの行の tmHeight の他の高さ。
 ///
 /// # 契約
@@ -216,18 +207,7 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
             let tab = state_of(ctx.dll_mut(), holder)?;
             Ok(Reply::Return(if tab.items.is_empty() { NONE } else { tab.selected }))
         }
-        TCM_SETCURSEL => {
-            let tab = state_of(ctx.dll_mut(), holder)?;
-            let (answer, selected) = select(count(tab)?, tab.selected, wparam.0);
-            let changed = tab.selected != selected;
-            tab.selected = selected;
-            if !changed || !holder.visible {
-                return Ok(Reply::Return(answer));
-            }
-            // 見えるタブは後の WM_PAINT で描き直す (guest/sheettabs.golden のシートの切り替え)。
-            let thread = ctx.thread();
-            seq::run(ctx, thread, vec![Step::Effect(Effect::Invalidate(holder.hwnd))], Done::Value(answer))
-        }
+        TCM_SETCURSEL => selection::choose(ctx, holder, wparam.0),
         TCM_GETITEMRECT => item_rect(ctx, holder, wparam.0, lparam.0),
         WM_ERASEBKGND if holder.visible => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
         WM_PAINT if wparam.0 == 0 && holder.visible => repaint(ctx, holder),
@@ -462,6 +442,10 @@ fn get(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32, out: u32, [mask,
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_unsupported(API, User32Case::UnreadableWritableMemory)?;
     Ok(Reply::Return(TRUE))
 }
+
+mod selection;
+#[cfg(kani)]
+pub(super) use selection::select;
 
 #[cfg(test)]
 mod tests {
