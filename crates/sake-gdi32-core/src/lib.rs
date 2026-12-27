@@ -19,6 +19,7 @@ pub mod making;
 pub mod metafile;
 pub mod mono;
 pub mod packed;
+pub mod paint;
 pub mod palette;
 pub mod parallelogram;
 pub mod placement;

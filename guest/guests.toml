@@ -24,6 +24,8 @@
 # - exports: link に渡す /export (実行ファイル自身の export の転送を確かめる)。
 # - own: golden を どれかの crate の tests/<name>.rs (tests があればその名前) が自分で比べる (DLL・データ・引数が要る)。他の golden のゲストは
 #   crates/sake/tests/guests.rs がこの一覧から試験を作る。
+# - compat: true なら、CI の Windows は Microsoft の互換パック (OpenGLOn12) を入れた後で動かす (GPU のドライバーのある PC の
+#   OpenGL 2.x 以降の答え)。入れると素の OpenGL の版が変わるので、他のゲストを全て動かした後になる。
 # - measured_only: golden は Windows 実機で測った表で、sake は同じ出力を作らない (CI の Windows は実機だけで動かす)。
 #   own のゲストだけが持てる。
 # - tests: own の golden を比べる試験のファイルの名前 (既定 <name>)。いくつかのゲストの出力を合わせて一つの表にするとき。
@@ -3179,6 +3181,12 @@ codepage = 1252
 [[guest]]
 name = "msgbox"
 about = "MessageBoxA の寸法と子と戻り値のゲスト (`guest/msgbox.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "msgboxw"
+about = "MessageBoxW の寸法と子と戻り値のゲスト (`guest/msgboxw.c`、中身は `guest/msgbox.c`。7-Zip の 7zG)。"
 golden = true
 codepage = 1252
 
@@ -7509,6 +7517,12 @@ exit = 42
 [[guest]]
 name = "listkeys"
 about = "隠れた SysListView32 がキーで何をするかを問うゲスト (`guest/listkeys.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "listpage"
+about = "隠れた SysListView32 の行の矩形と、ページ送りとスクロールが何をするかを問うゲスト (`guest/listpage.c`)。"
 golden = true
 exit = 42
 
@@ -12860,6 +12874,12 @@ name = "xaudiorel"
 about = "XAudio2 の効果の列を残したエンジンの解放の順のゲスト (`guest/xaudiorel.c`)。呼び出しの間に回る拍の数で書く行が変わるので、振る舞いの性質試験は作らない。"
 golden = true
 behaviors = "none"
+
+[[guest]]
+name = "gl2buffer"
+about = "OpenGL 2.x のバッファ オブジェクトを確かめるゲスト (`guest/gl2buffer.c`)。"
+golden = true
+compat = true
 
 [[guest]]
 name = "flashex"

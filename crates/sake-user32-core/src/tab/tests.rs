@@ -1,5 +1,7 @@
 use proptest::prelude::*;
 
+use sake_raster::geom::Size;
+
 use super::{Draw, items, paint};
 
 proptest! {
@@ -26,7 +28,7 @@ proptest! {
         let bottom = found[0][3];
         let (width, tall) = (found.last().unwrap()[2].saturating_add(4), bottom.saturating_add(6));
         let at = |x: i32, y: i32| usize::try_from(y.saturating_mul(width).saturating_add(x)).unwrap();
-        let draws = paint((width, tall), &found, selected).unwrap();
+        let draws = paint(Size { width, height: tall }, &found, selected).unwrap();
         let mut painted = vec![false; at(0, tall)];
         for draw in &draws {
             if let Draw::Fill([l, t, r, b], _) = *draw {
@@ -63,8 +65,8 @@ proptest! {
 fn a_tab_wider_than_the_control_is_refused() {
     let found = items(&[44, 14, 57], 13).unwrap();
     assert_eq!(found, [[2, 2, 58, 20], [58, 2, 106, 20], [106, 2, 175, 20]]);
-    assert!(paint((128, 40), &found, 0).is_none());
-    assert!(paint((192, 40), &found, 3).is_none());
+    assert!(paint(Size { width: 128, height: 40 }, &found, 0).is_none());
+    assert!(paint(Size { width: 192, height: 40 }, &found, 3).is_none());
 }
 
 proptest! {

@@ -123,12 +123,22 @@ pub enum Pairing {
     Single,
 }
 
+/// 名前の数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Counts {
+    /// 元の数。
+    pub sources: usize,
+    /// 行き先の数。
+    pub destinations: usize,
+}
+
 /// 旗と数から組み合わせ方を決める。
 ///
 /// # 契約
 /// - 後: 行き先が一つなら `Single`。FOF_MULTIDESTFILES で行き先が二つ以上で元と同じ数なら `Pairs`。他は `None`
 #[must_use]
-pub const fn pairing(flags: Flags, sources: usize, destinations: usize) -> Option<Pairing> {
+pub const fn pairing(flags: Flags, counts: Counts) -> Option<Pairing> {
+    let Counts { sources, destinations } = counts;
     if destinations == 1 {
         Some(Pairing::Single)
     } else if flags.many_destinations() && destinations >= 2 && destinations == sources {

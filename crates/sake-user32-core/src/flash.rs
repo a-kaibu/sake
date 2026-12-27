@@ -122,7 +122,7 @@ pub struct State {
     #[save(2)]
     pub run: Option<Run>,
     /// FlashWindowEx の戻り値になる、点けた印。始めでは使わない。
-    #[save(3)]
+    #[save(3, absent = false)]
     pub flag: bool,
 }
 
@@ -183,10 +183,7 @@ pub const fn start(state: State, wants: Wants, count: u32, active: bool) -> Step
 #[must_use]
 pub const fn plain(state: State, call: Call) -> Step {
     let done = flash(state.phase, call);
-    let flag = match done.draws {
-        Some(drawn) => drawn,
-        None => state.flag,
-    };
+    let flag = matches!(done.draws, Some(true)) || done.draws.is_none() && state.flag;
     let run = match (state.run, done.next) {
         (Some(run), Phase::Lit | Phase::Doused | Phase::Last) => Some(Run { left: Some(1), wants: run.wants }),
         (_, Phase::Start) | (None, _) => None,

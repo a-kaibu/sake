@@ -73,6 +73,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   33 {},
   34? packed u32,
   35? bool,
+  36? `sake_run::options::OpenGl`,
 };
 `sake::win::Frame` = {
   1 u32,
@@ -4886,6 +4887,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 `sake_gl::array::Track`,
   5 `sake_gl::array::Track`,
   6 `sake_gl::array::Track`,
+  7? `sake_gl::buffer::Bindings`,
 };
 `sake_gl::array::Saved` = {
   1 u32,
@@ -4899,6 +4901,25 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 i32,
   4 u32,
   5 bool,
+  6? u32,
+};
+`sake_gl::buffer::Access` = <
+  1 {},
+  2 {},
+  3 {},
+>;
+`sake_gl::buffer::Bindings` = {
+  1 u32,
+  2 u32,
+};
+`sake_gl::buffer::Buffer` = {
+  1 packed u8,
+  2 u32,
+  3 `sake_gl::buffer::Access`,
+  4 { 1? u32, },
+};
+`sake_gl::buffer::Buffers` = {
+  1 list { 1 u32, 2 { 1? `sake_gl::buffer::Buffer`, }, },
 };
 `sake_gl::command::Command` = <
   1 { 1 u32, },
@@ -5008,6 +5029,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 {},
   4 {},
   5 {},
+  6 {},
 >;
 `sake_gl::fog::Fog` = {
   1 u32,
@@ -5273,6 +5295,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gl::shared::Shared` = {
   1 `sake_gl::texture::library::Library`,
   2? `sake_gl::list::Lists`,
+  3? `sake_gl::buffer::Buffers`,
 };
 `sake_gl::stack::Held` = {
   1 array 4 list array 4 list f32,
@@ -7693,6 +7716,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 {},
 >;
+`sake_run::options::OpenGl` = <
+  1 {},
+  2 {},
+>;
 `sake_run::options::PopupMenus` = <
   1 {},
   2 {},
@@ -8665,6 +8692,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   14 { 1 u32, 2 `sake_user32_core::listview::keys::Follow`, },
   15 { 1 `sake_user32_core::listview::Change`, 2 `sake_user32_core::listview::keys::Follow`, },
   16 { 1 `sake_user32_core::listview::keys::Follow`, },
+  17 { 1 u32, },
 >;
 `sake_user32::inherited::listview::Ask` = {
   1 u32,
@@ -8685,6 +8713,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 u32,
   6 u32,
   7? { 1? u32, },
+  8? { 1? u32, },
+  9? `sake_user32_core::listview::keys::Swallow`,
 };
 `sake_user32::inherited::listview::Note` = <
   1 { 1 `sake_user32_core::listview::Change`, },
@@ -9354,6 +9384,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_user32_core::flash::State` = {
   1 `sake_user32_core::flash::Phase`,
   2 { 1? `sake_user32_core::flash::Run`, },
+  3? bool,
 };
 `sake_user32_core::flash::Wants` = {
   1 bool,
@@ -9390,6 +9421,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_user32_core::listview::keys::Held` = {
   1 bool,
   2 bool,
+};
+`sake_user32_core::listview::keys::Swallow` = {
+  1 u32,
 };
 `sake_user32_core::order::Slot<sake::win::args::Hwnd>` = <
   1 {},
@@ -11022,7 +11056,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_winmm::wasapi::Audio` = {
   1 `sake::win::ole32::com::Counted<sake_winmm::wasapi::Thing>`,
   2 list { 1 u32, 2 u32, },
-  3 list { 1 u32, 2 `sake_winmm::wasapi::stream::Stream`, },
+  3 list { 1 u32, 2 `sake_winmm_core::wasapi::stream::Stream`, },
   4 { 1? u32, },
   5 bool,
   6 bool,
@@ -11036,24 +11070,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 {},
   6 { 1 u32, },
 >;
-`sake_winmm::wasapi::format::Sample` = <
-  1 {},
-  2 {},
-  3 {},
-  4 {},
-  5 {},
->;
-`sake_winmm::wasapi::stream::Stream` = {
-  1 `sake_winmm::wasapi::format::Sample`,
-  2 u32,
-  3 u32,
-  4 { 1? u32, },
-  5 bool,
-  6 packed u8,
-  7 u32,
-  8 { 1? u32, },
-  9 { 1? u64, },
-};
 `sake_winmm::waveinfo::Route` = <
   1 {},
   2 {},
@@ -11097,6 +11113,24 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 {},
 >;
+`sake_winmm_core::wasapi::format::Sample` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+  5 {},
+>;
+`sake_winmm_core::wasapi::stream::Stream` = {
+  1 `sake_winmm_core::wasapi::format::Sample`,
+  2 u32,
+  3 u32,
+  4 { 1? u32, },
+  5 bool,
+  6 packed u8,
+  7 u32,
+  8 { 1? u32, },
+  9 { 1? u64, },
+};
 `sake_winmm_core::wave::clip::Clip` = {
   1 `sake_winmm_core::wave::pcm::Pcm`,
   2 u32,

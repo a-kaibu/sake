@@ -1064,6 +1064,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sha1",
 ]
 
 [[package]]
@@ -2212,6 +2213,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-geom",
  "sake-num",
  "sake-save",
  "sake-variant",

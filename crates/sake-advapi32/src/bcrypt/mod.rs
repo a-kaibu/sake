@@ -3,6 +3,7 @@
 //!
 //! 乱数の源は `CryptGenRandom` と同じ番号の SHA-1 で、番号の範囲を分けて、ほかの乱数と同じ並びにならないようにする。
 
+use sake_advapi32_core::random::{Drawn, Stream};
 use sake::win::portable::HandleOut;
 use sake::end::End;
 use sake::guest::Va;
@@ -75,9 +76,6 @@ static APIS: [Api; 15] = [
 
 impl sake::win::ctx::SetsLastError for Bcrypt {}
 
-/// 番号の範囲の始まり (`CryptGenRandom`・`ProcessPrng` の番号と重ならない)。
-const FIRST: u64 = 1 << 62;
-
 /// `BCryptOpenAlgorithmProvider(ハンドルの出力先, アルゴリズム, 提供者, 旗)`。
 ///
 /// # 契約
@@ -131,11 +129,11 @@ fn gen_random(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(handle), buffer, l
     }
     let status = random_status(kind, flags, buffer.get() != 0).ok_or(unsupported(API, BcryptCase::UnknownHandle))?;
     if status == SUCCESS {
-        let (bytes, taken) = crate::crypt::random_bytes(sake::guest::host_len(length.0), FIRST.wrapping_add(ctx.dll().randoms));
+        let Drawn { bytes, used } = Stream::Cng.draw(ctx.dll().randoms, sake::guest::host_len(length.0));
         if abi::write_bytes(ctx.process(), ctx.env(), buffer, &bytes).or_fault()?.is_err() {
             return Err(unsupported(API, BcryptCase::UnwritableRandom));
         }
-        ctx.dll_mut().randoms = ctx.dll().randoms.wrapping_add(taken);
+        ctx.dll_mut().randoms = used;
         if kind == Kind::Null {
             ctx.parts().1.deeds.mark(Deed::RandomProvider);
         }

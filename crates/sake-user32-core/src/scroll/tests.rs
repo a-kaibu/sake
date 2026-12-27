@@ -79,6 +79,7 @@ proptest! {
             Side::Vertical => Side::Horizontal,
         };
         let before = scroll.memory.shown().unwrap_or(Ranges::DEFAULT);
+        prop_assert_eq!(scroll.memory.ranges(), before);
         match scroll.settle(how, side, range, style) {
             Err(_) => prop_assert!(how != How::Info && scroll.memory == Memory::Erased),
             Ok(settled) => {
