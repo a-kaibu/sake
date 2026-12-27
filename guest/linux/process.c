@@ -3694,7 +3694,7 @@ static void fixed_files(void) {
 
 // `uname` と同じ名前を書く設定と、経路の表の見出し。
 static void system_files(void) {
-    static const char *const paths[] = {"/proc/sys/kernel/ostype", "/proc/sys/kernel/hostname", "/proc/sys/kernel/osrelease", "/proc/sys/kernel/version", 0, "/proc/sys/kernel/domainname", "/proc/partitions", "/proc/net/route"};
+    static const char *const paths[] = {"/proc/sys/kernel/ostype", "/proc/sys/kernel/hostname", "/proc/sys/kernel/osrelease", "/proc/sys/kernel/version", 0, "/proc/sys/kernel/domainname", "/proc/partitions", "/proc/net/route", "/proc/net/dev"};
     static char names[6 * 65];
     static char answer[256];
     static char text[4096];
@@ -3716,11 +3716,14 @@ static void system_files(void) {
             while (name[at] && at < length && name[at] == text[at]) at++;
             number("same", !name[at] && at + 1 == length && text[at] == '\n');
         }
-        if (i == 7) {
+        // 経路の表は見出し (1 行)、口の数え上げは見出し (2 行) だけがどの機械でも同じ。
+        if (i == 7 || i == 8) {
             sword end = 0;
-            while (end < length && text[end] != '\n') end++;
+            for (word line = 6; line < i; line++) {
+                while (end < length && text[end] != '\n') end++;
+                end += end < length;
+            }
             put(text, (word)end);
-            put("\n", 1);
         }
         call3(CALL_CLOSE, (word)fd, 0, 0);
     }

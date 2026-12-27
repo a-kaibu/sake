@@ -21,6 +21,7 @@ use sake_cpu::alu::low32;
 
 use crate::abi::Abi;
 use crate::calls::time::since_1970;
+use sake_linux_core::netlink;
 use sake_linux_core::futex::Order;
 use crate::calls::{self, Futexes, smallest_stack, ToldRead, Interruption, Await, JobCall, Loaded, Request, SchedulerCall, Sending, Service, Sharing, Spawn};
 use crate::disk::Disk;
@@ -983,6 +984,7 @@ impl<M: Machine> Processes<M> {
             Told::Fixed(Fixed::Release) => Some(system::setting(calls::RELEASE)),
             Told::Fixed(Fixed::Build) => Some(system::setting(calls::BUILD)),
             Told::Fixed(Fixed::Routes) => Some(net::ROUTES.to_vec()),
+            Told::Fixed(Fixed::Devices) => Some(net::devices(netlink::interfaces(disk.files.network_source()).iter().map(|interface| interface.name))),
             Told::Load => {
                 let total = len64(self.tasks.len()).saturating_add(1);
                 Some(system::loadavg(self.load.levels(), self.active().saturating_add(1), total, self.next.saturating_sub(1)))
