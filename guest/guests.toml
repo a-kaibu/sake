@@ -10982,6 +10982,12 @@ about = "活性のウィンドウの無いスレッドで、隠れたポップ�
 golden = true
 
 [[guest]]
+name = "setfocusowner"
+about = "見える持ち主つきのポップアップが活性のとき、持ち主へ SetFocus するゲスト (`guest/setfocusowner.c`、Castle of the Winds)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "bigicon"
 about = "WM_SETICON で替えたアイコンと、大きいアイコンから作られる小さいアイコンを WM_GETICON で問うゲスト (`guest/bigicon.c`、体験版 2061)。"
 golden = true

@@ -6,11 +6,14 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
-use std::ops::{Add, Div, Mul, Neg, Sub};
-
 use sake_cpu::alu::low32;
 use sake_cpu::f80::{F80, Function, Rounding, Trig};
 use sake_cpu::ieee::{self, IntWidth, Mode, Size};
+use self::ops::{narrow, single};
+
+#[cfg(kani)]
+use self::ops::settle;
+mod ops;
 
 /// 単精度の数のビット列。`==` はビットの一致 (数としての一致は [`Real::equals`])。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -18,14 +21,17 @@ use sake_cpu::ieee::{self, IntWidth, Mode, Size};
 pub struct Real(u32);
 
 /// SSE の不定値 (無効な演算の答え)。
-const INDEFINITE: Real = Real(0xffc0_0000);
+pub(super) const INDEFINITE: Real = Real(0xffc0_0000);
+
 /// NaN の静かな印。
-const QUIET: u32 = 0x0040_0000;
+pub(super) const QUIET: u32 = 0x0040_0000;
+
 /// 符号のビット。
 const SIGN: u32 = 0x8000_0000;
 
 /// 度を弧度にする係数 (単精度の π/180)。
 pub const RADIANS: Real = Real(0x3c8e_fa35);
+
 /// FSIN の範囲 (2^63 未満) の外の角を先に割る数: 64 ビットの仮数の π に 2^62 を掛けた数。
 const FAR_TURNS: F80 = F80 { significand: 0xc90f_daa2_2168_c235, sign_exponent: 0x403e };
 
@@ -270,75 +276,11 @@ impl Real {
     }
 }
 
-/// ieee の単精度の答え (下位 32 ビット)。
-const fn single(bits: u64) -> Real {
-    let [a, b, c, d, ..] = bits.to_le_bytes();
-    Real(u32::from_le_bytes([a, b, c, d]))
-}
-
-/// x87 の数を倍精度に丸め、続けて単精度に丸めた数。
-///
-/// # 契約
-/// - 後: 二度丸めた数。NaN は静かな NaN @test(the_rules_match_the_windows_grid)
-fn narrow(value: F80) -> Real {
-    let double = value.to_f64_bits(Rounding::Nearest).0;
-    single(ieee::convert(Size::Double, Size::Single, double, Mode::NEAREST).bits)
-}
-
-/// 二つの数 `a`・`b` の四則の答え `result` の、NaN の内容を SSE の規則で決める。
-///
-/// # 契約
-/// - 後: NaN でなければ `result`、NaN なら初めの NaN のオペランドを静かにした数、どちらも NaN でなければ不定値 0xffc00000 @test(real_arithmetic_matches_the_cpu) @kani(gdiplus_nan_operands)
-const fn settle(a: Real, b: Real, result: f32) -> Real {
-    if !result.is_nan() {
-        Real(result.to_bits())
-    } else if f32::from_bits(a.0).is_nan() {
-        Real(a.0 | QUIET)
-    } else if f32::from_bits(b.0).is_nan() {
-        Real(b.0 | QUIET)
-    } else {
-        INDEFINITE
-    }
-}
-
-impl Add for Real {
-    type Output = Real;
-    fn add(self, other: Real) -> Real {
-        settle(self, other, f32::from_bits(self.0) + f32::from_bits(other.0))
-    }
-}
-
-impl Sub for Real {
-    type Output = Real;
-    fn sub(self, other: Real) -> Real {
-        settle(self, other, f32::from_bits(self.0) - f32::from_bits(other.0))
-    }
-}
-
-impl Mul for Real {
-    type Output = Real;
-    fn mul(self, other: Real) -> Real {
-        settle(self, other, f32::from_bits(self.0) * f32::from_bits(other.0))
-    }
-}
-
-impl Div for Real {
-    type Output = Real;
-    fn div(self, other: Real) -> Real {
-        settle(self, other, f32::from_bits(self.0) / f32::from_bits(other.0))
-    }
-}
-
-impl Neg for Real {
-    type Output = Real;
-    fn neg(self) -> Real {
-        self.minus()
-    }
-}
-
 mod double;
+
 #[cfg(kani)]
 mod proofs;
+
 #[cfg(test)]
 mod tests;
 
