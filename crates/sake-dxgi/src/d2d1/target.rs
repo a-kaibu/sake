@@ -69,6 +69,22 @@ pub(super) enum Place {
     /// 描く先のビットマップ (面のビットマップ) のある装置の文脈。
     #[save(4)]
     Bound(#[save(1)] u32),
+    /// DC の描画先。
+    #[save(5)]
+    Dc {
+        /// 頼まれた描画先の種類 (D2D1_RENDER_TARGET_TYPE)。
+        #[save(1)]
+        kind: u32,
+        /// 結び付けた DC。結び付けていなければ 0。
+        #[save(2)]
+        dc: u32,
+        /// 結び付けた長方形の左上。
+        #[save(3)]
+        origin: [i32; 2],
+        /// 描いた画素を持つビットマップのポインタ。結び付けていなければ 0。
+        #[save(4)]
+        bitmap: u32,
+    },
 }
 
 impl Place {
@@ -78,8 +94,8 @@ impl Place {
     /// - 後: 描く先の無い文脈と、画素をまだ移していない前の版の描画先の他は、画素を持つビットマップ @kani(d2d_places) @test(sake::guests d2dunset::the_default_host_matches_windows)
     pub(super) const fn bitmap(&self) -> Option<u32> {
         match self {
-            Place::Window { bitmap: 0, .. } | Place::Context => None,
-            Place::Window { bitmap, .. } | Place::Bitmap(bitmap) | Place::Bound(bitmap) => Some(*bitmap),
+            Place::Window { bitmap: 0, .. } | Place::Dc { bitmap: 0, .. } | Place::Context => None,
+            Place::Window { bitmap, .. } | Place::Dc { bitmap, .. } | Place::Bitmap(bitmap) | Place::Bound(bitmap) => Some(*bitmap),
         }
     }
 
@@ -325,7 +341,7 @@ pub(super) fn get_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, V
     given(API, &[out])?;
     match target(ctx.dll(), API, this.0)?.place {
         Place::Bitmap(bitmap) => hand_over(ctx, API, bitmap, out, Reply::Return(S_OK)),
-        Place::Window { .. } | Place::Context | Place::Bound(_) => Err(stranger(API)),
+        Place::Window { .. } | Place::Context | Place::Bound(_) | Place::Dc { .. } => Err(stranger(API)),
     }
 }
 
@@ -339,7 +355,7 @@ pub(super) fn get_hwnd(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Re
     const API: &str = "ID2D1HwndRenderTarget::GetHwnd";
     match target(ctx.dll(), API, this.0)?.place {
         Place::Window { hwnd, .. } => Ok(Reply::Return(hwnd)),
-        Place::Bitmap(_) | Place::Context | Place::Bound(_) => Err(stranger(API)),
+        Place::Bitmap(_) | Place::Context | Place::Bound(_) | Place::Dc { .. } => Err(stranger(API)),
     }
 }
 
@@ -373,7 +389,7 @@ pub(super) fn surface(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32)
     Ok(target(ctx.dll(), api, this)?.place.bitmap())
 }
 
-/// ウィンドウの描画先 `this` に、新しいビットマップ `made` を描く先として持たせ、元の描く先のポインタを返す。
+/// ウィンドウか DC の描画先 `this` に、新しいビットマップ `made` を描く先として持たせ、元の描く先のポインタを返す。
 ///
 /// # 契約
 /// - 拒む: ウィンドウの描画先のポインタでなければ `NotObject`
@@ -383,7 +399,7 @@ fn attach(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, made: Bitma
     let device = thing(ctx.dll(), api, this)?.0;
     let made = create(ctx, api, Object::Owned(device, Thing::Bitmap(made)))?;
     ctx.dll_mut().objects.add_ref(made, stranger(api))?;
-    let Place::Window { bitmap, .. } = &mut change(ctx, api, this)?.place else { return Err(stranger(api)) };
+    let (Place::Window { bitmap, .. } | Place::Dc { bitmap, .. }) = &mut change(ctx, api, this)?.place else { return Err(stranger(api)) };
     Ok(core::mem::replace(bitmap, made))
 }
 
@@ -393,10 +409,11 @@ fn attach(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, made: Bitma
 /// - 拒む: ウィンドウの描画先のポインタでなければ `NotObject`
 /// - 後: 描画先は新しいビットマップの参照を二つ持ち、元のビットマップの参照を二つ返す @test(sake::guests d2dtarget::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, Bitmap) -> Result<(), End>)]
-fn renew(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, made: Bitmap) -> Result<(), End> {
+pub(super) fn renew(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, made: Bitmap) -> Result<(), End> {
     surface(ctx, api, this)?;
     let old = attach(ctx, api, this, made)?;
-    for _ in 0..2 {
+    let held = if old == 0 { 0 } else { 2 };
+    for _ in 0..held {
         release(ctx, (ComObject(old),))?;
     }
     Ok(())
@@ -441,13 +458,19 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, D2d1>, (this, size): (ComObject, Va))
 ///
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `End`
-/// - 後: 描いている間になる。もう描いている間なら D2DERR_WRONG_STATE を覚える @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
+/// - 後: 描いている間になる。もう描いている間か、DC を結び付けていない DC の描画先なら D2DERR_WRONG_STATE を覚える。DC の描画先は結び付けた画素を写す @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn begin_draw(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::BeginDraw";
+    if !target(ctx.dll(), API, this.0)?.scene.drawing() {
+        super::dc::load(ctx, API, this.0)?;
+    }
     let target = change(ctx, API, this.0)?;
     target.scene.begin(target.state.tags);
+    if matches!(target.place, Place::Dc { dc: 0, .. }) {
+        target.record(WRONG_STATE);
+    }
     if target.params == 0 || target.params == target.cached {
         return Ok(Reply::Return(0));
     }

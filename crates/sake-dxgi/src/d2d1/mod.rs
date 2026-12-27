@@ -19,6 +19,7 @@ mod bitmap;
 mod brush;
 pub mod cases;
 mod context;
+mod dc;
 mod device;
 mod draw;
 mod drawn;

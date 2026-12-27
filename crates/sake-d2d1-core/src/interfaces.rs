@@ -196,6 +196,8 @@ pub enum Class {
     WindowTarget,
     /// 合わせた描画先。
     BitmapTarget,
+    /// DC の描画先。
+    DcTarget,
     /// 装置の文脈。
     Context,
     /// ビットマップ。
@@ -217,7 +219,7 @@ impl Class {
     /// - 後: 工場の直に作る物の他は `true` @kani(d2d_interfaces)
     const fn belongs_to_device(self) -> bool {
         match self {
-            Class::Device | Class::WindowTarget | Class::BitmapTarget | Class::Context | Class::Bitmap | Class::Solid | Class::Linear | Class::Stops => true,
+            Class::Device | Class::WindowTarget | Class::BitmapTarget | Class::DcTarget | Class::Context | Class::Bitmap | Class::Solid | Class::Linear | Class::Stops => true,
             Class::Factory | Class::Rectangle | Class::Rounded | Class::Ellipse | Class::Group | Class::Transformed | Class::Path | Class::Sink | Class::Stroke | Class::Block | Class::Renderer => false,
         }
     }
@@ -228,7 +230,7 @@ impl Class {
     /// - 後: ウィンドウの描画先と、合わせた描画先と、文脈は `true` @kani(d2d_interfaces)
     #[must_use]
     pub const fn is_target(self) -> bool {
-        matches!(self, Class::WindowTarget | Class::BitmapTarget | Class::Context)
+        matches!(self, Class::WindowTarget | Class::BitmapTarget | Class::DcTarget | Class::Context)
     }
 }
 
@@ -278,6 +280,7 @@ pub const fn answered(class: Class) -> &'static [u128] {
         Class::Device => &[RESOURCE, DEVICE, DEVICE1, DEVICE2, DEVICE3, DEVICE4, DEVICE5, DEVICE6, DEVICE7],
         Class::WindowTarget => &[RESOURCE, TARGET, WINDOW_TARGET],
         Class::BitmapTarget => &[RESOURCE, TARGET, BITMAP_TARGET],
+        Class::DcTarget => &[RESOURCE, TARGET, DC_TARGET],
         Class::Context => &[RESOURCE, TARGET, CONTEXT, CONTEXT1, CONTEXT2, CONTEXT3, CONTEXT4, CONTEXT5, CONTEXT6, CONTEXT7],
         Class::Bitmap => &[RESOURCE, IMAGE, BITMAP, BITMAP1],
         Class::Solid => &[RESOURCE, BRUSH, SOLID],

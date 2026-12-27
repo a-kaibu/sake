@@ -509,7 +509,11 @@ pub(super) fn settle(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) 
 /// - 失敗: 変えうる ctx — ウィンドウの面を書き換えた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<(), End>)]
 pub(super) fn present(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<(), End> {
-    let Place::Window { hwnd, .. } = target(ctx.dll(), api, this)?.place else { return Ok(()) };
+    let hwnd = match target(ctx.dll(), api, this)?.place {
+        Place::Window { hwnd, .. } => hwnd,
+        Place::Dc { .. } => return super::dc::store(ctx, api, this),
+        Place::Bitmap(_) | Place::Context | Place::Bound(_) => return Ok(()),
+    };
     let Some(bitmap) = super::target::surface(ctx, api, this)? else { return Ok(()) };
     let image = &super::bitmap::bitmap(ctx.dll(), api, bitmap)?.image;
     let client = super::needs::client_size(ctx, hwnd).ok_or(unsupported(api, D2d1Case::LostWindow))?;

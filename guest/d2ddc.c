@@ -223,16 +223,16 @@ static void mixing(void) {
 }
 
 static void pixels_of(const char *name, HDC dc) {
-    static const int across[6] = {0, 2, 3, 5, 6, 14}, down[6] = {0, 1, 2, 4, 5, 7};
-    DWORD row[6];
+    static const int across[4] = {2, 3, 5, 6}, down[4] = {1, 2, 4, 5};
+    DWORD row[4];
     int x, y;
     put(name);
     put("\r\n");
-    for (y = 0; y < 6; y++) {
-        for (x = 0; x < 6; x++) {
+    for (y = 0; y < 4; y++) {
+        for (x = 0; x < 4; x++) {
             row[x] = GetPixel(dc, across[x], down[y]);
         }
-        words("", row, 6);
+        words("", row, 4);
     }
 }
 

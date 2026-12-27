@@ -7,8 +7,9 @@ mod targets;
 
 pub use self::targets::{
     ID2D1BITMAP, ID2D1BITMAPRENDERTARGET, ID2D1DEVICE, ID2D1DEVICECONTEXT, ID2D1GDIINTEROPRENDERTARGET,
-    ID2D1GRADIENTSTOPCOLLECTION, ID2D1HWNDRENDERTARGET, ID2D1LINEARGRADIENTBRUSH, ID2D1SOLIDCOLORBRUSH,
+    ID2D1DCRENDERTARGET, ID2D1GRADIENTSTOPCOLLECTION, ID2D1HWNDRENDERTARGET, ID2D1LINEARGRADIENTBRUSH, ID2D1SOLIDCOLORBRUSH,
 };
+use super::dc::create_dc_render_target;
 use super::device::create_device;
 use super::factory::{create_drawing_state_block, create_ellipse_geometry, create_geometry_group, create_path_geometry, create_rectangle_geometry, create_rounded_rectangle_geometry, create_stroke_style, create_stroke_style1, create_transformed_geometry, get_desktop_dpi, get_factory, reload_system_metrics};
 use super::layout::{current_transform, draw_strikethrough, draw_underline, pixels_per_dip, query_renderer, renderer_glyph_run, snapping_disabled};
@@ -60,7 +61,7 @@ pub static ID2D1FACTORY2: Interface = Interface {
         Slot::Missing("ID2D1Factory2::CreateWicBitmapRenderTarget"),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateHwndRenderTarget", create_hwnd_render_target)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDxgiSurfaceRenderTarget", create_surface_target)),
-        Slot::Missing("ID2D1Factory2::CreateDCRenderTarget"),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDCRenderTarget", create_dc_render_target)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice", create_device)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateStrokeStyle1", create_stroke_style1)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreatePathGeometry1", create_path_geometry)),
@@ -322,7 +323,7 @@ pub static ID2D1DRAWINGSTATEBLOCK1: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 21] = [
+pub static INTERFACES: [&Interface; 22] = [
     &IDWRITETEXTRENDERER,
     &ID2D1FACTORY2,
     &ID2D1MULTITHREAD,
@@ -335,6 +336,7 @@ pub static INTERFACES: [&Interface; 21] = [
     &ID2D1GEOMETRYSINK,
     &ID2D1STROKESTYLE1,
     &ID2D1DRAWINGSTATEBLOCK1,
+    &targets::ID2D1DCRENDERTARGET,
     &targets::ID2D1HWNDRENDERTARGET,
     &targets::ID2D1BITMAPRENDERTARGET,
     &targets::ID2D1BITMAP,

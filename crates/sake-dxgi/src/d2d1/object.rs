@@ -129,6 +129,7 @@ impl Thing {
             Thing::Target(target) => match target.place {
                 Place::Window { .. } => Class::WindowTarget,
                 Place::Bitmap(_) => Class::BitmapTarget,
+                Place::Dc { .. } => Class::DcTarget,
                 Place::Context | Place::Bound(_) => Class::Context,
             },
             Thing::Bitmap(_) | Thing::Shared(_) => Class::Bitmap,
@@ -302,6 +303,7 @@ const fn interface(class: Class, face: Face) -> &'static Interface {
         (Face::Main, Class::Block) => &vtables::ID2D1DRAWINGSTATEBLOCK1,
         (Face::Main, Class::Device) => &vtables::ID2D1DEVICE,
         (Face::Main, Class::WindowTarget) => &vtables::ID2D1HWNDRENDERTARGET,
+        (Face::Main, Class::DcTarget) => &vtables::ID2D1DCRENDERTARGET,
         (Face::Main, Class::BitmapTarget) => &vtables::ID2D1BITMAPRENDERTARGET,
         (Face::Main, Class::Bitmap) => &vtables::ID2D1BITMAP,
         (Face::Main, Class::Solid) => &vtables::ID2D1SOLIDCOLORBRUSH,

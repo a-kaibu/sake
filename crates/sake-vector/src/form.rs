@@ -107,6 +107,20 @@ pub const fn window_format(asked: Requested) -> Result<Answer<Format>, Refusal> 
     }
 }
 
+/// DC の描画先に `code` と `alpha` を頼んだときの形式 (guest/d2ddc.golden)。
+///
+/// # 契約
+/// - 拒む: 測っていない形式の番号は `UnmeasuredFormat`
+/// - 後: BGRA の掛けた色と透けを見ない色だけを受け、他の透けの扱いと形式は WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT @test(sake::guests d2ddc::the_default_host_matches_windows)
+pub const fn dc_format(asked: Requested) -> Result<Answer<Format>, Refusal> {
+    let Requested { code, alpha } = asked;
+    match (code, alpha) {
+        (BGRA, PREMULTIPLIED | IGNORED) => Ok(Ok(Format { code, alpha })),
+        (BGRA, 0 | 2) | (0 | RGBA, _) => Ok(Err(UNSUPPORTED_FORMAT)),
+        _ => Err(Refusal::UnmeasuredFormat),
+    }
+}
+
 /// `codes` に `code` があるか。
 const fn listed(codes: &[u32], code: u32) -> bool {
     let mut rest = codes;
