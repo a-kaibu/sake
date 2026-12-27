@@ -11,6 +11,7 @@ use sake_save::Save;
 use sake_num::{Absent, OrAbsent as _};
 use sake_kernel32_core::pipe::info::{DEFAULT_ROOM, Made, self};
 pub use sake_kernel32_core::pipe::rights::Rights;
+pub use sake_kernel32_core::sync::EndKey;
 use sake_ordered::{BTreeMap, BTreeSet};
 
 use kome::{ObjectId, ProcessId, ProcessPhase, SignalOp, ThreadId};
@@ -47,11 +48,6 @@ pub const MORE_DATA: WinError = WinError::code::<234>();
 pub(super) const PIPE_CONNECTED: WinError = WinError::code::<535>();
 /// ERROR_PIPE_LISTENING: 相手を待っている。
 pub(super) const PIPE_LISTENING: WinError = WinError::code::<536>();
-
-/// パイプの端の識別 (ハンドルの指すもの)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
-pub struct EndKey(u32);
 
 /// つながりの識別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
@@ -286,7 +282,7 @@ impl Pipes {
     /// # 契約
     /// - 後: 権利 `rights`・位置 0 の端がある。ハンドルの数は 1 @test(sake::guests npstate::the_default_host_matches_windows)
     fn open(&mut self, link: LinkKey, side: Side, rights: Rights, lamp: Option<Lamp>) -> EndKey {
-        let end = EndKey(self.fresh());
+        let end = EndKey::new(self.fresh());
         self.ends.insert(end, Open { link, side, rights, handles: 1, at: 0, lamp, bound: None, quiet: Quiet::default() });
         end
     }

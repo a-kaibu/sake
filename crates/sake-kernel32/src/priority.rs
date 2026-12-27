@@ -11,29 +11,24 @@ mod proofs;
 use sake::win::kernel32::{needs, Kernel32};
 use sake_kernel32_core::thread::priority::Priority;
 use sake_num::{Absent, OrAbsent as _};
-use sake::win::args::{Bool32, Millis, PriorityNumber};
+use sake::win::args::PriorityNumber;
 use sake::win::cases::Kernel32Case;
 use sake::win::api::{Api, CURRENT_PROCESS, CURRENT_THREAD, FALSE, TRUE, api, unsupported};
 use sake::win::error::WinError;
 use sake::win::handles::{Handle, Object, ThreadRef};
-use kome::{WaitMode, WaitStart};
-use sake::win::{Pending, Reply, state};
-use sake::end::{End, or_limit};
+use sake::win::{Reply, state};
+use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::settings::{Held, granted};
 use sake::win::kernel32::needs::id_of;
-use sake::win::kernel32::apc::Delivered;
-use crate::apc::listen;
 
 /// スレッドの疑似ハンドルと優先度の関数。
-pub static APIS: [Api; 7] = [
+pub static APIS: [Api; 5] = [
     api!(Kernel32, "ResumeThread", portable resume_thread),
     api!(Kernel32, "GetCurrentThread", portable get_current_thread),
     api!(Kernel32, "SetThreadPriority", set_thread_priority),
     api!(Kernel32, "GetThreadPriority", get_thread_priority),
-    api!(Kernel32, "Sleep", portable sleep),
     api!(Kernel32, "SwitchToThread", switch_to_thread),
-    api!(Kernel32, "SleepEx", portable sleep_ex),
 ];
 
 /// スレッドを問う権利のどちらか (THREAD_QUERY_INFORMATION・THREAD_QUERY_LIMITED_INFORMATION)。
@@ -103,25 +98,6 @@ fn get_thread_priority(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) ->
     Ok(Reply::Return(priority.word()))
 }
 
-/// 時間だけを待つ (Sleep・SleepEx)。`alertable` が 0 でなければ警告可能に待つ。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 警告可能で積まれた手続きがあれば、それを呼んで WAIT_IO_COMPLETION @test(sake::guests apcwait::the_default_host_matches_windows)。他は、0 なら直ぐに 0 を返す。INFINITE なら戻らない。他は今から `millis` ミリ秒後の期限まで呼んだスレッドを止めて 0 を返す (最後のエラーは変えない)。待ちを始められなければ直ぐに戻る @test(sake::guests sleepex::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, Bool32) -> Result<Reply, End>)]
-fn rest(ctx: &mut Ctx<'_, '_, Kernel32>, millis: u32, alertable: Bool32) -> Result<Reply, End> {
-    let deadline = sake::win::kernel32::wait::deadline_after(&ctx.core().periods, ctx.now(), millis);
-    let thread = ctx.thread();
-    let alert = match listen(ctx, alertable, Delivered::Waited) {
-        Ok(alert) => alert,
-        Err(reply) => return Ok(reply),
-    };
-    match or_limit(ctx.env().kernel.wait(thread, &[], WaitMode::Any, deadline, alert.interruptible()))? {
-        Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Sleep)),
-        Ok(WaitStart::Done(_)) | Err(_) => Ok(Reply::Return(0)),
-    }
-}
-
 /// 他に `ready` 本の実行待ちのスレッドがあるときの SwitchToThread の答え。
 ///
 /// # 契約
@@ -136,21 +112,6 @@ const fn switched(ready: usize) -> u32 {
 /// - 後: 他に実行待ちのスレッドがあれば 1 (それへ譲って戻る)、無ければ 0。最後のエラーは変えない @test(sake::guests procthr::the_default_host_matches_windows)
 fn switch_to_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(switched(ctx.env().kernel.ready_count())))
-}
-
-/// [`rest`] と同じ待ち (戻る値は無い)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Millis,)) -> Result<Reply, End>)]
-fn sleep(ctx: &mut Ctx<'_, '_, Kernel32>, (millis,): (Millis,)) -> Result<Reply, End> {
-    rest(ctx, millis.0, Bool32(FALSE))
-}
-
-/// # 契約
-/// - 拒む: [`rest`] と同じ
-/// - 後: [`rest`] と同じ @test(sake::guests sleepex::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`rest`] と同じ
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Millis, Bool32)) -> Result<Reply, End>)]
-fn sleep_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (millis, alertable): (Millis, Bool32)) -> Result<Reply, End> {
-    rest(ctx, millis.0, alertable)
 }
 
 /// スレッドを指すハンドルの指す先。

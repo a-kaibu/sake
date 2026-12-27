@@ -46,22 +46,9 @@ pub enum LoaderResume {
 /// スレッドが止まっている理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Pending {
-    /// `WaitForSingleObject` の待機。
+    /// 純粋な crate に書いた関数の待ち。続きはスレッドの状態が持つ ([`super::step`])。
     #[save(1)]
-    Wait,
-    /// `Sleep`・`SleepEx` の待機。期限で解けて 0 を返す。
-    #[save(2)]
-    Sleep,
-    /// mutex の待機。合図を取れば持ち主になる。
-    #[save(3)]
-    Mutex {
-        /// 待っている mutex。
-        #[save(1)]
-        key: kernel32::mutex::MutexKey,
-    },
-    /// `WaitForMultipleObjects` の待機 (続きは [`kernel32::Kernel32::many_waits`])。
-    #[save(4)]
-    Many,
+    Step,
     /// クリティカルセクションの待機。起こされたら入り直す。
     #[save(5)]
     Section {
@@ -189,11 +176,8 @@ impl Pending {
         match self {
             Pending::FileLock { notice } => notice.event,
             Pending::Pipe { notice, .. } => notice?.event,
-            Pending::Wait
+            Pending::Step
             | Pending::PipeName
-            | Pending::Sleep
-            | Pending::Mutex { .. }
-            | Pending::Many
             | Pending::Section { .. }
             | Pending::Park { .. }
             | Pending::Port { .. }

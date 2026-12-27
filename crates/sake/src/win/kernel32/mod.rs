@@ -52,7 +52,6 @@ pub mod wait;
 pub mod cycles;
 pub mod waitable;
 pub mod notify;
-pub mod waitmany;
 pub use sake_kernel32_core::codepage;
 pub mod seh;
 
@@ -116,9 +115,6 @@ pub struct Kernel32 {
     /// 待機可能タイマ。
     #[save(17)]
     pub waitables: waitable::Waitables,
-    /// WaitForMultipleObjects で待っているスレッドの続き。
-    #[save(18)]
-    pub many_waits: BTreeMap<kome::ThreadId, waitmany::ManyWait>,
     /// 完了ポート。
     #[save(19)]
     pub ports: ports::Ports,
@@ -244,7 +240,6 @@ impl Default for Kernel32 {
             objects: objects::Objects::default(),
             mutexes: mutex::Mutexes::default(),
             waitables: waitable::Waitables::default(),
-            many_waits: BTreeMap::new(),
             apcs: apc::Apcs::default(),
             exe_dir_unsearched: false,
             started: None,

@@ -98,7 +98,7 @@ pub enum Then {
     Leaf(#[save(1)] crate::win::leaf::Resume),
     /// 純粋な crate に書いた関数の続き ([`crate::win::step`])。
     #[save(25)]
-    Step(#[save(1)] crate::win::step::Resume),
+    Step(#[save(1)] crate::win::step::Called),
     /// [`Then::Leaf`] と同じだが、手続きは float を ST(0) で返し、続きにはその単精度のビットを結果として渡す。
     #[save(24)]
     LeafSingle(#[save(1)] crate::win::leaf::Resume),
@@ -390,7 +390,7 @@ impl Windows {
             Then::Calls(calls) => calls.returned(&mut Ctx::<kernel32::Kernel32>::new(self, env, at), result),
             Then::Methods(methods) => methods.next(&mut Ctx::<kernel32::Kernel32>::new(self, env, at)),
             Then::Leaf(resume) | Then::LeafSingle(resume) => resume.run(loans, (self, env), at, returned),
-            Then::Step(resume) => resume.run(loans, (self, env), at, returned),
+            Then::Step(called) => called.returned(loans, (self, env), at, returned),
             Then::Service => self.serve(loans, env, thread),
             Then::ErrorInfo(step) => (self.ole_steps()?.error_info)(&mut Ctx::new(self, env, at), step, result),
             Then::ClassObject(step) => (self.ole_steps()?.class_object)(&mut Ctx::new(self, env, at), step, result, contents),
