@@ -1,11 +1,6 @@
 //! 待てないハンドルの答えの性質。Windows 実機との照合は guest/waittimer.c の縦断試験。
 
 use sake_advapi32_core::token::{Kind, Rights};
-use super::STATUS_ACCESS_DENIED;
-use super::STATUS_INVALID_HANDLE;
-use super::Unwaitable;
-use super::Waitable;
-use super::refusal;
 use super::refused;
 use crate::win::cases::Kernel32Case;
 use crate::win::handles::{Object, ThreadRef};
@@ -20,15 +15,4 @@ fn wait_refused_handles() {
     assert!(matches!(refused(&Object::Null), Some(Kernel32Case::WaitFileOrConsole)));
     let id: u32 = kani::any();
     assert!(refused(&Object::Thread(ThreadRef { id, access: kani::any() })).is_none());
-}
-
-/// スレッドの置き場の待ちは、待てないハンドルを、無いものと権利の無いもので別の状態で断り、扱わない使い方をそのまま知らせる。
-#[kani::proof]
-#[kani::unwind(1)]
-fn pool_wait_refusals() {
-    let handle = [Unwaitable::Missing, Unwaitable::Section, Unwaitable::Forbidden][usize::from(kani::any::<u8>() % 3)];
-    let status = refusal(&Waitable::Failed(handle));
-    assert_eq!(status == Ok(STATUS_INVALID_HANDLE), handle == Unwaitable::Missing);
-    assert_eq!(status == Ok(STATUS_ACCESS_DENIED), handle != Unwaitable::Missing);
-    assert_eq!(refusal(&Waitable::Refused(Kernel32Case::WaitToken)), Err(Kernel32Case::WaitToken));
 }

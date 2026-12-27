@@ -50,10 +50,6 @@ const MEASURED: u32 = REMOVED | frame::WS_VISIBLE | frame::WS_CLIPSIBLINGS;
 /// # 契約
 /// - 拒む: 測っていない画面の大きさ、他のスレッドの親の無いウィンドウがあれば `End`
 /// - 後: 最後のエラーを 0 にして送り、0 @test(sake::guests d3d8full::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画面の大きさを替えた後で列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Span, Span)) -> Result<Reply, End>)]
 fn screen_mode(ctx: &mut Ctx<'_, '_, User>, (width, height): (Span, Span)) -> Result<Reply, End> {
     const API: &str = "sake::ScreenMode";
@@ -104,10 +100,6 @@ fn spread(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
 /// # 契約
 /// - 拒む: 呼んだスレッドのものでないか親のあるウィンドウ、隠れたウィンドウ、メニューのあるウィンドウ、測っていない様式なら `End`
 /// - 後: 窓を画面の全体にし、様式から [`REMOVED`] を除いて最前面にする列を始め、前の様式を返す @test(sake::guests d3d8full::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 窓を動かした後で列を始める途中で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Window32,)) -> Result<Reply, End>)]
 fn cover(ctx: &mut Ctx<'_, '_, User>, (handle,): (Window32,)) -> Result<Reply, End> {
     const API: &str = "sake::Cover";
@@ -137,10 +129,6 @@ fn cover(ctx: &mut Ctx<'_, '_, User>, (handle,): (Window32,)) -> Result<Reply, E
 /// # 契約
 /// - 拒む: 呼んだスレッドのものでないウィンドウなら `End`
 /// - 後: 様式の知らせの列を始め、題名の欄が戻るなら取り出すときに枠を作り直して、0 @test(sake::guests d3d8full::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 投函した後で列を始める途中で止まる
-///
-/// 篩型で絞らない: ハンドルや様式はどの値でも (表を引いて書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Window32, Span, Span)) -> Result<Reply, End>)]
 fn uncover(ctx: &mut Ctx<'_, '_, User>, (handle, style, ex_style): (Window32, Span, Span)) -> Result<Reply, End> {
     const API: &str = "sake::Uncover";
@@ -169,7 +157,6 @@ fn uncover(ctx: &mut Ctx<'_, '_, User>, (handle, style, ex_style): (Window32, Sp
 /// # 契約
 /// - 拒む: ウィンドウが無ければ空
 /// - 後: 今の長方形を移す先にした枠を変える列 @test(sake::guests d3d8full::the_default_host_matches_windows)
-/// - 変える: ctx
 pub(crate) fn reframe_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Vec<Step> {
     let Some(rect) = ctx.dll().window(hwnd.0).map(|window| window.window) else { return Vec::new() };
     ctx.dll_mut().placing.insert(hwnd, rect);

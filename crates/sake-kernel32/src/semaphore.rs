@@ -5,6 +5,7 @@
 //! waveOut の音は、出し終えた区画ごとに ReleaseSemaphore し、音のスレッドがそれを待つ
 //! (guest/semaphore.golden)。
 
+use sake::win::portable::SecurityIn;
 use kome::{ObjectId, SignalOp};
 use sake_num::Clamped;
 
@@ -24,7 +25,7 @@ use sake::win::kernel32::rights::Kind;
 /// セマフォの関数。
 pub static APIS: [Api; 7] = [
     api!(Kernel32, "CreateSemaphoreA", create_semaphore_a),
-    api!(Kernel32, "CreateSemaphoreW", create_semaphore_w),
+    api!(Kernel32, "CreateSemaphoreW", portable create_semaphore_w),
     api!(Kernel32, "CreateSemaphoreExA", create_semaphore_ex_a),
     api!(Kernel32, "CreateSemaphoreExW", create_semaphore_ex_w),
     api!(Kernel32, "OpenSemaphoreA", open_semaphore_a),
@@ -41,8 +42,8 @@ pub static APIS: [Api; 7] = [
 /// - 失敗: 変えうる ctx — [`named::create_whole`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Number, TextIn<Ansi>)) -> Result<Reply, End>)]
-fn create_semaphore_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, first, most, name): (Va, Number, Number, TextIn<Ansi>)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (SecurityIn, Number, Number, TextIn<Ansi>)) -> Result<Reply, End>)]
+fn create_semaphore_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, first, most, name): (SecurityIn, Number, Number, TextIn<Ansi>)) -> Result<Reply, End> {
     crate::named::create_whole(ctx, "CreateSemaphoreA", (security, name.into()), Recipe::Semaphore { first: first.0, most: most.0 })
 }
 
@@ -55,8 +56,8 @@ fn create_semaphore_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, first, most, n
 /// - 失敗: 変えうる ctx — [`named::create_whole`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Number, TextIn<Wide>)) -> Result<Reply, End>)]
-fn create_semaphore_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, first, most, name): (Va, Number, Number, TextIn<Wide>)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (SecurityIn, Number, Number, TextIn<Wide>)) -> Result<Reply, End>)]
+fn create_semaphore_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, first, most, name): (SecurityIn, Number, Number, TextIn<Wide>)) -> Result<Reply, End> {
     crate::named::create_whole(ctx, "CreateSemaphoreW", (security, name.into()), Recipe::Semaphore { first: first.0, most: most.0 })
 }
 
@@ -69,8 +70,8 @@ fn create_semaphore_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, first, most, n
 /// - 失敗: 変えうる ctx — [`create_ex`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Number, TextIn<Ansi>, Flags, AccessMask)) -> Result<Reply, End>)]
-fn create_semaphore_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, first, most, name, flags, access): (Va, Number, Number, TextIn<Ansi>, Flags, AccessMask)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (SecurityIn, Number, Number, TextIn<Ansi>, Flags, AccessMask)) -> Result<Reply, End>)]
+fn create_semaphore_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, first, most, name, flags, access): (SecurityIn, Number, Number, TextIn<Ansi>, Flags, AccessMask)) -> Result<Reply, End> {
     create_ex(ctx, "CreateSemaphoreExA", (security, name.into()), Recipe::Semaphore { first: first.0, most: most.0 }, (flags, access))
 }
 
@@ -83,8 +84,8 @@ fn create_semaphore_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, first, most
 /// - 失敗: 変えうる ctx — [`create_ex`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Number, TextIn<Wide>, Flags, AccessMask)) -> Result<Reply, End>)]
-fn create_semaphore_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, first, most, name, flags, access): (Va, Number, Number, TextIn<Wide>, Flags, AccessMask)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (SecurityIn, Number, Number, TextIn<Wide>, Flags, AccessMask)) -> Result<Reply, End>)]
+fn create_semaphore_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, first, most, name, flags, access): (SecurityIn, Number, Number, TextIn<Wide>, Flags, AccessMask)) -> Result<Reply, End> {
     create_ex(ctx, "CreateSemaphoreExW", (security, name.into()), Recipe::Semaphore { first: first.0, most: most.0 }, (flags, access))
 }
 
@@ -97,8 +98,8 @@ fn create_semaphore_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, first, most
 /// - 失敗: 変えうる ctx — [`named::create`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (Va, NameIn), Recipe, (Flags, AccessMask)) -> Result<Reply, End>)]
-fn create_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, place: (Va, NameIn), recipe: Recipe, (flags, access): (Flags, AccessMask)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (SecurityIn, NameIn), Recipe, (Flags, AccessMask)) -> Result<Reply, End>)]
+fn create_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, place: (SecurityIn, NameIn), recipe: Recipe, (flags, access): (Flags, AccessMask)) -> Result<Reply, End> {
     if flags.0 != 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }

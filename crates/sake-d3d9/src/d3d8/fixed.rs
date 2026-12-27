@@ -5,6 +5,7 @@
 
 use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, Index};
+use sake_d3d9_core::d3d8::device::{Extent, settled_view};
 use super::image::{get_words, put_words};
 use super::state::{Key, set_value};
 use super::{D3D_OK, D3d8, INVALIDCALL};
@@ -18,8 +19,6 @@ use sake_raster::fixed3d::mat_mul;
 
 /// 切り取りの面の数 (実機が受けた番号)。
 const PLANES: u32 = 7;
-/// 遠い方の奥行が近い方以下のときに、近い方に足す奥行 (0.001)。
-const DEPTH_STEP: f32 = 0.001;
 
 /// IDirect3DDevice8::SetTransform。
 ///
@@ -236,17 +235,6 @@ pub(super) fn get_clip_status(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObje
     Ok(Reply::Return(D3D_OK))
 }
 
-/// 大きさ `size` の描く先に据えるビューポート。
-///
-/// # 契約
-/// - 拒む: 描く先の外へ出る矩形なら `None`
-/// - 後: 遠い方の奥行が近い方以下なら、近い方に 0.001 を足した奥行にした語 @test(sake::guests d3d8state::the_default_host_matches_windows) @kani(d3d8_views)
-pub(super) fn settled_view(words: [u32; 6], size: (u32, u32)) -> Option<[u32; 6]> {
-    let [x, y, width, height, near, far] = words;
-    let inside = x.checked_add(width)? <= size.0 && y.checked_add(height)? <= size.1;
-    let far = if f32::from_bits(near) >= f32::from_bits(far) { (f32::from_bits(near) + DEPTH_STEP).to_bits() } else { far };
-    inside.then_some([x, y, width, height, near, far])
-}
 
 /// IDirect3DDevice8::SetViewport。
 ///
@@ -259,7 +247,7 @@ pub(super) fn set_viewport(ctx: &mut Ctx<'_, '_, D3d8>, (this, view): (ComObject
     let target = ctx.dll().device(API, this.0)?.target;
     let shape = ctx.dll().image(API, target)?.shape;
     let words = get_words(ctx, API, view.get())?;
-    let Some(view) = settled_view(words, (shape.width, shape.height)) else {
+    let Some(view) = settled_view(words, Extent { width: shape.width, height: shape.height }) else {
         return Ok(Reply::Return(INVALIDCALL));
     };
     set_value(ctx, API, this.0, Key::Viewport, view.to_vec())?;

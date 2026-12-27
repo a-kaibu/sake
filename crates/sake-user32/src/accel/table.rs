@@ -118,8 +118,6 @@ enum Dropped {
 /// # 契約
 /// - 拒む: 32 ビットを超えれば `None`
 /// - 後: FIRST_ACCEL から STEP ずつ。次の覚えは渡すハンドルより大きい @kani(user_accel_handles)
-///
-/// 篩型で絞らない: 覚えはどの値でも (足すだけ)
 pub(super) const fn minted(next: u32) -> Option<(u32, u32)> {
     let handle = if next == 0 { FIRST_ACCEL } else { next };
     match handle.checked_add(STEP) {
@@ -134,10 +132,6 @@ impl Accels {
     /// # 契約
     /// - 拒む: ハンドルが尽きれば `None`
     /// - 後: 前に返していないハンドル ([`minted`]) @test(sake::guests accelmake::the_default_host_matches_windows)
-    /// - 変える: self.tables, self.next
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn(&mut Self, Vec<Row>, Owner) -> Option<u32>)]
     fn insert(&mut self, rows: Vec<Row>, owner: Owner) -> Option<u32> {
         let (handle, next) = minted(self.next)?;
@@ -151,9 +145,6 @@ impl Accels {
     /// # 契約
     /// - 拒む: まだ読んでいない名前は `None`
     /// - 後: 生きている表なら、読んだ回数を増やしてその共有のハンドル @test(sake::guests accelmake::the_default_host_matches_windows)
-    /// - 変える: self.tables
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, &(u32, Key)) -> Option<u32>)]
     fn reload(&mut self, name: &(u32, Key)) -> Option<u32> {
         let handle = *self.loaded.get(name)?;
@@ -167,9 +158,6 @@ impl Accels {
     ///
     /// # 契約
     /// - 後: 作った表と、読んだ回数だけ消した資源の表は `Gone` で無くなる。読んだ回数の残る資源の表は `Shared`、表でない値は `Missing` @test(sake::guests accelmake::the_default_host_matches_windows)
-    /// - 変える: self.tables, self.loaded
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Dropped)]
     fn drop_once(&mut self, handle: u32) -> Dropped {
         let Some(table) = self.tables.get_mut(&handle) else { return Dropped::Missing };
@@ -190,8 +178,6 @@ impl Accels {
     /// - 拒む: 表でないハンドルは `None`
     /// - 後: 生きている表なら行、他は `None` @test(sake::guests accel::the_default_host_matches_windows)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     pub fn rows(&self, handle: u32) -> Option<&[Row]> {
         self.tables.get(&handle).map(|table| table.rows.as_slice())
     }
@@ -202,8 +188,6 @@ impl Accels {
 /// # 契約
 /// - 拒む: 8 バイトの倍数でない、空、終わりの印の無い、終わりの印が最後の行だけでない内容、0x80 の他の上位のバイトの立つ fVirt は `End`
 /// - 後: 各行の fVirt の下位のバイト (終わりの印を除く)・key・cmd @test(sake::guests accel::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn parse(api: &'static str, bytes: &[u8]) -> Result<Vec<Row>, End> {
     let (chunks, rest) = bytes.as_chunks::<RESOURCE_ROW>();
     if !rest.is_empty() || chunks.is_empty() {
@@ -227,8 +211,6 @@ fn parse(api: &'static str, bytes: &[u8]) -> Result<Vec<Row>, End> {
 ///
 /// # 契約
 /// - 後: 一バイトの文字列として UTF-16 にした単位 (932 の先頭のバイトは文字にならず 0) @kani(user_accel_ansi_unit) @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests accelmake_matches_japanese_windows)
-///
-/// 篩型で絞らない: バイトはどの値でも (表を引くだけ)
 pub(super) fn ansi_unit(pages: CodePage, byte: u8) -> u16 {
     match pages {
         CodePage::Western => western_unit(byte),
@@ -244,8 +226,6 @@ pub(super) fn ansi_unit(pages: CodePage, byte: u8) -> u16 {
 ///
 /// # 契約
 /// - 後: 一バイトの文字なら下位のバイトだけを替え (上位のバイトは UTF-16 のまま)、932 の二バイトの文字なら先頭のバイトを下位に置く。似た文字も無ければ `?` の一バイト @kani(user_accel_ansi_key) @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests accelmake_matches_japanese_windows)
-///
-/// 篩型で絞らない: バイトはどの値でも (写すだけ)
 pub(super) const fn ansi_key(encoded: Encoded, high: u8) -> u16 {
     u16::from_le_bytes(match encoded {
         Encoded::One(byte) => [byte, high],
@@ -258,8 +238,6 @@ pub(super) const fn ansi_key(encoded: Encoded, high: u8) -> u16 {
 ///
 /// # 契約
 /// - 後: UTF-16 はそのまま。ANSI は下位のバイトだけの [`ansi_unit`] @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests accelmake_matches_japanese_windows)
-///
-/// 篩型で絞らない: キーはどの値でも (表を引くだけ)
 fn stored_key(text: Text, key: u16) -> u16 {
     let [low, _] = key.to_le_bytes();
     match text {
@@ -272,8 +250,6 @@ fn stored_key(text: Text, key: u16) -> u16 {
 ///
 /// # 契約
 /// - 後: UTF-16 はそのまま。ANSI は最も近い文字の [`ansi_key`] @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests accelmake_matches_japanese_windows)
-///
-/// 篩型で絞らない: キーはどの値でも (表を引くだけ)
 fn copied_key(text: Text, key: u16) -> u16 {
     let [_, high] = key.to_le_bytes();
     match text {
@@ -287,8 +263,6 @@ fn copied_key(text: Text, key: u16) -> u16 {
 ///
 /// # 契約
 /// - 後: fVirt は終わりの印を除き、詰め物は捨てる。仮想キーの行のキーはそのまま、文字の行のキーは [`stored_key`] @kani(user_accel_row_round_trip) @test(sake::guests accelmake::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイトはどの値でも (写すだけ)
 pub(super) fn read_row(text: Text, [flags, _, k0, k1, c0, c1]: [u8; ACCEL_ROW]) -> Row {
     let key = u16::from_le_bytes([k0, k1]);
     let key = if flags & FVIRTKEY == 0 { stored_key(text, key) } else { key };
@@ -299,8 +273,6 @@ pub(super) fn read_row(text: Text, [flags, _, k0, k1, c0, c1]: [u8; ACCEL_ROW]) 
 ///
 /// # 契約
 /// - 後: 詰め物は 0。仮想キーの行のキーはそのまま、文字の行のキーは [`copied_key`] @kani(user_accel_row_round_trip) @test(sake::guests accelmake::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 行はどの値でも (写すだけ)
 pub(super) fn written_row(text: Text, row: Row) -> [u8; ACCEL_ROW] {
     let key = if row.flags & FVIRTKEY == 0 { copied_key(text, row.key) } else { row.key };
     let ([k0, k1], [c0, c1]) = (key.to_le_bytes(), row.cmd.to_le_bytes());
@@ -312,8 +284,6 @@ pub(super) fn written_row(text: Text, row: Row) -> [u8; ACCEL_ROW] {
 /// # 契約
 /// - 拒む: 0・負・32768 からは `None` (ERROR_INVALID_PARAMETER) @kani(user_accel_counts)
 /// - 後: 1 から 32767 ならその数 @kani(user_accel_counts) @test(sake::guests accelmake::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (比べるだけ)
 pub(super) fn row_count(count: u32) -> Option<usize> {
     if count == 0 || count > MAX_ROWS { None } else { Some(sake::guest::host_len(count)) }
 }
@@ -323,10 +293,6 @@ pub(super) fn row_count(count: u32) -> Option<usize> {
 /// # 契約
 /// - 拒む: ハンドルが尽きれば `End`
 /// - 後: 新しい表のハンドル。最後のエラーは変えない @test(sake::guests accelmake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, &[u8]) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, bytes: &[u8]) -> Result<Reply, End> {
     let (rows, _) = bytes.as_chunks::<ACCEL_ROW>();
@@ -340,10 +306,6 @@ fn create(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, bytes: &[u
 /// # 契約
 /// - 拒む: 負の数 (実機は行を読む途中で落ちる。読む番地は測っていない)、ハンドルが尽きれば `End`
 /// - 後: 数が 0 と 32768 からは NULL と ERROR_INVALID_PARAMETER (行は読まない)。他は行を読んで新しい表のハンドルを返し、最後のエラーは変えない。読めない行は access violation @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests accelmake_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn create_accelerator_table_a(ctx: &mut Ctx<'_, '_, User>, (rows, count): (Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "CreateAcceleratorTableA";
@@ -365,10 +327,6 @@ pub(super) fn create_accelerator_table_a(ctx: &mut Ctx<'_, '_, User>, (rows, cou
 /// # 契約
 /// - 拒む: ハンドルが尽きれば `End`
 /// - 後: 数が 0・負・32768 からは NULL と ERROR_INVALID_PARAMETER (行は読まない)。他は行を読んで新しい表のハンドルを返し、最後のエラーは変えない。読めない行は NULL で、最後のエラーは変えない @test(sake::guests accelmake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn create_accelerator_table_w(ctx: &mut Ctx<'_, '_, User>, (rows, count): (Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "CreateAcceleratorTableW";
@@ -386,10 +344,6 @@ pub(super) fn create_accelerator_table_w(ctx: &mut Ctx<'_, '_, User>, (rows, cou
 /// # 契約
 /// - 拒む: [`table_bytes`]・[`parse`] の拒むもの、ハンドルが尽きれば `End`
 /// - 後: 在る表は (モジュール, 名前) ごとの共有のハンドルを返し、最後のエラーは変えない。無い表は NULL と ERROR_RESOURCE_NAME_NOT_FOUND @test(sake::guests accel::the_default_host_matches_windows) @test(sake::guests accelmake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 内容を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, (u32, Key)) -> Result<Reply, End>)]
 fn load(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: (u32, Key)) -> Result<Reply, End> {
     if let Some(handle) = ctx.dll_mut().accels.reload(&name) {
@@ -411,10 +365,6 @@ fn load(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: (u32, Key)) -> Res
 /// # 契約
 /// - 拒む: [`resource_key`]・[`load`] の拒むものなら `End`
 /// - 後: モジュールが NULL なら実行ファイル。在る表は (モジュール, 名前) ごとの共有のハンドルを返し、最後のエラーは変えない。無い表は NULL と ERROR_RESOURCE_NAME_NOT_FOUND @test(sake::guests accel::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前と内容を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
 pub(super) fn load_accelerators_a(ctx: &mut Ctx<'_, '_, User>, args: (Hinstance, Va)) -> Result<Reply, End> {
     const API: &str = "LoadAcceleratorsA";
@@ -429,10 +379,6 @@ pub(super) fn load_accelerators_a(ctx: &mut Ctx<'_, '_, User>, args: (Hinstance,
 /// # 契約
 /// - 拒む: [`wide_resource_key`]・[`load`] の拒むものなら `End`
 /// - 後: LoadAcceleratorsA と同じ表なら同じハンドル。"#7" は番号 7 @test(sake::guests accelmake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前と内容を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
 pub(super) fn load_accelerators_w(ctx: &mut Ctx<'_, '_, User>, args: (Hinstance, Va)) -> Result<Reply, End> {
     const API: &str = "LoadAcceleratorsW";
@@ -447,10 +393,6 @@ pub(super) fn load_accelerators_w(ctx: &mut Ctx<'_, '_, User>, args: (Hinstance,
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 表でない値は 0 と ERROR_INVALID_ACCEL_HANDLE。入れ物が NULL なら (数に関わらず) 行の数。負の数と書けない入れ物は 0 と ERROR_NOACCESS。他は min(数, 行の数) の行を [`written_row`] の形で書いてその数を返す @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests accelmake_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Text, (Haccel, Va, DataLength)) -> Result<Reply, End>)]
 fn copy(ctx: &mut Ctx<'_, '_, User>, text: Text, (table, entries, count): (Haccel, Va, DataLength)) -> Result<Reply, End> {
     let (user, core, env) = ctx.parts();
@@ -477,10 +419,6 @@ fn copy(ctx: &mut Ctx<'_, '_, User>, text: Text, (table, entries, count): (Hacce
 /// # 契約
 /// - 拒む: [`copy`] の拒むものなら `End`
 /// - 後: [`copy`] を ANSI コードページで @test(sake::guests accel::the_default_host_matches_windows) @test(sake::guests accelmake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`copy`] の途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Haccel, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn copy_accelerator_table_a(ctx: &mut Ctx<'_, '_, User>, args: (Haccel, Va, DataLength)) -> Result<Reply, End> {
     let text = Text::narrow(ctx);
@@ -492,10 +430,6 @@ pub(super) fn copy_accelerator_table_a(ctx: &mut Ctx<'_, '_, User>, args: (Hacce
 /// # 契約
 /// - 拒む: [`copy`] の拒むものなら `End`
 /// - 後: [`copy`] を UTF-16 で @test(sake::guests accelmake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`copy`] の途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Haccel, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn copy_accelerator_table_w(ctx: &mut Ctx<'_, '_, User>, args: (Haccel, Va, DataLength)) -> Result<Reply, End> {
     copy(ctx, Text::Wide, args)
@@ -506,10 +440,6 @@ pub(super) fn copy_accelerator_table_w(ctx: &mut Ctx<'_, '_, User>, args: (Hacce
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 作った表と、読んだ回数だけ消した資源の表は消えて TRUE。読んだ回数の残る資源の表は FALSE。どちらも最後のエラーは変えない。表でない値は FALSE と ERROR_INVALID_ACCEL_HANDLE @test(sake::guests accelmake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Haccel,)) -> Result<Reply, End>)]
 pub(super) fn destroy_accelerator_table(ctx: &mut Ctx<'_, '_, User>, (table,): (Haccel,)) -> Result<Reply, End> {
     match ctx.dll_mut().accels.drop_once(table.0) {

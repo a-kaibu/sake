@@ -9,8 +9,9 @@ mod proofs;
 use sake::win::args::{Bool32, Millis};
 use kome::{ObjectId, WaitMode, WaitStart};
 use sake::win::error::{WAIT_FAILED, WinError};
+use sake::win::cases::Kernel32Case;
 use sake::win::handles::Handle;
-use sake::win::api::{Api, CURRENT_PROCESS, CURRENT_THREAD, FALSE, api, unsupported};
+use sake::win::api::{Api, CURRENT_PROCESS, CURRENT_THREAD, FALSE, api, pseudo, unsupported};
 use sake::win::{Pending, Reply};
 use sake::end::{End, or_limit};
 use sake::win::ctx::Ctx;
@@ -29,10 +30,7 @@ pub static APIS: [Api; 2] = [
 /// # 契約
 /// - 拒む: [`wait_one`] の拒むもの
 /// - 後: [`wait_one`] と同じ @test(sake::guests waittimer::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`wait_one`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Millis)) -> Result<Reply, End>)]
 fn wait_for_single_object(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis): (Handle, Millis)) -> Result<Reply, End> {
     wait_one(ctx, "WaitForSingleObject", handle.0, millis.0, Bool32(FALSE))
@@ -41,10 +39,7 @@ fn wait_for_single_object(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis): (Ha
 /// # 契約
 /// - 拒む: [`wait_one`] の拒むもの
 /// - 後: [`wait_one`] と同じ @test(sake::guests waittimer::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`wait_one`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Millis, Bool32)) -> Result<Reply, End>)]
 fn wait_for_single_object_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis, alertable): (Handle, Millis, Bool32)) -> Result<Reply, End> {
     wait_one(ctx, "WaitForSingleObjectEx", handle.0, millis.0, alertable)
@@ -55,10 +50,6 @@ fn wait_for_single_object_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis, a
 /// # 契約
 /// - 拒む: ファイルとコンソールとレジストリのキーのハンドルの待機なら `End`。スレッドのハンドルに記録が無ければ内部の不変条件の違反
 /// - 後: イベント・セマフォ・待機可能タイマ・スレッド・子のプロセスとそのスレッド (guest/childproc.golden の wait.*) は待ち (済めば WAIT_OBJECT_0 か WAIT_TIMEOUT、まだなら待たせる)、ミューテックスはその待ちへ渡す。自分のプロセスとスレッド (疑似ハンドルも) は期限まで待って WAIT_TIMEOUT @test(sake::guests dupself::the_default_host_matches_windows) @test(sake::guests apcwait::the_default_host_matches_windows)。写像のハンドルは ERROR_ACCESS_DENIED で WAIT_FAILED。無いハンドルなら ERROR_INVALID_HANDLE で WAIT_FAILED @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 待ちを始める途中か、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, u32, Bool32) -> Result<Reply, End>)]
 fn wait_one(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, millis: u32, alertable: Bool32) -> Result<Reply, End> {
     let target = match aim(ctx, api, handle)? {
@@ -126,4 +117,42 @@ pub(crate) const fn unwaitable(handle: Unwaitable) -> WinError {
         Unwaitable::Missing => WinError::INVALID_HANDLE,
         Unwaitable::Section | Unwaitable::Forbidden => WinError::ACCESS_DENIED,
     }
+}
+
+/// スレッドの置き場の待ち (SetThreadpoolWait) が断るときの例外に入る、無いハンドルの状態 (STATUS_INVALID_HANDLE)。
+const STATUS_INVALID_HANDLE: u32 = 0xC000_0008;
+
+/// 写像と、待つ権利の無いスレッドのハンドルの状態 (STATUS_ACCESS_DENIED)。
+const STATUS_ACCESS_DENIED: u32 = 0xC000_0022;
+
+/// ミューテックスのハンドルの状態 (guest/tptimer.golden の wait.mutex)。
+const STATUS_MUTANT_REFUSED: u32 = 0xC000_00F1;
+
+/// 待てる中身 `target` を、スレッドの置き場の待ちに置けない状態 (0 なら置ける)。扱わない中身は `Err`。
+///
+/// # 契約
+/// - 拒む: [`Waitable::Refused`] なら、その使い方の `Err`
+/// - 後: 合図は 0、mutex は 0xC00000F1、無いハンドルは STATUS_INVALID_HANDLE、写像と、待つ権利の無いスレッドのハンドルは STATUS_ACCESS_DENIED @kani(pool_wait_refusals) @test(sake::guests tptimer::the_default_host_matches_windows)
+const fn refusal(target: &Waitable) -> Result<u32, Kernel32Case> {
+    match target {
+        Waitable::Object(_) => Ok(0),
+        Waitable::Mutex(_) => Ok(STATUS_MUTANT_REFUSED),
+        Waitable::Ourselves => Err(Kernel32Case::WaitProcess),
+        Waitable::Failed(Unwaitable::Missing) => Ok(STATUS_INVALID_HANDLE),
+        Waitable::Failed(Unwaitable::Section | Unwaitable::Forbidden) => Ok(STATUS_ACCESS_DENIED),
+        Waitable::Refused(case) => Err(*case),
+    }
+}
+
+/// `WaitRefusal(handle)`: kernelbase.dll の SetThreadpoolWait だけが呼ぶ、`handle` を待ちに置けない状態。
+///
+/// # 契約
+/// - 拒む: 疑似ハンドルと、[`waitable`] が扱わない使い方とするハンドルなら `Unsupported`
+/// - 後: [`refusal`] の状態。最後のエラーは変えない @test(sake::guests tptimer::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+pub(crate) fn wait_refusal(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
+    const API: &str = "SetThreadpoolWait";
+    pseudo(API, handle.0)?;
+    let target = waitable(ctx, handle.0)?;
+    refusal(&target).map(Reply::Return).map_err(|case| unsupported(API, case))
 }

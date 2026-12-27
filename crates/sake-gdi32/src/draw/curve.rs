@@ -71,10 +71,7 @@ pub(crate) fn poly_bezier_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (H
 /// - 前: `points` に `index` 番目の点がある
 /// - 拒む: 読めない点なら `End`
 /// - 後: 位置はその点の論理の座標 @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 点を読むために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32, u32) -> Result<(), End>)]
 pub(super) fn set_position_to_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, points: u32, index: u32) -> Result<(), End> {
     let logical = read_logical_point(ctx, api, points, index)?;

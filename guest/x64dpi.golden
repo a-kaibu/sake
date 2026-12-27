@@ -1,0 +1,21 @@
+dpisys: start
+system=0x00000060
+ error=0x000004d2
+null
+ dpi=0x00000000
+ error=0x00000057
+bogus
+ dpi=0x00000000
+ error=0x00000057
+desktop
+ dpi=0x00000060
+ error=0x000004d2
+own
+ dpi=0x00000060
+ error=0x000004d2
+destroyed
+ dpi=0x00000000
+ error=0x00000057
+system=0x00000060
+ error=0x000004d2
+dpisys: end

@@ -25,20 +25,24 @@ fn directory_name_answer() {
     }
 }
 
-/// CreateDirectoryA・W のセキュリティ属性: NULL は読まず、他は番地 + 4 の記述子の欄を読み、全て 0 のバイトだけを NULL の記述子とする。
+/// CreateDirectoryA・W のセキュリティ属性: NULL は読まず、他は幅ごとの記述子の欄を読み、全て 0 のバイトだけを NULL の記述子とする。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(9)]
 fn directory_security_fields() {
     let security: u32 = kani::any();
-    match crate::folders::security::descriptor_field(security) {
+    let width: sake::win::word::Word = kani::any();
+    match crate::folders::security::descriptor_field(security, width) {
         None => assert_eq!(security, 0),
         Some(field) => {
             assert_ne!(security, 0);
-            assert_eq!(field, security.wrapping_add(4));
+            match width {
+                sake::win::word::Word::Narrow => assert_eq!(field, (security.wrapping_add(4), 4)),
+                sake::win::word::Word::Wide => assert_eq!(field, (security.wrapping_add(8), 8)),
+            }
         }
     }
-    let bytes: [u8; 4] = kani::any();
-    assert_eq!(crate::folders::security::plain_descriptor(bytes), bytes[0] == 0 && bytes[1] == 0 && bytes[2] == 0 && bytes[3] == 0);
+    let bytes: [u8; 8] = kani::any();
+    assert_eq!(crate::folders::security::plain_descriptor(bytes), bytes == [0; 8]);
 }
 
 /// SetCurrentDirectoryW は空の名前 (`resolve_wide` の PATH_NOT_FOUND) だけを ERROR_INVALID_NAME にし、他の名前の誤りは

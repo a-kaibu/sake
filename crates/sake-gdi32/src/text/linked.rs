@@ -20,8 +20,6 @@ const LINKED: (&str, u32) = ("MS UI Gothic", 10);
 /// # 契約
 /// - 拒む: 表に無い文字で、結んだ面が無ければ `NoFace`、面の対応に無ければ `MissingGlyph`、32 ビットに収まらなければ `Unsized`
 /// - 後: 測った表の幅か、表に無ければ結んだ面の送り幅を大きさにした値 @test(sake::wizard linkdraw_matches_japanese_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&[FontFile], u16) -> Result<i32, SystemError>)]
 pub(super) fn advance(files: &[FontFile], unit: u16) -> Result<i32, SystemError> {
     if let Some((_, width)) = LINKED_ADVANCES.binary_search_by_key(&unit, |(key, _)| *key).ok().and_then(|at| LINKED_ADVANCES.get(at)) {

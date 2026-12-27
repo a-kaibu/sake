@@ -18,10 +18,7 @@ impl Unit {
     ///
     /// # 契約
     /// - 後: バイト数 @test(sake::guests gditext::the_default_host_matches_windows)
-    /// - 変える: なし
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn byte_len(self) -> usize {
         if self.trail.is_some() { 2 } else { 1 }
     }
@@ -30,7 +27,6 @@ impl Unit {
     ///
     /// # 契約
     /// - 後: lead byte と続くバイトの対なら true @test(sake::guests gditext::the_default_host_matches_windows)
-    /// - 変える: なし
     #[must_use]
     pub const fn is_double(self) -> bool {
         self.trail.is_some()
@@ -40,10 +36,7 @@ impl Unit {
     ///
     /// # 契約
     /// - 後: 先頭のバイト @test(sake::guests gditext::the_default_host_matches_windows)
-    /// - 変える: なし
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn first(self) -> u8 {
         self.first
     }
@@ -51,12 +44,8 @@ impl Unit {
     /// 2 バイト目。
     ///
     /// # 契約
-    /// - 拒む: なし
     /// - 後: 2 バイトの単位ならそのバイト、1 バイトなら `None` @test(sake::guests gdifont::the_default_host_matches_windows)
-    /// - 変える: なし
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn trail(self) -> Option<u8> {
         self.trail
     }
@@ -66,9 +55,6 @@ impl Unit {
 ///
 /// # 契約
 /// - 後: 先頭から、lead byte と続くバイトを 1 単位にした反復子 @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub fn units(bytes: &[u8]) -> Units<'_> {
     Units { bytes: bytes.iter() }
 }
@@ -87,7 +73,6 @@ impl Units<'_> {
     /// # 契約
     /// - 拒む: 残りが無ければ `None`
     /// - 後: lead byte なら直後のバイトと組にし (範囲外の値でも消費する)、末尾の lead byte は単独で返す @test(sake::guests gditext::the_default_host_matches_windows)
-    /// - 変える: self.bytes
     pub fn read(&mut self) -> Option<Unit> {
         let first = *self.bytes.next()?;
         let trail = if is_lead(first) { self.bytes.next().copied() } else { None };
@@ -100,11 +85,8 @@ impl Units<'_> {
 ///
 /// # 契約
 /// - 後: trail byte の範囲なら true @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 変える: なし
 /// - 失敗: 何も変えない @test(sake::guests gditext::the_default_host_matches_windows)
 #[must_use]
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub const fn is_trail(byte: u8) -> bool {
     matches!(byte, 0x40..=0x7E | 0x80..=0xFC)
 }

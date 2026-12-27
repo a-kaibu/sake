@@ -86,7 +86,6 @@ impl User {
     ///
     /// # 契約
     /// - 後: 表に入り、gdi32 の面の表にも同じ場所の描いていない面がある @test(the_surfaces_follow_the_windows)
-    /// - 変える: self.windows, surfaces
     #[flux_rs::spec(fn(&mut Self, &mut WindowSurfaces, Hwnd, Window))]
     pub(super) fn open(&mut self, surfaces: &mut WindowSurfaces, hwnd: Hwnd, window: Window) {
         let parent = match window.family {
@@ -103,7 +102,6 @@ impl User {
     /// # 契約
     /// - 拒む: 無いウィンドウなら `None` で何も変えない
     /// - 後: 外したウィンドウ。gdi32 の面も無い @test(the_surfaces_follow_the_windows)
-    /// - 変える: self.windows, surfaces
     #[flux_rs::spec(fn(&mut Self, &mut WindowSurfaces, Hwnd) -> Option<Window>)]
     pub(super) fn close(&mut self, surfaces: &mut WindowSurfaces, hwnd: Hwnd) -> Option<Window> {
         surfaces.close(hwnd);
@@ -119,7 +117,6 @@ impl User {
     /// # 契約
     /// - 拒む: 無いウィンドウなら `None` で何も変えない
     /// - 後: 見えるかと WS_VISIBLE は `reach` が [`Reach::Shown`] かで、他の様式は変わらない @test(sake::guests restyle::the_default_host_matches_windows)
-    /// - 変える: self.windows, surfaces
     #[flux_rs::spec(fn(&mut Self, &mut WindowSurfaces, Hwnd, Reach) -> Option<&mut Window>)]
     pub(super) fn set_visible(&mut self, surfaces: &mut WindowSurfaces, hwnd: Hwnd, reach: Reach) -> Option<&mut Window> {
         let window = self.windows.get_mut(hwnd)?;
@@ -139,7 +136,6 @@ impl User {
     /// # 契約
     /// - 拒む: ウィンドウが無いか、動かした座標が 32 ビットを超えれば `None` で何も変えない
     /// - 後: 長方形が `window`・`client` で、子孫はクライアントの左上の動いた分だけ動き、gdi32 の面も同じ所へ移る ([`WindowSurfaces::place`])、枠の層があれば長方形も移る ([`WindowSurfaces::place_frame`]) @test(placing_a_window_carries_its_children) @test(sake::guests windc::the_default_host_matches_windows)
-    /// - 変える: self.windows, surfaces
     #[flux_rs::spec(fn(&mut Self, &mut WindowSurfaces, Hwnd, Rect, Rect) -> Option<()>)]
     pub(super) fn place(&mut self, surfaces: &mut WindowSurfaces, hwnd: Hwnd, window: Rect, client: Rect) -> Option<()> {
         let old = self.windows.get(&hwnd)?.client();
@@ -178,7 +174,6 @@ impl User {
     /// # 契約
     /// - 拒む: ウィンドウが無ければ `None` で何も変えない
     /// - 後: ウィンドウと見える子孫の全てが描き直しを待つ @test(sake::guests bootdlg::the_default_host_matches_windows)
-    /// - 変える: self.windows
     pub(super) fn invalidate_family(&mut self, hwnd: Hwnd) -> Option<()> {
         self.windows.get_mut(hwnd)?.renew();
         for child in super::family::descendants(self, hwnd) {

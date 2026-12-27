@@ -74,10 +74,6 @@ const NO_PATH: u32 = 0xFFFF_FFFF;
 /// # 契約
 /// - 拒む: NULL でも DC でもないハンドルなら `End`
 /// - 後: NULL の DC なら ERROR_INVALID_HANDLE で FALSE @test(sake::guests gdipath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, &str, Hdc, F) -> Result<Reply, End>)]
 fn alter<F: FnOnce(&mut Bracket) -> bool>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, change: F) -> Result<Reply, End> {
     if dc.0 == 0 {
@@ -128,10 +124,6 @@ fn flatten_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End>
 /// # 契約
 /// - 拒む: DC でないハンドルか、測っていないペンか、写像で伸びる太いペンなら `End`
 /// - 後: 太さの無い化粧のペンと PS_NULL は 1 画素の実線の丸いペンとしてなぞる。ExtCreatePen の化粧のペンか、できたパスが無ければ、最後のエラーもパスも変えずに FALSE @test(sake::guests widenpath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
 fn widen_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     const API: &str = "WidenPath";
@@ -163,10 +155,7 @@ fn widen_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: NULL でも DC でもないハンドルか、写像を戻せない DC なら `End`
 /// - 後: `count` が 0 なら点の数だけを返す。できたパスが無い、`count` が点の数より小さい、書けない出力先なら -1 @test(sake::guests gdipath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 点を書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, types, count): (Hdc, Va, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GetPath";

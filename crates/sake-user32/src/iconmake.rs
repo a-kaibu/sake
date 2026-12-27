@@ -30,8 +30,6 @@ pub static APIS: [Api; 1] = [
 /// # 契約
 /// - 拒む: 色の面とマスクの大きさが違えば `None`
 /// - 後: 色の面の大きさ。色の面が無ければマスクの幅と、高さの半分 (切り捨て) @kani(user_icon_extent) @test(sake::guests iconmade::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べて割るだけ)
 #[flux_rs::spec(fn((u32, u32), Option<(u32, u32)>) -> Option<(u32, u32)>)]
 const fn extent(mask: (u32, u32), color: Option<(u32, u32)>) -> Option<(u32, u32)> {
     match color {
@@ -44,8 +42,6 @@ const fn extent(mask: (u32, u32), color: Option<(u32, u32)>) -> Option<(u32, u32
 ///
 /// # 契約
 /// - 後: カーソルなら `asked`、アイコンなら幅と高さの半分 (切り捨て) @kani(user_icon_extent) @test(sake::guests iconmade::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (割るだけ)
 #[flux_rs::spec(fn(bool, (u32, u32), (u32, u32)) -> (i32, i32))]
 const fn hot_spot(icon: bool, asked: (u32, u32), size: (u32, u32)) -> (i32, i32) {
     let (x, y) = if icon { (size.0 / 2, size.1 / 2) } else { asked };
@@ -57,10 +53,6 @@ const fn hot_spot(icon: bool, asked: (u32, u32), size: (u32, u32)) -> (i32, i32)
 /// # 契約
 /// - 拒む: 読めない ICONINFO、ビットマップでないハンドルなど写せない面、尽きたハンドルは `End`
 /// - 後: 面を写した新しいアイコン (fIcon が 0 ならカーソル) のハンドル。最後のエラーは変えない。マスクが NULL か無いハンドル、色の面が無いハンドルなら NULL (最後のエラーは変えない)。大きさが違えば NULL と ERROR_INVALID_PARAMETER @test(sake::guests iconmade::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 面を写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 fn create_icon_indirect(ctx: &mut Ctx<'_, '_, User>, (info,): (Va,)) -> Result<Reply, End> {
     const API: &str = "CreateIconIndirect";

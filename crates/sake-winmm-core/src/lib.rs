@@ -8,6 +8,7 @@
 extern crate flux_core;
 
 pub mod code;
+pub mod mmio;
 pub mod movie;
 pub mod unit;
 pub mod wave;

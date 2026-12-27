@@ -39,8 +39,6 @@ pub(super) enum Route {
 ///
 /// # 契約
 /// - 後: 0x0201 は [`Route::Click`]、0x0100 は [`Route::Key`]、0x0102 は [`Route::Char`]、0x0101・0x0202・0x0203 とクライアントの外の左のボタンと動き (guest/dlgnc.golden) と入力でないものは [`Route::Dispatch`]、他のキー (0x0109 まで) とボタンとホイール (0x00A4 から 0x00AD、0x020E まで) は [`Route::Unmeasured`] @kani(user_dialog_message_input)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
 pub(super) const fn route(message: u32) -> Route {
     match message {
@@ -55,10 +53,6 @@ pub(super) const fn route(message: u32) -> Route {
 /// # 契約
 /// - 拒む: 測っていない入力のメッセージ、[`navigate`] の拒むもの、手続きのある WM_TIMER、別のスレッドのウィンドウなら `End`
 /// - 後: メッセージの宛先が `hwnd` かその子孫なら、押したキーと左のボタンは [`navigate`] の扱いをし、ボタンへのスペースの文字は捨て、他は手続きへ配って TRUE。宛先が他なら何もせず 0 @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests dlgspy::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
 fn is_dialog_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, msg): (Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "IsDialogMessageA";
