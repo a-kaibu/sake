@@ -172,7 +172,7 @@ fn spread(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
     // 大きさが変われば枠を計算し直すので、除いた様式の窓の全体がクライアント。同じ大きさなら前の枠の幅が残る (guest/d3d8full.golden)。
     let inner = spread_client(Spread { window: old, client, screen }).ok_or(state("全画面の枠の幅"))?;
     let (user, surfaces, _) = crate::needs::surfaces(ctx);
-    user.place(surfaces, hwnd, screen, inner).ok_or(state("全画面にするウィンドウを置けない"))?;
+    user.windows.place(surfaces, hwnd, screen, inner).ok_or(state("全画面にするウィンドウを置けない"))?;
     surfaces.place(hwnd, screen);
     Ok(())
 }

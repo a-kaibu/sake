@@ -145,7 +145,7 @@ pub(crate) fn colored(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, brush: 
 
 /// 見えている棒 `hwnd` を描き直す段: 親へ WM_CTLCOLORSCROLLBAR を送り、答えのブラシで描いて画面へ見せる。
 fn paint_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool) -> Result<Vec<Step>, End> {
-    if !super::super::family::shown(ctx.dll(), hwnd) {
+    if !ctx.dll().windows.shown(hwnd) {
         return Ok(Vec::new());
     }
     let Some(Family::Child { parent, .. }) = ctx.dll().window(hwnd.0).map(|window| window.family) else { return Err(state("子でない ScrollBar")) };
@@ -177,7 +177,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (message, wparam,
         0x0087 => Ok(Reply::Return(1)),
         0x00E1 => Ok(Reply::Return(bar(ctx.dll(), hwnd).ok_or(state("ScrollBar が無い"))?.1.range.pos.cast_unsigned())),
         super::WM_ENABLE => {
-            let steps = if super::super::family::shown(ctx.dll(), hwnd) { vec![Step::Effect(Effect::Invalidate(hwnd))] } else { Vec::new() };
+            let steps = if ctx.dll().windows.shown(hwnd) { vec![Step::Effect(Effect::Invalidate(hwnd))] } else { Vec::new() };
             let thread = ctx.thread();
             seq::run(ctx, thread, steps, Done::Value(0))
         }

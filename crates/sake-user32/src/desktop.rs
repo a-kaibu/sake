@@ -108,7 +108,7 @@ impl User {
             local: super::Local::default(),
             atoms: sake_user32_core::atoms::Atoms::default(),
             clipboard: super::clipboard::Board::default(),
-            windows: super::seat::WindowTable::default(),
+            windows: sake_user32_core::windows::Windows::default(),
             bars: sake_user32_core::windowmenu::WindowMenus::default(),
             roles: super::roles::Roles::default(),
             paints: sake_user32_core::paints::Paints::default(),

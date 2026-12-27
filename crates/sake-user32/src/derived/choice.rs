@@ -23,7 +23,7 @@ use super::super::defproc::{WM_SETTEXT, WM_STYLECHANGED, WM_STYLECHANGING, def_w
 use super::super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::super::family::WS_CHILD;
-use super::super::{Family, Hwnd, Life, Rect, Role, Window, needs};
+use super::super::{Family, Hwnd, Life, Rect, Role, needs};
 use super::{COMBO_BOX_PROC, Creation, Derived, LIST_BOX_PROC};
 
 /// 測った作成の様式 (WS_CHILD | WS_CLIPSIBLINGS | WS_VSCROLL | WS_TABSTOP | CBS_HASSTRINGS | CBS_AUTOHSCROLL | CBS_DROPDOWNLIST)。
@@ -125,7 +125,7 @@ fn drop_list(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hwnd, End> {
     let (user, surfaces, _) = needs::surfaces(ctx);
     let list = user.take_hwnd().ok_or(End::Limit(kome::Resource::HostMemory))?;
     let combo = user.windows.get_mut(hwnd).ok_or(state("一覧を作る欄が無い"))?;
-    let window = Window {
+    let window = sake_user32_core::window::NewWindow {
         atom: 0,
         thread: combo.thread,
         proc_addr,
@@ -133,7 +133,8 @@ fn drop_list(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hwnd, End> {
         ex_style: 0,
         instance: combo.instance,
         window: Rect::default(),
-        seat: super::super::seat::Seat::default(),
+        client: Rect::default(),
+        visible: false,
         text: sake::text::Wide::default(),
         life: Life::Alive,
         family: Family::Top,

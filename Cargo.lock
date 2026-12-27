@@ -2772,6 +2772,7 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-tablegen",
+ "sake-text",
  "sake-win64",
  "sake-winapi",
 ]
