@@ -31,7 +31,7 @@ use sake_kernel32_core::clock::calls::{
 use crate::memory_of as memory;
 
 /// 時計の関数。
-pub static APIS: [Api; 11] = [
+pub static APIS: [Api; 12] = [
     api!(Kernel32, "GetSystemTimeAsFileTime", pure(clocked) get_system_time_as_file_time),
     api!(Kernel32, "GetSystemTime", pure(clocked) get_system_time),
     api!(Kernel32, "GetLocalTime", pure(clocked) get_local_time),
@@ -40,6 +40,7 @@ pub static APIS: [Api; 11] = [
     api!(Kernel32, "FileTimeToSystemTime", pure(memory) file_time_to_system_time),
     api!(Kernel32, "LocalFileTimeToFileTime", pure(clocked) local_file_time_to_file_time),
     api!(Kernel32, "CompareFileTime", pure(memory) compare_file_time),
+    api!(Kernel32, "GetTickCount", wide get_tick_count),
     api!(Kernel32, "GetTickCount64", portable get_tick_count64),
     api!(Kernel32, "QueryPerformanceFrequency", pure(memory) query_performance_frequency),
     api!(Kernel32, "QueryPerformanceCounter", pure(counting) query_performance_counter),
@@ -81,6 +82,15 @@ pub fn local_now(ctx: &mut Ctx<'_, '_, Kernel32>) -> [u8; 16] {
 pub fn today(env: &mut Env<'_>) -> (u64, u64, u64) {
     let wall = env.host.wall();
     civil(Per { value: Per { value: to_local(wall.utc, wall.bias), unit: SECOND }.whole(), unit: DAY_SECONDS }.whole())
+}
+
+/// x64 のプログラムの GetTickCount: [`get_tick_count64`] の下の 32 ビット。32 ビットのプログラムのものは kernelbase.dll のコードが持つ。
+///
+/// # 契約
+/// - 後: 同じ時計のミリ秒の下の 32 ビットを返し、最後のエラーを変えない @test(sake::guests x64system::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
+fn get_tick_count(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+    Ok(Reply::Return64(tick_count_millis(ctx.now()) & u64::from(u32::MAX)))
 }
 
 /// GetTickCount (guest/crt/kernelbase.c) と同じ単調時計を 64 ビットで数える。32 ビットの境界では回らず、最後のエラーは変えない。
