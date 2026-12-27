@@ -7,6 +7,7 @@
 
 pub mod abi;
 
+use sake_kernel32_core::memory::regions::page_of;
 use sake_ordered::BTreeMap;
 
 use kome::{BackingId, BackingOffset, GuestRange, IoId, Kernel, MapGen, MapSource, ProcessId, Prot, Resource};
@@ -156,7 +157,7 @@ impl<'a> Env<'a> {
     /// - 失敗: 変えうる self.backings, self.kernel, self.region — 実体を作った後で差し替える途中で止まる (実体は参照を放して kome が回収する)
     #[flux_rs::spec(fn(&mut Self, ProcessId, kome::GuestAddr) -> Result<(), End>)]
     fn privatize(&mut self, process: ProcessId, addr: kome::GuestAddr) -> Result<(), End> {
-        let page = addr.get() & !u64::from(sake_guestmem::PAGE - 1);
+        let page = page_of(addr.get());
         let range = kome::GuestRange::new(kome::GuestAddr::new(page), u64::from(sake_guestmem::PAGE)).ok_or(End::Broken(Broken::State("写すページの範囲")))?;
         let backing = or_limit(self.kernel.create_backing(process, u64::from(sake_guestmem::PAGE)))?.map_err(End::Limit)?;
         if self.backings.insert(self.region, backing, u64::from(sake_guestmem::PAGE)).is_err() {
@@ -180,7 +181,7 @@ impl<'a> Env<'a> {
     /// - 後: そのページだけの権限を、見張りを外した同じ権限にした (隣のページの見張りは残る。guest/guard.golden の query.page1_after_read) @test(sake::guests guard::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, ProcessId, kome::GuestAddr) -> Result<(), End>)]
     pub(crate) fn unguard(&mut self, process: ProcessId, addr: kome::GuestAddr) -> Result<(), End> {
-        let page = addr.get() & !u64::from(sake_guestmem::PAGE - 1);
+        let page = page_of(addr.get());
         let mapping = self.kernel.mapping_at(process, kome::GuestAddr::new(page))?.ok_or(End::Broken(Broken::State("見張りのページにマッピングが無い")))?;
         let range = kome::GuestRange::new(kome::GuestAddr::new(page), u64::from(sake_guestmem::PAGE)).ok_or(End::Broken(Broken::State("見張りのページの範囲")))?;
         self.protect(process, range, mapping.prot().unguarded())?;

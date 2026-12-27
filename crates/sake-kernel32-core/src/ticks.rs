@@ -139,6 +139,30 @@ pub const fn return_words_64(value: u64) -> (u32, u32) {
     (u32::from_le_bytes([b0, b1, b2, b3]), u32::from_le_bytes([b4, b5, b6, b7]))
 }
 
+/// 周期の次の期限を求める。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Lapse {
+    /// 名目の期限。
+    pub due: u64,
+    /// 周期。
+    pub period: NonZeroU64,
+    /// これより後の期限を探す時刻。
+    pub after: u64,
+}
+
+impl Lapse {
+    /// 期限 `due` から `period` ごとの期限のうち、`after` より後の最初のもの。
+    ///
+    /// # 契約
+    /// - 前: `due` は `after` 以前 @caller
+    /// - 後: `due` に周期の倍数を足した、`after` より後で `after` から周期より遠くない時刻 (溢れれば u64 の最大) @test(tests::the_next_due_time_follows_the_cycle)
+    #[must_use]
+    pub fn next_due(self) -> u64 {
+        let periods = (self.after.saturating_sub(self.due) / self.period).saturating_add(1);
+        self.due.saturating_add(periods.saturating_mul(self.period.get()))
+    }
+}
+
 /// 今の壁時計と仮想時刻と、過ぎた仮想時刻。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Past {

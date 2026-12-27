@@ -54,6 +54,8 @@ pub use self::apply::apply;
 pub use self::steps::{Raise, activation_steps, deactivation_steps};
 pub(crate) use self::steps::{handed_over, size_and_move};
 pub(super) use self::steps::{Focused, Place, activated_steps};
+pub(crate) use self::front::topmost_shown;
+pub(crate) use self::quiet::taken;
 use sake_user32_core::hotkey::{Chord, Modifying, release_lparam};
 use sake_user32_core::keys::{Keys, VK_CONTROL, VK_LBUTTON, VK_LWIN, VK_MBUTTON, VK_MENU, VK_PACKET, VK_RBUTTON, VK_RWIN, VK_SHIFT, VK_F10};
 use super::seq::Step;

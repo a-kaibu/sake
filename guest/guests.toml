@@ -569,6 +569,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdippt"
+about = "GDI+ の一色でない筆の文章の画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipptm"
+about = "GDI+ の一色でない筆の文章の下線と他の色の並びの画素"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiptf"
 about = "GDI+ の 16・24・48 ビットの絵と SourceCopy の絵への文字の画素"
 golden = true
@@ -7779,6 +7791,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxcubepath"
+about = "d3dx9_35.dll の立方体と立体のテクスチャをファイル名と資源から作る関数が、装置に呼ぶ方法と失敗の答えのゲスト (`guest/d3dxcubepath.c`、資源は `guest/d3dxcubepath.rc` と `guest/d3dxcubepath/`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxtexbmp"
 about = "d3dx9_35.dll が 1・4・16 ビットや上から並ぶ BMP と深さの浅い PNG から作るテクスチャの形式と画素のゲスト (`guest/d3dxtexbmp.c`)。"
 golden = true
@@ -12171,6 +12190,12 @@ codepage = 1252
 undrawn_menus = true
 
 [[guest]]
+name = "showpopup"
+about = "持ち主のある WS_VISIBLE の縁のあるポップアップと、その中のボタンを作るゲスト (`guest/showpopup.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "showmax"
 about = "隠れた重なるウィンドウを SW_MAXIMIZE で見せるゲスト (`guest/showmax.c`)。"
 golden = true
@@ -12453,6 +12478,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetcancel"
+about = "comctl32 の PropertySheetA の、ページが一つのシートを PSM_PRESSBUTTON の Cancel で閉じる流れを問うゲスト (`guest/sheetcancel.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetone"
 about = "comctl32 の PropertySheetA の、ページが一つのシートを PSM_PRESSBUTTON の OK で閉じる流れを問うゲスト (`guest/sheetone.c`)。"
 golden = true
@@ -12610,3 +12641,9 @@ name = "dlgmsgw"
 about = "IsDialogMessageA・W の宛先と無いダイアログのゲスト (`guest/dlgmsgw.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "xaudiometer"
+about = "XAudio2 の音量メーター (CreateAudioVolumeMeter) の値と形式のゲスト (`guest/xaudiometer.c`)。声に付けた列の値は回った拍で変わるので、振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"

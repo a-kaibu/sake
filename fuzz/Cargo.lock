@@ -1608,6 +1608,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-trace"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-core",
+ "sake-crt",
+ "sake-num",
+ "sake-ordered",
+ "sha2",
+]
+
+[[package]]
 name = "sake-user32"
 version = "0.1.0"
 dependencies = [
@@ -1750,6 +1764,7 @@ dependencies = [
  "sake-save",
  "sake-services",
  "sake-shlwapi",
+ "sake-trace",
  "sake-user32",
  "sake-windowscodecs",
  "sake-winmm",

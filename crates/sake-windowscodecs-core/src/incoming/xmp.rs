@@ -8,8 +8,9 @@ mod tests;
 
 /// 中身の全体を読む前に読む大きさの上限。
 pub(super) const PEEK: u32 = 76;
-/// 全体を一度で読むことを測った中身の大きさの上限。
-const WHOLE: usize = 4092;
+/// 中身を読むときの一回目の大きさの上限。残りは二回目にまとめて読む。Windows は 8200 バイトほどまではこの区切りで読み、
+/// それより長いと XML の中身に応じた区切りになる (こちらは二回目にまとめて読む。読む範囲と画素は同じ)。
+pub(super) const FIRST_PART: u32 = 4092;
 /// RDF の名前空間。
 const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 /// x:xmpmeta の名前空間。
@@ -18,13 +19,10 @@ const META: &str = "adobe:ns:meta/";
 /// XMP の中身 `packet` を持つ APP1 の塊を、Windows が開くと測った形か。
 ///
 /// # 契約
-/// - 拒む: 4092 バイトを超える中身、XML 宣言、BOM、二つ以上の末尾の 0、整形式でない XML、DTD、根の違う XML @test(sake_windowscodecs_core::incoming::xmp::tests::other_packets_are_refused)
+/// - 拒む: XML 宣言、BOM、二つ以上の末尾の 0、整形式でない XML、DTD、根の違う XML @test(sake_windowscodecs_core::incoming::xmp::tests::other_packets_are_refused)
 /// - 後: Windows が開いた形は真 @test(sake_windowscodecs_core::incoming::xmp::tests::packets_windows_opens)
 #[must_use]
 pub fn opens(packet: &[u8]) -> bool {
-    if packet.len() > WHOLE {
-        return false;
-    }
     let text = match packet.split_last() {
         Some((0, rest)) => rest,
         Some(_) | None => packet,

@@ -218,14 +218,14 @@ pub enum Stage {
 /// - 後: 番号が無ければ `None` @test(sake::guests translateaccel::the_default_host_matches_windows)
 fn place(ctx: &Ctx<'_, '_, User>, api: &'static str, menu: u32, cmd: u16) -> Result<Option<u32>, End> {
     let menus = &ctx.dll().menus;
-    let Some(found) = menus.find_command(menu, u32::from(cmd)).or(Err(unsupported(api, User32Case::DestroyedWindowMenu)))? else {
+    let Some(found) = menus.find_command(menu, super::menu::CommandId(u32::from(cmd))).or(Err(unsupported(api, User32Case::DestroyedWindowMenu)))? else {
         return Ok(None);
     };
     let top = menus.get(menu).map_or_default(|top| top.items.as_slice());
     let position = if found.0 == menu {
         found.1
     } else {
-        let holds = |item: &super::menu::Item| item.sub.is_some_and(|sub| menus.find_command(sub, u32::from(cmd)).ok().flatten() == Some(found));
+        let holds = |item: &super::menu::Item| item.sub.is_some_and(|sub| menus.find_command(sub, super::menu::CommandId(u32::from(cmd))).ok().flatten() == Some(found));
         top.iter().position(holds).ok_or(state("最上段のポップアップに見つからない項目"))?
     };
     u32::try_from(position).map(Some).map_err(|_| unsupported(api, User32Case::TooManyItems))
@@ -260,7 +260,7 @@ fn route(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, cmd: u16) -
 /// - 後: 間のポップアップの灰色は見ない。知らせの手続きが項目を消していれば、最上段の位置の項目だけを見る (その位置も無ければ送れる) @test(sake::guests accelkeys::the_default_host_matches_windows) @test(sake::guests accelinit::the_default_host_matches_windows)
 fn available(user: &User, route: Route) -> bool {
     let closed = |menu: u32, index: usize| user.menus.get(menu).and_then(|menu| menu.items.get(index)).is_some_and(|item| item.state.has(MFS_GRAYED | MFS_DISABLED));
-    let item = user.menus.find_command(route.menu, u32::from(route.cmd)).ok().flatten();
+    let item = user.menus.find_command(route.menu, super::menu::CommandId(u32::from(route.cmd))).ok().flatten();
     let shut = closed(route.menu, sake::guest::host_len(route.position)) || item.is_some_and(|(owner, index)| closed(owner, index));
     !shut && user.desktop.capture.is_none() && user.window(route.hwnd.0).is_some_and(|window| window.style & WS_DISABLED == 0)
 }
@@ -288,7 +288,7 @@ pub fn stage_steps(user: &User, route: Route, stage: Stage) -> Result<Vec<Step>,
             if available(user, route) {
                 steps.push(if route.system { send(WM_SYSCOMMAND, cmd, FROM_ACCELERATOR) } else { send(WM_COMMAND, FROM_ACCELERATOR | cmd, 0) });
             }
-            let kept = user.menus.find_command(route.menu, u32::from(route.cmd)).ok().flatten().is_some();
+            let kept = user.menus.find_command(route.menu, super::menu::CommandId(u32::from(route.cmd))).ok().flatten().is_some();
             if let (true, Some(sub)) = (kept, sub) {
                 steps.push(Step::Accelerate(route, Stage::Close(sub)));
             }
@@ -336,7 +336,7 @@ fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, table, msg):
         return Ok(Reply::Return(0));
     }
     let Some(window) = ctx.dll().window(hwnd.0) else {
-        return super::imewnd::missing(ctx, hwnd.0, 0);
+        return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0));
     };
     let Some(rows) = ctx.dll().accels.rows(table.0) else {
         return ctx.fail(WinError::INVALID_ACCEL_HANDLE, 0);
