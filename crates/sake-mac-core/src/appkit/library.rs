@@ -11,6 +11,7 @@ mod alert;
 mod class;
 mod combo;
 mod containers;
+mod decor;
 mod fields;
 mod method;
 mod methods;
@@ -21,6 +22,7 @@ mod timers;
 
 pub use class::Class;
 pub use combo::ComboMethod;
+pub use decor::{DecorMethod, Named};
 pub use method::Method;
 pub use tabs::TabMethod;
 pub use methods::{AlertMethod, Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
@@ -254,7 +256,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"makeFirstResponder:", assembly.ask(Method::Window(Window::MakeFirstResponder))),
         (b"performClose:", assembly.closing()),
     ]);
-    let view = methods([
+    let mut view = methods([
         (b"initWithFrame:", assembly.ask(Method::View(View::Init))),
         (b"addSubview:", assembly.ask(Method::View(View::AddSubview))),
         (b"subviews", assembly.ask(Method::View(View::Subviews))),
@@ -263,7 +265,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     ]);
     let alert = alert::table(&mut assembly);
     let [titled, scroll] = containers::tables(&mut assembly);
-    let [tabbed, heading] = tabs::tables(&mut assembly);
+    let [mut tabbed, heading] = tabs::tables(&mut assembly);
     let array = methods([(b"count", assembly.ask(Method::Array(Array::Count))), (b"objectAtIndex:", assembly.ask(Method::Array(Array::ObjectAt)))]);
     let [control, field] = fields::tables(&mut assembly);
     let combo = combo::table(&mut assembly);
@@ -295,7 +297,12 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
 
     let [slider, level, indicator] = ranges::tables(&mut assembly);
     let [timer, timer_class, run_loop, run_loop_class] = timers::tables(&mut assembly);
-    let [font, font_class, manager, manager_class, color, color_class] = styles::tables(&mut assembly);
+    let [font, font_class, manager, manager_class, mut color, mut color_class] = styles::tables(&mut assembly);
+    let looks = decor::tables(&mut assembly);
+    view.extend(looks.view.iter().cloned());
+    tabbed.extend(looks.tabbed.iter().cloned());
+    color.extend(looks.color.iter().cloned());
+    color_class.extend(looks.color_class.iter().cloned());
 
     let at = |class: Class| {
         let before = Class::ALL.iter().take_while(|known| **known != class).count();
@@ -315,6 +322,9 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             }
         }
         let (instance, meta_methods): (&Methods, &[&Methods]) = match class {
+            Class::ImageView => (&looks.picture, &[]),
+            Class::Image => (const { &Vec::new() }, &[&looks.image_class]),
+            Class::Layer => (&looks.layer, &[]),
             Class::Application => (&application, &[]),
             Class::Window => (&window, &[]),
             Class::View => (&view, &[]),
