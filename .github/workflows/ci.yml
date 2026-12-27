@@ -1,8 +1,11 @@
 name: CI
 
 on:
-  # main は一時間に一度、前に通ったコミットからの変更をまとめて確かめる。push のたびに走らせると、同時実行の枠 20 を PR の run と
-  # 取り合う (こた 2026-12-27)。
+  # main は一時間に一度まで、前に通ったコミットからの変更をまとめて確かめる。push のたびに全て走らせると、同時実行の枠 20 を PR の run と
+  # 取り合う (こた 2026-12-27)。GitHub の予定の実行は数時間遅れるので、時計でなく合流をきっかけにし、この一時間に始めた run があれば
+  # scope が自分の run を取り消す。予定の実行は、合流が止まった後の残りを拾う。
+  push:
+    branches: [main]
   schedule:
     - cron: '7 * * * *'
   pull_request:
@@ -30,7 +33,7 @@ concurrency:
 
 env:
   # 毎時の run だけが true。この workflow を呼ぶ毎朝の run も schedule の知らせなので、時刻の書き方で分ける。
-  SAKE_HOURLY: ${{ github.event.schedule == '7 * * * *' }}
+  SAKE_HOURLY: ${{ github.event_name == 'push' || github.event.schedule == '7 * * * *' }}
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
   # ゲストは clang・lld-link・llvm-dlltool でビルドする (crates/sake-guestbuild)。
@@ -45,7 +48,8 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      actions: read
+      # この一時間に始めた main の run があれば、自分の run を取り消す。
+      actions: write
       pull-requests: read
     outputs:
       base: ${{ steps.jobs.outputs.base }}
@@ -165,7 +169,7 @@ jobs:
     strategy:
       fail-fast: false
       # main の毎時の run は前に通った所からの変更をまとめて調べるので組が多い。二つずつにして、枠 20 を PR に空ける。
-      max-parallel: ${{ github.event.schedule == '7 * * * *' && 2 || 20 }}
+      max-parallel: ${{ (github.event_name == 'push' || github.event.schedule == '7 * * * *') && 2 || 20 }}
       matrix:
         share: ${{ fromJSON(needs.scope.outputs.test-shares) }}
     # 全件の一組は、作るのに 15 分、走らせるのに 13 分かかる (run 51851418221 の組は 30 分で打ち切られた)。
@@ -308,7 +312,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CHOSEN: ${{ needs.scope.outputs.chosen-trials }}
-          HEAD: ${{ (github.event_name == 'pull_request' || github.event.schedule == '7 * * * *') && 4 || 1 }}
+          HEAD: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || github.event.schedule == '7 * * * *') && 4 || 1 }}
         run: read -ra chosen <<< "$CHOSEN" && target/release/sake-trials cross --head "$HEAD" "${chosen[@]}"
       - name: 題名の画面を動かす sake
         if: "!cancelled() && needs.scope.outputs.chosen-stages != ''"
@@ -452,7 +456,7 @@ jobs:
     strategy:
       fail-fast: false
       # 全ての証明は 19 組になる。一度に走らせると枠 20 の大半を埋め、PR の run が待たされた (run 51851418221)。
-      max-parallel: ${{ github.event.schedule == '7 * * * *' && 2 || 6 }}
+      max-parallel: ${{ (github.event_name == 'push' || github.event.schedule == '7 * * * *') && 2 || 6 }}
       matrix:
         share: ${{ fromJSON(needs.scope.outputs.kani-shares) }}
     timeout-minutes: 30

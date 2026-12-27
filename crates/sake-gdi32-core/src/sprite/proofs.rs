@@ -1,6 +1,6 @@
 //! 絵を地に重ねる計算の Kani の検証。
 
-use super::{Layers, column, component, faded, over};
+use super::{Heights, Layers, column, component, faded, over, stretched};
 
 /// 任意の成分と不透明度: 足す分は、地 × (255 - 不透明度) を 255 で割った最も近い数。四つの成分は互いに混ざらない。
 #[kani::proof]
@@ -46,4 +46,15 @@ fn gdi_faded_pixels() {
     kani::assume(part < 4);
     assert_eq!(u32::from(faded(source, share).to_le_bytes()[part]), (u32::from(pixel[part]) * u32::from(share) + 127) / 255);
     assert!(faded(source, 255) == source && faded(source, 0) == 0);
+}
+
+/// 伸び縮みさせた行は、描く高さの中なら絵の中にある。
+#[kani::proof]
+fn gdi_stretched_rows() {
+    let (from, to, y): (u8, u8, u8) = (kani::any(), kani::any(), kani::any());
+    let heights = Heights { from: i64::from(from), to: i64::from(to) };
+    match stretched(i64::from(y), heights) {
+        Some(row) => assert!(y < to && (from == 0 || (0..heights.from).contains(&row))),
+        None => assert!(y >= to),
+    }
 }

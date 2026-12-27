@@ -31,6 +31,7 @@ pub mod calls;
 pub mod disk;
 pub mod elf;
 pub mod end;
+pub mod implemented;
 pub use sake_linux_core::errno;
 use sake_linux_core::groups;
 pub use sake_process::input;

@@ -6,7 +6,6 @@
 //! - 画素の形式でない部品 (デコーダーやメタデータの読み手など) の情報は測っていないので、作る前に止まる。
 
 use sake_save::{Input, LoadError, Save, Writer};
-use sake_save::shape::{Shape, Shapes};
 use super::cases::WindowscodecsCase;
 use super::factory::looked_up;
 use super::objects::{Halt, Object, add_ref, given, made, object, query_interface, read, release, retain, settled, write};
@@ -115,10 +114,6 @@ impl Save for &'static Info {
 
     fn load(input: Input<'_>) -> Result<&'static Info, LoadError> {
         info_of(Save::load(input)?).ok_or(LoadError::Newer)
-    }
-
-    fn shape(shapes: &Shapes) -> Shape {
-        <[u8; 16]>::shape(shapes)
     }
 }
 

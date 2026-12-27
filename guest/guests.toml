@@ -637,6 +637,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipvn"
+about = "GDI+ の最近傍の縦の伸び縮み"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipdl"
 about = "GDI+ の伸び縮みの始まりの位置と補間の指定"
 golden = true
@@ -11953,6 +11959,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "comarshal"
+about = "ole32: インターフェイスの受け渡しの参照の数と流れの位置のゲスト (`guest/comarshal.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "cocls"
 about = "ole32 のクラスのオブジェクトの登録のゲスト (`guest/cocls.c`)。"
 golden = true
@@ -12777,6 +12789,12 @@ name = "lpixwide"
 about = "lpix の x64 (`guest/lpixwide.c`)。"
 golden = true
 machine = "x64"
+
+[[guest]]
+name = "progcc6"
+about = "Common-Controls 6 の manifest のダイアログの進み具合の棒 (`guest/progcc6.c`、7-Zip のアンインストーラー)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "loadcc6"

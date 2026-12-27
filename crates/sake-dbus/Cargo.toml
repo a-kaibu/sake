@@ -1,0 +1,18 @@
+[package]
+name = "sake-dbus"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "D-Bus の伝文の並び (型の署名・値・見出し) を読み書きする"
+
+[dependencies]
+sake-num.workspace = true
+sake-ordered.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

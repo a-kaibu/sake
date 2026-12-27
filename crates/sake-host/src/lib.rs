@@ -16,7 +16,6 @@ pub use self::input::{Button, Ime, Input, InputEvent, Pending, Scan, Vk};
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::{Input as Part, LoadError, Save, Writer};
-use sake_save::shape::{Shape, Shapes};
 use sake_ordered::BTreeMap;
 
 use kome::{Duration, Instant, IoId, IoOutcome};
@@ -47,10 +46,6 @@ impl Save for FileToken {
         let token = u64::load(input)?;
         let Reopened(files) = input.tables()?;
         files.get(&token).copied().ok_or(LoadError::Malformed)
-    }
-
-    fn shape(shapes: &Shapes) -> Shape {
-        u64::shape(shapes)
     }
 }
 

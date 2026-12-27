@@ -96,37 +96,3 @@ pub const fn aligned(at: usize) -> usize {
 pub fn skipped(at: usize, skip: u16) -> usize {
     at.saturating_add(usize::from(skip))
 }
-
-/// 雛形の番地と、その中の位置。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Within {
-    /// 雛形の番地。
-    pub base: u32,
-    /// 位置 (バイト)。
-    pub at: u32,
-}
-
-/// 雛形の番地 `base` の `at` バイト目の番地。
-///
-/// # 契約
-/// - 後: 和 (32 ビットで回る) @test(reading_positions_advance)
-#[must_use]
-pub const fn address(Within { base, at }: Within) -> u32 {
-    base.wrapping_add(at)
-}
-
-/// ページの大きさ (バイト)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Page(pub u32);
-
-/// 番地 `next` から、大きさ `page` のページの終わりまでのバイト数。
-///
-/// # 契約
-/// - 後: 1 以上 `page` 以下で、`next` に足すと次の境 (`page` が 0 なら 0) @test(reading_positions_advance)
-#[must_use]
-pub const fn to_page_end(next: u32, Page(page): Page) -> u32 {
-    match next.checked_rem(page) {
-        Some(past) => page.saturating_sub(past),
-        None => 0,
-    }
-}
