@@ -102,7 +102,7 @@ pub(crate) enum Object {
     Names(#[save(1)] Listing),
     /// 画素の形式の情報。
     #[save(13)]
-    Info(#[save(1)] &'static Info),
+    Info(#[save(1)] [u8; 16]),
     /// ゲストの作った源の上の切り抜き。
     #[save(14)]
     GuestClipper(#[save(1)] Clipper),
