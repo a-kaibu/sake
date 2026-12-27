@@ -47,6 +47,39 @@ impl<'a> Guest<'a> {
         Ok(bytes)
     }
 
+    /// `at` の 0 で終わるバイトの並びを、0 を含めずに読む。`limit` バイトまでに 0 が無ければ `None`。
+    ///
+    /// # Errors
+    ///
+    /// 0 までに触れられなければ [`Halt::Fault`]。
+    pub fn c_string(&mut self, at: Va, limit: usize) -> Result<Option<Vec<u8>>, Halt> {
+        self.terminated(at, limit)
+    }
+
+    /// `at` の 0 で終わる UTF-16 の単位の並びを、0 を含めずに読む。`limit` 単位までに 0 が無ければ `None`。
+    ///
+    /// # Errors
+    ///
+    /// 0 までに触れられなければ [`Halt::Fault`]。
+    pub fn wide_string(&mut self, at: Va, limit: usize) -> Result<Option<Vec<u16>>, Halt> {
+        self.terminated(at, limit)
+    }
+
+    /// 一つずつ読むので、0 の後ろのバイトには触れない。
+    fn terminated<T: Unit>(&mut self, at: Va, limit: usize) -> Result<Option<Vec<T>>, Halt> {
+        let mut units = Vec::new();
+        let mut next = at.get();
+        while units.len() < limit {
+            let unit = T::read(self, Va::new(next))?;
+            if unit == T::default() {
+                return Ok(Some(units));
+            }
+            units.push(unit);
+            next = next.wrapping_add(T::SIZE);
+        }
+        Ok(None)
+    }
+
     /// `at` へ `bytes` を書く。
     ///
     /// # Errors
@@ -54,6 +87,32 @@ impl<'a> Guest<'a> {
     /// 触れられなければ [`Halt::Fault`]。
     pub fn write(&mut self, at: Va, bytes: &[u8]) -> Result<(), Halt> {
         self.memory.store(self.process, at, bytes)
+    }
+}
+
+/// 0 で終わる並びの一つ。
+trait Unit: Copy + Default + PartialEq {
+    /// バイトの数。
+    const SIZE: u32;
+
+    /// `at` の一つ。
+    fn read(guest: &mut Guest<'_>, at: Va) -> Result<Self, Halt>;
+}
+
+impl Unit for u8 {
+    const SIZE: u32 = 1;
+
+    fn read(guest: &mut Guest<'_>, at: Va) -> Result<Self, Halt> {
+        let [byte] = guest.read(at)?;
+        Ok(byte)
+    }
+}
+
+impl Unit for u16 {
+    const SIZE: u32 = 2;
+
+    fn read(guest: &mut Guest<'_>, at: Va) -> Result<Self, Halt> {
+        guest.read(at).map(Self::from_le_bytes)
     }
 }
 

@@ -1,12 +1,11 @@
-use kome::{InstanceId, Kernel, Limits, ObjectId, PageSize, AddrWidth, SignalMode, SignalSpec};
+use kome::{ObjectId, SignalMode, SignalSpec};
 use proptest::prelude::*;
 
 use super::Mutexes;
 use crate::wait::mutex::Mutex;
 
 fn signals(count: usize) -> Vec<ObjectId> {
-    let (mut kernel, _) = Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap();
-    let process = kernel.create_process(AddrWidth::Bits32, PageSize::new(4096).unwrap()).unwrap().0;
+    let (mut kernel, process) = crate::testing::process();
     (0..count).map(|_| kernel.create_object(process, SignalSpec::new(SignalMode::Consume, 1)).unwrap()).collect()
 }
 
