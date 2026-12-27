@@ -146,8 +146,6 @@ impl Area {
     /// # 契約
     /// - 拒む: 幅か高さが負なら [`GlError::InvalidValue`]
     /// - 後: 引数のままの範囲 @test(areas_have_no_negative_size)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの値でも (負の大きさは拒む)
     pub fn new(Point { x, y }: Point<i32>, Size { width, height }: Size<i32>) -> Result<Area, GlError> {
         let size = |value: i32| u32::try_from(value).map_err(|_| GlError::InvalidValue);
         Ok(Area { x, y, width: size(width)?, height: size(height)? })
@@ -235,7 +233,6 @@ impl Hints {
     ///
     /// # 契約
     /// - 後: `target` の望みだけが変わる @kani(gl_command_hint)
-    /// - 変える: self
     pub const fn set(&mut self, target: HintTarget, mode: HintMode) {
         match target {
             HintTarget::PerspectiveCorrection => self.perspective = mode,
@@ -326,9 +323,6 @@ impl Groups {
     ///
     /// # 契約
     /// - 後: 2 つの範囲だけが変わる。奥行きの範囲は残る @test(placing_keeps_the_depth_range)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの値でも
     #[flux_rs::spec(fn(&mut Self, Size<u32>))]
     pub fn place(&mut self, Size { width, height }: Size<u32>) {
         let area = Area { x: 0, y: 0, width, height };
@@ -340,8 +334,6 @@ impl Groups {
     ///
     /// # 契約
     /// - 後: 仕様の表 6.5 からの初めの値。色の番号の書くビットは、番号の形式なら色のビット数、他は 0 @test(contexts_start_as_measured)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (窓は [`MAX_VIEWPORT`] までにする)
     #[must_use]
     pub fn new(format: Format, Size { width, height }: Size<u32>) -> Groups {
         let area = Area { x: 0, y: 0, width, height };
@@ -390,7 +382,6 @@ impl Groups {
     ///
     /// # 契約
     /// - 後: `mask` の組は `saved` の値、他は元のまま @test(pops_restore_only_the_mask)
-    /// - 変える: self
     pub fn restore(&mut self, saved: &Groups, mask: Mask) {
         // 全ての欄を名前で受け取るので、欄を足して組を書かなければコンパイルできない。
         let Groups { enables, current, point_size, line, polygon, shade, lighting, fog, transfer, depth, clear_accum, stencil, viewport, planes, read, matrix, color, hints, scissor, stipple, env, gens, list_base } = *saved;
@@ -424,7 +415,6 @@ impl Groups {
 ///
 /// # 契約
 /// - 後: `mask` に `group` があれば `slot` は `saved`、無ければ元のまま @test(pops_restore_only_the_mask)
-/// - 変える: slot
 fn back<T>(mask: Mask, group: Group, slot: &mut T, saved: T) {
     if mask.has(group) {
         *slot = saved;

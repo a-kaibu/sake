@@ -52,8 +52,6 @@ impl Compare {
     /// # 契約
     /// - 拒む: 1 から 8 でなければ `None`
     /// - 後: D3D11_COMPARISON_FUNC の番号の比べ方 @kani(shading_compares)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (他は拒む)
     #[must_use]
     pub const fn of(word: u32) -> Option<Self> {
         Some(match word {
@@ -123,8 +121,6 @@ impl Keep {
     /// # 契約
     /// - 拒む: 1 から 8 でなければ `None`
     /// - 後: D3D11_STENCIL_OP の番号の書き方 @kani(shading_stencils)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (他は拒む)
     #[must_use]
     pub const fn of(word: u32) -> Option<Self> {
         Some(match word {
@@ -144,8 +140,6 @@ impl Keep {
     ///
     /// # 契約
     /// - 後: 書き方の値 @kani(shading_stencils)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (全ての組で定まる)
     pub(super) const fn apply(self, old: u8, reference: u8) -> u8 {
         match self {
             Keep::Stay => old,
@@ -243,9 +237,6 @@ impl Test {
     ///
     /// # 契約
     /// - 後: 描いてよければ真。画素は D3D11 の決まりの通りの深さとステンシルになる。16 ビットの深さは丸めてから比べ、ステンシルは無い @test(sake::guests d3d11draw::the_default_host_matches_windows) @test(sake::guests d3d11half::the_default_host_matches_windows)
-    /// - 変える: line
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     pub(super) fn draw(&self, depth: f32, front: bool, line: &mut [u8]) -> bool {
         match self.depths {
             Depths::Single => line.first_chunk_mut().is_some_and(|pixel| self.single(depth, front, pixel)),
@@ -257,9 +248,6 @@ impl Test {
     ///
     /// # 契約
     /// - 後: 描いてよければ真。丸めた深さで比べ、描いて書くなら丸めた深さになる @test(short_depths_are_rounded_before_the_test) @test(sake::guests d3d11half::the_default_host_matches_windows)
-    /// - 変える: pixel
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     fn short(&self, depth: f32, pixel: &mut [u8; 2]) -> bool {
         let [low, high, ..] = unorm(depth.to_bits(), 0xFFFF, Tie::Even).to_le_bytes();
         let (new, old) = (u16::from_le_bytes([low, high]), u16::from_le_bytes(*pixel));
@@ -274,9 +262,6 @@ impl Test {
     ///
     /// # 契約
     /// - 後: 描いてよければ真。画素は D3D11 の決まりの通りの深さとステンシルになる @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    /// - 変える: pixel
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     fn single(&self, depth: f32, front: bool, pixel: &mut [u8; 8]) -> bool {
         let [a, b, c, d, stencil, e, f, g] = *pixel;
         let old = f32::from_le_bytes([a, b, c, d]);
@@ -338,8 +323,6 @@ impl Weight {
     /// # 契約
     /// - 拒む: 無い番号と二つ目の色なら `None`
     /// - 後: D3D11_BLEND の番号の係数 @test(blend_words_are_the_measured_ones)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (他は拒む)
     #[must_use]
     pub const fn of(word: u32) -> Option<Self> {
         Some(match word {
@@ -376,8 +359,6 @@ impl Weight {
     ///
     /// # 契約
     /// - 後: Direct3D の係数の式の値 @test(uneven_mixes_keep_the_fraction) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (外は 0)
     fn share(self, part: usize, source: &Four<f32>, target: &Four<f32>, given: &Four<f32>) -> f32 {
         let pick = |of: &Four<f32>, part: usize| of.get(part).copied().absent(Absent::PastEnd, 0.0);
         let (share, rest) = match self {
@@ -398,8 +379,6 @@ impl Weight {
     ///
     /// # 契約
     /// - 後: 冒頭の規則の積の上の 16 ビット @test(blend_words_are_the_measured_ones) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (外は 0)
     fn times(self, value: u8, part: usize, source: Four<u8>, target: Four<u8>, given: Four<u8>) -> u16 {
         let pick = |of: Four<u8>, part: usize| of.get(part).copied().absent(Absent::PastEnd, 0);
         let (share, rest) = match self {
@@ -447,8 +426,6 @@ impl Join {
     /// # 契約
     /// - 拒む: 1 から 5 でなければ `None`
     /// - 後: D3D11_BLEND_OP の番号の演算 @test(blend_words_are_the_measured_ones)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (他は拒む)
     #[must_use]
     pub const fn of(word: u32) -> Option<Self> {
         Some(match word {
@@ -526,16 +503,12 @@ impl LogicOp {
     /// # 契約
     /// - 拒む: 15 より大きい番号は `None`
     /// - 後: 番号の演算 @test(logic_ops_are_the_measured_ones)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表の外は拒む)
     #[must_use]
     pub fn of(number: u32) -> Option<LogicOp> {
         TRUTHS.get(usize::try_from(number).ok()?).copied().map(LogicOp)
     }
 
     /// 真理値表の 4 ビット。
-    ///
-    /// 篩型で絞らない: 作る所が表の値だけを入れる
     #[must_use]
     pub(super) const fn truth(self) -> u8 {
         self.0
@@ -545,8 +518,6 @@ impl LogicOp {
     ///
     /// # 契約
     /// - 後: ビットごとに真理値表の答え @test(logic_ops_are_the_measured_ones)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     #[must_use]
     pub const fn apply(self, Operands { source, target }: Operands) -> u8 {
         let [both, only_source, only_target, neither] = [source & target, source & !target, !source & target, !source & !target];
@@ -572,8 +543,6 @@ impl LogicOp {
 ///
 /// # 契約
 /// - 後: NaN は 0、範囲の外は端、他は 255 倍に最も近い整数 (半分は偶数) @test(blend_words_are_the_measured_ones)
-///
-/// 篩型で絞らない: 値はどの値でも
 pub(super) fn byte(value: f32) -> u8 {
     // 2^23 を足すと小数部が最も近い整数 (半分は偶数) へ丸まり、仮数の下の 8 ビットが答えになる。
     let [low, ..] = (unit(value) * 255.0 + 8_388_608.0).to_bits().to_le_bytes();
@@ -594,9 +563,6 @@ impl Merge {
     ///
     /// # 契約
     /// - 後: 8 ビットの並びは [`Merge::bytes`]、単精度の並びは書く要素の語がそのまま、半精度の並びは [`drawn_half`] の語 @test(half_targets_keep_the_masked_parts) @test(blend_words_are_the_measured_ones) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    /// - 変える: line
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     pub(super) fn pixel(&self, pixels: Pixels, source: Four<u32>, line: &mut [u8]) {
         let bytes = match (pixels, line.first_chunk::<4>()) {
             (Pixels::Rgba, Some(under)) => self.bytes(source.map(f32::from_bits), *under),
@@ -639,8 +605,6 @@ impl Merge {
     ///
     /// # 契約
     /// - 後: 演算が無ければ 255 との小さい方、あれば元の下の 8 ビットと先の演算 @test(logic_ops_are_the_measured_ones)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     fn integer(&self, source: u32, target: u8) -> u8 {
         let [low, ..] = source.to_le_bytes();
         match self.logic {
@@ -656,8 +620,6 @@ impl Merge {
     ///
     /// # 契約
     /// - 後: 0 と 1 の間に収めて 8 ビットへ丸めた値 @test(uneven_mixes_keep_the_fraction) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     fn fine([color, alpha]: [&Mix; 2], source: &Four<f32>, target: &Four<f32>, given: &Four<f32>) -> Four<u8> {
         let mut made = [0; 4];
         for (part, ((made, new), old)) in made.iter_mut().zip(source).zip(target).enumerate() {
@@ -678,8 +640,6 @@ impl Merge {
     ///
     /// # 契約
     /// - 後: 冒頭の規則の値。書かない要素は変わらない @test(blend_words_are_the_measured_ones) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     pub(super) fn bytes(&self, source: Four<f32>, under: Four<u8>) -> Four<u8> {
         let (exact, source) = (source, source.map(byte));
         let mut made = source;
@@ -713,8 +673,6 @@ impl Merge {
 ///
 /// # 契約
 /// - 後: 256 分の 1 に最も近い整数。255 で止まる @test(blend_words_are_the_measured_ones)
-///
-/// 篩型で絞らない: 値はどの値でも (止めるだけ)
 const fn nearest(value: u16) -> u8 {
     let [_, made] = value.saturating_add(128).to_le_bytes();
     made

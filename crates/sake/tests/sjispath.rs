@@ -17,9 +17,10 @@ mod sjispath {
     use sake::run::CodePage;
     use sake::win::kernel32::codepage::cp932::{Invalid, decode};
     use sake::host::HostPath;
-    use sake::win::kernel32::fullpath::full_name;
+    use sake_kernel32::fullpath::full_name;
     use sake::win::kernel32::names::NamePage;
-    use sake::win::kernel32::path::{PathError, encode_units, resolve};
+    use sake::win::kernel32::path::{PathError, resolve};
+    use sake_kernel32::path::encode_units;
     use sake::text::Wtf8;
     use sake_testkit::{SJISPATH, SJISPATH_EXIT, SJISPATH_GOLDEN};
 

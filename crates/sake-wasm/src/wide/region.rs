@@ -108,7 +108,6 @@ impl<M: Target> Writer<'_, M> {
     /// # 契約
     /// - 前: 入口の状態は局所変数へ読んである @caller
     /// - 後: `reads_flags` なら入口のフラグの局所変数が今の値になり、他はブロックがフラグを書くなら遅延した形の局所変数が記憶と同じになる命令を足す
-    /// - 変える: self
     fn region_entry(&mut self, shared: &Shared<M>, reads_flags: bool) {
         if reads_flags {
             self.materialize_flags();
@@ -129,7 +128,6 @@ impl<M: Target> Writer<'_, M> {
     /// # 契約
     /// - 前: 状態を書くのに要る値は計算してある @caller
     /// - 後: 変わる欄の入口の局所変数と、フラグを書く命令なら入口のフラグと遅延したフラグの局所変数を、命令の後の値にする命令を足す (全て読んでから書く) @test(x64_runs_match_the_reference_at_every_budget)
-    /// - 変える: self
     fn carry(&mut self, step: &Step<M>, full: bool) {
         let block = self.block;
         // 値は別の欄の入口の局所変数のこともある (XCHG など) ので、全て積んでから逆の順に写す。
@@ -166,9 +164,6 @@ impl<M: Target> Writer<'_, M> {
     ///
     /// # 契約
     /// - 後: 状態と次の番地を局所変数へ移し、`steps` を数え、理由を置いて出口へ移る命令を足す @test(x64_runs_match_the_reference_at_every_budget)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Option<&Step<M>>, u32, Code) -> ())]
     pub(super) fn region_leave(&mut self, step: Option<&Step<M>>, steps: u32, code: Code) {
         match step {
@@ -193,7 +188,6 @@ impl<M: Target> Writer<'_, M> {
     /// # 契約
     /// - 前: 開いているのは `loop` と外の `block` だけ @caller
     /// - 後: 構造を閉じ、変わりうる欄・次の番地・フラグ・実行数を記憶へ書き、理由があればそれで返り、無ければ次のブロックへつなぐ命令を足す @test(x64_runs_match_the_reference_at_every_budget)
-    /// - 変える: self
     fn region_exit(&mut self, shared: &Shared<M>) {
         self.op(Instruction::End);
         self.op(Instruction::End);

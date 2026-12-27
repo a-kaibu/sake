@@ -4,6 +4,7 @@
 //! 状態を変える WM_CHANGEUISTATE は、子なら UIS_SET の形で親へ、トップレベルなら WM_UPDATEUISTATE の形で自分へ送られ、
 //! WM_UPDATEUISTATE は自分の状態を替えてから子へ順に送られる。もう同じ状態なら何も送らない。子は作られるときに親の状態を受け継ぐ。
 
+use crate::seq::Words;
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
@@ -104,8 +105,8 @@ pub(crate) fn change(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, [wparam, lparam]: 
         Change::Same | Change::To(_) => return Ok(Reply::Return(0)),
     };
     let send = match family {
-        Family::Child { parent, .. } => Send::values(parent, WM_CHANGEUISTATE, change, 0),
-        Family::Top | Family::Owned { .. } => Send::values(hwnd, WM_UPDATEUISTATE, change, 0),
+        Family::Child { parent, .. } => Send::values(parent, Words { message: WM_CHANGEUISTATE, wparam: change, lparam: 0 }),
+        Family::Top | Family::Owned { .. } => Send::values(hwnd, Words { message: WM_UPDATEUISTATE, wparam: change, lparam: 0 }),
     };
     let thread = ctx.thread();
     seq::run(ctx, thread, vec![Step::Send(send)], Done::Value(0))
@@ -127,7 +128,7 @@ pub(crate) fn update(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, [wparam, lparam]: 
     }
     let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("UI の状態を替えるウィンドウが無い"))?;
     window.cues_hidden = wparam == HIDE_ALL;
-    let steps = window.children.iter().map(|child| Step::Send(Send::values(*child, WM_UPDATEUISTATE, wparam, lparam))).collect();
+    let steps = window.children.iter().map(|child| Step::Send(Send::values(*child, Words { message: WM_UPDATEUISTATE, wparam, lparam }))).collect();
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, Done::Value(0))
 }

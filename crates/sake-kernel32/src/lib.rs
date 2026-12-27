@@ -5,6 +5,64 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod affinity;
+pub mod apc;
+pub mod child;
+pub mod class;
+pub mod clock;
+pub mod close;
+pub mod codepage;
+pub mod copyex;
+pub mod dynamic;
+pub mod environ;
+pub mod exception;
+pub mod fiber;
+pub mod file;
+pub mod find;
+pub mod fls;
+pub mod folders;
+pub mod fullpath;
+pub mod heap;
+pub mod identity;
+pub mod inifile;
+pub mod library;
+pub mod link;
+pub mod lock;
+pub mod lockex;
+pub mod look;
+pub mod lstr;
+pub mod manifest;
+pub mod mapping;
+pub mod marks;
+pub mod memcounters;
+pub mod mutex;
+pub mod named;
+pub mod names;
+pub mod notice;
+pub mod notify;
+pub mod objects;
+pub mod open;
+pub mod overlapped;
+pub mod path;
+pub mod pipe;
+pub mod ports;
+pub mod priority;
+pub mod process;
+pub mod relocate;
+pub mod resupdate;
+pub mod secured;
+pub mod seek;
+pub mod seh;
+pub mod settings;
+pub mod slots;
+pub mod stat;
+pub mod sync;
+pub mod thread;
+pub mod version;
+pub mod wait;
+pub mod waitable;
+pub mod waitmany;
+pub mod whom;
 pub mod atoms;
 mod badptr;
 mod calendar;
@@ -31,6 +89,7 @@ pub mod localename;
 mod longname;
 pub mod lookup;
 mod machine;
+pub use machine::NAME as COMPUTER_NAME;
 mod memory;
 pub mod memstatus;
 mod message;
@@ -63,58 +122,117 @@ sake::win::leaf::leaf!(Kernel32);
 
 /// この crate の関数の表。src/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
+    &affinity::APIS,
+    &apc::APIS,
     &atoms::APIS,
     &badptr::APIS,
     &calendar::APIS,
     &cancelio::APIS,
+    &child::APIS,
+    &class::APIS,
+    &clock::APIS,
+    &close::APIS,
+    &codepage::APIS,
+    &codepage::valid::APIS,
     &compare::APIS,
     &conio::APIS,
     &console::APIS,
+    &copyex::APIS,
     &ctype::APIS,
     &dateform::APIS,
     &debug::APIS,
     &dosname::APIS,
     &dostime::APIS,
     &duplicate::APIS,
+    &dynamic::APIS,
     &enumres::APIS,
+    &environ::APIS,
+    &environ::expand::APIS,
+    &environ::wide::APIS,
     &event::APIS,
+    &exception::APIS,
+    &fiber::APIS,
+    &file::APIS,
     &finalpath::APIS,
+    &find::APIS,
     &findres::APIS,
+    &fls::APIS,
+    &folders::APIS,
+    &folders::system::APIS,
+    &folders::wide::APIS,
+    &fullpath::APIS,
     &global::APIS,
+    &heap::APIS,
+    &heap::information::APIS,
     &hfile::APIS,
+    &identity::APIS,
+    &inifile::APIS,
     &interlocked::APIS,
     &interlocked::slist::APIS,
     &language::APIS,
+    &library::APIS,
+    &link::APIS,
     &localeid::APIS,
     &localename::APIS,
+    &lock::APIS,
+    &lockex::APIS,
     &longname::APIS,
+    &look::APIS,
     &lookup::APIS,
+    &lstr::APIS,
     &machine::APIS,
+    &mapping::APIS,
+    &marks::APIS,
+    &memcounters::APIS,
     &memory::APIS,
     &memstatus::APIS,
     &message::APIS,
     &muldiv::APIS,
+    &mutex::APIS,
+    &names::APIS,
     &nls::APIS,
+    &notify::APIS,
+    &open::APIS,
     &openfile::APIS,
     &ordinal::APIS,
     &othermem::APIS,
+    &overlapped::APIS,
+    &pipe::APIS,
+    &pipe::control::APIS,
+    &pipe::named::APIS,
+    &pipe::waits::APIS,
     &pointer::APIS,
+    &ports::APIS,
+    &priority::APIS,
+    &process::APIS,
     &processor::APIS,
     &processor::numa::APIS,
     &processor::topology::APIS,
+    &relocate::APIS,
+    &resupdate::APIS,
+    &seek::APIS,
     &semaphore::APIS,
+    &settings::APIS,
     &signalwait::APIS,
+    &slots::APIS,
+    &stat::APIS,
     &suspend::APIS,
+    &sync::APIS,
     &tempname::APIS,
     &terminate::APIS,
+    &thread::APIS,
     &threading::APIS,
     &threadname::APIS,
     &times::APIS,
     &toolhelp::APIS,
     &toolhelp::modules::APIS,
     &verify::APIS,
+    &version::APIS,
     &volume::APIS,
     &volume::drivetype::APIS,
     &volume::information::APIS,
+    &wait::APIS,
+    &waitable::APIS,
+    &waitmany::APIS,
     &zone::APIS,
 ];

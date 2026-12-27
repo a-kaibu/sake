@@ -128,8 +128,6 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 初めの状態、単位行列、空の積み場、誤り無し @test(only_the_first_error_is_kept)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも
     #[must_use]
     pub fn new(format: Format, Size { width, height }: Size<u32>) -> Context {
         Context { format, groups: Groups::new(format, Size { width, height }), matrices: Matrices::default(), unpack: Store::START, maps: Maps::default(), pack: Store::START, drawing: None, batch: Batch::START, primed: false, woken: false, textures: Textures::START, absent: None, draft: None, depth: 0, list_mode: 0, overflowed: false, call_base: 0, arrays: Arrays::START, client: Vec::new(), saved: Vec::new(), error: None }
@@ -167,7 +165,6 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 覚えている誤りが無ければ `error` を覚える。あれば何も変えない @test(only_the_first_error_is_kept)
-    /// - 変える: self
     pub fn record(&mut self, error: GlError) {
         self.error.get_or_insert(error);
     }
@@ -176,7 +173,6 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 覚えている誤りが無いか [`GlError::InvalidOperation`] なら `error` を覚える。他は何も変えない @test(list_errors_replace_only_invalid_operations) @test(sake::guests gllist::the_default_host_matches_windows)
-    /// - 変える: self
     pub const fn replay(&mut self, error: GlError) {
         if matches!(self.error, None | Some(GlError::InvalidOperation)) {
             self.error = Some(error);
@@ -187,7 +183,6 @@ impl Context {
     ///
     /// # 契約
     /// - 後: `error` を覚える @test(list_errors_replace_only_invalid_operations) @test(sake::guests gllist::the_default_host_matches_windows)
-    /// - 変える: self
     pub const fn replace_error(&mut self, error: GlError) {
         self.error = Some(error);
     }
@@ -197,7 +192,6 @@ impl Context {
     /// # 契約
     /// - 拒む: 覚えている誤りが無ければ `None` @test(only_the_first_error_is_kept)
     /// - 後: 覚えていた最初の誤りで、覚えは消える。glBegin と glEnd の間は [`GlError::InvalidOperation`] を答え、覚えていた誤りもそれに替わる @test(only_the_first_error_is_kept) @test(sake::guests glcalc::the_default_host_matches_windows)
-    /// - 変える: self
     pub const fn ask_error(&mut self) -> Option<GlError> {
         if self.drawing.is_some() {
             self.error = Some(GlError::InvalidOperation);
@@ -210,7 +204,6 @@ impl Context {
     ///
     /// # 契約
     /// - 後: [`MatrixMode`] の選ぶ積み場の今の行列だけが `next` の返す値になる @test(steps_change_the_selected_matrix)
-    /// - 変える: self
     pub fn step(&mut self, next: impl FnOnce(&Matrix) -> Matrix) {
         match self.groups.matrix {
             MatrixMode::Modelview => self.matrices.modelview.load(next(&self.matrices.modelview.top())),
@@ -223,7 +216,6 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 選んだ積み場の今の行列と覚えた逆行列だけが単位行列になる @test(steps_change_the_selected_matrix)
-    /// - 変える: self
     pub(crate) const fn reset_matrix(&mut self) {
         match self.groups.matrix {
             MatrixMode::Modelview => self.matrices.modelview.reset(),
@@ -237,7 +229,6 @@ impl Context {
     /// # 契約
     /// - 拒む: 積み場が一杯なら [`GlError::StackOverflow`]
     /// - 後: 選んだ積み場が一つ深くなる @test(steps_change_the_selected_matrix)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(steps_change_the_selected_matrix)
     pub(crate) fn push_matrix(&mut self) -> Result<(), GlError> {
         match self.groups.matrix {
@@ -252,7 +243,6 @@ impl Context {
     /// # 契約
     /// - 拒む: 積んだ行列が無ければ [`GlError::StackUnderflow`]
     /// - 後: 選んだ積み場が一つ浅くなる @test(steps_change_the_selected_matrix)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(steps_change_the_selected_matrix)
     pub(crate) fn pop_matrix(&mut self) -> Result<(), GlError> {
         match self.groups.matrix {
@@ -266,8 +256,6 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 積んだ数 (0 から [`ATTRIB_DEPTH`]) @test(attributes_come_back_in_order)
-    ///
-    /// 篩型で絞らない: 深さの上限は [`Context::push_attributes`] が守る
     #[must_use]
     pub const fn attribute_depth(&self) -> usize {
         self.saved.len()
@@ -278,7 +266,6 @@ impl Context {
     /// # 契約
     /// - 拒む: 積み場が一杯なら [`GlError::StackOverflow`]
     /// - 後: 今の状態と `mask` を積む。今の状態は同じ @test(attributes_come_back_in_order)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(attributes_come_back_in_order)
     pub(crate) fn push_attributes(&mut self, mask: Mask) -> Result<(), GlError> {
         if self.saved.len() >= ATTRIB_DEPTH {
@@ -293,7 +280,6 @@ impl Context {
     /// # 契約
     /// - 拒む: 積んだ状態が無ければ [`GlError::StackUnderflow`]。積んだ名前が別の種類のテクスチャになっていれば [`GlError::InvalidOperation`]
     /// - 後: 積んだときの `mask` の組だけが戻る @test(attributes_come_back_in_order)
-    /// - 変える: self, shared
     /// - 失敗: 変えうる self, shared — 別の種類のテクスチャになった名前は、名前と値だけが戻る @test(sake-gl texture::tests::popped_attributes_bind_again)
     pub(crate) fn pop_attributes(&mut self, shared: &mut Shared) -> Result<(), GlError> {
         let Pushed { mask, groups, held } = self.saved.pop().ok_or(GlError::StackUnderflow)?;
@@ -334,7 +320,6 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 画素の変え方を確かめ ([`Context::settle_transfer`])、貼るテクスチャがあれば、今の値を他の文脈にも見せる @test(sake-gl texture::cloth::tests::values_reach_other_contexts_when_drawn) @test(sake::guests gltexown::the_default_host_matches_windows)
-    /// - 変える: self, shared
     pub fn settle(&mut self, shared: &mut Shared) {
         self.settle_transfer();
         if self.cloth(shared).is_some() {

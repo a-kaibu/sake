@@ -21,8 +21,6 @@ const fn bare(marker: u8) -> bool {
 ///
 /// # 契約
 /// - 後: 長さのある塊の中と、走査の詰め物の後の 0 は印と読まない @test(a_file_ends_at_its_end_marker)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (届かなければ偽)
 fn ended(data: &[u8]) -> bool {
     let mut rest = data.get(2..);
     let mut scanned = false;
@@ -50,8 +48,6 @@ fn ended(data: &[u8]) -> bool {
 /// # 契約
 /// - 拒む: 終わりの印まで届かないか、四色なら `Broken`。読めない作りは `Unmeasured` @test(a_file_ends_at_its_end_marker) @test(sake::guests d3dxtexjpeg::the_default_host_matches_windows)
 /// - 後: 三色は X8R8G8B8 で X の桁は 0、灰色は L8 @test(sake::guests d3dxtexjpeg::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub(super) fn decode(data: &[u8]) -> Result<Bitmap, Unread> {
     if !ended(data) {
         return Err(Unread::Broken);

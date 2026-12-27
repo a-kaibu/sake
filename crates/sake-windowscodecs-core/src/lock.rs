@@ -22,8 +22,6 @@ impl Access {
     /// # 契約
     /// - 拒む: 読みも書きも立っていなければ `InvalidArgument` (他のビットは見ない)
     /// - 後: 読むか書くかの少なくとも一方 @kani(wic_locks_exclude_writers)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (拒む)
     pub const fn of(flags: u32) -> Result<Access, Refusal> {
         let access = Access { read: flags & 1 != 0, write: flags & 2 != 0 };
         if access.read || access.write { Ok(access) } else { Err(Refusal::InvalidArgument) }
@@ -51,8 +49,6 @@ impl Locks {
     /// # 契約
     /// - 拒む: 読むだけどうしの他は `AlreadyLocked` @kani(wic_locks_exclude_writers)
     /// - 後: 足した後の据え付け @kani(wic_locks_exclude_writers)
-    ///
-    /// 篩型で絞らない: 列挙の値だけ
     pub const fn locked(self, access: Access) -> Result<Locks, Refusal> {
         match (self, access.write) {
             (Locks::Free, true) => Ok(Locks::Exclusive),
@@ -69,8 +65,6 @@ impl Locks {
     ///
     /// # 契約
     /// - 後: 足す前の据え付け @kani(wic_locks_exclude_writers)
-    ///
-    /// 篩型で絞らない: 列挙の値だけ
     #[must_use]
     pub const fn unlocked(self) -> Locks {
         match self {

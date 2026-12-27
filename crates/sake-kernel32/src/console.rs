@@ -19,7 +19,7 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::codepage::valid::measured_validity;
+use crate::codepage::valid::measured_validity;
 
 /// コンソールの制御の関数。
 pub static APIS: [Api; 6] = [

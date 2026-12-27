@@ -297,7 +297,6 @@ impl Context {
     /// # 契約
     /// - 拒む: glBegin と glEnd の間と、作っていないときは [`GlError::InvalidOperation`]
     /// - 後: 取っておいた呼び出しのリストがある @test(lists_are_made_and_called) @test(sake::guests gllist::the_default_host_matches_windows)
-    /// - 変える: self, shared
     /// - 失敗: 何も変えない @test(lists_are_made_and_called)
     pub fn end_list(&mut self, shared: &mut Shared) -> Result<(), GlError> {
         self.outside()?;
@@ -362,7 +361,6 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 作っていたリストは取っておくのをやめる @test(sake::guests gllist::the_default_host_matches_windows)
-    /// - 変える: self
     pub const fn made_current(&mut self) {
         if let Some(draft) = &mut self.draft {
             draft.detached = true;

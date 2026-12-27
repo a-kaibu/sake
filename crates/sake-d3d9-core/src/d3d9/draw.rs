@@ -70,8 +70,6 @@ impl Vertex {
     /// # 契約
     /// - 拒む: 画素を測っていない形なら `None`
     /// - 後: 語の並びの形 @test(sake::guests d3d9frame::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (分けるだけ)
     const fn from_fvf(fvf: u32) -> Option<Self> {
         match fvf {
             0x144 => Some(Vertex::Plain),
@@ -120,8 +118,6 @@ const FIXED_SAMPLER: [(u32, u32); 4] = [
 /// # 契約
 /// - 拒む: 画素を測っていない組なら `None`
 /// - 後: 状態の値の [`Pipeline::of`] @test(sake::guests d3d9draw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 状態はどの値でも (測っていない組は拒む)
 fn pipeline_of(state: &State, depth: bool) -> Option<Pipeline> {
     let render = |index: u32| state.word(Key::Render(index));
     let stage = |index: u32| state.word(Key::Stage(0, index));
@@ -155,8 +151,6 @@ fn pipeline_of(state: &State, depth: bool) -> Option<Pipeline> {
 /// # 契約
 /// - 拒む: 短いか、奥行きが 0 から 1 でないか、同次座標の逆数が 1 でないか、位置が ±16384 の外なら `None`
 /// - 後: 位置は 1/256 画素へ、半分は偶数へ丸めたもの @test(sake::guests d3d9draw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイトはどの値でも (測っていない頂点は拒む)
 fn corner(bytes: &[u8], vertex: Vertex) -> Option<Corner> {
     let mut words = bytes.as_chunks::<4>().0.iter().copied();
     let [x, y, z, rhw] = [words.next()?, words.next()?, words.next()?, words.next()?].map(f32::from_le_bytes);
@@ -179,8 +173,6 @@ fn corner(bytes: &[u8], vertex: Vertex) -> Option<Corner> {
 /// # 契約
 /// - 拒む: 大きさが 16 ビットに収まらないか、点の標本で大きさが 2 の冪でなければ `None`
 /// - 後: 状態の取り方で標本するテクスチャ @test(sake::guests d3d9draw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (収まらなければ拒む)
 fn sampled(shape: Shape, texels: Rc<Vec<u8>>, pipeline: Pipeline) -> Option<Sheet> {
     if pipeline.filter == Filter::Point && !(shape.width.is_power_of_two() && shape.height.is_power_of_two()) {
         return None;
@@ -213,8 +205,6 @@ impl Primitive {
     /// # 契約
     /// - 拒む: 点と線 (1 から 3) と 7 より大きい語なら [`Refusal::Primitive`]
     /// - 後: 三角形の並び。使われない 0 と 7 は何も描かない `None` @test(sake::guests d3d9copy::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (測っていない種類は拒む)
     pub const fn from_word(kind: u32) -> Result<Option<Self>, Refusal> {
         match kind {
             0 | 7 => Ok(None),
@@ -230,8 +220,6 @@ impl Primitive {
     /// # 契約
     /// - 拒む: 数が 32 ビットに収まらなければ `None`
     /// - 後: 並びなら三つずつ、帯と扇なら二つと一つずつ @kani(d3d9_vertex_counts)
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (収まらなければ拒む)
     #[must_use]
     pub const fn vertices(self, count: u32) -> Option<u32> {
         match self {
@@ -244,8 +232,6 @@ impl Primitive {
     ///
     /// # 契約
     /// - 後: 並びは続く三つずつ。帯は一つずつずらした三つで、奇数番は向きが揃うよう初めの二頂点を入れ替える。扇はどれも最初の頂点から始める @kani(d3d9_primitive_corners) @test(sake::guests d3d9pal::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (足りる頂点の番号かは [`triangles`] が見る)
     #[must_use]
     pub const fn numbers(self, index: usize) -> [usize; 3] {
         let (next, last) = (index.saturating_add(1), index.saturating_add(2));
@@ -265,8 +251,6 @@ impl Primitive {
 ///
 /// # 契約
 /// - 後: 並びの足りる限りの、描く順の三角形 @test(sake::guests d3d9pal::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9copy::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (足りなければ空)
 fn triangles(kind: Primitive, order: &[usize]) -> Vec<[usize; 3]> {
     let mut made = Vec::new();
     for index in 0..order.len() {
@@ -305,8 +289,6 @@ impl Plan {
     /// # 契約
     /// - 拒む: 画素を測っていない状態・描く先・頂点か、描く先を覆わない深度の面か、数えている間のアルファの試験なら、その [`Refusal`]
     /// - 後: 頂点の足りる限りの三角形で、描く範囲は視野の中 @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9coord::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: バイトと大きさはどの値でも (測っていない組は拒む)
     pub fn new(scene: Scene<'_>, kind: Primitive, vertices: &[u8], stride: usize) -> Result<Self, Refusal> {
         let Scene { state, target, depth, counted } = scene;
         let pipeline = pipeline_of(state, depth != Covering::Absent).ok_or(Refusal::State)?;
@@ -338,8 +320,6 @@ impl Plan {
     ///
     /// # 契約
     /// - 後: 並びの足りる限りの三角形で、頂点は番号で分け持つ @test(sake::guests d3d9turn::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (無い頂点の三角形は [`Plan::strokes`] が拒む)
     #[must_use]
     pub fn indexed(mut self, kind: Primitive, order: &[usize]) -> Self {
         self.triangles = triangles(kind, order);
@@ -351,8 +331,6 @@ impl Plan {
     /// # 契約
     /// - 拒む: 画素を測っていない大きさのテクスチャか、頂点の色の組なら、その [`Refusal`]
     /// - 後: 画素を覆いうる三角形の命令と、覆う画素の数 @test(sake::guests d3d9query::the_default_host_matches_windows) @test(the_count_is_the_number_of_painted_pixels)
-    ///
-    /// 篩型で絞らない: 画素はどの値でも (分け持つだけ)
     pub fn strokes(self, texture: Option<(Shape, Rc<Vec<u8>>)>) -> Result<Drawn, Refusal> {
         let Plan { pipeline, corners, triangles, clip } = self;
         let sheet = match texture {

@@ -75,9 +75,6 @@ const fn ends_block(op: Op) -> bool {
 ///
 /// # 契約
 /// - 後: `eip` から、分岐・どの段でもブロックの最後になる命令・読めない命令・境界・`limit` 個まで調べ、空のセグメントを選ぶ命令があれば `true` @test(an_access_through_an_empty_segment_faults_in_every_tier)
-/// - 変える: bus
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
 #[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>, Empty, BlockLimit) -> bool)]
 pub(crate) fn touches_empty<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, empty: Empty, limit: BlockLimit) -> bool {
     if !empty.any() {
@@ -105,10 +102,7 @@ pub(crate) fn touches_empty<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, e
 /// # 契約
 /// - 拒む: 最初の命令を読めないか解読できなければ `None` (その命令は参照実行器が実行し、止まる理由を出す)
 /// - 後: `eip` からの、読めない命令・境界 `gate` (最初を除く) の前、ends_block の命令の後、または block_limit 個までのブロックと、その baseline の module @test(every_kind_of_instruction_runs_the_same_as_the_reference) @test(a_gate_stops_chained_blocks)
-/// - 変える: bus
 /// - 順序: 命令のバイトを `eip` から順に読む @test(every_run_matches_the_reference_from_cold_to_optimized)
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
 #[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>, TargetProfile, &Head) -> Option<Block>)]
 pub fn translate<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, profile: TargetProfile, head: &Head) -> Option<Block> {
     let mut insts: Vec<(u32, Inst)> = Vec::new();

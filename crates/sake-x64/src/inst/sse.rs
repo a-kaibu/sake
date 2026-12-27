@@ -204,7 +204,6 @@ impl Sse {
     /// 明示のメモリのオペランド (MASKMOVDQU の書く先を含む)。
     ///
     /// # 契約
-    /// - 拒む: なし
     /// - 後: 読み書きするメモリがあればその番地 @test(random_instructions_match_the_cpu)
     #[must_use]
     pub const fn memory(self) -> Option<MemRef> {

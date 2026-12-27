@@ -16,8 +16,7 @@ use sake::win::companions::Deed;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage::{ansi, western_fit};
 use sake::win::kernel32::file::{self, Started, Unstarted, Writers};
-use sake::win::kernel32::folders::{Chars, Named, read_path_in};
-use sake::win::kernel32::mapping;
+use sake_kernel32::folders::{Chars, Named, read_path_in};
 use sake::win::ole32::flow::Spot;
 use sake_ole32::flow;
 use sake::win::state;
@@ -61,7 +60,7 @@ pub(super) fn bitmap_pixels(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<Opti
 /// 篩型で絞らない: 位置と大きさはどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u32, u32) -> Result<Result<u32, WinError>, End>)]
 pub(super) fn map(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, mapping: u32, low: u32, size: u32) -> Result<Result<u32, WinError>, End> {
-    mapping::read_only(&mut ctx.base(), api, mapping, sake::win::geom::Span { start: low, len: size })
+    sake_kernel32::mapping::read_only(&mut ctx.base(), api, mapping, sake::win::geom::Span { start: low, len: size })
 }
 
 /// [`map`] で置いた見え方を外す。

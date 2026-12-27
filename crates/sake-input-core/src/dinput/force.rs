@@ -38,8 +38,6 @@ impl Text {
 ///
 /// # 契約
 /// - 後: dwSize がその幅の DIEFFECTINFO の大きさでなければ DIERR_INVALIDPARAM、合えば効果が無いので DIERR_DEVICENOTREG @test(only_the_own_size_reaches_the_lookup)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[must_use]
 pub const fn effect_info(text: Text, size: u32) -> u32 {
     if size == text.effect_info_size() { DIERR_DEVICENOTREG } else { DIERR_INVALIDPARAM }
@@ -49,8 +47,6 @@ pub const fn effect_info(text: Text, size: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: dwSize が DIEFFESCAPE の大きさでなければ DIERR_INVALIDPARAM、合えば E_NOTIMPL @test(only_the_own_size_reaches_the_driver)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[must_use]
 pub const fn escape(size: u32) -> u32 {
     if size == ESCAPE_SIZE { DIERR_UNSUPPORTED } else { DIERR_INVALIDPARAM }
@@ -60,8 +56,6 @@ pub const fn escape(size: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 命令のビットがちょうど一つなら E_NOTIMPL、他は DIERR_INVALIDPARAM @test(a_command_is_one_known_bit)
-///
-/// 篩型で絞らない: 旗はどの値でも (比べるだけ)
 #[must_use]
 pub const fn command(flags: u32) -> u32 {
     if flags.is_power_of_two() && flags & !COMMANDS == 0 { DIERR_UNSUPPORTED } else { DIERR_INVALIDPARAM }
@@ -81,8 +75,6 @@ pub enum Callback {
 ///
 /// # 契約
 /// - 後: 関数が NULL か旗が 0 でなければ DIERR_INVALIDPARAM、他は DI_OK @test(enumeration_needs_a_callback_and_no_flags)
-///
-/// 篩型で絞らない: 旗はどの値でも (比べるだけ)
 #[must_use]
 pub const fn enumerate(callback: Callback, flags: u32) -> u32 {
     match (callback, flags) {

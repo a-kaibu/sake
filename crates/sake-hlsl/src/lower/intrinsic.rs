@@ -32,8 +32,6 @@ const ATAN: [Cell; 5] =
 ///
 /// # 契約
 /// - 後: 符号を変える @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Cell]) -> Vec<Cell>)]
 fn minus(cells: &[Cell]) -> Vec<Cell> {
     cells.iter().map(|cell| cell.negate()).collect()
@@ -43,8 +41,6 @@ fn minus(cells: &[Cell]) -> Vec<Cell> {
 ///
 /// # 契約
 /// - 後: 成分ごとの、符号を除いた値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Cell]) -> Vec<Cell>)]
 fn size(cells: &[Cell]) -> Vec<Cell> {
     cells.iter().map(|cell| cell.positive()).collect()
@@ -56,10 +52,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 組み込み関数 `name` を引数 `all` で呼ぶ @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &str, &[Expr], &Expr) -> Result<Vec<Cell>, Stuck>)]
     pub(super) fn intrinsic(&mut self, name: &'static str, all: &[Expr], expr: &Expr) -> Result<Vec<Cell>, Stuck> {
         if let Some(made) = self.special(name, all, expr)? {
@@ -104,10 +97,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 小数と同じなら `None`
     /// - 後: 整数の組み込み関数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &str, Sort, [&[Cell]; 3]) -> Option<Vec<Cell>>)]
     fn integral(&mut self, name: &str, sort: Sort, all: [&[Cell]; 3]) -> Option<Vec<Cell>> {
         let [a, b, c] = all;
@@ -163,9 +153,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 全部の成分を `op` で1つにする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Op, &[Cell]) -> Cell)]
     pub(super) fn folded(&mut self, op: Op, cells: &[Cell]) -> Cell {
         let mut own = cells.to_vec();
@@ -184,10 +171,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 命令1つか2つの組み込み関数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &str, &[Cell], &[Cell], &[Cell]) -> Option<Vec<Cell>>)]
     fn simple(&mut self, name: &str, a: &[Cell], b: &[Cell], c: &[Cell]) -> Option<Vec<Cell>> {
         let one = match name {
@@ -251,8 +235,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 隣の画素との差の命令: 4 では `old`、5 では `new` @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, Op, Op) -> Op)]
     const fn slope(&self, old: Op, new: Op) -> Op {
         if self.target.major < 5 { old } else { new }
@@ -262,9 +244,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 多項式。`at` を掛けては足す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell], &[Cell], bool) -> Vec<Cell>)]
     fn polynomial(&mut self, at: &[Cell], parts: &[Cell], first: bool) -> Vec<Cell> {
         let Some((&head, rest)) = parts.split_first() else { return Vec::new() };
@@ -280,10 +259,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 三角関数と指数の組み込み関数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &str, &[Cell], &[Cell]) -> Option<Vec<Cell>>)]
     fn curved(&mut self, name: &str, a: &[Cell], b: &[Cell]) -> Option<Vec<Cell>> {
         if let Some(known) = a.iter().map(|cell| crate::lower::constant::curve(name, cell.as_real()?).map(Cell::real)).collect() {
@@ -361,9 +337,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 実機と同じ多項式で近づけた逆余弦の命令の答え @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell]) -> Vec<Cell>)]
     fn acos(&mut self, a: &[Cell]) -> Vec<Cell> {
         let own = self.polynomial(&size(a), &ACOS, false);
@@ -380,9 +353,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 0 から π/2 までの角度 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell], &[Cell]) -> Vec<Cell>)]
     fn angle(&mut self, a: &[Cell], b: &[Cell]) -> Vec<Cell> {
         let (own, other) = (size(a), size(b));
@@ -404,10 +374,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: いくつかの演算を組み合わせた組み込み関数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &str, &[Cell], &[Cell], &[Cell]) -> Option<Vec<Cell>>)]
     fn composed(&mut self, name: &str, a: &[Cell], b: &[Cell], c: &[Cell]) -> Option<Vec<Cell>> {
         let real = Sort::Real;
@@ -497,9 +464,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 入る向き・法線・屈折の比から曲がった向きを作る命令の答え。全反射なら 0 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell], &[Cell], &[Cell]) -> Vec<Cell>)]
     fn refracted(&mut self, a: &[Cell], b: &[Cell], c: &[Cell]) -> Vec<Cell> {
         let square = self.build.each(Op::MUL, &[c, c]);
@@ -518,9 +482,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 環境・拡散・鏡面の光の係数と 1 の四つの成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell], &[Cell], &[Cell]) -> Vec<Cell>)]
     fn lit(&mut self, a: &[Cell], b: &[Cell], c: &[Cell]) -> Vec<Cell> {
         let (front, shiny) = (self.build.each(Op::GE, &[a, &[ZERO]]), self.build.each(Op::GE, &[b, &[ZERO]]));
@@ -537,9 +498,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 条件 `cells` のどれかが 0 でなければ画素を捨てる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell]) -> ())]
     pub(super) fn clip(&mut self, cells: &[Cell]) {
         let below = self.build.each(Op::LT, &[cells, &[ZERO]]);

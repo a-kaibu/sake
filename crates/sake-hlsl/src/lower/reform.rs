@@ -11,8 +11,6 @@ const ZERO: Cell = Cell::word(0);
 ///
 /// # 契約
 /// - 後: 符号を変える @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Cell]) -> Vec<Cell>)]
 fn minus(cells: &[Cell]) -> Vec<Cell> {
     cells.iter().map(|cell| cell.negate()).collect()
@@ -24,8 +22,6 @@ impl Builder {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 全部の成分が命令 `op` の答えなら、引数ごとの成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, Op, &[Cell]) -> Option<Vec<Vec<Cell>>>)]
     pub(super) fn parts(&self, op: Op, cells: &[Cell]) -> Option<Vec<Vec<Cell>>> {
         let origins: Vec<Vec<Cell>> =
@@ -39,8 +35,6 @@ impl Builder {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 全部の成分が、引数が 1 つの命令 `op` の答えなら、その引数の成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, Op, &[Cell]) -> Option<Vec<Cell>>)]
     fn lone(&self, op: Op, cells: &[Cell]) -> Option<Vec<Cell>> {
         let mut parts = self.parts(op, cells)?.into_iter();
@@ -53,8 +47,6 @@ impl Builder {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 全部の成分が、引数が 2 つの命令 `op` の答えなら、左右の成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, Op, &[Cell]) -> Option<(Vec<Cell>, Vec<Cell>)>)]
     fn sides(&self, op: Op, cells: &[Cell]) -> Option<(Vec<Cell>, Vec<Cell>)> {
         let mut parts = self.parts(op, cells)?.into_iter();
@@ -67,8 +59,6 @@ impl Builder {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 全部の成分が、値と書かれた値の `op` なら、その2つ @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, Op, &[Cell]) -> Option<(Vec<Cell>, Vec<Cell>)>)]
     fn offset(&self, op: Op, cells: &[Cell]) -> Option<(Vec<Cell>, Vec<Cell>)> {
         if let Some((own, other)) = self.sides(op, cells)
@@ -97,10 +87,7 @@ impl Builder {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 書かれた値を最後に掛け、足す形 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Op, &[Cell], &[Cell]) -> Option<Vec<Cell>>)]
     fn postponed(&mut self, op: Op, left: &[Cell], right: &[Cell]) -> Option<Vec<Cell>> {
         if fixed(left) && fixed(right) {
@@ -137,10 +124,7 @@ impl Builder {
     /// # 契約
     /// - 拒む: できなければ `None`
     /// - 後: 命令 `op` を、軽い命令の組にした答え @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Op, &[&[Cell]]) -> Option<Vec<Cell>>)]
     pub(super) fn reformed(&mut self, op: Op, arguments: &[&[Cell]]) -> Option<Vec<Cell>> {
         match (op, arguments) {
@@ -232,10 +216,7 @@ impl Builder {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 続けてずらす命令を1つにした答え @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Op, &[Cell], &[Cell]) -> Option<Vec<Cell>>)]
     fn shifted(&mut self, op: Op, left: &[Cell], right: &[Cell]) -> Option<Vec<Cell>> {
         let small = |cells: &[Cell]| -> Option<Vec<u32>> { cells.iter().map(|cell| cell.as_word().filter(|&by| by < 32)).collect() };
@@ -259,10 +240,7 @@ impl Builder {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 比べた答え `test` で選ぶ命令を、軽くした答え @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell], &[Cell], &[Cell]) -> Option<Vec<Cell>>)]
     fn chosen(&mut self, test: &[Cell], yes: &[Cell], no: &[Cell]) -> Option<Vec<Cell>> {
         let origins: Vec<(Op, Vec<Cell>)> = test.iter().map(|&cell| self.origin(cell)).collect::<Option<_>>()?;
@@ -300,10 +278,7 @@ impl Builder {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 真なら 1 の値に、書かれた値を足す形 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell], &[Cell]) -> Option<Vec<Cell>>)]
     fn counting(&mut self, left: &[Cell], right: &[Cell]) -> Option<Vec<Cell>> {
         let parts = self.parts(Op::AND, left)?;
@@ -319,8 +294,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 小数の成分 `cell` が、2乗なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, Cell) -> bool)]
     pub(super) fn square(&self, cell: Cell) -> bool {
         self.origin(cell).is_some_and(|(op, parts)| op == Op::MUL && parts.first() == parts.get(1))
@@ -330,8 +303,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 小数の成分 `cell` が、整数なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, Cell) -> bool)]
     fn integral(&self, cell: Cell) -> bool {
         if let Some(value) = cell.as_real() {
@@ -348,8 +319,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 小数の成分 `cell` が、0 から 1 に収まるなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, Cell) -> bool)]
     pub(super) fn unit(&self, cell: Cell) -> bool {
         let held = |cell: Cell| cell.lane().is_some_and(|(value, _)| self.limited(value));
@@ -363,9 +332,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 内積。書かれた 0 の成分は読まない @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell], &[Cell]) -> Vec<Cell>)]
     pub(super) fn inner(&mut self, left: &[Cell], right: &[Cell]) -> Vec<Cell> {
         let zero = |cell: &Cell| cell.as_real() == Some(0.0);
@@ -384,9 +350,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 差。同じ値どうしなら 0 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell], &[Cell]) -> Vec<Cell>)]
     pub(super) fn less(&mut self, left: &[Cell], right: &[Cell]) -> Vec<Cell> {
         if left == right && !self.exact { vec![ZERO; left.len()] } else { self.each(Op::ADD, &[left, &minus(right)]) }

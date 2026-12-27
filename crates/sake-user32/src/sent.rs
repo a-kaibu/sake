@@ -18,6 +18,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::seq::Words;
 use sake_save::Save;
 use sake::win::args::{Lresult, Reserved};
 use kome::{Deadline, Interruptible, ObjectId, SignalMode, SignalSpec, ThreadId, WaitMode, WaitStart};
@@ -141,7 +142,7 @@ fn refuse_unmeasured(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: T
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, ThreadId, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn send_to_other_thread(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: ThreadId, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
-    send_waiting(ctx, api, receiver, Send::values(hwnd, message, wparam, lparam), Wait::Reply)
+    send_waiting(ctx, api, receiver, Send::values(hwnd, Words { message, wparam, lparam }), Wait::Reply)
 }
 
 /// 列の段の `send` を、宛先のウィンドウを持つ別のスレッド `receiver` へ送り、呼び出したスレッドを答えまで止める。
@@ -284,7 +285,7 @@ fn in_send_message(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, ThreadId, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn notify_other_thread(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: ThreadId, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
     refuse_unmeasured(ctx, api, receiver, message)?;
-    let send = Send { check: Check::Notify, ..Send::values(hwnd, message, wparam, lparam) };
+    let send = Send { check: Check::Notify, ..Send::values(hwnd, Words { message, wparam, lparam }) };
     let (user, _, env) = ctx.parts();
     super::input::deliver(user, env, hwnd, vec![Step::Send(send)])?;
     Ok(Reply::Return(TRUE))

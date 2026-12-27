@@ -30,8 +30,6 @@ impl Level {
     /// # 契約
     /// - 拒む: 32 ビットを越えれば `None`
     /// - 後: 面の歩幅と奥行きの積 @test(a_volume_takes_one_slice_per_depth)
-    ///
-    /// 篩型で絞らない: どの奥行きでも定まる
     #[must_use]
     pub const fn bytes(self, deep: u32) -> Option<u32> {
         self.slice.checked_mul(deep)
@@ -47,8 +45,6 @@ pub struct Multiple(pub u32);
 /// # 契約
 /// - 拒む: 32 ビットに収まらなければ `None`
 /// - 後: `value` 以上の最小の倍数 @kani(d3d11_layout_rounds)
-///
-/// 篩型で絞らない: 値はどの値でも (割って掛けるだけ)
 #[must_use]
 pub const fn round(value: u32, to: Multiple) -> Option<u32> {
     value.checked_next_multiple_of(to.0)
@@ -58,8 +54,6 @@ pub const fn round(value: u32, to: Multiple) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 各辺を 2 で `level` 度割った値と 1 の大きい方 @test(sake::guests d3d11make::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 寸法と段はどの値でも (右へずらすだけ)
 #[must_use]
 pub fn shrunk(size: [u32; 3], level: u32) -> [u32; 3] {
     let [width, height, depth] = size;
@@ -83,8 +77,6 @@ pub struct Chain {
 /// # 契約
 /// - 拒む: 全体が 32 ビットに収まらなければ `None`
 /// - 後: 行の歩幅は 4 の倍数、枚が二つ以上なら面の歩幅は 16 の倍数、段の先頭は 16 の倍数 @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 寸法と数はどの値でも (あふれは拒む)
 #[must_use]
 pub fn layout(unit: Unit, chain: Chain) -> Option<(Vec<Level>, u32)> {
     let Chain { size, mips, array } = chain;

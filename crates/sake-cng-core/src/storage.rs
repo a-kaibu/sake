@@ -227,7 +227,6 @@ impl StorageProviders {
     ///
     /// # 契約
     /// - 後: 前に渡していない、NULL でないハンドル。渡し尽くしたら `None` @test(providers_match_a_set_model)
-    /// - 変える: self
     pub fn open(&mut self) -> Option<u32> {
         let handle = self.opened.checked_mul(STEP)?.checked_add(FIRST)?;
         self.opened = self.opened.checked_add(1)?;
@@ -249,7 +248,6 @@ impl StorageProviders {
     /// # 契約
     /// - 拒む: NULL でも開いてもいないハンドル (閉じたものを含む) は `None` (Windows では落ちることがある)
     /// - 後: NULL は INVALID_HANDLE、開いていれば閉じて SUCCESS @test(providers_match_a_set_model)
-    /// - 変える: self
     pub fn free(&mut self, handle: u32) -> Option<u32> {
         if handle == 0 {
             return Some(INVALID_HANDLE);

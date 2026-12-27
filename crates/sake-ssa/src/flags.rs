@@ -53,7 +53,6 @@ impl<B: Breadth> Status<B> {
     /// # 契約
     /// - 前: `value` は `op` の x・y の状態フラグの式 (Builder の add・sub・logic) @caller
     /// - 後: 命令の後の値の op.defines() のビットを `value` にし、遅延した形を覚える @test(lazy_flags_describe_the_statepoints)
-    /// - 変える: self.next, self.lazy, b.full, b.nodes
     fn set_lazy<M: Isa>(&mut self, b: &mut Builder<M>, op: LazyOp<B>, (x, y): (Value, Value), value: Value) {
         // 演算が決めるビットは apply が作り直すので、前の値はそのビットを落としたものにする (簡約が前の演算のフラグの式から
         // 決めないビットだけを残す: INC・DEC の前の ADD なら CF だけ)。
@@ -88,7 +87,6 @@ impl<B: Breadth> Status<B> {
     /// # 契約
     /// - 前: `x`・`y` は幅に収まる @caller
     /// - 後: 参照実行器と同じ結果とフラグ @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.next, self.lazy, b.full, b.nodes
     pub(crate) fn alu<M: Isa>(&mut self, b: &mut Builder<M>, op: Alu, width: B, x: Value, y: Value) -> Value {
         match op {
             Alu::Add => self.add(b, width, x, y),
@@ -135,7 +133,6 @@ impl<B: Breadth> Status<B> {
     /// # 契約
     /// - 前: `x` は幅に収まる @caller
     /// - 後: 参照実行器と同じ結果とフラグ @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.next, self.lazy, b.full, b.nodes
     pub(crate) fn unary<M: Isa>(&mut self, b: &mut Builder<M>, op: Unary, width: B, x: Value) -> Value {
         let zero = b.c(M::Word::from(0));
         let one = b.c(M::Word::from(1));
@@ -159,7 +156,6 @@ impl<B: Breadth> Status<B> {
     ///
     /// # 契約
     /// - 後: 参照実行器と同じに CF か DF だけを変える @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.next, b.full, b.nodes
     pub(crate) fn flag_op<M: Isa>(&mut self, b: &mut Builder<M>, op: FlagOp) {
         let (carry, direction) = (M::Word::from(Flags::CF), M::Word::from(Flags::DF));
         let (bin, mask) = match op {

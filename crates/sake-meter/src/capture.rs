@@ -32,8 +32,6 @@ impl Capture {
     ///
     /// # 契約
     /// - 後: `,` で区切った空でない型 (前後の空白を除き小文字にする) に当たる API を `limit` 回まで記録する対象 @test(argument_capture_follows_patterns_and_limits)
-    ///
-    /// 篩型で絞らない: 上限は任意の値 (0 なら何も記録しない)
     #[must_use]
     pub fn new(patterns: &str, limit: u32) -> Capture {
         let mut kept = Vec::new();
@@ -50,7 +48,6 @@ impl Capture {
     ///
     /// # 契約
     /// - 後: どれかの型に当たり、その API の記録した数が上限より少なければ真 (数を一つ増やす)。他は偽で何も変えない @test(argument_capture_follows_patterns_and_limits)
-    /// - 変える: self.taken
     pub fn take(&mut self, module: &str, name: &str) -> bool {
         if self.patterns.is_empty() || self.limit == 0 {
             return false;

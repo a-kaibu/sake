@@ -8,8 +8,6 @@ use crate::lower::code::{Cell, Op, Step};
 ///
 /// # 契約
 /// - 後: 途中で抜ける文を持つなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Statement) -> bool)]
 pub(super) fn forks(own: &Statement) -> bool {
     use crate::tree::Action;
@@ -27,8 +25,6 @@ pub(super) fn forks(own: &Statement) -> bool {
 ///
 /// # 契約
 /// - 後: 中に繰り返しを持つなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Statement) -> bool)]
 pub(super) fn holds(own: &Statement) -> bool {
     use crate::tree::Action;
@@ -45,8 +41,6 @@ pub(super) fn holds(own: &Statement) -> bool {
 ///
 /// # 契約
 /// - 後: 開くより、繰り返したまま実行するほうがよい命令を持つなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step]) -> bool)]
 pub(super) fn heavy(steps: &[Step]) -> bool {
     let mut found = false;
@@ -64,8 +58,6 @@ pub(super) fn heavy(steps: &[Step]) -> bool {
 ///
 /// # 契約
 /// - 後: 読む成分のどれかが `test` に当てはまるなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step], _) -> bool)]
 pub(super) fn reads(steps: &[Step], test: impl Fn(Cell) -> bool) -> bool {
     let mut found = false;
@@ -81,8 +73,6 @@ pub(super) fn reads(steps: &[Step], test: impl Fn(Cell) -> bool) -> bool {
 ///
 /// # 契約
 /// - 後: 値を作るだけの命令の並びなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step]) -> bool)]
 pub(super) fn pure(steps: &[Step]) -> bool {
     steps.iter().all(|step| match step {
@@ -96,9 +86,6 @@ pub(super) fn pure(steps: &[Step]) -> bool {
 ///
 /// # 契約
 /// - 後: 繰り返しを抜けるかを決める値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: found
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step], &mut Vec<Cell>) -> bool)]
 pub(super) fn exits(steps: &[Step], found: &mut Vec<Cell>) -> bool {
     let mut any = false;
@@ -126,8 +113,6 @@ pub(super) fn exits(steps: &[Step], found: &mut Vec<Cell>) -> bool {
 ///
 /// # 契約
 /// - 後: `return` を持つなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Statement) -> bool)]
 pub(super) fn returns(own: &Statement) -> bool {
     use crate::tree::Action;

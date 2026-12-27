@@ -106,8 +106,6 @@ pub(crate) fn output(times: Times, owner: (u32, u32)) -> Option<Vec<u8>> {
 ///
 /// # 契約
 /// - 後: マイクロ秒 (32 ビット) がどの数でも、秒とナノ秒に直す。ナノ秒の 64 ビットに収まる所で止まる @test(sake-mac::calls calls::stat_and_times_reach_the_guest)
-///
-/// 篩型で絞らない: どのバイトの並びでも
 pub(crate) fn touch(timevals: [[u8; 16]; 2]) -> Touch {
     let [accessed, modified] = timevals.map(|[a, b, c, d, e, f, g, h, i, j, k, l, ..]| {
         let seconds = i64::from_le_bytes([a, b, c, d, e, f, g, h]);

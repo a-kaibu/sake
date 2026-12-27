@@ -73,10 +73,7 @@ fn update(result: u32, update: Update) -> Out {
 /// # 契約
 /// - 拒む: メモリのアクセスの import なら `Memory`、引数か結果の数が import の型と違えば `Arity`、幅・シフト・条件・掛け算と割り算の番号が知らない値なら `Code`
 /// - 後: 演算の import `import` を sake-cpu の alu と同じ意味で引数 `args` で計算し、結果を `results` へ書く @test(arith_matches_helpers) @test(answer_refuses_other_arities)
-/// - 変える: results
 /// - 失敗: 何も変えない @test(answer_refuses_other_arities)
-///
-/// 篩型で絞らない: 引数の切れ端はどの長さでも (数が違えば Arity で拒む)
 #[flux_rs::spec(fn(Import, &[i32], &mut [i32]) -> Result<(), BadCall>)]
 pub fn call(import: Import, args: &[i32], results: &mut [i32]) -> Result<(), BadCall> {
     let (params, outputs) = import.arity();

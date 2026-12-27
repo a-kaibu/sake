@@ -76,8 +76,6 @@ impl Status {
     ///
     /// # 契約
     /// - 後: `flags` に立っている旗の全て @test(files_match_linux)
-    ///
-    /// 篩型で絞らない: 旗はどの値でも (対応に無いビットは読まない)
     #[must_use]
     pub fn from_bits(flags: u32, table: &[(u32, Status)]) -> Status {
         let mut all = Status::NONE;
@@ -1307,8 +1305,6 @@ impl Table {
     /// # 契約
     /// - 拒む: パイプが無ければ内部の食い違い、空きの分からない量が入っていれば、確かめていない使い方として止める
     /// - 後: 空いているページがあれば書け、読む側が無ければそのことも示す @test(pipes_match_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub(crate) fn writable(&self, id: u64, rules: &Rules) -> Answer<Ready> {
         let pipe = self.pipes.get(&id).ok_or(Failure::Broken("パイプが無い"))?;
         Ok(Ready { read: false, write: pipe.free(rules.pipe)? > 0, ended: false, unread: !pipe.read, banded: false, shut: false })

@@ -76,9 +76,6 @@ impl Lexer {
     ///
     /// # 契約
     /// - 後: 次の行の終わりの字句も、この行にある @test(sake::guests d3dpremix::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号も名前もどの値でも
     #[flux_rs::spec(fn(&mut Self, u32, Option<Name>))]
     pub fn renumber(&mut self, line: u32, name: Option<Name>) {
         self.line = line;
@@ -120,8 +117,6 @@ impl Lexer {
     /// # 契約
     /// - 拒む: 行をつないでいなければ `None`
     /// - 後: 2 か 3 @test(sake::guests d3dpremix::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 中身はどの値でも
     const fn splice(rest: &[u8]) -> Option<usize> {
         match rest {
             [b'\\', b'\n', ..] => Some(2),
@@ -134,9 +129,6 @@ impl Lexer {
     ///
     /// # 契約
     /// - 後: 注釈も文字列も見ない。行をつないでいれば続ける。次の行の終わりは今の行にあるものになる @test(sake::guests d3dpremix::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 中身はどの値でも
     #[flux_rs::spec(fn(&mut Self, &Sources) -> Vec<u8>)]
     pub(super) fn skip_line(&mut self, sources: &Sources) -> Vec<u8> {
         let mut read = Vec::new();
@@ -161,9 +153,6 @@ impl Lexer {
     ///
     /// # 契約
     /// - 後: 位置は [`Blame`] のとおり @test(sake::guests d3dpretok::the_default_host_matches_windows)
-    /// - 変える: flaws
-    ///
-    /// 篩型で絞らない: 行も桁もどの値でも
     #[flux_rs::spec(fn(&Self, &mut Flaws, Flaw, u32, u32))]
     fn blame(&self, flaws: &mut Flaws, flaw: Flaw, line: u32, column: u32) {
         let point = Place::point(self.name, super::token::Spot { line, column });
@@ -179,9 +168,6 @@ impl Lexer {
     ///
     /// # 契約
     /// - 後: 閉じない注釈は [`Flaw::Comment`] にして終わりまで読む。読み飛ばしたら次の字句の前に間がある @test(sake::guests d3dpretok::the_default_host_matches_windows)
-    /// - 変える: self, flaws
-    ///
-    /// 篩型で絞らない: 中身はどの値でも
     #[flux_rs::spec(fn(&mut Self, &Sources, &mut Flaws))]
     fn blank(&mut self, sources: &Sources, flaws: &mut Flaws) {
         loop {
@@ -204,9 +190,6 @@ impl Lexer {
     ///
     /// # 契約
     /// - 後: 行をつないでいれば次の行も注釈 @test(sake::guests d3dpremix::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 中身はどの値でも
     #[flux_rs::spec(fn(&mut Self, &Sources))]
     fn note(&mut self, sources: &Sources) {
         let last = self.last;
@@ -218,9 +201,6 @@ impl Lexer {
     ///
     /// # 契約
     /// - 後: 閉じなければ、終わりの行の、最後の字句の次の桁を [`Flaw::Comment`] の位置にする @test(sake::guests d3dpretok::the_default_host_matches_windows)
-    /// - 変える: self, flaws
-    ///
-    /// 篩型で絞らない: 中身はどの値でも
     #[flux_rs::spec(fn(&mut Self, &Sources, &mut Flaws))]
     fn comment(&mut self, sources: &Sources, flaws: &mut Flaws) {
         self.skip(2);
@@ -238,9 +218,6 @@ impl Lexer {
     ///
     /// # 契約
     /// - 後: 行の終わりまで閉じなければ、行の終わりも文字に含めて [`Flaw::Line`]。ソースの終わりまで閉じなければ、終わりの印の 0 も含めて [`Flaw::File`] @test(sake::guests d3dpretok::the_default_host_matches_windows)
-    /// - 変える: self, flaws
-    ///
-    /// 篩型で絞らない: 中身はどの値でも
     #[flux_rs::spec(fn(&mut Self, &Sources, &mut Flaws) -> u32)]
     fn string(&mut self, sources: &Sources, flaws: &mut Flaws) -> u32 {
         let start = self.column();
@@ -283,9 +260,6 @@ impl Lexer {
     /// # 契約
     /// - 拒む: 引用符で始まらなければ `None` で、空白の後ろまで進む
     /// - 後: 引用符も含む位置と、中身と、`<` で始まったか。閉じなければ文字列と同じ誤り @test(sake::guests d3dpreinc::the_default_host_matches_windows)
-    /// - 変える: self, flaws
-    ///
-    /// 篩型で絞らない: 中身はどの値でも
     #[flux_rs::spec(fn(&mut Self, &Sources, &mut Flaws, bool) -> Option<(Token, bool)>)]
     pub(super) fn path(&mut self, sources: &Sources, flaws: &mut Flaws, angled: bool) -> Option<(Token, bool)> {
         self.blank(sources, flaws);
@@ -328,9 +302,6 @@ impl Lexer {
     ///
     /// # 契約
     /// - 後: `(` の字句。注釈やつなぎを挟めば無い @test(sake::guests d3dpremac::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 中身はどの値でも
     #[flux_rs::spec(fn(&mut Self, &Sources) -> Opening)]
     pub(super) fn open(&mut self, sources: &Sources) -> Opening {
         let rest = self.rest(sources);
@@ -399,8 +370,6 @@ impl Lexer {
     ///
     /// # 契約
     /// - 後: 位置は最後の字句の次の桁 @test(sake::guests d3dpremix::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 引数が無い
     pub const fn newline(&self) -> Token {
         self.empty(Kind::Newline, self.last)
     }
@@ -409,9 +378,6 @@ impl Lexer {
     ///
     /// # 契約
     /// - 後: 行の終わりが続けば最初の 1 つだけを字句にする。ソースの終わりでは何度でも [`Kind::End`] @test(sake::guests d3dpretok::the_default_host_matches_windows)
-    /// - 変える: self, flaws
-    ///
-    /// 篩型で絞らない: 中身はどの値でも
     #[flux_rs::spec(fn(&mut Self, &Sources, &mut Flaws) -> Token)]
     pub fn next(&mut self, sources: &Sources, flaws: &mut Flaws) -> Token {
         loop {

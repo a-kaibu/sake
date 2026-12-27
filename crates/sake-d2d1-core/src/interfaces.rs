@@ -292,8 +292,6 @@ pub const fn answered(class: Class) -> &'static [u128] {
 /// # 契約
 /// - 拒む: 測っていない IID は `Unmeasured::Interface` (実機のオブジェクトは新しい版のインターフェイスも持つ)
 /// - 後: IUnknown と、その種類のインターフェイスとその親は `Main`、工場の ID2D1Multithread は `Multithread`、描画先の ID2D1DeviceContext と ID2D1DeviceContext1〜7 は `Context`、ID2D1GdiInteropRenderTarget は `Interop`、測った他の IID は `Refused` @kani(d2d_interfaces) @test(sake-d2d1-core interfaces::tests) @test(sake::guests d2dfact::the_default_host_matches_windows) @test(sake::guests d2dnewiid::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
 pub fn wanted(class: Class, iid: [u8; 16]) -> Result<Wanted, Unmeasured> {
     let iid = u128::from_le_bytes(iid);
     if iid == UNKNOWN || answered(class).contains(&iid) {

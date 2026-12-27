@@ -448,8 +448,6 @@ pub struct Information {
 ///
 /// # 契約
 /// - 後: 旗の頼まない番地は書かない @test(processes_behave_like_linux)
-///
-/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
 const fn spawned(cloning: Cloning, stack: u64, parent_id_at: u64, child_id_at: u64) -> Spawn {
     let cleared_at = if cloning.clears { child_id_at } else { 0 };
     let parent_id_at = if cloning.tells_parent { Some(parent_id_at) } else { None };
@@ -483,8 +481,6 @@ const ALL: u32 = 0x4000_0000;
 /// # 契約
 /// - 拒む: 知らない旗なら EINVAL、符号を反せないグループの番号なら ESRCH
 /// - 後: 番号と旗の頼み @test(processes_behave_like_linux)
-///
-/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
 const fn await_child(who: u32, status_at: u64, options: u32, usage_at: u64) -> Result<Await, Failure> {
     if options & !WAIT_FLAGS != 0 {
         return Err(Failure::Errno(Errno::Invalid));
@@ -500,8 +496,6 @@ const fn await_child(who: u32, status_at: u64, options: u32, usage_at: u64) -> R
 ///
 /// # 契約
 /// - 後: sendfile と sendfile64 の二つ目の引数、他は `None` @test(processes_behave_like_linux)
-///
-/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
 #[must_use]
 pub(crate) const fn sent_from(abi: Abi, request: &Request) -> Option<i32> {
     match numbers::numbered(abi, request.number) {
@@ -517,8 +511,6 @@ pub(crate) const fn sent_from(abi: Abi, request: &Request) -> Option<i32> {
 ///
 /// # 契約
 /// - 後: 成功なら値、失敗なら errno の負の数 @test(sake-linux calls::tests::errors_come_back_as_negative_numbers)
-///
-/// 篩型で絞らない: 答えはどの値でも (そのまま渡すだけ)
 fn answer(result: Result<u64, Errno>) -> u64 {
     match result {
         Ok(value) => value,
@@ -539,8 +531,6 @@ const fn narrow(id: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 下の 16 ビット。それが -1 なら 32 ビットの -1 @test(sake-linux calls::tests::wide_identities_overflow_in_the_old_calls)
-///
-/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
 const fn widen(id: u32) -> u32 {
     let low = id & 0xFFFF;
     if low == 0xFFFF { u32::MAX } else { low }
@@ -555,8 +545,6 @@ type Piece = (u64, u64);
 ///
 /// # 契約
 /// - 後: `len` と、一度に読み書きできる上限の、小さい方 @test(sake-linux calls::tests::transfers_are_cut_at_the_limit)
-///
-/// 篩型で絞らない: 長さはどの値でも (ゲストが決める)
 fn transfer(len: u64) -> usize {
     host_len(low32(len.min(u64::from(TRANSFER_LIMIT))))
 }
@@ -604,7 +592,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 実装していない番号と扱わない使い方は `Unsupported`、ホストか kome の失敗なら `End`
     /// - 後: 終わるシステムコールなら終了コード、他はレジスタへ戻す答え @test(sort_orders_like_linux)
-    /// - 変える: self.disk, self.host, self.input, self.memory, self.signals, self.thread
     /// - 失敗: 変えうる self.disk, self.host, self.input, self.memory, self.signals, self.thread — 処理の途中で止まる @test(sake-linux::run unknown_calls_stop_with_their_number)
     pub fn call(&mut self, request: &Request) -> Result<Outcome, End> {
         let number = request.number;
@@ -619,7 +606,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: 眠りは残りの時間を書き、poll は起きたことを空にして EINTR。写し終えた分がある呼び出しはその長さ。他はやり直せる @test(handlers_run_like_linux)
-    /// - 変える: self.memory, self.host
     pub(crate) fn interrupted(&mut self, request: &Request) -> Result<Interruption, End> {
         let [first, second, third, fourth, ..] = request.arguments;
         let interrupted = Interruption::Answer(answer(Err(Errno::Interrupted)));
@@ -670,10 +656,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 読めなければ EFAULT、他は [`clone::arguments`] の通り
     /// - 後: 欄の頼み @test(processes_behave_like_linux)
-    /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     fn clone_with(&mut self, at: u64, size: u64) -> Result<Spawn, Failure> {
         let mut text = vec![0; clone::readable(size)?];
         if !self.abi.reaches(at, size) || self.memory.copy_in(at, &mut text)? < text.len() {
@@ -688,8 +671,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: Linux が断れば errno、扱わない使い方なら `Unsupported`、ホストか kome の失敗なら `End`
     /// - 後: 終わるシステムコールなら終了コード、他は成功の答え @test(sort_orders_like_linux)
-    /// - 変える: self.disk, self.host, self.input, self.memory, self.signals, self.thread
-    /// - 失敗: 変えうる self.disk, self.host, self.input, self.memory, self.signals, self.thread — 処理の途中で止まる
     fn perform(&mut self, call: Call, request: &Request) -> Result<Outcome, Failure> {
         // 番地・長さ・位置は 64 ビットのまま、C の int・unsigned int の引数は下の 32 ビットだけを見る。
         let [first, second, third, fourth, fifth, sixth] = request.arguments;
@@ -827,7 +808,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 後: 続ける呼び出しは、始めに決めた時刻 @test(processes_behave_like_linux)
-    /// - 変える: self.host
     fn deadline(&mut self, limit: Option<u64>) -> Option<Instant> {
         match self.resumed {
             Some(waits) => waits.until,
@@ -840,8 +820,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 終わりを越える範囲があれば EFAULT
     /// - 後: `pieces` のどれも利用者の番地に収まる @test(sake-linux::arm64 arm64::programs_end_like_linux)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (確かめるだけ)
     fn reach(&self, pieces: &[Piece]) -> Result<(), Errno> {
         if pieces.iter().all(|(start, len)| self.abi.reaches(*start, *len)) { Ok(()) } else { Err(Errno::BadAddress) }
     }
@@ -851,10 +829,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 書けない番地なら EFAULT
     /// - 後: `at` に、65 バイトずつの六つの名前 (OS・機械の名前・版・組み立ての版・CPU・領域) @test(sort_orders_like_linux)
-    /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — 前の部分を書いた後で断る
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<u64, Failure>)]
     fn name(&mut self, at: u64) -> Result<u64, Failure> {
         let mut names = Vec::with_capacity(UTS_FIELD.saturating_mul(6));
@@ -872,8 +847,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
 /// # 契約
 /// - 拒む: 扱わない使い方なら `Unsupported::Use`、ホストか kome の失敗なら `End`
 /// - 後: 失敗なら errno の負の数の答え、シグナルを送ったならその終わり、他は `result` @test(sake-linux calls::tests::errors_come_back_as_negative_numbers)
-///
-/// 篩型で絞らない: 番号はどの値でも (そのまま渡すだけ)
 pub(crate) fn settle(number: u32, result: Result<Outcome, Failure>) -> Result<Outcome, End> {
     match result {
         Ok(outcome) => Ok(outcome),

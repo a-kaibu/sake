@@ -23,8 +23,6 @@ impl Vector {
     /// # 契約
     /// - 拒む: 溢れれば `None`
     /// - 後: 軸の向きはその成分、他は内積を 2.14 で割った値 @test(the_projection_on_an_axis_is_the_component)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (溢れは断る)
     pub(super) fn project(self, dx: i64, dy: i64) -> Option<i64> {
         if self == Vector::X {
             return Some(dx);
@@ -42,8 +40,6 @@ impl Vector {
     /// # 契約
     /// - 拒む: 長さ 0 か、成分が 32 ビットに収まらなければ `None`
     /// - 後: 2.14 の長さがほぼ 1 の向き @test(the_normalized_vectors_have_unit_length)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (断る)
     pub(super) fn normalized(dx: i64, dy: i64) -> Option<Vector> {
         let (wide, tall) = (u32::try_from(dx.unsigned_abs()).ok()?, u32::try_from(dy.unsigned_abs()).ok()?);
         let signed = |wide: i64, tall: i64| Vector { x: wide.saturating_mul(dx.signum()), y: tall.saturating_mul(dy.signum()) };
@@ -84,8 +80,6 @@ impl Vector {
 /// # 契約
 /// - 拒む: `over` が 0 か、溢れれば `None`
 /// - 後: FreeType の FT_MulDiv と同じ値 @test(the_quotient_rounds_away_from_zero)
-///
-/// 篩型で絞らない: 値はどの値でも (溢れは断る)
 pub(super) fn muldiv(a: i64, b: i64, over: i64) -> Option<i64> {
     let product = a.checked_mul(b)?;
     let size = over.unsigned_abs();

@@ -254,8 +254,6 @@ impl VectorBin {
     ///
     /// # 契約
     /// - 後: 演算の値 (欄ごとの計算は参照実行器の欄の関数と同じ) @test(vector_nodes_mean_what_the_lane_functions_compute) @test(sake-wasm::differential wide_vector::every_vector_operation_runs_the_same_in_wasm)
-    ///
-    /// 篩型で絞らない: ビットの並びはどの値でも
     #[must_use]
     pub fn apply(self, a: u128, b: u128) -> u128 {
         let by = |op: Int, width: Lane| lanewise(width, a, b, |x, y| int(op, width, x, y));
@@ -330,8 +328,6 @@ impl VectorUn {
     ///
     /// # 契約
     /// - 後: 演算の値 @test(vector_nodes_mean_what_the_lane_functions_compute) @test(sake-wasm::differential wide_vector::every_vector_operation_runs_the_same_in_wasm)
-    ///
-    /// 篩型で絞らない: ビットの並びはどの値でも
     #[must_use]
     pub fn apply(self, a: u128) -> u128 {
         match self {

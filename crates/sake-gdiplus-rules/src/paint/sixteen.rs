@@ -41,8 +41,6 @@ const fn cover(color: u32) -> Cover {
 ///
 /// # 契約
 /// - 後: 捨てるビットの 1/8 段ずつを足し、255 で止めてから切り捨てた値 @kani(gdiplus_spread_steps)
-///
-/// 篩型で絞らない: ビットの数は 5 と 6 だけ
 const fn spread(value: u8, step: u8, bits: u8) -> u8 {
     if bits == 6 { value.saturating_add(step >> 1) >> 2 } else { value.saturating_add(step) >> 3 }
 }
@@ -51,8 +49,6 @@ const fn spread(value: u8, step: u8, bits: u8) -> u8 {
 ///
 /// # 契約
 /// - 後: 緑は [`PixelFormat::Rgb565`] で 6 ビット、他は 5 ビット @test(sake::guests gdipdith::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置は 4 で割った余りだけを使う
 fn scattered(format: PixelFormat, color: u32, (column, line): (u32, u32)) -> u64 {
     let [blue, green, red, _] = color.to_le_bytes();
     let step = SPREAD.get(host_len(line & 3)).and_then(|row| row.get(host_len(column & 3))).copied().absent(Absent::PastEnd, 0);
@@ -64,8 +60,6 @@ fn scattered(format: PixelFormat, color: u32, (column, line): (u32, u32)) -> u64
 ///
 /// # 契約
 /// - 後: 青・緑・赤と、不透明度 0 @test(sake::guests gdipdith::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 画素の値はどの値でも
 fn coarse_color(format: PixelFormat, value: u64) -> u32 {
     let kept = if format == PixelFormat::Rgb565 { 0x00f8_fcf8 } else { 0x00f8_f8f8 };
     low_word(recast(format, PixelFormat::Argb32, value)) & kept
@@ -75,8 +69,6 @@ fn coarse_color(format: PixelFormat, value: u64) -> u32 {
 ///
 /// # 契約
 /// - 後: 残りの不透明度を掛けて 256 で割った近似 ((t + t / 256) / 256) との和を、255 で止めた値 @kani(gdiplus_spread_steps)
-///
-/// 篩型で絞らない: 色はどの値でも
 fn laid_coarse(source: u32, under: u32) -> u32 {
     let ([b, g, r, alpha], [blue, green, red, _]) = (source.to_le_bytes(), under.to_le_bytes());
     let left = u32::from(u8::MAX.wrapping_sub(alpha));
@@ -92,8 +84,6 @@ fn laid_coarse(source: u32, under: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 番地が 8 の倍数になるまでは、透明でない画素。そこから 2 画素の組ごとに、どちらかが半透明なら両方、他は透明でない画素 @kani(gdiplus_drawn_pairs) @test(sake::guests gdipdith::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はゲストの値でどの値でも
 fn drawn(colors: &[u32], address: u32, at: usize) -> bool {
     let visible = colors.get(at).is_some_and(|color| cover(*color) != Cover::Clear);
     let lead = host_len(address.wrapping_neg() % 8 / 2);
@@ -105,8 +95,6 @@ fn drawn(colors: &[u32], address: u32, at: usize) -> bool {
 ///
 /// # 契約
 /// - 後: `first` から 1 ずつ進む。画素の数が奇数の並びの終わりの画素は `first` + 2 @kani(gdiplus_scattered_runs)
-///
-/// 篩型で絞らない: 列は 32 ビットで回り、4 で割った余りだけを使う
 const fn run_column(len: u32, at: u32, first: u32) -> u32 {
     let last = len % 2 == 1 && at.wrapping_add(1) == len;
     first.wrapping_add(if last { 2 } else { at })
@@ -116,8 +104,6 @@ const fn run_column(len: u32, at: u32, first: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 不透明さの続く画素の並びごとに `first` から数え直す。画素の数が奇数の並びの終わりの画素は `first` + 2 @test(sake::guests gdipdith::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 列は 32 ビットで回り、4 で割った余りだけを使う
 fn run_columns(colors: &[u32], first: u32) -> Vec<u32> {
     let mut columns = Vec::with_capacity(colors.len());
     let mut rest = colors;
@@ -135,10 +121,7 @@ fn run_columns(colors: &[u32], first: u32) -> Vec<u32> {
 /// # 契約
 /// - 拒む: 行が短ければ `None`
 /// - 後: 塗る画素は下の画素を混ぜない [`scattered`]、他は変えない @test(a_copy_scatters_only_what_is_painted)
-/// - 変える: row
 /// - 失敗: 変えうる row — 短い行の終わりまで書く
-///
-/// 篩型で絞らない: 位置はどの値でも
 #[flux_rs::spec(fn(PixelFormat, &mut [u8], (&[u32], &Strip), Scattered) -> Option<()>)]
 pub fn scatter_copy(format: PixelFormat, row: &mut [u8], (colors, strip): (&[u32], &Strip), at: Scattered) -> Option<()> {
     let (column, line) = at.phase();
@@ -155,10 +138,7 @@ pub fn scatter_copy(format: PixelFormat, row: &mut [u8], (colors, strip): (&[u32
 /// # 契約
 /// - 拒む: 行が色より短ければ `None`
 /// - 後: 書く画素を、散らして切り捨てた色にする @test(sake::guests gdipdith::the_default_host_matches_windows) @test(sake::guests gdiptile::the_default_host_matches_windows)
-/// - 変える: row
 /// - 失敗: 変えうる row — 短い行の終わりまで書く
-///
-/// 篩型で絞らない: 位置と番地はどの値でも
 #[flux_rs::spec(fn(PixelFormat, bool, &mut [u8], &[u32], (u32, (u32, u32))) -> Option<()>)]
 pub fn scatter_row(format: PixelFormat, gamma: bool, row: &mut [u8], colors: &[u32], (address, (column, line)): (u32, (u32, u32))) -> Option<()> {
     let columns = if gamma { run_columns(colors, column & 3) } else { (column & 3..).take(colors.len()).collect() };

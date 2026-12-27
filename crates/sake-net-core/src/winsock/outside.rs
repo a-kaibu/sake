@@ -89,9 +89,6 @@ impl<O: Copy + Ord> Machine<O> {
     ///
     /// # 契約
     /// - 後: この後の 127.0.0.0/8 の外への接続と伝文は [`Outbound`] に並ぶ @test(sake-net-core winsock::outside::tests::a_dial_is_answered_and_carries_bytes)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの番地でも
     pub const fn open_network(&mut self, source: [u8; 4]) {
         self.outside.source = Some(source);
     }
@@ -100,8 +97,6 @@ impl<O: Copy + Ord> Machine<O> {
     ///
     /// # 契約
     /// - 後: 返事が来れば偽 @test(sake-net-core winsock::outside::tests::a_dial_is_answered_and_carries_bytes)
-    ///
-    /// 篩型で絞らない: どの持ち主でも
     #[must_use]
     pub fn dialing(&self, owner: O) -> bool {
         self.numbers.get(&owner).is_some_and(|number| self.outside.dials.contains_key(number))

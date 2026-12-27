@@ -132,8 +132,6 @@ impl<'a> Tables<'a> {
     /// # 契約
     /// - 拒む: 指定したタグの表がなければ `None`
     /// - 後: 一覧で最初にタグの合う表を読む Reader @test(sake::guests gdifont::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[must_use]
     pub fn get(&self, tag: [u8; 4]) -> Option<Reader<'a>> {
         for &(key, _, bytes) in &self.entries {
@@ -149,8 +147,6 @@ impl<'a> Tables<'a> {
     /// # 契約
     /// - 拒む: 指定したタグの表がなければ `None`
     /// - 後: 一覧で最初にタグの合う表の位置 @test(the_linear_sizes_are_read)
-    ///
-    /// 篩型で絞らない: タグはどの値でも (比べるだけ)
     #[must_use]
     pub fn position(&self, tag: [u8; 4]) -> Option<usize> {
         self.entries.iter().find(|entry| entry.0 == tag).map(|entry| entry.1)
@@ -167,8 +163,6 @@ fn tables(bytes: &[u8]) -> Option<Tables<'_>> {
 /// # 契約
 /// - 拒む: 版 0x00010000 の目録か一覧を読めなければ `None`
 /// - 後: 表のタグとバイト列 (ファイルの頭から数えた位置) の並び @test(the_collection_faces_are_named_in_every_language)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも、位置はどの値でも (読むだけ)
 #[must_use]
 pub fn tables_at(bytes: &[u8], dir: usize) -> Option<Tables<'_>> {
     let r = Reader { bytes };
@@ -269,8 +263,6 @@ fn simple_glyph(bytes: &[u8]) -> Option<Glyph> {
 /// # 契約
 /// - 拒む: 差を読めなければ `None`
 /// - 後: 点ごとの座標と、読み終えた位置 @test(the_outlines_keep_their_control_points)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn coordinates(r: &Reader<'_>, mut at: usize, flags: &[u8], marks: (u8, u8)) -> Option<(Vec<i16>, usize)> {
     let mut out = Vec::with_capacity(flags.len());
     let mut value = 0i16;
@@ -299,8 +291,6 @@ fn coordinates(r: &Reader<'_>, mut at: usize, flags: &[u8], marks: (u8, u8)) -> 
 /// - 前: `bytes` はグリフのバイト列
 /// - 拒む: 複合か、読めない並びなら `None`
 /// - 後: 境界の矩形と輪郭ごとの点の並び (制御点も) @test(the_outlines_keep_their_control_points)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[must_use]
 pub fn outline(bytes: &[u8]) -> Option<Outline> {
     let r = Reader { bytes };
@@ -366,8 +356,6 @@ pub fn outline(bytes: &[u8]) -> Option<Outline> {
 /// - 前: `bytes` は複合でないグリフのバイト列
 /// - 拒む: 命令の列を読めなければ `None`
 /// - 後: 輪郭の終わりの番号の後の instructionLength バイト @test(the_packed_coordinates_are_decoded)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[must_use]
 pub fn instructions(bytes: &[u8]) -> Option<&[u8]> {
     let r = Reader { bytes };
@@ -407,8 +395,6 @@ pub struct Composite<'a> {
 /// # 契約
 /// - 拒む: 単純なグリフか、読めない並びか、点を合わせて置く部品か、2 行 2 列の行列を持つ部品なら `None`
 /// - 後: 部品の並びと、WE_HAVE_INSTRUCTIONS なら続く命令 @test(the_composite_parts_keep_their_places)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[must_use]
 pub fn composite(bytes: &[u8]) -> Option<Composite<'_>> {
     let r = Reader { bytes };
@@ -507,8 +493,6 @@ fn outlines(list: &Tables<'_>, count: u16, long: bool) -> Option<Vec<Option<Glyp
 /// # 契約
 /// - 拒む: TrueType でない、読めない表、複合のグリフがあれば `None`
 /// - 後: 読んだフォント @test(sake::guests gdifont::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[must_use]
 pub fn parse(bytes: &[u8]) -> Option<Ttf> {
     let list = tables(bytes)?;
@@ -599,8 +583,6 @@ pub fn character_map(cmap: Reader<'_>) -> Option<Vec<(u32, u16)>> {
 /// # 契約
 /// - 拒む: 形式 4 の副表が無いか、区間の中にグリフの無い字があれば `None`
 /// - 後: 隣り合う区間もつながない、副表の順の並び @test(the_segments_are_kept_apart) @test(sake::guests texttable::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[must_use]
 pub fn segments(cmap: Reader<'_>) -> Option<Vec<(u16, u16)>> {
     let (subtable, pairs) = unicode_map(cmap)?;
@@ -625,8 +607,6 @@ pub fn segments(cmap: Reader<'_>) -> Option<Vec<(u16, u16)>> {
 ///
 /// # 契約
 /// - 後: cmap にあればその番号、無ければ 0 @test(sake::guests gdifont::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[must_use]
 pub fn glyph_of(font: &Ttf, cp: u32) -> u16 {
     font.cmap.iter().find(|(c, _)| *c == cp).map(|(_, g)| *g).absent(Absent::NotFound, 0)

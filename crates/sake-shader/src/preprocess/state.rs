@@ -231,10 +231,7 @@ impl State {
     /// # 契約
     /// - 拒む: マクロが多すぎれば [`Stop::Refused`]
     /// - 後: 定めてあっても、[`State::endless`] なら無いとみなす @test(sake::guests d3dpreself::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — たどった分だけ残りの回数が減る
-    ///
-    /// 篩型で絞らない: 名前はどの値でも
     #[flux_rs::spec(fn(&mut Self, Text) -> Result<bool, Stop>)]
     pub(super) fn defined(&mut self, name: Text) -> Result<bool, Stop> {
         Ok(self.macros.body(self.sources.bytes(name)).is_some() && !self.endless(name)?)
@@ -245,10 +242,7 @@ impl State {
     /// # 契約
     /// - 拒む: マクロが多すぎれば [`Stop::Refused`]
     /// - 後: 引数の名前も、`(` が続くかも区別せずにたどる @test(sake::guests d3dpreself::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — たどった分だけ残りの回数が減る
-    ///
-    /// 篩型で絞らない: 名前はどの値でも
     #[flux_rs::spec(fn(&mut Self, Text) -> Result<bool, Stop>)]
     pub(super) fn endless(&mut self, name: Text) -> Result<bool, Stop> {
         let mut path: Vec<(Vec<u8>, Rc<Macro>, usize)> = Vec::new();
@@ -279,9 +273,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 名前 (ASCII でない字は `?`) と `(行,桁-終わりの桁)` と文の 1 行。終わりの桁は、同じ行で違う桁のときだけ書く。長すぎれば、決まった文に置き換える @test(sake::guests d3dpremix::the_default_host_matches_windows)
-    /// - 変える: self.errors
-    ///
-    /// 篩型で絞らない: 位置も文もどの値でも
     #[flux_rs::spec(fn(&mut Self, Place, &str, &[&[u8]]))]
     pub fn report(&mut self, place: Place, class: &str, text: &[&[u8]]) {
         let number = class.strip_prefix("warning ").filter(|_| self.warnings != Warnings::Plain);
@@ -315,9 +306,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 種類ごとの X1500 の文。長い字句は途中で切る @test(sake::guests d3dpretok::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 字句はどの値でも
     #[flux_rs::spec(fn(&mut Self, &Token))]
     pub(super) fn unexpected(&mut self, token: &Token) {
         let bytes = self.sources.bytes(token.text);
@@ -338,9 +326,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 誤りごとの 1 行 @test(sake::guests d3dpretok::the_default_host_matches_windows)
-    /// - 変える: self.errors
-    ///
-    /// 篩型で絞らない: 誤りはどの値でも
     #[flux_rs::spec(fn(&mut Self, Flaws))]
     fn flaws(&mut self, flaws: Flaws) {
         for (flaw, place) in flaws {
@@ -361,9 +346,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 字句の誤りは文にする @test(sake::guests d3dpretok::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self) -> Token)]
     pub fn plain(&mut self) -> Token {
         let mut flaws = Flaws::new();
@@ -378,9 +360,6 @@ impl State {
     /// # 契約
     /// - 拒む: 引用符で始まらなければ `None`
     /// - 後: [`Lexer::path`] の答え。字句の誤りは文にする @test(sake::guests d3dpreinc::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self, bool) -> Option<(Token, bool)>)]
     pub fn path(&mut self, angled: bool) -> Option<(Token, bool)> {
         let mut flaws = Flaws::new();
@@ -393,9 +372,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 次の字句は行の終わりかソースの終わり。読んだ文字を返す @test(sake::guests d3dpremix::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self) -> Vec<u8>)]
     pub fn drop_line(&mut self) -> Vec<u8> {
         self.included.last_mut().absent(Absent::Empty, &mut self.main).lexer.skip_line(&self.sources)
@@ -405,9 +381,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 字句の誤りは位置 `place` の文にする @test(sake::guests d3dpremac::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 中身はどの値でも
     #[flux_rs::spec(fn(&mut Self, &[u8], Blame, Name) -> Cut)]
     pub(super) fn cut(&mut self, bytes: &[u8], blame: Blame, name: Name) -> Cut {
         let source = self.sources.add(super::token::sealed(bytes));
@@ -427,9 +400,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 残りの文字は捨てる。最初の字句の誤りは位置 `place` の文にする @test(sake::guests d3dpremac::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 中身はどの値でも
     #[flux_rs::spec(fn(&mut Self, &[u8], Place) -> Token)]
     pub fn first(&mut self, bytes: &[u8], place: Place) -> Token {
         let source = self.sources.add(super::token::sealed(bytes));
@@ -452,10 +422,6 @@ impl State {
     /// # 契約
     /// - 拒む: 他の名前なら `None`
     /// - 後: 今読んでいる行と、今のソースの名前の文字列。文字列は名前の種類の字句になる @test(sake::guests d3dpremix::the_default_host_matches_windows)
-    /// - 変える: self.sources
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 字句はどの値でも
     #[flux_rs::spec(fn(&mut Self, &Token) -> Option<Token>)]
     pub(super) fn builtin(&mut self, token: &Token) -> Option<Token> {
         let (line, name) = (self.file().lexer.line, self.file().lexer.name);

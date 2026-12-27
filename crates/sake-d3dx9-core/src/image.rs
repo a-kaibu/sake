@@ -144,8 +144,6 @@ impl Info {
     ///
     /// # 契約
     /// - 後: 奥行きと段が 1 のテクスチャ @test(a_flat_picture_has_one_level)
-    ///
-    /// 篩型で絞らない: どの値でも
     const fn flat(width: u32, height: u32, format: u32, file: FileFormat) -> Info {
         Info { width, height, depth: 1, mips: 1, format, resource: Resource::Texture, file }
     }
@@ -154,8 +152,6 @@ impl Info {
     ///
     /// # 契約
     /// - 後: 段を続ける BMP と DIB のパレットの画像は、索引の下の段を作れないので X8R8G8B8。他は画像の形式 @test(only_chained_paletted_bitmaps_lose_their_palette) @test(sake::guests d3dxtexres::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どの値でも (選ぶだけ)
     #[must_use]
     pub const fn loaded_format(self, chained: bool) -> u32 {
         if chained && self.format == format::P8 && matches!(self.file, FileFormat::Bmp | FileFormat::Dib) { format::X8R8G8B8 } else { self.format }
@@ -172,8 +168,6 @@ impl Info {
 }
 
 /// `data` の `at` からの `N` バイト。
-///
-/// 篩型で絞らない: どの番目でも (外なら `None`)
 fn array<const N: usize>(data: &[u8], at: usize) -> Option<[u8; N]> {
     data.get(at..)?.first_chunk().copied()
 }
@@ -182,8 +176,6 @@ fn array<const N: usize>(data: &[u8], at: usize) -> Option<[u8; N]> {
 ///
 /// # 契約
 /// - 後: 名乗りで形式を選び、どれでもなければ見出しの無い BMP、TGA の順に試す @test(sake::guests d3dximage::the_default_host_matches_windows) @test(no_bytes_make_it_panic)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 #[must_use]
 pub fn info(data: &[u8]) -> Option<Info> {
     match data {

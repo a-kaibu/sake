@@ -498,7 +498,6 @@ pub(crate) const SHARED_MEMORY: MemoryType = MemoryType { minimum: 1, maximum: N
 ///
 /// # 契約
 /// - 後: `env.state` と `env.guest` をこの順に足す @test(a_block_module_is_the_head_and_a_code_section_like_wasm_encoder)
-/// - 変える: imports
 pub(crate) fn import_memories(imports: &mut wasm_encoder::ImportSection) {
     for name in ["state", "guest"] {
         imports.import("env", name, wasm_encoder::EntityType::Memory(SHARED_MEMORY));
@@ -564,8 +563,6 @@ impl TargetProfile {
 ///
 /// # 契約
 /// - 後: 命令の列 `insts` の baseline の module: TF が立っていれば何もせず Interpret、命令ごとに参照実行器と同じ意味、終わりで Next とつなぎ。状態の記憶とレジスタ・EFLAGS を読み書きし、実行した命令の数を足す @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-///
-/// 篩型で絞らない: 番地はどの値でも (module のバイト列を作るだけ)
 pub(crate) fn module(head: &Head, insts: &[(u32, Inst)], end: u32) -> Vec<u8> {
     let mut emit = Emit::new();
     let start = insts.first().map(|(eip, _)| *eip).absent(Absent::Empty, end);
@@ -649,9 +646,6 @@ pub(crate) fn store_trap(body: &mut Body, trap: sake_cpu::inst::Trap) {
 ///
 /// # 契約
 /// - 後: 状態の記憶の `counter` の欄 (BASELINE_STEPS か OPTIMIZED_STEPS) に、`used` が積む命令の数を足す命令を足す @test(a_loop_mixing_tiers_counts_each_block_in_its_own_tier)
-/// - 変える: body.bytes, body.depth
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Body, Counter, &[Instruction]) -> ())]
 pub(crate) fn add_steps(body: &mut Body, counter: Counter, used: &[Instruction<'static>]) {
     let offset = match counter {

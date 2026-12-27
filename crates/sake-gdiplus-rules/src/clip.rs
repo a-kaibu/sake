@@ -47,8 +47,6 @@ impl Block {
     ///
     /// # 契約
     /// - 後: 列は `ceil(左)` から `ceil(右)` の手前まで (行も同じ)。限りの無い正方形の外は切る。NaN は 0 @test(sake::guests gdipclip::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 座標はゲストの値でどの値でも
     #[must_use]
     pub fn covering([left, top, right, bottom]: [Real; 4]) -> Block {
         Block { left: edge(left), top: edge(top), right: edge(right), bottom: edge(bottom) }
@@ -86,8 +84,6 @@ impl Block {
 /// # 契約
 /// - 拒む: 回転か傾きのある変換と、移した後の幅か高さが正でも 0 でもないものは `None`
 /// - 後: [`Block::covering`] の画素 @test(sake::guests gdipclip::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長方形はゲストの値でどの値でも
 #[must_use]
 pub fn placed(rect: [Real; 4], world: &Matrix, dots: Real) -> Option<Block> {
     let [x, y, width, height] = Matrix::placed(rect, world)?;
@@ -101,8 +97,6 @@ pub fn placed(rect: [Real; 4], world: &Matrix, dots: Real) -> Option<Block> {
 /// # 契約
 /// - 拒む: 回転か傾きのある変換と、逆にできない変換は `None`
 /// - 後: [`placed`] の逆向き @test(sake::guests gdipclip::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 変換はゲストの値でどの値でも
 #[must_use]
 pub fn bounds_of(block: Option<Block>, world: &Matrix, dots: Real) -> Option<[Real; 4]> {
     let block = block.absent(Absent::Empty, Block { left: 0, top: 0, right: 0, bottom: 0 });
@@ -164,8 +158,6 @@ impl Combine {
     ///
     /// # 契約
     /// - 拒む: 6 以上は `None` @test(sake::guests gdipclip::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はゲストの値でどの値でも
     #[must_use]
     pub const fn of(raw: u32) -> Option<Combine> {
         match raw {
@@ -192,8 +184,6 @@ pub struct Area {
 ///
 /// # 契約
 /// - 後: 画素が入るのは面の中にあるとき。幅と高さは 31 ビットで止める @proptest(sake_gdiplus_rules::clip::tests::a_surface_holds_the_pixels_inside_it)
-///
-/// 篩型で絞らない: 大きさはどれでも
 #[must_use]
 pub fn surface(size: Size<u32>) -> Area {
     let edge = |length: u32| match i32::try_from(length) {
@@ -207,8 +197,6 @@ pub fn surface(size: Size<u32>) -> Area {
 ///
 /// # 契約
 /// - 後: 画素が入るのは、どれかの長方形に入るとき。端は 32 ビットで止める @proptest(sake_gdiplus_rules::clip::tests::a_surface_holds_the_pixels_inside_it)
-///
-/// 篩型で絞らない: 長方形はどれでも
 #[must_use]
 pub fn covering(rects: &[[i64; 4]]) -> Area {
     let edge = |at: i64| match i32::try_from(at.clamp(i64::from(i32::MIN), i64::from(i32::MAX))) {
@@ -256,8 +244,6 @@ impl Area {
     ///
     /// # 契約
     /// - 後: 上の条件の真偽 @proptest(sake_gdiplus_rules::clip::tests::a_block_is_whole_or_missed_only_when_uncut)
-    ///
-    /// 篩型で絞らない: 長方形はどれでも
     #[must_use]
     pub fn leaves_whole(&self, block: Block) -> bool {
         self.blocks.iter().all(|held| held.met(block).is_empty()) || self.blocks.iter().any(|held| held.met(block) == block)
@@ -338,8 +324,6 @@ impl Area {
     ///
     /// # 契約
     /// - 後: ずらした先が限りの無い正方形の外なら切る @test(sake_gdiplus_rules::clip::tests::a_move_keeps_the_count)
-    ///
-    /// 篩型で絞らない: 量はゲストの値でどの値でも
     #[must_use]
     pub fn moved(&self, across: Real, down: Real) -> Area {
         if self.is_everything() {

@@ -39,8 +39,6 @@ impl Rasterizer {
     ///
     /// # 契約
     /// - 後: ソフトウェアの装置は 6、HAL の装置は 7 @kani(ddraw_device_holds) @test(sake::guests ddshare::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 列挙子を見るだけ
     #[must_use]
     pub const fn holds(self) -> u32 {
         match self {

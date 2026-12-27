@@ -193,8 +193,6 @@ impl X87Step {
     /// # 契約
     /// - 拒む: 書かない命令なら `None`
     /// - 後: FST・FIST の 32・64 ビットの浮動小数点数と 32・64 ビットの整数は 32・64、FSTP の 80 ビットの値は 80、FIST の 16 ビットの整数と FNSTSW・FNSTCW のメモリの形は 16、MMX の命令は LiftedMmx::stored_bits @test(an_x87_store_writes_only_its_own_bytes)
-    ///
-    /// 篩型で絞らない: ビット数は形ごとの定数
     #[must_use]
     pub(crate) const fn stored_bits(self) -> Option<u32> {
         let op = match self.op {
@@ -259,8 +257,6 @@ impl X87Step {
     ///
     /// # 契約
     /// - 後: src の三つ、offset、addr、flags @test(simplify_is_equivalent_on_random_blocks)
-    ///
-    /// 篩型で絞らない: 値の番号はどの値でも (入れ物の中身を並べるだけ)
     #[must_use]
     pub const fn values(self) -> [Value; 6] {
         let [low, high, top] = self.src;

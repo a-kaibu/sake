@@ -39,8 +39,6 @@ impl<'a> Lexer<'a> {
     ///
     /// # 契約
     /// - 後: 1 行目の先頭 @test(tokens_follow_the_measured_forms)
-    ///
-    /// 篩型で絞らない: 文はどのバイト列でも (読むだけ)
     pub fn new(source: &'a [u8]) -> Lexer<'a> {
         Lexer { rest: source.strip_suffix(&[0]).absent(Absent::NotFound, source), line: 1 }
     }
@@ -50,7 +48,6 @@ impl<'a> Lexer<'a> {
     /// # 契約
     /// - 拒む: 閉じない注釈と、測っていない文字・数の書き方なら `UnmeasuredSource`
     /// - 後: 区切りと注釈の後の一つの語とその行。終わりなら何度でも `End` @test(tokens_follow_the_measured_forms)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 区切りを読み飛ばした後で止まる
     pub fn next(&mut self) -> Result<Placed<'a>, Refusal> {
         self.skip()?;
@@ -73,7 +70,6 @@ impl<'a> Lexer<'a> {
     /// # 契約
     /// - 拒む: 閉じない `/*` の注釈なら `UnmeasuredSource`
     /// - 後: 残りは語の先頭か終わり。行番号は越えた改行の数だけ進む @test(tokens_follow_the_measured_forms)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 前の区切りを読み飛ばした後で止まる
     fn skip(&mut self) -> Result<(), Refusal> {
         loop {
@@ -96,10 +92,6 @@ impl<'a> Lexer<'a> {
     /// # 契約
     /// - 拒む: `len` が残りより長ければ `UnmeasuredSource` (呼ぶ側は残りの中の長さだけを渡す)
     /// - 後: 読んだバイト列。行番号は越えた改行の数だけ進む @test(tokens_follow_the_measured_forms)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (確かめて切るだけ)
     #[flux_rs::spec(fn(&mut Self, usize) -> Result<&[u8], Refusal>)]
     fn advance(&mut self, len: usize) -> Result<&'a [u8], Refusal> {
         let (passed, rest) = self.rest.split_at_checked(len).ok_or(Refusal::UnmeasuredSource)?;
@@ -115,10 +107,7 @@ impl<'a> Lexer<'a> {
     /// # 契約
     /// - 拒む: ASCII でなければ `UnmeasuredSource` (`wanted` は ASCII だけを選ぶ)
     /// - 後: 読んだ文字列 @test(tokens_follow_the_measured_forms)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読み進めた後で止まる
-    ///
-    /// 篩型で絞らない: 長さは内側で残りの中に収まる (整数を受け取らず返さない)
     #[flux_rs::spec(fn(&mut Self, F) -> Result<&str, Refusal>)]
     fn take<F: Fn(u8) -> bool>(&mut self, wanted: F) -> Result<&'a str, Refusal> {
         let len = self.rest.iter().position(|&byte| !wanted(byte)).absent(Absent::NotFound, self.rest.len());
@@ -130,7 +119,6 @@ impl<'a> Lexer<'a> {
     /// # 契約
     /// - 拒む: 数字が無いか、測っていない後ろの文字 (`2f` など) なら `UnmeasuredSource`
     /// - 後: 最も近い単精度の数 @test(tokens_follow_the_measured_forms)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読み進めた後で止まる
     fn number(&mut self) -> Result<Token<'a>, Refusal> {
         let start = *self;

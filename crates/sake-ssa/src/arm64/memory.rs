@@ -146,7 +146,6 @@ impl ArmExec<'_> {
     ///
     /// # 契約
     /// - 後: 参照実行器の memory::execute と同じ @test(arm64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
     pub(super) fn memory(&mut self, inst: Memory) {
         match inst {
             Memory::Load { size, widen, rt, at } => {

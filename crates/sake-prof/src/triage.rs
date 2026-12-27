@@ -58,7 +58,6 @@ impl Json {
     ///
     /// # 契約
     /// - 後: JSON の文 (文は quote で逃がす) を `out` の後に書く @test(the_triage_names_the_stop_and_what_to_do_next)
-    /// - 変える: out
     pub fn write(&self, out: &mut String) {
         match self {
             Json::Number(value) => {
@@ -95,7 +94,6 @@ impl Json {
 ///
 /// # 契約
 /// - 後: 引用符と逆斜線を `\` で、制御文字を `\u` で逃がした、引用符で囲んだ文を `out` の後に書く @test(the_triage_names_the_stop_and_what_to_do_next)
-/// - 変える: out
 fn text_into(text: &str, out: &mut String) {
     out.push('"');
     for c in text.chars() {
