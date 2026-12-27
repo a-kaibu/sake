@@ -2,7 +2,8 @@
 //!
 //! 組の中では、求めた幅より小さくない像のうち一番小さいもの、無ければ一番大きいものを使う。1 ビットの像は
 //! CreateIconFromResource と同じに伸縮し、32 ビットと PNG の像の縮小は透明度を掛けた値の WIC の Fant と同じ値になる (x64 の Windows)。
-//! x86 の Windows の 32 ビットの縮小は丸めが違い、拡大はどの並びの伸縮とも違う値になるので、どちらも拒む。
+//! 他の深さの DIB は像の大きさのまま作る。x86 の Windows の 32 ビットの縮小は丸めが違い、拡大と 4・8 ビットの伸縮はどの
+//! 並びの伸縮とも違う値になるので拒む。
 
 use sake_geom::Size;
 use sake_num::{Absent, OrAbsent as _};
@@ -145,7 +146,7 @@ fn bits(plane: &[u8], side: u32) -> Vec<bool> {
 /// 選んだ像 `image` (RT_ICON の内容) から、`wanted` のアイコンの面を作る。熱点は中央。
 ///
 /// # 契約
-/// - 拒む: 32 ビットと 1 ビットでない DIB、32 ビットと PNG の拡大と 32 ビットのプログラムの縮小、読めない像
+/// - 拒む: 1 ビットでない DIB の大きさの違う伸縮のうち色の面が透明度つきでないもの、32 ビットと PNG の拡大と 32 ビットのプログラムの縮小、読めない像
 /// - 後: 求めた大きさ (0 は像の大きさ) の面 @test(an_exact_size_is_taken_as_it_is) @test(sake::guests iconscale::the_default_host_matches_windows)
 pub fn sized(image: &[u8], chosen: Group, wanted: Wanted) -> Result<Made, User32Case> {
     let form = User32Case::CursorImageForm;
@@ -157,10 +158,8 @@ pub fn sized(image: &[u8], chosen: Group, wanted: Wanted) -> Result<Made, User32
         let head = header(image.get(..40).ok_or(form)?)?.ok_or(form)?;
         if head.bits == 1 {
             made(image, head, desired, false)?
-        } else if head.bits == 32 {
-            made(image, head, Desired(Size { width: chosen.side, height: chosen.side }), false)?
         } else {
-            return Err(form);
+            made(image, head, Desired(Size { width: chosen.side, height: chosen.side }), false)?
         }
     };
     if icon.size.0 != side {

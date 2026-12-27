@@ -47,6 +47,17 @@ fn an_exact_size_is_taken_as_it_is() {
     assert_eq!(sized(&dib(16), Group { id: 1, side: 16 }, Wanted { size: square(11), wide: true }).unwrap().size, (11, 11));
 }
 
+/// 一辺 16 の、8 ビットの灰色の DIB は像の大きさのままだけ作る。
+#[test]
+fn an_eight_bit_image_is_not_resized() {
+    let mut image: Vec<u8> = [40u32, 16, 32].iter().flat_map(|word| word.to_le_bytes()).collect();
+    image.extend_from_slice(&[1, 0, 8, 0]);
+    image.resize(40 + 256 * 4 + 16 * 16 + 16 * 4, 0);
+    let at = |side| sized(&image, Group { id: 1, side: 16 }, Wanted { size: square(side), wide: true });
+    assert_eq!(at(16).unwrap().size, (16, 16));
+    assert!(at(11).is_err());
+}
+
 proptest! {
     #[test]
     fn any_bytes_are_answered_or_refused(group in prop::collection::vec(any::<u8>(), 0..64), image in prop::collection::vec(any::<u8>(), 0..96), side in 0u32..40, wide in any::<bool>()) {

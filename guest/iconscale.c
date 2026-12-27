@@ -139,8 +139,6 @@ void entry(void) {
     take(module, 105, 20, 20);
     take(module, 105, 24, 24);
     take(module, 105, 40, 40);
-    take(module, 107, 11, 11);
-    take(module, 108, 11, 11);
 #endif
     ExitProcess(42);
 }
