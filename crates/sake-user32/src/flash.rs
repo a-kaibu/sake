@@ -25,8 +25,6 @@ const LIT: u32 = 0x8000;
 /// # 契約
 /// - 拒む: 別のスレッドのウィンドウと、呼び出しの並びの途中で活性が替わったウィンドウ (測っていない) は `Unsupported`
 /// - 後: NULL は ERROR_INVALID_PARAMETER で 0。他は [`flash`] の通りに状態を進め、描く枠があれば WM_NCACTIVATE を送って戻り値を返す @test(sake::guests flashw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 状態を進めた後で送る途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Flags)) -> Result<Reply, End>)]
 fn flash_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, invert): (Hwnd, Flags)) -> Result<Reply, End> {
     const API: &str = "FlashWindow";
