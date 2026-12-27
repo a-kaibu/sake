@@ -9,6 +9,7 @@
 //!   S_OK で他は CO_E_IIDSTRING。ProgID は引かない。
 //! - IsEqualGUID は 16 バイトの全てが同じなら TRUE。
 
+use sake::win::portable::WordOut;
 use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::Va;
@@ -25,11 +26,11 @@ use sake_ole32_core::guid::{BRACED_LEN, Clsid, OPEN, TEXT_BYTES, TEXT_COUNT, TEX
 
 /// GUID と文字列の関数。
 pub static APIS: [Api; 5] = [
-    api!(Ole32, "IIDFromString", iid_from_string),
-    api!(Ole32, "IsEqualGUID", is_equal_guid),
-    api!(Ole32, "StringFromCLSID", string_from_clsid),
+    api!(Ole32, "IIDFromString", portable iid_from_string),
+    api!(Ole32, "IsEqualGUID", portable is_equal_guid),
+    api!(Ole32, "StringFromCLSID", portable string_from_clsid),
     api!(Ole32, "StringFromGUID2", portable string_from_guid2),
-    api!(Ole32, "StringFromIID", string_from_iid),
+    api!(Ole32, "StringFromIID", portable string_from_iid),
 ];
 
 /// E_INVALIDARG。
@@ -64,9 +65,9 @@ fn string_from_guid2(ctx: &mut Ctx<'_, '_, Ole32>, (id, out, capacity): (Va, Va,
 /// - 拒む: [`allocated_text`] の拒むもの
 /// - 後: [`allocated_text`] の答え @test(sake::guests guidtext::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`allocated_text`] に従う
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, Va)) -> Result<Reply, End>)]
-fn string_from_clsid(ctx: &mut Ctx<'_, '_, Ole32>, (id, out): (Va, Va)) -> Result<Reply, End> {
-    allocated_text(ctx, "StringFromCLSID", id.get(), out.get())
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, WordOut)) -> Result<Reply, End>)]
+fn string_from_clsid(ctx: &mut Ctx<'_, '_, Ole32>, (id, out): (Va, WordOut)) -> Result<Reply, End> {
+    allocated_text(ctx, "StringFromCLSID", id.get(), out)
 }
 
 /// `StringFromIID(GUID, 文字列の出力先)`。
@@ -75,9 +76,9 @@ fn string_from_clsid(ctx: &mut Ctx<'_, '_, Ole32>, (id, out): (Va, Va)) -> Resul
 /// - 拒む: [`allocated_text`] の拒むもの
 /// - 後: [`allocated_text`] の答え @test(sake::guests guidtext::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`allocated_text`] に従う
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, Va)) -> Result<Reply, End>)]
-fn string_from_iid(ctx: &mut Ctx<'_, '_, Ole32>, (id, out): (Va, Va)) -> Result<Reply, End> {
-    allocated_text(ctx, "StringFromIID", id.get(), out.get())
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, WordOut)) -> Result<Reply, End>)]
+fn string_from_iid(ctx: &mut Ctx<'_, '_, Ole32>, (id, out): (Va, WordOut)) -> Result<Reply, End> {
+    allocated_text(ctx, "StringFromIID", id.get(), out)
 }
 
 /// 番地 `id` の GUID の文字列を作業の割り当て器のブロックに置き、その番地を `out` へ書く。
@@ -86,12 +87,12 @@ fn string_from_iid(ctx: &mut Ctx<'_, '_, Ole32>, (id, out): (Va, Va)) -> Result<
 /// - 拒む: 読めない GUID、取れないブロック、書けない出力先は `Unsupported`
 /// - 後: CoTaskMemFree で返せる 78 バイトのブロックに [`sake_ole32_core::guid::text_of`] を書いて S_OK。最後のエラーは変えない @test(sake::guests guidtext::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ブロックを取った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, u32) -> Result<Reply, End>)]
-fn allocated_text(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, id: u32, out: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, WordOut) -> Result<Reply, End>)]
+fn allocated_text(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, id: u32, out: WordOut) -> Result<Reply, End> {
     let id = read_guid(ctx, api, id)?;
     let block = ctx.heap_alloc(TEXT_BYTES)?.ok_or(unsupported(api, Ole32Case::HeapExhausted))?;
     write(ctx, api, block, &text_bytes(&id), S_OK)?;
-    com_out(ctx.process(), ctx.env(), api, out, &block.to_le_bytes())?;
+    com_out(ctx.process(), ctx.env(), api, out.at().get(), &out.encoded(block))?;
     Ok(Reply::Return(S_OK))
 }
 

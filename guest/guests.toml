@@ -10668,6 +10668,21 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "x64clsidole"
+about = "guest/clsidole.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64oletext"
+about = "x64 から呼ぶ ole32 の GUID の文字と割り当ての関数のゲスト (`guest/x64oletext.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64guid"
 about = "x64 のアプリが読む機械の識別子 MachineGuid のゲスト (`guest/x64guid.c`)。"
 golden = true
