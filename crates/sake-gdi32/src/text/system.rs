@@ -741,19 +741,6 @@ pub(super) enum Letters {
     Lit(Vec<Vec<(i64, i64)>>),
 }
 
-/// 論理フォント `logical` で、1252 の 0x80 以上のバイト `byte` の文字の符号位置。測っていなければ `None`。
-///
-/// # 契約
-/// - 拒む: [`sized`] の拒むもの
-/// - 後: 1252 の面の [`fitted::western_code`]、他は `None` @test(sake::guests shellwest::the_default_host_matches_windows)
-pub(super) fn western_code(files: &[FontFile], face: SystemFace, logical: &Font, byte: u8) -> Result<Option<u32>, SystemError> {
-    if face.code_page != CodePage::Western {
-        return Ok(None);
-    }
-    let found = sized(files, face, logical)?;
-    Ok(found.size.square().and_then(|ppem| fitted::western_code(found.face, ppem, found.bold, byte)))
-}
-
 /// tmHeight (ダイアログの基準の単位の高さ)。
 ///
 /// # 契約
@@ -873,7 +860,7 @@ pub(super) const fn dialog_pitch(choice: Choice, code_page: CodePage, extended: 
 }
 
 pub(super) mod bilevel;
-mod fitted;
+pub(super) mod fitted;
 mod chars;
 pub(super) mod japanese;
 mod letter;

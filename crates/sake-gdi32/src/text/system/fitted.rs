@@ -4,7 +4,8 @@
 
 use sake::run::CodePage;
 
-use super::{Face, glyph_of};
+use super::{Face, FontFile, SystemError, SystemFace, glyph_of, sized};
+use crate::text::font::Font;
 
 /// 測った書体の英語の名前。
 const FACE: &str = "Microsoft Sans Serif";
@@ -64,4 +65,17 @@ pub(super) fn is_measured(Drawn { face, ppem, quality, bold, glyph }: &Drawn<'_>
         && QUALITIES.contains(quality)
         && is_face(face)
         && ASCII.clone().chain((0x80..=u8::MAX).filter_map(drawn)).any(|code| glyph_of(face, code) == Some(*glyph))
+}
+
+/// 論理フォント `logical` で、1252 の 0x80 以上のバイト `byte` の文字の符号位置。測っていなければ `None`。
+///
+/// # 契約
+/// - 拒む: [`sized`] の拒むもの
+/// - 後: 1252 の面の [`western_code`]、他は `None` @test(sake::guests shellwest::the_default_host_matches_windows)
+pub(in crate::text) fn byte_code(files: &[FontFile], face: SystemFace, logical: &Font, byte: u8) -> Result<Option<u32>, SystemError> {
+    if face.code_page != CodePage::Western {
+        return Ok(None);
+    }
+    let found = sized(files, face, logical)?;
+    Ok(found.size.square().and_then(|ppem| western_code(found.face, ppem, found.bold, byte)))
 }
