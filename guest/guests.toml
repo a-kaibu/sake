@@ -2585,6 +2585,11 @@ about = "ImageLoad・ImageUnload の欄と探す場所と失敗を測るゲス�
 golden = true
 
 [[guest]]
+name = "perfctr"
+about = "性能カウンターの提供側と利用側のゲスト (`guest/perfctr.c`)。"
+golden = true
+
+[[guest]]
 name = "devbitmap"
 about = "画面と同じ形式のビットマップの画素のゲスト (`guest/devbitmap.c`)。"
 golden = true
@@ -10324,6 +10329,12 @@ name = "x64imageload"
 about = "x64 の ImageLoad のゲスト (`guest/x64imageload.c`)。"
 golden = true
 machine = "x64"
+
+[[guest]]
+name = "x64perfctr"
+about = "x64 の性能カウンターのゲスト (`guest/x64perfctr.c`)。"
+machine = "x64"
+golden = true
 
 [[guest]]
 name = "x64username"
