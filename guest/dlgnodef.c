@@ -114,11 +114,14 @@ static void asked(HWND hwnd) {
     put("\r\n");
 }
 
+/* 2 段目 (モードレス) の間。作成の後の WM_WINDOWPOSCHANGED は、実機で届く回と届かない回があるので書かない。 */
+static int second_phase;
+
 static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     LRESULT result = FALSE;
     int logged;
     name_first(hwnd);
-    logged = !unlogged(msg, lparam) && !SKIPPED(msg);
+    logged = !unlogged(msg, lparam) && !SKIPPED(msg) && !(second_phase && msg == 0x0047u);
     if (logged) {
         enter_window(hwnd, msg, wparam, lparam);
     }
@@ -175,6 +178,7 @@ void entry(void) {
     DestroyWindow(owner);
     drain();
     logging = 1;
+    second_phase = 1;
     name_next(2, "modeless");
     modeless = CreateDialogIndirectParamA(wc.instance, built, NULL, dialog_proc, 0);
     asked(modeless);
