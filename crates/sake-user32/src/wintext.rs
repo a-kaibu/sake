@@ -18,7 +18,8 @@ use super::api::{WM_CREATE, WM_NCCREATE, name, send, window_or_fail};
 use super::defproc::WM_SETTEXT;
 use sake::end::End;
 use sake::win::abi::{self, Guest};
-use sake::win::api::{Api, unsupported};
+use sake::win::api::{Api, TRUE, unsupported};
+use crate::inherited::Inherited;
 use sake::win::callback::{Arg, Then};
 use sake::win::kernel32::codepage::{self, cp932::Invalid};
 use sake::win::{Reply, state};
@@ -208,11 +209,12 @@ fn set_window_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enc
 
 /// # 契約
 /// - 拒む: 無いウィンドウなら `Unsupported` (Windows で測っていない)
-/// - 後: W で登録したクラスのウィンドウなら 1、A なら 0。最後のエラーは変えない @test(sake::guests widewin::the_default_host_matches_windows)
+/// - 後: W で登録したクラスのウィンドウと comctl32 のタブ (comctl32 はクラスを W で登録する) は 1、他は 0。最後のエラーは変えない @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests sheetwide::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn is_window_unicode(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     let encoding = ctx.dll().encoding(hwnd).ok_or(unsupported("IsWindowUnicode", User32Case::MissingWindow))?;
-    Ok(Reply::Return(encoding.unicode()))
+    let tab = matches!(ctx.dll().inherited.get(&hwnd), Some(Inherited::Tab(_)));
+    Ok(Reply::Return(if tab { TRUE } else { encoding.unicode() }))
 }
 
 /// 題名の引数 `addr` (文字種 `encoding`。NULL なら空) を読む。

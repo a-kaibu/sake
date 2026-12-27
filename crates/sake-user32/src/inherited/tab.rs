@@ -20,6 +20,8 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::args::Hwnd;
 use crate::User;
+use crate::Encoding;
+use sake::win::kernel32::codepage;
 use crate::syscolor::system_color;
 use sake_gdi32::Hgdi;
 use sake_gdi32::look::{Op, Smoothing};
@@ -46,11 +48,12 @@ const API: &str = "TabProc";
 const WM_GETTEXT: u32 = 0x000D;
 /// COLOR_BTNTEXT。
 const BUTTON_TEXT: u8 = 18;
-/// TCM_GETITEMCOUNT・TCM_GETITEMA・TCM_SETITEMA・TCM_INSERTITEMA・TCM_GETCURSEL・TCM_SETCURSEL・TCM_ADJUSTRECT・TCM_HIGHLIGHTITEM。
+/// TCM_GETITEMCOUNT・TCM_GETITEMA・TCM_SETITEMA・TCM_INSERTITEMA・TCM_INSERTITEMW・TCM_GETCURSEL・TCM_SETCURSEL・TCM_ADJUSTRECT・TCM_HIGHLIGHTITEM。
 const TCM_GETITEMCOUNT: u32 = 0x1304;
 const TCM_GETITEMA: u32 = 0x1305;
 const TCM_SETITEMA: u32 = 0x1306;
 const TCM_INSERTITEMA: u32 = 0x1307;
+const TCM_INSERTITEMW: u32 = 0x133E;
 const TCM_GETCURSEL: u32 = 0x130B;
 const TCM_SETCURSEL: u32 = 0x130C;
 const TCM_ADJUSTRECT: u32 = 0x1328;
@@ -176,7 +179,7 @@ fn count(tab: &Tab) -> Result<u32, End> {
 pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     let holder = holder(ctx.dll(), API, hwnd.0)?;
     // 見えるタブの見出しやフォントを替えると描き直しが要る (Windows で測っていない)。
-    if holder.visible && matches!(message.0, TCM_INSERTITEMA | TCM_SETITEMA | TCM_HIGHLIGHTITEM | WM_SETFONT | WM_STYLECHANGED) {
+    if holder.visible && matches!(message.0, TCM_INSERTITEMA | TCM_INSERTITEMW | TCM_SETITEMA | TCM_HIGHLIGHTITEM | WM_SETFONT | WM_STYLECHANGED) {
         return Err(unsupported(API, User32Case::VisibleControlRepaint));
     }
     match message.0 {
@@ -212,7 +215,8 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
         WM_ERASEBKGND if holder.visible => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
         WM_PAINT if wparam.0 == 0 && holder.visible => repaint(ctx, holder),
         WM_PAINT if wparam.0 != 0 => paint(ctx, holder, wparam.0),
-        TCM_INSERTITEMA => insert(ctx, holder, wparam.0, lparam.0),
+        TCM_INSERTITEMA => insert(ctx, holder, wparam.0, (lparam.0, Encoding::Ansi)),
+        TCM_INSERTITEMW => insert(ctx, holder, wparam.0, (lparam.0, Encoding::Wide)),
         TCM_SETITEMA | TCM_GETITEMA => {
             let fields = match ctx.read_or_raise::<[u32; ITEM_WORDS]>(Va::new(lparam.0))? {
                 Ok(fields) => fields,
@@ -269,14 +273,14 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     seq::run(ctx, thread, steps, Done::Value(0))
 }
 
-/// TCM_INSERTITEMA: 見出しを並びの終わりに足す。
+/// TCM_INSERTITEMA と TCM_INSERTITEMW: 見出しを並びの終わりに足す。
 ///
 /// # 契約
-/// - 拒む: 文字と像の他の欄か、並びの終わりでない位置なら `End`
-/// - 後: 渡した文字と像 (利用者の値は 0) の見出しを足してその位置を返す。最初の見出しは選んだ見出しになる。TCITEMA か文字を読めなければ access violation の答え @test(sake::guests qlieconf::the_default_host_matches_windows)
+/// - 拒む: 文字と像の他の欄か、並びの終わりでない位置と、[`item_text`] の拒む文字なら `End`
+/// - 後: 渡した文字と像 (利用者の値は 0) の見出しを足してその位置を返す。最初の見出しは選んだ見出しになる。TCITEMA か文字を読めなければ access violation の答え @test(sake::guests qlieconf::the_default_host_matches_windows) @test(sake::guests sheetwide::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<User>, Holder, u32, u32) -> Result<Reply, End>)]
-fn insert(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32, lparam: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Holder, u32, (u32, Encoding)) -> Result<Reply, End>)]
+fn insert(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32, (lparam, encoding): (u32, Encoding)) -> Result<Reply, End> {
     let [mask, _, _, text, _, image, _] = match ctx.read_or_raise::<[u32; ITEM_WORDS]>(Va::new(lparam))? {
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
@@ -284,7 +288,7 @@ fn insert(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32, lparam: u32) 
     if mask & !TCIF_IMAGE != TCIF_TEXT || index != count(state_of(ctx.dll_mut(), holder)?)? {
         return Err(unsupported(API, User32Case::TabItemForm));
     }
-    let text = match text_at(ctx, API, text)? {
+    let text = match item_text(ctx, encoding, text)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
@@ -292,6 +296,27 @@ fn insert(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32, lparam: u32) 
     let image = if mask & TCIF_IMAGE != 0 { image } else { NONE };
     state_of(ctx.dll_mut(), holder)?.items.push(Item { text, image, param: 0 });
     Ok(Reply::Return(index))
+}
+
+/// TCITEM の文字 `addr` の、持っておく既定の ANSI コードページのバイト。
+///
+/// # 契約
+/// - 拒む: [`text_at`] の拒むものと、W の文字で長すぎるか既定の ANSI コードページにできないものなら `End`
+/// - 後: A は読んだバイト、W は変えたバイト。読めなければ access violation の答え @test(sake::guests sheetwide::the_default_host_matches_windows)
+fn item_text(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, addr: u32) -> Result<Result<Vec<u8>, Reply>, End> {
+    const LIMIT: usize = 0x7FFF;
+    match encoding {
+        Encoding::Ansi => text_at(ctx, API, addr),
+        Encoding::Wide if addr == 0 => Err(unsupported(API, User32Case::UnmeasuredNull)),
+        Encoding::Wide => {
+            let at = ctx.at();
+            match abi::read_wide(ctx.core().process, ctx.env(), Va::new(addr), LIMIT).or_raise(at)? {
+                Ok(Some(units)) => codepage::ansi(units.units(), ctx.core().code_page).map(Ok).ok_or(unsupported(API, User32Case::TitleNotAnsi)),
+                Ok(None) => Err(unsupported(API, User32Case::ControlTextTooLong)),
+                Err(reply) => Ok(Err(reply)),
+            }
+        }
+    }
 }
 
 /// タブ `holder` の見出しの長方形と、そのフォント。

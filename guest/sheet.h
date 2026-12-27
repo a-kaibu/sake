@@ -18,6 +18,9 @@ typedef BOOL(CALLBACK *EACH)(HWND, LPARAM);
 IMPORT BOOL WINAPI EnumChildWindows(HWND parent, EACH each, LPARAM param);
 IMPORT int WINAPI GetClassNameA(HWND hwnd, char *text, int size);
 IMPORT int WINAPI GetWindowTextA(HWND hwnd, char *text, int size);
+#ifdef SHEET_WIDE
+IMPORT int WINAPI GetWindowTextW(HWND hwnd, unsigned short *text, int size);
+#endif
 IMPORT int WINAPI GetDlgCtrlID(HWND hwnd);
 IMPORT HWND WINAPI GetDlgItem(HWND hwnd, int id);
 IMPORT HWND WINAPI GetParent(HWND hwnd);
@@ -110,6 +113,24 @@ static void rect_of(HWND hwnd) {
     number(inner.bottom);
 }
 
+/* Unicode の窓の題名は W で読み、ASCII の題名をバイトにする。題名の無いタブ (12320) は A で読む。 */
+static void title_of(HWND hwnd, char *text, int size) {
+#ifdef SHEET_WIDE
+    if (IsWindowUnicode(hwnd) && GetDlgCtrlID(hwnd) != 12320) {
+        unsigned short wide[128];
+        int i;
+        wide[0] = 0;
+        GetWindowTextW(hwnd, wide, 128);
+        for (i = 0; i + 1 < size && wide[i] != 0; i++) {
+            text[i] = (char)wide[i];
+        }
+        text[i] = 0;
+        return;
+    }
+#endif
+    GetWindowTextA(hwnd, text, size);
+}
+
 static BOOL CALLBACK each(HWND hwnd, LPARAM param) {
     char text[64];
     (void)param;
@@ -128,7 +149,7 @@ static BOOL CALLBACK each(HWND hwnd, LPARAM param) {
     put(IsWindowEnabled(hwnd) ? "" : " disabled");
     put(" \"");
     text[0] = 0;
-    GetWindowTextA(hwnd, text, sizeof text);
+    title_of(hwnd, text, sizeof text);
     put(text);
     put("\"\r\n");
     return TRUE;
@@ -165,6 +186,21 @@ IMPORT int WINAPI GetClipBox(void *dc, RECT *rect);
 #endif
 static HWND watched[4];
 static void *before[4];
+#ifdef SHEET_WIDE
+/* Unicode の窓は W の関数で差し替える。 */
+IMPORT LRESULT WINAPI CallWindowProcW(void *proc, HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
+IMPORT LONG WINAPI SetWindowLongW(HWND hwnd, int index, LONG value);
+static BOOL wide_window[4];
+#endif
+
+static LRESULT chain(int i, HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
+#ifdef SHEET_WIDE
+    if (wide_window[i]) {
+        return CallWindowProcW(before[i], hwnd, message, wparam, lparam);
+    }
+#endif
+    return CallWindowProcA(before[i], hwnd, message, wparam, lparam);
+}
 
 static LRESULT CALLBACK watch(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
     int i = hwnd == watched[0] ? 0 : hwnd == watched[1] ? 1 : hwnd == watched[2] ? 2 : 3;
@@ -199,7 +235,7 @@ static LRESULT CALLBACK watch(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpa
         number(clip.bottom);
         put("\r\n");
         SetLastError(now);
-        result = CallWindowProcA(before[i], hwnd, message, wparam, lparam);
+        result = chain(i, hwnd, message, wparam, lparam);
         now = GetLastError();
         put("  erased ");
         number(result);
@@ -209,7 +245,7 @@ static LRESULT CALLBACK watch(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpa
     }
 #endif
     SetLastError(now);
-    return CallWindowProcA(before[i], hwnd, message, wparam, lparam);
+    return chain(i, hwnd, message, wparam, lparam);
 }
 
 static void watch_on(int i, HWND hwnd) {
@@ -220,6 +256,14 @@ static void watch_on(int i, HWND hwnd) {
         return;
     }
     watched[i] = hwnd;
+    #ifdef SHEET_WIDE
+    wide_window[i] = IsWindowUnicode(hwnd);
+    if (wide_window[i]) {
+        before[i] = (void *)SetWindowLongW(hwnd, -4, (LONG)watch);
+        SetLastError(now);
+        return;
+    }
+#endif
     before[i] = (void *)SetWindowLongA(hwnd, -4, (LONG)watch);
     SetLastError(now);
 }

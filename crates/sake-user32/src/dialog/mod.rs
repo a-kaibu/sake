@@ -74,13 +74,14 @@ use sake_gdi32::text::font::BaseUnitsError;
 const COMBO_EDIT_RIGHT: i32 = control::COMBO_EDIT_MARGIN + control::SM_CXVSCROLL;
 
 /// ダイアログの関数。
-pub static APIS: [Api; 9] = [
+pub static APIS: [Api; 10] = [
     row!(User32, "DialogBoxParamA", dialog_box_param_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "DialogBoxParamW", dialog_box_param_w, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "CreateDialogParamW", create_dialog_param_w, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "DialogBoxIndirectParamA", dialog_box_indirect_param_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "CreateDialogParamA", create_dialog_param_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "CreateDialogIndirectParamA", create_dialog_indirect_param_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "CreateDialogIndirectParamW", create_dialog_indirect_param_w, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "EndDialog", end_dialog, crate::frame::FirstUse::BOTH),
     row!(User32, "DefDlgProcA", def_dlg_proc_a, crate::frame::FirstUse::BOTH),
     row!(User32, "DefDlgProcW", def_dlg_proc_w, crate::frame::FirstUse::BOTH),
@@ -433,6 +434,16 @@ fn dialog_box_indirect_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, template,
 fn create_dialog_indirect_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, template, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
     let bytes = super::menu::resource::readable(ctx, template.get())?;
     open(ctx, "CreateDialogIndirectParamA", (Mode::Modeless, Encoding::Ansi), &bytes, (instance, owner, dlgproc, param))
+}
+
+/// # 契約
+/// - 拒む: [`create_dialog_indirect_param_a`] の拒むもの
+/// - 後: ダイアログとテンプレートの子を Unicode の窓にする他は [`create_dialog_indirect_param_a`] と同じ (PropertySheetW のページ、guest/sheetwide.golden) @test(sake::guests sheetwide::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — テンプレートを読むか、フォントを作った後で止まる
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
+fn create_dialog_indirect_param_w(ctx: &mut Ctx<'_, '_, User>, (instance, template, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
+    let bytes = super::menu::resource::readable(ctx, template.get())?;
+    open(ctx, "CreateDialogIndirectParamW", (Mode::Modeless, Encoding::Wide), &bytes, (instance, owner, dlgproc, param))
 }
 
 /// ダイアログを作る関数の、テンプレートの他の引数 (インスタンス・持ち主・手続き・引数)。
