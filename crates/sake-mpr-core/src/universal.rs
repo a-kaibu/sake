@@ -57,8 +57,9 @@ fn ask<const N: usize>(guest: &mut Guest<'_>, (path, level, size): (Va, u32, Va)
         let first = read(path)?;
         let second = if first == 0 { 0 } else { read(Va::new(path.get().wrapping_add(if N == 1 { 1 } else { 2 })))? };
         match status(Head { first, second }, level) {
-            // 大きさの出力が無いことは、道筋の形と段の後に調べる。
-            WinError::NOT_CONNECTED if size.get() == 0 => WinError::INVALID_ADDRESS,
+            // 大きさの出力が無いことは、道筋の形の後で、段より先に調べる。
+            WinError::BAD_DEVICE => WinError::BAD_DEVICE,
+            _ if size.get() == 0 => WinError::INVALID_ADDRESS,
             answer => answer,
         }
     };
