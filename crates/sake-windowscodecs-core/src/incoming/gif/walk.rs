@@ -57,11 +57,7 @@ impl Walk {
             Stage::Keep | Stage::Top | Stage::Screen if self.loading.is_some() => self.peeked(stage, answer),
             Stage::Keep | Stage::Top | Stage::Screen => self.headed(stage, answer),
             Stage::Restore { failed } if self.loading.is_some() => self.ask(Stage::Resume { failed }, Ask::Go { at: self.saved }),
-            Stage::Resume { failed: Some(result) } | Stage::Restore { failed: Some(result) } => Step::Failed(result),
-            Stage::Resume { failed: None } | Stage::Restore { failed: None } => {
-                self.position = self.saved;
-                self.begin()
-            }
+            Stage::Resume { failed } | Stage::Restore { failed } => self.restored(failed),
             Stage::Seek(want) => {
                 self.position = self.wanted(want);
                 self.ask(Stage::Fill(want), Ask::Read { len: WINDOW })
@@ -92,6 +88,18 @@ impl Walk {
             Stage::ControlPlace | Stage::ControlSeek | Stage::ControlRead | Stage::ControlBack => self.controlled(stage, answer),
             Stage::Item(part, inside) => self.itemized(part, inside, answer),
         }
+    }
+
+    /// 画面の見出しを読んで元の位置へ戻った後。
+    ///
+    /// # 契約
+    /// - 後: 読めなければ断り、読めれば最初の塊 @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows)
+    fn restored(&mut self, failed: Option<u32>) -> Step {
+        if let Some(result) = failed {
+            return Step::Failed(result);
+        }
+        self.position = self.saved;
+        self.begin()
     }
 
     /// 呼び出しが `result` で失敗した後。図形の制御の中身を読む呼び出しの失敗は、Windows では無視される。
