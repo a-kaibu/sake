@@ -40,8 +40,7 @@ mod params;
 #[cfg(kani)]
 mod proofs;
 #[cfg(kani)]
-#[path = "fonts/proofs.rs"]
-mod font_proofs;
+mod rules;
 mod range;
 use sake_dwrite_core::real;
 use sake_dwrite_core::format;

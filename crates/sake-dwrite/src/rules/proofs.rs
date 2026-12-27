@@ -1,10 +1,10 @@
 //! DirectWrite の書体の番号と表とファイルの鍵の規則。ゲストの読み書きとオブジェクトの表は範囲外。
 
-use super::collection::{at, model_of};
-use super::face::{known_glyph, lent_table};
-use super::file::{file_kind, key_of, read_key};
-use super::font::{Information, information, present};
-use super::object::{Lent, Model};
+use crate::collection::{at, model_of};
+use crate::face::{known_glyph, lent_table};
+use crate::file::{file_kind, key_of, read_key};
+use crate::font::{Information, information, present};
+use crate::object::{Lent, Model};
 use sake::guest::le_bytes;
 
 /// 家族の分け方の番号は、0 だけが活字の家族。
