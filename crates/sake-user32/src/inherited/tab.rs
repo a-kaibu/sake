@@ -31,7 +31,6 @@ use super::super::control::WM_SETFONT;
 use super::super::derived::WM_QUERYUISTATE;
 use super::super::defproc::{NF_QUERY, WM_NOTIFYFORMAT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a, WM_SHOWWINDOW};
 use super::super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
-use super::super::rects::{read_rect_at, write_rect_at};
 use super::super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::super::derived::restyle;
 use super::super::derived::paint::{self as derived_paint, Stage};
@@ -179,21 +178,7 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
             };
             if message.0 == TCM_SETITEMA { set(ctx, holder, wparam.0, fields) } else { get(ctx, holder, wparam.0, lparam.0, fields) }
         }
-        TCM_ADJUSTRECT if wparam.0 == 0 => {
-            let tab = state_of(ctx.dll_mut(), holder)?;
-            if tab.items.is_empty() {
-                return Err(unsupported(API, User32Case::DerivedControlState));
-            }
-            let (height, row) = if let Some(owner) = tab.owner {
-                (owner.height().ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?, EDGE)
-            } else {
-                let (font, row) = (tab.font, if tab.themed { ROW_EXTRA.wrapping_add(1) } else { ROW_EXTRA });
-                (needs::font_height(ctx, API, font)?, row)
-            };
-            let rect = read_rect_at(ctx, API, lparam.0)?;
-            write_rect_at(ctx, API, lparam.0, inner(rect, height, row))?;
-            Ok(Reply::Return(0))
-        }
+        TCM_ADJUSTRECT if wparam.0 == 0 => view::adjust(ctx, holder, lparam.0),
         // 隠れたタブでは何も起こらず、範囲の外でも 0。
         TCM_HIGHLIGHTITEM if lparam.0 == 0 => Ok(Reply::Return(0)),
         _ if application(message.0) => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
