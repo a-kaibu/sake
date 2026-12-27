@@ -10,6 +10,7 @@ use crate::frame::Frame;
 use crate::frame::pen::programmed::Programmed;
 use crate::matrix::Matrix;
 use crate::names::{Primitive, Shade};
+use crate::shared::Shared;
 use crate::shader::uniforms::TRANSFORM;
 use crate::shape::camera::Vertex;
 use crate::shape::corner::Corner;
@@ -17,6 +18,7 @@ use crate::shape::painter::Painter;
 use crate::state::Groups;
 
 mod parts;
+mod pictures;
 
 use self::parts::{Part, parts};
 
@@ -62,7 +64,7 @@ impl Context {
     /// - 後: プログラムを使わないか、命令を持つプログラムなら真 @test(programs_without_both_stages_do_not_draw)
     #[must_use]
     pub fn draws_shapes(&self, shared: &crate::shared::Shared) -> bool {
-        self.program == 0 || shared.shaders.built(self.program).is_some()
+        self.program == 0 || shared.shaders.built(self.program).is_some_and(|(built, values)| self.pictures(shared, built, values).is_some())
     }
 
     /// 頂点を段に渡す前の形で持つ (glVertex)。位置は物の座標、色は今の色。
@@ -80,10 +82,11 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 頂点の段の位置の形を、画素の段の色で描く。奥行き・混ぜなどの画素の検査は状態 `groups` のもの @test(sake::guests gl2draw::the_default_host_matches_windows)
-    pub(crate) fn run_program(&mut self, (built, values): (&Built, &[[u32; 4]]), frame: &mut Frame, groups: &Groups, primitive: Primitive, vertices: &[Vertex]) {
+    pub(crate) fn run_program(&mut self, (built, values): (&Built, &[[u32; 4]]), shared: &Shared, frame: &mut Frame, groups: &Groups, primitive: Primitive, vertices: &[Vertex]) {
         let transform = self.matrices.projection.top().times(&self.matrices.modelview.top());
         let constants = vec![constants(built, values, &transform)];
-        let linkage = Linkage { vertex: &built.vertex, pixel: &built.pixel, constants: &constants };
+        let Some(pictures) = self.pictures(shared, built, values) else { return };
+        let linkage = Linkage { vertex: &built.vertex, pixel: &built.pixel, constants: &constants, pictures: &pictures };
         let shaded = linkage.vertices(&vertices.iter().map(|vertex| inputs(built, vertex)).collect::<Vec<_>>());
         let mut moved = Vec::with_capacity(shaded.len());
         let mut varyings = Vec::with_capacity(shaded.len());
@@ -93,7 +96,7 @@ impl Context {
         }
         let groups = unfixed(groups);
         let mut painter = Painter::new(frame, self.format, &groups, [None, None], &mut self.slopes);
-        painter.pen.program(Programmed::new(built, constants, varyings));
+        painter.pen.program(Programmed::new(built, constants, pictures, varyings));
         painter.draw_parts(primitive, &moved);
         painter.pen.flush();
     }

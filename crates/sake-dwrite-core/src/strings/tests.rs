@@ -37,7 +37,7 @@ fn strings<'a>(table: &'a One, memory: &'a mut BTreeMap<u32, u8>) -> Strings<'a>
     Strings { table, guest: Guest::new(memory, process()) }
 }
 
-fn word(memory: &mut BTreeMap<u32, u8>, at: u32) -> u32 {
+pub(crate) fn word(memory: &mut BTreeMap<u32, u8>, at: u32) -> u32 {
     u32::from_le_bytes(Guest::new(memory, process()).read(Va::new(at)).unwrap())
 }
 

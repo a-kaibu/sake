@@ -7,6 +7,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod advances;
 pub mod blend;
 pub mod blt;
 pub mod brushing;
@@ -17,6 +18,7 @@ pub mod dash;
 pub mod dc;
 pub mod dibits;
 pub mod extpen;
+pub mod figures;
 pub mod fnt;
 pub mod halftone;
 pub mod indexed;

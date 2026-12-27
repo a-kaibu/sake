@@ -9,58 +9,25 @@
 //!   ない、知らない欄の旗、NULL の構造体、dwStyle の知らないビットは ERROR_INVALID_PARAMETER。
 //! - メニューでないハンドルは ERROR_INVALID_MENU_HANDLE。
 
-use sake_user32_core::menu::whole::{Chosen, Gmdi, Header, MENUINFO_LEN, Mim, NO_ITEM, Whole, sound};
+use sake_user32_core::menu::whole::{Header, MENUINFO_LEN, Mim, Whole, sound};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, FALSE, TRUE, unsupported};
-use sake::win::args::{Bool32, Flags, Hmenu, MenuItem};
+use sake::win::args::Hmenu;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::User;
-use crate::menu::{NotMenu, is_bar};
+use crate::menu::is_bar;
 use sake::win::{Reply, access_violation};
 
 /// 関数の表。
-pub static APIS: [Api; 4] = [
-    row!(User32, "SetMenuDefaultItem", set_menu_default_item),
-    row!(User32, "GetMenuDefaultItem", get_menu_default_item),
+pub static APIS: [Api; 2] = [
     row!(User32, "GetMenuInfo", get_menu_info),
     row!(User32, "SetMenuInfo", set_menu_info),
 ];
 
-
-/// # 契約
-/// - 拒む: ウィンドウのメニューの行の項目、kome の失敗なら `End`
-/// - 後: [`Menus::set_default_item`] の答え。メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests menudefault::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Bool32)) -> Result<Reply, End>)]
-fn set_menu_default_item(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position): (Hmenu, MenuItem, Bool32)) -> Result<Reply, End> {
-    if is_bar(ctx, menu.0) {
-        return Err(unsupported("SetMenuDefaultItem", User32Case::MarkMenuBarItem));
-    }
-    match ctx.dll_mut().menus.set_default_item(menu.0, Chosen { item: item.0, by_position: by_position.0 != 0 }) {
-        Ok(done) => Ok(Reply::Return(u32::from(done))),
-        Err(NotMenu) => ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE),
-    }
-}
-
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 既定の項目の位置 (`by_position` が 0 なら番号)。無ければ -1。メニューでなければ ERROR_INVALID_MENU_HANDLE で -1 @test(sake::guests menudefault::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, Bool32, Flags)) -> Result<Reply, End>)]
-fn get_menu_default_item(ctx: &mut Ctx<'_, '_, User>, (menu, by_position, flags): (Hmenu, Bool32, Flags)) -> Result<Reply, End> {
-    let menus = &ctx.dll().menus;
-    if menus.get(menu.0).is_none() {
-        return ctx.fail(WinError::INVALID_MENU_HANDLE, NO_ITEM);
-    }
-    let answer = match menus.default_item(menu.0, Gmdi(flags.0)) {
-        None => NO_ITEM,
-        Some((index, _)) if by_position.0 != 0 => index,
-        Some((_, item)) => item.id,
-    };
-    Ok(Reply::Return(answer))
-}
 
 /// GetMenuInfo・SetMenuInfo に渡された、正しい MENUINFO。
 #[derive(Clone, Copy)]

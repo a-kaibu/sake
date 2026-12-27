@@ -78,7 +78,7 @@ impl Parser {
                 let twice = letters.chars().enumerate().any(|(at, one)| letters.chars().skip(at.saturating_add(1)).any(|other| other == one));
                 !twice && self.assignable(whole)
             }
-            Node::Literal(_) | Node::Build(_) | Node::Call(..) | Node::Invoke(..) | Node::Columns(_) | Node::Componentwise(_) | Node::Negate(_) | Node::Not(_) | Node::Select(..) | Node::Binary(..) => false,
+            Node::Literal(_) | Node::Sample(..) | Node::Build(_) | Node::Call(..) | Node::Invoke(..) | Node::Columns(_) | Node::Componentwise(_) | Node::Negate(_) | Node::Not(_) | Node::Select(..) | Node::Binary(..) => false,
         }
     }
 

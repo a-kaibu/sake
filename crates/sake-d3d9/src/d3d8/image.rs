@@ -13,7 +13,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
-pub(super) use sake_d3d9_core::d3d8::image::{Area, D16_LOCKABLE, POOL_DEFAULT, POOL_MANAGED, POOL_SCRATCH, POOL_SYSTEMMEM, Shape, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, packing};
+pub(super) use sake_d3d9_core::d3d8::image::{Area, D16_LOCKABLE, POOL_DEFAULT, POOL_SYSTEMMEM, Shape, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET};
 use sake::win::state;
 
 /// 画素の置き場所。

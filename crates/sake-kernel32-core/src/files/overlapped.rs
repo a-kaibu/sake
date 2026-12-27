@@ -1,6 +1,9 @@
 //! 位置を渡す読み書きの、始まりと範囲の計算。
 
+use sake_winapi::guest::Va;
 use sake_winapi::word::Word;
+
+use crate::memory::regions::At;
 
 #[cfg(kani)]
 mod proofs;
@@ -86,4 +89,25 @@ pub const fn low_len(word: Word) -> usize {
         Word::Narrow => 4,
         Word::Wide => 8,
     }
+}
+
+/// 済んでいない読み書きの OVERLAPPED の Internal (STATUS_PENDING)。
+pub const STATUS_PENDING: u32 = 0x103;
+
+/// STATUS_PENDING の Internal のバイト列。
+///
+/// # 契約
+/// - 後: 語の幅の STATUS_PENDING @test(the_status_and_count_fill_two_words)
+#[must_use]
+pub fn pending(word: Word) -> Vec<u8> {
+    u64::from(STATUS_PENDING).to_le_bytes().into_iter().take(low_len(word)).collect()
+}
+
+/// OVERLAPPED の中の位置 (Offset) の欄の番地。Internal と InternalHigh の二語の後ろで、その 8 バイト後が hEvent。
+///
+/// # 契約
+/// - 後: `base` の二語の後ろ @test(the_status_and_count_fill_two_words)
+#[must_use]
+pub const fn offset_of(word: Word, base: Va) -> Va {
+    Va::new(At { base: At { base: base.get(), offset: word.size() }.address(), offset: word.size() }.address())
 }

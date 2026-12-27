@@ -7,7 +7,8 @@
 
 use super::cases::WindowscodecsCase;
 use super::factory::looked_up;
-use super::objects::{Halt, Object, add_ref, given, made, query_interface, read, release, retain, settled, write};
+use super::objects::{Halt, Object, given, made, read, release, retain, settled, write, counting};
+use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::info::{self as calls, Info};
 use sake_windowscodecs_core::refusal::Refusal;
 use super::{Listed, Windowscodecs};
@@ -27,8 +28,8 @@ include!(concat!(env!("OUT_DIR"), "/wic_table.rs"));
 macro_rules! info_slots {
     ($($more:expr),*) => {
         &[
-            Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-            Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
+            Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
+            Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
             Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
             Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetComponentType", pure(infos) calls::get_component_type)),
             Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetCLSID", pure(infos) calls::get_guid)),

@@ -387,7 +387,7 @@ pub(super) fn pressed(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, message: Messag
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Message, u32) -> Result<Reply, End>)]
 pub(super) fn typed(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, message: Message, msg: u32) -> Result<Reply, End> {
     let target = Hwnd(message.hwnd);
-    let edit = ctx.dll().window(message.hwnd).is_some_and(|window| matches!(ctx.dll().roles.of(target), crate::Role::Control(control) if crate::control::paint::plain_edit(&control.kind, window.style, window.ex_style)));
+    let edit = ctx.dll().window(message.hwnd).is_some_and(|window| matches!(ctx.dll().roles.of(target), crate::Role::Control(control) if crate::control::kind::plain_edit(&control.kind, sake_user32_core::template::Styles { style: window.style, ex_style: window.ex_style })));
     let next = if edit {
         Act::Lettered(Input { dialog, message, msg })
     } else if message.wparam == u64::from(VK_SPACE) {

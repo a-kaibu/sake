@@ -29,7 +29,7 @@ mod proofs;
 
 /// 関数の表。
 pub static APIS: [Api; 8] = [
-    row!(User32, "GetCaretBlinkTime", portable get_caret_blink_time),
+    row!(User32, "GetCaretBlinkTime", portable get_caret_blink_time, crate::frame::FirstUse::SIZED),
     row!(User32, "GetDoubleClickTime", portable get_double_click_time),
     row!(User32, "GetInputState", get_input_state),
     row!(User32, "GetMessageExtraInfo", pure(last) calls::get_message_extra_info),

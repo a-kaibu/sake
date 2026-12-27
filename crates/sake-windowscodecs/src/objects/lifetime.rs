@@ -141,45 +141,6 @@ pub(crate) fn hand_out(ctx: &mut Ctx<'_, '_, Windowscodecs>, object: Object, out
     write(ctx, out, &addr.to_le_bytes())
 }
 
-/// IUnknown::QueryInterface。
-///
-/// # 契約
-/// - 拒む: WIC の物でないポインタと、測っていない IID なら `End`。読めないか書けなければ access violation
-/// - 後: 出力先の NULL は E_INVALIDARG。答える IID なら面ごとに決まった一つのポインタを書き、参照を一つ増やして S_OK。答えない IID は NULL を書いて E_NOINTERFACE @test(sake::guests wicfactory::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(crate) fn query_interface(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    settled(queried(ctx, this.0, iid, out))
-}
-
-/// [`query_interface`] の中身。
-///
-/// # 契約
-/// - 拒む: [`query_interface`] の拒むもの
-/// - 後: 出力先にポインタを書いた @test(sake::guests wicfactory::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, Va, Va) -> Result<(), Halt>)]
-pub(super) fn queried(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, iid: Va, out: Va) -> Result<(), Halt> {
-    const API: &str = "IWICUnknown::QueryInterface";
-    given(out)?;
-    let iid = read::<[u8; 16]>(ctx, iid)?;
-    let addr = face_of(ctx, API, this, iid)?;
-    write(ctx, out, &addr.absent(Absent::NotFound, 0).to_le_bytes())?;
-    if addr.is_none() {
-        return Err(Refusal::NoInterface.into());
-    }
-    retain(ctx, API, this)?;
-    Ok(())
-}
-
-/// IUnknown::AddRef。
-///
-/// # 契約
-/// - 拒む: WIC の物でないポインタなら `End`。数があふれれば `Limit`
-/// - 後: 参照を一つ増やし、増やした後の数 @test(sake::guests wicfactory::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject,)) -> Result<Reply, End>)]
-pub(crate) fn add_ref(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,)) -> Result<Reply, End> {
-    retain(ctx, "IWICUnknown::AddRef", this.0).map(Reply::Return)
-}
-
 /// IUnknown::Release。
 ///
 /// # 契約

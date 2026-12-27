@@ -125,6 +125,10 @@ IMPORT HMENU WINAPI GetMenu(HWND h);
 IMPORT BOOL WINAPI DrawMenuBar(HWND h);
 IMPORT BOOL WINAPI SetMenuItemBitmaps(HMENU menu, UINT item, UINT flags, void *unchecked, void *checked);
 IMPORT BOOL WINAPI DestroyMenu(HMENU menu);
+IMPORT BOOL WINAPI IsMenu(HMENU menu);
+IMPORT BOOL WINAPI SetMenuDefaultItem(HMENU menu, UINT item, UINT by_position);
+IMPORT UINT WINAPI GetMenuDefaultItem(HMENU menu, UINT by_position, UINT flags);
+IMPORT LONG WINAPI GetMenuCheckMarkDimensions(void);
 IMPORT HACCEL WINAPI CreateAcceleratorTableW(ACCEL *entries, int count);
 IMPORT BOOL WINAPI DestroyAcceleratorTable(HACCEL table);
 IMPORT int WINAPI TranslateAcceleratorW(HWND h, HACCEL table, MSG *m);
@@ -405,6 +409,10 @@ static void menus(void) {
     line("menu_back", GetMenu(window) == menu);
     line("menu_bar", DrawMenuBar(window));
     SetMenu(window, NULL);
+    line("is_menu", IsMenu(menu));
+    line("set_default", SetMenuDefaultItem(menu, 1, 1));
+    line("get_default", GetMenuDefaultItem(menu, 1, 0));
+    line("mark_size", (DWORD)GetMenuCheckMarkDimensions());
     DestroyMenu(menu);
 }
 

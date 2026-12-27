@@ -130,7 +130,8 @@ pub(super) fn get_texture_handle(ctx: &mut Ctx<'_, '_, Ddraw>, (this, device, ou
     let core = core_of(ctx.dll(), this.0);
     surface(ctx.dll(), API, core)?;
     any_early(ctx.dll(), API, core_of(ctx.dll(), device.0))?;
-    write_out(ctx, API, out.get(), &core.to_le_bytes())?;
+    let handle = ctx.dll().handles.handle_of(core);
+    write_out(ctx, API, out.get(), &handle.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
 

@@ -18,7 +18,7 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::User;
-use crate::menu::state::{MF_BYPOSITION, find};
+use sake_user32_core::menu::At;
 use crate::text::Text;
 
 /// 名前を読む関数。
@@ -77,7 +77,7 @@ fn get(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, 
     let found = if menus.get(menu.0).is_none() {
         Err(WinError::INVALID_PARAMETER)
     } else {
-        find(menus, menu.0, item.0, flags.0 & MF_BYPOSITION != 0).and_then(|(owner, index)| menus.item(owner, index)).ok_or(WinError::MENU_ITEM_NOT_FOUND)
+        menus.locate(menu.0, At::flagged(item.0, flags)).and_then(|(owner, index)| menus.item(owner, index)).ok_or(WinError::MENU_ITEM_NOT_FOUND)
     };
     if found.is_ok_and(super::Item::unnamed) {
         return Err(unsupported(api, User32Case::SystemItemName));
