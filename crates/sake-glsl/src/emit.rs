@@ -2,7 +2,7 @@
 
 use crate::Refused;
 use crate::expression::spelled;
-use crate::kind::{Kind, Operator};
+use crate::kind::{Kind, Sides};
 use crate::tree::{Expr, Global, Node, Shader, Stage, Statement, Storage, Variable};
 
 /// 組の翻訳の答え。
@@ -49,7 +49,7 @@ fn written(out: &mut String, expr: &Expr) {
         }
         Node::Binary(operator, left, right) => {
             // 行列との積は線形代数の積。定数は列ごとのレジスタなので、`mul` の順は GLSL と同じ。
-            let algebra = *operator == Operator::Multiply && (left.kind == Kind::Mat4 || right.kind == Kind::Mat4) && left.kind != Kind::Float && right.kind != Kind::Float;
+            let algebra = operator.linear(Sides { left: left.kind, right: right.kind });
             out.push_str(if algebra { "mul(" } else { "(" });
             written(out, left);
             out.push(' ');

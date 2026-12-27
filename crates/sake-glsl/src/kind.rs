@@ -96,6 +96,14 @@ impl Operator {
         }
     }
 
+    /// 線形代数の積か。行列と、行列かベクトルの `*`。
+    pub(crate) fn linear(self, sides: Sides) -> bool {
+        let Sides { left, right } = sides;
+        let matrix = left == Kind::Mat4 || right == Kind::Mat4;
+        let scalar = left == Kind::Float || right == Kind::Float;
+        self == Self::Multiply && matrix && !scalar
+    }
+
     /// 1.10 と 1.20 の、同じ型か、ベクトルや行列と小数の組の演算の型。`*` だけは行列とベクトルを掛けられる。
     pub(crate) fn result(self, sides: Sides) -> Option<Kind> {
         let Sides { left, right } = sides;
