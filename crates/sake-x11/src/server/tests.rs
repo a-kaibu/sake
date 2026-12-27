@@ -2,6 +2,8 @@ use proptest::prelude::*;
 use sake_geom::{Point, Size};
 use sake_scene::Selector;
 
+mod protocol;
+
 use super::{Client, Server, Unsupported};
 
 const SCREEN: Size<u16> = Size { width: 640, height: 480 };
@@ -224,114 +226,4 @@ fn pixels_that_cannot_be_computed_are_not_read() {
     planes.extend([0; 24 * 4]);
     server.receive(client, &request(72, 1, &planes)).unwrap().unwrap();
     assert_eq!(server.receive(client, &read).unwrap(), Err(Unsupported::Argument(73)));
-}
-
-const GRAB: u8 = 36;
-const UNGRAB: u8 = 37;
-const FOCUS: u8 = 43;
-
-fn greeting() -> [u8; 12] {
-    [b'l', 0, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-}
-
-/// 掴んでいる間、他の接続は接続の始めも要求も待ち、放すと順に実行される。掴んだ接続が閉じても放される。
-#[test]
-fn a_grab_holds_the_other_connections() {
-    for leave in [false, true] {
-        let (mut server, grabber) = greeted();
-        let other = server.connect().unwrap();
-        server.receive(other, &greeting()).unwrap().unwrap();
-        server.take(other);
-        server.receive(grabber, &request(GRAB, 0, &[])).unwrap().unwrap();
-        let late = server.connect().unwrap();
-        server.receive(late, &greeting()).unwrap().unwrap();
-        server.receive(other, &request(FOCUS, 0, &[])).unwrap().unwrap();
-        assert!(server.take(other).is_empty() && server.take(late).is_empty());
-        if leave {
-            server.disconnect(grabber).unwrap();
-        } else {
-            server.receive(grabber, &request(UNGRAB, 0, &[])).unwrap().unwrap();
-        }
-        assert_eq!(server.take(other).len(), 32);
-        assert!(!server.take(late).is_empty());
-    }
-}
-
-/// 掴まれている間に閉じた接続の窓は、放されてから消える。閉じる前に届いた要求は実行する。
-#[test]
-fn a_connection_closed_during_a_grab_is_cleared_after_it() {
-    let (mut server, client) = running();
-    let grabber = server.connect().unwrap();
-    server.receive(grabber, &greeting()).unwrap().unwrap();
-    server.receive(grabber, &request(GRAB, 0, &[])).unwrap().unwrap();
-    server.disconnect(client).unwrap();
-    assert!(server.scene().to_string().contains("\"Demo\""));
-    server.receive(grabber, &request(UNGRAB, 0, &[])).unwrap().unwrap();
-    assert!(!server.scene().to_string().contains("\"Demo\""));
-}
-
-/// 大きい順の要求。`values` は 4 バイトの欄。
-fn big_request(opcode: u8, values: &[u32]) -> Vec<u8> {
-    let units = u16::try_from(values.len().saturating_add(1)).unwrap().to_be_bytes();
-    let mut bytes = vec![opcode, 0, units[0], units[1]];
-    bytes.extend(values.iter().flat_map(|value| value.to_be_bytes()));
-    bytes
-}
-
-/// 下位が先の接続と上位が先の接続に、それぞれウィンドウを一つ持たせる。
-fn two_orders() -> (Server, [(Client, u32); 2]) {
-    let (mut server, little) = greeted();
-    let big = server.connect().unwrap();
-    server.receive(big, &[b'B', 0, 0, 11, 0, 0, 0, 0, 0, 0, 0, 0]).unwrap().unwrap();
-    server.take(big);
-    let windows = [WINDOW, BASE * 2 + 1];
-    server.receive(little, &request(1, 0, &words(&[windows[0], super::ROOT.0, 0, pair(10, 10), pair(0, 0), 0, 0]))).unwrap().unwrap();
-    // 上位が先の欄は、幅と高さが上の 16 ビット。
-    server.receive(big, &big_request(1, &[windows[1], super::ROOT.0, 0, 0x000A_000A, 0, 0, 0])).unwrap().unwrap();
-    (server, [(little, windows[0]), (big, windows[1])])
-}
-
-/// `to` の窓の持ち主に `event` を送る `SendEvent` の欄。
-fn sending(to: u32, event: &[u8; 32], word: fn(u32) -> [u8; 4]) -> Vec<u8> {
-    let mut body = [word(to), word(0)].concat();
-    body.extend_from_slice(event);
-    body
-}
-
-proptest! {
-    #![proptest_config(ProptestConfig::with_cases(500))]
-
-    /// バイトの順の違う接続に送った出来事は欄ごとに並びを変え、同じ出来事を送り返すと元に戻る。
-    #[test]
-    fn an_event_survives_a_round_trip_between_byte_orders(
-        code in 2_u8..=34,
-        format in prop_oneof![Just(8_u8), Just(16), Just(32)],
-        body in any::<[u8; 28]>(),
-    ) {
-        let (mut server, [(little, near), (big, far)]) = two_orders();
-        let mut event = [0; 32];
-        event[0] = code;
-        event[1] = format;
-        event[4..].copy_from_slice(&body);
-        server.receive(little, &request(25, 0, &sending(far, &event, u32::to_le_bytes))).unwrap().unwrap();
-        let there: [u8; 32] = server.take(big).try_into().unwrap();
-        prop_assert_eq!(&there[..2], &[code | 0x80, format]);
-        let mut back = big_request(25, &[]);
-        back[3] = 11;
-        back.extend(sending(near, &there, u32::to_be_bytes));
-        server.receive(big, &back).unwrap().unwrap();
-        let here: [u8; 32] = server.take(little).try_into().unwrap();
-        prop_assert_eq!(&here[4..], &event[4..]);
-    }
-}
-
-/// 順の違う接続には、欄の幅ごとにバイトを逆にして、受ける側の要求の番号を付ける。
-#[test]
-fn a_client_message_is_reordered_by_its_format() {
-    let (mut server, [(little, _), (big, far)]) = two_orders();
-    let mut event = [0; 32];
-    event[..16].copy_from_slice(&[33, 16, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-    server.receive(little, &request(25, 0, &sending(far, &event, u32::to_le_bytes))).unwrap().unwrap();
-    // 受ける接続はウィンドウを一つ作っただけなので、要求の番号は 1。
-    assert_eq!(server.take(big)[..16], [0xA1, 16, 0, 1, 4, 3, 2, 1, 8, 7, 6, 5, 10, 9, 12, 11]);
 }
