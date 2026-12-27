@@ -67,6 +67,10 @@ impl Described for Kind {
             Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Texture(_) | Kind::Vertices(_) | Kind::Indices(_) => Container::Other,
         }
     }
+
+    fn is_factory(&self) -> bool {
+        matches!(self, Kind::Factory)
+    }
 }
 
 /// 表の面 `at` の中身。段の面ならテクスチャの段の中身。
@@ -84,7 +88,7 @@ fn image(objects: &Table<Kind>, at: u32) -> Option<&Image> {
 impl Deviced for Kind {
     fn device(&mut self) -> Option<Parts<'_>> {
         let Kind::Device(device) = self else { return None };
-        Some(Parts { state: &mut device.state, clip_status: &mut device.clip_status, palettes: &mut device.palettes, target: device.target })
+        Some(Parts { state: &mut device.state, clip_status: &mut device.clip_status, palettes: &mut device.palettes, gamma: &mut device.gamma, target: device.target })
     }
 
     fn extent(objects: &Table<Kind>, at: u32) -> Option<Extent> {

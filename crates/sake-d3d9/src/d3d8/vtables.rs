@@ -15,14 +15,14 @@ use super::clear::clear;
 use super::copy::copy_rects;
 use super::cursor::{get_front_buffer, set_cursor_position, set_cursor_properties, show_cursor};
 use super::device::{create_device, get_creation_parameters, get_device_caps, get_direct3d, get_display_mode};
-use super::factory::{check_depth_stencil_match, check_device_format, check_device_multi_sample_type, check_device_type, enum_adapter_modes, get_adapter_caps, get_adapter_count, get_adapter_display_mode, get_adapter_identifier, get_adapter_mode_count, get_adapter_monitor, register_software_device};
+use super::factory::adapters;
+use sake_d3d9_core::d3d8::factory;
 use super::draw::{draw_indexed_primitive, draw_indexed_primitive_up, draw_primitive, draw_primitive_up};
 use super::fixed::fixing;
 use super::object::Kind;
 use sake_d3d9_core::d3d8::fixed as calls;
-use super::misc::{
-    delete_patch, draw_rect_patch, draw_tri_patch, get_available_texture_mem, get_gamma_ramp, get_info, get_raster_status, resource_manager_discard_bytes, set_gamma_ramp, validate_device,
-};
+use super::misc::odds;
+use sake_d3d9_core::d3d8::misc;
 use super::object::{add_ref, release};
 use super::process::process_vertices;
 use super::render::{get_render_state, get_texture_stage_state, set_render_state, set_texture_stage_state};
@@ -45,18 +45,18 @@ pub static IDIRECT3D8: Interface = Interface {
         Slot::Api(api!(D3d8, "IDirect3D8::QueryInterface", pure(resourcing) resource::query_interface::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3D8::AddRef", add_ref)),
         Slot::Api(api!(D3d8, "IDirect3D8::Release", release)),
-        Slot::Api(api!(D3d8, "IDirect3D8::RegisterSoftwareDevice", register_software_device)),
-        Slot::Api(api!(D3d8, "IDirect3D8::GetAdapterCount", get_adapter_count)),
-        Slot::Api(api!(D3d8, "IDirect3D8::GetAdapterIdentifier", get_adapter_identifier)),
-        Slot::Api(api!(D3d8, "IDirect3D8::GetAdapterModeCount", get_adapter_mode_count)),
-        Slot::Api(api!(D3d8, "IDirect3D8::EnumAdapterModes", enum_adapter_modes)),
-        Slot::Api(api!(D3d8, "IDirect3D8::GetAdapterDisplayMode", get_adapter_display_mode)),
-        Slot::Api(api!(D3d8, "IDirect3D8::CheckDeviceType", check_device_type)),
-        Slot::Api(api!(D3d8, "IDirect3D8::CheckDeviceFormat", check_device_format)),
-        Slot::Api(api!(D3d8, "IDirect3D8::CheckDeviceMultiSampleType", check_device_multi_sample_type)),
-        Slot::Api(api!(D3d8, "IDirect3D8::CheckDepthStencilMatch", check_depth_stencil_match)),
-        Slot::Api(api!(D3d8, "IDirect3D8::GetDeviceCaps", get_adapter_caps)),
-        Slot::Api(api!(D3d8, "IDirect3D8::GetAdapterMonitor", get_adapter_monitor)),
+        Slot::Api(api!(D3d8, "IDirect3D8::RegisterSoftwareDevice", pure(adapters) factory::register_software_device::<Kind>)),
+        Slot::Api(api!(D3d8, "IDirect3D8::GetAdapterCount", pure(adapters) factory::get_adapter_count::<Kind>)),
+        Slot::Api(api!(D3d8, "IDirect3D8::GetAdapterIdentifier", pure(adapters) factory::get_adapter_identifier::<Kind>)),
+        Slot::Api(api!(D3d8, "IDirect3D8::GetAdapterModeCount", pure(adapters) factory::get_adapter_mode_count::<Kind>)),
+        Slot::Api(api!(D3d8, "IDirect3D8::EnumAdapterModes", pure(adapters) factory::enum_adapter_modes::<Kind>)),
+        Slot::Api(api!(D3d8, "IDirect3D8::GetAdapterDisplayMode", pure(adapters) factory::get_adapter_display_mode::<Kind>)),
+        Slot::Api(api!(D3d8, "IDirect3D8::CheckDeviceType", pure(adapters) factory::check_device_type::<Kind>)),
+        Slot::Api(api!(D3d8, "IDirect3D8::CheckDeviceFormat", pure(adapters) factory::check_device_format::<Kind>)),
+        Slot::Api(api!(D3d8, "IDirect3D8::CheckDeviceMultiSampleType", pure(adapters) factory::check_device_multi_sample_type::<Kind>)),
+        Slot::Api(api!(D3d8, "IDirect3D8::CheckDepthStencilMatch", pure(adapters) factory::check_depth_stencil_match::<Kind>)),
+        Slot::Api(api!(D3d8, "IDirect3D8::GetDeviceCaps", pure(adapters) factory::get_adapter_caps::<Kind>)),
+        Slot::Api(api!(D3d8, "IDirect3D8::GetAdapterMonitor", pure(adapters) factory::get_adapter_monitor::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3D8::CreateDevice", create_device)),
     ],
 };

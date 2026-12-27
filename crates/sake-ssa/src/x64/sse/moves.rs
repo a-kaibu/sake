@@ -10,6 +10,9 @@ use crate::ir::{Bin, Value, V128};
 use crate::x64::Effect;
 use crate::x64::exec::Exec;
 use super::{bytes, lanes, order};
+use super::bytes::size;
+use sake_cpu::inst::sse::Lane;
+use sake_num::{Absent, OrAbsent as _};
 
 impl Exec<'_> {
     /// 16 バイトのアクセスの番地。
@@ -118,5 +121,25 @@ impl Exec<'_> {
         };
         let value = self.vector(value);
         self.set_xmm(xmm, value);
+    }
+
+    /// PINSRB・PINSRW・PINSRD・PINSRQ。レジスタは下の欄の大きさ。
+    pub(super) fn insert(&mut self, lane: Lane, dst: XmmReg, src: Place, index: u8) {
+        let width = match src {
+            Place::Reg(_) => Width::W64,
+            Place::Mem(_) => match lane {
+                Lane::B => Width::W8,
+                Lane::W => Width::W16,
+                Lane::D => Width::W32,
+                Lane::Q => Width::W64,
+            },
+        };
+        let value = self.read(width, src);
+        let whole = self.xmm(dst);
+        let all = self.vector(Packed::Splat(lane, value));
+        let (bytes, last) = (size(lane), 16u8.checked_div(size(lane)).absent(Absent::DividedByZero, 16));
+        let chosen = index & last.saturating_sub(1);
+        let merged = self.vector(Packed::Shuffle([whole, all], lanes(bytes, |at| if at == chosen { at.wrapping_add(last) } else { at })));
+        self.set_xmm(dst, merged);
     }
 }

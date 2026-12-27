@@ -117,6 +117,8 @@ IMPORT int WINAPI LoadStringA(HINSTANCE i, UINT id, char *text, int size);
 IMPORT int WINAPI LoadStringW(HINSTANCE i, UINT id, WCHAR *text, int size);
 IMPORT HMENU WINAPI CreateMenu(void);
 IMPORT BOOL WINAPI AppendMenuA(HMENU menu, UINT flags, void *id, const char *text);
+IMPORT BOOL WINAPI InsertMenuA(HMENU menu, UINT before, UINT flags, void *id, const char *text);
+IMPORT BOOL WINAPI ModifyMenuA(HMENU menu, UINT item, UINT flags, void *id, const char *text);
 IMPORT BOOL WINAPI SetMenu(HWND h, HMENU menu);
 IMPORT HMENU WINAPI GetMenu(HWND h);
 IMPORT BOOL WINAPI DrawMenuBar(HWND h);
@@ -365,6 +367,8 @@ static void pictures(void) {
 static void menus(void) {
     HMENU menu = CreateMenu();
     line("append", AppendMenuA(menu, 0, (void *)1, "File"));
+    line("insert", InsertMenuA(menu, 1, 0, (void *)2, "Edit"));
+    line("modify", ModifyMenuA(menu, 2, 0, (void *)3, "View"));
     line("item_bitmaps", SetMenuItemBitmaps(menu, 0, 0x400, NULL, NULL));
     line("set_menu", SetMenu(window, menu));
     line("menu_back", GetMenu(window) == menu);

@@ -43,7 +43,7 @@ use crate::word::Word;
 
 pub use outs::{Encoded, HandleOut, WordOut};
 pub use shapes::{CodeAt, FlashInfoIn, HandlesIn, IconInfoIn, IoStatusAt, MsgAt, OverlappedAt, PaintStructAt, ProcessorInfoAt, SectionAt, SecurityIn, StartupInfoOut, SystemInfoOut, VariantAt, WndClassIn};
-pub use sizes::{AffinityMask, ByteSize, LargeInteger, LongPtr, SizeT, TraceHandle};
+pub use sizes::{AffinityMask, ByteSize, LargeInteger, LongPtr, PointerId, SizeT, TraceHandle};
 pub use tuples::PortableArgs;
 pub use words::{MessageLparam, MessageWparam, ProcedureLparam};
 
@@ -157,7 +157,7 @@ crate::portable_low! {
     Hrsrc, Psid, WideUnit, LocaleNumber, Millis, Number, Offset, Passed,
     ProcessNumber, SeekOrigin, Hkey, ValueType, Reserved, Options, Protection, AlgorithmId,
     InfoClass, ProviderType, Coord, Hbitmap, Hrgn, RasterOp, RecordableDc, Color,
-    Extent, ClipboardFormat, Haccel, Hbrush, Hicon, Hmenu, Hmonitor, ScanCode,
+    Extent, ClipboardFormat, D3dFormat, Haccel, Hbrush, Hicon, Hmenu, Hmonitor, ScanCode,
     ShowCommand, ThreadNumber, MenuItem, ScrollBar, VirtualKey, ImageList, EnumNumber, Htheme,
     Himc, Csidl, Factor, MessageNumber, FileAttributes, SidParts, SubAuthority,
     GlEnum, GlInt,

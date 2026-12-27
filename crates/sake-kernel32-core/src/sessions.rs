@@ -181,7 +181,7 @@ pub struct Asked {
 }
 
 /// 成功した問い合わせの後の最後のエラー。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Told {
     /// 変えない。
     Unchanged,

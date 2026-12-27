@@ -39,7 +39,7 @@ pub(in crate::d2d1) fn answering(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str,
         return Ok(Some(known));
     }
     let addr = ctx.com_object(interface(class, face))?;
-    ctx.dll_mut().objects.add_face(ComObject(this), face, addr)?;
+    ctx.dll_mut().objects.add_face(ComObject(this), face, addr).ok_or(sake::win::state("面を足す COM のオブジェクトが無い"))?;
     Ok(Some(addr))
 }
 
