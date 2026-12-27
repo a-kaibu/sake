@@ -59,7 +59,7 @@ pub static APIS: [Api; 13] = [
     api!(Kernel32, "DeleteFileA", portable delete_file_a),
     api!(Kernel32, "DeleteFileW", portable delete_file_w),
     api!(Kernel32, "GetCurrentDirectoryA", portable get_current_directory_a),
-    api!(Kernel32, "SetCurrentDirectoryA", set_current_directory_a),
+    api!(Kernel32, "SetCurrentDirectoryA", portable set_current_directory_a),
     api!(Kernel32, "SetCurrentDirectoryW", portable set_current_directory_w),
     api!(Kernel32, "GetWindowsDirectoryA", get_windows_directory_a),
     api!(Kernel32, "GetSystemDirectoryA", get_system_directory_a),
@@ -619,7 +619,7 @@ fn write_system_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: 
 ///
 /// # 契約
 /// - 拒む: `read_name` と `resolve` の拒む名前、文字にすると空になる名前と、`move_to` の拒むもの
-/// - 後: 空の名前は ERROR_INVALID_NAME、使えない文字は ERROR_INVALID_NAME で FALSE。他は `move_to` (guest/curdir.golden の set.*・fail.*) @test(sake::guests curdir::the_default_host_matches_windows)
+/// - 後: 空の名前は ERROR_INVALID_NAME、使えない文字は ERROR_INVALID_NAME で FALSE。他は `move_to` (guest/curdir.golden の set.*・fail.*) @test(sake::guests curdir::the_default_host_matches_windows) @test(sake::guests x64shmkdir::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn set_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
     let at = ctx.at();
