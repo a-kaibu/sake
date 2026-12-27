@@ -6837,6 +6837,11 @@ about = "MCI の mpegvideo を途中で止める・続ける・やり直す・�
 golden = true
 
 [[guest]]
+name = "mcipause"
+about = "MCI の mpegvideo の一時停止・再開、状態・位置・長さと知らせのゲスト (`guest/mcipause.c`)。"
+golden = true
+
+[[guest]]
 name = "mcivideo"
 about = "MCI の mpegvideo を見えるウィンドウの隠れた子に映して二度閉じる間に、親と子に届くメッセージ・映すウィンドウ・フォーカスのゲスト (`guest/mcivideo.c`、体験版 7766)。"
 golden = true
