@@ -5,7 +5,7 @@ use sake_raster::shading::program::{self, Recipe, reader};
 use sake_save::Save;
 use sake_shader::preprocess::{Naming, State, Verdict, sealed};
 
-use crate::{Kind, Linked, Refused};
+use crate::{Linked, Refused, Uniform};
 
 /// 実行できる頂点と画素の組。
 #[derive(Debug, PartialEq, Eq, Save)]
@@ -15,7 +15,7 @@ pub struct Built {
     /// 画素の段。
     pub pixel: Recipe,
     /// 一様変数。[`Linked::uniforms`] と同じ。
-    pub uniforms: Vec<(Vec<u8>, Kind)>,
+    pub uniforms: Vec<Uniform>,
     /// 頂点の入力。[`Linked::attributes`] と同じ。
     pub attributes: Vec<Vec<u8>>,
 }

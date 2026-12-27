@@ -24,13 +24,13 @@ use self::parts::{Part, parts};
 fn constants(built: &Built, values: &[[u32; 4]], transform: &Matrix) -> Vec<[u32; 4]> {
     let mut made = values.to_vec();
     let mut start = 0_usize;
-    for (name, kind) in &built.uniforms {
-        if name.as_slice() == TRANSFORM {
+    for uniform in &built.uniforms {
+        if uniform.name.as_slice() == TRANSFORM {
             for (held, column) in made.iter_mut().skip(start).zip(transform.0) {
                 *held = column.map(f32::to_bits);
             }
         }
-        start = start.saturating_add(usize::from(kind.registers()));
+        start = start.saturating_add(uniform.registers());
     }
     made
 }

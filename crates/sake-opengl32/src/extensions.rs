@@ -195,9 +195,9 @@ pub static ENTRIES: [Api; 169] = [
     api!(Opengl32, "glUniform4fv", uniforms::behind::<4>),
     api!(Opengl32, "glUniform1i", uniforms::integer),
     api!(Opengl32, "glUniform1iv", uniforms::integers_behind),
-    api!(Opengl32, "glUniformMatrix2fv", uniforms::matrix::<2, 4>),
-    api!(Opengl32, "glUniformMatrix3fv", uniforms::matrix::<3, 9>),
-    api!(Opengl32, "glUniformMatrix4fv", uniforms::matrix::<4, 16>),
+    api!(Opengl32, "glUniformMatrix2fv", uniforms::matrix::<2>),
+    api!(Opengl32, "glUniformMatrix3fv", uniforms::matrix::<3>),
+    api!(Opengl32, "glUniformMatrix4fv", uniforms::matrix::<4>),
     api!(Opengl32, "glCompileShader", gl_compile_shader),
 ];
 
