@@ -255,6 +255,8 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"setAutoresizingMask:", assembly.ask(Method::View(View::Set(Setting::Resizing)))),
     ]);
     let alert = alert::table(&mut assembly);
+    let titled = methods([(b"title", assembly.ask(Method::View(View::ButtonTitle))), (b"setTitle:", assembly.ask(Method::View(View::Set(Setting::Title))))]);
+    let scroll = methods([(b"borderType", assembly.ask(Method::View(View::Border))), (b"setBorderType:", assembly.ask(Method::View(View::Set(Setting::Border))))]);
     let array = methods([(b"count", assembly.ask(Method::Array(Array::Count))), (b"objectAtIndex:", assembly.ask(Method::Array(Array::ObjectAt)))]);
     let control = methods([
         (b"stringValue", assembly.ask(Method::View(View::StringValue))),
@@ -356,6 +358,8 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             Class::View => (&view, &[]),
             Class::Array => (&array, &[]),
             Class::Alert => (&alert, &[]),
+            Class::Box => (&titled, &[]),
+            Class::ScrollView => (&scroll, &[]),
             Class::Control => (&control, &[]),
             Class::TextField => (&field, &[&label]),
             Class::Button => (&button, &[&pushed]),
