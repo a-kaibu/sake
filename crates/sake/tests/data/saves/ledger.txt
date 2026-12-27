@@ -49,6 +49,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 {},
 >;
+`sake::run::options::OpenGl` = <
+  1 {},
+  2 {},
+>;
 `sake::run::options::PopupMenus` = <
   1 {},
   2 {},
@@ -134,6 +138,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   33 {},
   34? packed u32,
   35? bool,
+  36? `sake::run::options::OpenGl`,
 };
 `sake::win::Frame` = {
   1 u32,
@@ -5032,6 +5037,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 `sake_gl::array::Track`,
   5 `sake_gl::array::Track`,
   6 `sake_gl::array::Track`,
+  7? `sake_gl::buffer::Bindings`,
 };
 `sake_gl::array::Saved` = {
   1 u32,
@@ -5045,6 +5051,25 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 i32,
   4 u32,
   5 bool,
+  6? u32,
+};
+`sake_gl::buffer::Access` = <
+  1 {},
+  2 {},
+  3 {},
+>;
+`sake_gl::buffer::Bindings` = {
+  1 u32,
+  2 u32,
+};
+`sake_gl::buffer::Buffer` = {
+  1 packed u8,
+  2 u32,
+  3 `sake_gl::buffer::Access`,
+  4 { 1? u32, },
+};
+`sake_gl::buffer::Buffers` = {
+  1 list { 1 u32, 2 { 1? `sake_gl::buffer::Buffer`, }, },
 };
 `sake_gl::command::Command` = <
   1 { 1 u32, },
@@ -5154,6 +5179,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 {},
   4 {},
   5 {},
+  6 {},
 >;
 `sake_gl::fog::Fog` = {
   1 u32,
@@ -5419,6 +5445,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gl::shared::Shared` = {
   1 `sake_gl::texture::library::Library`,
   2? `sake_gl::list::Lists`,
+  3? `sake_gl::buffer::Buffers`,
 };
 `sake_gl::stack::Held` = {
   1 array 4 list array 4 list f32,
