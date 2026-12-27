@@ -16,6 +16,7 @@ pub mod entries;
 pub mod handle;
 pub mod inherit;
 pub mod key;
+pub mod lsa;
 pub mod marshal;
 pub mod pieces;
 pub mod private_key;
