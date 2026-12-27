@@ -19,6 +19,7 @@
 //! WM_INITDIALOG・WM_CTLCOLOR* などは手続きの答えを、他は DWLP_MSGRESULT を返す。
 
 pub(crate) mod checks;
+mod default_id;
 mod defdlg;
 use sake_user32_core::insets::{fits, placed, shifted, trimmed};
 pub(crate) use sake_user32_core::insets::inset;
@@ -126,6 +127,8 @@ const DWLP_DLGPROC: usize = 4;
 const WM_INITDIALOG: u32 = 0x0110;
 /// DM_GETDEFID。
 const DM_GETDEFID: u32 = 0x0400;
+/// DM_SETDEFID。
+const DM_SETDEFID: u32 = 0x401;
 /// GetDialogBaseUnits (系の書体の 8 × 16。Windows 実機 guest/dialog.golden の base.units)。
 const SYSTEM_BASE_UNITS: u32 = 0x0010_0008;
 /// [`SYSTEM_BASE_UNITS`] の横と縦。
