@@ -16,7 +16,6 @@ mod polygon;
 mod raw;
 mod rect;
 mod region;
-mod rows;
 mod boxes;
 mod shape;
 mod sink;
