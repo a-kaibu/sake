@@ -17,6 +17,23 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     #[test]
+    fn a_procedure_is_replaced_once_and_released_only_while_used(present: bool, active: bool, adjusted: bool) {
+        let installed = present.then_some(super::Installed { active, adjusted });
+        let init = match (present, active) {
+            (false, _) => super::Init::Replace,
+            (true, false) => super::Init::Reactivate,
+            (true, true) => super::Init::Nothing,
+        };
+        prop_assert_eq!(super::initialize(installed), init);
+        let release = match (present && active, adjusted) {
+            (false, _) => Some(super::Uninit::Idle),
+            (true, false) => Some(super::Uninit::Release),
+            (true, true) => None,
+        };
+        prop_assert_eq!(super::uninitialize(installed), release);
+    }
+
+    #[test]
     fn only_the_measured_properties_are_answered(version6: bool, index in indices(), initialized: bool) {
         let measured = [0x40u32, 0x80, 0x100, 0x200].contains(&index);
         let expected = if version6 { Some(0) } else { measured.then_some(u32::from(initialized)) };
