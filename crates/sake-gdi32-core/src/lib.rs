@@ -8,6 +8,7 @@
 extern crate flux_core;
 
 pub mod blend;
+pub mod blt;
 pub mod brushing;
 pub mod canvas;
 pub mod cases;

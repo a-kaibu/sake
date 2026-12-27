@@ -34,7 +34,7 @@ fn written(out: &mut String, expr: &Expr) {
             list(out, parts);
             out.push(')');
         }
-        Node::Call(name, parts) | Node::Invoke(name, parts) => {
+        Node::Call(name, parts) | Node::Invoke(name, parts, _) => {
             out.push_str(name);
             list(out, parts);
         }
@@ -132,7 +132,7 @@ fn single(out: &mut String, statement: &Statement) {
             out.push_str("return ");
             value.as_ref()
         }
-        Statement::Invoke(called, arguments) => {
+        Statement::Invoke(called, arguments, ..) => {
             out.push_str(called);
             list(out, arguments);
             None
@@ -146,8 +146,20 @@ fn single(out: &mut String, statement: &Statement) {
             out.push_str("    else ");
             return braced(out, other);
         }
+        Statement::Loop(inner) => {
+            out.push_str("[loop] while (true) ");
+            return braced(out, inner);
+        }
         Statement::Discard => {
             out.push_str("discard");
+            None
+        }
+        Statement::Break => {
+            out.push_str("break");
+            None
+        }
+        Statement::Continue => {
+            out.push_str("continue");
             None
         }
     };

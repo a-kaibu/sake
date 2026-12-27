@@ -10,6 +10,7 @@ mod emit;
 mod expression;
 mod functions;
 mod kind;
+mod loops;
 mod lower;
 mod operators;
 mod parse;

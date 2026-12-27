@@ -7,8 +7,8 @@ use super::*;
 pub(super) enum Frame {
     /// 条件: 入る前に続いていた並びと、替わりに続ける並び。
     If(Lane, Lane),
-    /// 繰り返し: 入る前に続いていた並びと、回った数。
-    Loop(Lane, usize),
+    /// 繰り返し: 入る前に続いていた並びと、回った数と、次の回を待つ並び。
+    Loop(Lane, usize, Lane),
 }
 
 /// 一つのシェーダーの、レジスタの全て。
