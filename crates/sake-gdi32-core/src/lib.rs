@@ -29,6 +29,7 @@ pub mod stencil;
 pub mod stretch;
 pub mod strip;
 pub mod surface;
+pub mod window;
 pub mod tile;
 
 /// 進み具合の棒の上を流れる光の幅。

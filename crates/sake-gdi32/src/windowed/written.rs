@@ -7,7 +7,9 @@ use sake::win::args::Hwnd;
 use sake::win::geom::Rect;
 use sake_save::Save;
 
-use super::{PIXEL, Pane, WindowSurfaces};
+use super::{Pane, WindowSurfaces};
+use sake_gdi32_core::window::{DIGEST_START, row_ranges};
+pub(crate) use sake_gdi32_core::window::digest;
 
 /// ウィンドウに描いた文字の一続き。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -40,22 +42,9 @@ impl Written {
     }
 }
 
-/// FNV-1a の始めの値。
-const BASIS: u64 = 0xCBF2_9CE4_8422_2325;
-/// FNV-1a の掛ける素数。
-const PRIME: u64 = 0x0000_0100_0000_01B3;
-
-/// `bytes` を続けた要約 (FNV-1a)。
-///
-/// # 契約
-/// - 後: 同じバイトの並びは同じ値 @test(a_digest_follows_the_bytes)
-pub(crate) fn digest(start: u64, bytes: &[u8]) -> u64 {
-    bytes.iter().fold(start, |sum, &byte| (sum ^ u64::from(byte)).wrapping_mul(PRIME))
-}
-
 /// 要約の始めの値。
 pub(crate) const fn start() -> u64 {
-    BASIS
+    DIGEST_START
 }
 
 /// 長方形が重なるか。
@@ -81,16 +70,9 @@ impl WindowSurfaces {
     /// ウィンドウ `hwnd` のクライアントの `area` の今の画素の要約。ウィンドウが無ければ `None`。
     fn sum(&mut self, hwnd: Hwnd, area: Rect<i32>) -> Option<u64> {
         let pane = Pane::Client(hwnd);
-        let width = usize::try_from(self.layout(pane).width()).ok()?;
-        let (left, right) = (usize::try_from(area.left).ok()?, usize::try_from(area.right).ok()?);
-        if right > width || left > right {
-            return None;
-        }
-        let mut sum = BASIS;
-        for row in usize::try_from(area.top).ok()?..usize::try_from(area.bottom).ok()? {
-            let start = row.checked_mul(width)?.checked_add(left)?.checked_mul(PIXEL)?;
-            let end = start.checked_add(right.checked_sub(left)?.checked_mul(PIXEL)?)?;
-            sum = digest(sum, &self.pixels_in(pane, start..end)?);
+        let mut sum = DIGEST_START;
+        for range in row_ranges(self.layout(pane).width(), area)? {
+            sum = digest(sum, &self.pixels_in(pane, range)?);
         }
         Some(sum)
     }
@@ -154,11 +136,5 @@ mod tests {
         assert_eq!(texts, [text(40, 50), text(0, 20)]);
         add(&mut texts, text(18, 30), |_| true);
         assert_eq!(texts, [text(40, 50), text(0, 20), text(18, 30)]);
-    }
-
-    #[test]
-    fn a_digest_follows_the_bytes() {
-        assert_eq!(digest(digest(BASIS, b"ab"), b"c"), digest(BASIS, b"abc"));
-        assert_ne!(digest(BASIS, b"abc"), digest(BASIS, b"abd"));
     }
 }

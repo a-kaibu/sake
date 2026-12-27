@@ -7,7 +7,8 @@ use sake::win::geom::Rect;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
-use super::PIXEL;
+use super::{PIXEL, sized};
+use sake_gdi32_core::window::{Inset, pixels};
 
 /// 描いていない画素。
 pub(super) const BLANK: [u8; PIXEL] = [0, 0, 0, 0xFF];
@@ -26,24 +27,10 @@ pub(super) struct FrameLayer {
     unshown: bool,
 }
 
-/// 大きさ `(width, height)` の面の画素の数。
-fn count((width, height): (u32, u32)) -> usize {
-    sake::guest::host_len(width).saturating_mul(sake::guest::host_len(height))
-}
-
-/// 面 `(width, _)` の `at` 番目の画素が、左上 `offset`・大きさ `size` の長方形の中なら、その長方形の中の番号。
-fn inside(at: usize, width: u32, offset: (i64, i64), size: (u32, u32)) -> Option<usize> {
-    let width = sake::guest::host_len(width).max(1);
-    let x = i64::try_from(at.checked_rem(width)?).ok()?.checked_sub(offset.0)?;
-    let y = i64::try_from(at.checked_div(width)?).ok()?.checked_sub(offset.1)?;
-    let (x, y) = (u32::try_from(x).ok()?, u32::try_from(y).ok()?);
-    (x < size.0 && y < size.1).then(|| sake::guest::host_len(y).saturating_mul(sake::guest::host_len(size.0)).saturating_add(sake::guest::host_len(x)))
-}
-
 impl FrameLayer {
     /// ウィンドウの長方形 `rect` の、何も描いていない層。
     pub(super) fn new(rect: Rect<i32>) -> FrameLayer {
-        FrameLayer { rect, pixels: BLANK.repeat(count(rect.size())), unshown: false }
+        FrameLayer { rect, pixels: BLANK.repeat(pixels(sized(rect.size()))), unshown: false }
     }
 
     /// ウィンドウの長方形を `rect` にする。大きさが変われば枠は描き直されるので、描いた画素を捨てる。描いた画素があれば、
@@ -94,9 +81,9 @@ impl FrameLayer {
     ///
     /// 手間は範囲の長さに比例する (全体を作らない)。
     pub(super) fn read(&self, client: Rect<i32>, canvas: &[u8], range: core::ops::Range<usize>) -> Vec<u8> {
-        let (offset, size, width) = (self.offset(client), client.size(), self.rect.size().0);
+        let inset = Inset::client(self.rect, client);
         let pixel = |at: usize| {
-            let (from, index) = match inside(at, width, offset, size) {
+            let (from, index) = match inset.index(at) {
                 Some(inner) => (canvas, inner),
                 None => (self.pixels.as_slice(), at),
             };
@@ -114,7 +101,7 @@ impl FrameLayer {
     ///
     /// 手間は `bytes` の長さに比例する。
     pub(super) fn write(&mut self, client: Rect<i32>, canvas: &mut [u8], start: usize, bytes: &[u8]) -> Option<()> {
-        let (offset, size, width) = (self.offset(client), client.size(), self.rect.size().0);
+        let inset = Inset::client(self.rect, client);
         let (pixels, rest) = bytes.as_chunks::<PIXEL>();
         let end = start.checked_add(bytes.len())?;
         if !start.is_multiple_of(PIXEL) || !rest.is_empty() || end > self.pixels.len() {
@@ -122,7 +109,7 @@ impl FrameLayer {
         }
         let mut changed = false;
         for (at, pixel) in (start / PIXEL..).zip(pixels) {
-            if let Some(inner) = inside(at, width, offset, size) {
+            if let Some(inner) = inset.index(at) {
                 if let Some(to) = canvas.as_chunks_mut::<PIXEL>().0.get_mut(inner) {
                     *to = *pixel;
                 }
@@ -133,11 +120,6 @@ impl FrameLayer {
         }
         self.unshown |= changed;
         Some(())
-    }
-
-    /// ウィンドウの左上からクライアントの左上まで (横、縦)。
-    fn offset(&self, client: Rect<i32>) -> (i64, i64) {
-        (i64::from(client.left).saturating_sub(i64::from(self.rect.left)), i64::from(client.top).saturating_sub(i64::from(self.rect.top)))
     }
 }
 
