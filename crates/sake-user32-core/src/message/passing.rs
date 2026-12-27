@@ -80,7 +80,8 @@ pub fn pointee(raw: Raw) -> Pointee {
     match lparam(Sent { message: raw.message, wparam }) {
         Lparam::Plain => Pointee::Same,
         Lparam::Pointed(kind) if kind.sizes().is_some_and(|(narrow, wide)| narrow == wide) => Pointee::Same,
-        Lparam::Pointed(Kind::Struct("UAHMEASUREMENUITEM")) | Lparam::Unknown => Pointee::Unpassable,
+        Lparam::Pointed(Kind::Struct(name)) if name == "UAHMEASUREMENUITEM" => Pointee::Unpassable,
+        Lparam::Unknown => Pointee::Unpassable,
         Lparam::Pointed(kind) => Pointee::Copied(Shape(kind)),
     }
 }

@@ -98,7 +98,8 @@ proptest::proptest! {
     fn the_theme_words_are_read_as_user32_sends_them(message: u64, wparam: u64, lparam: u64) {
         let themed = theme_words(Words { message: 0x031A, wparam: u64::MAX, lparam: 0x8000_0001 });
         proptest::prop_assert_eq!(themed, Ok(Words { message: 0x031A, wparam: u64::from(u32::MAX), lparam: 0xFFFF_FFFF_8000_0001 }));
-        proptest::prop_assert!(theme_words(Words { message: 0x031A, wparam: u64::from(u32::MAX), lparam }).is_err());
+        let widened = theme_words(Words { message: 0x031A, wparam: u64::from(u32::MAX), lparam });
+        proptest::prop_assert!(widened.is_err());
         let words = Words { message, wparam, lparam };
         if message != 0x031A {
             proptest::prop_assert_eq!(theme_words(words), Ok(words));
