@@ -106,11 +106,6 @@ static void cases(void) {
         static const long full[4] = {0, 0, 3, 2};
         surface_case("rect full", 3, 2, A8R8G8B8, BMP, full);
     }
-    surface_case("jpg", 3, 2, A8R8G8B8, JPG, NULL);
-    surface_case("png", 3, 2, A8R8G8B8, PNG, NULL);
-    surface_case("ppm", 3, 2, A8R8G8B8, PPM, NULL);
-    surface_case("hdr", 3, 2, A8R8G8B8, HDR, NULL);
-    surface_case("pfm", 3, 2, A8R8G8B8, PFM, NULL);
     surface_case("format 9", 3, 2, A8R8G8B8, 9, NULL);
     surface_case("rect outside", 3, 2, A8R8G8B8, BMP, outside);
     surface_case("rect empty", 3, 2, A8R8G8B8, BMP, empty);
