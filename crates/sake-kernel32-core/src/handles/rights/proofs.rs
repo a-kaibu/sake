@@ -1,8 +1,8 @@
 //! 待ち合わせのハンドルの権利の、全ての求めた権利についての性質。Windows 実機との照合は guest/syncex.c の縦断試験。
 
 use super::{Kind, Rights};
-use crate::win::args::AccessMask;
-use crate::win::error::WinError;
+use sake_winapi::args::AccessMask;
+use crate::error::WinError;
 
 /// 新しく作ったハンドルは、求めた権利のうち種類の持つものだけを持つ。まとめた権利は写してから数える。
 #[kani::proof]
