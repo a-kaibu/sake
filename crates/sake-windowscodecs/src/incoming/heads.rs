@@ -67,17 +67,13 @@ pub(super) fn bitmapped(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, makin
     Ok(Reply::Return(S_OK))
 }
 
-/// GIF を最初の絵まで読み終えた後。画素は写すときに読む。
+/// GIF を読み終えた後 (OnDemand は最初の絵まで、OnLoad は終わりまで)。画素は写すときに読む。
 ///
 /// # 契約
-/// - 拒む: OnLoad の呼び順と、読めない作りは `UnmeasuredFile`
-/// - 後: デコーダーを書いて S_OK か、流れを返してから断り @test(sake::guests wicstreamgif::the_default_host_matches_windows)
+/// - 拒む: 読めない作りは `UnmeasuredFile`
+/// - 後: デコーダーを書いて S_OK か、流れを返してから断り @test(sake::guests wicstreamgif::the_default_host_matches_windows) @test(sake::guests wicstreamgifl::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-pub(super) fn animated(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, making: Making, base: u64, found: Found) -> Result<Reply, Halt> {
-    if making.on_load {
-        return Err(unsupported(API, WindowscodecsCase::UnmeasuredFile).into());
-    }
-    let animation = Animation::new(found);
+pub(super) fn animated(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, making: Making, base: u64, animation: Animation) -> Result<Reply, Halt> {
     let head = animation.outline();
     let file = match File::read(&head) {
         Ok(file) => file,
@@ -157,7 +153,7 @@ pub(super) fn pictured(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, making
 pub(super) fn given_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Making, result: u32) -> Result<Reply, Halt> {
     match making.opening.give_up(result) {
         Next::Ask(ask) => asked(ctx, ticket, making, ask),
-        Next::Opened(_) | Next::Bitmap(_) | Next::Jpeg(_) | Next::Gif { .. } | Next::Refused(_) | Next::Accepted | Next::Unmeasured => Err(state("断りの呼び順").into()),
+        Next::Opened(_) | Next::Bitmap(_) | Next::Jpeg(_) | Next::Gif { .. } | Next::Animated { .. } | Next::Refused(_) | Next::Accepted | Next::Unmeasured => Err(state("断りの呼び順").into()),
     }
 }
 

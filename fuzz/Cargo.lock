@@ -665,6 +665,7 @@ dependencies = [
  "sake-cng-core",
  "sake-cpu",
  "sake-kernel32",
+ "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-save",
