@@ -9,7 +9,7 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3dx9::cases::D3dx9Case;
 use sake::win::ctx::Ctx;
-use sake::win::kernel32::folders::{Chars, Named, read_path_in};
+use sake_kernel32::folders::{Chars, Named, read_path_in};
 use sake::svc::files::FileKey;
 use crate::d3dcompiler::blob;
 use sake::win::state;

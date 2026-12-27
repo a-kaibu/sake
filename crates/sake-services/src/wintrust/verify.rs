@@ -7,8 +7,9 @@ use sake::win::companions::Deed;
 use sake::win::ctx::Ctx;
 use sake::win::env::abi::{self, Guest};
 use sake::win::error::WinError;
-use sake::win::kernel32::file::{Started, Unstarted, Writers, answer_whole, read_whole};
-use sake::win::kernel32::folders::{Chars, Named};
+use sake::win::kernel32::file::{Started, Unstarted, Writers, read_whole};
+use sake_kernel32::file::answer_whole;
+use sake_kernel32::folders::{Chars, Named, read_path_in};
 use sake::win::leaf::{Finished, called};
 use sake::win::{Answered, Pending, Reply, Whole, state};
 use sake_crypt32_core::authenticode::{self, Status};
@@ -129,7 +130,7 @@ fn verify_trust(ctx: &mut Ctx<'_, '_, Wintrust>, (_window, action, data): (Va, V
     if info_size != FILE_SIZE || opened != 0 || subject != 0 {
         return Err(unsupported(API, WintrustCase::UnreadData));
     }
-    let path = match sake::win::kernel32::folders::read_path_in(&mut ctx.base(), API, name, Chars::Wide)? {
+    let path = match read_path_in(&mut ctx.base(), API, name, Chars::Wide)? {
         Named::Path(path) => path,
         Named::Fail(_) => return Err(unsupported(API, WintrustCase::UnopenableFile)),
         Named::Raise(reply) => return Ok(reply),

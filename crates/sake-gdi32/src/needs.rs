@@ -7,7 +7,7 @@ use sake::guest::{PageLen, Va};
 use sake::host::HostPath;
 use sake::win::ctx::Ctx;
 use sake_kernel32::global;
-use sake::win::kernel32::folders::{Chars, Named};
+use sake_kernel32::folders::{Chars, Named};
 use sake::win::kernel32::vm::Origin;
 
 use super::Gdi;
@@ -65,7 +65,7 @@ pub(super) fn unlock_global(ctx: &mut Ctx<'_, '_, Gdi>, handle: u32) -> Result<(
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, Chars) -> Result<Result<HostPath, sake::win::Reply>, End>)]
 pub(super) fn font_path(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, name: u32, chars: Chars) -> Result<Result<HostPath, sake::win::Reply>, End> {
-    match sake::win::kernel32::folders::read_path_in(&mut ctx.base(), api, name, chars)? {
+    match sake_kernel32::folders::read_path_in(&mut ctx.base(), api, name, chars)? {
         Named::Path(path) => Ok(Ok(path)),
         Named::Raise(reply) => Ok(Err(reply)),
         Named::Fail(_) => Err(sake::win::api::unsupported(api, crate::cases::Gdi32Case::UnmeasuredFontFileName)),
