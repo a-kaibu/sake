@@ -6,6 +6,7 @@ use sake_user32_core::template::ItemClass;
 use super::combo::List;
 use sake::win::args::MessageNumber;
 use sake_geom::Size;
+use sake_user32_core::look::Mark;
 use super::{CBS_AUTOHSCROLL, COMBO_EDIT_STYLE, ETCHED_THICKNESS, ES_AUTOHSCROLL, Mouse, SS_NOTIFY, WS_EX_CLIENTEDGE, WS_EX_STATICEDGE};
 use sake_user32_core::edit_frame::Frame;
 
@@ -50,6 +51,8 @@ pub enum Kind {
         automatic: bool,
         /// 印があるか。
         checked: bool,
+        /// 印の形 (四角のチェックか、丸のラジオボタン)。
+        mark: Mark,
     },
     /// 組の枠 (BS_GROUPBOX)。
     GroupBox,
@@ -157,6 +160,15 @@ impl Kind {
         matches!(self, Self::PushButton { .. } | Self::CheckBox { .. } | Self::OwnerButton)
     }
 
+    /// ラジオボタンか。
+    ///
+    /// # 契約
+    /// - 後: 丸の印のチェックのボタンは真、他は偽 @test(sake::guests radio::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn is_radio(&self) -> bool {
+        matches!(self, Self::CheckBox { mark: Mark::Dot, .. })
+    }
+
     /// WM_GETDLGCODE の答え (lParam が NULL のとき)。
     ///
     /// # 契約
@@ -167,6 +179,7 @@ impl Kind {
         const DLGC_WANTARROWS: u32 = 0x0001;
         const DLGC_WANTALLKEYS: u32 = 0x0004;
         const DLGC_HASSETSEL: u32 = 0x0008;
+        const DLGC_RADIOBUTTON: u32 = 0x0040;
         const DLGC_DEFPUSHBUTTON: u32 = 0x0010;
         const DLGC_UNDEFPUSHBUTTON: u32 = 0x0020;
         const DLGC_WANTCHARS: u32 = 0x0080;
@@ -176,7 +189,8 @@ impl Kind {
             Self::TextStatic | Self::ImageStatic { .. } | Self::IconStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::GroupBox | Self::MessageText => DLGC_STATIC,
             Self::PushButton { default: true } => DLGC_BUTTON | DLGC_DEFPUSHBUTTON,
             Self::PushButton { default: false } => DLGC_BUTTON | DLGC_UNDEFPUSHBUTTON,
-            Self::CheckBox { .. } | Self::OwnerButton => DLGC_BUTTON,
+            Self::CheckBox { mark: Mark::Dot, .. } => DLGC_BUTTON | DLGC_RADIOBUTTON,
+            Self::CheckBox { mark: Mark::Tick, .. } | Self::OwnerButton => DLGC_BUTTON,
             Self::Edit { multiline: true, .. } => DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS | DLGC_WANTALLKEYS,
             Self::Edit { multiline: false, .. } => DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS,
             Self::ComboBox { .. } => DLGC_WANTCHARS | DLGC_WANTARROWS,
@@ -241,4 +255,20 @@ pub(super) fn named(name: &[u16]) -> ItemClass {
     } else {
         ItemClass::Named(lower)
     }
+}
+
+/// ボタンの様式の下位 16 ビット `body` のチェックボックスかラジオボタン。
+///
+/// # 契約
+/// - 拒む: その他のボタンなら `None` @test(sake::guests radio::the_default_host_matches_windows)
+/// - 後: BS_CHECKBOX (2)・BS_AUTOCHECKBOX (3) は四角、BS_RADIOBUTTON (4)・BS_AUTORADIOBUTTON (9) は丸の印で、3 と 9 は自分で印を替える @test(sake::guests radio::the_default_host_matches_windows)
+pub(super) const fn check_button(body: u32) -> Option<Kind> {
+    let (automatic, mark) = match body {
+        2 => (false, Mark::Tick),
+        3 => (true, Mark::Tick),
+        4 => (false, Mark::Dot),
+        9 => (true, Mark::Dot),
+        _ => return None,
+    };
+    Some(Kind::CheckBox { automatic, checked: false, mark })
 }

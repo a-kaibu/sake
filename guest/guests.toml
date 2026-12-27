@@ -7106,6 +7106,11 @@ about = "ダイアログの上の Static・チェックボックス・押しボ�
 golden = true
 
 [[guest]]
+name = "radio"
+about = "自分のクラスの窓の上の自動と手動のラジオボタンの画素と、印と様式とフォーカスの変わり方を確かめるゲスト (`guest/radio.c`)。"
+golden = true
+
+[[guest]]
 name = "defctl"
 about = "DefWindowProcA の WM_CTLCOLOR* と WM_PARENTNOTIFY の既定の処理を確かめるゲスト (`guest/defctl.c`)。"
 golden = true
