@@ -325,11 +325,9 @@ fn set_scroll_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, pos, _): (Hwnd, Scrol
     }
     let old = scroll.memory.shown().absent(Absent::Unset, Ranges::DEFAULT).get(side);
     let range = (Range { pos: pos.0.cast_signed(), ..old }).fitted().ok_or(sake::win::state("覚えた範囲が収まらない"))?;
-    let mut settled = scroll.settle(How::Position, side, range, style).map_err(|case| unsupported(API, refused(case)))?;
-    if style & WS_CHILD != 0 {
-        // 子には題名の欄が無いので描き直さない (guest/childframe.golden)。
-        settled = Settled { draws: 0, ..settled };
-    }
+    let settled = scroll.settle(How::Position, side, range, style).map_err(|case| unsupported(API, refused(case)))?;
+    // 子には題名の欄が無いので描き直さない (guest/childframe.golden)。
+    let settled = if style & WS_CHILD != 0 { Settled { draws: 0, ..settled } } else { settled };
     put(ctx, API, hwnd, &settled, false, Done::Value(old.pos.cast_unsigned()))
 }
 
