@@ -8,7 +8,7 @@ use crate::pen::Pen;
 use crate::surface::Rgb;
 use crate::text::font::{FACE_LEN, Font};
 use crate::{Bitmap, Brush, Device, Format, Gdi, Hgdi, Life, Object, Spare, Surface};
-use super::Deletion;
+use sake_gdi32_core::objects::Deletion;
 
 /// 種類の数: ビットマップ・ペン・ブラシ・フォント。
 const KINDS: usize = 4;

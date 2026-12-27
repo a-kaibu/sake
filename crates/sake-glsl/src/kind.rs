@@ -1,0 +1,119 @@
+//! 値の型と、二つの値の演算の型。
+
+/// 値の型。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// `int` の書かれた数。`float` の組み立ての引数にだけ使える。
+    Int,
+    /// `float`
+    Float,
+    /// `vec2`
+    Vec2,
+    /// `vec3`
+    Vec3,
+    /// `vec4`
+    Vec4,
+    /// `mat4`
+    Mat4,
+}
+
+/// 二つの値の演算。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Operator {
+    /// `+`
+    Add,
+    /// `-`
+    Subtract,
+    /// `*`
+    Multiply,
+    /// `/`
+    Divide,
+}
+
+/// 左右の型。
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Sides {
+    pub(crate) left: Kind,
+    pub(crate) right: Kind,
+}
+
+impl Kind {
+    /// 型の名前から。
+    pub(crate) const fn named(text: &[u8]) -> Option<Self> {
+        match text {
+            b"float" => Some(Self::Float),
+            b"vec2" => Some(Self::Vec2),
+            b"vec3" => Some(Self::Vec3),
+            b"vec4" => Some(Self::Vec4),
+            b"mat4" => Some(Self::Mat4),
+            _ => None,
+        }
+    }
+
+    /// HLSL の型の名前。
+    pub(crate) const fn hlsl(self) -> &'static str {
+        match self {
+            Self::Int => "int",
+            Self::Float => "float",
+            Self::Vec2 => "float2",
+            Self::Vec3 => "float3",
+            Self::Vec4 => "float4",
+            Self::Mat4 => "float4x4",
+        }
+    }
+
+    /// 成分の数。
+    pub(crate) const fn components(self) -> u8 {
+        match self {
+            Self::Int | Self::Float => 1,
+            Self::Vec2 => 2,
+            Self::Vec3 => 3,
+            Self::Vec4 => 4,
+            Self::Mat4 => 16,
+        }
+    }
+
+    /// `components` 個の小数の型。
+    pub(crate) const fn of_components(components: usize) -> Option<Self> {
+        match components {
+            1 => Some(Self::Float),
+            2 => Some(Self::Vec2),
+            3 => Some(Self::Vec3),
+            4 => Some(Self::Vec4),
+            _ => None,
+        }
+    }
+}
+
+impl Operator {
+    /// 演算の字句。
+    pub(crate) const fn mark(self) -> &'static str {
+        match self {
+            Self::Add => "+",
+            Self::Subtract => "-",
+            Self::Multiply => "*",
+            Self::Divide => "/",
+        }
+    }
+
+    /// 線形代数の積か。行列と、行列かベクトルの `*`。
+    pub(crate) fn linear(self, sides: Sides) -> bool {
+        let Sides { left, right } = sides;
+        let matrix = left == Kind::Mat4 || right == Kind::Mat4;
+        let scalar = left == Kind::Float || right == Kind::Float;
+        self == Self::Multiply && matrix && !scalar
+    }
+
+    /// 1.10 と 1.20 の、同じ型か、ベクトルや行列と小数の組の演算の型。`*` だけは行列とベクトルを掛けられる。
+    pub(crate) fn result(self, sides: Sides) -> Option<Kind> {
+        let Sides { left, right } = sides;
+        let multiply = self == Self::Multiply;
+        match (left, right) {
+            (Kind::Int, _) | (_, Kind::Int) => None,
+            (Kind::Mat4, Kind::Vec4) | (Kind::Vec4, Kind::Mat4) => multiply.then_some(Kind::Vec4),
+            (one, Kind::Float) => Some(one),
+            (Kind::Float, other) => Some(other),
+            (one, other) => (one == other).then_some(one),
+        }
+    }
+}

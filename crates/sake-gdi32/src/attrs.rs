@@ -7,9 +7,10 @@ use sake::win::args::{Coord, Hdc, Number, RecordableDc};
 use crate::cases::Gdi32Case;
 use sake::guest::Va;
 use super::api::dc_ref_of;
-use super::pen;
+use super::{object, pen};
+use sake_gdi32_core::objects;
 use sake_gdi32_core::tools::calls as brushes;
-use super::{Hgdi, Object};
+use super::Hgdi;
 use sake::win::step::Guest;
 use sake_kernel32_core::word::Word;
 use sake_gdi32_core::dc::{Dcs, Value};
@@ -42,7 +43,7 @@ pub static APIS: [Api; 26] = [
     api!(Gdi32, "MoveToEx", portable move_to_ex),
     api!(Gdi32, "GetCurrentPositionEx", get_current_position_ex),
     api!(Gdi32, "CreateBrushIndirect", pure(pen::making) brushes::create_brush_indirect),
-    api!(Gdi32, "UnrealizeObject", unrealize_object),
+    api!(Gdi32, "UnrealizeObject", pure(object::table) objects::unrealize_object),
     api!(Gdi32, "SetTextAlign", pure(dcs) calls::set_text_align),
     api!(Gdi32, "GetTextAlign", pure(dcs) calls::get_text_align),
     api!(Gdi32, "SetTextCharacterExtra", pure(dcs) calls::set_text_character_extra),
@@ -151,21 +152,6 @@ fn get_current_position_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (RecordableDc,
         current.place.ask();
     }
     get_position(ctx, "GetCurrentPositionEx", [dc.0, out.get()])
-}
-
-/// # 契約
-/// - 拒む: NULL でもブラシでもペンでもないハンドルなら `Unsupported`
-/// - 後: ブラシ (標準のものも) は TRUE、NULL とペンは FALSE。どれも最後のエラーは変えない @test(sake::guests dcstate::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hgdi,)) -> Result<Reply, End>)]
-fn unrealize_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<Reply, End> {
-    if object.0 == 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    match ctx.dll().get(Hgdi(object.0)) {
-        Some(Object::Brush(_)) => Ok(Reply::Return(TRUE)),
-        Some(Object::Pen(..)) => Ok(Reply::Return(FALSE)),
-        Some(Object::Bitmap(..) | Object::Palette(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Dc(_) | Object::Region(_) | Object::MetaDc(_) | Object::Metafile(_)) | None => Err(unsupported("UnrealizeObject", Gdi32Case::NotBrushOrPen)),
-    }
 }
 
 /// GDI の SaveDC: DC の状態 (面と選んだオブジェクト・clip・属性、全部) をその DC の積み場に写して積み、深さ (1 始まり) を返す。

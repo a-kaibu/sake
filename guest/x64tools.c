@@ -28,6 +28,8 @@ IMPORT HBITMAP WINAPI CreateBitmap(int width, int height, unsigned planes, unsig
 IMPORT HGDIOBJ WINAPI SelectObject(HDC dc, HGDIOBJ object);
 IMPORT BOOL WINAPI DeleteObject(HGDIOBJ object);
 IMPORT HGDIOBJ WINAPI GetStockObject(int which);
+IMPORT DWORD WINAPI GetObjectType(HGDIOBJ object);
+IMPORT BOOL WINAPI UnrealizeObject(HGDIOBJ object);
 IMPORT BOOL WINAPI PatBlt(HDC dc, int x, int y, int width, int height, DWORD rop);
 IMPORT BOOL WINAPI Rectangle(HDC dc, int left, int top, int right, int bottom);
 IMPORT BOOL WINAPI Polygon(HDC dc, const POINT *points, int count);
@@ -107,6 +109,32 @@ static void pens(void) {
     drawn("ExtCreatePen.count", ExtCreatePen(0, 1, &solid, 2, runs));
 }
 
+/* 戻り値と、呼んだ後の最後のエラー。 */
+static void told(const char *name, DWORD value) {
+    DWORD error = GetLastError();
+    line(name, value);
+    line("  error", error);
+    SetLastError(0);
+}
+
+/* 道具の種類と、UnrealizeObject の答え。 */
+static void kinds(void) {
+    HPEN pen = CreatePen(0, 1, 0);
+    HBRUSH brush = CreateSolidBrush(0);
+    told("GetObjectType.pen", GetObjectType(pen));
+    told("GetObjectType.brush", GetObjectType(brush));
+    told("GetObjectType.dc", GetObjectType(dc));
+    told("GetObjectType.stock.pen", GetObjectType(GetStockObject(7)));
+    told("GetObjectType.null", GetObjectType(0));
+    told("UnrealizeObject.brush", UnrealizeObject(brush));
+    told("UnrealizeObject.pen", UnrealizeObject(pen));
+    told("UnrealizeObject.stock", UnrealizeObject(GetStockObject(0)));
+    told("UnrealizeObject.null", UnrealizeObject(0));
+    DeleteObject(pen);
+    told("GetObjectType.deleted", GetObjectType(pen));
+    DeleteObject(brush);
+}
+
 /* 太いペンで、同じ四角形を他の呼び方と継ぎの限りで描く。 */
 static void corners(void) {
     static const POINT square[4] = {{3, 3}, {20, 3}, {20, 20}, {3, 20}};
@@ -156,6 +184,7 @@ void entry(void) {
     pens();
     brushes();
     corners();
+    kinds();
     DeleteDC(dc);
     DeleteObject(bitmap);
     ExitProcess(42);

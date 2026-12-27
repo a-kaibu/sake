@@ -156,7 +156,7 @@ pub(crate) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, command): (Hwnd, S
     }
     let window = own_window(ctx, API, hwnd.0)?;
     let framed = window.window != window.client();
-    let again = command.0 == SW_SHOW || command.0 == SW_SHOWDEFAULT && framed && window.menu.is_none();
+    let again = command.0 == SW_SHOW || command.0 == SW_SHOWDEFAULT && framed && !ctx.dll().bars.has(hwnd);
     if again && !window.visible() && ctx.dll().desktop.activation.active() == Some(hwnd) {
         return show_active(ctx, hwnd);
     }
@@ -299,7 +299,7 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
         return super::maximize::popup(ctx, handle, owner);
     }
     let (width, height) = window.window.size();
-    let shape = framed_show(Framed { menu: window.menu.is_some(), size_pending: window.size_pending, empty: width == 0 && height == 0 });
+    let shape = framed_show(Framed { menu: ctx.dll().bars.has(handle), size_pending: window.size_pending, empty: width == 0 && height == 0 });
     if window.visible() && command == SW_SHOWNORMAL && ctx.dll().desktop.activation.focused() && ctx.dll().desktop.activation.active() == Some(handle) {
         return Ok(Reply::Return(WAS_VISIBLE));
     }
@@ -311,7 +311,7 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     if !ctx.dll().desktop.activation.other_app_front() {
         return Err(unsupported(API, User32Case::ShowFramedForegroundElsewhere));
     }
-    let menu_bar = window.menu.is_some();
+    let menu_bar = ctx.dll().bars.has(handle);
     let size_pending = window.size_pending;
     let client = window.client();
     if let Some(window) = ctx.dll_mut().windows.get_mut(handle) {

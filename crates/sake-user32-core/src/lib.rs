@@ -13,6 +13,7 @@ pub mod accesskeys;
 pub mod atoms;
 pub mod bar;
 pub mod captionicons;
+pub mod windowmenu;
 pub mod caret;
 pub mod cases;
 pub mod batch;
@@ -26,6 +27,7 @@ pub mod color;
 #[cfg(test)]
 mod corners;
 pub mod dialog;
+pub mod dde;
 pub mod dpi;
 pub mod drawtext;
 pub mod edge;

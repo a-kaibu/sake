@@ -7,7 +7,7 @@ proptest::proptest! {
     #[test]
     fn narrowing_keeps_the_low_words(message in proptest::sample::select(vec![0x031A_u64, 0x0400]), wparam: u64, lparam: u64) {
         let mut values = [1, message, wparam, lparam];
-        if narrow_words("DefWindowProcW", &mut values).is_ok() {
+        if narrow_words("DefSubclassProc", &mut values).is_ok() {
             proptest::prop_assert_eq!(values[2] & 0xFFFF_FFFF, wparam & 0xFFFF_FFFF);
             proptest::prop_assert_eq!(values[3] & 0xFFFF_FFFF, lparam & 0xFFFF_FFFF);
         }
@@ -19,7 +19,7 @@ proptest::proptest! {
 fn the_theme_words_keep_their_widening() {
     let call = |message: u64, wparam: u64, lparam: u64| {
         let mut values = [1, message, wparam, lparam];
-        narrow_words("DefWindowProcW", &mut values).map(|()| (values[2], values[3]))
+        narrow_words("DefSubclassProc", &mut values).map(|()| (values[2], values[3]))
     };
     assert_eq!(call(0x031A, u64::MAX, 0x8000_0001), Ok((0xFFFF_FFFF, 0xFFFF_FFFF_8000_0001)));
     assert_eq!(call(0x031A, 7, 9), Ok((7, 9)));
@@ -33,7 +33,7 @@ fn the_theme_words_keep_their_widening() {
 fn a_structure_is_copied_for_the_narrow_function() {
     let call = |message: u32, lparam: u64| {
         let mut args = [Arg::Word(1), Arg::Word(message), Arg::Word(0), Arg::Word(0x1000)];
-        lower("DefWindowProcA", &[1, u64::from(message), 0, lparam], &mut args).map(|()| args[3])
+        lower("DefSubclassProc", &[1, u64::from(message), 0, lparam], &mut args).map(|()| args[3])
     };
     assert_eq!(call(WM_NCCREATE, 0x1000), Ok(Arg::Copy(Copy { at: 0x1000, kind: Kind::Struct("CREATESTRUCTA"), count: 1, direction: Direction::Read })));
     assert_eq!(call(0x000C, 0x1000), Ok(Arg::Word(0x1000)));
@@ -78,4 +78,31 @@ fn the_shapes_are_in_the_type_table() {
     }
     assert!(PLAIN.windows(2).all(|pair| matches!(pair, [(first, last), (next, _)] if first <= last && last < next)));
     assert_eq!(lparam(Sent { message: 0x004E, wparam: 0 }), Lparam::Unknown);
+}
+
+proptest::proptest! {
+    /// 下の 32 ビットに 0 か符号で広げた語は元の語になり、他は拒む。
+    #[test]
+    fn a_word_narrows_only_without_loss(value in proptest::prelude::any::<u32>(), high in proptest::prelude::any::<u32>()) {
+        proptest::prop_assert_eq!(narrow(u64::from(value)), Ok(value));
+        proptest::prop_assert_eq!(narrow(i64::from(value.cast_signed()).cast_unsigned()), Ok(value));
+        let negative = value.cast_signed() < 0;
+        let wide = u64::from(high) << 32 | u64::from(value);
+        proptest::prop_assert_eq!(narrow(wide).is_ok(), high == 0 || (high == u32::MAX && negative));
+    }
+}
+
+proptest::proptest! {
+    /// WM_THEMECHANGED の -1 と 0x80000001 は user32 の形に広げ直し、化ける値は拒み、他の番号は変えない。
+    #[test]
+    fn the_theme_words_are_read_as_user32_sends_them(message: u64, wparam: u64, lparam: u64) {
+        let themed = theme_words(Words { message: 0x031A, wparam: u64::MAX, lparam: 0x8000_0001 });
+        proptest::prop_assert_eq!(themed, Ok(Words { message: 0x031A, wparam: u64::from(u32::MAX), lparam: 0xFFFF_FFFF_8000_0001 }));
+        let widened = theme_words(Words { message: 0x031A, wparam: u64::from(u32::MAX), lparam });
+        proptest::prop_assert!(widened.is_err());
+        let words = Words { message, wparam, lparam };
+        if message != 0x031A {
+            proptest::prop_assert_eq!(theme_words(words), Ok(words));
+        }
+    }
 }

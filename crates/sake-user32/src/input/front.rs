@@ -34,8 +34,8 @@ pub(crate) fn topmost_shown(user: &User) -> bool {
 }
 
 /// メニューと子が無く、最小化も最大化もしていない、見える最上位のウィンドウか。
-const fn plain(window: &crate::Window) -> bool {
-    crate::family::listed(window.family) && window.visible() && window.menu.is_none() && window.children.is_empty() && window.style & 0x2100_0000 == 0
+const fn plain(window: &crate::Window, menu: bool) -> bool {
+    crate::family::listed(window.family) && window.visible() && !menu && window.children.is_empty() && window.style & 0x2100_0000 == 0
 }
 
 /// `root` と、その持たれるウィンドウの全てが [`plain`] か。
@@ -45,7 +45,7 @@ fn plain_group(user: &User, root: Hwnd) -> bool {
         if let Some(window) = user.windows.get(handle)
             && (*handle == root || crate::family::owner(window.family) == Some(root))
         {
-            all = all && plain(window);
+            all = all && plain(window, user.bars.has(*handle));
         }
     }
     all
@@ -79,7 +79,7 @@ pub(crate) fn applies(user: &User, hwnd: Hwnd) -> bool {
     };
     // 持ち主の無いウィンドウは、自分が組の元。
     let root = crate::family::owner(window.family).absent(Absent::NotFound, hwnd);
-    activation.focused() && !activation.behind() && same_thread && plain(window) && plain_group(user, root) && !topmost_shown(user)
+    activation.focused() && !activation.behind() && same_thread && plain(window, user.bars.has(hwnd)) && plain_group(user, root) && !topmost_shown(user)
 }
 
 /// `one` の WM_WINDOWPOSCHANGING の段。

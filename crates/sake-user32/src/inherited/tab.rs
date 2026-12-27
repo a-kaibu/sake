@@ -8,7 +8,6 @@
 //! - TCM_ADJUSTRECT は、左右と下を 4、上を見出しの行の高さ (tmHeight + 9) だけ縮める。
 
 use sake_geom::Size;
-use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -33,7 +32,7 @@ use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCCREA
 use super::super::child::WM_PARENTNOTIFY;
 use super::super::control::WM_SETFONT;
 use super::super::derived::WM_QUERYUISTATE;
-use super::super::defproc::{NF_QUERY, NFR_ANSI, WM_NOTIFYFORMAT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a, WM_SHOWWINDOW};
+use super::super::defproc::{NF_QUERY, WM_NOTIFYFORMAT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a, WM_SHOWWINDOW};
 use super::super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::super::rects::{read_rect_at, write_rect_at};
 use super::super::seq::{self, Check, Done, Effect, Param, Send, Step};
@@ -70,44 +69,6 @@ const NONE: u32 = u32::MAX;
 /// 中身と縁の間と、見出しの行の tmHeight の他の高さ。
 const EDGE: i32 = 4;
 const ROW_EXTRA: i32 = 9;
-
-/// 見出し一つ。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-struct Item {
-    /// 文字。
-    #[save(1)]
-    text: Vec<u8>,
-    /// 像の番号。
-    #[save(2)]
-    image: u32,
-    /// 利用者の値。
-    #[save(3)]
-    param: u32,
-}
-
-/// タブの状態。
-#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
-pub struct Tab {
-    /// 見出し (並びの順)。
-    #[save(1)]
-    items: Vec<Item>,
-    /// 選んだ見出しの位置。
-    #[save(2)]
-    selected: u32,
-    /// WM_SETFONT で覚えたフォント (0 は既定のフォント)。
-    #[save(3)]
-    font: u32,
-    /// Common-Controls 6 の manifest のあるプロセスのタブか。
-    #[save(4, absent = false)]
-    themed: bool,
-}
-
-impl Tab {
-    /// 見出しの文字 (並びの順) と、選んだ見出しか。
-    pub(crate) fn headings(&self) -> impl Iterator<Item = (&[u8], bool)> {
-        (0u32..).zip(&self.items).map(|(at, item)| (&item.text[..], self.selected == at))
-    }
-}
 
 /// WS_CLIPSIBLINGS。
 const WS_CLIPSIBLINGS: u32 = 0x0400_0000;
@@ -196,7 +157,7 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
         // DLGC_WANTARROWS と DLGC_WANTCHARS (guest/sheetshow.golden の tab code)。
         WM_GETDLGCODE => Ok(Reply::Return(0x0081)),
         WM_SETFONT => {
-            state_of(ctx.dll_mut(), holder)?.font = wparam.0;
+            state_of(ctx.dll_mut(), holder)?.restyle(wparam.0);
             Ok(Reply::Return(0))
         }
         TCM_GETITEMCOUNT => Ok(Reply::Return(count(state_of(ctx.dll_mut(), holder)?)?)),
@@ -247,14 +208,14 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }
     let themed = super::super::derived::class::common_controls_6(ctx, API)?;
-    ctx.dll_mut().inherited.insert(hwnd, Inherited::Tab(Tab { themed, ..Tab::default() }));
+    ctx.dll_mut().inherited.insert(hwnd, Inherited::Tab(Tab::new(themed)));
     let ask = |message, wparam, lparam, answer| Step::Send(Send { hwnd: parent, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Equals(answer) });
     // comctl32 のタブは作成で WS_CLIPSIBLINGS を足す (guest/sheetinit.golden のシートのタブ)。
     let clipped = style | WS_CLIPSIBLINGS;
     let styles = [style, if themed { clipped | TCS_HOTTRACK } else { clipped }];
     let [before, change, after] = restyle(hwnd, GWL_STYLE, styles);
     let steps = vec![
-        ask(WM_NOTIFYFORMAT, hwnd.0, NF_QUERY, NFR_ANSI),
+        Step::Send(Send { hwnd: parent, message: WM_NOTIFYFORMAT, wparam: Param::Value(hwnd.0), lparam: Param::Value(NF_QUERY), check: Check::Nothing }),
         Step::Succeed,
         ask(WM_QUERYUISTATE, 0, 0, 0),
         before,
@@ -324,6 +285,7 @@ fn paint(ctx: &mut Ctx<'_, '_, User>, holder: Holder, dc: u32) -> Result<Reply, 
     let tab = state_of(ctx.dll_mut(), holder)?;
     let texts: Vec<Vec<u8>> = tab.items.iter().map(|item| item.text.clone()).collect();
     let selected = sake::guest::host_len(tab.selected);
+    state_of(ctx.dll_mut(), holder)?.drawn(&items);
     let focused = super::super::child::focused(ctx.dll(), holder.hwnd);
     let draws = sake_user32_core::tab::paint(client, &items, selected, focused).ok_or_else(refuse)?;
     let mut ops = Vec::with_capacity(draws.len());
@@ -418,6 +380,9 @@ fn get(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32, out: u32, [mask,
     Ok(Reply::Return(TRUE))
 }
 
+mod state;
+pub use state::Tab;
+use state::Item;
 mod insert;
 use insert::insert;
 pub(crate) mod input;
@@ -425,16 +390,3 @@ mod selection;
 use selection::count;
 #[cfg(kani)]
 pub(super) use selection::select;
-
-#[cfg(test)]
-mod tests {
-    use super::{Item, Tab};
-
-    /// 画面の木が読む見出しは、並びの順の文字と、選んだ一つ。
-    #[test]
-    fn headings_name_the_selected_one() {
-        let item = |text: &[u8]| Item { text: text.to_vec(), image: 0, param: 0 };
-        let tab = Tab { items: vec![item(b"General"), item(b"&Sound")], selected: 1, ..Tab::default() };
-        assert_eq!(tab.headings().collect::<Vec<_>>(), [(&b"General"[..], false), (&b"&Sound"[..], true)]);
-    }
-}
