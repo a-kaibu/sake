@@ -430,5 +430,5 @@ pub(super) fn post_rendering(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd
     let time = super::TickCount::at(ctx.now());
     let pt = ctx.dll().desktop.cursor;
     let (user, _, env) = ctx.parts();
-    super::msg::post(user, env, thread, super::Message { hwnd: hwnd.0, message: super::defproc::WM_DWMNCRENDERINGCHANGED, wparam: u32::from(drawn), lparam: 0, time, pt })
+    super::msg::post(user, env, thread, super::Message { hwnd: hwnd.0, message: super::defproc::WM_DWMNCRENDERINGCHANGED, wparam: u64::from(drawn), lparam: 0, time, pt })
 }

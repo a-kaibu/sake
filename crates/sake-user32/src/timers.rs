@@ -67,6 +67,6 @@ impl User {
         let pt = self.desktop.cursor;
         let taking = Taking { thread, remove, now, accepts: |hwnd| filter.accepts(Hwnd(hwnd), WM_TIMER), interrupt: interrupt_at_or_after };
         let due = take(&mut self.timers, &taking)?;
-        Some(Message { hwnd: due.hwnd, message: WM_TIMER, wparam: due.id, lparam: due.proc_addr, time: TickCount::at(now), pt })
+        Some(Message { hwnd: due.hwnd, message: WM_TIMER, wparam: u64::from(due.id), lparam: u64::from(due.proc_addr), time: TickCount::at(now), pt })
     }
 }

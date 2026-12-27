@@ -209,7 +209,7 @@ fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, me
         Out::Press(hwnd) => return super::inherited::listview::deliver(ctx, thread, hwnd, message),
     };
     let eip = ctx.at().eip;
-    if let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), msg, &message.to_bytes()).or_fault()? {
+    if let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), msg, &message.to_bytes(sake::win::word::Word::Narrow)).or_fault()? {
         return Ok(Reply::Raise(access_violation(eip, fault)));
     }
     let taken = super::hook::Taken { msg: msg.get(), get: matches!(retrieve.how, How::Get), removed: retrieve.removes() };
@@ -568,7 +568,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, ser
         }
         Kind::Mouse { button: None, .. } | Kind::Wheel { .. } | Kind::Leave | Kind::Raw(_) => {}
     }
-    let raw = if let Kind::Raw(raw) = entry.kind { Some((entry.message.lparam, raw)) } else { None };
+    let raw = if let Kind::Raw(raw) = entry.kind { Some((crate::message::words("GetMessageA", entry.message)?.lparam, raw)) } else { None };
     match fate {
         Fate::Deliver => deliver(ctx, thread, retrieve, hit.message(message), Carried { extra: entry.extra, raw }),
         Fate::Discard => retrieve_with(ctx, thread, retrieve.at(Stage::Fresh)),
