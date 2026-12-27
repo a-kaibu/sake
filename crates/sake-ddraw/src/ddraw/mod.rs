@@ -173,6 +173,8 @@ pub struct Ddraw {
     pub(crate) objects: BTreeMap<u32, Object>,
     /// 作ったオブジェクトの数 (次のオブジェクトの [`Object::serial`])。
     pub(crate) made: u64,
+    /// SwapTextureHandles で入れ替えたテクスチャのハンドル。
+    pub(crate) handles: sake_ddraw_core::handles::Handles,
 }
 
 pub(crate) use sake_ddraw_core::creation::{DDSCAPS_ZBUFFER, DDSCAPS_PRIMARYSURFACE, DDSCAPS_TEXTURE, DDSCAPS_3DDEVICE, DDSCAPS_VIDEOMEMORY, DDSCAPS_LOCALVIDMEM};

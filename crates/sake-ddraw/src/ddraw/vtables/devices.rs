@@ -1,5 +1,6 @@
 //! IDirect3DDevice の表。
 
+use super::super::d3d::first::swap_texture_handles;
 use super::super::ask::query_interface_child;
 use super::super::refs::add_ref;
 use super::super::cover::release;
@@ -79,17 +80,17 @@ pub static IDIRECT3DDEVICE: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::Release", release)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::Initialize", initialize_device_first)),
-        Slot::Missing("IDirect3DDevice::GetCaps"),
-        Slot::Missing("IDirect3DDevice::SwapTextureHandles"),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::GetCaps", get_caps_early)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::SwapTextureHandles", swap_texture_handles)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::CreateExecuteBuffer", create_execute_buffer)),
-        Slot::Missing("IDirect3DDevice::GetStats"),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::GetStats", get_stats_early)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::Execute", execute)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::AddViewport", add_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::DeleteViewport", delete_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::NextViewport", next_viewport)),
         Slot::Missing("IDirect3DDevice::Pick"),
         Slot::Missing("IDirect3DDevice::GetPickRecords"),
-        Slot::Missing("IDirect3DDevice::EnumTextureFormats"),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::EnumTextureFormats", enum_texture_formats_early)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::CreateMatrix", create_matrix)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::SetMatrix", set_matrix)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::GetMatrix", get_matrix)),
@@ -109,7 +110,7 @@ pub static IDIRECT3DDEVICE2: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::Release", release)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::GetCaps", get_caps_early)),
-        Slot::Missing("IDirect3DDevice2::SwapTextureHandles"),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice2::SwapTextureHandles", swap_texture_handles)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::GetStats", get_stats_early)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::AddViewport", add_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::DeleteViewport", delete_viewport)),
