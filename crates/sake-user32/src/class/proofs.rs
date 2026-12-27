@@ -20,7 +20,7 @@ fn user_wide_class_descriptor_words() {
     let bytes: u32 = kani::any();
     let class = super::Class {
         encoding: Encoding::Wide, key: Box::default(), name: Vec::new(), atom: 0xc000, instance, proc_addr, style, window_extra,
-        icons: super::icon::ClassIcons::registered(icon, 0), background, cursor, menu_name: None, windows: Usage::default(),
+        icons: super::icon::ClassIcons::registered(super::icon::Registration { big: icon, small: 0 }), background, cursor, menu_name: None, windows: Usage::default(),
     };
     let [size, s, p, class_extra, extra, owner, i, c, brush, menu, asked, small] = super::wide_info(&class, sake::win::args::Hinstance(instance), bytes, name);
     assert_eq!((size, class_extra, menu, small), (48, bytes, 0, 0));
@@ -71,7 +71,7 @@ fn user_ordinary_wide_class_layout() {
 fn user_class_icons_registered() {
     use crate::class::icon::{ClassIcons, Small};
     let (big, small): (u32, u32) = (kani::any(), kani::any());
-    let icons = ClassIcons::registered(big, small);
+    let icons = ClassIcons::registered(super::icon::Registration { big, small });
     assert!(icons.big == big && !icons.replaced);
     assert_eq!(icons.small, if small == 0 { Small::Missing } else { Small::Given(small) });
 }

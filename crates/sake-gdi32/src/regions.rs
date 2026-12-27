@@ -5,6 +5,7 @@
 use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::{Point, Size};
 use sake_num::Clamped;
+use sake_gdi32_core::regions::{Array, data_len, element, header_rects, is_identity, rect_bytes, region_data};
 use sake::win::args::{Coord, DataLength, Extent, Hrgn, Number};
 use crate::cases::Gdi32Case;
 use sake::guest::Va;
@@ -53,11 +54,6 @@ pub fn complexity(region: &Region) -> u32 {
         1 => SIMPLEREGION,
         _ => COMPLEXREGION,
     }
-}
-
-/// i64 を i32 に潰す (領域の座標は i32 から来るが、ずらしで溢れうるので両端に潰す)。
-fn clamp32(v: i64) -> i32 {
-    i32::clamped(v)
 }
 
 /// 領域のオブジェクトを登録する。
@@ -223,9 +219,6 @@ fn equal_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (a, b): (Hrgn, Hrgn)) -> Result<Reply, 
     Ok(Reply::Return(u32::from(ra.points() == rb.points())))
 }
 
-/// RGNDATAHEADER の大きさ。
-const RGNDATA_HEADER: u32 = 32;
-
 /// 0 か NULL なら必要な大きさ。他は RGNDATAHEADER と矩形の並びを書いて書いた大きさ。NULL の領域なら 0。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hrgn, DataLength, Va)) -> Result<Reply, End>)]
 fn get_region_data(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, count, data): (Hrgn, DataLength, Va)) -> Result<Reply, End> {
@@ -235,27 +228,15 @@ fn get_region_data(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, count, data): (Hrgn, DataLe
     }
     let region = ctx.dll().region(Hgdi(rgn.0)).ok_or(unsupported(API, Gdi32Case::NotRegion))?.clone();
     let rects = u32::clamped(region.points().areas().len());
-    let size = RGNDATA_HEADER.saturating_add(rects.saturating_mul(16));
+    let size = data_len(rects);
     if count.0 == 0 || data.get() == 0 {
         return Ok(Reply::Return(size));
     }
     if count.0 < size {
         return Err(unsupported(API, Gdi32Case::SizeTooSmall));
     }
-    let mut bytes = Vec::with_capacity(sake::guest::host_len(size));
     let bound = region.bounds().absent(Absent::Empty, Area { left: 0, top: 0, right: 0, bottom: 0 });
-    // nRgnSize は矩形の並びだけの大きさ (見出しを入れない — guest/gdirgn.golden の hdr)。
-    for word in [RGNDATA_HEADER, 1, rects, rects.saturating_mul(16)] {
-        bytes.extend_from_slice(&word.to_le_bytes());
-    }
-    for word in [bound.left, bound.top, bound.right, bound.bottom] {
-        bytes.extend_from_slice(&clamp32(word).to_le_bytes());
-    }
-    for area in region.points().areas() {
-        for word in [area.left, area.top, area.right, area.bottom] {
-            bytes.extend_from_slice(&clamp32(word).to_le_bytes());
-        }
-    }
+    let bytes = region_data(region.points().areas(), bound);
     if ctx.write_or_raise(data, &bytes)?.is_err() {
         return Err(unsupported(API, Gdi32Case::UnwritableOut));
     }
@@ -271,10 +252,7 @@ fn get_rgn_box(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, rect): (Hrgn, Va)) -> Result<Re
     }
     let region = ctx.dll().region(Hgdi(rgn.0)).ok_or(unsupported(API, Gdi32Case::NotRegion))?.clone();
     let bound = region.bounds().absent(Absent::Empty, Area { left: 0, top: 0, right: 0, bottom: 0 });
-    let mut bytes = Vec::with_capacity(16);
-    for word in [bound.left, bound.top, bound.right, bound.bottom] {
-        bytes.extend_from_slice(&clamp32(word).to_le_bytes());
-    }
+    let bytes = rect_bytes(bound);
     if ctx.write_or_raise(rect, &bytes)?.is_err() {
         return Err(unsupported(API, Gdi32Case::UnwritableRect));
     }
@@ -305,7 +283,7 @@ fn create_polygon_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (points, count, mode): (Va, Da
 fn polygon_lengths(ctx: &mut Ctx<'_, '_, Gdi>, counts: Va, polygons: i32) -> Result<Option<Vec<i32>>, End> {
     let mut lengths = Vec::new();
     for i in 0..polygons.cast_unsigned() {
-        let Ok(bytes) = ctx.read_or_raise::<[u8; 4]>(counts.wrapping_add(i.wrapping_mul(4)))? else { return Ok(None) };
+        let Ok(bytes) = ctx.read_or_raise::<[u8; 4]>(Va::new(element(Array { base: counts.get(), stride: 4 }, i)))? else { return Ok(None) };
         lengths.push(i32::from_le_bytes(bytes));
     }
     Ok(Some(lengths))
@@ -334,7 +312,7 @@ fn create_poly_polygon_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (points, counts, polygons
     for &length in &lengths {
         let count = length.max(0).cast_unsigned();
         let Some(corners) = corners(ctx, from, count)? else { return Ok(Reply::Return(0)) };
-        from = from.wrapping_add(count.wrapping_mul(8));
+        from = Va::new(element(Array { base: from.get(), stride: 8 }, count));
         loops.push(corners);
     }
     if lengths.iter().any(|&length| length < 2) {
@@ -354,7 +332,7 @@ fn create_poly_polygon_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (points, counts, polygons
 fn corners(ctx: &mut Ctx<'_, '_, Gdi>, points: Va, count: u32) -> Result<Option<Vec<(i32, i32)>>, End> {
     let mut found = Vec::new();
     for i in 0..count {
-        let Ok(bytes) = ctx.read_or_raise::<[u8; 8]>(points.wrapping_add(i.wrapping_mul(8)))? else { return Ok(None) };
+        let Ok(bytes) = ctx.read_or_raise::<[u8; 8]>(Va::new(element(Array { base: points.get(), stride: 8 }, i)))? else { return Ok(None) };
         found.push((sake::win::api::le_i32_at(&bytes, 0), sake::win::api::le_i32_at(&bytes, 1)));
     }
     Ok(Some(found))
@@ -388,8 +366,7 @@ fn ext_create_region(ctx: &mut Ctx<'_, '_, Gdi>, (xform, count, data): (Va, Data
         // 単位行列 (eM11=eM22=1.0f、他は 0) だけ通す。
         
         let Ok(bytes) = ctx.read_or_raise::<[u8; 24]>(xform)? else { return Err(unsupported(API, Gdi32Case::UnreadableXform)) };
-        let f32at = |i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map(f32::from_le_bytes);
-        let identity = f32at(0) == Some(1.0) && f32at(3) == Some(1.0) && f32at(1) == Some(0.0) && f32at(2) == Some(0.0) && f32at(4) == Some(0.0) && f32at(5) == Some(0.0);
+        let identity = is_identity(&bytes);
         if !identity {
             return Err(unsupported(API, Gdi32Case::NonIdentityXform));
         }
@@ -403,16 +380,15 @@ fn ext_create_region(ctx: &mut Ctx<'_, '_, Gdi>, (xform, count, data): (Va, Data
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
-    let dword = |bytes: &[u8], i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map(u32::from_le_bytes).absent(Absent::PastEnd, 0);
-    let nrects = dword(&header, 2);
-    let need = 32u32.saturating_add(nrects.saturating_mul(16));
+    let nrects = header_rects(&header);
+    let need = data_len(nrects);
     if count.0 < need {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     let mut rows = Vec::new();
     let mut i = 0u32;
     while i < nrects {
-        let addr = data.wrapping_add(32).wrapping_add(i.wrapping_mul(16));
+        let addr = Va::new(element(Array { base: data.wrapping_add(32).get(), stride: 16 }, i));
         let Ok([left, top, right, bottom]) = read_rect_16(ctx.core().process, ctx.env(), at, addr.get())? else { return Err(unsupported(API, Gdi32Case::UnreadableRectangle)) };
         if right > left && bottom > top {
             rows.push(Area { left: i64::from(left), top: i64::from(top), right: i64::from(right), bottom: i64::from(bottom) });

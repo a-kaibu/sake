@@ -1,6 +1,6 @@
 //! ビットマップの模様のブラシの証明。
 
-use super::{Reading, lead, pixel, wrap};
+use super::{Axis, Reading, Run, Step, lead, pixel, wrap};
 
 /// 模様の中の位置: 任意の 8 ビットの座標・原点・大きさで、模様の中に入り、原点からの差とは大きさの倍数だけ違う。
 #[kani::proof]
@@ -9,7 +9,7 @@ use super::{Reading, lead, pixel, wrap};
 fn gdi_tile_wrap() {
     let (at, origin, size, times): (u8, i8, u8, i16) = kani::any();
     kani::assume(size > 0 && times >= -128 && times <= 383);
-    let wrapped = wrap(u32::from(at), i32::from(origin), u32::from(size));
+    let wrapped = wrap(u32::from(at), Axis { origin: i32::from(origin), size: u32::from(size) });
     assert!(wrapped < u32::from(size));
     let inside = wrapped.cast_signed();
     // 商 times は -128 から 383 に入るので、余りの形に書ける組は一つだけ。
@@ -28,10 +28,10 @@ fn gdi_tile_lead() {
     kani::assume(size > 0 && step >= 1 && step <= 4);
     let (left, origin, size) = (u32::from(left), i32::from(origin), u32::from(size));
     let reading = if kani::any() { Reading::Plain } else { Reading::Mixed };
-    let start = lead(left, origin, size, step, reading);
+    let start = lead(left, Axis { origin, size }, Step(step), reading);
     assert!(start < size * step);
     if i64::from(left) >= i64::from(origin) || (reading == Reading::Plain && size > 3) {
-        assert_eq!(start, wrap(left, origin, size) * step);
+        assert_eq!(start, wrap(left, Axis { origin, size }) * step);
     }
 }
 
@@ -62,5 +62,5 @@ fn gdi_tile_pixel() {
     let from: u8 = kani::any();
     let from = usize::from(from);
     let read = u32::from_le_bytes([bytes[from % 9], bytes[(from + 1) % 9], bytes[(from + 2) % 9], 0]);
-    assert_eq!(pixel(&row, from as u32, 3, 3), read);
+    assert_eq!(pixel(&row, from as u32, Run { size: 3, step: Step(3) }), read);
 }
