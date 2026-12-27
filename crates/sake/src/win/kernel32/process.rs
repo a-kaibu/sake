@@ -10,6 +10,7 @@
 //! "WinSta0\Default"、題は実行ファイルのパス、標準のハンドルは `GetStdHandle` と同じ、他は 0
 //! (guest/modules.golden)。
 
+use sake_kernel32_core::memory::regions::Region;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_kernel32_core::process::append_wide;
@@ -126,7 +127,7 @@ impl Windows {
             Err(resource) => return Ok(Err(resource)),
         };
         abi::write_bytes(self.core.process, env, block, &text).or_fault()?.map_err(|_| state("コマンド行を書けない"))?;
-        let at = |offset: u32| block.get().checked_add(offset).ok_or(state("コマンド行の位置"));
+        let at = |offset: u32| Region { base: block.get(), len: offset }.end().ok_or(state("コマンド行の位置"));
         self.own.kernel32.process_text = Process { exe_path, exe_ansi, command_line: block.get(), command_line_wide: at(command_wide_at)?, desktop: at(desktop_at)?, title: at(title_at)?, desktop_wide: at(desktop_wide_at)?, title_wide: at(title_wide_at)? };
         Ok(Ok(()))
     }

@@ -5,6 +5,8 @@
 //! から、続けて実行したのと同じ結果になる。crates/sake/tests/profile.rs が、計測した実行と
 //! 計測しない実行の終わり方・命令の数・出力が同じことを確かめる。
 
+use sake_kernel32_core::counts::Tally;
+use sake_kernel32_core::counts::Since;
 use crate::win::leaf::Leaves;
 use kome::{Effect, Instant, RunPermit};
 use sake_cpu::Cpu;
@@ -133,7 +135,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
         let thread = permit.thread();
         let mut total = 0u64;
         loop {
-            let chunk = budget.saturating_sub(total).min(interval);
+            let chunk = Since { from: total, to: budget }.passed().min(interval);
             // 標本は同じスレッドが間隔の命令を実行するたびに取る (API の出入りで短く分かれた実行の区切り
             // ごとに取ると、標本を読む時間が実行を何倍も上回る)。間の実行は最後の標本の連なりの枠に入れる。
             let frames = match self.observed.last_sample.take() {
@@ -165,9 +167,9 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
                 Ok(ran) => ran,
                 Err(error) => return (Err(error), broken, fault),
             };
-            total = total.saturating_add(ran.steps);
+            total = Tally { sum: total, more: ran.steps }.total();
             if let Some(mut last) = self.observed.last_sample.take() {
-                last.since = last.since.saturating_add(ran.steps);
+                last.since = Tally { sum: last.since, more: ran.steps }.total();
                 self.observed.last_sample = Some(last);
             }
             let more = broken.is_none() && matches!(ran.exit, Exit::Budget) && ran.steps >= chunk && total < budget;

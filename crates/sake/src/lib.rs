@@ -27,12 +27,12 @@ extern crate sake_unit_macros;
 
 pub mod compat;
 pub mod end;
-pub mod host;
+pub use sake_host as host;
 pub mod load;
 pub use sake_pe as pe;
 pub mod run;
 pub mod session;
-pub mod svc;
+pub use sake_winfiles as svc;
 pub use sake_text as text;
 #[cfg(feature = "unit")]
 pub mod unit;

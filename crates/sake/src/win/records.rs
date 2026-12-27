@@ -5,6 +5,7 @@
 //! 記録は、スレッドが終わっていてハンドルも無くなったときに一度だけ消え、そのとき終了の資源を返す
 //! ([`Records::finish`] と [`Records::close`] のどちらが最後でも同じ)。
 
+use sake_kernel32_core::counts::Tally;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::{BTreeMap, BTreeSet};
@@ -262,8 +263,8 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     #[flux_rs::spec(fn(&mut Self, u32, u64) -> Option<()>)]
     pub(super) fn charge(&mut self, id: u32, nanos: u64) -> Option<()> {
         let record = self.by_id.get_mut(&id)?;
-        record.life.spent = record.life.spent.saturating_add(nanos);
-        self.life.spent = self.life.spent.saturating_add(nanos);
+        record.life.spent = Tally { sum: record.life.spent, more: nanos }.total();
+        self.life.spent = Tally { sum: self.life.spent, more: nanos }.total();
         Some(())
     }
 

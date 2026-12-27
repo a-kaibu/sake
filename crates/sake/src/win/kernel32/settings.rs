@@ -9,6 +9,8 @@
 //!
 //! sake のスレッドの進め方と画面はこれらで変わらないので、設定は覚えて答えるだけ。
 
+use sake_kernel32_core::counts::RoundUp;
+use sake_kernel32_core::memory::regions::At;
 use sake_save::Save;
 use crate::win::kernel32::class::Class;
 use crate::win::PAGE;
@@ -102,8 +104,8 @@ impl Habits {
     /// - 後: 保証は、前の保証とページに切り上げた `asked` の大きい方。真 @kani(stack_guarantees)
     #[flux_rs::spec(fn(&mut Self, u32, core::ops::Range<u32>) -> bool)]
     pub const fn guarantee(&mut self, asked: u32, stack: core::ops::Range<u32>) -> bool {
-        let room = stack.end.wrapping_sub(stack.start);
-        let Some(rounded) = asked.checked_next_multiple_of(PAGE) else { return false };
+        let room = At { base: stack.end, offset: stack.start }.back();
+        let Some(rounded) = RoundUp { value: asked, unit: PAGE }.apply() else { return false };
         if rounded >= room.saturating_sub(GUARANTEE_MARGIN) {
             return false;
         }

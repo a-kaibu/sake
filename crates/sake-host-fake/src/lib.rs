@@ -14,7 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
 use sake::host::{FileIdentity, Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Relocate, Relocation, Sound, SoundStream, Speaker, Screen, Frame, Border, Namespace, Transfers, StorageError, Stream, Written, Ticket, Transfer};
-use sake::svc::audio::Ring;
+use sake::host::ring::Ring;
 use sake::guest::{host_len, len64};
 use sake::run::{Drives, Options, Outcome, Program, Reference, run_program};
 use sake::win::leaf::Leaves;

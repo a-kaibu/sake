@@ -7458,6 +7458,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "listkeys"
+about = "隠れた SysListView32 がキーで何をするかを問うゲスト (`guest/listkeys.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "listview"
 about = "SysListView32 の列と項目と選びの状態と、親へ送る知らせを問うゲスト (`guest/listview.c`)。"
 golden = true
@@ -8080,6 +8086,12 @@ exit = 42
 [[guest]]
 name = "d2dlevelmid"
 about = "Direct2D の ClearType の強さの中間の値の字の画素のゲスト (`guest/d2dlevelmid.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dline"
+about = "Direct2D の DrawLine と角の丸い長方形を塗り・引いた画素のゲスト (`guest/d2dline.c`)。"
 golden = true
 exit = 42
 
@@ -12203,6 +12215,12 @@ about = "TrackPopupMenu の追跡の間に持ち主が受けるメッセージ�
 golden = true
 codepage = 1252
 undrawn_menus = true
+
+[[guest]]
+name = "showpopinit"
+about = "持ち主のある見えるポップアップが WM_CREATE の中で子のボタンを作るゲスト (`guest/showpopinit.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "showpopup"
