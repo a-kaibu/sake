@@ -34,7 +34,7 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Dll, api, unsupported};
-use sake::win::args::{ComObject, DataLength};
+use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::companions::Deed;
@@ -46,7 +46,9 @@ mod streams;
 mod methods;
 
 pub(super) use streams::{discard, file_flow, from_file, from_stream, of_stream, searched};
-use methods::{copy_whole_palette, get_container_format, get_file_contexts, get_file_metadata, get_file_thumbnail, get_preview};
+use methods::{copy_whole_palette, get_file_metadata};
+pub(super) use methods::decoders;
+use sake_windowscodecs_core::decoder::calls;
 
 /// IWICBitmapDecoder。並びは wincodec.h の宣言の順。
 pub static IWICBITMAPDECODER: Interface = Interface {
@@ -58,13 +60,13 @@ pub static IWICBITMAPDECODER: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
         Slot::Missing("IWICBitmapDecoder::QueryCapability"),
         Slot::Missing("IWICBitmapDecoder::Initialize"),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetContainerFormat", get_container_format)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetContainerFormat", pure(decoders) calls::get_container_format)),
         Slot::Missing("IWICBitmapDecoder::GetDecoderInfo"),
         Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::CopyPalette", copy_whole_palette)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetMetadataQueryReader", get_file_metadata)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetPreview", get_preview)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetColorContexts", get_file_contexts)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetThumbnail", get_file_thumbnail)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetPreview", pure(decoders) calls::get_preview)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetColorContexts", pure(decoders) calls::get_color_contexts)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetThumbnail", pure(decoders) calls::get_thumbnail)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetFrameCount", frames::get_frame_count)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetFrame", frames::get_frame)),
     ],
