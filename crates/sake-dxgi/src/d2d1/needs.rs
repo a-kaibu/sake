@@ -25,6 +25,9 @@ use crate::dxgi::private;
 use sake::win::state;
 use sake::win::args::Hwnd;
 
+mod dc;
+pub(super) use dc::{dc_clip, dc_shift, dc_size, is_dc, read_dc, write_dc};
+
 /// ウィンドウ `hwnd` のクライアント領域の大きさ (user32 のウィンドウの表)。無ければ `None`。
 ///
 /// # 契約

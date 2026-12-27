@@ -8215,6 +8215,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2ddc"
+about = "Direct2D の DC の描画先 (CreateDCRenderTarget と BindDC) のゲスト (`guest/d2ddc.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dbrush"
 about = "Direct2D の単色と線形グラデーションのブラシと色の並びの作り方、照会、参照の数、値の変え方のゲスト (`guest/d2dbrush.c`)。"
 golden = true

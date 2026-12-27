@@ -24,6 +24,18 @@ fn d2d_window_targets() {
     assert!(known_window(Window { kind, usage, level, present }) == (kind < 3 && usage < 4 && present < 4 && [0, 0x9100, 0xA000].contains(&level)));
 }
 
+/// 全ての番号: DC の描画先は BGRA の掛けた色か見ない色だけ。
+#[kani::proof]
+#[kani::unwind(12)]
+fn d2d_dc_targets() {
+    let (code, alpha): (u32, u32) = (kani::any(), kani::any());
+    match dc_format(Requested { code, alpha }) {
+        Ok(Ok(format)) => assert!(code == BGRA && matches!(alpha, 1 | 3) && format.code == code && format.alpha == alpha),
+        Ok(Err(failure)) => assert!(failure == UNSUPPORTED_FORMAT && (code == 0 || code == RGBA || matches!(alpha, 0 | 2))),
+        Err(_) => assert!(code != BGRA || alpha > 3),
+    }
+}
+
 /// 全ての番号: 合わせた描画先は、頼まない形式と透けに親の形式と掛けた色を使い、作れる形式は同じ番号のビットマップにも作れる。
 #[kani::proof]
 #[kani::unwind(16)]
