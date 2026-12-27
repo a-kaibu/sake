@@ -34,8 +34,6 @@ pub struct Integer {
 ///
 /// # 契約
 /// - 後: 英字と下線だけ @kani(d3dcompiler_preprocess_scan)
-///
-/// 篩型で絞らない: どのバイトでも
 const fn head(byte: u8) -> bool {
     byte.is_ascii_alphabetic() || byte == b'_'
 }
@@ -44,8 +42,6 @@ const fn head(byte: u8) -> bool {
 ///
 /// # 契約
 /// - 後: 英数字と下線だけ @kani(d3dcompiler_preprocess_scan)
-///
-/// 篩型で絞らない: どのバイトでも
 const fn inner(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_'
 }
@@ -61,8 +57,6 @@ fn run(bytes: &[u8], from: usize, wanted: fn(u8) -> bool) -> usize {
 /// # 契約
 /// - 拒む: 名前で始まらなければ `None`
 /// - 後: 名前の長さ。ソースの最後の `::` は名前に含み、先頭の `::` は 1 字だけの名前がソースの最後にあるときはつながない @test(sake::guests d3dpretok::the_default_host_matches_windows) @kani(d3dcompiler_preprocess_scan)
-///
-/// 篩型で絞らない: 中身はどの値でも
 fn word(bytes: &[u8]) -> Option<usize> {
     let mut end = match bytes {
         [b':', b':', first, _, ..] if head(*first) => 2,
@@ -87,8 +81,6 @@ fn word(bytes: &[u8]) -> Option<usize> {
 /// # 契約
 /// - 拒む: 数字のある指数部でなければ `None`
 /// - 後: 指数部の終わり @kani(d3dcompiler_preprocess_scan)
-///
-/// 篩型で絞らない: 中身も位置もどの値でも
 fn exponent(bytes: &[u8], at: usize) -> Option<usize> {
     if !matches!(bytes.get(at), Some(b'e' | b'E')) {
         return None;
@@ -104,8 +96,6 @@ fn exponent(bytes: &[u8], at: usize) -> Option<usize> {
 /// # 契約
 /// - 拒む: 点も指数部も無いか、数字が無ければ `None`
 /// - 後: 後ろの 1 字の型も含む長さ @test(sake::guests d3dpretok::the_default_host_matches_windows) @kani(d3dcompiler_preprocess_scan)
-///
-/// 篩型で絞らない: 中身はどの値でも
 fn float(bytes: &[u8]) -> Option<usize> {
     const NAMED: [&[u8]; 4] = [b"1.#INF", b"1.#IND", b"1.#QNAN", b"1.#SNAN"];
     let whole = run(bytes, 0, |byte| byte.is_ascii_digit());
@@ -131,8 +121,6 @@ fn float(bytes: &[u8]) -> Option<usize> {
 /// # 契約
 /// - 拒む: 数字で始まらなければ `None`
 /// - 後: `0x` は小文字だけで、後ろに桁が無ければ 0 だけの整数。0 で始まる 0 から 7 の並びは 8 進で、0 だけなら 10 進。型は `u` と `l` を 1 つずつまで @test(sake::guests d3dpretok::the_default_host_matches_windows) @kani(d3dcompiler_preprocess_scan)
-///
-/// 篩型で絞らない: 中身はどの値でも
 fn integer(bytes: &[u8]) -> Option<(Radix, (usize, usize), usize)> {
     let (radix, digits) = match bytes {
         [b'0', b'x', next, ..] if next.is_ascii_hexdigit() => (Radix::Hex, (2, run(bytes, 2, |byte| byte.is_ascii_hexdigit()))),
@@ -157,8 +145,6 @@ fn integer(bytes: &[u8]) -> Option<(Radix, (usize, usize), usize)> {
 ///
 /// # 契約
 /// - 後: 数字でも a から f (大文字も) でもなければ 0 @test(sake::guests d3dpreprag::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 字はどの値でも
 const fn digit_value(digit: u8) -> u8 {
     match digit {
         b'0'..=b'9' => digit.wrapping_sub(b'0'),
@@ -173,8 +159,6 @@ const fn digit_value(digit: u8) -> u8 {
 /// # 契約
 /// - 拒む: 何も無ければ `None`
 /// - 後: `x` と 16 進、3 桁までの 8 進、決まった英字、それ以外はその字 @test(sake::guests d3dpreprag::the_default_host_matches_windows) @kani(d3dcompiler_preprocess_scan)
-///
-/// 篩型で絞らない: 中身はどの値でも
 pub fn escape(bytes: &[u8]) -> Option<(u8, usize)> {
     let first = *bytes.first()?;
     let value = |digits: &[u8], radix: u32| {
@@ -209,8 +193,6 @@ pub(super) fn quoted(bytes: &[u8]) -> bool {
 ///
 /// # 契約
 /// - 後: 逆斜線の並びを 1 字にした中身 @test(sake::guests d3dpreprag::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 中身はどの値でも
 pub(super) fn unescape(bytes: &[u8]) -> Vec<u8> {
     let (mut out, mut rest) = (Vec::with_capacity(bytes.len()), bytes);
     while let Some((&first, tail)) = rest.split_first() {
@@ -226,8 +208,6 @@ pub(super) fn unescape(bytes: &[u8]) -> Vec<u8> {
 /// # 契約
 /// - 拒む: 閉じる引用符のある 1 字でなければ `None` (引用符だけが記号になる)
 /// - 後: 逆斜線があれば [`Kind::Quote`]、無ければ [`Kind::Integer`] @test(sake::guests d3dpretok::the_default_host_matches_windows) @kani(d3dcompiler_preprocess_scan)
-///
-/// 篩型で絞らない: 中身はどの値でも
 fn quote(bytes: &[u8]) -> Option<(Kind, usize)> {
     if let Some(rest) = bytes.strip_prefix(b"'\\") {
         let (_, size) = escape(rest)?;
@@ -243,8 +223,6 @@ fn quote(bytes: &[u8]) -> Option<(Kind, usize)> {
 ///
 /// # 契約
 /// - 後: 決まった 2 字と 3 字の記号の長さか 1 @test(sake::guests d3dpretok::the_default_host_matches_windows) @kani(d3dcompiler_preprocess_scan)
-///
-/// 篩型で絞らない: 中身はどの値でも
 const fn mark(bytes: &[u8]) -> usize {
     match bytes {
         [b'<', b'<', b'=', ..] | [b'>', b'>', b'=', ..] | [b'.', b'.', b'.', ..] => 3,
@@ -265,8 +243,6 @@ const fn mark(bytes: &[u8]) -> usize {
 ///
 /// # 契約
 /// - 後: 1 バイト以上で、`bytes` を超えない長さ @test(sake::guests d3dpretok::the_default_host_matches_windows) @kani(d3dcompiler_preprocess_scan)
-///
-/// 篩型で絞らない: 中身はどの値でも (空なら 1 バイトの記号)
 pub fn token(bytes: &[u8]) -> (Kind, usize) {
     if let Some(size) = word(bytes) {
         return (Kind::Word, size);
@@ -284,8 +260,6 @@ pub fn token(bytes: &[u8]) -> (Kind, usize) {
 ///
 /// # 契約
 /// - 後: 64 ビットに切った値。`u` か `l` が付けば 32 ビットに切る。`'a'` は符号の無い短い数 @test(sake::guests d3dpretok::the_default_host_matches_windows) @kani(d3dcompiler_preprocess_values)
-///
-/// 篩型で絞らない: 整数の字句でなければ 0
 pub fn value(bytes: &[u8]) -> Integer {
     if let [b'\'', first, ..] = bytes {
         return Integer { value: u64::from(*first), radix: Radix::Decimal, short: true, unsigned: true, over: false };

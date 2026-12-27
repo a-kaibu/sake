@@ -26,8 +26,6 @@ pub enum Part {
 /// # 契約
 /// - 拒む: Windows の知らない番号なら `None`
 /// - 後: 番号の部品 @test(sake::guests d3dparts::the_default_host_matches_windows) @kani(d3dcompiler_part_numbers)
-///
-/// 篩型で絞らない: 番号はどの値でも (知らない番号は拒む)
 #[must_use]
 pub const fn part(number: u32) -> Option<Part> {
     Some(match number {
@@ -57,8 +55,6 @@ pub const fn part(number: u32) -> Option<Part> {
 /// # 契約
 /// - 拒む: 置けない番号なら `None`
 /// - 後: 自分の情報 (10) は PRIV、デバッグの名前 (12) は ILDN @test(sake::guests d3dstrip::the_default_host_matches_windows) @kani(d3dcompiler_part_numbers)
-///
-/// 篩型で絞らない: 番号はどの値でも (置けない番号は拒む)
 #[must_use]
 pub const fn settable(number: u32) -> Option<Tag> {
     match number {
@@ -72,8 +68,6 @@ pub const fn settable(number: u32) -> Option<Tag> {
 ///
 /// # 契約
 /// - 後: 1 は反映の情報 (RDEF・STAT)、2 はデバッグの情報 (SDBG・SPDB・RPLY)、4 は試験の区画 (SMID・SDTL・PERF・CRPT)、8 は PRIV、16 は RTS0。他の旗は何も剥がさない @test(sake::guests d3dstrip::the_default_host_matches_windows) @kani(d3dcompiler_strip_flags)
-///
-/// 篩型で絞らない: 旗はどの値でも (知らない旗は無いのと同じ)
 #[must_use]
 pub const fn stripped(flags: u32, tag: Tag) -> bool {
     let flag = match &tag {

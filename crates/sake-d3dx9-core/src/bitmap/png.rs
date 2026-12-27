@@ -87,8 +87,6 @@ fn gamma(data: &[u8]) -> Option<f64> {
 ///
 /// # 契約
 /// - 後: `255 * (v / 255) ^ (1 / (γ * 2.2))` の四捨五入の表 @test(sake::guests d3dxtexpng::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも
 fn correction(data: &[u8]) -> Option<[u8; 256]> {
     let power = 1.0 / (gamma(data)? * SCREEN);
     let mut table = [0; 256];
@@ -104,8 +102,6 @@ fn correction(data: &[u8]) -> Option<[u8; 256]> {
 /// # 契約
 /// - 拒む: 画素の流れが壊れていれば `Broken`。深さと色の種類の組が PNG に無いか、知らないフィルタの PNG は `Unmeasured` @test(sake::guests d3dxtexpng::the_default_host_matches_windows)
 /// - 後: 深さ 8 の灰色は L8、透明度か透明色のある灰色は A8L8、三色は X8R8G8B8、透明色のある三色と四色は A8R8G8B8。深さ 16 は透明度の無い灰色が L16、他は A16B16G16R16 @test(sake::guests d3dxtexpng::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub(super) fn decode(data: &[u8]) -> Result<Bitmap, Unread> {
     match png_stream(data) {
         Ok(Stream::Whole) => read(data).ok_or(Unread::Unmeasured),

@@ -66,8 +66,6 @@ impl Queue {
     ///
     /// # 契約
     /// - 後: 一番内側の切り抜きの範囲。切り抜きが無ければ `whole` @test(sake::guests d2dorder::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 範囲はどの値でも (写すだけ)
     pub fn room(&self, whole: Area) -> Area {
         self.clips.last().map(Clip::area).absent(Absent::Empty, whole)
     }
@@ -85,7 +83,6 @@ impl Queue {
     ///
     /// # 契約
     /// - 後: 切り抜きの命令なら [`Queue::room`] も変わる @test(sake::guests d2dorder::the_default_host_matches_windows)
-    /// - 変える: self
     pub fn add(&mut self, step: Step) {
         match &step {
             Step::Push(clip) => self.clips.push(clip.clone()),
@@ -99,7 +96,6 @@ impl Queue {
     ///
     /// # 契約
     /// - 後: 命令を足した順に描いた画素。並びは空になり、切り抜きは残る @test(sake::guests d2dorder::the_default_host_matches_windows)
-    /// - 変える: self, image
     #[flux_rs::spec(fn(&mut Self, &mut Image))]
     pub fn run(&mut self, image: &mut Image) {
         for step in core::mem::take(&mut self.steps) {
@@ -126,7 +122,6 @@ impl Queue {
     /// # 契約
     /// - 前: [`Queue::run`] の直後 @caller
     /// - 後: 切り抜きも命令も無い @test(sake::guests d2dorder::the_default_host_matches_windows)
-    /// - 変える: self
     pub fn abandon(&mut self) {
         *self = Queue::new();
     }

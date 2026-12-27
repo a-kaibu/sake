@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::seq::Words;
 use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::run::CodePage;
@@ -46,8 +47,8 @@ fn way(current: Option<Hwnd>, active: Option<Hwnd>, target: Hwnd, top: Hwnd) -> 
 }
 
 /// # 契約
-/// - 拒む: NULL、呼んだスレッドのウィンドウでない、WS_DISABLED のウィンドウかその子孫、[`activate_hidden`] の拒むものなら `End`
-/// - 後: もうフォーカスがあればそのハンドル。親を辿った先のウィンドウが活性ならフォーカスを移して前のフォーカスを返す列を、活性でなければ先に活性にする列を始める @test(sake::guests childnest::the_default_host_matches_windows)
+/// - 拒む: 呼んだスレッドのウィンドウでない、WS_DISABLED のウィンドウかその子孫、[`activate_hidden`] の拒むものなら `End`
+/// - 後: NULL なら [`seq::release`] @test(sake::guests nullfocus::the_default_host_matches_windows)。もうフォーカスがあればそのハンドル。親を辿った先のウィンドウが活性ならフォーカスを移して前のフォーカスを返す列を、活性でなければ先に活性にする列を始める @test(sake::guests childnest::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 呼んだスレッドの待ち行列を作った後で拒む
 ///
@@ -57,7 +58,8 @@ pub(crate) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result
     let at = ctx.at();
     const API: &str = "SetFocus";
     if hwnd.0 == 0 {
-        return Err(unsupported(API, User32Case::NullFocus));
+        crate::msg::ensure_queue_in(ctx, at.thread)?;
+        return seq::release(ctx, at.thread);
     }
     own_window(ctx, API, hwnd.0)?;
     let handle = hwnd;
@@ -124,7 +126,7 @@ pub(crate) fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, owner: Opt
     if let Some(owner) = owner {
         let pos = Param::Pos(WindowPos { hwnd: owner, after: OTHER_APP_WINDOW, rect: [0; 4], flags: SWP_OWNER_RAISE });
         steps.insert(2, Step::Send(Send { hwnd: owner, message: WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: pos, check: Check::Nothing }));
-        steps.insert(5, Step::Send(Send::values(owner, WM_ACTIVATEAPP, 1, previous)));
+        steps.insert(5, Step::Send(Send::values(owner, Words { message: WM_ACTIVATEAPP, wparam: 1, lparam: previous })));
     }
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, then)

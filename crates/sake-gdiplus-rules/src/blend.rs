@@ -30,8 +30,6 @@ pub enum Blend {
 ///
 /// # 契約
 /// - 後: 初めの位置の 0 との差と、終わりの位置の 1 との差の大きさが、どちらも [`SLIP`] より大きくなければ真 (NaN も真)。間の位置は確かめない @test(sake::guests gdipblend::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はゲストの値でどの値でも
 fn spans<T>(pairs: &[(T, Real)]) -> bool {
     let off = |pair: Option<&(T, Real)>, end: Real| pair.is_some_and(|(_, place)| SLIP.below((*place - end).abs()));
     !off(pairs.first(), Real::ZERO) && !off(pairs.last(), Real::ONE)
@@ -61,8 +59,6 @@ impl Blend {
     /// # 契約
     /// - 拒む: 並びが二つより短いか、端の位置が 0 と 1 でなければ InvalidParameter @kani(gdiplus_line_short_blends)
     /// - 後: その並び @test(sake::guests gdipblend::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 色と位置はゲストの値でどの値でも
     pub fn of_colors(pairs: Vec<(u32, Real)>) -> Result<Blend, Status> {
         if pairs.len() >= 2 && spans(&pairs) { Ok(Blend::Colors(pairs)) } else { Err(Status::InvalidParameter) }
     }
@@ -105,8 +101,6 @@ impl Blend {
     ///
     /// # 契約
     /// - 後: 一つの係数は 1、他は並びの長さ @test(sake::guests gdipblend::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 数はゲストの渡した長さ
     #[must_use]
     pub const fn count(&self) -> usize {
         match self {
@@ -147,8 +141,6 @@ impl Blend {
 ///
 /// # 契約
 /// - 後: 倍精度で計算して単精度に丸めた位置。`step` が 0 なら `focus`、255 なら 1 @test(sake::guests gdipblend::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 割る数は 0 でない定数
 fn past(focus: Real, step: u8) -> Real {
     let start = Double::of(focus);
     let step = Double::of(Real::from_int(i32::from(step))) / Double::of(LAST_STEP);

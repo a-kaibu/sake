@@ -147,8 +147,6 @@ impl AltStack {
     ///
     /// # 契約
     /// - 後: 配るときに外す旗が無く、`pointer` が先頭より上でバイト数以内なら `true` @test(signal_calls_match_linux)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
     #[must_use]
     pub const fn holds(self, pointer: u64) -> bool {
         self.flags & AUTO_DISARM == 0 && self.covers(pointer)
@@ -172,8 +170,6 @@ impl Change {
     /// # 契約
     /// - 拒む: 0 から 2 の他なら EINVAL
     /// - 後: 0 は足す、1 は外す、2 は置き換える @test(signal_calls_match_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
     pub const fn numbered(how: u32) -> Result<Change, Errno> {
         match how {
             0 => Ok(Change::Block),
@@ -297,10 +293,7 @@ impl ProcessSignals {
     /// # 契約
     /// - 拒む: 1 から 64 の他の番号か、SIGKILL・SIGSTOP の動作を替えようとすれば EINVAL
     /// - 後: 前の動作と、無視することになったシグナル。覚えるのは、カーネルの知る旗と、SIGKILL・SIGSTOP を除いた止めるシグナル @test(signal_calls_match_linux)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(signal_calls_match_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, Option<Action>) -> Result<Replaced, Errno>)]
     pub fn action(&mut self, number: u32, new: Option<Action>) -> Result<Replaced, Errno> {
         let index = number.checked_sub(1).ok_or(Errno::Invalid)?;
@@ -321,7 +314,6 @@ impl ProcessSignals {
     ///
     /// # 契約
     /// - 後: 無視している動作は無視のまま、他は既定の動作になり、旗と止めるシグナルは無い @test(running_programs_match_linux)
-    /// - 変える: self
     pub fn execute(&mut self) {
         for action in &mut self.actions {
             let handler = if action.handler == IGNORE { IGNORE } else { Action::default().handler };
@@ -333,7 +325,6 @@ impl ProcessSignals {
     ///
     /// # 契約
     /// - 後: どの番号も、無視か既定で、他の欄は 0 @test(sake-linux-core signals::tests::cleared_handlers_keep_only_ignoring)
-    /// - 変える: self
     pub fn reset(&mut self) {
         for action in &mut self.actions {
             let handler = if action.handler == IGNORE { IGNORE } else { DEFAULT };
@@ -401,7 +392,6 @@ impl ProcessSignals {
     ///
     /// # 契約
     /// - 後: `signal` は次に配ると終わらせる @test(handlers_run_like_linux)
-    /// - 変える: self
     pub fn surrender(&mut self, signal: Signal) {
         if let Some(action) = self.actions.get_mut(usize::from(signal.number().wrapping_sub(1))) {
             action.handler = DEFAULT;
@@ -415,7 +405,6 @@ impl Signals {
     ///
     /// # 契約
     /// - 後: 別のスタックは無い。止めているシグナルは変わらない @test(running_programs_match_linux)
-    /// - 変える: self
     pub const fn execute(&mut self) {
         self.stack = AltStack { start: 0, size: 0, flags: self.stack.flags & AUTO_DISARM };
     }
@@ -424,7 +413,6 @@ impl Signals {
     ///
     /// # 契約
     /// - 後: `signal` は両方の列に残っていない @test(signal_calls_match_linux)
-    /// - 変える: self, process
     pub fn discard(&mut self, process: &mut ProcessSignals, signal: Signal) {
         self.pending.retain(|waiting| waiting.signal != signal);
         process.pending.retain(|waiting| waiting.signal != signal);
@@ -434,8 +422,6 @@ impl Signals {
     ///
     /// # 契約
     /// - 後: 番号 1 を最下位のビットとする並び @test(signal_calls_match_linux)
-    ///
-    /// 篩型で絞らない: 並びはどのビットの組でも
     #[must_use]
     pub const fn blocked(&self) -> u64 {
         self.blocked
@@ -445,9 +431,6 @@ impl Signals {
     ///
     /// # 契約
     /// - 後: 足す・外す・置き換える。SIGKILL と SIGSTOP は止まらない @test(signal_calls_match_linux)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 並びはどのビットの組でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Change, u64))]
     pub const fn block(&mut self, change: Change, set: u64) {
         let set = set & !KERNEL_ONLY;
@@ -462,8 +445,6 @@ impl Signals {
     ///
     /// # 契約
     /// - 後: 先頭とバイト数と、使わない・その上で動いている・配るときに外すの旗 @test(signal_calls_match_linux)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
     #[must_use]
     pub const fn stack(&self, pointer: u64) -> AltStack {
         let state = if self.stack.size == 0 {
@@ -481,10 +462,7 @@ impl Signals {
     /// # 契約
     /// - 拒む: 別のスタックの上で動いていれば EPERM、知らない旗なら EINVAL、小さ過ぎれば ENOMEM
     /// - 後: `new` を覚える。使わない旗なら先頭とバイト数は 0 @test(signal_calls_match_linux)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(signal_calls_match_linux)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64, AltStack, u64) -> Result<(), Errno>)]
     pub const fn set_stack(&mut self, pointer: u64, new: AltStack, smallest: u64) -> Result<(), Errno> {
         if self.stack.holds(pointer) {
@@ -518,7 +496,6 @@ impl Signals {
     ///
     /// # 契約
     /// - 後: 止めていないシグナルは、捨てる動作なら捨て、既定が終わりなら `Ends` (残らない)。他は [`Signals::post`] @test(handlers_run_like_linux) @test(writing_without_a_reader_matches_linux)
-    /// - 変える: self, process
     pub fn send(&mut self, process: &mut ProcessSignals, signal: Signal, cause: Cause, queue: Queue) -> Sent {
         if !self.blocks(signal) && process.defaults(signal) && signal.default_action() == DefaultAction::Ends {
             return Sent::Ends;
@@ -530,7 +507,6 @@ impl Signals {
     ///
     /// # 契約
     /// - 後: 止めておらず捨てる動作なら捨てる。他は残る。実時間でないシグナルは、同じ列に同じものが残っていれば前のもの。続けるシグナルと止めるシグナルは、互いに残っているものを両方の列から捨てる。実時間シグナルが両方の列で [`PENDING_LIMIT`] 個残っていれば `Full` で、そのシグナルが一つも残っていなければ一つ置く @test(signals_are_sent_like_linux)
-    /// - 変える: self, process
     pub fn post(&mut self, process: &mut ProcessSignals, signal: Signal, cause: Cause, queue: Queue) -> Sent {
         if signal == Signal::CONTINUE {
             self.pending.retain(|waiting| STOPPING & waiting.signal.bit() == 0);
@@ -593,7 +569,6 @@ impl Signals {
     ///
     /// # 契約
     /// - 後: ゲストの関数が受けるか、終わらせるか、止めるシグナル @test(handlers_run_like_linux) @test(signals_are_sent_like_linux)
-    /// - 変える: self, process
     pub fn due(&mut self, process: &mut ProcessSignals) -> Option<Due> {
         while let Some((queue, index, _)) = self.next(process) {
             let Waiting { signal, cause } = self.take(process, queue, index);
@@ -613,7 +588,6 @@ impl Signals {
     ///
     /// # 契約
     /// - 後: 次に配るのが止めるシグナルのときだけ、それを取り除いて返す @test(processes_behave_like_linux)
-    /// - 変える: self, process
     pub fn take_stop(&mut self, process: &mut ProcessSignals) -> Option<Signal> {
         let (queue, index, signal) = self.next(process)?;
         if !process.defaults(signal) || signal.default_action() != DefaultAction::Stops {
@@ -688,7 +662,6 @@ impl Signals {
     ///
     /// # 契約
     /// - 後: [`Signals::unsuspend`] か、次に配るシグナルの枠が、前の並びに戻す @test(handlers_run_like_linux)
-    /// - 変える: self
     pub const fn suspend(&mut self, set: u64) {
         if self.saved.is_none() {
             self.saved = Some(self.blocked);
@@ -700,7 +673,6 @@ impl Signals {
     ///
     /// # 契約
     /// - 後: [`Signals::suspend`] の前の並び @test(handlers_run_like_linux)
-    /// - 変える: self
     pub const fn unsuspend(&mut self) {
         if let Some(saved) = self.saved.take() {
             self.blocked = saved;
@@ -730,7 +702,6 @@ impl Signals {
     ///
     /// # 契約
     /// - 後: 関数と、配る前の状態。`SA_RESETHAND` なら動作は既定に戻る @test(handlers_run_like_linux)
-    /// - 変える: self, process
     pub fn catch(&mut self, process: &mut ProcessSignals, signal: Signal) -> Option<Caught> {
         if self.fate(process, signal) == Fate::Ends {
             return None;
@@ -759,7 +730,6 @@ impl Signals {
     ///
     /// # 契約
     /// - 後: 動作の止めるシグナルを足して止め、配るときに外す旗の別のスタックは無くなる @test(handlers_run_like_linux)
-    /// - 変える: self
     pub const fn entered(&mut self, caught: &Caught) {
         self.block(Change::Block, caught.during);
         if self.stack.flags & AUTO_DISARM != 0 {

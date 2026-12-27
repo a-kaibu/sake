@@ -6626,6 +6626,11 @@ name = "winfetch"
 about = "機械の外の相手と TCP と UDP で話すゲスト (`guest/winfetch.c`)。相手を引数で受け、`sake run` が本当につなぐことを試す。相手の要るゲストなので Windows 実機の golden は持たない。"
 
 [[guest]]
+name = "winaddr"
+about = "getaddrinfo の数の住所・localhost・名前の無い引き方と口の名前のゲスト (`guest/winaddr.c`)。"
+golden = true
+
+[[guest]]
 name = "winoutside"
 about = "127.0.0.0/8 の外への connect が失敗する番地と理由のゲスト (`guest/winoutside.c`)。"
 golden = true
@@ -12044,6 +12049,12 @@ about = "TrackPopupMenu の追跡の間に持ち主が受けるメッセージ�
 golden = true
 codepage = 1252
 undrawn_menus = true
+
+[[guest]]
+name = "nullfocus"
+about = "SetFocus(NULL) で前面の見えるウィンドウと子からフォーカスを外すゲスト (`guest/nullfocus.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "menugray"

@@ -1,5 +1,6 @@
 //! メッセージの列の段と、送り終えたときの続き。
 
+use super::Words;
 use sake_save::Save;
 use super::{Effect, Send};
 use sake_gdi32::Hgdi;
@@ -150,8 +151,8 @@ impl Step {
     ///
     /// 篩型で絞らない: 番号と引数はどの値でも (写すだけ)
     #[must_use]
-    pub const fn tell(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Step {
-        Step::Send(Send::values(hwnd, message, wparam, lparam))
+    pub const fn tell(hwnd: Hwnd, words: Words) -> Step {
+        Step::Send(Send::values(hwnd, words))
     }
 }
 

@@ -33,8 +33,6 @@ fn low_half(cpu: &Cpu) -> Sse {
 ///
 /// # 契約
 /// - 後: x87・MXCSR・XMM0 から XMM15 の像。`wide` なら FIP・FDP は 64 ビット、でなければ下の 32 ビットだけ。他は 0 @test(a_saved_context_restores_the_same_state)
-///
-/// 篩型で絞らない: どの状態も 512 バイトの像に写すだけで、絞る整数は無い
 #[must_use]
 pub fn saved(cpu: &Cpu, wide: bool) -> [u8; FX_BYTES] {
     let mut image = fx_saved(&cpu.fpu, &low_half(cpu));
@@ -58,10 +56,7 @@ pub fn saved(cpu: &Cpu, wide: bool) -> [u8; FX_BYTES] {
 /// # 契約
 /// - 拒む: MXCSR の予約のビットが立っていれば、その値の `ReservedMxcsr`
 /// - 後: x87・MXCSR・XMM0 から XMM15 を像の値にした。`wide` なら FIP はビット 47 を上へ広げた値、FDP は像のまま、でなければ上の 32 ビットは 0 @test(a_saved_context_restores_the_same_state)
-/// - 変える: cpu
 /// - 失敗: 何も変えない @test(a_saved_context_restores_the_same_state)
-///
-/// 篩型で絞らない: 512 バイトの像のどの並びも読もうとし、予約の MXCSR だけを結果で拒む
 #[flux_rs::spec(fn(&mut Cpu, &[u8; _], bool) -> Result<(), ReservedMxcsr>)]
 pub fn restore(cpu: &mut Cpu, image: &[u8; FX_BYTES], wide: bool) -> Result<(), ReservedMxcsr> {
     let (mut fpu, mut sse) = (cpu.fpu, Sse::INIT);

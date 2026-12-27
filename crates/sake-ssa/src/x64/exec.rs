@@ -185,7 +185,6 @@ impl Exec<'_> {
     /// # 契約
     /// - 拒む: 持ち上げない命令なら `None` (足した値と作用は呼ぶ側が捨てる)
     /// - 後: 命令の作用と命令の後の状態を参照実行器と同じ意味で作り、次の命令の番地 @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
     pub(super) fn execute(&mut self, op: Op) -> Option<Value> {
         match op {
             Op::Alu { op, width, dst, src } => self.alu(op, width, dst, src),

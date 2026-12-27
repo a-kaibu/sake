@@ -113,7 +113,6 @@ pub(crate) enum Bases {
 ///
 /// # 契約
 /// - 後: Locals なら表の先頭と領域の先頭を状態の記憶からその局所変数へ読む命令、State なら何も足さない @test(the_fast_path_bases_are_read_once_per_block)
-/// - 変える: code.bytes, code.depth
 pub(crate) fn load_bases(code: &mut Body, bases: Bases) {
     if let Bases::Locals { tlb, region } = bases {
         for (local, offset) in [(tlb, abi::TLB_BASE), (region, abi::REGION_BASE)] {
@@ -150,9 +149,6 @@ const ADDEND: u32 = 8;
 /// # 契約
 /// - 前: `addr` と `entry` は i32 の局所変数の番号で、`tag` は [`READ_TAG`] か [`WRITE_TAG`]。すぐ外のブロックは結果を持たない @caller。`bytes` は 1 以上で頁の大きさ以下 @flux
 /// - 後: `bytes` バイトの全てが載っている頁の中になければすぐ外のブロックを抜け、あれば `addr` の領域の中の番地を積む命令を足す @test(a_loop_over_data_takes_the_fast_path) @test(byte_and_word_accesses_take_the_fast_path_except_across_pages) @test(an_access_compares_its_page_once)
-/// - 変える: code.bytes, code.depth
-///
-/// 篩型で絞らない: 局所変数の番号の確かさは呼ぶ側の責任 (前の契約は caller)
 #[flux_rs::spec(fn(&mut Body, u32, u32, u32{bytes: 1 <= bytes && bytes <= 4096}, u32, Bases) -> ())]
 pub(crate) fn locate(code: &mut Body, tag: u32, addr: u32, bytes: u32, entry: u32, bases: Bases) {
     base(code, bases, abi::TLB_BASE);
@@ -214,9 +210,6 @@ fn locate_const(code: &mut Body, tag: u32, addr: u32, bytes: u32, entry: u32, ba
 /// # 契約
 /// - 前: `addr` と `entry` は i32 の局所変数の番号で、`Store` の値も i32 の局所変数 @caller
 /// - 後: 速い経路を書く: 頁の番号の下位で表の項目を選び、印が最後のバイトの頁に合えば領域の中を直に読み書きして `$done` へ抜ける。合わなければ遅い経路の前 (`$done` の中、`$slow` の後) で止まる。呼び手は遅い経路を書いてから close を呼ぶ @test(a_loop_over_data_takes_the_fast_path) @test(byte_and_word_accesses_take_the_fast_path_except_across_pages)
-/// - 変える: code.bytes, code.depth
-///
-/// 篩型で絞らない: 局所変数の番号の確かさは呼ぶ側の責任 (前の契約は caller)
 #[flux_rs::spec(fn(&mut Body, Access, u32, u32, Bases) -> ())]
 pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32, bases: Bases) {
     open_known(code, access, addr, entry, bases, None);

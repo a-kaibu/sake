@@ -1,6 +1,7 @@
 //! 最上位のウィンドウを ShowWindow の SW_HIDE・SW_SHOWNOACTIVATE・SW_SHOW・SW_SHOWNA で見せるか隠す列。決まりは
 //! [`sake_user32_core::showing`] (Windows 実機 guest/showhide.golden・showactive.golden)。
 
+use crate::seq::Words;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -86,8 +87,8 @@ pub(crate) const fn word(behind: Behind<Hwnd>) -> u32 {
 pub(crate) const fn taken(from: Hwnd, to: Hwnd) -> [Step; 4] {
     [
         Step::Effect(Effect::Activate(to)),
-        Step::Send(Send::values(to, WM_NCACTIVATE, 1, from.0)),
-        Step::Send(Send::values(to, WM_ACTIVATE, 1, from.0)),
+        Step::Send(Send::values(to, Words { message: WM_NCACTIVATE, wparam: 1, lparam: from.0 })),
+        Step::Send(Send::values(to, Words { message: WM_ACTIVATE, wparam: 1, lparam: from.0 })),
         Step::FocusBeforePaint(to),
     ]
 }
@@ -166,7 +167,7 @@ fn planned(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, command: 
     }
     // 活性のウィンドウに関わる呼び出しは、最後のエラーを 0 にする。
     let mut steps = if plan.handoff.is_some() || user.desktop.activation.active() == Some(hwnd) { vec![Step::Succeed] } else { Vec::new() };
-    steps.push(Step::Send(Send::values(hwnd, WM_SHOWWINDOW, u32::from(asked != Command::Hide), 0)));
+    steps.push(Step::Send(Send::values(hwnd, Words { message: WM_SHOWWINDOW, wparam: u32::from(asked != Command::Hide), lparam: 0 })));
     for one in &plan.changing {
         steps.push(placing(WM_WINDOWPOSCHANGING, one));
     }

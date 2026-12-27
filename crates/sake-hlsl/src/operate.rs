@@ -12,8 +12,6 @@ use crate::{Compiler, Maybe};
 ///
 /// # 契約
 /// - 後: 演算の答えの型。左右の型の印を継ぐ @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&Type, &Type, Scalar, Shape) -> Type)]
 fn answer(left: &Type, right: &Type, scalar: Scalar, shape: Shape) -> Type {
     Type { uniform: left.uniform || right.uniform, ..Type::number(scalar, shape).constant() }
@@ -24,8 +22,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 数の式を、元の型 `scalar` と形 `shape` にする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Expr, Scalar, Shape) -> Expr)]
     pub(super) fn shaped(expr: Expr, scalar: Scalar, shape: Shape) -> Expr {
         let same = expr.kind.as_number().is_some_and(|own| own.scalar == scalar && own.shape == shape);
@@ -40,8 +36,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 1つの数で済む型なら 0 と比べ、そうでなければ成分ごとに bool にする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Expr) -> Expr)]
     pub(super) fn truth(expr: Expr) -> Expr {
         let shape = expr.kind.as_number().map(|own| own.shape).absent(Absent::Omitted, Shape::One);
@@ -52,9 +46,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 頭に付く演算 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Unary, Maybe, Place) -> Maybe)]
     pub(super) fn single(&mut self, operator: Unary, inner: Maybe, place: Place) -> Maybe {
         let inner = inner?;
@@ -83,9 +74,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 書き換えられるか。書き換えられなければ誤りを書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Expr, Place) -> bool)]
     pub(super) fn writable(&mut self, target: &Expr, place: Place) -> bool {
         if target.kind.uniform {
@@ -105,9 +93,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 1 を足すか引いて書き戻す式。書き換えられない式なら誤りを書いて無い @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, bool, bool, Maybe, Place) -> Maybe)]
     pub(super) fn step(&mut self, grow: bool, after: bool, inner: Maybe, place: Place) -> Maybe {
         let inner = inner?;
@@ -130,9 +115,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 2つの式の演算 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Binary, Maybe, Maybe) -> Maybe)]
     pub(super) fn operate(&mut self, operator: Binary, left: Maybe, right: Maybe) -> Maybe {
         let (left, right) = (left?, right?);
@@ -161,10 +143,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 演算の左右を揃える型 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Binary, &Type, &Type, (bool, bool), Place) -> Option<(Scalar, Shape)>)]
     fn agree(&mut self, operator: Binary, left: &Type, right: &Type, loose: (bool, bool), place: Place) -> Option<(Scalar, Shape)> {
         let (Some(own), Some(other)) = (left.as_number(), right.as_number()) else {
@@ -186,10 +165,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 数の型 `own` と `other` を揃える型 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Binary, Number, Number, (bool, bool), Place) -> Option<(Scalar, Shape)>)]
     fn blended(&mut self, operator: Binary, own: Number, other: Number, loose: (bool, bool), place: Place) -> Option<(Scalar, Shape)> {
         if operator.integral() && (own.scalar.floating() || other.scalar.floating()) {
@@ -238,9 +214,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 読点の式 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Maybe, Maybe) -> Maybe)]
     pub(super) fn comma(&mut self, left: Maybe, right: Maybe) -> Maybe {
         let (left, right) = (left?, right?);
@@ -259,8 +232,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 値の他に働きのある式なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Node) -> bool)]
     const fn acts(node: &Node) -> bool {
         matches!(
@@ -280,9 +251,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 右の値を左の型に変えて書く式。書き換えられない式なら誤りを書いて無い @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Maybe, Maybe) -> Maybe)]
     pub(super) fn assign(&mut self, left: Maybe, right: Maybe) -> Maybe {
         let (left, right) = (left?, right?);
@@ -299,9 +267,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 演算して代入 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Binary, Maybe, Maybe) -> Maybe)]
     pub(super) fn modify(&mut self, operator: Binary, left: Maybe, right: Maybe) -> Maybe {
         let (left, right) = (left?, right?);
@@ -349,9 +314,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 二つの値を共通の型に揃え、条件で選ぶ式。揃えられなければ誤りを書いて無い @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Maybe, Maybe, Maybe) -> Maybe)]
     pub(super) fn choose(&mut self, choice: Maybe, left: Maybe, right: Maybe) -> Maybe {
         let (choice, left, right) = (choice?, left?, right?);
@@ -411,9 +373,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 書かれた変換 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Expr, &Type, Place) -> Maybe)]
     pub(super) fn convert_to(&mut self, inner: Expr, wanted: &Type, place: Place) -> Maybe {
         if shapes::convert(&inner.kind, wanted) == Fit::Never {
@@ -429,9 +388,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 書かれない変換。`owner` は誤りの文の頭に付く名前 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Expr, &Type, Place, Option<&[u8]>) -> Maybe)]
     pub(super) fn implicit(&mut self, inner: Expr, wanted: &Type, place: Place, owner: Option<&[u8]>) -> Maybe {
         match shapes::convert(&inner.kind, wanted) {
@@ -464,9 +420,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 変えられないと書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Type, &Type, bool, Place, Option<&[u8]>) -> ())]
     pub(super) fn unfit(&mut self, from: &Type, to: &Type, cast: bool, place: Place, owner: Option<&[u8]>) {
         let head = owner.map(|name| [b"'", name, b"': "].concat()).absent_with(Absent::Omitted, Vec::new);

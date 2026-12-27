@@ -18,8 +18,6 @@ use crate::abi::Code;
 ///
 /// # 契約
 /// - 後: 結果の欄 2i が一つ目の、2i+1 が二つ目の、(上半分なら半分だけ先の) 欄 i になるバイトの並び @test(every_integer_instruction_stays_in_the_module)
-///
-/// 篩型で絞らない: 並びはビットの組み立てで、0 から 31 に収まることは篩型に載らない
 fn interleaved(lane: Lane, high: bool) -> [u8; 16] {
     // 欄のバイト数の対数。
     let log = match lane {
@@ -50,9 +48,6 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: 値 `src` は計算してある (直に読むなら読み出しの作用は値を作らない) @caller
     /// - 後: 演算の結果を XMM `dst` の写しへ置く命令を足す。変換が例外のフラグを変えうる入力と、x86 に無い幅の組では、XMM も MXCSR も変えずに `before` で Interpret で抜ける @test(every_integer_instruction_stays_in_the_module) @test(conversions_run_the_same_as_the_reference_on_special_values) @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, Vector, u8, [Value; 4], Option<Step>, u32) -> ())]
     pub(super) fn vector(&mut self, k: u32, op: Vector, dst: u8, src: [Value; 4], before: Option<Step>, step: u32) {
         use Instruction as I;
@@ -111,9 +106,6 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: `b` は二つ目のオペランドの局所変数 @caller
     /// - 後: 例外のフラグを変えうる入力 (丸めるものは MXCSR が既定でないときも) なら `before` で Interpret で抜け、でなければ変換した値を XMM `dst` の写しへ置く命令を足す @test(conversions_run_the_same_as_the_reference_on_special_values)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Convert, u8, u32, Option<Step>, u32) -> ())]
     fn convert_lanes(&mut self, kind: Convert, dst: u8, b: u32, before: Option<Step>, step: u32) {
         use Instruction as I;
@@ -174,9 +166,6 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: 値 `count` は計算してある (直に読むなら読み出しの作用は値を作らない) @caller
     /// - 後: 量が欄の幅以上なら論理は 0、算術は符号で埋め、でなければ欄ごとにずらした値を XMM `dst` の写しへ置く命令を足す @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier) @test(comparisons_and_shifts_by_a_register_stay_in_the_module)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, (Shift, Lane), u8, [Value; 2]) -> ())]
     pub(super) fn shift_by(&mut self, k: u32, (op, lane): (Shift, Lane), dst: u8, [low, high]: [Value; 2]) {
         let most = i64::from(lane.bits().saturating_sub(1));
@@ -231,9 +220,6 @@ impl Tier<'_> {
     ///
     /// # 契約
     /// - 後: 量が欄の幅以上なら論理は 0、算術は符号で埋め、でなければ欄ごとにずらした値を XMM `dst` の写しへ置く命令を足す @test(comparisons_and_shifts_by_a_register_stay_in_the_module) @test(every_integer_instruction_stays_in_the_module)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 量は全ての値を受け付ける
     #[flux_rs::spec(fn(&mut Self, (Shift, Lane), u8, u64) -> ())]
     fn shift_const(&mut self, (op, lane): (Shift, Lane), dst: u8, count: u64) {
         let most = lane.bits().saturating_sub(1);

@@ -24,8 +24,6 @@ fn key(pixel: [u8; 3]) -> [u8; 3] {
 /// - 前: `source` は 2304 画素を超える
 /// - 後: 一色の元は、高さが幅で決まる最小の行数を超えて続けば偽 @test(a_plain_large_source_is_replicated)
 /// - 後: 全ての画素が違う色の元は、高さが幅で決まる最小の行数を超えれば真 @test(a_large_source_of_distinct_colours_is_interpolated)
-///
-/// 篩型で絞らない: 画像はどれでも (色を数えるだけ)
 pub(super) fn interpolates(source: &Picture) -> bool {
     let (width, height) = (source.width, source.height());
     let mut seen = BTreeSet::new();
@@ -73,8 +71,6 @@ pub(super) fn interpolates(source: &Picture) -> bool {
 /// # 契約
 /// - 前: `factor` の幅と高さは 2 から 8
 /// - 後: 大きさは元の `factor` 倍 @test(large_enlargements_have_the_asked_size)
-///
-/// 篩型で絞らない: 画像はどれでも
 pub(super) fn enlarged(source: &Picture, factor: Size<usize>) -> Picture {
     let (width, height) = (source.width.saturating_mul(factor.width), source.height().saturating_mul(factor.height));
     if !interpolates(source) {

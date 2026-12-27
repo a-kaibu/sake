@@ -103,8 +103,6 @@ pub enum Parsed {
 /// # 契約
 /// - 拒む: 部分が 255 個を超えれば `None`
 /// - 後: 版・部分の数・権限 (大きい桁から 6 バイト)・部分 (小さい桁から) の並び @kani(sid_text_bytes) @test(sake::guests sids::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 並びはどの長さでも (並べるだけ)
 fn bytes_of(revision: u8, authority: u64, parts: &[u32]) -> Option<Vec<u8>> {
     let [_, _, a0, a1, a2, a3, a4, a5] = authority.to_be_bytes();
     let mut bytes = vec![revision, u8::try_from(parts.len()).ok()?, a0, a1, a2, a3, a4, a5];
@@ -119,8 +117,6 @@ fn bytes_of(revision: u8, authority: u64, parts: &[u32]) -> Option<Vec<u8>> {
 /// # 契約
 /// - 拒む: 桁でなければ `None` (全角でない他の文字体系の数字も)
 /// - 後: 0〜9 と全角の ０〜９、16 進なら A〜F と a〜f の値 @kani(sid_text_digits) @test(sake::guests sidtext::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
 fn digit(unit: u16, hex: bool) -> Option<u8> {
     let from = match unit {
         0x30..=0x39 => 0x30,
@@ -135,10 +131,7 @@ fn digit(unit: u16, hex: bool) -> Option<u8> {
 /// `units` が 16 進の印 (0x か 0X) で始まるか。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 0 の後が x か X なら真 @kani(sid_text_numbers)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (先頭を見るだけ)
 fn marked(units: &[u16]) -> bool {
     units.first() == Some(&0x30) && matches!(units.get(1), Some(0x58 | 0x78))
 }
@@ -148,8 +141,6 @@ fn marked(units: &[u16]) -> bool {
 /// # 契約
 /// - 拒む: 桁が一つも無ければ `None`
 /// - 後: `sixteen` か、0x か 0X で始まれば 16 進、でなければ 10 進の値 (64 ビットを超えれば上限に止まる) と、桁の後の並び @kani(sid_text_numbers) @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (前から読むだけ)
 fn number(units: &[u16], sixteen: bool) -> Option<(u64, &[u16])> {
     let marked = marked(units);
     let hex = sixteen || marked;
@@ -171,8 +162,6 @@ fn number(units: &[u16], sixteen: bool) -> Option<(u64, &[u16])> {
 /// # 契約
 /// - 拒む: `-` で始まらないか、後に数が無ければ `None`
 /// - 後: [`number`] の値と並び @test(sake::guests sidtext::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (前から読むだけ)
 fn dashed(units: &[u16], sixteen: bool) -> Option<(u64, &[u16])> {
     if units.first() != Some(&DASH) {
         return None;
@@ -183,10 +172,7 @@ fn dashed(units: &[u16], sixteen: bool) -> Option<(u64, &[u16])> {
 /// 部分の値 `value` (32 ビットを超えれば上限に止まる)。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 32 ビットに収まればその値、超えれば 0xFFFFFFFF @kani(sid_text_digits) @test(sake::guests sids::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも (上限で止めるだけ)
 const fn saturated(value: u64) -> u32 {
     let [a, b, c, d, e, f, g, h] = value.to_le_bytes();
     if u32::from_le_bytes([e, f, g, h]) == 0 { u32::from_le_bytes([a, b, c, d]) } else { u32::MAX }
@@ -197,8 +183,6 @@ const fn saturated(value: u64) -> u32 {
 /// # 契約
 /// - 拒む: 短い名前でなければ `None`
 /// - 後: 表の SID (大文字と小文字を区別しない) @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
 fn alias(first: u16, second: u16) -> Option<Vec<u8>> {
     let name = [u8::try_from(first).ok()?.to_ascii_uppercase(), u8::try_from(second).ok()?.to_ascii_uppercase()];
     for (known, sid) in &ALIASES {
@@ -218,10 +202,7 @@ fn alias(first: u16, second: u16) -> Option<Vec<u8>> {
 /// `S-版-権限` の後の、`-` で始まる部分の並びを読む。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 終わりまで `-` と数の組が一つ以上なら SID。数の後が `)`・`,`・`;` なら `Cleared`、他は `Refused` @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (前から読むだけ)
 fn parse_parts(revision: u8, authority: u64, units: &[u16], sixteen: bool) -> Parsed {
     let mut parts = Vec::new();
     let mut rest = units;
@@ -245,10 +226,7 @@ fn parse_parts(revision: u8, authority: u64, units: &[u16], sixteen: bool) -> Pa
 /// SID の文字 `units` を読む。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 2 文字は短い名前、他は `S` か `s` と `-` の後の版 (255 まで)・権限 (48 ビットまで)・部分 ([`parse_parts`])。どれでもなければ `Refused` @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (前から読むだけ)
 #[must_use]
 pub fn parse(units: &[u16]) -> Parsed {
     if let [first, second] = units {
@@ -274,10 +252,7 @@ pub fn parse(units: &[u16]) -> Parsed {
 /// 正しい SID のバイト `sid` の文字。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: `S-1-` と、権限 (32 ビットを超えれば 0x の大文字の 16 進、でなければ 10 進) と、部分ごとの `-` と 10 進 @test(sake::guests sids::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: SID はゲストのメモリのもので、どの長さでも (前から読むだけ)
 #[must_use]
 pub fn text_of(sid: &[u8]) -> String {
     let mut authority = 0u64;

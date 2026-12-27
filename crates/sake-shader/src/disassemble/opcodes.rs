@@ -288,8 +288,6 @@ static OPCODES: [Opcode; 236] = [
 /// # 契約
 /// - 拒む: 無い番号なら `None` (Windows は表の外を読む)
 /// - 後: 番号の命令 @test(sake::guests d3dasm::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (無い番号は拒む)
 pub fn opcode(number: u32) -> Option<Opcode> {
     OPCODES.get(usize::try_from(number).ok()?).copied()
 }

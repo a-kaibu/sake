@@ -65,8 +65,6 @@ pub const SCRATCH_BYTES: u32 = 32;
 /// # 契約
 /// - 後: 1・2・4・8・10・16・32 なら真 @test(an_sse_loop_over_data_takes_the_fast_path)
 #[must_use]
-///
-/// 篩型で絞らない: 長さはどの値でも (1・2・4・8・10・16・32 かを返すだけ)
 pub const fn fills(len: usize) -> bool {
     matches!(len, 1 | 2 | 4 | 8 | 10 | 16 | 32)
 }
@@ -168,8 +166,6 @@ impl Sync {
     ///
     /// # 契約
     /// - 後: XMM か MXCSR に触れる作用があれば simd、x87 の作用があれば x87 @test(the_compiler_and_both_runtime_paths_emit_the_same_block)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (作用を数えるだけ)
     #[must_use]
     pub fn of(effects: &[sake_ssa::ir::Effect]) -> Sync {
         Sync { simd: effects.iter().any(|effect| effect.touches_xmm()), x87: effects.iter().any(|effect| effect.touches_x87()) }
@@ -203,8 +199,6 @@ const _: () = assert!(X87_LEN == 172 && STATE_BYTES == X87 + 172, "x87 は状態
 /// # 契約
 /// - 後: XMM + 16 × (`xmm` mod 8) + 4 × (`lane` mod 4) @test(every_run_matches_the_reference_from_cold_to_optimized)
 #[must_use]
-///
-/// 篩型で絞らない: 番号と欄はどの値でも (下位のビットを読む。収まりはビットごとの演算の性質で Flux は追えない)
 pub(crate) fn xmm_lane(xmm: u8, lane: u8) -> u32 {
     XMM.saturating_add(u32::from(xmm & 7).saturating_mul(16)).saturating_add(u32::from(lane & 3).saturating_mul(4))
 }
@@ -302,8 +296,6 @@ impl Code {
     /// - 拒む: どの理由の番号でもなければ `None`
     /// - 後: 番号 `number` の理由 (number の逆) @test(every_run_matches_the_reference_from_cold_to_optimized)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (知らない番号は拒む)
     pub fn from_number(number: i32) -> Option<Code> {
         Code::ALL.into_iter().find(|code| code.number() == number)
     }
@@ -324,8 +316,6 @@ impl<A: Address> Span<A> {
     /// # 契約
     /// - 後: `addr` から `len` バイトが、命令の占めるバイトと重なるか (番地の型の端で回る) @test(a_block_that_rewrites_its_own_next_instruction_runs_the_new_instruction)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番地と長さはどの値でも (端で回る距離で重なりを調べる)
     pub fn overlaps(self, addr: A, len: u32) -> bool {
         addr.since(self.start) < u64::from(self.bytes) || (self.bytes > 0 && self.start.since(addr) < u64::from(len))
     }
@@ -354,8 +344,6 @@ impl<P: Copy> Watch<P> {
     /// - 拒む: 頁が無いか三頁以上なら `None`
     /// - 後: 一頁か二頁の頁と翻訳したときの世代 @test(a_write_through_an_alias_rewrites_the_running_block)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 頁の並びはどの長さでも (三つ以上は拒む)
     pub const fn new(pages: &[(P, Generation)]) -> Option<Self> {
         match *pages {
             [(page, generation)] => Some(Watch { first: Held { page, generation }, second: None }),
@@ -437,8 +425,6 @@ impl Stored {
     /// # 契約
     /// - 後: 書き込みの結果 `written` を store の結果にする: 失敗なら Fault、書いた所がブロックの命令と重なるか頁の世代が変わったなら Code、それ以外は Done @test(a_write_through_an_alias_rewrites_the_running_block) @test(a_block_that_rewrites_its_own_next_instruction_runs_the_new_instruction)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番地と長さはどの値でも (重なりを調べるだけ)
     pub fn of<E, A: Address, P: Copy, B: Backing<A, P> + ?Sized>(written: &Result<(), E>, addr: A, len: u32, code: Running<A, P>, bus: &B) -> Stored {
         match written {
             Err(_) => Stored::Fault,
@@ -542,8 +528,6 @@ impl Import {
     /// # 契約
     /// - 後: (引数の数, 結果の数)。どちらも i32 @test(exports_every_import_with_its_type)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 組のそれぞれの数は組の篩型には書けない
     pub const fn arity(self) -> (u8, u8) {
         match self {
             Import::Load | Import::Store | Import::Cond | Import::Popped => (2, 1),
@@ -563,8 +547,6 @@ impl Import {
     /// # 契約
     /// - 後: 関数の番号 (ALL の並びの位置) @test(exports_every_import_with_its_type)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 並びの位置は繰り返しの探索で、Flux は繰り返しの中身を追えない
     pub fn index(self) -> u32 {
         let at = Import::ALL.iter().position(|import| *import == self).absent(Absent::NotFound, 0);
         u32::clamped(at)
@@ -591,8 +573,6 @@ pub const fn width_code(width: Width) -> i32 {
 /// - 拒む: 8・16・32 でなければ `None`
 /// - 後: ビット数 `code` の幅 (width_code の逆) @test(arith_matches_helpers)
 #[must_use]
-///
-/// 篩型で絞らない: 番号はどの値でも (8・16・32 でなければ拒む)
 pub(crate) const fn width_from(code: i32) -> Option<Width> {
     match code {
         8 => Some(Width::W8),
@@ -626,8 +606,6 @@ pub const fn shift_code(shift: Shift) -> i32 {
 /// - 拒む: 0 から 7 でないか 6 なら `None`
 /// - 後: 番号 `code` のシフト (shift_code の逆) @test(arith_matches_helpers)
 #[must_use]
-///
-/// 篩型で絞らない: 番号はどの値でも (0 から 7 でないか 6 なら拒む)
 pub(crate) fn shift_from(code: i32) -> Option<Shift> {
     let bits = u8::try_from(code).ok().filter(|bits| *bits < 8 && *bits != 6)?;
     Some(Shift::from_bits(bits))
@@ -666,8 +644,6 @@ pub const fn cond_code(cond: Cond) -> i32 {
 /// - 拒む: 0 から 15 でなければ `None`
 /// - 後: 番号 `code` の条件 (cond_code の逆) @test(arith_matches_helpers)
 #[must_use]
-///
-/// 篩型で絞らない: 番号はどの値でも (0 から 15 でなければ拒む)
 pub(crate) fn cond_from(code: i32) -> Option<Cond> {
     u8::try_from(code).ok().filter(|bits| *bits < 16).map(Cond::from_bits)
 }
@@ -693,8 +669,6 @@ pub const fn muldiv_code(op: MulDiv) -> i32 {
 /// - 拒む: 0 から 3 でなければ `None`
 /// - 後: 番号 `code` の掛け算・割り算 (muldiv_code の逆) @test(arith_matches_helpers)
 #[must_use]
-///
-/// 篩型で絞らない: 番号はどの値でも (0 から 3 でなければ拒む)
 pub(crate) const fn muldiv_from(code: i32) -> Option<MulDiv> {
     match code {
         0 => Some(MulDiv::Mul),
@@ -725,8 +699,6 @@ pub const fn divide_code(result: Result<(), DivideError>) -> i32 {
 /// - 拒む: 0 から 2 でなければ `None`
 /// - 後: 番号 `code` の割り算の結果 (divide_code の逆) @test(arith_matches_helpers)
 #[must_use]
-///
-/// 篩型で絞らない: 番号はどの値でも (0 から 2 でなければ拒む)
 pub(crate) const fn divide_from(code: i32) -> Option<Result<(), DivideError>> {
     match code {
         0 => Some(Ok(())),
@@ -741,8 +713,6 @@ pub(crate) const fn divide_from(code: i32) -> Option<Result<(), DivideError>> {
 /// # 契約
 /// - 後: 状態の記憶の初めの内容: `cpu` のレジスタ・EIP・EFLAGS (遅延していない: LAZY_OP は 0)・FS と GS の基底と、速い経路の番地 `bases` を書き、命令の数とトラップは 0 @test(every_run_matches_the_reference_from_cold_to_optimized)
 #[must_use]
-///
-/// 篩型で絞らない: 整数はどの値でも (状態の記憶へ写すだけ)
 pub fn encode(cpu: &sake_cpu::Cpu, bases: Bases) -> [u8; INTEGER_LEN] {
     let mut bytes = [0u8; INTEGER_LEN];
     let mut put = |offset: u32, value: u32| {
@@ -769,8 +739,6 @@ pub fn encode(cpu: &sake_cpu::Cpu, bases: Bases) -> [u8; INTEGER_LEN] {
 /// # 契約
 /// - 後: 初めに `cpu` の MXCSR、12 バイト後から XMM0 から XMM7 (リトルエンディアン) を書き、残りは 0 @test(xmm_crosses_the_state_only_when_simd_is_synced)
 #[must_use]
-///
-/// 篩型で絞らない: 整数はどの値でも (状態の記憶へ写すだけ)
 pub fn encode_simd(cpu: &sake_cpu::Cpu) -> [u8; SIMD_LEN] {
     let mut bytes = [0u8; SIMD_LEN];
     if let Some(target) = bytes.get_mut(..4) {
@@ -789,8 +757,6 @@ pub fn encode_simd(cpu: &sake_cpu::Cpu) -> [u8; SIMD_LEN] {
 /// # 契約
 /// - 拒む: `bytes` に収まらなければ `None`
 /// - 後: `at` からの 4 バイトの値 @test(x87_state_round_trips_through_the_state_memory)
-///
-/// 篩型で絞らない: 位置はどの値でも (はみ出せば None)
 fn word_at(bytes: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_le_bytes(bytes.get(at..at.checked_add(4)?)?.try_into().ok()?))
 }
@@ -800,8 +766,6 @@ fn word_at(bytes: &[u8], at: usize) -> Option<u32> {
 /// # 契約
 /// - 拒む: `bytes` に収まらなければ `None`
 /// - 後: `at` からの 8 バイトの値 @test(x87_state_round_trips_through_the_state_memory)
-///
-/// 篩型で絞らない: 位置はどの値でも (はみ出せば None)
 fn long_at(bytes: &[u8], at: usize) -> Option<u64> {
     Some(u64::from_le_bytes(bytes.get(at..at.checked_add(8)?)?.try_into().ok()?))
 }
@@ -812,8 +776,6 @@ fn long_at(bytes: &[u8], at: usize) -> Option<u64> {
 /// - 拒む: `op` が 0 でも演算の番号でもなければ `None`
 /// - 後: `op` が 0 なら `flags`、でなければ LazyOp::from_code(op) の apply(a, b, flags) @test(lazy_flags_in_the_state_decode_to_the_reference_flags)
 #[must_use]
-///
-/// 篩型で絞らない: フラグと引数はどの値でも (ビットの並びそのもの)
 pub fn flags(flags: u32, op: u32, a: u32, b: u32) -> Option<u32> {
     match op {
         0 => Some(flags),
@@ -839,10 +801,7 @@ pub struct Returned {
 /// # 契約
 /// - 拒む: `bytes` が状態の記憶より短いか、二つの段の命令の数の和があふれるか、遅延したフラグの番号を知らなければ `None`
 /// - 後: 状態の記憶のレジスタ・EIP・EFLAGS (遅延したフラグは作る) を `cpu` へ戻し、(命令の数 (二つの段の欄の和), 最適化の段の命令の数, トラップの種類と値, 最後に走ったブロックの先頭) を返す @test(every_run_matches_the_reference_from_cold_to_optimized)
-/// - 変える: cpu
 /// - 失敗: 変えうる cpu — 読めた語までのレジスタと EIP。INTEGER_LEN バイトの記憶なら失敗しない @test(every_run_matches_the_reference_from_cold_to_optimized)
-///
-/// 篩型で絞らない: 記憶はどの長さでも (短ければ拒む)
 #[flux_rs::spec(fn(&[u8], &mut sake_cpu::Cpu) -> Option<Returned>)]
 pub fn decode(bytes: &[u8], cpu: &mut sake_cpu::Cpu) -> Option<Returned> {
     let word = |offset: u32| word_at(bytes, usize::try_from(offset).ok()?);
@@ -862,9 +821,6 @@ pub fn decode(bytes: &[u8], cpu: &mut sake_cpu::Cpu) -> Option<Returned> {
 /// # 契約
 /// - 拒む: `bytes` が SIMD_LEN バイトより短ければ `None` (`cpu` は変えない)
 /// - 後: 12 バイト後からの XMM0 から XMM7 を `cpu` へ戻す @test(xmm_crosses_the_state_only_when_simd_is_synced)
-/// - 変える: cpu
-///
-/// 篩型で絞らない: 記憶はどの長さでも (短ければ拒む)
 #[flux_rs::spec(fn(&[u8], &mut sake_cpu::Cpu) -> Option<()>)]
 pub fn decode_simd(bytes: &[u8], cpu: &mut sake_cpu::Cpu) -> Option<()> {
     let xmm = bytes.get(XMM_RANGE)?;

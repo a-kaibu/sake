@@ -90,8 +90,6 @@ impl xmm::Plan {
     ///
     /// # 契約
     /// - 後: 0 からの番号で割り当てた半分に halves を、写しと作業用に vectors を足した見通し @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (飽和の足し算で並べるだけ)
     fn place(mut self, halves: u32, vectors: u32) -> xmm::Plan {
         for slot in self.locals.iter_mut().flatten() {
             *slot = slot.saturating_add(halves);
@@ -127,8 +125,6 @@ impl Layout {
     /// # 契約
     /// - 前: `room` は `plans` のブロックに要る広さ以上 @caller
     /// - 後: i32 の局所変数 (値・作業用・領域・速い MXCSR・x87 か MMX の i32) の後に、浮動小数点・XMM の半分と写し・MM レジスタ・x87 か MMX の i64・x87 の f64 の局所変数が重ならずに並ぶ @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier) @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier) @test(joined_programs_match_the_reference)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (飽和の足し算で並べるだけ)
     pub(super) fn new(room: Room, extra: u32, plans: Plans) -> Layout {
         let Plans { xmm, x87, mmx } = plans;
         let Room { values, ints, size } = room;

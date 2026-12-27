@@ -70,8 +70,6 @@ pub struct Palette {
 ///
 /// # 契約
 /// - 後: 0 番目は 0、最後は 255 @test(predefined_palettes_are_the_measured_ones)
-///
-/// 篩型で絞らない: 段の数は呼ぶ側の定数
 fn level(at: u32, count: u32) -> u32 {
     let steps = count.saturating_sub(1).max(1);
     at.wrapping_mul(510).wrapping_add(steps) / steps.wrapping_mul(2).at_least_one()
@@ -83,8 +81,6 @@ impl Predefined {
     /// # 契約
     /// - 拒む: 灰色と白黒のパレットは `None`
     /// - 後: ハーフトーンなら段の数 @test(predefined_palettes_are_the_measured_ones)
-    ///
-    /// 篩型で絞らない: 列挙の値だけ
     pub(crate) const fn cube(self) -> Option<(u32, u32, u32)> {
         match self {
             Predefined::BlackWhite | Predefined::Gray4 | Predefined::Gray16 | Predefined::Gray256 => None,
@@ -102,8 +98,6 @@ impl Predefined {
     ///
     /// # 契約
     /// - 後: 灰色のパレットの段の数 (ハーフトーンでは使わない) @test(predefined_palettes_are_the_measured_ones)
-    ///
-    /// 篩型で絞らない: 列挙の値だけ
     const fn grays(self) -> u32 {
         match self {
             Predefined::Gray4 => 4,
@@ -127,8 +121,6 @@ impl Palette {
     /// # 契約
     /// - 拒む: 257 色以上なら `None` @test(custom_palettes_hold_up_to_256_colors)
     /// - 後: 渡した色のパレット @test(custom_palettes_hold_up_to_256_colors)
-    ///
-    /// 篩型で絞らない: 色はどの値でも
     #[must_use]
     pub fn custom(colors: Vec<u32>) -> Option<Palette> {
         if colors.len() > 256 {
@@ -141,8 +133,6 @@ impl Palette {
     ///
     /// # 契約
     /// - 後: Windows と同じ色の並び @test(predefined_palettes_are_the_measured_ones)
-    ///
-    /// 篩型で絞らない: 列挙と真偽の値だけ
     #[must_use]
     pub fn predefined(kind: Predefined, transparent: bool) -> Palette {
         let mut colors = Vec::new();
@@ -187,8 +177,6 @@ impl Palette {
     ///
     /// # 契約
     /// - 後: [`Palette::colors`] の長さ @test(predefined_palettes_are_the_measured_ones)
-    ///
-    /// 篩型で絞らない: 256 までの範囲は作るときに確かめる
     #[must_use]
     pub const fn count(&self) -> u32 {
         // 作るときに 256 色までと確かめてあるので、下の 16 ビットが全て。
@@ -271,8 +259,6 @@ pub(crate) struct Nearest(Vec<u8>);
 ///
 /// # 契約
 /// - 後: 0 から 65025 @kani(distances_are_squares)
-///
-/// 篩型で絞らない: 全ての値を受ける
 pub(crate) const fn square(a: u8, b: u8) -> u32 {
     let apart = u32::from_le_bytes([a.abs_diff(b), 0, 0, 0]);
     apart.wrapping_mul(apart)
@@ -312,8 +298,6 @@ impl Nearest {
     ///
     /// # 契約
     /// - 後: 画素の段の番目 @test(nearest_colors_match_a_plain_search)
-    ///
-    /// 篩型で絞らない: 全ての画素を受ける
     pub(crate) fn index(&self, [blue, green, red, _]: Pixel) -> u8 {
         let cell = usize::from(red >> 4) << 8 | usize::from(green & 0xf0) | usize::from(blue >> 4);
         self.0.get(cell).copied().absent(Absent::PastEnd, 0)

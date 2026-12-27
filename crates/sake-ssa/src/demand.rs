@@ -67,8 +67,6 @@ pub fn writes_prior<M: Isa>(block: &Block<M>, lazy: Lazy<M::LazyOp>) -> bool {
 /// # 契約
 /// - 後: 値 `value` の定義が `Input::Flags`、または `Input::Flags` と定数 `c` (`c | defines` が全てのビット) の And なら真 @test(demanded_bits_cover_every_observed_bit)
 #[must_use]
-///
-/// 篩型で絞らない: 決めるビットはどの並びでも (外のビットとの比較は全ての値で意味を持つ)
 pub(crate) fn is_entry_outside<M: Isa>(block: &Block<M>, value: Value, defines: u32) -> bool {
     let masked = |x: Value, c: Value| is_entry_flags(block, x) && matches!(block.node(c), Some(Node::Const(k)) if k.low() | defines == u32::MAX);
     is_entry_flags(block, value) || match block.node(value) {
@@ -85,8 +83,6 @@ pub(crate) fn is_entry_outside<M: Isa>(block: &Block<M>, value: Value, defines: 
 ///
 /// 戻り値は固定の長さの配列 (レジスタ 8 つ・EIP・EFLAGS の 3 つの欄) で、使わない欄は `None`。呼び出し側は
 /// `into_iter().flatten()` で読む (最適化の段は命令ごとに呼ぶので、ヒープに割り当てない)。
-///
-/// 篩型で絞らない: 値はグラフのノードの番号で、ビットの需要は演算ごとの規則で決まる見積もり
 #[must_use]
 pub fn state_uses(block: &Block, step: &Step) -> [Option<(Value, u32)>; STATE_USES] {
     let after = step.after();
@@ -143,8 +139,6 @@ pub fn demand_at<M: Isa, R: Iterator<Item = (Value, M::Word)>>(block: &Block<M>,
 /// # 契約
 /// - 後: 値ごとの要るビット (値の数と同じ長さ)。根の要るビットを、演算ごとの規則 (定数とのビットごとの積・定数のシフトは桁を移し、和・差・積は最上位から下、割り算と他は全て) で使う値へ広げた和 @test(demanded_bits_cover_every_observed_bit)
 #[must_use]
-///
-/// 篩型で絞らない: ビットの需要は演算ごとの規則で広げる上からの見積もりで、一つの値の篩型には書けない
 pub fn demand<M: Isa, R: Iterator<Item = (Value, M::Word)>>(block: &Block<M>, roots: R) -> Vec<M::Word> {
     let (zero, all) = (M::Word::from(0), M::Word::MAX);
     let mut need = alloc::vec![zero; block.nodes.len()];

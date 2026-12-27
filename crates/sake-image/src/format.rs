@@ -89,8 +89,6 @@ impl Depth {
     ///
     /// # 契約
     /// - 後: 1・2・4・8 @test(rows_round_up_to_bytes)
-    ///
-    /// 篩型で絞らない: 列挙の値だけ
     #[must_use]
     #[flux_rs::spec(fn(Self) -> u8{v: v > 0 && v <= 8})]
     pub const fn bits(self) -> u8 {
@@ -106,8 +104,6 @@ impl Depth {
     ///
     /// # 契約
     /// - 後: 8 をビット数で割った数 @test(rows_round_up_to_bytes)
-    ///
-    /// 篩型で絞らない: 列挙の値だけ
     #[must_use]
     #[flux_rs::spec(fn(Self) -> usize{v: v > 0 && v <= 8})]
     pub(crate) const fn pixels(self) -> usize {
@@ -123,8 +119,6 @@ impl Depth {
     ///
     /// # 契約
     /// - 後: 2 のビット数乗から 1 を引いた値 @test(rows_round_up_to_bytes)
-    ///
-    /// 篩型で絞らない: 列挙の値だけ
     #[must_use]
     pub const fn mask(self) -> u8 {
         match self {
@@ -168,8 +162,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: 1 から 64 @test(rows_round_up_to_bytes)
-    ///
-    /// 篩型で絞らない: 列挙の値だけ
     #[must_use]
     #[flux_rs::spec(fn(Self) -> u8{v: v > 0 && v <= 64})]
     pub const fn bits(self) -> u8 {
@@ -191,8 +183,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: ビット数の積を 8 で割って切り上げた数 @kani(rows_hold_every_pixel)
-    ///
-    /// 篩型で絞らない: 幅はどの値でも (64 ビットで数える)
     #[must_use]
     pub fn row_bytes(self, width: u32) -> u64 {
         u64::from(width).wrapping_mul(u64::from(self.bits())).div_ceil(8)

@@ -8,6 +8,7 @@
 //! Windows 実機 (CI の Windows Server 2025、guest/sfxpress.golden の show): 見えるダイアログの中の隠れた RICHEDIT を SW_SHOW で
 //! 見せると、ダイアログがその所をその場で消して 0 を返し、RICHEDIT は後の WM_PAINT で描く。
 
+use crate::seq::Words;
 use crate::{Hwnd, Role, User, Window};
 use super::super::family::{self, Family};
 use super::super::seq::{Effect, Send, Step};
@@ -46,7 +47,7 @@ pub(crate) fn change(user: &User, hwnd: Hwnd, show: bool) -> Option<(bool, Vec<S
     let steps = if was == show {
         Vec::new()
     } else {
-        vec![Step::Send(Send::values(hwnd, WM_SHOWWINDOW, u32::from(show), 0)), Step::Effect(if show { Effect::ShowChild(hwnd) } else { Effect::HideChild(hwnd) })]
+        vec![Step::Send(Send::values(hwnd, Words { message: WM_SHOWWINDOW, wparam: u32::from(show), lparam: 0 })), Step::Effect(if show { Effect::ShowChild(hwnd) } else { Effect::HideChild(hwnd) })]
     };
     Some((was, steps))
 }

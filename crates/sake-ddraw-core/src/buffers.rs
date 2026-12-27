@@ -25,8 +25,6 @@ pub struct Slots {
 ///
 /// # 契約
 /// - 後: 位置・法線・予約の語の後に、ある色だけを詰めて、その後にテクスチャ座標 @test(sake_ddraw_core::buffers::tests::the_slots_follow_one_another)
-///
-/// 篩型で絞らない: FVF はどの値でも (ビットを見るだけ)
 #[must_use]
 pub fn slots(fvf: u32) -> Slots {
     let position = match fvf & POSITION {
@@ -48,8 +46,6 @@ pub fn slots(fvf: u32) -> Slots {
 ///
 /// # 契約
 /// - 後: 位置の形があるので、刻みは 0 でない @test(sake_ddraw_core::buffers::tests::strided_parts_stay_in_the_vertex)
-///
-/// 篩型で絞らない: FVF はどの値でも (ビットを見るだけ)
 #[must_use]
 pub const fn strided_fvf(fvf: u32) -> u32 {
     if fvf & POSITION == 0 { fvf | XYZ } else { fvf }
@@ -70,8 +66,6 @@ pub struct Part {
 ///
 /// # 契約
 /// - 後: 位置は FVF に無関係に必ず読み、どの部分も頂点の中に収まる @test(sake_ddraw_core::buffers::tests::strided_parts_stay_in_the_vertex)
-///
-/// 篩型で絞らない: FVF はどの値でも (ビットを見るだけ)
 #[must_use]
 pub fn strided_parts(fvf: u32, read_normal: bool) -> Vec<Part> {
     let at = slots(fvf);
@@ -94,8 +88,6 @@ pub fn strided_parts(fvf: u32, read_normal: bool) -> Vec<Part> {
 }
 
 /// 配列の要素のバイト列 `element` を、頂点の語 `vertex` の `word` 番目から置く。頂点の外へ出る語は置かない。
-///
-/// 篩型で絞らない: 位置はどの値でも (外へは置かない)
 pub fn place(vertex: &mut [u32], word: usize, element: &[u8]) {
     for (to, from) in vertex.iter_mut().skip(word).zip(element.as_chunks::<4>().0) {
         *to = u32::from_le_bytes(*from);
@@ -121,8 +113,6 @@ pub struct Processed {
 ///
 /// # 契約
 /// - 後: w が有限でないか 0 なら `None`。ほかは画面の位置と、深度の範囲へ写した z @test(sake_ddraw_core::buffers::tests::a_vertex_needs_a_depth) @test(sake::guests d3d7pv::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 浮動小数点はどの値でも (割れないものは `None`)
 #[must_use]
 pub fn processed(vertex: &ClipVertex, screen: &Screen, depth: [f32; 2]) -> Option<Processed> {
     if !vertex.w.is_finite() || vertex.w == 0.0 {
@@ -153,8 +143,6 @@ pub struct Writing {
 /// # 契約
 /// - 後: 位置は写した値 (XYZ なら 3 語、XYZRHW なら 4 語)。写すときは、色は源の色かライティングの色、鏡面色は源の値 (無ければ 0)、
 ///   テクスチャ座標は行き先の組の数だけ源から。写さないときは位置の外を変えない @test(sake_ddraw_core::buffers::tests::without_copying_only_the_position_changes) @test(sake::guests d3d7pv::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語と FVF はどの値でも (外へは書かない)
 #[must_use]
 pub fn written(words: &mut [u32], vertex: &Processed, source: &[u32], writing: Writing) -> bool {
     let length = match writing.target & POSITION {
@@ -209,8 +197,6 @@ impl Row {
     ///
     /// # 契約
     /// - 後: 先頭から刻みの `index` 倍の番地 @test(sake_ddraw_core::buffers::tests::a_row_never_wraps)
-    ///
-    /// 篩型で絞らない: どの値でも (あふれは `None`)
     #[must_use]
     pub fn at(self, index: u32) -> Option<u32> {
         index.checked_mul(self.stride).and_then(|offset| self.base.checked_add(offset))
@@ -231,8 +217,6 @@ impl Run {
     ///
     /// # 契約
     /// - 後: 数と一つの大きさの積 @test(sake_ddraw_core::buffers::tests::a_run_never_wraps)
-    ///
-    /// 篩型で絞らない: どの値でも (あふれは `None`)
     #[must_use]
     pub const fn bytes(self) -> Option<u32> {
         self.count.checked_mul(self.stride)
@@ -255,8 +239,6 @@ impl Window {
     ///
     /// # 契約
     /// - 後: 読みたい数と、始まりより後に残る数の小さい方 @test(sake_ddraw_core::buffers::tests::a_window_stays_in_the_run)
-    ///
-    /// 篩型で絞らない: どの値でも (飽和して引くだけ)
     #[must_use]
     pub fn available(self) -> u32 {
         self.total.saturating_sub(self.from).min(self.wanted)
@@ -267,8 +249,6 @@ impl Window {
 ///
 /// # 契約
 /// - 後: 索引の数と刻みの積の長さで、どの部分も指した頂点のバイト @test(sake_ddraw_core::buffers::tests::gathered_vertices_are_the_picked_ones)
-///
-/// 篩型で絞らない: 索引はどの値でも (外は `None`)
 #[must_use]
 pub fn gathered((bytes, picks): (&[u8], &[u16]), stride: usize) -> Option<Vec<u8>> {
     let mut flat = Vec::new();
@@ -283,8 +263,6 @@ pub fn gathered((bytes, picks): (&[u8], &[u16]), stride: usize) -> Option<Vec<u8
 ///
 /// # 契約
 /// - 後: 4 で割って切り捨てた数 @test(sake_ddraw_core::buffers::tests::a_stride_holds_its_words)
-///
-/// 篩型で絞らない: どの値でも (割るだけ)
 #[must_use]
 pub fn words_of(stride: u32) -> usize {
     usize::clamped(stride / 4)
