@@ -427,7 +427,7 @@ fn pattern(gdi: &Gdi, api: &'static str, brush: Brush, target: &Target) -> Resul
             let color = target.color(gdi, api, color)?;
             if inks.mono {
                 let mut cells = Box::new([0; 64]);
-                for (cell, shade) in cells.iter_mut().zip(device::mono_brush(color)) {
+                for (cell, shade) in cells.iter_mut().zip(sake_gdi32_core::mono::brush(color)) {
                     *cell = raw(shade)?;
                 }
                 Pattern::Dither(cells)
