@@ -7,6 +7,18 @@ use super::super::ttf::{composite, tables_at};
 use super::{Face, FontFile, Hinted, Written};
 use sake_num::{Absent, OrAbsent as _};
 
+/// 字の線の太さ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stroke {
+    /// 面のまま。
+    Plain,
+    /// GDI の太字の合成。
+    Emboldened,
+}
+
+/// 太字の合成で、大きさを掛けただけの送り幅に足す em の単位の数。
+const EMBOLDENED_UNITS: i64 = 40;
+
 impl FontFile {
     /// 面 `face` の prep が、em が `ppem` 画素の大きさのグリフの命令を止めるか。
     ///
@@ -35,17 +47,22 @@ impl FontFile {
 
     /// 面 `face` のグリフ `glyph` の、em が `size` 画素の大きさの ClearType の描画の命令を実行した輪郭と、細い所の標本の補い方。
     /// 送り幅は白黒の描画の幅 ([`FontFile::instructed_advance`]) で、輪郭は送り幅の始まりを横の 0 に置く。
+    /// 太字 ([`Stroke::Emboldened`]) は、描画の幅を 1 画素、大きさを掛けただけの送り幅を [`EMBOLDENED_UNITS`] だけ広げて実行する。
     ///
     /// # 契約
     /// - 拒む: [`FontFile::hinted`] と [`FontFile::instructed_advance`] の拒むものなら `None`
     /// - 後: ClearType の実行の輪郭と、白黒の描画の送り幅 @test(sake::guests shellglyphs::the_default_host_matches_windows)
     #[must_use]
-    pub fn cleartype_hinted(&self, face: &Face, glyph: u16, size: Ppem) -> Option<Hinted> {
+    pub fn cleartype_hinted(&self, face: &Face, glyph: u16, size: Ppem, stroke: Stroke) -> Option<Hinted> {
         let record = self.record(face, glyph)?;
         let left = if record.starts_with(&[0xFF, 0xFF]) { composite(record)?.left } else { self.program(face, glyph)?.left };
         let [start, end] = self.sides(face, glyph, left)?;
-        let advance = self.instructed_advance(face, glyph, size)?;
-        let linear = Compatible::linear(end.checked_sub(start)?, size, face.upm)?;
+        let (wider, pixels) = match stroke {
+            Stroke::Plain => (0, 0),
+            Stroke::Emboldened => (EMBOLDENED_UNITS, 1),
+        };
+        let advance = self.instructed_advance(face, glyph, size)?.checked_add(pixels)?;
+        let linear = Compatible::linear(end.checked_sub(start)?.checked_add(wider)?, size, face.upm)?;
         let mut machine = self.machine(face, size, Set::Whole, Raster::ClearType(Compatible::of(linear, advance)?))?;
         let mut contours = self.fitted_glyph(face, &mut machine, glyph, 0)?;
         let [origin, _] = machine.ends_of_advance()?;
