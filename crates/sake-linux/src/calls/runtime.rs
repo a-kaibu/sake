@@ -122,7 +122,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     #[flux_rs::spec(fn(&mut Self, u64, u32, u32, u64, u32, Shape) -> Result<u64, Failure>)]
     pub(super) fn futex(&mut self, at: u64, op: u32, value: u32, timeout: u64, bitset: u32, shape: Shape) -> Result<u64, Failure> {
         let operation = futex::operation(op, bitset)?;
-        let who = self.thread.identity().process;
+        let who = self.identity().process;
         // (続きの呼び出しは、列に並んだ後。番地も値も読み直さない)
         if let Some(waits) = self.resumed {
             return self.parked(who, waits);
@@ -242,7 +242,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if process > PROCESS_LIMIT {
             return Err(Errno::NoProcess.into());
         }
-        if process != 0 && process != self.thread.identity().process {
+        if process != 0 && process != self.identity().process {
             return Err(Failure::Unsupported(Case::OtherProcess));
         }
         let (now, highest) = limit(resource).ok_or(Errno::Invalid)?;
