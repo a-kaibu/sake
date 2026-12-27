@@ -24,7 +24,7 @@ mod indirect;
 use self::indirect::{create_dialog_indirect_param_a, create_dialog_indirect_param_w, dialog_box_indirect_param_a, dialog_box_indirect_param_w};
 mod defdlg;
 use sake_user32_core::template::Styles;
-use sake_user32_core::insets::{fits, placed, shifted, trimmed};
+use sake_user32_core::insets::{fits, placed};
 pub(crate) use sake_user32_core::insets::inset;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
@@ -60,15 +60,16 @@ use sake::win::error::WinError;
 use crate::User;
 use sake::win::{Reply, state};
 use kome::ThreadId;
-use super::control::{self, Control, Kind, SystemClass};
+use super::control::{self, SystemClass};
 use super::Encoding;
 use super::derived::{UIS_INITIALIZE, WM_CHANGEUISTATE};
 use self::end::end_dialog;
 use self::owner::Opening;
 mod child;
+pub(super) mod children;
 use super::{Family, Hwnd, Life, Rect, Role, Window};
 use sake_user32_core::placing::Placing;
-use sake_user32_core::template::{self, Name, Template};
+use sake_user32_core::template::{self, Template};
 use sake_geom::{Point, Size};
 use sake_gdi32::text::font::BaseUnitsError;
 
@@ -220,6 +221,9 @@ pub enum DialogStep {
     /// 子のダイアログの親への WM_PARENTNOTIFY。
     #[save(5)]
     Notified,
+    /// ゲストのクラスの項目の子への WM_SETFONT。
+    #[save(6)]
+    ItemFont,
 }
 
 /// 追加のバイトの `offset` に語 `value` を書く (外なら何もしない)。
@@ -641,71 +645,29 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     if wide {
         adopt_wide_proc(ctx, hwnd)?;
     }
-    ctx.dll_mut().dialogs.insert(hwnd, template.clone());
+    ctx.dll_mut().dialogs.insert(hwnd, (template.clone(), None));
     send_font(ctx, hwnd)
 }
 
-/// テンプレートの項目の子を全て作る (WM_SETFONT はフォントを覚えるだけと同じ)。
+/// 子を全て作ったダイアログ `hwnd` へ WM_INITDIALOG を送る。
 ///
 /// # 契約
-/// - 拒む: 測っていない項目 ([`control::plan`] の拒むもの、追加のバイト、番号の文字) なら `End`
-/// - 後: 項目の順に子を作り (コンボボックスは中の Edit も)、既定の押しボタンの番号を覚え、項目の済ませる一度だけの準備を済ませる @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 前の子を作った後で止まる
-fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template) -> Result<(), End> {
+/// - 拒む: WS_TABSTOP の子の無いダイアログか、DefDlgProcA でない手続きなら `End`
+/// - 後: 最初の WS_TABSTOP の子 (子のダイアログは 0) を wParam にした WM_INITDIALOG を送る答え @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgtemplatechild::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 手続きを呼ぶ用意の後で止まる
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
+fn init(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     const API: &str = "DialogBoxParamA";
-    let (instance, origin) = ctx.dll().window(hwnd.0).map(|window| (window.instance, (window.client().left, window.client().top))).ok_or(state("ダイアログが無い"))?;
-    let modal = modal(ctx.dll(), hwnd).ok_or(state("ダイアログの状態が無い"))?;
-    let (units, font) = (modal.units, modal.font);
-    for item in &template.items {
-        if !item.data.is_empty() {
-            return Err(unsupported(API, User32Case::ControlCreationData));
-        }
-        let text = match &item.text {
-            Name::Text(units) => Wide::new(units.clone()),
-            Name::Id(_) => return Err(unsupported(API, User32Case::ControlTextResourceId)),
-        };
-        let around = control::bar::surroundings(ctx, &item.class, text.is_empty())?;
-        let plan = control::plan(&item.class, Styles { style: item.style, ex_style: item.ex_style }, around).map_err(|case| unsupported(API, case))?;
-        let [x, y, cx, cy] = to_pixels(Units { x: i32::from(item.units.x), y: i32::from(item.units.y), cx: i32::from(item.units.cx), cy: i32::from(item.units.cy) }, base(units));
-        let Size { width: cx, height: cy } = control::created_size(&plan.kind, Size { width: cx, height: cy });
-        let (cy, kind) = match plan.kind {
-            Kind::ComboBox { list, .. } => (units.1.saturating_add(control::COMBO_EXTRA_HEIGHT), Kind::ComboBox { list, dropped: cy }),
-            other @ (Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. }) => (cy, other),
-        };
-        let corner = shifted(Point { x: origin.0, y: origin.1 }, Point { x, y });
-        let window = placed(corner, Size { width: cx, height: cy });
-        let ex_style = plan.ex_style | WS_EX_NOPARENTNOTIFY;
-        let client = inset(window, child_edge(plan.style, ex_style));
-        if matches!(kind, Kind::PushButton { default: true, .. }) {
-            modal_mut(ctx.dll_mut(), hwnd)?.def_id = item.id;
-        }
-        let created_error = kind.created_error();
-        let prepares = kind.prepares(item.style);
-        let combo = matches!(kind, Kind::ComboBox { .. });
-        let control_font = if kind.takes_font() { font } else { 0 };
-        let (own_text, edit_text) = if combo { (Wide::default(), text) } else { (text, Wide::default()) };
-        let shape = Shape {
-            class: plan.class, style: plan.style, ex_style, window, client, text: own_text,
-            family: Family::Child { parent: hwnd, id: item.id },
-            role: Role::Control(Control::new(kind, control_font)),
-        };
-        let child = insert(ctx, instance, shape)?;
-        if combo {
-            let margin = control::COMBO_EDIT_MARGIN;
-            let edit = trimmed(window, Rect { left: margin, top: margin, right: COMBO_EDIT_RIGHT, bottom: margin });
-            let shape = Shape {
-                class: SystemClass::Edit, style: control::combo_edit_style(plan.style), ex_style: 0, window: edit, client: edit, text: edit_text,
-                family: Family::Child { parent: child, id: control::COMBO_EDIT_ID },
-                role: Role::Control(Control::new(Kind::Edit { multiline: false, in_combo: true, selection: sake_user32_core::selection::Selection::default() }, font)),
-            };
-            insert(ctx, instance, shape)?;
-        }
-        ctx.dll_mut().local.metrics.control_created(prepares);
-        if let Some(error) = created_error {
-            ctx.set_last_error(error)?;
-        }
-    }
-    Ok(())
+    let style = ctx.dll().dialogs.get(&hwnd).ok_or(state("ダイアログのテンプレートが無い"))?.0.style;
+    // 子のダイアログ (DS_CONTROL) はフォーカスの行き先を持たず、WM_INITDIALOG の wParam は 0。
+    let first = if style & super::family::WS_CHILD == 0 {
+        first_tab_stop(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogWithoutTabStop))?.0
+    } else {
+        0
+    };
+    let param = modal(ctx.dll(), hwnd).map(|modal| modal.param).absent(Absent::NotFound, 0);
+    let own = control::own_dialog(ctx, hwnd)?.ok_or(unsupported(API, User32Case::DialogSubclassed))?;
+    control::send_dialog(ctx, own, WM_INITDIALOG, first, param, UserThen::Dialog { hwnd, step: DialogStep::Init }.then())
 }
 
 /// DialogBoxParamA の続き: 戻ってきたメッセージ `step` の答え `result` を受けて次を送る。
@@ -723,18 +685,16 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, st
     }
     match step {
         DialogStep::Notified => send_font(ctx, hwnd),
-        DialogStep::Font => {
-            let template = ctx.dll().dialogs.get(&hwnd).cloned().ok_or(state("ダイアログのテンプレートが無い"))?;
-            create_children(ctx, hwnd, &template)?;
-            // 子のダイアログ (DS_CONTROL) はフォーカスの行き先を持たず、WM_INITDIALOG の wParam は 0。
-            let first = if template.style & super::family::WS_CHILD == 0 {
-                first_tab_stop(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogWithoutTabStop))?.0
-            } else {
-                0
-            };
-            let param = modal(ctx.dll(), hwnd).map(|modal| modal.param).absent(Absent::NotFound, 0);
-            let own = control::own_dialog(ctx, hwnd)?.ok_or(unsupported(API, User32Case::DialogSubclassed))?;
-            control::send_dialog(ctx, own, WM_INITDIALOG, first, param, UserThen::Dialog { hwnd, step: DialogStep::Init }.then())
+        DialogStep::Font => match children::create(ctx, hwnd, 0)? {
+            Some(reply) => Ok(reply),
+            None => init(ctx, hwnd),
+        },
+        DialogStep::ItemFont => {
+            let next = ctx.dll_mut().dialogs.get_mut(&hwnd).and_then(|(_, building)| building.take()).ok_or(state("作っている子が無い"))?.next;
+            match children::create(ctx, hwnd, next)? {
+                Some(reply) => Ok(reply),
+                None => init(ctx, hwnd),
+            }
         }
         DialogStep::Init => {
             let mode = modal(ctx.dll(), hwnd).map(|modal| modal.mode).absent(Absent::NotFound, Mode::Modal);
@@ -751,13 +711,13 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, st
             }
             let child = ctx.dll().window(hwnd.0).is_some_and(|window| window.style & super::family::WS_CHILD != 0);
             if child {
-                let template = ctx.dll_mut().dialogs.remove(&hwnd).ok_or(state("ダイアログのテンプレートが無い"))?;
+                let template = ctx.dll_mut().dialogs.remove(&hwnd).ok_or(state("ダイアログのテンプレートが無い"))?.0;
                 return child::show(ctx, thread, hwnd, template.style & WS_VISIBLE != 0);
             }
             let state_now = modal(ctx.dll(), hwnd).ok_or(state("ダイアログの状態が無い"))?;
             if state_now.mode == Mode::Modeless {
                 let asked = result != 0 && state_now.ended.is_none();
-                let template = ctx.dll_mut().dialogs.remove(&hwnd).ok_or(state("ダイアログのテンプレートが無い"))?;
+                let template = ctx.dll_mut().dialogs.remove(&hwnd).ok_or(state("ダイアログのテンプレートが無い"))?.0;
                 return show::modeless(ctx, thread, hwnd, asked, template.style & WS_VISIBLE != 0);
             }
             if state_now.ended.is_none() {

@@ -1590,3 +1590,8 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 
 - 見えない WS_CLIPCHILDREN の子の中に、WS_VISIBLE のボタンを作れる。親を見せると親の枠と背景の後でボタンが描かれる (guest/hiddenbar.golden)。
 - BS_OWNERDRAW のボタンは、WM_PAINT・押した形とフォーカスの変化・使えるかの変化で、親へ WM_CTLCOLORBTN と WM_DRAWITEM を同じ DC で送る。BM_SETSTATE は ODA_SELECT、フォーカスの出入りは ODA_FOCUS、他は ODA_DRAWENTIRE (guest/ownerbutton.golden)。
+
+## ダイアログの、ゲストのクラスの部品 (guest/dlgownclass.golden、CI の Windows)
+
+- 項目のクラスがダイアログのモジュールに登録したゲストのクラスなら、項目の順に CreateWindowExA と同じメッセージ (WM_NCCREATE から WM_SHOWWINDOW まで) を手続きへ送って作る。様式に WS_CHILD を足し、拡張の様式に WS_EX_NOPARENTNOTIFY を足す。
+- 作り終えるごとに、テンプレートの書体があればダイアログの書体の WM_SETFONT (描き直さない) を送り、次の項目へ進む。

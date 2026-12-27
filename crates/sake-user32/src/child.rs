@@ -254,7 +254,7 @@ pub(super) fn created(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
     if style & WS_VISIBLE != 0 {
         steps.extend(show_steps(ctx.dll(), hwnd, parent, api)?);
     }
-    seq::run(ctx, thread, steps, Done::Value(hwnd.0))
+    seq::run(ctx, thread, steps, super::dialog::children::done(ctx.dll(), parent, hwnd))
 }
 
 /// 親 `parent` の子 `hwnd` を見せる段。
@@ -407,6 +407,8 @@ pub(super) fn refused(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: CreateStep)
     if super::family::listed(window.family) {
         return Err(unsupported("CreateWindowExA", User32Case::CreateRefused));
     }
+    super::dialog::children::refused_item(ctx.dll(), hwnd)?;
+    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作成の途中のウィンドウが無い"))?;
     window.life = Life::Alive;
     ctx.dll_mut().creating.remove(&hwnd);
     match step {

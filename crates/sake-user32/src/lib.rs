@@ -422,7 +422,7 @@ pub struct User {
     pub creating: BTreeMap<Hwnd, [u32; 12]>,
     /// 子を作る前のダイアログのテンプレート (DialogBoxParamA の WM_SETFONT の後で子を作る)。
     #[save(11)]
-    pub dialogs: BTreeMap<Hwnd, sake_user32_core::template::Template>,
+    pub dialogs: BTreeMap<Hwnd, (sake_user32_core::template::Template, Option<dialog::children::Building>)>,
     /// スレッドごとの、持ち主を止めるメッセージを送っている途中のダイアログ (入れ子の順)。
     #[save(12)]
     pub openings: BTreeMap<ThreadId, Vec<dialog::owner::Opening>>,
