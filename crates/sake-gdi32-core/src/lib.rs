@@ -26,6 +26,7 @@ pub mod shared;
 pub mod sprite;
 pub mod stencil;
 pub mod stretch;
+pub mod strip;
 pub mod surface;
 pub mod tile;
 
