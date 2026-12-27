@@ -67,6 +67,21 @@ static void drawn(float em, DWORD first, void *brush) {
     show("drawn", end(target));
 }
 
+/* 90 画素の字を、原点を 16 分の 1 画素ずつずらして描く。 */
+static void shifted(DWORD step) {
+    Run run = {0};
+    run.face = typeface;
+    run.em = bits(90.0f);
+    run.count = 1;
+    run.indices = glyphs;
+    SLOT(CALL1, target, TARGET_SET_TEXT_RENDERING_PARAMS)(target, (DWORD)params);
+    begin(target);
+    clear(target, 1.0f, 1.0f, 1.0f, 1.0f);
+    SLOT(CALL5, target, TARGET_DRAW_GLYPH_RUN)(target, bits(1.0f + (float)(int)step / 16.0f), bits(15.0f + (float)(int)step / 16.0f), (DWORD)&run, (DWORD)black, 0);
+    show("drawn", end(target));
+    SLOT(CALL1, target, TARGET_SET_TEXT_RENDERING_PARAMS)(target, 0);
+}
+
 static void filled(float em, DWORD first, void *brush) {
     void *path = NULL, *sink = NULL;
     line("path", SLOT(CALL1, factory, FACTORY_CREATE_PATH_GEOMETRY)(factory, (DWORD)&path));
@@ -107,6 +122,12 @@ void entry(void) {
         both(23.0f, 2, black);
         both(23.0f, 2, opaque);
         both(90.0f, 0, black);
+        {
+            DWORD step;
+            for (step = 0; step < 16; step++) {
+                shifted(step);
+            }
+        }
         release(opaque);
         release(faint);
         release(params);
