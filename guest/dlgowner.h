@@ -141,7 +141,7 @@ static LRESULT CALLBACK inner_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lp
     return FALSE;
 }
 
-static void open(const char *label, const char *name, HWND owner) {
+__attribute__((unused)) static void open(const char *label, const char *name, HWND owner) {
     LRESULT got;
     inner = NULL;
     put(label);
@@ -163,7 +163,7 @@ static void open(const char *label, const char *name, HWND owner) {
 }
 
 /* 試験の書体を足し、外のダイアログ `proc` を開いて答えを書く。 */
-static void outer_dialog(DLGPROC proc) {
+__attribute__((unused)) static void outer_dialog(DLGPROC proc) {
     DWORD fonts = 0;
     LRESULT got;
     GetSystemMetrics(0);
