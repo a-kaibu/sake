@@ -4,7 +4,6 @@
 //! - 空の行は実行ファイルのパス一つ。成功は最後のエラーを 0 にする。
 //! - 答えは LocalFree で放す一つのブロックで、番地の表 (終わりは NULL) の後に字を並べる。
 
-use sake::win::word::Word;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -39,7 +38,7 @@ fn command_line_to_argv_w(ctx: &mut Ctx<'_, '_, Shell32>, (line, count): (Va, Va
     let mut units = read_units(ctx.process(), ctx.env(), line.get(), Length::Terminated)?.ok_or(unsupported(API, Shell32Case::UnreadableCommandLine))?;
     units.pop();
     let arguments = if units.is_empty() { vec![needs::exe_path_wide(ctx)] } else { argv::split(&units) };
-    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+    let word = needs::word(ctx);
     // 番地の表の大きさは置く所に依らないので、大きさを先に決めてから置く。
     let size = argv::block(0, &arguments, word).map(|bytes| bytes.len()).and_then(|len| u32::try_from(len).ok()).ok_or(state("引数のブロックの大きさ"))?;
     let base = ctx.heap_alloc(size)?.ok_or(unsupported(API, Shell32Case::HeapExhausted))?;

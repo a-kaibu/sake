@@ -9,6 +9,7 @@
 //!
 //! 項目の形は [`sake_shell32_core::itemlist`]。
 
+use sake::win::word::Word;
 use sake::win::portable::WordOut;
 use sake::win::args::Hwnd;
 use sake::win::args::{Csidl, Flags};
@@ -54,11 +55,11 @@ pub(super) fn give(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, bytes: &[u
 }
 
 /// `folder` (`None` はコンピューターかネットワーク) の ITEMIDLIST の形。`documents` は文書のフォルダーの道筋。
-fn shown_of(folder: Option<Folder>, network: bool, documents: &str) -> Shown<'_> {
+fn shown_of(folder: Option<Folder>, network: bool, documents: &str, word: Word) -> Shown<'_> {
     let Some(folder) = folder else {
         return if network { Shown::Network } else { Shown::Computer };
     };
-    if folder == Folder::Documents { Shown::Whole(documents) } else { Shown::Under(folder.listed()) }
+    if folder == Folder::Documents { Shown::Whole(documents) } else { Shown::Under(folder.listed(word)) }
 }
 
 /// 番号 `csidl` (旗を含む) のフォルダーの ITEMIDLIST を `out` に置いて HRESULT を返す。
@@ -80,15 +81,16 @@ fn locate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, csidl: u32, out: Wo
         abi::write_bytes(ctx.process(), ctx.env(), out.at(), &out.encoded(0)).or_unsupported(api, Shell32Case::UnwritableOut)?;
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let documents = Folder::Documents.path();
-    let shown = shown_of(folder, number == NETWORK, &documents);
+    let word = needs::word(ctx);
+    let documents = Folder::Documents.path(word);
+    let shown = shown_of(folder, number == NETWORK, &documents, word);
     let bytes = encode(&items(shown)).ok_or(unsupported(api, Shell32Case::HeapExhausted))?;
     give(ctx, api, &bytes, out)?;
     ctx.dll_mut().namespace.load();
     let first = first_located(&mut ctx.dll_mut().located, number);
     let creating = flags == CREATE;
     if let Some(folder) = folder {
-        needs::present(ctx, folder.parts())?;
+        needs::present(ctx, folder.parts(word))?;
         ctx.dll_mut().lookups.after(folder, if creating { Asked::Create } else { Asked::Current });
     }
     ctx.set_last_error(if creating { WinError::ALREADY_EXISTS } else if first { WinError::SUCCESS } else { WinError::NO_TOKEN })?;

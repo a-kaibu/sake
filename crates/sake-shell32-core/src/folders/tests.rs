@@ -1,4 +1,5 @@
 use proptest::prelude::*;
+use sake_winapi::word::Word;
 
 use super::{Asked, Folder, Lookups, Shown, Told};
 
@@ -9,12 +10,20 @@ fn folders() -> impl Strategy<Value = Folder> {
 
 proptest! {
     #[test]
-    fn paths_start_at_the_root_and_hold_every_part(folder in folders()) {
-        let path = folder.path();
-        let joined = format!("C:\\{}", folder.parts().join("\\"));
+    fn paths_start_at_the_root_and_hold_every_part(folder in folders(), wide in any::<bool>()) {
+        let word = if wide { Word::Wide } else { Word::Narrow };
+        let path = folder.path(word);
+        let joined = format!("C:\\{}", folder.parts(word).join("\\"));
         prop_assert_eq!(path, joined);
-        let same_names = folder.listed().iter().zip(folder.parts()).all(|(listed, part)| listed.eq_ignore_ascii_case(part));
-        prop_assert!(same_names && folder.listed().len() == folder.parts().len());
+        let same_names = folder.listed(word).iter().zip(folder.parts(word)).all(|(listed, part)| listed.eq_ignore_ascii_case(part));
+        prop_assert!(same_names && folder.listed(word).len() == folder.parts(word).len());
+    }
+
+    /// 番地の幅で変わるのは、このプロセスのビット数の Program Files と Common Files だけ。
+    #[test]
+    fn only_the_native_program_folders_depend_on_the_width(folder in folders()) {
+        let native = matches!(folder, Folder::ProgramFiles | Folder::CommonFiles);
+        prop_assert_eq!(folder.path(Word::Wide) != folder.path(Word::Narrow), native);
     }
 
     #[test]

@@ -15,14 +15,14 @@ special.0x00000024 got=0x00000001 error=0x00000000 C:\Windows
 special.0x00000024 got=0x00000001 error=0x000003f0 C:\Windows
 special.0x00000025 got=0x00000001 error=0x00000000 C:\Windows\system32
 special.0x00000025 got=0x00000001 error=0x000003f0 C:\Windows\system32
-special.0x00000026 got=0x00000001 error=0x00000000 C:\Program Files (x86)
-special.0x00000026 got=0x00000001 error=0x000003f0 C:\Program Files (x86)
+special.0x00000026 got=0x00000001 error=0x00000000 C:\Program Files
+special.0x00000026 got=0x00000001 error=0x000003f0 C:\Program Files
 special.0x00000029 got=0x00000001 error=0x00000000 C:\Windows\SysWOW64
 special.0x00000029 got=0x00000001 error=0x000003f0 C:\Windows\SysWOW64
 special.0x0000002a got=0x00000001 error=0x00000000 C:\Program Files (x86)
 special.0x0000002a got=0x00000001 error=0x000003f0 C:\Program Files (x86)
-special.0x0000002b got=0x00000001 error=0x00000000 C:\Program Files (x86)\Common Files
-special.0x0000002b got=0x00000001 error=0x000003f0 C:\Program Files (x86)\Common Files
+special.0x0000002b got=0x00000001 error=0x00000000 C:\Program Files\Common Files
+special.0x0000002b got=0x00000001 error=0x000003f0 C:\Program Files\Common Files
 special.0x0000002c got=0x00000001 error=0x00000000 C:\Program Files (x86)\Common Files
 special.0x0000002c got=0x00000001 error=0x000003f0 C:\Program Files (x86)\Common Files
 special.0x00000014 got=0x00000001 error=0x00000000 C:\Windows\Fonts
@@ -61,10 +61,10 @@ a.0x00000028 got=0x00000000 error=0x000003f0 {users}\*
 a.0x00000023 got=0x00000000 error=0x000003f0 C:\ProgramData
 a.0x00000024 got=0x00000000 error=0x000003f0 C:\Windows
 a.0x00000025 got=0x00000000 error=0x000003f0 C:\Windows\system32
-a.0x00000026 got=0x00000000 error=0x000003f0 C:\Program Files (x86)
+a.0x00000026 got=0x00000000 error=0x000003f0 C:\Program Files
 a.0x00000029 got=0x00000000 error=0x000003f0 C:\Windows\SysWOW64
 a.0x0000002a got=0x00000000 error=0x000003f0 C:\Program Files (x86)
-a.0x0000002b got=0x00000000 error=0x000003f0 C:\Program Files (x86)\Common Files
+a.0x0000002b got=0x00000000 error=0x000003f0 C:\Program Files\Common Files
 a.0x0000002c got=0x00000000 error=0x000003f0 C:\Program Files (x86)\Common Files
 a.0x00000014 got=0x00000000 error=0x000003f0 C:\Windows\Fonts
 a.0x00000002 got=0x00000000 error=0x000003f0 {users}\*\AppData\Roaming\Microsoft\Windows\Start Menu\Programs
@@ -112,7 +112,7 @@ loc.path.0x00000025 got=0x00000001 error=0x00000000 C:\Windows\System32
 loc.free.error=0x00001234
 loc.0x00000026 got=0x00000000 error=0x00000000 idl=given
 loc.items=0x00000003
-loc.path.0x00000026 got=0x00000001 error=0x00000000 C:\Program Files (x86)
+loc.path.0x00000026 got=0x00000001 error=0x00000000 C:\Program Files
 loc.free.error=0x00001234
 loc.0x00000029 got=0x00000000 error=0x00000000 idl=given
 loc.items=0x00000004
@@ -124,7 +124,7 @@ loc.path.0x0000002a got=0x00000001 error=0x00000000 C:\Program Files (x86)
 loc.free.error=0x00001234
 loc.0x0000002b got=0x00000000 error=0x00000000 idl=given
 loc.items=0x00000004
-loc.path.0x0000002b got=0x00000001 error=0x00000000 C:\Program Files (x86)\Common Files
+loc.path.0x0000002b got=0x00000001 error=0x00000000 C:\Program Files\Common Files
 loc.free.error=0x00001234
 loc.0x0000002c got=0x00000000 error=0x00000000 idl=given
 loc.items=0x00000004
