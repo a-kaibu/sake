@@ -137,26 +137,13 @@ pub struct Outcome {
     pub count: u32,
 }
 
-/// Internal と InternalHigh のバイト列。どちらも番地の幅 `word` の語 (x64 の OVERLAPPED は 8 バイトずつ)。
-///
-/// # 契約
-/// - 後: 先の語が `status`、次の語が `count` @test(sake::guests asyncio::the_default_host_matches_windows) @test(sake::guests x64overlap::the_default_host_matches_windows)
+/// OVERLAPPED の Internal と InternalHigh に書くバイト。
 #[must_use]
 pub fn words(word: Word, Outcome { status, count }: Outcome) -> Vec<u8> {
-    [status, count].into_iter().flat_map(|value| u64::from(value).to_le_bytes().into_iter().take(low_len(word))).collect()
+    sake_kernel32_core::files::overlapped::words(word, status, count)
 }
 
-/// 番地の幅の語のバイト数。
-///
-/// # 契約
-/// - 後: 4 か 8 @test(sake::guests x64overlap::the_default_host_matches_windows)
-#[must_use]
-pub const fn low_len(word: Word) -> usize {
-    match word {
-        Word::Narrow => 4,
-        Word::Wide => 8,
-    }
-}
+pub use sake_kernel32_core::files::overlapped::low_len;
 
 /// 転送を待ったままスレッドが終わった (要求は kome が取り消しを求める)。
 ///

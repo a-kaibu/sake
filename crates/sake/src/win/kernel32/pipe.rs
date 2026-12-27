@@ -10,14 +10,20 @@
 pub use sake_kernel32_core::sync::EndKey;
 pub use sake_kernel32_core::pipe::rights::Rights;
 
-use kome::{ProcessId, ProcessPhase, SignalOp, ThreadId};
+use kome::{ObjectId, ProcessId, ProcessPhase, SignalOp, ThreadId};
+use sake_kernel32_core::pipe::flow::{self, Reach, World};
+use sake_kernel32_core::pipe::table;
+use sake_winapi::guest::Memory as _;
+use sake_winapi::step::Halt;
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::host::{FoldedPath, Written};
 use crate::win::env::Env;
 use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
-use crate::win::state;
+use crate::win::kernel32::ports::{self, Packet, PortKey};
+use crate::win::kernel32::vm::ended;
 
 pub use sake_kernel32_core::pipe::table::types::{After, Asked, Asker, Family, Lamp, LinkKey, Open, Outs};
 pub use sake_kernel32_core::pipe::table::{Asking, short};
@@ -30,112 +36,104 @@ pub type Pipe = table::types::Pipe<FoldedPath>;
 pub mod later;
 pub mod named;
 pub mod waits;
-use self::later::{Signal as _, Apply as _};
-use sake_kernel32_core::pipe::table;
 pub use sake_kernel32_core::pipe::codes::NO_DATA;
 pub use sake_kernel32_core::pipe::link::{Built, Done, Link, Mode, Side, Stage, Ticket, Work};
 
 /// ERROR_MORE_DATA: メッセージに読み残しがある。
 pub const MORE_DATA: WinError = WinError::code::<234>();
 
-/// つながり `key` の呼び出しを進め、済んだものの答えを覚えて待っているスレッドを起こす。`me` は今呼んでいる (待っていない) スレッド。
-///
-/// # 契約
-/// - 拒む: 待っているスレッドを起こせなければ `End`
-/// - 後: 進められる呼び出しを全て済ませ、`me` の他のスレッドを済んだ順に起こす。終わったプロセスのスレッドは起こさない。サーバーが切ればクライアントの端は外れ、両方の端が無くなればつながりを忘れる @test(sake::guests pipe::the_default_host_matches_windows) @test(sake::guests npstate::the_default_host_matches_windows)
-pub fn advance(dll: &mut Kernel32, env: &mut Env<'_>, key: LinkKey, (current, me): (ProcessId, Option<ThreadId>)) -> Result<(), End> {
-    let Some(pipe) = dll.pipes.links.get_mut(&key) else { return Ok(()) };
-    for (ticket, done) in pipe.link.settle() {
-        let Some(asker) = dll.pipes.askers.remove(&ticket) else { continue };
-        if let Some(request) = asker.later {
-            later::finished(dll, env, (current, asker.process), &request, done)?;
-            continue;
-        }
-        if env.kernel.process_phase(asker.process) != Ok(ProcessPhase::Alive) {
-            continue;
-        }
-        if let Some(after) = asker.after {
-            after.apply(env, &done)?;
-        }
-        dll.pipes.done.insert(asker.thread, done);
-        if Some(asker.thread) != me {
-            let signal = asker.signal.ok_or(state("待っているスレッドを起こす合図が無い"))?;
-            env.kernel.signal(asker.process, signal, SignalOp::Set(1))?;
-        }
+/// 呼び出しを進める所が触る、この実行の表と kome とゲストのメモリ。
+struct Host<'a, 'e> {
+    dll: &'a mut Kernel32,
+    env: &'a mut Env<'e>,
+}
+
+impl Reach for Env<'_> {
+    fn alive(&self, process: ProcessId) -> bool {
+        self.kernel.process_phase(process) == Ok(ProcessPhase::Alive)
     }
-    let pipes = &mut dll.pipes;
-    let Some(pipe) = pipes.links.get_mut(&key) else { return Ok(()) };
-    match pipe.link.stage() {
-        Stage::Listening | Stage::Disconnected => {
-            pipe.client = None;
-            pipe.caller = None;
-        }
-        Stage::Connected | Stage::Closing => {}
+
+    fn signal(&mut self, process: ProcessId, object: ObjectId, value: u64) -> Result<(), Halt> {
+        self.kernel.signal(process, object, SignalOp::Set(value))?;
+        Ok(())
     }
-    let name = if pipes.waiters.is_empty() { None } else { pipe.name.clone() };
-    if !pipe.served && pipe.client.is_none() {
-        pipes.links.remove(&key);
+
+    fn release(&mut self, process: ProcessId, object: ObjectId) -> Result<(), Halt> {
+        self.kernel.release_object(process, object)?;
+        Ok(())
     }
-    match name {
-        Some(name) => waits::stir(dll, env, &name),
-        None => Ok(()),
+
+    fn write(&mut self, process: ProcessId, at: Va, bytes: &[u8]) -> Result<(), Halt> {
+        self.store(process, at, bytes)
     }
 }
 
-/// 後から書く標準入力へ `bytes` を書き、待つ読みを起こす。読む端が全て閉じたか、書く側を閉じた後なら
-/// [`Written::Unread`]。
+impl Reach for Host<'_, '_> {
+    fn alive(&self, process: ProcessId) -> bool {
+        self.env.alive(process)
+    }
+
+    fn signal(&mut self, process: ProcessId, object: ObjectId, value: u64) -> Result<(), Halt> {
+        Reach::signal(self.env, process, object, value)
+    }
+
+    fn release(&mut self, process: ProcessId, object: ObjectId) -> Result<(), Halt> {
+        Reach::release(self.env, process, object)
+    }
+
+    fn write(&mut self, process: ProcessId, at: Va, bytes: &[u8]) -> Result<(), Halt> {
+        Reach::write(self.env, process, at, bytes)
+    }
+}
+
+impl World for Host<'_, '_> {
+    type Name = FoldedPath;
+
+    fn pipes(&mut self) -> &mut Pipes {
+        &mut self.dll.pipes
+    }
+
+    fn post(&mut self, process: ProcessId, port: PortKey, packet: Packet) -> Result<(), Halt> {
+        ports::post_to(self.dll, process, self.env, port, packet)
+    }
+}
+
+/// パイプを進める所の失敗を、実行の終わり方にする。拒むのは失われた OVERLAPPED だけ。
+pub(super) const fn ending(halt: Halt) -> End {
+    ended("GetOverlappedResult", halt)
+}
+
+/// [`flow::advance`]。
 ///
-/// # 契約
-/// - 拒む: 待っているスレッドを起こせなければ `End`
-/// - 後: 読む端があれば、書いた順に読まれる @test(a_session_reads_input_as_it_is_fed)
+/// # Errors
+///
+/// 知らせられなければ `End`。
+pub fn advance(dll: &mut Kernel32, env: &mut Env<'_>, key: LinkKey, who: (ProcessId, Option<ThreadId>)) -> Result<(), End> {
+    flow::advance(&mut Host { dll, env }, key, who).map_err(ending)
+}
+
+/// 標準入力のパイプに足す。
 pub(in crate::win) fn feed_input(dll: &mut Kernel32, current: ProcessId, env: &mut Env<'_>, bytes: &[u8]) -> Result<Written, End> {
-    let Some(key) = dll.pipes.input else { return Ok(Written::Unread) };
-    let Some(pipe) = dll.pipes.links.get_mut(&key) else { return Ok(Written::Unread) };
-    pipe.link.feed(bytes);
-    advance(dll, env, key, (current, None))?;
-    Ok(Written::All)
+    let fed = flow::feed_input(&mut Host { dll, env }, current, bytes).map_err(ending)?;
+    Ok(if fed { Written::All } else { Written::Unread })
 }
 
-/// 後から書く標準入力の書く側を閉じる。
-///
-/// # 契約
-/// - 拒む: 待っているスレッドを起こせなければ `End`
-/// - 後: ゲストは残りを読むと ERROR_BROKEN_PIPE。もう一度呼んでも何もしない @test(a_session_reads_input_as_it_is_fed)
+/// 標準入力の書く側を閉じる。
 pub(in crate::win) fn close_input(dll: &mut Kernel32, current: ProcessId, env: &mut Env<'_>) -> Result<(), End> {
-    let Some(key) = dll.pipes.input.take() else { return Ok(()) };
-    let Some(pipe) = dll.pipes.links.get_mut(&key) else { return Ok(()) };
-    pipe.link.close(Side::Client);
-    advance(dll, env, key, (current, None))
+    flow::close_input(&mut Host { dll, env }, current).map_err(ending)
 }
 
-/// スレッド `thread` が終わった。
-///
-/// # 契約
-/// - 拒む: 待っているスレッドを起こせなければ `End`
-/// - 後: `thread` の呼び出しも答えも残らず、その呼び出しの後ろに並んでいた呼び出しを進める @test(sake::guests pipe::the_default_host_matches_windows)
+/// 終わったスレッドの頼んだものを取り消す。
 pub(in crate::win) fn thread_exited(dll: &mut Kernel32, current: ProcessId, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
-    for (end, process) in dll.pipes.requested(thread) {
-        later::cancel(dll, env, end, (current, process), later::Which::Thread(thread))?;
-    }
-    for key in dll.pipes.forget(thread) {
-        advance(dll, env, key, (current, None))?;
-    }
-    Ok(())
+    flow::thread_exited(&mut Host { dll, env }, current, thread).map_err(ending)
 }
 
-/// パイプの端のハンドルを閉じる。
+/// 端のハンドルを一つ閉じる。
 ///
-/// # 契約
-/// - 拒む: 待っているスレッドを起こせなければ `End`
-/// - 後: 最後のハンドルなら端を閉じ、相手の端で待つ呼び出しを済ませ、両方の端が無くなればつながりを忘れる @test(sake::guests pipe::the_default_host_matches_windows) @test(sake::guests npstate::the_default_host_matches_windows)
+/// # Errors
+///
+/// 端が無いか、知らせられなければ `End`。
 pub fn close(dll: &mut Kernel32, current: ProcessId, env: &mut Env<'_>, end: EndKey) -> Result<(), End> {
-    let (key, lamp) = dll.pipes.closed(end)?;
-    if let Some(key) = key {
-        advance(dll, env, key, (current, None))?;
-    }
-    match lamp {
-        Some(lamp) => lamp.release(env),
-        None => Ok(()),
-    }
+    flow::close(&mut Host { dll, env }, current, end).map_err(ending)
 }
 

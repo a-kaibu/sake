@@ -1,5 +1,7 @@
 //! 位置を渡す読み書きの、始まりと範囲の計算。
 
+use sake_winapi::word::Word;
+
 #[cfg(kani)]
 mod proofs;
 
@@ -51,5 +53,26 @@ pub fn fits(at: u64, len: u32) -> bool {
     match at.checked_add(u64::from(len)) {
         Some(end) => end <= i64::MAX.cast_unsigned(),
         None => false,
+    }
+}
+
+/// OVERLAPPED の Internal と InternalHigh に書く、状態 `status` と転送量 `count`。どちらも番地の幅。
+///
+/// # 契約
+/// - 後: 32 ビットは 4 バイトずつ、64 ビットは 8 バイトずつのリトルエンディアン @test(the_status_and_count_fill_two_words)
+#[must_use]
+pub fn words(word: Word, status: u32, count: u32) -> Vec<u8> {
+    [status, count].into_iter().flat_map(|value| u64::from(value).to_le_bytes().into_iter().take(low_len(word))).collect()
+}
+
+/// 番地の幅 `word` の語のバイトの数。
+///
+/// # 契約
+/// - 後: 4 か 8 @test(the_status_and_count_fill_two_words)
+#[must_use]
+pub const fn low_len(word: Word) -> usize {
+    match word {
+        Word::Narrow => 4,
+        Word::Wide => 8,
     }
 }
