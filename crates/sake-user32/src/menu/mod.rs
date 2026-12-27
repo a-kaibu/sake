@@ -139,9 +139,9 @@ pub struct Menus {
     /// GetSystemMenu をまだ呼んでいないウィンドウがどれも使う、初めのシステムメニュー ([`system::system_bar`])。
     #[save(4)]
     first_system: Option<system::MadeSystemMenu>,
-    /// GetSystemMenu で作ったシステムメニュー (持つウィンドウが少ないので、[`super::Window`] には番号だけを置く)。
+    /// GetSystemMenu で作ったシステムメニュー (作ったウィンドウごと)。
     #[save(5)]
-    systems: Vec<system::MadeSystemMenu>,
+    systems: BTreeMap<Hwnd, system::MadeSystemMenu>,
 }
 
 /// 探す項目の番号。
