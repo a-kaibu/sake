@@ -5,6 +5,7 @@
 use sake::end::End;
 use sake::run::CodePage;
 use sake::win::api::unsupported;
+use sake_shape::{Em, Positioning, kerned};
 
 use super::font::{Bound, Font};
 use super::measured;
@@ -88,6 +89,39 @@ impl Gdi {
     #[flux_rs::spec(fn(&Self, &str, &Font, u16, Smooth) -> Result<[i32; 3], End>)]
     pub fn shaping_sides(&self, api: &'static str, font: &Font, glyph: u16, smooth: Smooth) -> Result<[i32; 3], End> {
         self.shaping_bound(api, font)?.glyph_values(api, glyph, (Shape::Sides, smooth))
+    }
+
+    /// 書体 `font` のグリフの並び `glyphs` で、ScriptPlace がグリフごとの進みへ足す詰め幅 (画素)。
+    ///
+    /// メモリのフォントの詰め幅は実機で測っていないので、詰める組のある並びは断る。
+    ///
+    /// # 契約
+    /// - 拒む: [`Gdi::shaping_bound`] の拒むもの、GPOS が無く kern の表のある書体、詰める組のあるメモリのフォントと横の大きさを替えた書体、読めない表なら `End`
+    /// - 後: [`sake_shape::kerned`] の数。GPOS も kern の表も無ければ全て 0 @test(sake::guests uspshape::the_default_host_matches_windows)
+    pub fn shaping_kerns(&self, api: &'static str, font: &Font, glyphs: &[u16]) -> Result<Vec<i32>, End> {
+        let unmeasured = || unsupported(api, Gdi32Case::UnmeasuredKerning);
+        let (tables, em, exact) = match self.shaping_bound(api, font)? {
+            Fonted::Machine(found, _) => {
+                let tables = found.file.kerning(found.face).ok_or_else(unmeasured)?;
+                (tables, Em { pixels: found.size.tall, units: found.face.upm }, found.size.wide == found.size.tall)
+            }
+            Fonted::Memory(face, _) => {
+                let tables = match font.bound {
+                    Bound::Memory(id) => self.registered_kerning(id),
+                    Bound::System(_) | Bound::Nothing | Bound::Raster => None,
+                };
+                (tables.ok_or_else(unmeasured)?, Em { pixels: u32::from(face.upm), units: face.upm }, false)
+            }
+            Fonted::Raster(_) | Fonted::Stock => return Err(unsupported(api, Gdi32Case::NonDefaultFont)),
+        };
+        let Some(gpos) = tables.gpos else {
+            return if tables.pairs { Err(unmeasured()) } else { Ok(vec![0; glyphs.len()]) };
+        };
+        let found = kerned(Positioning { gpos, gdef: tables.gdef }, em, glyphs).ok_or_else(unmeasured)?;
+        if !exact && found.iter().any(|add| *add != 0) {
+            return Err(unmeasured());
+        }
+        Ok(found)
     }
 
     /// 書体 `font` の持つグリフの数。

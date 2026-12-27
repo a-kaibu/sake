@@ -5657,6 +5657,8 @@ codepage = 1252
 name = "uspkern"
 about = "ScriptPlace の進みに入る詰め幅のゲスト (`guest/uspkern.c`)。"
 golden = true
+own = true
+measured_only = true
 codepage = 1252
 
 [[guest]]

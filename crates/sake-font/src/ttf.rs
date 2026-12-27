@@ -163,6 +163,29 @@ pub fn tables_at(bytes: &[u8], dir: usize) -> Option<Tables<'_>> {
     Some(Tables { entries: out })
 }
 
+/// 詰め幅を書いた表。
+#[derive(Clone, Copy, Debug)]
+pub struct Kerning<'a> {
+    /// GPOS の表。
+    pub gpos: Option<&'a [u8]>,
+    /// GDEF の表。
+    pub gdef: Option<&'a [u8]>,
+    /// 古い形の kern の表があるか。
+    pub pairs: bool,
+}
+
+/// `dir` の位置の表の目録の書体の、詰め幅を書いた表。
+///
+/// # 契約
+/// - 拒む: [`tables_at`] が読めなければ `None`
+/// - 後: GPOS と GDEF の表と、kern の表があるか @test(kerning_tables_are_found_by_tag) @test(sake::guests uspshape::the_default_host_matches_windows)
+#[must_use]
+pub fn kerning_at(bytes: &[u8], dir: usize) -> Option<Kerning<'_>> {
+    let tables = tables_at(bytes, dir)?;
+    let table = |tag| tables.get(tag).map(|found| found.bytes);
+    Some(Kerning { gpos: table(*b"GPOS"), gdef: table(*b"GDEF"), pairs: tables.get(*b"kern").is_some() })
+}
+
 /// cmap の形式 4 の読み出し: 符号位置からグリフの番号への対応。
 fn cmap4(bytes: &[u8]) -> Option<Vec<(u32, u16)>> {
     let r = Reader { bytes };

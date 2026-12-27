@@ -792,6 +792,15 @@ impl Gdi {
         self.registration(id).map(|registered| &registered.ttf)
     }
 
+    /// 登録の番号 `id` のフォントの、詰め幅を書いた表。
+    ///
+    /// # 契約
+    /// - 拒む: 外したか無い番号か、表の目録を読めなければ `None`
+    /// - 後: 登録した中身の表 @test(sake::guests uspshape::the_default_host_matches_windows)
+    pub(crate) fn registered_kerning(&self, id: u32) -> Option<sake_font::ttf::Kerning<'_>> {
+        sake_font::ttf::kerning_at(&self.registration(id)?.bytes, 0)
+    }
+
     /// 登録の番号 `id` の登録。
     ///
     /// # 契約

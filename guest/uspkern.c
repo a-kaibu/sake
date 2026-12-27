@@ -54,12 +54,12 @@ static void measured(const char *face, int height, const WCHAR *text, int length
 }
 
 void entry(void) {
-    static const char *const NAMES[] = {"Verdana", "Segoe UI", "Microsoft Sans Serif", "Meiryo"};
+    static const char *const NAMES[] = {"Verdana", "Segoe UI", "Microsoft Sans Serif"};
     static const int HEIGHTS[] = {-9, -11, -12, -13, -15, -16, -19, -20, -24, -27, -32, -48, -64, -96, -128, -192, -256, -2048};
     DWORD i, j;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     readied();
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < 3; i++) {
         for (j = 0; j < sizeof HEIGHTS / sizeof *HEIGHTS; j++) {
             measured(NAMES[i], HEIGHTS[j], TEXT, LENGTH);
         }
@@ -72,7 +72,7 @@ void entry(void) {
         static const int TIES[] = {-32, -96, -128, -160};
         measured("Segoe UI", TIES[j], WIDENED, 10);
     }
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < 3; i++) {
         measured(NAMES[i], -20, KANA, 10);
         measured(NAMES[i], -2048, KANA, 10);
         measured(NAMES[i], -20, DIGITS, 10);

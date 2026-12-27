@@ -1,6 +1,6 @@
 //! グリフの輪郭の読み方。
 
-use super::{Part, Reader, Ttf, composite, glyph_of, glyph_offset, instructions, outline, parse, segments, tables_at};
+use super::{Part, Reader, Ttf, composite, glyph_of, glyph_offset, instructions, kerning_at, outline, parse, segments, tables_at};
 use proptest::prelude::*;
 
 /// 一つの輪郭で四つの点のグリフ。座標の差の四つの書き方 (前と同じ・16 ビット・負の 1 バイト・正の 1 バイト) を全て使い、
@@ -156,6 +156,23 @@ proptest! {
             prop_assert_eq!(read.position(*tag), places.get(first).copied());
             prop_assert_eq!(read.get(*tag).map(|table| table.bytes), tables.get(first).map(|table| table.1.as_slice()));
         }
+    }
+
+    #[test]
+    fn kerning_tables_are_found_by_tag(present in any::<[bool; 3]>()) {
+        let tags: Vec<&[u8; 4]> = [b"GDEF", b"GPOS", b"kern"].into_iter().zip(present).filter_map(|(tag, there)| there.then_some(tag)).collect();
+        let count = u16::try_from(tags.len()).unwrap();
+        let mut bytes = words(&[1, 0, count, 0, 0, 0]);
+        let mut offset = u32::from(count).strict_mul(16).strict_add(12);
+        for tag in &tags {
+            bytes.extend(tag.iter().copied().chain([0; 4]).chain(offset.to_be_bytes()).chain(4_u32.to_be_bytes()));
+            offset = offset.strict_add(4);
+        }
+        bytes.extend(tags.iter().flat_map(|tag| tag.iter().copied()));
+        let found = kerning_at(&bytes, 0).unwrap();
+        prop_assert_eq!(found.gdef, present[0].then_some(b"GDEF".as_slice()));
+        prop_assert_eq!(found.gpos, present[1].then_some(b"GPOS".as_slice()));
+        prop_assert_eq!(found.pairs, present[2]);
     }
 
     #[test]

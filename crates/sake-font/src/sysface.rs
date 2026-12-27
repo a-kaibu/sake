@@ -9,7 +9,7 @@ use sake_save::Save;
 use super::cleartype::{Dropout, Point};
 use super::design::long_metric;
 use super::strike::Strikes;
-use super::ttf::{OutlinePoint, Reader, Tables, character_map, composite, glyph_offset, instructions, outline, tables_at};
+use super::ttf::{OutlinePoint, Reader, Tables, character_map, composite, glyph_offset, instructions, outline, tables_at, Kerning};
 use std::ops::RangeInclusive;
 use std::rc::Rc;
 
@@ -541,6 +541,16 @@ impl FontFile {
         let Some(tables) = tables_at(&self.bytes, face.directory) else { return true };
         let changes = |tag| tables.get(tag).is_some_and(|table| !settled(&table));
         tables.get(*b"kern").is_some() || changes(*b"GSUB") || changes(*b"GPOS")
+    }
+
+    /// 面 `face` の、詰め幅を書いた表。
+    ///
+    /// # 契約
+    /// - 拒む: 表の目録を読めなければ `None`
+    /// - 後: GPOS と GDEF の表と、kern の表があるか @test(sake::guests uspshape::the_default_host_matches_windows)
+    #[must_use]
+    pub fn kerning(&self, face: &Face) -> Option<Kerning<'_>> {
+        super::ttf::kerning_at(&self.bytes, face.directory)
     }
 
     /// 面 `face` のグリフ `glyph` の送り幅が大きさに比例し始める em の画素の数 (LTSH の yPels)。
