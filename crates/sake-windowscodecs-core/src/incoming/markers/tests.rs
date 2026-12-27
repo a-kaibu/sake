@@ -220,7 +220,7 @@ fn unknown_segments_are_read_whole() {
 
 #[test]
 fn a_segment_that_straddles_a_read_is_passed_at_its_length() {
-    let segment = |unknown| Segment { at: 4088, len: 100, jfif: None, unknown, probe: None, profile: false, later: Vec::new(), exif: None, photoshop: None, xmp: None, fault: None };
+    let segment = |unknown| Segment { at: 4088, len: 100, jfif: None, unknown, probe: None, profile: false, later: Vec::new(), exif: None, photoshop: None, xmp: None, reading: None };
     assert_eq!((segment(true).passed(), segment(false).passed()), (4092, 4190));
 }
 
@@ -275,7 +275,7 @@ fn app2_and_app13_are_read_as_they_are_passed() {
             assert_eq!(run(&data, Some(fail)).1, Marked::Unmeasured, "{marker} {fail}");
         }
     }
-    assert_eq!(Segment { at: 2, len: 14, jfif: None, unknown: true, probe: None, profile: false, later: Vec::new(), exif: None, photoshop: None, xmp: None, fault: None }.probed(0, 0), None);
+    assert_eq!(Segment { at: 2, len: 14, jfif: None, unknown: true, probe: None, profile: false, later: Vec::new(), exif: None, photoshop: None, xmp: None, reading: None }.probed(0, 0), None);
     let (mut markers, _) = Markers::new(&found(&only(0xed), 0)).unwrap();
     // 10 バイトに満たない先の読みは測っていない。
     let cut = only(0xed);
