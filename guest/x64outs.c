@@ -174,9 +174,13 @@ static void sizes(void) {
     line("virtual.protect", (DWORD)VirtualProtect(pages, 0x1000, 2, &old));
     line("virtual.old", old);
     line("virtual.free", (DWORD)VirtualFree(pages, 0, 0x8000));
-    SetLastError(0);
-    line("thread.high.result", (DWORD)SetThreadAffinityMask((HANDLE)(long long)-2, 0x100000001ULL));
-    line("thread.high.error", GetLastError());
+    static const QWORD masks[] = {0x100000001ULL, 0x100000000ULL, 0x11, 0x10, 0xffffffffffffffffULL, 0x8000000000000002ULL};
+    for (int at = 0; at < 6; at++) {
+        SetLastError(0);
+        line("thread.probe.result", (DWORD)SetThreadAffinityMask((HANDLE)(long long)-2, masks[at]));
+        line("thread.probe.error", GetLastError());
+        line("thread.probe.now", (DWORD)SetThreadAffinityMask((HANDLE)(long long)-2, 0xf));
+    }
     SetLastError(0);
     line("process.high.result", (DWORD)SetProcessAffinityMask((HANDLE)(long long)-1, 0x100000001ULL));
     line("process.high.error", GetLastError());
