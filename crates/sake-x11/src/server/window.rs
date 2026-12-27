@@ -5,79 +5,15 @@ use sake_geom::{Point, Rect, Size};
 use sake_ordered::BTreeMap as Map;
 
 mod clip;
+mod events;
+
+pub(super) use self::events::{EventMask, mask};
 
 use super::draw::Written;
 use super::id::WindowId;
 use super::property::Property;
 use super::{Client, ROOT, owner};
 use crate::atom::Atom;
-
-/// 出来事を選ぶ旗の集まり。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct EventMask(pub(super) u32);
-
-impl EventMask {
-    /// どちらかにある旗。
-    pub(super) const fn or(self, other: EventMask) -> EventMask {
-        EventMask(self.0 | other.0)
-    }
-
-    /// 両方にある旗。
-    pub(super) const fn and(self, other: EventMask) -> EventMask {
-        EventMask(self.0 & other.0)
-    }
-
-    /// `other` の旗を除いたもの。
-    pub(super) const fn without(self, other: EventMask) -> EventMask {
-        EventMask(self.0 & !other.0)
-    }
-
-    /// 同じ旗があるか。
-    pub(super) const fn intersects(self, other: EventMask) -> bool {
-        self.0 & other.0 != 0
-    }
-
-    /// 全ての旗が `other` にあるか。
-    pub(super) const fn within(self, other: EventMask) -> bool {
-        self.0 & !other.0 == 0
-    }
-
-    /// 旗が一つも無いか。
-    pub(super) const fn is_empty(self) -> bool {
-        self.0 == 0
-    }
-}
-
-/// 旗の一つと、その組。
-pub(super) mod mask {
-    use super::EventMask;
-
-    pub(crate) const KEY_PRESS: EventMask = EventMask(1);
-    pub(crate) const KEY_RELEASE: EventMask = EventMask(1 << 1);
-    pub(crate) const BUTTON_PRESS: EventMask = EventMask(1 << 2);
-    pub(crate) const BUTTON_RELEASE: EventMask = EventMask(1 << 3);
-    pub(crate) const ENTER: EventMask = EventMask(1 << 4);
-    pub(crate) const LEAVE: EventMask = EventMask(1 << 5);
-    /// ボタンを押していないときの動き (PointerMotion)。
-    pub(crate) const MOTION: EventMask = EventMask(1 << 6);
-    pub(crate) const MOTION_HINT: EventMask = EventMask(1 << 7);
-    /// ボタンを押したままの動き (Button1Motion から Button5Motion と ButtonMotion)。
-    pub(crate) const DRAG: EventMask = EventMask(0x3F00);
-    pub(crate) const KEYMAP: EventMask = EventMask(1 << 14);
-    pub(crate) const EXPOSURE: EventMask = EventMask(1 << 15);
-    pub(crate) const VISIBILITY: EventMask = EventMask(1 << 16);
-    pub(crate) const STRUCTURE: EventMask = EventMask(1 << 17);
-    pub(crate) const RESIZE_REDIRECT: EventMask = EventMask(1 << 18);
-    pub(crate) const SUBSTRUCTURE: EventMask = EventMask(1 << 19);
-    pub(crate) const SUBSTRUCTURE_REDIRECT: EventMask = EventMask(1 << 20);
-    pub(crate) const PROPERTY: EventMask = EventMask(1 << 22);
-    /// 一つの接続だけが選べる出来事。
-    pub(crate) const EXCLUSIVE: EventMask = BUTTON_PRESS.or(RESIZE_REDIRECT).or(SUBSTRUCTURE_REDIRECT);
-    /// 子で止めて親に送らないようにできる出来事 (キー、ボタン、ポインタの動き)。
-    pub(crate) const PROPAGATABLE: EventMask = EventMask(0x3F4F);
-    /// 定義のある旗の全部。
-    pub(crate) const ALL: EventMask = EventMask(0x01FF_FFFF);
-}
 
 /// ウィンドウに残して `GetWindowAttributes` で返すだけの属性。
 #[derive(Clone, Copy, Debug)]
