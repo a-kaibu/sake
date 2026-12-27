@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::memory::regions::Region;
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::Reply;
@@ -42,7 +43,7 @@ enum Asked {
 /// - 後: 0 バイトなら `Nothing`、最後のバイトの番地が 32 ビットを超えれば `Wraps`、他は `Bytes` @kani(bad_pointer_spans) @test(sake::guests badptr::the_default_host_matches_windows)
 const fn asked(at: u32, bytes: u32) -> Asked {
     let Some(rest) = bytes.checked_sub(1) else { return Asked::Nothing };
-    match at.checked_add(rest) {
+    match (Region { base: at, len: rest }).end() {
         Some(_) => Asked::Bytes(bytes),
         None => Asked::Wraps,
     }

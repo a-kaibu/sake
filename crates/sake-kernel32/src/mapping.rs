@@ -19,6 +19,10 @@ mod tests;
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::memory::regions::At as Offset;
+use sake_kernel32_core::memory::regions::Region;
+use sake_kernel32_core::counts::Word;
+use sake_kernel32_core::thread::frames::Clear;
 use sake::win::portable::ByteSize;
 use kome::BackingId;
 use sake::end::{End, or_limit};
@@ -112,8 +116,8 @@ pub(crate) enum SectionSpec {
 /// # 契約
 /// - 後: 下の 8 ビットが PAGE_READONLY・READWRITE・WRITECOPY・EXECUTE_READ・EXECUTE_READWRITE で、上が 0・SEC_COMMIT・SEC_RESERVE なら扱える (SEC_RESERVE はページを予約だけで始める)。PAGE_NOACCESS と 0 は INVALID_PARAMETER。PAGE_READWRITE との SEC_RESERVE|SEC_COMMIT・SEC_NOCACHE・PAGE_GUARD は INVALID_PARAMETER、SEC_IMAGE は BAD_EXE_FORMAT (guest/filemap.golden の create.*、guest/filemap2.golden の flags.*)。他の組は測っていない @kani(section_specs_follow_the_measured_table) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
 pub(crate) const fn section_spec(value: u32) -> SectionSpec {
-    let flags = value & !0xFF;
-    let page = match value & 0xFF {
+    let flags = Clear { flags: value, mask: 0xFF }.apply();
+    let page = match Word(value).low_byte() {
         0x02 => Some(SectionProtect::ReadOnly),
         0x04 => Some(SectionProtect::ReadWrite),
         0x08 => Some(SectionProtect::WriteCopy),
@@ -247,14 +251,14 @@ pub(crate) const fn span(len: u32, offset: u32, size: u32, exact: bool) -> Span 
     let end = if size == 0 {
         whole
     } else {
-        match offset.checked_add(size) {
+        match (Region { base: offset, len: size }).end() {
             Some(end) if end <= len => end,
             Some(end) if end <= whole && !exact => return Span::Unmeasured,
             Some(_) | None => return Span::Refused(WinError::ACCESS_DENIED),
         }
     };
     match align_up(end, sake_mem::guest::To(PAGE)) {
-        Some(end) => Span::Valid(offset, end.wrapping_sub(offset)),
+        Some(end) => Span::Valid(offset, Offset { base: end, offset }.back()),
         None => Span::Unmeasured,
     }
 }

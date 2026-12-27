@@ -204,6 +204,8 @@ pub(crate) struct Node {
     pub(crate) origin: Origin,
     /// 読んだ時刻をまだ残していない (macOS)。
     unnoted: bool,
+    /// 拡張属性。名前と値。
+    pub(crate) attributes: BTreeMap<Box<[u8]>, Box<[u8]>>,
 }
 
 /// たどった名前の最後の区切り。
@@ -283,7 +285,7 @@ impl Tree {
     /// 空の根のディレクトリだけの木。
     pub(crate) fn new(owner: Identity, mode: u16, now: Time, process: Process) -> Tree {
         let body = Body::Directory(Box::new(Directory::new(Tree::ROOT)));
-        let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, origin: Origin::User, unnoted: false };
+        let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, origin: Origin::User, unnoted: false, attributes: BTreeMap::new() };
         Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), openings: BTreeMap::new(), settled: None }
     }
 
@@ -579,7 +581,7 @@ impl Tree {
                 Body::Directory(Box::new(Directory::new(at)))
             }
         };
-        self.nodes.insert(id, Node { body, mode, owner, names: 1, times: Times::new(self.now), holds: 0, origin: Origin::User, unnoted: false });
+        self.nodes.insert(id, Node { body, mode, owner, names: 1, times: Times::new(self.now), holds: 0, origin: Origin::User, unnoted: false, attributes: BTreeMap::new() });
         self.written(at)?;
         let parent = self.directory_mut(at)?;
         parent.insert(name, id, None);
@@ -649,6 +651,16 @@ impl Tree {
     #[flux_rs::spec(fn(&mut Self, NodeId, u16) -> Result<(), Failure>)]
     pub(crate) fn set_mode(&mut self, id: NodeId, mode: u16) -> Answer<()> {
         self.node_mut(id)?.mode = mode;
+        self.altered(id)
+    }
+
+    /// 属性 `name` を `value` にする。`None` なら除く。
+    pub(crate) fn keep_attribute(&mut self, id: NodeId, name: &[u8], value: Option<&[u8]>) -> Answer<()> {
+        let attributes = &mut self.node_mut(id)?.attributes;
+        match value {
+            Some(value) => attributes.insert(name.into(), value.into()),
+            None => attributes.remove(name),
+        };
         self.altered(id)
     }
 

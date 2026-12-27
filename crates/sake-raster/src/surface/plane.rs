@@ -368,6 +368,27 @@ impl Plane {
         Some((self.corner(Point { x: 0, y: rows.start })?, Plane { height: rows.end.checked_sub(rows.start)?, ..self }))
     }
 
+    /// 画素の記憶が番地 `base` から始まるときの、角 `at` の番地。
+    ///
+    /// # 契約
+    /// - 拒む: 面の外の角か、番地が 32 ビットを超えれば `None` @test(planes_address_each_pixel_once)
+    /// - 後: `base` に [`Plane::corner`] を足した番地 @test(planes_address_each_pixel_once)
+    #[must_use]
+    pub fn corner_from(self, base: u32, at: Point<u32>) -> Option<u32> {
+        base.checked_add(self.corner(at)?)
+    }
+
+    /// 画素の記憶が番地 `base` から始まるときの、行 `rows` の帯の番地と並び。
+    ///
+    /// # 契約
+    /// - 拒む: [`Plane::band`] の拒む範囲か、番地が 32 ビットを超えれば `None` @test(planes_address_each_pixel_once)
+    /// - 後: `base` に帯の位置を足した番地と、帯の並び @test(planes_address_each_pixel_once)
+    #[must_use]
+    pub fn band_from(self, base: u32, rows: Range<u32>) -> Option<(u32, Plane)> {
+        let (offset, plane) = self.band(rows)?;
+        Some((base.checked_add(offset)?, plane))
+    }
+
     /// 画素の生の値を読む。
     ///
     /// # 契約

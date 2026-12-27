@@ -7,6 +7,8 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::counts::Cells;
+use sake_kernel32_core::counts::Room;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::{Api, api, unsupported};
@@ -117,7 +119,7 @@ fn get_temp_path_w(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (DataLength,
     if size.0 != 0 {
         let mut bytes: Vec<u8> = full.iter().flat_map(|unit| unit.to_le_bytes()).collect();
         // 名前の後の 0 は区切って書く: 大きさはゲストの渡す値で、メモリの終わりより先まで求められても、書けない所で止まる。
-        let whole = sake::guest::host_len(size.0).saturating_mul(2);
+        let whole = Cells { count: sake::guest::host_len(size.0), width: 2 }.bytes();
         bytes.resize(whole.min(ZEROED), 0);
         let mut written = 0_usize;
         while written < whole {
@@ -126,7 +128,7 @@ fn get_temp_path_w(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (DataLength,
                 return Ok(reply);
             }
             written = written.saturating_add(bytes.len());
-            bytes = vec![0; whole.saturating_sub(written).min(ZEROED)];
+            bytes = vec![0; Room { capacity: whole, used: written }.left().min(ZEROED)];
         }
     }
     Ok(Reply::Return(returned))

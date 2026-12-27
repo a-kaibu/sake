@@ -16,6 +16,8 @@ use sake::win::args::{Bool32, DataLength, Number};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
+use sake_user32_core::{mapping, styles};
+pub(super) use sake_user32_core::styles::WS_DISABLED;
 use sake::win::{Reply, state};
 use super::seq::{Done, Effect, Send, Step};
 use super::{Encoding, Hwnd};
@@ -110,8 +112,6 @@ pub static APIS: [Api; 8] = [
     row!(User32, "EnableWindow", portable enable_window),
 ];
 
-/// WS_DISABLED。
-pub(super) const WS_DISABLED: u32 = 0x0800_0000;
 /// WS_CHILD。
 pub(super) const WS_CHILD: u32 = 0x4000_0000;
 /// WM_ENABLE。
@@ -213,24 +213,6 @@ pub(super) const fn listed(family: Family) -> bool {
     matches!(family, Family::Top | Family::Owned { .. })
 }
 
-/// WS_DISABLED を `disabled` に合わせた様式 (EnableWindow)。
-///
-/// # 契約
-/// - 後: `disabled` なら WS_DISABLED を足し、他は外す。他のビットは変えない @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_window_disabled_style)
-#[must_use]
-pub(super) const fn disabled_style(style: u32, disabled: bool) -> u32 {
-    if disabled { style | WS_DISABLED } else { style & !WS_DISABLED }
-}
-
-/// IsWindowEnabled の答え。
-///
-/// # 契約
-/// - 後: WS_DISABLED が無ければ TRUE、あれば FALSE (Windows 実機 guest/dialog.golden の enable.off・enable.on) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_window_disabled_style)
-#[must_use]
-pub(super) const fn enabled_answer(style: u32) -> u32 {
-    if style & WS_DISABLED == 0 { TRUE } else { FALSE }
-}
-
 /// GetClassNameA が書くバイト: 名前を `room` バイトまでで切り、NUL を足す。
 ///
 /// # 契約
@@ -260,7 +242,7 @@ pub(super) fn origin(user: &User, family: Family) -> Option<super::Point> {
 /// - 拒む: 子の親が無ければ `None`
 /// - 後: 子は親のクライアントの左上からの位置 (32 ビットで回る。guest/childwin.golden の WM_MOVE)、他は画面の座標のまま @test(sake::guests childwin::the_default_host_matches_windows)
 pub(super) fn relative(user: &User, family: Family, rect: super::Rect) -> Option<super::Point> {
-    origin(user, family).map(|origin| super::Point { x: rect.left.wrapping_sub(origin.x), y: rect.top.wrapping_sub(origin.y) })
+    origin(user, family).map(|origin| mapping::relative(super::Point { x: rect.left, y: rect.top }, origin))
 }
 
 /// ウィンドウ `hwnd` の子に、WS_VISIBLE のゲストのクラスのウィンドウがあるか (コントロールの描き直しは [`super::control`] が扱う)。
@@ -561,21 +543,6 @@ fn get_class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enco
     Ok(Reply::Return(count))
 }
 
-/// 点 `count` 個の (x, y) の 32 ビットの組を `dx`・`dy` だけ動かしたバイト。
-///
-/// # 契約
-/// - 後: 各々の x に `dx`、y に `dy` を (折り返して) 足した、同じ長さのバイト @test(points_move_by_the_origin_difference) @kani(user_family_points_moved)
-pub(super) fn moved_points(bytes: &[u8], dx: i32, dy: i32) -> Vec<u8> {
-    let mut out = Vec::with_capacity(bytes.len());
-    let (words, _) = bytes.as_chunks::<4>();
-    for (index, word) in words.iter().enumerate() {
-        let value = i32::from_le_bytes(*word);
-        let delta = if index % 2 == 0 { dx } else { dy };
-        out.extend_from_slice(&value.wrapping_add(delta).to_le_bytes());
-    }
-    out
-}
-
 /// MapWindowPoints の点の数の上限 (それを超える数は読まない)。
 const POINTS_LIMIT: u32 = 0x1000;
 
@@ -590,18 +557,16 @@ fn map_window_points(ctx: &mut Ctx<'_, '_, User>, (from, to, points, count): (Hw
     }
     let Some(start) = client_corner(ctx.dll(), from.0) else { return super::imewnd::missing(ctx, from.0, crate::imewnd::Answer(0)) };
     let Some(end) = client_corner(ctx.dll(), to.0) else { return super::imewnd::missing(ctx, to.0, crate::imewnd::Answer(0)) };
-    let dx = start.0.wrapping_sub(end.0);
-    let dy = start.1.wrapping_sub(end.1);
-    let bytes = match abi::read_vec(ctx.core().process, ctx.env(), points, sake::guest::host_len(count.0.saturating_mul(8))).or_raise(at)? {
+    let by = mapping::relative(super::Point { x: start.0, y: start.1 }, super::Point { x: end.0, y: end.1 });
+    let bytes = match abi::read_vec(ctx.core().process, ctx.env(), points, sake::guest::host_len(mapping::points_bytes(count.0))).or_raise(at)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
-    let moved = moved_points(&bytes, dx, dy);
+    let moved = mapping::moved_points(&bytes, by);
     if let Err(reply) = ctx.write_or_raise(points, &moved)? {
         return Ok(reply);
     }
-    let low = |value: i32| value.cast_unsigned() & 0xFFFF;
-    Ok(Reply::Return(low(dy) << 16 | low(dx)))
+    Ok(Reply::Return(mapping::moved_answer(by)))
 }
 
 /// # 契約
@@ -613,7 +578,7 @@ fn is_window_enabled(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Re
         return Ok(Reply::Return(FALSE));
     }
     match super::api::window_or_fail(ctx, hwnd.0, FALSE)? {
-        Ok(window) => Ok(Reply::Return(enabled_answer(window.style))),
+        Ok(window) => Ok(Reply::Return(u32::from(styles::enabled(window.style)))),
         Err(reply) => Ok(reply),
     }
 }

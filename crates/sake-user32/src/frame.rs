@@ -37,34 +37,20 @@ pub static APIS: [Api; 8] = [
 
 /// WS_POPUP。
 pub const WS_POPUP: u32 = 0x8000_0000;
-/// WS_VISIBLE。
-pub(crate) const WS_VISIBLE: u32 = 0x1000_0000;
 /// WS_CLIPSIBLINGS。
 pub(super) const WS_CLIPSIBLINGS: u32 = 0x0400_0000;
 /// WS_CLIPCHILDREN。
 pub(super) const WS_CLIPCHILDREN: u32 = 0x0200_0000;
-/// WS_BORDER。
-const WS_BORDER: u32 = 0x0080_0000;
-/// WS_DLGFRAME。
-const WS_DLGFRAME: u32 = 0x0040_0000;
-/// WS_CAPTION。
-pub(super) const WS_CAPTION: u32 = WS_BORDER | WS_DLGFRAME;
 /// WS_SYSMENU。
 pub(super) const WS_SYSMENU: u32 = 0x0008_0000;
 /// WS_MAXIMIZE。
 pub(super) const WS_MAXIMIZE: u32 = 0x0100_0000;
-/// WS_THICKFRAME。
-pub(super) const WS_THICKFRAME: u32 = 0x0004_0000;
 /// WS_MINIMIZEBOX。
 pub(super) const WS_MINIMIZEBOX: u32 = 0x0002_0000;
 /// WS_MAXIMIZEBOX。
 pub(super) const WS_MAXIMIZEBOX: u32 = 0x0001_0000;
 /// 枠の幅を決める様式と、枠に関わらない様式 (これら以外の様式の枠は測っていない)。
 const KNOWN_STYLES: u32 = WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
-/// WS_VSCROLL。
-pub(crate) const WS_VSCROLL: u32 = 0x0020_0000;
-/// WS_HSCROLL。
-pub(crate) const WS_HSCROLL: u32 = 0x0010_0000;
 /// WS_EX_WINDOWEDGE。
 pub const WS_EX_WINDOWEDGE: u32 = 0x0000_0100;
 /// WS_EX_CLIENTEDGE。
@@ -105,6 +91,10 @@ pub const MIN_TRACK: (i32, i32) = (SM_CXMINTRACK, SM_CYMINTRACK);
 const MAX_TRACK: (i32, i32) = (SM_CXMAXTRACK, SM_CYMAXTRACK);
 
 pub use sake_user32_core::insets::Insets;
+pub use sake_user32_core::minmax::track;
+use sake_user32_core::insets::{Widths, framed, placed};
+use sake_user32_core::styles as style_bits;
+pub(crate) use sake_user32_core::styles::{WS_BORDER, WS_CAPTION, WS_DLGFRAME, WS_HSCROLL, WS_THICKFRAME, WS_VISIBLE, WS_VSCROLL};
 
 /// 動いている実行ファイルの枠の太さの決まり方 `era` での、様式 `style`・拡張の様式 `ex_style`・メニューの有無 `menu` の枠の幅 (AdjustWindowRectEx と
 /// WM_NCCALCSIZE の既定の処理が使う)。
@@ -122,23 +112,8 @@ pub fn insets(api: &'static str, era: FrameEra, styles: Styles, menu: bool) -> R
     if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | FRAME_NEUTRAL_EX | tool) != 0 && !tool_window(Styles { style, ex_style }) && !modal_window(Styles { style, ex_style }) {
         return Err(unsupported(api, User32Case::UnmeasuredExtendedStyleFrame));
     }
-    let edges = style & WS_CAPTION;
-    let border = match (edges, style & WS_THICKFRAME != 0) {
-        (0, false) => 0,
-        (0, true) => FrameEra::sizing().saturating_sub(SM_CXBORDER),
-        (WS_BORDER, false) => SM_CXBORDER,
-        (WS_DLGFRAME, false) => FrameEra::dialog(),
-        (_, false) => era.captioned(),
-        (_, true) => FrameEra::sizing(),
-    };
-    let mut top = border;
-    if edges == WS_CAPTION {
-        top = top.saturating_add(CAPTION);
-    }
-    if menu {
-        top = top.saturating_add(MENU);
-    }
-    Ok(Insets { border, top, edge: if ex_style & WS_EX_CLIENTEDGE != 0 { EDGE } else { 0 } })
+    let widths = Widths { border: SM_CXBORDER, dialog: FrameEra::dialog(), captioned: era.captioned(), sizing: FrameEra::sizing(), caption: CAPTION, menu: MENU };
+    Ok(Insets { edge: if ex_style & WS_EX_CLIENTEDGE != 0 { EDGE } else { 0 }, ..framed(style, menu, widths) })
 }
 
 /// 縁の幅が `border` の、題名の欄のあるウィンドウの枠 (メニューの行は含まない)。
@@ -167,7 +142,7 @@ pub fn era(api: &'static str, core: &sake::win::Core) -> Result<FrameEra, End> {
 /// - 後: スクロールバーの様式を除いた様式の枠の幅 @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 pub fn window_insets(api: &'static str, era: FrameEra, window: &Window) -> Result<Insets, End> {
-    let style = window.style & !(WS_VSCROLL | WS_HSCROLL);
+    let style = style_bits::without_bars(window.style);
     let styles = Styles { style, ex_style: window.ex_style };
     let styles = match window.role {
         crate::Role::Dialog(_) if captioned(style) => template::framing(styles),
@@ -178,7 +153,7 @@ pub fn window_insets(api: &'static str, era: FrameEra, window: &Window) -> Resul
 
 /// 最小化したウィンドウ `window` の、元に戻したときの枠 (WM_GETMINMAXINFO の中身は、最小化する間も元の枠で決まる。guest/minimize.golden)。
 pub(crate) fn restored_insets(api: &'static str, era: FrameEra, window: &Window) -> Result<Insets, End> {
-    insets(api, era, Styles { style: window.style & !(WS_VSCROLL | WS_HSCROLL | super::accel::WS_MINIMIZE), ex_style: window.ex_style }, false)
+    insets(api, era, Styles { style: style_bits::restored(window.style), ex_style: window.ex_style }, false)
 }
 
 /// `addr` の RECT を読み、`insets` の枠だけ広げて書き戻す。
@@ -415,16 +390,16 @@ pub fn placement(api: &'static str, styles: Styles, Given { x, y, cx, cy }: Give
         // WS_VISIBLE は、題名の欄・システムメニュー・最小化のボタンのある大きさの無いポップアップだけを測った (Delphi の
         // TApplication、guest/createvis.golden: 作る列の後に ShowWindow(SW_SHOW) と同じ列を送る)。
         let visible = style & WS_VISIBLE != 0;
-        let style = style & !WS_VISIBLE;
+        let style = style_bits::hidden(style);
         let (ex_style, min_max) = popup_frame(style, ex_style).map_err(|case| unsupported(api, case))?;
         let (origin, size) = popup_default([x, y, cx, cy]).ok_or(unsupported(api, User32Case::PopupDefaultPosition))?;
         if visible && visible_popup(style, Size { width: size.0, height: size.1 }).is_none() {
             return Err(unsupported(api, User32Case::UnmeasuredVisiblePopup));
         }
-        let rect = Rect { left: origin.0, top: origin.1, right: origin.0.saturating_add(size.0.cast_signed()), bottom: origin.1.saturating_add(size.1.cast_signed()) };
+        let rect = placed(Point { x: origin.0, y: origin.1 }, Size { width: size.0.cast_signed(), height: size.1.cast_signed() });
         return Ok(Placement { style: style | WS_CLIPSIBLINGS, ex_style, rect, overlapped, min_max, visible, cascade: desk.cascade });
     };
-    let rect = Rect { left, top, right: left.saturating_add(cx.cast_signed()), bottom: top.saturating_add(cy.cast_signed()) };
+    let rect = placed(Point { x: left, y: top }, Size { width: cx.cast_signed(), height: cy.cast_signed() });
     Ok(Placement { style, ex_style, rect, overlapped, min_max: true, visible: false, cascade })
 }
 
@@ -442,22 +417,6 @@ pub fn popup_default(given: [u32; 4]) -> Option<((i32, i32), (u32, u32))> {
         4 => Some(((0, 0), (0, 0))),
         _ => None,
     }
-}
-
-/// WM_GETMINMAXINFO の答え `info` (MINMAXINFO の 40 バイト) の追う大きさの範囲に収めた長方形 `rect`。
-///
-/// # 契約
-/// - 拒む: 40 バイトでなければ `None`
-/// - 後: 幅と高さを ptMaxTrackSize 以下、ptMinTrackSize 以上にした (左上は同じ) 長方形 @test(the_frame_scenario_translated_matches_windows)
-/// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
-#[must_use]
-pub fn track(rect: Rect, info: &[u8]) -> Option<Rect> {
-    let words: [u8; 40] = info.try_into().ok()?;
-    let word = |at: usize| words.as_chunks::<4>().0.get(at).map(|bytes| i32::from_le_bytes(*bytes));
-    let (min_x, min_y, max_x, max_y) = (word(6)?, word(7)?, word(8)?, word(9)?);
-    let (width, height) = (rect.right.saturating_sub(rect.left), rect.bottom.saturating_sub(rect.top));
-    let fit = |value: i32, min: i32, max: i32| value.min(max).max(min).max(0);
-    Some(Rect { left: rect.left, top: rect.top, right: rect.left.saturating_add(fit(width, min_x, max_x)), bottom: rect.top.saturating_add(fit(height, min_y, max_y)) })
 }
 
 pub(super) mod bars;

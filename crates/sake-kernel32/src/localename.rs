@@ -17,6 +17,7 @@
 //! 既定の地域 (ja-JP・en-US) は、種類 0x1..0x7F・0x1000..0x1014 の全てを guest/localedef.golden の表で答える (文字列と
 //! LOCALE_RETURN_NUMBER の数。無い組は ERROR_INVALID_FLAGS)。
 
+use sake_kernel32_core::thread::frames::Clear;
 use sake_kernel32_core::locale::names::{self, ALTERNATES, DEFAULTS, Kind, NAMED};
 use sake::guest::Va;
 use sake::win::api::{Api, TRUE, api, unsupported};
@@ -160,7 +161,7 @@ enum Request {
 /// - 後: [`TYPES`] の種類は文字列、LOCALE_RETURN_NUMBER と [`NUMBER_TYPES`] の組は数、[`BAD_TYPES`] は誤り、他は測っていない @kani(locale_info_requests)
 fn request_of(lctype: u32) -> Request {
     let number = lctype & RETURN_NUMBER != 0;
-    let base = lctype & !RETURN_NUMBER;
+    let base = Clear { flags: lctype, mask: RETURN_NUMBER }.apply();
     let Some(index) = TYPES.iter().position(|known| *known == base) else {
         return if BAD_TYPES.contains(&lctype) { Request::Bad } else { Request::Unmeasured };
     };
@@ -199,7 +200,7 @@ enum Defaulted {
 /// - 後: 表の地域 (ja-JP・en-US) と、LOCALE_RETURN_NUMBER の他の旗の無い表の種類なら、その値か数 (無ければ `Bad`)。他は `Unmeasured` @test(sake::guests localedef::the_default_host_matches_windows)
 fn defaulted(name: &str, lctype: u32) -> Defaulted {
     let number = lctype & RETURN_NUMBER != 0;
-    let base = lctype & !RETURN_NUMBER;
+    let base = Clear { flags: lctype, mask: RETURN_NUMBER }.apply();
     answer_of(DEFAULTS.iter().find(|entry| entry.lctype == base && entry.name == name), number)
 }
 

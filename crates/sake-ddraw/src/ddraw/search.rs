@@ -7,9 +7,9 @@ use sake::win::leaf;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags, Param};
 use super::api::{DD_OK, DDERR_INVALIDCAPS, DDSD_BACKBUFFERCOUNT, DDSD_CAPS, DDSD_HEIGHT, DDSD_PIXELFORMAT, DDSD_WIDTH, E_INVALIDARG, read_in, read_word, surface};
-use sake_ddraw_core::creation::half_sized;
-use sake_ddraw_core::creation::{DDSD_CKSRCBLT, DDSD_MIPMAPCOUNT, DDSD_TEXTURESTAGE, KNOWN_CAPS3};
-use super::create::{Body, DDSD_KEPT, plan};
+use sake_ddraw_core::creation::{Kept, half_sized};
+use sake_ddraw_core::creation::{DDSD_CKSRCBLT, DDSD_MIPMAPCOUNT, KNOWN_CAPS3};
+use super::create::{Body, plan};
 use super::desc::{DESC_LEN, Layout, PixelFormat, SurfaceDesc};
 use super::formats::colors;
 use super::faces::{DrawVersion, SurfaceVersion};
@@ -251,8 +251,8 @@ impl Creatable {
         let described = describe(&made, 0, DescForm::Second);
         let placed = plan.body != Body::Screen && !made.is(DDSCAPS_VIDEOMEMORY);
         let pitch = if placed { described.pitch } else { 0 };
-        let kept = if desc.format.size == 0 { DDSD_TEXTURESTAGE } else { DDSD_TEXTURESTAGE | DDSD_KEPT };
-        Ok(Some(SurfaceDesc { size: form.size(), flags: described.flags | desc.flags & kept, pitch, ..described }.bytes_of(form)))
+        let kept = Kept { flags: desc.flags, format_size: desc.format.size }.searched();
+        Ok(Some(SurfaceDesc { size: form.size(), flags: described.flags | kept, pitch, ..described }.bytes_of(form)))
     }
 }
 

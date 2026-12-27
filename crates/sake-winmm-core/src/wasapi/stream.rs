@@ -7,8 +7,7 @@ use sake_save::Save;
 use std::collections::VecDeque;
 
 use kome::Instant;
-
-use sake::guest::{Va, host_len};
+use sake_num::host_len;
 
 use super::format::{RATE, Sample};
 
@@ -31,7 +30,8 @@ const KEPT_FRAME: usize = 4;
 /// - 拒む: 測った長さ (3 秒) より長ければ `None`
 /// - 後: 長さの間のフレームの数を四捨五入した数で、少なくとも 1056 @kani(wasapi_buffer_frames) @test(sake::guests wasapiclient::the_default_host_matches_windows)
 #[flux_rs::sig(fn(u64) -> Option<u32{v: v >= 1056}>)]
-pub(super) const fn frames_for(length: u64) -> Option<u32> {
+#[must_use]
+pub const fn frames_for(length: u64) -> Option<u32> {
     if length > LONGEST {
         return None;
     }
@@ -63,7 +63,7 @@ fn taken(queued: u32, passed: u64) -> u32 {
 /// GetBuffer の答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(super) enum Lent {
+pub enum Lent {
     /// 貸した。
     Whole,
     /// 0 フレームを頼まれた (何も貸さない)。
@@ -77,7 +77,7 @@ pub(super) enum Lent {
 /// ReleaseBuffer の答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(super) enum Returned {
+pub enum Returned {
     /// 貸した区画の頭の `0` フレームを受け取った。
     Taken(u32),
     /// 貸していない。
@@ -118,24 +118,33 @@ const fn give_back(lent: Option<u32>, given: u32, known: bool) -> Returned {
     }
 }
 
+/// 流れの区画。
+#[derive(Clone, Copy, Debug)]
+pub struct Area {
+    /// フレームの数。
+    pub frames: u32,
+    /// ゲストの番地。
+    pub base: u32,
+}
+
 /// 用意した流れ。
 #[derive(Debug, Save)]
-pub(super) struct Stream {
+pub struct Stream {
     /// サンプルの表し方。
     #[save(1)]
-    pub(super) sample: Sample,
+    pub sample: Sample,
     /// 区画のフレームの数。
     #[save(2)]
-    pub(super) frames: u32,
+    pub frames: u32,
     /// 貸す区画のゲストの番地。
     #[save(3)]
-    pub(super) base: Va,
+    pub base: u32,
     /// 出力の面 (参照があるとき)。
     #[save(4)]
-    pub(super) render: Option<u32>,
+    pub render: Option<u32>,
     /// もう一度の Initialize を断ったか (その後の GetStreamLatency が失敗する)。
     #[save(5)]
-    pub(super) refused_again: bool,
+    pub refused_again: bool,
     /// 溜まったフレーム (16 ビットに直したもの)。
     #[save(6)]
     queue: VecDeque<u8>,
@@ -154,8 +163,10 @@ impl Stream {
     /// 何も溜まっていない、止まっている流れ。
     ///
     /// # 契約
-    /// - 後: `frames` フレームの空の区画の流れ @test(the_device_takes_a_period_at_each_grid_line)
-    pub(super) const fn new(sample: Sample, frames: u32, base: Va) -> Stream {
+    /// - 後: `area` の空の区画の流れ @test(the_device_takes_a_period_at_each_grid_line)
+    #[must_use]
+    pub const fn new(sample: Sample, area: Area) -> Stream {
+        let Area { frames, base } = area;
         Stream { sample, frames, base, render: None, refused_again: false, queue: VecDeque::new(), queued: 0, lent: None, running: None }
     }
 
@@ -163,7 +174,8 @@ impl Stream {
     ///
     /// # 契約
     /// - 後: 返されて、まだ装置が取っていないフレームの数 @test(the_device_takes_a_period_at_each_grid_line)
-    pub(super) const fn queued(&self) -> u32 {
+    #[must_use]
+    pub const fn queued(&self) -> u32 {
         self.queued
     }
 
@@ -173,7 +185,7 @@ impl Stream {
     /// - 拒む: 止まっているか、取ったものが無ければ `None`
     /// - 後: 鳴っていれば、過ぎた格子の境ごとに 480 フレームを取る ([`taken`]) @test(the_device_takes_a_period_at_each_grid_line)
     #[flux_rs::spec(fn(&mut Self, Instant) -> Option<Vec<u8>>)]
-    pub(super) fn settle(&mut self, now: Instant) -> Option<Vec<u8>> {
+    pub fn settle(&mut self, now: Instant) -> Option<Vec<u8>> {
         let from = self.running?;
         let line = grid(now);
         self.running = Some(line);
@@ -190,7 +202,7 @@ impl Stream {
     ///
     /// # 契約
     /// - 後: 止まっていれば鳴らし始めて真、鳴っていれば偽 @test(the_device_takes_a_period_at_each_grid_line)
-    pub(super) const fn start(&mut self, now: Instant) -> bool {
+    pub const fn start(&mut self, now: Instant) -> bool {
         if self.running.is_some() {
             return false;
         }
@@ -202,7 +214,7 @@ impl Stream {
     ///
     /// # 契約
     /// - 後: 鳴っていたなら真 @test(the_device_takes_a_period_at_each_grid_line)
-    pub(super) const fn stop(&mut self) -> bool {
+    pub const fn stop(&mut self) -> bool {
         self.running.take().is_some()
     }
 
@@ -210,7 +222,8 @@ impl Stream {
     ///
     /// # 契約
     /// - 後: 鳴っていれば真 @test(the_device_takes_a_period_at_each_grid_line)
-    pub(super) const fn is_running(&self) -> bool {
+    #[must_use]
+    pub const fn is_running(&self) -> bool {
         self.running.is_some()
     }
 
@@ -218,7 +231,8 @@ impl Stream {
     ///
     /// # 契約
     /// - 後: 貸してあれば真 @test(a_returned_part_is_queued_and_ends_the_loan)
-    pub(super) const fn is_lent(&self) -> bool {
+    #[must_use]
+    pub const fn is_lent(&self) -> bool {
         self.lent.is_some()
     }
 
@@ -226,7 +240,7 @@ impl Stream {
     ///
     /// # 契約
     /// - 後: 溜まりが空 @test(the_device_takes_a_period_at_each_grid_line)
-    pub(super) fn clear(&mut self) {
+    pub fn clear(&mut self) {
         self.queued = 0;
         self.queue.clear();
     }
@@ -236,7 +250,7 @@ impl Stream {
     /// # 契約
     /// - 後: [`lend`] の答えで、`Whole` なら貸してあることになる @test(a_returned_part_is_queued_and_ends_the_loan)
     #[flux_rs::spec(fn(&mut Self, u32) -> Lent)]
-    pub(super) fn borrow(&mut self, wanted: u32) -> Lent {
+    pub fn borrow(&mut self, wanted: u32) -> Lent {
         let answer = lend(self.frames, self.queued(), self.lent, wanted);
         if answer == Lent::Whole {
             self.lent = Some(wanted);
@@ -249,7 +263,7 @@ impl Stream {
     /// # 契約
     /// - 後: [`give_back`] の答えで、`Taken` なら貸していないことになる @test(a_returned_part_is_queued_and_ends_the_loan)
     #[flux_rs::spec(fn(&mut Self, u32, bool) -> Returned)]
-    pub(super) const fn finish(&mut self, given: u32, known: bool) -> Returned {
+    pub const fn finish(&mut self, given: u32, known: bool) -> Returned {
         let answer = give_back(self.lent, given, known);
         if matches!(answer, Returned::Taken(_)) {
             self.lent = None;
@@ -263,7 +277,7 @@ impl Stream {
     /// - 前: `frames` は [`Stream::finish`] が受け取った数で、`bytes` があればその数のフレームの中身 @caller
     /// - 後: 溜まりが `frames` フレーム増える @test(a_returned_part_is_queued_and_ends_the_loan)
     #[flux_rs::spec(fn(&mut Self, u32, Option<&[u8]>))]
-    pub(super) fn append(&mut self, frames: u32, bytes: Option<&[u8]>) {
+    pub fn append(&mut self, frames: u32, bytes: Option<&[u8]>) {
         self.queued = self.queued.saturating_add(frames);
         if let Some(bytes) = bytes {
             self.queue.extend(self.sample.sixteen(bytes));
@@ -281,16 +295,16 @@ mod proofs;
 mod tests {
     use kome::Instant;
 
-    use super::{Lent, Returned, Stream};
-    use sake::guest::Va;
+    use super::{Area, Lent, Returned, Stream};
     use crate::wasapi::format::Sample;
+    use proptest::prelude::*;
 
     const fn millis(count: u64) -> Instant {
         Instant::from_nanos(count.wrapping_mul(1_000_000))
     }
 
     fn filled(frames: u32) -> Stream {
-        let mut stream = Stream::new(Sample::Float, 4800, Va::new(0x1000));
+        let mut stream = Stream::new(Sample::Float, Area { frames: 4800, base: 0x1000 });
         assert_eq!(stream.borrow(frames), Lent::Whole);
         assert_eq!(stream.finish(frames, true), Returned::Taken(frames));
         stream.append(frames, None);
@@ -331,5 +345,46 @@ mod tests {
         assert!(!stream.is_lent());
         assert_eq!((stream.queued(), stream.finish(1, false)), (4001, Returned::NotLent));
         assert_eq!(stream.queue.iter().rev().take(4).copied().collect::<Vec<u8>>(), [0xC0, 0, 0x40, 0]);
+    }
+
+    proptest! {
+        /// どんな順の操作でも、溜まりは区画を越えず、溜まりのバイトの数はフレームの数の 4 倍。
+        #[test]
+        fn the_queue_stays_within_the_buffer(steps in proptest::collection::vec((0_u8..6, 0_u32..6000, 0_u64..100), 0..64)) {
+            let mut stream = Stream::new(Sample::Sixteen, Area { frames: 4800, base: 0 });
+            let mut time = 0_u64;
+            for (step, frames, passed) in steps {
+                time = time.saturating_add(passed);
+                match step {
+                    0 => {
+                        let _ = stream.borrow(frames);
+                    }
+                    1 => {
+                        if let Returned::Taken(taken) = stream.finish(frames, true) {
+                            stream.append(taken, None);
+                        }
+                    }
+                    2 => {
+                        let _ = stream.start(millis(time));
+                    }
+                    3 => {
+                        let _ = stream.stop();
+                    }
+                    4 => {
+                        let before = stream.queued();
+                        let taken = stream.settle(millis(time)).map_or(0, |bytes| bytes.len());
+                        prop_assert_eq!(taken, host(before.saturating_sub(stream.queued())));
+                    }
+                    _ => stream.clear(),
+                }
+                prop_assert!(stream.queued() <= 4800);
+                prop_assert_eq!(stream.queue.len(), host(stream.queued()));
+            }
+        }
+    }
+
+    /// `frames` フレームの溜まりのバイトの数。
+    fn host(frames: u32) -> usize {
+        sake_num::host_len(frames).saturating_mul(4)
     }
 }
