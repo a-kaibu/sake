@@ -152,7 +152,7 @@ fn settled_path(name: &str) -> bool {
 
 /// 読み込んでいない互換層の DLL・KnownDLLs の名前の答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Unloaded {
+pub enum Unloaded {
     /// 無い (NULL と ERROR_MOD_NOT_FOUND)。
     Absent,
     /// 他の DLL が一緒に読み込んだかを測っていないので扱わない。
@@ -163,7 +163,7 @@ pub(in crate::win) enum Unloaded {
 ///
 /// # 契約
 /// - 後: 読み込んだ表の DLL が測った組だけなら無い、他は扱わない @kani(module_lookup_decisions)
-pub(in crate::win) const fn unloaded(only_measured: bool) -> Unloaded {
+pub const fn unloaded(only_measured: bool) -> Unloaded {
     if only_measured { Unloaded::Absent } else { Unloaded::Refused }
 }
 

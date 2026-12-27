@@ -525,5 +525,8 @@ pub fn deliver(ctx: &mut Ctx<'_, '_, Kernel32>, port: PortKey, want: Want, packe
     }
 }
 
+#[cfg(kani)]
+mod proofs;
+
 #[cfg(test)]
 mod tests;

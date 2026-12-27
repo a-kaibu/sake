@@ -4,7 +4,8 @@
 #[kani::proof]
 #[kani::unwind(1)]
 fn find_handles_given() {
-    use super::{FIRST_HANDLE, HANDLE_STEP, INVALID_HANDLE_VALUE, given};
+    use crate::win::error::INVALID_HANDLE_VALUE;
+    use super::{FIRST_HANDLE, HANDLE_STEP, given};
     let count: u32 = kani::any();
     let handle: u32 = kani::any();
     // 表は、足してあふれない番号だけを次に渡す番号にする。

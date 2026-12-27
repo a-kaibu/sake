@@ -4,7 +4,6 @@
 use crate::open::obstacle_error;
 use sake::svc::files::Obstacle;
 use sake::win::error::WinError;
-use crate::path::absent_device;
 
 /// 無いと測ったデバイスは、区切り二つと `.` と区切りの後の名前で決まる (区切りは `\` か `/`、大文字と小文字は区別しない)。
 /// 9 バイトまでの全ての名前。

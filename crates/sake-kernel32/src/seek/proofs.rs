@@ -2,8 +2,8 @@
 
 use crate::seek::FILE_TYPE_CHAR;
 use crate::seek::FILE_TYPE_PIPE;
-use sake::win::kernel32::seek::Kernel32Case;
-use sake::win::kernel32::seek::Object;
+use sake::win::cases::Kernel32Case;
+use sake::win::handles::Object;
 use crate::seek::file_type;
 use sake::win::handles::ThreadRef;
 use sake::host::Stream;

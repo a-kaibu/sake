@@ -3,6 +3,10 @@
 //! ハンドルの作り方、export の表そのものと Windows 実機との照合は guest/loadexw.c・guest/exports.c・
 //! guest/dynamic.c・guest/sysmisc.c の縦断試験。
 
+use sake::win::kernel32::dynamic::TablePath;
+use sake::win::kernel32::library::{Unloaded, unloaded};
+use crate::dynamic::paths::{PathSource, path_source};
+use crate::dynamic::paths::Release;
 use crate::dynamic::routes::First;
 use crate::dynamic::routes::LOAD_LIBRARY_SEARCH_SYSTEM32;
 use crate::dynamic::routes::first_load;
@@ -13,9 +17,6 @@ use crate::dynamic::ThreadCalls;
 use crate::dynamic::lookup;
 use crate::dynamic::thread_calls_answer;
 use sake::win::error::WinError;
-use crate::dynamic::fullname::FreshError;
-use crate::dynamic::fullname::full_name_fresh;
-use crate::library::Counting;
 
 /// `bytes` の初めの任意の長さの名前 (UTF-8 でなければ無し)。
 fn short_name<const N: usize>(bytes: &[u8; N]) -> Option<&str> {
@@ -102,7 +103,7 @@ fn system32_file_names() {
 #[kani::proof]
 #[kani::unwind(10)]
 fn full_name_fresh_errors() {
-    use sake::win::kernel32::dynamic::fullname::{FreshError, full_name_fresh};
+    use crate::dynamic::fullname::{FreshError, full_name_fresh};
     use sake::win::error::WinError;
     assert_eq!(full_name_fresh("version"), FreshError::Kept);
     assert_eq!(full_name_fresh("usp10"), FreshError::Kept);
@@ -138,5 +139,45 @@ fn plug_counts() {
     match crate::dynamic::plug::counted(loads, pinned, Counting::Added) {
         Some((after, still)) => assert!(still == pinned && u64::from(after) == u64::from(loads) + u64::from(!pinned)),
         None => assert!(loads == u32::MAX && !pinned),
+    }
+}
+
+/// GetModuleFileNameA はゲストのイメージのパスを先に使い、表の DLL のパスは測ったものだけを書く。GetModuleHandle は読み込んで
+/// いない DLL を、読み込んだ表の DLL が測った組のときだけ無いと答える。
+#[kani::proof]
+#[kani::unwind(1)]
+fn module_lookup_decisions() {
+    let image: bool = kani::any();
+    let table = match kani::any::<u8>() % 3 {
+        0 => TablePath::Known("C:"),
+        1 => TablePath::Unmeasured,
+        _ => TablePath::NotTable,
+    };
+    let source = path_source(image, table);
+    match source {
+        PathSource::Image => assert!(image),
+        PathSource::Table => assert!(!image && matches!(table, TablePath::Known(_))),
+        PathSource::Unmeasured => assert!(!image && table == TablePath::Unmeasured),
+        PathSource::Missing => assert!(!image && table == TablePath::NotTable),
+    }
+    let only: bool = kani::any();
+    assert_eq!(unloaded(only) == Unloaded::Absent, only);
+}
+
+/// クラスだけの DLL の手放しの規則: 最後の読み込みはいつも止め、数えた DLL は読み込んだクラスだけの DLL があって import に無い
+/// ときだけ止め、実行ファイルが import する DLL と数えていない DLL は止めない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn class_dll_release_rule() {
+    let (last, counted, loaded, imported): (bool, bool, bool, bool) = (kani::any(), kani::any(), kani::any(), kani::any());
+    let refused = Release { class_last: last, counted, class_loaded: loaded, imported }.refused();
+    if last {
+        assert!(refused);
+    }
+    if !last && (imported || !counted || !loaded) {
+        assert!(!refused);
+    }
+    if counted && loaded && !imported {
+        assert!(refused);
     }
 }

@@ -1,6 +1,6 @@
 //! GetSystemDirectoryA などの書く・返す長さの決め方 (`directory_answer`) の全ての入力についての性質。ゲストのメモリの読み書きと Windows 実機との照合は guest/windir.c の縦断試験。
 
-use sake::win::kernel32::folders::Change;
+use sake::host::Change;
 use crate::folders::directory_answer;
 use crate::folders::guest_error;
 use crate::folders::wide_directory_error;

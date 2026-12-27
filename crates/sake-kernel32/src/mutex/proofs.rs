@@ -1,6 +1,6 @@
 //! CreateMutexEx の旗の読み方。持ち主・待ち・名前と Windows 実機との照合は guest/mutex.c・guest/syncex.c の縦断試験。
 
-use sake::win::kernel32::mutex::Recipe;
+use crate::named::Recipe;
 use crate::mutex::flagged;
 
 /// 旗は 0 と 1 だけを受け取り、1 なら作ったスレッドが持つ。

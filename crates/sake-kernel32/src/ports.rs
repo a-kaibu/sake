@@ -39,7 +39,7 @@ pub static APIS: [Api; 4] = [
 /// 作る時に渡した上限 `threads` の、同時に動かす数。
 ///
 /// # 契約
-/// - 後: 0 ならゲストに見せる CPU の数、他はそのまま @kani(port_releases) @test(sake::guests iocp::the_default_host_matches_windows)
+/// - 後: 0 ならゲストに見せる CPU の数、他はそのまま @kani(port_limits) @test(sake::guests iocp::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はゲストの値で、u32 の全ての値をとる
 const fn limit_of(threads: u32) -> u32 {

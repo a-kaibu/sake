@@ -1,5 +1,6 @@
 //! HeapSetInformation の決め方の全ての入力についての性質。Windows 実機との照合は guest/sysmisc.c の縦断試験。
 
+use sake::win::ctx::FromArg as _;
 use crate::heap::information::AfterHeap;
 use crate::heap::information::HeapClass;
 use crate::heap::information::Step;

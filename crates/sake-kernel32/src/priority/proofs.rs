@@ -2,9 +2,9 @@
 //! guest/suspended.c・guest/headless.c の縦断試験。
 //! 子のプロセスのスレッドを断る腕は、規則 child-handles と `match` の網羅が守る (kome のプロセス ID は kome だけが作る)。
 
-use sake::win::kernel32::priority::Kernel32Case;
-use sake::win::kernel32::priority::Object;
-use sake::win::kernel32::priority::ThreadRef;
+use sake::win::cases::Kernel32Case;
+use sake::win::handles::Object;
+use sake::win::handles::ThreadRef;
 use crate::priority::switched;
 use crate::priority::thread_object;
 use sake::host::Stream;
