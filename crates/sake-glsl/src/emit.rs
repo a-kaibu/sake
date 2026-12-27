@@ -2,8 +2,10 @@
 
 use crate::Refused;
 use crate::expression::spelled;
+use crate::functions::mangled;
+use crate::prelude;
 use crate::kind::{Kind, Sides};
-use crate::tree::{Expr, Global, Node, Shader, Stage, Statement, Storage, Variable};
+use crate::tree::{Expr, Function, Global, Node, Parameter, Passing, Shader, Stage, Statement, Storage, Variable};
 
 /// 組の翻訳の答え。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -49,37 +51,6 @@ fn written(out: &mut String, expr: &Expr) {
             list(out, parts);
             out.push(')');
         }
-        Node::Diagonal(value, order) => {
-            out.push_str(expr.kind.hlsl());
-            out.push('(');
-            for row in 0..*order {
-                for column in 0..*order {
-                    out.push_str(if row == 0 && column == 0 { "" } else { ", " });
-                    if row == column {
-                        written(out, value);
-                    } else {
-                        out.push_str("0.0");
-                    }
-                }
-            }
-            out.push(')');
-        }
-        Node::Resized { value, from, to } => {
-            out.push_str(expr.kind.hlsl());
-            out.push('(');
-            for row in 0..*to {
-                for column in 0..*to {
-                    out.push_str(if row == 0 && column == 0 { "" } else { ", " });
-                    if row < *from && column < *from {
-                        written(out, value);
-                        out.push_str(&format!("._m{row}{column}"));
-                    } else {
-                        out.push_str(if row == column { "1.0" } else { "0.0" });
-                    }
-                }
-            }
-            out.push(')');
-        }
         Node::Call(name, parts) => {
             out.push_str(name);
             list(out, parts);
@@ -116,26 +87,87 @@ fn written(out: &mut String, expr: &Expr) {
     }
 }
 
-/// `main` の文。
-fn body(out: &mut String, shader: &Shader) {
-    for statement in &shader.body {
+/// 関数の中の文の並び。
+fn body(out: &mut String, statements: &[Statement]) {
+    for statement in statements {
         out.push_str("    ");
         let value = match statement {
             Statement::Declare(Variable { name, kind }, value) => {
                 out.push_str(kind.hlsl());
                 out.push(' ');
                 out.push_str(&spelled("l_", name));
-                value
+                out.push_str(" = ");
+                Some(value)
             }
             Statement::Assign(target, value) => {
                 out.push_str(target);
-                value
+                out.push_str(" = ");
+                Some(value)
+            }
+            Statement::Return(value) => {
+                out.push_str("return ");
+                value.as_ref()
+            }
+            Statement::Invoke(called, arguments) => {
+                out.push_str(called);
+                list(out, arguments);
+                None
             }
         };
-        out.push_str(" = ");
-        written(out, value);
+        if let Some(value) = value {
+            written(out, value);
+        }
         out.push_str(";\n");
     }
+}
+
+/// `at` 番の関数を、呼ぶ先の後に書く。`main` から呼ばない関数は書かない。
+fn defined(out: &mut String, functions: &[Function], at: usize, done: &mut [bool]) -> Result<(), Refused> {
+    match done.get_mut(at) {
+        Some(done) if !*done => *done = true,
+        _ => return Ok(()),
+    }
+    let function = functions.get(at).ok_or(Refused::Mismatch)?;
+    for &next in &function.calls {
+        defined(out, functions, next, done)?;
+    }
+    // 中身の無い関数の呼び出しは、リンクに失敗する。
+    let statements = function.body.as_ref().ok_or(Refused::Mismatch)?;
+    let params: Vec<String> = function.params.iter().map(|Parameter { passing, variable }| {
+        let passing = match passing {
+            Passing::In => "in",
+            Passing::Out => "out",
+            Passing::Inout => "inout",
+        };
+        format!("{passing} {} {}", variable.kind.hlsl(), spelled("l_", &variable.name))
+    }).collect();
+    let gives = match function.result {
+        Some(kind) => kind.hlsl(),
+        None => "void",
+    };
+    out.push_str(&format!("{gives} {}({}) {{\n", mangled(at, &function.name), params.join(", ")));
+    body(out, statements);
+    out.push_str("}\n");
+    Ok(())
+}
+
+/// 利用者の関数と、`main` の中身の関数。
+fn code(shader: &Shader) -> Result<String, Refused> {
+    let mut out = String::new();
+    let mut done = vec![false; shader.functions.len()];
+    for &called in &shader.calls {
+        defined(&mut out, &shader.functions, called, &mut done)?;
+    }
+    // 呼ばない関数の中の呼び出しも、中身が要る。
+    for function in &shader.functions {
+        if function.calls.iter().any(|&next| shader.functions.get(next).is_some_and(|next| next.body.is_none())) {
+            return Err(Refused::Mismatch);
+        }
+    }
+    out.push_str("void glsl_main() {\n");
+    body(&mut out, &shader.body);
+    out.push_str("}\n");
+    Ok(out)
 }
 
 /// 種類が `storage` の大域の変数。
@@ -210,11 +242,14 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
     }
     inputs.push_str("};\n");
 
-    let mut first = format!("{constants}{inputs}{between}Between main(Input i) {{\n    Between o = (Between)0;\n");
-    body(&mut first, vertex);
-    first.push_str("    return o;\n}\n");
-    let mut second = format!("{constants}{between}float4 main(Between i) : SV_Target {{\n    float4 o_color = (float4)0;\n");
-    body(&mut second, fragment);
-    second.push_str("    return o_color;\n}\n");
+    let prelude = prelude::definitions();
+    let first = format!(
+        "{prelude}{constants}{inputs}{between}static Input i;\nstatic Between o;\n{}Between main(Input input) {{\n    i = input;\n    o = (Between)0;\n    glsl_main();\n    return o;\n}}\n",
+        code(vertex)?
+    );
+    let second = format!(
+        "{prelude}{constants}{between}static Between i;\nstatic float4 o_color;\n{}float4 main(Between input) : SV_Target {{\n    i = input;\n    o_color = (float4)0;\n    glsl_main();\n    return o_color;\n}}\n",
+        code(fragment)?
+    );
     Ok(Linked { vertex: first, pixel: second, uniforms, attributes })
 }
