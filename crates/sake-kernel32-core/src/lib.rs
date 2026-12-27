@@ -9,6 +9,7 @@ extern crate flux_core;
 
 pub mod atoms;
 pub mod console;
+pub mod counts;
 pub mod ctype;
 pub mod locale;
 pub mod boundary;

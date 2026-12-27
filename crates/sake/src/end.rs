@@ -186,6 +186,20 @@ pub enum End {
     Broken(Broken),
 }
 
+impl End {
+    /// 自分で終わらずに止まったなら、その訳 (報告に書く形)。
+    ///
+    /// # 契約
+    /// - 後: プロセスが終了したときだけ `None` @test(sake-prof the_report_tells_only_a_stopped_run)
+    #[must_use]
+    pub const fn stopped(&self) -> Option<&dyn std::fmt::Debug> {
+        match self {
+            End::Exited { .. } => None,
+            End::Unsupported(_) | End::BadImage(_) | End::Hung | End::StepLimit | End::Halted | End::Cancelled | End::Limit(_) | End::Host(_) | End::Broken(_) => Some(self),
+        }
+    }
+}
+
 impl From<kome::Error> for End {
     fn from(error: kome::Error) -> End {
         match error {

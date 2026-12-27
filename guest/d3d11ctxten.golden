@@ -18,6 +18,11 @@ eleven.buffer hr=0x00000000 count=0x00000001 device=0x0000000b
  ask.ten hr=0x00000000 same=0x00000001 count=0x00000001
 eleven.limit unordered=0x00000000 structured=0x80070057 wide=0x00000000 plain=0x00000000
  given.device=0x00000002
+shaped.bc7 hr=0x00000000
+shaped.exponent hr=0x00000000
+shaped.565 hr=0x00000000
+shaped.0x100 hr=0x80070057
+shaped.0x200 hr=0x80070057
 view.ten=0x00000000
 eleven.ten.clear
   0xff0000ff 0xff0000ff 0xff0000ff 0xff0000ff

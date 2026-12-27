@@ -1,6 +1,7 @@
 //! RC4 の鍵の CryptDeriveKey・CryptEncrypt・CryptDecrypt・CryptGetKeyParam・CryptDestroyKey。計算は
 //! [`sake_advapi32_core::key`]。答えの表は guest/cryptrc4.golden (Windows 実機)。
 
+use sake::win::portable::WordOut;
 use super::{Advapi32, AnyKey, Held, deliver, destroy, hand_out, refused_maker};
 use sake::end::End;
 use sake::guest::Va;
@@ -22,7 +23,7 @@ pub(super) fn crypt_derive_key(
     (provider, algorithm, hash, flags, out): (Hcrypt, AlgorithmId, Hcrypt, Flags, Va),
 ) -> Result<Reply, End> {
     const API: &str = "CryptDeriveKey";
-    if let Some(reply) = refused_maker(ctx, API, provider, out)? {
+    if let Some(reply) = refused_maker(ctx, API, provider, WordOut::narrow(out))? {
         return Ok(reply);
     }
     if let Err(bad) = ctx.dll_mut().crypt.hash(hash.0) {
@@ -44,7 +45,7 @@ pub(super) fn crypt_derive_key(
         Err(bad) => return bad.answer(ctx, API),
     };
     let handle = crypt.open(Held::Key { provider: provider.0, key: Box::new(Rc4Key::derive(shape, &digest)) })?;
-    hand_out(ctx, out, handle)
+    hand_out(ctx, WordOut::narrow(out), handle)
 }
 
 /// 断る理由 `refused` の最後のエラー。測っていない組は `unmeasured` で止める。

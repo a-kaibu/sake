@@ -1,5 +1,6 @@
 //! ゲストのオブジェクト (IUnknown) の関数の呼び方。
 
+use sake_kernel32_core::memory::regions::At;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -44,7 +45,7 @@ impl Method {
 #[flux_rs::spec(fn<D>(&mut Ctx<D>, u32, Method) -> Result<Result<u32, Reply>, End>)]
 pub fn target<D: DllState>(ctx: &mut Ctx<'_, '_, D>, object: u32, method: Method) -> Result<Result<u32, Reply>, End> {
     match ctx.read_or_raise::<u32>(Va::new(object))? {
-        Ok(table) => ctx.read_or_raise::<u32>(Va::new(table.wrapping_add(method.offset()))),
+        Ok(table) => ctx.read_or_raise::<u32>(Va::new(At { base: table, offset: method.offset() }.address())),
         Err(raised) => Ok(Err(raised)),
     }
 }

@@ -166,6 +166,8 @@ pub enum Setting {
     Listening,
     /// `SO_REUSEADDR`。
     Reuse,
+    /// `SO_KEEPALIVE`。
+    KeepAlive,
     /// `IP_RECVERR`: 届かなかった知らせを、相手を決めていなくても受ける。
     Reports,
 }
@@ -178,6 +180,7 @@ pub enum Setting {
 pub const fn setting(level: Level, name: u32) -> Option<Setting> {
     match (level, name) {
         (Level::Socket, 2) => Some(Setting::Reuse),
+        (Level::Socket, 9) => Some(Setting::KeepAlive),
         (Level::Socket, 3) => Some(Setting::Kind),
         (Level::Socket, 4) => Some(Setting::Error),
         (Level::Socket, 30) => Some(Setting::Listening),

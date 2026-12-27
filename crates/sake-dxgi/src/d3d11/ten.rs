@@ -18,16 +18,19 @@ use super::cases::D3d11Case;
 use super::create::{failed, finish, words};
 use super::view::build;
 use super::map::located;
-use crate::dxgi::object::{Kind, face, put, put_words};
+use crate::dxgi::object::{face, put, put_words};
 use crate::dxgi::{Dxgi, E_INVALIDARG};
 
 /// `this` の装置の D3D10 の段階。
 ///
 /// # 契約
 /// - 拒む: 装置でないか、9 の段 (測っていない) なら `End`
-/// - 後: 10.0 か 10.1 @test(sake::guests d3d10lim::the_default_host_matches_windows)
+/// - 後: D3D10 の装置は 10.0 か 10.1、D3D11 の装置の面は `Emulated` @test(sake::guests d3d10lim::the_default_host_matches_windows) @test(sake::guests d3d11ctxten::the_default_host_matches_windows)
 fn profile(ctx: &Ctx<'_, '_, Dxgi>, api: &'static str, this: u32) -> Result<Profile, End> {
     let device = ctx.dll().device(api, this)?.1;
+    if !device.is_ten() {
+        return Ok(Profile::Emulated);
+    }
     Profile::of(device.level()).ok_or(unsupported(api, D3d11Case::FeatureLevel))
 }
 
@@ -57,10 +60,7 @@ fn created<const N: usize>(
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_buffer10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, Va, Va)) -> Result<Reply, End> {
-    fn check(words: [u32; 5], _: Profile) -> Result<Resource<()>, Refused> {
-        ten::buffer(words)
-    }
-    created(ctx, "ID3D10Device1::CreateBuffer", args, check, Face::D3d10Buffer)
+    created(ctx, "ID3D10Device1::CreateBuffer", args, ten::buffer, Face::D3d10Buffer)
 }
 
 /// ID3D10Device1::CreateTexture1D。
@@ -100,15 +100,14 @@ pub(super) fn create_texture3d10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, 
 ///
 /// # 契約
 /// - 拒む: 面でないか、書けない出力先なら `End`
-/// - 後: D3D10 の装置が作った資源なら ID3D10Device の面で参照を一つ増やし、D3D11 の装置の資源なら NULL @test(sake::guests d3d10res::the_default_host_matches_windows) @test(sake::guests d3d10lim::the_default_host_matches_windows)
+/// - 後: ID3D10Device の面を持つ装置 (D3D10 の装置と、その形の状態を作った D3D11 の装置) の資源なら面を返して参照を一つ増やし、ほかは NULL @test(sake::guests d3d10res::the_default_host_matches_windows) @test(sake::guests d3d10lim::the_default_host_matches_windows) @test(sake::guests d3d11ctxten::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_device10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D10DeviceChild::GetDevice";
     let id = ctx.dll().id(API, this.0)?;
     let device = ctx.dll().device_of(id)?;
-    let ten = matches!(&ctx.dll().object(device)?.kind, Kind::Device(device) if device.is_ten());
-    let addr = if ten {
+    let addr = if ctx.dll().answers_ten(device)? {
         ctx.dll_mut().retain(device)?;
         face(ctx, device, Face::Device10)?
     } else {

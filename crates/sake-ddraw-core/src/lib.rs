@@ -19,10 +19,12 @@ pub mod lamps;
 pub mod legacy;
 pub mod listing;
 pub mod matrices;
+pub mod palette;
 #[cfg(kani)]
 mod proofs;
 pub mod quads;
 pub mod sampling;
+pub mod sizes;
 pub mod spheres;
 pub mod states;
 pub mod texels;

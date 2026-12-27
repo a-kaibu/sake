@@ -1,6 +1,8 @@
 //! 面・色表・クリッパの方法: 記述、Lock と Unlock、色のキー、色表とクリッパを付けること、
 //! 転送 (Blt・BltFast、塗りつぶし、主面への転送)、色表の色、クリッパのウィンドウ。
 
+use sake_ddraw_core::palette;
+use sake_ddraw_core::sizes;
 use sake_num::{Absent, OrAbsent as _};
 use sake_raster::geom::{Point, Size};
 use sake::win::args::{ComObject, Coord, DataLength, Flags, Hdc, Index, Number, Param};
@@ -383,11 +385,11 @@ pub(super) fn set_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, clipper): (ComObj
 /// - 後: 色数に収まる空でない範囲ならその範囲の位置、0 以外の旗か、空か超えるなら DDERR_INVALIDPARAMS @test(sake::guests ddflags::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, (ComObject, Flags, Index, DataLength)) -> Result<Result<core::ops::Range<usize>, Reply>, End>)]
 fn entry_range(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, flags, first, count): (ComObject, Flags, Index, DataLength)) -> Result<Result<core::ops::Range<usize>, Reply>, End> {
-    let colors = Palette::colors(palette_mut(ctx.dll_mut(), api, this.0)?.caps);
+    let colors = palette::colors(palette_mut(ctx.dll_mut(), api, this.0)?.caps);
     if flags.0 != 0 {
         return Ok(Err(Reply::Return(DDERR_INVALIDPARAMS)));
     }
-    Ok(Palette::span(colors, first.0, count.0).map(|span| host_len(span.start)..host_len(span.end)).ok_or(Reply::Return(DDERR_INVALIDPARAMS)))
+    Ok(palette::span(colors, palette::Run { first: first.0, count: count.0 }).map(|span| host_len(span.start)..host_len(span.end)).ok_or(Reply::Return(DDERR_INVALIDPARAMS)))
 }
 
 /// 作ったときの DDPCAPS_* を書いて DD_OK。
@@ -415,7 +417,7 @@ pub(super) fn get_entries(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, base, coun
     Ok(Reply::Return(DD_OK))
 }
 
-/// 範囲の PALETTEENTRY (DDPCAPS_8BITENTRIES なら項目ごとの 1 バイト) のうち [`Palette::writes`] の項目を入力の値にして DD_OK。
+/// 範囲の PALETTEENTRY (DDPCAPS_8BITENTRIES なら項目ごとの 1 バイト) のうち [`palette::writes`] の項目を入力の値にして DD_OK。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn set_entries(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, start, count, entries): (ComObject, Flags, Index, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawPalette::SetEntries";
@@ -423,17 +425,16 @@ pub(super) fn set_entries(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, start, cou
         Ok(range) => range,
         Err(reply) => return Ok(reply),
     };
-    let width = match palette_mut(ctx.dll_mut(), API, this.0)?.entries {
-        Entries::Colors(_) => 4,
-        Entries::Indices(_) => 1,
-    };
-    let bytes = read_in(ctx, API, entries.get(), count.0.checked_mul(width).ok_or(state("色表の長さ"))?)?;
+    let held = palette_mut(ctx.dll_mut(), API, this.0)?;
+    let made = palette::Made { caps: held.caps, colors: palette::colors(held.caps), indexed: matches!(held.entries, Entries::Indices(_)) };
+    let length = palette::table_bytes(made, count.0).ok_or(state("色表の長さ"))?;
+    let bytes = read_in(ctx, API, entries.get(), length)?;
     let Palette { owner: _, caps, entries } = palette_mut(ctx.dll_mut(), API, this.0)?;
     match entries {
         Entries::Colors(table) => {
             let slots = table.get_mut(range).ok_or(state("色表の範囲"))?;
             for ((slot, color), index) in slots.iter_mut().zip(bytes.as_chunks::<4>().0).zip(start.0..) {
-                if Palette::writes(*caps, index) {
+                if palette::writes(*caps, palette::Entry(index)) {
                     *slot = *color;
                 }
             }
@@ -487,9 +488,10 @@ pub(super) fn set_clip_list(ctx: &mut Ctx<'_, '_, Ddraw>, (this, list, flags): (
         return Err(unsupported(API, DdrawCase::RegionDataWrongHeaderOrType));
     }
     // RGNDATAHEADER の rcBound と、続く矩形の列。
-    let length = count.checked_add(1).and_then(|rects| rects.checked_mul(16)).ok_or(state("リストの大きさ"))?;
-    let bytes = read_in(ctx, API, list.get().checked_add(16).ok_or(state("リストの番地"))?, length)?;
-    let (bound, rects) = bytes.as_chunks::<16>().0.split_first().ok_or(state("リストの頭"))?;
+    let length = sizes::region(count).ok_or(state("リストの大きさ"))?;
+    let bytes = read_in(ctx, API, list.get(), length)?;
+    // 頭の 16 バイトは読んだ語で、rcBound はその後。
+    let (bound, rects) = bytes.as_chunks::<16>().0.get(1..).and_then(<[[u8; 16]]>::split_first).ok_or(state("リストの頭"))?;
     let rects = rects.iter().map(|rect| Rect::from_bytes(*rect)).collect();
     clipper_mut(ctx.dll_mut(), API, this.0)?.list = Some(ClipList { bound: Rect::from_bytes(*bound), rects });
     Ok(Reply::Return(DD_OK))
@@ -582,13 +584,14 @@ pub(super) fn get_clip_list(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _rect, out, siz
     let Some(ClipList { bound, rects }) = clipper_mut(ctx.dll_mut(), API, this.0)?.list.clone() else {
         return Ok(Reply::Return(DDERR_NOCLIPLIST));
     };
-    let needed = u32::try_from(rects.len()).map_err(|_| state("矩形の数"))?.checked_mul(16).and_then(|bytes| bytes.checked_add(32)).ok_or(state("リストの大きさ"))?;
+    let count = u32::try_from(rects.len()).map_err(|_| state("矩形の数"))?;
+    let needed = sizes::region(count).ok_or(state("リストの大きさ"))?;
     if out.get() == 0 {
         write_out(ctx, API, size.get(), &needed.to_le_bytes())?;
         return Ok(Reply::Return(DD_OK));
     }
-    let count = u32::try_from(rects.len()).map_err(|_| state("矩形の数"))?;
-    let mut bytes = sake::guest::le_bytes([32, 1, count, needed.checked_sub(32).ok_or(state("矩形の大きさ"))?].as_slice());
+    let header = sizes::region_header(count).ok_or(state("矩形の大きさ"))?;
+    let mut bytes = sake::guest::le_bytes(header.as_slice());
     for rect in std::iter::once(&bound).chain(&rects) {
         bytes.extend_from_slice(&rect.bytes());
     }

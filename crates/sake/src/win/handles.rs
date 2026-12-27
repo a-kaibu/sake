@@ -5,6 +5,7 @@
 
 pub mod key;
 
+use sake_kernel32_core::counts::Numbered;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::BTreeSet;
@@ -175,7 +176,7 @@ pub struct Handles {
 impl Handles {
     /// 数値の下位 2 ビットを除いた 4 の単位から 1 を引いた添字。
     fn index(handle: Handle) -> Option<usize> {
-        usize::try_from(handle.0 >> 2).ok()?.checked_sub(1)
+        usize::try_from(Numbered(handle.0).index()?).ok()
     }
 
     /// `wanted` の当たるもののハンドルがあるか。
@@ -196,7 +197,7 @@ impl Handles {
         // 数値と置く欄を先に確かめ、表せなければ何も変えない。
         let reused = self.free.last().copied();
         let index = reused.absent(Absent::Omitted, self.slots.len());
-        let value = u32::try_from(index).ok()?.checked_add(1)?.checked_mul(4)?;
+        let value = Numbered::of_index(u32::try_from(index).ok()?)?;
         match reused {
             Some(index) => {
                 let slot = self.slots.get_mut(index)?;

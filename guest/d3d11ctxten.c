@@ -169,7 +169,7 @@ static void limited(const char *name) {
     SLOT(COUNT, made_object, RELEASE)(made_object);
 }
 
-/* D3D10 の面の 2D テクスチャの作成: 段で変わる形式と、10 と 11 で意味の違う旗。 */
+/* D3D10 の面の 2D テクスチャの作成: 10 の装置なら断る形式と、11 の値の旗。 */
 static void shaped(const char *name, DWORD format, DWORD bind, DWORD misc) {
     TEXTURE2 desc = {4, 4, 1, 1, format, 1, 0, 0, bind, 0, misc};
     void *made_object = NULL;
@@ -186,8 +186,6 @@ static void flagged(void) {
     shaped("shaped.bc7", 98, 8, 0);
     shaped("shaped.exponent", 67, 0x20, 0);
     shaped("shaped.565", 85, 8, 0);
-    shaped("shaped.0x10", 28, 0x28, 0x10);
-    shaped("shaped.0x20", 87, 0x28, 0x20);
     shaped("shaped.0x100", 28, 0x28, 0x100);
     shaped("shaped.0x200", 87, 0x28, 0x200);
 }

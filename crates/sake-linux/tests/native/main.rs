@@ -198,12 +198,23 @@ fn processes_behave_like_linux() {
     }
 }
 
+/// 特権の無いプロセスの場面 `scene` を、本物と比べずに sake だけで動かす。
+fn only_on_sake(scene: &str) -> Tried<Seen> {
+    place(linux::PROCESS)?.sake(Reference, Identity { user: 1000, group: 1000, process: 100, parent: 99, process_group: 100, session: 99 }, &[scene], &[])
+}
+
 /// pivot_root は、名乗る版 6.8 の順で、名前をたどる前に権限で断る (v6.8 の `fs/namespace.c` の `may_mount`)。
 #[test]
 fn pivot_root_refuses_before_looking_at_names() {
-    let process = place(linux::PROCESS).unwrap();
-    let seen = process.sake(Reference, Identity { user: 1000, group: 1000, process: 100, parent: 99, process_group: 100, session: 99 }, &["pivot_order"], &[]).unwrap();
-    assert_eq!(seen.out, "unmapped -1\nfile -1\nmissing -1\nempty -1\n");
+    assert_eq!(only_on_sake("pivot_order").unwrap().out, "unmapped -1\nfile -1\nmissing -1\nempty -1\n");
+}
+
+/// 始めのプロセスが終われば、誰にも起こされないプロセスが残っていても、始めのプロセスの終わり方で終わる。本物では
+/// 残ったプロセスがそのまま居続けるので、ホストとは比べない。
+#[test]
+fn what_nobody_can_wake_does_not_keep_the_run() {
+    let seen = only_on_sake("left_behind").unwrap();
+    assert_eq!((seen.out.as_str(), seen.end), ("done\n", Finish::Exited(0)));
 }
 
 #[test]
