@@ -3,7 +3,7 @@
 //! 最初の実体を作る DdeInitialize は、プロセスで最初の GetSystemMetrics の準備を済ませる (guest/dde5.golden)。
 
 use sake::end::End;
-use sake::guest::Va;
+use sake::guest::{Ptr, Va};
 use sake::win::api::Api;
 use sake::win::args::{Flags, Handle, Number};
 use sake::win::ctx::Ctx;
@@ -38,12 +38,12 @@ fn run<A>(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handler: impl FnOnce(V
     concluded(ctx, api, outcome)
 }
 
-fn strings(ctx: &Ctx<'_, '_, User>, wide: bool) -> Strings {
+const fn strings(ctx: &Ctx<'_, '_, User>, wide: bool) -> Strings {
     Strings { wide, page: ctx.core().code_page }
 }
 
 /// DdeInitialize。最初の実体を作ると (最後のエラーを 0 にする答え)、GetSystemMetrics の準備が済む。
-fn initialize(ctx: &mut Ctx<'_, '_, User>, api: &'static str, args: (Va, Va, Flags, Number)) -> Result<Reply, End> {
+fn initialize(ctx: &mut Ctx<'_, '_, User>, api: &'static str, args: (Va, Ptr, Flags, Number)) -> Result<Reply, End> {
     let (thread, process) = (ctx.thread(), ctx.process());
     let (user, _, _, env) = ctx.layers();
     let outcome = calls::initialize(View { dde: &mut user.dde, thread, guest: Guest::new(env, process) }, args);
@@ -53,11 +53,11 @@ fn initialize(ctx: &mut Ctx<'_, '_, User>, api: &'static str, args: (Va, Va, Fla
     concluded(ctx, api, outcome)
 }
 
-fn initialize_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Va, Flags, Number)) -> Result<Reply, End> {
+fn initialize_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Ptr, Flags, Number)) -> Result<Reply, End> {
     initialize(ctx, "DdeInitializeA", args)
 }
 
-fn initialize_w(ctx: &mut Ctx<'_, '_, User>, args: (Va, Va, Flags, Number)) -> Result<Reply, End> {
+fn initialize_w(ctx: &mut Ctx<'_, '_, User>, args: (Va, Ptr, Flags, Number)) -> Result<Reply, End> {
     initialize(ctx, "DdeInitializeW", args)
 }
 

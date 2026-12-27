@@ -10,7 +10,7 @@ use sake_core::end::Case;
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::{Flags, Handle, Number};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::{Guest, Ptr, Va};
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::{FALSE, TRUE};
 
@@ -89,7 +89,7 @@ impl Dde {
 /// # Errors
 ///
 /// 読み書きできない番地か、別のスレッドの実体。
-pub fn initialize(view: View<'_>, (at, callback, _filter, reserved): (Va, Va, Flags, Number)) -> Result<Answer, Halt> {
+pub fn initialize(view: View<'_>, (at, callback, _filter, reserved): (Va, Ptr, Flags, Number)) -> Result<Answer, Halt> {
     let View { dde, thread, mut guest } = view;
     if reserved.0 != 0 {
         return Ok(Answer::new(INVALID_PARAMETER));
@@ -103,7 +103,7 @@ pub fn initialize(view: View<'_>, (at, callback, _filter, reserved): (Va, Va, Fl
     let id = dde.last.saturating_add(1);
     guest.write(at, &id.to_le_bytes())?;
     dde.last = id;
-    dde.instances.insert(id, Instance { thread, error: 0, callback: callback.get() != 0 });
+    dde.instances.insert(id, Instance { thread, error: 0, callback: callback != Ptr::new(0) });
     Ok(if first { Answer::fail(WinError::SUCCESS, 0) } else { Answer::new(0) })
 }
 

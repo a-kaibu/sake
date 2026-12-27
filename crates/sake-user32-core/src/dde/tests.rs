@@ -7,7 +7,7 @@ use proptest::prelude::*;
 use sake_kernel32_core::codepage::CodePage;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{Flags, Handle, Number};
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::{Guest, Ptr, Va};
 
 use super::Dde;
 use super::calls::{Strings, View, compare, connect, create, free, initialize, keep, last_error, name_service, query, uninitialize};
@@ -29,21 +29,21 @@ fn view<'a>(dde: &'a mut Dde, memory: &'a mut BTreeMap<u32, u8>) -> View<'a> {
 fn memory(text: &str) -> BTreeMap<u32, u8> {
     let mut memory = BTreeMap::new();
     for at in 0..4 {
-        memory.insert(ID + at, 0);
+        memory.insert(ID.wrapping_add(at), 0);
     }
     for (at, byte) in (0u32..).zip(text.bytes().chain([0])) {
-        memory.insert(TEXT + at, byte);
+        memory.insert(TEXT.wrapping_add(at), byte);
     }
     for at in 0..600 {
-        memory.insert(OUT + at, b'#');
+        memory.insert(OUT.wrapping_add(at), b'#');
     }
     memory
 }
 
 fn start(dde: &mut Dde, memory: &mut BTreeMap<u32, u8>) -> u32 {
-    let made = initialize(view(dde, memory), (Va::new(ID), Va::new(1), Flags(0), Number(0))).expect("書ける番地");
+    let made = initialize(view(dde, memory), (Va::new(ID), Ptr::new(1), Flags(0), Number(0))).expect("書ける番地");
     assert_eq!(made.value, 0);
-    u32::from_le_bytes(core::array::from_fn(|at| *memory.get(&(ID + u32::try_from(at).expect("4 未満"))).expect("書いた番地")))
+    u32::from_le_bytes(core::array::from_fn(|at| *memory.get(&ID.wrapping_add(u32::try_from(at).expect("4 未満"))).expect("書いた番地")))
 }
 
 proptest! {
@@ -78,8 +78,8 @@ proptest! {
         let handle = create(view(&mut dde, &mut memory), strings, (Number(id), Va::new(TEXT), Flags(0))).expect("読める番地").value;
         let copied = query(view(&mut dde, &mut memory), strings, (Number(id), Handle(handle), Va::new(OUT), Number(room), Flags(0))).expect("書ける番地").value;
         let copied = usize::try_from(copied).expect("短い");
-        prop_assert_eq!(copied, text.len().min(usize::try_from(room).expect("短い") - 1));
-        let written: Vec<u8> = (0..=copied).map(|at| *memory.get(&(OUT + u32::try_from(at).expect("短い"))).expect("書いた番地")).collect();
+        prop_assert_eq!(copied, text.len().min(usize::try_from(room).expect("短い").saturating_sub(1)));
+        let written: Vec<u8> = (0..=copied).map(|at| *memory.get(&OUT.wrapping_add(u32::try_from(at).expect("短い"))).expect("書いた番地")).collect();
         prop_assert_eq!(&written[..copied], &text.as_bytes()[..copied]);
         prop_assert_eq!(written[copied], 0);
     }
@@ -112,7 +112,7 @@ proptest! {
         let mut memory = memory("a");
         let forward = compare(view(&mut dde, &mut memory), (Handle(one), Handle(other))).expect("比べられる").value.cast_signed();
         let backward = compare(view(&mut dde, &mut memory), (Handle(other), Handle(one))).expect("比べられる").value.cast_signed();
-        prop_assert_eq!(forward, -backward);
+        prop_assert_eq!(forward, backward.wrapping_neg());
         let same = forward == 0;
         prop_assert_eq!(same, one == other);
     }
