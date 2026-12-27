@@ -80,7 +80,7 @@ macro_rules! out_types {
             /// - 拒む: 32 ビットのプログラムへ収まらない値なら [`Lost`] @test(a_long_word_keeps_its_width)
             pub fn encoded_long(self, value: u64) -> Result<Encoded, Lost> {
                 Ok(match self.width {
-                    Word::Narrow => Encoded::Narrow(Class::Low.word(value)?.to_le_bytes()),
+                    Word::Narrow => Encoded::Narrow(Class::Address.word(value)?.to_le_bytes()),
                     Word::Wide => Encoded::Wide(value.to_le_bytes()),
                 })
             }

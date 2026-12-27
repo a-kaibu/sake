@@ -15,7 +15,7 @@ proptest! {
         let narrow = WordOut::from_slot(u64::from(at), Word::Narrow).expect("32 ビットに収まる番地");
         match u32::try_from(value) {
             Ok(low) => prop_assert_eq!(narrow.encoded_long(value).map(|bytes| bytes.to_vec()), Ok(low.to_le_bytes().to_vec())),
-            Err(_) => prop_assert!(narrow.encoded_long(value).is_err() || value >> 32 == u64::from(u32::MAX)),
+            Err(_) => prop_assert!(narrow.encoded_long(value).is_err()),
         }
     }
 }
