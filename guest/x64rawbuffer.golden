@@ -3,4 +3,4 @@
   read returned=0x00000000 size=0x00000000 error=0x000004d2
   zero_room returned=0x00000000 size=0x00000000 error=0x000004d2
   header returned=0xffffffff size=0x0000004d error=0x00000057
-  no_size returned=0xffffffff error=0x000003e6
+  no_size returned=0xffffffff error=0x00000057

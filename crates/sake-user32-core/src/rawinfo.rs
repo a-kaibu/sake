@@ -139,14 +139,11 @@ const fn header_len(wide_program: bool) -> u32 {
 ///
 /// # 契約
 /// - 拒む: 読み書きできない大きさか入れ物は access violation
-/// - 後: 違う見出しの大きさは ERROR_INVALID_PARAMETER、NULL の大きさは ERROR_NOACCESS で -1。NULL の入れ物は先頭の一つの大きさ (無ければ 0) を書いて 0。待っているものが無ければ大きさに 0 を書いて 0、先頭も入らなければ大きさにその大きさを書いて ERROR_INSUFFICIENT_BUFFER で -1。他は入る分を書いて列から外し、その数 (大きさは変えない) @test(sake::guests rawbuffer::the_default_host_matches_windows) @test(buffers_keep_the_rules)
+/// - 後: 違う見出しの大きさと NULL の大きさは ERROR_INVALID_PARAMETER で -1。NULL の入れ物は先頭の一つの大きさ (無ければ 0) を書いて 0。待っているものが無ければ大きさに 0 を書いて 0、先頭も入らなければ大きさにその大きさを書いて ERROR_INSUFFICIENT_BUFFER で -1。他は入る分を書いて列から外し、その数 (大きさは変えない) @test(sake::guests rawbuffer::the_default_host_matches_windows) @test(buffers_keep_the_rules)
 pub fn get_raw_input_buffer(mut view: View<'_>, (data, size, header): (Ptr, Va, Number)) -> Result<Answer, Halt> {
     let Some(data) = data.near() else { return Err(Halt::Refused(Case::from(AskCase::UnwritableDeviceList))) };
-    if header.0 != header_len(view.wide_program) {
+    if header.0 != header_len(view.wide_program) || size.get() == 0 {
         return Ok(Answer::fail(WinError::INVALID_PARAMETER, FAILED));
-    }
-    if size.get() == 0 {
-        return Ok(Answer::fail(WinError::NULL_OUTPUT, FAILED));
     }
     let waiting = view.queue.as_ref().map(|queue| queue.pending()).absent(Absent::NotFound, Vec::new());
     let records: Vec<(u64, Vec<u8>)> = waiting.iter().map(|one| (one.serial, one.raw.wide_bytes(one.wparam))).collect();
