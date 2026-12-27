@@ -116,6 +116,33 @@ static void start(void) {
     line("level", (DWORD)dd->vtbl->set_cooperative_level(dd, NULL, DDSCL_NORMAL));
 }
 
+/*
+ * 隠れたウィンドウを排他の全画面にして (表示モードは替えない)、決めた表が画面の DC に届くかと、協調レベルを戻した後と放した後の表を読む。
+ */
+static void exclusive(HWND window) {
+    SURFACE *primary;
+    GAMMA *gamma;
+    put("exclusive\r\n");
+    start();
+    line("level.full", (DWORD)dd->vtbl->set_cooperative_level(dd, window, DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN));
+    primary = open(&gamma);
+    get("full.made", gamma);
+    set("full.low", gamma, low);
+    line("level.left", (DWORD)dd->vtbl->set_cooperative_level(dd, window, DDSCL_NORMAL));
+    get("full.left", gamma);
+    line("level.back", (DWORD)dd->vtbl->set_cooperative_level(dd, window, DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN));
+    get("full.back", gamma);
+    set("full.high", gamma, high);
+    drop(primary, gamma);
+    device("full.dropped");
+    primary = open(&gamma);
+    get("full.remade", gamma);
+    set("full.low.again", gamma, low);
+    drop(primary, gamma);
+    line("dd.release", dd->vtbl->release(dd));
+    device("full.closed");
+}
+
 void entry(void) {
     SURFACE *primary;
     GAMMA *gamma;
@@ -153,6 +180,7 @@ void entry(void) {
     set("back", gamma, first);
     drop(primary, gamma);
     line("dd.release", dd->vtbl->release(dd));
+    exclusive(CreateWindowExA(0, "STATIC", "ddramp", 0x80000000u, 0, 0, 64, 64, NULL, NULL, GetModuleHandleA(NULL), NULL));
     line("restore", (DWORD)SetDeviceGammaRamp(screen, first));
     device("end");
     ReleaseDC(NULL, screen);
