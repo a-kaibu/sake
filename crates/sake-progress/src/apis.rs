@@ -93,8 +93,8 @@ pub(crate) fn mac(root: &Path) -> Result<Vec<Count>, String> {
     let c = libsystem::library(BASE);
     let runtime = objc::library::library(BASE);
     let framework = foundation::library::framework(BASE, objc::library::Root(runtime.object));
-    let imports = appkit::library::Imports { object: objc::library::Root(runtime.object), send: appkit::library::Send(BASE), exit: appkit::library::Exit(BASE) };
-    let application = appkit::library::appkit(BASE, imports);
+    // 名前の数は取り込む番地によらない。欄が増えても組み直さなくてよいように、番地は全て既定値にする。
+    let application = appkit::library::appkit(BASE, appkit::library::Imports::default());
     Ok(vec![
         counted("libSystem の名前", c.symbols.len(), None),
         counted("libobjc の名前", runtime.symbols.len(), None),
