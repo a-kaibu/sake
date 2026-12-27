@@ -101,6 +101,15 @@ static void others(TRACEHANDLE live) {
     report("event-1ffff", TraceEvent(0x1FFFF, event));
     report("event-fffffffe", TraceEvent(0xFFFFFFFEull, event));
     report("event-1ffffffff", TraceEvent(0x1FFFFFFFFull, event));
+    /* TraceEvent の特別な番号の範囲 (下の 32 ビット) を探す。 */
+    {
+        static const DWORD LOW[] = {0x7FFFFFFF, 0x80000000, 0x80000001, 0xFFFF0000, 0xFFFF0001, 0xFFFFFF00, 0xFFFFFFF0,
+                                    0xFFFFFFF8, 0xFFFFFFF9, 0xFFFFFFFA, 0xFFFFFFFB, 0xFFFFFFFC, 0xFFFFFFFD};
+        for (i = 0; i < sizeof(LOW) / sizeof(LOW[0]); i++) {
+            line("low", LOW[i]);
+            report("event", TraceEvent(LOW[i], event));
+        }
+    }
     header(47);
     report("event-short", TraceEvent(~0ull, event));
     header(48);
