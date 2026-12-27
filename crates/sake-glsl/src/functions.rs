@@ -12,6 +12,7 @@ use crate::tree::{Expr, Function, Node, Parameter, Passing, Variable};
 pub(crate) struct Invocation {
     pub(crate) called: String,
     pub(crate) arguments: Vec<Expr>,
+    pub(crate) written: Vec<bool>,
     pub(crate) gives: Option<Kind>,
 }
 
@@ -115,13 +116,14 @@ impl Parser {
         }
         .ok_or(Refused::Invalid)?;
         let function = self.shader.functions.get(index).ok_or(Refused::Syntax)?;
-        let written = function.params.iter().zip(&arguments).all(|(parameter, argument)| parameter.passing == Passing::In || self.assignable(argument));
-        if !written {
+        let writable = function.params.iter().zip(&arguments).all(|(parameter, argument)| parameter.passing == Passing::In || self.assignable(argument));
+        if !writable {
             return Err(Refused::Invalid);
         }
         let gives = function.result;
+        let written = function.params.iter().map(|parameter| parameter.passing != Passing::In).collect();
         self.calls.push(index);
-        Ok(Invocation { called: mangled(index, name), arguments, gives })
+        Ok(Invocation { called: mangled(index, name), arguments, written, gives })
     }
 
     /// 引数の一つの宣言。名前は原型では省ける。

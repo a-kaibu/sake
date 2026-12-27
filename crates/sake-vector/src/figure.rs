@@ -13,6 +13,7 @@ use self::fence::finite;
 use self::fence::{GRID, Grid, beyond};
 mod shapes;
 mod fence;
+mod within;
 pub use shapes::{fitting, rounded, ordered};
 pub use fence::{GUARD, Figure, same};
 

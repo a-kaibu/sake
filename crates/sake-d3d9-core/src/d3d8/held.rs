@@ -106,7 +106,7 @@ pub fn get_direct3d<K: Deviced + Counting<Vec<u8>>>(state: Resourcing<'_, K>, (t
 /// - 後: 参照を増やした描く先を書いて D3D_OK @test(tests::a_held_object_is_counted)
 pub fn get_render_target<K: Deviced + Counting<Vec<u8>>>(state: Resourcing<'_, K>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
     let Resourcing { objects, mut guest } = state;
-    let target = device(objects, this)?.target;
+    let target = *device(objects, this)?.target;
     give(objects, &mut guest, target, out)
 }
 
@@ -117,7 +117,7 @@ pub fn get_render_target<K: Deviced + Counting<Vec<u8>>>(state: Resourcing<'_, K
 /// - 後: 参照を増やした深度の面を書いて D3D_OK。無ければ NULL を書いて D3DERR_NOTFOUND @test(tests::a_held_object_is_counted)
 pub fn get_depth_stencil_surface<K: Deviced + Counting<Vec<u8>>>(state: Resourcing<'_, K>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
     let Resourcing { objects, mut guest } = state;
-    if let Some(depth) = device(objects, this)?.depth {
+    if let Some(depth) = *device(objects, this)?.depth {
         return give(objects, &mut guest, depth, out);
     }
     write_words(&mut guest, out, &[0])?;

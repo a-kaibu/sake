@@ -8,7 +8,7 @@ pub(super) use self::operations::{Unary, Binary, Lod, Sample, System};
 
 mod step;
 
-pub(super) use self::step::Step;
+pub(super) use self::step::{Exit, Step};
 
 mod atomic;
 

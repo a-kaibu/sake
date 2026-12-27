@@ -23,10 +23,10 @@ use sake::win::ctx::Ctx;
 use sake::win::error::{WinError, Side};
 use sake::win::kernel32::{Kernel32, needs};
 use sake::win::word::Word;
-use sake::win::kernel32::ports::{Binding, Packet};
+use sake::win::kernel32::ports::{post, Binding, Packet};
 use sake_kernel32_core::files::overlapped::{Asked, Cursor, fits, start_of};
 use sake_kernel32_core::status::Status;
-use sake::win::kernel32::overlapped::{Outcome, Overlap, Quiet, last_error, words, AsyncFile, low_len};
+use sake::win::kernel32::overlapped::{Outcome, Overlap, Quiet, words, AsyncFile, low_len};
 use sake::win::args::Flags;
 use sake_cpu::exec::Access;
 use sake::guest::{Va, host_len};
@@ -299,7 +299,7 @@ fn set_file_completion_notification_modes(ctx: &mut Ctx<'_, '_, Kernel32>, (hand
 /// - 拒む: 成功なら `None`
 /// - 後: FILE_FLAG_OVERLAPPED のファイルの読み込みは結果によらず ERROR_IO_PENDING、他は結果の [`last_error`] @kani(overlapped_answers) @test(sake::guests asyncio::the_default_host_matches_windows)
 const fn answer(asynchronous: bool, reading: bool, status: Status) -> Option<WinError> {
-    if asynchronous && reading { Some(WinError::IO_PENDING) } else { last_error(status) }
+    if asynchronous && reading { Some(WinError::IO_PENDING) } else { status.error() }
 }
 
 /// 結んだファイルの済んだ転送を完了ポートへ知らせるか。
@@ -381,7 +381,7 @@ pub fn finish(ctx: &mut Ctx<'_, '_, Kernel32>, overlap: &Overlap, status: Status
     if let Some(Binding { port, key }) = overlap.port
         && reports(quiet.port, answered)
     {
-        crate::ports::post(ctx, port, Packet { key, overlapped: overlap.overlapped.get(), status, count: done })?;
+        post(ctx, port, Packet { key, overlapped: overlap.overlapped.get(), status, count: done })?;
     }
     if let Some(error) = answered {
         return ctx.fail(error, FALSE);

@@ -25,9 +25,9 @@ use crate::sid::memory::read_valid;
 
 pub static APIS: [Api; 4] = [
     api!(Advapi32, "AccessCheck", access_check),
-    api!(Advapi32, "AreAllAccessesGranted", are_all_accesses_granted),
-    api!(Advapi32, "AreAnyAccessesGranted", are_any_accesses_granted),
-    api!(Advapi32, "MapGenericMask", map_generic_mask),
+    api!(Advapi32, "AreAllAccessesGranted", portable are_all_accesses_granted),
+    api!(Advapi32, "AreAnyAccessesGranted", portable are_any_accesses_granted),
+    api!(Advapi32, "MapGenericMask", portable map_generic_mask),
 ];
 
 const NAME: &str = "AccessCheck";
