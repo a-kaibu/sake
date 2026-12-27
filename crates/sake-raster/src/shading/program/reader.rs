@@ -1,6 +1,6 @@
 //! 命令の区画の語を [`Recipe`] に読む。
 
-use super::{Binary, Lod, Moved, PARTS, Place, Read, Recipe, Sample, Stage, Step, System, Unary, Value, Write};
+use super::{Binary, Lod, Moved, PARTS, Place, Read, Recipe, Sample, Stage, Step, System, Unary, Value, Write, Binding, Layout, Source};
 use sake_num::host_len;
 
 /// 命令と引数の入れ子や数の上限を決める、命令の数の上限。
@@ -65,6 +65,9 @@ struct Operand {
     /// 即値。
     literal: [u32; PARTS],
 }
+
+/// 0 の即値 (構造の番号の無い読み書き)。
+const ZERO: Read = Read { value: Value::Literal([0; PARTS]), absolute: false, negative: false };
 
 /// 即値の種類。
 const LITERAL: usize = 4;
@@ -360,6 +363,8 @@ enum Declared {
     Group([u32; 3]),
     /// 型のある、符号の無い整数の、バッファの順番の無い見え方の口。
     Store(usize),
+    /// 計算の段の他のバッファの口。
+    Bound(bool, usize, Layout),
 }
 
 impl Declared {
@@ -378,6 +383,19 @@ impl Declared {
                     return None;
                 }
                 Self::View(slot)
+            }
+            // 計算の段の読む資源は、型のある符号の無い整数のバッファ (次元 1) と、構造の並びと、生の並び。
+            88 if bits(token, 11, 5) == 1 && stage == Stage::Compute => {
+                let slot = Operand::read(words)?.slot()?;
+                if words.next()? != 0x4444 {
+                    return None;
+                }
+                Self::Bound(false, slot, Layout::Typed)
+            }
+            157 | 161 if stage == Stage::Compute => Self::Bound(token & 0x7FF == 157, Operand::read(words)?.slot()?, Layout::Raw),
+            158 | 162 if stage == Stage::Compute => {
+                let slot = Operand::read(words)?.slot()?;
+                Self::Bound(token & 0x7FF == 158, slot, Layout::Structured(words.next()?))
             }
             89 => {
                 let operand = Operand::read(words)?;
@@ -485,6 +503,13 @@ impl Recipe {
             Declared::Depth => self.depth = true,
             Declared::Group(sizes) => self.group = sizes,
             Declared::Store(slot) => self.stores.push(u32::try_from(slot).ok()?),
+            Declared::Bound(written, slot, layout) => {
+                let slot = u32::try_from(slot).ok()?;
+                if written {
+                    self.stores.push(slot);
+                }
+                self.bindings.push(Binding { written, slot, layout });
+            }
             Declared::Temps(count) => self.temps = count,
             Declared::Array(at, len) => {
                 if at != self.arrays.len() {
@@ -519,6 +544,56 @@ impl Reader {
             return Some(());
         }
         None
+    }
+
+    /// 口の種類と番号の指す、並べ方が `fits` を満たすバッファ。
+    ///
+    /// # 契約
+    /// - 拒む: 宣言の無い口か、並べ方が合わなければ `None`
+    /// - 後: 口と構造のバイト数 @test(a_compute_shader_is_read)
+    fn declared<F: Fn(Layout) -> bool>(&self, operand: &Operand, fits: F) -> Option<Source> {
+        let written = match bits(operand.token, 12, 8) {
+            7 => false,
+            30 => true,
+            _ => return None,
+        };
+        let slot = u32::try_from(operand.slot()?).ok()?;
+        let binding = self.code.bindings.iter().find(|binding| binding.written == written && binding.slot == slot)?;
+        let stride = match binding.layout {
+            Layout::Structured(stride) => stride,
+            Layout::Typed | Layout::Raw => 4,
+        };
+        fits(binding.layout).then_some(Source { written, slot, stride })
+    }
+
+    /// 次の読む相手のバッファと、語の並べ替え。
+    ///
+    /// # 契約
+    /// - 拒む: 合うバッファでなければ `None`
+    /// - 後: 口と並べ替え @test(a_compute_shader_is_read)
+    /// - 失敗: 変えうる words — 途中まで読む
+    fn source<F: Fn(Layout) -> bool>(&self, words: &mut Tokens<'_>, fits: F) -> Option<(Source, [usize; PARTS])> {
+        let operand = Operand::read(words)?;
+        Some((self.declared(&operand, fits)?, operand.parts()?))
+    }
+
+    /// 次の書く相手のバッファと、書く語の数。
+    ///
+    /// # 契約
+    /// - 拒む: 順番の無い見え方の合うバッファでないか、覆いが x から続く要素でなければ `None`
+    /// - 後: 口と数 @test(a_compute_shader_is_read)
+    /// - 失敗: 変えうる words — 途中まで読む
+    fn target<F: Fn(Layout) -> bool>(&self, words: &mut Tokens<'_>, fits: F) -> Option<(Source, usize)> {
+        let operand = Operand::read(words)?;
+        let count = match bits(operand.token, 4, 4) {
+            0x1 => 1,
+            0x3 => 2,
+            0x7 => 3,
+            0xF => 4,
+            _ => return None,
+        };
+        let source = self.declared(&operand, fits)?;
+        source.written.then_some((source, count))
     }
 
     /// 頭の語 `token` の命令を読む。
@@ -612,6 +687,34 @@ impl Reader {
                     }
                     Step::Store(slot, integer(words)?, integer(words)?)
                 }
+                45 if self.code.stage == Stage::Compute => {
+                    let to = write(words, saturate)?;
+                    let element = integer(words)?;
+                    let (source, parts) = self.source(words, |layout| layout == Layout::Typed)?;
+                    Step::Fetch(to, source, element, parts)
+                }
+                165 => {
+                    let to = write(words, saturate)?;
+                    let offset = integer(words)?;
+                    let (source, parts) = self.source(words, |layout| layout == Layout::Raw)?;
+                    Step::Load(to, source, ZERO, offset, parts)
+                }
+                167 => {
+                    let to = write(words, saturate)?;
+                    let (index, offset) = (integer(words)?, integer(words)?);
+                    let (source, parts) = self.source(words, |layout| matches!(layout, Layout::Structured(_)))?;
+                    Step::Load(to, source, index, offset, parts)
+                }
+                166 => {
+                    let (source, count) = self.target(words, |layout| layout == Layout::Raw)?;
+                    let offset = integer(words)?;
+                    Step::Poke(source, count, ZERO, offset, integer(words)?)
+                }
+                168 => {
+                    let (source, count) = self.target(words, |layout| matches!(layout, Layout::Structured(_)))?;
+                    let (index, offset) = (integer(words)?, integer(words)?);
+                    Step::Poke(source, count, index, offset, integer(words)?)
+                }
                 58 => return Some(()),
                 69 | 72 if self.code.stage != Stage::Compute => {
                     let to = write(words, saturate)?;
@@ -650,7 +753,7 @@ pub fn parse(stage: Stage, words: &[u32]) -> Option<Recipe> {
     }
     let code = Recipe {
         stage, steps: Vec::new(), temps: 0, arrays: Vec::new(), inputs: 0, outputs: 0, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(), position: None, table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(),
-        depth: false, discards: false, group: [0; 3], stores: Vec::new(),
+        depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(),
     };
     let mut reader = Reader { code, open: Vec::new() };
     while let Some(token) = rest.next() {
@@ -666,13 +769,21 @@ pub fn parse(stage: Stage, words: &[u32]) -> Option<Recipe> {
             continue;
         }
         let mut body = bits(token, 24, 7).checked_sub(1).and_then(|count| rest.take(count))?;
-        if token >> 31 != 0 {
-            // 標本のずれは 0 だけ。
-            if body.next()? & 0x001F_FFFF != 1 {
+        let mut more = token >> 31 != 0;
+        while more {
+            let extra = body.next()?;
+            // 標本のずれは 0 だけ。計算の段の読む命令の、資源の次元と要素の型の語は読み飛ばす。
+            let known = match extra & 0x3F {
+                1 => extra & 0x001F_FFFF == 1,
+                2 | 3 => stage == Stage::Compute,
+                _ => false,
+            };
+            if !known {
                 return None;
             }
+            more = extra >> 31 != 0;
         }
-        if matches!(token & 0x7FF, 88..=106 | 155 | 156) {
+        if matches!(token & 0x7FF, 88..=106 | 155..=158 | 161 | 162) {
             let declared = Declared::read(stage, token, &mut body)?;
             reader.code.declare(declared)?;
         } else {
