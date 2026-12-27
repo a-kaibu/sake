@@ -252,7 +252,6 @@ process_globals = []
 about = "葉の DLL の d3dcompiler・d3dx9・d3d12 (シェーダーのコンパイラ、D3DX 9、Direct3D 12)"
 dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-cpu", "sake-d3d12-core", "sake-save", "sake-shader", "sake-hlsl", "sake-float", "sake-geom", "sake-d3dx9-core", "sake-num", "sake-ordered"]
 unsafe = false
-unexplained = 2
 host_io = []
 io_paths = []
 real_time = []
@@ -269,7 +268,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 3
 
 [component.sake-d3d9]
 about = "葉の DLL の d3d8 と d3d9 (Direct3D 8 と 9)"
@@ -1067,7 +1065,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 3
 
 [component.sake-shape]
 about = "書体の表による文字の組み立て (harfrust)。グリフの番号の並びと書体の表だけを見る"

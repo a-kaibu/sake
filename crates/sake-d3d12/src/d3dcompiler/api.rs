@@ -17,7 +17,7 @@ use sake::win::ole32::com::S_OK;
 use sake_shader::container::{Chunk, Container};
 use super::container::{content, open};
 pub(super) use sake_d3d12_core::compiler::INVALID_CALL;
-use sake_d3d12_core::compiler::blob_refused;
+use sake_d3d12_core::compiler::{BlobAsk, blob_refused};
 use super::part::{Part, Tag, part, settable, stripped};
 use super::{D3dcompiler, blob};
 
@@ -125,7 +125,7 @@ fn take_part(ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, (data, size,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (DataLength, Va)) -> Result<Reply, End>)]
 fn create_blob(ctx: &mut Ctx<'_, '_, D3dcompiler>, (size, out): (DataLength, Va)) -> Result<Reply, End> {
-    if let Some(refused) = blob_refused(size.0, out.get()) {
+    if let Some(refused) = blob_refused(BlobAsk { size: size.0, out: out.get() }) {
         return Ok(Reply::Return(refused));
     }
     let Some((addr, _)) = blob::create(ctx, size.0)? else {
