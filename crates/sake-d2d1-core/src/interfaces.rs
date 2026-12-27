@@ -80,6 +80,8 @@ pub enum Class {
     BitmapBrush,
     /// 色の並び。
     Stops,
+    /// WIC のビットマップの描画先。
+    WicTarget,
     /// レイアウトを描くときに渡す描き手 (IDWriteTextRenderer)。照会は描き手が自分で答える。
     Renderer,
 }
@@ -91,7 +93,7 @@ impl Class {
     /// - 後: 工場の直に作る物の他は `true` @kani(d2d_interfaces)
     const fn belongs_to_device(self) -> bool {
         match self {
-            Class::Device | Class::WindowTarget | Class::BitmapTarget | Class::DcTarget | Class::Context | Class::Bitmap | Class::Solid | Class::Linear | Class::Radial | Class::BitmapBrush | Class::Stops => true,
+            Class::Device | Class::WindowTarget | Class::BitmapTarget | Class::DcTarget | Class::Context | Class::Bitmap | Class::Solid | Class::Linear | Class::Radial | Class::BitmapBrush | Class::Stops | Class::WicTarget => true,
             Class::Factory | Class::Rectangle | Class::Rounded | Class::Ellipse | Class::Group | Class::Transformed | Class::Path | Class::Sink | Class::Stroke | Class::Block | Class::Renderer => false,
         }
     }
@@ -102,7 +104,7 @@ impl Class {
     /// - 後: ウィンドウの描画先と、合わせた描画先と、文脈は `true` @kani(d2d_interfaces)
     #[must_use]
     pub const fn is_target(self) -> bool {
-        matches!(self, Class::WindowTarget | Class::BitmapTarget | Class::DcTarget | Class::Context)
+        matches!(self, Class::WindowTarget | Class::BitmapTarget | Class::DcTarget | Class::WicTarget | Class::Context)
     }
 }
 
@@ -149,7 +151,7 @@ pub const fn answered(class: Class) -> &'static [u128] {
         Class::WindowTarget => &[RESOURCE, TARGET, WINDOW_TARGET],
         Class::BitmapTarget => &[RESOURCE, TARGET, BITMAP_TARGET],
         Class::DcTarget => &[RESOURCE, TARGET, DC_TARGET],
-        Class::Context => &[RESOURCE, TARGET, CONTEXT, CONTEXT1, CONTEXT2, CONTEXT3, CONTEXT4, CONTEXT5, CONTEXT6, CONTEXT7],
+        Class::Context | Class::WicTarget => &[RESOURCE, TARGET, CONTEXT, CONTEXT1, CONTEXT2, CONTEXT3, CONTEXT4, CONTEXT5, CONTEXT6, CONTEXT7],
         Class::Bitmap => &[RESOURCE, IMAGE, BITMAP, BITMAP1],
         Class::Solid => &[RESOURCE, BRUSH, SOLID],
         Class::Linear => &[RESOURCE, BRUSH, LINEAR],
@@ -164,7 +166,7 @@ pub const fn answered(class: Class) -> &'static [u128] {
 ///
 /// # 契約
 /// - 拒む: 測っていない IID は `Unmeasured::Interface` (実機のオブジェクトは新しい版のインターフェイスも持つ)
-/// - 後: IUnknown と、その種類のインターフェイスとその親は `Main`、工場の ID2D1Multithread は `Multithread`、描画先の ID2D1DeviceContext と ID2D1DeviceContext1〜7 は `Context`、ID2D1GdiInteropRenderTarget は `Interop`、測った他の IID は `Refused` @kani(d2d_interfaces) @test(sake-d2d1-core interfaces::tests) @test(sake::guests d2dfact::the_default_host_matches_windows) @test(sake::guests d2dnewiid::the_default_host_matches_windows)
+/// - 後: IUnknown と、その種類のインターフェイスとその親は `Main`、工場の ID2D1Multithread は `Multithread`、描画先の ID2D1DeviceContext と ID2D1DeviceContext1〜7 は `Context` (WIC の描画先は作ったときのポインタが文脈なので `Main`)、ID2D1GdiInteropRenderTarget は `Interop`、測った他の IID は `Refused` @kani(d2d_interfaces) @test(sake-d2d1-core interfaces::tests) @test(sake::guests d2dfact::the_default_host_matches_windows) @test(sake::guests d2dnewiid::the_default_host_matches_windows) @test(sake::guests d2dwictarget::the_default_host_matches_windows)
 pub fn wanted(class: Class, iid: [u8; 16]) -> Result<Wanted, Unmeasured> {
     let iid = u128::from_le_bytes(iid);
     if iid == UNKNOWN || answered(class).contains(&iid) {

@@ -108,8 +108,8 @@ fn d2d_interfaces() {
     let at: usize = kani::any();
     kani::assume(at < MEASURED.len());
     let iid = MEASURED[at];
-    for class in [Class::Factory, Class::Rectangle, Class::Rounded, Class::Ellipse, Class::Group, Class::Transformed, Class::Path, Class::Sink, Class::Stroke, Class::Block, Class::Device, Class::WindowTarget, Class::BitmapTarget, Class::DcTarget, Class::Context, Class::Bitmap, Class::Solid, Class::Linear, Class::Stops, Class::Renderer] {
-        let target = matches!(class, Class::WindowTarget | Class::BitmapTarget | Class::DcTarget | Class::Context);
+    for class in [Class::Factory, Class::Rectangle, Class::Rounded, Class::Ellipse, Class::Group, Class::Transformed, Class::Path, Class::Sink, Class::Stroke, Class::Block, Class::Device, Class::WindowTarget, Class::BitmapTarget, Class::DcTarget, Class::Context, Class::Bitmap, Class::Solid, Class::Linear, Class::Stops, Class::Renderer, Class::WicTarget] {
+        let target = matches!(class, Class::WindowTarget | Class::BitmapTarget | Class::DcTarget | Class::WicTarget | Class::Context);
         let own = iid == UNKNOWN || answered(class).contains(&iid);
         let expected = if own {
             Wanted::Face(Face::Main)
@@ -153,7 +153,7 @@ fn d2d_device_interfaces() {
     assert!(wanted(Class::Device, iid) == Ok(expected(at < 2)));
     assert!(wanted(Class::Context, iid) == Ok(expected(at == 2)));
     assert!(wanted(Class::Factory, iid) == Ok(Wanted::Refused));
-    for class in [Class::WindowTarget, Class::BitmapTarget, Class::DcTarget] {
+    for class in [Class::WindowTarget, Class::BitmapTarget, Class::DcTarget, Class::WicTarget] {
         let expected = if at == 2 { Wanted::Face(Face::Context) } else { Wanted::Refused };
         assert!(wanted(class, iid) == Ok(expected));
     }

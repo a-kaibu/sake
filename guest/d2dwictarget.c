@@ -18,7 +18,7 @@ IMPORT DWORD WINAPI CoCreateInstance(const DWORD *clsid, void *outer, DWORD cont
 
 #define WIC_FORMAT(last) {0x6FDDC324u, 0x4BFE4E03u, 0x773D85B1u, 0x00C98D76u | ((DWORD)(last) << 24)}
 
-enum { PBGRA, BGRA32, BGR32, BGR24, GRAY8, ALPHA8, PRGBA, RGBA32, PBGRA64, KINDS };
+enum { PBGRA, BGRA32, BGR32, BGR24, GRAY8, ALPHA8, PRGBA, RGBA32, KINDS };
 
 static const DWORD kinds[KINDS][4] = {
     WIC_FORMAT(0x10),
@@ -29,10 +29,9 @@ static const DWORD kinds[KINDS][4] = {
     {0xE6CD0116u, 0x4161EEBAu, 0xDD2785AAu, 0x95A8B39Fu},
     {0x3CC4A650u, 0x4D37A527u, 0x423116A9u, 0xBAEDEBC7u},
     {0xF5C7AD2Du, 0x43DD6A8Du, 0x99A2A8A7u, 0xE91A2635u},
-    WIC_FORMAT(0x17),
 };
 
-static const DWORD strides[KINDS] = {32, 32, 32, 24, 8, 8, 32, 32, 64};
+static const DWORD strides[KINDS] = {32, 32, 32, 24, 8, 8, 32, 32};
 
 static void *wic;
 
