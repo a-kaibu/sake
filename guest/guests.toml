@@ -12949,6 +12949,48 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dpiraw"
+about = "DPI の意識の文脈の関数に疑似ハンドルでない値を渡すゲスト (`guest/dpiraw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiorder"
+about = "SetProcessDPIAware の後の文脈とウィンドウを読むゲスト (`guest/dpiorder.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiset"
+about = "SetProcessDpiAwarenessContext の後の文脈とウィンドウを読むゲスト (`guest/dpiset.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpimani"
+about = "manifest の dpiAware が true の実行ファイルの始めの DPI の意識を読むゲスト (`guest/dpimani.c`、資源は `guest/dpimani.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpimanipm"
+about = "manifest の dpiAware が true/pm の実行ファイルの始めの DPI の意識を読むゲスト (`guest/dpimanipm.c`、資源は `guest/dpimanipm.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpimaniv2"
+about = "manifest の dpiAwareness が PerMonitorV2 の実行ファイルの始めの DPI の意識を読むゲスト (`guest/dpimaniv2.c`、資源は `guest/dpimaniv2.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpimanigdi"
+about = "manifest の gdiScaling が true の実行ファイルの始めの DPI の意識を読むゲスト (`guest/dpimanigdi.c`、資源は `guest/dpimanigdi.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dpimetrics"
 about = "DPI を指定する寸法・窓の枠・システムの設定の関数 (`guest/dpimetrics.c`)。"
 golden = true
