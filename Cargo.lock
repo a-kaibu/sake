@@ -1130,7 +1130,6 @@ dependencies = [
  "proptest",
  "sake-guestbuild",
  "sake-lint",
- "sake-save",
  "serde",
  "serde_json",
  "sha2",
