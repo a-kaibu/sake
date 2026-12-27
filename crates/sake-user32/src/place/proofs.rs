@@ -144,8 +144,7 @@ fn user_client_grows() {
 fn user_style_rewrite() {
     let [old, new]: [u32; 2] = kani::any();
     let [visible, menu, children]: [bool; 3] = kani::any();
-    use sake_user32_core::restyle::{Change, Standing, StyleRewrite, style_rewrite};
-    use sake_user32_core::template::Styles;
+    use sake_user32_core::{restyle::{Change, Standing, StyleRewrite, style_rewrite}, template::Styles};
     let titled = visible && old & 0x00C0_0000 == 0x00C0_0000 && old & 0x4000_0000 == 0;
     let bared = !visible && menu && old & 0xC0CB_0000 == 0x80CB_0000 && new == old - 0x00CB_0000;
     let expected = if old == new || (old ^ new == 0x8000_0000 && titled && menu) || bared {

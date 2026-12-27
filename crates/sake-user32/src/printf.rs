@@ -12,8 +12,6 @@
 //! 測っていない形 (1252 の表に無い文字を A 版へ書く、932 で変換できない列のある文字列を W 版へ書く、精度が二バイトの `%c` を切る、-1 でない負の精度と `0`・`%p` の組) は
 //! 扱わない使い方として止める。
 
-use sake_user32_core::longs::Halves;
-use sake_user32_core::printf::{Digits, Shortfall, short_of, shortfall};
 use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
@@ -25,7 +23,7 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage::{ansi, cp932::{Invalid, is_lead}, widen};
 use crate::{Encoding, User};
-use sake_user32_core::printf::{Kind, NO_PRECISION, Piece, Size, Spec, piece};
+use sake_user32_core::{longs::Halves, printf::{Digits, Kind, NO_PRECISION, Piece, Shortfall, Size, Spec, piece, short_of, shortfall}};
 use sake::win::{Env, state};
 use sake::win::api::At;
 use kome::ProcessId;

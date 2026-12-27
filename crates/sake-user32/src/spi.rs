@@ -23,8 +23,6 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake_user32_core::mapping::extent;
-use sake_user32_core::paging::word_bytes;
 use sake_num::{Absent, OrAbsent};
 use sake_num::Clamped;
 use sake::win::args::{Flags, Number};
@@ -39,7 +37,7 @@ use crate::User;
 use crate::Encoding;
 use sake::guest::Va;
 use sake::win::abi::{self, Guest};
-use sake_user32_core::accesskeys::{self, Access, Reading, Sizes};
+use sake_user32_core::{accesskeys::{self, Access, Reading, Sizes}, mapping::extent, paging::word_bytes};
 use super::frame::{Borders, Once};
 use sake::end::End;
 use sake::win::api::{Api, unsupported};
@@ -117,8 +115,7 @@ pub(crate) fn work_area(screen: Screen) -> Option<super::Rect> {
 pub(crate) fn area(screen: Screen) -> Option<Area> {
     let work = work_area(screen)?;
     let (width, height) = screen.size();
-    let span = extent(work);
-    Some(Area { screen: Extent { width, height }, work: Extent { width: span.width, height: span.height } })
+    Some(Area { screen: Extent { width, height }, work: Extent { width: extent(work).width, height: extent(work).height } })
 }
 
 /// SPI_GETNONCLIENTMETRICS。
@@ -188,10 +185,7 @@ fn access_keys(ctx: &mut Ctx<'_, '_, User>, access: Access, request: Request) ->
     }
     let size = read_size(ctx, encoding, out)?;
     match access {
-        Access::Get(_) => {
-            let Reading { words, ok } = ctx.dll().access.read(kind, Sizes { param, size }).ok_or(unsupported(api, User32Case::UnmeasuredStructParam))?;
-            Ok(Answer { offset: 4, words: words.into(), ok, error: None })
-        }
+        Access::Get(_) => ctx.dll().access.read(kind, Sizes { param, size }).map(|Reading { words, ok }| Answer { offset: 4, words: words.into(), ok, error: None }).ok_or(unsupported(api, User32Case::UnmeasuredStructParam)),
         Access::Set(_) if !accesskeys::fits(kind, Sizes { param, size }) => Ok(Answer { offset: 0, words: Cow::Borrowed(&[]), ok: false, error: None }),
         Access::Set(_) => {
             let mut words = Vec::new();
