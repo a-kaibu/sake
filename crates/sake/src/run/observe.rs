@@ -4,6 +4,7 @@
 //! どの関数も [`Executor::METERED`] が偽の実行器では何もしない (定数なので、計測しない実行では
 //! 呼び出しごと消える)。出来事を組み立てるのは、計測するときだけである。
 
+use sake_kernel32_core::counts::Pcm;
 use sake_kernel32_core::memory::regions::Indexed;
 use sake_kernel32_core::thread::frames::Popping;
 use crate::win::leaf::Leaves;
@@ -89,7 +90,7 @@ fn output_event(output: &Output, now_ns: u64) -> Option<(u64, Event)> {
     match output {
         Output::Frame(frame) => Some((frame.at.nanos(), Event::Frame { window: frame.window, width: frame.width, height: frame.height })),
         Output::Sound(Sound::Open { stream, format }) => {
-            let bytes_per_second = format.rate.saturating_mul(u32::from(format.channels)).saturating_mul(u32::from(format.sample.bytes()));
+            let bytes_per_second = Pcm { rate: format.rate, channels: format.channels, sample_bytes: format.sample.bytes() }.bytes_per_second();
             Some((now_ns, Event::SoundOpen { stream: stream.0, rate: format.rate, bytes_per_second }))
         }
         Output::Sound(Sound::Play { stream, at, bytes }) => Some((at.nanos(), Event::Sound { stream: stream.0, bytes: u32::clamped(bytes.len()) })),

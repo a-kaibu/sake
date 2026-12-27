@@ -12768,3 +12768,9 @@ name = "drawicon"
 about = "DrawIcon と CopyIcon のゲスト (`guest/drawicon.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "loadimagew"
+about = "LoadImageW のゲスト (`guest/loadimagew.c`)。"
+golden = true
+codepage = 1252

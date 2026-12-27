@@ -461,3 +461,10 @@ advapi32	RegQueryInfoKeyW	-	-
 advapi32	RegQueryValueExA	-	-
 advapi32	RegQueryValueExW	-	-
 bcrypt	BCryptCreateHash	zero	-
+kernel32	GetEnvironmentStringsA	-	-
+kernel32	GetFullPathNameA	nonzero	-
+kernel32	GetFullPathNameW	nonzero	-
+kernel32	LCMapStringEx	-	-
+kernel32	WaitForMultipleObjects	-	-
+ole32	CoInitialize	-	-
+ole32	OleInitialize	-	-

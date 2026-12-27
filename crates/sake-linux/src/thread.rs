@@ -5,6 +5,7 @@ use sake_num::{Absent, OrAbsent as _};
 use std::ffi::CStr;
 
 use sake_linux_core::jobcontrol::Job;
+use sake_linux_core::persona::Persona;
 use sake_linux_core::priority::{Holder, Niceness};
 use sake_linux_core::signals::ProcessSignals;
 use sake_linux_core::timer::Timer;
@@ -46,6 +47,8 @@ pub(crate) struct Thread {
     robust: u64,
     /// nice 値。
     pub(crate) niceness: Niceness,
+    /// `personality` の旗。
+    pub(crate) persona: Persona,
     /// このスレッドの使った量 (RUSAGE_THREAD)。メモリの最大はプロセスが数える。
     pub(crate) used: Usage,
 }
@@ -196,13 +199,13 @@ impl Thread {
     /// - 後: 名前は `path` の最後の `/` の後ろ @test(sake-linux thread::tests::names_come_from_the_last_part_of_the_path)
     pub(crate) fn new(path: &CStr, identity: Identity) -> Thread {
         let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, &[]);
-        Thread { user: identity.user, group: identity.group, name: field(last), restartable: None, cleared_at: 0, robust: 0, niceness: Niceness::default(), used: Usage::default() }
+        Thread { user: identity.user, group: identity.group, name: field(last), restartable: None, cleared_at: 0, robust: 0, niceness: Niceness::default(), persona: Persona::default(), used: Usage::default() }
     }
 
     /// 実行ファイル `path` に入れ替わる。
     ///
     /// # 契約
-    /// - 後: 使う人と nice 値と、まだ手放していないメモリの 0 を書く番地は同じで、他は `path` を始めたばかりのスレッド @test(running_programs_match_linux) @test(processes_behave_like_linux)
+    /// - 後: 使う人と nice 値と振る舞いの旗と、まだ手放していないメモリの 0 を書く番地は同じで、他は `path` を始めたばかりのスレッド @test(running_programs_match_linux) @test(processes_behave_like_linux)
     pub(crate) fn execute(&mut self, path: &CStr) {
         let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, &[]);
         self.name = field(last);
