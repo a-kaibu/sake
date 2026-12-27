@@ -65,7 +65,9 @@ const fn shown_step(window: Option<(bool, Family)>) -> Shown {
 
 /// `children` を後ろから `pending` に積む (前の子から先に取り出す)。
 fn push_reversed(pending: &mut Vec<Hwnd>, children: &[Hwnd]) {
-    pending.extend(children.iter().rev().copied());
+    for child in children.iter().rev() {
+        pending.push(*child);
+    }
 }
 
 impl Windows {
