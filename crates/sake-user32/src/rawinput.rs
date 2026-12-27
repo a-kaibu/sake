@@ -1,5 +1,5 @@
 //! 生の入力の関数 (user32 の `GetRawInputDeviceList`・`RegisterRawInputDevices`・`GetRegisteredRawInputDevices`・
-//! `GetRawInputData`・`GetRawInputDeviceInfoA`・W)。登録の規則と中身の並びは [`super::input::raw`]。
+//! `GetRawInputData`・`GetRawInputDeviceInfoA`・W・`GetRawInputBuffer`)。登録の規則と中身の並びは [`super::input::raw`]。
 //!
 //! Windows 実機 (808、guest/rawinput.golden の list.*・raw.*・registered・data.*、guest/rawmsg.golden の input・header) で測った。
 //! - 成功は最後のエラーを変えない。失敗した登録は何も変えない。
@@ -26,19 +26,22 @@ use sake_user32_core::rawdata::Raw;
 use crate::{Hwnd, User};
 
 /// 生の入力の関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 7] = [
     row!(User32, "GetRawInputDeviceList", pure(memory) rawinfo::get_raw_input_device_list),
     row!(User32, "RegisterRawInputDevices", register_raw_input_devices),
     row!(User32, "GetRegisteredRawInputDevices", get_registered_raw_input_devices),
     row!(User32, "GetRawInputData", get_raw_input_data),
+    row!(User32, "GetRawInputBuffer", pure(memory) rawinfo::get_raw_input_buffer),
     row!(User32, "GetRawInputDeviceInfoA", pure(memory) rawinfo::get_raw_input_device_info_a),
     row!(User32, "GetRawInputDeviceInfoW", pure(memory) rawinfo::get_raw_input_device_info_w),
 ];
 
 fn memory<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> rawinfo::View<'a> {
     let (wide_program, process) = (ctx.view().is_wide(), ctx.process());
-    let (_, _, _, env) = ctx.layers();
-    rawinfo::View { wide_program, guest: Caller::new(env, process) }
+    let thread = ctx.thread();
+    let (user, _, _, env) = ctx.layers();
+    let queue = user.queues.get_mut(&thread).map(|queue| -> &mut dyn rawinfo::Pending { queue });
+    rawinfo::View { wide_program, guest: Caller::new(env, process), queue }
 }
 
 /// 失敗の答え ((UINT)-1)。

@@ -16,6 +16,7 @@ IMPORT DWORD WINAPI GetQueueStatus(UINT flags);
 #endif
 
 IMPORT UINT WINAPI GetRawInputBuffer(void *data, UINT *size, UINT header);
+IMPORT int WINAPI GetSystemMetrics(int index);
 
 #define MARK 1234u
 #define HEADER ((UINT)(8 + 2 * sizeof(void *)))
@@ -197,6 +198,8 @@ static void queued(void) {
 
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
+    /* ウィンドウを作る前の準備 (他の user32 の関数より先に画面の大きさを聞く)。 */
+    GetSystemMetrics(0);
     put("[empty]\r\n");
     empty();
 #ifndef __x86_64__

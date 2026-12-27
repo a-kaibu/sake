@@ -17,7 +17,7 @@ sake_core::cases! {
         OtherProcessHandle = "呼んだプロセスの他の IsImmersiveProcess",
         ImeStatusJapanese = "932 の設定の WINNLSGetEnableStatus (答えを測っていない)",
         IdleOfAnother = "呼んだプロセスでも NULL でもないハンドルの WaitForInputIdle (子のプロセスの入力待ちを測っていない)",
-        UnwritableDeviceList = "GetRawInputDeviceList の書けない数か入れ物 (Windows で測っていない)",
+        UnwritableDeviceList = "GetRawInputDeviceList か GetRawInputBuffer の書けない数か入れ物 (Windows で測っていない)",
         ClientWindow = "MDI クライアントのある TranslateMDISysAccel",
         OtherThreadsWindow = "デスクトップか別のスレッドのウィンドウの ChangeWindowMessageFilterEx",
         FilterReset = "メッセージ 0 の MSGFLT_RESET",
