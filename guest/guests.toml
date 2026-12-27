@@ -11791,6 +11791,16 @@ about = "テクスチャを貼った形と画像を、霧・光・座標の作�
 golden = true
 
 [[guest]]
+name = "gltexline"
+about = "テクスチャを貼った線と画像の霧を確かめるゲスト (`guest/gltexline.c`)。"
+golden = true
+
+[[guest]]
+name = "gltexshape"
+about = "テクスチャを貼った点・線・輪郭・滑らかな多角形を、乱数の組で確かめるゲスト (`guest/gltexshape.c`)。"
+golden = true
+
+[[guest]]
 name = "gltexown"
 about = "テクスチャの名前と物を分け合う文脈どうしの、消した後を確かめるゲスト (`guest/gltexown.c`)。"
 golden = true

@@ -10,7 +10,7 @@ use crate::format::Format;
 use crate::list::Draft;
 use crate::maps::Maps;
 use crate::matrix::Matrix;
-use crate::names::{MatrixMode, PolygonMode, Primitive};
+use crate::names::{MatrixMode, Primitive};
 use crate::number::narrow;
 use crate::pixel::Store;
 use crate::shape::Batch;
@@ -318,20 +318,14 @@ impl Context {
         Cloth::new(self.format, &self.groups, |target| (self.textures.object(shared, target), self.textures.held.get(target).params))
     }
 
-    /// 形 `primitive` を、今のテクスチャの状態で Windows と同じに描けるか。
+    /// 形と画像を、今のテクスチャの状態で Windows と同じに描けるか。
     ///
     /// # 契約
-    /// - 後: 貼るテクスチャが無いか色を変えなければ真。色を変えるなら、両面とも GL_FILL の、滑らかでない多角形だけが真。ただしアルファを 0 にする組を混ぜるかアルファで検査するときは偽 @test(sake-gl texture::cloth::tests::only_filled_polygons_change_their_texels)
+    /// - 後: 貼るテクスチャが無いか色を変えなければ真。色を変えるなら、アルファを 0 にする組を混ぜるかアルファで検査するときだけ偽 @test(sake-gl texture::cloth::tests::only_read_dropped_alpha_is_refused)
     #[must_use]
-    pub fn wears(&self, shared: &Shared, primitive: Primitive) -> bool {
-        let filled = match primitive {
-            Primitive::Points | Primitive::Lines | Primitive::LineStrip | Primitive::LineLoop => false,
-            Primitive::Triangles | Primitive::TriangleStrip | Primitive::TriangleFan | Primitive::Quads | Primitive::QuadStrip | Primitive::Polygon => {
-                self.groups.polygon.modes == [PolygonMode::Fill; 2] && !self.groups.enables.has(Cap::PolygonSmooth)
-            }
-        };
+    pub fn wears(&self, shared: &Shared) -> bool {
         let alpha_read = self.groups.enables.has(Cap::Blend) || self.groups.enables.has(Cap::AlphaTest);
-        self.cloth(shared).is_none_or(|cloth| cloth.leaves() || (filled && !(cloth.drops() && alpha_read)))
+        self.cloth(shared).is_none_or(|cloth| cloth.leaves() || !(cloth.drops() && alpha_read))
     }
 
     /// 描く前に状態を確かめる。

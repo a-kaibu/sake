@@ -457,7 +457,7 @@ impl Level {
     ///
     /// # 契約
     /// - 拒む: 画像の外は `None`
-    /// - 後: 0 から 1 の値。バイトは 255 の逆数を掛けた値 @test(sake-gl texture::upload::tests::parts_of_images_are_replaced)
+    /// - 後: 0 から 1 の値。バイトは 255 で割った値 @test(sake-gl texture::upload::tests::parts_of_images_are_replaced)
     #[must_use]
     pub fn texel(&self, At { column, row }: At) -> Option<[f32; 4]> {
         self.texel_by(column, row, |part| f32::from(part) / 255.0)

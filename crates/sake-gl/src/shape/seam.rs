@@ -100,11 +100,11 @@ mod tests {
         let window = Window::new(&Viewport { area: Area { x: 0, y: 0, width: 8, height: 8 }, depth: [0.0, 1.0] }, 8);
         let corner = |x: f32, y: f32, s: f32, fog: f32| Corner { clip: [x, y, 0.0, 1.0], color: [1.0; 4], eye: 0.0, fog, coords: [s, 0.0, 9.0, 1.0], inner: [0.0; 6], edge: true };
         // 列 4 から 8 へ。初めの画素の中心は端から半画素。
-        let seam = Seam::new(&[corner(0.0, 0.0, 0.0, 0.0), corner(1.001, 0.0, 4.0, 1.0)], &window, None, true);
+        let seam = Seam::new(&[corner(0.0, 0.0, 0.0, 0.0), corner(1.001, 0.0, 4.0, 1.0)], &window, None, true, [0.0, 2.0, 0.0]);
         assert_eq!([seam.at(4), seam.at(6)].map(|worn| (worn.coords.at, worn.coords.across, worn.left)), [([0.5, 0.0, 1.0], [1.0, 0.0, 0.0], Some(0.125)), ([2.5, 0.0, 1.0], [1.0, 0.0, 0.0], Some(0.625))]);
         // 下へ進む線は、違いの向きが逆になる。
-        let down = Seam::new(&[corner(0.0, 0.0, 0.0, 0.0), corner(0.0, -1.001, 4.0, 1.0)], &window, Some(3), false);
-        assert_eq!((down.at(1), down.at(1).coords.up, down.at(1).left), (down.along(2), [-1.0, 0.0, 0.0], None));
+        let down = Seam::new(&[corner(0.0, 0.0, 0.0, 0.0), corner(0.0, -1.001, 4.0, 1.0)], &window, Some(3), false, [0.0, 2.0, 0.0]);
+        assert_eq!((down.at(1), down.at(1).coords.across, down.at(1).coords.up, down.at(1).left), (down.along(2), [1.0, 0.0, 0.0], [0.0, 2.0, 0.0], None));
         assert_eq!(down.at(3).coords.at, [0.5, 0.0, 1.0]);
     }
 }

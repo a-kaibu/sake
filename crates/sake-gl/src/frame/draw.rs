@@ -248,7 +248,7 @@ impl<'a> Brush<'a> {
         let [_, _, near] = self.raster.window(0);
         let (color, distance) = match paint {
             Paint::Color(color) => (color, Distance::Window(narrow(near))),
-            Paint::Depth(depth) => (self.raster.color, Distance::Fixed(depth)),
+            Paint::Depth(depth) => (self.raster.worn_color(), Distance::Fixed(depth)),
             Paint::Stencil(value) => {
                 for y in rows {
                     for x in columns.clone() {
@@ -293,7 +293,7 @@ impl<'a> Brush<'a> {
     #[flux_rs::spec(fn(&mut Self, &Stamp, &Store, Range<u32>, (&[u8], u8), Range<u32>))]
     pub fn bits(&mut self, stamp: &Stamp, store: &Store, across: Range<u32>, (bytes, bit): (&[u8], u8), rows: Range<u32>) {
         // 番号の面の霧は [`Brush::put`] が掛ける。
-        let color = if self.pen.cloth().is_none_or(Cloth::leaves) && !self.indexed { self.raster.fogged(self.pen.groups(), self.raster.color, false) } else { self.raster.color };
+        let color = if self.pen.cloth().is_none_or(Cloth::leaves) && !self.indexed { self.raster.fogged(self.pen.groups(), self.raster.color, false) } else { self.raster.worn_color() };
         for (x, at) in across.zip(usize::from(bit)..) {
             if bytes.get(at / 8).is_some_and(|byte| byte & store.bit(at) != 0) {
                 self.put(Paint::Color(color), stamp.across.cells(x), rows.clone());

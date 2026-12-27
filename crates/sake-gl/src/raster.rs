@@ -1,5 +1,6 @@
 //! ラスタの位置 (glRasterPos と glBitmap の動かす、画像を描く所。kikizake の opengl の other-calls-*・bitmap-*、Windows 実機)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::enable::Cap;
 use crate::number::narrow;
@@ -28,6 +29,9 @@ pub struct Raster {
     /// 目の座標の奥行き。
     #[save(6)]
     pub eye: f32,
+    /// 光の無い色の、成分の倍率を往復させる前の値。テクスチャを貼る画像はこの値に倍率を掛ける (往復した値に掛けると単位の下の桁がずれる)。
+    #[save(7, absent = None)]
+    pub given: Option<[f32; 4]>,
 }
 
 impl Raster {
@@ -40,7 +44,7 @@ impl Raster {
     #[must_use]
     pub fn at([x, y, z]: [f64; 3], clip: f32, height: u32) -> Raster {
         let down = f64::from(height) - y;
-        Raster { valid: true, place: [x, down, z], single: [narrow(x), narrow(down), narrow(z), clip], color: [1.0; 4], coords: [0.0, 0.0, 0.0, 1.0], eye: 0.0 }
+        Raster { valid: true, place: [x, down, z], single: [narrow(x), narrow(down), narrow(z), clip], color: [1.0; 4], coords: [0.0, 0.0, 0.0, 1.0], eye: 0.0, given: None }
     }
 
     /// 切り取りの座標 `clip` の点へ動かした位置。`viewport` は高さ `height` の面の窓。
@@ -110,6 +114,15 @@ impl Raster {
         self.place = [x + f64::from(right), down - f64::from(up), z];
         let [x, down, z, w] = self.single;
         self.single = [((x + BIAS) + right) - BIAS, ((down + BIAS) - up) - BIAS, z, w];
+    }
+
+    /// テクスチャを貼る画像の色。
+    ///
+    /// # 契約
+    /// - 後: 往復させる前の値があればその値、無ければ読める色 @test(sake::guests gldecal::the_default_host_matches_windows)
+    #[must_use]
+    pub(crate) fn worn_color(&self) -> [f32; 4] {
+        self.given.absent(Absent::Unset, self.color)
     }
 
     /// 色 `color` に、この位置の霧を掛けた色。

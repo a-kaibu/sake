@@ -113,6 +113,7 @@ impl Context {
         if corner.seen() {
             raster = raster.moved(corner.clip, &self.groups.viewport, height);
             // 光の色と番号は、もう直してある。
+            raster.given = (!self.groups.enables.has(Cap::Lighting) && !indexed(self.format)).then(|| corner.color.map(|part| part.clamp(0.0, 1.0)));
             raster.color = if self.groups.enables.has(Cap::Lighting) {
                 corner.color
             } else if indexed(self.format) {

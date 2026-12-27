@@ -70,7 +70,7 @@ impl Painter<'_> {
     /// # 契約
     /// - 後: 右の画素への変わり方だけが替わる @test(sake-gl shape::tests::lines_take_their_course)
     /// - 変える: self
-    fn keep(&mut self, seam: Option<&Seam>) {
+    const fn keep(&mut self, seam: Option<&Seam>) {
         if let Some(seam) = seam {
             self.slopes.across = seam.slope();
         }
@@ -88,7 +88,7 @@ impl Painter<'_> {
         let Some(cut) = within_planes(ends) else { return };
         if self.is_threaded() {
             let (scales, [_, last]) = (self.scales(), ends);
-            let seam = self.is_dressed().then(|| Seam::new(&cut, &self.window, None, self.has(Cap::Fog), self.slopes.up));
+            let seam = self.is_dressed().then(|| Seam::new(&within_view(cut).absent(Absent::Omitted, cut), &self.window, None, self.has(Cap::Fog), self.slopes.up));
             self.keep(seam.as_ref());
             // テクスチャを貼る平らな線は、終わりの端の色。
             let ends = cut.map(|corner| End::new(&if self.is_flat() { Corner { color: last.color, ..corner } } else { corner }, scales));
@@ -142,7 +142,7 @@ impl Painter<'_> {
     /// 篩型で絞らない: どの線でも
     #[flux_rs::spec(fn(&mut Self, [Corner; 2], f32, Rounding))]
     pub(super) fn stroke(&mut self, ends: [Corner; 2], lift: f32, plain: Rounding) {
-        let ([from, to], thick, whole) = (ends, self.thick(), ends);
+        let ([from, to], thick) = (ends, self.thick());
         let mixed = from.color != to.color;
         let ([left, top, near, w], [_, _, far, v]) = (from.clip, to.clip);
         let level = thick == 1 && !mixed && w == 1.0 && v == 1.0 && near == far && (-1.0..=1.0).contains(&near);
@@ -169,7 +169,7 @@ impl Painter<'_> {
         let seen = self.visible;
         let (along, across) = if stroke.upright { ((seen.bottom, seen.top), (seen.left, seen.right)) } else { ((seen.left, seen.right), (seen.bottom, seen.top)) };
         let begun = stroke.run(0).at;
-        let seam = self.is_dressed().then(|| Seam::new(&whole, &self.window, (level && depth == end).then_some(begun), self.has(Cap::Fog), self.slopes.up));
+        let seam = self.is_dressed().then(|| Seam::new(&[from, to], &self.window, (level && depth == end).then_some(begun), self.has(Cap::Fog), self.slopes.up));
         self.keep(seam.as_ref());
         for at in stroke.steps(i64::from(along.0)..i64::from(along.1)) {
             let run = stroke.run(at);
