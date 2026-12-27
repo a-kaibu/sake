@@ -76,6 +76,6 @@ pub(crate) fn poly_bezier_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (H
 pub(super) fn set_position_to_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, points: u32, index: u32) -> Result<(), End> {
     let logical = read_logical_point(ctx, api, points, index)?;
     let current = ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
-    current.place.reach(logical);
+    current.reach(logical);
     Ok(())
 }

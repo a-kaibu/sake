@@ -5,6 +5,7 @@
 //! (CI の Windows で測った。guest/textink.golden と guest/textkeep.golden)。機械のフォントの仮名や漢字を描くか寸法を読むだけの使い方は、
 //! 残すときと残さないときがある ([`Trace::Unsettled`]。guest/textfade.golden)。
 
+pub(super) use sake_gdi32_core::state::Trace;
 use sake_save::Save;
 use super::font::Font;
 use super::system::CLEARTYPE_QUALITIES;
@@ -35,17 +36,6 @@ pub(crate) enum Unsmooth {
     /// DC でないか、生きたフォントでないか、測っていない品質。
     Unmeasured,
     /// ClearType の品質の浅い面で、跡が [`Trace::Unsettled`]。
-    Unsettled,
-}
-
-/// 選んだフォントを ClearType で使った跡。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) enum Trace {
-    /// 使っていない。
-    Fresh,
-    /// 使った。浅い面でも ClearType のまま。
-    Kept,
-    /// 使ったが、浅い面で ClearType のままかは、文字の並びと、他のフォントの前の使い方で変わる (docs/measured/gdi32.md)。
     Unsettled,
 }
 
@@ -108,44 +98,6 @@ impl Smooth {
     }
 }
 
-/// DC に選んだフォントと、選んでから ClearType で使ったか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct ChosenFont {
-    /// 選んでいるフォント。
-    handle: Hgdi,
-    /// ClearType で使った跡。
-    trace: Trace,
-}
-
-impl ChosenFont {
-    /// 選んだばかりのフォント。
-    ///
-    /// # 契約
-    /// - 後: まだ使っていない `handle` @test(sake::guests textkeep::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn new(handle: Hgdi) -> ChosenFont {
-        ChosenFont { handle, trace: Trace::Fresh }
-    }
-
-    /// 選んでいるフォントのハンドル。
-    ///
-    /// # 契約
-    /// - 後: 最後に選んだハンドル @test(sake::guests fontselect::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn handle(self) -> Hgdi {
-        self.handle
-    }
-
-    /// 次に `handle` を選んだフォント。
-    ///
-    /// # 契約
-    /// - 後: 同じハンドルなら使った形は残り、違えばまだ使っていないフォント @test(sake::guests textkeep::the_default_host_matches_windows)
-    #[must_use]
-    pub fn chosen(self, handle: Hgdi) -> ChosenFont {
-        if self.handle == handle { self } else { ChosenFont::new(handle) }
-    }
-}
-
 impl Gdi {
     /// DC の状態 `state` の選んだ生きたフォント。
     ///
@@ -161,7 +113,7 @@ impl Gdi {
     /// # 契約
     /// - 後: 画面とウィンドウと、画面と同じ装置のビットマップと、読み込んだ絵のビットマップと、16 ビット以上の DIB なら真 @test(sake::guests textkeep::the_default_host_matches_windows) @test(sake::guests textink::the_default_host_matches_windows)
     fn is_deep(&self, state: &DcState) -> bool {
-        match state.surface {
+        match state.surface() {
             Surface::Window(_) | Surface::Frame(_) | Surface::Screen => true,
             Surface::Bitmap(bitmap) => match self.bitmap(bitmap) {
                 Some(Bitmap::Dib(dib)) => matches!(dib.layout.depth(), Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32),

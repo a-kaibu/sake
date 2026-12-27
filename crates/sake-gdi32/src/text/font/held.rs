@@ -34,7 +34,7 @@ impl Gdi {
         let font = self.insert(Object::Font(Box::new(made), Life::Live))?;
         let surface = Surface::Bitmap(self.default_bitmap());
         let mut state = self.new_dc(surface, None);
-        state.state.font = state.state.font.chosen(font);
+        state.state_mut().font = state.state().font.chosen(font);
         let Some(dc) = self.insert(Object::Dc(state)) else {
             self.remove(font);
             return None;

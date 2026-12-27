@@ -1,5 +1,6 @@
 //! 装置と装置の文脈の仮想関数の表。
 
+use crate::d2d1::brush::bitmap::create_bitmap_brush;
 use crate::d2d1::brush::radial::create_radial_gradient_brush;
 use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::text::{draw_described_glyph_run, draw_glyph_run};
@@ -30,7 +31,7 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmap", create_bitmap)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapFromWicBitmap", create_from_wic)),
         Slot::Missing("ID2D1DeviceContext::CreateSharedBitmap"),
-        Slot::Missing("ID2D1DeviceContext::CreateBitmapBrush"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapBrush", create_bitmap_brush)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateSolidColorBrush", create_solid_color_brush)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateGradientStopCollection", create_gradient_stop_collection)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateLinearGradientBrush", create_linear_gradient_brush)),

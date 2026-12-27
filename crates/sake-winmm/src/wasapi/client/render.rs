@@ -74,7 +74,7 @@ pub fn release_buffer(ctx: &mut Ctx<'_, '_, Winmm>, (this, frames, flags): (ComO
         Returned::TooMany => return Ok(Reply::Return(INVALID_SIZE)),
         Returned::Taken(frames) => frames,
     };
-    let (base, size) = (Va::new(stream.base), stream.sample.bytes(frames).ok_or(state("音の区画の大きさ"))?);
+    let (base, size) = (Va::new(stream.base), stream.layout.bytes(frames).ok_or(state("音の区画の大きさ"))?);
     let bytes = if flags.0 == SILENT {
         None
     } else {

@@ -10,6 +10,7 @@ use sake_save::Save;
 use crate::error::GlError;
 
 pub mod calls;
+pub mod uniforms;
 
 /// GL_FRAGMENT_SHADER。
 const FRAGMENT_SHADER: u32 = 0x8b30;
@@ -34,6 +35,8 @@ pub struct Shader {
 pub struct Stages {
     /// 頂点と画素の両方の段を持つ組の、実行する命令。片方だけの組と、翻訳器が受けない組には無い。
     pub(crate) built: Option<Rc<Built>>,
+    /// 一様変数の定数のレジスタ。固定の行列の所は描くときに入れる。
+    pub(crate) values: Vec<[u32; 4]>,
 }
 
 /// プログラム。
@@ -145,6 +148,7 @@ impl Shaders {
                 shader.compiled = Some(shader.source.clone());
                 Ok(Compiled::Answered)
             }
+            Err(Refused::Invalid) => Ok(Compiled::Answered),
             Err(Refused::Directive | Refused::Version | Refused::Syntax | Refused::Name | Refused::Type | Refused::Mismatch | Refused::Translation) => Ok(Compiled::Unread),
         }
     }
@@ -164,15 +168,21 @@ impl Shaders {
         let vertex = read(Stage::Vertex, vertex).ok()?;
         let fragment = read(Stage::Fragment, fragment).ok()?;
         match link(&vertex, &fragment).ok()?.build() {
-            Ok(built) => Some(Stages { built: Some(Rc::new(built)) }),
-            Err(Refused::Directive | Refused::Version | Refused::Syntax | Refused::Name | Refused::Type | Refused::Mismatch | Refused::Translation) => Some(Stages::default()),
+            Ok(built) => {
+                let count = built.uniforms.iter().fold(0_usize, |sum, (_, kind)| sum.saturating_add(uniforms::registers(*kind)));
+                Some(Stages { built: Some(Rc::new(built)), values: vec![[0; 4]; count] })
+            }
+            Err(Refused::Directive | Refused::Version | Refused::Syntax | Refused::Name | Refused::Type | Refused::Mismatch | Refused::Translation | Refused::Invalid) => Some(Stages::default()),
         }
     }
 
-    /// プログラム `name` の実行する命令。
-    pub(crate) fn built(&self, name: u32) -> Option<&Built> {
+    /// プログラム `name` の実行する命令と、一様変数の値。
+    pub(crate) fn built(&self, name: u32) -> Option<(&Built, &[[u32; 4]])> {
         match self.objects.get(&name) {
-            Some(Object::Program(program)) => program.linked.as_ref()?.built.as_deref(),
+            Some(Object::Program(program)) => {
+                let linked = program.linked.as_ref()?;
+                Some((linked.built.as_deref()?, &linked.values))
+            }
             Some(Object::Shader(_)) | None => None,
         }
     }

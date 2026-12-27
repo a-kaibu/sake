@@ -18,6 +18,7 @@ use crate::User;
 
 use super::longs::{GWL_STYLE, GWL_USERDATA};
 use super::{desktop, Hwnd, Role};
+use sake_user32_core::longs::Halves;
 
 #[cfg(kani)]
 mod proofs;
@@ -82,8 +83,10 @@ fn exchange(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, index): (Hwnd
     let control = matches!(ctx.dll().roles.of(hwnd), Role::Control(_));
     let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("ウィンドウが無い"))?;
     if index.0 == GWL_USERDATA {
-        let (old, new) = low_exchanged(window.user_data, value);
-        window.user_data = new;
+        // 語の関数は下の 32 ビットの下の語を替え、上の 32 ビットは残す。
+        let held = Halves::of(ctx.dll().words.user_data(hwnd));
+        let (old, low) = low_exchanged(held.low, value);
+        ctx.dll_mut().words.set_user_data(hwnd, Halves { low, ..held }.whole());
         return Ok(Reply::Return(old));
     }
     if index.0 == GWL_STYLE && value.is_some() {
@@ -97,7 +100,7 @@ fn exchange(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, index): (Hwnd
     if control {
         return Err(unsupported(api, User32Case::ControlExtraBytes));
     }
-    match exchanged(&mut window.extra, index.0, value) {
+    match exchanged(ctx.dll_mut().words.extra_mut(hwnd), index.0, value) {
         Some(old) => Ok(Reply::Return(old)),
         None => ctx.fail(WinError::INVALID_INDEX, 0),
     }

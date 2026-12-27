@@ -6,6 +6,7 @@ pub mod beam;
 pub mod indices;
 pub mod lives;
 pub mod shader;
+pub mod table;
 
 use sake_save::Save;
 

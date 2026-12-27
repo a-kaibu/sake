@@ -5,7 +5,7 @@ use crate::form::count;
 use crate::image::{Image, Pixel};
 use crate::Refusal;
 use crate::real::Real;
-use super::{OVERFLOW, UNIT};
+use super::{Extend, OVERFLOW, UNIT};
 
 /// 一方の向きの、画素から位置への歩き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -82,4 +82,6 @@ pub struct Drawing {
     pub linear: bool,
     /// 透けを見ないか。
     pub opaque: bool,
+    /// 横と縦の、ビットマップの外の塗り方。
+    pub extend: [Extend; 2],
 }

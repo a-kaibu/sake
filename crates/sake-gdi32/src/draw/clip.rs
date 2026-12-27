@@ -1,5 +1,6 @@
 //! 原点と clip: SetViewportOrgEx・SetWindowOrgEx・IntersectClipRect・PtVisible・RectVisible・OffsetClipRgn・ExcludeClipRect・GetClipBox・SelectClipRgn・ExtSelectClipRgn・GetClipRgn・GdiFlush と背景の消去。
 
+use crate::mapping::Mapped as _;
 use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::Point;
 use sake_num::Clamped;

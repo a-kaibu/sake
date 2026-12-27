@@ -77,7 +77,9 @@ pub(crate) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
-    let plan = super::plan(class, Styles { style, ex_style }, Surroundings { blank: text.is_empty(), comctl32: false, version6: false }).map_err(|case| unsupported(API, case))?;
+    // 一行の入力欄の WS_EX_CLIENTEDGE は枠だけを足す (Windows 実機 guest/editline.golden の edged)。
+    let edge = if ex_style == super::WS_EX_CLIENTEDGE && *class == ItemClass::Edit { ex_style } else { 0 };
+    let plan = super::plan(class, Styles { style, ex_style: ex_style ^ edge }, Surroundings { blank: text.is_empty(), comctl32: false, version6: false }).map_err(|case| unsupported(API, case))?;
     if plan.ex_style != 0 || !matches!(plan.kind, Kind::TextStatic | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::Edit { multiline: false, .. }) {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }
@@ -90,7 +92,7 @@ pub(crate) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
     }
     let first = plan.class.atom().is_some_and(|atom| !ctx.dll().local.classes.contains_key(&atom));
     let shape = Shape {
-        class: plan.class, style: plan.style, ex_style: 0, window, client: inset(window, child_edge(plan.style, 0)), text: super::super::wintext::title(ctx, &text)?,
+        class: plan.class, style: plan.style, ex_style: edge, window, client: inset(window, child_edge(plan.style, edge)), text: super::super::wintext::title(ctx, &text)?,
         family: Family::Child { parent: Hwnd(parent), id }, role: Role::Control(Control::new(plan.kind, 0)),
     };
     let child = insert(ctx, instance, shape)?;

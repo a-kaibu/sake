@@ -5,6 +5,7 @@
 //! - 転送元の矩形が転送元のビットマップからはみ出れば、何も描かずに ERROR_INVALID_PARAMETER。転送先は clip で切るだけ。
 //! - 画素の合わせ方と伸縮の番号は [`sake_gdi32_core::blend`]。
 
+use crate::mapping::Mapped as _;
 use sake_num::{Absent, OrAbsent};
 use sake_gdi32_core::blend::{Bgra, Cells, Extents, Formula, Sample, Sizes, channels, packed};
 use sake_raster::geom::{Point, Size};

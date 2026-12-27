@@ -92,14 +92,16 @@ pub(super) fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
     const API: &str = "DefDlgProcA";
     let thread = ctx.at().thread;
     let guest = ctx.dll().roles.of(hwnd).guest_class();
-    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(unsupported(API, User32Case::DefDlgNonDialog))?;
-    if !guest || window.extra.len() < DLGWINDOWEXTRA {
+    let user = ctx.dll_mut();
+    let window = user.windows.get_mut(hwnd).ok_or(unsupported(API, User32Case::DefDlgNonDialog))?;
+    let extra = user.words.extra_mut(hwnd);
+    if !guest || extra.len() < DLGWINDOWEXTRA {
         return Err(unsupported(API, User32Case::DefDlgNonDialog));
     }
-    if dword(&window.extra, DWLP_DLGPROC) != 0 {
+    if dword(extra, DWLP_DLGPROC) != 0 {
         return Err(unsupported(API, User32Case::OwnClassDialogProc));
     }
-    put_word(&mut window.extra, DWLP_MSGRESULT, 0);
+    put_word(extra, DWLP_MSGRESULT, 0);
     let left = window.deactivations != 0;
     if let Some(brush) = color_brush(ctx, message, wparam) {
         return Ok(Reply::Return(brush));

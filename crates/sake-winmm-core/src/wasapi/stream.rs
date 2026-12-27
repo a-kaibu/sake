@@ -9,20 +9,18 @@ use std::collections::VecDeque;
 use kome::Instant;
 use sake_num::host_len;
 
-use super::format::{RATE, Sample};
+use super::format::{Layout, RATE};
 
 /// 装置が一度に取る時間 (ナノ秒)。
 const PERIOD_NANOS: u64 = 10_000_000;
-/// 装置が一度に取るフレームの数。
-const PERIOD_FRAMES: u32 = 480;
 /// 区画の最も少ないフレームの数 (guest/wasapiclient.golden の length)。
 const LEAST_FRAMES: u32 = 1056;
 /// 区画の長さの、測った最も長い値 (100 ナノ秒の数。10 秒)。
 const LONGEST: u64 = 100_000_000;
 /// 一秒の、100 ナノ秒の数。
 const UNITS: u64 = 10_000_000;
-/// 溜まりの一つのフレームのバイト数 (16 ビットの 2 チャンネル)。
-const KEPT_FRAME: usize = 4;
+/// 溜まりの一つのサンプルのバイト数 (16 ビット)。
+const KEPT_SAMPLE: usize = 2;
 
 /// 長さ `length` (100 ナノ秒の数) を頼まれた区画のフレームの数。
 ///
@@ -48,17 +46,9 @@ const fn grid(now: Instant) -> u64 {
     now.nanos().wrapping_div(PERIOD_NANOS)
 }
 
-/// 溜まりが `queued` フレームの流れから、格子の境を `passed` 回過ぎる間に取るフレームの数。
-///
-/// # 契約
-/// - 後: 境ごとに 480 で、溜まりより多くはない @kani(wasapi_taken) @test(sake::guests wasapirender::the_default_host_matches_windows)
-#[flux_rs::sig(fn(queued: u32, u64) -> u32{v: v <= queued})]
-fn taken(queued: u32, passed: u64) -> u32 {
-    match u32::try_from(passed.saturating_mul(u64::from(PERIOD_FRAMES))) {
-        Ok(wanted) if wanted < queued => wanted,
-        _ => queued,
-    }
-}
+mod pace;
+pub use self::pace::Pace;
+use self::pace::taken;
 
 /// GetBuffer の答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -130,8 +120,10 @@ pub struct Area {
 /// 用意した流れ。
 #[derive(Debug, Save)]
 pub struct Stream {
-    /// サンプルの表し方。
-    pub sample: Sample,
+    /// フレームの形。
+    pub layout: Layout,
+    /// 装置が取る速さ。
+    pub pace: Pace,
     /// 区画のフレームの数。
     pub frames: u32,
     /// 貸す区画のゲストの番地。
@@ -158,9 +150,9 @@ impl Stream {
     /// # 契約
     /// - 後: `area` の空の区画の流れ @test(the_device_takes_a_period_at_each_grid_line)
     #[must_use]
-    pub const fn new(sample: Sample, area: Area) -> Stream {
+    pub const fn new(layout: Layout, area: Area) -> Stream {
         let Area { frames, base } = area;
-        Stream { sample, frames, base, render: None, refused_again: false, evented: false, queue: VecDeque::new(), queued: 0, lent: None, running: None }
+        Stream { layout, pace: Pace::Device, frames, base, render: None, refused_again: false, evented: false, queue: VecDeque::new(), queued: 0, lent: None, running: None }
     }
 
     /// 溜まっているフレームの数。
@@ -176,19 +168,31 @@ impl Stream {
     ///
     /// # 契約
     /// - 拒む: 止まっているか、取ったものが無ければ `None`
-    /// - 後: 鳴っていれば、過ぎた格子の境ごとに 480 フレームを取る ([`taken`]) @test(the_device_takes_a_period_at_each_grid_line)
+    /// - 後: 鳴っていれば、過ぎた格子の境の分 ([`Pace::wanted`]) を溜まりから取る。取ったら、その境を数える @test(the_device_takes_a_period_at_each_grid_line) @test(a_converting_stream_is_primed_once)
     #[flux_rs::spec(fn(&mut Self, Instant) -> Option<Vec<u8>>)]
     pub fn settle(&mut self, now: Instant) -> Option<Vec<u8>> {
         let from = self.running?;
         let line = grid(now);
         self.running = Some(line);
-        let count = taken(self.queued, line.saturating_sub(from));
+        let passed = line.saturating_sub(from);
+        let count = taken(self.queued, self.pace.wanted(passed));
         if count == 0 {
             return None;
         }
+        if let Pace::Converting { periods, .. } = &mut self.pace {
+            *periods = periods.saturating_add(passed);
+        }
         self.queued = self.queued.saturating_sub(count);
-        let bytes = host_len(count).saturating_mul(KEPT_FRAME).min(self.queue.len());
+        let bytes = host_len(count).saturating_mul(self.kept_frame()).min(self.queue.len());
         Some(self.queue.drain(..bytes).collect())
+    }
+
+    /// 溜まりの一つのフレームのバイト数。
+    ///
+    /// # 契約
+    /// - 後: チャンネルごとに 16 ビット @test(a_converting_stream_is_primed_once)
+    fn kept_frame(&self) -> usize {
+        usize::from(self.layout.channels).saturating_mul(KEPT_SAMPLE)
     }
 
     /// 時刻 `now` に鳴らし始める。
@@ -273,9 +277,9 @@ impl Stream {
     pub fn append(&mut self, frames: u32, bytes: Option<&[u8]>) {
         self.queued = self.queued.saturating_add(frames);
         if let Some(bytes) = bytes {
-            self.queue.extend(self.sample.sixteen(bytes));
+            self.queue.extend(self.layout.sample.sixteen(bytes));
         } else {
-            let silent = host_len(frames).saturating_mul(KEPT_FRAME);
+            let silent = host_len(frames).saturating_mul(self.kept_frame());
             self.queue.extend(core::iter::repeat_n(0u8, silent));
         }
     }

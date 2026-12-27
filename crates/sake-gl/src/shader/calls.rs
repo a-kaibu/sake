@@ -14,8 +14,10 @@ use crate::shared::Shared;
 #[cfg(test)]
 mod tests;
 mod query;
+mod uniform;
 
 pub use query::{attached_shaders, get_program, get_shader, get_shader_source, program_log, shader_log};
+pub use uniform::uniform_location;
 
 /// ソースと、その一つの文字列の長さの上限。
 const MOST_SOURCE: usize = 1 << 20;
@@ -195,18 +197,6 @@ pub fn validate_program(mut state: Glsl<'_>, (GlEnum(name),): (GlEnum,)) -> Resu
     state.answer(|_, shaders| {
         let program = shaders.program(name)?;
         program.validated = program.linked.is_some();
-        Ok(0)
-    })
-}
-
-/// `glUseProgram(program)`。
-///
-/// # 契約
-/// - 後: 今の文脈の使うプログラムを変える。リンクできていなければ GL_INVALID_OPERATION @test(sake::guests gl2program::the_default_host_matches_windows)
-pub fn use_program(mut state: Glsl<'_>, (GlEnum(name),): (GlEnum,)) -> Result<Answer, Halt> {
-    state.answer(|context, shaders| {
-        shaders.switch(context.program, name)?;
-        context.program = name;
         Ok(0)
     })
 }

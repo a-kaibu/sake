@@ -42,7 +42,7 @@ use crate::args::*;
 use crate::word::Word;
 
 pub use outs::{Encoded, HandleOut, WordOut};
-pub use shapes::{CodeAt, FlashInfoIn, HandlesIn, IoStatusAt, MsgAt, OverlappedAt, ProcessorInfoAt, SectionAt, SecurityIn, StartupInfoOut, SystemInfoOut, VariantAt, WndClassIn};
+pub use shapes::{CodeAt, FlashInfoIn, HandlesIn, IconInfoIn, IoStatusAt, MsgAt, OverlappedAt, PaintStructAt, ProcessorInfoAt, SectionAt, SecurityIn, StartupInfoOut, SystemInfoOut, VariantAt, WndClassIn};
 pub use sizes::{AffinityMask, ByteSize, LargeInteger, LongPtr, SizeT, TraceHandle};
 pub use tuples::PortableArgs;
 pub use words::{MessageLparam, MessageWparam, ProcedureLparam};
@@ -56,6 +56,10 @@ pub enum Class {
     Address,
     /// 64 ビットの全部 (処理の関数が幅を知る)。
     Full,
+    /// 単精度の小数のビット列。x64 の呼び出しの初めの四つは同じ番の XMM レジスタで渡り、下の 32 ビットだけを読む。
+    Single,
+    /// x64 の呼び出しの可変長引数の列の番地。呼び出しの口が、レジスタの値を呼び出し元の置き場に書き戻して番地を作る。
+    VaList,
 }
 
 impl Class {
@@ -65,9 +69,13 @@ impl Class {
     ///
     /// 番地かポインタの幅の値が 32 ビットに収まらない。
     pub fn word(self, slot: u64) -> Result<u32, Lost> {
+        if self == Self::Single {
+            let [low_0, low_1, low_2, low_3, ..] = slot.to_le_bytes();
+            return Ok(u32::from_le_bytes([low_0, low_1, low_2, low_3]));
+        }
         narrow_word(match self {
             Self::Low => Kind::Handle,
-            Self::Address | Self::Full => Kind::Pointer,
+            Self::Address | Self::Full | Self::Single | Self::VaList => Kind::Pointer,
         }, slot)
     }
 }
@@ -127,6 +135,21 @@ macro_rules! portable_address {
         $crate::portable_as!(Address; $($name),+);
     };
 }
+
+crate::portable_as!(Single; SingleBits);
+
+/// x64 の可変長引数の列の番地 (一つの引数は 8 バイト)。処理の関数の引数の終わりに置く。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VaList(pub Va);
+
+impl Portable for VaList {
+    const CLASS: Class = Class::VaList;
+
+    fn from_slot(slot: u64, _: crate::word::Word) -> Result<Self, Lost> {
+        Class::VaList.word(slot).map(|address| Self(Va::new(address)))
+    }
+}
+
 
 crate::portable_low! {
     Hdc, Hwnd, Index, WindowWord, Handle, AccessMask, Bool32, Capacity,
