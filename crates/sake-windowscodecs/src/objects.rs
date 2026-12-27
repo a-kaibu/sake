@@ -41,41 +41,39 @@ use sake::win::ole32::shared::Dropped;
 use sake::win::series::{self, Method};
 use sake_ole32::stream::{IID_ISEQUENTIAL_STREAM, IID_ISTREAM};
 
-/// IID の Data4 (WIC の多くのインターフェイスに共通)。
-const TAIL: [u8; 8] = [0xBA, 0x0A, 0xFD, 0x2B, 0x66, 0x45, 0xFB, 0x94];
 /// IID_IWICImagingFactory。
-const IID_FACTORY: [u8; 16] = guid(0xEC5E_C8A9, 0xC395, 0x4314, [0x9C, 0x77, 0x54, 0xD7, 0xA9, 0x35, 0xFF, 0x70]);
+const IID_FACTORY: [u8; 16] = guid(0xEC5EC8A9_C395_4314_9C77_54D7A935FF70);
 /// IID_IWICImagingFactory2。
-const IID_FACTORY2: [u8; 16] = guid(0x7B81_6B45, 0x1996, 0x4476, [0xB1, 0x32, 0xDE, 0x9E, 0x24, 0x7C, 0x8A, 0xF0]);
+const IID_FACTORY2: [u8; 16] = guid(0x7B816B45_1996_4476_B132_DE9E247C8AF0);
 /// IID_IWICComponentFactory。
-const IID_COMPONENTS: [u8; 16] = guid(0x412D_0C3A, 0x9650, 0x44FA, [0xAF, 0x5B, 0xDD, 0x2A, 0x06, 0xC8, 0xE8, 0xFB]);
+const IID_COMPONENTS: [u8; 16] = guid(0x412D0C3A_9650_44FA_AF5B_DD2A06C8E8FB);
 /// IID_IWICBitmapDecoder。
-const IID_DECODER: [u8; 16] = guid(0x9EDD_E9E7, 0x8DEE, 0x47EA, [0x99, 0xDF, 0xE6, 0xFA, 0xF2, 0xED, 0x44, 0xBF]);
+const IID_DECODER: [u8; 16] = guid(0x9EDDE9E7_8DEE_47EA_99DF_E6FAF2ED44BF);
 /// IID_IWICPalette。
-const IID_PALETTE: [u8; 16] = guid(0x0000_0040, 0xA8F2, 0x4877, TAIL);
+const IID_PALETTE: [u8; 16] = guid(0x00000040_A8F2_4877_BA0A_FD2B6645FB94);
 /// IID_IWICBitmapSource。
-const IID_SOURCE: [u8; 16] = guid(0x0000_0120, 0xA8F2, 0x4877, TAIL);
+const IID_SOURCE: [u8; 16] = guid(0x00000120_A8F2_4877_BA0A_FD2B6645FB94);
 /// IID_IWICBitmap。
-const IID_BITMAP: [u8; 16] = guid(0x0000_0121, 0xA8F2, 0x4877, TAIL);
+const IID_BITMAP: [u8; 16] = guid(0x00000121_A8F2_4877_BA0A_FD2B6645FB94);
 /// IID_IWICBitmapLock。
-const IID_LOCK: [u8; 16] = guid(0x0000_0123, 0xA8F2, 0x4877, TAIL);
+const IID_LOCK: [u8; 16] = guid(0x00000123_A8F2_4877_BA0A_FD2B6645FB94);
 /// IID_IWICFormatConverter。
-const IID_CONVERTER: [u8; 16] = guid(0x0000_0301, 0xA8F2, 0x4877, TAIL);
+const IID_CONVERTER: [u8; 16] = guid(0x00000301_A8F2_4877_BA0A_FD2B6645FB94);
 /// IID_IWICBitmapScaler。
-const IID_SCALER: [u8; 16] = guid(0x0000_0302, 0xA8F2, 0x4877, TAIL);
+const IID_SCALER: [u8; 16] = guid(0x00000302_A8F2_4877_BA0A_FD2B6645FB94);
 /// IID_IWICBitmapClipper。
-const IID_CLIPPER: [u8; 16] = guid(0xE4FB_CF03, 0x223D, 0x4E81, [0x93, 0x33, 0xD6, 0x35, 0x55, 0x6D, 0xD1, 0xB5]);
+const IID_CLIPPER: [u8; 16] = guid(0xE4FBCF03_223D_4E81_9333_D635556DD1B5);
 /// IID_IWICBitmapFlipRotator。
-const IID_TURNER: [u8; 16] = guid(0x5009_834F, 0x2D6A, 0x41CE, [0x9E, 0x1B, 0x17, 0xC5, 0xAF, 0xF7, 0xA7, 0x82]);
+const IID_TURNER: [u8; 16] = guid(0x5009834F_2D6A_41CE_9E1B_17C5AFF7A782);
 
 /// Direct2D が絵の源に尋ねる、名前の無い三つの面の一つ目。
-const IID_D2D_FIRST: [u8; 16] = guid(0xFA5B_7BEF, 0xAE88, 0x47BD, [0xBA, 0xB5, 0xF0, 0x53, 0x4C, 0x43, 0x16, 0x01]);
+const IID_D2D_FIRST: [u8; 16] = guid(0xFA5B7BEF_AE88_47BD_BAB5_F0534C431601);
 /// 二つ目。
-const IID_D2D_SECOND: [u8; 16] = guid(0x4494_94BC, 0xB468, 0x4927, [0x96, 0xD7, 0xBA, 0x90, 0xD3, 0x1A, 0xB5, 0x05]);
+const IID_D2D_SECOND: [u8; 16] = guid(0x449494BC_B468_4927_96D7_BA90D31AB505);
 /// 三つ目。
-const IID_D2D_LAST: [u8; 16] = guid(0x3D4C_0C61, 0x18A4, 0x41E4, [0xBD, 0x80, 0x48, 0x1A, 0x4F, 0xC9, 0xF4, 0x64]);
+const IID_D2D_LAST: [u8; 16] = guid(0x3D4C0C61_18A4_41E4_BD80_481A4FC9F464);
 /// IID_IWICStream。
-const IID_WICSTREAM: [u8; 16] = guid(0x135F_F860, 0x22B7, 0x4DDF, [0xB0, 0xF6, 0x21, 0x8F, 0x4F, 0x29, 0x9A, 0x43]);
+const IID_WICSTREAM: [u8; 16] = guid(0x135FF860_22B7_4DDF_B0F6_218F4F299A43);
 
 /// WIC の物のポインタの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]

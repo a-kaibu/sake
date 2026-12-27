@@ -110,7 +110,7 @@ pub enum Refused {
 /// # 契約
 /// - 拒む: Linux の断る組は EINVAL。プロセスでは SIGCHLD でない終了のシグナル、親を止めないメモリの分け合い、他の旗、スレッドでは分け合わないものと他の旗は扱わない使い方
 /// - 後: 旗の頼む作り方。スレッドの終了のシグナルは見ない @test(sake-linux-core clone::tests::flags_choose_the_shape) @test(sake-linux-core clone::tests::threads_share_everything)
-pub const fn shape(flags: u64, exit_signal: u64) -> Result<Cloning, Refused> {
+const fn shape(flags: u64, exit_signal: u64) -> Result<Cloning, Refused> {
     if (flags & THREAD != 0 && flags & SAME_HANDLERS == 0) || (flags & SAME_HANDLERS != 0 && flags & SAME_MEMORY == 0) {
         return Err(Refused::Errno(Errno::Invalid));
     }
@@ -143,8 +143,8 @@ pub const fn shape(flags: u64, exit_signal: u64) -> Result<Cloning, Refused> {
 /// `clone(2)` の旗の欄 (下の 8 ビットが終了のシグナル) の頼む作り方。
 ///
 /// # 契約
-/// - 拒む: [`shape`] の通り
-/// - 後: [`shape`] の通り @test(sake-linux-core clone::tests::flags_choose_the_shape)
+/// - 拒む: Linux の断る組は EINVAL、扱わない旗は扱わない使い方
+/// - 後: 旗の頼む作り方 @test(sake-linux-core clone::tests::flags_choose_the_shape)
 pub fn combined(flags: u32) -> Result<Cloning, Refused> {
     let flags = u64::from(flags);
     shape(flags & !EXIT_SIGNAL, flags & EXIT_SIGNAL)

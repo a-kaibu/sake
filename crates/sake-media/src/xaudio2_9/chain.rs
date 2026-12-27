@@ -211,8 +211,8 @@ fn perform(ctx: &mut Ctx<'_, '_, Xaudio2>, build: Build, call: Call) -> Result<R
     let (object, slot, args) = match call {
         Call::Query { on, face } => {
             let iid = match face {
-                Face::Effect => guid(0xa410_b984, 0x9839, 0x4819, [0xa0, 0xbe, 0x28, 0x56, 0xae, 0x6b, 0x3a, 0xdb]),
-                Face::Parameters => guid(0x26d9_5c66, 0x80f2, 0x499a, [0xad, 0x54, 0x5a, 0xe7, 0xf0, 0x1c, 0x6d, 0x98]),
+                Face::Effect => guid(0xA410B984_9839_4819_A0BE_2856AE6B3ADB),
+                Face::Parameters => guid(0x26D95C66_80F2_499A_AD54_5AE7F01C6D98),
             };
             if let Err(reply) = ctx.write_or_raise(Va::new(scratch.at(IID_AT)), &iid)? {
                 return Ok(reply);

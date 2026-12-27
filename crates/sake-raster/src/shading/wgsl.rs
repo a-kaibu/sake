@@ -31,12 +31,13 @@ const COMMON: &str = include_str!("wgsl/common.wgsl");
 /// 段の定数のバッファを置く組の番号。
 ///
 /// # 契約
-/// - 後: 頂点は 0、画素は 1 @test(every_step_becomes_valid_wgsl)
+/// - 後: 頂点は 0、画素は 1、計算は 2 @test(every_step_becomes_valid_wgsl)
 #[must_use]
 pub(super) const fn group(stage: Stage) -> u32 {
     match stage {
         Stage::Vertex => 0,
         Stage::Pixel => 1,
+        Stage::Compute => 2,
     }
 }
 
@@ -232,6 +233,8 @@ impl Writer<'_> {
                 self.line(format_args!("}}"));
             }
             Step::Sample(sample) => self.sample(sample),
+            // 計算の段は WGSL に書き直さない (読み手は頂点と画素の段の宣言に無い口への書き込みを受けない)。
+            Step::Store(..) => {}
             Step::Discard(wanted, test) => {
                 let passed = self.passes(*wanted, test);
                 self.line(format_args!("kept = kept & ~(live & {passed});"));

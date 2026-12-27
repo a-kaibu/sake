@@ -34,6 +34,15 @@ pub enum Plan {
     },
 }
 
+/// 移る先と、今の位置。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Seek {
+    /// 移る先。
+    pub target: u64,
+    /// 記述子の位置。
+    pub offset: u64,
+}
+
 impl Reader {
     /// まだ渡していない分。
     #[must_use]
@@ -92,11 +101,11 @@ impl Reader {
         self.pushed.clear();
     }
 
-    /// 記述子が `offset` にあるとき、位置 `target` へ移る方法。
+    /// 記述子の位置から、移る先へ移る方法。
     ///
     /// # 契約
-    /// - 後: `target` が最後に読んだブロックの中なら `Within`、他はブロックの境目へ動かす (`Move` か `Refill`) @test(a_reader_returns_the_file_in_order)
-    pub fn seek(&mut self, target: u64, offset: u64) -> Plan {
+    /// - 後: 移る先が最後に読んだブロックの中なら `Within`、他はブロックの境目へ動かす (`Move` か `Refill`) @test(a_reader_returns_the_file_in_order)
+    pub fn seek(&mut self, Seek { target, offset }: Seek) -> Plan {
         let length = u64::clamped(self.block.len());
         let start = offset.saturating_sub(length);
         if target >= start && target < offset {

@@ -16,7 +16,7 @@ proptest! {
         let color = [channels[0], channels[1], channels[2], 1].map(|value| Real::from_int(i32::from(value)));
         let stops = [0, 1].map(|at| Stop { at: Real::from_int(at), color }).to_vec();
         let gradient = Gradient { stops, gamma: 0, extend: 0, start: [Real::ZERO; 2], end: [Real::from_int(far), Real::ZERO] };
-        let canvas = Canvas { pixels: [32; 2], area: Area::whole([32; 2].into()), matrix: IDENTITY, smooth: false };
+        let canvas = Canvas { pixels: [32; 2], area: Area::whole([32; 2].into()), matrix: IDENTITY, world: IDENTITY, scale: IDENTITY, smooth: false };
         let ramp = Ramp::spread(gradient, &Look::PLAIN, &canvas).map_err(|_| TestCaseError::fail("refused"))?;
         let found = ramp.unrounded(Point { x: at[0], y: at[1] });
         let [red, green, blue] = channels.map(|value| u32::from(value).saturating_mul(255 * 256));

@@ -174,9 +174,9 @@ pub enum MaterialVersion {
 
 /// IDirect3DMaterial・2・3 の IID。
 const MATERIALS: [(MaterialVersion, [u8; 16]); 3] = [
-    (MaterialVersion::First, guid(0x4417_c144, 0x33ad, 0x11cf, [0x81, 0x6f, 0x00, 0x00, 0xc0, 0x20, 0x15, 0x6e])),
-    (MaterialVersion::Second, guid(0x9328_1503, 0x8cf8, 0x11d0, [0x89, 0xab, 0x00, 0xa0, 0xc9, 0x05, 0x41, 0x29])),
-    (MaterialVersion::Third, guid(0xca9c_46f4, 0xd3c5, 0x11d1, [0xb7, 0x5a, 0x00, 0x60, 0x08, 0x52, 0xb3, 0x12])),
+    (MaterialVersion::First, guid(0x4417C144_33AD_11CF_816F_0000C020156E)),
+    (MaterialVersion::Second, guid(0x93281503_8CF8_11D0_89AB_00A0C9054129)),
+    (MaterialVersion::Third, guid(0xCA9C46F4_D3C5_11D1_B75A_00600852B312)),
 ];
 
 impl MaterialVersion {
@@ -200,15 +200,15 @@ pub enum Part {
 }
 
 /// IUnknown の IID。
-const IID_IUNKNOWN: [u8; 16] = guid(0, 0, 0, [0xc0, 0, 0, 0, 0, 0, 0, 0x46]);
+const IID_IUNKNOWN: [u8; 16] = guid(0x00000000_0000_0000_C000_000000000046);
 /// IDirect3DViewport・2・3 の IID。
 const VIEWPORTS: [[u8; 16]; 3] = [
-    guid(0x4417_c146, 0x33ad, 0x11cf, [0x81, 0x6f, 0x00, 0x00, 0xc0, 0x20, 0x15, 0x6e]),
-    guid(0x9328_1500, 0x8cf8, 0x11d0, [0x89, 0xab, 0x00, 0xa0, 0xc9, 0x05, 0x41, 0x29]),
-    guid(0xb0ab_3b61, 0x33d7, 0x11d1, [0xa9, 0x81, 0x00, 0xc0, 0x4f, 0xd7, 0xb1, 0x74]),
+    guid(0x4417C146_33AD_11CF_816F_0000C020156E),
+    guid(0x93281500_8CF8_11D0_89AB_00A0C9054129),
+    guid(0xB0AB3B61_33D7_11D1_A981_00C04FD7B174),
 ];
 /// IDirect3DLight の IID。
-const LIGHT: [u8; 16] = guid(0x4417_c142, 0x33ad, 0x11cf, [0x81, 0x6f, 0x00, 0x00, 0xc0, 0x20, 0x15, 0x6e]);
+const LIGHT: [u8; 16] = guid(0x4417C142_33AD_11CF_816F_0000C020156E);
 
 impl Part {
     /// QueryInterface で IID `iid` を聞くと、自分を渡すか。どの版のビューポートも同じ番地で、光は版が一つ (guest/d3d6ask.golden)。

@@ -10,7 +10,7 @@ use crate::errno::Errno;
 use crate::input::Input;
 use crate::end::{Case, state};
 use crate::mman::{Failure, Waits};
-use crate::signals::{Action, AltStack, Change, Record};
+use crate::signals::{Action, AltStack, Change, Record, Standing};
 
 /// カーネルのシグナルの並びの長さ (sigset_t)。
 pub(super) const SET: u64 = 8;
@@ -103,7 +103,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let new = self.given(new, AltStack::record(self.abi))?.and_then(|bytes| AltStack::read(self.abi, &bytes));
         let before = self.signals.stack(pointer);
         if let Some(new) = new {
-            self.signals.set_stack(pointer, new, smallest_stack(self.abi))?;
+            self.signals.set_stack(new, Standing { pointer, smallest: smallest_stack(self.abi) })?;
         }
         self.give(old, &before.bytes(self.abi))
     }

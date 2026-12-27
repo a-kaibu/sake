@@ -44,13 +44,14 @@ pub const fn mode(flags: u32) -> Option<Mode> {
     Some(Mode { from_cursor: flags & 1 != 0, entire: flags & 2 != 0 })
 }
 
-/// 長さ `size` のバッファの `offset` からの `bytes` を、終端で折り返して二つに分けた長さ。
+/// 長さ `size` のバッファの範囲 `held` を、終端で折り返して二つに分けた長さ。
 ///
 /// # 契約
 /// - 拒む: 長さ 0、バッファより長い要求、終端以降から始まる要求は `None`
-/// - 後: 一つめは終端まで、二つめは先頭からの残り。足すと `bytes` @test(sake::guests dslock::the_default_host_matches_windows) @kani(dsound_lock_split)
+/// - 後: 一つめは終端まで、二つめは先頭からの残り。足すと範囲の長さ @test(sake::guests dslock::the_default_host_matches_windows) @kani(dsound_lock_split)
 #[must_use]
-pub const fn split(size: u32, offset: u32, bytes: u32) -> Option<(u32, u32)> {
+pub const fn split(size: u32, held: Held) -> Option<(u32, u32)> {
+    let Held { at: offset, len: bytes } = held;
     if bytes == 0 || bytes > size || offset >= size {
         return None;
     }

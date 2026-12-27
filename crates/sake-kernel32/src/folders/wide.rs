@@ -7,6 +7,8 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::memory::regions::Region;
+use sake_kernel32_core::counts::Grown;
 use sake_kernel32_core::counts::Cells;
 use sake_kernel32_core::counts::Room;
 use sake::end::End;
@@ -123,11 +125,11 @@ fn get_temp_path_w(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (DataLength,
         bytes.resize(whole.min(ZEROED), 0);
         let mut written = 0_usize;
         while written < whole {
-            let at = u32::try_from(written).ok().and_then(|written| buffer.get().checked_add(written)).ok_or(state("書ける所の終わり"))?;
+            let at = u32::try_from(written).ok().and_then(|written| (Region { base: buffer.get(), len: written }).end()).ok_or(state("書ける所の終わり"))?;
             if let Err(reply) = ctx.write_or_raise(Va::new(at), &bytes)? {
                 return Ok(reply);
             }
-            written = written.saturating_add(bytes.len());
+            written = Grown { len: written, more: bytes.len() }.total();
             bytes = vec![0; Room { capacity: whole, used: written }.left().min(ZEROED)];
         }
     }

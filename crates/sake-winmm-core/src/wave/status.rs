@@ -78,11 +78,11 @@ pub fn status(item: u32, track: Track, info: Info<'_>) -> Status {
     let Info { unit, clip, at, travel } = info;
     let block = u32::from(clip.pcm.block());
     let value = match (item, track) {
-        (STATUS_LENGTH, Track::Whole | Track::Number(1)) => unit.measure(clip.len, clip.rate, block),
+        (STATUS_LENGTH, Track::Whole | Track::Number(1)) => unit.measure(clip.len, crate::unit::Pace { rate: clip.rate, block }),
         (STATUS_LENGTH, Track::Number(_)) => return Status::Fail(Code::OutOfRange),
         (STATUS_POSITION, Track::Start) => 0,
         (_, Track::Number(_) | Track::Start) => return Status::Unmeasured,
-        (STATUS_POSITION, Track::Whole) => unit.measure(at, clip.rate, block),
+        (STATUS_POSITION, Track::Whole) => unit.measure(at, crate::unit::Pace { rate: clip.rate, block }),
         (STATUS_MODE, Track::Whole) => match travel {
             Travel::Stopped { .. } => MODE_STOP,
             Travel::Paused { .. } => MODE_PAUSE,

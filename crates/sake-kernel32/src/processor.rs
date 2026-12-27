@@ -5,6 +5,7 @@
 //! 実機で「答えが同じ処理器の CPUID から決めた値と一致する」ことを測ったもの)。表を二つ持たないので、CPUID が
 //! 名乗る機能と答えが食い違うことは書けない。CPU に依らない番号 (OS が決める番号と x86 に無い番号) は実機の値。
 
+use sake_kernel32_core::counts::Shifted;
 pub(crate) mod numa;
 pub(crate) mod topology;
 
@@ -173,7 +174,7 @@ const fn register(which: Register) -> u32 {
 
 /// 一つのビット。
 const fn bit(value: u32, at: u32) -> bool {
-    match value.checked_shr(at) {
+    match (Shifted { value, by: at }).right() {
         Some(shifted) => shifted & 1 == 1,
         None => false,
     }

@@ -12,6 +12,7 @@ use sake_mac_core::foundation::library::{self as foundation, COREFOUNDATION, FOU
 use sake_mac_core::objc::{self, Definition, Runtime, Slide};
 use sake_macho::{Image, Linking, Registers};
 use sake_mem::guest::len64;
+use sake_geom::Span;
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::calls::Messaging;
@@ -204,7 +205,7 @@ impl Linked {
             }
         }
         if let Some((start, end)) = image.sealed {
-            memory.protect(start, end.saturating_sub(start), READ).map_err(|_| outside(Linkage::Unwritable))?;
+            memory.protect(Span { start, len: end.saturating_sub(start) }, READ).map_err(|_| outside(Linkage::Unwritable))?;
         }
         // 呼ぶ直前の RSP は 16 の倍数で、入口では戻り先の分だけ下
         let pointer = (arguments & !15).saturating_sub(8);
