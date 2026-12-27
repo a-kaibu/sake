@@ -1,4 +1,5 @@
-use super::{Asked, Decision, Desired, Held, MAXIMUM_ALLOWED, Mapping, Member, other_account};
+use super::member::other_account;
+use super::{Asked, Decision, Desired, Held, MAXIMUM_ALLOWED, Mapping};
 
 #[kani::proof]
 fn access_masks() {
