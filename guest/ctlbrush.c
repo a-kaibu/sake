@@ -48,7 +48,7 @@ IMPORT int WINAPI GetBkMode(HANDLE dc);
 IMPORT HANDLE WINAPI GetCurrentObject(HANDLE dc, UINT kind);
 
 #define WIDTH 200
-#define CONTROLS 2
+#define CONTROLS 3
 #define BM_SETSTATE 0x00F3u
 
 typedef struct {
@@ -58,7 +58,7 @@ typedef struct {
     int cy;
 } Item;
 
-static const Item ITEMS[CONTROLS] = {{5, 5, 61, 25}, {80, 5, 60, 24}};
+static const Item ITEMS[CONTROLS] = {{5, 5, 61, 25}, {80, 5, 60, 24}, {5, 40, 60, 24}};
 static HWND window;
 static HWND items[CONTROLS];
 
@@ -81,6 +81,11 @@ static void put_dec(int value) {
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     if (msg == 0x0135u) {
+        /* 三つ目は DC の文字と背景の色も替える。 */
+        if (GetWindowLongA((HWND)lparam, -12) == 102) {
+            SetTextColor((HANDLE)wparam, 0x000000FFu);
+            SetBkColor((HANDLE)wparam, 0x0000FF00u);
+        }
         return (LRESULT)GetStockObject(1);
     }
     return DefWindowProcA(hwnd, msg, wparam, lparam);
@@ -154,6 +159,7 @@ void entry(void) {
     UpdateWindow(window);
     draw(0);
     draw(1);
+    draw(2);
     SetFocus(items[1]);
     UpdateWindow(window);
     draw(0);
