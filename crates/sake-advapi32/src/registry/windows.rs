@@ -75,6 +75,19 @@ pub(super) fn add(registry: &mut Registry, microsoft: KeyId, values: &[Row]) {
     }
 }
 
+/// HKEY_CURRENT_USER の Software\Microsoft の下に、値 TextScaleFactor が無いことだけを知っている Accessibility を足す。
+///
+/// # 契約
+/// - 前: `microsoft` に Accessibility の子は無い @caller
+/// - 後: キーは開けて、TextScaleFactor は無いと答える @test(sake::guests regaccess::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Registry, KeyId))]
+pub(super) fn add_accessibility(registry: &mut Registry, microsoft: KeyId) {
+    let key = registry.add(microsoft, &units("Accessibility"), Known::Partial);
+    if let Some(node) = registry.node_mut(key) {
+        node.absent = vec!["TextScaleFactor".to_owned()];
+    }
+}
+
 /// HKEY_LOCAL_MACHINE に SYSTEM\CurrentControlSet\Control\Session Manager のキーを足す。
 ///
 /// # 契約
