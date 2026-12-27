@@ -36,6 +36,23 @@ impl Stretched {
     }
 }
 
+/// 一つの向きの、描く先の始まりと対応。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Span {
+    /// 描く先の始まりの画素。
+    pub corner: i32,
+    /// 元と描く先の画素の数。
+    pub stretched: Stretched,
+}
+
+impl Span {
+    /// 描く先の画素 `pixel` が写す元の画素。始まりより前と、外は `None`。
+    #[must_use]
+    pub fn source_of(self, pixel: u32) -> Option<u32> {
+        self.stretched.nearest(i64::from(pixel).saturating_sub(i64::from(self.corner)))
+    }
+}
+
 /// 長方形 (x, y, 幅, 高さ) の四つが整数なら、その整数。
 #[must_use]
 pub fn whole_rect(rect: [Real; 4]) -> Option<[i32; 4]> {

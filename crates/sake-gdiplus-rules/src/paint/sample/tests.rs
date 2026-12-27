@@ -1,4 +1,4 @@
-use super::{Stretched, whole_rect};
+use super::{Span, Stretched, whole_rect};
 use proptest::prelude::*;
 use sake_vector::real::Real;
 
@@ -22,6 +22,13 @@ proptest! {
     #[test]
     fn outside_the_drawn_side_nothing_is_read(source in 1u32..100, dest in 1u32..100, offset in -100i64..0) {
         prop_assert_eq!(Stretched { source, dest }.nearest(offset), None);
+    }
+
+    #[test]
+    fn a_span_starts_reading_at_its_corner(corner in -100i32..100, pixel in 0u32..300, side in 1u32..100) {
+        let span = Span { corner, stretched: Stretched { source: side, dest: side } };
+        let want = i64::from(pixel).checked_sub(i64::from(corner)).and_then(|offset| u32::try_from(offset).ok()).filter(|at| *at < side);
+        prop_assert_eq!(span.source_of(pixel), want);
     }
 
     #[test]

@@ -14,7 +14,7 @@ use sake::win::env::abi::Batch;
 use sake_cpu::exec::MemFault;
 use sake_gdiplus_rules::paint::area::{ROUGH, reach};
 use sake_gdiplus_rules::paint::mix::{low_word, recast};
-use sake_gdiplus_rules::paint::sample::{Stretched, whole_rect};
+use sake_gdiplus_rules::paint::sample::{Span, Stretched, whole_rect};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdiplus_rules::pixel::spot::pixel;
 use sake_vector::real::Real;
@@ -44,12 +44,10 @@ const NEAREST: u32 = 5;
 pub(super) struct Placed {
     /// 元の画素。
     plane: Plane,
-    /// 描く先の左上の位置。
-    corner: (i32, i32),
     /// 横の対応。
-    across: Stretched,
+    across: Span,
     /// 縦の対応。
-    down: Stretched,
+    down: Span,
 }
 
 impl Placed {
@@ -61,14 +59,13 @@ impl Placed {
     /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
     #[flux_rs::spec(fn(&Self, &mut Batch, u32, Range<u32>) -> Result<Vec<u32>, MemFault>)]
     pub(super) fn line(&self, memory: &mut Batch<'_, '_>, y: u32, columns: Range<u32>) -> Result<Vec<u32>, MemFault> {
-        let (left, top) = self.corner;
-        let Some(row) = self.down.nearest(i64::from(y).saturating_sub(i64::from(top))) else { return Ok(columns.map(|_| 0).collect()) };
+        let Some(row) = self.down.source_of(y) else { return Ok(columns.map(|_| 0).collect()) };
         let mut bytes = vec![0; self.plane.span(self.plane.width)];
         let (at, _) = self.plane.place(0, row);
         memory.read(at, &mut bytes)?;
         let mut colors = Vec::new();
         for x in columns {
-            let column = self.across.nearest(i64::from(x).saturating_sub(i64::from(left)));
+            let column = self.across.source_of(x);
             let value = column.and_then(|column| pixel(self.plane.format, &bytes, column));
             colors.push(match value {
                 Some(value) => low_word(recast(self.plane.format, PixelFormat::Pargb32, value)),
@@ -136,7 +133,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         return Err(unsupported(api, GdiplusCase::ImageSource));
     }
     let area = reach([left, top, width, height].map(Real::from_int), ROUGH, canvas.size);
-    let ink = Ink::Image(Placed { plane, corner: (left, top), across, down });
+    let ink = Ink::Image(Placed { plane, across: Span { corner: left, stretched: across }, down: Span { corner: top, stretched: down } });
     Ok(match cover_ink(ctx, api, &canvas, &ink, area)? {
         Ok(status) => status.reply(),
         Err(raised) => raised,

@@ -361,15 +361,13 @@ fn paint(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas, bru
 /// - 拒む: [`sheet::open_sheet`] と [`Ink::of`] の拒むもの、kome の失敗なら `End`
 /// - 後: [`paint`] の状態。絵を貸し出しているか画素に触れられなければその答え @test(sake::guests gdipfill::the_default_host_matches_windows)
 fn cover_with(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas, brush: &Brush, reach: Reach) -> Result<Result<Status, Reply>, End> {
-    let cover = match reach {
-        Reach::TooLarge => return Ok(Ok(Status::ValueOverflow)),
-        Reach::Outside => return Ok(Ok(Status::Ok)),
-        Reach::Touches(cover) => cover,
-    };
     let held = &canvas.held;
-    let gamma = matches!(held.quality, 2 | 3);
-    let ink = Ink::of(ctx, api, brush, (held.origin, gamma, held.page.dots()))?;
-    cover_ink(ctx, api, canvas, &ink, Reach::Touches(cover))
+    // 塗る所が無ければ筆の色は決めない
+    let ink = match reach {
+        Reach::Touches(_) => Ink::of(ctx, api, brush, (held.origin, matches!(held.quality, 2 | 3), held.page.dots()))?,
+        Reach::TooLarge | Reach::Outside => Ink::Void,
+    };
+    cover_ink(ctx, api, canvas, &ink, reach)
 }
 
 /// 色 `ink` で、描く先 `canvas` の `reach` の所を塗る。
