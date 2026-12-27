@@ -19,8 +19,6 @@
 //!   ComboBox は DLGC_WANTCHARS | DLGC_WANTARROWS、msctls_progress32 は 0。
 //! - CB_ADDSTRING は足した位置 (0 から)、CB_GETCOUNT は数。PBM_SETPOS は前の位置、PBM_GETPOS は今の位置。
 
-use sake_user32_core::template::bar_edge;
-use sake_user32_core::progress::Bar;
 use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
@@ -108,6 +106,8 @@ const BS_GROUPBOX: u32 = 0x07;
 const ES_MULTILINE: u32 = 0x0004;
 /// ES_AUTOVSCROLL・ES_AUTOHSCROLL・ES_NOHIDESEL・ES_READONLY・ES_MULTILINE・ES_LEFT。
 const EDIT_STYLES: u32 = 0x0004 | 0x0040 | 0x0080 | 0x0100 | 0x0800;
+/// 子のウィンドウの様式で測った上位の旗 (WS_CHILD・WS_VISIBLE・WS_DISABLED・WS_BORDER・WS_GROUP・WS_TABSTOP)。
+const COMMON: u32 = 0x4000_0000 | 0x1000_0000 | 0x0800_0000 | WS_BORDER | 0x0002_0000 | 0x0001_0000;
 /// PBS_SMOOTH。
 const PBS_SMOOTH: u32 = 0x0001;
 /// CBS_DROPDOWN。
@@ -228,7 +228,7 @@ pub enum Kind {
     ThemedProgress {
         /// 棒の状態。
         #[save(1)]
-        bar: Box<Bar>,
+        bar: Box<sake_user32_core::progress::Bar>,
     },
 }
 
@@ -377,8 +377,6 @@ pub struct Surroundings {
 /// - 拒む: 測っていないクラス・様式・拡張の様式、文字のある像の Static、comctl32 の無い msctls_progress32 ならその場合
 /// - 後: Windows 実機 (guest/dialog.golden) の様式の変わり方と種類 @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_control_plan_keeps_the_child_bits)
 pub fn plan(class: &ItemClass, Styles { style, ex_style }: Styles, Surroundings { blank, comctl32, version6 }: Surroundings) -> Result<Plan, User32Case> {
-    /// 子のウィンドウの様式で測った上位の旗 (WS_CHILD・WS_VISIBLE・WS_DISABLED・WS_BORDER・WS_GROUP・WS_TABSTOP)。
-    const COMMON: u32 = 0x4000_0000 | 0x1000_0000 | 0x0800_0000 | WS_BORDER | 0x0002_0000 | 0x0001_0000;
     if style & WS_CHILD == 0 {
         return Err(User32Case::ControlWithoutChildStyle);
     }
@@ -436,17 +434,7 @@ pub fn plan(class: &ItemClass, Styles { style, ex_style }: Styles, Surroundings 
             let style = (style & !WS_VSCROLL) | CBS_HASSTRINGS;
             Ok(Plan { class: SystemClass::ComboBox, style, ex_style, kind: Kind::ComboBox { list: Box::new(List::new(style & CBS_SORT != 0)), dropped: 0 } })
         }
-        ItemClass::Named(name) if *name == PROGRESS_CLASS.encode_utf16().collect::<Vec<u16>>() => {
-            if !comctl32 && !version6 {
-                return Err(User32Case::ProgressWithoutComctl32);
-            }
-            if upper & !COMMON != 0 || body & !PBS_SMOOTH != 0 {
-                return Err(User32Case::UnmeasuredControlStyle);
-            }
-            let ex_style = bar_edge(ex_style, version6);
-            let kind = if version6 { Kind::ThemedProgress { bar: Box::new(Bar::NEW) } } else { Kind::Progress { low: 0, high: 100, pos: 0 } };
-            Ok(Plan { class: SystemClass::Progress, style, ex_style, kind })
-        }
+        ItemClass::Named(_) if bar::progress_class(&class) => bar::plan(Styles { style, ex_style }, Surroundings { blank, comctl32, version6 }),
         ItemClass::ListBox | ItemClass::ScrollBar | ItemClass::Named(_) => Err(User32Case::UnmeasuredControlClass),
     }
 }
@@ -463,15 +451,6 @@ pub const fn created_size(kind: &Kind, size: Size<i32>) -> Size<i32> {
         Kind::EtchedStatic { vertical: true } => Size { width: ETCHED_THICKNESS, height: cy.saturating_sub(ETCHED_THICKNESS) },
         Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } => size,
     }
-}
-
-/// テンプレートの項目のクラス `class` が msctls_progress32 か。
-///
-/// # 契約
-/// - 後: 名前が msctls_progress32 なら真 @test(sake::guests progcc6::the_default_host_matches_windows)
-#[must_use]
-pub fn progress_class(class: &ItemClass) -> bool {
-    matches!(class, ItemClass::Named(name) if *name == PROGRESS_CLASS.encode_utf16().collect::<Vec<u16>>())
 }
 
 /// msctls_progress32 の名前 (小文字。名前は大文字と小文字を区別しない)。
@@ -713,6 +692,7 @@ pub(super) mod typed;
 mod enable;
 pub(super) mod focus;
 pub(super) mod hide;
+pub(super) mod bar;
 pub(super) mod look;
 pub(super) mod messages;
 pub(super) mod paint;

@@ -167,13 +167,8 @@ pub(crate) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> 
     let Some(window) = ctx.dll().window(hwnd.0) else { return Ok(()) };
     let (rect, size, smooth) = (window.window, window.client().size(), window.style & PBS_SMOOTH != 0);
     let kind = control(ctx.dll(), hwnd)?.1.kind.clone();
-    // 版 6 の棒は親に縁を描かず、枠ごと自分の DC に描く。
     if let Kind::ThemedProgress { bar } = kind {
-        let dc = control_dc(ctx, hwnd, false)?;
-        crate::derived::progress::draw(ctx, hwnd, *bar, dc)?;
-        needs::discard_dc(ctx, dc);
-        super::super::needs::present(ctx, hwnd);
-        return Ok(());
+        return super::bar::themed(ctx, hwnd, *bar);
     }
     if matches!(kind, Kind::Progress { .. }) && !smooth {
         return Err(unsupported(API, User32Case::UnmeasuredControlFace));
@@ -188,8 +183,7 @@ pub(crate) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> 
     match kind {
         Kind::Progress { low, high, pos } => {
             let dc = control_dc(ctx, hwnd, false)?;
-            let room = size.0.saturating_sub(2);
-            needs::draw_look(ctx, dc, &look::progress_ops(Size { width: size.0, height: size.1 }, look::progress_length(room, Reach { low, high, pos })))?;
+            needs::draw_look(ctx, dc, &super::bar::classic(Size { width: size.0, height: size.1 }, Reach { low, high, pos }))?;
             needs::discard_dc(ctx, dc);
         }
         Kind::RichEdit { .. } => {

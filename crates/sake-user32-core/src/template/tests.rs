@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{DS_SETFONT, Font, Form, Item, ItemClass, Name, Styles, Template, TemplateError, DlgRect, bar_edge, framing, parse};
+use super::{DS_SETFONT, Font, Form, Item, ItemClass, Name, Styles, Template, TemplateError, DlgRect, framing, parse};
 
 /// 体験版 206195984562 (WinRAR の自己解凍書庫) の RT_DIALOG STARTDLG (言語 1041) の 448 バイト。
 const STARTDLG: [&str; 14] = [
@@ -284,14 +284,5 @@ proptest::proptest! {
         proptest::prop_assert_eq!(kept.style, style & !0xFFFF);
         proptest::prop_assert_eq!(kept.ex_style | (ex_style & 0x0401), ex_style);
         proptest::prop_assert_eq!(kept.ex_style & 0x0401, 0);
-    }
-
-    /// 棒の拡張の様式は二つの縁を外し、版 6 でなければ沈んだ縁一つにする。他の印は変えない。
-    #[test]
-    fn a_bar_keeps_only_its_own_edge(ex_style: u32, themed: bool) {
-        let made = bar_edge(ex_style, themed);
-        proptest::prop_assert_eq!(made & 0x0300, 0);
-        proptest::prop_assert_eq!(made & 0x0002_0000, if themed { ex_style & 0x0002_0000 } else { 0x0002_0000 });
-        proptest::prop_assert_eq!(made & !0x0002_0300, ex_style & !0x0002_0300);
     }
 }
