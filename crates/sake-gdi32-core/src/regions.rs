@@ -128,15 +128,6 @@ pub fn header_rects(header: &[u8; 32]) -> u32 {
     header.as_chunks::<4>().0.get(2).map(|word| u32::from_le_bytes(*word)).absent(Absent::PastEnd, 0)
 }
 
-/// RGNDATAHEADER の矩形の並びのバイト数 (4 語目)。
-///
-/// # 契約
-/// - 後: バイト 12 から 15 のリトルエンディアンの値 @test(the_count_is_the_third_word)
-#[must_use]
-pub fn header_bytes(header: &[u8; 32]) -> u32 {
-    header.as_chunks::<4>().0.get(3).map(|word| u32::from_le_bytes(*word)).absent(Absent::PastEnd, 0)
-}
-
 /// XFORM の 24 バイトが単位行列 (eM11 = eM22 = 1、他は 0) か。
 ///
 /// # 契約

@@ -192,6 +192,12 @@ static void errors(void) {
     saved[2] = 1;
     saved[3] = 4096;
     TOLD("extbigsize", ExtCreateRegion(0, size, saved) != 0);
+    TOLD("extbelow", ExtCreateRegion(0, 47, saved) != 0);
+    saved[2] = 4;
+    TOLD("extthree", ExtCreateRegion(0, 95, saved) != 0);
+    TOLD("extone", ExtCreateRegion(0, 48, saved) != 0);
+    saved[2] = 0;
+    TOLD("extempty", ExtCreateRegion(0, 32, saved) != 0);
     DeleteObject(a);
     DeleteObject(c);
 }
