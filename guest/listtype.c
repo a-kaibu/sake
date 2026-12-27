@@ -459,6 +459,94 @@ static void replied(const char *name, HWND parent, DWORD value) {
     DestroyWindow(list);
 }
 
+static void items(HWND parent, const char *name, char *const *texts, int count) {
+    int at;
+    put("== ");
+    put(name);
+    put("\r\n");
+    logging = FALSE;
+    hold(0, 0);
+    list = CreateWindowExA(0, "SysListView32", "", WS_CHILD | LVS_REPORT, 0, 0, 200, 100, parent, (HMENU)7, GetModuleHandleA(NULL), NULL);
+    column("Name", 120);
+    for (at = 0; at < count; at++) {
+        insert(at, texts[at]);
+    }
+    logging = TRUE;
+    quiet_state(0, LVIS_FOCUSED, LVIS_FOCUSED);
+}
+
+static void rest(HWND parent) {
+    static char bat[] = "bat", bbc[] = "bbc", bird[] = "bird", one[] = "x", upper[] = "\xC9" "clair", lower[] = "\xE9" "tude";
+    static char *const doubled[] = {bat, bbc, bird};
+    static char *const accents[] = {one, upper, lower};
+
+    items(parent, "doubled", doubled, 3);
+    typed("b", 'b');
+    typed("bb", 'b');
+    typed("bbc", 'c');
+    DestroyWindow(list);
+
+    items(parent, "doubled.case", doubled, 3);
+    typed("b", 'b');
+    typed("B", 'B');
+    typed("Bb", 'b');
+    DestroyWindow(list);
+
+    items(parent, "accents", accents, 3);
+    typed("e9", 0xE9u);
+    typed("e9.e9", 0xE9u);
+    typed("e9.e9.C9", 0xC9u);
+    DestroyWindow(list);
+
+    begin("ctrl.between", parent, LVS_REPORT);
+    typed("c", 'c');
+    hold(0, 1);
+    typed("ctrl.x", 'x');
+    hold(0, 0);
+    typed("h", 'h');
+    DestroyWindow(list);
+
+    begin("keydown.answered", parent, LVS_REPORT);
+    typed("c", 'c');
+    keyed = 1;
+    put("down:\r\n");
+    line("  answer", (DWORD)SendMessageA(list, 0x0100u, 0x28, 1));
+    keyed = 0;
+    typed("h", 'h');
+    DestroyWindow(list);
+
+    begin("delete.between", parent, LVS_REPORT);
+    typed("c", 'c');
+    logging = FALSE;
+    SendMessageA(list, LVM_DELETEITEM, 10, 0);
+    logging = TRUE;
+    typed("h", 'h');
+    DestroyWindow(list);
+
+    begin("insert.between", parent, LVS_REPORT);
+    typed("c", 'c');
+    logging = FALSE;
+    insert(0, "zed");
+    logging = TRUE;
+    typed("h", 'h');
+    DestroyWindow(list);
+
+    begin("click.between", parent, LVS_REPORT);
+    typed("c", 'c');
+    put("click:\r\n");
+    PostMessageA(list, 0x0202u, 0, 0x00320096);
+    line("  answer", (DWORD)SendMessageA(list, 0x0201u, 1, 0x00320096));
+    states();
+    typed("h", 'h');
+    DestroyWindow(list);
+
+    begin("chain", parent, LVS_REPORT);
+    posted("c", 'c', 0);
+    posted("h", 'h', 700);
+    posted("e", 'e', 700);
+    DestroyWindow(list);
+}
+
 static void more(HWND parent) {
     static const WPARAM keys[] = {0x28, 0x26, 0x25, 0x27, 0x24, 0x23, 0x21, 0x22, 0x20, 0x0D, 0x1B, 0x09, 0x08, 0x2E, 0x2D, 0x71, 0x10, 0x11, 0x14, 0x43};
     static char names[] = "keydown.00";
@@ -517,6 +605,7 @@ static void more(HWND parent) {
     later("wait.1100", parent, 1100);
     later("wait.1500", parent, 1500);
     later("wait.2200", parent, 2200);
+    rest(parent);
     line("double.click", GetDoubleClickTime());
 }
 
