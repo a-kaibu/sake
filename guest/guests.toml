@@ -13417,6 +13417,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dde3"
+about = "DDEML の文字コードと実体をまたぐ解放を読むゲスト (`guest/dde3.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dpimetrics"
 about = "DPI を指定する寸法・窓の枠・システムの設定の関数 (`guest/dpimetrics.c`)。"
 golden = true
