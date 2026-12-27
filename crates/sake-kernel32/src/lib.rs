@@ -211,6 +211,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &processor::numa::APIS,
     &processor::topology::APIS,
     &relocate::APIS,
+    &relocate::ex::APIS,
     &resupdate::APIS,
     &seek::APIS,
     &semaphore::APIS,

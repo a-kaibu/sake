@@ -292,6 +292,7 @@ GetUserDefaultUILanguage@0
 GetVersion@0
 GetVersionExA@4
 GetVersionExW@4
+GetProductInfo@20
 GetVolumeInformationA@32
 GetVolumeInformationW@32
 GetWindowsDirectoryA@8

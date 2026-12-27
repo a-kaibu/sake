@@ -2,6 +2,8 @@
 
 mod instructions;
 
+mod atomics;
+
 mod words;
 
 use self::words::{read, integer, paired, write, unary, binary};
@@ -10,8 +12,8 @@ mod operand;
 
 use self::operand::{Operand, ZERO, LITERAL, thread};
 
-use super::{Binary, Lod, Moved, PARTS, Place, Read, Recipe, Sample, Stage, Step, System, Unary, Value, Write, Binding, Layout, Shared, Source, Space};
-use sake_num::host_len;
+use super::{Binary, Lod, Moved, PARTS, Place, Read, Recipe, Sample, Stage, Step, System, Unary, Value, Write, Binding, Layout, Shared, Source, Space, Atomic};
+use sake_num::{Absent, OrAbsent as _, host_len};
 mod declared;
 use declared::Declared;
 
