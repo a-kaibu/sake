@@ -77,7 +77,7 @@ impl Parser {
         }
         let picked = swizzle(&self.word()?, named.kind.components()).ok_or(Refused::Invalid)?;
         let twice = picked.chars().enumerate().any(|(at, one)| picked.chars().skip(at.saturating_add(1)).any(|other| other == one));
-        let kind = Kind::of_components(picked.len()).filter(|_| !twice && named.kind != Kind::Float).ok_or(Refused::Invalid)?;
+        let kind = Kind::of_components(picked.len()).filter(|_| !twice && named.kind.is_vector()).ok_or(Refused::Invalid)?;
         Ok((format!("{}.{picked}", named.text), kind))
     }
 
@@ -92,16 +92,38 @@ impl Parser {
             }
         }
         self.expect(b")")?;
+        if let Some(order) = kind.order() {
+            return self.matrix(kind, order, parts);
+        }
         let total = parts.iter().fold(0_usize, |sum, part| sum.saturating_add(usize::from(part.kind.components())));
-        let plain = parts.iter().all(|part| part.kind != Kind::Mat4);
+        let plain = parts.iter().all(|part| part.kind.order().is_none());
         // 一つの小数はベクトルの全ての成分になる。他は、成分の数がちょうど合うものだけを読む。
         let spread = parts.len() == 1 && total == 1;
-        if plain && kind != Kind::Mat4 && (spread || total == usize::from(kind.components())) {
+        if plain && (spread || total == usize::from(kind.components())) {
             Ok(Expr { node: Node::Build(parts), kind })
         } else if plain && !spread && total < usize::from(kind.components()) {
             Err(Refused::Invalid)
         } else {
             Err(Refused::Type)
+        }
+    }
+
+    /// 行列の組み立て。一つの数は対角、行列は大きさを変えた写し (1.20 から)、他は列の順に成分を並べる。
+    fn matrix(&self, kind: Kind, order: u8, parts: Vec<Expr>) -> Result<Expr, Refused> {
+        let lone = parts.len() == 1;
+        if let Some(from) = parts.iter().find_map(|part| part.kind.order()) {
+            // 行列の引数は、他の引数と並べられない。
+            return match parts.into_iter().next() {
+                Some(part) if lone && self.version == Version::V120 => Ok(Expr { node: Node::Resized { value: Box::new(part), from, to: order }, kind }),
+                _ => Err(Refused::Invalid),
+            };
+        }
+        let total = parts.iter().fold(0_usize, |sum, part| sum.saturating_add(usize::from(part.kind.components())));
+        match parts.as_slice() {
+            [one] if total == 1 => Ok(Expr { node: Node::Diagonal(Box::new(one.clone()), order), kind }),
+            _ if total == usize::from(kind.components()) => Ok(Expr { node: Node::Columns(parts), kind }),
+            _ if total < usize::from(kind.components()) => Err(Refused::Invalid),
+            _ => Err(Refused::Type),
         }
     }
 
@@ -149,7 +171,7 @@ impl Parser {
     fn postfix(&mut self, depth: u8) -> Result<Expr, Refused> {
         let mut value = self.primary(depth)?;
         while self.eat(b".") {
-            let vector = matches!(value.kind, Kind::Vec2 | Kind::Vec3 | Kind::Vec4);
+            let vector = value.kind.is_vector();
             let picked = swizzle(&self.word()?, value.kind.components()).filter(|_| vector).ok_or(Refused::Invalid)?;
             let kind = Kind::of_components(picked.len()).ok_or(Refused::Invalid)?;
             value = Expr { node: Node::Pick(Box::new(value), picked), kind };

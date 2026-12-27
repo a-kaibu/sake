@@ -25,7 +25,7 @@ pub(super) struct Classes {
 
 impl Classes {
     pub(super) const fn new(framework: &Framework) -> Classes {
-        let [string, constant] = &framework.classes;
+        let [string, constant, ..] = &framework.classes;
         Classes { string: [string.at, string.meta], constant: [constant.at, constant.meta] }
     }
 }

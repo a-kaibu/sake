@@ -94,6 +94,7 @@ compare=0x00000000
 ordinal=0x00000002
 lower=alpha
 character=0x00000071
+cat=alphaBeta
 combined=C:\dir\file.txt
 extension=.txt
 base=file.txt

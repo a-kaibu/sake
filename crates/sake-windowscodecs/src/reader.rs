@@ -243,6 +243,25 @@ impl calls::Listings for Windowscodecs {
         listing.at = 0;
         true
     }
+
+    fn position(&self, at: u32) -> Option<calls::Position> {
+        let Some(Object::Names(listing)) = self.objects.kind_ref(at) else { return None };
+        let source = &listing.source;
+        let len = match source.meta.block(source.place) {
+            Some(block) => block.items.len(),
+            None => source.meta.entries.len(),
+        };
+        let Some(Object::Decoder(decoding)) = self.objects.kind_ref(source.owner) else { return None };
+        let asked = decoding.asked.get(&source.picture)?;
+        let read = if source.place == Place::Whole { calls::Read::Reached(asked.reached) } else { calls::Read::Opened(asked.opened.contains(&source.place)) };
+        Some(calls::Position { at: listing.at, len, read })
+    }
+
+    fn advance(&mut self, at: u32, to: usize) {
+        if let Some(Object::Names(listing)) = self.objects.kind_mut(at) {
+            listing.at = to;
+        }
+    }
 }
 
 /// IWICMetadataQueryReader::GetMetadataByName。

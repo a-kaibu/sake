@@ -14,7 +14,7 @@ use crate::common::table::Object;
 use crate::common::{DEFAULT_LIGHT, LIGHT, LIGHT_ON};
 
 /// 装置の番地。
-const DEVICE: ComObject = ComObject(1);
+pub(crate) const DEVICE: ComObject = ComObject(1);
 
 /// ゲストのメモリの番地と長さ。
 const AT: u32 = 0x1000;
@@ -24,15 +24,22 @@ const LENGTH: usize = 0x800;
 const EXTENT: Extent = Extent { width: 32, height: 24 };
 
 /// 装置 1 つか、装置でないもの。
-enum Thing {
-    Device { state: State, clip: [u32; 2], palettes: BTreeMap<u32, Vec<u32>> },
+pub(crate) enum Thing {
+    Device { state: State, clip: [u32; 2], palettes: BTreeMap<u32, Vec<u32>>, gamma: Option<Vec<u8>> },
     Other,
+}
+
+impl Thing {
+    /// 初めの装置。
+    pub(crate) fn device() -> Thing {
+        Thing::Device { state: State::default(), clip: [0; 2], palettes: BTreeMap::new(), gamma: None }
+    }
 }
 
 impl Deviced for Thing {
     fn device(&mut self) -> Option<Parts<'_>> {
         match self {
-            Thing::Device { state, clip, palettes } => Some(Parts { state, clip_status: clip, palettes, target: TARGET }),
+            Thing::Device { state, clip, palettes, gamma } => Some(Parts { state, clip_status: clip, palettes, gamma, target: TARGET }),
             Thing::Other => None,
         }
     }
@@ -43,7 +50,7 @@ impl Deviced for Thing {
 }
 
 /// 描く先の番地。
-const TARGET: u32 = 9;
+pub(crate) const TARGET: u32 = 9;
 
 /// 表と、ゲストのメモリ。
 struct World {
@@ -53,7 +60,7 @@ struct World {
 
 impl World {
     fn new() -> World {
-        let device = Thing::Device { state: State::default(), clip: [0; 2], palettes: BTreeMap::new() };
+        let device = Thing::device();
         let objects = [(DEVICE.0, Object::new(1, None, device)), (TARGET, Object::new(1, None, Thing::Other))].into_iter().collect();
         World { objects, env: (AT..).take(LENGTH).map(|at| (at, 0)).collect() }
     }

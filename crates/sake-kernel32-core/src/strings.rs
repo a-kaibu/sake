@@ -1,4 +1,4 @@
-//! 文字列の関数 (`lstrcpyA`・`lstrcpyW`・`lstrcpynA`・`lstrcpynW`・`lstrlenA`・`lstrlenW`・`lstrcatA`)。
+//! 文字列の関数 (`lstrcpyA`・`lstrcpyW`・`lstrcpynA`・`lstrcpynW`・`lstrlenA`・`lstrlenW`・`lstrcatA`・`lstrcatW`)。
 //!
 //! Windows はこれらを例外を捕まえる枠の中で一単位ずつ読み書きし、読めない・書けないアドレスに
 //! 着いたらそこで止めて 0 (NULL) を返す。止まるまでに書いたバイトは残る (guest/lstr.golden の
@@ -87,18 +87,20 @@ fn counted(units: Result<u32, Halt>) -> Result<Answer, Halt> {
 
 /// 書き先の終わりの 0 を探し、読み元を終わりの 0 まで読み切ってから、後ろのバイトから順に書く。
 /// Windows は読み元が途中で読めなければ何も書かず (guest/lstr.golden の cat.edge_from)、書き先の後ろが
-/// 書けなければ前のバイトも書かない (cat.edge)。lstrcpyA が前から書いて着いた所まで残すのと違う。
-fn append(guest: &mut Guest<'_>, to: Va, from: Va) -> Result<(), Halt> {
-    let end = At { base: to.get(), offset: length::<1>(guest, to)? }.address();
+/// 書けなければ前のバイトも書かない (cat.edge)。lstrcpyA が前から書いて着いた所まで残すのと違う。lstrcatW も同じ
+/// (guest/lstrw.golden の cat.edge と cat.edge_from)。
+fn append<const N: usize>(guest: &mut Guest<'_>, to: Va, from: Va) -> Result<(), Halt> {
+    let size: u32 = if N == 1 { 1 } else { 2 };
+    let end = At { base: to.get(), offset: length::<N>(guest, to)?.wrapping_mul(size) }.address();
     let mut tail = Vec::new();
     let mut at = from;
     loop {
-        let [byte] = guest.read::<1>(at)?;
-        tail.push(byte);
-        if byte == 0 {
+        let unit = guest.read::<N>(at)?;
+        tail.extend_from_slice(&unit);
+        if unit == [0; N] {
             break;
         }
-        at = next::<1>(at);
+        at = next::<N>(at);
     }
     for order in 0..tail.len() {
         if let Some((place, byte)) = backward_write(end, &tail, order) {
@@ -177,7 +179,19 @@ pub fn lstrcpyn_w(mut guest: Guest<'_>, (to, from, Capacity(count)): (TextOut<Wi
 /// # 契約
 /// - 後: 上の通り @test(an_append_writes_nothing_from_an_unreadable_source) @test(sake::guests lstr::the_default_host_matches_windows)
 pub fn lstrcat_a(mut guest: Guest<'_>, (to, from): (TextOut<Ansi>, TextIn<Ansi>)) -> Result<Answer, Halt> {
-    answer(append(&mut guest, to.va(), from.va()), to.va())
+    answer(append::<1>(&mut guest, to.va(), from.va()), to.va())
+}
+
+/// `lstrcatW`: 2 バイトの単位で [`lstrcat_a`] と同じ。
+///
+/// # Errors
+///
+/// 内部の障害。
+///
+/// # 契約
+/// - 後: 上の通り @test(a_wide_append_keeps_the_units) @test(sake::guests lstrw::the_default_host_matches_windows)
+pub fn lstrcat_w(mut guest: Guest<'_>, (to, from): (TextOut<Wide>, TextIn<Wide>)) -> Result<Answer, Halt> {
+    answer(append::<2>(&mut guest, to.va(), from.va()), to.va())
 }
 
 /// `lstrlenA`: バイトの数。

@@ -19,6 +19,7 @@ const COUNT: u32 = 0x4800;
 struct One {
     path: Vec<u16>,
     rewound: bool,
+    position: Position,
 }
 
 impl Listings for One {
@@ -30,7 +31,17 @@ impl Listings for One {
         self.rewound |= at == THIS.0;
         at == THIS.0
     }
+
+    fn position(&self, at: u32) -> Option<Position> {
+        (at == THIS.0).then_some(self.position)
+    }
+
+    fn advance(&mut self, _at: u32, to: usize) {
+        self.position.at = to;
+    }
 }
+
+const START: Position = Position { at: 0, len: 0, read: Read::Reached(0) };
 
 struct World(BTreeMap<u32, u8>);
 
@@ -55,7 +66,7 @@ proptest! {
     /// 居場所は、全体なら "/"。数は終わりの 0 を含み、置き場が足りなければ何も書かない。
     #[test]
     fn the_reader_tells_its_place(path in prop::collection::vec(1_u16..100, 0..6), room in 0_u32..10, text in any::<bool>(), count in any::<bool>()) {
-        let mut one = One { path: path.clone(), rewound: false };
+        let mut one = One { path: path.clone(), rewound: false, position: START };
         let mut spelled = if path.is_empty() { vec![u16::from(b'/')] } else { path };
         spelled.push(0);
         let len = u32::try_from(spelled.len()).unwrap();
@@ -78,7 +89,7 @@ proptest! {
     /// 列挙でない物の Reset は止まる。
     #[test]
     fn reset_rewinds_only_a_listing(other in any::<u32>()) {
-        let mut one = One { path: Vec::new(), rewound: false };
+        let mut one = One { path: Vec::new(), rewound: false, position: START };
         let mut world = World::new();
         let answered = world.call(&mut one, |state| reset(state, (ComObject(other),)));
         let stopped = Err(Halt::Refused(WindowscodecsCase::NotWicObject.into()));
@@ -86,5 +97,25 @@ proptest! {
         prop_assert_eq!(one.rewound, other == THIS.0);
         prop_assert_eq!(world.call(&mut one, |state| reset(state, (THIS,))), Ok(0));
         prop_assert!(one.rewound);
+    }
+
+    /// 進めるのは並びの中だけで、読んでいない所へは進まない。
+    #[test]
+    fn skip_moves_only_over_what_was_read(at in 0_usize..6, len in 0_usize..6, count in 0_u32..8, reached in 0_usize..6, whole in any::<bool>(), opened in any::<bool>()) {
+        let read = if whole { Read::Reached(reached) } else { Read::Opened(opened) };
+        let mut one = One { path: Vec::new(), rewound: false, position: Position { at, len, read } };
+        let mut world = World::new();
+        let answered = world.call(&mut one, |state| skip(state, (THIS, DataLength(count))));
+        let to = at.wrapping_add(usize::try_from(count).unwrap());
+        let seen = if whole { reached >= to } else { opened };
+        let expected = if to > len {
+            Err(Halt::Refused(WindowscodecsCase::SkippedPast.into()))
+        } else if count != 0 && !seen {
+            Err(Halt::Refused(WindowscodecsCase::Metadata.into()))
+        } else {
+            Ok(0)
+        };
+        prop_assert_eq!(one.position.at, if expected == Ok(0) { to } else { at });
+        prop_assert_eq!(answered, expected);
     }
 }
