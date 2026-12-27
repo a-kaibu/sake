@@ -32,10 +32,10 @@ static const KEY KEY_ID = {APP_FORMAT, 5};
 static const KEY KEY_COMMAND = {APP_FORMAT, 2};
 static const KEY KEY_NAME = {APP_FORMAT, 4};
 static const KEY KEY_PIN = {APP_FORMAT, 9};
-static const KEY KEY_OWN = {{0x11111111, 0x2222, 0x3333, {1, 2, 3, 4, 5, 6, 7, 8}}, 7};
+static const KEY KEY_ICON = {APP_FORMAT, 3};
+static const KEY KEY_HIDE = {APP_FORMAT, 8};
 
 #define VT_EMPTY 0
-#define VT_UI4 19
 #define VT_BOOL 11
 #define VT_LPWSTR 31
 #define MARK 1234u
@@ -200,17 +200,17 @@ void entry(void) {
     set("set command", store, &KEY_COMMAND, VT_LPWSTR, (DWORD)command);
     set("set name", store, &KEY_NAME, VT_LPWSTR, (DWORD)command);
     set("set pin", store, &KEY_PIN, VT_BOOL, 0xFFFF);
-    set("set own", store, &KEY_OWN, VT_UI4, 42);
-    count("count five", store);
-    for (i = 0; i < 6; i++) {
+    set("set icon", store, &KEY_ICON, VT_LPWSTR, (DWORD)command);
+    set("set hide", store, &KEY_HIDE, VT_BOOL, 0);
+    count("count six", store);
+    for (i = 0; i < 7; i++) {
         at("at", store, i);
     }
     get("get pin", store, &KEY_PIN, NULL);
-    get("get own", store, &KEY_OWN, NULL);
-    set("set id as number", store, &KEY_ID, VT_UI4, 7);
-    get("get id after number", store, &KEY_ID, id);
-    set("set pin as text", store, &KEY_PIN, VT_LPWSTR, (DWORD)command);
-    get("get pin after text", store, &KEY_PIN, command);
+    get("get hide", store, &KEY_HIDE, NULL);
+    get("get icon", store, &KEY_ICON, command);
+    set("set empty text on existing", store, &KEY_ID, VT_LPWSTR, (DWORD)L"");
+    get("get id after empty", store, &KEY_ID, id);
     set("remove name", store, &KEY_NAME, VT_EMPTY, 0);
     get("get removed", store, &KEY_NAME, NULL);
     set("remove unset", store, &KEY_NAME, VT_EMPTY, 0);

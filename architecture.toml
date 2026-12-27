@@ -1158,8 +1158,8 @@ process_globals = []
 
 [component.sake-shell32-core]
 about = "shell32 の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["sake-core", "sake-winapi", "sake-comctl32-core", "sake-num", "flux-rs", "sake-save"]
-optional = ["proptest", "kome", "sake-ordered"]
+dependencies = ["sake-core", "sake-winapi", "sake-comctl32-core", "sake-num", "flux-rs", "sake-save", "sake-ordered"]
+optional = ["proptest", "kome"]
 unsafe = false
 host_io = []
 io_paths = []
