@@ -469,6 +469,6 @@ fn run_talks_to_a_server_outside() {
     let exe = dir.join("winfetch.exe");
     let out = exits(&["run".as_ref(), exe.as_os_str(), "--".as_ref(), address.as_ref(), tcp.as_ref(), udp.as_ref()], 0).unwrap();
     let stdout = String::from_utf8_lossy(&out.stdout).replace('\r', "");
-    assert_eq!(stdout, "connect=0\nsend=5\nshutdown=0\nstream pong\nsendto=8\nrecvfrom=6\ndatagram answer\n", "{}", String::from_utf8_lossy(&out.stderr));
+    assert_eq!(stdout, "getaddrinfo=0\nconnect=0\nsend=5\nshutdown=0\nstream pong\nsendto=8\nrecvfrom=6\ndatagram answer\n", "{}", String::from_utf8_lossy(&out.stderr));
     assert_eq!(server.join().unwrap(), (b"ping\n".to_vec(), b"question".to_vec()));
 }

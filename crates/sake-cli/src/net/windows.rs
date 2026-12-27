@@ -9,13 +9,17 @@ use sake::win::leaf::Bell;
 use sake_windows::All;
 
 use super::{Alias, Network, broken};
+use super::names::{Lookups, Resolve};
 
 /// Windows の実行の外との接続の全て。
-pub(crate) struct Outside<C>(Network<C, u64, u64, u64>);
+pub(crate) struct Outside<C> {
+    network: Network<C, u64, u64, u64>,
+    names: Lookups,
+}
 
 impl<C: Fn(SocketAddr) -> io::Result<TcpStream> + Clone + Send + 'static> Outside<C> {
-    pub(crate) fn new(connect: C) -> Outside<C> {
-        Outside(Network::new(connect, Alias::default()))
+    pub(crate) fn new(connect: C, resolve: Resolve) -> Outside<C> {
+        Outside { network: Network::new(connect, Alias::default()), names: Lookups::new(resolve) }
     }
 }
 
@@ -30,7 +34,9 @@ const fn ended(stalled: sake_files::Stalled) -> End {
 impl<C: Fn(SocketAddr) -> io::Result<TcpStream> + Clone + Send + 'static> Courier<All> for Outside<C> {
     fn carry(&mut self, leaves: &mut All) -> Result<Vec<Bell>, End> {
         let network = leaves.network();
-        let moved = self.0.pump(network.wire()).map_err(ended)?;
+        let wire = network.wire();
+        let pumped = self.network.pump(wire).map_err(ended)?;
+        let moved = self.names.pump(wire) || pumped;
         Ok(if moved { network.bells() } else { Vec::new() })
     }
 
@@ -41,7 +47,10 @@ impl<C: Fn(SocketAddr) -> io::Result<TcpStream> + Clone + Send + 'static> Courie
     fn drain(&mut self, leaves: &mut All) -> Result<(), End> {
         let wire = leaves.network().wire();
         // (終わる直前に送った伝文は、接続が無くても運ぶ)
-        self.0.pump(wire).map_err(ended)?;
-        self.0.drain(wire).map_err(ended)
+        self.network.pump(wire).map_err(ended)?;
+        self.network.drain(wire).map_err(ended)
     }
 }
+
+#[cfg(test)]
+mod tests;
