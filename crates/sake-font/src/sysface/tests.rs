@@ -305,6 +305,19 @@ fn the_fonts_of_windows_turn_their_programs_off_below_9_pixels() {
     assert_eq!([off("msgothic.ttc", 8), off("msgothic.ttc", 255), off("msgothic.ttc", 256)], [false, false, true]);
 }
 
+/// CI の Windows の測定: 複合のグリフの命令は、大きさを掛けたままの送り幅の端との距離を見る。
+#[test]
+fn a_composite_measures_from_the_unrounded_advance() {
+    let file = FontFile::parse(&sake_testkit::machine_font("micross.ttf").unwrap()).unwrap();
+    let face = &file.faces[0];
+    let width = |ch: char, ppem: u32| {
+        let (_, glyph) = *face.cmap.iter().find(|(code, _)| *code == u32::from(ch)).unwrap();
+        file.instructed_advance(face, glyph, Ppem { wide: ppem, tall: ppem }).unwrap()
+    };
+    assert_eq!([110, 111, 112].map(|ppem| width('i', ppem)), [24, 24, 25]);
+    assert_eq!([110, 111, 112].map(|ppem| width('\u{ef}', ppem)), [24, 25, 25]);
+}
+
 #[test]
 fn glyphs_without_instructions_are_plain() {
     let file = FontFile::parse(&sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();

@@ -131,10 +131,12 @@ impl Machine<'_> {
         scaled(first, 1, SIXTEENTH)?.checked_mul(SIXTEENTH)
     }
 
-    /// 部品の測り方を持たない複合のグリフの、送り幅の端 `units` (em の単位) を置く座標: 画素の境。自然な測り方は 1/16 画素の境。
-    pub(super) fn composite_side(&self, units: i64) -> Option<i64> {
+    /// 部品の測り方を持たない複合のグリフの、送り幅の端 `units` (em の単位) を置く座標の組 [元の位置, 今の位置]。元は大きさを掛けたまま、
+    /// 今は画素の境 (自然な測り方は 1/16 画素の境) に丸める。
+    pub(super) fn composite_side(&self, units: i64) -> Option<[i64; 2]> {
         let first = scaled(units, self.ppem.wide.checked_mul(PIXEL)?, self.upm)?;
-        if self.raster == Raster::Natural { Machine::fine_side(first) } else { scaled(first, 1, PIXEL)?.checked_mul(PIXEL) }
+        let now = if self.raster == Raster::Natural { Machine::fine_side(first)? } else { scaled(first, 1, PIXEL)?.checked_mul(PIXEL)? };
+        Some([first, now])
     }
 
     /// 寄せる前の送り幅の始まりを SHPIX が横へ動かすなら、始まりの代わりに終わりを動かして比を直し、真を答える。
