@@ -15242,9 +15242,8 @@ golden = true
 codepage = 1252
 
 [[guest]]
-name = "d3dxfxc"
-about = "コンパイル済みの効果を読むゲストの入力を、D3DXCreateEffectCompiler で作るゲスト (`guest/d3dxfxc.c`)。"
+name = "d3dxfx"
+about = "D3DXCreateEffect でコンパイル済みの効果を読み、ID3DXEffect の問い合わせの方法を呼ぶゲスト (`guest/d3dxfx.c`)。"
 golden = true
-behaviors = "none"
-safeseh = false
 codepage = 1252
+safeseh = false
