@@ -39,6 +39,8 @@ pub enum SystemClass {
     PopupMenu,
     /// ToolbarWindow32 (comctl32。手続きは sakecomctl32 の ToolbarProc)。
     Toolbar,
+    /// ReBarWindow32 (comctl32。手続きは sakecomctl32 の RebarProc)。
+    Rebar,
 }
 
 impl SystemClass {
@@ -63,6 +65,7 @@ impl SystemClass {
             Self::Screen => b"VideoRenderer",
             Self::PopupMenu => b"#32768",
             Self::Toolbar => b"ToolbarWindow32",
+            Self::Rebar => b"ReBarWindow32",
         }
     }
 
@@ -83,7 +86,7 @@ impl SystemClass {
             Self::Progress => Some(0x80A0),
             Self::Tab => Some(0x80A1),
             Self::PopupMenu => Some(0x8000),
-            Self::Toolbar | Self::ListView | Self::RichEdit | Self::RichEdit20A | Self::RichEdit20W | Self::Screen => None,
+            Self::Toolbar | Self::Rebar | Self::ListView | Self::RichEdit | Self::RichEdit20A | Self::RichEdit20W | Self::Screen => None,
         }
     }
 
@@ -96,13 +99,15 @@ impl SystemClass {
         match self {
             Self::Dialog => 30,
             Self::Toolbar | Self::Tab | Self::RichEdit | Self::RichEdit20A | Self::RichEdit20W => 4,
-            Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress | Self::ListView | Self::Screen | Self::PopupMenu => 0,
+            Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress | Self::ListView | Self::Screen | Self::PopupMenu | Self::Rebar => 0,
         }
     }
 }
 
 /// sakecomctl32 の帯の手続き。
 const TOOLBAR_PROC: &str = "ToolbarProc";
+/// sakecomctl32 の帯の入れ物の手続き。
+const REBAR_PROC: &str = "RebarProc";
 
 /// クラス `class` を (無ければ) 登録し、(アトム、手続きの番地) を返す。
 ///
@@ -132,6 +137,7 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         SystemClass::Tab => crate::needs::api_gate(ctx, Dll::Sakeuser32, crate::sysclass::TAB_PROC)?,
         SystemClass::ListView => crate::needs::api_gate(ctx, Dll::Sakeuser32, crate::sysclass::LIST_PROC)?,
         SystemClass::Toolbar => crate::needs::api_gate(ctx, Dll::Sakecomctl32, TOOLBAR_PROC)?,
+        SystemClass::Rebar => crate::needs::api_gate(ctx, Dll::Sakecomctl32, REBAR_PROC)?,
         SystemClass::Progress | SystemClass::RichEdit20W | SystemClass::Screen | SystemClass::PopupMenu => crate::needs::api_gate(ctx, Dll::Sakeuser32, CONTROL_PROC)?,
     };
     let atom = match class.atom() {
@@ -143,11 +149,11 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         SystemClass::Tab => (crate::sysclass::TAB_STYLE, crate::sysclass::BTNFACE_BACKGROUND),
         // CS_DROPSHADOW | CS_SAVEBITS | CS_DBLCLKS (guest/menudraw.golden)。
         SystemClass::PopupMenu => (0x0002_0808, 0),
-        SystemClass::Toolbar => (crate::sysclass::TOOLBAR_STYLE, crate::sysclass::TOOLBAR_BACKGROUND),
+        SystemClass::Toolbar | SystemClass::Rebar => (crate::sysclass::TOOLBAR_STYLE, crate::sysclass::TOOLBAR_BACKGROUND),
         SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::ListView | SystemClass::Screen => (0, 0),
     };
     let entry = Class {
-        encoding: if class == SystemClass::Toolbar { Encoding::Wide } else { Encoding::Ansi }, key: key.into_boxed_slice(), name: class.name().to_vec(), atom, instance: 0, proc_addr,
+        encoding: if matches!(class, SystemClass::Toolbar | SystemClass::Rebar) { Encoding::Wide } else { Encoding::Ansi }, key: key.into_boxed_slice(), name: class.name().to_vec(), atom, instance: 0, proc_addr,
         style, window_extra: class.window_extra(), icons: crate::class::icon::ClassIcons::NONE, background, cursor: 0, menu_name: None, windows: Usage::default(),
     };
     ctx.dll_mut().local.classes.insert(atom, entry);
@@ -162,8 +168,13 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
 /// - 後: クラスがあればそのアトム @test(sake::guests toolbar::the_default_host_matches_windows) @test(sake::guests childwin::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`ensure_class`] の失敗
 pub(crate) fn system_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, key: &[u8], instance: u32) -> Result<Option<u16>, End> {
-    if key == b"TOOLBARWINDOW32" && crate::needs::comctl32_loaded(ctx) {
-        return ensure_class(ctx, SystemClass::Toolbar).map(|(atom, _)| Some(atom));
+    let common = match key {
+        b"TOOLBARWINDOW32" => Some(SystemClass::Toolbar),
+        b"REBARWINDOW32" => Some(SystemClass::Rebar),
+        _ => None,
+    };
+    if let Some(class) = common.filter(|_| crate::needs::comctl32_loaded(ctx)) {
+        return ensure_class(ctx, class).map(|(atom, _)| Some(atom));
     }
     crate::api::module_class(ctx, api, key, instance)
 }
