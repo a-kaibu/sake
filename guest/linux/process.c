@@ -4119,6 +4119,150 @@ static void fixed_files(void) {
 }
 
 // `uname` と同じ名前を書く設定と、経路の表の見出し。
+struct mapped_line { word start, end, offset, inode, column; char rights[5], name[128]; int found; };
+
+static char maps_text[65536];
+
+static word hex_of(const char **at) {
+    word value = 0;
+    for (;; (*at)++) {
+        char letter = **at;
+        if (letter >= '0' && letter <= '9') value = value * 16 + (word)(letter - '0');
+        else if (letter >= 'a' && letter <= 'f') value = value * 16 + (word)(letter - 'a' + 10);
+        else return value;
+    }
+}
+
+// `/proc/self/maps` の、`at` を含む行。
+static const struct mapped_line *line_of(word at) {
+    static struct mapped_line line;
+    int fd = (int)call4(CALL_OPENAT, (word)-100, (word) "/proc/self/maps", 0, 0);
+    word used = 0;
+    sword got;
+    while ((got = call3(CALL_READ, (word)fd, (word)(maps_text + used), sizeof maps_text - 1 - used)) > 0) used += (word)got;
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+    maps_text[used] = 0;
+    line.found = 0;
+    for (const char *from = maps_text; *from;) {
+        const char *begin = from;
+        word start = hex_of(&from);
+        from++;
+        word end = hex_of(&from);
+        from++;
+        const char *rights = from;
+        from += 5;
+        word offset = hex_of(&from);
+        from++;
+        while (*from != ' ') from++;
+        from++;
+        word inode = 0;
+        while (*from >= '0' && *from <= '9') inode = inode * 10 + (word)(*from++ - '0');
+        while (*from == ' ') from++;
+        word column = (word)(from - begin);
+        word length = 0;
+        while (from[length] != '\n') length++;
+        if (at >= start && at < end) {
+            line.start = start, line.end = end, line.offset = offset, line.inode = inode, line.column = column, line.found = 1;
+            for (int i = 0; i < 4; i++) line.rights[i] = rights[i];
+            line.rights[4] = 0;
+            word kept = length < sizeof line.name - 1 ? length : sizeof line.name - 1;
+            for (word i = 0; i < kept; i++) line.name[i] = from[i];
+            line.name[kept] = 0;
+        }
+        from += length + 1;
+    }
+    return &line;
+}
+
+// 名前の最後の `/` の後。
+static const char *last_part(const char *name) {
+    const char *part = name;
+    for (const char *at = name; *at; at++)
+        if (*at == '/') part = at + 1;
+    return part;
+}
+
+static void line_facts(const char *title, const struct mapped_line *line) {
+    text(title);
+    text(" ");
+    if (!line->found) {
+        text("absent\n");
+        return;
+    }
+    text(line->rights);
+    text("\n");
+    number("named column", line->name[0] ? (sword)line->column : 0);
+}
+
+static sword number_of_open(int fd) {
+    static unsigned char status[256];
+    call5(CALL_STATX, (word)fd, (word) "", 0x1000, 0x7ff, (word)status);
+    return (sword)*(unsigned long long *)(status + 32);
+}
+
+static void mapped_files(void) {
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    static char content[12288];
+    for (word i = 0; i < sizeof content; i++) content[i] = (char)('a' + i / 4096);
+
+    // 自分の命令の所: 実行ファイルの、位置の合った中身が見える。
+    word code = (word)&mapped_files;
+    const struct mapped_line *line = line_of(code);
+    line_facts("code", line);
+    int exe = (int)call4(CALL_OPENAT, (word)-100, (word) "/proc/self/exe", 0, 0);
+    number("code inode", line->inode == (word)number_of_open(exe));
+    unsigned char byte = 0;
+    call5(CALL_PREAD, (word)exe, (word)&byte, 1, line->offset + (code - line->start), 0);
+    number("code byte", byte == *(unsigned char *)code);
+    call3(CALL_CLOSE, (word)exe, 0, 0);
+
+    int local = 0;
+    line = line_of((word)&local);
+    line_facts("stack", line);
+    number("stack name", same(line->name, "[stack]"));
+
+    word top = (word)call3(CALL_BRK, 0, 0, 0);
+    call3(CALL_BRK, top + 8192, 0, 0);
+    line = line_of(top + 100);
+    line_facts("heap", line);
+    number("heap name", same(line->name, "[heap]"));
+
+    word anonymous = pages(3, 3, 0x22);
+    line = line_of(anonymous + PAGE);
+    line_facts("anonymous", line);
+    number("anonymous unnamed", !line->name[0] && !line->inode && !line->offset);
+    call3(CALL_MUNMAP, anonymous + PAGE, PAGE, 0);
+    line_facts("hole", line_of(anonymous + PAGE));
+    line = line_of(anonymous);
+    number("cut", line->end == anonymous + PAGE);
+
+    int file = (int)call4(CALL_OPENAT, (word)-100, (word) "mapped-view", 0102 | 01000, 0600);
+    call3(CALL_WRITE, (word)file, (word)content, sizeof content);
+    word view = (word)six(CALL_MMAP, 0, 8192, 1, 2, (word)file, 1);
+    line = line_of(view + PAGE);
+    line_facts("file", line);
+    number("file name", same(last_part(line->name), "mapped-view"));
+    number("file offset", (sword)line->offset);
+    number("file inode", line->inode == (word)number_of_open(file));
+    number("file length", (sword)(line->end - line->start));
+    call3(CALL_MPROTECT, view + PAGE, PAGE, 3);
+    line = line_of(view + PAGE);
+    line_facts("split", line);
+    number("split offset", (sword)line->offset);
+    call4(CALL_LINKAT, (word)-100, (word) "mapped-view", (word)-100, (word) "mapped-view-other");
+    call3(CALL_UNLINKAT, (word)-100, (word) "mapped-view", 0);
+    line = line_of(view);
+    number("unlinked", same(last_part(line->name), "mapped-view (deleted)"));
+    call3(CALL_CLOSE, (word)file, 0, 0);
+    call3(CALL_UNLINKAT, (word)-100, (word) "mapped-view-other", 0);
+
+    static char limit[32];
+    int fd = (int)call4(CALL_OPENAT, (word)-100, (word) "/proc/sys/kernel/ngroups_max", 0, 0);
+    sword length = call3(CALL_READ, (word)fd, (word)limit, sizeof limit);
+    put(limit, length > 0 ? (word)length : 0);
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+}
+
 static void system_files(void) {
     static const char *const paths[] = {"/proc/sys/kernel/ostype", "/proc/sys/kernel/hostname", "/proc/sys/kernel/osrelease", "/proc/sys/kernel/version", 0, "/proc/sys/kernel/domainname", "/proc/partitions", "/proc/net/route", "/proc/net/dev"};
     static char names[6 * 65];
@@ -4333,6 +4477,7 @@ int start(word *stack) {
     else if (same(scene, "advices")) advices();
     else if (same(scene, "memories")) memories();
     else if (same(scene, "events")) event_polls();
+    else if (same(scene, "maps")) mapped_files();
     else if (same(scene, "clones")) clones();
     else if (same(scene, "waits")) waits();
     else if (same(scene, "absent")) absent();
