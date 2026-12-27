@@ -83,7 +83,7 @@ fn place_of(client: Rect, shown: bool) -> PagePlace {
 /// - 拒む: 無いウィンドウは `None`
 /// - 後: クライアントの長方形の画面の座標と、祖先を含めて見えるか @test(sake::webpage the_page_follows_its_window)
 fn placed(user: &User, hwnd: Hwnd) -> Option<PagePlace> {
-    Some(place_of(user.window(hwnd.0)?.client(), super::family::shown(user, hwnd)))
+    Some(place_of(user.window(hwnd.0)?.client(), user.windows.shown(hwnd)))
 }
 
 /// `PageOpen(hwnd)`: 部品のウィンドウ `hwnd` の部品を開く。

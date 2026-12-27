@@ -220,7 +220,7 @@ pub(crate) fn paint_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<R
 /// - 拒む: [`color_steps`] の拒むもの
 /// - 後: 見えていれば色を問うて描く段 (押しボタンは最後のエラーを 0 にする段も。更新の領域は残る)、他は空 @test(sake::guests ctlpaint::the_default_host_matches_windows)
 pub(crate) fn repaint_steps(user: &User, hwnd: Hwnd) -> Result<Vec<Step>, End> {
-    if !family::shown(user, hwnd) {
+    if !user.windows.shown(hwnd) {
         return Ok(Vec::new());
     }
     let mut steps = color_steps(user, hwnd, false)?;

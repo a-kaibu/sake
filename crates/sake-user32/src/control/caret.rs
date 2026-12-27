@@ -215,7 +215,7 @@ pub(crate) fn blink(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End> 
             invert(ctx, edit, area)?;
             None
         }
-        None if caret.hidden == 0 && crate::family::shown(ctx.dll(), edit) => {
+        None if caret.hidden == 0 && ctx.dll().windows.shown(edit) => {
             let area = area(ctx, edit)?;
             invert(ctx, edit, area)?;
             Some(area)

@@ -314,7 +314,7 @@ fn fits(user: &User, hwnd: Hwnd) -> Result<bool, End> {
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 fn add(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, text: u32) -> Result<Reply, End> {
     let index = u16::try_from(items(ctx.dll(), hwnd)?.entries.len()).map_err(|_| unmeasured())?;
-    if super::super::family::shown(ctx.dll(), hwnd) || text == 0 {
+    if ctx.dll().windows.shown(hwnd) || text == 0 {
         return Err(unmeasured());
     }
     let entry = match super::super::control::messages::control_text(ctx, LIST_BOX_PROC, text)? {
@@ -346,7 +346,7 @@ fn reset(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     if items(ctx.dll(), hwnd)?.entries.is_empty() {
         return Ok(Reply::Return(0));
     }
-    if super::super::family::shown(ctx.dll(), hwnd) {
+    if ctx.dll().windows.shown(hwnd) {
         return Err(unmeasured());
     }
     let mut steps = deletions(ctx.dll(), hwnd)?;

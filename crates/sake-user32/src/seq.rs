@@ -450,7 +450,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
         Check::CalcSize(hwnd) => {
             let (rect, client) = calculated(ctx, hwnd, first)?;
             let (user, surfaces, _) = super::needs::surfaces(ctx);
-            user.place(surfaces, hwnd, rect, client).ok_or(state("移すウィンドウが無い"))?;
+            user.windows.place(surfaces, hwnd, rect, client).ok_or(state("移すウィンドウが無い"))?;
         }
         Check::BatchCalc(hwnd) => {
             let (rect, client) = calculated(ctx, hwnd, first)?;

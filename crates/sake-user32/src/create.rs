@@ -8,7 +8,7 @@ use sake::guest::Va;
 use sake::win::args::{Coord, Flags, Hinstance, Hmenu, Param};
 use super::api::{SIZE_RESTORED, SYSTEM_CLASSES, WM_CREATE, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_SIZE, send};
 use super::class::{self, require_encoding};
-use super::{Encoding, Hwnd, Life, Rect, Window, class_key};
+use super::{Encoding, Hwnd, Life, Rect, class_key};
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::then::UserThen;
@@ -249,7 +249,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
     };
     let (hwnd, proc_addr, extra) = enlist(ctx.dll_mut(), atom)?;
     let rect = placement.rect;
-    let window = Window {
+    let window = sake_user32_core::window::NewWindow {
         atom,
         thread: at.thread,
         proc_addr,
@@ -257,7 +257,8 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         ex_style: placement.ex_style,
         instance,
         window: rect,
-        seat: super::seat::Seat::default(),
+        client: super::Rect::default(),
+        visible: false,
         text: sake::text::Wide::default(),
         life: Life::Unborn,
         family,
@@ -330,7 +331,7 @@ pub(super) fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: H
             let bytes: [u8; 16] = contents.first().and_then(|bytes| bytes.as_slice().try_into().ok()).ok_or(state("WM_NCCALCSIZE の長方形"))?;
             let (outer, client) = (window.window, Rect::from_bytes(bytes));
             let (user, surfaces, _) = super::needs::surfaces(ctx);
-            user.settle(surfaces, hwnd, outer, client).ok_or(state("作るウィンドウが無い"))?;
+            user.windows.settle(surfaces, hwnd, outer, client).ok_or(state("作るウィンドウが無い"))?;
             send(ctx, hwnd, WM_CREATE, Arg::Value(0), Arg::Block(create_struct(&args)), next(CreateStep::Create))
         }
         CreateStep::Create => {

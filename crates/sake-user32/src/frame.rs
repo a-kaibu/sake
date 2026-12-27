@@ -306,6 +306,14 @@ pub(super) const CAPTIONED_POPUP_BODY: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMI
 /// 重なるウィンドウの作れる様式。大きさを変える枠と最大化のボタン (WS_OVERLAPPEDWINDOW) も受ける (guest/thickframe.golden)。
 const OVERLAPPED_STYLES: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_THICKFRAME | WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
 
+/// 題名の欄があり、親もメニューの行も無い、重なるウィンドウか。
+///
+/// # 契約
+/// - 後: 様式に WS_CAPTION の両方のビットがあって WS_POPUP と WS_CHILD が無く、メニューも無ければ真 @test(sake::guests unitywin::the_default_host_matches_windows)
+pub(crate) const fn plainly_captioned(window: &sake_user32_core::window::Window, menu: bool) -> bool {
+    captioned(window.style) && window.style & (WS_POPUP | super::family::WS_CHILD) == 0 && !menu
+}
+
 /// 題名の欄のある様式か。
 ///
 /// # 契約

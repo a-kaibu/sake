@@ -133,7 +133,7 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
     // (プロパティシート、guest/sheetshow.golden)。
     let placed = focus != first
         && super::modal(user, hwnd).is_some_and(|modal| modal.focus.is_none())
-        && focus.is_some_and(|focus| family::descendants(user, hwnd).contains(&focus));
+        && focus.is_some_and(|focus| user.windows.descendants(hwnd).contains(&focus));
     let refocus = if focus == first || placed {
         None
     } else {
@@ -141,7 +141,7 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
         let (Some(focus), Some(first)) = (focus, first) else { return Err(unsupported(API, User32Case::DialogFocusElsewhere)) };
         let asked = super::modal(user, hwnd).is_some_and(|modal| modal.focus == Some(first));
         let guest = user.window(focus.0).is_some() && *user.roles.of(focus) == Role::Guest;
-        if !asked || !guest || !family::descendants(user, hwnd).contains(&focus) {
+        if !asked || !guest || !user.windows.descendants(hwnd).contains(&focus) {
             return Err(unsupported(API, User32Case::DialogFocusElsewhere));
         }
         Some(Step::Focus(first))
@@ -190,7 +190,7 @@ fn taken_over(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (owner,
 /// # 契約
 /// - 後: 見せて描く段の並び @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dlgshown::the_default_host_matches_windows)
 fn showing(user: &User, hwnd: Hwnd) -> Vec<Step> {
-    let children = family::visible_descendants(user, hwnd);
+    let children = user.windows.visible_descendants(hwnd);
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd, message, wparam, lparam, check });
     let mut steps = vec![
         Step::Send(Send::values(hwnd, Words { message: WM_SHOWWINDOW, wparam: 1, lparam: 0 })),

@@ -19,7 +19,7 @@ use crate::seq::Effect;
 use super::super::api::{WM_CREATE, send};
 use sake_user32_core::template::ItemClass;
 use super::super::dialog::{Shape, child_edge, inset, insert};
-use super::super::family::{self, Family};
+use super::super::family::Family;
 use super::super::child::{WM_PARENTNOTIFY, notify};
 use super::super::{Hwnd, Rect, Role};
 use super::{Control, Kind};
@@ -66,13 +66,13 @@ pub(crate) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
         return Err(unsupported(API, User32Case::OtherThreadParent));
     }
     // 子を切り抜く親は、見えないかクライアントに面積が無ければ描き直すものが無い (guest/showpopup.golden の button、guest/hiddenbar.golden)。
-    let clipping = owner.style & super::super::frame::WS_CLIPCHILDREN != 0 && style & super::WS_VISIBLE != 0 && crate::family::shown(ctx.dll(), crate::Hwnd(parent));
+    let clipping = owner.style & super::super::frame::WS_CLIPCHILDREN != 0 && style & super::WS_VISIBLE != 0 && ctx.dll().windows.shown(crate::Hwnd(parent));
     let flat = owner.client().is_empty();
     if !ctx.dll().roles.of(crate::Hwnd(parent)).guest_class() || (clipping && !flat) {
         return Err(unsupported(API, User32Case::ControlParent));
     }
     let origin = (owner.client().left, owner.client().top);
-    let shown = family::shown(ctx.dll(), Hwnd(parent));
+    let shown = ctx.dll().windows.shown(Hwnd(parent));
     let text = match super::messages::control_text(ctx, API, title)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
