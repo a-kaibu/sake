@@ -7,7 +7,7 @@ use sake_ci::flux;
 use sake_ci::guests::{Compared, compared};
 use sake_ci::jobs::{BUSY, CI, Selected, plan};
 use sake_ci::pick::Choice;
-use sake_ci::{length, proof, suite};
+use sake_ci::{hourly, length, proof, suite};
 use sake_guestbuild::tool::{output, read, tell};
 
 use crate::{git, run};
@@ -15,23 +15,26 @@ use crate::{git, run};
 /// 毎時の main の run を指す、知らせの名前の代わり (ci.yml の `SAKE_HOURLY`)。
 const HOURLY: &str = "hourly";
 
-/// この一時間に始めた main の run の数を問う jq の式。`own` はこの run の番号。取り消した run (この理由で取り消したものを含む) は数えない。
+/// この一時間に始めた main の run の番号を問う jq の式。`own` はこの run の番号。
 fn recent(own: &str) -> String {
-    format!("[.workflow_runs[] | select(.id != {own} and (.event == \"push\" or .event == \"schedule\") and .conclusion != \"cancelled\" and (.created_at | fromdate) > now - 3600)] | length")
+    format!(".workflow_runs[] | select(.id != {own} and (.event == \"push\" or .event == \"schedule\") and .conclusion != \"cancelled\" and (.created_at | fromdate) > now - 3600) | .id")
 }
 
-/// 毎時の run で、この一時間に始めた main の run があれば、この run を取り消す。成功で終えると、次の run の変更の起点がここまで進み、
+/// 毎時の run で、この一時間に始めて走り出した main の run があれば、この run を取り消す。成功で終えると、次の run の変更の起点がここまで進み、
 /// 確かめていないコミットが抜ける。
 fn yield_to_recent() -> Result<(), String> {
     let own = from("GITHUB_RUN_ID");
-    if api("actions/workflows/ci.yml/runs?branch=main&per_page=50", &recent(&own))? == "0" {
-        return Ok(());
+    for id in api("actions/workflows/ci.yml/runs?branch=main&per_page=50", &recent(&own))?.lines() {
+        if !hourly::started(&api(&format!("actions/runs/{id}/jobs?filter=all&per_page=100"), hourly::JOBS)?) {
+            continue;
+        }
+        println!("この一時間に始めた main の run {id} があるので、この run を取り消す");
+        let cancel = format!("repos/{}/actions/runs/{own}/cancel", from("GITHUB_REPOSITORY"));
+        output(Command::new("gh").args(["api", "-X", "POST", &cancel]))?;
+        // scope を失敗で終えると、取り消しが届く前でも、後のジョブは始まらない。
+        return Err("この run は取り消した".to_owned());
     }
-    println!("この一時間に始めた main の run があるので、この run を取り消す");
-    let cancel = format!("repos/{}/actions/runs/{own}/cancel", from("GITHUB_REPOSITORY"));
-    output(Command::new("gh").args(["api", "-X", "POST", &cancel]))?;
-    // scope を失敗で終えると、取り消しが届く前でも、後のジョブは始まらない。
-    Err("この run は取り消した".to_owned())
+    Ok(())
 }
 
 /// CI の環境変数。手元では空。
@@ -163,4 +166,3 @@ pub fn write() -> Result<bool, String> {
     tell("GITHUB_OUTPUT", &text)?;
     Ok(true)
 }
-

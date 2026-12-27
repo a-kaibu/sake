@@ -301,6 +301,11 @@ about = "Direct3D の古いインターフェイスの Initialize などの戻�
 golden = true
 
 [[guest]]
+name = "d3d1pick"
+about = "IDirect3DDevice の Pick と GetPickRecords を確かめるゲスト (`guest/d3d1pick.c`)。"
+golden = true
+
+[[guest]]
 name = "ddrefs"
 about = "DirectDraw の版ごとに作った面・色表・クリッパの参照の数のゲスト (`guest/ddrefs.c`)。"
 golden = true
@@ -5894,6 +5899,11 @@ golden = true
 [[guest]]
 name = "d3d8mipstep"
 about = "Direct3D 8 の縮小率 2.5 の前後で段間の色を読むゲスト (`guest/d3d8mipstep.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8mipulp"
+about = "Direct3D 8 の隣り合う単精度の座標で異方性の上限ごとに段の選択を比べるゲスト (`guest/d3d8mipulp.c`)。"
 golden = true
 
 [[guest]]
@@ -14970,6 +14980,16 @@ about = "Direct3D 11 の描く先の形ごとの書き込みのゲスト (`guest
 golden = true
 
 [[guest]]
+name = "d3d11aniso"
+about = "Direct3D 11 の異方性の取り方"
+golden = true
+
+[[guest]]
+name = "d3d11anisofar"
+about = "Direct3D 11 の異方性の取り方を大きい座標で"
+golden = true
+
+[[guest]]
 name = "d3d11append"
 about = "Direct3D 11 の追記・取り出しと CopyStructureCount のゲスト (`guest/d3d11append.c`)。"
 golden = true
@@ -15377,3 +15397,10 @@ name = "abcwest"
 about = "欧文の書体の字の三つの幅 (`guest/abcwest.c`)。引数は固定の場面なので、性質試験は作らない。"
 golden = true
 behaviors = "none"
+
+[[guest]]
+name = "d3dxfx"
+about = "D3DXCreateEffect でコンパイル済みの効果を読み、ID3DXEffect の問い合わせの方法を呼ぶゲスト (`guest/d3dxfx.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
