@@ -2,11 +2,12 @@
 //!
 //! Windows 実機 (guest/listimages.golden) で測った決まり:
 //! - LVM_SETEXTENDEDLISTVIEWSTYLE の欄の指定が 0 なら値で全て置き換え、他は指定の欄だけを替え、前の様式を答える。
+//! - 拡張の様式を一度でも指定すると (値が変わらなくても) 見出しが置かれ、行は見出しの高さだけ下がる。
 //! - 小さい像のリストを与えると行の高さは既定の行と像の高さに 1 を足した大きい方になり、像のリストを外しても行と像の幅は変わらない。
 
 use sake_save::Save;
 
-use super::scroll::RowHeight;
+use super::scroll::{Header, RowHeight};
 
 #[cfg(test)]
 mod tests;
@@ -17,6 +18,9 @@ const GRIDLINES: u32 = 0x0001;
 const HEADERDRAGDROP: u32 = 0x0010;
 /// LVS_EX_FULLROWSELECT。
 const FULLROWSELECT: u32 = 0x0020;
+
+/// 既定のフォントの一覧の見出し。
+pub const HEADER: Header = Header(21);
 
 /// 一覧の拡張の様式。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]

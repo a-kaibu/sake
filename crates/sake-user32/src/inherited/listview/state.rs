@@ -68,6 +68,9 @@ pub struct ListView {
     /// 拡張の様式。
     #[save(17)]
     pub(super) extended: Extended,
+    /// 行の上の見出しの高さ (画素、置いていなければ 0)。
+    #[save(18)]
+    pub(super) header: u32,
 }
 
 impl ListView {

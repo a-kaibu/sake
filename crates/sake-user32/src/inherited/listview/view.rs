@@ -18,6 +18,7 @@ use sake_num::Absent;
 use sake_num::OrAbsent;
 use sake_user32_core::listview::label;
 use sake_user32_core::listview::label::{Label, Part};
+use sake_user32_core::listview::scroll::Header;
 use sake_user32_core::listview::scroll::Height;
 use sake_user32_core::listview::scroll::RowHeight;
 use sake_user32_core::listview::scroll::View;
@@ -45,7 +46,7 @@ const LVIR_BOUNDS: u32 = 0;
 
 /// 見えている行。`height` はクライアントの高さ。
 pub(super) fn viewed(list: &ListView, height: u32) -> View {
-    View::of(list.top.absent(Absent::Unset, 0), Height(height), RowHeight(list.line))
+    View::of(list.top.absent(Absent::Unset, 0), Height(height), RowHeight(list.line), Header(list.header))
 }
 
 /// 一覧のフォント。WM_SETFONT の無い一覧は Segoe UI 9 ポイントで描く (guest/listfont.golden の default)。
@@ -172,6 +173,10 @@ fn touched(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (x, y): (i32, i32)) -> Resul
         return Err(unsupported(API, User32Case::ListItemForm));
     }
     let widths: Vec<Width> = list.columns.iter().map(|column| Width(column.width)).collect();
+    // 見出しの上の点は測っていない。
+    if u32::try_from(y).is_ok_and(|y| y < list.header) {
+        return Err(unsupported(API, User32Case::ListItemForm));
+    }
     let Some(item) = viewed(list, height).item_at(y, list.count()?) else {
         return Ok((LVHT_NOWHERE, None));
     };
@@ -203,7 +208,12 @@ pub(super) fn string_width(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, text: u32) -
 
 /// WM_SETFONT: フォントを覚えて、行の高さを測り直す。0 は既定のフォント。
 pub(super) fn set_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<Reply, End> {
-    state_of(ctx.dll_mut(), hwnd)?.font = font;
+    // 見出しや像のある一覧のフォントを替えた後の行は測っていない。
+    let list = state_of(ctx.dll_mut(), hwnd)?;
+    if list.header != 0 || list.images.icon.is_some() {
+        return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
+    }
+    list.font = font;
     let line = if font == 0 { RowHeight::DEFAULT } else { RowHeight::of_text(measure(ctx, hwnd, &[])?.1) };
     state_of(ctx.dll_mut(), hwnd)?.line = line.0;
     Ok(Reply::Return(0))

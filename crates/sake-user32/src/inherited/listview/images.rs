@@ -13,7 +13,7 @@ use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
-use sake_user32_core::listview::ex::{ExChange, row_for_icon};
+use sake_user32_core::listview::ex::{ExChange, HEADER, row_for_icon};
 
 use super::{API, state_of};
 use crate::cases::User32Case;
@@ -169,16 +169,17 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, then: ImageThen, result: u32
 /// LVM_SETEXTENDEDLISTVIEWSTYLE: 前の様式を答える。
 ///
 /// # 契約
-/// - 拒む: 動きを測っていない旗が立つなら `End`
-/// - 後: [`ExChange::applied`] の様式を覚える @test(sake::guests listimages::the_default_host_matches_windows)
+/// - 拒む: 動きを測っていない旗が立つか、WM_SETFONT の後 (見出しの高さを測っていない) なら `End`
+/// - 後: [`ExChange::applied`] の様式を覚え、見出しを置く @test(sake::guests listimages::the_default_host_matches_windows)
 pub(super) fn set_extended(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, change: ExChange) -> Result<Reply, End> {
     let list = state_of(ctx.dll_mut(), hwnd)?;
     let old = list.extended;
     let new = change.applied(old);
-    if !new.measured() {
+    if !new.measured() || list.font != 0 {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }
     list.extended = new;
+    list.header = HEADER.0;
     Ok(Reply::Return(old.flags))
 }
 
