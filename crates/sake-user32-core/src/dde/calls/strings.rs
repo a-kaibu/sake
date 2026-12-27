@@ -97,7 +97,9 @@ pub fn query(view: View<'_>, strings: Strings, (instance, string, out, room, cod
     if !dde.usable(instance.0, thread)? {
         return Ok(Answer::new(0));
     }
-    let unicode = strings.unicode(code.0).ok_or_else(|| refused(DdeCase::QueryCodePage))?;
+    let Some(unicode) = strings.unicode(code.0) else {
+        return other_page(View { dde, thread, guest }, strings.wide, (instance, string, out, room));
+    };
     let width = if unicode { 2 } else { 1 };
     let asking = out.get() == 0;
     let room = usize::try_from(room.0).map_err(|_| refused(DdeCase::QueryBuffer))?;
@@ -135,6 +137,29 @@ pub fn query(view: View<'_>, strings: Strings, (instance, string, out, room, cod
     bytes.extend(core::iter::repeat_n(0, width));
     guest.write(out, &bytes)?;
     Ok(Answer::new(word(copied)?))
+}
+
+/// 文字コードの指定がどれでもないときに大きさを問うと返す数 (guest/dde6.golden)。
+const UNKNOWN_PAGE_LENGTH: u32 = 513;
+
+/// 0・1004・1200 でない文字コードの DdeQueryString。入れ物の大きさはバイトに直して扱い、UTF-16 を入る分だけ書いて、その
+/// バイトの数より一つ多い数を返す (guest/dde3.golden・dde6.golden)。
+fn other_page(view: View<'_>, wide: bool, (instance, string, out, room): (Number, Handle, Va, Number)) -> Result<Answer, Halt> {
+    let View { dde, thread, mut guest } = view;
+    let _checked = dde.instance(instance.0, thread)?;
+    let atom = atom_of(string.0).ok_or_else(|| refused(DdeCase::QueryCodePage))?;
+    let units = dde.strings.name(atom).ok_or_else(|| refused(DdeCase::QueryCodePage))?;
+    if out.get() == 0 {
+        return if wide { Err(refused(DdeCase::QueryCodePage)) } else { Ok(Answer::new(UNKNOWN_PAGE_LENGTH)) };
+    }
+    let bytes = if wide { room.0.checked_mul(2) } else { Some(room.0) };
+    let bytes = bytes.ok_or_else(|| refused(DdeCase::QueryBuffer))?;
+    let fits = usize::try_from(bytes / 2).map_err(|_| refused(DdeCase::QueryBuffer))?;
+    let copied = units.len().min(fits.checked_sub(1).ok_or_else(|| refused(DdeCase::QueryBuffer))?);
+    let mut written: Vec<u8> = units.iter().take(copied).flat_map(|unit| unit.to_le_bytes()).collect();
+    written.extend([0, 0]);
+    guest.write(out, &written)?;
+    Ok(Answer::new(bytes.saturating_add(1)))
 }
 
 /// `DdeFreeStringHandle(実体, 文字列ハンドル)`。NULL と、アトムの番号の範囲の番号は、消えていても TRUE。

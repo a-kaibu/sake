@@ -22,9 +22,9 @@ sake_core::cases! {
     /// DDEML の扱わない使い方。
     DdeCase {
         OtherThread = "別のスレッドが作った DDEML の実体",
-        LocalConversation = "同じプロセスの実体がサービス名を登録した後の DdeConnect",
+        LocalConversation = "同じプロセスの他の実体がサービス名を登録した後の DdeConnect",
         Registration = "コールバックを持つ他の実体がある時の DdeNameService の登録",
-        QueryCodePage = "DdeQueryString の 0・1004・1200 でない文字コード",
+        QueryCodePage = "0・1004・1200 でない文字コードの、NULL の文字列か W の大きさを問う DdeQueryString",
         QueryBuffer = "大きさ 0 の入れ物や、消えた文字列・NULL を大きさだけ問う DdeQueryString",
         KeepOther = "アトムでない番号の DdeKeepStringHandle",
         SplitCharacter = "2 バイトの文字の途中で切れる DdeQueryString",
@@ -133,14 +133,15 @@ pub fn last_error(view: View<'_>, (instance,): (Number,)) -> Result<Answer, Halt
     Ok(Answer::new(error.absent(Absent::NotFound, INVALID_PARAMETER)))
 }
 
-/// `DdeConnect(実体, サービス, 話題, 文脈)`。他のプロセスは無いので、答える相手はいない。
+/// `DdeConnect(実体, サービス, 話題, 文脈)`。他のプロセスは無く、自分の登録した名前は自分に答えないので (guest/dde5.golden)、
+/// 答える相手はいない。
 ///
 /// # Errors
 ///
-/// 同じプロセスがサービス名を登録した後か、別のスレッドの実体。
+/// 他の実体がサービス名を登録した後か、別のスレッドの実体。
 pub fn connect(view: View<'_>, (instance, _service, _topic, _context): (Number, Handle, Handle, Va)) -> Result<Answer, Halt> {
     let View { dde, thread, .. } = view;
-    let registered = !dde.names.is_empty();
+    let registered = dde.names.iter().any(|&(owner, _)| owner != instance.0);
     let Some(instance) = dde.instance(instance.0, thread)? else { return Ok(Answer::new(0)) };
     if registered {
         return Err(refused(DdeCase::LocalConversation));
