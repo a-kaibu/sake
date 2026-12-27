@@ -9,10 +9,30 @@ use sake_save::Save;
 use sake_user32_core::listview::keys::Held;
 use sake_user32_core::listview::{self as model, Change, mouse};
 
-use super::{API, ITEM_REST, LVIF_STATE, LVIF_TEXT, LVN_DELETEALLITEMS, LVN_DELETEITEM, LVN_GETDISPINFOA, LVN_INSERTITEM, LVN_ITEMACTIVATE, LVN_ITEMCHANGED, LVN_ITEMCHANGING, LVN_KEYDOWN, NM_RETURN, NONE};
+use super::{API, LVIF_STATE, LVIF_TEXT, LVN_ITEMACTIVATE, NONE};
 use crate::User;
 use crate::cases::User32Case;
 use crate::inherited::Inherited;
+
+/// NMLVDISPINFOA の LVITEMA の残りの欄 (iIndent から iGroup まで)。
+const ITEM_REST: usize = 6;
+
+const NM_RETURN: u32 = 0xFFFF_FFFC;
+
+const LVN_KEYDOWN: u32 = 0xFFFF_FF65;
+
+const LVN_GETDISPINFOA: u32 = 0xFFFF_FF6A;
+
+const LVN_DELETEALLITEMS: u32 = 0xFFFF_FF98;
+
+const LVN_DELETEITEM: u32 = 0xFFFF_FF99;
+
+const LVN_INSERTITEM: u32 = 0xFFFF_FF9A;
+
+const LVN_ITEMCHANGED: u32 = 0xFFFF_FF9B;
+
+/// LVN_* (ANSI の知らせの番号)。
+const LVN_ITEMCHANGING: u32 = 0xFFFF_FF9C;
 
 /// 親へ送る NMLISTVIEW の中身 (送るときの一覧の状態で作る)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
