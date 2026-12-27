@@ -5,30 +5,19 @@
 //! handler は、変えた後で [`created`]・[`removed`]・[`renamed`]・[`copied`]・[`written`]・[`changed`] のどれかを呼ぶ
 //!。見張る表と、合図の後の変化の溜め方は [`crate::svc::watches`]。
 
-use sake_save::Save;
-use kome::{ObjectId, SignalOp};
+pub use sake_kernel32_core::handles::ChangeWatch;
+use kome::SignalOp;
 
 use crate::end::End;
 use crate::host::FoldedPath;
 use crate::svc::files::Written;
-use crate::svc::watches::{Kinds, Raised, WatchKey};
+use crate::svc::watches::{Kinds, Raised};
 use crate::win::api::unsupported;
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::look::Kind;
 use crate::win::{Core, Env};
-
-/// 変化の通知のハンドルが指すもの。名前を持てないので、ハンドルはいつも一つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct ChangeWatch {
-    /// 変化の通知の表の鍵。
-    #[save(1)]
-    pub key: WatchKey,
-    /// 待つ合図 (このハンドルの分を保持している)。
-    #[save(2)]
-    pub signal: ObjectId,
-}
 
 /// 通知の合図 `signals` を、それぞれを作ったプロセスの保持で全部立てる。
 ///

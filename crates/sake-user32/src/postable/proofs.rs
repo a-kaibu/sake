@@ -16,7 +16,8 @@ fn user_posting() {
     let wide: bool = kani::any();
     let encoding = if wide { Encoding::Wide } else { Encoding::Ansi };
     let to = if kani::any() { PostTo::Window } else { PostTo::Thread };
-    let [message, wparam, lparam]: [u32; 3] = kani::any();
+    let message: u32 = kani::any();
+    let [wparam, lparam]: [u64; 2] = kani::any();
     let character = matches!(message, 0x102 | 0x103 | 0x106 | 0x107 | 0x286);
     let word = matches!(message, 0x2F | 0x32 | 0xCC | 0x10F | 0x120 | 0x159);
     let answer = posting((encoding, pages), to, message, wparam, lparam);

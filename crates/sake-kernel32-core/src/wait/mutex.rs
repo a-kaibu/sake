@@ -23,9 +23,6 @@ pub struct Mutex<S> {
     /// 持ち主が持ったまま終わり、まだ誰も持っていない。
     #[save(4)]
     abandoned: bool,
-    /// 合図を待っているスレッドの数。
-    #[save(5)]
-    waiters: u32,
 }
 
 /// 持ち主になったときの知らせ。
@@ -67,7 +64,7 @@ impl<S: Copy> Mutex<S> {
             Some(_) => 1,
             None => 0,
         };
-        Mutex { signal, owner, recursion, abandoned: false, waiters: 0 }
+        Mutex { signal, owner, recursion, abandoned: false }
     }
 
     /// 持ち主が無いときだけ 1 の合図。
@@ -147,46 +144,5 @@ impl<S: Copy> Mutex<S> {
         self.recursion = 0;
         self.abandoned = true;
         true
-    }
-
-    /// スレッドが合図を待ち始めた。
-    ///
-    /// # 契約
-    /// - 拒む: 待つスレッドの数が溢れれば `None`
-    /// - 後: 待つスレッドの数が一つ増える @test(calls_match_the_stack_model)
-    #[must_use]
-    pub const fn enter_wait(&mut self) -> Option<()> {
-        match self.waiters.checked_add(1) {
-            Some(more) => {
-                self.waiters = more;
-                Some(())
-            }
-            None => None,
-        }
-    }
-
-    /// 待っていたスレッドが待つのをやめた (解けたか、時間切れか、終わった)。
-    ///
-    /// # 契約
-    /// - 拒む: 待つスレッドの数が 0 なら `None`
-    /// - 後: 待つスレッドの数が一つ減る @test(calls_match_the_stack_model)
-    #[must_use]
-    pub const fn leave_wait(&mut self) -> Option<()> {
-        match self.waiters.checked_sub(1) {
-            Some(less) => {
-                self.waiters = less;
-                Some(())
-            }
-            None => None,
-        }
-    }
-
-    /// 合図を待っているスレッドがあるか (ある mutex は閉じられない)。
-    ///
-    /// # 契約
-    /// - 後: 待つスレッドの数が 0 でなければ真 @test(calls_match_the_stack_model)
-    #[must_use]
-    pub const fn waited(&self) -> bool {
-        self.waiters != 0
     }
 }

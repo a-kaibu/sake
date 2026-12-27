@@ -28,6 +28,33 @@ pub(in crate::win) const TOGETHER: [Together; 1] = [Together {
     stays: &[("bcryptprimitives", r"C:\Windows\System32\bcryptPrimitives.dll")],
 }];
 
+/// 一緒に読み込んだ DLL の組と、その組のどれも読み込まないと測った DLL (guest/loadsets.golden)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) struct LoadSet {
+    /// 読み込んだ、測った組の DLL (".dll" を外した小文字)。
+    pub(in crate::win) loads: &'static [&'static str],
+    /// 組を読み込んでも読み込まれていない DLL。
+    pub(in crate::win) absent: &'static [&'static str],
+}
+
+/// 測った組 (Notepad++ の import と、起動で名前で読み込む shcore と d2d1)。
+pub(in crate::win) const LOAD_SETS: [LoadSet; 1] = [LoadSet {
+    loads: &[
+        "advapi32", "bcrypt", "comctl32", "comdlg32", "crypt32", "d2d1", "dbghelp", "dwmapi", "msimg32", "ole32", "oleaut32", "sensapi", "shcore",
+        "shell32", "shlwapi", "uxtheme", "version", "wininet", "wintrust",
+    ],
+    absent: &["d2d1", "dwrite"],
+}];
+
+/// 測っていない読み込んだ DLL `loaded` が全て測った組にあり、その組で `stem` が読み込まれていなかったか。組の一部を読み込んでも、
+/// 組の全てで読み込まれない DLL は読み込まれない。
+///
+/// # 契約
+/// - 後: 上のとおりなら真 @test(a_set_covers_its_subsets) @test(sake::guests loadsets::the_default_host_matches_windows)
+pub(super) fn absent_after(loaded: &[&str], stem: &str) -> bool {
+    LOAD_SETS.iter().any(|set| set.absent.contains(&stem) && loaded.iter().all(|name| set.loads.contains(name)))
+}
+
 /// 表の DLL の状態が、import に書かれたか読み込んだままのものか。
 ///
 /// # 契約
@@ -85,7 +112,7 @@ pub(super) fn measured(modules: &TableModules, stem: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{TOGETHER, TableModules, brought, keep_stays, measured};
+    use super::{LOAD_SETS, TOGETHER, TableModules, absent_after, brought, keep_stays, measured};
 
     /// 一緒に読み込まれる DLL は元の DLL と同じ間だけ読み込まれ、残る DLL は放しても残る。
     #[test]
@@ -99,6 +126,19 @@ mod tests {
         assert!(!present(&modules, "user32") && brought(&modules, "user32").is_none());
         modules.entry("dwrite".to_owned()).or_default().loads = 0;
         assert!(!present(&modules, "rpcrt4") && present(&modules, "bcryptprimitives") && measured(&modules, "bcryptprimitives"));
+    }
+
+    proptest::proptest! {
+        /// 組の一部でも組の全てで無い DLL は無いままで、組の外の DLL が一つでもあれば答えない。
+        #[test]
+        fn a_set_covers_its_subsets(keep in proptest::collection::vec(proptest::bool::ANY, LOAD_SETS[0].loads.len()), extra in proptest::bool::ANY) {
+            let mut loaded: Vec<&str> = LOAD_SETS[0].loads.iter().zip(&keep).filter(|(_, keep)| **keep).map(|(name, _)| *name).collect();
+            if extra {
+                loaded.push("usp10");
+            }
+            proptest::prop_assert_eq!(absent_after(&loaded, "d2d1"), !extra);
+            proptest::prop_assert!(!absent_after(&loaded, "user32"));
+        }
     }
 
     /// 表は guest/dwmods.golden の行と同じ: 読み込んだ後に初めて読み込まれていた名前が一緒に読み込まれる DLL で、放した後も

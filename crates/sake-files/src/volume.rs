@@ -3,7 +3,7 @@
 use crate::Case;
 use crate::store::{PAGE, Store};
 use crate::table::Target;
-use crate::tree::{Body, NodeId, Origin};
+use crate::tree::{Body, Node, NodeId, Origin};
 use crate::{Answer, Failure, Files, Path};
 
 /// ものの置かれている所。
@@ -36,6 +36,19 @@ pub struct Counts {
     pub files: u64,
     /// 後いくつ持てるか。
     pub free_files: u64,
+}
+
+impl Mounted {
+    /// 木の中の `node` の置かれている所。
+    pub(crate) const fn holding(node: &Node) -> Mounted {
+        match node.origin {
+            // (装置は `/dev` にしか置けない)
+            Origin::User if matches!(node.body, Body::Device(_)) => Mounted::Devices,
+            Origin::User => Mounted::Root,
+            Origin::Devices => Mounted::Devices,
+            Origin::Processes | Origin::Settings | Origin::Descriptors(_) => Mounted::Processes,
+        }
+    }
 }
 
 impl<S: Store> Files<S> {
@@ -81,13 +94,7 @@ impl<S: Store> Files<S> {
 
     fn counted(&self, id: NodeId) -> Answer<Counts> {
         let node = self.tree.node(id)?;
-        let mounted = match node.origin {
-            // (装置は `/dev` にしか置けない)
-            Origin::User if matches!(node.body, Body::Device(_)) => Mounted::Devices,
-            Origin::User => Mounted::Root,
-            Origin::Devices => Mounted::Devices,
-            Origin::Processes | Origin::Settings | Origin::Descriptors(_) => Mounted::Processes,
-        };
+        let mounted = Mounted::holding(node);
         let (blocks, free) = match mounted {
             Mounted::Processes | Mounted::Pipes | Mounted::Sockets | Mounted::Anonymous => (0, 0),
             Mounted::Root | Mounted::Devices => {
