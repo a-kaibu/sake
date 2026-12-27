@@ -6,7 +6,7 @@
 //! - 自分の中身を持つ面と立体の段: 面の外か空の矩形、Lock している面の Lock は行の幅と番地に 0 を書く。Lock していない面の Unlock は拒む。
 
 use sake_save::Save;
-use super::object::{Kind, Level};
+use super::object::Level;
 use super::texture::Layout;
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
@@ -276,16 +276,4 @@ pub(super) fn put_words(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, out: u32
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32) -> Result<[u32; N], End>)]
 pub(super) fn get_words<const N: usize>(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, from: u32) -> Result<[u32; N], End> {
     abi::read_value(ctx.process(), ctx.env(), Va::new(from)).or_unsupported(api, D3d8Case::UnreadableArgs)
-}
-
-/// 種類 `kind` の面の、見せるバイト数。
-///
-/// # 契約
-/// - 拒む: [`Shape::bytes`] の拒むもの
-/// - 後: テクスチャの段と、使い道の無い面は画素のバイト数、描く先と深度の面は 0 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-pub(super) fn shown_size(kind: &Kind, shape: Shape) -> Result<u32, End> {
-    match (kind, shape.usage) {
-        (Kind::Surface(_), USAGE_RENDERTARGET | USAGE_DEPTHSTENCIL) => Ok(0),
-        _ => shape.bytes().ok_or(state("面のバイト数")),
-    }
 }
