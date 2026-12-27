@@ -39,6 +39,7 @@ pub mod rows;
 pub mod shared;
 pub mod sprite;
 pub mod state;
+pub mod stroke;
 pub mod stencil;
 pub mod stretch;
 pub mod strip;
