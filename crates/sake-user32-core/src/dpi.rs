@@ -8,6 +8,7 @@ pub mod context;
 pub mod manifest;
 pub mod metrics;
 mod minimum;
+pub mod prepared;
 pub mod sizes;
 #[cfg(test)]
 mod tests;

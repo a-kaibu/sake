@@ -76,7 +76,7 @@ struct Metric {
 
 include!(concat!(env!("OUT_DIR"), "/metrics_table.rs"));
 
-use self::once::get_system_metrics;
+pub(crate) use self::once::get_system_metrics;
 pub use self::once::{FirstUse, MetricsOnce, Once, dialog};
 
 /// SM_CYCAPTION。

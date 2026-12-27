@@ -13,6 +13,7 @@ use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::{FALSE, TRUE};
 
 use super::metrics::Dpi;
+use super::prepared::shares_plain;
 use crate::insets::{Insets, Widths, framed};
 use crate::styles::{WS_CAPTION, WS_DLGFRAME};
 
@@ -79,6 +80,24 @@ fn measured(dpi: u32) -> Result<Dpi, Halt> {
     Dpi::measured(dpi).ok_or_else(|| refused(DpiSizeCase::Dpi.into()))
 }
 
+/// GetSystemMetrics に聞ける番号 (負の数を含む) か。
+#[must_use]
+pub const fn known_index(index: u32) -> bool {
+    index < METRICS_END || index > i32::MAX.cast_unsigned()
+}
+
+/// 番号 `index` と DPI `dpi` の GetSystemMetricsForDpi の呼び出しが、画面と違う DPI の SPI_GETNONCLIENTMETRICS の準備も済ませるか。
+#[must_use]
+pub const fn shares_nonclient(index: Index, dpi: Number) -> bool {
+    index.0 == CAPTION_BUTTON && dpi.0 != 0 && !shares_plain(dpi.0)
+}
+
+/// `action` が SPI_GETNONCLIENTMETRICS か。
+#[must_use]
+pub const fn is_nonclient(action: u32) -> bool {
+    action == NONCLIENT_METRICS
+}
+
 /// `GetSystemMetricsForDpi(番号, DPI)`。
 ///
 /// # Errors
@@ -93,7 +112,7 @@ pub fn system_metric<L: Copy>(system: System<L>, (index, dpi): (Index, Number)) 
     }
     let dpi = measured(dpi.0)?;
     let value = dpi.metric(index.0).or_else(|| (system.value)(system.lookup, index.0)).ok_or_else(|| refused(DpiSizeCase::Metric.into()))?;
-    if index.0 == CAPTION_BUTTON {
+    if index.0 == CAPTION_BUTTON && !shares_plain(dpi.get()) {
         return Ok(Answer::fail(WinError::SUCCESS, value));
     }
     Ok(Answer::new(value))

@@ -532,6 +532,9 @@ pub struct User {
     /// DPI の意識。
     #[save(53, absent = Default::default())]
     pub(crate) dpi: sake_user32_core::dpi::calls::Awareness,
+    /// 画面と違う DPI の寸法を聞く関数の準備。
+    #[save(54, absent = Default::default())]
+    pub(crate) other_dpi: sake_user32_core::dpi::prepared::OtherDpi,
 }
 
 impl Default for User {

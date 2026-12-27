@@ -2,10 +2,11 @@
 //! 意識しないものにも画面の DPI は 96 に見える (guest/dpisys.golden)。
 //!
 //! 意識の文脈の関数は、この後の最初の GetSystemMetrics の準備を変えない (guest/dpiafter.golden)。DPI を指定して寸法を聞く関数は
-//! GetSystemMetrics と準備を共にする (guest/dpiafter2.golden・dpiafter3.golden・dpiafter4.golden)。
+//! GetSystemMetrics と準備を共にする (guest/dpiafter2.golden・dpiafter3.golden・dpiafter4.golden)。最初の SM_CXSIZE と
+//! SPI_GETNONCLIENTMETRICS の準備の共有は [`sake_user32_core::dpi::prepared`]。
 
 use sake::end::End;
-use sake::win::api::Api;
+use sake::win::api::{Api, unsupported};
 use sake::guest::Va;
 use sake::win::args::{Bool32, Flags, Handle, Hwnd, Index, Number};
 use sake::win::ctx::Ctx;
@@ -14,8 +15,10 @@ use sake::win::{Reply, WinError};
 use sake_kernel32::whom::is_process;
 use sake_user32_core::dpi::calls::{self, Handles, View};
 use sake_user32_core::dpi::sizes::{self, Framing, System, Templates};
-use sake_user32_core::dpi::{manifest, metrics};
+use sake_user32_core::dpi::{manifest, metrics, prepared};
 
+use crate::frame::Once;
+use crate::cases::User32Case;
 use crate::{Encoding, User};
 
 /// 関数の表。
@@ -149,7 +152,15 @@ fn prepare(ctx: &mut Ctx<'_, '_, User>, api: &'static str) -> Result<(), End> {
 
 fn get_system_metrics_for_dpi(ctx: &mut Ctx<'_, '_, User>, args: (Index, Number)) -> Result<Reply, End> {
     const API: &str = "GetSystemMetricsForDpi";
+    let (index, dpi) = args;
     prepare(ctx, API)?;
+    if prepared::shares_plain(dpi.0) && sizes::known_index(index.0) {
+        // 準備と最後のエラーは GetSystemMetrics のもの。値は DPI の式で、古い版の実行ファイルでは違う (guest/dpimetrics40.golden)。
+        crate::frame::get_system_metrics(ctx, (index,))?;
+    }
+    if sizes::shares_nonclient(index, dpi) {
+        ctx.dll_mut().other_dpi.prepare();
+    }
     let lookup = (ctx.dll().desktop.screen(), crate::frame::era(API, ctx.core())?);
     let outcome = sizes::system_metric(System { lookup, value: |(screen, era), index| crate::frame::measured_metric(screen, era, index) }, args);
     concluded(ctx, API, outcome)
@@ -164,10 +175,28 @@ fn adjust_for_dpi(ctx: &mut Ctx<'_, '_, User>, args: (Va, Flags, Bool32, Flags, 
     concluded(ctx, API, outcome)
 }
 
+/// DPI `dpi` の SPI_GETNONCLIENTMETRICS が、その準備の最初の呼び出しか。画面と同じ DPI の準備は DPI を指定しない関数のもの。
+fn first_nonclient(ctx: &mut Ctx<'_, '_, User>, api: &'static str, dpi: Number) -> Result<bool, End> {
+    if !prepared::shares_plain(dpi.0) {
+        return Ok(ctx.dll_mut().other_dpi.prepare());
+    }
+    let first = match ctx.dll().local.metrics.sized() {
+        Once::Pending => true,
+        Once::Done => false,
+        Once::Unknown => return Err(unsupported(api, User32Case::FirstNonClientMetricsAfterUnmeasured)),
+    };
+    ctx.dll_mut().local.metrics.done(true);
+    Ok(first)
+}
+
 /// `SystemParametersInfoForDpi`。DPI が 0 なら SystemParametersInfoW と同じ。
 fn parameters_for_dpi(ctx: &mut Ctx<'_, '_, User>, (action, param, out, flags, dpi): (Flags, Number, Va, Flags, Number)) -> Result<Reply, End> {
     const API: &str = "SystemParametersInfoForDpi";
+    let nonclient = sizes::is_nonclient(action.0);
     if dpi.0 == 0 {
+        if nonclient {
+            prepare(ctx, API)?;
+        }
         return crate::spi::system_parameters_info_w(ctx, (action, param, out, flags));
     }
     prepare(ctx, API)?;
@@ -176,5 +205,10 @@ fn parameters_for_dpi(ctx: &mut Ctx<'_, '_, User>, (action, param, out, flags, d
     let wide = crate::spi::structures(Encoding::Wide);
     let templates = Templates { nonclient: wide.nonclient, icon_title: wide.icon_title_font, icon: wide.icon_metrics };
     let outcome = sizes::parameters(templates, Guest::new(env, process), (action, param, out, dpi));
-    concluded(ctx, API, outcome)
+    let filled = matches!(&outcome, Ok(answer) if answer.value != 0);
+    let reply = concluded(ctx, API, outcome)?;
+    if filled && nonclient && first_nonclient(ctx, API, dpi)? {
+        ctx.set_last_error(WinError::SUCCESS)?;
+    }
+    Ok(reply)
 }

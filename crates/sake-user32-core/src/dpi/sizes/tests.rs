@@ -8,7 +8,7 @@ use sake_ordered::BTreeMap;
 use sake_winapi::args::{Bool32, Flags, Index, Number};
 use sake_winapi::guest::{Guest, Va};
 
-use super::{Framing, System, Templates, adjust, parameters, system_metric};
+use super::{is_nonclient, known_index, shares_nonclient, Framing, System, Templates, adjust, parameters, system_metric};
 
 /// RECT と構造の番地。
 const AT: u32 = 0x5000;
@@ -56,5 +56,21 @@ proptest! {
         prop_assert_eq!(answer.value, 1);
         let height = word(&bytes, 0).cast_signed();
         prop_assert!((-60..=0).contains(&height));
+    }
+}
+
+proptest! {
+    #[test]
+    fn indices_up_to_the_table_end_and_negative_ones_are_known(index in any::<u32>()) {
+        let known = known_index(index);
+        prop_assert_eq!(known, !(97..=0x7FFF_FFFF).contains(&index));
+    }
+
+    #[test]
+    fn only_the_caption_button_at_another_dpi_shares_the_nonclient_preparation(index in any::<u32>(), dpi in any::<u32>()) {
+        let shares = shares_nonclient(Index(index), Number(dpi));
+        prop_assert_eq!(shares, index == 30 && dpi != 0 && dpi != 96);
+        let nonclient = is_nonclient(index);
+        prop_assert_eq!(nonclient, index == 0x29);
     }
 }

@@ -137,6 +137,7 @@ impl User {
             shows: BTreeMap::new(),
             flashes: sake_user32_core::flash::calls::Flashes::default(),
             dpi: sake_user32_core::dpi::calls::Awareness::default(),
+            other_dpi: sake_user32_core::dpi::prepared::OtherDpi::default(),
             accels: super::accel::Accels::default(),
             menus: super::menu::Menus::default(),
             enumerations: BTreeMap::new(),
