@@ -211,7 +211,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
     let [ex_style, class_name, title, style, x, y, cx, cy, _parent, menu, instance, _param] = args;
     let screen = ctx.dll().desktop.screen();
     let desk = super::frame::Desk { area: super::spi::area(screen), cascade: ctx.dll().desktop.cascade };
-    let placement = super::frame::placement(api, Styles { style, ex_style }, [x, y, cx, cy], desk)?;
+    let placement = super::frame::placement(api, Styles { style, ex_style }, super::frame::Given { x, y, cx, cy }, desk)?;
     // WS_VISIBLE で作るのは、持ち主の無いポップアップだけを測った (guest/createvis.golden)。
     if placement.visible && super::family::owner(family).is_some() {
         return Err(unsupported(api, User32Case::UnmeasuredVisiblePopup));

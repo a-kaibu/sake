@@ -36,10 +36,9 @@ pub(crate) mod modal;
 mod end;
 pub(crate) mod show;
 pub(crate) use self::show::painted;
-mod units;
-pub use self::units::{centered, to_pixels};
+pub use sake_user32_core::dialog::{Base, Units, centered, to_pixels};
 use sake::win::kernel32::codepage::ansi;
-use self::units::font_height;
+use sake_user32_core::dialog::font_height;
 pub(super) mod message;
 pub(super) mod navigate;
 pub(super) mod own_class;
@@ -133,6 +132,10 @@ const DM_GETDEFID: u32 = 0x0400;
 const DM_SETDEFID: u32 = 0x401;
 /// GetDialogBaseUnits (系の書体の 8 × 16。Windows 実機 guest/dialog.golden の base.units)。
 const SYSTEM_BASE_UNITS: u32 = 0x0010_0008;
+/// 覚えた基準の単位 (横, 縦)。
+const fn base((across, down): (i32, i32)) -> Base {
+    Base { across, down }
+}
 /// [`SYSTEM_BASE_UNITS`] の横と縦。
 const SYSTEM_UNITS: (i32, i32) = (8, 16);
 
@@ -599,11 +602,11 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     let center = style & DS_CENTER != 0;
     let (handle, units) = template_font(ctx, template)?;
     let upper = (style & 0xFFFF_0000 & !WS_VISIBLE) | super::frame::WS_CLIPSIBLINGS;
-    let [_, _, width, height] = to_pixels([0, 0, i32::from(template.units.cx), i32::from(template.units.cy)], units);
+    let [_, _, width, height] = to_pixels(Units { x: 0, y: 0, cx: i32::from(template.units.cx), cy: i32::from(template.units.cy) }, base(units));
     let (frame_style, frame_ex) = if matches!(upper & !super::frame::WS_CLIPSIBLINGS, MENU_POPUP | THIN_POPUP) {
         (upper, super::frame::WS_EX_WINDOWEDGE)
     } else {
-        let frame = super::frame::placement(API, Styles { style: upper, ex_style: 0 }, [0, 0, width.cast_unsigned(), height.cast_unsigned()], super::frame::Desk { area: None, cascade: ctx.dll().desktop.cascade })?;
+        let frame = super::frame::placement(API, Styles { style: upper, ex_style: 0 }, super::frame::Given { x: 0, y: 0, cx: width.cast_unsigned(), cy: height.cast_unsigned() }, super::frame::Desk { area: None, cascade: ctx.dll().desktop.cascade })?;
         (frame.style, frame.ex_style)
     };
     let insets = super::frame::insets(API, super::frame::era(API, ctx.core())?, Styles { style: frame_style, ex_style: frame_ex }, false)?;
@@ -685,7 +688,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
             Name::Id(_) => return Err(unsupported(API, User32Case::ControlTextResourceId)),
         };
         let plan = control::plan(&item.class, Styles { style: item.style, ex_style: item.ex_style }, Surroundings { blank: text.is_empty(), comctl32 }).map_err(|case| unsupported(API, case))?;
-        let [x, y, cx, cy] = to_pixels([i32::from(item.units.x), i32::from(item.units.y), i32::from(item.units.cx), i32::from(item.units.cy)], units);
+        let [x, y, cx, cy] = to_pixels(Units { x: i32::from(item.units.x), y: i32::from(item.units.y), cx: i32::from(item.units.cx), cy: i32::from(item.units.cy) }, base(units));
         let Size { width: cx, height: cy } = control::created_size(&plan.kind, Size { width: cx, height: cy });
         let (cy, kind) = match plan.kind {
             Kind::ComboBox { list, .. } => (units.1.saturating_add(control::COMBO_EXTRA_HEIGHT), Kind::ComboBox { list, dropped: cy }),

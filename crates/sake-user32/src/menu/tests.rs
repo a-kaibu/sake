@@ -1,3 +1,4 @@
+use super::Target;
 use core::num::NonZeroU32;
 use super::edit::{Ending, ending_of};
 use super::item::{Fields, Kind, Label, Marks};
@@ -47,7 +48,7 @@ fn a_menu_reaches_itself_and_its_submenus() {
     });
     let [low, middle, top] = handles[..] else { panic!("{handles:?}") };
     for (from, reached) in [(low, [true, false, false]), (middle, [true, true, false]), (top, [true, true, true])] {
-        assert_eq!([low, middle, top].map(|to| menus.reaches(from, to)), reached, "{from:#x}");
+        assert_eq!([low, middle, top].map(|to| menus.reaches(from, Target(to))), reached, "{from:#x}");
     }
 }
 
