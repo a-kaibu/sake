@@ -172,7 +172,7 @@ static void query(HANDLE policy, int kind) {
     if (status != 0) {
         return;
     }
-    if (kind == 3 || kind == 5 || kind == 15) {
+    if (kind == 3 || kind == 5 || kind == 14) {
         const TRUST *info = buffer;
         text(" name", &info->name);
         sid(" sid", info->sid);
@@ -188,14 +188,14 @@ static void query(HANDLE policy, int kind) {
         }
         line(" time low", ((const DWORD *)(quota + 5))[0]);
         line(" time high", ((const DWORD *)(quota + 5))[1]);
-    } else if (kind == 16) {
+    } else if (kind == 15) {
         const struct {
             DWORD rid;
             unsigned char *sid;
         } *account = buffer;
         line(" rid", account->rid);
         sid(" sid", account->sid);
-    } else if (kind == 12 || kind == 14) {
+    } else if (kind == 12) {
         const DNS_INFO *info = buffer;
         DWORD i, zero = 1;
         text(" name", &info->name);
