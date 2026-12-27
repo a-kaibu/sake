@@ -10,6 +10,8 @@ extern crate flux_core;
 pub mod accesskeys;
 pub mod atoms;
 pub mod bar;
+pub mod caret;
+pub mod cases;
 pub mod batch;
 pub mod cascade;
 pub mod changes;
