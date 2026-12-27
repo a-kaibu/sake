@@ -2,12 +2,12 @@
 
 mod memcounters;
 pub(super) mod profile;
-pub mod cases;
+pub use sake_kernel32_core::cases;
 pub mod needs;
 pub mod apc;
-pub mod affinity;
+pub use sake_kernel32_core::thread::affinity;
 pub mod child;
-pub mod class;
+pub use sake_kernel32_core::thread::class;
 pub mod clock;
 pub mod close;
 pub mod dynamic;
@@ -26,7 +26,7 @@ pub mod mapping;
 pub mod relocate;
 pub mod copyex;
 pub mod marks;
-pub mod names;
+pub use sake_kernel32_core::files::names;
 pub mod inifile;
 pub mod mutex;
 pub mod objects;
@@ -34,10 +34,10 @@ pub mod named;
 pub mod rights;
 pub mod overlapped;
 pub mod ports;
-pub mod path;
+pub use sake_winfiles::path;
 pub mod resupdate;
 pub mod process;
-pub mod settings;
+pub use sake_kernel32_core::thread::settings;
 pub mod stat;
 pub(in crate::win) mod slots;
 pub mod fiber;
@@ -53,7 +53,7 @@ pub mod cycles;
 pub mod waitable;
 pub mod notify;
 pub mod waitmany;
-pub mod codepage;
+pub use sake_kernel32_core::codepage;
 pub mod seh;
 
 use sake_save::Save;
@@ -300,5 +300,13 @@ impl crate::win::Windows {
     /// 書き換える大域のアトムの表。
     pub const fn atoms_mut(&mut self) -> &mut sake_kernel32_core::atoms::Atoms {
         &mut self.own.kernel32.atoms
+    }
+}
+
+impl crate::win::Windows {
+    /// 今のディレクトリ (相対の名前の始まる所)。
+    #[must_use]
+    pub const fn current_dir(&self) -> &crate::host::HostPath {
+        &self.own.kernel32.current_dir
     }
 }

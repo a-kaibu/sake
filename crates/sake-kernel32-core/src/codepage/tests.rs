@@ -6,7 +6,8 @@ use sake_num::{Absent, OrAbsent as _};
 use super::oem437::{oem437_byte, oem437_unit};
 use super::utf8::{decode, encode, encode_step, step, wide_units};
 use super::western::{self, decompose, western, western_fit, western_unit};
-use super::Encoded;
+use super::cp932::{self, Invalid, decode_one};
+use super::{CodePage, Encoded, encode_into, resolved, widen};
 
 proptest! {
     /// 正しい UTF-8 は標準ライブラリと同じ UTF-16 になり、変え直すと同じバイトになる。
@@ -68,5 +69,61 @@ proptest! {
         if let Some([base, mark]) = decompose(unit) {
             prop_assert!(u8::try_from(base).is_ok_and(|b| b.is_ascii_alphabetic()) && (0x0300..0x0370).contains(&mark));
         }
+    }
+}
+
+/// どの UTF-16 の単位も、932 の ANSI で一バイトか二バイトになる (Kani の `every_unit_has_japanese_bytes` と同じ性質)。
+#[test]
+fn every_unit_has_japanese_ansi_bytes() {
+    for unit in 0..=u16::MAX {
+        super::japanese_ansi_holds(unit);
+    }
+}
+
+/// 二つの既定のコードページ。
+fn code_page() -> impl Strategy<Value = CodePage> {
+    prop::sample::select(vec![CodePage::Japanese, CodePage::Western])
+}
+
+proptest! {
+    /// 既定のコードページは名前から戻り、CP_ACP・CP_OEMCP・CP_THREAD_ACP だけが地域の番号になる。
+    #[test]
+    fn default_pages_have_names_and_numbers(page in code_page(), number in 4u32.., text in "[0-9]{0,5}") {
+        prop_assert_eq!(CodePage::from_name(page.name()), Some(page));
+        prop_assert_eq!(CodePage::from_name(&text).is_some(), text == "932" || text == "1252");
+        prop_assert_eq!([0, 1, 3].map(|number| resolved(number, page)), [page.number(), page.oem(), page.number()]);
+        prop_assert_eq!(resolved(number, page), number);
+    }
+
+    /// 932 の列は、一文字ずつ読んだものを並べたもので、一文字は一つか二つのバイトを使う。
+    #[test]
+    fn japanese_text_is_read_one_character_at_a_time(bytes in proptest::collection::vec(any::<u8>(), 0..16), invalid in prop::sample::select(vec![Invalid::Replace, Invalid::Fail])) {
+        let mut rest = bytes.as_slice();
+        let mut units = Ok(Vec::new());
+        while let (Some((first, tail)), Ok(found)) = (rest.split_first(), units.as_mut()) {
+            match decode_one(*first, tail, invalid) {
+                Ok((unit, next)) => {
+                    prop_assert!(tail.ends_with(next) && next.len().saturating_add(1) >= tail.len());
+                    found.push(unit);
+                    rest = next;
+                }
+                Err(refused) => units = Err(refused),
+            }
+        }
+        prop_assert_eq!(&cp932::decode(&bytes, invalid), &units);
+        prop_assert_eq!(widen(&bytes, CodePage::Japanese, invalid), units.ok());
+    }
+
+    /// 入れ物に入りきらなければ、切れない文字だけを先頭から書いて足りないと答える。似た文字に置き換えずに書けた文字は、読み直すと戻る。
+    #[test]
+    fn a_small_buffer_takes_whole_characters(text in "[a-zあ-んア-ン漢字é]{0,12}", page in code_page(), room in 0usize..30) {
+        let units: Vec<u16> = text.encode_utf16().collect();
+        let all = encode_into(&units, page, false, b'?', None);
+        let some = encode_into(&units, page, false, b'?', Some(room));
+        prop_assert!(!all.short && all.bytes.starts_with(&some.bytes) && some.bytes.len() <= room);
+        prop_assert_eq!(some.short, all.bytes.len() > room);
+        prop_assert!(!some.short || some.bytes.len().saturating_add(2) > room);
+        let whole = widen(&some.bytes, page, Invalid::Fail);
+        prop_assert!(whole.is_some_and(|whole| all.used || units.starts_with(&whole)));
     }
 }
