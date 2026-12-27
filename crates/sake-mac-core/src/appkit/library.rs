@@ -90,6 +90,45 @@ pub enum View {
     ButtonTitle,
     /// 真偽を聞くメソッド。
     Is(Flag),
+    /// 持ち物を決めるメソッド。
+    Set(Setting),
+}
+
+/// 部品の持ち物を決めるメソッド。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Setting {
+    /// `-[NSButton setTitle:]`
+    Title,
+    /// `-[NSView setAutoresizingMask:]`
+    Resizing,
+    /// ボタンだけのもの。
+    Button(ButtonSetting),
+    /// 欄だけのもの。
+    Field(FieldSetting),
+}
+
+/// ボタンの持ち物を決めるメソッド。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ButtonSetting {
+    /// `-setBezelStyle:`
+    Bezel,
+    /// `-setTarget:`
+    Target,
+    /// `-setAction:`
+    Action,
+}
+
+/// 欄の持ち物を決めるメソッド。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FieldSetting {
+    /// `-setBezeled:`
+    Bezeled,
+    /// `-setDrawsBackground:`
+    Background,
+    /// `-setEditable:`
+    Editable,
+    /// `-setSelectable:`
+    Selectable,
 }
 
 /// 部品の真偽。
@@ -127,7 +166,7 @@ pub enum Factory {
 
 impl Method {
     /// 全ての呼び出し (番号の順)。
-    pub const ALL: [Self; 28] = [
+    pub const ALL: [Self; 37] = [
         Self::Application(Application::Shared),
         Self::Application(Application::SetActivationPolicy),
         Self::Application(Application::SetDelegate),
@@ -152,6 +191,15 @@ impl Method {
         Self::View(View::Is(Flag::Editable)),
         Self::View(View::Is(Flag::Selectable)),
         Self::View(View::Is(Flag::Bezeled)),
+        Self::View(View::Set(Setting::Title)),
+        Self::View(View::Set(Setting::Resizing)),
+        Self::View(View::Set(Setting::Button(ButtonSetting::Bezel))),
+        Self::View(View::Set(Setting::Button(ButtonSetting::Target))),
+        Self::View(View::Set(Setting::Button(ButtonSetting::Action))),
+        Self::View(View::Set(Setting::Field(FieldSetting::Bezeled))),
+        Self::View(View::Set(Setting::Field(FieldSetting::Background))),
+        Self::View(View::Set(Setting::Field(FieldSetting::Editable))),
+        Self::View(View::Set(Setting::Field(FieldSetting::Selectable))),
         Self::Array(Array::Count),
         Self::Array(Array::ObjectAt),
         Self::Factory(Factory::Label),
@@ -387,6 +435,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"addSubview:", assembly.ask(Method::View(View::AddSubview))),
         (b"subviews", assembly.ask(Method::View(View::Subviews))),
         (b"isFlipped", assembly.ask(Method::View(View::Is(Flag::Flipped)))),
+        (b"setAutoresizingMask:", assembly.ask(Method::View(View::Set(Setting::Resizing)))),
     ]);
     let array = methods([(b"count", assembly.ask(Method::Array(Array::Count))), (b"objectAtIndex:", assembly.ask(Method::Array(Array::ObjectAt)))]);
     let control = methods([
@@ -398,10 +447,21 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"isEditable", assembly.ask(Method::View(View::Is(Flag::Editable)))),
         (b"isSelectable", assembly.ask(Method::View(View::Is(Flag::Selectable)))),
         (b"isBezeled", assembly.ask(Method::View(View::Is(Flag::Bezeled)))),
+        (b"setBezeled:", assembly.ask(Method::View(View::Set(Setting::Field(FieldSetting::Bezeled))))),
+        (b"setDrawsBackground:", assembly.ask(Method::View(View::Set(Setting::Field(FieldSetting::Background))))),
+        (b"setEditable:", assembly.ask(Method::View(View::Set(Setting::Field(FieldSetting::Editable))))),
+        (b"setSelectable:", assembly.ask(Method::View(View::Set(Setting::Field(FieldSetting::Selectable))))),
     ]);
     let title = assembly.ask(Method::View(View::ButtonTitle));
     let click = assembly.once(Sending::PerformClick);
-    let button = methods([(b"title", title), (b"performClick:", click)]);
+    let button = methods([
+        (b"title", title),
+        (b"performClick:", click),
+        (b"setTitle:", assembly.ask(Method::View(View::Set(Setting::Title)))),
+        (b"setBezelStyle:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Bezel))))),
+        (b"setTarget:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Target))))),
+        (b"setAction:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Action))))),
+    ]);
     let label = methods([(b"labelWithString:", assembly.ask(Method::Factory(Factory::Label)))]);
     // mov r10, rcx (4 番目の引数は syscall が壊す) ; ホストを呼ぶ
     let made = assembly.code.begin();

@@ -30,7 +30,7 @@ use sake_gdi32::surface::{Area, Region, Rgb};
 use sake::win::kernel32::codepage;
 use crate::User;
 use sake::win::{Reply, state};
-use super::super::control::look::{FOCUS_INSET, middle, nested};
+use super::super::control::look::{FOCUS_INSET, Slack, middle, nested};
 use super::super::defproc::{PRF_CLIENT, WM_CTLCOLORBTN, WM_CTLCOLORSTATIC, WM_ERASEBKGND, WM_NOTIFY, WM_PRINTCLIENT};
 use super::super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::super::syscolor::{Color, rgb};
@@ -478,7 +478,7 @@ fn caption(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<(), End>
     } else if focused {
         ops.push(Op::Dots(nested(Area::at(Point { x: 0, y: 0 }, Size { width, height }), FOCUS_INSET), rgb(Color::Face3d)));
     }
-    let at = (middle(width, label.size.width), middle(height, label.size.height));
+    let at = (middle(Slack { room: width, size: label.size.width }), middle(Slack { room: height, size: label.size.height }));
     super::super::control::look::write(&mut ops, &label, at, rgb(Color::ButtonText), Smoothing::Font);
     needs::draw_look(ctx, dc, &ops)
 }

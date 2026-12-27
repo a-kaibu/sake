@@ -9,27 +9,99 @@ use sake_ordered::BTreeMap;
 pub enum Kind {
     /// 素の `NSView`。
     View,
-    /// `initWithFrame:` で作った `NSTextField` (打てて、選べて、縁がある)。
+    /// `NSTextField`。
     Field {
         /// 中の文字。
         value: Vec<u16>,
         /// 打った文字の入る所。
         caret: Caret,
-    },
-    /// `labelWithString:` で作った `NSTextField`。
-    Label {
-        /// 中の文字。
-        value: Vec<u16>,
+        /// 打てるか、選べるかと見た目。
+        style: Style,
     },
     /// 押しボタン。
     Button {
         /// 上の文字。
         title: Vec<u16>,
-        /// 押したときに送る相手。
-        target: Target,
-        /// 押したときに送るセレクタの番地。
-        action: Action,
+        /// 押したときに送る相手とセレクタ。
+        wiring: Wiring,
+        /// `bezelStyle`。
+        bezel: u64,
+        /// 状態。`stringValue` は 1 か 0。
+        on: bool,
     },
+}
+
+/// `NSTextField` の真偽の持ち物。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Style {
+    /// 打てる。
+    pub editable: bool,
+    /// 最後に `setSelectable:` で決めた値。
+    pub kept: bool,
+    /// 縁がある。
+    pub bezeled: bool,
+    /// 地を塗る。
+    pub background: bool,
+}
+
+impl Style {
+    /// `initWithFrame:` で作った欄。
+    pub const FIELD: Self = Self { editable: true, kept: false, bezeled: true, background: true };
+    /// `labelWithString:` で作った欄。
+    pub const LABEL: Self = Self { editable: false, kept: false, bezeled: false, background: false };
+
+    /// 選べるか。打てる欄は必ず選べる。
+    ///
+    /// # 契約
+    /// - 後: macOS と同じ移り変わり (`guest/mac/golden/applications.stdout`) @test(sake-mac-core appkit::views::tests::selectable_follows_the_setters)
+    #[must_use]
+    pub const fn selectable(self) -> bool {
+        self.editable || self.kept
+    }
+
+    /// `setSelectable:`。選べなくすると打てなくもなる。
+    ///
+    /// # 契約
+    /// - 後: 選べるのは `on` のとき @test(sake-mac-core appkit::views::tests::selectable_follows_the_setters)
+    #[must_use]
+    pub const fn with_selectable(self, on: bool) -> Self {
+        Self { editable: self.editable && on, kept: on, ..self }
+    }
+}
+
+/// ボタンに設定した相手とセレクタ。0 は設定していない。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Wiring {
+    /// `target`。
+    pub target: u64,
+    /// `action`。
+    pub action: u64,
+}
+
+/// 押したボタンが送るもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sends {
+    /// セレクタが無いので何も送らない。
+    Nothing,
+    /// 相手が無いので応答の連なりを辿る。
+    Chain,
+    /// 相手にセレクタを送る。
+    To(Target, Action),
+}
+
+impl Wiring {
+    /// 押したときに送るもの。
+    ///
+    /// # 契約
+    /// - 後: セレクタが無ければ `Nothing`、相手が無ければ `Chain` @test(sake-mac-core appkit::views::tests::wiring_decides_what_a_button_sends)
+    #[must_use]
+    pub const fn sends(self) -> Sends {
+        match self {
+            Self { action: 0, .. } => Sends::Nothing,
+            Self { target: 0, .. } => Sends::Chain,
+            Self { target, action } => Sends::To(Target(target), Action(action)),
+        }
+    }
 }
 
 /// 欄に打った文字の入る所。
@@ -65,6 +137,8 @@ pub enum Pressed {
     },
     /// 欄が入力先になった。
     Focused,
+    /// 動作の無いボタンで、何も起きない。
+    Nothing,
 }
 
 /// 操作できない理由。
@@ -78,6 +152,8 @@ pub enum Refused {
     Caret,
     /// 中身を置き換えられる欄でない。
     NotEditable,
+    /// 相手の無い動作が応答の連なりを辿る形は測っていない。
+    Chain,
 }
 
 /// 押したときに送る相手の番地。
@@ -95,6 +171,8 @@ pub struct View {
     pub serial: u32,
     /// 種類。
     pub kind: Kind,
+    /// `autoresizingMask`。
+    pub resizing: u64,
     /// 下の部品 (後に足したものが後ろ)。
     pub subviews: Vec<u64>,
     /// 上の部品。
@@ -154,7 +232,7 @@ impl Screen {
     /// - 後: 下の部品の無い部品 @test(sake-mac-core appkit::views::tests::a_view_moves_to_its_new_parent)
     pub fn place(&mut self, at: u64, kind: Kind) {
         let serial = self.number();
-        self.views.insert(at, View { serial, kind, subviews: Vec::new(), parent: None });
+        self.views.insert(at, View { serial, kind, resizing: 0, subviews: Vec::new(), parent: None });
     }
 
     /// 次の番号。
@@ -184,7 +262,7 @@ impl Screen {
         (window.visible, window.raised) = (true, raised);
         let content = window.content;
         if self.focus.is_none() {
-            let fields: Vec<u64> = self.views.keys().copied().filter(|view| matches!(self.views.get(view).map(|view| &view.kind), Some(Kind::Field { .. })) && self.holds(content, *view)).collect();
+            let fields: Vec<u64> = self.views.keys().copied().filter(|view| matches!(self.views.get(view).map(|view| &view.kind), Some(Kind::Field { style: Style { editable: true, .. }, .. })) && self.holds(content, *view)).collect();
             if let &[field] = fields.as_slice() {
                 self.focus_field(field);
             }
@@ -194,8 +272,22 @@ impl Screen {
     /// 欄 `at` を入力先にする。
     fn focus_field(&mut self, at: u64) {
         self.focus = Some(at);
-        if let Some(Kind::Field { value, caret }) = self.views.get_mut(&at).map(|view| &mut view.kind) {
+        if let Some(Kind::Field { value, caret, .. }) = self.views.get_mut(&at).map(|view| &mut view.kind) {
             *caret = Caret::after_setting(value);
+        }
+    }
+
+    /// ボタン `at` を押し、状態を切り替えて、送るものを答える。ボタンでなければ `None`。
+    ///
+    /// # 契約
+    /// - 後: 状態は押すたびに入れ替わる (`guest/mac/golden/applications.stdout`) @test(sake-mac-core appkit::views::tests::each_click_flips_a_button)
+    pub fn click(&mut self, at: u64) -> Option<Sends> {
+        match &mut self.views.get_mut(&at)?.kind {
+            Kind::Button { wiring, on, .. } => {
+                *on = !*on;
+                Some(wiring.sends())
+            }
+            Kind::View | Kind::Field { .. } => None,
         }
     }
 
@@ -207,16 +299,22 @@ impl Screen {
     pub fn press(&mut self, serial: u32) -> Result<Pressed, Refused> {
         let found = self.views.keys().copied().find(|at| self.views.get(at).is_some_and(|view| view.serial == serial));
         let at = found.ok_or(Refused::NotPressable)?;
+        if let Some(sends) = self.click(at) {
+            return match sends {
+                Sends::To(target, action) => Ok(Pressed::Send { target, action, sender: at }),
+                Sends::Nothing => Ok(Pressed::Nothing),
+                Sends::Chain => Err(Refused::Chain),
+            };
+        }
         match self.views.get(&at).map(|view| &view.kind) {
-            Some(Kind::Button { target, action, .. }) => Ok(Pressed::Send { target: *target, action: *action, sender: at }),
-            Some(Kind::Field { .. }) => {
+            Some(Kind::Field { style: Style { editable: true, .. }, .. }) => {
                 // (入力先の欄をもう一度押しても、打った所は変わらない)
                 if self.focus != Some(at) {
                     self.focus_field(at);
                 }
                 Ok(Pressed::Focused)
             }
-            Some(Kind::View | Kind::Label { .. }) | None => Err(Refused::NotPressable),
+            Some(Kind::View | Kind::Field { .. } | Kind::Button { .. }) | None => Err(Refused::NotPressable),
         }
     }
 
@@ -229,11 +327,11 @@ impl Screen {
         let found = self.views.keys().copied().find(|at| self.views.get(at).is_some_and(|view| view.serial == serial));
         let view = found.and_then(|at| self.views.get_mut(&at)).ok_or(Refused::NotEditable)?;
         match &mut view.kind {
-            Kind::Field { value, caret } => {
+            Kind::Field { value, caret, style: Style { editable: true, .. } } => {
                 (*caret, *value) = (Caret::after_setting(units), units.to_vec());
                 Ok(())
             }
-            Kind::View | Kind::Label { .. } | Kind::Button { .. } => Err(Refused::NotEditable),
+            Kind::View | Kind::Field { .. } | Kind::Button { .. } => Err(Refused::NotEditable),
         }
     }
 
@@ -245,12 +343,12 @@ impl Screen {
     pub fn type_text(&mut self, units: &[u16]) -> Result<(), Refused> {
         let view = self.focus.and_then(|at| self.views.get_mut(&at)).ok_or(Refused::NoFocus)?;
         match &mut view.kind {
-            Kind::Field { value, caret: Caret::End } => {
+            Kind::Field { value, caret: Caret::End, .. } => {
                 value.extend_from_slice(units);
                 Ok(())
             }
             Kind::Field { caret: Caret::Unknown, .. } => Err(Refused::Caret),
-            Kind::View | Kind::Label { .. } | Kind::Button { .. } => Err(Refused::NoFocus),
+            Kind::View | Kind::Button { .. } => Err(Refused::NoFocus),
         }
     }
 

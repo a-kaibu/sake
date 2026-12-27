@@ -171,6 +171,18 @@ impl<S: Store> Files<S> {
         self.discard(freed)
     }
 
+    /// 名前の指すものが、たどれるディレクトリか (`chroot` が根にできる条件)。
+    ///
+    /// # 契約
+    /// - 拒む: 無いか、ディレクトリでないか、たどる権限が無ければ `Refusal`
+    /// - 後: 今のディレクトリは変わらない @test(processes_behave_like_linux)
+    /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
+    pub fn searchable(&mut self, path: Path<'_>) -> Answer<()> {
+        let id = self.existing(path, true)?;
+        self.tree.directory(id)?;
+        self.tree.permit(id, self.own.identity, SEARCH)
+    }
+
     /// 権限を変える。
     ///
     /// # 契約
