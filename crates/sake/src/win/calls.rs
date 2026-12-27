@@ -1,8 +1,10 @@
 //! ゲートでの API の呼び出しと、kome からの出来事 (待機の完了、I/O、終了) の反映。
 
+use sake_kernel32_core::thread::frames::Popping;
 use sake_kernel32_core::ticks::return_words_64;
 use crate::win::error::Side;
 use crate::win::report::{Progress, Refusal, Report};
+use crate::end::Violation;
 use crate::win::abi::{self, Guest};
 use super::*;
 use crate::win::callback::After;
@@ -29,7 +31,9 @@ pub const TIME_STAMP_HZ: u64 = 1_000_000_000;
 /// - 後: kome の時刻のナノ秒 ([`TIME_STAMP_HZ`] が 1 GHz なので刻みの数と同じ。時刻とともに減らない) @kani(time_stamp_follows_the_clock) @test(sake::guests rdtsc::the_default_host_matches_windows)
 #[must_use]
 pub const fn time_stamp_count(now: kome::Instant) -> u64 {
-    now.nanos().saturating_mul(TIME_STAMP_HZ / 1_000_000_000)
+    const PER_NANOSECOND: u64 = TIME_STAMP_HZ / 1_000_000_000;
+    const _: () = assert!(PER_NANOSECOND == 1);
+    now.nanos()
 }
 
 /// 一つの呼び出しで 32 ビットのスタックから読む語の数の上限: 戻り先と、引数ごとに二語のスロット。
@@ -60,7 +64,7 @@ impl Windows {
         let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         let Some(target) = target else {
             // どの入口でもないアドレスへ飛んだ。そこに命令は無い。
-            return self.raise(env, thread, violation(addr, addr, Touch::Execute));
+            return self.raise(env, thread, violation(addr, Violation { addr, access: Touch::Execute }));
         };
         let spec = match target {
             GateTarget::ThreadReturn => {
@@ -94,10 +98,10 @@ impl Windows {
                 let reply = self.serve(loans, env, thread)?;
                 return self.reply(env, thread, frame, reply);
             }
-            GateTarget::Segmented => return self.resume16(env, thread, cpu.reg(Reg::Eax)),
-            GateTarget::Procedure(procedure) => return self.procedure16(env, thread, procedure),
+            GateTarget::Segmented => return self.resume16(env, api::At { thread, eip: addr }, cpu.reg(Reg::Eax)),
+            GateTarget::Procedure(procedure) => return self.procedure16(env, api::At { thread, eip: addr }, procedure),
             GateTarget::WideReturn => return self.resume_wide(env, thread),
-            GateTarget::Wide(_) | GateTarget::PortableImport(_) | GateTarget::Unwinder(_) => return self.raise(env, thread, violation(addr, addr, Touch::Execute)),
+            GateTarget::Wide(_) | GateTarget::PortableImport(_) | GateTarget::Unwinder(_) => return self.raise(env, thread, violation(addr, Violation { addr, access: Touch::Execute })),
             GateTarget::Missing { module, symbol } => {
                 return Err(End::Unsupported(Unsupported::Import { module, symbol }));
             }
@@ -121,7 +125,7 @@ impl Windows {
         }
         let words = words.map(u32::from_le_bytes);
         let ret = words.first().copied().ok_or(state("戻り先"))?;
-        let frame = Frame { ret, esp: esp.wrapping_add(u32::from(pushed).wrapping_mul(4).wrapping_add(4)).get() };
+        let frame = Frame { ret, esp: Popping { esp: esp.get(), words: u32::from(pushed) }.esp() };
         let call = api::Call { thread, eip: addr, args: words.get(1..count.saturating_add(1)).ok_or(state("引数の数"))?, name: spec.name, form };
         self.core.deeds.join(spec.deeds);
         let reply = (spec.call.0)(loans, self, env, &call)?;
@@ -437,7 +441,7 @@ impl Windows {
                 env.kernel.release_object(self.core.process, signal)?;
             }
         }
-        let code = u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?;
+        let code = return_words_64(code.get()).0;
         let last = self.core.records.finish(entry.id, code, env.host.wall().utc).or(Err(state("スレッドの記録が無い")))?;
         self.release_exit(env, last)
     }
@@ -531,7 +535,7 @@ impl Windows {
     /// - 後: 終了コードを覚え、ハンドル・ホストの資源・記録・領域・転送・クリティカルセクションを全て片付ける @test(sake::guests process::the_default_host_matches_windows)
     /// - 失敗: 変えうる env, self — 片付けた後でスレッドが残っていると分かる @test(cancelling_anywhere_returns_every_host_file)
     pub fn process_exited(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, code: ExitCode) -> Result<(), End> {
-        self.core.exit = Some(u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?);
+        self.core.exit = Some(return_words_64(code.get()).0);
         self.close_shared_at_exit(env)?;
         self.deliver_packets(env)?;
         self.core.handles.clear();

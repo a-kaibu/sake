@@ -25,20 +25,6 @@ pub(super) fn any_surface() -> SurfaceVersion {
     }
 }
 
-/// WAIT の有無、転送元・宛先の全指定、転送元のキーの有無と値。記録と同じ数値で照合する。
-#[kani::proof]
-#[kani::unwind(1)]
-fn ddraw_fast_key() {
-    let flags = kani::any::<u32>() & 0x13;
-    let key: Option<u32> = kani::any();
-    let expected = match (flags & 3, key) {
-        (0 | 3, _) => Ok(None),
-        (1, Some(value)) => Ok(Some(value)),
-        _ => Err(0x8007_0057),
-    };
-    assert_eq!(super::transfer::fast_key(flags, key), expected);
-}
-
 /// 最初の表示の装置の説明は、どのコードページでも終わりにだけ 0 を持つ空でない文字列で、1252 では ASCII。全てのコードページ。
 #[kani::proof]
 #[kani::unwind(48)]
@@ -65,37 +51,6 @@ fn ddraw_empty_rects_hold_no_pixel() {
     assert!(empty || holds(left, top));
 }
 
-/// 参照を渡した後の数は渡した分だけ多く (0 へ回らない)、同じ分だけ手放せば元の数に戻る。持っている数より多くは手放せない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn ddraw_lending_adds_the_references() {
-    use super::refs::{dropped, lent};
-    let (refs, count): (u32, u32) = kani::any();
-    match lent(refs, count) {
-        Some(after) => {
-            assert_eq!(u64::from(after), u64::from(refs) + u64::from(count));
-            assert_eq!(dropped(after, count), Some(refs));
-        }
-        None => assert!(u64::from(refs) + u64::from(count) > u64::from(u32::MAX)),
-    }
-    assert_eq!(dropped(refs, count).is_some(), count <= refs);
-}
-
-/// 一つの参照を渡すと数は必ず一つ増え (0 へ回らない)、一つ手放せば元に戻る。
-#[kani::proof]
-#[kani::unwind(1)]
-fn ddraw_lending_adds_one_reference() {
-    use super::refs::{dropped, lent};
-    let refs: u32 = kani::any();
-    match lent(refs, 1) {
-        Some(after) => {
-            assert_eq!(u64::from(after), u64::from(refs) + 1);
-            assert_eq!(dropped(after, 1), Some(refs));
-        }
-        None => assert_eq!(refs, u32::MAX),
-    }
-}
-
 /// EnumSurfaces の旗: 任意の旗で、受けるのは測った四つの組だけで、作れる面の列挙は CANBECREATED のときだけ。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -115,15 +70,6 @@ fn ddraw_private_data_needs_room() {
     let result = super::surface::private_room(needed, room);
     assert_eq!(result == 0, needed <= room);
     assert!(result == 0 || result == 0x8876_02b2);
-}
-
-/// 明るさを変えない表: 三つの色のどの番号の語も、番号を上と下のバイトに持つ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn ddraw_identity_ramp() {
-    let (color, number, side): (u32, u8, u32) = kani::any();
-    kani::assume(color < 3 && side < 2);
-    assert_eq!(super::gamma::level(color * 0x200 + u32::from(number) * 2 + side), number);
 }
 
 /// 版ごとのインターフェイスは、作った本体を指す: 面の版・DirectDraw の版・テクスチャ・明るさの表のどの番地も、覚えた本体の番地へ戻る。
@@ -151,7 +97,7 @@ fn ddraw_copies_hold_nothing() {
     let (refs, face): (u32, u32) = kani::any();
     let owner = super::Owner::borrowed(face);
     assert_eq!(owner.face, face);
-    assert_eq!(super::refs::dropped(refs, owner.refs), Some(refs));
+    assert_eq!(sake_ddraw_core::sizes::dropped(sake_ddraw_core::sizes::Refs(refs), owner.refs), Some(refs));
 }
 
 /// 装置を指す GUID は二つだけ: 列挙が渡す GUID (guest/ddenumex.golden の guid の四つの語) と全て 0。どのビットを変えても指さなくなる。
@@ -268,18 +214,6 @@ fn ddraw_returnable_dc() {
     assert_eq!(super::surface::returnable(lent, hdc), expected);
 }
 
-/// 色表の範囲: 任意の色数・始まり・数で、受けるのは空でなく色数に収まるときだけで、範囲の長さは頼んだ数。
-#[kani::proof]
-#[kani::unwind(1)]
-fn ddraw_palette_spans_stay_inside() {
-    let (colors, first, count): (u32, u32, u32) = kani::any();
-    let fits = count > 0 && u64::from(first) + u64::from(count) <= u64::from(colors);
-    match super::Palette::span(colors, first, count) {
-        Some(span) => assert!(fits && span.start == first && span.end - span.start == count),
-        None => assert!(!fits),
-    }
-}
-
 /// 標準の 256 色の一つから DIB の色へ: 任意の 32 ビットの値で、三つの色はそれぞれの桁に残り、余りは 0。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -300,15 +234,6 @@ fn ddraw_lock_rectangles() {
     let inside = |x: i32, y: i32| 0 <= x && x <= full.right && 0 <= y && y <= full.bottom;
     let expected = inside(area.left, area.top) && inside(area.right, area.bottom) && area.left <= area.right && area.top <= area.bottom;
     assert_eq!(super::surface::lockable(area, full), expected);
-}
-
-/// 色表の項目: 全ての性質と番号で、書き換えないのは 8 ビットで ALLOW256 の無い色表の両端だけ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn ddraw_palette_keeps_black_and_white() {
-    let (caps, index): (u32, u32) = kani::any();
-    let reserved = caps & 0x4 != 0 && caps & 0x40 == 0;
-    assert_eq!(super::Palette::writes(caps, index), !(reserved && (index == 0 || index == 255)));
 }
 
 /// 色表と面: 作れる色表の全ての深さと全ての形式で、付けられるのは 8 ビットの面と 256 色の色表だけ。

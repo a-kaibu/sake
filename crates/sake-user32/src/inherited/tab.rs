@@ -155,7 +155,7 @@ pub(crate) const CLASS_KEY: &[u8] = b"SYSTABCONTROL32";
 #[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12]) -> Result<Reply, End>)]
 pub(crate) fn create_window(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
     let (atom, _) = super::super::control::ensure_class(ctx, super::super::control::SystemClass::Tab)?;
-    super::super::child::create_of(ctx, args, Some(atom))
+    super::super::child::create_of(ctx, super::super::Encoding::Ansi, args, Some(atom))
 }
 
 /// タブ `hwnd` の状態。

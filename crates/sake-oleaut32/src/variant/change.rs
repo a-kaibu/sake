@@ -24,7 +24,7 @@ use crate::safearray::{bytes, copy};
 use crate::work::{Called, Op, Errand, start};
 use sake::guest::Va;
 
-use super::kind::{Target, held, target};
+use sake_oleaut32_core::kind::{Target, held, referred, target};
 use super::{DATA, Reference, Stored};
 
 pub(crate) mod compare;
@@ -69,7 +69,7 @@ impl Stops for Refused {
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Reference, bool) -> Result<(u16, Content<u32>), Stop>)]
 fn content(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, from: Reference, nested: bool) -> Result<(u16, Content<u32>), Stop> {
-    let kind = from.kind & !BYREF;
+    let kind = referred(from.kind);
     let Some(target) = target(from.kind) else {
         return Ok((kind, if matches!(kind, EMPTY | NULL) { Content::Nothing } else { Content::Other }));
     };

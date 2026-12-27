@@ -35,6 +35,10 @@ const MOST_USER: usize = 512;
 pub const MOST_BLOB: usize = 2560;
 /// 属性の値の大きさの上限。
 pub const MOST_VALUE: usize = 256;
+/// 名前の `.` で区切った一つの部分の長さの上限。
+const MOST_LABEL: usize = 63;
+/// 利用者の名前の、分野の無い名前の長さの上限。
+const MOST_NAME: usize = 256;
 /// 属性のキーワードの長さの上限。
 const MOST_KEYWORD: usize = 256;
 /// 属性の数の上限。
@@ -288,25 +292,81 @@ fn identity(kind: Kind, name: &[u16]) -> Vec<u16> {
     fold(name)
 }
 
-/// domain の種類の対象の名前の形。`*` は全体か `*.` で始まる形か `*Session` だけで、`:` と、端の `\` は持たない。
+/// 利用者と domain の対象の名前に使えない字。
+fn is_forbidden(unit: u16) -> bool {
+    unit < 0x20 || "\"*+,/:;<=>?[]|".encode_utf16().any(|forbidden| forbidden == unit)
+}
+
+/// 名前の一つの部分の形: 使えない字が無く、点と空白だけではない。
+///
+/// # 契約
+/// - 後: 形が合えば真 @test(user_names_need_both_sides)
+fn part_fits(part: &[u16]) -> bool {
+    let (dot, space) = (u16::from(b'.'), u16::from(b' '));
+    !part.iter().any(|&unit| is_forbidden(unit)) && part.iter().any(|&unit| unit != dot && unit != space)
+}
+
+/// `.` で区切った部分がどれも [`MOST_LABEL`] 単位以下。
+fn labels_fit(name: &[u16]) -> bool {
+    name.split(|&unit| unit == u16::from(b'.')).all(|label| label.len() <= MOST_LABEL)
+}
+
+/// domain の種類の対象の名前の形。`*` は全体か `*.` で始まる形か `*Session` だけで、`\` は端でない所に一つまで。
 ///
 /// # 契約
 /// - 拒む: 形が違えば偽 @test(domain_names_hold_their_shape)
 fn domain_name_fits(name: &[u16]) -> bool {
-    let (colon, star, slash) = (u16::from(b':'), u16::from(b'*'), u16::from(b'\\'));
-    if name.contains(&colon) || name.first() == Some(&slash) || name.last() == Some(&slash) {
-        return false;
-    }
-    if !name.contains(&star) {
+    let (star, slash, space) = (u16::from(b'*'), u16::from(b'\\'), u16::from(b' '));
+    if fold(name) == "*SESSION".encode_utf16().collect::<Vec<u16>>() {
         return true;
     }
-    let session: Vec<u16> = "*SESSION".encode_utf16().collect();
     let rest = match name {
-        [first] => return *first == star,
+        [first] if *first == star => return true,
         [first, second, rest @ ..] if *first == star && *second == u16::from(b'.') => rest,
-        _ => return fold(name) == session,
+        _ => name,
     };
-    !rest.contains(&star)
+    let mut parts = rest.split(|&unit| unit == slash);
+    let parts_fit = match (parts.next(), parts.next(), parts.next()) {
+        (Some(_), None, None) => true,
+        (Some(head), Some(tail), None) => !head.is_empty() && !tail.is_empty(),
+        _ => false,
+    };
+    parts_fit && !rest.iter().any(|&unit| unit == space || is_forbidden(unit)) && labels_fit(rest)
+}
+
+/// `名前@分野` の分野の形: 英数字と `-` と `_` と ASCII の外の字の、空でない部分を `.` で区切る。末尾の点は一つまで。
+fn mail_domain_fits(domain: &[u16]) -> bool {
+    without_dot(domain).split(|&unit| unit == u16::from(b'.')).all(|label| {
+        !label.is_empty()
+            && label.len() <= MOST_LABEL
+            && label.iter().all(|&unit| unit >= 0x80 || u8::try_from(unit).is_ok_and(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'))
+    })
+}
+
+/// domain のパスワードと見えるパスワードの利用者の名前の形: 直した資格情報の名前、`分野\名前`、`名前@分野` (最後の `@` で分ける)、
+/// どちらでもない名前。
+///
+/// # 契約
+/// - 後: 形が合えば真 @test(sake::guests credstore::the_default_host_matches_windows) @test(user_names_need_both_sides)
+fn password_user_fits(user: &[u16]) -> bool {
+    let (slash, at, space) = (u16::from(b'\\'), u16::from(b'@'), u16::from(b' '));
+    if unmarshal(user).credential.is_some() {
+        return true;
+    }
+    let mut parts = user.split(|&unit| unit == slash);
+    match (parts.next(), parts.next(), parts.next()) {
+        (Some(domain), Some(name), None) => {
+            domain.len() <= MOST_LABEL && !domain.contains(&space) && part_fits(domain) && name.len() <= MOST_NAME && part_fits(name)
+        }
+        (Some(_), None, None) => {
+            let mut sides = user.rsplitn(2, |&unit| unit == at);
+            match (sides.next(), sides.next()) {
+                (Some(domain), Some(name)) => !name.is_empty() && mail_domain_fits(domain),
+                _ => user.len() <= MOST_NAME && part_fits(user),
+            }
+        }
+        _ => false,
+    }
 }
 
 /// 対象の名前を、置く形にする。
@@ -325,30 +385,6 @@ fn target_of(kind: Kind, name: Option<&[u16]>) -> Result<Vec<u16>, Refusal> {
         return Err(Refusal::Parameter);
     }
     Ok(without_dot(name).to_vec())
-}
-
-/// domain のパスワードの利用者の名前の形: `分野\名前` (`\` は一つで両側がある)、`名前@分野` (最後の `@` の両側がある)、
-/// `\` も `@` も無い空白でない名前。
-///
-/// # 契約
-/// - 後: 形が合えば真 @test(sake::guests credstore::the_default_host_matches_windows) @test(user_names_need_both_sides)
-fn password_user_fits(user: &[u16]) -> bool {
-    let (slash, at, space) = (u16::from(b'\\'), u16::from(b'@'), u16::from(b' '));
-    if unmarshal(user).credential.is_some() {
-        return true;
-    }
-    if user.iter().all(|&unit| unit == space) {
-        return false;
-    }
-    let mut parts = user.split(|&unit| unit == slash);
-    match (parts.next(), parts.next(), parts.next()) {
-        (Some(domain), Some(name), None) => !domain.is_empty() && !name.is_empty(),
-        (Some(_), None, None) => match user.iter().rposition(|&unit| unit == at) {
-            Some(index) => index > 0 && index.saturating_add(1) < user.len(),
-            None => true,
-        },
-        _ => false,
-    }
 }
 
 /// 種類ごとの利用者の名前の検査。
@@ -530,6 +566,10 @@ impl Store {
             Some(_) | None => return Err(Refusal::Parameter),
         };
         let dot = u16::from(b'.');
+        let star_dot = [u16::from(b'*'), dot];
+        if asked.first() == Some(&dot) || asked.starts_with(&star_dot) {
+            return Err(Refusal::Parameter);
+        }
         let first = asked.split(|&unit| unit == dot).next().map_or(asked.as_slice(), |head| head);
         let star: Vec<u16> = "*".encode_utf16().collect();
         let session: Vec<u16> = "*SESSION".encode_utf16().collect();

@@ -2,6 +2,7 @@
 //!
 //! 実機: どの面からも得られるが、表を読み書きできるのは主面だけで、旗も 0 だけを受け取る (guest/ddgamma.golden)。
 
+use sake_ddraw_core::palette;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags};
 use super::api::{DD_OK, E_INVALIDARG, read_in, surface, write_out};
@@ -18,18 +19,9 @@ const RAMP_LEN: u32 = 0x600;
 /// 明るさを変えない表。
 ///
 /// # 契約
-/// - 後: 番目 `at` が [`level`] の [`RAMP_LEN`] バイト @test(sake::guests ddgamma::the_default_host_matches_windows)
+/// - 後: 番目 `at` が [`palette::identity_level`] の [`RAMP_LEN`] バイト @test(sake::guests ddgamma::the_default_host_matches_windows)
 fn identity() -> Vec<u8> {
-    (0..RAMP_LEN).map(level).collect()
-}
-
-/// 明るさを変えない表の `at` 番目のバイト。
-///
-/// # 契約
-/// - 後: 三つの色のどれも、番号 `n` の語が `n * 0x101` になるバイト (上と下のバイトが `n`) @kani(ddraw_identity_ramp)
-pub(super) const fn level(at: u32) -> u8 {
-    let [level, ..] = (at >> 1).to_le_bytes();
-    level
+    (0..RAMP_LEN).map(palette::identity_level).collect()
 }
 
 /// 面 `this` が、旗 `flags` で表を扱えるか。

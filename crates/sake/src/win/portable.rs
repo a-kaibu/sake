@@ -35,8 +35,8 @@ pub use sake_win64::types::Lost;
 use super::api::{Call, Form, MAX_ARGS};
 use super::args::{
     AccessMask, Bool32, Capacity, ClipboardFormat, CodePageNumber, Color, Coord, Csidl, DataLength, EnumNumber, ExitNumber, Extent, Flags, FromArg,
-    Haccel, Hbitmap, Hbrush, Hdc, HeapHandle, Hglobal, Hicon, Himc, Hinstance, Hkey, Hmenu, Hmonitor, Hrgn, Htheme, Hwnd, ImageList, Index,
-    LocaleNumber, MenuItem, Millis, Number, Offset, Options, Protection, Param, Passed, ProcessNumber, RasterOp, RecordableDc, Reserved, ScanCode, ScrollBar, SeekOrigin,
+    Haccel, Hbitmap, Hbrush, Hcrypt, Hdc, HeapHandle, Hglobal, Hicon, Himc, Hinstance, Hkey, Hmenu, Hmonitor, Hrgn, Htheme, Hwnd, ImageList, Index,
+    AlgorithmId, InfoClass, ProviderType, LocaleNumber, MenuItem, Millis, Number, Offset, Options, Protection, Param, Passed, ProcessNumber, RasterOp, RecordableDc, Reserved, ScanCode, ScrollBar, SeekOrigin,
     ShowCommand, TextIn, TextOut, ThreadNumber, ValueType, VirtualKey, WindowWord, WordInOut,
 };
 use super::handles::Handle;
@@ -132,6 +132,7 @@ crate::portable_low!(ValueType);
 crate::portable_low!(Reserved);
 crate::portable_low!(Options);
 crate::portable_low!(Protection);
+crate::portable_low!(AlgorithmId, InfoClass, ProviderType);
 crate::portable_low!(Coord);
 crate::portable_low!(Hbitmap);
 crate::portable_low!(Hrgn);
@@ -187,6 +188,60 @@ impl Portable for SizeT {
 
     fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
         Ok(SizeT(slot))
+    }
+}
+
+/// SIZE_T の大きさのうち、ゲストの 4 GiB の番地の空間で数えられるもの。x64 の呼び出しがそれより大きい値を渡せば、
+/// 関数を呼ばずに理由を言って止まる。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ByteSize(pub u32);
+
+impl Portable for ByteSize {
+    const CLASS: Class = Class::Full;
+
+    fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
+        Class::Address.word(slot).map(ByteSize)
+    }
+}
+
+/// DWORD_PTR の CPU のマスク。x64 は 64 個の CPU のビットを持つ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AffinityMask(pub u64);
+
+impl Portable for AffinityMask {
+    const CLASS: Class = Class::Full;
+
+    fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
+        Ok(AffinityMask(slot))
+    }
+}
+
+/// HCRYPTPROV・HCRYPTKEY・HCRYPTHASH は ULONG_PTR。sake が作るハンドルは 32 ビットに収まる。
+impl Portable for Hcrypt {
+    const CLASS: Class = Class::Full;
+
+    fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
+        Class::Address.word(slot).map(Self::from_arg)
+    }
+}
+
+impl HandlesIn {
+    /// 一つの要素のバイト数。
+    #[must_use]
+    pub const fn stride(self) -> usize {
+        match self.width {
+            Word::Narrow => 4,
+            Word::Wide => 8,
+        }
+    }
+
+    /// 読んだバイト `bytes` のハンドルの並び。32 ビットのハンドルの符号を広げた形でない要素があれば `None`。
+    #[must_use]
+    pub fn handles(self, bytes: &[u8]) -> Option<Vec<u32>> {
+        match self.width {
+            Word::Narrow => Some(bytes.as_chunks().0.iter().copied().map(u32::from_le_bytes).collect()),
+            Word::Wide => bytes.as_chunks().0.iter().map(|element| narrow_word(Kind::Handle, u64::from_le_bytes(*element)).ok()).collect(),
+        }
     }
 }
 
@@ -329,6 +384,12 @@ macro_rules! out_types {
                 self.at
             }
 
+            /// 32 ビットの形の書き戻し先か。
+            #[must_use]
+            pub const fn is_narrow(self) -> bool {
+                matches!(self.width, Word::Narrow)
+            }
+
             /// 32 ビットの値 `value` を書くときのバイト。
             #[must_use]
             pub fn encoded(self, value: u32) -> Encoded {
@@ -362,50 +423,64 @@ out_types! {
     WordOut: Unsigned,
 }
 
-/// SECURITY_ATTRIBUTES を指す引数。構造体の形は番地の幅で違う (記述子の欄が 4 バイトか 8 バイト) ので、欄の場所はこの型が持つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SecurityIn {
-    at: Va,
-    width: Word,
+/// 指す先の形が番地の幅で違う引数の型を作る。番地と幅を持ち、32 ビットの呼び出しは `narrow` で作る。
+macro_rules! width_shaped {
+    ($($(#[$doc:meta])* $name:ident),+ $(,)?) => {$(
+        $(#[$doc])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct $name {
+            at: Va,
+            width: Word,
+        }
+
+        impl $name {
+            /// 32 ビットの形のもの。
+            #[must_use]
+            pub const fn narrow(at: Va) -> Self {
+                Self { at, width: Word::Narrow }
+            }
+
+            /// 指す先の番地。
+            #[must_use]
+            pub const fn at(self) -> Va {
+                self.at
+            }
+        }
+
+        impl FromArg for $name {
+            fn from_arg(word: u32) -> Self {
+                Self::narrow(Va::new(word))
+            }
+        }
+
+        impl Portable for $name {
+            const CLASS: Class = Class::Full;
+
+            fn from_slot(slot: u64, width: Word) -> Result<Self, Lost> {
+                Class::Address.word(slot).map(|at| Self { at: Va::new(at), width })
+            }
+        }
+    )+};
+}
+
+width_shaped! {
+    /// SECURITY_ATTRIBUTES を指す引数。構造体の形は番地の幅で違う (記述子の欄が 4 バイトか 8 バイト) ので、欄の場所はこの型が持つ。
+    SecurityIn,
+    /// HANDLE の並びを指す引数。要素の大きさは番地の幅で違う。
+    HandlesIn,
 }
 
 impl SecurityIn {
-    /// 32 ビットの形の構造体。
-    #[must_use]
-    pub const fn narrow(at: Va) -> Self {
-        Self { at, width: Word::Narrow }
-    }
-
     /// NULL か。
     #[must_use]
     pub const fn is_null(self) -> bool {
         self.at.get() == 0
     }
 
-    /// 構造体の番地。
-    #[must_use]
-    pub const fn at(self) -> Va {
-        self.at
-    }
-
     /// プログラムの番地の幅。
     #[must_use]
     pub const fn width(self) -> Word {
         self.width
-    }
-}
-
-impl FromArg for SecurityIn {
-    fn from_arg(word: u32) -> Self {
-        Self::narrow(Va::new(word))
-    }
-}
-
-impl Portable for SecurityIn {
-    const CLASS: Class = Class::Full;
-
-    fn from_slot(slot: u64, width: Word) -> Result<Self, Lost> {
-        Class::Address.word(slot).map(|at| Self { at: Va::new(at), width })
     }
 }
 

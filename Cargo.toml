@@ -37,6 +37,7 @@ sake-d3dx9-core = { path = "crates/sake-d3dx9-core" }
 sake-ddraw = { path = "crates/sake-ddraw" }
 sake-ddraw-core = { path = "crates/sake-ddraw-core" }
 sake-display = { path = "crates/sake-display" }
+sake-drive = { path = "crates/sake-drive" }
 sake-dsound = { path = "crates/sake-dsound" }
 sake-dsound-core = { path = "crates/sake-dsound-core" }
 sake-dst = { path = "crates/sake-dst" }
@@ -58,6 +59,7 @@ sake-guestbuild = { path = "crates/sake-guestbuild" }
 sake-guestmem = { path = "crates/sake-guestmem" }
 sake-harness = { path = "crates/sake-harness" }
 sake-hlsl = { path = "crates/sake-hlsl" }
+sake-host = { path = "crates/sake-host" }
 sake-host-fake = { path = "crates/sake-host-fake" }
 sake-host-native = { path = "crates/sake-host-native" }
 sake-image = { path = "crates/sake-image" }
@@ -109,6 +111,7 @@ sake-ssa = { path = "crates/sake-ssa" }
 sake-tablegen = { path = "crates/sake-tablegen" }
 sake-testkit = { path = "crates/sake-testkit" }
 sake-text = { path = "crates/sake-text" }
+sake-trace = { path = "crates/sake-trace" }
 sake-unit-macros = { path = "crates/sake-unit-macros" }
 sake-user32 = { path = "crates/sake-user32" }
 sake-user32-core = { path = "crates/sake-user32-core" }
@@ -120,12 +123,15 @@ sake-version-core = { path = "crates/sake-version-core" }
 sake-wasm = { path = "crates/sake-wasm" }
 sake-wasmi = { path = "crates/sake-wasmi" }
 sake-win16 = { path = "crates/sake-win16" }
+sake-win16-core = { path = "crates/sake-win16-core" }
 sake-win64 = { path = "crates/sake-win64" }
 sake-windows = { path = "crates/sake-windows" }
 sake-windowscodecs = { path = "crates/sake-windowscodecs" }
 sake-windowscodecs-core = { path = "crates/sake-windowscodecs-core" }
+sake-winfiles = { path = "crates/sake-winfiles" }
 sake-winmm = { path = "crates/sake-winmm" }
 sake-winmm-core = { path = "crates/sake-winmm-core" }
+sake-wow = { path = "crates/sake-wow" }
 sake-x11 = { path = "crates/sake-x11" }
 sake-x64 = { path = "crates/sake-x64" }
 sake-xaudio2-core = { path = "crates/sake-xaudio2-core" }
@@ -163,7 +169,7 @@ flux-rs = { git = "https://github.com/flux-rs/flux", rev = "d1df86961db05fbba7f7
 getrandom = { version = "0.4", default-features = false }
 # 記録した実行ファイルの照合に使うハッシュ (純粋な Rust の実装だけ)。
 sha1 = { version = "0.10", default-features = false, features = ["compress"] }
-rsa = { version = "0.9", default-features = false, features = ["u64_digit"] }
+rsa = { version = "0.9", default-features = false, features = ["hazmat", "u64_digit"] }
 num-integer = { version = "0.1", default-features = false }
 num-traits = { version = "0.2", default-features = false }
 num-bigint-dig = { version = "0.8", default-features = false }

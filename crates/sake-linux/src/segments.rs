@@ -135,6 +135,15 @@ impl Segments {
         self.entries.iter().zip(FIRST..).find(|(entry, _)| entry.is_none()).map(|(_, number)| number).ok_or(Errno::NoProcess)
     }
 
+    /// `clone` の子の局所の場所に書く番号。子では番号を選ばせられない。
+    ///
+    /// # 契約
+    /// - 拒む: 番号が -1 なら EINVAL。他は [`Segments::choose`] の通り
+    /// - 後: `desc` の番号 @test(threads_behave_like_linux)
+    pub(crate) fn named(&self, desc: UserDesc) -> Result<u32, Errno> {
+        if desc.entry == ANY { Err(Errno::Invalid) } else { self.choose(desc) }
+    }
+
     /// 番号 `entry` に `desc` を書き、その番号を指しているセグメントレジスタを読み直す。
     ///
     /// # 契約

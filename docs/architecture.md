@@ -61,8 +61,8 @@ lock_ordering のような順序の型は持たない。並べて動かす参照
 | 解析 | PE のバイト列から配置前のイメージ | `crates/sake-pe/src/lib.rs` | アドレス空間 |
 | 配置 | 基底の選択、再配置、import の解決、ページの権限 | `crates/sake/src/load.rs` | import 先の意味 |
 | Personality | ハンドルの数値、スレッド環境 (TEB/PEB) の ABI、stdcall、最後のエラー、例外の扱い、各 API の契約 | `crates/sake/src/win` | 資源の寿命と待機 (kome)、ファイルの内容 (ホスト) |
-| サービス | 開いたファイル、位置、共有の条件、未完了の要求との寿命 | `crates/sake/src/svc` | 名前の書式 |
-| ホスト | 記憶域・時計・コンソールの契約、偽物 (制御できる) と実物 | `crates/sake/src/host` | ゲストの値 |
+| サービス | 開いたファイル、位置、共有の条件、未完了の要求との寿命 | `crates/sake-winfiles` | 名前の書式 |
+| ホスト | 記憶域・時計・コンソールの契約、偽物 (制御できる) と実物 | `crates/sake-host` | ゲストの値 |
 | メモリの経路 | kome の対応づけ (`translate`) と実体の内容をつなぐ | `crates/sake-mem/src/mem.rs` | 権限の判断 (kome) |
 | 保存の形式 | 状態の型をバイト列にする並べ方と、版をまたぐ番号の決まり ([save.md](save.md)) | `crates/sake-save` | 何を保存するか (状態の型の側) |
 | 画面の木 | 画面の部品の役割・名前・状態・押せる点の値の木と、文字の形と、名指し | `crates/sake-scene` | ウィンドウの状態 (`sake-user32` の `scene.rs` と `sake-x11` が木にする) |

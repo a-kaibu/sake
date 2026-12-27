@@ -120,7 +120,7 @@ impl Tree {
     }
 
     /// `id` の中の名前 `text` が、この機械に無いと分かっている名前か: どのプロセスのものでもない番号と、動いていない syslog の
-    /// 口 `/dev/log` と、無い IPv6 の表 (`/proc/<番号>/net` の `tcp6`・`udp6`・`raw6`)。`id` が `/proc` か `/dev` でなければ偽。名前が `id` に無いときに呼ぶ。
+    /// 口 `/dev/log` と、無い IPv6 の表 (`/proc/<番号>/net` の `tcp6`・`udp6`・`raw6`・`if_inet6`)。`id` が `/proc` か `/dev` でなければ偽。名前が `id` に無いときに呼ぶ。
     pub(crate) fn names_nobody(&self, id: NodeId, text: &[u8]) -> Answer<bool> {
         if matches!(self.node(id)?.origin, Origin::Descriptors(_)) {
             return Ok(true);
@@ -128,7 +128,7 @@ impl Tree {
         if self.node(id)?.origin == Origin::Devices {
             return Ok(text == b"log");
         }
-        if self.node(id)?.origin == Origin::Processes && matches!(text, b"tcp6" | b"udp6" | b"raw6") {
+        if self.node(id)?.origin == Origin::Processes && matches!(text, b"tcp6" | b"udp6" | b"raw6" | b"if_inet6") {
             return Ok(true);
         }
         let numbered = !text.is_empty() && text.iter().all(u8::is_ascii_digit);
@@ -286,6 +286,7 @@ impl Tree {
             Magic::Descriptor(Held::Unnamed(Unnamed::Pipe(id))) => Ok(format!("pipe:[{}]", pipe_number(id)).into_bytes()),
             Magic::Descriptor(Held::Unnamed(Unnamed::Outside { number, .. })) => Ok(format!("pipe:[{}]", outside_number(number)).into_bytes()),
             Magic::Descriptor(Held::Unnamed(Unnamed::Socket(id))) => Ok(format!("socket:[{}]", pipe_number(id)).into_bytes()),
+            Magic::Descriptor(Held::Unnamed(Unnamed::Counter)) => Ok(b"anon_inode:[eventfd]".to_vec()),
             Magic::Descriptor(Held::Node { node, description }) => {
                 if self.is_directory(node)? {
                     let mut path = self.way(node, true)?;
@@ -318,7 +319,7 @@ impl Tree {
         }
         let network = name(b"net")?;
         let listed = self.directory(own)?.entry(&network).ok_or(absent)?;
-        for file in &[name(b"tcp")?, name(b"udp")?, name(b"raw")?, name(b"unix")?, name(b"route")?] {
+        for file in &[name(b"tcp")?, name(b"udp")?, name(b"raw")?, name(b"unix")?, name(b"route")?, name(b"dev")?] {
             self.unname(listed, file, rules.reading)?;
         }
         self.unname(own, &network, rules.reading)?;

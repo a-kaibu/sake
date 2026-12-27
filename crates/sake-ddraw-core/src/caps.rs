@@ -69,3 +69,17 @@ pub fn record_of(words: &[u32], count: usize) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests;
+
+/// 能力の構造 `out` の先頭 `size` バイトに、表の欄 (語の番号と値) のうち収まるものを書く。
+///
+/// # 契約
+/// - 後: 語の全部が `size` と `out` に収まる欄だけを書き、他のバイトは変えない @kani(ddraw_caps_stay_inside)
+pub fn fill(out: &mut [u8], size: usize, table: &[(usize, u32)]) {
+    for &(index, value) in table {
+        let Some(at) = index.checked_mul(4) else { continue };
+        let Some(end) = at.checked_add(4) else { continue };
+        if end <= size && let Some(slot) = out.get_mut(at..end) {
+            slot.copy_from_slice(&value.to_le_bytes());
+        }
+    }
+}

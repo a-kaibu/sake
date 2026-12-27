@@ -177,7 +177,7 @@ impl<S: Store> Files<S> {
                 Kind::Device(device) => Some(device),
                 Kind::File | Kind::Directory | Kind::Link | Kind::Fifo | Kind::Socket => None,
             }),
-            Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } => Ok(None),
+            Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous => Ok(None),
         }
     }
 
@@ -202,7 +202,7 @@ impl<S: Store> Files<S> {
         self.expose(&[&inner, b"/status".as_slice()].concat(), NewBody::Told(Told::Report(process)), (self.own.identity, TOLD_RIGHTS), system)?;
         let network = [&inner, b"/net".as_slice()].concat();
         self.expose(&network, NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
-        for (name, told) in [(&b"/tcp"[..], Told::Fixed(Fixed::Tcp)), (b"/udp", Told::Fixed(Fixed::Udp)), (b"/raw", Told::Fixed(Fixed::Raw)), (b"/unix", Told::LocalSockets), (b"/route", Told::Fixed(Fixed::Routes))] {
+        for (name, told) in [(&b"/tcp"[..], Told::Fixed(Fixed::Tcp)), (b"/udp", Told::Fixed(Fixed::Udp)), (b"/raw", Told::Fixed(Fixed::Raw)), (b"/unix", Told::LocalSockets), (b"/route", Told::Fixed(Fixed::Routes)), (b"/dev", Told::Fixed(Fixed::Devices))] {
             self.expose(&[&network, name].concat(), NewBody::Told(told), (system, TOLD_RIGHTS), system)?;
         }
         Ok(())

@@ -78,6 +78,8 @@ impl<S: Store> Files<S> {
                 let own = self.own.identity;
                 Ok(owned(own, own, 0, false, wanted).map(|_| ())?)
             }
+            // (anon_inode の節は、持ち主も権限も変えられない)
+            Target::Counter(_) => Err(Refusal::NotSupported.into()),
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
         }
     }

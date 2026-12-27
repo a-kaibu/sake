@@ -1,6 +1,8 @@
 //! プロセスの起動: 核を作り、実行ファイルのイメージを置いて、最初のスレッドを実行待ちにする。最初のプロセス
 //! ([`Windows::start`]) も、ゲストが作る子のプロセス (`CreateProcessA`) も同じ手順で起動する。
 
+use sake_kernel32_core::memory::regions::At;
+use sake_kernel32_core::memory::regions::Wide;
 use kome::{AddrWidth, PageSize, ProcessId};
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::{BTreeMap, BTreeSet};
@@ -89,7 +91,7 @@ pub enum Executable {
     /// 64 ビット (PE32+)。
     Wide(Box<Image<u64>>),
     /// 16 ビットの NE。
-    Segmented(Box<super::win16::Program>),
+    Segmented(Box<sake_win16_core::program::Program>),
 }
 
 impl Executable {
@@ -192,7 +194,7 @@ impl Windows {
         // ディレクトリの値は望む基底での仮想アドレス (表の中身は再配置が直してある)。
         let moved = |va: A| match va.wide() {
             0 => Ok(0),
-            va => u32::try_from(va.wrapping_sub(preferred).wrapping_add(u64::from(base.get()))).map_err(|_| state("イメージの外の TLS")),
+            va => u32::try_from(Wide { base: u64::from(base.get()), offset: Wide { base: va, offset: preferred }.back() }.address()).map_err(|_| state("イメージの外の TLS")),
         };
         let tls = Tls { start: moved(tls.start)?, end: moved(tls.end)?, index: moved(tls.index)?, callbacks: moved(tls.callbacks)?, zero_fill: tls.zero_fill };
         // 実行ファイルの TLS の番号は 0。
@@ -219,7 +221,7 @@ impl Windows {
         self.core.tls = tls;
 
         let environment = self.place_environment(env, version, base, exe_path, command, streams)?;
-        let start = base.wrapping_add(entry);
+        let start = Va::new(At { base: base.get(), offset: entry }.address());
         self.first_thread(env, start, environment)?;
         Ok(())
     }

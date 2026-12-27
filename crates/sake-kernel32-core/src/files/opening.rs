@@ -116,7 +116,7 @@ impl Opening {
     /// 二つの開き方が同じファイルに並べないか。
     ///
     /// # 契約
-    /// - 後: 両方が共有の条件を比べるアクセスを求め、どちらかのアクセスをもう一方の共有が許さなければ真 @kani(share_rules) @test(sake::files open_files_follow_the_model)
+    /// - 後: 両方が共有の条件を比べるアクセスを求め、どちらかのアクセスをもう一方の共有が許さなければ真 @kani(share_rules) @test(sake-winfiles::files open_files_follow_the_model)
     #[must_use]
     pub const fn clashes(self, other: Opening) -> bool {
         self.access.checked() && other.access.checked() && !(self.access.allowed_by(other.share) && other.access.allowed_by(self.share))

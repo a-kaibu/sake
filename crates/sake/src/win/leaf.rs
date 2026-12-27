@@ -25,6 +25,7 @@ use super::ole32::com::Interface;
 use super::ole32::{Ole32, classobj, errinfo};
 use super::exports::{Exported, by_ordinal};
 use super::gui::Gui;
+use super::win16::Steps16;
 use super::{Answered, Env, Pending, Reply, TlsReason, Whole, Windows, state};
 use crate::end::End;
 use crate::pe::Symbol;
@@ -42,7 +43,7 @@ pub trait Leaves {
     /// 実行に入れる葉の DLL。
     fn shelf(&self) -> Shelf;
 
-    /// このビルドの識別: 実行結果に効きうる全てのソースの SHA-256 (16 進)。記録が名乗る ([`crate::trace::runtime`])。
+    /// このビルドの識別: 実行結果に効きうる全てのソースの SHA-256 (16 進)。記録が名乗る (`sake_trace::runtime`)。
     fn build(&self) -> &'static str;
 }
 
@@ -395,16 +396,21 @@ pub struct Reads {
 
 /// 実行に入れた葉の DLL の一覧。
 #[derive(Clone, Copy, Debug)]
-pub struct Shelf(&'static [&'static Leaf]);
+pub struct Shelf(&'static [&'static Leaf], Option<Steps16>);
 
 impl Shelf {
     /// 葉の DLL を一つも入れない一覧 (本体の DLL だけ)。
-    pub const BASE: Shelf = Shelf(&[]);
+    pub const BASE: Shelf = Shelf(&[], None);
 
-    /// 葉の DLL `leaves` の一覧。
+    /// 葉の DLL `leaves` と、16 ビットのプログラムの関数 `sixteen` の一覧。
     #[must_use]
-    pub const fn new(leaves: &'static [&'static Leaf]) -> Shelf {
-        Shelf(leaves)
+    pub const fn new(leaves: &'static [&'static Leaf], sixteen: Steps16) -> Shelf {
+        Shelf(leaves, Some(sixteen))
+    }
+
+    /// 16 ビットのプログラムの関数。
+    pub(in crate::win) const fn sixteen(self) -> Option<Steps16> {
+        self.1
     }
 
     /// 葉の DLL `dll`。

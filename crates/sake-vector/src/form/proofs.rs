@@ -1,5 +1,6 @@
 //! 描画先とビットマップの形式・大きさ・一インチの点の数の規則の、全ての番号と数についての証明。
 
+use super::{Requested, Window};
 use super::*;
 
 fn any() -> Real {
@@ -11,7 +12,7 @@ fn any() -> Real {
 #[kani::unwind(12)]
 fn d2d_window_targets() {
     let (code, alpha): (u32, u32) = (kani::any(), kani::any());
-    match window_format(code, alpha) {
+    match window_format(Requested { code, alpha }) {
         Ok(Ok(format)) => {
             assert!(matches!(code, 0 | RGBA | BGRA) && matches!(alpha, 0 | 1 | 3));
             assert!(format.code == if code == 0 { BGRA } else { code } && format.alpha == if alpha == 0 { IGNORED } else { alpha });
@@ -20,7 +21,7 @@ fn d2d_window_targets() {
         Err(_) => assert!(!WINDOW_MEASURED.contains(&code)),
     }
     let (kind, usage, level, present): (u32, u32, u32, u32) = (kani::any(), kani::any(), kani::any(), kani::any());
-    assert!(known_window(kind, usage, level, present) == (kind < 3 && usage < 4 && present < 4 && [0, 0x9100, 0xA000].contains(&level)));
+    assert!(known_window(Window { kind, usage, level, present }) == (kind < 3 && usage < 4 && present < 4 && [0, 0x9100, 0xA000].contains(&level)));
 }
 
 /// 全ての番号: 合わせた描画先は、頼まない形式と透けに親の形式と掛けた色を使い、作れる形式は同じ番号のビットマップにも作れる。
@@ -30,11 +31,11 @@ fn d2d_child_formats() {
     let parent = Format { code: kani::any(), alpha: kani::any() };
     kani::assume(matches!(parent.code, RGBA | BGRA) && matches!(parent.alpha, PREMULTIPLIED | IGNORED));
     let (code, alpha): (u32, u32) = (kani::any(), kani::any());
-    match child_format(parent, code, alpha) {
+    match child_format(parent, Requested { code, alpha }) {
         Ok(Ok(format)) => {
             assert!(format.code == if code == 0 { parent.code } else { code });
             assert!(format.alpha == if alpha == 0 { PREMULTIPLIED } else { alpha });
-            assert!(bitmap_format([1, 1], format.code, format.alpha) == Ok(Ok(format)));
+            assert!(bitmap_format([1, 1], Requested { code: format.code, alpha: format.alpha }) == Ok(Ok(format)));
         }
         Ok(Err(failure)) => assert!(failure == UNSUPPORTED_FORMAT && CHILD_MEASURED.contains(&code) && (code != 0 || alpha == 2 || alpha > 3)),
         Err(_) => assert!(!CHILD_MEASURED.contains(&code)),
@@ -46,7 +47,7 @@ fn d2d_child_formats() {
 #[kani::unwind(6)]
 fn d2d_bitmap_formats() {
     let (sides, code, alpha): ([u32; 2], u32, u32) = (kani::any(), kani::any(), kani::any());
-    match bitmap_format(sides, code, alpha) {
+    match bitmap_format(sides, Requested { code, alpha }) {
         Ok(Ok(format)) => {
             assert!(format == Format { code, alpha } && (1..=3).contains(&alpha));
             assert!((1..=16).contains(&format.bytes()) && format.order().is_some() == matches!(code, RGBA | BGRA));

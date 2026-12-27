@@ -33,7 +33,7 @@ use super::load::write_rows;
 use super::{D3dx9, cases::D3dx9Case, profile::Asked, texture, texture::{DEVICE9EX, Shape}};
 
 /// 実装している d3dx9 の関数。
-pub static APIS: [Api; 14] = [
+pub static APIS: [Api; 30] = [
     api!(D3dx9, "D3DXCreateTextureFromFileA", from_file_a),
     api!(D3dx9, "D3DXCreateTextureFromFileExA", from_file_ex_a),
     api!(D3dx9, "D3DXCreateTextureFromFileExW", from_file_ex_w),
@@ -44,6 +44,22 @@ pub static APIS: [Api; 14] = [
     api!(D3dx9, "D3DXCreateTextureFromResourceExA", from_resource_ex_a),
     api!(D3dx9, "D3DXCreateTextureFromResourceExW", from_resource_ex_w),
     api!(D3dx9, "D3DXCreateTextureFromResourceW", from_resource_w),
+    api!(D3dx9, "D3DXCreateCubeTextureFromFileA", cube_from_file_a),
+    api!(D3dx9, "D3DXCreateCubeTextureFromFileExA", cube_from_file_ex_a),
+    api!(D3dx9, "D3DXCreateCubeTextureFromResourceA", cube_from_resource_a),
+    api!(D3dx9, "D3DXCreateCubeTextureFromResourceExA", cube_from_resource_ex_a),
+    api!(D3dx9, "D3DXCreateCubeTextureFromFileW", cube_from_file_w),
+    api!(D3dx9, "D3DXCreateCubeTextureFromFileExW", cube_from_file_ex_w),
+    api!(D3dx9, "D3DXCreateCubeTextureFromResourceW", cube_from_resource_w),
+    api!(D3dx9, "D3DXCreateCubeTextureFromResourceExW", cube_from_resource_ex_w),
+    api!(D3dx9, "D3DXCreateVolumeTextureFromFileA", volume_from_file_a),
+    api!(D3dx9, "D3DXCreateVolumeTextureFromFileExA", volume_from_file_ex_a),
+    api!(D3dx9, "D3DXCreateVolumeTextureFromResourceA", volume_from_resource_a),
+    api!(D3dx9, "D3DXCreateVolumeTextureFromResourceExA", volume_from_resource_ex_a),
+    api!(D3dx9, "D3DXCreateVolumeTextureFromFileW", volume_from_file_w),
+    api!(D3dx9, "D3DXCreateVolumeTextureFromFileExW", volume_from_file_ex_w),
+    api!(D3dx9, "D3DXCreateVolumeTextureFromResourceW", volume_from_resource_w),
+    api!(D3dx9, "D3DXCreateVolumeTextureFromResourceExW", volume_from_resource_ex_w),
     api!(D3dx9, "D3DXCreateCubeTextureFromFileInMemory", cube_from_memory),
     api!(D3dx9, "D3DXCreateCubeTextureFromFileInMemoryEx", cube_from_memory_ex),
     api!(D3dx9, "D3DXCreateVolumeTextureFromFileInMemory", volume_from_memory),
@@ -482,6 +498,14 @@ fn volume_from_memory(ctx: &mut Ctx<'_, '_, D3dx9>, (device, data, size, out): (
     asking(ctx, ask)
 }
 
+/// メモリの画像の Ex の版: 装置が NULL なら D3DERR_INVALIDCALL。
+fn memory_ex(ctx: &mut Ctx<'_, '_, D3dx9>, (device, data, size): (ComObject, Va, Side), ask: Ask) -> Result<Reply, End> {
+    if device.0 == 0 {
+        return Ok(Reply::Return(INVALIDCALL));
+    }
+    start(ctx, Ask { data, size: size.0.cast_unsigned(), ..ask })
+}
+
 /// D3DXCreateCubeTextureFromFileInMemoryEx の引数。
 type CubeExArgs = (ComObject, Va, Side, Side, Side, Flags, D3dFormat, ValueType, Flags, Flags, Color, Va, Va, Va);
 
@@ -493,27 +517,7 @@ type CubeExArgs = (ComObject, Va, Side, Side, Side, Flags, D3dFormat, ValueType,
 /// - 失敗: 変えうる ctx — 読むために借りる
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, CubeExArgs) -> Result<Reply, End>)]
 fn cube_from_memory_ex(ctx: &mut Ctx<'_, '_, D3dx9>, (device, data, size, edge, mips, usage, format, pool, filter, mip_filter, key, info, palette, out): CubeExArgs) -> Result<Reply, End> {
-    if device.0 == 0 {
-        return Ok(Reply::Return(INVALIDCALL));
-    }
-    let ask = Ask {
-        data,
-        size: size.0.cast_unsigned(),
-        width: edge.0.cast_unsigned(),
-        height: edge.0.cast_unsigned(),
-        mips: mips.0.cast_unsigned(),
-        usage: usage.0,
-        format: format.0,
-        pool: pool.0,
-        filter: filter.0,
-        mip_filter: mip_filter.0,
-        key: key.0,
-        info,
-        palette,
-        shape: Shape::Cube,
-        ..Ask::plain(device.0, Source::Memory, out)
-    };
-    start(ctx, ask)
+    memory_ex(ctx, (device, data, size), wished(Ask::plain(device.0, Source::Memory, out), Dims::Cube(edge), (mips, usage, format, pool, filter, mip_filter, key, info, palette)))
 }
 
 /// D3DXCreateVolumeTextureFromFileInMemoryEx の引数。
@@ -527,28 +531,7 @@ type VolumeExArgs = (ComObject, Va, Side, Side, Side, Side, Side, Flags, D3dForm
 /// - 失敗: 変えうる ctx — 読むために借りる
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, VolumeExArgs) -> Result<Reply, End>)]
 fn volume_from_memory_ex(ctx: &mut Ctx<'_, '_, D3dx9>, (device, data, size, width, height, depth, mips, usage, format, pool, filter, mip_filter, key, info, palette, out): VolumeExArgs) -> Result<Reply, End> {
-    if device.0 == 0 {
-        return Ok(Reply::Return(INVALIDCALL));
-    }
-    let ask = Ask {
-        data,
-        size: size.0.cast_unsigned(),
-        width: width.0.cast_unsigned(),
-        height: height.0.cast_unsigned(),
-        depth: depth.0.cast_unsigned(),
-        mips: mips.0.cast_unsigned(),
-        usage: usage.0,
-        format: format.0,
-        pool: pool.0,
-        filter: filter.0,
-        mip_filter: mip_filter.0,
-        key: key.0,
-        info,
-        palette,
-        shape: Shape::Volume,
-        ..Ask::plain(device.0, Source::Memory, out)
-    };
-    start(ctx, ask)
+    memory_ex(ctx, (device, data, size), wished(Ask::plain(device.0, Source::Memory, out), Dims::Volume(width, height, depth), (mips, usage, format, pool, filter, mip_filter, key, info, palette)))
 }
 
 /// Ex でない版。装置が NULL でなければ、Ex の装置かを聞いてから画像を読む。
@@ -604,29 +587,41 @@ fn from_resource_w(ctx: &mut Ctx<'_, '_, D3dx9>, (device, module, name, out): (C
     asking(ctx, Ask::plain(device.0, Source::ResourceWide(ResourceName { module: module.0, name }), out))
 }
 
-/// Ex の版の、画像の後の引数。
-type Wishes = (Side, Side, Side, Flags, D3dFormat, ValueType, Flags, Flags, Color, Va, Va, Va);
+/// Ex の版の、大きさの後から出力先の前までの引数。
+type Wishes = (Side, Flags, D3dFormat, ValueType, Flags, Flags, Color, Va, Va);
 
-/// Ex の版: 画像の出所 `source` と、頼みの引数。装置が NULL なら D3DERR_INVALIDCALL。
-fn extended(ctx: &mut Ctx<'_, '_, D3dx9>, device: u32, source: Source, (width, height, mips, usage, format, pool, filter, mip_filter, key, info, palette, out): Wishes) -> Result<Reply, End> {
-    if device == 0 {
+/// 頼まれた大きさと、作るテクスチャの形。
+#[derive(Clone, Copy)]
+enum Dims {
+    /// 幅と高さ。
+    Flat(Side, Side),
+    /// 立方体の一辺。
+    Cube(Side),
+    /// 幅と高さと奥行き。
+    Volume(Side, Side, Side),
+}
+
+/// `ask` に大きさ `dims` と Ex の版の引数 `wishes` を入れる。
+const fn wished(ask: Ask, dims: Dims, (mips, usage, format, pool, filter, mip_filter, key, info, palette): Wishes) -> Ask {
+    let ask = Ask { mips: mips.0.cast_unsigned(), usage: usage.0, format: format.0, pool: pool.0, filter: filter.0, mip_filter: mip_filter.0, key: key.0, info, palette, ..ask };
+    match dims {
+        Dims::Flat(width, height) => Ask { width: width.0.cast_unsigned(), height: height.0.cast_unsigned(), ..ask },
+        Dims::Cube(edge) => Ask { width: edge.0.cast_unsigned(), height: edge.0.cast_unsigned(), shape: Shape::Cube, ..ask },
+        Dims::Volume(width, height, depth) => Ask { width: width.0.cast_unsigned(), height: height.0.cast_unsigned(), depth: depth.0.cast_unsigned(), shape: Shape::Volume, ..ask },
+    }
+}
+
+/// Ex の版: 装置が NULL なら D3DERR_INVALIDCALL。
+fn extended(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Reply, End> {
+    if ask.device == 0 {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    let ask = Ask {
-        width: width.0.cast_unsigned(),
-        height: height.0.cast_unsigned(),
-        mips: mips.0.cast_unsigned(),
-        usage: usage.0,
-        format: format.0,
-        pool: pool.0,
-        filter: filter.0,
-        mip_filter: mip_filter.0,
-        key: key.0,
-        info,
-        palette,
-        ..Ask::plain(device, source, out)
-    };
     begin(ctx, ask)
+}
+
+/// 資源の名前の出所。
+fn resource(source: fn(ResourceName) -> Source, module: Hinstance, name: Va) -> Source {
+    source(ResourceName { module: module.0, name })
 }
 
 /// Ex のファイルの版の引数。
@@ -634,7 +629,7 @@ type ExArgs = (ComObject, Va, Side, Side, Side, Flags, D3dFormat, ValueType, Fla
 
 /// D3DXCreateTextureFromFileExA と W の共通。
 fn file_ex(ctx: &mut Ctx<'_, '_, D3dx9>, source: fn(Va) -> Source, (device, path, width, height, mips, usage, format, pool, filter, mip_filter, key, info, palette, out): ExArgs) -> Result<Reply, End> {
-    extended(ctx, device.0, source(path), (width, height, mips, usage, format, pool, filter, mip_filter, key, info, palette, out))
+    extended(ctx, wished(Ask::plain(device.0, source(path), out), Dims::Flat(width, height), (mips, usage, format, pool, filter, mip_filter, key, info, palette)))
 }
 
 /// Ex の資源の版の引数。
@@ -642,7 +637,39 @@ type ResourceArgs = (ComObject, Hinstance, Va, Side, Side, Side, Flags, D3dForma
 
 /// D3DXCreateTextureFromResourceExA と W の共通。
 fn resource_ex(ctx: &mut Ctx<'_, '_, D3dx9>, source: fn(ResourceName) -> Source, (device, module, name, width, height, mips, usage, format, pool, filter, mip_filter, key, info, palette, out): ResourceArgs) -> Result<Reply, End> {
-    extended(ctx, device.0, source(ResourceName { module: module.0, name }), (width, height, mips, usage, format, pool, filter, mip_filter, key, info, palette, out))
+    extended(ctx, wished(Ask::plain(device.0, resource(source, module, name), out), Dims::Flat(width, height), (mips, usage, format, pool, filter, mip_filter, key, info, palette)))
+}
+
+/// 立方体の Ex のファイルの版の引数。
+type CubeFileArgs = (ComObject, Va, Side, Side, Flags, D3dFormat, ValueType, Flags, Flags, Color, Va, Va, Va);
+
+/// D3DXCreateCubeTextureFromFileExA と W の共通。
+fn cube_file_ex(ctx: &mut Ctx<'_, '_, D3dx9>, source: fn(Va) -> Source, (device, path, edge, mips, usage, format, pool, filter, mip_filter, key, info, palette, out): CubeFileArgs) -> Result<Reply, End> {
+    extended(ctx, wished(Ask::plain(device.0, source(path), out), Dims::Cube(edge), (mips, usage, format, pool, filter, mip_filter, key, info, palette)))
+}
+
+/// 立方体の Ex の資源の版の引数。
+type CubeResourceArgs = (ComObject, Hinstance, Va, Side, Side, Flags, D3dFormat, ValueType, Flags, Flags, Color, Va, Va, Va);
+
+/// D3DXCreateCubeTextureFromResourceExA と W の共通。
+fn cube_resource_ex(ctx: &mut Ctx<'_, '_, D3dx9>, source: fn(ResourceName) -> Source, (device, module, name, edge, mips, usage, format, pool, filter, mip_filter, key, info, palette, out): CubeResourceArgs) -> Result<Reply, End> {
+    extended(ctx, wished(Ask::plain(device.0, resource(source, module, name), out), Dims::Cube(edge), (mips, usage, format, pool, filter, mip_filter, key, info, palette)))
+}
+
+/// 立体の Ex のファイルの版の引数。
+type VolumeFileArgs = (ComObject, Va, Side, Side, Side, Side, Flags, D3dFormat, ValueType, Flags, Flags, Color, Va, Va, Va);
+
+/// D3DXCreateVolumeTextureFromFileExA と W の共通。
+fn volume_file_ex(ctx: &mut Ctx<'_, '_, D3dx9>, source: fn(Va) -> Source, (device, path, width, height, depth, mips, usage, format, pool, filter, mip_filter, key, info, palette, out): VolumeFileArgs) -> Result<Reply, End> {
+    extended(ctx, wished(Ask::plain(device.0, source(path), out), Dims::Volume(width, height, depth), (mips, usage, format, pool, filter, mip_filter, key, info, palette)))
+}
+
+/// 立体の Ex の資源の版の引数。
+type VolumeResourceArgs = (ComObject, Hinstance, Va, Side, Side, Side, Side, Flags, D3dFormat, ValueType, Flags, Flags, Color, Va, Va, Va);
+
+/// D3DXCreateVolumeTextureFromResourceExA と W の共通。
+fn volume_resource_ex(ctx: &mut Ctx<'_, '_, D3dx9>, source: fn(ResourceName) -> Source, (device, module, name, width, height, depth, mips, usage, format, pool, filter, mip_filter, key, info, palette, out): VolumeResourceArgs) -> Result<Reply, End> {
+    extended(ctx, wished(Ask::plain(device.0, resource(source, module, name), out), Dims::Volume(width, height, depth), (mips, usage, format, pool, filter, mip_filter, key, info, palette)))
 }
 
 /// D3DXCreateTextureFromResourceExA。
@@ -687,6 +714,182 @@ fn from_file_ex_a(ctx: &mut Ctx<'_, '_, D3dx9>, args: ExArgs) -> Result<Reply, E
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, ExArgs) -> Result<Reply, End>)]
 fn from_file_ex_w(ctx: &mut Ctx<'_, '_, D3dx9>, args: ExArgs) -> Result<Reply, End> {
     file_ex(ctx, Source::Wide, args)
+}
+
+/// D3DXCreateCubeTextureFromFileA。
+///
+/// # 契約
+/// - 拒む: 装置の方法の番地が読めなければ access violation
+/// - 後: [`asking`] @test(sake::guests d3dxcubepath::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+fn cube_from_file_a(ctx: &mut Ctx<'_, '_, D3dx9>, (device, path, out): (ComObject, Va, Va)) -> Result<Reply, End> {
+    asking(ctx, Ask { shape: Shape::Cube, ..Ask::plain(device.0, Source::Ansi(path), out) })
+}
+
+/// D3DXCreateCubeTextureFromResourceA。
+///
+/// # 契約
+/// - 拒む: 装置の方法の番地が読めなければ access violation
+/// - 後: [`asking`] @test(sake::guests d3dxcubepath::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Hinstance, Va, Va)) -> Result<Reply, End>)]
+fn cube_from_resource_a(ctx: &mut Ctx<'_, '_, D3dx9>, (device, module, name, out): (ComObject, Hinstance, Va, Va)) -> Result<Reply, End> {
+    asking(ctx, Ask { shape: Shape::Cube, ..Ask::plain(device.0, Source::ResourceAnsi(ResourceName { module: module.0, name }), out) })
+}
+
+/// D3DXCreateCubeTextureFromFileExA。
+///
+/// # 契約
+/// - 拒む: 読めない名前は access violation
+/// - 後: [`begin`] @test(sake::guests d3dxcubepath::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, CubeFileArgs) -> Result<Reply, End>)]
+fn cube_from_file_ex_a(ctx: &mut Ctx<'_, '_, D3dx9>, args: CubeFileArgs) -> Result<Reply, End> {
+    cube_file_ex(ctx, Source::Ansi, args)
+}
+
+/// D3DXCreateCubeTextureFromResourceExA。
+///
+/// # 契約
+/// - 拒む: 装置の方法の番地が読めなければ access violation
+/// - 後: [`begin`] @test(sake::guests d3dxcubepath::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, CubeResourceArgs) -> Result<Reply, End>)]
+fn cube_from_resource_ex_a(ctx: &mut Ctx<'_, '_, D3dx9>, args: CubeResourceArgs) -> Result<Reply, End> {
+    cube_resource_ex(ctx, Source::ResourceAnsi, args)
+}
+
+/// D3DXCreateCubeTextureFromFileW。
+///
+/// # 契約
+/// - 拒む: 装置の方法の番地が読めなければ access violation
+/// - 後: [`asking`] @test(sake::guests d3dxcubepath::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+fn cube_from_file_w(ctx: &mut Ctx<'_, '_, D3dx9>, (device, path, out): (ComObject, Va, Va)) -> Result<Reply, End> {
+    asking(ctx, Ask { shape: Shape::Cube, ..Ask::plain(device.0, Source::Wide(path), out) })
+}
+
+/// D3DXCreateCubeTextureFromResourceW。
+///
+/// # 契約
+/// - 拒む: 装置の方法の番地が読めなければ access violation
+/// - 後: [`asking`] @test(sake::guests d3dxcubepath::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Hinstance, Va, Va)) -> Result<Reply, End>)]
+fn cube_from_resource_w(ctx: &mut Ctx<'_, '_, D3dx9>, (device, module, name, out): (ComObject, Hinstance, Va, Va)) -> Result<Reply, End> {
+    asking(ctx, Ask { shape: Shape::Cube, ..Ask::plain(device.0, Source::ResourceWide(ResourceName { module: module.0, name }), out) })
+}
+
+/// D3DXCreateCubeTextureFromFileExW。
+///
+/// # 契約
+/// - 拒む: 読めない名前は access violation
+/// - 後: [`begin`] @test(sake::guests d3dxcubepath::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, CubeFileArgs) -> Result<Reply, End>)]
+fn cube_from_file_ex_w(ctx: &mut Ctx<'_, '_, D3dx9>, args: CubeFileArgs) -> Result<Reply, End> {
+    cube_file_ex(ctx, Source::Wide, args)
+}
+
+/// D3DXCreateCubeTextureFromResourceExW。
+///
+/// # 契約
+/// - 拒む: 装置の方法の番地が読めなければ access violation
+/// - 後: [`begin`] @test(sake::guests d3dxcubepath::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, CubeResourceArgs) -> Result<Reply, End>)]
+fn cube_from_resource_ex_w(ctx: &mut Ctx<'_, '_, D3dx9>, args: CubeResourceArgs) -> Result<Reply, End> {
+    cube_resource_ex(ctx, Source::ResourceWide, args)
+}
+
+/// D3DXCreateVolumeTextureFromFileA。
+///
+/// # 契約
+/// - 拒む: 装置の方法の番地が読めなければ access violation
+/// - 後: [`asking`] @test(sake::guests d3dxcubepath::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+fn volume_from_file_a(ctx: &mut Ctx<'_, '_, D3dx9>, (device, path, out): (ComObject, Va, Va)) -> Result<Reply, End> {
+    asking(ctx, Ask { shape: Shape::Volume, ..Ask::plain(device.0, Source::Ansi(path), out) })
+}
+
+/// D3DXCreateVolumeTextureFromResourceA。
+///
+/// # 契約
+/// - 拒む: 装置の方法の番地が読めなければ access violation
+/// - 後: [`asking`] @test(sake::guests d3dxcubepath::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Hinstance, Va, Va)) -> Result<Reply, End>)]
+fn volume_from_resource_a(ctx: &mut Ctx<'_, '_, D3dx9>, (device, module, name, out): (ComObject, Hinstance, Va, Va)) -> Result<Reply, End> {
+    asking(ctx, Ask { shape: Shape::Volume, ..Ask::plain(device.0, Source::ResourceAnsi(ResourceName { module: module.0, name }), out) })
+}
+
+/// D3DXCreateVolumeTextureFromFileExA。
+///
+/// # 契約
+/// - 拒む: 読めない名前は access violation
+/// - 後: [`begin`] @test(sake::guests d3dxcubepath::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, VolumeFileArgs) -> Result<Reply, End>)]
+fn volume_from_file_ex_a(ctx: &mut Ctx<'_, '_, D3dx9>, args: VolumeFileArgs) -> Result<Reply, End> {
+    volume_file_ex(ctx, Source::Ansi, args)
+}
+
+/// D3DXCreateVolumeTextureFromResourceExA。
+///
+/// # 契約
+/// - 拒む: 装置の方法の番地が読めなければ access violation
+/// - 後: [`begin`] @test(sake::guests d3dxcubepath::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, VolumeResourceArgs) -> Result<Reply, End>)]
+fn volume_from_resource_ex_a(ctx: &mut Ctx<'_, '_, D3dx9>, args: VolumeResourceArgs) -> Result<Reply, End> {
+    volume_resource_ex(ctx, Source::ResourceAnsi, args)
+}
+
+/// D3DXCreateVolumeTextureFromFileW。
+///
+/// # 契約
+/// - 拒む: 装置の方法の番地が読めなければ access violation
+/// - 後: [`asking`] @test(sake::guests d3dxcubepath::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+fn volume_from_file_w(ctx: &mut Ctx<'_, '_, D3dx9>, (device, path, out): (ComObject, Va, Va)) -> Result<Reply, End> {
+    asking(ctx, Ask { shape: Shape::Volume, ..Ask::plain(device.0, Source::Wide(path), out) })
+}
+
+/// D3DXCreateVolumeTextureFromResourceW。
+///
+/// # 契約
+/// - 拒む: 装置の方法の番地が読めなければ access violation
+/// - 後: [`asking`] @test(sake::guests d3dxcubepath::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Hinstance, Va, Va)) -> Result<Reply, End>)]
+fn volume_from_resource_w(ctx: &mut Ctx<'_, '_, D3dx9>, (device, module, name, out): (ComObject, Hinstance, Va, Va)) -> Result<Reply, End> {
+    asking(ctx, Ask { shape: Shape::Volume, ..Ask::plain(device.0, Source::ResourceWide(ResourceName { module: module.0, name }), out) })
+}
+
+/// D3DXCreateVolumeTextureFromFileExW。
+///
+/// # 契約
+/// - 拒む: 読めない名前は access violation
+/// - 後: [`begin`] @test(sake::guests d3dxcubepath::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, VolumeFileArgs) -> Result<Reply, End>)]
+fn volume_from_file_ex_w(ctx: &mut Ctx<'_, '_, D3dx9>, args: VolumeFileArgs) -> Result<Reply, End> {
+    volume_file_ex(ctx, Source::Wide, args)
+}
+
+/// D3DXCreateVolumeTextureFromResourceExW。
+///
+/// # 契約
+/// - 拒む: 装置の方法の番地が読めなければ access violation
+/// - 後: [`begin`] @test(sake::guests d3dxcubepath::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, VolumeResourceArgs) -> Result<Reply, End>)]
+fn volume_from_resource_ex_w(ctx: &mut Ctx<'_, '_, D3dx9>, args: VolumeResourceArgs) -> Result<Reply, End> {
+    volume_resource_ex(ctx, Source::ResourceWide, args)
 }
 
 /// 画像がメモリならそのまま [`start`]。ファイルなら開いて読み込みを出し、読み終えてから [`resumed`] で続ける。

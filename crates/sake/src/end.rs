@@ -151,7 +151,8 @@ impl Unsupported {
     ///
     /// # 契約
     /// - 後: `bytes` の初めの `len` バイト (`len` が長さを超えれば全体) を持つ [`Unsupported::Instruction`] @test(sake::win64 an_unknown_instruction_is_named)
-    pub(crate) fn instruction(eip: u32, bytes: &[u8], len: u8) -> Self {
+    #[must_use]
+    pub fn instruction(eip: u32, bytes: &[u8], len: u8) -> Self {
         Self::Instruction { eip, bytes: bytes.iter().copied().take(usize::from(len)).collect() }
     }
 }
@@ -184,6 +185,20 @@ pub enum End {
     Host(StorageError),
     /// ランタイム内部の障害。
     Broken(Broken),
+}
+
+impl End {
+    /// 自分で終わらずに止まったなら、その訳 (報告に書く形)。
+    ///
+    /// # 契約
+    /// - 後: プロセスが終了したときだけ `None` @test(sake-prof the_report_tells_only_a_stopped_run)
+    #[must_use]
+    pub const fn stopped(&self) -> Option<&dyn std::fmt::Debug> {
+        match self {
+            End::Exited { .. } => None,
+            End::Unsupported(_) | End::BadImage(_) | End::Hung | End::StepLimit | End::Halted | End::Cancelled | End::Limit(_) | End::Host(_) | End::Broken(_) => Some(self),
+        }
+    }
 }
 
 impl From<kome::Error> for End {

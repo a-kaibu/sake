@@ -160,4 +160,18 @@ proptest! {
         prop_assert_eq!(store.write(written, 0, 1), Err(Refusal::NoCertificate));
         prop_assert_eq!(store, Store::default());
     }
+
+    /// 名前の部分は 63 単位まで、使えない字を持たない。
+    #[test]
+    fn labels_and_marks_are_checked(head in "[a-z]{1,5}", mark in "[\"*+,/:;<=>?|]", over in 64_usize..80) {
+        let mut store = Store::default();
+        let long = "h".repeat(over);
+        for bad in [long.clone(), format!("{head}{mark}x"), format!("{head} x")] {
+            prop_assert_eq!(store.write(draft(&bad, 2, "a"), 0, 1), Err(Refusal::Parameter));
+        }
+        for bad in [format!("{head}{mark}x"), format!("{long}\\x"), format!("x@{long}"), format!("x@{head} y")] {
+            prop_assert_eq!(store.write(draft("host", 2, &bad), 0, 1), Err(Refusal::UserName));
+        }
+        prop_assert_eq!(store.domain(Some(&wide(&format!(".{head}"))), 0).map(|found| found.len()), Err(Refusal::Parameter));
+    }
 }

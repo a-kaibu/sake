@@ -160,6 +160,15 @@ pub struct CoordinateCodes {
 }
 
 impl Coordinates {
+    /// 座標を成分の数で割るか (D3DTTFF_PROJECTED)。
+    ///
+    /// # 契約
+    /// - 後: 行列を通して割る作り方なら真 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    #[must_use]
+    pub fn is_projected(&self) -> bool {
+        self.transform.as_ref().is_some_and(|transform| transform.projected)
+    }
+
     /// 状態の番号と、行列 `matrix` の作り方。
     ///
     /// # 契約
@@ -311,4 +320,19 @@ pub(super) fn undone(matrix: &Matrix) -> Matrix {
 pub(super) fn solved(matrix: &Matrix, [a, b, c, d]: [f32; 4]) -> [f32; 4] {
     let [xx, xy, xz, xw, yx, yy, yz, yw, zx, zy, zz, zw, wx, wy, wz, ww] = undone(matrix);
     [[xx, xy, xz, xw], [yx, yy, yz, yw], [zx, zy, zz, zw], [wx, wy, wz, ww]].map(|[x, y, z, w]| x * a + y * b + z * c + w * d)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CoordinateCodes, Coordinates};
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn only_a_counted_transform_with_the_flag_divides(flags in 0u32..0x200) {
+            let made = Coordinates::of(CoordinateCodes { index: 0, flags }, [0.0; 16]);
+            let counted = (1..=4).contains(&(flags & 0xff));
+            prop_assert!(made.is_none_or(|made| made.is_projected() == (counted && flags & 0x100 != 0)));
+        }
+    }
 }

@@ -1,4 +1,4 @@
-//! ゲストのクラスの子のウィンドウ (WS_CHILD): CreateWindowExA の続き、見えない親の中の表示・並べ替え・破棄の、子だけの規則。
+//! ゲストのクラスの子のウィンドウ (WS_CHILD): CreateWindowExA と CreateWindowExW の続き、見えない親の中の表示・並べ替え・破棄の、子だけの規則。
 //!
 //! Windows 実機 (808) で測った順:
 //!
@@ -49,6 +49,8 @@ const WS_TABSTOP: u32 = 0x0001_0000;
 const WS_GROUP: u32 = 0x0002_0000;
 /// WS_VSCROLL。
 pub(super) const WS_VSCROLL: u32 = 0x0020_0000;
+/// WS_HSCROLL。
+pub(super) const WS_HSCROLL: u32 = 0x0010_0000;
 /// クラスごとの意味の様式 (下の 16 ビット)。
 const CLASS_STYLES: u32 = 0x0000_FFFF;
 /// WS_VSCROLL と WS_HSCROLL (WM_NCCALCSIZE の既定の処理が、枠の内側から棒の幅を除く)。
@@ -139,7 +141,7 @@ const fn told(family: Family, ex_style: u32) -> Option<Hwnd> {
 ///
 /// # 契約
 /// - 拒む: 無いウィンドウ・別のスレッドのウィンドウ・枠の無い子の他の作成の途中のウィンドウ (Windows で測っていない) ならその場合
-/// - 後: 呼んだスレッドの、作り終えたウィンドウ (子でも、壊しかけでもよい) か、作成の途中の枠の無い子のクライアントの左上 @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests nestchild::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests webhost::the_default_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
+/// - 後: 呼んだスレッドの、作り終えたウィンドウ (子でも、壊しかけでもよい) か、作成の途中の重なるウィンドウか枠の無い子のクライアントの左上 (WM_NCCALCSIZE の前の重なるウィンドウは (0, 0)) @test(sake::guests childwinw::the_default_host_matches_windows) @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests nestchild::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests webhost::the_default_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
 fn parent_origin(user: &User, thread: ThreadId, parent: u32) -> Result<(i32, i32), User32Case> {
     let window = user.window(parent).ok_or(User32Case::MissingParent)?;
     if window.thread != thread {
@@ -149,21 +151,25 @@ fn parent_origin(user: &User, thread: ThreadId, parent: u32) -> Result<(i32, i32
         // 壊しかけの親の下にも作れる (Windows 実機 guest/destroynest.golden の `t/td/create t`)。木から外した親の下では [`create`] が断る。
         Life::Alive | Life::Destroying | Life::Freeing => Ok((window.client().left, window.client().top)),
         // 作成の途中の子 (WM_CREATE の間、guest/webhost.golden)。枠が無いので、クライアントの左上は手続きの前から決まっている。
-        Life::Creating if !super::family::listed(window.family) && window.ex_style & WS_EX_CLIENTEDGE == 0 => Ok((window.client().left, window.client().top)),
-        Life::Creating => Err(User32Case::ParentNotAlive),
+        Life::Unborn | Life::Creating if !super::family::listed(window.family) && window.ex_style & WS_EX_CLIENTEDGE == 0 => Ok((window.client().left, window.client().top)),
+        // 作成の途中の重なるウィンドウ (guest/childwinw.golden): WM_NCCREATE の間はクライアントが決まっておらず画面の左上、
+        // 戻った後は WM_NCCALCSIZE の答えの左上。
+        Life::Unborn if super::family::listed(window.family) => Ok((0, 0)),
+        Life::Creating if super::family::listed(window.family) => Ok((window.client().left, window.client().top)),
+        Life::Unborn | Life::Creating => Err(User32Case::ParentNotAlive),
     }
 }
 
-/// CreateWindowExA で、ゲストのクラスの子のウィンドウを作り始める。
+/// CreateWindowExA か CreateWindowExW (`encoding`) で、ゲストのクラスの子のウィンドウを作り始める。
 ///
 /// # 契約
 /// - 拒む: [`parent_origin`]・[`insets`]・[`placed`] の拒むもの、システムのクラス、メニューの名前のあるクラス、測っていないクラスのアイコンなら `End`。ウィンドウの番号が尽きれば `Limit`。クラスの名前を読めなければ access violation
-/// - 後: 親が無ければ ERROR_INVALID_WINDOW_HANDLE、クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。親が木から外れていれば、作ったウィンドウへ WM_NCDESTROY だけを送り、ERROR_INVALID_PARAMETER で 0 @test(sake::guests destroynest::the_default_host_matches_windows)。他は WS_VISIBLE をまだ立てない子を、親の子の並びの終わりに作成の途中として登録し、クラスのアイコンの最後のエラー ([`super::class::icon::window_begins`]) だけを書いて WM_NCCREATE を送る @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests classicon::the_default_host_matches_windows)
+/// - 後: 親が無ければ ERROR_INVALID_WINDOW_HANDLE、クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。親が木から外れていれば、作ったウィンドウへ WM_NCDESTROY だけを送り、ERROR_INVALID_PARAMETER で 0 @test(sake::guests destroynest::the_default_host_matches_windows)。他は WS_VISIBLE をまだ立てない子を、親の子の並びの終わりに作成の途中として登録し、クラスのアイコンの最後のエラー ([`super::class::icon::window_begins`]) だけを書いて WM_NCCREATE を送る @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests childwinw::the_default_host_matches_windows) @test(sake::guests classicon::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか、手続きが無いと分かって止まる
 /// - 順序: クラスの数を足してからウィンドウを登録し、その後で最初のメッセージを送る
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12]) -> Result<Reply, End>)]
-pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
-    create_of(ctx, args, None)
+#[flux_rs::spec(fn(&mut Ctx<User>, super::Encoding, [u32; 12]) -> Result<Reply, End>)]
+pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, args: [u32; 12]) -> Result<Reply, End> {
+    create_of(ctx, encoding, args, None)
 }
 
 /// [`create`] のうち、クラスを名前で引かず、登録済みのシステムのクラス `system` (アトム) で作る。
@@ -172,34 +178,34 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
 /// - 拒む: [`create`] の拒むもの
 /// - 後: [`create`] と同じ @test(sake::guests tabpaint::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`create`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12], Option<u16>) -> Result<Reply, End>)]
-pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], system: Option<u16>) -> Result<Reply, End> {
-    const API: &str = "CreateWindowExA";
+#[flux_rs::spec(fn(&mut Ctx<User>, super::Encoding, [u32; 12], Option<u16>) -> Result<Reply, End>)]
+pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, args: [u32; 12], system: Option<u16>) -> Result<Reply, End> {
+    let api = encoding.create_window();
     let thread = ctx.thread();
     let [ex_style, class_name, _title, style, x, y, cx, cy, parent, id, instance, _param] = args;
     let freeing = match super::api::window_or_fail(ctx, parent, 0)? {
         Ok(parent) => parent.life == Life::Freeing,
         Err(reply) => return Ok(reply),
     };
-    let origin = parent_origin(ctx.dll(), thread, parent).map_err(|case| unsupported(API, case))?;
+    let origin = parent_origin(ctx.dll(), thread, parent).map_err(|case| unsupported(api, case))?;
     // WS_VSCROLL は、ComboBox を引き継いだクラスの WM_NCCREATE が外す。外さないクラスの見える子は作り終える前に [`created`] が拒む。
-    insets(style & !WS_VSCROLL, ex_style).map_err(|case| unsupported(API, case))?;
-    let rect = placed(origin, [x, y, cx, cy]).map_err(|case| unsupported(API, case))?;
+    insets(style & !WS_VSCROLL, ex_style).map_err(|case| unsupported(api, case))?;
+    let rect = placed(origin, [x, y, cx, cy]).map_err(|case| unsupported(api, case))?;
     let parent = Hwnd(parent);
     let atom = match system {
         Some(atom) => atom,
-        None => match creation_class(ctx, super::Encoding::Ansi, class_name, instance)? {
+        None => match creation_class(ctx, encoding, class_name, instance)? {
             Ok(CreationClass::Guest(atom)) => atom,
-            Ok(CreationClass::System(_)) => return Err(unsupported(API, User32Case::ChildClassSystem)),
+            Ok(CreationClass::System(_)) => return Err(unsupported(api, User32Case::ChildClassSystem)),
             Ok(CreationClass::Missing) => return ctx.fail(WinError::CANNOT_FIND_WND_CLASS, 0),
             Err(reply) => return Ok(reply),
         },
     };
     let class = ctx.dll().local.classes.get(&atom).ok_or(state("引いたクラスが無い"))?;
     if class.menu_name.is_some() {
-        return Err(unsupported(API, User32Case::ChildClassMenu));
+        return Err(unsupported(api, User32Case::ChildClassMenu));
     }
-    let entry_error = super::class::icon::window_begins(ctx.dll_mut(), API, atom)?;
+    let entry_error = super::class::icon::window_begins(ctx.dll_mut(), api, atom)?;
     let (hwnd, proc_addr, extra) = enlist(ctx.dll_mut(), atom)?;
     let hidden_cues = ctx.dll().window(parent.0).is_some_and(|parent| parent.cues_hidden);
     let window = Window {
@@ -214,7 +220,7 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], system: Op
         text: sake::text::Wide::default(),
         user_data: 0,
         extra: vec![0; sake::guest::host_len(extra)].into(),
-        life: Life::Creating,
+        life: Life::Unborn,
         update: super::update::Update::default(),
         erase: false,
         unerased: false,
@@ -258,13 +264,14 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], system: Op
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn created(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, parent: Hwnd, id: u32) -> Result<Reply, End> {
     let [_, _, _, style, _, _, _, _, _, _, _, _] = ctx.dll_mut().creating.remove(&hwnd).ok_or(state("作成の途中のウィンドウの引数が無い"))?;
+    let api = ctx.dll().encoding(hwnd).ok_or(state("作ったウィンドウの文字種が無い"))?.create_window();
     let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作成の途中のウィンドウが無い"))?;
     // 手続きが WM_NCCREATE で WS_VSCROLL を外したかは、作り終えて初めて分かる。
-    insets(window.style | style & WS_VISIBLE, window.ex_style).map_err(|case| unsupported("CreateWindowExA", case))?;
+    insets(window.style | style & WS_VISIBLE, window.ex_style).map_err(|case| unsupported(api, case))?;
     window.life = Life::Alive;
     let mut steps = Vec::from_iter(tell_parent(ctx.dll(), hwnd, WM_CREATE, id));
     if style & WS_VISIBLE != 0 {
-        steps.extend(show_steps(ctx.dll(), hwnd, parent, "CreateWindowExA")?);
+        steps.extend(show_steps(ctx.dll(), hwnd, parent, api)?);
     }
     seq::run(ctx, thread, steps, Done::Value(hwnd.0))
 }

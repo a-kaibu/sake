@@ -1,9 +1,27 @@
 use proptest::prelude::*;
 
-use super::{Ends, Region, Seen, Walk, Within, above, page_of, total, total_count};
+use super::{At, Ends, Indexed, Wide, Region, Seen, Walk, Within, above, page_of, total, total_count};
 use crate::memory::pages::PAGE;
 
 proptest! {
+    #[test]
+    fn words_are_four_bytes_apart(base: u32, index: u32) {
+        prop_assert_eq!(Indexed { base, index }.address(), base.wrapping_add(index.wrapping_mul(4)));
+    }
+
+    #[test]
+    fn wide_offsets_go_both_ways(base: u64, offset: u64) {
+        let wide = Wide { base, offset };
+        prop_assert_eq!(wide.address().wrapping_sub(offset), base);
+        prop_assert_eq!(wide.back().wrapping_add(offset), base);
+    }
+
+    #[test]
+    fn an_offset_lands_after_the_base(base: u32, offset: u32) {
+        prop_assert_eq!(At { base, offset }.address(), base.wrapping_add(offset));
+        prop_assert_eq!(At { base, offset }.back().wrapping_add(offset), base);
+    }
+
     #[test]
     fn a_region_holds_its_bytes_only(base: u32, len: u32, addr: u32) {
         let region = Region { base, len: len.min(u32::MAX.saturating_sub(base)) };
@@ -20,6 +38,7 @@ proptest! {
         let pages = region.pages();
         prop_assert_eq!(pages.first, base);
         prop_assert_eq!(u64::from(pages.end), sum.min(u64::from(u32::MAX)));
+        prop_assert_eq!(u64::from(region.clamped_end()), sum.min(u64::from(u32::MAX)));
     }
 
     #[test]

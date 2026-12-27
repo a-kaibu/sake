@@ -41,6 +41,8 @@ pub struct Facts {
     pub listening: bool,
     /// 番地の使い回しを頼んでいるか (`SO_REUSEADDR`)。
     pub reuse: bool,
+    /// `SO_KEEPALIVE`。
+    pub keepalive: bool,
     /// 届かなかった知らせをいつも受けるか (`IP_RECVERR`)。
     pub reports: bool,
 }
@@ -72,7 +74,7 @@ impl<S: Store> Files<S> {
     pub fn internet_endpoint(&self, fd: i32) -> Option<Endpoint> {
         match self.table.description(fd).ok()?.target {
             Target::Inet(id) => Some(self.table.internet_local(id)),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Route(_) | Target::Outside(_) => None,
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Route(_) | Target::Outside(_) | Target::Counter(_) => None,
         }
     }
 
@@ -107,7 +109,7 @@ impl<S: Store> Files<S> {
     pub(crate) fn internet_number(&self, fd: i32) -> Answer<u64> {
         match self.table.description(fd)?.target {
             Target::Inet(id) => Ok(id),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Route(_) | Target::Outside(_) => Err(Refusal::NotSocket.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Route(_) | Target::Outside(_) | Target::Counter(_) => Err(Refusal::NotSocket.into()),
         }
     }
 
@@ -273,6 +275,15 @@ impl<S: Store> Files<S> {
         self.table.set_reuse(fd, reuse)
     }
 
+    /// ソケット `fd` の、相手の確かめの頼み (`SO_KEEPALIVE`) を変える。
+    ///
+    /// # 契約
+    /// - 拒む: ソケットでなければ `Refusal::NotSocket`
+    /// - 後: [`Files::socket_facts`] の `keepalive` は頼んだ値 @test(processes_behave_like_linux)
+    pub fn set_keepalive(&mut self, fd: i32, keepalive: bool) -> Answer<()> {
+        self.table.set_keepalive(fd, keepalive)
+    }
+
     /// `AF_INET` の表に並ぶソケット。
     ///
     /// # 契約
@@ -289,10 +300,10 @@ impl<S: Store> Files<S> {
     /// - 後: `AF_INET` のソケットは流れ @test(sake-files internet::tests::a_nonblocking_connection_reports_later)
     pub fn socket_facts(&self, fd: i32) -> Answer<Facts> {
         match self.table.description(fd)?.target {
-            Target::Inet(id) => Ok(Facts { family: Family::Internet, kind: self.table.internet_kind(id)?, listening: self.table.listening(id), reuse: self.table.reuse(fd)?, reports: self.table.reports(id) }),
-            Target::Route(id) => Ok(Facts { family: Family::Route(self.table.route(id)?.kind), kind: SocketKind::Datagram, listening: false, reuse: false, reports: false }),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Outside(_) => {
-                Ok(Facts { family: Family::Local, kind: self.socket_kind(fd)?, listening: self.listening(fd), reuse: self.table.reuse(fd)?, reports: false })
+            Target::Inet(id) => Ok(Facts { family: Family::Internet, kind: self.table.internet_kind(id)?, listening: self.table.listening(id), reuse: self.table.reuse(fd)?, keepalive: self.table.keepalive(fd)?, reports: self.table.reports(id) }),
+            Target::Route(id) => Ok(Facts { family: Family::Route(self.table.route(id)?.kind), kind: SocketKind::Datagram, listening: false, reuse: false, keepalive: self.table.keepalive(fd)?, reports: false }),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Outside(_) | Target::Counter(_) => {
+                Ok(Facts { family: Family::Local, kind: self.socket_kind(fd)?, listening: self.listening(fd), reuse: self.table.reuse(fd)?, keepalive: self.table.keepalive(fd)?, reports: false })
             }
         }
     }

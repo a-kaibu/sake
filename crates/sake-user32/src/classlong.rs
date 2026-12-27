@@ -197,7 +197,7 @@ fn get_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, 
     let answer = if hwnd.0 == desktop::DESKTOP {
         desktop_value(field(index.0))
     } else {
-        let Some((class, extra)) = class_of(ctx, api, hwnd.0)? else { return imewnd::missing(ctx, hwnd.0, 0) };
+        let Some((class, extra)) = class_of(ctx, api, hwnd.0)? else { return imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0)) };
         value(class, extra.as_deref(), encoding, field(index.0))
     };
     let answer = answer.map_err(|case| unsupported(api, case))?;
@@ -215,7 +215,7 @@ fn set_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, 
         return ctx.fail(WinError::ACCESS_DENIED, 0);
     }
     let field = field(index.0);
-    let Some((class, extra)) = class_of(ctx, api, hwnd.0)? else { return imewnd::missing(ctx, hwnd.0, 0) };
+    let Some((class, extra)) = class_of(ctx, api, hwnd.0)? else { return imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0)) };
     let answer = match field {
         Field::Icon => return set_icon(ctx, api, hwnd.0, icon::Slot::Big, new.0),
         Field::SmallIcon => return set_icon(ctx, api, hwnd.0, icon::Slot::Small, new.0),
@@ -296,7 +296,7 @@ fn word(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, index): (Hwnd, In
             None => Err(WinError::INVALID_INDEX),
         }
     } else {
-        let Some((class, extra)) = class_of(ctx, api, hwnd.0)? else { return imewnd::missing(ctx, hwnd.0, 0) };
+        let Some((class, extra)) = class_of(ctx, api, hwnd.0)? else { return imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0)) };
         if let Field::Extra(offset) = field {
             if class.instance == 0 {
                 return Err(unsupported(api, User32Case::OtherClassIndex));

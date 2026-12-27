@@ -104,3 +104,133 @@ fn ddraw_hal_texels_come_back() {
         assert!(found <= size && (f32::from(found) / f32::from(size)).to_bits() == bits);
     }
 }
+
+/// 参照を渡した後の数は渡した分だけ多く (0 へ回らない)、同じ分だけ手放せば元の数に戻る。持っている数より多くは手放せない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_lending_adds_the_references() {
+    use crate::sizes::{Refs, dropped, lent};
+    let (refs, count): (u32, u32) = kani::any();
+    match lent(Refs(refs), count) {
+        Some(after) => {
+            assert_eq!(u64::from(after), u64::from(refs) + u64::from(count));
+            assert_eq!(dropped(Refs(after), count), Some(refs));
+        }
+        None => assert!(u64::from(refs) + u64::from(count) > u64::from(u32::MAX)),
+    }
+    assert_eq!(dropped(Refs(refs), count).is_some(), count <= refs);
+}
+
+/// 一つの参照を渡すと数は必ず一つ増え (0 へ回らない)、一つ手放せば元に戻る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_lending_adds_one_reference() {
+    use crate::sizes::{Refs, dropped, lent};
+    let refs: u32 = kani::any();
+    match lent(Refs(refs), 1) {
+        Some(after) => {
+            assert_eq!(u64::from(after), u64::from(refs) + 1);
+            assert_eq!(dropped(Refs(after), 1), Some(refs));
+        }
+        None => assert_eq!(refs, u32::MAX),
+    }
+}
+
+/// 明るさを変えない表: 三つの色のどの番号の語も、番号を上と下のバイトに持つ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_identity_ramp() {
+    let (color, number, side): (u32, u8, u32) = kani::any();
+    kani::assume(color < 3 && side < 2);
+    assert_eq!(crate::palette::identity_level(color * 0x200 + u32::from(number) * 2 + side), number);
+}
+
+/// 色表の範囲: 任意の色数・始まり・数で、受けるのは空でなく色数に収まるときだけで、範囲の長さは頼んだ数。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_palette_spans_stay_inside() {
+    let (colors, first, count): (u32, u32, u32) = kani::any();
+    let fits = count > 0 && u64::from(first) + u64::from(count) <= u64::from(colors);
+    match crate::palette::span(colors, crate::palette::Run { first, count }) {
+        Some(span) => assert!(fits && span.start == first && span.end - span.start == count),
+        None => assert!(!fits),
+    }
+}
+
+/// 色表の項目: 全ての性質と番号で、書き換えないのは 8 ビットで ALLOW256 の無い色表の両端だけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_palette_keeps_black_and_white() {
+    let (caps, index): (u32, u32) = kani::any();
+    let reserved = caps & 0x4 != 0 && caps & 0x40 == 0;
+    assert_eq!(crate::palette::writes(caps, crate::palette::Entry(index)), !(reserved && (index == 0 || index == 255)));
+}
+
+/// 作れる色表の旗: 任意の旗で、受けるのは深さが一つで、矛盾の無い組だけ。返す旗は INITIALIZE と ALPHA を落としたもの。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_palettes_take_one_depth() {
+    use crate::palette::{colors, made};
+    let flags: u32 = kani::any();
+    let depth = u32::from(flags & 0x100 != 0) + u32::from(flags & 0x200 != 0) + u32::from(flags & 0x1 != 0) + u32::from(flags & 0x4 != 0);
+    let eight = flags & 0x4 != 0;
+    let accepted = flags & !0x75f == 0 && depth == 1 && flags & 0x10 == 0 && (flags & 0x40 == 0 || eight) && (flags & 0x2 == 0 || !eight);
+    match made(flags) {
+        Some(made) => {
+            assert!(accepted);
+            assert_eq!(made.caps, flags & !0x408);
+            assert_eq!(made.indexed, flags & 0x2 != 0);
+            assert_eq!(made.colors, colors(flags));
+            let bits = if eight { 256 } else if flags & 0x1 != 0 { 16 } else if flags & 0x200 != 0 { 4 } else { 2 };
+            assert_eq!(made.colors, bits);
+        }
+        None => assert!(!accepted),
+    }
+}
+
+/// WAIT の有無、転送元・宛先の全指定、転送元のキーの有無と値。記録と同じ数値で照合する。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_fast_key() {
+    let flags = kani::any::<u32>() & 0x13;
+    let key: Option<u32> = kani::any();
+    let expected = match (flags & 3, key) {
+        (0 | 3, _) => Some(None),
+        (1, Some(value)) => Some(Some(value)),
+        _ => None,
+    };
+    assert_eq!(crate::blt::fast_key(flags, key), expected);
+}
+
+/// モードの行のバイト数は幅と画素のバイト数の積で、通しの番号は組と組の中の番号に分かれる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_mode_rows_and_pairs() {
+    use crate::listing::{Nth, Row, paired, row_bytes};
+    let (width, depth): (u16, u8) = (kani::any(), kani::any());
+    kani::assume(depth == 1 || depth == 2 || depth == 4);
+    let (width, bytes) = (u32::from(width), u32::from(depth));
+    assert_eq!(row_bytes(Row { width, bpp: bytes * 8 }), width * bytes);
+    let (next, each): (u8, u8) = (kani::any(), kani::any());
+    let (next, each) = (usize::from(next), usize::from(each));
+    match paired(Nth { next, each }) {
+        Some(at) => assert!(at.inner < each && at.outer * each + at.inner == next),
+        None => assert_eq!(each, 0),
+    }
+}
+
+/// 能力の欄の書き込み: 大きさに収まる欄だけを書き、他のバイトは変えない。
+#[kani::proof]
+#[kani::unwind(10)]
+fn ddraw_caps_stay_inside() {
+    let mut out = [0xAAu8; 8];
+    let size: usize = kani::any();
+    let index: usize = kani::any();
+    let value: u32 = kani::any();
+    crate::caps::fill(&mut out, size, &[(index, value)]);
+    let fits = index < 2 && size >= (index + 1) * 4;
+    let byte: usize = kani::any();
+    kani::assume(byte < 8);
+    let written = fits && byte / 4 == index;
+    assert_eq!(out[byte], if written { value.to_le_bytes()[byte % 4] } else { 0xAA });
+}

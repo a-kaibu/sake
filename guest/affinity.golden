@@ -17,6 +17,8 @@ pin.again=0x00000001 error=0x000004d2
 pin.zero=0x00000000 error=0x00000057
 pin.outside=0x00000000 error=0x00000057
 pin.after_refused=0x00000001 error=0x000004d2
+pin.mixed=0x00000001 error=0x000004d2
+pin.mixed.now=0x00000002 error=0x000004d2
 pin.pseudo=0x0000000f error=0x000004d2
 pin.pseudo.again=0x00000001 error=0x000004d2
 pin.invalid=0x00000000 error=0x00000006

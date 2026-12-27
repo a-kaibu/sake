@@ -9,11 +9,12 @@
 //! 警告可能な待ちは [`listen`] の返す [`Alert`] でしか始められず、[`listen`] は積まれた手続きを先に配るので、手続きを残したまま
 //! 警告可能に待つことは書けない。
 
+use sake_kernel32_core::ticks::{Past, filetime_at, return_words_64};
 use sake_ordered::BTreeMap;
 use std::collections::VecDeque;
 
-use kome::{Instant, Kernel, Refusal, ThreadId};
-use sake_num::{Absent, Clamped, OrAbsent as _};
+use kome::{Kernel, Refusal, ThreadId};
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 use crate::end::End;
@@ -114,17 +115,12 @@ pub fn next((kernel32, core, env): (&mut Kernel32, &mut Core, &mut Env<'_>), thr
             if !kernel32.waitables.deliver(&rang, &core.cycles) {
                 continue;
             }
-            let time = filetime(env.host.wall().utc, env.kernel.now(), rang.at);
-            let [low, high] = [time & 0xFFFF_FFFF, time >> 32].map(u32::clamped);
+            let time = filetime_at(Past { wall: env.host.wall().utc, now: env.kernel.now().nanos(), at: rang.at.nanos() });
+            let (low, high) = return_words_64(time);
             args.extend([Arg::Value(low), Arg::Value(high)]);
         }
         return Some(Reply::Call(Callback { target: routine.get(), args, then: Then::Apcs(delivered) }));
     }
-}
-
-/// 仮想時刻が `now` で壁時計が `wall` のときの、過ぎた仮想時刻 `at` の壁時計 (1601 年からの 100 ナノ秒)。
-const fn filetime(wall: u64, now: Instant, at: Instant) -> u64 {
-    wall.saturating_sub(now.nanos().saturating_sub(at.nanos()) / 100)
 }
 
 /// 警告可能に待つスレッド `thread` に積まれた手続きを呼ぶ答え ([`Ctx::deliver_apcs`])。

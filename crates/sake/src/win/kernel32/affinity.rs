@@ -7,6 +7,8 @@
 //! ([`Placement`]) は覚えて返すだけ。
 //! 開けるプロセスは自分だけ。
 
+use sake_kernel32_core::counts::Bit;
+use sake_kernel32_core::counts::Common;
 use sake_save::Save;
 
 /// プロセスとシステムの CPU のマスク (Windows 実機の 4 つの CPU。guest/affinity.golden の `ask.pseudo` の process と system)。
@@ -38,6 +40,17 @@ impl Mask {
         Some(Mask(narrowed))
     }
 
+    /// `value` のビットのうち、見せる CPU のもの。
+    ///
+    /// # 契約
+    /// - 拒む: 見せる CPU のビットが一つも無ければ `None`
+    /// - 後: `value` と [`PROCESSORS`] の両方に立つビットのマスク @test(sake::guests affinity::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn existing(value: u64) -> Option<Mask> {
+        let [low, ..] = value.to_le_bytes();
+        Mask(low).shared(Mask::ALL)
+    }
+
     /// `other` と共に持つ CPU のマスク。
     ///
     /// # 契約
@@ -45,7 +58,10 @@ impl Mask {
     /// - 後: 両方に立つビットだけのマスク @kani(affinity_placement)
     #[must_use]
     pub const fn shared(self, other: Mask) -> Option<Mask> {
-        if self.0 & other.0 == 0 { None } else { Some(Mask(self.0 & other.0)) }
+        match (Common { one: self.0, other: other.0 }).mask() {
+            0 => None,
+            both => Some(Mask(both)),
+        }
     }
 
     /// ゲストに見せる値。
@@ -142,7 +158,7 @@ impl Placement {
     /// # 契約
     /// - 後: `processor` 番目のビットがマスクに立っていれば真 (マスクの幅の外の番号は偽) @kani(affinity_placement)
     const fn allows(self, processor: u8) -> bool {
-        processor < 8 && (self.mask.0 >> (processor & 7)) & 1 == 1
+        Bit { mask: self.mask.0, index: processor }.is_set()
     }
 }
 

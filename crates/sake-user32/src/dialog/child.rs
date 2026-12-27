@@ -22,7 +22,7 @@ use crate::{Family, Hwnd, Rect, Role, User};
 
 use super::owner::Opening;
 use sake_user32_core::template::Template;
-use super::{DialogStep, Mode, Modal, Shape, insert, template_font, units::to_pixels};
+use super::{DialogStep, Mode, Modal, Shape, insert, template_font, Units, base, to_pixels};
 
 /// DS_SETFONT と DS_CONTROL と WS_CHILD (測った子のテンプレートの様式。WS_VISIBLE・DS_3DLOOK・WS_TABSTOP はあってもよい)。
 const CHILD_STYLE: u32 = 0x4000_0440;
@@ -66,8 +66,8 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<R
     let (font, units) = template_font(ctx, template)?;
     let origin = ctx.dll().window(parent.0).map(|window| (window.client().left, window.client().top)).ok_or(state("子のダイアログの親が無い"))?;
     let [x, y, width, height] = to_pixels(
-        [i32::from(template.units.x), i32::from(template.units.y), i32::from(template.units.cx), i32::from(template.units.cy)],
-        units,
+        Units { x: i32::from(template.units.x), y: i32::from(template.units.y), cx: i32::from(template.units.cx), cy: i32::from(template.units.cy) },
+        base(units),
     );
     let left = origin.0.saturating_add(x);
     let top = origin.1.saturating_add(y);

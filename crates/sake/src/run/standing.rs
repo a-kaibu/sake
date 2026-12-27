@@ -1,5 +1,7 @@
 //! ホストへ渡した出力のうち、渡した後も続いているもの。保存を開いたホストは前の出力を受け取っていないので、続きに要るものをもう一度渡す。
 
+use sake_kernel32_core::counts::Tally;
+use sake_kernel32_core::counts::Since;
 use sake_ordered::BTreeMap;
 
 use kome::Instant;
@@ -94,8 +96,8 @@ impl Standing {
                     }
                 }
                 Stream::Music(at, from, file) => {
-                    let played = now.nanos().saturating_sub(at.nanos());
-                    let from = kome::Duration::from_nanos(from.nanos().saturating_add(played));
+                    let played = Since { from: at.nanos(), to: now.nanos() }.passed();
+                    let from = kome::Duration::from_nanos(Tally { sum: from.nanos(), more: played }.total());
                     outputs.push(Output::Sound(Sound::Music { stream, at: now, from, file: file.clone() }));
                 }
             }

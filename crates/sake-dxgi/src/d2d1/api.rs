@@ -3,6 +3,7 @@
 //! どれも最後のエラーを変えない (guest/d2dmath.golden の error の行)。触れられない番地は、呼んだ位置の access violation を
 //! 上げる (guest/d2dnull.golden)。
 
+use sake_vector::color::Spaces;
 use super::D2d1;
 use super::color::{Route, converted};
 use super::matrix::{Matrix, inverse, invertible, length, rotation, skew};
@@ -158,7 +159,7 @@ fn invert_matrix(ctx: &mut Ctx<'_, '_, D2d1>, (at,): (Va,)) -> Result<Reply, End
 /// - 後: [`converted`] ([`Route::between`] が無ければ `color` を読まずに全て 0) を `result` へ書いて `result` を返す。触れられなければ access violation (変換するときは不透明度を先に読む) @test(sake::guests d2dmath::the_default_host_matches_windows) @test(sake::guests d2dnull::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (Va, EnumNumber, EnumNumber, Va)) -> Result<Reply, End>)]
 fn convert_color_space(ctx: &mut Ctx<'_, '_, D2d1>, (result, from, to, color): (Va, EnumNumber, EnumNumber, Va)) -> Result<Reply, End> {
-    let Some(route) = Route::between(from.0, to.0) else {
+    let Some(route) = Route::between(Spaces { from: from.0, to: to.0 }) else {
         return Ok(Reply::after(write(ctx, result, [Real::ZERO; 4])?, Reply::Return(result.get())));
     };
     match route {

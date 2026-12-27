@@ -19,7 +19,7 @@ fn git(args: &[&str]) -> Result<String, String> {
     output(Command::new("git").args(args)).map(|bytes| String::from_utf8_lossy(&bytes).trim().to_owned())
 }
 
-/// 変更前を別の作業木に出す。main の上 (main への push) では一つ前。
+/// 変更前を別の作業木に出す。main の上 (main の毎時の run) では一つ前。
 fn before() -> Result<(), String> {
     let base = git(&["merge-base", "HEAD", "origin/main"])?;
     let base = if base == git(&["rev-parse", "HEAD"])? { "HEAD^".to_owned() } else { base };
@@ -35,12 +35,12 @@ fn built(args: &[&str]) -> Result<(), String> {
     [BEFORE, "."].iter().try_for_each(|tree| run(Command::new("cargo").arg("build").args(args).args(["--release", "--locked"]).current_dir(tree).env("CARGO_TARGET_DIR", "target").env("RUSTC_WRAPPER", &me)))
 }
 
-/// 増えた数を報告だけにする旗。増えるのを認める PR にはラベル perf-increase を付ける (ジョブを再実行すれば読み直す)。main への push は合流済み。
+/// 増えた数を報告だけにする旗。増えるのを認める PR にはラベル perf-increase を付ける (ジョブを再実行すれば読み直す)。main の毎時の run の見るものは合流済み。
 fn allowed() -> Result<Option<&'static str>, String> {
     let from = |name: &str| std::env::var(name).unwrap_or_default();
     let number = from("PR_NUMBER");
     let labelled = || output(Command::new("gh").args(["api", &format!("repos/{}/issues/{number}/labels", from("GITHUB_REPOSITORY")), "--jq", ".[].name"])).map(|names| names.split(|byte| *byte == b'\n').any(|name| name == b"perf-increase"));
-    Ok((from("GITHUB_EVENT_NAME") == "push" || (!number.is_empty() && labelled()?)).then_some("--allow-increase"))
+    Ok((from("SAKE_HOURLY") == "true" || (!number.is_empty() && labelled()?)).then_some("--allow-increase"))
 }
 
 /// Node のホストの時間・記憶・数。

@@ -3,6 +3,7 @@
 //! イメージの内容は一つの実体に置き、ページの権限が同じ並びごとにマッピングする。内容を
 //! 見せないページは予約だけにする。
 
+use sake_kernel32_core::memory::regions::{Region, Wide};
 use kome::{BackingOffset, MapSource, PageSize, ProcessId, Prot};
 
 use sake_num::{Absent, OrAbsent as _};
@@ -12,6 +13,9 @@ use crate::guest::{GRANULE, Va, host_len};
 
 use crate::pe::{Image, Import, Width};
 use crate::win::{Env, USER_FIRST, USER_LAST};
+
+/// 利用者の範囲の終わり (含まない)。
+const USER_END: u32 = USER_LAST + 1;
 
 /// 内部の状態の誤り `what` で実行を止める `End`。
 const fn state(what: &'static str) -> End {
@@ -26,7 +30,7 @@ fn choose_base<A: Width>(env: &Env<'_>, process: ProcessId, image: &Image<A>) ->
     let fits = |preferred: &u32| {
         *preferred >= USER_FIRST
             && preferred.is_multiple_of(GRANULE)
-            && preferred.checked_add(size).is_some_and(|end| end.wrapping_sub(1) <= USER_LAST)
+            && Region { base: *preferred, len: size }.end().is_some_and(|end| end <= USER_END)
     };
     if let Some(preferred) = u32::try_from(wanted).ok().filter(fits) {
         let range = Va::new(preferred).range(u64::from(size)).ok_or(state("長さ 0 のイメージ"))?;
@@ -52,7 +56,7 @@ fn patch<F: FnOnce(u64) -> u64>(contents: &mut [u8], (at, bytes): (u32, u32), f:
     if len > value.len() {
         return Err(state("番地の幅"));
     }
-    let place = contents.get_mut(start..start.saturating_add(len)).ok_or(state("イメージの外の場所"))?;
+    let place = contents.get_mut(start..).and_then(|tail| tail.get_mut(..len)).ok_or(state("イメージの外の場所"))?;
     value.iter_mut().zip(place.iter()).for_each(|(to, from)| *to = *from);
     place.iter_mut().zip(f(u64::from_le_bytes(value)).to_le_bytes()).for_each(|(to, from)| *to = from);
     Ok(())
@@ -88,7 +92,7 @@ pub(crate) fn place<A: Width, F: FnMut(&Import) -> Result<u32, End>>(
     let base = choose_base(env, process, &image)?;
     let size = image.size();
     let Image { mut contents, pages, relocations, low_relocations, imports, .. } = image;
-    let delta = u64::from(base).wrapping_sub(image.preferred_base.wide());
+    let delta = Wide { base: u64::from(base), offset: image.preferred_base.wide() }.back();
     // 置いたページは全て書くまでの写し (Windows は後から VirtualProtect で書ける権限にしたページも、書くまで
     // 写しと見せる。guest/vprotimg.golden の text.rwx・header.rw)。置くときに書き換えたページは写しから外し、
     // 再配置で書き換えた書き込める節のページを覚える。DYNAMIC_BASE の印のあるイメージの再配置は、Windows では写しのもとの側で
@@ -98,7 +102,7 @@ pub(crate) fn place<A: Width, F: FnMut(&Import) -> Result<u32, End>>(
     if delta != 0 {
         for (places, bytes) in [(&relocations, A::BYTES), (&low_relocations, u32::BYTES)] {
             for &at in places {
-                patch(&mut contents, (at, bytes), |value| value.wrapping_add(delta))?;
+                patch(&mut contents, (at, bytes), |value| Wide { base: value, offset: delta }.address())?;
                 if !image.dynamic_base {
                     touch(&mut copies, &mut patched, Loaded { base, pages: &pages }, Patch { at, bytes });
                 }
@@ -128,7 +132,7 @@ pub(crate) fn place<A: Width, F: FnMut(&Import) -> Result<u32, End>>(
     let mut first = 0usize;
     while first < pages.len() {
         let Run { prot, offset, len, next } = run_from(&pages, first).ok_or(state("ページの表"))?;
-        let range = Va::new(base).checked_add(offset).and_then(|at| at.range(u64::from(len))).ok_or(state("ページの範囲"))?;
+        let range = Region { base, len: offset }.end().map(Va::new).and_then(|at| at.range(u64::from(len))).ok_or(state("ページの範囲"))?;
         let source = match prot {
             Some(_) => MapSource::Backing { backing, offset: BackingOffset::new(u64::from(offset)) },
             None => MapSource::Reserved,

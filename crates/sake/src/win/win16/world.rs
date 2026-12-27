@@ -1,10 +1,9 @@
 //! 16 ビットの実行器から見た CPU の外: ゲストのメモリと、セレクターの表。
 
-use sake_cpu::exec::{Bus, MemFault};
-use sake_cpu::inst::AddrSize;
-use sake_cpu::segmented::{Exception, Mode, Rights, SegReg, Segment, World};
 use sake_cpu::Width;
-use sake_win16::selector::{Descriptor, Usage};
+use sake_cpu::exec::{Bus, MemFault};
+use sake_cpu::segmented::{Exception, Mode, SegReg, Segment, World};
+use sake_win16_core::segment::loaded;
 
 use crate::mem::Memory;
 use crate::win::Windows;
@@ -13,34 +12,6 @@ use crate::win::Windows;
 pub(crate) struct World16<'a, 'm> {
     pub(crate) memory: Memory<'m>,
     pub(crate) win: &'a Windows,
-}
-
-/// 何も指さないセレクター (0 から 3) を入れた、使えないセグメント。
-const fn unusable(selector: u16) -> Segment {
-    Segment { selector, base: 0, limit: 0, size: AddrSize::A16, rights: Rights::Unusable }
-}
-
-/// セグメントのレジスタ `reg` へ、`descriptor` を指すセレクター `selector` を読み込んだ中身。
-///
-/// # 契約
-/// - 拒む: 配っていないセレクターか、レジスタに入れられない種類なら例外
-/// - 後: セグメントの基底・上限・種類 @test(sake::win16 a_task_starts_with_its_registers)
-///
-/// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-pub(super) const fn loaded(reg: SegReg, selector: u16, descriptor: Option<Descriptor>) -> Result<Segment, Exception> {
-    let refused = Exception::Protection(selector & !3);
-    let Some(Descriptor { base, last, usage }) = descriptor else {
-        return match reg {
-            SegReg::Ds | SegReg::Es | SegReg::Fs | SegReg::Gs if selector < 4 => Ok(unusable(selector)),
-            SegReg::Ds | SegReg::Es | SegReg::Fs | SegReg::Gs | SegReg::Cs | SegReg::Ss => Err(refused),
-        };
-    };
-    let rights = match (usage, reg) {
-        (Usage::Code, SegReg::Ss) | (Usage::Data, SegReg::Cs) => return Err(refused),
-        (Usage::Code, _) => Rights::Code { readable: true },
-        (Usage::Data, _) => Rights::Data { writable: true, down: false },
-    };
-    Ok(Segment { selector, base, limit: last, size: AddrSize::A16, rights })
 }
 
 impl Bus for World16<'_, '_> {

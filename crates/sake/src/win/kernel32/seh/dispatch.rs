@@ -1,6 +1,7 @@
 //! 例外の配送 (KiUserExceptionDispatcher と RtlDispatchException): 連なりの登録を内側から確かめて
 //! ハンドラを呼び、その答えで続けるか、次へ進むか、プロセスを終える。底の登録は [`super::bottom`]。
 
+use sake_kernel32_core::thread::frames::{Arguments, Clear, Frames, Sizes};
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::win::abi::{self, Guest};
@@ -28,7 +29,7 @@ pub(super) enum Next {
 #[flux_rs::spec(fn(&mut Block, &mut ExceptionRecord, Disposition, u32) -> Next)]
 pub(super) const fn after_exception(block: &mut Block, record: &mut ExceptionRecord, disposition: Disposition, next: u32) -> Next {
     if block.nested == block.current {
-        record.flags &= !EXCEPTION_NESTED_CALL;
+        record.flags = Clear { flags: record.flags, mask: EXCEPTION_NESTED_CALL }.apply();
         block.nested = 0;
     }
     match disposition {
@@ -107,9 +108,7 @@ impl Windows {
     /// - 失敗: 変えうる env, self — スタックへ書いた後で止まる
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, (Kind, u32), ExceptionRecord, &[u8; 716]) -> Result<(), End>)]
     pub(super) fn dispatch_as(&mut self, env: &mut Env<'_>, thread: ThreadId, (kind, sp): (Kind, u32), record: ExceptionRecord, context: &[u8; 716]) -> Result<(), End> {
-        let ctx = sp.wrapping_sub(CONTEXT_BYTES) & !3;
-        let rec = ctx.wrapping_sub(RECORD_BYTES);
-        let at = rec.wrapping_sub(BLOCK_BYTES);
+        let Frames { context: ctx, record: rec, block: at } = Sizes { context: CONTEXT_BYTES, record: RECORD_BYTES, block: BLOCK_BYTES }.below(sp);
         let mut block = Block::new(kind, rec, ctx, 0);
         block.origin = sp;
         let pieces: [(u32, &[u8]); 3] = [(ctx, context.as_slice()), (rec, &record.bytes()), (at, &block.bytes(at))];
@@ -331,7 +330,7 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, &Block, u32, (&[u32], &[(Reg, u32)])) -> Result<(), End>)]
     pub(super) fn enter_guest(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: &Block, target: u32, (args, regs): (&[u32], &[(Reg, u32)])) -> Result<(), End> {
         let count = u32::try_from(args.len()).map_err(|_| state("引数の数"))?;
-        let esp = at.wrapping_sub(count.wrapping_mul(4));
+        let esp = Arguments { top: at, count }.esp();
         let words: Vec<u8> = crate::guest::le_bytes(args);
         let record_at = block.record;
         let pieces: [(u32, &[u8]); 2] = [(at, &block.bytes(at)), (esp, words.as_slice())];
@@ -346,7 +345,7 @@ impl Windows {
         }
         cpu.set_reg(Reg::Esp, esp);
         cpu.eip = target;
-        cpu.flags = sake_cpu::Flags::from_bits(cpu.flags.bits() & !sake_cpu::Flags::DF);
+        cpu.flags = sake_cpu::Flags::from_bits(Clear { flags: cpu.flags.bits(), mask: sake_cpu::Flags::DF }.apply());
         env.kernel.continue_thread(thread)?;
         Ok(())
     }
@@ -363,13 +362,13 @@ impl Windows {
     pub(super) fn continue_from(&mut self, env: &mut Env<'_>, thread: ThreadId, context: u32) -> Result<(), End> {
         let read = abi::read_value::<[u8; 716]>(self.core.process, env, Va::new(context)).or_fault()?;
         let Ok(bytes) = read else {
-            return self.terminate(env, ExceptionRecord::of(violation(context, context, Touch::Read)));
+            return self.terminate(env, ExceptionRecord::of(violation(context, Violation { addr: context, access: Touch::Read })));
         };
         let cpu = &mut self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         if decode(cpu, &bytes).is_none() {
             let sp = cpu.reg(Reg::Esp);
             let at = self.gate_of(&GateTarget::ExceptionReturn).ok_or(state("例外の境界の入口が無い"))?;
-            return self.dispatch(env, thread, sp, ExceptionRecord::of(violation(at, u32::MAX, Touch::Read)), &bytes);
+            return self.dispatch(env, thread, sp, ExceptionRecord::of(violation(at, Violation { addr: u32::MAX, access: Touch::Read })), &bytes);
         }
         env.kernel.continue_thread(thread)?;
         Ok(())
@@ -397,7 +396,7 @@ impl Windows {
             }
         }
         let Some((at, block)) = found else {
-            return self.raise(env, thread, violation(gate, gate, Touch::Execute));
+            return self.raise(env, thread, violation(gate, Violation { addr: gate, access: Touch::Execute }));
         };
         if matches!(block.stage, Stage::Handler | Stage::Filter) {
             let [head, _, _] = block.frame;
@@ -438,12 +437,12 @@ impl Windows {
         let esp = cpu.reg(Reg::Esp);
         let read = abi::read_value::<[u8; 20]>(self.core.process, env, Va::new(esp)).or_fault()?;
         let Ok(bytes) = read else {
-            return self.raise(env, thread, violation(gate, esp, Touch::Read));
+            return self.raise(env, thread, violation(gate, Violation { addr: esp, access: Touch::Read }));
         };
         let [ret, record, frame, _, dispatcher]: [u32; 5] = bytes_words(&bytes);
         let fields = nested_fields(self.core.process, env, record, frame)?;
         let Ok((flags, establisher)) = fields else {
-            return self.raise(env, thread, violation(gate, record, Touch::Read));
+            return self.raise(env, thread, violation(gate, Violation { addr: record, access: Touch::Read }));
         };
         let (disposition, written) = nested.answer(flags, establisher);
         if let Some(value) = written

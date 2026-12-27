@@ -13,6 +13,7 @@ extern crate flux_core;
 pub mod address;
 pub mod bitmap;
 pub mod dxt;
+pub mod fill;
 pub mod image;
 pub mod layout;
 pub mod load;
@@ -23,6 +24,7 @@ pub mod projection;
 #[cfg(kani)]
 mod proofs;
 pub mod rotation;
+pub mod save;
 pub mod shader;
 pub mod stack;
 pub mod texture;

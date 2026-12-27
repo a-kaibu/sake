@@ -913,6 +913,432 @@ static void robust_executed(void) {
     line("executed", shared[0].word);
 }
 
+// スレッドを作る旗の全て (VM・FS・FILES・SIGHAND・THREAD・SYSVSEM・SETTLS・PARENT_SETTID・CHILD_CLEARTID・CHILD_SETTID)。
+#define THREAD_FLAGS 0x13D0F00u
+
+enum { CALL_EXIT = 1, CALL_READ = 3, CALL_WRITE = 4, CALL_OPEN = 5, CALL_EXECVE_THREAD = 11, CALL_KILL_ANY = 37, CALL_GETPRIORITY = 96, CALL_SETPRIORITY = 97, CALL_GETUID = 199, CALL_GETTID = 224, CALL_SET_THREAD_AREA = 243, CALL_EXIT_GROUP = 252 };
+
+struct descriptor { u32 entry, base, limit, flags; };
+
+// 新しいスタック `top` のスレッドを作り、子は `run` を呼んで、戻り値で exit する。
+int spawn(u32 flags, void *top, u32 *parent_id, struct descriptor *local, u32 *child_id, int (*run)(void));
+__asm__(".globl spawn\nspawn:\n"
+        " push %ebx\n push %esi\n push %edi\n"
+        " mov 20(%esp), %ecx\n sub $20, %ecx\n mov 36(%esp), %eax\n mov %eax, (%ecx)\n"
+        " mov 16(%esp), %ebx\n mov 24(%esp), %edx\n mov 28(%esp), %esi\n mov 32(%esp), %edi\n"
+        " mov $120, %eax\n int $0x80\n"
+        " test %eax, %eax\n jnz 1f\n"
+        " xor %ebp, %ebp\n pop %eax\n call *%eax\n mov %eax, %ebx\n mov $1, %eax\n int $0x80\n"
+        "1: pop %edi\n pop %esi\n pop %ebx\n ret\n");
+
+static char stacks[2][16384] __attribute__((aligned(16)));
+static volatile u32 thread_word, parent_word, stage, seen_number, seen_process, seen_local, shared_value, handled_by, leader_word;
+static u32 main_local = 11, thread_local = 22;
+static int thread_pipe[2];
+static struct descriptor local = {(u32)-1, 0, 0xFFFFF, 0x51};
+
+static u32 own_number(void) { return (u32)call3(CALL_GETTID, 0, 0, 0); }
+
+static u32 local_value(void) {
+    u32 value;
+    __asm__ volatile("movl %%gs:0, %0" : "=r"(value));
+    return value;
+}
+
+// 語が `value` でなくなるまで待つ。
+static void while_is(volatile u32 *word_, u32 value) {
+    while (*word_ == value) futex(word_, WAIT, value, 0, 0);
+}
+
+static void set(volatile u32 *word_, u32 value) {
+    *word_ = value;
+    futex(word_, WAKE, 100, 0, 0);
+}
+
+// 終わったスレッドは、覚えた番地を 0 にして待ち手を起こす。
+static void wait_thread(void) {
+    u32 number;
+    while ((number = thread_word)) futex(&thread_word, WAIT, number, 0, 0);
+}
+
+static int start_thread(int (*run)(void)) {
+    return spawn(THREAD_FLAGS, stacks[0] + sizeof stacks[0], (u32 *)&parent_word, &local, (u32 *)&thread_word, run);
+}
+
+static void on_mark(int signal) {
+    (void)signal;
+    set(&handled_by, own_number());
+}
+
+static int worker(void) {
+    seen_number = own_number();
+    seen_process = (u32)call3(CALL_GETPID, 0, 0, 0);
+    seen_local = local_value();
+    shared_value = thread_word;
+    if (call3(CALL_PIPE, (word)thread_pipe, 0, 0)) leave(120);
+    call3(CALL_WRITE, (word)thread_pipe[1], (word) "x", 1);
+    set(&stage, 1);
+    while_is(&stage, 1);
+    return 3;
+}
+
+// 特権の利用者がファイルを開くのは、sake が本物の答えを確かめていない使い方なので、そのときは読まない。
+static int readable(void) { return call3(CALL_GETUID, 0, 0, 0) != 0; }
+
+static void threads_line(const char *name) {
+    if (!readable()) return;
+    static char status[4096];
+    sword fd = call3(CALL_OPEN, (word) "/proc/self/status", 0, 0);
+    sword read_ = call3(CALL_READ, (word)fd, (word)status, sizeof status - 1);
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+    for (sword at = 0; at + 9 < read_; at++) {
+        if (status[at] == 'T' && status[at + 1] == 'h' && status[at + 2] == 'r' && status[at + 8] == '\t') {
+            line(name, (word)(status[at + 9] - '0'));
+            return;
+        }
+    }
+    line(name, 0);
+}
+
+static void threads(void) {
+    u32 descriptor[4] = {(u32)-1, (u32)&main_local, 0xFFFFF, 0x51};
+    if (call3(CALL_SET_THREAD_AREA, (word)descriptor, 0, 0)) leave(121);
+    __asm__ volatile("movl %0, %%gs" : : "r"(descriptor[0] * 8 + 3));
+    local.entry = descriptor[0];
+    local.base = (u32)&thread_local;
+    u32 pid = (u32)call3(CALL_GETPID, 0, 0, 0);
+    line("own number", own_number() == pid);
+    threads_line("alone");
+    int tid = start_thread(worker);
+    while_is(&stage, 0);
+    line("made", tid > (int)pid);
+    line("told parent", parent_word == (u32)tid);
+    line("told child", shared_value == (u32)tid);
+    line("number", seen_number == (u32)tid);
+    line("process", seen_process == pid);
+    line("child local", seen_local);
+    line("parent local", local_value());
+    threads_line("both");
+    char byte = 0;
+    line("shared read", (word)call3(CALL_READ, (word)thread_pipe[0], (word)&byte, 1));
+    line("byte", (word)byte);
+    line("same group", (word)call3(CALL_TGKILL, pid, (word)tid, 0));
+    line("other group", (word)call3(CALL_TGKILL, (word)tid, (word)tid, 0));
+    line("by kill", (word)call3(CALL_KILL_ANY, (word)tid, 0, 0));
+    // nice 値はスレッドごと。
+    line("renice", (word)call3(CALL_SETPRIORITY, 0, (word)tid, 5));
+    line("thread nice", (word)call3(CALL_GETPRIORITY, 0, (word)tid, 0));
+    line("main nice", (word)call3(CALL_GETPRIORITY, 0, 0, 0));
+    set(&stage, 2);
+    wait_thread();
+    line("joined", thread_word);
+    // 番地が 0 になるのは、スレッドが表から無くなるより前。
+    while (call3(CALL_TGKILL, pid, (word)tid, 0) == 0) sleep_for(1);
+    threads_line("after");
+    line("gone", (word)call3(CALL_TGKILL, pid, (word)tid, 0));
+}
+
+static int waits_for_signals(void) {
+    set(&stage, 1);
+    while_is(&stage, 1);
+    return 0;
+}
+
+// スレッドを指すシグナルと、長の止めているプロセスへのシグナル。
+static void thread_signals(void) {
+    u32 descriptor[4] = {(u32)-1, (u32)&main_local, 0xFFFFF, 0x51};
+    if (call3(CALL_SET_THREAD_AREA, (word)descriptor, 0, 0)) leave(121);
+    local.entry = descriptor[0];
+    local.base = (u32)&thread_local;
+    u32 pid = (u32)call3(CALL_GETPID, 0, 0, 0);
+    act(SIG_USR, (word)on_mark, 0, 0);
+    int tid = start_thread(waits_for_signals);
+    while_is(&stage, 0);
+    line("directed", (word)call3(CALL_TGKILL, pid, (word)tid, SIG_USR));
+    while_is(&handled_by, 0);
+    line("thread handled", handled_by == (u32)tid);
+    handled_by = 0;
+    line("to process", (word)call3(CALL_KILL_ANY, pid, SIG_USR, 0));
+    while_is(&handled_by, 0);
+    line("leader handled", handled_by == pid);
+    handled_by = 0;
+    u32 set_[2] = {1u << (SIG_USR - 1), 0};
+    if (call4(SYS_rt_sigprocmask, 0, (word)set_, 0, 8)) leave(122);
+    line("to blocked", (word)call3(CALL_KILL_ANY, pid, SIG_USR, 0));
+    while_is(&handled_by, 0);
+    line("other handled", handled_by == (u32)tid);
+    set(&stage, 2);
+    wait_thread();
+}
+
+static int ends_group(void) {
+    return (int)call3(CALL_EXIT_GROUP, 7, 0, 0);
+}
+
+static int ends_by_signal(void) {
+    u32 pid = (u32)call3(CALL_GETPID, 0, 0, 0);
+    return (int)call3(CALL_TGKILL, pid, own_number(), 15);
+}
+
+static int outlives_leader(void) {
+    // 長が終わると、覚えた番地が 0 になる。
+    u32 number;
+    while ((number = leader_word)) futex(&leader_word, WAIT, number, 0, 0);
+    static char status[256];
+    if (!readable()) return 5;
+    // 覚えた番地が 0 になるのは、長がゾンビになるより前なので、様子が変わるまで読み直す。
+    char found = 0;
+    while (found != 'Z') {
+        sword fd = call3(CALL_OPEN, (word) "/proc/self/stat", 0, 0);
+        sword read_ = call3(CALL_READ, (word)fd, (word)status, sizeof status - 1);
+        call3(CALL_CLOSE, (word)fd, 0, 0);
+        for (sword at = 0; at + 2 < read_; at++) {
+            if (status[at] == ')') found = status[at + 2];
+        }
+        sleep_for(1);
+    }
+    line("leader state", (word)found);
+    threads_line("left");
+    return 5;
+}
+
+static int holds_lock(void) {
+    static struct list list;
+    struct held *shared = (struct held *)shared_value;
+    shared[0].next = (struct held *)&list;
+    shared[0].word = own_number();
+    list.first = &shared[0];
+    list.offset = 4;
+    if (call3(CALL_ROBUST, (word)&list, sizeof list, 0)) leave(123);
+    return 0;
+}
+
+// 子のプロセスで `run` のスレッドを作り、長は終わりを待つ。親は終わり方を書く。
+static void ended_by(int (*run)(void)) {
+    sword pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) {
+        static volatile u32 never;
+        if (start_thread(run) < 0) leave(124);
+        while_is(&never, 0);
+        leave(125);
+    }
+    reap(pid);
+}
+
+static void thread_ends(void) {
+    u32 descriptor[4] = {(u32)-1, (u32)&main_local, 0xFFFFF, 0x51};
+    if (call3(CALL_SET_THREAD_AREA, (word)descriptor, 0, 0)) leave(121);
+    local.entry = descriptor[0];
+    local.base = (u32)&thread_local;
+    ended_by(ends_group);
+    ended_by(ends_by_signal);
+    // 長が先に終わると、プロセスの終了コードは最後に終わったスレッドのもの。
+    sword pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) {
+        leader_word = (u32)call3(SYS_set_tid_address, (word)&leader_word, 0, 0);
+        if (start_thread(outlives_leader) < 0) leave(124);
+        call3(CALL_EXIT, 3, 0, 0);
+    }
+    reap(pid);
+    // スレッドが持ったまま終わる語。
+    struct held *shared = (struct held *)map(0, 4096, 3, 0x21, (word)-1);
+    shared_value = (u32)shared;
+    // (親へ番号を書く所と 0 にする所を同じにすると、子が走る前に待ち始めても終わりを待てる)
+    if (spawn(THREAD_FLAGS, stacks[0] + sizeof stacks[0], (u32 *)&thread_word, &local, (u32 *)&thread_word, holds_lock) < 0) leave(124);
+    wait_thread();
+    line("died", shared[0].word);
+}
+
+static int replaces(void) {
+    const char *arguments[] = {"caught", "numbered", 0};
+    call3(CALL_EXECVE_THREAD, (word) "/proc/self/exe", (word)arguments, 0);
+    return 112;
+}
+
+// 長でないスレッドの execve は、他のスレッドを終わらせて、長の番号になる。
+static void thread_executed(void) {
+    u32 descriptor[4] = {(u32)-1, (u32)&main_local, 0xFFFFF, 0x51};
+    if (call3(CALL_SET_THREAD_AREA, (word)descriptor, 0, 0)) leave(121);
+    local.entry = descriptor[0];
+    local.base = (u32)&thread_local;
+    ended_by(replaces);
+}
+
+enum { CALL_EVENTFD = 323, CALL_EVENTFD2 = 328, CALL_FCNTL = 221, CALL_FSTAT = 197, CALL_FSYNC = 118, CALL_FTRUNCATE = 93, CALL_IOCTL = 54, CALL_DUP = 41, CALL_FCHMOD = 94, CALL_FCHOWN = 207, CALL_FALLOCATE = 324, CALL_FSTATFS = 100, CALL_FCHDIR = 133, CALL_GETDENTS = 220, CALL_SOCKETCALL = 102 };
+enum { COUNTS_DOWN = 1, NO_WAIT = 0x800, CLOSED_ON_EXEC = 0x80000 };
+
+struct piece { const void *at; word len; };
+
+static void outcome(const char *name, sword answer) { line(name, (word)answer); }
+
+static sword take(int fd, word len) {
+    u64 value = 0;
+    sword read_ = call3(CALL_READ, (word)fd, (word)&value, len);
+    if (read_ > 0) line("value high", (word)(value >> 32)), line("value low", (word)value);
+    return read_;
+}
+
+static sword add(int fd, u64 value, word len) {
+    u64 data[2] = {value, 100};
+    return call3(CALL_WRITE, (word)fd, (word)data, len);
+}
+
+static void polled(const char *name, int fd) {
+    struct { int fd; short events, returned; } watched = {fd, 0x23c7, 0};
+    outcome(name, call3(SYS_poll, (word)&watched, 1, 0));
+    line(name, (word)watched.returned);
+}
+
+static void described(int fd) {
+    // struct stat64 の mode は 16、nlink は 20、uid は 24、size は 44、blksize は 52 バイト目。
+    static u32 status[24];
+    outcome("stat", call3(CALL_FSTAT, (word)fd, (word)status, 0));
+    line("mode", status[4]);
+    line("links", status[5]);
+    line("owner", status[6]);
+    line("size", status[11]);
+    line("block", status[13]);
+    if (!readable()) return;
+    char path[] = "/proc/self/fd/0";
+    path[14] = (char)('0' + fd);
+    static char link[64];
+    sword length_ = call3(SYS_readlink, (word)path, (word)link, sizeof link);
+    outcome("link", length_);
+    if (length_ > 0) put(link, (word)length_), text("\n");
+    outcome("reopen", call3(CALL_OPEN, (word)path, 0, 0));
+}
+
+// 6 番目の引数 (ebp で渡す) を 0 にして呼ぶ。
+static sword with_zero_last(word n, word a, word b, word c, word d, word e) {
+    sword result;
+    __asm__ volatile("push %%ebp\n xor %%ebp, %%ebp\n int $0x80\n pop %%ebp" : "=a"(result) : "0"(n), "b"(a), "c"(b), "d"(c), "S"(d), "D"(e) : "memory");
+    return result;
+}
+
+static void refusals(int fd) {
+    outcome("seek", call3(SYS_lseek, (word)fd, 0, 0));
+    outcome("seek far", call3(SYS_lseek, (word)fd, 100, 1));
+    outcome("seek nowhere", call3(SYS_lseek, (word)fd, 0, 9));
+    outcome("allocate", with_zero_last(CALL_FALLOCATE, (word)fd, 0, 0, 0, 8));
+    outcome("owner", call3(CALL_FCHOWN, (word)fd, (word)-1, (word)-1));
+    static u32 filesystem[21];
+    outcome("filesystem", call3(CALL_FSTATFS, (word)fd, (word)filesystem, 0));
+    line("magic", filesystem[0]);
+    outcome("enter", call3(CALL_FCHDIR, (word)fd, 0, 0));
+    static char entries[64];
+    outcome("list", call3(CALL_GETDENTS, (word)fd, (word)entries, sizeof entries));
+    word name[3] = {(word)fd, (word)entries, (word)filesystem};
+    outcome("socket name", call3(CALL_SOCKETCALL, 6, (word)name, 0));
+    u64 value = 1;
+    outcome("read at", call5(SYS_pread64, (word)fd, (word)&value, 8, 0, 0));
+    outcome("write at", call5(SYS_pwrite64, (word)fd, (word)&value, 8, 0, 0));
+    outcome("truncate", call3(CALL_FTRUNCATE, (word)fd, 0, 0));
+    outcome("sync", call3(CALL_FSYNC, (word)fd, 0, 0));
+    word mapped = map(0, 4096, 1, 1, (word)fd);
+    outcome("map", (sword)mapped);
+    int queued = -1;
+    outcome("queued", call3(CALL_IOCTL, (word)fd, 0x541B, (word)&queued));
+    int ends[2];
+    if (call3(CALL_PIPE, (word)ends, 0, 0)) leave(130);
+    if (call3(CALL_WRITE, (word)ends[1], (word)&value, 8) != 8) leave(131);
+    outcome("send from", call4(SYS_sendfile64, (word)ends[1], (word)fd, 0, 8));
+    call3(CALL_CLOSE, (word)ends[0], 0, 0);
+    call3(CALL_CLOSE, (word)ends[1], 0, 0);
+}
+
+static void vectors(int fd) {
+    u64 first = 2, second = 3;
+    u32 halves[2] = {0, 0};
+    struct piece both[2] = {{&first, 8}, {&second, 8}}, short_after[2] = {{&first, 8}, {&second, 4}}, short_first[2] = {{&first, 4}, {&second, 8}};
+    struct piece empty_first[2] = {{&first, 0}, {&second, 8}}, empty_after[2] = {{&first, 8}, {&second, 0}}, nothing[2] = {{&first, 0}, {&second, 0}};
+    struct piece split[2] = {{&halves[0], 4}, {&halves[1], 4}};
+    outcome("writev", call3(SYS_writev, (word)fd, (word)both, 2));
+    outcome("short after", call3(SYS_writev, (word)fd, (word)short_after, 2));
+    outcome("short first", call3(SYS_writev, (word)fd, (word)short_first, 2));
+    outcome("empty first", call3(SYS_writev, (word)fd, (word)empty_first, 2));
+    outcome("empty after", call3(SYS_writev, (word)fd, (word)empty_after, 2));
+    outcome("writev nothing", call3(SYS_writev, (word)fd, (word)nothing, 2));
+    outcome("readv nothing", call3(SYS_readv, (word)fd, (word)nothing, 2));
+    outcome("readv", call3(SYS_readv, (word)fd, (word)split, 2));
+    line("first half", halves[0]);
+    line("second half", halves[1]);
+}
+
+// 空の数の読みと、一杯の数への書きは、他が書くか読むまで待つ。
+static void waits(void) {
+    int fd = (int)call3(CALL_EVENTFD2, 0, 0, 0);
+    sword child = call3(CALL_FORK, 0, 0, 0);
+    // (二つのプロセスの書く順は決まらないので、子は書かずに、取り出した数を終わりの値で知らせる)
+    if (child == 0) {
+        u64 taken = 0;
+        sleep_for(100);
+        if (add(fd, 9, 8) != 8) leave(1);
+        sleep_for(300);
+        if (call3(CALL_READ, (word)fd, (word)&taken, 8) != 8) leave(2);
+        leave((int)(taken & 0x7f));
+    }
+    outcome("waited read", take(fd, 8));
+    outcome("filled", add(fd, ~0ull - 1, 8));
+    outcome("waited write", add(fd, 4, 8));
+    reap(child);
+    outcome("after", take(fd, 8));
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+}
+
+static void counters(void) {
+    int fd = (int)call3(CALL_EVENTFD2, 5, 0, 0);
+    outcome("made", fd);
+    outcome("status", call3(CALL_FCNTL, (word)fd, 3, 0));
+    outcome("descriptor", call3(CALL_FCNTL, (word)fd, 1, 0));
+    described(fd);
+    polled("counted", fd);
+    outcome("first", take(fd, 8));
+    polled("empty", fd);
+    outcome("no wait", call3(CALL_FCNTL, (word)fd, 4, NO_WAIT));
+    outcome("empty read", take(fd, 8));
+    outcome("short write", add(fd, 1, 7));
+    outcome("no write", add(fd, 1, 0));
+    outcome("short read", take(fd, 4));
+    outcome("no read", take(fd, 0));
+    outcome("write", add(fd, 3, 8));
+    outcome("long write", add(fd, 4, 16));
+    outcome("long read", take(fd, 16));
+    outcome("most refused", add(fd, ~0ull, 8));
+    outcome("most", add(fd, ~0ull - 1, 8));
+    outcome("over", add(fd, 1, 8));
+    outcome("none over", add(fd, 0, 8));
+    polled("full", fd);
+    int again = (int)call3(CALL_DUP, (word)fd, 0, 0);
+    outcome("shared", take(again, 8));
+    outcome("bad write", call3(CALL_WRITE, (word)fd, 1, 8));
+    outcome("add", add(fd, 6, 8));
+    outcome("bad read", call3(CALL_READ, (word)fd, 1, 8));
+    outcome("taken anyway", take(fd, 8));
+    vectors(fd);
+    refusals(fd);
+    outcome("mode", call3(CALL_FCHMOD, (word)fd, 0644, 0));
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+    call3(CALL_CLOSE, (word)again, 0, 0);
+    int ones = (int)call3(CALL_EVENTFD2, 3, COUNTS_DOWN | NO_WAIT | CLOSED_ON_EXEC, 0);
+    outcome("status", call3(CALL_FCNTL, (word)ones, 3, 0));
+    outcome("descriptor", call3(CALL_FCNTL, (word)ones, 1, 0));
+    for (int i = 0; i < 4; i++) outcome("one", take(ones, 8));
+    outcome("two", add(ones, 2, 8));
+    outcome("one", take(ones, 8));
+    call3(CALL_CLOSE, (word)ones, 0, 0);
+    outcome("unknown flag", call3(CALL_EVENTFD2, 0, 4, 0));
+    int old = (int)call3(CALL_EVENTFD, 7, NO_WAIT, 0);
+    outcome("old", call3(CALL_FCNTL, (word)old, 3, 0));
+    outcome("old read", take(old, 8));
+    call3(CALL_CLOSE, (word)old, 0, 0);
+    waits();
+}
+
+static void numbered(void) {
+    line("leads", own_number() == (u32)call3(CALL_GETPID, 0, 0, 0));
+    threads_line("remaining");
+}
+
 int start(word *stack) {
     drop_vdso(stack);
     int count = (int)stack[0];
@@ -941,6 +1367,12 @@ int start(word *stack) {
     else if (same(scene, "futex_signals")) futex_signals();
     else if (same(scene, "robust")) robust();
     else if (same(scene, "robust_executed")) robust_executed();
+    else if (same(scene, "threads")) threads();
+    else if (same(scene, "thread_signals")) thread_signals();
+    else if (same(scene, "thread_ends")) thread_ends();
+    else if (same(scene, "thread_executed")) thread_executed();
+    else if (same(scene, "numbered")) numbered();
+    else if (same(scene, "counters")) counters();
     else return 2;
     return 0;
 }

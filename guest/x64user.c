@@ -36,6 +36,9 @@ IMPORT LRESULT WINAPI DefWindowProcW(HWND h, UINT m, WPARAM w, LPARAM l);
 IMPORT BOOL WINAPI DestroyWindow(HWND h);
 IMPORT BOOL WINAPI ShowWindow(HWND h, int show);
 IMPORT BOOL WINAPI ShowWindowAsync(HWND h, int show);
+IMPORT BOOL WINAPI FlashWindow(HWND h, BOOL invert);
+IMPORT HANDLE WINAPI CopyIcon(HANDLE icon);
+IMPORT BOOL WINAPI DrawIcon(HDC dc, int x, int y, HANDLE icon);
 IMPORT BOOL WINAPI UpdateWindow(HWND h);
 IMPORT BOOL WINAPI IsWindowVisible(HWND h);
 IMPORT BOOL WINAPI IsWindowEnabled(HWND h);
@@ -84,6 +87,7 @@ IMPORT UINT WINAPI MapVirtualKeyW(UINT code, UINT kind);
 IMPORT int WINAPI ToAscii(UINT key, UINT scan, const unsigned char *state, unsigned short *out_chars, UINT flags);
 IMPORT BOOL WINAPI IsCharAlphaW(WCHAR c);
 IMPORT UINT WINAPI GetDoubleClickTime(void);
+IMPORT UINT WINAPI GetCaretBlinkTime(void);
 IMPORT LONG WINAPI GetMessageTime(void);
 IMPORT BOOL WINAPI GetMessageW(MSG *m, HWND h, UINT first, UINT last);
 IMPORT BOOL WINAPI PostMessageW(HWND h, UINT m, WPARAM w, LPARAM l);
@@ -166,6 +170,9 @@ static void state(void) {
     line("show", ShowWindow(window, 5));
     line("visible_now", IsWindowVisible(window));
     line("show_async.null", ShowWindowAsync(NULL, 5));
+    line("flash.null", FlashWindow(NULL, 1));
+    line("copy_icon.null", CopyIcon(NULL) == NULL);
+    line("draw_icon.null_dc", DrawIcon(NULL, 0, 0, NULL));
     line("update", UpdateWindow(window));
     line("iconic", IsIconic(window));
     line("zoomed", IsZoomed(window));
@@ -251,6 +258,7 @@ static void keys(void) {
     line("char", chars[0]);
     line("alpha", IsCharAlphaW('a') * 2 + IsCharAlphaW('1'));
     line("double_click", GetDoubleClickTime());
+    line("caret_blink", GetCaretBlinkTime());
 }
 
 static void messages(void) {

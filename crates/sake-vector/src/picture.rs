@@ -1,5 +1,6 @@
 //! ビットマップの画素の引き方。横と縦を 16.16 の固定小数点で歩く (guest/d2dpaint.golden の bitmap.* の行の全ての画素で確かめた)。
 
+use sake_geom::Point;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::blend::{byte, faded, scaled, share};
@@ -43,7 +44,8 @@ impl Walk {
     /// # 契約
     /// - 拒む: 位置か進みが 16.16 に入らなければ `WideSampling`
     /// - 後: 初めの位置と進みを、それぞれ最も近い 16.16 にした歩き @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    pub fn new([first, end]: [u32; 2], step: Real, offset: Real) -> Result<Walk, Refusal> {
+    pub fn new(ends: [u32; 2], step: Real, offset: Real) -> Result<Walk, Refusal> {
+        let [first, end] = ends;
         let fixed = |value: Real| {
             let value = value * UNIT;
             if value.abs().below(OVERFLOW) { Ok(value.nearest()) } else { Err(Refusal::WideSampling) }
@@ -307,7 +309,7 @@ impl Picture {
     fn texel(&self, x: i32, y: i32) -> Pixel {
         let [width, height] = self.drawing.image.pixels();
         let held = |at: i32, size: u32| at.max(0).cast_unsigned().min(size.saturating_sub(1));
-        let [blue, green, red, alpha] = self.drawing.image.color(held(x, width), held(y, height)).absent(Absent::PastEnd, [0; 4]);
+        let [blue, green, red, alpha] = self.drawing.image.color(Point { x: held(x, width), y: held(y, height) }).absent(Absent::PastEnd, [0; 4]);
         [blue, green, red, if self.drawing.opaque { 255 } else { alpha }]
     }
 
@@ -338,7 +340,8 @@ impl Picture {
     /// # 契約
     /// - 後: 引いた色に濃さを掛けた色。混ぜるなら、向きを保つ行列は縦から、入れ替える行列は横から混ぜ、斜めの行列は [`Picture::slanted`] @test(sake::guests d2dpaint::the_default_host_matches_windows)
     #[must_use]
-    pub fn at(&self, x: u32, y: u32) -> Pixel {
+    pub fn at(&self, at: Point<u32>) -> Pixel {
+        let Point { x, y } = at;
         let (column, row, turned) = match &self.route {
             Route::Upright { across, down, turned } => (across, down, *turned),
             Route::Slanted(slant) => return self.slanted(*slant, [x, y]),

@@ -126,6 +126,7 @@ bad.high 0x00010000
   second=0x00000000 error=0x000003ec
   input=0x00000000 error=0x000004d2
 double=0x000001f4 error=0x000004d2
+caret_blink=0x00000212 error=0x000004d2
 brush 0xffffffff
   made=0x00000000 error=0x000004d2
   same=0x00000001 error=0x000004d2

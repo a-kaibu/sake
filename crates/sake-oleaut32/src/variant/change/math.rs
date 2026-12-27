@@ -21,7 +21,8 @@ use crate::Oleaut32;
 use crate::answer::{DISP_E_BADVARTYPE, DISP_E_TYPEMISMATCH, Stop, after, failed, put, settled};
 use crate::bstr;
 
-use super::super::kind::{ARRAY, held};
+use sake_oleaut32_core::kind::{ARRAY, held};
+use sake_variant::Halves;
 use sake_variant::amount::{Amount, Kind, Whole};
 use sake_variant::decimal::Decimal;
 use sake_oleaut32_core::change::number_words;
@@ -87,7 +88,7 @@ fn given(api: &'static str, value: Stored) -> Result<Given, Stop> {
             let amount = if found == Kind::Decimal {
                 Amount::Decimal(Decimal::read(value.words).ok_or_else(|| Refused::Invalid.stop(api))?)
             } else {
-                amount(found, u64::from(high) << 32 | u64::from(low))
+                amount(found, Halves { low, high }.joined())
             };
             Given::Ready(Operand { grade, amount })
         }
@@ -232,7 +233,7 @@ fn integer(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, value: Stored, at
         (grade.absent(Absent::NotFound, Grade::Long), plain(ctx, api, content, kind, Asked { kind: width, flags: 0, locale: 0 })?)
     };
     let [_, _, low, high] = words;
-    Ok(Some((grade, if width == HUGE { (u64::from(high) << 32 | u64::from(low)).cast_signed() } else { i64::from(low.cast_signed()) })))
+    Ok(Some((grade, if width == HUGE { Halves { low, high }.joined().cast_signed() } else { i64::from(low.cast_signed()) })))
 }
 
 /// 整数の商と余り。
@@ -306,7 +307,7 @@ fn opposite(ctx: &mut Ctx<'_, '_, Oleaut32>, at: u32) -> Result<Made, Stop> {
         return Ok(null());
     };
     let [low, high] = value.data;
-    let bits = if value.kind == TEXT { operand.amount.double().map_err(|refused| refused.stop(api))?.to_bits() } else { u64::from(high) << 32 | u64::from(low) };
+    let bits = if value.kind == TEXT { operand.amount.double().map_err(|refused| refused.stop(api))?.to_bits() } else { Halves { low, high }.joined() };
     negated(&operand, bits).map_err(|refused| refused.stop(api))
 }
 

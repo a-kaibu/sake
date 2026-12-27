@@ -1,5 +1,6 @@
 //! 画素の範囲と、画素の取り出しの証明。
 
+use sake_geom::Point;
 use super::super::form::BGRA;
 use super::*;
 
@@ -23,10 +24,10 @@ fn d2d_areas_meet() {
 fn d2d_images_are_taken() {
     let (first, second): (Pixel, Pixel) = (kani::any(), kani::any());
     let mut image = Image { pixels: [1, 1], format: Format { code: BGRA, alpha: 1 }, data: Rc::new(vec![0; 4]) };
-    image.paint(0, 0, first);
+    image.paint(Point { x: 0, y: 0 }, first);
     let mut other = image.clone();
-    other.paint(0, 0, second);
+    other.paint(Point { x: 0, y: 0 }, second);
     let held = image.take();
-    assert!(held.color(0, 0) == Some(first) && other.color(0, 0) == Some(second));
-    assert!(image.pixels() == [0, 0] && image.color(0, 0).is_none());
+    assert!(held.color(Point { x: 0, y: 0 }) == Some(first) && other.color(Point { x: 0, y: 0 }) == Some(second));
+    assert!(image.pixels() == [0, 0] && image.color(Point { x: 0, y: 0 }).is_none());
 }

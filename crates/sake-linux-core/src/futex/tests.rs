@@ -35,6 +35,16 @@ proptest! {
         prop_assert_eq!(Order::Arrival.choose(among), 0);
     }
 
+    #[test]
+    fn choosing_the_first_keeps_every_candidate(list in proptest::collection::vec(any::<u8>(), 0..12), seed in any::<u64>()) {
+        prop_assert_eq!(Order::Arrival.rotated(list.clone()), list.clone());
+        let mut turned = Order::Shuffled(seed).rotated(list.clone());
+        let mut sorted = list.clone();
+        turned.sort_unstable();
+        sorted.sort_unstable();
+        prop_assert_eq!(turned, sorted);
+    }
+
     /// 起こすのは、同じ列で印の重なる待ち手を一度ずつ。待ち始めた順なら先頭から、他の順でも数は同じ。
     #[test]
     fn waking_takes_each_matching_waiter_once(

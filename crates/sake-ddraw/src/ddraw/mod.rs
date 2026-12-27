@@ -33,6 +33,7 @@ mod tex;
 mod transfer;
 pub mod vtables;
 
+use sake_ddraw_core::palette;
 use sake_user32::desk::Desk;
 use sake_ddraw_core::devices::{DeviceFace, Edition};
 pub(crate) use sake_ddraw_core::devices::Rasterizer;
@@ -649,37 +650,13 @@ pub(crate) struct Palette {
 }
 
 impl Palette {
-    /// SetEntries が項目 `index` を書き換えるか。
-    ///
-    /// # 契約
-    /// - 前: `caps` は作った色表の DDPCAPS_*
-    /// - 後: 8 ビットで ALLOW256 の無い色表の最初と最後の項目 (黒と白) だけ偽 @kani(ddraw_palette_keeps_black_and_white)
-    pub(crate) const fn writes(caps: u32, index: u32) -> bool {
-        caps & 0x44 != 0x4 || (index != 0 && index != 255)
-    }
-
     /// 面に付けられるか。
     ///
     /// # 契約
     /// - 前: `caps` は作った色表の DDPCAPS_*
     /// - 後: 8 ビットの色表の番号の面と、256 色の色表の組だけ真 @kani(ddraw_palettes_fit_indexed_surfaces)
     pub(crate) const fn fits(caps: u32, format: Format) -> bool {
-        matches!(format, Format::Indexed8) && Palette::colors(caps) == 256
-    }
-
-    /// 深さのフラグに応じた色数。
-    pub(crate) const fn colors(caps: u32) -> u32 {
-        if caps & 0x100 != 0 { 2 } else if caps & 0x200 != 0 { 4 } else if caps & 0x1 != 0 { 16 } else { 256 }
-    }
-
-    /// 色数 `colors` の色表の、`first` から `count` 個の項目の範囲。
-    ///
-    /// # 契約
-    /// - 拒む: 空か、色数を超える範囲なら `None` @kani(ddraw_palette_spans_stay_inside)
-    /// - 後: 色数に収まる `count` 個の範囲 @kani(ddraw_palette_spans_stay_inside)
-    pub(crate) fn span(colors: u32, first: u32, count: u32) -> Option<core::ops::Range<u32>> {
-        let end = first.checked_add(count)?;
-        (first < end && end <= colors).then_some(first..end)
+        matches!(format, Format::Indexed8) && palette::colors(caps) == 256
     }
 }
 

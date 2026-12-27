@@ -242,4 +242,23 @@
 - 立体のディザは面の番号で列がずれる: 偶数の行は面の番号だけ右、奇数の行は幅と面の番号だけ左。
 - ディザの無い LINEAR・TRIANGLE・半分でない BOX で立体の大きさを変えると、実機の丸めの順を決め切れないので止める (POINT・NONE・ディザ・半分の BOX は一致する)。
 - ディザの無い TRIANGLE・半分でない BOX で立方体の面を縮めると、アルファの丸めが 1 ずれる場合があり順を決め切れないので止める。LINEAR・拡大・ディザは一致する。指定したフィルタでも面の端はつながず折り返す。
+- ファイル名と資源の版 (`FromFile{,Ex}{A,W}` と `FromResource{,Ex}{A,W}`) は、平面の版と同じ開き方と失敗の答えで、その後はメモリの版と同じに作る (guest/d3dxcubepath.golden)。
 
+## D3DXFillTexture (guest/d3dxfill.golden)
+
+- 呼ぶ順: GetLevelCount、段 0 の GetLevelDesc を二度、段ごとに (段 1 からは GetLevelDesc、) GetSurfaceLevel、(前の面の UnlockRect と Release、) GetDesc、LockRect(NULL, D3DLOCK_NOSYSLOCK)、AddRef、左から右へ上の行から画素ごとに関数、Release。最後の段の後に UnlockRect と Release。
+- 関数の位置は (番号 + 1/2) × (1 / 辺)、大きさは 1 / 辺 (どれも単精度)。
+- 関数の色の置き場は段 0 の幅の一行分で列ごとに使い回し、前の行 (段の最初の行は前の段の最後の行) に書いた値が残る。最初の行はヒープの残りで決まらない。
+- 色は成分ごとに 0 から 1 に止め (NaN は 1)、順序ディザで丸める。
+- テクスチャか関数が NULL なら D3DERR_INVALIDCALL。面をロックできると最後のエラーは ERROR_MOD_NOT_FOUND。
+- 測っていない: ロックできない面、上の 10 の他の形式。
+
+## D3DXSaveSurfaceToFileInMemory と D3DXSaveTextureToFileInMemory (guest/d3dxsave.golden)
+
+- 面: GetDesc、LockRect(矩形か全体なら NULL、D3DLOCK_READONLY | D3DLOCK_NOSYSLOCK)、AddRef、GetDesc、UnlockRect、Release。ファイルの形式が 8 より大きければ二度目の GetDesc を呼ばずに解いて D3DERR_INVALIDCALL。面の外の矩形はロックせずに D3DERR_INVALIDCALL。空の矩形は大きさ 0 のファイル。
+- テクスチャ: GetType、GetLevelDesc(0)、(DDS は GetLevelCount、) 段ごとに GetSurfaceLevel、GetDesc、LockRect、AddRef。下の段から UnlockRect と Release、その後に段 0 から Release。BMP と TGA は段 0 だけ。
+- BMP と DIB は同じファイル (BITMAPFILEHEADER も付く)。下の行から並び、終わりに 0 が二つ付いて大きさの欄もそれを含む。面の形式のまま置き、R5G6B5 は 52 バイトのヘッダと三つのマスク、A1R5G5B5・A4R4G4B4・A8・A8L8・A2B10G10R10 は 56 バイトと四つ。A8 は A8R3G3B2 の 16 ビット (色は 0)、L8 は灰色の 256 色のパレット、DXT は A8R8G8B8 に戻す。
+- TGA は上の行から並び、ID は "Saved by D3DX"。アルファを持つ形式は 32 ビット、他は 24 ビットで、順序ディザで直す。
+- DDS は面の形式の画素か塊をそのまま置く。アルファのマスクがあれば caps に DDSCAPS_ALPHA、段が二つ以上なら旗 0x20000 と段の数と caps 0x401008。
+- 面をロックできると最後のエラーは ERROR_MOD_NOT_FOUND。出力先か面かテクスチャが NULL なら何も呼ばずに D3DERR_INVALIDCALL。
+- 実機は JPG・PNG・PPM・HDR・PFM も作る (HDR は作った時刻を書く)。この五つは書き方を移していないので止まる。

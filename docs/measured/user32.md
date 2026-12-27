@@ -463,6 +463,17 @@ Delphi の VCL は GetClassInfoA で得たクラスの手続きだけを替え�
 - 文字を渡していない副項目 (列の無い番号も) と LPSTR_TEXTCALLBACK は、読むたびに LVN_GETDISPINFOA で問う。
 - LVM_GETCOLUMNWIDTH の範囲の外の番号は終わりの列の幅。LVM_INSERTCOLUMNA の範囲の外は終わりに足す。
 
+## SysListView32 のキー (guest/listkeys.golden、CI の Windows、2026-12-27)
+
+- WM_GETDLGCODE は DLGC_WANTARROWS | DLGC_WANTCHARS。WM_KEYDOWN は先に LVN_KEYDOWN を送り、親が 0 でない値を返すと何もしない。WM_KEYUP は何もしない。
+- 修飾キーの無い移動は、フォーカスのある項目の選びを外し (選んでいなくても CHANGING は送る)、選んだ項目の選びを順に外し、フォーカスを外してから移る先を選ぶ。端の先へ出る上下は何もしない。Home・End・左右は同じ項目でも選び直す。
+- LVS_SINGLESEL の移動は修飾キーに依らず、フォーカスを外し、選びを外し、移る先を選ぶ。
+- Ctrl の移動はフォーカスだけを移す。Shift の移動は起点 (LVM_GETSELECTIONMARK) からの範囲を選び、外を外す。起点が無ければ修飾キーの無い移動の後にフォーカスを立て直す。
+- 親がフォーカスを手放すのを拒むと、移る先には何もしない。選びを外すのを拒んでも続ける。
+- Ctrl と空白は選びを入れ替えて起点にする。Shift と空白は起点からフォーカスまでを選ぶ (起点が無ければ、フォーカスのある項目へ修飾キー無しで移るのと同じ)。空白だけの WM_KEYDOWN は何もせず、WM_CHAR の空白が (Ctrl が無ければ) フォーカスのある項目を選ぶ。
+- 項目があれば Enter は NM_RETURN と LVN_ITEMACTIVATE。NMITEMACTIVATE の iItem はフォーカスのある項目 (無ければ -1)、ptAction は (-1, -1)、uKeyFlags は Ctrl が 2・Shift が 4。uNewState・uOldState・lParam は定まらない値。
+- 起点は、フォーカスを立てると (無ければ) その項目になり、前に項目を足すと後ろへ、前の項目を消すと前へ動き、終わりを越えれば終わりの項目になる。
+
 ## システムの範囲のメッセージの PostMessageA (guest/postsys.golden、CI の Windows Server 2025、2026-12-22、体験版 4666 の 2 回目の起動)
 
 - 番号 0x20000 以上は、宛先を確かめる前に ERROR_INVALID_PARAMETER で FALSE。0x400 から 0x1FFFF はそのまま積み、最後のエラーを変えない。
@@ -1480,3 +1491,14 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 順は WM_GETMINMAXINFO、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (旗 0x8060、画面の大きさに縁を足した長方形)、WM_NCCALCSIZE (旗 0x9864、作業の領域に縁を足した長方形)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (旗 0x10008064)、WM_UAHINITMENU。WM_SHOWWINDOW と活性化は送らない。
 - 様式に WS_VISIBLE と WS_MAXIMIZE が立ち、WM_SIZE の wParam は SIZE_MAXIMIZED。戻り値は 0、最後のエラーは 0。
 - CI の Windows は画面 1024x768、作業の領域の下端 720。SM_CXMAXIMIZED・SM_CYMAXIMIZED は 1040・736。
+
+## WS_VISIBLE で作る持ち主つきのポップアップ (guest/showpopup)
+
+- 測った形は、活性の持ち主の上に作る、WS_POPUP・WS_BORDER・WS_CLIPCHILDREN で幅 0 のもの。作る列 (WM_NCCREATE から WM_MOVE まで) の後、ポップアップへ WM_SHOWWINDOW と WM_WINDOWPOSCHANGING (旗 0x43)、(最後のエラーを 0 に)、持ち主へ WM_WINDOWPOSCHANGING (0x13)・WM_NCACTIVATE (0)・WM_ACTIVATE、ポップアップ (0x3) と持ち主 (0x13) へもう一度 WM_WINDOWPOSCHANGING、ポップアップへ WM_NCACTIVATE (1)・WM_ACTIVATE (フォーカスが移る)・WM_WINDOWPOSCHANGED (0x10001847)。幅が無いので WM_NCPAINT と WM_ERASEBKGND は送らない。
+- 中に作る WS_VISIBLE のボタンは、ポップアップが子を切り抜く様式でも作れる。クライアントに面積が無いので親も子も描き直さず、ポップアップへ WM_PARENTNOTIFY が届くだけ。
+
+## 16 ビットの窓の値と手続きの差し替え (Castle of the Winds)
+
+- 16 ビットの Get/SetWindowLong と Get/SetWindowWord の番号は Windows 3.1 の windows.h の値。16 ビットだけの振る舞いは実機未確認。
+- GWL_WNDPROC の値は far の番地。プログラムの手続きはその番地、システムのコントロールの手続きはゲートのセグメントの中の入口になり、CallWindowProc でも直の呼び出しでも呼べる。
+- 投函するメッセージのうち、引数の先の写しが要るものは拒む。

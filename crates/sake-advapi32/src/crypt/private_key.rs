@@ -1,6 +1,7 @@
 //! RSA の鍵の組の CryptGenKey・CryptGetUserKey・CryptSignHashA・CryptSignHashW。計算は
 //! [`sake_advapi32_core::private_key`]。答えの表は guest/cryptgen.golden (Windows 実機)。
 
+use sake::win::portable::WordOut;
 use super::digest::Algorithm;
 use super::key::refusal;
 use super::{Advapi32, Bad, Held, deliver, hand_out, hand_out_first, random_bytes, refused_maker};
@@ -23,7 +24,7 @@ use crate::cases::Advapi32Case;
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, AlgorithmId, Flags, Va)) -> Result<Reply, End>)]
 pub(super) fn crypt_gen_key(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, algorithm, flags, out): (Hcrypt, AlgorithmId, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "CryptGenKey";
-    if let Some(reply) = refused_maker(ctx, API, provider, out)? {
+    if let Some(reply) = refused_maker(ctx, API, provider, WordOut::narrow(out))? {
         return Ok(reply);
     }
     let plan = match (Generation { algorithm: algorithm.0, flags: flags.0 }).plan() {
@@ -42,7 +43,7 @@ pub(super) fn crypt_gen_key(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, algorith
     let crypt = &mut ctx.dll_mut().crypt;
     crypt.randoms = serial.wrapping_add(taken);
     *crypt.containers.entry(provider.0).or_default().slot(plan.spec) = Some(key.clone());
-    hand_out_first(ctx, out, Held::PrivateKey { provider: provider.0, key })
+    hand_out_first(ctx, WordOut::narrow(out), Held::PrivateKey { provider: provider.0, key })
 }
 
 /// # 契約
@@ -53,7 +54,7 @@ pub(super) fn crypt_gen_key(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, algorith
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, InfoClass, Va)) -> Result<Reply, End>)]
 pub(super) fn crypt_get_user_key(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, number, out): (Hcrypt, InfoClass, Va)) -> Result<Reply, End> {
     const API: &str = "CryptGetUserKey";
-    if let Some(reply) = refused_maker(ctx, API, provider, out)? {
+    if let Some(reply) = refused_maker(ctx, API, provider, WordOut::narrow(out))? {
         return Ok(reply);
     }
     let Some(spec) = Spec::of(number.0) else {
@@ -64,7 +65,7 @@ pub(super) fn crypt_get_user_key(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, num
         return ctx.fail(WinError::NO_KEY, FALSE);
     };
     let handle = crypt.open(Held::PrivateKey { provider: provider.0, key })?;
-    hand_out(ctx, out, handle)
+    hand_out(ctx, WordOut::narrow(out), handle)
 }
 
 /// 署名の引数。

@@ -30,6 +30,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_kernel32_core::ctype::{C3_ALPHA, C3_HIGHSURROGATE, C3_NONSPACING, ctype3};
 use crate::User;
+use sake_user32_core::charstep::{Cursor, Marked, Pair, is_lead, next_width, prev_units, prev_width};
 
 include!(concat!(env!("OUT_DIR"), "/charpages_table.rs"));
 
@@ -70,47 +71,6 @@ pub(super) fn page_leads(page: u16, ansi: CodePage) -> Option<Leads> {
     if start <= page { Some(&[]) } else { None }
 }
 
-/// `byte` が範囲 `leads` の先頭のバイトか。
-///
-/// # 契約
-/// - 後: どれかの範囲に入れば真 @kani(user_char_prev_offset)
-pub(super) fn is_lead(leads: &[(u8, u8)], byte: u8) -> bool {
-    for &(start, end) in leads {
-        if start <= byte && byte <= end {
-            return true;
-        }
-    }
-    false
-}
-
-/// CharNextA が進むバイト数。
-///
-/// # 契約
-/// - 後: 終わりの 0 なら 0、先頭のバイト (`lead`) と 0 でない次のバイトなら 2、他は 1 @kani(user_japanese_byte_maps) @test(sake::guests charlower_matches_japanese_windows)
-pub(super) const fn next_width(first: u8, lead: bool, second: u8) -> u32 {
-    match (first, lead, second) {
-        (0, _, _) => 0,
-        (_, true, 1..) => 2,
-        (_, true, 0) | (_, false, _) => 1,
-    }
-}
-
-/// 今の 2 つ前から初めへ向かって先頭のバイトが `leads` 個続くときの、前の文字のバイトの数。
-///
-/// # 契約
-/// - 後: 奇数なら 2、偶数なら 1 @kani(user_char_prev_offset) @test(sake::guests charprev_matches_japanese_windows)
-pub(super) const fn prev_width(leads: u32) -> u32 {
-    (leads & 1).wrapping_add(1)
-}
-
-/// 初めから `len` 単位の今の前に印が `marks` 個続くときに、CharPrevW が戻る単位の数。
-///
-/// # 契約
-/// - 後: 初めまで全て印なら 1、他は印と字の数 @kani(user_char_prev_units) @test(sake::guests chartype::the_default_host_matches_windows)
-pub(super) const fn prev_units(len: u32, marks: u32) -> u32 {
-    if marks >= len { 1 } else { marks.wrapping_add(1) }
-}
-
 /// 前の字に付く印の単位か (CharNextW・CharPrevW が飛ばす)。
 ///
 /// # 契約
@@ -149,7 +109,7 @@ fn next_byte_char(api: &'static str, ctx: &mut Ctx<'_, '_, User>, page: u32, tex
     let lead = is_lead(leads.absent(Absent::NotFound, &[]), first);
     // 次のバイトは先頭のバイトのときだけ読む (終わりの 0 の後ろは読まない)。
     let second = if lead { byte_at(ctx, api, text.wrapping_add(1))? } else { 0 };
-    let next = text.wrapping_add(next_width(first, lead, second));
+    let next = Cursor(text).forward(next_width(Pair { first, second }, lead)).0;
     if leads.is_none() { ctx.fail(WinError::INVALID_PARAMETER, next) } else { Ok(Reply::Return(next)) }
 }
 
@@ -175,16 +135,17 @@ fn prev_byte_char(api: &'static str, ctx: &mut Ctx<'_, '_, User>, page: u32, (st
     if current <= start {
         return Ok(Reply::Return(current.get()));
     }
-    let before = current.get().wrapping_sub(start.get()).wrapping_sub(1);
+    let here = Cursor(current.get());
+    let before = Cursor(current.get()).back(1).since(Cursor(start.get()));
     let found = page_leads(sake::guest::low_half(page), ctx.core().code_page);
     let leads = found.absent(Absent::NotFound, &[]);
     let mut run = 0u32;
     if !leads.is_empty() {
-        while run < before && is_lead(leads, byte_at(ctx, api, current.get().wrapping_sub(2).wrapping_sub(run))?) {
+        while run < before && is_lead(leads, byte_at(ctx, api, here.back(2).back(run).0)?) {
             run = run.wrapping_add(1);
         }
     }
-    let previous = current.get().wrapping_sub(prev_width(run));
+    let previous = here.back(prev_width(run)).0;
     if found.is_none() && before != 0 { ctx.fail(WinError::INVALID_PARAMETER, previous) } else { Ok(Reply::Return(previous)) }
 }
 
@@ -257,14 +218,15 @@ fn char_prev_w(ctx: &mut Ctx<'_, '_, User>, (start, current): (Va, Va)) -> Resul
     if current <= start {
         return Ok(Reply::Return(current.get()));
     }
-    let span = current.get().wrapping_sub(start.get());
+    let here = Cursor(current.get());
+    let span = here.since(Cursor(start.get()));
     if span & 1 != 0 {
         return Err(unsupported(API, User32Case::OddCharPrevSpan));
     }
     let len = span >> 1;
     let mut marks = 0u32;
-    while marks < len && is_mark(unit_at(ctx, API, current.get().wrapping_sub(marks.wrapping_add(1).wrapping_mul(2)))?) {
+    while marks < len && is_mark(unit_at(ctx, API, here.back_units(marks.wrapping_add(1)).0)?) {
         marks = marks.wrapping_add(1);
     }
-    Ok(Reply::Return(current.get().wrapping_sub(prev_units(len, marks).wrapping_mul(2))))
+    Ok(Reply::Return(here.back_units(prev_units(Marked { len, marks })).0))
 }
