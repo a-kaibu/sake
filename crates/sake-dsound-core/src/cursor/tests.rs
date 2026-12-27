@@ -1,6 +1,6 @@
 //! 位置を 1 バイトずつ数えて、時刻を介さずに再生と通知の規則を確かめる。
 
-use super::{distance, position, travel};
+use super::{Clocked, Scan, Seek, distance, position, travel};
 
 #[test]
 fn exhaustive_playback_cursors() {
@@ -32,10 +32,10 @@ fn exhaustive_notification_ranges() {
                 let once = (0..size).skip(origin).position(|i| i == note);
                 let repeated = (0..size).cycle().skip(origin).take(usize::try_from(size).unwrap()).position(|i| i == note);
                 for (looping, index) in [(false, once), (true, repeated)] {
-                    let distance = distance(size, from, note, looping);
+                    let distance = distance(Scan { size, from, looping }, note);
                     assert_eq!(distance, index.map(|n| u32::try_from(n).unwrap().saturating_add(1)));
                     for to in 0..size {
-                        let (start, total, forward) = travel(from, u64::from(size.saturating_add(from)), 0, Some((from, to)));
+                        let (start, total, forward) = travel(Clocked { cursor: from, total: u64::from(size.saturating_add(from)), advanced: 0 }, Some(Seek { from, to }));
                         assert_eq!((start, total), (from, u64::from(to)));
                         let crossed = distance.is_some_and(|step| u64::from(step) <= forward);
                         assert_eq!(crossed, (from.saturating_add(1)..=to).any(|i| i == note));
@@ -45,5 +45,5 @@ fn exhaustive_notification_ranges() {
         }
     }
     // offset + size が u32 からあふれても、通知はバッファ内の指定位置で起きる。
-    assert_eq!(distance(0x9000_0000, 0, 0x8000_0000, true), Some(0x8000_0000));
+    assert_eq!(distance(Scan { size: 0x9000_0000, from: 0, looping: true }, 0x8000_0000), Some(0x8000_0000));
 }

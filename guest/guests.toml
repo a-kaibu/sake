@@ -625,6 +625,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipcm"
+about = "GDI+ の色の行列の丸め"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipia"
+about = "GDI+ の ImageAttributes の色の行列"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipdl"
 about = "GDI+ の伸び縮みの始まりの位置と補間の指定"
 golden = true
@@ -10048,6 +10060,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dnsextract"
+about = "dnsapi: 電文からレコードを作る関数と返す関数のゲスト (`guest/dnsextract.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dnsmore"
 about = "dnsapi: 長い名前と ASCII でない字の確かめ方のゲスト (`guest/dnsmore.c`)。"
 golden = true
@@ -12912,5 +12930,11 @@ behaviors = "none"
 [[guest]]
 name = "gl2buffer"
 about = "OpenGL 2.x のバッファ オブジェクトを確かめるゲスト (`guest/gl2buffer.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2blend"
+about = "OpenGL 2.x の混ぜ方の追加を確かめるゲスト (`guest/gl2blend.c`)。"
 golden = true
 compat = true

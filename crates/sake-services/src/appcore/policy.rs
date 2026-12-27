@@ -20,7 +20,7 @@ use sake::win::handles::Handle as KernelHandle;
 /// 方針の関数。
 pub static APIS: [Api; 2] = [
     api!(Appcore, "AppPolicyGetThreadInitializationType", app_policy_get_thread_initialization_type),
-    api!(Appcore, "AppPolicyGetProcessTerminationMethod", app_policy_get_process_termination_method),
+    api!(Appcore, "AppPolicyGetProcessTerminationMethod", portable app_policy_get_process_termination_method),
 ];
 
 /// ERROR_SUCCESS。

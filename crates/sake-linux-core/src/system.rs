@@ -27,6 +27,15 @@ const fn step(level: u64, decay: u64, active: u64) -> u64 {
     level.saturating_mul(decay).saturating_add(target.saturating_mul(ONE.saturating_sub(decay))).saturating_add(rounding) / ONE
 }
 
+/// 平均に入れる、過ぎた時間。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Passed {
+    /// 今の時刻。
+    pub now: u64,
+    /// それまでの間に動けたものの数。
+    pub active: u64,
+}
+
 impl Load {
     /// 時刻 `now` に始まる、負荷の無い機械。
     #[must_use]
@@ -34,19 +43,19 @@ impl Load {
         Load { levels: [0; 3], due: now.saturating_add(PERIOD) }
     }
 
-    /// `now` までの間、動けるものが `active` 個だったとして、過ぎた回の平均を取る。
+    /// `passed` の間に過ぎた回の平均を取る。
     ///
     /// # 契約
     /// - 後: 間隔を過ぎた回の数だけ `calc_load` を行う @test(sake-linux-core system::tests::load_is_taken_every_period)
-    pub fn advance(&mut self, now: u64, active: u64) {
-        while self.due <= now {
+    pub fn advance(&mut self, passed: Passed) {
+        while self.due <= passed.now {
             let before = self.levels;
             for (level, decay) in self.levels.iter_mut().zip(DECAY) {
-                *level = step(*level, decay, active);
+                *level = step(*level, decay, passed.active);
             }
             self.due = if before == self.levels {
                 // (変わらなくなれば、残りの回も同じ)
-                let missed = now.saturating_sub(self.due) / PERIOD;
+                let missed = passed.now.saturating_sub(self.due) / PERIOD;
                 self.due.saturating_add(missed.saturating_add(1).saturating_mul(PERIOD))
             } else {
                 self.due.saturating_add(PERIOD)
@@ -207,12 +216,21 @@ fn hundredths(value: u64) -> String {
     format!("{}.{:02}", value / 100, value % 100)
 }
 
+/// 起動からの時間。ナノ秒。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ran {
+    /// 起動からの時間。
+    pub uptime: u64,
+    /// 全てのプロセスが CPU を使った時間。
+    pub busy: u64,
+}
+
 /// `/proc/uptime`: 起動からの時間と、CPU の空いていた時間 (CPU は一つ)。
 ///
 /// # 契約
 /// - 後: どちらも秒と 100 分の 1 秒。空いていた時間は、起動からの時間から `busy` を引いたもの @test(sake-linux-core system::tests::the_texts_can_be_read_back)
 #[must_use]
-pub fn uptime(uptime: u64, busy: u64) -> Vec<u8> {
+pub fn uptime(Ran { uptime, busy }: Ran) -> Vec<u8> {
     let centi = |nanos: u64| hundredths(nanos / (SECOND / 100));
     format!("{} {}\n", centi(uptime), centi(uptime.saturating_sub(busy))).into_bytes()
 }
@@ -270,12 +288,23 @@ pub fn setting(name: &CStr) -> Vec<u8> {
     [name.to_bytes(), b"\n"].concat()
 }
 
+/// 動いているもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tasks {
+    /// 動けるものの数。
+    pub runnable: u64,
+    /// 全ての数。
+    pub total: u64,
+    /// 最後に使ったプロセスの番号。
+    pub last: u32,
+}
+
 /// `/proc/loadavg`: 負荷の平均と、動けるものの数/全ての数と、最後に使ったプロセスの番号。
 ///
 /// # 契約
 /// - 後: 平均は 100 分の 1 へ四捨五入した値 @test(sake-linux-core system::tests::the_texts_can_be_read_back)
 #[must_use]
-pub fn loadavg(loads: [u64; 3], runnable: u64, total: u64, last: u32) -> Vec<u8> {
+pub fn loadavg(loads: [u64; 3], Tasks { runnable, total, last }: Tasks) -> Vec<u8> {
     let [one, five, fifteen] = loads.map(|level| {
         // (Linux は 200 分の 1 を足してから切り捨てる)
         let level = level.saturating_add(ONE / 200);

@@ -3,3 +3,7 @@ EXPORTS
 DnsNameCompare_A@8
 DnsNameCompare_W@8
 DnsValidateName_W@8
+DnsExtractRecordsFromMessage_W@12
+DnsExtractRecordsFromMessage_UTF8@12
+DnsRecordListFree@8
+DnsFree@8

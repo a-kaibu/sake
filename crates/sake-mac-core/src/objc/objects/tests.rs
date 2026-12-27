@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 
-use super::Objects;
+use super::{Objects, Receiver};
 
 #[derive(Clone, Debug)]
 enum Step {
@@ -71,7 +71,7 @@ proptest! {
                     } else if let Some(count) = counts.get_mut(&at) {
                         *count = count.saturating_sub(1);
                     }
-                    prop_assert_eq!(objects.release(at, 3), last);
+                    prop_assert_eq!(objects.release(Receiver { at, class: 3 }), last);
                 }
                 Step::Autorelease(at) => {
                     objects.autorelease(at);

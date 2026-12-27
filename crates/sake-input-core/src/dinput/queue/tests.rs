@@ -2,7 +2,7 @@ use proptest::prelude::*;
 
 use super::{Arrival, Buffer, Feed, Item, Shape, Source, Stamp};
 use crate::dinput::custom::{Assignment, Kind};
-use crate::dinput::layout::{Axis, Layout, Place};
+use crate::dinput::layout::{Axis, Layout, Moves, Place};
 
 const fn item(number: u32) -> Item {
     Item { offset: number, data: number, stamp: Stamp { sequence: number, time: number } }
@@ -79,7 +79,7 @@ proptest! {
     /// 絶対の軸を求めるのは、相対 (2) と書いていない自作の形式だけ。
     #[test]
     fn only_custom_formats_ask_for_positions(flags in 0_u32..4, size in 0_u32..9, given: bool) {
-        let custom = Assignment::new(Kind::Mouse, flags, size).map(Assignment::finish).filter(|_| given);
+        let custom = Assignment::new(Kind::Mouse, crate::dinput::custom::Header { flags, size }).map(Assignment::finish).filter(|_| given);
         let shape = Shape::new(Layout::Mouse, custom);
         prop_assert_eq!(shape.is_absolute(), given && flags < 2 && size.is_multiple_of(4));
     }
@@ -95,7 +95,7 @@ proptest! {
             let mut expected = Vec::new();
             for axis in 0..3 {
                 total[axis] = total[axis].wrapping_add(by[axis]);
-                prop_assert_eq!([Axis::X, Axis::Y, Axis::Wheel][axis].of(*by), by[axis]);
+                prop_assert_eq!([Axis::X, Axis::Y, Axis::Wheel][axis].of(Moves { x: by[0], y: by[1], wheel: by[2] }), by[axis]);
                 if by[axis] != 0 {
                     let value = if absolute { total[axis] } else { by[axis] };
                     expected.push(Item { offset: [0, 4, 8][axis], data: value.cast_unsigned(), stamp: Stamp { sequence: number, time: 0 } });

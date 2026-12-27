@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Change, Job};
+use super::{Asked, Change, Job};
 use crate::signal::Signal;
 
 #[derive(Clone, Copy, Debug)]
@@ -42,7 +42,7 @@ proptest! {
                         Change::Stopped(_) => stops,
                         Change::Continued => continues,
                     });
-                    prop_assert_eq!(job.unreported(stops, continues), wanted);
+                    prop_assert_eq!(job.unreported(Asked { stops, continues }), wanted);
                 }
                 Step::Reported => {
                     job.reported();

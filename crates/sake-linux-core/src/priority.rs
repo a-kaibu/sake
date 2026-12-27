@@ -71,13 +71,22 @@ pub enum Which {
     User(u32),
 }
 
+/// 相手を指す二つの引数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Named {
+    /// 指し方。
+    pub which: u32,
+    /// 番号。0 は呼んだプロセスのもの。
+    pub who: u32,
+}
+
 impl Which {
-    /// 引数 `which` と `who` の指す相手。`who` の 0 は呼んだプロセス `caller` のもの。
+    /// 引数 `named` の指す相手。番号の 0 は呼んだプロセス `caller` のもの。
     ///
     /// # 契約
     /// - 拒む: `which` が 0 から 2 の外なら EINVAL
     /// - 後: 指す相手 @test(sake-linux-core priority::tests::zero_names_the_caller)
-    pub const fn numbered(which: u32, who: u32, caller: &Holder) -> Result<Which, Errno> {
+    pub const fn numbered(Named { which, who }: Named, caller: &Holder) -> Result<Which, Errno> {
         match (which, who) {
             (0, 0) => Ok(Which::Process(caller.process)),
             (0, process) => Ok(Which::Process(process)),

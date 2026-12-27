@@ -48,11 +48,11 @@ fn named<V: Copy>(rows: &[(V, [u8; 16])], iid: &[u8; 16]) -> Option<V> {
 /// 面のインターフェイスの IID。IUnknown は IDirectDrawSurface。
 const SURFACES: [(SurfaceVersion, [u8; 16]); 6] = [
     (SurfaceVersion::First, IID_IUNKNOWN),
-    (SurfaceVersion::First, guid(0x6C14_DB81, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60])),
-    (SurfaceVersion::Second, guid(0x5780_5885, 0x6EEC, 0x11CF, [0x94, 0x41, 0xA8, 0x23, 0x03, 0xC1, 0x0E, 0x27])),
-    (SurfaceVersion::Third, guid(0xDA04_4E00, 0x69B2, 0x11D0, [0xA1, 0xD5, 0x00, 0xAA, 0x00, 0xB8, 0xDF, 0xBB])),
-    (SurfaceVersion::Fourth, guid(0x0B2B_8630, 0xAD35, 0x11D0, [0x8E, 0xA6, 0x00, 0x60, 0x97, 0x97, 0xEA, 0x5B])),
-    (SurfaceVersion::Seventh, guid(0x0667_5A80, 0x3B9B, 0x11D2, [0xB9, 0x2F, 0x00, 0x60, 0x97, 0x97, 0xEA, 0x5B])),
+    (SurfaceVersion::First, guid(0x6C14DB81_A733_11CE_A521_0020AF0BE560)),
+    (SurfaceVersion::Second, guid(0x57805885_6EEC_11CF_9441_A82303C10E27)),
+    (SurfaceVersion::Third, guid(0xDA044E00_69B2_11D0_A1D5_00AA00B8DFBB)),
+    (SurfaceVersion::Fourth, guid(0x0B2B8630_AD35_11D0_8EA6_00609797EA5B)),
+    (SurfaceVersion::Seventh, guid(0x06675A80_3B9B_11D2_B92F_00609797EA5B)),
 ];
 
 impl SurfaceVersion {
@@ -134,10 +134,10 @@ pub(crate) enum DrawVersion {
 /// DirectDraw のインターフェイスの IID。IUnknown は IDirectDraw。
 const DRAWS: [(DrawVersion, [u8; 16]); 5] = [
     (DrawVersion::First, IID_IUNKNOWN),
-    (DrawVersion::First, guid(0x6C14_DB80, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60])),
-    (DrawVersion::Second, guid(0xB3A6_F3E0, 0x2B43, 0x11CF, [0xA2, 0xDE, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56])),
-    (DrawVersion::Fourth, guid(0x9C59_509A, 0x39BD, 0x11D1, [0x8C, 0x4A, 0x00, 0xC0, 0x4F, 0xD9, 0x30, 0xC5])),
-    (DrawVersion::Seventh, guid(0x15E6_5EC0, 0x3B9C, 0x11D2, [0xB9, 0x2F, 0x00, 0x60, 0x97, 0x97, 0xEA, 0x5B])),
+    (DrawVersion::First, guid(0x6C14DB80_A733_11CE_A521_0020AF0BE560)),
+    (DrawVersion::Second, guid(0xB3A6F3E0_2B43_11CF_A2DE_00AA00B93356)),
+    (DrawVersion::Fourth, guid(0x9C59509A_39BD_11D1_8C4A_00C04FD930C5)),
+    (DrawVersion::Seventh, guid(0x15E65EC0_3B9C_11D2_B92F_00609797EA5B)),
 ];
 
 impl DrawVersion {
@@ -242,10 +242,10 @@ pub(crate) enum Direct3dVersion {
 
 /// IDirect3D の版の IID と、それを渡す DirectDraw の作り方。
 const DIRECT3DS: [((Maker, Direct3dVersion), [u8; 16]); 4] = [
-    ((Maker::Old, Direct3dVersion::First), guid(0x3BBA_0080, 0x2421, 0x11CF, [0xA3, 0x1A, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56])),
-    ((Maker::Old, Direct3dVersion::Second), guid(0x6AAE_1EC1, 0x662A, 0x11D0, [0x88, 0x9D, 0x00, 0xAA, 0x00, 0xBB, 0xB7, 0x6A])),
-    ((Maker::Old, Direct3dVersion::Third), guid(0xBB22_3240, 0xE72B, 0x11D0, [0xA9, 0xB4, 0x00, 0xAA, 0x00, 0xC0, 0x99, 0x3E])),
-    ((Maker::Ex, Direct3dVersion::Seventh), guid(0xF504_9E77, 0x4861, 0x11D2, [0xA4, 0x07, 0x00, 0xA0, 0xC9, 0x06, 0x29, 0xA8])),
+    ((Maker::Old, Direct3dVersion::First), guid(0x3BBA0080_2421_11CF_A31A_00AA00B93356)),
+    ((Maker::Old, Direct3dVersion::Second), guid(0x6AAE1EC1_662A_11D0_889D_00AA00BBB76A)),
+    ((Maker::Old, Direct3dVersion::Third), guid(0xBB223240_E72B_11D0_A9B4_00AA00C0993E)),
+    ((Maker::Ex, Direct3dVersion::Seventh), guid(0xF5049E77_4861_11D2_A407_00A0C90629A8)),
 ];
 
 impl Direct3dVersion {
@@ -282,8 +282,8 @@ pub(crate) enum TextureVersion {
 
 /// IDirect3DTexture の版の IID と、それを渡す面の DirectDraw の作り方。
 const TEXTURES: [((Maker, TextureVersion), [u8; 16]); 2] = [
-    ((Maker::Old, TextureVersion::First), guid(0x2CDC_D9E0, 0x25A0, 0x11CF, [0xA3, 0x1A, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56])),
-    ((Maker::Old, TextureVersion::Second), guid(0x9328_1502, 0x8CF8, 0x11D0, [0x89, 0xAB, 0x00, 0xA0, 0xC9, 0x05, 0x41, 0x29])),
+    ((Maker::Old, TextureVersion::First), guid(0x2CDCD9E0_25A0_11CF_A31A_00AA00B93356)),
+    ((Maker::Old, TextureVersion::Second), guid(0x93281502_8CF8_11D0_89AB_00A0C9054129)),
 ];
 
 impl TextureVersion {
