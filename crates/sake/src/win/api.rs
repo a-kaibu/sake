@@ -99,7 +99,7 @@ pub struct Api {
 /// 表の行の関数を、どの幅のプログラムが呼ぶか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Widths {
-    /// 32 ビットのプログラムの関数。x64 からは幅を広げる表 (`win64/apis.tsv`) を通して呼ぶ。
+    /// 32 ビットのプログラムだけが呼ぶ関数。
     Narrow,
     /// 同じ処理を、32 ビットからも x64 からも呼ぶ ([`crate::win::portable`])。
     Both,

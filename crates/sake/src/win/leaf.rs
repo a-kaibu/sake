@@ -581,20 +581,3 @@ macro_rules! leaf {
     (@reads $reads:expr) => { Some($reads) };
 }
 pub use leaf;
-
-/// 表の行 `$row` を、モジュールと関数の名前で書く。中身は、読む側の表から `$find` で引き直す。
-macro_rules! by_row {
-    ($row:ty, $find:path) => {
-        impl sake_save::Save for $row {
-            fn save(&self, out: &mut sake_save::Writer) {
-                sake_save::Save::save(&(String::from(self.module), String::from(self.name)), out);
-            }
-
-            fn load(input: sake_save::Input<'_>) -> Result<$row, sake_save::LoadError> {
-                let (module, name) = <(String, String) as sake_save::Save>::load(input)?;
-                $find(&module, &name).ok_or(sake_save::LoadError::Malformed)
-            }
-        }
-    };
-}
-pub(in crate::win) use by_row;

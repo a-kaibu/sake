@@ -118,6 +118,10 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
         Some(Family::Owned { owner }) => Some(owner),
         Some(Family::Top | Family::Child { .. }) | None => None,
     };
+    // 別のスレッドの持ち主のダイアログは、見せずに閉じる形だけを扱う。
+    if owner.and_then(|owner| user.window(owner.0)).is_some_and(|owner| owner.thread != thread) {
+        return Err(unsupported(API, User32Case::DialogOwner));
+    }
     let first = super::first_tab_stop(user, hwnd);
     // 活性のウィンドウがまだ無く持ち主が隠れていれば、隠れたまま活性にしてから見せる列へ戻る (Windows 実機 guest/dlgsplash.golden)。
     if user.desktop.activation.active().is_none() && owner.is_some_and(|owner| !user.window(owner.0).is_some_and(crate::Window::visible)) {
@@ -149,16 +153,14 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
     let mut steps: Vec<Step> = refocus.into_iter().collect();
     steps.extend((!placed).then(|| Step::Send(Send::values(hwnd, Words { message: DM_GETDEFID, wparam: 0, lparam: 0 }))));
     steps.push(Step::Send(Send::values(hwnd, Words { message: WM_CHANGEUISTATE, wparam: UIS_INITIALIZE, lparam: 0 })));
+    let shows = showing(user, hwnd);
     // 見える持ち主のあるダイアログは、WM_DWMNCRENDERINGCHANGED (1) を見せる前に受ける (guest/dlgfront.golden)。
-    let then = match owner.filter(|owner| user.window(owner.0).is_some_and(crate::Window::visible)) {
-        Some(_) => {
-            steps.extend(modal::framed_by_dwm(user, hwnd).then(|| Step::Send(Send::values(hwnd, Words { message: WM_DWMNCRENDERINGCHANGED, wparam: 1, lparam: 0 }))));
-            Done::Modal(hwnd)
-        }
-        None => Done::ModalBegin(hwnd),
-    };
-    steps.extend(showing(user, hwnd));
-    seq::run(ctx, thread, steps, then)
+    let early = owner.is_some_and(|owner| user.window(owner.0).is_some_and(crate::Window::visible));
+    if early && modal::take_rendering(ctx, thread, hwnd) {
+        steps.push(Step::Send(Send::values(hwnd, Words { message: WM_DWMNCRENDERINGCHANGED, wparam: 1, lparam: 0 })));
+    }
+    steps.extend(shows);
+    seq::run(ctx, thread, steps, Done::Modal(hwnd))
 }
 
 /// 前面の持ち主 `owner` から、まだ見せていないダイアログ `hwnd` へ活性を移してフォーカスを最初の WS_TABSTOP の子 `first` へ当て、
