@@ -245,6 +245,10 @@ void entry(void) {
     {
         static const DWORD TARGETS[] = {0, 1, 2, 7, 13, 22, 30, 44, 45};
         DWORD i;
+        /* 映すウィンドウを見せてから、移した先の絵を読む。 */
+        play("reveal", device, 4, 0);
+        drain("reveal", 300);
+        plain("reveal.stop", device, 0x808, 2);
         for (i = 0; i < sizeof TARGETS / sizeof TARGETS[0]; i++) {
             line("target", TARGETS[i]);
             seek("seek", device, 0xA, TARGETS[i]);
