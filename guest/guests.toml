@@ -7994,6 +7994,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dlevelmid"
+about = "Direct2D の ClearType の強さの中間の値の字の画素のゲスト (`guest/d2dlevelmid.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dmode"
 about = "Direct2D の字の描き方ごとの画素のゲスト (`guest/d2dmode.c`)。"
 golden = true
