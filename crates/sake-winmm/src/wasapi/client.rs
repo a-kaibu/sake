@@ -5,8 +5,9 @@
 
 use sake::win::args::{ComObject, DataLength, Flags, Offset, ValueType};
 use sake::win::handles::Handle as KernelHandle;
-use super::format::{EXTRA_LEN, PLAIN_LEN, Shape, Verdict, mix};
-use super::stream::{Lent, Returned, Stream, frames_for};
+use sake_winmm_core::wasapi::Halves;
+use sake_winmm_core::wasapi::format::{self, EXTRA_LEN, PLAIN_LEN, Shape, Verdict, mix};
+use sake_winmm_core::wasapi::stream::{Area, Lent, Returned, Stream, frames_for};
 use super::{E_INVALIDARG, E_NOINTERFACE, E_POINTER, Thing, Wanted, advance, make, put, refuse, thing, wanted};
 use sake::end::End;
 use sake::guest::Va;
@@ -120,7 +121,7 @@ pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Winmm>, (this, mode, flags, lengt
         stream.refused_again = true;
         return Ok(Reply::Return(ALREADY_INITIALIZED));
     }
-    let period = u64::from(period_low.0) | (u64::from(period_high.0) << 32);
+    let period = Halves { low: period_low.0, high: period_high.0 }.joined();
     match (mode.0, format.get(), flags.0) {
         (EXCLUSIVE, _, _) => return Err(unsupported(API, WinmmCase::AudioExclusive)),
         (2.., _, _) => return Ok(Reply::Return(E_INVALIDARG)),
@@ -129,18 +130,18 @@ pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Winmm>, (this, mode, flags, lengt
         (_, _, 0) if session.get() == 0 && matches!(period, 0 | PERIOD) => {}
         _ => return Err(unsupported(API, WinmmCase::AudioInitialize)),
     }
-    let sample = match read_format(ctx, API, format.get())?.verdict().map_err(|case| unsupported(API, case))? {
+    let sample = match read_format(ctx, API, format.get())?.verdict().map_err(|_| unsupported(API, WinmmCase::AudioFormat))? {
         Verdict::Accepted(sample) => sample,
         Verdict::Different => return Ok(Reply::Return(UNSUPPORTED_FORMAT)),
         Verdict::Broken => return Ok(Reply::Return(E_INVALIDARG)),
     };
-    let length = u64::from(length_low.0) | (u64::from(length_high.0) << 32);
+    let length = Halves { low: length_low.0, high: length_high.0 }.joined();
     let frames = frames_for(length).ok_or(unsupported(API, WinmmCase::AudioInitialize))?;
-    let bytes = frames.checked_mul(sample.frame()).ok_or(state("音の区画の大きさ"))?;
+    let bytes = sample.bytes(frames).ok_or(state("音の区画の大きさ"))?;
     let base = needs::allocate_sound(ctx, bytes)?;
     let (winmm, _, env) = ctx.parts();
-    winmm.audio.streams.insert(client, Stream::new(sample, frames, base));
-    let format = SoundFormat { rate: super::format::RATE, channels: super::format::CHANNELS, sample: SoundSample::Signed16 };
+    winmm.audio.streams.insert(client, Stream::new(sample, Area { frames, base: base.get() }));
+    let format = SoundFormat { rate: format::RATE, channels: format::CHANNELS, sample: SoundSample::Signed16 };
     env.outputs.push(Output::Sound(Sound::Open { stream: SoundStream(client), format }));
     if !core::mem::replace(&mut winmm.audio.prepared, true) {
         ctx.set_last_error(WinError::SUCCESS)?;
@@ -220,7 +221,7 @@ pub(super) fn is_format_supported(ctx: &mut Ctx<'_, '_, Winmm>, (this, mode, for
         EXCLUSIVE => return Err(unsupported(API, WinmmCase::AudioExclusive)),
         _ => return refuse(ctx, API, closest.get(), UNSUPPORTED_FORMAT),
     }
-    match read_format(ctx, API, format.get())?.verdict().map_err(|case| unsupported(API, case))? {
+    match read_format(ctx, API, format.get())?.verdict().map_err(|_| unsupported(API, WinmmCase::AudioFormat))? {
         Verdict::Accepted(_) => refuse(ctx, API, closest.get(), S_OK),
         Verdict::Broken => refuse(ctx, API, closest.get(), E_INVALIDARG),
         Verdict::Different => {
@@ -405,7 +406,7 @@ pub(super) fn get_buffer(ctx: &mut Ctx<'_, '_, Winmm>, (this, frames, out): (Com
     }
     catch_up(ctx, client);
     let stream = current(ctx, client).ok_or(state("出力の面の流れが無い"))?;
-    let base = stream.base;
+    let base = Va::new(stream.base);
     match stream.borrow(frames.0) {
         Lent::Already => refuse(ctx, API, out.get(), OUT_OF_ORDER),
         Lent::Nothing => refuse(ctx, API, out.get(), S_OK),
@@ -439,7 +440,7 @@ pub(super) fn release_buffer(ctx: &mut Ctx<'_, '_, Winmm>, (this, frames, flags)
         Returned::TooMany => return Ok(Reply::Return(INVALID_SIZE)),
         Returned::Taken(frames) => frames,
     };
-    let (base, size) = (stream.base, frames.saturating_mul(stream.sample.frame()));
+    let (base, size) = (Va::new(stream.base), stream.sample.bytes(frames).ok_or(state("音の区画の大きさ"))?);
     let bytes = if flags.0 == SILENT {
         None
     } else {

@@ -7,6 +7,8 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::memory::regions::At as Offset;
+use sake_kernel32_core::counts::Remaining;
 use sake::win::args::{Bool32, DataLength};
 use std::cmp::Ordering;
 
@@ -96,9 +98,9 @@ fn compare_string_ordinal(ctx: &mut Ctx<'_, '_, Kernel32>, (one, one_length, two
     // まとめて読めなければ、違う単位が読めない所より前にあるかを一単位ずつ確かめる。
     let mut step = CHUNK;
     while done < shared {
-        let count = step.min(shared.saturating_sub(done));
+        let count = step.min(Remaining { total: shared, done }.left());
         let from = done.wrapping_mul(2);
-        let pair = match read_pair(ctx, one.at.wrapping_add(from), two.at.wrapping_add(from), count)? {
+        let pair = match read_pair(ctx, Va::new(Offset { base: one.at.get(), offset: from }.address()), Va::new(Offset { base: two.at.get(), offset: from }.address()), count)? {
             Ok(pair) => pair,
             Err(_) if step > 1 => {
                 step = 1;

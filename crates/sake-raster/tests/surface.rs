@@ -330,6 +330,10 @@ mod surface {
                 for x in 0..=width {
                     let at = y.wrapping_mul(plane.pitch()).wrapping_add(x.wrapping_mul(format.bytes()));
                     prop_assert_eq!(plane.corner(Point { x, y }), Some(at));
+                    let from = raw.checked_add(at);
+                    prop_assert_eq!(plane.corner_from(raw, Point { x, y }), from);
+                    let band = plane.band(y..bottom).and_then(|(offset, band)| Some((raw.checked_add(offset)?, band)));
+                    prop_assert_eq!(plane.band_from(raw, y..bottom), band);
                 }
             }
             let holds = plane.corner(Point { x: width.wrapping_add(1), y: 0 }).is_none() && plane.corner(Point { x: 0, y: height.wrapping_add(1) }).is_none();

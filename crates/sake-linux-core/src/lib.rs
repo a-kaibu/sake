@@ -60,3 +60,4 @@ pub mod time;
 pub mod timer;
 pub mod volume;
 pub mod waiting;
+pub mod xattr;

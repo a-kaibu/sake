@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::thread::frames::Clear;
 use sake::win::args::{AccessMask, Bool32, ThreadNumber};
 use sake::win::handles::{Handle, Object, ThreadRef};
 use kome::Resource;
@@ -56,7 +57,7 @@ fn get_thread_id(ctx: &mut Ctx<'_, '_, Kernel32>, (thread,): (Handle,)) -> Resul
 /// # 契約
 /// - 後: `id` の下位 2 ビットを 0 にした 4 の倍数 @kani(ids_are_multiples_of_four) @test(sake::guests procthr::the_default_host_matches_windows)
 pub(super) const fn numbered(id: u32) -> u32 {
-    id & !3
+    Clear { flags: id, mask: 3 }.apply()
 }
 
 /// `OpenThread(権利, 継承, 番号)`。

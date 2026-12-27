@@ -91,6 +91,7 @@ mod macos {
             Refusal::NotEmpty => 66,
             Refusal::NotSupported => 45,
             Refusal::Overflow => 84,
+            Refusal::NoData => 93,
         }
     }
 

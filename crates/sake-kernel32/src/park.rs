@@ -7,6 +7,7 @@
 //! 列と、スレッドごとの一つの起こす合図だけ。列に加わる (`ParkEnter`) のと眠る (`ParkWait`) のを分けるのは、条件変数が
 //! 列に加わってから錠を手放し、その後で眠るため。間に起こされれば、合図が残っていて眠らずに戻る。
 
+use sake_kernel32_core::thread::frames::Clear;
 use kome::{ObjectId, ProcessId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitOutcome, Interruptible, WaitMode, WaitStart};
 use sake::end::{End, or_limit};
 use sake::guest::Va;
@@ -185,7 +186,7 @@ pub fn clear_mark(ctx: &mut Ctx<'_, '_, Kernel32>, address: Va, mark: u32) -> Re
     let process = ctx.process();
     let cleared = abi::batch(process, ctx.env(), |memory| {
         let old = memory.read_u32(address)?;
-        memory.write_u32(address, old & !mark)
+        memory.write_u32(address, Clear { flags: old, mask: mark }.apply())
     })?;
     Ok(cleared.map_err(|fault| Reply::Raise(access_violation(at.eip, fault))))
 }
