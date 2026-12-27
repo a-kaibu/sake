@@ -606,6 +606,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipdcim"
+about = "DC とウィンドウへの GDI+ の絵の描画"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipdi"
 about = "GDI+ の GdipDrawImage の画素"
 golden = true
@@ -8438,6 +8444,19 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "dwbasic"
+about = "DWriteCreateFactory と工場の IUnknown のゲスト (`guest/dwbasic.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64dwbasic"
+about = "x64 の DWriteCreateFactory のゲスト (`guest/x64dwbasic.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "d2dbegin"
 about = "Direct2D の BeginDraw と EndDraw の間の順の誤り、切り抜きの数、印、描画の状態の写しと戻しのゲスト (`guest/d2dbegin.c`)。"
 golden = true
@@ -13555,6 +13574,42 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dde"
+about = "DDEML の初期化、文字列ハンドル、相手のいない接続を読むゲスト (`guest/dde.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dde2"
+about = "DDEML の最後のエラーと二つの実体を読むゲスト (`guest/dde2.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dde3"
+about = "DDEML の文字コードと実体をまたぐ解放を読むゲスト (`guest/dde3.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dde4"
+about = "DDEML の実体の終了と文字列ハンドルを読むゲスト (`guest/dde4.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dde5"
+about = "DDEML の呼び出しの後の最後のエラーを読むゲスト (`guest/dde5.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dde6"
+about = "0・1004・1200 でない文字コードの DdeQueryString を読むゲスト (`guest/dde6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dpimetrics"
 about = "DPI を指定する寸法・窓の枠・システムの設定の関数 (`guest/dpimetrics.c`)。"
 golden = true
@@ -13566,6 +13621,14 @@ about = "x64 の GetDpiForSystem と GetDpiForWindow のゲスト (`guest/x64dpi
 golden = true
 exit = 42
 machine = "x64"
+
+[[guest]]
+name = "x64dde"
+about = "dde を x64 で動かすゲスト (`guest/x64dde.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
 
 [[guest]]
 name = "x64dpictx"

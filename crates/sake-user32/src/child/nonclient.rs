@@ -52,7 +52,7 @@ fn paint_frame(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Re
 /// # 契約
 /// - 後: どちらかがあれば真 @test(sake::guests childframe::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows)
 pub(crate) fn paints(user: &User, hwnd: u32) -> bool {
-    user.window(hwnd).is_some_and(|window| window.visible() && crate::menu::init::has_row(user, window) || framed_itself(window))
+    user.window(hwnd).is_some_and(|window| window.visible() && crate::menu::init::has_row(user, Hwnd(hwnd)) || framed_itself(window))
 }
 
 /// [`paints`] の窓の WM_NCPAINT の既定の処理: 子は自分の縁と棒、ほかはメニューの行。

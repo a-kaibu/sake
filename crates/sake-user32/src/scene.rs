@@ -115,7 +115,7 @@ fn choices(user: &User, hwnd: Hwnd, window: &Window, stopped: bool) -> Vec<Eleme
 
 /// ウィンドウのメニューの行。押す点は並べた項目の長方形の中央で、並べていない行は押せる項目にしない。
 fn bar(user: &User, hwnd: Hwnd, window: &Window, stopped: bool) -> Vec<BarEntry> {
-    let Some(menu) = window.menu.as_ref() else { return Vec::new() };
+    let Some(menu) = user.bars.of(hwnd) else { return Vec::new() };
     let entries = entries(&user.menus, menu.handle, MENU_DEPTH);
     let origin = sake_geom::Point { x: window.window.left, y: window.window.top };
     let laid = menu.items.len() == entries.len();

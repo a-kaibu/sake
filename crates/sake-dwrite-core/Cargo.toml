@@ -14,11 +14,14 @@ sake-font.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true
 flux-rs.workspace = true
+sake-winapi.workspace = true
 
 [build-dependencies]
 sake-tablegen.workspace = true
 
 [dev-dependencies]
+kome.workspace = true
+sake-ordered.workspace = true
 proptest.workspace = true
 sake-testkit.workspace = true
 
