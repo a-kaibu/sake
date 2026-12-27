@@ -32,6 +32,7 @@ mod outs;
 mod shapes;
 mod sizes;
 mod tuples;
+mod words;
 
 use sake_mem::guest::{Ptr, Va};
 use sake_win64::types::{Kind, narrow_word};
@@ -44,6 +45,7 @@ pub use outs::{Encoded, HandleOut, WordOut};
 pub use shapes::{CodeAt, FlashInfoIn, HandlesIn, IoStatusAt, MsgAt, OverlappedAt, ProcessorInfoAt, SectionAt, SecurityIn, StartupInfoOut, SystemInfoOut, VariantAt};
 pub use sizes::{AffinityMask, ByteSize, LongPtr, SizeT};
 pub use tuples::PortableArgs;
+pub use words::{MessageLparam, MessageWparam};
 
 /// x64 の値の何を読むか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -131,7 +133,7 @@ crate::portable_low! {
     InfoClass, ProviderType, Coord, Hbitmap, Hrgn, RasterOp, RecordableDc, Color,
     Extent, ClipboardFormat, Haccel, Hbrush, Hicon, Hmenu, Hmonitor, ScanCode,
     ShowCommand, ThreadNumber, MenuItem, ScrollBar, VirtualKey, ImageList, EnumNumber, Htheme,
-    Himc, Csidl, MessageNumber, FileAttributes,
+    Himc, Csidl, Factor, MessageNumber, FileAttributes,
 }
 // オブジェクトの関数の表は呼ぶ側 (ole32 の object) が呼んだプログラムの幅で読む。
 crate::portable_address!(ComObject, Param, WordInOut, Va);

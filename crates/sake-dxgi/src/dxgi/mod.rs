@@ -4,6 +4,7 @@
 //! Direct3D 11 の資源を持つ。どちらの DLL のオブジェクトも一つの表 ([`object`]) に置き、`win/d3d11/` の処理の関数もこの状態を使う。
 
 use sake_user32::desk::Desk;
+use sake_d3d11_core::sharing::Handles;
 use sake_d3d11_core::lives::Objects;
 use sake_save::Save;
 use kome::{ObjectId, ThreadId};
@@ -43,6 +44,9 @@ pub struct Dxgi {
     /// この呼び出しで状態を書いた、状態を残さない文脈。呼び出しの終わりに状態を捨てる。
     #[save(5, absent = None)]
     pub(crate) discarded: Option<Id>,
+    /// GetSharedHandle で渡したハンドルと、資源の番号。
+    #[save(6, absent = Handles::default())]
+    pub(crate) shared: Handles<Id>,
 }
 
 /// 装置の錠を待つスレッド。

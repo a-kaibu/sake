@@ -3,7 +3,7 @@
 use sake_num::{Absent, len64, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
-use crate::{Answer, Case, DirectoryLinks, Failure, Rules};
+use crate::{Answer, DirectoryLinks, Failure, Mounted, Rules};
 use crate::shown::Stat;
 
 use super::{count, LINK_PAGE, NodeId, PROCESS_LINKS, Tree};
@@ -13,15 +13,8 @@ impl Tree {
     /// `stat` の示すもの。`content` は、ファイルならその内容の長さ、`held` はそれを置いている所の大きさ。
     pub(crate) fn stat(&self, rules: &Rules, id: NodeId, content: u64, held: u64) -> Answer<Stat> {
         let node = self.node(id)?;
-        let shows_processes = match node.origin {
-            Origin::User => false,
-            Origin::Processes | Origin::Settings | Origin::Descriptors(_) => true,
-            // (`/dev` のリンクは、指す名前だけを持つ。装置とディレクトリは、実機の番号や大きさに依る)
-            Origin::Devices => match &node.body {
-                Body::Link(to) => return Ok(Stat { number: id.0, kind: self.kind(id)?, mode: node.mode, links: node.names, owner: node.owner, size: len64(to.len()), held: 0, times: node.times, kernel: false }),
-                Body::File | Body::Directory(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) => return Err(Failure::Unmeasured(Case::Processes)),
-            },
-        };
+        let mounted = Mounted::holding(node);
+        let shows_processes = mounted == Mounted::Processes;
         let (mut held, kind) = (held, self.kind(id)?);
         let (links, size) = match &node.body {
             Body::File | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) => (node.names, content),
@@ -41,7 +34,7 @@ impl Tree {
                         Origin::Descriptors(_) => 2,
                         Origin::User | Origin::Devices | Origin::Processes => PROCESS_LINKS,
                     };
-                    return Ok(Stat { number: id.0, kind, mode: node.mode, links, owner: node.owner, size: 0, held: 0, times: node.times, kernel: true });
+                    return Ok(Stat { number: id.0, kind, mode: node.mode, links, owner: node.owner, size: 0, held: 0, times: node.times, mounted });
                 }
                 let links = match rules.directory_links {
                     DirectoryLinks::Entries => entries.saturating_add(2),
@@ -52,7 +45,7 @@ impl Tree {
                 (links, rules.directory_size.each.saturating_mul(entries).saturating_add(rules.directory_size.empty))
             }
         };
-        Ok(Stat { number: id.0, kind, mode: node.mode, links, owner: node.owner, size, held, times: node.times, kernel: shows_processes })
+        Ok(Stat { number: id.0, kind, mode: node.mode, links, owner: node.owner, size, held, times: node.times, mounted })
     }
 
     /// 木が、名前・使っているもの・`..` について合っているかを確かめる。`users` は木の外で使っているものの全て。

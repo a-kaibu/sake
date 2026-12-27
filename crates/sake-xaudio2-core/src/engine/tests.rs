@@ -1,15 +1,22 @@
 //! 本物の Windows の知らせの列 (guest/xaudiocross.c の行。読み方は guest/xaudiopass.h) を、同じ手順で再び作る。
 
-use std::fmt::Write as _;
-
-use sake_save::{read, write};
+mod run;
+mod scenes;
 
 use super::*;
-use crate::format::{Verdict, Wave};
+use crate::pass::Notice;
 use crate::pass::Step;
-use crate::queue::{Asked, Place, Region};
-use crate::units::{Channels, Context, SampleData};
+use crate::pass::Tell;
+use crate::units::Frames;
+use crate::units::Rate;
+use crate::units::Ratio;
+use crate::units::{Channels, Context};
+use crate::voice::Send;
+use crate::voice::SendFiltering;
 use crate::voice::{Listener, Source};
+use self::run::{Run, format, rate, set};
+use self::scenes::{Steps, Seen, nothing, both, first, waiting, hungry, looping, now, closing, ratio, OTHER, flush_first, stop_first, mark_first, exit_first, submit_first, submit_flush_first, look_ratio, across, filter_seen};
+use std::fmt::Write as _;
 
 /// 測った行。
 const WINDOWS: &str = include_str!("tests/cross.golden");
@@ -19,292 +26,6 @@ const ENGINE: Listener = Listener(100);
 const MASTER: VoiceId = VoiceId(9);
 /// 書く拍の数。
 const PASSES: u32 = 7;
-
-/// 知らせの中の手順 (拍の番号) か、知らせを見た時の手順。
-type Steps = fn(&mut Run, u32);
-type Seen = fn(&mut Run, char, u32);
-
-struct Run {
-    engine: Engine,
-    now: Time,
-    out: String,
-    steps: Steps,
-    seen: Seen,
-    step: u32,
-    left: u32,
-    opened: bool,
-    /// 拍の間に他のスレッドが行う操作。
-    asked: Option<fn(&mut Run)>,
-}
-
-fn format() -> crate::format::Format {
-    let wave = Wave { tag: 1, channels: 2, rate: 48000, average: 192_000, align: 4, bits: 16, extra: 0, wide: None, adpcm: None };
-    match wave.verdict() {
-        Verdict::Accepted(format) => format,
-        other @ (Verdict::Refused | Verdict::Compressed(_)) => panic!("{other:?}"),
-    }
-}
-
-fn rate() -> Rate {
-    Rate::new(48000).expect("48000")
-}
-
-fn set(number: u32) -> Option<OperationSet> {
-    NonZeroU32::new(number).map(OperationSet)
-}
-
-impl Run {
-    fn new(steps: Steps, seen: Seen) -> Run {
-        let mut engine = Engine::new(Quantum::Hundredth, Idling::Ticks);
-        let stereo = Channels::new(2).expect("2");
-        engine.add(MASTER, Voice::new(0, stereo, rate(), Vec::new(), Kind::Master), Time(0));
-        engine.register(ENGINE);
-        Run { engine, now: Time(0), out: String::new(), steps, seen, step: 0, left: PASSES, opened: false, asked: None }
-    }
-
-    fn make(&mut self, voice: u32, filtering: SendFiltering) {
-        let format = format();
-        let sender = Sender { stage: None, channels: format.channels(), speakers: format.speakers(), fixed: None };
-        let targets = [Target { to: MASTER, filtering }];
-        let sends = self.engine.sends(sender, Some(&targets)).expect("sends");
-        let source = Source::new(format, Ratio::new(2.0).expect("2"), Some(Listener(voice)));
-        let made = Voice::new(0, format.channels(), format.rate(), sends, Kind::Source(Box::new(source)));
-        self.engine.add(VoiceId(voice), made, self.now);
-    }
-
-    fn note(&mut self, kind: char, voice: u32, value: Option<u32>, stated: bool) {
-        if self.left == 0 {
-            return;
-        }
-        self.out.push(kind);
-        if !matches!(kind, 'E' | 'F') {
-            write!(self.out, "{voice}").expect("write");
-        }
-        if let Some(value) = value {
-            write!(self.out, ":{value}").expect("write");
-        }
-        if stated {
-            let queue = self.engine.voice(VoiceId(voice)).and_then(Voice::source).expect("source").queue();
-            write!(self.out, "({},{})", queue.queued(), queue.played()).expect("write");
-        }
-        self.out.push(if kind == 'F' { '\n' } else { ' ' });
-        let seen = self.seen;
-        seen(self, kind, voice);
-    }
-
-    fn result(&mut self, value: u32) {
-        self.note('r', 9, Some(value), false);
-    }
-
-    fn look(&mut self, voice: u32) {
-        self.note('s', voice, None, true);
-    }
-
-    fn told(&mut self, tell: Tell) {
-        let Tell { listener, notice } = tell;
-        if listener == ENGINE {
-            match notice {
-                Notice::PassOpens if self.left != 0 => {
-                    self.note('E', 0, None, false);
-                    let steps = self.steps;
-                    steps(self, self.step);
-                    self.step = self.step.saturating_add(1);
-                    self.opened = true;
-                }
-                Notice::PassCloses if self.left != 0 && self.opened => {
-                    self.opened = false;
-                    self.note('F', 0, None, false);
-                    self.left = self.left.saturating_sub(1);
-                }
-                Notice::PassOpens
-                | Notice::PassCloses
-                | Notice::VoiceOpens(_)
-                | Notice::VoiceCloses
-                | Notice::StreamEnd
-                | Notice::BufferStart(_)
-                | Notice::BufferEnd(_)
-                | Notice::LoopEnd(_) => {}
-            }
-            return;
-        }
-        let voice = listener.0;
-        match notice {
-            Notice::VoiceOpens(bytes) => self.note('P', voice, Some(bytes), true),
-            Notice::VoiceCloses => self.note('Q', voice, None, false),
-            Notice::StreamEnd => self.note('S', voice, None, true),
-            Notice::BufferStart(context) => self.note('b', voice, Some(context.0), true),
-            Notice::BufferEnd(context) => self.note('e', voice, Some(context.0), true),
-            Notice::LoopEnd(context) => self.note('l', voice, Some(context.0), true),
-            Notice::PassOpens | Notice::PassCloses => panic!("a voice has no engine callbacks"),
-        }
-    }
-
-    fn change(&mut self, voice: u32, set: Option<OperationSet>, change: Change, caller: Caller) {
-        let told = self.engine.change(VoiceId(voice), set, change, caller, self.now);
-        assert_eq!(told, None, "an engine that runs tells nothing at once");
-    }
-
-    fn start(&mut self, voice: u32) {
-        self.change(voice, None, Change::Start, Caller::Sound);
-    }
-
-    fn submit(&mut self, voice: u32, frames: u32, loops: u32, context: u32, caller: Caller) {
-        let region = Region::new(Frames(frames), Asked { begin: 0, length: 0, loop_begin: 0, loop_length: 0, loops }).expect("region");
-        let buffer = Buffer::new(SampleData(0x1000), Context(context), Place::Middle, region);
-        self.engine.submit(VoiceId(voice), buffer, caller, self.now).expect("room");
-    }
-
-    /// 拍を書き終えるまで進める。
-    fn pass_all(&mut self) {
-        while self.left != 0 {
-            match self.engine.idle(self.now) {
-                Idle::Until(due) => {
-                    assert_eq!(due.0 % HUNDREDTH, 0);
-                    if let Some(asked) = self.asked.take() {
-                        asked(self);
-                    }
-                    self.now = due;
-                }
-                Idle::Ready => {
-                    while self.engine.passing() {
-                        // 拍のどこで保存しても、読み戻して続けられる。
-                        self.engine = read(&write(&self.engine)).expect("saved");
-                        match self.engine.step().expect("sound") {
-                            Step::Tell(tell) => self.told(tell),
-                            Step::Read { voice, at: _, bytes } => {
-                                let bytes = vec![0; usize::try_from(bytes).expect("size")];
-                                self.engine.took(voice, &bytes).expect("pcm");
-                            }
-                            Step::Effect(job) => self.engine.processed(job.samples, job.silent),
-                            Step::Play(_) | Step::Rest => {}
-                        }
-                    }
-                }
-                Idle::Sleep => panic!("an engine with a listener does not sleep"),
-            }
-        }
-    }
-}
-
-fn nothing(_: &mut Run, _: char, _: u32) {}
-
-fn both(run: &mut Run, at: u32) {
-    if at == 1 {
-        for voice in 0..2 {
-            for context in 1..=3 {
-                run.submit(voice, 5000, 0, context, Caller::Sound);
-            }
-            run.start(voice);
-        }
-    }
-    if at == 3 {
-        for voice in 0..2 {
-            run.change(voice, None, Change::Flush, Caller::Sound);
-        }
-    }
-}
-
-fn first(run: &mut Run, at: u32) {
-    if at == 1 {
-        run.submit(1, 5000, 0, 1, Caller::Sound);
-        run.start(1);
-        run.submit(0, 5000, 0, 1, Caller::Sound);
-        run.submit(0, 5000, 0, 2, Caller::Sound);
-        run.start(0);
-    }
-}
-
-fn waiting(run: &mut Run, at: u32) {
-    if at == 1 {
-        run.submit(1, 5000, 0, 1, Caller::Sound);
-        run.start(1);
-        run.submit(0, 5000, 0, 1, Caller::Sound);
-    }
-}
-
-fn hungry(run: &mut Run, at: u32) {
-    if at == 1 {
-        run.submit(1, 5000, 0, 1, Caller::Sound);
-        run.start(1);
-        run.start(0);
-    }
-}
-
-fn looping(run: &mut Run, at: u32) {
-    if at == 1 {
-        run.submit(1, 5000, 0, 1, Caller::Sound);
-        run.start(1);
-        run.submit(0, 600, 255, 1, Caller::Sound);
-        run.start(0);
-    }
-}
-
-/// 声 1 の四つ目の拍の始めの知らせか。
-fn now(run: &Run, kind: char, voice: u32) -> bool {
-    kind == 'P' && voice == 1 && run.step == 4
-}
-
-/// 四つ目の拍の終わりの知らせか。
-fn closing(run: &Run, kind: char) -> bool {
-    kind == 'F' && run.step == 4
-}
-
-fn ratio(run: &mut Run, caller: Caller) {
-    run.change(0, None, Change::Ratio(Ratio::new(2.0).expect("2")), caller);
-}
-
-fn ratio_bits(run: &Run) -> u32 {
-    run.engine.voice(VoiceId(0)).and_then(Voice::source).expect("source").ratio().value().to_bits() >> 16
-}
-
-fn filter_bits(run: &Run) -> u32 {
-    run.engine.voice(VoiceId(0)).expect("voice").filter().words()[1] >> 16
-}
-
-const OTHER: Caller = Caller::Other;
-
-fn flush_first(run: &mut Run) {
-    run.change(0, None, Change::Flush, OTHER);
-    run.look(0);
-}
-fn stop_first(run: &mut Run) {
-    run.change(0, None, Change::Stop, OTHER);
-    run.look(0);
-}
-fn mark_first(run: &mut Run) {
-    run.change(0, None, Change::Discontinuity, OTHER);
-}
-fn exit_first(run: &mut Run) {
-    run.change(0, None, Change::ExitLoop, OTHER);
-}
-fn submit_first(run: &mut Run) {
-    run.submit(0, 5000, 0, 7, OTHER);
-    run.look(0);
-}
-fn submit_flush_first(run: &mut Run) {
-    run.submit(0, 5000, 0, 7, OTHER);
-    run.change(0, None, Change::Flush, OTHER);
-    run.submit(0, 5000, 0, 8, OTHER);
-    run.look(0);
-}
-fn look_ratio(run: &mut Run) {
-    ratio(run, OTHER);
-    let bits = ratio_bits(run);
-    run.result(bits);
-}
-fn filter_first(run: &mut Run) {
-    let low = Filter::new(0, 0.5, 1.0).expect("filter");
-    run.change(0, None, Change::Filter(low), OTHER);
-    run.result(0);
-    let bits = filter_bits(run);
-    run.result(bits);
-}
-
-/// 他のスレッドが操作を終えるまで、知らせの中で待つ。
-fn across(run: &mut Run, what: fn(&mut Run)) {
-    what(run);
-    run.result(1);
-}
 
 macro_rules! seen {
     ($name:ident, $run:ident, $when:ident, $body:block) => {
@@ -356,18 +77,6 @@ seen!(flush_later, run, closing, { run.asked = Some(flush_first) });
 seen!(stop_later, run, closing, { run.asked = Some(stop_first) });
 seen!(ratio_later, run, closing, { run.asked = Some(look_ratio) });
 seen!(exit_later, run, closing, { run.asked = Some(exit_first) });
-
-fn filter_seen(run: &mut Run, kind: char, voice: u32) {
-    let opening = kind == 'P' && voice == 1 && run.step > 3;
-    let closed = kind == 'Q' && voice == 0 && run.step > 3;
-    if opening || closed {
-        let bits = filter_bits(run);
-        run.result(bits);
-    }
-    if opening && run.step == 4 {
-        across(run, filter_first);
-    }
-}
 
 #[test]
 fn operations_take_effect_in_the_same_pass_as_on_windows() {

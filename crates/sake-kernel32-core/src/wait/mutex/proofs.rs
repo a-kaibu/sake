@@ -7,7 +7,7 @@ use super::{Gave, Mutex, Refused};
 #[kani::unwind(1)]
 fn mutex_released() {
     let (owner, held, me): (Option<u32>, u32, u32) = (kani::any(), kani::any(), kani::any());
-    let mut mutex = Mutex { signal: (), owner, recursion: held, abandoned: false, waiters: 0 };
+    let mut mutex = Mutex { signal: (), owner, recursion: held, abandoned: false };
     match mutex.release(me) {
         Err(Refused::NotOwner) => assert!(owner != Some(me) && mutex.owner == owner && mutex.recursion == held),
         Err(Refused::NoCount) => assert!(owner == Some(me) && held == 0),

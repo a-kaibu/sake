@@ -4,8 +4,10 @@ ActivateKeyboardLayout@8
 AddClipboardFormatListener@4
 AdjustWindowRect@12
 AdjustWindowRectEx@16
+AdjustWindowRectExForDpi@20
 AppendMenuA@16
 AppendMenuW@16
+AreDpiAwarenessContextsEqual@8
 BeginDeferWindowPos@4
 BeginPaint@8
 CallNextHookEx@16
@@ -82,6 +84,7 @@ DrawTextA@20
 DrawTextW@20
 EmptyClipboard@0
 EnableMenuItem@12
+EnableNonClientDpiScaling@4
 EnableScrollBar@12
 EnableWindow@8
 EndDeferWindowPos@4
@@ -111,6 +114,7 @@ FrameRect@12
 GetActiveWindow@0
 GetAncestor@8
 GetAsyncKeyState@4
+GetAwarenessFromDpiAwarenessContext@4
 GetCapture@0
 GetCaretPos@4
 GetClassInfoA@12
@@ -141,6 +145,7 @@ GetDlgItemTextA@16
 GetDlgItemTextW@16
 GetCaretBlinkTime@0
 GetDoubleClickTime@0
+GetDpiFromDpiAwarenessContext@4
 GetFocus@0
 GetForegroundWindow@0
 GetGUIThreadInfo@8
@@ -164,9 +169,14 @@ GetMenuItemID@8
 GetMenuItemInfoA@16
 GetMenuItemInfoW@16
 GetMenuItemRect@16
+GetSystemDpiForProcess@4
+GetSystemMetricsForDpi@8
+GetThreadDpiAwarenessContext@0
+GetWindowDpiAwarenessContext@4
 IsCharAlphaNumericW@4
 IsCharLowerW@4
 IsCharUpperW@4
+IsValidDpiAwarenessContext@4
 SendDlgItemMessageW@20
 SetDlgItemTextW@12
     TrackPopupMenu@28
@@ -212,6 +222,8 @@ GetWindowLongA@8
 GetWindowLongW@8
 GetWindowLongPtrA@8
 GetWindowLongPtrW@8
+SetProcessDpiAwarenessContext@4
+SetThreadDpiAwarenessContext@4
 SetWindowLongPtrA@12
 SetWindowLongPtrW@12
 GetWindowPlacement@8
@@ -387,6 +399,7 @@ ShutdownBlockReasonDestroy@4
 SubtractRect@12
 SwapMouseButton@4
 SystemParametersInfoA@16
+SystemParametersInfoForDpi@20
 SystemParametersInfoW@16
 ToAscii@20
 ToAsciiEx@24

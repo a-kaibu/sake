@@ -1,0 +1,36 @@
+none=0x00000102 error=0x000004d2
+none for a while=0x00000102 error=0x000004d2
+the second=0x00000001 error=0x000004d2
+the second after=0x00000102
+all with one=0x00000102 error=0x000004d2
+all=0x00000000 error=0x000004d2
+the first after all=0x00000102
+the second after all=0x00000102
+no handles=0xffffffff error=0x00000057
+too many handles=0xffffffff error=0x00000057
+a closed handle=0xffffffff error=0x00000006
+the same twice, any=0x00000102 error=0x000004d2
+the same twice, all=0xffffffff error=0x00000057
+event to a semaphore=0x00000102 error=0x000004d2
+the event it set=0x00000000
+semaphore to itself=0x00000000 error=0x000004d2
+semaphore to an event=0x00000102 error=0x000004d2
+a full semaphore=0xffffffff error=0x0000012a
+the semaphore=0x00000000
+a mutex of nobody=0xffffffff error=0x00000120
+the mutex to itself=0x00000000 error=0x000004d2
+release=0x00000001
+release again=0x00000000
+a closed one to set=0xffffffff error=0x00000006
+a closed one to wait=0xffffffff error=0x00000006
+the event it set=0x00000102
+handed over=0x00000000 error=0x000004d2
+the later one=0x00000001 error=0x000004d2
+setter=0x00000005
+both in time=0x00000000 error=0x000004d2
+setter=0x00000005
+abandoner=0x00000007
+an abandoned mutex=0x00000081 error=0x000004d2
+the mutex I own=0x00000001 error=0x000004d2
+sleep=0x00000000 error=0x000004d2
+x64waits: done
