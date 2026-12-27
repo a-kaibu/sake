@@ -93,34 +93,34 @@ static inline int find(void) {
     return gen_frames != NULL && delete_frames != NULL && bind_frame != NULL && is_frame != NULL && gen_renderbuffers != NULL && delete_renderbuffers != NULL && bind_renderbuffer != NULL && is_renderbuffer != NULL && storage != NULL && renderbuffer_of != NULL && check != NULL && attach_texture != NULL && attach_renderbuffer != NULL && attachment_of != NULL;
 }
 
-static void value(const char *name, DWORD got) {
+static inline void value(const char *name, DWORD got) {
     line(name, got);
     line("error", glGetError());
 }
 
-static void integer(const char *name, DWORD which) {
+static inline void integer(const char *name, DWORD which) {
     int held = -1;
     glGetIntegerv(which, &held);
     value(name, (DWORD)held);
 }
 
-static void attached(const char *name, DWORD point, DWORD which) {
+static inline void attached(const char *name, DWORD point, DWORD which) {
     int held = -1;
     attachment_of(FRAMEBUFFER, point, which, &held);
     value(name, (DWORD)held);
 }
 
-static void kept(const char *name, DWORD which) {
+static inline void kept(const char *name, DWORD which) {
     int held = -1;
     renderbuffer_of(RENDERBUFFER, which, &held);
     value(name, (DWORD)held);
 }
 
-static void status(const char *name) {
+static inline void status(const char *name) {
     value(name, check(FRAMEBUFFER));
 }
 
-static void integer_is(const char *name, DWORD which, DWORD wanted) {
+static inline void integer_is(const char *name, DWORD which, DWORD wanted) {
     int held = -1;
     glGetIntegerv(which, &held);
     value(name, (DWORD)held == wanted);
