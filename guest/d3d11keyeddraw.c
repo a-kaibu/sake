@@ -1,0 +1,79 @@
+/* Direct3D 11 の錠付きのテクスチャを、錠を持たないまま描画で読み書きしたときの答え。 */
+#include "d3d11paint.h"
+
+IMPORT HANDLE WINAPI LoadLibraryA(LPCSTR name);
+IMPORT void *WINAPI GetProcAddress(HANDLE module, LPCSTR name);
+
+typedef DWORD(WINAPI *COMPILE)(const void *source, DWORD size, const char *name, const void *defines, void *include, const char *entry, const char *target, DWORD flags, DWORD more, void **code, void **errors);
+typedef void *(WINAPI *BLOB_DATA)(void *blob);
+typedef DWORD(WINAPI *BLOB_SIZE)(void *blob);
+
+static const char SOURCE[] =
+    "Texture2D from : register(t0);\n"
+    "float4 ps(float4 p : SV_Position) : SV_Target { return from.Load(int3(p.xy, 0)) + float4(0.25, 0.25, 0.25, 0.25); }\n"
+    "float4 flat_ps() : SV_Target { return float4(1, 2, 3, 4); }\n";
+
+static COMPILE compile;
+
+static void *build(const char *entry, const char *target, DWORD *size) {
+    void *code = NULL, *errors = NULL;
+    must("compile", compile(SOURCE, sizeof SOURCE - 1, NULL, NULL, NULL, entry, target, 0, 0, &code, &errors));
+    *size = SLOT(BLOB_SIZE, code, 4)(code);
+    return SLOT(BLOB_DATA, code, 3)(code);
+}
+
+static const IID IID_KEYED = {0x9d8e1289, 0xd7b3, 0x465f, {0x81, 0x26, 0x25, 0x0e, 0x34, 0x9a, 0xf8, 0x5d}};
+
+typedef DWORD(WINAPI *ACQUIRE)(void *mutex, DWORD low, DWORD high, DWORD wait);
+typedef DWORD(WINAPI *RELEASE_KEY)(void *mutex, DWORD low, DWORD high);
+
+void entry(void) {
+    static const float SEED[4 * 4 * 4] = {5, 5, 5, 5, 6, 6, 6, 6};
+    INITIAL initial = {SEED, 64, 0};
+    TEXTURE2 keyed = {4, 4, 1, 1, FLOATS, 1, 0, USAGE_DEFAULT, BIND_RTV | BIND_SRV, 0, 0x100};
+    void *memory, *mutex = NULL, *read = NULL, *write = NULL, *sampling, *flat, *code, *none = NULL;
+    TARGET into;
+    float view[6] = {0, 0, 4, 4, 0, 1};
+    DWORD size;
+    HANDLE module;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    open_paint();
+    module = LoadLibraryA("d3dcompiler_47.dll");
+    compile = (COMPILE)GetProcAddress(module, "D3DCompile");
+    code = build("ps", "ps_4_0", &size);
+    must("ps", DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &sampling));
+    code = build("flat_ps", "ps_4_0", &size);
+    must("flat", DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &flat));
+    memory = texture(&keyed, &initial);
+    must("mutex", SLOT(QUERY, memory, QUERY_INTERFACE)(memory, &IID_KEYED, &mutex));
+    must("srv", DEV(MAKE_VIEW, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, memory, NULL, &read));
+    must("rtv", DEV(MAKE_VIEW, DEVICE3_CREATE_RENDER_TARGET_VIEW)(device, memory, NULL, &write));
+
+    into = target(4, 4, FLOATS);
+    CTX(SLOTS_CALL, CONTEXT2_PS_SET_SHADER_RESOURCES)(context, 0, 1, &read);
+    use(sampling);
+    clear(&into, 9, 9, 9, 9);
+    whole(0.5f, 0, 0, 1, 1, 0, 0);
+    show("sample.unheld", &into, 1);
+    must("acquire", SLOT(ACQUIRE, mutex, 8)(mutex, 0, 0, 0));
+    clear(&into, 9, 9, 9, 9);
+    whole(0.5f, 0, 0, 1, 1, 0, 0);
+    show("sample.held", &into, 1);
+    must("release", SLOT(RELEASE_KEY, mutex, 9)(mutex, 0, 0));
+
+    CTX(SLOTS_CALL, CONTEXT2_PS_SET_SHADER_RESOURCES)(context, 0, 1, &none);
+    CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 1, &write, NULL);
+    CTX(RECTS_CALL, CONTEXT2_RS_SET_VIEWPORTS)(context, 1, view);
+    use(flat);
+    put("target.unheld.draw");
+    done();
+    whole(0.5f, 0, 0, 1, 1, 0, 0);
+    put("target.unheld.drawn");
+    done();
+    must("acquire", SLOT(ACQUIRE, mutex, 8)(mutex, 0, 0, 0));
+    show_memory("target.kept", memory, &keyed, 1);
+    whole(0.5f, 0, 0, 1, 1, 0, 0);
+    show_memory("target.held", memory, &keyed, 1);
+    put("d3d11keyeddraw: end\r\n");
+    ExitProcess(42);
+}
