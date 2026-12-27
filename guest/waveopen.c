@@ -6,6 +6,7 @@
 
 #define CALLBACK_THREAD 0x00020000u
 
+IMPORT BOOL WINAPI ResetEvent(HANDLE event);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
 IMPORT HANDLE WINAPI CreateMutexA(void *attributes, BOOL owned, LPCSTR name);
 
@@ -30,7 +31,7 @@ static void drain(const char *name) {
 }
 
 /* 開いて、区画を一つ鳴らし、閉じる。知らせは呼んだスレッドの列に届くものを読む。 */
-static void play(const char *name, DWORD callback, DWORD flags) {
+static __attribute__((unused)) void play(const char *name, DWORD callback, DWORD flags) {
     MMRESULT opened;
     put(name);
     put("\r\n");
@@ -76,7 +77,7 @@ static DWORD WINAPI later(void *unused) {
     return 0;
 }
 
-static void foreign(const char *name, int queued) {
+static __attribute__((unused)) void foreign(const char *name, int queued) {
     DWORD id = 0;
     HANDLE thread;
     MSG msg;
@@ -105,42 +106,81 @@ static void foreign(const char *name, int queued) {
     CloseHandle(go);
 }
 
-void entry(void) {
+static volatile DWORD called;
+static void CALLBACK heard(HWAVEOUT device, UINT message, DWORD_PTR user, DWORD_PTR one, DWORD_PTR two) {
+    (void)device;
+    (void)message;
+    (void)user;
+    (void)one;
+    (void)two;
+    called++;
+}
+
+/* `kind` の知らせ方の番号で、`callback` に手続き・スレッド・窓・イベントのどれを渡すと何が起こるか。 */
+static void typed(const char *name, DWORD kind, DWORD callback, HANDLE event) {
     MSG msg;
-    HANDLE mutex, closed;
-    DWORD i;
-    out = GetStdHandle(STD_OUTPUT_HANDLE);
-    put("waveopen: start\r\n");
-    foreign("thread.noqueue", 0);
-    PeekMessageA(&msg, 0, 0, 0, 0);
-    play("thread.self", GetCurrentThreadId(), CALLBACK_THREAD);
-    play("thread.zero", 0, CALLBACK_THREAD);
-    play("thread.bogus", 0x12345678u, CALLBACK_THREAD);
-    play("window.null", 0, CALLBACK_WINDOW);
-    play("window.bogus", 0x12345678u, CALLBACK_WINDOW);
-    play("event.null", 0, CALLBACK_EVENT);
-    play("event.bogus", 0x1234u, CALLBACK_EVENT);
-    mutex = CreateMutexA(NULL, FALSE, NULL);
-    play("event.mutex", (DWORD)mutex, CALLBACK_EVENT);
-    closed = CreateEventA(NULL, FALSE, FALSE, NULL);
-    CloseHandle(closed);
-    play("event.closed", (DWORD)closed, CALLBACK_EVENT);
-    play("function.null", 0, CALLBACK_FUNCTION);
-    {
-        static const DWORD FLAGS[] = {0x40000u, 0x60000u, 0x70000u, 0x2u, 0x4u, 0x8u, 0x80u, 0x100u, 0x80000u, 0x80000000u};
-        for (i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
-            put("flags ");
-            put_hex(FLAGS[i]);
-            put("\r\n");
-            wave = 0;
-            line("  open", waveOutOpen(&wave, 0xFFFFFFFFu, &format, 0, 0, FLAGS[i]));
-            line("  handle", wave != 0);
-            if (wave != 0) {
-                waveOutClose(wave);
-            }
-            line("  query", waveOutOpen(NULL, 0xFFFFFFFFu, &format, 0, 0, FLAGS[i] | 1));
+    DWORD posted = 0, windowed = 0, user = 0, opened;
+    while (PeekMessageA(&msg, 0, 0, 0, 1)) {
+    }
+    called = 0;
+    if (event) {
+        ResetEvent(event);
+    }
+    put(name);
+    put(" ");
+    put_hex(kind);
+    put("\r\n");
+    wave = 0;
+    opened = waveOutOpen(&wave, 0xFFFFFFFFu, &format, callback, 0, kind << 16);
+    line("  open", opened);
+    if (opened != 0) {
+        return;
+    }
+    header.data = (char *)samples;
+    header.buffer_length = sizeof samples;
+    header.flags = 0;
+    waveOutPrepareHeader(wave, &header, sizeof header);
+    waveOutWrite(wave, &header, sizeof header);
+    Sleep(250);
+    waveOutUnprepareHeader(wave, &header, sizeof header);
+    waveOutClose(wave);
+    Sleep(50);
+    while (PeekMessageA(&msg, 0, 0, 0, 1)) {
+        if (msg.message >= 0x3BB && msg.message <= 0x3BD) {
+            posted++;
+            windowed += msg.hwnd != 0;
+        } else if (msg.message == 0x400) {
+            user++;
         }
     }
+    line("  posted", posted);
+    line("  windowed", windowed);
+    line("  user", user);
+    line("  called", called);
+    line("  event", event ? WaitForSingleObject(event, 0) == 0 : 2);
+}
+
+void entry(void) {
+    HWND window;
+    HANDLE event;
+    DWORD kind;
+    MSG msg;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("waveopen: start\r\n");
+    PeekMessageA(&msg, 0, 0, 0, 0);
+    window = CreateWindowExA(0, "STATIC", "w", 0, 0, 0, 10, 10, 0, 0, 0, 0);
+    line("window", window != 0);
+    event = CreateEventA(NULL, TRUE, FALSE, NULL);
+    for (kind = 0; kind < 8; kind++) {
+        typed("thread", kind, GetCurrentThreadId(), 0);
+        typed("window", kind, (DWORD)window, 0);
+        typed("event", kind, (DWORD)event, event);
+        typed("function", kind, (DWORD)heard, 0);
+    }
+    put("mapped\r\n");
+    line("  device0", waveOutOpen(&wave, 0, &format, 0, 0, 0x4u));
+    line("  device0.query", waveOutOpen(NULL, 0, &format, 0, 0, 0x5u));
+    line("  device5", waveOutOpen(&wave, 5, &format, 0, 0, 0x4u));
     put("waveopen: end\r\n");
     ExitProcess(42);
 }
