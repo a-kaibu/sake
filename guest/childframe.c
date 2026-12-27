@@ -3,6 +3,7 @@
  *
  * Castle of the Winds の本体の地図の窓 (WS_CHILD・WS_BORDER・WS_HSCROLL・WS_CLIPSIBLINGS・WS_CLIPCHILDREN) の形。
  * 隠れた子を作り、届くメッセージと長方形を書き、範囲を決めて見せて、子の長方形の画素を行ごとに色と続く数で書く (前の行と同じなら =)。
+ * 続けて、縁だけを持つ子を見える形で作り、同じように画素を書く。
  */
 #include "winlog.h"
 
@@ -24,6 +25,7 @@ typedef struct {
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT BOOL WINAPI SetScrollRange(HWND hwnd, int bar, int min, int max, BOOL redraw);
 IMPORT int WINAPI SetScrollPos(HWND hwnd, int bar, int pos, BOOL redraw);
+IMPORT int WINAPI GetScrollPos(HWND hwnd, int bar);
 IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
 IMPORT BOOL WINAPI SetWindowTextA(HWND hwnd, LPCSTR text);
 IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
@@ -56,6 +58,10 @@ typedef struct {
 } Item;
 
 static const Item ITEM = {10, 10, 80, 64};
+/* 棒の無い、縁だけの見える子。 */
+static const Item PLAIN = {100, 10, 60, 40};
+/* 縦のバーだけのメッセージ欄。 */
+static const Item PANE = {10, 100, 80, 64};
 
 static void put_number(const char *name, DWORD value) {
     put(name);
@@ -79,7 +85,7 @@ static void draw(HWND window, int index) {
     static DWORD *bits;
     static HANDLE memory;
     static DWORD last[WIDTH];
-    const Item *item = &ITEM;
+    const Item *item = index == 0 ? &ITEM : index == 1 ? &PLAIN : &PANE;
     HANDLE dc = GetDC(window);
     int x;
     int y;
@@ -166,6 +172,30 @@ void entry(void) {
     put_rect(" client", &client);
     put("\r\n");
     draw(owner, 0);
+    logging = 1;
+    call_begin("plain");
+    name_next(2, "plain");
+    child = CreateWindowExA(0, "SakeChildFrame", "plain", 0x56800000u, PLAIN.x, PLAIN.y, PLAIN.cx, PLAIN.cy, owner, (HMENU)8, module, NULL);
+    call_end("plain", child != NULL);
+    drain();
+    logging = 0;
+    draw(owner, 1);
+    /* 本体の下のメッセージ欄の形: 隠れた縦のバーの子に、範囲と位置を置く。 */
+    name_next(3, "pane");
+    child = CreateWindowExA(0, "SakeChildFrame", "pane", 0x44200000u, 10, 100, 80, 64, owner, (HMENU)9, module, NULL);
+    logging = 1;
+    call_begin("pane.range");
+    call_end("pane.range", SetScrollRange(child, 1, 0, 25, FALSE));
+    call_begin("pane.position");
+    call_end("pane.position", (DWORD)SetScrollPos(child, 1, 25, FALSE));
+    put_value("pane.position.kept", (DWORD)GetScrollPos(child, 1));
+    put("\r\n");
+    call_begin("pane.show");
+    ShowWindow(child, 5);
+    call_end("pane.show", 1);
+    drain();
+    logging = 0;
+    draw(owner, 2);
     put("childframe: end\r\n");
     ExitProcess(42);
 }
