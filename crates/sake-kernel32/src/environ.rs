@@ -11,7 +11,7 @@ use sake::end::End;
 use sake::guest::{PageLen, Va};
 use sake::win::{Reply, abi, state};
 use sake::win::abi::Guest as _;
-use sake::win::api::{Api, TRUE, api, unsupported};
+use sake::win::api::{Api, TRUE, Widths, api, unsupported};
 use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
@@ -25,11 +25,12 @@ use sake_kernel32_core::environ::calls::{
 
 /// 環境変数の関数。
 pub static APIS: [Api; 11] = [
-    api!(Kernel32, "GetEnvironmentVariableA", pure(variables) get_environment_variable_a),
+    // 32 ビットだけの行は、x64 のゲストで実機の記録を取っていない。
+    Api { widths: Widths::Narrow, ..api!(Kernel32, "GetEnvironmentVariableA", pure(variables) get_environment_variable_a) },
     api!(Kernel32, "SetEnvironmentVariableA", pure(variables) set_environment_variable_a),
     api!(Kernel32, "GetEnvironmentVariableW", pure(variables) get_environment_variable_w),
     api!(Kernel32, "SetEnvironmentVariableW", pure(variables) set_environment_variable_w),
-    api!(Kernel32, "ExpandEnvironmentStringsA", pure(variables) expand_environment_strings_a),
+    Api { widths: Widths::Narrow, ..api!(Kernel32, "ExpandEnvironmentStringsA", pure(variables) expand_environment_strings_a) },
     api!(Kernel32, "ExpandEnvironmentStringsW", pure(variables) expand_environment_strings_w),
     api!(Kernel32, "GetEnvironmentStringsA", portable get_environment_strings_a),
     // kernel32 は接尾辞の無い名前も ANSI の写しとして出す (guest/environ.golden の plain.*)。
