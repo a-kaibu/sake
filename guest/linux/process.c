@@ -2,9 +2,9 @@
 #include "linux.h"
 
 #ifdef __aarch64__
-enum { CALL_CLONE = 220, CALL_PERSONALITY = 92, CALL_YIELD = 124, CALL_FADVISE = 223, CALL_COPY_RANGE = 285, CALL_SYMLINKAT = 36, CALL_LINKAT = 37, CALL_SETXATTR = 5, CALL_LSETXATTR = 6, CALL_FSETXATTR = 7, CALL_GETXATTR = 8, CALL_LGETXATTR = 9, CALL_FGETXATTR = 10, CALL_LISTXATTR = 11, CALL_LLISTXATTR = 12, CALL_FLISTXATTR = 13, CALL_REMOVEXATTR = 14, CALL_LREMOVEXATTR = 15, CALL_FREMOVEXATTR = 16, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_WRITE = 64, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_UNAME = 160, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167, CALL_SIGPROCMASK = 135, CALL_MUNMAP = 215, CALL_DUP3 = 24 };
+enum { CALL_CLONE = 220, CALL_PERSONALITY = 92, CALL_YIELD = 124, CALL_FADVISE = 223, CALL_COPY_RANGE = 285, CALL_MMAP = 222, CALL_MPROTECT = 226, CALL_MSYNC = 227, CALL_MADVISE = 233, CALL_MREMAP = 216, CALL_SYMLINKAT = 36, CALL_LINKAT = 37, CALL_SETXATTR = 5, CALL_LSETXATTR = 6, CALL_FSETXATTR = 7, CALL_GETXATTR = 8, CALL_LGETXATTR = 9, CALL_FGETXATTR = 10, CALL_LISTXATTR = 11, CALL_LLISTXATTR = 12, CALL_FLISTXATTR = 13, CALL_REMOVEXATTR = 14, CALL_LREMOVEXATTR = 15, CALL_FREMOVEXATTR = 16, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_WRITE = 64, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_UNAME = 160, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167, CALL_SIGPROCMASK = 135, CALL_MUNMAP = 215, CALL_DUP3 = 24 };
 #else
-enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_WRITE = 4, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_UNAME = 122, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172, CALL_SIGPROCMASK = 175, CALL_MUNMAP = 91, CALL_DUP3 = 330, CALL_PERSONALITY = 136, CALL_YIELD = 158, CALL_FADVISE = 250, CALL_FADVISE_WIDE = 272, CALL_COPY_RANGE = 377, CALL_SYMLINKAT = 304, CALL_LINKAT = 303, CALL_SETXATTR = 226, CALL_LSETXATTR = 227, CALL_FSETXATTR = 228, CALL_GETXATTR = 229, CALL_LGETXATTR = 230, CALL_FGETXATTR = 231, CALL_LISTXATTR = 232, CALL_LLISTXATTR = 233, CALL_FLISTXATTR = 234, CALL_REMOVEXATTR = 235, CALL_LREMOVEXATTR = 236, CALL_FREMOVEXATTR = 237 };
+enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_WRITE = 4, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_UNAME = 122, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172, CALL_SIGPROCMASK = 175, CALL_MUNMAP = 91, CALL_DUP3 = 330, CALL_PERSONALITY = 136, CALL_YIELD = 158, CALL_FADVISE = 250, CALL_FADVISE_WIDE = 272, CALL_COPY_RANGE = 377, CALL_MMAP = 192, CALL_MPROTECT = 125, CALL_MSYNC = 144, CALL_MADVISE = 219, CALL_MREMAP = 163, CALL_SYMLINKAT = 304, CALL_LINKAT = 303, CALL_SETXATTR = 226, CALL_LSETXATTR = 227, CALL_FSETXATTR = 228, CALL_GETXATTR = 229, CALL_LGETXATTR = 230, CALL_FGETXATTR = 231, CALL_LISTXATTR = 232, CALL_LLISTXATTR = 233, CALL_FLISTXATTR = 234, CALL_REMOVEXATTR = 235, CALL_LREMOVEXATTR = 236, CALL_FREMOVEXATTR = 237 };
 #endif
 
 enum { SIGCHLD = 17, CHILD_CLEARTID = 0x200000, CHILD_SETTID = 0x1000000, PARENT_SETTID = 0x100000, WNOHANG = 1, PAGE = 4096, SAME_MEMORY = 0x100, PARENT_WAITS = 0x4000 };
@@ -2813,6 +2813,75 @@ static void advices(void) {
     call3(CALL_UNLINKAT, (word)-100, (word) "copy-to", 0);
 }
 
+// 4 ページずつ使う。
+static word pages(word count, word prot, word flags) { return (word)six(CALL_MMAP, 0, count * 4096, prot, flags, (word)-1, 0); }
+
+static sword remapped(word at, word length, word wanted, word flags, word to) { return call5(CALL_MREMAP, at, length, wanted, flags, to); }
+
+static void unmapped(word at, word count) { call3(CALL_MUNMAP, at, count * 4096, 0); }
+
+static void memories(void) {
+    enum { ADVICE_DONTNEED = 4, ADVICE_FREE = 8, PRIVATE = 2, SHARED = 1, ANONYMOUS = 0x20 };
+    word base = pages(4, 3, PRIVATE | ANONYMOUS);
+    volatile char *own = (volatile char *)base;
+    for (word page = 0; page < 4; page++) own[page * 4096] = (char)('a' + page);
+    number("discard", call3(CALL_MADVISE, base + 4096, 100, ADVICE_DONTNEED));
+    for (word page = 0; page < 4; page++) number("kept", own[page * 4096]);
+    number("free", call3(CALL_MADVISE, base, 4096, ADVICE_FREE));
+    number("normal", call3(CALL_MADVISE, base, 8192, 0));
+    number("unknown", call3(CALL_MADVISE, base, 4096, 77));
+    number("unaligned", call3(CALL_MADVISE, base + 1, 4096, 0));
+    number("empty", call3(CALL_MADVISE, base, 0, ADVICE_DONTNEED));
+    number("wrapping", call3(CALL_MADVISE, base, (word)-1, ADVICE_DONTNEED));
+    unmapped(base + 8192, 1);
+    number("hole", call3(CALL_MADVISE, base + 4096, 3 * 4096, ADVICE_DONTNEED));
+    number("after hole", own[3 * 4096]);
+    word shared = pages(1, 3, SHARED | ANONYMOUS);
+    *(volatile char *)shared = 'S';
+    number("discard shared", call3(CALL_MADVISE, shared, 4096, ADVICE_DONTNEED));
+    number("shared kept", *(volatile char *)shared);
+    number("free shared", call3(CALL_MADVISE, shared, 4096, ADVICE_FREE));
+
+    number("sync", call3(CALL_MSYNC, base, 8192, 4));
+    number("sync none", call3(CALL_MSYNC, shared, 4096, 0));
+    number("sync both", call3(CALL_MSYNC, base, 4096, 5));
+    number("sync unknown", call3(CALL_MSYNC, base, 4096, 8));
+    number("sync unaligned", call3(CALL_MSYNC, base + 1, 4096, 1));
+    number("sync hole", call3(CALL_MSYNC, base, 4 * 4096, 1));
+
+    // 6 ページ取り、後ろの 2 ページを空ける。
+    word room = pages(6, 3, PRIVATE | ANONYMOUS);
+    volatile char *kept = (volatile char *)room;
+    *kept = 'r';
+    kept[4096] = 's';
+    unmapped(room + 4 * 4096, 2);
+    number("shrink", remapped(room, 4 * 4096, 3 * 4096, 0, 0) == (sword)room);
+    number("grow in place", remapped(room, 3 * 4096, 6 * 4096, 0, 0) == (sword)room);
+    number("grown", kept[5 * 4096] + kept[0]);
+    // 半分に分けると、前は後ろがあるので伸ばせない。
+    call3(CALL_MPROTECT, room + 3 * 4096, 3 * 4096, 1);
+    number("blocked", remapped(room, 3 * 4096, 4 * 4096, 0, 0));
+    number("spanning", remapped(room, 6 * 4096, 8 * 4096, 1, 0));
+    sword moved = remapped(room, 3 * 4096, 4 * 4096, 1, 0);
+    number("moved", (word)moved < (word)-4095 && moved != (sword)room);
+    number("moved content", ((volatile char *)moved)[0] + ((volatile char *)moved)[4096]);
+    number("old gone", call3(CALL_MSYNC, room, 4096, 1));
+    word target = pages(3, 3, PRIVATE | ANONYMOUS);
+    call3(CALL_MPROTECT, (word)moved, 4 * 4096, 0);
+    number("fixed", remapped((word)moved, 4 * 4096, 2 * 4096, 3, target) == (sword)target);
+    call3(CALL_MPROTECT, target, 4096, 1);
+    number("fixed content", *(volatile char *)target);
+    number("old tail gone", call3(CALL_MSYNC, (word)moved + 3 * 4096, 4096, 1));
+    number("fixed overlap", remapped(target, 8192, 8192, 3, target + 4096));
+    number("fixed alone", remapped(target, 4096, 4096, 2, target));
+    number("unknown flag", remapped(target, 4096, 4096, 8, 0));
+    number("remap unaligned", remapped(target + 1, 4096, 4096, 1, 0));
+    number("to nothing", remapped(target, 4096, 0, 1, 0));
+    number("from nothing", remapped(target, 0, 4096, 1, 0));
+    unmapped(target, 3);
+    number("unmapped", remapped(target, 4096, 8192, 1, 0));
+}
+
 static void internet_reuse(void) {
     for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
     int first = (int)call3(CALL_SOCKET, 2, 1, 0), second = (int)call3(CALL_SOCKET, 2, 1, 0);
@@ -4101,6 +4170,7 @@ int start(word *stack) {
     else if (same(scene, "personas")) personas();
     else if (same(scene, "attributes")) attributes();
     else if (same(scene, "advices")) advices();
+    else if (same(scene, "memories")) memories();
     else if (same(scene, "clones")) clones();
     else if (same(scene, "waits")) waits();
     else if (same(scene, "absent")) absent();
