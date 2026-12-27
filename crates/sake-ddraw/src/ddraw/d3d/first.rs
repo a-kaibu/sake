@@ -13,7 +13,7 @@ use crate::ddraw::refs::core_of;
 
 /// IDirect3DMaterial::Reserve と Unreserve。E_NOTIMPL を返す。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn reserve_material(_: &mut Ctx<'_, '_, Ddraw>, (_,): (ComObject,)) -> Result<Reply, End> {
+pub(in crate::ddraw) const fn reserve_material(_: &mut Ctx<'_, '_, Ddraw>, (_,): (ComObject,)) -> Result<Reply, End> {
     Ok(Reply::Return(E_NOTIMPL))
 }
 
