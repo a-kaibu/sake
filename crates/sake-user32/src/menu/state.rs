@@ -7,6 +7,8 @@
 //! - GetMenuState は [`Item::state_answer`]。無い番号と範囲の外の位置は -1 で、最後のエラーは変えない。メニューでないハンドルは -1 と
 //!   ERROR_INVALID_MENU_HANDLE。
 
+use super::CommandId;
+use super::item::Mask;
 use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::win::Reply;
@@ -41,7 +43,7 @@ const MISSING: u32 = u32::MAX;
 /// - 後: 番号なら [`Menus::find_command`] の項目、位置ならその位置の項目 (持つメニューのハンドルと位置) @test(sake::guests menusep::the_default_host_matches_windows) @test(sake::guests menuquery::the_default_host_matches_windows)
 pub(super) fn find(menus: &Menus, menu: u32, item: u32, by_position: bool) -> Option<(u32, usize)> {
     if !by_position {
-        return menus.find_command(menu, item).ok().flatten();
+        return menus.find_command(menu, CommandId(item)).ok().flatten();
     }
     let index = sake::guest::host_len(item);
     menus.item(menu, index).map(|_| (menu, index))
@@ -98,7 +100,7 @@ fn change_state(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (menu, item, fla
         return Err(unsupported(api, User32Case::MarkMenuBarItem));
     }
     let entry = ctx.dll_mut().menus.item_mut(owner, index).ok_or(unsupported(api, User32Case::DestroyedMenu))?;
-    let (before, after) = (entry.state.bits() & mask, entry.state.replaced(mask, flags.0));
+    let (before, after) = (entry.state.bits() & mask, entry.state.replaced(Mask(mask), flags.0));
     if after != entry.state && flags.0 & HIGH_FLAGS != 0 {
         return ctx.fail(WinError::INVALID_FLAGS, MISSING);
     }

@@ -2058,6 +2058,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   32 { 1 `sake_comctl32::propsheet::Closing`, },
   33 {},
   34 { 1 u32, 2 u32, },
+  35 { 1 `sake_comctl32::propsheet::Closing`, },
+  36 { 1 `sake_comctl32::propsheet::Closing`, },
 >;
 `sake_comctl32::sheet::SheetPage` = {
   1 packed u32,
@@ -6071,7 +6073,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1? `sake_input_core::dinput::layout::Layout`, },
   2 `sake_input::dinput8::device::Level`,
   3 `sake_input::dinput8::device::Hold`,
-  4? `sake_user32::input::pointer::Travel`,
+  4? `sake_user32_core::pointer::Travel`,
   5? u32,
   6? u32,
   7? { 1? bool, },
@@ -6099,7 +6101,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 >;
 `sake_input::dinput8::object::Gear` = <
   1 {},
-  2 { 1 `sake_user32::input::pointer::Travel`, },
+  2 { 1 `sake_user32_core::pointer::Travel`, },
 >;
 `sake_input::dinput8::object::Kind` = <
   1 { 1 `sake_input::dinput8::object::Edition`, },
@@ -6469,6 +6471,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 `sake_xaudio2_core::rack::Job`,
   3 u32,
 };
+`sake_media::xaudio2_9::meter::Held` = {
+  1 `sake_xaudio2_core::meter::Meter`,
+  2 u32,
+};
 `sake_media::xaudio2_9::state::Generation` = <
   1 {},
   2 { 1 bool, },
@@ -6506,6 +6512,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_media::xaudio2_9::state::Service`, },
   5 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_media::xaudio2_9::state::Resting`, },
   6? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_media::xaudio2_9::chain::Build`, },
+  7? list { 1 u32, 2 `sake_media::xaudio2_9::meter::Held`, },
+  8? list { 1 u32, 2 u32, },
 };
 `sake_mem::copies::Copies` = {
   1 list `sake_mem::copies::Image`,
@@ -8771,19 +8779,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u64,
 };
 `sake_user32::input::pointer::Moves` = {
-  1 `sake_user32::input::pointer::Travel`,
-  2 `sake_user32::input::pointer::Travel`,
+  1 `sake_user32_core::pointer::Travel`,
+  2 `sake_user32_core::pointer::Travel`,
 };
 `sake_user32::input::pointer::Pointer` = {
-  1 `sake_user32::input::pointer::Travel`,
+  1 `sake_user32_core::pointer::Travel`,
   2 `sake_geom::Point<i32>`,
   3 array 3 list bool,
-  4? `sake_user32::input::pointer::Travel`,
-};
-`sake_user32::input::pointer::Travel` = {
-  1 i32,
-  2 i32,
-  3 i32,
+  4? `sake_user32_core::pointer::Travel`,
 };
 `sake_user32::input::raw::Origin` = <
   1 {},
@@ -9350,6 +9353,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 { 1 u32, },
 >;
+`sake_user32_core::pointer::Travel` = {
+  1 i32,
+  2 i32,
+  3 i32,
+};
 `sake_user32_core::progress::Bar` = {
   1 i32,
   2 i32,
@@ -11078,6 +11086,19 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u16,
   2 u16,
   3 list f32,
+};
+`sake_xaudio2_core::meter::Level` = {
+  1 u32,
+  2 u32,
+};
+`sake_xaudio2_core::meter::Locked` = {
+  1 u16,
+  2 u32,
+};
+`sake_xaudio2_core::meter::Meter` = {
+  1 u32,
+  2 { 1? `sake_xaudio2_core::meter::Locked`, },
+  3 list `sake_xaudio2_core::meter::Level`,
 };
 `sake_xaudio2_core::mix::Bus` = {
   1 u32,

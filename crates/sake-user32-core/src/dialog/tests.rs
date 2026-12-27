@@ -1,0 +1,31 @@
+//! ダイアログの単位の性質の試験。
+
+use proptest::prelude::*;
+
+use super::{Base, Units, centered, font_height, to_pixels};
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// 基準の単位が 4 と 8 なら、単位はそのまま画素になる。
+    #[test]
+    fn the_smallest_base_keeps_the_units(x in any::<i16>(), y in any::<i16>(), cx in any::<i16>(), cy in any::<i16>()) {
+        let units = Units { x: x.into(), y: y.into(), cx: cx.into(), cy: cy.into() };
+        prop_assert_eq!(to_pixels(units, Base { across: 4, down: 8 }), [units.x, units.y, units.cx, units.cy]);
+    }
+
+    /// 真ん中に置いた箱は範囲の中にある。
+    #[test]
+    fn a_centered_box_is_inside_the_range(low in -1000i32..1000, width in 0i32..1000, size in 0i32..1000) {
+        prop_assume!(size <= width);
+        let high = low.saturating_add(width);
+        let left = centered(low..high, size).unwrap();
+        prop_assert!(left >= low && left.saturating_add(size) <= high);
+    }
+
+    /// 書体が大きいほど、高さ (負の値) は小さくなる。
+    #[test]
+    fn a_larger_font_is_taller(points in 0u16..1000) {
+        prop_assert!(font_height(points.saturating_add(1)) <= font_height(points));
+    }
+}

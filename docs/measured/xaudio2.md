@@ -56,9 +56,20 @@
   GetParameters を呼ぶ。IXAPOParameters の無い効果には何もせず S_OK。番号の効果が無ければ XAUDIO2_E_INVALID_CALL。
 - sake の扱うのは、ソース声 (周波数の変換を受けないもの)、混ぜる声、主の声の、チャンネルの数を変えない効果。
 
+## 音量メーター (CreateAudioVolumeMeter、guest/xaudiometer.golden)
+
+- IUnknown と IXAPO は同じポインタ、IXAPOParameters は別のポインタで、参照の数は共通。
+- 登録の情報: CLSID {4FC3B166-972A-40CF-BC37-7DB03DB2FBA3}、名前 "VolumeMeter"、旗 0x3F、版 1.0、入出力のバッファは一つずつ。
+- 受ける形式は 32 ビットの単精度で 1〜64 チャンネル、1000〜200000 Hz。相手とチャンネルの数か周波数が違うと XAPO_E_FORMAT_UNSUPPORTED と近い形式 (拡張形式。一拍の秒ごとのバイト数と大きさは尋ねた形式のまま)。チャンネル 0 と 32 ビットでない単精度は E_INVALIDARG。
+- LockForProcess は入出力のチャンネルの数が同じ単精度だけを受ける (周波数は違ってよい)。
+- Process は標本を写さず、出力の旗と拍数に入力のものを書く。ピークは絶対値の最大で NaN を飛ばす。RMS は単精度で順に足した二乗の和を lock の拍数で割った平方根。NaN の標本があれば RMS は NaN。拍数 0 はピーク 0xFFC00000。無音の旗か無効なら 0。
+- GetParameters は大きさを見ず、渡した番地の配列へ書く (NULL は飛ばす)。lock より多いチャンネルの値は初期化していないメモリ、lock していなければ落ちるので、sake はどちらも止まる。
+- 列に付けるとき、出力のチャンネルの数を入力と変えると XAUDIO2_E_INVALID_CALL。
+- 声の列では音量の前の値を測り、無効か停止の後は 0。
+
 ## 残りの作業
 
 - 周波数の変換を受ける声の、音を変えるフィルタ: sake は音が出る時点で止める (`Fault::FilteredSound`)。上の境目の規則が分かるまで、
   差の残る形では入れない。
 - 周波数の変換を受けるソース声の効果と、効果のある声へ変換の要る音を送る形、チャンネルの数を変える効果: sake は止める。
-- XAPOFX と CreateAudioReverb・CreateAudioVolumeMeter の効果。
+- XAPOFX と CreateAudioReverb の効果。
