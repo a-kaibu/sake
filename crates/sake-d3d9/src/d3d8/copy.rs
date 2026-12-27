@@ -3,7 +3,9 @@
 //! 実機 (guest/d3d8init.golden): 同じ形式の別の面の間だけ。矩形はどちらの面からも出られず、行き先の点が無ければ同じ所へ写す。
 
 use sake::win::args::{ComObject, DataLength};
-use super::image::{Shape, Spot, Span, Copying, get_words, load, packing, store};
+use sake_d3d9_core::d3d8::clear::Listed;
+use sake_d3d9_core::d3d8::copy::{Between, Move, settle};
+use super::image::{Spot, Copying, get_words, load, store};
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
 use sake::guest::Va;
@@ -14,9 +16,6 @@ use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
 use sake_raster::geom::{Point, Rect};
 use sake::win::state;
-
-/// 一つの写し: 元の矩形と、行き先の左上。
-type Move = (Rect<i32>, (i32, i32));
 
 /// `count` 個の矩形 `rects` と行き先の点 `points` (0 なら同じ所) を読む。
 ///
@@ -31,7 +30,7 @@ type Move = (Rect<i32>, (i32, i32));
 fn read_moves(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, rects: u32, points: u32, count: u32) -> Result<Vec<Move>, End> {
     let mut moves = Vec::new();
     for index in 0..count {
-        let at = |base: u32, size: u32| index.checked_mul(size).and_then(|skip| base.checked_add(skip)).ok_or(unsupported(api, D3d8Case::UnreadableArgs));
+        let at = |base: u32, size: u32| Listed { base, index, size }.address().ok_or(unsupported(api, D3d8Case::UnreadableArgs));
         let rect: Rect<i32> = abi::read_value(ctx.process(), ctx.env(), Va::new(at(rects, 16)?)).or_unsupported(api, D3d8Case::UnreadableArgs)?;
         let corner = if points == 0 {
             (rect.left, rect.top)
@@ -42,25 +41,6 @@ fn read_moves(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, rects: u32, points
         moves.push((rect, corner));
     }
     Ok(moves)
-}
-
-/// 写し `(rect, corner)` を、塊のバイトと行を単位にした元の矩形と行き先にする。
-///
-/// # 契約
-/// - 拒む: 元か先の面から出るか、空か、塊の境に合わなければ `None`
-/// - 後: 元の矩形 (左右はバイト、上下は塊の行) と、行き先のバイトと行 @test(sake::guests d3d8init::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
-fn settle((rect, corner): Move, from: Shape, into: Shape) -> Option<(Rect<u32>, (u32, u32))> {
-    let moved = rect.moved(Point { x: corner.0.checked_sub(rect.left)?, y: corner.1.checked_sub(rect.top)? })?;
-    let fits = |rect: Rect<i32>, shape: Shape| Span { rect, front: 0, back: 1 }.fits(shape);
-    if !fits(rect, from) || !fits(moved, into) {
-        return None;
-    }
-    let packing = packing(from.format)?;
-    let across = |at: i32| u32::try_from(at).ok()?.div_ceil(packing.side).checked_mul(packing.bytes);
-    let down = |at: i32| Some(u32::try_from(at).ok()?.div_ceil(packing.side));
-    Some((Rect { left: across(rect.left)?, top: down(rect.top)?, right: across(rect.right)?, bottom: down(rect.bottom)? }, (across(moved.left)?, down(moved.top)?)))
 }
 
 /// IDirect3DDevice8::CopyRects。
@@ -94,7 +74,7 @@ pub(super) fn copy_rects(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, rects, coun
     } else {
         read_moves(ctx, API, rects.get(), points.get(), count.0)?
     };
-    let Some(moves) = moves.into_iter().map(|asked| settle(asked, shapes.0, shapes.1)).collect::<Option<Vec<_>>>() else {
+    let Some(moves) = moves.into_iter().map(|asked| settle(asked, Between { from: shapes.0, into: shapes.1 })).collect::<Option<Vec<_>>>() else {
         return Ok(Reply::Return(INVALIDCALL));
     };
     let pixels = load(ctx, API, Spot::Object(source.0))?;

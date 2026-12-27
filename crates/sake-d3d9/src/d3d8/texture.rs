@@ -3,18 +3,18 @@
 //! 実機 (guest/d3d8init.golden・d3d8lock.golden): 段の数 0 は 1x1 までの全ての段。作れない形はどれも D3DERR_INVALIDCALL で NULL を書く。
 //! DEFAULT の動的でないテクスチャは Lock できない。
 
-use sake_num::{Absent, OrAbsent as _};
 pub(super) use sake_d3d9_core::d3d8::update::Layout;
 use sake_save::Save;
 use sake::win::args::{ComObject, D3dFormat, D3dPool, Flags, Index, Number, ValueType};
 use sake_ordered::BTreeMap;
 
 use super::adapter::creatable;
+use sake_d3d9_core::d3d8::texture::{Form, Mips, Offsets, Subresource, USAGE_DYNAMIC};
 use super::image::{Area, Image, Lock, POOL_DEFAULT, POOL_MANAGED, POOL_SCRATCH, POOL_SYSTEMMEM, Place, Shape, Spot, Span, USAGE_RENDERTARGET, lock_spot, packing, put_words, read_span, unlock_spot};
 use super::object::{Kind, Level, new_object, retain};
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
-use sake::guest::{Va, host_len};
+use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d8::cases::D3d8Case;
@@ -22,14 +22,8 @@ use sake::win::ctx::Ctx;
 use sake_d3d9_core::common::Dirty;
 use sake::win::state;
 
-/// D3DUSAGE_DYNAMIC。
-pub(super) const USAGE_DYNAMIC: u32 = 0x200;
-/// 平らなテクスチャと立方体の一辺の限り (D3DCAPS8 の MaxTextureWidth)。
-const EXTENT: u32 = 16384;
 /// 立体のテクスチャの、測った一辺の限り。
 const VOLUME_EXTENT: u32 = 2049;
-/// 立方体の面の数。
-const FACES: u32 = 6;
 
 /// テクスチャの状態。
 #[derive(Debug, Save)]
@@ -67,16 +61,14 @@ impl Texture {
         self.images.first().map(|image| image.shape)
     }
 
-    /// 立方体の面 `face` の `level` 段の番号。
+    /// 段の並び。
     ///
     /// # 契約
-    /// - 拒む: 無い面か段なら `None`
-    /// - 後: [`Self::images`] の番号 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
+    /// - 後: 種類と段の数 @test(sake::guests d3d8init::the_default_host_matches_windows)
     ///
-    /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
-    fn index(&self, face: u32, level: u32) -> Option<usize> {
-        let faces = if self.layout == Layout::Cube { FACES } else { 1 };
-        (face < faces && level < self.levels).then(|| host_len(face.saturating_mul(self.levels).saturating_add(level)))
+    /// 篩型で絞らない: 整数を受け取らない
+    const fn mips(&self) -> Mips {
+        Mips { layout: self.layout, levels: self.levels }
     }
 
     /// 段 `index` の範囲 `span` を書き換えた所に足す。
@@ -91,97 +83,50 @@ impl Texture {
         let Some(shape) = self.first().filter(|shape| shape.pool == POOL_SYSTEMMEM) else {
             return;
         };
-        let levels = host_len(self.levels);
-        for (face, dirty) in self.dirty.iter_mut().enumerate() {
-            if let (true, Some(part)) = (face.saturating_mul(levels) == index, span.within(shape)) {
+        let mips = self.mips();
+        for (face, dirty) in (0..).zip(self.dirty.iter_mut()) {
+            if let (true, Some(part)) = (mips.index(Subresource { face, level: 0 }) == Some(index), span.within(shape)) {
                 dirty.add(shape.area(), part);
             }
         }
     }
 }
 
-/// 作るテクスチャの頼み。
-#[derive(Clone, Copy, Debug)]
-pub(super) struct Form {
-    /// 種類。
-    pub(super) layout: Layout,
-    /// 段の数。0 は全て。
-    pub(super) levels: u32,
-    /// 初めの段の形。
-    pub(super) shape: Shape,
-}
-
-impl Form {
-    /// 作る段の数。
-    ///
-    /// # 契約
-    /// - 拒む: 大きさが 0 か、段が多すぎるか、大きすぎる平らな形か、塊の境に合わない形なら `None`
-    /// - 後: 頼んだ数。0 なら 1x1 までの数 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_level_counts)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
-    pub(super) fn level_count(self) -> Option<u32> {
-        let Shape { format, width, height, depth, .. } = self.shape;
-        let longest = width.max(height).max(depth);
-        let side = packing(format).map(|packing| packing.side).absent(Absent::NotFound, 1);
-        let whole = width > 0 && height > 0 && depth > 0 && longest <= EXTENT && width.is_multiple_of(side) && height.is_multiple_of(side);
-        let most = u32::BITS.saturating_sub(longest.leading_zeros());
-        (whole && self.levels <= most).then_some(if self.levels == 0 { most } else { self.levels })
+/// 使い道と置き場所と形式で作れるか。
+///
+/// # 契約
+/// - 拒む: 測っていない組なら `api` の `End`
+/// - 後: 描く先は DEFAULT だけ、動的は MANAGED でなく、立体は描く先にならず、形式は CheckDeviceFormat の受けるもの。A2R10G10B10・A16B16G16R16・L16 と 110 から 116 の形式は、CheckDeviceFormat が受けても DEFAULT だけ。平らな SCRATCH は画素の並びのある形式の全て @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
+fn allowed(form: Form, api: &'static str) -> Result<bool, End> {
+    let Shape { format, usage, pool, width, height, depth, .. } = form.shape;
+    let unmeasured = unsupported(api, D3d8Case::TextureShape);
+    if form.layout == Layout::Volume && width.max(height).max(depth) > VOLUME_EXTENT {
+        return Err(unmeasured);
     }
-
-    /// 使い道と置き場所と形式で作れるか。
-    ///
-    /// # 契約
-    /// - 拒む: 測っていない組なら `api` の `End`
-    /// - 後: 描く先は DEFAULT だけ、動的は MANAGED でなく、立体は描く先にならず、形式は CheckDeviceFormat の受けるもの。A2R10G10B10・A16B16G16R16・L16 と 110 から 116 の形式は、CheckDeviceFormat が受けても DEFAULT だけ。平らな SCRATCH は画素の並びのある形式の全て @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-    fn allowed(self, api: &'static str) -> Result<bool, End> {
-        let Shape { format, usage, pool, width, height, depth, .. } = self.shape;
-        let unmeasured = unsupported(api, D3d8Case::TextureShape);
-        if self.layout == Layout::Volume && width.max(height).max(depth) > VOLUME_EXTENT {
-            return Err(unmeasured);
-        }
-        let placed = match (usage, pool) {
-            (0, POOL_DEFAULT..=POOL_SCRATCH) | (USAGE_DYNAMIC, POOL_DEFAULT | POOL_SYSTEMMEM) => true,
-            (USAGE_RENDERTARGET, POOL_DEFAULT) => self.layout != Layout::Volume,
-            (USAGE_RENDERTARGET | USAGE_DYNAMIC, POOL_SCRATCH) | (0x201, _) => return Err(unmeasured),
-            _ => false,
-        };
-        let flat = self.layout == Layout::Flat;
-        if matches!(format, 35 | 36 | 81 | 110..=116) && (flat || (placed, pool) == (true, POOL_MANAGED)) {
-            return Ok(placed && pool == POOL_DEFAULT);
-        }
-        let known = creatable((usage & USAGE_RENDERTARGET, self.layout.resource()), format);
-        if !placed {
-            return Ok(false);
-        }
-        let Some(known) = known else { return Err(unmeasured) };
-        match (known, pool) {
-            (true, _) => Ok(true),
-            (false, POOL_DEFAULT..=POOL_SYSTEMMEM) => Ok(false),
-            // 自分のメモリの平らなテクスチャは、アダプタの作れない形式でも、画素の並びがあれば作れる。
-            (false, POOL_SCRATCH) if flat => Ok(packing(format).is_some()),
-            (false, _) => Err(unmeasured),
-        }
+    let placed = match (usage, pool) {
+        (0, POOL_DEFAULT..=POOL_SCRATCH) | (USAGE_DYNAMIC, POOL_DEFAULT | POOL_SYSTEMMEM) => true,
+        (USAGE_RENDERTARGET, POOL_DEFAULT) => form.layout != Layout::Volume,
+        (USAGE_RENDERTARGET | USAGE_DYNAMIC, POOL_SCRATCH) | (0x201, _) => return Err(unmeasured),
+        _ => false,
+    };
+    let flat = form.layout == Layout::Flat;
+    if matches!(format, 35 | 36 | 81 | 110..=116) && (flat || (placed, pool) == (true, POOL_MANAGED)) {
+        return Ok(placed && pool == POOL_DEFAULT);
     }
-
-    /// 全ての段の形。
-    ///
-    /// # 契約
-    /// - 後: 面ごとに、初めの段から辺を半分 (1 まで) にしていった `levels` 段の形 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
-    fn shapes(self, levels: u32) -> Vec<Shape> {
-        let faces = if self.layout == Layout::Cube { FACES } else { 1 };
-        let mut shapes = Vec::new();
-        for _ in 0..faces {
-            for level in 0..levels {
-                let half = |side: u32| side.unbounded_shr(level).max(1);
-                shapes.push(Shape { width: half(self.shape.width), height: half(self.shape.height), depth: half(self.shape.depth), ..self.shape });
-            }
-        }
-        shapes
+    let known = creatable((form.rendered(), form.layout.resource()), format);
+    if !placed {
+        return Ok(false);
+    }
+    let Some(known) = known else { return Err(unmeasured) };
+    match (known, pool) {
+        (true, _) => Ok(true),
+        (false, POOL_DEFAULT..=POOL_SYSTEMMEM) => Ok(false),
+        // 自分のメモリの平らなテクスチャは、アダプタの作れない形式でも、画素の並びがあれば作れる。
+        (false, POOL_SCRATCH) if flat => Ok(packing(format).is_some()),
+        (false, _) => Err(unmeasured),
     }
 }
 
@@ -201,13 +146,12 @@ fn create(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, form: Form,
         put_words(ctx, api, out, &[0])?;
         return Ok(Reply::Return(INVALIDCALL));
     };
-    if !form.allowed(api)? {
+    if !allowed(form, api)? {
         put_words(ctx, api, out, &[0])?;
         return Ok(Reply::Return(INVALIDCALL));
     }
     let (images, memory) = place_levels(ctx, form, levels)?;
-    let faces = if form.layout == Layout::Cube { FACES } else { 1 };
-    let dirty = (0..faces).map(|_| Dirty::all(form.shape.area())).collect();
+    let dirty = (0..form.layout.faces()).map(|_| Dirty::all(form.shape.area())).collect();
     let texture = Texture { layout: form.layout, levels, images, memory, lod: 0, dirty, handed: BTreeMap::new() };
     let made = new_object(ctx, 1, Some(this), Kind::Texture(texture))?;
     put_words(ctx, api, out, &[made])?;
@@ -227,21 +171,16 @@ fn create(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, form: Form,
 fn place_levels(ctx: &mut Ctx<'_, '_, D3d8>, form: Form, levels: u32) -> Result<(Vec<Image>, Option<Va>), End> {
     let shapes = form.shapes(levels);
     let mut images = Vec::with_capacity(shapes.len());
-    if (form.shape.pool, form.shape.usage & USAGE_DYNAMIC) == (POOL_DEFAULT, 0) {
+    if form.is_hosted() {
         for shape in shapes {
             images.push(Image::hosted(shape)?);
         }
         return Ok((images, None));
     }
-    let mut offsets = Vec::with_capacity(shapes.len());
-    let mut total: u32 = 0;
-    for shape in &shapes {
-        offsets.push(total);
-        total = total.checked_add(shape.bytes().ok_or(state("面のバイト数"))?).ok_or(state("テクスチャのバイト数"))?;
-    }
-    let base = ctx.surface_memory(total)?;
-    for (shape, offset) in shapes.into_iter().zip(offsets) {
-        images.push(Image::new(shape, Place::Guest(base.checked_add(offset).ok_or(state("テクスチャの段の番地"))?)));
+    let offsets = Offsets::of(&shapes).ok_or(state("テクスチャのバイト数"))?;
+    let base = ctx.surface_memory(offsets.total)?;
+    for (shape, address) in shapes.into_iter().zip(offsets.at(base.get())) {
+        images.push(Image::new(shape, Place::Guest(Va::new(address.ok_or(state("テクスチャの段の番地"))?))));
     }
     Ok((images, Some(base)))
 }
@@ -319,7 +258,7 @@ pub(super) fn get_level_count(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)
 pub(super) fn get_level_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, level, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DTexture8::GetLevelDesc";
     let texture = ctx.dll().texture(API, this.0)?;
-    let Some(image) = texture.index(0, level.0).and_then(|index| texture.images.get(index)) else {
+    let Some(image) = texture.mips().index(Subresource { face: 0, level: level.0 }).and_then(|index| texture.images.get(index)) else {
         return Ok(Reply::Return(INVALIDCALL));
     };
     let words = if texture.layout == Layout::Volume { image.shape.volume_desc().ok_or(state("面のバイト数"))? } else { image.shape.surface_desc(image.shape.bytes().ok_or(state("面のバイト数"))?) };
@@ -339,7 +278,7 @@ pub(super) fn get_level_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, level, out): (C
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, u32, u32, u32) -> Result<Reply, End>)]
 fn hand(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, face: u32, level: u32, out: u32) -> Result<Reply, End> {
     let texture = ctx.dll().texture(api, this)?;
-    let Some(index) = texture.index(face, level) else {
+    let Some(index) = texture.mips().index(Subresource { face, level }) else {
         put_words(ctx, api, out, &[0])?;
         return Ok(Reply::Return(INVALIDCALL));
     };
@@ -399,8 +338,8 @@ pub(super) fn get_cube_map_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, face, lev
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va, Va, Flags)) -> Result<Reply, End>)]
 pub(super) fn lock_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, level, out, part, flags): (ComObject, Index, Va, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DTexture8::LockRect";
-    let index = ctx.dll().texture(API, this.0)?.index(0, level.0).ok_or(unsupported(API, D3d8Case::LevelIndex))?;
-    Ok(Reply::Return(lock_spot(ctx, API, Lock { spot: Spot::Level(Level { texture: this.0, index }), out: out.get(), part: part.get(), flags: flags.0 })?))
+    let level = flat_level(ctx.dll(), API, this.0, level.0)?;
+    Ok(Reply::Return(lock_spot(ctx, API, Lock { spot: Spot::Level(level), out: out.get(), part: part.get(), flags: flags.0 })?))
 }
 
 /// IDirect3DTexture8::UnlockRect — 立体の UnlockBox も同じ。
@@ -415,8 +354,21 @@ pub(super) fn lock_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, level, out, part,
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index)) -> Result<Reply, End>)]
 pub(super) fn unlock_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, level): (ComObject, Index)) -> Result<Reply, End> {
     const API: &str = "IDirect3DTexture8::UnlockRect";
-    let index = ctx.dll().texture(API, this.0)?.index(0, level.0).ok_or(unsupported(API, D3d8Case::LevelIndex))?;
-    Ok(Reply::Return(unlock_spot(ctx.dll_mut(), API, Spot::Level(Level { texture: this.0, index }))?))
+    let level = flat_level(ctx.dll(), API, this.0, level.0)?;
+    Ok(Reply::Return(unlock_spot(ctx.dll_mut(), API, Spot::Level(level))?))
+}
+
+/// 平らか立体のテクスチャ `this` の `level` 番目の段。
+///
+/// # 契約
+/// - 拒む: テクスチャでないか、無い段 (実機は落ちる) なら `api` の `End`
+/// - 後: 段の場所 @test(sake::guests d3d8lock::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+fn flat_level(d3d: &D3d8, api: &'static str, this: u32, level: u32) -> Result<Level, End> {
+    let index = d3d.texture(api, this)?.mips().index(Subresource { face: 0, level }).ok_or(unsupported(api, D3d8Case::LevelIndex))?;
+    Ok(Level { texture: this, index })
 }
 
 /// 立方体のテクスチャ `this` の、面 `face` の `level` 番目の段。
@@ -429,10 +381,10 @@ pub(super) fn unlock_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, level): (ComObj
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn face_level(d3d: &D3d8, api: &'static str, this: u32, face: u32, level: u32) -> Result<Option<Spot>, End> {
     let texture = d3d.texture(api, this)?;
-    if face >= FACES {
+    if face >= Layout::Cube.faces() {
         return Ok(None);
     }
-    let index = texture.index(face, level).ok_or(unsupported(api, D3d8Case::LevelIndex))?;
+    let index = texture.mips().index(Subresource { face, level }).ok_or(unsupported(api, D3d8Case::LevelIndex))?;
     Ok(Some(Spot::Level(Level { texture: this, index })))
 }
 
@@ -484,7 +436,7 @@ pub(super) fn unlock_cube(ctx: &mut Ctx<'_, '_, D3d8>, (this, face, level): (Com
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, u32, u32) -> Result<Reply, End>)]
 fn add_dirty(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, face: u32, part: u32) -> Result<Reply, End> {
     let texture = ctx.dll().texture(api, this)?;
-    let index = texture.index(face, 0).ok_or(unsupported(api, D3d8Case::LevelIndex))?;
+    let index = texture.mips().index(Subresource { face, level: 0 }).ok_or(unsupported(api, D3d8Case::LevelIndex))?;
     let (shape, volume) = (texture.first().ok_or(state("段の無いテクスチャ"))?, texture.layout == Layout::Volume);
     let span = read_span(ctx, api, part, shape, volume)?;
     if part != 0 && !span.fits(shape) {
@@ -526,7 +478,7 @@ pub(super) fn add_dirty_rect(ctx: &mut Ctx<'_, '_, D3d8>, (this, part): (ComObje
 pub(super) fn add_dirty_cube(ctx: &mut Ctx<'_, '_, D3d8>, (this, face, part): (ComObject, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DCubeTexture8::AddDirtyRect";
     ctx.dll().texture(API, this.0)?;
-    if face.0 >= FACES {
+    if face.0 >= Layout::Cube.faces() {
         return Ok(Reply::Return(INVALIDCALL));
     }
     add_dirty(ctx, API, this.0, face.0, part.get())

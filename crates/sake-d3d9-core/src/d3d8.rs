@@ -2,6 +2,8 @@
 
 pub mod block;
 pub mod clear;
+pub mod copy;
+pub mod cursor;
 pub mod declared;
 pub mod depth;
 pub mod feed;
@@ -14,4 +16,5 @@ pub mod shading;
 #[cfg(kani)]
 mod proofs;
 pub mod state;
+pub mod texture;
 pub mod update;

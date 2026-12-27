@@ -7,7 +7,7 @@ use sake_save::Save;
 use sake::win::args::{ComObject, D3dFormat, D3dPool, DataLength, Flags, Offset};
 use super::image::{POOL_MANAGED, POOL_SYSTEMMEM, put_words};
 use super::object::{Kind, new_object};
-use super::texture::USAGE_DYNAMIC;
+use sake_d3d9_core::d3d8::texture::USAGE_DYNAMIC;
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
 use sake::guest::Va;

@@ -36,7 +36,7 @@ fn read_parts(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, rects: u32, count:
     }
     let mut parts = Vec::new();
     for index in 0..count {
-        let at = Listed { rects, index }.address().ok_or(unsupported(api, D3d8Case::UnreadableArgs))?;
+        let at = Listed { base: rects, index, size: 16 }.address().ok_or(unsupported(api, D3d8Case::UnreadableArgs))?;
         let rect: Rect<i32> = abi::read_value(ctx.process(), ctx.env(), Va::new(at)).or_unsupported(api, D3d8Case::UnreadableArgs)?;
         parts.push(clipped(rect, window));
     }

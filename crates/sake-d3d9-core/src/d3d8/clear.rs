@@ -55,26 +55,28 @@ pub fn window(state: &State, bounds: Rect<u32>) -> Rect<u32> {
     view.intersect(bounds)
 }
 
-/// ゲストの D3DRECT の並びの中の一つ。
+/// ゲストの配列の中の一つ (D3DRECT と POINT)。
 #[derive(Clone, Copy, Debug)]
 pub struct Listed {
     /// 並びの先頭の番地。
-    pub rects: u32,
+    pub base: u32,
     /// 何番目か。
     pub index: u32,
+    /// 一つのバイト数。
+    pub size: u32,
 }
 
 impl Listed {
-    /// その矩形の番地。
+    /// その番地。
     ///
     /// # 契約
     /// - 拒む: 32 ビットの番地に収まらなければ `None`
-    /// - 後: 先頭から 16 バイトずつ @test(sake_d3d9_core::d3d8::clear::tests::rects_are_sixteen_bytes_apart)
+    /// - 後: 先頭から一つのバイト数ずつ @test(sake_d3d9_core::d3d8::clear::tests::items_follow_each_other)
     ///
     /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
     #[must_use]
     pub fn address(self) -> Option<u32> {
-        self.index.checked_mul(16).and_then(|skip| self.rects.checked_add(skip))
+        self.index.checked_mul(self.size).and_then(|skip| self.base.checked_add(skip))
     }
 }
 

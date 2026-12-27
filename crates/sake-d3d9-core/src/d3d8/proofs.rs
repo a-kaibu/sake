@@ -1,5 +1,8 @@
 //! 状態の番号と、面の形と Lock の範囲の証明: 初めの値の語の数、塊の種類の覚える状態、画素の並び、旗、収まる範囲、面の記述。Windows 実機との照合は guest/d3d8state.c と d3d8lock.c の縦断試験。
 
+use super::cursor::scaled;
+use super::texture::Form;
+use super::update::Layout;
 use super::image::{Area, LockFlags, Manner, Shape, Span, packing, takes_flags};
 use super::shading::{code_tail, declaration_tail};
 use super::state::Key;
@@ -139,4 +142,29 @@ fn d3d8_dirty_levels() {
     assert!(made.right <= shape.width * 4 && made.bottom <= shape.height);
     assert!(made.left <= made.right);
     assert!(at >= shape.width || (made.left <= at * 4 && at * 4 < made.right));
+}
+
+/// 段の数は、最後の段で一番長い辺が初めて 1 になる数まで。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d8_level_counts() {
+    let asked: u32 = kani::any();
+    let shape = Shape { format: kani::any(), usage: 0, pool: 0, samples: 0, width: kani::any(), height: kani::any(), depth: kani::any() };
+    let longest = shape.width.max(shape.height).max(shape.depth);
+    if let Some(levels) = (Form { layout: Layout::Flat, levels: asked, shape }).level_count() {
+        assert!((1..=15).contains(&levels));
+        assert!(longest >> (levels - 1) >= 1);
+        assert!(asked == levels || (asked == 0 && longest >> levels == 0));
+    }
+}
+
+/// 大きさが 2 の冪のどの絵でも、絵の中の指す所と印の画素は、印の中と絵の中へ写る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d8_cursor_spots() {
+    let side = 1u32 << (kani::any::<u32>() % 14);
+    let at: u32 = kani::any();
+    let inside = |at: u32, to: u32, from: u32| scaled(at, to, from).is_some_and(|spot| spot < to);
+    assert!(at >= side || inside(at, 32, side));
+    assert!(at >= 32 || inside(at, side, 32));
 }
