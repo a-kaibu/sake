@@ -26,6 +26,11 @@ typedef struct {
 IMPORT HRESULT WINAPI D3DXCreateFontW(void *device, INT height, UINT width, UINT weight, UINT mips, BOOL italic,
                                       DWORD charset, DWORD precision, DWORD quality, DWORD pitch, const WCHAR *face,
                                       void **font);
+IMPORT HRESULT WINAPI D3DXCreateFontA(void *device, INT height, UINT width, UINT weight, UINT mips, BOOL italic,
+                                      DWORD charset, DWORD precision, DWORD quality, DWORD pitch, const char *face,
+                                      void **font);
+IMPORT HRESULT WINAPI D3DXCreateFontIndirectA(void *device, const void *description, void **font);
+IMPORT HRESULT WINAPI D3DXCreateFontIndirectW(void *device, const void *description, void **font);
 IMPORT BOOL WINAPI GetTextMetricsW(HDC dc, void *metrics);
 IMPORT HGDIOBJ WINAPI GetCurrentObject(HDC dc, UINT type);
 IMPORT int WINAPI GetObjectW(HGDIOBJ object, int size, void *to);
@@ -198,12 +203,79 @@ static void one_font(INT height, UINT weight, UINT mips, DWORD quality, const WC
     plain_font("Release", 2);
 }
 
+/* IUnknown、ID3DXFont、ほかの IID。 */
+static void asked_interfaces(void) {
+    static const DWORD ids[3][4] = {{0, 0, 0x000000C0u, 0x46000000u},
+                                    {0xD79DBB70u, 0x4D365F21u, 0x52FFC2BBu, 0xDC3C215Cu},
+                                    {0xD79DBB71u, 0x4D365F21u, 0x52FFC2BBu, 0xDC3C215Cu}};
+    DWORD i;
+    for (i = 0; i < 3; i++) {
+        void *got = (void *)&device;
+        said("QueryInterface", METHOD(font, 0, WORLD)(font, ids[i], &got));
+        put(got == font ? "same font\r\n" : got == NULL ? "null\r\n" : "other\r\n");
+        if (got == font) {
+            plain_font("Release", 2);
+        }
+    }
+}
+
+/* ANSI の問い合わせ。 */
+static void queried_ansi(void) {
+    DWORD description[14];
+    DWORD metrics[14];
+    fill(description, 0xAAAAAAAAu, 14);
+    said("GetDescA", METHOD(font, 4, FONT_OUT)(font, description));
+    words("description", description, 14);
+    fill(metrics, 0, 14);
+    put("GetTextMetricsA = ");
+    put_hex((DWORD)((BOOL(WINAPI *)(void *, void *))(*(void ***)font)[6])(font, metrics));
+    put("\r\n");
+    words("metrics", metrics, 14);
+}
+
+static void finished(HRESULT hr) {
+    said("Create", hr);
+    if (font != NULL) {
+        queried();
+        queried_ansi();
+        plain_font("Release", 2);
+        font = NULL;
+    }
+}
+
+static void other_creations(void) {
+    static const struct {
+        INT height;
+        UINT width, weight, mips;
+        BOOL italic;
+        unsigned char charset, precision, quality, pitch;
+        char face[32];
+    } narrow = {20, 8, 700, 2, 1, 0, 3, 1, 2, "Tahoma"};
+    static const Description wide = {-13, 0, 400, 3, 0, 1, 0, 5, 0, L"Courier New"};
+    void *held = NULL;
+    finished(D3DXCreateFontA(&device, 16, 0, 400, 1, 0, 1, 0, 0, 0, "Arial", &font));
+    finished(D3DXCreateFontIndirectA(&device, &narrow, &font));
+    finished(D3DXCreateFontIndirectW(&device, &wide, &font));
+    finished(D3DXCreateFontW(&device, 0, 0, 0, 1, 0, 0, 0, 0, 0, L"", &font));
+    finished(D3DXCreateFontW(&device, 12, 0, 400, 1, 0, 1, 0, 0, 0, L"No Such Face", &font));
+    said("Create no device", D3DXCreateFontW(NULL, 12, 0, 400, 1, 0, 1, 0, 0, 0, L"Arial", &held));
+    said("Create no out", D3DXCreateFontW(&device, 12, 0, 400, 1, 0, 1, 0, 0, 0, L"Arial", NULL));
+    said("CreateIndirect no description", D3DXCreateFontIndirectW(&device, NULL, &held));
+    said("Create", D3DXCreateFontW(&device, 12, 0, 400, 1, 0, 1, 0, 0, 0, L"Arial", &font));
+    asked_interfaces();
+    said("GetDevice null", METHOD(font, 3, FONT_OUT)(font, NULL));
+    said("GetDescW null", METHOD(font, 5, FONT_OUT)(font, NULL));
+    said("GetDescA null", METHOD(font, 4, FONT_OUT)(font, NULL));
+    plain_font("Release", 2);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     page = 4; /* 能力: テクスチャは 4096 まで、2 の冪の制限なし。 */
     one_font(14, 400, 1, 0, L"Arial");
     one_font(-24, 700, 0, 4, L"Tahoma");
     one_font(32, 400, 1, 3, L"Arial");
+    other_creations();
     put("d3dxfont: end\r\n");
     ExitProcess(42);
 }
