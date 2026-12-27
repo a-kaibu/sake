@@ -3223,6 +3223,27 @@ static void inet_events(void) {
     call4(CALL_WAIT4, (word)child, 0, 0, 0);
 }
 
+// 標準入力と標準出力を epoll で見張る。
+static void watched_input(void) {
+    static char room[64];
+    int poll = (int)call3(CALL_EPOLL_CREATE1, 0, 0, 0);
+    number("add", watched(poll, 1, 0, POLL_IN, 60));
+    harvested("early", poll, 8, 0);
+    harvested("arrived", poll, 8, -1);
+    harvested("still", poll, 8, 0);
+    number("read", call3(CALL_READ, 0, (word)room, sizeof room));
+    harvested("drained", poll, 8, 0);
+    watched(poll, 3, 0, POLL_IN | EDGE, 61);
+    harvested("edge", poll, 8, -1);
+    harvested("edge told", poll, 8, 0);
+    number("read", call3(CALL_READ, 0, (word)room, sizeof room));
+    harvested("closed", poll, 8, -1);
+    watched(poll, 2, 0, 0, 0);
+    number("output", watched(poll, 1, 1, POLL_OUT, 62));
+    harvested("writable", poll, 8, 0);
+    watched(poll, 2, 1, 0, 0);
+}
+
 static void internet_reuse(void) {
     for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
     int first = (int)call3(CALL_SOCKET, 2, 1, 0), second = (int)call3(CALL_SOCKET, 2, 1, 0);
@@ -4763,6 +4784,7 @@ int start(word *stack) {
     else if (same(scene, "events")) event_polls();
     else if (same(scene, "socket_events")) socket_events();
     else if (same(scene, "inet_events")) inet_events();
+    else if (same(scene, "watched_input")) watched_input();
     else if (same(scene, "maps")) mapped_files();
     else if (same(scene, "paths")) path_opens();
     else if (same(scene, "mount_table")) mount_table();

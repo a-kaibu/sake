@@ -128,6 +128,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
         }
         self.input.consume(done);
+        self.disk.fed.take(done);
         Ok(len64(done))
     }
 
