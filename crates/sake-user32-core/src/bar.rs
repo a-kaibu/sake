@@ -106,6 +106,55 @@ pub fn track_fills(inside: Area, range: Extent, window: Rgb) -> Option<Vec<Fill>
     Some(fills)
 }
 
+/// 内側の矩形 `inside` の下端に置く、範囲 `range` の横の棒の塗り。`window` はウィンドウの色。地の一番上の行は、右の矢印の場所を
+/// 除いてウィンドウの色 (Windows 実機 guest/childframe.golden)。
+///
+/// # 契約
+/// - 拒む: [`thumb`] の拒むもの、幅が 32 ビットの符号なしに収まらないものは `None`
+/// - 後: 棒の地と一番上の行、つまみ、つまみの両端の列の順 @test(the_lying_thumb_stays_between_the_arrows) @test(sake::guests childframe::the_default_host_matches_windows)
+#[must_use]
+pub fn lying_fills(inside: Area, range: Extent, window: Rgb) -> Option<Vec<Fill>> {
+    let track = Area { top: inside.bottom.saturating_sub(i64::from(SM_CXVSCROLL)), ..inside };
+    let length = thumb(u32::try_from(track.right.saturating_sub(track.left)).ok()?, range)?;
+    let white = Area { right: track.right.saturating_sub(i64::from(ARROW)), bottom: track.top.saturating_add(1), ..track };
+    let mut fills = vec![(track, TRACK), (white, window)];
+    let (left, top) = (track.left.saturating_add(i64::from(ARROW)), track.top.saturating_add(THUMB_LEFT));
+    let last = left.saturating_add(i64::from(length)).saturating_sub(1);
+    fills.push((Area { left, top, right: last.saturating_add(1), bottom: top.saturating_add(2) }, THUMB));
+    for (column, tip) in [left, last].into_iter().zip(TIPS) {
+        fills.push((Area { left: column, top, right: column.saturating_add(1), bottom: top.saturating_add(2) }, tip));
+    }
+    Some(fills)
+}
+
+/// 縁と横の棒の色。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Inks {
+    /// 縁の色 (COLOR_WINDOWFRAME)。
+    pub frame: Rgb,
+    /// ウィンドウの色 (COLOR_WINDOW)。
+    pub window: Rgb,
+}
+
+/// WS_BORDER と WS_HSCROLL を持つ子の、ウィンドウの矩形 `whole` の非クライアントの塗り: 1 画素の縁と、縁の内側の下の横の棒
+/// ([`lying_fills`])。
+///
+/// # 契約
+/// - 拒む: [`lying_fills`] の拒むものは `None`
+/// - 後: 上下左右の縁と、横の棒の並び @test(the_border_and_the_lying_bar_stay_inside) @test(sake::guests childframe::the_default_host_matches_windows)
+#[must_use]
+pub fn bordered_fills(whole: Area, range: Extent, inks: Inks) -> Option<Vec<Fill>> {
+    let inside = Area { left: whole.left.saturating_add(1), top: whole.top.saturating_add(1), right: whole.right.saturating_sub(1), bottom: whole.bottom.saturating_sub(1) };
+    let mut fills = vec![
+        (Area { bottom: inside.top, ..whole }, inks.frame),
+        (Area { top: inside.bottom, ..whole }, inks.frame),
+        (Area { right: inside.left, ..whole }, inks.frame),
+        (Area { left: inside.right, ..whole }, inks.frame),
+    ];
+    fills.extend(lying_fills(inside, range, inks.window)?);
+    Some(fills)
+}
+
 /// クライアントの矩形 `client` の右と下の、動かせない縦と横の棒の塗り。`window` はウィンドウの色。
 ///
 /// # 契約

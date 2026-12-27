@@ -75,7 +75,11 @@ pub(crate) fn own_frame<'a>(ctx: &'a Ctx<'_, '_, User>, api: &'static str, at: A
     if window.thread != at.thread {
         return Err(unsupported(api, User32Case::OtherThreadsWindow));
     }
-    crate::frame::window_insets(api, crate::frame::era(api, ctx.core())?, window)?;
+    if matches!(window.family, crate::Family::Child { .. }) {
+        crate::child::insets(window.style, window.ex_style).map_err(|case| unsupported(api, case))?;
+    } else {
+        crate::frame::window_insets(api, crate::frame::era(api, ctx.core())?, window)?;
+    }
     Ok(window)
 }
 

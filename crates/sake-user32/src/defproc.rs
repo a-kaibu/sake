@@ -343,6 +343,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         super::iconic::WM_QUERYOPEN => Ok(Reply::Return(TRUE)),
         WM_NCACTIVATE => nc_activate(ctx, handle, wparam.0),
         WM_NCPAINT if ctx.dll().window(hwnd.0).is_some_and(|window| window.visible() && super::menu::init::has_row(ctx.dll(), window)) => nc_paint_menu(ctx, api, handle, wparam.0),
+        WM_NCPAINT if ctx.dll().window(hwnd.0).is_some_and(super::child::framed_itself) => super::child::paint_frame(ctx, api, handle),
         WM_ACTIVATE if wparam.0 & 0xFFFF != 0 => {
             if ctx.dll().desktop.activation.active() != Some(handle) {
                 return Err(unsupported(api, User32Case::ActivateInactiveWindow));

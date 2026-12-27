@@ -1,7 +1,7 @@
 /*
- * 縁と縦横のスクロールバーのある子のウィンドウ (user32)。
+ * 縁と横のスクロールバーのある子のウィンドウ (user32)。
  *
- * Castle of the Winds の本体の地図の窓 (WS_CHILD・WS_BORDER・WS_HSCROLL・WS_VSCROLL・WS_CLIPSIBLINGS・WS_CLIPCHILDREN) の形。
+ * Castle of the Winds の本体の地図の窓 (WS_CHILD・WS_BORDER・WS_HSCROLL・WS_CLIPSIBLINGS・WS_CLIPCHILDREN) の形。
  * 隠れた子を作り、届くメッセージと長方形を書き、範囲を決めて見せて、子の長方形の画素を行ごとに色と続く数で書く (前の行と同じなら =)。
  */
 #include "winlog.h"
@@ -146,11 +146,13 @@ void entry(void) {
     name_next(1, "child");
     child = CreateWindowExA(0, "SakeChildFrame", "child", 0x46900000u, 10, 10, 80, 64, owner, (HMENU)7, module, NULL);
     call_end("child", child != NULL);
-    call_begin("range");
-    SetScrollRange(child, 1, 0, 100, FALSE);
-    SetScrollRange(child, 0, 0, 100, FALSE);
-    SetScrollPos(child, 1, 30, FALSE);
-    call_end("range", 1);
+    /* 本体は先に、無い縦の棒へ空の範囲を置く。 */
+    call_begin("vertical");
+    call_end("vertical", SetScrollRange(child, 1, 0, 0, FALSE));
+    call_begin("horizontal");
+    call_end("horizontal", SetScrollRange(child, 0, 0, 100, FALSE));
+    put_value("style", (DWORD)GetWindowLongA(child, GWL_STYLE));
+    put("\r\n");
     call_begin("show");
     ShowWindow(child, 5);
     call_end("show", 1);

@@ -218,7 +218,8 @@ fn placing(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Result<Opt
     }
     super::paint::own(ctx, api, hwnd.0)?;
     let window = super::menu::set::own_frame(ctx, api, at, hwnd.0)?;
-    if !super::frame::captioned(window.style) || window.visible() || super::frame::modal_window(Styles { style: window.style & !(WS_HSCROLL | WS_VSCROLL), ex_style: window.ex_style }) {
+    let child = window.style & WS_CHILD != 0;
+    if !super::frame::captioned(window.style) && !child || window.visible() || super::frame::modal_window(Styles { style: window.style & !(WS_HSCROLL | WS_VSCROLL), ex_style: window.ex_style }) {
         return Err(unsupported(api, User32Case::ScrollOtherWindow));
     }
     if super::menu::init::has_row(ctx.dll(), window) {
@@ -298,7 +299,14 @@ fn set_scroll_range(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, min, max, _): (Hwnd
     let (min, max) = (min.0.cast_signed(), max.0.cast_signed());
     let old = scroll.memory.shown().absent(Absent::Unset, Ranges::DEFAULT).get(side);
     let Some(range) = (Range { min, max, ..old }).fitted() else { return ctx.fail(WinError::INVALID_SCROLLBAR_RANGE, FALSE) };
-    let settled = scroll.settle(How::Range, side, range, style).map_err(|case| unsupported(API, refused(case)))?;
+    let mut settled = scroll.settle(How::Range, side, range, style).map_err(|case| unsupported(API, refused(case)))?;
+    if style & WS_CHILD != 0 {
+        // 隠れた子は、バーの出し入れの無い置き方だけを測った: 最後のエラーは 0 で、題名の欄は描き直さない (guest/childframe.golden)。
+        if settled.style != style {
+            return Err(unsupported(API, User32Case::ScrollOtherWindow));
+        }
+        settled = Settled { error: Some(LastError::Success), draws: 0, ..settled };
+    }
     put(ctx, API, hwnd, &settled, false, Done::Value(TRUE))
 }
 
@@ -312,6 +320,9 @@ fn set_scroll_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, pos, _): (Hwnd, Scrol
     const API: &str = "SetScrollPos";
     let Some(side) = Side::of(bar.0) else { return Err(unsupported(API, User32Case::ScrollOtherBar)) };
     let Some((scroll, style)) = placing(ctx, API, hwnd)? else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0)) };
+    if style & WS_CHILD != 0 {
+        return Err(unsupported(API, User32Case::ScrollOtherWindow));
+    }
     if scroll.memory == Memory::Absent {
         return ctx.fail(WinError::NO_SCROLLBARS, 0);
     }
@@ -402,6 +413,20 @@ pub(super) fn hold(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, vertical: Extent, ho
 pub(super) fn held(window: &Window) -> Option<Extent> {
     let Memory::Held(ranges) = remembered(window).memory else { return None };
     match ranges.vertical {
+        Range { min: 0, max, page, pos: 0 } => u32::try_from(max).ok().map(|max| Extent { max, page }),
+        Range { .. } => None,
+    }
+}
+
+/// `window` の横の棒の範囲。
+///
+/// # 契約
+/// - 拒む: 範囲が無いか、最小か位置が 0 でなければ `None`
+/// - 後: その範囲 @test(sake::guests childframe::the_default_host_matches_windows)
+#[must_use]
+pub(super) fn held_across(window: &Window) -> Option<Extent> {
+    let Memory::Held(ranges) = remembered(window).memory else { return None };
+    match ranges.horizontal {
         Range { min: 0, max, page, pos: 0 } => u32::try_from(max).ok().map(|max| Extent { max, page }),
         Range { .. } => None,
     }
