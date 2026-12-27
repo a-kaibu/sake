@@ -287,7 +287,9 @@ fn toward(from_value: vec4<u32>, to: vec4<u32>, share: i32, scaled: bool) -> vec
     }
     let a = bitcast<vec4<f32>>(from_value);
     let b = bitcast<vec4<f32>>(to);
-    return bitcast<vec4<u32>>(a + (b - a) * (f32(share) / 256.0));
+    // 積を語にしてから足す。積と和を一度に丸める命令にまとめられると、CPU の二度の丸めと違う答えになる。
+    let product = bitcast<vec4<u32>>((b - a) * (f32(share) / 256.0));
+    return bitcast<vec4<u32>>(a + bitcast<vec4<f32>>(product));
 }
 
 fn level_sample(view: View, picker: Picker, level: u32, u: f32, v: f32, blends: bool, scaled: bool) -> vec4<u32> {

@@ -26,6 +26,9 @@ mod report;
 use self::report::{Echo, case};
 
 mod shaping;
+mod sheets;
+
+use self::sheets::sheets;
 
 use self::shaping::shaped;
 
@@ -173,54 +176,6 @@ fn tried(runner: &mut TestRunner) -> String {
     }
     let body = "let single = tested_single(vec4<u32>(inputs[2][0][l], inputs[2][1][l], inputs[2][2][l], inputs[2][3][l]), inputs[0][0][l], inputs[0][1][l] != 0u, vec2<u32>(inputs[0][2][l], inputs[0][3][l])); let short_test = tested_short(vec4<u32>(inputs[3][0][l], inputs[3][1][l], inputs[3][2][l], inputs[3][3][l]), inputs[0][0][l], vec2<u32>(inputs[1][0][l], 0u)); outputs[0][0][l] = u32(single.drawn); outputs[0][1][l] = single.pixel.x; outputs[0][2][l] = single.pixel.y; outputs[1][0][l] = u32(short_test.drawn); outputs[1][1][l] = short_test.pixel.x;";
     called(body, &inputs, &want)
-}
-
-/// 一つのテクスチャを一つの取り方で標本する。
-#[derive(Debug)]
-pub(super) struct Sheets {
-    pub(super) texture: Texture,
-    pub(super) bytes: Vec<u8>,
-    pub(super) sampler: Sampler,
-}
-
-impl Sampling for Sheets {
-    fn sample(&self, _view: usize, _sampler: usize, at: &Register, level: Level<'_>) -> Register {
-        self.texture.sample(&self.bytes, &self.sampler, at, level)
-    }
-}
-
-pub(super) fn sheets() -> impl Strategy<Value = Sheets> {
-    let texels = proptest::sample::select(vec![
-        Texels::Octets(Octets::Rgba), Texels::Octets(Octets::Bgra), Texels::Octets(Octets::Bgrx), Texels::Octets(Octets::Alpha), Texels::Octets(Octets::Red), Texels::Octets(Octets::Pair),
-        Texels::Wide(Wide::SrgbRgba), Texels::Wide(Wide::SrgbBgra), Texels::Wide(Wide::Ten), Texels::Wide(Wide::Word1), Texels::Wide(Wide::Word2), Texels::Wide(Wide::Word4),
-        Texels::Wide(Wide::Half1), Texels::Wide(Wide::Half2), Texels::Wide(Wide::Half4), Texels::Wide(Wide::Single1), Texels::Wide(Wide::Single2), Texels::Wide(Wide::Single4),
-        Texels::Packed(Block::Cut), Texels::Packed(Block::Listed), Texels::Packed(Block::Mixed),
-    ]);
-    let size = (1u16..7, 1u16..7, 1usize..4);
-    let blends = proptest::array::uniform3(any::<bool>());
-    let reaches = proptest::array::uniform2(proptest::sample::select(vec![Reach::Wrap, Reach::Mirror, Reach::Clamp, Reach::Border, Reach::Once]));
-    let range = (-2.0f32..3.0, -1.0f32..6.0);
-    let border = proptest::array::uniform4(-0.5f32..1.5);
-    (texels, size, blends, reaches, (-2.0f32..2.0, range), border, proptest::collection::vec(any::<u8>(), 2048)).prop_map(
-        |(texels, (width, height, count), blends, reach, (bias, (least, most)), border, noise)| {
-            let (mut levels, mut offset) = (Vec::new(), 0usize);
-            for level in 0..count {
-                let (width, height) = ((width >> level).max(1), (height >> level).max(1));
-                let (row, rows) = match texels {
-                    Texels::Octets(Octets::Rgba | Octets::Bgra | Octets::Bgrx) => (usize::from(width).saturating_mul(4), usize::from(height)),
-                    Texels::Octets(Octets::Pair) => (usize::from(width).saturating_mul(2), usize::from(height)),
-                    Texels::Octets(Octets::Alpha | Octets::Red) => (usize::from(width), usize::from(height)),
-                    Texels::Wide(kind) => (usize::from(width).saturating_mul(kind.size()), usize::from(height)),
-                    Texels::Packed(kind) => (usize::from(width.div_ceil(4)).saturating_mul(kind.size()), usize::from(height.div_ceil(4))),
-                };
-                levels.push(Slab { offset, row, width, height });
-                offset = offset.saturating_add(row.saturating_mul(rows));
-            }
-            let bytes = noise.iter().copied().take(offset).collect();
-            let texture = Texture { memory: Contents::of(Vec::new()), texels, levels };
-            Sheets { texture, bytes, sampler: Sampler { blends, reach, bias, range: [least, most], border } }
-        },
-    )
 }
 
 /// 座標と段の語。テクスチャの中と外の近くが多い。
