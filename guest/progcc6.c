@@ -69,20 +69,20 @@ static void settle(void) {
     }
 }
 
-/* 棒の光 (部品 8) と明るくする絵 (部品 7) を高さ 10 から 24 で黒の地に描き、行ごとの要約 (FNV-1a) を書く。 */
+/* 棒の枠 (部品 1)・塗り (5)・光 (8)・明るくする絵 (7) を高さ 10 から 24 で黒の地に描き、行ごとの要約 (FNV-1a) を書く。 */
 static void parts(void) {
     static const unsigned short PROGRESS[] = {'P', 'r', 'o', 'g', 'r', 'e', 's', 's', 0};
     static const struct {
         const char *name;
         int part, width;
-    } PARTS[] = {{"light", 8, 127}, {"pulse", 7, 137}};
+    } PARTS[] = {{"light", 8, 127}, {"pulse", 7, 137}, {"frame", 1, 137}, {"fill", 5, 137}};
     BITMAPINFOHEADER info = {40, 160, -24, 1, 32, 0, 0, 0, 0, 0, 0};
     DWORD *bits = NULL;
     HDC memory = CreateCompatibleDC(NULL);
     HANDLE theme = OpenThemeData(NULL, PROGRESS);
     int p, tall, x, y;
     SelectObject(memory, CreateDIBSection(NULL, &info, 0, (LPVOID *)&bits, NULL, 0));
-    for (p = 0; p < 2; p++) {
+    for (p = 0; p < 4; p++) {
         for (tall = 10; tall <= 24; tall++) {
             RECT rect = {0, 0, PARTS[p].width, tall};
             GdiFlush();
