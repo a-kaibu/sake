@@ -12,7 +12,6 @@
 //! 三色の濃さで文字の色と下の色を混ぜる。不透明の背景は、文字の範囲の左右を 1 画素ずつ広げた矩形と文字の像の列を
 //! 合わせた幅で塗る。
 
-use crate::mapping::Mapped as _;
 use crate::text::TextDc;
 use sake::guest::Va;
 use sake::win::args::{Coord, DataLength, Hdc};
@@ -27,13 +26,12 @@ use super::extents::read_units;
 use super::ttf::{self, Ttf};
 use super::widths::is_no_dc;
 use super::raster::raster_of;
-use super::smooth::{bytes_trace, text_trace};
-use sake_gdi32_core::state::Trace;
+use super::smooth::{Trace, bytes_trace, text_trace};
 use super::{memfont_of, sysfont_of, system, system_codes, system_error};
 use self::ext::{ext_text_out_a, ext_text_out_w};
 use self::laid::{Laid, Marks, Pace, arranged, memory_line, raster_line};
 pub(super) use self::laid::spaced;
-use crate::{Brush, Hgdi, SYSTEM_FONT};
+use crate::{Brush, Hgdi, SYSTEM_FONT, mapping::Mapped as _};
 use sake::end::End;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::{Reply, WinError};

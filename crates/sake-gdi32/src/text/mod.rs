@@ -6,7 +6,6 @@
 //! tmHeight の 18 (空なら 0)。制御文字 (0x00-0x1F・0x7F) と既定でないフォントは測っていないので拒む。
 
 pub mod font;
-use crate::mapping::Mapped as _;
 use sake_num::Clamped;
 pub use sake_font::{design, sysface, ttf};
 pub use sake_font::bytecode::Ppem;
@@ -38,7 +37,7 @@ use sake::run::CodePage;
 use crate::cases::Gdi32Case;
 use sake::guest::Va;
 use sake::win::ctx::Ctx;
-use crate::Gdi;
+use crate::{Gdi, mapping::Mapped as _};
 use sake::win::abi::{self, Guest};
 use super::api::dc_ref_of;
 use super::Hgdi;

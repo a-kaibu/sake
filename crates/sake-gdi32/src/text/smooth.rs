@@ -5,7 +5,7 @@
 //! (CI の Windows で測った。guest/textink.golden と guest/textkeep.golden)。機械のフォントの仮名や漢字を描くか寸法を読むだけの使い方は、
 //! 残すときと残さないときがある ([`Trace::Unsettled`]。guest/textfade.golden)。
 
-use sake_gdi32_core::state::Trace;
+pub(super) use sake_gdi32_core::state::Trace;
 use sake_save::Save;
 use super::font::Font;
 use super::system::CLEARTYPE_QUALITIES;
