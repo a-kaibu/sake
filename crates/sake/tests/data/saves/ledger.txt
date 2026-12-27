@@ -10298,6 +10298,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_windowscodecs_core::incoming::exif::Read` = {
   1 u32,
   2 u32,
+  3? { 1? u32, },
 };
 `sake_windowscodecs_core::incoming::lines::Layout` = {
   1 u64,
@@ -10348,6 +10349,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6? bool,
   7? list `sake_windowscodecs_core::incoming::markers::Later`,
   8? { 1? `sake_windowscodecs_core::incoming::exif::Plan`, },
+  9? { 1? `sake_windowscodecs_core::incoming::exif::Plan`, },
 };
 `sake_windowscodecs_core::incoming::markers::Step` = <
   1 {},
