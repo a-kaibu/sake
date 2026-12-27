@@ -12800,6 +12800,12 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "oncebaseunits"
+about = "プロセスで最初の GetDialogBaseUnits の後の一度だけの準備のゲスト (`guest/oncebaseunits.c`、7-Zip の 7zFM)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "spifirstw"
 about = "プロセスで最初の user32 の関数として SystemParametersInfoW を呼ぶゲスト (`guest/spifirstw.c`)。"
 golden = true
