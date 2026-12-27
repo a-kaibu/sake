@@ -78,8 +78,7 @@ proptest! {
     }
 
     #[test]
-    fn the_accepted_scales_are_one_positive_span(one: u32, other: u32, within: u32) {
-        let mut scales = [one, other, within].map(|bits| Real::from_bits(bits & 0x7fff_ffff));
+    fn the_accepted_scales_are_one_positive_span(mut scales in prop::array::uniform3((0_u32..=0x7f80_0000).prop_map(Real::from_bits)), nan in 0x7f80_0001_u32..=0x7fff_ffff) {
         scales.sort_by_key(|scale| scale.bits());
         let [least, middle, most] = scales;
         if Page::accepts(least) && Page::accepts(most) {
@@ -88,6 +87,7 @@ proptest! {
         if least.is_finite() {
             prop_assert!(!Page::accepts(least.minus()));
         }
+        prop_assert!(Page::accepts(Real::from_bits(nan)));
         prop_assert!(Page::accepts(Real::ONE) && !Page::accepts(Real::from_bits(0x7f80_0000)));
     }
 
