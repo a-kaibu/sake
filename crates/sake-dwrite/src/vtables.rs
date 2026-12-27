@@ -8,7 +8,8 @@ use super::collection::{get_system_font_collection, get_system_font_collection_3
 use super::color::{translate_color_glyph_run, translate_color_glyph_run_4};
 use super::factory::{create_custom_rendering_params, create_custom_rendering_params_1, create_custom_rendering_params_2, create_custom_rendering_params_3, create_monitor_rendering_params, create_number_substitution, create_rendering_params, create_text_format};
 use super::mapchars::get_system_font_fallback;
-use super::params::{get_clear_type_level, get_enhanced_contrast, get_gamma, get_grayscale_enhanced_contrast, get_grid_fit_mode, get_pixel_geometry, get_rendering_mode, get_rendering_mode_1};
+use super::params::rendering;
+use sake_dwrite_core::rendering::{get_clear_type_level, get_enhanced_contrast, get_gamma, get_grayscale_enhanced_contrast, get_grid_fit_mode, get_pixel_geometry, get_rendering_mode, get_rendering_mode_1};
 use super::text::{get_automatic_font_axes, get_flow_direction, get_font_axis_value_count, get_font_collection, get_font_fallback, get_font_family_name, get_font_family_name_length, get_font_size, get_font_stretch, get_font_style, get_font_weight, get_incremental_tab_stop, get_last_line_wrapping, get_line_spacing, get_line_spacing_2, get_locale_name, get_locale_name_length, get_optical_alignment, get_paragraph_alignment, get_reading_direction, get_text_alignment, get_trimming, get_vertical_glyph_orientation, get_word_wrapping, set_automatic_font_axes, set_flow_direction, set_font_fallback, set_incremental_tab_stop, set_last_line_wrapping, set_line_spacing, set_line_spacing_2, set_optical_alignment, set_paragraph_alignment, set_reading_direction, set_text_alignment, set_trimming, set_vertical_glyph_orientation, set_word_wrapping};
 use super::textlayout::{create_gdi_compatible_text_layout, create_text_layout};
 use sake::win::api::{Dll, api};
@@ -138,14 +139,14 @@ pub static IDWRITERENDERINGPARAMS3: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteRenderingParams::QueryInterface", portable query_interface)),
         Slot::Api(api!(Dwrite, "IDWriteRenderingParams::AddRef", portable add_ref)),
         Slot::Api(api!(Dwrite, "IDWriteRenderingParams::Release", portable release)),
-        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetGamma", portable get_gamma)),
-        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetEnhancedContrast", portable get_enhanced_contrast)),
-        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetClearTypeLevel", portable get_clear_type_level)),
-        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetPixelGeometry", portable get_pixel_geometry)),
-        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetRenderingMode", portable get_rendering_mode)),
-        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetGrayscaleEnhancedContrast", portable get_grayscale_enhanced_contrast)),
-        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetGridFitMode", portable get_grid_fit_mode)),
-        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetRenderingMode1", portable get_rendering_mode_1)),
+        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetGamma", pure(rendering) get_gamma)),
+        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetEnhancedContrast", pure(rendering) get_enhanced_contrast)),
+        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetClearTypeLevel", pure(rendering) get_clear_type_level)),
+        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetPixelGeometry", pure(rendering) get_pixel_geometry)),
+        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetRenderingMode", pure(rendering) get_rendering_mode)),
+        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetGrayscaleEnhancedContrast", pure(rendering) get_grayscale_enhanced_contrast)),
+        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetGridFitMode", pure(rendering) get_grid_fit_mode)),
+        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetRenderingMode1", pure(rendering) get_rendering_mode_1)),
     ],
 };
 

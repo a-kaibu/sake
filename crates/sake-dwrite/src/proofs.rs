@@ -48,32 +48,6 @@ fn dwrite_first_works() {
     assert!(!first.does(last));
 }
 
-/// 任意の描画の設定の値。
-fn any_params() -> Params {
-    Params { gamma: kani::any(), contrast: kani::any(), gray: kani::any(), level: kani::any(), geometry: kani::any(), mode: kani::any(), fit: kani::any() }
-}
-
-/// 小数の三つの範囲と番号の範囲を全て満たす組だけを受ける。
-#[kani::proof]
-#[kani::unwind(1)]
-fn dwrite_params_ranges() {
-    let params = any_params();
-    let real = |bits: u32| f32::from_bits(bits);
-    let shared = real(params.gamma) > 0.0
-        && real(params.gamma) <= 256.0
-        && real(params.contrast) >= 0.0
-        && real(params.gray) >= 0.0
-        && real(params.level) >= 0.0
-        && params.geometry < 3
-        && params.fit < 3;
-    assert_eq!(params.accepted(Modes::Old), shared && params.mode < 7);
-    assert_eq!(params.accepted(Modes::New), shared && params.mode < 8);
-    if params.accepted(Modes::New) {
-        assert!(params.old_mode() < 7);
-        assert!(params.old_mode() == params.mode || (params.mode, params.old_mode()) == (7, 5));
-    }
-}
-
 /// 全ての性質。
 const CHOICES: [Choice; 9] = [Choice::Text, Choice::Paragraph, Choice::Wrapping, Choice::Reading, Choice::Flow, Choice::Vertical, Choice::LastLine, Choice::Optical, Choice::Axes];
 /// 番号の性質ごとの、列挙の値の数。
@@ -261,21 +235,6 @@ fn dwrite_single_ids() {
         let expected = if among(&[IID_IUNKNOWN], wanted) { Some(unknown) } else { among(ids, wanted).then_some(Face::Main) };
         assert_eq!(face_in(ids, unknown, wanted), expected);
     }
-}
-
-/// 描画の設定の読む方法は、小数なら同じ語を ST(0) で、番号なら EAX で返す。
-#[kani::proof]
-#[kani::unwind(1)]
-fn dwrite_params_answers() {
-    let params = any_params();
-    for_single(params.shown(ParamsShown::Gamma), params.gamma);
-    for_single(params.shown(ParamsShown::Contrast), params.contrast);
-    for_single(params.shown(ParamsShown::Gray), params.gray);
-    for_single(params.shown(ParamsShown::Level), params.level);
-    for_number(params.shown(ParamsShown::Geometry), params.geometry);
-    for_number(params.shown(ParamsShown::Mode), params.mode);
-    for_number(params.shown(ParamsShown::OldMode), if params.mode == 7 { 5 } else { params.mode });
-    for_number(params.shown(ParamsShown::Fit), params.fit);
 }
 
 /// ST(0) の答え。

@@ -77,6 +77,7 @@ fn answered<D: SetsLastError>(ctx: &mut Ctx<'_, '_, D>, answer: Answer) -> Resul
     }
     Ok(match answer.long() {
         Some(long) => Reply::Return64(long),
+        None if answer.single => Reply::ReturnSingle(answer.value),
         None => Reply::Return(answer.value),
     })
 }

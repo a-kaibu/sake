@@ -24,19 +24,27 @@ pub struct Answer {
     pub error: Option<WinError>,
     /// 64 ビットの戻り値の上の 32 ビット (32 ビットの呼び出しでは EDX)。32 ビットの戻り値の関数は `None`。
     pub upper: Option<u32>,
+    /// `value` が単精度の小数の語で、ST(0) で返すか。
+    pub single: bool,
 }
 
 impl Answer {
     /// 最後のエラーを変えずに `value` を返す。
     #[must_use]
     pub const fn new(value: u32) -> Self {
-        Self { value, error: None, upper: None }
+        Self { value, error: None, upper: None, single: false }
     }
 
     /// 最後のエラーを `error` にして `value` を返す。
     #[must_use]
     pub const fn fail(error: WinError, value: u32) -> Self {
-        Self { value, error: Some(error), upper: None }
+        Self { value, error: Some(error), upper: None, single: false }
+    }
+
+    /// 単精度の小数の語 `bits` を ST(0) で返す。
+    #[must_use]
+    pub const fn single(bits: u32) -> Self {
+        Self { value: bits, error: None, upper: None, single: true }
     }
 
     /// 64 ビットの戻り値の関数の答えなら、その値。
@@ -53,7 +61,7 @@ impl Answer {
     #[must_use]
     pub const fn wide(error: Option<WinError>, value: u64) -> Self {
         let [a, b, c, d, e, f, g, h] = value.to_le_bytes();
-        Self { value: u32::from_le_bytes([a, b, c, d]), error, upper: Some(u32::from_le_bytes([e, f, g, h])) }
+        Self { value: u32::from_le_bytes([a, b, c, d]), error, upper: Some(u32::from_le_bytes([e, f, g, h])), single: false }
     }
 }
 

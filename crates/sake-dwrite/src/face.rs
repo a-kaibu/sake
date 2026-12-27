@@ -244,7 +244,7 @@ pub(super) fn get_recommended_rendering_mode(ctx: &mut Ctx<'_, '_, Dwrite>, (thi
     if settings.0 == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let chosen = params(ctx, API, settings.0)?.old_mode();
+    let chosen = params(ctx, API, settings)?.old_mode();
     let (file, face) = needs::font_file(ctx, API, look)?;
     match recommended(Asked { chosen, measuring: measuring.0 }, Sizing { em: em.0, ratio: ratio.0 }, file.table(face, *b"gasp").absent_default(Absent::NotFound)) {
         Some(mode) => given(ctx, out, &[mode]),
