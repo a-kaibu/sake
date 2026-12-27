@@ -41,6 +41,9 @@ use sake::win::ole32::shared::Dropped;
 use sake::win::series::{self, Method};
 use sake_ole32::stream::{IID_ISEQUENTIAL_STREAM, IID_ISTREAM};
 
+#[cfg(kani)]
+use lifetime::wanted;
+
 mod shapes;
 mod lifetime;
 

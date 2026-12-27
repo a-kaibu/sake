@@ -34,6 +34,11 @@ use sake::win::companions::Deed;
 use sake::win::ole32::com::{Interface, Slot, guid};
 use sake::win::state;
 
+#[cfg(kani)]
+use naming::missed;
+#[cfg(kani)]
+use values::vector;
+
 mod values;
 mod naming;
 
