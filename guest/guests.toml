@@ -12773,6 +12773,11 @@ about = "Direct3D 11.3 の CreateUnorderedAccessView1 のゲスト (`guest/d3d11
 golden = true
 
 [[guest]]
+name = "d3d11compute"
+about = "Direct3D 11 の計算の段の Dispatch のゲスト (`guest/d3d11compute.c`)。"
+golden = true
+
+[[guest]]
 name = "loadimagew"
 about = "LoadImageW のゲスト (`guest/loadimagew.c`)。"
 golden = true
