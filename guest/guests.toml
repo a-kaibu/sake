@@ -12729,3 +12729,9 @@ name = "flashw"
 about = "FlashWindow のゲスト (`guest/flashw.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "drawicon"
+about = "DrawIcon と CopyIcon のゲスト (`guest/drawicon.c`)。"
+golden = true
+codepage = 1252
