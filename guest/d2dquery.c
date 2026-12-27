@@ -71,7 +71,7 @@ static void priorities(void) {
 }
 
 static void memory(void) {
-    static const DWORD asked[] = {0, 1000, 0xFFFFFFFFu};
+    static const DWORD asked[] = {0, 1000, 0x04000000u};
     DWORD i;
     line("glyph memory", SLOT(CALL0, device, DEVICE_GET_GLYPH_MEMORY)(device));
     for (i = 0; i < sizeof asked / sizeof asked[0]; i++) {
@@ -95,8 +95,6 @@ void entry(void) {
     release_line("context.release", context);
     priorities();
     memory();
-    SLOT(CALL1, device, DEVICE_SET_GLYPH_MEMORY)(device, 0x02000000u);
-    put("restored\r\n");
     release_line("device.release", device);
     SLOT(CALL0, surface, D3D9_RELEASE)(surface);
     SLOT(CALL0, texture, D3D9_RELEASE)(texture);
