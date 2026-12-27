@@ -162,7 +162,7 @@ const fn component(source: u8, ground: u8, alpha: u8) -> u8 {
 }
 
 /// 高さ `from` の絵を高さ `to` に伸び縮みさせて描くときの、上から `y` 行目に来る絵の行 (Windows 実機 guest/progcc6.golden の、高さ 10 から
-/// 24 の棒の光と明るくする絵)。
+/// 48 の棒の光と明るくする絵)。
 ///
 /// # 契約
 /// - 拒む: 描く高さの外の行は `None`
