@@ -385,7 +385,7 @@ pub enum Stage {
         #[save(1)]
         closing: Closing,
     },
-    /// EndDialog が戻った。
+    /// sakeuser32 の FinishDialog が戻った。
     #[save(33)]
     Ended,
     /// 閉じたシートのページの PSPCB_RELEASE が戻った。`result` は DialogBoxIndirectParamA の答え。
@@ -461,7 +461,7 @@ pub(crate) fn sheet_dialog_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message,
         WM_INITDIALOG => {}
         PSM_PRESSBUTTON if wparam.0 == PSBTN_OK => return leave(ctx, hwnd.0),
         PSM_FIRST..=PSM_LAST => return Err(unsupported(API, Comctl32Case::SheetMessage)),
-        WM_COMMAND if matches!(wparam.0 & 0xFFFF, IDOK | IDCANCEL) => return Err(unsupported(API, Comctl32Case::SheetMessage)),
+        WM_COMMAND if matches!(wparam.0, IDOK | IDCANCEL) => return Err(unsupported(API, Comctl32Case::SheetMessage)),
         _ => return Ok(Reply::Return(0)),
     }
     let [instance, caption, callback, page] = words::<4>(ctx, lparam.0)?;
@@ -538,9 +538,9 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
         Stage::Applied { closing } => {
             ctx.heap_return(closing.header, "閉じるシートの PSHNOTIFY")?;
             ctx.dll_mut().sheets.remove(&closing.hwnd);
-            user32(ctx, "EndDialog", vec![closing.hwnd, 1], Stage::Ended)
+            let finish = ctx.whole().0.api_gate(Dll::Sakeuser32, "FinishDialog")?;
+            Ok(call(finish, vec![closing.hwnd, 1], Stage::Ended))
         }
-        Stage::Ended => Ok(Reply::Return(0)),
         Stage::Titled { sheet, hwnd } => {
             let rect = block_of(ctx, API, &template::TAB_UNITS.map(u32::to_le_bytes).concat())?;
             user32(ctx, "MapDialogRect", vec![hwnd, rect], Stage::Mapped { sheet, hwnd, rect })
@@ -650,8 +650,8 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
             user32(ctx, "GetDlgCtrlID", vec![control], Stage::Numbered { frame })
         }
         Stage::Numbered { frame } => user32(ctx, "SendMessageA", vec![frame.page, DM_SETDEFID, result, 0], Stage::Defaulted),
-        // WM_INITDIALOG の答えは FALSE (フォーカスは置き済み)。
-        Stage::Defaulted => Ok(Reply::Return(0)),
+        // WM_INITDIALOG の答えは FALSE (フォーカスは置き済み)。PSM_PRESSBUTTON の答えも 0 (guest/sheetone.golden の answered)。
+        Stage::Defaulted | Stage::Ended => Ok(Reply::Return(0)),
     }
 }
 

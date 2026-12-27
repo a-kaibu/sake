@@ -34,6 +34,7 @@ pub(crate) use self::defdlg::def_dlg_returned;
 pub(super) mod items;
 pub(crate) mod modal;
 mod end;
+pub(crate) use end::finish_dialog;
 pub(crate) mod show;
 pub(crate) use self::show::painted;
 mod units;

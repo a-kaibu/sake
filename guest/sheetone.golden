@@ -45,12 +45,23 @@ single
     Button#9 0x40030000 0x00000004 at 346,265 75x23 client 75x23 hidden "Help"
     SysTabControl32#12320 0x54030200 0x00000004 at 14,38 326x221 client 326x221 seen ""
   send 113
+  to sheet 0x00000471 3 0 e=0
   page0 0x0000004e 0 sheet/0/-201/0 e=0
   page0 0x0000004e 0 sheet/0/-202/1 e=0
   page0 0x0000004e 0 sheet/0/-211/1 e=0
   answered 0 e=0
+  to sheet 0x00000090 0 0 e=0
+  to sheet 0x00000046 0 * e=0
+  to sheet 0x00000047 0 * e=0
+  to Button#300 0x00000281 0 * e=0
+  to sheet 0x00000002 0 0 e=0
   page0 0x00000002 0 0 e=0
+  to Button#300 0x00000002 0 0 e=0
+  to Button#1 0x00000002 0 0 e=0
+  to Button#300 0x00000082 0 0 e=0
   page0 0x00000082 0 0 e=0
+  to Button#1 0x00000082 0 0 e=0
+  to sheet 0x00000082 0 0 e=0
   call0 1 0 e=0
  returned 1 e=0
 sheetone: end
