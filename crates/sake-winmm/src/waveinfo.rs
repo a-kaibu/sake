@@ -4,21 +4,23 @@
 //! 装置は番号 0 の仮想の装置と WAVE_MAPPER で、説明は CI の Windows の仮想の音声装置 (Scream) と同じ。装置の引数には、
 //! 開いている HWAVEOUT も渡せる (guest/waveinfo.golden、規則は docs/measured/winmm.md)。
 
+mod capabilities;
+use self::capabilities::{wave_out_get_dev_caps_a, wave_out_get_dev_caps_w};
+mod messages;
+use self::messages::wave_out_message;
 use sake_save::Save;
 use sake::end::End;
-use sake::guest::{Va, host_len, le_bytes};
+use sake::guest::{Va, le_bytes};
 use sake::run::Speakers;
 use sake::win::Reply;
-use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, api, unsupported};
-use sake::win::args::{DataLength, MessageNumber, Number, Param, WaveOut};
+use sake::win::args::{Number, WaveOut};
 use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
 use sake_kernel32::folders::Chars;
 
 use super::Winmm;
-use super::api::{read_words, write_word};
+use super::api::write_word;
 use super::volume::{self, Volume};
 
 /// 実装している関数。
@@ -200,72 +202,6 @@ impl Wish {
     }
 }
 
-/// 説明の関数 `api` の処理。
-///
-/// # 契約
-/// - 拒む: 構造体より大きい大きさ (Windows は後ろにも何かを書く) と、書けない入れ物は `Unsupported`
-/// - 後: 大きさ 0 は MMSYSERR_NOERROR、NULL は MMSYSERR_INVALPARAM (どちらも最後のエラーを変えない)。無い装置は MMSYSERR_BADDEVICEID で、W 版だけが最後のエラーを 0 にする。他は説明を写して MMSYSERR_NOERROR、W 版の小さい大きさは仮想の装置の dwSupport の位置に旗を足すだけで MMSYSERR_INVALPARAM。どちらも最後のエラーは、開いている装置があれば ERROR_SXS_KEY_NOT_FOUND、無ければ 0 @test(sake::guests waveinfo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Chars, (WaveOut, Va, DataLength)) -> Result<Reply, End>)]
-fn dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (device, caps, size): (WaveOut, Va, DataLength)) -> Result<Reply, End> {
-    let wish = Wish::of(chars, size.0, caps.get());
-    match wish {
-        Wish::Nothing => return Ok(Reply::Return(MMSYSERR_NOERROR)),
-        Wish::NoRoom => return Ok(Reply::Return(MMSYSERR_INVALPARAM)),
-        Wish::Copy(_) | Wish::Short | Wish::Long => {}
-    }
-    let Some(named) = named(ctx, device.0) else {
-        return match chars {
-            Chars::Ansi => Ok(Reply::Return(MMSYSERR_BADDEVICEID)),
-            Chars::Wide => ctx.fail(WinError::SUCCESS, MMSYSERR_BADDEVICEID),
-        };
-    };
-    let (winmm, core, env) = ctx.parts();
-    let error = if winmm.any_open() { WinError::SXS_KEY_NOT_FOUND } else { WinError::SUCCESS };
-    let (written, answer) = match wish {
-        Wish::Copy(keep) => {
-            let mut bytes = named.route().caps().bytes(chars);
-            bytes.truncate(host_len(keep));
-            (abi::write_bytes(core.process, env, caps, &bytes).or_none()?.is_some(), MMSYSERR_NOERROR)
-        }
-        Wish::Short => (named.route() == Route::Mapper || flag_support(core.process, env, caps.get())?, MMSYSERR_INVALPARAM),
-        Wish::Nothing | Wish::NoRoom | Wish::Long => return Err(unsupported(api, WinmmCase::LongWaveCaps)),
-    };
-    if !written {
-        return Err(unsupported(api, WinmmCase::UnwritableWaveCaps));
-    }
-    ctx.fail(error, answer)
-}
-
-/// 写さない WAVEOUTCAPSW の dwSupport の位置に、仮想の装置の旗を足す。書けなければ `false`。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 読み書きできれば、元の語と旗の和を書いて `true` @test(sake::guests waveinfo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(kome::ProcessId, &mut sake::win::Env, u32) -> Result<bool, End>)]
-fn flag_support(process: kome::ProcessId, env: &mut sake::win::Env<'_>, caps: u32) -> Result<bool, End> {
-    let Some(at) = caps.checked_add(WIDE_SUPPORT_AT) else { return Ok(false) };
-    match read_words::<1>(process, env, at)? {
-        Some([support]) => write_word(process, env, at, support | SUPPORT),
-        None => Ok(false),
-    }
-}
-
-/// # 契約
-/// - 拒む: [`dev_caps`] の拒むもの
-/// - 後: [`dev_caps`] の WAVEOUTCAPSA @test(sake::guests waveinfo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, Va, DataLength)) -> Result<Reply, End>)]
-fn wave_out_get_dev_caps_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (WaveOut, Va, DataLength)) -> Result<Reply, End> {
-    dev_caps(ctx, "waveOutGetDevCapsA", Chars::Ansi, args)
-}
-
-/// # 契約
-/// - 拒む: [`dev_caps`] の拒むもの
-/// - 後: [`dev_caps`] の WAVEOUTCAPSW @test(sake::guests waveinfo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, Va, DataLength)) -> Result<Reply, End>)]
-fn wave_out_get_dev_caps_w(ctx: &mut Ctx<'_, '_, Winmm>, args: (WaveOut, Va, DataLength)) -> Result<Reply, End> {
-    dev_caps(ctx, "waveOutGetDevCapsW", Chars::Wide, args)
-}
-
 /// # 契約
 /// - 拒む: 書けない出力先は `Unsupported`
 /// - 後: 開いている HWAVEOUT なら、開いたときの番号 (0 か WAVE_MAPPER) を書いて MMSYSERR_NOERROR。NULL の出力先は MMSYSERR_INVALPARAM、他は MMSYSERR_INVALHANDLE。最後のエラーは変えない @test(sake::guests waveinfo::the_default_host_matches_windows)
@@ -331,17 +267,6 @@ fn wave_out_set_volume(ctx: &mut Ctx<'_, '_, Winmm>, (wave, level): (WaveOut, Nu
     Ok(Reply::Return(MMSYSERR_NOERROR))
 }
 
-/// 駆動の側のメッセージの答え。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Told {
-    /// この値を返すだけ。
-    Value(u32),
-    /// 音量を一つ目の引数の指す先へ書く。
-    Volume,
-    /// 装置の名前の大きさを一つ目の引数の指す先へ書く。
-    NameLen,
-}
-
 /// waveOutMessage のメッセージの番号のうち、Windows 実機で測ったもの (駆動の側の WODM_* と DRV_*)。
 const WODM_INIT: u32 = 0;
 const WODM_GETNUMDEVS: u32 = 3;
@@ -360,39 +285,6 @@ const DRIVER_DEVICES: u32 = 0x0006_0000;
 const MAPPER_DEVICES: u32 = 1;
 /// 仮想の装置の装置の道筋の大きさ (バイト)。
 const INTERFACE_SIZE: u32 = 0x80;
-
-/// メッセージ `message` の答え。
-///
-/// # 契約
-/// - 拒む: Windows 実機で測っていないメッセージなら `None`
-/// - 後: 番号 3 は 0x60000 (WAVE_MAPPER で開いた HWAVEOUT は 1)、4 と 5 は MMSYSERR_NODRIVER、音量は HWAVEOUT だけが答え (番号なら MMSYSERR_NODRIVER)、装置の道筋の大きさは番号 0 だけが答える。他は MMSYSERR_NOTSUPPORTED @kani(wave_messages)
-const fn told(named: Named, message: u32) -> Option<Told> {
-    match (named, message) {
-        (Named::Route(Route::Mapper), DRV_QUERYMAPID)
-        | (Named::Handle(Route::Device), DRV_QUERYDEVICEINTERFACESIZE)
-        | (Named::Route(Route::Device) | Named::Handle(Route::Device), WODM_INIT | WODM_BUSY | WODM_LAST | DRV_QUERYMAPID | DRV_USER | DRV_END) => Some(Told::Value(MMSYSERR_NOTSUPPORTED)),
-        (Named::Route(Route::Device) | Named::Handle(Route::Device), WODM_GETNUMDEVS) => Some(Told::Value(DRIVER_DEVICES)),
-        (Named::Handle(Route::Mapper), WODM_GETNUMDEVS) => Some(Told::Value(MAPPER_DEVICES)),
-        (Named::Route(Route::Device) | Named::Handle(Route::Device), WODM_GETDEVCAPS | WODM_OPEN) | (Named::Route(Route::Device), WODM_GETVOLUME) => Some(Told::Value(MMSYSERR_NODRIVER)),
-        (Named::Handle(_), WODM_GETVOLUME) => Some(Told::Volume),
-        (Named::Route(Route::Device), DRV_QUERYDEVICEINTERFACESIZE) => Some(Told::NameLen),
-        (Named::Route(_) | Named::Handle(_), _) => None,
-    }
-}
-
-/// # 契約
-/// - 拒む: Windows 実機で測っていないメッセージ、書けない出力先は `Unsupported`
-/// - 後: 無い装置は MMSYSERR_BADDEVICEID。他は [`told`] の答えで、音量のメッセージの成功だけが [`volume::succeeded`] の最後のエラー @test(sake::guests waveinfo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, MessageNumber, Param, Param)) -> Result<Reply, End>)]
-fn wave_out_message(ctx: &mut Ctx<'_, '_, Winmm>, (wave, message, one, _two): (WaveOut, MessageNumber, Param, Param)) -> Result<Reply, End> {
-    const API: &str = "waveOutMessage";
-    let Some(named) = named(ctx, wave.0) else { return Ok(Reply::Return(MMSYSERR_BADDEVICEID)) };
-    match told(named, message.0).ok_or(unsupported(API, WinmmCase::UnmeasuredWaveMessage))? {
-        Told::Value(value) => Ok(Reply::Return(value)),
-        Told::Volume => tell_volume(ctx, API, one.0),
-        Told::NameLen => answer(ctx, API, one.0, INTERFACE_SIZE),
-    }
-}
 
 #[cfg(kani)]
 mod proofs;

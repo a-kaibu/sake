@@ -1,6 +1,7 @@
 //! waveOut の装置の番号・説明の大きさ・メッセージの性質。Windows 実機との照合は guest/waveinfo.c の縦断試験。
 
-use super::{Named, Route, Told, Wish, told};
+use super::{Named, Route, Wish};
+use super::messages::{Told, told};
 use sake_kernel32::folders::Chars;
 
 /// 番号の先は 0 と WAVE_MAPPER だけで、先の番号から同じ先へ戻る。
