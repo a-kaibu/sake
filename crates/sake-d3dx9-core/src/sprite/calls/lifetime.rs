@@ -45,11 +45,26 @@ pub fn reset() -> Vec<Item> {
     items
 }
 
+/// 番地 `address` の Release。
+fn release(address: u32) -> Item {
+    Item::values(Object::At(address), RELEASE, &[])
+}
+
 /// 装置の上に作ったものを忘れて、返す呼び出しの列を作る。状態ブロックは組ごとに置くものが先。
 fn resources(sprite: &mut Sprite) -> Vec<Item> {
     let made = core::mem::take(&mut sprite.resources);
-    let blocks = [1, 0, 3, 2, 5, 4].into_iter().filter_map(|number: usize| made.blocks.get(number).copied());
-    [made.indices, made.vertices].into_iter().filter(|address| *address != 0).chain(blocks).map(|address| Item::values(Object::At(address), RELEASE, &[])).collect()
+    let mut items = Vec::new();
+    for address in [made.indices, made.vertices] {
+        if address != 0 {
+            items.push(release(address));
+        }
+    }
+    for number in [1_usize, 0, 3, 2, 5, 4] {
+        if let Some(address) = made.blocks.get(number) {
+            items.push(release(*address));
+        }
+    }
+    items
 }
 
 /// OnLostDevice の呼び出しの列。積んだものは捨て、テクスチャは返さない。
@@ -65,7 +80,12 @@ pub fn lost(sprite: &mut Sprite) -> Vec<Item> {
 #[must_use]
 pub fn destroy(sprite: &mut Sprite) -> Vec<Item> {
     let held = !sprite.begun.is_some_and(|modes| modes.any(Modes::NO_ADD_REF));
-    let mut items: Vec<Item> = sprite.queue.iter().filter(|_| held).map(|quad| Item::values(Object::At(quad.texture), RELEASE, &[])).collect();
+    let mut items = Vec::new();
+    if held {
+        for quad in &sprite.queue {
+            items.push(release(quad.texture));
+        }
+    }
     items.push(Item::values(Object::Factory, RELEASE, &[]));
     items.push(Item::values(Object::Device, RELEASE, &[]));
     items.push(Item::values(Object::Declaration, RELEASE, &[]));

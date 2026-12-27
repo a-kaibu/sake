@@ -16,6 +16,10 @@ pub const CAPACITY: u32 = 4096;
 /// 頂点一つのバイト数。
 pub const STRIDE: u32 = 24;
 
+const fn value(word: u32) -> Argument {
+    Argument::Value(word)
+}
+
 fn device(slot: u32, values: &[u32]) -> Item {
     Item::values(Object::Device, slot, values)
 }
@@ -77,7 +81,6 @@ fn record(caps: Caps) -> Vec<Item> {
 /// - 後: 覚えている番号のバッファは作らない
 #[must_use]
 pub(crate) fn resources(caps: Caps, held: &Resources) -> Vec<Item> {
-    let value = Argument::Value;
     let out = || Argument::Block(vec![0; 4]);
     let index_bytes = CAPACITY.saturating_mul(12);
     let vertex_bytes = CAPACITY.saturating_mul(STRIDE.saturating_mul(4));
