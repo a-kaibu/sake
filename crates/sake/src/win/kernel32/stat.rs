@@ -15,9 +15,6 @@ impl Core {
     ///
     /// # 契約
     /// - 後: [`crate::svc::stamps::Stamps::clock`] の、今の時刻 @test(sake::guests filetimes::the_default_host_matches_windows)
-    /// - 変える: self.files, env
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (足すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env) -> u64)]
     pub(in crate::win) fn file_time(&mut self, env: &mut Env<'_>) -> u64 {
         self.files.clock(env.kernel.now(), || env.host.wall().utc)
@@ -28,9 +25,6 @@ impl Core {
 ///
 /// # 契約
 /// - 後: [`Core::file_time`] の答え @test(sake::guests filetimes::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 時刻はどの値でも (足すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>) -> u64)]
 pub fn file_time(ctx: &mut Ctx<'_, '_, Kernel32>) -> u64 {
     let (_, core, env) = ctx.parts();
@@ -42,8 +36,6 @@ pub fn file_time(ctx: &mut Ctx<'_, '_, Kernel32>) -> u64 {
 /// # 契約
 /// - 拒む: 全てのビットが立つ値を除く負の値 (Windows で測っていない) は `UnmeasuredFileTime`
 /// - 後: 0 は何もしない、全てのビットが立つ値は動かさない、他はその時刻にする @kani(file_time_wishes) @test(sake::guests timekeep::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 時刻はどの値でも (分けるだけ)
 #[flux_rs::spec(fn(u64) -> Result<Wish, Kernel32Case>)]
 pub const fn wish(time: u64) -> Result<Wish, Kernel32Case> {
     match time {

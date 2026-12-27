@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d8init.golden): SetRenderTarget は描く先が NULL なら前のままにし、深度の面が NULL なら外す。成功するといつもビューポートを
 //! 描く先の全体にする。描く先より小さい深度の面は拒む。
 
+use sake_raster::geom::Size;
 use sake::guest::Va;
 use sake::win::args::ComObject;
 use super::image::{USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, put_words};
@@ -47,7 +48,7 @@ pub(super) fn aim(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, tar
     }
     let device = ctx.dll_mut().device_mut(api, this)?;
     let old = (std::mem::replace(&mut device.target, target), std::mem::replace(&mut device.depth, depth));
-    device.state.values.insert(Key::Viewport, full_view(shape.width, shape.height));
+    device.state.values.insert(Key::Viewport, full_view(Size { width: shape.width, height: shape.height }));
     for surface in std::iter::once(old.0).chain(old.1) {
         unpin(ctx, api, surface)?;
     }

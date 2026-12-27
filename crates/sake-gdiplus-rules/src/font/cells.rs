@@ -2,9 +2,29 @@
 
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
 
 use sake_save::Save;
 use sake_vector::real::Real;
+
+/// 書体の行の下がり上がりの和と、そのうちの上の分。
+#[derive(Clone, Copy, Debug)]
+pub struct WinLine {
+    /// usWinAscent と usWinDescent の和。
+    pub line: u32,
+    /// usWinAscent。
+    pub ascent: u16,
+}
+
+impl WinLine {
+    /// usWinDescent。和が上の分より小さいか、16 ビットを超えれば `None`。
+    #[must_use]
+    pub fn descent(self) -> Option<u16> {
+        let below = self.line.checked_sub(u32::from(self.ascent))?;
+        u16::try_from(below).ok()
+    }
+}
 
 /// 書体の表の、寸法を決める値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

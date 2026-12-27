@@ -1,6 +1,10 @@
 //! 頂点と番号の並びからの描画: DrawPrimitive・DrawIndexedPrimitive と、それぞれの UP。
 
 use sake_d3d9_core::d3d8::address::{Past, rebase};
+use sake_d3d9_core::d3d8::draw::Array;
+use sake_d3d9_core::d3d8::draw::Call;
+use sake_d3d9_core::d3d8::draw::Indices;
+use sake_d3d9_core::d3d8::depth::Lines;
 use sake::win::args::{ComObject, D3dFormat, DataLength, Index, ValueType};
 use super::image::{D16_LOCKABLE, Image, Place, Spot, load, store};
 use sake_d3d9_core::d3d8::depth::{narrow, widened};
@@ -104,7 +108,7 @@ pub(super) fn take_depths(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, depth:
         Place::Guest(_) if format == D16_LOCKABLE => {
             let pixels = load(ctx, api, Spot::Object(depth))?;
             let (pitch, _) = shape.rows().ok_or(state("面の行の幅"))?;
-            Ok(widened(&pixels, host_len(pitch), host_len(shape.width)))
+            Ok(widened(&pixels, Lines { pitch: host_len(pitch), width: host_len(shape.width) }))
         }
         Place::Guest(_) | Place::Host(_) => Err(unsupported(api, D3d8Case::DrawState)),
     }
@@ -127,7 +131,7 @@ pub(super) fn put_depths(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, depth: 
         Place::Guest(_) if shape.format == D16_LOCKABLE => {
             let mut pixels = load(ctx, api, Spot::Object(depth))?;
             let (pitch, _) = shape.rows().ok_or(state("面の行の幅"))?;
-            narrow(&depths, &mut pixels, host_len(pitch), host_len(shape.width));
+            narrow(&depths, &mut pixels, Lines { pitch: host_len(pitch), width: host_len(shape.width) });
             store(ctx, api, Spot::Object(depth), pixels)
         }
         Place::Guest(_) | Place::Host(_) => Err(unsupported(api, D3d8Case::DrawState)),
@@ -306,7 +310,7 @@ fn draw_stream(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, (plan,
         Form::Declared { elements, .. } => {
             let Some(span) = Plan::span(order).map_err(|refusal| refused(api, refusal))? else { return Ok(D3D_OK) };
             let (bytes, stride) = vertex_shading::gathered(ctx, api, this, elements, (span.least, span.count), user)?;
-            let reach = Reach::packed(stride, u32::try_from(bytes.len()).or(Err(outside()))?, span.order);
+            let reach = Reach::packed(Array { stride, len: u32::try_from(bytes.len()).or(Err(outside()))? }, span.order);
             draw(ctx, api, this, &Mesh { plan, vertices: Vertices::Read(&bytes, &reach) })
         }
         Form::Program(program) => {
@@ -325,12 +329,12 @@ fn draw_stream(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, (plan,
 fn planned(d3d: &D3d8, api: &'static str, this: u32, (kind, count): (u32, u32)) -> Result<Option<(Plan, Form)>, End> {
     if kind == 0 || count == 0 {
         // 描くものが無ければ、頂点の形は見ない。
-        if Plan::new(kind, count, None).map_err(|refusal| refused(api, refusal))?.is_none() {
+        if Plan::new(Call { kind, count, fvf: None }).map_err(|refusal| refused(api, refusal))?.is_none() {
             return Ok(None);
         }
     }
     let form = vertex_shading::form(d3d, api, this)?;
-    Ok(Plan::new(kind, count, form.fvf()).map_err(|refusal| refused(api, refusal))?.map(|plan| (plan, form)))
+    Ok(Plan::new(Call { kind, count, fvf: form.fvf() }).map_err(|refusal| refused(api, refusal))?.map(|plan| (plan, form)))
 }
 
 /// 装置 `this` の流れ 0。
@@ -396,7 +400,7 @@ pub(super) fn draw_indexed_primitive(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, _
     let buffer = ctx.dll().buffer(API, indices)?;
     let (from, length, format) = (buffer.base.get(), buffer.length, buffer.form);
     let width = indices::width(format).ok_or_else(outside)?;
-    let (skip, len) = index_range(width, (start.0, planned.0.vertices()), length).map_err(|refusal| refused(API, refusal))?;
+    let (skip, len) = index_range(width, Indices { start: start.0, count: planned.0.vertices(), length }).map_err(|refusal| refused(API, refusal))?;
     let mut order = read_indices(ctx, API, Past { base: from, skip }.checked().ok_or_else(outside)?, len, width)?;
     rebase(&mut order, base);
     Ok(Reply::Return(draw_stream(ctx, API, this.0, planned, Streams::Bound, &order)?))
@@ -435,7 +439,7 @@ pub(super) fn draw_indexed_primitive_up(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind
         Some(_) if from.get() == 0 || indices.get() == 0 => return Err(unsupported(API, D3d8Case::DrawVertex)),
         Some(planned) => {
             let width = indices::width(format.0).ok_or(unsupported(API, D3d8Case::DrawVertex))?;
-            let (_, len) = index_range(width, (0, planned.0.vertices()), u32::MAX).map_err(|refusal| refused(API, refusal))?;
+            let (_, len) = index_range(width, Indices { start: 0, count: planned.0.vertices(), length: u32::MAX }).map_err(|refusal| refused(API, refusal))?;
             let order = read_indices(ctx, API, indices.get(), len, width)?;
             draw_stream(ctx, API, this.0, planned, Streams::User(Stream { base: from.get(), stride: stride.0, length: None }), &order)?
         }

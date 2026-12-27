@@ -96,7 +96,6 @@ pub(super) const fn after(overlapped: bool, work: &Work) -> Option<u32> {
 /// # 契約
 /// - 拒む: 合図を作れなければ `End`
 /// - 後: 非同期の端はシグナルでなく、同期の端はシグナル @test(sake::guests npasync::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — kome の資源の作成に従う
 pub fn lamp(ctx: &mut Ctx<'_, '_, Kernel32>, overlapped: bool) -> Result<Lamp, End> {
     let process = ctx.process();
@@ -119,8 +118,6 @@ impl Lamp {
     /// # 契約
     /// - 拒む: 合図を送れなければ `End`
     /// - 後: 持つプロセスが生きていれば、合図は `value` @test(sake::guests npasync::the_default_host_matches_windows)
-    /// - 変える: env
-    /// - 失敗: 何も変えない
     pub fn set(self, env: &mut Env<'_>, value: u32) -> Result<(), End> {
         if env.kernel.process_phase(self.process) == Ok(ProcessPhase::Alive) {
             env.kernel.signal(self.process, self.object, SignalOp::Set(u64::from(value)))?;
@@ -133,8 +130,6 @@ impl Lamp {
     /// # 契約
     /// - 拒む: 放せなければ `End`
     /// - 後: 持つプロセスが生きていれば、保持を一つ減らす @test(sake::guests npasync::the_default_host_matches_windows)
-    /// - 変える: env
-    /// - 失敗: 何も変えない
     pub(super) fn release(self, env: &mut Env<'_>) -> Result<(), End> {
         if env.kernel.process_phase(self.process) == Ok(ProcessPhase::Alive) {
             env.kernel.release_object(self.process, self.object)?;
@@ -149,8 +144,6 @@ impl After {
     /// # 契約
     /// - 拒む: 合図を送れなければ `End`
     /// - 後: 断られた呼び出しはシグナルでなく、他は覚えた値 @test(sake::guests npasync::the_default_host_matches_windows)
-    /// - 変える: env
-    /// - 失敗: 何も変えない
     pub fn apply(self, env: &mut Env<'_>, done: &Done) -> Result<(), End> {
         let value = if matches!(done, Done::Refused(_) | Done::Failed(_)) { Some(0) } else { self.value };
         match value {
@@ -199,7 +192,6 @@ fn outcome(done: Done) -> Result<Outcome, End> {
 /// # 契約
 /// - 拒む: バッファか OVERLAPPED に書けなくなっていれば `Unsupported`
 /// - 後: 状態と転送量。イベントの無い要求は、端の合図を消していなければシグナルにする @test(sake::guests npasync::the_default_host_matches_windows) @test(sake::guests npport::the_default_host_matches_windows)
-/// - 変える: env
 /// - 失敗: 変えうる env — 途中まで書いて止まる
 pub fn deliver(env: &mut Env<'_>, process: ProcessId, later: &Later, done: Done) -> Result<(u32, Status), End> {
     let Outcome { bytes, status, count } = outcome(done)?;
@@ -223,7 +215,6 @@ pub fn deliver(env: &mut Env<'_>, process: ProcessId, later: &Later, done: Done)
 /// # 契約
 /// - 拒む: [`ports::post_in`] の拒むもの
 /// - 後: ポートがあれば知らせを積む。呼んでいるプロセス `current` でないプロセス `process` のポートの知らせは、呼び出しの終わりに届ける @test(sake::guests npport::the_default_host_matches_windows) @test(sake::guests npchild::the_default_host_matches_windows)
-/// - 変える: dll, env
 /// - 失敗: 変えうる dll, env — [`ports::post_in`] に従う
 pub fn report(dll: &mut Kernel32, env: &mut Env<'_>, (current, process): (ProcessId, ProcessId), later: &Later, (count, status): (u32, Status)) -> Result<(), End> {
     let Some(Binding { port, key }) = later.port else { return Ok(()) };
@@ -240,7 +231,6 @@ pub fn report(dll: &mut Kernel32, env: &mut Env<'_>, (current, process): (Proces
 /// # 契約
 /// - 拒む: [`deliver`]・[`report`] の拒むもの
 /// - 後: 結果を書いて結んだポートへ知らせ、保持していたイベントを放す。終わったプロセスの要求は何も書かない @test(sake::guests npasync::the_default_host_matches_windows) @test(sake::guests npport::the_default_host_matches_windows)
-/// - 変える: dll, env
 /// - 失敗: 変えうる dll, env — [`deliver`]・[`report`] に従う
 pub(super) fn finished(dll: &mut Kernel32, env: &mut Env<'_>, (current, process): (ProcessId, ProcessId), later: &Later, done: Done) -> Result<(), End> {
     if env.kernel.process_phase(process) != Ok(ProcessPhase::Alive) {
@@ -278,7 +268,6 @@ impl Pipes {
     ///
     /// # 契約
     /// - 後: 返した要求は頼み手の表にも、つながりの待ちにも残らない。頼んだ順 @test(sake::guests npasync::the_default_host_matches_windows)
-    /// - 変える: self
     fn withdraw(&mut self, end: EndKey, process: ProcessId, which: Which) -> Vec<(ProcessId, Later)> {
         let wanted = |asker: &Asker| {
             asker.process == process
@@ -315,7 +304,6 @@ impl Pipes {
 /// # 契約
 /// - 拒む: [`finished`] の拒むもの
 /// - 後: 取り消した要求は STATUS_CANCELLED で済み、後ろに並んでいたものを進める @test(sake::guests npasync::the_default_host_matches_windows)
-/// - 変える: dll, env
 /// - 失敗: 変えうる dll, env — 途中の要求まで済ませて止まる
 pub fn cancel(dll: &mut Kernel32, env: &mut Env<'_>, end: EndKey, (current, process): (ProcessId, ProcessId), which: Which) -> Result<usize, End> {
     let gone = dll.pipes.withdraw(end, process, which);

@@ -83,8 +83,6 @@ impl<E> TextIn<E> {
     ///
     /// # 契約
     /// - 後: 受け取った語の番地 @test(sake::guests lstr::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (持っているものを返すだけ)
     #[must_use]
     pub const fn va(self) -> Va {
         self.0
@@ -96,8 +94,6 @@ impl<E> TextOut<E> {
     ///
     /// # 契約
     /// - 後: 受け取った語の番地 @test(sake::guests lstr::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (持っているものを返すだけ)
     #[must_use]
     pub const fn va(self) -> Va {
         self.0
@@ -109,8 +105,6 @@ impl WordInOut {
     ///
     /// # 契約
     /// - 後: 受け取った語の番地 @test(sake::guests lstr::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (持っているものを返すだけ)
     #[must_use]
     pub const fn va(self) -> Va {
         self.0
@@ -122,8 +116,6 @@ impl TaskHandle {
     ///
     /// # 契約
     /// - 後: 受け取った語 @test(sake::guests avrtset::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (持っているものを返すだけ)
     #[must_use]
     pub const fn get(self) -> u32 {
         self.0
@@ -139,8 +131,6 @@ macro_rules! word_args {
         pub struct $name(pub $word);
 
         impl $crate::win::args::FromArg for $name {
-            ///
-            /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
             fn from_arg(raw: u32) -> Self {
                 $name($make(raw))
             }
@@ -154,8 +144,6 @@ macro_rules! word_args {
 pub struct Hdc(pub u32);
 
 impl FromArg for Hdc {
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     fn from_arg(raw: u32) -> Self {
         Hdc(raw)
     }
@@ -452,8 +440,6 @@ pub trait Scalar: Sized {
 macro_rules! whole_scalars {
     ($($number:ident [$($low:ident),+]),+) => {$(
         impl Scalar for $number {
-            ///
-            /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
             fn from_scalar(raw: u32) -> Self {
                 let [$($low,)+ ..] = raw.to_le_bytes();
                 $number::from_le_bytes([$($low),+])
@@ -468,8 +454,6 @@ whole_scalars!(i8 [b0], u8 [b0], i16 [b0, b1], u16 [b0, b1], i32 [b0, b1, b2, b3
 macro_rules! moved_words {
     ($trait:ident :: $from:ident; $($name:ty = $make:expr),+ $(,)?) => {$(
         impl $trait for $name {
-            ///
-            /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
             fn $from(raw: u32) -> Self {
                 $make(raw)
             }
@@ -490,32 +474,24 @@ moved_words! {
 }
 
 impl<E> FromArg for TextIn<E> {
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     fn from_arg(raw: u32) -> Self {
         TextIn(Va::new(raw), PhantomData)
     }
 }
 
 impl<E> FromArg for TextOut<E> {
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     fn from_arg(raw: u32) -> Self {
         TextOut(Va::new(raw), PhantomData)
     }
 }
 
 impl FromArg for WordInOut {
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     fn from_arg(raw: u32) -> Self {
         WordInOut(Va::new(raw))
     }
 }
 
 impl FromArg for TaskHandle {
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     fn from_arg(raw: u32) -> Self {
         TaskHandle(raw)
     }

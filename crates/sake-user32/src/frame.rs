@@ -101,9 +101,6 @@ const MENU: i32 = SM_CYMENU;
 const EDGE: i32 = SM_CXEDGE;
 /// SM_CXMINTRACK・SM_CYMINTRACK。
 pub const MIN_TRACK: (i32, i32) = (SM_CXMINTRACK, SM_CYMINTRACK);
-/// SM_CXMAXTRACK・SM_CYMAXTRACK の番号。
-const SM_CXMAXTRACK_INDEX: i32 = 59;
-const SM_CYMAXTRACK_INDEX: i32 = 60;
 /// SM_CXMAXTRACK・SM_CYMAXTRACK (既定の画面での値)。
 const MAX_TRACK: (i32, i32) = (SM_CXMAXTRACK, SM_CYMAXTRACK);
 
@@ -371,13 +368,26 @@ pub struct Desk {
     pub cascade: Cascade,
 }
 
+/// CreateWindowEx に渡された位置と大きさ。
+#[derive(Clone, Copy, Debug)]
+pub struct Given {
+    /// x。
+    pub x: u32,
+    /// y。
+    pub y: u32,
+    /// nWidth。
+    pub cx: u32,
+    /// nHeight。
+    pub cy: u32,
+}
+
 /// CreateWindowExA の様式 `style`・`ex_style` と位置・大きさ `[x, y, cx, cy]` から決めるもの。
 ///
 /// # 契約
-/// - 拒む: 隠れたポップアップ ([`popup_frame`] の受ける様式) と [`visible_popup_measured`] の見えるポップアップと、題名の欄のある隠れた重なるウィンドウ以外の様式、重なるウィンドウの WS_EX_WINDOWEDGE [`FRAME_NEUTRAL_EX`]・[`tool_window`]・[`modal_window`] 以外の拡張の様式、四つの全てでないポップアップの CW_USEDEFAULT、作業の領域を測っていない画面の重なるウィンドウの CW_USEDEFAULT は `End`
+/// - 拒む: 隠れたポップアップ ([`popup_frame`] の受ける様式) と [`visible_popup`] の見えるポップアップと、題名の欄のある隠れた重なるウィンドウ以外の様式、重なるウィンドウの WS_EX_WINDOWEDGE [`FRAME_NEUTRAL_EX`]・[`tool_window`]・[`modal_window`] 以外の拡張の様式、四つの全てでないポップアップの CW_USEDEFAULT、作業の領域を測っていない画面の重なるウィンドウの CW_USEDEFAULT は `End`
 /// - 後: ポップアップは WS_CLIPSIBLINGS を足し、拡張の様式 (渡したものは残す。guest/bgiwin.golden) と WM_GETMINMAXINFO を送るかは [`popup_frame`]。長方形はそのままで、四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0 @test(sake::guests popdefault::the_default_host_matches_windows)。WS_VISIBLE は様式から除いて `visible` にする @test(sake::guests createvis::the_default_host_matches_windows)。重なるウィンドウは WS_CLIPSIBLINGS と WS_EX_WINDOWEDGE を足し (渡した拡張の様式は残す。guest/exbits.golden)、CW_USEDEFAULT は [`Cascade::place`] で決めて WM_GETMINMAXINFO を送る @test(sake::guests cwdefault::the_default_host_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
-pub fn placement(api: &'static str, styles: Styles, [x, y, cx, cy]: [u32; 4], desk: Desk) -> Result<Placement, End> {
+pub fn placement(api: &'static str, styles: Styles, Given { x, y, cx, cy }: Given, desk: Desk) -> Result<Placement, End> {
     let Styles { style, ex_style } = styles;
     let overlapped = style & WS_POPUP == 0;
     // 重なるウィンドウの枠に関わらない拡張の様式だけを測った (guest/exbits.golden)。ポップアップのものは [`popup_frame`] が見る。WS_EX_WINDOWEDGE は渡さなくても足される (guest/otherwin.golden)。
@@ -408,7 +418,7 @@ pub fn placement(api: &'static str, styles: Styles, [x, y, cx, cy]: [u32; 4], de
         let style = style & !WS_VISIBLE;
         let (ex_style, min_max) = popup_frame(style, ex_style).map_err(|case| unsupported(api, case))?;
         let (origin, size) = popup_default([x, y, cx, cy]).ok_or(unsupported(api, User32Case::PopupDefaultPosition))?;
-        if visible && !visible_popup_measured(style, Size { width: size.0, height: size.1 }) {
+        if visible && visible_popup(style, Size { width: size.0, height: size.1 }).is_none() {
             return Err(unsupported(api, User32Case::UnmeasuredVisiblePopup));
         }
         let rect = Rect { left: origin.0, top: origin.1, right: origin.0.saturating_add(size.0.cast_signed()), bottom: origin.1.saturating_add(size.1.cast_signed()) };
@@ -461,4 +471,4 @@ mod tool;
 pub use self::tool::{modal_window, tool_window};
 mod styles;
 pub(crate) use self::styles::popup_frame;
-pub use self::styles::{is_captioned_popup, overlapped_style, visible_popup_measured};
+pub use self::styles::{VisiblePopup, is_captioned_popup, overlapped_style, visible_popup};

@@ -117,7 +117,8 @@ pub fn split(a: f32) -> (f32, f32) {
         (f32::MIN, 1.0)
     } else {
         let bits = a.to_bits();
-        let exponent = i16::try_from((bits >> 23) & 0xFF).map_or(0.0, f32::from) - 127.0;
+        let [biased, ..] = (bits >> 23).to_le_bytes();
+        let exponent = f32::from(biased) - 127.0;
         (exponent, f32::from_bits((bits & 0x007F_FFFF) | 0x3F80_0000))
     }
 }

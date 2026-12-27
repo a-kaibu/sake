@@ -2,7 +2,7 @@
 
 use super::{STATUS_ACCESS_DENIED, STATUS_INVALID_HANDLE, refusal, unwaitable};
 use sake::win::cases::Kernel32Case;
-use sake::win::kernel32::wait::{Unwaitable, Waitable};
+use crate::wait::{Unwaitable, Waitable};
 use sake::win::error::WinError;
 
 /// 無いハンドルと写像のハンドルは、別の最後のエラーで待ちに失敗する。
@@ -24,4 +24,22 @@ fn pool_wait_refusals() {
     assert_eq!(status == Ok(STATUS_INVALID_HANDLE), handle == Unwaitable::Missing);
     assert_eq!(status == Ok(STATUS_ACCESS_DENIED), handle != Unwaitable::Missing);
     assert_eq!(refusal(&Waitable::Refused(Kernel32Case::WaitToken)), Err(Kernel32Case::WaitToken));
+}
+
+use sake_advapi32_core::token::Kind;
+use sake_advapi32_core::token::Rights;
+use crate::wait::refused;
+use sake::win::handles::Object;
+use sake::win::handles::ThreadRef;
+
+/// 自分のプロセス・トークン・コンソールのハンドルは、どの権利でも待ちを扱わない使い方になる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn wait_refused_handles() {
+    let access: u32 = kani::any();
+    assert!(matches!(refused(&Object::Token(Rights::granted(access), Kind::Primary)), Some(Kernel32Case::WaitToken)));
+    assert!(refused(&Object::Process(access)).is_none());
+    assert!(matches!(refused(&Object::Null), Some(Kernel32Case::WaitFileOrConsole)));
+    let id: u32 = kani::any();
+    assert!(refused(&Object::Thread(ThreadRef { id, access: kani::any() })).is_none());
 }

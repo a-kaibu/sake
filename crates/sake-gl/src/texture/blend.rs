@@ -2,7 +2,6 @@
 
 use crate::query::Ask;
 use sake_num::{Absent, OrAbsent};
-use crate::frame::pen::Figure;
 use sake_save::Save;
 use crate::command::Given;
 use crate::error::GlError;
@@ -93,7 +92,7 @@ impl Env {
         matches!(self.mode, Blend::Decal) && !matches!(base, Base::Rgb | Base::Rgba)
     }
 
-    /// 成分 `base` のテクスチャを形に貼ると、頂点のアルファを残さず 0 にする組か。
+    /// 成分 `base` のテクスチャを混ぜずに形に貼ると、頂点のアルファを残さず 0 にする組か (GDI Generic)。
     ///
     /// # 契約
     /// - 後: Replace の、アルファの無い色の形式だけが真 @test(sake-gl texture::cloth::tests::environments_follow_the_table)
@@ -107,7 +106,7 @@ impl Env {
     /// # 契約
     /// - 後: OpenGL 1.1 の表 3.17 の、倍率を掛けた色。明るさと強さは赤の値を使う @test(sake-gl texture::cloth::tests::environments_follow_the_table)
     #[must_use]
-    pub(crate) fn over(&self, base: Base, color: [f32; 4], texel: [f32; 4], scales: Scales, figure: Figure) -> [f32; 4] {
+    pub(crate) fn over(&self, base: Base, color: [f32; 4], texel: [f32; 4], scales: Scales) -> [f32; 4] {
         let ([red, green, blue, alpha], scales) = (texel, scales.get());
         let parts = match base {
             Base::Alpha => [None, None, None, Some(alpha)],
@@ -120,11 +119,7 @@ impl Env {
         };
         match self.mode {
             Blend::Modulate => each(parts, color, scales, |own, texel, _| own * texel),
-            // GDI Generic は、アルファの無い色のテクスチャで置き換えると、頂点のアルファを残さず 0 にする。画像のアルファは残る。
-            Blend::Replace => {
-                let [red, green, blue, held] = each(parts, color, scales, |_, texel, scale| scale * texel);
-                [red, green, blue, if self.drops(base) && figure != Figure::Image { 0.0 } else { held }]
-            }
+            Blend::Replace => each(parts, color, scales, |_, texel, scale| scale * texel),
             Blend::Decal => match base {
                 Base::Rgb => each(parts, color, scales, |_, texel, scale| scale * texel),
                 Base::Rgba => {

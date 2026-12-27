@@ -29,8 +29,6 @@ impl Mask {
     /// # 契約
     /// - 拒む: 0 か [`PROCESSORS`] の外のビットを含めば `None`
     /// - 後: `value` のビットのマスク @kani(affinity_placement)
-    ///
-    /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
     #[must_use]
     pub const fn of(value: u32) -> Option<Mask> {
         if value == 0 || value & !PROCESSORS != 0 {
@@ -40,13 +38,22 @@ impl Mask {
         Some(Mask(narrowed))
     }
 
+    /// `value` のビットのうち、見せる CPU のもの。
+    ///
+    /// # 契約
+    /// - 拒む: 見せる CPU のビットが一つも無ければ `None`
+    /// - 後: `value` と [`PROCESSORS`] の両方に立つビットのマスク @test(sake::guests affinity::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn existing(value: u64) -> Option<Mask> {
+        let [low, ..] = value.to_le_bytes();
+        Mask(low).shared(Mask::ALL)
+    }
+
     /// `other` と共に持つ CPU のマスク。
     ///
     /// # 契約
     /// - 拒む: 共に持つ CPU が無ければ `None`
     /// - 後: 両方に立つビットだけのマスク @kani(affinity_placement)
-    ///
-    /// 篩型で絞らない: どのマスクでも (重ねるだけ)
     #[must_use]
     pub const fn shared(self, other: Mask) -> Option<Mask> {
         if self.0 & other.0 == 0 { None } else { Some(Mask(self.0 & other.0)) }
@@ -56,8 +63,6 @@ impl Mask {
     ///
     /// # 契約
     /// - 後: マスクのビットの値 @kani(affinity_placement)
-    ///
-    /// 篩型で絞らない: どのマスクでも (広げるだけ)
     #[must_use]
     pub const fn value(self) -> u32 {
         u32::from_le_bytes([self.0, 0, 0, 0])
@@ -87,7 +92,6 @@ impl Placement {
     ///
     /// # 契約
     /// - 後: 前のマスクを返して `mask` を覚える。望みの CPU は、マスクの中にあれば変えず、外れれば [`Placement::nearest`] に移す (guest/idealmove.golden) @kani(affinity_placement)
-    /// - 変える: self
     pub const fn confine(&mut self, mask: Mask) -> Mask {
         let previous = self.mask;
         self.mask = mask;
@@ -109,9 +113,6 @@ impl Placement {
     /// # 契約
     /// - 拒む: [`MAXIMUM_PROCESSORS`] を超える番号は `None` (何も変えない)
     /// - 後: 前の望みの CPU を返す。`processor` がマスクの中の CPU ならそれを望みの CPU にし、他は変えない (guest/idealproc.golden) @kani(affinity_placement)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<u32>)]
     pub const fn prefer(&mut self, processor: u32) -> Option<u32> {
         if processor > MAXIMUM_PROCESSORS {
@@ -129,8 +130,6 @@ impl Placement {
     ///
     /// # 契約
     /// - 後: 望みの CPU がマスクの中にあればそれ、外れれば、0 は 2・1・3、1 は 3・0・2、2 は 1・3・0、3 は 0・2・1 の順で初めにマスクに入る CPU (guest/idealmove.golden) @kani(affinity_placement)
-    ///
-    /// 篩型で絞らない: どの割り当てでも
     const fn nearest(self) -> u8 {
         let [first, second, third] = match self.ideal {
             0 => [2, 1, 3],
@@ -153,8 +152,6 @@ impl Placement {
     ///
     /// # 契約
     /// - 後: `processor` 番目のビットがマスクに立っていれば真 (マスクの幅の外の番号は偽) @kani(affinity_placement)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (幅の外は偽)
     const fn allows(self, processor: u8) -> bool {
         processor < 8 && (self.mask.0 >> (processor & 7)) & 1 == 1
     }

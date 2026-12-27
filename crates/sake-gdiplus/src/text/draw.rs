@@ -23,7 +23,7 @@ use crate::paint::print::{Figure, Print, Rule, print};
 use crate::status::{Answer, Status};
 use sake_gdiplus_rules::text::fit::{self, Design, Lengths, Letter, Room, Advances, Side, Strung, clipped, pixel, sampled};
 use sake_gdiplus_rules::text::SPACE;
-use sake_gdiplus_rules::text::pace::{Paced, Parts, Scaled, Sides, Steps, Walk, Walked, nominal, slid};
+use sake_gdiplus_rules::text::pace::{Paced, Parts, Scaled, Sides, Steps, Walk, Walked, nominal, slid, Slid};
 use sake_gdiplus_rules::text::place::{Across, Along, Column, Indent, Snapped, Stack, Tail, Under};
 use sake_gdiplus_rules::text::layout::Role;
 use sake_gdiplus_rules::text::measure::{Advanced, Size, Widths, whole};
@@ -600,15 +600,15 @@ impl Text<'_> {
         let (mut fit, beyond) = self.fit(run.spots.get(inner(&cells)).absent_default(Absent::PastEnd), molds, em)?;
         if beyond {
             let width = nominal(&cells);
-            let margin = Paced { em, typographic: self.ruler.typographic }.margin_pixels();
+            let paced = Paced { em, typographic: self.ruler.typographic };
             let past = Self::tail(run, &cells, molds)?;
             let width = lengths.pixels(width).ok_or(GdiplusCase::OversizedText)?;
             let room = Room { ppem: molds.sized.ppem, em }.of(width, past);
-            fit.room = Some(room.ok_or(GdiplusCase::OversizedText)?.saturating_add(margin));
+            fit.room = Some(paced.padded(room.ok_or(GdiplusCase::OversizedText)?));
         }
         let Fitted { widths, absorbed } = fit_summed(&cells, fit);
         let slid = slid(i32::try_from(absorbed).map_err(|_| GdiplusCase::OversizedText)?, self.place.align);
-        let row = Advances { cells: &cells, widths: &widths, origin: run.start + slid, parts: molds.style.parts() };
+        let row = Advances { cells: &cells, widths: &widths, origin: Slid { start: run.start, by: slid }.place(), parts: molds.style.parts() };
         row.strung(lengths).ok_or(GdiplusCase::OversizedText)
     }
 
@@ -629,7 +629,7 @@ impl Text<'_> {
         let shift = i32::try_from(shift).map_err(|_| GdiplusCase::OversizedText)?;
         let paced = Paced { em, typographic: self.ruler.typographic };
         let slid = paced.length(i64::from(shift)).ok_or(GdiplusCase::OversizedText)?;
-        let from = run.start + slid;
+        let from = Slid { start: run.start, by: slid }.place();
         let walk = Walk { pixel: pixel(from), parts: molds.style.parts(), ruled: run.ruled.map(|(count, _)| count).absent(Absent::Unset, 0) };
         let widths = scale.fit_laid(&cells, change);
         let Walked { places, ruled: ruled_width } = walk.walk(scale, &widths).ok_or(GdiplusCase::OversizedText)?;
@@ -637,7 +637,7 @@ impl Text<'_> {
         let ends = match run.ruled {
             Some((_, stop)) => {
                 let fitted = if ruled_width > 0 { Some(long(ruled_width)?) } else { None };
-                LaidRun { last: run.last, letters, from, measured: stop + slid, fitted }.ends()
+                LaidRun { last: run.last, letters, from, measured: Slid { start: stop, by: slid }.place(), fitted }.ends()
             }
             None => None,
         };
@@ -702,7 +702,7 @@ impl Molds<'_> {
 ///
 /// # 契約
 /// - 拒む: [`objects::held_object`] と [`set_text`] と [`Text::drawn`] と [`print`] の拒むもの、太らせる字か傾ける字で描き方が実測と合わないものなら `DecoratedText`、
-///   アクセス キーの下線を、送り幅の一定でない書体・手前に寄せない文章・`&&` のある文章に引くなら `UnderlinedHotkey`、一色でない筆なら `PatternedText`
+///   アクセス キーの下線を、送り幅の一定でない書体・手前に寄せない文章・`&&` のある文章に引くなら `UnderlinedHotkey`、一色でない筆で描く先に変換があれば `TransformedDrawing`
 /// - 後: 起きていなければ GdiplusNotInitialized、描く先・文章・フォント・長方形・筆のどれかが NULL なら InvalidParameter、長さが -1 より小さければ OutOfMemory で、
 ///   どれも何も描かない。並べ方が NULL なら既定の並べ方。他は文章を描いた [`print`] の答え @test(sake::guests gdipstr::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va, DataLength, GpFont, Va, GpFormat, GpBrush)) -> Result<Reply, End>)]
@@ -743,7 +743,10 @@ fn draw_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, re
         Ok(None) => return Ok(Status::Ok.reply()),
         Err(status) => return Ok(status.reply()),
     };
-    let Brush::Solid { color } = brush else { return Err(unsupported(API, GdiplusCase::PatternedText)) };
+    // 一色でない筆の下地は変換に従う。塗りと同じに、変換のある描く先では断る
+    if !graphics.placing().is_identity() && !matches!(brush, Brush::Solid { .. }) {
+        return Err(unsupported(API, GdiplusCase::TransformedDrawing));
+    }
     let clip = if flags & NO_CLIP == 0 { clipped(PerUnit(dots).scaled(rect)) } else { [None; 2] };
-    print(ctx, API, &graphics, &Print { figure, color, clip })
+    print(ctx, API, &graphics, &Print { figure, brush, clip })
 }

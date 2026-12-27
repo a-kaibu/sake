@@ -7,14 +7,16 @@ use sake_files::Told;
 use std::ffi::CStr;
 
 use kome::{Instant, ProcessId};
-use sake_mem::guest::{host_len, len64};
+use sake_mem::guest::host_len;
 use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_process::space::page_down;
 
+use sake_linux_core::robust;
 use sake_linux_core::clone::{self, Cloning, Refused};
+pub use sake_linux_core::clone::Kind;
 use sake_linux_core::waiting::{self, Wanting};
 pub use sake_linux_core::clone::Sharing;
 use crate::abi::Abi;
@@ -38,6 +40,7 @@ pub mod numbers;
 mod poll;
 mod privileged;
 mod runtime;
+pub(crate) use runtime::shared_key;
 mod signal;
 mod usage;
 mod sleep;
@@ -78,8 +81,12 @@ const UTS_FIELD: usize = 65;
 /// 実装しているシステムコール。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Call {
-    /// exit、exit_group (スレッドは一つ)。
+    /// exit。呼んだスレッドだけが終わる。
     Exit,
+    /// exit_group。
+    ExitGroup,
+    /// gettid。
+    ThreadNumber,
     /// read。
     Read,
     /// readv。
@@ -316,6 +323,8 @@ pub enum Outcome {
     Answer(u64),
     /// プロセスが終わる。値は終了コード。
     Exit(u8),
+    /// 呼んだスレッドが終わる。値は終了コード。
+    Left(u8),
     /// 捕まえられないシグナルで終わる。
     Killed(Signal),
     /// 実行するファイルを入れ替えて、始めから続ける。
@@ -402,11 +411,11 @@ fn thread_kill(group: Option<u32>, target: u32, signal: u32) -> Result<Outcome, 
     Ok(Outcome::Send(Sending { target, group, signal, directed: true }))
 }
 
-/// 作るプロセスの頼み。
+/// 作るプロセスかスレッドの頼み。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Spawn {
-    /// 子のメモリと、親が待つか。
-    pub sharing: Sharing,
+    /// 作るもの。
+    pub kind: Kind,
     /// 子がメモリを手放すときに、他に使うプロセスが残っていれば 0 を書く番地。0 なら書かない。
     pub cleared_at: u64,
     /// 子のスタックポインタ。0 なら親と同じ。
@@ -415,8 +424,16 @@ pub struct Spawn {
     pub parent_id_at: Option<u64>,
     /// 子の番号を子のメモリへ書く番地。
     pub child_id_at: Option<u64>,
-    /// 子の関数へ配る動作を既定に戻すか。
-    pub resets_handlers: bool,
+    /// 子のスレッドの局所の場所にする値 (`tls` の引数)。
+    pub thread_local: Option<u64>,
+}
+
+impl Spawn {
+    /// `fork` と `vfork` の頼み。
+    const fn forking(sharing: Sharing) -> Spawn {
+        let kind = Kind::Process { sharing, resets_handlers: false };
+        Spawn { kind, cleared_at: 0, stack: 0, parent_id_at: None, child_id_at: None, thread_local: None }
+    }
 }
 
 /// 子を待つ頼み。
@@ -455,11 +472,12 @@ pub struct Information {
 ///
 /// # 契約
 /// - 後: 旗の頼まない番地は書かない @test(processes_behave_like_linux)
-const fn spawned(cloning: Cloning, stack: u64, parent_id_at: u64, child_id_at: u64) -> Spawn {
+const fn spawned(cloning: Cloning, stack: u64, parent_id_at: u64, child_id_at: u64, tls: u64) -> Spawn {
     let cleared_at = if cloning.clears { child_id_at } else { 0 };
     let parent_id_at = if cloning.tells_parent { Some(parent_id_at) } else { None };
     let child_id_at = if cloning.tells_child { Some(child_id_at) } else { None };
-    Spawn { sharing: cloning.sharing, cleared_at, stack, parent_id_at, child_id_at, resets_handlers: cloning.resets_handlers }
+    let thread_local = if cloning.sets_tls { Some(tls) } else { None };
+    Spawn { kind: cloning.kind, cleared_at, stack, parent_id_at, child_id_at, thread_local }
 }
 
 /// 作れない理由の、呼び出しの失敗。
@@ -577,6 +595,8 @@ pub(crate) struct Service<'a, R, H, I, S> {
     pub input: &'a mut I,
     /// ファイル。
     pub disk: &'a mut Disk<S>,
+    /// スレッドの番号。
+    pub number: u32,
     /// スレッドが自分について持つもの。
     pub thread: &'a mut Thread,
     /// シグナルの設定。
@@ -627,8 +647,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let Some(call) = numbers::numbered(self.abi, request.number) else { return Ok(rest) };
         // (待ちの列から抜ける。期限を付けた待ちは、やり直さない)
         if matches!(call, Call::Futex(_)) {
-            let who = self.process.number();
-            self.futexes.waiters.leave(who);
+            self.futexes.waiters.leave(self.number);
             return Ok(if waits.until.is_some() { interrupted } else { rest });
         }
         // (残りの時間は、長さで待つ呼び出しだけが書く。書けない番地でも、答えは同じ)
@@ -671,7 +690,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::BadAddress.into());
         }
         let read = clone::arguments(&text, self.identity().user == 0).map_err(unmade)?;
-        Ok(spawned(read.cloning, read.stack, read.parent_id_at, read.child_id_at))
+        Ok(spawned(read.cloning, read.stack, read.parent_id_at, read.child_id_at, read.tls))
     }
 
     /// 呼んだスレッドの識別。
@@ -695,6 +714,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         match call {
             Call::Exit => {
                 let [code, ..] = first32.to_le_bytes();
+                return Ok(Outcome::Left(code));
+            }
+            Call::ExitGroup => {
+                let [code, ..] = first32.to_le_bytes();
                 return Ok(Outcome::Exit(code));
             }
             Call::System => return Ok(Outcome::System(first)),
@@ -702,9 +725,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::SetPriority => return Ok(Outcome::Schedule(SchedulerCall::SetPriority { which: first32, who: second32, value: third32.cast_signed() })),
             Call::Affinity => return Ok(Outcome::Schedule(SchedulerCall::Affinity { process: first32, length: second32, at: third })),
             Call::SetAffinity => return Ok(Outcome::Schedule(SchedulerCall::SetAffinity { process: first32, length: second32, at: third })),
-            Call::Fork => return Ok(Outcome::Spawn(Spawn { sharing: Sharing::Copy, cleared_at: 0, stack: 0, parent_id_at: None, child_id_at: None, resets_handlers: false })),
-            Call::VirtualFork => return Ok(Outcome::Spawn(Spawn { sharing: Sharing::Borrow, cleared_at: 0, stack: 0, parent_id_at: None, child_id_at: None, resets_handlers: false })),
-            Call::Clone => return clone::combined(first32).map(|cloning| Outcome::Spawn(spawned(cloning, second, third, fifth))).map_err(unmade),
+            Call::Fork => return Ok(Outcome::Spawn(Spawn::forking(Sharing::Copy))),
+            Call::VirtualFork => return Ok(Outcome::Spawn(Spawn::forking(Sharing::Borrow))),
+            Call::Clone => return clone::combined(first32).map(|cloning| Outcome::Spawn(spawned(cloning, second, third, fifth, fourth))).map_err(unmade),
             Call::CloneWith => return self.clone_with(first, second).map(Outcome::Spawn),
             Call::WaitPid => return await_child(first32, second, third32, 0).map(Outcome::Await),
             Call::Wait => return await_child(first32, second, third32, fourth).map(Outcome::Await),
@@ -736,10 +759,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::Protect => self.memory.protect(first, second, third),
             Call::Name => self.name(first),
             Call::Process => Ok(self.identity().process.into()),
+            Call::ThreadNumber => Ok(self.number.into()),
             // set_tid_address の答えもスレッドの番号。覚えた番地には、このメモリを手放すときに 0 を書く。
             Call::ThreadAddress => {
                 self.thread.clear_at(first);
-                Ok(self.identity().process.into())
+                Ok(self.number.into())
             }
             Call::Parent => Ok(self.identity().parent.into()),
             Call::User16 => Ok(narrow(self.identity().user).into()),
@@ -756,8 +780,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             Call::UserTriple => self.triple([first, second, third], &self.identity().user.to_le_bytes()),
             Call::GroupTriple => self.triple([first, second, third], &self.identity().group.to_le_bytes()),
-            // 並び (三つの long の頭) は、プロセスの外と分け合うメモリの鍵を、持ち主が終わったと印すために読まれる (分け合うメモリは無い)。
-            Call::RobustList => if second == len64(self.abi.word()).saturating_mul(3) { Ok(0) } else { Err(Errno::Invalid.into()) },
+            Call::RobustList => robust::head(self.abi.longs(), second).map(|()| {
+                self.thread.guard(first);
+                0
+            }).map_err(Failure::from),
             Call::Control => self.device_control(first32, second32, third),
             Call::Poll => self.poll(first, second32, third32),
             Call::PollFor => self.poll_for(first, second32, third, fourth, fifth),

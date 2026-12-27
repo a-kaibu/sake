@@ -29,10 +29,6 @@ pub static APIS: [Api; 2] = [
 /// # 契約
 /// - 拒む: 子のプロセスのハンドルは `Unsupported`
 /// - 後: [`Settings::classify`] が受ければ TRUE で最後のエラーは変えない。種類でない値は (使えないハンドルでも) ERROR_INVALID_PARAMETER、使えないハンドルは [`own_process`] のエラー、背景の処理の状態に合わない旗はそのエラーで FALSE @test(sake::guests procthr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, PriorityNumber)) -> Result<Reply, End>)]
 fn set_priority_class(ctx: &mut Ctx<'_, '_, Kernel32>, (process, asked): (Handle, PriorityNumber)) -> Result<Reply, End> {
     let elevated = ctx.core().start.elevated;
@@ -53,10 +49,6 @@ fn set_priority_class(ctx: &mut Ctx<'_, '_, Kernel32>, (process, asked): (Handle
 /// # 契約
 /// - 拒む: 子のプロセスのハンドルは `Unsupported`
 /// - 後: 種類の値で、最後のエラーは変えない。使えないハンドルは [`own_process`] のエラーで 0 @test(sake::guests procthr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
 fn get_priority_class(ctx: &mut Ctx<'_, '_, Kernel32>, (process,): (Handle,)) -> Result<Reply, End> {
     match own_process(ctx, "GetPriorityClass", process, QUERY_ANY)? {

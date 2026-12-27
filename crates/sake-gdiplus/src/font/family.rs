@@ -15,7 +15,8 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_gdi32::text::sysface::{Face, FontFile};
 use crate::Gdiplus;
-use sake_gdiplus_rules::font::cells::{Cells, Measured};
+use sake_gdiplus_rules::font::cells::{Cells, Measured, WinLine};
+use sake_gdiplus_rules::numbering::Families;
 use crate::font::machine::{Found, Listed, Machine, same_name};
 use crate::needs;
 use crate::objects;
@@ -115,7 +116,7 @@ impl Given {
     fn of(font: &Rc<FontFile>, index: usize, unread: bool) -> Option<Given> {
         let face = font.faces.get(index)?;
         let outline = &face.outline;
-        let win_descent = u16::try_from(face.win_line.checked_sub(u32::from(face.win_ascent))?).ok()?;
+        let win_descent = WinLine { line: face.win_line, ascent: face.win_ascent }.descent()?;
         let cells = Cells::of(Measured { em: face.upm, selection: outline.selection, win_ascent: face.win_ascent, win_descent, typo: outline.typo, mac: outline.mac })?;
         let mut titles = Vec::new();
         for spelling in &face.spellings {
@@ -387,7 +388,7 @@ fn shown_families(ctx: &Ctx<'_, '_, Gdiplus>) -> Vec<(usize, &'static [u16])> {
 /// - 後: 渡した書体の族と、持っていれば [`shown_families`] の数 @test(sake::guests gdipfam::the_default_host_matches_windows) @test(sake::guests gdiplist::the_default_host_matches_windows)
 pub(super) fn family_count(ctx: &Ctx<'_, '_, Gdiplus>, collection: &Collection) -> usize {
     let machine = if collection.installed { shown_families(ctx).len() } else { 0 };
-    collection.given.len().saturating_add(machine)
+    Families { given: collection.given.len(), machine }.total()
 }
 
 /// 集まり `collection` の族の並び。

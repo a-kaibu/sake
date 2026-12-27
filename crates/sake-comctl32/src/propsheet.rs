@@ -62,6 +62,31 @@ const DM_SETDEFID: u32 = 0x0401;
 const DLGC_DEFPUSHBUTTON: u32 = 0x0010;
 /// DLGC_UNDEFPUSHBUTTON。
 const DLGC_UNDEFPUSHBUTTON: u32 = 0x0020;
+/// PSM_PRESSBUTTON。
+const PSM_PRESSBUTTON: u32 = 0x0471;
+/// PSM のメッセージの番号の始めと終わり。
+const PSM_FIRST: u32 = 0x0465;
+const PSM_LAST: u32 = 0x04A5;
+/// PSBTN_OK。
+const PSBTN_OK: u32 = 3;
+/// PSBTN_CANCEL。
+const PSBTN_CANCEL: u32 = 5;
+/// PSN_QUERYCANCEL。
+const PSN_QUERYCANCEL: u32 = 0xFFFF_FF2F;
+/// PSN_RESET。
+const PSN_RESET: u32 = 0xFFFF_FF35;
+/// PSN_KILLACTIVE。
+const PSN_KILLACTIVE: u32 = 0xFFFF_FF37;
+/// PSN_APPLY。
+const PSN_APPLY: u32 = 0xFFFF_FF36;
+/// 適用の後にページが受ける知らせ (-211)。
+const PSN_APPLIED: u32 = 0xFFFF_FF2D;
+/// WM_COMMAND。
+const WM_COMMAND: u32 = 0x0111;
+/// IDOK。
+const IDOK: u32 = 1;
+/// IDCANCEL。
+const IDCANCEL: u32 = 2;
 /// タブのコントロールのクラス。
 const TAB_CLASS: &[u8] = b"SysTabControl32\0";
 
@@ -110,6 +135,59 @@ pub struct Frame {
     left: i32,
     #[save(8)]
     top: i32,
+}
+
+/// 開いているシート。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Open {
+    /// 今のページのウィンドウ。
+    #[save(1)]
+    page: u32,
+}
+
+/// 閉じ始めたシート。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Closing {
+    /// シートのウィンドウ。
+    #[save(1)]
+    hwnd: u32,
+    /// 今のページのウィンドウ。
+    #[save(2)]
+    page: u32,
+    /// ページへ送る PSHNOTIFY。
+    #[save(3)]
+    header: u32,
+}
+
+/// 閉じるシートが今のページへ送る知らせ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Notice {
+    KillActive,
+    Apply,
+    Applied,
+    QueryCancel,
+    Reset,
+}
+
+impl Notice {
+    /// NMHDR の code。
+    const fn code(self) -> u32 {
+        match self {
+            Notice::KillActive => PSN_KILLACTIVE,
+            Notice::Apply => PSN_APPLY,
+            Notice::Applied => PSN_APPLIED,
+            Notice::QueryCancel => PSN_QUERYCANCEL,
+            Notice::Reset => PSN_RESET,
+        }
+    }
+
+    /// PSHNOTIFY の lParam。適用の知らせだけが 1 (guest/sheetone.golden・guest/sheetcancel.golden)。
+    const fn lparam(self) -> u32 {
+        match self {
+            Notice::Apply | Notice::Applied => 1,
+            Notice::KillActive | Notice::QueryCancel | Notice::Reset => 0,
+        }
+    }
 }
 
 /// 呼んだ関数の戻りを待つ段。
@@ -326,6 +404,47 @@ pub enum Stage {
     /// ページへの DM_SETDEFID が戻った。
     #[save(29)]
     Defaulted,
+    /// PSN_KILLACTIVE が戻った。
+    #[save(30)]
+    Leaving {
+        #[save(1)]
+        closing: Closing,
+    },
+    /// PSN_APPLY が戻った。
+    #[save(31)]
+    Applying {
+        #[save(1)]
+        closing: Closing,
+    },
+    /// 適用の後の知らせ (-211) が戻った。
+    #[save(32)]
+    Applied {
+        #[save(1)]
+        closing: Closing,
+    },
+    /// sakeuser32 の FinishDialog が戻った。
+    #[save(33)]
+    Ended,
+    /// 閉じたシートのページの PSPCB_RELEASE が戻った。`result` は DialogBoxIndirectParamA の答え。
+    #[save(34)]
+    Releasing {
+        #[save(1)]
+        page: u32,
+        #[save(2)]
+        result: u32,
+    },
+    /// PSN_QUERYCANCEL が戻った。
+    #[save(35)]
+    Cancelling {
+        #[save(1)]
+        closing: Closing,
+    },
+    /// PSN_RESET が戻った。
+    #[save(36)]
+    Reset {
+        #[save(1)]
+        closing: Closing,
+    },
 }
 
 /// user32 の関数 `name` を引数 `args` で呼び、戻ったら `stage` を続ける。
@@ -380,20 +499,69 @@ fn property_sheet_a(ctx: &mut Ctx<'_, '_, Comctl32>, (header,): (Va,)) -> Result
     Ok(call(callback, vec![0, PSCB_PRECREATE, block], Stage::Precreated { sheet, block }))
 }
 
-/// シートのダイアログの手続き。WM_INITDIALOG の他は DefDlgProc に任せる (FALSE を返す)。
+/// シートのダイアログの手続き。下の他は DefDlgProc に任せる (FALSE を返す)。
 ///
 /// # 契約
-/// - 拒む: WM_INITDIALOG の欄が読めなければ `End`
-/// - 後: WM_INITDIALOG は題名を置き、タブを作り、PSCB_INITIALIZED を呼ぶ @test(sake::guests sheetinit::the_default_host_matches_windows)
+/// - 拒む: WM_INITDIALOG の欄が読めないか、PSBTN_OK と PSBTN_CANCEL の PSM_PRESSBUTTON の他の PSM のメッセージか、OK と Cancel の WM_COMMAND (測っていない) なら `End`
+/// - 後: WM_INITDIALOG は題名を置き、タブを作り、PSCB_INITIALIZED を呼ぶ @test(sake::guests sheetinit::the_default_host_matches_windows)。PSM_PRESSBUTTON の OK は今のページへ PSN_KILLACTIVE を送る @test(sake::guests sheetone::the_default_host_matches_windows)。Cancel は PSN_QUERYCANCEL を送る @test(sake::guests sheetcancel::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
-pub(crate) fn sheet_dialog_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, _wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
-    if message.0 != WM_INITDIALOG {
-        return Ok(Reply::Return(0));
+pub(crate) fn sheet_dialog_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
+    match message.0 {
+        WM_INITDIALOG => {}
+        PSM_PRESSBUTTON if wparam.0 == PSBTN_OK => {
+            let closing = closing(ctx, hwnd.0)?;
+            return tell(ctx, closing, Notice::KillActive, Stage::Leaving { closing });
+        }
+        PSM_PRESSBUTTON if wparam.0 == PSBTN_CANCEL => {
+            let closing = closing(ctx, hwnd.0)?;
+            return tell(ctx, closing, Notice::QueryCancel, Stage::Cancelling { closing });
+        }
+        PSM_FIRST..=PSM_LAST => return Err(unsupported(API, Comctl32Case::SheetMessage)),
+        WM_COMMAND if matches!(wparam.0, IDOK | IDCANCEL) => return Err(unsupported(API, Comctl32Case::SheetMessage)),
+        _ => return Ok(Reply::Return(0)),
     }
     let [instance, caption, callback, page] = words::<4>(ctx, lparam.0)?;
     let hwnd = hwnd.0;
     let sheet = Sheet { instance, caption, callback, page };
     user32(ctx, "SetWindowTextA", vec![hwnd, caption], Stage::Titled { sheet, hwnd })
+}
+
+/// 開いているシート `hwnd` を閉じ始める。PSHNOTIFY のブロックを取る。
+///
+/// # 契約
+/// - 拒む: 開いていないシートは `End`
+/// - 後: シートと今のページと PSHNOTIFY の番地 @test(sake::guests sheetone::the_default_host_matches_windows)
+fn closing(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32) -> Result<Closing, End> {
+    let page = ctx.dll().sheets.get(&hwnd).ok_or(unsupported(API, Comctl32Case::SheetMessage))?.page;
+    let header = block_of(ctx, API, &[0; 16])?;
+    Ok(Closing { hwnd, page, header })
+}
+
+/// 閉じるシートの今のページに知らせ `notice` を送る。
+///
+/// # 契約
+/// - 拒む: PSHNOTIFY を書けなければ `End`
+/// - 後: SendMessageA @test(sake::guests sheetcancel::the_default_host_matches_windows)
+fn tell(ctx: &mut Ctx<'_, '_, Comctl32>, closing: Closing, notice: Notice, stage: Stage) -> Result<Reply, End> {
+    let header = [closing.hwnd, 0, notice.code(), notice.lparam()].map(u32::to_le_bytes).concat();
+    sake::win::abi::Guest::or_unsupported(abi::write_bytes(ctx.process(), ctx.env(), Va::new(closing.header), &header), API, Comctl32Case::OutOfHeap)?;
+    user32(ctx, "SendMessageA", vec![closing.page, WM_NOTIFY, 0, closing.header], stage)
+}
+
+/// 閉じるシートの知らせを終えて、ダイアログを `result` で終える。
+///
+/// # 契約
+/// - 後: sakeuser32 の FinishDialog @test(sake::guests sheetcancel::the_default_host_matches_windows)
+fn finish(ctx: &mut Ctx<'_, '_, Comctl32>, closing: Closing, result: u32) -> Result<Reply, End> {
+    ctx.heap_return(closing.header, "閉じるシートの PSHNOTIFY")?;
+    ctx.dll_mut().sheets.remove(&closing.hwnd);
+    let target = ctx.whole().0.api_gate(Dll::Sakeuser32, "FinishDialog")?;
+    Ok(call(target, vec![closing.hwnd, result], Stage::Ended))
+}
+
+/// ページが 0 (続ける) の他を答えれば拒む。
+fn accepted(result: u32) -> Result<(), End> {
+    if result == 0 { Ok(()) } else { Err(unsupported(API, Comctl32Case::SheetNotify)) }
 }
 
 /// 呼んだ関数が `result` を返した後の `stage` を続ける。
@@ -414,11 +582,31 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
             user32(ctx, "DialogBoxIndirectParamA", vec![sheet.instance, block, 0, proc, cookie], Stage::Closed { block, cookie })
         }
         Stage::Closed { block, cookie } => {
+            let [_, _, _, page] = words::<4>(ctx, cookie)?;
             for taken in [block, cookie] {
                 ctx.heap_return(taken, "プロパティシートの枠のブロック")?;
             }
+            let handle = crate::sheet::handle_of(page);
+            crate::sheet::release_of(ctx, page, after(Stage::Releasing { page: handle, result }))
+        }
+        Stage::Releasing { page, result } => {
+            crate::sheet::released(ctx, page)?;
             Ok(Reply::Return(result))
         }
+        Stage::Leaving { closing } => {
+            accepted(result)?;
+            tell(ctx, closing, Notice::Apply, Stage::Applying { closing })
+        }
+        Stage::Applying { closing } => {
+            accepted(result)?;
+            tell(ctx, closing, Notice::Applied, Stage::Applied { closing })
+        }
+        Stage::Applied { closing } => finish(ctx, closing, 1),
+        Stage::Cancelling { closing } => {
+            accepted(result)?;
+            tell(ctx, closing, Notice::Reset, Stage::Reset { closing })
+        }
+        Stage::Reset { closing } => finish(ctx, closing, 0),
         Stage::Titled { sheet, hwnd } => {
             let rect = block_of(ctx, API, &template::TAB_UNITS.map(u32::to_le_bytes).concat())?;
             user32(ctx, "MapDialogRect", vec![hwnd, rect], Stage::Mapped { sheet, hwnd, rect })
@@ -466,6 +654,7 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
             if result == 0 {
                 return Err(unsupported(API, Comctl32Case::SheetRefusedPage));
             }
+            ctx.dll_mut().sheets.insert(hwnd, Open { page: result });
             let scratch = block_of(ctx, API, &[0; 32])?;
             let nothing = layout::Extent { width: 0, height: 0 };
             let frame = Frame { sheet, hwnd, page: result, scratch, template: nothing, window: nothing, left: 0, top: 0 };
@@ -527,8 +716,8 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
             user32(ctx, "GetDlgCtrlID", vec![control], Stage::Numbered { frame })
         }
         Stage::Numbered { frame } => user32(ctx, "SendMessageA", vec![frame.page, DM_SETDEFID, result, 0], Stage::Defaulted),
-        // WM_INITDIALOG の答えは FALSE (フォーカスは置き済み)。
-        Stage::Defaulted => Ok(Reply::Return(0)),
+        // WM_INITDIALOG の答えは FALSE (フォーカスは置き済み)。PSM_PRESSBUTTON の答えも 0 (guest/sheetone.golden の answered)。
+        Stage::Defaulted | Stage::Ended => Ok(Reply::Return(0)),
     }
 }
 

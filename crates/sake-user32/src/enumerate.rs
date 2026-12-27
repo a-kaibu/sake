@@ -259,7 +259,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
 fn get_window_thread_process_id(ctx: &mut Ctx<'_, '_, User>, (hwnd, process): (Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "GetWindowThreadProcessId";
     let own = ctx.dll().window(hwnd.0).map(|window| window.thread);
-    let Some(thread) = own.or_else(|| ctx.dll().ime_windows.owner(hwnd.0)) else { return super::imewnd::missing(ctx, hwnd.0, 0) };
+    let Some(thread) = own.or_else(|| ctx.dll().ime_windows.owner(hwnd.0)) else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0)) };
     let (pid, id) = ctx.guest_ids(thread)?;
     if process.get() != 0 && abi::write_u32(ctx.core().process, ctx.env(), process, pid).or_fault()?.is_err() {
         return Err(unsupported(API, User32Case::UnwritableProcessIdOut));
@@ -486,6 +486,33 @@ fn find_window(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (class_name, win
 pub(super) fn exists(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<bool, End> {
     super::inherited::refuse_list(ctx.dll(), hwnd)?;
     Ok(hwnd.0 == super::desktop::DESKTOP || ctx.dll().window(hwnd.0).is_some() || super::imewnd::is_own(ctx, hwnd.0)?)
+}
+
+/// ウィンドウのハンドルが指すもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Target {
+    /// ゲストの作った最上位のウィンドウ。
+    TopLevel,
+    /// ゲストの作った子のウィンドウ。
+    Child,
+    /// デスクトップ。
+    Desktop,
+    /// ゲストの作ったウィンドウの表に無い。
+    Missing,
+}
+
+/// `hwnd` が指すもの。
+///
+/// # 契約
+/// - 後: 上の通り @test(sake::guests dwmattr::the_default_host_matches_windows)
+#[must_use]
+pub fn target(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Target {
+    match ctx.dll().window(hwnd.0) {
+        Some(window) if window.style & super::family::WS_CHILD != 0 => Target::Child,
+        Some(_) => Target::TopLevel,
+        None if hwnd.0 == super::desktop::DESKTOP => Target::Desktop,
+        None => Target::Missing,
+    }
 }
 
 /// `IsWindow(ウィンドウ)`。

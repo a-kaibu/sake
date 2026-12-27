@@ -33,7 +33,9 @@ use sake_vector::real::Real;
 
 use sake_gdiplus_rules::text::{GLUE, SPACE};
 use sake_gdiplus_rules::text::kinds::{Kind, traits_of};
-use sake_gdiplus_rules::text::layout::{Asked, Dots, Letter, Role, Shown, Tabs, Trimming, Untold};
+use sake_gdiplus_rules::numbering::utf16_bytes;
+use sake_gdiplus_rules::page::Zoomed;
+use sake_gdiplus_rules::text::layout::{Asked, Dots, Letter, Repeated, Role, Shown, Tabs, Trimming, Untold};
 use sake_gdiplus_rules::text::measure::{Advance, Place, Room, Rows, Ruler, Size};
 
 /// 文章の関数。
@@ -295,7 +297,7 @@ impl Text<'_> {
             Ok(width) => (1, 1, width),
             Err(_) => (3, 3, self.advance(STOP)?),
         };
-        let of = |tracked| self.laid(width, tracked).map(|width| width.saturating_mul(count));
+        let of = |tracked| self.laid(width, tracked).map(|width| Repeated { width, count }.total());
         Ok(Dots { pieces, plain: of(false)?, tracked: of(true)? })
     }
 
@@ -375,7 +377,7 @@ fn read_text(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, text: Va, length
             Err(reply) => Ok(Err(reply)),
         };
     }
-    let bytes = host_len(length.max(0).cast_unsigned().saturating_mul(2));
+    let bytes = host_len(utf16_bytes(length));
     let read = abi::read_vec(ctx.process(), ctx.env(), text, bytes).or_fault()?;
     Ok(ctx.or_raise(read).map(|bytes| bytes.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).collect()))
 }
@@ -484,7 +486,7 @@ fn order_of(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, text, 
     // 縦横が同じ拡大の下の文章は、フォントと長方形を倍率だけ大きくした文章と同じ画素と寸法になる (guest/gdipzoomtext.golden)
     let Some((zoom, _)) = graphics.placing().uniform() else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
     let page = graphics.page.dots();
-    let order = Order { units, hint: graphics.hint, font, format, dots: page * zoom, em: font.sized(page), rect, laid: false };
+    let order = Order { units, hint: graphics.hint, font, format, dots: Zoomed { page, zoom }.dots(), em: font.sized(page), rect, laid: false };
     Ok(Ok((graphics, order)))
 }
 

@@ -7,6 +7,7 @@
 //!
 //! kome のタイマは、合図を立てる割り込み一つ分だけを予約する。立った後、実行の回し手が次の割り込みを予約し直す ([`Cycles::renew`])。
 
+use sake_kernel32_core::ticks::Lapse;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 use std::num::{NonZeroU32, NonZeroU64};
@@ -80,18 +81,6 @@ pub struct Cycles {
     running: BTreeMap<TimerId, Cycle>,
 }
 
-/// 名目の期限 `due` から `period` ごとの期限のうち、`after` より後の最初のもの。
-///
-/// # 契約
-/// - 前: `due` は `after` 以前 @kani(cycle_next_due)
-/// - 後: `due` に周期の倍数を足した、`after` より後で `after` から周期より遠くない時刻 (溢れれば u64 の最大) @kani(cycle_next_due)
-///
-/// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
-fn next_due(due: u64, period: NonZeroU64, after: u64) -> u64 {
-    let periods = (after.saturating_sub(due) / period).saturating_add(1);
-    due.saturating_add(periods.saturating_mul(period.get()))
-}
-
 /// 周期のタイマの、今までに過ぎた割り込みの処理の結果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Renewal {
@@ -106,8 +95,6 @@ impl Pace {
     ///
     /// # 契約
     /// - 後: 名目の期限以後の最初の割り込み @kani(waitable_expiry_on_the_grid)
-    ///
-    /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
     pub(super) const fn expiry(&self) -> u64 {
         expiry_nanos(self.due, self.interval)
     }
@@ -117,15 +104,13 @@ impl Pace {
     /// # 契約
     /// - 拒む: 割り込みがまだなら `None`
     /// - 後: 次の期限は、今までに過ぎた最後の割り込みより後の最初の名目の期限。予約した割り込みの後から今までの割り込みにも名目の期限があれば `late` @kani(cycle_renewal)
-    ///
-    /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
     fn renewal(&self, now: u64) -> Option<Renewal> {
         let expiry = self.expiry();
         if expiry > now {
             return None;
         }
         let passed = passed_nanos(now, self.interval);
-        Some(Renewal { due: next_due(self.due, self.period, passed), late: next_due(self.due, self.period, expiry) <= passed })
+        Some(Renewal { due: Lapse { due: self.due, period: self.period, after: passed }.next_due(), late: Lapse { due: self.due, period: self.period, after: expiry }.next_due() <= passed })
     }
 }
 
@@ -134,7 +119,6 @@ impl Cycles {
     ///
     /// # 契約
     /// - 後: `cycle` があれば `timer` の周期になり、無ければ `timer` の周期は無い @test(sake::guests waitcycle::the_default_host_matches_windows)
-    /// - 変える: self.running
     pub(in crate::win) fn set(&mut self, timer: TimerId, cycle: Option<Cycle>) {
         match cycle {
             Some(cycle) => drop(self.running.insert(timer, cycle)),
@@ -152,7 +136,6 @@ impl Cycles {
     /// # 契約
     /// - 拒む: 周期が無ければ None
     /// - 後: 外した周期 (無ければ `None`) で、`timer` の周期は無い @test(sake::guests waitcycle::the_default_host_matches_windows)
-    /// - 変える: self.running
     pub fn take(&mut self, timer: TimerId) -> Option<Cycle> {
         self.running.remove(&timer)
     }
@@ -162,7 +145,6 @@ impl Cycles {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: `process` の、割り込みに合わせる各タイマは、名目の期限 (過ぎていれば今) 以後の、新しい間隔の最初の割り込みで合図を立てる @test(sake::guests waitcycle::the_default_host_matches_windows)
-    /// - 変える: self.running, kernel
     /// - 失敗: 変えうる self.running, kernel — 幾つか予約し直した後で止まる
     fn regrid(&mut self, kernel: &mut Kernel, process: ProcessId, periods: &Periods) -> Result<(), End> {
         let interval = periods.interval_nanos();
@@ -181,7 +163,6 @@ impl Cycles {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: 予約した割り込みが今までに過ぎたタイマは、合図が立っていて (kome がまだ立てていないか、その後にも立つ割り込みが過ぎていれば、ここで立てる)、次の名目の期限の割り込みを予約している @test(sake::guests waitcycle::the_default_host_matches_windows)。動いている周期のタイマが無ければ何もしない
-    /// - 変える: self.running, kernel
     /// - 失敗: 変えうる self.running, kernel — 幾つか予約し直した後で止まる
     pub(in crate::win) fn renew(&mut self, kernel: &mut Kernel) -> Result<(), End> {
         if self.running.is_empty() {
@@ -207,7 +188,6 @@ impl Core {
     /// # 契約
     /// - 拒む: 同じ分解能の要求が 2^32 になれば `None`。kome の失敗なら `End`
     /// - 後: 要求が一つ増え、動いている周期のタイマは、次の名目の期限以後の、新しい間隔の最初の割り込みで合図を立てる @test(sake::guests waitcycle::the_default_host_matches_windows) @test(sake::guests mmtimer::the_default_host_matches_windows)
-    /// - 変える: self, kernel
     /// - 失敗: 変えうる self, kernel — 幾つか予約し直した後で止まる
     pub fn request_period(&mut self, kernel: &mut Kernel, period: NonZeroU32) -> Result<Option<()>, End> {
         let requested = self.periods.request(period);
@@ -220,7 +200,6 @@ impl Core {
     /// # 契約
     /// - 拒む: 要求が無ければ `None`。kome の失敗なら `End`
     /// - 後: 要求が一つ減り、動いている周期のタイマは、次の名目の期限以後の、新しい間隔の最初の割り込みで合図を立てる @test(sake::guests waitcycle::the_default_host_matches_windows) @test(sake::guests mmtimer::the_default_host_matches_windows)
-    /// - 変える: self, kernel
     /// - 失敗: 変えうる self, kernel — 幾つか予約し直した後で止まる
     pub fn withdraw_period(&mut self, kernel: &mut Kernel, period: NonZeroU32) -> Result<Option<()>, End> {
         let withdrawn = self.periods.withdraw(period);
@@ -235,7 +214,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: [`Cycles::renew`] の後 @test(sake::guests waitcycle::the_default_host_matches_windows)
-    /// - 変える: self.core, kernel
     /// - 失敗: 変えうる self.core, kernel — 幾つか予約し直した後で止まる
     pub(crate) fn renew_timers(&mut self, kernel: &mut Kernel) -> Result<Vec<Reached>, End> {
         let reached = self.own.kernel32.waitables.reached(&self.core.cycles, kernel.now());

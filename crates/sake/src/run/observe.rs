@@ -4,6 +4,8 @@
 //! どの関数も [`Executor::METERED`] が偽の実行器では何もしない (定数なので、計測しない実行では
 //! 呼び出しごと消える)。出来事を組み立てるのは、計測するときだけである。
 
+use sake_kernel32_core::memory::regions::Indexed;
+use sake_kernel32_core::thread::frames::Popping;
 use crate::win::leaf::Leaves;
 use sake_num::{Absent, Clamped, OrAbsent as _};
 use sake_ordered::BTreeMap;
@@ -83,8 +85,6 @@ const fn input_kind(event: &InputEvent) -> InputKind {
 /// # 契約
 /// - 拒む: 枠か、音楽を鳴らし始めたか、音の流れの速さを変えたか閉じたか、大きさを変えた出力か HTML の部品の変化なら `None`
 /// - 後: 画面は見せた時刻の画面の出来事、音を開いたら形式 (一秒のバイト数は周波数 × チャンネル × バイト)、鳴らしたら鳴らし終えた時刻とバイト数 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
-///
-/// 篩型で絞らない: 時刻はどの値でも (写すだけ)
 fn output_event(output: &Output, now_ns: u64) -> Option<(u64, Event)> {
     match output {
         Output::Frame(frame) => Some((frame.at.nanos(), Event::Frame { window: frame.window, width: frame.width, height: frame.height })),
@@ -105,9 +105,6 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     ///
     /// # 契約
     /// - 後: 計測する実行器なら計測器へ伝える。他は何もしない @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
-    /// - 変える: self.executor
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (記録するだけ)
     #[flux_rs::spec(fn(&mut Self, u64, Event))]
     fn note_at(&mut self, at_ns: u64, event: Event) {
         if !X::METERED {
@@ -122,7 +119,6 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     ///
     /// # 契約
     /// - 後: 計測する実行器なら、出力ごとに output_event の出来事を出した順に伝える @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
-    /// - 変える: self.executor
     pub(super) fn note_outputs(&mut self) {
         if !X::METERED || self.outputs.is_empty() {
             return;
@@ -138,7 +134,6 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     ///
     /// # 契約
     /// - 後: 計測する実行器なら、今の仮想の時刻に入力の種類を伝える @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
-    /// - 変える: self.executor
     pub(super) fn note_input(&mut self, event: &InputEvent) {
         if !X::METERED {
             return;
@@ -152,7 +147,6 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     ///
     /// # 契約
     /// - 後: 計測する実行器なら、前に見た回数より増えた装置ごとに増えた数だけ止まった出来事を伝え、`force` か記録の時刻を過ぎていれば資源の量 (ハンドル・kome の資源・実体・翻訳の数・止まった回数の合計) を伝えて次の記録の時刻を GAUGE_EVERY_NS 先にする @test(a_profiled_run_records_gauges_and_sound_starvation)
-    /// - 変える: self.executor, self.observed
     pub(super) fn note_progress(&mut self, win: &Windows, force: bool) {
         if !X::METERED {
             return;
@@ -195,9 +189,6 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// - 前: `cpu` は境界の入口 `addr` で止まったスレッドの状態 @caller
     /// - 拒む: 計測しない、API の入口でない、計測器が求めない、スタックを読めなければ `None`
     /// - 後: API のモジュールと名前、戻り先、すぐ戻ったときの ESP、スタックの引数 @test(captured_calls_carry_arguments_and_results)
-    /// - 変える: self.backings, self.executor, self.region
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &Windows, &Cpu, u32) -> Option<Captured>)]
     pub(super) fn call_begin(&mut self, win: &Windows, cpu: &Cpu, addr: u32) -> Option<Captured> {
         if !X::METERED {
@@ -212,9 +203,9 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
         let ret = memory.read_u32(Va::new(esp)).ok()?;
         let mut args = Vec::with_capacity(usize::from(count));
         for index in 1..=u32::from(count) {
-            args.push(memory.read_u32(Va::new(esp.wrapping_add(index.wrapping_mul(4)))).ok()?);
+            args.push(memory.read_u32(Va::new(Indexed { base: esp, index }.address())).ok()?);
         }
-        let esp_after = esp.wrapping_add(4u32.wrapping_mul(u32::from(count).wrapping_add(1)));
+        let esp_after = Popping { esp, words: u32::from(count) }.esp();
         Some(Captured { module, name, ret, esp_after, args })
     }
 
@@ -223,7 +214,6 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// # 契約
     /// - 前: `call` は `thread` の今の呼び出しの call_begin の結果 @caller
     /// - 後: スレッドが戻り先にいて ESP が引数を捨てた位置なら EAX と最後のエラー (読めなければ無し)、他はすぐ戻らなかったとして、呼び出しの出来事を伝える @test(captured_calls_carry_arguments_and_results)
-    /// - 変える: self
     pub(super) fn call_end(&mut self, win: &Windows, thread: ThreadId, call: Captured) {
         if !X::METERED {
             return;
@@ -241,7 +231,6 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// # 契約
     /// - 前: `cpu` は止まったときのスレッドの状態 @caller
     /// - 後: 計測する実行器なら、止まった位置・終わり方・呼び出しの連なり (標本と同じ読み方) の停止の出来事を伝え、伝えた印を付ける @test(an_unsupported_stop_names_its_caller_stack)
-    /// - 変える: self.backings, self.executor, self.images, self.observed, self.region
     pub(super) fn note_stop(&mut self, win: &Windows, thread: ThreadId, cpu: &Cpu, end: &End) {
         if !X::METERED {
             return;
@@ -263,7 +252,6 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     ///
     /// # 契約
     /// - 後: 計測する実行器なら、位置 0 と呼び出しの連なり無しで停止を伝え、伝えた印を付ける @test(a_start_failure_is_the_end_of_the_profile) @test(missing_imports_are_listed_before_the_first_one_is_called)
-    /// - 変える: self.executor, self.observed
     pub(super) fn note_bare_stop(&mut self, end: &End) {
         if !X::METERED {
             return;
@@ -277,7 +265,6 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     ///
     /// # 契約
     /// - 後: 計測する実行器なら、資源の量を (終了したなら期限が来ていたときだけ) 伝え、停止を伝えていなければ位置 0 と呼び出しの連なり無しで伝え、実装していない import を (終わり方がその import の呼び出しなら呼ばれたとして) 全て伝え、翻訳の数と命令の数とゲストのメモリの最大を数として伝える @test(missing_imports_are_listed_before_the_first_one_is_called)
-    /// - 変える: self.executor, self.observed
     pub(super) fn note_end(&mut self, win: &Windows, end: &End) {
         if !X::METERED {
             return;

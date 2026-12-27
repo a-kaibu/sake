@@ -1,5 +1,8 @@
 //! Direct3D 8 の描画の組み立ての性質。ゲストも装置も動かさず、状態の表と頂点のバイト列から面の画素までを確かめる。
 
+use crate::d3d8::draw::Call;
+use crate::d3d8::draw::Indices;
+use sake_raster::geom::Size;
 use super::{Held, Plan, Refusal, Scene, bound, index_range, is_skipped};
 use sake_raster::shading::indices::Width;
 use crate::d3d8::update::Layout as Kind;
@@ -68,7 +71,7 @@ fn painted(scene: &Scene<'_>, drawn: (u32, u32), pool: &[u8], order: &[u32]) -> 
 /// 頂点が `stride` バイトおきの並び `pool` での [`painted`]。
 fn painted_from(scene: &Scene<'_>, (kind, count): (u32, u32), (pool, stride): (&[u8], u32), order: &[u32]) -> Result<Option<Vec<u8>>, Refusal> {
     let mut pixels = blank();
-    let Some(plan) = Plan::new(kind, count, fixed(scene.state))? else { return Ok(Some(pixels)) };
+    let Some(plan) = Plan::new(Call { kind, count, fvf: fixed(scene.state) })? else { return Ok(Some(pixels)) };
     let Some(reach) = plan.reach(order, stride, u32::try_from(pool.len()).ok())? else { return Ok(Some(pixels)) };
     let start = usize::try_from(reach.skip).expect("小さい並び");
     let vertices = &pool[start..start.saturating_add(usize::try_from(reach.len).expect("小さい並び"))];
@@ -134,7 +137,7 @@ proptest! {
     #[test]
     fn the_reach_holds_every_indexed_vertex(order in prop_oneof![vec(0u32..50, 1..10), vec(any::<u32>(), 1..4)], stride in prop_oneof![Just(0u32), 1u32..64, any::<u32>()], length in proptest::option::of(prop_oneof![0u32..4000, any::<u32>()])) {
         let state = state();
-        let plan = Plan::new(LIST, 1, fixed(&state)).expect("測った形").expect("描くものがある");
+        let plan = Plan::new(Call { kind: LIST, count: 1, fvf: fixed(&state) }).expect("測った形").expect("描くものがある");
         let start = |index: u32| u64::from(index).saturating_mul(stride.into());
         let (least, most) = (order.iter().min().copied().expect("在る"), order.iter().max().copied().expect("在る"));
         let end = start(most).saturating_add(STRIDE.into());
@@ -185,7 +188,7 @@ proptest! {
         let (skip, len) = (size.saturating_mul(start.into()), size.saturating_mul(count.into()));
         let length = if exact { u32::try_from(skip.saturating_add(len)).unwrap_or(length) } else { length };
         let expected = (skip.saturating_add(len) <= length.into()).then_some((skip, len)).ok_or(Refusal::Vertex);
-        prop_assert_eq!(index_range(width, (start, count), length).map(|(skip, len)| (u64::from(skip), u64::from(len))), expected);
+        prop_assert_eq!(index_range(width, Indices { start, count, length }).map(|(skip, len)| (u64::from(skip), u64::from(len))), expected);
     }
 
     /// どの状態と頂点のバイトでも、組み立ては止まらずに答える。
@@ -265,7 +268,7 @@ proptest! {
         let made = shaded_view(&state);
         prop_assert_eq!(made.is_some(), planes == 0);
         prop_assert!(made.is_none_or(|(_, clip)| clip == clipping));
-        let view = full_view(width, height);
+        let view = full_view(Size { width, height });
         prop_assert_eq!(state.value(Key::Viewport), Some(view.as_slice()));
     }
 
@@ -290,7 +293,7 @@ proptest! {
             order[0] = points.len();
         }
         let mut pixels = blank();
-        let plan = Plan::new(STRIP, triangles, None).expect("測った組").expect("描ける組");
+        let plan = Plan::new(Call { kind: STRIP, count: triangles, fvf: None }).expect("測った組").expect("描ける組");
         let drawn = plan.paint_shaded(&scene(&state), &mut target(&mut pixels), &made, &order);
         if beyond {
             prop_assert_eq!(drawn, Err(Refusal::Vertex));

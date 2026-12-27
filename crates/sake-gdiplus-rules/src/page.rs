@@ -237,3 +237,26 @@ impl Shift {
 
 #[cfg(test)]
 mod tests;
+
+/// ページの長さ 1 の画素の数と、変換の倍率。
+#[derive(Clone, Copy, Debug)]
+pub struct Zoomed {
+    /// ページの長さ 1 の画素の数。
+    pub page: Real,
+    /// 変換の倍率。
+    pub zoom: Real,
+}
+
+impl Zoomed {
+    /// 世界の長さ 1 の画素の数。
+    #[must_use]
+    pub fn dots(self) -> Real {
+        self.page * self.zoom
+    }
+}
+
+/// LOGFONT の高さの欄に書く、em の画素の数 `em` の値 (負の整数)。
+#[must_use]
+pub fn logfont_height(em: Real) -> u32 {
+    em.to_int().wrapping_neg()
+}

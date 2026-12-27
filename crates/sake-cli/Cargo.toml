@@ -9,6 +9,7 @@ description = "sake のコマンド: 実行ファイルを OS の機能を使う
 
 # 依存は architecture.toml の表 (OS の乱数の getrandom、sake、sake-host-native、sake-linux、Mac のコマンドの sake-mac・sake-files・sake-guestmem、プロファイラーの sake-prof) だけ。
 [dependencies]
+sake-trace.workspace = true
 sake-scene.workspace = true
 kome.workspace = true
 flux-rs.workspace = true
@@ -19,6 +20,7 @@ sake-x11.workspace = true
 sake-geom.workspace = true
 sake-files.workspace = true
 socket2.workspace = true
+dns-lookup.workspace = true
 sake-guestmem.workspace = true
 sake-host-native.workspace = true
 sake-linux.workspace = true

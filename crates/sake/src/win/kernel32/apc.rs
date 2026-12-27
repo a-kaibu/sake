@@ -9,23 +9,22 @@
 //! 警告可能な待ちは [`listen`] の返す [`Alert`] でしか始められず、[`listen`] は積まれた手続きを先に配るので、手続きを残したまま
 //! 警告可能に待つことは書けない。
 
+use sake_kernel32_core::ticks::{Past, filetime_at, return_words_64};
 use sake_ordered::BTreeMap;
 use std::collections::VecDeque;
 
-use kome::{Instant, Kernel, Refusal, ThreadId};
-use sake_num::{Absent, Clamped, OrAbsent as _};
+use kome::{Kernel, Refusal, ThreadId};
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::callback::{Arg, Callback, Then};
-use crate::win::ctx::Ctx;
-use crate::win::error::WAIT_IO_COMPLETION;
 use crate::win::leaf::Loans;
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::ports::{self, Want};
+use crate::win::kernel32::ports::Want;
 use crate::win::kernel32::waitable::{Rang, Reached};
-use crate::win::{Core, Env, Pending, Reply, Windows, state};
+use crate::win::{Core, Env, Reply, Windows};
 
 /// 積まれた一つの手続き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -116,17 +115,12 @@ pub fn next((kernel32, core, env): (&mut Kernel32, &mut Core, &mut Env<'_>), thr
             if !kernel32.waitables.deliver(&rang, &core.cycles) {
                 continue;
             }
-            let time = filetime(env.host.wall().utc, env.kernel.now(), rang.at);
-            let [low, high] = [time & 0xFFFF_FFFF, time >> 32].map(u32::clamped);
+            let time = filetime_at(Past { wall: env.host.wall().utc, now: env.kernel.now().nanos(), at: rang.at.nanos() });
+            let (low, high) = return_words_64(time);
             args.extend([Arg::Value(low), Arg::Value(high)]);
         }
         return Some(Reply::Call(Callback { target: routine.get(), args, then: Then::Apcs(delivered) }));
     }
-}
-
-/// 仮想時刻が `now` で壁時計が `wall` のときの、過ぎた仮想時刻 `at` の壁時計 (1601 年からの 100 ナノ秒)。
-const fn filetime(wall: u64, now: Instant, at: Instant) -> u64 {
-    wall.saturating_sub(now.nanos().saturating_sub(at.nanos()) / 100)
 }
 
 /// 警告可能に待つスレッド `thread` に積まれた手続きを呼ぶ答え ([`Ctx::deliver_apcs`])。
@@ -144,53 +138,6 @@ pub(in crate::win) fn waiting_thread(parts: (&mut Kernel32, &mut Core, &mut Env<
 /// - 後: 積まれた手続きがあれば全て呼んでから、無ければすぐに開始関数へ移る @test(sake::guests apcwait::the_default_host_matches_windows)
 pub(in crate::win) fn started(parts: (&mut Kernel32, &mut Core, &mut Env<'_>), thread: ThreadId) -> Reply {
     next(parts, thread, Delivered::Started).absent(Absent::Empty, Reply::Return(0))
-}
-
-/// 手続きが戻った後。
-///
-/// # 契約
-/// - 拒む: 答えを書けなければ `End`
-/// - 後: 残りがあれば (呼ぶ間に積まれたものも) 次を呼ぶ。無ければ、始まるスレッドは開始関数へ移り、待ちは WAIT_IO_COMPLETION、完了ポートは [`ports::alerted`] の答え @test(sake::guests apcwait::the_default_host_matches_windows)
-pub(in crate::win) fn returned(ctx: &mut Ctx<'_, '_, Kernel32>, delivered: Delivered) -> Result<Reply, End> {
-    let thread = ctx.thread();
-    if let Some(reply) = next(ctx.parts(), thread, delivered) {
-        return Ok(reply);
-    }
-    match delivered {
-        Delivered::Started => Ok(Reply::Return(0)),
-        Delivered::Waited => Ok(Reply::Return(WAIT_IO_COMPLETION)),
-        Delivered::Received(want) => ports::alerted(ctx, want),
-    }
-}
-
-/// 警告可能な待ち `pending` が、手続きを積まれて中断された。
-///
-/// # 契約
-/// - 拒む: 警告可能に待てない待ちか、積まれた手続きが無ければ内部の不変条件の違反
-/// - 後: 待ちの続きを忘れ (mutex とポートの待つものから外れ)、積まれた手続きを呼ぶ @test(sake::guests apcwait::the_default_host_matches_windows)
-pub(in crate::win) fn interrupted(ctx: &mut Ctx<'_, '_, Kernel32>, pending: Pending) -> Result<Reply, End> {
-    let thread = ctx.thread();
-    let delivered = match pending {
-        Pending::Wait | Pending::Sleep => Delivered::Waited,
-        Pending::Mutex { key } => {
-            super::mutex::left_waiting(ctx.dll_mut(), key)?;
-            Delivered::Waited
-        }
-        Pending::Many => {
-            super::waitmany::forget(ctx.dll_mut(), thread)?;
-            Delivered::Waited
-        }
-        Pending::Port { port, want } => {
-            if !ctx.dll_mut().ports.leave(thread, port) {
-                return Err(state("中断されたスレッドがポートで待っていない"));
-            }
-            Delivered::Received(want)
-        }
-        Pending::Section { .. } | Pending::Park { .. } | Pending::Overlapped { .. } | Pending::Pipe { .. } | Pending::PipeName | Pending::FileLock { .. } | Pending::Loader { .. } | Pending::Heap { .. } | Pending::Service | Pending::Leaf(_) | Pending::Transfer { .. } | Pending::Whole { .. } => {
-            return Err(state("中断を受け付けない待機が中断された"));
-        }
-    };
-    next(ctx.parts(), thread, delivered).ok_or(state("中断した待ちに配る手続きが無い"))
 }
 
 /// 手続きを積んだスレッド `thread` が警告可能に待っていれば、待ちを中断する。中断したかを返す。

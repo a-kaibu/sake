@@ -4,7 +4,7 @@ use super::draw::{Held, Refusal, Scene};
 use crate::common::shader::{Fault, ps};
 use super::state::{Key, STAGE_COUNT, State};
 use super::update::Layout as Kind;
-use sake_num::host_len;
+use sake_num::{Absent, Clamped, OrAbsent, host_len};
 use sake_raster::fixed3d::{Address, AlphaTest, Blend, BlendCodes, Compare, CoordinateCodes, Coordinates, Cull, Depth, Fill, Filter, FilterCodes, Fog, FogMode, Format, Haze, Layout, Light, Lighting, Mips, Matrix, Output, Pipeline, PointRule, Process, Side, Source, Space, Stage, Stencil, StencilOp, Texture, View};
 use sake_raster::single::narrow;
 
@@ -31,7 +31,7 @@ const FIXED: [(u32, u32); 1] = [
 /// - 後: 色の演算が DISABLE の、初めの段の番号。無ければ全ての段 @test(sake::guests d3d8scene::the_default_host_matches_windows)
 #[must_use]
 pub fn stages_on(state: &State) -> u32 {
-    (0..STAGE_COUNT).find(|stage| state.word(Key::Stage(*stage, 1), 0) == DISABLE).unwrap_or(STAGE_COUNT)
+    (0..STAGE_COUNT).find(|stage| state.word(Key::Stage(*stage, 1), 0) == DISABLE).absent(Absent::NotFound, STAGE_COUNT)
 }
 
 /// 単精度の値。
@@ -154,7 +154,7 @@ fn stage<'a>(state: &State, stage: u32, texture: Option<Texture<'a>>) -> Option<
 /// # 契約
 /// - 後: 段の読む頂点の組の番号の D3DRS_WRAP0 からの状態 @test(sake::guests d3d8light::the_default_host_matches_windows)
 fn stage_wrap(state: &State, stage: usize) -> u32 {
-    let set = u32::try_from(stage).map_or(0, |stage| state.word(Key::Stage(stage, 11), 0) & 7);
+    let set = state.word(Key::Stage(u32::clamped(stage), 11), 0) & 7;
     state.word(Key::Render(128_u32.saturating_add(set)), 0)
 }
 
@@ -300,7 +300,7 @@ pub(super) fn pipeline<'a>(scene: &Scene<'a>, layout: Option<Layout>, colors: &'
                 Ok(program) => program,
                 Err(Fault::Invalid | Fault::Unmeasured) => return Err(Refusal::Shader),
             };
-            let constants = std::array::from_fn(|index| std::array::from_fn(|lane| u32::try_from(index).map_or(0.0, |index| real(state, Key::PixelConstant(index), lane))));
+            let constants = std::array::from_fn(|index| std::array::from_fn(|lane| real(state, Key::PixelConstant(u32::clamped(index)), lane)));
             Some((program, constants))
         }
         None => None,

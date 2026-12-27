@@ -5,6 +5,7 @@
 //! 同じ面、SYSTEMMEM か MANAGED の面から、描く先にできない面へ、面の外か空か裏返しの矩形、線形より上の取り方は D3DERR_INVALIDCALL で何も
 //! 写さない。CreateOffscreenPlainSurface の DEFAULT の面へは、同じ種類の面からだけ写せる (guest/d3d9copy.golden)。
 
+use sake_raster::geom::Size;
 use sake_d3d9_core::d3d9::sizes::dword_bytes;
 use sake::win::args::{ComObject, Flags};
 use sake_d3d9_core::d3d9::bits::lockable;
@@ -42,7 +43,7 @@ pub(super) fn part_of(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, rect: u32,
         return Ok(Some(shape.bounds()));
     }
     let part: Rect<i32> = abi::read_value(ctx.process(), ctx.env(), Va::new(rect)).or_unsupported(api, D3d9Case::UnreadableArgs)?;
-    Ok(lockable(&part, shape.width, shape.height))
+    Ok(lockable(&part, Size { width: shape.width, height: shape.height }))
 }
 
 /// IDirect3DDevice9::StretchRect。

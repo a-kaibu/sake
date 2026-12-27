@@ -41,10 +41,6 @@ const fn allows(open: &OpenFile, reading: bool) -> bool {
 /// # 契約
 /// - 拒む: ファイルの状態が無ければ内部の不変条件の違反、kome の失敗なら `End`
 /// - 後: 許されない向きは ERROR_ACCESS_DENIED、読み込みの触れない受け取り先は [`WinError::of_buffer`]、他は ERROR_INVALID_PARAMETER で `report` の失敗の値 @test(sake::guests asyncio::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地と長さはゲストの値で、u32 の全ての値をとる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, FileKey, (u32, u32), bool, Report) -> Result<Reply, End>)]
 fn placeless(ctx: &mut Ctx<'_, '_, Kernel32>, key: FileKey, (buffer, len): (u32, u32), reading: bool, report: Report) -> Result<Reply, End> {
     let error = if !allows(ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?, reading) {
@@ -62,10 +58,6 @@ fn placeless(ctx: &mut Ctx<'_, '_, Kernel32>, key: FileKey, (buffer, len): (u32,
 /// # 契約
 /// - 拒む: 同じファイルへの同時の同期読み書きなら `End`。ファイルの状態が無ければ内部の不変条件の違反
 /// - 後: 許されない向きは ERROR_ACCESS_DENIED で `report` の失敗の値の返事 @test(sake::guests lfile::the_default_host_matches_windows) @test(sake::guests setend::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 位置は u64 の全ての値をとる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, FileKey, bool, Report) -> Result<Result<(FileToken, u64), Reply>, End>)]
 pub fn granted(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, key: FileKey, reading: bool, report: Report) -> Result<Result<(FileToken, u64), Reply>, End> {
     let open = ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?;
@@ -83,8 +75,6 @@ pub fn granted(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, key: FileKey,
 /// # 契約
 /// - 拒む: NTSTATUS の形で対応の無いエラーと、最後のエラーを書けないときは `End`
 /// - 後: [`Report::refusal`] の通り @test(sake::guests lfile::the_default_host_matches_windows) @test(sake::guests ntio::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 pub fn refuse(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, report: Report, error: WinError) -> Result<Reply, End> {
     match report.refusal(error).ok_or(unsupported(api, Kernel32Case::StatusOfError))? {
         Refusal::LastError(value) => ctx.fail(error, value),
@@ -116,8 +106,6 @@ enum Channel {
 /// # 契約
 /// - 拒む: コンソールの出力からの読み出しと、他の DLL のもの (レジストリのキー・デスクトップ・ウィンドウステーション・ソケット) は Windows で測っていない
 /// - 後: ファイル、パイプの端、NUL、書くときの標準出力と標準エラー。他のものと無いハンドルは `None` (ERROR_INVALID_HANDLE) @kani(transfer_targets) @test(sake::guests stdio::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (取り出すだけ)
 const fn channel(object: Option<Object>, reading: bool) -> Result<Option<Channel>, Kernel32Case> {
     match object {
         Some(Object::File(key)) => Ok(Some(Channel::File(key))),
@@ -148,8 +136,6 @@ pub struct Asked {
 /// # 契約
 /// - 拒む: [`transfer`] の拒むもの
 /// - 後: 書けない `block` は STATUS_ACCESS_VIOLATION で何もしない。他は [`transfer`] の答え (NTSTATUS の形) @test(sake::guests ntio::the_default_host_matches_windows) @test(sake::guests x64ntio::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`transfer`] の途中で止まる
 pub(in crate::win) fn nt_transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, asked: Asked, buffer_access: Access, block: Va) -> Result<Reply, End> {
     let word = needs::word(ctx);
     let report = Report::Status(block, word);
@@ -165,11 +151,7 @@ pub(in crate::win) fn nt_transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static
 /// # 契約
 /// - 拒む: コンソールの出力からの読み出し、パイプか NUL への `_lread`・`_lwrite`、同じファイルへの同時の同期読み書きなら `End`。ファイルかスレッドの状態が無いか、要求の前に終端が届けば内部の不変条件の違反
 /// - 後: 無いハンドル (疑似ハンドルを含む)・ファイルでないハンドルは ERROR_INVALID_HANDLE、許されない向きは ERROR_ACCESS_DENIED、触れないバッファは [`WinError::of_buffer`]、他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION で失敗の値 (位置は動かさない)。長さ 0 なら 0 バイトの転送の値。他は待機を登録してから要求を出し、ファイルの要求を数えてスレッドを待たせる @test(short_transfers_are_continued_until_the_request_is_whole) @test(sake::guests lfile::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 待機を登録した後で要求を出す途中で止まる
 /// - 順序: ハンドルを確かめ、バッファと錠 (読み出しはバッファが先、書き込みは錠が先) を確かめてから待機を登録し、その後で要求を出す
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Asked, Access, Report) -> Result<Reply, End>)]
 pub fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Asked { handle, buffer, len }: Asked, buffer_access: Access, report: Report) -> Result<Reply, End> {
     let reading = buffer_access == Access::Write;
@@ -243,10 +225,6 @@ pub fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Asked { hand
 /// # 契約
 /// - 拒む: 写像の見え方へ書けなければ `End`
 /// - 後: 写像の見え方に `data` が見え、返した転送を出せばファイルへ同じ中身を書く @test(sake::guests filemapro::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写像へ書く途中で止まる
-///
-/// 篩型で絞らない: 位置はどの値でも (移すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (FileKey, FileToken), u64, Vec<u8>) -> Result<Transfer, End>)]
 pub fn writing(ctx: &mut Ctx<'_, '_, Kernel32>, (key, token): (FileKey, FileToken), offset: u64, data: Vec<u8>) -> Result<Transfer, End> {
     let data = crate::host::Payload::new(data);
@@ -259,11 +237,7 @@ pub fn writing(ctx: &mut Ctx<'_, '_, Kernel32>, (key, token): (FileKey, FileToke
 /// # 契約
 /// - 拒む: スレッドの状態が無い、終端の通知が要求の前に届いている、または kome の失敗なら `End`
 /// - 後: kome の要求か待機を作れなければ何も出さずに `None`。そうでなければ待機を登録してから要求を出し、ファイル `file` を転送中にし、要求をスレッドの待ちに結んで `Some` @test(short_transfers_are_continued_until_the_request_is_whole)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 要求を作った後で待機か発行の途中で止まる
 /// - 順序: 待機を登録してから要求を出す @test(short_transfers_are_continued_until_the_request_is_whole)
-///
-/// 篩型で絞らない: 要求はどの値でも (kome へ渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<D>, Outgoing, Option<FileKey>) -> Result<Option<IoId>, End>)]
 pub fn issue<D: DllState>(ctx: &mut Ctx<'_, '_, D>, outgoing: Outgoing, file: Option<FileKey>) -> Result<Option<IoId>, End> {
     let (process, thread) = (ctx.process(), ctx.thread());
@@ -329,11 +303,8 @@ pub enum Writers {
 /// - 拒む: スレッドの状態が無い、または kome の失敗なら `End`
 /// - 後: 無いファイルは `Missing`、途中のディレクトリが無ければ `NoDirectory`、空のファイルは閉じて `Empty`。開けない・共有できない・4 GiB を超える・要求を作れないなら
 ///   開いたものを閉じて `Unstarted`。他はファイルの表に入れて (読むことと、`writers` に従って書くことを許す共有で) 全体の読み込みを出し `Reading` @test(sake::guests profile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 開いた後で止まる (ホストのファイルはプロセスの終わりに閉じる)
 /// - 順序: ファイルの表に入れてから読み込みを出す @test(sake::guests profile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 道筋はどの値でも (記憶域へ渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<D>, &HostPath, Writers) -> Result<Result<Started, Unstarted>, End>)]
 pub fn read_whole<D: DllState>(ctx: &mut Ctx<'_, '_, D>, path: &HostPath, writers: Writers) -> Result<Result<Started, Unstarted>, End> {
     let opened = match ctx.env().host.open(path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
@@ -371,10 +342,6 @@ pub fn read_whole<D: DllState>(ctx: &mut Ctx<'_, '_, D>, path: &HostPath, writer
 /// # 契約
 /// - 拒む: 32 ビットに収まらない転送量か転送量より短い中身なら `End`
 /// - 後: 失敗か取消の終端、またはファイルの表の長さと違う転送量 (読む途中で変わった) なら `None`。他は読んだバイト @test(sake::guests profile::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (切り出すだけ)
 pub fn whole_bytes(outcome: IoOutcome, expected: u64, data: &[u8]) -> Result<Option<&[u8]>, End> {
     let IoOutcome::Done { transferred } = outcome else { return Ok(None) };
     let whole = data.get(..host_len(u32::try_from(transferred).map_err(|_| state("32 ビットに収まらない転送量"))?)).ok_or(state("転送量より短い内容"))?;

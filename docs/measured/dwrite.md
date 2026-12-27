@@ -35,7 +35,7 @@
 - 縮めるときは、空白と U+3000 は大きさの 1/4 まで (後ろだけ)、他は縁ごとに 1/32 まで。残りが 2^-23 以下なら次の段へ進まない。
 - 広がり方は文字ごとに決まる。日本語版 Windows 11 では五つの文字だけ違う: U+17D3 と U+17DD は漢字と同じ、U+180E・U+1843・U+11A86 は動かない。
 
-## 代わりの書体 (guest/dwfall.golden・dwfallrun.golden・dwfalljoin.golden・dwfallmap.golden と dwfall・dwfallrun・dwfallmap の ja-golden)
+## 代わりの書体 (guest/dwfall.golden・dwfallrun.golden・dwfalljoin.golden・dwfallmap.golden・dwfallsame.golden と dwfall・dwfallrun・dwfallmap の ja-golden)
 
 - MapCharacters は、もとの家族が集まりに在って初めの文字を持てばその家族の書体、無ければ文字の組の家族の書体を答える。組の表は言語の情報で替わる。
 - 基底の文字の続きは、もとの家族の範囲なら、家族の中で同じ書体が選ばれる限り。代わりの範囲なら、もとの家族に無く、組が同じで、組の家族の中で同じ書体が選ばれる限り。
@@ -141,6 +141,8 @@
 
 - 文字と字を一対一に置けないレイアウト (改行・タブ・字の間隔・両端揃え・右から読む向き・結合する記号) を置くと、プロセスで初めての一回だけ最後のエラーが 0 になる。GetMetrics と Draw で共通。
 - 書体の字を読む準備は Windows のプロセスの外に残り、MS P ゴシックや太字の初めての利用が 0 にする値は機械の前の使い方で変わる (測る前に同じ列を一度流す)。
+- 字の組を初めて太字で使うレイアウトの値は、書体の貯えの係 (FontCache) がその字を持つかで 4660 のままか 0 になる (係の貯えを消して起こし直した
+  CI の Windows で、持つまで何分も 0 のことがある)。guest/dwfirstdraw.c はこの値を `?` と書き、比べない。
 - guest/dwunder.c の family と spaced の描画の後の値 (0 と 2) は、同じ関数を同じ順に呼ぶ別の実行ファイルでは 4660 と 0 になる。間の weight の描画の後の値も、同じ実行ファイルが回によって 4660 と 0 になる。呼び出しの並びで決まらないので、この三つは比べない。
 
 ## 行の中のオブジェクトと切り詰めの印 (guest/dwinline.golden)

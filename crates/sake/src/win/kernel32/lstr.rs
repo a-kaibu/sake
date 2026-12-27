@@ -13,8 +13,6 @@ use crate::win::encoding::Encoding;
 ///
 /// # 契約
 /// - 後: 一単位のバイト数だけ後ろ (32 ビットで回る) @kani(lstrcpy_unit_ends)
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[must_use]
 pub const fn next_unit(encoding: Encoding, at: Va) -> Va {
     match encoding {

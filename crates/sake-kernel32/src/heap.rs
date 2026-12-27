@@ -22,9 +22,10 @@
 pub mod information;
 pub mod serial;
 
+use sake::win::portable::ByteSize;
 use sake::win::kernel32::heap::Resizing;
 use sake_geom::Span;
-use sake::win::args::{DataLength, Flags, HeapHandle};
+use sake::win::args::{Flags, HeapHandle};
 use sake::win::cases::Kernel32Case;
 use sake_kernel32_core::memory::heap::Heap;
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -40,13 +41,13 @@ use sake::win::kernel32::heap::{HEAP_NO_SERIALIZE, HEAP_ZERO_MEMORY, Made, PROCE
 /// ヒープの関数。
 pub static APIS: [Api; 12] = [
     api!(Kernel32, "GetProcessHeap", portable get_process_heap),
-    api!(Kernel32, "HeapAlloc", heap_alloc),
-    api!(Kernel32, "HeapReAlloc", heap_re_alloc),
-    api!(Kernel32, "HeapSize", heap_size),
+    api!(Kernel32, "HeapAlloc", portable heap_alloc),
+    api!(Kernel32, "HeapReAlloc", portable heap_re_alloc),
+    api!(Kernel32, "HeapSize", portable heap_size),
     api!(Kernel32, "HeapFree", portable heap_free),
-    api!(Kernel32, "HeapCreate", heap_create),
+    api!(Kernel32, "HeapCreate", portable heap_create),
     api!(Kernel32, "HeapDestroy", portable heap_destroy),
-    api!(Kernel32, "HeapCompact", heap_compact),
+    api!(Kernel32, "HeapCompact", portable heap_compact),
     api!(Kernel32, "HeapValidate", heap_validate),
     api!(Kernel32, "HeapLock", crate::heap::serial::heap_lock),
     api!(Kernel32, "HeapUnlock", crate::heap::serial::heap_unlock),
@@ -76,13 +77,9 @@ const fn get_process_heap(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply
 /// # 契約
 /// - 拒む: [`check`] の拒むヒープと旗、このヒープのブロックでない (NULL を含む) なら `End`
 /// - 後: ブロックを `size` バイトに伸縮して先頭を返す。容量が足りるか後ろが空いていればその場で、他は同じヒープの新しいブロックへ前の中身 (前に頼まれた大きさと `size` の小さい方) を写して前を解放する。頼まれた大きさは縮めても覚え、HEAP_ZERO_MEMORY なら `[前に頼まれた大きさ, size)` を 0 にする (容量が変わらなくても)。確保できなければ ERROR_NOT_ENOUGH_MEMORY で NULL (前のブロックは残る) @test(the_heap_scenario_translated_matches_windows) @test(sake::guests heapcreate::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 新しいブロックを取った後で写す途中で止まる
 /// - 順序: 新しいブロックへ写してから前のブロックを解放する
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (HeapHandle, Flags, Va, DataLength)) -> Result<Reply, End>)]
-fn heap_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block, size): (HeapHandle, Flags, Va, DataLength)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (HeapHandle, Flags, Va, ByteSize)) -> Result<Reply, End>)]
+fn heap_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block, size): (HeapHandle, Flags, Va, ByteSize)) -> Result<Reply, End> {
     const API: &str = "HeapReAlloc";
     let which = check(ctx, API, heap, flags)?;
     if let Some(reply) = serialized(ctx, heap, flags)? {
@@ -101,10 +98,6 @@ fn heap_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block, size): (H
 /// # 契約
 /// - 拒む: [`check`] の拒むヒープと旗なら `End`
 /// - 後: NULL (ヒープの全体) かヒープの使っているブロックの先頭なら TRUE、ブロックの途中・他のヒープのブロック・解放したブロックは FALSE。最後のエラーは変えない (guest/kernmisc.golden の heap.*) @test(sake::guests kernmisc::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (HeapHandle, Flags, Va)) -> Result<Reply, End>)]
 fn heap_validate(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (HeapHandle, Flags, Va)) -> Result<Reply, End> {
     let which = check(ctx, "HeapValidate", heap, flags)?;
@@ -118,12 +111,8 @@ fn heap_validate(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (HeapHan
 /// # 契約
 /// - 拒む: HEAP_NO_SERIALIZE・HEAP_GENERATE_EXCEPTIONS 以外の選択、1 ページ以下の伸びないヒープ、区画を取れなければ `End`
 /// - 後: 64 KiB の境の区画を予約して初めの大きさ (ページに切り上げ、少なくとも 1 ページ) を確定し、その先頭をハンドルにして返す (最後のエラーは変えない)。HEAP_GENERATE_EXCEPTIONS は覚えるだけで、確保が成功する間の答えを変えない (guest/heapcreate.golden の raises)。先頭のページはブロックに使わない。最大の大きさが 0 なら初めの大きさを 64 KiB に切り上げて 64 KiB 足した区画の伸びるヒープ、他は初めの大きさと最大の大きい方の区画だけの伸びないヒープ @test(sake::guests heapcreate::the_default_host_matches_windows) @test(sake::guests heapcommit::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を確定する途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, DataLength, DataLength)) -> Result<Reply, End>)]
-fn heap_create(ctx: &mut Ctx<'_, '_, Kernel32>, (options, initial, maximum): (Flags, DataLength, DataLength)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, ByteSize, ByteSize)) -> Result<Reply, End>)]
+fn heap_create(ctx: &mut Ctx<'_, '_, Kernel32>, (options, initial, maximum): (Flags, ByteSize, ByteSize)) -> Result<Reply, End> {
     const API: &str = "HeapCreate";
     if options.0 & !(HEAP_NO_SERIALIZE | HEAP_GENERATE_EXCEPTIONS) != 0 {
         return Err(unsupported(API, Kernel32Case::OtherHeapOption));
@@ -152,10 +141,6 @@ fn heap_create(ctx: &mut Ctx<'_, '_, Kernel32>, (options, initial, maximum): (Fl
 /// # 契約
 /// - 拒む: 作ったヒープでない (プロセスのヒープを含む) なら `End`
 /// - 後: ヒープの全ての領域を返して覚えを消し、TRUE を返す (最後のエラーは変えない) @test(sake::guests heapcreate::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を返す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (HeapHandle,)) -> Result<Reply, End>)]
 fn heap_destroy(ctx: &mut Ctx<'_, '_, Kernel32>, (heap,): (HeapHandle,)) -> Result<Reply, End> {
     crate::heap::serial::destroyed(ctx, heap.0)?;
@@ -172,10 +157,6 @@ fn heap_destroy(ctx: &mut Ctx<'_, '_, Kernel32>, (heap,): (HeapHandle,)) -> Resu
 /// # 契約
 /// - 拒む: 作ったヒープでもプロセスのヒープでもないハンドル、測っていない旗、空きの全く無いヒープ (実機は見出しの分で 0 にならない) なら `End`
 /// - 後: 空いた範囲と、初めの区画の確定していない残りの、一番長いもののバイト数。どのブロックも動かさず、最後のエラーは変えない @test(sake::guests heapcompact::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (HeapHandle, Flags)) -> Result<Reply, End>)]
 fn heap_compact(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags): (HeapHandle, Flags)) -> Result<Reply, End> {
     const API: &str = "HeapCompact";

@@ -11,7 +11,7 @@ use sake_linux_core::timer::Timer;
 
 use crate::errno::Errno;
 use crate::groups::Member;
-use crate::usage::Account;
+use crate::usage::{Account, Usage};
 use crate::stack::Identity;
 
 /// スレッドの名前の長さ (終わりの 0 を含む。TASK_COMM_LEN)。
@@ -42,8 +42,12 @@ pub(crate) struct Thread {
     restartable: Option<Restartable>,
     /// このメモリを手放すときに 0 を書く番地 (clear_child_tid)。0 なら無い。
     cleared_at: u64,
+    /// robust futex の並びの頭 (`set_robust_list`)。0 なら無い。
+    robust: u64,
     /// nice 値。
     pub(crate) niceness: Niceness,
+    /// このスレッドの使った量 (RUSAGE_THREAD)。メモリの最大はプロセスが数える。
+    pub(crate) used: Usage,
 }
 
 /// プロセスが持つもの。同じプロセスのスレッドは一つを分け合う。
@@ -69,13 +73,15 @@ pub(crate) struct ProcessState {
     pub(crate) handlers: ProcessSignals,
     /// ジョブ制御の様子。
     pub(crate) job: Job,
+    /// 他のスレッドより先に終わった長のスレッドが、終わったときに持っていたもの。
+    pub(crate) departed: Option<Thread>,
 }
 
 impl ProcessState {
     /// 番号が `identity` の、始めのプロセス。
     pub(crate) fn new(identity: Identity) -> ProcessState {
         let Identity { process, parent, process_group, session, .. } = identity;
-        ProcessState { process, parent, process_group, session, account: Account::default(), executed: true, started: 0, timer: Timer::OFF, handlers: ProcessSignals::default(), job: Job::default() }
+        ProcessState { process, parent, process_group, session, account: Account::default(), executed: true, started: 0, timer: Timer::OFF, handlers: ProcessSignals::default(), job: Job::default(), departed: None }
     }
 
     /// プロセスの番号。
@@ -93,9 +99,9 @@ impl ProcessState {
         Member { process: self.process, parent: self.parent, group: self.process_group, session: self.session, executed: self.executed }
     }
 
-    /// このプロセスのスレッド `thread` の、nice 値の判断に要るもの。
-    pub(crate) const fn holder(&self, thread: &Thread) -> Holder {
-        Holder { process: self.process, group: self.process_group, user: thread.user, niceness: thread.niceness }
+    /// このプロセスの番号 `number` のスレッド `thread` の、nice 値の判断に要るもの。`PRIO_PROCESS` は番号でスレッドを指す。
+    pub(crate) const fn holder(&self, number: u32, thread: &Thread) -> Holder {
+        Holder { process: number, group: self.process_group, user: thread.user, niceness: thread.niceness }
     }
 
     /// 実行するファイルが入れ替わる。
@@ -104,6 +110,7 @@ impl ProcessState {
     /// - 後: 番号と使った量と始まった時刻とタイマーは同じで、シグナルの動作は無視の他が既定になる @test(running_programs_match_linux) @test(processes_behave_like_linux)
     pub(crate) fn execute(&mut self) {
         self.executed = true;
+        self.departed = None;
         self.handlers.execute();
     }
 
@@ -142,6 +149,7 @@ impl ProcessState {
             timer: Timer::OFF,
             handlers: self.handlers.forked(),
             job: Job::default(),
+            departed: None,
         }
     }
 
@@ -188,7 +196,7 @@ impl Thread {
     /// - 後: 名前は `path` の最後の `/` の後ろ @test(sake-linux thread::tests::names_come_from_the_last_part_of_the_path)
     pub(crate) fn new(path: &CStr, identity: Identity) -> Thread {
         let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, &[]);
-        Thread { user: identity.user, group: identity.group, name: field(last), restartable: None, cleared_at: 0, niceness: Niceness::default() }
+        Thread { user: identity.user, group: identity.group, name: field(last), restartable: None, cleared_at: 0, robust: 0, niceness: Niceness::default(), used: Usage::default() }
     }
 
     /// 実行ファイル `path` に入れ替わる。
@@ -210,10 +218,25 @@ impl Thread {
     ///
     /// # 契約
     /// - 後: 0 を書く番地が `cleared_at` で、他は同じスレッド @test(processes_behave_like_linux)
-    pub(crate) const fn forked(&self, cleared_at: u64) -> Thread {
+    pub(crate) fn forked(&self, cleared_at: u64) -> Thread {
         let mut thread = *self;
         thread.cleared_at = cleared_at;
+        thread.robust = 0;
+        thread.used = Usage::default();
         thread
+    }
+
+    /// robust futex の並びの頭を `head` にする。
+    pub(crate) const fn guard(&mut self, head: u64) {
+        self.robust = head;
+    }
+
+    /// メモリを手放すので、robust futex の並びの頭を返して忘れる。
+    ///
+    /// # 契約
+    /// - 後: 頭 (無ければ 0)。二度目は 0 @test(handlers_run_like_linux)
+    pub(crate) const fn unguard(&mut self) -> u64 {
+        std::mem::replace(&mut self.robust, 0)
     }
 
     /// メモリを手放すときに 0 を書く番地を `at` にする。

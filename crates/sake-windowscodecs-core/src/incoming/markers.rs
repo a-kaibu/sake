@@ -8,6 +8,7 @@ use sake_save::Save;
 use super::exif::{self, Plan};
 use super::jpeg::Jpeg;
 use super::photoshop;
+use super::xmp;
 use super::scan::chunk;
 use super::{Answer, Ask};
 
@@ -95,6 +96,9 @@ struct Segment {
     /// Photoshop の APP13 の塊なら、長さの語と先頭の後に読む順 (位置は塊の印から)。
     #[save(9, absent = None)]
     photoshop: Option<Plan>,
+    /// XMP の APP1 の塊なら、XMP の中身の大きさ。
+    #[save(10, absent = None)]
+    xmp: Option<u32>,
 }
 
 impl Segment {
@@ -117,9 +121,9 @@ impl Segment {
     /// COM の塊か。
     ///
     /// # 契約
-    /// - 後: JFIF でも Exif でも Photoshop でも中身を知らない APPn でもなければ真 @test(sake_windowscodecs_core::incoming::markers::tests::a_segment_that_straddles_a_read_is_passed_at_its_length)
+    /// - 後: JFIF でも Exif でも Photoshop でも XMP でも中身を知らない APPn でもなければ真 @test(sake_windowscodecs_core::incoming::markers::tests::a_segment_that_straddles_a_read_is_passed_at_its_length)
     const fn commented(&self) -> bool {
-        self.jfif.is_none() && !self.unknown && self.exif.is_none() && self.photoshop.is_none()
+        self.jfif.is_none() && !self.unknown && self.exif.is_none() && self.photoshop.is_none() && self.xmp.is_none()
     }
 
     /// 読み越えた直後の読みの `index` 番目の呼び出し。`saved` は読みの前の流れの位置。尽きれば `None`。
@@ -153,6 +157,9 @@ impl Segment {
         }
         if let Some(plan) = &self.exif {
             return self.exif_piece(plan, index);
+        }
+        if let Some(packet) = self.xmp {
+            return self.xmp_piece(packet, index);
         }
         if let Some(plan) = &self.photoshop {
             return self.photoshop_piece(plan, index);
@@ -213,6 +220,25 @@ impl Segment {
     /// - 後: Exif か Photoshop の読む順の失敗 @test(sake_windowscodecs_core::incoming::markers::tests::an_exif_segment_is_read_by_its_plan)
     fn failure(&self) -> Option<u32> {
         self.exif.as_ref().or(self.photoshop.as_ref()).and_then(|plan| plan.failure)
+    }
+
+    /// XMP の塊の `index` 番目の項目。長さの語、先頭の 33 バイトまで、XMP の中身の先頭の 76 バイトまで、中身の先頭の 4092 バイトまで、残りがあれば残り全部の順で、最後に位置を聞いて戻る。
+    ///
+    /// # 契約
+    /// - 後: Windows の読む順の項目 @test(sake_windowscodecs_core::incoming::markers::tests::an_xmp_segment_is_read_twice) @test(sake::guests wicjpgxmp::the_default_host_matches_windows)
+    fn xmp_piece(&self, packet: u32, index: u32) -> Piece {
+        let read = |offset, len| Piece::Read(vec![Stretch { at: self.at.saturating_add(offset), len }]);
+        let start = u64::from(self.len).saturating_add(2).saturating_sub(u64::from(packet));
+        match index {
+            0 => read(2, 2),
+            1 => read(0, self.len.saturating_add(2).min(FIRST)),
+            2 => read(start, packet.min(xmp::PEEK)),
+            3 => read(start, packet.min(xmp::FIRST_PART)),
+            4 if packet > xmp::FIRST_PART => read(start.saturating_add(u64::from(xmp::FIRST_PART)), packet.saturating_sub(xmp::FIRST_PART)),
+            4 => Piece::Empty,
+            5 if packet > xmp::FIRST_PART => Piece::Empty,
+            _ => Piece::End,
+        }
     }
 
     /// 中身を知らない塊の `index` 番目の項目。まとめて読む ICC の塊は、それぞれの長さの語、先頭から合わせて 33 バイトまで、
@@ -276,20 +302,27 @@ enum Piece {
 /// APPn の塊の読み手。測っていない読み方なら `None`。APP0 の JFIF は JFIF の読み手、中身を知らない塊は共通の読み手。
 ///
 /// APP2 と APP14 の塊と、Photoshop でない APP13 の塊は、中身を知らない塊と同じ項目を読む。APP1 の Exif の塊は TIFF の
-/// 読み手、Photoshop の APP13 は Photoshop の読み手。APP1 の XMP の塊は測っていない。二つ以上の ICC の APP2 は [`segments`] が拒む。
+/// 読み手、Photoshop の APP13 は Photoshop の読み手、XMP の APP1 は XMP の読み手。二つ以上の ICC の APP2 は [`segments`] が拒む。
 ///
 /// # 契約
 /// - 拒む: 上の塊と、短い JFIF は `None` @test(sake_windowscodecs_core::incoming::markers::tests::other_segments_are_not_measured)
 /// - 後: JFIF か Exif か中身を知らない塊 @test(sake_windowscodecs_core::incoming::markers::tests::an_exif_segment_is_read_by_its_plan) @test(sake_windowscodecs_core::incoming::markers::tests::unknown_segments_are_read_whole) @test(sake::guests wicjpgload::the_default_host_matches_windows)
 fn application(marker: u8, whole: &[u8], at: u64, len: u32) -> Option<Segment> {
     let body = whole.get(4..)?;
-    let unknown = Segment { at, len, jfif: None, unknown: true, probe: None, profile: false, later: Vec::new(), exif: None, photoshop: None };
+    let unknown = Segment { at, len, jfif: None, unknown: true, probe: None, profile: false, later: Vec::new(), exif: None, photoshop: None, xmp: None };
     match marker {
         APP0 if body.starts_with(b"JFIF\0") => {
             let &[_, _, _, _, _, _, _, _, _, _, _, _, wide, high] = body.first_chunk()?;
             Some(Segment { jfif: Some((wide, high)), unknown: false, ..unknown })
         }
-        APP1 if body.starts_with(XMP) || body == b"Exif\0" => None,
+        APP1 if body == b"Exif\0" => None,
+        APP1 if body.starts_with(XMP) => {
+            let packet = body.get(XMP.len()..)?;
+            if !xmp::opens(packet) {
+                return None;
+            }
+            Some(Segment { xmp: Some(u32::try_from(packet.len()).ok()?), unknown: false, ..unknown })
+        }
         APP1 if body.starts_with(EXIF) => {
             let plan = exif::plan(body.get(EXIF.len()..)?)?;
             Some(Segment { exif: Some(plan), unknown: false, ..unknown })
@@ -357,7 +390,7 @@ fn segments(head: &[u8]) -> Option<Listed> {
         let place = u64::try_from(at).ok()?;
         match marker {
             0xda => return Some(Listed { segments: found, end: u64::try_from(end).ok()?, adobe, grouped: grouped(&profiles)? }),
-            COMMENT if len > 2 => found.push(Segment { at: place, len, jfif: None, unknown: false, probe: None, profile: false, later: Vec::new(), exif: None, photoshop: None }),
+            COMMENT if len > 2 => found.push(Segment { at: place, len, jfif: None, unknown: false, probe: None, profile: false, later: Vec::new(), exif: None, photoshop: None, xmp: None }),
             COMMENT => return None,
             0xe0..=0xef => {
                 let body = head.get(at.checked_add(4)?..end)?;

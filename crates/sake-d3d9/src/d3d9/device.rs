@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d9init.golden): 窓の装置は裏の面の大きさ 0 を描く窓のクライアント領域、形式 0 を今の表示の形式、数 0 を 1 とし、
 //! 決めた値を D3DPRESENT_PARAMETERS に書き戻す。D3DCAPS9 は振る舞いの旗で変わる ([`super::adapter::device_caps`])。
 
+use sake_raster::geom::Size;
 use sake_d3d9_core::d3d9::sizes::identity_ramp;
 use sake_save::Save;
 use sake::guest::Va;
@@ -132,7 +133,7 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, f
     let chain = build_chain(ctx, API, made, settled.onto(window))?;
     let first = ctx.dll().chain(API, chain)?.backs.first;
     let depth = automatic_depth(ctx, made, settled)?;
-    let state = State::new(depth.is_some(), settled.width, settled.height);
+    let state = State::new(depth.is_some(), Size { width: settled.width, height: settled.height });
     let device = Device { factory: this.0, creation: [adapter.0, kind.0, focus.0, behavior.0], chain, depth, target: first, clip_status: [0, u32::MAX], palettes: BTreeMap::new(), gamma: identity_ramp(), implied: BTreeMap::new(), counting: BTreeMap::new(), state, lost: false, used_interval_one: used_interval_one(false, settled.interval) };
     let kept = device.pinned();
     ctx.dll_mut().adopt(made, 1, Kind::Device(Box::new(device)));

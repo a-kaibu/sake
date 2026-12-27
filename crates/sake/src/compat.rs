@@ -296,8 +296,6 @@ impl Profile {
     /// - 拒む: `exe` の SHA-256 が対象と違えば `NotTarget`
     /// - 後: 回避策を順に当てた実行の設定 @test(an_applied_profile_runs_like_the_setting_itself)
     /// - 失敗: 何も変えない @test(other_executables_are_not_targets)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     pub fn apply(&self, exe: &[u8], options: Options) -> Result<Options, NotTarget> {
         if Sha256::digest(exe).as_slice() != self.sha256 {
             return Err(NotTarget);

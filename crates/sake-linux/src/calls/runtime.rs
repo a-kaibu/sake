@@ -14,7 +14,7 @@ use crate::calls::{Outcome, SIGNAL_QUEUE, Service, TRANSFER_LIMIT, transfer};
 use crate::end::{Case, End, Signal, state};
 use crate::errno::Errno;
 use crate::input::Input;
-use crate::mman::{Failure, Waits};
+use crate::mman::{Failure, ProcessMemory, Waits};
 use crate::thread::NAME;
 
 /// 全てのプロセスの futex の待ちの列と、起こす順。
@@ -78,6 +78,15 @@ const fn limit(resource: u32) -> Option<(u64, u64)> {
     }
 }
 
+/// 旗の無い命令の、空間 `space` の `at` の列の鍵。分け合うマッピングの中は、そのマッピングの鍵。
+pub(crate) fn shared_key<R: Region>(memory: &ProcessMemory<'_, R>, space: ProcessId, at: u64) -> Key<ProcessId> {
+    let scope = match memory.layout.shared_at(at) {
+        Some(mapping) => Scope::Object { maker: mapping.maker, number: mapping.number },
+        None => Scope::Space(space),
+    };
+    Key { scope, address: at }
+}
+
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// getrandom(2)。
     ///
@@ -122,7 +131,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     #[flux_rs::spec(fn(&mut Self, u64, u32, u32, u64, u32, Shape) -> Result<u64, Failure>)]
     pub(super) fn futex(&mut self, at: u64, op: u32, value: u32, timeout: u64, bitset: u32, shape: Shape) -> Result<u64, Failure> {
         let operation = futex::operation(op, bitset)?;
-        let who = self.identity().process;
+        let who = self.number;
         // (続きの呼び出しは、列に並んだ後。番地も値も読み直さない)
         if let Some(waits) = self.resumed {
             return self.parked(who, waits);
@@ -141,7 +150,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Operation::Wake { private: true, bitset } => Ok(self.wake(Key { scope: Scope::Private(self.space), address: at }, Wake { wanted: value, bitset })),
             Operation::Wake { private: false, bitset } => {
                 self.word(at)?;
-                Ok(self.wake(self.shared_key(at), Wake { wanted: value, bitset }))
+                Ok(self.wake(shared_key(&self.memory, self.space, at), Wake { wanted: value, bitset }))
             }
             Operation::Wait { private, bitset, deadline } => {
                 if self.word(at)? != value {
@@ -167,7 +176,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                         return Err(Errno::TimedOut.into());
                     }
                 }
-                let key = if private { Key { scope: Scope::Private(self.space), address: at } } else { self.shared_key(at) };
+                let key = if private { Key { scope: Scope::Private(self.space), address: at } } else { shared_key(&self.memory, self.space, at) };
                 self.futexes.waiters.wait(key, Waiter { who, bitset });
                 Err(Failure::Waits(Waits { case: Case::EndlessFutex, done: 0, until, input: false, opened: None }))
             }
@@ -202,15 +211,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         Ok(u32::from_le_bytes(word))
     }
 
-    /// 旗の無い命令の `at` の列の鍵。
-    fn shared_key(&self, at: u64) -> Key<ProcessId> {
-        let scope = match self.memory.layout.shared_at(at) {
-            Some(mapping) => Scope::Object { maker: mapping.maker, number: mapping.number },
-            None => Scope::Space(self.space),
-        };
-        Key { scope, address: at }
-    }
-
     /// `key` の列の待ち手を起こし、起こした数を返す。
     fn wake(&mut self, key: Key<ProcessId>, wake: Wake) -> u64 {
         let Futexes { waiters, order } = &mut *self.futexes;
@@ -242,7 +242,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if process > PROCESS_LIMIT {
             return Err(Errno::NoProcess.into());
         }
-        if process != 0 && process != self.identity().process {
+        if process != 0 && process != self.identity().process && process != self.number {
             return Err(Failure::Unsupported(Case::OtherProcess));
         }
         let (now, highest) = limit(resource).ok_or(Errno::Invalid)?;

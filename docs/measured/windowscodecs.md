@@ -45,6 +45,9 @@
 - 一度目の GetPixelFormat が道を決める。24bppBGR なら、ビットマップを作る道: QueryInterface({7543696A-…})、GetPixelFormat、(索引なら)
   CopyPalette、GetSize 二度、GetPixelFormat、GetResolution、全体を一回の CopyPixels。写す矩形と行の幅は一度目の大きさで、二度目の大きさに
   収まらなければ E_INVALIDARG
+- 二度目の大きさが一度目より小さい (行の幅が足りない) と、Windows は小さい方で場所を取って大きい矩形を写させ、自分のヒープを壊す。
+  wicguestpal をこの組を含めて 40 回動かすと 11〜16 回が 0xc0000374 などで落ち、外すと 40 回とも通った (2026-12-27、windows-2025)。
+  ゲストにはこの組を載せない。sake はヒープを壊さず、二度目の幅の段で全ての行を写して色を作る
 - 他の形式は、QueryInterface(IWICBitmapSourceTransform)、GetPixelFormat、GetSize、QueryInterface({7543696A-…})、GetPixelFormat、GetSize、
   (索引なら) CopyPalette、GetResolution、一行ずつの CopyPixels の順。行は一度目の大きさの幅と高さで、行の幅 (stride) は二度目の大きさの幅で数える
 - 二度目の形式が CMYK なら {7543696A-…} を尋ねず、二度目の GetSize の後に IWICBitmapSourceTransform をもう一度尋ねる。三度目の形式は CMYK か
@@ -493,6 +496,15 @@ WICDecodeMetadataCacheOnLoad (guest/wicjpgload.golden):
     IFD は読まない。
   - 失敗は、読み手が終わりに戻った後に、始まりへ戻して参照を返して断る。
   - XMP (0x2bc)、Photoshop (0x8649)、IPTC (0x83bb) を持つ IFD は、中の読み手の順を測っておらず `UnmeasuredFile` で止まる。
+- APP1 の中身が `http://ns.adobe.com/xap/1.0/` と 0 で始まる塊は XMP の読み手を持つ (guest/wicjpgxmp.golden)。以下の位置は塊の印から。
+  - 項目は (p+2, 2)、(p, min(L+2, 33))、XMP の中身 (p+33 から塊の終わり) の先頭 min(長さ, 76) バイト、中身の全体、位置を聞いて戻る。
+  - 開くのは UTF-8 の整形式の XML で、根が rdf:RDF か rdf:RDF を一つ持つ x:xmpmeta のもの。rdf:RDF の子は rdf:Description。
+    xpacket の囲み、コメント、CDATA、実体参照、末尾の 0 一つは通る。
+  - 根が RDF でないと WINCODEC_ERR の 0x88982f8f、XML 宣言があると 0x88982f63、BOM、UTF-16、整形式でないもの、二つの根、
+    二つ以上の末尾の 0 は E_INVALIDARG。これらは `UnmeasuredFile` で止まる。
+  - 中身の全体は、先頭の 4092 バイトと残り全部の二回で読む (guest/wicjpgxmp.golden)。Windows は 8200 バイトほどまではこの区切りで、
+    それより長いと XML の中身で区切りが変わる (詰め物で 12300 なら 4092、4461、3747、65000 なら 4092、4461、8192、16384、31871)。
+    sake は長いものも二回で読む (こたの判断。結果と画素は同じ)。XMP の読みと Seek の失敗は測っていない。
 - APP13 の中身が `Photoshop 3.0` か `Photoshop 2.5` と 0 で始まる塊は Photoshop の読み手を持つ (guest/wicjpgphot.golden)。
   読み越えた直後の先読みは Photoshop でない APP13 と同じ。中身が `Photoshop ` の 10 バイトだけなら中身を知らない塊。以下の位置は
   塊の印から。

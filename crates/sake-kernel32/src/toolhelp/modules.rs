@@ -52,8 +52,6 @@ fn image_size(ctx: &mut Ctx<'_, '_, Kernel32>, base: u32) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: [`sake::win::Windows::module_bases`] の拒むものと、パスを測っていないモジュールがあれば `Unsupported`
 /// - 後: 読み込まれているモジュールごとの基底・大きさ・パス・数 @test(sake::guests toolmod::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ページを置く途中で止まる
 pub(super) fn loaded(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<Vec<Loaded>, End> {
     let mut modules = Vec::new();
     for base in needs::module_bases(ctx, api)? {
@@ -69,7 +67,6 @@ pub(super) fn loaded(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str) -> Resu
 /// # 契約
 /// - 拒む: 項目を読めないか書けなければ access violation。小さい dwSize と写しでないハンドルが重なれば `Unsupported`
 /// - 後: 項目の dwSize が小さければ ANSI は ERROR_INVALID_PARAMETER・W は ERROR_BAD_LENGTH、写しでないハンドルは ERROR_INVALID_HANDLE、終わりなら ERROR_NO_MORE_FILES で、どれも FALSE。ANSI は終わりの 0 までの名前とパス (ANSI の Next は th32ProcessID を書かない)、W は欄の全てを書いて TRUE @test(sake::guests toolmod::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 位置を進めた後で項目を書けない
 fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle, entry: Va, first: bool, width: Width) -> Result<Reply, End> {
     let (least, short) = match width {
@@ -118,10 +115,7 @@ fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle, en
 /// # 契約
 /// - 拒む: [`answer`] の拒むもの
 /// - 後: 写しの最初のモジュール ([`answer`])。位置を最初の後へ戻す @test(sake::guests toolmod::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`answer`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn module_first(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, entry): (Handle, Va)) -> Result<Reply, End> {
     answer(ctx, "Module32First", handle, entry, true, Width::Ansi)
@@ -130,10 +124,7 @@ fn module_first(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, entry): (Handle, Va)) 
 /// # 契約
 /// - 拒む: [`answer`] の拒むもの
 /// - 後: 写しの次のモジュール ([`answer`]) @test(sake::guests toolmod::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`answer`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn module_next(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, entry): (Handle, Va)) -> Result<Reply, End> {
     answer(ctx, "Module32Next", handle, entry, false, Width::Ansi)
@@ -142,10 +133,7 @@ fn module_next(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, entry): (Handle, Va)) -
 /// # 契約
 /// - 拒む: [`answer`] の拒むもの
 /// - 後: [`module_first`] の MODULEENTRY32W の版 @test(sake::guests toolmod::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`answer`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn module_first_wide(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, entry): (Handle, Va)) -> Result<Reply, End> {
     answer(ctx, "Module32FirstW", handle, entry, true, Width::Wide)
@@ -154,10 +142,7 @@ fn module_first_wide(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, entry): (Handle, 
 /// # 契約
 /// - 拒む: [`answer`] の拒むもの
 /// - 後: [`module_next`] の MODULEENTRY32W の版 (番号も書く) @test(sake::guests toolmod::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`answer`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn module_next_wide(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, entry): (Handle, Va)) -> Result<Reply, End> {
     answer(ctx, "Module32NextW", handle, entry, false, Width::Wide)

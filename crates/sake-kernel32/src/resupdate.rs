@@ -4,32 +4,39 @@
 //! 節を書き直した内容で置き換える ([`sake_pe::update`])。更新のハンドルは Windows と同じくプロセスのヒープの番地で、
 //! CloseHandle のハンドルではない。規則は全て Windows 実機で測った (guest/upres.golden)。
 
-use sake::win::kernel32::needs;
-use sake_pe::update::ResourceId;
+use sake_pe::update;
+use sake_pe::update::{Tree, ResourceId};
+use sake::win::leaf::Finished;
 use sake::end::End;
-use sake::guest::Va;
-use sake::host::HostPath;
-use sake::pe::{Key, MAX_IMAGE};
-use sake::svc::attributes;
-use sake::win::{Reply, abi, access_violation, state};
-use sake::win::abi::Guest;
-use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
-use sake::win::args::{Bool32, DataLength, Number};
+use sake::host::{Change, Create, HostPath, OpenHow, StorageError};
+use sake::svc::files::{Access, FileKey, Opening, Share};
+use sake::svc::stamps::Entry;
+use sake::svc::watches::Kinds;
+use sake::win::api::{FALSE, TRUE, unsupported, Api, api};
 use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
+use sake::win::kernel32::{Kernel32, notify, needs};
+use sake::win::kernel32::file::{Started, Unstarted, Writers, issue, read_whole, whole_bytes, writing};
+use crate::folders::{file_removed, Chars, Named, read_path_in, read_text};
+use sake::win::kernel32::stat::file_time;
+use sake::win::pending::Answered;
+use sake::win::{Outgoing, Pending, Reply, Whole, state, abi, access_violation};
+use sake::win::kernel32::resupdate::{Stage, Update};
+use sake::guest::Va;
+use sake::pe::{Key, MAX_IMAGE};
+use sake::svc::attributes;
+use sake::win::abi::Guest;
+use sake::win::args::{Bool32, DataLength, Number};
 use sake::win::handles::Handle;
-use sake::win::kernel32::Kernel32;
-use crate::folders::{Chars, Named, read_path_in, read_text};
 use sake::win::kernel32::look::{Kind, marks_of_name};
 use crate::look::kind_of;
-use sake::win::kernel32::mapping::held;
+use crate::mapping::backed::held;
 use crate::names::name_page;
 use sake::win::kernel32::path::{Ending, decode};
 use crate::path::resolve_wide;
 use crate::relocate::guarded;
 use sake::text::Wide;
-use sake::win::kernel32::resupdate::{Missing, Stage, Update, read};
 
 /// 関数の表。
 pub static APIS: [Api; 6] = [
@@ -281,4 +288,126 @@ fn running(ctx: &Ctx<'_, '_, Kernel32>, path: &HostPath) -> bool {
         paths.push(module.path.encode_utf16().collect());
     }
     paths.into_iter().any(|units| resolve_wide(&Wide::new(units), &ctx.dll().current_dir).is_ok_and(|loaded| loaded.folded() == folded))
+}
+
+/// 読むファイルが無いときの扱い。
+#[derive(Clone, Copy)]
+pub enum Missing {
+    /// 開くとき (ERROR_FILE_NOT_FOUND)。
+    File,
+    /// 書き直すとき (ERROR_OPEN_FAILED)。
+    Output,
+}
+
+impl Missing {
+    const fn error(self, directory: bool) -> WinError {
+        match (self, directory) {
+            (Missing::Output, _) => WinError::OPEN_FAILED,
+            (Missing::File, false) => WinError::FILE_NOT_FOUND,
+            (Missing::File, true) => WinError::PATH_NOT_FOUND,
+        }
+    }
+}
+
+/// `path` を読み始め、続き `stage` を覚えて待つ。
+pub fn read(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: &HostPath, stage: Stage, missing: Missing) -> Result<Reply, End> {
+    let data: &[u8] = match read_whole(ctx, path, Writers::Allowed)? {
+        Ok(Started::Reading(io, file)) => {
+            ctx.dll_mut().updates.stages.insert(io, stage);
+            return Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Update, answer: None }));
+        }
+        Ok(Started::Empty) => &[],
+        Ok(Started::Missing) => return ctx.fail(missing.error(false), 0),
+        Err(Unstarted::NoDirectory) => return ctx.fail(missing.error(true), 0),
+        Err(Unstarted::Shared) => return ctx.fail(if matches!(missing, Missing::Output) { WinError::OPEN_FAILED } else { WinError::SHARING_VIOLATION }, 0),
+        Err(Unstarted::Unopenable) => return ctx.fail(WinError::ACCESS_DENIED, 0),
+        Err(Unstarted::TooLarge) => return Err(unsupported(api, Kernel32Case::UpdateFileTooLarge)),
+        Err(Unstarted::NoResources) => return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0),
+    };
+    let answered = match stage {
+        Stage::Begin { path, discard } => opened(ctx, path, data, discard)?,
+        Stage::End { .. } | Stage::Write => return Err(state("空のファイルの書き直し")),
+    };
+    ctx.set_last_error(answered.error)?;
+    Ok(Reply::Return(answered.value))
+}
+
+/// 読んだ中身から更新のハンドルを作る。
+fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, path: HostPath, data: &[u8], discard: bool) -> Result<Answered, End> {
+    let Ok(mut tree) = update::read(data) else {
+        return Ok(Answered { value: 0, error: WinError::BAD_EXE_FORMAT });
+    };
+    if discard {
+        tree = Tree::default();
+    }
+    let Some(handle) = ctx.heap_alloc(4)? else { return Ok(Answered { value: 0, error: WinError::NOT_ENOUGH_MEMORY }) };
+    ctx.dll_mut().updates.open.insert(handle, Update { path, tree, poisoned: false });
+    Ok(Answered { value: handle, error: WinError::SUCCESS })
+}
+
+/// 読み込みが終端した。開く読みならハンドルを作り、書き直す読みなら新しい中身を作る。
+///
+/// # 契約
+/// - 拒む: 覚えていない要求、失敗や取消の終端、読む途中で変わったファイルは `End`
+pub(crate) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, finished: Finished<'_>) -> Result<Answered, End> {
+    let Finished { io, file, outcome, data } = finished;
+    let stage = ctx.dll_mut().updates.stages.remove(&io).ok_or(state("続きの無い資源の書き換えの読み書き"))?;
+    if matches!(stage, Stage::Write) {
+        let kome::IoOutcome::Done { transferred } = outcome else { return Err(unsupported("EndUpdateResourceA", Kernel32Case::UpdateWriteFailed)) };
+        let now = file_time(ctx);
+        let (_, core, env) = ctx.parts();
+        core.files.finish_writing(file, sake::svc::files::Length { len: transferred, now }, env.host);
+        return Ok(Answered { value: TRUE, error: WinError::SUCCESS });
+    }
+    let expected = ctx.core().files.length(file).ok_or(state("読んでいる書き換えのファイルが表に無い"))?;
+    let bytes = whole_bytes(outcome, expected, data)?.ok_or(unsupported("BeginUpdateResourceA", Kernel32Case::UpdateFileChanged))?;
+    let answered = match stage {
+        Stage::Begin { path, discard } => opened(ctx, path, bytes, discard)?,
+        Stage::End { path, tree, data: _ } => match update::rewrite(bytes, &tree) {
+            Ok(rewritten) => {
+                ctx.dll_mut().updates.stages.insert(io, Stage::End { path, tree: Tree::default(), data: rewritten });
+                Answered { value: TRUE, error: WinError::SUCCESS }
+            }
+            Err(_) => Answered { value: FALSE, error: WinError::READ_FAULT },
+        },
+        Stage::Write => return Err(state("書き込みの終端の扱いの後")),
+    };
+    let (_, core, env) = ctx.parts();
+    core.files.finish_reading(file, expected, env.host);
+    Ok(answered)
+}
+
+/// 読みの終端の後の続き。書き直した中身があれば、ファイルを新しいものに置き換える。
+pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Kernel32>, io: kome::IoId) -> Result<Option<Reply>, End> {
+    match ctx.dll_mut().updates.stages.remove(&io) {
+        Some(Stage::End { path, data, .. }) => replace(ctx, &path, data).map(Some),
+        Some(Stage::Write) => Ok(Some(Reply::Return(TRUE))),
+        Some(Stage::Begin { .. }) => Err(state("開く読みの続きが残っている")),
+        None => Ok(None),
+    }
+}
+
+/// ファイル `path` を消して、同じ名前の中身 `data` の新しいファイルを作る (他のハードリンクは前の中身のまま)。
+fn replace(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, data: Vec<u8>) -> Result<Reply, End> {
+    const API: &str = "EndUpdateResourceA";
+    let folded = path.folded();
+    match ctx.env().host.change(path, Change::RemoveFile) {
+        Ok(()) => {}
+        Err(StorageError::AccessDenied) => return ctx.fail(WinError::ACCESS_DENIED, FALSE),
+        Err(error) => return Err(End::Host(error)),
+    }
+    let now = file_time(ctx);
+    file_removed(ctx, &folded, now)?;
+    let opened = ctx.env().host.open(path, OpenHow { read: false, write: true, create: Create::New, truncate: false }).map_err(End::Host)?;
+    let (_, core, env) = ctx.parts();
+    notify::created(core, env, &folded, Kinds::FILE_NAME, Kinds::NONE)?;
+    core.files.forget_vacated(&folded);
+    core.files.born(folded.clone(), Entry::File, now);
+    let token = opened.file;
+    let opening = Opening { access: Access::WRITE, share: Share { read: true, write: false, delete: false }, vanishes: false };
+    let key: FileKey = core.files.insert(token, folded, opening, opened.len);
+    let transfer = writing(ctx, (key, token), 0, data)?;
+    let Some(io) = issue(ctx, Outgoing::Storage(transfer), Some(key))? else { return Err(unsupported(API, Kernel32Case::UpdateNoSystemResources)) };
+    ctx.dll_mut().updates.stages.insert(io, Stage::Write);
+    Ok(Reply::Block(Pending::Whole { io, file: key, reader: Whole::Update, answer: None }))
 }

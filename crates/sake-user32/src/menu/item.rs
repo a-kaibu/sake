@@ -99,6 +99,10 @@ impl Kind {
 #[save(transparent, valid = |state: &ItemState| ItemState::of(state.0).is_some())]
 pub struct ItemState(u32);
 
+/// 替えるビット。
+#[derive(Clone, Copy, Debug)]
+pub struct Mask(pub u32);
+
 impl ItemState {
     /// fState の値の状態。
     ///
@@ -142,7 +146,7 @@ impl ItemState {
     /// # 契約
     /// - 後: `mask` の中の MFS_* のビットは `flags` のまま、他は前のまま @kani(append_menu_kinds)
     #[must_use]
-    pub const fn replaced(self, mask: u32, flags: u32) -> ItemState {
+    pub const fn replaced(self, Mask(mask): Mask, flags: u32) -> ItemState {
         ItemState(self.0 & !mask | flags & mask & STATES)
     }
 }

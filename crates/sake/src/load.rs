@@ -3,6 +3,7 @@
 //! イメージの内容は一つの実体に置き、ページの権限が同じ並びごとにマッピングする。内容を
 //! 見せないページは予約だけにする。
 
+use sake_kernel32_core::memory::regions::{Region, Wide};
 use kome::{BackingOffset, MapSource, PageSize, ProcessId, Prot};
 
 use sake_num::{Absent, OrAbsent as _};
@@ -12,6 +13,9 @@ use crate::guest::{GRANULE, Va, host_len};
 
 use crate::pe::{Image, Import, Width};
 use crate::win::{Env, USER_FIRST, USER_LAST};
+
+/// 利用者の範囲の終わり (含まない)。
+const USER_END: u32 = USER_LAST + 1;
 
 /// 内部の状態の誤り `what` で実行を止める `End`。
 const fn state(what: &'static str) -> End {
@@ -26,7 +30,7 @@ fn choose_base<A: Width>(env: &Env<'_>, process: ProcessId, image: &Image<A>) ->
     let fits = |preferred: &u32| {
         *preferred >= USER_FIRST
             && preferred.is_multiple_of(GRANULE)
-            && preferred.checked_add(size).is_some_and(|end| end.wrapping_sub(1) <= USER_LAST)
+            && Region { base: *preferred, len: size }.end().is_some_and(|end| end <= USER_END)
     };
     if let Some(preferred) = u32::try_from(wanted).ok().filter(fits) {
         let range = Va::new(preferred).range(u64::from(size)).ok_or(state("長さ 0 のイメージ"))?;
@@ -75,11 +79,8 @@ pub struct Placed {
 /// - 前: `image` は読んだ PE のイメージ @caller
 /// - 拒む: 置けない (基底を選べない、`bind` が失敗する、場所がイメージの外、実体を作れない・覚えられない、写せない) なら `End`
 /// - 後: 選んだ基底へ再配置と import の束ねを施した内容を、ページの置き方の並びごとに写して置き、基底と、書き換えた書き込めるページを返す。書き換えていない他の置いたページは書くまでの写し。以後は写したマッピングだけが実体を生かす @test(sake::guests image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows) @test(sake::guests imgwrite::the_default_host_matches_windows)
-/// - 変える: env
 /// - 失敗: 変えうる env — 実体を作ってから一部のページを写した後で止まりうる。止めた実行は再開しない @test(any_damaged_library_keeps_the_runtime_whole)
 /// - 順序: 再配置、import の束ね、実体への写し、ページの写し、実体の手放しの順 @test(sake::guests image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn<A, F>(&mut Env, &crate::win::kernel32::vm::Recording, ProcessId, Image<A>, F) -> Result<Placed, End>)]
 pub(crate) fn place<A: Width, F: FnMut(&Import) -> Result<u32, End>>(
     env: &mut Env<'_>,
@@ -91,7 +92,7 @@ pub(crate) fn place<A: Width, F: FnMut(&Import) -> Result<u32, End>>(
     let base = choose_base(env, process, &image)?;
     let size = image.size();
     let Image { mut contents, pages, relocations, low_relocations, imports, .. } = image;
-    let delta = u64::from(base).wrapping_sub(image.preferred_base.wide());
+    let delta = Wide { base: u64::from(base), offset: image.preferred_base.wide() }.back();
     // 置いたページは全て書くまでの写し (Windows は後から VirtualProtect で書ける権限にしたページも、書くまで
     // 写しと見せる。guest/vprotimg.golden の text.rwx・header.rw)。置くときに書き換えたページは写しから外し、
     // 再配置で書き換えた書き込める節のページを覚える。DYNAMIC_BASE の印のあるイメージの再配置は、Windows では写しのもとの側で
@@ -101,7 +102,7 @@ pub(crate) fn place<A: Width, F: FnMut(&Import) -> Result<u32, End>>(
     if delta != 0 {
         for (places, bytes) in [(&relocations, A::BYTES), (&low_relocations, u32::BYTES)] {
             for &at in places {
-                patch(&mut contents, (at, bytes), |value| value.wrapping_add(delta))?;
+                patch(&mut contents, (at, bytes), |value| Wide { base: value, offset: delta }.address())?;
                 if !image.dynamic_base {
                     touch(&mut copies, &mut patched, Loaded { base, pages: &pages }, Patch { at, bytes });
                 }
