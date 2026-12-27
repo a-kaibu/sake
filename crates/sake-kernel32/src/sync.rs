@@ -10,6 +10,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake::win::portable::SectionAt;
 use sake::win::cases::Kernel32Case;
 use kome::{WaitOutcome, Deadline, Interruptible, ObjectId, ProcessId, SignalMode, SignalOp, SignalSpec, WaitMode, WaitStart};
 use sake::win::api::{unsupported, Api, FALSE, TRUE, api};
@@ -30,16 +31,18 @@ use sake_kernel32_core::critical::shape::{Links, RecordAt, Shape};
 
 /// クリティカルセクションの関数。
 pub static APIS: [Api; 5] = [
-    api!(Kernel32, "InitializeCriticalSection", initialize_critical_section),
-    api!(Kernel32, "InitializeCriticalSectionAndSpinCount", initialize_critical_section_and_spin_count),
+    api!(Kernel32, "InitializeCriticalSection", portable initialize_critical_section),
+    api!(Kernel32, "InitializeCriticalSectionAndSpinCount", portable initialize_critical_section_and_spin_count),
     api!(Kernel32, "SetCriticalSectionSpinCount", set_critical_section_spin_count),
-    api!(Kernel32, "InitializeCriticalSectionEx", initialize_critical_section_ex),
-    api!(Kernel32, "DeleteCriticalSection", delete_critical_section),
+    api!(Kernel32, "InitializeCriticalSectionEx", portable initialize_critical_section_ex),
+    api!(Kernel32, "DeleteCriticalSection", portable delete_critical_section),
 ];
 
 /// クリティカルセクションの SpinCount の欄に置く値。引数から作るときは [`given_spin`] で決める。
 #[derive(Clone, Copy)]
 pub(super) struct Spin(u32);
+
+sake::portable_low!(Spin);
 
 impl FromArg for Spin {
     fn from_arg(raw: u32) -> Self {
@@ -52,8 +55,9 @@ impl FromArg for Spin {
 /// - 後: ゲストの欄を初期化し (DebugInfo、LockCount -1、SpinCount)、合図の無い状態を作って 0。初期化済みのセクションなら (持ったままでも) 前の合図を手放して作り直す (Windows も欄を書き直すだけ) @test(sake::guests csreinit::the_default_host_matches_windows)。書けなければ access violation
 /// - 失敗: 変えうる ctx — 欄を書いた後で前の合図を手放せずに止まる
 /// - 順序: ゲストの欄を書いてから状態を作り、前の合図を手放す
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn initialize_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (Va,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (SectionAt,)) -> Result<Reply, End>)]
+fn initialize_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (SectionAt,)) -> Result<Reply, End> {
+    let cs = cs.at();
     Ok(initialize(ctx, "InitializeCriticalSection", cs, Spin(DEFAULT_SPIN))?.absent(Absent::Declined, Reply::Return(0)))
 }
 
@@ -62,7 +66,8 @@ fn initialize_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (Va,)) ->
 /// - 後: InitializeCriticalSection と同じ欄で、SpinCount は渡した回数の下位 24 ビット (0 なら既定の印と回数)。TRUE を返し、最後のエラーは変えない。書けなければ access violation @test(sake::guests spincount::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 欄を書いた後で前の合図を手放せずに止まる
 /// - 順序: ゲストの欄を書いてから状態を作る
-fn initialize_critical_section_and_spin_count(ctx: &mut Ctx<'_, '_, Kernel32>, (cs, spin): (Va, Spin)) -> Result<Reply, End> {
+fn initialize_critical_section_and_spin_count(ctx: &mut Ctx<'_, '_, Kernel32>, (cs, spin): (SectionAt, Spin)) -> Result<Reply, End> {
+    let cs = cs.at();
     Ok(initialize(ctx, "InitializeCriticalSectionAndSpinCount", cs, spin)?.absent(Absent::Declined, Reply::Return(TRUE)))
 }
 
@@ -71,8 +76,9 @@ fn initialize_critical_section_and_spin_count(ctx: &mut Ctx<'_, '_, Kernel32>, (
 /// - 後: `ex_request` が `Invalid` なら構造に書かずに FALSE と ERROR_INVALID_PARAMETER、`Static` なら構造に書かずに TRUE、`Fields` なら InitializeCriticalSection と同じ欄でその SpinCount を書いて TRUE (最後のエラーは変えない)。書けなければ access violation @test(sake::guests critsecex::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 欄を書いた後で前の合図を手放せずに止まる
 /// - 順序: ゲストの欄を書いてから状態を作る
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Flags)) -> Result<Reply, End>)]
-fn initialize_critical_section_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (cs, spin, flags): (Va, Number, Flags)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (SectionAt, Number, Flags)) -> Result<Reply, End>)]
+fn initialize_critical_section_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (cs, spin, flags): (SectionAt, Number, Flags)) -> Result<Reply, End> {
+    let cs = cs.at();
     const API: &str = "InitializeCriticalSectionEx";
     match ex_request(Request { spin: spin.0, flags: flags.0 }) {
         ExInit::Invalid => ctx.fail(WinError::INVALID_PARAMETER, FALSE),
@@ -132,8 +138,9 @@ fn initialize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: Va, Spin
 /// - 後: 状態と (作ってあれば) 起こす合図を手放し、ゲストの欄を 0 にして 0 (他のスレッドが持っていても。Windows は持ち主を確かめない) @test(sake::guests csreinit::the_default_host_matches_windows)。書けなければ access violation
 /// - 失敗: 変えうる ctx — 状態を消した後で合図を手放せずに止まる
 /// - 順序: ゲストの欄 (待つスレッドの数と持ち主) を確かめてから状態を消す
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn delete_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (Va,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (SectionAt,)) -> Result<Reply, End>)]
+fn delete_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (SectionAt,)) -> Result<Reply, End> {
+    let cs = cs.at();
     let process = ctx.process();
     let at = ctx.at();
     const API: &str = "DeleteCriticalSection";

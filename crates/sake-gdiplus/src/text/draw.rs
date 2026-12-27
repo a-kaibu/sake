@@ -15,6 +15,7 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{DataLength, GpBrush, GpFont, GpFormat, GpGraphics};
 use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
+use sake_geom::Point as Offset;
 use sake_gdi32::text::letter::{ACROSS, Depth, FINE, POINT, Row as Strip, Sized, Stamp, plate};
 use crate::Gdiplus;
 use crate::brush::Brush;
@@ -368,14 +369,14 @@ impl Text<'_> {
                     Style::Bare => {
                         for spot in &run.spots {
                             let shape = sized.bare(spot.glyph).ok_or(GdiplusCase::UndrawableLetter)?;
-                            letters.push(shape.iter().map(|row| row.moved(pixel(spot.x), base)).collect());
+                            letters.push(shape.iter().map(|row| row.moved(Offset { x: pixel(spot.x), y: base })).collect());
                         }
                     }
                     Style::Split => {
                         for spot in &run.spots {
                             let at = Parts(ACROSS).split(sixth.of(spot.x));
                             let shape = sized.colored(spot.glyph, at.part).ok_or(GdiplusCase::UndrawableLetter)?;
-                            letters.push(shape.rows.iter().map(|row| row.moved(at.pixel, base)).collect());
+                            letters.push(shape.rows.iter().map(|row| row.moved(Offset { x: at.pixel, y: base })).collect());
                         }
                     }
                     Style::Solid | Style::Gray | Style::Color => {
@@ -390,7 +391,7 @@ impl Text<'_> {
                         for (spot, place) in run.spots.iter().zip(places) {
                             let at = parts.split(place);
                             let rows = &molds.stamp((spot.glyph, at.part))?.rows;
-                            letters.push(rows.iter().map(|row| row.moved(at.pixel, base)).collect());
+                            letters.push(rows.iter().map(|row| row.moved(Offset { x: at.pixel, y: base })).collect());
                         }
                     }
                 }

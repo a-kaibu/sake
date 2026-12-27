@@ -146,7 +146,7 @@ impl Kind {
                 Role::Shader => &vtables::ID3D11SHADERRESOURCEVIEW1,
                 Role::Target => &vtables::ID3D11RENDERTARGETVIEW1,
                 Role::Depth => &vtables::ID3D11DEPTHSTENCILVIEW,
-                Role::Unordered => &vtables::ID3D11UNORDEREDACCESSVIEW,
+                Role::Unordered => &vtables::ID3D11UNORDEREDACCESSVIEW1,
             },
             Kind::State(state) => match state.class {
                 Class::Blend => &vtables::ID3D11BLENDSTATE1,

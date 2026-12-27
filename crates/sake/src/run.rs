@@ -32,23 +32,20 @@ use crate::win::{Env, GATE_FIRST, GATE_LAST, Executable, Windows};
 use sake_meter::{Frame, KomeOp, Phase};
 
 mod drain;
-mod flight;
+use sake_run::{flight, sample, standing};
 mod io;
 mod metered;
 mod observe;
-mod options;
-mod sample;
 mod segmented;
 mod slice;
 mod saved;
-mod standing;
 mod state;
 mod wide;
 
 pub use sake_core::exec::{Executor, Metered, Reference, WideExecutor};
 pub use self::saved::{Unopened, Unsaved, saved_shape};
 pub use self::slice::{Feed, Pause, Requests, Slice, Wait};
-pub use self::options::{Arguments, DEFAULT_NAME, ExeName, FontList, Library, MachineFont, Options, Outcome, Program, Speakers, Stdin, CodePage, Screen, OpenGl, PopupMenus, join_arguments};
+pub use sake_run::options::{Arguments, DEFAULT_NAME, ExeName, FontList, Library, MachineFont, Options, Outcome, Program, Speakers, Stdin, CodePage, Screen, OpenGl, PopupMenus, join_arguments};
 use self::state::State;
 
 /// 次の出来事を待った結果。

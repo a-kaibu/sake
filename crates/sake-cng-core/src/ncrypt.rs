@@ -12,8 +12,10 @@ use sake_save::Save;
 use self::named::{EXISTS, Identity, MACHINE, NAME_LIMIT, Named as NamedKey, OVERWRITE, SPECS_MEASURED, Stored};
 use self::properties::Settings;
 use crate::storage::{BAD_FLAGS, INVALID_HANDLE, INVALID_PARAMETER, NOT_SUPPORTED, NULL_REF, SUCCESS};
-use crate::{Algorithm, BlobType, Curve, InfoForm, Key, Named, Output, Padding, Request, Unfinished, algorithm_named, blob_type, word};
+use crate::blob::CurveUse;
+use crate::{Algorithm, BlobType, Curve, InfoForm, Key, Named, Output, Padding, Request, Unfinished, blob_type, stored_algorithm_named, word};
 
+pub mod agreement;
 pub mod crypt;
 pub mod named;
 pub mod properties;
@@ -173,6 +175,22 @@ pub struct Answer {
     pub on_key: bool,
 }
 
+/// `NCryptImportKey` の答え。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Imported {
+    /// 鍵のハンドルか、断る SECURITY_STATUS。
+    pub result: Result<u32, u32>,
+    /// 最後のエラーを 0 にするか。
+    pub cleared: bool,
+}
+
+impl Imported {
+    /// 提供者に届く前に断った答え。
+    const fn failed(status: u32) -> Self {
+        Self { result: Err(status), cleared: false }
+    }
+}
+
 /// 渡した鍵の表。
 #[derive(Debug, Default, Save)]
 pub struct NcryptKeys {
@@ -185,9 +203,10 @@ pub struct NcryptKeys {
     /// 鍵ごとのプロパティ。無ければ [`Settings::default`]。
     #[save(3, absent = BTreeMap::new())]
     settings: BTreeMap<u32, Settings>,
-    /// 鍵の "Name" を一度でも聞いたか。初めて聞いた呼び出しは最後のエラーを 0 にする。
+    /// 提供者が一度でも「受けない」(NTE_NOT_SUPPORTED) に当たったか。名前の無い鍵の "Name"、ECDH の鍵の
+    /// "SignatureLength"、楕円曲線の公開の並びを秘密の並びとして取り込むことのうち、初めての呼び出しだけが最後のエラーを 0 にする。
     #[save(4, absent = false)]
-    name_asked: bool,
+    missed: bool,
     /// 名前の付いた鍵のハンドル。
     #[save(5, absent = BTreeMap::new())]
     named: BTreeMap<u32, NamedKey>,
@@ -197,12 +216,16 @@ pub struct NcryptKeys {
     /// 途中の `NCryptEnumKeys` の一覧 (状態の番地ごとの、残りの鍵)。
     #[save(7, absent = BTreeMap::new())]
     walks: BTreeMap<u32, Vec<Identity>>,
+    /// 合意した値 (ハンドルごと)。放したものは `None`。
+    #[save(8, absent = BTreeMap::new())]
+    secrets: agreement::Secrets,
 }
 
-/// 並びの見出しの印の曲線。
-fn curve_of(blob: &[u8], magic: fn(Curve) -> u32) -> Option<Curve> {
+/// 並びの見出しの印の使い方と曲線。
+fn curve_of(blob: &[u8], magic: fn(CurveUse, Curve) -> u32) -> Option<(CurveUse, Curve)> {
     let found = word(blob, 0)?;
-    [Curve::P256, Curve::P384, Curve::P521].into_iter().find(|&curve| magic(curve) == found)
+    let curves = |usage| [Curve::P256, Curve::P384, Curve::P521].map(|curve| (usage, curve));
+    [curves(CurveUse::Signing), curves(CurveUse::Agreement)].into_iter().flatten().find(|&(usage, curve)| magic(usage, curve) == found)
 }
 
 /// 曲線 `curve` の秘密の並びの丁度の長さ (見出しと、座標二つと秘密の数)。
@@ -213,20 +236,20 @@ const fn private_length(curve: Curve) -> usize {
 /// 種類 `kind` の並び `blob` の鍵。失敗は SECURITY_STATUS。
 fn parsed(kind: BlobType, blob: &[u8]) -> Option<Result<Key, u32>> {
     let rsa_public = || Key::import(Algorithm::Rsa, BlobType::RsaPublic, blob);
-    let ecc_public = |curve| Key::import(Algorithm::Ecdsa { curve }, BlobType::EccPublic, blob);
+    let ecc_public = |(usage, curve): (CurveUse, Curve)| Key::import(usage.algorithm(curve), BlobType::EccPublic, blob);
     match kind {
         BlobType::RsaPublic => rsa_public(),
         BlobType::Public if word(blob, 0) == Some(crate::blob::RSA_PUBLIC_MAGIC) => rsa_public(),
-        BlobType::EccPublic | BlobType::Public => match curve_of(blob, crate::blob::public_magic) {
-            Some(curve) => ecc_public(curve),
+        BlobType::EccPublic | BlobType::Public => match curve_of(blob, CurveUse::public_magic) {
+            Some(found) => ecc_public(found),
             None => Some(Err(crate::INVALID_PARAMETER)),
         },
         BlobType::RsaPrivate => Some(Key::import(Algorithm::Rsa, kind, blob)?.map_err(|_| crate::NOT_SUPPORTED)),
         BlobType::EccPrivate => {
-            let Some(curve) = curve_of(blob, crate::blob::private_magic).filter(|&curve| blob.len() == private_length(curve)) else {
+            let Some((usage, curve)) = curve_of(blob, CurveUse::private_magic).filter(|&(_, curve)| blob.len() == private_length(curve)) else {
                 return Some(Err(NOT_SUPPORTED));
             };
-            Some(Key::import(Algorithm::Ecdsa { curve }, kind, blob)?.map_err(|_| crate::NOT_SUPPORTED))
+            Some(Key::import(usage.algorithm(curve), kind, blob)?.map_err(|_| crate::NOT_SUPPORTED))
         }
         BlobType::Private | BlobType::RsaFull => None,
         BlobType::Other => Some(Err(crate::NOT_SUPPORTED)),
@@ -237,9 +260,15 @@ fn parsed(kind: BlobType, blob: &[u8]) -> Option<Result<Key, u32>> {
 impl NcryptKeys {
     /// 鍵を置いてハンドルを渡す。渡し尽くしたら `None`。
     fn add(&mut self, slot: Slot) -> Option<u32> {
+        let handle = self.next_handle()?;
+        self.live.insert(handle, slot);
+        Some(handle)
+    }
+
+    /// まだ渡していないハンドル。渡し尽くしたら `None`。
+    fn next_handle(&mut self) -> Option<u32> {
         let handle = self.made.checked_mul(STEP)?.checked_add(FIRST)?;
         self.made = self.made.checked_add(1)?;
-        self.live.insert(handle, slot);
         Some(handle)
     }
 
@@ -261,14 +290,23 @@ impl NcryptKeys {
         matches!(self.live.get(&handle), Some(Slot::Unfinished(_)))
     }
 
-    /// 鍵を放す (`NCryptFreeObject`)。鍵でなければ `false`。
+    /// 鍵か合意した値を放す (`NCryptFreeObject`)。どちらでもなければ `false`。
     ///
     /// # 契約
-    /// - 後: 放していない鍵なら放して真 @test(keys_match_a_set_model)
+    /// - 後: 放していない鍵か値なら放して真 @test(keys_match_a_set_model) @test(both_sides_agree)
     pub fn free(&mut self, handle: u32) -> bool {
         self.settings.remove(&handle);
         self.named.remove(&handle);
-        self.live.remove(&handle).is_some()
+        self.live.remove(&handle).is_some() || self.secrets.get_mut(&handle).and_then(Option::take).is_some()
+    }
+
+    /// `handle` が放し終えた合意した値か。
+    ///
+    /// # 契約
+    /// - 後: 放した値のハンドルだけ真 @test(both_sides_agree) @test(sake::guests ncryptecdh::the_default_host_matches_windows)
+    #[must_use]
+    pub fn released(&self, handle: u32) -> bool {
+        self.secrets.get(&handle).is_some_and(Option::is_none)
     }
 
     /// `NCryptDeleteKey` の答え。
@@ -309,7 +347,7 @@ impl NcryptKeys {
         if flags & !CREATION_FLAGS != 0 {
             return Some(Err(BAD_FLAGS));
         }
-        let algorithm = match algorithm_named(wanted) {
+        let algorithm = match stored_algorithm_named(wanted) {
             Some(Named::Known(algorithm)) => algorithm,
             Some(Named::OtherCase) => return Some(Err(NOT_SUPPORTED)),
             None => return (crate::storage::supported_status(wanted, 0) == NOT_SUPPORTED).then_some(Err(NOT_SUPPORTED)),
@@ -365,23 +403,31 @@ impl NcryptKeys {
     /// # 契約
     /// - 拒む: 測っていない旗と並び、渡し尽くしたハンドルは `None`
     /// - 後: 旗 1 は NTE_BAD_FLAGS、NULL の種類は NTE_INVALID_PARAMETER、NULL の並びは 0x800706F4、知らない種類は NTE_NOT_SUPPORTED、読めない並びは種類ごとの失敗 @test(sake::guests ncryptkey::the_default_host_matches_windows) @test(any_import_is_answered)
-    pub fn import(&mut self, Import { kind, blob, flags }: Import) -> Option<Result<u32, u32>> {
+    pub fn import(&mut self, Import { kind, blob, flags }: Import) -> Option<Imported> {
         if flags & BAD_IMPORT_FLAG != 0 {
-            return Some(Err(BAD_FLAGS));
+            return Some(Imported::failed(BAD_FLAGS));
         }
         if flags & !(SILENT | NO_VALIDATION) != 0 {
             return None;
         }
-        let Some(kind) = kind else { return Some(Err(INVALID_PARAMETER)) };
+        let Some(kind) = kind else { return Some(Imported::failed(INVALID_PARAMETER)) };
         let kind = blob_type(kind);
         if kind == BlobType::Other {
-            return Some(Err(NOT_SUPPORTED));
+            return Some(Imported::failed(NOT_SUPPORTED));
         }
-        let Some(blob) = blob else { return Some(Err(NULL_REF)) };
+        let Some(blob) = blob else { return Some(Imported::failed(NULL_REF)) };
         match parsed(kind, blob)? {
-            Ok(key) => self.add(Slot::Ready(key)).map(Ok),
-            Err(status) => Some(Err(status)),
+            Ok(key) => self.add(Slot::Ready(key)).map(|handle| Imported { result: Ok(handle), cleared: false }),
+            Err(status) => {
+                let public_as_private = kind == BlobType::EccPrivate && curve_of(blob, CurveUse::public_magic).is_some();
+                Some(Imported { result: Err(status), cleared: public_as_private && self.first_miss() })
+            }
         }
+    }
+
+    /// 初めて「受けない」に当たったなら真にして覚える。
+    const fn first_miss(&mut self) -> bool {
+        !std::mem::replace(&mut self.missed, true)
     }
 
     /// `NCryptExportKey` の答え。
@@ -399,7 +445,7 @@ impl NcryptKeys {
         let Slot::Ready(key) = slot else { return Some(refused(BAD_KEY_STATE, Some(0))) };
         let kind = blob_type(kind);
         match (key.public().algorithm(), kind) {
-            (Algorithm::Rsa, BlobType::RsaPrivate | BlobType::RsaFull) | (Algorithm::Ecdsa { .. }, BlobType::EccPrivate) => {
+            (Algorithm::Rsa, BlobType::RsaPrivate | BlobType::RsaFull) | (Algorithm::Ecdsa { .. } | Algorithm::Ecdh { .. }, BlobType::EccPrivate) => {
                 if self.settings.get(&handle).is_none_or(|settings| !settings.exports_private()) {
                     return Some(refused(NOT_SUPPORTED, Some(0)));
                 }
@@ -408,13 +454,13 @@ impl NcryptKeys {
                 let output = key.export(kind, room)?;
                 Some(Output { status: security(output.status), ..output })
             }
-            (Algorithm::Rsa, BlobType::RsaPublic | BlobType::Public) | (Algorithm::Ecdsa { .. }, BlobType::EccPublic | BlobType::Public) => {
+            (Algorithm::Rsa, BlobType::RsaPublic | BlobType::Public) | (Algorithm::Ecdsa { .. } | Algorithm::Ecdh { .. }, BlobType::EccPublic | BlobType::Public) => {
                 let output = key.export(kind, room)?;
                 Some(Output { status: security(output.status), ..output })
             }
-            (Algorithm::Rsa, BlobType::EccPublic) | (Algorithm::Ecdsa { .. }, BlobType::RsaPublic) => Some(refused(BAD_TYPE, Some(0))),
+            (Algorithm::Rsa, BlobType::EccPublic) | (Algorithm::Ecdsa { .. } | Algorithm::Ecdh { .. }, BlobType::RsaPublic) => Some(refused(BAD_TYPE, Some(0))),
             (_, BlobType::Other) => Some(refused(INVALID_PARAMETER, Some(0))),
-            (_, BlobType::Private) | (Algorithm::Rsa, BlobType::EccPrivate) | (Algorithm::Ecdsa { .. }, BlobType::RsaPrivate | BlobType::RsaFull) => None,
+            (_, BlobType::Private) | (Algorithm::Rsa, BlobType::EccPrivate) | (Algorithm::Ecdsa { .. } | Algorithm::Ecdh { .. }, BlobType::RsaPrivate | BlobType::RsaFull) => None,
         }
     }
 
@@ -461,9 +507,12 @@ impl NcryptKeys {
                 PKCS1 | PSS => flags,
                 _ => return answer(refused(BAD_FLAGS, Some(0)), true),
             },
-            Algorithm::Ecdsa { .. } => match flags {
+            Algorithm::Ecdsa { .. } | Algorithm::Ecdh { .. } => match flags {
                 0 | PKCS1 | PSS => {
-                    key.secret.as_ref()?;
+                    if key.secret.is_none() {
+                        // 公開だけの署名の鍵は測っていない。
+                        return matches!(key.public().algorithm(), Algorithm::Ecdh { .. }).then(|| Answer { output: refused(NO_KEY, Some(0)), on_key: true });
+                    }
                     if padding != Padding::None {
                         return (flags == PKCS1).then(|| Answer { output: refused(INVALID_PARAMETER, Some(0)), on_key: true });
                     }
@@ -492,11 +541,11 @@ impl NcryptKeys {
         let flags = flags & !SILENT;
         let flags = match public.algorithm() {
             Algorithm::Rsa if flags == PKCS1 || flags == PSS => flags,
-            Algorithm::Ecdsa { .. } if matches!(flags, 0 | PKCS1 | PSS) => {
+            Algorithm::Ecdsa { .. } | Algorithm::Ecdh { .. } if matches!(flags, 0 | PKCS1 | PSS) => {
                 (padding == Padding::None).then_some(())?;
                 0
             }
-            Algorithm::Rsa | Algorithm::Ecdsa { .. } => return Some(BAD_FLAGS),
+            Algorithm::Rsa | Algorithm::Ecdsa { .. } | Algorithm::Ecdh { .. } => return Some(BAD_FLAGS),
         };
         public.verify(padding, public.pad_flags(flags), hash, signature).map(security)
     }

@@ -13,8 +13,6 @@ mod fontnames;
 mod halftone;
 #[path = "build/indexed.rs"]
 mod indexed;
-#[path = "build/joined.rs"]
-mod joined;
 #[path = "build/shellfont.rs"]
 mod shellfont;
 #[path = "build/themebar.rs"]
@@ -75,7 +73,5 @@ fn main() -> Done {
     indexed_tables(guest, out)?;
     fontlist_tables(guest, out)?;
     dxfont_tables(guest, out)?;
-    emit(out, &guest.join("halftone.golden"), "halftone_table.rs", halftone::generate)?;
-    // 重なる字の三色の濃さの組は、標本の組から数える。
-    write(out, "joined_table.rs", &joined::generate()?)
+    emit(out, &guest.join("halftone.golden"), "halftone_table.rs", halftone::generate)
 }
