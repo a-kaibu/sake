@@ -80,11 +80,25 @@ static void *crooked(int bend) {
     return made;
 }
 
+/* 直線一本の道。 */
+static void *single(void) {
+    static const float points[] = {2.0f, 1.0f, 20.0f, 13.0f};
+    void *made = NULL, *sink = NULL;
+    line("path1", SLOT(CALL1, factory1, FACTORY1_CREATE_PATH_GEOMETRY)(factory1, (DWORD)&made));
+    line("open", SLOT(CALL1, made, PATH_OPEN)(made, (DWORD)&sink));
+    SLOT(CALL3, sink, SINK_BEGIN_FIGURE)(sink, bits(points[0]), bits(points[1]), 0);
+    SLOT(CALL2, sink, SINK_ADD_LINES)(sink, (DWORD)&points[2], 1);
+    SLOT(CALL1, sink, SINK_END_FIGURE)(sink, 0);
+    line("close", SLOT(CALL0, sink, SINK_CLOSE)(sink));
+    release(sink);
+    return made;
+}
+
 /* 始めと終わりの端、点線の端、点線の種類を変えた斜めの線と折れ線と曲線。 */
 static void caps(void *brush) {
     static const DWORD kinds[6][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {1, 2, 0, 0}, {3, 1, 0, 0}, {1, 1, 0, 0}, {1, 1, 1, 2}};
     static const float ends[3][5] = {{2.0f, 1.0f, 20.0f, 13.0f, 3.0f}, {3.0f, 12.0f, 19.0f, 4.0f, 2.5f}, {5.0f, 2.0f, 12.0f, 14.0f, 4.0f}};
-    void *folded = crooked(0), *bent = crooked(1);
+    void *folded = crooked(0), *bent = crooked(1), *straight = single();
     DWORD k, i;
     for (k = 0; k < 6; k++) {
         void *made = NULL;
@@ -109,10 +123,14 @@ static void caps(void *brush) {
         start();
         trace(bent, brush, 3.0f, made);
         show("path", end(target));
+        start();
+        trace(straight, brush, 3.0f, made);
+        show("path", end(target));
         release(made);
     }
     release(folded);
     release(bent);
+    release(straight);
 }
 
 static void build(void) {

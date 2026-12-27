@@ -213,15 +213,25 @@ fn traced(pen: &Pen, contour: &Contour, (lines, matrix): (Vec<Line>, Matrix), Lo
         (heading, at) = (out, line.end());
     }
     let (mut rails, first, round) = rails?;
-    let [right, left] = rails.starts();
     if contour.closed {
         rails.at = start;
         rails.corner(pen, [heading, first], Look::after(join.rounded(round), skipped || skipped_first));
     }
-    let ends = rails.ends();
-    let last = if contour.closed { Cap::Flat } else { finish }.lines(at, ends, pen.ahead(rails.aim));
+    // 直線一本で両端が平らか角なら、端の角を別の点にせず、長い線にする (guest/d2dfixed.golden の斜めの線の画素)。
+    let [mut begin, mut finish] = if contour.closed { [Cap::Flat, Cap::Flat] } else { [begin, finish] };
+    let single = matches!(contour.pieces.as_slice(), [Piece::Line(_)]);
+    if single && [begin, finish].iter().all(|cap| matches!(cap, Cap::Flat | Cap::Square)) {
+        if begin == Cap::Square && rails.square_start(-pen.ahead(pen.aim(first))) {
+            begin = Cap::Flat;
+        }
+        if finish == Cap::Square && rails.square_end(pen.ahead(rails.aim)) {
+            finish = Cap::Flat;
+        }
+    }
+    let [right, left] = rails.starts();
+    let last = finish.lines(at, rails.ends(), pen.ahead(rails.aim));
     let body = rails.contour(&[Stretch::Line(left)], &last);
-    if contour.closed || begin == Cap::Flat {
+    if begin == Cap::Flat {
         return Some(vec![body]);
     }
     let cap = begin.lines(start, [right, left], -pen.ahead(pen.aim(first)));
