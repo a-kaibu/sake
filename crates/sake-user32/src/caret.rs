@@ -66,7 +66,7 @@ fn create_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd, bitmap, cx, cy): (Hwnd, Hbit
         bitmap => super::needs::bitmap_size(ctx, Hgdi(bitmap)).ok_or(unsupported(API, User32Case::CaretWithoutBitmap))?,
     };
     own(ctx.dll(), thread, API)?;
-    ctx.dll_mut().carets.create(thread, hwnd, size);
+    ctx.dll_mut().carets.create(thread, hwnd, sake_geom::Size { width: size.0, height: size.1 });
     Ok(Reply::Return(TRUE))
 }
 

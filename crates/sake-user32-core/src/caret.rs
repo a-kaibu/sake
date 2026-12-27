@@ -9,7 +9,7 @@ mod proofs;
 mod tests;
 
 use kome::ThreadId;
-use sake_geom::Point;
+use sake_geom::{Point, Size};
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use sake_save::Save;
@@ -96,14 +96,14 @@ impl Carets {
         self.0.values().any(|caret| caret.owner == Some(hwnd))
     }
 
-    /// スレッド `thread` の挿入点を、位置を変えずに、幅と高さが `size` の `owner` のものに作り直す。
+    /// スレッド `thread` の挿入点を、位置を変えずに、渡した大きさの `owner` のものに作り直す。
     ///
     /// # 契約
-    /// - 後: 持つウィンドウは `owner`、大きさは `size` で、位置は変わらない @test(operations_keep_the_place)
-    pub fn create(&mut self, thread: ThreadId, owner: Hwnd, size: (u32, u32)) {
+    /// - 後: 持つウィンドウは `owner`、大きさは渡したもので、位置は変わらない @test(operations_keep_the_place)
+    pub fn create(&mut self, thread: ThreadId, owner: Hwnd, Size { width, height }: Size<u32>) {
         let caret = self.0.entry(thread).or_default();
         caret.owner = Some(owner);
-        caret.size = Some(size);
+        caret.size = Some((width, height));
     }
 
     /// スレッド `thread` の挿入点を `at` へ動かす。

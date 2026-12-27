@@ -1,10 +1,8 @@
 use proptest::prelude::*;
 
 use super::*;
-
-fn thread_of(number: u32) -> ThreadId {
-    ThreadId::saved(number, core::num::NonZeroU32::MIN, kome::InstanceId::new(1))
-}
+use crate::testing::thread_of;
+use sake_geom::Size;
 
 /// 一つの操作。
 #[derive(Clone, Copy, Debug)]
@@ -32,14 +30,14 @@ fn calls() -> impl Strategy<Value = (u32, Call)> {
 }
 
 /// 持つウィンドウと位置だけを覚える写し。
-type Model = std::collections::BTreeMap<u32, (Option<u32>, Option<(i32, i32)>)>;
+type Model = BTreeMap<u32, (Option<u32>, Option<(i32, i32)>)>;
 
 fn apply(carets: &mut Carets, model: &mut Model, number: u32, call: Call) -> Result<(), TestCaseError> {
     let thread = thread_of(number);
     let fresh = (None, Some((0, 0)));
     match call {
         Call::Create(owner) => {
-            carets.create(thread, Hwnd(owner), (1, 2));
+            carets.create(thread, Hwnd(owner), Size { width: 1, height: 2 });
             model.entry(number).or_insert(fresh).0 = Some(owner);
         }
         Call::Place(x, y) => {
@@ -118,7 +116,7 @@ proptest! {
     fn a_window_takes_its_carets_with_it(owners in prop::collection::vec(1u32..4, 1..4), gone in 1u32..4) {
         let mut carets = Carets::default();
         for (number, owner) in (1u32..).zip(&owners) {
-            carets.create(thread_of(number), Hwnd(*owner), (1, 1));
+            carets.create(thread_of(number), Hwnd(*owner), Size { width: 1, height: 1 });
         }
         carets.forget_window(Hwnd(gone));
         prop_assert!(!carets.owned_by(Hwnd(gone)));
@@ -133,7 +131,7 @@ proptest! {
         let thread = thread_of(1);
         let mut carets = Carets::default();
         prop_assert_eq!(carets.of(thread).bounds(), Ok(None));
-        carets.create(thread, Hwnd(7), (width, height));
+        carets.create(thread, Hwnd(7), Size { width, height });
         let placed = carets.place(thread, Point { x, y });
         prop_assert!(placed);
         let (left, top) = (x.cast_unsigned(), y.cast_unsigned());
@@ -148,7 +146,7 @@ proptest! {
         let thread = thread_of(1);
         let mut carets = Carets::default();
         if exists {
-            carets.create(thread, Hwnd(3), (1, 1));
+            carets.create(thread, Hwnd(3), Size { width: 1, height: 1 });
         }
         let expected = if exists { Answer::new(TRUE) } else { Answer::fail(WinError::ACCESS_DENIED, FALSE) };
         let moved = set_caret_pos(Own { carets: &mut carets, thread, controlled: false }, (Coord(x), Coord(y)));
@@ -161,7 +159,7 @@ proptest! {
     fn a_control_caret_refuses_the_guest(x in any::<i32>()) {
         let thread = thread_of(1);
         let mut carets = Carets::default();
-        carets.create(thread, Hwnd(3), (1, 1));
+        carets.create(thread, Hwnd(3), Size { width: 1, height: 1 });
         let before = carets.clone();
         let refused = Err(Halt::Refused(User32Case::ControlCaret.into()));
         let moved = set_caret_pos(Own { carets: &mut carets, thread, controlled: true }, (Coord(x), Coord(x)));
