@@ -104,3 +104,86 @@ fn ddraw_hal_texels_come_back() {
         assert!(found <= size && (f32::from(found) / f32::from(size)).to_bits() == bits);
     }
 }
+
+/// 参照を渡した後の数は渡した分だけ多く (0 へ回らない)、同じ分だけ手放せば元の数に戻る。持っている数より多くは手放せない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_lending_adds_the_references() {
+    use crate::sizes::{Refs, dropped, lent};
+    let (refs, count): (u32, u32) = kani::any();
+    match lent(Refs(refs), count) {
+        Some(after) => {
+            assert_eq!(u64::from(after), u64::from(refs) + u64::from(count));
+            assert_eq!(dropped(Refs(after), count), Some(refs));
+        }
+        None => assert!(u64::from(refs) + u64::from(count) > u64::from(u32::MAX)),
+    }
+    assert_eq!(dropped(Refs(refs), count).is_some(), count <= refs);
+}
+
+/// 一つの参照を渡すと数は必ず一つ増え (0 へ回らない)、一つ手放せば元に戻る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_lending_adds_one_reference() {
+    use crate::sizes::{Refs, dropped, lent};
+    let refs: u32 = kani::any();
+    match lent(Refs(refs), 1) {
+        Some(after) => {
+            assert_eq!(u64::from(after), u64::from(refs) + 1);
+            assert_eq!(dropped(Refs(after), 1), Some(refs));
+        }
+        None => assert_eq!(refs, u32::MAX),
+    }
+}
+
+/// 明るさを変えない表: 三つの色のどの番号の語も、番号を上と下のバイトに持つ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_identity_ramp() {
+    let (color, number, side): (u32, u8, u32) = kani::any();
+    kani::assume(color < 3 && side < 2);
+    assert_eq!(crate::palette::identity_level(color * 0x200 + u32::from(number) * 2 + side), number);
+}
+
+/// 色表の範囲: 任意の色数・始まり・数で、受けるのは空でなく色数に収まるときだけで、範囲の長さは頼んだ数。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_palette_spans_stay_inside() {
+    let (colors, first, count): (u32, u32, u32) = kani::any();
+    let fits = count > 0 && u64::from(first) + u64::from(count) <= u64::from(colors);
+    match crate::palette::span(colors, crate::palette::Run { first, count }) {
+        Some(span) => assert!(fits && span.start == first && span.end - span.start == count),
+        None => assert!(!fits),
+    }
+}
+
+/// 色表の項目: 全ての性質と番号で、書き換えないのは 8 ビットで ALLOW256 の無い色表の両端だけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_palette_keeps_black_and_white() {
+    let (caps, index): (u32, u32) = kani::any();
+    let reserved = caps & 0x4 != 0 && caps & 0x40 == 0;
+    assert_eq!(crate::palette::writes(caps, crate::palette::Entry(index)), !(reserved && (index == 0 || index == 255)));
+}
+
+/// 作れる色表の旗: 任意の旗で、受けるのは深さが一つで、矛盾の無い組だけ。返す旗は INITIALIZE と ALPHA を落としたもの。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_palettes_take_one_depth() {
+    use crate::palette::{colors, made};
+    let flags: u32 = kani::any();
+    let depth = u32::from(flags & 0x100 != 0) + u32::from(flags & 0x200 != 0) + u32::from(flags & 0x1 != 0) + u32::from(flags & 0x4 != 0);
+    let eight = flags & 0x4 != 0;
+    let accepted = flags & !0x75f == 0 && depth == 1 && flags & 0x10 == 0 && (flags & 0x40 == 0 || eight) && (flags & 0x2 == 0 || !eight);
+    match made(flags) {
+        Some(made) => {
+            assert!(accepted);
+            assert_eq!(made.caps, flags & !0x408);
+            assert_eq!(made.indexed, flags & 0x2 != 0);
+            assert_eq!(made.colors, colors(flags));
+            let bits = if eight { 256 } else if flags & 0x1 != 0 { 16 } else if flags & 0x200 != 0 { 4 } else { 2 };
+            assert_eq!(made.colors, bits);
+        }
+        None => assert!(!accepted),
+    }
+}
