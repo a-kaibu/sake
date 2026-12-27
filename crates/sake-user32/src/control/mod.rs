@@ -219,13 +219,17 @@ pub fn plan(class: &ItemClass, Styles { style, ex_style }: Styles, Surroundings 
     };
     match &class {
         ItemClass::Static => {
-            let image_flags = if body & SS_TYPEMASK == SS_BITMAP { SS_REALSIZEIMAGE } else { 0 };
+            let image_flags = if matches!(body & SS_TYPEMASK, SS_BITMAP | SS_ICON) { SS_REALSIZEIMAGE } else { 0 };
+            if body & SS_TYPEMASK == SS_ICON && body & (SS_CENTERIMAGE | SS_REALSIZEIMAGE) == SS_CENTERIMAGE | SS_REALSIZEIMAGE {
+                return Err(User32Case::UnmeasuredControlStyle);
+            }
             if upper & !COMMON != 0 || body & !(SS_TYPEMASK | STATIC_FLAGS | image_flags) != 0 {
                 return Err(User32Case::UnmeasuredControlStyle);
             }
             let sunken = if body & SS_SUNKEN != 0 { WS_EX_STATICEDGE } else { 0 };
             let (kind, edge) = match body & SS_TYPEMASK {
                 SS_LEFT | SS_CENTER | SS_RIGHT | kind::SS_LEFTNOWORDWRAP => (Kind::TextStatic, sunken),
+                SS_ICON => (Kind::IconStatic { icon: 0 }, sunken),
                 SS_BITMAP if blank => (Kind::ImageStatic { image: 0 }, sunken),
                 SS_BITMAP => return Err(User32Case::ImageStaticWithResource),
                 SS_ETCHEDHORZ => (Kind::EtchedStatic { vertical: false }, WS_EX_STATICEDGE),
@@ -276,7 +280,7 @@ pub const fn created_size(kind: &Kind, size: Size<i32>) -> Size<i32> {
     match kind {
         Kind::EtchedStatic { vertical: false } => Size { width: cx.saturating_sub(ETCHED_THICKNESS), height: ETCHED_THICKNESS },
         Kind::EtchedStatic { vertical: true } => Size { width: ETCHED_THICKNESS, height: cy.saturating_sub(ETCHED_THICKNESS) },
-        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => size,
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => size,
     }
 }
 
@@ -309,6 +313,12 @@ pub(super) const WM_GETFONT: u32 = 0x0031;
 const WM_NCDESTROY: u32 = 0x0082;
 /// WM_GETDLGCODE。
 pub(super) const WM_GETDLGCODE: u32 = 0x0087;
+/// STM_SETICON。
+const STM_SETICON: u32 = 0x0170;
+/// STM_GETICON。
+const STM_GETICON: u32 = 0x0171;
+/// SS_ICON。
+const SS_ICON: u32 = 0x0003;
 /// STM_SETIMAGE。
 const STM_SETIMAGE: u32 = 0x0172;
 /// STM_GETIMAGE。
@@ -360,7 +370,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
                 handle
             }
         }
-        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => handle,
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => handle,
     };
     // 文字を運ぶメッセージの文字種はウィンドウのもの (W 版のダイアログの中のコントロールは UTF-16。guest/dlgtextw.golden)。
     let encoding = ctx.dll().encoding(handle).ok_or(state("コントロールの文字種が無い"))?;
@@ -369,6 +379,10 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
     }
     match message.0 {
         WM_SETTEXT => {
+            // アイコンの Static の文字を替えたときの絵は測っていない。
+            if matches!(kind, Kind::IconStatic { .. }) {
+                return Err(unsupported(API, User32Case::UnmeasuredStaticImage));
+            }
             if matches!(kind, Kind::Edit { multiline: true, .. }) {
                 return Err(unsupported(API, User32Case::EditSetText));
             }
@@ -469,12 +483,14 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP if matches!(kind, Kind::Edit { .. }) => typed::mouse(ctx, handle, message.0, wparam.0, lparam.0),
         PBM_SETPOS | PBM_GETPOS if matches!(kind, Kind::Progress { .. }) => messages::progress_message(ctx, handle, message.0, wparam.0),
         number if let Kind::ThemedProgress { bar } = &kind && crate::derived::progress::handles(number) => crate::derived::progress::message(ctx, handle, **bar, [number, wparam.0, lparam.0]),
+        STM_SETICON | STM_GETICON if matches!(kind, Kind::IconStatic { .. }) => iconstatic::message(ctx, handle, message.0, wparam.0),
         STM_SETIMAGE | STM_GETIMAGE if matches!(kind, Kind::ImageStatic { .. }) => messages::static_image(ctx, handle, message.0, wparam.0, lparam.0),
         _ => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
     }
 }
 mod created;
 mod foreign;
+pub(super) mod iconstatic;
 pub(super) mod pressing;
 pub(super) mod scrollbar;
 mod kind;

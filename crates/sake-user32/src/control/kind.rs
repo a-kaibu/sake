@@ -26,6 +26,11 @@ pub enum Kind {
         /// STM_SETIMAGE で替えたビットマップ (0 は無い)。
         image: u32,
     },
+    /// アイコンの Static (SS_ICON)。
+    IconStatic {
+        /// 表示するアイコンのハンドル (0 は無い)。
+        icon: u32,
+    },
     /// 刻んだ線の Static (SS_ETCHEDHORZ・SS_ETCHEDVERT)。
     EtchedStatic {
         /// 縦の線 (SS_ETCHEDVERT) か。
@@ -128,7 +133,7 @@ impl Kind {
             Self::PushButton { .. } | Self::CheckBox { .. } | Self::OwnerButton | Self::ScrollBar { .. } => Mouse::Takes,
             Self::TextStatic if style & SS_NOTIFY == 0 => Mouse::Through,
             Self::GroupBox | Self::MessageText => Mouse::Through,
-            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::Edit { .. } | Self::ComboBox { .. } | Self::Progress { .. } | Self::ThemedProgress { .. } | Self::RichEdit { .. } => Mouse::Unmeasured,
+            Self::TextStatic | Self::ImageStatic { .. } | Self::IconStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::Edit { .. } | Self::ComboBox { .. } | Self::Progress { .. } | Self::ThemedProgress { .. } | Self::RichEdit { .. } => Mouse::Unmeasured,
         }
     }
 
@@ -139,7 +144,7 @@ impl Kind {
     /// - 後: 像・刻んだ線・枠の Static と RICHEDIT は偽、他は真 @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows)
     #[must_use]
     pub const fn takes_font(&self) -> bool {
-        !matches!(self, Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::RichEdit { .. })
+        !matches!(self, Self::ImageStatic { .. } | Self::IconStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::RichEdit { .. })
     }
 
     /// 押せるボタン (押しボタン・チェックボックス・親の描くボタン) か。
@@ -167,7 +172,7 @@ impl Kind {
         const DLGC_STATIC: u32 = 0x0100;
         const DLGC_BUTTON: u32 = 0x2000;
         Some(match self {
-            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::GroupBox | Self::MessageText => DLGC_STATIC,
+            Self::TextStatic | Self::ImageStatic { .. } | Self::IconStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::GroupBox | Self::MessageText => DLGC_STATIC,
             Self::PushButton { default: true } => DLGC_BUTTON | DLGC_DEFPUSHBUTTON,
             Self::PushButton { default: false } => DLGC_BUTTON | DLGC_UNDEFPUSHBUTTON,
             Self::CheckBox { .. } | Self::OwnerButton => DLGC_BUTTON,

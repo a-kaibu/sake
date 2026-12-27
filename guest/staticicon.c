@@ -142,6 +142,24 @@ static void take_last_input(void) {
     SendInput(2, inputs, sizeof(KEY_INPUT));
 }
 
+/* タブで移れる既定の押しボタン (番号 100)。 */
+static void add_button(void) {
+    if (used & 1) {
+        word(0);
+    }
+    dword(0x50010001u);
+    dword(0);
+    word(2);
+    word(52);
+    word(30);
+    word(12);
+    word(100);
+    word(0xFFFF);
+    word(0x0080);
+    word(0);
+    word(0);
+}
+
 static HWND owner;
 
 static void put_number(const char *name, DWORD value) {
@@ -228,10 +246,11 @@ void entry(void) {
     int i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("staticicon: start\r\n");
-    begin_template((WORD)COUNT);
+    begin_template((WORD)(COUNT + 1));
     for (i = 0; i < COUNT; i++) {
         add_item(&ITEMS[i], 10 + i);
     }
+    add_button();
     owner = CreateDialogIndirectParamA(module, template_, NULL, dialog_proc, 0);
     put_number("dialog", owner != NULL);
     put("\r\n");
