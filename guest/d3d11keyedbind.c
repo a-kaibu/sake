@@ -56,7 +56,8 @@ static void all(int take) {
     }
 }
 
-static void bind(void) {
+/* 持たない書く口を結ぶ呼び出しは WARP が返らないので、`writes` は持っているときだけ真にする。 */
+static void bind(int writes) {
     static const DWORD STRIDE = 16, START = 0;
     static void *none_targets[1];
     put("set.ia_set_vertex_buffers");
@@ -74,12 +75,16 @@ static void bind(void) {
     put("set.cs_set_shader_resources");
     done();
     CTX(SLOTS_CALL, CONTEXT2_CS_SET_SHADER_RESOURCES)(context, 0, 1, &srv);
-    put("set.cs_set_unordered_access_views");
-    done();
-    CTX(SET_UAVS, CONTEXT2_CS_SET_UNORDERED_ACCESS_VIEWS)(context, 0, 1, &uav_view, NULL);
-    put("set.om_set_render_targets_and_unordered_access_views");
-    done();
-    CTX(OM_BOTH, CONTEXT2_OM_SET_RENDER_TARGETS_AND_UNORDERED_ACCESS_VIEWS)(context, 1, &rtv, dsv, 1, 1, &om_uav, NULL);
+    if (writes) {
+        put("set.cs_set_unordered_access_views");
+        done();
+        CTX(SET_UAVS, CONTEXT2_CS_SET_UNORDERED_ACCESS_VIEWS)(context, 0, 1, &uav_view, NULL);
+        put("set.om_set_render_targets_and_unordered_access_views");
+        done();
+        CTX(OM_BOTH, CONTEXT2_OM_SET_RENDER_TARGETS_AND_UNORDERED_ACCESS_VIEWS)(context, 1, &rtv, dsv, 1, 1, &om_uav, NULL);
+    } else {
+        CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 1, &rtv, dsv);
+    }
     put("set.so_set_targets");
     done();
     CTX(SO_SET, CONTEXT2_SO_SET_TARGETS)(context, 1, &stream_buffer, &START);
@@ -156,11 +161,11 @@ void entry(void) {
         locked("depth", depth_memory);
         line("dsv", DEV(MAKE_VIEW, DEVICE3_CREATE_DEPTH_STENCIL_VIEW)(device, depth_memory, NULL, &dsv));
     }
-    bind();
+    bind(0);
     look_bound("unheld");
     all(1);
     look_bound("acquired");
-    bind();
+    bind(1);
     look_bound("held");
     all(0);
     look_bound("released");
