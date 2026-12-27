@@ -9,6 +9,8 @@ pub enum Access {
     Write,
     /// 読み書き。
     ReadWrite,
+    /// 名前の指す所だけ (`O_PATH`)。内容にも属性にも触れられない。
+    Path,
 }
 
 impl Access {

@@ -84,7 +84,7 @@ impl Table {
     #[flux_rs::spec(fn(&mut Self, i32, i32, bool) -> Result<(), Failure>)]
     pub(crate) fn share(&mut self, fd: i32, to: i32, close_on_exec: bool) -> Answer<()> {
         let id = self.descriptor(fd)?.description;
-        let description = self.description_mut(fd)?;
+        let description = self.descriptions.get_mut(&id).ok_or(Failure::Broken("記述子の指すものが無い"))?;
         description.holders = description.holders.saturating_add(1);
         self.descriptors.hold(to);
         self.descriptors.0.insert(to, Descriptor { description: id, close_on_exec });
