@@ -8,9 +8,8 @@
 //! 構造体の形が幅で変わるなら、32 ビットの写しを渡して戻ったら書き戻す ([`sake_user32::procedure_words`])。
 
 use sake::end::{End, Unsupported};
-use sake::guest::Va;
 use sake::win::abi::{self, Guest};
-use sake::win::portable::{LongPtr, MessageWparam, ProcedureLparam, WordOut};
+use sake::win::portable::{CodeAt, LongPtr, MessageWparam, ProcedureLparam, WordOut};
 use sake::win::api::{Api, FALSE, TRUE, api};
 use sake::win::args::{Hwnd, MessageNumber};
 use sake::win::callback::{Arg, Callback};
@@ -176,8 +175,9 @@ fn def_subclass_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wparam, lp
 /// - 拒む: 境界の入口が尽きれば内部の不変条件の違反
 /// - 後: NULL の手続き、無いウィンドウ、他のスレッドのウィンドウは FALSE。他は手続きを足して (同じ手続きと番号なら値を替えて) TRUE。最後のエラーは変えない @test(sake::guests subclass::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 手続きを差し替えた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, Va, LongPtr, LongPtr)) -> Result<Reply, End>)]
-fn set_window_subclass(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, proc, id, data): (Hwnd, Va, LongPtr, LongPtr)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, CodeAt, LongPtr, LongPtr)) -> Result<Reply, End>)]
+fn set_window_subclass(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, proc, id, data): (Hwnd, CodeAt, LongPtr, LongPtr)) -> Result<Reply, End> {
+    let proc = proc.at();
     if proc.get() == 0 || !super::needs::own_window(ctx, hwnd) {
         return Ok(Reply::Return(FALSE));
     }
@@ -195,8 +195,9 @@ fn set_window_subclass(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, proc, id, data): 
 ///
 /// # 契約
 /// - 後: 重ねてあれば値を書いて TRUE、無ければ 0 を書いて FALSE。受け取り先が NULL なら書かない @test(sake::guests subclass::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, Va, LongPtr, WordOut)) -> Result<Reply, End>)]
-fn get_window_subclass(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, proc, id, out): (Hwnd, Va, LongPtr, WordOut)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, CodeAt, LongPtr, WordOut)) -> Result<Reply, End>)]
+fn get_window_subclass(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, proc, id, out): (Hwnd, CodeAt, LongPtr, WordOut)) -> Result<Reply, End> {
+    let proc = proc.at();
     let found = ctx.dll().subclassed.get(&hwnd).and_then(|record| record.chain.data(Key { proc: proc.get(), id: id.0 }));
     let (data, answer) = match found {
         Some(data) => (data, TRUE),
@@ -215,8 +216,9 @@ fn get_window_subclass(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, proc, id, out): (
 /// - 拒む: 境界の入口が尽きれば内部の不変条件の違反
 /// - 後: 重ねてあれば外して TRUE、無ければ FALSE。最後のエラーは変えない @test(sake::guests subclass::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`release`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, Va, LongPtr)) -> Result<Reply, End>)]
-fn remove_window_subclass(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, proc, id): (Hwnd, Va, LongPtr)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, CodeAt, LongPtr)) -> Result<Reply, End>)]
+fn remove_window_subclass(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, proc, id): (Hwnd, CodeAt, LongPtr)) -> Result<Reply, End> {
+    let proc = proc.at();
     let removed = ctx.dll_mut().subclassed.get_mut(&hwnd).is_some_and(|record| record.chain.remove(Key { proc: proc.get(), id: id.0 }));
     release(ctx, hwnd)?;
     Ok(Reply::Return(if removed { TRUE } else { FALSE }))
