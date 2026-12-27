@@ -22,6 +22,7 @@ mod handled;
 mod named;
 mod needs;
 mod privilege;
+mod lsa;
 mod registry;
 mod sid;
 mod token;
@@ -43,6 +44,9 @@ pub struct Advapi32 {
     /// 資格情報の置き場。
     #[save(4, absent = sake_advapi32_core::store::Store::default())]
     credentials: sake_advapi32_core::store::Store,
+    /// 開いた LSA のポリシー。
+    #[save(5)]
+    pub(crate) policies: sake_advapi32_core::lsa::Policies,
 }
 
 impl sake::win::ctx::SetsLastError for Advapi32 {}
@@ -59,6 +63,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &crypt::APIS,
     &descriptor::APIS,
     &entries::APIS,
+    &lsa::APIS,
     &named::APIS, &handled::APIS,
     &registry::APIS,
     &registry::values::APIS,

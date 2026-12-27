@@ -2264,6 +2264,11 @@ about = "大きいページの最小の大きさ (GetLargePageMinimum) のゲス
 golden = true
 
 [[guest]]
+name = "lsapolicy"
+about = "LSA のポリシーを開いて閉じるゲスト (`guest/lsapolicy.c`、7-Zip)。"
+golden = true
+
+[[guest]]
 name = "moveprogress"
 about = "MoveFileWithProgress で同じボリュームの中を移すゲスト (`guest/moveprogress.c`)。"
 golden = true
@@ -9577,6 +9582,12 @@ machine = "x64"
 [[guest]]
 name = "x64largepage"
 about = "x64 の GetLargePageMinimum のゲスト (`guest/x64largepage.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64lsapolicy"
+about = "x64 の LsaOpenPolicy のゲスト (`guest/x64lsapolicy.c`)。"
 golden = true
 machine = "x64"
 
