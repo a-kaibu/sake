@@ -1,4 +1,5 @@
-use super::{LIGHT_WORDS, LIGHT2_WORDS, Window, fits, lamp, light_accepted, material_fill, material_words, walked};
+use sake_raster::geom::{Rect, Size};
+use super::{LIGHT_WORDS, LIGHT2_WORDS, Window, Walk, fits, lamp, light_accepted, material_fill, material_words, walked};
 use super::{IID_IUNKNOWN, clearable, LIGHT, Part, VIEWPORTS, edges};
 use proptest::prelude::*;
 
@@ -35,11 +36,11 @@ fn empty_windows_are_refused() {
 
 #[test]
 fn unknown_flags_and_strangers_are_not_walked() {
-    assert_eq!(walked(&[1, 2], 1, 0), None);
-    assert_eq!(walked(&[1, 2], 1, 3), None);
-    assert_eq!(walked(&[1, 2], 3, 1), None);
-    assert_eq!(walked(&[], 0, 2), Some(0));
-    assert_eq!(walked(&[], 0, 4), Some(0));
+    assert_eq!(walked(&[1, 2], Walk { from: 1, flag: 0 }), None);
+    assert_eq!(walked(&[1, 2], Walk { from: 1, flag: 3 }), None);
+    assert_eq!(walked(&[1, 2], Walk { from: 3, flag: 1 }), None);
+    assert_eq!(walked(&[], Walk { from: 0, flag: 2 }), Some(0));
+    assert_eq!(walked(&[], Walk { from: 0, flag: 4 }), Some(0));
 }
 
 #[test]
@@ -58,9 +59,9 @@ fn glspot_is_only_for_the_first_light() {
 
 #[test]
 fn an_area_may_touch_the_edges_of_the_target() {
-    assert!(fits([1, 2, 15, 14], 16, 16));
-    assert!(!fits([2, 2, 15, 14], 16, 16));
-    assert!(!fits([1, 3, 15, 14], 16, 16));
+    assert!(fits([1, 2, 15, 14], Size { width: 16, height: 16 }));
+    assert!(!fits([2, 2, 15, 14], Size { width: 16, height: 16 }));
+    assert!(!fits([1, 3, 15, 14], Size { width: 16, height: 16 }));
 }
 
 #[test]
@@ -107,9 +108,9 @@ proptest! {
         let listed: Vec<u32> = (10..).take(length).collect();
         let from = listed.get(at).copied().unwrap_or(9);
         let expected = listed.get(at).map(|_| listed.get(at.saturating_add(1)).copied().unwrap_or(0));
-        prop_assert_eq!(walked(&listed, from, 1), expected);
-        prop_assert_eq!(walked(&listed, from, 2), Some(listed.first().copied().unwrap_or(0)));
-        prop_assert_eq!(walked(&listed, from, 4), Some(listed.last().copied().unwrap_or(0)));
+        prop_assert_eq!(walked(&listed, Walk { from, flag: 1 }), expected);
+        prop_assert_eq!(walked(&listed, Walk { from, flag: 2 }), Some(listed.first().copied().unwrap_or(0)));
+        prop_assert_eq!(walked(&listed, Walk { from, flag: 4 }), Some(listed.last().copied().unwrap_or(0)));
     }
 
     #[test]
@@ -125,7 +126,7 @@ proptest! {
     fn a_fitting_area_ends_inside_the_target(area in any::<[u32; 4]>(), width in 0u32..5000, height in 0u32..5000, small in [0u32..5001, 0u32..5001, 0u32..5001, 0u32..5001]) {
         for [x, y, wide, high] in [area, small] {
             let expected = u64::from(x).saturating_add(u64::from(wide)) <= u64::from(width) && u64::from(y).saturating_add(u64::from(high)) <= u64::from(height);
-            prop_assert_eq!(fits([x, y, wide, high], width, height), expected);
+            prop_assert_eq!(fits([x, y, wide, high], Size { width, height }), expected);
         }
     }
 }
@@ -229,7 +230,7 @@ proptest! {
     #[test]
     fn the_edges_of_a_view(area in any::<[u32; 4]>()) {
         let [x, y, width, height] = area;
-        let (left, top, right, bottom) = edges(area);
+        let Rect { left, top, right, bottom } = edges(area);
         prop_assert_eq!((left.cast_unsigned(), top.cast_unsigned()), (x, y));
         prop_assert_eq!((right.cast_unsigned(), bottom.cast_unsigned()), (x.saturating_add(width), y.saturating_add(height)));
     }

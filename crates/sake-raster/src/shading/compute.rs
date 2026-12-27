@@ -1,22 +1,68 @@
-//! 計算の段: 一つの組の全ての糸を、[`LANES`] 個ずつ同じ命令で進め、順番の無い見え方への書き込みを集める。
+//! 計算の段: 一つの組の全ての糸を、[`LANES`] 個ずつ同じ命令で進め、バッファを読み書きする。
 //!
 //! 読む命令に組の中の待ち合わせと組で分け持つ記憶は無いので、糸のまとまりは互いに依らない。
 
 use sake_num::{Absent, OrAbsent as _};
 
 use super::paint::Program;
-use super::program::{PARTS, System};
+use super::program::{PARTS, Source, System};
 use super::run::{LANES, Machine, NONE};
 
-/// 順番の無い見え方への一つの書き込み。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Written {
-    /// 見え方の口。
-    pub slot: usize,
-    /// 要素の番号。
-    pub element: u32,
-    /// 四つの要素。
-    pub value: [u32; PARTS],
+/// 一つの口のバッファの、見せる範囲のバイト。
+#[derive(Debug, PartialEq, Eq)]
+pub struct Window {
+    /// 口の番号。
+    pub slot: u32,
+    /// 見せる範囲の中身。
+    pub bytes: Vec<u8>,
+}
+
+/// 計算の段の読み書きするバッファの全て。結び付いていない口は無い。
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Bank {
+    /// 読むだけの口 (`t`)。
+    pub read: Vec<Window>,
+    /// 順番の無い見え方の口 (`u`)。
+    pub written: Vec<Window>,
+}
+
+impl Bank {
+    /// `source` の口の、位置 `at` からの 4 バイト。
+    ///
+    /// # 契約
+    /// - 拒む: 結び付いていないか、範囲の外なら `None`
+    /// - 後: その語 @test(a_compute_shader_is_read)
+    fn word(&self, source: &Source, at: u32) -> Option<u32> {
+        let windows = if source.written { &self.written } else { &self.read };
+        let bytes = &windows.iter().find(|window| window.slot == source.slot)?.bytes;
+        bytes.get(sake_num::host_len(at)..)?.first_chunk().copied().map(u32::from_le_bytes)
+    }
+
+    /// 位置の語がバッファに在るか。
+    ///
+    /// # 契約
+    /// - 後: 結び付いた口の範囲の中なら真 @test(a_compute_shader_is_read)
+    pub(super) fn holds(&self, source: &Source, at: u32) -> bool {
+        self.word(source, at).is_some()
+    }
+
+    /// 位置の語。
+    ///
+    /// # 契約
+    /// - 後: 結び付いていない口と範囲の外は 0 @test(a_compute_shader_is_read)
+    pub(super) fn load(&self, source: &Source, at: u32) -> u32 {
+        self.word(source, at).absent(Absent::PastEnd, 0)
+    }
+
+    /// 順番の無い見え方の口 `slot` の、位置 `at` に語を書く。
+    ///
+    /// # 契約
+    /// - 後: 結び付いていない口と範囲の外は何も変わらない @test(a_compute_shader_is_read)
+    pub(super) fn store(&mut self, slot: u32, at: u32, value: u32) {
+        let Some(window) = self.written.iter_mut().find(|window| window.slot == slot) else { return };
+        let Some(word) = window.bytes.get_mut(sake_num::host_len(at)..).and_then(|rest| rest.first_chunk_mut()) else { return };
+        *word = value.to_le_bytes();
+    }
 }
 
 /// 組の中の通し番号 `flat` の糸の、組の中の番号。
@@ -31,17 +77,15 @@ fn place(flat: u32, [width, height, _]: [u32; 3]) -> [u32; 3] {
     [along, down, deep]
 }
 
-/// 組 `group` の全ての糸を進め、書き込みを糸のまとまりの順に返す。
+/// 組 `group` の全ての糸を進め、`bank` のバッファを読み書きする。糸のまとまりの順に進む。
 ///
 /// # 契約
 /// - 後: 組の糸の数だけの糸が動き、糸の番号は組の番号と組の中の番号から @test(a_compute_group_numbers_every_thread) @test(sake::guests d3d11compute::the_default_host_matches_windows)
-#[must_use]
-pub fn group(program: &Program, group: [u32; 3]) -> Vec<Written> {
+pub fn group(program: &Program, group: [u32; 3], bank: &mut Bank) {
     let (code, constants) = program.parts();
     let sizes = code.group;
     let [width, height, depth] = sizes;
     let threads = width.saturating_mul(height).saturating_mul(depth);
-    let mut written = Vec::new();
     for start in (0..threads).step_by(LANES) {
         let mut machine = Machine::new(code, constants);
         let flats: [u32; LANES] = core::array::from_fn(|lane| start.saturating_add(sake_num::len32(lane).absent(Absent::PastEnd, u32::MAX)));
@@ -69,10 +113,10 @@ pub fn group(program: &Program, group: [u32; 3]) -> Vec<Written> {
             }
             *input = made;
         }
+        machine.bank = core::mem::take(bank);
         machine.run(&Unsampled);
-        written.append(&mut machine.written);
+        *bank = machine.bank;
     }
-    written
 }
 
 /// 計算の段の命令は標本を読まない (読む命令のあるシェーダは読まない)。

@@ -21,6 +21,7 @@ IMPORT UINT WINAPI SendInput(UINT count, const void *inputs, int size);
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT BOOL WINAPI MoveWindow(HWND hwnd, int x, int y, int cx, int cy, BOOL repaint);
 IMPORT HANDLE WINAPI GetDC(HWND hwnd);
+IMPORT HWND WINAPI SetFocus(HWND hwnd);
 IMPORT DWORD WINAPI GetPixel(HANDLE dc, int x, int y);
 IMPORT BOOL WINAPI SetForegroundWindow(HWND hwnd);
 IMPORT HWND WINAPI GetFocus(void);
@@ -124,6 +125,15 @@ void entry(void) {
     /* 中から中へ。 */
     call_begin("within");
     call_end("within", MoveWindow(second, 30, 120, 60, 24, TRUE));
+    drain();
+    /* フォーカスのあるボタンを親の外へ出して、戻す。 */
+    SetFocus(button);
+    drain();
+    call_begin("leave");
+    call_end("leave", MoveWindow(button, 2000, 50, 60, 24, TRUE));
+    drain();
+    call_begin("back");
+    call_end("back", MoveWindow(button, 100, 50, 60, 24, TRUE));
     drain();
     logging = 0;
     state("button", button);

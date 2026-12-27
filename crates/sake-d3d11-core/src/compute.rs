@@ -1,7 +1,9 @@
 //! 計算の段 (Dispatch) の、状態を持たない決まり。
 
+use crate::draw::Span;
 use crate::resource::{MISC_INDIRECT, Shape};
 use crate::view::{Dimension, View};
+use sake_raster::shading::program::Layout;
 
 /// 組の数が、どの向きも 65535 までか。
 ///
@@ -50,45 +52,50 @@ pub const fn groups(bytes: &[u8]) -> Option<[u32; 3]> {
     }
 }
 
-/// 型のある 32 ビットの整数のバッファの見え方が見せる要素の範囲。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Bound {
-    /// 最初の要素。
-    first: u32,
-    /// 要素の数。
-    count: u32,
-}
-
 /// DXGI_FORMAT_R32_UINT。
 const R32_UINT: u32 = 0x2A;
+/// DXGI_FORMAT_R32_TYPELESS。
+const R32_TYPELESS: u32 = 0x27;
+/// 生の見え方の旗 (D3D11_BUFFEREX_SRV_FLAG_RAW・D3D11_BUFFER_UAV_FLAG_RAW)。
+const RAW: u32 = 1;
 
-impl Bound {
-    /// 見え方 `view` の範囲。`shape` は見る資源の形。
-    ///
-    /// # 契約
-    /// - 拒む: R32_UINT のバッファの要素の見え方でなければ `None`
-    /// - 後: 最初の要素と数 @test(tests::a_bound_view_addresses_its_elements)
-    #[must_use]
-    pub fn of<R: PartialEq>(view: &View<R>, shape: Shape) -> Option<Self> {
-        let (first, count) = view.range.slices;
-        (shape == Shape::Buffer && view.format == R32_UINT && view.dimension == Dimension::Elements && !view.words()).then_some(Bound { first, count })
-    }
+/// シェーダーの宣言と、見る資源の形。
+#[derive(Clone, Copy, Debug)]
+pub struct Expected {
+    /// 宣言の並べ方。
+    pub layout: Layout,
+    /// 構造の並びのバッファなら、構造のバイト数。
+    pub structure: Option<u32>,
+}
 
-    /// 見え方の `element` 番目の要素の、資源の中のバイトの位置。
-    ///
-    /// # 契約
-    /// - 拒む: 範囲の外なら `None`
-    /// - 後: 4 バイトずつの位置 @test(tests::a_bound_view_addresses_its_elements)
-    #[must_use]
-    pub fn offset(self, element: u32) -> Option<u32> {
-        (element < self.count).then_some(())?;
-        self.first.checked_add(element)?.checked_mul(4)
-    }
+/// 見え方 `view` が計算の段に見せる、資源の中のバイトの範囲。`shape` は見る資源の形。
+///
+/// # 契約
+/// - 拒む: バッファでないか、宣言の並べ方と違う見え方 (型のある口は R32_UINT、生の口は R32_TYPELESS と生の旗、構造の口は同じ大きさの構造で旗無し) なら `None`
+/// - 後: 最初の要素と数に要素のバイト数を掛けた範囲 @test(tests::a_window_is_the_viewed_elements) @test(sake::guests d3d11compute::the_default_host_matches_windows)
+#[must_use]
+pub fn window<R: PartialEq>(view: &View<R>, shape: Shape, Expected { layout, structure }: Expected) -> Option<Span> {
+    let unit = match layout {
+        Layout::Typed => (view.format == R32_UINT && view.dimension == Dimension::Elements && view.flags() == 0).then_some(4),
+        Layout::Raw => (view.format == R32_TYPELESS && view.flags() == RAW).then_some(4),
+        Layout::Structured(size) => (view.format == 0 && view.flags() == 0 && structure == Some(size)).then_some(size),
+    }?;
+    (shape == Shape::Buffer).then_some(())?;
+    elements(view.range.slices, unit)
+}
+
+/// `first` 番から `count` 個の、`unit` バイトの要素の範囲。
+///
+/// # 契約
+/// - 拒む: 32 ビットに収まらなければ `None`
+/// - 後: 番号と数にバイト数を掛けた範囲 @test(tests::a_window_is_the_viewed_elements)
+fn elements((first, count): (u32, u32), unit: u32) -> Option<Span> {
+    Some(Span { offset: first.checked_mul(unit)?, len: count.checked_mul(unit)? })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Bound, Stored, dispatchable, groups};
+    use super::{Span, Stored, dispatchable, elements, groups};
     use proptest::prelude::{any, prop_assert_eq, proptest};
 
     proptest! {
@@ -107,9 +114,9 @@ mod tests {
         }
 
         #[test]
-        fn an_element_is_four_bytes_past_the_first(first in 0..1000u32, count in 0..1000u32, element in 0..2000u32) {
-            let bound = Bound { first, count };
-            prop_assert_eq!(bound.offset(element), (element < count).then(|| first.wrapping_add(element).wrapping_mul(4)));
+        fn a_window_is_the_viewed_elements(first in 0..1000u32, count in 0..1000u32, unit in 1..2048u32) {
+            prop_assert_eq!(elements((first, count), unit), Some(Span { offset: first.wrapping_mul(unit), len: count.wrapping_mul(unit) }));
+            prop_assert_eq!(elements((u32::MAX, count), unit.max(2)), None);
         }
     }
 
@@ -117,13 +124,5 @@ mod tests {
     fn a_dispatch_holds_up_to_65535_groups() {
         assert!(dispatchable([65535, 1, 0]));
         assert!(!dispatchable([1, 65536, 1]));
-    }
-
-    #[test]
-    fn a_bound_view_addresses_its_elements() {
-        let bound = Bound { first: 2, count: 3 };
-        assert_eq!(bound.offset(0), Some(8));
-        assert_eq!(bound.offset(2), Some(16));
-        assert_eq!(bound.offset(3), None);
     }
 }

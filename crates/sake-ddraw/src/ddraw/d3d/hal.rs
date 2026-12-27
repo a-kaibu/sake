@@ -39,7 +39,7 @@ fn measured(dev: &Device7State) -> bool {
                 18 => matches!(value, 1 | 3),
                 _ => false,
             };
-        set || *value == sake_ddraw_core::texels::texstate_default(*stage, *index)
+        set || *value == sake_ddraw_core::texels::texstate_default(sake_ddraw_core::texels::Stage { stage: *stage, state: *index })
     });
     states && stages
 }

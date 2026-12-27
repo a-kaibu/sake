@@ -98,6 +98,8 @@ proptest! {
                         for member in members.iter_mut().filter(|member| member.process == caller) {
                             (member.group, member.session) = (number, number);
                         }
+                        // (新しいセッションには、親の居る別のグループが無い)
+                        prop_assert!(orphaned(&members, number));
                     }
                 }
             }
@@ -105,6 +107,8 @@ proptest! {
             for member in &members {
                 let own = recipients(&members, member.process, Recipient::OwnGroup);
                 prop_assert!(own.contains(&member.process));
+                let beside = members.iter().any(|parent| parent.process == member.parent && parent.group != member.group && parent.session == member.session);
+                prop_assert!(!(beside && orphaned(&members, member.group)));
                 prop_assert_eq!(own, recipients(&members, member.process, Recipient::Group(member.group)));
                 prop_assert!(!recipients(&members, member.process, Recipient::Everyone).contains(&member.process));
             }

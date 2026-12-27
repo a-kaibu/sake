@@ -1,4 +1,4 @@
-use super::{Modes, State, supports};
+use super::{Modes, Shape, State};
 use proptest::prelude::*;
 use sake_vector::form::Format;
 
@@ -78,12 +78,13 @@ proptest! {
     /// 合う頼みは、項ごとに「頼まない」か「持つ値」を選んだものだけ。
     #[test]
     fn support_is_asking_for_nothing_else(kind in 0..3_u32, code in number(), alpha in number(), asked in [number(), number(), number()]) {
-        let held = (kind, Format { code, alpha });
+        let held = Shape { kind, format: Format { code, alpha } };
+        let shape = |[kind, code, alpha]: [u32; 3]| Shape { kind, format: Format { code, alpha } };
         let shown = if kind == 0 { 2 } else { kind };
         let fits = [[0, shown], [0, code], [0, alpha]];
         let expected = asked.iter().zip(fits).all(|(one, fits)| fits.contains(one));
-        prop_assert_eq!(supports(held, asked), expected);
+        prop_assert_eq!(held.supports(shape(asked)), expected);
         let [a, b, c] = asked.map(|one| usize::from(one % 2 == 1));
-        prop_assert!(supports(held, [fits[0][a], fits[1][b], fits[2][c]]));
+        prop_assert!(held.supports(shape([fits[0][a], fits[1][b], fits[2][c]])));
     }
 }

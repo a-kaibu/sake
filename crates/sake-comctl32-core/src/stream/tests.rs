@@ -1,6 +1,6 @@
 //! 流れの見出しと部分の順の性質。
 
-use super::{CHUNK, Kind, MAGIC, Opening, Part, Strip, VERSION, after, chunk, opening};
+use super::{CHUNK, Kind, MAGIC, Opening, Part, Strip, Unread, VERSION, after, chunk, opening};
 use proptest::prelude::{ProptestConfig, any, prop_assert, prop_assert_eq, proptest};
 
 /// 見出しの 28 バイト。
@@ -52,7 +52,7 @@ proptest! {
     fn chunks_add_up_to_the_pixels(row in 1u32..=CHUNK, rows in 0u32..2000) {
         let mut left = row.saturating_mul(rows);
         while left > 0 {
-            let bytes = chunk(row, left).unwrap();
+            let bytes = chunk(Unread { row, left }).unwrap();
             prop_assert!(bytes > 0 && bytes <= CHUNK && bytes.checked_rem(row) == Some(0));
             left = left.saturating_sub(bytes);
         }

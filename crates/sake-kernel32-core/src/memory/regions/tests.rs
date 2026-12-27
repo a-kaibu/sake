@@ -2,11 +2,18 @@ use proptest::prelude::*;
 
 use super::{At, Ends, Indexed, Wide, Region, Seen, Walk, Within, above, page_of, total, total_count};
 use crate::memory::pages::PAGE;
+use crate::word::Word;
 
 proptest! {
     #[test]
     fn words_are_four_bytes_apart(base: u32, index: u32) {
         prop_assert_eq!(Indexed { base, index }.address(), base.wrapping_add(index.wrapping_mul(4)));
+    }
+
+    #[test]
+    fn words_are_their_width_apart(base: u32, index: u32, wide: bool) {
+        let word = if wide { Word::Wide } else { Word::Narrow };
+        prop_assert_eq!(Indexed { base, index }.address_in(word), base.wrapping_add(index.wrapping_mul(word.size())));
     }
 
     #[test]

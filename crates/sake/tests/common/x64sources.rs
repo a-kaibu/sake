@@ -48,4 +48,5 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/sigmsg.c"),
     include_str!("../../../../guest/sigcert.c"),
     include_str!("../../../../guest/x64spi.c"),
+    include_str!("../../../../guest/dragdrop.c"),
 ];

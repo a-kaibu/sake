@@ -28,6 +28,7 @@ pub use self::focus::Focus;
 pub use self::step::{Done, Step};
 use sake_user32_core::longs::sign_extended;
 use sake_save::Save;
+use sake_num::{Absent, OrAbsent};
 use self::focus::{drop_focus, focus, focus_if_none, settle, settled, unfocus};
 pub use self::outgoing::position;
 use self::outgoing::send_now;
@@ -432,6 +433,9 @@ pub struct Sequence {
     done: Done,
     #[save(3)]
     sent: Option<Sent>,
+    /// 段の中で呼んだ API の列が上に積まれていて、それが終われば続きの段を処理するか (ShowWindowAsync の見せる段)。
+    #[save(4, absent = false)]
+    calling: bool,
 }
 
 const API: &str = "メッセージの列";
@@ -444,8 +448,37 @@ const API: &str = "メッセージの列";
 /// - 失敗: 変えうる ctx — 列を積んで段を処理する途中で止まる @test(an_unmappable_host_failure_stops_the_run)
 /// - 順序: 段を積んだ順に処理し、尽きたら続きへ進む @test(the_window_scenario_translated_matches_windows)
 pub(crate) fn run(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, steps: Vec<Step>, done: Done) -> Result<Reply, End> {
-    ctx.dll_mut().sequences.entry(thread).or_default().push(Sequence { steps: steps.into(), done, sent: None });
+    ctx.dll_mut().sequences.entry(thread).or_default().push(Sequence { steps: steps.into(), done, sent: None, calling: false });
     next(ctx, thread)
+}
+
+/// ShowWindowAsync が積んだ指定を、取り出すスレッドが ShowWindow と同じに行う。手続きを呼び始めたなら、その答え。
+///
+/// # 契約
+/// - 拒む: ShowWindow の拒む形
+/// - 後: 壊れたウィンドウへは何もしない。手続きを呼ぶなら、今の列は呼んだ列が終わってから続く @test(sake::guests showcmds::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 見せる列を始めた後で止まる
+#[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, u32) -> Result<Option<Reply>, End>)]
+fn show_later(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, command: u32) -> Result<Option<Reply>, End> {
+    if ctx.dll().window(hwnd.0).is_none() {
+        return Ok(None);
+    }
+    let depth = ctx.dll().sequences.get(&thread).map(Vec::len).absent(Absent::NotFound, 0);
+    let reply = super::input::api::show_window(ctx, (hwnd, sake::win::args::ShowCommand(command)))?;
+    let below = depth.checked_sub(1).and_then(|at| ctx.dll_mut().sequences.get_mut(&thread).filter(|stack| stack.len() > depth)?.get_mut(at));
+    match below {
+        Some(below) => {
+            below.calling = true;
+            // 見せる指定で手続きを呼んだ後の最後のエラーは 0 になり、隠した後は変わらない (guest/showasync.golden の own.again.take と
+            // own.twice.show)。
+            if command != super::input::api::SW_HIDE {
+                below.steps.push_front(Step::Succeed);
+            }
+            Ok(Some(reply))
+        }
+        None if matches!(reply, Reply::Return(_)) => Ok(None),
+        None => Err(state("列を持たない見せ方が手続きを呼んだ")),
+    }
 }
 
 /// 段 `steps` を今のスレッドで送り、終われば `value` を返す。
@@ -719,7 +752,12 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 super::control::paint::quiet(ctx, hwnd)?;
                 Vec::new()
             }
-            Step::ShowAsync { hwnd, command } => super::input::quiet::later(ctx, hwnd, command)?,
+            Step::ShowAsync { hwnd, command } => {
+                if let Some(reply) = show_later(ctx, thread, hwnd, command)? {
+                    return Ok(reply);
+                }
+                Vec::new()
+            }
             Step::Deferred(entry) => crate::defer::arrange(ctx, entry)?,
             Step::Postpone(commit) => {
                 let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
@@ -770,7 +808,13 @@ fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId
 /// 列を送り終えた。
 fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<Reply, End> {
     match done {
-        Done::Value(value) => Ok(Reply::Return(value)),
+        Done::Value(value) => match ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).filter(|below| below.calling) {
+            Some(below) => {
+                below.calling = false;
+                next(ctx, thread)
+            }
+            None => Ok(Reply::Return(value)),
+        },
         Done::LongPtr(value) => Ok(Reply::Return64(sign_extended(value))),
         Done::Retrieve(retrieve) => super::retrieve::resumed(ctx, thread, retrieve),
         Done::Destroy(it) => super::destroy::resume(ctx, it),

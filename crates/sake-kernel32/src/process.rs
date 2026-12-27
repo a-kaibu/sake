@@ -11,7 +11,9 @@
 //! (guest/modules.golden)。
 
 use sake_num::{Absent, OrAbsent as _};
-use sake_kernel32_core::process::{Startup, Width, module_path, startup_record};
+use sake_kernel32_core::process::{Startup, Width, module_path, startup_record, wide_startup_record};
+use sake::win::portable::StartupInfoOut;
+use sake::win::word::Word;
 use sake::win::leaf::Requests;
 use sake::win::args::{DataLength, ExitNumber, Hinstance};
 use sake::win::cases::Kernel32Case;
@@ -33,8 +35,8 @@ pub static APIS: [Api; 9] = [
     api!(Kernel32, "GetCommandLineW", portable get_command_line_w),
     api!(Kernel32, "GetModuleFileNameA", portable get_module_file_name_a),
     api!(Kernel32, "GetModuleFileNameW", portable get_module_file_name_w),
-    api!(Kernel32, "GetStartupInfoA", get_startup_info_a),
-    api!(Kernel32, "GetStartupInfoW", get_startup_info_w),
+    api!(Kernel32, "GetStartupInfoA", portable get_startup_info_a),
+    api!(Kernel32, "GetStartupInfoW", portable get_startup_info_w),
     api!(Kernel32, "SetHandleCount", set_handle_count),
     api!(Kernel32, "GetCurrentProcess", portable get_current_process),
     api!(Kernel32, "ExitProcess", portable exit_process),
@@ -112,8 +114,8 @@ fn get_module_file_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, buffer, size
 /// # 契約
 /// - 拒む: 書けなければ例外
 /// - 後: cb は 68、lpDesktop と lpTitle は置いた名前とパス、dwFlags は STARTF_USESTDHANDLES、標準のハンドルは `GetStdHandle` と同じ、他は 0 @test(sake::guests modules::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn get_startup_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (StartupInfoOut,)) -> Result<Reply, End>)]
+fn get_startup_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (StartupInfoOut,)) -> Result<Reply, End> {
     let names = (Va::new(ctx.dll().process_text.desktop), Va::new(ctx.dll().process_text.title));
     write_startup_info(ctx, info, names)
 }
@@ -123,17 +125,20 @@ fn get_startup_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result
 /// # 契約
 /// - 拒む: 書けなければ例外
 /// - 後: GetStartupInfoA と同じ欄で、lpDesktop と lpTitle は同じ名前とパスの UTF-16 (A 版と別の場所) @test(sake::guests modules::the_default_host_matches_windows)
-fn get_startup_info_w(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<Reply, End> {
+fn get_startup_info_w(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (StartupInfoOut,)) -> Result<Reply, End> {
     let names = (Va::new(ctx.dll().process_text.desktop_wide), Va::new(ctx.dll().process_text.title_wide));
     write_startup_info(ctx, info, names)
 }
 
 /// STARTUPINFOA と STARTUPINFOW の共通の形 (名前の指し先だけが違う) を書く。
-fn write_startup_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, (desktop, title): (Va, Va)) -> Result<Reply, End> {
+fn write_startup_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: StartupInfoOut, (desktop, title): (Va, Va)) -> Result<Reply, End> {
     let [input, output, error] = ctx.dll().std_handles;
     let Started { flags, show } = ctx.dll().started.absent(Absent::Unset, Started { flags: USE_STD_HANDLES, show: 0 });
-    let bytes = startup_record(Startup { desktop: desktop.get(), title: title.get(), input: input.0, output: output.0, error: error.0, flags, show });
-    write_record(ctx, info, &bytes)
+    let startup = Startup { desktop: desktop.get(), title: title.get(), input: input.0, output: output.0, error: error.0, flags, show };
+    match info.width() {
+        Word::Narrow => write_record(ctx, info.at(), &startup_record(startup)),
+        Word::Wide => write_record(ctx, info.at(), &wide_startup_record(startup).into_iter().flat_map(u64::to_le_bytes).collect::<Vec<u8>>()),
+    }
 }
 
 /// 返り値の無い API が受け取った構造体 `bytes` をゲストの `info` に書いて 0 を返す。

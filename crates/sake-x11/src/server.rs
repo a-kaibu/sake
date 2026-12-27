@@ -15,6 +15,7 @@ mod request;
 mod resource;
 mod scene;
 mod selection;
+mod send;
 mod setup;
 mod window;
 
