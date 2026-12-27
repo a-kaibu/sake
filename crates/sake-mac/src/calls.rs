@@ -63,7 +63,7 @@ mod signal;
 mod socket;
 mod stdio;
 mod xmm;
-pub use stdio::Libc;
+pub use stdio::{Libc, Local, Spawned};
 pub(crate) use messaging::Messaging;
 /// 画面の操作を断った理由。
 pub use sake_mac_core::appkit::views::Refused;
@@ -132,6 +132,14 @@ pub enum Outcome {
     Signaled(Signal),
     /// 標準入力に何も届いていない。何も変えていないので、届いてから同じ呼び出しを行う。
     Wait,
+    /// スレッドを作って続ける。
+    Spawn(Spawned),
+    /// 待つスレッドが終わっていない。何も変えていないので、後で同じ呼び出しを行う。
+    Blocked,
+    /// 今のスレッドが終わる。
+    Over,
+    /// 他のスレッドに譲ってから続ける。
+    Yield,
 }
 
 /// 答えにならない終わり。
