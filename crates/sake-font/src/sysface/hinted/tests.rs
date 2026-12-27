@@ -48,8 +48,10 @@ proptest! {
         let file = FontFile::parse(&sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
         let face = &file.faces[0];
         let units = face.advances.get(usize::from(glyph)).or_else(|| face.advances.last()).copied().unwrap();
-        let linear = (u32::from(units) * ppem * 2 + u32::from(face.upm)) / (u32::from(face.upm) * 2);
+        let upm = u32::from(face.upm);
+        let linear = u32::from(units).saturating_mul(ppem).saturating_mul(2).saturating_add(upm).checked_div(upm.saturating_mul(2)).unwrap();
         let fine = file.natural_instructed_advance(face, glyph, Ppem { wide: ppem, tall: ppem }).unwrap();
-        prop_assert!((((fine * 12 + 32) / 64 + 6) / 12).abs_diff(linear) <= 2);
+        let pixels = (fine.saturating_mul(12).saturating_add(32) / 64).saturating_add(6) / 12;
+        prop_assert!(pixels.abs_diff(linear) <= 2);
     }
 }
