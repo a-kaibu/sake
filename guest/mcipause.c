@@ -137,6 +137,7 @@ static void place(const char *name, DWORD id) {
     send_to(name, id, 0x814, 0x100, param);
     put(name);
     line(".where", param[1] == 0 ? 0 : param[1] >= total ? 2 : 1);
+    line(".exact", param[1]);
 }
 
 static void seek(const char *name, DWORD id, DWORD flags, DWORD to) {
@@ -221,57 +222,33 @@ void entry(void) {
     look("end.resumed", device);
     drain("end.resumed", 300);
 
-    seek("seek.start", device, 0x102, 0);
-    look("sought", device);
-    play("play2", device, 5, 0);
-    drain("play2", 400);
-    plain("pause.notify", device, 0x809, 1);
-    drain("pause.notify", 300);
-    plain("resume.notify", device, 0x855, 1);
-    drain("resume.notify", 300);
-    plain("pause.plain", device, 0x809, 0);
-    look("plain.paused", device);
-    play("play.paused", device, 0, 0);
-    look("played.paused", device);
-    drain("played.paused", 300);
-    plain("pause2", device, 0x809, 2);
-    play("play.from.paused", device, 5, 0);
-    drain("from.paused", 300);
-    plain("pause3", device, 0x809, 2);
-    plain("stop.paused", device, 0x808, 2);
-    look("stopped.paused", device);
-    drain("stop.paused", 300);
-    plain("resume.stopped", device, 0x855, 2);
-    look("resumed.stopped", device);
-    drain("resumed.stopped", 300);
-
-    seek("seek.end", device, 0x202, 0);
-    look("at.end", device);
-    seek("seek.middle", device, 0xA, total / 2);
-    look("at.middle", device);
-    play("play.middle", device, 1, 0);
-    look("playing.middle", device);
-    drain("playing.middle", 200);
-    seek("seek.playing", device, 0x102, 0);
-    look("sought.playing", device);
-    drain("sought.playing", 300);
-    play("play3", device, 5, 0);
-    drain("play3", 300);
-    seek("seek.playing.notify", device, 0x101, 0);
-    look("sought.playing.notify", device);
-    drain("sought.playing.notify", 300);
-    play("play4", device, 5, 0);
-    drain("play4", 300);
-    plain("pause4", device, 0x809, 2);
-    seek("seek.paused", device, 0x102, 0);
-    look("sought.paused", device);
-    plain("resume.sought", device, 0x855, 2);
-    look("resumed.sought", device);
-    drain("resumed.sought", 300);
-    seek("seek.none", device, 2, 0);
-    seek("seek.beyond", device, 0xA, total + 1000);
-    seek("seek.to.length", device, 0xA, total);
-    look("at.length", device);
+    {
+        static const DWORD TARGETS[] = {0, 1, 2, 7, 13, 22, 30, 44, 45};
+        DWORD i;
+        for (i = 0; i < sizeof TARGETS / sizeof TARGETS[0]; i++) {
+            line("target", TARGETS[i]);
+            seek("seek", device, 0xA, TARGETS[i]);
+            look("sought", device);
+            plain("pause.sought", device, 0x809, 2);
+            look("paused.sought", device);
+        }
+        /* 再生して 1 秒の後の位置は、約 25 コマ。 */
+        seek("rewind", device, 0x102, 0);
+        play("play", device, 1, 0);
+        drain("one.second", 1000);
+        status("position", device, 2);
+        plain("pause.mid", device, 0x809, 2);
+        status("position.paused", device, 2);
+    }
+    play("to.end", device, 1, 0);
+    drain("to.end", 3000);
+    look("ended", device);
+    seek("seek.to.end", device, 0x202, 0);
+    look("sought.end", device);
+    play("play.at.end", device, 1, 0);
+    look("playing.at.end", device);
+    drain("at.end", 300);
+    look("after.end", device);
     plain("close", device, 0x804, 0);
     drain("close", 500);
     DestroyWindow(top);
