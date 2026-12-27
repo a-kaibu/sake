@@ -5,6 +5,9 @@ use super::super::{Answer, Ask};
 use super::bytes::palette;
 use super::{Found, Step, Walk};
 
+mod created;
+pub(super) use created::created;
+
 /// 失敗させた呼び出しの返す HRESULT。
 const INJECTED: u32 = 0x8004_1234;
 
@@ -199,7 +202,7 @@ pub(super) fn driven(fake: &mut Fake<'_>, (mut walk, mut ask): (Walk, Ask), fail
         };
         match walk.step(&answer) {
             Step::Ask(next) => ask = next,
-            end @ (Step::Found(_) | Step::Loaded(_) | Step::Ended | Step::Failed(_) | Step::Unmeasured) => return end,
+            end @ (Step::Found(_) | Step::Loaded(_) | Step::Ended | Step::Cut | Step::Failed(_) | Step::Unmeasured) => return end,
         }
     }
     panic!("終わらない");
@@ -227,7 +230,7 @@ fn the_order_matches_windows() {
                 trace.push_str(" s0:0n");
                 true
             }
-            Step::Ask(_) | Step::Loaded(_) | Step::Ended | Step::Unmeasured => false,
+            Step::Ask(_) | Step::Loaded(_) | Step::Ended | Step::Cut | Step::Unmeasured => false,
         };
         if !fine || trace != expected {
             wrong.push(format!("{name} {kind}{number}\n  実機 {expected}\n  sake {trace} {end:?}"));
