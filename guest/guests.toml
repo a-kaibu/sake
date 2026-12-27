@@ -6384,6 +6384,12 @@ about = "起動のときの設定の窓 (ダイアログの欄を持つゲスト
 golden = true
 
 [[guest]]
+name = "ctlbrush"
+about = "親が灰色のブラシを答える押しボタンの描き方のゲスト (`guest/ctlbrush.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "ctlpaint"
 about = "ダイアログの上の Static・チェックボックス・押しボタンの画素を、大きさと位置の偶奇と二つのフォントで確かめ、フォーカスとチェックと押す操作で変わる所も確かめるゲスト (`guest/ctlpaint.c`)。"
 golden = true
@@ -7834,6 +7840,13 @@ safeseh = false
 [[guest]]
 name = "d3dxcubepath"
 about = "d3dx9_35.dll の立方体と立体のテクスチャをファイル名と資源から作る関数が、装置に呼ぶ方法と失敗の答えのゲスト (`guest/d3dxcubepath.c`、資源は `guest/d3dxcubepath.rc` と `guest/d3dxcubepath/`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxsave"
+about = "d3dx9_35.dll の D3DXSave{Surface,Texture}ToFileInMemory が面とテクスチャを呼ぶ順と、作る画像ファイルのバイト列のゲスト (`guest/d3dxsave.c`)。"
 golden = true
 codepage = 1252
 safeseh = false
@@ -11039,6 +11052,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicjpgxmu"
+about = "UTF-16 や UTF-32、整形式でない XMP の APP1 を持つ、ゲストの作った流れの JPEG を開くときの呼び順"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgshort"
 about = "絵の途中で終わる、ゲストの作った流れの JPEG を開いて写した画素"
 golden = true
@@ -12684,6 +12703,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64spi"
+about = "x64 の SystemParametersInfoA と SystemParametersInfoW のゲスト (`guest/x64spi.c`、Notepad++)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "spifirstw"
 about = "プロセスで最初の user32 の関数として SystemParametersInfoW を呼ぶゲスト (`guest/spifirstw.c`)。"
 golden = true
@@ -12704,6 +12730,11 @@ behaviors = "none"
 [[guest]]
 name = "d3d11ctxstate"
 about = "Direct3D 11.1 の装置の状態の入れ替え (CreateDeviceContextState と SwapDeviceContextState) のゲスト (`guest/d3d11ctxstate.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11ctxten"
+about = "Direct3D 10 の装置を真似る状態を入れた Direct3D 11 の装置のゲスト (`guest/d3d11ctxten.c`)。"
 golden = true
 
 [[guest]]
@@ -12745,5 +12776,11 @@ codepage = 1252
 [[guest]]
 name = "drawicon"
 about = "DrawIcon と CopyIcon のゲスト (`guest/drawicon.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loadimagew"
+about = "LoadImageW のゲスト (`guest/loadimagew.c`)。"
 golden = true
 codepage = 1252

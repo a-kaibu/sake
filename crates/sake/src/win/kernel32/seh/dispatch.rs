@@ -362,13 +362,13 @@ impl Windows {
     pub(super) fn continue_from(&mut self, env: &mut Env<'_>, thread: ThreadId, context: u32) -> Result<(), End> {
         let read = abi::read_value::<[u8; 716]>(self.core.process, env, Va::new(context)).or_fault()?;
         let Ok(bytes) = read else {
-            return self.terminate(env, ExceptionRecord::of(violation(context, context, Touch::Read)));
+            return self.terminate(env, ExceptionRecord::of(violation(context, Violation { addr: context, access: Touch::Read })));
         };
         let cpu = &mut self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         if decode(cpu, &bytes).is_none() {
             let sp = cpu.reg(Reg::Esp);
             let at = self.gate_of(&GateTarget::ExceptionReturn).ok_or(state("例外の境界の入口が無い"))?;
-            return self.dispatch(env, thread, sp, ExceptionRecord::of(violation(at, u32::MAX, Touch::Read)), &bytes);
+            return self.dispatch(env, thread, sp, ExceptionRecord::of(violation(at, Violation { addr: u32::MAX, access: Touch::Read })), &bytes);
         }
         env.kernel.continue_thread(thread)?;
         Ok(())
@@ -396,7 +396,7 @@ impl Windows {
             }
         }
         let Some((at, block)) = found else {
-            return self.raise(env, thread, violation(gate, gate, Touch::Execute));
+            return self.raise(env, thread, violation(gate, Violation { addr: gate, access: Touch::Execute }));
         };
         if matches!(block.stage, Stage::Handler | Stage::Filter) {
             let [head, _, _] = block.frame;
@@ -437,12 +437,12 @@ impl Windows {
         let esp = cpu.reg(Reg::Esp);
         let read = abi::read_value::<[u8; 20]>(self.core.process, env, Va::new(esp)).or_fault()?;
         let Ok(bytes) = read else {
-            return self.raise(env, thread, violation(gate, esp, Touch::Read));
+            return self.raise(env, thread, violation(gate, Violation { addr: esp, access: Touch::Read }));
         };
         let [ret, record, frame, _, dispatcher]: [u32; 5] = bytes_words(&bytes);
         let fields = nested_fields(self.core.process, env, record, frame)?;
         let Ok((flags, establisher)) = fields else {
-            return self.raise(env, thread, violation(gate, record, Touch::Read));
+            return self.raise(env, thread, violation(gate, Violation { addr: record, access: Touch::Read }));
         };
         let (disposition, written) = nested.answer(flags, establisher);
         if let Some(value) = written

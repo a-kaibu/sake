@@ -4,6 +4,7 @@
 //! 成功しても最後のエラーは変えない。書けないハンドルは ERROR_ACCESS_DENIED、閉じたか無いハンドルは ERROR_INVALID_HANDLE で
 //! FALSE。
 
+use sake_kernel32_core::counts::Twice;
 use crate::win::kernel32::look::obstacle_at;
 use crate::win::cases::Kernel32Case;
 use kome::{
@@ -139,7 +140,7 @@ pub struct Asked {
 pub(in crate::win) fn nt_transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, asked: Asked, buffer_access: Access, block: Va) -> Result<Reply, End> {
     let word = needs::word(ctx);
     let report = Report::Status(block, word);
-    let size = host_len(word.size()).saturating_mul(2);
+    let size = host_len(Twice(word.size()).total());
     if let Err(fault) = abi::probe(ctx.process(), ctx.env(), block, size, Access::Write).or_fault()? {
         return refuse(ctx, api, report, WinError::of_buffer(fault, Side::Out));
     }
