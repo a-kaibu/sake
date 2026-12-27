@@ -126,37 +126,23 @@ fn print_resume(mut state: Printing<'_>, next: Placing, block: Option<u32>) -> R
     write_answer(&mut state.guest, next.out, &block.to_le_bytes(), RPC_S_OK).map(Step::Done)
 }
 
-/// `UuidToStringA(UUID, 文字列の出力先)`。RpcStringFree で返せる丁度の大きさのブロックに置く。
+/// `UuidToStringA` と `UuidToStringW(UUID, 文字列の出力先)`。RpcStringFree で返せる丁度の大きさのブロックに置く。
 #[derive(Debug)]
-pub struct ToStringA;
+pub struct ToText<const WIDE: bool>;
 
-impl Operation for ToStringA {
+/// `UuidToStringA`。
+pub type ToStringA = ToText<false>;
+/// `UuidToStringW`。
+pub type ToStringW = ToText<true>;
+
+impl<const WIDE: bool> Operation for ToText<WIDE> {
     type Args = (Va, Va);
     type State<'a> = Printing<'a>;
     type Ask = Block;
     type Next = Placing;
 
     fn start(state: Printing<'_>, (id, out): (Va, Va)) -> Result<Step<Block, Placing>, Halt> {
-        print_start(state, id, out, false)
-    }
-
-    fn resume(state: Printing<'_>, next: Placing, block: Option<u32>) -> Result<Step<Block, Placing>, Halt> {
-        print_resume(state, next, block)
-    }
-}
-
-/// `UuidToStringW(UUID, 文字列の出力先)`。
-#[derive(Debug)]
-pub struct ToStringW;
-
-impl Operation for ToStringW {
-    type Args = (Va, Va);
-    type State<'a> = Printing<'a>;
-    type Ask = Block;
-    type Next = Placing;
-
-    fn start(state: Printing<'_>, (id, out): (Va, Va)) -> Result<Step<Block, Placing>, Halt> {
-        print_start(state, id, out, true)
+        print_start(state, id, out, WIDE)
     }
 
     fn resume(state: Printing<'_>, next: Placing, block: Option<u32>) -> Result<Step<Block, Placing>, Halt> {
