@@ -27,127 +27,132 @@ enum Answer {
     Float,
 }
 
-/// 組み込み関数の一つの形。
-struct Signature {
-    name: &'static [u8],
-    /// HLSL の名前。
-    called: &'static str,
-    takes: &'static [Parameter],
-    gives: Answer,
+/// 組み込み関数の受ける引数の並びの組。
+#[derive(Clone, Copy)]
+enum Form {
+    /// (T)
+    One,
+    /// (T, T)
+    Two,
+    /// (T, T, T)
+    Three,
+    /// (T) か (T, T)
+    Arc,
+    /// (T, T) か (T, float)
+    Limit,
+    /// (T, T, T) か (T, float, float)
+    Clamped,
+    /// (T, T, T) か (T, T, float)
+    Mixed,
+    /// (T, T) か (float, T)
+    Stepped,
+    /// (T, T, T) か (float, float, T)
+    Smoothed,
+    /// (T, T, float)
+    Refracted,
+    /// (vec3, vec3)
+    Crossed,
+    /// (M, M)
+    Matrices,
 }
 
-const fn form(name: &'static [u8], called: &'static str, takes: &'static [Parameter], gives: Answer) -> Signature {
-    Signature { name, called, takes, gives }
-}
-
-use Answer as Gives;
 use Parameter::{Float, Matrix, Same, Three};
 
-const ONE: &[Parameter] = &[Same];
-const TWO: &[Parameter] = &[Same, Same];
-const ALL: &[Parameter] = &[Same, Same, Same];
+/// 形の受ける引数の並び。
+const fn lists(form: Form) -> &'static [&'static [Parameter]] {
+    match form {
+        Form::One => &[&[Same]],
+        Form::Two => &[&[Same, Same]],
+        Form::Three => &[&[Same, Same, Same]],
+        Form::Arc => &[&[Same], &[Same, Same]],
+        Form::Limit => &[&[Same, Same], &[Same, Float]],
+        Form::Clamped => &[&[Same, Same, Same], &[Same, Float, Float]],
+        Form::Mixed => &[&[Same, Same, Same], &[Same, Same, Float]],
+        Form::Stepped => &[&[Same, Same], &[Float, Same]],
+        Form::Smoothed => &[&[Same, Same, Same], &[Float, Float, Same]],
+        Form::Refracted => &[&[Same, Same, Float]],
+        Form::Crossed => &[&[Three, Three]],
+        Form::Matrices => &[&[Matrix, Matrix]],
+    }
+}
 
 /// `mod` は HLSL の `fmod` と負の数の丸め方が違うので、式にする。
 const MODULO: &str = "mod";
 
-/// GLSL 1.10 の、値だけから答えの決まる関数。
-const SIGNATURES: [Signature; 41] = [
-    form(b"radians", "radians", ONE, Gives::Same),
-    form(b"degrees", "degrees", ONE, Gives::Same),
-    form(b"asin", "asin", ONE, Gives::Same),
-    form(b"acos", "acos", ONE, Gives::Same),
-    form(b"atan", "atan", ONE, Gives::Same),
-    form(b"atan", "atan2", TWO, Gives::Same),
-    form(b"pow", "pow", TWO, Gives::Same),
-    form(b"exp", "exp", ONE, Gives::Same),
-    form(b"log", "log", ONE, Gives::Same),
-    form(b"exp2", "exp2", ONE, Gives::Same),
-    form(b"log2", "log2", ONE, Gives::Same),
-    form(b"sqrt", "sqrt", ONE, Gives::Same),
-    form(b"inversesqrt", "rsqrt", ONE, Gives::Same),
-    form(b"abs", "abs", ONE, Gives::Same),
-    form(b"sign", "sign", ONE, Gives::Same),
-    form(b"floor", "floor", ONE, Gives::Same),
-    form(b"ceil", "ceil", ONE, Gives::Same),
-    form(b"fract", "frac", ONE, Gives::Same),
-    form(b"mod", MODULO, TWO, Gives::Same),
-    form(b"mod", MODULO, &[Same, Float], Gives::Same),
-    form(b"min", "min", TWO, Gives::Same),
-    form(b"min", "min", &[Same, Float], Gives::Same),
-    form(b"max", "max", TWO, Gives::Same),
-    form(b"max", "max", &[Same, Float], Gives::Same),
-    form(b"clamp", "clamp", ALL, Gives::Same),
-    form(b"clamp", "clamp", &[Same, Float, Float], Gives::Same),
-    form(b"mix", "lerp", ALL, Gives::Same),
-    form(b"mix", "lerp", &[Same, Same, Float], Gives::Same),
-    form(b"step", "step", TWO, Gives::Same),
-    form(b"step", "step", &[Float, Same], Gives::Same),
-    form(b"smoothstep", "smoothstep", ALL, Gives::Same),
-    form(b"smoothstep", "smoothstep", &[Float, Float, Same], Gives::Same),
-    form(b"length", "length", ONE, Gives::Float),
-    form(b"distance", "distance", TWO, Gives::Float),
-    form(b"dot", "dot", TWO, Gives::Float),
-    form(b"normalize", "normalize", ONE, Gives::Same),
-    form(b"reflect", "reflect", TWO, Gives::Same),
-    form(b"faceforward", "faceforward", ALL, Gives::Same),
-    form(b"refract", "refract", &[Same, Same, Float], Gives::Same),
-    form(b"cross", "cross", &[Three, Three], Gives::Same),
-    form(b"matrixCompMult", "", &[Matrix, Matrix], Gives::Same),
-];
+/// GLSL 1.10 の、値だけから答えの決まる関数の、HLSL の名前と形と答え。
+const fn signature(name: &[u8]) -> Option<(&'static str, Form, Answer)> {
+    let (called, form) = match name {
+        b"radians" => ("radians", Form::One),
+        b"degrees" => ("degrees", Form::One),
+        b"asin" => ("asin", Form::One),
+        b"acos" => ("acos", Form::One),
+        b"atan" => ("atan", Form::Arc),
+        b"pow" => ("pow", Form::Two),
+        b"exp" => ("exp", Form::One),
+        b"log" => ("log", Form::One),
+        b"exp2" => ("exp2", Form::One),
+        b"log2" => ("log2", Form::One),
+        b"sqrt" => ("sqrt", Form::One),
+        b"inversesqrt" => ("rsqrt", Form::One),
+        b"abs" => ("abs", Form::One),
+        b"sign" => ("sign", Form::One),
+        b"floor" => ("floor", Form::One),
+        b"ceil" => ("ceil", Form::One),
+        b"fract" => ("frac", Form::One),
+        b"mod" => (MODULO, Form::Limit),
+        b"min" => ("min", Form::Limit),
+        b"max" => ("max", Form::Limit),
+        b"clamp" => ("clamp", Form::Clamped),
+        b"mix" => ("lerp", Form::Mixed),
+        b"step" => ("step", Form::Stepped),
+        b"smoothstep" => ("smoothstep", Form::Smoothed),
+        b"length" => return Some(("length", Form::One, Answer::Float)),
+        b"distance" => return Some(("distance", Form::Two, Answer::Float)),
+        b"dot" => return Some(("dot", Form::Two, Answer::Float)),
+        b"normalize" => ("normalize", Form::One),
+        b"reflect" => ("reflect", Form::Two),
+        b"faceforward" => ("faceforward", Form::Three),
+        b"refract" => ("refract", Form::Refracted),
+        b"cross" => ("cross", Form::Crossed),
+        b"matrixCompMult" => ("", Form::Matrices),
+        _ => return None,
+    };
+    Some((called, form, Answer::Same))
+}
 
 /// `name` は組み込み関数の名前か。
-pub(crate) fn is_builtin(name: &[u8]) -> bool {
-    for signature in &SIGNATURES {
-        if signature.name == name {
-            return true;
-        }
-    }
-    false
+pub(crate) const fn is_builtin(name: &[u8]) -> bool {
+    signature(name).is_some()
 }
 
-/// `name` の形のうち、引数の型 `given` を受ける最初のものと、その引数ごとの型と答えの型。
-fn matched(name: &[u8], given: &[Kind], version: Version) -> Option<(&'static Signature, Vec<Kind>, Kind)> {
-    for signature in &SIGNATURES {
-        if signature.name != name {
-            continue;
-        }
-        if let Some((wanted, answer)) = signature.accepts(given, version) {
-            return Some((signature, wanted, answer));
+/// 引数の型の並び `takes` が `given` を受けるなら、引数ごとの型と、同じ型の引数の型。
+fn accepted(takes: &[Parameter], given: &[Kind], version: Version) -> Option<(Vec<Kind>, Kind)> {
+    if takes.len() != given.len() {
+        return None;
+    }
+    let converted = |kind: Kind| if kind == Kind::Int && version == Version::V120 { Kind::Float } else { kind };
+    // 同じ型の引数の型は、その最初のもの。
+    let mut shared = None;
+    for (takes, &kind) in takes.iter().zip(given) {
+        if shared.is_none() && *takes != Float {
+            shared = Some(converted(kind));
         }
     }
-    None
-}
-
-impl Signature {
-    /// この形の引数ごとの型。合わなければ `None`。
-    fn accepts(&self, given: &[Kind], version: Version) -> Option<(Vec<Kind>, Kind)> {
-        if self.takes.len() != given.len() {
+    let first = shared?;
+    let mut wanted = Vec::new();
+    for (takes, &kind) in takes.iter().zip(given) {
+        let (target, allowed) = match takes {
+            Same => (first, first == Kind::Float || first.is_vector()),
+            Float => (Kind::Float, true),
+            Three => (Kind::Vec3, true),
+            Matrix => (first, first.order().is_some()),
+        };
+        if !allowed || converted(kind) != target {
             return None;
         }
-        let converted = |kind: Kind| if kind == Kind::Int && version == Version::V120 { Kind::Float } else { kind };
-        // 同じ型の引数の型は、その最初のもの。
-        let first = self.takes.iter().zip(given).find(|(takes, _)| matches!(takes, Same | Three | Matrix)).map(|(_, &kind)| converted(kind))?;
-        let mut wanted = Vec::new();
-        for (takes, &kind) in self.takes.iter().zip(given) {
-            let (target, allowed) = match takes {
-                Same => (first, first == Kind::Float || first.is_vector()),
-                Float => (Kind::Float, true),
-                Three => (Kind::Vec3, true),
-                Matrix => (first, first.order().is_some()),
-            };
-            if !allowed || converted(kind) != target {
-                return None;
-            }
-            wanted.push(target);
-        }
-        let answer = match self.gives {
-            Gives::Same => first,
-            Gives::Float => Kind::Float,
-        };
-        // 同じ型の引数と並ぶ `float` の引数は、HLSL では同じ型に広げる。
-        let spread = |(takes, target): (&Parameter, Kind)| if *takes == Float && self.name != b"refract" { first } else { target };
-        Some((self.takes.iter().zip(wanted).map(spread).collect(), answer))
+        wanted.push(target);
     }
+    Some((wanted, first))
 }
 
 /// 式 `value` を型 `kind` にしたもの。
@@ -167,19 +172,39 @@ fn binary(operator: Operator, left: Expr, right: Expr) -> Expr {
 /// 合う形が無ければ [`Refused::Invalid`]。
 pub(crate) fn call(name: &[u8], parts: Vec<Expr>, version: Version) -> Result<Expr, Refused> {
     let given: Vec<Kind> = parts.iter().map(|part| part.kind).collect();
-    let (signature, wanted, kind) = matched(name, &given, version).ok_or(Refused::Invalid)?;
+    let (called, form, answer) = signature(name).ok_or(Refused::Invalid)?;
+    let mut found = None;
+    for takes in lists(form) {
+        if let Some((wanted, shared)) = accepted(takes, &given, version) {
+            found = Some((*takes, wanted, shared));
+        }
+    }
+    let (takes, mut wanted, shared) = found.ok_or(Refused::Invalid)?;
+    let kind = match answer {
+        Answer::Same => shared,
+        Answer::Float => Kind::Float,
+    };
+    // 同じ型の引数と並ぶ `float` の引数は、HLSL では同じ型に広げる。`refract` の比は広げない。
+    if !matches!(form, Form::Refracted) {
+        for (takes, wanted) in takes.iter().zip(&mut wanted) {
+            if *takes == Float {
+                *wanted = shared;
+            }
+        }
+    }
+    let called = if called == "atan" && parts.len() == 2 { "atan2" } else { called };
     let mut parts: Vec<Expr> = parts.into_iter().zip(wanted).map(|(part, kind)| taken(part, kind)).collect();
-    if signature.called == MODULO {
+    if called == MODULO {
         let (Some(divisor), Some(value)) = (parts.pop(), parts.pop()) else { return Err(Refused::Invalid) };
         let quotient = binary(Operator::Divide, value.clone(), divisor.clone());
         let whole = Expr { node: Node::Call("floor", vec![quotient]), kind };
         return Ok(binary(Operator::Subtract, value, binary(Operator::Multiply, divisor, whole)));
     }
-    if signature.takes.first() == Some(&Matrix) {
+    if matches!(form, Form::Matrices) {
         // 成分ごとの積は、HLSL では `*`。線形代数の積にしないように、呼び出しで書く。
         return Ok(Expr { node: Node::Componentwise(parts), kind });
     }
-    let node = Node::Call(signature.called, parts);
+    let node = Node::Call(called, parts);
     // HLSL の `sign` の答えは整数。
-    Ok(if signature.called == "sign" { Expr { node: Node::Build(vec![Expr { node, kind: Kind::Int }]), kind } } else { Expr { node, kind } })
+    Ok(if called == "sign" { Expr { node: Node::Build(vec![Expr { node, kind: Kind::Int }]), kind } } else { Expr { node, kind } })
 }
