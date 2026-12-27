@@ -55,3 +55,6 @@ glu32
 ncrypt
 dwmapi
 wintrust
+dbghelp
+sensapi
+wininet

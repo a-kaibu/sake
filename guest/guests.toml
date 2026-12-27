@@ -643,6 +643,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiprt"
+about = "回転と傾きと裏返しの変換の下の GDI+ の絵"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipvn"
 about = "GDI+ の最近傍の縦の伸び縮み"
 golden = true
@@ -3392,6 +3398,20 @@ name = "loadexw"
 about = "API セットの名前などを旗つきで読み込む (LoadLibraryExW) ことを確かめるゲスト (`guest/loadexw.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "loadsets"
+about = "Notepad++ の DLL の組の後の d2d1 と dwrite の読み込みのゲスト (`guest/loadsets.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64loadsets"
+about = "x64 の loadsets のゲスト (`guest/x64loadsets.c`)。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "sysmisc"
@@ -9690,7 +9710,7 @@ machine = "x64"
 
 [[guest]]
 name = "x64exportsrt"
-about = "x64 の bcryptprimitives.dll・userenv.dll・uxtheme.dll・bcrypt.dll・dwmapi.dll・crypt32.dll・wintrust.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
+about = "x64 の bcryptprimitives.dll・userenv.dll・uxtheme.dll・bcrypt.dll・dwmapi.dll・crypt32.dll・wintrust.dll・imagehlp.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
 golden = true
 own = true
 measured_only = true
