@@ -10,6 +10,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use super::*;
+use crate::d3d8::drawing::Sight;
 use crate::d3d8::block::Block;
 use crate::d3d8::bound::Binding;
 use crate::d3d8::image::Shape;
@@ -57,6 +58,14 @@ impl Thing {
     /// 初めの装置。
     pub(crate) fn device() -> Thing {
         Thing::Device(Box::new(Unit { target: TARGET, depth: Some(DEPTH), ..Unit::default() }))
+    }
+}
+
+impl Thing {
+    /// 装置なら、描画の読むもの。
+    pub(crate) fn sight(&self) -> Option<Sight<'_>> {
+        let Thing::Device(unit) = self else { return None };
+        Some(Sight { state: &unit.state, palettes: &unit.palettes, vertex_shaders: &unit.vertex, pixel_shaders: &unit.pixel, target: unit.target, depth: unit.depth })
     }
 }
 
