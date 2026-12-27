@@ -12,26 +12,31 @@ use sake_guestbuild::tool::{output, read, tell};
 
 use crate::{git, run};
 
+mod hourly;
+
 /// 毎時の main の run を指す、知らせの名前の代わり (ci.yml の `SAKE_HOURLY`)。
 const HOURLY: &str = "hourly";
 
-/// この一時間に始めた main の run の数を問う jq の式。`own` はこの run の番号。取り消した run (この理由で取り消したものを含む) は数えない。
-fn recent(own: &str) -> String {
-    format!("[.workflow_runs[] | select(.id != {own} and (.event == \"push\" or .event == \"schedule\") and .conclusion != \"cancelled\" and (.created_at | fromdate) > now - 3600)] | length")
-}
-
-/// 毎時の run で、この一時間に始めた main の run があれば、この run を取り消す。成功で終えると、次の run の変更の起点がここまで進み、
+/// 毎時の run で、この一時間に作って scope を通した main の run があれば、この run を取り消す。成功で終えると、次の run の変更の起点がここまで進み、
 /// 確かめていないコミットが抜ける。
 fn yield_to_recent() -> Result<(), String> {
     let own = from("GITHUB_RUN_ID");
-    if api("actions/workflows/ci.yml/runs?branch=main&per_page=50", &recent(&own))? == "0" {
+    let id = own.parse().map_err(|error| format!("hourly: run id {own}: {error}"))?;
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|error| error.to_string())?.as_secs();
+    if !hourly::recent(id, now, utc, api)? {
         return Ok(());
     }
-    println!("この一時間に始めた main の run があるので、この run を取り消す");
+    println!("この一時間に作って scope を通した main の run があるので、この run を取り消す");
     let cancel = format!("repos/{}/actions/runs/{own}/cancel", from("GITHUB_REPOSITORY"));
     output(Command::new("gh").args(["api", "-X", "POST", &cancel]))?;
     // scope を失敗で終えると、取り消しが届く前でも、後のジョブは始まらない。
     Err("この run は取り消した".to_owned())
+}
+
+/// GitHub の created 検索に渡す UTC 秒。毎時の scope は Ubuntu で走る。
+fn utc(epoch: u64) -> Result<String, String> {
+    let bytes = output(Command::new("date").args(["-u", "-d", &format!("@{epoch}"), "+%Y-%m-%dT%H:%M:%SZ"]))?;
+    Ok(String::from_utf8_lossy(&bytes).trim().to_owned())
 }
 
 /// CI の環境変数。手元では空。
@@ -181,3 +186,4 @@ pub fn write() -> Result<bool, String> {
     tell("GITHUB_OUTPUT", &text)?;
     Ok(true)
 }
+
