@@ -187,8 +187,6 @@ impl Segment {
     ///
     /// # 契約
     /// - 後: Windows の読む順の項目 @test(sake_windowscodecs_core::incoming::markers::tests::an_exif_segment_is_read_by_its_plan) @test(sake::guests wicjpgexif::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番はどの値でも (尽きれば `End`)
     fn exif_piece(&self, plan: &Plan, index: u32) -> Piece {
         let read = |offset, len| Piece::Read(vec![Stretch { at: self.at.saturating_add(offset), len }]);
         match index {
@@ -207,8 +205,6 @@ impl Segment {
     ///
     /// # 契約
     /// - 後: Windows の読む順の項目 @test(sake::guests wicjpgphot::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番はどの値でも (尽きれば `End`)
     fn photoshop_piece(&self, plan: &Plan, index: u32) -> Piece {
         let read = |offset, len| Piece::Read(vec![Stretch { at: self.at.saturating_add(offset), len }]);
         match index {
@@ -225,8 +221,6 @@ impl Segment {
     ///
     /// # 契約
     /// - 後: Exif か Photoshop の読む順の失敗 @test(sake_windowscodecs_core::incoming::markers::tests::an_exif_segment_is_read_by_its_plan)
-    ///
-    /// 篩型で絞らない: 塊はどれでも
     fn failure(&self) -> Option<u32> {
         self.exif.as_ref().or(self.photoshop.as_ref()).and_then(|plan| plan.failure)
     }
@@ -557,8 +551,6 @@ impl Markers {
     ///
     /// # 契約
     /// - 後: 読み手の呼び出しを待つか、読み手の後で戻っている間は真 @test(sake_windowscodecs_core::incoming::markers::tests::failures_follow_windows)
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     #[must_use]
     pub const fn made_readers(&self) -> bool {
         matches!(self.step, Step::Opened | Step::Placed | Step::Moved | Step::Taken | Step::Returned | Step::Left | Step::Abandoned { .. })
@@ -651,8 +643,6 @@ impl Markers {
     ///
     /// # 契約
     /// - 後: Photoshop の塊の欄の読みだけ @test(sake_windowscodecs_core::incoming::markers::tests::failures_in_photoshop_fields_are_passed_over)
-    ///
-    /// 篩型で絞らない: 番はどの値でも (無ければ `None`)
     fn resume(&self) -> Option<u32> {
         let plan = self.open()?.photoshop.as_ref()?;
         let at = usize::try_from(self.piece.checked_sub(2)?).ok()?;
@@ -664,8 +654,6 @@ impl Markers {
     /// # 契約
     /// - 後: 戻りか次の項目の呼び出し @test(sake_windowscodecs_core::incoming::markers::tests::failures_in_photoshop_fields_are_passed_over) @test(sake::guests wicjpgphf::the_default_host_matches_windows)
     /// - 変える: self
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     fn skip(&mut self) -> Marked {
         let Some(next) = self.resume() else { return Marked::Unmeasured };
         self.piece = next.saturating_sub(1);
@@ -677,8 +665,6 @@ impl Markers {
     /// # 契約
     /// - 後: 次の項目の位置の問い合わせか、読み手の終わりの戻りか、断り @test(sake_windowscodecs_core::incoming::markers::tests::a_jfif_and_a_comment_are_read_in_the_order_of_windows)
     /// - 変える: self
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     fn returned(&mut self) -> Marked {
         self.piece = self.piece.saturating_add(1);
         match self.current() {

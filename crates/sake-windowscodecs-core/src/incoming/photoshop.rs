@@ -65,8 +65,6 @@ struct Walk<'a> {
 /// - 拒む: 名前か大きさの欄が塊を越える項目と、測っていない IPTC の長さは `None` @test(sake_windowscodecs_core::incoming::photoshop::tests::unmeasured_shapes_are_refused)
 /// - 後: Windows の読む順と失敗 @test(sake_windowscodecs_core::incoming::photoshop::tests::every_measured_segment_is_read_as_on_windows)
 /// - 後: どの読みも塊に収まる @test(sake_windowscodecs_core::incoming::photoshop::tests::reads_stay_inside_the_segment)
-///
-/// 篩型で絞らない: 塊はどのバイト列でも (拒む)
 #[must_use]
 pub fn plan(segment: &[u8]) -> Option<Plan> {
     let mut walk = Walk { segment, reads: Vec::new() };
@@ -83,9 +81,6 @@ impl Walk<'_> {
     /// # 契約
     /// - 拒む: 位置か大きさが 32 ビットに収まらなければ `Unmeasured` @test(sake_windowscodecs_core::incoming::photoshop::tests::reads_stay_inside_the_segment)
     /// - 後: 読みが一つ増える @test(sake_windowscodecs_core::incoming::photoshop::tests::every_measured_segment_is_read_as_on_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (拒む)
     fn read(&mut self, at: u64, len: u64) -> Result<(), Stop> {
         push(&mut self.reads, at, len).then_some(()).ok_or(Stop::Unmeasured)
     }
@@ -94,8 +89,6 @@ impl Walk<'_> {
     ///
     /// # 契約
     /// - 後: 番目に収まらなければ最大 @test(sake_windowscodecs_core::incoming::photoshop::tests::reads_stay_inside_the_segment)
-    ///
-    /// 篩型で絞らない: 塊はどのバイト列でも
     fn size(&self) -> u64 {
         match u64::try_from(self.segment.len()) {
             Ok(len) => len,
@@ -108,8 +101,6 @@ impl Walk<'_> {
     /// # 契約
     /// - 拒む: 塊の外は `Unmeasured` @test(sake_windowscodecs_core::incoming::photoshop::tests::unmeasured_shapes_are_refused)
     /// - 後: そのバイト @test(sake_windowscodecs_core::incoming::photoshop::tests::every_measured_segment_is_read_as_on_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (拒む)
     fn bytes<const N: usize>(&self, at: u64) -> Result<[u8; N], Stop> {
         let from = match usize::try_from(at) {
             Ok(from) => from,
@@ -123,9 +114,6 @@ impl Walk<'_> {
     /// # 契約
     /// - 拒む: [`plan`] の拒むもの
     /// - 後: Windows の読む順 @test(sake_windowscodecs_core::incoming::photoshop::tests::every_measured_segment_is_read_as_on_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 塊はどのバイト列でも (拒む)
     fn segment_reads(&mut self) -> Result<(), Stop> {
         let len = self.size();
         if len <= RESOURCES {
@@ -152,9 +140,6 @@ impl Walk<'_> {
     /// # 契約
     /// - 拒む: 番目が 32 ビットに収まらなければ `Unmeasured` @test(sake_windowscodecs_core::incoming::photoshop::tests::reads_stay_inside_the_segment)
     /// - 後: `from` 番目からの読みは、今の読みの次を指す @test(sake_windowscodecs_core::incoming::photoshop::tests::fields_may_fail)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番はどの値でも
     fn softened(&mut self, from: usize) -> Result<(), Stop> {
         let Ok(next) = u32::try_from(self.reads.len()) else { return Err(Stop::Unmeasured) };
         for read in self.reads.iter_mut().skip(from) {
@@ -168,9 +153,6 @@ impl Walk<'_> {
     /// # 契約
     /// - 拒む: 見出しが足りなければ STREAMREAD、大きさ (奇数なら詰めの 1 バイトを含む) が塊を越えれば E_INVALIDARG @test(sake_windowscodecs_core::incoming::photoshop::tests::every_measured_segment_is_read_as_on_windows)
     /// - 後: 次の項目は詰めの後 @test(sake_windowscodecs_core::incoming::photoshop::tests::every_measured_segment_is_read_as_on_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (拒む)
     fn header(&mut self, at: u64) -> Result<(Resource, u64), Stop> {
         let len = self.size();
         let left = len.saturating_sub(at);
@@ -199,9 +181,6 @@ impl Walk<'_> {
     ///
     /// # 契約
     /// - 後: 先頭の 33 バイトまで、続けて欄ごとか全体 @test(sake_windowscodecs_core::incoming::photoshop::tests::every_measured_segment_is_read_as_on_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 項目はどれでも
     fn content(&mut self, resource: Resource) -> Result<Option<usize>, Stop> {
         let data = resource.sized.saturating_add(4);
         let total = data.saturating_add(resource.size).saturating_sub(resource.at);
@@ -252,9 +231,6 @@ impl Walk<'_> {
     /// # 契約
     /// - 拒む: 長さを持つバイトが 4 でないか足りないものは `Unmeasured` @test(sake_windowscodecs_core::incoming::photoshop::tests::unmeasured_shapes_are_refused)
     /// - 後: 欄ごとの読み @test(sake_windowscodecs_core::incoming::photoshop::tests::every_measured_segment_is_read_as_on_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (拒む)
     fn records(&mut self, mut at: u64, end: u64) -> Result<(), Stop> {
         while at < end {
             for _ in 0..3 {
