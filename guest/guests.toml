@@ -688,6 +688,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiphqp"
+about = "高品質の補間と双三次を絵の一部を元の範囲にして使う"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiphqa"
 about = "高品質の補間と双三次を折り返し指定と使う"
 golden = true
@@ -14135,6 +14141,11 @@ golden = true
 [[guest]]
 name = "d3d11filters"
 about = "Direct3D 11 の標本の取り方のゲスト"
+golden = true
+
+[[guest]]
+name = "d3d11writes"
+about = "Direct3D 11 の描く先の形ごとの書き込みのゲスト (`guest/d3d11writes.c`)。"
 golden = true
 
 [[guest]]

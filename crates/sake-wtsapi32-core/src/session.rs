@@ -10,23 +10,21 @@
 
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
 
+use kome::ThreadId;
+use sake_ordered::BTreeMap;
 use sake_save::Save;
-use sake::win::args::{Flags};
-use sake::end::End;
-use sake::win::Reply;
-use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
-use crate::wtsapi32::cases::Wtsapi32Case;
-use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
-use sake::win::args::Hwnd;
-use crate::wtsapi32::Wtsapi32;
+use sake_user32_core::send::Windows;
+use sake_winapi::args::{Flags, Hwnd};
+use sake_winapi::error::WinError;
+use sake_winapi::step::{Answer, Halt};
 
-/// セッションの通知の登録の関数。
-pub static APIS: [Api; 2] = [
-    api!(Wtsapi32, "WTSRegisterSessionNotification", wts_register_session_notification),
-    api!(Wtsapi32, "WTSUnRegisterSessionNotification", wts_un_register_session_notification),
-];
+use crate::Wtsapi32Case;
+
+const FALSE: u32 = 0;
+const TRUE: u32 = 1;
 
 /// 通知を受けるセッションの範囲。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -42,7 +40,7 @@ impl Scope {
     ///
     /// # 契約
     /// - 拒む: 0 と 1 の他は `None` (guest/wtsnotif.golden の register.flags2)
-    /// - 後: 0 は自分のセッション、1 は全てのセッション @kani(wts_registrations) @test(sake::guests wtsnotif::the_default_host_matches_windows)
+    /// - 後: 0 は自分のセッション、1 は全てのセッション @kani(wts_registrations) @test(registering_and_leaving_count)
     #[must_use]
     pub const fn of(flags: u32) -> Option<Scope> {
         match flags {
@@ -86,7 +84,7 @@ pub struct Entered {
 ///
 /// # 契約
 /// - 拒む: 両方の範囲を登録してから外したウィンドウなら `RegisteredAfterMixedRemoval`、数が 32 ビットを超えれば `RegistrationsRunOut`
-/// - 後: 数を一つ増やし、範囲を足す。その範囲が無かったときだけ `fresh` @kani(wts_registrations) @test(sake::guests wtsnotif::the_default_host_matches_windows)
+/// - 後: 数を一つ増やし、範囲を足す。その範囲が無かったときだけ `fresh` @kani(wts_registrations) @test(registering_and_leaving_count)
 pub const fn entered(held: Option<Registration>, scope: Scope) -> Result<Entered, Wtsapi32Case> {
     let Some(held) = held else {
         return Ok(Entered { now: Registration { scopes: Scopes::One(scope), count: 1 }, fresh: true });
@@ -106,7 +104,7 @@ pub const fn entered(held: Option<Registration>, scope: Scope) -> Result<Entered
 ///
 /// # 契約
 /// - 拒む: 最後の一つなら `None` (登録が無くなる)
-/// - 後: 数を一つ減らす。両方の範囲があったなら、残るのはどちらかになる @kani(wts_registrations) @test(sake::guests wtsnotif::the_default_host_matches_windows)
+/// - 後: 数を一つ減らす。両方の範囲があったなら、残るのはどちらかになる @kani(wts_registrations) @test(registering_and_leaving_count)
 #[must_use]
 pub const fn left(held: Registration) -> Option<Registration> {
     match held.count.checked_sub(1) {
@@ -121,55 +119,74 @@ pub const fn left(held: Registration) -> Option<Registration> {
     }
 }
 
-/// ウィンドウ `hwnd` が生きていて、呼び出したスレッドのものか。
-///
-/// # 契約
-/// - 拒む: 他のスレッドのウィンドウ (Windows で測っていない) なら `End`
-/// - 後: 自分のスレッドのウィンドウなら true、NULL か壊したウィンドウなら false @test(sake::guests wtsnotif::the_default_host_matches_windows)
-fn own_window(ctx: &Ctx<'_, '_, Wtsapi32>, api: &'static str, hwnd: Hwnd) -> Result<bool, End> {
-    match super::needs::window_thread(ctx, hwnd) {
-        None => Ok(false),
-        Some(owner) if owner == ctx.thread() => Ok(true),
-        Some(_) => Err(unsupported(api, Wtsapi32Case::OtherThreadsWindow)),
+/// セッションの通知を受けるウィンドウの登録。登録の無いウィンドウは入れない。ハンドルは使い回さないので、壊した
+/// ウィンドウの登録が別のウィンドウのものになることはない。
+#[derive(Debug, Default, Save)]
+pub struct Registrations(BTreeMap<Hwnd, Registration>);
+
+/// 登録と取り消しの関数が借りる状態。
+pub struct Notifying<'a> {
+    /// 登録。
+    pub registrations: &'a mut Registrations,
+    /// ウィンドウの一覧。
+    pub windows: &'a dyn Windows,
+    /// 呼んだスレッド。
+    pub thread: ThreadId,
+}
+
+impl Notifying<'_> {
+    /// ウィンドウ `hwnd` が生きていて、呼び出したスレッドのものか。
+    ///
+    /// # 契約
+    /// - 拒む: 他のスレッドのウィンドウ (Windows で測っていない) は `Refused`
+    /// - 後: 自分のスレッドのウィンドウなら true、NULL か壊したウィンドウなら false @test(registering_and_leaving_count) @test(sake::guests wtsnotif::the_default_host_matches_windows)
+    fn own_window(&self, hwnd: Hwnd) -> Result<bool, Halt> {
+        match self.windows.thread_of(hwnd) {
+            None => Ok(false),
+            Some(owner) if owner == self.thread => Ok(true),
+            Some(_) => Err(Halt::Refused(Wtsapi32Case::OtherThreadsWindow.into())),
+        }
     }
 }
 
 /// `WTSRegisterSessionNotification(ウィンドウ, 種類)`。
 ///
+/// # Errors
+///
+/// 他のスレッドのウィンドウと、数え切れない登録。
+///
 /// # 契約
-/// - 拒む: [`own_window`] と [`entered`] の拒むものなら `End`
-/// - 後: ウィンドウの登録を一つ増やして TRUE。その範囲が初めてなら最後のエラーを 0 にし、既に在れば変えない。NULL か壊したウィンドウ、2 以上の種類は FALSE と ERROR_INVALID_PARAMETER @test(sake::guests wtsnotif::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Wtsapi32>, (Hwnd, Flags)) -> Result<Reply, End>)]
-fn wts_register_session_notification(ctx: &mut Ctx<'_, '_, Wtsapi32>, (hwnd, flags): (Hwnd, Flags)) -> Result<Reply, End> {
-    const API: &str = "WTSRegisterSessionNotification";
-    let Some(scope) = Scope::of(flags.0) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
-    if !own_window(ctx, API, hwnd)? {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+/// - 後: ウィンドウの登録を一つ増やして TRUE。その範囲が初めてなら最後のエラーを 0 にし、既に在れば変えない。NULL か壊したウィンドウ、2 以上の種類は FALSE と ERROR_INVALID_PARAMETER @test(registering_and_leaving_count) @test(sake::guests wtsnotif::the_default_host_matches_windows)
+pub fn register(state: Notifying<'_>, (hwnd, flags): (Hwnd, Flags)) -> Result<Answer, Halt> {
+    let Some(scope) = Scope::of(flags.0) else { return Ok(Answer::fail(WinError::INVALID_PARAMETER, FALSE)) };
+    if !state.own_window(hwnd)? {
+        return Ok(Answer::fail(WinError::INVALID_PARAMETER, FALSE));
     }
-    let held = ctx.dll().registered.get(&hwnd).copied();
-    let entered = entered(held, scope).map_err(|case| unsupported(API, case))?;
-    ctx.dll_mut().registered.insert(hwnd, entered.now);
-    if entered.fresh {
-        ctx.set_last_error(WinError::SUCCESS)?;
-    }
-    Ok(Reply::Return(TRUE))
+    let held = state.registrations.0.get(&hwnd).copied();
+    let entered = match entered(held, scope) {
+        Ok(entered) => entered,
+        Err(case) => return Err(Halt::Refused(case.into())),
+    };
+    state.registrations.0.insert(hwnd, entered.now);
+    Ok(if entered.fresh { Answer::fail(WinError::SUCCESS, TRUE) } else { Answer::new(TRUE) })
 }
 
 /// `WTSUnRegisterSessionNotification(ウィンドウ)`。
 ///
+/// # Errors
+///
+/// 他のスレッドのウィンドウ。
+///
 /// # 契約
-/// - 拒む: [`own_window`] の拒むものなら `End`
-/// - 後: ウィンドウの登録を一つ減らして TRUE (最後のエラーは変えない)。登録が無ければ FALSE と ERROR_FILE_NOT_FOUND、NULL か壊したウィンドウは FALSE と ERROR_INVALID_PARAMETER @test(sake::guests wtsnotif::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Wtsapi32>, (Hwnd,)) -> Result<Reply, End>)]
-fn wts_un_register_session_notification(ctx: &mut Ctx<'_, '_, Wtsapi32>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    const API: &str = "WTSUnRegisterSessionNotification";
-    if !own_window(ctx, API, hwnd)? {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+/// - 後: ウィンドウの登録を一つ減らして TRUE (最後のエラーは変えない)。登録が無ければ FALSE と ERROR_FILE_NOT_FOUND、NULL か壊したウィンドウは FALSE と ERROR_INVALID_PARAMETER @test(registering_and_leaving_count) @test(sake::guests wtsnotif::the_default_host_matches_windows)
+pub fn unregister(state: Notifying<'_>, (hwnd,): (Hwnd,)) -> Result<Answer, Halt> {
+    if !state.own_window(hwnd)? {
+        return Ok(Answer::fail(WinError::INVALID_PARAMETER, FALSE));
     }
-    let Some(held) = ctx.dll().registered.get(&hwnd).copied() else { return ctx.fail(WinError::FILE_NOT_FOUND, FALSE) };
+    let Some(held) = state.registrations.0.get(&hwnd).copied() else { return Ok(Answer::fail(WinError::FILE_NOT_FOUND, FALSE)) };
     match left(held) {
-        Some(now) => ctx.dll_mut().registered.insert(hwnd, now),
-        None => ctx.dll_mut().registered.remove(&hwnd),
+        Some(now) => state.registrations.0.insert(hwnd, now),
+        None => state.registrations.0.remove(&hwnd),
     };
-    Ok(Reply::Return(TRUE))
+    Ok(Answer::new(TRUE))
 }

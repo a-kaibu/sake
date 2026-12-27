@@ -76,6 +76,8 @@ pub enum Pixels {
     Halves,
     /// 赤・緑・青・アルファの 8 ビットの符号の無い整数。
     Uints,
+    /// 他の DXGI_FORMAT の形。欄の書き方は [`crate::texel::fields`]。
+    Coded(u32),
 }
 
 impl Pixels {
@@ -83,8 +85,9 @@ impl Pixels {
     ///
     /// # 契約
     /// - 後: 並びの一画素の大きさ
-    pub(super) const fn size(self) -> usize {
+    pub(super) fn size(self) -> usize {
         match self {
+            Pixels::Coded(format) => crate::texel::fields(format).map(crate::texel::bytes).absent(Absent::NotFound, 0),
             Pixels::Rgba | Pixels::Bgra | Pixels::Single | Pixels::Uints => 4,
             Pixels::Halves => 8,
             Pixels::Singles => 16,

@@ -120,7 +120,7 @@ pub(crate) fn shown(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, face: Face)
         return Ok(addr);
     }
     let addr = ctx.com_object(interface(face))?;
-    ctx.dll_mut().objects.add_face(ComObject(this), face, addr)?;
+    ctx.dll_mut().objects.add_face(ComObject(this), face, addr).ok_or(sake::win::state("面を足す COM のオブジェクトが無い"))?;
     Ok(addr)
 }
 

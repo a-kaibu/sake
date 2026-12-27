@@ -1,0 +1,212 @@
+//! システムコールとスケジューラの呼び出し。
+
+use sake_core::host::{Clock, Console, Control};
+use sake_mem::guest::len64;
+use sake_files::store::Store;
+use sake_files::Told;
+use crate::abi::Abi;
+use crate::calls::{self, Kind, Interruption, Request, SchedulerCall, Service, Sharing};
+use crate::disk::Disk;
+use sake_linux_core::system::Passed;
+use sake_linux_core::affinity;
+use sake_linux_core::priority::{self, Niceness, Which};
+use crate::end::{Case, End, Unsupported, state};
+use crate::input::Input;
+use crate::machine::Machine;
+use crate::mman::Waits;
+use crate::errno::Errno;
+use super::options::{Options, clocks, Memories, Step};
+use crate::run::table::{Pending, Task};
+use super::{Processes, failure, broken};
+
+impl<M: Machine> Processes<M> {
+    /// `task` のシステムコール `request` を処理する。`resumed` は、待っていた呼び出しを続けるときの、待った理由。
+    ///
+    /// # 契約
+    /// - 拒む: 扱わない使い方、ホストか kome の失敗なら `End`
+    /// - 後: 呼び出しの結果に従う、次の一歩 @test(processes_behave_like_linux)
+    /// - 失敗: 変えうる self, task, host, input, disk — 途中まで処理して止まる (実行は終わる)
+    pub(super) fn call<H: Clock + Console + Control, I: Input, S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, host: &mut H, input: &mut I, disk: &mut Disk<S>, (options, request, resumed): (Options, Request, Option<Waits>)) -> Result<Step, End> {
+        if let Some(form) = M::returning(request.number) {
+            return Self::returns(memories, task, form);
+        }
+        // (呼んでいるプロセスは、表から外れている。残っているシグナルがあれば、ホストでは待たずに中断を調べる)
+        // (タイマーが掛かっていれば、待つ呼び出しは SIGALRM で中断できるように外で待つ)
+        let others = self.tasks.alive().is_some() || task.signals.any_pending(&task.process.handlers) || task.process.timer.deadline().is_some() || options.yields;
+        // (呼び出しの中でホストの時刻を待つのは、他に進むプロセスの無いときだけ。その前までは、呼んだプロセスも動いていた)
+        let (now, active) = (host.now().nanos(), self.active().saturating_add(1));
+        self.load.advance(Passed { now, active });
+        // (sendfile の写す元が OS の層の作るファイルなら、先に内容を作る)
+        if let Some(source) = calls::sent_from(M::ABI, &request)
+            && let Some((told @ (Told::Mounts(..) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_)), at)) = disk.files.told_read(source)
+            && (at == 0 || disk.files.kept(source).is_none())
+            && let Some(text) = self.text(memories, task, disk, told, clocks(host))?
+        {
+            disk.files.keep(source, text).map_err(broken)?;
+        }
+        let mut memory = memories.of(task.placed.process)?;
+        let outcome = match M::own_call(&mut task.placed.cpu, &mut memory, &request) {
+            Ok(None) => Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed, space: task.placed.process, futexes: &mut self.futexes, others }.call(&request)?,
+            Ok(Some(value)) => calls::Outcome::Answer(value),
+            Err(failure) => calls::settle(request.number, Err(failure))?,
+        };
+        if !others {
+            self.load.advance(Passed { now: host.now().nanos(), active: 0 });
+        }
+        let end = match outcome {
+            calls::Outcome::Answer(value) => return Self::answer(memories, task, value),
+            calls::Outcome::Exit(code) => End::Exited(code),
+            calls::Outcome::Killed(signal) => End::Signaled(signal),
+            calls::Outcome::Execute(loaded) => {
+                self.replace(memories, task, input, *loaded, options)?;
+                return Ok(Step::Again);
+            }
+            calls::Outcome::Spawn(spawn) => {
+                let child = match self.spawn(memories, task, disk, spawn, host.now().nanos())? {
+                    Ok(child) => child,
+                    // (作れなければ、何も作らずに断る)
+                    Err(refused) => {
+                        let calls::Outcome::Answer(value) = calls::settle(request.number, Err(refused))? else { return Err(state("作れない理由が答えでない")) };
+                        return Self::answer(memories, task, value);
+                    }
+                };
+                M::answer(&mut task.placed.cpu, child.into());
+                M::returned(&mut task.placed.cpu);
+                return match spawn.kind {
+                    Kind::Thread | Kind::Process { sharing: Sharing::Copy, .. } => Self::resume(memories, task),
+                    Kind::Process { sharing: Sharing::CopyAndWait | Sharing::Borrow, .. } => Ok(Step::Suspend),
+                };
+            }
+            calls::Outcome::Left(code) => return Ok(Step::Left(code)),
+            calls::Outcome::Await(wanted) => {
+                return match self.collect(memories, task, disk, wanted)? {
+                    Some(value) => Self::answer(memories, task, value),
+                    None => match task.signals.interrupting(&task.process.handlers) {
+                        Some(restarts) => Self::interrupted(memories, task, restarts, Interruption::Restartable),
+                        None => Ok(Step::Wait(wanted)),
+                    },
+                };
+            }
+            calls::Outcome::Refusing { errno, at } => {
+                let value = if Self::informed(memories, task, at, None)? { failure(errno) } else { failure(Errno::BadAddress) };
+                return Self::answer(memories, task, value);
+            }
+            calls::Outcome::Jobs(wanted) => match self.jobs(task, wanted) {
+                Ok(value) => return Self::answer(memories, task, value),
+                Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
+            },
+            calls::Outcome::Send(sending) => match self.send(task, sending) {
+                Ok(value) => return Self::answer(memories, task, value),
+                Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
+            },
+            calls::Outcome::Told(read) => {
+                let clocks = clocks(host);
+                let value = self.tell(memories, task, disk, read, clocks)?;
+                return Self::answer(memories, task, value);
+            }
+            calls::Outcome::System(at) => {
+                let value = self.system(memories, task, disk, host.now().nanos(), at)?;
+                return Self::answer(memories, task, value);
+            }
+            calls::Outcome::Schedule(wanted) => match self.scheduler(memories, task, wanted)? {
+                Ok(value) => return Self::answer(memories, task, value),
+                Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
+            },
+            calls::Outcome::Block(waits) => {
+                let Some(restarts) = task.signals.interrupting(&task.process.handlers) else { return Ok(Step::Block(Pending { request, waits })) };
+                let memory = memories.of(task.placed.process)?;
+                let otherwise = Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed: Some(waits), space: task.placed.process, futexes: &mut self.futexes, others }.interrupted(&request)?;
+                return Self::interrupted(memories, task, restarts, otherwise);
+            }
+        };
+        Ok(Step::Over(end))
+    }
+
+    /// `task` の順番と CPU の呼び出しを行い、戻す答えを返す。
+    ///
+    /// # 契約
+    /// - 拒む: 実行の外のプロセス (番号 1 と始めの親) を指すものは扱わない使い方
+    /// - 後: nice 値は写したプロセスと実行し直したプロセスに引き継ぎ、大きいほど順番が短い @test(processes_behave_like_linux)
+    /// - 失敗: 変えうる self, task — 結果を一部書いた後で断る
+    pub(super) fn scheduler(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, wanted: SchedulerCall) -> Result<Result<u64, Case>, End> {
+        let caller = task.process.holder(task.thread, &task.own);
+        let outside = |process: u32| process == 1 || process == self.outer.process;
+        Ok(Ok(match wanted {
+            SchedulerCall::Priority { which, who } => match Which::numbered(priority::Named { which, who }, &caller) {
+                Ok(Which::Process(process)) if outside(process) => return Ok(Err(Case::OtherProcess)),
+                Ok(which) => match priority::strongest(&self.holders(task), which) {
+                    Ok(value) => value,
+                    Err(errno) => failure(errno),
+                },
+                Err(errno) => failure(errno),
+            },
+            SchedulerCall::SetPriority { which, who, value } => match Which::numbered(priority::Named { which, who }, &caller) {
+                Ok(Which::Process(process)) if outside(process) => return Ok(Err(Case::OtherProcess)),
+                Ok(which) => {
+                    let niceness = Niceness::clamped(value);
+                    let (changed, answer) = priority::change(&self.holders(task), caller.user, which, niceness);
+                    for process in changed {
+                        self.renice(task, process, niceness);
+                    }
+                    match answer {
+                        Ok(()) => 0,
+                        Err(errno) => failure(errno),
+                    }
+                }
+                Err(errno) => failure(errno),
+            },
+            // (持ち分を使い切ったことにして、待っている相手に順番を譲る)
+            SchedulerCall::Yield => {
+                self.used = u64::MAX;
+                0
+            }
+            SchedulerCall::Affinity { process, length, at } => {
+                let wide = match M::ABI {
+                    Abi::I386 => false,
+                    Abi::Arm64 => true,
+                };
+                match affinity::told(length, wide) {
+                    Ok(mask) => {
+                        if outside(process) {
+                            return Ok(Err(Case::OtherProcess));
+                        }
+                        if process != 0 && self.holders(task).iter().all(|holder| holder.process != process) {
+                            failure(Errno::NoProcess)
+                        } else {
+                            let mut memory = memories.of(task.placed.process)?;
+                            if M::ABI.reaches(at, len64(mask.len())) && memory.copy_out(at, mask)? == mask.len() { len64(mask.len()) } else { failure(Errno::BadAddress) }
+                        }
+                    }
+                    Err(errno) => failure(errno),
+                }
+            }
+            SchedulerCall::SetAffinity { process, length, at } => {
+                // (CPU の集まりは 8 バイトまでを読む)
+                let mut mask = [0; 8];
+                let length = match usize::try_from(length) {
+                    Ok(length) => length.min(mask.len()),
+                    // (番地の幅に収まらない長さは、CPU の集まりより長い)
+                    Err(std::num::TryFromIntError { .. }) => mask.len(),
+                };
+                let read = mask.get_mut(..length).ok_or(state("CPU の集まりの長さ"))?;
+                let mut memory = memories.of(task.placed.process)?;
+                if !M::ABI.reaches(at, len64(length)) || memory.copy_in(at, read)? != length {
+                    return Ok(Ok(failure(Errno::BadAddress)));
+                }
+                if outside(process) {
+                    return Ok(Err(Case::OtherProcess));
+                }
+                let holders = self.holders(task);
+                let target = holders.iter().find(|holder| holder.process == if process == 0 { caller.process } else { process });
+                match target {
+                    None => failure(Errno::NoProcess),
+                    Some(holder) if caller.user != 0 && caller.user != holder.user => failure(Errno::NotPermitted),
+                    Some(_) => match affinity::accepted(&mask) {
+                        Ok(()) => 0,
+                        Err(errno) => failure(errno),
+                    },
+                }
+            }
+        }))
+    }
+}
