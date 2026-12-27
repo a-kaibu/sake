@@ -5,7 +5,7 @@ use crate::common::shader::{Fault, ps};
 use super::state::{Key, STAGE_COUNT, State};
 use super::update::Layout as Kind;
 use sake_num::{Absent, Clamped, OrAbsent, host_len};
-use sake_raster::fixed3d::{Address, AlphaTest, Blend, BlendCodes, Compare, CoordinateCodes, Coordinates, Cull, Depth, Fill, Filter, FilterCodes, Fog, FogMode, Format, Haze, Layout, Light, Lighting, Mips, Matrix, Output, Pipeline, PointRule, Process, Side, Source, Space, Stage, Stencil, StencilOp, Texture, View};
+use sake_raster::fixed3d::{Address, AlphaTest, Blend, BlendCodes, Clipping, Compare, CoordinateCodes, Coordinates, Cull, Depth, Fill, Filter, FilterCodes, Fog, FogMode, Format, Haze, Layout, Light, Lighting, Mips, Matrix, Output, Pipeline, PointRule, Process, Side, Source, Space, Stage, Stencil, StencilOp, Texture, View};
 use sake_raster::single::narrow;
 
 /// 段の色の演算 D3DTOP_DISABLE。
@@ -343,6 +343,7 @@ pub(super) fn pipeline<'a>(scene: &Scene<'a>, layout: Option<Layout>, colors: &'
         .ok_or(Refusal::State)?,
         points: PointRule { sprite: word(156) != 0, size: value(154), range: [value(155), value(166)], scale: (word(157) != 0).then(|| [value(158), value(159), value(160)]) },
         output,
+        clip: Clipping::Edges,
     })
 }
 

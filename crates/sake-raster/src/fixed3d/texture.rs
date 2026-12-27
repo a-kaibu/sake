@@ -199,9 +199,8 @@ impl Sums {
 /// # 契約
 /// - 後: 0.5 を引いて切り捨てた番号と、その端数を 1/[`STEPS`] へ切り捨てた値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
 fn step(at: f64) -> (i32, i32) {
-    let at = at - 0.5;
-    let whole = at.floor();
-    (floor_i32(whole), floor_i32((at - whole) * f64::from(STEPS)))
+    let fixed = floor_i32(((at - 0.5) * f64::from(STEPS * 2048)).round_ties_even());
+    (fixed.div_euclid(STEPS * 2048), fixed.rem_euclid(STEPS * 2048) / 2048)
 }
 
 impl Weighted {

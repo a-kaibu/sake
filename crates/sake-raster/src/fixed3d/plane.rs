@@ -194,7 +194,7 @@ impl Near {
     fn restored(self, value: f32, weight: f32) -> f32 {
         match self {
             Near::Even => value,
-            Near::Divided => value / weight,
+            Near::Divided => value * (1.0 / weight),
             Near::Scaled => value * weight,
         }
     }

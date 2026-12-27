@@ -2,6 +2,7 @@
 //!
 //! 節: D3D9.CULL、D3D9.RASTER.CLIP、D3D8.CLIP.START (切る三角形は一番左の頂点から始める。前に切った三角形の頂点は、切り取りの空間の座標のまま比べる)。
 
+use super::draw::Clipping;
 use sake_num::{Absent, OrAbsent as _};
 
 use super::clip::{self, Corner, Side};
@@ -13,6 +14,9 @@ use super::plane::{Near, Places, Slopes};
 use super::segment::Segment;
 use super::vertex::{Values, Vertex, View};
 use crate::geom::Point;
+
+/// 切らずに描く三角形の、頂点の位置の大きさの限り (画素)。
+const GUARD: f32 = 8192.0;
 
 /// 三角形 `corners` を、`key` の一番小さい頂点から始まるように回す。
 ///
@@ -151,7 +155,9 @@ impl Brush<'_> {
         let near = if corners.iter().any(|vertex| vertex.values.rhw() != 1.0) { Near::Divided } else { Near::Even };
         let corners = turned(*corners, |vertex| vertex.left(&view));
         let whole = corners.map(|vertex| Corner { place: vertex.place, values: vertex.values, edge: vertex.edge });
-        if clip::fits(&corners.map(|vertex| vertex.place), [view.width, view.height].map(f32::from)) {
+        let placed = corners.map(|vertex| vertex.place);
+        let guarded = self.pipeline.clip == Clipping::Guard && placed.iter().flatten().all(|at| (-GUARD..=GUARD).contains(at));
+        if guarded || clip::fits(&placed, [view.width, view.height].map(f32::from)) {
             self.surface(target, &corners.map(|vertex| Vertex { place: places(snap(vertex.place)), ..vertex }), near, flat);
             return;
         }

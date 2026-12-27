@@ -5,7 +5,7 @@
 mod fixed3d {
     use proptest::prelude::*;
     use sake_raster::fixed3d::{
-        Blend, BlendCodes, CoordinateCodes, Coordinates, Cull, Fill, Filter, FilterCodes, Format, Layout, Output, Pipeline, PointRule, Process, Shaded, Shape, Space, Stage,
+        Blend, BlendCodes, CoordinateCodes, Coordinates, Cull, Fill, Filter, FilterCodes, Format, Layout, Output, Clipping, Pipeline, PointRule, Process, Shaded, Shape, Space, Stage,
         Target, View, fvf_stride, mat_mul,
     };
 
@@ -43,6 +43,7 @@ mod fixed3d {
             space: plain(),
             points: PointRule { size: 1.0, range: [0.0, 64.0], scale: None, sprite: false },
             output: Output { specular, fog: None, alpha: None, depth: None, stencil: None, blend, lanes: 0xF, range: [0.0, 1.0] },
+            clip: Clipping::Edges,
         })
     }
 

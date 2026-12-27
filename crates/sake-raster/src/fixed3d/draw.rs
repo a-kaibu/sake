@@ -201,6 +201,17 @@ pub struct Pipeline<'a> {
     pub points: PointRule,
     /// 画素の試験と書き込み。
     pub output: Output,
+    /// 変換した頂点の、描く先の外へ出た三角形の扱い。
+    pub clip: Clipping,
+}
+
+/// 変換した頂点の、描く先の外へ出た三角形の扱い。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Clipping {
+    /// 描く先の端で切る (Direct3D 8。D3D8.CLIP.NDC)。
+    Edges,
+    /// 切らずに、端の外の余白 (±8192 画素) までそのまま描く。余白も出る三角形は端で切る (Direct3D 7 の HAL の装置。d3d7halcopy.golden の off.left)。
+    Guard,
 }
 
 /// 一回の描画の、画素へ描くもの。

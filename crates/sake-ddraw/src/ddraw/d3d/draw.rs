@@ -8,12 +8,13 @@ use crate::ddraw::cases::DdrawCase;
 use super::super::api::{DD_OK, read_in, surface};
 use sake_raster::soft3d::output::clear_raw;
 use sake_raster::surface::blit;
-use sake_raster::surface::plane::Rect;
+use sake_raster::surface::plane::{Format, Rect};
 use super::super::transfer::{read_surface_band, write_band};
 use sake_ddraw_core::figures::{Figures, Reading};
+use sake_raster::soft3d::output::Deep;
 use super::render::{Drawing, drawn_depth, parse_vertices, remap_by_indices, render, viewport_of};
 use super::xyz::{XyzDrawArgs, XyzFlatArgs, draw_xyz_flat_bytes, draw_xyz_primitive};
-use super::{E_INVALIDARG, device7};
+use super::{E_INVALIDARG, any_device7, device7, measured7};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
@@ -43,15 +44,21 @@ pub(in crate::ddraw) fn clear(ctx: &mut Ctx<'_, '_, Ddraw>, (this, count, rects,
         // 実機: フラグ 0 は E_INVALIDARG (d3d7draw.golden の clear-noflags)。
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let dev = device7(ctx.dll(), API, this.0)?;
-    let surface_id = dev.surface;
+    let dev = measured7(ctx.dll(), API, this.0)?;
+    let (surface_id, software) = (dev.surface, dev.rasterizer.draws_in_software());
     let depth = if flags.0 & D3DCLEAR_ZBUFFER != 0 {
         let zsurface = surface(ctx.dll(), API, surface_id)?.zbuf();
         if zsurface.is_none() {
             return Ok(Reply::Return(D3DERR_ZBUFFER_NOTPRESENT));
         }
         match zsurface {
-            Some(depth) => Some((depth, drawn_depth(surface(ctx.dll(), API, depth)?, API)?.cleared(f32::from_bits(z.0)), "確かめた深度の塗りつぶしができない")),
+            Some(depth) => {
+                let format = drawn_depth(surface(ctx.dll(), API, depth)?, API)?;
+                if !software && !matches!(format, Deep::Sixteen) {
+                    return Err(unsupported(API, DdrawCase::HardwareDevice));
+                }
+                Some((depth, format.cleared(f32::from_bits(z.0)), "確かめた深度の塗りつぶしができない"))
+            }
             None => None,
         }
     } else {
@@ -63,7 +70,12 @@ pub(in crate::ddraw) fn clear(ctx: &mut Ctx<'_, '_, Ddraw>, (this, count, rects,
     let view = viewport_of(dev.viewport);
     let bounds = Rect { left: whole.left.max(view.left), top: whole.top.max(view.top), right: whole.right.min(view.right), bottom: whole.bottom.min(view.bottom) };
     let color_raw = if flags.0 & D3DCLEAR_TARGET != 0 {
-        Some(clear_raw(target.format(), color.0).ok_or(unsupported(API, DdrawCase::ClearOtherTargetFormat))?)
+        // 実機: HAL の装置の Clear は、32 ビットの描画先の上の 8 ビットも色のまま書く (d3d7haltri.golden の blend の背景)。
+        match (software, target.format()) {
+            (true, format) => Some(clear_raw(format, color.0).ok_or(unsupported(API, DdrawCase::ClearOtherTargetFormat))?),
+            (false, Format::Rgb32) => Some(color.0),
+            (false, _) => return Err(unsupported(API, DdrawCase::HardwareDevice)),
+        }
     } else {
         None
     };
@@ -149,7 +161,7 @@ fn draw_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs) -> Result<Repl
             device7(ctx.dll(), api, this)?;
             Ok(Reply::Return(E_FAIL))
         }
-        D3DFVF_TLVERTEX => draw_tl_primitive(ctx, TlDrawArgs { api, this, primtype, vertices, count, flags, indices }),
+        D3DFVF_TLVERTEX if any_device7(ctx.dll(), api, this)?.rasterizer.draws_in_software() => draw_tl_primitive(ctx, TlDrawArgs { api, this, primtype, vertices, count, flags, indices }),
         _ => draw_xyz_primitive(ctx, args),
     }
 }

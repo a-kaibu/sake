@@ -613,14 +613,15 @@ impl<'a> Chain<'a> {
         let mut registers = Registers { diffuse, specular: input.specular(), shines: self.shines, current: diffuse, temp: [0.0; 4], texel: None, factor: self.factor };
         // 画素に出る答え。最後の段の答えは、置き場に依らず画素に出る。
         let mut result = diffuse;
-        for step in &self.steps {
+        for (at, step) in self.steps.iter().enumerate() {
             let before = registers.texel;
             if step.sampled {
                 registers.texel = step.sample(input, before.absent_default(Absent::Omitted), self.sums);
             }
             match step.work {
                 Work::Combine { opacity, ahead } => {
-                    if self.bounded {
+                    // 初めの段の CURRENT は頂点の色そのもので、補間で 1 をわずかに超えた分も演算に入る (実機: d3d7haltri.golden の tex-mirror の (8, 0))。
+                    if self.bounded && at != 0 {
                         registers.current = registers.current.map(|value| value.clamp(0.0, 1.0));
                         registers.temp = registers.temp.map(|value| value.clamp(0.0, 1.0));
                     }
