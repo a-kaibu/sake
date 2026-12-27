@@ -54,11 +54,10 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 34
 
 [component.sake-advapi32-core]
 about = "advapi32 の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-cng-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save"]
+dependencies = ["flux-rs", "sake-cng-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sha1"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

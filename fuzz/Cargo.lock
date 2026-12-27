@@ -676,9 +676,11 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-cng-core",
+ "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sha1",
 ]
 
 [[package]]
@@ -1079,6 +1081,7 @@ dependencies = [
  "sake-num",
  "sake-raster",
  "sake-save",
+ "sake-tablegen",
 ]
 
 [[package]]
