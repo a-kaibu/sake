@@ -174,7 +174,9 @@ fn spot(bytes: &mut [u8], plane: Plane, shading: Shading, view: Rect, pipe: &mut
     }
     let Some((raw, deep)) = dot(bytes, plane, shading, pipe, [x, y], next) else { return };
     // 読めた画素なので、書く所も面の中にある。
-    let _: Option<()> = plane.put_beyond_right(bytes, [x, y], raw);
+    if let Some(raw) = raw {
+        let _: Option<()> = plane.put_beyond_right(bytes, [x, y], raw);
+    }
     if let Some(value) = deep
         && let Some(depth) = &mut pipe.depth
     {

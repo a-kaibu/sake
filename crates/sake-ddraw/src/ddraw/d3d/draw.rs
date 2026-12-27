@@ -7,7 +7,7 @@ use sake::win::args::{Color, ComObject, DataLength, Flags, Number, SingleBits, V
 use crate::ddraw::cases::DdrawCase;
 use super::super::api::{DD_OK, read_in, surface};
 use sake_raster::soft3d::output::clear_raw;
-use sake_raster::surface::blit;
+use sake_raster::surface::blit::{self, Masked};
 use sake_raster::surface::plane::{Format, Rect};
 use super::super::transfer::{read_surface_band, write_band};
 use sake_ddraw_core::figures::{Asked, Figures, Reading};
@@ -23,44 +23,43 @@ use sake::win::{Reply, state};
 
 /// # 契約
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、D3DCLEAR_TARGET・ZBUFFER・STENCIL 以外のフラグ、
-///   ステンシルの消去、対応しない形式の描画先、読めない矩形なら `End`
-/// - 後: フラグ 0 なら E_INVALIDARG、ZBUFFER (z の面は付かない) なら D3DERR_ZBUFFER_NOTPRESENT。
+///   対応しない形式の描画先、読めない矩形なら `End`
+/// - 後: フラグ 0 なら E_INVALIDARG、ZBUFFER か STENCIL で z の面が無いなら D3DERR_ZBUFFER_NOTPRESENT、STENCIL で z の面にステンシルが
+///   無いなら D3DERR_STENCILBUFFER_NOTPRESENT で何も塗らない (ddzdraw.golden の refused) @test(sake::guests ddzdraw::the_default_host_matches_windows)
 ///   TARGET なら矩形の数だけ色で塗る — 数 0 はビューポートの全体。矩形は面とビューポートで切り詰める
 ///   (d3d7draw.golden) @test(sake::guests d3d7draw::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, DataLength, Va, Flags, Color, SingleBits, Number)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn clear(ctx: &mut Ctx<'_, '_, Ddraw>, (this, count, rects, flags, color, z, _stencil): (ComObject, DataLength, Va, Flags, Color, SingleBits, Number)) -> Result<Reply, End> {
+pub(in crate::ddraw) fn clear(ctx: &mut Ctx<'_, '_, Ddraw>, (this, count, rects, flags, color, z, stencil): (ComObject, DataLength, Va, Flags, Color, SingleBits, Number)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::Clear";
     const D3DCLEAR_TARGET: u32 = 1;
     const D3DCLEAR_ZBUFFER: u32 = 2;
     const D3DCLEAR_STENCIL: u32 = 4;
     const D3DERR_ZBUFFER_NOTPRESENT: u32 = 0x8876_0816;
+    const D3DERR_STENCILBUFFER_NOTPRESENT: u32 = 0x8876_0817;
     if flags.0 & !(D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL) != 0 {
         return Err(unsupported(API, DdrawCase::OtherClearFlags));
     }
-    if flags.0 & D3DCLEAR_STENCIL != 0 {
-        return Err(unsupported(API, DdrawCase::StencilClear));
-    }
-    if flags.0 & (D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER) == 0 {
+    if flags.0 == 0 {
         // 実機: フラグ 0 は E_INVALIDARG (d3d7draw.golden の clear-noflags)。
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let dev = measured7(ctx.dll(), API, this.0)?;
     let (surface_id, software) = (dev.surface, dev.rasterizer.draws_in_software());
-    let depth = if flags.0 & D3DCLEAR_ZBUFFER != 0 {
-        let zsurface = surface(ctx.dll(), API, surface_id)?.zbuf();
-        if zsurface.is_none() {
-            return Ok(Reply::Return(D3DERR_ZBUFFER_NOTPRESENT));
+    let z = (flags.0 & D3DCLEAR_ZBUFFER != 0).then(|| f32::from_bits(z.0));
+    let stencil = (flags.0 & D3DCLEAR_STENCIL != 0).then(|| {
+        let [low, ..] = stencil.0.to_le_bytes();
+        low
+    });
+    let depth = if z.is_some() || stencil.is_some() {
+        let Some(depth) = surface(ctx.dll(), API, surface_id)?.zbuf() else { return Ok(Reply::Return(D3DERR_ZBUFFER_NOTPRESENT)) };
+        let format = drawn_depth(surface(ctx.dll(), API, depth)?, API)?;
+        if stencil.is_some() && format != Deep::Stenciled {
+            return Ok(Reply::Return(D3DERR_STENCILBUFFER_NOTPRESENT));
         }
-        match zsurface {
-            Some(depth) => {
-                let format = drawn_depth(surface(ctx.dll(), API, depth)?, API)?;
-                if !software && !matches!(format, Deep::Sixteen) {
-                    return Err(unsupported(API, DdrawCase::HardwareDevice));
-                }
-                Some((depth, format.cleared(f32::from_bits(z.0)), "確かめた深度の塗りつぶしができない"))
-            }
-            None => None,
+        if !software && !matches!(format, Deep::Sixteen) {
+            return Err(unsupported(API, DdrawCase::HardwareDevice));
         }
+        Some((depth, format.clearing(z, stencil), "確かめた深度の塗りつぶしができない"))
     } else {
         None
     };
@@ -80,11 +79,11 @@ pub(in crate::ddraw) fn clear(ctx: &mut Ctx<'_, '_, Ddraw>, (this, count, rects,
         None
     };
     let areas = cleared_areas(ctx, API, (count, rects), bounds)?;
-    let target = color_raw.filter(|_| flags.0 & D3DCLEAR_TARGET != 0).map(|raw| (surface_id, raw, "確かめた塗りつぶしができない"));
+    let target = color_raw.filter(|_| flags.0 & D3DCLEAR_TARGET != 0).map(|raw| (surface_id, Masked { value: raw, mask: u32::MAX }, "確かめた塗りつぶしができない"));
     for area in areas {
-        for (id, raw, broken) in [target, depth].into_iter().flatten() {
+        for (id, with, broken) in [target, depth].into_iter().flatten() {
             let mut band = read_surface_band(ctx, API, id, area)?;
-            blit::fill(&mut band.bytes, band.plane, band.rect, raw).ok_or(sake::win::state(broken))?;
+            blit::fill_masked(&mut band.bytes, band.plane, band.rect, with).ok_or(sake::win::state(broken))?;
             write_band(ctx, &band)?;
         }
     }

@@ -41,6 +41,26 @@ proptest! {
         }
     }
 
+    /// 桁を選ぶ塗りは、矩形の中の画素の選んだ桁だけを値にし、ほかのビットとバイトを変えない。
+    #[test]
+    fn masked_fills_keep_the_other_bits(
+        (plane, rect, before) in (1u32..24, 1u32..12, format()).prop_flat_map(|(w, h, f)| {
+            let plane = Plane::surface(Size { width: w, height: h }, f).unwrap();
+            (Just(plane), rect_in(w, h), contents(plane))
+        }),
+        (value, mask) in any::<(u32, u32)>(),
+    ) {
+        let mut after = before.clone();
+        fill_masked(&mut after, plane, rect, Masked { value, mask }).unwrap();
+        for y in 0..plane.height() {
+            for x in 0..plane.width() {
+                let old = plane.get(&before, Point { x, y }).unwrap();
+                let expected = if inside(rect, x, y) { ((old & !mask) | (value & mask)) & plane.format().mask() } else { old };
+                prop_assert_eq!(plane.get(&after, Point { x, y }).unwrap(), expected);
+            }
+        }
+    }
+
     /// 整数倍の転送は、転送先の各画素を転送元の (左上 + 差 ÷ 倍率) の画素にする。色のキーと
     /// 同じ画素は書かず、矩形の外も変えない。
     #[test]
