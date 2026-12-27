@@ -57,6 +57,20 @@ static void shown(const char *name, DWORD result, DWORD len) {
     dump(len);
 }
 
+/* dmSize を変えた Ex の呼び出し。 */
+static void sized(DWORD size) {
+    fill(36);
+    *(DWORD *)((unsigned char *)mode_buffer + 36) = size;
+    SetLastError(MARK);
+    line("exa.size", size);
+    shown(" result", (DWORD)EnumDisplaySettingsExA(NULL, CURRENT, mode_buffer, 0), WIDE);
+    fill(68);
+    *(DWORD *)((unsigned char *)mode_buffer + 68) = size;
+    SetLastError(MARK);
+    line("exw.size", size);
+    shown(" result", (DWORD)EnumDisplaySettingsExW(NULL, CURRENT, mode_buffer, 0), WIDE);
+}
+
 /* 番号の順の設定の数 (flags を変えて数える)。 */
 static DWORD count(DWORD flags) {
     DWORD i = 0;
@@ -125,6 +139,12 @@ void entry(void) {
         shown(" result", (DWORD)EnumDisplaySettingsExW(NULL, 0, mode_buffer, FLAGS[i]), WIDE);
         line(" count", count(FLAGS[i]));
     }
+
+    sized(0);
+    sized(124);
+    sized(188);
+    sized(200);
+    sized(0x10090);
 
     CHANGE("change.w.null", ChangeDisplaySettingsW(NULL, 0));
     CHANGE("change.w.test", ChangeDisplaySettingsW(ask(68, 800, 600), 2));
