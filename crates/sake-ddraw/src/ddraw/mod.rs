@@ -11,7 +11,7 @@ pub mod api;
 mod ask;
 mod attach;
 mod between;
-mod clippers; mod flip; mod gamma; mod lock; mod palettes; mod screen;
+mod clippers; pub mod cover; mod flip; mod gamma; mod lock; mod palettes; mod screen;
 mod create;
 pub(crate) mod drivers;
 mod formats;
@@ -700,11 +700,25 @@ pub struct Ddraw {
 
 pub(crate) use sake_ddraw_core::creation::{DDSCAPS_ZBUFFER, DDSCAPS_PRIMARYSURFACE, DDSCAPS_TEXTURE, DDSCAPS_3DDEVICE, DDSCAPS_VIDEOMEMORY, DDSCAPS_LOCALVIDMEM};
 
-sake::win::leaf::leaf!(Ddraw, Ddraw, continues search::Walk, over Desk, interfaces &vtables::INTERFACES, classes &classes::CLASSES);
+/// ゲストから戻ったときの続き。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub enum Next {
+    /// 面の列挙。
+    #[save(1)]
+    Walk(#[save(1)] search::Walk),
+    /// 画面とウィンドウの切り替え。
+    #[save(2)]
+    Cover(#[save(1)] cover::Covering),
+}
+
+sake::win::leaf::leaf!(Ddraw, Ddraw, continues Next, over Desk, interfaces &vtables::INTERFACES, classes &classes::CLASSES);
 
 impl Continues for Ddraw {
-    fn returned(ctx: &mut Ctx<'_, '_, Ddraw>, next: search::Walk, result: u32, _contents: &[Vec<u8>]) -> Result<Reply, End> {
-        search::enum_surfaces_returned(ctx, next, result)
+    fn returned(ctx: &mut Ctx<'_, '_, Ddraw>, next: Next, result: u32, _contents: &[Vec<u8>]) -> Result<Reply, End> {
+        match next {
+            Next::Walk(walk) => search::enum_surfaces_returned(ctx, walk, result),
+            Next::Cover(covering) => cover::step(ctx, covering),
+        }
     }
 }
 

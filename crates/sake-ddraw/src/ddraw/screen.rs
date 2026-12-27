@@ -3,6 +3,7 @@
 //! 実機 (guest/ddfull.golden): 排他の協調レベルの主面と形式を指さない面は、表示モードの大きさと形式になる。主面に書いた画素 (塗り・Blt・BltFast・Unlock・ReleaseDC・Flip・色表の書き換え)
 //! は、そのまま画面に出る。8 と 16 ビットの表示モードでは、主面の参照の答えが一つ多い。
 
+use sake_ddraw_core::cover::{Change, Extent, moves};
 use sake_ddraw_core::display::{self, Depth};
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
@@ -14,8 +15,9 @@ use sake::guest::host_len;
 use sake::win::api::unsupported;
 use sake::win::args::{ComObject, Flags, Hwnd, Number};
 use sake::win::ctx::Ctx;
-use sake::win::{Reply, state};
+use sake::win::{Reply, WinError, state};
 
+use super::cover::{self, Covering};
 use super::api::{DD_OK, E_INVALIDARG, device, device_mut, kind, surface};
 use super::desc::{PixelFormat, SurfaceDesc};
 use super::create::{Body, Pixels, Plan};
@@ -31,6 +33,8 @@ use sake_ddraw_core::creation::DDSD_PIXELFORMAT;
 
 const API_MODE: &str = "IDirectDraw7::SetDisplayMode";
 const DDPF_PALETTEINDEXED8: u32 = 0x20;
+/// 表示モードを決める前の画面の深さ。
+pub(super) const HOME_BITS: u32 = 32;
 
 /// 表示モードを決めていないときの GetDisplayMode の答え (幅・高さ・深さ。参照機の既定、ddcaps.golden)。
 pub(super) const DEFAULT_MODE: (u32, u32, u32) = (2560, 1440, 32);
@@ -56,8 +60,16 @@ pub(super) fn set_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, width, heigh
         return Ok(Reply::Return(0x8000_4001));
     }
     unhold(ctx, this.0)?;
-    device_mut(ctx.dll_mut(), API, this.0)?.display.mode = Some((width.0, height.0, bpp.0));
-    Ok(Reply::Return(DD_OK))
+    let now = super::needs::screen_size(ctx);
+    let device = device_mut(ctx.dll_mut(), API, this.0)?;
+    device.display.mode = Some((width.0, height.0, bpp.0));
+    device.display.before.get_or_insert(Extent { width: now.0.cast_unsigned(), height: now.1.cast_unsigned() });
+    let (window, exclusive) = (device.level.map(|hwnd| hwnd.0), device.exclusive);
+    // 実機: 16 ビットの表示モードは、最後のエラーを ERROR_ACCESS_DENIED にしてから知らせる (guest/ddwindow.golden)。
+    ctx.set_last_error(if bpp.0 == 16 { WinError::ACCESS_DENIED } else { WinError::SUCCESS })?;
+    let screen = Extent { width: width.0, height: height.0 };
+    let change = Change::Mode { exclusive, screen, bits: bpp.0 };
+    cover::step(ctx, Covering { window: window.filter(|_| exclusive), rest: if cover::screen_of(screen) { moves(change) } else { Vec::new() }, result: DD_OK, moved: false })
 }
 
 /// IDirectDraw の SetDisplayMode。リフレッシュレートと旗を受け取らない。
@@ -79,8 +91,12 @@ pub(super) fn restore_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComOb
     const API: &str = "IDirectDraw7::RestoreDisplayMode";
     device(ctx.dll(), API, this.0)?;
     unhold(ctx, this.0)?;
-    device_mut(ctx.dll_mut(), API, this.0)?.display.mode = None;
-    Ok(Reply::Return(DD_OK))
+    let device = device_mut(ctx.dll_mut(), API, this.0)?;
+    device.display.mode = None;
+    let (before, window, exclusive) = (device.display.before.take(), device.level.map(|hwnd| hwnd.0), device.exclusive);
+    ctx.set_last_error(WinError::SUCCESS)?;
+    let rest = before.map(|screen| moves(Change::Mode { exclusive, screen, bits: HOME_BITS })).absent(Absent::Unset, Vec::new());
+    cover::step(ctx, Covering { window: window.filter(|_| exclusive), rest, result: DD_OK, moved: false })
 }
 
 /// 主面への書き込みが届く、見えているウィンドウの部分。
@@ -134,11 +150,14 @@ pub(crate) struct Display {
     /// 8 と 16 ビットの表示モードで、表示の層が参照し続ける主面。
     #[save(2)]
     pub(crate) held: Option<u32>,
+    /// 表示モードを初めて替える前の画面の大きさ。戻すときと本体を放すときに戻す。
+    #[save(3)]
+    pub(crate) before: Option<Extent>,
 }
 
 impl Display {
     /// 表示モードを決めていない。
-    pub(crate) const UNSET: Display = Display { mode: None, held: None };
+    pub(crate) const UNSET: Display = Display { mode: None, held: None, before: None };
 }
 
 /// 本体 `this` の表示モードの深さ。

@@ -7,6 +7,8 @@ use crate::ddraw::cases::DdrawCase;
 use sake::win::abi::{self, Guest};
 
 use sake_raster::surface::plane::Rect;
+use super::cover::{self, Covering};
+use sake_ddraw_core::cover::{Change, Extent, moves};
 use super::ask::{direct_draw_create, direct_draw_create_ex};
 use super::refs::{core_of, new_object, owned_by};
 use super::{Clipper, Device, Entries, Kind, Palette, Surface};
@@ -311,10 +313,19 @@ pub(super) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hwnd, f
     if hwnd.0 == 0 && exclusive {
         return Err(unsupported(API, DdrawCase::ExclusiveNullWindow));
     }
+    let (width, height) = super::needs::screen_size(ctx);
     let device = device_mut(ctx.dll_mut(), API, this.0)?;
+    let (was, level) = (device.exclusive, device.level.filter(|window| window.0 != 0));
     device.level = Some(Hwnd(hwnd.0));
     device.exclusive = exclusive;
-    Ok(Reply::Return(DD_OK))
+    let window = Some(hwnd.0).filter(|window| *window != 0).or(level.map(|window| window.0));
+    let screen = Extent { width: width.cast_unsigned(), height: height.cast_unsigned() };
+    let rest = match (was, exclusive) {
+        (_, true) => moves(Change::Exclusive { screen }),
+        (true, false) => moves(Change::Normal),
+        (false, false) => Vec::new(),
+    };
+    cover::step(ctx, Covering { window, rest, result: DD_OK, moved: false })
 }
 
 /// 面は失われないので DD_OK。

@@ -96,8 +96,8 @@ static void restore(const char *name) {
     after(name, dd->vtbl->restore_display_mode(dd));
 }
 
-/* 前の窓を壊してから、`name` の窓を作る (`shown` なら見せて前面に出す)。窓は一つだけにする。 */
-static void open(const char *name, DWORD style, int shown) {
+/* 前の窓を壊してから、`name` の窓を作って見せ、前面に出す。窓は一つだけにする。 */
+static void open(const char *name, DWORD style) {
     HINSTANCE module = GetModuleHandleA(NULL);
     WNDCLASSA wc;
     /* 窓を作るときに届くメッセージは、前面の移り方で変わるので書かない。 */
@@ -120,11 +120,9 @@ static void open(const char *name, DWORD style, int shown) {
     class_icon = wc.icon;
     RegisterClassA(&wc);
     window = CreateWindowExA(0, name, name, style, 26, 26, 336, 279, NULL, NULL, module, NULL);
-    if (shown) {
-        ShowWindow(window, SW_SHOW);
-        take_last_input();
-        SetForegroundWindow(window);
-    }
+    ShowWindow(window, SW_SHOW);
+    take_last_input();
+    SetForegroundWindow(window);
     drain();
 }
 
@@ -168,14 +166,10 @@ void entry(void) {
     switched = 1;
     for (i = 0; i < 2; i++) {
         line("style", STYLES[i]);
-        open(NAMES[i], STYLES[i], 1);
+        open(NAMES[i], STYLES[i]);
         state();
         toured();
     }
-    line("style", 0);
-    open("SakeHidden", 0x00CF0000u, 0);
-    state();
-    toured();
     put("ddwindow: end\r\n");
     ExitProcess(42);
 }

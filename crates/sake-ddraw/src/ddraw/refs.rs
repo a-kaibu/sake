@@ -7,6 +7,10 @@ use sake_ddraw_core::sizes::{self, Refs};
 use sake_num::{Absent, OrAbsent as _};
 use sake_ddraw_core::devices::Edition;
 use sake::win::args::ComObject;
+use sake::win::WinError;
+use super::cover::{self, Covering};
+use super::screen::HOME_BITS;
+use sake_ddraw_core::cover::{Change, moves};
 use super::VertexBufferVersion;
 use super::attach::{Link, unhook};
 use super::faces::{Direct3dVersion, DrawVersion, SurfaceVersion, TextureVersion};
@@ -248,7 +252,19 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Re
     if object.refs == 0 && matches!(object.kind, Kind::SurfaceFace { .. }) {
         return Ok(Reply::Return(0));
     }
-    Ok(Reply::Return(drop_ref(ctx, this.0)?))
+    // 表示モードを替えた本体が消えれば、画面の大きさを戻して知らせる (ウィンドウはそのまま。guest/ddwindow.golden の release)。
+    let core = core_of(ctx.dll(), counted(ctx.dll(), this.0));
+    let before = match ctx.dll().objects.get(&core).map(|object| &object.kind) {
+        Some(Kind::Device(device)) => device.display.before,
+        _ => None,
+    };
+    let left = drop_ref(ctx, this.0)?;
+    let restored = before.filter(|_| !ctx.dll().objects.contains_key(&core));
+    let rest = restored.map(|screen| moves(Change::Mode { exclusive: false, screen, bits: HOME_BITS })).absent(Absent::Unset, Vec::new());
+    if !rest.is_empty() {
+        ctx.set_last_error(WinError::SUCCESS)?;
+    }
+    cover::step(ctx, Covering { window: None, rest, result: left, moved: false })
 }
 
 /// 参照を一つ減らす。残りの数を返す。

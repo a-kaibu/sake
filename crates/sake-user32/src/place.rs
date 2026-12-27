@@ -77,7 +77,7 @@ pub static APIS: [Api; 7] = [
 /// WS_EX_TOPMOST。
 pub(crate) const WS_EX_TOPMOST: u32 = 0x0000_0008;
 /// HWND_TOPMOST。
-const HWND_TOPMOST: u32 = (-1i32).cast_unsigned();
+pub(crate) const HWND_TOPMOST: u32 = (-1i32).cast_unsigned();
 /// 位置も大きさも活性も変えない旗 (SWP_NOSIZE・SWP_NOMOVE・SWP_NOACTIVATE)。
 const SWP_ORDER_ONLY: u32 = 0x0013;
 /// HWND_NOTOPMOST。
