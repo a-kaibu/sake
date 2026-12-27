@@ -203,17 +203,12 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, 
         seat: super::seat::Seat::default(),
         text: sake::text::Wide::default(),
         life: Life::Unborn,
-        update: super::update::Update::default(),
-        erase: false,
-        unerased: false,
-        size_pending: false,
-        border: super::Border::Raw,
         family: Family::Child { parent, id },
         children: Vec::new(),
     };
     ctx.parts().1.deeds.mark(sake::win::companions::Deed::Window);
     let (user, surfaces, _) = super::needs::surfaces(ctx);
-    user.open(surfaces, hwnd, window, crate::roles::Birth { role: Role::Guest, extra: sake::guest::host_len(extra), cues_hidden: hidden_cues });
+    user.open(surfaces, hwnd, window, crate::roles::Birth { role: Role::Guest, extra: sake::guest::host_len(extra), cues_hidden: hidden_cues, size_pending: false });
     // 木から外した親の下では、番号を取ったウィンドウへ WM_NCDESTROY だけが届く (Windows 実機 guest/destroynest.golden の `t/tz/create t`)。
     if freeing {
         ctx.set_last_error(WinError::INVALID_PARAMETER)?;
@@ -493,11 +488,11 @@ mod proofs;
 /// - 後: 枠を描いていなければ更新の領域の段、他は無い @test(sake::guests sheetshow::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 描いたことにした後で領域を作れずに止まる
 pub(crate) fn unframed_step(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Option<Step>, End> {
-    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(sake::win::state("描くウィンドウが無い"))?;
-    if !window.border.painted() {
+    let paint = ctx.dll_mut().paints.get_mut(hwnd).ok_or(sake::win::state("描くウィンドウが無い"))?;
+    if !paint.border.painted() {
         return Ok(None);
     }
-    let update = window.update.clone();
+    let update = paint.update.clone();
     let region = super::exposure::frame_region(ctx, hwnd, &update)?;
     Ok(Some(frame_step(hwnd, region)))
 }

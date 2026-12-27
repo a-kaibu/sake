@@ -1,8 +1,9 @@
-//! 字句の並び。`#version` の行を先に読み、残りを前処理の字句の切り出しに渡す。
+//! 字句の並び。[`crate::source`] の読んだ残りを、Direct3D の翻訳器と同じ前処理に渡す。
 
-use sake_shader::preprocess::{Expander, Kind as Lexed, State, Stop, sealed};
+use sake_shader::preprocess::{Expander, Kind as Lexed, State, Stop, defined, sealed};
 
 use crate::Refused;
+use crate::source::prepared;
 
 /// 字句。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -27,66 +28,26 @@ pub(crate) enum Version {
     V120,
 }
 
-/// `#version` の行なら、その版。版の行は最初の行にだけ書け、`#` で始まる他の行は読まない。
-fn versioned(number: usize, line: &[u8]) -> Result<Option<Version>, Refused> {
-    let text = line.trim_ascii();
-    if text.first() != Some(&b'#') {
-        return Ok(None);
-    }
-    let Some(rest) = text.strip_prefix(b"#version ") else {
-        return Err(Refused::Directive);
-    };
-    if number != 0 {
-        return Err(Refused::Directive);
-    }
-    match rest.trim_ascii() {
-        b"110" => Ok(Some(Version::V110)),
-        b"120" => Ok(Some(Version::V120)),
-        _ => Err(Refused::Version),
-    }
-}
-
-/// 版と、版の行を空の行にしたソース。
-fn prepared(source: &[u8]) -> Result<(Version, Vec<u8>), Refused> {
-    let mut version = Version::default();
-    let mut kept = Vec::with_capacity(source.len());
-    let mut line = Vec::new();
-    let mut number = 0_usize;
-    let mut underscore = false;
-    for &byte in source {
-        if byte == 0 || (underscore && byte == b'_') {
-            return Err(Refused::Name);
-        }
-        underscore = byte == b'_';
-        if byte == b'\n' {
-            match versioned(number, &line)? {
-                Some(named) => version = named,
-                None => kept.append(&mut line),
-            }
-            line.clear();
-            kept.push(byte);
-            number = number.saturating_add(1);
-        } else {
-            line.push(byte);
-        }
-    }
-    match versioned(number, &line)? {
-        Some(named) => version = named,
-        None => kept.append(&mut line),
-    }
-    Ok((version, kept))
+/// 前処理の誤りの文 `errors` の断り。`#error` と知らない指令と `#include` は、GLSL でも必ず失敗する。
+fn refusal(errors: &[u8]) -> Refused {
+    let holds = |mark: &[u8]| errors.windows(mark.len()).any(|part| part == mark);
+    if holds(b": error: ") || holds(b"error X1504") || holds(b"error X1505") { Refused::Invalid } else { Refused::Directive }
 }
 
 /// ソースの版と字句。
 pub(crate) fn tokens(source: &[u8]) -> Result<(Version, Vec<Token>), Refused> {
     let (version, text) = prepared(source)?;
     let mut state = State::new(sealed(&text), b"shader", Vec::new(), false);
+    let number: &[u8] = if version == Version::V120 { b"120" } else { b"110" };
+    if !defined(&mut state, &[(b"__VERSION__".to_vec(), number.to_vec())]).is_ok_and(|sound| sound) {
+        return Err(Refused::Directive);
+    }
     let mut expander = Expander::default();
     let mut all = Vec::new();
     loop {
         let token = match expander.next(&mut state) {
             Ok(read) => read.token,
-            Err(Stop::Open(_) | Stop::Failed | Stop::Invalid | Stop::Long | Stop::Refused(_)) => return Err(Refused::Directive),
+            Err(Stop::Open(_) | Stop::Failed | Stop::Invalid | Stop::Long | Stop::Refused(_)) => return Err(refusal(&state.errors)),
         };
         let bytes = || state.sources.bytes(token.text).to_vec();
         all.push(match token.kind {
@@ -99,5 +60,5 @@ pub(crate) fn tokens(source: &[u8]) -> Result<(Version, Vec<Token>), Refused> {
             Lexed::String | Lexed::Quote => return Err(Refused::Syntax),
         });
     }
-    if state.errors.is_empty() { Ok((version, all)) } else { Err(Refused::Directive) }
+    if state.errors.is_empty() { Ok((version, all)) } else { Err(refusal(&state.errors)) }
 }

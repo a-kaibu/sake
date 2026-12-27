@@ -9,7 +9,7 @@ use super::cases::DwriteCase;
 use super::first::Work;
 use super::fonts::Word;
 use super::held::{face_at, kind_at};
-use super::measure::{Asked, Sizing, design_metrics, gdi_metrics, recommended, stretched};
+use super::measure::{Asked, Sizing, Unsnapped, design_metrics, gdi_metrics, recommended, stretched};
 use super::object::{Kind, Lent};
 use super::params::params;
 use super::text::{given, measured, read_items};
@@ -259,7 +259,8 @@ pub(super) fn get_recommended_rendering_mode(ctx: &mut Ctx<'_, '_, Dwrite>, (thi
 /// - 後: 画素に合わせた寸法 ([`gdi_metrics`]) の 10 語を書いて S_OK。大きさか比が 0 より大きくないか、行列が NaN を含めば全て 0 を書いて E_INVALIDARG。最後のエラーは変えない @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits, SingleBits, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_gdi_compatible_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, em, ratio, transform, out): (ComObject, SingleBits, SingleBits, Va, Va)) -> Result<Reply, End> {
-    let look = face_at(ctx, "IDWriteFontFace::GetGdiCompatibleMetrics", this.0)?.look;
+    const NAME: &str = "IDWriteFontFace::GetGdiCompatibleMetrics";
+    let look = face_at(ctx, NAME, this.0)?.look;
     let stretch = if transform.get() == 0 {
         Some(1.0)
     } else {
@@ -268,7 +269,17 @@ pub(super) fn get_gdi_compatible_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, e
             Err(reply) => return Ok(reply),
         }
     };
-    let metrics = stretch.and_then(|stretch| gdi_metrics(look.row.metrics, Sizing { em: em.0, ratio: ratio.0 }, stretch));
+    let metrics = if let Some(stretch) = stretch {
+        // VDMX の表は機械のファイルにしか無い。ファイルの無い書体は設計の寸法から合わせる (guest/dwface・dwedge の Windows の出力と一致)。
+        let vdmx = needs::machine_face(ctx, look).and_then(|(file, index)| file.table(index, *b"VDMX"));
+        match gdi_metrics(look.row.metrics, Sizing { em: em.0, ratio: ratio.0 }, stretch, vdmx) {
+            Ok(metrics) => Some(metrics),
+            Err(Unsnapped::Sizing) => None,
+            Err(Unsnapped::Table) => return Err(unsupported(NAME, DwriteCase::BrokenFontFile)),
+        }
+    } else {
+        None
+    };
     let result = if metrics.is_some() { S_OK } else { E_INVALIDARG };
     Ok(Reply::after(ctx.write_or_raise(out, &le_bytes(&metrics.absent_default(Absent::Omitted)))?, Reply::Return(result)))
 }

@@ -8,7 +8,7 @@ use sake_num::{Absent, OrAbsent as _};
 use crate::{Answer, Case, Failure, Files, Manner, Refusal};
 use crate::path::{Path, Special};
 use crate::shown::SocketKind;
-use crate::table::{Bound, Claim, Status, Target};
+use crate::table::{Bound, Claim, READABLE_NOW, Status, Target, WRITTEN_OUT};
 
 /// `bind` に渡す名前。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -182,7 +182,11 @@ impl<S: crate::store::Store> Files<S> {
             Some(name) => Some(self.named_socket(name, SocketKind::Datagram)?),
             None => None,
         };
-        Ok(self.table.mail_mut().send(Route { from: id, to }, data)?)
+        self.table.mail_mut().send(Route { from: id, to }, data)?;
+        if let Some(receiver) = to.or_else(|| self.table.mail().peer(id)) {
+            self.table.stir(receiver, READABLE_NOW);
+        }
+        Ok(())
     }
 
     /// 伝文を一つ受ける。
@@ -198,6 +202,9 @@ impl<S: crate::store::Store> Files<S> {
         let waits = !dontwait && !self.table.description(fd)?.opened.status.has(Status::NONBLOCK);
         let gone = self.table.mail().sender_gone(id);
         let got = self.table.mail_mut().receive(id, out, Taking { keep, waits })?;
+        if !keep && let Some(sender) = got.from {
+            self.table.stir(sender, WRITTEN_OUT);
+        }
         let from = match got.from {
             None => Vec::new(),
             Some(from) => gone.or_else(|| self.table.bound(from).map(|bound| bound.path.clone())).absent(Absent::Unset, Vec::new()),
@@ -255,14 +262,16 @@ impl<S: crate::store::Store> Files<S> {
             return Err(Failure::Unmeasured(Case::Outside));
         }
         if self.table.mail().holds(id) {
-            Ok(self.table.mail_mut().shutdown(id, shut)?)
+            self.table.mail_mut().shutdown(id, shut)?;
         } else if self.table.pairs().holds(id) {
-            Ok(self.table.pairs_mut().shutdown(id, shut)?)
+            self.table.pairs_mut().shutdown(id, shut)?;
+            self.table.stir_peer(id, u32::MAX);
         } else {
             let socket = self.table.socket_mut(id)?;
             socket.shut = socket.shut.and(shut);
-            Ok(())
         }
+        self.table.stir(id, u32::MAX);
+        Ok(())
     }
 
 }

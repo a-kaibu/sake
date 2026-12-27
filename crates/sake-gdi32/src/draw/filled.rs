@@ -54,7 +54,7 @@ fn loop_rows(target: &Target, loops: &Loops) -> Rows {
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, &Loops) -> Result<(), End>)]
 fn fill_loops(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, loops: &Loops) -> Result<(), End> {
     let brush = selected_brush(ctx, &target.dc)?;
-    let Some(pat) = pattern(ctx.dll(), api, brush, target)? else { return Ok(()) };
+    let Some(pat) = pattern(ctx.dll(), brush, target).map_err(|halt| stopped(api, halt))? else { return Ok(()) };
     fill_fixed_rows_pattern(ctx, target, &loop_rows(target, loops), &pat, Mixing::Alone)
 }
 

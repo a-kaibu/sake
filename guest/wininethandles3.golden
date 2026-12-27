@@ -1,0 +1,52 @@
+net=1!0
+connection=1!0
+connection80=1!0
+connection443=1!0
+v1=1!0
+verb-spaces=1 n=12!0 [put / HTTP/1.1<d><a><d><a>]
+v2=0!57
+verb-inner=0 n=7d0!6
+v3=1!0
+path-spaces=1 n=2b!0 [GET   /x   HTTP/1.1<d><a>Referer: http://r/<d><a><d><a>]
+r1=1!0
+r2=1!0
+r3=1!0
+r4=1!0
+url-r1=1 n=23!0 [http://example.invalid:8080/p/q?x#y<0>]
+url-r2=1 n=20!0 [https://example.invalid:80/a%20b<0>]
+url-r3=1 n=18!0 [https://example.invalid/<0>]
+url-r4=1 n=1b!0 [http://example.invalid:443/<0>]
+url-connection=0 n=0!2ef2
+url-net=0 n=0!2ef2
+url-w=1 n=23!0 [h<0>t<0>t<0>p<0>:<0>/<0>/<0>e<0>x<0>a<0>m<0>p<0>l<0>e<0>.<0>i<0>n<0>v<0>a<0>l<0>i<0>d<0>:<0>8<0>0<0>8<0>0<0>/<0>p<0>/<0>q<0>?<0>x<0>#<0>y<0><0><0>]
+url-small=0 n=24!7a
+agent-net=1 n=5!0 [agent<0>]
+agent-request=0 n=0!2ef2
+user-connection=1 n=4!0 [user<0>]
+password-connection=1 n=2!0 [pw<0>]
+user-request=1 n=4!0 [user<0>]
+flags-secure=1 n=4!0 v=0
+flags-option=1 n=4!0 v=0
+handle-type-connection=1 n=4!0 v=4
+tab=1!0
+name-tab=1!0
+tabs=1 n=32!0 [GET p/q?x#y HTTP/1.1<d><a>H-T: v<d><a>H-U: u u<d><a>H-V: 1<d><a><d><a>]
+wrequest=1!0
+wadd=1!0
+wraw=1 n=aa i=0!0 [POST /w<e3><81><201a> HTTP/1.1<d><a>Referer: http://ref/<d><a>Accept: text/html<d><a>H-W: <e3><81><201a><e3><81><201e><d><a>H-X: 2<d><a><d><a>] next=0
+wraw-short=0 n=ac i=0!7a
+wraw-zero=0 n=ac i=0!7a
+wcustom=1 n=c i=1!0 [<e3><81><201a><e3><81><201e>] next=0
+wcustom-small=0 n=e i=0!7a
+wcustom-exact=0 n=4 i=1!7a
+wcustom-fit=1 n=2 i=1!0 [2] next=0
+wnumber=1 n=4 i=1!0 [<2><0>] next=78
+a-of-wide=1 n=55!0 [POST /w<e3><81><82> HTTP/1.1<d><a>Referer: http://ref/<d><a>Accept: text/html<d><a>H-W: <e3><81><82><e3><81><84><d><a>H-X: 2<d><a><d><a>]
+a-exact=0 n=2 i=0!7a
+a-below=0 n=0 i=0!57
+a-above=0 n=7 i=0!7a
+a-long=0 n=7 i=0!7a
+a-exact-raw=0 n=56 i=0!7a
+a-exact-number=0 n=4 i=0!7a
+close-junk=0!6
+close-net=1!0

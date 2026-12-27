@@ -106,10 +106,10 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, form: Hwnd, owner: Hwnd) -> Resu
     let active = super::group::active_root(ctx, form).map_err(|case| unsupported(API, case))?;
     let child = if active.is_none() { shown_child(ctx.dll(), form).map_err(|case| unsupported(API, case))? } else { None };
     let row = super::menu::init::has_row(ctx.dll(), form);
-    let window = ctx.dll_mut().windows.get_mut(form).ok_or(state("見せるウィンドウが無い"))?;
-    owned_case(window.style, window.size_pending, others).map_err(|case| unsupported(API, case))?;
-    window.size_pending = false;
-    let client = window.client();
+    let window = ctx.dll().window(form.0).ok_or(state("見せるウィンドウが無い"))?;
+    let (style, client) = (window.style, window.client());
+    owned_case(style, ctx.dll().marks.size_pending(form), others).map_err(|case| unsupported(API, case))?;
+    ctx.dll_mut().marks.set_size_pending(form, false);
     let (width, height) = client.size();
     let values = |hwnd, message, wparam, lparam| Step::Send(Send::values(hwnd, Words { message, wparam, lparam }));
     let mut steps = vec![values(form, WM_SHOWWINDOW, 1, 0)];

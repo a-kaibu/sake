@@ -273,14 +273,15 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
 fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     let Holder { hwnd, parent, style, visible: _ } = holder;
     let split = model::style(style);
-    if !super::measured_style(split.rest & !(LVS_SHAREIMAGELISTS | LVS_EDITLABELS), LVS_REPORT) {
+    if !super::measured_style(split.rest & !(LVS_SHAREIMAGELISTS | LVS_EDITLABELS | LVS_NOCOLUMNHEADER | LVS_NOSORTHEADER), LVS_REPORT) {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }
     let window = ctx.dll().window(hwnd.0).ok_or(sake::win::state("作るウィンドウが無い"))?;
     let id = super::super::family::menu_field(window.family, None);
     let wide_window = ctx.dll().inherited.get(&hwnd).is_some_and(Inherited::made_wide);
     let images = images::Images { shared: split.rest & LVS_SHAREIMAGELISTS != 0, ..images::Images::default() };
-    let list = ListView { images, wide_window, single: split.single, id, parent: parent.0, edit_labels: split.rest & LVS_EDITLABELS != 0, top: Some(0), line: RowHeight::DEFAULT.0, ..ListView::default() };
+    let headless = split.rest & LVS_NOCOLUMNHEADER != 0;
+    let list = ListView { headless, images, wide_window, single: split.single, id, parent: parent.0, edit_labels: split.rest & LVS_EDITLABELS != 0, top: Some(0), line: RowHeight::DEFAULT.0, ..ListView::default() };
     ctx.dll_mut().inherited.insert(hwnd, Inherited::List(list));
     let ask = Step::Send(Send { hwnd: parent, message: WM_NOTIFYFORMAT, wparam: Param::Value(hwnd.0), lparam: Param::Value(NF_QUERY), check: Check::Answer });
     let state = Step::Send(Send { hwnd: parent, message: WM_QUERYUISTATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Equals(0) });

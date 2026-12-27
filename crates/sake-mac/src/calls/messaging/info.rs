@@ -7,6 +7,7 @@ use sake_mac_core::calendar;
 use sake_mac_core::foundation::library::Info;
 use sake_mac_core::foundation::log::Line;
 use sake_mac_core::foundation::string;
+use sake_num::{Absent, OrAbsent as _};
 use sake_process::input::Input;
 use sake_x64::{Cpu, Reg};
 
@@ -23,6 +24,19 @@ pub(super) struct Shared {
     process: u64,
     /// `+mainBundle` のオブジェクト (無ければ 0)。
     bundle: u64,
+}
+
+impl Messaging {
+    /// プロセスの名前の UTF-16。
+    pub(super) fn program_units(&self) -> Vec<u16> {
+        String::from_utf8_lossy(&self.shared.program).encode_utf16().collect()
+    }
+
+    /// 実行ファイルの道 `path` の最後をプロセスの名前にする。
+    pub(crate) fn named(mut self, path: &[u8]) -> Messaging {
+        self.shared.program = path.rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, path).to_vec();
+        self
+    }
 }
 
 const fn argument() -> Stop {

@@ -76,6 +76,7 @@ const fn reason(refused: Refused) -> &'static str {
         Refused::NotNumber => "スライダーの値は数",
         Refused::BehindSheet => "シートが出ている窓の部品は押せない",
         Refused::ListOpen => "一覧が開いている間は、その一覧の項目だけ押せる",
+        Refused::MenuOpen => "メニューが開いている間は、そのメニューの項目だけ押せる",
         Refused::Caret => "アプリが文字を入れた欄は、打った文字の入る所を macOS で測っていない",
     }
 }
@@ -126,8 +127,10 @@ impl<H: Clock + Console + Control> Screen for Running<H> {
         self.process.press(id.0).map_err(|refused| reason(refused).to_owned())
     }
 
-    fn choose(&mut self, _: u32) -> Result<(), String> {
-        Err("Mac の画面にはメニューの行が無い".to_owned())
+    fn choose(&mut self, downs: u32) -> Result<(), String> {
+        // (下向きの矢印を `downs` 回押すと、選んでいない一覧の `downs` 番目の項目を選ぶ)
+        let index = downs.checked_sub(1).ok_or_else(|| reason(Refused::NotPressable).to_owned())?;
+        self.process.choose_menu(index).map_err(|refused| reason(refused).to_owned())
     }
 
     fn type_text(&mut self, units: &[u16]) -> Result<(), String> {

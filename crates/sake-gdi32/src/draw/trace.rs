@@ -121,7 +121,7 @@ fn trail(api: &'static str, nib: &Nib, target: &Target, figures: &[Figure]) -> R
 pub(super) fn enclose(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, tracer: Option<&Tracer>, phase: Phase, figures: &[Figure], inside: &Rows) -> Result<(), End> {
     let target = canvas.target();
     let brush = selected_brush(ctx, &target.dc)?;
-    let fill = pattern(ctx.dll(), api, brush, target)?;
+    let fill = pattern(ctx.dll(), brush, target).map_err(|halt| stopped(api, halt))?;
     let Some(pat) = fill else {
         return match tracer {
             Some(tracer) => trace(ctx, api, canvas, tracer, phase, figures),

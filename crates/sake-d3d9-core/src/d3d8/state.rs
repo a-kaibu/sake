@@ -12,6 +12,10 @@ use sake_num::{Absent, OrAbsent, host_len};
 
 include!(concat!(env!("OUT_DIR"), "/d3d8_state.rs"));
 
+mod fixed_key;
+
+pub use self::fixed_key::Fixed;
+
 /// 描画の状態の番号の数。
 pub const RENDER_STATES: u32 = 256;
 /// テクスチャの段の数。
@@ -129,39 +133,6 @@ impl Key {
         match self {
             Key::Texture(_) | Key::Stream(_) | Key::Indices => words.first().copied().filter(|object| *object != 0),
             Key::Render(_) | Key::Stage(..) | Key::Transform(_) | Key::Material | Key::Viewport | Key::Light(_) | Key::LightOn(_) | Key::Plane(_) | Key::VertexShader | Key::PixelShader | Key::VertexConstant(_) | Key::PixelConstant(_) | Key::Palette => None,
-        }
-    }
-}
-
-/// 値がオブジェクトを持たない状態の番号。持つ状態は留めを数える所で据える。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Fixed {
-    /// 変換の行列。
-    Transform(u32),
-    /// 材質。
-    Material,
-    /// ビューポート。
-    Viewport,
-    /// 光。
-    Light(u32),
-    /// 光を点けているか。
-    LightOn(u32),
-    /// 切り取りの面。
-    Plane(u32),
-    /// 今のパレットの番号。
-    Palette,
-}
-
-impl From<Fixed> for Key {
-    fn from(fixed: Fixed) -> Self {
-        match fixed {
-            Fixed::Transform(index) => Key::Transform(index),
-            Fixed::Material => Key::Material,
-            Fixed::Viewport => Key::Viewport,
-            Fixed::Light(index) => Key::Light(index),
-            Fixed::LightOn(index) => Key::LightOn(index),
-            Fixed::Plane(index) => Key::Plane(index),
-            Fixed::Palette => Key::Palette,
         }
     }
 }
