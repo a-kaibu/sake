@@ -4,6 +4,7 @@
 mod tests;
 
 use sake_num::Clamped as _;
+use sake_raster::gdi::map::Bits;
 use sake_raster::gdi::path::{Bracket, Path, Recording};
 use sake_raster::geom::Point;
 use sake_winapi::args::{DataLength, Hdc, Number};
@@ -22,8 +23,18 @@ const TRUE: u32 = 1;
 /// `GetPath` の失敗の答え、-1。
 const NO_PATH: u32 = 0xFFFF_FFFF;
 
-/// DC の表とゲストのメモリ。
+/// DC の表と呼んだプログラムの幅。
+pub struct Altering<'a> {
+    /// DC の表。
+    pub dcs: &'a mut dyn Paths,
+    /// プログラムの幅。
+    pub bits: Bits,
+}
+
+/// DC の表とゲストのメモリと呼んだプログラムの幅。
 pub struct Reading<'a> {
+    /// プログラムの幅。
+    pub bits: Bits,
     /// DC の表。
     pub dcs: &'a mut dyn Paths,
     /// ゲストのメモリ。
@@ -35,18 +46,28 @@ const fn null_dc() -> Answer {
     Answer::fail(WinError::INVALID_HANDLE, FALSE)
 }
 
+/// 失敗の答え `value`。x64 だけが最後のエラーを `error` にし、32 ビットは変えない。
+const fn failed(bits: Bits, error: WinError, value: u32) -> Answer {
+    match bits {
+        Bits::Wide => Answer::fail(error, value),
+        Bits::Narrow => Answer::new(value),
+    }
+}
+
 /// DC でないハンドル。
 fn not_dc() -> Halt {
     Halt::Refused(Gdi32Case::NotDc.into())
 }
 
-/// DC `dc` のパスを `change` で替える。真なら TRUE、偽なら最後のエラーを変えずに FALSE。
-fn alter(dcs: &mut dyn Paths, dc: Hdc, change: impl FnOnce(&mut Bracket) -> bool) -> Result<Answer, Halt> {
+/// DC `dc` のパスを `change` で替える。真なら TRUE、偽なら FALSE で、x64 は最後のエラーを `ERROR_CAN_NOT_COMPLETE` にする。
+fn alter(
+    state: Altering<'_>, dc: Hdc, change: impl FnOnce(&mut Bracket) -> bool,
+) -> Result<Answer, Halt> {
     if dc.0 == 0 {
         return Ok(null_dc());
     }
-    let path = dcs.path_mut(dc).ok_or_else(not_dc)?;
-    Ok(Answer::new(if change(path) { TRUE } else { FALSE }))
+    let path = state.dcs.path_mut(dc).ok_or_else(not_dc)?;
+    Ok(if change(path) { Answer::new(TRUE) } else { failed(state.bits, WinError::CAN_NOT_COMPLETE, FALSE) })
 }
 
 /// `BeginPath`: 前のパスか記録を捨て、記録を始める。
@@ -54,8 +75,8 @@ fn alter(dcs: &mut dyn Paths, dc: Hdc, change: impl FnOnce(&mut Bracket) -> bool
 /// # Errors
 ///
 /// DC でないハンドル。
-pub fn begin_path(dcs: &mut dyn Paths, (dc,): (Hdc,)) -> Result<Answer, Halt> {
-    alter(dcs, dc, |path| {
+pub fn begin_path(state: Altering<'_>, (dc,): (Hdc,)) -> Result<Answer, Halt> {
+    alter(state, dc, |path| {
         path.begin();
         true
     })
@@ -66,8 +87,8 @@ pub fn begin_path(dcs: &mut dyn Paths, (dc,): (Hdc,)) -> Result<Answer, Halt> {
 /// # Errors
 ///
 /// DC でないハンドル。
-pub fn end_path(dcs: &mut dyn Paths, (dc,): (Hdc,)) -> Result<Answer, Halt> {
-    alter(dcs, dc, Bracket::end)
+pub fn end_path(state: Altering<'_>, (dc,): (Hdc,)) -> Result<Answer, Halt> {
+    alter(state, dc, Bracket::end)
 }
 
 /// `AbortPath`: パスか記録を捨てる。無くても TRUE。
@@ -75,8 +96,8 @@ pub fn end_path(dcs: &mut dyn Paths, (dc,): (Hdc,)) -> Result<Answer, Halt> {
 /// # Errors
 ///
 /// DC でないハンドル。
-pub fn abort_path(dcs: &mut dyn Paths, (dc,): (Hdc,)) -> Result<Answer, Halt> {
-    alter(dcs, dc, |path| {
+pub fn abort_path(state: Altering<'_>, (dc,): (Hdc,)) -> Result<Answer, Halt> {
+    alter(state, dc, |path| {
         *path = Bracket::None;
         true
     })
@@ -87,8 +108,8 @@ pub fn abort_path(dcs: &mut dyn Paths, (dc,): (Hdc,)) -> Result<Answer, Halt> {
 /// # Errors
 ///
 /// DC でないハンドル。
-pub fn close_figure(dcs: &mut dyn Paths, (dc,): (Hdc,)) -> Result<Answer, Halt> {
-    alter(dcs, dc, |path| path.recording().map(Recording::close).is_some())
+pub fn close_figure(state: Altering<'_>, (dc,): (Hdc,)) -> Result<Answer, Halt> {
+    alter(state, dc, |path| path.recording().map(Recording::close).is_some())
 }
 
 /// `FlattenPath`: できたパスの曲線を折れ線にする。できたパスが無ければ FALSE。
@@ -96,12 +117,15 @@ pub fn close_figure(dcs: &mut dyn Paths, (dc,): (Hdc,)) -> Result<Answer, Halt> 
 /// # Errors
 ///
 /// DC でないハンドル。
-pub fn flatten_path(dcs: &mut dyn Paths, (dc,): (Hdc,)) -> Result<Answer, Halt> {
-    alter(dcs, dc, |path| path.finished_mut().map(Path::flatten).is_some())
+pub fn flatten_path(state: Altering<'_>, (dc,): (Hdc,)) -> Result<Answer, Halt> {
+    alter(state, dc, |path| path.finished_mut().map(Path::flatten).is_some())
 }
 
-/// `GetPath`: できたパスの点 (論理の座標) と型を書き、点の数を返す。`count` が 0 なら数だけを返す。できたパスが無い、`count` が
-/// 点の数より小さい、書けない出力先なら -1 で、どちらの出力先も変えない。
+/// `GetPath`: できたパスの点 (論理の座標) と型を書き、点の数を返す。
+///
+/// `count` が 0 なら数だけを返す。NULL の DC、できたパスが
+/// 無い、`count` が点の数より小さい、書けない出力先なら -1 で、どちらの出力先も変えない。x64 は最後のエラーを、できたパスが無ければ
+/// `ERROR_CAN_NOT_COMPLETE`、NULL の DC と小さすぎる `count` なら `ERROR_INVALID_PARAMETER` にする。
 ///
 /// # Errors
 ///
@@ -109,16 +133,18 @@ pub fn flatten_path(dcs: &mut dyn Paths, (dc,): (Hdc,)) -> Result<Answer, Halt> 
 pub fn get_path(mut state: Reading<'_>, (dc, points, types, count): (Hdc, Va, Va, DataLength)) -> Result<Answer, Halt> {
     let none = Answer::new(NO_PATH);
     if dc.0 == 0 {
-        return Ok(none);
+        return Ok(failed(state.bits, WinError::INVALID_PARAMETER, NO_PATH));
     }
-    let Some(path) = state.dcs.path(dc).ok_or_else(not_dc)?.finished() else { return Ok(none) };
+    let Some(path) = state.dcs.path(dc).ok_or_else(not_dc)?.finished() else {
+        return Ok(failed(state.bits, WinError::CAN_NOT_COMPLETE, NO_PATH));
+    };
     let found = path.points();
     let have = u32::clamped(found.len());
     if count.0 == 0 {
         return Ok(Answer::new(have));
     }
     if count.0.cast_signed() < 0 || count.0 < have {
-        return Ok(none);
+        return Ok(failed(state.bits, WinError::INVALID_PARAMETER, NO_PATH));
     }
     let map = state.dcs.placement(dc).ok_or_else(not_dc)?.map();
     let mut spots = Vec::new();
@@ -158,14 +184,14 @@ pub fn set_miter_limit(mut state: Reading<'_>, (dc, limit, old): (Hdc, Number, V
     Ok(Answer::new(TRUE))
 }
 
-/// `GetMiterLimit`: 留め継ぎの限りを書く。
+/// `GetMiterLimit`: 留め継ぎの限りを書く。NULL の DC なら FALSE で、x64 は最後のエラーを `ERROR_INVALID_PARAMETER` にする。
 ///
 /// # Errors
 ///
 /// DC でないハンドル。
 pub fn get_miter_limit(mut state: Reading<'_>, (dc, out): (Hdc, Va)) -> Result<Answer, Halt> {
     if dc.0 == 0 {
-        return Ok(Answer::new(FALSE));
+        return Ok(failed(state.bits, WinError::INVALID_PARAMETER, FALSE));
     }
     let limit = state.dcs.attributes(dc).ok_or_else(not_dc)?.miter().bits();
     let written = state.guest.write(out, &limit.to_le_bytes()).is_ok();

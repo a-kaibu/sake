@@ -11,7 +11,7 @@ use super::draw::{Stroke, fill_path, geometric_nib, path_to_region, select_clip_
 use super::pen::{PS_GEOMETRIC, PS_NULL};
 use super::{Gdi, Hgdi};
 use sake_gdi32_core::paths::Paths;
-use sake_gdi32_core::paths::calls::{self, Reading};
+use sake_gdi32_core::paths::calls::{self, Altering, Reading};
 use sake::end::End;
 use sake::win::step::Guest;
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -40,15 +40,17 @@ pub static APIS: [Api; 14] = [
 ];
 
 /// 状態の関数が借りる DC の表。
-fn table<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> &'a mut dyn Paths {
-    ctx.dll_mut()
+fn table<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Altering<'a> {
+    let bits = crate::mapping::bits(ctx);
+    Altering { dcs: ctx.dll_mut(), bits }
 }
 
 /// 状態の関数が借りる DC の表とゲストのメモリ。
 fn reading<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Reading<'a> {
+    let bits = crate::mapping::bits(ctx);
     let process = ctx.core().process;
     let (gdi, _, _, env) = ctx.layers();
-    Reading { dcs: gdi, guest: Guest::new(env, process) }
+    Reading { bits, dcs: gdi, guest: Guest::new(env, process) }
 }
 
 impl Paths for Gdi {

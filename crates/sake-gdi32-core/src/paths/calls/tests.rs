@@ -6,7 +6,7 @@ use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_raster::gdi::figure::{Figure, Segment};
-use sake_raster::gdi::map::Mapping;
+use sake_raster::gdi::map::{Bits, Mapping};
 use sake_winapi::guest::Guest;
 
 use super::*;
@@ -67,6 +67,10 @@ fn memory() -> BTreeMap<u32, u8> {
     (POINTS.get()..POINTS.get().wrapping_add(64)).chain(TYPES.get()..TYPES.get().wrapping_add(8)).map(|at| (at, 0)).collect()
 }
 
+fn narrow(one: &mut One) -> Altering<'_> {
+    Altering { dcs: one, bits: Bits::Narrow }
+}
+
 /// 記録の途中のパスへ、`from` から `to` への線を足す。
 fn line(one: &mut One, from: (i32, i32), to: (i32, i32)) {
     let at = |(x, y): (i32, i32)| (i64::from(x).saturating_mul(16), i64::from(y).saturating_mul(16));
@@ -76,7 +80,7 @@ fn line(one: &mut One, from: (i32, i32), to: (i32, i32)) {
 
 /// `GetPath` を大きさ `count` で呼ぶ。
 fn got(one: &mut One, memory: &mut BTreeMap<u32, u8>, count: u32) -> Result<Answer, Halt> {
-    get_path(Reading { dcs: one, guest: Guest::new(memory, process()) }, (DC, POINTS, TYPES, DataLength(count)))
+    get_path(Reading { bits: Bits::Narrow, dcs: one, guest: Guest::new(memory, process()) }, (DC, POINTS, TYPES, DataLength(count)))
 }
 
 proptest! {
@@ -87,20 +91,20 @@ proptest! {
         prop_assume!(a != b);
         let mut one = One::new();
         let mut memory = memory();
-        prop_assert_eq!(end_path(&mut one, (DC,)), Ok(Answer::new(FALSE)));
-        prop_assert_eq!(close_figure(&mut one, (DC,)), Ok(Answer::new(FALSE)));
-        prop_assert_eq!(begin_path(&mut one, (DC,)), Ok(Answer::new(TRUE)));
+        prop_assert_eq!(end_path(narrow(&mut one), (DC,)), Ok(Answer::new(FALSE)));
+        prop_assert_eq!(close_figure(narrow(&mut one), (DC,)), Ok(Answer::new(FALSE)));
+        prop_assert_eq!(begin_path(narrow(&mut one), (DC,)), Ok(Answer::new(TRUE)));
         line(&mut one, a, b);
-        prop_assert_eq!(close_figure(&mut one, (DC,)), Ok(Answer::new(TRUE)));
-        prop_assert_eq!(end_path(&mut one, (DC,)), Ok(Answer::new(TRUE)));
-        prop_assert_eq!(flatten_path(&mut one, (DC,)), Ok(Answer::new(TRUE)));
+        prop_assert_eq!(close_figure(narrow(&mut one), (DC,)), Ok(Answer::new(TRUE)));
+        prop_assert_eq!(end_path(narrow(&mut one), (DC,)), Ok(Answer::new(TRUE)));
+        prop_assert_eq!(flatten_path(narrow(&mut one), (DC,)), Ok(Answer::new(TRUE)));
         prop_assert_eq!(got(&mut one, &mut memory, 0), Ok(Answer::new(2)));
         prop_assert_eq!(got(&mut one, &mut memory, 1), Ok(Answer::new(NO_PATH)));
         prop_assert_eq!(got(&mut one, &mut memory, 8), Ok(Answer::new(2)));
         let read = Guest::new(&mut memory, process()).read::<16>(POINTS).expect("点");
         let expected: Vec<u8> = [a.0, a.1, b.0, b.1].into_iter().flat_map(i32::to_le_bytes).collect();
         prop_assert_eq!(read.as_slice(), expected.as_slice());
-        prop_assert_eq!(abort_path(&mut one, (DC,)), Ok(Answer::new(TRUE)));
+        prop_assert_eq!(abort_path(narrow(&mut one), (DC,)), Ok(Answer::new(TRUE)));
         prop_assert_eq!(got(&mut one, &mut memory, 8), Ok(Answer::new(NO_PATH)));
     }
 
@@ -110,16 +114,18 @@ proptest! {
     fn the_miter_limit_is_kept(limit in 0.0f32..50.0) {
         let mut one = One::new();
         let mut memory = memory();
-        let set = set_miter_limit(Reading { dcs: &mut one, guest: Guest::new(&mut memory, process()) }, (DC, Number(limit.to_bits()), POINTS));
+        let set = set_miter_limit(Reading { bits: Bits::Narrow, dcs: &mut one, guest: Guest::new(&mut memory, process()) }, (DC, Number(limit.to_bits()), POINTS));
         prop_assert_eq!(set, Ok(Answer::new(u32::from(limit >= 1.0))));
-        let unwritable = get_miter_limit(Reading { dcs: &mut one, guest: Guest::new(&mut memory, process()) }, (DC, Va::new(0x9000)));
+        let unwritable = get_miter_limit(Reading { bits: Bits::Narrow, dcs: &mut one, guest: Guest::new(&mut memory, process()) }, (DC, Va::new(0x9000)));
         prop_assert_eq!(unwritable, Ok(Answer::new(FALSE)));
-        let read = get_miter_limit(Reading { dcs: &mut one, guest: Guest::new(&mut memory, process()) }, (DC, POINTS));
+        let read = get_miter_limit(Reading { bits: Bits::Narrow, dcs: &mut one, guest: Guest::new(&mut memory, process()) }, (DC, POINTS));
         prop_assert_eq!(read, Ok(Answer::new(TRUE)));
         let kept = Guest::new(&mut memory, process()).read::<4>(POINTS).expect("限り");
         let expected = if limit >= 1.0 { limit } else { 10.0 };
         prop_assert_eq!(f32::from_le_bytes(kept).to_bits(), expected.to_bits());
-        prop_assert_eq!(begin_path(&mut one, (Hdc(0),)), Ok(Answer::fail(WinError::INVALID_HANDLE, FALSE)));
-        prop_assert_eq!(begin_path(&mut one, (Hdc(9),)), Err(Halt::Refused(Gdi32Case::NotDc.into())));
+        prop_assert_eq!(begin_path(narrow(&mut one), (Hdc(0),)), Ok(Answer::fail(WinError::INVALID_HANDLE, FALSE)));
+        prop_assert_eq!(begin_path(narrow(&mut one), (Hdc(9),)), Err(Halt::Refused(Gdi32Case::NotDc.into())));
+        let wide = end_path(Altering { dcs: &mut one, bits: Bits::Wide }, (DC,));
+        prop_assert_eq!(wide, Ok(Answer::fail(WinError::CAN_NOT_COMPLETE, FALSE)));
     }
 }
