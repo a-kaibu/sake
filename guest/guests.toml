@@ -11959,6 +11959,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "comarshal"
+about = "ole32: インターフェイスの受け渡しの参照の数と流れの位置のゲスト (`guest/comarshal.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "cocls"
 about = "ole32 のクラスのオブジェクトの登録のゲスト (`guest/cocls.c`)。"
 golden = true

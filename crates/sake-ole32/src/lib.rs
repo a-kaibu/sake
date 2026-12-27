@@ -17,6 +17,7 @@ mod needs;
 mod propvariant;
 mod security;
 pub mod stream;
+mod marshal;
 mod taskbar;
 mod wmi;
 
@@ -26,7 +27,7 @@ mod proofs;
 use sake::win::leaf::{Hooks, OleSteps};
 
 /// 土台が受けた、オブジェクトの関数の戻りの続き。
-const HOOKS: Hooks = Hooks { ole: Some(OleSteps { error_info: errinfo::returned, class_object: classobj::returned }), ..Hooks::NONE };
+const HOOKS: Hooks = Hooks { ole: Some(OleSteps { error_info: errinfo::returned, class_object: classobj::returned, marshal: marshal::returned }), ..Hooks::NONE };
 
 sake::win::leaf::leaf!(Ole32, interfaces INTERFACES, hooks HOOKS);
 
@@ -50,6 +51,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &errinfo::APIS,
     &guidtext::APIS,
     &malloc::APIS,
+    &marshal::APIS,
     &propvariant::APIS,
     &security::APIS,
     &stream::APIS,
