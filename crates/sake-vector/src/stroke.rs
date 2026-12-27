@@ -39,6 +39,53 @@ pub struct Stroke {
     /// 点と間の長さ (線の幅の倍数)。
     #[save(8)]
     pub dashes: Vec<u32>,
+    /// 線の変換の種類 (D2D1_STROKE_TRANSFORM_TYPE)。ID2D1Factory の書式は普通。
+    #[save(9)]
+    pub transform: Transformed,
+}
+
+/// 線の太さが変換を受ける仕方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Transformed {
+    /// 太さも図形と同じ変換を受ける。
+    #[save(1)]
+    Normal,
+    /// 太さは世界の変換を受けない。
+    #[save(2)]
+    Fixed,
+    /// 変換や太さによらず 1 画素。
+    #[save(3)]
+    Hairline,
+}
+
+impl Transformed {
+    /// D2D1_STROKE_TRANSFORM_TYPE の番号 `number` の種類。
+    ///
+    /// # 契約
+    /// - 拒む: 知らない番号は `None`
+    /// - 後: 番号の種類 @test(sake::guests d2dfixed::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn of(number: u32) -> Option<Transformed> {
+        match number {
+            0 => Some(Transformed::Normal),
+            1 => Some(Transformed::Fixed),
+            2 => Some(Transformed::Hairline),
+            _ => None,
+        }
+    }
+
+    /// D2D1_STROKE_TRANSFORM_TYPE の番号。
+    ///
+    /// # 契約
+    /// - 後: [`Transformed::of`] の逆 @test(sake::guests d2dfixed::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn number(self) -> u32 {
+        match self {
+            Transformed::Normal => 0,
+            Transformed::Fixed => 1,
+            Transformed::Hairline => 2,
+        }
+    }
 }
 
 /// 決まった点線 `style` の点と間の長さ。
@@ -78,7 +125,7 @@ impl Stroke {
     #[must_use]
     pub fn new([start, end, dash, join, miter, style, offset]: Properties, custom: Vec<u32>) -> Stroke {
         let dashes = pattern(style).map(|dashes| dashes.iter().map(|dash| dash.bits()).collect()).absent(Absent::NotFound, custom);
-        Stroke { start, end, dash, join, miter: Real::from_bits(miter), style, offset: Real::from_bits(offset), dashes }
+        Stroke { start, end, dash, join, miter: Real::from_bits(miter), style, offset: Real::from_bits(offset), dashes, transform: Transformed::Normal }
     }
 }
 

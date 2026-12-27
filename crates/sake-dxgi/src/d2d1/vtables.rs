@@ -10,13 +10,13 @@ pub use self::targets::{
     ID2D1GRADIENTSTOPCOLLECTION, ID2D1HWNDRENDERTARGET, ID2D1LINEARGRADIENTBRUSH, ID2D1SOLIDCOLORBRUSH,
 };
 use super::device::create_device;
-use super::factory::{create_drawing_state_block, create_ellipse_geometry, create_geometry_group, create_path_geometry, create_rectangle_geometry, create_rounded_rectangle_geometry, create_stroke_style, create_transformed_geometry, get_desktop_dpi, get_factory, reload_system_metrics};
+use super::factory::{create_drawing_state_block, create_ellipse_geometry, create_geometry_group, create_path_geometry, create_rectangle_geometry, create_rounded_rectangle_geometry, create_stroke_style, create_stroke_style1, create_transformed_geometry, get_desktop_dpi, get_factory, reload_system_metrics};
 use super::layout::{current_transform, draw_strikethrough, draw_underline, pixels_per_dip, query_renderer, renderer_glyph_run, snapping_disabled};
 use super::geometry::{get_ellipse, get_fill_mode, get_rect, get_rounded_rect, get_source_geometries, get_source_geometry, get_source_geometry_count, get_transform};
 use super::object::{add_ref, query_interface, release};
 use super::sink::{add_arc, add_bezier, add_beziers, add_line, add_lines, add_quadratic_bezier, add_quadratic_beziers, begin_figure, close, end_figure, get_figure_count, get_segment_count, open, set_fill_mode, set_segment_flags};
 use super::straight::create_surface_target;
-use super::style::{get_dash_cap, get_dash_offset, get_dash_style, get_dashes, get_dashes_count, get_description, get_end_cap, get_line_join, get_miter_limit, get_start_cap, get_text_rendering_params, set_block_params, set_description};
+use super::style::{get_dash_cap, get_dash_offset, get_dash_style, get_dashes, get_dashes_count, get_description, get_end_cap, get_line_join, get_miter_limit, get_start_cap, get_text_rendering_params, get_transform_type, set_block_params, set_description};
 use super::target::create_hwnd_render_target;
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
@@ -62,8 +62,8 @@ pub static ID2D1FACTORY2: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDxgiSurfaceRenderTarget", create_surface_target)),
         Slot::Missing("ID2D1Factory2::CreateDCRenderTarget"),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice", create_device)),
-        Slot::Missing("ID2D1Factory2::CreateStrokeStyle1"),
-        Slot::Missing("ID2D1Factory2::CreatePathGeometry1"),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateStrokeStyle1", create_stroke_style1)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreatePathGeometry1", create_path_geometry)),
         Slot::Missing("ID2D1Factory2::CreateDrawingStateBlock1"),
         Slot::Missing("ID2D1Factory2::CreateGdiMetafile"),
         Slot::Missing("ID2D1Factory2::RegisterEffectFromStream"),
@@ -299,7 +299,7 @@ pub static ID2D1STROKESTYLE1: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetDashStyle", get_dash_style)),
         Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetDashesCount", get_dashes_count)),
         Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetDashes", get_dashes)),
-        Slot::Missing("ID2D1StrokeStyle1::GetStrokeTransformType"),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetStrokeTransformType", get_transform_type)),
     ],
 };
 

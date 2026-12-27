@@ -79,8 +79,10 @@ impl Target {
     /// # 契約
     /// - 後: 残っている切り抜きの中に、今の変換と滑らかさで描く @test(sake::guests d2dpaint::the_default_host_matches_windows)
     pub(super) fn canvas(&self) -> Canvas {
-        let matrix = super::cover::device(reals(self.state.matrix), self.dots);
-        Canvas { pixels: self.pixels, area: self.queue.room(Area::whole(self.pixels.into())), matrix, smooth: self.state.smoothing == 0 }
+        let world = reals(self.state.matrix);
+        let matrix = super::cover::device(world, self.dots);
+        let scale = super::cover::device(sake_vector::matrix::IDENTITY, self.dots);
+        Canvas { pixels: self.pixels, area: self.queue.room(Area::whole(self.pixels.into())), matrix, world, scale, smooth: self.state.smoothing == 0 }
     }
 }
 
@@ -449,7 +451,7 @@ fn shown(image: &Image, client: [u32; 2]) -> Result<Option<Vec<u8>>, D2d1Case> {
     let mut stretched = Image::new(client, Format { code: BGRA, alpha: IGNORED }).ok_or(D2d1Case::HugeImage)?;
     let one = Real::ONE;
     let matrix = [one, Real::ZERO, Real::ZERO, one, Real::ZERO, Real::ZERO];
-    let canvas = Canvas { pixels: client, area: Area::whole(client.into()), matrix, smooth: true };
+    let canvas = Canvas { pixels: client, area: Area::whole(client.into()), matrix, world: matrix, scale: matrix, smooth: true };
     let [width, height] = client.map(count);
     let drawing = Drawing { image: image.clone(), scale: [one, one], opacity: one, linear: true, opaque: true };
     if let Some((placed, source)) = spread(&canvas, drawing, Some([Real::ZERO, Real::ZERO, width, height]), None)? {

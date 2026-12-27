@@ -103,6 +103,18 @@ void entry(void) {
         release(square);
         release(dashed);
     }
+    /* 描画先の外まで伸びる斜めの線と、中で終わる線。 */
+    for (i = 0; i < 4; i++) {
+        static const float ends[4][5] = {
+            {4.0f, 2.0f, 40.0f, 26.0f, 2.0f},
+            {4.0f, 2.0f, 40.0f, 26.0f, 1.0f},
+            {4.0f, 2.0f, 22.0f, 14.0f, 2.0f},
+            {-8.0f, -6.0f, 22.0f, 14.0f, 1.0f},
+        };
+        start();
+        SLOT(LINEFN, target, TARGET_DRAW_LINE)(target, bits(ends[i][0]), bits(ends[i][1]), bits(ends[i][2]), bits(ends[i][3]), half, bits(ends[i][4]), NULL);
+        show("line", end(target));
+    }
     /* DPI を 2 倍にした描画先。 */
     SLOT(CALL2, target, TARGET_SET_DPI)(target, bits(192.0f), bits(192.0f));
     for (type = 0; type < 3; type++) {
