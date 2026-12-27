@@ -2052,6 +2052,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   18 { 1 `sake_comctl32::propsheet::Frame`, },
   19 {},
   20 { 1 `sake_comctl32::propsheet::Sheet`, 2 u32, },
+  21 { 1 `sake_comctl32::propsheet::Frame`, 2 u32, },
+  22 { 1 `sake_comctl32::propsheet::Frame`, },
+  23 { 1 `sake_comctl32::propsheet::Frame`, },
+  24 { 1 `sake_comctl32::propsheet::Frame`, 2 u32, },
+  25 { 1 `sake_comctl32::propsheet::Frame`, 2 u32, 3 u32, },
+  26 { 1 `sake_comctl32::propsheet::Frame`, 2 u32, },
+  27 { 1 `sake_comctl32::propsheet::Frame`, 2 u32, },
+  28 { 1 `sake_comctl32::propsheet::Frame`, },
+  29 {},
 >;
 `sake_comctl32::sheet::SheetPage` = {
   1 packed u32,
@@ -8330,6 +8339,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 {},
   10 {},
   11 {},
+  12 {},
 >;
 `sake_user32::derived::rich::Edition` = <
   1 {},
