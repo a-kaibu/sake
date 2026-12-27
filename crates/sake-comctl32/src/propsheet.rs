@@ -650,12 +650,27 @@ fn slot(open: &Open, index: u32) -> Option<Slot> {
 
 /// `from` 番目からのウィンドウのある始めのページ (番号とウィンドウ)。
 fn created_from(open: &Open, from: u32) -> Option<(u32, u32)> {
-    (0..).zip(&open.pages).find(|(index, page)| *index >= from && page.window != 0).map(|(index, page)| (index, page.window))
+    let mut index = 0_u32;
+    for page in &open.pages {
+        if index >= from && page.window != 0 {
+            return Some((index, page.window));
+        }
+        index = index.saturating_add(1);
+    }
+    None
 }
 
 /// `end` 番目より前のウィンドウのある終わりのページ (番号とウィンドウ)。
 fn created_before(open: &Open, end: u32) -> Option<(u32, u32)> {
-    (0..).zip(&open.pages).take_while(|(index, _)| *index < end).filter(|(_, page)| page.window != 0).last().map(|(index, page)| (index, page.window))
+    let mut index = 0_u32;
+    let mut found = None;
+    for page in &open.pages {
+        if index < end && page.window != 0 {
+            found = Some((index, page.window));
+        }
+        index = index.saturating_add(1);
+    }
+    found
 }
 
 /// 切り替える先のページのウィンドウ `window` を置いて一番上にする。`first` は作ったばかりか。
