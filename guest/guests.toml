@@ -688,6 +688,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiphqp"
+about = "高品質の補間と双三次を絵の一部を元の範囲にして使う"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiphqa"
 about = "高品質の補間と双三次を折り返し指定と使う"
 golden = true
@@ -8854,6 +8860,32 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwfmtwide"
+about = "DirectWrite の文字の形式の作り方と方法のゲスト (`guest/dwfmtwide.c`、Notepad++)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64dwfmtwide"
+about = "x64 の文字の形式の作り方と方法のゲスト (`guest/x64dwfmtwide.c`、Notepad++)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "dwlayoutwide"
+about = "DirectWrite のレイアウトの作り方と方法のゲスト (`guest/dwlayoutwide.c`、Notepad++)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64dwlayoutwide"
+about = "x64 のレイアウトの作り方と方法のゲスト (`guest/x64dwlayoutwide.c`、Notepad++)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "dwmonitor"
 about = "DirectWrite の機械の描画の設定を作る方法のゲスト (`guest/dwmonitor.c`、Notepad++)。"
 golden = true
@@ -14149,6 +14181,11 @@ golden = true
 [[guest]]
 name = "d3d11filters"
 about = "Direct3D 11 の標本の取り方のゲスト"
+golden = true
+
+[[guest]]
+name = "d3d11writes"
+about = "Direct3D 11 の描く先の形ごとの書き込みのゲスト (`guest/d3d11writes.c`)。"
 golden = true
 
 [[guest]]

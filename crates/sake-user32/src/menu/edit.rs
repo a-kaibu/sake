@@ -16,7 +16,7 @@ use sake::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::frame::FirstUse;
 use sake::win::args::{Flags, Hmenu, MenuItem};
 use crate::cases::User32Case;
-use sake::win::ctx::Ctx;
+use sake::win::{ctx::Ctx, portable::PointerId};
 use sake::win::error::WinError;
 use crate::User;
 use crate::menu::info::typed_fields;
@@ -30,12 +30,12 @@ pub static APIS: [Api; 9] = [
     row!(User32, "DestroyMenu", portable destroy_menu),
     row!(User32, "CreateMenu", portable create_menu, FirstUse::CALLED),
     row!(User32, "CreatePopupMenu", portable create_popup_menu, FirstUse::CALLED),
-    row!(User32, "AppendMenuA", append_menu_a, FirstUse::CALLED),
-    row!(User32, "AppendMenuW", append_menu_w, FirstUse::CALLED),
-    row!(User32, "InsertMenuA", insert_menu_a, FirstUse::CALLED),
-    row!(User32, "InsertMenuW", insert_menu_w, FirstUse::CALLED),
-    row!(User32, "ModifyMenuA", modify_menu_a, FirstUse::CALLED),
-    row!(User32, "ModifyMenuW", modify_menu_w, FirstUse::CALLED),
+    row!(User32, "AppendMenuA", portable append_menu_a, FirstUse::CALLED),
+    row!(User32, "AppendMenuW", portable append_menu_w, FirstUse::CALLED),
+    row!(User32, "InsertMenuA", portable insert_menu_a, FirstUse::CALLED),
+    row!(User32, "InsertMenuW", portable insert_menu_w, FirstUse::CALLED),
+    row!(User32, "ModifyMenuA", portable modify_menu_a, FirstUse::CALLED),
+    row!(User32, "ModifyMenuW", portable modify_menu_w, FirstUse::CALLED),
 ];
 
 /// サブメニューの項目を足す旗 (MF_POPUP)。
@@ -207,55 +207,55 @@ fn modify(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, at)
 /// - 拒む: [`insert`] の拒むもの
 /// - 後: [`insert`] の ANSI の形 位置の旗を見ず、いつも最後に足す @test(sake::guests menufields::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`insert`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, Flags, MenuItem, Va)) -> Result<Reply, End>)]
-fn append_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, flags, id, name): (Hmenu, Flags, MenuItem, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, Flags, PointerId, Va)) -> Result<Reply, End>)]
+fn append_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, flags, id, name): (Hmenu, Flags, PointerId, Va)) -> Result<Reply, End> {
     let text = Text::narrow(ctx);
-    insert(ctx, "AppendMenuA", text, menu.0, None, (flags, id, name))
+    insert(ctx, "AppendMenuA", text, menu.0, None, (flags, MenuItem(id.0), name))
 }
 
 /// # 契約
 /// - 拒む: [`insert`] の拒むもの
 /// - 後: [`insert`] の UTF-16 の形 位置の旗を見ず、いつも最後に足す @test(sake::guests menuwide::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`insert`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, Flags, MenuItem, Va)) -> Result<Reply, End>)]
-fn append_menu_w(ctx: &mut Ctx<'_, '_, User>, (menu, flags, id, name): (Hmenu, Flags, MenuItem, Va)) -> Result<Reply, End> {
-    insert(ctx, "AppendMenuW", Text::Wide, menu.0, None, (flags, id, name))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, Flags, PointerId, Va)) -> Result<Reply, End>)]
+fn append_menu_w(ctx: &mut Ctx<'_, '_, User>, (menu, flags, id, name): (Hmenu, Flags, PointerId, Va)) -> Result<Reply, End> {
+    insert(ctx, "AppendMenuW", Text::Wide, menu.0, None, (flags, MenuItem(id.0), name))
 }
 
 /// # 契約
 /// - 拒む: [`insert`] の拒むもの
 /// - 後: [`insert`] の ANSI の形 @test(sake::guests menuedit::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`insert`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags, MenuItem, Va)) -> Result<Reply, End>)]
-fn insert_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (Hmenu, MenuItem, Flags, MenuItem, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags, PointerId, Va)) -> Result<Reply, End>)]
+fn insert_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (Hmenu, MenuItem, Flags, PointerId, Va)) -> Result<Reply, End> {
     let text = Text::narrow(ctx);
-    insert(ctx, "InsertMenuA", text, menu.0, Some(at.0), (flags, id, name))
+    insert(ctx, "InsertMenuA", text, menu.0, Some(at.0), (flags, MenuItem(id.0), name))
 }
 
 /// # 契約
 /// - 拒む: [`insert`] の拒むもの
 /// - 後: [`insert`] の UTF-16 の形 @test(sake::guests menuwide::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`insert`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags, MenuItem, Va)) -> Result<Reply, End>)]
-fn insert_menu_w(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (Hmenu, MenuItem, Flags, MenuItem, Va)) -> Result<Reply, End> {
-    insert(ctx, "InsertMenuW", Text::Wide, menu.0, Some(at.0), (flags, id, name))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags, PointerId, Va)) -> Result<Reply, End>)]
+fn insert_menu_w(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (Hmenu, MenuItem, Flags, PointerId, Va)) -> Result<Reply, End> {
+    insert(ctx, "InsertMenuW", Text::Wide, menu.0, Some(at.0), (flags, MenuItem(id.0), name))
 }
 
 /// # 契約
 /// - 拒む: [`modify`] の拒むもの
 /// - 後: [`modify`] の ANSI の形 @test(sake::guests menuedit::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`modify`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags, MenuItem, Va)) -> Result<Reply, End>)]
-fn modify_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (Hmenu, MenuItem, Flags, MenuItem, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags, PointerId, Va)) -> Result<Reply, End>)]
+fn modify_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (Hmenu, MenuItem, Flags, PointerId, Va)) -> Result<Reply, End> {
     let text = Text::narrow(ctx);
-    modify(ctx, "ModifyMenuA", text, (menu, at), (flags, id, name))
+    modify(ctx, "ModifyMenuA", text, (menu, at), (flags, MenuItem(id.0), name))
 }
 
 /// # 契約
 /// - 拒む: [`modify`] の拒むもの
 /// - 後: [`modify`] の UTF-16 の形 @test(sake::guests menuwide::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`modify`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags, MenuItem, Va)) -> Result<Reply, End>)]
-fn modify_menu_w(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (Hmenu, MenuItem, Flags, MenuItem, Va)) -> Result<Reply, End> {
-    modify(ctx, "ModifyMenuW", Text::Wide, (menu, at), (flags, id, name))
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags, PointerId, Va)) -> Result<Reply, End>)]
+fn modify_menu_w(ctx: &mut Ctx<'_, '_, User>, (menu, at, flags, id, name): (Hmenu, MenuItem, Flags, PointerId, Va)) -> Result<Reply, End> {
+    modify(ctx, "ModifyMenuW", Text::Wide, (menu, at), (flags, MenuItem(id.0), name))
 }

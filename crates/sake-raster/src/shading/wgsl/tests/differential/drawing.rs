@@ -137,7 +137,7 @@ pub(super) fn drawn(runner: &mut TestRunner, at: usize) -> String {
         if short { bytes.chunks(2).map(|pair| u32::from(u16::from_le_bytes([pair[0], pair[1]]))).collect() } else { packed(bytes) }
     };
     let (color_before, deep_before) = (packed(&color), spread(&deep));
-    let work = draw.work();
+    let work = draw.work().unwrap();
     draw.paint(&mut Painter::default(), &mut color, &mut deep);
     let textured = draw.textures.first().map(|(_, texture)| Bindings::new(&[Viewed { slot: 0, texture, bytes: &from.bytes }], &[(0, from.sampler)]));
     let textured = textured.map_or_else(String::new, |bound| format!(",\"texels\":{:?},\"tables\":{:?}", bound.texels, bound.tables));

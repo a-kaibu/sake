@@ -183,6 +183,7 @@ IMPORT SIZE_T WINAPI GlobalSize(void *);
 IMPORT void *WINAPI GlobalFree(void *);
 IMPORT void *WINAPI LocalAlloc(UINT, SIZE_T);
 IMPORT WCHAR *WINAPI lstrcpyW(WCHAR *, const WCHAR *);
+IMPORT WCHAR *WINAPI lstrcatW(WCHAR *, const WCHAR *);
 IMPORT int WINAPI lstrlenW(const WCHAR *);
 IMPORT int WINAPI lstrcmpiW(const WCHAR *, const WCHAR *);
 IMPORT int WINAPI CompareStringOrdinal(const WCHAR *, int, const WCHAR *, int, BOOL);
@@ -439,6 +440,8 @@ static void system_values(void) {
     CharLowerW(text);
     put_wide("lower", text);
     line("character", (DWORD)(SIZE_T)CharLowerW((WCHAR *)(SIZE_T)'Q'));
+    lstrcatW(text, u"Beta");
+    put_wide("cat", text);
 }
 
 static void colors(void) {

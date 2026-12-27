@@ -149,7 +149,7 @@ pub(super) fn asked(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32,
     } else {
         let table = interface(kind_at(ctx, api, this)?, face);
         let addr = ctx.com_object(table)?;
-        ctx.dll_mut().objects.add_face(ComObject(this), face, addr)?;
+        ctx.dll_mut().objects.add_face(ComObject(this), face, addr).ok_or(state("面を足す COM のオブジェクトが無い"))?;
         addr
     };
     referenced(ctx, api, this)?;

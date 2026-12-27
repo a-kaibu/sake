@@ -1,6 +1,7 @@
 //! 画素を描く先へ書く: 混ぜか論理演算と、書く口。
 
 use super::*;
+use crate::texel::encode::{drawn, held};
 
 /// 描く先への書き方。
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
@@ -113,6 +114,10 @@ impl Merge {
                 }
                 return;
             }
+            (Pixels::Coded(format), _) => {
+                self.coded(format, source, line);
+                return;
+            }
             (Pixels::Halves, _) => {
                 for ((old, new), wanted) in line.chunks_mut(2).zip(source).zip(self.mask) {
                     if wanted {
@@ -135,6 +140,21 @@ impl Merge {
         line.iter_mut().zip(bytes).for_each(|(old, new)| *old = new);
     }
 
+    /// 形 `format` の画素 `line` に、色の語 `source` を混ぜて書く。
+    ///
+    /// # 契約
+    /// - 後: 混ぜるなら単精度の [`Merge::reals`] の値を書く @test(sake::guests d3d11writes::the_default_host_matches_windows)
+    fn coded(&self, format: u32, source: Four<u32>, line: &mut [u8]) {
+        let source = match &self.mixes {
+            Some([color, alpha]) => {
+                let real = source.map(f32::from_bits);
+                Merge::reals([color, alpha], &real.map(unit), &held(format, line), &self.factor).map(f32::to_bits)
+            }
+            None => source,
+        };
+        drawn(format, source, self.mask, line);
+    }
+
     /// 整数の描く先の一要素。実機は、論理の演算をしなければ 255 に収め、すれば下の 8 ビットで演算する。
     ///
     /// # 契約
@@ -155,17 +175,25 @@ impl Merge {
     /// # 契約
     /// - 後: 0 と 1 の間に収めて 8 ビットへ丸めた値 @test(uneven_mixes_keep_the_fraction) @test(sake::guests d3d11draw::the_default_host_matches_windows)
     pub(super) fn fine([color, alpha]: [&Mix; 2], source: &Four<f32>, target: &Four<f32>, given: &Four<f32>) -> Four<u8> {
-        let mut made = [0; 4];
+        Merge::reals([color, alpha], source, target, given).map(byte)
+    }
+
+    /// 単精度で混ぜた、丸める前の色。
+    ///
+    /// # 契約
+    /// - 後: 色とアルファの混ぜ方の値 @test(sake::guests d3d11writes::the_default_host_matches_windows)
+    fn reals([color, alpha]: [&Mix; 2], source: &Four<f32>, target: &Four<f32>, given: &Four<f32>) -> Four<f32> {
+        let mut made = [0.0; 4];
         for (part, ((made, new), old)) in made.iter_mut().zip(source).zip(target).enumerate() {
             let mix = if part == 3 { alpha } else { color };
             let (fresh, kept) = (new * mix.source.share(part, source, target, given), old * mix.target.share(part, source, target, given));
-            *made = byte(match mix.join {
+            *made = match mix.join {
                 Join::Add => fresh + kept,
                 Join::Subtract => fresh - kept,
                 Join::Reverse => kept - fresh,
                 Join::Min => new.min(*old),
                 Join::Max => new.max(*old),
-            });
+            };
         }
         made
     }

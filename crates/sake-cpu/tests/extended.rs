@@ -1,8 +1,10 @@
 //! SSSE3・SSE4.1 の整数の命令の計算の性質 (実 CPU との突き合わせは checks/x86-oracle)。
 
 use proptest::prelude::*;
+use sake_cpu::sse::extended::test_bits;
 use sake_cpu::Operands;
-use sake_cpu::inst::sse::{Blend, Extended};
+use sake_cpu::Flags;
+use sake_cpu::inst::sse::{Blend, Choice, Extended};
 
 proptest! {
     /// 即値で欄を選ぶ命令の各バイトは、選ばれた側の同じ位置のバイト。
@@ -25,5 +27,29 @@ proptest! {
         joined[16..32].copy_from_slice(&first.to_le_bytes());
         let value = Extended::AlignRight(by).apply(Operands { a: first, b: second }).to_le_bytes();
         prop_assert_eq!(value.as_slice(), &joined[usize::from(by)..usize::from(by) + 16]);
+    }
+
+    /// PTEST は ZF と CF だけを立て、他の状態のフラグを下ろす。
+    #[test]
+    fn testing_bits_sets_only_zero_and_carry(first in any::<u128>(), second in any::<u128>(), flags in any::<u32>()) {
+        for first in [first, 0, second, !second] {
+            let after = test_bits(Operands { a: first, b: second }).apply(Flags::from_bits(flags)).bits();
+            prop_assert_eq!(after & Flags::ZF != 0, first & second == 0);
+            prop_assert_eq!(after & Flags::CF != 0, second & !first == 0);
+            prop_assert_eq!(after & (Flags::OF | Flags::SF | Flags::AF | Flags::PF), 0);
+        }
+    }
+
+    /// 符号で選ぶ命令の各バイトは、覆いの欄の最上位のビットの立つ側から来る。
+    #[test]
+    fn blends_by_sign_follow_the_mask(first in any::<u128>(), second in any::<u128>(), mask in any::<u128>()) {
+        for (choice, bytes) in [(Choice::Bytes, 1), (Choice::Singles, 4), (Choice::Doubles, 8)] {
+            let value = choice.by_sign(Operands { a: first, b: second }, mask).to_le_bytes();
+            for (at, byte) in value.iter().enumerate() {
+                let top = mask.to_le_bytes()[at / bytes * bytes + bytes - 1];
+                let chosen = if top & 0x80 == 0 { first } else { second };
+                prop_assert_eq!(*byte, chosen.to_le_bytes()[at]);
+            }
+        }
     }
 }

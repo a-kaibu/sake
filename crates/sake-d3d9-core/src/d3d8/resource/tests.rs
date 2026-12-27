@@ -25,7 +25,8 @@ const SIZE: u32 = AT.wrapping_add(0x200);
 const OUT: u32 = AT.wrapping_add(0x300);
 const IDENTITY: Guid = [5, 6, 7, 8];
 
-enum Thing {
+pub(crate) enum Thing {
+    Factory,
     Device,
     Texture(u32),
     Level,
@@ -50,7 +51,7 @@ impl Described for Thing {
     fn resource(&self) -> Option<Resource> {
         match self {
             Thing::Texture(pool) => Some(Resource { kind: 3, pool: Some(*pool) }),
-            Thing::Device | Thing::Level | Thing::Surface => None,
+            Thing::Factory | Thing::Device | Thing::Level | Thing::Surface => None,
         }
     }
 
@@ -58,8 +59,12 @@ impl Described for Thing {
         match self {
             Thing::Level => Container::Level(TEXTURE),
             Thing::Surface => Container::Surface,
-            Thing::Device | Thing::Texture(_) => Container::Other,
+            Thing::Factory | Thing::Device | Thing::Texture(_) => Container::Other,
         }
+    }
+
+    fn is_factory(&self) -> bool {
+        matches!(self, Thing::Factory)
     }
 }
 
