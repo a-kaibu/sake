@@ -2,7 +2,7 @@
 
 use proptest::prelude::{Just, ProptestConfig, Strategy, prop_assert, prop_assert_eq, proptest};
 
-use super::{Desk, Plan, To, plan};
+use super::{Desk, Plan, To, plan, trailing};
 use crate::showing::{Behind, Told};
 
 /// 記録のウィンドウ: c は b が持つ。
@@ -65,5 +65,16 @@ proptest! {
             prop_assert_eq!(got.changing.len(), got.group.len());
             prop_assert!(got.moved || got.changed.len() <= 1);
         }
+    }
+}
+
+proptest! {
+    #[test]
+    fn the_trailing_windows_chain_from_the_head(order in proptest::collection::vec(0_u8..16, 0..12), owned in 0_u16..=u16::MAX) {
+        let member = |window: u8| owned.checked_shr(u32::from(window)).is_some_and(|bits| bits & 1 != 0);
+        let chain = trailing(&order, 99, member);
+        let members: Vec<u8> = order.iter().copied().filter(|window| member(*window)).collect();
+        prop_assert_eq!(chain.iter().map(|(window, _)| *window).collect::<Vec<_>>(), members.clone());
+        prop_assert_eq!(chain.iter().map(|(_, above)| *above).collect::<Vec<_>>(), std::iter::once(99).chain(members.iter().copied()).take(members.len()).collect::<Vec<_>>());
     }
 }
