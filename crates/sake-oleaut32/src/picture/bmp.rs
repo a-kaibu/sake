@@ -7,6 +7,9 @@
 //! - 行の終わりの詰め物は 0 になる。
 //! - 解像度と画素の大きさ (biSizeImage) の欄は絵を変えない。
 
+use sake_oleaut32_core::bmp::{FILE_HEADER, PixelsAt};
+use sake_oleaut32_core::pixels::{Padding, PixelBytes, Row};
+
 use super::{Dib, bottom_up};
 use crate::cases::Oleaut32Case;
 use sake_gdi32::packed::{Coding, Header, header_of};
@@ -16,9 +19,6 @@ use sake::win::pixels::read_le;
 
 /// ファイルの初めの "BM"。
 pub(super) const MAGIC: [u8; 2] = *b"BM";
-/// BITMAPFILEHEADER の大きさ。
-const FILE_HEADER: usize = 14;
-
 /// BMP のファイル `file` の絵。
 ///
 /// # 契約
@@ -45,21 +45,16 @@ fn read(file: &[u8]) -> Option<Dib> {
         Coding::Rgb32 => Depth::Rgb32,
         Coding::Indexed(_) | Coding::Rle8 | Coding::Rle4 | Coding::Fields16(_) | Coding::Fields32(_) => return None,
     };
-    let start = usize::try_from(found.bits_at).ok()?.checked_add(FILE_HEADER)?;
-    let end = start.checked_add(usize::try_from(found.bits_len).ok()?)?;
-    let [size, offset] = [read_le(file, Span { start: 2, len: 4 })?, read_le(file, Span { start: 10, len: 4 })?];
-    if usize::try_from(offset) != Ok(start) || usize::try_from(size).ok()? < end {
-        return None;
-    }
-    let bits = file.get(start..end)?;
+    let [size_field, offset_field] = [read_le(file, Span { start: 2, len: 4 })?, read_le(file, Span { start: 10, len: 4 })?];
+    let range = PixelsAt { bits_at: found.bits_at, bits_len: found.bits_len, size_field, offset_field }.range()?;
+    let bits = file.get(range)?;
     let layout = Layout::new(Size { width: i32::try_from(found.width).ok()?, height: i32::try_from(found.height).ok()? }, depth)?;
     let stride = usize::try_from(layout.stride()).ok()?;
-    let mut pixels = if top_down { bottom_up(layout, stride, bits)? } else { bits.to_vec() };
+    let pixels = if top_down { bottom_up(layout, stride, bits)? } else { bits.to_vec() };
     // 行の終わりの詰め物は、ファイルの値によらず 0 になる。
-    let used = usize::try_from(found.width).ok()?.checked_mul(if depth == Depth::Rgb24 { 3 } else { 4 })?;
-    for row in pixels.chunks_exact_mut(stride) {
-        row.get_mut(used..)?.fill(0);
-    }
+    let pixel = if depth == Depth::Rgb24 { PixelBytes::Three } else { PixelBytes::Four };
+    let used = Row { width: usize::try_from(found.width).ok()?, pixel }.used()?;
+    let pixels = Padding { stride, used }.cleared(pixels)?;
     Some(Dib { layout, pixels })
 }
 

@@ -1,5 +1,7 @@
 //! 16 ビットの形で走るスレッドの実行 (sake-cpu の segmented の参照実行器)。
 
+use sake_kernel32_core::counts::Tally;
+use sake_kernel32_core::counts::Allowance;
 use crate::win::leaf::Leaves;
 use kome::{RunPermit, Stop, ThreadFate};
 use sake_cpu::segmented::SegCpu;
@@ -22,7 +24,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     #[flux_rs::spec(fn(&mut Self, &mut Windows, RunPermit, SegCpu, FarGate) -> Result<u64, End>)]
     pub(super) fn slice16(&mut self, win: &mut Windows, permit: RunPermit, mut cpu: SegCpu, gate: FarGate) -> Result<u64, End> {
         let thread = permit.thread();
-        let budget = permit.budget().get().min(self.state.step_limit.saturating_sub(self.state.steps));
+        let budget = Allowance { granted: permit.budget().get(), limit: self.state.step_limit, used: self.state.steps }.allowed();
         let memory = Memory::new(&self.kernel, win.process(), &mut self.backings, &mut self.region).in_run(&permit);
         let mut world = World16 { memory, win };
         let ran = exec::run(&mut cpu, &mut world, Some(gate), budget);
@@ -30,7 +32,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
             return Err(End::Broken(Broken::Memory(broken)));
         }
         let fault = world.memory.fault();
-        self.state.steps = self.state.steps.saturating_add(ran.steps);
+        self.state.steps = Tally { sum: self.state.steps, more: ran.steps }.total();
         self.host.ran(self.state.drawn.with(ran.steps));
         win.set_segmented(thread, cpu)?;
         let stop = match ran.stop {

@@ -8,7 +8,6 @@ use sake_d3d9_core::d3d8::depth::Lines;
 use sake::win::args::{ComObject, D3dFormat, DataLength, Index, ValueType};
 use super::image::{D16_LOCKABLE, Image, Place, Spot, load, store};
 use sake_d3d9_core::d3d8::depth::{narrow, widened};
-use super::texture::Layout as Kind;
 use super::state::{Key, set_value};
 use sake_d3d9_core::common::indices;
 use sake_raster::shading::indices::Width;
@@ -193,7 +192,7 @@ fn held<'a>(d3d: &'a D3d8, api: &'static str, this: u32) -> Result<Vec<Option<He
         } else {
             let texture = d3d.texture(api, texture)?;
             let first = texture.first().ok_or(state("段の無いテクスチャ"))?;
-            Some(Held { flat: texture.layout == Kind::Flat, format: first.format, lod: texture.lod, levels: texture.images.iter().map(level).collect() })
+            Some(Held { layout: texture.layout, format: first.format, lod: texture.lod, levels: texture.images.iter().map(level).collect() })
         });
     }
     Ok(stages)

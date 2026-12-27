@@ -187,3 +187,50 @@ fn ddraw_palettes_take_one_depth() {
         None => assert!(!accepted),
     }
 }
+
+/// WAIT の有無、転送元・宛先の全指定、転送元のキーの有無と値。記録と同じ数値で照合する。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_fast_key() {
+    let flags = kani::any::<u32>() & 0x13;
+    let key: Option<u32> = kani::any();
+    let expected = match (flags & 3, key) {
+        (0 | 3, _) => Some(None),
+        (1, Some(value)) => Some(Some(value)),
+        _ => None,
+    };
+    assert_eq!(crate::blt::fast_key(flags, key), expected);
+}
+
+/// モードの行のバイト数は幅と画素のバイト数の積で、通しの番号は組と組の中の番号に分かれる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_mode_rows_and_pairs() {
+    use crate::listing::{Nth, Row, paired, row_bytes};
+    let (width, depth): (u16, u8) = (kani::any(), kani::any());
+    kani::assume(depth == 1 || depth == 2 || depth == 4);
+    let (width, bytes) = (u32::from(width), u32::from(depth));
+    assert_eq!(row_bytes(Row { width, bpp: bytes * 8 }), width * bytes);
+    let (next, each): (u8, u8) = (kani::any(), kani::any());
+    let (next, each) = (usize::from(next), usize::from(each));
+    match paired(Nth { next, each }) {
+        Some(at) => assert!(at.inner < each && at.outer * each + at.inner == next),
+        None => assert_eq!(each, 0),
+    }
+}
+
+/// 能力の欄の書き込み: 大きさに収まる欄だけを書き、他のバイトは変えない。
+#[kani::proof]
+#[kani::unwind(10)]
+fn ddraw_caps_stay_inside() {
+    let mut out = [0xAAu8; 8];
+    let size: usize = kani::any();
+    let index: usize = kani::any();
+    let value: u32 = kani::any();
+    crate::caps::fill(&mut out, size, &[(index, value)]);
+    let fits = index < 2 && size >= (index + 1) * 4;
+    let byte: usize = kani::any();
+    kani::assume(byte < 8);
+    let written = fits && byte / 4 == index;
+    assert_eq!(out[byte], if written { value.to_le_bytes()[byte % 4] } else { 0xAA });
+}
