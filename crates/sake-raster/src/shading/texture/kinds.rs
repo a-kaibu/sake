@@ -157,6 +157,8 @@ pub struct Sampler {
     pub range: [f32; 2],
     /// 縁の色。
     pub border: Four<f32>,
+    /// 異方性の上限。1 なら引き伸ばした向きを見ない。
+    pub anisotropy: u8,
 }
 
 impl Sampler {

@@ -129,6 +129,9 @@ void entry(void) {
             slanted(TURNS[at], &into, sampler, 16, SLANTS[at]);
         }
     }
+    put("linear");
+    done();
+    slanted("t11", &into, sampler_of(0x15, 1), 16, SLANTS[11]);
     put("d3d11aniso: end\r\n");
     ExitProcess(42);
 }

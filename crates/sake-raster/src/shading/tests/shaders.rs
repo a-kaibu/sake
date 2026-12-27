@@ -95,7 +95,7 @@ fn red(sampler: &Sampler, u: f32, lod: f32) -> f32 {
 /// 横・縦・段の順に 1/256 の端数で混ぜる。
 #[test]
 fn texels_are_mixed_in_order() {
-    let linear = Sampler { blends: [true; 3], reach: [Reach::Clamp; 2], bias: 0.0, range: [0.0, 9.0], border: [0.1, 0.0, 0.0, 1.0] };
+    let linear = Sampler { blends: [true; 3], reach: [Reach::Clamp; 2], bias: 0.0, range: [0.0, 9.0], border: [0.1, 0.0, 0.0, 1.0], anisotropy: 1 };
     assert_eq!([(0.25, 0.0), (0.5, 0.0), (0.75, 0.0), (0.5, 1.0), (0.25, 0.5)].map(|(u, lod)| red(&linear, u, lod)), [0.0, 100.0 / 255.0, 200.0 / 255.0, 100.0 / 255.0, 50.0 / 255.0]);
     let point = Sampler { blends: [false, false, true], ..linear };
     assert_eq!(red(&point, 0.6, 0.5), {
@@ -111,7 +111,7 @@ fn texels_are_mixed_in_order() {
 /// 選ぶ段は、取り方の範囲と段の数の中。
 #[test]
 fn levels_stay_in_the_range() {
-    let nearest = Sampler { blends: [true, true, false], reach: [Reach::Clamp; 2], bias: 0.0, range: [0.0, 9.0], border: [0.0; 4] };
+    let nearest = Sampler { blends: [true, true, false], reach: [Reach::Clamp; 2], bias: 0.0, range: [0.0, 9.0], border: [0.0; 4], anisotropy: 1 };
     let level = |sampler: &Sampler, lod: f32| red(sampler, 0.0, lod) * 255.0;
     assert_eq!([-5.0, 0.4, 0.5, 40.0].map(|lod| level(&nearest, lod).round()), [0.0, 0.0, 100.0, 100.0]);
     assert_eq!(level(&Sampler { range: [1.0, 1.0], ..nearest }, 0.0).round(), 100.0);
@@ -121,7 +121,7 @@ fn levels_stay_in_the_range() {
 /// 縮めたテクスチャは、テクセルの入る塊を行の幅で選び、塊の中の番号で色を選ぶ。
 #[test]
 fn packed_texels_are_read_from_their_blocks() {
-    let nearest = Sampler { blends: [false; 3], reach: [Reach::Clamp; 2], bias: 0.0, range: [0.0, 9.0], border: [0.0; 4] };
+    let nearest = Sampler { blends: [false; 3], reach: [Reach::Clamp; 2], bias: 0.0, range: [0.0, 9.0], border: [0.0; 4], anisotropy: 1 };
     // 端の色が赤と青で、左上のテクセルだけが青の塊と、全て緑の塊。
     let (first, second) = ([0x00, 0xF8, 0x1F, 0x00, 1, 0, 0, 0], [0xE0, 0x07, 0, 0, 0, 0, 0, 0]);
     let read = |kind: Block, alphas: [Vec<u8>; 2]| {
