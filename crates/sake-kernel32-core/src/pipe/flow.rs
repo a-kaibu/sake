@@ -3,7 +3,7 @@
 
 mod tell;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub use self::tell::{apply, deliver, light, report};
 
@@ -24,7 +24,7 @@ use super::table::Pipes;
 /// 知らせる先のプロセス: 合図とメモリ。
 pub trait Reach {
     /// プロセス `process` が生きているか。
-    fn alive(&self, process: ProcessId) -> bool;
+    fn alive(&mut self, process: ProcessId) -> bool;
 
     /// `process` の合図 `object` を `value` にする。
     ///
