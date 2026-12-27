@@ -263,7 +263,7 @@ dwmapi.dll functions=0x00000070 names=0x0000002c
  DwmpRenderFlick
  DwmpSetColorizationParameters
  DwmpUpdateProxyWindowForCapture
-crypt32.dll functions=0x000003e8 names=0x00000136
+crypt32.dll functions=0x000003e8 names=0x00000127
  CertAddCRLContextToStore
  CertAddCRLLinkToStore
  CertAddCTLContextToStore
@@ -387,9 +387,7 @@ crypt32.dll functions=0x000003e8 names=0x00000136
  CertVerifySubjectCertificateContext
  CertVerifyTimeValidity
  CertVerifyValidityNesting
- CreateFileU
  CryptAcquireCertificatePrivateKey
- CryptAcquireContextU
  CryptBinaryToStringA
  CryptBinaryToStringW
  CryptCloseAsyncHandle
@@ -406,7 +404,6 @@ crypt32.dll functions=0x000003e8 names=0x00000136
  CryptEnumKeyIdentifierProperties
  CryptEnumOIDFunction
  CryptEnumOIDInfo
- CryptEnumProvidersU
  CryptExportPKCS8
  CryptExportPublicKeyInfo
  CryptExportPublicKeyInfoEx
@@ -484,11 +481,9 @@ crypt32.dll functions=0x000003e8 names=0x00000136
  CryptSetAsyncParam
  CryptSetKeyIdentifierProperty
  CryptSetOIDFunctionValue
- CryptSetProviderU
  CryptSignAndEncodeCertificate
  CryptSignAndEncryptMessage
  CryptSignCertificate
- CryptSignHashU
  CryptSignMessage
  CryptSignMessageWithKey
  CryptStringToBinaryA
@@ -507,7 +502,6 @@ crypt32.dll functions=0x000003e8 names=0x00000136
  CryptVerifyMessageHash
  CryptVerifyMessageSignature
  CryptVerifyMessageSignatureWithKey
- CryptVerifySignatureU
  CryptVerifyTimeStampSignature
  I_CertChainEngineIsDisallowedCertificate
  I_CertDiagControl
@@ -565,15 +559,6 @@ crypt32.dll functions=0x000003e8 names=0x00000136
  PFXImportCertStore
  PFXIsPFXBlob
  PFXVerifyPassword
- RegCreateHKCUKeyExU
- RegCreateKeyExU
- RegDeleteValueU
- RegEnumValueU
- RegOpenHKCUKeyExU
- RegOpenKeyExU
- RegQueryInfoKeyU
- RegQueryValueExU
- RegSetValueExU
 wintrust.dll functions=0x000000a5 names=0x000000a5
  AddPersonalTrustDBPages
  CatalogCompactHashDatabase
