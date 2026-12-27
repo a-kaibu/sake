@@ -153,6 +153,8 @@ pub struct Modal {
     pub units: (i32, i32),
     /// 既定の押しボタンの番号 (無ければ 0)。
     pub def_id: u32,
+    /// 既定の押しボタンか DM_SETDEFID が番号を決めた。
+    pub def_chosen: bool,
     /// 見せたときにフォーカスを移す子。
     pub focus: Option<Hwnd>,
     /// EndDialog の値 (まだなら `None`)。
@@ -603,7 +605,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
         Mode::Modal => owner,
         Mode::Modeless => None,
     };
-    let modal = Modal { font: handle, units, def_id: 0, focus: None, ended: None, param, owner: disabled, mode, wide, idle_told: false };
+    let modal = Modal { font: handle, units, def_id: 0, def_chosen: false, focus: None, ended: None, param, owner: disabled, mode, wide, idle_told: false };
     let shape = Shape {
         class: SystemClass::Dialog, style: frame_style | (style & 0xFFFF) | DS_3DLOOK, ex_style, window, client, text: Wide::new(template.title.clone()),
         family: owner.map(|owner| Family::Owned { owner }).absent(Absent::Omitted, Family::Top), role: Role::Dialog(modal),

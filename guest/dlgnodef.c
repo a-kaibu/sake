@@ -170,7 +170,11 @@ void entry(void) {
     put_value(" enabled", (DWORD)IsWindowEnabled(owner));
     put("\r\n");
     drain();
-    /* 持ち主の無い隠れたモードレスのダイアログ (タイマーは掛けても回る前に壊す)。 */
+    /* 見えるウィンドウを無くしてから、持ち主の無い隠れたモードレスのダイアログ (タイマーは掛けても回る前に壊す)。 */
+    logging = 0;
+    DestroyWindow(owner);
+    drain();
+    logging = 1;
     name_next(2, "modeless");
     modeless = CreateDialogIndirectParamA(wc.instance, built, NULL, dialog_proc, 0);
     asked(modeless);
