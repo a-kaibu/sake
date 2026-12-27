@@ -7,6 +7,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::{After, Subject, art_of_items, art_of_name, error_after, request, writes};
+use crate::change::Namespace;
 use crate::itemlist::{item_at, kind_in};
 
 /// SHFILEINFOW の大きさ。
@@ -56,6 +57,8 @@ pub struct View<'a> {
     pub guest: Guest<'a>,
     /// 文書のフォルダーの番号を問うたことがあるか。
     pub documents: &'a mut bool,
+    /// シェルが名前を扱ったかの記録 (SHGetFileInfoW は扱う、guest/shchange3.golden)。
+    pub namespace: &'a mut Namespace,
 }
 
 /// 呼び出し。
@@ -102,6 +105,7 @@ impl Operation for GetFileInfoW {
     fn start(mut view: View<'_>, (path, attributes, info, size, flags): Self::Args) -> Result<Step<MakeList, Answering>, Halt> {
         let unmeasured = || Halt::Refused(FileInfoCase::Unmeasured.into());
         let asked = request(flags.0).filter(|_| size.0 >= INFO_SIZE).ok_or_else(unmeasured)?;
+        view.namespace.load();
         let art = match asked.subject {
             Subject::Items => art_of_items(&kinds_at(&mut view.guest, path)?).ok_or_else(unmeasured)?,
             Subject::Name => art_of_name(&name_at(&mut view.guest, path)?, attributes.0),
@@ -124,6 +128,6 @@ impl Operation for GetFileInfoW {
         for (address, bytes) in writes(Va::new(info), index) {
             view.guest.write(address, &bytes)?;
         }
-        Ok(Step::Done(Answer { value: list, error }))
+        Ok(Step::Done(Answer { value: list, error, upper: None }))
     }
 }

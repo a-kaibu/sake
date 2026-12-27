@@ -10,6 +10,9 @@ mod runs;
 #[cfg(test)]
 #[path = "common/screen.rs"]
 mod screen;
+#[cfg(test)]
+#[path = "common/containers.rs"]
+mod containers;
 
 #[cfg(test)]
 mod messaging {

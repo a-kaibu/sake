@@ -15,8 +15,11 @@ use crate::end::{End, Unsupported};
 
 /// 両方の幅の処理の関数。`M` は関数の形の印 ([`Alone`]、[`Requesting`])。
 pub trait PortableHandler<M>: Copy {
-    /// 表の行に書く引数の数。
+    /// 表の行に書く、32 ビットの呼び出しの語の数。
     const ARGS: u8;
+
+    /// 表の行に書く、x64 の呼び出しのスロットの数。
+    const WIDE_ARGS: u8;
 
     /// 引数ごとの読み方。
     const CLASSES: fn() -> Vec<Class>;
@@ -50,6 +53,7 @@ where
     F: Copy + for<'w, 'e> Fn(&mut Ctx<'w, 'e, D>, A) -> Result<Reply, End>,
 {
     const ARGS: u8 = A::ARGS;
+    const WIDE_ARGS: u8 = A::WIDE_ARGS;
     const CLASSES: fn() -> Vec<Class> = A::classes;
 
     fn handle(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
@@ -62,6 +66,7 @@ where
     F: Copy + for<'w, 'e, 'a, 'l> Fn(&mut Ctx<'w, 'e, D>, Requests<'a, 'l>, A) -> Result<Reply, End>,
 {
     const ARGS: u8 = A::ARGS;
+    const WIDE_ARGS: u8 = A::WIDE_ARGS;
     const CLASSES: fn() -> Vec<Class> = A::classes;
 
     fn handle(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
@@ -73,6 +78,12 @@ where
 #[must_use]
 pub const fn args_of<M, H: PortableHandler<M>>(_: &H) -> u8 {
     H::ARGS
+}
+
+/// 両方の幅の処理の関数の x64 のスロットの数。
+#[must_use]
+pub const fn wide_args_of<M, H: PortableHandler<M>>(_: &H) -> u8 {
+    H::WIDE_ARGS
 }
 
 /// 両方の幅の処理の関数の、引数の読み方。

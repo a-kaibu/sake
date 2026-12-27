@@ -341,7 +341,7 @@ impl Windows {
     /// - 失敗: 変えうる env, self — 32 ビットのスタックへ書いた後で止まる
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, &Cpu, &Api) -> Result<(), End>)]
     fn call_portable(&mut self, env: &mut Env<'_>, thread: ThreadId, cpu: &Cpu, spec: &'static Api) -> Result<(), End> {
-        let count = usize::from(spec.args);
+        let count = usize::from(spec.wide_args);
         let stack = match self.spilled_values(env, cpu, call::stacked(count))? {
             Ok(stack) => stack,
             Err(fault) => return self.raise(env, thread, access_violation(near(cpu.rip, cpu.rip)?, fault)),

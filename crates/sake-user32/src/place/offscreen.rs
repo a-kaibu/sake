@@ -136,11 +136,11 @@ pub(crate) const fn measured(shape: Shape, stage: Stage) -> Result<(), User32Cas
 ///
 /// # 契約
 /// - 後: 上の答え @test(sake::guests bgiwin::the_default_host_matches_windows)
-fn is_sized_popup(window: &Window) -> bool {
+fn is_sized_popup(window: &Window, menu: bool) -> bool {
     let (width, height) = window.client().size();
     window.style & frame::WS_CAPTION == frame::WS_CAPTION
         && window.style & (frame::WS_POPUP | WS_CHILD) == frame::WS_POPUP
-        && window.menu.is_none()
+        && !menu
         && width != 0
         && height != 0
 }
@@ -150,8 +150,8 @@ fn is_sized_popup(window: &Window) -> bool {
 ///
 /// # 契約
 /// - 後: 題名の欄のアイコンをもう尋ねた隠れた [`is_sized_popup`] が画面 `screen` と重ならず、`kept` が今の様式に WS_VISIBLE だけを足したものなら真 @test(sake::guests bgiwin::the_default_host_matches_windows)
-pub(super) fn revealable(screen: Rect, window: &Window, icons: Icons, kept: u32) -> bool {
-    !window.visible() && icons.asked() && is_sized_popup(window) && !monitors::on_screen(screen, window.window) && kept == window.style | crate::api::WS_VISIBLE
+pub(super) fn revealable(screen: Rect, window: &Window, menu: bool, icons: Icons, kept: u32) -> bool {
+    !window.visible() && icons.asked() && is_sized_popup(window, menu) && !monitors::on_screen(screen, window.window) && kept == window.style | crate::api::WS_VISIBLE
 }
 
 /// SetWindowPos の形 `shape` の列を始める (`rect` は渡した左、上、幅、高さ)。
@@ -177,7 +177,7 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, shape: Shape, rec
     let by = delta(now, Point { x: left, y: top });
     let target = offset(now, by);
     let stage = Stage {
-        popup: is_sized_popup(window),
+        popup: is_sized_popup(window, ctx.dll().bars.has(handle)),
         visible: window.visible(),
         away: !monitors::on_screen(desktop_rect(ctx.dll().desktop.screen()), if shape == Shape::ShowAway { target } else { now }),
         sizing: if shape == Shape::Front { sizing(Sizes { now: size(now), client: size(client) }, Size { width: cx, height: cy }) } else { Sizing::Same },

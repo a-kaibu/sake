@@ -11,6 +11,8 @@ use sake_guestbuild::tool::write;
 
 const TARGETS: [&str; 2] = ["i686-w64-mingw32", "x86_64-w64-mingw32"];
 const HEADERS: &str = "winsock2 ws2tcpip mswsock windows windowsx commctrl commdlg shellapi shlobj shlwapi mmsystem mmreg msacm vfw objbase oleauto imm usp10 psapi winhttp hidsdi xinput d3d9 ddraw dinput dsound wtsapi32 uxtheme winnetwk tlhelp32 wincrypt aclapi sddl olectl wbemcli evntrace evntcons wincred ntsecapi";
+/// `winhttp.h` と定義が重なって同じ翻訳に取り込めないヘッダ。`winhttp` をこれに替えた組でも翻訳し、どちらかで合えば合うとする。
+const INSTEAD_OF_WINHTTP: &str = "wininet";
 const SETTINGS: &str = r"#define WIN32_LEAN_AND_MEAN
 #define _WIN32_WINNT 0x0A00
 #define DIRECTINPUT_VERSION 0x800
@@ -33,9 +35,9 @@ enum Difference {
     Differs,
 }
 
-/// `target` のヘッダと合わない `checks` の行。
-fn differing<'a>(checks: &[&'a str], target: &str, place: &Path) -> Result<BTreeMap<&'a str, Difference>, String> {
-    let includes: Vec<String> = HEADERS.split(' ').map(|name| format!("#include <{name}.h>\n")).collect();
+/// `target` の `headers` と合わない `checks` の行。
+fn differing<'a>(checks: &[&'a str], target: &str, headers: &str, place: &Path) -> Result<BTreeMap<&'a str, Difference>, String> {
+    let includes: Vec<String> = headers.split(' ').map(|name| format!("#include <{name}.h>\n")).collect();
     let head = [SETTINGS, &includes.concat(), MACROS].concat();
     let source = place.join(format!("{target}.c"));
     write(&source, &format!("{head}{}\n", checks.join("\n")))?;
@@ -67,11 +69,21 @@ fn name(check: &str) -> Option<String> {
 pub fn compared(checks: &str, place: &Path) -> Result<bool, String> {
     let checks: Vec<&str> = checks.lines().chain(WRONG).collect();
     let mut lines = BTreeSet::new();
+    let sets = [HEADERS.to_owned(), HEADERS.replace("winhttp", INSTEAD_OF_WINHTTP)];
     for target in TARGETS {
-        let found = differing(&checks, target, place)?;
-        if WRONG.iter().any(|wrong| found.get(wrong) != Some(&Difference::Differs)) {
-            return Err("誤った並びを見つけられない".to_owned());
+        let mut found: Option<BTreeMap<&str, Difference>> = None;
+        for headers in &sets {
+            let one = differing(&checks, target, headers, place)?;
+            if WRONG.iter().any(|wrong| one.get(wrong) != Some(&Difference::Differs)) {
+                return Err("誤った並びを見つけられない".to_owned());
+            }
+            // どの組でも合わない行だけを残し、違い方は近い方 (名前がある方) を取る。
+            found = Some(match found {
+                None => one,
+                Some(kept) => kept.into_iter().filter_map(|(check, kind)| one.get(check).map(|&other| (check, kind.min(other)))).collect(),
+            });
         }
+        let found = found.unwrap_or_default();
         for (check, kind) in found.iter().filter(|(check, _)| !WRONG.contains(check)) {
             lines.insert((*kind, name(check).ok_or_else(|| format!("読めない行 {check}"))?));
         }

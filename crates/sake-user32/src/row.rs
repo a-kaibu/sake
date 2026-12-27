@@ -31,6 +31,7 @@ macro_rules! row {
             module: ::sake::win::api::Dll::$dll,
             name: $name,
             args: ::sake::win::portable::args_of(&$handler),
+            wide_args: ::sake::win::portable::wide_args_of(&$handler),
             call: ::sake::win::api::Handler(|loans, win, env, call| {
                 $crate::saw(loans, win, $first)?;
                 ::sake::win::portable::dispatch($handler, loans, (win, env), call)
@@ -52,6 +53,7 @@ macro_rules! row {
             module: ::sake::win::api::Dll::$dll,
             name: $name,
             args: ::sake::win::ctx::args_of(&$handler),
+            wide_args: ::sake::win::ctx::args_of(&$handler),
             call: ::sake::win::api::Handler(|loans, win, env, call| {
                 $crate::saw(loans, win, $first)?;
                 ::sake::win::ctx::dispatch($handler, loans, (win, env), call)

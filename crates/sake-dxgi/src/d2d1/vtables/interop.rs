@@ -9,9 +9,9 @@ pub static ID2D1GDIINTEROPRENDERTARGET: Interface = Interface {
     module: sake::win::api::Dll::D2d1,
     name: "ID2D1GdiInteropRenderTarget",
     slots: &[
-        Slot::Api(api!(D2d1, "ID2D1GdiInteropRenderTarget::QueryInterface", query_interface)),
-        Slot::Api(api!(D2d1, "ID2D1GdiInteropRenderTarget::AddRef", add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1GdiInteropRenderTarget::Release", release)),
+        Slot::Api(api!(D2d1, "ID2D1GdiInteropRenderTarget::QueryInterface", portable query_interface)),
+        Slot::Api(api!(D2d1, "ID2D1GdiInteropRenderTarget::AddRef", portable add_ref)),
+        Slot::Api(api!(D2d1, "ID2D1GdiInteropRenderTarget::Release", portable release)),
         Slot::Missing("ID2D1GdiInteropRenderTarget::GetDC"),
         Slot::Missing("ID2D1GdiInteropRenderTarget::ReleaseDC"),
     ],

@@ -34,7 +34,7 @@ pub(super) fn insert(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32, (l
     };
     // TCIF_IMAGE の無い見出しの像は無い (-1)。
     let image = if mask & TCIF_IMAGE != 0 { image } else { NONE };
-    state_of(ctx.dll_mut(), holder)?.items.push(Item { text, image, param: 0 });
+    state_of(ctx.dll_mut(), holder)?.push(Item { text, image, param: 0 });
     Ok(Reply::Return(index))
 }
 

@@ -73,7 +73,7 @@ pub(crate) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sent: &[u8], as
         return Ok(Vec::new());
     };
     let (now, client, child) = (window.window, window.client(), matches!(window.family, Family::Child { .. }));
-    let row = crate::menu::init::has_row(ctx.dll(), window);
+    let row = crate::menu::init::has_row(ctx.dll(), hwnd);
     let given = ctx.dll().placing.get(&hwnd).copied().ok_or(sake::win::state("移す先の長方形が無い"))?;
     let (left, top) = if kept.origin { (now.left, now.top) } else { (given.left, given.top) };
     let [_, _, width, height] = seq::position(if kept.size { now } else { given });

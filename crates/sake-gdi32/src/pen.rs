@@ -1,198 +1,62 @@
-//! ペン: CreatePen・CreatePenIndirect と、GetObjectA のペン (LOGPEN)。
+//! ペンの表の行と、GetObjectA のペン (LOGPEN)。作る規則は [`sake_gdi32_core::tools`]。
 //!
 //! 全て Windows 実機 (guest/stock.golden) で測った。ペンは LOGPEN の形 (線の種類、太さ、色) で持つ。
 //! 作るときに Windows は線の種類 7 から 9 と幾何のペンの印 (PS_GEOMETRIC) を PS_SOLID (0) にし、負の太さを
 //! 正にし、PS_NULL の色を 0 にする。色の上位のバイト (PALETTEINDEX・PALETTERGB と他の値) は変えない。
 //! LOGPEN の太さの y は常に 0 (CreatePenIndirect の y は読まない)。
 
-use sake_save::Save;
 use sake_num::Clamped as _;
-use sake_raster::gdi::styled::UserRuns;
-use sake_gdi32_core::extpen::{self, Asked, Request, Styles};
-pub use sake_gdi32_core::extpen::PS_NULL;
 pub(super) use sake_gdi32_core::extpen::PS_GEOMETRIC;
-use sake::win::args::{Color, Extent, Flags, Hbrush, Number};
-use crate::colorref::ColorRef;
+pub use sake_gdi32_core::extpen::PS_NULL;
+pub use sake_gdi32_core::tools::pen::{LOGPEN_LEN, Pen};
+use sake_gdi32_core::tools::calls::{self, Making};
+use sake_gdi32_core::tools::{Tool, Tools};
 use crate::cases::Gdi32Case;
 use sake::guest::Va;
-use sake::win::abi::{self, Guest};
-use kome::Resource;
+use sake::win::abi::{self, Guest as _};
 
-use super::Object;
+use super::{Hgdi, Object};
 use sake::end::End;
-use sake::win::api::{Api, api, unsupported};
+use sake::win::api::{Api, api};
 use sake::win::error::WinError;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
+use sake::win::step::Guest;
 use crate::Gdi;
 
-/// ペンかフォントか色空間が消されたか。
-///
-/// DC に選んだまま DeleteObject したペンは、Windows では TRUE を返した後もペンのまま残り
-/// (GetObjectType は 1)、もう一度の DeleteObject は FALSE (選ぶのをやめた後も同じ)。DeleteObject したフォントは選んで
-/// いてもいなくても GetObjectType が 6 のまま残り、選べない (guest/fontselect.golden)。消した色空間も GetObjectType が 14 のまま残る
-/// (guest/colorsp.golden)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Life {
-    /// 使える。
-    #[save(1)]
-    Live,
-    /// 消した。
-    #[save(2)]
-    Deleted,
-}
+/// NULL_BRUSH の番号。
+const NULL_BRUSH: u32 = 5;
 
 /// ペンの関数。
 pub static APIS: [Api; 3] = [
-    api!(Gdi32, "CreatePen", portable create_pen),
-    api!(Gdi32, "CreatePenIndirect", create_pen_indirect),
-    api!(Gdi32, "ExtCreatePen", ext_create_pen),
+    api!(Gdi32, "CreatePen", pure(tools) calls::create_pen),
+    api!(Gdi32, "CreatePenIndirect", pure(making) calls::create_pen_indirect),
+    api!(Gdi32, "ExtCreatePen", pure(making) calls::ext_create_pen),
 ];
 
-/// PS_INSIDEFRAME (作ったときに残る最後の線の種類)。
-const PS_INSIDEFRAME: u32 = 6;
-/// 測った線の種類の上限 (7 から 9 は PS_SOLID になる)。
-const MEASURED_STYLE: u32 = 9;
-/// LOGPEN の大きさ。
-pub const LOGPEN_LEN: u32 = 16;
-
-/// ペン (LOGPEN の形)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Pen {
-    /// 線の種類 (PS_SOLID 0 から PS_INSIDEFRAME 6、ExtCreatePen なら PS_ALTERNATE 8 と幾何の印も)。
-    #[save(1)]
-    pub style: u32,
-    /// 太さ (0 以上)。
-    #[save(2)]
-    pub width: u32,
-    /// 色 (COLORREF。上位のバイトも持つ)。
-    #[save(3)]
-    pub color: ColorRef,
-    /// ExtCreatePen で作った PS_NULL でないペンなら真 (GetObjectA は EXTLOGPEN の形になる)。
-    #[save(4)]
-    pub ext: bool,
-    /// PS_USERSTYLE の長さの並び。
-    #[save(5, absent = UserRuns::NONE)]
-    pub user: UserRuns,
+/// 道具を作る関数の借りる状態。
+pub(super) fn making<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Making<'a> {
+    let process = ctx.core().process;
+    let (gdi, _, _, env) = ctx.layers();
+    Making { tools: gdi, guest: Guest::new(env, process) }
 }
 
-impl Pen {
-    /// 測った規則で作るペン。
-    ///
-    /// # 契約
-    /// - 拒む: 測っていない線の種類 (0 から 9 と PS_GEOMETRIC の印の他) なら `None`
-    /// - 後: 線の種類 7 から 9 と PS_GEOMETRIC の印は PS_SOLID、太さは絶対値、PS_NULL の色は 0 のペン @test(the_stock_scenario_translated_matches_windows)
-    #[must_use]
-    pub const fn made(style: u32, width: i32, color: ColorRef) -> Option<Self> {
-        let kind = style & !PS_GEOMETRIC;
-        if kind > MEASURED_STYLE {
-            return None;
-        }
-        let style = if kind > PS_INSIDEFRAME || style & PS_GEOMETRIC != 0 { 0 } else { kind };
-        let color = if style == PS_NULL { ColorRef::new(0) } else { color };
-        Some(Pen { style, width: width.unsigned_abs(), color, ext: false, user: UserRuns::NONE })
+/// ハンドルを足すだけの関数の借りる状態。
+pub(super) fn tools<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> &'a mut dyn Tools {
+    ctx.dll_mut()
+}
+
+impl Tools for Gdi {
+    fn add(&mut self, tool: Tool) -> Option<Hgdi> {
+        self.insert(match tool {
+            Tool::Pen(pen) => Object::Pen(pen),
+            Tool::Brush(brush) => Object::Brush(brush),
+        })
     }
 
-    /// LOGPEN の 16 バイト (線の種類、太さの x と y (0)、色)。
-    ///
-    /// # 契約
-    /// - 後: LOGPEN の 16 バイト @test(the_stock_scenario_translated_matches_windows)
-    #[must_use]
-    pub fn logpen(self) -> [u8; 16] {
-        let mut bytes = [0u8; 16];
-        for (slot, word) in bytes.as_chunks_mut::<4>().0.iter_mut().zip([self.style, self.width, 0, self.color.word()]) {
-            *slot = word.to_le_bytes();
-        }
-        bytes
+    fn null_brush(&self) -> Hgdi {
+        crate::stock(NULL_BRUSH)
     }
-}
-
-impl Pen {
-    /// EXTLOGPEN (線の種類、太さ、ブラシの種類 0、色、ハッチ 0、利用者の模様の数と長さ)。
-    ///
-    /// # 契約
-    /// - 後: 模様の無いペンは 24 バイト、模様のあるペンは 24 バイトに長さごとの 4 バイト @test(the_stock_scenario_translated_matches_windows)
-    #[must_use]
-    pub fn extlogpen(self) -> Vec<u8> {
-        let count = u32::clamped(self.user.given().len());
-        [self.style, self.width, 0, self.color.word(), 0, count].iter().chain(self.user.given()).flat_map(|word| word.to_le_bytes()).collect()
-    }
-}
-
-/// 測った規則でペンを作って登録する。
-///
-/// # 契約
-/// - 拒む: 測っていない線の種類なら `End`。オブジェクトが尽きれば `Limit(Objects)`
-/// - 後: 測った規則のペンを作り、ハンドルを返す (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, i32, u32) -> Result<Reply, End>)]
-fn make(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, style: u32, width: i32, color: u32) -> Result<Reply, End> {
-    let pen = Pen::made(style, width, ColorRef::new(color)).ok_or(unsupported(api, Gdi32Case::UnmeasuredLineStyle))?;
-    insert_pen(ctx, pen)
-}
-
-/// ペンを登録してハンドルを返す。
-///
-/// # 契約
-/// - 拒む: オブジェクトが尽きれば `Limit(Objects)`
-/// - 後: ペンのハンドル (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
-fn insert_pen(ctx: &mut Ctx<'_, '_, Gdi>, pen: Pen) -> Result<Reply, End> {
-    let handle = ctx.dll_mut().insert(Object::Pen(pen)).ok_or(End::Limit(Resource::Objects))?;
-    Ok(Reply::Return(handle.0))
-}
-
-/// # 契約
-/// - 拒む: 測っていない線の種類なら `End`。オブジェクトが尽きれば `Limit(Objects)`
-/// - 後: 測った規則のペンを作り、ハンドルを返す (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Flags, Extent, Color)) -> Result<Reply, End>)]
-fn create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, color): (Flags, Extent, Color)) -> Result<Reply, End> {
-    make(ctx, "CreatePen", style.0, width.0, color.0)
-}
-
-/// # 契約
-/// - 拒む: 測っていない線の種類なら `End`。オブジェクトが尽きれば `Limit(Objects)`
-/// - 後: 読めない LOGPEN は access violation。他は線の種類・太さの x・色から測った規則のペンを作り、ハンドルを返す (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
-fn create_pen_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (Va,)) -> Result<Reply, End> {
-    let bytes = match ctx.read_or_raise::<[u8; 16]>(logical)? {
-        Ok(bytes) => bytes,
-        Err(reply) => return Ok(reply),
-    };
-    let [s0, s1, s2, s3, w0, w1, w2, w3, _, _, _, _, c0, c1, c2, c3] = bytes;
-    make(ctx, "CreatePenIndirect", u32::from_le_bytes([s0, s1, s2, s3]), i32::from_le_bytes([w0, w1, w2, w3]), u32::from_le_bytes([c0, c1, c2, c3]))
-}
-
-/// GDI の ExtCreatePen。引数の受け方とできるペンの形は [`sake_gdi32_core::extpen`]。
-/// - 拒む: 読めない LOGBRUSH か単色でないブラシなら `End`。オブジェクトが尽きれば `Limit(Objects)`
-/// - 後: 化粧で種類や太さの合わないものは NULL と ERROR_INVALID_PARAMETER。他はペンを作ってハンドルを返す (最後のエラーは変えない) @test(sake::guests gdiwidedash::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Flags, Extent, Hbrush, Number, Va)) -> Result<Reply, End>)]
-fn ext_create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, brush, style_count, user_style): (Flags, Extent, Hbrush, Number, Va)) -> Result<Reply, End> {
-    const API: &str = "ExtCreatePen";
-    let user = match extpen::styles(Request { style: style.0, count: style_count.0, given: user_style.get() != 0 }) {
-        Styles::Unused => UserRuns::NONE,
-        Styles::Silent => return Ok(Reply::Return(0)),
-        Styles::Invalid => return ctx.fail(WinError::INVALID_PARAMETER, 0),
-        Styles::Read { bytes } => {
-            let words = match ctx.read_vec_or_raise(user_style, bytes)? {
-                Ok(words) => words,
-                Err(reply) => return Ok(reply),
-            };
-            let Some(user) = extpen::runs(style.0, &words) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
-            user
-        }
-    };
-    let [brush_style, color, _] = match ctx.read_or_raise::<[u32; 3]>(Va::new(brush.0))? {
-        Ok(words) => words,
-        Err(reply) => return Ok(reply),
-    };
-    if brush_style != 0 {
-        return Err(unsupported(API, Gdi32Case::NonSolidBrush));
-    }
-    let Some(shape) = extpen::shape(Asked { style: style.0, width: width.0 }) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
-    let color = if shape.drawn { ColorRef::new(color) } else { ColorRef::new(0) };
-    insert_pen(ctx, Pen { style: shape.style, width: shape.width, color, ext: shape.drawn, user })
 }
 
 /// ペンの GetObject: LOGPEN を書く。

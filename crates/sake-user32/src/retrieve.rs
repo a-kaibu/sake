@@ -19,6 +19,8 @@ use sake::win::abi::{self, Guest};
 use kome::{Deadline, Interruptible, Instant, ThreadId, WaitMode, WaitStart};
 
 mod out;
+mod through;
+use through::{passed, through_is_own};
 
 pub use out::Out;
 use super::hit::{Fate, Hit};
@@ -353,19 +355,6 @@ fn paint(ctx: &Ctx<'_, '_, User>, thread: ThreadId, filter: Filter, now: Instant
     Some(Message { hwnd: hwnd.0, message: WM_PAINT, wparam: 0, lparam: 0, time: TickCount::at(now), pt: user.desktop.cursor })
 }
 
-/// 入力 `entry` の点で、マウスを通すと見なしたコントロールの手続きが、どれも差し替えられていないか。
-///
-/// # 契約
-/// - 後: 点を含む、マウスを通す見える兄弟か子が全て元の手続きなら真 @test(sake::guests ctlinput::the_default_host_matches_windows)
-fn through_is_own(user: &User, entry: &Queued) -> bool {
-    for hwnd in user.seen_through(Hwnd(entry.message.hwnd), entry.message.pt) {
-        if super::control::own_control(user, hwnd).is_none() {
-            return false;
-        }
-    }
-    true
-}
-
 /// 入力のメッセージ。マウスとホイールは当たりを確かめてから。
 fn input(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, entry: Queued) -> Result<Reply, End> {
     // 届いた後で宛先のウィンドウが捕まえたマウスも、捕まえたものと同じ (押しで捕まえるボタンの離し。Windows 実機 guest/dxclick.golden の cancel)。
@@ -410,6 +399,9 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: 
         Stage::Fresh | Stage::Shown => Err(state("取り出しの途中でない手続きの戻り")),
         Stage::Hitting { serial } => {
             let hit = Hit::of(result);
+            if hit == Hit::Transparent && passed(ctx, thread, &entry)? {
+                return retrieve_with(ctx, thread, retrieve.at(Stage::Fresh));
+            }
             if hit == Hit::Transparent && thread_window_below(ctx, thread, &entry) {
                 return Err(unsupported("GetMessageA", User32Case::HitTransparent));
             }
@@ -519,7 +511,7 @@ fn double_click(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued, hit: 
     let quick = within_double_click(click.time.get(), entry.message.time.get());
     let same = click.button == pressed && click.hwnd.0 == entry.message.hwnd && near(click.pt.x, entry.message.pt.x) && near(click.pt.y, entry.message.pt.y);
     // システムの Button は二度押しを受けるクラス (guest/dlgspy.golden の check.double・ok.double)。
-    let button = matches!(&window.role, super::Role::Control(control) if matches!(control.kind, super::control::Kind::PushButton { .. } | super::control::Kind::CheckBox { .. }));
+    let button = matches!(&window.role, super::Role::Control(control) if control.kind.presses());
     let accepts = match hit {
         // メニューの追跡の輪は、クラスによらず二度押しを受ける (guest/menubar.golden の bar.reclick)。
         Hit::Client | Hit::Transparent => button || style & CS_DBLCLKS != 0 || ctx.dll().tracks_menu(thread),

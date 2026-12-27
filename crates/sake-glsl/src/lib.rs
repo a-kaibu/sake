@@ -1,0 +1,36 @@
+//! GLSL の読み取り。シェーダーの字句を前処理の切り出しで分け、型を調べ、頂点と画素の組を HLSL にする。
+//! HLSL は Direct3D と同じ翻訳器が命令にするので、GLSL のための命令の生成は持たない。
+//!
+//! 読める書き方の外は、コンパイルの成否を推し量らずに [`Refused`] で断る。
+
+mod emit;
+mod expression;
+mod kind;
+mod parse;
+mod tokens;
+mod tree;
+
+#[cfg(test)]
+mod tests;
+
+pub use self::emit::{Linked, link};
+pub use self::kind::Kind;
+pub use self::parse::read;
+pub use self::tree::{Shader, Stage};
+
+/// 読める書き方の外。実機がコンパイルできるかを sake は答えない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refused {
+    /// `#version` の他の前処理の行か、前処理の切り出しが誤りにする字句。
+    Directive,
+    /// 1.10 と 1.20 の他の版。
+    Version,
+    /// 読まない文法。
+    Syntax,
+    /// 知らない名前か、宣言できない名前。
+    Name,
+    /// 型が合わないか、書けない所への代入。
+    Type,
+    /// 頂点と画素の間の varying か、一様変数の型が合わない組。
+    Mismatch,
+}

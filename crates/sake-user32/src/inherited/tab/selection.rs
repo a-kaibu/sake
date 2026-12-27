@@ -4,18 +4,23 @@ use sake::end::End;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
 
-use super::{NONE, count, state_of};
+use super::{NONE, state_of, Tab};
 use super::super::Holder;
 use crate::User;
 use crate::seq::{self, Done, Effect, Step};
 
+/// 見出しの数。
+pub(super) fn count(tab: &Tab) -> Result<u32, End> {
+    u32::try_from(tab.items.len()).map_err(|_| sake::win::state("タブの見出しの数が 32 ビットを超えた"))
+}
+
 /// TCM_SETCURSEL: 見出しの数 `count`・今の選び `selected` のタブで `index` を選んだ、(答え, 新しい選び)。
 ///
 /// # 契約
-/// - 後: 範囲の中なら前の選びを答えて `index` を選び、範囲の外 (見出しが無いときも) なら -1 で選びはそのまま @test(sake::guests qlieconf::the_default_host_matches_windows) @kani(user_tab_select)
+/// - 後: 範囲の中か -1 なら前の選びを答えて `index` を選び、他の範囲の外 (見出しが無いときも) なら -1 で選びはそのまま @test(sake::guests qlieconf::the_default_host_matches_windows) @kani(user_tab_select)
 #[must_use]
 pub(crate) const fn select(count: u32, selected: u32, index: u32) -> (u32, u32) {
-    if index < count { (selected, index) } else { (NONE, selected) }
+    if index < count || index == NONE { (selected, index) } else { (NONE, selected) }
 }
 
 /// TCM_SETCURSEL の `index`。

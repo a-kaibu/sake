@@ -135,6 +135,7 @@ sake-windows = { path = "crates/sake-windows" }
 sake-windowscodecs = { path = "crates/sake-windowscodecs" }
 sake-windowscodecs-core = { path = "crates/sake-windowscodecs-core" }
 sake-winfiles = { path = "crates/sake-winfiles" }
+sake-wininet-core = { path = "crates/sake-wininet-core" }
 sake-winmm = { path = "crates/sake-winmm" }
 sake-winmm-core = { path = "crates/sake-winmm-core" }
 sake-wow = { path = "crates/sake-wow" }

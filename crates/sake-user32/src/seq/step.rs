@@ -65,6 +65,19 @@ pub enum Step {
     /// WM_PAINT の手続きが戻ったウィンドウに消去が残っていれば、WM_ERASEBKGND を送る ([`crate::paint::erase_step`])。
     #[save(14)]
     Painted(#[save(1)] Hwnd),
+    /// 親が描くボタンの DC を作り、親へ WM_CTLCOLORBTN と WM_DRAWITEM を送る ([`crate::control::owner_steps`])。
+    #[save(30)]
+    Owner {
+        /// ボタン。
+        #[save(1)]
+        hwnd: Hwnd,
+        /// ODA_*。
+        #[save(2)]
+        action: u32,
+        /// 更新の領域にだけ描くか。
+        #[save(3)]
+        update: bool,
+    },
     /// システムのクラスの手続きを受け継いだコントロールを描く列の、メッセージの間の段 ([`crate::derived::paint::advance`])。
     #[save(15)]
     Derived {
@@ -107,6 +120,19 @@ pub enum Step {
         #[save(2)]
         act: crate::inherited::listview::Act,
         /// 前の知らせの答え (LVN_GETDISPINFO は文字の番地)。
+        #[save(3)]
+        answer: u32,
+    },
+    /// タブの続き: 前に送った知らせの答えを見て、次の段を決める ([`crate::inherited::tab::input::act`])。
+    #[save(29)]
+    Tab {
+        /// タブ。
+        #[save(1)]
+        tab: Hwnd,
+        /// 行うこと。
+        #[save(2)]
+        act: crate::inherited::tab::input::Act,
+        /// 前の知らせの答え。
         #[save(3)]
         answer: u32,
     },
@@ -219,4 +245,7 @@ pub enum Done {
     /// この LONG を符号で LONG_PTR に伸ばして結果にする (SetWindowLongPtr が返す前の様式)。
     #[save(15)]
     LongPtr(#[save(1)] u32),
+    /// ダイアログのゲストのクラスの項目の子を作り終えた。
+    #[save(17)]
+    DialogItem(#[save(1)] Hwnd),
 }

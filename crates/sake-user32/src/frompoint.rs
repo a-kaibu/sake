@@ -75,8 +75,8 @@ const fn inside(window: &Window, pt: Point) -> (Size<i32>, Point) {
 /// # 契約
 /// - 拒む: [`measured_frame`] の `Fixed` でないかメニューの行のあるウィンドウ、[`frame_hit`] の拒む点なら `None`
 /// - 後: [`frame_hit`] @test(sake::guests formmove::the_default_host_matches_windows)
-pub(super) const fn default_hit(window: &Window, era: FrameEra, pt: Point) -> Option<u32> {
-    if window.menu.is_some() || !matches!(measured_frame(window.style), Some(Frame::Fixed)) {
+pub(super) const fn default_hit(window: &Window, menu: bool, era: FrameEra, pt: Point) -> Option<u32> {
+    if menu || !matches!(measured_frame(window.style), Some(Frame::Fixed)) {
         return None;
     }
     let (size, at) = inside(window, pt);

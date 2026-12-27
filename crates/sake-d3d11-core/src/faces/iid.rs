@@ -44,6 +44,8 @@ pub enum Iid {
     DxgiResource,
     /// IDXGIResource1。
     DxgiResource1,
+    /// IDXGIKeyedMutex。
+    DxgiKeyedMutex,
     /// IDXGISurface。
     DxgiSurface,
     /// IDXGISurface1。
