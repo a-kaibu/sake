@@ -53,6 +53,12 @@ static void pictures(void) {
         line("composite", i);
         drawn("composite", picture, offsets[1], NULL, 1, i);
     }
+    for (i = 0; i < 13; i++) {
+        line("whole", i);
+        drawn("whole", picture, offsets[0], NULL, 0, i);
+    }
+    drawn("whole.part", picture, offsets[0], parts[0], 1, 10);
+    drawn("whole.part", picture, offsets[0], parts[0], 1, 11);
     drawn("interpolation", picture, NULL, NULL, 6, 0);
     release_line("fine.release", fine);
 }
