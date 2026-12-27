@@ -7,7 +7,6 @@
 use sake::end::End;
 use sake::win::api::Api;
 use sake::guest::Va;
-
 use sake::win::args::{Bool32, Flags, Handle, Hwnd, Index, Number};
 use sake::win::ctx::Ctx;
 use sake::win::step::{Answer, Guest, Halt, concluded};
