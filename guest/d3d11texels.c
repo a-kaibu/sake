@@ -145,6 +145,18 @@ static void special(void *point, void *linear) {
     drop(&into);
 }
 
+/* 一つだけのテクセルの面の線形の標本。 */
+static void lone(void *linear, DWORD word) {
+    TEXTURE2 desc = {1, 1, 1, 1, 41, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0};
+    INITIAL data = {&word, 4, 0};
+    TARGET into = target(1, 1, FLOATS);
+    void *memory = texture(&desc, &data), *view = view_of(memory);
+    sampled("lone", &into, view, linear, 0.03125f, 1.03125f);
+    release(view);
+    release(memory);
+    drop(&into);
+}
+
 /* 幅が 1 の面を、縦に混ぜる。 */
 static void column(void *linear) {
     static const DWORD SINGLES[8] = {0x7F800000, 0xFF800000, 0x7FC00000, 0x7F800001, 0x3F800000, 0x40000000, 0x007FFFFF, 0x00800000};
@@ -156,6 +168,8 @@ static void column(void *linear) {
     sampled("column.centres", &into, view, linear, 0, 1);
     release(view);
     release(memory);
+    lone(linear, 0x007FFFFF);
+    lone(linear, 0x7F800000);
     drop(&into);
 }
 
