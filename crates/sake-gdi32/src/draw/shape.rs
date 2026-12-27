@@ -1,5 +1,5 @@
 //! 図形: Rectangle・Arc・ArcTo・AngleArc・Chord・Pie・Ellipse・RoundRect (28.4 の固定小数点の走査)。
-use sake_gdi32_core::ink::{Inked, rop2};
+use sake_gdi32_core::ink::{Inked, rectangle_nib, rop2};
 use sake::win::args::{Coord, Extent, Hdc, Number};
 use super::*;
 use crate::mapping::Lay;
@@ -62,7 +62,12 @@ fn draw_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, canvas: &Canvas, turn: Turn, corne
         draw_insideframe_rectangle(ctx, API, target, area, &pen)?;
         return Ok(());
     }
-    let frame = pen_frame(ctx, API, canvas)?;
+    let mut frame = pen_frame(ctx, API, canvas)?;
+    if let Some(Tracer { nib: Some(nib), pen }) = &mut frame
+        && !pen.ext
+    {
+        *nib = rectangle_nib(pen.width, target.dc.attributes.miter().value());
+    }
     if frame.as_ref().is_some_and(|frame| frame.nib.is_some()) {
         let rows = inside_rows(target, &figure);
         enclose(ctx, API, canvas, frame.as_ref(), Phase::Framed, &[figure], &rows)?;

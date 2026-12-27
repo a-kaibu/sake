@@ -30,6 +30,10 @@ IMPORT BOOL WINAPI DeleteObject(HGDIOBJ object);
 IMPORT HGDIOBJ WINAPI GetStockObject(int which);
 IMPORT BOOL WINAPI PatBlt(HDC dc, int x, int y, int width, int height, DWORD rop);
 IMPORT BOOL WINAPI Rectangle(HDC dc, int left, int top, int right, int bottom);
+IMPORT BOOL WINAPI Polygon(HDC dc, const POINT *points, int count);
+#ifndef _WIN64
+IMPORT BOOL WINAPI SetMiterLimit(HDC dc, float limit, float *old);
+#endif
 IMPORT DWORD WINAPI GetPixel(HDC dc, int x, int y);
 IMPORT HPEN WINAPI CreatePen(int style, int width, DWORD color);
 IMPORT HPEN WINAPI CreatePenIndirect(const LOGPEN *pen);
@@ -37,6 +41,9 @@ IMPORT HPEN WINAPI ExtCreatePen(DWORD style, DWORD width, const LOGBRUSH *brush,
 IMPORT HBRUSH WINAPI CreateSolidBrush(DWORD color);
 IMPORT HBRUSH WINAPI CreateHatchBrush(int style, DWORD color);
 IMPORT HBRUSH WINAPI CreateBrushIndirect(const LOGBRUSH *brush);
+
+/* 浮動小数点の定数を渡すと、リンクに要る印。 */
+int _fltused;
 
 #define SIDE 24
 #define PATCOPY 0x00F00021u
@@ -100,6 +107,35 @@ static void pens(void) {
     drawn("ExtCreatePen.count", ExtCreatePen(0, 1, &solid, 2, runs));
 }
 
+/* 太いペンで、同じ四角形を他の呼び方と継ぎの限りで描く。 */
+static void corners(void) {
+    static const POINT square[4] = {{3, 3}, {20, 3}, {20, 20}, {3, 20}};
+    HPEN pen = CreatePen(0, 5, 0x000000ff);
+    HGDIOBJ old;
+    PatBlt(dc, 0, 0, SIDE, SIDE, PATCOPY);
+    old = SelectObject(dc, pen);
+    Polygon(dc, square, 4);
+    line("Polygon", 1);
+    rows();
+#ifndef _WIN64
+    /* SetMiterLimit は 32 ビットの版だけで呼ぶ。 */
+    PatBlt(dc, 0, 0, SIDE, SIDE, PATCOPY);
+    SetMiterLimit(dc, 1.0f, 0);
+    Rectangle(dc, 3, 3, 21, 21);
+    line("Rectangle.miter1", 1);
+    rows();
+    SetMiterLimit(dc, 10.0f, 0);
+#endif
+    PatBlt(dc, 0, 0, SIDE, SIDE, PATCOPY);
+    SelectObject(dc, GetStockObject(5));
+    Rectangle(dc, 3, 3, 21, 21);
+    line("Rectangle.hollow", 1);
+    rows();
+    SelectObject(dc, GetStockObject(0));
+    SelectObject(dc, old);
+    DeleteObject(pen);
+}
+
 static void brushes(void) {
     static const LOGBRUSH solid = {0, 0x00123456, 0};
     static const LOGBRUSH null = {1, 0x00123456, 0};
@@ -119,6 +155,7 @@ void entry(void) {
     SetLastError(0);
     pens();
     brushes();
+    corners();
     DeleteDC(dc);
     DeleteObject(bitmap);
     ExitProcess(42);

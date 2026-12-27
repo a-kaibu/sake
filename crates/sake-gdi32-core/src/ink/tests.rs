@@ -57,4 +57,10 @@ proptest! {
         };
         prop_assert_eq!(found, expected);
     }
+
+    /// Rectangle の先は、丸い端と尖った継ぎ。
+    #[test]
+    fn rectangles_have_mitred_corners(width in 2_u32..100, miter in 1.0_f32..100.0) {
+        prop_assert_eq!(rectangle_nib(width, miter), Nib::new(width, Cap::Round, Join::Miter(miter)));
+    }
 }
