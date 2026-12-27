@@ -33,10 +33,6 @@ impl Windows {
     /// - 拒む: [`settled_path`] でないパスを含む名前と、読み込んだ表の DLL が測った組 ([`Kernel32::unloaded_is_absent`]) でなく、読み込まれている DLL の集まり ([`Windows::present_modules`]) も分からないときの読み込んでいない互換層が作る DLL・KnownDLLs の名前、
     ///   クラスだけの DLL を読み込んだ後の、読み込まれないと測っていないシステムの DLL の名前は `Unsupported`
     /// - 後: 完全な名前なら [`Windows::module_at`]。名前だけなら、実行ファイルのファイルの名前なら実行ファイルの基底、読み込んだ DLL ならその基底、読み込んだ表の DLL ならそのハンドル、どれでもなければ (読み込んでいない表の DLL も) `None` @test(sake::guests modules::the_default_host_matches_windows)
-    /// - 変える: self, env
-    /// - 失敗: 変えうる env — 表の DLL のページを置く途中で止まる
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (探すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, &str, &str) -> Result<Option<u32>, End>)]
     pub(in crate::win) fn module_named(&mut self, env: &mut Env<'_>, api: &'static str, name: &str) -> Result<Option<u32>, End> {
         if name.contains(['\\', '/']) {
@@ -88,8 +84,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 読み込んでいなければ `None`
     /// - 後: 大文字と小文字を区別せずにパスが等しい実行ファイルか読み込んだゲストの DLL の基底 @test(sake::guests loadplug::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 基底はどの番地でも (32 ビットの空間全体)
     fn module_at(&self, path: &str) -> Option<u32> {
         if self.exe_path().eq_ignore_ascii_case(path) {
             return Some(self.core.image_base);
@@ -102,10 +96,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 最後のエラーを書けなければ失敗
     /// - 後: 見つかれば基底 (最後のエラーは変えない)、無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::guests modules::the_default_host_matches_windows)
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, &mut Env, At, Option<u32>) -> Result<Reply, End>)]
     pub(in crate::win) fn module_reply(&self, env: &mut Env<'_>, at: At, found: Option<u32>) -> Result<Reply, End> {
         match found {
@@ -119,8 +109,6 @@ impl Windows {
 ///
 /// # 契約
 /// - 後: 上のとおり (最後の部分は最後の `\` か `/` の後) @test(settled_paths_name_one_file) @test(sake::guests loadplug::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの長さでも (写すだけ)
 #[must_use]
 pub fn with_extension(text: &str) -> String {
     if let Some(bare) = text.strip_suffix('.') {
@@ -135,8 +123,6 @@ pub fn with_extension(text: &str) -> String {
 ///
 /// # 契約
 /// - 後: 上のとおりなら真 @test(settled_paths_name_one_file)
-///
-/// 篩型で絞らない: 名前はどの長さでも (形を見るだけ)
 fn settled_path(name: &str) -> bool {
     let mut parts = name.split('\\');
     let drive = parts.next().absent_default(Absent::Empty);

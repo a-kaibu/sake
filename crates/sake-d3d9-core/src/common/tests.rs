@@ -1,3 +1,4 @@
+use crate::common::Query;
 use proptest::prelude::*;
 
 use sake_raster::geom::{Point, Rect};
@@ -15,7 +16,7 @@ proptest! {
     /// 書くのは、出力先があり大きさが足りるときだけ。
     #[test]
     fn data_is_written_only_into_enough_room(data in prop_oneof![Just(0u32), any::<u32>()], room in 0u32..8, len in 0u32..8) {
-        let answer = early_answer(data, room, len);
+        let answer = early_answer(Query { data, room, len });
         prop_assert_eq!(answer.is_none(), data != 0 && len <= room);
         let wanted = if data == 0 { D3D_OK } else { MOREDATA };
         prop_assert_eq!(answer.unwrap_or(wanted), wanted);

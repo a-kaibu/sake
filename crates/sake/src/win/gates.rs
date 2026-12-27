@@ -85,8 +85,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: どの入口でもない番地なら `None`
     /// - 後: その番地の入口 @test(a_built_program_calls_functions_in_order)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub(super) fn target_at(&self, addr: u32) -> Option<&GateTarget> {
         gate_index(addr).and_then(|index| self.core.gates.get(index))
     }
@@ -113,10 +111,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 入口が尽きるか、export を引けなければ `End`
     /// - 後: 行き先の関数のアドレス @test(sake::guests apisetimport::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 新しい入口を足した後で範囲を超えると分かる
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (結ぶだけ)
     #[flux_rs::spec(fn(&mut Self, &str, &Import) -> Result<u32, End>)]
     fn bind_apiset(&mut self, host: &str, import: &Import) -> Result<u32, End> {
         let host = if host == "kernelbase" {
@@ -152,8 +147,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 入口が無いか境界の範囲を超えれば `None`
     /// - 後: `target` の入口のアドレス @test(sake::guests sse::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub(super) fn gate_of(&self, target: &GateTarget) -> Option<u32> {
         gate_at(self.core.gates.iter().position(|gate| gate == target)?)
     }
@@ -173,7 +166,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 入口が尽きたら `Unsupported`
     /// - 後: 時計の入口 (初めてなら作る) @test(sake::guests mmtimer::the_default_host_matches_windows)
-    /// - 変える: self
     pub fn timer_service_gate(&mut self) -> Result<u32, End> {
         self.gate_address(GateTarget::TimerService).ok_or(End::Unsupported(Unsupported::TooManyImports))
     }
@@ -183,7 +175,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 実装していない関数か、入口が尽きたら `End`
     /// - 後: 関数の入口 (初めてなら作る) @test(sake::guests mmiofile::the_default_host_matches_windows)
-    /// - 変える: self
     pub fn api_gate(&mut self, dll: Dll, name: &str) -> Result<u32, End> {
         let api = self.core.leaves.find(dll, name).ok_or(state("入口を求めた関数が無い"))?;
         self.gate_address(GateTarget::Api(api)).ok_or(End::Unsupported(Unsupported::TooManyImports))
@@ -194,7 +185,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 入口が尽きたら `Unsupported`
     /// - 後: 名前の入口 (初めてなら作る) @test(sake::guests mmioproc::the_default_host_matches_windows)
-    /// - 変える: self
     pub fn missing_gate(&mut self, module: &str, symbol: &str) -> Result<u32, End> {
         self.gate_address(GateTarget::Missing { module: module.to_owned(), symbol: symbol.to_owned() }).ok_or(End::Unsupported(Unsupported::TooManyImports))
     }

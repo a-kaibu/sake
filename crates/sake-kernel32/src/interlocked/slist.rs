@@ -40,8 +40,6 @@ impl Head {
     ///
     /// # 契約
     /// - 後: 先頭の 4 バイトが項目、次の 2 バイトが深さ、最後の 2 バイトが数 @kani(slist_push_pop)
-    ///
-    /// 篩型で絞らない: バイトはどの値でも (読むだけ)
     const fn of([n0, n1, n2, n3, d0, d1, c0, c1]: [u8; super::SLIST_HEADER]) -> Head {
         Head { first: Va::new(u32::from_le_bytes([n0, n1, n2, n3])), depth: u16::from_le_bytes([d0, d1]), count: u16::from_le_bytes([c0, c1]) }
     }
@@ -50,8 +48,6 @@ impl Head {
     ///
     /// # 契約
     /// - 後: [`Head::of`] の逆 @kani(slist_push_pop)
-    ///
-    /// 篩型で絞らない: 頭はどの値でも (書くだけ)
     const fn bytes(self) -> [u8; super::SLIST_HEADER] {
         let [n0, n1, n2, n3] = self.first.get().to_le_bytes();
         let [d0, d1] = self.depth.to_le_bytes();
@@ -100,7 +96,6 @@ fn read(ctx: &mut Ctx<'_, '_, Kernel32>, head: Va) -> Result<Result<Head, Reply>
 /// # 契約
 /// - 拒む: 頭か項目を読み書きできなければアクセス違反の返事。深さが 65535 の頭は `Unsupported`
 /// - 後: 項目の次を今の先頭にし、項目を先頭にして、前の先頭 (無ければ NULL) を返す。最後のエラーは変えない (guest/slist.golden の push.*) @test(sake::guests slist::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 項目へ書いた後で頭へ書けずに止まる
 fn interlocked_push_entry_slist(ctx: &mut Ctx<'_, '_, Kernel32>, (head, entry): (Va, Va)) -> Result<Reply, End> {
     let old = match read(ctx, head)? {
@@ -117,8 +112,6 @@ fn interlocked_push_entry_slist(ctx: &mut Ctx<'_, '_, Kernel32>, (head, entry): 
 /// # 契約
 /// - 拒む: 頭か先頭の項目を読み書きできなければアクセス違反の返事。項目があるのに深さが 0 の頭は `Unsupported`
 /// - 後: 先頭の項目を外して返す (項目の中は変えない)。空なら NULL を返して何も変えない。最後のエラーは変えない (guest/slist.golden の pop.*) @test(sake::guests slist::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 頭へ書く途中で止まる
 fn interlocked_pop_entry_slist(ctx: &mut Ctx<'_, '_, Kernel32>, (head,): (Va,)) -> Result<Reply, End> {
     let old = match read(ctx, head)? {
         Ok(old) => old,
@@ -138,8 +131,6 @@ fn interlocked_pop_entry_slist(ctx: &mut Ctx<'_, '_, Kernel32>, (head,): (Va,)) 
 /// # 契約
 /// - 拒む: 頭を読み書きできなければアクセス違反の返事
 /// - 後: 頭を空にして前の先頭の項目 (空なら NULL) を返す。項目の並びは変えない。最後のエラーは変えない (guest/slist.golden の flush・flush.empty) @test(sake::guests slist::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 頭へ書く途中で止まる
 fn interlocked_flush_slist(ctx: &mut Ctx<'_, '_, Kernel32>, (head,): (Va,)) -> Result<Reply, End> {
     let old = match read(ctx, head)? {
         Ok(old) => old,
@@ -151,7 +142,6 @@ fn interlocked_flush_slist(ctx: &mut Ctx<'_, '_, Kernel32>, (head,): (Va,)) -> R
 /// # 契約
 /// - 拒む: 頭を読めなければアクセス違反の返事
 /// - 後: 項目の数。最後のエラーは変えない (guest/slist.golden の depth) @test(sake::guests slist::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
 fn query_depth_slist(ctx: &mut Ctx<'_, '_, Kernel32>, (head,): (Va,)) -> Result<Reply, End> {
     Ok(match read(ctx, head)? {

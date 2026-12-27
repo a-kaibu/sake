@@ -2,13 +2,8 @@
 //! 全ての入力についての性質。名前の読み・開いているファイルとの共有・記憶域の操作と Windows 実機との照合は
 //! guest/movecopy.c の縦断試験。
 
-use sake::win::kernel32::relocate::copied;
-use crate::relocate::copy_error;
-use crate::relocate::guarded;
-use crate::relocate::move_error;
-use crate::relocate::move_flags;
-use sake::svc::attributes::Attributes;
-use sake::svc::attributes::Marks;
+use crate::relocate::{copied, copy_error, guarded, move_error, move_flags};
+use sake::svc::attributes::{Attributes, Marks};
 use sake::host::StorageError;
 use sake::win::error::WinError;
 

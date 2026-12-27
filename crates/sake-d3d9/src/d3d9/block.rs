@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d9block.golden): 記録中は据えた値が装置に効かず、作ること・取り直し・適用・重ねた記録は D3DERR_INVALIDCALL。記録したブロックは
 //! 触った状態だけを、種類で作ったブロックは種類の覆う状態だけを戻す。種類 0 は作れて何も覆わない。
 
+use sake_d3d9_core::d3d9::block::Made;
 use sake::guest::Va;
 use sake::win::args::{ComObject, ValueType};
 use super::image::put_words;
@@ -53,7 +54,7 @@ pub(super) fn create_state_block(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, out):
         }
         _ => return Err(unsupported(API, D3d9Case::BlockType)),
     }
-    let block = Block::new(this.0, kind.0, state);
+    let block = Block::new(Made { device: this.0, kind: kind.0 }, state);
     keep_values(ctx.dll_mut(), API, &block.values)?;
     give_child(ctx, API, this.0, Kind::StateBlock(block), out.get())
 }

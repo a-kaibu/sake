@@ -33,10 +33,6 @@ pub static APIS: [Api; 2] = [
 /// # 契約
 /// - 拒む: [`write_name`] の拒むもの
 /// - 後: [`write_name`] で現在のディレクトリの名前を書く @test(sake::guests wideenv::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (DataLength, Va)) -> Result<Reply, End>)]
 fn get_current_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (DataLength, Va)) -> Result<Reply, End> {
     let name = current_units(&ctx.dll().current_dir);
@@ -58,8 +54,6 @@ impl Shape {
     /// # 契約
     /// - 拒む: 長さが 32 ビットを超えれば `End`
     /// - 後: 単位の数と、最後の単位が `\\` か @test(sake::guests temppathw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (数えるだけ)
     fn of(units: &[u16]) -> Result<Shape, End> {
         Ok(Shape { len: u32::try_from(units.len()).map_err(|_| state("一時のディレクトリの名前の長さ"))?, closed: units.last() == Some(&BACKSLASH) })
     }
@@ -68,8 +62,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 区切りで終わればその長さ、他は 1 を足した長さ @kani(temp_path_answers)
-    ///
-    /// 篩型で絞らない: 形はどの値でも (足すだけ)
     const fn ended(self) -> u32 {
         if self.closed { self.len } else { self.len.saturating_add(1) }
     }
@@ -91,8 +83,6 @@ enum TempText {
 /// # 契約
 /// - 拒む: 値は収まるが完全な名前が収まらなければ `None` (値より長くなる相対の名前。測っていない)
 /// - 後: 値が終わりの 0 と一緒に収まらなければ全て 0 と、値に区切りを足して 0 を含めた長さ。収まれば、区切りで終わる名前も収まるなら書いてその長さ、完全な名前だけが収まるならそれと、区切りと 0 を含めた長さ @kani(temp_path_answers) @test(sake::guests temppathw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはゲストの値で、u32 の全ての値をとる
 const fn temp_answer(raw: Shape, full: Shape, size: u32) -> Option<(TempText, u32)> {
     if raw.len >= size {
         return Some((TempText::Zeros, raw.ended().saturating_add(1)));
@@ -111,10 +101,6 @@ const fn temp_answer(raw: Shape, full: Shape, size: u32) -> Option<(TempText, u3
 /// # 契約
 /// - 拒む: [`temp_name`] の拒むもの。NULL の入れ物と 0 でない大きさ、[`temp_answer`] の測っていない形は `Unsupported`。書けなければ例外
 /// - 後: [`temp_answer`] の名前を書き、入れ物の残りを 0 で埋める。最後のエラーは変えない @test(sake::guests temppathw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (DataLength, Va)) -> Result<Reply, End>)]
 fn get_temp_path_w(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetTempPathW";

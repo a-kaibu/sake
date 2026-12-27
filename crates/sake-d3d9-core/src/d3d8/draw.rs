@@ -49,6 +49,17 @@ pub struct Scene<'a> {
     pub shader: Option<&'a [u32]>,
 }
 
+/// 描画の呼び出しの形の引数。
+#[derive(Clone, Copy, Debug)]
+pub struct Call {
+    /// D3DPRIMITIVETYPE の番号。
+    pub kind: u32,
+    /// 形の数。
+    pub count: u32,
+    /// 固定の計算の頂点の形。頂点シェーダーの命令を実行するなら `None`。
+    pub fvf: Option<u32>,
+}
+
 /// 一回の描画の描き方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Plan {
@@ -58,6 +69,15 @@ pub struct Plan {
     layout: Option<Layout>,
     /// 使う頂点の数。
     vertices: u32,
+}
+
+/// 隙間なく並んだ頂点の並び。
+#[derive(Clone, Copy, Debug)]
+pub struct Array {
+    /// 頂点のバイト数。
+    pub stride: u32,
+    /// 並びのバイト数。
+    pub len: u32,
 }
 
 /// 一回の描画の読む頂点。
@@ -85,12 +105,12 @@ pub struct Span {
 }
 
 impl Reach {
-    /// `stride` バイトの頂点を隙間なく並べた `len` バイトを、番号の並び `order` で読む範囲。
+    /// 隙間なく並んだ頂点の並び `array` を、番号の並び `order` で読む範囲。
     ///
     /// # 契約
     /// - 後: 先頭から読む範囲 @test(sake::guests d3d8vsdraw::the_default_host_matches_windows)
     #[must_use]
-    pub const fn packed(stride: u32, len: u32, order: Vec<usize>) -> Self {
+    pub const fn packed(Array { stride, len }: Array, order: Vec<usize>) -> Self {
         Reach { skip: 0, len, stride, order }
     }
 }
@@ -104,7 +124,18 @@ pub fn is_skipped(state: &State, used: u32) -> bool {
     used == 0 && state.word(Key::Render(SOFTWARE_VERTICES), 0) != 0
 }
 
-/// 番号のバッファの `start` 番からの `count` 個の番号の、(始まりのバイト, バイト数)。バッファは `length` バイト。
+/// 番号のバッファの中の読む番号。
+#[derive(Clone, Copy, Debug)]
+pub struct Indices {
+    /// 最初の番号。
+    pub start: u32,
+    /// 番号の数。
+    pub count: u32,
+    /// バッファのバイト数。
+    pub length: u32,
+}
+
+/// 番号のバッファの読む番号 `indices` の、(始まりのバイト, バイト数)。
 ///
 /// # 契約
 /// - 拒む: バッファの外へ出れば [`Refusal::Vertex`]
@@ -112,7 +143,7 @@ pub fn is_skipped(state: &State, used: u32) -> bool {
 ///
 /// # Errors
 /// 上の拒む場合。
-pub fn index_range(width: Width, (start, count): (u32, u32), length: u32) -> Result<(u32, u32), Refusal> {
+pub fn index_range(width: Width, Indices { start, count, length }: Indices) -> Result<(u32, u32), Refusal> {
     let range = || {
         let (skip, len) = (start.checked_mul(width.bytes())?, count.checked_mul(width.bytes())?);
         (skip.checked_add(len)? <= length).then_some((skip, len))
@@ -121,7 +152,7 @@ pub fn index_range(width: Width, (start, count): (u32, u32), length: u32) -> Res
 }
 
 impl Plan {
-    /// 番号 `kind` (D3DPRIMITIVETYPE) の形を `count` 個描く描き方。`fvf` は固定の計算の頂点の形で、頂点シェーダーの命令を実行するなら `None`。
+    /// 呼び出し `call` の描き方。
     ///
     /// # 契約
     /// - 拒む: D3DPRIMITIVETYPE の外の種類か、測っていない頂点の形なら、その訳
@@ -129,7 +160,7 @@ impl Plan {
     ///
     /// # Errors
     /// 上の拒む場合。
-    pub fn new(kind: u32, count: u32, fvf: Option<u32>) -> Result<Option<Self>, Refusal> {
+    pub fn new(Call { kind, count, fvf }: Call) -> Result<Option<Self>, Refusal> {
         let shape = Shape::of(kind);
         if kind == 0 || (count == 0 && shape.is_some()) {
             return Ok(None);

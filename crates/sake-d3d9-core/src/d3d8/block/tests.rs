@@ -1,5 +1,6 @@
 //! 状態の塊の性質。でたらめに据えた装置で作り、装置を変えてから当て、戻る状態と戻らない状態を確かめる。
 
+use crate::d3d8::block::Series;
 use super::{Block, lowest_free};
 use crate::d3d8::state::tests::{PLAIN, change, steps};
 use crate::d3d8::state::{Key, State, Values};
@@ -81,7 +82,7 @@ proptest! {
     #[test]
     fn a_number_is_the_lowest_free_one(used in proptest::collection::btree_set(0..40u32, 0..40), first in 0..4u32, step in 1..3u32) {
         let table: BTreeMap<u32, u32> = used.iter().map(|number| (*number, 0)).collect();
-        let found = lowest_free(&table, first, step).expect("40 より後ろは空いている");
+        let found = lowest_free(&table, Series { first, step }).expect("40 より後ろは空いている");
         let mut candidates = (first..).step_by(usize::try_from(step).expect("小さい数"));
         prop_assert_eq!(candidates.find(|number| !used.contains(number)), Some(found));
     }
@@ -89,6 +90,6 @@ proptest! {
     /// 番号が尽きれば配らない。
     #[test]
     fn numbers_run_out_at_the_end(step in any::<u32>()) {
-        prop_assert_eq!(lowest_free(&BTreeMap::from([(u32::MAX, 0)]), u32::MAX, step.max(1)), None);
+        prop_assert_eq!(lowest_free(&BTreeMap::from([(u32::MAX, 0)]), Series { first: u32::MAX, step: step.max(1) }), None);
     }
 }

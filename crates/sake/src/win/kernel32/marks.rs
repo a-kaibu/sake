@@ -32,8 +32,6 @@ use crate::svc::watches::Kinds;
 ///
 /// # 契約
 /// - 後: 印を覚え、前と違えば見張りに属性の変化を知らせる @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests ntbasic::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 印を覚えた後で知らせる途中で止まる
 pub fn remember(ctx: &mut Ctx<'_, '_, Kernel32>, path: &FoldedPath, kind: Kind, marks: Marks) -> Result<(), End> {
     let before = marks_of_name(ctx, path).absent(Absent::Unset, fresh(kind));
     let (_, core, env) = ctx.parts();
@@ -62,10 +60,7 @@ const VIOLATION: u32 = 0xC000_0005;
 /// # 契約
 /// - 拒む: ファイルでもディレクトリでもないハンドル (無いものを除く)、測っていない負の時刻、見張られているディレクトリの中の変化は `Unsupported`
 /// - 後: 書けない `block` と読めない `info` は STATUS_ACCESS_VIOLATION、40 バイトより短ければ STATUS_INFO_LENGTH_MISMATCH、無いハンドルは STATUS_INVALID_HANDLE、属性と時刻を変えられないハンドルは STATUS_ACCESS_DENIED、ディレクトリへの TEMPORARY は STATUS_INVALID_PARAMETER。他は変えて `block` に STATUS_SUCCESS と 0 を書き、STATUS_SUCCESS を返す。最後のエラーは変えない @test(sake::guests ntbasic::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 時刻を変えた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(in crate::win) fn nt_set_basic(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle, (block, info, length): (Va, Va, u32)) -> Result<Reply, End> {
     let report = Report::Status(block, needs::word(ctx));
     let size = if needs::word(ctx) == Word::Wide { 16 } else { 8 };
@@ -141,8 +136,6 @@ const fn fresh(kind: Kind) -> Marks {
 /// # 契約
 /// - 拒む: ディレクトリへ TEMPORARY を渡せば `None` (bit.b08 の dir)
 /// - 後: 種類の印の [`Attributes::set`] @test(sake::guests fileattr::the_default_host_matches_windows) @kani(set_attributes_by_kind)
-///
-/// 篩型で絞らない: 立つ所はどの値でも (捨てるだけ)
 #[must_use]
 pub const fn marks_of(kind: Kind, bits: u32) -> Option<Marks> {
     match kind {

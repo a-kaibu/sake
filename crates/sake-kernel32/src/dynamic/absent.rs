@@ -14,8 +14,6 @@ use sake::win::{Reply, Windows};
 /// # 契約
 /// - 拒む: Windows 実機にある名前 ([`Windows::absent_dll`] が証を返さない) は `Unsupported` (Windows では読める DLL を無いと答えない)
 /// - 後: 無い名前は NULL と ERROR_MOD_NOT_FOUND @test(sake::guests dynamic::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &str) -> Result<Reply, End>)]
 pub(super) fn unserved_or_missing(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: &str) -> Result<Reply, End> {
     let Some(absent) = Windows::absent_dll(wanted) else {
@@ -29,8 +27,6 @@ pub(super) fn unserved_or_missing(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static
 /// # 契約
 /// - 拒む: 最後のエラーを書く途中で止まれば `End`
 /// - 後: NULL と ERROR_MOD_NOT_FOUND @test(sake::guests dynamic::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, AbsentDll) -> Result<Reply, End>)]
 fn missing(ctx: &mut Ctx<'_, '_, Kernel32>, _absent: AbsentDll) -> Result<Reply, End> {
     ctx.fail(WinError::MOD_NOT_FOUND, 0)

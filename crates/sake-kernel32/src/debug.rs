@@ -40,10 +40,7 @@ pub static APIS: [Api; 2] = [
 /// # 契約
 /// - 拒む: ANSI のコードページにできない文字 (1252 の、測っていない文字) か、ヒープが尽きれば `End`
 /// - 後: 終わりの 0 を含む単位の数と番地の組を持つ求め。NULL は長さ 1 の空の文字列で、番地は NULL でない @test(sake::guests dbgstrv::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ヒープから取った後で止まる
-///
-/// 篩型で絞らない: 文字列はどの長さでも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, &[u16]) -> Result<Printed, End>)]
 fn printed_wide(ctx: &mut Ctx<'_, '_, Kernel32>, text: u32, units: &[u16]) -> Result<Printed, End> {
     let bytes = ansi(units, ctx.core().code_page).ok_or(unsupported(WIDE, Kernel32Case::CharNotIn1252))?;
@@ -67,10 +64,6 @@ fn printed_wide(ctx: &mut Ctx<'_, '_, Kernel32>, text: u32, units: &[u16]) -> Re
 /// # 契約
 /// - 拒む: ヒープが尽きれば `End`
 /// - 後: 終わりの 0 を含むバイト数と渡された番地の求め。NULL は長さ 1 の空の文字列で、番地は NULL でない @test(sake::guests dbgstrb::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ヒープから取る途中で止まる
-///
-/// 篩型で絞らない: 文字列はどの長さでも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32) -> Result<Printed, End>)]
 fn printed_ansi(ctx: &mut Ctx<'_, '_, Kernel32>, text: u32, length: u32) -> Result<Printed, End> {
     let held = if text == 0 {
@@ -87,10 +80,6 @@ fn printed_ansi(ctx: &mut Ctx<'_, '_, Kernel32>, text: u32, length: u32) -> Resu
 /// # 契約
 /// - 拒む: メモリの経路の障害と [`printed_ansi`]・[`printed_wide`] の拒むものなら `End`
 /// - 後: 文字列を終わりの 0 まで読み、ベクタ化された例外のハンドラがあれば文字列の例外を配る求め ([`sake::win::kernel32::seh::print`])、無ければ (見るものが無い) 戻る。最後のエラーは変えない。読めないアドレスに着いたら、呼んだ位置の access violation の答え @test(sake::guests dbgstra::the_default_host_matches_windows) @test(sake::guests dbgstrw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 文字列をヒープに置く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, Encoding) -> Result<Reply, End>)]
 fn output(ctx: &mut Ctx<'_, '_, Kernel32>, text: u32, encoding: Encoding) -> Result<Reply, End> {
     let watched = ctx.dll().vectored.following(List::Exceptions, None).is_some();
@@ -118,10 +107,6 @@ fn output(ctx: &mut Ctx<'_, '_, Kernel32>, text: u32, encoding: Encoding) -> Res
 /// # 契約
 /// - 拒む: [`output`] の拒むものなら `End`
 /// - 後: [`output`] の答え @test(sake::guests dbgstra::the_default_host_matches_windows) @test(sake::guests dbgstrb::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 文字列をヒープに置く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn output_debug_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (Va,)) -> Result<Reply, End> {
     output(ctx, text.get(), Encoding::Ansi)
@@ -130,10 +115,6 @@ fn output_debug_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (Va,)) -> Res
 /// # 契約
 /// - 拒む: [`output`] の拒むものなら `End`
 /// - 後: [`output`] の答え @test(sake::guests dbgstrw::the_default_host_matches_windows) @test(sake::guests dbgstrv::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 文字列をヒープに置く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn output_debug_string_w(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (Va,)) -> Result<Reply, End> {
     output(ctx, text.get(), Encoding::Wide)

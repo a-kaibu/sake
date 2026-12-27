@@ -29,8 +29,6 @@ use super::{Environment, Text};
 /// # 契約
 /// - 拒む: [`substituted`] の拒む文字
 /// - 後: [`substituted`] の規則でバイトの名前を引く @test(sake::guests expandenv_matches_japanese_windows) @test(environment_names_expand_once)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub fn expanded(environment: &Environment, source: &[u8], code_page: CodePage) -> Result<Result<Vec<u8>, Kernel32Case>, End> {
     let text = substituted(source, |name| Ok(environment.find(&Text::from_bytes(name.to_vec(), code_page)?.units, code_page)?.map(|found| found.value.bytes)))?;
     Ok(text.map(|expanded| expanded.text))
@@ -51,8 +49,6 @@ pub struct Expanded<T> {
 /// # 契約
 /// - 拒む: 値に `%` のある変数、残した `%名前%` の後にまだ `%` のある文字は `Err` の使い方
 /// - 後: 値のある `%名前%` を値に替え、無い変数・空の名前・閉じない `%` はそのまま @test(environment_names_expand_once)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub fn substituted<T: Copy + PartialEq + From<u8>>(source: &[T], value: impl Fn(&[T]) -> Result<Option<Vec<T>>, End>) -> Result<Result<Expanded<T>, Kernel32Case>, End> {
     let percent = T::from(b'%');
     let mut out = Vec::with_capacity(source.len());

@@ -47,6 +47,7 @@ pub mod priority;
 pub mod privileged;
 #[cfg(kani)]
 mod proofs;
+pub mod robust;
 pub mod schedule;
 pub mod signal;
 pub mod signals;

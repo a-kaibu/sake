@@ -4,11 +4,10 @@
 //! ハンドルになる。元を閉じても写しは残る。DUPLICATE_CLOSE_SOURCE では、元の欄が先に空くので写しは元と同じ数値になる
 //! (guest/dupself.golden)。
 
+use sake::win::kernel32::{needs, Kernel32};
 use sake::win::portable::HandleOut;
-use sake::win::kernel32::needs;
 use sake::win::args::{AccessMask, Bool32, Flags};
 use kome::Resource;
-
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::{Api, CURRENT_PROCESS, CURRENT_THREAD, FALSE, TRUE, api, unsupported};
@@ -16,9 +15,8 @@ use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::{Handle, Object, ThreadRef};
-use sake::win::kernel32::Kernel32;
 use crate::affinity::ALL_ACCESS;
-use sake::win::kernel32::close::close;
+use crate::close::close;
 use sake::win::kernel32::objects::Shared;
 use sake::win::{Reply, state};
 
@@ -52,8 +50,6 @@ struct Asked {
 /// # 契約
 /// - 拒む: DUPLICATE_CLOSE_SOURCE と DUPLICATE_SAME_ACCESS の他のビットは `None`
 /// - 後: 二つの旗のそれぞれ @kani(duplicate_options)
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
 const fn options_of(options: u32) -> Option<Asked> {
     if options & !(CLOSE_SOURCE | SAME_ACCESS) != 0 {
         return None;
@@ -65,8 +61,6 @@ const fn options_of(options: u32) -> Option<Asked> {
 ///
 /// # 契約
 /// - 後: `same` か、全ての権利を持つスレッドで [`OLD_THREAD_ALL_ACCESS`] なら真 (他の権利の写しは、権利の足りない関数の答えが元と違う) @test(sake::guests dupself::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 権利はどの値でも (比べるだけ)
 const fn full_access(object: Object, access: u32, same: bool) -> bool {
     same || (matches!(object, Object::Thread(ThreadRef { access: ThreadRef::ALL_ACCESS, .. })) && access == OLD_THREAD_ALL_ACCESS)
 }
@@ -76,8 +70,6 @@ const fn full_access(object: Object, access: u32, same: bool) -> bool {
 /// # 契約
 /// - 拒む: 開いていないハンドルは `None`。呼んだスレッドの状態が無ければ `state` の失敗
 /// - 後: 指すもの @test(sake::guests dupself::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 fn source_object(ctx: &Ctx<'_, '_, Kernel32>, source: u32) -> Result<Option<Object>, End> {
     match source {
         CURRENT_PROCESS => Ok(Some(Object::Process(ALL_ACCESS))),
@@ -93,7 +85,6 @@ fn source_object(ctx: &Ctx<'_, '_, Kernel32>, source: u32) -> Result<Option<Obje
 /// # 契約
 /// - 拒む: レジストリのキー・写像・プロセスの一覧の写しは `api` の `Unsupported`、ハンドルが尽きれば `Limit`
 /// - 後: 同じものを指す新しいハンドルで、指すもののハンドルの数を一つ増やす。kome の資源が尽きれば `None` @test(sake::guests dupself::the_default_host_matches_windows) @test(sake::guests dupstd::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを入れた後で数えられなければ止まる
 fn another(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, object: Object) -> Result<Option<Handle>, End> {
     let plain = |ctx: &mut Ctx<'_, '_, Kernel32>| ctx.parts().1.handles.insert(object).ok_or(End::Limit(Resource::HostMemory));
@@ -130,10 +121,7 @@ fn another(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, object: Object) -
 /// # 契約
 /// - 拒む: 二つの旗の外のビット、本物のプロセスのハンドル、写す先のプロセスの無い (NULL) 写し、[`full_access`] でない権利、[`another`] の拒む種類は `Unsupported`
 /// - 後: 書き先があれば初めに 0 を書く。元のプロセスが NULL か元が開いていなければ ERROR_INVALID_HANDLE で FALSE。写したハンドルに継承の印を付けて書き (書き先は NULL でもよい) TRUE。DUPLICATE_CLOSE_SOURCE は元を閉じて同じ数値で写し、写す先のプロセスが NULL なら閉じるだけ。成功は最後のエラーを変えない @test(sake::guests dupself::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写した後で書けずに例外か止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Handle, Handle, HandleOut, AccessMask, Bool32, Flags)) -> Result<Reply, End>)]
 fn duplicate_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (from, source, to, target, access, inherit, options): (Handle, Handle, Handle, HandleOut, AccessMask, Bool32, Flags)) -> Result<Reply, End> {
     const API: &str = "DuplicateHandle";
@@ -191,10 +179,7 @@ const fn information(inherited: bool) -> u32 {
 /// # 契約
 /// - 拒む: 疑似ハンドルと開いていないハンドルは測っていないので `Unsupported`
 /// - 後: 継承の印 (HANDLE_FLAG_INHERIT) を書いて TRUE (最後のエラーは変えない) @test(sake::guests dupself::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書けずに例外か止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn get_handle_information(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (Handle, Va)) -> Result<Reply, End> {
     let inherited = ctx.core().handles.inherited(handle).ok_or(unsupported("GetHandleInformation", Kernel32Case::InformationOfNoHandle))?;
@@ -207,10 +192,7 @@ fn get_handle_information(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (Handl
 /// # 契約
 /// - 拒む: 疑似ハンドルと開いていないハンドル、HANDLE_FLAG_INHERIT の他の印を変える求めは測っていないので `Unsupported`
 /// - 後: 印が求めに入れば、継承の印を `flags` の HANDLE_FLAG_INHERIT にして TRUE (最後のエラーは変えない) @test(sake::guests childpipe::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 例外か止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Flags, Flags)) -> Result<Reply, End>)]
 fn set_handle_information(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask, flags): (Handle, Flags, Flags)) -> Result<Reply, End> {
     const API: &str = "SetHandleInformation";

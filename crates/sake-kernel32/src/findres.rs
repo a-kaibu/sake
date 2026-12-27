@@ -39,10 +39,6 @@ pub static APIS: [Api; 8] = [
 /// # 契約
 /// - 拒む: `key_of` の拒む名前か種類、知らないモジュール、測っていない言語の組み合わせなら `Unsupported`
 /// - 後: 在れば葉の番地を返し、最後のエラーは変えない。種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND で NULL。名前を読めなければアクセス違反 @test(sake::guests findres::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
 fn find_resource_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (Hinstance, Va, Va)) -> Result<Reply, End> {
     const API: &str = "FindResourceA";
@@ -58,10 +54,6 @@ fn find_resource_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (Hinst
 /// # 契約
 /// - 拒む: [`key_of`] の拒む名前か種類と [`find`] の拒むもの
 /// - 後: [`find`] の答え @test(sake::guests enumres::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va, Number)) -> Result<Reply, End>)]
 fn find_resource_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, name, language): (Hinstance, Va, Va, Number)) -> Result<Reply, End> {
     const API: &str = "FindResourceExA";
@@ -78,10 +70,6 @@ fn find_resource_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, name, lang
 /// # 契約
 /// - 拒む: [`wide_key_of`] の拒む名前か種類と [`find`] の拒むもの
 /// - 後: [`find`] の答え @test(sake::guests enumres::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va, Number)) -> Result<Reply, End>)]
 fn find_resource_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, name, language): (Hinstance, Va, Va, Number)) -> Result<Reply, End> {
     const API: &str = "FindResourceExW";
@@ -98,10 +86,6 @@ fn find_resource_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, name, lang
 /// # 契約
 /// - 拒む: [`wide_key_of`] の拒む名前か種類、知らないモジュール、測っていない言語の組み合わせなら `Unsupported`
 /// - 後: `FindResourceA` と同じ (guest/findresw.golden の same_as_a) @test(sake::guests findresw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
 fn find_resource_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (Hinstance, Va, Va)) -> Result<Reply, End> {
     const API: &str = "FindResourceW";
@@ -118,10 +102,6 @@ fn find_resource_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (Hinst
 /// # 契約
 /// - 拒む: [`caught_key_of`]・[`caught_wide_key_of`] の拒む名前
 /// - 後: 鍵か、答え @test(sake::guests enumres::the_default_host_matches_windows) @test(sake::guests rawptrk::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, Va) -> Result<Result<Key, Reply>, End>)]
 pub fn read_key(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, given: Va) -> Result<Result<Key, Reply>, End> {
     let read = match chars {
@@ -139,10 +119,6 @@ pub fn read_key(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars
 /// # 契約
 /// - 拒む: [`read_key`] の拒む名前
 /// - 後: 二つの鍵か、答え @test(sake::guests enumres::the_default_host_matches_windows) @test(sake::guests rawptrk::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Va)) -> Result<Result<(Key, Key), Reply>, End>)]
 fn read_keys(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (first, second): (Va, Va)) -> Result<Result<(Key, Key), Reply>, End> {
     let mut keys = [Key::Id(0), Key::Id(0)];
@@ -161,10 +137,6 @@ fn read_keys(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (
 /// # 契約
 /// - 拒む: [`lookup`] の拒むもの
 /// - 後: 在れば葉の番地を返し、最後のエラーは変えない。無ければ [`lookup`] のエラーで NULL @test(sake::guests findres::the_default_host_matches_windows) @test(sake::guests enumres::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: モジュールの番地はどの値でも (資源の表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, (&Key, &Key), Wanted) -> Result<Reply, End>)]
 fn find(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, module: u32, keys: (&Key, &Key), wanted: Wanted) -> Result<Reply, End> {
     match lookup(ctx.core(), api, module, keys, wanted)? {
@@ -187,8 +159,6 @@ impl Found {
     ///
     /// # 契約
     /// - 後: モジュールの基底に葉の OffsetToData を足した番地 (2^32 で割った余り) @test(sake::guests findres::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どの値でも (足すだけ)
     #[must_use]
     pub const fn content(self) -> u32 {
         self.module.wrapping_add(self.data.rva)
@@ -200,9 +170,6 @@ impl Found {
 /// # 契約
 /// - 拒む: 知らないモジュール、測っていない言語の組み合わせなら `Unsupported`
 /// - 後: 葉か、資源のディレクトリが無ければ ERROR_RESOURCE_DATA_NOT_FOUND、種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND、言語が無ければ ERROR_RESOURCE_LANG_NOT_FOUND @test(sake::guests findres::the_default_host_matches_windows) @test(sake::guests enumres::the_default_host_matches_windows) @test(sake::guests d3dxtexres::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: モジュールの番地はどの値でも (資源の表を引くだけ)
 fn lookup(core: &Core, api: &'static str, module: u32, (kind, name): (&Key, &Key), wanted: Wanted) -> Result<Result<Found, WinError>, End> {
     let module = if module == 0 { core.image_base } else { module };
     let screen = Screen(u16::clamped(locale_of(core.code_page) & 0xFFFF));
@@ -234,9 +201,6 @@ fn lookup(core: &Core, api: &'static str, module: u32, (kind, name): (&Key, &Key
 /// # 契約
 /// - 拒む: [`lookup`] と同じ
 /// - 後: [`lookup`] の言語 0 の答え @test(sake::guests d3dxtexres::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: モジュールの番地はどの値でも (資源の表を引くだけ)
 pub fn lookup_neutral(core: &Core, api: &'static str, module: u32, keys: (&Key, &Key)) -> Result<Result<Found, WinError>, End> {
     lookup(core, api, module, keys, Wanted(0))
 }
@@ -246,8 +210,6 @@ pub fn lookup_neutral(core: &Core, api: &'static str, module: u32, keys: (&Key, 
 /// # 契約
 /// - 拒む: `info` がモジュールの資源の葉の番地でなければ `None`
 /// - 後: その資源の在りか @test(sake::guests findres::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn located(ctx: &Ctx<'_, '_, Kernel32>, module: u32, info: u32) -> Option<Data> {
     let module = if module == 0 { ctx.core().image_base } else { module };
     let entry = info.checked_sub(module)?;
@@ -267,10 +229,6 @@ fn located(ctx: &Ctx<'_, '_, Kernel32>, module: u32, info: u32) -> Option<Data> 
 /// # 契約
 /// - 拒む: NULL でなく、モジュールの資源の葉でない HRSRC なら `Unsupported`
 /// - 後: 資源の内容の番地を返し、最後のエラーは変えない。NULL の HRSRC は ERROR_INVALID_PARAMETER で NULL @test(sake::guests findres::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va)) -> Result<Reply, End>)]
 fn load_resource(ctx: &mut Ctx<'_, '_, Kernel32>, (module, info): (Hinstance, Va)) -> Result<Reply, End> {
     // NULL の HRSRC は ERROR_INVALID_PARAMETER で NULL (guest/findres.golden の load.null)。
@@ -285,12 +243,7 @@ fn load_resource(ctx: &mut Ctx<'_, '_, Kernel32>, (module, info): (Hinstance, Va
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: `data` をそのまま返し、最後のエラーは変えない @test(sake::guests findres::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 const fn lock_resource(_: &mut Ctx<'_, '_, Kernel32>, (data,): (Va,)) -> Result<Reply, End> {
     Ok(Reply::Return(data.get()))
@@ -299,10 +252,6 @@ const fn lock_resource(_: &mut Ctx<'_, '_, Kernel32>, (data,): (Va,)) -> Result<
 /// # 契約
 /// - 拒む: モジュールの資源の葉でない HRSRC なら `Unsupported`
 /// - 後: 資源の内容のバイト数を返し、最後のエラーは変えない @test(sake::guests findres::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va)) -> Result<Reply, End>)]
 fn sizeof_resource(ctx: &mut Ctx<'_, '_, Kernel32>, (module, info): (Hinstance, Va)) -> Result<Reply, End> {
     let Some(data) = located(ctx, module.0, info.get()) else {
@@ -312,12 +261,7 @@ fn sizeof_resource(ctx: &mut Ctx<'_, '_, Kernel32>, (module, info): (Hinstance, 
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: FALSE を返し、最後のエラーは変えない @test(sake::guests findres::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
 const fn free_resource(_: &mut Ctx<'_, '_, Kernel32>, _: (Hglobal,)) -> Result<Reply, End> {
     Ok(Reply::Return(FALSE))

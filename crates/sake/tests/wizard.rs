@@ -28,6 +28,17 @@ fn linkdraw_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("linkdraw"), Ok(()));
 }
 
+/// ホストが機械のフォントを渡していないときは、内部の障害でなく、測っていない形として止まる
+/// (fuzz_targets/pe.rs が linkdraw の実行ファイルから見つけた)。
+#[test]
+fn linkdraw_without_the_linked_font_is_refused_by_name() {
+    let guest = sake_testkit::GUESTS.iter().find(|guest| guest.name == "linkdraw").unwrap();
+    let mut host = sake_host_fake::FakeHost::new(sake_host_fake::Behavior::default());
+    let outcome = sake_windows::run(&mut host, guest.exe, sake::run::Options::default());
+    let case = sake_gdi32::cases::Gdi32Case::LinkedFontGlyph.into();
+    assert_eq!(outcome.end, sake::end::End::Unsupported(sake::end::Unsupported::Api { api: "DrawTextW", case }));
+}
+
 /// `guest/extfirst.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn extfirst_matches_japanese_windows() {
