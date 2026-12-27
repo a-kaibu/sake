@@ -21,16 +21,16 @@ use crate::cases::Advapi32Case;
 /// - 後: 公開鍵のハンドルを書いて TRUE。最後のエラーはプロセスの最初の成功だけが 0 にする。提供者・並び・大きさ 0・
 ///   受け取り先の NULL は ERROR_INVALID_PARAMETER で、並びと旗の断りはその番号で FALSE (受け取り先は変えない)
 ///   @test(sake::guests cryptrsa::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, Va, Capacity, Hcrypt, Flags, Va)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, Va, Capacity, Hcrypt, Flags, WordOut)) -> Result<Reply, End>)]
 pub(super) fn crypt_import_key(
     ctx: &mut Ctx<'_, '_, Advapi32>,
-    (provider, data, size, unwrap, flags, out): (Hcrypt, Va, Capacity, Hcrypt, Flags, Va),
+    (provider, data, size, unwrap, flags, out): (Hcrypt, Va, Capacity, Hcrypt, Flags, WordOut),
 ) -> Result<Reply, End> {
     const API: &str = "CryptImportKey";
     if !ctx.dll().crypt.is_provider(provider) {
         return Bad::of(provider.0).answer(ctx, API);
     }
-    if data.get() == 0 || size.0 == 0 || out.get() == 0 {
+    if data.get() == 0 || size.0 == 0 || out.at().get() == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     if unwrap.0 != 0 {
@@ -45,7 +45,7 @@ pub(super) fn crypt_import_key(
         Err(reply) => return Ok(reply),
     };
     match RsaPublic::import(&blob) {
-        Ok(key) => hand_out_first(ctx, WordOut::narrow(out), Held::PublicKey { provider: provider.0, key }),
+        Ok(key) => hand_out_first(ctx, out, Held::PublicKey { provider: provider.0, key }),
         Err(refused) => {
             let error = refusal(API, refused, Advapi32Case::OtherPublicKey)?;
             ctx.fail(error, FALSE)

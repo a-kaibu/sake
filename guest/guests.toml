@@ -10491,6 +10491,37 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "x64crypta"
+about = "guest/crypta.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64cryptgen"
+about = "guest/cryptgen.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64cryptrc4"
+about = "guest/cryptrc4.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64cryptrsa"
+about = "guest/cryptrsa.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "x64guid"
 about = "x64 のアプリが読む機械の識別子 MachineGuid のゲスト (`guest/x64guid.c`)。"
 golden = true

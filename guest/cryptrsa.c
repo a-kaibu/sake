@@ -5,7 +5,7 @@
 #include "out.h"
 #include "cryptrsa_data.h"
 
-typedef unsigned int HCRYPT;
+typedef __UINTPTR_TYPE__ HCRYPT;
 typedef const unsigned short *LPCWSTR;
 IMPORT BOOL WINAPI CryptAcquireContextW(HCRYPT *prov, LPCWSTR container, LPCWSTR provider, DWORD type, DWORD flags);
 IMPORT BOOL WINAPI CryptCreateHash(HCRYPT prov, DWORD alg, HCRYPT key, DWORD flags, HCRYPT *hash);
