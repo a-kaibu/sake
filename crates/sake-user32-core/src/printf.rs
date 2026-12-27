@@ -2,8 +2,6 @@
 //!
 //! 書式は `%` 印 幅 `.`精度 大きさ 種類。書き方と、読んだ後の書き出しは user32 の `printf` にある。
 
-use sake_kernel32_core::counts::Decimal;
-
 /// 精度が無いときの値 (`.4294967295` と書いても同じになる)。
 pub const NO_PRECISION: i32 = -1;
 
@@ -105,7 +103,7 @@ fn marks(format: &[u16], mut at: usize) -> (bool, bool, usize) {
 fn number(format: &[u16], mut at: usize) -> (i32, usize) {
     let mut value = 0u32;
     while let Some(digit) = letter(format, at).filter(u8::is_ascii_digit) {
-        value = Decimal { value, digit }.read();
+        value = value.wrapping_mul(10).wrapping_add(u32::from(digit.wrapping_sub(b'0')));
         at = at.saturating_add(1);
     }
     (value.cast_signed(), at)
