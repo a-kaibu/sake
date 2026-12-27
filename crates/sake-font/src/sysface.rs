@@ -13,6 +13,7 @@ use super::ttf::{OutlinePoint, Reader, Tables, character_map, composite, glyph_o
 use std::ops::RangeInclusive;
 use std::rc::Rc;
 
+mod device;
 mod saved;
 
 /// OS/2 の PANOSE のうち、使う三つ。
@@ -572,34 +573,6 @@ impl FontFile {
             .find(|&at| self.bytes.get(at).is_some_and(|&have| u32::from(have) == ppem))?;
         let at = usize::from(glyph).checked_add(2).filter(|&at| at < size)?;
         self.bytes.get(record.checked_add(at)?).copied()
-    }
-
-    /// 面 `face` の表 VDMX の、縦横比が 1:1 の装置で em が `ppem` 画素の大きさの、基線から上と下の画素の数
-    /// (GDI は tmAscent と tmDescent にこの値を使う。Windows 実機 guest/msgbox.golden)。
-    ///
-    /// # 契約
-    /// - 拒む: VDMX が無いか、1:1 の組が無いか、その大きさの記録が無いか、値が負の向きなら `None`
-    /// - 後: (yMax, -yMin) @test(the_device_rows_are_those_of_windows)
-    #[must_use]
-    pub fn device_rows(&self, face: &Face, ppem: u32) -> Option<(u16, u16)> {
-        let table = tables_at(&self.bytes, face.directory)?.position(*b"VDMX")?;
-        let reader = Reader { bytes: &self.bytes };
-        let ratios = usize::from(reader.u16(table.checked_add(4)?)?);
-        let ratio = (0..ratios).find(|&index| {
-            let at = index.checked_mul(4).and_then(|at| table.checked_add(6)?.checked_add(at));
-            // xRatio、yStartRatio、yEndRatio。全て 0 はどの縦横比にも当たる組。
-            at.and_then(|at| self.bytes.get(at.checked_add(1)?..at.checked_add(4)?))
-                .is_some_and(|ratio| matches!(*ratio, [0, 0, 0]) || matches!(*ratio, [1, start, end] if start <= 1 && end >= 1))
-        })?;
-        let offset = table.checked_add(6)?.checked_add(ratios.checked_mul(4)?)?.checked_add(ratio.checked_mul(2)?)?;
-        let group = table.checked_add(usize::from(reader.u16(offset)?))?;
-        let records = usize::from(reader.u16(group)?);
-        let record = (0..records)
-            .filter_map(|index| group.checked_add(4)?.checked_add(index.checked_mul(6)?))
-            .find(|&at| reader.u16(at).is_some_and(|size| u32::from(size) == ppem))?;
-        let above = reader.u16(record.checked_add(2)?)?.cast_signed();
-        let below = reader.u16(record.checked_add(4)?)?.cast_signed();
-        Some((u16::try_from(above).ok()?, u16::try_from(below.checked_neg()?).ok()?))
     }
 
     /// 面 `face` のグリフ `glyph` の、glyf の表のバイト。
