@@ -5,16 +5,17 @@ use crate::{Family, Hwnd};
 use crate::cases::User32Case;
 use crate::frame::Insets;
 
-/// 枠の幅は WS_EX_CLIENTEDGE だけで決まり、測った様式の外は拒む。任意の様式。
+/// 枠の幅は WS_BORDER と WS_EX_CLIENTEDGE だけで決まり、測った様式の外は拒む。任意の様式。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_child_insets() {
     let (style, ex_style): (u32, u32) = (kani::any(), kani::any());
-    let measured = style & 0xE1CC_0000 == 0x4000_0000 && (style & 0x1000_0000 == 0 || style & 0x0030_0000 == 0) && ex_style & 0xFFFE_FDDB == 0;
+    let measured = style & 0xE14C_0000 == 0x4000_0000 && (style & 0x0080_0000 == 0 || ex_style & 0x200 == 0) && (style & 0x1000_0000 == 0 || style & 0x0030_0000 == 0) && ex_style & 0xFFFE_FDDB == 0;
     match insets(style, ex_style) {
         Ok(Insets { border, top, edge }) => {
             assert!(measured);
-            assert_eq!((border, top), (0, 0));
+            let framed = if style & 0x0080_0000 == 0 { 0 } else { 1 };
+            assert_eq!((border, top), (framed, framed));
             assert_eq!(edge, if ex_style & 0x200 == 0 { 0 } else { 2 });
         }
         Err(case) => {
