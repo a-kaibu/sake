@@ -5,16 +5,19 @@
 
 mod auth;
 mod driver;
+mod local;
 mod owners;
 mod route;
 mod rule;
+
+use std::collections::VecDeque;
 
 use sake_ordered::BTreeMap;
 
 use self::auth::{Auth, Step};
 use self::owners::Owner;
 use self::rule::Rule;
-use crate::message;
+use crate::message::{self, Message};
 use crate::names::BusName;
 
 /// バスの名。
@@ -42,6 +45,8 @@ pub enum Closed {
 enum Link {
     Auth(Auth),
     Messages,
+    /// 同じプロセスの中のサービス。届いた伝文を並べて持つ。
+    Local(VecDeque<Message>),
 }
 
 #[derive(Debug)]
@@ -96,9 +101,13 @@ impl Bus {
 
     /// 新しい接続。認証から始まる。
     pub fn connect(&mut self) -> Peer {
+        self.add(Link::Auth(Auth::Nul))
+    }
+
+    fn add(&mut self, link: Link) -> Peer {
         let peer = Peer(self.next);
         self.next = self.next.wrapping_add(1);
-        self.peers.insert(peer, Connection { link: Link::Auth(Auth::Nul), pending: Vec::new(), outgoing: Vec::new(), name: None, rules: Vec::new(), owned: Vec::new() });
+        self.peers.insert(peer, Connection { link, pending: Vec::new(), outgoing: Vec::new(), name: None, rules: Vec::new(), owned: Vec::new() });
         peer
     }
 
@@ -144,6 +153,8 @@ impl Bus {
                         Step::Refused => return Ok(Err(Closed::Protocol)),
                     }
                 }
+                // 中のサービスは [`Bus::send`] で送る。
+                Link::Local(_) => return Ok(Err(Closed::Protocol)),
                 Link::Messages => {
                     let length = match message::length(&connection.pending) {
                         Ok(Some(length)) if length <= connection.pending.len() => length,
