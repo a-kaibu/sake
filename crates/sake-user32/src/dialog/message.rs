@@ -104,11 +104,12 @@ fn is_dialog_message(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, msg
         Route::Click if message.hwnd != hwnd.0 => return navigate::clicked(ctx, hwnd, message),
         Route::Click | Route::Dispatch => {}
     }
+    let (wparam, lparam) = crate::msg::narrowed(api, message)?;
     // キャレットの点滅は DispatchMessageA と同じく手続きへ送らない。
-    if crate::control::caret::blinks(message.message, message.wparam, message.lparam) {
+    if crate::control::caret::blinks(message.message, wparam, lparam) {
         crate::control::caret::blink(ctx, target)?;
         return Ok(Reply::Return(TRUE));
     }
     super::super::wintext::same_encoding(ctx, api, encoding, target, message.message)?;
-    send(ctx, target, message.message, Arg::Value(message.wparam), Arg::Value(message.lparam), Then::Value(TRUE))
+    send(ctx, target, message.message, Arg::Value(wparam), Arg::Value(lparam), Then::Value(TRUE))
 }

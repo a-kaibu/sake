@@ -33,6 +33,7 @@ use super::{Filter, Hwnd, Message, TickCount, WM_QUIT};
 use sake::end::{End, or_limit};
 use sake::host::{Button, Vk};
 use sake::win::api::{TRUE, unsupported};
+use sake::win::word::Word;
 use crate::then::UserThen;
 use sake::win::callback::{Arg, Callback};
 use sake::win::error::WinError;
@@ -209,7 +210,7 @@ fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, me
         Out::Press(hwnd) => return super::inherited::listview::deliver(ctx, thread, hwnd, message),
     };
     let eip = ctx.at().eip;
-    if let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), msg, &message.to_bytes()).or_fault()? {
+    if let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), msg, &message.to_bytes(Word::Narrow)).or_fault()? {
         return Ok(Reply::Raise(access_violation(eip, fault)));
     }
     let taken = super::hook::Taken { msg: msg.get(), get: matches!(retrieve.how, How::Get), removed: retrieve.removes() };
@@ -568,7 +569,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, ser
         }
         Kind::Mouse { button: None, .. } | Kind::Wheel { .. } | Kind::Leave | Kind::Raw(_) => {}
     }
-    let raw = if let Kind::Raw(raw) = entry.kind { Some((entry.message.lparam, raw)) } else { None };
+    let raw = if let Kind::Raw(raw) = entry.kind { Some((crate::msg::narrowed("GetMessageA", entry.message)?.1, raw)) } else { None };
     match fate {
         Fate::Deliver => deliver(ctx, thread, retrieve, hit.message(message), Carried { extra: entry.extra, raw }),
         Fate::Discard => retrieve_with(ctx, thread, retrieve.at(Stage::Fresh)),

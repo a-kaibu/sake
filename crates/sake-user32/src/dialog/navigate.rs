@@ -337,9 +337,11 @@ pub(super) const fn follow(act: Act) -> Step {
 /// メッセージをその宛先へ配る段。
 ///
 /// # 契約
+/// - 拒む: 32 ビットの語に収まらない引数なら `End`
 /// - 後: 宛先へメッセージを送る段 @test(sake::guests dlgspy::the_default_host_matches_windows)
-const fn dispatch(message: Message) -> Step {
-    Step::tell(Hwnd(message.hwnd), Words { message: message.message, wparam: message.wparam, lparam: message.lparam })
+fn dispatch(message: Message) -> Result<Step, End> {
+    let (wparam, lparam) = crate::msg::narrowed(API, message)?;
+    Ok(Step::tell(Hwnd(message.hwnd), Words { message: message.message, wparam, lparam }))
 }
 
 /// 既定の押しボタンを移す段。
@@ -387,7 +389,7 @@ pub(super) fn clicked(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, message: Messag
     let thread = ctx.at().thread;
     let from = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus.hwnd()).ok_or(unsupported(API, User32Case::DialogWithoutFocus))?;
     let mut steps = shift_steps(Shift { dialog, from, to: Hwnd(message.hwnd) }).to_vec();
-    steps.push(dispatch(message));
+    steps.push(dispatch(message)?);
     seq::run(ctx, thread, steps, Done::Value(TRUE))
 }
 
@@ -404,7 +406,8 @@ pub(super) fn pressed(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, message: Messag
     if ctx.dll().parent_of(focus) != Some(dialog) {
         return Err(unsupported(API, User32Case::DialogKeyOutsideControl));
     }
-    let steps = vec![ask(focus, WM_GETDLGCODE, message.wparam, msg), follow(Act::Pressed(Input { dialog, message, msg }))];
+    let (wparam, _) = crate::msg::narrowed(API, message)?;
+    let steps = vec![ask(focus, WM_GETDLGCODE, wparam, msg), follow(Act::Pressed(Input { dialog, message, msg }))];
     seq::run(ctx, thread, steps, Done::Value(TRUE))
 }
 
@@ -420,13 +423,14 @@ pub(super) fn typed(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, message: Message,
     let edit = ctx.dll().window(message.hwnd).is_some_and(|window| matches!(&window.role, crate::Role::Control(control) if crate::control::paint::plain_edit(&control.kind, window.style, window.ex_style)));
     let next = if edit {
         Act::Lettered(Input { dialog, message, msg })
-    } else if message.wparam == VK_SPACE {
+    } else if message.wparam == u64::from(VK_SPACE) {
         Act::Typed
     } else {
         return Err(unsupported(API, User32Case::DialogInputMessage));
     };
     let thread = ctx.at().thread;
-    seq::run(ctx, thread, vec![ask(target, WM_GETDLGCODE, message.wparam, msg), follow(next)], Done::Value(TRUE))
+    let (wparam, _) = crate::msg::narrowed(API, message)?;
+    seq::run(ctx, thread, vec![ask(target, WM_GETDLGCODE, wparam, msg), follow(next)], Done::Value(TRUE))
 }
 
 /// ダイアログ `dialog` の直の子と、その中の `focus` の位置。
@@ -463,7 +467,7 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, act: Act, answer: u32) -> Result<
             if answer & DLGC_WANTCHARS == 0 {
                 return Err(unsupported(API, User32Case::DialogInputMessage));
             }
-            Ok(vec![dispatch(input.message)])
+            Ok(vec![dispatch(input.message)?])
         }
         Act::Entered(input) => {
             let focus = Hwnd(input.message.hwnd);
@@ -558,10 +562,10 @@ fn selectable(code: u32) -> Result<(), End> {
 fn pressed_with(ctx: &mut Ctx<'_, '_, User>, input: Input, code: u32) -> Result<Vec<Step>, End> {
     let Input { dialog, message, msg } = input;
     let focus = Hwnd(message.hwnd);
-    let kind = key(message.wparam);
+    let kind = key(crate::msg::narrowed(API, message)?.0);
     if wanted(code, kind) || kind == Key::Other {
         super::super::input::api::translate(ctx, message)?;
-        return Ok(vec![dispatch(message)]);
+        return Ok(vec![dispatch(message)?]);
     }
     match kind {
         Key::Other => Ok(Vec::new()),
@@ -580,7 +584,8 @@ fn pressed_with(ctx: &mut Ctx<'_, '_, User>, input: Input, code: u32) -> Result<
             if to == focus {
                 return Ok(Vec::new());
             }
-            Ok(vec![ask(to, WM_GETDLGCODE, message.wparam, msg), follow(Act::Arrowed(Shift { dialog, from: focus, to }))])
+            let (wparam, _) = crate::msg::narrowed(API, message)?;
+            Ok(vec![ask(to, WM_GETDLGCODE, wparam, msg), follow(Act::Arrowed(Shift { dialog, from: focus, to }))])
         }
     }
 }

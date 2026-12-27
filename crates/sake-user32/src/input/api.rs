@@ -427,8 +427,10 @@ pub(crate) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (msg,): (Va,)) -> R
 /// - 後: WM_KEYUP なら TRUE、WM_KEYDOWN 以外なら FALSE。WM_KEYDOWN なら US 配列の文字 (VK_PACKET なら送られた文字) の WM_CHAR を積んで TRUE @test(the_input_scenario_matches_windows) @test(sake::guests dlgspy::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 呼んだスレッドの待ち行列を作った後で拒む
 #[flux_rs::spec(fn(&mut Ctx<User>, Message) -> Result<u32, End>)]
-pub(crate) fn translate(ctx: &mut Ctx<'_, '_, User>, Message { hwnd, message, wparam, lparam, time, pt }: Message) -> Result<u32, End> {
+pub(crate) fn translate(ctx: &mut Ctx<'_, '_, User>, typed: Message) -> Result<u32, End> {
     const API: &str = "TranslateMessage";
+    let Message { hwnd, message, time, pt, .. } = typed;
+    let (wparam, lparam) = crate::msg::narrowed(API, typed)?;
     let at = ctx.at();
     match message {
         WM_KEYUP => return Ok(TRUE),
@@ -451,7 +453,7 @@ pub(crate) fn translate(ctx: &mut Ctx<'_, '_, User>, Message { hwnd, message, wp
             return Err(unsupported(API, User32Case::NonAsciiCodePageChar));
         }
         let (user, _, env) = ctx.parts();
-        post(user, env, at.thread, Message { hwnd, message: WM_CHAR, wparam: u32::from(unit), lparam, time, pt })?;
+        post(user, env, at.thread, Message { hwnd, message: WM_CHAR, wparam: u64::from(unit), lparam: u64::from(lparam), time, pt })?;
     }
     Ok(TRUE)
 }
