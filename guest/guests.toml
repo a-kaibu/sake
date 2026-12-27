@@ -14170,3 +14170,16 @@ name = "rgnget"
 about = "領域を作って調べるゲスト (`guest/rgnget.c`、x64rgn と同じ呼び出しの 32 ビット版)。"
 golden = true
 exit = 42
+
+[[guest]]
+name = "x64path"
+about = "x64 のアプリがパスを記録して読み出すゲスト (`guest/x64path.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "pathget"
+about = "パスを記録して読み出すゲスト (`guest/pathget.c`、x64path と同じ呼び出しの 32 ビット版)。"
+golden = true
+exit = 42
