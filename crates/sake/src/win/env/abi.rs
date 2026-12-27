@@ -22,6 +22,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::mem::Memory;
 use crate::text::Wide;
+use crate::win::word::Word;
 
 /// ゲストのメモリを読み書きできなかった。
 #[derive(Debug)]
@@ -234,6 +235,44 @@ impl Batch<'_, '_> {
     #[flux_rs::spec(fn(&mut Self, Va, u32) -> Result<(), MemFault>)]
     pub fn write_u32(&mut self, addr: Va, value: u32) -> Result<(), MemFault> {
         self.mem.write_u32(addr, value)
+    }
+
+    /// `at` の、番地の幅 `word` の語を読む。
+    ///
+    /// # 契約
+    /// - 拒む: 触れられなければその `MemFault`
+    /// - 後: 0 を上に広げた値 @test(sake::guests x64locks::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 理由を覚える
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, Word, Va) -> Result<u64, MemFault>)]
+    pub fn read_word(&mut self, word: Word, at: Va) -> Result<u64, MemFault> {
+        match word {
+            Word::Narrow => self.read_u32(at).map(u64::from),
+            Word::Wide => {
+                let mut bytes = [0; 8];
+                self.read(at, &mut bytes)?;
+                Ok(u64::from_le_bytes(bytes))
+            }
+        }
+    }
+
+    /// `at` に、番地の幅 `word` で番地か 0 から始まる数 `value` を書く。
+    ///
+    /// # 契約
+    /// - 拒む: 触れられなければその `MemFault`
+    /// - 後: 語は `value` (広い語の上は 0) @test(sake::guests x64locks::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 一部を書いた後で触れられない所に当たる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, Word, Va, u32) -> Result<(), MemFault>)]
+    pub fn write_word(&mut self, word: Word, at: Va, value: u32) -> Result<(), MemFault> {
+        match word {
+            Word::Narrow => self.write_u32(at, value),
+            Word::Wide => self.write(at, &u64::from(value).to_le_bytes()),
+        }
     }
 }
 

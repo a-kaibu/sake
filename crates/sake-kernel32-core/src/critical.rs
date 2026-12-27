@@ -218,6 +218,9 @@ impl Pool {
     }
 }
 
+pub mod records;
+pub mod shape;
+
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

@@ -30,4 +30,5 @@ pub mod thread;
 pub mod ticks;
 pub mod version;
 pub mod wait;
+pub mod word;
 pub mod zone;

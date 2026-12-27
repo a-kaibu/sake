@@ -253,7 +253,7 @@ pub fn allocate(ctx: &mut Ctx<'_, '_, Kernel32>, len: PageLen, origin: Origin) -
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Result<Va, Resource>, End>)]
-pub(super) fn system_block(ctx: &mut Ctx<'_, '_, Kernel32>, len: u32) -> Result<Result<Va, Resource>, End> {
+pub fn system_block(ctx: &mut Ctx<'_, '_, Kernel32>, len: u32) -> Result<Result<Va, Resource>, End> {
     let (win, env) = ctx.whole();
     win.system_block(env, len)
 }
@@ -514,7 +514,7 @@ pub fn exit_process(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>,
 }
 
 /// スレッド `thread` の TLS の追加の欄を取り、スレッド環境から指す。取れなければ `Err(資源)`。
-pub(super) fn expand_slots(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result<Result<(), Resource>, End> {
+pub fn expand_slots(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result<Result<(), Resource>, End> {
     let (win, env) = ctx.whole();
     win.expand_slots(env, thread)
 }

@@ -324,7 +324,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake::win::Windows` = {
   1 `sake::win::Core`,
-  2 [ `kernel32` `sake::win::kernel32::Kernel32`, `ntdll` `sake::win::ntdll::Ntdll`, `ole32` `sake::win::ole32::Ole32`, `sake` `sake::win::crt::Crt`, ],
+  2 [ `kernel32` `sake::win::kernel32::Kernel32`, `ntdll` `sake::win::ntdll::Ntdll`, `ole32` `sake::win::ole32::Ole32`, `sake` retired, ],
   3 `sake::win::win16::Win16`,
   4 `sake::win::win64::Win64`,
   5 `sake::win::procs::Procs`,
@@ -387,7 +387,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   23 { 1 `sake::win::ole32::classobj::Step`, },
   24 { 1 `sake::win::leaf::Resume`, },
 >;
-`sake::win::crt::Crt` = {};
 `sake::win::encoding::Encoding` = <
   1 {},
   2 {},
@@ -465,13 +464,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 `sake_kernel32_core::memory::marks::Marks`,
   3 array 3 list u32,
   4 { 1? `sake::win::kernel32::manifest::CommonControls`, },
-  5 `sake::win::kernel32::compare::Sorting`,
+  5 `sake_kernel32_core::sortkey::ready::Sorting`,
   6 list packed u8,
   7 `sake::win::kernel32::settings::Settings`,
   8 `sake::win::kernel32::find::Finds`,
-  9 list { 1 u32, 2 `sake::win::kernel32::sync::Section`, },
-  10 `sake::win::kernel32::sync::Records`,
-  11 `sake::win::kernel32::park::Parking`,
+  9 list { 1 u32, 2 `sake_kernel32_core::critical::records::Section`, },
+  10 `sake_kernel32_core::critical::records::Records`,
+  11 `sake_kernel32_core::wait::parking::Parking<kome::id::Id<kome::id::kind::Thread>, kome::id::Id<kome::id::kind::Object>>`,
   12 `sake::win::kernel32::pipe::Pipes`,
   13 u64,
   14 list `sake::win::kernel32::lockex::Waiting`,
@@ -482,7 +481,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   19 `sake::win::kernel32::ports::Ports`,
   20 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::overlapped::Overlap`, },
   21 `sake::win::kernel32::mapping::table::Mappings`,
-  22 `sake::win::kernel32::toolhelp::Snapshots`,
+  22 `sake_kernel32_core::process::toolhelp::Snapshots`,
   23 list { 1 text, 2 `sake::win::kernel32::dynamic::TableModule`, },
   24 `sake::win::kernel32::dynamic::plug::Loader`,
   25 `sake_kernel32_core::thread::tls::Slots`,
@@ -496,14 +495,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   33 `sake::win::kernel32::process::Process`,
   34 `sake::win::kernel32::names::NameKind`,
   35 `sake::win::kernel32::environ::store::Environment`,
-  36 `sake::win::kernel32::console::Console`,
-  37 list `sake::win::kernel32::console::ConsolePages`,
+  36 `sake_kernel32_core::console::Console`,
+  37 list `sake_kernel32_core::console::ConsolePages`,
   38 u32,
   39 `sake::win::kernel32::seh::vectored::Vectored`,
   40 `sake::win::kernel32::heap::Heaps`,
-  41 `sake::win::kernel32::global::Globals`,
-  42 `sake::win::kernel32::atoms::Atoms`,
-  43 `sake::win::kernel32::atoms::Atoms`,
+  41 `sake_kernel32_core::memory::globals::Globals`,
+  42 `sake_kernel32_core::atoms::Atoms`,
+  43 `sake_kernel32_core::atoms::Atoms`,
   44 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::inifile::Query`, },
   45 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::mapping::backed::SectionRead`, },
   46 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::child::Launch`, },
@@ -531,14 +530,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 { 1 `sake::win::kernel32::ports::Want`, },
 >;
-`sake::win::kernel32::atoms::Atoms` = {
-  1 list { 1? `sake::win::kernel32::atoms::Entry`, },
-  2 list usize,
-};
-`sake::win::kernel32::atoms::Entry` = {
-  1 packed u16,
-  2 u32,
-};
 `sake::win::kernel32::child::Answer` = <
   1 { 1 u32, },
   2 { 1 u32, },
@@ -572,19 +563,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 {},
   6 {},
 >;
-`sake::win::kernel32::compare::Sorting` = <
-  1 {},
-  2 {},
->;
-`sake::win::kernel32::console::Console` = {
-  1 list u32,
-  2 bool,
-  3 { 1? usize, },
-};
-`sake::win::kernel32::console::ConsolePages` = {
-  1 u32,
-  2 u32,
-};
 `sake::win::kernel32::copyex::Job` = {
   1 list packed u8,
   2 list packed u8,
@@ -719,14 +697,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 u64,
   4 `sake::svc::stamps::Stamp`,
-};
-`sake::win::kernel32::folders::Chars` = <
-  1 {},
-  2 {},
->;
-`sake::win::kernel32::global::Globals` = {
-  1 list { 1 u32, 2 `sake_kernel32_core::memory::moveable::Moveable`, },
-  2 list { 1 u32, 2 u32, },
 };
 `sake::win::kernel32::heap::Heaps` = {
   1 `sake_kernel32_core::memory::heap::Heap`,
@@ -875,10 +845,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 bool,
   2 bool,
 };
-`sake::win::kernel32::park::Parking` = {
-  1 list { 1 u32, 2 list `sake_kernel32_core::wait::line::Parked<kome::id::Id<kome::id::kind::Thread>>`, },
-  2 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 { 1 u32, 2 nonzero u32, 3 u64, }, },
-};
 `sake::win::kernel32::pipe::Asked` = <
   1 { 1 array 4 packed u32, },
   2 { 1 array 2 packed u32, },
@@ -952,7 +918,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 `sake::win::kernel32::notice::Notice`,
   4 u32,
   5 `sake::win::kernel32::pipe::later::Lamp`,
-  6 `sake::win::word::Word`,
+  6 `sake_kernel32_core::word::Word`,
   7? { 1? `sake::win::kernel32::ports::Binding`, },
   8? `sake::win::kernel32::overlapped::Quiet`,
 };
@@ -1051,39 +1017,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 bool,
   3 `sake::win::kernel32::class::Class`,
   4 bool,
-};
-`sake::win::kernel32::sync::Records` = {
-  1 { 1? u32, },
-  2 u32,
-  3 packed u32,
-};
-`sake::win::kernel32::sync::Section` = {
-  1 { 1? { 1 u32, 2 nonzero u32, 3 u64, }, },
-  2 u32,
-  3 { 1? u32, },
-};
-`sake::win::kernel32::toolhelp::Running` = {
-  1 u32,
-  2 u32,
-  3 u32,
-  4 u32,
-  5 packed u8,
-};
-`sake::win::kernel32::toolhelp::Snapshot` = {
-  1 list `sake::win::kernel32::toolhelp::Running`,
-  2 usize,
-  3? list `sake::win::kernel32::toolhelp::modules::Loaded`,
-  4? usize,
-};
-`sake::win::kernel32::toolhelp::Snapshots` = {
-  1 list { 1 u32, 2 `sake::win::kernel32::toolhelp::Snapshot`, },
-  2 u32,
-};
-`sake::win::kernel32::toolhelp::modules::Loaded` = {
-  1 u32,
-  2 u32,
-  3 packed u8,
-  4 u32,
 };
 `sake::win::kernel32::vm::Allocation` = {
   1 u32,
@@ -1416,7 +1349,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake::win::procs::Parked` = {
   1 `sake::win::Core`,
-  2 [ `kernel32` `sake::win::kernel32::Kernel32`, `ntdll` `sake::win::ntdll::Ntdll`, `ole32` `sake::win::ole32::Ole32`, `sake` `sake::win::crt::Crt`, ],
+  2 [ `kernel32` `sake::win::kernel32::Kernel32`, `ntdll` `sake::win::ntdll::Ntdll`, `ole32` `sake::win::ole32::Ole32`, `sake` retired, ],
   3 `sake::win::win16::Win16`,
   4 `sake::win::win64::Win64`,
 };
@@ -1459,7 +1392,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 { 1 u32, },
   3 {},
-  4 { 1 u32, 2 `sake::win::word::Word`, },
+  4 { 1 u32, 2 `sake_kernel32_core::word::Word`, },
 >;
 `sake::win::series::Calls` = {
   1 u32,
@@ -1597,10 +1530,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 {},
   7 {},
   8 {},
->;
-`sake::win::word::Word` = <
-  1 {},
-  2 {},
 >;
 `sake_advapi32::Advapi32` = {
   1 `sake_advapi32::registry::tree::Registry`,
@@ -6197,6 +6126,37 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u8,
   2 bool,
 };
+`sake_kernel32::folders::Chars` = <
+  1 {},
+  2 {},
+>;
+`sake_kernel32_core::atoms::Atoms` = {
+  1 list { 1? `sake_kernel32_core::atoms::Entry`, },
+  2 list usize,
+};
+`sake_kernel32_core::atoms::Entry` = {
+  1 packed u16,
+  2 u32,
+};
+`sake_kernel32_core::console::Console` = {
+  1 list u32,
+  2 bool,
+  3 { 1? usize, },
+};
+`sake_kernel32_core::console::ConsolePages` = {
+  1 u32,
+  2 u32,
+};
+`sake_kernel32_core::critical::records::Records` = {
+  1 { 1? u32, },
+  2 u32,
+  3 packed u32,
+};
+`sake_kernel32_core::critical::records::Section` = {
+  1 { 1? { 1 u32, 2 nonzero u32, 3 u64, }, },
+  2 u32,
+  3 { 1? u32, },
+};
 `sake_kernel32_core::files::attributes::Marks` = <
   1 { 1 u32, },
   2 { 1 u32, },
@@ -6214,6 +6174,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_kernel32_core::memory::counters::Usage` = {
   1 u64,
   2 u64,
+};
+`sake_kernel32_core::memory::globals::Globals` = {
+  1 list { 1 u32, 2 `sake_kernel32_core::memory::moveable::Moveable`, },
+  2 list { 1 u32, 2 u32, },
 };
 `sake_kernel32_core::memory::heap::Block` = {
   1 u32,
@@ -6295,6 +6259,33 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 { 1 `sake_kernel32_core::pipe::link::Mode`, },
   9 {},
 >;
+`sake_kernel32_core::process::toolhelp::Loaded` = {
+  1 u32,
+  2 u32,
+  3 packed u8,
+  4 u32,
+};
+`sake_kernel32_core::process::toolhelp::Running` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 packed u8,
+};
+`sake_kernel32_core::process::toolhelp::Snapshot` = {
+  1 list `sake_kernel32_core::process::toolhelp::Running`,
+  2 usize,
+  3? list `sake_kernel32_core::process::toolhelp::Loaded`,
+  4? usize,
+};
+`sake_kernel32_core::process::toolhelp::Snapshots` = {
+  1 list { 1 u32, 2 `sake_kernel32_core::process::toolhelp::Snapshot`, },
+  2 u32,
+};
+`sake_kernel32_core::sortkey::ready::Sorting` = <
+  1 {},
+  2 {},
+>;
 `sake_kernel32_core::status::Status` = <
   1 {},
   2 {},
@@ -6360,6 +6351,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 bool,
   5 u32,
 };
+`sake_kernel32_core::wait::parking::Parking<kome::id::Id<kome::id::kind::Thread>, kome::id::Id<kome::id::kind::Object>>` = {
+  1 list { 1 u32, 2 list `sake_kernel32_core::wait::line::Parked<kome::id::Id<kome::id::kind::Thread>>`, },
+  2 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 { 1 u32, 2 nonzero u32, 3 u64, }, },
+};
+`sake_kernel32_core::word::Word` = <
+  1 {},
+  2 {},
+>;
 `sake_media::avrt::Avrt` = {
   1 `sake_media::avrt::tasks::Tasks`,
 };
@@ -7728,7 +7727,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_services::version::fileversion::Query` = <
   1 {},
-  2 { 1 `sake::win::kernel32::folders::Chars`, 2 u32, 3 u32, },
+  2 { 1 `sake_kernel32::folders::Chars`, 2 u32, 3 u32, },
 >;
 `sake_services::winhttp::Winhttp` = {};
 `sake_services::wintrust::Wintrust` = {
@@ -10514,7 +10513,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_winmm::mcistring::Talk` = {
   1 { 1 text, 2 text, },
-  2 `sake::win::kernel32::folders::Chars`,
+  2 `sake_kernel32::folders::Chars`,
   3 u32,
   4 u32,
   5 bool,

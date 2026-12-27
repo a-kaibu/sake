@@ -1,7 +1,39 @@
 //! `RTL_CRITICAL_SECTION` と、待たせたセクションの記録 (`RTL_CRITICAL_SECTION_DEBUG`) の、番地の幅ごとの形。
 
-use crate::win::word::Word;
-use sake_kernel32_core::critical::Pool;
+use super::Pool;
+use crate::word::Word;
+
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod tests;
+
+/// 一つの `RTL_CRITICAL_SECTION` の欄のアドレス。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SectionAt {
+    /// LockCount (RecursionCount がすぐ後ろ)。
+    pub lock_count: u32,
+    /// SpinCount。
+    pub spin_count: u32,
+}
+
+/// 一つの記録の欄のアドレス。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RecordAt {
+    /// ProcessLocksList (列のつなぎ)。
+    pub links: u32,
+    /// ContentionCount。
+    pub contentions: u32,
+}
+
+/// 列のつなぎ (LIST_ENTRY) の値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Links {
+    /// 次のつなぎのアドレス。
+    pub flink: u32,
+    /// 前のつなぎのアドレス。
+    pub blink: u32,
+}
 
 /// 番地の幅 `Word` の構造の形。
 ///
@@ -26,13 +58,39 @@ impl Shape {
         self.0
     }
 
+    /// アドレス `section` の構造の欄のアドレス。
+    ///
+    /// # 契約
+    /// - 後: 32 ビットの空間を回った、構造の先頭からの欄の位置 @test(fields_follow_the_start)
+    #[must_use]
+    pub const fn section_at(self, section: u32) -> SectionAt {
+        SectionAt { lock_count: section.wrapping_add(self.lock_count()), spin_count: section.wrapping_add(self.spin_count()) }
+    }
+
+    /// アドレス `record` の記録の欄のアドレス。
+    ///
+    /// # 契約
+    /// - 後: 32 ビットの空間を回った、記録の先頭からの欄の位置 @test(fields_follow_the_start)
+    #[must_use]
+    pub const fn record_at(self, record: u32) -> RecordAt {
+        RecordAt { links: record.wrapping_add(self.links()), contentions: record.wrapping_add(self.contentions()) }
+    }
+
+    /// アドレス `links` の列のつなぎの Blink のアドレス (Flink は `links` そのもの)。
+    ///
+    /// # 契約
+    /// - 後: 番地一つの後ろ @test(fields_follow_the_start)
+    #[must_use]
+    pub const fn blink_at(self, links: u32) -> u32 {
+        links.wrapping_add(self.blink())
+    }
+
     /// LockCount の位置 (RecursionCount がすぐ後ろ)。
     ///
     /// # 契約
     /// - 後: 番地一つの後ろ @kani(section_shape)
     #[flux_rs::spec(fn(Self) -> u32{at: at <= 8})]
-    #[must_use]
-    pub const fn lock_count(self) -> u32 {
+    const fn lock_count(self) -> u32 {
         self.0.size()
     }
 
@@ -41,8 +99,7 @@ impl Shape {
     /// # 契約
     /// - 後: 構造の最後の語 @kani(section_shape)
     #[flux_rs::spec(fn(Self) -> u32{at: at <= 32})]
-    #[must_use]
-    pub const fn spin_count(self) -> u32 {
+    const fn spin_count(self) -> u32 {
         match self.0 {
             Word::Narrow => 20,
             Word::Wide => 32,
@@ -54,8 +111,7 @@ impl Shape {
     /// # 契約
     /// - 後: 番地一つの後ろ @kani(section_shape)
     #[flux_rs::spec(fn(Self) -> u32{at: at <= 8})]
-    #[must_use]
-    pub const fn blink(self) -> u32 {
+    const fn blink(self) -> u32 {
         self.0.size()
     }
 
@@ -64,8 +120,7 @@ impl Shape {
     /// # 契約
     /// - 後: 番地二つの後ろ @kani(section_shape)
     #[flux_rs::spec(fn(Self) -> u32{at: at <= 16})]
-    #[must_use]
-    pub const fn links(self) -> u32 {
+    const fn links(self) -> u32 {
         match self.0 {
             Word::Narrow => 8,
             Word::Wide => 16,
@@ -77,7 +132,7 @@ impl Shape {
     /// # 契約
     /// - 後: 番地四つと EntryCount の後ろ @kani(section_shape)
     #[flux_rs::spec(fn(Self) -> u32{at: at <= 36})]
-    pub(super) const fn contentions(self) -> u32 {
+    const fn contentions(self) -> u32 {
         match self.0 {
             Word::Narrow => 20,
             Word::Wide => 36,
@@ -89,7 +144,7 @@ impl Shape {
     /// # 契約
     /// - 後: 番地四つと 4 バイトの欄四つ (32 バイトか 48 バイト) @kani(section_shape)
     #[flux_rs::spec(fn(Self) -> u32{len: len > 0 && len <= 48})]
-    pub(super) const fn record_len(self) -> u32 {
+    const fn record_len(self) -> u32 {
         match self.0 {
             Word::Narrow => 32,
             Word::Wide => 48,
@@ -102,7 +157,8 @@ impl Shape {
     /// - 後: この幅の列の頭と記録の長さ @kani(section_shape)
     ///
     /// 篩型で絞らない: 二つの幅のどちらか
-    pub(super) const fn pool(self) -> Pool {
+    #[must_use]
+    pub const fn pool(self) -> Pool {
         Pool { links: self.links(), record_len: self.record_len() }
     }
 
@@ -169,7 +225,8 @@ impl Shape {
     /// - 後: 記録の全てのバイト (32 か 48) @kani(section_images)
     ///
     /// 篩型で絞らない: アドレスはどの値でも (書くだけ)
-    pub(super) fn record(self, cs: u32, flink: u32, blink: u32) -> Vec<u8> {
+    #[must_use]
+    pub fn record(self, cs: u32, Links { flink, blink }: Links) -> Vec<u8> {
         self.image(&[0, u64::from(cs), u64::from(flink), u64::from(blink)], &[0, 1, 0, 0], &[])
     }
 

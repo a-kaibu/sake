@@ -13,7 +13,6 @@ pub mod cases;
 mod dlls;
 pub mod callback;
 pub mod calls;
-mod crt;
 pub mod ctx;
 pub mod companions;
 pub mod encoding;

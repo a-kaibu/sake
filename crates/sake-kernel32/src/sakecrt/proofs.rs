@@ -1,8 +1,8 @@
 //! C のランタイムが送った、対応外の組の判定。
 
-use crate::win::cases::CrtCase;
+use super::cases::CrtCase;
 use super::unsupported_pair;
-use crate::end::{Broken, End, Unsupported};
+use sake::end::{Broken, End, Unsupported};
 
 /// 範囲: CrtUnsupported の _read の二つの記録済みの理由と、関数名か理由の任意の一バイトだけを変えた照合。ゲストの文字列の読み込みと C の判定を除く。
 #[kani::proof]

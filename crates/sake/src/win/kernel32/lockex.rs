@@ -117,7 +117,7 @@ pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, notice: Notice, out
 pub fn freed(dll: &mut Kernel32, core: &mut Core, env: &mut Env<'_>) -> Result<(), End> {
     for granted in dll.lock_waits.grant(&mut core.files) {
         core.files.end(granted.key, 0, None, env.host);
-        dll.parking.wake(env, core.process, granted.thread)?;
+        super::park::wake(&dll.parking, env, (core.process, granted.thread))?;
     }
     Ok(())
 }

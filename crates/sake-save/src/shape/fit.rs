@@ -6,7 +6,7 @@ use sake_ordered::BTreeMap;
 use alloc::format;
 use alloc::string::String;
 
-use super::{Field, Ledger, Number, Shape};
+use super::{Field, Ledger, Number, Shape, State};
 use crate::{chunk, number, opened};
 
 /// 合わない所。
@@ -86,12 +86,16 @@ impl Ledger {
     }
 
     /// 名前のついた状態の並び。
-    fn named(&self, at: &str, states: &BTreeMap<String, Shape>, mut bytes: &[u8]) -> Fit {
+    fn named(&self, at: &str, states: &BTreeMap<String, State>, mut bytes: &[u8]) -> Fit {
         while !bytes.is_empty() {
             let (name, rest) = piece(at, bytes)?;
             let (part, rest) = piece(at, rest)?;
             let name = core::str::from_utf8(name).map_err(|_| format!("{at}: 名前が文字列でない"))?;
-            self.fit(&format!("{at} の {name}"), states.get(name).ok_or_else(|| format!("{at}: 台帳に無い状態 {name}"))?, part)?;
+            match states.get(name) {
+                Some(State::Kept(shape)) => self.fit(&format!("{at} の {name}"), shape, part)?,
+                Some(State::Retired) => {}
+                None => return Err(format!("{at}: 台帳に無い状態 {name}")),
+            }
             bytes = rest;
         }
         Ok(())

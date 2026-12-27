@@ -104,7 +104,7 @@ fn raise_exception(ctx: &mut Ctx<'_, '_, Kernel32>, (code, flags, count, argumen
 ///
 /// 篩型で絞らない: 例外の番号はどの値でも (記録に写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (ExceptionCode,)) -> Result<Reply, End>)]
-pub(in crate::win) const fn raise_status(ctx: &mut Ctx<'_, '_, Kernel32>, (status,): (ExceptionCode,)) -> Result<Reply, End> {
+pub const fn raise_status(ctx: &mut Ctx<'_, '_, Kernel32>, (status,): (ExceptionCode,)) -> Result<Reply, End> {
     let record = ExceptionRecord::plain(status.0, EXCEPTION_NONCONTINUABLE, 0, ctx.at().eip);
     Ok(Reply::Seh(Request::Raise(RaisedRecord(record))))
 }
@@ -120,7 +120,7 @@ pub(in crate::win) const fn raise_status(ctx: &mut Ctx<'_, '_, Kernel32>, (statu
 ///
 /// 篩型で絞らない: 番号と番地はどの値でも (記録に写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (ExceptionCode, Va)) -> Result<Reply, End>)]
-pub(in crate::win) const fn report_failure(ctx: &mut Ctx<'_, '_, Kernel32>, (status, byte): (ExceptionCode, Va)) -> Result<Reply, End> {
+pub const fn report_failure(ctx: &mut Ctx<'_, '_, Kernel32>, (status, byte): (ExceptionCode, Va)) -> Result<Reply, End> {
     let info = [byte.get(), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     let record = ExceptionRecord { code: status.0, flags: EXCEPTION_NONCONTINUABLE, record: 0, address: ctx.at().eip, params: 1, info };
     Ok(Reply::Seh(Request::Fail(RaisedRecord(record))))
