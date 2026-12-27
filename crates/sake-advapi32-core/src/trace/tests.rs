@@ -4,7 +4,7 @@ use sake_ordered::BTreeMap;
 use sake_winapi::args::Number;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
-use sake_winapi::portable::{HandleOut, TraceHandle};
+use sake_winapi::portable::{CodeAt, HandleOut, TraceHandle};
 use sake_winapi::step::Answer;
 
 use super::*;
@@ -25,7 +25,7 @@ fn memory() -> BTreeMap<u32, u8> {
 fn registered(providers: &mut Providers, memory: &mut BTreeMap<u32, u8>, pointers: [u32; 3], count: u32) -> Answer {
     let [request, control, out] = pointers.map(Va::new);
     let tracer = Tracer { providers, guest: Guest::new(memory, process()) };
-    register_trace_guids(tracer, (request, Va::new(0), control, Number(count), HandleOut::narrow(Va::new(GUIDS)), Va::new(0), Va::new(0), out)).unwrap()
+    register_trace_guids(tracer, (CodeAt::narrow(request), Va::new(0), control, Number(count), HandleOut::narrow(Va::new(GUIDS)), Va::new(0), Va::new(0), out)).unwrap()
 }
 
 fn register(providers: &mut Providers, memory: &mut BTreeMap<u32, u8>, count: u32) -> u64 {

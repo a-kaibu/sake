@@ -12,7 +12,7 @@ use sake_save::Save;
 use sake_winapi::args::Number;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
-use sake_winapi::portable::{HandleOut, TraceHandle};
+use sake_winapi::portable::{CodeAt, HandleOut, TraceHandle};
 use sake_winapi::step::{Answer, Halt};
 
 /// 受け付けるロガーの番号の数 (ETW のロガーの最大の数)。
@@ -96,10 +96,10 @@ const fn no_logger() -> Answer {
 /// ControlGuid・TraceGuidReg を読めない、書き戻せないなら [`Halt::Fault`]、番号が尽きれば [`Halt::Exhausted`]。
 pub fn register_trace_guids(
     state: Tracer<'_>,
-    (request, _, control, count, guids, _, _, out): (Va, Va, Va, Number, HandleOut, Va, Va, Va),
+    (request, _, control, count, guids, _, _, out): (CodeAt, Va, Va, Number, HandleOut, Va, Va, Va),
 ) -> Result<Answer, Halt> {
     let Tracer { providers, mut guest } = state;
-    if request.get() == 0 || control.get() == 0 || out.get() == 0 {
+    if request.at().get() == 0 || control.get() == 0 || out.get() == 0 {
         return Ok(Answer::fail(WinError::code::<0x57>(), 0x57));
     }
     guest.read::<16>(control)?;
