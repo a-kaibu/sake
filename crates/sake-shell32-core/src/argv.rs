@@ -6,6 +6,7 @@
 //! - 残りは空白とタブで分ける (改行は分けない)。`\` は `"` の前だけ二つで一つになり、奇数の後の `"` は字になる。
 //!   続いた `"` は三つ目ごとに一つの字になる。
 
+use sake_winapi::word::Word;
 use sake_num::{Absent, OrAbsent as _};
 
 /// `"` の単位。
@@ -118,24 +119,32 @@ fn argument(line: &[u16]) -> (Vec<u16>, &[u16]) {
 ///
 /// # 契約
 /// - 拒む: 大きさが 32 ビットに収まらなければ `None`
-/// - 後: `base` に置く、番地の表 (引数ごとの番地と終わりの NULL) と、0 で終わる引数の並び
+/// - 後: `base` に置く、`word` の幅の番地の表 (引数ごとの番地と終わりの NULL) と、0 で終わる引数の並び
 #[must_use]
-pub fn block(base: u32, arguments: &[Vec<u16>]) -> Option<Vec<u8>> {
-    let table = u32::try_from(arguments.len()).ok()?.checked_add(1)?.checked_mul(4)?;
+pub fn block(base: u32, arguments: &[Vec<u16>], word: Word) -> Option<Vec<u8>> {
+    let table = u32::try_from(arguments.len()).ok()?.checked_add(1)?.checked_mul(word.size())?;
     let mut bytes = Vec::new();
     let mut next = base.checked_add(table)?;
     for argument in arguments {
-        bytes.extend_from_slice(&next.to_le_bytes());
+        bytes.extend_from_slice(pointer(u64::from(next), word).as_slice());
         let units = u32::try_from(argument.len()).ok()?.checked_add(1)?;
         next = next.checked_add(units.checked_mul(2)?)?;
     }
-    bytes.extend_from_slice(&0u32.to_le_bytes());
+    bytes.extend_from_slice(pointer(0, word).as_slice());
     for argument in arguments {
         for unit in argument.iter().chain(&[0]) {
             bytes.extend_from_slice(&unit.to_le_bytes());
         }
     }
     Some(bytes)
+}
+
+/// `address` の `word` の幅の並び。
+///
+/// # 契約
+/// - 後: 下位から `word` のバイト数 @test(a_block_holds_its_arguments)
+fn pointer(address: u64, word: Word) -> Vec<u8> {
+    address.to_le_bytes().into_iter().take(if matches!(word, Word::Narrow) { 4 } else { 8 }).collect()
 }
 
 #[cfg(kani)]

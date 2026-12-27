@@ -121,7 +121,7 @@ impl User {
             popup_menus: sake::run::PopupMenus::Unsupported,
             code_page: sake::run::CodePage::Japanese,
             sending: BTreeMap::new(),
-            timers: Vec::new(),
+            timers: sake_user32_core::timers::TimerTable::default(),
             creating: BTreeMap::new(),
             dialogs: BTreeMap::new(),
             message_boxes: BTreeMap::new(),
@@ -157,8 +157,6 @@ impl User {
             scrolls: sake_user32_core::scroll::Scrolls::default(),
             caption_icons: sake_user32_core::captionicons::CaptionIcons::default(),
             next_hwnd: 0,
-            next_thread_timer: 0,
-            next_order: 0,
             access: sake_user32_core::accesskeys::AccessKeys::default(),
             station: super::station::Handed::default(),
         }

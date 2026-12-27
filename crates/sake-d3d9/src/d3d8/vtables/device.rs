@@ -23,7 +23,7 @@ pub static IDIRECT3DDEVICE8: Interface = Interface {
         Slot::Api(api!(D3d8, "IDirect3DDevice8::CreateAdditionalSwapChain", create_additional_swap_chain)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::Reset", reset)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::Present", present)),
-        Slot::Api(api!(D3d8, "IDirect3DDevice8::GetBackBuffer", get_back_buffer)),
+        Slot::Api(api!(D3d8, "IDirect3DDevice8::GetBackBuffer", pure(resourcing) surfaces::get_back_buffer::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::GetRasterStatus", pure(odds) misc::get_raster_status::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::SetGammaRamp", pure(odds) misc::set_gamma_ramp::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::GetGammaRamp", pure(odds) misc::get_gamma_ramp::<Kind>)),

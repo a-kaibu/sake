@@ -42,6 +42,8 @@ struct World {
     accepted: u32,
     /// 返事の残り。
     reply: Vec<u8>,
+    /// 次の要求への返事。
+    later: Vec<u8>,
     pieces: Vec<usize>,
 }
 
@@ -51,7 +53,7 @@ impl World {
         net.bind(peer(0), Transport::Stream, SERVER).ok()?;
         net.listen(peer(0), Transport::Stream, 4).ok()?;
         let memory = (BUFFER..COUNT.wrapping_add(16)).map(|at| (at, 0)).collect();
-        Some(Self { memory, handles: Handles::default(), exchanges: Exchanges::default(), net, now: 0, accepted: 0, reply: Vec::new(), pieces: Vec::new() })
+        Some(Self { memory, handles: Handles::default(), exchanges: Exchanges::default(), net, now: 0, accepted: 0, reply: Vec::new(), later: Vec::new(), pieces: Vec::new() })
     }
 
     /// InternetOpen から HttpOpenRequest までのハンドルを作る。
@@ -63,7 +65,7 @@ impl World {
     }
 
     fn request(&mut self, connection: u32) -> Option<u32> {
-        let node = Node::Request { verb: b"GET".to_vec(), path: b"/".to_vec(), secure: false, headers: Vec::new(), flags: RELOAD, sent: None, response: None };
+        let node = Node::Request { verb: b"GET".to_vec(), path: b"/".to_vec(), secure: false, headers: Vec::new(), flags: RELOAD, sent: None, response: None, moved: None };
         self.handles.insert(Entry { parent: connection, timeouts: Timeouts::default(), context: 0, node }).ok()
     }
 
@@ -83,6 +85,7 @@ impl World {
             }
             if self.reply.is_empty() {
                 while self.net.receive(current, &mut request, false).is_ok_and(|length| length > 0) {}
+                self.reply = core::mem::take(&mut self.later);
             }
         }
     }
@@ -210,6 +213,33 @@ proptest! {
         exchanges.drop_flight(&mut line, 8);
         exchanges.drop_session(&mut line, 4);
         prop_assert!(exchanges.flight(8).is_none());
+    }
+
+    #[test]
+    fn a_redirect_is_followed(status in prop::sample::select(vec![300u16, 301, 302, 303, 307, 308]), name in "[a-z]{1,6}", first in prop::collection::vec(any::<u8>(), 0..20), second in prop::collection::vec(any::<u8>(), 0..30), pieces in prop::collection::vec(1..20usize, 0..8)) {
+        let mut world = World::new().ok_or_else(|| TestCaseError::fail("world"))?;
+        let (_, connection) = world.open().ok_or_else(|| TestCaseError::fail("open"))?;
+        let request = world.request(connection).ok_or_else(|| TestCaseError::fail("request"))?;
+        world.reply = [format!("HTTP/1.1 {status} Moved\r\nLocation: {name}\r\nContent-Length: {}\r\n\r\n", first.len()).as_bytes(), &first].concat();
+        world.later = [format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", second.len()).as_bytes(), &second].concat();
+        world.pieces = pieces;
+        prop_assert_eq!(world.drive::<SendRequestA>((Number(request), Va::new(0), Number(0), Va::new(0), Number(0))), Some(1));
+        prop_assert_eq!(world.read_all(request), Some(second));
+        let path = match world.handles.get(request) {
+            Some(Entry { node: Node::Request { path, .. }, .. }) => path.clone(),
+            _ => Vec::new(),
+        };
+        prop_assert_eq!(path, format!("/{name}").into_bytes());
+        prop_assert_eq!(world.accepted, 1);
+    }
+
+    #[test]
+    fn a_redirect_without_location_fails(body in prop::collection::vec(any::<u8>(), 0..20)) {
+        let mut world = World::new().ok_or_else(|| TestCaseError::fail("world"))?;
+        let (_, connection) = world.open().ok_or_else(|| TestCaseError::fail("open"))?;
+        let request = world.request(connection).ok_or_else(|| TestCaseError::fail("request"))?;
+        world.reply = [format!("HTTP/1.1 302 Moved\r\nContent-Length: {}\r\n\r\n", body.len()).as_bytes(), &body].concat();
+        prop_assert_eq!(world.drive::<SendRequestA>((Number(request), Va::new(0), Number(0), Va::new(0), Number(0))), Some(0));
     }
 
     #[test]

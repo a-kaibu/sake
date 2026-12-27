@@ -49,14 +49,20 @@ impl Op {
             Op::Brush(area, brush) => Op::Brush(area.shift(across), *brush),
             Op::Dots(area, color) => Op::Dots(area.shift(across), *color),
             Op::Invert(area) => Op::Invert(area.shift(across)),
-            Op::Bitmap(at, bitmap) => Op::Bitmap(moved(*at, by), *bitmap),
-            Op::Text(at, text, color, smoothing) => Op::Text(moved(*at, by), text.clone(), *color, *smoothing),
+            Op::Bitmap(at, bitmap) => Op::Bitmap(moved_pair(*at, by), *bitmap),
+            Op::Text(at, text, color, smoothing) => Op::Text(moved_pair(*at, by), text.clone(), *color, *smoothing),
             Op::Opaque(area, color) => Op::Opaque(area.shift(across), *color),
             Op::Picture(area, picture) => Op::Picture(area.shift(across), *picture),
             Op::Sliced(area, sliced) => Op::Sliced(area.shift(across), *sliced),
             Op::Within(area) => Op::Within(area.shift(across)),
         }
     }
+}
+
+/// 組の点の [`moved`]。
+fn moved_pair((x, y): (i64, i64), by: sake_raster::geom::Point<i32>) -> (i64, i64) {
+    let Point { x, y } = moved(Point { x, y }, by);
+    (x, y)
 }
 
 pub use sake_gdi32_core::look::{TextSize, edges};
@@ -165,7 +171,7 @@ pub(super) fn dots(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Targe
     for edge in edges(area) {
         for part in target.clip.intersect_region(&Region::rect(edge)).areas() {
             let by = target.by;
-            exclusive_or(ctx, api, target, *part, mask, move |x, y| dotted((x, y), by))?;
+            exclusive_or(ctx, api, target, *part, mask, move |x, y| dotted(Point { x, y }, by))?;
         }
     }
     Ok(())

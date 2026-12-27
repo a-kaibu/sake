@@ -203,11 +203,11 @@ fn shape(api: &'static str, image: &[u8]) -> Result<Cursor, End> {
 /// カーソルの DIB (BITMAPINFOHEADER・色表・XOR の面・AND の面、下の行から) の形。資源 (RT_CURSOR) と .cur のファイルで同じ。`colored` は白黒の他に受ける深さ。
 ///
 /// # 契約
-/// - 拒む: [`dib_faces`] が `Shape` で断れば `CursorNot32x32Mono`、`Short` なら `ShortCursorImage`
+/// - 拒む: [`dib_faces`] が `Shape` で断れば `CursorImageForm`、`Short` なら `ShortCursorImage`
 /// - 後: 熱点 `hot`、大きさ、[`dib_faces`] の面 @test(the_rescursor_scenario_translated_matches_windows) @test(sixteen_color_cursor_files_keep_their_pixels) @test(sake::guests cursor8::the_default_host_matches_windows)
 pub(super) fn dib_shape(hot: (u16, u16), dib: &[u8], colored: Depth) -> Result<Cursor, User32Case> {
     let faces = dib_faces(dib, colored).map_err(|refusal| match refusal {
-        DibRefusal::Shape => User32Case::CursorNot32x32Mono,
+        DibRefusal::Shape => User32Case::CursorImageForm,
         DibRefusal::Short => User32Case::ShortCursorImage,
     })?;
     let xor = match faces.xor {

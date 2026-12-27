@@ -1,6 +1,7 @@
 //! コマンド行の分け方とブロックの性質。
 
 use proptest::prelude::*;
+use sake_winapi::word::Word;
 
 use super::{block, split};
 
@@ -28,12 +29,15 @@ fn quoted(argument: &[u16]) -> Vec<u16> {
     out
 }
 
-/// ブロックの番地の表と字を読み直す。
-fn read_back(base: u32, bytes: &[u8]) -> Vec<Vec<u16>> {
-    let word = |at: usize| u32::from_le_bytes(bytes.get(at..).and_then(|rest| rest.first_chunk()).copied().unwrap());
+/// ブロックの `word` の幅の番地の表と字を読み直す。
+fn read_back(base: u32, bytes: &[u8], word: Word) -> Vec<Vec<u16>> {
+    let width = usize::try_from(word.size()).unwrap();
     let mut arguments = Vec::new();
     for index in 0usize.. {
-        let pointer = word(index.saturating_mul(4));
+        let mut pointer = [0u8; 8];
+        let at = index.saturating_mul(width);
+        pointer.get_mut(..width).unwrap().copy_from_slice(bytes.get(at..at.saturating_add(width)).unwrap());
+        let pointer = u32::try_from(u64::from_le_bytes(pointer)).unwrap();
         if pointer == 0 {
             break;
         }
@@ -69,8 +73,9 @@ proptest! {
 
     /// ブロックを読み直すと同じ引数になる。
     #[test]
-    fn a_block_holds_its_arguments(base in 1u32..0x7000_0000, arguments in prop::collection::vec(prop::collection::vec(1u16.., 0..6), 0..5)) {
-        let bytes = block(base, &arguments).unwrap();
-        prop_assert_eq!(read_back(base, &bytes), arguments);
+    fn a_block_holds_its_arguments(base in 1u32..0x7000_0000, arguments in prop::collection::vec(prop::collection::vec(1u16.., 0..6), 0..5), wide in any::<bool>()) {
+        let word = if wide { Word::Wide } else { Word::Narrow };
+        let bytes = block(base, &arguments, word).unwrap();
+        prop_assert_eq!(read_back(base, &bytes, word), arguments);
     }
 }

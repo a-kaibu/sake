@@ -35,7 +35,7 @@ mod proofs;
 pub static APIS: [Api; 4] = [
     api!(Ole32, "CoGetMalloc", co_get_malloc),
     api!(Ole32, "CoTaskMemAlloc", co_task_mem_alloc),
-    api!(Ole32, "CoTaskMemFree", co_task_mem_free),
+    api!(Ole32, "CoTaskMemFree", portable co_task_mem_free),
     api!(Ole32, "CoTaskMemRealloc", co_task_mem_realloc),
 ];
 
