@@ -23,7 +23,7 @@ const WS_PLACED: u32 = 0x2100_0000;
 ///   ウィンドウがある、活性でないのに同じスレッドの活性のウィンドウが無ければ `None` @test(sake::guests unparent::the_default_host_matches_windows)
 fn measured(user: &User, hwnd: Hwnd) -> Option<(Before, Option<Hwnd>)> {
     let window = user.window(hwnd.0)?;
-    let plain = window.role.guest_class() && matches!(window.family, Family::Top) && !user.bars.has(hwnd) && window.children.is_empty() && window.style & WS_PLACED == 0;
+    let plain = user.roles.of(hwnd).guest_class() && matches!(window.family, Family::Top) && !user.bars.has(hwnd) && window.children.is_empty() && window.style & WS_PLACED == 0;
     let activation = &user.desktop.activation;
     if !plain || !activation.focused() || activation.behind() || crate::input::front::topmost_shown(user) {
         return None;
