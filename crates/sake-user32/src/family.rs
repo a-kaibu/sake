@@ -81,6 +81,16 @@ impl Role {
         }
     }
 
+    /// システムの押しボタンのコントロールか。
+    ///
+    /// # 契約
+    /// - 後: 種類が押しボタンのコントロールなら真 @test(sake::guests movebutton::the_default_host_matches_windows)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    pub const fn push_button(&self) -> bool {
+        matches!(self, Role::Control(control) if matches!(control.kind, super::control::Kind::PushButton { .. }))
+    }
+
     /// Windows ではコンボボックスの開く一覧 (クラス ComboLBox) を親の無いウィンドウで持つもの。
     ///
     /// # 契約
