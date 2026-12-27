@@ -69,6 +69,12 @@ const PSM_FIRST: u32 = 0x0465;
 const PSM_LAST: u32 = 0x04A5;
 /// PSBTN_OK。
 const PSBTN_OK: u32 = 3;
+/// PSBTN_CANCEL。
+const PSBTN_CANCEL: u32 = 5;
+/// PSN_QUERYCANCEL。
+const PSN_QUERYCANCEL: u32 = 0xFFFF_FF2F;
+/// PSN_RESET。
+const PSN_RESET: u32 = 0xFFFF_FF35;
 /// PSN_KILLACTIVE。
 const PSN_KILLACTIVE: u32 = 0xFFFF_FF37;
 /// PSN_APPLY。
@@ -151,6 +157,37 @@ pub struct Closing {
     /// ページへ送る PSHNOTIFY。
     #[save(3)]
     header: u32,
+}
+
+/// 閉じるシートが今のページへ送る知らせ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Notice {
+    KillActive,
+    Apply,
+    Applied,
+    QueryCancel,
+    Reset,
+}
+
+impl Notice {
+    /// NMHDR の code。
+    const fn code(self) -> u32 {
+        match self {
+            Notice::KillActive => PSN_KILLACTIVE,
+            Notice::Apply => PSN_APPLY,
+            Notice::Applied => PSN_APPLIED,
+            Notice::QueryCancel => PSN_QUERYCANCEL,
+            Notice::Reset => PSN_RESET,
+        }
+    }
+
+    /// PSHNOTIFY の lParam。適用の知らせだけが 1 (guest/sheetone.golden・guest/sheetcancel.golden)。
+    const fn lparam(self) -> u32 {
+        match self {
+            Notice::Apply | Notice::Applied => 1,
+            Notice::KillActive | Notice::QueryCancel | Notice::Reset => 0,
+        }
+    }
 }
 
 /// 呼んだ関数の戻りを待つ段。
@@ -396,6 +433,18 @@ pub enum Stage {
         #[save(2)]
         result: u32,
     },
+    /// PSN_QUERYCANCEL が戻った。
+    #[save(35)]
+    Cancelling {
+        #[save(1)]
+        closing: Closing,
+    },
+    /// PSN_RESET が戻った。
+    #[save(36)]
+    Reset {
+        #[save(1)]
+        closing: Closing,
+    },
 }
 
 /// user32 の関数 `name` を引数 `args` で呼び、戻ったら `stage` を続ける。
@@ -453,13 +502,20 @@ fn property_sheet_a(ctx: &mut Ctx<'_, '_, Comctl32>, (header,): (Va,)) -> Result
 /// シートのダイアログの手続き。下の他は DefDlgProc に任せる (FALSE を返す)。
 ///
 /// # 契約
-/// - 拒む: WM_INITDIALOG の欄が読めないか、PSBTN_OK の PSM_PRESSBUTTON の他の PSM のメッセージか、OK と Cancel の WM_COMMAND (測っていない) なら `End`
-/// - 後: WM_INITDIALOG は題名を置き、タブを作り、PSCB_INITIALIZED を呼ぶ @test(sake::guests sheetinit::the_default_host_matches_windows)。PSM_PRESSBUTTON の OK は今のページへ PSN_KILLACTIVE を送る @test(sake::guests sheetone::the_default_host_matches_windows)
+/// - 拒む: WM_INITDIALOG の欄が読めないか、PSBTN_OK と PSBTN_CANCEL の PSM_PRESSBUTTON の他の PSM のメッセージか、OK と Cancel の WM_COMMAND (測っていない) なら `End`
+/// - 後: WM_INITDIALOG は題名を置き、タブを作り、PSCB_INITIALIZED を呼ぶ @test(sake::guests sheetinit::the_default_host_matches_windows)。PSM_PRESSBUTTON の OK は今のページへ PSN_KILLACTIVE を送る @test(sake::guests sheetone::the_default_host_matches_windows)。Cancel は PSN_QUERYCANCEL を送る @test(sake::guests sheetcancel::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn sheet_dialog_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     match message.0 {
         WM_INITDIALOG => {}
-        PSM_PRESSBUTTON if wparam.0 == PSBTN_OK => return leave(ctx, hwnd.0),
+        PSM_PRESSBUTTON if wparam.0 == PSBTN_OK => {
+            let closing = closing(ctx, hwnd.0)?;
+            return tell(ctx, closing, Notice::KillActive, Stage::Leaving { closing });
+        }
+        PSM_PRESSBUTTON if wparam.0 == PSBTN_CANCEL => {
+            let closing = closing(ctx, hwnd.0)?;
+            return tell(ctx, closing, Notice::QueryCancel, Stage::Cancelling { closing });
+        }
         PSM_FIRST..=PSM_LAST => return Err(unsupported(API, Comctl32Case::SheetMessage)),
         WM_COMMAND if matches!(wparam.0, IDOK | IDCANCEL) => return Err(unsupported(API, Comctl32Case::SheetMessage)),
         _ => return Ok(Reply::Return(0)),
@@ -470,27 +526,37 @@ pub(crate) fn sheet_dialog_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message,
     user32(ctx, "SetWindowTextA", vec![hwnd, caption], Stage::Titled { sheet, hwnd })
 }
 
-/// シート `hwnd` の OK: 今のページに PSN_KILLACTIVE を送る。
+/// 開いているシート `hwnd` を閉じ始める。PSHNOTIFY のブロックを取る。
 ///
 /// # 契約
 /// - 拒む: 開いていないシートは `End`
-/// - 後: PSN_KILLACTIVE の SendMessageA @test(sake::guests sheetone::the_default_host_matches_windows)
-fn leave(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32) -> Result<Reply, End> {
+/// - 後: シートと今のページと PSHNOTIFY の番地 @test(sake::guests sheetone::the_default_host_matches_windows)
+fn closing(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32) -> Result<Closing, End> {
     let page = ctx.dll().sheets.get(&hwnd).ok_or(unsupported(API, Comctl32Case::SheetMessage))?.page;
-    let header = block_of(ctx, API, &[hwnd, 0, PSN_KILLACTIVE, 0].map(u32::to_le_bytes).concat())?;
-    let closing = Closing { hwnd, page, header };
-    user32(ctx, "SendMessageA", vec![page, WM_NOTIFY, 0, header], Stage::Leaving { closing })
+    let header = block_of(ctx, API, &[0; 16])?;
+    Ok(Closing { hwnd, page, header })
 }
 
-/// 閉じるシートの今のページに、知らせ `code` (PSHNOTIFY の lParam は 1) を送る。
+/// 閉じるシートの今のページに知らせ `notice` を送る。
 ///
 /// # 契約
 /// - 拒む: PSHNOTIFY を書けなければ `End`
-/// - 後: SendMessageA @test(sake::guests sheetone::the_default_host_matches_windows)
-fn tell(ctx: &mut Ctx<'_, '_, Comctl32>, closing: Closing, code: u32, stage: Stage) -> Result<Reply, End> {
-    let notice = [closing.hwnd, 0, code, 1].map(u32::to_le_bytes).concat();
-    sake::win::abi::Guest::or_unsupported(abi::write_bytes(ctx.process(), ctx.env(), Va::new(closing.header), &notice), API, Comctl32Case::OutOfHeap)?;
+/// - 後: SendMessageA @test(sake::guests sheetcancel::the_default_host_matches_windows)
+fn tell(ctx: &mut Ctx<'_, '_, Comctl32>, closing: Closing, notice: Notice, stage: Stage) -> Result<Reply, End> {
+    let header = [closing.hwnd, 0, notice.code(), notice.lparam()].map(u32::to_le_bytes).concat();
+    sake::win::abi::Guest::or_unsupported(abi::write_bytes(ctx.process(), ctx.env(), Va::new(closing.header), &header), API, Comctl32Case::OutOfHeap)?;
     user32(ctx, "SendMessageA", vec![closing.page, WM_NOTIFY, 0, closing.header], stage)
+}
+
+/// 閉じるシートの知らせを終えて、ダイアログを `result` で終える。
+///
+/// # 契約
+/// - 後: sakeuser32 の FinishDialog @test(sake::guests sheetcancel::the_default_host_matches_windows)
+fn finish(ctx: &mut Ctx<'_, '_, Comctl32>, closing: Closing, result: u32) -> Result<Reply, End> {
+    ctx.heap_return(closing.header, "閉じるシートの PSHNOTIFY")?;
+    ctx.dll_mut().sheets.remove(&closing.hwnd);
+    let target = ctx.whole().0.api_gate(Dll::Sakeuser32, "FinishDialog")?;
+    Ok(call(target, vec![closing.hwnd, result], Stage::Ended))
 }
 
 /// ページが 0 (続ける) の他を答えれば拒む。
@@ -529,18 +595,18 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
         }
         Stage::Leaving { closing } => {
             accepted(result)?;
-            tell(ctx, closing, PSN_APPLY, Stage::Applying { closing })
+            tell(ctx, closing, Notice::Apply, Stage::Applying { closing })
         }
         Stage::Applying { closing } => {
             accepted(result)?;
-            tell(ctx, closing, PSN_APPLIED, Stage::Applied { closing })
+            tell(ctx, closing, Notice::Applied, Stage::Applied { closing })
         }
-        Stage::Applied { closing } => {
-            ctx.heap_return(closing.header, "閉じるシートの PSHNOTIFY")?;
-            ctx.dll_mut().sheets.remove(&closing.hwnd);
-            let finish = ctx.whole().0.api_gate(Dll::Sakeuser32, "FinishDialog")?;
-            Ok(call(finish, vec![closing.hwnd, 1], Stage::Ended))
+        Stage::Applied { closing } => finish(ctx, closing, 1),
+        Stage::Cancelling { closing } => {
+            accepted(result)?;
+            tell(ctx, closing, Notice::Reset, Stage::Reset { closing })
         }
+        Stage::Reset { closing } => finish(ctx, closing, 0),
         Stage::Titled { sheet, hwnd } => {
             let rect = block_of(ctx, API, &template::TAB_UNITS.map(u32::to_le_bytes).concat())?;
             user32(ctx, "MapDialogRect", vec![hwnd, rect], Stage::Mapped { sheet, hwnd, rect })

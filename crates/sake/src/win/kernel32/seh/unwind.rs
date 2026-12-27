@@ -6,6 +6,8 @@
 //! EXCEPTION_EXIT_UNWIND も) を立てた記録で順に呼んで連なりから外し、行き先に着いたら EAX を ReturnValue
 //! にして呼び出し元へ戻る。記録を渡されなければ STATUS_UNWIND の記録を作る。
 
+use sake_kernel32_core::memory::regions::{At, Indexed};
+use sake_kernel32_core::thread::frames::{Frames, Select, Sizes};
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::guest::Va;
@@ -58,7 +60,7 @@ pub struct RaisedRecord(ExceptionRecord);
 fn read_arguments(mem: &mut abi::Batch<'_, '_>, arguments: u32, count: u32) -> Result<[u32; 15], MemFault> {
     let mut out = [0u32; 15];
     for (at, slot) in (0..count).zip(out.iter_mut()) {
-        *slot = mem.read_u32(Va::new(arguments).wrapping_add(at.wrapping_mul(4)))?;
+        *slot = mem.read_u32(Va::new(Indexed { base: arguments, index: at }.address()))?;
     }
     Ok(out)
 }
@@ -87,7 +89,7 @@ fn raise_exception(ctx: &mut Ctx<'_, '_, Kernel32>, (code, flags, count, argumen
         Ok(info) => info,
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
-    let record = ExceptionRecord { code: code.0, flags: flags.0 & EXCEPTION_NONCONTINUABLE, record: 0, address: at.eip.wrapping_add(RAISE_SITE), params, info };
+    let record = ExceptionRecord { code: code.0, flags: Select { flags: flags.0, keep: EXCEPTION_NONCONTINUABLE, set: 0 }.apply(), record: 0, address: At { base: at.eip, offset: RAISE_SITE }.address(), params, info };
     Ok(Reply::Seh(Request::Raise(RaisedRecord(record))))
 }
 
@@ -152,9 +154,7 @@ impl Windows {
             Request::Print(printed) => self.print(env, thread, sp, printed, &encode(&cpu, frame.ret)),
             Request::Unwind { target, record, value } => {
                 cpu.set_reg(Reg::Eax, value);
-                let ctx = sp.wrapping_sub(CONTEXT_BYTES) & !3;
-                let local = ctx.wrapping_sub(RECORD_BYTES);
-                let at = local.wrapping_sub(BLOCK_BYTES);
+                let Frames { context: ctx, record: local, block: at } = Sizes { context: CONTEXT_BYTES, record: RECORD_BYTES, block: BLOCK_BYTES }.below(sp);
                 let rec = if record == 0 { local } else { record };
                 let mut found = ExceptionRecord::plain(STATUS_UNWIND, 0, 0, frame.ret);
                 if record != 0 {

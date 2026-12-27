@@ -205,13 +205,17 @@ pub fn absent(user: &User, hwnd: u32) -> Result<WinError, End> {
     if user.ime_windows.owner(hwnd).is_some() { Err(unsupported(API, User32Case::ImeWindowOtherUse)) } else { Ok(WinError::INVALID_WINDOW_HANDLE) }
 }
 
+/// 無いウィンドウに返す値。
+#[derive(Clone, Copy, Debug)]
+pub struct Answer(pub u32);
+
 /// ゲストの作ったウィンドウの表に無いハンドル `hwnd` の答え。
 ///
 /// # 契約
 /// - 拒む: [`absent`] の拒むハンドルか、最後のエラーを書けなければ `End`
 /// - 後: 最後のエラーを ERROR_INVALID_WINDOW_HANDLE にして `value` を返す答え @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests msgwide::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<Reply, End>)]
-pub fn missing(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, value: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, Answer) -> Result<Reply, End>)]
+pub fn missing(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, Answer(value): Answer) -> Result<Reply, End> {
     let error = absent(ctx.dll(), hwnd)?;
     ctx.fail(error, value)
 }

@@ -2,6 +2,7 @@
 
 use super::effects::{get_effect_parameters, get_effect_state, set_effect_chain, set_effect_parameters, enable_effect, disable_effect};
 use super::engine::{add_ref, commit, get_performance_data, query_interface, register, release, set_debug_configuration, start_engine, stop_engine, unregister};
+use super::meter::{METER, PARAMETERS};
 use super::making::{create_mastering_voice, create_source_voice, create_submix_voice};
 use super::source::{discontinuity, exit_loop, flush_source_buffers, get_frequency_ratio, get_state, set_frequency_ratio, set_source_sample_rate, start, stop, submit_source_buffer};
 use super::voice::{destroy_voice, get_channel_mask, get_channel_volumes, get_filter_parameters, get_output_filter_parameters, get_output_matrix, get_voice_details, get_volume, set_channel_volumes, set_filter_parameters, set_output_filter_parameters, set_output_matrix, set_output_voices, set_volume};
@@ -133,4 +134,4 @@ pub(crate) static IXAUDIO2MASTERINGVOICE: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。
-pub(crate) static INTERFACES: [&Interface; 5] = [&IXAUDIO2, &IXAUDIO2_UNKNOWN, &IXAUDIO2SOURCEVOICE, &IXAUDIO2SUBMIXVOICE, &IXAUDIO2MASTERINGVOICE];
+pub(crate) static INTERFACES: [&Interface; 7] = [&IXAUDIO2, &IXAUDIO2_UNKNOWN, &IXAUDIO2SOURCEVOICE, &IXAUDIO2SUBMIXVOICE, &IXAUDIO2MASTERINGVOICE, &METER, &PARAMETERS];

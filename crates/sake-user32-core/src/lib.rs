@@ -17,6 +17,7 @@ pub mod clipboard;
 pub mod color;
 #[cfg(test)]
 mod corners;
+pub mod dialog;
 pub mod drawtext;
 pub mod edge;
 pub mod memo;

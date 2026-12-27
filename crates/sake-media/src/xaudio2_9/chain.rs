@@ -122,6 +122,10 @@ pub(super) fn listed(ctx: &mut Ctx<'_, '_, Xaudio2>, api: &'static str, chain: V
     let mut listed = Listed { effects: Vec::new(), enabled: Vec::new() };
     for [effect, enabled, outputs] in descriptors(&bytes) {
         if outputs != u32::from(channels) {
+            // 音量メーターはチャンネルの数を変えられず、Windows は列を断る (guest/xaudiometer.golden の source.mono)。
+            if ctx.dll().meters.contains_key(&effect) {
+                return Ok(Err(Reply::Return(super::REFUSED)));
+            }
             return Err(unsupported(api, Xaudio2Case::EffectChannels));
         }
         listed.effects.push(NonZeroU32::new(effect).map(Object));
