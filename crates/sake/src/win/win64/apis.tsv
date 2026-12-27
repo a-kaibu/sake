@@ -19,8 +19,5 @@ user32	EndPaint	-	-
 user32	InsertMenuW	-	-
 user32	KillTimer	-	-
 user32	ModifyMenuW	-	-
-user32	RegisterClassA	-	-
-user32	RegisterClassExW	-	-
-user32	RegisterClassW	-	-
 user32	SendMessageA	-	-
 user32	SendMessageW	-	-

@@ -24,6 +24,18 @@ use super::range::{Bar, Level, Slider};
 pub enum Kind {
     /// 素の `NSView`。
     View,
+    /// `NSBox`: 題の付いた組の枠。
+    Box {
+        /// 題。
+        title: Vec<u16>,
+        /// 題を読み上げる文字の、画面の木の番号。
+        caption: u32,
+    },
+    /// `NSScrollView`。
+    Scroll {
+        /// `borderType`。
+        border: u64,
+    },
     /// `NSTextField`。
     Field {
         /// 中の文字。
@@ -147,6 +159,10 @@ impl Screen {
     /// - 後: 下の部品の無い部品 @test(sake-mac-core appkit::views::tests::a_view_moves_to_its_new_parent)
     pub fn place(&mut self, at: u64, kind: Kind) {
         let serial = self.number();
+        let mut kind = kind;
+        if let Kind::Box { caption, .. } = &mut kind {
+            *caption = self.number();
+        }
         self.views.insert(at, View { serial, kind, resizing: 0, subviews: Vec::new(), parent: None });
     }
 
@@ -210,7 +226,7 @@ impl Screen {
                 self.focus = None;
                 true
             }
-            Some(Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => false,
+            Some(Kind::Box { .. } | Kind::Scroll { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => false,
         }
     }
 

@@ -66,7 +66,7 @@ pub enum Step {
     #[save(14)]
     Painted(#[save(1)] Hwnd),
     /// 親が描くボタンの DC を作り、親へ WM_CTLCOLORBTN と WM_DRAWITEM を送る ([`crate::control::owner_steps`])。
-    #[save(29)]
+    #[save(30)]
     Owner {
         /// ボタン。
         #[save(1)]
@@ -120,6 +120,19 @@ pub enum Step {
         #[save(2)]
         act: crate::inherited::listview::Act,
         /// 前の知らせの答え (LVN_GETDISPINFO は文字の番地)。
+        #[save(3)]
+        answer: u32,
+    },
+    /// タブの続き: 前に送った知らせの答えを見て、次の段を決める ([`crate::inherited::tab::input::act`])。
+    #[save(29)]
+    Tab {
+        /// タブ。
+        #[save(1)]
+        tab: Hwnd,
+        /// 行うこと。
+        #[save(2)]
+        act: crate::inherited::tab::input::Act,
+        /// 前の知らせの答え。
         #[save(3)]
         answer: u32,
     },

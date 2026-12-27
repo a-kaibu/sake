@@ -137,16 +137,9 @@ pub enum Param {
     /// 一覧の項目の知らせの構造体 ([`super::derived::list::note_bytes`])。
     #[save(13)]
     Item(#[save(1)] super::derived::list::Note),
-    /// 送るときの一覧の状態の NMLISTVIEW ([`super::inherited::listview::note_bytes`])。
+    /// 送るときのコントロールの状態の知らせ ([`super::inherited::notice_bytes`])。
     #[save(23)]
-    ListNote {
-        /// 一覧。
-        #[save(1)]
-        list: Hwnd,
-        /// 知らせ。
-        #[save(2)]
-        note: super::inherited::listview::Note,
-    },
+    Notice(#[save(1)] super::inherited::Notice),
     /// 文字を問う NMLVDISPINFO ([`super::inherited::listview::ask_bytes`])。
     #[save(24)]
     ListAsk {
@@ -512,7 +505,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
         Check::Nothing => {}
         Check::Succeed => ctx.set_last_error(sake::win::error::WinError::SUCCESS)?,
         Check::Answer => {
-            if let Some(Step::Dialog { answer, .. } | Step::List { answer, .. }) = sequence.steps.front_mut() {
+            if let Some(Step::Dialog { answer, .. } | Step::List { answer, .. } | Step::Tab { answer, .. }) = sequence.steps.front_mut() {
                 *answer = result;
             }
         }
@@ -696,6 +689,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
             }
             Step::Dialog { act, answer } => super::dialog::navigate::act(ctx, act, answer)?,
             Step::List { list, act, answer } => super::inherited::listview::act(ctx, list, act, answer)?,
+            Step::Tab { tab, act, answer } => super::inherited::tab::input::act(ctx, tab, act, answer)?,
             Step::Finish(value) => {
                 let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
                 sequence.done = Done::Value(value);

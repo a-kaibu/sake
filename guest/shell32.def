@@ -28,3 +28,4 @@ DragQueryFileA@16
 DragQueryFileW@16
 DragQueryPoint@8
 DragFinish@4
+SHChangeNotify@16
