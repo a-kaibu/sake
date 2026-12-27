@@ -1,0 +1,47 @@
+//! Windows の実行の区切りで、ゲストの外への通信を運ぶ。
+
+use std::io;
+use std::net::{SocketAddr, TcpStream};
+
+use sake::end::{Broken, End};
+use sake::run::Courier;
+use sake::win::leaf::Bell;
+use sake_windows::All;
+
+use super::{Alias, Network, broken};
+
+/// Windows の実行の外との接続の全て。
+pub(crate) struct Outside<C>(Network<C, u64, u64, u64>);
+
+impl<C: Fn(SocketAddr) -> io::Result<TcpStream> + Clone + Send + 'static> Outside<C> {
+    pub(crate) fn new(connect: C) -> Outside<C> {
+        Outside(Network::new(connect, Alias::default()))
+    }
+}
+
+/// 運べなかったわけを、実行の終わり方にする。
+const fn ended(stalled: sake_files::Stalled) -> End {
+    match broken(stalled) {
+        sake_files::Failure::Broken(what) => End::Broken(Broken::State(what)),
+        sake_files::Failure::Refused(_) | sake_files::Failure::Unmeasured(_) | sake_files::Failure::Unnamed(_) => End::Broken(Broken::State("外の接続の口")),
+    }
+}
+
+impl<C: Fn(SocketAddr) -> io::Result<TcpStream> + Clone + Send + 'static> Courier<All> for Outside<C> {
+    fn carry(&mut self, leaves: &mut All) -> Result<Vec<Bell>, End> {
+        let network = leaves.network();
+        let moved = self.0.pump(network.wire()).map_err(ended)?;
+        Ok(if moved { network.bells() } else { Vec::new() })
+    }
+
+    fn awaiting(&mut self, leaves: &mut All) -> bool {
+        sake_files::Outbound::networking(leaves.network().wire())
+    }
+
+    fn drain(&mut self, leaves: &mut All) -> Result<(), End> {
+        let wire = leaves.network().wire();
+        // (終わる直前に送った伝文は、接続が無くても運ぶ)
+        self.0.pump(wire).map_err(ended)?;
+        self.0.drain(wire).map_err(ended)
+    }
+}

@@ -54,7 +54,7 @@ pub(super) fn serialized(ctx: &mut Ctx<'_, '_, Kernel32>, heap: u32, flags: u32)
 /// # 契約
 /// - 後: [`serialized`] をプロセスのヒープで呼んだ答え @test(sake::guests heaplock::the_default_host_matches_windows)
 /// - 変える: ctx
-pub(in crate::win::kernel32) fn serialized_process(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Option<Reply>, End> {
+pub fn serialized_process(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Option<Reply>, End> {
     serialized(ctx, PROCESS_HEAP, 0)
 }
 

@@ -10,7 +10,7 @@ pub mod leaves;
 pub mod trace;
 
 use sake::host::Host;
-use sake::run::{Drives, Executor, Options, Outcome, Program, Reference};
+use sake::run::{Courier, Drives, Executor, Options, Outcome, Program, Reference};
 
 use sake_save::shape::{Ledger, Shapes};
 
@@ -55,6 +55,14 @@ pub fn run_with<H: Host, X: Executor>(host: &mut H, executor: &mut X, exe: &[u8]
 /// [`run`] と同じく実行し、import は同じ所の DLL (`program.libraries`) からも探す ([`sake::run::run_program`])。
 pub fn run_program<H: Host, X: Executor>(host: &mut H, executor: &mut X, program: Program<'_>, options: Options) -> Outcome {
     sake::run::run_program(All::default(), host, executor, program, options)
+}
+
+/// [`run_program`] と同じく実行し、区切りごとに `courier` が外との通信を運ぶ ([`sake::run::run_carried`])。`source` は
+/// この機械が外へ出るときの番地。
+pub fn run_networked<H: Host, X: Executor, C: Courier<All>>(host: &mut H, executor: &mut X, program: Program<'_>, options: Options, (source, courier): ([u8; 4], &mut C)) -> Outcome {
+    let mut leaves = All::default();
+    leaves.network().wire().open_network(source);
+    sake::run::run_carried(leaves, host, executor, program, options, courier)
 }
 
 /// 全ての葉の DLL を入れた実行 ([`Drives`])。

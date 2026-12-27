@@ -1,3 +1,5 @@
+//! ベクタ化されたハンドラ (AddVectoredExceptionHandler・AddVectoredContinueHandler) の並びと呼び方。
+//!
 //! ベクタ化されたハンドラ (Windows の RtlpCallVectoredHandlers): 例外の配送は、FS:[0] の連なりより先に例外の
 //! ハンドラ (AddVectoredExceptionHandler) を `handler(EXCEPTION_POINTERS)` (stdcall) で並んだ順に呼び、どれかが
 //! EXCEPTION_CONTINUE_EXECUTION を答えれば連なりを飛ばして続ける。続けると決まれば (ベクタ化されたハンドラ、
@@ -12,7 +14,7 @@ use super::*;
 
 /// ハンドラの一覧。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum List {
+pub enum List {
     /// 例外のハンドラ (AddVectoredExceptionHandler)。
     Exceptions,
     /// 続ける時のハンドラ (AddVectoredContinueHandler)。
@@ -35,7 +37,7 @@ const MIDDLE: u32 = 0x4000_0000;
 /// 配送は呼んでいる番号だけを覚えて次をその番号より後から探すので、呼ばれている間に足しても外しても、
 /// 残りの順は崩れない。
 #[derive(Debug, Save)]
-pub(in crate::win) struct Vectored {
+pub struct Vectored {
     #[save(1)]
     exceptions: BTreeMap<u32, u32>,
     #[save(2)]
@@ -118,7 +120,7 @@ impl Vectored {
     /// - 後: `after` より大きい一番小さい番号とそのハンドラ。`after` がもう一覧に無くてもよい @test(numbers_are_never_reused_and_keep_the_order)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    pub(in crate::win) fn following(&self, list: List, after: Option<u32>) -> Option<(u32, u32)> {
+    pub fn following(&self, list: List, after: Option<u32>) -> Option<(u32, u32)> {
         let entries = match list {
             List::Exceptions => &self.exceptions,
             List::Continues => &self.continues,

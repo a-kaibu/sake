@@ -176,6 +176,16 @@ impl Timers<'_> {
     }
 }
 
+/// `key` のタイマが時刻 `now` までに出せるようになっていれば、その時刻。
+///
+/// # 契約
+/// - 拒む: そのタイマが無いか、期限が `now` より後なら `None`
+/// - 後: [`Timer::fires`] の時刻 @test(an_expired_timer_is_the_one_asked_for)
+#[must_use]
+pub fn expired(timers: &[Timer], key: Key, now: Instant) -> Option<Instant> {
+    timers.iter().find(|timer| timer.is(key)).map(Timer::fires).filter(|fires| *fires <= now)
+}
+
 /// `thread` のタイマのうち `accepts` がウィンドウを選ぶもので最も近い期限。
 ///
 /// # 契約

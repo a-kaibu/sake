@@ -26,7 +26,7 @@ pub static APIS: [Api; 2] = [
 
 /// RaiseException の例外のアドレスの、関数の入口からの位置。Windows では関数の本体の中 (RtlRaiseException
 /// から戻る所) で、入口でも呼び出し元へ戻る所でもない (guest/seh.golden の raise)。入口の枠の中に置く。
-pub(in crate::win::kernel32) const RAISE_SITE: u32 = 8;
+pub const RAISE_SITE: u32 = 8;
 const _: () = assert!(RAISE_SITE < GATE_SLOT);
 
 /// 関数が求める配送。

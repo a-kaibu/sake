@@ -426,6 +426,8 @@ impl WinError {
     pub const WSA_IS_CONNECTED: WinError = WinError(10056);
     /// WSAESHUTDOWN (10058)。
     pub const WSA_SHUTDOWN: WinError = WinError(10058);
+    /// WSAETIMEDOUT (10060。実機で返事の無い外の番地への connect、docs/measured/ws2_32.md)。
+    pub const WSA_TIMED_OUT: WinError = WinError(10060);
     /// WSAECONNREFUSED (10061)。
     pub const WSA_CONNECTION_REFUSED: WinError = WinError(10061);
     /// ソケットの行き先への道が無い (guest/winoutside.golden)。

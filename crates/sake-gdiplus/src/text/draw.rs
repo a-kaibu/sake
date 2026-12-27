@@ -4,6 +4,7 @@
 //! 丸めて置く。他は、同じ種類の字の並び ([`scripts`](super::scripts)) ごとに始まりを画素に丸め、命令の決めた送り幅を、測った幅に合わせて
 //! 詰めるか広げて ([`spread`](super::spread)) 足していく。等幅の書体だけは、字ごとに測った位置を画素に丸める。
 
+use sake_gdiplus_rules::page::Shift;
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
@@ -734,11 +735,11 @@ fn draw_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, re
     }
     // 画素で整数になる移動は長方形の左上に足すのと同じ (guest/gdipshift.golden)。端数のある移動は丸めが違う。
     if let Some((zoom, shift)) = graphics.placing().uniform() {
-        if ![shift.x, shift.y].iter().all(|moved| { let pixels = *moved * graphics.page.dots(); Real::from_int(pixels.floored()).equals(pixels) }) {
+        let shift = Shift { zoom, by: shift };
+        if !shift.whole_pixels(graphics.page.dots()) {
             return Err(unsupported(API, GdiplusCase::TransformedDrawing));
         }
-        let [x, y, width, height] = order.rect;
-        order.rect = [x + shift.x / zoom, y + shift.y / zoom, width, height];
+        order.rect = shift.moved(order.rect);
     }
     let Order { dots, rect, .. } = order;
     let (hotkey, flags) = (order.format.hotkey, order.format.flags);

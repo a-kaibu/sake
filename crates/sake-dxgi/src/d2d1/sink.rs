@@ -2,6 +2,7 @@
 //!
 //! 口の線の方法は、弧の半径と列挙の他は、点の値を確かめずに受ける (NaN と無限大の点も誤りにならない)。
 
+use sake_d2d1_core::places::{Table, word_bytes};
 use sake_d2d1_core::arguments::{drawable, known_fill};
 use super::D2d1;
 use super::factory::{E_INVALIDARG, answer, reals, refuse};
@@ -87,9 +88,9 @@ fn stretch<const N: usize>(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this
         return Ok(Reply::Return(0));
     }
     given(api, &[at])?;
-    let size = super::factory::length(N)?.wrapping_mul(4);
+    let size = word_bytes(super::factory::length(N)?);
     for index in 0..count {
-        let place = at.get().wrapping_add(index.wrapping_mul(size));
+        let place = Table { base: at.get(), stride: size }.at(index);
         match ctx.read_or_raise::<[u32; N]>(Va::new(place))? {
             Ok(words) => draw(target(ctx, api, this)?.1, reals(words)),
             Err(raised) => return Ok(raised),

@@ -4,7 +4,7 @@
 
 use std::ops::Range;
 
-use sake_cng_core::{Hash, Pkcs1Signature};
+use sake_cng_core::{Curve, EcdsaSignature, Hash, Pkcs1Signature};
 use sha1::Sha1;
 use sha2::{Sha256, Sha384, Sha512};
 
@@ -20,6 +20,8 @@ const INDIRECT_DATA: &str = "1.3.6.1.4.1.311.2.1.4";
 const MESSAGE_DIGEST: &str = "1.2.840.113549.1.9.4";
 /// rsaEncryption。
 const RSA: &str = "1.2.840.113549.1.1.1";
+/// id-ecPublicKey。
+const EC: &str = "1.2.840.10045.2.1";
 /// 証明書の表のデータディレクトリの番号。
 const SECURITY_DIRECTORY: usize = 4;
 
@@ -136,13 +138,13 @@ fn hash_named(oid: &str) -> Option<Hash> {
     }
 }
 
-/// 証明書の署名の方式の要約。RSA の PKCS#1 v1.5 だけ。
+/// 証明書の署名の方式の要約。
 fn signature_hash(oid: &str) -> Option<Hash> {
     match oid {
         "1.2.840.113549.1.1.5" => Some(Hash::Sha1),
-        "1.2.840.113549.1.1.11" => Some(Hash::Sha256),
-        "1.2.840.113549.1.1.12" => Some(Hash::Sha384),
-        "1.2.840.113549.1.1.13" => Some(Hash::Sha512),
+        "1.2.840.113549.1.1.11" | "1.2.840.10045.4.3.2" => Some(Hash::Sha256),
+        "1.2.840.113549.1.1.12" | "1.2.840.10045.4.3.3" => Some(Hash::Sha384),
+        "1.2.840.113549.1.1.13" | "1.2.840.10045.4.3.4" => Some(Hash::Sha512),
         _ => None,
     }
 }
@@ -171,17 +173,73 @@ fn indirect_digest(content: &[u8]) -> Option<(Hash, &[u8])> {
     Some((hash, info.expect(OCTET_STRING)?.body))
 }
 
-/// 証明書の RSA の公開鍵で、`digest` の署名 `signature` が合うか。RSA でない鍵は `None`。
-fn rsa_holds(key: &Certificate<'_>, hash: Hash, digest: &[u8], signature: &[u8]) -> Option<bool> {
-    if key.key_algorithm.oid != RSA {
+/// 公開鍵。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Key<'a> {
+    /// RSAPublicKey の DER。
+    Rsa(&'a [u8]),
+    /// NIST P-256 の非圧縮の点。
+    P256(&'a [u8]),
+    /// NIST P-384 の非圧縮の点。
+    P384(&'a [u8]),
+}
+
+impl<'a> Key<'a> {
+    /// 証明書の持ち主の公開鍵。測っていない方式は `None`。
+    pub(crate) fn of(certificate: &Certificate<'a>) -> Option<Self> {
+        let bytes = certificate.key.bytes;
+        match certificate.key_algorithm.oid.as_str() {
+            RSA => Some(Self::Rsa(bytes)),
+            EC => match oid_text(Reader::new(certificate.key_algorithm.parameters).expect(OID)?.body)?.as_str() {
+                "1.2.840.10045.3.1.7" => Some(Self::P256(bytes)),
+                "1.3.132.0.34" => Some(Self::P384(bytes)),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// `digest` (`hash` の要約) の署名 `signature` が合うか。楕円曲線の署名は r と s の DER。
+    fn holds(self, hash: Hash, digest: &[u8], signature: &[u8]) -> Option<bool> {
+        match self {
+            Self::Rsa(bytes) => {
+                let mut numbers = Reader::new(Reader::new(bytes).expect(SEQUENCE)?.body);
+                let modulus = numbers.expect(INTEGER)?.body;
+                // 正の数の先頭の 0 (符号のバイト) は法に入れない。
+                let modulus = if modulus.first() == Some(&0) { modulus.get(1..)? } else { modulus };
+                let exponent = numbers.expect(INTEGER)?.body.iter().try_fold(0_u32, |sum, &byte| sum.checked_mul(256)?.checked_add(u32::from(byte)))?;
+                Some(Pkcs1Signature { exponent, modulus, named: Some(hash), digest, signature }.holds())
+            }
+            Self::P256(point) => ecdsa_holds(Curve::P256, point, digest, signature),
+            Self::P384(point) => ecdsa_holds(Curve::P384, point, digest, signature),
+        }
+    }
+
+    /// 証明書 `certificate` の発行者の署名がこの鍵のものか。測っていない方式は `None`。
+    pub(crate) fn signed(self, certificate: &Certificate<'_>) -> Option<bool> {
+        let hash = signature_hash(&certificate.signature_algorithm.oid)?;
+        self.holds(hash, &digest(hash, std::iter::once(certificate.tbs)), certificate.signature.bytes)
+    }
+}
+
+fn ecdsa_holds(curve: Curve, point: &[u8], digest: &[u8], signature: &[u8]) -> Option<bool> {
+    // 圧縮していない点 (頭が 4) の座標。
+    if point.first() != Some(&4) {
         return None;
     }
-    let mut numbers = Reader::new(Reader::new(key.key.bytes).expect(SEQUENCE)?.body);
-    let modulus = numbers.expect(INTEGER)?.body;
-    // 正の数の先頭の 0 (符号のバイト) は法に入れない。
-    let modulus = if modulus.first() == Some(&0) { modulus.get(1..)? } else { modulus };
-    let exponent = numbers.expect(INTEGER)?.body.iter().try_fold(0_u32, |sum, &byte| sum.checked_mul(256)?.checked_add(u32::from(byte)))?;
-    Some(Pkcs1Signature { exponent, modulus, named: Some(hash), digest, signature }.holds())
+    let coordinates = point.get(1..)?;
+    let size = usize::try_from(curve.bits().div_ceil(8)).ok()?;
+    let mut numbers = Reader::new(Reader::new(signature).expect(SEQUENCE)?.body);
+    let mut joined = Vec::new();
+    for _ in 0..2 {
+        let mut number = numbers.expect(INTEGER)?.body;
+        while number.first() == Some(&0) {
+            number = number.get(1..)?;
+        }
+        joined.resize(joined.len().checked_add(size.checked_sub(number.len())?)?, 0);
+        joined.extend_from_slice(number);
+    }
+    Some(EcdsaSignature { curve, point: coordinates, digest, signature: &joined }.holds())
 }
 
 /// 署名者の署名が、署名した属性と中身 `content` に合うか。
@@ -192,7 +250,11 @@ fn signer_holds(signer: &Signer<'_>, hash: Hash, content: &[u8], key: Option<&Ce
     }
     let rest = signer.attribute_bytes.get(1..)?;
     let signed = digest(hash, [&[SET][..], rest].into_iter());
-    rsa_holds(key?, hash, &signed, signer.signature)
+    // 署名者の署名は、暗号の方式が RSA のものだけを測っている。
+    match Key::of(key?)? {
+        key @ Key::Rsa(_) => key.holds(hash, &signed, signer.signature),
+        Key::P256(_) | Key::P384(_) => None,
+    }
 }
 
 /// 署名者の証明書 `first` から、入っている発行者をたどりながら発行者の署名を確かめる。
@@ -203,8 +265,7 @@ fn chain<'a>(certificates: &[Certificate<'a>], first: usize) -> Checked<'a> {
         let own = current.issuer == current.subject;
         let issuer = if own { Some(current) } else { certificates.iter().find(|c| c.subject == current.issuer) };
         let Some(issuer) = issuer else { return Checked::Chain(found) };
-        let Some(hash) = signature_hash(&current.signature_algorithm.oid) else { return Checked::Unmeasured };
-        match rsa_holds(issuer, hash, &digest(hash, std::iter::once(current.tbs)), current.signature.bytes) {
+        match Key::of(issuer).and_then(|key| key.signed(current)) {
             Some(true) => {}
             Some(false) => return Checked::BadCertificate,
             None => return Checked::Unmeasured,

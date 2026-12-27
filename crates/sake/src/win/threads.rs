@@ -33,7 +33,7 @@ impl Core {
     /// # 契約
     /// - 後: そのスレッドだけの地域が変わる。無いスレッドには何もしない @test(sake::guests thrlocale::the_default_host_matches_windows)
     /// - 変える: self.threads
-    pub(in crate::win) fn set_thread_locale(&mut self, thread: ThreadId, locale: Option<ThreadLocale>) {
+    pub fn set_thread_locale(&mut self, thread: ThreadId, locale: Option<ThreadLocale>) {
         if let Some(state) = self.threads.get_mut(&thread) {
             state.locale = locale;
         }

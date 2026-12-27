@@ -21,7 +21,7 @@ use sake::win::kernel32::file::{Started, Unstarted};
 use sake::win::kernel32::folders::{Chars, Named, read_name, read_name_units};
 use sake::win::kernel32::fullpath;
 use sake::win::kernel32::path::{self, PathError};
-use sake::win::kernel32::lookup;
+use sake_kernel32::lookup;
 use sake::win::kernel32::vm::Origin;
 use sake::win::error::WinError;
 use sake::win::kernel32::codepage::{ansi, western_fit, wide};

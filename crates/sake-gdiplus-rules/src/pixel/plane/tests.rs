@@ -1,4 +1,4 @@
-use super::{Corner, Plane, Skipped, packed_size, whole_bytes};
+use super::{Corner, Given, Plane, Skipped, given, packed_size, palette_bytes, whole_bytes};
 use std::num::NonZeroU32;
 use crate::pixel::format::PixelFormat;
 use proptest::prelude::*;
@@ -43,5 +43,22 @@ proptest! {
         let (below, again) = plane.byte_of(Point { x, y: y.wrapping_add(1) });
         prop_assert_eq!((below, again), (here.wrapping_add(stride), before));
         prop_assert!(u32::try_from(plane.span(x)).is_ok_and(|bytes| bytes <= x.wrapping_mul(4)));
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_given_bitmap_needs_a_size_and_an_aligned_stride(width in -3i32..3, height in -3i32..3, stride in 0u32..40) {
+        let answer = given(Size { width, height }, stride);
+        let invalid = width == 0 || height == 0 || stride.checked_rem(4) != Some(0);
+        prop_assert_eq!(answer == Given::Invalid, invalid);
+        prop_assert_eq!(answer == Given::Negative, !invalid && (width < 0 || height < 0));
+    }
+
+    #[test]
+    fn a_palette_holds_its_header_and_at_least_one_color(colors in 0usize..1000) {
+        let bytes = palette_bytes(colors);
+        prop_assert!(bytes >= 12);
+        prop_assert_eq!(palette_bytes(colors.saturating_add(1)).saturating_sub(bytes), if colors == 0 { 0 } else { 4 });
     }
 }

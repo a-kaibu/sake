@@ -56,7 +56,7 @@ const GUARANTEE_MARGIN: u32 = 2 * PAGE;
 /// PROCESS_SET_INFORMATION。
 pub(super) const SET_INFORMATION: u32 = 0x200;
 /// PROCESS_QUERY_INFORMATION か PROCESS_QUERY_LIMITED_INFORMATION。
-pub(super) const QUERY_ANY: u32 = 0x1400;
+pub const QUERY_ANY: u32 = 0x1400;
 
 /// プロセスの設定。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -338,7 +338,7 @@ fn get_process_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (process, out): (
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Bool32)) -> Result<Reply, End>)]
 fn set_thread_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, disabled): (Handle, Bool32)) -> Result<Reply, End> {
-    let id = match priority::thread_id(ctx, "SetThreadPriorityBoost", thread.0, priority::SET_ANY)? {
+    let id = match priority::thread_id(ctx, "SetThreadPriorityBoost", thread, priority::SET_ANY)? {
         Ok(id) => id,
         Err(error) => return ctx.fail(error, FALSE),
     };
@@ -357,7 +357,7 @@ fn set_thread_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, disabled)
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn get_thread_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, out): (Handle, Va)) -> Result<Reply, End> {
-    let id = match priority::thread_id(ctx, "GetThreadPriorityBoost", thread.0, priority::QUERY_ANY)? {
+    let id = match priority::thread_id(ctx, "GetThreadPriorityBoost", thread, priority::QUERY_ANY)? {
         Ok(id) => id,
         Err(error) => return ctx.fail(error, FALSE),
     };

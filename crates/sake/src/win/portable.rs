@@ -17,6 +17,7 @@
 use sake_win64::call::word_slots;
 
 use super::api::{Call, Form};
+use super::args::{FromArg, Hwnd, Index, WindowWord};
 use super::ctx::{Ctx, DllState, arg_byte};
 use super::leaf::Loans;
 use super::{Env, Reply, Windows, state};
@@ -48,6 +49,35 @@ impl Portable for SizeT {
         SizeT(slot)
     }
 }
+
+/// LONG_PTR。ポインタの幅の値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LongPtr(pub u64);
+
+impl Portable for LongPtr {
+    ///
+    /// 篩型で絞らない: 値はどれでも (写すだけ)
+    fn from_slot(slot: u64) -> Self {
+        LongPtr(slot)
+    }
+}
+
+/// 32 ビットの引数は、x64 でもスロットの下の 32 ビットだけを読む (上の語は呼び出し規約が決めない)。
+macro_rules! words {
+    ($($name:ident),+) => {$(
+        impl Portable for $name {
+            ///
+            /// 篩型で絞らない: 値はどれでも (写すだけ)
+            fn from_slot(slot: u64) -> Self {
+                let [a, b, c, d, ..] = slot.to_le_bytes();
+                <$name as FromArg>::from_arg(u32::from_le_bytes([a, b, c, d]))
+            }
+        }
+    )+};
+}
+
+// ハンドル (HWND) は、64 ビットの Windows でも下の 32 ビットだけが意味を持つ。
+words!(Hwnd, Index, WindowWord);
 
 /// 引数の組。
 pub trait PortableArgs: Sized {

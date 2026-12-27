@@ -246,11 +246,12 @@ impl Class {
 
 /// クラスの構造体の大きさ。
 const STRUCT: usize = 40;
-/// データの頁の中の位置: クラスとメタクラスの組、空のキャッシュ、二つのオブジェクト、セレクタの名前。
+/// データの頁の中の位置: クラスとメタクラスの組、空のキャッシュ、二つのオブジェクト、`NSApp`、セレクタの名前。
 const CACHE: usize = Class::ALL.len() * 2 * STRUCT;
 const SHARED: usize = CACHE + 16;
 const NOTE: usize = SHARED + 8;
-const NAMES: usize = NOTE + 8;
+const APP: usize = NOTE + 8;
+const NAMES: usize = APP + 8;
 
 /// 送るセレクタ。
 const NOTICES: [(Notice, &[u8]); 5] = [
@@ -362,7 +363,13 @@ fn methods<const N: usize>(list: [(&[u8], u64); N]) -> Methods {
 pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let mut assembly = Assembly { code: Code { bytes: Vec::new(), base }, send: imports.send };
     let place = |offset: usize| base.wrapping_add(len64(PAGE)).wrapping_add(len64(offset));
-    let shared = assembly.ask(Method::Application(Application::Shared));
+    // アプリのオブジェクトを聞き、`NSApp` にも置いて返す。
+    let shared = assembly.code.begin();
+    assembly.code.host(Call::App(Method::Application(Application::Shared)));
+    // mov r11, imm64 ; mov [r11], rax ; ret
+    assembly.code.put(&[0x49, 0xBB]);
+    assembly.code.put(&place(APP).to_le_bytes());
+    assembly.code.put(&[0x49, 0x89, 0x03, 0xC3]);
     let policy = assembly.ask(Method::Application(Application::SetActivationPolicy));
     let delegate = assembly.ask(Method::Application(Application::SetDelegate));
     let run = assembly.drive(Sending::Run, |_| {});
@@ -458,7 +465,9 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         let [isa, _] = at(class);
         data.extend_from_slice(&isa.to_le_bytes());
     }
+    // (`NSApp` は `sharedApplication` までは nil)
     data.resize(NAMES, 0);
+    symbols.push((b"_NSApp".as_slice(), place(APP)));
     let selectors = NOTICES.map(|(notice, name)| {
         let here = place(data.len());
         data.extend_from_slice(name);

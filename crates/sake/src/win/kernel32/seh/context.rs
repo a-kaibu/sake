@@ -18,7 +18,7 @@ pub(super) const CONTEXT_BYTES: u32 = 0x2CC;
 /// 例外の配送が書く ContextFlags (CONTEXT_i386 に制御・整数・セグメント・x87・デバッグ・拡張の全て)。
 pub(super) const CONTEXT_FLAGS: u32 = 0x0001_007F;
 /// ContextFlags の CONTEXT_i386 (x86 の CONTEXT の印)。
-pub(in crate::win::kernel32) const CONTEXT_I386: u32 = 0x0001_0000;
+pub const CONTEXT_I386: u32 = 0x0001_0000;
 /// ContextFlags の部分。
 const CONTEXT_CONTROL: u32 = 0x0001_0001;
 const CONTEXT_INTEGER: u32 = 0x0001_0002;
@@ -58,7 +58,8 @@ const INTEGER_ORDER: [Reg; 6] = [Reg::Edi, Reg::Esi, Reg::Ebx, Reg::Edx, Reg::Ec
 /// - 後: その部分の始めと終わりの位置 (guest/suspend.golden の written) @kani(context_part_ranges)
 ///
 /// 篩型で絞らない: 旗はどの値でも (比べるだけ)
-pub(in crate::win::kernel32) const fn part(flag: u32) -> Option<(usize, usize)> {
+#[must_use]
+pub const fn part(flag: u32) -> Option<(usize, usize)> {
     match flag {
         1 => Some((CONTROL, EXTENDED)),
         2 => Some((INTEGERS, CONTROL)),
@@ -89,7 +90,8 @@ fn word(bytes: &[u8], at: usize) -> u32 {
 /// - 後: ContextFlags が CONTEXT_FLAGS、デバッグレジスタが 0、x87 が FNSAVE (語の欄の上位 16 ビットは 0) と FXSAVE の形、セレクタが WOW64 の値、汎用レジスタと EFLAGS が `cpu`、EIP が `eip` の CONTEXT @test(sake::guests seh::the_default_host_matches_windows) @test(a_context_round_trips_the_thread_state)
 ///
 /// 篩型で絞らない: 番地はどの値でも (状態を並べるだけ)
-pub(in crate::win::kernel32) fn encode(cpu: &Cpu, eip: u32) -> [u8; 716] {
+#[must_use]
+pub fn encode(cpu: &Cpu, eip: u32) -> [u8; 716] {
     let mut out = [0u8; 0x2CC];
     put(&mut out, 0, CONTEXT_FLAGS);
     if let Some(slot) = out.get_mut(FLOAT_SAVE..CR0_NPX) {
