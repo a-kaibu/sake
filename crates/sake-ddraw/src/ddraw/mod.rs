@@ -407,8 +407,8 @@ pub(crate) struct Surface {
     pub(crate) faces: Faces<SurfaceVersion>,
     /// 版ごとの Direct3D のテクスチャのインターフェイス。
     pub(crate) textures: Known<TextureVersion>,
-    /// IDirectDrawGammaControl。
-    pub(crate) gamma: Option<u32>,
+    /// IDirectDrawGammaControl と、それで決めた表。
+    pub(crate) gamma: gamma::Gamma,
     /// 面の QueryInterface で作った Direct3D 2 の装置。面が消えると消える。
     pub(crate) device: Option<u32>,
 }
@@ -443,7 +443,7 @@ impl Surface {
             links: Links::new(),
             owns_backing: false,
             textures: Known::new(),
-            gamma: None,
+            gamma: gamma::Gamma::NONE,
             device: None,
         }
     }
@@ -468,7 +468,7 @@ impl Surface {
             links: Links::new(),
             owns_backing: true,
             textures: Known::new(),
-            gamma: None,
+            gamma: gamma::Gamma::NONE,
             device: None,
         }
     }

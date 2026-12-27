@@ -259,8 +259,6 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         window: rect,
         seat: super::seat::Seat::default(),
         text: sake::text::Wide::default(),
-        user_data: 0,
-        extra: vec![0; sake::guest::host_len(extra)].into(),
         life: Life::Unborn,
         update: super::update::Update::default(),
         erase: false,
@@ -275,7 +273,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         family,
         children: Vec::new(),
     };
-    super::stacking::enter(ctx, hwnd, window, super::Role::Guest);
+    super::stacking::enter(ctx, hwnd, window, super::roles::Birth { role: super::Role::Guest, extra: sake::guest::host_len(extra) });
     ctx.dll_mut().give_bar(hwnd, menu);
     let args = created(args, rect, placement.ex_style);
     ctx.dll_mut().creating.insert(hwnd, args);

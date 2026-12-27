@@ -65,3 +65,25 @@ fn a_combo_box_offers_its_items() {
     ];
     assert_eq!(String::from_utf8_lossy(agent.host.stdout()).lines().collect::<Vec<_>>(), lines);
 }
+
+/// 画像の欄と層と下の見出しは、macOS の記録と同じ値を返し、木には画像の欄とタブが並ぶ。
+#[test]
+fn looks_answer_as_recorded() {
+    let mut agent = Agent::start(&build("looks", false));
+    assert_eq!(agent.wait(), Progress::Waiting);
+    let tree = agent.process.scene().to_string();
+    assert!(tree.contains("image \"\"") && tree.contains("tab \"Red\""), "{tree}");
+    let lines = [
+        "image named: 0",
+        "picture made: image 0 style 0",
+        "picture set: image 0 style 2",
+        "page: wants 0 layer 0",
+        "page layered: wants 1 layer 1",
+        "colours: red 1 yellow 1 same 1",
+        "background: 1",
+        "tabs: position 1 type 0",
+        "tabs at the bottom: position 2 type 1",
+        "page shown: wants 1 layer 1 background 1",
+    ];
+    assert_eq!(String::from_utf8_lossy(agent.host.stdout()).lines().collect::<Vec<_>>(), lines);
+}

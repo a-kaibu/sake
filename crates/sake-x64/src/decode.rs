@@ -9,6 +9,7 @@ use crate::state::{Reg, RegRef, Width};
 mod one_byte;
 mod mmx;
 mod sse;
+mod three_byte;
 mod two_byte;
 
 use self::one_byte::one_byte;

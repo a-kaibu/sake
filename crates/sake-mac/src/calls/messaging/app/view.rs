@@ -40,10 +40,12 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 } else if isa == app(messaging)?.class(Class::Box)? {
                     // (作ったときの題は "Title")
                     Kind::Box { title: "Title".encode_utf16().collect(), caption: 0 }
+                } else if isa == app(messaging)?.class(Class::ImageView)? {
+                    Kind::Image { frame: 0 }
                 } else if isa == app(messaging)?.class(Class::ComboBox)? {
                     Kind::Combo { list: Combo::default(), wiring: Wiring::default() }
                 } else if isa == app(messaging)?.class(Class::TabView)? {
-                    Kind::Tabs { items: Vec::new(), selected: None }
+                    Kind::Tabs { items: Vec::new(), selected: None, position: 1 }
                 } else if isa == app(messaging)?.class(Class::ScrollView)? {
                     Kind::Scroll { border: 0 }
                 } else if isa == app(messaging)?.class(Class::TextField)? {
@@ -101,14 +103,14 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                     Kind::Slider { slider, .. } => slider.value().written(),
                     Kind::Level { level } => level.value.written(),
                     Kind::Combo { list, .. } => list.value.clone(),
-                    Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Bar { .. } => return Err(receiver()),
+                    Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Image { .. } | Kind::Bar { .. } => return Err(receiver()),
                 };
                 self.made(messaging, units)
             }
             View::ButtonTitle => {
                 let units = match Self::kind(messaging, this)? {
                     Kind::Button { title, .. } | Kind::Box { title, .. } => title.clone(),
-                    Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::View | Kind::Field { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. } => return Err(receiver()),
+                    Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Image { .. } | Kind::Combo { .. } | Kind::View | Kind::Field { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. } => return Err(receiver()),
                 };
                 self.made(messaging, units)
             }
@@ -116,18 +118,18 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             View::State => match Self::kind(messaging, this)? {
                 Kind::Switch { switch, .. } => Ok(switch.state().cast_unsigned()),
                 Kind::Button { toggle, .. } => Ok(toggle.value().cast_unsigned()),
-                Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Field { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. } => Err(receiver()),
+                Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Image { .. } | Kind::Field { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. } => Err(receiver()),
             },
             View::Border => match Self::kind(messaging, this)? {
                 Kind::Scroll { border } => Ok(*border),
-                Kind::View | Kind::Box { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. } => Err(receiver()),
+                Kind::View | Kind::Box { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Image { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. } => Err(receiver()),
             },
             View::AllowsMixed => Ok(u64::from(matches!(Self::toggle(messaging, this)?, Toggle::Three(_)))),
             View::Font => {
                 let set = match Self::kind(messaging, this)? {
                     Kind::Field { ink, .. } => ink.font,
                     Kind::Button { .. } => None,
-                    Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. } => return Err(receiver()),
+                    Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Image { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. } => return Err(receiver()),
                 };
                 match set {
                     Some(at) => Ok(at),
@@ -137,7 +139,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             View::TextColor => {
                 let set = match Self::kind(messaging, this)? {
                     Kind::Field { ink, .. } => ink.color,
-                    Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. } => return Err(receiver()),
+                    Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Image { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. } => return Err(receiver()),
                 };
                 match set {
                     Some(at) => Ok(at),
@@ -155,7 +157,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     pub(super) fn toggle(messaging: &mut Messaging, at: u64) -> Result<Toggle, Stop> {
         match Self::kind(messaging, at)? {
             Kind::Button { toggle, .. } => Ok(*toggle),
-            Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Field { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. } => Err(receiver()),
+            Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Image { .. } | Kind::Field { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. } => Err(receiver()),
         }
     }
 
@@ -166,7 +168,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 let units = self.units(messaging, value)?;
                 match Self::kind(messaging, this)? {
                     Kind::Button { title, .. } | Kind::Box { title, .. } => *title = units,
-                    Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::View | Kind::Field { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. } => return Err(receiver()),
+                    Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Image { .. } | Kind::Combo { .. } | Kind::View | Kind::Field { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. } => return Err(receiver()),
                 }
             }
             Setting::Border => {
@@ -176,7 +178,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 }
                 match Self::kind(messaging, this)? {
                     Kind::Scroll { border } => *border = value,
-                    Kind::View | Kind::Box { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. } => return Err(receiver()),
+                    Kind::View | Kind::Box { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Image { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. } => return Err(receiver()),
                 }
             }
             Setting::Button(setting) => {
@@ -206,7 +208,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                             }
                             ButtonSetting::Bezel | ButtonSetting::State | ButtonSetting::Mixed | ButtonSetting::Type => false,
                         },
-                        Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Field { .. } | Kind::Bar { .. } | Kind::Level { .. } => false,
+                        Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Image { .. } | Kind::Field { .. } | Kind::Bar { .. } | Kind::Level { .. } => false,
                     },
                 };
                 if !done {
@@ -251,7 +253,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                         FieldSetting::Font => ink.font = Some(value),
                         FieldSetting::TextColor => ink.color = Some(value),
                     },
-                    Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. } => return Err(receiver()),
+                    Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Image { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. } => return Err(receiver()),
                 }
             }
         }
