@@ -15,6 +15,7 @@ mod enumerate;
 pub(super) mod first;
 mod image;
 pub(super) mod execute;
+pub(super) mod pick;
 pub(super) mod matrix;
 pub(super) mod hal;
 #[cfg(kani)]

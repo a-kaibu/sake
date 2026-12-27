@@ -37,7 +37,7 @@ proptest! {
         instruction(&mut stream, 11, 0, 0);
         let done = run(&stream, &source, 8).unwrap();
         let wanted: Vec<u8> = picks.iter().flatten().flat_map(|pick| [u8::try_from(*pick).unwrap(); VERTEX]).collect();
-        prop_assert_eq!(done.steps, vec![Step::Draw { kind: 4, bytes: wanted }]);
+        prop_assert_eq!(done.steps, vec![Step::Draw { kind: 4, offset: 24, bytes: wanted }]);
         prop_assert_eq!(done.made.len(), 8);
     }
 
