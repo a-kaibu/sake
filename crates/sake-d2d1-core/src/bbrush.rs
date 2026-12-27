@@ -16,6 +16,18 @@ const LAST_EXTEND: u32 = 2;
 /// 引き方の最後の番号 (D2D1_BITMAP_INTERPOLATION_MODE_LINEAR)。
 const LAST_SAMPLING: u32 = 1;
 
+/// 装置の文脈の引き方の最後の番号 (D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC)。
+const LAST_INTERPOLATION: u32 = 5;
+
+/// ブラシを作る方法ごとの、引き方の番号の範囲。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sampling {
+    /// 描画先の CreateBitmapBrush (D2D1_BITMAP_INTERPOLATION_MODE)。
+    Bitmap,
+    /// 装置の文脈の CreateBitmapBrush (D2D1_INTERPOLATION_MODE)。
+    Interpolation,
+}
+
 /// 引き方と範囲の外の塗り方 (D2D1_BITMAP_BRUSH_PROPERTIES)。番号のまま持つ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Modes {
@@ -23,7 +35,7 @@ pub struct Modes {
     pub across: u32,
     /// 縦の範囲の外の塗り方。
     pub down: u32,
-    /// 引き方。
+    /// 引き方 (D2D1_INTERPOLATION_MODE。0 と 1 は D2D1_BITMAP_INTERPOLATION_MODE と同じ)。
     pub sampling: u32,
 }
 
@@ -31,13 +43,17 @@ impl Modes {
     /// 記述を渡さないブラシの値: 端の色を続けて、周りの画素と混ぜる。
     pub const PLAIN: Modes = Modes { across: 0, down: 0, sampling: LAST_SAMPLING };
 
-    /// この値でブラシを作れるか。
+    /// `by` の方法でこの値のブラシを作れるか。
     ///
     /// # 契約
-    /// - 後: 塗り方が 0〜2、引き方が 0 か 1 なら `true` @test(sake_d2d1_core::bbrush::tests::only_known_numbers_make_a_brush)
+    /// - 後: 塗り方が 0〜2、引き方が描画先の方法で 0 か 1、装置の文脈の方法で 0〜5 なら `true` @test(sake_d2d1_core::bbrush::tests::only_known_numbers_make_a_brush)
     #[must_use]
-    pub const fn acceptable(self) -> bool {
-        self.across <= LAST_EXTEND && self.down <= LAST_EXTEND && self.sampling <= LAST_SAMPLING
+    pub const fn acceptable(self, by: Sampling) -> bool {
+        let last = match by {
+            Sampling::Bitmap => LAST_SAMPLING,
+            Sampling::Interpolation => LAST_INTERPOLATION,
+        };
+        self.across <= LAST_EXTEND && self.down <= LAST_EXTEND && self.sampling <= last
     }
 }
 
@@ -110,6 +126,25 @@ pub fn set_interpolation_mode(state: State<'_>, (this, mode): (ComObject, EnumNu
     Ok(Answer::new(0))
 }
 
+/// ID2D1BitmapBrush1::SetInterpolationMode1。
+///
+/// # 契約
+/// - 拒む: [`modes`] の拒むもの
+/// - 後: 0〜5 の番号は持ち、他の番号は何も変えない @test(sake_d2d1_core::bbrush::tests::only_known_numbers_are_kept)
+pub fn set_interpolation_mode1(state: State<'_>, (this, mode): (ComObject, EnumNumber)) -> Result<Answer, Halt> {
+    keep(&mut modes(state, this)?.sampling, mode, LAST_INTERPOLATION);
+    Ok(Answer::new(0))
+}
+
+/// ID2D1BitmapBrush1::GetInterpolationMode1。
+///
+/// # 契約
+/// - 拒む: [`modes`] の拒むもの
+/// - 後: 持っている番号 @test(sake_d2d1_core::bbrush::tests::only_known_numbers_are_kept)
+pub fn get_interpolation_mode1(state: State<'_>, (this,): (ComObject,)) -> Result<Answer, Halt> {
+    Ok(Answer::new(modes(state, this)?.sampling))
+}
+
 /// ID2D1BitmapBrush::GetExtendModeX。
 ///
 /// # 契約
@@ -132,7 +167,7 @@ pub fn get_extend_mode_y(state: State<'_>, (this,): (ComObject,)) -> Result<Answ
 ///
 /// # 契約
 /// - 拒む: [`modes`] の拒むもの
-/// - 後: 持っている番号 @test(sake_d2d1_core::bbrush::tests::only_known_numbers_are_kept)
+/// - 後: 持っている番号。2 以上の引き方は 1 と答える @test(sake_d2d1_core::bbrush::tests::only_known_numbers_are_kept) @test(sake::guests d2dbbrush::the_default_host_matches_windows)
 pub fn get_interpolation_mode(state: State<'_>, (this,): (ComObject,)) -> Result<Answer, Halt> {
-    Ok(Answer::new(modes(state, this)?.sampling))
+    Ok(Answer::new(modes(state, this)?.sampling.min(LAST_SAMPLING)))
 }

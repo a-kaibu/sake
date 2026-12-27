@@ -29,7 +29,7 @@ pub static ID2D1BITMAPBRUSH: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1BitmapBrush::GetExtendModeY", pure(bitmap_brushes) calls::get_extend_mode_y)),
         Slot::Api(api!(D2d1, "ID2D1BitmapBrush::GetInterpolationMode", pure(bitmap_brushes) calls::get_interpolation_mode)),
         Slot::Api(api!(D2d1, "ID2D1BitmapBrush::GetBitmap", get_bitmap)),
-        Slot::Missing("ID2D1BitmapBrush1::SetInterpolationMode1"),
-        Slot::Missing("ID2D1BitmapBrush1::GetInterpolationMode1"),
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush1::SetInterpolationMode1", pure(bitmap_brushes) calls::set_interpolation_mode1)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush1::GetInterpolationMode1", pure(bitmap_brushes) calls::get_interpolation_mode1)),
     ],
 };

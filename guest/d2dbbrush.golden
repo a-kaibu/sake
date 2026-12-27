@@ -182,6 +182,200 @@ bbrush.none.end=0x80070057
 bbrush.none.release=0x00000000
 bbrush.foreign.bitmap=0x00000000
 bbrush.other=0x00000000
+context=0x00000000
+context.null=0x00000000 out=0x00000001
+context.null.get
+  across=0x00000000
+  down=0x00000000
+  interpolation=0x00000001
+  opacity=0x3f800000
+  transform 0x3f800000 0x00000000 0x00000000 0x3f800000 0x00000000 0x00000000 0xcccccccc
+  bitmap.same=0x00000001
+  bitmap.null=0x00000000
+  bitmap.refs=0x00000002
+context.null.modes  mode1=0x00000001
+  mode=0x00000001
+context.null.unknown=0x00000000 out=0x00000001 same=0x00000001 refs=0x00000001
+context.null.factory=0x80004002 out=0x00000002 same=0x00000000
+context.null.factory1=0x80004002 out=0x00000002 same=0x00000000
+context.null.multithread=0x80004002 out=0x00000002 same=0x00000000
+context.null.resource=0x00000000 out=0x00000001 same=0x00000001 refs=0x00000001
+context.null.image=0x80004002 out=0x00000002 same=0x00000000
+context.null.stroke=0x80004002 out=0x00000002 same=0x00000000
+context.null.simplified=0x80004002 out=0x00000002 same=0x00000000
+context.null.sink=0x80004002 out=0x00000002 same=0x00000000
+context.null.tessellation=0x80004002 out=0x00000002 same=0x00000000
+context.null.geometry=0x80004002 out=0x00000002 same=0x00000000
+context.null.rectangle=0x80004002 out=0x00000002 same=0x00000000
+context.null.rounded=0x80004002 out=0x00000002 same=0x00000000
+context.null.ellipse=0x80004002 out=0x00000002 same=0x00000000
+context.null.path=0x80004002 out=0x00000002 same=0x00000000
+context.null.group=0x80004002 out=0x00000002 same=0x00000000
+context.null.transformed=0x80004002 out=0x00000002 same=0x00000000
+context.null.mesh=0x80004002 out=0x00000002 same=0x00000000
+context.null.target=0x80004002 out=0x00000002 same=0x00000000
+context.null.block=0x80004002 out=0x00000002 same=0x00000000
+context.null.factory2=0x80004002 out=0x00000002 same=0x00000000
+context.null.path1=0x80004002 out=0x00000002 same=0x00000000
+context.null.stroke1=0x80004002 out=0x00000002 same=0x00000000
+context.null.block1=0x80004002 out=0x00000002 same=0x00000000
+context.null.nothing=0x80004002 out=0x00000002 same=0x00000000
+context.null.bitmaptarget=0x80004002 out=0x00000002 same=0x00000000
+context.null.hwndtarget=0x80004002 out=0x00000002 same=0x00000000
+context.null.layer=0x80004002 out=0x00000002 same=0x00000000
+context.null.stops=0x80004002 out=0x00000002 same=0x00000000
+context.null.brush=0x00000000 out=0x00000001 same=0x00000001 refs=0x00000001
+context.null.solid=0x80004002 out=0x00000002 same=0x00000000
+context.null.bitmapbrush=0x00000000 out=0x00000001 same=0x00000001 refs=0x00000001
+context.null.linear=0x80004002 out=0x00000002 same=0x00000000
+context.null.radial=0x80004002 out=0x00000002 same=0x00000000
+context.null.bitmap=0x80004002 out=0x00000002 same=0x00000000
+context.null.bitmap1=0x80004002 out=0x00000002 same=0x00000000
+context.null.dctarget=0x80004002 out=0x00000002 same=0x00000000
+context.null.context=0x80004002 out=0x00000002 same=0x00000000
+context.null.interop=0x80004002 out=0x00000002 same=0x00000000
+set1=0x00000000
+set1.get  mode1=0x00000000
+  mode=0x00000000
+set1=0x00000001
+set1.get  mode1=0x00000001
+  mode=0x00000001
+set1=0x00000002
+set1.get  mode1=0x00000002
+  mode=0x00000001
+set1=0x00000003
+set1.get  mode1=0x00000003
+  mode=0x00000001
+set1=0x00000004
+set1.get  mode1=0x00000004
+  mode=0x00000001
+set1=0x00000005
+set1.get  mode1=0x00000005
+  mode=0x00000001
+set1=0x00000006
+set1.get  mode1=0x00000005
+  mode=0x00000001
+set1=0xffffffff
+set1.get  mode1=0x00000005
+  mode=0x00000001
+set=0x00000000
+set.get  mode1=0x00000000
+  mode=0x00000000
+set=0x00000001
+set.get  mode1=0x00000001
+  mode=0x00000001
+set=0x00000002
+set.get  mode1=0x00000005
+  mode=0x00000001
+set=0x00000003
+set.get  mode1=0x00000005
+  mode=0x00000001
+set=0x00000004
+set.get  mode1=0x00000005
+  mode=0x00000001
+set=0x00000005
+set.get  mode1=0x00000005
+  mode=0x00000001
+set=0x00000006
+set.get  mode1=0x00000005
+  mode=0x00000001
+set=0xffffffff
+set.get  mode1=0x00000005
+  mode=0x00000001
+context.null.release=0x00000000
+context.modes 0x00000000 0x00000000 0x00000000
+context.made=0x00000000 out=0x00000001
+context.get
+  across=0x00000000
+  down=0x00000000
+  interpolation=0x00000000
+  opacity=0x3f800000
+  transform 0x3f800000 0x00000000 0x00000000 0x3f800000 0x00000000 0x00000000 0xcccccccc
+  bitmap.same=0x00000001
+  bitmap.null=0x00000000
+  bitmap.refs=0x00000002
+context.made.modes  mode1=0x00000000
+  mode=0x00000000
+context.release=0x00000000
+context.modes 0x00000001 0x00000002 0x00000001
+context.made=0x00000000 out=0x00000001
+context.get
+  across=0x00000001
+  down=0x00000002
+  interpolation=0x00000001
+  opacity=0x3f800000
+  transform 0x3f800000 0x00000000 0x00000000 0x3f800000 0x00000000 0x00000000 0xcccccccc
+  bitmap.same=0x00000001
+  bitmap.null=0x00000000
+  bitmap.refs=0x00000002
+context.made.modes  mode1=0x00000001
+  mode=0x00000001
+context.release=0x00000000
+context.modes 0x00000000 0x00000000 0x00000002
+context.made=0x00000000 out=0x00000001
+context.get
+  across=0x00000000
+  down=0x00000000
+  interpolation=0x00000001
+  opacity=0x3f800000
+  transform 0x3f800000 0x00000000 0x00000000 0x3f800000 0x00000000 0x00000000 0xcccccccc
+  bitmap.same=0x00000001
+  bitmap.null=0x00000000
+  bitmap.refs=0x00000002
+context.made.modes  mode1=0x00000002
+  mode=0x00000001
+context.release=0x00000000
+context.modes 0x00000000 0x00000000 0x00000003
+context.made=0x00000000 out=0x00000001
+context.get
+  across=0x00000000
+  down=0x00000000
+  interpolation=0x00000001
+  opacity=0x3f800000
+  transform 0x3f800000 0x00000000 0x00000000 0x3f800000 0x00000000 0x00000000 0xcccccccc
+  bitmap.same=0x00000001
+  bitmap.null=0x00000000
+  bitmap.refs=0x00000002
+context.made.modes  mode1=0x00000003
+  mode=0x00000001
+context.release=0x00000000
+context.modes 0x00000000 0x00000000 0x00000004
+context.made=0x00000000 out=0x00000001
+context.get
+  across=0x00000000
+  down=0x00000000
+  interpolation=0x00000001
+  opacity=0x3f800000
+  transform 0x3f800000 0x00000000 0x00000000 0x3f800000 0x00000000 0x00000000 0xcccccccc
+  bitmap.same=0x00000001
+  bitmap.null=0x00000000
+  bitmap.refs=0x00000002
+context.made.modes  mode1=0x00000004
+  mode=0x00000001
+context.release=0x00000000
+context.modes 0x00000000 0x00000000 0x00000005
+context.made=0x00000000 out=0x00000001
+context.get
+  across=0x00000000
+  down=0x00000000
+  interpolation=0x00000001
+  opacity=0x3f800000
+  transform 0x3f800000 0x00000000 0x00000000 0x3f800000 0x00000000 0x00000000 0xcccccccc
+  bitmap.same=0x00000001
+  bitmap.null=0x00000000
+  bitmap.refs=0x00000002
+context.made.modes  mode1=0x00000005
+  mode=0x00000001
+context.release=0x00000000
+context.modes 0x00000000 0x00000000 0x00000006
+context.made=0x80070057 out=0x00000000
+context.modes 0x00000000 0x00000000 0xffffffff
+context.made=0x80070057 out=0x00000000
+context.modes 0x00000003 0x00000000 0x00000000
+context.made=0x80070057 out=0x00000000
+context.modes 0x00000000 0x00000003 0x00000000
+context.made=0x80070057 out=0x00000000
+context.context.release=0x00000001
 bbrush.second=0x00000000
 bbrush.first=0x00000000
 target.release=0x00000000
