@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Class, Exit, Imports, Root, Send, appkit};
+use super::{Class, Constant, Exit, Imports, Root, Send, appkit};
 use crate::libsystem::PAGE;
 use crate::objc::{Ancestor, Runtime};
 
@@ -12,7 +12,7 @@ proptest! {
     #[test]
     fn every_name_has_its_place(base in 0x1000_u64..0x7000_0000_0000) {
         let object = base.wrapping_sub(0x100);
-        let page = appkit(base, Imports { object: Root(object), send: Send(base.wrapping_sub(0x200)), exit: Exit(base.wrapping_sub(0x300)) });
+        let page = appkit(base, Imports { object: Root(object), send: Send(base.wrapping_sub(0x200)), exit: Exit(base.wrapping_sub(0x300)), constant: Constant(base.wrapping_sub(0x400)) });
         prop_assert!(page.code.len() <= PAGE && page.data.len() <= PAGE);
         for (name, at) in &page.symbols {
             prop_assert_eq!(page.find(name), Some(*at));

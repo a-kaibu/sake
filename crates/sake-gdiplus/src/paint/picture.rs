@@ -112,7 +112,7 @@ impl Placed {
         match self.sampling {
             Sampling::Nearest => {
                 // 縦だけは、元の範囲の外の行を読まない。横は範囲の外の列も読む。
-                let row = self.row(memory, self.down.nearest(y).filter(|row| self.down.covers(*row)))?;
+                let row = self.row(memory, self.down.nearest_row(y).filter(|row| self.down.covers(*row)))?;
                 Ok(columns.map(|x| self.color(&row, self.across.nearest(x))).collect())
             }
             Sampling::Bilinear => {

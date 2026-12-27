@@ -110,7 +110,7 @@ fn cover(ctx: &mut Ctx<'_, '_, User>, (handle,): (Window32,)) -> Result<Reply, E
     }
     spread(ctx, hwnd)?;
     let new = old & !REMOVED;
-    let kept = super::super::place::style::edge_kept(new, ex_style);
+    let kept = sake_user32_core::restyle::edge_kept(sake_user32_core::template::Styles { style: new, ex_style });
     if frame::captioned(old) {
         create::post_rendering(ctx, thread, hwnd, false)?;
     }
