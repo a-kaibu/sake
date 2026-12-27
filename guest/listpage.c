@@ -8,6 +8,7 @@
 
 IMPORT BOOL WINAPI InitCommonControlsEx(const DWORD *init);
 IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
+IMPORT BOOL WINAPI MoveWindow(HWND hwnd, int x, int y, int width, int height, BOOL repaint);
 
 #define WM_NOTIFY 0x004Eu
 #define WM_NOTIFYFORMAT 0x0055u
@@ -346,6 +347,64 @@ static void pages(const char *name, HWND parent, DWORD style, int height) {
     DestroyWindow(list);
 }
 
+/* フォーカスだけを移す (スクロールするかも書く)。 */
+static void focus(int item) {
+    Item value = {0, 0, 0, LVIS_FOCUSED, LVIS_FOCUSED, NULL, 0, 0, 0};
+    logging = FALSE;
+    put("focus");
+    field("item", (DWORD)item);
+    put("\r\n");
+    SendMessageA(list, LVM_SETITEMSTATE, (WPARAM)item, (LPARAM)&value);
+    view();
+    logging = TRUE;
+}
+
+/* 見えている行の外にフォーカスがあるときのキー、LVM_ENSUREVISIBLE、大きさの変更。 */
+static void edges(HWND parent) {
+    put("== edges\r\n");
+    open(parent, LVS_REPORT, 60, 12);
+    key("end", 0x23, 0, 0);
+    focus(0);
+    key("up.above.view", 0x26, 0, 0);
+    key("page.up.above.view", 0x21, 0, 0);
+    focus(0);
+    key("page.down.above.view", 0x22, 0, 0);
+    key("home", 0x24, 0, 0);
+    focus(11);
+    key("down.below.view", 0x28, 0, 0);
+    key("page.down.below.view", 0x22, 0, 0);
+    focus(11);
+    key("page.up.below.view", 0x21, 0, 0);
+    key("home.again", 0x24, 0, 0);
+    focus(9);
+    key("page.down.far.below", 0x22, 0, 0);
+    /* LVM_ENSUREVISIBLE。 */
+    line("ensure.0", (DWORD)SendMessageA(list, 0x1013u, 0, 0));
+    view();
+    line("ensure.7", (DWORD)SendMessageA(list, 0x1013u, 7, 0));
+    view();
+    line("ensure.7.partial", (DWORD)SendMessageA(list, 0x1013u, 7, 1));
+    view();
+    line("ensure.past", (DWORD)SendMessageA(list, 0x1013u, 12, 0));
+    view();
+    line("ensure.negative", (DWORD)SendMessageA(list, 0x1013u, (WPARAM)-1, 0));
+    view();
+    key("end.before.resize", 0x23, 0, 0);
+    logging = FALSE;
+    put("taller:\r\n");
+    MoveWindow(list, 0, 0, 200, 150, FALSE);
+    view();
+    put("all.fit:\r\n");
+    MoveWindow(list, 0, 0, 200, 400, FALSE);
+    view();
+    put("shorter:\r\n");
+    MoveWindow(list, 0, 0, 200, 40, FALSE);
+    view();
+    geometry(0);
+    logging = TRUE;
+    DestroyWindow(list);
+}
+
 void entry(void) {
     static const DWORD init[2] = {8, ICC_LISTVIEW_CLASSES};
     HINSTANCE module = GetModuleHandleA(NULL);
@@ -372,6 +431,7 @@ void entry(void) {
     pages("pages.60", parent, LVS_REPORT, 60);
     pages("pages.100", parent, LVS_REPORT, 100);
     pages("pages.150.single", parent, LVS_REPORT | LVS_SINGLESEL, 150);
+    edges(parent);
     put("listpage: end\r\n");
     ExitProcess(42);
 }
