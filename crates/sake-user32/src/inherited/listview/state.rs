@@ -9,6 +9,7 @@ use sake::win::args::Hwnd;
 use sake_save::Save;
 use sake_user32_core::listview::keys::Swallow;
 use sake_user32_core::listview::rows::{Column, Row};
+use sake_user32_core::listview::search::Search;
 use super::images::Images;
 use super::press::Pressing;
 use sake_user32_core::listview::ex::Extended;
@@ -47,6 +48,8 @@ pub struct ListView {
     pub(super) edit_labels: bool,
     /// CreateWindowExW で作ったか。
     pub(crate) wide_window: bool,
+    /// 打った字で項目を探す入力。
+    pub(super) search: Search,
     /// 像のリスト。
     pub(super) images: Images,
     /// 拡張の様式。

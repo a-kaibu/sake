@@ -1,3 +1,4 @@
+use sake_isa::Operands;
 use super::*;
 use proptest::prelude::*;
 
@@ -40,14 +41,14 @@ fn every_logical_immediate_is_a_distinct_repeated_run() {
         let mut seen = BTreeSet::new();
         for n in [false, true] {
             for (immr, imms) in (0..64).flat_map(|immr| (0..64).map(move |imms| (immr, imms))) {
-                seen.extend(logical_immediate(size, n, immr, imms));
+                seen.extend(logical_immediate(size, n, Turned { immr, imms }));
             }
         }
         assert_eq!(seen, wanted);
     }
-    assert_eq!(logical_immediate(Size::X, false, 0, 0b11_1100), Some(0x5555_5555_5555_5555));
-    assert_eq!(logical_immediate(Size::X, true, 8, 7), Some(0xFF00_0000_0000_0000));
-    assert_eq!(logical_immediate(Size::W, true, 0, 0), None);
+    assert_eq!(logical_immediate(Size::X, false, Turned { immr: 0, imms: 0b11_1100 }), Some(0x5555_5555_5555_5555));
+    assert_eq!(logical_immediate(Size::X, true, Turned { immr: 8, imms: 7 }), Some(0xFF00_0000_0000_0000));
+    assert_eq!(logical_immediate(Size::W, true, Turned { immr: 0, imms: 0 }), None);
 }
 
 #[test]
@@ -55,7 +56,7 @@ fn field_moves_match_their_two_shapes() {
     for size in SIZES {
         let bits = size.bits();
         for (r, s) in (0..bits).flat_map(|r| (0..bits).map(move |s| (r, s))) {
-            let mask = field_move(size, r, s);
+            let mask = field_move(size, Turned { immr: r, imms: s });
             let value = size.cut(0x9E37_79B9_7F4A_7C15);
             let moved = shift(Shift::Ror, size, value, r) & mask.copied & mask.span;
             let wanted = if s >= r { (value >> r) & ones(s - r + 1) } else { size.cut((value & ones(s + 1)) << (bits - r)) };
@@ -67,22 +68,22 @@ fn field_moves_match_their_two_shapes() {
 
 #[test]
 fn extraction_joins_two_registers() {
-    assert_eq!(extract(Size::W, 0x1234_5678, 0x9ABC_DEF0, 8), 0x789A_BCDE);
-    assert_eq!(extract(Size::X, 1, 0, 1), 1 << 63);
-    assert_eq!(extract(Size::X, 1, 2, 0), 2);
+    assert_eq!(extract(Size::W, Joined { high: 0x1234_5678, low: 0x9ABC_DEF0 }, 8), 0x789A_BCDE);
+    assert_eq!(extract(Size::X, Joined { high: 1, low: 0 }, 1), 1 << 63);
+    assert_eq!(extract(Size::X, Joined { high: 1, low: 2 }, 0), 2);
 }
 
 #[test]
 fn division_never_traps() {
-    assert_eq!(divide(Size::W, true, 0x8000_0000, 0xFFFF_FFFF), 0x8000_0000);
-    assert_eq!(divide(Size::X, true, 1 << 63, u64::MAX), 1 << 63);
+    assert_eq!(divide(Size::W, true, Operands { a: 0x8000_0000, b: 0xFFFF_FFFF }), 0x8000_0000);
+    assert_eq!(divide(Size::X, true, Operands { a: 1 << 63, b: u64::MAX }), 1 << 63);
     for (size, signed) in [(Size::W, false), (Size::W, true), (Size::X, false), (Size::X, true)] {
-        assert_eq!(divide(size, signed, 7, 0), 0);
-        assert_eq!(divide(size, signed, 7, 2), 3);
+        assert_eq!(divide(size, signed, Operands { a: 7, b: 0 }), 0);
+        assert_eq!(divide(size, signed, Operands { a: 7, b: 2 }), 3);
     }
     // W は上の 32 ビットだけが立った除数を 0 と読む。
-    assert_eq!(divide(Size::W, false, 7, 1 << 32), 0);
-    assert_eq!(divide(Size::W, true, 0xFFFF_FFF9, 2), 0xFFFF_FFFD);
+    assert_eq!(divide(Size::W, false, Operands { a: 7, b: 1 << 32 }), 0);
+    assert_eq!(divide(Size::W, true, Operands { a: 0xFFFF_FFF9, b: 2 }), 0xFFFF_FFFD);
 }
 
 #[test]
@@ -129,9 +130,9 @@ fn run_from(value: u64, top: u32, same: u64) -> u64 {
 proptest! {
     #[test]
     fn high_products_match_wide_multiplication(a: u64, b: u64) {
-        prop_assert_eq!(u128::from(multiply_high(false, a, b)), u128::from(a).wrapping_mul(u128::from(b)) >> 64);
+        prop_assert_eq!(u128::from(multiply_high(false, Operands { a, b })), u128::from(a).wrapping_mul(u128::from(b)) >> 64);
         let signed = i128::from(a.cast_signed()).wrapping_mul(i128::from(b.cast_signed()));
-        prop_assert_eq!(i128::from(multiply_high(true, a, b).cast_signed()), signed >> 64);
+        prop_assert_eq!(i128::from(multiply_high(true, Operands { a, b }).cast_signed()), signed >> 64);
     }
 
     #[test]
@@ -173,7 +174,7 @@ proptest! {
         let size = Size::from_sf(wide);
         let last = size.bits().saturating_sub(1);
         let (r, s) = (immr & last, imms & last);
-        let mask = field_move(size, immr, imms);
+        let mask = field_move(size, Turned { immr, imms });
         let moved = shift(Shift::Ror, size, size.cut(value), r) & mask.copied & mask.span;
         for at in 0u32..64 {
             let from = if r <= s { at.checked_add(r).filter(|from| *from <= s) } else { at.checked_add(r).and_then(|from| from.checked_sub(size.bits())).filter(|from| *from <= s) };
@@ -190,7 +191,7 @@ proptest! {
         for at in 0..64 {
             let from = start.saturating_add(at);
             let wanted = if at >= bits { 0 } else if from < bits { low >> from & 1 } else { high >> from.saturating_sub(bits) & 1 };
-            prop_assert_eq!(extract(size, high, low, lsb) >> at & 1, wanted);
+            prop_assert_eq!(extract(size, Joined { high, low }, lsb) >> at & 1, wanted);
         }
     }
 }

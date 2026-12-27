@@ -111,7 +111,7 @@ pub(crate) fn arranged(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, re
     let user = ctx.dll();
     let window = user.window(hwnd.0).ok_or(state("並べ替える子が無い"))?;
     // 子のダイアログは、HWND_TOP への置き直し (プロパティシートのページ、guest/sheetpage.golden) と並べ替え (guest/sheetapply.golden) だけを受ける。
-    let Some(asked) = arrangement(order::Asked { after, flags }).filter(|asked| window.role.guest_class() || matches!(window.role, Role::Dialog(_)) && matches!(asked, Arrangement::PlaceRaised | Arrangement::Raise)) else { return Err(refuse(User32Case::ChildWindowPos)) };
+    let Some(asked) = arrangement(order::Asked { after, flags }).filter(|asked| user.roles.of(hwnd).guest_class() || matches!(user.roles.of(hwnd), Role::Dialog(_)) && matches!(asked, Arrangement::PlaceRaised | Arrangement::Raise)) else { return Err(refuse(User32Case::ChildWindowPos)) };
     let above = user.window(parent.0).ok_or(state("子の親が無い"))?;
     let (siblings, client) = (&above.children, above.client());
     let inside = super::super::family::shown(user, parent);
@@ -148,7 +148,7 @@ pub(crate) fn arranged(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, re
         Arrangement::Reveal => Some(Effect::ShowChild(hwnd)),
         Arrangement::Conceal => return Err(refuse(User32Case::ChildWindowPos)),
         // 見える親の中で、見える子を活性にして置く形は測っていない。隠れた子ダイアログはプロパティシートのページの切り替えで置く (guest/sheettabs.golden)。
-        Arrangement::PlaceRaised if inside && window.visible() || !matches!(window.role, Role::Dialog(_)) => return Err(refuse(User32Case::ChildInShownParent)),
+        Arrangement::PlaceRaised if inside && window.visible() || !matches!(user.roles.of(hwnd), Role::Dialog(_)) => return Err(refuse(User32Case::ChildInShownParent)),
         Arrangement::PlaceRaised => {
             let target = super::placed((client.left, client.top), [x, y, cx, cy]).map_err(refuse)?;
             steps = super::shift::moving(ctx, hwnd, given, flags, target);

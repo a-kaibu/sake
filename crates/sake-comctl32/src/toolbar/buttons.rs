@@ -30,7 +30,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, structure: u32)
     };
     let font = sake_user32::controls::create(&mut ctx.on::<User>())?;
     let state = Toolbar { version6, ..Toolbar::default() };
-    ctx.dll_mut().toolbars.insert(hwnd, Bar { state, font: font.0 });
+    ctx.dll_mut().toolbars.insert(hwnd, Bar { state, font: font.0, lent: false });
     user32(ctx, "SendMessageW", vec![parent.0, super::proc::NOTIFY_FORMAT, hwnd, super::proc::NOTIFY_QUERY], Stage::Notified(hwnd))
 }
 

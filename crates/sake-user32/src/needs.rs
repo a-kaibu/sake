@@ -309,8 +309,8 @@ pub(super) fn delete_atom(ctx: &mut Ctx<'_, '_, User>, atom: u16) {
 ///
 /// # 契約
 /// - 後: 名前で付けたプロパティごとに、そのアトムの参照の数を一つ減らす @test(the_atoms_scenario_translated_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, &[super::props::Prop]))]
-pub(super) fn release_props(ctx: &mut Ctx<'_, '_, User>, props: &[super::props::Prop]) {
+#[flux_rs::spec(fn(&mut Ctx<User>, &[sake_user32_core::props::Prop]))]
+pub(super) fn release_props(ctx: &mut Ctx<'_, '_, User>, props: &[sake_user32_core::props::Prop]) {
     if let Some(atom) = ctx.view().atoms().find(&super::dragdrop::ENDPOINT.encode_utf16().collect::<Vec<u16>>()) {
         for prop in props.iter().filter(|prop| prop.atom == atom) {
             endpoints(ctx, |held, _| held.close(prop.data));

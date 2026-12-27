@@ -4,6 +4,7 @@
 //! 7 から 12 は例外の隠し (並びはフラグと同じ)、13・14 は丸めの方向 (x87 の RC と同じ番号)、15 は FTZ。
 //! 16 から 31 は予約で、立てて書くと #GP。
 
+use sake_isa::Operands;
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::alu::Update;
@@ -36,20 +37,20 @@ const fn lane_mask(size: Size) -> u64 {
 /// - 前: RCP・RSQRT は単精度 @caller
 /// - 後: 演算 `op` の結果のビットと起きた例外 (SQRT・RCP・RSQRT は `b` だけを使う) @test(sse_instructions_match_the_cpu)
 #[must_use]
-pub fn float(op: Float, size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
+pub fn float(op: Float, size: Size, Operands { a, b }: Operands<u64>, mode: Mode) -> Ieee {
     let single = || crate::alu::low32(b);
     match op {
-        Float::Add => ieee::add(size, a, b, false, mode),
-        Float::Sub => ieee::add(size, a, b, true, mode),
-        Float::Mul => ieee::mul(size, a, b, mode),
-        Float::Div => ieee::div(size, a, b, mode),
-        Float::Min => ieee::min_max(size, a, b, false, mode.daz),
-        Float::Max => ieee::min_max(size, a, b, true, mode.daz),
+        Float::Add => ieee::add(size, Operands { a, b }, false, mode),
+        Float::Sub => ieee::add(size, Operands { a, b }, true, mode),
+        Float::Mul => ieee::mul(size, Operands { a, b }, mode),
+        Float::Div => ieee::div(size, Operands { a, b }, mode),
+        Float::Min => ieee::min_max(size, Operands { a, b }, false, mode),
+        Float::Max => ieee::min_max(size, Operands { a, b }, true, mode),
         Float::Sqrt => ieee::sqrt(size, b, mode),
         Float::Rcp => Ieee::exact(u64::from(ieee::reciprocal(single())), Exceptions::NONE),
         Float::Rsqrt => Ieee::exact(u64::from(ieee::reciprocal_root(single())), Exceptions::NONE),
         Float::Compare(predicate) => {
-            let (order, raised) = ieee::compare(size, a, b, predicate.signaling(), mode.daz);
+            let (order, raised) = ieee::compare(size, Operands { a, b }, predicate.signaling(), mode);
             Ieee::exact(if predicate.holds(order) { lane_mask(size) } else { 0 }, raised)
         }
     }
@@ -144,7 +145,7 @@ impl Sse {
     /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
     #[flux_rs::spec(fn(&mut Self, Binary, dst: RegBits, u128) -> Result<(), Exceptions>)]
     pub fn binary(&mut self, op: Binary, dst: RegBits, src: u128) -> Result<(), Exceptions> {
-        let value = self.mxcsr.binary(op, self.reg(dst), src)?;
+        let value = self.mxcsr.binary(op, Operands { a: self.reg(dst), b: src })?;
         self.set_xmm(dst, value);
         Ok(())
     }
@@ -157,7 +158,7 @@ impl Sse {
     /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
     #[flux_rs::spec(fn(&mut Self, Size, bool, a: RegBits, u128) -> Result<Update, Exceptions>)]
     pub fn compare_flags(&mut self, size: Size, signaling: bool, a: RegBits, b: u128) -> Result<Update, Exceptions> {
-        self.mxcsr.compare_flags(size, signaling, self.reg(a), b)
+        self.mxcsr.compare_flags(size, signaling, Operands { a: self.reg(a), b })
     }
 
     /// CVTSI2SS・CVTSI2SD: XMM `dst` の最下位の欄を、符号付きの 32 ビットの整数 `value` を丸めた値にする。
@@ -202,7 +203,7 @@ impl Sse {
     /// - 後: 両方の欄の例外をまとめて MXCSR のフラグへ足し、変換した二つの値 (下位の欄が下位。範囲の外と NaN は 0x80000000) を返す @test(conversions_between_mmx_and_xmm_match_the_reference)
     /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(conversions_between_mmx_and_xmm_match_the_reference)
     pub fn to_int_pair(&mut self, truncate: bool, pair: u64) -> Result<u64, Exceptions> {
-        let ints = self.mxcsr.binary(Binary::Convert(Convert::SinglesToInts(truncate)), 0, u128::from(pair))?;
+        let ints = self.mxcsr.binary(Binary::Convert(Convert::SinglesToInts(truncate)), Operands { a: 0, b: u128::from(pair) })?;
         Ok(crate::f80::low(ints))
     }
 }

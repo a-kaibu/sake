@@ -84,7 +84,7 @@ pub(crate) enum Counter {
 
 /// トラップ `trap` の種類と値を状態の記憶へ書く (解釈器・基本の層・最適化の層で同じ形)。
 pub(crate) fn store_trap(body: &mut Body, trap: sake_cpu::inst::Trap) {
-    let (kind, value) = abi::trap_code(trap);
+    let abi::TrapCode { kind, value } = abi::trap_code(trap);
     body.push(Instruction::I32Const(0));
     body.push(Instruction::I32Const(kind));
     body.push(Instruction::I32Store(at(abi::TRAP_KIND, 2)));

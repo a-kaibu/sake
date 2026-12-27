@@ -120,7 +120,7 @@ impl<I: Arch<Word = u64, Cpu: Guest>> Loaded<I> {
         linker.func_wrap("env", "store", write).unwrap();
         // 何もつないでいない `chain`。
         linker.func_wrap("env", "chain", |_: Caller<'_, Host>, _: i64, _: i64| Code::Next.number()).unwrap();
-        linker.func_wrap("env", "compute", |code: i32, a: i64, b: i64, c: i64| answer::<I>(code.cast_unsigned(), a.cast_unsigned(), b.cast_unsigned(), c.cast_unsigned()).unwrap().cast_signed()).unwrap();
+        linker.func_wrap("env", "compute", |code: i32, a: i64, b: i64, c: i64| answer::<I>(code.cast_unsigned(), [a, b, c].map(i64::cast_unsigned)).unwrap().cast_signed()).unwrap();
         let module = Module::new(engine, wasm).unwrap();
         let run = linker.instantiate_and_start(&mut store, &module).unwrap().get_typed_func(&store, "run").unwrap();
         Loaded { store, state, guest, run, isa: core::marker::PhantomData }

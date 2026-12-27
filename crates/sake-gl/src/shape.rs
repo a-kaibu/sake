@@ -11,6 +11,7 @@ pub mod line;
 pub mod loom;
 pub mod painter;
 pub mod polygon;
+mod programmed;
 pub mod seam;
 pub mod smooth;
 pub mod stroke;
@@ -31,6 +32,7 @@ use crate::light::Scales;
 use crate::names::{Compare, Primitive};
 use crate::shape::camera::{Camera, Vertex};
 use crate::shape::painter::Painter;
+use crate::state::Groups;
 use crate::shared::Shared;
 
 /// glBegin から後の頂点。
@@ -86,9 +88,19 @@ impl Context {
     /// - 後: 仕様の並びでつないだ点・線・多角形が描かれ、今の色は [`Context::settle_color`] の値になる @test(shapes_join_their_vertices)
     #[flux_rs::spec(fn(&mut Self, &Shared, &mut Frame, Primitive, &[Vertex]))]
     pub fn draw(&mut self, shared: &Shared, frame: &mut Frame, primitive: Primitive, vertices: &[Vertex]) {
-        let cloths = Context::woven(self.format, &self.groups, &self.textures, shared);
-        let vertices = Context::moved(&cloths, vertices);
-        Painter::new(frame, self.format, &self.groups, Context::layered(cloths), &mut self.slopes).draw(primitive, &vertices);
+        let groups = self.groups;
+        self.painted(shared, frame, &groups, primitive, vertices);
+    }
+
+    /// 形を状態 `groups` で描いて、今の色を落ち着かせる。命令を持たないプログラムを使うときは何も描かない。
+    fn painted(&mut self, shared: &Shared, frame: &mut Frame, groups: &Groups, primitive: Primitive, vertices: &[Vertex]) {
+        if self.program == 0 {
+            let cloths = Context::woven(self.format, &self.groups, &self.textures, shared);
+            let vertices = Context::moved(&cloths, vertices);
+            Painter::new(frame, self.format, groups, Context::layered(cloths), &mut self.slopes).draw(primitive, &vertices);
+        } else if let Some(built) = shared.shaders.built(self.program) {
+            self.run_program(built, frame, groups, primitive, vertices);
+        }
         self.settle_color();
     }
 
@@ -110,10 +122,7 @@ impl Context {
                 groups.depth.write = 0;
             }
         }
-        let cloths = Context::woven(self.format, &self.groups, &self.textures, shared);
-        let corners = Context::moved(&cloths, &corners);
-        Painter::new(frame, self.format, &groups, Context::layered(cloths), &mut self.slopes).draw(Primitive::Quads, &corners);
-        self.settle_color();
+        self.painted(shared, frame, &groups, Primitive::Quads, &corners);
     }
 
     /// ラスタの位置を、高さ `height` の面の、物の座標 `place` にする (glRasterPos)。

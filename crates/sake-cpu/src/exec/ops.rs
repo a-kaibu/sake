@@ -1,5 +1,6 @@
 //! ビット検査と文字列の命令。
 
+use sake_isa::Operands;
 use crate::alu;
 use crate::inst::{AddrSize, BitIndex, BitOp, MemRef, Place, Rep, Seg, StrOp};
 use crate::state::{Flags, Reg, RegRef, Width};
@@ -56,12 +57,12 @@ impl<B: Bus> Ctx<'_, B> {
             StrOp::Cmps => {
                 let a = self.load(width, source)?;
                 let b = self.load(width, edi)?;
-                self.flags(alu::sub(width, a, b, false).1);
+                self.flags(alu::sub(width, Operands { a, b }, false).1);
                 None
             }
             StrOp::Scas => {
                 let b = self.load(width, edi)?;
-                self.flags(alu::sub(width, self.old.part(acc), b, false).1);
+                self.flags(alu::sub(width, Operands { a: self.old.part(acc), b }, false).1);
                 None
             }
         };

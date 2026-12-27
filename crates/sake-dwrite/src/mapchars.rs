@@ -15,6 +15,7 @@ use sake::guest::{Va, host_len};
 use sake::run::CodePage;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
+use sake::win::portable::WordOut;
 
 mod asking;
 mod covering;
@@ -75,7 +76,7 @@ pub struct Mapping {
     /// 覆った長さの出力先。
     covered: Va,
     /// 書体の出力先。
-    font: Va,
+    font: WordOut,
     /// 尋ねた順の、文字列の答え。
     answers: Vec<Vec<u16>>,
     /// 照会を済ませたか。

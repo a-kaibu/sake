@@ -2,12 +2,14 @@
 
 pub mod address;
 pub mod block;
+pub mod cases;
 pub mod clear;
 pub mod copy;
 pub mod cursor;
 pub mod declared;
 pub mod device;
 pub mod feed;
+pub mod fixed;
 pub mod draw;
 pub mod image;
 pub mod pipeline;

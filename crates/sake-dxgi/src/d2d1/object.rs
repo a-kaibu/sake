@@ -7,6 +7,7 @@ use sake_save::Save;
 use super::layout;
 use super::bitmap::Bitmap;
 use super::brush::{Linear, Solid, Stops};
+use super::brush::radial::RadialBrush;
 use super::device::Device;
 use super::figure::Outline;
 use sake_d2d1_core::interfaces::Class;
@@ -85,6 +86,8 @@ pub(super) enum Thing {
     Stops(Stops),
     /// DXGI の面のビットマップ。
     Shared(Shared),
+    /// 円形グラデーションのブラシ。
+    Radial(RadialBrush),
 }
 
 impl Thing {
@@ -103,6 +106,7 @@ impl Thing {
             Thing::Bitmap(_) | Thing::Shared(_) => Class::Bitmap,
             Thing::Solid(_) => Class::Solid,
             Thing::Linear(_) => Class::Linear,
+            Thing::Radial(_) => Class::Radial,
             Thing::Stops(_) => Class::Stops,
         }
     }
@@ -114,14 +118,14 @@ impl Thing {
     const fn device_refs(&self) -> usize {
         match self {
             Thing::Target(_) => Place::DEVICE_REFS,
-            Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Stops(_) | Thing::Shared(_) => 1,
+            Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::Stops(_) | Thing::Shared(_) => 1,
         }
     }
 
     /// 装置の他に、参照を一つずつ持つオブジェクトのポインタ。
     ///
     /// # 契約
-    /// - 後: 描画先は工場を二つと、描く先のビットマップを二つ (文脈の描く先は一つ)。線形グラデーションは色の並び @kani(d2d_device_objects_hold_their_parts) @test(sake::guests d2dtarget::the_default_host_matches_windows)
+    /// - 後: 描画先は工場を二つと、描く先のビットマップを二つ (文脈の描く先は一つ)。グラデーションのブラシは色の並び @kani(d2d_device_objects_hold_their_parts) @kani(d2d_linear_brushes_hold_their_stops) @kani(d2d_radial_brushes_hold_their_stops) @test(sake::guests d2dtarget::the_default_host_matches_windows)
     fn holds(&self) -> Vec<u32> {
         match self {
             Thing::Target(target) => match (&target.place, target.place.bitmap()) {
@@ -130,6 +134,7 @@ impl Thing {
                 (_, None) => vec![target.factory; 2],
             },
             Thing::Linear(linear) => vec![linear.stops],
+            Thing::Radial(radial) => vec![radial.stops],
             Thing::Bitmap(_) | Thing::Solid(_) | Thing::Stops(_) | Thing::Shared(_) => Vec::new(),
         }
     }

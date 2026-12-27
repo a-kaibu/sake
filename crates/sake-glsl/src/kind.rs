@@ -1,7 +1,9 @@
 //! 値の型と、二つの値の演算の型。
 
+use sake_save::Save;
+
 /// 値の型。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Kind {
     /// `int` の書かれた数。`float` の組み立ての引数にだけ使える。
     Int,

@@ -18,6 +18,7 @@ use sake_scene::Scene;
 use sake_x64::{Cpu, Reg};
 
 mod alert;
+mod combo;
 mod tabs;
 mod dispatch;
 mod range;
@@ -261,13 +262,14 @@ fn application(state: &mut App, this: u64, method: Application, value: u64) -> R
 /// 部品 `kind` の `flag`。測った組の他は `Unsupported`。
 const fn answer(flag: Flag, kind: &Kind) -> Result<bool, Stop> {
     match (flag, kind) {
-        (Flag::Enabled, Kind::Field { .. } | Kind::Button { .. }) => Ok(true),
+        (Flag::Enabled, Kind::Field { .. } | Kind::Button { .. } | Kind::Combo { .. }) => Ok(true),
+        (Flag::Editable | Flag::Selectable, Kind::Combo { list, .. }) => Ok(list.editable),
         (Flag::Editable, Kind::Field { style, .. }) => Ok(style.editable),
         (Flag::Selectable, Kind::Field { style, .. }) => Ok(style.selectable()),
         (Flag::Bezeled, Kind::Field { style, .. }) => Ok(style.bezeled),
         // (`isFlipped` を測ったのは素の部品だけで、スイッチの真偽は測っていない)
         (Flag::Flipped, Kind::View) => Ok(false),
-        (Flag::Flipped, Kind::Field { .. } | Kind::Button { .. }) | (Flag::Enabled, Kind::View) | (Flag::Editable | Flag::Selectable | Flag::Bezeled, Kind::View | Kind::Button { .. }) | (_, Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) => Err(receiver()),
+        (Flag::Flipped, Kind::Field { .. } | Kind::Button { .. }) | (Flag::Enabled, Kind::View) | (Flag::Editable | Flag::Selectable | Flag::Bezeled, Kind::View | Kind::Button { .. }) | (Flag::Flipped | Flag::Bezeled, Kind::Combo { .. }) | (_, Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) => Err(receiver()),
     }
 }
 

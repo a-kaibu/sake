@@ -272,12 +272,10 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         left: crate::Moves::default(),
         shutdown_reason: false,
         cues_hidden: false,
-        props: Vec::new(),
         family,
         children: Vec::new(),
-        role: super::Role::Guest,
     };
-    super::stacking::enter(ctx, hwnd, window);
+    super::stacking::enter(ctx, hwnd, window, super::Role::Guest);
     ctx.dll_mut().give_bar(hwnd, menu);
     let args = created(args, rect, placement.ex_style);
     ctx.dll_mut().creating.insert(hwnd, args);
