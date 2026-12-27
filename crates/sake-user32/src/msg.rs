@@ -5,8 +5,7 @@ use sake::win::args::{Flags, Lparam, MessageNumber, Millis, Number, ThreadNumber
 use crate::cases::User32Case;
 use sake::win::{ctx::Ctx, portable::{MessageLparam, MessageWparam, MsgAt}};
 use sake::win::error::WinError;
-use crate::User;
-use crate::Setting;
+use crate::{Setting, User};
 use crate::seq::Words;
 use sake_user32_core::changes::MessageRange;
 use sake::win::abi::{self, Guest};
