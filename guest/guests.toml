@@ -13040,6 +13040,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dpiafter"
+about = "DPI の意識の文脈の関数を呼んだ後の最初の GetSystemMetrics の最後のエラーを読むゲスト (`guest/dpiafter.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter2"
+about = "DPI を指定する寸法の関数を呼んだ後の最初の GetSystemMetrics の最後のエラーを読むゲスト (`guest/dpiafter2.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dpimetrics"
 about = "DPI を指定する寸法・窓の枠・システムの設定の関数 (`guest/dpimetrics.c`)。"
 golden = true
