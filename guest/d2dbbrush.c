@@ -40,6 +40,54 @@ static void *created(const char *name, void *bitmap, const DWORD *modes, const D
     return hr == 0 ? made : NULL;
 }
 
+static void modes1(const char *name, void *brush) {
+    put(name);
+    line("  mode1", SLOT(CALL0, brush, BBRUSH_GET_INTERPOLATION_MODE1)(brush));
+    line("  mode", SLOT(CALL0, brush, BBRUSH_GET_INTERPOLATION_MODE)(brush));
+}
+
+/* 装置の文脈の CreateBitmapBrush (1.1) と、補間の方式の二つの読み書き。 */
+static void context_brushes(void *bitmap) {
+    static const DWORD context_iid[4] = {0xe8f7fe7a, 0x466d191c, 0x569795ad, 0x98a9bd78};
+    static const DWORD made[][3] = {{0, 0, 0}, {1, 2, 1}, {0, 0, 2}, {0, 0, 3}, {0, 0, 4}, {0, 0, 5},
+                                    {0, 0, 6}, {0, 0, 0xFFFFFFFFu}, {3, 0, 0}, {0, 3, 0}};
+    static const DWORD values[] = {0, 1, 2, 3, 4, 5, 6, 0xFFFFFFFFu};
+    void *context = NULL, *brush;
+    DWORD i;
+    line("context", SLOT(CALL2, target, D3D9_QUERY_INTERFACE)(target, (DWORD)context_iid, (DWORD)&context));
+    brush = UNTOUCHED;
+    made_line("context.null", SLOT(CALL4, context, CONTEXT_CREATE_BITMAP_BRUSH)(context, (DWORD)bitmap, 0, 0, (DWORD)&brush), &brush);
+    state("context.null.get", brush, bitmap);
+    modes1("context.null.modes", brush);
+    faces("context.null", brush);
+    for (i = 0; i < sizeof values / sizeof values[0]; i++) {
+        SLOT(CALL1, brush, BBRUSH_SET_INTERPOLATION_MODE1)(brush, values[i]);
+        line("set1", values[i]);
+        modes1("set1.get", brush);
+    }
+    for (i = 0; i < sizeof values / sizeof values[0]; i++) {
+        SLOT(CALL1, brush, BBRUSH_SET_INTERPOLATION_MODE1)(brush, 5);
+        SLOT(CALL1, brush, BBRUSH_SET_INTERPOLATION_MODE)(brush, values[i]);
+        line("set", values[i]);
+        modes1("set.get", brush);
+    }
+    release_line("context.null.release", brush);
+    for (i = 0; i < sizeof made / sizeof made[0]; i++) {
+        words("context.modes", made[i], 3);
+        brush = UNTOUCHED;
+        {
+            DWORD hr = SLOT(CALL4, context, CONTEXT_CREATE_BITMAP_BRUSH)(context, (DWORD)bitmap, (DWORD)made[i], 0, (DWORD)&brush);
+            made_line("context.made", hr, &brush);
+            if (hr == 0) {
+                state("context.get", brush, bitmap);
+                modes1("context.made.modes", brush);
+                release_line("context.release", brush);
+            }
+        }
+    }
+    release_line("context.context.release", context);
+}
+
 void entry(void) {
     static const DWORD modes[][3] = {{0, 0, 0}, {1, 2, 1}, {2, 1, 0}, {3, 0, 0}, {0, 3, 0}, {0, 0, 2}, {0xFFFFFFFFu, 0, 1}};
     static const DWORD properties[7] = {HALF, TWO, ONE, ZERO, FOUR, TEN, ONE};
@@ -119,6 +167,7 @@ void entry(void) {
     }
     release_line("bbrush.foreign.bitmap", foreign);
     release_line("bbrush.other", other);
+    context_brushes(bitmap);
     release_line("bbrush.second", second);
     release_line("bbrush.first", bitmap);
     release_line("target.release", target);

@@ -15,6 +15,8 @@ use super::control::CONTROL_PROC;
 pub(super) const TAB_PROC: &str = "TabProc";
 /// 一覧の手続きの名前。
 pub(super) const LIST_PROC: &str = "ListViewProc";
+/// 見出しの手続きの名前。
+pub(super) const HEADER_PROC: &str = "HeaderProc";
 /// IDC_ARROW・IDC_IBEAM。
 pub(super) const IDC_ARROW: u32 = 32512;
 pub(super) const IDC_IBEAM: u32 = 32513;

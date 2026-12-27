@@ -188,6 +188,12 @@ impl End {
     }
 }
 
+impl From<sake_core::end::Broken> for End {
+    fn from(broken: sake_core::end::Broken) -> Self {
+        Self::Broken(broken)
+    }
+}
+
 impl From<kome::Error> for End {
     fn from(error: kome::Error) -> End {
         match error {

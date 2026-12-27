@@ -67,8 +67,8 @@ use sake_gdi32_core::paint::{Points, pixel_index, signed_area};
 use sake_raster::gdi::{Rows, round, scan};
 use super::dcattr::undrawable;
 use super::regions::{COMPLEXREGION, Mode, NULLREGION, SIMPLEREGION, combine_scanline, complexity};
-use super::surface::{Area, Band, Depth, Held, Layout, Quad, Region, Rgb, SRCCOPY, from_raw, rop3, to_raw, uses_pattern, uses_source};
-use super::tile::{self, Reading};
+use super::surface::{Area, Band, Depth, Held, Layout, Quad, Region, Rgb, SRCCOPY, from_raw, to_raw, uses_pattern, uses_source};
+use super::tile;
 use sake_gdi32_core::brushing::{self, pattern};
 pub(super) use sake_gdi32_core::brushing::Pattern;
 use self::sink::{Canvas, Sink, sink};
@@ -111,17 +111,6 @@ pub(crate) fn stopped(api: &'static str, halt: Halt) -> End {
         Halt::Exhausted(resource) => End::Limit(resource),
         Halt::Fault(_) => state("描画のメモリの障害"),
     }
-}
-
-/// [`draw_target`] の、DC にプログラムが選んでいる切り抜きでは切らないもの。
-///
-/// # 契約
-/// - 拒む: [`draw_target`] の拒む DC なら `End`
-/// - 後: DC の切り抜きを外した [`draw_target`] の答え @test(sake::guests gdipvis::the_default_host_matches_windows)
-pub(super) fn unclipped_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32) -> Result<Target, End> {
-    let mut current = dc_ref_of(ctx.dll(), api, handle)?.clone();
-    current.clip = None;
-    target_of(ctx, api, &current)
 }
 
 /// 転送元の DC と、その DC から読む画素。

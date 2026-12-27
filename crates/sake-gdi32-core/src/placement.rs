@@ -104,6 +104,20 @@ impl Placement {
         }
     }
 
+    /// 装置の座標を `by` だけずらした写像と位置。
+    ///
+    /// # 契約
+    /// - 後: 写像は [`Mapping::displaced`]、弧の終わりの装置の点は `by` だけ進み、論理の点は同じ @test(a_displaced_placement_keeps_logical_points)
+    #[must_use]
+    pub fn displaced(mut self, by: sake_raster::geom::Point<i32>) -> Placement {
+        self.map = self.map.displaced(by);
+        if let Position::Landed { at: (x, y), .. } = &mut self.position {
+            *x = x.saturating_add(i64::from(by.x).saturating_mul(16));
+            *y = y.saturating_add(i64::from(by.y).saturating_mul(16));
+        }
+        self
+    }
+
     /// 論理の点へ位置を移す。
     pub const fn reach(&mut self, logical: [i32; 2]) {
         self.position = Position::Logical(logical);

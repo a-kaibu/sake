@@ -48,6 +48,7 @@ pub mod menubar;
 pub mod message;
 pub mod minmax;
 pub mod flash;
+pub mod focus;
 pub mod frames;
 pub mod metrics;
 pub mod msgbox;

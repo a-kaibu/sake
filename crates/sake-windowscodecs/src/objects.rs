@@ -7,7 +7,7 @@
 //! - QueryInterface・AddRef・Release は最後のエラーを変えない。
 
 use sake_num::{Absent, OrAbsent};
-use sake_image::{Format, Palette, Size};
+use sake_image::Palette;
 
 use super::bitmap;
 use super::cases::WindowscodecsCase;
@@ -45,6 +45,7 @@ use lifetime::wanted;
 mod lifetime;
 
 pub(crate) use sake_windowscodecs_core::object::{Face, Object};
+pub(super) use sake_windowscodecs_core::source::Facts;
 pub(super) use lifetime::{add_ref, drop_reference, face_of, hand_out, made, query_interface, release, retain, shown};
 
 /// IID_IWICImagingFactory。
@@ -206,17 +207,6 @@ pub(super) fn set_palette_at(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static
     let Object::Palette(held) = object_mut(ctx, api, addr)? else { return Err(unsupported(api, WindowscodecsCase::NotWicObject).into()) };
     *held = palette;
     Ok(())
-}
-
-/// 絵の源の、画素を読まずに分かること。
-#[derive(Clone, Debug)]
-pub(super) struct Facts {
-    /// 大きさ。
-    pub size: Size,
-    /// 画素の形式。
-    pub format: Format,
-    /// 横と縦の解像度 (double の小さい桁の語から)。
-    pub resolution: [u32; 4],
 }
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。

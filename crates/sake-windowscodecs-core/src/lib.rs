@@ -34,6 +34,7 @@ pub mod scaling;
 pub mod refusal;
 pub mod seek;
 pub mod shrunk;
+pub mod source;
 pub mod stream;
 pub mod turned;
 pub mod turning;

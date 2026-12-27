@@ -6,19 +6,15 @@ use sake::win::args::{Coord, DataLength, Extent, Hbitmap, Hdc, Number, RasterOp}
 
 use crate::cases::Gdi32Case;
 use sake_raster::gdi::gradient::{self, Corner};
-use sake_gdi32_core::blt::{Figures, Gradient};
+use sake_gdi32_core::blt::{Figures, Gradient, Masked, Scaled};
 use crate::mapping::{Mapped as _, Shift};
-use crate::surface::Operands;
 use super::pixel::{Mix, Placing, mix_of};
 use sake_gdi32_core::blt::{self, Source};
-use super::rows::replace;
-use sake_gdi32_core::parallelogram::{Parallelogram, Pick, Shape};
-use sake_gdi32_core::rows::Rows;
+use sake_gdi32_core::parallelogram::{Parallelogram, Shape};
 use sake_gdi32_core::stencil::Stencil;
 use sake_gdi32_core::stretch::Stretch;
-use sake_raster::gdi::halftone;
 use super::*;
-use sake_gdi32_core::transfer::{Elements, Move, halftone_fits, sized_area, vertex_bytes};
+use sake_gdi32_core::transfer::{Elements, Move, sized_area, vertex_bytes};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Gdi;
@@ -147,29 +143,14 @@ pub(crate) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, sou
             None => return Err(unsupported(API, Gdi32Case::MaskNotBitmap)),
         }
     };
-    // 転送の矩形の並びごとに、転送元を全部読んでから書く。マスクの位置は転送先の矩形の原点からのずれ。
+    // マスクの位置は転送先の矩形の原点からのずれ。
+    let mask = mask_pixels.map(|mask| (Stencil { size: Size { width: mask.width, height: mask.height }, origin: sake_geom::Point { x: area.left, y: area.top }, start: sake_geom::Point { x: mx.0, y: my.0 } }, mask.pixels));
     let process = ctx.core().process;
     let (gdi, _, _, env) = ctx.layers();
     let from = Source { pixels: &source.pixels, mix: input.mix, shift };
-    let parts = blt::read_parts(gdi, &mut sake::win::step::Guest::new(env, process), &target, area, from).map_err(|halt| stopped(API, halt))?;
-    let stencil = mask_pixels.as_ref().map(|mask| (Stencil { size: Size { width: mask.width, height: mask.height }, origin: sake_geom::Point { x: area.left, y: area.top }, start: sake_geom::Point { x: mx.0, y: my.0 } }, mask));
-    for (part, pixels) in parts {
-        let mut next = pixels.into_iter();
-        // マスクが無ければ、前景の ROP だけの転送と同じ読み方。
-        let pat = pat.laid(part, if mask_pixels.is_some() { Reading::Mixed } else { Reading::of_rop3(fore) }).map_err(|halt| stopped("GDI の描画", halt))?;
-        paint(ctx, &target.pixels, part, |x, y, old| {
-            let s = next.next().ok_or(state("転送元の画素の数"))?;
-            // マスクの画素: 白なら前景、他は背景。面の外は背景とみなす。
-            let foreground = stencil.as_ref().is_none_or(|(stencil, mask)| {
-                stencil.index(sake_geom::Point { x: i64::from(x), y: i64::from(y) }).is_some_and(|index| mask.pixels.get(index) == Some(&device::WHITE))
-            });
-            let code = if foreground { fore } else { back };
-            Ok(rop3(code, Operands { pattern: pat.at(Point { x, y }), source: s, destination: old }))
-        })?;
-    }
+    Masked { mask, fore, back }.draw(gdi, &mut sake::win::step::Guest::new(env, process), &target, area, from, &pat).map_err(|halt| stopped(API, halt))?;
     Ok(Reply::Return(TRUE))
 }
-
 
 /// 伸縮する転送 (StretchBlt・PlgBlt) が何もしないで返す答え。DC が NULL なら FALSE、幅か高さが 0 か負なら
 /// 何もせず TRUE (実機で測った — guest/gdistr.golden の zero.width・neg.width)。
@@ -227,15 +208,9 @@ pub(crate) fn plg_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, source_dc, sx, sy
         Shape::Flat => return Ok(Reply::Return(TRUE)),
         Shape::Spread(shape) => shape,
     };
-    for part in target.clip.intersect(shape.bounds().ok_or(state("走査の矩形"))?).areas() {
-        let part = *part;
-        paint(ctx, &target.pixels, part, |x, y, old| {
-            match shape.pick(sake_geom::Point { x: i64::from(x), y: i64::from(y) }).ok_or(state("写像の分子"))? {
-                Pick::Outside => Ok(old),
-                Pick::Source(index) => Ok(pixels.get(index).copied().ok_or(state("転送元の画素"))?),
-            }
-        })?;
-    }
+    let process = ctx.core().process;
+    let (gdi, _, _, env) = ctx.layers();
+    blt::parallelogram(gdi, &mut sake::win::step::Guest::new(env, process), &target, &shape, &pixels).map_err(|halt| stopped(API, halt))?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -337,36 +312,6 @@ pub(crate) fn gradient_fill(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Va, DataLeng
 /// COLORONCOLOR。
 const COLORONCOLOR: u32 = 3;
 
-/// HALFTONE。
-const HALFTONE: u32 = 4;
-
-/// 転送元の矩形の画素 `job.pixels` を HALFTONE で `job.dw`×`job.dh` に伸縮した画素。規則は [`halftone`]。
-///
-/// # 契約
-/// - 拒む: 24・32 ビットでない面、大きすぎる先、大きな元の拡大は Unsupported
-/// - 後: 画素の上の 8 ビットは 0 @test(sake::guests halftone::the_default_host_matches_windows)
-fn halftoned(job: &ScaledBlit<'_>) -> Result<Vec<u32>, End> {
-    let byte_depth = |depth| matches!(depth, Depth::Rgb24 | Depth::Rgb32);
-    if !byte_depth(job.source) || !byte_depth(job.target.pixels.layout().depth()) {
-        return Err(unsupported(job.api, Gdi32Case::HalftoneDepth));
-    }
-    let size = |n: i64| usize::try_from(n).map_err(|_| state("伸縮の大きさ"));
-    let (dw, dh) = (size(job.stretch.target.width)?, size(job.stretch.target.height)?);
-    if !halftone_fits(Size { width: dw, height: dh }) {
-        return Err(unsupported(job.api, Gdi32Case::HalftoneTooLarge));
-    }
-    if job.pixels.is_empty() || dw == 0 || dh == 0 {
-        return Ok(Vec::new());
-    }
-    let colors = job.pixels.iter().map(|raw| {
-        let [blue, green, red, _] = raw.to_le_bytes();
-        [blue, green, red]
-    });
-    let source = halftone::Picture::new(size(job.stretch.source.width)?, colors.collect()).ok_or(state("転送元の画素の並び"))?;
-    let stretched = halftone::stretched(&source, Size { width: dw, height: dh }).ok_or(unsupported(job.api, Gdi32Case::HalftoneLargeSource))?;
-    Ok(stretched.pixels().iter().map(|&[blue, green, red]| u32::from_le_bytes([blue, green, red, 0])).collect())
-}
-
 /// GDI の StretchBlt: 大きさの違う矩形を伸縮して写す。
 ///
 /// 実機で測った規則 (guest/gdistr.golden):
@@ -402,62 +347,24 @@ pub(crate) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, 
     let (sw, sh) = (i64::from(swidth.0), i64::from(sheight.0));
     let (dw, dh) = (i64::from(width.0), i64::from(height.0));
     let stretch = Stretch { source: Size { width: sw, height: sh }, target: Size { width: dw, height: dh }, origin: Point { x: input.area.left, y: input.area.top }, mode };
-    let job = ScaledBlit { api: API, target: &input.target, area: input.area, pat: input.pat.as_ref().ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?, pixels: &pixels, source: input.source.pixels.layout().depth(), stretch, code };
+    let pat = input.pat.as_ref().ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;
+    let job = Scaled { pixels: &pixels, stretch, source: input.source.pixels.layout().depth(), code };
     // 等倍の SRCCOPY は BitBlt と同じに文字の覚えも写す。
     let moved = if code == SRCCOPY && (sw, sh) == (dw, dh) && dw > 0 && dh > 0 {
         texts::carried(ctx, API, &input.source, (&input.target, input.area), Move { to: Point { x: input.area.left, y: input.area.top }, from: Point { x: srect.left, y: srect.top } }.shift())?
     } else {
         Vec::new()
     };
-    paint_scaled(ctx, &job)?;
+    paint_scaled(ctx, API, &input.target, (input.area, pat), job)?;
     texts::carry(ctx, API, &input.target, moved)?;
     Ok(Reply::Return(TRUE))
 }
 
-/// 伸縮の転送の注文。
-pub(super) struct ScaledBlit<'a> {
-    /// 呼んでいる API の名前。
-    pub(super) api: &'static str,
-    /// 転送先。
-    pub(super) target: &'a Target,
-    /// 転送先の矩形。
-    pub(super) area: Area,
-    /// パターン。
-    pub(super) pat: &'a Pattern,
-    /// 転送元の画素 (上の行から、幅 sw)。
-    pub(super) pixels: &'a [u32],
-    /// 転送元と転送先の大きさ、位置、モード。
-    pub(super) stretch: Stretch,
-    /// 転送元の画素の形式 (`pixels` に変える前)。
-    pub(super) source: Depth,
-    /// ROP の番号。
-    pub(super) code: u8,
-}
-
-/// 伸縮の転送の核: 転送先の画素ごとに転送元を選び、ROP を適用する。
-/// `pixels` は転送元の矩形を上の行から並べたもの (幅 sw)。
-pub(super) fn paint_scaled(ctx: &mut Ctx<'_, '_, Gdi>, job: &ScaledBlit<'_>) -> Result<(), End> {
-    // SRCCOPY でない ROP の HALFTONE は、中央の画素を一つ選ぶ (1 画素の伸縮の特例も無い)。
-    if job.stretch.mode == HALFTONE && job.code == SRCCOPY {
-        // 絵全体を先に作り、それを等倍で写す (どの画素も周りの画素で決まる)。
-        let pixels = halftoned(job)?;
-        let stretch = Stretch { source: job.stretch.target, mode: COLORONCOLOR, ..job.stretch };
-        let painted = ScaledBlit { pixels: &pixels, stretch, ..*job };
-        return paint_scaled(ctx, &painted);
-    }
-    let ScaledBlit { target, area, pat, code, .. } = *job;
-    for part in target.clip.intersect(area).areas() {
-        let part = *part;
-        if code == SRCCOPY && let Some(rows) = Rows::scaled(job.pixels, &job.stretch, part) {
-            replace(ctx, &target.pixels, part, &rows)?;
-            continue;
-        }
-        let pat = pat.laid(part, Reading::of_rop3(code)).map_err(|halt| stopped("GDI の描画", halt))?;
-        paint(ctx, &target.pixels, part, |px, py, old| {
-            let src = job.stretch.pixel(job.pixels, sake_geom::Point { x: px.into(), y: py.into() }).ok_or(state("伸縮の転送元の画素"))?;
-            Ok(rop3(code, Operands { pattern: pat.at(Point { x: px, y: py }), source: src, destination: old }))
-        })?;
-    }
-
+/// 伸縮の転送を描き ([`Scaled::draw`])、写した画素の数をホストへ知らせる。
+pub(super) fn paint_scaled(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, (area, pat): (Area, &Pattern), job: Scaled<'_>) -> Result<(), End> {
+    let process = ctx.core().process;
+    let (gdi, _, _, env) = ctx.layers();
+    let copied = job.draw(gdi, &mut sake::win::step::Guest::new(env, process), target, area, pat).map_err(|halt| stopped(api, halt))?;
+    ctx.env().drew(copied);
     Ok(())
 }

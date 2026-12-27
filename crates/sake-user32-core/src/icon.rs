@@ -4,6 +4,8 @@
 
 #[cfg(kani)]
 mod proofs;
+mod statics;
+pub use self::statics::{icon_image, shaded, static_extent, static_origin};
 #[cfg(test)]
 mod tests;
 

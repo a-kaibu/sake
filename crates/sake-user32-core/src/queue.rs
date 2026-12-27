@@ -12,11 +12,11 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use crate::focus::Focus;
 use std::collections::VecDeque;
 
 use kome::{Instant, ObjectId};
 use sake_save::Save;
-use sake_winapi::args::Hwnd;
 
 use crate::changes::{Changes, MessageRange, QS_ALLPOSTMESSAGE, QS_POSTMESSAGE, QS_SENDMESSAGE, QS_TIMER};
 use crate::hung::Read;
@@ -29,17 +29,9 @@ pub use last::Last;
 pub use replies::{Replies, Sender, SenderKind};
 pub use table::Queues;
 
-/// 列のスレッドのキーボードのフォーカス。移し方は、列を使う側が決める。
-pub trait KeyboardFocus: Copy + Default + core::fmt::Debug {
-    /// フォーカスのあるウィンドウ。
-    fn hwnd(self) -> Option<Hwnd>;
-    /// 段を送らずにフォーカスを外す。
-    fn leave(&mut self);
-}
-
 /// スレッドのメッセージの列。投函と入力と他から送られた処理と WM_QUIT は、入った種類の印 ([`Changes`]) を立てるこの型の口からだけ積む。
 #[derive(Debug, Save)]
-pub struct Queue<S, F> {
+pub struct Queue<S> {
     /// 投函したメッセージ。
     posted: VecDeque<Msg>,
     /// PostQuitMessage の終了コード。
@@ -65,7 +57,7 @@ pub struct Queue<S, F> {
     /// 同期のキーの状態。
     pub keys: Keys,
     /// キーボードのフォーカス。
-    pub focus: F,
+    pub focus: Focus,
     /// このスレッドのウィンドウが、フォーカスか WINNLSEnableIME で WM_IME_SETCONTEXT を受けたことがあるか ([`super::ime`])。
     pub ime_started: bool,
     /// 最後に取り出した VK_PACKET の文字 (TranslateMessageA が WM_CHAR にする)。
@@ -77,13 +69,13 @@ pub struct Queue<S, F> {
     shows_unseen: bool,
 }
 
-impl<S, F: KeyboardFocus> Queue<S, F> {
+impl<S> Queue<S> {
     /// 時刻 `now` に作る空の列。
     ///
     /// # 契約
     /// - 後: 投函も入力も段もフォーカスも無い、`wake` で起こす列 @test(taking_follows_the_windows_order)
     #[must_use]
-    pub fn new(wake: ObjectId, now: Instant) -> Queue<S, F> {
+    pub fn new(wake: ObjectId, now: Instant) -> Queue<S> {
         Queue {
             posted: VecDeque::new(),
             quit: None,
@@ -97,7 +89,7 @@ impl<S, F: KeyboardFocus> Queue<S, F> {
             incoming: VecDeque::new(),
             replying: Replies::new(),
             keys: Keys::default(),
-            focus: F::default(),
+            focus: Focus::default(),
             ime_started: false,
             packet: 0,
             click: None,
@@ -118,7 +110,7 @@ impl<S, F: KeyboardFocus> Queue<S, F> {
     ///
     /// # 契約
     /// - 後: 投函の最後に積み、投函の印 (QS_POSTMESSAGE・QS_ALLPOSTMESSAGE) を立てる @test(sake::guests msgwait::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Queue<S, F>, Msg))]
+    #[flux_rs::spec(fn(&mut Queue<S>, Msg))]
     pub fn post(&mut self, message: Msg) {
         self.posted.push_back(message);
         self.changes.mark(QS_POSTMESSAGE | QS_ALLPOSTMESSAGE);
@@ -129,7 +121,7 @@ impl<S, F: KeyboardFocus> Queue<S, F> {
     /// # 契約
     /// - 拒む: `at` 番目が無ければ `None` で何も変えない @test(taking_follows_the_windows_order)
     /// - 後: `at` 番目の投函を外して返す @test(taking_follows_the_windows_order)
-    #[flux_rs::spec(fn(&mut Queue<S, F>, usize) -> Option<Msg>)]
+    #[flux_rs::spec(fn(&mut Queue<S>, usize) -> Option<Msg>)]
     pub fn remove_posted(&mut self, at: usize) -> Option<Msg> {
         self.posted.remove(at)
     }
@@ -148,7 +140,7 @@ impl<S, F: KeyboardFocus> Queue<S, F> {
     ///
     /// # 契約
     /// - 後: WM_QUIT の印を立て、投函の印 (QS_POSTMESSAGE・QS_ALLPOSTMESSAGE) を立てる @test(sake::guests quitqueue::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Queue<S, F>, u32))]
+    #[flux_rs::spec(fn(&mut Queue<S>, u32))]
     pub const fn post_quit(&mut self, code: u32) {
         self.quit = Some(code);
         self.changes.mark(QS_POSTMESSAGE | QS_ALLPOSTMESSAGE);
@@ -158,7 +150,7 @@ impl<S, F: KeyboardFocus> Queue<S, F> {
     ///
     /// # 契約
     /// - 後: 印が無くなる。投函の印は次の取り出しまで残る @test(sake::guests quitqueue::the_default_host_matches_windows) @test(sake::guests queuestat::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Queue<S, F>))]
+    #[flux_rs::spec(fn(&mut Queue<S>))]
     pub const fn clear_quit(&mut self) {
         self.quit = None;
         self.quitting = true;
@@ -168,7 +160,7 @@ impl<S, F: KeyboardFocus> Queue<S, F> {
     ///
     /// # 契約
     /// - 後: 範囲の及ぶ種類の新しい印が降り、取り除いた WM_QUIT の印も降りる @test(sake::guests queuestat::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Queue<S, F>, Option<(u32, u32)>, Instant))]
+    #[flux_rs::spec(fn(&mut Queue<S>, Option<(u32, u32)>, Instant))]
     pub fn looked(&mut self, range: Option<(u32, u32)>, now: Instant) {
         self.quitting = false;
         self.shows_unseen = false;
@@ -188,7 +180,7 @@ impl<S, F: KeyboardFocus> Queue<S, F> {
     ///
     /// # 契約
     /// - 後: `mask` の印が降りる ([`Changes::asked`]) @test(sake::guests queuestat::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Queue<S, F>, u32, Instant))]
+    #[flux_rs::spec(fn(&mut Queue<S>, u32, Instant))]
     pub const fn asked(&mut self, mask: u32, now: Instant) {
         self.changes.asked(mask, now);
     }
@@ -214,7 +206,7 @@ impl<S, F: KeyboardFocus> Queue<S, F> {
     ///
     /// # 契約
     /// - 後: 処理の最後に積み、送られたメッセージの印 (QS_SENDMESSAGE) を立てる (`steps` が空なら何もしない) @test(sake::guests queuestat::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Queue<S, F>, Vec<S>))]
+    #[flux_rs::spec(fn(&mut Queue<S>, Vec<S>))]
     pub fn receive(&mut self, steps: Vec<S>) {
         if !steps.is_empty() {
             self.changes.mark(QS_SENDMESSAGE);
@@ -227,7 +219,7 @@ impl<S, F: KeyboardFocus> Queue<S, F> {
     /// # 契約
     /// - 拒む: 無ければ `None`
     /// - 後: 最も古い処理を外して返す @test(sake::guests notify::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Queue<S, F>) -> Option<S>)]
+    #[flux_rs::spec(fn(&mut Queue<S>) -> Option<S>)]
     pub fn next_incoming(&mut self) -> Option<S> {
         self.incoming.pop_front()
     }
