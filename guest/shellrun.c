@@ -109,11 +109,28 @@ static void child(void) {
     }
     out = CreateFileA(report, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
     line(" child quoted", (DWORD)quoted);
+    /* コマンド行の名前が、実行ファイルのディレクトリから書いた完全な名前か。 */
+    {
+        const char *name = GetCommandLineA() + quoted;
+        DWORD k = 0;
+        while (base[k] != 0 && (name[k] | 0x20) == (base[k] | 0x20)) {
+            k++;
+        }
+        line(" child name from the root", (DWORD)(base[k] == 0));
+    }
     put(" child tail=[");
     put(tail);
     put("]\r\n");
     GetCurrentDirectoryA(sizeof cwd, cwd);
     line(" child in work directory", (DWORD)same_text(cwd, work));
+    {
+        DWORD k = 0;
+        while (cwd[k] != 0 && (cwd[k] | 0x20) == (base[k] | 0x20)) {
+            k++;
+        }
+        /* ドライブの根でなければ、今のディレクトリは終わりの \ を持たない。 */
+        line(" child in exe directory", (DWORD)(cwd[k] == 0 && base[k] == '\\' && base[k + 1] == 0));
+    }
     CloseHandle(out);
     SetEvent(done);
     ExitProcess(7);
@@ -268,6 +285,21 @@ void entry(void) {
     run_a("missing directory", NULL, "sr.nowhere\\none.exe", "/c", NULL);
     run_a("missing bare name", NULL, "srnone.exe", "/c", NULL);
     run_a("missing working directory", NULL, full, "/c", "sr.nowhere");
+    {
+        static char inner[280];
+        join(inner, "sr.dir\\srd.exe");
+        copy(exe, inner);
+        run_a("name in the directory", NULL, "srd.exe", "/c", work);
+        run_a("name only in the other directory", NULL, "srd.exe", "/c", NULL);
+        run_a("relative name", NULL, "sr.dir\\srd.exe", "/c", NULL);
+        run_a("relative name with directory", NULL, "..\\sr.exe", "/c", work);
+        run_a("relative name from the current directory", NULL, "sr.dir\\srd.exe", "/c", work);
+        run_a("empty directory", NULL, "sr.exe", "/c", "");
+        run_a("quoted file", NULL, "\"sr.exe\"", "/c", NULL);
+        run_a("null parameters and missing", NULL, "sr.exe.none", NULL, NULL);
+        Sleep(200);
+        DeleteFileA(inner);
+    }
     run_w("wide full name", "open", full, "/c wide");
     run_w("wide missing", NULL, "srnone.exe", NULL);
     run_ex("wide ex", 1, full, "/c ex");
