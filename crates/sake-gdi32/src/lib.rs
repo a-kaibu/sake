@@ -17,6 +17,7 @@ mod charset;
 mod colorspace;
 mod dc;
 pub mod artwork;
+mod canvas;
 mod dcattr;
 mod deletion;
 mod family;
@@ -730,21 +731,3 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
 ];
 
 impl sake::win::ctx::SetsLastError for Gdi {}
-
-impl sake_gdi32_core::canvas::Canvas for Gdi {
-    fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap> {
-        self.bitmap(handle)
-    }
-
-    fn device_mut(&mut self, handle: Hgdi) -> Option<&mut Device> {
-        self.device_mut(handle)
-    }
-
-    fn surfaces(&self) -> &windowed::WindowSurfaces {
-        &self.windows
-    }
-
-    fn surfaces_mut(&mut self) -> &mut windowed::WindowSurfaces {
-        &mut self.windows
-    }
-}
