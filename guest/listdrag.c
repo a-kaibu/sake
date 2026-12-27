@@ -122,7 +122,7 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
             field("code", code);
             field("own", (DWORD)(list == NULL || notify->header.from == list));
             /* LVN_ITEMCHANGING・ITEMCHANGED・INSERTITEM・DELETEITEM・DELETEALLITEMS は NMLISTVIEW。 */
-            if (code >= 0xFFFFFF9Bu - 9u && code <= 0xFFFFFF9Cu) {
+            if (code >= 0xFFFFFF9Bu - 9u && code <= 0xFFFFFF9Cu && code != 0xFFFFFF93u) {
                 field("item", (DWORD)notify->item);
                 field("subitem", (DWORD)notify->subitem);
                 field("new", notify->new_state);
@@ -299,6 +299,7 @@ static void shut(HWND parent) {
 
 IMPORT BOOL WINAPI SetCursorPos(int x, int y);
 IMPORT BOOL WINAPI ClientToScreen(HWND hwnd, POINT *point);
+IMPORT BOOL WINAPI GetCursorPos(POINT *point);
 
 static LPARAM at(int x, int y) {
     return (LPARAM)(((DWORD)y << 16) | ((DWORD)x & 0xFFFFu));
@@ -310,8 +311,19 @@ static void queue(UINT message, WPARAM wparam, int x, int y) {
     point.x = x;
     point.y = y;
     ClientToScreen(list, &point);
-    SetCursorPos(point.x, point.y);
+    line("  set", (DWORD)SetCursorPos(point.x, point.y));
     PostMessageA(list, message, wparam, at(x, y));
+    {
+        POINT now;
+        MSG msg;
+        GetCursorPos(&now);
+        line("  cursor.dx", (DWORD)(now.x - point.x));
+        line("  cursor.dy", (DWORD)(now.y - point.y));
+        if (PeekMessageA(&msg, list, message, message, 0)) {
+            line("  pt.dx", (DWORD)(msg.pt.x - point.x));
+            line("  pt.dy", (DWORD)(msg.pt.y - point.y));
+        }
+    }
 }
 
 /* 列に残った入力のメッセージを取り出して書く。 */
@@ -365,7 +377,6 @@ static void between(const char *name, HWND parent, UINT down, UINT message, WPAR
     logging = FALSE;
     y = row_y(1);
     logging = TRUE;
-    queue(0x0200u, down == 0x0204u ? 2u : 1u, 8, y);
     PostMessageA(list, message, wparam, lparam == 0 ? at(8, y) : lparam);
     queue(down + 1u, 0, 8, y);
     press(name, down, 8, y);
