@@ -68,7 +68,7 @@ use sake::win::args::Hwnd;
 use sake::win::api::Dll;
 use sake::win::ctx::{Borrowed, DllState, Holds, Within};
 use sake::end::End;
-use sake::run::{CodePage, FontList, MachineFont, Options};
+use sake::run::{FontList, MachineFont, Options};
 use sake::win::gui::{Beneath, Gui, machine_fonts};
 use sake::win::leaf::Loans;
 use sake::win::{Core, Windows};
