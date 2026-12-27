@@ -8,10 +8,8 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Probe {
     /// APP2: 長さの語と塊の全体を読む。
-    #[save(1)]
     App2,
     /// Photoshop でない APP13: 中身の先頭の 10 バイトを読む。
-    #[save(2)]
     App13,
 }
 
@@ -19,10 +17,8 @@ pub(super) enum Probe {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Later {
     /// 印の位置。
-    #[save(1)]
     pub(super) at: u64,
     /// 長さの語の値。
-    #[save(2)]
     pub(super) len: u32,
 }
 
@@ -30,37 +26,26 @@ pub(super) struct Later {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Segment {
     /// 印の位置。
-    #[save(1)]
     pub(super) at: u64,
     /// 長さの語の値。
-    #[save(2)]
     pub(super) len: u32,
     /// JFIF の塊なら、縮小した絵の横と縦の画素の数。ほかの塊は `None`。
-    #[save(3)]
     pub(super) jfif: Option<(u8, u8)>,
     /// 読み手が中身を知らない APPn の塊。JFIF でもこれでもなければ COM の塊。
-    #[save(4, absent = false)]
     pub(super) unknown: bool,
     /// 読み越えた直後に先に読む塊なら、その種類。
-    #[save(5, absent = None)]
     pub(super) probe: Option<Probe>,
     /// ICC の色の情報の塊か。
-    #[save(6, absent = false)]
     pub(super) profile: bool,
     /// この塊の読み手がまとめて読む、後の ICC の塊 (ファイルの順)。
-    #[save(7, absent = Vec::new())]
     pub(super) later: Vec<Later>,
     /// Exif の APP1 の塊なら、TIFF の中身を読む順。
-    #[save(8, absent = None)]
     pub(super) exif: Option<Plan>,
     /// Photoshop の APP13 の塊なら、長さの語と先頭の後に読む順 (位置は塊の印から)。
-    #[save(9, absent = None)]
     pub(super) photoshop: Option<Plan>,
     /// XMP の APP1 の塊なら、XMP の中身の大きさ。
-    #[save(10, absent = None)]
     pub(super) xmp: Option<u32>,
     /// XMP の読み手が断る中身なら、その読みの順と答え。
-    #[save(11, absent = None)]
     pub(super) reading: Option<xmp::Reading>,
 }
 

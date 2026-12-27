@@ -5,12 +5,9 @@ use super::*;
 /// 位置によって答えの変わる変換。
 #[derive(Clone, Debug, Save)]
 pub(super) struct Placed {
-    #[save(1)]
     pub(super) read: Read,
-    #[save(2)]
     pub(super) style: Style,
     /// 透明にする画素の透明度の上限 (含まない) と、その値。
-    #[save(3)]
     pub(super) clear: Option<(u8, u8)>,
 }
 

@@ -24,7 +24,6 @@ mod work;
 /// oleaut32 の状態 (プロセスの [`sake::win::Windows`] の一部)。
 #[derive(Debug, Default, Save)]
 pub struct Oleaut32 {
-    #[save(1)]
     pub(crate) pictures: picture::Pictures,
 }
 

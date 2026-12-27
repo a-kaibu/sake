@@ -6,13 +6,10 @@ use sake_save::Save;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Item {
     /// 文字。
-    #[save(1)]
     pub(super) text: Vec<u8>,
     /// 像の番号。
-    #[save(2)]
     pub(super) image: u32,
     /// 利用者の値。
-    #[save(3)]
     pub(super) param: u32,
 }
 
@@ -20,19 +17,14 @@ pub(super) struct Item {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Tab {
     /// 見出し (並びの順)。
-    #[save(1)]
     pub(super) items: Vec<Item>,
     /// 選んだ見出しの位置。
-    #[save(2)]
     pub(super) selected: u32,
     /// WM_SETFONT で覚えたフォント (0 は既定のフォント)。
-    #[save(3)]
     pub(super) font: u32,
     /// Common-Controls 6 の manifest のあるプロセスのタブか。
-    #[save(4, absent = false)]
     pub(super) themed: bool,
     /// 最後に描いた見出しの長方形 (クライアント)。描いた後で見出しかフォントが替われば空。
-    #[save(5, absent = Vec::new())]
     drawn: Vec<[i32; 4]>,
 }
 

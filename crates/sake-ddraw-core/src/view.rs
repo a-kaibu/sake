@@ -9,10 +9,8 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Window {
     /// 描く範囲: 左・上・幅・高さ (画素)。
-    #[save(1)]
     pub area: [u32; 4],
     /// 切り取る箱: 左・上・幅・高さ・最小の深度・最大の深度のビット (D3DVIEWPORT2)。
-    #[save(2)]
     pub clip: [u32; 6],
 }
 
@@ -172,13 +170,10 @@ pub fn lamp(words: &[u32]) -> Option<[u32; 26]> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum MaterialVersion {
     /// IDirect3DMaterial。
-    #[save(1)]
     First,
     /// IDirect3DMaterial2。
-    #[save(2)]
     Second,
     /// IDirect3DMaterial3。
-    #[save(3)]
     Third,
 }
 

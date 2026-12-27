@@ -22,10 +22,8 @@ const LONGEST: u32 = 124;
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Head {
     /// 読んだ、ファイルの先頭からのバイト。
-    #[save(1)]
     pub(super) bytes: Vec<u8>,
     /// ファイルの見出しの読みが失敗した。
-    #[save(2)]
     pub(super) broken: bool,
 }
 

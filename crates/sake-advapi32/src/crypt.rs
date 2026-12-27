@@ -73,46 +73,33 @@ const HP_HASHSIZE: u32 = 4;
 #[derive(Clone, Debug, Save)]
 enum Held {
     /// 提供者。
-    #[save(1)]
     Provider,
     /// 提供者 `provider` のハッシュ。
-    #[save(2)]
     Hash {
         /// 作った提供者のハンドル。
-        #[save(1)]
         provider: u32,
         /// 取っているハッシュ。
-        #[save(2)]
         hashing: Hashing,
     },
     /// 提供者 `provider` の RC4 の鍵。
-    #[save(3)]
     Key {
         /// 作った提供者のハンドル。
-        #[save(1)]
         provider: u32,
         /// 鍵と暗号の列。
-        #[save(2)]
         key: Box<Rc4Key>,
     },
     /// 提供者 `provider` の RSA の公開鍵。
-    #[save(4)]
     PublicKey {
         /// 作った提供者のハンドル。
-        #[save(1)]
         provider: u32,
         /// 公開鍵。
-        #[save(2)]
         key: RsaPublic,
     },
     /// 提供者 `provider` の RSA の鍵の組。
-    #[save(5)]
     PrivateKey {
         /// 作った提供者のハンドル。
-        #[save(1)]
         provider: u32,
         /// 鍵の組。
-        #[save(2)]
         key: RsaPrivate,
     },
 }
@@ -121,10 +108,8 @@ enum Held {
 #[derive(Debug, Default, Save)]
 struct Container {
     /// 鍵交換の鍵。
-    #[save(1)]
     exchange: Option<RsaPrivate>,
     /// 署名の鍵。
-    #[save(2)]
     signature: Option<RsaPrivate>,
 }
 
@@ -152,19 +137,14 @@ enum AnyKey<'a> {
 #[derive(Debug, Default, Save)]
 pub struct Crypt {
     /// 開いているもの (ハンドルの値で引く)。閉じた値は使い直さない。
-    #[save(1)]
     held: BTreeMap<u32, Held>,
     /// 今までに開いた数。
-    #[save(2)]
     opened: u32,
     /// CryptCreateHash か CryptImportKey が一度でも成功したか (プロセスの最初の一度だけが最後のエラーを 0 にする)。
-    #[save(3)]
     hashed: bool,
     /// 今までに渡した乱数の塊の数。
-    #[save(4)]
     randoms: u64,
     /// 提供者のハンドルごとの鍵の入れ物。
-    #[save(5, absent = BTreeMap::new())]
     containers: BTreeMap<u32, Container>,
 }
 

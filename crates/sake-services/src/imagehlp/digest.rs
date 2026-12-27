@@ -29,19 +29,14 @@ pub static APIS: [Api; 1] = [api!(Imagehlp, "ImageGetDigestStream", portable dig
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Feeding {
     /// 呼ぶ関数。
-    #[save(1)]
     sink: u32,
     /// 関数へ渡す DIGEST_HANDLE。
-    #[save(2)]
     handle: u32,
     /// 残りのバイト列 (後ろから呼ぶ)。
-    #[save(3)]
     rest: Vec<Vec<u8>>,
     /// 最後まで並べられたか。
-    #[save(4)]
     complete: bool,
     /// 呼んでいるバイト列のブロック。
-    #[save(5)]
     block: u32,
 }
 

@@ -31,10 +31,8 @@ sake::word_args! {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Target {
     /// ウィンドウ (スレッドのホットキーは無し)。
-    #[save(1)]
     pub window: Option<Hwnd>,
     /// 登録したスレッド。
-    #[save(2)]
     pub thread: ThreadId,
 }
 

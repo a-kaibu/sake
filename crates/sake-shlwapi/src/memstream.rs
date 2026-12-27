@@ -83,16 +83,12 @@ const FIRST_CAPACITY: u32 = 64;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Data {
     /// ヒープのブロック。
-    #[save(1)]
     block: u32,
     /// ブロックの大きさ。
-    #[save(2)]
     capacity: u32,
     /// 中身の長さ。
-    #[save(3)]
     length: u32,
     /// 分け合う流れの数。
-    #[save(4)]
     sharers: u32,
 }
 
@@ -100,16 +96,12 @@ struct Data {
 #[derive(Debug, Default, Save)]
 pub(super) struct MemStreams {
     /// 流れの番地から、中身の番号へ。
-    #[save(1)]
     streams: Counted<u32>,
     /// 流れの番地から、位置へ。
-    #[save(2)]
     positions: sake_ordered::BTreeMap<u32, u32>,
     /// 中身の番号から、中身へ。
-    #[save(3)]
     data: sake_ordered::BTreeMap<u32, Data>,
     /// 次の中身の番号。
-    #[save(4)]
     next: u32,
 }
 

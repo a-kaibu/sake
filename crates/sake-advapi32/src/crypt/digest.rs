@@ -13,10 +13,8 @@ const CALG_SHA1: u32 = 0x8004;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Algorithm {
     /// CALG_MD5。
-    #[save(1)]
     Md5,
     /// CALG_SHA1。
-    #[save(2)]
     Sha1,
 }
 
@@ -72,21 +70,17 @@ impl Algorithm {
 #[derive(Clone, Debug, Save)]
 enum State {
     /// データを足せる。
-    #[save(1)]
-    Open(#[save(1)] Running),
+    Open(Running),
     /// 値を取り出した (もうデータを足せない)。
-    #[save(2)]
-    Done(#[save(1)] Vec<u8>),
+    Done(Vec<u8>),
 }
 
 /// 一つのハッシュ。
 #[derive(Clone, Debug, Save)]
 pub(super) struct Hashing {
     /// 種類。
-    #[save(1)]
     algorithm: Algorithm,
     /// 計算の状態。
-    #[save(2)]
     state: State,
 }
 

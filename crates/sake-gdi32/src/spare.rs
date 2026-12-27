@@ -9,11 +9,9 @@ use super::{Device, Format};
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Spare {
     /// 全て 0。
-    #[save(1)]
     Zero,
     /// 画素ごとの値。
-    #[save(2)]
-    Kept(#[save(1)] Vec<u8>),
+    Kept(Vec<u8>),
 }
 
 /// 色の並び `colors` と上の 8 ビットの並び `tops` (無ければ全て 0) を、32 ビットの値にして `out` の後ろに足す。

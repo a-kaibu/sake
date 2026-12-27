@@ -64,25 +64,18 @@ const VOLUME_FLOOR: i32 = -10_000;
 #[derive(Clone, Copy, Debug, Default, Save)]
 pub struct Graph {
     /// 読み込んだ音楽の流れと再生。
-    #[save(1)]
     pub(super) song: Option<(SoundStream, Playback)>,
     /// 最後に頼まれた音量。
-    #[save(2)]
     volume: i32,
     /// GetEventHandle のイベント。
-    #[save(3, absent = None)]
     pub(super) lamp: Option<Lamp>,
     /// SetNotifyFlags の旗 (AM_MEDIAEVENT_NONOTIFY は 1)。
-    #[save(4, absent = 0)]
     pub(super) flags: u32,
     /// EC_CLOCK_CHANGED を出したか。
-    #[save(5, absent = false)]
     pub(super) clocked: bool,
     /// SetNotifyWindow の宛先。
-    #[save(6, absent = None)]
     pub(super) window: Option<events::Window>,
     /// 終わりの時刻にメッセージを投函するスレッドと、それを起こす印。
-    #[save(7, absent = None)]
     pub(super) service: Option<(ThreadId, ObjectId)>,
 }
 
@@ -125,13 +118,10 @@ impl Graph {
 #[derive(Debug, Default, Save)]
 pub(super) struct Songs {
     /// 音楽のファイルの中身 (流れごと)。
-    #[save(1)]
     files: BTreeMap<SoundStream, Vec<u8>>,
     /// 読み込み中のファイルを頼んだフィルタグラフのポインタ (要求の番号ごと、[`super::READS`])。
-    #[save(2)]
     reads: BTreeMap<IoId, u32>,
     /// 作った流れの数。
-    #[save(3)]
     made: u32,
 }
 

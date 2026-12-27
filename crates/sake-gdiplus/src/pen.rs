@@ -27,13 +27,10 @@ pub static APIS: [Api; 2] = [
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Pen {
     /// 色 (ARGB)。
-    #[save(1)]
     color: u32,
     /// 太さ。確かめないので、負の数も NaN もある。
-    #[save(2)]
     width: Real,
     /// 太さの単位 (`GpUnit`)。
-    #[save(3)]
     unit: u32,
 }
 

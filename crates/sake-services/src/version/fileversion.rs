@@ -125,19 +125,14 @@ pub(super) fn checked(api: &'static str, bytes: Vec<u8>) -> Result<Vec<u8>, End>
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Query {
     /// 大きさ (GetFileVersionInfoSizeA・W)。
-    #[save(1)]
     Size,
     /// 中身 (GetFileVersionInfoA・W)。
-    #[save(2)]
     Info {
         /// 名前の文字。
-        #[save(1)]
         chars: Chars,
         /// 入れ物の大きさ。
-        #[save(2)]
         size: u32,
         /// 入れ物。
-        #[save(3)]
         data: u32,
     },
 }

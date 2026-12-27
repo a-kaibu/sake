@@ -39,10 +39,8 @@ use sake::win::ole32::com::guid;
 #[derive(Debug, Save)]
 pub(crate) struct Object {
     /// 参照の数。
-    #[save(1)]
     pub(crate) refs: u32,
     /// 種類と状態。
-    #[save(2)]
     pub(crate) kind: Kind,
 }
 
@@ -50,41 +48,30 @@ pub(crate) struct Object {
 #[derive(Debug, Save)]
 pub(crate) enum Kind {
     /// IDirectSound。
-    #[save(1)]
-    Device(#[save(1)] Device),
+    Device(Device),
     /// IDirectSound の IUnknown — 実機は本体とは別のポインタを返す (dsound.golden の qi-unk-same=0)。
     /// 参照の数は別に数える。
-    #[save(2)]
     DeviceUnknown {
         /// IDirectSound のオブジェクト。
-        #[save(1)]
         device: u32,
         /// 装置の参照を一つ持つか (CoCreateInstance が IID_IUnknown で作った装置は、この facade だけが支える)。
-        #[save(2)]
         holds: bool,
     },
     /// IDirectSoundBuffer。
-    #[save(3)]
-    Buffer(#[save(1)] Box<Buffer>),
+    Buffer(Box<Buffer>),
     /// IDirectSoundBuffer の IUnknown — 本体とは別のポインタ (dsound.golden の buf-unk-same=0)。
-    #[save(4)]
     BufferUnknown {
         /// IDirectSoundBuffer のオブジェクト。
-        #[save(1)]
         buffer: u32,
     },
     /// IDirectSoundNotify。
-    #[save(5)]
     Notify {
         /// 通知する IDirectSoundBuffer のオブジェクト。
-        #[save(1)]
         buffer: u32,
     },
     /// IDirectSoundNotify の IUnknown。
-    #[save(6)]
     NotifyUnknown {
         /// IDirectSoundNotify のオブジェクト。
-        #[save(1)]
         notify: u32,
     },
 }
@@ -95,10 +82,8 @@ pub(crate) enum Kind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Version {
     /// DirectSoundCreate の装置。
-    #[save(1)]
     Seven,
     /// DirectSoundCreate8 の装置。
-    #[save(2)]
     Eight,
 }
 
@@ -116,14 +101,11 @@ impl Kind {
 #[derive(Debug, Default, Save)]
 pub struct Dsound {
     /// COM の区画の番地からオブジェクトへ。
-    #[save(1)]
     pub(crate) objects: BTreeMap<u32, Object>,
     /// 通知のスレッドからバッファのオブジェクトへ。
-    #[save(2)]
     pub(crate) services: BTreeMap<ThreadId, (u32, ObjectId)>,
     /// 書き込み位置からの錠がこのプロセスで一度でも成功したか。成功するまで、失敗する書き込み位置からの錠は最後のエラーを
     /// ERROR_SXS_KEY_NOT_FOUND にする (guest/dsoundrandom.golden の early と late、dslock.golden の from_cursor)。
-    #[save(3, absent = false)]
     pub(crate) cursor_locked: bool,
 }
 

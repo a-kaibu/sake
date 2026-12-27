@@ -11,10 +11,8 @@ const LOCAL_SERVER: u32 = 4;
 #[derive(Debug, Default, Save)]
 pub struct Classes {
     /// 表。
-    #[save(1)]
     pub table: Table,
     /// 表の登録をしたスレッド。
-    #[save(2)]
     pub owner: Option<ThreadId>,
 }
 
@@ -36,10 +34,8 @@ impl Classes {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
 pub struct Instance {
     /// 求める IID の番地。
-    #[save(1)]
     pub iid: u32,
     /// 出力先。
-    #[save(2)]
     pub out: u32,
 }
 
@@ -47,10 +43,8 @@ pub struct Instance {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
 pub enum After {
     /// S_OK を返す (CoRevokeClassObject)。
-    #[save(1)]
     Answer,
     /// エラーの情報を手放す (最後の CoUninitialize)。
-    #[save(2)]
     LetGo,
 }
 
@@ -58,13 +52,10 @@ pub enum After {
 #[derive(Debug, Clone, PartialEq, Eq, Save)]
 pub struct Revocation {
     /// 今取り消しているオブジェクト。
-    #[save(1)]
     pub object: u32,
     /// この後に取り消すオブジェクト (後ろから取る)。
-    #[save(2)]
     pub later: Vec<u32>,
     /// 全て取り消した後。
-    #[save(3)]
     pub after: After,
 }
 
@@ -72,88 +63,62 @@ pub struct Revocation {
 #[derive(Debug, Clone, PartialEq, Eq, Save)]
 pub enum Step {
     /// 取り出すオブジェクトを AddRef した。
-    #[save(1)]
     Held {
         /// クラスのオブジェクト。
-        #[save(1)]
         object: u32,
         /// 求める IID の番地 (インスタンスを作るときは使わない)。
-        #[save(2)]
         iid: u32,
         /// CoGetClassObject の出力先 (インスタンスを作るときは使わない)。
-        #[save(3)]
         out: u32,
         /// 作るインスタンス。
-        #[save(4)]
         instance: Option<Instance>,
     },
     /// QueryInterface を頼んだ。
-    #[save(2)]
     Asked {
         /// クラスのオブジェクト。
-        #[save(1)]
         object: u32,
         /// 作るインスタンス。
-        #[save(2)]
         instance: Option<Instance>,
     },
     /// 取り出しの AddRef を Release した。
-    #[save(3)]
     Gotten {
         /// QueryInterface の答え。
-        #[save(1)]
         answer: u32,
         /// 取り出した口 (インスタンスを作るとき)。
-        #[save(2)]
         factory: u32,
         /// 作るインスタンス。
-        #[save(3)]
         instance: Option<Instance>,
     },
     /// CreateInstance を呼んだ。
-    #[save(4)]
     Made {
         /// Release する IClassFactory。
-        #[save(1)]
         factory: u32,
     },
     /// 最後の関数が戻った。最後のエラーを置いて `answer` を返す。
-    #[save(5)]
     Finished {
         /// 関数の答え。
-        #[save(1)]
         answer: u32,
     },
     /// REGCLS_AGILE の口を尋ねた。
-    #[save(6)]
     Agile {
         /// クラスのオブジェクト。
-        #[save(1)]
         object: u32,
         /// IMarshal も尋ね終えた。
-        #[save(2)]
         marshal: bool,
     },
     /// 取り消すオブジェクトに IMarshal を尋ねた。
-    #[save(7)]
-    Marshals(#[save(1)] Box<Revocation>),
+    Marshals(Box<Revocation>),
     /// 取り消すオブジェクトに IUnknown を尋ねた。
-    #[save(8)]
-    Identity(#[save(1)] Box<Revocation>),
+    Identity(Box<Revocation>),
     /// IUnknown の参照を Release した。
-    #[save(9)]
-    Unasked(#[save(1)] Box<Revocation>),
+    Unasked(Box<Revocation>),
     /// 登録の参照を Release した。
-    #[save(10)]
-    Dropped(#[save(1)] Box<Revocation>),
+    Dropped(Box<Revocation>),
     /// 終わるアパートメントのドラッグして落とす先を Release した。
-    #[save(11)]
     Disconnected {
         /// まだ Release していない先 (後ろから呼ぶ)。
-        #[save(1)]
         rest: Vec<u32>,
         /// 最後の CoUninitialize か。
-        #[save(2)]
         last: bool,
     },
 }

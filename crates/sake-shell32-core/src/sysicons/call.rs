@@ -41,13 +41,10 @@ impl Ask for MakeList {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Answering {
     /// SHFILEINFOW の番地。
-    #[save(1)]
     info: u32,
     /// 一覧の中の番号。
-    #[save(2)]
     index: u32,
     /// 答えた後に書く最後のエラー。
-    #[save(3)]
     error: Option<WinError>,
 }
 
@@ -128,6 +125,6 @@ impl Operation for GetFileInfoW {
         for (address, bytes) in writes(Va::new(info), index) {
             view.guest.write(address, &bytes)?;
         }
-        Ok(Step::Done(Answer { value: list, error }))
+        Ok(Step::Done(Answer { value: list, error, upper: None }))
     }
 }

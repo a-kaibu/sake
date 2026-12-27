@@ -13,10 +13,8 @@ mod tests;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Selection {
     /// 始め。
-    #[save(1)]
     from: u32,
     /// 終わり。
-    #[save(2)]
     to: u32,
 }
 

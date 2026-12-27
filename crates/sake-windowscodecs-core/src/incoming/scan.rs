@@ -84,31 +84,22 @@ pub enum Pulled {
 #[derive(Clone, Debug, Save)]
 pub struct Stream {
     /// 流れの先頭から読んだバイト。
-    #[save(1)]
     bytes: Vec<u8>,
     /// 解読の進み。
-    #[save(2)]
     consumed: Consumed,
     /// 上から写し終えた行の数。
-    #[save(3)]
     rows: u32,
     /// 流れが終わりまで届いた。
-    #[save(4)]
     ended: bool,
     /// 読みが失敗したので、次の写しは初めから読む。
-    #[save(5)]
     lost: bool,
     /// 先頭へ移る呼び出しの答えを待っている。
-    #[save(6)]
     moving: bool,
     /// 流れの大きさ。
-    #[save(7)]
     size: u64,
     /// 写しの下の端。
-    #[save(8)]
     bottom: u32,
     /// 解読している割合。違う割合の写しは、先頭へ移って初めから読む。
-    #[save(9, absent = Shrink::Whole)]
     shrink: Shrink,
     /// 読んだ中身の絵と、作ったときの中身の長さ。
     #[save(skip = None)]

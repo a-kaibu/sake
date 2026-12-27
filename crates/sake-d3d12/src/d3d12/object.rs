@@ -54,28 +54,20 @@ const FACES: usize = 3;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Kind {
     /// 検査の層 (ID3D12Debug)。
-    #[save(1)]
     Debug,
     /// ID3D12Tools。
-    #[save(2)]
     Tools,
     /// 装置が外れたときの記録の設定。
-    #[save(3)]
     Removed,
     /// SDK の版の設定。
-    #[save(4)]
     Sdk,
     /// 装置の工場。
-    #[save(5)]
     Factory,
     /// 装置。
-    #[save(6)]
     Device,
     /// 根の署名の読み手 (古い形)。
-    #[save(7)]
     Reader,
     /// 根の署名の読み手 (版を選べる形)。
-    #[save(8)]
     VersionedReader,
 }
 
@@ -223,13 +215,10 @@ impl Kind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Described {
     /// 塊の版。
-    #[save(1)]
     pub(super) own: Version,
     /// 記述を置いたヒープのブロック。
-    #[save(2)]
     pub(super) block: u32,
     /// 版 1.0・1.1・1.2 の D3D12_VERSIONED_ROOT_SIGNATURE_DESC の番地。
-    #[save(3)]
     pub(super) at: [u32; 3],
 }
 
@@ -237,16 +226,12 @@ pub(super) struct Described {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Object {
     /// 種類。
-    #[save(1)]
     pub(super) kind: Kind,
     /// ポインタの番地 ([`Kind::faces`] の順、無い所は 0)。
-    #[save(2)]
     faces: [u32; FACES],
     /// 読み手の持つ記述 (他の種類は `None`)。
-    #[save(3)]
     pub(super) described: Option<Described>,
     /// 外れた装置か (実験の機能の切り替えで外れる)。
-    #[save(4, absent = false)]
     pub(super) removed: bool,
 }
 

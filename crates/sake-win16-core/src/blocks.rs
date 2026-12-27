@@ -17,22 +17,17 @@ use crate::system::System;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Piece {
     /// 頭の番地。
-    #[save(1)]
     pub base: Va,
     /// バイト数。
-    #[save(2)]
     pub size: u32,
     /// 動かせる (ハンドルはセレクターの最下位を落とした値)。
-    #[save(3)]
     pub movable: bool,
     /// 錠の数。
-    #[save(4)]
     pub locks: u8,
 }
 
 /// 大域ヒープの塊 (鍵は頭のセレクター)。
 #[derive(Debug, Default, Save)]
-#[save(transparent)]
 pub struct Global(BTreeMap<u16, Piece>);
 
 /// 新しい塊にする領域。

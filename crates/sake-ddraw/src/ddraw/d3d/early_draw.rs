@@ -47,22 +47,16 @@ const LATER: usize = 136;
 #[derive(Debug, Save)]
 pub(crate) struct Batch {
     /// 図形の種類。
-    #[save(1)]
     kind: u32,
     /// 頂点の形。
-    #[save(2)]
     fvf: u32,
     /// 頂点の数。
-    #[save(3)]
     count: u32,
     /// 頂点の並び。
-    #[save(4)]
     bytes: Vec<u8>,
     /// 始めたときの旗。
-    #[save(6, absent = 0)]
     flags: u32,
     /// BeginIndexed で始めた組の索引。Begin の組には無い。
-    #[save(5)]
     picks: Option<Vec<u16>>,
 }
 

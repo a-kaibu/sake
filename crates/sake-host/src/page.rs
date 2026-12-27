@@ -8,26 +8,20 @@ use kome::Instant;
 
 /// HTML の部品の識別 (部品のウィンドウのハンドル)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct PageView(pub u32);
 
 /// 部品の場所。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct PagePlace {
     /// 画面の座標の左上。
-    #[save(1)]
     pub left: i32,
     /// 画面の座標の左上。
-    #[save(2)]
     pub top: i32,
     /// 幅。
-    #[save(3)]
     pub width: u32,
     /// 高さ。
-    #[save(4)]
     pub height: u32,
     /// 祖先を含めて見えるか。
-    #[save(5)]
     pub shown: bool,
 }
 

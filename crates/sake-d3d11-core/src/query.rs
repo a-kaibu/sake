@@ -7,16 +7,12 @@ use sake_save::Save;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Query {
     /// 種類 (D3D11_QUERY)。
-    #[save(1)]
     pub kind: u32,
     /// その他の旗 (D3D11_QUERY_MISC_FLAG)。
-    #[save(2)]
     pub misc: u32,
     /// 進み方。
-    #[save(3)]
     progress: Progress,
     /// 使う文脈の種類 (D3D11_CONTEXT_TYPE)。
-    #[save(4, absent = 0)]
     pub context: u32,
 }
 
@@ -24,11 +20,9 @@ pub struct Query {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Progress {
     /// End の前か、Begin と End の間。
-    #[save(1)]
     Open,
     /// End の後 (End の時の 100 ns の時計)。
-    #[save(2)]
-    Ended(#[save(1)] u64),
+    Ended(u64),
 }
 
 /// 種類 `kind` の答えのバイト数。

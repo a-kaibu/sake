@@ -96,13 +96,10 @@ impl Ask for Request {
 #[derive(Clone, Debug, Save)]
 pub struct Next {
     /// スプライト (0 は最後に作ったもの)。
-    #[save(1)]
     pub sprite: u32,
     /// 戻った後にすること。
-    #[save(2)]
     pub after: After,
     /// 関数の答え。
-    #[save(3)]
     pub answer: u32,
 }
 

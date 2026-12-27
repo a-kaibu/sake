@@ -31,42 +31,30 @@ const STACK_ARGS: u64 = 40;
 #[derive(Debug, Save)]
 pub(super) enum Level {
     /// 32 ビットの関数の中。`esp` は呼ぶ前の 32 ビットのスタック。
-    #[save(1)]
     Flat {
         /// 戻ったときの続き。
-        #[save(1)]
         after: After,
         /// 呼ぶ前の 32 ビットのスタック。
-        #[save(2)]
         esp: u32,
     },
     /// 32 ビットの関数が呼んだ x64 の手続きの中。戻るまで、外側の x64 のコードの止まった所を持つ。
-    #[save(2)]
     Called {
         /// 止まった番地。
-        #[save(1)]
         rip: u64,
         /// 止まったときのスタック。
-        #[save(2)]
         rsp: u64,
         /// ウィンドウの手続きのように、答えが番地の幅の符号つきの値の呼び出しか。
-        #[save(3, absent = false)]
         signed: bool,
     },
     /// 例外か終わり。x64 のコードへは戻らない。
-    #[save(3)]
     Leaving,
     /// ベクタ化された例外のハンドラの中 ([`super::exception`])。
-    #[save(4)]
     Vectored {
         /// 呼んでいる登録の番号。
-        #[save(1)]
         number: u32,
         /// 渡した EXCEPTION_POINTERS の番地。
-        #[save(2)]
         pointers: u64,
         /// 配っている例外。
-        #[save(3)]
         exception: crate::end::Exception,
     },
 }
@@ -75,28 +63,21 @@ pub(super) enum Level {
 #[derive(Debug, Save)]
 pub(super) enum After {
     /// スレッドの初めの、32 ビットの仕事が済んだ。
-    #[save(1)]
     Start {
         /// x64 の `(start, parameter)`。初めの仕事の中で呼ぶ x64 の DllMain がレジスタを使うので、走り始める前に置き直す。
-        #[save(1, absent = None)]
         entry: Option<(Va, Va)>,
     },
     /// API が戻った。答えと写しを広げて返す。
-    #[save(2)]
     Api {
         /// 関数。
-        #[save(1)]
         wide: Box<Wide>,
         /// 写しと、その 32 ビットのスタックでの番地。
-        #[save(2)]
         copies: Vec<(Copy, Va)>,
     },
     /// 両方の幅の引数を受ける関数が戻った。EDX:EAX を RAX にする。
-    #[save(3)]
     Portable,
     /// 両方の幅の引数を受ける関数の行が戻った ([`portable_answer`] の値を RAX にする)。
-    #[save(4)]
-    PortableRow(#[save(1)] &'static Api),
+    PortableRow(&'static Api),
 }
 
 /// 両方の幅の引数を受ける関数の行 `spec` が `returned` で戻ったときの RAX。32 ビットのプログラムも呼ぶ行は、型情報の表の答えの種類の通りに
@@ -341,7 +322,7 @@ impl Windows {
     /// - 失敗: 変えうる env, self — 32 ビットのスタックへ書いた後で止まる
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, &Cpu, &Api) -> Result<(), End>)]
     fn call_portable(&mut self, env: &mut Env<'_>, thread: ThreadId, cpu: &Cpu, spec: &'static Api) -> Result<(), End> {
-        let count = usize::from(spec.args);
+        let count = usize::from(spec.wide_args);
         let stack = match self.spilled_values(env, cpu, call::stacked(count))? {
             Ok(stack) => stack,
             Err(fault) => return self.raise(env, thread, access_violation(near(cpu.rip, cpu.rip)?, fault)),

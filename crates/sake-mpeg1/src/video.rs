@@ -28,10 +28,8 @@ pub use self::times::last_shown;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Picture {
     /// 画素。
-    #[save(1)]
     pub frame: Rc<Frame>,
     /// 見せる時刻。この絵が、時刻のある組で始まる最初の絵でなければ `None`。
-    #[save(2)]
     pub start: Option<Ticks>,
 }
 
@@ -39,10 +37,8 @@ pub struct Picture {
 #[derive(Clone, Debug, Default, Save)]
 struct References {
     /// 前の参照の絵。
-    #[save(1)]
     past: Option<Picture>,
     /// 後の参照の絵。まだ見せていない。
-    #[save(2)]
     future: Option<Picture>,
 }
 
@@ -59,18 +55,12 @@ impl References {
 /// 映像の復号器。
 #[derive(Clone, Debug, Save)]
 pub struct Video {
-    #[save(1)]
     stream: Vec<u8>,
     /// 次に見る開始符号の位置。
-    #[save(2)]
     at: usize,
-    #[save(3)]
     marks: Marks,
-    #[save(4)]
     sequence: Sequence,
-    #[save(5)]
     tables: Tables,
-    #[save(6)]
     references: References,
 }
 

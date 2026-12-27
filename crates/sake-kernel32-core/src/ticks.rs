@@ -11,7 +11,6 @@ use kome::Instant;
 /// プロセスの時計の分解能の要求 (`timeBeginPeriod` の数から `timeEndPeriod` の数を引いた数、分解能ごと)。
 /// 待ち (Sleep・WaitForSingleObject) が解ける時計の割り込みの間隔を決めるので、DLL に属さずプロセスの核に置く。
 #[derive(Debug, Default, Save)]
-#[save(transparent)]
 pub struct Periods(BTreeMap<NonZeroU32, u32>);
 
 impl Periods {

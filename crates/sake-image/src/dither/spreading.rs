@@ -6,13 +6,10 @@ use super::*;
 #[derive(Clone, Debug, Save)]
 pub(super) struct Spreading {
     /// 最も近い色の表。
-    #[save(1)]
     pub(super) nearest: Nearest,
     /// 番目から色への表。
-    #[save(2)]
     pub(super) colors: Vec<Pixel>,
     /// 灰色へ変えるなら、その曲線。
-    #[save(3)]
     pub(super) gray: Option<Box<Curve>>,
 }
 

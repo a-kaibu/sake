@@ -108,10 +108,8 @@ pub fn image<W: Widen>(resources: &[Resource], ansi: &W) -> Option<(Vec<u8>, Res
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Stored {
     /// イメージの基底からの位置。
-    #[save(1)]
     pub rva: u32,
     /// バイト数。
-    #[save(2)]
     pub len: u32,
 }
 
@@ -137,10 +135,8 @@ pub const fn place(base: Va, info: u32) -> Option<u32> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Loaded {
     /// 塊のハンドル。
-    #[save(1)]
     handle: u32,
     /// 読み込んで返していない回数。
-    #[save(2)]
     users: u32,
 }
 
@@ -148,10 +144,8 @@ struct Loaded {
 #[derive(Debug, Default, Save)]
 pub struct Loadable {
     /// HRSRC の指す位置 (イメージの基底から) ごとの、ファイルのままの中身。
-    #[save(1)]
     stored: BTreeMap<u32, Stored>,
     /// HRSRC の指す位置ごとの、読み込んだ塊。
-    #[save(2)]
     loaded: BTreeMap<u32, Loaded>,
 }
 

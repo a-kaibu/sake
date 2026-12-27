@@ -49,58 +49,40 @@ pub(super) fn whole(value: u32) -> Real {
 #[derive(Debug, Default, Save)]
 pub(super) struct Objects {
     /// 行列。
-    #[save(1)]
     matrices: BTreeMap<u32, Matrix>,
     /// 道。
-    #[save(2)]
     paths: BTreeMap<u32, Path>,
     /// 筆。
-    #[save(3)]
     brushes: BTreeMap<u32, Brush>,
     /// 線の端。
-    #[save(4)]
     caps: BTreeMap<u32, Cap>,
     /// 線を引くペン。
-    #[save(5)]
     pens: BTreeMap<u32, Pen>,
     /// 領域。
-    #[save(6)]
     regions: BTreeMap<u32, Region>,
     /// 文字の並べ方。
-    #[save(7)]
     formats: BTreeMap<u32, Format>,
     /// 絵。
-    #[save(8)]
     images: BTreeMap<u32, Image>,
     /// 描く先。
-    #[save(9)]
     graphics: BTreeMap<u32, Graphics>,
     /// 書体の族。
-    #[save(10)]
     families: BTreeMap<u32, Family>,
     /// 族の集まり。
-    #[save(11)]
     collections: BTreeMap<u32, Collection>,
     /// フォント。
-    #[save(12)]
     fonts: BTreeMap<u32, Font>,
     /// 渡した機械の族のポインタ (一覧の番号ごと)。
-    #[save(13)]
     pub(super) lent: BTreeMap<usize, u32>,
     /// 渡した機械の書体の集まりのポインタ。
-    #[save(14)]
     pub(super) installed: Option<u32>,
     /// 渡した共有の並べ方のポインタ。
-    #[save(15)]
     generics: BTreeMap<Generic, u32>,
     /// これまでに渡した物の数。
-    #[save(16)]
     made: u32,
     /// これまでに配った、保存と入れ物の番号の数。
-    #[save(17, absent = 0)]
     states: u32,
     /// `ImageAttributes`。
-    #[save(18, absent = BTreeMap::new())]
     attributes: BTreeMap<u32, Attributes>,
 }
 

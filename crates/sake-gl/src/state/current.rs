@@ -8,25 +8,18 @@ use crate::raster::Raster;
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Current {
     /// 色。
-    #[save(1)]
     pub color: [f32; 4],
     /// 色の番号。
-    #[save(2)]
     pub index: f32,
     /// 法線。
-    #[save(3)]
     pub normal: [f32; 3],
     /// テクスチャの座標。
-    #[save(4)]
     pub coords: [f32; 4],
     /// 辺の印 (glEdgeFlag のバイトのまま。0 でなければ辺)。
-    #[save(5)]
     pub edge: u8,
     /// ラスタの位置。
-    #[save(6)]
     pub raster: Raster,
     /// 単位 1 のテクスチャの座標 ([`Current::coords`] は単位 0)。
-    #[save(7, absent = FIRST_COORDS)]
     pub second: [f32; 4],
 }
 

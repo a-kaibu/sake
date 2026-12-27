@@ -10,13 +10,10 @@ const NANOS: u128 = 1_000_000_000;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Sample {
     /// 0x80 を無音とする符号無しの 8 ビット。
-    #[save(1)]
     Unsigned8,
     /// 符号付きの 16 ビット (小さい端から)。
-    #[save(2)]
     Signed16,
     /// 1.0 を最大の振幅とする単精度の浮動小数点 (小さい端から)。
-    #[save(3)]
     Float32,
 }
 
@@ -35,13 +32,9 @@ impl Sample {
 /// PCM の形式 (作るときに確かめる)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Pcm {
-    #[save(1)]
     rate: u32,
-    #[save(2)]
     channels: u16,
-    #[save(3)]
     sample: Sample,
-    #[save(4)]
     block: u16,
 }
 

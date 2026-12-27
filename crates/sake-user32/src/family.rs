@@ -26,23 +26,17 @@ use super::{Encoding, Hwnd};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Family {
     /// 親の無いウィンドウ (持ち主も無い)。
-    #[save(1)]
     Top,
     /// 親の無い、持ち主のあるウィンドウ (WS_CHILD の無い様式で hWndParent を渡したもの)。
-    #[save(2)]
     Owned {
         /// 持ち主 (子でないウィンドウ)。
-        #[save(1)]
         owner: Hwnd,
     },
     /// 子のウィンドウ (WS_CHILD)。
-    #[save(3)]
     Child {
         /// 親。
-        #[save(1)]
         parent: Hwnd,
         /// 子の番号 (GWL_ID)。
-        #[save(2)]
         id: u32,
     },
 }
@@ -51,19 +45,14 @@ pub enum Family {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Role {
     /// ゲストが登録したクラスのウィンドウ。
-    #[save(1)]
     Guest,
     /// システムのクラスの手続きを受け継いだゲストのクラスのウィンドウ (元の手続きが WM_NCCREATE を受けた後、[`super::derived`])。
-    #[save(2)]
-    Derived(#[save(1)] Box<super::derived::Derived>),
+    Derived(Box<super::derived::Derived>),
     /// システムのコントロール (手続きはホストの [`super::control`])。
-    #[save(3)]
-    Control(#[save(1)] super::control::Control),
+    Control(super::control::Control),
     /// ダイアログ (クラス #32770、手続きはホストの DefDlgProcA)。
-    #[save(4)]
-    Dialog(#[save(1)] super::dialog::Modal),
+    Dialog(super::dialog::Modal),
     /// 動画を映すウィンドウ (クラス VideoRenderer、持ち主は動画のスレッド、[`super::screen`])。
-    #[save(5)]
     Screen,
 }
 

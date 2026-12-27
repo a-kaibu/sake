@@ -56,16 +56,11 @@ mod wire {
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout, Save)]
     #[repr(C)]
     pub(crate) struct PixelFormat {
-        #[save(1)]
         pub size: u32,
-        #[save(2)]
         pub flags: u32,
-        #[save(3)]
         pub four_cc: u32,
-        #[save(4)]
         pub bits: u32,
         /// 赤・緑・青・α の位置 (dwRBitMask・dwGBitMask・dwBBitMask・dwRGBAlphaBitMask)。
-        #[save(5)]
         pub masks: [u32; 4],
     }
 
@@ -73,13 +68,9 @@ mod wire {
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout, Save)]
     #[repr(C)]
     pub(crate) struct Caps2 {
-        #[save(1)]
         pub caps: u32,
-        #[save(2)]
         pub caps2: u32,
-        #[save(3)]
         pub caps3: u32,
-        #[save(4)]
         pub caps4: u32,
     }
 

@@ -134,9 +134,7 @@ impl Objref {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Mark {
     /// 控えの番号。
-    #[save(1)]
     pub stub: u64,
     /// 表の旗の受け渡しか。
-    #[save(2)]
     pub table: bool,
 }

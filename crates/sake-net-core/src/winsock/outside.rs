@@ -19,10 +19,8 @@ use super::stream::{Failure, Side};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Dialing {
     /// つなぐ番地。
-    #[save(1)]
     to: Endpoint,
     /// 呼ぶ側に頼んだか。
-    #[save(2)]
     asked: bool,
 }
 
@@ -36,16 +34,12 @@ impl Dialing {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Posted {
     /// 送ったソケットの番号。
-    #[save(1)]
     pub(super) sender: u64,
     /// 宛先。
-    #[save(2)]
     pub(super) to: Endpoint,
     /// 送り手がその宛先に `connect` している。
-    #[save(3)]
     pub(super) connected: bool,
     /// 中身。
-    #[save(4)]
     pub(super) data: Vec<u8>,
 }
 
@@ -53,19 +47,14 @@ pub(super) struct Posted {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub(super) struct Looking {
     /// 引く名前。
-    #[save(1)]
     name: Vec<u8>,
     /// 呼ぶ側に頼んだか。
-    #[save(2)]
     asked: bool,
     /// 引いた IPv4 の番地 (まだなら `None`)。
-    #[save(3)]
     four: Option<Vec<[u8; 4]>>,
     /// 引いた名前に AAAA がある。
-    #[save(4, absent = false)]
     six: bool,
     /// 引いた正しい名前。
-    #[save(5, absent = None)]
     canonical: Option<Vec<u8>>,
 }
 
@@ -100,19 +89,14 @@ impl<O: Copy + Ord> Resolver for Machine<O> {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub(super) struct Outside {
     /// 引き受けていれば、この機械が外へ出るときの番地。
-    #[save(1)]
     pub(super) source: Option<[u8; 4]>,
     /// 返事を待っている接続。鍵はつなぐ側のソケットの番号。
-    #[save(2)]
     pub(super) dials: BTreeMap<u64, Dialing>,
     /// 呼ぶ側が持つ端の番号と、相手のソケットの番号。
-    #[save(3)]
     pub(super) ends: BTreeMap<u64, u64>,
     /// まだ呼ぶ側が受け取っていない伝文。
-    #[save(4)]
     pub(super) letters: Vec<Posted>,
     /// 名前を引く問い。
-    #[save(5, absent = BTreeMap::new())]
     pub(super) lookups: BTreeMap<u64, Looking>,
 }
 

@@ -5,7 +5,7 @@
 use core::num::NonZeroU32;
 
 use kome::{Deadline, Duration, Id, Instant, InstanceId, Kind, Period};
-use crate::{Input, LoadError, Save, Writer, fields, variant};
+use crate::{Input, LoadError, Save, Writer, variant};
 
 impl Save for InstanceId {
     fn save(&self, out: &mut Writer) {
@@ -60,20 +60,20 @@ impl Save for Period {
 impl Save for Deadline {
     fn save(&self, out: &mut Writer) {
         match self {
-            Deadline::At(at) => out.variant(1, |out| out.field(1, at)),
-            Deadline::Never => out.variant(2, |_| {}),
+            Deadline::At(at) => {
+                out.tag(0);
+                at.save(out);
+            }
+            Deadline::Never => out.tag(1),
         }
     }
 
     fn load(input: Input<'_>) -> Result<Deadline, LoadError> {
         let (tag, body) = variant(input)?;
         match tag {
-            1 => {
-                let [at] = fields(body, [1], &[])?;
-                Instant::load(at.ok_or(LoadError::Malformed)?).map(Deadline::At)
-            }
-            2 => <()>::load(body).map(|()| Deadline::Never),
-            0 | 3..=u64::MAX => Err(LoadError::Newer),
+            0 => Instant::load(body).map(Deadline::At),
+            1 => <()>::load(body).map(|()| Deadline::Never),
+            2..=u64::MAX => Err(LoadError::Malformed),
         }
     }
 }

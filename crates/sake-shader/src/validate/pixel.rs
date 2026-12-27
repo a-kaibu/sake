@@ -69,10 +69,8 @@ const fn position(count: usize, at: usize) -> Option<&'static str> {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 struct Temp {
     /// 書いた成分。
-    #[save(1)]
     written: u32,
     /// 今までに入った値の、標本の重なりの深さ。書き直しても減らない (rewrite_ps20)。
-    #[save(2)]
     depth: u32,
 }
 
@@ -80,34 +78,24 @@ struct Temp {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Pixel20 {
     /// 一時レジスタ。
-    #[save(1)]
     temps: [Temp; 12],
     /// 宣言した座標 t の成分。
-    #[save(2)]
     coordinates: [u32; 8],
     /// 宣言した色 v の成分。
-    #[save(3)]
     colors: [u32; 2],
     /// 標本化ごとの、座標の成分 (宣言していなければ 0)。
-    #[save(4)]
     samplers: [u32; 16],
     /// def の決めた定数の集まり。
-    #[save(5)]
     constants: u32,
     /// 色 (oC0) を書いたか。
-    #[save(6)]
     output: bool,
     /// 使った算術の命令の枠。
-    #[save(7)]
     arithmetic: u32,
     /// 標本の命令の数。
-    #[save(8)]
     samples: u32,
     /// 宣言と定義でない命令があったか。
-    #[save(9)]
     body: bool,
     /// 誤った命令の書く先か宣言を、書いたか宣言したことにするか測っていないか。
-    #[save(10)]
     doubtful: bool,
 }
 

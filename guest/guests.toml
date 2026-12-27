@@ -612,6 +612,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipdpi"
+about = "画面と同じ解像度の読み込んだ絵を大きさを指定せずに描く"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipdi"
 about = "GDI+ の GdipDrawImage の画素"
 golden = true
@@ -2341,6 +2347,12 @@ golden = true
 name = "shchange3"
 about = "どの shell32 の呼び出しの後から関連付けの知らせのラストエラーが 0 になるかを子プロセスごとに見るゲスト (`guest/shchange3.c`)。"
 golden = true
+
+[[guest]]
+name = "evtrace"
+about = "追跡のセッションが無いときの ETW の提供者の関数のゲスト (`guest/evtrace.c`)。"
+golden = true
+safeseh = false
 
 [[guest]]
 name = "moveprogress"
@@ -9954,6 +9966,12 @@ machine = "x64"
 [[guest]]
 name = "x64shchange2"
 about = "x64 の SHChangeNotify の関連付けの知らせのゲスト (`guest/x64shchange2.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64evtrace"
+about = "x64 の ETW の提供者の関数のゲスト (`guest/x64evtrace.c`)。"
 golden = true
 machine = "x64"
 

@@ -9,13 +9,10 @@ use sake_save::Save;
 #[derive(Clone, Debug, Default, PartialEq, Save)]
 pub struct Blend {
     /// 声の次の番の終わりから使う音量。
-    #[save(1)]
     waiting: Option<Vec<f32>>,
     /// 使っている音量。まだ番の来ていない声なら `None`。
-    #[save(2)]
     used: Option<Vec<f32>>,
     /// 前の拍で使った音量。
-    #[save(3)]
     before: Option<Vec<f32>>,
 }
 

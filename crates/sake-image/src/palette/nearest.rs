@@ -4,7 +4,6 @@ use super::*;
 
 /// 色の上の 4 ビットずつから、最も近いパレットの番目への表 (赤・緑・青の順に 16 段ずつ)。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub(crate) struct Nearest(pub(super) Vec<u8>);
 
 impl Nearest {

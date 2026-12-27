@@ -86,14 +86,13 @@ fn every_api_and_interface_comes_back_from_a_save() {
     }
 }
 
-/// 書いた形は、後の版でも読めるように変えない。
 #[test]
 fn an_api_is_written_by_its_names() {
     let api = SHELF.find(Dll::Avrt, "AvSetMmThreadCharacteristicsA");
-    let bytes = b"sake\x01\x01\x04avrt\x02\x1dAvSetMmThreadCharacteristicsA";
+    let bytes = b"\x04avrt\x1dAvSetMmThreadCharacteristicsA";
     assert_eq!(read_with::<Option<&'static Api>>(&write(&api), &[&SHELF]), Ok(api));
     assert_eq!(api.map(|api| write(&api)).as_deref(), Some(&bytes[..]));
-    assert_eq!(read_with::<&'static Api>(bytes, &[&Shelf::BASE]), Err(LoadError::Newer), "葉の DLL を入れていないビルド");
+    assert_eq!(read_with::<&'static Api>(bytes, &[&Shelf::BASE]), Err(LoadError::Malformed), "葉の DLL を入れていないビルド");
     assert_eq!(read_with::<&'static Api>(bytes, &[]), Err(LoadError::Unlinked), "一覧を渡していない");
 }
 
@@ -167,13 +166,14 @@ fn portable_arguments_are_read_as_their_signatures_say() {
             for (at, (class, value)) in classes.iter().zip(&function.params).enumerate() {
                 let fits = match *value {
                     Value::Word | Value::Plain(Kind::Handle) => *class == Class::Low,
+                    // 64 ビットの整数は、どちらの幅でも 8 バイト (32 ビットの呼び出しでは二語)。
+                    Value::Plain(Kind::Same(8) | Kind::Signed | Kind::Unsigned | Kind::Function) | Value::Pointed(_) => *class == Class::Full,
                     Value::Plain(Kind::Same(len)) => len <= 4 && *class == Class::Low,
                     Value::Plain(Kind::Pointer | Kind::Opaque) => matches!(class, Class::Address | Class::Full),
                     // 番地一つだけの構造体は、番地そのものとして渡る。
                     Value::Plain(Kind::Struct("MEMORY_MAPPED_VIEW_ADDRESS")) => matches!(class, Class::Address),
                     // COM のオブジェクトの番地。関数の表はプログラムの幅で読む (ole32 の object)。
                     Value::Plain(Kind::Interface) => *class == Class::Address,
-                    Value::Plain(Kind::Signed | Kind::Unsigned | Kind::Function) | Value::Pointed(_) => *class == Class::Full,
                     Value::Plain(Kind::OwnSize | Kind::Union | Kind::Struct(_) | Kind::To(_)) | Value::Single | Value::Double => false,
                 };
                 if !fits {

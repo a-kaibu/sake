@@ -35,17 +35,11 @@ const FILE_OBJECT: u32 = 1;
 /// CryptQueryObject の出力の番地 (NULL は書かない)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Outputs {
-    #[save(1)]
     encoding: u32,
-    #[save(2)]
     content: u32,
-    #[save(3)]
     format: u32,
-    #[save(4)]
     store: u32,
-    #[save(5)]
     message: u32,
-    #[save(6)]
     context: u32,
 }
 
@@ -53,12 +47,9 @@ pub(super) struct Outputs {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Waiting {
     /// 呼ばれた関数の行。
-    #[save(1)]
     api: &'static Api,
     /// 求めた種類。
-    #[save(2)]
     contents: u32,
-    #[save(3)]
     outputs: Outputs,
 }
 
@@ -66,13 +57,10 @@ pub(super) struct Waiting {
 #[derive(Debug, Default, Save)]
 pub(super) struct Opened {
     /// 渡したハンドルの数。
-    #[save(1)]
     made: u32,
     /// 閉じていない HCRYPTMSG と、そのメッセージ。
-    #[save(2)]
     messages: sake_ordered::BTreeMap<u32, Vec<u8>>,
     /// 閉じていない HCERTSTORE と、その証明書の入ったメッセージ。
-    #[save(3)]
     stores: sake_ordered::BTreeMap<u32, Vec<u8>>,
 }
 
