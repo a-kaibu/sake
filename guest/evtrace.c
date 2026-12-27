@@ -110,6 +110,25 @@ static void others(TRACEHANDLE live) {
             report("event", TraceEvent(LOW[i], event));
         }
     }
+    /* 下の 32 ビットのどのバイトで答えが変わるかを探す。6 でない答えだけを書く。 */
+    {
+        static const DWORD BASES[] = {0, 0x00000001, 0x0000FFFF, 0x80000000, 0x80000001};
+        DWORD shift, base, code;
+        for (base = 0; base < sizeof(BASES) / sizeof(BASES[0]); base++) {
+            for (shift = 16; shift < 32; shift += 8) {
+                line("base", BASES[base]);
+                line(" shift", shift);
+                for (i = 0; i < 0x100; i++) {
+                    code = TraceEvent(BASES[base] | (i << shift), event);
+                    if (code != 6) {
+                        line(" byte", i);
+                        line("  event", code);
+                    }
+                }
+            }
+        }
+        SetLastError(0x1234);
+    }
     header(47);
     report("event-short", TraceEvent(~0ull, event));
     header(48);
