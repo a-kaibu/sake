@@ -23,7 +23,7 @@ use crate::Rect;
 
 /// 関数の表。
 pub static APIS: [Api; 1] = [
-    row!(User32, "GetDesktopWindow", get_desktop_window, crate::frame::FirstUse::CALLED),
+    row!(User32, "GetDesktopWindow", portable get_desktop_window, crate::frame::FirstUse::CALLED),
 ];
 
 /// デスクトップのウィンドウのハンドル (CI の Windows 実機の値)。
@@ -75,7 +75,7 @@ pub const fn desktop_long(index: u32) -> Option<u32> {
 ///
 /// # 契約
 /// - 拒む: なし
-/// - 後: [`DESKTOP`] を返す。最後のエラーは変えない @test(sake::guests desktopwin::the_default_host_matches_windows)
+/// - 後: [`DESKTOP`] を返す。最後のエラーは変えない @test(sake::guests desktopwin::the_default_host_matches_windows) @test(sake::guests x64dpi::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&mut Ctx<User>, ()) -> Result<Reply, End>)]
