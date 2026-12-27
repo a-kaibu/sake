@@ -11,6 +11,7 @@ IMPORT BOOL WINAPI GetTextMetricsA(HDC dc, void *out);
 IMPORT BOOL WINAPI GetTextMetricsW(HDC dc, void *out);
 IMPORT BOOL WINAPI GetCharWidth32W(HDC dc, UINT first, UINT last, void *out);
 IMPORT BOOL WINAPI GetTextExtentPoint32W(HDC dc, const WCHAR *text, int count, void *size);
+IMPORT BOOL WINAPI GetTextExtentPoint32A(HDC dc, const char *text, int count, void *size);
 IMPORT int WINAPI GetTextFaceA(HDC dc, int count, char *out);
 
 static const WCHAR NAME[] = {'V', 'e', 'r', 'd', 'a', 'n', 'a', 0};
@@ -47,11 +48,37 @@ static void sized(int height) {
     DeleteObject(font);
 }
 
+/* 作ったばかりのフォントに、`before` の呼び出しの後で長さを読んだときの最後のエラー。どの呼び出しが字の幅を覚えるかを分ける。 */
+static void remembered(int height, int before) {
+    static const WCHAR ASCII[] = {'A', 'b', 0};
+    static const WCHAR BEYOND[] = {0xE9, 0x100, 0};
+    static BYTE metrics[60];
+    static DWORD row[96];
+    DWORD size[2];
+    HGDIOBJ font = CreateFontW(height, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 0, 0, NAME);
+    HGDIOBJ old = SelectObject(dc, font);
+    int i;
+    words("# before", &before, 1);
+    if (before == 1) GetTextMetricsW(dc, metrics);
+    if (before == 2) GetCharWidth32W(dc, 32, 126, row);
+    if (before == 3) GetTextMetricsA(dc, metrics);
+    for (i = 0; i < 2; i++) {
+        ANSWER("w.ascii", GetTextExtentPoint32W(dc, ASCII, 2, size));
+        ANSWER("a.ascii", GetTextExtentPoint32A(dc, "Ab", 2, size));
+        ANSWER("w.beyond", GetTextExtentPoint32W(dc, BEYOND, 2, size));
+        words(" size", size, 2);
+    }
+    SelectObject(dc, old);
+    DeleteObject(font);
+}
+
 void entry(void) {
     static const int HEIGHTS[] = {-11, -8, -9, -10, -12, -13, -16, -24};
     int i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     dc = CreateCompatibleDC(NULL);
     for (i = 0; i < 8; i++) sized(HEIGHTS[i]);
+    for (i = 0; i < 4; i++) remembered(-14 - i, i);
+    for (i = 0; i < 4; i++) remembered(-20 - i, i);
     ExitProcess(42);
 }
