@@ -26,7 +26,7 @@ pub(super) use self::coords::{needs_paint, window_bounds};
 pub(super) use self::focus::{focus_after_activation, refocus, release};
 pub use self::effect::{Effect, Hold};
 pub use self::place::{SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, WindowPos};
-pub use self::focus::Focus;
+pub use sake_user32_core::focus::Focus;
 pub use self::step::{Done, Step};
 use sake_user32_core::longs::sign_extended;
 use sake_save::Save;

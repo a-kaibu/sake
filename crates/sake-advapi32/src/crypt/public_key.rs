@@ -12,7 +12,7 @@ use sake::win::api::{FALSE, TRUE, unsupported};
 use sake::win::args::{Capacity, Flags, Hcrypt, InfoClass};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake_advapi32_core::public_key::{Export, RsaPublic, Signed, export_request, import_flags};
+use sake_advapi32_core::public_key::{Export, RsaPublic, Signed, export_request, import_flags, wide_refused_header, wide_short_header};
 use sake_cng_core::Hash;
 use crate::cases::Advapi32Case;
 
@@ -21,16 +21,16 @@ use crate::cases::Advapi32Case;
 /// - 後: 公開鍵のハンドルを書いて TRUE。最後のエラーはプロセスの最初の成功だけが 0 にする。提供者・並び・大きさ 0・
 ///   受け取り先の NULL は ERROR_INVALID_PARAMETER で、並びと旗の断りはその番号で FALSE (受け取り先は変えない)
 ///   @test(sake::guests cryptrsa::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, Va, Capacity, Hcrypt, Flags, Va)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, Va, Capacity, Hcrypt, Flags, WordOut)) -> Result<Reply, End>)]
 pub(super) fn crypt_import_key(
     ctx: &mut Ctx<'_, '_, Advapi32>,
-    (provider, data, size, unwrap, flags, out): (Hcrypt, Va, Capacity, Hcrypt, Flags, Va),
+    (provider, data, size, unwrap, flags, out): (Hcrypt, Va, Capacity, Hcrypt, Flags, WordOut),
 ) -> Result<Reply, End> {
     const API: &str = "CryptImportKey";
     if !ctx.dll().crypt.is_provider(provider) {
         return Bad::of(provider.0).answer(ctx, API);
     }
-    if data.get() == 0 || size.0 == 0 || out.get() == 0 {
+    if data.get() == 0 || size.0 == 0 || out.at().get() == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     if unwrap.0 != 0 {
@@ -45,7 +45,7 @@ pub(super) fn crypt_import_key(
         Err(reply) => return Ok(reply),
     };
     match RsaPublic::import(&blob) {
-        Ok(key) => hand_out_first(ctx, WordOut::narrow(out), Held::PublicKey { provider: provider.0, key }),
+        Ok(key) => hand_out_first(ctx, out, Held::PublicKey { provider: provider.0, key }),
         Err(refused) => {
             let error = refusal(API, refused, Advapi32Case::OtherPublicKey)?;
             ctx.fail(error, FALSE)
@@ -64,9 +64,17 @@ pub(super) fn crypt_export_key(
 ) -> Result<Reply, End> {
     const API: &str = "CryptExportKey";
     let request = Export { kind: kind.0, flags: flags.0 };
+    let wide = ctx.view().is_wide();
     let mut left = None;
+    let mut public = false;
     let exported = match ctx.dll().crypt.any_key(key.0) {
-        Ok(AnyKey::Public(key)) => export_request(request).map(|()| key.blob()),
+        Ok(AnyKey::Public(key)) => {
+            public = true;
+            if wide {
+                left = wide_refused_header(request);
+            }
+            export_request(request).map(|()| key.blob())
+        }
         Ok(AnyKey::Private(key)) => {
             left = key.left_behind(request);
             key.export(request)
@@ -95,6 +103,19 @@ pub(super) fn crypt_export_key(
     let Ok(need) = u32::try_from(blob.len()) else {
         return Err(unsupported(API, Advapi32Case::OtherPublicKey));
     };
+    if wide && data.get() != 0 {
+        let room = match ctx.read_or_raise::<[u8; 4]>(size)? {
+            Ok(bytes) => u32::from_le_bytes(bytes),
+            Err(reply) => return Ok(reply),
+        };
+        if room < need {
+            // x64 の Windows が短い受け取り先に残すバイトは、公開鍵でだけ測った。
+            let header = wide_short_header(&blob, room).filter(|_| public).ok_or(unsupported(API, Advapi32Case::OtherPublicKey))?;
+            if let Err(reply) = ctx.write_or_raise(data, &header)? {
+                return Ok(reply);
+            }
+        }
+    }
     deliver(ctx, data, size, need, |_| Ok(blob))
 }
 

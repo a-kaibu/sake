@@ -139,7 +139,7 @@ pub(super) fn creation_class(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, cl
     let atom = match class::class_name(ctx, api, encoding, class_name)? {
         Ok(Ok(text)) => {
             let key = class_key(text);
-            if SYSTEM_CLASSES.contains(&key.as_slice()) {
+            if !(key == super::sysclass::TOOLTIPS_KEY && super::needs::comctl32_loaded(ctx)) && SYSTEM_CLASSES.contains(&key.as_slice()) {
                 return Ok(Ok(CreationClass::System(key)));
             }
             super::control::system_class(ctx, api, &key, instance)?

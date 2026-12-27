@@ -10551,6 +10551,37 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "x64crypta"
+about = "guest/crypta.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64cryptgen"
+about = "guest/cryptgen.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64cryptrc4"
+about = "guest/cryptrc4.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64cryptrsa"
+about = "guest/cryptrsa.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "x64guid"
 about = "x64 のアプリが読む機械の識別子 MachineGuid のゲスト (`guest/x64guid.c`)。"
 golden = true
@@ -13821,6 +13852,21 @@ machine = "x64"
 name = "progcc6"
 about = "Common-Controls 6 の manifest のダイアログの進み具合の棒 (`guest/progcc6.c`、7-Zip のアンインストーラー)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "tooltip"
+about = "Notepad++ の形の tooltips_class32 の作成を問うゲスト (`guest/tooltip.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64tooltip"
+about = "guest/tooltip.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252
 
 [[guest]]
