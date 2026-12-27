@@ -118,10 +118,12 @@ impl Operation for CreateSequential {
     fn start(state: Clocked<'_>, (out,): (Va,)) -> Result<Step<Fresh, Sequenced>, Halt> {
         let first = state.uuids.begin();
         // 初めての呼び出しは、最後のエラーを置くのも運ぶ側に頼む
-        match state.uuids.node {
-            Some(node) if !first => write_sequential(state, out, node),
-            _ => Ok(Step::Ask(Fresh { first }, Sequenced { out })),
+        let known = state.uuids.node;
+        let Some(node) = known else { return Ok(Step::Ask(Fresh { first }, Sequenced { out })) };
+        if first {
+            return Ok(Step::Ask(Fresh { first }, Sequenced { out }));
         }
+        write_sequential(state, out, node)
     }
 
     fn resume(state: Clocked<'_>, next: Sequenced, id: [u8; 16]) -> Result<Step<Fresh, Sequenced>, Halt> {
