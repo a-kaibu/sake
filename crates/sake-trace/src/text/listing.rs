@@ -2,8 +2,8 @@
 
 
 use super::{Event, ReplayError, Words, error, hex};
-use crate::host::{Listed, ListedKind, StorageError};
-use crate::text::Wtf8;
+use sake::host::{Listed, ListedKind, StorageError};
+use sake::text::Wtf8;
 
 /// `list` の行: `list <道筋> ok <数> <名前> <file <長さ>|dir>…`、`list <道筋> err <失敗>`。
 ///

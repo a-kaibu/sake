@@ -30,10 +30,10 @@ pub use self::replayer::Replayer;
 use kome::{Instant, IoId, IoOutcome, Limits};
 use sha2::{Digest, Sha256};
 
-use crate::end::End;
-use crate::host::{Change, FileIdentity, FileToken, Host, HostPath, WallClock, Work, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, StorageError, Stream, Written, Transfer};
-use crate::win::leaf::Leaves;
-use crate::run::{CodePage, Executor, Options, Outcome, Program, PopupMenus, Screen, Speakers, run_program};
+use sake::end::End;
+use sake::host::{Change, FileIdentity, FileToken, Host, HostPath, WallClock, Work, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, StorageError, Stream, Written, Transfer};
+use sake::win::leaf::Leaves;
+use sake::run::{CodePage, Executor, Options, Outcome, Program, PopupMenus, Screen, Speakers, run_program};
 
 /// 記録の形式の版。
 pub const FORMAT: &str = "sake-trace 4";
@@ -84,14 +84,14 @@ pub struct Polled {
 /// ホストとのやり取り一つ。要求とその応答を持つ。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
-    /// [`crate::host::Control::begin`]。
+    /// [`sake::host::Control::begin`]。
     Begin {
         /// 応答 (実行の識別)。
         instance: u64,
     },
-    /// [`crate::host::Control::halted`] が実行を止めると答えた (止めないという答えは記録しない)。
+    /// [`sake::host::Control::halted`] が実行を止めると答えた (止めないという答えは記録しない)。
     Halted,
-    /// [`crate::host::Storage::open`]。
+    /// [`sake::host::Storage::open`]。
     Open {
         /// 道筋。
         path: HostPath,
@@ -100,7 +100,7 @@ pub enum Event {
         /// 応答。
         result: Result<Opened, StorageError>,
     },
-    /// [`crate::host::Storage::change`]。
+    /// [`sake::host::Storage::change`]。
     Change {
         /// 道筋。
         path: HostPath,
@@ -109,7 +109,7 @@ pub enum Event {
         /// 応答。
         result: Result<(), StorageError>,
     },
-    /// [`crate::host::Storage::relocate`]。
+    /// [`sake::host::Storage::relocate`]。
     Relocate {
         /// 元の道筋。
         from: HostPath,
@@ -120,7 +120,7 @@ pub enum Event {
         /// 応答。
         result: Result<u64, StorageError>,
     },
-    /// [`crate::host::Namespace::link`]。
+    /// [`sake::host::Namespace::link`]。
     Link {
         /// 元の道筋。
         existing: HostPath,
@@ -129,26 +129,26 @@ pub enum Event {
         /// 応答。
         result: Result<(), StorageError>,
     },
-    /// [`crate::host::Namespace::identify`]。
+    /// [`sake::host::Namespace::identify`]。
     Identify {
         /// 道筋。
         path: HostPath,
         /// 応答。
         result: Result<Option<FileIdentity>, StorageError>,
     },
-    /// [`crate::host::Storage::list`]。
+    /// [`sake::host::Storage::list`]。
     List {
         /// 道筋。
         path: HostPath,
         /// 応答。
         result: Result<Vec<Listed>, StorageError>,
     },
-    /// [`crate::host::Storage::close`]。
+    /// [`sake::host::Storage::close`]。
     Close {
         /// ファイル。
         file: FileToken,
     },
-    /// [`crate::host::Storage::submit`]。
+    /// [`sake::host::Storage::submit`]。
     Submit {
         /// 転送。
         ticket: TicketKey,
@@ -157,63 +157,63 @@ pub enum Event {
         /// 時刻。
         now: Instant,
     },
-    /// [`crate::host::Storage::cancel`]。
+    /// [`sake::host::Storage::cancel`]。
     Cancel {
         /// 要求。
         io: IoKey,
         /// 時刻。
         now: Instant,
     },
-    /// [`crate::host::Storage::poll`]。
+    /// [`sake::host::Storage::poll`]。
     Poll {
         /// 時刻。
         now: Instant,
         /// 応答。
         finished: Option<Polled>,
     },
-    /// [`crate::host::Storage::next_ready`]。
+    /// [`sake::host::Storage::next_ready`]。
     NextReady {
         /// 応答。
         ready: Ready,
     },
-    /// [`crate::host::Storage::await_ready`]。
+    /// [`sake::host::Storage::await_ready`]。
     Await {
         /// 待つ限り。
         until: Option<Instant>,
     },
-    /// [`crate::host::Clock::now`]。
+    /// [`sake::host::Clock::now`]。
     Now {
         /// 応答。
         at: Instant,
     },
-    /// [`crate::host::Clock::wall`]。
+    /// [`sake::host::Clock::wall`]。
     Wall {
         /// 応答。
         at: WallClock,
     },
-    /// [`crate::host::Clock::sleep_until`]。
+    /// [`sake::host::Clock::sleep_until`]。
     Sleep {
         /// 時刻。
         at: Instant,
     },
-    /// [`crate::host::Clock::ran`]。
+    /// [`sake::host::Clock::ran`]。
     Ran {
         /// した仕事。
         work: Work,
     },
-    /// [`crate::host::Input::input`]。
+    /// [`sake::host::Input::input`]。
     Input {
         /// 時刻。
         now: Instant,
         /// 応答。
         event: Option<InputEvent>,
     },
-    /// [`crate::host::Input::next_input`]。
+    /// [`sake::host::Input::next_input`]。
     NextInput {
         /// 応答。
         at: Option<Instant>,
     },
-    /// [`crate::host::Console::write`]。
+    /// [`sake::host::Console::write`]。
     Write {
         /// 出力先。
         stream: Stream,
@@ -222,13 +222,13 @@ pub enum Event {
         /// 応答。
         result: Result<Written, StorageError>,
     },
-    /// [`crate::host::Screen::frame`]。
+    /// [`sake::host::Screen::frame`]。
     Frame(FrameKey),
     /// 見せた枠。
     Border(FrameKey),
-    /// [`crate::host::Speaker::sound`]。
+    /// [`sake::host::Speaker::sound`]。
     Sound(SoundKey),
-    /// [`crate::host::Browser::page`]。
+    /// [`sake::host::Browser::page`]。
     Page(PageKey),
 }
 
@@ -344,11 +344,11 @@ pub fn image_hash(program: Program<'_>) -> [u8; 32] {
     }
     // 受け取ったフォントだけを一覧に出す実行の値は、一覧の選び方を足さない値と同じ。
     match program.font_list {
-        crate::run::FontList::Supplied => {}
-        crate::run::FontList::Measured => hasher.update(b"\0measured font list\0"),
+        sake::run::FontList::Supplied => {}
+        sake::run::FontList::Measured => hasher.update(b"\0measured font list\0"),
     }
     // 既定の名前で引数の無い実行の値は、名前と引数を足さない値と同じ。
-    if program.name != crate::run::DEFAULT_NAME || !program.arguments.get().is_empty() {
+    if program.name != sake::run::DEFAULT_NAME || !program.arguments.get().is_empty() {
         hasher.update(b"\0name\0");
         hasher.update(program.name.get().as_bytes());
         hasher.update(b"\0arguments\0");
@@ -356,9 +356,9 @@ pub fn image_hash(program: Program<'_>) -> [u8; 32] {
     }
     // 標準入力を渡されない実行の値は、標準入力を足さない値と同じ。
     match program.stdin {
-        crate::run::Stdin::Nul => {}
-        crate::run::Stdin::Pipe(bytes) => named_bytes(&mut hasher, "\0stdin", bytes),
-        crate::run::Stdin::Fed => named_bytes(&mut hasher, "\0stdin-fed", &[]),
+        sake::run::Stdin::Nul => {}
+        sake::run::Stdin::Pipe(bytes) => named_bytes(&mut hasher, "\0stdin", bytes),
+        sake::run::Stdin::Fed => named_bytes(&mut hasher, "\0stdin-fed", &[]),
     }
     hasher.finalize().into()
 }

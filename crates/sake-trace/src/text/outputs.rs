@@ -9,8 +9,8 @@
 use kome::Duration;
 
 use super::{Words, hex};
-use crate::host::{PagePlace, PageView, SoundFormat, SoundSample, SoundSpeed, SoundStream};
-use crate::trace::{FrameKey, PageKey, ReplayError, SoundKey};
+use sake::host::{PagePlace, PageView, SoundFormat, SoundSample, SoundSpeed, SoundStream};
+use crate::{FrameKey, PageKey, ReplayError, SoundKey};
 
 /// 画面の行 (`frame` の後ろ)。
 ///

@@ -8,12 +8,12 @@
 use sake_ordered::BTreeMap;
 use std::collections::VecDeque;
 
-use kome::{Instant, InstanceId, IoId, IoOutcome};
+use kome::{Instant, InstanceId, IoId};
 
 use super::recorder::ticket_key;
 use super::{Event, IoKey, Polled};
-use crate::guest::host_len;
-use crate::host::{FileIdentity, Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Pending, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Border, Namespace, Transfers, StorageError, Stream, Written, Ticket, Transfer};
+use sake_core::host::joined::{Ended, Flow, Joined, Step};
+use sake::host::{FileIdentity, Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Pending, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Border, Namespace, Transfers, StorageError, Stream, Written, Ticket, Transfer};
 
 /// 縮め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -59,8 +59,8 @@ pub struct Scripted {
     instance: u64,
     /// 記録でホストが実行を止めたなら、それまでに実行した命令の数。
     halt_after: Option<u64>,
-    /// 実行した命令の数。
-    ran: u64,
+    /// 実行した仕事。
+    ran: Work,
     /// 記録の壁時計の応答 (記録の順)。尽きたら最後の応答を返す。
     walls: VecDeque<WallClock>,
     /// 最後に返した壁時計。
@@ -86,15 +86,15 @@ impl Scripted {
         let mut inputs = Pending::default();
         let mut instance = 0;
         let mut halt_after = None;
-        let mut ran = 0u64;
+        let mut ran = Work::steps(0);
         let mut walls = VecDeque::new();
         for event in events {
             match event {
                 Event::Begin { instance: at } => instance = *at,
                 Event::Halted => {
-                    halt_after.get_or_insert(ran);
+                    halt_after.get_or_insert(ran.steps);
                 }
-                Event::Ran { work } => ran = ran.saturating_add(work.steps),
+                Event::Ran { work } => ran = ran.and(*work),
                 Event::Open { path, how, result } => opens.push((path.clone(), *how, *result)),
                 Event::Change { path, change, result } => changes.push((path.clone(), *change, *result)),
                 Event::Relocate { from, to, how, result } => relocations.push((from.clone(), to.clone(), *how, *result)),
@@ -130,7 +130,7 @@ impl Scripted {
                 Event::Wall { at } => walls.push_back(*at),
             }
         }
-        Scripted { shape, now: Instant::ZERO, opens, changes, relocations, lists, linked, identified, writes, parts, ready: VecDeque::new(), inputs, missing: None, instance, halt_after, ran: 0, walls, wall: WallClock { utc: WallClock::EPOCH_1970, bias: 0 } }
+        Scripted { shape, now: Instant::ZERO, opens, changes, relocations, lists, linked, identified, writes, parts, ready: VecDeque::new(), inputs, missing: None, instance, halt_after, ran: Work::steps(0), walls, wall: WallClock { utc: WallClock::EPOCH_1970, bias: 0 } }
     }
 
     /// 記録に無かった最初の要求。
@@ -155,7 +155,7 @@ impl Scripted {
     /// 続きは、それまでに運んだバイト数の後の続き ([`Transfer::after`]) でなければならない
     /// (でなければまとめない)。読んだ内容は読み出しの続きだけが運び、書き込みの終端は内容を
     /// 持たない。
-    fn answer(&self, ticket: Ticket, transfer: &Transfer) -> Option<(IoOutcome, Vec<u8>)> {
+    fn answer(&self, ticket: Ticket, transfer: &Transfer) -> Option<Ended> {
         let key = ticket_key(ticket);
         let parts = self.parts.get(&key.io)?;
         let merge = self.shape == Shape::Merged;
@@ -163,39 +163,24 @@ impl Scripted {
         let first = parts.get(found)?;
         if !merge || key.part > 0 {
             let polled = first.finished.as_ref()?;
-            return Some((polled.outcome, polled.data.clone()));
+            return Some(Ended { outcome: polled.outcome, data: polled.data.clone() });
         }
-        let mut done = 0u64;
-        let mut data = Vec::new();
-        let reads = matches!(transfer, Transfer::Read { .. });
+        let flow = match transfer {
+            Transfer::Read { .. } => Flow::Read,
+            Transfer::Write { .. } | Transfer::Resize { .. } => Flow::Write,
+        };
+        let mut joined = Joined::new(flow);
         for part in parts.get(found..)? {
-            if part.transfer != transfer.after(done)? {
+            if part.transfer != transfer.after(joined.moved())? {
                 return None;
             }
             let polled = part.finished.as_ref()?;
-            match polled.outcome {
-                IoOutcome::Done { transferred: 0 } => break,
-                IoOutcome::Done { transferred } if reads => {
-                    data.extend_from_slice(polled.data.get(..host_len(u32::try_from(transferred).ok()?))?);
-                    done = done.checked_add(transferred)?;
-                }
-                IoOutcome::Done { transferred } => {
-                    if !polled.data.is_empty() {
-                        return None;
-                    }
-                    done = done.checked_add(transferred)?;
-                }
-                IoOutcome::Failed { error, transferred } => {
-                    data.extend_from_slice(&polled.data);
-                    return Some((IoOutcome::Failed { error, transferred: done.checked_add(transferred)? }, data));
-                }
-                IoOutcome::Cancelled { transferred } => {
-                    data.extend_from_slice(&polled.data);
-                    return Some((IoOutcome::Cancelled { transferred: done.checked_add(transferred)? }, data));
-                }
+            match joined.join(&Ended { outcome: polled.outcome, data: polled.data.clone() })? {
+                Step::More(next) => joined = next,
+                Step::Last(ended) => return Some(ended),
             }
         }
-        Some((IoOutcome::Done { transferred: done }, data))
+        Some(joined.end())
     }
 }
 
@@ -311,7 +296,7 @@ impl Transfers for Scripted {
     /// - 変える: self.missing, self.ready
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, _now: Instant) {
         match self.answer(ticket, &transfer).filter(|_| self.missing.is_none()) {
-            Some((outcome, data)) => self.ready.push_back(Finished { ticket, outcome, data }),
+            Some(Ended { outcome, data }) => self.ready.push_back(Finished { ticket, outcome, data }),
             None => self.miss(format!("submit {:?} {transfer:?}", ticket_key(ticket))),
         }
     }
@@ -378,10 +363,10 @@ impl Clock for Scripted {
     }
 
     /// # 契約
-    /// - 後: 実行した命令の数を足す (u64 の上限で止まる) @test(a_halting_host_is_recorded_and_replayed)
+    /// - 後: 実行した仕事を足す (u64 の上限で止まる) @test(a_halting_host_is_recorded_and_replayed)
     /// - 変える: self.ran
     fn ran(&mut self, work: Work) {
-        self.ran = self.ran.saturating_add(work.steps);
+        self.ran = self.ran.and(work);
     }
 }
 
@@ -470,6 +455,6 @@ impl Control for Scripted {
     /// - 後: 食い違いを見つけたか、記録で止めたときの命令の数まで実行したか @test(a_halting_host_is_recorded_and_replayed)
     /// - 変える: なし
     fn halted(&mut self) -> bool {
-        self.missing.is_some() || self.halt_after.is_some_and(|after| self.ran >= after)
+        self.missing.is_some() || self.halt_after.is_some_and(|after| self.ran.steps >= after)
     }
 }

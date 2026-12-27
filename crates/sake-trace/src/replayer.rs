@@ -5,7 +5,7 @@
 //! 成功させない)。食い違った後の実行の結果は使わない。
 //!
 //! 再利用したホストは、前の実行の要求の (取消の後に遅れた) 終端を返すことがあり、記録にも
-//! 入る。実行統括はそれを、この実行の要求と取り違えずに捨て ([`crate::host::Control::begin`])、
+//! 入る。実行統括はそれを、この実行の要求と取り違えずに捨て ([`sake::host::Control::begin`])、
 //! 同じ時刻で取り出し直す。再生も、記録の開始の識別と違う実行の終端は照合せずに読み飛ばし、
 //! 次の取り出しの記録へ進む。
 
@@ -13,7 +13,7 @@ use kome::{Instant, InstanceId, IoId};
 
 use super::recorder::ticket_key;
 use super::{Divergence, Event, FrameKey, IoKey, PageKey, Polled, SoundKey};
-use crate::host::{FileIdentity, Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Border, Namespace, Transfers, StorageError, Stream, Written, Ticket, Transfer};
+use sake::host::{FileIdentity, Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Border, Namespace, Transfers, StorageError, Stream, Written, Ticket, Transfer};
 
 /// 記録を再生するホスト。
 #[derive(Debug)]

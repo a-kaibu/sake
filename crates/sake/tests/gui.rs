@@ -28,7 +28,7 @@ mod gui {
     use sake_host_fake::{Behavior, FakeHost};
     use sake::host::{Sound, SoundFormat, SoundSample};
     use sake::run::{CodePage, Options, Reference, Speakers};
-    use sake::trace::text;
+    use sake_trace::text;
     use sake_gdi32::surface::{Area, Region};
     use sake_raster::geom::{Point, Size};
     use sake_testkit::{GUI, GUI_EXIT, GUI_GOLDEN};

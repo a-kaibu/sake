@@ -57,9 +57,9 @@ use self::hex::{hex, unhex};
 use kome::{HostError, Instant, IoOutcome};
 
 use super::{Event, FORMAT, Header, IoKey, Polled, ReplayError, TicketKey, Trace};
-use crate::host::{FileIdentity, Button, Change, Create, WallClock, Work, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Ready, Scan, StorageError, Stream, Written, Transfer, Vk};
-use crate::run::{CodePage, PopupMenus, Screen, Speakers};
-use crate::text::Wtf8;
+use sake::host::{FileIdentity, Button, Change, Create, WallClock, Work, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Ready, Scan, StorageError, Stream, Written, Transfer, Vk};
+use sake::run::{CodePage, PopupMenus, Screen, Speakers};
+use sake::text::Wtf8;
 
 /// 記録をテキストにする。
 ///
@@ -551,7 +551,7 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
             let offset = words.u64()?;
             let transfer = match kind {
                 "read" => Transfer::Read { file, offset, len: words.u32()? },
-                "write" => Transfer::Write { file, offset, data: crate::host::Payload::new(words.hex()?) },
+                "write" => Transfer::Write { file, offset, data: sake::host::Payload::new(words.hex()?) },
                 // 長さを変える要求は位置の欄に新しい長さを書く。
                 "resize" => Transfer::Resize { file, len: offset },
                 _ => return Err(words.bad("read か write か resize")),

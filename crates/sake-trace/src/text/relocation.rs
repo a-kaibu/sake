@@ -1,7 +1,7 @@
 //! 記録のテキストの `relocate` の行 (名前を移す・写すやり取り)。
 
 use super::{Event, ReplayError, Words, error};
-use crate::host::{Relocate, Relocation, StorageError};
+use sake::host::{Relocate, Relocation, StorageError};
 
 /// 移すか写すかの名前 (move, copy, reserve) と、置き換えるかの名前 (replace, keep)。
 ///
