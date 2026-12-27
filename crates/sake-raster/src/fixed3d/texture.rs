@@ -29,8 +29,8 @@ use super::mip::{Mips, PARTS, Seat};
 use sake_mem::guest::host_len;
 use crate::single::floor_i32;
 
-/// 体積の線形の混ぜの、途中の値の刻み (1 テクセルの値を何倍にして持つか)。
-const FINE: u32 = 128;
+/// 整数で混ぜる形式の線形の混ぜの、途中の値の刻み (1 テクセルの値を何倍にして持つか)。
+pub(super) const FINE: u32 = 128;
 /// 線形の混ぜの、四つの重みの和。
 pub(super) const WHOLE: u32 = 1024;
 
