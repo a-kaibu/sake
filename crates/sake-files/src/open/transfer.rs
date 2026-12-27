@@ -6,7 +6,7 @@ use crate::counter::COUNT_LEN;
 use crate::pipe::Room;
 use crate::shown::SocketKind;
 use crate::store::Store;
-use crate::table::{Status, Target};
+use crate::table::{READABLE_NOW, Status, Target};
 use crate::tree::{Body, NodeId};
 
 use super::{after, place, stored};
@@ -64,7 +64,11 @@ impl<S: Store> Files<S> {
             }
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
             Target::Socket(id) if !out.is_empty() && self.table.mail().holds(id) => Ok(self.receive(fd, out, Reception::default())?.copied),
-            Target::Socket(id) if self.table.paired(fd).is_some() => Ok(self.table.pairs_mut().take(id, out)?),
+            Target::Socket(id) if self.table.paired(fd).is_some() => {
+                let taken = self.table.pairs_mut().take(id, out)?;
+                self.table.drained(id, taken);
+                Ok(taken)
+            }
             // (何も頼まなければ、繋がっていなくても 0)
             Target::Socket(_) if out.is_empty() && self.rules.manner == Manner::Linux => Ok(0),
             // (何も頼まなければ 0。繋がっていない TCP の読みは ENOTCONN)
@@ -135,7 +139,10 @@ impl<S: Store> Files<S> {
             }
             Target::Outside(_) => return Err(Failure::Unmeasured(Case::Outside)),
             Target::Socket(id) if self.table.mail().holds(id) => return self.send_message(fd, None, data),
-            Target::Socket(id) if self.table.paired(fd).is_some() => self.table.pairs_mut().send(id, data)?,
+            Target::Socket(id) if self.table.paired(fd).is_some() => {
+                self.table.pairs_mut().send(id, data)?;
+                self.table.stir_peer(id, READABLE_NOW);
+            }
             Target::Socket(_) => return Err(self.outside(Refusal::NotConnected)),
             // (繋がっていない TCP への書き込みは、空でも EPIPE)
             // (入り切らない書き込みは、OS の層が `internet_send` で分けて書く)

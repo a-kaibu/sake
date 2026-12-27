@@ -276,6 +276,11 @@ about = "Direct3D 7 のソフトウェアの装置の深度の形式ごとの深
 golden = true
 
 [[guest]]
+name = "ddzhal"
+about = "Direct3D 7 の HAL の装置の深度の形式と値の換算のゲスト (`guest/ddzhal.c`)。"
+golden = true
+
+[[guest]]
 name = "ddrefs"
 about = "DirectDraw の版ごとに作った面・色表・クリッパの参照の数のゲスト (`guest/ddrefs.c`)。"
 golden = true
@@ -713,6 +718,12 @@ codepage = 1252
 [[guest]]
 name = "gdipht"
 about = "高品質の補間と双三次を移動と拡大の変換の下で使う"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipix"
+about = "番号の色の絵を描く"
 golden = true
 codepage = 1252
 
@@ -1649,6 +1660,12 @@ codepage = 1252
 two_ways = true
 
 [[guest]]
+name = "waveloop"
+about = "waveOut の繰り返し再生と waveOutBreakLoop のゲスト (`guest/waveloop.c`)。"
+golden = true
+timed = true
+
+[[guest]]
 name = "wavetext"
 about = "waveOut のエラーの文の縦断シナリオのゲスト (`guest/wavetext.c`)。"
 golden = true
@@ -1813,9 +1830,28 @@ about = "Global と Local のメモリのゲスト (`guest/globalmem.c`)。"
 golden = true
 
 [[guest]]
+name = "regaccess"
+about = "HKCU の Software\\Microsoft\\Accessibility の TextScaleFactor を問うゲスト (`guest/regaccess.c`、Notepad++)。"
+golden = true
+
+[[guest]]
+name = "x64regaccess"
+about = "guest/regaccess.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "regget"
 about = "レジストリの値を型を絞って読むゲスト (`guest/regget.c`)。"
 golden = true
+
+[[guest]]
+name = "x64regget"
+about = "guest/regget.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "reginfo"
@@ -8346,6 +8382,18 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "d3dxglyph"
+about = "D3DX 9 (d3dx9_35.dll) の ID3DXFont の GetGlyphData と字のテクスチャのゲスト (`guest/d3dxglyph.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dxpreload"
+about = "D3DX 9 (d3dx9_35.dll) の ID3DXFont の Preload の関数と満ちたテクスチャのゲスト (`guest/d3dxpreload.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "d3dxsprite"
 about = "D3DX 9 (d3dx9_35.dll) の ID3DXSprite が装置に呼ぶ方法のゲスト (`guest/d3dxsprite.c`)。"
 golden = true
@@ -11401,6 +11449,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwgdiline"
+about = "DirectWrite の GDI に合わせたレイアウトの、行の高さと基線のゲスト (`guest/dwgdiline.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwgdiseg"
 about = "DirectWrite の GDI に合わせたレイアウトの、Segoe UI の送り幅のゲスト (`guest/dwgdiseg.c`)。"
 golden = true
@@ -14162,6 +14218,20 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dispex"
+about = "画面の設定の W 版と Ex 版の答えを読むゲスト (`guest/dispex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64dispex"
+about = "dispex を x64 で動かすゲスト (`guest/x64dispex.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
+
+[[guest]]
 name = "userask"
 about = "状態を尋ねる user32 の関数の答えを読むゲスト (`guest/userask.c`)。"
 golden = true
@@ -14408,6 +14478,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2function"
+about = "GLSL の利用者の関数を確かめるゲスト (`guest/gl2function.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2blit"
 about = "OpenGL の読むフレームバッファーと描くフレームバッファーの区別と glBlitFramebuffer を確かめるゲスト (`guest/gl2blit.c`)。"
 golden = true
@@ -14597,3 +14673,19 @@ name = "wininethandles5"
 about = "URL の道と相手の名前の 1 バイトごとの形"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "x64cryptenc"
+about = "x64 の CryptBinaryToStringA・W のゲスト (`guest/x64cryptenc.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64cryptdec"
+about = "x64 の CryptStringToBinaryA・W のゲスト (`guest/x64cryptdec.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+machine = "x64"

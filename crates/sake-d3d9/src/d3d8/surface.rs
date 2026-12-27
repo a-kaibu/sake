@@ -8,7 +8,7 @@ use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, D3dFormat, Flags, Number, ValueType};
 use super::adapter::TABLES;
 use sake_d3d9_core::d3d8::adapter::{DeviceType, SampleQuery, Wanted};
-use super::image::{D16_LOCKABLE, Image, Lock, POOL_DEFAULT, POOL_SYSTEMMEM, Place, Shape, Spot, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, lock_spot, packing, put_words, shown_size, unlock_spot};
+use super::image::{D16_LOCKABLE, Image, Lock, POOL_DEFAULT, POOL_SYSTEMMEM, Place, Shape, Spot, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, lock_spot, packing, put_words, unlock_spot};
 use super::object::{Kind, new_object};
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
@@ -131,33 +131,6 @@ pub(super) fn create_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, w
     }
     let image = if format.0 == D16_LOCKABLE { guest_image(ctx, shape)? } else { Image::buried(shape)? };
     give_surface(ctx, API, this.0, image, out.get())
-}
-
-/// IDirect3DSurface8::GetDesc。
-///
-/// # 契約
-/// - 拒む: 面でないか、書けない出力先なら `End`
-/// - 後: D3DSURFACE_DESC を書いて D3D_OK @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DSurface8::GetDesc";
-    let shape = ctx.dll().image(API, this.0)?.shape;
-    let size = shown_size(&ctx.dll().object(API, this.0)?.kind, shape)?;
-    put_words(ctx, API, out.get(), &shape.surface_desc(size))?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DVolume8::GetDesc。
-///
-/// # 契約
-/// - 拒む: 立体の段でないか、書けない出力先なら `End`
-/// - 後: D3DVOLUME_DESC を書いて D3D_OK @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_volume_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DVolume8::GetDesc";
-    let words = ctx.dll().image(API, this.0)?.shape.volume_desc().ok_or(state("面のバイト数"))?;
-    put_words(ctx, API, out.get(), &words)?;
-    Ok(Reply::Return(D3D_OK))
 }
 
 /// IDirect3DSurface8::LockRect — 立体の段の LockBox も同じ。

@@ -326,3 +326,14 @@
 - 描くまでは装置の上に何も持たないので、`OnLostDevice`・`OnResetDevice` は S_OK を返すだけ。最後の `Release` が装置を Release する。
 - 知らない IID の `QueryInterface` は E_NOINTERFACE で、出力先に NULL を書く。
 - 9Ex の装置と、名前が空か無いフォントの `GetTextMetrics*` は測っていないので止める。
+
+## ID3DXFont の字のテクスチャ (guest/d3dxglyph.golden、guest/d3dxpreload.golden)
+
+- テクスチャは 256×256 の A8R8G8B8、MANAGED。作るたびに全面を 0x00FFFFFF で埋め、字ごとに LockRect して書く。画素は濃さを A に持つ白。
+- 升の一辺は tmHeight 以上の 2 の冪で、番号順に Z の形で詰める。空白のように黒い箱の無い字は升を使わないが、LockRect はする。満ちたら次のテクスチャを作る。
+- 黒い箱は原点より左と升の下からはみ出す分を切り、周りに 1 画素の縁を足す。`GetGlyphData` の位置は (max(原点x,0)-1, max(ascent-原点y-1,0))。
+- ビットマップを持つ大きさの MS Gothic は二値、ほかは GDI の灰色の文字の濃さ。ビットマップの無い字番号 0 も二値。
+- `GetGlyphData` は読み込んでいなければ読み込み、出力先が NULL の値は書かない。テクスチャの出力先があるときだけ AddRef する。
+- `PreloadCharacters` は最初が最後より大きいと何もせず S_OK。`PreloadText*` は文字列が NULL なら D3DERR_INVALIDCALL、長さが 0 なら S_OK、負なら 0 まで。
+- `PreloadGlyphs` は、静的に読むと GetGlyphOutline が失敗した字の番号だけを配列に書き、成功した字の分は初期化していない作業領域を読み込む。実行ごとに変わるので、sake は何も読み込まずに S_OK を返す。
+- 0xFFFF を超える字の番号の読み込みは測っていないので止める。

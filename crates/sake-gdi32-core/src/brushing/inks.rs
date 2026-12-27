@@ -1,20 +1,20 @@
 //! 塗る面の色の選び方と、ビットマップのブラシの画素の、面での値。
 
-use sake::end::End;
-use sake::guest::host_len;
-use sake::win::api::unsupported;
-use crate::cases::Gdi32Case;
+use sake_num::host_len;
+use sake_winapi::step::Halt;
 
-use super::{Pixels, Target};
-use super::super::entry::transferred;
-use sake_gdi32_core::halftone::{self, smooth::Tones};
-use super::super::surface::{Depth, Quad, Rgb, to_raw};
-use super::super::tile::{self, Cells};
-use super::super::{Format, Gdi, device};
+use super::{BLACK, Cells, MONO_TABLE, Tile, WHITE, ink, painted, refused, transferred};
+use crate::canvas::{Canvas, Pixels, Target};
+use crate::cases::Gdi32Case;
+use crate::halftone::{self, smooth::Tones};
+use crate::state::Format;
+use crate::surface::{Depth, Quad, Rgb, to_raw};
 
 /// 塗る面の、色を選ぶ形式と色表。白黒の装置のビットマップは、黒と白の 2 色の面と同じに選ぶ。
-pub(super) struct Inks<'a> {
+pub struct Inks<'a> {
+    /// 画素の形式。
     pub depth: Depth,
+    /// 色表。
     pub palette: &'a [Quad],
     /// 白黒の装置のビットマップか (面の生の値は番号でなく黒と白の色)。
     pub mono: bool,
@@ -22,9 +22,10 @@ pub(super) struct Inks<'a> {
 
 impl<'a> Inks<'a> {
     /// 面 `pixels` の形式と色表。白黒の装置のビットマップは 1 ビットと黒・白の色表。
-    pub(super) fn of(pixels: &'a Pixels) -> Inks<'a> {
+    #[must_use]
+    pub fn of(pixels: &'a Pixels) -> Inks<'a> {
         if matches!(pixels, Pixels::Device { format: Format::Mono, .. }) {
-            return Inks { depth: Depth::Indexed1, palette: &device::MONO_TABLE, mono: true };
+            return Inks { depth: Depth::Indexed1, palette: &MONO_TABLE, mono: true };
         }
         Inks { depth: pixels.layout().depth(), palette: pixels.palette(), mono: false }
     }
@@ -33,7 +34,8 @@ impl<'a> Inks<'a> {
     ///
     /// # 契約
     /// - 後: 白黒の装置のビットマップなら番号 0 が黒、他が白の 32 ビットの値。他は `raw` のまま @test(sake::guests dibdither::the_default_host_matches_windows)
-    pub(super) const fn stored(&self, raw: u32) -> u32 {
+    #[must_use]
+    pub const fn stored(&self, raw: u32) -> u32 {
         if !self.mono {
             return raw;
         }
@@ -45,8 +47,12 @@ impl<'a> Inks<'a> {
 ///
 /// # 契約
 /// - 拒む: `transferred` の拒む色、PALETTEINDEX などの文字と背景の色なら `End`
-/// - 後: 2 色の面へは [`dithered`] で白か黒にして、色表のそれに近い方の番号。ただし文字の色と背景の色が同じなら、DIB は最も近い番号、白黒のビットマップは模様の白い画素 ([`tile::Painting`] の `whites`) だけが白。他は画素ごとの `transferred` の値で、32 ビットの面へは上の 8 ビットも写す @test(sake::guests dibdither::the_default_host_matches_windows) @test(sake::guests dibnear::the_default_host_matches_windows) @test(sake::guests bmpmake::the_default_host_matches_windows)
-pub(super) fn tile_cells(gdi: &Gdi, api: &'static str, tile: &tile::Tile, inks: &Inks<'_>, target: &Target) -> Result<Vec<u32>, End> {
+/// - 後: 2 色の面へは [`dithered`] で白か黒にして、色表のそれに近い方の番号。ただし文字の色と背景の色が同じなら、DIB は最も近い番号、白黒のビットマップは模様の白い画素 ([`Painting`] の `whites`) だけが白。他は画素ごとの `transferred` の値で、32 ビットの面へは上の 8 ビットも写す @test(sake::guests dibdither::the_default_host_matches_windows) @test(sake::guests dibnear::the_default_host_matches_windows) @test(sake::guests bmpmake::the_default_host_matches_windows)
+///
+/// # Errors
+///
+/// 上の拒む色。
+pub fn tile_cells(canvas: &dyn Canvas, tile: &Tile, inks: &Inks<'_>, target: &Target) -> Result<Vec<u32>, Halt> {
     // 文字の色と背景の色が同じ DC では、2 色の面への模様も網かけにならない (guest/dibdither.golden の inks)。
     let attributes = &target.dc.attributes;
     let plain = attributes.text() == attributes.background();
@@ -58,9 +64,9 @@ pub(super) fn tile_cells(gdi: &Gdi, api: &'static str, tile: &tile::Tile, inks: 
     let words = match &tile.cells {
         Cells::Color(painting) => painting.words.clone(),
         Cells::Mono(cells) => {
-            let text = gdi.ink(target, api, attributes.text())?;
-            let back = gdi.ink(target, api, attributes.background())?;
-            tile::painted(cells, text, back)
+            let text = ink(canvas, target, attributes.text())?;
+            let back = ink(canvas, target, attributes.background())?;
+            painted(cells, text, back)
         }
     };
     // 32 ビットの面へは上の 8 ビットも写す (guest/bmpmake.golden の pattern.dib32)。
@@ -72,14 +78,14 @@ pub(super) fn tile_cells(gdi: &Gdi, api: &'static str, tile: &tile::Tile, inks: 
         let [blue, green, red, _] = word.to_le_bytes();
         colors.push(Rgb { red, green, blue });
     }
-    let end = |color: Rgb| to_raw(color, inks.depth, inks.palette).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable));
-    let (dark, light) = (end(device::BLACK)?, end(device::WHITE)?);
+    let end = |color: Rgb| to_raw(color, inks.depth, inks.palette).ok_or(refused(Gdi32Case::DibEmptyColorTable));
+    let (dark, light) = (end(BLACK)?, end(WHITE)?);
     if inks.depth == Depth::Indexed1 && !plain {
         return Ok(dithered(tile, &colors).into_iter().map(|white| inks.stored(if white { light } else { dark })).collect());
     }
     let mut cells = Vec::with_capacity(colors.len());
     for color in colors {
-        cells.push(transferred(color, tile.depth, inks.depth, inks.palette).map_err(|case| unsupported(api, case))?);
+        cells.push(transferred(color, tile.depth, inks.depth, inks.palette).map_err(refused)?);
     }
     Ok(cells)
 }
@@ -88,7 +94,7 @@ pub(super) fn tile_cells(gdi: &Gdi, api: &'static str, tile: &tile::Tile, inks: 
 ///
 /// # 契約
 /// - 後: 画素の明るさ ([`halftone::tone`]) を [`halftone::white`] で比べる。1 ビットの模様は、比べる前に [`halftone::smooth::smoothed`] でならす @test(sake::guests dibdither::the_default_host_matches_windows) @test(sake::guests monotile::the_default_host_matches_windows)
-fn dithered(tile: &tile::Tile, colors: &[Rgb]) -> Vec<bool> {
+fn dithered(tile: &Tile, colors: &[Rgb]) -> Vec<bool> {
     let mut levels = Vec::with_capacity(colors.len());
     let (mut darkest, mut lightest) = (u8::MAX, u8::MIN);
     for color in colors {

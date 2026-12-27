@@ -11,13 +11,14 @@ use sake_winapi::step::{Answer, Halt};
 
 use super::*;
 use crate::common::lives::Remains;
+use crate::d3d8::words::read_words;
 use crate::common::{MOREDATA, NOTFOUND, OUTOFMEMORY};
 
 const DEVICE: u32 = 1;
 const TEXTURE: u32 = 2;
 const LEVEL: u32 = 3;
 const SURFACE: u32 = 4;
-const AT: u32 = 0x1000;
+pub(crate) const AT: u32 = 0x1000;
 const LENGTH: usize = 0x400;
 const KEY: u32 = AT;
 const DATA: u32 = AT.wrapping_add(0x100);
@@ -68,23 +69,19 @@ impl Described for Thing {
     }
 }
 
-struct World {
-    objects: Table<Thing>,
+/// 表と、ゲストのメモリ。
+pub(crate) struct World<K> {
+    pub(crate) objects: Table<K>,
     env: BTreeMap<u32, u8>,
 }
 
-impl World {
-    fn new(pool: u32) -> World {
-        let objects = [
-            (DEVICE, Object::new(1, None, Thing::Device)),
-            (TEXTURE, Object::new(1, Some(DEVICE), Thing::Texture(pool))),
-            (LEVEL, Object::new(0, None, Thing::Level)),
-            (SURFACE, Object::new(1, Some(DEVICE), Thing::Surface)),
-        ];
+impl<K> World<K> {
+    /// `objects` の表と、`AT` からの 0 のメモリ。
+    pub(crate) fn over<const N: usize>(objects: [(u32, Object<K>); N]) -> World<K> {
         World { objects: objects.into_iter().collect(), env: (AT..).take(LENGTH).map(|at| (at, 0)).collect() }
     }
 
-    fn lent(&mut self) -> Resourcing<'_, Thing> {
+    pub(crate) fn lent(&mut self) -> Resourcing<'_, K> {
         Resourcing { objects: &mut self.objects, guest: Guest::new(&mut self.env, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
     }
 
@@ -103,8 +100,24 @@ impl World {
         u32::from_le_bytes(self.lent().guest.read(Va::new(at)).expect("読める番地"))
     }
 
+    /// `from` からの `N` 語。
+    pub(crate) fn read<const N: usize>(&mut self, from: u32) -> [u32; N] {
+        read_words(&mut self.lent().guest, Va::new(from)).expect("読める番地")
+    }
+
     fn refs(&self, at: u32) -> Option<u32> {
         self.objects.get(&at).map(|object| object.refs)
+    }
+}
+
+impl World<Thing> {
+    fn new(pool: u32) -> World<Thing> {
+        World::over([
+            (DEVICE, Object::new(1, None, Thing::Device)),
+            (TEXTURE, Object::new(1, Some(DEVICE), Thing::Texture(pool))),
+            (LEVEL, Object::new(0, None, Thing::Level)),
+            (SURFACE, Object::new(1, Some(DEVICE), Thing::Surface)),
+        ])
     }
 }
 

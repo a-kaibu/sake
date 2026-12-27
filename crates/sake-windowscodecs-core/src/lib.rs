@@ -10,8 +10,10 @@ extern crate flux_core;
 mod answering;
 #[cfg(test)]
 mod testing;
+pub mod bitmap;
 pub mod buffer;
 pub mod cases;
+pub mod converting;
 pub mod decoder;
 pub mod factory;
 pub mod grid;

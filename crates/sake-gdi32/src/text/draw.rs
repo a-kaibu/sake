@@ -18,7 +18,7 @@ use sake::win::args::{Coord, DataLength, Hdc};
 use crate::cases::Gdi32Case;
 use crate::api::dc_ref_of;
 use crate::draw::{Pixels, fill, paint, Target, draw_target, selects_default_bitmap, texts};
-use crate::entry::solid_raw;
+use sake_gdi32_core::brushing::solid_raw;
 use crate::surface::{Area, Depth, Region, Rgb, from_raw, to_raw};
 use super::cleartype::{self, Levels};
 use super::font::Font;

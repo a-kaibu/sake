@@ -1,4 +1,4 @@
-use super::{Sizing, gdi_metrics, stretched};
+use super::{Sizing, Unsnapped, gdi_metrics, stretched};
 use proptest::prelude::*;
 
 proptest! {
@@ -20,8 +20,8 @@ proptest! {
         let mut metrics = metrics;
         metrics[0] = unit;
         let one = 1.0_f32.to_bits();
-        prop_assert_eq!(gdi_metrics(metrics, Sizing { em: f32::from(unit).to_bits(), ratio: one }, 1.0), Some(metrics));
-        prop_assert_eq!(gdi_metrics(metrics, Sizing { em: 0, ratio: one }, 1.0), None);
-        prop_assert_eq!(gdi_metrics(metrics, Sizing { em: one, ratio: (-1.0_f32).to_bits() }, 1.0), None);
+        prop_assert_eq!(gdi_metrics(metrics, Sizing { em: f32::from(unit).to_bits(), ratio: one }, 1.0, None), Ok(metrics));
+        prop_assert_eq!(gdi_metrics(metrics, Sizing { em: 0, ratio: one }, 1.0, None), Err(Unsnapped::Sizing));
+        prop_assert_eq!(gdi_metrics(metrics, Sizing { em: one, ratio: (-1.0_f32).to_bits() }, 1.0, None), Err(Unsnapped::Sizing));
     }
 }

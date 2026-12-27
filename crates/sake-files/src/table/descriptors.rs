@@ -164,7 +164,12 @@ impl Table {
                 return;
             }
             Target::Inet(id) => {
+                // (先に送る向きを閉じていれば、閉じても相手には何も届かない)
+                let finished_before = self.streams.halves(id).write;
                 if let Some(Parting { lingers, finished, told: (peer, arrived) }) = self.streams.close(id) {
+                    if !finished_before || matches!(arrived, Arrived::Reset) {
+                        self.stir(peer, u32::MAX);
+                    }
                     if lingers && let Some(remote) = self.internet_remote(id) {
                         let local = self.internet_local(id);
                         self.ports.linger(id, local, remote, finished);
@@ -177,12 +182,14 @@ impl Table {
                 self.forget(id);
                 // (受け付けを待つ接続は切れる)
                 for waiting in self.listeners.close(id) {
+                    self.stir_far(waiting, u32::MAX);
                     self.streams.abort(waiting);
                     self.forget(waiting);
                 }
                 // (列の空きを待つ接続は断られる)
                 while let Some((client, _)) = self.attempts.waiting_for(id) {
                     self.attempts.set(client, Attempt::Failed { why: Unreached::Refused, told: false });
+                    self.stir(client, u32::MAX);
                 }
                 return;
             }
@@ -193,13 +200,22 @@ impl Table {
                     self.released.push(node);
                 }
                 let name = bound.map(|bound| bound.path);
+                let receiver = self.mail.peer(id);
                 self.mail.close(id, name.clone());
+                let peer = self.pairs.peer(id);
                 self.pairs.leave(id, name);
+                for other in [receiver, peer].into_iter().flatten() {
+                    self.stir(other, u32::MAX);
+                }
                 // (受け付けを待つ接続は切れる)
                 for waiting in self.listeners.close(id) {
                     self.sockets.remove(&waiting);
                     let name = self.bound.remove(&waiting).map(|bound| bound.path);
+                    let client = self.pairs.peer(waiting);
                     self.pairs.abandon(waiting, name);
+                    if let Some(client) = client {
+                        self.stir(client, u32::MAX);
+                    }
                 }
                 return;
             }
