@@ -69,3 +69,16 @@ fn winmm_mmio_distances() {
     let (from, to): (u32, u32) = (kani::any(), kani::any());
     assert_eq!(i64::from(span(from, to)), (i64::from(to) - i64::from(from)).max(0));
 }
+
+/// 読み書きと満たすことは、位置と読める終わりを数だけ動かし、書き出す数は読める終わりと先頭の差。
+#[kani::proof]
+#[kani::unwind(2)]
+fn winmm_mmio_fill_spans() {
+    let mut file = super::any::any_file();
+    let got: u32 = kani::any();
+    let disk = file.disk_at;
+    file.transferred(got);
+    assert_eq!(file.disk_at, disk.wrapping_add(got));
+    file.filled(got);
+    assert!(file.end_read == file.buffer.wrapping_add(got) && file.pending() == got);
+}

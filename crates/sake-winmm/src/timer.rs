@@ -7,6 +7,7 @@
 //! 時計は前の期限に周期を足した時刻を次の期限にする (手続きが遅れても期限は前へずれない)。手続きの
 //! 呼び出しは一つずつで、手続きの中で作った・消した時計は次の期限から効く (guest/mmtimer.golden)。
 
+use sake_winmm_core::timer::{Event, Fired, PERIOD_MAX, PERIOD_MIN, due_after, next_number, span};
 use sake_save::Save;
 use sake::win::args::{DataLength, Flags, Millis, Param, TimerNumber};
 use crate::cases::WinmmCase;
@@ -14,7 +15,7 @@ use sake::win::abi::{self, Guest};
 use sake_ordered::BTreeMap;
 use std::num::NonZeroU32;
 
-use kome::{Deadline, Duration, Instant, ObjectId, SignalOp, ThreadId};
+use kome::{Deadline, ObjectId, SignalOp, ThreadId};
 
 use sake::end::End;
 use sake::guest::Va;
@@ -32,8 +33,6 @@ const TIMERR_NOERROR: u32 = 0;
 /// 範囲の外の分解能か、作れない時計 (TIMERR_NOCANDO)。
 const TIMERR_NOCANDO: u32 = 97;
 /// 分解能と期限の範囲 (ミリ秒、Windows の timeGetDevCaps の wPeriodMin・wPeriodMax)。
-const PERIOD_MIN: u32 = 1;
-const PERIOD_MAX: u32 = 1_000_000;
 /// 一度だけの時計 (TIME_ONESHOT) と周期の時計 (TIME_PERIODIC)。
 const TIME_PERIODIC: u32 = 1;
 
@@ -54,23 +53,6 @@ impl Timers {
     pub(super) fn serves(&self, thread: ThreadId) -> bool {
         self.service.is_some_and(|(service, _)| service == thread)
     }
-}
-
-/// 一つの時計。
-#[derive(Clone, Copy, Debug, Save)]
-struct Event {
-    /// 次の期限。
-    #[save(1)]
-    due: Instant,
-    /// 周期 (一度だけなら `None`)。
-    #[save(2)]
-    period: Option<Duration>,
-    /// 手続き (LPTIMECALLBACK)。
-    #[save(3)]
-    callback: u32,
-    /// 手続きへ渡す値。
-    #[save(4)]
-    user: u32,
 }
 
 /// プロセスのマルチメディアの時計。
@@ -160,13 +142,10 @@ fn time_set_event(ctx: &mut Ctx<'_, '_, Winmm>, (delay, _resolution, callback, u
     if flags.0 & !TIME_PERIODIC != 0 {
         return Err(unsupported(API, WinmmCase::TimeEventCallback));
     }
-    if !(PERIOD_MIN..=PERIOD_MAX).contains(&delay.0) {
-        return Ok(Reply::Return(0));
-    }
-    let span = Duration::from_nanos(u64::from(delay.0).saturating_mul(1_000_000));
-    let due = ctx.now().checked_add(span).ok_or(state("時計の期限"))?;
+    let Some(span) = span(delay.0) else { return Ok(Reply::Return(0)) };
+    let due = due_after(ctx.now(), span).ok_or(state("時計の期限"))?;
     let period = (flags.0 & TIME_PERIODIC != 0).then_some(span);
-    let id = ctx.dll().timers.last.checked_add(1).ok_or(unsupported(API, WinmmCase::ClockOverflow))?;
+    let id = next_number(ctx.dll().timers.last).ok_or(unsupported(API, WinmmCase::ClockOverflow))?;
     let wake = match ctx.dll().timers.service {
         Some((_, wake)) => wake,
         None => start_service(ctx)?,
@@ -222,14 +201,11 @@ pub(super) fn serve(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
         if let Some((id, event)) = earliest
             && event.due <= now
         {
-            match event.period {
-                Some(period) => {
-                    let next = event.due.checked_add(period).ok_or(state("時計の次の期限"))?;
-                    if let Some(entry) = winmm.timers.events.get_mut(&id) {
-                        entry.due = next;
-                    }
+            match event.fired().ok_or(state("時計の次の期限"))? {
+                Fired::Again(next) => {
+                    winmm.timers.events.insert(id, next);
                 }
-                None => {
+                Fired::Once => {
                     winmm.timers.events.remove(&id);
                 }
             }
