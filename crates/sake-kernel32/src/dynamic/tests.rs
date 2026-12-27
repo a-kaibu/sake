@@ -87,10 +87,11 @@ fn the_measured_routes_are_unique_and_keep_errors() {
     for route in &ROUTES {
         assert!(route_of(route.name).is_some_and(|found| found.name == route.name && found.target == route.target), "{}", route.name);
         let first = match route.target {
-            "combase" => First::Set(WinError::FILE_NOT_FOUND),
+            "combase" | "dwmapi" => First::Set(WinError::FILE_NOT_FOUND),
             "comctl32" => First::Set(WinError::MOD_NOT_FOUND),
             "user32" => First::Set(WinError::SXS_KEY_NOT_FOUND),
-            "uxtheme" => First::Set(WinError::SUCCESS),
+            "d2d1" | "uxtheme" | "wintrust" => First::Set(WinError::SUCCESS),
+            "dwrite" => First::Set(WinError::INSUFFICIENT_BUFFER),
             _ => First::Keep,
         };
         assert_eq!(first_load(route.target), first, "{}", route.name);
