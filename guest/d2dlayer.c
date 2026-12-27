@@ -74,7 +74,7 @@ static void sized_line(const char *name, void *layer) {
 
 /* 参照と大きさが、重ねる、外す、描き終える、次の一枚で、どう変わるか。 */
 static void lifetime(void *brush) {
-    static const DWORD context_iid[4] = {0xe8f7fe7a, 0x466d191c, 0x975695ad, 0x98a9bddf};
+    static const DWORD context_iid[4] = {0xe8f7fe7a, 0x466d191c, 0x569795ad, 0x98a9bd78};
     struct layer_parameters how;
     void *fresh, *context = NULL;
     parameters(&how);
