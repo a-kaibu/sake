@@ -22,6 +22,8 @@ use sake_save::Save;
 use super::shader::{Stop, load};
 use super::{D3dx9, cases::D3dx9Case, needs};
 
+pub(super) mod set;
+
 /// 実装している d3dx9 の関数。
 pub static APIS: [Api; 1] = [
     api!(D3dx9, "D3DXGetShaderConstantTable", get_table),
@@ -73,22 +75,22 @@ pub(in crate::d3dx9) static ID3DXCONSTANTTABLE: Interface = Interface {
         Slot::Api(api!(D3dx9, "ID3DXConstantTable::GetConstant", get_constant)),
         Slot::Api(api!(D3dx9, "ID3DXConstantTable::GetConstantByName", get_constant_by_name)),
         Slot::Api(api!(D3dx9, "ID3DXConstantTable::GetConstantElement", get_constant_element)),
-        Slot::Missing("ID3DXConstantTable::SetDefaults"),
-        Slot::Missing("ID3DXConstantTable::SetValue"),
-        Slot::Missing("ID3DXConstantTable::SetBool"),
-        Slot::Missing("ID3DXConstantTable::SetBoolArray"),
-        Slot::Missing("ID3DXConstantTable::SetInt"),
-        Slot::Missing("ID3DXConstantTable::SetIntArray"),
-        Slot::Missing("ID3DXConstantTable::SetFloat"),
-        Slot::Missing("ID3DXConstantTable::SetFloatArray"),
-        Slot::Missing("ID3DXConstantTable::SetVector"),
-        Slot::Missing("ID3DXConstantTable::SetVectorArray"),
-        Slot::Missing("ID3DXConstantTable::SetMatrix"),
-        Slot::Missing("ID3DXConstantTable::SetMatrixArray"),
-        Slot::Missing("ID3DXConstantTable::SetMatrixPointerArray"),
-        Slot::Missing("ID3DXConstantTable::SetMatrixTranspose"),
-        Slot::Missing("ID3DXConstantTable::SetMatrixTransposeArray"),
-        Slot::Missing("ID3DXConstantTable::SetMatrixTransposePointerArray"),
+        Slot::Api(api!(D3dx9, "ID3DXConstantTable::SetDefaults", set::set_defaults)),
+        Slot::Api(api!(D3dx9, "ID3DXConstantTable::SetValue", set::set_value)),
+        Slot::Api(api!(D3dx9, "ID3DXConstantTable::SetBool", set::set_bool)),
+        Slot::Api(api!(D3dx9, "ID3DXConstantTable::SetBoolArray", set::set_bool_array)),
+        Slot::Api(api!(D3dx9, "ID3DXConstantTable::SetInt", set::set_int)),
+        Slot::Api(api!(D3dx9, "ID3DXConstantTable::SetIntArray", set::set_int_array)),
+        Slot::Api(api!(D3dx9, "ID3DXConstantTable::SetFloat", set::set_float)),
+        Slot::Api(api!(D3dx9, "ID3DXConstantTable::SetFloatArray", set::set_float_array)),
+        Slot::Api(api!(D3dx9, "ID3DXConstantTable::SetVector", set::set_vector)),
+        Slot::Api(api!(D3dx9, "ID3DXConstantTable::SetVectorArray", set::set_vector_array)),
+        Slot::Api(api!(D3dx9, "ID3DXConstantTable::SetMatrix", set::set_matrix)),
+        Slot::Api(api!(D3dx9, "ID3DXConstantTable::SetMatrixArray", set::set_matrix_array)),
+        Slot::Api(api!(D3dx9, "ID3DXConstantTable::SetMatrixPointerArray", set::set_matrix_pointer_array)),
+        Slot::Api(api!(D3dx9, "ID3DXConstantTable::SetMatrixTranspose", set::set_matrix_transpose)),
+        Slot::Api(api!(D3dx9, "ID3DXConstantTable::SetMatrixTransposeArray", set::set_matrix_transpose_array)),
+        Slot::Api(api!(D3dx9, "ID3DXConstantTable::SetMatrixTransposePointerArray", set::set_matrix_transpose_pointer_array)),
     ],
 };
 

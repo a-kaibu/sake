@@ -252,6 +252,20 @@ static void result(const char *name, HRESULT hr) {
 #define DATA_CALL(label, slot, data) result(label, METHOD(table, slot, DATA_OF)(table, &device, h, data))
 #define ARRAY_CALL(label, slot, data, count) result(label, METHOD(table, slot, ARRAY_OF)(table, &device, h, data, count))
 
+/* 構造体の定数か。番地の並びと転置をここに渡すと、書かれる値が渡した値の並びだけで決まらないので呼ばない。 */
+static int structured(const char *name) {
+    static const char *const names[] = {"light", "light[1]", "sa", "sm", "sv", "sx", "sy"};
+    DWORD i, j;
+    for (i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+        for (j = 0; names[i][j] == name[j] && name[j] != 0; j++) {
+        }
+        if (names[i][j] == name[j]) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static void every(D3DXHANDLE h) {
     ARRAY_CALL("value 4", 12, floats + 32, 4);
     ARRAY_CALL("value 20", 12, floats, 20);
@@ -268,6 +282,9 @@ static void every(D3DXHANDLE h) {
     ARRAY_CALL("vectors", 20, floats + 68, 3);
     DATA_CALL("matrix", 21, floats + 80);
     ARRAY_CALL("matrices", 22, floats + 120, 2);
+    if (structured(h)) {
+        return;
+    }
     ARRAY_CALL("pointers", 23, pointers, 2);
     DATA_CALL("transpose", 24, floats + 160);
     ARRAY_CALL("transposes", 25, floats + 180, 2);

@@ -5,6 +5,8 @@
 
 use sake_num::{Absent, OrAbsent};
 
+pub mod write;
+
 /// 定数の表の見出しの大きさ。
 const HEADER: u32 = 28;
 /// 定数一つの情報の大きさ。
