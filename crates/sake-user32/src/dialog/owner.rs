@@ -47,8 +47,11 @@ pub(super) fn disable_then_create(ctx: &mut Ctx<'_, '_, User>, opening: Opening)
     };
     let thread = ctx.at().thread;
     ctx.dll_mut().openings.entry(thread).or_default().push(opening);
-    // 見える持ち主は、止める前にフォーカスを外す (Windows 実機 guest/dlgfront.golden)。
-    let unfocus = ctx.dll().window(owner.0).is_some_and(crate::Window::visible).then_some(Step::Unfocus);
+    // 見える持ち主は、止める前に持ち主かその子にあるフォーカスを外す (Windows 実機 guest/dlgfront.golden)。持ち主の持つ
+    // 別のウィンドウのフォーカスは残る (guest/dlgsibling.golden)。
+    let user = ctx.dll();
+    let inside = user.queues.get(&thread).and_then(|queue| queue.focus.hwnd()).is_some_and(|focus| focus == owner || user.windows.descendants(owner).contains(&focus));
+    let unfocus = (inside && user.window(owner.0).is_some_and(crate::Window::visible)).then_some(Step::Unfocus);
     let mut steps = vec![Step::Send(Send::values(owner, Words { message: family::WM_CANCELMODE, wparam: 0, lparam: 0 }))];
     steps.extend(unfocus);
     steps.extend([Step::Effect(Effect::Disabled { hwnd: owner, disabled: true }), Step::Send(Send::values(owner, Words { message: family::WM_ENABLE, wparam: FALSE, lparam: 0 }))]);

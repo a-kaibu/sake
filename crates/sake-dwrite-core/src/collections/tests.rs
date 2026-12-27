@@ -13,7 +13,7 @@ use crate::fonts::{FontRow, WESTERN};
 const NAME: u32 = 0x1000;
 const OUT: u32 = 0x2000;
 
-/// 集まり 1 と、書体 2 を持つ表。
+/// 集まり 1 と、書体 2 と、同じ書体の実体 3 を持つ表。
 pub(crate) struct Held(pub(crate) Look);
 
 impl Table for Held {
@@ -24,6 +24,10 @@ impl Table for Held {
     fn font(&self, ComObject(this): ComObject) -> Option<Look> {
         (this == 2).then_some(self.0)
     }
+
+    fn face(&self, ComObject(this): ComObject) -> Option<Look> {
+        (this == 3).then_some(self.0)
+    }
 }
 
 fn memory() -> BTreeMap<u32, u8> {
@@ -32,14 +36,14 @@ fn memory() -> BTreeMap<u32, u8> {
 
 fn fonts<'a>(table: &'a Held, memory: &'a mut BTreeMap<u32, u8>) -> Fonts<'a> {
     let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
-    Fonts { table, guest: Guest::new(memory, process), machine: &WESTERN }
+    Fonts { subject: Subject::Font, table, guest: Guest::new(memory, process), machine: &WESTERN }
 }
 
 fn read<const N: usize>(memory: &mut BTreeMap<u32, u8>, at: u32) -> [u8; N] {
     Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))).read(Va::new(at)).unwrap()
 }
 
-fn every_font() -> Vec<&'static FontRow> {
+pub(crate) fn every_font() -> Vec<&'static FontRow> {
     WESTERN.shapes.iter().flat_map(|family| family.fonts.iter().copied()).collect()
 }
 
@@ -59,6 +63,22 @@ fn a_font_answers_its_numbers() {
 }
 
 proptest! {
+    #[test]
+    fn a_face_answers_the_same_values_as_its_font(at in any::<prop::sample::Index>()) {
+        let row = *at.get(&every_font());
+        let table = Held(Look { row, added: 0 });
+        let (mut font, mut face) = (memory(), memory());
+        fn as_face<'a>(table: &'a Held, memory: &'a mut BTreeMap<u32, u8>) -> Fonts<'a> {
+            Fonts { subject: Subject::Face, ..fonts(table, memory) }
+        }
+        prop_assert_eq!(get_simulations(fonts(&table, &mut font), (ComObject(2),)), get_simulations(as_face(&table, &mut face), (ComObject(3),)));
+        prop_assert_eq!(is_symbol_font(fonts(&table, &mut font), (ComObject(2),)), is_symbol_font(as_face(&table, &mut face), (ComObject(3),)));
+        prop_assert!(get_metrics(as_face(&table, &mut face), (ComObject(3), Va::new(OUT))).is_ok());
+        prop_assert!(get_metrics(fonts(&table, &mut font), (ComObject(2), Va::new(OUT))).is_ok());
+        prop_assert_eq!(read::<20>(&mut font, OUT), read::<20>(&mut face, OUT));
+        prop_assert!(get_simulations(as_face(&table, &mut face), (ComObject(2),)).is_err());
+    }
+
     #[test]
     fn a_font_writes_its_design_metrics(at in any::<prop::sample::Index>()) {
         let all = every_font();

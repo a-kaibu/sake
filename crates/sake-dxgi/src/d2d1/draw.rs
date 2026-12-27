@@ -27,6 +27,7 @@ use crate::d2d1::cases::D2d1Case;
 use sake::win::ctx::Ctx;
 use sake_vector::real::Real;
 
+pub(super) mod blit;
 mod fill;
 mod images;
 pub(super) use fill::{drawn_rect, drawn_rounded, fill_rounded_rectangle, fill_rectangle, fill_ellipse, drawable_shape, fill_geometry};

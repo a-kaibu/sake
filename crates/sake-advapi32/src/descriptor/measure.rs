@@ -1,5 +1,6 @@
 //! 記述子の長さと、正しさ。
 
+use sake::win::args::Psd;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -41,17 +42,18 @@ pub(super) fn list_room(ctx: &mut Ctx<'_, '_, Advapi32>, acl: Option<u32>) -> Re
 /// # 契約
 /// - 拒む: 触れない番地は access violation の返事
 /// - 後: 頭の 20 バイトに、NULL でない所有者と組の SID の長さと、ある NULL でない一覧の頭の大きさ (4 の倍数に切り上げる) を足した値。版と中身は確かめず、最後のエラーは変えない @test(sake::guests acls::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va,)) -> Result<Reply, End>)]
-pub(super) fn get_security_descriptor_length(ctx: &mut Ctx<'_, '_, Advapi32>, (at,): (Va,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Psd,)) -> Result<Reply, End>)]
+pub(super) fn get_security_descriptor_length(ctx: &mut Ctx<'_, '_, Advapi32>, (at,): (Psd,)) -> Result<Reply, End> {
+    let at = Va::new(at.0);
     // 制御の旗から読む。
     if let Err(reply) = ctx.read_or_raise::<[u8; 2]>(at.wrapping_add(2))? {
         return Ok(reply);
     }
-    let head = match ctx.read_or_raise::<[u8; 20]>(at)? {
-        Ok(bytes) => Head::read(bytes),
+    let head = match super::read_head(ctx, at)? {
+        Ok(head) => head,
         Err(reply) => return Ok(reply),
     };
-    let mut length = Length::HEAD;
+    let mut length = if ctx.view().is_wide() && !head.relative() { Length::WIDE_HEAD } else { Length::HEAD };
     for sid in [head.principal(At(at.get()), Principal::Owner), head.principal(At(at.get()), Principal::Group)] {
         let size = match sid_room(ctx, sid)? {
             Ok(size) => size,
@@ -72,9 +74,26 @@ pub(super) fn get_security_descriptor_length(ctx: &mut Ctx<'_, '_, Advapi32>, (a
 /// # 契約
 /// - 拒む: 一覧の項目の中身による一覧は `Unsupported`
 /// - 後: 版が 1 で、NULL でない所有者と組が正しい SID で、ある NULL でない一覧が正しければ TRUE (最後のエラーは変えない)。他は (NULL も読めない記述子も) ERROR_INVALID_SECURITY_DESCR で FALSE @test(sake::guests acls::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va,)) -> Result<Reply, End>)]
-pub(super) fn is_valid_security_descriptor(ctx: &mut Ctx<'_, '_, Advapi32>, (at,): (Va,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Psd,)) -> Result<Reply, End>)]
+pub(super) fn is_valid_security_descriptor(ctx: &mut Ctx<'_, '_, Advapi32>, (at,): (Psd,)) -> Result<Reply, End> {
+    let at = Va::new(at.0);
     if holds(ctx, at)? { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::INVALID_SECURITY_DESCR, FALSE) }
+}
+
+/// 記述子 `at` の頭。読めないか、番地が 4 GiB より先を指せば `None`。
+///
+/// # 契約
+/// - 拒む: kome の失敗は `End`
+/// - 後: [`super::read_head`] と同じ欄 @test(sake::guests x64secdesc::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va) -> Result<Option<Head>, End>)]
+fn peek_head(ctx: &mut Ctx<'_, '_, Advapi32>, at: Va) -> Result<Option<Head>, End> {
+    let Ok(bytes) = abi::read_value::<[u8; 20]>(ctx.process(), ctx.env(), at).or_fault()? else { return Ok(None) };
+    let head = Head::read(bytes);
+    if !ctx.view().is_wide() || head.relative() {
+        return Ok(Some(head));
+    }
+    let Ok(bytes) = abi::read_value::<[u8; 40]>(ctx.process(), ctx.env(), at).or_fault()? else { return Ok(None) };
+    Ok(Head::read_wide(bytes))
 }
 
 /// 記述子 `at` が正しいか。
@@ -84,8 +103,7 @@ pub(super) fn is_valid_security_descriptor(ctx: &mut Ctx<'_, '_, Advapi32>, (at,
 /// - 後: 版・所有者・組・二つの一覧の全てが正しければ真 @test(sake::guests acls::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va) -> Result<bool, End>)]
 pub(super) fn holds(ctx: &mut Ctx<'_, '_, Advapi32>, at: Va) -> Result<bool, End> {
-    let Ok(bytes) = abi::read_value::<[u8; 20]>(ctx.process(), ctx.env(), at).or_fault()? else { return Ok(false) };
-    let head = Head::read(bytes);
+    let Some(head) = peek_head(ctx, at)? else { return Ok(false) };
     if head.revision != REVISION {
         return Ok(false);
     }

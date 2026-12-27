@@ -5,6 +5,7 @@ use sake::win::step::Guest;
 use sake_d3d9_core::common::Guid;
 use sake_d3d9_core::d3d8::resource::Resourcing;
 
+use sake_d3d9_core::d3d8::release::Releasable;
 use super::object::{Face, Kind};
 use super::texture::Layout;
 use super::D3d8;
@@ -35,6 +36,12 @@ impl Face {
             },
         }
     }
+}
+
+/// Release の借りる状態。
+pub(super) fn releasable<'a>(ctx: &'a mut Ctx<'_, '_, D3d8>) -> Releasable<'a, Kind> {
+    let d3d = ctx.dll_mut();
+    Releasable { objects: &mut d3d.objects, full: &mut d3d.full }
 }
 
 /// 資源の方法 ([`sake_d3d9_core::d3d8::resource`]) の借りる状態。

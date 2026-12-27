@@ -144,3 +144,20 @@ pub fn plan<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, to: To<W>, owner:
     }
     Ok(Plan { group, moved, changing, changed })
 }
+
+/// ダイアログを終えて持ち主へ活性を返すときの、持ち主の持つ他のウィンドウ: 並び `order` の前から `member` のものを、
+/// それぞれのすぐ上に来るもの (初めは終えるダイアログ `head`) と組にする (Windows 実機 guest/dlgsibling.golden)。
+///
+/// # 契約
+/// - 後: `member` のものを `order` の順に、一つ前のもの (初めは `head`) と組にする @test(fronting::tests::the_trailing_windows_chain_from_the_head)
+pub fn trailing<W: Copy + PartialEq>(order: &[W], head: W, member: impl Fn(W) -> bool) -> Vec<(W, W)> {
+    let mut chain = Vec::new();
+    let mut above = head;
+    for window in order {
+        if member(*window) {
+            chain.push((*window, above));
+            above = *window;
+        }
+    }
+    chain
+}

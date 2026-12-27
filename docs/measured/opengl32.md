@@ -259,3 +259,5 @@ Windows の glu32 が opengl32 に出す呼び出しを引数のビットまで�
 - 繰り返し。`break` と `continue` は繰り返しの中だけに書ける。`for` の中身は初めの文と同じ名前の範囲で、`while` と `do` の中身は外の名前を隠せる (guest/gl2loop.golden)。
 - コンパイルの成否の並び (guest/gl2glsl.golden)。知らない型や関数の名前、他の段の出力への代入、`gl_FragCoord` への代入、`gl_FragColor` と `gl_FragData` の両方、`precision`、1.10 の一様変数の初めの値は失敗する。ベクトルの組み立ては、最後の引数の余る成分を捨て、丸ごと使わない引数は失敗する。
 - 配列 (guest/gl2array.golden)。長さが 0 か整数でない宣言、整数でない番号、範囲の外の書かれた番号 (負の番号も)、1.10 の初めの値と `.length()` はコンパイルに失敗する。
+- 配列の一様変数の場所 (guest/gl2uniarray.golden)。`name[]` は `name[0]` と同じで、配列でない名前にも `[0]` が書ける。先頭の 0 のある番号と範囲の外の番号は -1。配列への glUniform は、後ろにはみ出す組を捨てる。
+- `texture2D` (guest/gl2texture.golden)。単位の今の 2D のテクスチャを Direct3D の標本の規則で引く。段の揃っていないテクスチャは黒で不透明。`sampler2D` の一様変数には glUniform1i だけが置け、glUniform1f は GL_INVALID_OPERATION。

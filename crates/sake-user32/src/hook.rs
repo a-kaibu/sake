@@ -1,4 +1,4 @@
-//! ウィンドウのフック: SetWindowsHookExA・CallNextHookEx・UnhookWindowsHookEx と、WH_GETMESSAGE の呼び出し。
+//! ウィンドウのフック: SetWindowsHookExA・W・CallNextHookEx・UnhookWindowsHookEx と、WH_GETMESSAGE の呼び出し。
 //!
 //! Windows 実機 (guest/hookown.golden): 後に掛けたフックから呼び、次を呼ぶかは関数が CallNextHookEx で決める。WH_GETMESSAGE は、
 //! 取り出したメッセージ (残して見るものも) をゲストの MSG に書いた後で呼び、wParam は取り除くなら 1。関数の書き換えた MSG が
@@ -23,8 +23,9 @@ use crate::then::UserThen;
 use crate::{Message, User};
 
 /// フックの関数の表。
-pub static APIS: [Api; 3] = [
-    api!(User32, "SetWindowsHookExA", set_windows_hook_ex_a),
+pub static APIS: [Api; 4] = [
+    api!(User32, "SetWindowsHookExA", set_windows_hook_ex),
+    api!(User32, "SetWindowsHookExW", set_windows_hook_ex),
     api!(User32, "UnhookWindowsHookEx", unhook_windows_hook_ex),
     api!(User32, "CallNextHookEx", call_next_hook_ex),
 ];
@@ -136,14 +137,15 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, after: Hoo
     }
 }
 
-/// `SetWindowsHookExA(idHook, lpfn, hmod, dwThreadId)`。
+/// `SetWindowsHookExA(idHook, lpfn, hmod, dwThreadId)` と `SetWindowsHookExW`。WH_GETMESSAGE のフックは文字のメッセージを
+/// 掛けた関数の文字種で見るが (guest/hookw.golden)、列に入る文字は ASCII だけなので、二つは同じ値になる。
 ///
 /// # 契約
 /// - 拒む: 関数も種類も正しくない、WH_GETMESSAGE の他の種類、全てのスレッド、呼んだスレッドの他に掛けるなら `Unsupported`
-/// - 後: 関数が NULL なら ERROR_INVALID_FILTER_PROC、範囲の外の種類は ERROR_INVALID_HOOK_FILTER、モジュール無しで全てのスレッドは ERROR_HOOK_NEEDS_HMOD、無いスレッドは ERROR_INVALID_PARAMETER で NULL。他はハンドル @test(sake::guests hookown::the_default_host_matches_windows)
+/// - 後: 関数が NULL なら ERROR_INVALID_FILTER_PROC、範囲の外の種類は ERROR_INVALID_HOOK_FILTER、モジュール無しで全てのスレッドは ERROR_HOOK_NEEDS_HMOD、無いスレッドは ERROR_INVALID_PARAMETER で NULL。他はハンドル @test(sake::guests hookown::the_default_host_matches_windows) @test(sake::guests hookw::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Number, Va, Hinstance, ThreadNumber)) -> Result<Reply, End>)]
-fn set_windows_hook_ex_a(ctx: &mut Ctx<'_, '_, User>, (kind, function, module, id): (Number, Va, Hinstance, ThreadNumber)) -> Result<Reply, End> {
-    const API: &str = "SetWindowsHookExA";
+fn set_windows_hook_ex(ctx: &mut Ctx<'_, '_, User>, (kind, function, module, id): (Number, Va, Hinstance, ThreadNumber)) -> Result<Reply, End> {
+    const API: &str = "SetWindowsHookEx";
     let kind = kind.0.cast_signed();
     if !KINDS.contains(&kind) {
         if function.get() == 0 {

@@ -201,7 +201,7 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
     };
     // Direct3D 5 までの装置は、SetTexture の代わりに TEXTUREHANDLE (1) が面を指す。
     let bound = dev.textures.iter().find(|(at, _)| *at == 0).map(|(_, texture)| *texture);
-    let tex_handle = bound.or_else(|| dev.early.as_ref().and_then(|_| dev.states.get(1).copied())).absent(Absent::Unset, 0);
+    let tex_handle = bound.or_else(|| dev.early.as_ref().and_then(|_| dev.states.get(1).map(|handle| ddraw.handles.core_of(*handle)))).absent(Absent::Unset, 0);
     if let Ok(texture) = surface(ddraw, api, tex_handle)
         && !(texture.plane.width().is_power_of_two() && texture.plane.height().is_power_of_two())
     {

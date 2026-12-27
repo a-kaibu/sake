@@ -11,18 +11,18 @@ use crate::{Encoding, User};
 
 /// 名前 `$name` の可変長引数の関数の行。32 ビットは `$narrow`、x64 は `$wide` を呼ぶ。
 macro_rules! variadic_row {
-    ($name:literal, $narrow:path, $wide:path) => {
+    ($name:literal, $narrow:path, $wide:path, $first:expr) => {
         ::sake::win::api::Api {
             args: 0,
             call: ::sake::win::api::Handler(|loans, win, env, call| {
-                crate::saw(loans, win, crate::frame::FirstUse::CALLED)?;
+                crate::saw(loans, win, $first)?;
                 if call.is_slots() {
                     ::sake::win::portable::dispatch($wide, loans, (win, env), call)
                 } else {
                     ::sake::win::ctx::dispatch($narrow, loans, (win, env), call)
                 }
             }),
-            ..row!(User32, $name, portable $wide, crate::frame::FirstUse::CALLED)
+            ..row!(User32, $name, portable $wide, $first)
         }
     };
 }

@@ -23,7 +23,7 @@ use sake::win::error::WinError;
 use crate::User;
 use crate::menu::item::{Fields, Item, Kind, Label, MFT_BITMAP, MFT_OWNERDRAW, MFT_RIGHTORDER, MFT_SEPARATOR, Marks, ItemState};
 use crate::menu::is_bar;
-use crate::menu::state::find;
+use sake_user32_core::menu::At;
 use crate::text::{Copied, Text};
 
 /// MENUITEMINFO の関数。
@@ -262,7 +262,7 @@ fn insert(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, ite
     let Some(fields) = fields(ctx, api, text, info, words)? else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
-    let (owner, index) = find(&ctx.dll().menus, menu.0, item.0, by_position.0 != FALSE).absent(Absent::NotFound, (menu.0, usize::MAX));
+    let (owner, index) = ctx.dll().menus.locate(menu.0, At { item: item.0, by_position: by_position.0 != FALSE }).absent(Absent::NotFound, (menu.0, usize::MAX));
     ctx.dll_mut().menus.insert_item(owner, index, Item::new(fields)).map_err(|case| unsupported(api, case))?;
     Ok(Reply::Return(TRUE))
 }
@@ -316,7 +316,7 @@ fn set(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, 
         Ok(asked) => asked,
         Err(reply) => return Ok(reply),
     };
-    let Some((owner, index)) = find(&ctx.dll().menus, menu.0, item.0, by_position.0 != FALSE) else {
+    let Some((owner, index)) = ctx.dll().menus.locate(menu.0, At { item: item.0, by_position: by_position.0 != FALSE }) else {
         return ctx.fail(WinError::MENU_ITEM_NOT_FOUND, FALSE);
     };
     if info.mask & !MIIM_STATE != 0 && is_bar(ctx, owner) {
@@ -370,7 +370,7 @@ fn get(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, 
     let (Some(info), true) = (info, menus.get(menu.0).is_some()) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
-    let Some(entry) = find(menus, menu.0, item.0, by_position.0 != FALSE).and_then(|(owner, index)| menus.item(owner, index)) else {
+    let Some(entry) = menus.locate(menu.0, At { item: item.0, by_position: by_position.0 != FALSE }).and_then(|(owner, index)| menus.item(owner, index)) else {
         return ctx.fail(WinError::MENU_ITEM_NOT_FOUND, FALSE);
     };
     if info.mask & (MIIM_TYPE | MIIM_STRING) != 0 && entry.unnamed() {

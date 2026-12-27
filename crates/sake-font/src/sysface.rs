@@ -6,15 +6,15 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
-use super::cleartype::{Dropout, Point};
-use super::design::long_metric;
-use super::strike::Strikes;
+use super::{cleartype::{Dropout, Point}, design::long_metric, strike::Strikes};
 use super::ttf::{OutlinePoint, Reader, Tables, character_map, composite, glyph_offset, instructions, outline, tables_at};
 use std::ops::RangeInclusive;
 use std::rc::Rc;
 
 mod device;
+mod kerning;
 mod saved;
+pub use kerning::{Kerning, kerning_at};
 
 /// OS/2 の PANOSE のうち、使う三つ。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]

@@ -78,7 +78,7 @@ struct Place {
 ///
 /// # 契約
 /// - 拒む: 整数でないか負の大きさや、整数でない位置と元の範囲や、大きさの無い元の範囲なら `ImageShape`、大きさの無い指定で、絵か描く先の解像度が画面と違うか、ファイルの絵を変換して描くなら `ImageDpi`、描く先が [`canvas_of`] の拒む DC かウィンドウなら `PaintedDevice`、
-///   光の強さで混ぜるなら `DrawnGamma`、回転や傾きや反転の変換で色の変え方を指定するか、恒等でない時に裏返しや回転へ元の範囲を指定するか、長さの単位で画素が 1 でなければ `TransformedDrawing`、双三次や高品質の拡大縮小なら `ImageSampling`、
+///   光の強さで混ぜるなら `DrawnGamma`、斜めの回転へ元の範囲を指定して双線形で描くか、長さの単位で画素が 1 でなければ `TransformedDrawing`、双三次や高品質の拡大縮小なら `ImageSampling`、
 ///   灰色など描けない色の絵か、色の変え方を指定した番号・555・48・64 ビットの絵か、描く先と同じ絵なら `ImageSource`
 /// - 後: 描く先か絵が NULL なら InvalidParameter、絵を貸し出していれば ObjectBusy。大きさが 0 なら何も描かず Ok @test(sake::guests gdipdi::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, u32), Place) -> Result<Reply, End>)]
@@ -97,10 +97,8 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         None if resized || loaded && !held.placing().is_identity() => return Err(unsupported(api, GdiplusCase::ImageDpi)),
         None => (Real::from_int(plane.width.cast_signed()), Real::from_int(plane.height.cast_signed())),
     };
-    // 整数でない位置や大きさは、恒等の変換で絵の全体を色を変えずに置く形だけを測った。
     let real = [x, y, width, height];
-    let measured = |target: Aim| target.boxed().is_some() || held.placing().is_identity() && adjust.is_none();
-    let Some(target) = Aim::of(real).filter(|target| measured(*target)) else { return Err(unsupported(api, GdiplusCase::ImageShape)) };
+    let Some(target) = Aim::of(real) else { return Err(unsupported(api, GdiplusCase::ImageShape)) };
     // 元の範囲の幅や高さが負なら、その向きに裏返して描く。
     let taken = match part {
         Some(part) => {
@@ -146,9 +144,8 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
             let (Some(across), Some(down)) = (across, down) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
             Some((across, down))
         }
-        // 回転や傾きや反転は、色の変え方の無いものだけを描く。元の範囲の指定は、恒等の変換の裏返しで測った。
-        None if adjust.is_none() && (part.is_none() || held.placing().is_identity()) => None,
-        None => return Err(unsupported(api, GdiplusCase::TransformedDrawing)),
+        // 回転や傾きや反転は、描く画素ごとに元の画素を引く (guest/gdiprt.golden)。
+        None => None,
     };
     // 双三次と高品質の補間は、変換後の位置と大きさが整数で、色の行列とキーの無い形を測った。
     let device = straight.and_then(onto_pixels);
@@ -167,7 +164,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         HQ_BICUBIC if plain && wrap.and_then(Wrap::outside).is_none() => Sampling::Stretched(Kernel::Cubic),
         _ => return Err(unsupported(api, GdiplusCase::ImageSampling)),
     };
-    if let Some(case) = refused(Drawn { plane, extent: Size { width: extent[0], height: extent[1] }, adjust: adjust.as_ref(), sampling, spans, whole, fraction: target.boxed().is_none().then_some([real[2], real[3]]) }) {
+    if let Some(case) = refused(Drawn { plane, extent: Size { width: extent[0], height: extent[1] }, adjust: adjust.as_ref(), sampling, spans, whole, fraction: straight.filter(|_| target.boxed().is_none()).map(|[across, upright]| [across.length, upright.length]) }) {
         return Err(unsupported(api, case));
     }
     let (picture, origin) = (Size { width: plane.width, height: plane.height }, Point { x: origin[0], y: origin[1] });
@@ -184,6 +181,10 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
     } else {
         let source = Size { width: plane.width, height: plane.height };
         let Some(tilted) = target.boxed().and_then(|dest| Tilted::new(&held.placing(), Setting { dest, source, taken })) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
+        // 元の範囲を指定した双線形は、軸に沿う変換で測った。斜めの回転は端の画素が分かっていない。
+        if part.is_some() && sampling == Sampling::Bilinear && !tilted.square() {
+            return Err(unsupported(api, GdiplusCase::TransformedDrawing));
+        }
         let area = tilted.reach(canvas.size);
         (Laying::Tilted { tilted: Box::new(tilted), width: canvas.size.width }, area)
     };

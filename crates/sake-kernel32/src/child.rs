@@ -20,6 +20,12 @@
 
 #[cfg(kani)]
 mod proofs;
+mod dirs;
+mod shown;
+
+use dirs::search_dirs;
+pub use dirs::{standard_dirs, system_dirs};
+pub use shown::{Shown, shell_launch};
 
 use sake_num::{Absent, OrAbsent as _};
 use sake::win::args::{Bool32, Flags, Number};
@@ -37,7 +43,6 @@ use sake::win::error::{STILL_ACTIVE, WinError};
 use sake::win::handles::{Handle, Object};
 use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::file::{Started, Unstarted, Writers, read_whole};
-use sake::win::kernel32::names::NamePage;
 use crate::names::name_page;
 use sake::win::kernel32::path::{PathError, resolve};
 use sake::win::kernel32::child::{Answer, Handover, Launch};
@@ -50,11 +55,13 @@ pub static APIS: [Api; 4] = [
     api!(Kernel32, "GetExitCodeProcess", portable get_exit_code_process),
 ];
 
-/// 起こし方: 管理者に上げるかと、子に渡すハンドル。
-#[derive(Clone, Copy, Debug)]
+/// 起こし方: 管理者に上げるか、子に渡すハンドル、子の現在のディレクトリ (`None` なら親のもの)、表示の指定。
+#[derive(Clone, Debug)]
 pub(crate) struct Given {
     pub(crate) elevated: bool,
     pub(crate) handover: Handover,
+    pub(crate) directory: Option<HostPath>,
+    pub(crate) show: Option<u16>,
 }
 
 /// 見つけた実行ファイル `path` の読み込みを出す。読み終えたら子を起こして `answer` の形で答える
@@ -69,7 +76,7 @@ pub(crate) struct Given {
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &HostPath, Option<&[u16]>, Answer, Given) -> Result<Option<Reply>, End>)]
 pub(crate) fn start_launch(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: &HostPath, command: Option<&[u16]>, answer: Answer, given: Given) -> Result<Option<Reply>, End> {
-    let Given { elevated, handover } = given;
+    let Given { elevated, handover, directory, show } = given;
     match read_whole(ctx, path, Writers::Allowed)? {
         // 無いファイルと無いディレクトリは次の候補を探す。
         Ok(Started::Missing) | Err(Unstarted::NoDirectory) => Ok(None),
@@ -80,7 +87,7 @@ pub(crate) fn start_launch(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, p
             // 名前は ANSI から変えたものなので、対にならないサロゲートは入らない。
             let parts: Option<Vec<&str>> = path.parts().iter().map(Wtf8::as_str).collect();
             let exe_path = format!("C:\\{}", parts.ok_or(unsupported(api, Kernel32Case::UnpairedSurrogate))?.join("\\"));
-            ctx.dll_mut().launches.insert(io, Launch { exe_path, command: command.to_vec(), answer, elevated, handover });
+            ctx.dll_mut().launches.insert(io, Launch { exe_path, command: command.to_vec(), answer, elevated, handover, directory, show });
             Ok(Some(Reply::Block(Pending::Whole { io, file, reader: Whole::Image, answer: None })))
         }
         Ok(Started::Empty) => Err(unsupported(api, Kernel32Case::EmptyExecutable)),
@@ -179,47 +186,6 @@ pub(crate) fn with_extension(name: &[u8]) -> Vec<u8> {
     out
 }
 
-/// 名前 `name` を探すディレクトリ (区切りかドライブのある名前は現在のディレクトリだけ)。
-fn search_dirs(ctx: &Ctx<'_, '_, Kernel32>, name: &[u8]) -> Result<Vec<HostPath>, End> {
-    if name.iter().any(|&byte| byte == b'\\' || byte == b'/' || byte == b':') {
-        return Ok(vec![ctx.dll().current_dir.clone()]);
-    }
-    standard_dirs(ctx, "CreateProcessA")
-}
-
-/// 関数 `api` が、所を書いていない名前を探すディレクトリ (実行ファイルと、`SearchPathA` の既定の並び)。
-///
-/// # 契約
-/// - 拒む: 実行ファイルか `PATH` のディレクトリの名前を読めなければ `api` の `Unsupported`
-/// - 後: 親の実行ファイルのディレクトリ・現在のディレクトリ・`C:\Windows\SYSTEM32`・`C:\Windows\System`・`C:\Windows`・
-///   `PATH` の空でない各ディレクトリ @test(sake::guests mmioname::the_default_host_matches_windows)
-pub fn standard_dirs(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<Vec<HostPath>, End> {
-    let current = ctx.dll().current_dir.clone();
-    let page = NamePage::ansi(ctx.core().code_page);
-    let root = HostPath::new(Vec::new());
-    let refused = |error: PathError| match error {
-        PathError::Guest(_) => unsupported(api, Kernel32Case::UnreadableSearchDirectory),
-        PathError::Unsupported(case) => unsupported(api, case),
-    };
-    let exe = resolve(&ctx.dll().process_text.exe_ansi, page, &root).map_err(refused)?;
-    let exe_dir = HostPath::new(exe.parts().split_last().map(|(_, parents)| parents.to_vec()).absent_with(Absent::Empty, Vec::new));
-    let windows = |parts: &[&str]| HostPath::new(parts.iter().map(|&part| Wtf8::from(part)).collect());
-    let mut dirs = vec![exe_dir, current, windows(&["Windows", "SYSTEM32"]), windows(&["Windows", "System"]), windows(&["Windows"])];
-    if let Some(path) = ctx.dll().environment.value(b"PATH", ctx.core().code_page).map_err(sake::win::state)? {
-        for dir in path.split(|&byte| byte == b';') {
-            if dir.is_empty() {
-                continue;
-            }
-            let mut text = dir.to_vec();
-            if !text.ends_with(b"\\") {
-                text.push(b'\\');
-            }
-            dirs.push(resolve(&text, page, &root).map_err(refused)?);
-        }
-    }
-    Ok(dirs)
-}
-
 /// `CreateProcessA(アプリケーション, コマンド行, セキュリティ, セキュリティ, 継承, 旗, 環境, ディレクトリ, STARTUPINFO, PROCESS_INFORMATION)`。
 ///
 /// # 契約
@@ -249,11 +215,11 @@ fn create_process_a(
     let units = sake::win::kernel32::codepage::wide(&line, code_page).ok_or(unsupported(API, Kernel32Case::NameUnreadableIn932))?;
     // アプリケーションの名前は、探さず拡張子も足さず、現在のディレクトリから読む。
     if let Some(name) = application {
-        return application_launch(ctx, API, &name, &units, Answer::Process(information), Given { elevated: false, handover });
+        return application_launch(ctx, API, &name, &units, Answer::Process(information), Given { elevated: false, handover, directory: None, show: None });
     }
     let names = exe_names(&line).into_iter().map(|(start, end)| with_extension(line.get(start..end).absent_default(Absent::PastEnd)));
     for name in names {
-        if let Some(reply) = searched(ctx, API, &name, &units, Answer::Process(information), Given { elevated: false, handover })? {
+        if let Some(reply) = searched(ctx, API, &name, &units, Answer::Process(information), Given { elevated: false, handover, directory: None, show: None })? {
             return Ok(reply);
         }
     }
@@ -328,7 +294,7 @@ fn searched(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &[u8], com
             Err(PathError::Guest(_)) => continue,
             Err(PathError::Unsupported(case)) => return Err(unsupported(api, case)),
         };
-        if let Some(reply) = start_launch(ctx, api, &path, Some(command), answer, given)? {
+        if let Some(reply) = start_launch(ctx, api, &path, Some(command), answer, given.clone())? {
             return Ok(Some(reply));
         }
     }
@@ -372,14 +338,14 @@ fn create_process_w(
     let (application, line) = names_given(ctx, API, (application, command), read)?;
     let handover = startup_handover(ctx, API, startup, inherit.0 != 0)?;
     let answer = Answer::WideProcess(information);
-    let given = Given { elevated: false, handover };
+    let given = Given { elevated: false, handover, directory: None, show: None };
     if let Some(name) = application {
         let name = ansi_name(ctx, API, &name)?;
         return application_launch(ctx, API, &name, &line, answer, given);
     }
     for (start, end) in exe_names(&line) {
         let name = with_extension(&ansi_name(ctx, API, line.get(start..end).absent_default(Absent::PastEnd))?);
-        if let Some(reply) = searched(ctx, API, &name, &line, answer, given)? {
+        if let Some(reply) = searched(ctx, API, &name, &line, answer, given.clone())? {
             return Ok(reply);
         }
     }
@@ -403,39 +369,15 @@ fn win_exec(ctx: &mut Ctx<'_, '_, Kernel32>, (command, show): (Va, Number)) -> R
     let units = sake::win::kernel32::codepage::wide(&line, ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::NameUnreadableIn932))?;
     // wShowWindow は 16 ビット。
     let show = sake::guest::low_half(show.0);
-    let given = Given { elevated: false, handover: Handover::default() };
+    let given = Given { elevated: false, handover: Handover::default(), directory: None, show: Some(show) };
     for (start, end) in exe_names(&line) {
         let name = with_extension(line.get(start..end).absent_default(Absent::PastEnd));
-        if let Some(reply) = searched(ctx, API, &name, &units, Answer::Exec(show), given)? {
+        if let Some(reply) = searched(ctx, API, &name, &units, Answer::Exec, given.clone())? {
             return Ok(reply);
         }
     }
     let code = WinError::FILE_NOT_FOUND;
     ctx.fail(code, code.number())
-}
-
-/// ShellExecuteExA の起動: ドライブから書いた実行ファイル `file` を、コマンド行 `command` (既定の ANSI コードページ。引数の無い呼び出しは `None`) で起こす読み込みを出す。
-///
-/// # 契約
-/// - 拒む: 道筋にできない名前、既定の ANSI コードページで読めないコマンド行は `ShellExecuteExA` の `Unsupported`。[`start_launch`] の拒むもの
-/// - 後: 無ければ `None` (何もしない)。有れば [`start_launch`] の答え (起こし終えたら SHELLEXECUTEINFOA `info` に答える。`elevated` は
-///   管理者に上げるか) @test(sake::guests runas::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &[u8], Option<&[u8]>, Va, bool) -> Result<Option<Reply>, End>)]
-pub fn shell_launch(ctx: &mut Ctx<'_, '_, Kernel32>, file: &[u8], command: Option<&[u8]>, info: Va, elevated: bool) -> Result<Option<Reply>, End> {
-    const API: &str = "ShellExecuteExA";
-    let code_page = ctx.core().code_page;
-    let current = ctx.dll().current_dir.clone();
-    let path = match resolve(file, NamePage::ansi(code_page), &current) {
-        Ok(path) => path,
-        Err(PathError::Guest(_)) => return Err(unsupported(API, Kernel32Case::UnmeasuredExecuteFile)),
-        Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
-    };
-    let units = match command {
-        Some(command) => Some(sake::win::kernel32::codepage::wide(command, code_page).ok_or(unsupported(API, Kernel32Case::NameUnreadableIn932))?),
-        None => None,
-    };
-    start_launch(ctx, API, &path, units.as_deref(), Answer::Shell(info), Given { elevated, handover: Handover::default() })
 }
 
 /// `GetExitCodeProcess(プロセスのハンドル, 終了コードの出力先)`。

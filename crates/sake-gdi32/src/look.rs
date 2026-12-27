@@ -5,8 +5,9 @@ use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::Gdi32Case;
 use sake::win::ctx::Ctx;
+use sake_geom::Point;
 
-use super::draw::{PATCOPY, Target, copy_bitmap, draw_target, fill, paint};
+use super::draw::{PATCOPY, Target, copy_bitmap, dc_ref_of, draw_target, fill, paint};
 use super::surface::{Area, Region, Rgb, from_raw, to_raw};
 pub use super::text::draw::Smoothing;
 use super::text::draw::{label, label_size};
@@ -14,7 +15,7 @@ use super::colorref::ColorRef;
 pub use super::sprite::{Picture, Sliced};
 use super::{Brush, Gdi, Hgdi};
 
-/// 描くもの一つ (座標は DC の論理の座標)。
+/// 描くもの一つ (座標は DC の装置の座標)。
 #[derive(Debug, PartialEq, Eq)]
 pub enum Op {
     /// 矩形を色で塗る。
@@ -41,7 +42,33 @@ pub enum Op {
     Within(Area),
 }
 
+impl Op {
+    /// DC の装置の座標に `by` を足して面の座標にしたもの ([`Target::by`]。親の面を借りる子の DC のため)。
+    fn on_surface(&self, by: sake_raster::geom::Point<i32>) -> Op {
+        let across = Point { x: i64::from(by.x), y: i64::from(by.y) };
+        match self {
+            Op::Fill(area, color) => Op::Fill(area.shift(across), *color),
+            Op::Brush(area, brush) => Op::Brush(area.shift(across), *brush),
+            Op::Dots(area, color) => Op::Dots(area.shift(across), *color),
+            Op::Invert(area) => Op::Invert(area.shift(across)),
+            Op::Bitmap(at, bitmap) => Op::Bitmap(moved_pair(*at, by), *bitmap),
+            Op::Text(at, text, color, smoothing) => Op::Text(moved_pair(*at, by), text.clone(), *color, *smoothing),
+            Op::Opaque(area, color) => Op::Opaque(area.shift(across), *color),
+            Op::Picture(area, picture) => Op::Picture(area.shift(across), *picture),
+            Op::Sliced(area, sliced) => Op::Sliced(area.shift(across), *sliced),
+            Op::Within(area) => Op::Within(area.shift(across)),
+        }
+    }
+}
+
+/// 組の点の [`moved`]。
+fn moved_pair((x, y): (i64, i64), by: sake_raster::geom::Point<i32>) -> (i64, i64) {
+    let Point { x, y } = moved(Point { x, y }, by);
+    (x, y)
+}
+
 pub use sake_gdi32_core::look::{TextSize, edges};
+use sake_gdi32_core::look::{dotted, moved};
 
 /// user32 のコントロールを描く関数の名前 (扱わない使い方の報告)。
 pub const API: &str = "ControlProc";
@@ -70,14 +97,15 @@ fn target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, within: Option<Are
     Ok(target)
 }
 
-/// DC `dc` の論理の矩形 (左・上・右・下) の、描く面の矩形 ([`draw`] の並びの座標)。
+/// DC `dc` の論理の矩形 (左・上・右・下) の、DC の装置の矩形 ([`draw`] の並びの座標)。
 ///
 /// # 契約
 /// - 拒む: [`draw_target`] の拒むものなら `End`
 /// - 後: 二つの隅を [`crate::mapping::Shift::area`] で写した矩形 @test(sake::wizard themebtn_matches_japanese_windows)
 #[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32, [i32; 4]) -> Result<Area, End>)]
 pub fn device(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, rect: [i32; 4]) -> Result<Area, End> {
-    Ok(draw_target(ctx, api, dc)?.dc.shift(api)?.area(rect))
+    draw_target(ctx, api, dc)?;
+    Ok(dc_ref_of(ctx.dll(), api, dc)?.shift(api)?.area(rect))
 }
 
 /// 関数 `api` のために、DC `dc` に `ops` を順に描く。
@@ -91,7 +119,8 @@ pub fn device(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, rect: [i32; 4]
 pub fn draw(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, ops: &[Op]) -> Result<(), End> {
     let mut within = None;
     for op in ops {
-        match op {
+        let by = draw_target(ctx, api, dc)?.by;
+        match &op.on_surface(by) {
             Op::Within(area) => within = Some(*area),
             Op::Fill(area, color) => {
                 let target = target(ctx, api, dc, within)?;
@@ -147,7 +176,8 @@ pub fn draw(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, ops: &[Op]) 
 pub(super) fn dots(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, mask: Rgb) -> Result<(), End> {
     for edge in edges(area) {
         for part in target.clip.intersect_region(&Region::rect(edge)).areas() {
-            exclusive_or(ctx, api, target, *part, mask, |x, y| x.wrapping_add(y) & 1 != 0)?;
+            let by = target.by;
+            exclusive_or(ctx, api, target, *part, mask, move |x, y| dotted(Point { x, y }, by))?;
         }
     }
     Ok(())

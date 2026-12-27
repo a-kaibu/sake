@@ -86,7 +86,7 @@ const _: () = assert!(core::mem::size_of::<Role>() <= 48);
 pub static APIS: [Api; 8] = [
     row!(User32, "SetParent", super::reparent::set_parent),
     row!(User32, "GetWindow", portable get_window),
-    row!(User32, "GetDlgCtrlID", portable get_dlg_ctrl_id),
+    row!(User32, "GetDlgCtrlID", portable ids::get_dlg_ctrl_id, crate::frame::FirstUse::SIZED),
     row!(User32, "GetClassNameA", portable get_class_name_a),
     row!(User32, "GetClassNameW", portable get_class_name_w),
     row!(User32, "MapWindowPoints", portable map_window_points),
@@ -350,21 +350,6 @@ fn get_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, cmd): (Hwnd, Number)) -> Resul
 }
 
 /// # 契約
-/// - 拒む: メニューを持つ親の無いウィンドウなら `End`
-/// - 後: 子はその番号、親の無いウィンドウは 0 (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests dialog::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
-fn get_dlg_ctrl_id(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    let family = match super::api::window_or_fail(ctx, hwnd.0, 0)? {
-        Ok(window) => window.family,
-        Err(reply) => return Ok(reply),
-    };
-    if listed(family) && ctx.dll().bars.has(hwnd) {
-        return Err(unsupported("GetDlgCtrlID", User32Case::TopLevelMenuAsId));
-    }
-    Ok(Reply::Return(id_word(family)))
-}
-
-/// # 契約
 /// - 拒む: [`get_class_name`] の拒むもの、W で登録したクラス (A 版の名前への変換を測っていない) なら `End`
 /// - 後: [`get_class_name`] の A 版 @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`get_class_name`] の失敗
@@ -502,3 +487,5 @@ pub(super) fn menu_field(family: Family, menu: Option<u32>) -> u32 {
 mod tests;
 #[cfg(kani)]
 mod proofs;
+
+pub(crate) mod ids;

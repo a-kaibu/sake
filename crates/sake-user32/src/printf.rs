@@ -32,8 +32,8 @@ use stack::Stack;
 
 /// 書式で文字を書く関数。
 pub static APIS: [Api; 3] = [
-    wide::variadic_row!("wsprintfA", wide::stacked_a, wide::wsprintf_a),
-    wide::variadic_row!("wsprintfW", wide::stacked_w, wide::wsprintf_w),
+    wide::variadic_row!("wsprintfA", wide::stacked_a, wide::wsprintf_a, crate::frame::FirstUse::CALLED),
+    wide::variadic_row!("wsprintfW", wide::stacked_w, wide::wsprintf_w, crate::frame::FirstUse::BOTH),
     row!(User32, "wvsprintfA", portable wvsprintf_a, crate::frame::FirstUse::UNMEASURED),
 ];
 

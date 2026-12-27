@@ -23,7 +23,9 @@ use super::super::seq::{self, Done, Effect, Hold, Send, Step, WM_KILLFOCUS, WM_S
 use super::super::accel::WM_COMMAND;
 use super::super::input::{WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE};
 use super::super::{Hwnd, Role};
-use super::{BS_DEFPUSHBUTTON, Control, Kind};
+use super::{BS_DEFPUSHBUTTON, Control, Kind, radio};
+use sake_user32_core::control::button::{Act, Around, Gesture, Marked, Press, gesture, point_inside, state_word};
+use sake_user32_core::look::Mark;
 
 /// BM_GETCHECK。
 pub(super) const BM_GETCHECK: u32 = 0x00F0;
@@ -80,51 +82,28 @@ fn button(user: &User, hwnd: Hwnd) -> Result<(Kind, bool, Option<Hold>), End> {
     }
 }
 
-/// マウスの引数 `lparam` の点が、大きさ (`width`, `height`) のクライアントの中か。
-///
-/// # 契約
-/// - 後: 符号つき 16 ビットの x と y が共に 0 以上で大きさより小さければ真 @kani(user_button_point)
-#[must_use]
-pub(super) fn point_inside(lparam: u32, (width, height): (u32, u32)) -> bool {
-    let [x0, x1, y0, y1] = lparam.to_le_bytes();
-    let (x, y) = (u16::from_le_bytes([x0, x1]), u16::from_le_bytes([y0, y1]));
-    x < 0x8000 && y < 0x8000 && u32::from(x) < width && u32::from(y) < height
-}
-
-/// BM_GETSTATE の答え (Windows 実機 guest/ctlinput.golden と guest/dlgspy.golden の now の行)。
-///
-/// # 契約
-/// - 後: 印 (1)・押した形 (4)・フォーカス (8)・捕まえ方 (キーは 0x20、マウスは 0x60) の和 @kani(user_button_state) @test(sake::guests ctlinput::the_default_host_matches_windows) @test(sake::guests dlgspy::the_default_host_matches_windows)
-#[must_use]
-pub(super) const fn state_word(checked: bool, pressed: bool, focus: bool, hold: Option<Hold>) -> u32 {
-    let held = match hold {
-        Some(Hold::Mouse) => 0x60,
-        Some(Hold::Key) => 0x20,
-        None => 0,
-    };
-    held | (if checked { 0x01 } else { 0 }) | (if pressed { 0x04 } else { 0 }) | (if focus { 0x08 } else { 0 })
-}
-
-/// 捕まえを終える段: 押した形なら戻し、自動のチェックボックスは印を替え、捕まえをやめて、親へ知らせる。
+/// ボタンのすること `acts` の段。
 ///
 /// # 契約
 /// - 拒む: 親の無いボタンなら内部の不変条件の違反
-/// - 後: 押した形なら BM_SETSTATE (0)、自動のチェックボックスなら BM_SETCHECK。捕まえをやめる段と WM_CAPTURECHANGED。押した形なら WM_COMMAND の段 @test(sake::guests dlgspy::the_default_host_matches_windows)
-fn release_steps(user: &User, hwnd: Hwnd, kind: &Kind, pressed: bool) -> Result<Vec<Step>, End> {
+/// - 後: 順に [`Act`] の段 @test(sake::guests dlgspy::the_default_host_matches_windows)
+fn act_steps(user: &User, hwnd: Hwnd, acts: Vec<Act>) -> Result<Vec<Step>, End> {
     let Some(Family::Child { parent, id }) = user.window(hwnd.0).map(|window| window.family) else {
         return Err(state("親の無いボタン"));
     };
+    let tell = |message, wparam| Step::tell(hwnd, Words { message, wparam, lparam: 0 });
     let mut steps = Vec::new();
-    if pressed {
-        steps.push(Step::tell(hwnd, Words { message: BM_SETSTATE, wparam: 0, lparam: 0 }));
-        if let Kind::CheckBox { automatic: true, checked } = kind {
-            steps.push(Step::tell(hwnd, Words { message: BM_SETCHECK, wparam: u32::from(!*checked), lparam: 0 }));
+    for act in acts {
+        match act {
+            Act::Capture(hold) => steps.push(Step::Effect(Effect::Capture { hwnd, hold })),
+            Act::Focus => steps.push(Step::Focus(hwnd)),
+            Act::SetState(down) => steps.push(tell(BM_SETSTATE, u32::from(down))),
+            Act::SetCheck(checked) => steps.push(tell(BM_SETCHECK, u32::from(checked))),
+            Act::UncheckOthers => steps.extend(radio::others(user, parent, hwnd)?.into_iter().map(|other| Step::tell(other, Words { message: BM_SETCHECK, wparam: 0, lparam: 0 }))),
+            Act::Release => steps.push(Step::Effect(Effect::Release(hwnd))),
+            Act::CaptureChanged => steps.push(tell(WM_CAPTURECHANGED, 0)),
+            Act::Clicked => steps.push(Step::Send(Send::values(parent, Words { message: WM_COMMAND, wparam: id & 0xFFFF, lparam: hwnd.0 }))),
         }
-    }
-    steps.push(Step::Effect(Effect::Release(hwnd)));
-    steps.push(Step::tell(hwnd, Words { message: WM_CAPTURECHANGED, wparam: 0, lparam: 0 }));
-    if pressed {
-        steps.push(Step::Send(Send::values(parent, Words { message: WM_COMMAND, wparam: id & 0xFFFF, lparam: hwnd.0 })));
     }
     Ok(steps)
 }
@@ -148,29 +127,25 @@ fn restyle(user: &mut User, hwnd: Hwnd, style: u32, redraw: bool) -> Result<Vec<
 /// マウスかスペースのキーのメッセージの段。
 ///
 /// # 契約
-/// - 拒む: 見えないか使えないボタン、他のウィンドウが捕まえている間のボタン、捕まえている間の測っていないキーなら `End`
-/// - 後: モジュールの説明の順の列。関わらないものは空 @test(sake::guests ctlinput::the_default_host_matches_windows) @test(sake::guests dlgspy::the_default_host_matches_windows)
+/// - 拒む: [`gesture`] の拒むもの、他のメッセージの番号なら `End`
+/// - 後: [`gesture`] のすることの段 @test(sake::guests ctlinput::the_default_host_matches_windows) @test(sake::guests dlgspy::the_default_host_matches_windows)
 fn input_steps(user: &User, hwnd: Hwnd, message: u32, (wparam, lparam): (u32, u32)) -> Result<Vec<Step>, End> {
     let (kind, pressed, hold) = button(user, hwnd)?;
-    let inside = point_inside(lparam, user.window(hwnd.0).ok_or(state("ボタンのコントロールが無い"))?.client().size());
-    if message == WM_MOUSEMOVE {
-        return Ok(if hold == Some(Hold::Mouse) { vec![Step::tell(hwnd, Words { message: BM_SETSTATE, wparam: u32::from(inside), lparam: 0 })] } else { Vec::new() });
-    }
-    if !user.windows.shown(hwnd) {
-        return Err(unsupported(API, User32Case::HiddenButtonClick));
-    }
-    let disabled = user.window(hwnd.0).is_some_and(|window| window.style & family::WS_DISABLED != 0);
-    if disabled || user.desktop.capture.is_some_and(|other| other != hwnd) {
-        return Err(unsupported(API, User32Case::DisabledButtonPress));
-    }
-    let press = |hold: Hold, down: bool| vec![Step::Focus(hwnd), Step::Effect(Effect::Capture { hwnd, hold }), Step::tell(hwnd, Words { message: BM_SETSTATE, wparam: u32::from(down), lparam: 0 })];
-    match (message, hold, wparam == VK_SPACE) {
-        (WM_LBUTTONDOWN | WM_LBUTTONDBLCLK, None, _) => Ok(press(Hold::Mouse, inside)),
-        (WM_KEYDOWN, None, true) => Ok(press(Hold::Key, true)),
-        (WM_LBUTTONUP, Some(Hold::Mouse), _) | (WM_KEYUP, Some(Hold::Key), true) => release_steps(user, hwnd, &kind, pressed),
-        (WM_LBUTTONUP | WM_KEYDOWN | WM_KEYUP, None, _) => Ok(Vec::new()),
-        _ => Err(unsupported(API, User32Case::HeldButtonInput)),
-    }
+    let window = user.window(hwnd.0).ok_or(state("ボタンのコントロールが無い"))?;
+    let (width, height) = window.client().size();
+    let inside = point_inside(lparam, sake_geom::Size { width, height });
+    let space = wparam == VK_SPACE;
+    let moved = match message {
+        WM_MOUSEMOVE => Gesture::Move { inside },
+        WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => Gesture::LeftDown { inside },
+        WM_LBUTTONUP => Gesture::LeftUp,
+        WM_KEYDOWN => Gesture::KeyDown { space },
+        WM_KEYUP => Gesture::KeyUp { space },
+        _ => return Err(unsupported(API, User32Case::HeldButtonInput)),
+    };
+    let around = Around { shown: user.windows.shown(hwnd), enabled: window.style & family::WS_DISABLED == 0, captured_elsewhere: user.desktop.capture.is_some_and(|other| other != hwnd) };
+    let acts = gesture(&kind, Press { pressed, hold }, around, moved).map_err(|case| unsupported(API, case))?;
+    if acts.is_empty() { Ok(Vec::new()) } else { act_steps(user, hwnd, acts) }
 }
 
 /// ボタン `hwnd` のメッセージ。
@@ -192,6 +167,9 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, (wp
             if wparam > BST_CHECKED {
                 return Err(unsupported(API, User32Case::IndeterminateCheck));
             }
+            if matches!(kind, Kind::CheckBox { mark: Mark::Dot, .. }) {
+                radio::tab_stop(ctx.dll_mut(), hwnd, wparam == BST_CHECKED)?;
+            }
             match checked {
                 Some(old) if old != (wparam == BST_CHECKED) => vec![Step::Effect(Effect::Toggle(hwnd)), Step::Repaint(hwnd)],
                 Some(_) | None => return Ok(Reply::Return(0)),
@@ -199,7 +177,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, (wp
         }
         BM_GETSTATE => {
             let focus = ctx.dll().queues.get(&thread).is_some_and(|queue| queue.focus.hwnd() == Some(hwnd));
-            return Ok(Reply::Return(state_word(checked == Some(true), pressed, focus, hold)));
+            return Ok(Reply::Return(state_word(Marked { checked: checked == Some(true), focus }, Press { pressed, hold })));
         }
         BM_SETSTATE => {
             let next = wparam != 0;
@@ -213,7 +191,13 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, (wp
             }
         }
         BM_SETSTYLE => restyle(ctx.dll_mut(), hwnd, wparam & 0xFFFF, lparam != 0)?,
-        WM_SETFOCUS => super::owner::repaint(ctx.dll(), hwnd, &kind, super::owner::FOCUS),
+        WM_SETFOCUS => {
+            let mut steps = super::owner::repaint(ctx.dll(), hwnd, &kind, super::owner::FOCUS);
+            if hold.is_none() && matches!(kind, Kind::CheckBox { mark: Mark::Dot, checked: false, .. }) {
+                steps.push(radio::clicked(ctx.dll(), hwnd)?);
+            }
+            steps
+        }
         WM_KILLFOCUS => {
             let mut steps = super::owner::repaint(ctx.dll(), hwnd, &kind, super::owner::FOCUS);
             if ctx.dll().windows.shown(hwnd) {

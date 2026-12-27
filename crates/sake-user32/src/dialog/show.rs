@@ -28,6 +28,7 @@ use crate::{Family, Hwnd, Role, family};
 use crate::defproc::WM_DWMNCRENDERINGCHANGED;
 use crate::group::yield_steps;
 use crate::input::front;
+use crate::input::focus::Behind;
 use sake_user32_core::fronting::{self, Desk, Plan, To};
 use sake_user32_core::restack::Unmeasured;
 
@@ -60,7 +61,7 @@ pub(super) fn modeless(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd
             Some(Family::Owned { owner }) => Some(owner),
             Some(Family::Top | Family::Child { .. }) | None => None,
         };
-        return crate::input::focus::activate_hidden(ctx, hwnd, owner, Done::DialogFocus { hwnd, visible });
+        return crate::input::focus::activate_hidden(ctx, hwnd, (owner, Behind::OtherApp), Done::DialogFocus { hwnd, visible });
     }
     if visible {
         return Err(unsupported("CreateDialogParamA", User32Case::ModelessVisible));
@@ -108,7 +109,7 @@ pub(crate) fn focused(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
 /// ダイアログ `hwnd` を見せて、メッセージの輪に入る。
 ///
 /// # 契約
-/// - 拒む: 持ち主があるか、ダイアログが活性でないか、フォーカスが最初の WS_TABSTOP の子にもゲストの子孫にも無ければ `End` (測っていない)
+/// - 拒む: ダイアログが活性にできる形でないか、フォーカスが最初の WS_TABSTOP の子にもゲストの子孫にも無ければ `End` (測っていない)
 /// - 後: モジュールの説明の列を始め、終われば [`super::modal::begin`] @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dlgstart::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
 pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
@@ -123,14 +124,19 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
         return Err(unsupported(API, User32Case::DialogOwner));
     }
     let first = super::first_tab_stop(user, hwnd);
-    // 活性のウィンドウがまだ無く持ち主が隠れていれば、隠れたまま活性にしてから見せる列へ戻る (Windows 実機 guest/dlgsplash.golden)。
-    if user.desktop.activation.active().is_none() && owner.is_some_and(|owner| !user.window(owner.0).is_some_and(crate::Window::visible)) {
-        return crate::input::focus::activate_hidden(ctx, hwnd, owner, Done::DialogShow(hwnd));
+    // 活性のウィンドウがまだ無く、持ち主が無いか隠れていれば、隠れたまま活性にしてから見せる列へ戻る (Windows 実機
+    // guest/dlgsplash.golden・dlgplain.golden)。
+    if user.desktop.activation.active().is_none() && owner.is_none_or(|owner| !user.window(owner.0).is_some_and(crate::Window::visible)) {
+        let behind = if owner.is_none() { Behind::ImeWindow } else { Behind::OtherApp };
+        return crate::input::focus::activate_hidden(ctx, hwnd, (owner, behind), Done::DialogShow(hwnd));
     }
     if user.desktop.activation.active() != Some(hwnd) {
-        let owner = owner.filter(|owner| user.desktop.activation.active() == Some(*owner) && !user.desktop.activation.behind());
-        let (Some(owner), Some(first)) = (owner, first) else { return Err(unsupported(API, User32Case::DialogShowInactive)) };
-        return taken_over(ctx, thread, hwnd, (owner, first));
+        // 活性を持つのは持ち主か、持ち主の持つ別のウィンドウ。
+        let held = user.desktop.activation.active().filter(|_| !user.desktop.activation.behind()).filter(|held| {
+            owner.is_some_and(|owner| owner == *held || user.window(held.0).is_some_and(|window| family::owner(window.family) == Some(owner)))
+        });
+        let (Some(held), Some(first)) = (held, first) else { return Err(unsupported(API, User32Case::DialogShowInactive)) };
+        return taken_over(ctx, thread, hwnd, (held, first));
     }
     let focus = user.queues.get(&thread).and_then(|queue| queue.focus.hwnd());
     // WM_INITDIALOG が 0 を返して自分でフォーカスを置いたダイアログは、フォーカスを動かさず DM_GETDEFID も送らない

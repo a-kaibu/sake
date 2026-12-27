@@ -18,8 +18,8 @@ const EDGE: Rgb = Rgb { red: 0xBC, green: 0xBC, blue: 0xBC };
 const EMPTY: Rgb = Rgb { red: 0xE6, green: 0xE6, blue: 0xE6 };
 /// 塗りの色。
 const FILLED: Rgb = Rgb { red: 0x0F, green: 0x7B, blue: 0x0F };
-/// 測った高さ (guest/progcc6.golden)。光と明るくする絵は高さ 18 の絵を伸び縮みさせる。
-const HEIGHTS: core::ops::RangeInclusive<i64> = 10..=24;
+/// 描く高さ。10 から 24 の全てと 25・26・28・32・40・48 を測った (guest/progcc6.golden)。光と明るくする絵は高さ 18 の絵を伸び縮みさせる。
+const HEIGHTS: core::ops::RangeInclusive<i64> = 10..=48;
 pub use sake_gdi32_core::LIGHT_SPAN;
 
 /// 塗りを明るくする絵の、左と右の縁の幅。間は一列。
@@ -78,7 +78,7 @@ const fn margins(width: i64) -> (i64, i64) {
 ///
 /// # 契約
 /// - 拒む: 高さが [`HEIGHTS`] でない矩形、幅の無い矩形、幅が [`LIGHT_SPAN`] でない光は `None`
-/// - 後: 枠は縁の四つの辺と中、塗りは 上下に 1 と左右に [`margins`] を空けた一色、光は左上からの絵、明るくする絵は左右の縁を残して幅を合わせた絵 @test(sake::wizard themebar_matches_japanese_windows) @test(sake::wizard wizprog_matches_japanese_windows) @test(sake::wizard wizrange_matches_japanese_windows)
+/// - 後: 枠は縁の四つの辺と中、塗りは 上下に 1 と左右に [`margins`] を空けた一色、光は左上からの絵、明るくする絵は左右の縁を残して幅を合わせた絵 @test(sake::wizard themebar_matches_japanese_windows) @test(sake::wizard wizprog_matches_japanese_windows) @test(sake::wizard wizrange_matches_japanese_windows) @test(sake::guests progcc6::the_default_host_matches_windows)
 #[must_use]
 #[flux_rs::spec(fn(Part, Area) -> Option<Vec<Op>>)]
 pub fn ops(part: Part, area: Area) -> Option<Vec<Op>> {

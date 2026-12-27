@@ -20,6 +20,7 @@ mod parse;
 mod prelude;
 mod source;
 mod statement;
+mod textures;
 mod tokens;
 mod tree;
 mod write;
@@ -28,7 +29,7 @@ mod write;
 mod tests;
 
 pub use self::build::Built;
-pub use self::emit::{Linked, link};
+pub use self::emit::{Linked, Uniform, link};
 pub use self::kind::Kind;
 pub use self::parse::read;
 pub use self::tree::{Shader, Stage};

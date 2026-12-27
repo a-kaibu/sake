@@ -1,17 +1,25 @@
 use proptest::prelude::*;
 
-use super::{Glyph, counts, substituted};
+use super::{Em, Glyph, Positioning, counts, kerned, scaled, substituted};
 
 /// 数の並びのビッグエンディアンのバイト列。
 fn words(words: &[u16]) -> Vec<u8> {
     words.iter().flat_map(|word| word.to_be_bytes()).collect()
 }
 
+/// `indices` の特徴を使う DFLT の用字系と、特徴の一覧 `features` と、置き換えか位置の表の一覧 `lookups` を持つ表。
+fn layout(indices: &[u16], features: &[u8], lookups: &[u8]) -> Vec<u8> {
+    let count = u16::try_from(indices.len()).expect("少ない");
+    let scripts = [words(&[1]), b"DFLT".to_vec(), words(&[8, 4, 0, 0, 0xFFFF, count]), words(indices)].concat();
+    let featured = 10_u16.strict_add(u16::try_from(scripts.len()).expect("小さい"));
+    let listed = featured.strict_add(u16::try_from(features.len()).expect("小さい"));
+    [words(&[1, 0, 10, featured, listed]).as_slice(), &scripts, features, lookups].concat()
+}
+
 /// 特徴 `tag` ごとの一つの置き換え `(種類, 部分の表)` を、DFLT の用字系に持つ GSUB の表。
 fn substitutions(lookups: &[([u8; 4], u16, &[u16])]) -> Vec<u8> {
     let count = u16::try_from(lookups.len()).expect("少ない");
     let indices: Vec<u16> = (0..count).collect();
-    let scripts = [words(&[1]), b"DFLT".to_vec(), words(&[8, 4, 0, 0, 0xFFFF, count]), words(&indices)].concat();
     let (mut records, mut features) = (words(&[count]), Vec::new());
     for (index, (tag, _, _)) in indices.iter().zip(lookups) {
         records.extend_from_slice(tag);
@@ -26,9 +34,58 @@ fn substitutions(lookups: &[([u8; 4], u16, &[u16])]) -> Vec<u8> {
         list.extend(words(&[*kind, 0, 1, 8]));
         list.extend(words(part));
     }
-    let featured = 10_u16.strict_add(u16::try_from(scripts.len()).expect("小さい"));
-    let listed = featured.strict_add(u16::try_from(features.len()).expect("小さい"));
-    [words(&[1, 0, 10, featured, listed]), scripts, features, words(&[count]), words(&offsets), list].concat()
+    layout(&indices, &features, &[words(&[count]), words(&offsets), list].concat())
+}
+
+/// 組「グリフ 5 の後の 6」の送り幅へ `add` を足す kern の特徴を、DFLT の用字系に持つ GPOS の表。
+fn pairs(add: i16) -> Vec<u8> {
+    let features = [words(&[1]), b"kern".to_vec(), words(&[8, 0, 1, 0])].concat();
+    let lookups = words(&[1, 4, 2, 0, 1, 8, 1, 12, 4, 0, 1, 18, 1, 1, 5, 1, 6, add.cast_unsigned()]);
+    layout(&[0], &features, &lookups)
+}
+
+/// 詰め幅は組の前のグリフだけに、表の数のとおりに付く。
+#[test]
+fn pairs_move_only_the_first_glyph() {
+    let em = Em { pixels: 2048, units: 2048 };
+    for add in [-200, 96] {
+        let table = pairs(add);
+        let tables = Positioning { gpos: &table, gdef: None };
+        assert_eq!(kerned(tables, em, &[5, 6, 5, 5, 6]), Some(vec![i32::from(add), 0, 0, i32::from(add), 0]));
+        assert_eq!(kerned(tables, em, &[6, 5]), Some(vec![0, 0]));
+    }
+    assert_eq!(kerned(Positioning { gpos: &[], gdef: None }, em, &[5, 6]), Some(vec![0, 0]));
+}
+
+/// 画素の半分は大きい方へ丸める (Windows の正と負の詰め幅)。
+#[test]
+fn half_a_pixel_rounds_up() {
+    let at = |pixels| Em { pixels, units: 2048 };
+    assert_eq!(scaled(96, at(32)), Some(2));
+    assert_eq!(scaled(96, at(96)), Some(5));
+    assert_eq!(scaled(-300, at(256)), Some(-37));
+    assert_eq!(scaled(-152, at(2048)), Some(-152));
+    assert_eq!(scaled(1, Em { pixels: 1, units: 0 }), None);
+}
+
+proptest! {
+    /// どの並びでも、詰め幅は「5 の後に 6 が続く所」の 5 だけに付き、数は大きさに合わせた表の数。
+    #[test]
+    fn only_listed_pairs_move(glyphs in proptest::collection::vec(4_u16..8, 0..12), add in -500_i16..500, pixels in 1_u32..3000) {
+        let table = pairs(add);
+        let em = Em { pixels, units: 2048 };
+        let found = kerned(Positioning { gpos: &table, gdef: None }, em, &glyphs);
+        let expected: Vec<i32> = (0..glyphs.len()).map(|at| if glyphs.get(at..at.strict_add(2)) == Some(&[5, 6]) { scaled(i32::from(add), em).expect("収まる") } else { 0 }).collect();
+        prop_assert_eq!(found, Some(expected));
+    }
+
+    /// 大きさに合わせた数は、元の比から半分より離れない。
+    #[test]
+    fn scaled_is_the_nearest(design in -4000_i32..4000, pixels in 1_u32..3000, units in 16_u16..4096) {
+        let found = i64::from(scaled(design, Em { pixels, units }).expect("収まる"));
+        let off = found.strict_mul(i64::from(units)).strict_sub(i64::from(design).strict_mul(i64::from(pixels)));
+        prop_assert!(off.strict_mul(2).unsigned_abs() <= u64::from(units).strict_add(1));
+    }
 }
 
 /// グリフと元の文字の数の並び。

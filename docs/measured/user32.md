@@ -1438,6 +1438,7 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 活性になったダイアログは、覚えた子へフォーカスを移し、自分には WM_SETFOCUS を受けない。
 - 持ち主が見える場合は WM_DWMNCRENDERINGCHANGED (1) を見せる前に受け、輪に入って待つ前に持ち主へ WM_ENTERIDLE を送る。
 - EndDialog は、隠した後でダイアログを非活性にして持ち主を活性にする。持ち主の WM_NCACTIVATE の wParam は 1。隠した WM_WINDOWPOSCHANGED の旗は 0x1897。
+- 活性が持ち主の持つ別のポップアップのときも、ダイアログはそのポップアップから活性を受け取り (lParam はポップアップ)、ポップアップのフォーカスは持ち主を止めるときには外れない。EndDialog は持ち主を活性にし、重なりはダイアログ、ポップアップ、持ち主の順に並べ直してポップアップを持ち主の上に残す (guest/dlgsibling.golden)。
 
 ## ホットキー (guest/smallwin.golden、決まりは sake-user32-core の hotkey)
 
@@ -1613,3 +1614,16 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 ## 活性の持ち主から、持つポップアップへの SetFocus (guest/setfocuspopup.golden、CI の Windows)
 
 - ポップアップの WM_WINDOWPOSCHANGING (SWP_NOSIZE | SWP_NOMOVE)、持ち主の WM_WINDOWPOSCHANGING (SWP_NOACTIVATE を足す)、ポップアップの WM_WINDOWPOSCHANGED (SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE を足した今の長方形) の順で手前に出してから、活性を移す。
+
+## CS_PARENTDC の子の DC の切り抜き (guest/parentdc.golden、CI の Windows、2026-12-27)
+
+- クラスが CS_PARENTDC の子の GetDC と BeginPaint の DC は、親のクライアント全体 (子の座標) で切り抜く。親の CS_OWNDC・CS_CLASSDC・WS_CLIPCHILDREN は関わらない。
+- 子が WS_CLIPSIBLINGS か WS_CLIPCHILDREN を持てば自分のクライアントだけ。一部を無効にした BeginPaint の DC は更新する長方形。
+- Button・Static・Edit・ComboBox・ScrollBar・ListBox の子も親のクライアント全体 (GetClassInfoW の様式は Button・ComboBox が 0x8B、他が 0x88)。#32770 の子は自分だけ (様式 0x808)。
+
+## WH_GETMESSAGE のフックの文字種、WaitForInputIdle、WINNLSGetEnableStatus (guest/hookw)
+
+- WH_GETMESSAGE のフックは、文字のメッセージの wParam を掛けた関数 (SetWindowsHookExA か W) の文字種で見る。取り出す関数の答えは
+  フックの文字種によらない。U+3042 を W で投げると、A のフックは `?` (0x3F) を、W のフックは 0x3042 を見る。
+- 自分のプロセスの WaitForInputIdle は、ウィンドウを作った後も WAIT_FAILED と ERROR_NOT_GUI_PROCESS。NULL は ERROR_INVALID_HANDLE。
+- 1252 の設定の WINNLSGetEnableStatus は FALSE と ERROR_CALL_NOT_IMPLEMENTED。

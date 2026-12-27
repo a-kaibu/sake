@@ -25,6 +25,9 @@ const LAST_LEVEL: u32 = 3;
 /// 初めのテクスチャのメモリの上限 (128 MiB)。
 const TEXTURE_MEMORY: u64 = 0x0800_0000;
 
+/// 初めの色付きの文字を蓄えるメモリの上限 (32 MiB)。
+const GLYPH_MEMORY: u64 = 0x0200_0000;
+
 /// 装置を作る関数。
 pub static APIS: [Api; 1] = [
     api!(D2d1, "D2D1CreateDevice", create_device_alone, loads Unmeasured),
@@ -39,12 +42,16 @@ pub(super) struct Device {
     pub(super) source: Option<Id>,
     /// テクスチャのメモリの上限 (バイト)。
     memory: u64,
+    /// SetRenderingPriority の数。
+    pub(super) priority: u32,
+    /// 色付きの文字を蓄えるメモリの上限 (バイト)。
+    pub(super) glyph_memory: u64,
 }
 
 impl Device {
     /// 工場 `factory` の、`source` を元にした装置。
     pub(super) const fn new(factory: u32, source: Option<Id>) -> Self {
-        Device { factory, source, memory: TEXTURE_MEMORY }
+        Device { factory, source, memory: TEXTURE_MEMORY, priority: 0, glyph_memory: GLYPH_MEMORY }
     }
 
     /// テクスチャのメモリの上限を、二つの語 `low`・`high` の 64 ビットの数にする。

@@ -1,5 +1,6 @@
 //! 矩形の塗り: FillRect・FrameRect・InvertRect。
 
+use sake_gdi32_core::figures::frame_strips;
 use crate::mapping::Mapped as _;
 use sake::guest::Va;
 use sake::win::args::{Hbrush, Hdc};
@@ -23,13 +24,7 @@ pub fn frame_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect, brush): (Hdc, Va, Hbrus
         return Ok(Reply::Return(FALSE));
     }
     let [(l, t), (r, b)] = target.dc.shift(API)?.points([(left, top), (right, bottom)]);
-    let one = 1i64;
-    let areas = [
-        Area { left: l, top: t, right: r, bottom: t.checked_add(one).ok_or(state("矩形の枠"))? },
-        Area { left: l, top: b.checked_sub(one).ok_or(state("矩形の枠"))?, right: r, bottom: b },
-        Area { left: l, top: t.checked_add(one).ok_or(state("矩形の枠"))?, right: l.checked_add(one).ok_or(state("矩形の枠"))?, bottom: b.checked_sub(one).ok_or(state("矩形の枠"))? },
-        Area { left: r.checked_sub(one).ok_or(state("矩形の枠"))?, top: t.checked_add(one).ok_or(state("矩形の枠"))?, right: r, bottom: b.checked_sub(one).ok_or(state("矩形の枠"))? },
-    ];
+    let areas = frame_strips(Area { left: l, top: t, right: r, bottom: b }).ok_or(state("矩形の枠"))?;
     for area in areas {
         fill(ctx, API, &target, area, brush, PATCOPY)?;
     }

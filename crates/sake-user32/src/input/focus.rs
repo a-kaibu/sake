@@ -47,7 +47,7 @@ pub(crate) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result
         Way::Activate if super::front::applies(ctx.dll(), top) => super::front::start(ctx, API, top, super::front::Call::Focus, Done::Value(handle.0)),
         Way::Activate => match pair(ctx.dll(), top) {
             Some(pair) => take_over(ctx, pair, Done::Refocus(handle)),
-            None => activate_hidden(ctx, top, None, Done::Refocus(handle)),
+            None => activate_hidden(ctx, top, (None, Behind::OtherApp), Done::Refocus(handle)),
         },
     }
 }
@@ -122,7 +122,30 @@ fn raise_popup(popup: Hwnd, owner: Hwnd) -> Vec<Step> {
 /// 隠れた活性でないウィンドウ `top` を活性にしてから、続き `then` へ進む (SetFocus と、隠れたモードレスのダイアログの最初のフォーカス)。
 /// `owner` はダイアログの持ち主 (隠れた持ち主だけ)。
 ///
-/// Windows 実機の順: 最後のエラーを 0 にし、WM_WINDOWPOSCHANGING (SWP_NOSIZE | SWP_NOMOVE、後ろは前面のアプリのウィンドウ)・
+/// 並びの中で `top` を置く所 (WM_WINDOWPOSCHANGING の hwndInsertAfter)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Behind {
+    /// 前面のアプリのウィンドウの後ろ。
+    OtherApp,
+    /// `top` の持つ、スレッドの既定の IME のウィンドウの後ろ (持たれるウィンドウは持ち主の上に居る。持ち主の無いダイアログを
+    /// DialogBoxParam が見せる形、guest/dlgplain.golden の after.ime)。
+    ImeWindow,
+}
+
+impl Behind {
+    fn hwnd(self, ctx: &mut Ctx<'_, '_, User>) -> Result<u32, End> {
+        match self {
+            Self::OtherApp => Ok(OTHER_APP_WINDOW),
+            Self::ImeWindow => {
+                let thread = ctx.thread();
+                let ime = crate::imewnd::default_window(ctx.dll_mut(), thread)?;
+                ime.map(|hwnd| hwnd.0).ok_or(unsupported("SetFocus", User32Case::OtherZOrder))
+            }
+        }
+    }
+}
+
+/// Windows 実機の順: 最後のエラーを 0 にし、WM_WINDOWPOSCHANGING (SWP_NOSIZE | SWP_NOMOVE、後ろは `behind`)・
 /// WM_ACTIVATEAPP・WM_NCACTIVATE (日本語の Windows か、最後の入力を受けたプロセスでは前面になって 1、他では他のアプリが前面のままで 0)・WM_ACTIVATE の後で `then` へ進む (SetFocus はフォーカスを移す)。DefWindowProcA は WM_ACTIVATE で `top` へフォーカスを当てる
 /// (`top` から `focus` へ移る) が、DefDlgProcA は当てない (フォーカスの無いところから移る。guest/dlgheld.golden)。`top` は
 /// 作ったときから並びの先頭にいるので、WM_WINDOWPOSCHANGED は届かない。
@@ -130,10 +153,10 @@ fn raise_popup(popup: Hwnd, owner: Hwnd) -> Vec<Step> {
 /// # 契約
 /// - 拒む: `top` か他のウィンドウが見えるか、他のアプリが前面か、[`take_activation`] の拒むものなら `End`
 /// - 後: 上の列を始め、終われば `then` @test(sake::guests hidfocus::the_default_host_matches_windows) @test(sake::guests dlgmodeless::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Option<Hwnd>, Done) -> Result<Reply, End>)]
-pub(crate) fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, owner: Option<Hwnd>, then: Done) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, (Option<Hwnd>, Behind), Done) -> Result<Reply, End>)]
+pub(crate) fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, (owner, behind): (Option<Hwnd>, Behind), then: Done) -> Result<Reply, End> {
     let mut steps = vec![Step::Succeed];
-    steps.extend(activation(ctx, top, owner)?);
+    steps.extend(activation(ctx, top, (owner, behind))?);
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, then)
 }
@@ -143,7 +166,7 @@ pub(crate) fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, owner: Opt
 /// # 契約
 /// - 拒む: [`activate_hidden`] の拒むもの
 /// - 後: 上の順の段 @test(sake::guests hidfocus::the_default_host_matches_windows) @test(sake::guests listclick::the_default_host_matches_windows)
-pub(crate) fn activation(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, owner: Option<Hwnd>) -> Result<Vec<Step>, End> {
+pub(crate) fn activation(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, (owner, behind): (Option<Hwnd>, Behind)) -> Result<Vec<Step>, End> {
     const API: &str = "SetFocus";
     if ctx.dll().windows.values().any(|window| crate::family::listed(window.family) && window.visible()) {
         return Err(unsupported(API, User32Case::InactiveAmongShown));
@@ -152,6 +175,7 @@ pub(crate) fn activation(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, owner: Option<H
         return Err(unsupported(API, User32Case::ShowForegroundElsewhere));
     }
     let previous = take_activation(ctx, API, top)?;
+    let after = behind.hwnd(ctx)?;
     // 前面へ来るかは、測った二つの Windows で違う (guest/hidfocus.ja-golden・hidfocus.golden)。
     // 最後の入力を受けたプロセスは、どちらでも前面へ来る (guest/dlgstart.golden)。
     let sent = ctx.dll().desktop.sender == Some(ctx.core().process);
@@ -161,7 +185,7 @@ pub(crate) fn activation(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, owner: Option<H
     };
     let send = |message, wparam, lparam| Step::Send(Send { hwnd: top, message, wparam, lparam, check: Check::Nothing });
     let mut steps = vec![
-        send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: top, after: OTHER_APP_WINDOW, rect: [0; 4], flags: input::SWP_ZORDER })),
+        send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: top, after, rect: [0; 4], flags: input::SWP_ZORDER })),
         Step::Effect(activate),
         send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(previous)),
         send(WM_NCACTIVATE, Param::Value(front), Param::Value(0)),

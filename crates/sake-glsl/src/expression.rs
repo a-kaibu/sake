@@ -110,10 +110,15 @@ impl Parser {
         Ok((format!("{text}.{picked}"), kind))
     }
 
+    /// 名前 `name` の利用者の宣言が無いか。
+    fn calls_unhidden(&self, name: &[u8]) -> bool {
+        let hidden = self.locals.iter().any(|local| local.variable.name == name) || self.shader.globals.iter().any(|global| global.variable.name == name);
+        !hidden && !self.shader.functions.iter().any(|function| function.name == name)
+    }
+
     /// 利用者の変数の隠していない組み込み関数の呼び出しか。
     fn calls_builtin(&self, name: &[u8]) -> bool {
-        let hidden = self.locals.iter().any(|local| local.variable.name == name) || self.shader.globals.iter().any(|global| global.variable.name == name);
-        !hidden && builtins::is_builtin(name)
+        self.calls_unhidden(name) && builtins::is_builtin(name)
     }
 
     /// 呼び出しの `(` からの引数。
@@ -142,20 +147,31 @@ impl Parser {
             let kind = invocation.gives.ok_or(Refused::Invalid)?;
             return Ok(Expr { node: Node::Invoke(invocation.called, invocation.arguments, invocation.written), kind });
         }
+        if word == b"texture2D" && self.calls_unhidden(word) {
+            return self.sampled(depth);
+        }
         if self.calls_builtin(word) {
             return self.invocation(word, depth);
         }
         let call = matches!(self.peek(), Some(Token::Mark(mark)) if mark == b"(");
         match self.named(word) {
-            Ok(named) => match named.length {
-                Some(length) => self.indexed(named.text, named.kind, length, depth),
-                None => Ok(Expr { node: Node::Name(named.text), kind: named.kind }),
-            },
+            Ok(named) => self.valued(named, depth),
             Err(Refused::Name) if self.declares_later(word) => Err(Refused::Invalid),
             // 組み込みの変数は `gl_` で始まり、関数と型は言語の名前だけなので、他の宣言の無い名前は必ず誤り。
             Err(Refused::Name) if call && !self.exists_unread(word) => Err(Refused::Invalid),
             Err(Refused::Name) if !call && !word.starts_with(b"gl_") => Err(Refused::Invalid),
             Err(refused) => Err(refused),
+        }
+    }
+
+    /// 変数の値か、配列の要素。`sampler2D` の値は、`texture2D` の引数の他では読まない。
+    fn valued(&mut self, named: Named, depth: u8) -> Result<Expr, Refused> {
+        if named.kind == Kind::Sampler2D {
+            return Err(Refused::Syntax);
+        }
+        match named.length {
+            Some(length) => self.indexed(named.text, named.kind, length, depth),
+            None => Ok(Expr { node: Node::Name(named.text), kind: named.kind }),
         }
     }
 

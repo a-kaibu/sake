@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use crate::{Kind, Linked, Refused, Stage, link, read};
+use crate::{Uniform, Kind, Linked, Refused, Stage, link, read};
 
 fn pair(vertex: &str, fragment: &str) -> Result<Linked, Refused> {
     link(&read(Stage::Vertex, vertex.as_bytes())?, &read(Stage::Fragment, fragment.as_bytes())?)
@@ -15,7 +15,7 @@ fn builds(linked: &Linked) {
 #[test]
 fn the_shortest_pair_becomes_instructions() {
     let linked = pair("void main() { gl_Position = ftransform(); }", "void main() { gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0); }").unwrap();
-    assert_eq!(linked.uniforms, [(b"gl_ModelViewProjectionMatrix".to_vec(), Kind::Mat4)]);
+    assert_eq!(linked.uniforms, [Uniform { name: b"gl_ModelViewProjectionMatrix".to_vec(), kind: Kind::Mat4, length: None }]);
     assert_eq!(linked.attributes, [b"gl_Vertex".to_vec()]);
     builds(&linked);
 }
@@ -206,4 +206,33 @@ proptest! {
         }
         prop_assert_eq!(read(Stage::Fragment, text.as_bytes()), read(Stage::Fragment, b"void main() {}"));
     }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(16))]
+
+    /// 配列は要素ごとに一つの場所を持ち、要素は型の数のレジスタを使う。
+    #[test]
+    fn uniform_arrays_take_a_place_for_each_element(matrices in 2u16..6, numbers in 2u16..6) {
+        let vertex = format!("uniform mat2 m[{matrices}]; uniform float w[{numbers}]; void main() {{ gl_Position = vec4(m[1] * vec2(w[1]), 0.0, 1.0); }}");
+        let linked = pair(&vertex, "uniform vec4 c; void main() { gl_FragColor = c; }").unwrap();
+        let taken: Vec<_> = linked.uniforms.iter().map(|uniform| (uniform.places(), uniform.registers())).collect();
+        let [matrices, numbers] = [matrices, numbers].map(usize::from);
+        prop_assert_eq!(taken, vec![(matrices, matrices.saturating_mul(2)), (numbers, numbers), (1, 1)]);
+        builds(&linked);
+    }
+}
+
+#[test]
+fn samplers_are_only_the_arguments_of_texture2d() {
+    for (text, refused) in [
+        ("uniform sampler2D s; void main() { gl_FragColor = texture2D(s, 1.0); }", Refused::Invalid),
+        ("uniform sampler2D s; void main() { gl_FragColor = vec4(s); }", Refused::Syntax),
+        ("uniform sampler2D s; void main() { s = s; }", Refused::Invalid),
+        ("uniform sampler2D s[2]; void main() {}", Refused::Type),
+    ] {
+        assert_eq!(read(Stage::Fragment, text.as_bytes()).err(), Some(refused), "{text}");
+    }
+    let linked = pair("void main() { gl_Position = gl_Vertex; }", "uniform vec4 a; uniform sampler2D s; uniform sampler2D t; void main() { gl_FragColor = texture2D(t, a.xy) + texture2D(s, a.zw); }").unwrap();
+    builds(&linked);
 }

@@ -84,6 +84,19 @@
   sake は 0)。右へ深度が増える三角形の 24 ビットの深度は、補間の丸めで実機と最後の 1 が違うことがある。
 - Lock すると 16 ビットになる 24 ビットの形式 (flags 0x400、24) は列挙するが、描画は断る (深度は 24 ビットで持つ形で、面のメモリに入らない)。
 
+## Direct3D の古いインターフェイスの残り (guest/d3d1rest.golden、CI の Windows、2026-12-28)
+
+- IDirect3D・テクスチャ・実行バッファ・ビューポート・材料・光の Initialize は DDERR_ALREADYINITIALIZED。
+- 実行バッファの QueryInterface は IUnknown と IDirect3DExecuteBuffer に自分を返す。Validate は E_NOTIMPL。Optimize は 0 なら E_NOTIMPL、1 なら E_INVALIDARG。
+- IDirect3D3::EvictManagedTextures と IDirect3DTexture2::PaletteChanged は DD_OK。
+
+## Direct3D の最初の版 (guest/d3d1old.golden、CI の Windows、2026-12-27)
+
+- IDirect3D の作る材料は IDirect3DMaterial の版。QueryInterface は自分の IID には自分を、2 と 3 の IID には別の番地を返す。Reserve と Unreserve は E_NOTIMPL。
+- IDirect3DDevice::GetCaps と GetStats は 2・3 の版と同じ答え。EnumTextureFormats は 6 つの形式を面の記述に入れて渡す。
+- IDirect3DTexture::Load は元の面の画素を写し、NULL なら DDERR_INVALIDOBJECT。Unload と PaletteChanged は DD_OK で、ハンドルは残る。
+- SwapTextureHandles の後の GetHandle は、相手の初めのハンドルを返す。
+
 ## Direct3D 6 — IDirect3D3::EnumZBufferFormats (guest/d3d3zfmt.golden、808 と CI の Windows、2026-12-27)
 
 - RGB Emulation は 16 ビットとステンシル付き、HAL は IDirect3D7 と同じ 6 つ、Ramp は 16 ビット。
