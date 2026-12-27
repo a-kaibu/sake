@@ -10,6 +10,7 @@ use crate::changes::{QS_ALLPOSTMESSAGE, QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS
 use crate::input::{Kind, Queued, WM_KEYDOWN, WM_MOUSEMOVE};
 use crate::keys;
 use crate::mapping::point_word;
+use crate::message::signed;
 
 impl<S, F: KeyboardFocus> Queue<S, F> {
     /// 入力のメッセージ (届いた順)。
@@ -81,7 +82,7 @@ impl<S, F: KeyboardFocus> Queue<S, F> {
             {
                 *captured = true;
                 queued.message.hwnd = capture.0;
-                queued.message.lparam = u64::from(point_word(client.to_client(queued.message.pt)));
+                queued.message.lparam = signed(point_word(client.to_client(queued.message.pt)));
             }
         }
     }

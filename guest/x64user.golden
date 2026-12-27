@@ -69,6 +69,7 @@ got=0x00000001
 got_message=0x00000400
 got_time=0x00000001
 translated=0x00000001
+translated_a=0x00000001
 accel_gone=0x00000001
 timer_gone=0x00000000
 icon=0x00000001
