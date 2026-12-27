@@ -6,7 +6,7 @@ use super::*;
 /// 画素 1 つずつの描く先と元の大きさ、核を持つ伸び縮み。
 fn stretches() -> impl Strategy<Value = Stretch> {
     (1u32..40, 1u32..40, 1i32..40, 1i32..40, prop_oneof![Just(Kernel::Tent), Just(Kernel::Cubic)])
-        .prop_map(|(width, height, wide, high, kernel)| Stretch { dest: Boxed { x: 0, y: 0, width: wide, height: high }, source: Size { width, height }, kernel })
+        .prop_map(|(width, height, wide, high, kernel)| Stretch { dest: Boxed { x: 0, y: 0, width: wide, height: high }, source: Size { width, height }, kernel, folded: false })
 }
 
 proptest! {
@@ -48,9 +48,17 @@ proptest! {
 
     #[test]
     fn halving_and_growing_are_drawn(half in 1u32..40, source in 1u32..40, more in 0i32..40) {
-        let halved = Stretch { dest: Boxed { x: 0, y: 0, width: half.cast_signed(), height: 1 }, source: Size { width: half.saturating_mul(2), height: 1 }, kernel: Kernel::Cubic };
+        let halved = Stretch { dest: Boxed { x: 0, y: 0, width: half.cast_signed(), height: 1 }, source: Size { width: half.saturating_mul(2), height: 1 }, kernel: Kernel::Cubic, folded: false };
         prop_assert!(!halved.unmeasured());
-        let grown = Stretch { dest: Boxed { x: 0, y: 0, width: source.cast_signed().saturating_add(more), height: 1 }, source: Size { width: source, height: 1 }, kernel: Kernel::Cubic };
+        let grown = Stretch { dest: Boxed { x: 0, y: 0, width: source.cast_signed().saturating_add(more), height: 1 }, source: Size { width: source, height: 1 }, kernel: Kernel::Cubic, folded: false };
         prop_assert!(!grown.unmeasured());
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_folded_picture_takes_as_many_rows_as_it_reaches(stretch in stretches(), y in 0_u32..80) {
+        let folded = Stretch { folded: true, ..stretch };
+        prop_assert!(folded.rows(y).len() >= stretch.rows(y).len());
     }
 }

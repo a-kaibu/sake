@@ -9,7 +9,6 @@ use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
 use sake::win::leaf::Requests;
 
-use super::{DcState, Surface};
 
 /// 画素の形式の関数。
 pub static APIS: [Api; 5] = [
@@ -19,17 +18,6 @@ pub static APIS: [Api; 5] = [
     api!(Gdi32, "SetPixelFormat", set_pixel_format),
     api!(Gdi32, "SwapBuffers", swap_buffers),
 ];
-
-impl DcState {
-    /// 描く先。
-    ///
-    /// # 契約
-    /// - 後: DC を作ったときの描く先で、メモリ DC なら今選んでいるビットマップ @test(sake::guests pixopen::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn surface(&self) -> Surface {
-        self.surface
-    }
-}
 
 /// # 契約
 /// - 拒む: opengl32 の入口の拒むもの

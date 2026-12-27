@@ -32,7 +32,7 @@ pub(super) const API: &str = "DrawTextA";
 /// - 拒む: 測っていない文字、32 ビットに収まらない幅、文字の前でない印と二つ目の印
 /// - 後: 上から順の行と、一行の高さ @test(sake::wizard drawpanel_matches_japanese_windows)
 #[flux_rs::spec(fn(&Ctx<User>, u32, &[u16], bool) -> Result<(Vec<Line>, i32), End>)]
-pub(super) fn lines(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool) -> Result<(Vec<Line>, i32), End> {
+pub(crate) fn lines(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool) -> Result<(Vec<Line>, i32), End> {
     let (height, average) = text_cell(ctx, API, dc)?;
     let step = TabStep::of(average).ok_or_else(|| refused(API, Refusal::TooLong))?;
     let mut lines = Lines::new(step);
@@ -54,7 +54,7 @@ pub(super) fn lines(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool)
 /// - 拒む: 文字集合に無い文字
 /// - 後: 長方形で切る絵と、行ごとの文字と下線 @test(sake::wizard drawpanel_matches_japanese_windows)
 #[flux_rs::spec(fn(&[Line], Area, Align, Metrics, Rgb, sake::run::CodePage) -> Option<Vec<Op>>)]
-pub(super) fn picture(lines: &[Line], room: Area, align: Align, metrics: Metrics, color: Rgb, code_page: sake::run::CodePage) -> Option<Vec<Op>> {
+pub(crate) fn picture(lines: &[Line], room: Area, align: Align, metrics: Metrics, color: Rgb, code_page: sake::run::CodePage) -> Option<Vec<Op>> {
     let mut ops = vec![Op::Within(room)];
     for shape in placed(lines, room, align, metrics) {
         ops.push(match shape {

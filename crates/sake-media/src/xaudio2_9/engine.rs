@@ -11,7 +11,7 @@ use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{IID_IUNKNOWN, guid, wanted_iid};
 use sake::win::state;
-use sake_xaudio2_core::engine::{Caller, Idling, OperationSet};
+use sake_xaudio2_core::engine::{Caller, Idling, OperationSet, Time};
 use sake_xaudio2_core::voice::{Listener, VoiceId};
 
 use super::cases::Xaudio2Case;
@@ -230,7 +230,7 @@ pub(super) fn get_performance_data(ctx: &mut Ctx<'_, '_, Xaudio2>, (EngineRef(th
     let now = ctx.now();
     let found = ctx.dll().instance(engine)?;
     let census = found.engine.census();
-    let ticks = sake::win::calls::time_stamp_count(now).saturating_sub(sake::win::calls::time_stamp_count(found.asked));
+    let ticks = Time(sake::win::calls::time_stamp_count(now)).since(Time(sake::win::calls::time_stamp_count(found.asked)));
     let count = |number: usize| len32(number).ok_or(state("声が多すぎる"));
     let mut bytes = le_bytes(&[0u64, ticks]);
     bytes.extend_from_slice(&le_bytes(&[0, 0, 0, census.latency.0, 0, count(census.active)?, count(census.sources)?, count(census.submixes)?, count(census.active)?, count(census.matrices)?, 0, 0]));

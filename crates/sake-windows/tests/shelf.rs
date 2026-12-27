@@ -158,7 +158,9 @@ fn portable_arguments_are_read_as_their_signatures_say() {
     for &dll in Dll::ALL {
         for api in every_api(dll).filter(|api| api.widths == Widths::Both) {
             let Some(function) = sake_win64::types::function(dll.name(), api.name) else { continue };
-            let classes = (api.classes)();
+            // 型の表は、可変長引数の列を引数に数えない。
+            let mut classes = (api.classes)();
+            classes.pop_if(|class| *class == Class::VaList);
             if classes.len() != function.params.len() {
                 wrong.push(format!("{} の引数の数: 表は {}、型は {}", api.name, function.params.len(), classes.len()));
                 continue;

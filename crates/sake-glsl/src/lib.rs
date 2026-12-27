@@ -37,4 +37,6 @@ pub enum Refused {
     Mismatch,
     /// 読めた組を、Direct3D の翻訳器が命令にできない。
     Translation,
+    /// 言語の決まりで、必ずコンパイルに失敗する (guest/gl2types.golden)。
+    Invalid,
 }

@@ -100,14 +100,14 @@ fn set_position(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, x, y, old]: 
     if dc == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
-    let [x0, y0] = dc_ref_of(ctx.dll(), api, dc)?.place.logical();
+    let [x0, y0] = dc_ref_of(ctx.dll(), api, dc)?.place().logical();
     if old != 0
         && let Err(reply) = ctx.write_or_raise(Va::new(old), &point_bytes(Point { x: x0, y: y0 }))?
     {
         return Ok(reply);
     }
     let current = ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
-    current.place.reach([x.cast_signed(), y.cast_signed()]);
+    current.reach([x.cast_signed(), y.cast_signed()]);
     current.path.lift();
     current.pen.restart();
     Ok(Reply::Return(TRUE))
@@ -120,7 +120,7 @@ fn set_position(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, x, y, old]: 
 /// - 後: 位置を `out` へ書いて TRUE (書けなければアクセス違反)。最後のエラーは変えない @test(sake::guests dcstate::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, [u32; 2]) -> Result<Reply, End>)]
 fn get_position(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, out]: [u32; 2]) -> Result<Reply, End> {
-    let [x, y] = dc_ref_of(ctx.dll(), api, dc)?.place.logical();
+    let [x, y] = dc_ref_of(ctx.dll(), api, dc)?.place().logical();
     if out == 0 {
         return Err(unsupported(api, Gdi32Case::NullOut));
     }
@@ -149,7 +149,7 @@ fn get_current_position_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (RecordableDc,
         return crate::metafile::current_position(ctx, dc.0, out);
     }
     if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc.0)) {
-        current.place.ask();
+        current.ask_position();
     }
     get_position(ctx, "GetCurrentPositionEx", [dc.0, out.get()])
 }

@@ -223,7 +223,7 @@ pub fn plan(class: &ItemClass, Styles { style, ex_style }: Styles, Surroundings 
             }
             let sunken = if body & SS_SUNKEN != 0 { WS_EX_STATICEDGE } else { 0 };
             let (kind, edge) = match body & SS_TYPEMASK {
-                SS_LEFT | SS_CENTER | SS_RIGHT => (Kind::TextStatic, sunken),
+                SS_LEFT | SS_CENTER | SS_RIGHT | kind::SS_LEFTNOWORDWRAP => (Kind::TextStatic, sunken),
                 SS_BITMAP if blank => (Kind::ImageStatic { image: 0 }, sunken),
                 SS_BITMAP => return Err(User32Case::ImageStaticWithResource),
                 SS_ETCHEDHORZ => (Kind::EtchedStatic { vertical: false }, WS_EX_STATICEDGE),
@@ -504,7 +504,6 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         _ => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
     }
 }
-
 mod created;
 mod kind;
 mod owner;
@@ -517,6 +516,7 @@ pub(super) mod child;
 pub(super) mod combo;
 pub(super) mod typed;
 mod enable;
+mod statics;
 pub(super) mod focus;
 pub(super) mod hide;
 pub(super) mod bar;

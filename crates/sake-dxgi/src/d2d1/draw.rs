@@ -43,7 +43,7 @@ pub(super) const LAST_SAMPLING: u32 = 1;
 ///
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、`used` が装置の物でなければ `NotObject`、混ぜ方か長さの単位を変えていれば `UnmeasuredModes`
-/// - 後: 描いている間でないか、描く先が無ければ D2DERR_WRONG_STATE、`used` が他の装置の物なら D2DERR_WRONG_RESOURCE_DOMAIN を覚えて `false` @test(sake::guests d2dbegin::the_default_host_matches_windows)
+/// - 後: 描いている間でないか、描く先が無ければ D2DERR_WRONG_STATE、`used` が他の装置の物なら D2DERR_WRONG_RESOURCE_DOMAIN、描けないビットマップのブラシは [`super::brush::bitmap::fault`] の誤りを覚えて `false` @test(sake::guests d2dbegin::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, Option<u32>) -> Result<bool, End>)]
 pub(super) fn ready(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, used: Option<u32>) -> Result<bool, End> {
@@ -51,6 +51,10 @@ pub(super) fn ready(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, u
     let foreign = match used {
         Some(used) => thing(ctx.dll(), api, used)?.0 != device,
         None => false,
+    };
+    let fault = match used {
+        Some(used) => super::brush::bitmap::fault(ctx.dll(), api, used)?,
+        None => None,
     };
     let Target { scene, state, place, modes, .. } = change(ctx, api, this)?;
     let ready = scene.draws(state.tags);
@@ -63,8 +67,10 @@ pub(super) fn ready(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, u
     }
     if ready && foreign {
         scene.record(WRONG_DOMAIN, state.tags);
+    } else if ready && let Some(fault) = fault {
+        scene.record(fault, state.tags);
     }
-    Ok(ready && !foreign)
+    Ok(ready && !foreign && fault.is_none())
 }
 
 impl Target {
@@ -187,6 +193,7 @@ fn ink(dll: &D2d1, api: &'static str, brush: u32, placed: (&Canvas, &Placed)) ->
             let radial = Radial { stops: colors(held), gamma: held.gamma, extend: held.extend, circle };
             Ramp::radial(radial, &brush.look, placed.0).map(Source::Ramp).map_err(|case| unsupported(api, D2d1Case::from(case)))
         }
+        Thing::BitmapBrush(held) => super::brush::bitmap::ink(dll, api, held, placed),
         Thing::Target(_) | Thing::Bitmap(_) | Thing::Stops(_) | Thing::Shared(_) => Err(stranger(api)),
     }
 }
@@ -257,7 +264,7 @@ pub(super) fn settle(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) 
     let Some(bitmap) = super::target::target(ctx.dll(), api, this)?.place.bitmap() else { return Ok(()) };
     let shared = match thing(ctx.dll(), api, bitmap)?.1 {
         Thing::Shared(shared) => Some(*shared),
-        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::Stops(_) => None,
+        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) => None,
     };
     if shared.is_some() && !target(ctx.dll(), api, this)?.queue.pending() {
         return Ok(());

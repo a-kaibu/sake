@@ -291,6 +291,11 @@ about = "IDirectDrawGammaControlのゲスト (`guest/ddgamma.c`)。"
 golden = true
 
 [[guest]]
+name = "ddramp"
+about = "IDirectDrawGammaControl で画面の明るさの表を変えるゲスト (`guest/ddramp.c`)。"
+golden = true
+
+[[guest]]
 name = "ddcreate"
 about = "CreateSurface の性質・旗の一つずつの答えと、作った面の記述のゲスト (`guest/ddcreate.c`)。"
 golden = true
@@ -679,6 +684,12 @@ codepage = 1252
 [[guest]]
 name = "gdiphqw"
 about = "高品質の補間の、幅の大きい GDI+ の絵"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiphqa"
+about = "高品質の補間と双三次を折り返し指定と使う"
 golden = true
 codepage = 1252
 
@@ -5398,6 +5409,11 @@ about = "IAudioClient::Initialize の旗・周期・長さ・セッションの�
 golden = true
 
 [[guest]]
+name = "wasapiconvert"
+about = "IAudioClient の、変換の要る形式の受け方と区画の大きさと取るフレームの数"
+golden = true
+
+[[guest]]
 name = "concode"
 about = "コンソールのプログラムの、コンソールのコードページのゲスト (`guest/concode.c`、体験版 35b2 の mono)。"
 golden = true
@@ -8065,6 +8081,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64wsprintf"
+about = "x64 の wsprintfA・wsprintfW・wvsprintfA のゲスト (`guest/x64wsprintf.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "printfint"
 about = "wsprintf の整数の印・幅・精度の全ての組と、知らない文字を確かめるゲスト (`guest/printfint.c`、体験版 0b71)。"
 golden = true
@@ -8628,6 +8652,18 @@ exit = 42
 [[guest]]
 name = "d2dradialfill"
 about = "Direct2D の円形グラデーションのブラシで塗った画素のゲスト (`guest/d2dradialfill.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dbbrush"
+about = "Direct2D のビットマップのブラシの値と読み書きする方法と誤りのゲスト (`guest/d2dbbrush.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dbbrushfill"
+about = "Direct2D のビットマップのブラシで塗った画素のゲスト (`guest/d2dbbrushfill.c`)。"
 golden = true
 exit = 42
 
@@ -13985,6 +14021,20 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "mdiproc"
+about = "MDI の無いウィンドウでの DefFrameProc と DefMDIChildProc を読むゲスト (`guest/mdiproc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64mdiproc"
+about = "mdiproc を x64 で動かすゲスト (`guest/x64mdiproc.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "unparent"
 about = "最上位のウィンドウの SetParent(NULL) を読むゲスト (`guest/unparent.c`)。"
 golden = true
@@ -14173,6 +14223,18 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2types"
+about = "GLSL の型の合わせ方と、書けない所のコンパイルの成否を確かめるゲスト (`guest/gl2types.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2uniform"
+about = "OpenGL の一様変数の場所と値の設定を確かめるゲスト (`guest/gl2uniform.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2blit"
 about = "OpenGL の読むフレームバッファーと描くフレームバッファーの区別と glBlitFramebuffer を確かめるゲスト (`guest/gl2blit.c`)。"
 golden = true
@@ -14326,3 +14388,9 @@ name = "pathget"
 about = "パスを記録して読み出すゲスト (`guest/pathget.c`、x64path と同じ呼び出しの 32 ビット版)。"
 golden = true
 exit = 42
+
+[[guest]]
+name = "dnsrecords"
+about = "dnsapi: レコードの比較・複写・組の切り離しと名前の確かめのゲスト (`guest/dnsrecords.c`)。"
+golden = true
+codepage = 1252

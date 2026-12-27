@@ -1,0 +1,35 @@
+//! ビットマップのブラシの表。並びの約束は [`super`] と同じ。
+
+use crate::d2d1::brush::bitmap::{bitmap_brushes, get_bitmap, set_bitmap};
+use crate::d2d1::brush::{get_opacity, get_transform as brush_get_transform, set_opacity, set_transform as brush_set_transform};
+use crate::d2d1::factory::get_factory;
+use crate::d2d1::object::{add_ref, query_interface, release};
+use sake::win::api::api;
+use sake::win::ole32::com::{Interface, Slot};
+use sake_d2d1_core::bbrush as calls;
+
+/// ビットマップのブラシ。
+pub static ID2D1BITMAPBRUSH: Interface = Interface {
+    module: sake::win::api::Dll::D2d1,
+    name: "ID2D1BitmapBrush",
+    slots: &[
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::QueryInterface", query_interface)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::AddRef", add_ref)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::Release", release)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::GetFactory", get_factory)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::SetOpacity", set_opacity)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::SetTransform", brush_set_transform)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::GetOpacity", get_opacity)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::GetTransform", brush_get_transform)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::SetExtendModeX", pure(bitmap_brushes) calls::set_extend_mode_x)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::SetExtendModeY", pure(bitmap_brushes) calls::set_extend_mode_y)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::SetInterpolationMode", pure(bitmap_brushes) calls::set_interpolation_mode)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::SetBitmap", set_bitmap)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::GetExtendModeX", pure(bitmap_brushes) calls::get_extend_mode_x)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::GetExtendModeY", pure(bitmap_brushes) calls::get_extend_mode_y)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::GetInterpolationMode", pure(bitmap_brushes) calls::get_interpolation_mode)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::GetBitmap", get_bitmap)),
+        Slot::Missing("ID2D1BitmapBrush1::SetInterpolationMode1"),
+        Slot::Missing("ID2D1BitmapBrush1::GetInterpolationMode1"),
+    ],
+};

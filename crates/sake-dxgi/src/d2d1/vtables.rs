@@ -3,6 +3,7 @@
 //! 並びは Windows SDK の d2d1.h・d2d1_1.h・d2d1_2.h の宣言の順で、guest/d2d.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
+mod bbrush;
 mod context;
 mod dc;
 mod factory;
@@ -17,6 +18,7 @@ pub use self::geometry::{ID2D1RECTANGLEGEOMETRY, ID2D1ROUNDEDRECTANGLEGEOMETRY, 
 pub use self::context::{ID2D1DEVICE, ID2D1DEVICECONTEXT};
 pub use self::interop::ID2D1GDIINTEROPRENDERTARGET;
 pub use self::radial::ID2D1RADIALGRADIENTBRUSH;
+pub use self::bbrush::ID2D1BITMAPBRUSH;
 
 pub use self::targets::{
     ID2D1BITMAP, ID2D1BITMAPRENDERTARGET,
@@ -81,7 +83,7 @@ pub static ID2D1DRAWINGSTATEBLOCK1: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 23] = [
+pub static INTERFACES: [&Interface; 24] = [
     &IDWRITETEXTRENDERER,
     &ID2D1FACTORY2,
     &ID2D1MULTITHREAD,
@@ -101,6 +103,7 @@ pub static INTERFACES: [&Interface; 23] = [
     &targets::ID2D1SOLIDCOLORBRUSH,
     &targets::ID2D1LINEARGRADIENTBRUSH,
     &radial::ID2D1RADIALGRADIENTBRUSH,
+    &bbrush::ID2D1BITMAPBRUSH,
     &targets::ID2D1GRADIENTSTOPCOLLECTION,
     &context::ID2D1DEVICECONTEXT,
     &ID2D1GDIINTEROPRENDERTARGET,
@@ -134,6 +137,7 @@ pub(super) const fn interface(class: Class, face: Face) -> &'static Interface {
         (Face::Main, Class::Solid) => &ID2D1SOLIDCOLORBRUSH,
         (Face::Main, Class::Linear) => &ID2D1LINEARGRADIENTBRUSH,
         (Face::Main, Class::Radial) => &ID2D1RADIALGRADIENTBRUSH,
+        (Face::Main, Class::BitmapBrush) => &ID2D1BITMAPBRUSH,
         (Face::Main, Class::Stops) => &ID2D1GRADIENTSTOPCOLLECTION,
         (Face::Main, Class::Renderer) => &IDWRITETEXTRENDERER,
     }

@@ -160,15 +160,34 @@ fn entry(code: &Recipe) -> String {
     )
 }
 
+/// `draw.wgsl` が書く描く先の番号。
+///
+/// # 契約
+/// - 拒む: 画素が語の並びでない形 (`Pixels::Coded`) は `None`。同じ語を二つの列が持ち、並べて書くと競うので CPU で塗る
+/// - 後: `draw.wgsl` の描く先の番号 @test(cases_run_on_the_cpu)
+const fn gpu_kind(pixels: Pixels) -> Option<u32> {
+    Some(match pixels {
+        Pixels::Rgba => 0,
+        Pixels::Bgra => 1,
+        Pixels::Singles => 2,
+        Pixels::Single => 3,
+        Pixels::Halves => 4,
+        Pixels::Uints => 5,
+        Pixels::Coded(_) => return None,
+    })
+}
+
 impl Draw {
     /// この命令の `frame` と、起こす数。色の面と深さの面は、面の先頭から並べたバッファで渡す。
     ///
     /// # 契約
     /// - 前: 塗ってよい列と行は色の面の中 @caller
+    /// - 拒む: 描く先が [`gpu_kind`] の無い形なら `None`
     /// - 後: CPU の [`Draw::paint`] の覆う列と平面 @test(cases_run_on_the_cpu)
     #[must_use]
-    pub fn work(&self) -> Work {
+    pub fn work(&self) -> Option<Work> {
         let (surface, pixels) = &self.color;
+        let kind = gpu_kind(*pixels)?;
         let [across, down] = &self.bounds;
         let mut faces: Vec<(Covered, Vec<u32>)> = Vec::new();
         self.each(|face, held| faces.extend(Covered::of(face, across, down).map(|covered| (covered, held.to_vec()))));
@@ -196,15 +215,6 @@ impl Draw {
                 Depths::Short => (2, u32::from(slab.width), testing(test)),
             },
         };
-        let kind = match pixels {
-            Pixels::Rgba => 0,
-            Pixels::Bgra => 1,
-            Pixels::Singles => 2,
-            Pixels::Single => 3,
-            Pixels::Halves => 4,
-            Pixels::Uints => 5,
-            Pixels::Coded(_) => 6,
-        };
         let [near, far] = self.view.depths;
         let mut frame = vec![0, number(surface.row / 4), kind, deep_kind, deep_row];
         frame.extend(merging(&self.merge));
@@ -230,6 +240,6 @@ impl Draw {
         }
         frame.extend(rows);
         let cells = host_len(quads[0]).saturating_mul(host_len(quads[1]));
-        Work { frame, groups: number(cells).div_ceil(GROUP) }
+        Some(Work { frame, groups: number(cells).div_ceil(GROUP) })
     }
 }

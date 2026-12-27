@@ -18,3 +18,15 @@
 - 1 レコードはヒープの 1 ブロックで、名前は指す先の後ろ。名前を持つ型は旗に 0x2000 が立つ。TKEY と TSIG は 0x1000、知らない型は 0x10000 が加わる。
 - TKEY と TSIG の pAlgorithmPacket は電文のバイトのまま (圧縮されていれば 2 バイトのポインタ)、pNameAlgorithm は NULL。
 - ATMA のデータは 2 から 21 バイト。NAPTR は置き換えの名前がデータの終わりで終わらなければ、文字列を直さず 13。
+
+## レコードの比較・複写・組の切り離しと DnsValidateName_A・_UTF8 (dnsrecords.golden、CI の windows-2025、2026-12-27)
+
+- DnsRecordCompare: 型が違えば 0。旗は 0x10000 (電文のままの印) だけを比べ、節・削除・版・寿命・dwReserved は見ない。文字列は一つ目の版で読む (指定が無ければ UTF-8)。
+- 名前は DnsNameCompare と同じ。TXT などと NAPTR の service・regexp はそのまま、NAPTR の flags は大文字と小文字だけを区別しない。
+- 欄の分かる型は欄だけを比べて wDataLength を見ない。長さの欄を持つ型は、その長さまで。他の型 (AAAA・NULL・DNAME・NXT・KX・TKEY・TSIG・WINSR など) は wDataLength とバイトが全て同じかで、番地は値のまま比べる。
+- DnsRecordSetCompare: 一つ目の順に、まだ残る同じ二つ目を全部取る。両方にレコードがあり残りが無ければ 1。残りは自分の版の複写を出力先につなぐ (無ければ NULL)。
+- DnsRecordCopyEx: 写し先の版が 1 から 3 でない、レコードにも引数にも元の版が無い、直せない文字列、要る番地が NULL なら NULL。旗は節・削除・0x10000 を残し、版、持ち主の名前があれば 0x2000、番地を持つ型は 0x1000 を足す。
+- 複写の wDataLength は型の構造体の大きさに中の長さを足したもの (A は 0 か 4)。長さ 0 の指す先は NULL。
+- DnsRecordSetCopyEx: 元の持ち主の名前の番地が前のレコードと同じなら、前の写しの名前を指し 0x2000 を付けない。
+- DnsRecordSetDetach: 型か節が前のレコードと違うか、名前があって前と違う (前に名前が無い場合を含む) 所の前を切り、その先頭を返す。
+- DnsValidateName_A・_UTF8: NULL は 123。空の名前は 123 (書式 6 は 0 で最後のエラー 87)。7 以上の書式は 87。ASCII でない字は `_` と同じ 9556 になる (W では良い字)。UTF8 で読めない列は 123 (書式 6 は最後のエラー 1113)。

@@ -71,7 +71,7 @@ pub fn merge(words: Option<&[u32]>, factor: [u32; 4], samples: u32, pixels: Pixe
     } else {
         return None;
     };
-    if at(2) != 0 && matches!(pixels, Pixels::Singles | Pixels::Single | Pixels::Halves | Pixels::Coded(_)) {
+    if at(2) != 0 && matches!(pixels, Pixels::Singles | Pixels::Single | Pixels::Halves) {
         return None;
     }
     let mix = |first: usize| {

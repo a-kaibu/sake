@@ -2,7 +2,7 @@
 
 use crate::Refused;
 use crate::kind::Kind;
-use crate::tokens::{Token, tokens};
+use crate::tokens::{Token, Version, tokens};
 use crate::tree::{Expr, Global, Shader, Stage, Statement, Storage, Variable};
 
 /// 読んでいる途中。
@@ -10,6 +10,8 @@ pub(crate) struct Parser {
     tokens: Vec<Token>,
     at: usize,
     pub(crate) shader: Shader,
+    /// ソースの版。
+    pub(crate) version: Version,
     /// `main` の中で宣言した変数。
     pub(crate) locals: Vec<Variable>,
 }
@@ -57,15 +59,23 @@ impl Parser {
         }
     }
 
+    /// 型 `value` の値を型 `wanted` の所に置けるかを確かめる。
+    fn fits(&self, value: Kind, wanted: Kind) -> Result<(), Refused> {
+        let converted = value == Kind::Int && wanted == Kind::Float && self.version == Version::V120;
+        if value == wanted || converted { Ok(()) } else { Err(Refused::Invalid) }
+    }
+
     /// 型の名前と、新しく宣言する変数の名前。
     fn declared(&mut self, kind: Kind) -> Result<Variable, Refused> {
         let name = self.word()?;
-        let taken = RESERVED.contains(&name.as_slice())
-            || Kind::named(&name).is_some()
-            || name.starts_with(b"gl_")
-            || self.shader.globals.iter().any(|global| global.variable.name == name)
-            || self.locals.iter().any(|local| local.name == name);
-        if taken { Err(Refused::Name) } else { Ok(Variable { name, kind }) }
+        let reserved = RESERVED.contains(&name.as_slice()) || Kind::named(&name).is_some() || name.starts_with(b"gl_");
+        if reserved || self.locals.iter().any(|local| local.name == name) {
+            Err(Refused::Invalid)
+        } else if self.shader.globals.iter().any(|global| global.variable.name == name) {
+            Err(Refused::Name)
+        } else {
+            Ok(Variable { name, kind })
+        }
     }
 
     /// 型の名前を取る。
@@ -78,12 +88,11 @@ impl Parser {
         let kind = self.kind()?;
         let variable = self.declared(kind)?;
         self.expect(b";")?;
-        let allowed = match storage {
-            Storage::Uniform => true,
-            Storage::Attribute => self.shader.stage == Stage::Vertex && kind != Kind::Mat4,
-            Storage::Varying => kind != Kind::Mat4,
-        };
-        if !allowed {
+        if storage == Storage::Attribute && self.shader.stage != Stage::Vertex {
+            return Err(Refused::Invalid);
+        }
+        // 行列の属性と varying は、言語では書けるが読まない。
+        if storage != Storage::Uniform && kind == Kind::Mat4 {
             return Err(Refused::Type);
         }
         self.shader.globals.push(Global { storage, variable });
@@ -98,9 +107,7 @@ impl Parser {
             self.expect(b"=")?;
             let value = self.expression()?;
             self.expect(b";")?;
-            if value.kind != kind {
-                return Err(Refused::Type);
-            }
+            self.fits(value.kind, kind)?;
             self.locals.push(variable.clone());
             return Ok(Statement::Declare(variable, value));
         }
@@ -108,7 +115,8 @@ impl Parser {
         self.expect(b"=")?;
         let value: Expr = self.expression()?;
         self.expect(b";")?;
-        if value.kind == kind { Ok(Statement::Assign(target, value)) } else { Err(Refused::Type) }
+        self.fits(value.kind, kind)?;
+        Ok(Statement::Assign(target, value))
     }
 
     /// `void main()` と中身。
@@ -152,7 +160,8 @@ impl Parser {
 /// 読める書き方の外なら [`Refused`]。
 pub fn read(stage: Stage, source: &[u8]) -> Result<Shader, Refused> {
     let shader = Shader { stage, globals: Vec::new(), body: Vec::new(), transformed: false, colored: false };
-    let mut parser = Parser { tokens: tokens(source)?, at: 0, shader, locals: Vec::new() };
+    let (version, tokens) = tokens(source)?;
+    let mut parser = Parser { tokens, at: 0, shader, version, locals: Vec::new() };
     parser.unit()?;
     Ok(parser.shader)
 }

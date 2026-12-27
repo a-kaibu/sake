@@ -1,5 +1,6 @@
 //! 描画先と、描画先の作る物 (ビットマップ・ブラシ・色の並び) と装置の表。並びの約束は [`super`] と同じ。
 
+use crate::d2d1::brush::bitmap::create_bitmap_brush;
 use crate::d2d1::brush::radial::create_radial_gradient_brush;
 use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::text::draw_glyph_run;
@@ -29,7 +30,7 @@ pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateBitmap", create_bitmap)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateBitmapFromWicBitmap", create_from_wic)),
         Slot::Missing("ID2D1HwndRenderTarget::CreateSharedBitmap"),
-        Slot::Missing("ID2D1HwndRenderTarget::CreateBitmapBrush"),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateBitmapBrush", create_bitmap_brush)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateSolidColorBrush", create_solid_color_brush)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateGradientStopCollection", create_gradient_stop_collection)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateLinearGradientBrush", create_linear_gradient_brush)),

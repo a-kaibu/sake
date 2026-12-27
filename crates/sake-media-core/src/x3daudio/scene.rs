@@ -91,13 +91,22 @@ pub struct Settings {
     pub to: u32,
 }
 
+/// 行列の一つの欄。
+#[derive(Clone, Copy, Debug)]
+pub struct Cell {
+    /// 先のチャンネル。
+    pub row: u32,
+    /// 元のチャンネル。
+    pub column: u32,
+}
+
 impl Settings {
-    /// 行列の `row` 行 `column` 列の番地。
+    /// 行列の欄 `cell` の番地。
     ///
     /// # 契約
     /// - 後: 32 ビットで回る番地 @kani(x3d_cell)
     #[must_use]
-    pub const fn cell(&self, row: u32, column: u32) -> u32 {
+    pub const fn cell(&self, Cell { row, column }: Cell) -> u32 {
         self.matrix.wrapping_add(row.wrapping_mul(self.from).wrapping_add(column).wrapping_mul(4))
     }
 }

@@ -6,13 +6,17 @@ use sake_host_fake::{Behavior, FakeHost};
 use sake_linux::disk::{Executable, home};
 use sake_process::abort::Abort;
 use sake_linux::end::{Case, End, Signal, Unsupported};
-use sake_linux::input::{Arrival, Input, Span, Whole};
+use sake_linux::input::{Input, Whole};
 use sake_linux::machine::I386;
 use sake_linux::machine::Machine as _;
 use sake_linux::run::{Options, Outcome, Processes, Progress, run, run_between, spaces};
 use sake_linux::stack::{Contents, Identity};
 use sake_files::{Endpoint, Outbound, SocketName, Unreached};
 use sake_testkit::linux;
+
+#[path = "run/pieces.rs"]
+mod pieces;
+use self::pieces::Pieces;
 
 /// 試験で実行するプロセス。
 const IDENTITY: Identity = Identity { user: 1000, group: 1000, process: 2, parent: 1, process_group: 1, session: 1 };
@@ -25,52 +29,6 @@ fn start(exe: &[u8], input: &mut impl Input, options: Options) -> (Outcome, Vec<
     let contents = Contents { path: c"guest", arguments: &[c"guest"], environment: &[], identity };
     let outcome = run(&mut host, input, &mut home(identity, WallClock::FIXED, Executable { name: c"guest", contents: exe }).unwrap(), I386::new(&mut Reference), contents, options);
     (outcome, host.stdout().to_vec())
-}
-
-/// 小分けに届き、`fails` なら最後に失敗する入力。
-struct Pieces {
-    left: Vec<Vec<u8>>,
-    fails: bool,
-}
-
-impl Input for Pieces {
-    fn arrived(&mut self) -> Result<&[u8], StorageError> {
-        match self.left.first() {
-            None if self.fails => Err(StorageError::AccessDenied),
-            None => Ok(&[]),
-            Some(piece) => Ok(piece),
-        }
-    }
-
-    fn wait(&mut self, limit: Option<Span>) -> Result<Arrival, StorageError> {
-        // 空の塊は、まだ届いていないこと。
-        Ok(match self.left.first() {
-            None => Arrival::Ended,
-            Some(piece) if !piece.is_empty() => Arrival::Bytes,
-            Some(_) => {
-                self.left.remove(0);
-                if limit.is_some() { Arrival::Nothing } else { self.wait(limit)? }
-            }
-        })
-    }
-
-    fn closed(&mut self) -> Result<bool, StorageError> {
-        Ok(self.left.len() <= 1)
-    }
-
-    fn consume(&mut self, count: usize) {
-        if let Some(piece) = self.left.first_mut() {
-            piece.drain(..count);
-            if piece.is_empty() {
-                self.left.remove(0);
-            }
-        }
-    }
-
-    fn random(&mut self, out: &mut [u8]) -> Result<(), StorageError> {
-        out.fill(1);
-        Ok(())
-    }
 }
 
 #[test]

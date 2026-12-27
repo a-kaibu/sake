@@ -172,8 +172,8 @@ pub(super) fn create_custom_rendering_params(ctx: &mut Ctx<'_, '_, Dwrite>, (thi
 /// # 契約
 /// - 拒む: 工場でないポインタなら `End`。出力先に書けなければ access violation
 /// - 後: 合わせ方が既定 (0) の、渡された値の描画の設定。受けない値は E_INVALIDARG @test(sake::guests dwparams::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits, SingleBits, EnumNumber, SingleBits, EnumNumber, EnumNumber, WordOut)) -> Result<Reply, End>)]
-pub(super) fn create_custom_rendering_params_1(ctx: &mut Ctx<'_, '_, Dwrite>, (this, gamma, contrast, gray, level, geometry, mode, out): (ComObject, SingleBits, SingleBits, EnumNumber, SingleBits, EnumNumber, EnumNumber, WordOut)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits, SingleBits, SingleBits, SingleBits, EnumNumber, EnumNumber, WordOut)) -> Result<Reply, End>)]
+pub(super) fn create_custom_rendering_params_1(ctx: &mut Ctx<'_, '_, Dwrite>, (this, gamma, contrast, gray, level, geometry, mode, out): (ComObject, SingleBits, SingleBits, SingleBits, SingleBits, EnumNumber, EnumNumber, WordOut)) -> Result<Reply, End> {
     custom(ctx, "IDWriteFactory1::CreateCustomRenderingParams", (this.0, out), Params { gamma: gamma.0, contrast: contrast.0, gray: gray.0, level: level.0, geometry: geometry.0, mode: mode.0, fit: 0 }, Modes::Old)
 }
 
@@ -182,8 +182,8 @@ pub(super) fn create_custom_rendering_params_1(ctx: &mut Ctx<'_, '_, Dwrite>, (t
 /// # 契約
 /// - 拒む: 工場でないポインタなら `End`。出力先に書けなければ access violation
 /// - 後: 渡された値の描画の設定。受けない値は E_INVALIDARG @test(sake::guests dwparams::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits, SingleBits, EnumNumber, SingleBits, EnumNumber, EnumNumber, EnumNumber, WordOut)) -> Result<Reply, End>)]
-pub(super) fn create_custom_rendering_params_2(ctx: &mut Ctx<'_, '_, Dwrite>, (this, gamma, contrast, gray, level, geometry, mode, fit, out): (ComObject, SingleBits, SingleBits, EnumNumber, SingleBits, EnumNumber, EnumNumber, EnumNumber, WordOut)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits, SingleBits, SingleBits, SingleBits, EnumNumber, EnumNumber, EnumNumber, WordOut)) -> Result<Reply, End>)]
+pub(super) fn create_custom_rendering_params_2(ctx: &mut Ctx<'_, '_, Dwrite>, (this, gamma, contrast, gray, level, geometry, mode, fit, out): (ComObject, SingleBits, SingleBits, SingleBits, SingleBits, EnumNumber, EnumNumber, EnumNumber, WordOut)) -> Result<Reply, End> {
     custom(ctx, "IDWriteFactory2::CreateCustomRenderingParams", (this.0, out), Params { gamma: gamma.0, contrast: contrast.0, gray: gray.0, level: level.0, geometry: geometry.0, mode: mode.0, fit: fit.0 }, Modes::Old)
 }
 
@@ -192,8 +192,8 @@ pub(super) fn create_custom_rendering_params_2(ctx: &mut Ctx<'_, '_, Dwrite>, (t
 /// # 契約
 /// - 拒む: 工場でないポインタなら `End`。出力先に書けなければ access violation
 /// - 後: 描画の方法を新しい並び (0 から 7) で受けた、渡された値の描画の設定。受けない値は E_INVALIDARG @test(sake::guests dwparams::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits, SingleBits, EnumNumber, SingleBits, EnumNumber, EnumNumber, EnumNumber, WordOut)) -> Result<Reply, End>)]
-pub(super) fn create_custom_rendering_params_3(ctx: &mut Ctx<'_, '_, Dwrite>, (this, gamma, contrast, gray, level, geometry, mode, fit, out): (ComObject, SingleBits, SingleBits, EnumNumber, SingleBits, EnumNumber, EnumNumber, EnumNumber, WordOut)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits, SingleBits, SingleBits, SingleBits, EnumNumber, EnumNumber, EnumNumber, WordOut)) -> Result<Reply, End>)]
+pub(super) fn create_custom_rendering_params_3(ctx: &mut Ctx<'_, '_, Dwrite>, (this, gamma, contrast, gray, level, geometry, mode, fit, out): (ComObject, SingleBits, SingleBits, SingleBits, SingleBits, EnumNumber, EnumNumber, EnumNumber, WordOut)) -> Result<Reply, End> {
     custom(ctx, "IDWriteFactory3::CreateCustomRenderingParams", (this.0, out), Params { gamma: gamma.0, contrast: contrast.0, gray: gray.0, level: level.0, geometry: geometry.0, mode: mode.0, fit: fit.0 }, Modes::New)
 }
 
