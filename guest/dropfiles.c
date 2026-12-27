@@ -103,6 +103,13 @@ static void all(HANDLE drop) {
     line("error", GetLastError());
 }
 
+/* 切り詰めるときの最後のエラーを、ロックの有無と一覧の幅の残りの組で見る。 */
+static void cut(HANDLE drop) {
+    ask(drop, 0, 1);
+    ask(drop, 0, 4);
+    ask(drop, 0, 9);
+}
+
 void entry(void) {
     HANDLE moveable, fixed, empty;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -111,6 +118,10 @@ void entry(void) {
     line("locks", GlobalFlags(moveable) & 0xFF);
     fixed = make(0x40, 0, sizeof(DROPFILES) + 8, 0);
     all(fixed);
+    cut(make(0x40, 1, sizeof(DROPFILES), 0));
+    cut(make(0x42, 0, sizeof(DROPFILES), 0));
+    ask(NULL, 0xFFFFFFFFu, 64);
+    ask(NULL, 0, 64);
     empty = make(0x40, 1, sizeof(DROPFILES), 1);
     ask(empty, 0xFFFFFFFFu, 64);
     ask(empty, 0, 64);
@@ -121,7 +132,12 @@ void entry(void) {
     line("finished", GetLastError());
     SetLastError(0x1234);
     SHChangeNotify(0x08000000, 0, NULL, NULL);
-    SHChangeNotify(0x2, 0x5, L"C:\\a.txt", NULL);
     line("notified", GetLastError());
+    SetLastError(0x1234);
+    SHChangeNotify(0x08000000, 0, NULL, NULL);
+    line("again", GetLastError());
+    SetLastError(0x1234);
+    SHChangeNotify(0x2, 0x5, L"C:\\a.txt", NULL);
+    line("path", GetLastError());
     ExitProcess(42);
 }
