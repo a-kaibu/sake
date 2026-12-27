@@ -42,7 +42,7 @@ pub static APIS: [Api; 6] = [
     api!(Ole32, "CoUninitialize", co_uninitialize),
     api!(Ole32, "OleInitialize", ole_initialize),
     api!(Ole32, "OleUninitialize", ole_uninitialize),
-    api!(Ole32, "CoCreateGuid", co_create_guid, loads Guid),
+    api!(Ole32, "CoCreateGuid", portable co_create_guid, loads Guid),
 ];
 
 /// E_INVALIDARG。

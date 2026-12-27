@@ -180,25 +180,12 @@ pub fn integer_values(count: usize, integers: [u64; REGISTERS], stack: &[u64]) -
 /// 64 ビットの引数の値を、32 ビットのスタックに置く語の並びにする (一つの値は二語、下の語が先)。
 ///
 /// # 契約
-/// - 後: [`word_slots`] で元の値に戻る @test(sake-win64::call tests::slots_survive_the_flat_stack)
+/// - 後: [`Form::slots`] で元の値に戻る @test(sake-win64::call tests::slots_survive_the_flat_stack)
 ///
 /// 篩型で絞らない: 値はどれでも (分けるだけ)
 #[must_use]
 pub fn slot_words(values: &[u64]) -> Vec<u32> {
     values.iter().flat_map(|value| value.to_le_bytes().as_chunks().0.iter().copied().map(u32::from_le_bytes).collect::<Vec<u32>>()).collect()
-}
-
-/// [`slot_words`] の語の並びを値に戻す。
-///
-/// # 契約
-/// - 拒む: 語の数が奇数なら `None`
-/// - 後: 二語ごとの値 @test(sake-win64::call tests::slots_survive_the_flat_stack)
-///
-/// 篩型で絞らない: 語はどれでも (つなぐだけ)
-#[must_use]
-pub fn word_slots(words: &[u32]) -> Option<Vec<u64>> {
-    let (pairs, []) = words.as_chunks::<2>() else { return None };
-    Some(pairs.iter().map(|&[low, high]| joined(Returned { eax: low, edx: high })).collect())
 }
 
 /// EDX:EAX の 64 ビットの値。
@@ -222,6 +209,35 @@ pub enum Form {
 }
 
 impl Form {
+    /// この並べ方の語 `words` を、引数ごとの 64 ビットの値にして `out` の先頭に置く (呼び出しのたびに確保しない)。
+    ///
+    /// # 契約
+    /// - 拒む: スロットで語の数が奇数か、値が `out` に入らなければ `None`
+    /// - 後: stdcall は語を 0 で伸ばした値、スロットは二語ごとの値 ([`slot_words`] の逆) @test(sake-win64::call tests::slots_survive_the_flat_stack)
+    /// - 変える: out
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 語はどれでも (並べるだけ)
+    pub fn slots<'a>(self, words: &[u32], out: &'a mut [u64]) -> Option<&'a [u64]> {
+        match self {
+            Form::Stdcall => {
+                let used = out.get_mut(..words.len())?;
+                for (to, from) in used.iter_mut().zip(words) {
+                    *to = u64::from(*from);
+                }
+                Some(used)
+            }
+            Form::Slots => {
+                let (pairs, []) = words.as_chunks::<2>() else { return None };
+                let used = out.get_mut(..pairs.len())?;
+                for (to, &[low, high]) in used.iter_mut().zip(pairs) {
+                    *to = joined(Returned { eax: low, edx: high });
+                }
+                Some(used)
+            }
+        }
+    }
+
     /// stdcall で `args` 語を捨てる関数を、この並べ方で呼ぶときの語の数。
     ///
     /// # 契約

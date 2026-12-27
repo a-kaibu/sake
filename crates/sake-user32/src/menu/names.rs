@@ -24,7 +24,7 @@ use crate::text::Text;
 /// 名前を読む関数。
 pub static APIS: [Api; 2] = [
     row!(User32, "GetMenuStringA", get_menu_string_a, FirstUse::CALLED),
-    row!(User32, "GetMenuStringW", get_menu_string_w, FirstUse::CALLED),
+    row!(User32, "GetMenuStringW", portable get_menu_string_w, FirstUse::CALLED),
 ];
 
 /// # 契約

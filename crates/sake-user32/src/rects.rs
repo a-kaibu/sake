@@ -17,15 +17,15 @@ use super::Rect;
 /// RECT の関数。
 pub static APIS: [Api; 10] = [
     row!(User32, "SetRect", set_rect, crate::frame::FirstUse::CALLED),
-    row!(User32, "SetRectEmpty", set_rect_empty),
+    row!(User32, "SetRectEmpty", portable set_rect_empty),
     row!(User32, "CopyRect", copy_rect),
-    row!(User32, "InflateRect", inflate_rect),
-    row!(User32, "OffsetRect", offset_rect),
+    row!(User32, "InflateRect", portable inflate_rect),
+    row!(User32, "OffsetRect", portable offset_rect),
     row!(User32, "IsRectEmpty", is_rect_empty),
     row!(User32, "UnionRect", union_rect),
-    row!(User32, "IntersectRect", intersect_rect),
+    row!(User32, "IntersectRect", portable intersect_rect),
     row!(User32, "SubtractRect", subtract_rect),
-    row!(User32, "EqualRect", equal_rect),
+    row!(User32, "EqualRect", portable equal_rect),
 ];
 
 /// 矩形を読む。

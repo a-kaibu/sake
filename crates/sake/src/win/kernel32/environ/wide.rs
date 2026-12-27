@@ -23,9 +23,9 @@ use super::{MAX_TEXT, Text, bad_name};
 
 /// UTF-16 で環境を読む関数。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "ExpandEnvironmentStringsW", expand_environment_strings_w),
-    api!(Kernel32, "GetEnvironmentVariableW", get_environment_variable_w),
-    api!(Kernel32, "SetEnvironmentVariableW", set_environment_variable_w),
+    api!(Kernel32, "ExpandEnvironmentStringsW", portable expand_environment_strings_w),
+    api!(Kernel32, "GetEnvironmentVariableW", portable get_environment_variable_w),
+    api!(Kernel32, "SetEnvironmentVariableW", portable set_environment_variable_w),
 ];
 
 /// 変数の名前を UTF-16 で読む。読めなければ例外の答え、長すぎれば `api` の `Unsupported`。

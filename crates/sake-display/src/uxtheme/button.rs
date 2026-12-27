@@ -30,9 +30,9 @@ use crate::uxtheme::{Uxtheme, needs};
 
 /// 視覚スタイルの部品の関数。
 pub static APIS: [Api; 3] = [
-    api!(Uxtheme, "OpenThemeData", open_theme_data),
-    api!(Uxtheme, "CloseThemeData", close_theme_data),
-    api!(Uxtheme, "DrawThemeBackground", draw_theme_background),
+    api!(Uxtheme, "OpenThemeData", portable open_theme_data),
+    api!(Uxtheme, "CloseThemeData", portable close_theme_data),
+    api!(Uxtheme, "DrawThemeBackground", portable draw_theme_background),
 ];
 
 /// "Button" のテーマのハンドル。値はどれでも (0 でないことと、開いている間は同じことだけを測った)。
