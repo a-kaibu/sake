@@ -1,5 +1,6 @@
 //! 画素: ビットマップの描画、SetPixel・GetPixel。
 
+use crate::mapping::Mapped as _;
 use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::{Point, Size};
 use crate::windowed::Pane;

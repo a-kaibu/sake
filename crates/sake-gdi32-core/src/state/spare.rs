@@ -1,8 +1,12 @@
-//! 装置のビットマップの画素の、色に使わない上の 8 ビット。
+//! 装置のビットマップの画素の、色に使わない上の 8 ビットと、32 ビットの値の読み書き。
+
+#[cfg(kani)]
+mod proofs;
 
 use sake_save::Save;
-use super::surface::Rgb;
+
 use super::{Device, Format};
+use crate::surface::Rgb;
 
 /// 装置のビットマップの画素の、色に使わない上の 8 ビット。描画は 32 ビットの DIB と同じく画素の 32 ビットの全てを
 /// 書く (Windows 実機 guest/ddbtops.golden)。
@@ -44,7 +48,7 @@ impl Device {
     /// # 契約
     /// - 後: 32 ビットの形式なら範囲の画素の値が `top`。他の画素と白黒の形式は変えない @test(sake::guests compatbits::the_default_host_matches_windows) @kani(gdi_spare_painted)
     #[flux_rs::spec(fn(&mut Self, core::ops::Range<usize>, u8))]
-    pub(super) fn paint_spare(&mut self, range: core::ops::Range<usize>, top: u8) {
+    pub fn paint_spare(&mut self, range: core::ops::Range<usize>, top: u8) {
         if self.format == Format::Mono || self.spare == Spare::Zero && top == 0 {
             return;
         }
@@ -63,7 +67,7 @@ impl Device {
     /// # 契約
     /// - 後: 32 ビットの形式なら `bytes` の画素の値がその 4 番目のバイト。他の画素と白黒の形式は変えない @test(sake::guests ddbtops::the_default_host_matches_windows) @kani(gdi_spare_written)
     #[flux_rs::spec(fn(&mut Self, usize, &[u8]))]
-    pub(super) fn write_spare(&mut self, start: usize, bytes: &[u8]) {
+    pub fn write_spare(&mut self, start: usize, bytes: &[u8]) {
         let quads = bytes.as_chunks::<4>().0;
         if self.format == Format::Mono || self.spare == Spare::Zero && quads.iter().all(|quad| quad[3] == 0) {
             return;
@@ -87,7 +91,7 @@ impl Device {
     /// - 拒む: ビットマップの外の範囲なら `None`
     /// - 後: 画素ごとに、下から青・緑・赤と、覚えた上の 8 ビット (覚えていなければ 0) @kani(gdi_raws_round_trip) @test(sake::guests ddbtops::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self, core::ops::Range<usize>, &mut Vec<u32>) -> Option<()>)]
-    pub(super) fn raws(&self, cells: core::ops::Range<usize>, out: &mut Vec<u32>) -> Option<()> {
+    pub fn raws(&self, cells: core::ops::Range<usize>, out: &mut Vec<u32>) -> Option<()> {
         let colors = self.pixels.get(cells.clone())?;
         let tops = match &self.spare {
             Spare::Zero => None,
@@ -101,7 +105,8 @@ impl Device {
     ///
     /// # 契約
     /// - 後: [`Device::raws`] の全ての画素の値 @test(sake::guests loadbitmap::the_default_host_matches_windows) @kani(gdi_screen_bits_spare)
-    pub(super) fn every_raw(&self) -> Vec<u32> {
+    #[must_use]
+    pub fn every_raw(&self) -> Vec<u32> {
         let mut raws = Vec::with_capacity(self.pixels.len());
         let tops = match &self.spare {
             Spare::Zero => None,
@@ -117,7 +122,7 @@ impl Device {
     /// - 拒む: ビットマップの外の画素があるか、32 ビットの形式でなければ `None`
     /// - 後: 画素の色と上の 8 ビットが `raws` の対応する値。他の画素は変えない @kani(gdi_raws_round_trip) @test(sake::guests ddbtops::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, usize, &[u32]) -> Option<()>)]
-    pub(super) fn write_raws(&mut self, start: usize, raws: &[u32]) -> Option<()> {
+    pub fn write_raws(&mut self, start: usize, raws: &[u32]) -> Option<()> {
         let cells = start..start.checked_add(raws.len())?;
         if self.format != Format::Screen || cells.end > self.pixels.len() {
             return None;
@@ -143,8 +148,8 @@ impl Device {
     ///
     /// # 契約
     /// - 後: 覚えた値。覚えていなければ 0 @test(sake::guests loadbitmap::the_default_host_matches_windows) @kani(gdi_spare_painted)
-    #[cfg(any(test, kani))]
-    pub(super) fn spare_of(&self, index: usize) -> u8 {
+    #[must_use]
+    pub fn spare_of(&self, index: usize) -> u8 {
         use sake_num::{Absent, OrAbsent};
         match &self.spare {
             Spare::Zero => 0,

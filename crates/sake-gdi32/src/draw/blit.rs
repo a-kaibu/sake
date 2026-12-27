@@ -1,4 +1,5 @@
 //! 転送: PatBlt・BitBlt・MaskBlt・PlgBlt・GradientFill・StretchBlt。メモリの DIB からの転送は [`super::dib_blit`]。
+use crate::mapping::Mapped as _;
 use super::texts;
 use sake_raster::geom::{Point, Size};
 use sake::guest::Va;

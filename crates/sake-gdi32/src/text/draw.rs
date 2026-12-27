@@ -12,6 +12,7 @@
 //! 三色の濃さで文字の色と下の色を混ぜる。不透明の背景は、文字の範囲の左右を 1 画素ずつ広げた矩形と文字の像の列を
 //! 合わせた幅で塗る。
 
+use crate::mapping::Mapped as _;
 use crate::text::TextDc;
 use sake::guest::Va;
 use sake::win::args::{Coord, DataLength, Hdc};
@@ -26,7 +27,8 @@ use super::extents::read_units;
 use super::ttf::{self, Ttf};
 use super::widths::is_no_dc;
 use super::raster::raster_of;
-use super::smooth::{Trace, bytes_trace, text_trace};
+use super::smooth::{bytes_trace, text_trace};
+use sake_gdi32_core::state::Trace;
 use super::{memfont_of, sysfont_of, system, system_codes, system_error};
 use self::ext::{ext_text_out_a, ext_text_out_w};
 use self::laid::{Laid, Marks, Pace, arranged, memory_line, raster_line};
@@ -270,7 +272,7 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
     let (attributes, position, dx0, dy0, dx1, dy1) = {
         let state = dc_ref_of(ctx.dll(), api, dc_handle)?;
         let [(dx0, dy0), (dx1, dy1)] = state.shift(api)?.points([(0, 0), (1, 1)]);
-        (state.attributes, state.place.logical(), dx0, dy0, dx1, dy1)
+        (state.attributes, state.place().logical(), dx0, dy0, dx1, dy1)
     };
     if dc_ref_of(ctx.dll(), api, dc_handle)?.path.records() {
         return Err(unsupported(api, Gdi32Case::TextInPath));
@@ -375,9 +377,9 @@ fn advance(gdi: &mut Gdi, api: &'static str, dc: u32, (x, line): (i64, i64), end
         let nx = match state.attributes.align() & 6 {
             0 => x.wrapping_add(end.0),
             2 => x,
-            _ => i64::from(state.place.logical()[0]),
+            _ => i64::from(state.place().logical()[0]),
         };
-        state.place.reach([long(nx)?, long(line.wrapping_add(end.1))?]);
+        state.reach([long(nx)?, long(line.wrapping_add(end.1))?]);
     }
     Ok(())
 }
