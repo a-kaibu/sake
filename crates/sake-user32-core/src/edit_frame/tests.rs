@@ -10,6 +10,6 @@ proptest! {
         prop_assert_eq!(frame.inset(), inset);
         prop_assert_eq!(frame.origin(left), Point { x: i64::from(left).saturating_add(inset), y: inset });
         let taken = i64::from(left).saturating_add(i64::from(right)).saturating_add(inset.saturating_mul(2));
-        prop_assert_eq!(frame.room(width, (left, right)), i64::from(width).saturating_sub(taken));
+        prop_assert_eq!(frame.room(width, Margins { left, right }), i64::from(width).saturating_sub(taken));
     }
 }

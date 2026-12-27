@@ -8,6 +8,15 @@ use sake_geom::Point;
 #[cfg(test)]
 mod tests;
 
+/// 入力欄の左右の余白 (画素)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Margins {
+    /// 左の余白。
+    pub left: i32,
+    /// 右の余白。
+    pub right: i32,
+}
+
 /// 一行の入力欄の枠。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Frame {
@@ -39,7 +48,7 @@ impl Frame {
     /// # 契約
     /// - 後: 幅から二つの余白と両側のずれを引いたもの @test(the_text_moves_one_pixel_inside_an_edge)
     #[must_use]
-    pub fn room(self, width: u32, (left, right): (i32, i32)) -> i64 {
+    pub fn room(self, width: u32, Margins { left, right }: Margins) -> i64 {
         i64::from(width).saturating_sub(self.origin(left).x).saturating_sub(i64::from(right)).saturating_sub(self.inset())
     }
 }
