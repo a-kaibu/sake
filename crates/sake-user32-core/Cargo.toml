@@ -20,6 +20,7 @@ sake-ordered.workspace = true
 sake-pe.workspace = true
 flux-rs.workspace = true
 sake-geom.workspace = true
+sake-image.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true
 sake-text.workspace = true

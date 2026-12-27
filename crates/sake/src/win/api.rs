@@ -196,6 +196,7 @@ pub use api;
 /// Windows の export に名前の無い序数の関数 (モジュール、序数、互換層での名前)。名前のある序数は、測った表
 /// ([`crate::win::exports::by_ordinal`]、guest/ordinals.golden) の名前で引くので、ここに書かない。
 pub static ORDINALS: &[(Dll, u16, &str)] = &[
+    (Dll::Comctl32, 381, "LoadIconWithScaleDown"), // 版 6 の序数 (測った 5.82 に無い)
     (Dll::Comctl32, 411, "GetWindowSubclass"),
     (Dll::Shlwapi, 198, "SHSearchMapInt"),
     (Dll::Shlwapi, 208, "FDSA_Initialize"),
@@ -273,13 +274,12 @@ pub fn pseudo(api: &'static str, value: u32) -> Result<(), End> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// 測った DLL の名前のある序数と無い序数は、手で書く表に置かない。
+    /// 測った DLL の名前のある序数と無い序数は、手で書く表に置かない (版 6 の comctl32 の 381 は、測った 5.82 に無い)。
     #[test]
     fn hand_written_ordinals_are_not_measured_ones() {
-        use crate::win::exports::{Exported, by_ordinal};
         for &(module, ordinal, _) in ORDINALS {
-            assert!(matches!(by_ordinal(module.name(), ordinal), None | Some(Exported::Nameless)), "{module:?} #{ordinal}");
+            use crate::win::exports::{Exported::Nameless, by_ordinal};
+            assert!((module, ordinal) == (Dll::Comctl32, 381) || matches!(by_ordinal(module.name(), ordinal), None | Some(Nameless)), "{module:?} #{ordinal}");
         }
     }
 
