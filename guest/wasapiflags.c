@@ -169,6 +169,9 @@ void entry(void) {
             line("length.low", (DWORD)LONG[i]);
             prepare("longer", 0, LONG[i], 0, NULL);
         }
+        line("convert.short", 0);
+        prepare("converted", 0x80000000u, 200000000, 0, NULL);
+        prepare("converted", 0x80000000u, 8949000000000ll, 0, NULL);
         for (i = 0; i < sizeof WAITS / sizeof WAITS[0]; i++) {
             line("wait.high", (DWORD)(WAITS[i] >> 32));
             prepare("longperiod", 0, 400000, WAITS[i], NULL);
