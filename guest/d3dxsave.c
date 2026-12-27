@@ -58,13 +58,15 @@ static struct texture *source(const char *name, DWORD width, DWORD height, DWORD
 static void surface_case(const char *name, DWORD width, DWORD height, DWORD format, DWORD file_format, const long *rect) {
     struct texture *t = source(name, width, height, 1, format, POOL_MANAGED);
     void *out = (void *)0x11111111u;
-    answered(D3DXSaveSurfaceToFileInMemory(&out, file_format, &t->surface[0], NULL, rect), out);
+    HRESULT hr = D3DXSaveSurfaceToFileInMemory(&out, file_format, &t->surface[0], NULL, rect);
+    answered(hr, out);
 }
 
 static void texture_case(const char *name, DWORD width, DWORD height, DWORD mips, DWORD format, DWORD file_format) {
     struct texture *t = source(name, width, height, mips, format, POOL_MANAGED);
     void *out = (void *)0x11111111u;
-    answered(D3DXSaveTextureToFileInMemory(&out, file_format, t, NULL), out);
+    HRESULT hr = D3DXSaveTextureToFileInMemory(&out, file_format, t, NULL);
+    answered(hr, out);
 }
 
 static void cases(void) {
@@ -103,13 +105,16 @@ static void cases(void) {
     {
         void *out = (void *)0x11111111u;
         struct texture *t;
+        HRESULT hr;
         put("null surface\r\n");
         SetLastError(0);
-        answered(D3DXSaveSurfaceToFileInMemory(&out, BMP, NULL, NULL, NULL), out);
+        hr = D3DXSaveSurfaceToFileInMemory(&out, BMP, NULL, NULL, NULL);
+        answered(hr, out);
         put("null texture\r\n");
         out = (void *)0x11111111u;
         SetLastError(0);
-        answered(D3DXSaveTextureToFileInMemory(&out, BMP, NULL, NULL), out);
+        hr = D3DXSaveTextureToFileInMemory(&out, BMP, NULL, NULL);
+        answered(hr, out);
         t = source("null out", 2, 2, 1, A8R8G8B8, POOL_MANAGED);
         answered(D3DXSaveSurfaceToFileInMemory(NULL, BMP, &t->surface[0], NULL, NULL), NULL);
     }
