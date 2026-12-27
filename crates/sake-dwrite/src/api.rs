@@ -13,25 +13,26 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Api, api};
-use sake::win::args::{ComObject, ValueType};
+use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::ole32::com::{S_OK, wanted_iid};
+use sake::win::ole32::com::S_OK;
+use sake::win::portable::WordOut;
+use sake::win::state;
+use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
+use sake_dwrite_core::factory::{CreateFactory, Factories, Wanted};
+use sake_save::Save;
+use core::fmt::Debug;
 
 /// 実装している dwrite の関数。
 pub static APIS: [Api; 1] = [
-    api!(Dwrite, "DWriteCreateFactory", dwrite_create_factory, loads Unmeasured),
+    api!(Dwrite, "DWriteCreateFactory", step(factories) CreateFactory, loads Unmeasured),
 ];
 
 /// E_INVALIDARG。
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 /// E_NOINTERFACE。
 pub(super) const E_NOINTERFACE: u32 = 0x8000_4002;
-/// DWRITE_FACTORY_TYPE_SHARED。
-const SHARED: u32 = 0;
-/// DWRITE_FACTORY_TYPE_ISOLATED。
-const ISOLATED: u32 = 1;
-
 /// 初めての `work` なら、最後のエラーを 0 にする。
 ///
 /// # 契約
@@ -94,28 +95,36 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, addr: u32) -> Res
     })
 }
 
-/// DWriteCreateFactory — 工場を作る。
-///
-/// # 契約
-/// - 拒む: IID を読めないか出力先に書けなければ access violation
-/// - 後: まず出力先を NULL にする。知らない種類は E_INVALIDARG (プロセスで初めて投げるなら最後のエラーは 0)、IUnknown と IDWriteFactory から IDWriteFactory7 の他の IID は E_NOINTERFACE。共有の種類はプロセスで一つの工場で、DLL 自身も参照を一つ持つ。独立の種類は毎回新しい工場。成功は最後のエラーを変えない @test(sake::guests dwfactory::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ValueType, Va, Va)) -> Result<Reply, End>)]
-fn dwrite_create_factory(ctx: &mut Ctx<'_, '_, Dwrite>, (kind, iid, out): (ValueType, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "DWriteCreateFactory";
-    if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
-        return Ok(reply);
+/// DWriteCreateFactory の借りる状態。
+fn factories<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>) -> Factories<'a> {
+    let process = ctx.process();
+    Factories { guest: Guest::new(ctx.env(), process) }
+}
+
+impl Carry<Dwrite> for Wanted {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Dwrite>, keep: Keep<N>) -> Result<Carried<Result<u32, u32>, N>, End> {
+        let reply = match self {
+            Self::Unknown => {
+                works(ctx, Work::Throw)?;
+                Err(E_INVALIDARG)
+            }
+            Self::Factory { iid, isolated } => match factory_face(iid) {
+                Some(face) => Ok(factory(ctx, face, isolated)?),
+                None => Err(E_NOINTERFACE),
+            },
+        };
+        Ok(Carried::Now(reply, keep))
     }
-    if kind.0 != SHARED && kind.0 != ISOLATED {
-        return thrown(ctx);
+
+    fn received(_: Arrived<'_>) -> Result<Result<u32, u32>, End> {
+        Err(state("工場を作る頼みは後から届かない"))
     }
-    let wanted = match ctx.read_or_raise::<[u8; 16]>(iid)? {
-        Ok(wanted) => wanted,
-        Err(reply) => return Ok(reply),
-    };
-    let Some(face) = factory_face(wanted) else { return Ok(Reply::Return(E_NOINTERFACE)) };
-    if kind.0 == ISOLATED {
-        let addr = created(ctx, face, Kind::Factory(Factory::default()))?;
-        return answered(ctx, out, addr);
+}
+
+/// 面 `face` に答える工場。独立の種類は毎回新しく作り、共有の種類はプロセスで一つで、DLL 自身も参照を一つ持つ。
+fn factory(ctx: &mut Ctx<'_, '_, Dwrite>, face: Face, isolated: bool) -> Result<u32, End> {
+    if isolated {
+        return created(ctx, face, Kind::Factory(Factory::default()));
     }
     let shared = if let Some(shared) = ctx.dll().shared {
         shared
@@ -124,8 +133,7 @@ fn dwrite_create_factory(ctx: &mut Ctx<'_, '_, Dwrite>, (kind, iid, out): (Value
         ctx.dll_mut().shared = Some(shared);
         shared
     };
-    let addr = asked(ctx, API, shared, face)?;
-    answered(ctx, out, addr)
+    asked(ctx, "DWriteCreateFactory", shared, face)
 }
 
 /// オブジェクト `this` の `face` のポインタに、参照を一つ足して返す。
@@ -153,10 +161,15 @@ pub(super) fn asked(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32,
 /// # 契約
 /// - 拒む: DirectWrite のオブジェクトでないポインタなら `End`。IID を読めないか出力先に書けなければ access violation
 /// - 後: まず出力先を NULL にする (書けなければ参照は増えない。レイアウトだけは初めに書かず、書けなくても参照が増える)。自分のインターフェイスのどの版も同じポインタ、工場と形式の IUnknown は別の一つのポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE。最後のエラーは変えない @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Dwrite>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, WordOut)) -> Result<Reply, End>)]
+pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Dwrite>, (this, iid, out): (ComObject, Va, WordOut)) -> Result<Reply, End> {
     const API: &str = "IDWriteFactory::QueryInterface";
-    let read = if matches!(kind_at(ctx, API, this.0)?, Kind::Layout(_)) { ctx.read_or_raise::<[u8; 16]>(iid)? } else { wanted_iid(ctx, iid, out)? };
+    if !matches!(kind_at(ctx, API, this.0)?, Kind::Layout(_))
+        && let Err(reply) = ctx.write_or_raise(out.at(), &out.encoded(0))?
+    {
+        return Ok(reply);
+    }
+    let read = ctx.read_or_raise::<[u8; 16]>(iid)?;
     let wanted = match read {
         Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
@@ -164,12 +177,11 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Dwrite>, (this, iid, out): (
     let face = match face_of(kind_at(ctx, API, this.0)?, wanted) {
         Ok(face) => face,
         Err(refused) => {
-            let reply = answered(ctx, out, 0)?;
-            return Ok(if matches!(reply, Reply::Return(_)) { Reply::Return(refused) } else { reply });
+            return Ok(Reply::after(ctx.write_or_raise(out.at(), &out.encoded(0))?, Reply::Return(refused)));
         }
     };
     let addr = asked(ctx, API, this.0, face)?;
-    answered(ctx, out, addr)
+    Ok(Reply::after(ctx.write_or_raise(out.at(), &out.encoded(addr))?, Reply::Return(S_OK)))
 }
 
 /// IUnknown::AddRef。
