@@ -1,0 +1,23 @@
+name: probe-d3d8
+on:
+  push:
+    branches: [claude/project-thread-hfi5jy]
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/tools
+      - shell: bash
+        run: |
+          run() { timeout 600 cargo run --release -q -p sake-guestbuild --bin native-guest -- windows windows-2025 "$1" >/dev/null 2>&1 || echo "$1 code=$?"; }
+          dump() { echo "BEGIN $1"; gzip -c "$2" | base64 -w 120; echo "END $1"; }
+          for i in 1 2 3 4 5 6 7 8; do run d3d8full; sha1sum target/windows-d3d8full.txt | sed "s/^/new $i /"; cp target/windows-d3d8full.txt target/full-new-$i.txt; done
+          run d3d8mip; dump d3d8mip target/windows-d3d8mip.txt
+          sed -i 's/unsettled\[\] = {0x9001a}/unsettled[] = {0x7fffffff}/' guest/d3d8rules.c
+          run d3d8rules; dump d3d8rules target/windows-d3d8rules.txt
+          dump full1 target/full-new-1.txt
+          git show origin/main:guest/d3d8full.c > guest/d3d8full.c 2>/dev/null || { git fetch -q origin main && git show FETCH_HEAD:guest/d3d8full.c > guest/d3d8full.c; }
+          for i in 1 2 3 4 5 6 7 8; do run d3d8full; sha1sum target/windows-d3d8full.txt | sed "s/^/old $i /"; cp target/windows-d3d8full.txt target/full-old-$i.txt; done
+          for i in 2 3 4 5 6 7 8; do cmp -s target/full-new-1.txt target/full-new-$i.txt || dump fullnew$i target/full-new-$i.txt; cmp -s target/full-new-1.txt target/full-old-$i.txt || dump fullold$i target/full-old-$i.txt; done
