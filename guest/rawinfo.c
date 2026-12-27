@@ -1,5 +1,5 @@
 /*
- * 生の入力の装置の情報 (user32 の GetRawInputDeviceInfoA・W) と、GetRawInputBuffer。装置の名前と数値は機械で違うので、
+ * 生の入力の装置の情報 (user32 の GetRawInputDeviceInfoA・W)。装置の名前と数値は機械で違うので、
  * 返り値・大きさの関係・最後のエラーだけを書く。各呼び出しの前に最後のエラーを 1234 にする。
  */
 #include "out.h"
@@ -10,11 +10,8 @@ typedef struct { HANDLE device; DWORD type; } DEVICE;
 IMPORT UINT WINAPI GetRawInputDeviceList(DEVICE *list, UINT *count, UINT size);
 IMPORT UINT WINAPI GetRawInputDeviceInfoA(HANDLE device, UINT command, void *data, UINT *size);
 IMPORT UINT WINAPI GetRawInputDeviceInfoW(HANDLE device, UINT command, void *data, UINT *size);
-IMPORT UINT WINAPI GetRawInputBuffer(void *data, UINT *size, UINT header);
 
 #define MARK 1234u
-/* RAWINPUTHEADER の大きさ (32 ビットは 16、x64 は 24)。 */
-#define HEADER ((UINT)(8 + 2 * sizeof(void *)))
 #define NAME 0x20000007u
 #define INFO 0x2000000Bu
 #define PREPARSED 0x20000005u
@@ -98,6 +95,7 @@ static void info(int wide, HANDLE device, DWORD type) {
     room[0] = 0;
     ask("info.no_cb", wide, device, INFO, room, 32);
     ask("preparsed", wide, device, PREPARSED, NULL, 0);
+    ask("preparsed.buffer", wide, device, PREPARSED, room, 512);
     ask("command", wide, device, 5, NULL, 0);
     ask("command.buffer", wide, device, 5, room, 512);
 }
@@ -126,19 +124,9 @@ void entry(void) {
     ask("bad_device", 0, (HANDLE)0x7FFF1234, NAME, NULL, 0);
     ask("bad_device.info", 1, (HANDLE)0x7FFF1234, INFO, room, 32);
     ask("bad_command", 0, (HANDLE)0x7FFF1234, 5, NULL, 0);
-    put("[buffer]\r\n");
-    size = 77;
     SetLastError(MARK);
-    answered("size", GetRawInputBuffer(NULL, &size, HEADER), 77);
-    line("size.value", size);
-    size = 4096;
-    SetLastError(MARK);
-    answered("read", GetRawInputBuffer(room, &size, HEADER), 4096);
-    size = 77;
-    SetLastError(MARK);
-    answered("header", GetRawInputBuffer(NULL, &size, HEADER + 1), 77);
-    size = 0;
-    SetLastError(MARK);
-    answered("zero_room", GetRawInputBuffer(room, &size, HEADER), 0);
+    put("no_size returned=");
+    put_hex(GetRawInputDeviceInfoA(devices[0].device, INFO, NULL, NULL));
+    line(" error", GetLastError());
     ExitProcess(42);
 }

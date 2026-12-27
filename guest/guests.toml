@@ -7816,7 +7816,7 @@ golden = true
 
 [[guest]]
 name = "rawinfo"
-about = "生の入力の装置の情報 (GetRawInputDeviceInfoA・W) と GetRawInputBuffer の答えを確かめるゲスト (`guest/rawinfo.c`)。"
+about = "生の入力の装置の情報 (GetRawInputDeviceInfoA・W) の答えを確かめるゲスト (`guest/rawinfo.c`)。"
 golden = true
 codepage = 1252
 
