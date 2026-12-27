@@ -17,8 +17,8 @@ const PERIOD_NANOS: u64 = 10_000_000;
 const PERIOD_FRAMES: u32 = 480;
 /// 区画の最も少ないフレームの数 (guest/wasapiclient.golden の length)。
 const LEAST_FRAMES: u32 = 1056;
-/// 区画の長さの、測った最も長い値 (100 ナノ秒の数。3 秒)。
-const LONGEST: u64 = 30_000_000;
+/// 区画の長さの、測った最も長い値 (100 ナノ秒の数。10 秒)。
+const LONGEST: u64 = 100_000_000;
 /// 一秒の、100 ナノ秒の数。
 const UNITS: u64 = 10_000_000;
 /// 溜まりの一つのフレームのバイト数 (16 ビットの 2 チャンネル)。
@@ -27,7 +27,7 @@ const KEPT_FRAME: usize = 4;
 /// 長さ `length` (100 ナノ秒の数) を頼まれた区画のフレームの数。
 ///
 /// # 契約
-/// - 拒む: 測った長さ (3 秒) より長ければ `None`
+/// - 拒む: 測った長さ (10 秒) より長ければ `None`
 /// - 後: 長さの間のフレームの数を四捨五入した数で、少なくとも 1056 @kani(wasapi_buffer_frames) @test(sake::guests wasapiclient::the_default_host_matches_windows)
 #[flux_rs::sig(fn(u64) -> Option<u32{v: v >= 1056}>)]
 #[must_use]
@@ -145,6 +145,9 @@ pub struct Stream {
     /// もう一度の Initialize を断ったか (その後の GetStreamLatency が失敗する)。
     #[save(5)]
     pub refused_again: bool,
+    /// 装置の周期ごとにイベントで知らせる流れ (AUDCLNT_STREAMFLAGS_EVENTCALLBACK)。
+    #[save(10)]
+    pub evented: bool,
     /// 溜まったフレーム (16 ビットに直したもの)。
     #[save(6)]
     queue: VecDeque<u8>,
@@ -167,7 +170,7 @@ impl Stream {
     #[must_use]
     pub const fn new(sample: Sample, area: Area) -> Stream {
         let Area { frames, base } = area;
-        Stream { sample, frames, base, render: None, refused_again: false, queue: VecDeque::new(), queued: 0, lent: None, running: None }
+        Stream { sample, frames, base, render: None, refused_again: false, evented: false, queue: VecDeque::new(), queued: 0, lent: None, running: None }
     }
 
     /// 溜まっているフレームの数。

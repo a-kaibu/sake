@@ -1,6 +1,7 @@
 //! 装置の COM の物の IUnknown と、捨てること。
 
 use sake::win::args::ComObject;
+use super::pacer::{self, Turn};
 use super::super::Winmm;
 use sake::end::End;
 use sake::guest::Va;
@@ -67,6 +68,9 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (ComObject,)) -> Re
 /// - 後: 区画が空きに戻る。クライアントなら流れを閉じ、出力の面ならクライアントがそれを忘れる @test(sake::guests wasapirender::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, Thing) -> Result<(), End>)]
 pub(super) fn forget(ctx: &mut Ctx<'_, '_, Winmm>, main: u32, thing: Thing) -> Result<(), End> {
+    if matches!(thing, Thing::Client) {
+        pacer::turn(ctx, main, Turn::Gone)?;
+    }
     let (winmm, _, env) = ctx.parts();
     let audio = &mut winmm.audio;
     let mut lent = None;
