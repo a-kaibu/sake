@@ -37,7 +37,7 @@ pub use sake::win::float::thread;
 use sake_d3dx9_core::matrix::{self, Matrix};
 use sake_d3dx9_core::vector::{self, Route};
 use super::target::Target;
-use sake_d3dx9_core::layout::laid_apart;
+use sake_d3dx9_core::layout::{Arrays, laid_apart};
 
 /// 実装している計算の関数。
 pub static APIS: [Api; 59] = [
@@ -161,7 +161,7 @@ fn transform_each<const I: usize, const O: usize>(
 ) -> Result<Reply, End> {
     let alone = Route::of(matrix);
     let words = guest!(ctx.read_or_raise(matrix));
-    if !laid_apart::<I, O>((out, out_step.0, input, in_step.0), count.0) {
+    if !laid_apart::<I, O>(Arrays { out, out_step: out_step.0, input, in_step: in_step.0 }, count.0) {
         return Err(unsupported(api, D3dx9Case::OverlappedOut));
     }
     let floats = needs::floats(ctx, api)?;

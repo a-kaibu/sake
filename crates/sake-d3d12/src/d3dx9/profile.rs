@@ -59,7 +59,7 @@ pub enum Asked {
 /// - 後: 版がこの DLL の版なら TRUE、違えば FALSE @test(sake::guests d3dxprofile::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Revision, Revision)) -> Result<Reply, End>)]
 fn check_version(_: &mut Ctx<'_, '_, D3dx9>, (d3d, d3dx): (Revision, Revision)) -> Result<Reply, End> {
-    Ok(Reply::Return(u32::from(rules::sdk_matches(d3d.0, d3dx.0))))
+    Ok(Reply::Return(u32::from(rules::sdk_matches(rules::Versions { d3d: d3d.0, d3dx: d3dx.0 }))))
 }
 
 /// D3DXGetVertexShaderProfile。

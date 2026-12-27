@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{DEFAULT, Extent, FORMATS, Fit, Kind, Limits, PREFERENCES, Supported, adjusted, choose, next_question, refused, scratch_format};
+use super::{DEFAULT, Extent, FORMATS, Fit, Kind, Limits, PREFERENCES, Question, Storage, Supported, Traits, adjusted, choose, next_question, refused, scratch_format};
 use crate::samples::config;
 
 /// 表の中の形式と、表に無い値。
@@ -71,7 +71,7 @@ proptest! {
     #[test]
     fn the_walk_stops_at_a_supported_request(number in 0u32..57, accepted in any::<bool>(), requested in formats()) {
         let asked = FORMATS.get(usize::try_from(number)?).copied() == Some(requested);
-        let next = next_question(requested, number, accepted);
+        let next = next_question(Question { requested, number }, accepted);
         if accepted && asked || number == 56 {
             prop_assert_eq!(next, None);
         } else {
@@ -85,18 +85,18 @@ proptest! {
         let fit = if scratch { Fit::Scratch } else { Fit::Device(limits) };
         // キューブは段を幅と高さの限りから決めて高さを返すので、限りが同じ装置だけ (実機の装置は同じ)。
         prop_assume!(kind != Kind::Cube || limits.max_width == limits.max_height);
-        let once = adjusted(kind, asked, usage & !0x400, format, fit);
+        let once = adjusted(kind, asked, Traits { usage: usage & !0x400, format }, fit);
         // 塊の形式の辺の 4 は、最大の辺か比が 4 より小さいと限りを超える。
         prop_assume!(limits.max_width >= 4 && limits.max_height >= 4 && limits.max_volume >= 4 && (limits.max_aspect == 0 || limits.max_aspect >= 4));
         // 条件つきの装置は段を 1 にするので、直した値で頼み直すと辺を 2 の冪にしないまま残る。
-        prop_assert_eq!(adjusted(kind, once, usage & !0x400, format, fit), once);
+        prop_assert_eq!(adjusted(kind, once, Traits { usage: usage & !0x400, format }, fit), once);
     }
 
     /// 段の数は 1 以上で、大きさから決まる数まで (自動で作るときは 0 か 1)。
     #[test]
     fn the_levels_fit_the_size(kind in kinds(), asked in extent(), limits in limits(), format in formats(), usage in any::<u32>()) {
         prop_assume!(kind != Kind::Cube || limits.max_width == limits.max_height);
-        let result = adjusted(kind, asked, usage, format, Fit::Device(limits));
+        let result = adjusted(kind, asked, Traits { usage, format }, Fit::Device(limits));
         if usage & 0x400 == 0 {
             let longest = result.width.max(result.height).max(result.depth);
             prop_assert!(result.mips >= 1 && u64::from(longest).checked_shr(result.mips.saturating_sub(1)).is_some_and(|left| left >= u64::from(longest.min(1))));
@@ -109,7 +109,7 @@ proptest! {
     #[test]
     fn uneven_sides_have_one_level(kind in kinds(), asked in extent(), limits in limits(), format in formats(), usage in any::<u32>()) {
         let limits = Limits { texture: limits.texture | 0x100, ..limits };
-        let result = adjusted(kind, asked, usage, format, Fit::Device(limits));
+        let result = adjusted(kind, asked, Traits { usage, format }, Fit::Device(limits));
         if ![result.width, result.height, result.depth].iter().all(|side| side.is_power_of_two()) {
             prop_assume!(kind != Kind::Cube || limits.max_width == limits.max_height);
             prop_assert_eq!(result.mips, 1);
@@ -119,8 +119,9 @@ proptest! {
     /// 断るのは、書くだけの使い方 (8) と、scratch (3) より大きい置き場だけ。
     #[test]
     fn write_only_and_unknown_pools_are_refused(usage in any::<u32>(), pool in prop_oneof![0u32..6, any::<u32>()]) {
-        prop_assert_eq!(refused(usage & !8, pool), pool >= 4);
-        prop_assert!(refused(usage | 8, pool));
+        let (plain, write_only) = (refused(Storage { usage: usage & !8, pool }), refused(Storage { usage: usage | 8, pool }));
+        prop_assert_eq!(plain, pool >= 4);
+        prop_assert!(write_only);
     }
 
     /// scratch の形式は、頼まれていない (0) ときだけ A8R8G8B8 (21) になる。

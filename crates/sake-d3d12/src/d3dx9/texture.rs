@@ -323,7 +323,7 @@ fn check_volume_requirements(ctx: &mut Ctx<'_, '_, D3dx9>, (device, width, heigh
 /// - 後: 装置が NULL か、テクスチャに使えない使い方と置き場は D3DERR_INVALIDCALL。他は装置に聞いて直した値を書く @test(sake::guests d3dxtexture::the_default_host_matches_windows) @test(sake::guests d3dxcube::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Shape), [Va; 5], (u32, u32)) -> Result<Reply, End>)]
 fn check(ctx: &mut Ctx<'_, '_, D3dx9>, (device, shape): (ComObject, Shape), places: [Va; 5], (usage, pool): (u32, u32)) -> Result<Reply, End> {
-    if device.0 == 0 || rules::refused(usage, pool) {
+    if device.0 == 0 || rules::refused(rules::Storage { usage, pool }) {
         return Ok(Reply::Return(INVALIDCALL));
     }
     let mut given = [rules::DEFAULT, rules::DEFAULT, rules::DEFAULT, 0, 0];
@@ -395,7 +395,7 @@ impl Job {
 /// - 失敗: 変えうる ctx — 読むために借りる
 pub(super) fn make_for_file(ctx: &mut Ctx<'_, '_, D3dx9>, ask: file::Ask, asked: Extent, format: u32) -> Result<Reply, End> {
     let request = Request { width: asked.width, height: asked.height, mips: asked.mips, usage: ask.usage(), format, pool: ask.pool(), depth: asked.depth };
-    if rules::refused(request.usage, request.pool) {
+    if rules::refused(rules::Storage { usage: request.usage, pool: request.pool }) {
         return Ok(Reply::Return(INVALIDCALL));
     }
     // ファイルからは、MANAGED の問い合わせを二度とも装置に聞き始める前にする (キューブと立体と同じ)。
@@ -414,7 +414,7 @@ pub(super) fn make_for_file(ctx: &mut Ctx<'_, '_, D3dx9>, ask: file::Ask, asked:
 /// - 失敗: 変えうる ctx — 読むために借りる
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Shape), Request, Va) -> Result<Reply, End>)]
 fn make(ctx: &mut Ctx<'_, '_, D3dx9>, (device, shape): (ComObject, Shape), request: Request, texture: Va) -> Result<Reply, End> {
-    if device.0 == 0 || texture.get() == 0 || rules::refused(request.usage, request.pool) {
+    if device.0 == 0 || texture.get() == 0 || rules::refused(rules::Storage { usage: request.usage, pool: request.pool }) {
         return Ok(Reply::Return(INVALIDCALL));
     }
     let job = Job { goal: Goal::Create { texture }, device: device.0, request, step: Step::Extended, shape };
@@ -436,7 +436,7 @@ fn begin(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Reply, End> {
     match request.pool {
         rules::SCRATCH => {
             let format = rules::scratch_format(request.format);
-            finish(ctx, job, rules::adjusted(job.shape.kind(), asked(request), request.usage, format, Fit::Scratch), format)
+            finish(ctx, job, rules::adjusted(job.shape.kind(), asked(request), rules::Traits { usage: request.usage, format }, Fit::Scratch), format)
         }
         MANAGED => query_extended(ctx, Job { step: Step::Extended, ..job }),
         _ => ask_direct3d(ctx, job),
@@ -543,7 +543,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, result: u32, cont
         }
         Step::Format { unit, number, supported } => {
             let supported = if succeeded { Supported(supported).with(number) } else { Supported(supported) };
-            match rules::next_question(job.request.format, number, succeeded) {
+            match rules::next_question(rules::Question { requested: job.request.format, number }, succeeded) {
                 Some(next) => ask_format(ctx, job, unit, next, supported.0),
                 None => invoke(ctx, unit.direct3d, RELEASE, Vec::new(), Job { step: Step::ReleaseDirect3d { supported: supported.0 }, ..job }),
             }
@@ -554,7 +554,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, result: u32, cont
         },
         Step::Limits { format } => {
             let limits = Limits { texture: word(contents, 15)?, max_width: word(contents, 22)?, max_height: word(contents, 23)?, max_volume: word(contents, 24)?, max_aspect: word(contents, 26)? };
-            finish(ctx, job, rules::adjusted(job.shape.kind(), asked(job.request), job.request.usage, format, Fit::Device(limits)), format)
+            finish(ctx, job, rules::adjusted(job.shape.kind(), asked(job.request), rules::Traits { usage: job.request.usage, format }, Fit::Device(limits)), format)
         }
         Step::ExtendedAgain { width, height, mips, format } => create(ctx, job, Extent { width, height, depth: 1, mips }, format),
         Step::Created => Ok(Reply::Return(result)),
