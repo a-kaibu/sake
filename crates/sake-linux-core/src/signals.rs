@@ -278,12 +278,14 @@ pub struct Signals {
     pending: Vec<Waiting>,
     /// 呼び出しの間だけ止めるシグナルを替えたときの、前の並び。
     saved: Option<u64>,
+    /// プロセスの列のうち、長のスレッドに任せて、このスレッドは取らないもの。
+    deferred: u64,
 }
 
 impl Default for Signals {
     /// 何も止めず、別のスタックは無い。
     fn default() -> Signals {
-        Signals { blocked: 0, stack: AltStack::default(), pending: Vec::new(), saved: None }
+        Signals { blocked: 0, stack: AltStack::default(), pending: Vec::new(), saved: None, deferred: 0 }
     }
 }
 
@@ -352,6 +354,12 @@ impl ProcessSignals {
             set |= waiting.signal.bit();
         }
         set
+    }
+
+    /// プロセスの列に残るシグナルの数。
+    #[must_use]
+    pub const fn waiting(&self) -> usize {
+        self.pending.len()
     }
 
     /// シグナル `signal` の動作。
@@ -553,7 +561,7 @@ impl Signals {
         let takes = |signal| !self.blocks(signal);
         match Self::first(&self.pending, takes) {
             Some((index, waiting)) => Some((Queue::Thread, index, waiting.signal)),
-            None => Self::first(&process.pending, takes).map(|(index, waiting)| (Queue::Process, index, waiting.signal)),
+            None => Self::first(&process.pending, |signal| takes(signal) && self.shares(signal)).map(|(index, waiting)| (Queue::Process, index, waiting.signal)),
         }
     }
 
@@ -604,7 +612,7 @@ impl Signals {
     #[must_use]
     pub fn interrupting(&self, process: &ProcessSignals) -> Option<bool> {
         let takes = |signal| !self.blocks(signal) && !process.ignores(signal);
-        let first = Self::first(&self.pending, takes).or_else(|| Self::first(&process.pending, takes));
+        let first = Self::first(&self.pending, takes).or_else(|| Self::first(&process.pending, |signal| takes(signal) && self.shares(signal)));
         first.map(|(_, waiting)| process.disposition(waiting.signal).flags & RESTARTS != 0)
     }
 
@@ -685,7 +693,38 @@ impl Signals {
     /// - 後: 止めるシグナルと別のスタックは同じで、残っているシグナルは無い @test(processes_behave_like_linux)
     #[must_use]
     pub const fn forked(&self) -> Signals {
-        Signals { blocked: self.blocked, stack: self.stack, pending: Vec::new(), saved: None }
+        Signals { blocked: self.blocked, stack: self.stack, pending: Vec::new(), saved: None, deferred: 0 }
+    }
+
+    /// 同じメモリに作ったスレッドの設定。
+    ///
+    /// # 契約
+    /// - 後: 止めるシグナルは同じで、別のスタックは無く、残っているシグナルは無い @test(sake-linux-core signals::tests::a_new_thread_keeps_only_the_mask)
+    #[must_use]
+    pub const fn spawned(&self) -> Signals {
+        Signals { blocked: self.blocked, stack: AltStack { start: 0, size: 0, flags: DISABLED }, pending: Vec::new(), saved: None, deferred: 0 }
+    }
+
+    /// 長でないスレッドが、長の止めていないシグナルを長に任せる。`leader` は長の設定で、`None` は任せる長が居ない。
+    ///
+    /// # 契約
+    /// - 後: プロセスの列のうち、`leader` の止めていないものは配らない @test(sake-linux-core signals::tests::the_leader_takes_the_process_signals_it_does_not_block)
+    pub const fn defer(&mut self, leader: Option<&Signals>) {
+        self.deferred = match leader {
+            Some(leader) => !leader.blocked,
+            None => 0,
+        };
+    }
+
+    /// このスレッドが、プロセスの列の `signal` を取るか。
+    const fn shares(&self, signal: Signal) -> bool {
+        self.deferred & signal.bit() == 0
+    }
+
+    /// このスレッドだけに残っているシグナルの数。
+    #[must_use]
+    pub const fn private(&self) -> usize {
+        self.pending.len()
     }
 
     /// 命令の失敗のシグナル `signal` が何をするか。

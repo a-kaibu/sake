@@ -75,5 +75,47 @@ impl Clear {
     }
 }
 
+/// `flags` の `keep` のビットを残し、`set` のビットを立てた語。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Select {
+    /// 元の語。
+    pub flags: u32,
+    /// 残すビット。
+    pub keep: u32,
+    /// 立てるビット。
+    pub set: u32,
+}
+
+impl Select {
+    /// 選んだ語。
+    ///
+    /// # 契約
+    /// - 後: `set` のビットは 1、他は `keep` のビットだけ `flags` のまま @test(tests::selected_bits_are_kept_and_set)
+    #[must_use]
+    pub const fn apply(self) -> u32 {
+        self.flags & self.keep | self.set
+    }
+}
+
+/// 戻り先と引数を取り除いた後の ESP。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Popping {
+    /// 戻り先を指す ESP。
+    pub esp: u32,
+    /// 取り除く引数の語の数。
+    pub words: u32,
+}
+
+impl Popping {
+    /// 戻った後の ESP。
+    ///
+    /// # 契約
+    /// - 後: `esp + 4 * (words + 1)` (2^32 を法とする) @test(tests::returning_pops_the_address_and_arguments)
+    #[must_use]
+    pub const fn esp(self) -> u32 {
+        self.esp.wrapping_add(self.words.wrapping_add(1).wrapping_mul(4))
+    }
+}
+
 #[cfg(test)]
 mod tests;

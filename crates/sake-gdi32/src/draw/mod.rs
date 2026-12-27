@@ -368,7 +368,7 @@ impl Pattern {
             Pattern::Tile { size: [width, _], origin: [from, _], depth, .. } => {
                 // 8 ビットより浅い面では、混ぜ方によらず一つの読み方になる (guest/patshape.golden の indexed4)。
                 let reading = if depth.bits() < 8 { Reading::Mixed } else { reading };
-                tile::lead(left, *from, *width, cell_step(*depth), reading)
+                tile::lead(left, tile::Axis { origin: *from, size: *width }, tile::Step(cell_step(*depth)), reading)
             }
             Pattern::Solid(_) | Pattern::Dither(_) | Pattern::Hatch { .. } => 0,
         };
@@ -400,9 +400,9 @@ impl Laid<'_> {
             }
             Pattern::Tile { cells, size: [width, height], origin: [_, top], depth } => {
                 let step = cell_step(*depth);
-                let row = host_len(tile::wrap(y, *top, *height)).wrapping_mul(host_len(*width));
+                let row = host_len(tile::wrap(y, tile::Axis { origin: *top, size: *height })).wrapping_mul(host_len(*width));
                 let at = self.lead.wrapping_add(x.wrapping_sub(self.left).wrapping_mul(step));
-                tile::pixel(cells.get(row..).absent_default(Absent::PastEnd), at, *width, step)
+                tile::pixel(cells.get(row..).absent_default(Absent::PastEnd), at, tile::Run { size: *width, step: tile::Step(step) })
             }
         }
     }
