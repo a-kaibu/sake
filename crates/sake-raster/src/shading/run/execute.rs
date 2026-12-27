@@ -2,6 +2,15 @@
 
 use super::*;
 
+/// 進めるのを止めた訳。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::shading) enum Pause {
+    /// 終わりまで進んだ。
+    Done,
+    /// 組の待ち合わせに着いた。
+    Met,
+}
+
 impl Machine<'_> {
     /// 標本の命令 `sample`。
     ///
@@ -22,10 +31,30 @@ impl Machine<'_> {
     /// # 契約
     /// - 後: 出力・深さ・捨てていない並びは、全ての並びを別々に進めたものと同じ @test(a_shader_runs_every_lane) @test(sake::guests d3d11draw::the_default_host_matches_windows)
     pub(in crate::shading) fn run<S: Sampling>(&mut self, from: &S) {
-        let mut live = self.active;
+        self.begin();
+        // 一つの組の糸だけで動くので、待ち合わせはすぐに先へ進む。
+        while self.resume(from) == Pause::Met {}
+    }
+
+    /// 初めの命令から進められるようにする。
+    ///
+    /// # 契約
+    /// - 後: 続いている並びは動かす並び。捨てた並びは無い @test(a_shader_runs_every_lane)
+    pub(in crate::shading) fn begin(&mut self) {
+        self.live = self.active;
         self.kept = ALL;
-        let mut frames: Vec<Frame> = Vec::new();
-        let mut at = 0usize;
+        self.frames.clear();
+        self.next = 0;
+    }
+
+    /// 次の組の待ち合わせか終わりまで進める。
+    ///
+    /// # 契約
+    /// - 後: 待ち合わせに着けば `Met` で、次に呼ぶとその先から進む。終われば `Done` @test(a_compute_group_waits_at_a_barrier)
+    pub(in crate::shading) fn resume<S: Sampling>(&mut self, from: &S) -> Pause {
+        let mut live = self.live;
+        let mut frames = core::mem::take(&mut self.frames);
+        let mut at = self.next;
         let code = self.code;
         while let Some(step) = code.steps.get(at) {
             at = at.saturating_add(1);
@@ -67,7 +96,7 @@ impl Machine<'_> {
                     if let Ok(slot) = u32::try_from(*slot) {
                         for ((live, element), value) in live.iter().zip(element).zip(value) {
                             if *live != 0 {
-                                self.bank.store(slot, element.saturating_mul(4), value);
+                                self.bank.store(Space::Written, slot, element.saturating_mul(4), value);
                             }
                         }
                     }
@@ -125,8 +154,17 @@ impl Machine<'_> {
                         }
                     }
                 }
-                Step::Return => return,
+                Step::Meet => {
+                    self.live = live;
+                    self.frames = frames;
+                    self.next = at;
+                    return Pause::Met;
+                }
+                Step::Return => break,
             }
         }
+        // 終わった後にもう一度呼んでも、何も進めない。
+        self.next = code.steps.len();
+        Pause::Done
     }
 }

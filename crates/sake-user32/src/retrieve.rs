@@ -209,10 +209,10 @@ fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, me
         Out::Press(hwnd) => return super::inherited::listview::deliver(ctx, thread, hwnd, message),
     };
     let eip = ctx.at().eip;
-    if let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), msg, &message.to_bytes(sake::win::word::Word::Narrow)).or_fault()? {
+    if let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), msg.at(), &message.to_bytes(msg.width())).or_fault()? {
         return Ok(Reply::Raise(access_violation(eip, fault)));
     }
-    let taken = super::hook::Taken { msg: msg.get(), get: matches!(retrieve.how, How::Get), removed: retrieve.removes() };
+    let taken = super::hook::Taken { msg, get: matches!(retrieve.how, How::Get), removed: retrieve.removes() };
     super::hook::fetched(ctx, thread, taken, message)
 }
 

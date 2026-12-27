@@ -1,5 +1,6 @@
 //! 開いたものへの操作。
 
+mod openable;
 mod opening;
 mod transfer;
 mod position;

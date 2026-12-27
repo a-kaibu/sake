@@ -34,6 +34,8 @@ pub(super) enum Declared {
     Group([u32; 3]),
     /// 型のある、符号の無い整数の、バッファの順番の無い見え方の口。
     Store(usize),
+    /// 組の糸が分け持つ記憶。
+    Shared(usize, Layout, u32),
     /// 計算の段の他のバッファの口。
     Bound(bool, usize, Layout),
 }
@@ -62,6 +64,16 @@ impl Declared {
                     return None;
                 }
                 Self::Bound(false, slot, Layout::Typed)
+            }
+            // dcl_tgsm_raw はバイト数、dcl_tgsm_structured は構造のバイト数と数。
+            159 if stage == Stage::Compute => {
+                let slot = Operand::read(words)?.slot()?;
+                Self::Shared(slot, Layout::Raw, words.next()?)
+            }
+            160 if stage == Stage::Compute => {
+                let slot = Operand::read(words)?.slot()?;
+                let (stride, count) = (words.next()?, words.next()?);
+                Self::Shared(slot, Layout::Structured(stride), stride.checked_mul(count)?)
             }
             157 | 161 if stage == Stage::Compute => Self::Bound(token & 0x7FF == 157, Operand::read(words)?.slot()?, Layout::Raw),
             158 | 162 if stage == Stage::Compute => {

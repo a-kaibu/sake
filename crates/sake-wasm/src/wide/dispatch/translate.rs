@@ -1,0 +1,83 @@
+//! 一つの番地からの翻訳と、解釈での実行。
+
+use sake_guestmem::WidePage;
+use sake_isa::{Addr64, Bus};
+use sake_meter::jit::Stats;
+use sake_meter::{Frame, Meter, Phase};
+use sake_ssa::Rounding;
+use sake_ssa::ir::Block;
+use sake_ssa::isa::Word;
+use sake_ssa::lift::Reach;
+use crate::wide::head::Head;
+use crate::abi::Span;
+use crate::compiler::Passes;
+use crate::region::{Regions, loop_starts};
+use super::{Arch, Bounds, Content, Shape};
+
+/// 番地 `start` から翻訳する。
+///
+/// # 契約
+/// - 拒む: 持ち上げる命令が無いか、module を作れなければ `None`
+/// - 後: `start` からのブロック (まとめるなら `start` の領域のブロックの全て) を持ち上げて最適化した module と、`start` から一番遠い終わりまでの範囲。段ごとに計測器の枠に入り、重複ロードを除いたブロックごとに `stats.deduped` を一つ足す @test(x64_runs_match_the_reference_at_every_budget) @test(a_wide_loop_of_many_blocks_is_one_module)
+pub(super) fn compile<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(bus: &mut B, start: Addr64, shape: Shape, head: &Head, stats: &mut Stats, meter: &mut R) -> Option<Content> {
+    let Shape { gate, limit, rounding, regions } = shape;
+    let starts = match regions {
+        Regions::Single => vec![start],
+        Regions::Joined => loop_starts::<Addr64, WidePage, _>(start, gate, |at| Some(I::outline(bus, at, gate, limit))),
+    };
+    let mut blocks: Vec<Block<I>> = Vec::with_capacity(starts.len());
+    for at in starts {
+        let open = meter.enter(Frame::Phase(Phase::Lift));
+        let lifted = I::lift(bus, at, gate, limit, rounding);
+        meter.leave(open);
+        let prepared = crate::tier::optimize(lifted, Passes::default(), meter);
+        stats.deduped = stats.deduped.saturating_add(u64::from(prepared.deduped));
+        blocks.push(prepared.block);
+    }
+    let bytes = blocks.iter().map(|block| block.end.long().wrapping_sub(start.get())).max()?;
+    let span = Span { start, bytes: u32::try_from(bytes).ok()? };
+    let open = meter.enter(Frame::Phase(Phase::Emit));
+    let wasm = crate::wide::module(head, &blocks);
+    meter.leave(open);
+    Some(Content { span, wasm: wasm?, exact: rounding == Rounding::Exact && blocks.iter().any(I::rounds) })
+}
+
+/// 参照実行器で `first` (今の番地の命令) から、ブロックと同じ区切り ([`Arch::reach`]、境界の手前、`bounds` の命令の数) まで
+/// 実行する。止まったなら、その理由。
+///
+/// # 契約
+/// - 前: `first` は今の番地の命令の解読 @caller
+/// - 拒む: 区切りまで止まらなければ `None`
+/// - 後: 参照実行器で、ブロックと同じ区切りまで実行し (最初の命令を持ち上げないなら、それだけを実行する)、完了した命令を `steps` と参照実行器の数と計測器に足し、落ちた理由を一つ数える。止まったならその理由 @test(cold_x64_runs_enter_only_where_blocks_start)
+#[flux_rs::spec(fn<I, B, R>(&mut I::Cpu, &mut B, I::Inst, Bounds, &mut u64, &mut Stats, &mut R) -> Option<I::Exit>)]
+pub(super) fn interpret<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(cpu: &mut I::Cpu, bus: &mut B, first: I::Inst, bounds: Bounds, steps: &mut u64, stats: &mut Stats, meter: &mut R) -> Option<I::Exit> {
+    let Bounds { gate, budget, limit, why } = bounds;
+    stats.fallbacks.add(why);
+    let open = meter.enter(Frame::Fallback(why));
+    let mut done = 0usize;
+    let mut inst = first;
+    let stopped = loop {
+        let reach = I::reach(inst);
+        if done > 0 && matches!(reach, Reach::Before(_)) {
+            break None;
+        }
+        let (completed, stopped) = I::step(cpu, bus, inst);
+        *steps = steps.saturating_add(completed);
+        stats.interpreted = stats.interpreted.saturating_add(completed);
+        R::steps(meter, completed);
+        if stopped.is_some() {
+            break stopped;
+        }
+        done = done.saturating_add(1);
+        let at = I::pc(cpu);
+        if reach != Reach::Inside || limit.reached(done) || *steps >= budget || gate.is_some_and(|gate| gate.contains(at)) {
+            break None;
+        }
+        match I::decode(bus, at) {
+            Ok(next) => inst = next,
+            Err(exit) => break Some(exit),
+        }
+    };
+    meter.leave(open);
+    stopped
+}

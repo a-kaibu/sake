@@ -55,7 +55,7 @@ mod fifo {
             match (one.access, one.quiet) {
                 (Access::Read, Some(quiet)) => self.write_open() || self.writers != quiet,
                 (Access::Write, Some(quiet)) => self.read_open() || self.readers != quiet,
-                (Access::Read | Access::Write | Access::ReadWrite, _) => true,
+                (Access::Read | Access::Write | Access::ReadWrite | Access::Path, _) => true,
             }
         }
     }
@@ -89,7 +89,7 @@ mod fifo {
                         }
                         let quiet = match access {
                             Access::Read if !model.write_open() => Some(model.writers),
-                            Access::Read | Access::Write | Access::ReadWrite => None,
+                            Access::Read | Access::Write | Access::ReadWrite | Access::Path => None,
                         };
                         model.readers = model.readers.saturating_add(u64::from(access.reads()));
                         model.writers = model.writers.saturating_add(u64::from(access.writes()));

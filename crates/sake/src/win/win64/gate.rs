@@ -278,10 +278,10 @@ impl Windows {
         };
         let integers = INTEGER_ARGS.map(|reg| cpu.reg(reg));
         let floats = [0, 1, 2, 3].map(|number| cpu.xmm(XmmReg::from_bits(number)));
-        let values = call::gather(&wide.function, integers, floats, &stack).ok_or(state("引数の数"))?;
+        let mut values = call::gather(&wide.function, integers, floats, &stack).ok_or(state("引数の数"))?;
+        message::narrow_words(api, &mut values).map_err(|_| state("x64 から渡すメッセージの中身の形"))?;
         let mut args = call::lower(&wide.function, &values).map_err(stop)?;
         message::lower(api, &values, &mut args).map_err(|_| state("x64 から渡すメッセージの中身の形"))?;
-
         let import = Import { module: format!("{}.dll", wide.module).into(), symbol: Symbol::Name(api.to_owned()), slot: 0 };
         let entry = self.bind(&import)?;
         let ret = self.gate_address(GateTarget::WideReturn).ok_or(state("x64 へ戻る入口"))?;

@@ -27,6 +27,10 @@ use sake::win::callback::Arg;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
 
+mod types;
+
+pub(in crate::d3d9) use types::*;
+
 /// 検査の関数。
 pub static APIS: [Api; 1] = [
     api!(D3d9, "Direct3DShaderValidatorCreate9", create_validator),
@@ -47,88 +51,6 @@ const INSTRUCTION: u32 = 2;
 const SHADER: u32 = 6;
 /// 報告の旗: 版の限りを超えた。
 const LIMIT: u32 = 0x1_0000;
-
-/// 検査の段階。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-enum Phase {
-    /// 作ったばかり。
-    #[save(1)]
-    Fresh,
-    /// シェーダーの間。
-    #[save(2)]
-    Idle,
-    /// Begin の後で、版の語の前。
-    #[save(3)]
-    Begun,
-    /// シェーダーの途中。
-    #[save(4)]
-    Open {
-        /// 今までの命令。
-        #[save(1)]
-        program: Box<Program>,
-        /// 終わりの語を受けたか。
-        #[save(2)]
-        ended: bool,
-        /// 誤りがあったか。
-        #[save(3)]
-        wrong: bool,
-    },
-    /// 版が無いか、続けられない誤りがあったので検査をやめた。
-    #[save(5)]
-    Aborted {
-        /// 次の順の誤りの報告の行。
-        #[save(1)]
-        line: u32,
-    },
-    /// Begin の前に呼ばれたので、もう使えない。
-    #[save(6)]
-    Broken,
-}
-
-/// IDirect3DShaderValidator9 の状態。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub(super) struct Validator {
-    /// 報告の関数。
-    #[save(1)]
-    report: u32,
-    /// 報告の関数に渡す値。
-    #[save(2)]
-    context: u32,
-    /// 段階。
-    #[save(3)]
-    phase: Phase,
-}
-
-/// 報告の関数に渡す一つの報告。
-#[derive(Debug, PartialEq, Eq)]
-struct Report {
-    /// ファイルの名前と行。
-    place: (u32, u32),
-    /// 旗。
-    flags: u32,
-    /// 誤りの番号。
-    id: u32,
-    /// 文。
-    text: String,
-}
-
-impl Report {
-    /// 命令の場所が `place` の誤り `fault` の報告。`line` はファイルの名前の無い報告の行。
-    ///
-    /// # 契約
-    /// - 後: 命令の誤りは命令の場所、語とシェーダー全体の誤りは NULL の名前と `line`。旗は場所と、限りを超えたか @test(sake::guests d3d9rule::the_default_host_matches_windows)
-    fn new(place: (u32, u32), line: u32, fault: Fault) -> Report {
-        let (place, flags) = match fault.place {
-            Place::Instruction => (place, INSTRUCTION),
-            Place::Word => ((0, line), INSTRUCTION),
-            Place::Shader => ((0, line), SHADER),
-        };
-        Report { place, flags: if fault.limit { flags | LIMIT } else { flags }, id: fault.id, text: fault.text }
-    }
-}
-
-/// 一つの呼び出しの報告と答え。
-type Answer = (Vec<Report>, u32);
 
 impl Validator {
     /// 答え `value` を返す。報告 `reports` があれば先に報告の関数を順に呼ぶ。

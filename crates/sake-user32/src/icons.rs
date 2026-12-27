@@ -258,7 +258,7 @@ pub(super) fn standing(user: &User, handle: Hcursor) -> Standing {
         Standing::Created
     } else if cursors.held(handle).is_some() {
         Standing::Held
-    } else if super::caption::made(user, handle) {
+    } else if user.caption_icons.is_made(handle.0) {
         Standing::Made
     } else if handle == ARROW || cursors.is_created_cursor(handle) {
         Standing::Cursor
