@@ -3183,6 +3183,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "msgboxw"
+about = "MessageBoxW の寸法と子と戻り値のゲスト (`guest/msgboxw.c`、中身は `guest/msgbox.c`。7-Zip の 7zG)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "profwrite"
 about = "初期化ファイルへ書くゲスト (`guest/profwrite.c`)。"
 golden = true
@@ -7509,6 +7515,12 @@ exit = 42
 [[guest]]
 name = "listkeys"
 about = "隠れた SysListView32 がキーで何をするかを問うゲスト (`guest/listkeys.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "listpage"
+about = "隠れた SysListView32 の行の矩形と、ページ送りとスクロールが何をするかを問うゲスト (`guest/listpage.c`)。"
 golden = true
 exit = 42
 

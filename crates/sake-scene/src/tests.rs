@@ -18,6 +18,7 @@ fn kind() -> impl Strategy<Value = Kind> {
         any::<bool>().prop_map(|default| Kind::Button { default }),
         prop_oneof![Just(Check::Off), Just(Check::On), Just(Check::Mixed)].prop_map(|check| Kind::CheckBox { check }),
         prop_oneof![Just(Check::Off), Just(Check::On)].prop_map(|check| Kind::RadioButton { check }),
+        prop_oneof![Just(Check::Off), Just(Check::On), Just(Check::Mixed)].prop_map(|check| Kind::Switch { check }),
         proptest::option::of(text()).prop_map(|value| Kind::Edit { value }),
     ]
 }

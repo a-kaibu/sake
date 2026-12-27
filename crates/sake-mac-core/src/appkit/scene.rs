@@ -4,7 +4,7 @@
 
 use sake_scene::{Check, Element, Id, Kind as Role, Reach, Scene, Text};
 
-use super::views::{Kind, Look, Screen, Style, Toggle};
+use super::views::{Kind, Look, Screen, Style, Toggle, Switch};
 
 /// 部品の木の深さの上限。
 const DEPTH: u32 = 64;
@@ -18,15 +18,25 @@ const fn mark(toggle: Toggle) -> Check {
     }
 }
 
+/// スイッチの印。
+const fn switched(switch: Switch) -> Check {
+    match switch.state() {
+        0 => Check::Off,
+        -1 => Check::Mixed,
+        _ => Check::On,
+    }
+}
+
 /// 部品 `at` の要素。
 fn element(screen: &Screen, at: u64, depth: u32) -> Option<Element> {
     let view = screen.views.get(&at)?;
     let (kind, name, reach) = match &view.kind {
+        Kind::Switch { switch, .. } => (Role::Switch { check: switched(*switch) }, Text::new(&[]), Reach::Press),
         Kind::View => (Role::Pane, Text::new(&[]), Reach::Inert),
         Kind::Field { value, style: Style { editable: true, .. }, .. } => (Role::Edit { value: Some(Text::new(value)) }, Text::new(&[]), Reach::Press),
         Kind::Field { value, .. } => (Role::Label, Text::new(value), Reach::Inert),
         Kind::Button { title, look: Look::Push, .. } => (Role::Button { default: false }, Text::new(title), Reach::Press),
-        Kind::Button { title, look: Look::CheckBox, toggle, .. } => (Role::CheckBox { check: mark(*toggle) }, Text::new(title), Reach::Press),
+        Kind::Button { title, look: Look::CheckBox | Look::Toggle, toggle, .. } => (Role::CheckBox { check: mark(*toggle) }, Text::new(title), Reach::Press),
         Kind::Button { title, look: Look::Radio, toggle, .. } => (Role::RadioButton { check: mark(*toggle) }, Text::new(title), Reach::Press),
     };
     let children = if depth < DEPTH { view.subviews.iter().filter_map(|below| element(screen, *below, depth.wrapping_add(1))).collect() } else { Vec::new() };

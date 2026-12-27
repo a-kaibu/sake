@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Credential, Kind, session_types, unmarshal};
+use super::{Array, CERT_SIZE, Credential, Kind, session_types, unmarshal};
 
 fn wide(text: &[u8]) -> Vec<u16> {
     text.iter().map(|&byte| u16::from(byte)).collect()
@@ -52,10 +52,10 @@ fn any_credential() -> impl Strategy<Value = Credential> {
 proptest! {
     /// 区切りは隙間なく並び、合わせて項目の数になり、1 から 6 だけが 3。
     #[test]
-    fn session_types_cover_the_count(count in 0_u32..5000) {
+    fn session_types_cover_the_count(count in 0_u32..5000, into: u32) {
         let mut all = Vec::new();
-        for chunk in session_types(count) {
-            prop_assert_eq!(usize::try_from(chunk.at), Ok(all.len()));
+        for chunk in session_types(count, Array(into)) {
+            prop_assert_eq!(usize::try_from(chunk.at.wrapping_sub(into)), Ok(all.len()));
             all.extend(chunk.bytes);
         }
         let (items, rest) = all.as_chunks::<4>();
@@ -63,6 +63,32 @@ proptest! {
         prop_assert_eq!(u32::try_from(items.len()), Ok(count));
         for (kind, &item) in items.iter().enumerate() {
             prop_assert_eq!(u32::from_le_bytes(item), if (1..7).contains(&kind) { 3 } else { 0 });
+        }
+    }
+
+    /// 構造体は [`Credential::stored_length`] の長さで、番地の欄は欄の直後を指し、そこに中身がある。
+    #[test]
+    fn a_stored_credential_points_at_its_own_bytes(credential in any_credential(), at: u32) {
+        let stored = credential.stored(at);
+        prop_assert_eq!(stored.as_ref().map(Vec::len), Some(credential.stored_length()));
+        let stored = stored.unwrap_or_default();
+        let (words, _) = stored.as_chunks::<4>();
+        let word = |index: usize| words.get(index).copied().map(u32::from_le_bytes);
+        match &credential {
+            Credential::Cert(hash) => {
+                prop_assert_eq!(word(0), Some(CERT_SIZE));
+                prop_assert_eq!(stored.get(4..), Some(hash.as_slice()));
+            }
+            Credential::UsernameTarget(user) | Credential::PackedUsername(user) => {
+                prop_assert_eq!(word(0), Some(at.wrapping_add(4)));
+                let text: Vec<u8> = user.iter().copied().chain([0]).flat_map(u16::to_le_bytes).collect();
+                prop_assert_eq!(stored.get(4..), Some(text.as_slice()));
+            }
+            Credential::BinaryBlob(bytes) | Credential::SystemBlob(bytes) => {
+                prop_assert_eq!(word(0), u32::try_from(bytes.len()).ok());
+                prop_assert_eq!(word(1), Some(at.wrapping_add(8)));
+                prop_assert_eq!(stored.get(8..), Some(bytes.as_slice()));
+            }
         }
     }
 
