@@ -64,7 +64,6 @@ const EDGE: i32 = 2;
 const DIALOG_FRAME: i32 = 3;
 
 /// 96 DPI の GetSystemMetrics の値を引く手段。
-#[derive(Clone, Copy)]
 pub struct System<L> {
     /// 引くのに要る状態。
     pub lookup: L,
@@ -199,7 +198,7 @@ pub struct Templates<'a> {
 
 /// 書く構造の語の番目と値。
 fn patched(template: &[u32], changes: &[(usize, u32)]) -> Vec<u8> {
-    let mut words = template.to_vec();
+    let mut words = Vec::from(template);
     for &(at, value) in changes {
         if let Some(word) = words.get_mut(at) {
             *word = value;

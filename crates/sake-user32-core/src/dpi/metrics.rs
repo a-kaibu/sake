@@ -113,9 +113,12 @@ impl Dpi {
     /// SM_CXMIN。
     fn minimum_width(self) -> u32 {
         let index = self.0.saturating_sub(1);
-        let measured = usize::try_from(index).ok().and_then(|index| UP_TO_480.get(index).copied());
+        let measured = match usize::try_from(index) {
+            Ok(index) => UP_TO_480.get(index),
+            Err(_) => None,
+        };
         let larger = LARGER.iter().find(|&&(dpi, _)| dpi == self.0).map(|&(_, value)| value);
-        let rest = measured.or(larger).map(u32::from).absent(Absent::PastEnd, 0);
+        let rest = measured.map(|&width| u32::from(width)).or_else(|| larger.map(u32::from)).absent(Absent::PastEnd, 0);
         self.caption().saturating_mul(3).saturating_add(rest)
     }
 
