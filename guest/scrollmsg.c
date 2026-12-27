@@ -228,6 +228,20 @@ typedef struct {
 IMPORT int WINAPI GetSystemMetrics(int index);
 
 IMPORT BOOL WINAPI KillTimer(HWND hwnd, UINT_PTR id);
+IMPORT HWND WINAPI GetFocus(void);
+IMPORT BOOL WINAPI GetCaretPos(POINT *point);
+
+/* フォーカスが `window` にあるかと、キャレットの位置を書き、窓の絵を写す。 */
+static void after_press(const char *name, HWND window) {
+    POINT caret = {0, 0};
+    put_value("focused", (DWORD)(GetFocus() == window));
+    GetCaretPos(&caret);
+    put_value(" caret_x", (DWORD)caret.x);
+    put_value(" caret_y", (DWORD)caret.y);
+    put(name);
+    put("\r\n");
+    draw(GetParent(window), 9);
+}
 
 /* 画面の (x, y) へ動かし、flags があればそのボタンの出来事を続けて送る。 */
 static void mouse(int x, int y, DWORD flags) {
@@ -274,7 +288,9 @@ typedef struct {
 } Drag;
 
 static const Drag DRAG[] = {
-    {58, 105, 0}, {58, 115, 0}, {300, 115, 0}, {58, 100, 0}, {58, 130, 0x0004u},
+    {58, 105, 0},  {58, 115, 0},  {300, 115, 0}, {58, 100, 0},  {202, 115, 0}, {58, 100, 0},  {204, 115, 0},
+    {58, 100, 0},  {58, 18, 0},   {58, 100, 0},  {58, 14, 0},   {58, 100, 0},  {58, 182, 0},  {58, 100, 0},
+    {58, 186, 0},  {58, 100, 0},  {58, 130, 0x0004u},
 };
 
 static int dragged;
@@ -345,12 +361,14 @@ void entry(void) {
     HWND owner;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("scrollmsg: start\r\n");
-    begin_template(1);
+    begin_template(2);
     add_item(0x50010001u, 7);
+    add_item(0x50000001u, 8);
     owner = CreateDialogIndirectParamA(module, template_, NULL, dialog_proc, 0);
     MoveWindow(owner, 40, 40, 320, 240, FALSE);
     bar = GetDlgItem(owner, 7);
     MoveWindow(bar, 10, 10, 17, 100, FALSE);
+    MoveWindow(GetDlgItem(owner, 8), 40, 10, 17, 100, FALSE);
     name_next(0, "owner");
     watch(0, owner, "owner");
     watch(1, bar, "bar");
@@ -370,6 +388,11 @@ void entry(void) {
     call_end("quiet", (DWORD)SetScrollPos(bar, SB_CTL, 40, FALSE));
     drain();
     release_at = 1;
+    release_at = 0;
+    press("up.plain", 8, 5);
+    after_press(" up.plain", bar);
+    release_at = 1;
+    told = 0;
     press("up.drawn", 8, 5);
     told = 0;
     press("page.drawn", 8, 75);
@@ -412,6 +435,18 @@ void entry(void) {
     call_begin("enable");
     call_end("enable", (DWORD)EnableWindow(bar, TRUE));
     drain();
+    {
+        HWND first = bar;
+        bar = GetDlgItem(GetParent(first), 8);
+        SetFocus(GetParent(first));
+        drain();
+        release_at = 0;
+        press("no_tab", 8, 5);
+        after_press(" no_tab", bar);
+        bar = first;
+        SetFocus(GetParent(first));
+        drain();
+    }
     call_begin("focus");
     call_end("focus", SetFocus(bar) != NULL);
     drain();

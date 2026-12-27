@@ -32,6 +32,8 @@ const WM_VSCROLL: u32 = 0x0115;
 const WM_MOUSEMOVE: u32 = 0x0200;
 /// WM_LBUTTONUP。
 const WM_LBUTTONUP: u32 = 0x0202;
+/// WS_TABSTOP。
+const WS_TABSTOP: u32 = 0x0001_0000;
 /// WM_SYSTIMER。
 const WM_SYSTIMER: u32 = 0x0118;
 /// 繰り返しの WM_SYSTIMER の wParam。
@@ -91,9 +93,12 @@ pub(super) fn down(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, lparam: u32) -> Resu
     let thread = ctx.thread();
     let pos = held.range.pos;
     let grab = grab(shape, held.range, pt);
+    // WS_TABSTOP の棒は、押すとフォーカスを得る (guest/scrollmsg.golden の up.plain)。
+    let tab_stop = ctx.dll().window(hwnd.0).is_some_and(|window| window.style & WS_TABSTOP != 0);
+    let mut steps: Vec<Step> = tab_stop.then_some(Step::Focus(hwnd)).into_iter().collect();
     let pressed = ctx.dll().queues.get(&thread).is_some_and(|queue| queue.keys.down(VK_LBUTTON));
     if part == Part::Thumb && !pressed {
-        let mut steps = vec![tell(ctx.dll(), hwnd, shape.vertical, (TRACKING, pos))?, tell(ctx.dll(), hwnd, shape.vertical, (POSITION, pos))?];
+        steps.extend([tell(ctx.dll(), hwnd, shape.vertical, (TRACKING, pos))?, tell(ctx.dll(), hwnd, shape.vertical, (POSITION, pos))?]);
         steps.extend(paint_steps(ctx, hwnd, false)?);
         steps.push(tell(ctx.dll(), hwnd, shape.vertical, (END, pos))?);
         return seq::run(ctx, thread, steps, Done::Value(0));
@@ -101,7 +106,6 @@ pub(super) fn down(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, lparam: u32) -> Resu
     let due = first_repeat(ctx.now());
     keep(ctx.dll_mut(), hwnd, Held { press: Some(Press { part, grab, track: pos, over: true, at: pt, due }), ..held })?;
     ctx.dll_mut().desktop.capture = Some(hwnd);
-    let mut steps = Vec::new();
     if part != Part::Thumb {
         redraw_part(ctx, hwnd, (shape, held), (part, true))?;
     }

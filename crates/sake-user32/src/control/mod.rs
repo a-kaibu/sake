@@ -507,7 +507,7 @@ pub(super) mod edit;
 pub(super) mod child;
 pub(super) mod combo;
 pub(super) mod typed;
-mod enable;
+pub(super) mod enable;
 mod statics;
 pub(super) mod focus;
 pub(super) mod hide;

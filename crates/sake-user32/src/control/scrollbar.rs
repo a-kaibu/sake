@@ -6,6 +6,7 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::{FALSE, TRUE, unsupported};
 use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
 use sake::win::{Reply, state};
 use sake_gdi32::Hgdi;
 use sake_gdi32::look::Op;
@@ -191,8 +192,12 @@ fn named(ctx: &Ctx<'_, '_, User>, api: &'static str, (hwnd, bar_of): (Hwnd, u32)
 /// 範囲と位置を `range` にし、`redraw` なら描き直して `answer` を返す。
 fn place(ctx: &mut Ctx<'_, '_, User>, (hwnd, held): (Hwnd, Held), range: Range, (redraw, answer): (bool, u32)) -> Result<Reply, End> {
     keep(ctx.dll_mut(), hwnd, Held { range, ..held })?;
-    let steps = if redraw { paint_steps(ctx, hwnd, false)? } else { Vec::new() };
+    let mut steps = if redraw { paint_steps(ctx, hwnd, false)? } else { Vec::new() };
     let thread = ctx.thread();
+    // 描き直しはキャレットを隠そうとし、持たなければ ERROR_ACCESS_DENIED が残る (guest/scrollmsg.golden の range・pos)。
+    if !steps.is_empty() && !super::caret::holds(ctx.dll(), thread, hwnd) {
+        steps.insert(0, Step::Error(WinError::ACCESS_DENIED));
+    }
     seq::run(ctx, thread, steps, Done::Value(answer))
 }
 

@@ -8,9 +8,10 @@ use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
-use crate::seq::{self, Done, Effect, Step};
+use crate::seq::{self, Done, Effect, Send, Step, Words};
 use crate::{Hwnd, User, family};
 use sake::win::{Reply, state};
+use sake::win::api::FALSE;
 
 use super::{Kind, paint};
 
@@ -42,4 +43,26 @@ pub(super) fn changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, kind: &Kind, enab
     }
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, Done::Value(0))
+}
+
+/// 使えなくする EnableWindow の段。`was_disabled` は前から止まっていたか。
+///
+/// WM_CANCELMODE は止まっているウィンドウにも、様式を替える前に送る (Windows 実機 guest/enabletop.golden)。フォーカスを持つ ScrollBar は
+/// 様式を替える前にフォーカスを外す (guest/scrollmsg.golden の disable の後の focus)。
+///
+/// # 契約
+/// - 拒む: フォーカスを持つ ScrollBar の他を止めるなら `DisableFocusedControl`
+/// - 後: (止めるなら WM_CANCELMODE →) フォーカスを外す → 様式を替える → WM_ENABLE の段 @test(sake::guests enabletop::the_default_host_matches_windows) @test(sake::guests scrollmsg::the_default_host_matches_windows)
+pub(crate) fn disable_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, was_disabled: bool) -> Result<Vec<Step>, End> {
+    let focused = !was_disabled && ctx.dll().queues.get(&ctx.thread()).and_then(|queue| queue.focus.hwnd()) == Some(hwnd);
+    if focused && !super::pressing::scroll(ctx.dll(), hwnd) {
+        return Err(unsupported("EnableWindow", User32Case::DisableFocusedControl));
+    }
+    let send = |message: u32, wparam: u32| Step::Send(Send::values(hwnd, Words { message, wparam, lparam: 0 }));
+    let mut steps = vec![send(crate::family::WM_CANCELMODE, 0)];
+    steps.extend(focused.then_some(Step::Unfocus));
+    if !was_disabled {
+        steps.extend([Step::Effect(Effect::Disabled { hwnd, disabled: true }), send(crate::family::WM_ENABLE, FALSE)]);
+    }
+    Ok(steps)
 }

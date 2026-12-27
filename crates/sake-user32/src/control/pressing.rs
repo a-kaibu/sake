@@ -11,7 +11,7 @@ use crate::retrieve::{How, Out, Retrieve};
 use crate::{Role, User};
 
 /// `hwnd` が ScrollBar か。
-fn scroll(user: &User, hwnd: Hwnd) -> bool {
+pub(super) fn scroll(user: &User, hwnd: Hwnd) -> bool {
     matches!(user.roles.of(hwnd), Role::Control(control) if matches!(control.kind, super::Kind::ScrollBar { .. }))
 }
 
