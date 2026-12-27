@@ -16,11 +16,9 @@
 //! `env.compute` ([`Far`])・`env.chain` ([`crate::chain::wide_module`]) を import し、`run(budget: i64) -> i32` を export する。
 //! 返り値は [`Code`] の番号。ブロックを選んで動かすのは [`dispatch`]。
 
-use sake_num::{Absent, OrAbsent as _};
 use sake_ssa::demand::{FlagsWrite, flags_write, writes_prior};
-use sake_ssa::ir::vector::Packed;
-use sake_ssa::ir::{Bin, Block, Kind, Node, Step, V128, Value, Wide};
-use sake_ssa::isa::{Entry, Isa, LazyFlags, Statepoint, Word};
+use sake_ssa::ir::{Block, Kind, Node, Step, Value};
+use sake_ssa::isa::{Entry, Statepoint, Word};
 use wasm_encoder::{BlockType, Instruction};
 
 use crate::abi::Code;
@@ -43,179 +41,11 @@ pub mod x64;
 use self::places::{Places, Room};
 use self::writer::Writer;
 
-/// 作用の、Wasm にするときの形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Act {
-    /// `size` だけ読む (上は 0)。値を返す。
-    Load {
-        /// 大きさ。
-        size: Size,
-        /// 番地。
-        addr: Value,
-    },
-    /// 16 バイト読む。128 ビットの値を返す。
-    LoadVector {
-        /// 番地。
-        addr: Value,
-    },
-    /// 一度に書く。
-    Store {
-        /// 番地。
-        addr: Value,
-        /// 値。
-        data: Data,
-        /// あれば、0 でないときだけ書く (書かないときは、書ける番地かも確かめない)。
-        when: Option<Value>,
-    },
-    /// 0 でなければ命令は完了しない。
-    Leave {
-        /// 条件。
-        when: Value,
-    },
-}
-
-/// 一度に書く値。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Data {
-    /// 値の下位の、大きさの分。
-    One(Size, Value),
-    /// 続く 8 バイト二つ (番地の小さい側から)。全てを書くか、何も書かない。
-    Two([Value; 2]),
-    /// 128 ビットの値。
-    Vector(V128),
-    /// 続く 128 ビットの値二つ (番地の小さい側から)。全てを書くか、何も書かない。
-    Pair([V128; 2]),
-}
-
-/// 一つの値の読み書きの大きさ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Size {
-    /// 1 バイト。
-    B1,
-    /// 2 バイト。
-    B2,
-    /// 4 バイト。
-    B4,
-    /// 8 バイト。
-    B8,
-}
-
-impl Size {
-    /// バイト数。
-    ///
-    /// # 契約
-    /// - 後: 1・2・4・8 のどれか @flux @test(x64_modules_run_the_same_as_the_reference)
-    #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32{v: v == 1 || v == 2 || v == 4 || v == 8})]
-    pub const fn bytes(self) -> u32 {
-        match self {
-            Size::B1 => 1,
-            Size::B2 => 2,
-            Size::B4 => 4,
-            Size::B8 => 8,
-        }
-    }
-}
-
-/// Wasm にできる 64 ビットの CPU (一語は 64 ビット。[`module`] がコンパイルのときに確かめる)。
-pub trait Target: Isa {
-    /// 命令の後の状態のうち、フラグと次の番地の他の (入口の状態, 値) の列。
-    type Outs: Iterator<Item = (Self::Input, Value)>;
-    /// 一語の入口の状態の欄の数。一語の欄は初めに並ぶ。
-    const WORDS: u32;
-    /// 入口の状態の欄の数 ([`Target::slot`] の値の上限)。128 ビットの入口の状態は続く欄を二つ使う。
-    const SLOTS: u32;
-    /// 番地の上の 8 ビット (札) を、CPU が読み書きの番地に使わないか。使わないなら、頁の表に無い番地は札を除いて import へ渡す。
-    const TAGS: bool;
-    /// 入口の状態 `input` を置く、状態の記憶の欄の番号 ([`abi::slot`])。128 ビットなら二つのうちの初めのもの。
-    ///
-    /// # 契約
-    /// - 後: 入口の状態ごとに違う、[`Target::SLOTS`] 未満 (一語なら [`Target::WORDS`] 未満) の番号 @test(x64_modules_run_the_same_as_the_reference)
-    fn slot(input: Self::Input) -> u32;
-    /// 命令の後の状態の、フラグと次の番地の他の値。
-    ///
-    /// # 契約
-    /// - 後: 命令が変えうる入口の状態ごとに一度ずつ、その値 @test(x64_modules_run_the_same_as_the_reference)
-    fn outs(state: Self::State) -> Self::Outs;
-    /// 作用の形。
-    ///
-    /// # 契約
-    /// - 後: `effect` と同じ意味の [`Act`] @test(x64_modules_run_the_same_as_the_reference)
-    fn act(effect: Self::Effect) -> Act;
-    /// 128 ビットの値の演算の形。
-    ///
-    /// # 契約
-    /// - 後: `op` と同じ演算 @test(every_vector_operation_runs_the_same_in_wasm)
-    fn packed(op: Self::Lanes) -> Packed;
-}
-
-/// Wasm の一つの命令では書けない演算。ブロックは `env.compute(番号, a, b, c)` で呼び、答え ([`answer`]) は sake-ssa の
-/// 評価と同じ関数が作る (意味を二か所に書かない)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Far {
-    /// 符号つきの積 a × b の上位の一語。
-    MulHigh,
-    /// 符号なしの積 a × b の上位の一語。
-    MulHighU,
-    /// 二語 a:b を c で割る演算。
-    Wide(Wide),
-    /// 遅延したフラグ (演算の番号)。a と b が引数、c が前の EFLAGS。
-    Flags(u32),
-}
-
-/// [`Far::Wide`] の最初の番号。
-const WIDE: u32 = 2;
-/// [`Far::Flags`] の番号に足す数。
-const FLAGS: u32 = 64;
-
-impl Far {
-    /// 番号。
-    ///
-    /// # 契約
-    /// - 後: 演算ごとに違う番号 @test(far_codes_round_trip)
-    #[must_use]
-    pub fn code(self) -> u32 {
-        match self {
-            Far::MulHigh => 0,
-            Far::MulHighU => 1,
-            Far::Wide(op) => (WIDE..).zip(Wide::ALL).find(|(_, other)| *other == op).map(|(code, _)| code).absent(Absent::NotFound, u32::MAX),
-            Far::Flags(op) => op.saturating_add(FLAGS),
-        }
-    }
-
-    /// 番号 `code` の演算。
-    ///
-    /// # 契約
-    /// - 拒む: 演算の番号でなければ `None`
-    /// - 後: [`Far::code`] の逆 @test(far_codes_round_trip)
-    #[must_use]
-    pub fn from_code(code: u32) -> Option<Far> {
-        match code {
-            0 => Some(Far::MulHigh),
-            1 => Some(Far::MulHighU),
-            FLAGS.. => code.checked_sub(FLAGS).map(Far::Flags),
-            WIDE..FLAGS => (WIDE..).zip(Wide::ALL).find(|(other, _)| *other == code).map(|(_, op)| Far::Wide(op)),
-        }
-    }
-}
-
-/// `env.compute(code, a, b, c)` の答え。
-///
-/// # 契約
-/// - 拒む: 演算の番号でなければ `None`
-/// - 後: sake-ssa の評価と同じ値 @test(x64_modules_run_the_same_as_the_reference)
-#[must_use]
-pub fn answer<M: Target>(code: u32, a: u64, b: u64, c: u64) -> Option<u64> {
-    match Far::from_code(code)? {
-        Far::MulHigh => Some(Bin::MulHigh.apply(a, b)),
-        Far::MulHighU => Some(Bin::MulHighU.apply(a, b)),
-        Far::Wide(op) => Some(op.apply(a, b, c)),
-        Far::Flags(op) => {
-            let prior = u32::try_from(c & u64::from(u32::MAX)).ok()?;
-            Some(u64::from(M::LazyOp::from_code(op)?.flags(a, b, prior)))
-        }
-    }
-}
+mod target;
+pub use self::target::{Act, Data, Size, Target};
+mod far;
+use self::far::FLAGS;
+pub use self::far::{Far, answer};
 
 /// 先頭のアドレスの順に並んだブロック `blocks` (最初が入口) の module。一つだけで先頭へ戻らなければブロックの module、他は領域
 /// ([`region`]) の module。
