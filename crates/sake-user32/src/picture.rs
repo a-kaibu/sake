@@ -11,7 +11,8 @@
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use super::User;
-use super::cursor::{Cursor, Hcursor, Mono, plane_bit};
+use super::cursor::{Cursor, Hcursor, Mono};
+use sake_user32_core::icon::mono_bit;
 use super::icons::{Standing, standing};
 use sake::end::End;
 use sake::win::Reply;
@@ -147,7 +148,7 @@ fn drawn(picture: &Picture, part: Part, (x, y): (u32, u32), old: Rgb) -> Option<
     match picture {
         Picture::Mono(mono) => {
             let [and, xor] = &mono.planes;
-            let bit = |plane: &[u8]| plane_bit(plane, mono.size.0, x, y);
+            let bit = |plane: &[u8]| mono_bit(plane, mono.size.0, sake_geom::Point { x, y });
             Some(mono_pixel(part, bit(and)?, bit(xor)?, old))
         }
         Picture::Folder => Some(folder_pixel(x, y).absent(Absent::Declined, old)),
