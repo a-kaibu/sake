@@ -1,0 +1,26 @@
+name: probe-d3d8
+on:
+  push:
+    branches: [claude/project-thread-hfi5jy]
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/tools
+      - shell: bash
+        run: |
+          run() { timeout 600 cargo run --release -q -p sake-guestbuild --bin native-guest -- windows windows-2025 d3d8full >/dev/null 2>&1 || echo "code=$?"; }
+          dump() { echo "BEGIN $1"; gzip -c "$2" | base64 -w 120; echo "END $1"; }
+          round() {
+            for i in $(seq 1 12); do run; sha1sum target/windows-d3d8full.txt | sed "s/^/$1 $i /"; cp target/windows-d3d8full.txt "target/full-$1-$i.txt"; done
+            for i in $(seq 1 12); do cmp -s guest/d3d8full.golden "target/full-$1-$i.txt" || { dump "$1$i" "target/full-$1-$i.txt"; break; }; done
+          }
+          run
+          for n in $(seq 1 12); do ( while :; do :; done ) & done
+          round newload
+          cp guest/d3d8full.c /tmp/new.c
+          git fetch -q origin main && git show FETCH_HEAD:guest/d3d8full.c > guest/d3d8full.c
+          round oldload
+          kill $(jobs -p) || true
