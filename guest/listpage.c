@@ -453,6 +453,19 @@ static void edges(HWND parent) {
     put("char.hidden.again:\r\n");
     line("  answer", (DWORD)SendMessageA(list, 0x0102u, ' ', 1));
     view();
+    /* Ctrl と空白の後の空白の文字。 */
+    key("ctrl.space.shown", 0x20, 0, 1);
+    put("char.after.ctrl:\r\n");
+    line("  answer", (DWORD)SendMessageA(list, 0x0102u, ' ', 1));
+    states();
+    put("char.after.ctrl.again:\r\n");
+    line("  answer", (DWORD)SendMessageA(list, 0x0102u, ' ', 1));
+    states();
+    key("ctrl.space.once.more", 0x20, 0, 1);
+    key("down.after.ctrl", 0x28, 0, 0);
+    put("char.after.down:\r\n");
+    line("  answer", (DWORD)SendMessageA(list, 0x0102u, ' ', 1));
+    states();
     /* 移る前のフォーカスを手放すのを拒まれたキーはスクロールするか。 */
     key("home.shown", 0x24, 0, 0);
     veto = 1;

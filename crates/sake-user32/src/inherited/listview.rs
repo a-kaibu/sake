@@ -1017,8 +1017,11 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
         }
         Act::Inserted(item) => vec![notify(list, hwnd, Note::Inserted(item), Check::Nothing)],
         Act::Pressed { vk, held } => pressed_key(list, hwnd, (vk, held), (answer, height))?,
+        // 親がフォーカスを手放すのを拒んで移らなかった項目は、見えるようにしない。
         Act::Show(item) => {
-            list.top = viewed(list, height).map(|view| view.shown(item));
+            if list.row(item).is_some_and(|row| row.state & model::FOCUSED != 0) {
+                list.top = viewed(list, height).map(|view| view.shown(item));
+            }
             Vec::new()
         }
         Act::Clear => {
