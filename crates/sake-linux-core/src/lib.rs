@@ -27,6 +27,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod advice;
 pub mod affinity;
 pub mod clone;
 pub mod cmdline;

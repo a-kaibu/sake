@@ -59,7 +59,7 @@ struct Stored {
     /// 中身の二語。
     data: [u32; 2],
     /// 全体の 16 バイト。
-    words: [u32; 4],
+    words: sake_variant::decimal::Words,
 }
 
 impl Stored {
@@ -74,7 +74,7 @@ impl Stored {
         let words = ctx.read_or_raise::<[u32; 4]>(Va::new(at))?.map_err(Stop::Answer)?;
         let [first, _, low, high] = words;
         let [a, b, ..] = first.to_le_bytes();
-        Ok(Stored { kind: u16::from_le_bytes([a, b]), data: [low, high], words })
+        Ok(Stored { kind: u16::from_le_bytes([a, b]), data: [low, high], words: sake_variant::decimal::Words(words) })
     }
 
     /// 中身を指す参照。
@@ -191,7 +191,7 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32,
     }
     match held {
         Held::Plain | Held::Object => {
-            let bytes: Vec<u8> = value.words.iter().flat_map(|word| word.to_le_bytes()).collect();
+            let bytes: Vec<u8> = value.words.0.iter().flat_map(|word| word.to_le_bytes()).collect();
             put(ctx, Va::new(to), &bytes)?;
             if held == Held::Object {
                 work.next(&[Op::Keep(low)]);

@@ -30,7 +30,7 @@ use super::{Asked, Content, DATA, DISPATCH, EMPTY, ERROR, NULL, Refused, Stops, 
 
 
 use sake_variant::math::{compute, grade, made};
-use self::compute::{Operand, computed, divided, negated};
+use self::compute::{Division, Operand, computed, divided, negated};
 use self::grade::{Grade, Sum};
 use self::made::Made;
 
@@ -250,7 +250,7 @@ fn quotient(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, sum: Sum, left: 
     let (Some((left, first)), Some((right, second))) = (first, second) else {
         return Ok(null());
     };
-    divided(sum, left.with(sum, right), first, second).map_err(|refused| refused.stop(api))
+    divided(sum, left.with(sum, right), Division { left: first, right: second }).map_err(|refused| refused.stop(api))
 }
 
 /// 答え `made` を番地 `to` の VARIANT へ書いた HRESULT。

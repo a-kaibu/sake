@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use proptest::prelude::*;
 
+use super::compute::group;
 use super::contents::Contents;
 use super::mesh::{Cull, Viewport};
 use super::output::{Compare, Depths, Merge, Test};
@@ -184,6 +185,30 @@ fn a_drawn_square_samples_an_unpainted_target() {
     assert!(!hidden.covers());
     let targets = Contents::painted(vec![Contents::of(vec![3; 32]), Contents::of(vec![0; 64])], &[false; 2], Action::Draw(Rc::new(hidden)));
     assert!(targets[0].bytes().iter().all(|byte| *byte == 3) && targets[1].bytes().iter().all(|byte| *byte == 0));
+}
+
+/// d3dcompiler_47 が `[numthreads(4,1,1)] o[id.x] = id.x * 3 + 1` を cs_5_0 でコンパイルした命令の語 (guest/d3d11compute.c の TRIPLE)。
+const TRIPLE: [u32; 30] = [
+    0x0005_0050, 0x0000_001e, 0x0100_086a, 0x0400_089c, 0x0011_e000, 0x0000_0000, 0x0000_4444, 0x0200_005f, 0x0002_0012, 0x0200_0068, 0x0000_0001, 0x0400_009b, 0x0000_0004, 0x0000_0001, 0x0000_0001, 0x0800_0023,
+    0x0010_0012, 0x0000_0000, 0x0002_000a, 0x0000_4001, 0x0000_0003, 0x0000_4001, 0x0000_0001, 0x0600_00a4, 0x0011_e0f2, 0x0000_0000, 0x0002_0006, 0x0010_0006, 0x0000_0000, 0x0100_003e,
+];
+
+/// 計算のシェーダーの宣言と、組の糸が順に書く値。
+#[test]
+fn a_compute_shader_is_read() {
+    let code = parse(Stage::Compute, &TRIPLE).unwrap();
+    assert_eq!(code.stores(), [0]);
+    let program = Program::new(Rc::new(code), Vec::new());
+    let written: Vec<(usize, u32, u32)> = group(&program, [2, 0, 0]).iter().map(|write| (write.slot, write.element, write.value[0])).collect();
+    assert_eq!(written, [(0, 8, 25), (0, 9, 28), (0, 10, 31), (0, 11, 34)]);
+    // 版は 5.0、組の糸の数は 1 から 1024 個。
+    let mut version = TRIPLE;
+    version[0] = 0x40;
+    let mut none = TRIPLE;
+    none[12] = 0;
+    let mut many = TRIPLE;
+    (many[12], many[13]) = (64, 64);
+    assert!([version, none, many].iter().all(|words| parse(Stage::Compute, words).is_none()));
 }
 
 /// 語を読んだシェーダーの宣言と、受けない語。

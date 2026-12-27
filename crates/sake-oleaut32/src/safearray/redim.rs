@@ -76,7 +76,12 @@ fn change(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: u32, bound:
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Change) -> Result<(), Stop>)]
 pub(crate) fn resize(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, change: Change) -> Result<(), Stop> {
     let Change { array, bound, old, new } = change;
-    match layout::redim(array.has(CREATE_VECTOR), array.data != 0, old, new) {
+    let data = match (array.data, array.has(CREATE_VECTOR)) {
+        (0, _) => layout::Data::Absent,
+        (_, true) => layout::Data::Beside,
+        (_, false) => layout::Data::Apart,
+    };
+    match layout::redim(data, layout::Resize { old, new }) {
         Redim::Missing => return Err(failed(E_INVALIDARG)),
         Redim::Keep => {}
         Redim::Move => moved(ctx, api, array, old, new)?,

@@ -177,6 +177,14 @@ impl Program {
     pub fn new(code: Rc<Recipe>, constants: Vec<(u32, Vec<[u32; PARTS]>)>) -> Self {
         Program { code, constants: placed(constants) }
     }
+
+    /// 命令と、口ごとの定数。
+    ///
+    /// # 契約
+    /// - 後: [`Program::new`] に渡したもの @test(sake::guests d3d11compute::the_default_host_matches_windows)
+    pub(super) fn parts(&self) -> (&Recipe, &[Vec<[u32; PARTS]>]) {
+        (&self.code, &self.constants)
+    }
 }
 
 /// 番号と値の組を、番号の位置に置いた並び。
@@ -415,8 +423,8 @@ impl Draw {
                     *made = match system {
                         System::VertexId => base.wrapping_add(lane),
                         System::InstanceId => self.numbering.instance,
-                        // 画素の位置は画素シェーダーだけが宣言する。
-                        System::Position => *made,
+                        // 画素の位置は画素シェーダー、糸の番号は計算の段だけが宣言する。
+                        System::Position | System::ThreadId | System::GroupId | System::ThreadInGroup | System::FlatInGroup => *made,
                     };
                 }
             }

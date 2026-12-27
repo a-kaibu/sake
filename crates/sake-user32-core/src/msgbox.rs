@@ -239,17 +239,20 @@ fn mnemonic(label: &str) -> Option<u8> {
     bytes.next()
 }
 
-/// `count` 個のボタンの `at` 番目から `way` の向きの隣。
+/// `buttons` の `at` 番目から `way` の向きの隣。
 ///
 /// # 契約
-/// - 後: 端は反対の端へ回り、ボタンが無ければ 0 @test(keys_move_between_the_buttons)
+/// - 拒む: ボタンが無いか、`at` が並びの外なら `None`
+/// - 後: 端は反対の端へ回る @test(keys_move_between_the_buttons)
 #[must_use]
-pub fn beside(at: usize, count: usize, way: Way) -> usize {
-    let step = match way {
-        Way::Next => 1,
-        Way::Previous => count.saturating_sub(1),
-    };
-    at.saturating_add(step).checked_rem(count).unwrap_or(0)
+pub fn beside<T: Copy>(buttons: &[T], at: usize, way: Way) -> Option<T> {
+    let (before, rest) = buttons.split_at_checked(at)?;
+    let (_, after) = rest.split_first()?;
+    match way {
+        Way::Next => after.first().or_else(|| buttons.first()),
+        Way::Previous => before.last().or_else(|| buttons.last()),
+    }
+    .copied()
 }
 
 /// 画素の長方形 (クライアントの座標)。
@@ -292,13 +295,25 @@ fn area(x: i32, y: i32, width: i32, height: i32) -> Option<Area> {
     Some(Area { x: scaled(x, BASE_X, 4)?, y: scaled(y, BASE_Y, 8)?, width: scaled(width, BASE_X, 4)?, height: scaled(height, BASE_Y, 8)? })
 }
 
-/// 本文の一番長い行の幅 `text` (画素)・行の数 `lines` (本文が空なら 0)・題名の幅 `caption` (画素)・ボタンの数 `count` の箱。
+/// 箱に入れる文字の、測った大きさ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Measured {
+    /// 本文の一番長い行の幅 (画素)。
+    pub text: i32,
+    /// 本文の行の数 (本文が空なら 0)。
+    pub lines: i32,
+    /// 題名の幅 (画素)。
+    pub caption: i32,
+}
+
+/// 文字の大きさが `measured`、ボタンの数が `count` の箱。
 ///
 /// # 契約
 /// - 拒む: 負の値か、32 ビットに収まらない大きさ
 /// - 後: このファイルの頭の規則の寸法 @test(measured_boxes_are_reproduced) @test(every_box_holds_its_parts)
 #[must_use]
-pub fn layout(text: i32, lines: i32, caption: i32, count: Count) -> Option<Layout> {
+pub fn layout(measured: Measured, count: Count) -> Option<Layout> {
+    let Measured { text, lines, caption } = measured;
     if text < 0 || lines < 0 || caption < 0 {
         return None;
     }
@@ -325,7 +340,7 @@ pub fn layout(text: i32, lines: i32, caption: i32, count: Count) -> Option<Layou
     Some(Layout { width: scaled(across, BASE_X, 4)?, height: scaled(down, BASE_Y, 8)?, text: area(7, 14, across.checked_sub(27)?, tall)?, buttons, units: (across, down) })
 }
 
-/// 画面の幅 `screen` と縦の余地 `room` (画素) の、箱の左上 (画素)。
+/// 画面の幅と縦の余地が `room` (画素) のときの、箱 `layout` の左上 (画素)。
 ///
 /// Windows 実機の 1024 × 768 の画面で測った: 横はダイアログの単位で画面の半分から箱の半分を引く。縦は余地からクライアントの高さ (画素) を
 /// 引いた半分を単位にする。どちらも単位を画素に戻す。縦の余地は作業の領域の高さ + 15 (743)。
@@ -334,13 +349,13 @@ pub fn layout(text: i32, lines: i32, caption: i32, count: Count) -> Option<Layou
 /// - 拒む: 負の値か、32 ビットに収まらない大きさ
 /// - 後: 上の計算の左上 @test(the_box_is_centered_as_measured)
 #[must_use]
-pub fn origin(screen: i32, room: i32, units: (i32, i32)) -> Option<(i32, i32)> {
-    if screen < 0 || room < 0 {
+pub fn origin(room: Room, layout: &Layout) -> Option<(i32, i32)> {
+    if room.across < 0 || room.down < 0 {
         return None;
     }
     let half = |value: i32| value.checked_div(2);
-    let x = half(scaled(screen, 4, BASE_X)?)?.checked_sub(half(units.0)?)?;
-    let y = scaled(half(room.checked_sub(scaled(units.1, BASE_Y, 8)?)?)?.max(0), 8, BASE_Y)?;
+    let x = half(scaled(room.across, 4, BASE_X)?)?.checked_sub(half(layout.units.0)?)?;
+    let y = scaled(half(room.down.checked_sub(scaled(layout.units.1, BASE_Y, 8)?)?)?.max(0), 8, BASE_Y)?;
     Some((scaled(x.max(0), BASE_X, 4)?, scaled(y.max(0), BASE_Y, 8)?))
 }
 
@@ -452,10 +467,10 @@ mod tests {
         assert_eq!(press(&yes_no, u32::from(b'Y'), false), Press::Letter);
         assert_eq!(press(&yes_no, u32::from(b'X'), false), Press::Pass);
         assert_eq!(press(&super::kind(0).unwrap(), 0x20, false), Press::Pass);
-        assert_eq!([beside(0, 3, Way::Previous), beside(2, 3, Way::Next), beside(0, 1, Way::Next)], [2, 0, 0]);
+        assert_eq!([beside(&[5, 6, 7], 0, Way::Previous), beside(&[5, 6, 7], 2, Way::Next), beside(&[5], 0, Way::Next), beside(&[5], 1, Way::Next)], [Some(7), Some(5), Some(5), None]);
     }
 
-    use super::{Count, Glyph, Layout, Room, Step, WRAP, clicked, layout, line_top, past, room, split, tab_stop, tab_width, wrap};
+    use super::{Count, Glyph, Layout, Measured, Room, Step, WRAP, clicked, layout, line_top, past, room, split, tab_stop, tab_width, wrap};
     use proptest::prelude::*;
     use sake_geom::Rect;
 
@@ -516,7 +531,7 @@ mod tests {
             (5, 4, 30, Count::One, (117, 140), (77, 54), &[27]),
         ];
         for (text, lines, caption, count, client, body, lefts) in cases {
-            let found = layout(text, lines, caption, count).unwrap();
+            let found = layout(Measured { text, lines, caption }, count).unwrap();
             let xs: Vec<i32> = found.buttons.iter().flatten().map(|button| button.x).collect();
             assert_eq!(((found.width, found.height), (found.text.width, found.text.height), xs.as_slice()), (client, body, lefts), "{text} {lines} {caption}");
         }
@@ -527,11 +542,12 @@ mod tests {
         #[test]
         fn moving_visits_every_button(at in 0usize..6, count in 1usize..6) {
             let at = at.checked_rem(count).unwrap_or(0);
-            let walk = |way| std::iter::successors(Some(at), move |at| Some(super::beside(*at, count, way))).take(count).collect::<Vec<_>>();
+            let buttons: Vec<usize> = (0..count).collect();
+            let walk = |way| std::iter::successors(Some(at), |at| super::beside(&buttons, *at, way)).take(count).collect::<Vec<_>>();
             let next = walk(super::Way::Next);
             let back = walk(super::Way::Previous);
             prop_assert!(next.iter().zip(next.iter().skip(1)).all(|(one, other)| one.saturating_add(1) == *other || (one.saturating_add(1) == count && *other == 0)));
-            prop_assert_eq!(next.last().map(|last| super::beside(*last, count, super::Way::Next)), Some(at));
+            prop_assert_eq!(next.last().and_then(|last| super::beside(&buttons, *last, super::Way::Next)), Some(at));
             let back: Vec<usize> = back.iter().take(1).chain(back.iter().skip(1).rev()).copied().collect();
             prop_assert_eq!(back, next);
         }
@@ -611,11 +627,12 @@ mod tests {
 
     #[test]
     fn the_box_is_centered_as_measured() {
-        let size = |text, lines| layout(text, lines, 7, Count::One).unwrap().units;
-        assert_eq!(super::origin(1024, 743, size(5, 1)), Some((453, 322)));
-        assert_eq!(super::origin(1024, 743, size(106, 2)), Some((438, 314)));
+        let size = |text, lines| layout(Measured { text, lines, caption: 7 }, Count::One).unwrap();
+        let origin = |found: Layout| super::origin(Room { across: 1024, down: 743 }, &found);
+        assert_eq!(origin(size(5, 1)), Some((453, 322)));
+        assert_eq!(origin(size(106, 2)), Some((438, 314)));
         for (lines, top) in [(0, 327), (1, 322), (3, 309), (4, 301), (9, 270)] {
-            assert_eq!(super::origin(1024, 743, size(5, lines)).map(|at| at.1), Some(top), "{lines}");
+            assert_eq!(origin(size(5, lines)).map(|at| at.1), Some(top), "{lines}");
         }
     }
 
@@ -639,18 +656,19 @@ mod tests {
     proptest! {
         #[test]
         fn every_box_holds_its_parts(text in 0..=WRAP, lines in 0..200i32, caption in 0..4000i32, count in counts()) {
-            holds(layout(text, lines, caption, count).unwrap())?;
+            holds(layout(Measured { text, lines, caption }, count).unwrap())?;
         }
 
         #[test]
         fn a_wider_text_never_narrows_the_box(text in 0..WRAP, caption in 0..600i32, count in counts()) {
-            let (narrow, wide) = (layout(text, 1, caption, count).unwrap(), layout(text.saturating_add(1), 1, caption, count).unwrap());
+            let (narrow, wide) = (Measured { text, lines: 1, caption }, Measured { text: text.saturating_add(1), lines: 1, caption });
+            let (narrow, wide) = (layout(narrow, count).unwrap(), layout(wide, count).unwrap());
             prop_assert!(wide.width >= narrow.width);
         }
 
         #[test]
         fn negative_sizes_are_refused(text in i32::MIN..0, count in counts()) {
-            prop_assert_eq!(layout(text, 1, 0, count), None);
+            prop_assert_eq!(layout(Measured { text, lines: 1, caption: 0 }, count), None);
         }
     }
 }
