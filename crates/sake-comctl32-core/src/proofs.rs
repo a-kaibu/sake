@@ -1,9 +1,10 @@
 //! 画像の並びの計算の証明。
 
-use crate::layout::{FIRST_LIST, LIST_STEP, bench_grown, capacities, cell, expanse, frame, inside, next_list, room, slot};
+use crate::layout::{Adding, Bench, Capacity, FIRST_LIST, Images, LIST_STEP, capacities, cell, expanse, frame, inside, next_list, room};
 use crate::pixels::{CLR_NONE, scaled, speckled, under};
-use crate::stream::{Kind, Opening, Part, Strip, after, chunk, opening};
+use crate::stream::{Kind, Opening, Part, Strip, Unread, after, chunk, opening};
 use sake_raster::color::Rgb;
+use sake_raster::geom::{Point, Size};
 
 /// 任意の 28 バイトの見出しで、目印と版の違うものだけを断り、測った三つの印と 0 でない大きさのものだけを欄の値で受けること。
 #[kani::proof]
@@ -73,7 +74,7 @@ fn imagelist_order() {
 fn imagelist_chunk() {
     let (row, left): (u16, u16) = (kani::any(), kani::any());
     let (row, left) = (u32::from(row), u32::from(left));
-    match chunk(row, left) {
+    match chunk(Unread { row, left }) {
         None => assert!(row == 0 || row > 4096),
         Some(bytes) => {
             assert!(row >= 1 && row <= 4096);
@@ -90,11 +91,11 @@ fn imagelist_chunk() {
 fn imagelist_cell() {
     let (first, second, width, height): (u8, u8, u8, u8) = (kani::any(), kani::any(), kani::any(), kani::any());
     let size = [u32::from(width), u32::from(height)];
-    let [left, top, right, bottom] = cell(u32::from(first), size);
+    let [left, top, right, bottom] = cell(u32::from(first), size.into());
     assert!(right - left == size[0] && bottom - top == size[1]);
     assert!(right <= 4 * size[0]);
     if first != second {
-        let other = cell(u32::from(second), size);
+        let other = cell(u32::from(second), size.into());
         assert!(right <= other[0] || other[2] <= left || bottom <= other[1] || other[3] <= top);
     }
 }
@@ -119,7 +120,7 @@ fn imagelist_places() {
     let (index, width, height): (u8, u8, u8) = (kani::any(), kani::any(), kani::any());
     let size = [u32::from(width), u32::from(height)];
     let ((left, top), (wide, high)) = frame(u32::from(index), size);
-    let [x, y, _, _] = cell(u32::from(index), size);
+    let [x, y, _, _] = cell(u32::from(index), size.into());
     assert!(i64::from(left) == i64::from(x) && i64::from(top) == i64::from(y));
     assert!(wide == i32::from(width) && high == i32::from(height));
 }
@@ -130,11 +131,11 @@ fn imagelist_places() {
 fn imagelist_room() {
     let (capacity, count, more, asked): (u32, u32, u32, u32) = (kani::any(), kani::any(), kani::any(), kani::any());
     kani::assume(count <= capacity);
-    let (initial, grow) = capacities(kani::any(), asked);
+    let Capacity { initial, grow } = capacities(Capacity { initial: kani::any(), grow: asked });
     assert!(initial <= i32::MAX as u32);
     assert!(grow >= 4 && grow % 4 == 0);
     assert!(asked > i32::MAX as u32 || (grow >= asked && (grow == 4 || grow - asked < 4)));
-    let next = room(capacity, count, more, grow);
+    let next = room(Adding { capacity, count, more, grow });
     assert!(next >= capacity);
     assert!(next == u32::MAX || next >= count.saturating_add(more));
     assert_eq!(next == capacity, count.saturating_add(more) <= capacity || capacity == u32::MAX);
@@ -147,9 +148,9 @@ fn imagelist_speckled() {
     let (x, y, image): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
     let fore = Rgb { red: kani::any(), green: kani::any(), blue: kani::any() };
     let color = u32::from(fore.red) << 16 | u32::from(fore.green) << 8 | u32::from(fore.blue);
-    assert_eq!(speckled((x, y), None, kani::any(), fore), color);
+    assert_eq!(speckled(Point { x, y }, None, kani::any(), fore), color);
     let veiled: bool = kani::any();
-    let drawn = speckled((x, y), Some(image), veiled, fore);
+    let drawn = speckled(Point { x, y }, Some(image), veiled, fore);
     assert_eq!(drawn >> 24, image >> 24);
     let speck = !veiled && x % 2 == y % 2;
     assert_eq!(drawn & 0x00FF_FFFF, if speck { color } else { image & 0x00FF_FFFF });
@@ -161,7 +162,7 @@ fn imagelist_speckled() {
 fn imagelist_inside() {
     let (at, length): (i32, i32) = (kani::any_where(|&at: &i32| at >= 0), kani::any());
     let limit: u32 = kani::any();
-    let (width, height) = inside((at, at), (length, length), (limit, limit));
+    let Size { width, height } = inside(Point { x: at, y: at }, Size { width: length, height: length }, Size { width: limit, height: limit });
     assert_eq!(width, height);
     assert!(width >= 0 && width <= length.max(0));
     assert!(width == 0 || i64::from(at) + i64::from(width) <= i64::from(limit));
@@ -174,10 +175,10 @@ fn imagelist_inside() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn imagelist_bench_grown() {
-    let (bench, size): ((i32, i32), (i32, i32)) = (kani::any(), kani::any());
-    let grown = bench_grown(bench, size);
-    assert_eq!(grown.is_none(), size.0 <= bench.0 && size.1 <= bench.1);
-    assert!(grown.is_none_or(|kept| kept == size && bench_grown(kept, size).is_none()));
+    let (bench, size): (Size<i32>, Size<i32>) = (kani::any(), kani::any());
+    let grown = Bench(bench).grown(size);
+    assert_eq!(grown.is_none(), size.width <= bench.width && size.height <= bench.height);
+    assert!(grown.is_none_or(|kept| kept == size && Bench(kept).grown(size).is_none()));
 }
 
 /// 8 ビットの枠の数と大きさで、どの枠も帯に入り、終わりの枠が帯の最も下の段にあること。
@@ -185,9 +186,9 @@ fn imagelist_bench_grown() {
 #[kani::unwind(5)]
 fn imagelist_expanse() {
     let [cells, index, width, height] = kani::any::<[u8; 4]>().map(u32::from);
-    let (wide, high) = expanse([width, height], cells);
+    let (wide, high) = expanse(Size { width, height }, cells);
     if index < cells {
-        let [_, _, right, bottom] = cell(index, [width, height]);
+        let [_, _, right, bottom] = cell(index, Size { width, height });
         assert!(right <= wide && bottom <= high);
         assert!(index + 1 < cells || bottom == high);
     }
@@ -198,7 +199,7 @@ fn imagelist_expanse() {
 #[kani::unwind(1)]
 fn imagelist_slots() {
     let (index, count): (u32, u32) = (kani::any(), kani::any());
-    match slot(index, count) {
+    match Images(count).slot(index) {
         Some(at) if index == u32::MAX => assert!(at == count),
         Some(at) => assert!(at == index && index < count),
         None => assert!(index != u32::MAX && index >= count),

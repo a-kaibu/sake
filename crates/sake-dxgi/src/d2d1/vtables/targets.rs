@@ -7,7 +7,7 @@ use crate::d2d1::bitmap::{copy_from_bitmap, copy_from_memory, copy_from_render_t
 use crate::d2d1::brush::{create_gradient_stop_collection, create_linear_gradient_brush, create_solid_color_brush, get_color, get_color_interpolation_gamma, get_end_point, get_extend_mode, get_gradient_stop_collection, get_gradient_stop_count, get_gradient_stops, get_opacity, get_start_point, get_transform as brush_get_transform, set_color, set_end_point, set_opacity, set_start_point, set_transform as brush_set_transform};
 use crate::d2d1::context::{create_device_context, get_device, get_primitive_blend, get_rendering_controls, get_target, get_unit_mode, set_primitive_blend, set_unit_mode};
 use crate::d2d1::device::{clear_resources, get_maximum_texture_memory, set_maximum_texture_memory};
-use crate::d2d1::draw::{clear, draw_bitmap, fill_ellipse, fill_geometry, fill_rectangle, fill_rounded_rectangle, pop_axis_aligned_clip, push_axis_aligned_clip};
+use crate::d2d1::draw::{clear, draw_bitmap, draw_interpolated_bitmap, fill_ellipse, fill_geometry, fill_rectangle, fill_rounded_rectangle, pop_axis_aligned_clip, push_axis_aligned_clip};
 use crate::d2d1::drawn::{draw_ellipse, draw_geometry, draw_line, draw_rectangle, draw_rounded_rectangle};
 use crate::d2d1::factory::get_factory;
 use crate::d2d1::object::{add_ref, query_interface, release};
@@ -320,7 +320,7 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawGlyphRun", draw_described_glyph_run)),
         Slot::Missing("ID2D1DeviceContext::DrawImage"),
         Slot::Missing("ID2D1DeviceContext::DrawGdiMetafile"),
-        Slot::Missing("ID2D1DeviceContext::DrawBitmap"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawBitmap", draw_interpolated_bitmap)),
         Slot::Missing("ID2D1DeviceContext::PushLayer"),
         Slot::Missing("ID2D1DeviceContext::InvalidateEffectInputRectangle"),
         Slot::Missing("ID2D1DeviceContext::GetEffectInvalidRectangleCount"),

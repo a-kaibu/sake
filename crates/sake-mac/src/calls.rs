@@ -64,6 +64,7 @@ mod messaging;
 mod poll;
 mod socket;
 mod stdio;
+mod xmm;
 pub use stdio::Libc;
 pub(crate) use messaging::Messaging;
 /// 画面の操作を断った理由。

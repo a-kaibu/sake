@@ -9,7 +9,7 @@
 use sake_geom::Point;
 use sake_d2d1_core::places::Table;
 use sake_d2d1_core::Refused;
-use sake_d2d1_core::wic::Source;
+use sake_d2d1_core::wic::{Named, Source};
 use sake_save::Save;
 use sake_vector::form::Format;
 use sake_vector::image::Image;
@@ -339,7 +339,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D2d1>, step: Step, result: u32, con
             }
             let guid: &[u8; 16] = contents.first().and_then(|bytes| bytes.first_chunk()).ok_or(state("GetPixelFormat に渡した場所"))?;
             let [format, alpha] = job.asked;
-            let made = Source::of(guid).ok_or(Refused::PixelFormat).and_then(|kind| kind.bitmap(format, alpha).map(|format| Made { kind, format }));
+            let made = Source::of(guid).ok_or(Refused::PixelFormat).and_then(|kind| kind.bitmap(Named { format, alpha }).map(|format| Made { kind, format }));
             match made {
                 Ok(made) => probe(ctx, job, made, (0, 0)),
                 Err(why) => refused(ctx, API, Va::new(job.out), why),
@@ -351,7 +351,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D2d1>, step: Step, result: u32, con
                 return failure(ctx, job, result);
             }
             let pixels = [word(contents.first())?, word(contents.get(1))?];
-            let (stride, size) = match made.kind.lines(pixels) {
+            let (stride, size) = match made.kind.lines(pixels.into()) {
                 Ok(lines) => lines,
                 Err(why) => return refused(ctx, API, Va::new(job.out), why),
             };
@@ -434,7 +434,7 @@ fn finished(ctx: &mut Ctx<'_, '_, D2d1>, job: Job, then: Finish) -> Result<Reply
 fn image_from(ctx: &mut Ctx<'_, '_, D2d1>, made: Made, (pixels, stride, data): ([u32; 2], u32, u32)) -> Result<Result<Image, Reply>, End> {
     let [width, height] = pixels;
     let mut image = Image::new(pixels, made.format).ok_or(unsupported(API, D2d1Case::HugeImage))?;
-    let (row_bytes, _) = made.kind.lines([width, 1]).map_err(|_| unsupported(API, D2d1Case::HugeImage))?;
+    let (row_bytes, _) = made.kind.lines([width, 1].into()).map_err(|_| unsupported(API, D2d1Case::HugeImage))?;
     let mut line = vec![0; host_len(row_bytes)];
     for row in 0..height {
         let (process, at) = (ctx.process(), ctx.at());

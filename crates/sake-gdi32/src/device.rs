@@ -22,6 +22,7 @@ use super::api::{BI_BITFIELDS, DIB_RGB_COLORS, HEADER_LEN, header_word};
 use super::palette::DEFAULT_ENTRIES;
 use super::surface::{Depth, Layout, Quad, Rgb};
 use sake_geom::Size;
+use sake_gdi32_core::dibits::{SCREEN_PLANES_BITS, bit_count, gamma_ramp, mono_bytes, pixel_bytes, screen_bytes};
 use super::{Bitmap, Device, Format, Hgdi, Object, Spare};
 use sake::end::End;
 use sake::win::api::{Api, TRUE, api, unsupported};
@@ -54,10 +55,6 @@ const PALETTERGB: u8 = 2;
 /// 白黒のビットマップで白になる灰色の明るさの下限 (guest/devbitmap.golden の mono.gray と mono.dark)。
 const MONO_WHITE: u8 = 0x80;
 pub(super) use sake_gdi32_core::mono::{BLACK, WHITE};
-pub(super) use sake_gdi32_core::mono::stride as mono_stride;
-
-/// ガンマの表の段の数 (赤・緑・青の各 256)。
-const RAMP_STEPS: u32 = 3 * 256;
 
 /// 装置のビットマップの BITMAP の 6 個の語 ([`mono::words`])。
 pub(super) const fn object((width, height): (u32, u32), format: Format) -> [u32; 6] {
@@ -113,7 +110,7 @@ fn get_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, bitmap, start, lines, bits, info
             Some(Bitmap::Dib(dib)) => dibits::copy(core.process, env, &dib.into(), dibits::Direction::Read, args),
             Some(Bitmap::Device(device)) => {
                 let wanted = abi::read_vec(core.process, env, info, HEADER_LEN).or_unsupported(API, Gdi32Case::UnreadableBitmapInfo)?;
-                let image = readable(device, header_word(&wanted, 12) >> 16).map_err(|case| unsupported(API, case))?;
+                let image = readable(device, bit_count(header_word(&wanted, 12))).map_err(|case| unsupported(API, case))?;
                 dibits::copy(core.process, env, &image, dibits::Direction::Read, args)
             }
             Some(Bitmap::Artwork(_)) => Err(unsupported(API, Gdi32Case::ArtworkPixels)),
@@ -134,11 +131,11 @@ fn get_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, bitmap, start, lines, bits, info
     if usize::try_from(header_word(&header, 0)) != Ok(HEADER_LEN) {
         return Err(unsupported(API, Gdi32Case::OtherInfoHeader));
     }
-    let count = header_word(&header, 12) >> 16;
+    let count = bit_count(header_word(&header, 12));
     let (at, words) = match (count, header_word(&header, 16)) {
         (0, _) => {
-            let image = width.saturating_mul(4).saturating_mul(height);
-            (info, vec![40, width, height, SCREEN_BITS << 16 | 1, BI_BITFIELDS, image, 0, 0, 0, 0])
+            let image = screen_bytes(Size { width, height });
+            (info, vec![40, width, height, SCREEN_PLANES_BITS, BI_BITFIELDS, image, 0, 0, 0, 0])
         }
         (SCREEN_BITS, BI_BITFIELDS) => (info.wrapping_add(40), MASKS.to_vec()),
         _ => return Err(unsupported(API, Gdi32Case::OtherBitfieldsLayout)),
@@ -209,7 +206,7 @@ fn get_device_gamma_ramp(ctx: &mut Ctx<'_, '_, Gdi>, (dc, ramp): (Hdc, Va)) -> R
     if ctx.dll().dc_ref(Hgdi(dc.0)).is_none() {
         return Err(unsupported(API, Gdi32Case::NotDc));
     }
-    let bytes: Vec<u8> = (0..RAMP_STEPS).flat_map(|step| u16::clamped((step % 256).saturating_mul(257)).to_le_bytes()).collect();
+    let bytes = gamma_ramp();
     abi::write_bytes(ctx.core().process, ctx.env(), ramp, &bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(TRUE))
@@ -345,8 +342,8 @@ fn set_bitmap_bits(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, count, bits): (Hbitmap, 
         return Ok(Reply::Return(0));
     };
     let total = match device.format {
-        Format::Mono => sake::guest::host_len(mono_stride(device.width).saturating_mul(device.height)),
-        Format::Screen => device.pixels.len().saturating_mul(4),
+        Format::Mono => mono_bytes(Size { width: device.width, height: device.height }),
+        Format::Screen => pixel_bytes(device.pixels.len()),
     };
     let want = usize::clamped(count.0).min(total);
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), bits, want).or_unsupported(API, Gdi32Case::UnreadableBits)?;
