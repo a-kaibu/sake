@@ -484,6 +484,10 @@ width_shaped! {
     StartupInfoOut,
     /// VARIANT の番地。全体の長さは幅で違うが、種類と値の欄の位置は同じ。
     VariantAt,
+    /// IO_STATUS_BLOCK の番地。欄の幅が違う。
+    IoStatusAt,
+    /// SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX の書き戻し先。中の番地の幅の欄がある。
+    ProcessorInfoAt,
     /// CRITICAL_SECTION の番地。
     SectionAt,
     /// OVERLAPPED の番地。欄の位置は幅で違う。
