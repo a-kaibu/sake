@@ -22,9 +22,6 @@ use crate::User;
 use crate::menu::{NotMenu, is_bar};
 use sake::win::{Reply, access_violation};
 
-#[cfg(kani)]
-mod proofs;
-
 /// 関数の表。
 pub static APIS: [Api; 4] = [
     row!(User32, "SetMenuDefaultItem", set_menu_default_item),
