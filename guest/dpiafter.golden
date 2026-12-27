@@ -1,0 +1,5 @@
+dpiafter: start
+screen=0x00000001
+error=0x00000000
+size=0x00000001
+error=0x00000000

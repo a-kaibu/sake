@@ -64,6 +64,12 @@ pub struct ImeWindows {
     of: BTreeMap<ThreadId, Pair>,
 }
 
+impl sake_user32_core::send::Windows for ImeWindows {
+    fn thread_of(&self, hwnd: Hwnd) -> Option<ThreadId> {
+        self.owner(hwnd.0)
+    }
+}
+
 impl ImeWindows {
     /// ハンドル `hwnd` が既定の IME のウィンドウか文字の入力のためのウィンドウなら、その持ち主のスレッド。
     ///

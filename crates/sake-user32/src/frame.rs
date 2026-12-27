@@ -76,7 +76,7 @@ struct Metric {
 
 include!(concat!(env!("OUT_DIR"), "/metrics_table.rs"));
 
-use self::once::get_system_metrics;
+pub(crate) use self::once::get_system_metrics;
 pub use self::once::{FirstUse, MetricsOnce, Once, dialog};
 
 /// SM_CYCAPTION。
@@ -425,7 +425,7 @@ pub use self::era::{Borders, FrameEra};
 mod once;
 mod screen;
 pub use self::screen::{min_max, tracked};
-pub(super) use self::screen::on_screen;
+pub(crate) use self::screen::{measured_metric, on_screen};
 mod tool;
 pub use self::tool::{modal_window, tool_window};
 mod styles;
