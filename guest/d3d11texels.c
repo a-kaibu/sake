@@ -128,7 +128,7 @@ static void special(void *point, void *linear) {
     sampled("special.singles", &into, view, point, 0, 1);
     release(view);
     release(memory);
-    second.data = SMALL;
+    second.memory = SMALL;
     memory = texture(&singles, &second);
     view = view_of(memory);
     sampled("special.between", &into, view, linear, 0.03125f, 1.03125f);
