@@ -8095,6 +8095,12 @@ about = "Direct2D のビットマップの作り方、値を読む方法、写�
 golden = true
 
 [[guest]]
+name = "d2dbitmap1"
+about = "Direct2D の装置の文脈の DrawBitmap (1.1) の混ぜ方ごとの画素のゲスト (`guest/d2dbitmap1.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dbrush"
 about = "Direct2D の単色と線形グラデーションのブラシと色の並びの作り方、照会、参照の数、値の変え方のゲスト (`guest/d2dbrush.c`)。"
 golden = true
