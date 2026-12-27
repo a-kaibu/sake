@@ -13,7 +13,7 @@ use sake::win::args::Number;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_advapi32_core::store::image::{Attribute, Credential, image};
-use sake_advapi32_core::store::{Draft, Found, MOST_ATTRIBUTES, MOST_BLOB, MOST_VALUE, Refusal};
+use sake_advapi32_core::store::{Draft, Found, MOST_ATTRIBUTES, MOST_BLOB, MOST_VALUE, Named, Refusal};
 
 use crate::cases::Advapi32Case;
 use crate::{Advapi32, needs};
@@ -70,13 +70,13 @@ macro_rules! touch {
 }
 
 /// 断る理由の Windows のエラー。
-fn code(refusal: Refusal) -> WinError {
+const fn code(refusal: Refusal) -> WinError {
     match refusal {
         Refusal::Parameter => WinError::INVALID_PARAMETER,
         Refusal::Flags => WinError::code::<1004>(),
         Refusal::NotFound => WinError::code::<1168>(),
         Refusal::UserName => WinError::code::<2202>(),
-        Refusal::StubData => WinError::code::<1783>(),
+        Refusal::TooLarge => WinError::code::<1783>(),
         Refusal::Bound => WinError::code::<1734>(),
         Refusal::NoCertificate => WinError::code::<0x8010_002C>(),
     }
@@ -221,7 +221,7 @@ fn read(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (targe
         Ok(target) if out.get() != 0 => target,
         Ok(_) | Err(Fault) => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
     };
-    let found = match ctx.dll().credentials.read(target.as_deref(), kind.0, flags.0) {
+    let found = match ctx.dll().credentials.read(Named { target: target.as_deref(), kind: kind.0, flags: flags.0 }) {
         Ok(found) => rendered(ctx, api, chars, &found, false)?,
         Err(refusal) => return ctx.fail(code(refusal), FALSE),
     };
@@ -248,7 +248,7 @@ fn delete(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (tar
         Ok(target) => target,
         Err(Fault) => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
     };
-    match ctx.dll_mut().credentials.delete(target.as_deref(), kind.0, flags.0) {
+    match ctx.dll_mut().credentials.delete(Named { target: target.as_deref(), kind: kind.0, flags: flags.0 }) {
         Ok(()) => ctx.fail(WinError::SUCCESS, TRUE),
         Err(refusal) => ctx.fail(code(refusal), FALSE),
     }

@@ -8,6 +8,7 @@ pub mod image;
 mod tests;
 
 use sake_kernel32_core::ctype::upper;
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
 use crate::marshal::{Credential, unmarshal};
@@ -235,8 +236,8 @@ pub enum Refusal {
     NotFound,
     /// ERROR_BAD_USERNAME。
     UserName,
-    /// RPC_X_BAD_STUB_DATA (blob と属性の値が大きすぎる)。
-    StubData,
+    /// Windows の 1783 (blob と属性の値が大きすぎる)。
+    TooLarge,
     /// RPC_S_INVALID_BOUND (文字列が長すぎる)。
     Bound,
     /// SCARD_E_NO_SUCH_CERTIFICATE (domain の証明書の PIN を置く、証明書の無い名前)。
@@ -271,6 +272,17 @@ impl Stored {
     }
 }
 
+/// CredRead と CredDelete の問い。
+#[derive(Clone, Copy, Debug)]
+pub struct Named<'a> {
+    /// TargetName。
+    pub target: Option<&'a [u16]>,
+    /// Type の番号。
+    pub kind: u32,
+    /// Flags。
+    pub flags: u32,
+}
+
 /// 引いた資格情報。
 #[derive(Clone, Copy, Debug)]
 pub struct Found<'a> {
@@ -287,18 +299,30 @@ fn fold(units: &[u16]) -> Vec<u16> {
 
 /// domain の種類の名前の、末尾の一つの点を除いたもの。
 fn without_dot(name: &[u16]) -> &[u16] {
-    name.strip_suffix(&[u16::from(b'.')]).map_or(name, |rest| rest)
+    name.strip_suffix(&[u16::from(b'.')]).absent(Absent::NotFound, name)
 }
 
 /// 同じ資格情報を指す名前。domain の種類は `\` の前だけで引く。
 fn identity(kind: Kind, name: &[u16]) -> Vec<u16> {
-    let name = if kind.is_domain() { name.split(|&unit| unit == u16::from(b'\\')).next().map_or(name, |head| head) } else { name };
+    let name = if kind.is_domain() { cut(name, u16::from(b'\\')).map(|(head, _)| head).absent(Absent::NotFound, name) } else { name };
     fold(name)
 }
 
 /// 利用者と domain の対象の名前に使えない字。
 fn is_forbidden(unit: u16) -> bool {
     unit < 0x20 || "\"*+,/:;<=>?[]|".encode_utf16().any(|forbidden| forbidden == unit)
+}
+
+/// 最後の `mark` の前と後。
+fn cut_last(name: &[u16], mark: u16) -> Option<(&[u16], &[u16])> {
+    let mut found = None;
+    for (at, &unit) in name.iter().enumerate() {
+        if unit == mark {
+            found = Some(at);
+        }
+    }
+    let at = found?;
+    name.get(..at).zip(name.get(at.saturating_add(1)..))
 }
 
 /// 名前の一つの部分の形: 使えない字が無く、点と空白だけではない。
@@ -312,7 +336,24 @@ fn part_fits(part: &[u16]) -> bool {
 
 /// `.` で区切った部分がどれも [`MOST_LABEL`] 単位以下で、全体が [`MOST_DOTTED`] 単位以下。
 fn labels_fit(name: &[u16]) -> bool {
-    name.len() <= MOST_DOTTED && name.split(|&unit| unit == u16::from(b'.')).all(|label| label.len() <= MOST_LABEL)
+    let mut label = 0_usize;
+    for &unit in name {
+        label = if unit == u16::from(b'.') { 0 } else { label.saturating_add(1) };
+        if label > MOST_LABEL {
+            return false;
+        }
+    }
+    name.len() <= MOST_DOTTED
+}
+
+/// 最初の `mark` の前と後。
+fn cut(name: &[u16], mark: u16) -> Option<(&[u16], &[u16])> {
+    for (at, &unit) in name.iter().enumerate() {
+        if unit == mark {
+            return name.get(..at).zip(name.get(at.saturating_add(1)..));
+        }
+    }
+    None
 }
 
 /// domain の種類の対象の名前を引くときの形。`*` は全体か `*.` で始まる形か `*Session` だけで、`\` は端でない所に一つまで。
@@ -321,16 +362,14 @@ fn labels_fit(name: &[u16]) -> bool {
 /// # 契約
 /// - 拒む: 形が違えば偽 @test(domain_names_hold_their_shape)
 fn domain_name_shaped(name: &[u16]) -> bool {
-    let (star, slash, space) = (u16::from(b'*'), u16::from(b'\\'), u16::from(b' '));
+    let (slash, space) = (u16::from(b'\\'), u16::from(b' '));
     if fold(name) == "*SESSION".encode_utf16().collect::<Vec<u16>>() {
         return true;
     }
     let rest = after_wildcard(name);
-    let mut parts = rest.split(|&unit| unit == slash);
-    let parts_fit = match (parts.next(), parts.next(), parts.next()) {
-        (Some(_), None, None) => true,
-        (Some(head), Some(tail), None) => !head.is_empty() && !tail.is_empty(),
-        _ => false,
+    let parts_fit = match cut(rest, slash) {
+        Some((head, tail)) => !head.is_empty() && !tail.is_empty() && !tail.contains(&slash),
+        None => true,
     };
     parts_fit && !rest.iter().any(|&unit| unit != space && is_forbidden(unit))
 }
@@ -338,11 +377,10 @@ fn domain_name_shaped(name: &[u16]) -> bool {
 /// 全体が `*` の名前は空、`*.` で始まる名前はその後、他はそのまま。
 fn after_wildcard(name: &[u16]) -> &[u16] {
     let star = u16::from(b'*');
-    match name {
-        [first] if *first == star => &[],
-        [first, second, rest @ ..] if *first == star && *second == u16::from(b'.') => rest,
-        _ => name,
+    if name == [star] {
+        return &[];
     }
+    name.strip_prefix(&[star, u16::from(b'.')]).absent(Absent::NotFound, name)
 }
 
 /// domain の種類の対象の名前を書くときの形: 引くときの形に加えて、空白が無く、部分と全体の長さが上限まで。
@@ -354,13 +392,29 @@ fn domain_name_fits(name: &[u16]) -> bool {
     domain_name_shaped(name) && !rest.contains(&u16::from(b' ')) && labels_fit(rest)
 }
 
+/// 分野の部分に書ける字。
+fn is_label_unit(unit: u16) -> bool {
+    unit >= 0x80 || u8::try_from(unit).is_ok_and(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+}
+
 /// `名前@分野` の分野の形: 英数字と `-` と `_` と ASCII の外の字の、空でない部分を `.` で区切る。末尾の点は一つまで。
 fn mail_domain_fits(domain: &[u16]) -> bool {
     let domain = without_dot(domain);
-    labels_fit(domain) && domain.split(|&unit| unit == u16::from(b'.')).all(|label| {
-        !label.is_empty()
-            && label.iter().all(|&unit| unit >= 0x80 || u8::try_from(unit).is_ok_and(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'))
-    })
+    let dot = u16::from(b'.');
+    let mut label = 0_usize;
+    for &unit in domain {
+        if unit == dot {
+            if label == 0 {
+                return false;
+            }
+            label = 0;
+        } else if is_label_unit(unit) {
+            label = label.saturating_add(1);
+        } else {
+            return false;
+        }
+    }
+    label != 0 && labels_fit(domain)
 }
 
 /// domain のパスワードと見えるパスワードの利用者の名前の形: 直した資格情報の名前、`分野\名前`、`名前@分野` (最後の `@` で分ける)、
@@ -373,19 +427,12 @@ fn password_user_fits(user: &[u16]) -> bool {
     if unmarshal(user).credential.is_some() {
         return true;
     }
-    let mut parts = user.split(|&unit| unit == slash);
-    match (parts.next(), parts.next(), parts.next()) {
-        (Some(domain), Some(name), None) => {
-            labels_fit(domain) && !domain.contains(&space) && part_fits(domain) && name.len() <= MOST_NAME && part_fits(name)
-        }
-        (Some(_), None, None) => {
-            let mut sides = user.rsplitn(2, |&unit| unit == at);
-            match (sides.next(), sides.next()) {
-                (Some(domain), Some(name)) => !name.is_empty() && mail_domain_fits(domain),
-                _ => user.len() <= MOST_NAME && part_fits(user),
-            }
-        }
-        _ => false,
+    if let Some((domain, name)) = cut(user, slash) {
+        return !name.contains(&slash) && labels_fit(domain) && !domain.contains(&space) && part_fits(domain) && name.len() <= MOST_NAME && part_fits(name);
+    }
+    match cut_last(user, at) {
+        Some((name, domain)) => !name.is_empty() && mail_domain_fits(domain),
+        None => user.len() <= MOST_NAME && part_fits(user),
     }
 }
 
@@ -404,10 +451,19 @@ fn target_of(kind: Kind, name: Option<&[u16]>, most: usize, shaped: fn(&[u16]) -
     Ok(without_dot(name).to_vec())
 }
 
-/// `名前@分野` の形の利用者の名前は、末尾の点を除いて置く。
+/// 置く利用者の名前。分野 (`分野\名前` の `\` の前と、`名前@分野` の `@` の後) の末尾の一つの点は除く。
+///
+/// # 契約
+/// - 後: 分野の末尾の点だけが一つ減る @test(stored_users_lose_the_domain_dot) @test(sake::guests credstore::the_default_host_matches_windows)
 fn stored_user(user: Vec<u16>) -> Vec<u16> {
-    let mail = user.contains(&u16::from(b'@')) && !user.contains(&u16::from(b'\\')) && unmarshal(&user).credential.is_none();
-    if mail { without_dot(&user).to_vec() } else { user }
+    if unmarshal(&user).credential.is_some() {
+        return user;
+    }
+    let slash = u16::from(b'\\');
+    if let Some((domain, name)) = cut(&user, slash) {
+        return [without_dot(domain), &[slash], name].concat();
+    }
+    if user.contains(&u16::from(b'@')) { without_dot(&user).to_vec() } else { user }
 }
 
 /// 種類ごとの利用者の名前の検査。
@@ -432,7 +488,7 @@ fn text(value: Option<Vec<u16>>, most: usize) -> Result<Option<Vec<u16>>, Refusa
 
 /// 属性を調べて取り出す。
 fn attributes(list: Vec<(Option<Vec<u16>>, u32, Vec<u8>)>) -> Result<Vec<Attribute>, Refusal> {
-    if list.len() > MOST_ATTRIBUTES.try_into().map_or(usize::MAX, |most: usize| most) {
+    if !u32::try_from(list.len()).is_ok_and(|count| count <= MOST_ATTRIBUTES) {
         return Err(Refusal::Parameter);
     }
     let mut held = Vec::with_capacity(list.len());
@@ -442,11 +498,54 @@ fn attributes(list: Vec<(Option<Vec<u16>>, u32, Vec<u8>)>) -> Result<Vec<Attribu
             Some(_) | None => return Err(Refusal::Parameter),
         };
         if value.len() > MOST_VALUE {
-            return Err(Refusal::StubData);
+            return Err(Refusal::TooLarge);
         }
         held.push(Attribute { keyword, flags, value });
     }
     Ok(held)
+}
+
+/// 絞り込み `filter` (大文字にした、名前か末尾が `*` の前置き) に名前が合うか。
+fn listed_by(filter: Option<&[u16]>, target: &[u16]) -> bool {
+    let Some(filter) = filter else {
+        return true;
+    };
+    let name = fold(target);
+    match filter.strip_suffix(&[u16::from(b'*')]) {
+        Some(prefix) => name.starts_with(prefix),
+        None => name == filter,
+    }
+}
+
+/// domain の名前の問い。大文字にした、問いの名前とその最初の `.` の前。
+#[derive(Clone, Copy)]
+struct Question<'a> {
+    /// 問いの名前。
+    asked: &'a [u16],
+    /// 最初の `.` の前。
+    first: &'a [u16],
+}
+
+impl Question<'_> {
+    /// 置き場の名前 `name` の合い方。大きいほど先に選ぶ。合わなければ `None`。
+    ///
+    /// # 契約
+    /// - 後: 同じ名前は 3、最初の `.` の前は 2、末尾の合う `*.` の形は 1 (長いほど大きい)、`*Session` は 0 @test(domain_reads_prefer_the_closest_name)
+    fn rank(self, name: &[u16]) -> Option<(u8, usize)> {
+        if name == self.asked {
+            return Some((3, 0));
+        }
+        if name == self.first {
+            return Some((2, 0));
+        }
+        if let Some(suffix) = name.strip_prefix(&[u16::from(b'*')])
+            && suffix.first() == Some(&u16::from(b'.'))
+            && self.asked.ends_with(suffix)
+        {
+            return Some((1, suffix.len()));
+        }
+        (name == "*SESSION".encode_utf16().collect::<Vec<u16>>()).then_some((0, 0))
+    }
 }
 
 /// 資格情報の置き場。
@@ -480,9 +579,9 @@ impl Store {
         let alias = text(draft.alias, MOST_TEXT)?;
         let user = text(draft.user, MOST_USER)?;
         if draft.blob.len() > MOST_BLOB {
-            return Err(Refusal::StubData);
+            return Err(Refusal::TooLarge);
         }
-        if kind.is_domain() && draft.blob.len() % 2 != 0 {
+        if kind.is_domain() && !draft.blob.len().is_multiple_of(2) {
             return Err(Refusal::Parameter);
         }
         let attributes = attributes(draft.attributes)?;
@@ -513,7 +612,7 @@ impl Store {
     }
 
     /// CredRead と CredDelete の名前と旗を調べて、指す資格情報の位置を引く。
-    fn named(&self, target: Option<&[u16]>, kind: u32, flags: u32) -> Result<usize, Refusal> {
+    fn named(&self, Named { target, kind, flags }: Named<'_>) -> Result<usize, Refusal> {
         if flags & !NAMED_FLAGS != 0 {
             return Err(Refusal::Parameter);
         }
@@ -527,8 +626,8 @@ impl Store {
     /// # 契約
     /// - 拒む: 旗と種類と名前の誤りは `Parameter`、長すぎる名前は `Bound`、無ければ `NotFound` @test(every_written_credential_reads_back)
     /// - 後: 名前の指す資格情報 @test(every_written_credential_reads_back)
-    pub fn read(&self, target: Option<&[u16]>, kind: u32, flags: u32) -> Result<Found<'_>, Refusal> {
-        let index = self.named(target, kind, flags)?;
+    pub fn read(&self, asked: Named<'_>) -> Result<Found<'_>, Refusal> {
+        let index = self.named(asked)?;
         self.entries.get(index).map(|stored| Found { stored, flags: 0 }).ok_or(Refusal::NotFound)
     }
 
@@ -537,8 +636,8 @@ impl Store {
     /// # 契約
     /// - 拒む: [`Self::read`] と同じ。何も変えない @test(a_deleted_credential_is_gone)
     /// - 後: 名前の指す資格情報が無くなる @test(a_deleted_credential_is_gone)
-    pub fn delete(&mut self, target: Option<&[u16]>, kind: u32, flags: u32) -> Result<(), Refusal> {
-        let index = self.named(target, kind, flags)?;
+    pub fn delete(&mut self, asked: Named<'_>) -> Result<(), Refusal> {
+        let index = self.named(asked)?;
         self.entries.remove(index);
         Ok(())
     }
@@ -557,17 +656,22 @@ impl Store {
             return Err(Refusal::Flags);
         }
         let filter = filter.map(fold);
-        let fits = |entry: &&Stored| {
-            let name = fold(&entry.target);
-            filter.as_deref().is_none_or(|filter| match filter.strip_suffix(&[u16::from(b'*')]) {
-                Some(prefix) => name.starts_with(prefix),
-                None => name == filter,
-            })
-        };
-        let session = self.entries.iter().rev().filter(|entry| entry.persist == Persist::Session).filter(fits);
-        let mut kept: Vec<&Stored> = self.entries.iter().filter(|entry| entry.persist != Persist::Session).filter(fits).collect();
-        kept.sort_by_key(|entry| (fold(&entry.target), entry.kind.number()));
-        let found: Vec<Found<'_>> = session.chain(kept).map(|stored| Found { stored, flags: 0 }).collect();
+        let mut found: Vec<Found<'_>> = Vec::new();
+        let mut kept: Vec<&Stored> = Vec::new();
+        for entry in self.entries.iter().rev() {
+            if !listed_by(filter.as_deref(), &entry.target) {
+                continue;
+            }
+            if entry.persist == Persist::Session {
+                found.push(Found { stored: entry, flags: 0 });
+            } else {
+                kept.push(entry);
+            }
+        }
+        kept.sort_by_cached_key(|entry| (fold(&entry.target), entry.kind.number()));
+        for stored in kept {
+            found.push(Found { stored, flags: 0 });
+        }
         if found.is_empty() {
             return Err(Refusal::NotFound);
         }
@@ -594,45 +698,33 @@ impl Store {
         if asked.first() == Some(&dot) || asked.starts_with(&star_dot) {
             return Err(Refusal::Parameter);
         }
-        let first = asked.split(|&unit| unit == dot).next().map_or(asked.as_slice(), |head| head);
-        let star: Vec<u16> = "*".encode_utf16().collect();
-        let session: Vec<u16> = "*SESSION".encode_utf16().collect();
-        // 大きいほど先に選ぶ。
-        let rank = |entry: &Stored| -> Option<(u8, usize)> {
-            let name = identity(entry.kind, &entry.target);
-            if name == asked {
-                Some((3, 0))
-            } else if name == first {
-                Some((2, 0))
-            } else if let Some(suffix) = name.strip_prefix(star.as_slice())
-                && suffix.first() == Some(&dot)
-                && asked.ends_with(suffix)
-            {
-                Some((1, suffix.len()))
-            } else if name == session {
-                Some((0, 0))
-            } else {
-                None
-            }
-        };
+        let first = cut(&asked, dot).map(|(head, _)| head).absent(Absent::NotFound, asked.as_slice());
+        let question = Question { asked: &asked, first };
         let mut chosen: Vec<(usize, u8, &Stored)> = Vec::new();
         for kind in [Kind::DomainPassword, Kind::DomainCertificate] {
-            let best = self
-                .entries
-                .iter()
-                .enumerate()
-                .filter(|(_, entry)| entry.kind == kind)
-                .filter_map(|(index, entry)| rank(entry).map(|rank| (rank, index, entry)))
-                .max_by_key(|&(rank, _, _)| rank);
-            chosen.extend(best.map(|((class, _), index, entry)| (index, class, entry)));
+            let mut best: Option<((u8, usize), usize, &Stored)> = None;
+            for (index, entry) in self.entries.iter().enumerate() {
+                if entry.kind != kind {
+                    continue;
+                }
+                if let Some(rank) = question.rank(&identity(kind, &entry.target))
+                    && best.is_none_or(|(held, ..)| rank > held)
+                {
+                    best = Some((rank, index, entry));
+                }
+            }
+            if let Some(((class, _), index, entry)) = best {
+                chosen.push((index, class, entry));
+            }
         }
         chosen.sort_by_key(|&(index, _, _)| core::cmp::Reverse(index));
         if chosen.is_empty() {
             return Err(Refusal::NotFound);
         }
-        Ok(chosen
-            .into_iter()
-            .map(|(_, class, stored)| Found { stored, flags: if class <= 1 { WILDCARD_MATCH } else { 0 } })
-            .collect())
+        let mut found = Vec::new();
+        for (_, class, stored) in chosen {
+            found.push(Found { stored, flags: if class <= 1 { WILDCARD_MATCH } else { 0 } });
+        }
+        Ok(found)
     }
 }

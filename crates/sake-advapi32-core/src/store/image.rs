@@ -68,7 +68,10 @@ impl Data {
 
     /// 有れば置いて番地を返す。無ければ 0。
     fn optional(&mut self, value: Option<&Vec<u8>>) -> Option<u32> {
-        value.map_or(Some(0), |value| self.put(value))
+        match value {
+            Some(value) => self.put(value),
+            None => Some(0),
+        }
     }
 }
 

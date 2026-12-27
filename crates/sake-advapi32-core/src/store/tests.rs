@@ -2,7 +2,12 @@
 
 use proptest::prelude::*;
 
-use super::{Draft, Kind, Persist, Refusal, Store, WILDCARD_MATCH};
+use super::{Draft, Kind, Named, Persist, Refusal, Store, WILDCARD_MATCH};
+
+/// 旗の無い問い。
+fn named(target: &[u16], kind: u32) -> Named<'_> {
+    Named { target: Some(target), kind, flags: 0 }
+}
 
 /// UTF-16 の単位の並び。
 fn wide(text: &str) -> Vec<u16> {
@@ -26,7 +31,7 @@ proptest! {
         let mut store = Store::default();
         let written = Draft { persist, blob: blob.clone(), ..draft(&target, 1, "someone") };
         prop_assert_eq!(store.write(written, 0, now), Ok(()));
-        let found = store.read(Some(&wide(&target.to_uppercase())), 1, 0).map(|found| found.stored.clone());
+        let found = store.read(named(&wide(&target.to_ascii_uppercase()), 1)).map(|found| found.stored.clone());
         let found = found.map(|stored| (stored.kind, Some(stored.persist), stored.blob, stored.written, stored.target));
         prop_assert_eq!(found, Ok((Kind::Generic, Persist::from_number(persist), blob, now, wide(&target))));
     }
@@ -38,7 +43,7 @@ proptest! {
         prop_assert_eq!(store.write(draft(&target, 1, "a"), 1, 1), Err(Refusal::NotFound));
         prop_assert_eq!(store.write(Draft { blob: blob.clone(), ..draft(&target, 1, "a") }, 0, 2), Ok(()));
         prop_assert_eq!(store.write(draft(&target, 1, "b"), 1, 3), Ok(()));
-        let kept = store.read(Some(&wide(&target)), 1, 0).map(|found| (found.stored.blob.clone(), found.stored.user.clone()));
+        let kept = store.read(named(&wide(&target), 1)).map(|found| (found.stored.blob.clone(), found.stored.user.clone()));
         prop_assert_eq!(kept, Ok((blob, Some(wide("b")))));
     }
 
@@ -61,9 +66,9 @@ proptest! {
         let mut store = Store::default();
         prop_assert_eq!(store.write(draft(&first, 1, "a"), 0, 1), Ok(()));
         prop_assert_eq!(store.write(draft(&second, 1, "b"), 0, 2), Ok(()));
-        prop_assert_eq!(store.delete(Some(&wide(&first)), 1, 0), Ok(()));
-        prop_assert_eq!(store.delete(Some(&wide(&first)), 1, 0), Err(Refusal::NotFound));
-        prop_assert!(store.read(Some(&wide(&second)), 1, 0).is_ok());
+        prop_assert_eq!(store.delete(named(&wide(&first), 1)), Ok(()));
+        prop_assert_eq!(store.delete(named(&wide(&first), 1)), Err(Refusal::NotFound));
+        prop_assert!(store.read(named(&wide(&second), 1)).is_ok());
     }
 
     /// 並べるのは絞り込みに合うものだけで、合うものを全て含む。
@@ -92,7 +97,7 @@ proptest! {
             let found = store.domain(Some(&wide(&asked)), 0).map(|found| found.iter().map(|one| (one.stored.target.clone(), one.flags)).collect::<Vec<_>>());
             let flags = if index >= 2 { WILDCARD_MATCH } else { 0 };
             prop_assert_eq!(found, Ok(vec![(wide(form), flags)]));
-            prop_assert_eq!(store.delete(Some(&wide(form)), 2, 0), Ok(()));
+            prop_assert_eq!(store.delete(named(&wide(form), 2)), Ok(()));
         }
         prop_assert_eq!(store.domain(Some(&wide(&asked)), 0).map(|found| found.len()), Err(Refusal::NotFound));
     }
@@ -126,7 +131,7 @@ proptest! {
     fn domain_passwords_are_not_returned(kind in 1_u32..=2) {
         let mut store = Store::default();
         prop_assert_eq!(store.write(Draft { blob: vec![1, 2], ..draft("host", kind, "name") }, 0, 1), Ok(()));
-        let returned = store.read(Some(&wide("host")), kind, 0).map(|found| found.stored.returned_blob().to_vec());
+        let returned = store.read(named(&wide("host"), kind)).map(|found| found.stored.returned_blob().to_vec());
         prop_assert_eq!(returned, Ok(if kind == 2 { vec![] } else { vec![1, 2] }));
     }
 
@@ -149,7 +154,7 @@ proptest! {
         prop_assert_eq!(store.write(draft(&target, second, user), 0, 2), Ok(()));
         let shared = first.min(second) == 1 && first.max(second) == 4;
         prop_assert_eq!(store.enumerate(None, 0).map(|found| found.len()), Ok(if shared { 1 } else { 2 }));
-        prop_assert_eq!(store.read(Some(&wide(&target)), first, 0).map(|_| ()), if shared { Err(Refusal::NotFound) } else { Ok(()) });
+        prop_assert_eq!(store.read(named(&wide(&target), first)).map(|_| ()), if shared { Err(Refusal::NotFound) } else { Ok(()) });
     }
 
     /// domain の証明書は PIN を受けず、何も変えない。
@@ -173,5 +178,20 @@ proptest! {
             prop_assert_eq!(store.write(draft("host", 2, &bad), 0, 1), Err(Refusal::UserName));
         }
         prop_assert_eq!(store.domain(Some(&wide(&format!(".{head}"))), 0).map(|found| found.len()), Err(Refusal::Parameter));
+    }
+
+    /// 置く利用者の名前は、分野の末尾の点だけを除く。
+    #[test]
+    fn stored_users_lose_the_domain_dot(left in "[a-z]{1,5}", right in "[a-z]{1,5}") {
+        let mut store = Store::default();
+        let cases = [
+            (format!("{left}.\\{right}."), format!("{left}\\{right}.")),
+            (format!("{left}@{right}."), format!("{left}@{right}")),
+            (format!("{left}."), format!("{left}.")),
+        ];
+        for (written, stored) in cases {
+            prop_assert_eq!(store.write(draft("host", 2, &written), 0, 1), Ok(()));
+            prop_assert_eq!(store.read(named(&wide("host"), 2)).map(|found| found.stored.user.clone()), Ok(Some(wide(&stored))));
+        }
     }
 }
