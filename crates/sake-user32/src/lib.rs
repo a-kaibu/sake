@@ -15,7 +15,6 @@ mod row;
 
 #[cfg(flux)]
 extern crate flux_core;
-
 pub use sake_user32_core::cases;
 mod iconic;
 mod flash;

@@ -153,7 +153,7 @@ pub fn sized(image: &[u8], chosen: Group, wanted: Wanted) -> Result<Made, User32
     let mut icon = if image.starts_with(PNG) {
         png(image, chosen.side)?
     } else {
-        let head = header(image.get(..40).and_then(|head| head.try_into().ok()).ok_or(form)?)?.ok_or(form)?;
+        let head = header(image.get(..40).ok_or(form)?)?.ok_or(form)?;
         if head.bits == 1 {
             made(image, head, desired, false)?
         } else if head.bits == 32 {

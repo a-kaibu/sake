@@ -565,9 +565,7 @@ fn wide_address(ctx: &mut Ctx<'_, '_, Kernel32>, stem: &str, symbol: &Symbol) ->
         // 名前の無い序数の有る無しは x64 でも同じ (guest/x64proc.golden の ordinal.*)。
         Symbol::Ordinal(ordinal) => match by_ordinal(stem, *ordinal) {
             Some(Exported::Named(name)) if sake::win::exports::exported_wide(stem, name) == Some(true) => name.to_owned(),
-            Some(Exported::Nameless) => sake::win::api::nameless_or_number(stem, *ordinal),
-            // 版 6 の comctl32 は、測った 5.82 に無い手で書いた序数 ([`sake::win::api::ORDINALS`]) も持つ。
-            Some(Exported::Absent) if stem == "comctl32" && crate::manifest::common_controls(ctx)?.version6 => sake::win::api::nameless_or_number(stem, *ordinal),
+            Some(found @ (Exported::Nameless | Exported::Absent)) if found == Exported::Nameless || (stem == "comctl32" && crate::manifest::common_controls(ctx)?.version6) => sake::win::api::nameless_or_number(stem, *ordinal),
             Some(Exported::Absent) => return ctx.fail(not_found(symbol), 0),
             Some(Exported::Named(_)) | None => return Err(unsupported(API, Kernel32Case::OrdinalNotInBuiltinTable)),
         },
