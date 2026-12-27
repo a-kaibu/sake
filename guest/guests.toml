@@ -296,6 +296,11 @@ about = "IDirect3D の最初の版のライト・マテリアル・装置の問�
 golden = true
 
 [[guest]]
+name = "d3d1rest"
+about = "Direct3D の古いインターフェイスの Initialize などの戻り値を確かめるゲスト (`guest/d3d1rest.c`)。"
+golden = true
+
+[[guest]]
 name = "ddrefs"
 about = "DirectDraw の版ごとに作った面・色表・クリッパの参照の数のゲスト (`guest/ddrefs.c`)。"
 golden = true
