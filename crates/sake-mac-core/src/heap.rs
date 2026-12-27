@@ -3,6 +3,7 @@
 //! 実行の側が匿名の対応づけを [`Heap::add`] で足し、帳簿はその中から [`ALIGNMENT`] の倍数の塊を切り出す。macOS の `malloc` の番地は
 //! 実行のたびに変わるので、番地を当てにするプログラムは無い。塊の間隔も同じ理由で合わせない。
 
+use sake_geom::Span;
 use sake_ordered::{BTreeMap, BTreeSet};
 
 /// 塊の番地と長さの倍数 (macOS の `malloc` の返す番地は 16 の倍数)。
@@ -29,15 +30,15 @@ impl Heap {
         size.max(1).checked_next_multiple_of(ALIGNMENT)
     }
 
-    /// 使える範囲を足す。`start` は [`ALIGNMENT`] の倍数で、`size` も同じ。帳簿のどの範囲とも重ならない。
+    /// 使える範囲を足す。始まりも長さも [`ALIGNMENT`] の倍数。帳簿のどの範囲とも重ならない。
     ///
     /// # 契約
     /// - 後: その範囲から切り出せる @test(blocks_never_overlap)
-    pub fn add(&mut self, start: u64, size: u64) {
-        if size == 0 {
+    pub fn add(&mut self, range: Span<u64>) {
+        if range.len == 0 {
             return;
         }
-        let (mut start, mut size) = (start, size);
+        let Span { mut start, len: mut size } = range;
         let before = self.free.range(..start).next_back().map(|(at, length)| (*at, *length));
         if let Some((before, length)) = before.filter(|(before, length)| before.saturating_add(*length) == start) {
             self.take(before);
@@ -93,7 +94,7 @@ impl Heap {
     /// - 後: 返した範囲は再び切り出せる @test(blocks_never_overlap)
     pub fn release(&mut self, at: u64) -> bool {
         let Some(size) = self.used.remove(&at) else { return false };
-        self.add(at, size);
+        self.add(Span { start: at, len: size });
         true
     }
 }

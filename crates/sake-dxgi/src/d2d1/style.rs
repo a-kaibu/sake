@@ -54,6 +54,20 @@ pub(super) fn get_dash_cap(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -
     }
 }
 
+/// ID2D1StrokeStyle1::GetStrokeTransformType。
+///
+/// # 契約
+/// - 拒む: 線の書式のポインタでなければ `NotObject`
+/// - 後: 線の変換の種類の番号 @test(sake::guests d2dfixed::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
+pub(super) fn get_transform_type(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
+    const API: &str = "ID2D1StrokeStyle1::GetStrokeTransformType";
+    match made(ctx.dll(), API, this.0)? {
+        (_, Body::Stroke(stroke)) => Ok(Reply::Return(stroke.transform.number())),
+        _ => Err(stranger(API)),
+    }
+}
+
 /// ID2D1StrokeStyle1::GetMiterLimit。
 ///
 /// # 契約

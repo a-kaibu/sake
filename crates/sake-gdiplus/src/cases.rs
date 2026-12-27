@@ -69,7 +69,7 @@ sake::cases! {
         ImageSource = "番号の絵か 48・64・555 の色の絵、または描く先の絵を描くこと",
         DrawnGamma = "光の強さで混ぜる描く先に絵を描くこと",
         ImageUnit = "画素でない単位の元の範囲で絵を描くこと",
-        ImageAttributed = "ImageAttributes を指定して絵を描くこと",
+        ColorMatrixNumber = "有限でない値の色の行列を指定すること",
         ImageCallback = "打ち切りの関数を指定して絵を描くこと",
         NotAnArrow = "矢じりでない線の端への、矢じりの関数 (Windows は別の物の欄を読み書きする)",
     }

@@ -811,9 +811,9 @@ pub(super) fn wait_for_vertical_blank(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags
 const E_NOINTERFACE: u32 = 0x8000_4002;
 pub(super) const E_FAIL: u32 = 0x8000_4005;
 /// IDirectDrawClipper の IID。
-const IID_CLIPPER: [u8; 16] = guid(0x6C14_DB85, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
+const IID_CLIPPER: [u8; 16] = guid(0x6C14DB85_A733_11CE_A521_0020AF0BE560);
 /// IDirectDrawPalette の IID。
-const IID_PALETTE: [u8; 16] = guid(0x6C14_DB84, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
+const IID_PALETTE: [u8; 16] = guid(0x6C14DB84_A733_11CE_A521_0020AF0BE560);
 pub(super) const DDERR_INVALIDOBJECT: u32 = 0x8876_0082;
 const DDERR_CANTCREATEDC: u32 = 0x8876_0249;
 const DDERR_NOTONMIPMAPSUBLEVEL: u32 = 0x8876_025b;

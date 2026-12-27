@@ -183,10 +183,10 @@ impl Player {
 /// - 後: 位置のバイト (長さで止まる) @test(ranges_are_checked_in_the_unit)
 fn place(unit: Unit, clip: &Clip, value: u32) -> Result<u32, Code> {
     let block = u32::from(clip.pcm.block());
-    if value > unit.measure(clip.len, clip.rate, block) {
+    if value > unit.measure(clip.len, crate::unit::Pace { rate: clip.rate, block }) {
         return Err(Code::OutOfRange);
     }
-    Ok(unit.place(value, clip.rate, block).min(clip.len))
+    Ok(unit.place(value, crate::unit::Pace { rate: clip.rate, block }).min(clip.len))
 }
 
 /// 今の位置 `current` から始める再生の区間。

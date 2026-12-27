@@ -9,6 +9,7 @@
 //!   EIP がシステムの中、EAX が開始関数、EBX が引数、他の汎用レジスタが 0。API の中のスレッドは EIP がシステムの中で、ESP が
 //!   呼んだ所のすぐ下。拡張の部分は XMM7 までを書く。CONTEXT_XSTATE は ERROR_INVALID_PARAMETER。終わったスレッドは ERROR_GEN_FAILURE、NULL とスレッドでないハンドルは ERROR_INVALID_HANDLE。
 
+use sake_kernel32_core::counts::BitAt;
 use sake_kernel32_core::memory::regions::At as Offset;
 use sake::end::End;
 use sake::guest::Va;
@@ -93,7 +94,7 @@ fn get_thread_context(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, context): (Handl
     let whole = encode(&seen, seen.eip);
     let mut pieces = vec![(0, (flags | CONTEXT_I386).to_le_bytes().to_vec())];
     for bit in 0..32u32 {
-        let asked = 1u32.wrapping_shl(bit);
+        let asked = BitAt(bit).mask();
         if flags & asked == 0 || asked == CONTEXT_I386 {
             continue;
         }

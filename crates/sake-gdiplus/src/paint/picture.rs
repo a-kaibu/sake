@@ -1,7 +1,7 @@
 //! `GdipDrawImage`・`GdipDrawImageI`・`GdipDrawImageRect`・`GdipDrawImageRectI`・`GdipDrawImageRectRect`・`GdipDrawImageRectRectI`。
 //!
 //! 絵の画素を、塗りと同じ描き込み (合成の仕方・切り抜き・描く先の色の並び) で置く。位置と大きさが整数の、拡大縮小なしと、最近傍と双線形の拡大縮小を扱う
-//! (guest/gdipdi.golden・gdipdk.golden・gdipdl.golden・gdiprr.golden)。
+//! (guest/gdipdi.golden・gdipdk.golden・gdipdl.golden・gdiprr.golden・gdipia.golden)。
 
 use std::ops::Range;
 
@@ -9,7 +9,7 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
-use sake::win::args::{Coord, EnumNumber, Extent, GpGraphics, GpImage};
+use sake::win::args::{Coord, EnumNumber, Extent, GpAttributes, GpGraphics, GpImage};
 use sake::win::ctx::Ctx;
 use sake::win::env::abi::Batch;
 use sake_cpu::exec::MemFault;
@@ -21,6 +21,7 @@ use sake_gdiplus_rules::pixel::spot::pixel;
 use sake_vector::real::Real;
 
 use crate::Gdiplus;
+use crate::attributes::{Adjust, Attributes};
 use crate::cases::GdiplusCase;
 use crate::graphics::{Graphics, Target};
 use crate::image::sheet::{self, Placed as _, Plane};
@@ -58,7 +59,7 @@ pub(super) enum Sampling {
 }
 
 /// 整数の位置に、伸び縮みさせて置く絵。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Placed {
     /// 元の画素。
     plane: Plane,
@@ -68,6 +69,8 @@ pub(super) struct Placed {
     down: Span,
     /// 画素の拾い方。
     sampling: Sampling,
+    /// 元の画素の色の変え方。
+    adjust: Option<Box<Adjust>>,
 }
 
 impl Placed {
@@ -85,11 +88,16 @@ impl Placed {
         Ok(bytes)
     }
 
-    /// 行のバイト `row` の画素 `column` の、不透明度を掛けた色。絵の外は 0。
+    /// 行のバイト `row` の画素 `column` の、不透明度を掛けた色。色の行列があれば、掛けていない色を変えてから掛ける。絵の外は 0。
     fn color(&self, row: &[u8], column: Option<i64>) -> u32 {
-        match column.and_then(|column| u32::try_from(column).ok()).filter(|column| *column < self.plane.width).and_then(|column| pixel(self.plane.format, row, column)) {
-            Some(value) => low_word(recast(self.plane.format, PixelFormat::Pargb32, value)),
-            None => 0,
+        let value = column.and_then(|column| u32::try_from(column).ok()).filter(|column| *column < self.plane.width).and_then(|column| pixel(self.plane.format, row, column));
+        let Some(value) = value else { return 0 };
+        match &self.adjust {
+            None => low_word(recast(self.plane.format, PixelFormat::Pargb32, value)),
+            Some(adjust) => {
+                let straight = adjust.apply(low_word(recast(self.plane.format, PixelFormat::Argb32, value)));
+                low_word(recast(PixelFormat::Argb32, PixelFormat::Pargb32, u64::from(straight)))
+            }
         }
     }
 
@@ -143,6 +151,8 @@ struct Place {
     size: Option<(Real, Real)>,
     /// 元の範囲 (x, y, 幅, 高さ)。
     part: Option<[Real; 4]>,
+    /// 元の画素の色の変え方。
+    adjust: Option<Adjust>,
 }
 
 /// 描く先 `graphics` に絵 `image` を置く。
@@ -153,7 +163,7 @@ struct Place {
 ///   番号の絵や 48・64・555 の色の絵か、描く先と同じ絵なら `ImageSource`
 /// - 後: 描く先か絵が NULL なら InvalidParameter、絵を貸し出していれば ObjectBusy。大きさが 0 なら何も描かず Ok @test(sake::guests gdipdi::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, u32), Place) -> Result<Reply, End>)]
-fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u32, u32), Place { at: (x, y), size, part }: Place) -> Result<Reply, End> {
+fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u32, u32), Place { at: (x, y), size, part, adjust }: Place) -> Result<Reply, End> {
     let held = match objects::held_object::<Graphics>(ctx, api, graphics)? {
         Ok(held) => held,
         Err(status) => return Ok(status.reply()),
@@ -211,7 +221,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         return Err(unsupported(api, GdiplusCase::ImageSource));
     }
     let area = reach([left, top, width, height].map(Real::from_int), ROUGH, canvas.size);
-    let ink = Ink::Image(Placed { plane, across: Span { corner: left, origin: origin[0], stretched: across }, down: Span { corner: top, origin: origin[1], stretched: down }, sampling });
+    let ink = Ink::Image(Placed { plane, across: Span { corner: left, origin: origin[0], stretched: across }, down: Span { corner: top, origin: origin[1], stretched: down }, sampling, adjust: adjust.map(Box::new) });
     Ok(match cover_ink(ctx, api, &canvas, &ink, area)? {
         Ok(status) => status.reply(),
         Err(raised) => raised,
@@ -224,7 +234,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
 /// - 後: [`draw`] の、絵の大きさのままの答え @test(sake::guests gdipdi::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, GpImage, Real, Real)) -> Result<Reply, End>)]
 fn draw_image(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, image, x, y): (GpGraphics, GpImage, Real, Real)) -> Result<Reply, End> {
-    draw(ctx, "GdipDrawImage", (graphics.0, image.0), Place { at: (x, y), size: None, part: None })
+    draw(ctx, "GdipDrawImage", (graphics.0, image.0), Place { at: (x, y), size: None, part: None, adjust: None })
 }
 
 /// `GdipDrawImageI(描く先, 絵, x, y)`。
@@ -233,7 +243,7 @@ fn draw_image(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, image, x, y): (GpGraphi
 /// - 後: [`draw`] の、絵の大きさのままの答え @test(sake::guests gdipdi::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, GpImage, Coord, Coord)) -> Result<Reply, End>)]
 fn draw_image_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, image, x, y): (GpGraphics, GpImage, Coord, Coord)) -> Result<Reply, End> {
-    draw(ctx, "GdipDrawImageI", (graphics.0, image.0), Place { at: (Real::from_int(x.0), Real::from_int(y.0)), size: None, part: None })
+    draw(ctx, "GdipDrawImageI", (graphics.0, image.0), Place { at: (Real::from_int(x.0), Real::from_int(y.0)), size: None, part: None, adjust: None })
 }
 
 /// `GdipDrawImageRect(描く先, 絵, x, y, 幅, 高さ)`。
@@ -242,7 +252,7 @@ fn draw_image_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, image, x, y): (GpGrap
 /// - 後: [`draw`] の答え @test(sake::guests gdipdi::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, GpImage, Real, Real, Real, Real)) -> Result<Reply, End>)]
 fn draw_image_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, image, x, y, width, height): (GpGraphics, GpImage, Real, Real, Real, Real)) -> Result<Reply, End> {
-    draw(ctx, "GdipDrawImageRect", (graphics.0, image.0), Place { at: (x, y), size: Some((width, height)), part: None })
+    draw(ctx, "GdipDrawImageRect", (graphics.0, image.0), Place { at: (x, y), size: Some((width, height)), part: None, adjust: None })
 }
 
 /// `GdipDrawImageRectI(描く先, 絵, x, y, 幅, 高さ)`。
@@ -252,7 +262,7 @@ fn draw_image_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, image, x, y, width
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, GpImage, Coord, Coord, Extent, Extent)) -> Result<Reply, End>)]
 fn draw_image_rect_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, image, x, y, width, height): (GpGraphics, GpImage, Coord, Coord, Extent, Extent)) -> Result<Reply, End> {
     let size = (Real::from_int(width.0), Real::from_int(height.0));
-    draw(ctx, "GdipDrawImageRectI", (graphics.0, image.0), Place { at: (Real::from_int(x.0), Real::from_int(y.0)), size: Some(size), part: None })
+    draw(ctx, "GdipDrawImageRectI", (graphics.0, image.0), Place { at: (Real::from_int(x.0), Real::from_int(y.0)), size: Some(size), part: None, adjust: None })
 }
 
 /// 元の範囲を指定する呼び出しの、単位と属性と打ち切りの関数。
@@ -261,54 +271,59 @@ struct Options {
     /// 元の範囲の長さの単位。
     unit: u32,
     /// `ImageAttributes`。
-    attributes: Va,
+    attributes: u32,
     /// 描画の打ち切りを聞く関数。
     callback: Va,
 }
 
-/// 元の範囲を指定する呼び出し。単位が画素で、属性も打ち切りの関数も無いものを描く。
+/// 元の範囲を指定する呼び出し。単位が画素で、打ち切りの関数の無いものを描く。
 ///
 /// # 契約
-/// - 拒む: 画素でない単位なら `ImageUnit`、属性があれば `ImageAttributed`、打ち切りの関数があれば `ImageCallback`
-/// - 後: [`draw`] の答え @test(sake::guests gdiprr::the_default_host_matches_windows)
+/// - 拒む: 画素でない単位なら `ImageUnit`、打ち切りの関数があれば `ImageCallback`、[`objects::held_object`] の拒むもの
+/// - 後: [`draw`] の答え @test(sake::guests gdiprr::the_default_host_matches_windows) @test(sake::guests gdipia::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, u32), Place, Options) -> Result<Reply, End>)]
 fn draw_part(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, ids: (u32, u32), place: Place, options: Options) -> Result<Reply, End> {
     if options.unit != PIXEL_UNIT {
         return Err(unsupported(api, GdiplusCase::ImageUnit));
     }
-    if options.attributes.get() != 0 {
-        return Err(unsupported(api, GdiplusCase::ImageAttributed));
-    }
     if options.callback.get() != 0 {
         return Err(unsupported(api, GdiplusCase::ImageCallback));
     }
-    draw(ctx, api, ids, place)
+    let adjust = if options.attributes == 0 {
+        None
+    } else {
+        match objects::held_object::<Attributes>(ctx, api, options.attributes)? {
+            Ok(held) => held.for_bitmap(),
+            Err(status) => return Ok(status.reply()),
+        }
+    };
+    draw(ctx, api, ids, Place { adjust, ..place })
 }
 
 /// `GdipDrawImageRectRect(描く先, 絵, 描く先の x, y, 幅, 高さ, 元の x, y, 幅, 高さ, 単位, 属性, 打ち切りの関数, その引数)`。
 ///
 /// # 契約
 /// - 後: [`draw_part`] の答え @test(sake::guests gdiprr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, GpImage, Real, Real, Real, Real, Real, Real, Real, Real, EnumNumber, Va, Va, Va)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, GpImage, Real, Real, Real, Real, Real, Real, Real, Real, EnumNumber, GpAttributes, Va, Va)) -> Result<Reply, End>)]
 fn draw_image_rect_rect(
     ctx: &mut Ctx<'_, '_, Gdiplus>,
-    (graphics, image, x, y, width, height, left, top, wide, tall, unit, attributes, callback, _): (GpGraphics, GpImage, Real, Real, Real, Real, Real, Real, Real, Real, EnumNumber, Va, Va, Va),
+    (graphics, image, x, y, width, height, left, top, wide, tall, unit, attributes, callback, _): (GpGraphics, GpImage, Real, Real, Real, Real, Real, Real, Real, Real, EnumNumber, GpAttributes, Va, Va),
 ) -> Result<Reply, End> {
-    let place = Place { at: (x, y), size: Some((width, height)), part: Some([left, top, wide, tall]) };
-    draw_part(ctx, "GdipDrawImageRectRect", (graphics.0, image.0), place, Options { unit: unit.0, attributes, callback })
+    let place = Place { at: (x, y), size: Some((width, height)), part: Some([left, top, wide, tall]), adjust: None };
+    draw_part(ctx, "GdipDrawImageRectRect", (graphics.0, image.0), place, Options { unit: unit.0, attributes: attributes.0, callback })
 }
 
 /// `GdipDrawImageRectRectI`。[`draw_image_rect_rect`] の整数の引数の版。
 ///
 /// # 契約
 /// - 後: [`draw_part`] の答え @test(sake::guests gdiprr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, GpImage, Coord, Coord, Extent, Extent, Coord, Coord, Extent, Extent, EnumNumber, Va, Va, Va)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, GpImage, Coord, Coord, Extent, Extent, Coord, Coord, Extent, Extent, EnumNumber, GpAttributes, Va, Va)) -> Result<Reply, End>)]
 fn draw_image_rect_rect_i(
     ctx: &mut Ctx<'_, '_, Gdiplus>,
-    (graphics, image, x, y, width, height, left, top, wide, tall, unit, attributes, callback, _): (GpGraphics, GpImage, Coord, Coord, Extent, Extent, Coord, Coord, Extent, Extent, EnumNumber, Va, Va, Va),
+    (graphics, image, x, y, width, height, left, top, wide, tall, unit, attributes, callback, _): (GpGraphics, GpImage, Coord, Coord, Extent, Extent, Coord, Coord, Extent, Extent, EnumNumber, GpAttributes, Va, Va),
 ) -> Result<Reply, End> {
     let size = (Real::from_int(width.0), Real::from_int(height.0));
     let part = [left.0, top.0, wide.0, tall.0].map(Real::from_int);
-    let place = Place { at: (Real::from_int(x.0), Real::from_int(y.0)), size: Some(size), part: Some(part) };
-    draw_part(ctx, "GdipDrawImageRectRectI", (graphics.0, image.0), place, Options { unit: unit.0, attributes, callback })
+    let place = Place { at: (Real::from_int(x.0), Real::from_int(y.0)), size: Some(size), part: Some(part), adjust: None };
+    draw_part(ctx, "GdipDrawImageRectRectI", (graphics.0, image.0), place, Options { unit: unit.0, attributes: attributes.0, callback })
 }

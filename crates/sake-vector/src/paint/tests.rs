@@ -13,7 +13,7 @@ use crate::real::Real;
 const SIDE: u32 = 16;
 
 fn canvas(smooth: bool) -> Canvas {
-    Canvas { pixels: [SIDE; 2], area: Area::whole([SIDE; 2].into()), matrix: IDENTITY, smooth }
+    Canvas { pixels: [SIDE; 2], area: Area::whole([SIDE; 2].into()), matrix: IDENTITY, world: IDENTITY, scale: IDENTITY, smooth }
 }
 
 fn blank() -> Option<Image> {
