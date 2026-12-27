@@ -22,7 +22,7 @@ fn page_boundaries_are_the_nearest() {
 #[kani::unwind(1)]
 fn a_right_needs_both_masks_and_reading() {
     let (now, most): (u32, u32) = (kani::any(), kani::any());
-    let (rights, both) = (Rights::of(now, most), now & most);
+    let (rights, both) = (Rights::of(crate::Masks { now, most }), now & most);
     let reads = both & 1 != 0;
     assert!(rights.reads() == reads);
     assert!(rights.writes() == (reads && both & 2 != 0));

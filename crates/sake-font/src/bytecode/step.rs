@@ -3,7 +3,7 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_raster::division::floor_div;
 
-use super::op::{Adjust, Carry, Device, Direct, Op, Put, Setting, Side, Stack, Which};
+use super::op::{Adjust, Carry, Device, Direct, Op, Put, Setting, Side, Stack, Stacked, Which};
 use super::round::Round;
 use super::vector::{UNIT, Vector, muldiv};
 use super::{Axis, Knot, Machine, ONE, PIXEL, Pair, State, Zone, between, scaled};
@@ -371,8 +371,8 @@ impl Machine<'_> {
                 self.stack.extend([b, c, a]);
             }
             Stack::Binary(binary) => {
-                let (b, a) = (self.pop()?, self.pop()?);
-                self.stack.push(binary.of(a, b)?);
+                let (top, below) = (self.pop()?, self.pop()?);
+                self.stack.push(binary.of(Stacked { below, top })?);
             }
             Stack::Unary(unary) => {
                 let a = self.pop()?;

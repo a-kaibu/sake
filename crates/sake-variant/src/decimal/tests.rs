@@ -48,7 +48,7 @@ proptest! {
     /// 四語にして読み戻すと同じ値。
     #[test]
     fn words_read_back(value in any_decimal(), kind in any::<u16>()) {
-        prop_assert_eq!(Decimal::read(value.words(kind)), Some(value));
+        prop_assert_eq!(Decimal::read(super::Words(value.words(kind))), Some(value));
     }
 
     /// 有効な桁が 15 までの値は、倍精度の数にして戻しても同じ大きさ。

@@ -12,6 +12,7 @@ use self::jpeg::Jpeg;
 
 pub mod bitmap;
 pub mod exif;
+pub mod gif;
 #[cfg(test)]
 mod fake;
 #[cfg(test)]

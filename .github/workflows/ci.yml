@@ -144,6 +144,8 @@ jobs:
           BASE: ${{ needs.scope.outputs.base }}
         run: |
           for dir in checks/arm64-oracle checks/x86-oracle checks/testfloat checks/sst checks/win32-types fuzz; do
+            # 本体の crate の依存を変えると、ここを変えなくても lock が古くなる。lock は変更によらず全て確かめる。
+            cargo metadata --locked --format-version 1 --manifest-path "$dir/Cargo.toml" > /dev/null
             if [ -z "$BASE" ] || ! git diff --quiet "$BASE" HEAD -- rust-toolchain.toml clippy.toml "$dir/*.rs" "$dir/*.toml"; then
               (cd "$dir" && cargo clippy --all-targets --locked -- -D warnings)
             fi

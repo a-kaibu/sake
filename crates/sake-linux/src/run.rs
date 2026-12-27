@@ -649,6 +649,11 @@ impl<M: Machine> Processes<M> {
                 }
                 Err(errno) => failure(errno),
             },
+            // (持ち分を使い切ったことにして、待っている相手に順番を譲る)
+            SchedulerCall::Yield => {
+                self.used = u64::MAX;
+                0
+            }
             SchedulerCall::Affinity { process, length, at } => {
                 let word = match M::ABI {
                     Abi::I386 => 4,

@@ -27,6 +27,7 @@ pub mod resources;
 pub mod sessions;
 pub mod sortkey;
 pub mod memory;
+pub mod message;
 pub mod modules;
 pub mod pipe;
 pub mod processor;

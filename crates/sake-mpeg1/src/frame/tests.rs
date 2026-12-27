@@ -93,7 +93,7 @@ proptest! {
         prop_assert_eq!(frame.yuy2(), expected);
         let expected: Vec<u8> = (left..).take(len).flat_map(|x| if x < width && row < height { pixel(x, row) } else { [0xA5; 4] }).collect();
         let mut out = vec![0xA5; expected.len()];
-        frame.bgrx_row(row, left, &mut out);
+        frame.bgrx_row(super::Start { row, left }, &mut out);
         prop_assert_eq!(out, expected);
         let mut whole = vec![1; 3];
         frame.bgrx(&mut whole);

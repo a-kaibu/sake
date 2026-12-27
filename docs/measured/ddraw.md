@@ -412,3 +412,11 @@
 
 - オフスクリーン面は、メモリを名指ししなくても DDSCAPS_VIDEOMEMORY を名指ししても同じ (caps 0x10004040)。DDSCAPS_SYSTEMMEMORY だけなら 0x840。両方は DDERR_INVALIDCAPS (0x88760064)。
 - EnumDisplayModes の絞り込みの記述は、NULL か旗が 0 なら全てのモード (旗の無い幅と高さの欄は見ない)。DDSD_WIDTH と DDSD_HEIGHT なら同じ大きさのモードだけで、無ければ一度も呼ばずに DD_OK。大きさの欄が違えば E_INVALIDARG。
+
+## IDirect3DTexture2::Load (guest/d3d6load.golden、CI の Windows Server 2025、2026-12-27)
+
+- 大きさが違えば、転送元の面全体を転送先の面全体へ点の標本で拡大か縮小する。形式が違えば E_NOTIMPL で何も書かない。
+- ミップマップは段ごとに写す (大きさでなく順で組にする)。転送元に次の段があって転送先に無ければ、そこまでを写して DDERR_NOTFOUND。
+- 転送元だけが色表を持てば DDERR_NOPALETTEATTACHED。両方が持てば項目を転送先の色表へ写し、色表のオブジェクトは変わらない。転送元に色表が無ければ転送先の色表は変わらない。
+- 転送元の色のキーは転送先へ移る。転送元にキーが無ければ転送先のキーは残る。
+- NULL は DDERR_INVALIDOBJECT。どちらかを Lock していれば DDERR_SURFACEBUSY (形式の違いより先)。
