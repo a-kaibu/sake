@@ -3,12 +3,12 @@ use core::num::NonZeroU32;
 use super::edit::{Ending, ending_of};
 use super::item::{Fields, Kind, Label, Marks};
 use super::marks::radio_items;
-use super::system::insert_system_menu;
+use super::system::{MadeSystemMenu, insert_system_menu};
 use super::{Bar, Item, Menu, Menus, WindowMenu};
 use crate::cases::User32Case;
 use sake_gdi32::windowed::WindowSurfaces;
 use crate::seat::tests::{rect, window};
-use crate::{Family, Hwnd, User, Window};
+use crate::{Family, Hwnd, User};
 
 /// 番号 `id` の、名前の無い項目。
 fn plain(id: u32) -> Item {
@@ -59,7 +59,9 @@ fn destroying_a_system_menu_or_a_submenu_is_refused() {
     let mut insert = |items| user.menus.insert(Menu { items, ..Menu::default() }).map_or(0, NonZeroU32::get);
     let (first, linked, system) = (insert(Vec::new()), insert(Vec::new()), insert(Vec::new()));
     let holder = insert(vec![popup(first, first), popup(7, linked)]);
-    user.open(&mut WindowSurfaces::new(sake::run::Screen::Xga), Hwnd(2), Window { system_menu: NonZeroU32::new(system), ..window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new()) });
+    user.open(&mut WindowSurfaces::new(sake::run::Screen::Xga), Hwnd(2), window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new()));
+    let made = NonZeroU32::new(system).map(|menu| MadeSystemMenu { menu, bar: menu });
+    user.menus.give_system(Hwnd(2), made.unwrap_or_else(|| panic!("メニューを作れない")));
     assert!([first, linked, system, holder].iter().all(|&menu| user.menus.get(menu).is_some()));
     assert_eq!(ending_of(&user, system), Err(User32Case::DestroySystemMenu));
     assert_eq!([first, linked].map(|menu| ending_of(&user, menu)), [Err(User32Case::DestroySubmenu); 2]);
@@ -74,14 +76,18 @@ fn destroying_a_system_menu_or_a_submenu_is_refused() {
 #[test]
 fn a_window_takes_its_system_menu_with_it() {
     let mut menus = Menus::default();
-    let made = [(); 2].map(|()| insert_system_menu(&mut menus));
+    let made = [2, 3].map(|number| {
+        let made = insert_system_menu(&mut menus)?;
+        menus.give_system(Hwnd(number), made);
+        Some(made)
+    });
     let [Some(gone), Some(left)] = made else { panic!("{made:?}") };
     let alive = |menus: &Menus| [gone.menu, gone.bar, left.menu, left.bar].map(|menu| menus.get(menu.get()).is_some());
     assert_eq!(alive(&menus), [true; 4]);
-    menus.destroy_system(gone.menu);
+    menus.destroy_system(Hwnd(2));
     assert_eq!(alive(&menus), [false, false, true, true]);
-    menus.destroy_system(gone.bar);
-    assert_eq!(alive(&menus), [false, false, true, true], "メニューの番号でないものは何も壊さない");
+    menus.destroy_system(Hwnd(4));
+    assert_eq!(alive(&menus), [false, false, true, true], "作っていないウィンドウは何も壊さない");
 }
 
 /// ウィンドウのメニューを壊すと、メニューとサブメニューのハンドルは無効になるが、最上段の項目は外すまで行に残る。

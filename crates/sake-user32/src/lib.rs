@@ -301,13 +301,6 @@ pub struct Window {
     /// WM_SETICON で替えたアイコンと、題名の欄のために尋ねたか。
     #[save(27)]
     pub icons: caption::Icons,
-    /// GetSystemMenu で作ったシステムメニュー。
-    #[save(28)]
-    pub system_menu: Option<core::num::NonZeroU32>,
-    /// スクロールバーの範囲の覚え。
-    /// 範囲をまだ置いていなければ `None` (ほとんどのウィンドウは持たないので、ウィンドウの大きさを増やさないよう別に置く)。
-    #[save(29)]
-    pub scroll: Option<Box<scroll::Scroll>>,
     /// 家族の中の位置 (親と子の番号)。
     #[save(30)]
     pub family: Family,
@@ -477,6 +470,9 @@ pub struct User {
     /// スレッドごとの文字の挿入点。
     #[save(25)]
     pub carets: sake_user32_core::caret::Carets,
+    /// ウィンドウごとのスクロールバーの覚え。
+    #[save(53, absent = sake_user32_core::scroll::Scrolls::default())]
+    pub scrolls: sake_user32_core::scroll::Scrolls,
     /// スレッドごとの IME の状態。
     #[save(26)]
     pub ime: Switches,
@@ -685,9 +681,8 @@ impl User {
             self.menus.release(menu.handle);
         }
         self.carets.forget_window(hwnd);
-        if let Some(menu) = window.system_menu {
-            self.menus.destroy_system(menu);
-        }
+        self.menus.destroy_system(hwnd);
+        self.scrolls.forget(hwnd);
         if let Some(class) = self.local.classes.get_mut(&window.atom) {
             class.windows = class.windows.closed();
         }

@@ -38,7 +38,7 @@ fn paint_frame(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Re
     let at = crate::family::relative(ctx.dll(), window.family, window.window).ok_or(state("枠を描く子の親が無い"))?;
     let whole = Area::at(Point { x: i64::from(at.x), y: i64::from(at.y) }, Size { width: i64::from(width), height: i64::from(height) });
     let inks = Inks { frame: rgb(Color::WindowFrame), window: rgb(Color::Window) };
-    let fills = child_fills(window.style, crate::scroll::remembered(window).memory, whole, inks).ok_or(unsupported(api, User32Case::UnmeasuredStyleFrame))?;
+    let fills = child_fills(window.style, ctx.dll().scrolls.of(hwnd).memory, whole, inks).ok_or(unsupported(api, User32Case::UnmeasuredStyleFrame))?;
     let ops: Vec<Op> = fills.into_iter().map(|(area, color)| Op::Fill(area, color)).collect();
     let dc = crate::needs::frame_dc(ctx, hwnd, whole)?;
     crate::needs::draw_look(ctx, dc, &ops)?;

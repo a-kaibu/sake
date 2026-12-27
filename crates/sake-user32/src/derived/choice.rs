@@ -152,8 +152,6 @@ fn drop_list(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hwnd, End> {
         cues_hidden: combo.cues_hidden,
         props: Vec::new(),
         menu: None,
-        scroll: None,
-        system_menu: None,
         family: Family::Top,
         children: Vec::new(),
         role: Role::Derived(Box::new(Derived::DropList)),
