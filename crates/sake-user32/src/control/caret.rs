@@ -101,6 +101,20 @@ fn held(user: &User, thread: ThreadId, edit: Hwnd) -> Option<Blink> {
     user.blinks.get(&thread).copied().filter(|caret| caret.hwnd == edit)
 }
 
+/// スレッドのキャレットを持つ一行の入力欄の、挿入点の左上 (欄のクライアントの座標)。持つ欄が無ければ `None`。
+///
+/// # 契約
+/// - 拒む: [`area`] の拒むもの
+/// - 後: 上の値 @test(sake::guests editline::the_default_host_matches_windows)
+pub(crate) fn position(ctx: &mut Ctx<'_, '_, User>) -> Result<Option<(i64, i64)>, End> {
+    let Some(edit) = ctx.dll().blinks.get(&ctx.thread()).map(|caret| caret.hwnd) else { return Ok(None) };
+    if !matches!(super::paint::control(ctx.dll(), edit)?.1.kind, Kind::Edit { .. }) {
+        return Ok(None);
+    }
+    let area = area(ctx, edit)?;
+    Ok(Some((area.left, area.top)))
+}
+
 /// Edit `edit` がスレッド `thread` のキャレットを持つか。
 ///
 /// # 契約

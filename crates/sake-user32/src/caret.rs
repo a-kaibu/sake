@@ -71,13 +71,20 @@ fn create_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd, bitmap, cx, cy): (Hwnd, Hbit
 }
 
 /// # 契約
-/// - 拒む: コントロールがキャレットを持っているか、置いてからゲストが置き直していないか、kome の失敗なら `End`
-/// - 後: 呼んだスレッドの最後に置いた位置 (挿入点が無くても。置いていなければ (0, 0)) を書いて TRUE (最後のエラーは変えない)。書けなければ access violation @test(sake::guests caret::the_default_host_matches_windows)
+/// - 拒む: 入力欄の他のコントロールがキャレットを持っているか、置いてからゲストが置き直していないか、kome の失敗なら `End`
+/// - 後: 入力欄がキャレットを持てばその左上、他は呼んだスレッドの最後に置いた位置 (挿入点が無くても。置いていなければ (0, 0)) を書いて TRUE (最後のエラーは変えない)。書けなければ access violation @test(sake::guests caret::the_default_host_matches_windows) @test(sake::guests editline::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 fn get_caret_pos(ctx: &mut Ctx<'_, '_, User>, (out,): (Va,)) -> Result<Reply, End> {
     const API: &str = "GetCaretPos";
-    let at = own(ctx.dll(), ctx.thread(), API)?.at().ok_or(unsupported(API, User32Case::ControlCaret))?;
-    match ctx.write_or_raise(out, &sake::guest::le_bytes(&[at.x.cast_unsigned(), at.y.cast_unsigned()]))? {
+    let words = match crate::control::caret::position(ctx)? {
+        Some((x, y)) => [x, y].map(|side| u32::try_from(side).map_err(|_| unsupported(API, User32Case::ControlCaret))),
+        None => {
+            let at = own(ctx.dll(), ctx.thread(), API)?.at().ok_or(unsupported(API, User32Case::ControlCaret))?;
+            [Ok(at.x.cast_unsigned()), Ok(at.y.cast_unsigned())]
+        }
+    };
+    let [x, y] = words;
+    match ctx.write_or_raise(out, &sake::guest::le_bytes(&[x?, y?]))? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(reply) => Ok(reply),
     }

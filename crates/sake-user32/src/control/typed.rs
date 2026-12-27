@@ -244,6 +244,8 @@ pub(super) fn position_of(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, index: u32) -
         None => 0,
     };
     let x = i32::try_from(before.saturating_add(left)).map_err(|_| unmeasured())?;
+    // 最後のエラーは 0 になる (Windows 実機 guest/editline.golden の edged)。
+    ctx.set_last_error(sake::win::error::WinError::SUCCESS)?;
     Ok(Reply::Return(words(0, x)?))
 }
 

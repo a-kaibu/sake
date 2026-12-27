@@ -120,6 +120,14 @@ pub(super) fn reveal(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd)
 pub(super) fn reveal_family(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd) -> Result<(), End> {
     user.set_visible(surfaces, hwnd, Reach::Shown).ok_or(state("見せるウィンドウが無い"))?;
     user.invalidate_family(hwnd).ok_or(state("見せるウィンドウが無い"))?;
+    // 縁のある一行の入力欄は、最初の WM_PAINT の始めに枠を描く (Windows 実機 guest/editline.golden の edged)。
+    for child in crate::family::descendants(user, hwnd) {
+        if let Some(window) = user.windows.get_mut(child)
+            && crate::child::nonclient::edged_field(window)
+        {
+            window.border.shown(true);
+        }
+    }
     Ok(())
 }
 
