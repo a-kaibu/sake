@@ -355,7 +355,7 @@ impl Queue {
             {
                 *captured = true;
                 queued.message.hwnd = capture.0;
-                queued.message.lparam = u64::from(input::point_lparam(client.to_client(queued.message.pt)));
+                queued.message.lparam = sake_user32_core::message::signed(input::point_lparam(client.to_client(queued.message.pt)));
             }
         }
     }

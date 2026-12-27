@@ -1,6 +1,6 @@
 //! 取り出したメッセージの行き先 ([`super`])。
 
-use sake::guest::Va;
+use sake::win::portable::MsgAt;
 use sake_save::Save;
 
 use crate::Hwnd;
@@ -10,7 +10,7 @@ use crate::Hwnd;
 pub enum Out {
     /// ゲストの MSG。
     #[save(1)]
-    Guest(#[save(1)] Va),
+    Guest(#[save(1)] MsgAt),
     /// モーダルのダイアログのメッセージの輪 ([`crate::dialog::modal`])。
     #[save(2)]
     Dialog(#[save(1)] Hwnd),
