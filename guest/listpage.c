@@ -394,6 +394,21 @@ static void edges(HWND parent) {
     view();
     line("ensure.negative", (DWORD)SendMessageA(list, 0x1013u, (WPARAM)-1, 0));
     view();
+    /* 高さ 60 は 3 行と 12 画素。4 行目は一部だけ見える。 */
+    SendMessageA(list, 0x1013u, 0, 0);
+    line("ensure.3.partial", (DWORD)SendMessageA(list, 0x1013u, 3, 1));
+    view();
+    line("ensure.4.partial", (DWORD)SendMessageA(list, 0x1013u, 4, 1));
+    view();
+    SendMessageA(list, 0x1013u, 0, 0);
+    line("ensure.3", (DWORD)SendMessageA(list, 0x1013u, 3, 0));
+    view();
+    line("ensure.1.partial", (DWORD)SendMessageA(list, 0x1013u, 0, 1));
+    view();
+    /* 親が拒むキーはスクロールするか。 */
+    veto = 1;
+    key("end.veto", 0x23, 0, 0);
+    veto = 0;
     key("end.before.resize", 0x23, 0, 0);
     logging = FALSE;
     put("taller:\r\n");
@@ -406,7 +421,15 @@ static void edges(HWND parent) {
     MoveWindow(list, 0, 0, 200, 40, FALSE);
     view();
     geometry(0);
+    put("delete.to.few:\r\n");
+    MoveWindow(list, 0, 0, 200, 60, FALSE);
+    while (SendMessageA(list, LVM_GETITEMCOUNT, 0, 0) > 2) {
+        SendMessageA(list, LVM_DELETEITEM, 0, 0);
+    }
+    view();
+    geometry(0);
     logging = TRUE;
+    key("up.after.delete", 0x26, 0, 0);
     DestroyWindow(list);
 }
 
