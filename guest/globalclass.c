@@ -131,6 +131,16 @@ void entry(void) {
     made("order.create_own_after", "SakeOrder", module);
     removed("order.remove_own_again", "SakeOrder", module);
 
+    {
+        ATOM global = register_class("SakeAtom", CS_GLOBALCLASS, module, 4);
+        registered("atom.register", global);
+        looked("atom.own", (const char *)(DWORD)global, module);
+        looked("atom.other", (const char *)(DWORD)global, other);
+        made("atom.create_other", (const char *)(DWORD)global, other);
+        removed("atom.remove_other", (const char *)(DWORD)global, other);
+        removed("atom.remove_own_again", (const char *)(DWORD)global, module);
+    }
+
     put("globalclass: end\r\n");
     ExitProcess(42);
 }
