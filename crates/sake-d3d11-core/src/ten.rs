@@ -291,6 +291,17 @@ pub const fn after_ten(format: u32) -> bool {
     format >= BC6H && format <= BC7
 }
 
+/// ある水準の装置が形に許す使い道。
+#[derive(Clone, Copy, Debug)]
+pub struct Support {
+    /// DXGI_FORMAT の番号。
+    pub format: u32,
+    /// 装置の機能の水準。
+    pub level: u32,
+    /// D3D11 の装置の答える使い道の旗。
+    pub uses: u32,
+}
+
 /// 機能の段 `level` の D3D10 の装置の CheckFormatSupport の旗。`support` は D3D11 の装置の旗。
 ///
 /// D3D11 にだけある旗 (型付きの順序の無いアクセスと比べる集め) を落とす。集め (gather) は 10.0 に無く、10.1 では赤だけの形と動画の
@@ -301,7 +312,8 @@ pub const fn after_ten(format: u32) -> bool {
 ///
 /// 篩型で絞らない: 番号と旗はどの値でも (表を引いて落とすだけ)
 #[must_use]
-pub const fn format_support(format: u32, level: u32, support: u32) -> u32 {
+pub const fn format_support(asked: Support) -> u32 {
+    let Support { format, level, uses: support } = asked;
     if after_ten(format) {
         return 0;
     }

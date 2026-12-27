@@ -256,13 +256,24 @@ fn scaled(units: u16, ppem: u16, upm: u16) -> Option<u16> {
     u16::try_from(twice.checked_div(u64::from(upm).checked_mul(2)?)?).ok()
 }
 
+/// 書体の設計の上がりと下がり。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Design {
+    /// 上がり。
+    pub ascent: u16,
+    /// 下がり。
+    pub descent: u16,
+    /// em の単位。
+    pub upm: u16,
+}
+
 /// 行の基線から上と下の画素の数。
 ///
 /// # 契約
 /// - 拒む: 読めない VDMX か、溢れる値なら `None`
-/// - 後: VDMX の表 `vdmx` の 1 対 1 の比の組に ppem があればその yMax と -yMin、なければ設計の上がりと下がり `[ascent, descent]` を画素の数 (端数を含む) で比例させ半分を上へ丸めた値 @test(the_line_follows_the_vdmx_table) @test(sake::guests dwgdilay::the_default_host_matches_windows)
+/// - 後: VDMX の表 `vdmx` の 1 対 1 の比の組に ppem があればその yMax と -yMin、なければ設計の上がりと下がり `design` を画素の数 (端数を含む) で比例させ半分を上へ丸めた値 @test(the_line_follows_the_vdmx_table) @test(sake::guests dwgdilay::the_default_host_matches_windows)
 #[must_use]
-pub fn line(vdmx: Option<&[u8]>, [ascent, descent]: [u16; 2], upm: u16, grid: Grid) -> Option<(u16, u16)> {
+pub fn line(vdmx: Option<&[u8]>, Design { ascent, descent, upm }: Design, grid: Grid) -> Option<(u16, u16)> {
     if let Some(table) = vdmx
         && let Device::Listed(above, below) = device_line(table, grid.ppem)?
     {

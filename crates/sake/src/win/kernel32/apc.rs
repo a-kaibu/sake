@@ -271,7 +271,7 @@ fn queue_user_apc(ctx: &mut Ctx<'_, '_, Kernel32>, (routine, thread, data): (Va,
     if matches!(ctx.core().handles.get(thread), Some(Object::ChildThread(_))) {
         return Err(unsupported(API, Kernel32Case::ChildThreadApc));
     }
-    let target = match live(aimed(ctx, API, thread.0, SET_CONTEXT)?) {
+    let target = match live(aimed(ctx, API, thread, SET_CONTEXT)?) {
         Ok(target) => target,
         Err(error) => return ctx.fail(error, FALSE),
     };

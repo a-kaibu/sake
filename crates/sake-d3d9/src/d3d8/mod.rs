@@ -29,7 +29,6 @@ mod render;
 mod reset;
 mod resource;
 mod shader;
-mod shading;
 mod screen;
 mod settle;
 mod state;
