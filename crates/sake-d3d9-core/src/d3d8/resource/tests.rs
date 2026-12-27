@@ -40,7 +40,7 @@ impl Counting<Vec<u8>> for Thing {
     }
 
     fn remains(self, _: u32, _: &mut Table<Self>) -> Result<Remains<Va>, Refused> {
-        Ok(Remains { pinned: Vec::new(), parts: Vec::new(), memory: None, referenced: Vec::new() })
+        Ok(Remains::nothing())
     }
 }
 
