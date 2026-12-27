@@ -11,6 +11,7 @@ pub use font::{ChosenFont, Trace};
 pub use spare::Spare;
 
 use sake_raster::gdi::figure::Spot;
+use sake_raster::geom::Point;
 use sake_raster::gdi::path::Bracket;
 use sake_save::Save;
 use sake_winapi::args::Hwnd;
@@ -116,6 +117,21 @@ impl DcState {
             Surface::Bitmap(bitmap) => Some(bitmap),
             Surface::Window(_) | Surface::Frame(_) | Surface::Screen => None,
         }
+    }
+
+    /// 子のウィンドウの DC が、親 `into` の面へ描くときの状態: [`DcState::bare`] の、装置の座標を `by` (親のクライアントの中の子の
+    /// 左上) だけずらし、描く先を親にしたもの。描ける範囲は呼び出し元が子の座標で決めてずらす。
+    ///
+    /// # 契約
+    /// - 後: 描く先は `into`、写像・弧の終わりの位置・模様を並べる原点は `by` だけ進む @test(a_displaced_state_draws_on_the_lender)
+    #[must_use]
+    pub fn lent(&self, into: Hwnd, by: Point<i32>) -> Self {
+        let mut state = self.bare();
+        state.surface = Surface::Window(into);
+        state.narrowing = Narrowing::Fixed;
+        state.place = state.place.displaced(by);
+        state.attributes.displace_brush([by.x, by.y]);
+        state
     }
 
     /// 作ったばかりの DC の状態。

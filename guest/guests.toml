@@ -751,6 +751,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipnr"
+about = "切り出し指定と裏返しを組み合わせて描く"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipng"
 about = "幅や高さが負の長方形に絵を裏返して描く"
 golden = true
@@ -2607,6 +2613,11 @@ golden = true
 [[guest]]
 name = "imageload"
 about = "ImageLoad・ImageUnload の欄と探す場所と失敗を測るゲスト (`guest/imageload.c`)。"
+golden = true
+
+[[guest]]
+name = "perfctr"
+about = "性能カウンターの提供側と利用側のゲスト (`guest/perfctr.c`)。"
 golden = true
 
 [[guest]]
@@ -5449,6 +5460,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "rebarpaint"
+about = "コモンコントロール版 5.82 の ReBarWindow32 の描画のゲスト (`guest/rebarpaint.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "rebarpaint6"
+about = "コモンコントロール版 6 の ReBarWindow32 の描画のゲスト (`guest/rebarpaint6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "statusbar"
 about = "コモンコントロール版 5.82 の状態の帯のゲスト (`guest/statusbar.c`、7-Zip File Manager)。"
 golden = true
@@ -7113,6 +7136,20 @@ codepage = 1252
 name = "curfile"
 about = "ファイルのカーソル (LoadCursorFromFileA) の、16 色と白黒の .cur・無いファイル・壊れたファイル・開いているファイルごとの答えを確かめるゲスト (`guest/curfile.c`、体験版 a3fd)。"
 golden = true
+
+[[guest]]
+name = "iconres"
+about = "資源の像からのアイコンとカーソル (CreateIconFromResource(Ex)) と LoadCursorFromFileW の答えを確かめるゲスト (`guest/iconres.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64iconres"
+about = "同じゲストの x64 版 (`guest/x64iconres.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
 
 [[guest]]
 name = "chgnotif"
@@ -10374,6 +10411,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64perfctr"
+about = "x64 の性能カウンターのゲスト (`guest/x64perfctr.c`)。"
+machine = "x64"
+golden = true
+
+[[guest]]
 name = "x64username"
 about = "x64 の GetUserNameA のゲスト (`guest/x64username.c`)。"
 golden = true
@@ -10537,6 +10580,37 @@ about = "x64 のアプリが使う SID とアクセス制御の一覧のゲス�
 golden = true
 exit = 42
 machine = "x64"
+
+[[guest]]
+name = "x64crypta"
+about = "guest/crypta.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64cryptgen"
+about = "guest/cryptgen.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64cryptrc4"
+about = "guest/cryptrc4.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64cryptrsa"
+about = "guest/cryptrsa.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
 
 [[guest]]
 name = "x64guid"
@@ -11002,6 +11076,21 @@ name = "wintheme"
 about = "uxtheme: ウィンドウの視覚スタイルの指定 (`guest/wintheme.c`、Notepad++)。"
 golden = true
 exit = 42
+codepage = 1252
+
+[[guest]]
+name = "themepop"
+about = "子でないウィンドウの SetWindowTheme と、持ち主の作成の中で作るウィンドウを問うゲスト (`guest/themepop.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64themepop"
+about = "x64 の guest/themepop.c (`guest/x64themepop.c`)。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252
 
 [[guest]]
@@ -13812,6 +13901,21 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "tooltip"
+about = "Notepad++ の形の tooltips_class32 の作成を問うゲスト (`guest/tooltip.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64tooltip"
+about = "guest/tooltip.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "tabown"
 about = "CreateWindowExW で作る自分で描くタブを Common-Controls 6 の manifest のあるプロセスで問うゲスト (`guest/tabown.c`、Notepad++)。"
 golden = true
@@ -14658,6 +14762,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2array"
+about = "GLSL の配列の宣言と要素の読み書きのゲスト (`guest/gl2array.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2function"
 about = "GLSL の利用者の関数を確かめるゲスト (`guest/gl2function.c`)。"
 golden = true
@@ -14873,6 +14983,13 @@ machine = "x64"
 [[guest]]
 name = "httpexchange"
 about = "wininet の HttpSendRequest・InternetReadFile と、127.0.0.1 の待ち受けに届くバイトのゲスト (`guest/httpexchange.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
+name = "httpredirect"
+about = "wininet の HttpSendRequest のリダイレクト: 方法・ヘッダー・行き先の移り方と失敗 (`guest/httpredirect.c`)。"
 golden = true
 codepage = 1252
 exit = 42

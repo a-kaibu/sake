@@ -3,6 +3,11 @@
 //! 同じ種類の面 (どちらもテクスチャか、どちらもテクスチャでなく、深度も同じ) を付けると、二つの面は輪になる: 付けられた面も、付けた面を付いている面として返す。
 //! 輪の最後のつなぎ ([`Link::counted`] が偽) だけは参照を持たない。
 
+#[cfg(kani)]
+mod proofs;
+mod links;
+pub(super) use links::{Role, Link, Links, Shape};
+
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::end::End;
@@ -18,119 +23,6 @@ use super::faces::SurfaceVersion;
 use super::refs::{core_of, drop_ref, lend, retain, surface_face, surface_version};
 use super::search::{Walk, call_surface};
 use super::{Chain, DDSCAPS_TEXTURE, DDSCAPS_VIDEOMEMORY, DDSCAPS_ZBUFFER, Ddraw, Surface};
-
-/// 付けた面との間柄。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Role {
-    /// 同じ種類の面の輪の次の面。
-    Ring,
-    /// 違う種類の面に付いた深度の面。
-    Depth,
-    /// 違う種類の、深度でない面。
-    Apart,
-}
-
-/// 付いている面へのつなぎ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Link {
-    /// 付いている面のインターフェイス。
-    pub(super) to: u32,
-    /// 参照を持つか。
-    pub(super) counted: bool,
-    /// 間柄。
-    pub(super) role: Role,
-}
-
-/// 面に付いている面。新しく付けた順。
-#[derive(Debug, Default, Save)]
-pub(super) struct Links(Vec<Link>);
-
-impl Links {
-    /// 何も付いていない。
-    pub(super) const fn new() -> Self {
-        Self(Vec::new())
-    }
-
-    /// 全てのつなぎ。
-    pub(super) fn all(&self) -> &[Link] {
-        &self.0
-    }
-
-    /// 間柄が `role` の、一番新しいつなぎ。
-    pub(super) fn latest(&self, role: Role) -> Option<Link> {
-        for link in &self.0 {
-            if link.role == role {
-                return Some(*link);
-            }
-        }
-        None
-    }
-
-    /// 参照を持つつなぎの面。
-    pub(super) fn into_counted(self) -> Vec<u32> {
-        let mut held = Vec::new();
-        for link in self.0 {
-            if link.counted {
-                held.push(link.to);
-            }
-        }
-        held
-    }
-
-    /// 新しいつなぎを足す。
-    #[flux_rs::spec(fn(&mut Self, Link))]
-    fn join(&mut self, link: Link) {
-        self.0.insert(0, link);
-    }
-
-    /// `to` へのつなぎを外す。
-    #[flux_rs::spec(fn(&mut Self, u32))]
-    fn part(&mut self, to: u32) {
-        self.0.retain(|link| link.to != to);
-    }
-}
-
-/// 付ける組を決める、面の種類と大きさ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Shape {
-    /// DDSCAPS_TEXTURE の面か。
-    pub(super) texture: bool,
-    /// DDSCAPS_ZBUFFER の面か。
-    pub(super) depth: bool,
-    /// 幅と高さ。
-    pub(super) size: (u32, u32),
-}
-
-impl Shape {
-    /// 面 `surface` の種類と大きさ。
-    const fn of(surface: &Surface) -> Self {
-        Self { texture: surface.is(DDSCAPS_TEXTURE), depth: surface.is(DDSCAPS_ZBUFFER), size: (surface.plane.width(), surface.plane.height()) }
-    }
-
-    /// 面 `held` をこの面に付けたときの間柄。
-    ///
-    /// # 契約
-    /// - 後: 種類が同じなら輪、違えば `held` が深度の面かどうか @kani(ddraw_attached_kinds)
-    pub(super) const fn role(self, held: Self) -> Role {
-        match (self.texture == held.texture && self.depth == held.depth, held.depth) {
-            (true, _) => Role::Ring,
-            (false, true) => Role::Depth,
-            (false, false) => Role::Apart,
-        }
-    }
-
-    /// 版 `version` の AddAttachedSurface が、種類と大きさの上で、面 `held` をこの面に付けられるか。
-    ///
-    /// # 契約
-    /// - 後: 大きさが同じか、片方だけがテクスチャ。IDirectDrawSurface7 はさらに、片方だけが深度の面 @kani(ddraw_attached_kinds) @test(sake::guests ddattach::the_default_host_matches_windows)
-    pub(super) const fn takes(self, held: Self, version: SurfaceVersion) -> bool {
-        let fits = self.texture != held.texture || (self.size.0 == held.size.0 && self.size.1 == held.size.1);
-        match version {
-            SurfaceVersion::First | SurfaceVersion::Second | SurfaceVersion::Third | SurfaceVersion::Fourth => fits,
-            SurfaceVersion::Seventh => fits && self.depth != held.depth,
-        }
-    }
-}
 
 /// 面 `this` に付いている面の本体。
 ///

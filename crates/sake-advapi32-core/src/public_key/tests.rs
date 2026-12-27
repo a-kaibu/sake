@@ -4,7 +4,7 @@ use proptest::prelude::*;
 
 use sake_cng_core::Hash;
 
-use super::{Export, RsaPublic, Signed, export_request, import_flags};
+use super::{Export, RsaPublic, Signed, export_request, import_flags, wide_refused_header, wide_short_header};
 use crate::key::{Param, Refused};
 
 /// 512 ビットの鍵の並び。
@@ -56,6 +56,22 @@ fn flags() -> impl Strategy<Value = u32> {
 }
 
 proptest! {
+    /// x64 の残すバイトは、鍵の状態で断る種類の頭と、8 バイト以上の短い受け取り先の並びの頭だけ。
+    #[test]
+    fn wide_leftovers_follow_the_request(kind in prop_oneof![Just(6u32), Just(7), Just(99), any::<u32>()], flags in prop_oneof![Just(0u32), any::<u32>()], blob in proptest::collection::vec(any::<u8>(), 8..40), room in 0u32..40) {
+        let request = Export { kind, flags };
+        let refused = wide_refused_header(request);
+        prop_assert_eq!(refused.is_some(), export_request(request) == Err(Refused::KeyState));
+        if let Some(header) = refused {
+            prop_assert_eq!(u32::from(header[0]), kind);
+        }
+        let short = wide_short_header(&blob, room);
+        prop_assert_eq!(short.is_some(), room >= 8);
+        if let Some(header) = short {
+            prop_assert_eq!(&header[..], &blob[..8]);
+        }
+    }
+
     /// 取り込みの旗は 0 と CRYPT_EXPORTABLE、書き出しは旗 0 の公開鍵だけが通る。旗の誤りは鍵の種類より先に断る。
     #[test]
     fn requests_pass_only_what_was_measured(flags in flags(), kind in prop_oneof![4 => prop::sample::select(vec![6u32, 7, 99]), 1 => any::<u32>()]) {

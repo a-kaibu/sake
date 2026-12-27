@@ -27,7 +27,17 @@ impl Parser {
 
     /// 宣言の名前一つと、初めの値。
     fn one(&mut self, storage: Storage, kind: Kind) -> Result<(), Refused> {
-        let variable = self.declared(kind)?;
+        let mut variable = self.declared(kind)?;
+        variable.length = self.sized()?;
+        if variable.length.is_some() {
+            // 一様変数と段の間の配列は読まない。
+            match storage {
+                Storage::Private => self.uninitialized(false)?,
+                Storage::Constant => self.uninitialized(true)?,
+                Storage::Uniform | Storage::Varying => return Err(Refused::Type),
+                Storage::Attribute => return Err(Refused::Invalid),
+            }
+        }
         let value = if self.eat(b"=") { Some(self.initial(storage, kind)?) } else { None };
         if storage == Storage::Constant && value.is_none() {
             return Err(Refused::Invalid);

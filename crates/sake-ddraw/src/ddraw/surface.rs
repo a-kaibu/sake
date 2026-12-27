@@ -1,6 +1,11 @@
 //! 面・色表・クリッパの方法: 記述、Lock と Unlock、色のキー、色表とクリッパを付けること、
 //! 転送 (Blt・BltFast、塗りつぶし、主面への転送)、色表の色、クリッパのウィンドウ。
 
+mod data;
+mod overlay;
+pub(super) use data::{change_uniqueness_value, get_uniqueness_value, get_lod, set_lod, get_priority, set_priority, set_private_data, get_private_data, free_private_data};
+pub(super) use overlay::{initialize_surface, set_surface_desc, blt_batch, add_overlay_dirty_rect, get_overlay_position, set_overlay_position, enum_overlay_z_orders, update_overlay, update_overlay_display, update_overlay_z_order};
+
 use sake_num::{Absent, OrAbsent as _};
 use sake_raster::geom::Size;
 use sake::win::args::{ComObject, Coord, DataLength, Flags, Number, Param};
@@ -184,27 +189,6 @@ pub(super) fn get_blt_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (ComOb
 
 /// # 契約
 /// - 拒む: 面でなければ `End`
-/// - 後: 面の一意さの数 (1 から) を書いて DD_OK @test(sake::guests ddsurfq::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_uniqueness_value(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawSurface7::GetUniquenessValue";
-    let uniqueness = surface(ctx.dll(), API, this.0)?.uniqueness;
-    write_out(ctx, API, out.get(), &uniqueness.to_le_bytes())?;
-    Ok(Reply::Return(DD_OK))
-}
-
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: 一意さの数をひとつ増やして DD_OK @test(sake::guests ddsurfq::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn change_uniqueness_value(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawSurface7::ChangeUniquenessValue";
-    surface_mut(ctx.dll_mut(), API, this.0)?.rewritten();
-    Ok(Reply::Return(DD_OK))
-}
-
-/// # 契約
-/// - 拒む: 面でなければ `End`
 /// - 後: 実機どおり flags 0 なら DD_OK、他は E_INVALIDARG @test(sake::guests ddsurfq::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags)) -> Result<Reply, End>)]
 pub(super) fn page_lock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (ComObject, Flags)) -> Result<Reply, End> {
@@ -223,47 +207,6 @@ pub(super) fn page_unlock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (ComObjec
     Ok(Reply::Return(if flags.0 == 0 { DD_OK } else { E_INVALIDARG }))
 }
 
-/// LOD と Priority の共通 — テクスチャでなければ DDERR_INVALIDOBJECT、テクスチャでも実機は E_INVALIDARG。
-///
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: 実機どおりのエラー @test(sake::guests ddsurfq::the_default_host_matches_windows)
-fn lod_or_priority(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<Reply, End> {
-    let surface = surface(ctx.dll(), api, this)?;
-    // 実機: オフスクリーン面は DDERR_INVALIDOBJECT、システムメモリのテクスチャは E_INVALIDARG (ddsurfq.golden)。
-    Ok(Reply::Return(if surface.is(DDSCAPS_TEXTURE) { E_INVALIDARG } else { DDERR_INVALIDOBJECT }))
-}
-
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: 実機のエラーどおり @test(sake::guests ddsurfq::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_lod(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _out): (ComObject, Va)) -> Result<Reply, End> {
-    lod_or_priority(ctx, "IDirectDrawSurface7::GetLOD", this.0)
-}
-
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: 実機のエラーどおり @test(sake::guests ddsurfq::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Number)) -> Result<Reply, End>)]
-pub(super) fn set_lod(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _lod): (ComObject, Number)) -> Result<Reply, End> {
-    lod_or_priority(ctx, "IDirectDrawSurface7::SetLOD", this.0)
-}
-
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: 実機のエラーどおり @test(sake::guests ddsurfq::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_priority(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _out): (ComObject, Va)) -> Result<Reply, End> {
-    lod_or_priority(ctx, "IDirectDrawSurface7::GetPriority", this.0)
-}
-
-/// 実機のエラーどおり (オフスクリーンへの set は実機でクラッシュ — 測れないので同じエラーに寄せる)。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Number)) -> Result<Reply, End>)]
-pub(super) fn set_priority(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _priority): (ComObject, Number)) -> Result<Reply, End> {
-    lod_or_priority(ctx, "IDirectDrawSurface7::SetPriority", this.0)
-}
-
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 面を作った DirectDraw のインターフェイスに参照を一つ足して書いて DD_OK @test(sake::guests ddfaces::the_default_host_matches_windows) @test(sake::guests ddsurfq::the_default_host_matches_windows)
@@ -275,191 +218,10 @@ pub(super) fn get_dd_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComOb
     Ok(Reply::Return(DD_OK))
 }
 
-/// GUID を読む。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<[u8; 16], End>)]
-fn read_guid(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, key: u32) -> Result<[u8; 16], End> {
-    read_in(ctx, api, key, 16)?.try_into().map_err(|_| sake::win::state("GUID の長さ"))
-}
-
-/// # 契約
-/// - 拒む: 面でないか、持ち主や中身の寿命を変える旗なら `End`
-/// - 後: ユーザーのデータを鍵に貼り付けて DD_OK @test(sake::guests ddsurfq::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる。面は変えない
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va, DataLength, Flags)) -> Result<Reply, End>)]
-pub(super) fn set_private_data(ctx: &mut Ctx<'_, '_, Ddraw>, (this, key, data, size, flags): (ComObject, Va, Va, DataLength, Flags)) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawSurface7::SetPrivateData";
-    surface(ctx.dll(), API, this.0)?;
-    if flags.0 != 0 {
-        return Err(unsupported(API, DdrawCase::OtherFlags));
-    }
-    let key_bytes = read_guid(ctx, API, key.get())?;
-    let bytes = read_in(ctx, API, data.get(), size.0)?;
-    surface_mut(ctx.dll_mut(), API, this.0)?.private_data.insert(key_bytes, bytes);
-    Ok(Reply::Return(DD_OK))
-}
-
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: 鍵のデータと大きさを写して DD_OK。無ければ DDERR_NOTFOUND、渡された大きさが足りなければ要る大きさだけを書いて DDERR_MOREDATA @test(sake::guests ddsurfq::the_default_host_matches_windows) @test(sake::guests ddslots::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_private_data(ctx: &mut Ctx<'_, '_, Ddraw>, (this, key, out, size): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawSurface7::GetPrivateData";
-    surface(ctx.dll(), API, this.0)?;
-    let key_bytes = read_guid(ctx, API, key.get())?;
-    let Some(bytes) = surface(ctx.dll(), API, this.0)?.private_data.get(&key_bytes) else {
-        return Ok(Reply::Return(DDERR_NOTFOUND));
-    };
-    let bytes = bytes.clone();
-    let needed = u32::try_from(bytes.len()).map_err(|_| sake::win::state("面に付けたデータの大きさ"))?;
-    let room = read_word(ctx, API, size.get())?;
-    write_out(ctx, API, size.get(), &needed.to_le_bytes())?;
-    let result = private_room(needed, room);
-    if result == DD_OK {
-        write_out(ctx, API, out.get(), &bytes)?;
-    }
-    Ok(Reply::Return(result))
-}
-
 /// 面に付けた `needed` バイトのデータを、`room` バイトの場所へ写すときの戻り値。
 ///
 /// # 契約
 /// - 後: 足りれば DD_OK、足りなければ DDERR_MOREDATA @kani(ddraw_private_data_needs_room) @test(sake::guests ddsurfq::the_default_host_matches_windows)
 pub(super) const fn private_room(needed: u32, room: u32) -> u32 {
     if room < needed { DDERR_MOREDATA } else { DD_OK }
-}
-
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: 鍵のデータを外して DD_OK。無ければ 0x887600ff @test(sake::guests ddsurfq::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる。面は変えない
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn free_private_data(ctx: &mut Ctx<'_, '_, Ddraw>, (this, key): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawSurface7::FreePrivateData";
-    surface(ctx.dll(), API, this.0)?;
-    let key_bytes = read_guid(ctx, API, key.get())?;
-    if surface_mut(ctx.dll_mut(), API, this.0)?.private_data.remove(&key_bytes).is_none() {
-        return Ok(Reply::Return(DDERR_NOTFOUND));
-    }
-    Ok(Reply::Return(DD_OK))
-}
-
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: 作ってある面なので DDERR_ALREADYINITIALIZED (0x88760005) @test(sake::guests ddrest::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn initialize_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _dd, _desc): (ComObject, ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawSurface7::Initialize";
-    surface(ctx.dll(), API, this.0)?;
-    // 実機: 引数に関わらず 0x88760005 (ddrest.golden)。
-    Ok(Reply::Return(0x8876_0005))
-}
-
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: 記述の差し替えは測っていない。NULL か flags のある引数は E_INVALIDARG @test(sake::guests ddrest::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Flags)) -> Result<Reply, End>)]
-pub(super) fn set_surface_desc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, flags): (ComObject, Va, Flags)) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawSurface7::SetSurfaceDesc";
-    surface(ctx.dll(), API, this.0)?;
-    if desc.get() == 0 || flags.0 != 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    Err(unsupported(API, DdrawCase::ReplaceDescription))
-}
-
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: 実機は E_NOTIMPL (0x80004001) — 古い規格の名残 @test(sake::guests ddrest::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, DataLength, Flags)) -> Result<Reply, End>)]
-pub(super) fn blt_batch(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _batch, _count, _flags): (ComObject, Va, DataLength, Flags)) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawSurface7::BltBatch";
-    surface(ctx.dll(), API, this.0)?;
-    Ok(Reply::Return(0x8000_4001))
-}
-
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: オーバレイでない面なので E_INVALIDARG @test(sake::guests ddrest::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn add_overlay_dirty_rect(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _rect): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawSurface7::AddOverlayDirtyRect";
-    surface(ctx.dll(), API, this.0)?;
-    Ok(Reply::Return(E_INVALIDARG))
-}
-
-/// # 契約
-/// - 拒む: 面でない、書けない出力先なら `End`
-/// - 後: オーバレイでない面なので 0x88760244。x と y には 0 を書く @test(sake::guests ddrest::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 書くために借りる
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_overlay_position(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawSurface7::GetOverlayPosition";
-    surface(ctx.dll(), API, this.0)?;
-    // 実機: 失敗でも x と y に 0 を書く (ddrest.golden の gop-xy)。
-    write_out(ctx, API, x.get(), &0u32.to_le_bytes())?;
-    write_out(ctx, API, y.get(), &0u32.to_le_bytes())?;
-    Ok(Reply::Return(0x8876_0244))
-}
-
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: オーバレイでない面なので 0x88760244 @test(sake::guests ddrest::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Coord, Coord)) -> Result<Reply, End>)]
-pub(super) fn set_overlay_position(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _x, _y): (ComObject, Coord, Coord)) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawSurface7::SetOverlayPosition";
-    surface(ctx.dll(), API, this.0)?;
-    Ok(Reply::Return(0x8876_0244))
-}
-
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: 呼び返しが NULL か flags が 3 を超えれば E_INVALIDARG。オーバレイの無い列挙は一度も呼ばず DD_OK @test(sake::guests ddrest::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Param, Va)) -> Result<Reply, End>)]
-pub(super) fn enum_overlay_z_orders(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, _context, callback): (ComObject, Flags, Param, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawSurface7::EnumOverlayZOrders";
-    surface(ctx.dll(), API, this.0)?;
-    // 実機: flags 4 は E_INVALIDARG (ddrest.golden)。0 から 3 が正しい範囲。
-    if callback.get() == 0 || flags.0 > 3 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    // オーバレイの面はまだ無い — 一度も呼ばず DD_OK。
-    Ok(Reply::Return(DD_OK))
-}
-
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: 引数の NULL は E_INVALIDARG @test(sake::guests ddrest::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ComObject, ComObject, ComObject, Flags, Va)) -> Result<Reply, End>)]
-pub(super) fn update_overlay(ctx: &mut Ctx<'_, '_, Ddraw>, (this, src, dst, _dstsurf, flags, _fx): (ComObject, ComObject, ComObject, ComObject, Flags, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawSurface7::UpdateOverlay";
-    surface(ctx.dll(), API, this.0)?;
-    if src.0 == 0 || dst.0 == 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    let _ = flags;
-    Err(unsupported(API, DdrawCase::OverlayInUse))
-}
-
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG @test(sake::guests ddrest::the_default_host_matches_windows) @test(sake::guests ddslots::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags)) -> Result<Reply, End>)]
-pub(super) fn update_overlay_display(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (ComObject, Flags)) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawSurface7::UpdateOverlayDisplay";
-    let video = surface(ctx.dll(), API, this.0)?.is(DDSCAPS_VIDEOMEMORY);
-    Ok(Reply::Return(match (flags.0, video) {
-        (0, true) => DD_OK,
-        (0, false) => E_NOTIMPL,
-        (1.., _) => E_INVALIDARG,
-    }))
-}
-
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: オーバレイでない面なので 0x88760244 @test(sake::guests ddrest::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, ComObject)) -> Result<Reply, End>)]
-pub(super) fn update_overlay_z_order(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _flags, _ref): (ComObject, Flags, ComObject)) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawSurface7::UpdateOverlayZOrder";
-    surface(ctx.dll(), API, this.0)?;
-    Ok(Reply::Return(0x8876_0244))
 }

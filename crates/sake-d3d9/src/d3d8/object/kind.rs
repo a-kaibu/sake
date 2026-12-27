@@ -3,6 +3,7 @@
 use sake::guest::Va;
 use sake_d3d9_core::common::{Dirty, Guid};
 use sake_d3d9_core::d3d8::lock::{Latch, Latching};
+use sake_d3d9_core::d3d8::surfaces::Handing;
 use sake_d3d9_core::common::lives::{Refused, Remains};
 use sake_d3d9_core::common::table::{Counting, Table};
 use sake_d3d9_core::d3d8::bound::{Bindable, Binding};
@@ -153,6 +154,29 @@ impl Latching for Kind {
         match self {
             Kind::Texture(texture) => Some(&mut texture.dirty),
             Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Surface(_) | Kind::Level(_) | Kind::Volume(_) | Kind::Vertices(_) | Kind::Indices(_) => None,
+        }
+    }
+}
+
+impl Handing for Kind {
+    fn handed(&self, index: usize) -> Option<u32> {
+        match self {
+            Kind::Texture(texture) => texture.handed.get(&index).copied(),
+            Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Surface(_) | Kind::Level(_) | Kind::Volume(_) | Kind::Vertices(_) | Kind::Indices(_) => None,
+        }
+    }
+
+    fn device_backs(&self) -> Option<&[u32]> {
+        match self {
+            Kind::Device(device) => Some(&device.chain.backs),
+            Kind::Factory | Kind::Chain(_) | Kind::Surface(_) | Kind::Texture(_) | Kind::Level(_) | Kind::Volume(_) | Kind::Vertices(_) | Kind::Indices(_) => None,
+        }
+    }
+
+    fn chain_backs(&self) -> Option<&[u32]> {
+        match self {
+            Kind::Chain(chain) => Some(&chain.backs),
+            Kind::Factory | Kind::Device(_) | Kind::Surface(_) | Kind::Texture(_) | Kind::Level(_) | Kind::Volume(_) | Kind::Vertices(_) | Kind::Indices(_) => None,
         }
     }
 }

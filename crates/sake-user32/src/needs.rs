@@ -715,9 +715,9 @@ pub(super) fn text_order(first: &[u8], second: &[u8], code_page: sake::run::Code
 /// - 拒む: kernel32 の `read_path_in` の拒む名前、ゲストへ誤りを返す名前 (Windows で測っていない) なら `End`
 /// - 後: 道筋。読めない名前は呼び出し元のスレッドの access violation の答え @test(sake::guests curfile::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 名前を読む途中の kome の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<HostPath, sake::win::Reply>, End>)]
-pub(super) fn cursor_path(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32) -> Result<Result<HostPath, sake::win::Reply>, End> {
-    match sake_kernel32::folders::read_path_in(&mut ctx.base(), api, name, Chars::Ansi)? {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, Chars) -> Result<Result<HostPath, sake::win::Reply>, End>)]
+pub(super) fn cursor_path(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32, chars: Chars) -> Result<Result<HostPath, sake::win::Reply>, End> {
+    match sake_kernel32::folders::read_path_in(&mut ctx.base(), api, name, chars)? {
         Named::Path(path) => Ok(Ok(path)),
         Named::Raise(reply) => Ok(Err(reply)),
         Named::Fail(_) => Err(sake::win::api::unsupported(api, crate::cases::User32Case::UnmeasuredCursorFileName)),

@@ -1,0 +1,25 @@
+init=0x00000001
+# popup.named
+  message=0x0000031a
+set=0x00000000 error=0x000004d2
+# popup.null
+  message=0x0000031a
+set=0x00000000 error=0x000004d2
+# owned.named
+  message=0x0000031a
+set=0x00000000 error=0x000004d2
+# tooltip.named
+set=0x00000000 error=0x00000578
+# in WM_CREATE
+  message=0x00000081
+  message=0x00000083
+  message=0x00000001
+  message=0x00000005
+  message=0x00000003
+popup=0x00000001
+popup.owned=0x00000001
+  message=0x00000055
+  message=0x00000129
+tip=0x00000001
+tip.owned=0x00000001
+nested=0x00000001
