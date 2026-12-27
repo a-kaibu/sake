@@ -1,8 +1,9 @@
 //! 要素ごとの整数の命令の実行。失敗しない。
 
+use sake_isa::Operands;
 use crate::bits::{low64, wide128};
 use crate::inst::{AddSub, Lane, Second, Shape, Vector, VectorLogic};
-use crate::simd::{binary, get, high_half, long, narrow, put, shift, splat, unary, widen, widened};
+use crate::simd::{Changed, Sources, binary, get, high_half, long, narrow, put, shift, splat, unary, widen, widened};
 use crate::state::{Cpu, Vreg};
 
 /// 要素を下から順に `element` で作った値。余りは 0。
@@ -44,19 +45,19 @@ pub(super) const fn half(high: bool, value: u128) -> u128 {
 
 /// 書き込み先と二つのオペランドの、同じ位置の要素から作った値を `rd` に書く。
 #[flux_rs::spec(fn(&mut Cpu, Shape, (Vreg, Vreg, Second), F))]
-pub(super) fn lanewise<F: FnMut((u64, u64, u64)) -> u64>(cpu: &mut Cpu, shape: Shape, (rd, rn, rm): (Vreg, Vreg, Second), mut op: F) {
+pub(super) fn lanewise<F: FnMut(Sources) -> u64>(cpu: &mut Cpu, shape: Shape, (rd, rn, rm): (Vreg, Vreg, Second), mut op: F) {
     let (d, n, m) = (cpu.vector(rd), cpu.vector(rn), second(cpu, shape.lane, rm));
     let of = |value, index| get(value, shape.lane, index);
-    cpu.set_vector(rd, build(shape, |index| op((of(d, index), of(n, index), of(m, index)))));
+    cpu.set_vector(rd, build(shape, |index| op(Sources { old: of(d, index), n: of(n, index), m: of(m, index) })));
 }
 
 /// 二つのオペランドをつないだ並びの、隣どうしの要素から作った値を `rd` に書く。
 #[flux_rs::spec(fn(&mut Cpu, Shape, (Vreg, Vreg, Vreg), F))]
-pub(super) fn pairwise<F: FnMut((u64, u64, u64)) -> u64>(cpu: &mut Cpu, shape: Shape, (rd, rn, rm): (Vreg, Vreg, Vreg), mut op: F) {
+pub(super) fn pairwise<F: FnMut(Sources) -> u64>(cpu: &mut Cpu, shape: Shape, (rd, rn, rm): (Vreg, Vreg, Vreg), mut op: F) {
     let (n, m) = (cpu.vector(rn), cpu.vector(rm));
     let value = build(shape, |index| {
         let at = index.wrapping_mul(2);
-        op((0, joined(shape, n, m, at), joined(shape, n, m, at.wrapping_add(1))))
+        op(Sources { old: 0, n: joined(shape, n, m, at), m: joined(shape, n, m, at.wrapping_add(1)) })
     });
     cpu.set_vector(rd, value);
 }
@@ -81,7 +82,7 @@ pub(super) fn execute(cpu: &mut Cpu, inst: Vector) {
             let n = cpu.vector(rn);
             let mut value = get(n, shape.lane, 0);
             for index in 1..shape.count {
-                value = binary(op, signed, shape.lane, (0, value, get(n, shape.lane, index)), &mut status);
+                value = binary(op, signed, shape.lane, Sources { old: 0, n: value, m: get(n, shape.lane, index) }, &mut status);
             }
             cpu.set_vector(rd, wide128(value));
         }
@@ -89,7 +90,7 @@ pub(super) fn execute(cpu: &mut Cpu, inst: Vector) {
             let n = cpu.vector(rn);
             let mut value = 0;
             for index in 0..shape.count {
-                value = widened(AddSub::Add, signed, shape.lane, value, get(n, shape.lane, index));
+                value = widened(AddSub::Add, signed, shape.lane, Operands { a: value, b: get(n, shape.lane, index) });
             }
             cpu.set_vector(rd, wide128(value));
         }
@@ -99,21 +100,21 @@ pub(super) fn execute(cpu: &mut Cpu, inst: Vector) {
             let value = build(to, |index| {
                 let at = index.wrapping_mul(2);
                 let base = if accumulate { get(d, to.lane, index) } else { 0 };
-                let first = widened(AddSub::Add, signed, shape.lane, base, get(n, shape.lane, at));
-                widened(AddSub::Add, signed, shape.lane, first, get(n, shape.lane, at.wrapping_add(1)))
+                let first = widened(AddSub::Add, signed, shape.lane, Operands { a: base, b: get(n, shape.lane, at) });
+                widened(AddSub::Add, signed, shape.lane, Operands { a: first, b: get(n, shape.lane, at.wrapping_add(1)) })
             });
             cpu.set_vector(rd, value);
         }
         Vector::Unary { op, shape, rd, rn } => {
             let (d, n) = (cpu.vector(rd), cpu.vector(rn));
             let of = |value, index| get(value, shape.lane, index);
-            let value = build(shape, |index| unary(op, shape.lane, of(d, index), of(n, index), &mut status));
+            let value = build(shape, |index| unary(op, shape.lane, Changed { old: of(d, index), n: of(n, index) }, &mut status));
             cpu.set_vector(rd, value);
         }
         Vector::Shift { op, amount, shape, rd, rn } => {
             let (d, n) = (cpu.vector(rd), cpu.vector(rn));
             let of = |value, index| get(value, shape.lane, index);
-            let value = build(shape, |index| shift(op, amount, shape.lane, of(d, index), of(n, index), &mut status));
+            let value = build(shape, |index| shift(op, amount, shape.lane, Changed { old: of(d, index), n: of(n, index) }, &mut status));
             cpu.set_vector(rd, value);
         }
         Vector::Narrow { saturate, round, amount, shape, high, rd, rn } => {
@@ -125,7 +126,7 @@ pub(super) fn execute(cpu: &mut Cpu, inst: Vector) {
         Vector::NarrowHigh { op, round, shape, high, rd, rn, rm } => {
             let (n, m) = (cpu.vector(rn), cpu.vector(rm));
             let of = |value, index| get(value, shape.lane.doubled(), index);
-            let value = build(shape, |index| high_half(op, round, shape.lane, of(n, index), of(m, index)));
+            let value = build(shape, |index| high_half(op, round, shape.lane, Operands { a: of(n, index), b: of(m, index) }));
             set_narrow(cpu, rd, high, value);
         }
         Vector::Widen { signed, amount, shape, high, rd, rn } => {
@@ -137,13 +138,13 @@ pub(super) fn execute(cpu: &mut Cpu, inst: Vector) {
             let (d, n, m) = (cpu.vector(rd), half(high, cpu.vector(rn)), half(high, second(cpu, shape.lane, rm)));
             let to = doubled(shape);
             let of = |value, index| get(value, shape.lane, index);
-            let value = build(to, |index| long(op, signed, shape.lane, (get(d, to.lane, index), of(n, index), of(m, index)), &mut status));
+            let value = build(to, |index| long(op, signed, shape.lane, Sources { old: get(d, to.lane, index), n: of(n, index), m: of(m, index) }, &mut status));
             cpu.set_vector(rd, value);
         }
         Vector::Wide { op, signed, shape, high, rd, rn, rm } => {
             let (n, m) = (cpu.vector(rn), half(high, cpu.vector(rm)));
             let to = doubled(shape);
-            let value = build(to, |index| widened(op, signed, shape.lane, get(n, to.lane, index), get(m, shape.lane, index)));
+            let value = build(to, |index| widened(op, signed, shape.lane, Operands { a: get(n, to.lane, index), b: get(m, shape.lane, index) }));
             cpu.set_vector(rd, value);
         }
     }

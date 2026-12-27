@@ -75,7 +75,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 25
 
 [component.sake-atspi]
 about = "アクセシビリティ (AT-SPI) のバスと登録先。ソケットは知らない"

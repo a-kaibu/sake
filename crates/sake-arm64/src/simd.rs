@@ -2,6 +2,7 @@
 //!
 //! 要素の値は、符号の有無に従って読んだ整数 (`i128`) として正確に計算し、最後に要素の幅へ切り詰めるか飽和させる。
 
+use sake_isa::Operands;
 use crate::bits::{low32, low64, ones, sign_extend, signed128, wide, wide128};
 use crate::fp::{Status, integer_reciprocal, integer_root};
 use crate::inst::{AddSub, Lane, LaneOp, LaneUnary, LongOp, Saturate, ShiftOp, ZeroTest};
@@ -135,12 +136,32 @@ const fn shift_by((round, saturates): (bool, bool), signed: bool, lane: Lane, va
     }
 }
 
+/// 二つの入力を取る演算の要素。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sources {
+    /// 書き込み先の元の要素。
+    pub old: u64,
+    /// 一つ目の入力。
+    pub n: u64,
+    /// 二つ目の入力。
+    pub m: u64,
+}
+
+/// 一つの入力を取る演算の要素。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Changed {
+    /// 書き込み先の元の要素。
+    pub old: u64,
+    /// 入力。
+    pub n: u64,
+}
+
 /// 要素ごとの演算。`old` は書き込み先の元の要素。
 ///
 /// # 契約
 /// - 後: 幅 `lane` の結果。飽和したら QC が積もる @test(integer_lanes_match_wide_arithmetic)
-#[flux_rs::spec(fn(LaneOp, bool, Lane, (u64, u64, u64), &mut Status) -> u64)]
-pub const fn binary(op: LaneOp, signed: bool, lane: Lane, (old, n, m): (u64, u64, u64), status: &mut Status) -> u64 {
+#[flux_rs::spec(fn(LaneOp, bool, Lane, Sources, &mut Status) -> u64)]
+pub const fn binary(op: LaneOp, signed: bool, lane: Lane, Sources { old, n, m }: Sources, status: &mut Status) -> u64 {
     let (a, b) = (integer(signed, lane, n), integer(signed, lane, m));
     let base = integer(signed, lane, old);
     let value = match op {
@@ -176,8 +197,8 @@ pub const fn binary(op: LaneOp, signed: bool, lane: Lane, (old, n, m): (u64, u64
 ///
 /// # 契約
 /// - 後: 二倍の幅の結果。飽和したら QC が積もる @test(integer_lanes_match_wide_arithmetic)
-#[flux_rs::spec(fn(LongOp, bool, Lane, (u64, u64, u64), &mut Status) -> u64)]
-pub const fn long(op: LongOp, signed: bool, lane: Lane, (old, n, m): (u64, u64, u64), status: &mut Status) -> u64 {
+#[flux_rs::spec(fn(LongOp, bool, Lane, Sources, &mut Status) -> u64)]
+pub const fn long(op: LongOp, signed: bool, lane: Lane, Sources { old, n, m }: Sources, status: &mut Status) -> u64 {
     let (a, b) = (integer(signed, lane, n), integer(signed, lane, m));
     let result = lane.doubled();
     let base = integer(signed, result, old);
@@ -211,7 +232,7 @@ const fn add_or_sub(op: AddSub, a: i128, b: i128) -> i128 {
 /// # 契約
 /// - 後: 二倍の幅の結果 @test(integer_lanes_match_wide_arithmetic)
 #[must_use]
-pub const fn widened(op: AddSub, signed: bool, lane: Lane, n: u64, m: u64) -> u64 {
+pub const fn widened(op: AddSub, signed: bool, lane: Lane, Operands { a: n, b: m }: Operands<u64>) -> u64 {
     let result = lane.doubled();
     cut(result, add_or_sub(op, integer(signed, result, n), integer(signed, lane, m)))
 }
@@ -221,7 +242,7 @@ pub const fn widened(op: AddSub, signed: bool, lane: Lane, n: u64, m: u64) -> u6
 /// # 契約
 /// - 後: 幅 `lane` の結果 (`round` なら、落ちるビットの最上位を足してから取る) @test(integer_lanes_match_wide_arithmetic)
 #[must_use]
-pub const fn high_half(op: AddSub, round: bool, lane: Lane, n: u64, m: u64) -> u64 {
+pub const fn high_half(op: AddSub, round: bool, lane: Lane, Operands { a: n, b: m }: Operands<u64>) -> u64 {
     let source = lane.doubled();
     cut(lane, right(add_or_sub(op, integer(false, source, n), integer(false, source, m)), lane.bits(), round))
 }
@@ -254,8 +275,8 @@ pub const fn widen(signed: bool, amount: u32, lane: Lane, n: u64) -> u64 {
 ///
 /// # 契約
 /// - 後: 幅 `lane` の結果。飽和したら QC が積もる @test(integer_lanes_match_wide_arithmetic)
-#[flux_rs::spec(fn(ShiftOp, u32, Lane, u64, u64, &mut Status) -> u64)]
-pub const fn shift(op: ShiftOp, amount: u32, lane: Lane, old: u64, n: u64, status: &mut Status) -> u64 {
+#[flux_rs::spec(fn(ShiftOp, u32, Lane, Changed, &mut Status) -> u64)]
+pub const fn shift(op: ShiftOp, amount: u32, lane: Lane, Changed { old, n }: Changed, status: &mut Status) -> u64 {
     let plain = integer(false, lane, n);
     match op {
         ShiftOp::Right { signed, round, accumulate } => {
@@ -278,8 +299,8 @@ pub const fn shift(op: ShiftOp, amount: u32, lane: Lane, old: u64, n: u64, statu
 ///
 /// # 契約
 /// - 後: 幅 `lane` の結果。飽和したら QC が積もる @test(unary_lanes_match_a_bit_by_bit_model)
-#[flux_rs::spec(fn(LaneUnary, Lane, u64, u64, &mut Status) -> u64)]
-pub const fn unary(op: LaneUnary, lane: Lane, old: u64, n: u64, status: &mut Status) -> u64 {
+#[flux_rs::spec(fn(LaneUnary, Lane, Changed, &mut Status) -> u64)]
+pub const fn unary(op: LaneUnary, lane: Lane, Changed { old, n }: Changed, status: &mut Status) -> u64 {
     let value = integer(true, lane, n);
     // 要素を 64 ビットの一番上へ寄せた値。
     let unused = 64u32.wrapping_sub(lane.bits());
