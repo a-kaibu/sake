@@ -24,9 +24,12 @@ pub struct Endpoints {
     /// プロセスで OleInitialize を呼んだことがある。
     #[save(1)]
     pub used: bool,
-    /// 先をマーシャリングしたことがある (最後の CoUninitialize が最後のエラーを 0 にする)。
+    /// 先をマーシャリングしたことがある。
     #[save(4)]
     pub marshaled: bool,
+    /// マーシャリングの後で COM を終えたことがある (その後の最後の CoUninitialize は最後のエラーを 0 にする)。
+    #[save(5)]
+    pub ended: bool,
     /// 最後に振った番号。
     #[save(2)]
     last: u32,

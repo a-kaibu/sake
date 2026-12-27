@@ -935,6 +935,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 list { 1 u32, 2 `sake::win::ole32::dragdrop::Held`, },
   4 bool,
+  5 bool,
 };
 `sake::win::ole32::dragdrop::Held` = {
   1 { 1 u32, 2 nonzero u32, 3 u64, },
