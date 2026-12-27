@@ -1,5 +1,7 @@
 //! ゲストのメモリの、語の並びの読み書き。usp10 の関数は、読めない引数と書けない出力先を測っていないので断る。
 
+use sake::win::state;
+use sake_usp10_core::places::array_len;
 use super::Usp10;
 use sake::end::End;
 use sake::guest::Va;
@@ -22,7 +24,7 @@ fn read_values<const N: usize>(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, 
     if count == 0 {
         return Ok(Vec::new());
     }
-    let len = usize::try_from(count).ok().and_then(|count| count.checked_mul(N)).ok_or(unsupported(api, Usp10Case::UnreadableArgs))?;
+    let len = array_len::<N>(count).ok_or(unsupported(api, Usp10Case::UnreadableArgs))?;
     let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(at), len).or_unsupported(api, Usp10Case::UnreadableArgs)?;
     Ok(bytes.as_chunks::<N>().0.to_vec())
 }
@@ -53,6 +55,21 @@ pub(super) fn read_text_bytes(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, a
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, u32, u32) -> Result<Vec<u16>, End>)]
 pub(super) fn read_units(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, at: u32, count: u32) -> Result<Vec<u16>, End> {
     Ok(read_values::<2>(ctx, api, at, count)?.into_iter().map(u16::from_le_bytes).collect())
+}
+
+/// `at` の 16 ビットの値。
+///
+/// # 契約
+/// - 拒む: [`read_values`] の拒むもの
+/// - 後: その番地の値 @test(sake::guests uspmath::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, u32) -> Result<u16, End>)]
+pub(super) fn read_unit(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, at: u32) -> Result<u16, End> {
+    let units = read_units(ctx, api, at, 1)?;
+    Ok(*units.first().ok_or(state("読んだ 16 ビットの値"))?)
 }
 
 /// `at` からの `count` 個の、符号の付いた 32 ビットの値。

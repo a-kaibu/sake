@@ -285,3 +285,15 @@ mod bands {
         }
     }
 }
+
+proptest! {
+    /// 原点を変えた長方形は大きさが同じで、左上が原点からの差。
+    #[test]
+    fn a_relative_rect_keeps_its_size(left in -100i32..100, top in -100i32..100, width in 0i32..100, height in 0i32..100, x in -100i32..100, y in -100i32..100) {
+        let rect = Rect { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
+        let found = rect.relative_to(Point { x, y });
+        let expected = (left >= x && top >= y).then(|| (left.abs_diff(x), top.abs_diff(y)));
+        prop_assert_eq!(found.map(|part| (part.left, part.top)), expected);
+        prop_assert!(found.is_none_or(|part| (part.right.abs_diff(part.left), part.bottom.abs_diff(part.top)) == rect.size()));
+    }
+}
