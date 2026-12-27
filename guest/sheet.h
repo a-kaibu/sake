@@ -265,7 +265,7 @@ static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
     int now = script[step++];
     (void)message;
     (void)time;
-#ifdef STOP_AT_TICK
+#if defined(STOP_AT_TICK) || defined(WATCH_CLOSE)
     watching = FALSE;
 #endif
     put(" tick ");
@@ -282,7 +282,21 @@ static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
         ExitProcess(42);
 #endif
     }
-    if (now >= 100) {
+    if (now >= 200) {
+        /* 押しボタンが押されたのと同じ WM_COMMAND (BN_CLICKED) */
+#ifdef WATCH_CLOSE
+        watching = TRUE;
+#endif
+        put("  command ");
+        number(now - 200);
+        put("\r\n");
+        put("  answered ");
+        what((DWORD)SendMessageA(sheet, 0x111, (WPARAM)(now - 200), (LPARAM)GetDlgItem(sheet, now - 200)));
+        error();
+    } else if (now >= 100) {
+#ifdef WATCH_CLOSE
+        watching = TRUE;
+#endif
         if (now == 199) {
             veto = (int)ask(HWNDTOINDEX, (WPARAM)ask(CURRENTPAGE, 0, 0), 0);
         } else if (now == 198) {
