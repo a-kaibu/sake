@@ -53,11 +53,11 @@ impl Stack<'_, '_> {
     /// 次の引数を、引数一つの幅で読む。
     #[flux_rs::sig(fn(&mut Self) -> Result<Result<u64, Reply>, End>)]
     pub(super) fn word(&mut self) -> Result<Result<u64, Reply>, End> {
-        let (word, len) = match self.width {
-            Word::Narrow => (abi::read_value::<u32>(self.process, self.env, self.slot).or_raise(self.at)?.map(u64::from), 4),
-            Word::Wide => (abi::read_value::<u64>(self.process, self.env, self.slot).or_raise(self.at)?, 8),
+        let (word, next) = match self.width {
+            Word::Narrow => (abi::read_value::<u32>(self.process, self.env, self.slot).or_raise(self.at)?.map(u64::from), self.slot.wrapping_add(4)),
+            Word::Wide => (abi::read_value::<u64>(self.process, self.env, self.slot).or_raise(self.at)?, self.slot.wrapping_add(8)),
         };
-        self.slot = self.slot.wrapping_add(len);
+        self.slot = next;
         Ok(word)
     }
 
