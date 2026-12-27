@@ -1,6 +1,7 @@
 //! shell32 が他の DLL とプロセス全体に頼むこと。shell32 の処理の関数が自分の状態 ([`super::Shell32`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake::win::portable::SecurityIn;
 use sake_user32::User;
 use sake::end::End;
 use sake::pe::Key;
@@ -139,7 +140,7 @@ pub(super) fn read_units(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, name
 /// - 拒む: [`sake_kernel32::folders::tree::check_security`] の拒むもの
 /// - 後: NULL か記述子の無い属性なら `Ok(())` @test(sake::guests shmkdir::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32) -> Result<(), End>)]
-pub(super) fn check_security(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, security: u32) -> Result<(), End> {
+pub(super) fn check_security(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, security: SecurityIn) -> Result<(), End> {
     sake_kernel32::folders::tree::check_security(&mut ctx.base(), api, security)
 }
 

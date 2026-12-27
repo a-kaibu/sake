@@ -68,9 +68,9 @@ pub fn refused(api: &'static str, error: PathError) -> End {
 /// # 契約
 /// - 拒む: [`security::plain_security`] の拒むもの
 /// - 後: NULL か記述子の無い属性なら `Ok(())` @test(sake::guests shmkdir::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<(), End>)]
-pub fn check_security(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: u32) -> Result<(), End> {
-    crate::folders::security::plain_security(ctx, api, SecurityIn::narrow(Va::new(security)))
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, SecurityIn) -> Result<(), End>)]
+pub fn check_security(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: SecurityIn) -> Result<(), End> {
+    crate::folders::security::plain_security(ctx, api, security)
 }
 
 /// A 版の関数 `api` の、MAX_PATH より長くてもよい名前を読んで単位にする (imagehlp の道筋を扱う関数)。

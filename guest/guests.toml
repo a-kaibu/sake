@@ -10577,6 +10577,43 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "x64cmdargv"
+about = "guest/cmdargv.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64shpaths"
+about = "guest/shpaths.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64shlocs"
+about = "guest/shlocs.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64shmkdir"
+about = "guest/shmkdir.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64shellwide"
+about = "x64 から呼ぶ shell32 の、ポインタの幅で変わる引数と答えを持つ関数のゲスト (`guest/x64shellwide.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64guid"
 about = "x64 のアプリが読む機械の識別子 MachineGuid のゲスト (`guest/x64guid.c`)。"
 golden = true

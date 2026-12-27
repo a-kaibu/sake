@@ -23,7 +23,7 @@ mod proofs;
 
 /// アイコンを取り出す関数。
 pub static APIS: [Api; 1] = [
-    api!(Shell32, "ExtractIconA", extract_icon_a),
+    api!(Shell32, "ExtractIconA", portable extract_icon_a),
 ];
 
 /// 関数の名前。

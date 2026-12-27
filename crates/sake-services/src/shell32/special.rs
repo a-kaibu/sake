@@ -21,9 +21,9 @@ use sake::guest::Va;
 
 /// 特別なフォルダーの関数。
 pub static APIS: [Api; 3] = [
-    api!(Shell32, "IsUserAnAdmin", is_user_an_admin),
-    api!(Shell32, "SHGetSpecialFolderPathA", sh_get_special_folder_path_a, loads FolderPath),
-    api!(Shell32, "SHGetSpecialFolderPathW", sh_get_special_folder_path_w, loads FolderPath),
+    api!(Shell32, "IsUserAnAdmin", portable is_user_an_admin),
+    api!(Shell32, "SHGetSpecialFolderPathA", portable sh_get_special_folder_path_a, loads FolderPath),
+    api!(Shell32, "SHGetSpecialFolderPathW", portable sh_get_special_folder_path_w, loads FolderPath),
 ];
 
 /// `SHGetSpecialFolderPath(持ち主, 入れ物, CSIDL, fCreate)` の引数。

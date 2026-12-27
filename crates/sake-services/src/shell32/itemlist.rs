@@ -9,6 +9,7 @@
 //!
 //! 項目の形は [`sake_shell32_core::itemlist`]。
 
+use sake::win::portable::WordOut;
 use sake::win::args::Hwnd;
 use sake::win::args::{Csidl, Flags};
 use crate::shell32::cases::Shell32Case;
@@ -27,11 +28,11 @@ use sake_shell32_core::folders::{Asked, Folder};
 
 /// ITEMIDLIST の関数。
 pub static APIS: [Api; 5] = [
-    api!(Shell32, "SHGetSpecialFolderLocation", sh_get_special_folder_location, loads FolderList),
-    api!(Shell32, "SHGetFolderLocation", sh_get_folder_location, loads FolderList),
-    api!(Shell32, "SHGetPathFromIDListA", sh_get_path_from_id_list_a),
-    api!(Shell32, "SHGetPathFromIDListW", sh_get_path_from_id_list_w),
-    api!(Shell32, "ILFree", il_free),
+    api!(Shell32, "SHGetSpecialFolderLocation", portable sh_get_special_folder_location, loads FolderList),
+    api!(Shell32, "SHGetFolderLocation", portable sh_get_folder_location, loads FolderList),
+    api!(Shell32, "SHGetPathFromIDListA", portable sh_get_path_from_id_list_a),
+    api!(Shell32, "SHGetPathFromIDListW", portable sh_get_path_from_id_list_w),
+    api!(Shell32, "ILFree", portable il_free),
 ];
 
 /// E_INVALIDARG。
@@ -44,12 +45,12 @@ const MOST_ITEMS: usize = 16;
 /// # 契約
 /// - 拒む: 取れないヒープ、ブロックの大きさにできない `bytes`、書けないブロックか出力先なら `End`
 /// - 後: 出力先の番地のブロックが `bytes` を持つ @test(sake::guests shfolder::the_default_host_matches_windows) @test(sake::guests folderw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, &[u8], Va) -> Result<(), End>)]
-pub(super) fn give(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, bytes: &[u8], out: Va) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, &[u8], WordOut) -> Result<(), End>)]
+pub(super) fn give(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, bytes: &[u8], out: WordOut) -> Result<(), End> {
     let len = u32::try_from(bytes.len()).map_err(|_| unsupported(api, Shell32Case::HeapExhausted))?;
     let block = ctx.heap_alloc(len)?.ok_or(unsupported(api, Shell32Case::HeapExhausted))?;
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), bytes).or_unsupported(api, Shell32Case::UnwritableBuffer)?;
-    abi::write_u32(ctx.process(), ctx.env(), out, block).or_unsupported(api, Shell32Case::UnwritableOut)
+    abi::write_bytes(ctx.process(), ctx.env(), out.at(), &out.encoded(block)).or_unsupported(api, Shell32Case::UnwritableOut)
 }
 
 /// `folder` (`None` はコンピューターかネットワーク) の ITEMIDLIST の形。`documents` は文書のフォルダーの道筋。
@@ -66,7 +67,7 @@ fn shown_of(folder: Option<Folder>, network: bool, documents: &str) -> Shown<'_>
 /// - 拒む: CSIDL_FLAG_CREATE の他の旗、測っていない番号、取れないヒープ、書けない出力先は `End`
 /// - 後: 知らない番号は `out` に NULL を書いて E_INVALIDARG。他は ITEMIDLIST を置き、最後のエラーは作る指定なら ERROR_ALREADY_EXISTS、
 ///   番号の初めての問い合わせなら 0、以後は ERROR_NO_TOKEN @test(sake::guests shpaths::the_default_host_matches_windows) @test(sake::guests shlocs::the_default_host_matches_windows) @test(sake::guests shfolder::the_default_host_matches_windows)
-fn locate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, csidl: u32, out: Va) -> Result<Reply, End> {
+fn locate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, csidl: u32, out: WordOut) -> Result<Reply, End> {
     let (number, flags) = split_csidl(csidl);
     if flags & !CREATE != 0 {
         return Err(unsupported(api, Shell32Case::FolderFlags));
@@ -76,7 +77,7 @@ fn locate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, csidl: u32, out: Va
         if !UNKNOWN_NUMBERS.contains(&number) {
             return Err(unsupported(api, Shell32Case::UnmeasuredFolder));
         }
-        abi::write_u32(ctx.process(), ctx.env(), out, 0).or_unsupported(api, Shell32Case::UnwritableOut)?;
+        abi::write_bytes(ctx.process(), ctx.env(), out.at(), &out.encoded(0)).or_unsupported(api, Shell32Case::UnwritableOut)?;
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let documents = Folder::Documents.path();
@@ -99,9 +100,9 @@ fn locate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, csidl: u32, out: Va
 /// # 契約
 /// - 拒む: [`locate`] の拒むもの
 /// - 後: 出力先が NULL なら E_INVALIDARG (最後のエラーは変えない)。他は [`locate`] @test(sake::guests shfolder::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hwnd, Csidl, Va)) -> Result<Reply, End>)]
-fn sh_get_special_folder_location(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, folder, out): (Hwnd, Csidl, Va)) -> Result<Reply, End> {
-    if out.get() == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hwnd, Csidl, WordOut)) -> Result<Reply, End>)]
+fn sh_get_special_folder_location(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, folder, out): (Hwnd, Csidl, WordOut)) -> Result<Reply, End> {
+    if out.at().get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     locate(ctx, "SHGetSpecialFolderLocation", folder.0, out)
@@ -112,13 +113,13 @@ fn sh_get_special_folder_location(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, folde
 /// # 契約
 /// - 拒む: NULL でないトークン、0 と 1 の他の予約の値、NULL の出力先、[`locate`] の拒むもの
 /// - 後: [`locate`] (予約の値は見ない、guest/shpaths.golden) @test(sake::guests shpaths::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hwnd, Csidl, KernelHandle, Flags, Va)) -> Result<Reply, End>)]
-fn sh_get_folder_location(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, folder, token, reserved, out): (Hwnd, Csidl, KernelHandle, Flags, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hwnd, Csidl, KernelHandle, Flags, WordOut)) -> Result<Reply, End>)]
+fn sh_get_folder_location(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, folder, token, reserved, out): (Hwnd, Csidl, KernelHandle, Flags, WordOut)) -> Result<Reply, End> {
     const API: &str = "SHGetFolderLocation";
     if token.0 != 0 {
         return Err(unsupported(API, Shell32Case::FolderToken));
     }
-    if reserved.0 > 1 || out.get() == 0 {
+    if reserved.0 > 1 || out.at().get() == 0 {
         return Err(unsupported(API, Shell32Case::FolderFlags));
     }
     locate(ctx, API, folder.0, out)

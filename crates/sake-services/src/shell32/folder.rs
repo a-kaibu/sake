@@ -8,6 +8,7 @@
 //!   E_INVALIDARG で、入れ物にも最後のエラーにも触れない。道筋の無い CSIDL_DRIVES は E_FAIL と最後のエラー 0 (guest/shdir.golden)。
 //! - どの問い合わせがどの組を覚えさせるかは、全ての組を新しいプロセスで測った (guest/oncepairs.golden・guest/oncemarks.golden)。
 
+use sake::win::portable::WordOut;
 use sake::win::handles::Handle as KernelHandle;
 use sake::win::args::Hwnd;
 use sake::win::args::{Csidl, Flags};
@@ -25,8 +26,8 @@ use sake_shell32_core::itemlist::split_csidl;
 
 /// 特別なフォルダーの関数。
 pub static APIS: [Api; 3] = [
-    api!(Shell32, "SHGetFolderPathA", sh_get_folder_path_a, loads FolderPath),
-    api!(Shell32, "SHGetKnownFolderPath", sh_get_known_folder_path, loads FolderPath),
+    api!(Shell32, "SHGetFolderPathA", portable sh_get_folder_path_a, loads FolderPath),
+    api!(Shell32, "SHGetKnownFolderPath", portable sh_get_known_folder_path, loads FolderPath),
     api!(Shell32, "SHGetFolderPathW", portable sh_get_folder_path_w, loads FolderPath),
 ];
 
@@ -88,8 +89,8 @@ fn wide(folder: Folder) -> Vec<u8> {
 /// # 契約
 /// - 拒む: 測っていない GUID、KF_FLAG_CREATE の他の旗、NULL でないトークン、読めない GUID、書けない出力先、取れないヒープは `End`
 /// - 後: 道筋を CoTaskMemFree で返せるブロックに書いて出力先に番地を書き、S_OK。知らない GUID は出力先に NULL を書いて [`NOT_FOUND`]、最後のエラーは 0 @test(sake::guests folderw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Va, Flags, KernelHandle, Va)) -> Result<Reply, End>)]
-fn sh_get_known_folder_path(ctx: &mut Ctx<'_, '_, Shell32>, (id, flags, token, out): (Va, Flags, KernelHandle, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Va, Flags, KernelHandle, WordOut)) -> Result<Reply, End>)]
+fn sh_get_known_folder_path(ctx: &mut Ctx<'_, '_, Shell32>, (id, flags, token, out): (Va, Flags, KernelHandle, WordOut)) -> Result<Reply, End> {
     const API: &str = "SHGetKnownFolderPath";
     if token.0 != 0 {
         return Err(unsupported(API, Shell32Case::FolderToken));
@@ -102,7 +103,7 @@ fn sh_get_known_folder_path(ctx: &mut Ctx<'_, '_, Shell32>, (id, flags, token, o
         if id != UNKNOWN_ID {
             return Err(unsupported(API, Shell32Case::UnmeasuredFolder));
         }
-        abi::write_u32(ctx.process(), ctx.env(), out, 0).or_unsupported(API, Shell32Case::UnwritableOut)?;
+        abi::write_bytes(ctx.process(), ctx.env(), out.at(), &out.encoded(0)).or_unsupported(API, Shell32Case::UnwritableOut)?;
         ctx.set_last_error(WinError::SUCCESS)?;
         return Ok(Reply::Return(NOT_FOUND));
     };
