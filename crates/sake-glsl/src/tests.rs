@@ -34,7 +34,7 @@ fn uniforms_attributes_and_varyings_cross_the_stages() {
 #[test]
 fn what_is_outside_the_reader_is_refused() {
     for (text, refused) in [
-        ("#define A 1\nvoid main() {}", Refused::Directive),
+        ("#line 3\nvoid main() {}", Refused::Directive),
         ("#version 130\nvoid main() {}", Refused::Version),
         ("void main( {}", Refused::Syntax),
         ("void main() {} junk", Refused::Syntax),
@@ -139,4 +139,49 @@ fn builtins_are_built() {
         failed.extend(lowers(call).err().map(|why| format!("{call}: {why:?}")));
     }
     assert_eq!(failed, Vec::<String>::new());
+}
+
+#[test]
+fn directives_are_read_before_the_declarations() {
+    let read_one = |text: &str| read(Stage::Fragment, text.as_bytes()).err();
+    for text in [
+        "#define ONE 1.0\nvoid main() { gl_FragColor = vec4(ONE); }",
+        "// a\n/* b\n */ #version 120\n#if __VERSION__ != 120\nbroken\n#endif\nvoid main() { float a = 1; }",
+        "#\n#if 0\n#version 130\n@@@ $$$\n#endif\n#pragma optimize(off)\n#extension GL_NOPE_nope : enable\nvoid main() {}",
+        "#define A \\\n 1.0\nvoid main() { float a__b = A; /* #error */ }",
+    ] {
+        assert_eq!(read_one(text), None, "{text}");
+    }
+    for (text, refused) in [
+        ("#error stop\nvoid main() {}", Refused::Invalid),
+        ("#frobnicate\nvoid main() {}", Refused::Invalid),
+        ("#include <a>\nvoid main() {}", Refused::Invalid),
+        ("void main() {}\n#version 110\n", Refused::Invalid),
+        ("#extension all : require\nvoid main() {}", Refused::Invalid),
+        ("#if 1\nvoid main() {}", Refused::Invalid),
+        ("#endif\nvoid main() {}", Refused::Invalid),
+        ("#extension GL_NOPE_nope : require\nvoid main() {}", Refused::Directive),
+        ("#ifdef GL_ES\n#endif\nvoid main() {}", Refused::Name),
+        ("#define S(x) #x\nvoid main() {}", Refused::Directive),
+        ("#define A 1\n#define A 2\nvoid main() {}", Refused::Directive),
+    ] {
+        assert_eq!(read_one(text), Some(refused), "{text}");
+    }
+}
+
+proptest! {
+    /// どんなコメントを挟んでも、読んだシェーダーは変わらない。
+    #[test]
+    fn comments_are_blanks(comment in "[a-z #*\"']{0,12}", at in 0usize..6) {
+        let words = ["void", "main", "(", ")", "{", "}"];
+        let mut text = String::from("#version 110\n");
+        for (number, word) in words.iter().enumerate() {
+            if number == at {
+                text.push_str(&format!("/*{}*/ // {comment}\n", comment.replace("*/", "")));
+            }
+            text.push_str(word);
+            text.push(' ');
+        }
+        prop_assert_eq!(read(Stage::Fragment, text.as_bytes()), read(Stage::Fragment, b"void main() {}"));
+    }
 }

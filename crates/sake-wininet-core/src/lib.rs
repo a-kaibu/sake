@@ -8,3 +8,21 @@
 extern crate flux_core;
 
 pub mod crack;
+pub mod http;
+
+sake_core::cases! {
+    /// wininet の、扱わない使い方。
+    WininetCase {
+        HeapExhausted = "InternetCrackUrl の入れ物を取れないヒープ",
+        HandlesRunOut = "wininet のハンドルの番号を使い切る",
+        LongText = "65536 単位より長い文字列",
+        UnreadableText = "読めない文字列",
+        UnwritableOut = "書けない出力先",
+        NonAsciiText = "ASCII でない名前を UTF-16 で答える",
+        UnmeasuredAdd = "測っていないヘッダーの追加の仕方",
+        UnmeasuredQuery = "測っていないヘッダーの問い合わせ",
+        UnmeasuredOption = "測っていないオプション",
+        UnmeasuredUrl = "測っていない形の URL",
+        UnmeasuredOpen = "測っていないハンドルの開き方",
+    }
+}

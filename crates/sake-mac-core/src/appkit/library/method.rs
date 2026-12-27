@@ -1,6 +1,6 @@
 //! AppKit のメソッドのホストの呼び出しの一覧。
 
-use super::{DecorMethod, Named, ComboMethod, TabMethod, AlertMethod, Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
+use super::{MenuMethod, DecorMethod, Named, ComboMethod, TabMethod, AlertMethod, Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
 use crate::appkit::fonts::Channel;
 
 /// AppKit のメソッドのホストの呼び出し。引数のレジスタはメソッドの呼び出しのまま (4 番目の RCX は R10 に移す)。
@@ -22,6 +22,8 @@ pub enum Method {
     Combo(ComboMethod),
     /// 見た目の持ち物のメソッド。
     Decor(DecorMethod),
+    /// `NSMenu` と `NSMenuItem` のメソッド。
+    Menu(MenuMethod),
     /// `NSArray` のメソッド。
     Array(Array),
     /// 部品を作るクラスのメソッド。
@@ -40,7 +42,7 @@ pub enum Method {
 
 impl Method {
     /// 全ての呼び出し (番号の順)。
-    pub const ALL: [Self; 134] = [
+    pub const ALL: [Self; 161] = [
         Self::Application(Application::Shared),
         Self::Application(Application::SetActivationPolicy),
         Self::Application(Application::SetDelegate),
@@ -87,6 +89,33 @@ impl Method {
         Self::View(View::Set(Setting::Field(FieldSetting::Background))),
         Self::View(View::Set(Setting::Field(FieldSetting::Editable))),
         Self::View(View::Set(Setting::Field(FieldSetting::Selectable))),
+        Self::Menu(MenuMethod::Init),
+        Self::Menu(MenuMethod::InitTitled),
+        Self::Menu(MenuMethod::Title),
+        Self::Menu(MenuMethod::Add),
+        Self::Menu(MenuMethod::Items),
+        Self::Menu(MenuMethod::Count),
+        Self::Menu(MenuMethod::Autoenables),
+        Self::Menu(MenuMethod::Update),
+        Self::Menu(MenuMethod::ItemInit),
+        Self::Menu(MenuMethod::ItemInitTitled),
+        Self::Menu(MenuMethod::Separator),
+        Self::Menu(MenuMethod::ItemTitle),
+        Self::Menu(MenuMethod::Key),
+        Self::Menu(MenuMethod::Mask),
+        Self::Menu(MenuMethod::SetMask),
+        Self::Menu(MenuMethod::SetSubmenu),
+        Self::Menu(MenuMethod::Submenu),
+        Self::Menu(MenuMethod::SetTarget),
+        Self::Menu(MenuMethod::Target),
+        Self::Menu(MenuMethod::IsEnabled),
+        Self::Menu(MenuMethod::IsSeparator),
+        Self::Menu(MenuMethod::IsHidden),
+        Self::Menu(MenuMethod::SetMain),
+        Self::Menu(MenuMethod::Main),
+        Self::Menu(MenuMethod::Assign),
+        Self::Menu(MenuMethod::About),
+        Self::Sending(Sending::PerformItem),
         Self::Array(Array::Count),
         Self::Array(Array::ObjectAt),
         Self::Alert(AlertMethod::SetMessage),

@@ -10,6 +10,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use super::*;
+use crate::d3d8::shader::VertexShader;
 use crate::common::table::Object;
 use crate::common::{DEFAULT_LIGHT, LIGHT, LIGHT_ON};
 
@@ -17,29 +18,43 @@ use crate::common::{DEFAULT_LIGHT, LIGHT, LIGHT_ON};
 pub(crate) const DEVICE: ComObject = ComObject(1);
 
 /// ゲストのメモリの番地と長さ。
-const AT: u32 = 0x1000;
+pub(crate) const AT: u32 = 0x1000;
 const LENGTH: usize = 0x800;
 
 /// 描く先の大きさ。
 const EXTENT: Extent = Extent { width: 32, height: 24 };
 
+/// 装置の持ち物。
+#[derive(Default)]
+pub(crate) struct Unit {
+    state: State,
+    clip: [u32; 2],
+    palettes: BTreeMap<u32, Vec<u32>>,
+    gamma: Option<Vec<u8>>,
+    vertex: BTreeMap<u32, VertexShader>,
+    pixel: BTreeMap<u32, Vec<u32>>,
+}
+
 /// 装置 1 つか、装置でないもの。
 pub(crate) enum Thing {
-    Device { state: State, clip: [u32; 2], palettes: BTreeMap<u32, Vec<u32>>, gamma: Option<Vec<u8>> },
+    Device(Box<Unit>),
     Other,
 }
 
 impl Thing {
     /// 初めの装置。
     pub(crate) fn device() -> Thing {
-        Thing::Device { state: State::default(), clip: [0; 2], palettes: BTreeMap::new(), gamma: None }
+        Thing::Device(Box::default())
     }
 }
 
 impl Deviced for Thing {
     fn device(&mut self) -> Option<Parts<'_>> {
         match self {
-            Thing::Device { state, clip, palettes, gamma } => Some(Parts { state, clip_status: clip, palettes, gamma, target: TARGET }),
+            Thing::Device(unit) => {
+                let Unit { state, clip, palettes, gamma, vertex, pixel } = &mut **unit;
+                Some(Parts { state, clip_status: clip, palettes, vertex_shaders: vertex, pixel_shaders: pixel, gamma, target: TARGET })
+            }
             Thing::Other => None,
         }
     }
@@ -53,40 +68,40 @@ impl Deviced for Thing {
 pub(crate) const TARGET: u32 = 9;
 
 /// 表と、ゲストのメモリ。
-struct World {
-    objects: Table<Thing>,
+pub(crate) struct World {
+    pub(crate) objects: Table<Thing>,
     env: BTreeMap<u32, u8>,
 }
 
 impl World {
-    fn new() -> World {
+    pub(crate) fn new() -> World {
         let device = Thing::device();
         let objects = [(DEVICE.0, Object::new(1, None, device)), (TARGET, Object::new(1, None, Thing::Other))].into_iter().collect();
         World { objects, env: (AT..).take(LENGTH).map(|at| (at, 0)).collect() }
     }
 
-    fn lent(&mut self) -> Fixing<'_, Thing> {
-        Fixing { objects: &mut self.objects, guest: Guest::new(&mut self.env, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
+    pub(crate) fn lent(&mut self) -> Devices<'_, Thing> {
+        Devices { objects: &mut self.objects, guest: Guest::new(&mut self.env, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
     }
 
-    fn put(&mut self, at: u32, words: &[u32]) {
+    pub(crate) fn put(&mut self, at: u32, words: &[u32]) {
         for (at, byte) in (at..).zip(words.iter().flat_map(|word| word.to_le_bytes())) {
             self.env.insert(at, byte);
         }
     }
 
-    fn read<const N: usize>(&mut self, at: u32) -> [u32; N] {
+    pub(crate) fn read<const N: usize>(&mut self, at: u32) -> [u32; N] {
         read_words(&mut self.lent().guest, Va::new(at)).expect("読める番地")
     }
 }
 
 /// 答えが D3D_OK。
-fn ok() -> Result<Answer, Halt> {
+pub(crate) fn ok() -> Result<Answer, Halt> {
     Ok(Answer::new(D3D_OK))
 }
 
 /// 答えが INVALIDCALL。
-fn invalid() -> Result<Answer, Halt> {
+pub(crate) fn invalid() -> Result<Answer, Halt> {
     Ok(Answer::new(INVALIDCALL))
 }
 

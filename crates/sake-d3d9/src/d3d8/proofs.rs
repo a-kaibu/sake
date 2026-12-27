@@ -7,9 +7,9 @@ use super::bind::within;
 use super::buffer::placeable;
 use super::factory::accepts;
 use super::image::Shape;
-use super::render::stage_key;
+use sake_d3d9_core::d3d8::render::stage_key;
+use sake_d3d9_core::d3d8::state::Fixed;
 use super::settle::{settled_count};
-use super::state::Key;
 use sake_d3d9_core::common::{Answer, is_transform};
 
 /// A8R8G8B8・R5G6B5・DXT1 のどれか。塊の一辺が 1 と 4、塊のバイト数が 2・4・8 の形式を含む。
@@ -82,10 +82,9 @@ fn d3d8_state_numbers() {
     assert_eq!(taken.is_ok(), index < count);
     std::mem::forget(taken);
     let (stage, state): (u32, u32) = (kani::any(), kani::any());
-    let key = stage_key("d3d8", stage, state);
-    assert_eq!(key.is_ok(), stage < 8 && state < 30);
-    assert!(key.as_ref().is_err() || matches!(key, Ok(Key::Stage(at, number)) if (at, number) == (stage, state)));
-    std::mem::forget(key);
+    let key = stage_key(sake::win::args::Index(stage), sake::win::args::Number(state));
+    assert_eq!(key.is_some(), stage < 8 && state < 30);
+    assert!(key.is_none() || matches!(key, Some(Fixed::Stage(at, number)) if (at, number) == (stage, state)));
 }
 
 /// 表示モードは数より小さい番号の全てにあり、大きさは 0 でなく、後ろの半分が R5G6B5。

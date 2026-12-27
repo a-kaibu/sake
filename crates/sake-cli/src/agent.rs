@@ -100,6 +100,7 @@ fn pick(screen: &mut impl Screen, name: &Text, opened: bool) -> Result<(), Strin
     })?;
     match step {
         MenuStep::Click(at) => screen.click(Press::At(at)),
+        MenuStep::Press(id) => screen.click(Press::Element(id)),
         MenuStep::Choose { downs } => screen.choose(downs),
     }
 }

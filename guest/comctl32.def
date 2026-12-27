@@ -1,6 +1,7 @@
 LIBRARY comctl32.dll
 EXPORTS
 CreatePropertySheetPage@4
+CreateStatusWindowW@16
 CreateToolbarEx@52
 CreatePropertySheetPageA@4
 PropertySheetA@4
