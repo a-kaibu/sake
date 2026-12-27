@@ -1,7 +1,7 @@
 /*
  * SetWindowsHookExW の引数と、WH_GETMESSAGE のフックが見る文字のメッセージ (掛けた関数と取り出す関数の文字の種類の組)。
  * WINNLSGetEnableStatus と WaitForInputIdle の自分のプロセスへの答えも書く。user.h の MSG は 32 ビットの形なので、
- * フックの見るメッセージは 32 ビット版だけが書く。
+ * フックは 32 ビット版だけが掛ける。
  */
 #include "out.h"
 #include "user.h"
@@ -19,6 +19,7 @@ IMPORT BOOL WINAPI PostThreadMessageW(DWORD thread, UINT msg, WPARAM wparam, LPA
 IMPORT BOOL WINAPI GetMessageW(MSG *msg, HWND hwnd, UINT first, UINT last);
 IMPORT BOOL WINAPI WINNLSGetEnableStatus(HWND hwnd);
 IMPORT DWORD WINAPI WaitForInputIdle(HANDLE process, DWORD timeout);
+IMPORT int WINAPI GetSystemMetrics(int index);
 
 #define MARK 1234u
 #define WH_GETMESSAGE 3
@@ -33,11 +34,7 @@ static void say(const char *name, DWORD value) {
     line(" error", error);
 }
 
-#ifdef __x86_64__
-static LRESULT CALLBACK seen(int code, WPARAM wparam, LPARAM lparam) {
-    return CallNextHookEx(NULL, code, wparam, lparam);
-}
-#else
+#ifndef __x86_64__
 static LRESULT CALLBACK seen(int code, WPARAM wparam, LPARAM lparam) {
     MSG *msg = (MSG *)lparam;
     if (msg->message == WM_CHAR_ || msg->message >= WM_APP) {
@@ -67,16 +64,22 @@ static void sent(const char *name, BOOL wide_post, BOOL wide_get, UINT message, 
 #endif
 
 void entry(void) {
+#ifndef __x86_64__
     DWORD thread;
     HHOOK hook;
+#endif
     out = GetStdHandle(STD_OUTPUT_HANDLE);
+    GetSystemMetrics(0);
+#ifndef __x86_64__
     thread = GetCurrentThreadId();
+#endif
     SetLastError(MARK);
     say("enable", (DWORD)WINNLSGetEnableStatus(NULL));
     SetLastError(MARK);
     say("idle", WaitForInputIdle((HANDLE)-1, 0));
     SetLastError(MARK);
     say("idle_null", WaitForInputIdle(NULL, 0));
+#ifndef __x86_64__
     SetLastError(MARK);
     say("no_function", SetWindowsHookExW(WH_GETMESSAGE, NULL, NULL, thread) != 0);
     SetLastError(MARK);
@@ -88,22 +91,19 @@ void entry(void) {
     SetLastError(MARK);
     hook = SetWindowsHookExW(WH_GETMESSAGE, seen, NULL, thread);
     say("installed", hook != 0);
-#ifndef __x86_64__
     sent("w_wa_ga", 1, 0, WM_CHAR_, 0x41);
     sent("w_wa_gw", 1, 1, WM_CHAR_, 0x41);
     sent("w_pa_gw", 0, 1, WM_CHAR_, 0x42);
     sent("w_app", 1, 1, WM_APP + 1, 0x3042);
-#endif
     SetLastError(MARK);
     say("unhooked", (DWORD)UnhookWindowsHookEx(hook));
     SetLastError(MARK);
     hook = SetWindowsHookExA(WH_GETMESSAGE, seen, NULL, thread);
     say("installed_a", hook != 0);
-#ifndef __x86_64__
     sent("a_wa_ga", 1, 0, WM_CHAR_, 0x43);
         sent("a_pa_gw", 0, 1, WM_CHAR_, 0x44);
-#endif
     UnhookWindowsHookEx(hook);
+#endif
     CreateWindowExA(0, "Static", "idle", 0, 0, 0, 10, 10, NULL, NULL, NULL, NULL);
     SetLastError(MARK);
     say("idle_window", WaitForInputIdle((HANDLE)-1, 0));

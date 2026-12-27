@@ -4,14 +4,14 @@ use std::num::NonZeroU32;
 
 use kome::{InstanceId, ProcessId, ThreadId};
 use sake_ordered::BTreeMap;
-use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
+use proptest::prelude::{Just, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 use sake_winapi::args::{Flags, Handle, Hwnd, MessageNumber, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Ptr, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use super::filter::{Entry, MessageFilter, View, change_window_message_filter_ex};
-use super::{get_pointer_type, is_immersive_process, translate_mdi_sys_accel};
+use super::{get_pointer_type, is_immersive_process, translate_mdi_sys_accel, wait_for_input_idle};
 use crate::send::Windows;
 
 const AT: u32 = 0x1000;
@@ -58,6 +58,16 @@ fn window_filter_status_tells_repeats() {
 }
 
 proptest! {
+    #[test]
+    fn idle_waits_answer_by_handle(handle in prop_oneof![Just(0u32), Just(u32::MAX), 1u32..100], timeout in any::<u32>()) {
+        let answer = wait_for_input_idle((), (Handle(handle), Number(timeout)));
+        match handle {
+            0 => prop_assert_eq!(answer.map(|answer| answer.value), Ok(u32::MAX)),
+            u32::MAX => prop_assert_eq!(answer.map(|answer| answer.value), Ok(u32::MAX)),
+            _ => prop_assert!(answer.is_err()),
+        }
+    }
+
     /// 失敗の答えは ExtStatus と表を変えない。
     #[test]
     fn window_filter_answers(message in any::<u32>(), action in 0u32..5, size in 0u32..16, other in any::<bool>()) {

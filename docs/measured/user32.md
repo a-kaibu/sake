@@ -1613,3 +1613,10 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 ## 活性の持ち主から、持つポップアップへの SetFocus (guest/setfocuspopup.golden、CI の Windows)
 
 - ポップアップの WM_WINDOWPOSCHANGING (SWP_NOSIZE | SWP_NOMOVE)、持ち主の WM_WINDOWPOSCHANGING (SWP_NOACTIVATE を足す)、ポップアップの WM_WINDOWPOSCHANGED (SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE を足した今の長方形) の順で手前に出してから、活性を移す。
+
+## WH_GETMESSAGE のフックの文字種、WaitForInputIdle、WINNLSGetEnableStatus (guest/hookw)
+
+- WH_GETMESSAGE のフックは、文字のメッセージの wParam を掛けた関数 (SetWindowsHookExA か W) の文字種で見る。取り出す関数の答えは
+  フックの文字種によらない。U+3042 を W で投げると、A のフックは `?` (0x3F) を、W のフックは 0x3042 を見る。
+- 自分のプロセスの WaitForInputIdle は、ウィンドウを作った後も WAIT_FAILED と ERROR_NOT_GUI_PROCESS。NULL は ERROR_INVALID_HANDLE。
+- 1252 の設定の WINNLSGetEnableStatus は FALSE と ERROR_CALL_NOT_IMPLEMENTED。
