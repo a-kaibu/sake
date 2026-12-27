@@ -66,6 +66,8 @@ static const GUID_BYTES provider_id = {{0x8a1b2c3du, 0x4f5e6071u, 0x82938a4bu, 0
 static const GUID_BYTES set_id = {{0x1f2e3d4cu, 0x5b6a7988u, 0x97a6b5c4u, 0xd3e2f100u}};
 static const GUID_BYTES other_id = {{0x0badf00du, 0x11112222u, 0x33334444u, 0x55556666u}};
 
+static const GUID_BYTES mixed_id = {{0x7e57ab1eu, 0x01020304u, 0x05060708u, 0x090a0b0cu}};
+static const GUID_BYTES twice_id = {{0x2b2b2b2bu, 0x3c3c3c3cu, 0x4d4d4d4du, 0x5e5e5e5eu}};
 static SET_TEMPLATE set;
 
 static void put_text(const char *name, DWORD value) {
@@ -117,6 +119,8 @@ static void dump(const INSTANCE *instance, const void *target) {
         put_hex(i);
         if (value == (DWORD)(SIZE_T)target && value != 0) {
             put("=target\r\n");
+            /* 番地の上の半分は機械で変わる。 */
+            i += sizeof(void *) - 4;
         } else {
             put("=");
             put_hex(value);
@@ -128,10 +132,59 @@ static void dump(const INSTANCE *instance, const void *target) {
     }
 }
 
+/* 型の大きさの指定と Size の欄が食い違うカウンターと、別の提供側や型の同じ組の登録。 */
+static void mixed_sets(HANDLE provider, HANDLE extended) {
+    static const WCHAR name[] = {'m', 'i', 'x', 0};
+    static const DWORD types[4] = {0x00000000u, 0x00000100u, 0x00000200u, 0x00000300u};
+    static const DWORD sizes[4] = {8, 4, 0, 16};
+    INSTANCE *mixed;
+    DWORD i;
+
+    begin("set info same set on the other provider");
+    fill_set(&set_id, 4);
+    result(PerfSetCounterSetInfo(extended, &set, sizeof set));
+    begin("set info null provider");
+    result(PerfSetCounterSetInfo(NULL, &set, sizeof set));
+    begin("set info another provider guid");
+    fill_set(&other_id, 4);
+    set.provider = other_id;
+    result(PerfSetCounterSetInfo(provider, &set, sizeof set));
+    begin("set info mixed");
+    fill_set(&mixed_id, 4);
+    for (i = 0; i < 4; i++) {
+        set.counters[i].type = types[i];
+        set.counters[i].size = sizes[i];
+        set.counters[i].attrib = 0;
+    }
+    result(PerfSetCounterSetInfo(provider, &set, sizeof set));
+    begin("create mixed");
+    mixed = PerfCreateInstance(provider, &mixed_id, name, 1);
+    put_text(" made", mixed != NULL);
+    if (mixed == NULL) {
+        return;
+    }
+    dump(mixed, &mixed_id);
+    for (i = 1; i <= 4; i++) {
+        begin("mixed set ulong");
+        result(PerfSetULongCounterValue(provider, mixed, i, i));
+        begin("mixed set ulonglong");
+        result(PerfSetULongLongCounterValue(provider, mixed, i, i + 0x100000000ull));
+    }
+    begin("set instance of another provider");
+    result(PerfSetULongCounterValue(extended, mixed, 1, 1));
+    begin("delete on another provider");
+    result(PerfDeleteInstance(extended, mixed));
+    begin("set info duplicate counter ids");
+    fill_set(&twice_id, 4);
+    set.counters[1].id = 1;
+    result(PerfSetCounterSetInfo(provider, &set, sizeof set));
+}
+
 void entry(void) {
     static const WCHAR name[] = {'o', 'n', 'e', 0};
     static const WCHAR long_name[] = {'s', 'e', 'c', 'o', 'n', 'd', ' ', 'o', 'n', 'e', 0};
     static const WCHAR empty[] = {0};
+    static const WCHAR upper_name[] = {'O', 'N', 'E', 0};
     static DWORD target = 7;
     HANDLE provider = NULL, extended = NULL, query = NULL;
     PROVIDER_CONTEXT context = {sizeof(PROVIDER_CONTEXT), 0, NULL, NULL, NULL, NULL};
@@ -223,6 +276,24 @@ void entry(void) {
         dump(third, &target);
     }
 
+    begin("create same name other id");
+    third = PerfCreateInstance(provider, &set_id, name, 8);
+    put_text(" made", third != NULL);
+    put_text(" error", GetLastError());
+    begin("create other name same id");
+    third = PerfCreateInstance(provider, &set_id, long_name, 5);
+    put_text(" made", third != NULL);
+    put_text(" error", GetLastError());
+    begin("create name in other case");
+    third = PerfCreateInstance(provider, &set_id, upper_name, 5);
+    put_text(" made", third != NULL);
+    put_text(" error", GetLastError());
+    begin("create null provider");
+    third = PerfCreateInstance(NULL, &set_id, name, 9);
+    put_text(" made", third != NULL);
+    put_text(" error", GetLastError());
+    mixed_sets(provider, extended);
+
     begin("set ulong");
     result(PerfSetULongCounterValue(provider, first, 1, 0x11223344));
     begin("set ulonglong");
@@ -275,6 +346,23 @@ void entry(void) {
     identifiers[0].status = 0x77;
     result(PerfAddCounters(query, identifiers, sizeof identifiers[0]));
     put_text(" status 0", identifiers[0].status);
+    begin("add empty");
+    result(PerfAddCounters(query, identifiers, 0));
+    begin("add size 44");
+    identifiers[0].size = 44;
+    identifiers[0].status = 0x77;
+    result(PerfAddCounters(query, identifiers, 44));
+    put_text(" status 0", identifiers[0].status);
+    begin("add past the end");
+    identifiers[0].size = 48;
+    identifiers[0].status = 0x77;
+    result(PerfAddCounters(query, identifiers, 40));
+    put_text(" status 0", identifiers[0].status);
+    begin("add null query");
+    identifiers[0].size = 40;
+    result(PerfAddCounters(NULL, identifiers, 40));
+    begin("data null query");
+    result(PerfQueryCounterData(NULL, header, sizeof header, &needed));
     begin("data no needed");
     result(PerfQueryCounterData(query, header, sizeof header, NULL));
     begin("data no buffer");
@@ -303,8 +391,6 @@ void entry(void) {
     begin("delete null instance");
     result(PerfDeleteInstance(provider, NULL));
     begin("delete");
-    result(PerfDeleteInstance(provider, second));
-    begin("delete again");
     result(PerfDeleteInstance(provider, second));
     begin("stop with instances");
     result(PerfStopProvider(provider));
