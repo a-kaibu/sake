@@ -1,15 +1,12 @@
 //! フォーカスと活性のウィンドウの API (SetFocus・GetFocus・GetActiveWindow)。
 
-#[cfg(kani)]
-mod proofs;
-
 use crate::seq::Words;
-use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::run::CodePage;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
+use sake_user32_core::focus::{Focus, Way, way};
 use sake::win::ctx::Ctx;
 use crate::input::api::{OTHER_APP_WINDOW, own_window, take_activation};
 use crate::input::{self, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGING};
@@ -19,31 +16,6 @@ use crate::{Hwnd, User};
 
 /// SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE (持ち主のあるダイアログを活性にするとき持ち主が受ける WM_WINDOWPOSCHANGING の旗)。
 const SWP_OWNER_RAISE: u32 = 0x0013;
-
-/// SetFocus がフォーカスを移す道。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Way {
-    /// もうフォーカスがある。何も送らない。
-    Kept,
-    /// 活性のウィンドウの中で移す。
-    Within,
-    /// 親を辿った先のウィンドウを先に活性にする。
-    Activate,
-}
-
-/// フォーカスが `current` にあり `active` が活性のとき、親を辿った先が `top` のウィンドウ `target` へフォーカスを移す道。
-///
-/// # 契約
-/// - 後: もうフォーカスがあれば `Kept`、他は `top` が活性なら `Within`、活性でなければ `Activate` @kani(user_focus_way) @test(sake::guests hidfocus::the_default_host_matches_windows)
-fn way(current: Option<Hwnd>, active: Option<Hwnd>, target: Hwnd, top: Hwnd) -> Way {
-    if current == Some(target) {
-        Way::Kept
-    } else if active == Some(top) {
-        Way::Within
-    } else {
-        Way::Activate
-    }
-}
 
 /// # 契約
 /// - 拒む: 呼んだスレッドのウィンドウでない、WS_DISABLED のウィンドウかその子孫、[`activate_hidden`] の拒むものなら `End`
@@ -228,11 +200,9 @@ pub(crate) fn activation(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, (owner, behind)
     Ok(steps)
 }
 
-/// 呼んだスレッドのフォーカスのウィンドウ。無ければ 0。
-pub(crate) fn get_focus(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    let at = ctx.at();
-    let focus = ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus.hwnd());
-    Ok(Reply::Return(focus.map(|hwnd| hwnd.0).absent(Absent::Unset, 0)))
+/// 呼んだスレッドのフォーカス (GetFocus が読む)。
+pub(crate) fn keyboard(ctx: &Ctx<'_, '_, User>) -> Focus {
+    ctx.dll().queues.get(&ctx.thread()).map_or_default(|queue| queue.focus)
 }
 
 /// GetActiveWindow の答え: 活性のウィンドウ `active` を呼んだスレッドが作ったか (`own`)。

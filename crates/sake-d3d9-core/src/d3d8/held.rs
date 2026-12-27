@@ -57,7 +57,7 @@ fn counted(index: Index, count: u32) -> Result<(), Halt> {
 /// - 拒む: オブジェクトでないか、書けなければ止まる
 /// - 後: 参照が一つ増え、番地を書いて D3D_OK @test(tests::a_held_object_is_counted)
 /// - 失敗: 変えうる objects — 参照を増やした後で書けずに止まる
-fn give<K: Counting<Vec<u8>>>(objects: &mut Table<K>, guest: &mut Guest<'_>, object: u32, out: Va) -> Result<Answer, Halt> {
+pub(super) fn give<K: Counting<Vec<u8>>>(objects: &mut Table<K>, guest: &mut Guest<'_>, object: u32, out: Va) -> Result<Answer, Halt> {
     retain(objects, object).map_err(stopped)?;
     write_words(guest, out, &[object])?;
     Ok(Answer::new(D3D_OK))

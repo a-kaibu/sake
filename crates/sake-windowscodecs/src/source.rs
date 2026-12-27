@@ -11,20 +11,18 @@ use std::rc::Rc;
 use sake_image::{Format, Held, Palette, Rect, Shrink, Size};
 
 use super::incoming::copy;
+use sake_windowscodecs_core::source::{self as table, Unread};
 use super::{Listed, Windowscodecs};
 use super::bitmap::{self, Pixels};
 use super::cases::WindowscodecsCase;
-use super::converter::{Converter, converted};
+use super::converter::converted;
 use super::foreign;
 use super::frame;
 use super::format::{DONT_CARE, guid_of};
 use super::objects::{Facts, Halt, Object, given, object, object_mut, read, set_palette_at, settled, write};
 use super::hresult::code;
-use super::flow::Tap;
-use super::objects::Face;
 use sake_image::Container;
-use sake_windowscodecs_core::buffer::{Lines, wide_enough};
-use sake_windowscodecs_core::rect::{Words, clipped, extent, inside, turned};
+use sake_windowscodecs_core::rect::Words;
 use sake_windowscodecs_core::refusal::Refusal;
 use sake_windowscodecs_core::grid::{Grid, Tail, last_byte};
 use super::scaler::State;
@@ -42,97 +40,48 @@ mod rows;
 mod copying;
 
 pub(super) use rows::{Rows, row_len, rows};
-pub(super) use copying::{Buffer, asked, laid, pasted, words_at};
+pub(super) use copying::{Buffer, laid, pasted, words_at};
 use copying::{copied, guest};
 
-/// 源の大きさ・形式・解像度。
+/// [`table::facts`] の答えを、呼ばれた関数の止まり方にする。
+fn told<T>(api: &'static str, found: Result<T, Unread>) -> Result<T, Halt> {
+    match found {
+        Ok(value) => Ok(value),
+        Err(Unread::Refused(refusal)) => Err(refusal.into()),
+        Err(Unread::Foreign) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
+        Err(Unread::Stranger) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
+        Err(Unread::Missing) => Err(state("デコーダーの絵").into()),
+    }
+}
+
+/// 番地 `this` の絵の源の大きさ・形式・解像度。
 ///
 /// # 契約
-/// - 拒む: 初期化していない変換器は WRONGSTATE、ほかの初期化していない物は NOTINITIALIZED。絵の源でない物は `NotWicObject` で止まる
-/// - 後: 源をたどって求めた値 @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)
+/// - 拒む: [`table::facts`] の断り
+/// - 後: [`table::facts`] の答え @test(sake::guests wicedge::the_default_host_matches_windows)
 pub(super) fn facts(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Facts, Halt> {
-    // 上の物が読む源をたどって、ゲストの作った物に着くこともある。
-    if ctx.dll().objects.kind_ref(this).is_none() {
-        return Err(unsupported(api, WindowscodecsCase::ForeignSource).into());
-    }
-    match object(ctx, api, this)? {
-        Object::Bitmap(bitmap) => {
-            let resolution = match bitmap.pixels {
-                Pixels::Held(_) | Pixels::Section { .. } | Pixels::View(_) | Pixels::Guest(_) => bitmap.resolution,
-                Pixels::Pending(source) => facts(ctx, api, source)?.resolution,
-            };
-            Ok(Facts { size: bitmap.size, format: bitmap.format, resolution })
-        }
-        Object::Converter(converter) => {
-            let ready = converter.ready()?;
-            Ok(Facts { format: ready.conversion.to(), ..facts(ctx, api, ready.source)? })
-        }
-        Object::Clipper(clipper) => {
-            let clipper = clipper.as_ref().ok_or(Refusal::NotInitialized)?;
-            Ok(Facts { size: clipper.rect.size, ..facts(ctx, api, clipper.source)? })
-        }
-        Object::Turner(turner) => {
-            let turner = turner.ready()?;
-            let under = facts(ctx, api, turner.source)?;
-            let [x0, x1, y0, y1] = under.resolution;
-            let resolution = if turner.turn.swaps() { [y0, y1, x0, x1] } else { under.resolution };
-            Ok(Facts { size: turner.turn.size(under.size), resolution, ..under })
-        }
-        Object::Scaler(scaling) => {
-            let scaling = scaling.ready()?;
-            Ok(Facts { size: scaling.scaler.size(), format: scaling.scaler.format(), ..facts(ctx, api, scaling.source)? })
-        }
-        Object::Decoder(_) => Ok(frame::facts_of(frame::shot(ctx, api, this)?)),
-        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
-        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
-    }
+    told(api, table::facts(&ctx.dll().objects, this))
 }
 
-/// ゲームの流れの PNG・BMP・JPEG の絵なら、その入れ物。写すたびに流れを読むので、上に重ねた物は CopyPixels を呼んで読ませる。
+/// CopyPixels の引数を受ける: [`table::asked`] の答え。
 ///
 /// # 契約
-/// - 後: ゲームの流れのデコーダーの絵で、入れ物が PNG・BMP・JPEG ならその入れ物、他は `None` @test(sake::guests wicstconv::the_default_host_matches_windows)
+/// - 拒む: [`table::asked`] の断り
+/// - 後: 写す矩形。写さないなら `None` @test(sake::guests wicedge::the_default_host_matches_windows)
+pub(super) fn asked(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words: Words, buffer: Buffer) -> Result<Option<Rect>, Halt> {
+    told(api, table::asked(&ctx.dll().objects, this, words, buffer))
+}
+
 pub(super) fn streamed(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> Option<Container> {
-    let objects = &ctx.dll().objects;
-    let Some(Object::Decoder(decoding)) = objects.kind_ref(this) else { return None };
-    let Some(Face::Frame(_)) = objects.face_at(this) else { return None };
-    let container = decoding.file.container;
-    (matches!(decoding.tap, Tap::Guest(_)) && matches!(container, Container::Png | Container::Bmp | Container::Jpeg)).then_some(container)
+    table::streamed(&ctx.dll().objects, this)
 }
 
-/// WIC の物が、ゲストの作った源を読むか。読む物の上に重ねた物は、ゲストの作った源の上と同じに、仮想関数の表を通して呼ぶ。
-///
-/// # 契約
-/// - 後: ゲストの作った源の上の切り抜き・向きの変換・大きさの変換・変換器・ビットマップなら真 @test(sake::guests wicstack::the_default_host_matches_windows)
 pub(super) fn reads_guest(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
-    let objects = &ctx.dll().objects;
-    let mut at = this;
-    loop {
-        match objects.kind_ref(at) {
-            Some(Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_)) => return true,
-            Some(Object::Bitmap(bitmap)) => return bitmap.guest().is_some(),
-            Some(Object::Converter(Converter::Ready(ready))) => {
-                if objects.kind_ref(ready.source).is_none() {
-                    return true;
-                }
-                at = ready.source;
-            }
-            Some(Object::Decoder(_)) => return streamed(ctx, at).is_some(),
-            // ゲームの流れの JPEG の絵の上の大きさの変換と向きの変換は、写すたびに流れを読む。
-            Some(Object::Scaler(State::Ready(scaling))) => return streamed(ctx, scaling.source).is_some(),
-            Some(Object::Turner(Turning::Ready(turner))) => return streamed(ctx, turner.source).is_some(),
-            Some(Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(Converter::New | Converter::Refused(_) | Converter::Broken(_) | Converter::RefusedOutside(_) | Converter::BrokenOutside(_) | Converter::BrokenInked(_)) | Object::Clipper(_) | Object::Turner(Turning::New | Turning::Refused(_)) | Object::Scaler(State::New | State::Refused(_)) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_)) | None => return false,
-        }
-    }
+    table::reads_guest(&ctx.dll().objects, this)
 }
 
-/// 源が WIC のビットマップか。重ねた物は、そのビットマップの画素を行ごとでなく、要る矩形を一度の CopyPixels で読む
-/// (ロックする。wicstackb.golden、wicstackm.golden)。
-///
-/// # 契約
-/// - 後: ビットマップなら、写していないものも真 (読みの途中で写しても答えは変わらない) @test(sake::guests wicstackb::the_default_host_matches_windows) @test(sake::guests wicstackm::the_default_host_matches_windows)
 pub(super) fn locks(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
-    matches!(ctx.dll().objects.kind_ref(this), Some(Object::Bitmap(_) | Object::GuestBitmap(_)))
+    table::locks(&ctx.dll().objects, this)
 }
 
 /// ゲストが源として渡したポインタの、大きさ・形式・解像度。

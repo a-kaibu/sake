@@ -13,7 +13,7 @@ use super::create::{create_window_ex_a, create_window_ex_w};
 use super::defproc::{def_window_proc_row_a, def_window_proc_row_w};
 use super::input::send::send_input;
 use super::input::api::{get_async_key_state, get_key_state, show_window, show_window_async, translate_message};
-use super::input::focus::{get_active_window, get_focus, set_focus};
+use super::input::focus::{get_active_window, keyboard, set_focus};
 use super::input::foreground::{get_foreground_window, set_foreground_window};
 use super::input::cursor::{clip_cursor, get_cursor_info, get_cursor_pos, set_cursor_pos};
 use super::paint::{begin_paint, end_paint, get_dc, get_update_rect, invalidate_rect, redraw_window, release_dc, update_window, window_from_dc, get_window_dc};
@@ -67,7 +67,7 @@ pub static APIS: [Api; 59] = [
     row!(User32, "GetForegroundWindow", get_foreground_window),
     row!(User32, "SetActiveWindow", set_active_window),
     row!(User32, "SetFocus", portable set_focus),
-    row!(User32, "GetFocus", portable get_focus),
+    row!(User32, "GetFocus", pure(keyboard) sake_user32_core::focus::get_focus),
     row!(User32, "GetActiveWindow", portable get_active_window),
     row!(User32, "SetCursorPos", set_cursor_pos, crate::frame::FirstUse::CALLED),
     row!(User32, "ClipCursor", clip_cursor),

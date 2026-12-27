@@ -59,7 +59,7 @@ impl Lower<'_> {
             Root::Constant(block) => {
                 spot.map.iter().map(|&(slot, lane)| Cell::new(Base::Constant(block, slot, lane, index))).collect()
             }
-            Root::Table => spot.map.iter().map(|&(slot, lane)| Cell::new(Base::Table(slot, lane, index))).collect(),
+            Root::Table(_) => spot.map.iter().map(|&(slot, lane)| Cell::new(Base::Table(slot, lane, index))).collect(),
             Root::Array(array) => self.fetched(array, &spot.map, index),
         }
     }
@@ -148,7 +148,10 @@ impl Lower<'_> {
                 }
                 Ok(())
             }
-            Root::Constant(_) | Root::Table => Err(Stuck::Refused(Refusal::ConstantWrite)),
+            // 表は読むだけ。番号で書く並びは、番号で引く並びにして読み直す。Windows の翻訳器の並べ方はこれと
+            // 違うので、ゲストに渡す容器では断る。
+            Root::Table(number) if self.reader == crate::Reader::Machine => Err(Stuck::Array(number)),
+            Root::Constant(_) | Root::Table(_) => Err(Stuck::Refused(Refusal::ConstantWrite)),
         }
     }
 

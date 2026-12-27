@@ -73,6 +73,7 @@ impl Parser {
             Node::Name(text) => {
                 !self.constant(text) && ["l", "g_", "o.", "o_color"].iter().any(|writable| text.starts_with(writable))
             }
+            Node::Element(array, _) => !self.constant(array) && ["l", "g_", "o."].iter().any(|writable| array.starts_with(writable)),
             Node::Pick(whole, letters) => {
                 let twice = letters.chars().enumerate().any(|(at, one)| letters.chars().skip(at.saturating_add(1)).any(|other| other == one));
                 !twice && self.assignable(whole)
@@ -142,7 +143,7 @@ impl Parser {
         }
         let kind = self.kind()?;
         let named = matches!(self.peek(), Some(Token::Word(_)));
-        let variable = if named { self.declared(kind)? } else { Variable { name: Vec::new(), kind } };
+        let variable = if named { self.declared(kind)? } else { Variable { name: Vec::new(), kind, length: None } };
         if named {
             self.declare(variable.clone(), constant);
         }

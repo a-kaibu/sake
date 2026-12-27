@@ -9,8 +9,10 @@ extern crate flux_core;
 
 pub mod breaks;
 pub mod cases;
+pub mod collections;
 pub mod compositions;
 pub mod factory;
+pub mod fonts;
 pub mod format;
 pub mod gdi;
 pub mod grains;
