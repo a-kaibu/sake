@@ -20,6 +20,7 @@ mod mouse;
 mod needs;
 mod sheet;
 mod propsheet;
+mod rebar;
 mod subclass;
 mod toolbar;
 
@@ -46,6 +47,8 @@ pub struct Comctl32 {
     system: sake_ordered::BTreeMap<u32, u32>,
     /// ToolbarWindow32 の状態 (ウィンドウごと)。
     toolbars: sake_ordered::BTreeMap<u32, toolbar::Bar>,
+    /// ReBarWindow32 の状態 (ウィンドウごと)。
+    rebars: sake_ordered::BTreeMap<u32, sake_comctl32_core::rebar::Rebar>,
 }
 
 /// 呼んだゲストの手続きの続き。
@@ -63,6 +66,8 @@ pub enum Next {
     Subclass(subclass::Returning),
     /// ToolbarWindow32 の手続きが呼んだ user32 の関数が戻った ([`toolbar::resumed`])。
     Toolbar(toolbar::Stage),
+    /// ReBarWindow32 の手続きが呼んだ user32 の関数が戻った ([`rebar::resumed`])。
+    Rebar(rebar::Stage),
 }
 
 impl Continues for Comctl32 {
@@ -75,6 +80,7 @@ impl Continues for Comctl32 {
             Next::Sheet(stage) => propsheet::resumed(ctx, stage, result),
             Next::Subclass(returning) => subclass::returned(ctx, returning, result, contents),
             Next::Toolbar(stage) => toolbar::resumed(ctx, stage, result),
+            Next::Rebar(stage) => rebar::resumed(ctx, stage, result),
         }
     }
 }

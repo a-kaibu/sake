@@ -17,12 +17,11 @@ const LIMIT: usize = 0x7FFF;
 /// - 後: 状態を覚え、親の知らせが戻ったら大きさを決めて 0 @test(sake::guests toolbar::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 書体を作った後で止まる
 pub(super) fn create(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, structure: u32) -> Result<Reply, End> {
-    let style = match sake_user32::controls::create_style(&mut ctx.on::<User>(), structure)? {
-        Ok(style) => style,
+    let needs::Creating { style, version6 } = match needs::creating(ctx, structure)? {
+        Ok(creating) => creating,
         Err(reply) => return Ok(reply),
     };
     let own = toolbar::style(style).ok_or(unsupported(API, Comctl32Case::ToolbarStyle))?;
-    let version6 = needs::is_version6(ctx)?;
     let window = ctx.under_mut().user.windows.get_mut(Hwnd(hwnd)).ok_or(unsupported(API, Comctl32Case::ToolbarWindow))?;
     window.style = toolbar::added(toolbar::Styles { window: window.style, own, created: style });
     let sake_user32::Family::Child { parent, .. } = window.family else {

@@ -242,8 +242,10 @@ fn get_window_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (Hwnd, Va)) -> Res
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
 fn get_client_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (Hwnd, Va)) -> Result<Reply, End> {
     put_rect(ctx, hwnd.0, rect.get(), |window| {
-        let (width, height) = window.client().size();
-        Rect { left: 0, top: 0, right: width.cast_signed(), bottom: height.cast_signed() }
+        // 枠がウィンドウより広いクライアントは裏返ったままで、右と下は負になる (guest/rebar.golden の created)。
+        let client = window.client();
+        let corner = client.to_client(sake_geom::Point { x: client.right, y: client.bottom });
+        Rect { left: 0, top: 0, right: corner.x, bottom: corner.y }
     })
 }
 
