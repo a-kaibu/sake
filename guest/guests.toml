@@ -625,6 +625,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipcm"
+about = "GDI+ の色の行列の丸め"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipia"
+about = "GDI+ の ImageAttributes の色の行列"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipdl"
 about = "GDI+ の伸び縮みの始まりの位置と補間の指定"
 golden = true

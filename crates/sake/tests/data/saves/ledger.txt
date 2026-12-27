@@ -4521,6 +4521,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 { 1? `sake_gdiplus::text::Hint`, },
   10? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_gdiplus::image::file::Asked`, },
 };
+`sake_gdiplus::attributes::Adjust` = {
+  1 array 25 list u32,
+  2 array 25 list u32,
+  3 u32,
+};
+`sake_gdiplus::attributes::Attributes` = {
+  1 { 1? `sake_gdiplus::attributes::Adjust`, },
+  2 { 1? `sake_gdiplus::attributes::Adjust`, },
+  3 bool,
+};
 `sake_gdiplus::brush::Brush` = <
   1 { 1 u32, },
   2 { 1 u32, 2 `sake_gdiplus::brush::Hatch`, },
@@ -4655,6 +4665,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   15 list { 1 `sake_gdiplus_rules::format::Generic`, 2 u32, },
   16 u32,
   17? u32,
+  18? list { 1 u32, 2 `sake_gdiplus::attributes::Attributes`, },
 };
 `sake_gdiplus::pen::Pen` = {
   1 u32,
