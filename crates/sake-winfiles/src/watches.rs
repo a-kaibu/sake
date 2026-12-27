@@ -10,7 +10,7 @@ use sake_ordered::BTreeMap;
 
 use kome::{ObjectId, ProcessId};
 
-use crate::host::FoldedPath;
+use sake_host::FoldedPath;
 
 /// 変化の種類の組 (FILE_NOTIFY_CHANGE_* のビット)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -38,8 +38,6 @@ impl Kinds {
     /// # 契約
     /// - 拒む: 空か、[`Kinds::ALL`] の他のビットがあれば `None`
     /// - 後: `bits` の種類の組 @kani(watch_kinds)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (範囲を確かめるだけ)
     #[must_use]
     pub const fn of_filter(bits: u32) -> Option<Kinds> {
         if bits == 0 || bits & !Kinds::ALL.0 != 0 { None } else { Some(Kinds(bits)) }
@@ -186,7 +184,6 @@ impl Watches {
     ///
     /// # 契約
     /// - 後: 要求が一つ待っている新しい通知の識別 @test(watches_follow_the_measured_requests)
-    /// - 変える: self.list, self.next
     pub fn insert(&mut self, dir: FoldedPath, subtree: bool, filter: Kinds, raised: Raised) -> WatchKey {
         let key = WatchKey(self.next);
         self.next = self.next.wrapping_add(1);
@@ -198,7 +195,6 @@ impl Watches {
     ///
     /// # 契約
     /// - 後: `key` の通知は表に無い @test(watches_follow_the_measured_requests)
-    /// - 変える: self.list
     pub fn remove(&mut self, key: WatchKey) {
         self.list.remove(&key);
     }
@@ -207,7 +203,6 @@ impl Watches {
     ///
     /// # 契約
     /// - 後: `owner` の作った通知は表に無く、他のプロセスの通知は元のまま @test(watches_of_an_ended_process_are_forgotten)
-    /// - 変える: self.list
     pub fn forget(&mut self, owner: ProcessId) {
         self.list.retain(|_, watch| watch.raised.owner != owner);
     }
@@ -217,7 +212,6 @@ impl Watches {
     /// # 契約
     /// - 拒む: 表に無ければ `None`
     /// - 後: 見張るディレクトリが消えていれば `Gone`、他は [`Requests::ask`] の答え @test(watches_follow_the_measured_requests)
-    /// - 変える: self.list
     pub fn ask(&mut self, key: WatchKey) -> Option<Asked> {
         let watch = self.list.get_mut(&key)?;
         if watch.dir.is_none() {
@@ -232,7 +226,6 @@ impl Watches {
     ///
     /// # 契約
     /// - 後: `path` の直ぐ上のディレクトリか、下も見る通知なら上のどれかのディレクトリを見張り、`kinds` のどれかを待つ通知へ [`Requests::hear`] で伝え、合図するものの合図を返す (見張るディレクトリ自身の変化は伝えない) @test(watches_follow_the_measured_requests)
-    /// - 変える: self.list
     #[must_use]
     pub fn note(&mut self, path: &FoldedPath, kinds: Kinds) -> Vec<Raised> {
         let Some((_, parent)) = path.parts().split_last() else { return Vec::new() };
@@ -255,7 +248,6 @@ impl Watches {
     ///
     /// # 契約
     /// - 後: `dir` を見張る通知はどの種類でも、見張るディレクトリが消えたものになり、その合図を全て返す (guest/chgkinds.golden の own.signaled) @test(watches_follow_the_measured_requests)
-    /// - 変える: self.list
     #[must_use]
     pub fn vanished(&mut self, dir: &FoldedPath) -> Vec<Raised> {
         let mut signals = Vec::new();
@@ -272,7 +264,6 @@ impl Watches {
     ///
     /// # 契約
     /// - 後: `from` かその下を見張る通知は、同じ残りを `to` に付けたディレクトリを見張る (合図しない、guest/chgkinds.golden の own.move) @test(watches_follow_the_measured_requests)
-    /// - 変える: self.list
     pub fn renamed(&mut self, from: &FoldedPath, to: &FoldedPath) {
         for watch in self.list.values_mut() {
             if let Some(dir) = watch.dir.as_ref().and_then(|dir| dir.rebased(from, to)) {

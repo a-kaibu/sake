@@ -1,5 +1,6 @@
 //! bcrypt のハッシュの関数。ハンドルの表と計算は [`sake_cng_core::hashing`]。
 
+use sake::win::portable::HandleOut;
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::Reply;
@@ -55,14 +56,14 @@ pub(super) fn get_property(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(handl
 ///   書けない出力先は `Unsupported`
 /// - 後: 新しいハッシュのハンドルを書いて STATUS_SUCCESS。オブジェクトの中身は使わない @test(sake::guests x64bcrypt::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ハッシュを作った後で書けずに止まる
-pub(super) fn create_hash(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(handle), out, object, object_len, secret, secret_len, Flags(flags)): (AlgorithmHandle, Va, Va, Capacity, Va, Capacity, Flags)) -> Result<Reply, End> {
+pub(super) fn create_hash(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(handle), out, object, object_len, secret, secret_len, Flags(flags)): (AlgorithmHandle, HandleOut, Va, Capacity, Va, Capacity, Flags)) -> Result<Reply, End> {
     const API: &str = "BCryptCreateHash";
-    if flags != 0 || out.get() == 0 || (object.get() == 0) != (object_len.0 == 0) {
+    if flags != 0 || out.at().get() == 0 || (object.get() == 0) != (object_len.0 == 0) {
         return Err(refusal(API).end());
     }
     let secret = if secret.get() == 0 { None } else { Some(bytes_at(ctx, refusal(API), secret, secret_len)?) };
     let hash = ctx.dll_mut().hashes.create(handle, secret.as_deref()).ok_or(unsupported(API, BcryptCase::UnmeasuredHashUse))?;
-    put(ctx, API, out, &hash.to_le_bytes())?;
+    put(ctx, API, out.at(), &out.encoded(hash))?;
     Ok(Reply::Return(SUCCESS))
 }
 

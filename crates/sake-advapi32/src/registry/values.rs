@@ -17,8 +17,8 @@ use sake::win::{Reply, state};
 
 /// レジストリの値の関数。
 pub static APIS: [Api; 6] = [
-    api!(Advapi32, "RegQueryValueExA", reg_query_value_ex_a),
-    api!(Advapi32, "RegQueryValueExW", reg_query_value_ex_w),
+    api!(Advapi32, "RegQueryValueExA", portable reg_query_value_ex_a),
+    api!(Advapi32, "RegQueryValueExW", portable reg_query_value_ex_w),
     api!(Advapi32, "RegSetValueExA", reg_set_value_ex_a),
     api!(Advapi32, "RegSetValueExW", portable reg_set_value_ex_w),
     api!(Advapi32, "RegDeleteValueA", reg_delete_value_a),
@@ -57,9 +57,9 @@ pub(super) fn put_contents(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, d
 /// # 契約
 /// - 拒む: reserved、大きさの無い受け取り先、[`resolve`] の拒むハンドル、値の全てを知らない (Windows の持つ) キーの測っていない値、KEY_QUERY_VALUE の無いハンドル、[`answer_of`] の拒む値、読めない・書けない引数なら `End`
 /// - 後: 無い値は `*type` を 0 にして (受け取り先が NULL なら `*size` も 0 にして) ERROR_FILE_NOT_FOUND。ある値は `*type` を書き、受け取り先が NULL なら `*size` に大きさを書いて 0。大きさが足りなければ `*size` に大きさを書いて ERROR_MORE_DATA。足りれば中身 ([`Answer::under`] が入れ物に入るならその上に) を書き `*size` に大きさを書いて 0 @test(sake::guests registry::the_default_host_matches_windows) @test(sake::guests regw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va, Reserved, Va, Va, Va)) -> Result<Reply, End>)]
-fn query_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name, reserved, kind_out, data, size): (Hkey, Va, Reserved, Va, Va, Va)) -> Result<Reply, End> {
-    if reserved.0 != 0 {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
+fn query_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name, reserved, kind_out, data, size): (Hkey, Va, Va, Va, Va, Va)) -> Result<Reply, End> {
+    if reserved.get() != 0 {
         return Err(unsupported(api, Advapi32Case::Reserved));
     }
     if data.get() != 0 && size.get() == 0 {
@@ -106,16 +106,16 @@ fn query_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
 /// # 契約
 /// - 拒む: [`query_value`] の拒むもの
 /// - 後: [`query_value`] の A 版の答え @test(sake::guests registry::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Reserved, Va, Va, Va)) -> Result<Reply, End>)]
-fn reg_query_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Reserved, Va, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
+fn reg_query_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Va, Va, Va, Va)) -> Result<Reply, End> {
     query_value(ctx, "RegQueryValueExA", Chars::Ansi, args)
 }
 
 /// # 契約
 /// - 拒む: [`query_value`] の拒むもの
 /// - 後: [`query_value`] の W 版の答え @test(sake::guests regw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Reserved, Va, Va, Va)) -> Result<Reply, End>)]
-fn reg_query_value_ex_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Reserved, Va, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
+fn reg_query_value_ex_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Va, Va, Va, Va)) -> Result<Reply, End> {
     query_value(ctx, "RegQueryValueExW", Chars::Wide, args)
 }
 

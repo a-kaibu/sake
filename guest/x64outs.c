@@ -45,6 +45,11 @@ IMPORT BOOL WINAPI VirtualProtect(void *address, QWORD size, DWORD protect, DWOR
 IMPORT BOOL WINAPI VirtualFree(void *address, QWORD size, DWORD kind);
 IMPORT QWORD WINAPI SetThreadAffinityMask(HANDLE thread, QWORD mask);
 IMPORT BOOL WINAPI SetProcessAffinityMask(HANDLE process, QWORD mask);
+IMPORT BOOL WINAPI CryptAcquireContextW(QWORD *provider, const WCHAR16 *container, const WCHAR16 *name, DWORD type, DWORD flags);
+IMPORT BOOL WINAPI CryptCreateHash(QWORD provider, DWORD algorithm, QWORD key, DWORD flags, QWORD *hash);
+IMPORT BOOL WINAPI CryptDestroyHash(QWORD hash);
+IMPORT BOOL WINAPI CryptReleaseContext(QWORD provider, DWORD flags);
+IMPORT LONG WINAPI BCryptCreateHash(HANDLE algorithm, HANDLE *hash, void *object, DWORD object_length, void *secret, DWORD secret_length, DWORD flags);
 IMPORT DWORD WINAPI GetLastError(void);
 IMPORT void WINAPI SetLastError(DWORD code);
 
@@ -109,6 +114,33 @@ static void algorithm(void) {
     QWORD out = MARK;
     line("bcrypt.found.result", (DWORD)BCryptOpenAlgorithmProvider((HANDLE *)&out, sha256, 0, 0));
     seen("bcrypt.found", out);
+    QWORD hash = MARK;
+    line("bcrypt.hash.result", (DWORD)BCryptCreateHash((HANDLE)out, (HANDLE *)&hash, 0, 0, 0, 0, 0));
+    seen("bcrypt.hash", hash);
+}
+
+/* ULONG_PTR の暗号のハンドルを書き戻す呼び出し。 */
+static void crypt(void) {
+    QWORD provider = MARK;
+    line("crypt.type.result", (DWORD)CryptAcquireContextW(&provider, 0, 0, 0, 0xf0000000));
+    line("crypt.type.error", GetLastError());
+    seen("crypt.type", provider);
+    line("crypt.flags.result", (DWORD)CryptAcquireContextW(&provider, 0, 0, 1, 0xf0000001));
+    line("crypt.flags.error", GetLastError());
+    seen("crypt.flags", provider);
+    provider = MARK;
+    line("crypt.open.result", (DWORD)CryptAcquireContextW(&provider, 0, 0, 1, 0xf0000000));
+    seen("crypt.open", provider);
+    QWORD hash = MARK;
+    SetLastError(0);
+    line("crypt.null.result", (DWORD)CryptCreateHash(0, 0x8003, 0, 0, &hash));
+    line("crypt.null.error", GetLastError());
+    seen("crypt.null", hash);
+    hash = MARK;
+    line("crypt.hash.result", (DWORD)CryptCreateHash(provider, 0x8003, 0, 0, &hash));
+    seen("crypt.hash", hash);
+    line("crypt.destroy", (DWORD)CryptDestroyHash(hash));
+    line("crypt.release", (DWORD)CryptReleaseContext(provider, 0));
 }
 
 static void module(void) {
@@ -192,6 +224,7 @@ void entry(void) {
     token();
     duplicate();
     algorithm();
+    crypt();
     module();
     affinity();
     description();

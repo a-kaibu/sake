@@ -3,14 +3,14 @@
 //! masu のベンチ (tests/bench/scenario.mjs) と同じ手順: クリックを待ち始めた行から 100 ms
 //! (`idle` なら 3 秒) の後に、ポインタをクライアントの (640, 600) (選択肢 `choice` なら (640, 430)) へ
 //! 動かして左のボタンを押し、50 ms の後に離す。クライアントの位置は最後に見せた画面の左上。
-//! `BENCH-END` の行で台本が終わり、ホストは実行を止める ([`crate::host::Control::halted`]。masu の
+//! `BENCH-END` の行で台本が終わり、ホストは実行を止める ([`sake_host::Control::halted`]。masu の
 //! ベンチも `BENCH-END` で測り終える)。行はどの区切りで届いても同じに読む。ネイティブのホストと Node の
 //! ホストが同じ駆動を持つ。
 
 use kome::{Duration, Instant};
 
 use sake_num::{Absent, OrAbsent as _};
-use super::{Frame, InputEvent, Pending};
+use sake_host::{Frame, InputEvent, Pending};
 
 /// クリックを待ち始めた行の頭。
 const WAIT: &[u8] = b"BENCH-WAIT ";
@@ -46,8 +46,6 @@ pub struct Driver {
 ///
 /// # 契約
 /// - 後: `count` ミリ秒 (u64 のナノ秒の上限で止まる) @test(a_wait_line_clicks_after_its_delay_at_the_client_point)
-///
-/// 篩型で絞らない: ミリ秒はどの値でも (Duration へ写すだけ)
 const fn millis(count: u64) -> Duration {
     Duration::from_nanos(count.saturating_mul(1_000_000))
 }
@@ -57,7 +55,6 @@ impl Driver {
     ///
     /// # 契約
     /// - 後: 次のクリックの位置の起点を `frame` の左上にする @test(a_wait_line_clicks_after_its_delay_at_the_client_point)
-    /// - 変える: self.left, self.top
     pub const fn frame(&mut self, frame: &Frame) {
         self.left = frame.left;
         self.top = frame.top;
@@ -67,9 +64,6 @@ impl Driver {
     ///
     /// # 契約
     /// - 後: 改行で終わった `BENCH-WAIT <番号> [何]` の行ごとに、時刻 `now` から 100 ms (`idle` は 3 秒) の後の移動と押し、その 50 ms の後の離しを積む。他の行と、4096 バイトを超える行は読み捨てる @test(any_split_of_the_output_gives_the_same_clicks)
-    /// - 変える: self.line, self.skipping, self.pending, self.ended
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
     #[flux_rs::spec(fn(&mut Self, Instant, &[u8]))]
     pub fn write(&mut self, now: Instant, bytes: &[u8]) {
         for &byte in bytes {
@@ -93,10 +87,7 @@ impl Driver {
     ///
     /// # 契約
     /// - 前: `line` は改行を含まない
-    /// - 後: `BENCH-WAIT <番号> [何]` (末尾の CR は除く) ならクリックを積み、`BENCH-END` なら終わったことにする。他は何もしない @test(a_wait_line_clicks_after_its_delay_at_the_client_point) @test(the_command_ends_a_bench_run_at_its_end_line)
-    /// - 変える: self.pending, self.ended
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+    /// - 後: `BENCH-WAIT <番号> [何]` (末尾の CR は除く) ならクリックを積み、`BENCH-END` なら終わったことにする。他は何もしない @test(a_wait_line_clicks_after_its_delay_at_the_client_point) @test(only_a_whole_end_line_ends_the_program)
     #[flux_rs::spec(fn(&mut Self, Instant, &[u8]))]
     fn wait_line(&mut self, now: Instant, line: &[u8]) {
         let line = line.strip_suffix(b"\r").absent(Absent::NotFound, line);
@@ -114,7 +105,7 @@ impl Driver {
         let delay = if what == b"idle" { IDLE } else { BEFORE };
         let y = if what == b"choice" { CHOICE_Y } else { CLICK.1 };
         let (Some(press), Some(release)) = (now.checked_add(millis(delay)), now.checked_add(millis(delay.saturating_add(HOLD)))) else { return };
-        self.pending.click(sake_geom::Point { x: self.left.saturating_add(CLICK.0), y: self.top.saturating_add(y) }, press, release);
+        self.pending.click(sake_raster::geom::Point { x: self.left.saturating_add(CLICK.0), y: self.top.saturating_add(y) }, press, release);
     }
 
     /// 時刻 `now` までに届くクリックの出来事を一つ。
@@ -122,7 +113,6 @@ impl Driver {
     /// # 契約
     /// - 拒む: 時刻 `now` までに届く出来事が無ければ `None` で何も変えない
     /// - 後: 時刻 `now` までに届く一番早い出来事を取り出す @test(a_wait_line_clicks_after_its_delay_at_the_client_point)
-    /// - 変える: self.pending
     /// - 失敗: 何も変えない @test(a_wait_line_clicks_after_its_delay_at_the_client_point)
     pub fn input(&mut self, now: Instant) -> Option<InputEvent> {
         self.pending.take(now)
@@ -141,7 +131,7 @@ impl Driver {
     /// `BENCH-END` の行を読んだか (台本が終わった)。
     ///
     /// # 契約
-    /// - 後: 改行で終わった `BENCH-END` の行を読んだなら真 @test(the_command_ends_a_bench_run_at_its_end_line)
+    /// - 後: 改行で終わった `BENCH-END` の行を読んだなら真 @test(only_a_whole_end_line_ends_the_program)
     #[must_use]
     pub const fn ended(&self) -> bool {
         self.ended

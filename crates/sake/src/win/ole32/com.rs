@@ -5,6 +5,8 @@
 //! import と同じ入口 ([`crate::win::GateTarget::Missing`]) に結びつく。表はインターフェイスごとに一度だけ
 //! ゲストのメモリに置き、オブジェクトは先頭の語がその表を指す 16 バイトの区画である。
 
+use sake_kernel32_core::counts::RoundUp;
+use sake_kernel32_core::memory::regions::Region;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::win::cases::Ole32Case;
@@ -111,7 +113,7 @@ pub struct Com {
 /// - 後: 今の領域の先頭から `len` バイトが終わりを超えずに収まるなら、先頭・次の位置・終わり @test(a_request_fits_only_up_to_the_end_of_the_area)
 fn fits_in(cursor: Option<(u32, u32)>, len: u32) -> Option<(u32, u32, u32)> {
     let (next, end) = cursor?;
-    let after = next.checked_add(len)?;
+    let after = Region { base: next, len }.end()?;
     if after <= end { Some((next, after, end)) } else { None }
 }
 
@@ -119,7 +121,7 @@ impl Windows {
     /// COM の領域から `len` バイト (16 の倍数に切り上げる) を確保する。
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32) -> Result<Result<u32, Resource>, End>)]
     fn com_bytes(&mut self, env: &mut Env<'_>, len: u32) -> Result<Result<u32, Resource>, End> {
-        let len = len.div_ceil(OBJECT).checked_mul(OBJECT).ok_or(state("COM の区画の大きさ"))?;
+        let len = RoundUp { value: len, unit: OBJECT }.apply().ok_or(state("COM の区画の大きさ"))?;
         if let Some((next, after, end)) = fits_in(self.own.ole32.com.cursor, len) {
             self.own.ole32.com.cursor = Some((after, end));
             return Ok(Ok(next));
@@ -132,7 +134,7 @@ impl Windows {
             Err(resource) => return Ok(Err(resource)),
         };
         let end = base.get().checked_add(GRANULE).ok_or(state("COM の領域の終わり"))?;
-        self.own.ole32.com.cursor = Some((base.get().checked_add(len).ok_or(state("COM の区画"))?, end));
+        self.own.ole32.com.cursor = Some((Region { base: base.get(), len }.end().ok_or(state("COM の区画"))?, end));
         Ok(Ok(base.get()))
     }
 
@@ -145,7 +147,7 @@ impl Windows {
         if self.core.leaves.interface(interface.module, interface.name) != Some(interface) {
             return Err(state("DLL の一覧 (INTERFACES) に無いインターフェイス"));
         }
-        let mut words = Vec::with_capacity(interface.slots.len().saturating_mul(4));
+        let mut words = Vec::new();
         for (at, slot) in interface.slots.iter().enumerate() {
             let target = match slot {
                 Slot::Api(_) => GateTarget::Method(interface, at),

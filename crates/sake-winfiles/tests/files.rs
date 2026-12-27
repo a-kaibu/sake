@@ -12,10 +12,10 @@ mod files {
 
     use kome::{Instant, IoId};
     use proptest::prelude::*;
-    use sake::host::{FileIdentity, Change, FileToken, Finished, FoldedPath, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Namespace, Transfers, StorageError, Ticket, Transfer};
-    use sake::svc::files::{SecurityRights, Access, Closing, FileKey, Files, Hold, Obstacle, Opening, Share, Span, Usage, Written};
-    use sake::svc::attributes::{Attributes, Marks};
-    use sake::svc::stamps::{Entry, Wish, Wishes};
+    use sake_host::{FileIdentity, Change, FileToken, Finished, FoldedPath, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Namespace, Transfers, StorageError, Ticket, Transfer};
+    use sake_winfiles::files::{SecurityRights, Access, Closing, FileKey, Files, Hold, Obstacle, Opening, Share, Span, Usage, Written};
+    use sake_winfiles::attributes::{Attributes, Marks};
+    use sake_winfiles::stamps::{Entry, Wish, Wishes};
 
     use super::stamped::Stamped;
 
@@ -210,7 +210,7 @@ mod files {
     const DIRS: [&[&str]; 2] = [&["d"], &["e"]];
 
     fn named(parts: &[&str]) -> FoldedPath {
-        HostPath::new(parts.iter().map(|part| sake::text::Wtf8::from(*part)).collect()).folded()
+        HostPath::new(parts.iter().map(|part| sake_text::Wtf8::from(*part)).collect()).folded()
     }
 
     fn path(index: usize) -> FoldedPath {
@@ -361,6 +361,8 @@ mod files {
     fn same_tables(files: &Files, model: &BTreeMap<FileKey, Model>, vanishing: &BTreeSet<usize>, lengths: &BTreeMap<usize, u64>, keys: &[FileKey]) -> Result<(), TestCaseError> {
         prop_assert_eq!(files.len(), model.len());
         prop_assert_eq!(files.is_empty(), model.is_empty());
+        let held: Vec<_> = files.all_held().map(|held| (held.token, held.path, held.write)).collect();
+        prop_assert_eq!(held, model.values().map(|file| (file.token.0, path(file.path), file.opening.access.write)).collect::<Vec<_>>());
         for (dir, parts) in DIRS.iter().enumerate() {
             let below = model.values().any(|file| file.handles > 0 && PATHS.get(file.path).unwrap().starts_with(parts));
             prop_assert_eq!(files.held_below(&named(parts)), below, "{}", dir);
@@ -422,7 +424,7 @@ mod files {
     /// どの道筋とどの鍵についても、いくつかの範囲を錠が拒むかが模型と同じ。
     fn locks_follow(files: &Files, model: &BTreeMap<FileKey, Model>, keys: &[FileKey]) -> Result<(), TestCaseError> {
         for asked in [(0, 2), (1, 1), (2, 0), (3, 9), (u64::MAX, 1)] {
-            let span = Span::new(sake::win::geom::Span { start: asked.0, len: asked.1 }).unwrap();
+            let span = Span::new(sake_geom::Span { start: asked.0, len: asked.1 }).unwrap();
             for usage in [Usage::Read, Usage::Write] {
                 for at in 0..PATHS.len() {
                     prop_assert_eq!(files.locked(&path(at), span, usage), barred(model, at, None, asked, usage));
@@ -479,6 +481,8 @@ mod files {
                 match op {
                     Op::Insert { path: at, opening, len } => {
                         prop_assert_eq!(files.obstacle(&path(at), opening, &mut storage), obstacle(&model, &vanishing, at, opening));
+                        // リンクが無ければ、名前は中身と同じ訳で消せない。
+                        prop_assert_eq!(files.name_obstacle(&path(at), opening), obstacle(&model, &vanishing, at, opening));
                         token = token.wrapping_add(1);
                         let key = files.insert(FileToken(token), path(at), opening, len);
                         prop_assert!(!model.contains_key(&key), "鍵は開いている間一意");
@@ -548,7 +552,7 @@ mod files {
                     }
                     Op::Resize(at, len, now) => if let Some(&key) = keys.get(at) {
                         let now = tick(now);
-                        prop_assert_eq!(files.resize(key, sake::svc::files::Length { len, now }), resized((&mut model, &mut lengths, &mut stamped), key, len, now));
+                        prop_assert_eq!(files.resize(key, sake_winfiles::files::Length { len, now }), resized((&mut model, &mut lengths, &mut stamped), key, len, now));
                     },
                     Op::SetTimes(at, wishes, now) => if let Some(&key) = keys.get(at) {
                         set_times(&mut files, (&mut model, &mut stamped), key, wishes, tick(now));
@@ -562,10 +566,10 @@ mod files {
                     }
                     Op::Lock(at, asked, exclusive) => if let Some(&key) = keys.get(at) {
                         let hold = if exclusive { Hold::Exclusive } else { Hold::Shared };
-                        prop_assert_eq!(files.lock(key, Span::new(sake::win::geom::Span { start: asked.0, len: asked.1 }).unwrap(), hold), lock(&mut model, key, asked, exclusive));
+                        prop_assert_eq!(files.lock(key, Span::new(sake_geom::Span { start: asked.0, len: asked.1 }).unwrap(), hold), lock(&mut model, key, asked, exclusive));
                     },
                     Op::Unlock(at, asked) => if let Some(&key) = keys.get(at) {
-                        prop_assert_eq!(files.unlock(key, Span::new(sake::win::geom::Span { start: asked.0, len: asked.1 }).unwrap()), unlock(&mut model, key, asked));
+                        prop_assert_eq!(files.unlock(key, Span::new(sake_geom::Span { start: asked.0, len: asked.1 }).unwrap()), unlock(&mut model, key, asked));
                     },
                 }
                 prop_assert_eq!(&storage.0, &closes);
@@ -579,7 +583,7 @@ mod files {
             let mut files = Files::default();
             let opening = Opening { access: Access { read: true, ..Access::WRITE }, share: Share { read: true, write: true, delete: false }, vanishes: false };
             let key = files.insert(FileToken(1), path(0), opening, 0);
-            if let Some(span) = Span::new(sake::win::geom::Span { start, len }) {
+            if let Some(span) = Span::new(sake_geom::Span { start, len }) {
                 prop_assert!(files.lock(key, span, Hold::Exclusive));
                 files.close_all(&mut Closes::default());
                 prop_assert!(!files.unlock(key, span));
@@ -596,7 +600,7 @@ mod files {
             let mut storage = Closes::default();
             files.begin(key);
             files.end(key, by, None, &mut storage);
-            prop_assert_eq!(files.get(key).map(sake::svc::files::OpenFile::position), Some(start.saturating_add(by)));
+            prop_assert_eq!(files.get(key).map(sake_winfiles::files::OpenFile::position), Some(start.saturating_add(by)));
         }
 
         /// ファイルの時刻は、初めの一度だけ壁時計を読み、その後は実行の時刻の進みを 100 ナノ秒の単位で足す。
@@ -651,13 +655,13 @@ mod files {
             }
             Shared::Locked(at, start, len, exclusive) => {
                 if let Some(key) = key(at) {
-                    files.lock(key, Span::new(sake::win::geom::Span { start, len }).unwrap(), if exclusive { Hold::Exclusive } else { Hold::Shared });
+                    files.lock(key, Span::new(sake_geom::Span { start, len }).unwrap(), if exclusive { Hold::Exclusive } else { Hold::Shared });
                 }
             }
             Shared::Written(at, done, now) => {
                 if let Some(key) = key(at) {
                     files.begin(key);
-                    files.end_at(key, sake::win::geom::Span { start: 0, len: done }, Some(now), true, &mut Closes::default());
+                    files.end_at(key, sake_geom::Span { start: 0, len: done }, Some(now), true, &mut Closes::default());
                 }
             }
             Shared::Timed(at, written, now) => {
@@ -678,7 +682,7 @@ mod files {
         prop_assert_eq!(files.marks(name, &mut Closes::default()), alone.marks(lone, &mut Closes::default()));
         prop_assert_eq!(files.known_length(name), alone.known_length(lone));
         for start in 0..16 {
-            let span = Span::new(sake::win::geom::Span { start, len: 1 }).unwrap();
+            let span = Span::new(sake_geom::Span { start, len: 1 }).unwrap();
             for usage in [Usage::Read, Usage::Write] {
                 prop_assert_eq!(files.locked(name, span, usage), alone.locked(lone, span, usage));
             }
@@ -696,7 +700,7 @@ mod files {
             let mut files = Files::default();
             let mut alone = Files::default();
             alone.stamp(&one, 0);
-            files.link(&one, two.clone(), sake::svc::files::Length { len: 0, now: 0 });
+            files.link(&one, two.clone(), sake_winfiles::files::Length { len: 0, now: 0 });
             let (mut keys, mut lone_keys) = (Vec::new(), Vec::new());
             for op in &ops {
                 shared_step(&mut files, &mut keys, (&one, &two), op);
@@ -715,6 +719,33 @@ mod files {
             // 残りの名前も消せば、同じ名前で作り直したファイルに状態は残らない。
             files.removed(kept, Entry::File, 100);
             prop_assert_eq!(files.marks(kept, &mut storage), None);
+        }
+
+        /// 一覧に出る情報は、その名前で触れたときのもののまま。他の名前で変えても動かない。開いている間は今の情報を出すので無い。
+        #[test]
+        fn a_listing_shows_what_its_own_name_touched(ops in prop::collection::vec((any::<bool>(), 1u32..8), 0..16)) {
+            let names = [named(&["a"]), named(&["b"])];
+            let mut files = Files::default();
+            let mut storage = Closes::default();
+            prop_assert!(files.listed(&names[0]).is_none());
+            for name in &names {
+                files.linked_file(name, 6, &mut storage);
+            }
+            let mut last = [None, None];
+            for (other, bits) in ops {
+                let at = usize::from(other);
+                let marks = Marks::File(Attributes::set(bits));
+                files.mark(names[at].clone(), marks);
+                last[at] = Some(marks);
+                for (name, last) in names.iter().zip(last) {
+                    let listed = files.listed(name).unwrap();
+                    prop_assert_eq!((listed.marks, listed.len), (last, 6));
+                }
+            }
+            let key = files.insert(FileToken(1), names[0].clone(), Opening { access: Access::READ, share: Share::ALL, vanishes: false }, 6);
+            prop_assert!(files.listed(&names[0]).is_none());
+            drop(files.close(key, &mut storage));
+            prop_assert!(files.listed(&names[0]).is_some());
         }
     }
 

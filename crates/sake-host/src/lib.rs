@@ -3,13 +3,12 @@
 //! 実行統括と互換層は、ここの契約だけを通して外へ働きかける。試験では制御できる実装
 //! (sake-host-fake の `FakeHost`) に、実際の実行では OS の機能を使う実装 (sake-host-native の `NativeHost`) に差し替える。
 
-pub mod bench;
 mod borrow;
 pub mod input;
 pub mod page;
 #[cfg(kani)]
 mod proofs;
-pub mod scenes;
+pub mod ring;
 pub mod virtual_time;
 
 pub use self::page::{Browser, Page, PagePlace, PageView};
@@ -22,13 +21,13 @@ use sake_ordered::BTreeMap;
 
 use kome::{Duration, Instant, IoId, IoOutcome};
 
-use crate::text::{CodePoint, Wtf8};
+use sake_text::{CodePoint, Wtf8};
 pub use sake_core::host::{Clock, Console, Control, Resume, Runs, StorageError, Stream, WallClock, Work, Written};
 pub use sake_raster::shown::Shown;
 
 /// 読み手の閉じた出力への書き込み ([`Written::Unread`]) を、kome の要求の終端で表す失敗の番号。記憶域の失敗の番号
 /// ([`StorageError::code`]) とは重ならない。
-pub(crate) const UNREAD: kome::HostError = kome::HostError::new(u32::MAX);
+pub const UNREAD: kome::HostError = kome::HostError::new(u32::MAX);
 
 /// ホストが開いたファイルの識別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -169,8 +168,6 @@ impl HostPath {
     /// # 契約
     /// - 後: 区切った名前の列そのままの道筋 @test(folding_ignores_case_like_windows)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない (部品を持つだけ)
     pub const fn new(parts: Vec<Wtf8>) -> HostPath {
         HostPath(parts)
     }
@@ -180,8 +177,6 @@ impl HostPath {
     /// # 契約
     /// - 後: 作ったときの名前の列 @test(folding_ignores_case_like_windows)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
     pub fn parts(&self) -> &[Wtf8] {
         &self.0
     }
@@ -216,8 +211,6 @@ impl FoldedPath {
     ///
     /// # 契約
     /// - 後: 根からの、畳んだ名前の列 @test(folding_ignores_case_like_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない (欄を返すだけ)
     #[must_use]
     pub fn parts(&self) -> &[Wtf8] {
         &self.0
@@ -276,8 +269,6 @@ pub fn fold_code_point(code: CodePoint) -> CodePoint {
 
 /// UTF-16 の単位一つを名前の照合の大文字の表で写す (`fold_name` の一単位。Node のホストが JavaScript の名前を
 /// 同じ表で畳むのに使う)。
-///
-/// 篩型で絞らない: 単位も写しも 16 ビットの全ての値をとる
 ///
 /// # 契約
 /// - 後: 測った大文字の表で写した単位 @test(folding_follows_the_measured_upper_table)
@@ -349,8 +340,6 @@ impl Payload {
     /// # 契約
     /// - 後: `bytes` の全体を内容とする (写しは作らない) @test(a_continuation_starts_where_the_moved_bytes_end)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     pub fn new(bytes: Vec<u8>) -> Payload {
         Payload { whole: bytes.into(), start: 0 }
     }
@@ -360,8 +349,6 @@ impl Payload {
     /// # 契約
     /// - 後: 始まりから終わりまでの内容 @test(a_continuation_starts_where_the_moved_bytes_end)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
     pub fn bytes(&self) -> &[u8] {
         self.whole.get(self.start..).absent(Absent::PastEnd, &[])
     }
@@ -371,8 +358,6 @@ impl Payload {
     /// # 契約
     /// - 拒む: `done` が長さを超えれば `None` @test(a_continuation_starts_where_the_moved_bytes_end)
     /// - 後: 始まりを `done` 進めた内容。バッファは写さない @test(a_partly_completed_write_copies_its_data_once)
-    ///
-    /// 篩型で絞らない: 済んだ数はどの値でも (残りを返すだけ)
     fn skip(&self, done: usize) -> Option<Payload> {
         let start = self.start.checked_add(done).filter(|start| *start <= self.whole.len())?;
         Some(Payload { whole: std::rc::Rc::clone(&self.whole), start })
@@ -395,8 +380,6 @@ impl Transfer {
     /// - 拒む: `done` が長さを超えるか、位置が u64 を超えれば `None` @test(a_continuation_starts_where_the_moved_bytes_end)
     /// - 後: 位置を `done` 進め、長さ (書き込みなら内容の先頭) を `done` 減らした続き。長さを変える要求は `done` が 0 のときだけ同じ要求 (運ぶバイトが無い)。`after(a)` の `after(b)` は `after(a + b)` @test(a_continuation_starts_where_the_moved_bytes_end)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 済んだ量はどの値でも (残りを返すだけ)
     pub fn after(&self, done: u64) -> Option<Transfer> {
         match self {
             Transfer::Read { file, offset, len } => Some(Transfer::Read {
@@ -438,7 +421,7 @@ pub struct Finished {
 /// 記憶域の名前空間: 開く・閉じる・作る・消す・並べる。ホストはその場で答える。
 ///
 /// 中身を運ぶ読み書き ([`Transfers`]) と違い、名前空間の操作はデータを運ばないので、ブラウザのホストでも
-/// 手元に持つファイルの一覧 (名前・種類・長さ) から同期で答えられる。互換層 ([`crate::win`]) はホストを
+/// 手元に持つファイルの一覧 (名前・種類・長さ) から同期で答えられる。互換層 (`sake::win`) はホストを
 /// [`Immediate`] (名前空間と時計) としてだけ借り、読み書きは kome の I/O 要求を通す ([`Transfers`] は実行統括だけが呼ぶ)。
 pub trait Namespace {
     /// ファイルを開く。
@@ -448,7 +431,6 @@ pub trait Namespace {
     /// # 契約
     /// - 拒む: 名前の無い道筋は `AccessDenied`、途中のディレクトリが無ければ `PathNotFound`。作るものが既にあれば `AlreadyExists`。消すものが無ければ `NotFound`、ファイルを消す先がディレクトリなら `IsDirectory`、ディレクトリを消す先がファイルなら `NotDirectory`、空でなければ `NotEmpty`。ホストのそれ以外の失敗はその失敗
     /// - 後: 求めた変更をした @test(directory_changes_agree_between_the_native_and_fake_hosts)
-    /// - 変える: self, 外のファイル
     /// - 失敗: 変えうる self — 記録係や台本は失敗の答えも記録し消費する
     fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError>;
     /// `from` を `to` へ移すか写す。
@@ -456,10 +438,7 @@ pub trait Namespace {
     /// # 契約
     /// - 拒む: 次の順に確かめる。名前の無い道筋 (`from` か `to`) は `AccessDenied`。`from` の途中のディレクトリが無ければ `PathNotFound`、`from` が無ければ `NotFound`。写す元がディレクトリなら `IsDirectory`。`to` の途中のディレクトリが無ければ `PathNotFound`。大文字と小文字を除いて同じ道筋なら、移すのは成功し、写すのは置き換えるなら成功、でなければ `AlreadyExists`。ディレクトリを自分の下へ移すなら `AccessDenied`。先がディレクトリなら、写すか置き換えるなら `IsDirectory`、でなければ `AlreadyExists`。先がファイルで置き換えないなら `AlreadyExists`。ホストのそれ以外の失敗はその失敗
     /// - 後: 移したか写した (同じ道筋を移すなら名前の綴りを `to` のものにする。置き換えるなら、先のファイルをディレクトリでも置き換える)。`to` に在るファイルの長さ (ディレクトリは 0) を返す @test(relocations_agree_between_the_native_and_fake_hosts)
-    /// - 変える: self, 外のファイル
     /// - 失敗: 変えうる self — 記録係や台本は失敗の答えも記録し消費する
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (記憶域の答えを返すだけ)
     #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError>;
     /// ファイル `existing` の中身を指す名前 `name` を足す (ハードリンク)。どの名前から読み書きしても同じ中身。
@@ -467,7 +446,6 @@ pub trait Namespace {
     /// # 契約
     /// - 拒む: 次の順に確かめる。名前の無い道筋 (`existing` か `name`) は `AccessDenied`。`existing` の途中のディレクトリが無ければ `PathNotFound`、`existing` が無ければ `NotFound`、ディレクトリなら `IsDirectory`。`name` の途中のディレクトリが無ければ `PathNotFound`、`name` が (ディレクトリでも) 在れば `AlreadyExists`。ホストのそれ以外の失敗はその失敗
     /// - 後: `name` は `existing` と同じ中身を指し、中身のリンクの数は一つ増える。名前の一つを消しても、他の名前の中身は残る @test(links_agree_between_the_native_and_fake_hosts)
-    /// - 変える: self, 外のファイル
     /// - 失敗: 変えうる self — 記録係や台本は失敗の答えも記録し消費する
     fn link(&mut self, existing: &HostPath, name: &HostPath) -> Result<(), StorageError>;
     /// `path` のファイルの見分け。
@@ -475,7 +453,6 @@ pub trait Namespace {
     /// # 契約
     /// - 拒む: 途中のディレクトリが無ければ `PathNotFound`、無ければ `NotFound`。ホストのそれ以外の失敗はその失敗
     /// - 後: ファイルは中身の見分け (同じ中身を指す名前は同じ `node`)、ディレクトリは `None` @test(links_agree_between_the_native_and_fake_hosts)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 記録係や台本は失敗の答えも記録し消費する
     fn identify(&mut self, path: &HostPath) -> Result<Option<FileIdentity>, StorageError>;
     /// ディレクトリの中のものを並べる。
@@ -483,14 +460,13 @@ pub trait Namespace {
     /// # 契約
     /// - 拒む: 途中のディレクトリが無ければ `PathNotFound`、ディレクトリが無ければ `NotFound`、ファイルなら `NotDirectory`。ホストのそれ以外の失敗はその失敗
     /// - 後: ディレクトリの中の各々の名前 (置かれた綴り) と種類 (ファイルは長さも)、名前の順。`.` と `..` は含めない @test(listings_agree_between_the_native_and_fake_hosts)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 記録係や台本は失敗の答えも記録し消費する
     fn list(&mut self, path: &HostPath) -> Result<Vec<Listed>, StorageError>;
     /// ファイルを閉じる。未完了の要求が残っていてもよい。
     fn close(&mut self, file: FileToken);
 }
 
-/// 記憶域の読み書き: kome の I/O 要求の転送を始め、取り消し、終端を受け取る。実行統括 ([`crate::run`]) だけが呼ぶ。
+/// 記憶域の読み書き: kome の I/O 要求の転送を始め、取り消し、終端を受け取る。実行統括 (`sake::run`) だけが呼ぶ。
 pub trait Transfers {
     /// 要求を始める。結果は [`Transfers::poll`] で返す。
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, now: Instant);
@@ -508,7 +484,6 @@ pub trait Transfers {
 ///
 /// # 契約
 /// - 後: `ready` が `Idle` で `until` があれば `clock` は `until` まで眠った。他は何もしない @test(a_native_wait_without_requests_sleeps_until_the_limit)
-/// - 変える: clock
 pub fn await_settled(clock: &mut impl Clock, ready: Ready, until: Option<Instant>) {
     if ready == Ready::Idle
         && let Some(until) = until
@@ -532,8 +507,8 @@ impl<T: Namespace + Transfers + ?Sized> Storage for T {}
 ///
 /// ```
 /// #![deny(unused_must_use)]
-/// fn waits(host: &mut dyn sake::host::Transfers) -> bool {
-///     host.next_ready() != sake::host::Ready::Idle
+/// fn waits(host: &mut dyn sake_host::Transfers) -> bool {
+///     host.next_ready() != sake_host::Ready::Idle
 /// }
 /// ```
 ///
@@ -541,7 +516,7 @@ impl<T: Namespace + Transfers + ?Sized> Storage for T {}
 ///
 /// ```compile_fail
 /// #![deny(unused_must_use)]
-/// fn drops(host: &mut dyn sake::host::Transfers) {
+/// fn drops(host: &mut dyn sake_host::Transfers) {
 ///     host.next_ready();
 /// }
 /// ```
@@ -566,9 +541,6 @@ impl Drawn {
     ///
     /// # 契約
     /// - 後: 次の [`Drawn::with`] の画素の数が `pixels` だけ増える @test(drawn_pixels_are_reported_once)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 数はどの値でも (上限で止まる)
     #[flux_rs::spec(fn(&mut Self, u64))]
     pub const fn add(&mut self, pixels: u64) {
         self.0 = self.0.saturating_add(pixels);
@@ -578,9 +550,6 @@ impl Drawn {
     ///
     /// # 契約
     /// - 後: 溜めた画素は一度だけ知らせる @test(drawn_pixels_are_reported_once)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 数はどの値でも (持つだけ)
     #[flux_rs::spec(fn(&mut Self, u64) -> Work)]
     pub const fn with(&mut self, steps: u64) -> Work {
         Work { steps, pixels: core::mem::replace(&mut self.0, 0) }
@@ -640,8 +609,6 @@ impl SoundSample {
     /// # 契約
     /// - 後: 符号無しの 8 ビットなら 0x80、他は 0 @test(the_fake_host_follows_the_model)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 決まった二つの値のどちらか (表を引くだけ)
     pub const fn silence(self) -> u8 {
         match self {
             SoundSample::Unsigned8 => 0x80,
@@ -664,8 +631,6 @@ impl SoundSpeed {
     /// # 契約
     /// - 拒む: 有限の正の数でなければ `None`
     /// - 後: `ratio` をそのまま持つ速さ @test(sake::trace sound_formats_and_speeds_are_read_back)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (有限の正の数でなければ拒む)
     #[must_use]
     pub fn new(ratio: f32) -> Option<SoundSpeed> {
         (ratio.is_finite() && ratio > 0.0).then(|| SoundSpeed(ratio.to_bits()))
@@ -734,7 +699,7 @@ pub enum Sound {
     },
 }
 
-/// 音の出力先。実時間の音声の callback へは、[`crate::svc::audio::Ring`] を通して渡す
+/// 音の出力先。実時間の音声の callback へは、[`crate::ring::Ring`] を通して渡す
 /// (callback は確保せず、積まれたサンプルを取り出すだけ)。
 pub trait Speaker {
     /// 鳴らした音を受け取る。
@@ -790,15 +755,15 @@ impl Border {
         let border = self.shown.pixels();
         let client = frame.shown.pixels();
         let (across, down) = (i64::from(frame.left).saturating_sub(i64::from(self.left)), i64::from(frame.top).saturating_sub(i64::from(self.top)));
-        let width = crate::guest::host_len(self.width).max(1);
-        let inner = crate::guest::host_len(frame.width);
+        let width = sake_num::host_len(self.width).max(1);
+        let inner = sake_num::host_len(frame.width);
         let mut whole = Vec::with_capacity(border.len());
         for (at, pixel) in border.as_chunks::<4>().0.iter().enumerate() {
             let place = |along: Option<usize>, offset: i64, size: u32| {
                 along.and_then(|along| i64::try_from(along).ok()).and_then(|along| along.checked_sub(offset)).and_then(|along| u32::try_from(along).ok()).filter(|along| *along < size)
             };
             let inside = place(at.checked_rem(width), across, frame.width).zip(place(at.checked_div(width), down, frame.height));
-            let from_client = inside.and_then(|(x, y)| client.as_chunks::<4>().0.get(crate::guest::host_len(y).saturating_mul(inner).saturating_add(crate::guest::host_len(x))));
+            let from_client = inside.and_then(|(x, y)| client.as_chunks::<4>().0.get(sake_num::host_len(y).saturating_mul(inner).saturating_add(sake_num::host_len(x))));
             let [blue, green, red, drawn] = *pixel;
             whole.extend(match from_client {
                 Some(seen) => *seen,
@@ -835,7 +800,6 @@ pub enum Output {
 ///
 /// # 契約
 /// - 後: 音なら [`Speaker::sound`]、画面なら [`Screen::frame`]、枠なら [`Screen::border`]、HTML の部品なら [`Browser::page`] へ渡す @test(the_audio_scenario_matches_windows)
-/// - 変える: host
 pub fn deliver<H: Speaker + Screen + Browser + ?Sized>(host: &mut H, output: Output) {
     match output {
         Output::Sound(sound) => host.sound(sound),
@@ -848,10 +812,10 @@ pub fn deliver<H: Speaker + Screen + Browser + ?Sized>(host: &mut H, output: Out
 /// 実行に要るホストの機能の組。
 pub trait Host: Storage + Clock + Console + Control + Speaker + Screen + Browser + Input {}
 
-/// 互換層が一度の処理の中で使うホストの機能: 記憶域と時計 ([`crate::win::Env`] の `host`)。
+/// 互換層が一度の処理の中で使うホストの機能: 記憶域と時計 (`sake::win::Env` の `host`)。
 pub trait Services: Storage + Clock {}
 
-/// ホストがその場で答える部分 (記憶域の名前空間と時計)。互換層の [`crate::win::Env`] が借りるのはこれだけで、
+/// ホストがその場で答える部分 (記憶域の名前空間と時計)。互換層の `sake::win::Env` が借りるのはこれだけで、
 /// 読み書きの転送 ([`Transfers`]) は型の上で呼べない。
 pub trait Immediate: Namespace + Clock {}
 

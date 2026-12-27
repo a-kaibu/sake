@@ -8,9 +8,9 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::{BTreeMap, BTreeSet};
 
-use crate::host::{Change, FileToken, FoldedPath, HostPath, Namespace};
-use crate::svc::attributes::Marks;
-use crate::svc::stamps::{Entry, Pinned, Stamp, Stamps, Wishes};
+use sake_host::{Change, FileToken, FoldedPath, HostPath, Namespace};
+use crate::attributes::Marks;
+use crate::stamps::{Entry, Pinned, Stamp, Stamps, Wishes};
 
 pub mod directory;
 pub mod hold;
@@ -162,8 +162,6 @@ impl Unsent {
     ///
     /// # 契約
     /// - 後: 一度でも伸ばしていれば [`Unsent::Grown`]、他は [`Unsent::Written`] @test(open_files_follow_the_model)
-    ///
-    /// 篩型で絞らない: 変化はどれでも (選ぶだけ)
     #[flux_rs::spec(fn(Self, bool) -> Self)]
     const fn after(self, grew: bool) -> Unsent {
         if grew || matches!(self, Unsent::Grown) { Unsent::Grown } else { Unsent::Written }
@@ -227,8 +225,6 @@ impl OpenFile {
     /// # 契約
     /// - 後: 次に読み書きする位置 @test(open_files_follow_the_model)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (移すだけ)
     pub const fn position(&self) -> u64 {
         self.position
     }
@@ -255,9 +251,6 @@ impl OpenFile {
     ///
     /// # 契約
     /// - 後: 位置が `by` だけ進む (u64 の上限で止まる) @test(advancing_saturates)
-    /// - 変える: self.position
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (移すだけ)
     #[flux_rs::spec(fn(&mut Self, u64))]
     pub const fn advance(&mut self, by: u64) {
         self.position = self.position.saturating_add(by);
@@ -362,7 +355,6 @@ impl Files {
     ///
     /// # 契約
     /// - 後: 同じ中身を指すどの名前でも同じ時刻と番号 @test(sake::guests linkshare::the_default_host_matches_windows)
-    /// - 変える: self.stamps
     pub fn stamp(&mut self, path: &FoldedPath, now: u64) -> Stamp {
         self.stamps.of(self.linked.subject(path).path(), now)
     }
@@ -377,7 +369,6 @@ impl Files {
     /// # 契約
     /// - 前: `path` はどの組にも入っていない @caller
     /// - 後: [`Stamps::born`] の通り @test(sake::guests filetimes::the_default_host_matches_windows)
-    /// - 変える: self.stamps
     pub fn born(&mut self, path: FoldedPath, entry: Entry, now: u64) -> Stamp {
         self.stamps.born(path, entry, now)
     }
@@ -386,7 +377,6 @@ impl Files {
     ///
     /// # 契約
     /// - 後: 同じ中身を指すどの名前の時刻も動く @test(sake::guests linkshare::the_default_host_matches_windows)
-    /// - 変える: self.stamps
     pub fn wrote(&mut self, path: &FoldedPath, now: u64, pinned: Pinned) {
         self.stamps.wrote(self.linked.subject(path).path(), now, pinned);
     }
@@ -395,7 +385,6 @@ impl Files {
     ///
     /// # 契約
     /// - 後: [`Stamps::wrote_copy`] を中身の鍵で行う @test(sake::guests filetimes::the_default_host_matches_windows)
-    /// - 変える: self.stamps
     pub fn wrote_copy(&mut self, from: &FoldedPath, to: &FoldedPath, over: bool, now: u64) {
         let (from, to) = (self.linked.subject(from), self.linked.subject(to));
         self.stamps.wrote_copy(from.path(), to.path(), over, now);
@@ -405,7 +394,6 @@ impl Files {
     ///
     /// # 契約
     /// - 後: 二つの名前は属性・時刻・長さ・共有・錠を共にし、一覧の情報はどちらも今のものになる。`name` のあるディレクトリの書いた時刻が `now` になる @test(sake::guests linkshare::the_default_host_matches_windows) @test(sake::guests hardlink::the_default_host_matches_windows)
-    /// - 変える: self
     pub fn link(&mut self, existing: &FoldedPath, name: FoldedPath, Length { len, now }: Length) {
         self.stamp(existing, now);
         self.stamps.entered(&name, now);
@@ -419,7 +407,6 @@ impl Files {
     ///
     /// # 契約
     /// - 後: `path` の中身が組のもののどれかと同じなら、その組に入る。他は変えない @test(a_link_made_before_the_run_is_found)
-    /// - 変える: self.linked, storage
     fn discover<N: Namespace + ?Sized>(&mut self, path: &FoldedPath, storage: &mut N) {
         if self.linked.is_empty() || self.linked.contains(path) {
             return;
@@ -437,7 +424,6 @@ impl Files {
     ///
     /// # 契約
     /// - 後: `path` は組に入り、一覧の情報は今のものになる。後で他の名前が開くか聞かれれば同じ組になる @test(a_link_made_before_the_run_is_found)
-    /// - 変える: self.linked, self.listed, storage
     pub fn linked_file<N: Namespace + ?Sized>(&mut self, path: &FoldedPath, len: u64, storage: &mut N) {
         self.discover(path, storage);
         if !self.linked.contains(path) {
@@ -520,7 +506,6 @@ impl Files {
     ///
     /// # 契約
     /// - 後: 新しい鍵で覚える @test(sake::guests dirhandle::the_default_host_matches_windows)
-    /// - 変える: self.directories, self.next
     pub fn open_directory(&mut self, path: FoldedPath, opening: Opening) -> FileKey {
         let key = FileKey(self.next);
         self.next = self.next.wrapping_add(1);
@@ -542,7 +527,6 @@ impl Files {
     ///
     /// # 契約
     /// - 後: ハンドルの数を一つ増やす。無い鍵なら何もしない @test(sake::guests dirhandle::the_default_host_matches_windows)
-    /// - 変える: self.directories
     pub fn duplicated_directory(&mut self, key: FileKey) {
         if let Some(directory) = self.directories.get_mut(&key) {
             directory.handles = directory.handles.saturating_add(1);
@@ -553,7 +537,6 @@ impl Files {
     ///
     /// # 契約
     /// - 後: ハンドルの数を一つ減らし、0 になれば表から消す。無い鍵なら何もしない @test(sake::guests dirhandle::the_default_host_matches_windows)
-    /// - 変える: self.directories
     pub fn close_directory(&mut self, key: FileKey) {
         if let Some(directory) = self.directories.get_mut(&key) {
             directory.handles = directory.handles.saturating_sub(1);
@@ -567,9 +550,6 @@ impl Files {
     ///
     /// # 契約
     /// - 後: 表にあれば、その道筋の時刻を [`Stamps::set`] で決める @test(sake::guests dirhandle::the_default_host_matches_windows)
-    /// - 変える: self.stamps
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, FileKey, Wishes, u64))]
     pub fn set_directory_times(&mut self, key: FileKey, wishes: Wishes, now: u64) {
         let Some(directory) = self.directories.get(&key) else { return };
@@ -589,7 +569,6 @@ impl Files {
     ///
     /// # 契約
     /// - 後: `path` の印を `marks` にする。作った直後の印 (覚えていない名前と同じ答え) なら覚えずに忘れる (表を伸ばさない) @test(sake::guests fileattr::the_default_host_matches_windows)
-    /// - 変える: self.marks
     pub fn mark(&mut self, path: FoldedPath, marks: Marks) {
         let subject = self.linked.subject(&path);
         if marks.is_fresh() {
@@ -604,9 +583,6 @@ impl Files {
     ///
     /// # 契約
     /// - 後: `path` の印は覚えておらず、時刻と番号は [`Stamps::forget`] の通り @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests filetimes::the_default_host_matches_windows)
-    /// - 変える: self.marks, self.stamps, self.linked, self.listed, self.lengths
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, &FoldedPath, Entry, u64))]
     pub fn removed(&mut self, path: &FoldedPath, entry: Entry, now: u64) {
         if self.linked.contains(path) {
@@ -704,9 +680,6 @@ impl Files {
     /// # 契約
     /// - 前: `to` を開いたものは表に無い (移す先に置き換えたファイルの識別は残らない) @caller
     /// - 後: `from` で始まる道筋の開いたもの・長さ・属性・時刻と番号は、同じ残りを `to` に付けた道筋のものになる。`to` の前のものは消える @test(open_files_follow_the_model)
-    /// - 変える: self.open, self.lengths, self.marks, self.stamps, self.vanishing, self.linked, self.listed
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, &FoldedPath, &FoldedPath, bool, u64))]
     pub fn renamed(&mut self, from: &FoldedPath, to: &FoldedPath, over: bool, now: u64) {
         self.detach(to);
@@ -754,16 +727,12 @@ impl Files {
     ///
     /// # 契約
     /// - 拒む: 下の記述子の中身を測っていなければ偽
-    /// - 変える: self.securities
     #[must_use]
     pub fn set_security(&mut self, path: &FoldedPath, record: Record) -> bool {
         self.securities.set(self.linked.subject(path).path(), record)
     }
 
     /// `path` を移す前に、今の記述子を持つ。
-    ///
-    /// # 契約
-    /// - 変える: self.securities
     pub fn pin_security(&mut self, path: &FoldedPath, node: Node) {
         self.securities.pin(self.linked.subject(path).path(), node);
     }
@@ -772,9 +741,6 @@ impl Files {
     ///
     /// # 契約
     /// - 後: `path` を開いたものがあれば、その長さを `len` にする @test(open_files_follow_the_model)
-    /// - 変える: self.lengths
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, &FoldedPath, u64))]
     pub fn replaced(&mut self, path: &FoldedPath, len: u64) {
         if let Some(known) = self.lengths.get_mut(&self.linked.subject(path)) {
@@ -786,9 +752,6 @@ impl Files {
     ///
     /// # 契約
     /// - 後: 新しい鍵で、位置 0、未完了の要求 0 の開いたファイルを登録し、その道筋の長さを `len` にして鍵を返す @test(open_files_follow_the_model)
-    /// - 変える: self.lengths, self.next, self.open
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (載せるだけ)
     #[flux_rs::spec(fn(&mut Self, FileToken, FoldedPath, Opening, u64) -> FileKey)]
     pub fn insert(&mut self, token: FileToken, path: FoldedPath, opening: Opening, len: u64) -> FileKey {
         let key = FileKey(self.next);
@@ -830,7 +793,6 @@ impl Files {
     ///
     /// # 契約
     /// - 後: 同じファイルのどの錠も拒まなければ ([`Hold::refuses_lock`]) 掛けて真、拒むか閉じた鍵なら何もせずに偽 @test(open_files_follow_the_model)
-    /// - 変える: self.locks
     pub fn lock(&mut self, key: FileKey, span: Span, hold: Hold) -> bool {
         let free = self.lockable(key, span, hold);
         if free {
@@ -851,7 +813,6 @@ impl Files {
     ///
     /// # 契約
     /// - 後: 同じ範囲の錠があれば、排他のもの、無ければ共有のものを一つ外して真。無いか閉じた鍵なら偽 @test(open_files_follow_the_model)
-    /// - 変える: self.locks
     pub fn unlock(&mut self, key: FileKey, span: Span) -> bool {
         let found = [Hold::Exclusive, Hold::Shared].into_iter().find_map(|hold| self.locks.iter().position(|lock| *lock == Lock { owner: key, span, hold }));
         let Some(at) = found else { return false };
@@ -865,8 +826,6 @@ impl Files {
     /// - 拒む: ゲストが閉じたか無い鍵なら `None`
     /// - 後: そのファイルの道筋の今の長さ @test(open_files_follow_the_model)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (欄を返すだけ)
     pub fn length(&self, key: FileKey) -> Option<u64> {
         self.get(key).and_then(|file| self.known_length(&file.path))
     }
@@ -876,8 +835,6 @@ impl Files {
     /// # 契約
     /// - 拒む: `path` を開いたものが表に無ければ `None`
     /// - 後: その道筋の今の長さ @test(open_files_follow_the_model)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (欄を返すだけ)
     #[must_use]
     pub fn known_length(&self, path: &FoldedPath) -> Option<u64> {
         self.lengths.get(&self.linked.subject(path)).copied()
@@ -887,9 +844,6 @@ impl Files {
     ///
     /// # 契約
     /// - 後: ゲストが閉じていなければ位置を `position` にする。他は何もしない @test(open_files_follow_the_model)
-    /// - 変える: self.open
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (移すだけ)
     #[flux_rs::spec(fn(&mut Self, FileKey, u64))]
     pub fn seek(&mut self, key: FileKey, position: u64) {
         if let Some(file) = self.open.get_mut(&key).filter(|file| file.held()) {
@@ -911,7 +865,6 @@ impl Files {
     ///
     /// # 契約
     /// - 後: 表にあれば未完了の要求を一つ足す (閉じられていても数える) @test(open_files_follow_the_model)
-    /// - 変える: self.open
     pub fn begin(&mut self, key: FileKey) {
         if let Some(file) = self.open.get_mut(&key) {
             file.in_flight = file.in_flight.saturating_add(1);
@@ -923,10 +876,7 @@ impl Files {
     ///
     /// # 契約
     /// - 後: 表にあれば未完了の要求を一つ減らし、位置を進め、1 バイト以上の書き込みなら書いた印を付けて道筋の長さを位置まで伸ばし、時刻を [`Stamps::wrote`] で動かす (動かさないと決めた時刻は残す)。閉じられて要求が無くなれば表から外してホストで閉じる @test(open_files_follow_the_model)
-    /// - 変える: self.lengths, self.open, self.stamps, storage
     /// - 順序: 長さを伸ばしてから、閉じるかを決める @test(open_files_follow_the_model)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (移すだけ)
     #[flux_rs::spec(fn<N>(&mut Self, FileKey, u64, Option<u64>, &mut N))]
     pub fn end<N: Namespace + ?Sized>(&mut self, key: FileKey, advance: u64, wrote: Option<u64>, storage: &mut N) {
         let start = self.open.get(&key).map(OpenFile::position).absent(Absent::NotFound, 0);
@@ -937,10 +887,7 @@ impl Files {
     ///
     /// # 契約
     /// - 後: 表にあれば未完了の要求を一つ減らし、1 バイト以上なら `moves` のとき位置を転送した範囲の終わりにし、1 バイト以上の書き込みなら書いた印を付けて道筋の長さを範囲の終わりまで伸ばし、書いた時刻を `wrote` にする。閉じられて要求が無くなれば表から外してホストで閉じる @test(open_files_follow_the_model) @test(sake::guests asyncio::the_default_host_matches_windows)
-    /// - 変える: self.lengths, self.open, self.stamps, storage
     /// - 順序: 長さを伸ばしてから、閉じるかを決める @test(open_files_follow_the_model)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (移すだけ)
     #[flux_rs::spec(fn<N>(&mut Self, FileKey, sake_geom::Span<u64>, Option<u64>, bool, &mut N))]
     pub fn end_at<N: Namespace + ?Sized>(&mut self, key: FileKey, sake_geom::Span { start, len: done }: sake_geom::Span<u64>, wrote: Option<u64>, moves: bool, storage: &mut N) {
         let Some(file) = self.open.get_mut(&key) else { return };
@@ -964,9 +911,6 @@ impl Files {
     /// # 契約
     /// - 拒む: 無い鍵なら `None`
     /// - 後: 表にあれば、その道筋の長さを `len` にし (位置はそのまま)、印に ARCHIVE を足し、時刻を [`Stamps::wrote`] で動かして、変わったものを返す。このハンドルで前に書いた分もこれで伝わり、閉じても伝えない (guest/chgkinds.golden の set_end・close.set_end) @test(sake::guests setend::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows)
-    /// - 変える: self.lengths, self.marks, self.open, self.stamps
-    ///
-    /// 篩型で絞らない: 長さと時刻はどの値でも (覚えるだけ)
     #[must_use]
     #[flux_rs::spec(fn(&mut Self, FileKey, Length) -> Option<Written>)]
     pub fn resize(&mut self, key: FileKey, Length { len, now }: Length) -> Option<Written> {
@@ -989,9 +933,6 @@ impl Files {
     ///
     /// # 契約
     /// - 後: 表にあれば、その道筋の時刻を [`Stamps::set`] で決め、このハンドルで動かさない時刻を [`Pinned::after`] にする @test(open_files_follow_the_model) @test(sake::guests timekeep::the_default_host_matches_windows)
-    /// - 変える: self.open, self.stamps
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, FileKey, Wishes, u64))]
     pub fn set_times(&mut self, key: FileKey, wishes: Wishes, now: u64) {
         let Some(file) = self.open.get_mut(&key) else { return };
@@ -1003,7 +944,6 @@ impl Files {
     ///
     /// # 契約
     /// - 後: `path` の印がファイルの印なら ARCHIVE を足す。ディレクトリの印と覚えていない名前は変えない。足して印が変わったかを返す @test(sake::guests fileattr::the_default_host_matches_windows)
-    /// - 変える: self.marks
     fn archive(&mut self, path: &FoldedPath) -> bool {
         let Some(Marks::File(marks)) = self.marks.get_mut(&self.linked.subject(path)) else { return false };
         let before = std::mem::replace(marks, marks.archived());
@@ -1014,7 +954,6 @@ impl Files {
     ///
     /// # 契約
     /// - 後: ゲストが閉じていなければハンドルの数を一つ増やす。他は何もしない @test(open_files_follow_the_model)
-    /// - 変える: self.open
     pub fn duplicated(&mut self, key: FileKey) {
         if let Some(file) = self.open.get_mut(&key).filter(|file| file.held()) {
             file.handles = file.handles.saturating_add(1);
@@ -1026,7 +965,6 @@ impl Files {
     /// # 契約
     /// - 拒む: 無い鍵なら `None`
     /// - 後: ハンドルの数を 0 にし、掛けた錠を外し、そのファイルを返す @test(open_files_follow_the_model)
-    /// - 変える: self.locks, self.open
     fn release(&mut self, key: FileKey) -> Option<&OpenFile> {
         self.locks.retain(|lock| lock.owner != key);
         let file = self.open.get_mut(&key)?;
@@ -1055,7 +993,6 @@ impl Files {
     /// - 前: [`Files::vanishes_busy`] でない @caller
     /// - 拒む: 無い鍵か、最後のハンドルでないなら空 (伝える変化が無い)
     /// - 後: ハンドルの数を一つ減らし、残っていれば他は変えない。最後のハンドルなら、掛けた錠を外し、書いていれば道筋の印に ARCHIVE を足して変わったものを返し、未完了の要求が無ければ表から外してホストで閉じる。同じ道筋が他に無ければその長さを忘れる。消えるファイルとして開いていれば消えると決まり、道筋を開いたハンドルが他に無ければ記憶域から消して、消えた道筋を返す @test(open_files_follow_the_model) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests closedel::the_default_host_matches_windows)
-    /// - 変える: self, storage
     /// - 順序: ホストで閉じてから記憶域から消す @test(open_files_follow_the_model)
     pub fn close<N: Namespace + ?Sized>(&mut self, key: FileKey, storage: &mut N) -> Closing {
         let Some(file) = self.open.get_mut(&key) else { return Closing::default() };
@@ -1086,9 +1023,6 @@ impl Files {
     /// # 契約
     /// - 前: このファイルには書いておらず (伝える変化が無い)、消えるファイルでも消えるのを待つファイルでもない @caller
     /// - 後: 進んだ位置 `read` で要求を一つ終え、表から外してホストで閉じる @test(sake::guests profile::the_default_host_matches_windows)
-    /// - 変える: self.lengths, self.locks, self.open, self.stamps, storage
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (移すだけ)
     #[flux_rs::spec(fn<N>(&mut Self, FileKey, u64, &mut N))]
     pub fn finish_reading<N: Namespace + ?Sized>(&mut self, key: FileKey, read: u64, storage: &mut N) {
         self.end(key, read, None, storage);
@@ -1100,7 +1034,6 @@ impl Files {
     ///
     /// # 契約
     /// - 後: [`Files::end_at`] で書いた分を伝え、このファイルを閉じる @test(sake::guests profwrite::the_default_host_matches_windows)
-    /// - 変える: self, storage
     pub fn finish_writing<N: Namespace + ?Sized>(&mut self, key: FileKey, Length { len: wrote, now }: Length, storage: &mut N) {
         self.end_at(key, sake_geom::Span { start: 0, len: wrote }, Some(now), false, storage);
         self.release(key);
@@ -1111,7 +1044,6 @@ impl Files {
     ///
     /// # 契約
     /// - 後: [`Files::close_all`] の通りに閉じ、消えると決まったか、消えるファイルとしてハンドルの残るものを記憶域から消し、消えた道筋を順に返す @test(open_files_follow_the_model) @test(sake::guests closeexit::the_default_host_matches_windows)
-    /// - 変える: self.lengths, self.locks, self.open, self.vanishing, storage
     /// - 順序: 全て閉じてから道筋の順に消す @test(open_files_follow_the_model)
     pub fn exit<N: Namespace + ?Sized>(&mut self, storage: &mut N) -> Vec<FoldedPath> {
         let mut gone = std::mem::take(&mut self.vanishing);
@@ -1135,7 +1067,6 @@ impl Files {
     ///
     /// # 契約
     /// - 後: 鍵の順に全てのファイルをホストで閉じ、表と錠と長さを空にする (未完了の要求があっても)。次の鍵と名前の属性は残す @test(open_files_follow_the_model) @test(closing_everything_drops_the_locks)
-    /// - 変える: self.lengths, self.locks, self.open, self.vanishing, storage
     /// - 順序: 鍵の順に閉じる @test(open_files_follow_the_model)
     pub fn close_all<N: Namespace + ?Sized>(&mut self, storage: &mut N) {
         // 欄を全て挙げる: 欄を足したら、閉じたときに残すかをここで決めないとコンパイルできない。
@@ -1154,8 +1085,6 @@ impl Files {
     /// # 契約
     /// - 後: 表に残っている数 (閉じられたが未完了の要求を持つものを含む) @test(open_files_follow_the_model)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub fn len(&self) -> usize {
         self.open.len()
     }
