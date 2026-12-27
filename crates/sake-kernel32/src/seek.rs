@@ -18,14 +18,14 @@ use sake::win::handles::{Handle, Object};
 use sake::end::End;
 use sake::guest::Va;
 use sake::svc::files::FileKey;
-use sake::win::ctx::Ctx;
+use sake::win::{ctx::Ctx, portable::LargeInteger};
 use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::pipe::EndKey;
 
 /// ファイルの位置と長さの関数。
 pub static APIS: [Api; 5] = [
     api!(Kernel32, "SetFilePointer", portable set_file_pointer),
-    api!(Kernel32, "SetFilePointerEx", set_file_pointer_ex),
+    api!(Kernel32, "SetFilePointerEx", portable set_file_pointer_ex),
     api!(Kernel32, "GetFileSize", portable get_file_size),
     api!(Kernel32, "GetFileSizeEx", portable get_file_size_ex),
     api!(Kernel32, "GetFileType", portable get_file_type),
@@ -206,10 +206,10 @@ fn reach(ctx: &Ctx<'_, '_, Kernel32>, target: Target, distance: i64, method: u32
 /// - 拒む: [`target`] の拒むものと、ゲストのメモリを扱えないこと
 /// - 後: [`reach`] の位置に動かし、指し先があれば 64 ビットで書いて TRUE (最後のエラーは変えない)。[`reach`] の失敗はその最後のエラーで FALSE、位置は動かさず指し先も書かない @test(sake::guests seekex::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 位置を動かした後で、指し先に書けずに例外か止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Offset, Offset, Va, SeekOrigin)) -> Result<Reply, End>)]
-fn set_file_pointer_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, out, method): (Handle, Offset, Offset, Va, SeekOrigin)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, LargeInteger, Va, SeekOrigin)) -> Result<Reply, End>)]
+fn set_file_pointer_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, distance, out, method): (Handle, LargeInteger, Va, SeekOrigin)) -> Result<Reply, End> {
     let target = target(ctx, "SetFilePointerEx", handle.0)?;
-    let position = match reach(ctx, target, i64::from_ne_bytes(join(Halves { low: low.0, high: high.0 }).to_ne_bytes()), method.0)? {
+    let position = match reach(ctx, target, i64::from_ne_bytes(distance.0.to_ne_bytes()), method.0)? {
         Ok(position) => position,
         Err(error) => return ctx.fail(error, FALSE),
     };

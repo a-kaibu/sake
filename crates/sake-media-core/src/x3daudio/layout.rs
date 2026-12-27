@@ -63,15 +63,47 @@ pub struct Sides {
     pub right: (u32, Single),
 }
 
-/// 話者の番号 `index` を、中央 (`centerless` のとき) と低音 (`mask` に在れば) の欄を飛ばした行列の行にする。
-///
-/// # 契約
-/// - 後: `centerless` なら 1 より大きい番号を一つ、低音の欄があれば中央の話者の在る配置で 2、無い配置で 1 より大きい番号を一つずらした行 @kani(x3d_rows) @test(sake::guests x3dplace::the_default_host_matches_windows)
-#[must_use]
-pub const fn row(index: u32, mask: u32, centerless: bool, lfe: bool) -> u32 {
-    let row = if centerless && index > 1 { index.saturating_add(1) } else { index };
-    let before = if mask & 0x4 != 0 { 2 } else { 1 };
-    if lfe && row > before { row.saturating_add(1) } else { row }
+/// 話者の配置と、行列の行の使い方。
+#[derive(Clone, Copy, Debug)]
+pub struct Rows {
+    /// 話者の配置。
+    pub mask: u32,
+    /// 低音の行 (無ければ 0xFFFFFFFF)。
+    pub low: u32,
+    /// 正面の中央の話者を使わないこと。
+    pub centerless: bool,
+}
+
+impl Rows {
+    /// 話者の番号 `index` を、使わない中央と低音の欄を飛ばした行列の行にする。
+    ///
+    /// # 契約
+    /// - 後: 中央を使わないなら 1 より大きい番号を一つ、低音の欄があれば中央の話者の在る配置で 2、無い配置で 1 より大きい番号を一つずらした行 @kani(x3d_rows) @test(sake::guests x3dplace::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn of(self, index: u32) -> u32 {
+        let row = if self.centerless && index > 1 { index.saturating_add(1) } else { index };
+        let before = if self.mask & 0x4 != 0 { 2 } else { 1 };
+        if self.low != u32::MAX && row > before { row.saturating_add(1) } else { row }
+    }
+
+    /// 行 `row` が均して鳴らす行か。
+    ///
+    /// # 契約
+    /// - 後: 低音の行と、中央を使わないときの 2 行目でなければ真 @kani(x3d_spread_rows)
+    #[must_use]
+    pub const fn spreads(self, row: u32) -> bool {
+        row != self.low && !(row == 2 && self.centerless)
+    }
+
+    /// `rows` 行の行列の、均して鳴らす行の数。
+    ///
+    /// # 契約
+    /// - 後: 行の数から、低音の行と使わない中央の行を除いた数 (32 ビットで回る) @kani(x3d_spread_rows)
+    #[must_use]
+    pub const fn spread(self, rows: u32) -> u32 {
+        let rows = if self.low == u32::MAX { rows } else { rows.wrapping_sub(1) };
+        if self.centerless { rows.wrapping_sub(1) } else { rows }
+    }
 }
 
 /// 話者 `around` のうち、方位 `azimuth` の両側の番号と、そこまでの角と、比べるまでに起きた旗。
@@ -108,27 +140,8 @@ pub fn sides(floats: Floats, around: &[u32], azimuth: Single) -> (Sides, Raised)
     }
     let mut size = |value: Single| value.negated_if(above(zero, value) == Some(Ordering::Greater));
     let (to_left, to_right) = (size(left.1), size(right.1));
-    let (from, to) = left.0.zip(right.0).unwrap_or((0, 0));
+    let (from, to) = if let (Some(from), Some(to)) = (left.0, right.0) { (from, to) } else { (0, 0) };
     (Sides { left: (from, to_left), right: (to, to_right) }, seen)
-}
-
-/// 行列の行 `row` が均して鳴らす行か。`lfe` は低音の行 (無ければ 0xFFFFFFFF)、`centerless` は正面の中央の話者を使わないこと。
-///
-/// # 契約
-/// - 後: 低音の行と、中央を使わないときの 2 行目でなければ真 @kani(x3d_spread_rows)
-#[must_use]
-pub const fn spreads(lfe: u32, centerless: bool, row: u32) -> bool {
-    row != lfe && !(row == 2 && centerless)
-}
-
-/// `rows` 行の行列の、均して鳴らす行の数。
-///
-/// # 契約
-/// - 後: 行の数から、低音の行と使わない中央の行を除いた数 (32 ビットで回る) @kani(x3d_spread_rows)
-#[must_use]
-pub const fn spread_rows(rows: u32, lfe: u32, centerless: bool) -> u32 {
-    let rows = if lfe == u32::MAX { rows } else { rows.wrapping_sub(1) };
-    if centerless { rows.wrapping_sub(1) } else { rows }
 }
 
 /// SPEAKER_LOW_FREQUENCY。

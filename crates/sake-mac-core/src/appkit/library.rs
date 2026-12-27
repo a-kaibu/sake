@@ -8,22 +8,27 @@
 use sake_num::len64;
 
 mod alert;
+mod buttons;
 mod class;
+mod combo;
 mod containers;
+mod decor;
 mod fields;
 mod method;
 mod methods;
 mod ranges;
+mod styles;
 mod tabs;
 mod timers;
 
 pub use class::Class;
+pub use combo::ComboMethod;
+pub use decor::{DecorMethod, Named};
 pub use method::Method;
 pub use tabs::TabMethod;
 pub use methods::{AlertMethod, Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
 
 use crate::appkit::Notice;
-use crate::appkit::fonts::Channel;
 use crate::libsystem::PAGE;
 use crate::objc::Definition;
 use crate::objc::library::{Call, Code, Root, named};
@@ -252,7 +257,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"makeFirstResponder:", assembly.ask(Method::Window(Window::MakeFirstResponder))),
         (b"performClose:", assembly.closing()),
     ]);
-    let view = methods([
+    let mut view = methods([
         (b"initWithFrame:", assembly.ask(Method::View(View::Init))),
         (b"addSubview:", assembly.ask(Method::View(View::AddSubview))),
         (b"subviews", assembly.ask(Method::View(View::Subviews))),
@@ -261,55 +266,20 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     ]);
     let alert = alert::table(&mut assembly);
     let [titled, scroll] = containers::tables(&mut assembly);
-    let [tabbed, heading] = tabs::tables(&mut assembly);
+    let [mut tabbed, heading] = tabs::tables(&mut assembly);
     let array = methods([(b"count", assembly.ask(Method::Array(Array::Count))), (b"objectAtIndex:", assembly.ask(Method::Array(Array::ObjectAt)))]);
     let [control, field] = fields::tables(&mut assembly);
-    let title = assembly.ask(Method::View(View::ButtonTitle));
-    let click = assembly.once(Sending::PerformClick);
-    let button = methods([
-        (b"title", title),
-        (b"performClick:", click),
-        (b"setTitle:", assembly.ask(Method::View(View::Set(Setting::Title)))),
-        (b"setBezelStyle:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Bezel))))),
-        (b"setTarget:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Target))))),
-        (b"setAction:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Action))))),
-        (b"setState:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::State))))),
-        (b"setAllowsMixedState:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Mixed))))),
-        (b"setButtonType:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Type))))),
-        (b"state", assembly.ask(Method::View(View::State))),
-        (b"allowsMixedState", assembly.ask(Method::View(View::AllowsMixed))),
-    ]);
-    let switch = methods([
-        (b"performClick:", click),
-        (b"setTarget:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Target))))),
-        (b"setAction:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Action))))),
-        (b"setState:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::State))))),
-        (b"state", assembly.ask(Method::View(View::State))),
-    ]);
-    let label = methods([(b"labelWithString:", assembly.ask(Method::Factory(Factory::Label)))]);
-    let made = assembly.ask_with_fourth(Method::Factory(Factory::Button));
-    let pushed = methods([(b"buttonWithTitle:target:action:", made)]);
+    let combo = combo::table(&mut assembly);
+    let [button, switch, label, pushed] = buttons::tables(&mut assembly);
 
-    let font = methods([
-        (b"fontName", assembly.ask(Method::Font(FontMethod::Name))),
-        (b"familyName", assembly.ask(Method::Font(FontMethod::Family))),
-        (b"pointSize", assembly.ask(Method::Font(FontMethod::Size))),
-    ]);
-    let font_class = methods([(b"fontWithName:size:", assembly.ask(Method::Font(FontMethod::Named)))]);
-    let manager = methods([
-        (b"convertFont:toHaveTrait:", assembly.ask_with_fourth(Method::Manager(Manager::Convert))),
-        (b"traitsOfFont:", assembly.ask(Method::Manager(Manager::Traits))),
-    ]);
     let [slider, level, indicator] = ranges::tables(&mut assembly);
     let [timer, timer_class, run_loop, run_loop_class] = timers::tables(&mut assembly);
-    let manager_class = methods([(b"sharedFontManager", assembly.ask(Method::Manager(Manager::Shared)))]);
-    let color = methods([
-        (b"redComponent", assembly.ask(Method::Color(ColorMethod::Component(Channel::Red)))),
-        (b"greenComponent", assembly.ask(Method::Color(ColorMethod::Component(Channel::Green)))),
-        (b"blueComponent", assembly.ask(Method::Color(ColorMethod::Component(Channel::Blue)))),
-        (b"alphaComponent", assembly.ask(Method::Color(ColorMethod::Component(Channel::Alpha)))),
-    ]);
-    let color_class = methods([(b"colorWithSRGBRed:green:blue:alpha:", assembly.ask(Method::Color(ColorMethod::Srgb))), (b"colorWithRed:green:blue:alpha:", assembly.ask(Method::Color(ColorMethod::Srgb)))]);
+    let [font, font_class, manager, manager_class, mut color, mut color_class] = styles::tables(&mut assembly);
+    let looks = decor::tables(&mut assembly);
+    view.extend(looks.view.iter().cloned());
+    tabbed.extend(looks.tabbed.iter().cloned());
+    color.extend(looks.color.iter().cloned());
+    color_class.extend(looks.color_class.iter().cloned());
 
     let at = |class: Class| {
         let before = Class::ALL.iter().take_while(|known| **known != class).count();
@@ -329,6 +299,9 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             }
         }
         let (instance, meta_methods): (&Methods, &[&Methods]) = match class {
+            Class::ImageView => (&looks.picture, &[]),
+            Class::Image => (const { &Vec::new() }, &[&looks.image_class]),
+            Class::Layer => (&looks.layer, &[]),
             Class::Application => (&application, &[]),
             Class::Window => (&window, &[]),
             Class::View => (&view, &[]),
@@ -340,6 +313,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             Class::TabViewItem => (&heading, &[]),
             Class::Control => (&control, &[]),
             Class::TextField => (&field, &[&label]),
+            Class::ComboBox => (&combo, &[]),
             Class::Button => (&button, &[&pushed]),
             Class::Font => (&font, &[&font_class]),
             Class::FontManager => (&manager, &[&manager_class]),

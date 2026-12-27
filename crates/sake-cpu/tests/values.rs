@@ -6,6 +6,7 @@
 mod x87;
 
 
+use sake_isa::Operands;
 use proptest::prelude::*;
 use sake_cpu::alu::{Cond, bit_test, low32, sub};
 use sake_cpu::exec::cpuid::{NAME, leaf};
@@ -139,7 +140,7 @@ proptest! {
     fn conditions_read_a_comparison(width in prop::sample::select(&WIDTHS[..]), a in word(), b in prop_oneof![4 => word(), 1 => Just(0)], same in any::<bool>(), other in any::<u32>()) {
         let a = a & width.mask();
         let b = if same { a } else { b & width.mask() };
-        let (result, update) = sub(width, a, b, false);
+        let (result, update) = sub(width, Operands { a, b }, false);
         let flags = update.apply(Flags::from_bits(other));
         let (x, y) = (width.sign_extend(a).cast_signed(), width.sign_extend(b).cast_signed());
         let exact = i64::from(x).saturating_sub(i64::from(y));

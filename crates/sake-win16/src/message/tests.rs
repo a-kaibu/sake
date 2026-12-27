@@ -123,3 +123,14 @@ proptest! {
         prop_assert_eq!(answers_handle(message), colour || [0x31, 0x37, 0x7F, 0x80].contains(&message));
     }
 }
+
+/// ボタンの番号は、16 ビットでは `WM_USER` から (windows.h の BM_GETCHECK から BM_SETSTYLE)。
+#[test]
+fn button_messages_are_numbered_from_wm_user() {
+    let mut names = Handles::default();
+    for (wide, thin) in [(0x00F0, 0x0400), (0x00F1, 0x0401), (0x00F3, 0x0403), (0x00F4, 0x0404)] {
+        let sent = narrow(&mut names, Wide { message: wide, word: 1, long: 0 });
+        assert_eq!(sent, Ok(Thin { message: thin, word: 1, long: 0 }), "{wide:#x}");
+        assert_eq!(widen(&names, Thin { message: thin, word: 1, long: 0 }), Ok(Wide { message: u32::from(thin), word: 1, long: 0 }), "{wide:#x}");
+    }
+}

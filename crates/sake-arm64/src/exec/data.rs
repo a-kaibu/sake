@@ -1,6 +1,8 @@
 //! レジスタとフラグだけを変える命令と、分岐の実行。失敗しない。
 
+use sake_isa::Operands;
 use crate::alu::{
+    Joined, Turned,
     add_with_carry, crc32, divide, extend, extract, field_move, holds, logic_flags, multiply_high, shift, unary,
 };
 use crate::bits::{low32, wide};
@@ -19,8 +21,8 @@ fn operand(cpu: &Cpu, size: Size, operand: Operand) -> u64 {
 /// 足し算か引き算の値とフラグ (引き算は、反転した値と 1 を足す)。
 const fn add_or_sub(op: AddSub, size: Size, a: u64, b: u64) -> (u64, Nzcv) {
     match op {
-        AddSub::Add => add_with_carry(size, a, b, false),
-        AddSub::Sub => add_with_carry(size, a, !b, true),
+        AddSub::Add => add_with_carry(size, Operands { a, b }, false),
+        AddSub::Sub => add_with_carry(size, Operands { a, b: !b }, true),
     }
 }
 
@@ -42,7 +44,7 @@ pub(crate) fn execute(cpu: &mut Cpu, inst: Data) {
                 AddSub::Add => b,
                 AddSub::Sub => !b,
             };
-            finish(cpu, size, flags, rd, add_with_carry(size, cpu.get(rn), b, cpu.nzcv.c));
+            finish(cpu, size, flags, rd, add_with_carry(size, Operands { a: cpu.get(rn), b }, cpu.nzcv.c));
         }
         Data::Logic { op, size, flags, invert, rd, rn, rhs } => {
             let (a, b) = (cpu.get(rn), operand(cpu, size, rhs));
@@ -65,7 +67,7 @@ pub(crate) fn execute(cpu: &mut Cpu, inst: Data) {
         }
         Data::Bitfield { fill, size, rd, rn, immr, imms } => {
             let source = cpu.get(rn);
-            let masks = field_move(size, immr, imms);
+            let masks = field_move(size, Turned { immr, imms });
             let rotated = shift(crate::inst::Shift::Ror, size, source, immr);
             let value = match fill {
                 FieldFill::Zero => rotated & masks.copied & masks.span,
@@ -80,11 +82,11 @@ pub(crate) fn execute(cpu: &mut Cpu, inst: Data) {
             };
             cpu.set(rd, size, value);
         }
-        Data::Extract { size, rd, rn, rm, lsb } => cpu.set(rd, size, extract(size, cpu.get(rn), cpu.get(rm), lsb)),
+        Data::Extract { size, rd, rn, rm, lsb } => cpu.set(rd, size, extract(size, Joined { high: cpu.get(rn), low: cpu.get(rm) }, lsb)),
         Data::ShiftBy { shift: kind, size, rd, rn, rm } => {
             cpu.set(rd, size, shift(kind, size, cpu.get(rn), low32(cpu.get(rm))));
         }
-        Data::Divide { signed, size, rd, rn, rm } => cpu.set(rd, size, divide(size, signed, cpu.get(rn), cpu.get(rm))),
+        Data::Divide { signed, size, rd, rn, rm } => cpu.set(rd, size, divide(size, signed, Operands { a: cpu.get(rn), b: cpu.get(rm) })),
         Data::Crc { poly, width, rd, rn, rm } => {
             cpu.set(rd, Size::W, wide(crc32(poly, width, low32(cpu.get(rn)), cpu.get(rm))));
         }
@@ -98,7 +100,7 @@ pub(crate) fn execute(cpu: &mut Cpu, inst: Data) {
             let product = extend(kind, cpu.get(rn), 0).wrapping_mul(extend(kind, cpu.get(rm), 0));
             cpu.set(rd, Size::X, accumulate(op, cpu.get(ra), product));
         }
-        Data::MultiplyHigh { signed, rd, rn, rm } => cpu.set(rd, Size::X, multiply_high(signed, cpu.get(rn), cpu.get(rm))),
+        Data::MultiplyHigh { signed, rd, rn, rm } => cpu.set(rd, Size::X, multiply_high(signed, Operands { a: cpu.get(rn), b: cpu.get(rm) })),
         Data::Select { otherwise, size, cond, rd, rn, rm } => {
             let value = if holds(cond, cpu.nzcv) {
                 cpu.get(rn)

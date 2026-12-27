@@ -66,6 +66,7 @@ impl Exec<'_> {
             Int::Equal => VectorBin::Equal(lane),
             Int::Greater => VectorBin::Greater(lane),
             Int::MulLow if lane == Lane::W => VectorBin::MulWord,
+            Int::MulLow if lane == Lane::D => VectorBin::MulDword,
             Int::MulHigh if lane == Lane::W => return Some(self.high_words(Sign::Signed, a, b)),
             Int::MulHighUnsigned if lane == Lane::W => return Some(self.high_words(Sign::Unsigned, a, b)),
             Int::MulLow | Int::MulHigh | Int::MulHighUnsigned => return None,

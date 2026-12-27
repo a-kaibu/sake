@@ -23,6 +23,7 @@ mod math;
 mod sorting;
 mod threads;
 pub use threads::{Local, Spawned};
+mod standard;
 mod streams;
 mod system;
 mod runtime;
@@ -46,6 +47,8 @@ const NO_MEMORY: u8 = 12;
 pub struct Libc {
     pub(super) heap: Heap,
     held: Buffer,
+    /// 標準出力と標準エラー出力の印。
+    standard: standard::Standard,
     /// 標準出力の入れ物を作った (最初に書くとき)。
     made: bool,
     /// `FILE *` の値と、その記述子。
@@ -287,9 +290,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
         match self.emit(1, &held) {
             Ok(()) => Ok(0),
-            Err(Stop::Errno(error)) => self.set_errno(error).map(|()| EOF),
+            Err(Stop::Errno(error)) => self.refused_output(1, error),
             Err(other) => Err(other),
         }
     }
-
 }

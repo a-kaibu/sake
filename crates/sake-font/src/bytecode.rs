@@ -526,15 +526,15 @@ impl<'a> Machine<'a> {
             }
             self.ends.push(self.knots.len());
         }
-        let [start, end] = if let Some(ends) = metrics {
-            ends
+        let ends = if let Some([start, end]) = metrics {
+            [[start, start], [end, end]]
         } else {
             let [start, end] = sides;
             [self.composite_side(start)?, self.composite_side(end)?]
         };
-        for wide in [start, end] {
-            let at = Pair { wide, tall: 0 };
-            self.knots.push(Knot { units: at, first: at, now: at, touched: Pair::default(), on: true });
+        for [first, now] in ends {
+            let along = |wide: i64| Pair { wide, tall: 0 };
+            self.knots.push(Knot { units: along(now), first: along(first), now: along(now), touched: Pair::default(), on: true });
         }
         self.knots.extend([Knot::default(); 2]);
         self.composite = true;

@@ -33,7 +33,7 @@ const PERMISSIONS: u16 = 0o666;
 pub(super) struct Stream {
     /// `FILE` の番地。
     at: u64,
-    fd: i32,
+    pub(super) fd: i32,
     writes: bool,
     reads: bool,
     held: Buffer,
@@ -57,13 +57,17 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     pub(super) fn stream(&self, value: u64) -> Result<Target, Stop> {
         let standard = self.libc.streams.iter().find(|(known, _)| *known == value && value != 0);
         if let Some((_, descriptor)) = standard {
+            // (閉じたストリームを続けて使う形は確かめていない)
+            if self.libc.standard.closed(i32::from(*descriptor)) {
+                return Err(Stop::Unmeasured(Case::Stream));
+            }
             return Ok(Target::Standard(i32::from(*descriptor)));
         }
         let found = self.libc.opened.iter().position(|slot| slot.as_ref().is_some_and(|stream| stream.at == value));
         found.map(Target::Opened).ok_or(Stop::Unmeasured(Case::Stream))
     }
 
-    fn opened_at(&mut self, slot: usize) -> Result<&mut Stream, Stop> {
+    pub(super) fn opened_at(&mut self, slot: usize) -> Result<&mut Stream, Stop> {
         self.libc.opened.get_mut(slot).and_then(Option::as_mut).ok_or(Stop::Unmeasured(Case::Stream))
     }
 
@@ -97,7 +101,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// 開いたストリームの溜めた分を書く。書けなければ errno を残して `EOF`。
-    fn flush_opened(&mut self, slot: usize) -> Result<u64, Stop> {
+    pub(super) fn flush_opened(&mut self, slot: usize) -> Result<u64, Stop> {
         let stream = self.opened_at(slot)?;
         let (fd, held) = (stream.fd, stream.held.take());
         if held.is_empty() {
@@ -214,23 +218,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             return Err(Stop::Unmeasured(Case::Stream));
         }
         self.add_stream(fd, mode, Buffer::default())
-    }
-
-    pub(super) fn close_stream(&mut self, value: u64) -> Result<u64, Stop> {
-        let Target::Opened(slot) = self.stream(value)? else {
-            return Err(Stop::Unmeasured(Case::Stream));
-        };
-        let flushed = self.flush_opened(slot)?;
-        let fd = self.opened_at(slot)?.fd;
-        if let Some(entry) = self.libc.opened.get_mut(slot) {
-            *entry = None;
-        }
-        self.libc.heap.release(value);
-        match self.files.close(fd).map_err(Stop::from) {
-            Ok(()) => Ok(flushed),
-            Err(Stop::Errno(error)) => self.set_errno(error).map(|()| EOF),
-            Err(other) => Err(other),
-        }
     }
 
     /// 読むストリームの位置。書くだけのストリームは、errno に EBADF を残して `None`。
@@ -444,23 +431,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             // (始まりより前に戻したバイトがあると、位置が無い)
             None => self.set_errno(errno(Refusal::NotSeekable)).map(|()| u64::MAX),
         }
-    }
-
-    /// `feof`・`ferror`。
-    pub(super) fn indicator(&mut self, value: u64, of: fn(&Stream) -> bool) -> Result<u64, Stop> {
-        let Target::Opened(slot) = self.stream(value)? else {
-            return Err(Stop::Unmeasured(Case::Stream));
-        };
-        Ok(u64::from(of(self.opened_at(slot)?)))
-    }
-
-    /// `clearerr`。標準出力と標準エラー出力の印は持たない (`feof`・`ferror` は確かめていないと断る)。
-    pub(super) fn clear_indicators(&mut self, value: u64) -> Result<u64, Stop> {
-        if let Target::Opened(slot) = self.stream(value)? {
-            let stream = self.opened_at(slot)?;
-            (stream.ended, stream.failed) = (false, false);
-        }
-        Ok(0)
     }
 
     pub(super) fn descriptor(&mut self, value: u64) -> Result<u64, Stop> {

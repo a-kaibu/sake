@@ -76,13 +76,34 @@ pub fn shown_colour(format: Format, value: u32, colors: &[[u8; 4]]) -> Option<u3
     }
 }
 
+/// 青・緑・赤・0 の色 `colour` を、画面の明るさの表 `ramp` (赤・緑・青の 256 語ずつ) に通す。画面に出るのは語の上のバイト。
+///
+/// # 契約
+/// - 拒む: 表が 1536 バイトより短ければ `None` @test(sake_ddraw_core::display::tests::a_ramp_maps_each_channel)
+/// - 後: 色ごとに、表のその番目の語の上のバイト @test(sake_ddraw_core::display::tests::a_ramp_maps_each_channel)
+#[must_use]
+pub fn graded(colour: u32, ramp: &[u8]) -> Option<u32> {
+    let [blue, green, red, rest] = colour.to_le_bytes();
+    let level = |channel: usize, value: u8| ramp.get(channel.checked_mul(512)?.checked_add(usize::from(value).checked_mul(2)?)?.checked_add(1)?).copied();
+    Some(u32::from_le_bytes([level(2, blue)?, level(1, green)?, level(0, red)?, rest]))
+}
+
+/// 画素を画面へ出すときに通す表。
+#[derive(Clone, Copy)]
+pub struct Output<'a> {
+    /// 8 ビットの番号を引く色表の PALETTEENTRY (赤・緑・青・旗)。
+    pub colors: &'a [[u8; 4]],
+    /// 画面の明るさの表。決めていなければ色はそのまま出る。
+    pub ramp: Option<&'a [u8]>,
+}
+
 /// 画面の矩形 `client` を見せるウィンドウの面 `out` (32 ビット、行は詰まる) に、主面 `source` の同じ場所の画素を写す。主面の外は変えない。
 ///
 /// # 契約
 /// - 拒む: `out` か `source` の長さが足りないか、写せない画素があれば `None` @test(sake_ddraw_core::display::tests::unknown_pixels_are_refused)
-/// - 後: `client` と主面の重なる場所の画素は、主面の画素の [`shown_colour`] @test(sake_ddraw_core::display::tests::the_window_shows_the_overlapping_part)
+/// - 後: `client` と主面の重なる場所の画素は、主面の画素の [`shown_colour`] を `output` の明るさの表に通した色 @test(sake_ddraw_core::display::tests::the_window_shows_the_overlapping_part)
 /// - 失敗: 変えうる out — 途中の画素まで写して止まる
-pub fn show(out: &mut [u8], client: Rect, (plane, source): (Plane, &[u8]), colors: &[[u8; 4]]) -> Option<()> {
+pub fn show(out: &mut [u8], client: Rect, (plane, source): (Plane, &[u8]), output: Output<'_>) -> Option<()> {
     let Some(part) = client.overlap(plane.bounds()) else { return Some(()) };
     let wide = usize::try_from(client.width()?).ok()?;
     let step = usize::try_from(plane.format().bytes()).ok()?;
@@ -94,7 +115,11 @@ pub fn show(out: &mut [u8], client: Rect, (plane, source): (Plane, &[u8]), color
             let at = from.checked_add(usize::try_from(x).ok()?.checked_mul(step)?)?;
             let mut value = [0u8; 4];
             value.get_mut(..step)?.copy_from_slice(source.get(at..at.checked_add(step)?)?);
-            let colour = shown_colour(plane.format(), u32::from_le_bytes(value), colors)?;
+            let colour = shown_colour(plane.format(), u32::from_le_bytes(value), output.colors)?;
+            let colour = match output.ramp {
+                Some(ramp) => graded(colour, ramp)?,
+                None => colour,
+            };
             let to = onto.checked_add(usize::try_from(x.checked_sub(client.left)?).ok()?)?.checked_mul(4)?;
             out.get_mut(to..to.checked_add(4)?)?.copy_from_slice(&colour.to_le_bytes());
         }

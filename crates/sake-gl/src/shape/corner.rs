@@ -54,6 +54,16 @@ impl Corner {
         [s * inverse, t * inverse, q * inverse]
     }
 
+    /// プログラムで描くときに色の欄に入れた角の重みと 1 を、切り取りの座標の割る数で割った値。
+    ///
+    /// # 契約
+    /// - 後: 逆数を掛けた値 @test(sake::guests gl2draw::the_default_host_matches_windows)
+    pub(crate) const fn weights(&self) -> [f32; 3] {
+        let ([first, second, ..], [_, _, _, w]) = (self.color, self.clip);
+        let inverse = 1.0 / w;
+        [first * inverse, second * inverse, inverse]
+    }
+
     /// 見える範囲と、切り取る面の内側か。
     ///
     /// # 契約

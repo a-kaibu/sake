@@ -4,7 +4,10 @@
 
 use sake_ordered::BTreeMap;
 
+mod combo;
 mod controls;
+mod decor;
+mod kind;
 mod operate;
 mod outcomes;
 mod sheets;
@@ -12,90 +15,16 @@ mod tabs;
 mod tuning;
 mod windows;
 
+pub use combo::{Choice, Combo, Offered};
 pub use controls::{Caret, Ink, Look, Sends, Style, Switch, Toggle, Wiring};
+pub use decor::Layering;
+pub use kind::Kind;
 pub use outcomes::{Click, Pressed, Refused};
 pub use tabs::{Placing, TabItem};
 pub use sheets::{Alert, Answer, Attaching, DEFAULT_TITLE, Sheet};
 pub use tuning::Tuning;
 pub use windows::{Opening, Window};
 
-use super::range::{Bar, Level, Slider};
-
-/// 部品の種類と、種類ごとの持ち物。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Kind {
-    /// 素の `NSView`。
-    View,
-    /// `NSBox`: 題の付いた組の枠。
-    Box {
-        /// 題。
-        title: Vec<u16>,
-        /// 題を読み上げる文字の、画面の木の番号。
-        caption: u32,
-    },
-    /// `NSTabView`。
-    Tabs {
-        /// 項目。並びの順。
-        items: Vec<u64>,
-        /// 選んでいる項目。
-        selected: Option<u64>,
-    },
-    /// `NSScrollView`。
-    Scroll {
-        /// `borderType`。
-        border: u64,
-    },
-    /// `NSTextField`。
-    Field {
-        /// 中の文字。
-        value: Vec<u16>,
-        /// 打った文字の入る所。
-        caret: Caret,
-        /// 打てるか、選べるかと見た目。
-        style: Style,
-        /// 決めたフォントと文字の色。
-        ink: Ink,
-    },
-    /// 押しボタン。
-    Button {
-        /// 上の文字。
-        title: Vec<u16>,
-        /// 押したときに送る相手とセレクタ。
-        wiring: Wiring,
-        /// `bezelStyle`。
-        bezel: u64,
-        /// 状態。`stringValue` は状態の数。
-        toggle: Toggle,
-        /// 見た目。
-        look: Look,
-    },
-    /// `NSSwitch`。
-    Switch {
-        /// 状態。
-        switch: Switch,
-        /// 押したときに送る相手とセレクタ。
-        wiring: Wiring,
-    },
-    /// `NSSlider`。
-    Slider {
-        /// 値と目盛り。
-        slider: Slider,
-        /// 値を動かしたときに送る相手とセレクタ。
-        wiring: Wiring,
-    },
-    /// `NSProgressIndicator`。
-    Bar {
-        /// 値。
-        bar: Bar,
-        /// `startAnimation:` の後で、`stopAnimation:` の前。
-        animating: bool,
-    },
-    /// `NSLevelIndicator`。
-    Level {
-        /// 形と値。
-        level: Level,
-    },
-}
 
 /// 押したときに送る相手の番地。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,6 +47,8 @@ pub struct View {
     pub subviews: Vec<u64>,
     /// 上の部品。
     pub parent: Option<u64>,
+    /// `setWantsLayer:` で持った層のオブジェクト。
+    pub layer: Option<u64>,
 }
 
 /// `makeFirstResponder:` を受ける窓と、入力先にする相手。
@@ -151,6 +82,8 @@ pub struct Screen {
     pub sheets: BTreeMap<u64, Sheet>,
     /// 番地から `NSTabViewItem`。
     pub tab_items: BTreeMap<u64, TabItem>,
+    /// 層のオブジェクトから、背景の色のオブジェクト。
+    pub backgrounds: BTreeMap<u64, u64>,
     /// これまでに配った番号。
     given: u32,
 }
@@ -174,7 +107,7 @@ impl Screen {
         if let Kind::Box { caption, .. } = &mut kind {
             *caption = self.number();
         }
-        self.views.insert(at, View { serial, kind, resizing: 0, subviews: Vec::new(), parent: None });
+        self.views.insert(at, View { serial, kind, resizing: 0, subviews: Vec::new(), parent: None, layer: None });
     }
 
     /// 次の番号。
@@ -196,6 +129,11 @@ impl Screen {
     /// # 契約
     /// - 後: 打っている欄は全体が選ばれる @test(sake-mac-core appkit::views::tests::a_first_responder_selects_the_whole_field)
     pub fn assign(&mut self, at: u64, units: Vec<u16>) -> bool {
+        // (選ぶ欄は、入れた文字で選んでいる項目が変わらない)
+        if let Some(Kind::Combo { list, .. }) = self.views.get_mut(&at).map(|view| &mut view.kind) {
+            list.value = units;
+            return true;
+        }
         let editing = self.focus == Some(at);
         let Some(Kind::Field { value, caret, .. }) = self.views.get_mut(&at).map(|view| &mut view.kind) else { return false };
         *caret = if editing { Caret::All } else { Caret::after_setting(&units) };
@@ -237,7 +175,7 @@ impl Screen {
                 self.focus = None;
                 true
             }
-            Some(Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => false,
+            Some(Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Image { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => false,
         }
     }
 

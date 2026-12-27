@@ -3,7 +3,7 @@
 use crate::Refused;
 use crate::kind::{Kind, Operator, Sides};
 use crate::parse::Parser;
-use crate::tokens::Token;
+use crate::tokens::{Token, Version};
 use crate::tree::{Expr, Node, Stage, Storage};
 
 /// 式の入れ子の深さの上限。これより深いソースは断る。
@@ -70,14 +70,14 @@ impl Parser {
     pub(crate) fn target(&mut self, word: &[u8]) -> Result<(String, Kind), Refused> {
         let named = self.named(word)?;
         if !named.writable {
-            return Err(Refused::Type);
+            return Err(Refused::Invalid);
         }
         if !self.eat(b".") {
             return Ok((named.text, named.kind));
         }
-        let picked = swizzle(&self.word()?, named.kind.components()).ok_or(Refused::Type)?;
+        let picked = swizzle(&self.word()?, named.kind.components()).ok_or(Refused::Invalid)?;
         let twice = picked.chars().enumerate().any(|(at, one)| picked.chars().skip(at.saturating_add(1)).any(|other| other == one));
-        let kind = Kind::of_components(picked.len()).filter(|_| !twice && named.kind != Kind::Float).ok_or(Refused::Type)?;
+        let kind = Kind::of_components(picked.len()).filter(|_| !twice && named.kind != Kind::Float).ok_or(Refused::Invalid)?;
         Ok((format!("{}.{picked}", named.text), kind))
     }
 
@@ -98,6 +98,8 @@ impl Parser {
         let spread = parts.len() == 1 && total == 1;
         if plain && kind != Kind::Mat4 && (spread || total == usize::from(kind.components())) {
             Ok(Expr { node: Node::Build(parts), kind })
+        } else if plain && !spread && total < usize::from(kind.components()) {
+            Err(Refused::Invalid)
         } else {
             Err(Refused::Type)
         }
@@ -124,9 +126,6 @@ impl Parser {
             }
             Token::Mark(mark) if mark == b"-" => {
                 let inner = self.postfix(depth)?;
-                if inner.kind == Kind::Int {
-                    return Err(Refused::Type);
-                }
                 Ok(Expr { kind: inner.kind, node: Node::Negate(Box::new(inner)) })
             }
             Token::Integer(_) | Token::Mark(_) => Err(Refused::Syntax),
@@ -151,8 +150,8 @@ impl Parser {
         let mut value = self.primary(depth)?;
         while self.eat(b".") {
             let vector = matches!(value.kind, Kind::Vec2 | Kind::Vec3 | Kind::Vec4);
-            let picked = swizzle(&self.word()?, value.kind.components()).filter(|_| vector).ok_or(Refused::Type)?;
-            let kind = Kind::of_components(picked.len()).ok_or(Refused::Type)?;
+            let picked = swizzle(&self.word()?, value.kind.components()).filter(|_| vector).ok_or(Refused::Invalid)?;
+            let kind = Kind::of_components(picked.len()).ok_or(Refused::Invalid)?;
             value = Expr { node: Node::Pick(Box::new(value), picked), kind };
         }
         Ok(value)
@@ -165,7 +164,12 @@ impl Parser {
         while let Some(&(_, operator)) = operators.iter().find(|(mark, _)| self.eat(mark)) {
             left = left.checked_sub(1).ok_or(Refused::Syntax)?;
             let right = next(self, depth)?;
-            let kind = operator.result(Sides { left: value.kind, right: right.kind }).ok_or(Refused::Type)?;
+            let sides = Sides { left: value.kind, right: right.kind };
+            let mixed = (value.kind == Kind::Int) != (right.kind == Kind::Int);
+            if mixed && self.version == Version::V110 {
+                return Err(Refused::Invalid);
+            }
+            let kind = operator.result(sides.promoted()).ok_or(Refused::Invalid)?;
             value = Expr { node: Node::Binary(operator, Box::new(value), Box::new(right)), kind };
         }
         Ok(value)

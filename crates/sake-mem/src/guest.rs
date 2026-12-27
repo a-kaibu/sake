@@ -7,6 +7,9 @@ use kome::{GuestAddr, GuestRange};
 pub use sake_guestmem::PAGE;
 /// 長さと添字の幅の変換。
 pub use sake_num::{host_len, len32, len64};
+mod item;
+pub use item::Item;
+
 /// 領域を確保するときの粒度。
 pub const GRANULE: u32 = 0x1_0000;
 

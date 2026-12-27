@@ -47,9 +47,11 @@ fn element(screen: &Screen, at: u64, depth: u32) -> Option<Element> {
         }
         Kind::Level { level } => (Role::Progress { low: shown(level.ends.low), high: shown(level.ends.high), position: Some(shown(level.value)) }, Text::new(&[]), Reach::Inert),
         Kind::Switch { switch, .. } => (Role::Switch { check: switched(*switch) }, Text::new(&[]), Reach::Press),
+        Kind::Image { .. } => (Role::Image, Text::new(&[]), Reach::Inert),
         Kind::View | Kind::Scroll { .. } => (Role::Pane, Text::new(&[]), Reach::Inert),
         Kind::Box { .. } => (Role::Group, Text::new(&[]), Reach::Inert),
         Kind::Tabs { .. } => (Role::Tab, Text::new(&[]), Reach::Inert),
+        Kind::Combo { list, .. } => (Role::ComboBox { value: Text::new(&list.value) }, Text::new(&[]), Reach::Press),
         Kind::Field { value, style: Style { editable: true, .. }, .. } => (Role::Edit { value: Some(Text::new(value)) }, Text::new(&[]), Reach::Press),
         Kind::Field { value, .. } => (Role::Label, Text::new(value), Reach::Inert),
         Kind::Button { title, look: Look::Push, .. } => (Role::Button { default: false }, Text::new(title), Reach::Press),
@@ -57,6 +59,10 @@ fn element(screen: &Screen, at: u64, depth: u32) -> Option<Element> {
         Kind::Button { title, look: Look::Radio, toggle, .. } => (Role::RadioButton { check: mark(*toggle) }, Text::new(title), Reach::Press),
     };
     let mut children: Vec<_> = if depth < DEPTH { view.subviews.iter().filter_map(|below| element(screen, *below, depth.wrapping_add(1))).collect() } else { Vec::new() };
+    // (一覧の項目は、開いている間だけある)
+    if let Some(list) = screen.combo(at).filter(|list| list.open) {
+        children.extend(list.items.iter().enumerate().map(|(index, item)| Element { id: Id(item.serial), kind: Role::ListItem { selected: list.selected == Some(index) }, name: Text::new(&item.text), reach: Reach::Press, focused: false, menu: Vec::new(), children: Vec::new() }));
+    }
     // (組の枠の題は、中の部品の後の文字)
     if let Kind::Box { title, caption } = &view.kind {
         children.push(Element { id: Id(*caption), kind: Role::Label, name: Text::new(title), reach: Reach::Inert, focused: false, menu: Vec::new(), children: Vec::new() });

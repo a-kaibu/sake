@@ -1,7 +1,9 @@
 //! 値の型と、二つの値の演算の型。
 
+use sake_save::Save;
+
 /// 値の型。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Kind {
     /// `int` の書かれた数。`float` の組み立ての引数にだけ使える。
     Int,
@@ -35,6 +37,19 @@ pub(crate) enum Operator {
 pub(crate) struct Sides {
     pub(crate) left: Kind,
     pub(crate) right: Kind,
+}
+
+impl Sides {
+    /// 片方だけが `int` の組の、`int` を `float` にした組。
+    pub(crate) const fn promoted(self) -> Sides {
+        let Sides { left, right } = self;
+        match (left, right) {
+            (Kind::Int, Kind::Int) => self,
+            (Kind::Int, _) => Sides { left: Kind::Float, right },
+            (_, Kind::Int) => Sides { left, right: Kind::Float },
+            _ => self,
+        }
+    }
 }
 
 impl Kind {
@@ -100,7 +115,7 @@ impl Operator {
     pub(crate) fn linear(self, sides: Sides) -> bool {
         let Sides { left, right } = sides;
         let matrix = left == Kind::Mat4 || right == Kind::Mat4;
-        let scalar = left == Kind::Float || right == Kind::Float;
+        let scalar = [left, right].into_iter().any(|side| matches!(side, Kind::Int | Kind::Float));
         self == Self::Multiply && matrix && !scalar
     }
 
@@ -109,6 +124,7 @@ impl Operator {
         let Sides { left, right } = sides;
         let multiply = self == Self::Multiply;
         match (left, right) {
+            (Kind::Int, Kind::Int) => Some(Kind::Int),
             (Kind::Int, _) | (_, Kind::Int) => None,
             (Kind::Mat4, Kind::Vec4) | (Kind::Vec4, Kind::Mat4) => multiply.then_some(Kind::Vec4),
             (one, Kind::Float) => Some(one),

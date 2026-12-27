@@ -7,7 +7,7 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use std::collections::VecDeque;
 
-use sake_mac_core::appkit::library::{AppKit, Application, Class, Flag};
+use sake_mac_core::appkit::library::{AppKit, Application, Class, Named};
 use sake_mac_core::appkit::timers::Timers;
 use sake_mac_core::appkit::fonts::{Font, Srgb};
 use sake_mac_core::appkit::views::{Alert, Action, Kind, Look, Pressed, Refused, Screen, Target, Toggle};
@@ -18,6 +18,9 @@ use sake_scene::Scene;
 use sake_x64::{Cpu, Reg};
 
 mod alert;
+mod combo;
+mod decor;
+mod flags;
 mod tabs;
 mod dispatch;
 mod range;
@@ -27,6 +30,7 @@ mod timer;
 mod view;
 mod window;
 
+use flags::answer;
 use super::{Messaging, unhandled};
 use crate::calls::{Service, Stop};
 use crate::end;
@@ -74,6 +78,8 @@ pub(super) struct App {
     fonts: BTreeMap<Font, u64>,
     /// `NSColor` の番地から色。`None` は欄の初めの文字の色で、成分は測っていない。
     colors: BTreeMap<u64, Option<Srgb>>,
+    /// 作った名前の色のオブジェクト。同じ名前は同じオブジェクトで、手放さない。
+    named_colors: BTreeMap<Named, u64>,
     /// 欄の初めの文字の色のオブジェクト。
     text_color: Option<u64>,
     /// 画面を操作する呼ぶ側がいる。起動の後の `run` は、操作を待つ。
@@ -113,7 +119,7 @@ const fn argument() -> Stop {
 
 impl App {
     pub(super) fn new(page: &AppKit) -> Self {
-        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), fonts: BTreeMap::new(), colors: BTreeMap::new(), text_color: None, interactive: false, pressed: VecDeque::new(), timers: Timers::default(), firing: None, alerts: BTreeMap::new(), answering: None }
+        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), fonts: BTreeMap::new(), colors: BTreeMap::new(), named_colors: BTreeMap::new(), text_color: None, interactive: false, pressed: VecDeque::new(), timers: Timers::default(), firing: None, alerts: BTreeMap::new(), answering: None }
     }
 
     /// 画面を操作する呼ぶ側がいることにする。
@@ -259,18 +265,6 @@ fn application(state: &mut App, this: u64, method: Application, value: u64) -> R
 }
 
 /// 部品 `kind` の `flag`。測った組の他は `Unsupported`。
-const fn answer(flag: Flag, kind: &Kind) -> Result<bool, Stop> {
-    match (flag, kind) {
-        (Flag::Enabled, Kind::Field { .. } | Kind::Button { .. }) => Ok(true),
-        (Flag::Editable, Kind::Field { style, .. }) => Ok(style.editable),
-        (Flag::Selectable, Kind::Field { style, .. }) => Ok(style.selectable()),
-        (Flag::Bezeled, Kind::Field { style, .. }) => Ok(style.bezeled),
-        // (`isFlipped` を測ったのは素の部品だけで、スイッチの真偽は測っていない)
-        (Flag::Flipped, Kind::View) => Ok(false),
-        (Flag::Flipped, Kind::Field { .. } | Kind::Button { .. }) | (Flag::Enabled, Kind::View) | (Flag::Editable | Flag::Selectable | Flag::Bezeled, Kind::View | Kind::Button { .. }) | (_, Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) => Err(receiver()),
-    }
-}
-
 fn app(messaging: &mut Messaging) -> Result<&mut App, Stop> {
     messaging.app.as_mut().ok_or_else(receiver)
 }

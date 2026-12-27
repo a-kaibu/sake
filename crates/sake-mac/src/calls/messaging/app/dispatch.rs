@@ -59,6 +59,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Method::Font(method) => self.font_call(messaging, cpu, method)?,
             Method::Alert(method) => return self.alert_call(messaging, cpu, method),
             Method::Tab(method) => return self.tab_call(messaging, cpu, method),
+            Method::Combo(method) => return self.combo_call(messaging, cpu, method),
+            Method::Decor(method) => self.decor_call(messaging, cpu, method)?,
             Method::Timer(method) => return self.timer_call(messaging, cpu, method),
             Method::Range(Range::Value) => return Self::range_number(messaging, cpu, Number::Value),
             Method::Range(Range::Low) => return Self::range_number(messaging, cpu, Number::Low),

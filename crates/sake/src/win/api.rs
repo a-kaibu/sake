@@ -38,6 +38,14 @@ pub struct Call<'a> {
     pub form: Form,
 }
 
+impl Call<'_> {
+    /// x64 のプログラムの呼び出しか (引数が二語ごとのスロット)。
+    #[must_use]
+    pub const fn is_slots(&self) -> bool {
+        matches!(self.form, Form::Slots)
+    }
+}
+
 /// 処理の関数。生の関数の型 (`for<'a> fn(..)`) を欄に持つと、表の一行の名前を読むだけで Flux が
 /// 止まるので、名前のある型に包む。
 #[derive(Clone, Copy, Debug)]

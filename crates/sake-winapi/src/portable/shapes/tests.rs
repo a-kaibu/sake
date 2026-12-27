@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 use sake_win64::types::{Kind, widen_word};
 
-use super::{HandlesIn, SecurityIn, WndClassIn};
+use super::{HandlesIn, IconInfoIn, PaintStructAt, SecurityIn, WndClassIn};
 use crate::portable::Portable;
 use crate::word::Word;
 
@@ -41,5 +41,32 @@ proptest! {
         // 名前の番地の欄 (64 番地目からの 8 バイト) の上の語を立てる。
         far[68] = 1;
         prop_assert!(high.narrowed(name, far).is_err());
+    }
+
+    /// ICONINFO は呼んだ幅の大きさで読み、64 ビットのものは 32 ビットの並びになる。
+    #[test]
+    fn icon_info_is_read_at_its_width(words in any::<[u32; 5]>(), at in any::<u32>()) {
+        let low = IconInfoIn::from_slot(u64::from(at), Word::Narrow).expect("32 ビットに収まる番地");
+        let narrow: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+        prop_assert_eq!(low.size(), Some(narrow.len()));
+        prop_assert_eq!(low.narrowed(narrow.clone()), Ok(narrow.clone()));
+        let high = IconInfoIn::from_slot(u64::from(at), Word::Wide).expect("32 ビットに収まる番地");
+        let [icon, x, y, mask, color] = words.map(u32::to_le_bytes);
+        let wide = [icon, x, y, [0; 4], mask, [0; 4], color, [0; 4]].concat();
+        prop_assert_eq!(high.size(), Some(wide.len()));
+        prop_assert_eq!(high.narrowed(wide), Ok(narrow));
+    }
+
+    /// PAINTSTRUCT の先頭は、32 ビットへはそのまま、64 ビットへは HDC の欄を広げて書く。
+    #[test]
+    fn a_paint_struct_is_written_at_its_width(head in any::<[u8; 32]>(), at in any::<u32>()) {
+        let low = PaintStructAt::from_slot(u64::from(at), Word::Narrow).expect("32 ビットに収まる番地");
+        prop_assert_eq!(low.encoded(&head), Ok(head.to_vec()));
+        let high = PaintStructAt::from_slot(u64::from(at), Word::Wide).expect("32 ビットに収まる番地");
+        let wide = high.encoded(&head).expect("表にある構造体");
+        prop_assert_eq!(wide.len(), 72);
+        prop_assert_eq!(wide.get(8..36), head.get(4..32));
+        prop_assert_eq!(wide.first_chunk::<4>(), head.first_chunk::<4>());
+        prop_assert!(low.encoded(&head).is_ok() && high.encoded(&[0; 65]).is_err());
     }
 }

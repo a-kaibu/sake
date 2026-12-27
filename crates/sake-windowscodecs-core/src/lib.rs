@@ -13,12 +13,14 @@ mod testing;
 pub mod buffer;
 pub mod cases;
 pub mod decoder;
+pub mod factory;
 pub mod grid;
 pub mod holds;
 pub mod incoming;
 pub mod info;
 pub mod lock;
 pub mod mapping;
+pub mod metadata;
 pub mod palette;
 #[cfg(kani)]
 mod proofs;

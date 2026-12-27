@@ -137,23 +137,34 @@ pub fn binary(cur: &mut Cursor<'_>, prefix: Mandatory, opcode: u8) -> Result<Opt
     }))
 }
 
-/// PSRLW などの即値のシフト (0x0F の後の番号 0x71 から 0x73。0x66 の XMM の形と、接頭辞の無い MMX の形で同じ) の意味。
-///
-/// # 契約
-/// - 後: 番号 `opcode` と ModRM の reg の 3 ビット `field` のシフト。PSLLDQ・PSRLDQ と空きは `None` @test(sake-cpu::iced any_bytes_agree_with_iced)
-#[must_use]
-pub const fn shift_group(opcode: u8, field: u8) -> Option<(Shift, Lane)> {
-    Some(match (opcode, field) {
-        (0x71, 2) => (Shift::Right, Lane::W),
-        (0x71, 4) => (Shift::Arithmetic, Lane::W),
-        (0x71, 6) => (Shift::Left, Lane::W),
-        (0x72, 2) => (Shift::Right, Lane::D),
-        (0x72, 4) => (Shift::Arithmetic, Lane::D),
-        (0x72, 6) => (Shift::Left, Lane::D),
-        (0x73, 2) => (Shift::Right, Lane::Q),
-        (0x73, 6) => (Shift::Left, Lane::Q),
-        _ => return None,
-    })
+/// 即値のシフト (PSRLW など) の番号。0x66 の XMM の形と、接頭辞の無い MMX の形で同じ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShiftGroup {
+    /// 0x0F の後の番号 (0x71 から 0x73)。
+    pub opcode: u8,
+    /// ModRM の reg の 3 ビット。
+    pub field: u8,
+}
+
+impl ShiftGroup {
+    /// 番号の意味。
+    ///
+    /// # 契約
+    /// - 後: 番号のシフト。PSLLDQ・PSRLDQ と空きは `None` @test(sake-cpu::iced any_bytes_agree_with_iced)
+    #[must_use]
+    pub const fn shift(self) -> Option<(Shift, Lane)> {
+        Some(match (self.opcode, self.field) {
+            (0x71, 2) => (Shift::Right, Lane::W),
+            (0x71, 4) => (Shift::Arithmetic, Lane::W),
+            (0x71, 6) => (Shift::Left, Lane::W),
+            (0x72, 2) => (Shift::Right, Lane::D),
+            (0x72, 4) => (Shift::Arithmetic, Lane::D),
+            (0x72, 6) => (Shift::Left, Lane::D),
+            (0x73, 2) => (Shift::Right, Lane::Q),
+            (0x73, 6) => (Shift::Left, Lane::Q),
+            _ => return None,
+        })
+    }
 }
 
 /// 0x0F の後の番号 `opcode` が SSE・SSE2 の命令なら、その命令。
@@ -260,7 +271,7 @@ fn integer_op(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opco
             if let (0x73, 3 | 7) = (opcode, reg) {
                 return Ok(Sse::ShiftBytes { left: reg == 7, dst: target, count });
             }
-            let (op, lane) = shift_group(opcode, reg).ok_or(DecodeError::Unsupported)?;
+            let (op, lane) = ShiftGroup { opcode, field: reg }.shift().ok_or(DecodeError::Unsupported)?;
             Sse::Shift { op, lane, dst: target, count: Count::Imm(count) }
         }
         (Mandatory::Op, 0x7E) => Sse::MoveFromXmm { dst: rm.place(Width::W32), xmm: reg },

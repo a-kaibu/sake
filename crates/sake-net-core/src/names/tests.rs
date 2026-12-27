@@ -150,3 +150,14 @@ proptest! {
         prop_assert_eq!(left.code() == 0, left == Status::Valid);
     }
 }
+
+proptest! {
+    #[test]
+    fn narrow_names_mark_non_ascii(name in "[a-z1_.é]{0,12}", format in 0u32..7) {
+        let units: Vec<u16> = name.encode_utf16().collect();
+        let wide = validated(&units, format);
+        let narrow = validated_narrow(&units, format);
+        let marked = wide == Some(Status::Valid) && format != 6 && !name.is_ascii();
+        prop_assert_eq!(narrow, if marked { Some(Status::NonRfc) } else { wide });
+    }
+}

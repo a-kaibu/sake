@@ -3,6 +3,7 @@
 //! ファイルの鍵は、ファイルの書き込みの時刻の FILETIME 8 バイトの後に、道筋を終わりの 0 まで並べた UTF-16。書体の置き場所
 //! (C:\\WINDOWS\\FONTS) の下の道筋は、印 `*` と名前に縮める (Windows 実機 guest/dwobj.golden・dwkey.golden の key)。
 
+use sake::win::portable::WordOut;
 use core::iter;
 
 use super::api::{E_INVALIDARG, answered, created, works};
@@ -117,14 +118,14 @@ fn given_key(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, key, size)
 /// # 契約
 /// - 拒む: 書体の実体でないポインタなら `End`。読み書きできない数と、書けない並びは access violation
 /// - 後: 数が NULL なら E_INVALIDARG。並びが NULL なら数を 1 にして S_OK。数が 1 なら自分のファイルの参照を一つ増やして書いて S_OK、他の数は何も変えずに E_INVALIDARG。最後のエラーは変えない @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwhold::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_files(ctx: &mut Ctx<'_, '_, Dwrite>, (this, count, files): (ComObject, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, WordOut)) -> Result<Reply, End>)]
+pub(super) fn get_files(ctx: &mut Ctx<'_, '_, Dwrite>, (this, count, files): (ComObject, Va, WordOut)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontFace::GetFiles";
     let file = face_at(ctx, API, this.0)?.file;
     if count.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    if files.get() == 0 {
+    if files.at().get() == 0 {
         return given(ctx, count, &[1]);
     }
     match ctx.read_or_raise::<u32>(count)? {
@@ -157,11 +158,11 @@ pub(super) fn get_reference_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, size)
 /// # 契約
 /// - 拒む: ファイルでないポインタなら `End`。書けない出力先なら access violation
 /// - 後: プロセスで一つの読み手の参照を一つ増やして書いて S_OK。DLL 自身も参照を一つ持つ。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_loader(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, WordOut)) -> Result<Reply, End>)]
+pub(super) fn get_loader(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, WordOut)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontFile::GetLoader";
     file_at(ctx, API, this.0)?;
-    if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
+    if let Err(reply) = ctx.write_or_raise(out.at(), &out.encoded(0))? {
         return Ok(reply);
     }
     let loader = if let Some(loader) = ctx.dll().loader {

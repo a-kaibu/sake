@@ -7,3 +7,10 @@ DnsExtractRecordsFromMessage_W@12
 DnsExtractRecordsFromMessage_UTF8@12
 DnsRecordListFree@8
 DnsFree@8
+DnsValidateName_A@8
+DnsValidateName_UTF8@8
+DnsRecordCompare@8
+DnsRecordCopyEx@12
+DnsRecordSetCompare@16
+DnsRecordSetCopyEx@12
+DnsRecordSetDetach@4

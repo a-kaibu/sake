@@ -1,5 +1,6 @@
 //! IDWriteTextFormat の、フォント、切り方、行の間隔、代わりのフォント、集まり、軸の方法。
 
+use sake::win::portable::WordOut;
 use super::{format, format_mut, given, name, measured, taken};
 use super::super::api::{E_INVALIDARG, answered};
 use super::super::cases::DwriteCase;
@@ -233,8 +234,8 @@ pub(crate) fn set_font_fallback(ctx: &mut Ctx<'_, '_, Dwrite>, (this, fallback):
 /// # 契約
 /// - 拒む: 形式でないポインタか、ゲストが集まりを多く放して忘れていれば `End`。書けなければ access violation
 /// - 後: 作ったときに持った集まりの参照を一つ増やしてから書いて S_OK (書けなくても参照は増えたまま) @test(sake::guests dwcollect::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(crate) fn get_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, WordOut)) -> Result<Reply, End>)]
+pub(crate) fn get_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, WordOut)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextFormat::GetFontCollection";
     let collection = format(ctx, API, this.0)?.collection;
     referenced(ctx, API, collection)?;

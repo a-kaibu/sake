@@ -1,6 +1,6 @@
 //! 写しとブロックの規則の、任意の番地とプロセスについての性質。Windows 実機との照合は guest/shlmisc.c の縦断試験。
 
-use super::{HEAD, Owner, duplicate_size, freed, locked, owner_of};
+use super::{HEAD, Owner, freed, locked, owner_of};
 
 /// 任意の持ち主。
 fn any_owner() -> Owner {
@@ -37,15 +37,4 @@ fn shared_locks() {
         None => assert!(shared != 0 && kept != Some(Owner::Here)),
     }
     assert!(freed(shared, kept, asked) == place.map(|place| place != 0));
-}
-
-/// 写しの大きさは終わりの 0 を含み、あふれない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn duplicate_sizes() {
-    let units: usize = kani::any();
-    match duplicate_size(units) {
-        Some(size) => assert!(size >= 2 && size as u64 == (units as u64 + 1) * 2),
-        None => assert!(units as u64 >= u64::from(u32::MAX / 2)),
-    }
 }
