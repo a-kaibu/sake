@@ -1,5 +1,6 @@
 //! 装置と装置の文脈の仮想関数の表。
 
+use crate::d2d1::draw::blit::draw_image;
 use crate::d2d1::brush::stops::create_in_context as context_stop_collection;
 use crate::d2d1::brush::bitmap::create_in_context as context_bitmap_brush;
 use crate::d2d1::brush::bitmap::create_bitmap_brush;
@@ -110,7 +111,7 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetUnitMode", set_unit_mode)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetUnitMode", get_unit_mode)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawGlyphRun", draw_described_glyph_run)),
-        Slot::Missing("ID2D1DeviceContext::DrawImage"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawImage", draw_image)),
         Slot::Missing("ID2D1DeviceContext::DrawGdiMetafile"),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawBitmap", draw_interpolated_bitmap)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::PushLayer", push_layer)),

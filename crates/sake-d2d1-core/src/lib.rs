@@ -10,6 +10,7 @@ pub mod cases;
 pub mod cleartype;
 pub mod dc;
 pub mod factory;
+pub mod image;
 pub mod interfaces;
 pub mod layer;
 pub mod places;

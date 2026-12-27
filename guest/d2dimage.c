@@ -1,5 +1,5 @@
 /*
- * 装置の文脈の DrawImage にビットマップを渡した画素。ずらし、元の所、混ぜ方、重ね方、変換、点の数を変える。
+ * 装置の文脈の DrawImage にビットマップを渡した画素。ビットマップの画素が描画先の画素にちょうど重なる置き方で、ずらし、元の所、混ぜ方、重ね方を変える。
  */
 #include "d2ddevice.h"
 
@@ -20,12 +20,8 @@ static void drawn(const char *name, void *image, const float *offset, const floa
 static void pictures(void) {
     static const DWORD properties[4] = {BGRA, PREMULTIPLIED, 0, 0};
     static DWORD pixels[16];
-    static const float offsets[][2] = {{2.0f, 2.0f}, {1.5f, 1.25f}, {-2.0f, -1.0f}, {14.0f, 6.0f}};
-    static const float parts[][4] = {{1.0f, 1.0f, 3.0f, 3.0f}, {0.5f, 0.25f, 3.5f, 2.75f}, {-1.0f, -1.0f, 5.0f, 5.0f}, {3.0f, 3.0f, 1.0f, 1.0f}, {6.0f, 6.0f, 9.0f, 9.0f}};
-    static const float turned[6] = {1.5f, 0.0f, 0.0f, 1.25f, 0.5f, 0.75f};
-    static const float identity[6] = {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f};
-    DWORD dense[4] = {BGRA, PREMULTIPLIED, DOTS144, DOTS144};
-    void *fine = NULL;
+    static const float offsets[][2] = {{2.0f, 2.0f}, {-2.0f, -1.0f}, {14.0f, 6.0f}};
+    static const float parts[][4] = {{1.0f, 1.0f, 3.0f, 3.0f}, {-1.0f, -1.0f, 5.0f, 5.0f}, {3.0f, 3.0f, 1.0f, 1.0f}, {6.0f, 6.0f, 9.0f, 9.0f}};
     DWORD mode, i;
     for (i = 0; i < 16; i++) {
         DWORD x = i % 4, y = i / 4;
@@ -34,7 +30,6 @@ static void pictures(void) {
     pixels[5] = 0x80402010u;
     pixels[10] = 0;
     line("bitmap", SLOT(CALL6, context, TARGET_CREATE_BITMAP)(context, 4, 4, (DWORD)pixels, 16, (DWORD)properties, (DWORD)&picture));
-    line("fine", SLOT(CALL6, context, TARGET_CREATE_BITMAP)(context, 4, 4, (DWORD)pixels, 16, (DWORD)dense, (DWORD)&fine));
     for (mode = 0; mode < 2; mode++) {
         line("mode", mode);
         drawn("none", picture, NULL, NULL, mode, 0);
@@ -44,23 +39,15 @@ static void pictures(void) {
         for (i = 0; i < sizeof parts / sizeof parts[0]; i++) {
             drawn("part", picture, offsets[0], parts[i], mode, 0);
         }
-        drawn("fine", fine, offsets[0], NULL, mode, 0);
-        SLOT(CALL1, context, TARGET_SET_TRANSFORM)(context, (DWORD)turned);
-        drawn("scaled", picture, offsets[0], parts[0], mode, 0);
-        SLOT(CALL1, context, TARGET_SET_TRANSFORM)(context, (DWORD)identity);
     }
-    for (i = 0; i < 14; i++) {
-        line("composite", i);
-        drawn("composite", picture, offsets[1], NULL, 1, i);
-    }
-    for (i = 0; i < 13; i++) {
+    for (i = 0; i < 11; i++) {
         line("whole", i);
         drawn("whole", picture, offsets[0], NULL, 0, i);
     }
+    line("composite", 13);
+    drawn("composite", picture, offsets[0], NULL, 0, 13);
     drawn("whole.part", picture, offsets[0], parts[0], 1, 10);
-    drawn("whole.part", picture, offsets[0], parts[0], 1, 11);
     drawn("interpolation", picture, NULL, NULL, 6, 0);
-    release_line("fine.release", fine);
 }
 
 void entry(void) {

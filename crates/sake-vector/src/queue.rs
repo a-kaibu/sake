@@ -5,6 +5,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
+use super::blit::Blit;
 use super::image::{Area, Image, Pixel};
 use super::form::PREMULTIPLIED;
 use super::layer::Layer;
@@ -33,6 +34,8 @@ pub enum Step {
     Letters(Letters),
     /// 色が画素ごとに違う字の画素を重ねる。
     Stamps(Stamps),
+    /// 整数の位置のビットマップを重ね方の式で重ねる。
+    Blit(Box<Blit>),
 }
 
 /// 描く命令と、それが描く範囲を決める切り抜き。
@@ -119,7 +122,7 @@ impl Queue {
             Step::Pop => drop(self.clips.pop()),
             Step::PushLayer(_) => self.layers = self.layers.saturating_add(1),
             Step::PopLayer => self.layers = self.layers.saturating_sub(1),
-            Step::Clear(..) | Step::Fill(..) | Step::Letters(_) | Step::Stamps(_) => {}
+            Step::Clear(..) | Step::Fill(..) | Step::Letters(_) | Step::Stamps(_) | Step::Blit(_) => {}
         }
         self.steps.push(step);
     }
@@ -139,6 +142,7 @@ impl Queue {
                 Step::Fill(placed, source) => placed.fill(image, &source),
                 Step::Letters(letters) => letters.lay(image),
                 Step::Stamps(stamps) => stamps.lay(image),
+                Step::Blit(blit) => blit.lay(image),
                 Step::Push(clip) => {
                     let before = clip.smooth().then(|| image.crop(clip.area()));
                     self.held.push(Held::Clip(clip, before));
