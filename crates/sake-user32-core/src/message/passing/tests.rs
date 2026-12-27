@@ -16,12 +16,19 @@ proptest! {
         for message in [WM_CREATE, WM_WINDOWPOSCHANGED] {
             let Pointee::Copied(shape) = of(message, at) else { return Err(TestCaseError::fail("写さない")) };
             let wide = shape.wide_len().expect("型の表にある");
-            prop_assert!(shape.narrowed(&vec![0; wide]).is_ok_and(|bytes| bytes.len() < wide));
+            let narrowed = shape.narrowed(&vec![0; wide]).expect("0 は収まる");
+            prop_assert!(narrowed.len() < wide);
+            let mut back = vec![0xAA; wide];
+            prop_assert_eq!(shape.widened(&narrowed, &mut back), Ok(()));
+            prop_assert_eq!(shape.narrowed(&back), Ok(narrowed));
         }
         prop_assert_eq!(of(WM_SETTEXT, at), Pointee::Same);
         prop_assert_eq!(of(WM_UAHMEASUREMENUITEM, at), Pointee::Unpassable);
         prop_assert_eq!(of(0x0400, at), Pointee::Unpassable);
         prop_assert_eq!(of(0x0400, 0), Pointee::Same);
+        let shaped = |message| super::shape(Raw { message, wparam, lparam: at }).is_some();
+        prop_assert!(shaped(WM_UAHMEASUREMENUITEM));
+        prop_assert!(!shaped(WM_SETTEXT));
     }
 
     /// WM_THEMECHANGED の -1 は user32 が送る 32 ビットの語に読み、他の番号は変えない。

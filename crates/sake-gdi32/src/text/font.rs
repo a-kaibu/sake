@@ -309,7 +309,7 @@ impl Font {
 ///
 /// # 契約
 /// - 後: 一致する登録があればその添字、無ければ一致する機械のフォントの面、無ければ名前の一致するビットマップの書体、どれも無ければ `Nothing` @test(sake::guests gdifont::the_default_host_matches_windows) @test(the_pgothic_dialog_font_has_measured_base_units)
-fn bind(gdi: &Gdi, font: &Font, code_page: CodePage) -> Bound {
+pub(crate) fn bind(gdi: &Gdi, font: &Font, code_page: CodePage) -> Bound {
     let want: Vec<u16> = before_nul(&font.face).iter().map(|byte| u16::from(byte.to_ascii_lowercase())).collect();
     for registered in &gdi.memfonts {
         let have: Vec<u16> = before_nul(&registered.ttf.family).iter().map(|&unit| if (0x41..=0x5A).contains(&unit) { unit | 0x20 } else { unit }).collect();

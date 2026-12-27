@@ -32,7 +32,7 @@ use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCCREA
 use super::super::child::WM_PARENTNOTIFY;
 use super::super::control::WM_SETFONT;
 use super::super::derived::WM_QUERYUISTATE;
-use super::super::defproc::{NF_QUERY, NFR_ANSI, WM_NOTIFYFORMAT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a, WM_SHOWWINDOW};
+use super::super::defproc::{NF_QUERY, WM_NOTIFYFORMAT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a, WM_SHOWWINDOW};
 use super::super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::super::rects::{read_rect_at, write_rect_at};
 use super::super::seq::{self, Check, Done, Effect, Param, Send, Step};
@@ -215,7 +215,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     let styles = [style, if themed { clipped | TCS_HOTTRACK } else { clipped }];
     let [before, change, after] = restyle(hwnd, GWL_STYLE, styles);
     let steps = vec![
-        ask(WM_NOTIFYFORMAT, hwnd.0, NF_QUERY, NFR_ANSI),
+        Step::Send(Send { hwnd: parent, message: WM_NOTIFYFORMAT, wparam: Param::Value(hwnd.0), lparam: Param::Value(NF_QUERY), check: Check::Nothing }),
         Step::Succeed,
         ask(WM_QUERYUISTATE, 0, 0, 0),
         before,

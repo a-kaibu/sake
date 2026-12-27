@@ -487,6 +487,7 @@ Delphi の VCL は GetClassInfoA で得たクラスの手続きだけを替え�
 
 - WM_SETFONT を受けていない一覧の WM_GETFONT は Segoe UI 高さ -12 のフォント。行の高さはどのフォントでも tmHeight + 1 で、1 ページの行数はクライアントの高さをそれで割った数。
 - LVM_GETSTRINGWIDTH は GetTextExtentPoint32 の幅そのもの。
+- 標準のフォント DEFAULT_GUI_FONT を WM_SETFONT した一覧は、CreateFontA(-11, "MS Shell Dlg") のフォントと行・矩形・当たりが同じ (節 gui)。
 - LVM_GETITEMRECT の LVIR_ICON は左右とも 2。LVIR_LABEL は 2 から初めの列の幅まで。LVIR_SELECTBOUNDS は 2 から、2 + 字の幅 + 8 と初めの列の幅の小さい方まで (空の字は 47 + 2 と列の幅の小さい方)。
 - LVM_HITTEST は、x が 2 以上で SELECTBOUNDS の右端より左の行で、項目の番号と LVHT_ONITEMLABEL (4)。ほかは -1、LVHT_NOWHERE (1)、項目 -1。subitem は書かない。
 
@@ -1590,3 +1591,8 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 
 - 見えない WS_CLIPCHILDREN の子の中に、WS_VISIBLE のボタンを作れる。親を見せると親の枠と背景の後でボタンが描かれる (guest/hiddenbar.golden)。
 - BS_OWNERDRAW のボタンは、WM_PAINT・押した形とフォーカスの変化・使えるかの変化で、親へ WM_CTLCOLORBTN と WM_DRAWITEM を同じ DC で送る。BM_SETSTATE は ODA_SELECT、フォーカスの出入りは ODA_FOCUS、他は ODA_DRAWENTIRE (guest/ownerbutton.golden)。
+
+## ダイアログの、ゲストのクラスの部品 (guest/dlgownclass.golden、CI の Windows)
+
+- 項目のクラスがダイアログのモジュールに登録したゲストのクラスなら、項目の順に CreateWindowExA と同じメッセージ (WM_NCCREATE から WM_SHOWWINDOW まで) を手続きへ送って作る。様式に WS_CHILD を足し、拡張の様式に WS_EX_NOPARENTNOTIFY を足す。
+- 作り終えるごとに、テンプレートの書体があればダイアログの書体の WM_SETFONT (描き直さない) と WM_GETDLGCODE (0、0) を送り、次の項目へ進む。

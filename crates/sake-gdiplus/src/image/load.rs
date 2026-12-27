@@ -71,7 +71,9 @@ fn keep(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, loaded: &Loaded, (str
     for _ in 0..loaded.holds {
         needs::count_stream(ctx, api, stream, true)?;
     }
-    sheet::sheet_mut(ctx, key)?.source = Some(Source { flags: loaded.flags, stream, holds: loaded.holds, file: None });
+    let sheet = sheet::sheet_mut(ctx, key)?;
+    sheet.source = Some(Source { flags: loaded.flags, stream, holds: loaded.holds, file: None });
+    sheet.resized = !loaded.natural;
     objects::give_object(ctx, api, Image { sheet: key }, out)
 }
 

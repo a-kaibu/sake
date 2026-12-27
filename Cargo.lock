@@ -1574,13 +1574,16 @@ name = "sake-dwrite-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
  "sake-font",
  "sake-num",
+ "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-tablegen",
  "sake-testkit",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1750,6 +1753,17 @@ dependencies = [
  "sake-ordered",
  "sake-save",
  "sake-winapi",
+]
+
+[[package]]
+name = "sake-glsl"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-hlsl",
+ "sake-raster",
+ "sake-shader",
 ]
 
 [[package]]
