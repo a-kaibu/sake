@@ -43,7 +43,7 @@ use crate::word::Word;
 
 pub use outs::{Encoded, HandleOut, WordOut};
 pub use shapes::{CodeAt, FlashInfoIn, HandlesIn, IoStatusAt, MsgAt, OverlappedAt, ProcessorInfoAt, SectionAt, SecurityIn, StartupInfoOut, SystemInfoOut, VariantAt, WndClassIn};
-pub use sizes::{AffinityMask, ByteSize, LongPtr, SizeT, TraceHandle};
+pub use sizes::{AffinityMask, ByteSize, LargeInteger, LongPtr, SizeT, TraceHandle};
 pub use tuples::PortableArgs;
 pub use words::{MessageLparam, MessageWparam, ProcedureLparam};
 
@@ -159,7 +159,7 @@ crate::portable_low! {
     InfoClass, ProviderType, Coord, Hbitmap, Hrgn, RasterOp, RecordableDc, Color,
     Extent, ClipboardFormat, Haccel, Hbrush, Hicon, Hmenu, Hmonitor, ScanCode,
     ShowCommand, ThreadNumber, MenuItem, ScrollBar, VirtualKey, ImageList, EnumNumber, Htheme,
-    Himc, Csidl, Factor, MessageNumber, FileAttributes,
+    Himc, Csidl, Factor, MessageNumber, FileAttributes, SidParts, SubAuthority,
     GlEnum, GlInt,
 }
 // オブジェクトの関数の表は呼ぶ側 (ole32 の object) が呼んだプログラムの幅で読む。

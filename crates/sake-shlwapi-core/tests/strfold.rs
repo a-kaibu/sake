@@ -8,10 +8,18 @@ pub mod fold;
 mod tables {
     use sake_ordered::BTreeMap;
 
-    use sake_testkit::{
-        STRFOLD0_GOLDEN, STRFOLD1_GOLDEN, STRFOLD2_GOLDEN, STRFOLD3_GOLDEN, STRFOLD4_GOLDEN, STRFOLD5_GOLDEN, STRFOLD6_GOLDEN, STRFOLD7_GOLDEN, STRKIND_GOLDEN, STRMARKC_GOLDEN, STRMARK_GOLDEN,
-        STRSAME_GOLDEN,
-    };
+    const STRFOLD0_GOLDEN: &str = include_str!("../../../guest/strfold0.golden");
+    const STRFOLD1_GOLDEN: &str = include_str!("../../../guest/strfold1.golden");
+    const STRFOLD2_GOLDEN: &str = include_str!("../../../guest/strfold2.golden");
+    const STRFOLD3_GOLDEN: &str = include_str!("../../../guest/strfold3.golden");
+    const STRFOLD4_GOLDEN: &str = include_str!("../../../guest/strfold4.golden");
+    const STRFOLD5_GOLDEN: &str = include_str!("../../../guest/strfold5.golden");
+    const STRFOLD6_GOLDEN: &str = include_str!("../../../guest/strfold6.golden");
+    const STRFOLD7_GOLDEN: &str = include_str!("../../../guest/strfold7.golden");
+    const STRKIND_GOLDEN: &str = include_str!("../../../guest/strkind.golden");
+    const STRMARKC_GOLDEN: &str = include_str!("../../../guest/strmarkc.golden");
+    const STRMARK_GOLDEN: &str = include_str!("../../../guest/strmark.golden");
+    const STRSAME_GOLDEN: &str = include_str!("../../../guest/strsame.golden");
 
     use super::fold;
 
@@ -22,14 +30,9 @@ mod tables {
         kinds: include_str!("../../../guest/strkindja.txt"),
     };
 
-    /// golden の文字列。
-    fn text(golden: &[u8]) -> &str {
-        std::str::from_utf8(golden).expect("ASCII")
-    }
-
     /// 英語版の仲間の出力の全体。
     fn western() -> String {
-        [STRFOLD0_GOLDEN, STRFOLD1_GOLDEN, STRFOLD2_GOLDEN, STRFOLD3_GOLDEN, STRFOLD4_GOLDEN, STRFOLD5_GOLDEN, STRFOLD6_GOLDEN, STRFOLD7_GOLDEN].map(text).concat()
+        [STRFOLD0_GOLDEN, STRFOLD1_GOLDEN, STRFOLD2_GOLDEN, STRFOLD3_GOLDEN, STRFOLD4_GOLDEN, STRFOLD5_GOLDEN, STRFOLD6_GOLDEN, STRFOLD7_GOLDEN].concat()
     }
 
     /// 測った出力からは表を作り、順でない行・自分より大きい仲間・知らない印・組の無い印・乱択で違いの出た出力は、どの版のどの出力でも
@@ -37,7 +40,7 @@ mod tables {
     #[test]
     fn the_fold_table_refuses_outputs_that_are_not_the_measured_shape() {
         let folded = western();
-        let measured = fold::Measured { folded: &folded, same: text(STRSAME_GOLDEN), kinds: text(STRKIND_GOLDEN) };
+        let measured = fold::Measured { folded: &folded, same: STRSAME_GOLDEN, kinds: STRKIND_GOLDEN };
         assert!(fold::generate(measured, JAPANESE).is_ok());
         let refused = |broken: fold::Measured<'_>, reason: &str| {
             for (western, japanese) in [(broken, JAPANESE), (measured, broken)] {
@@ -62,7 +65,7 @@ mod tables {
     fn every_mark_is_measured_once_after_each_previous_letter() {
         for golden in [STRMARK_GOLDEN, STRMARKC_GOLDEN] {
             let mut marks: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-            for line in text(golden).lines().filter(|line| !line.starts_with("after different")) {
+            for line in golden.lines().filter(|line| !line.starts_with("after different")) {
                 let (head, _) = line.split_once('=').expect("= がある");
                 let (previous, group) = head.split_once(' ').expect("空白がある");
                 marks.entry(previous).or_default().extend(group.split(','));
@@ -72,7 +75,7 @@ mod tables {
                 group.sort_unstable();
                 assert_eq!(group.join(" "), "2015 3005 3031 3032 3033 3034 3035 303b 309d 309e 30a0 30fc 30fd 30fe a015 ff70", "{previous}");
             }
-            assert!(text(golden).lines().any(|line| line == "after different=0x00000000"));
+            assert!(golden.lines().any(|line| line == "after different=0x00000000"));
         }
     }
 }

@@ -683,6 +683,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiphqa"
+about = "高品質の補間と双三次を折り返し指定と使う"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiphq"
 about = "高品質の補間の GDI+ の絵"
 golden = true
@@ -2370,6 +2376,26 @@ name = "evtrace"
 about = "追跡のセッションが無いときの ETW の提供者の関数のゲスト (`guest/evtrace.c`)。"
 golden = true
 safeseh = false
+
+[[guest]]
+name = "istextunicode"
+about = "IsTextUnicode の判定のゲスト (`guest/istextunicode.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "istextunicodeja"
+about = "IsTextUnicode を ANSI コードページ 932 で呼ぶゲスト (`guest/istextunicodeja.c`)。"
+golden = true
+safeseh = false
+codepage = 932
+
+[[guest]]
+name = "istextweightja"
+about = "IsTextUnicode の統計の重みを ANSI コードページ 932 で測るゲスト (`guest/istextweightja.c`)。"
+golden = true
+safeseh = false
+codepage = 932
 
 [[guest]]
 name = "moveprogress"
@@ -7916,6 +7942,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "listtype"
+about = "隠れた SysListView32 が文字を打って項目を探すときの動きを問うゲスト (`guest/listtype.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "listpage"
 about = "隠れた SysListView32 の行の矩形と、ページ送りとスクロールが何をするかを問うゲスト (`guest/listpage.c`)。"
 golden = true
@@ -10052,6 +10084,12 @@ machine = "x64"
 [[guest]]
 name = "x64evtrace"
 about = "x64 の ETW の提供者の関数のゲスト (`guest/x64evtrace.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64istextunicode"
+about = "x64 の IsTextUnicode のゲスト (`guest/x64istextunicode.c`)。"
 golden = true
 machine = "x64"
 
@@ -13961,6 +13999,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "unparent"
+about = "最上位のウィンドウの SetParent(NULL) を読むゲスト (`guest/unparent.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "showna"
 about = "見えるウィンドウへの SW_SHOWNOACTIVATE・SW_SHOW を読むゲスト (`guest/showna.c`)。"
 golden = true
@@ -14053,6 +14097,11 @@ about = "Direct3D 11 の形ごとの標本のゲスト (`guest/d3d11texels.c`)�
 golden = true
 
 [[guest]]
+name = "d3d11filters"
+about = "Direct3D 11 の標本の取り方のゲスト"
+golden = true
+
+[[guest]]
 name = "d3d11append"
 about = "Direct3D 11 の追記・取り出しと CopyStructureCount のゲスト (`guest/d3d11append.c`)。"
 golden = true
@@ -14135,6 +14184,12 @@ compat = true
 [[guest]]
 name = "gl2blit"
 about = "OpenGL の読むフレームバッファーと描くフレームバッファーの区別と glBlitFramebuffer を確かめるゲスト (`guest/gl2blit.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2draw"
+about = "OpenGL のプログラムで描くことを確かめるゲスト (`guest/gl2draw.c`)。"
 golden = true
 compat = true
 

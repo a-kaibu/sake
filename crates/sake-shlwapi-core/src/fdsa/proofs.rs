@@ -1,6 +1,6 @@
 //! FDSA の規則の、任意の構造体と引数についての性質。Windows 実機との照合は guest/shlmisc.c の縦断試験。
 
-use super::{Array, Insert, started};
+use super::{Array, Insert, Start, started};
 
 /// 任意の構造体。
 fn any_array() -> Array {
@@ -60,7 +60,7 @@ fn fdsa_starts() {
     let grow = i32::from(kani::any::<i8>());
     let count = i32::from(kani::any::<i8>());
     let items: u32 = kani::any();
-    match started(size, grow, items, count) {
+    match started(Start { size, grow, items, count }) {
         Some((array, zeroed)) => {
             assert!(array.count == 0 && array.items == items && array.capacity == count && array.flags == 0 && array.rest == 0);
             assert!(i32::from(array.grow) == grow.max(1) && array.size == size as u8);

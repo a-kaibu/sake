@@ -3,8 +3,6 @@
 use kome::Resource;
 
 use super::super::D3d8;
-use super::super::image::Place;
-use super::{Kind, Object};
 use crate::counts::Counted;
 pub(in crate::d3d8) use crate::counts::{pin, retain, unpin};
 use crate::d3d8::cases::D3d8Case;
@@ -15,51 +13,19 @@ use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake_d3d9_core::common::lives::{Counts, Link, Objects, Refused, Remains, keeper};
 
-impl Object {
-    /// 参照を数えるときの、他のオブジェクトとのつながり。
-    const fn link(&self) -> Link {
-        match (&self.kind, self.owner) {
-            (Kind::Level(level) | Kind::Volume(level), _) => Link::Part(level.texture),
-            (_, Some(owner)) => Link::Owned(owner),
-            (_, None) => Link::Alone,
-        }
-    }
-}
-
 impl Objects for D3d8 {
     type Memory = Va;
 
     fn life(&self, this: u32) -> Option<(Counts, Link)> {
-        let object = self.objects.get(&this)?;
-        Some((Counts { refs: object.refs, pins: object.pins }, object.link()))
+        self.objects.life(this)
     }
 
     fn count(&mut self, this: u32, counts: Counts) {
-        if let Some(object) = self.objects.get_mut(&this) {
-            Counts { refs: object.refs, pins: object.pins } = counts;
-        }
+        self.objects.count(this, counts);
     }
 
     fn take(&mut self, this: u32) -> Result<Remains<Va>, Refused> {
-        let object = self.objects.remove(&this).ok_or(Refused::Broken("消す Direct3D 8 のオブジェクトが無い"))?;
-        let mut remains = Remains { pinned: Vec::new(), parts: Vec::new(), memory: None, referenced: Vec::new() };
-        match object.kind {
-            Kind::Factory | Kind::Level(_) | Kind::Volume(_) => {}
-            // 装置が消えると、装置を持ち主とする物が全て消える。
-            Kind::Device(_) => remains.parts = self.objects.iter().filter_map(|(addr, child)| (child.owner == Some(this)).then_some(*addr)).collect(),
-            Kind::Chain(chain) => remains.pinned = chain.surfaces().collect(),
-            Kind::Surface(image) => {
-                if let Place::Guest(base) = image.place {
-                    remains.memory = Some(base);
-                }
-            }
-            Kind::Texture(texture) => {
-                remains.parts = texture.handed.into_values().collect();
-                remains.memory = texture.memory;
-            }
-            Kind::Vertices(buffer) | Kind::Indices(buffer) => remains.memory = Some(buffer.base),
-        }
-        Ok(remains)
+        self.objects.take(this)
     }
 }
 

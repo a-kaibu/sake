@@ -9,6 +9,8 @@ use sake_save::Save;
 use sake_image::{Entry, Name, Place};
 
 use super::Windowscodecs;
+use super::reader::listings;
+use sake_windowscodecs_core::metadata::calls;
 use super::cases::WindowscodecsCase;
 use super::decoder::faulted;
 use super::objects::{Halt, Object, add_ref, given, hand_out, object, object_mut, query_interface, release, retain, settled, write};
@@ -37,7 +39,7 @@ pub static IENUMSTRING: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
         Slot::Api(api!(Windowscodecs, "IEnumString::Next", next)),
         Slot::Api(api!(Windowscodecs, "IEnumString::Skip", skip_names)),
-        Slot::Api(api!(Windowscodecs, "IEnumString::Reset", reset)),
+        Slot::Api(api!(Windowscodecs, "IEnumString::Reset", pure(listings) calls::reset)),
         Slot::Api(api!(Windowscodecs, "IEnumString::Clone", clone_names)),
     ],
 };
@@ -217,18 +219,6 @@ fn skip_names(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, count): (ComObject, D
         return Err(unsupported(API, WindowscodecsCase::Metadata));
     }
     moved(ctx, API, this.0, to)?;
-    settled(Ok(()))
-}
-
-/// IEnumString::Reset。
-///
-/// # 契約
-/// - 拒む: 並びでなければ `End`
-/// - 後: 次の名前は初めの名前。S_OK @test(sake::guests wicmeta::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 番目を変えるために借りる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject,)) -> Result<Reply, End>)]
-fn reset(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,)) -> Result<Reply, End> {
-    moved(ctx, "IEnumString::Reset", this.0, 0)?;
     settled(Ok(()))
 }
 

@@ -11,14 +11,9 @@
 //! - StrRStrI は、終わりの位置より前から始まる最後のものを返す (見つかった列は終わりの位置を越えてよい)。空の探す側は NULL。
 //! - 最後のエラーは、プロセスで初めての準備 ([`prepared`]) をした呼び出しだけが変える (guest/strfirst.h)。
 
-mod matching;
-use matching::{Piece, pieces_of_bytes, pieces_of_units, Found, find_first, find_alone, find_last, offset};
 #[cfg(kani)]
 mod proofs;
-#[cfg(test)]
-mod tests;
 
-use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
 use sake::run::CodePage;
@@ -27,11 +22,11 @@ use sake::win::api::{Api, api, unsupported};
 use crate::cases::ShlwapiCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::kernel32::codepage::cp932::{self, Invalid};
 use sake_kernel32::codepage::{Length, read_bytes, read_units};
-use sake::win::kernel32::codepage::western_unit;
 
-use sake_shlwapi_core::find::{Before, First, Letter, Weight, before, begins, begins_alone, begun, mark_group};
+use sake_shlwapi_core::family::Family;
+use sake_shlwapi_core::find::First;
+use sake_shlwapi_core::find::text::{Extent, Found, Piece, find_alone, find_first, find_last, pieces_of_bytes, pieces_of_units};
 use super::{Shlwapi, needs};
 
 /// 部分文字列を探す関数。
@@ -43,60 +38,6 @@ pub static APIS: [Api; 6] = [
     api!(Shlwapi, "StrStrIW", str_str_i_w),
     api!(Shlwapi, "StrStrW", str_str_w),
 ];
-
-/// 字の働きの表の値。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Kind {
-    /// 重みが無い。
-    Ignored,
-    /// 前の字に結合するか、二つ以上の重みに広がる。
-    Loose,
-    /// 前の字で変わる長音と繰り返しの印 (組は [`mark_group`])。
-    Mark,
-}
-
-/// 同じとみなす仲間の続き: `from` から `to` の単位の仲間は `class` (`rising` なら 1 ずつ増える)。
-struct ClassRun {
-    /// 初めの単位。
-    from: u16,
-    /// 終わりの単位。
-    to: u16,
-    /// 初めの単位の仲間。
-    class: u16,
-    /// 単位と共に増えるか。
-    rising: bool,
-}
-
-/// 働きの続き: `from` から `to` の単位。
-struct KindRun {
-    /// 初めの単位。
-    from: u16,
-    /// 終わりの単位。
-    to: u16,
-    /// 働き。
-    kind: Kind,
-}
-
-include!(concat!(env!("OUT_DIR"), "/fold_table.rs"));
-
-/// 文字列の族。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Family {
-    /// A の関数 (既定の ANSI コードページのバイト)。
-    Ansi,
-    /// W の関数 (UTF-16 の単位)。
-    Wide,
-}
-
-impl Piece {
-    /// 字の幅 (族の単位の数)。
-    ///
-    /// # 契約
-    /// - 後: 先頭のバイトを上に置いた 2 バイトの字は 2、他は 1 @kani(find_window_lengths)
-    const fn width(self) -> usize {
-        if self.pair { 2 } else { 1 }
-    }
-}
 
 /// ゲストの文字列 `at` (終わりの 0 まで) を字に分ける。長さ (族の単位の数) も返す。
 ///
@@ -177,7 +118,7 @@ fn run(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, op: Op
             (find_first(&pieces, &sought, first, locale), any, compared)
         }
         Op::Last(last) => {
-            let end = if last == 0 { None } else { Some(offset(text, last, len, family == Family::Wide).ok_or(unsupported(api, ShlwapiCase::LastOutsideText))?) };
+            let end = if last == 0 { None } else { Some((Extent { text, family, len }).offset(last).ok_or(unsupported(api, ShlwapiCase::LastOutsideText))?) };
             let compared = any && !sought.is_empty() && end != Some(0);
             (find_last(&pieces, end, &sought, locale), compared, compared)
         }
@@ -192,12 +133,7 @@ fn run(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, op: Op
         Found::Unmeasured => return Err(unsupported(api, ShlwapiCase::UnmeasuredWeights)),
         Found::At(place) => place,
     };
-    let units = u32::try_from(place).map_err(|_| unsupported(api, ShlwapiCase::UnreadableText))?;
-    let bytes = match family {
-        Family::Ansi => units,
-        Family::Wide => units.wrapping_mul(2),
-    };
-    Ok(Reply::Return(text.wrapping_add(bytes)))
+    Ok(Reply::Return(family.place(text, place).ok_or(unsupported(api, ShlwapiCase::UnreadableText))?))
 }
 
 /// StrStrA (初めの部分文字列)。

@@ -28,6 +28,7 @@ use sake_kernel32::codepage::{Length, read_bytes, read_units};
 use sake::win::kernel32::codepage::ansi;
 
 use sake_shlwapi_core::url::{self as rules, Part, Refusal, applied_text};
+use sake_shlwapi_core::family::Family;
 use super::Shlwapi;
 use super::blocks::converted;
 
@@ -53,15 +54,6 @@ const E_POINTER: u32 = 0x8000_4003;
 const E_UNEXPECTED: u32 = 0x8000_FFFF;
 /// URL_PARTFLAG_KEEPSCHEME。
 const KEEP_SCHEME: u32 = 1;
-
-/// 文字列の族。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Family {
-    /// A の関数 (既定の ANSI コードページのバイト)。
-    Ansi,
-    /// W の関数 (UTF-16 の単位)。
-    Wide,
-}
 
 /// ゲストの出力先: バッファと、大きさの引数。
 #[derive(Clone, Copy, Debug)]
