@@ -43,7 +43,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 278
+calculations = 245
 
 [component.sake-advapi32]
 about = "葉の DLL の advapi32 (レジストリ・セキュリティ・暗号・利用者)"
@@ -124,7 +124,7 @@ executable = true
 
 [component.sake-cli]
 about = "sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する。計測 (prof) も同じ実行ファイルが持ち、大域のアロケータは確保を数える"
-dependencies = ["kome", "sake-scene", "flux-rs", "getrandom", "sake", "sake-files", "sake-guestmem", "sake-host-native", "sake-linux", "sake-mac", "sake-net-core", "sake-prof", "sake-windows", "sake-x11", "sake-geom", "socket2", "sake-guestbuild"]
+dependencies = ["kome", "sake-scene", "flux-rs", "getrandom", "sake", "sake-files", "sake-guestmem", "sake-host-native", "sake-linux", "sake-mac", "sake-net-core", "sake-prof", "sake-windows", "sake-x11", "sake-geom", "socket2", "dns-lookup", "sake-guestbuild"]
 optional = ["proptest"]
 unsafe = false
 host_io = ["build.rs", "src/linux.rs", "src/agent.rs", "src/agent/linux.rs", "src/agent/mac.rs", "src/input.rs", "src/mac.rs", "src/main.rs", "src/mount.rs", "src/net.rs", "src/net/names.rs", "src/net/resolver.rs", "src/net/resolver/tests.rs", "src/net/talk.rs", "src/net/tests.rs", "src/net/windows.rs", "src/net/windows/tests.rs", "src/pipe.rs", "src/pipe/gui.rs", "src/pipe/stage.rs", "tests/prof.rs"]
@@ -147,7 +147,7 @@ process_globals = []
 
 [component.sake-comctl32]
 about = "葉の DLL の comctl32 (画像の並び・プロパティシート・平らなスクロールバー)"
-dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-comctl32-core", "sake-num", "sake-raster", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
+dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-comctl32-core", "sake-num", "sake-raster", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered", "sake-win64"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -284,13 +284,11 @@ about = "Direct3D 8 と 9 の計算と状態。ゲストのメモリも実行の
 dependencies = ["flux-rs", "libm", "sake-num", "sake-raster", "sake-save", "sake-tablegen", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 21
 host_io = []
 io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 19
 
 [component.sake-d3dx9-core]
 about = "d3dx9 の行列・ベクトル・平面・四元数・色の計算。ゲストのメモリも実行の文脈も知らない"
@@ -466,7 +464,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 18
-calculations = 685
+calculations = 626
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -489,7 +487,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 14
+calculations = 7
 
 [component.sake-gdiplus-rules]
 about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
@@ -1316,7 +1314,7 @@ process_globals = []
 
 [component.sake-windowscodecs-core]
 about = "windowscodecs (WIC) の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-image", "sake-num", "sake-save"]
+dependencies = ["flux-rs", "roxmltree", "sake-image", "sake-num", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

@@ -191,7 +191,6 @@ impl Handles {
     /// # 契約
     /// - 拒む: 数値を表せなければ `None` で何も変えない
     /// - 後: 後から空いた添字を先に使って `object` を登録し、その 4 の倍数の数値を返す @test(handles_follow_the_map_model)
-    /// - 変える: self.free, self.slots
     /// - 失敗: 何も変えない @test(handles_follow_the_map_model)
     pub fn insert(&mut self, object: Object) -> Option<Handle> {
         // 数値と置く欄を先に確かめ、表せなければ何も変えない。
@@ -254,7 +253,6 @@ impl Handles {
     ///
     /// # 契約
     /// - 後: 開いていれば継承の印を `inherit` にする。開いていない数値は何もしない @test(handles_follow_the_map_model)
-    /// - 変える: self.inherited
     pub fn set_inherited(&mut self, handle: Handle, inherit: bool) {
         let Some(index) = Handles::index(handle).filter(|_| self.get(handle).is_some()) else { return };
         if inherit {
@@ -280,7 +278,6 @@ impl Handles {
     /// # 契約
     /// - 拒む: 開いていない数値なら `None` で何も変えない
     /// - 後: ハンドルを閉じ、継承の印を外し、その添字を空きに足して、指していたものを返す @test(handles_follow_the_map_model)
-    /// - 変える: self.free, self.inherited, self.slots
     /// - 失敗: 何も変えない @test(handles_follow_the_map_model)
     pub fn remove(&mut self, handle: Handle) -> Option<Object> {
         let index = Handles::index(handle)?;
@@ -303,7 +300,6 @@ impl Handles {
     ///
     /// # 契約
     /// - 後: 同じソケットは二度返さない @test(sake::guests winbind::the_default_host_matches_windows)
-    /// - 変える: self.dropped
     pub(in crate::win) fn take_dropped(&mut self) -> Vec<SocketKey> {
         core::mem::take(&mut self.dropped)
     }
@@ -312,8 +308,6 @@ impl Handles {
     ///
     /// # 契約
     /// - 後: 欄の数 @test(handles_follow_the_map_model)
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     #[must_use]
     pub const fn slot_count(&self) -> usize {
         self.slots.len()
@@ -324,8 +318,6 @@ impl Handles {
     /// # 契約
     /// - 拒む: 閉じた欄か範囲の外なら `None` @test(handles_follow_the_map_model)
     /// - 後: 開いている欄の中身 @test(handles_follow_the_map_model)
-    ///
-    /// 篩型で絞らない: 添字はどの値でも (範囲の外は `None`)
     #[must_use]
     pub fn slot(&self, index: usize) -> Option<Object> {
         self.slots.get(index).copied().flatten()
@@ -335,7 +327,6 @@ impl Handles {
     ///
     /// # 契約
     /// - 後: 全てのハンドルを閉じ、空きも忘れる (次の数値は 4 から) @test(handles_follow_the_map_model)
-    /// - 変える: self.free, self.inherited, self.slots
     pub fn clear(&mut self) {
         self.slots.clear();
         self.inherited.clear();
@@ -347,8 +338,6 @@ impl Handles {
     /// # 契約
     /// - 後: 開いているハンドルの数 @test(handles_follow_the_map_model)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub fn len(&self) -> usize {
         self.slots.iter().flatten().count()
     }

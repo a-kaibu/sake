@@ -1,5 +1,7 @@
 //! 状態のブロックの性質。でたらめに据えた装置で作り、装置を変えてから適用し、戻る状態と戻らない状態を確かめる。
 
+use crate::d3d9::block::Made;
+use sake_raster::geom::Size;
 use super::{Block, Change};
 use crate::d3d9::state::{Key, State, Values, Words};
 use proptest::collection::vec;
@@ -80,10 +82,10 @@ proptest! {
     /// 種類で作ったブロックの適用は、覆う状態を作った時の値へ戻し、覆わない状態に触れない。
     #[test]
     fn applying_brings_back_what_was_captured(kind in 0..4u32, first in steps(), later in steps(), again in any::<bool>()) {
-        let mut state = State::new(true, 640, 480);
+        let mut state = State::new(true, Size { width: 640, height: 480 });
         change(&mut state, &first);
         let old = state.values.clone();
-        let mut block = Block::new(7, kind, &state);
+        let mut block = Block::new(Made { device: 7, kind }, &state);
         if again {
             block.values = block.captured(&state);
         }
@@ -109,7 +111,7 @@ proptest! {
     /// 記録したブロックは、触った状態だけを戻す。取り直すと、その状態の今の値を覚える。
     #[test]
     fn a_recorded_block_touches_only_what_was_recorded(first in steps(), touched in steps(), later in steps()) {
-        let mut state = State::new(true, 640, 480);
+        let mut state = State::new(true, Size { width: 640, height: 480 });
         change(&mut state, &first);
         let unrecorded = state.values.clone();
         state.recording = Some(Values::new());
@@ -139,9 +141,9 @@ proptest! {
     /// 保存したブロックは、同じ変更を適用する。
     #[test]
     fn a_saved_block_applies_the_same_changes(kind in 0..4u32, first in steps(), later in steps()) {
-        let mut state = State::new(true, 640, 480);
+        let mut state = State::new(true, Size { width: 640, height: 480 });
         change(&mut state, &first);
-        let block = Block::new(7, kind, &state);
+        let block = Block::new(Made { device: 7, kind }, &state);
         let opened: Block = sake_save::read(&sake_save::write(&block)).expect("書いたブロックを読める");
         change(&mut state, &later);
         prop_assert_eq!(opened.applied(&state), block.applied(&state));

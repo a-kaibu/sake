@@ -12,7 +12,7 @@ use sake_save::Save;
 
 use self::frame::FrameLayer;
 use self::refresh::Refresh;
-use self::shared::Shared;
+use sake_gdi32_core::shared::{Nested, PIXEL, Shared};
 use super::surface::{Area, Depth, Layout, Region};
 use sake::end::End;
 use sake_num::{Absent, OrAbsent};
@@ -24,11 +24,7 @@ use sake::win::{Env, state};
 
 mod frame;
 pub mod refresh;
-mod shared;
 pub mod written;
-
-/// 面の 1 画素のバイト数。
-const PIXEL: usize = 4;
 
 /// ウィンドウが自分では見えるか (親は別に見る)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -278,7 +274,7 @@ impl WindowSurfaces {
             return Some((root, None));
         }
         let (child, parent) = (self.windows.get(&hwnd)?.client, self.windows.get(&root)?.client);
-        Some((root, Some(Shared::within(parent, child))))
+        Some((root, Some(Shared::within(Nested { parent, child }))))
     }
 
     /// ウィンドウ `hwnd` の DC で描けるか: 自分と親から上の全てが見えるか、様式の書き換えで隠した前からの DC か。
@@ -418,7 +414,7 @@ impl WindowSurfaces {
     /// - 後: 見えるウィンドウのクライアントを Z 順の奥から重ねた画素。他は 0 @test(sake::guests d3d8cursor::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, (u32, u32), &[Hwnd]) -> Vec<u8>)]
     pub fn screen_pixels(&mut self, (width, height): (u32, u32), front_first: &[Hwnd]) -> Vec<u8> {
-        let mut screen = vec![0; Shared::len((width, height))];
+        let mut screen = vec![0; Shared::len(Size { width, height })];
         let whole = Rect { left: 0, top: 0, right: width.cast_signed(), bottom: height.cast_signed() };
         for hwnd in front_first.iter().rev() {
             let Some(window) = self.windows.get_mut(hwnd).filter(|window| window.reach == Reach::Shown) else { continue };
@@ -452,7 +448,7 @@ impl WindowSurfaces {
         let window = self.windows.get_mut(&root)?;
         let size = window.client.size();
         let drawn = window.canvas.lend(|canvas| {
-            canvas.resize(Shared::len(size), 0);
+            canvas.resize(Shared::len(sized(size)), 0);
             let Some(shared) = shared else { return draw(canvas) };
             let mut pixels = shared.lift(canvas, 0..Shared::len(shared.size()));
             let drawn = draw(&mut pixels);
@@ -483,7 +479,7 @@ impl WindowSurfaces {
                 let window = self.windows.get_mut(&hwnd)?;
                 let (client, layer) = (window.client, self.frames.get_mut(&hwnd)?);
                 window.canvas.lend(|canvas| {
-                    canvas.resize(Shared::len(client.size()), 0);
+                    canvas.resize(Shared::len(sized(client.size())), 0);
                     layer.write(client, canvas, start, bytes)
                 })?;
                 window.drawn = true;
@@ -503,7 +499,7 @@ impl WindowSurfaces {
     pub fn cover<F: FnMut(usize, usize, &mut [u8])>(&mut self, hwnd: Hwnd, draw: F) -> Option<()> {
         let (root, shared) = self.shared(hwnd)?;
         let window = self.windows.get_mut(&root)?;
-        let shared = shared.absent_with(Absent::Declined, || Shared::whole(window.client.size()));
+        let shared = shared.absent_with(Absent::Declined, || Shared::whole(sized(window.client.size())));
         window.canvas.lend(|canvas| shared.rows(canvas, draw));
         window.drawn = true;
         Some(())
@@ -611,3 +607,8 @@ impl WindowSurfaces {
 
 #[cfg(test)]
 mod tests;
+
+/// 幅と高さの組の大きさ。
+const fn sized((width, height): (u32, u32)) -> Size<u32> {
+    Size { width, height }
+}

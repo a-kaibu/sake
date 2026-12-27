@@ -10,7 +10,6 @@ include!(concat!(env!("OUT_DIR"), "/ordinals_table.rs"));
 /// Windows の DLL `stem` (".dll" を外した小文字の名前) が `name` を export するか。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 表に DLL が在れば、その名前の並びに `name` が在るか。DLL が表に無ければ (測っていなければ) `None` @test(sake::guests loadexw::the_default_host_matches_windows) @test(sake::exports every_table_function_is_exported_by_windows)
 #[must_use]
 pub fn exported(stem: &str, name: &str) -> Option<bool> {
@@ -49,8 +48,6 @@ pub enum Exported {
 /// # 契約
 /// - 拒む: 序数を測っていない DLL なら `None`
 /// - 後: guest/ordinals.golden のその序数の入口 @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::ordinals every_measured_ordinal_is_answered)
-///
-/// 篩型で絞らない: 序数はどの値でも (表を引くだけ)
 #[must_use]
 pub fn by_ordinal(stem: &str, number: u16) -> Option<Exported> {
     let at = WINDOWS_ORDINALS.binary_search_by(|(dll, _)| (*dll).cmp(stem)).ok()?;

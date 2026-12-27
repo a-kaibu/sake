@@ -41,6 +41,23 @@ pub struct Letter {
     pub separator: bool,
 }
 
+/// 同じ幅の字 `width` を `count` 個並べたもの。
+#[derive(Clone, Copy, Debug)]
+pub struct Repeated {
+    /// 字一つの幅。
+    pub width: i64,
+    /// 個数。
+    pub count: i64,
+}
+
+impl Repeated {
+    /// 全体の幅。64 ビットを超えれば端の値。
+    #[must_use]
+    pub const fn total(self) -> i64 {
+        self.width.saturating_mul(self.count)
+    }
+}
+
 /// 削った所に置く点。
 #[derive(Clone, Copy, Debug)]
 pub struct Dots {

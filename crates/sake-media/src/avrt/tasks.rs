@@ -15,7 +15,7 @@ use crate::avrt::cases::AvrtCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_kernel32_core::thread::priority::Priority;
-use sake::win::kernel32::sync::caller;
+use sake::win::kernel32::needs::id_of;
 use sake::win::{Reply, state};
 
 use super::Avrt;
@@ -208,7 +208,7 @@ impl Tasks {
 fn av_set_mm_thread_characteristics_a(ctx: &mut Ctx<'_, '_, Avrt>, (name, index): (TextIn<Ansi>, WordInOut)) -> Result<Reply, End> {
     const API: &str = "AvSetMmThreadCharacteristicsA";
     let process = ctx.process();
-    let thread = caller(ctx, ctx.thread())?;
+    let thread = id_of(ctx, ctx.thread())?;
     let Some(task) = abi::read_c_string(process, ctx.env(), name.va(), NAME_LIMIT).or_unsupported(API, AvrtCase::UnreadableTask)? else { return Err(unsupported(API, AvrtCase::UnreadableTask)) };
     let mut asked = [0; 4];
     abi::read_into(process, ctx.env(), index.va(), &mut asked).or_unsupported(API, AvrtCase::UnreadableIndex)?;
@@ -234,7 +234,7 @@ fn av_set_mm_thread_characteristics_a(ctx: &mut Ctx<'_, '_, Avrt>, (name, index)
 /// - 後: 呼んだスレッドのハンドルなら組から抜いて、入る前の優先度に戻し TRUE (最後のエラーは変えない)、他は FALSE と ERROR_INVALID_HANDLE @test(sake::guests avrtset::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Avrt>, (TaskHandle,)) -> Result<Reply, End>)]
 fn av_revert_mm_thread_characteristics(ctx: &mut Ctx<'_, '_, Avrt>, (handle,): (TaskHandle,)) -> Result<Reply, End> {
-    let thread = caller(ctx, ctx.thread())?;
+    let thread = id_of(ctx, ctx.thread())?;
     if !ctx.dll_mut().tasks.part(thread, handle.get()).map_err(|case| unsupported("AvRevertMmThreadCharacteristics", case))? {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }

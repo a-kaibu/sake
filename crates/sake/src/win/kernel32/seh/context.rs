@@ -11,6 +11,7 @@
 
 use sake_cpu::context::{FX_BYTES, SAVE_BYTES, fx_saved, restore, saved};
 use sake_cpu::{Cpu, Flags, Reg};
+use sake_kernel32_core::thread::context::{Slot, guest_eflags, low_half};
 use sake_num::{Absent, OrAbsent as _};
 
 /// CONTEXT のバイト数。
@@ -29,7 +30,7 @@ const SEG_FS: u32 = 0x53;
 /// 欄の位置。
 pub const FLOAT_SAVE: usize = 0x1C;
 /// FloatSave の中で、上位 16 ビットを 0 にする欄 (制御語、状態語、タグ語、データのセレクタ)。
-const FLOAT_WORDS: [usize; 4] = [0, 4, 8, 24];
+const FLOAT_WORDS: [usize; 4] = [FLOAT_SAVE, FLOAT_SAVE + 4, FLOAT_SAVE + 8, FLOAT_SAVE + 24];
 const CR0_NPX: usize = 0x88;
 /// 区画のレジスタの始まる位置。
 pub const SEGMENTS: usize = 0x8C;
@@ -39,10 +40,6 @@ pub const INTEGERS: usize = 0x9C;
 pub const CONTROL: usize = 0xB4;
 /// 拡張レジスタの始まる位置。
 pub const EXTENDED: usize = 0xCC;
-/// ゲストが書ける EFLAGS のビット (Windows の EFLAGS_USER_SANITIZE)。割り込みの許しは常に立てる。
-const USER_FLAGS: u32 = 0x003F_4DD7;
-const INTERRUPTS: u32 = 0x200;
-
 // 欄の並びが CONTEXT の大きさで終わる。
 const _: () = assert!(FLOAT_SAVE + SAVE_BYTES == CR0_NPX);
 const _: () = assert!(EXTENDED + FX_BYTES == 0x2CC);
@@ -67,8 +64,6 @@ fn word(bytes: &[u8], at: usize) -> u32 {
 ///
 /// # 契約
 /// - 後: ContextFlags が CONTEXT_FLAGS、デバッグレジスタが 0、x87 が FNSAVE (語の欄の上位 16 ビットは 0) と FXSAVE の形、セレクタが WOW64 の値、汎用レジスタと EFLAGS が `cpu`、EIP が `eip` の CONTEXT @test(sake::guests seh::the_default_host_matches_windows) @test(a_context_round_trips_the_thread_state)
-///
-/// 篩型で絞らない: 番地はどの値でも (状態を並べるだけ)
 #[must_use]
 pub fn encode(cpu: &Cpu, eip: u32) -> [u8; 716] {
     let mut out = [0u8; 0x2CC];
@@ -76,20 +71,19 @@ pub fn encode(cpu: &Cpu, eip: u32) -> [u8; 716] {
     if let Some(slot) = out.get_mut(FLOAT_SAVE..CR0_NPX) {
         slot.copy_from_slice(&saved(&cpu.fpu));
     }
-    for at in FLOAT_WORDS {
-        let field = FLOAT_SAVE.saturating_add(at);
-        let low = word(&out, field) & 0xFFFF;
+    for field in FLOAT_WORDS {
+        let low = low_half(word(&out, field));
         put(&mut out, field, low);
     }
     for (at, value) in [SEG_DATA, SEG_FS, SEG_DATA, SEG_DATA].into_iter().enumerate() {
-        put(&mut out, SEGMENTS.saturating_add(at.saturating_mul(4)), value);
+        put(&mut out, Slot { base: SEGMENTS, index: at }.at(), value);
     }
     for (at, reg) in INTEGER_ORDER.into_iter().enumerate() {
-        put(&mut out, INTEGERS.saturating_add(at.saturating_mul(4)), cpu.reg(reg));
+        put(&mut out, Slot { base: INTEGERS, index: at }.at(), cpu.reg(reg));
     }
     let control = [cpu.reg(Reg::Ebp), eip, SEG_CS, cpu.flags.bits(), cpu.reg(Reg::Esp), SEG_DATA];
     for (at, value) in control.into_iter().enumerate() {
-        put(&mut out, CONTROL.saturating_add(at.saturating_mul(4)), value);
+        put(&mut out, Slot { base: CONTROL, index: at }.at(), value);
     }
     if let Some(slot) = out.get_mut(EXTENDED..) {
         slot.copy_from_slice(&fx_saved(&cpu.fpu, &cpu.sse));
@@ -104,23 +98,20 @@ pub fn encode(cpu: &Cpu, eip: u32) -> [u8; 716] {
 /// # 契約
 /// - 拒む: 拡張の部分の MXCSR に予約のビットが立っていれば、拡張の部分を読まずに `None` (制御と整数の部分は読み戻す)
 /// - 後: 制御の部分 (EBP・EIP・EFLAGS をゲストが書けるビットに割り込みの許しを立てて・ESP)、整数の部分、拡張の部分 (FXSAVE の形の x87・MXCSR・XMM)、拡張の部分が無ければ x87 の部分 (FNSAVE の形) を読み戻す。セグメントとデバッグの部分は読まない @test(sake::guests seh::the_default_host_matches_windows) @test(a_context_round_trips_the_thread_state) @test(sake::guests sse::the_default_host_matches_windows)
-/// - 変える: cpu
 /// - 失敗: 変えうる cpu — 制御と整数の部分は読み戻したまま
 #[must_use]
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&mut Cpu, &[u8; 716]) -> Option<()>)]
 pub(super) fn decode(cpu: &mut Cpu, bytes: &[u8; 716]) -> Option<()> {
     let flags = word(bytes, 0);
     if flags & CONTEXT_CONTROL == CONTEXT_CONTROL {
         cpu.set_reg(Reg::Ebp, word(bytes, CONTROL));
         cpu.eip = word(bytes, CONTROL.saturating_add(4));
-        cpu.flags = Flags::from_bits(word(bytes, CONTROL.saturating_add(12)) & USER_FLAGS | INTERRUPTS);
+        cpu.flags = Flags::from_bits(guest_eflags(word(bytes, CONTROL.saturating_add(12))));
         cpu.set_reg(Reg::Esp, word(bytes, CONTROL.saturating_add(16)));
     }
     if flags & CONTEXT_INTEGER == CONTEXT_INTEGER {
         for (at, reg) in INTEGER_ORDER.into_iter().enumerate() {
-            cpu.set_reg(reg, word(bytes, INTEGERS.saturating_add(at.saturating_mul(4))));
+            cpu.set_reg(reg, word(bytes, Slot { base: INTEGERS, index: at }.at()));
         }
     }
     if flags & CONTEXT_EXTENDED_REGISTERS == CONTEXT_EXTENDED_REGISTERS {

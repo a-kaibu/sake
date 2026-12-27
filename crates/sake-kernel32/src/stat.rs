@@ -54,8 +54,6 @@ const LINKS: u32 = 1;
 ///
 /// # 契約
 /// - 後: 作った時刻、触れた時刻、書いた時刻の順の、下と上の半分 @kani(stat_fields)
-///
-/// 篩型で絞らない: 時刻はどの値でも (分けるだけ)
 fn times(stamp: Stamp) -> [u32; 6] {
     let [(a, b), (c, d), (e, f)] = [stamp.created, stamp.accessed, stamp.written].map(split);
     [a, b, c, d, e, f]
@@ -65,8 +63,6 @@ fn times(stamp: Stamp) -> [u32; 6] {
 ///
 /// # 契約
 /// - 後: 属性、三つの時刻、長さの上と下の半分 @kani(stat_fields)
-///
-/// 篩型で絞らない: 欄はどの値でも (並べるだけ)
 fn attribute_data(attributes: u32, stamp: Stamp, len: u64) -> [u32; 9] {
     let [a, b, c, d, e, f] = times(stamp);
     let (low, high) = split(len);
@@ -77,8 +73,6 @@ fn attribute_data(attributes: u32, stamp: Stamp, len: u64) -> [u32; 9] {
 ///
 /// # 契約
 /// - 後: 属性、三つの時刻、ボリュームの番号、長さの上と下の半分、名前の数 `links`、ファイルの番号の上と下の半分 @kani(stat_fields)
-///
-/// 篩型で絞らない: 欄はどの値でも (並べるだけ)
 fn handle_information(attributes: u32, stamp: Stamp, len: u64, links: u32) -> [u32; 13] {
     let [attributes, a, b, c, d, e, f, high, low] = attribute_data(attributes, stamp, len);
     let (number_low, number_high) = split(stamp.number);
@@ -89,8 +83,6 @@ fn handle_information(attributes: u32, stamp: Stamp, len: u64, links: u32) -> [u
 ///
 /// # 契約
 /// - 後: 属性は FILE_ATTRIBUTE_NORMAL、三つの時刻とボリュームの番号は 0、長さの上と下の半分、名前の数 1、番号の上と下の半分 @kani(stat_fields) @test(sake::guests pipedup::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 欄はどの値でも (並べるだけ)
 fn pipe_information(len: u64, number: u64) -> [u32; 13] {
     let ((low, high), (number_low, number_high)) = (split(len), split(number));
     [NORMAL, 0, 0, 0, 0, 0, 0, 0, high, low, LINKS, number_high, number_low]
@@ -100,8 +92,6 @@ fn pipe_information(len: u64, number: u64) -> [u32; 13] {
 ///
 /// # 契約
 /// - 後: 各々のリトルエンディアンの 4 バイトを並べたもの @test(sake::guests attrex::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 欄はどの値でも (並べるだけ)
 fn bytes_of(fields: &[u32]) -> Vec<u8> {
     fields.iter().flat_map(|field| field.to_le_bytes()).collect()
 }
@@ -111,10 +101,6 @@ fn bytes_of(fields: &[u32]) -> Vec<u8> {
 /// # 契約
 /// - 拒む: [`look`] の拒む名前
 /// - 後: 水準が 0 でなければ (名前より先に) ERROR_INVALID_PARAMETER、NULL か空の名前は ERROR_PATH_NOT_FOUND、無いか名前の誤りは GetFileAttributesW と同じ最後のエラーで FALSE。有れば属性・時刻・長さ (ディレクトリは 0) を書いて TRUE (最後のエラーは変えない) @test(sake::guests attrex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Number, Va)) -> Result<Reply, End>)]
 fn get_file_attributes_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, level, out): (Va, Number, Va)) -> Result<Reply, End> {
     if level.0 != STANDARD {
@@ -143,10 +129,7 @@ fn get_file_attributes_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, ch
 /// # 契約
 /// - 拒む: `get_file_attributes_ex` の拒むもの
 /// - 後: `get_file_attributes_ex` の答え (名前は ANSI) @test(sake::guests attrex::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `get_file_attributes_ex` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Va)) -> Result<Reply, End>)]
 fn get_file_attributes_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Number, Va)) -> Result<Reply, End> {
     get_file_attributes_ex(ctx, "GetFileAttributesExA", Chars::Ansi, args)
@@ -155,10 +138,7 @@ fn get_file_attributes_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Number, 
 /// # 契約
 /// - 拒む: GetFileAttributesExA と同じ
 /// - 後: GetFileAttributesExA と同じ (名前は UTF-16) @test(sake::guests attrex::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `get_file_attributes_ex` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Va)) -> Result<Reply, End>)]
 fn get_file_attributes_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Number, Va)) -> Result<Reply, End> {
     get_file_attributes_ex(ctx, "GetFileAttributesExW", Chars::Wide, args)
@@ -177,10 +157,7 @@ pub struct Opened {
 /// # 契約
 /// - 拒む: [`target`] の拒むハンドル
 /// - 後: ファイルとパイプの端ならその情報 (パイプの時刻は 0)、NUL は `no_device`、他の種類と無効なハンドルは ERROR_INVALID_HANDLE の `Err` @test(sake::guests fileinfo::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルの指すファイルの情報が表に無い内部の食い違い
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, WinError) -> Result<Result<Opened, WinError>, End>)]
 pub fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, no_device: WinError) -> Result<Result<Opened, WinError>, End> {
     if let Some(Object::Directory(key)) = ctx.core().handles.get(Handle(handle)) {
@@ -217,7 +194,6 @@ pub fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, n
 /// # 契約
 /// - 拒む: 無い鍵は内部の不変条件の違反
 /// - 後: 属性はディレクトリとしての印、時刻と番号は道筋のもの @test(sake::guests dirhandle::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域の失敗
 fn opened_directory(ctx: &mut Ctx<'_, '_, Kernel32>, key: FileKey) -> Result<Result<Opened, WinError>, End> {
     let path = ctx.core().files.directory(key).ok_or(state("ハンドルの指すディレクトリが無い"))?.path().clone();
@@ -230,10 +206,6 @@ fn opened_directory(ctx: &mut Ctx<'_, '_, Kernel32>, key: FileKey) -> Result<Res
 /// # 契約
 /// - 拒む: [`target`] の拒むハンドル (読み書きの途中のファイル、コンソールなど)
 /// - 後: ファイルかパイプの端なら 52 バイトの情報を書いて TRUE (最後のエラーは変えない)、NUL は何も書かずに ERROR_INVALID_FUNCTION、他は何も書かずに ERROR_INVALID_HANDLE で FALSE @test(sake::guests fileinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn get_file_information_by_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (Handle, Va)) -> Result<Reply, End> {
     // 標準の出力とエラーは、受け取る側のあるパイプ (GetFileType と同じ)。
@@ -254,10 +226,7 @@ fn get_file_information_by_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out)
 /// # 契約
 /// - 拒む: [`target`] の拒むハンドル
 /// - 後: ファイルなら、NULL でない指し先に作った・触れた・書いた時刻 (パイプの端は 0) を書いて TRUE (最後のエラーは変えない)、NUL は ERROR_INVALID_PARAMETER、他は ERROR_INVALID_HANDLE で FALSE @test(sake::guests fileinfo::the_default_host_matches_windows) @test(sake::guests filetimes::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の時刻を書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, Va)) -> Result<Reply, End>)]
 fn get_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, created, accessed, written): (Handle, Va, Va, Va)) -> Result<Reply, End> {
     let times = match opened(ctx, "GetFileTime", handle.0, WinError::INVALID_PARAMETER)? {
@@ -279,10 +248,6 @@ fn get_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, created, accessed, wr
 /// # 契約
 /// - 拒む: [`target`] と [`wish`] の拒むもの、パイプの端と NUL、ディレクトリの変化の通知があること (伝わる変化を測っていない)
 /// - 後: 属性を変えられるように開いたファイルなら、NULL でも 0 でもない時刻を決めて TRUE (最後のエラーは変えない)。決めた触れた時刻と書いた時刻は、そのハンドルで書いても動かない。属性を変えられないハンドルは ERROR_ACCESS_DENIED、ファイルでないハンドルは ERROR_INVALID_HANDLE で FALSE @test(sake::guests instcalls::the_default_host_matches_windows) @test(sake::guests timekeep::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, Va)) -> Result<Reply, End>)]
 fn set_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, created, accessed, written): (Handle, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "SetFileTime";
@@ -332,10 +297,6 @@ const FILE_NAME_INFO_SIZE: u32 = 8;
 /// # 契約
 /// - 拒む: 他の情報の種類、ファイルと NUL、FILE_NAME_INFO より小さい入れ物は扱わない
 /// - 後: パイプの端と標準出力と標準エラーは、名前の長さ 0 を書いて TRUE (名前の無いパイプ、guest/pipename.golden)。他のハンドルは ERROR_INVALID_HANDLE で FALSE @test(sake::guests pipename::the_default_host_matches_windows) @test(sake::guests x64pipename::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Number, Va, DataLength)) -> Result<Reply, End>)]
 fn get_file_information_by_handle_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, class, out, size): (Handle, Number, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GetFileInformationByHandleEx";

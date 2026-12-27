@@ -70,9 +70,6 @@ const MEASURED: [(u32, bool); 35] = [
 /// # 契約
 /// - 拒む: Windows で測っていない番号なら `None`
 /// - 後: 測った番号なら guest/sysmisc.golden の答え @test(sake::guests sysmisc::the_default_host_matches_windows) @kani(valid_code_page_table)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
 pub fn measured_validity(page: u32) -> Option<bool> {
     MEASURED.iter().find(|(measured, _)| *measured == page).map(|(_, valid)| *valid)
@@ -81,10 +78,6 @@ pub fn measured_validity(page: u32) -> Option<bool> {
 /// # 契約
 /// - 拒む: Windows で測っていない番号なら `End`
 /// - 後: 測った答え (TRUE か FALSE)。最後のエラーは変えない @test(sake::guests sysmisc::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (CodePageNumber,)) -> Result<Reply, End>)]
 fn is_valid_code_page(_ctx: &mut Ctx<'_, '_, Kernel32>, (page,): (CodePageNumber,)) -> Result<Reply, End> {
     match measured_validity(page.0) {
@@ -120,9 +113,6 @@ const BOTH_FLAGS: u32 = 3;
 /// # 契約
 /// - 拒む: 測っていない LCID か、0・1・2・3 でない旗なら `None`
 /// - 後: 旗 3 は偽、旗 0・1・2 は guest/sysmisc.golden の答え @test(sake::guests sysmisc::the_default_host_matches_windows) @kani(valid_locale_table)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
 pub fn measured_locale_validity(LocaleNumber(locale): LocaleNumber, Flags(flags): Flags) -> Option<bool> {
     let valid = MEASURED_LOCALES.iter().find(|(measured, _)| *measured == locale).map(|(_, valid)| *valid)?;
@@ -136,10 +126,6 @@ pub fn measured_locale_validity(LocaleNumber(locale): LocaleNumber, Flags(flags)
 /// # 契約
 /// - 拒む: Windows で測っていない LCID か旗なら `End`
 /// - 後: 測った答え (TRUE か FALSE)。最後のエラーは変えない @test(sake::guests sysmisc::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Flags)) -> Result<Reply, End>)]
 fn is_valid_locale(_ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags): (LocaleNumber, Flags)) -> Result<Reply, End> {
     match measured_locale_validity(locale, flags) {

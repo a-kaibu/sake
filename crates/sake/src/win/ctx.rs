@@ -184,7 +184,6 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// # 契約
     /// - 拒む: 積まれた手続きが無ければ `None`
     /// - 後: 最も古い手続きを呼び、残りも呼んでから WAIT_IO_COMPLETION @test(sake::guests msgwaitex::the_default_host_matches_windows)
-    /// - 変える: self
     pub fn deliver_apcs(&mut self) -> Option<super::Reply> {
         let thread = self.at.thread;
         super::kernel32::apc::waiting_thread((&mut self.win.own.kernel32, &mut self.win.core, self.env), thread)
@@ -208,7 +207,6 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     ///
     /// # 契約
     /// - 後: `deed` をしたことになり、他は変わらない @test(sake::guests filetitle::the_default_host_matches_windows)
-    /// - 変える: self
     pub const fn mark(&mut self, deed: Deed) {
         self.win.core.deeds.mark(deed);
     }
@@ -269,8 +267,6 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// # 契約
     /// - 拒む: 番号のスレッドが無いか、終わっていれば `None`
     /// - 後: `guest_ids` がその番号を答えるスレッド @test(sake::guests enumthread::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn thread_numbered(&self, id: u32) -> Option<ThreadId> {
         self.win.cores().find_map(|core| core.threads.iter().find(|(_, state)| state.id == id).map(|(&thread, _)| thread))
@@ -313,10 +309,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// # 契約
     /// - 拒む: スレッドの状態が無ければ `End`
     /// - 後: 戻り番地の次からの語。触れられなければ呼んだ位置の access violation の答え @test(sake::guests trialmisc::the_default_host_matches_windows)
-    /// - 変える: self.env
     /// - 失敗: 変えうる self.env — 読むために借りる。ゲストの状態は変えない
-    ///
-    /// 篩型で絞らない: 語の数と積まれた語はどの値でも (読むだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<Result<[u32; N], Reply>, End>)]
     pub fn stacked<const N: usize>(&mut self) -> Result<Result<[u32; N], Reply>, End> {
         let first = self.stack_args()?;
@@ -338,10 +331,6 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: `change(前の値)` を書いて前の値、書けなければ呼んだ位置の書く access violation の答え (読めない所でも書く触れ方) @test(sake::guests intercmp::the_default_host_matches_windows)
-    /// - 変える: self.env
-    /// - 失敗: 変えうる self.env — 書く途中で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読んで書くだけ)
     #[flux_rs::spec(fn<F>(&mut Self, Va, F) -> Result<Result<u32, Reply>, End>)]
     pub fn modify_or_raise<F: Fn(u32) -> u32>(&mut self, addr: Va, change: F) -> Result<Result<u32, Reply>, End> {
         super::abi::Guest::or_raise(super::abi::modify_u32(self.win.core.process, self.env, addr, change), self.at)
@@ -363,10 +352,6 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// # 契約
     /// - 拒む: 区画を作れなければ `End` (尽きれば `Limit`)
     /// - 後: 新しい区画の番地 @test(sake-ddraw::ddraw ddraw::the_ddraw_scenario_matches_windows)
-    /// - 変える: self.win, self.env
-    /// - 失敗: 変えうる self.win, self.env — 区画を作る途中で止まる
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (載せるだけ)
     #[flux_rs::spec(fn(&mut Self, &Interface) -> Result<u32, End>)]
     pub fn com_object(&mut self, interface: &'static Interface) -> Result<u32, End> {
         self.win.com_new(self.env, interface)?.map_err(End::Limit)
@@ -378,10 +363,6 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// - 前: `addr` は [`Ctx::com_object`] で作って空けていない区画 @caller
     /// - 拒む: 区画を空けられなければ `End`
     /// - 後: 区画が空きに戻る @test(sake-ddraw::ddraw ddraw::the_ddraw_scenario_matches_windows)
-    /// - 変える: self.win, self.env
-    /// - 失敗: 変えうる self.env — 空ける途中で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), End>)]
     pub fn free_com_object(&mut self, addr: u32) -> Result<(), End> {
         self.win.com_free(self.env, addr)
@@ -392,10 +373,6 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// # 契約
     /// - 拒む: 確保できなければ `End` (尽きれば `Limit`)
     /// - 後: 確保した領域の先頭 @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows)
-    /// - 変える: self.win, self.env
-    /// - 失敗: 変えうる self.win, self.env — 確保する途中で止まる
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (確保するだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<Va, End>)]
     pub fn surface_memory(&mut self, len: u32) -> Result<Va, End> {
         let pages = PageLen::covering(len).ok_or(End::Limit(kome::Resource::BackingBytes))?;
@@ -407,8 +384,6 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// # 契約
     /// - 拒む: 確保できなければ `End` (尽きれば `Limit`)
     /// - 後: 確保した領域の先頭 @test(sake::guests palrgb::the_default_host_matches_windows)
-    /// - 変える: self.win, self.env
-    /// - 失敗: 変えうる self.win, self.env — 確保する途中で止まる
     #[flux_rs::spec(fn(&mut Self, PageLen, Origin) -> Result<Va, End>)]
     pub fn pages(&mut self, len: PageLen, origin: Origin) -> Result<Va, End> {
         self.win.allocate(self.env, len, origin)?.map_err(End::Limit)
@@ -420,8 +395,6 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// - 前: `base` は確保した領域の先頭 @caller
     /// - 拒む: 返せなければ `End`
     /// - 後: 領域が無い @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows)
-    /// - 変える: self.win, self.env
-    /// - 失敗: 変えうる self.win, self.env — 返す途中で止まる
     #[flux_rs::spec(fn(&mut Self, Va) -> Result<(), End>)]
     pub fn free_pages(&mut self, base: Va) -> Result<(), End> {
         self.win.release(self.env, base)
@@ -481,8 +454,6 @@ pub trait Args: Sized {
 impl Args for () {
     const COUNT: usize = 0;
 
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     fn from_words(words: &[u32]) -> Option<Self> {
         words.is_empty().then_some(())
     }
@@ -492,8 +463,6 @@ impl Args for () {
 impl<T: Scalar, const N: usize> Args for [T; N] {
     const COUNT: usize = N;
 
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     fn from_words(words: &[u32]) -> Option<Self> {
         let words: [u32; N] = words.try_into().ok()?;
         Some(words.map(T::from_scalar))
@@ -504,8 +473,6 @@ impl<T: Scalar, const N: usize> Args for [T; N] {
 impl<const N: usize> Args for [f64; N] {
     const COUNT: usize = N * 2;
 
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     fn from_words(words: &[u32]) -> Option<Self> {
         let (pairs, []) = words.as_chunks::<2>() else { return None };
         let pairs: [[u32; 2]; N] = pairs.try_into().ok()?;
@@ -536,8 +503,6 @@ macro_rules! tuple_args {
         impl<$($name: FromArg),+> Args for ($($name,)+) {
             const COUNT: usize = $count;
 
-            ///
-            /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
             fn from_words(words: &[u32]) -> Option<Self> {
                 let [$($word),+]: [u32; $count] = words.try_into().ok()?;
                 Some(($($name::from_arg($word),)+))
@@ -607,9 +572,6 @@ pub trait Handle<M>: Copy {
 ///
 /// # 契約
 /// - 拒む: 引数にメタファイルの DC があれば `Unsupported`
-/// - 変える: なし
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn refuse_recording(recording: bool, name: &'static str) -> Result<(), End> {
     if recording {
         return Err(super::api::unsupported(name, super::cases::CoreCase::MetafileDc));

@@ -54,13 +54,24 @@ pub const fn is_transform(state: u32) -> bool {
     matches!(state, 2 | 3 | 16..=23 | 256..=511)
 }
 
-/// 私有のデータを書く前の答え。`data` は出力先、`room` は渡された大きさ、`len` は要る大きさ。
+/// 私有のデータを読む呼び出しの出力先と大きさ。
+#[derive(Clone, Copy, Debug)]
+pub struct Query {
+    /// 出力先。
+    pub data: u32,
+    /// 渡された大きさ。
+    pub room: u32,
+    /// 要る大きさ。
+    pub len: u32,
+}
+
+/// 私有のデータを書く前の答え。
 ///
 /// # 契約
 /// - 拒む: データを書くなら `None`
 /// - 後: 出力先が NULL なら D3D_OK、足りない大きさなら D3DERR_MOREDATA @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d9own::the_default_host_matches_windows)
 #[must_use]
-pub const fn early_answer(data: u32, room: u32, len: u32) -> Option<u32> {
+pub const fn early_answer(Query { data, room, len }: Query) -> Option<u32> {
     if data == 0 {
         Some(D3D_OK)
     } else if room < len {

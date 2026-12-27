@@ -10,10 +10,6 @@ use sake::win::kernel32::dynamic::forwarding::{found, keep};
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 回送の DLL の最初の名前で、回送先が読み込まれていなかったなら、最後のエラーが回送先を読み込んだ後のもの @test(sake::guests loadusp::the_default_host_matches_windows) @test(sake::guests loadfwd::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引き当てた印を付けた後、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str) -> Result<(), End>)]
 pub(super) fn resolved(ctx: &mut Ctx<'_, '_, Kernel32>, stem: &str) -> Result<(), End> {
     let brought = found(stem).filter(|known| !needs::table_present(ctx, known.brings)).map(|known| known.left);

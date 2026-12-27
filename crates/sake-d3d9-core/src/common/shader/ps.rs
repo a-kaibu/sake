@@ -6,6 +6,7 @@ mod four;
 #[cfg(test)]
 mod tests;
 
+use sake_num::Clamped;
 use sake_raster::fixed3d::{CONSTANTS, Fetch, Issue, Lookup, Modifier, Operand, Operation, PixelProgram, Register, Scale, Step, TEMPS};
 
 use super::{DEF, Fault, instructions};
@@ -171,7 +172,7 @@ impl Reader {
     /// `need` の成分を読めるか。
     fn readable(&mut self, minor: Minor, operand: Operand, need: u8) -> Result<(), Fault> {
         let need = match operand.replicate {
-            Some(part) => u8::try_from(part).map_or(0, |part| 1_u8.unbounded_shl(u32::from(part))),
+            Some(part) => 1_u8.unbounded_shl(u32::clamped(part)),
             None => need,
         };
         let Some(&mut held) = self.written(operand.register) else { return Ok(()) };
@@ -461,7 +462,7 @@ impl Reader {
         let mut constants = 0_u8;
         for source in sources {
             if let Register::Constant(index) = source.register {
-                constants |= u8::try_from(index).map_or(0, |index| 1_u8.unbounded_shl(u32::from(index)));
+                constants |= 1_u8.unbounded_shl(u32::clamped(index));
             }
             let need = match operation {
                 Operation::Dot3(..) => RGB,

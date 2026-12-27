@@ -2,7 +2,7 @@
 
 use core::fmt::{self, Write as _};
 
-use super::{Element, Id, Kind, MenuEntry, Reach, Scene};
+use super::{Check, Element, Id, Kind, MenuEntry, Reach, Scene};
 
 fn indent(out: &mut fmt::Formatter<'_>, depth: usize) -> fmt::Result {
     (0..depth).try_for_each(|_| out.write_str("  "))
@@ -42,7 +42,8 @@ fn element(out: &mut fmt::Formatter<'_>, depth: usize, part: &Element) -> fmt::R
         Kind::Edit { value: Some(value) } | Kind::ComboBox { value } => write!(out, " value={value}")?,
         Kind::Edit { value: None } => out.write_str(" [password]")?,
         Kind::Progress { low, high, position } => write!(out, " value={position} range={low}..{high}")?,
-        Kind::CheckBox { checked: true } => out.write_str(" [checked]")?,
+        Kind::CheckBox { check: Check::On } | Kind::RadioButton { check: Check::On } => out.write_str(" [checked]")?,
+        Kind::CheckBox { check: Check::Mixed } | Kind::RadioButton { check: Check::Mixed } => out.write_str(" [mixed]")?,
         Kind::Button { default: true } => out.write_str(" [default]")?,
         Kind::UndrawnMenu => out.write_str(" [not drawn]")?,
         Kind::MenuItem { checked, submenu, selected } => {
@@ -65,7 +66,8 @@ fn element(out: &mut fmt::Formatter<'_>, depth: usize, part: &Element) -> fmt::R
         | Kind::Pane
         | Kind::Dialog
         | Kind::Button { default: false }
-        | Kind::CheckBox { checked: false }
+        | Kind::CheckBox { check: Check::Off }
+        | Kind::RadioButton { check: Check::Off }
         | Kind::Group
         | Kind::Label
         | Kind::Drawn

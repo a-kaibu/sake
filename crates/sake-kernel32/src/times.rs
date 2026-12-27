@@ -32,8 +32,6 @@ const TICK: u64 = 156_250;
 ///
 /// # 契約
 /// - 後: `ticks` から [`TICK`] で割った余りを引いた数 (`ticks` を超えず、[`TICK`] より離れない) @kani(charged_time)
-///
-/// 篩型で絞らない: 時間はどの値でも
 const fn whole_ticks(ticks: u64) -> u64 {
     ticks.saturating_sub(ticks % TICK)
 }
@@ -42,8 +40,6 @@ const fn whole_ticks(ticks: u64) -> u64 {
 ///
 /// # 契約
 /// - 後: 100 ナノ秒の数の [`whole_ticks`] @test(sake::guests procthr::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 時間はどの値でも
 const fn charged(nanos: u64) -> u64 {
     whole_ticks(nanos / 100)
 }
@@ -52,8 +48,6 @@ const fn charged(nanos: u64) -> u64 {
 ///
 /// # 契約
 /// - 後: 空きは全ての CPU の時間から使った時間を引いた [`TICK`] の倍数、核は空きと同じ (空きを含むので)、利用者は `user` @kani(charged_time)
-///
-/// 篩型で絞らない: 時間はどの値でも (引き算と掛け算は端で止まる)
 fn system(uptime: u64, user: u64) -> [u64; 3] {
     let whole = whole_ticks(uptime).saturating_mul(u64::from(PROCESSORS.count_ones()));
     let idle = whole.saturating_sub(user);
@@ -65,10 +59,7 @@ fn system(uptime: u64, user: u64) -> [u64; 3] {
 /// # 契約
 /// - 拒む: 書けない出力先はアクセス違反の返事
 /// - 後: 四つの出力先に時刻と時間を書く @test(sake::guests procthr::the_default_host_matches_windows) @test(sake::guests rawptrk::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中の出力先に書けずに止まる
-///
-/// 篩型で絞らない: 番地と時刻はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, [Va; 4], Lifespan) -> Result<Reply, End>)]
 fn write_life(ctx: &mut Ctx<'_, '_, Kernel32>, [created, exited, kernel, user]: [Va; 4], life: Lifespan) -> Result<Reply, End> {
     for (at, ticks) in [(created, life.created), (exited, life.exited), (kernel, 0), (user, charged(life.spent))] {
@@ -84,10 +75,7 @@ fn write_life(ctx: &mut Ctx<'_, '_, Kernel32>, [created, exited, kernel, user]: 
 /// # 契約
 /// - 拒む: 子のプロセスのハンドルは `Unsupported`。書けない出力先はアクセス違反の返事
 /// - 後: 自分のプロセスの時刻と、全てのスレッドの使った時間を書いて TRUE。使えないハンドルは [`own_process`] のエラーで FALSE (書かない) @test(sake::guests procthr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中の出力先に書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn get_process_times(ctx: &mut Ctx<'_, '_, Kernel32>, (process, created, exited, kernel, user): (Handle, Va, Va, Va, Va)) -> Result<Reply, End> {
     if let Err(error) = own_process(ctx, "GetProcessTimes", process, crate::settings::QUERY_ANY)? {
@@ -102,10 +90,7 @@ fn get_process_times(ctx: &mut Ctx<'_, '_, Kernel32>, (process, created, exited,
 /// # 契約
 /// - 拒む: 子のプロセスのスレッドのハンドルは `Unsupported`。スレッドの記録が無ければ `End`。書けない出力先はアクセス違反の返事
 /// - 後: スレッドの時刻 (終わっていなければ終わりは 0) と使った時間を書いて TRUE。使えないハンドルは [`priority::thread_id`] のエラーで FALSE (書かない) @test(sake::guests procthr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中の出力先に書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn get_thread_times(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, created, exited, kernel, user): (Handle, Va, Va, Va, Va)) -> Result<Reply, End> {
     let id = match crate::priority::thread_id(ctx, "GetThreadTimes", thread, crate::priority::QUERY_ANY)? {
@@ -121,10 +106,7 @@ fn get_thread_times(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, created, exited, k
 /// # 契約
 /// - 拒む: 書けない出力先はアクセス違反の返事
 /// - 後: NULL でない出力先に [`system`] の時間を順に書いて TRUE。最後のエラーは変えない @test(sake::guests procthr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中の出力先に書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn get_system_times(ctx: &mut Ctx<'_, '_, Kernel32>, (idle_out, kernel_out, user_out): (Va, Va, Va)) -> Result<Reply, End> {
     let [idle, kernel, user] = system(performance_count(ctx.now()), charged(needs::busy_nanos(ctx)));

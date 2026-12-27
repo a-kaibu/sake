@@ -23,7 +23,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::{Handle, Object};
 use sake::win::kernel32::{Kernel32, needs};
-use sake::win::kernel32::sync::caller;
+use sake::win::kernel32::needs::id_of;
 use sake::win::kernel32::settings::Habits;
 
 /// 設定の関数。
@@ -57,8 +57,6 @@ pub const QUERY_ANY: u32 = 0x1400;
 ///
 /// # 契約
 /// - 後: `asked` に、`before` の [`NO_ALIGNMENT_FAULT`] を残したもの @kani(process_error_modes)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 const fn combined(before: u32, asked: u32) -> u32 {
     asked | (before & NO_ALIGNMENT_FAULT)
 }
@@ -68,10 +66,8 @@ const fn combined(before: u32, asked: u32) -> u32 {
 /// # 契約
 /// - 拒む: スレッドの状態か記録が無ければ `End`
 /// - 後: 呼んだスレッドの設定を渡した `act` の答え @test(sake::guests procthr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 記録を引く途中で止まる
 fn own<R>(ctx: &mut Ctx<'_, '_, Kernel32>, act: impl FnOnce(&mut Habits) -> R) -> Result<R, End> {
-    let id = caller(ctx, ctx.thread())?;
+    let id = id_of(ctx, ctx.thread())?;
     let Some(habits) = needs::records_mut(ctx).habits(id) else { return Err(state("呼んだスレッドの記録が無い")) };
     Ok(act(habits))
 }
@@ -85,8 +81,6 @@ pub struct Held(pub u32);
 /// # 契約
 /// - 拒む: `access` が `right` のどれも持たなければ ERROR_ACCESS_DENIED @kani(handle_rights)
 /// - 後: 一つでも持てば `Ok` @kani(handle_rights) @test(sake::guests procthr::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 権利はどの値でも (ビットを見るだけ)
 pub const fn granted(access: Held, right: u32) -> Result<(), WinError> {
     if access.0 & right != 0 { Ok(()) } else { Err(WinError::ACCESS_DENIED) }
 }
@@ -96,8 +90,6 @@ pub const fn granted(access: Held, right: u32) -> Result<(), WinError> {
 /// # 契約
 /// - 拒む: 子のプロセスのハンドルは `Unsupported`
 /// - 後: 疑似ハンドルなら全ての権利、自分のプロセスのハンドルならそれを開いた権利、プロセスでなければ ERROR_INVALID_HANDLE @test(sake::guests procthr::the_default_host_matches_windows) @test(sake::guests othermem::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub fn own_access(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle) -> Result<Result<Held, WinError>, End> {
     if handle.0 == CURRENT_PROCESS {
         return Ok(Ok(Held(u32::MAX)));
@@ -117,8 +109,6 @@ pub fn own_access(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle
 /// # 契約
 /// - 拒む: 子のプロセスのハンドルは `Unsupported`
 /// - 後: 疑似ハンドルか、`right` のどれかを持つ自分のプロセスのハンドルなら `Ok`、権利が無ければ ERROR_ACCESS_DENIED、プロセスでなければ ERROR_INVALID_HANDLE @test(sake::guests procthr::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub fn own_process(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle, right: u32) -> Result<Result<(), WinError>, End> {
     Ok(own_access(ctx, api, handle)?.and_then(|access| granted(access, right)))
 }
@@ -126,12 +116,7 @@ pub fn own_process(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handl
 /// `SetErrorMode(旗)`。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: エラーモードを [`combined`] の値にし、前の値を返す。最後のエラーは変えない (guest/procthr.golden の mode) @test(sake::guests procthr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags,)) -> Result<Reply, End>)]
 fn set_error_mode(ctx: &mut Ctx<'_, '_, Kernel32>, (mode,): (Flags,)) -> Result<Reply, End> {
     let before = ctx.dll().settings.error_mode;
@@ -142,10 +127,7 @@ fn set_error_mode(ctx: &mut Ctx<'_, '_, Kernel32>, (mode,): (Flags,)) -> Result<
 /// `GetErrorMode()`。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: プロセスのエラーモード。最後のエラーは変えない @test(sake::guests procthr::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
 fn get_error_mode(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.dll().settings.error_mode))
 }
@@ -155,10 +137,7 @@ fn get_error_mode(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End>
 /// # 契約
 /// - 拒む: スレッドの記録が無ければ `End`。書けない出力先はアクセス違反の返事
 /// - 後: [`THREAD_MODES`] の外のビットを含めば ERROR_INVALID_PARAMETER で FALSE (何も変えず書かない)。さもなければ呼んだスレッドの旗にし、出力先が NULL でなければ前の旗を書いて TRUE @test(sake::guests procthr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 旗を変えた後で書けない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, Va)) -> Result<Reply, End>)]
 fn set_thread_error_mode(ctx: &mut Ctx<'_, '_, Kernel32>, (mode, old): (Flags, Va)) -> Result<Reply, End> {
     if mode.0 & !THREAD_MODES != 0 {
@@ -178,8 +157,6 @@ fn set_thread_error_mode(ctx: &mut Ctx<'_, '_, Kernel32>, (mode, old): (Flags, V
 /// # 契約
 /// - 拒む: スレッドの記録が無ければ `End`
 /// - 後: 呼んだスレッドのエラーモード。最後のエラーは変えない @test(sake::guests procthr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 記録を引く途中で止まる
 fn get_thread_error_mode(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(own(ctx, |habits| habits.error_mode)?))
 }
@@ -189,10 +166,6 @@ fn get_thread_error_mode(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Repl
 /// # 契約
 /// - 拒む: 子のプロセスのハンドルは `Unsupported`
 /// - 後: 自分のプロセスと、今ある全てのスレッドの上げ方を `disabled` が 0 でないかにして TRUE。プロセスを変えられないハンドルは [`own_process`] のエラーで FALSE @test(sake::guests procthr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Bool32)) -> Result<Reply, End>)]
 fn set_process_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (process, disabled): (Handle, Bool32)) -> Result<Reply, End> {
     if let Err(error) = own_process(ctx, "SetProcessPriorityBoost", process, SET_INFORMATION)? {
@@ -208,10 +181,6 @@ fn set_process_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (process, disable
 /// # 契約
 /// - 拒む: 子のプロセスのハンドルは `Unsupported`。書けない出力先はアクセス違反の返事
 /// - 後: 自分のプロセスの優先度を上げないなら 1、上げるなら 0 を書いて TRUE。プロセスを問えないハンドルは [`own_process`] のエラーで FALSE (書かない) @test(sake::guests procthr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn get_process_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (process, out): (Handle, Va)) -> Result<Reply, End> {
     if let Err(error) = own_process(ctx, "GetProcessPriorityBoost", process, QUERY_ANY)? {
@@ -226,10 +195,6 @@ fn get_process_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (process, out): (
 /// # 契約
 /// - 拒む: 子のプロセスのスレッドのハンドルは `Unsupported`。スレッドの記録が無ければ `End`
 /// - 後: そのスレッドの上げ方を `disabled` が 0 でないかにして TRUE。使えないハンドルは [`priority::thread_id`] のエラーで FALSE @test(sake::guests procthr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Bool32)) -> Result<Reply, End>)]
 fn set_thread_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, disabled): (Handle, Bool32)) -> Result<Reply, End> {
     let id = match crate::priority::thread_id(ctx, "SetThreadPriorityBoost", thread, crate::priority::SET_ANY)? {
@@ -245,10 +210,6 @@ fn set_thread_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, disabled)
 /// # 契約
 /// - 拒む: 子のプロセスのスレッドのハンドルは `Unsupported`。スレッドの記録が無ければ `End`。書けない出力先はアクセス違反の返事
 /// - 後: そのスレッドの優先度を上げないなら 1、上げるなら 0 を書いて TRUE。使えないハンドルは [`priority::thread_id`] のエラーで FALSE (書かない) @test(sake::guests procthr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn get_thread_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, out): (Handle, Va)) -> Result<Reply, End> {
     let id = match crate::priority::thread_id(ctx, "GetThreadPriorityBoost", thread, crate::priority::QUERY_ANY)? {
@@ -264,10 +225,6 @@ fn get_thread_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, out): (Ha
 /// # 契約
 /// - 拒む: スレッドの記録が無ければ `End`
 /// - 後: 前の要求を返す。[`CONTINUOUS`] を含む要求は覚える。[`Habits::request`] が拒めば ERROR_INVALID_PARAMETER で 0 (何も変えない) @test(sake::guests procthr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags,)) -> Result<Reply, End>)]
 fn set_thread_execution_state(ctx: &mut Ctx<'_, '_, Kernel32>, (asked,): (Flags,)) -> Result<Reply, End> {
     match own(ctx, |habits| habits.request(asked.0))? {
@@ -281,10 +238,7 @@ fn set_thread_execution_state(ctx: &mut Ctx<'_, '_, Kernel32>, (asked,): (Flags,
 /// # 契約
 /// - 拒む: スレッドの記録が無ければ `End`。触れない場所はアクセス違反の返事
 /// - 後: 前の保証を場所へ書き、[`Habits::guarantee`] が受け入れれば TRUE、さもなければ ERROR_INVALID_PARAMETER で FALSE @test(sake::guests procthr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn set_thread_stack_guarantee(ctx: &mut Ctx<'_, '_, Kernel32>, (at,): (Va,)) -> Result<Reply, End> {
     let asked = match ctx.read_or_raise::<[u8; 4]>(at)? {
@@ -304,10 +258,7 @@ fn set_thread_stack_guarantee(ctx: &mut Ctx<'_, '_, Kernel32>, (at,): (Va,)) -> 
 /// # 契約
 /// - 拒む: スレッドの状態が無ければ `End`。書けない出力先はアクセス違反の返事
 /// - 後: 呼んだスレッドのスタックの底 (確保の先頭) と終わりを書く。最後のエラーは変えない @test(sake::guests procthr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 底を書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (WordOut, WordOut)) -> Result<Reply, End>)]
 fn get_current_thread_stack_limits(ctx: &mut Ctx<'_, '_, Kernel32>, (low_out, high_out): (WordOut, WordOut)) -> Result<Reply, End> {
     let (low, high) = needs::stack_span(ctx)?;

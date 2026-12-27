@@ -70,7 +70,6 @@ impl Windows {
     /// # 契約
     /// - 後: 互換層が作る DLL `module` は (表に関数が一つも無くても) 読み込んだものになる。Windows は import した DLL を
     ///   全て読み込むので、GetModuleHandleA がハンドルを返す (guest/delphiapp.golden の module.comctl32・module.ole32)。[`KEPT`] の DLL が一緒に読み込む DLL も読み込んだものになる @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests delphiapp::the_default_host_matches_windows)
-    /// - 変える: self
     pub(in crate::win) fn imported_table(&mut self, module: &str) {
         let stem = module_stem(&compared(module)).to_owned();
         if let Some(&(_, companion, companion_path)) = KEPT.iter().find(|(kept, _, _)| *kept == stem) {
@@ -94,8 +93,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: import に書かれたか、読み込まれたままなら真 @test(sake::guests dialog::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
     pub fn table_loaded(&self, stem: &str) -> bool {
         self.own.kernel32.loaded(stem)
@@ -107,10 +104,6 @@ impl Windows {
     /// - 前: `stem` は互換層が作る DLL の名前 @caller
     /// - 拒む: ページを置けなければ `Resource` の失敗
     /// - 後: import に書かれたか、読み込まれたままなら、その DLL のハンドル @test(sake::guests dynamic::the_default_host_matches_windows)
-    /// - 変える: self, env
-    /// - 失敗: 変えうる env — ページを置く途中で止まる
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (探すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, &str) -> Result<Option<u32>, End>)]
     pub(in crate::win) fn table_handle(&mut self, env: &mut Env<'_>, stem: &str) -> Result<Option<u32>, End> {
         if !self.table_loaded(stem) {
@@ -125,10 +118,6 @@ impl Windows {
     /// - 前: `stem` は読み込まれている DLL (表の DLL か、それと一緒に読み込まれた DLL) の名前 @caller
     /// - 拒む: ページを置けなければ `Resource` の失敗
     /// - 後: その名前にいつも同じページ @test(sake::guests dynamic::the_default_host_matches_windows)
-    /// - 変える: self, env
-    /// - 失敗: 変えうる env — ページを置く途中で止まる
-    ///
-    /// 篩型で絞らない: 返す番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, &str) -> Result<u32, End>)]
     pub(in crate::win) fn table_page(&mut self, env: &mut Env<'_>, stem: &str) -> Result<u32, End> {
         if let Some(base) = self.own.kernel32.table_modules.get(stem).and_then(|module| module.base) {
@@ -142,10 +131,7 @@ impl Windows {
     /// ハンドル `base` の表の DLL の名前。
     ///
     /// # 契約
-    /// - 拒む: なし
     /// - 後: `base` にページを置いた表の DLL の名前、無ければ `None` @test(sake::guests dynamic::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub(in crate::win) fn table_named(&self, base: u32) -> Option<String> {
         self.own.kernel32.table_modules.iter().find(|(_, module)| module.base == Some(base)).map(|(stem, _)| stem.clone())
     }
@@ -153,10 +139,7 @@ impl Windows {
     /// ハンドル `base` の読み込んだ表の DLL の、Windows が覚えているパス。
     ///
     /// # 契約
-    /// - 拒む: なし
     /// - 後: `base` にページを置いた読み込んだ表の DLL があればそのパス (import に書かれた DLL は測っていない)、無ければ表の DLL でない @test(sake::guests loadexw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub(in crate::win) fn table_path(&self, base: u32) -> TablePath<'_> {
         match self.own.kernel32.table_modules.iter().find(|(_, module)| module.base == Some(base)) {
             Some((_, TableModule { path: Some(path), imported, loads, .. })) if *imported || *loads != 0 => TablePath::Known(path),
@@ -180,8 +163,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: そのパスを測っていない表の DLL か、`base` のモジュールが無ければ `None`
     /// - 後: 実行ファイルと放さない DLL の数は [`STAYS`]、読み込んだ DLL は読み込んだ数、他の DLL と一緒に読み込まれた DLL は、import に書いた DLL が連れてきたなら [`STAYS`]、実行中に読み込んだ DLL が連れてきたなら 1 (guest/toolmod.golden) @test(sake::guests toolmod::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (探すだけ)
     pub(in crate::win) fn module_entry(&self, base: u32) -> Option<(&[u8], u32)> {
         if base == self.core.image_base {
             return Some((self.module_path(base)?, STAYS));
