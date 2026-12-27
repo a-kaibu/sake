@@ -610,8 +610,7 @@ impl Scan {
         let mut lit = bare(&pairs);
         match dropout {
             Dropout::Off => {}
-            Dropout::WithStubs => self.filled(&pairs, &mut lit, dropout)?,
-            Dropout::WithoutStubs => self.filled(&pairs, &mut lit, dropout)?,
+            Dropout::WithStubs | Dropout::WithoutStubs => self.filled(&pairs, &mut lit, dropout)?,
             // 位置を覚えていない走査 ([`Scan::filling`] で作らない走査) は答えない。
             Dropout::SmartWithStubs => {
                 (self.rows.positions.is_some() && self.columns.positions.is_some()).then_some(())?;
