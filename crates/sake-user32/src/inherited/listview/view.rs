@@ -173,19 +173,27 @@ fn touched(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (x, y): (i32, i32)) -> Resul
         return Err(unsupported(API, User32Case::ListItemForm));
     }
     let widths: Vec<Width> = list.columns.iter().map(|column| Width(column.width)).collect();
+    let head = list.header;
+    let view = viewed(list, height);
+    let count = list.count()?;
     // 見出しの上の点は測っていない。
-    if u32::try_from(y).is_ok_and(|y| y < list.header) {
+    if y >= 0 && y.cast_unsigned() < head {
         return Err(unsupported(API, User32Case::ListItemForm));
     }
-    let Some(item) = viewed(list, height).item_at(y, list.count()?) else {
+    let Some(item) = view.item_at(y, count) else {
         return Ok((LVHT_NOWHERE, None));
     };
-    Ok(match label_of(ctx, hwnd, item)?.part(x) {
-        Some(Part::Icon) => (LVHT_ONITEMICON, Some(item)),
-        Some(Part::Label) => (LVHT_ONITEMLABEL, Some(item)),
-        None if full && x >= 0 && label::missed(x, &widths) != Some(-1) => (LVHT_ONITEM, Some(item)),
-        None => (LVHT_NOWHERE, None),
-    })
+    let flags = match label_of(ctx, hwnd, item)?.part(x) {
+        Some(Part::Icon) => LVHT_ONITEMICON,
+        Some(Part::Label) => LVHT_ONITEMLABEL,
+        None => {
+            if !full || x < 0 || label::missed(x, &widths) == Some(-1) {
+                return Ok((LVHT_NOWHERE, None));
+            }
+            LVHT_ONITEM
+        }
+    };
+    Ok((flags, Some(item)))
 }
 
 /// クライアントの点 `at` に文字のある項目。像か行全体の選びのある一覧の押した所は測っていない。
