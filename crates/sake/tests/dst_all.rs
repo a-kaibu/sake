@@ -69,7 +69,7 @@ fn seeds() -> Result<Range<u64>, String> {
 
 /// golden があり、sake も動かすゲストを調べる。実機で表を測るだけのゲスト (guests.toml の measured_only) は、sake が同じ出力を
 /// 作らず、命令の数を見るための一回の実行だけで何分もかかる。
-fn explorable(guest: &Guest) -> bool {
+const fn explorable(guest: &Guest) -> bool {
     guest.golden.is_some() && guest.sake
 }
 
