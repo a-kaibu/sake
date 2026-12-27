@@ -360,8 +360,6 @@ impl Filter {
     ///
     /// # 契約
     /// - 後: 大きさが変わり、ディザが無く、POINT と NONE と、ちょうど半分の BOX でないとき @test(dithered_and_point_solids_are_pinned) @test(sake::guests d3dxtexcube::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どの値でも (比べるだけ)
     #[must_use]
     pub fn unpinned(self, from: Cells, to: Cells) -> bool {
         let boxed = self.kind == Kind::Box && halved_solid(from, to);
@@ -372,8 +370,6 @@ impl Filter {
     ///
     /// # 契約
     /// - 後: ディザの無い TRIANGLE か半分でない BOX で、どちらかの辺が縮むとき @test(a_shrunk_cube_face_is_unpinned) @test(sake::guests d3dxtexcube::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どの値でも (比べるだけ)
     #[must_use]
     pub fn unpinned_on_face(self, from: Size<u32>, to: Size<u32>) -> bool {
         let halved = from.width == to.width.saturating_mul(2) && from.height == to.height.saturating_mul(2);
@@ -385,8 +381,6 @@ impl Filter {
     ///
     /// # 契約
     /// - 後: 左右も上下も折り返す @test(a_cube_face_mirrors_its_edges) @test(sake::guests d3dxtexcube::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どの値でも (旗を立てるだけ)
     #[must_use]
     pub const fn on_cube_face(self) -> Filter {
         Filter { mirror_u: true, mirror_v: true, ..self }
@@ -748,8 +742,6 @@ pub fn load(source: Image<'_>, to: Format, size: Size<u32>, filter: Filter, key:
 /// # 契約
 /// - 拒む: `source` の画素が並びに足りなければ `None`
 /// - 後: `width * height * depth` 画素のバイト @test(solids_have_the_targets_size) 同じ形式と大きさは写し @test(the_same_solid_is_copied)
-///
-/// 篩型で絞らない: 大きさと形式はどの値でも (足りなければ `None`)
 #[must_use]
 pub fn load_solid(source: Solid<'_>, to: Format, cells: Cells, filter: Filter, key: u32) -> Option<Vec<u8>> {
     let same = cells == source.cells();
