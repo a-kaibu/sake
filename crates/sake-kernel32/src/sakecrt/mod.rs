@@ -14,7 +14,6 @@ use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::seh::unwind::{raise_status, report_failure};
 use sake::win::{Reply, state};
 
-use crate::fls::{fls_load, fls_peek, fls_store};
 use crate::park::{park_enter, park_matching, park_wait, park_wake};
 use crate::slots::tls_expand;
 use crate::sync::{section_wait, section_wake};
@@ -32,7 +31,7 @@ static TABLES: &[&[Api]] = &[&APIS];
 
 /// C のランタイムと sake の kernelbase.dll (guest/crt/kernelbase.c) だけが呼ぶ関数と、x64 のプログラムの FlsGetValue・FlsSetValue (値が 64 ビット)。user32 に
 /// 頼む口は user32 の crate の `host`。
-pub static APIS: [Api; 14] = [
+pub static APIS: [Api; 11] = [
     api!(Sake, "CrtUnsupported", portable crt_unsupported),
     api!(Sake, "SectionWait", portable section_wait),
     api!(Sake, "SectionWake", portable section_wake),
@@ -43,9 +42,6 @@ pub static APIS: [Api; 14] = [
     api!(Sake, "RaiseStatus", portable raise_status),
     api!(Sake, "ReportFailure", portable report_failure),
     api!(Sake, "TlsExpand", portable tls_expand),
-    api!(Sake, "FlsLoad", fls_load),
-    api!(Sake, "FlsPeek", fls_peek),
-    api!(Sake, "FlsStore", fls_store),
     api!(Sake, "WaitRefusal", wait_refusal),
 ];
 
