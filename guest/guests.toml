@@ -569,6 +569,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiptf"
+about = "GDI+ の 16・24・48 ビットの絵と SourceCopy の絵への文字の画素"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipfill"
 about = "GDI+ の長方形の塗り (`GdipFillRectangle`・`GdipFillRectangleI`) を、色の並び・混ぜ方の質・縁の滑らかさ・網かけの全ての形の格子に通すゲスト (`guest/gdipfill.c`)。"
 golden = true
