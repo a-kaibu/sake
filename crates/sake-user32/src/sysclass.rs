@@ -27,6 +27,9 @@ const ICC_BAR_CLASSES: u32 = 0x0004;
 const ICC_TAB_CLASSES: u32 = 0x0008;
 const ICC_UPDOWN_CLASS: u32 = 0x0010;
 
+/// tooltips_class32 の大文字にした名前。
+pub(super) const TOOLTIPS_KEY: &[u8] = b"TOOLTIPS_CLASS32";
+
 /// SysTabControl32 のクラスの様式 (CS_GLOBALCLASS | CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW)。
 pub(super) const TAB_STYLE: u32 = 0x400B;
 

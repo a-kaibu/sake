@@ -160,3 +160,16 @@ GetTraceLoggerHandle@4
 GetTraceEnableFlags@8
 GetTraceEnableLevel@8
 IsTextUnicode@12
+PerfStartProvider@12
+PerfStartProviderEx@12
+PerfStopProvider@4
+PerfSetCounterSetInfo@12
+PerfCreateInstance@16
+PerfDeleteInstance@8
+PerfSetCounterRefValue@16
+PerfSetULongCounterValue@16
+PerfSetULongLongCounterValue@20
+PerfOpenQueryHandle@8
+PerfCloseQueryHandle@4
+PerfAddCounters@12
+PerfQueryCounterData@16

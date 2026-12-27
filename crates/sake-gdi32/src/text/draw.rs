@@ -267,10 +267,10 @@ fn ink(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixels, clip: &Re
 /// - 失敗: 変えうる ctx — 塗った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, (i64, i64), &Text, &Opts) -> Result<(), End>)]
 fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: (i64, i64), text: &Text, opts: &Opts) -> Result<(), End> {
-    let (attributes, position, dx0, dy0, dx1, dy1) = {
+    let (attributes, position) = {
         let state = dc_ref_of(ctx.dll(), api, dc_handle)?;
-        let [(dx0, dy0), (dx1, dy1)] = state.shift(api)?.points([(0, 0), (1, 1)]);
-        (state.attributes, state.place().logical(), dx0, dy0, dx1, dy1)
+        state.shift(api)?;
+        (state.attributes, state.place().logical())
     };
     if dc_ref_of(ctx.dll(), api, dc_handle)?.path.records() {
         return Err(unsupported(api, Gdi32Case::TextInPath));
@@ -294,7 +294,8 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
     };
     let line = y;
     let (x, y) = aligned(align, x, y, end.0, height, ascent);
-    // 装置の座標に (原点のずれだけ。拡大は測っていない)。
+    // 装置の座標に (原点のずれだけ。拡大は測っていない)。面を借りる子の DC のずれは描く先の写像が持つ。
+    let [(dx0, dy0), (dx1, dy1)] = target.dc.shift(api)?.points([(0, 0), (1, 1)]);
     if dx1.wrapping_sub(dx0) != 1 || dy1.wrapping_sub(dy0) != 1 {
         return Err(unsupported(api, Gdi32Case::TextToScaledDevice));
     }
@@ -330,7 +331,7 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
     ink(ctx, api, &target.pixels, &target.clip, &marks, (ox, oy), color)?;
 
     if !text.is_empty() {
-        remember(ctx, api, dc_handle, &target.pixels, text, target.clip.intersect(cell).areas())?;
+        remember(ctx, api, (dc_handle, target.dc.surface()), &target.pixels, text, target.clip.intersect(cell).areas())?;
     }
 
     if align & 1 != 0 {
@@ -344,12 +345,11 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
 /// # 契約
 /// - 拒む: DC が無いか、[`texts::remember`] の拒むものなら `End`
 /// - 後: 描けた所があれば [`texts::remember`] @test(sake-cli::cli the_agent_reads_the_screen_and_presses_buttons)
-fn remember(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, pixels: &Pixels, text: &Text, drawn: &[Area]) -> Result<(), End> {
+fn remember(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, surface): (u32, sake_gdi32_core::state::Surface), pixels: &Pixels, text: &Text, drawn: &[Area]) -> Result<(), End> {
     let Some(around) = texts::around(drawn) else {
         return Ok(());
     };
     let state = dc_ref_of(ctx.dll(), api, dc)?;
-    let surface = state.surface();
     let units = match text {
         Text::Wide(units) => Some(units.clone()),
         Text::Glyphs(_) => None,

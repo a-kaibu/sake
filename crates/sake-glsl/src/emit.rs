@@ -7,7 +7,7 @@ use crate::prelude;
 use crate::kind::Kind;
 use crate::lower::GIVEN;
 use crate::tree::{Function, Global, Parameter, Passing, Shader, Stage, Statement, Storage, Variable};
-use crate::write::body;
+use crate::write::{body, zeroed};
 
 /// 組の翻訳の答え。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -58,7 +58,11 @@ fn code(shader: &Shader) -> Result<String, Refused> {
     for Global { storage, variable, value } in &shader.globals {
         if matches!(storage, Storage::Private | Storage::Constant) {
             out.push_str("static ");
-            body(&mut out, &[Statement::Declare(spelled("g_", &variable.name), variable.kind, value.clone())]);
+            let name = spelled("g_", &variable.name);
+            match variable.length {
+                Some(length) => out.push_str(&format!("{} {name}[{length}];\n", variable.kind.hlsl())),
+                None => body(&mut out, &[Statement::Declare(name, variable.kind, value.clone())]),
+            }
         }
     }
     let mut done = vec![false; shader.functions.len()];
@@ -72,6 +76,11 @@ fn code(shader: &Shader) -> Result<String, Refused> {
         }
     }
     out.push_str("void glsl_main() {\n");
+    for Global { storage, variable, .. } in &shader.globals {
+        if let (Storage::Private, Some(length)) = (storage, variable.length) {
+            zeroed(&mut out, &spelled("g_", &variable.name), variable.kind, length);
+        }
+    }
     body(&mut out, &shader.body);
     out.push_str("}\n");
     Ok(out)
