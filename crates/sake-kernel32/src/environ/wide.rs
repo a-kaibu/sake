@@ -74,7 +74,7 @@ fn get_environment_variable_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, si
         Err(reply) => return Ok(reply),
     };
     let code_page = ctx.core().code_page;
-    let Some(found) = ctx.dll().environment.find(&name, code_page)? else {
+    let Some(found) = ctx.dll().environment.find(&name, code_page).map_err(sake::win::state)? else {
         return ctx.fail(WinError::ENVVAR_NOT_FOUND, 0);
     };
     let bytes = sake::guest::le_bytes(&[found.value.units.as_slice(), &[0]].concat());
@@ -114,7 +114,7 @@ fn set_environment_variable_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, value): (V
     let text = |units| Text::from_units(units, code_page).ok_or_else(|| unsupported(API, Kernel32Case::ValueNotAnsi));
     let name = text(name)?;
     let value = value.map(text).transpose()?;
-    ctx.dll_mut().environment.set(name, value, code_page)?;
+    ctx.dll_mut().environment.set(name, value, code_page).map_err(sake::win::state)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -130,7 +130,7 @@ fn expand_environment_strings_w(ctx: &mut Ctx<'_, '_, Kernel32>, (source, dest, 
     };
     let code_page = ctx.core().code_page;
     let environment = &ctx.dll().environment;
-    let expanded = substituted(&source, |name| Ok(environment.find(name, code_page)?.map(|found| found.value.units)))?.map_err(|case| unsupported(API, case))?;
+    let expanded = substituted(&source, |name| Ok(environment.find(name, code_page)?.map(|found| found.value.units))).map_err(sake::win::state)?.map_err(|case| unsupported(API, case))?;
     let text = expanded.text.as_slice();
     let bytes = sake::guest::le_bytes(&[text, &[0]].concat());
     let needed = u32::try_from(bytes.as_chunks::<2>().0.len()).map_err(|_| state("値の長さ"))?;
