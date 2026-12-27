@@ -802,12 +802,14 @@ name = "sake-d2d1-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-core",
  "sake-d3d11-core",
  "sake-geom",
  "sake-mem",
  "sake-num",
  "sake-save",
  "sake-vector",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1924,9 +1926,11 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "roxmltree",
+ "sake-core",
  "sake-image",
  "sake-num",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]

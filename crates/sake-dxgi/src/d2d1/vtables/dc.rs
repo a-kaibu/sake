@@ -20,9 +20,9 @@ pub static ID2D1DCRENDERTARGET: Interface = Interface {
     module: sake::win::api::Dll::D2d1,
     name: "ID2D1DCRenderTarget",
     slots: &[
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::QueryInterface", query_interface)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::AddRef", add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::Release", release)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::QueryInterface", portable query_interface)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::AddRef", portable add_ref)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::Release", portable release)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetFactory", get_factory)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateBitmap", create_bitmap)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateBitmapFromWicBitmap", create_from_wic)),

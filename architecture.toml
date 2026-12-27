@@ -236,8 +236,8 @@ process_globals = []
 
 [component.sake-d2d1-core]
 about = "Direct2D の判定と計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-d3d11-core", "sake-geom", "sake-mem", "sake-num", "sake-save", "sake-vector"]
-optional = ["proptest"]
+dependencies = ["flux-rs", "sake-core", "sake-d3d11-core", "sake-geom", "sake-mem", "sake-num", "sake-save", "sake-vector", "sake-winapi"]
+optional = ["kome", "proptest", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1397,8 +1397,8 @@ process_globals = []
 
 [component.sake-windowscodecs-core]
 about = "windowscodecs (WIC) の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "roxmltree", "sake-image", "sake-num", "sake-save"]
-optional = ["proptest"]
+dependencies = ["flux-rs", "roxmltree", "sake-core", "sake-image", "sake-num", "sake-save", "sake-winapi"]
+optional = ["proptest", "kome", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []

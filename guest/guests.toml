@@ -648,6 +648,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiphqw"
+about = "高品質の補間の、幅の大きい GDI+ の絵"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiphq"
+about = "高品質の補間の GDI+ の絵"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipbc"
 about = "双三次の補間の GDI+ の絵"
 golden = true
@@ -8401,6 +8413,19 @@ about = "Direct2D の工場 (ID2D1Factory) と、図形・線の書式・描画�
 golden = true
 
 [[guest]]
+name = "d2dbasic"
+about = "D2D1CreateFactory と工場の IUnknown・画面の点の数のゲスト (`guest/d2dbasic.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64d2dbasic"
+about = "x64 の D2D1CreateFactory のゲスト (`guest/x64d2dbasic.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "d2dbegin"
 about = "Direct2D の BeginDraw と EndDraw の間の順の誤り、切り抜きの数、印、描画の状態の写しと戻しのゲスト (`guest/d2dbegin.c`)。"
 golden = true
@@ -13902,6 +13927,12 @@ codepage = 1252
 [[guest]]
 name = "gl2frame"
 about = "OpenGL のフレームバッファーオブジェクトを確かめるゲスト (`guest/gl2frame.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2blit"
+about = "OpenGL の読むフレームバッファーと描くフレームバッファーの区別と glBlitFramebuffer を確かめるゲスト (`guest/gl2blit.c`)。"
 golden = true
 compat = true
 

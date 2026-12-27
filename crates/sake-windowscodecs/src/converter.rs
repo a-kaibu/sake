@@ -17,7 +17,7 @@ use super::factory::{format_at, known_at, looked_up};
 use super::foreign;
 use super::loads::{self, inked};
 use super::objects::{Halt, Object, add_ref, given, object, object_mut, palette_at, query_interface, release, retain, settled, write};
-use super::palette::{predefined_of, sampled};
+use super::palette::sampled;
 use sake_windowscodecs_core::holds::Kind;
 use sake_windowscodecs_core::refusal::Refusal;
 use sake_windowscodecs_core::grid::lines;

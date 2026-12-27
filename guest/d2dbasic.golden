@@ -1,0 +1,40 @@
+factory
+  hr=0x00000000
+  error=0x00000002
+  null=0x00000000
+  untouched=0x00000000
+addref=0x00000002
+release=0x00000001
+unknown.hr=0x00000000
+unknown.same=0x00000001
+unknown.release=0x00000001
+factory2.hr=0x00000000
+factory2.same=0x00000001
+factory2.release=0x00000001
+nothing.hr=0x80004002
+nothing.untouched=0x00000001
+reload=0x00000000
+dpi.across=0x42c00000
+dpi.down=0x42c00000
+last=0x00000000
+threaded
+  hr=0x00000000
+  error=0x00000000
+  null=0x00000000
+  untouched=0x00000000
+release=0x00000000
+type
+  hr=0x80070057
+  error=0x00000000
+  null=0x00000001
+  untouched=0x00000000
+level
+  hr=0x80070057
+  error=0x00000000
+  null=0x00000001
+  untouched=0x00000000
+iid
+  hr=0x80004002
+  error=0x00000002
+  null=0x00000001
+  untouched=0x00000000

@@ -1,6 +1,6 @@
 //! d2d1 の関数が止める、扱わない使い方。
 
-sake::cases! {
+sake_core::cases! {
     /// d2d1 の、扱わない使い方。
     D2d1Case {
         NotObject = "その方法を持つ Direct2D のオブジェクトでないポインタ",
@@ -30,5 +30,30 @@ sake::cases! {
         UnpaintedFormat = "色を 1 バイトずつ持たない形式の描画先とビットマップで描く方法",
         WideDrawing = "縁の座標が単精度の計算であふれる長方形と切り抜きと、塗れる範囲から遠い線の縁",
         WideSampling = "ビットマップか色の表の位置が固定小数点の数に入らない描画",
+    }
+}
+
+impl From<sake_vector::Refusal> for D2d1Case {
+    fn from(refusal: sake_vector::Refusal) -> Self {
+        match refusal {
+            sake_vector::Refusal::GradientPosition => D2d1Case::GradientPosition,
+            sake_vector::Refusal::LongDashes => D2d1Case::LongDashes,
+            sake_vector::Refusal::UnmeasuredFormat => D2d1Case::UnmeasuredFormat,
+            sake_vector::Refusal::UnpaintedFormat => D2d1Case::UnpaintedFormat,
+            sake_vector::Refusal::WideDrawing => D2d1Case::WideDrawing,
+            sake_vector::Refusal::WideSampling => D2d1Case::WideSampling,
+        }
+    }
+}
+
+impl From<crate::Unmeasured> for D2d1Case {
+    fn from(what: crate::Unmeasured) -> Self {
+        match what {
+            crate::Unmeasured::Surface => D2d1Case::UnmeasuredSurface,
+            crate::Unmeasured::Format => D2d1Case::UnmeasuredFormat,
+            crate::Unmeasured::Options => D2d1Case::UnmeasuredOptions,
+            crate::Unmeasured::Interface => D2d1Case::UnmeasuredInterface,
+            crate::Unmeasured::Text => D2d1Case::UnmeasuredText,
+        }
     }
 }
