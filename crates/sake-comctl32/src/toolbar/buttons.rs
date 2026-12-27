@@ -131,6 +131,19 @@ pub(super) fn item(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, index: u32, out: 
     Ok(Reply::Return(TRUE))
 }
 
+/// TB_GETBUTTON: `index` 番目のボタンの TBBUTTON を `out` に書いて TRUE。
+///
+/// # 契約
+/// - 拒む: 範囲の外、文字のあるボタン、書けない番地なら `End`
+/// - 後: 5 語を書いて TRUE @test(sake::guests toolbarex::the_default_host_matches_windows)
+pub(super) fn button(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, index: u32, out: u32) -> Result<Reply, End> {
+    let found = bar(ctx.dll_mut(), hwnd)?.state.buttons.get(sake::guest::host_len(index)).and_then(toolbar::words);
+    let words = found.ok_or(unsupported(API, Comctl32Case::ToolbarMessage))?;
+    let bytes: Vec<u8> = sake::guest::le_bytes(&words);
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_unsupported(API, Comctl32Case::ToolbarMessage)?;
+    Ok(Reply::Return(TRUE))
+}
+
 /// TB_GETMAXSIZE: 全てのボタンの大きさを `out` に書いて TRUE。
 ///
 /// # 契約

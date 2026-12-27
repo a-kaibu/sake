@@ -77,6 +77,8 @@ pub struct Loaded {
     pub header_only: Option<u64>,
     /// 上の行から順の、詰めた画素。
     pub rows: Vec<Vec<u8>>,
+    /// 大きさを指定せずに描くと、画素の数のままの大きさになるか。
+    pub natural: bool,
 }
 
 /// 流れの初めのバイトが PNG の署名か (読めないときの流れの位置が終わりになる)。
@@ -199,10 +201,11 @@ pub fn load(data: &[u8]) -> Result<Loaded, Refusal> {
     };
     let space = if gray_space { GRAY_SPACE } else { RGB_SPACE };
     let alpha_flag = if alpha { HAS_ALPHA } else { 0 };
-    let dpi = if has_resolution(container, data)? { REAL_DPI } else { 0 };
+    let Density { stated, natural } = density(container, data)?;
+    let dpi = if stated { REAL_DPI } else { 0 };
     let header_only = if container == Container::Bmp { file.rest } else { None };
     let holds = if container == Container::Png { 2 } else { 3 };
-    Ok(Loaded { shape, size: (picture.size.width, picture.size.height), palette, flags: BASE | space | alpha_flag | dpi, holds, header_only, rows })
+    Ok(Loaded { shape, size: (picture.size.width, picture.size.height), palette, flags: BASE | space | alpha_flag | dpi, holds, header_only, rows, natural })
 }
 
 /// 絵のパレットに透明な色があるか。
@@ -215,4 +218,4 @@ mod tests;
 
 mod formats;
 
-use formats::{chunk, has_resolution, png, bmp, jpeg, gif};
+use formats::{chunk, density, Density, png, bmp, jpeg, gif};

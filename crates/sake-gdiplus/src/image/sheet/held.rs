@@ -94,7 +94,7 @@ pub(crate) fn sole_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, hand
     if sheet.users == 1 {
         return Ok(Ok(shared));
     }
-    let (from, palette) = (sheet.plane, sheet.palette.clone());
+    let (from, palette, resized) = (sheet.plane, sheet.palette.clone(), sheet.resized);
     if from.width > MOST_SIDE || from.height > MOST_SIDE {
         return Err(unsupported(api, GdiplusCase::HugeImage));
     }
@@ -111,6 +111,7 @@ pub(crate) fn sole_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, hand
         return Ok(Err(reply));
     }
     let key = add_sheet(ctx, api, (plane, palette, true))?;
+    sheet_mut(ctx, key)?.resized = resized;
     leave_sheet(ctx, shared)?;
     match objects::held_mut::<Image>(ctx, api, handle)? {
         Ok(image) => {
