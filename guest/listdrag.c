@@ -305,24 +305,48 @@ static LPARAM at(int x, int y) {
     return (LPARAM)(((DWORD)y << 16) | ((DWORD)x & 0xFFFFu));
 }
 
-/* カーソルをクライアントの (x, y) へ動かしてから message を積む。 */
-static void queue(UINT message, WPARAM wparam, int x, int y) {
+/* 積んだメッセージの pt と、積んだときのカーソルの位置との差。 */
+static POINT skew(void) {
+    POINT cursor, off;
+    MSG msg;
+    SetCursorPos(100, 100);
+    GetCursorPos(&cursor);
+    PostMessageA(list, 0x0400u, 0, 0);
+    off.x = 0;
+    off.y = 0;
+    if (PeekMessageA(&msg, list, 0x0400u, 0x0400u, PM_REMOVE)) {
+        off.x = msg.pt.x - cursor.x;
+        off.y = msg.pt.y - cursor.y;
+    }
+    return off;
+}
+
+/* クライアントの (x, y) を画面の座標にする。 */
+static POINT screen(int x, int y) {
     POINT point;
     point.x = x;
     point.y = y;
     ClientToScreen(list, &point);
-    line("  set", (DWORD)SetCursorPos(point.x, point.y));
+    return point;
+}
+
+/* 積むメッセージの pt がクライアントの (x, y) になる位置へカーソルを動かす。 */
+static void aim(int x, int y) {
+    POINT off = skew();
+    POINT point = screen(x, y);
+    SetCursorPos(point.x - off.x, point.y - off.y);
+}
+
+/* pt がクライアントの (x, y) になるように message を積み、積めた pt との差を書く。 */
+static void queue(UINT message, WPARAM wparam, int x, int y) {
+    POINT point;
+    MSG msg;
+    aim(x, y);
     PostMessageA(list, message, wparam, at(x, y));
-    {
-        POINT now;
-        MSG msg;
-        GetCursorPos(&now);
-        line("  cursor.dx", (DWORD)(now.x - point.x));
-        line("  cursor.dy", (DWORD)(now.y - point.y));
-        if (PeekMessageA(&msg, list, message, message, 0)) {
-            line("  pt.dx", (DWORD)(msg.pt.x - point.x));
-            line("  pt.dy", (DWORD)(msg.pt.y - point.y));
-        }
+    point = screen(x, y);
+    if (PeekMessageA(&msg, list, message, message, 0)) {
+        line("  pt.dx", (DWORD)(msg.pt.x - point.x));
+        line("  pt.dy", (DWORD)(msg.pt.y - point.y));
     }
 }
 
@@ -383,10 +407,9 @@ static void between(const char *name, HWND parent, UINT down, UINT message, WPAR
     shut(parent);
 }
 
-/* 移動の lParam とカーソルの位置を分ける。 */
-static void apart(const char *name, HWND parent, int cursor_dx, int lparam_dx) {
+/* 移動の lParam と pt を分ける。 */
+static void apart(const char *name, HWND parent, int pt_dx, int lparam_dx) {
     int y;
-    POINT point;
     put("== ");
     put(name);
     put("\r\n");
@@ -395,10 +418,7 @@ static void apart(const char *name, HWND parent, int cursor_dx, int lparam_dx) {
     logging = FALSE;
     y = row_y(1);
     logging = TRUE;
-    point.x = 8 + cursor_dx;
-    point.y = y;
-    ClientToScreen(list, &point);
-    SetCursorPos(point.x, point.y);
+    aim(8 + pt_dx, y);
     PostMessageA(list, 0x0200u, 1, at(8 + lparam_dx, y));
     PostMessageA(list, 0x0202u, 0, at(8, y));
     press(name, 0x0201u, 8, y);
@@ -439,6 +459,10 @@ void entry(void) {
     drag("single", parent, LVS_REPORT | LVS_SINGLESEL, 0x0201u, 8, 1, 20, 0);
     drag("second.column", parent, LVS_REPORT, 0x0201u, 80, 1, 20, 0);
     drag("below", parent, LVS_REPORT, 0x0201u, 8, -1, 20, 0);
+    drag("below.near", parent, LVS_REPORT, 0x0201u, 8, -1, 2, 2);
+    drag("below.up", parent, LVS_REPORT, 0x0201u, 8, -1, 0, -90);
+    drag("diagonal.near", parent, LVS_REPORT, 0x0201u, 8, 1, 4, 4);
+    drag("diagonal.far", parent, LVS_REPORT, 0x0201u, 8, 1, 5, 5);
     drag("below.right.button", parent, LVS_REPORT, 0x0204u, 8, -1, 20, 0);
     drag("below.single", parent, LVS_REPORT | LVS_SINGLESEL, 0x0201u, 8, -1, 20, 0);
     apart("cursor.moved", parent, 20, 0);
