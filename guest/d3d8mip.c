@@ -1,3 +1,4 @@
+#define SCENE_DUMP
 /*
  * Direct3D 8 の小さい段を持つテクスチャのシナリオ (d3d8)。大きさ・形式・段の間の標本 (D3DTSS_MIPFILTER)・ずらし・一番大きい段・SetLOD・
  * 縮め方を乱数で選んだ四角を描き、描く先の画素の FNV-1a を書く。
