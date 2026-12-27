@@ -216,9 +216,8 @@ fn face_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>, End>
 /// - 失敗: 変えうる ctx — 状態を替えた後で止まる
 pub(super) fn cued(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
-    let user = ctx.dll_mut();
-    let window = user.windows.get_mut(hwnd).ok_or(state("描くボタンが無い"))?;
-    user.marks.set_cues_hidden(hwnd, false);
+    ctx.dll_mut().marks.set_cues_hidden(hwnd, false);
+    let window = ctx.dll().window(hwnd.0).ok_or(state("描くボタンが無い"))?;
     let Family::Child { parent, id } = window.family else { return Err(state("子でないボタン")) };
     if !face::measured(window.client().size()) {
         return Err(unsupported(API, User32Case::UnmeasuredControlFace));
