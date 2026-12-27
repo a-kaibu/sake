@@ -167,7 +167,7 @@ pub fn narrow(value: u64) -> Result<u32, Lost> {
 }
 
 /// メッセージを引数に受ける関数の、引数の中のメッセージの番号の位置。WPARAM と LPARAM はその後に続く。
-const TAKING: [(&str, usize); 4] = [("DefSubclassProc", 1), ("DefWindowProcA", 1), ("DefWindowProcW", 1), ("SendDlgItemMessageW", 2)];
+const TAKING: [(&str, usize); 1] = [("DefSubclassProc", 1)];
 
 /// x64 のコードが渡すメッセージの形を確かめられない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

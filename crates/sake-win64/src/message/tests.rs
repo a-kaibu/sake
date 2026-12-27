@@ -7,7 +7,7 @@ proptest::proptest! {
     #[test]
     fn narrowing_keeps_the_low_words(message in proptest::sample::select(vec![0x031A_u64, 0x0400]), wparam: u64, lparam: u64) {
         let mut values = [1, message, wparam, lparam];
-        if narrow_words("DefWindowProcW", &mut values).is_ok() {
+        if narrow_words("DefSubclassProc", &mut values).is_ok() {
             proptest::prop_assert_eq!(values[2] & 0xFFFF_FFFF, wparam & 0xFFFF_FFFF);
             proptest::prop_assert_eq!(values[3] & 0xFFFF_FFFF, lparam & 0xFFFF_FFFF);
         }
@@ -19,7 +19,7 @@ proptest::proptest! {
 fn the_theme_words_keep_their_widening() {
     let call = |message: u64, wparam: u64, lparam: u64| {
         let mut values = [1, message, wparam, lparam];
-        narrow_words("DefWindowProcW", &mut values).map(|()| (values[2], values[3]))
+        narrow_words("DefSubclassProc", &mut values).map(|()| (values[2], values[3]))
     };
     assert_eq!(call(0x031A, u64::MAX, 0x8000_0001), Ok((0xFFFF_FFFF, 0xFFFF_FFFF_8000_0001)));
     assert_eq!(call(0x031A, 7, 9), Ok((7, 9)));
@@ -33,7 +33,7 @@ fn the_theme_words_keep_their_widening() {
 fn a_structure_is_copied_for_the_narrow_function() {
     let call = |message: u32, lparam: u64| {
         let mut args = [Arg::Word(1), Arg::Word(message), Arg::Word(0), Arg::Word(0x1000)];
-        lower("DefWindowProcA", &[1, u64::from(message), 0, lparam], &mut args).map(|()| args[3])
+        lower("DefSubclassProc", &[1, u64::from(message), 0, lparam], &mut args).map(|()| args[3])
     };
     assert_eq!(call(WM_NCCREATE, 0x1000), Ok(Arg::Copy(Copy { at: 0x1000, kind: Kind::Struct("CREATESTRUCTA"), count: 1, direction: Direction::Read })));
     assert_eq!(call(0x000C, 0x1000), Ok(Arg::Word(0x1000)));
