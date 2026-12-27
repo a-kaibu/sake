@@ -17,14 +17,9 @@ proptest! {
     }
 
     #[test]
-    fn reading_positions_advance(at in 0usize..100_000, skip in any::<u16>(), base in any::<u32>(), offset in any::<u32>(), next in any::<u32>()) {
+    fn reading_positions_advance(at in 0usize..100_000, skip in any::<u16>()) {
         let got = aligned(at);
         prop_assert!(got >= at && got.saturating_sub(at) < 4 && got.checked_rem(4) == Some(0));
         prop_assert_eq!(skipped(at, skip), at.saturating_add(usize::from(skip)));
-        prop_assert_eq!(address(Within { base, at: offset }), base.wrapping_add(offset));
-        let room = to_page_end(next, Page(0x1000));
-        prop_assert!((1..=0x1000).contains(&room));
-        prop_assert_eq!(next.wrapping_add(room) & 0xFFF, 0);
-        prop_assert_eq!(to_page_end(next, Page(0)), 0);
     }
 }

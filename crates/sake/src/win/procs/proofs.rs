@@ -15,6 +15,6 @@ fn procs_exit_count() {
     assert!(matches!(exit_count(&Object::Token(Rights::granted(word), Kind::Primary)), None));
     assert!(matches!(exit_count(&Object::Thread(ThreadRef { id: word, access: word })), None));
     assert!(matches!(exit_count(&Object::Null), None));
-    let key = SectionKey::proof(word);
+    let key = SectionKey::new(word);
     assert!(exit_count(&Object::Section(key, SectionRights::All)) == Some(Shared::Section(key)));
 }

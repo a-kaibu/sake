@@ -51,7 +51,6 @@ mod typeset;
 pub mod vtables;
 
 use sake_gdi32::Gdi;
-use sake_save::shape::{Shape, Shapes};
 use sake_save::{Input, LoadError, Save, Writer};
 use sake::win::leaf::Continues;
 use sake::win::Reply;
@@ -117,10 +116,6 @@ impl Save for Next {
             (None, None) => mapchars::Mapping::load(input).map(|mapping| Self::Mapping(Box::new(mapping))),
             (Some(_), _) | (_, Some(_)) => Err(LoadError::Malformed),
         }
-    }
-
-    fn shape(shapes: &Shapes) -> Shape {
-        shapes.widened::<Self, mapchars::Mapping>(&[(DRAWING, drawing::Drawing::shape), (MEASURING, measuring::Measuring::shape)])
     }
 }
 
