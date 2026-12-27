@@ -259,7 +259,7 @@ fn given_whole(ctx: &mut Ctx<'_, '_, Opengl32>, new: NewLevel, kind: [u32; 2], f
         Whole::sizing(&new, kind.into())?;
         match Whole::given(new.target, Spot { word: new.word, level: new.level }, new.internal, new.size, kind.into()) {
             Ok((_, image)) => Ok(image),
-            Err(GlError::InvalidEnum | GlError::InvalidValue | GlError::InvalidOperation | GlError::StackOverflow | GlError::StackUnderflow) => Ok(Image::NONE),
+            Err(GlError::InvalidEnum | GlError::InvalidValue | GlError::InvalidOperation | GlError::StackOverflow | GlError::StackUnderflow | GlError::OutOfMemory) => Ok(Image::NONE),
         }
     };
     match drafted(ctx, from, image)? {
