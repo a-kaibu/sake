@@ -5,16 +5,15 @@
 //! 浮動小数点の 32 ビットをどれも受け、違えば受けない。
 
 use sake_save::Save;
-use crate::cases::WinmmCase;
 
 /// 混ぜる形式のサンプリング周波数。
-pub(super) const RATE: u32 = 48_000;
+pub const RATE: u32 = 48_000;
 /// 混ぜる形式のチャンネルの数。
-pub(super) const CHANNELS: u16 = 2;
+pub const CHANNELS: u16 = 2;
 /// WAVEFORMATEX の大きさ。
-pub(super) const PLAIN_LEN: usize = 18;
+pub const PLAIN_LEN: usize = 18;
 /// WAVEFORMATEXTENSIBLE の、WAVEFORMATEX の後の大きさ (cbSize)。
-pub(super) const EXTRA_LEN: u16 = 22;
+pub const EXTRA_LEN: u16 = 22;
 /// WAVE_FORMAT_PCM。
 const TAG_PCM: u16 = 1;
 /// WAVE_FORMAT_IEEE_FLOAT。
@@ -26,10 +25,14 @@ const FRONT: u32 = 3;
 /// KSDATAFORMAT_SUBTYPE_* の、先頭の 2 バイト (WAVE_FORMAT の番号) の後。
 const SUBTYPE_TAIL: [u8; 14] = [0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71];
 
+/// Windows で測っていない形式。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Unmeasured;
+
 /// 一つのサンプルの表し方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(super) enum Sample {
+pub enum Sample {
     /// 符号の無い 8 ビット。
     #[save(1)]
     Eight,
@@ -83,7 +86,8 @@ impl Sample {
     /// # 契約
     /// - 後: [`CHANNELS`] 個のサンプルのバイト数 @kani(wasapi_verdicts)
     #[flux_rs::sig(fn(Sample) -> u32{v: v >= 2 && v <= 8})]
-    pub(super) const fn frame(self) -> u32 {
+    #[must_use]
+    pub const fn frame(self) -> u32 {
         match self {
             Sample::Eight => 2,
             Sample::Sixteen => 4,
@@ -92,11 +96,22 @@ impl Sample {
         }
     }
 
+    /// `frames` フレームのバイト数。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットに収まらなければ `None`
+    /// - 後: フレームの数と [`Sample::frame`] の積 @test(frames_have_whole_bytes)
+    #[must_use]
+    pub const fn bytes(self, frames: u32) -> Option<u32> {
+        frames.checked_mul(self.frame())
+    }
+
     /// サンプルの並び `bytes` を、符号の付いた 16 ビットの並びに直す (足りない終わりのサンプルは捨てる)。
     ///
     /// # 契約
     /// - 後: サンプルごとの、上の 16 ビット (浮動小数点は [`narrowed`]) @test(every_sample_shape_is_narrowed_to_sixteen_bits)
-    pub(super) fn sixteen(self, bytes: &[u8]) -> Vec<u8> {
+    #[must_use]
+    pub fn sixteen(self, bytes: &[u8]) -> Vec<u8> {
         match self {
             Sample::Eight => bytes.iter().flat_map(|sample| [0, sample ^ 0x80]).collect(),
             Sample::Sixteen => bytes.to_vec(),
@@ -135,7 +150,7 @@ fn narrowed(bits: u32) -> i16 {
 /// ゲストの渡した形式の欄。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(super) struct Shape {
+pub struct Shape {
     /// WAVE_FORMAT の番号 (WAVEFORMATEXTENSIBLE なら SubFormat の番号)。
     tag: u16,
     /// nChannels。
@@ -154,7 +169,7 @@ pub(super) struct Shape {
 
 /// 形式への答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Verdict {
+pub enum Verdict {
     /// 受け入れる。
     Accepted(Sample),
     /// 周波数かチャンネルの数が混ぜる形式と違う。
@@ -169,7 +184,8 @@ impl Shape {
     /// # 契約
     /// - 拒む: KSDATAFORMAT_SUBTYPE の決まった形でない SubFormat と、後の欄の無い WAVEFORMATEXTENSIBLE は `None`
     /// - 後: 欄の値 @test(the_mix_format_reads_back_as_an_accepted_float)
-    pub(super) fn read(plain: &[u8; PLAIN_LEN], extra: Option<&[u8; 22]>) -> Option<Shape> {
+    #[must_use]
+    pub fn read(plain: &[u8; PLAIN_LEN], extra: Option<&[u8; 22]>) -> Option<Shape> {
         let [t0, t1, c0, c1, r0, r1, r2, r3, a0, a1, a2, a3, l0, l1, b0, b1, _, _] = *plain;
         let mut shape = Shape {
             tag: u16::from_le_bytes([t0, t1]),
@@ -194,12 +210,15 @@ impl Shape {
     /// 共有モードの答え。
     ///
     /// # 契約
-    /// - 拒む: 測っていないサンプルの表し方・使うビットの数・チャンネルの位置は `AudioFormat`
+    /// - 拒む: 測っていないサンプルの表し方・使うビットの数・チャンネルの位置は [`Unmeasured`]
     /// - 後: フレームの大きさか一秒のバイト数が他の欄と合わなければ `Broken`、周波数かチャンネルの数が混ぜる形式と違えば `Different`、他は `Accepted` @kani(wasapi_verdicts) @test(sake::guests wasapiclient::the_default_host_matches_windows)
-    pub(super) fn verdict(self) -> Result<Verdict, WinmmCase> {
-        let sample = Sample::of(self.tag, self.bits).ok_or(WinmmCase::AudioFormat)?;
+    ///
+    /// # Errors
+    /// 測っていない形式。
+    pub fn verdict(self) -> Result<Verdict, Unmeasured> {
+        let sample = Sample::of(self.tag, self.bits).ok_or(Unmeasured)?;
         if self.extension.is_some_and(|(valid, _)| valid != self.bits) || self.channels == 0 || self.rate == 0 {
-            return Err(WinmmCase::AudioFormat);
+            return Err(Unmeasured);
         }
         let align = u32::from(self.channels).saturating_mul(u32::from(sample.width()));
         if u32::from(self.align) != align || Some(self.average) != self.rate.checked_mul(align) {
@@ -210,7 +229,7 @@ impl Shape {
         }
         match self.extension {
             None | Some((_, 0 | FRONT)) => Ok(Verdict::Accepted(sample)),
-            Some(_) => Err(WinmmCase::AudioFormat),
+            Some(_) => Err(Unmeasured),
         }
     }
 }
@@ -219,7 +238,8 @@ impl Shape {
 ///
 /// # 契約
 /// - 後: 48000 Hz・2 チャンネル・32 ビットの浮動小数点で、位置は前の左右 @test(sake::guests wasapiclient::the_default_host_matches_windows) @test(the_mix_format_reads_back_as_an_accepted_float)
-pub(super) fn mix() -> Vec<u8> {
+#[must_use]
+pub fn mix() -> Vec<u8> {
     let align = Sample::Float.frame();
     let mut bytes = Vec::with_capacity(40);
     bytes.extend_from_slice(&TAG_EXTENSIBLE.to_le_bytes());
@@ -240,7 +260,8 @@ mod proofs;
 
 #[cfg(test)]
 mod tests {
-    use super::{PLAIN_LEN, Sample, Shape, Verdict, mix, narrowed};
+    use super::{PLAIN_LEN, RATE, Sample, Shape, Verdict, mix, narrowed};
+    use proptest::prelude::*;
 
     /// 混ぜる形式の 40 バイトを読み直すと、受け入れる浮動小数点の形式になる。
     #[test]
@@ -267,6 +288,34 @@ mod tests {
     fn floats_are_scaled_rounded_and_clamped() {
         for (value, wanted) in [(0.0f32, 0i16), (1.0, i16::MAX), (-1.0, i16::MIN), (2.0, i16::MAX), (-9.0, i16::MIN), (0.25, 0x2000), (-0.25, -0x2000), (1.0 / 65536.0, 1), (1.0 / 65537.0, 0), (f32::NAN, 0), (f32::INFINITY, i16::MAX), (f32::NEG_INFINITY, i16::MIN)] {
             assert_eq!(narrowed(value.to_bits()), wanted, "{value}");
+        }
+    }
+
+    proptest! {
+        /// 混ぜる形式の周波数だけを変えると、受け入れるのは 48000 Hz のときだけ。
+        #[test]
+        fn another_rate_is_not_the_mix_format(rate in 1_u32..400_000) {
+            let mut bytes = mix();
+            bytes.splice(4..8, rate.to_le_bytes());
+            bytes.splice(8..12, rate.saturating_mul(8).to_le_bytes());
+            let (plain, extra) = bytes.split_first_chunk::<PLAIN_LEN>().map_or_default(|(plain, rest)| (*plain, rest.first_chunk::<22>().copied()));
+            let wanted = if rate == RATE { Verdict::Accepted(Sample::Float) } else { Verdict::Different };
+            prop_assert_eq!(Shape::read(&plain, extra.as_ref()).map(Shape::verdict), Some(Ok(wanted)));
+        }
+
+        #[test]
+        fn frames_have_whole_bytes(frames: u32) {
+            let wide = u64::from(frames).saturating_mul(4);
+            prop_assert_eq!(Sample::Sixteen.bytes(frames).map(u64::from), u32::try_from(wide).ok().map(u64::from));
+        }
+
+        /// 直した後は、揃ったサンプルごとに 2 バイト。
+        #[test]
+        fn a_narrowed_run_is_two_bytes_a_sample(bytes in proptest::collection::vec(any::<u8>(), 0..64), which in 0_usize..5) {
+            let (sample, width) = [(Sample::Eight, 1), (Sample::Sixteen, 2), (Sample::TwentyFour, 3), (Sample::ThirtyTwo, 4), (Sample::Float, 4)][which.min(4)];
+            let whole = bytes.len().checked_div(width).unwrap_or(0);
+            let kept = if width == 2 { bytes.len() } else { whole.saturating_mul(2) };
+            prop_assert_eq!(sample.sixteen(&bytes).len(), kept);
         }
     }
 }

@@ -39,9 +39,9 @@ use sake::guest::Va;
 pub static APIS: [Api; 6] = [
     api!(Ole32, "CoInitialize", portable co_initialize),
     api!(Ole32, "CoInitializeEx", co_initialize_ex),
-    api!(Ole32, "CoUninitialize", co_uninitialize),
+    api!(Ole32, "CoUninitialize", portable co_uninitialize),
     api!(Ole32, "OleInitialize", portable ole_initialize),
-    api!(Ole32, "OleUninitialize", ole_uninitialize),
+    api!(Ole32, "OleUninitialize", portable ole_uninitialize),
     api!(Ole32, "CoCreateGuid", portable co_create_guid, loads Guid),
 ];
 
