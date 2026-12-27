@@ -74,11 +74,6 @@ impl WindowTable {
     pub fn get_mut(&mut self, hwnd: Hwnd) -> Option<&mut Window> {
         self.0.get_mut(&hwnd)
     }
-
-    /// 全てのウィンドウを変えるために借りる。
-    pub(super) fn iter_mut(&mut self) -> sake_ordered::IterMut<'_, Hwnd, Window> {
-        self.0.iter_mut()
-    }
 }
 
 impl User {

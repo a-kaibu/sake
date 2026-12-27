@@ -44,6 +44,15 @@ pub fn hit(items: &[[i32; 4]], Point { x, y }: Point<i32>) -> Option<u32> {
     u32::try_from(found).ok()
 }
 
+/// 画面の点 `at` の、左上が `origin` のクライアントでの座標。
+///
+/// # 契約
+/// - 後: `at` から `origin` を引いた点 (32 ビットの端で止まる) @test(client_points_are_relative_to_the_origin) @test(sake::guests tabclick::the_default_host_matches_windows)
+#[must_use]
+pub fn in_client(origin: Point<i32>, at: Point<i16>) -> Point<i32> {
+    Point { x: i32::from(at.x).saturating_sub(origin.x), y: i32::from(at.y).saturating_sub(origin.y) }
+}
+
 /// TCM_HITTEST の (答え, flags)。
 ///
 /// # 契約
