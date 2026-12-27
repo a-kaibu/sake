@@ -14796,6 +14796,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2uniarray"
+about = "配列の一様変数の要素の場所と値のゲスト (`guest/gl2uniarray.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2uniform"
 about = "OpenGL の一様変数の場所と値の設定を確かめるゲスト (`guest/gl2uniform.c`)。"
 golden = true
