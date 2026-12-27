@@ -379,18 +379,17 @@ fn photographed(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: M
 ///
 /// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
 fn marked(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Making, mut markers: Markers, answer: &Answer) -> Result<Reply, Halt> {
-    match markers.step(answer) {
+    let next = markers.step(answer);
+    if markers.made_readers() {
+        let sniffing = ctx.dll().sniffing.read();
+        ctx.dll_mut().sniffing = sniffing;
+    }
+    match next {
         Marked::Ask(ask) => {
             making.marking = Some(markers);
             asked(ctx, ticket, making, ask)
         }
-        Marked::Done(readers) => {
-            if readers {
-                let sniffing = ctx.dll().sniffing.read();
-                ctx.dll_mut().sniffing = sniffing;
-            }
-            pictured(ctx, ticket, making, markers.found())
-        }
+        Marked::Done => pictured(ctx, ticket, making, markers.found()),
         Marked::Failed(result) => given_up(ctx, ticket, making, result),
         Marked::Unmeasured => Err(unsupported(API, WindowscodecsCase::UnmeasuredFile).into()),
     }

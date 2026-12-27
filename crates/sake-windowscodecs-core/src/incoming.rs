@@ -14,11 +14,14 @@ pub mod bitmap;
 pub mod exif;
 #[cfg(test)]
 mod fake;
+#[cfg(test)]
+mod measured;
 pub mod jpeg;
 pub mod lines;
 pub mod markers;
 pub mod metadata;
 pub mod onload;
+pub mod photoshop;
 pub mod pixels;
 pub mod scan;
 pub mod sniffing;

@@ -10851,6 +10851,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicjpgphf"
+about = "Photoshop の APP13 を持つ JPEG を OnLoad で開くときの読みと移動の失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicjpgphot"
+about = "Photoshop の APP13 を持つ、ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と読みの失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgshort"
 about = "絵の途中で終わる、ゲストの作った流れの JPEG を開いて写した画素"
 golden = true

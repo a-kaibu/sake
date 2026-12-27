@@ -39,6 +39,9 @@ pub struct Read {
     /// 大きさ。
     #[save(2)]
     pub len: u32,
+    /// この読みの項目の呼び出しが失敗しても断らないなら、次に読む番目。
+    #[save(3, absent = None)]
+    pub resume: Option<u32>,
 }
 
 /// 読む順と、読んだ後の失敗。
@@ -84,6 +87,20 @@ struct Walk<'a> {
     little: bool,
     /// 読みの順。
     reads: Vec<Read>,
+}
+
+/// 読みを一つ足す。位置か大きさが 32 ビットに収まらなければ足さずに偽。
+///
+/// # 契約
+/// - 拒む: 収まらない位置と大きさ @test(sake_windowscodecs_core::incoming::exif::tests::large_positions_are_not_pushed)
+/// - 後: 読みが一つ増える @test(sake_windowscodecs_core::incoming::exif::tests::ifds_are_read_in_the_order_of_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも (拒む)
+#[must_use]
+pub(super) fn push(reads: &mut Vec<Read>, at: u64, len: u64) -> bool {
+    let (Ok(at), Ok(len)) = (u32::try_from(at), u32::try_from(len)) else { return false };
+    reads.push(Read { at, len, resume: None });
+    true
 }
 
 /// TIFF の中身 `tiff` を読む順。測っていない作りなら `None`。
@@ -182,20 +199,6 @@ impl Walk<'_> {
         Ok(if self.little { u32::from_le_bytes(bytes) } else { u32::from_be_bytes(bytes) })
     }
 
-    /// 読みを一つ足す。
-    ///
-    /// # 契約
-    /// - 拒む: 位置と大きさが番目に収まらなければ `Unmeasured` @test(sake_windowscodecs_core::incoming::exif::tests::reads_stay_inside_the_data)
-    /// - 後: 読みが一つ増える @test(sake_windowscodecs_core::incoming::exif::tests::ifds_are_read_in_the_order_of_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (拒む)
-    fn read(&mut self, at: u64, len: u64) -> Result<(), Stop> {
-        let (Ok(at), Ok(len)) = (u32::try_from(at), u32::try_from(len)) else { return Err(Stop::Unmeasured) };
-        self.reads.push(Read { at, len });
-        Ok(())
-    }
-
     /// 中身の全体を読む順。
     ///
     /// # 契約
@@ -240,6 +243,18 @@ impl Walk<'_> {
             self.table(next, count, Kind::Next)?;
         }
         Ok(())
+    }
+
+    /// 読みを一つ足す。
+    ///
+    /// # 契約
+    /// - 拒む: [`push`] の拒むものは `Unmeasured` @test(sake_windowscodecs_core::incoming::exif::tests::large_positions_are_not_pushed)
+    /// - 後: 読みが一つ増える @test(sake_windowscodecs_core::incoming::exif::tests::ifds_are_read_in_the_order_of_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (拒む)
+    fn read(&mut self, at: u64, len: u64) -> Result<(), Stop> {
+        if push(&mut self.reads, at, len) { Ok(()) } else { Err(Stop::Unmeasured) }
     }
 
     /// 中身の大きさ。
