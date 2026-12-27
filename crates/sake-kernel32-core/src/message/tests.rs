@@ -1,8 +1,9 @@
 //! 日本語版 Windows (808、ACP 932) で測った FormatMessageA・FormatMessageW の答えとの照合。
 //! 値は guest/formatmsg.c を 808 で動かした出力 (SHA-256 b7c0cf2d355733bac5822d086076b807928a029c07253e1c50fa5b37d878b48d) から写した。
 
-use super::{Chosen, Ending, Found, Language, Laid, Placed, Width, ended, find, laid, language_of, request_of};
-use sake::run::CodePage;
+use super::{Chosen, Ending, Found, Language, Laid, Measured, Placed, Uncut, Width, ended, find, language_of, Slot, lay_narrow, lay_wide, request_of, slot, speaks};
+use crate::codepage::{CodePage, Encoded, cp932};
+use proptest::prelude::*;
 
 /// 番号、A 版の長さ (バイト)、W 版の文 (CRLF まで)。
 const MEASURED: [(u32, u32, &[u16]); 17] = [
@@ -39,6 +40,20 @@ fn japanese(id: u32) -> Vec<u16> {
     }
 }
 
+/// 932 のバイトにした文を置く。
+fn in_932(text: &[u16], size: u32) -> Result<Laid, Uncut> {
+    let mut bytes = Vec::new();
+    for &unit in text {
+        match cp932::encode(unit, false) {
+            Encoded::One(byte) => bytes.push(byte),
+            Encoded::Two(lead, trail) => bytes.extend([lead, trail]),
+            Encoded::Default => panic!("932 に無い字 {unit:#x}"),
+        }
+    }
+    let wide = u32::try_from(text.len()).map_err(|_| Uncut::TooLong)?;
+    lay_narrow(bytes, Measured { len: wide, size })
+}
+
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().fold(String::new(), |mut text, byte| {
         text.push_str(&format!("{byte:02x}"));
@@ -60,33 +75,90 @@ fn the_japanese_texts_match_japanese_windows() {
     for (id, narrow, wide) in MEASURED {
         let text = japanese(id);
         let Ok(n) = u32::try_from(wide.len()) else { panic!("{id}") };
-        let Ok(all) = laid("FormatMessageW", Width::Wide, &text, CodePage::Japanese, 512) else { panic!("{id}") };
+        let Ok(all) = lay_wide(&text, 512) else { panic!("{id}") };
         assert_eq!((units(&all.bytes).as_slice(), all.len, all.placed), (wide, n, Placed::All), "w {id}");
         // 長さちょうど・長さ - 1・8 単位: 大きさ - 1 単位まで。
         for size in [n, n - 1, 8] {
-            let Ok(Laid { bytes, placed, .. }) = laid("FormatMessageW", Width::Wide, &text, CodePage::Japanese, size) else { panic!("{id}") };
-            assert_eq!((units(&bytes).as_slice(), placed), (usize::try_from(size - 1).ok().and_then(|kept| wide.get(..kept)).unwrap_or(&[]), Placed::Cut(size - 1)), "w {id} {size}");
+            let Ok(Laid { bytes, placed, .. }) = lay_wide(&text, size) else { panic!("{id}") };
+            assert_eq!((units(&bytes).as_slice(), placed), (usize::try_from(size - 1).ok().and_then(|kept| wide.get(..kept)).unwrap_or_default(), Placed::Cut(size - 1)), "w {id} {size}");
         }
-        let Ok(all) = laid("FormatMessageA", Width::Narrow, &text, CodePage::Japanese, 512) else { panic!("{id}") };
+        let Ok(all) = in_932(&text, 512) else { panic!("{id}") };
         assert_eq!((all.len, all.placed), (narrow, Placed::All), "a {id}");
         // 長さちょうど・長さ - 1: 大きさ - 1 バイトまで。8: 何も置かない。
         for size in [narrow, narrow - 1] {
-            let Ok(Laid { bytes, placed, .. }) = laid("FormatMessageA", Width::Narrow, &text, CodePage::Japanese, size) else { panic!("{id}") };
-            assert_eq!((bytes.as_slice(), placed), (usize::try_from(size - 1).ok().and_then(|kept| all.bytes.get(..kept)).unwrap_or(&[]), Placed::Cut(size - 1)), "a {id} {size}");
+            let Ok(Laid { bytes, placed, .. }) = in_932(&text, size) else { panic!("{id}") };
+            assert_eq!((bytes.as_slice(), placed), (usize::try_from(size - 1).ok().and_then(|kept| all.bytes.get(..kept)).unwrap_or_default(), Placed::Cut(size - 1)), "a {id} {size}");
         }
-        let Ok(small) = laid("FormatMessageA", Width::Narrow, &text, CodePage::Japanese, 8) else { panic!("{id}") };
+        let Ok(small) = in_932(&text, 8) else { panic!("{id}") };
         assert_eq!(small.placed, Placed::Nothing, "a {id} 8");
     }
     for (id, bytes) in NARROW {
-        let Ok(all) = laid("FormatMessageA", Width::Narrow, &japanese(id), CodePage::Japanese, 512) else { panic!("{id}") };
+        let Ok(all) = in_932(&japanese(id), 512) else { panic!("{id}") };
         assert_eq!(hex(&all.bytes), bytes, "{id}");
     }
     // 幅 0xFF: 終わりの CRLF が空白一つ (A 0x25 バイト、W 0x13 単位)。
     let Some(request) = request_of(0x32FF) else { panic!("0x32FF") };
     let Found::Text(text) = find(2, Language::Japanese) else { panic!("2") };
     let spaced = ended(text, request.ending);
-    let narrow = laid("FormatMessageA", Width::Narrow, &spaced, CodePage::Japanese, 512).map(|laid| laid.len).ok();
-    let wide = laid("FormatMessageW", Width::Wide, &spaced, CodePage::Japanese, 512).map(|laid| laid.len).ok();
+    let narrow = in_932(&spaced, 512).map(|laid| laid.len).ok();
+    let wide = lay_wide(&spaced, 512).map(|laid| laid.len).ok();
     assert_eq!((narrow, wide), (Some(0x25), Some(0x13)));
     assert_eq!(find(0xFFFF, Language::Japanese), Found::Absent);
+}
+
+proptest! {
+    #[test]
+    fn wide_texts_are_cut_to_whole_units(units in proptest::collection::vec(any::<u16>(), 0..40), size in 0u32..48) {
+        let Ok(Laid { bytes, len, placed }) = lay_wide(&units, size) else { panic!("短い文") };
+        let len = usize::try_from(len).unwrap_or(usize::MAX);
+        let room = usize::try_from(size).unwrap_or(usize::MAX);
+        let kept = match placed {
+            Placed::Cut(_) => room.saturating_sub(1),
+            Placed::All | Placed::Nothing => len,
+        };
+        prop_assert_eq!(len, units.len());
+        prop_assert_eq!(matches!(placed, Placed::All), room > len);
+        prop_assert_eq!(bytes, units.iter().take(kept).flat_map(|unit| unit.to_le_bytes()).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn narrow_texts_are_cut_only_before_single_bytes(bytes in proptest::collection::vec(any::<u8>(), 0..40), size in 0u32..48) {
+        let wide = 0;
+        match lay_narrow(bytes.clone(), Measured { len: wide, size }) {
+            Ok(laid) => {
+                let room = usize::try_from(size).unwrap_or(usize::MAX);
+                if let Placed::Cut(_) = laid.placed {
+                    let next = bytes.get(room.saturating_sub(1)).copied();
+                    prop_assert!(next.is_some_and(|byte| !crate::codepage::is_lead(byte)));
+                    prop_assert_eq!(laid.bytes, bytes.iter().copied().take(room.saturating_sub(1)).collect::<Vec<_>>());
+                } else {
+                    prop_assert_eq!(laid.bytes, bytes);
+                }
+            }
+            Err(refused) => prop_assert_eq!(refused, Uncut::InsideChar),
+        }
+    }
+
+    #[test]
+    fn blocks_hold_the_text_its_nul_and_the_asked_size(len in any::<u32>(), size in any::<u32>()) {
+        for (width, api) in [(Width::Narrow, "FormatMessageA"), (Width::Wide, "FormatMessageW")] {
+            prop_assert_eq!(width.api(), api);
+            prop_assert_eq!(width.nul(), vec![0; usize::from(width == Width::Wide).saturating_add(1)]);
+            let expected = u64::from(len).saturating_add(1).max(u64::from(size)).saturating_mul(u64::from(width.bytes()));
+            prop_assert_eq!(width.block(Measured { len, size }), u32::try_from(expected).ok().filter(|_| len < u32::MAX));
+        }
+    }
+
+    #[test]
+    fn list_slots_step_by_one_word(list in any::<u32>(), count in any::<u32>()) {
+        let expected = u64::from(list).saturating_add(u64::from(count).saturating_mul(4));
+        prop_assert_eq!(slot(Slot { list, count }), u32::try_from(expected).ok());
+    }
+
+    #[test]
+    fn locales_speak_the_language_of_their_primary_id(sublanguage in 0u32..64) {
+        prop_assert!(speaks((sublanguage << 10) | 0x11, CodePage::Japanese));
+        prop_assert!(speaks((sublanguage << 10) | 0x09, CodePage::Western));
+        prop_assert!(!speaks((sublanguage << 10) | 0x09, CodePage::Japanese));
+    }
 }
