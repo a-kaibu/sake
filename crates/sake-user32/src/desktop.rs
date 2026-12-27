@@ -110,6 +110,8 @@ impl User {
             clipboard: super::clipboard::Board::default(),
             windows: super::seat::WindowTable::default(),
             bars: sake_user32_core::windowmenu::WindowMenus::default(),
+            roles: super::roles::Roles::default(),
+            props: sake_user32_core::props::WindowProps::default(),
             raw_inputs: BTreeMap::new(),
             queues: super::Queues::default(),
             waits: BTreeMap::new(),

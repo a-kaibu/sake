@@ -140,7 +140,7 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
         // WM_INITDIALOG が 0 でない値を返したら、子孫のゲストのウィンドウにあるフォーカスを最初の WS_TABSTOP の子へ移す。
         let (Some(focus), Some(first)) = (focus, first) else { return Err(unsupported(API, User32Case::DialogFocusElsewhere)) };
         let asked = super::modal(user, hwnd).is_some_and(|modal| modal.focus == Some(first));
-        let guest = user.window(focus.0).is_some_and(|window| window.role == Role::Guest);
+        let guest = user.window(focus.0).is_some() && *user.roles.of(focus) == Role::Guest;
         if !asked || !guest || !family::descendants(user, hwnd).contains(&focus) {
             return Err(unsupported(API, User32Case::DialogFocusElsewhere));
         }

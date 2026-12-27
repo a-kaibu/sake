@@ -52,8 +52,8 @@ impl LazyFlags for LazyNzcv {
 
     fn flags(self, a: u64, b: u64, prior: u32) -> u32 {
         let flags = match self.kind {
-            LazyKind::Add => add_with_carry(self.size, a, b, false).1,
-            LazyKind::Sub => add_with_carry(self.size, a, !b, true).1,
+            LazyKind::Add => add_with_carry(self.size, sake_isa::Operands { a, b }, false).1,
+            LazyKind::Sub => add_with_carry(self.size, sake_isa::Operands { a, b: !b }, true).1,
             LazyKind::Logic => logic_flags(self.size, a),
         };
         (prior & !NZCV) | sake_arm64::bits::low32(flags.register())

@@ -575,8 +575,8 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
 /// - 後: 知らせないか、測った形なら真 @test(sake::guests ctlinput::the_default_host_matches_windows) @test(sake::guests dxclick::the_default_host_matches_windows) @test(sake::guests tabinput::the_default_host_matches_windows)
 fn notifies_measured(user: &User, hwnd: Hwnd, root: Hwnd, button: Button) -> bool {
     match user.window(hwnd.0) {
-        Some(Window { family: Family::Child { parent, .. }, role, ex_style, .. }) => {
-            ex_style & WS_EX_NOPARENTNOTIFY != 0 || (*parent == root && (matches!(role, Role::Control(_)) || matches!(user.inherited.get(&hwnd), Some(crate::inherited::Inherited::Tab(_)))) && button == Button::Left)
+        Some(Window { family: Family::Child { parent, .. }, ex_style, .. }) => {
+            ex_style & WS_EX_NOPARENTNOTIFY != 0 || (*parent == root && (matches!(user.roles.of(hwnd), Role::Control(_)) || matches!(user.inherited.get(&hwnd), Some(crate::inherited::Inherited::Tab(_)))) && button == Button::Left)
         }
         Some(_) | None => true,
     }

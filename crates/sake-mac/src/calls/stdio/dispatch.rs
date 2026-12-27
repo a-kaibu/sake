@@ -51,8 +51,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 if !self.writes(target)? {
                     return self.set_errno(errno(Refusal::BadDescriptor)).map(|()| Done::Value(EOF));
                 }
-                self.print(target, &text)?;
-                Ok(len64(text.len()))
+                match (self.print(target, &text), target) {
+                    (Ok(()), _) => Ok(len64(text.len())),
+                    (Err(Stop::Errno(error)), Target::Standard(2)) => self.refused_output(2, error),
+                    (Err(stop), _) => Err(stop),
+                }
             }
             Function::Putchar => {
                 let [byte, ..] = first.to_le_bytes();
@@ -136,8 +139,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::Fread => self.fread(first, second, third, fourth),
             Function::Fseek => self.position(first, second, third),
             Function::Ftell => self.tell(first),
-            Function::Feof => self.indicator(first, |stream| stream.ended),
-            Function::Ferror => self.indicator(first, |stream| stream.failed),
+            Function::Feof => self.indicator(first, |stream| stream.ended, |_| false),
+            Function::Ferror => self.indicator(first, |stream| stream.failed, |failed| failed),
             Function::Clearerr => self.clear_indicators(first),
             Function::KeyCreate => self.create_key(first, second),
             Function::SetSpecific => Ok(if self.libc.local.specific.set(&self.libc.keys, Key(first), second) { 0 } else { u64::from(errno(Refusal::Invalid)) }),

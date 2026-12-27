@@ -1,4 +1,3 @@
-use kome::{AddrWidth, InstanceId, Kernel, Limits, PageSize, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::Number;
@@ -8,15 +7,11 @@ use sake_winapi::portable::{CodeAt, HandleOut, TraceHandle};
 use sake_winapi::step::Answer;
 
 use super::*;
+use crate::testing::process;
 
 const BUFFER: u32 = 0x1000;
 const GUIDS: u32 = 0x2000;
 const OUT: u32 = 0x3000;
-
-fn process() -> ProcessId {
-    let (mut kernel, _) = Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap();
-    kernel.create_process(AddrWidth::Bits32, PageSize::new(4096).unwrap()).unwrap().0
-}
 
 fn memory() -> BTreeMap<u32, u8> {
     (BUFFER..BUFFER + 0x3000).map(|at| (at, 0)).collect()

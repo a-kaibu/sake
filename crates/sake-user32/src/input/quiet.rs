@@ -120,7 +120,7 @@ fn overlapped_all(user: &User, painted: &[Hwnd], visible: &[Hwnd]) -> bool {
 }
 
 /// `one` を枠から描き直す段。
-const fn painting(one: Hwnd) -> [Step; 2] {
+pub(crate) const fn painting(one: Hwnd) -> [Step; 2] {
     [
         Step::Send(Send { hwnd: one, message: WM_NCPAINT, wparam: Param::Value(1), lparam: Param::Value(0), check: Check::Nothing }),
         Step::Send(Send { hwnd: one, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(one) }),

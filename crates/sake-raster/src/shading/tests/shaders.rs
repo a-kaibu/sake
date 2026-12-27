@@ -83,7 +83,7 @@ fn a_shader_runs_every_lane() {
 /// 2×1 と 1×1 の二段の、赤が 0・200 と 100 のテクスチャ。
 fn ramp() -> (Texture, Vec<u8>) {
     let bytes = vec![0, 0, 0, 255, 200, 0, 0, 255, 100, 0, 0, 255];
-    (Texture { memory: Contents::of(bytes.clone()), texels: Texels::Rgba, levels: vec![surface(2, 1), Slab { offset: 8, ..surface(1, 1) }] }, bytes)
+    (Texture { memory: Contents::of(bytes.clone()), texels: Texels::Octets(Octets::Rgba), levels: vec![surface(2, 1), Slab { offset: 8, ..surface(1, 1) }] }, bytes)
 }
 
 /// 座標 `u` と段 `lod` の標本の赤。

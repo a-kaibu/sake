@@ -3,7 +3,7 @@
 
 use proptest::prelude::*;
 use sake_cpu::decode::mmx::touches_mm;
-use sake_cpu::decode::sse::{Mandatory, shift_group};
+use sake_cpu::decode::sse::{Mandatory, ShiftGroup};
 use sake_cpu::decode::x87::{memory, register};
 use sake_cpu::decode::{Cursor, DecodeError, decode};
 use sake_cpu::exec::{Access, Exit, Gate, MemFault, Ran, decode_at, fetch_decode, reported, run, step, step_decoded, step_inst};
@@ -206,10 +206,10 @@ proptest! {
         }
         // 即値で動かす組は、番号と欄が決める。
         if prefix == Mandatory::None && (0x71..=0x73).contains(&opcode) {
-            let expected = shift_group(opcode, field).map(|(op, lane)| Op::Mmx(Mmx::Shift { op, lane, dst: rm, count: MmCount::Imm(first) }));
+            let expected = ShiftGroup { opcode, field }.shift().map(|(op, lane)| Op::Mmx(Mmx::Shift { op, lane, dst: rm, count: MmCount::Imm(first) }));
             prop_assert_eq!(direct.ok(), expected);
         } else if !(0x71..=0x73).contains(&opcode) {
-            prop_assert_eq!(shift_group(opcode, field), None);
+            prop_assert_eq!(ShiftGroup { opcode, field }.shift(), None);
         }
     }
 

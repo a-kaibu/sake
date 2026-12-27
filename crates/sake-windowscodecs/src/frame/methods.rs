@@ -44,23 +44,3 @@ pub(super) fn get_picture_contexts(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, 
     }))
 }
 
-/// IWICBitmapFrameDecode::GetThumbnail。
-///
-/// # 契約
-/// - 拒む: 絵でない物と、小さい絵を持つ絵なら `End`。書けなければ access violation
-/// - 後: CODECNOTHUMBNAIL。JPEG だけは出力先の NULL を E_INVALIDARG で断り、NULL を書く @test(sake::guests wicdecoder::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_picture_thumbnail(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IWICBitmapFrameDecode::GetThumbnail";
-    let file = Rc::clone(&framed(ctx, API, this.0)?.0.file);
-    if file.container != Container::Jpeg {
-        return Ok(Reply::Return(code(Refusal::NoThumbnail)));
-    }
-    settled(given(out).and_then(|()| {
-        if file.extras.thumbnail {
-            return Err(unsupported(API, WindowscodecsCase::FileThumbnail).into());
-        }
-        write(ctx, out, &[0; 4])?;
-        Err(Refusal::NoThumbnail.into())
-    }))
-}

@@ -21,7 +21,9 @@ proptest! {
     #[test]
     fn a_ramp_maps_each_channel(colour in any::<u32>(), ramp in proptest::collection::vec(any::<u8>(), 1536)) {
         let [blue, green, red, rest] = colour.to_le_bytes();
-        let at = |channel: usize, value: u8| ramp[channel * 512 + usize::from(value) * 2 + 1];
+        // 赤・緑・青の順に 512 バイトずつで、語の上のバイトは奇数番目。
+        let high: Vec<u8> = ramp.iter().skip(1).step_by(2).copied().collect();
+        let at = |channel: usize, value: u8| high.get(channel.wrapping_mul(256).wrapping_add(usize::from(value))).copied().unwrap();
         prop_assert_eq!(graded(colour, &ramp), Some(u32::from_le_bytes([at(2, blue), at(1, green), at(0, red), rest])));
         let out_of_reach = ramp.get(..1024).and_then(|short| graded(colour, short));
         prop_assert_eq!(out_of_reach, None);

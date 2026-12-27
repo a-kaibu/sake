@@ -18,7 +18,6 @@ use sake::guest::{Va, host_len};
 use sake::win::api::{Api, api, unsupported};
 use sake::run::CodePage;
 use sake::win::callback::{Arg, Callback, Then};
-use sake::win::args::Hwnd;
 use sake::win::{Reply, state};
 
 use super::vtables::{IDIRECTDRAWCLIPPER, IDIRECTDRAWPALETTE};
@@ -102,9 +101,9 @@ pub(super) const DDERR_INVALIDPIXELFORMAT: u32 = 0x8876_0091;
 pub(super) const DDERR_NOTFOUND: u32 = 0x8876_00FF;
 pub(super) const DDERR_MOREDATA: u32 = 0x8876_02B2;
 
-const DDSCL_NORMAL: u32 = 0x8;
-const DDSCL_FULLSCREEN: u32 = 0x1;
-const DDSCL_EXCLUSIVE: u32 = 0x10;
+pub(super) const DDSCL_NORMAL: u32 = 0x8;
+pub(super) const DDSCL_FULLSCREEN: u32 = 0x1;
+pub(super) const DDSCL_EXCLUSIVE: u32 = 0x10;
 pub(super) const DDFLIP_WAIT: u32 = 0x1;
 pub(super) const DDFLIP_EVEN: u32 = 0x2;
 pub(super) const DDFLIP_ODD: u32 = 0x4;
@@ -289,32 +288,6 @@ pub(super) fn clipper_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32
         return Err(unsupported(api, DdrawCase::Uninitialized));
     }
     Ok(clipper)
-}
-
-/// 本体の協調レベルのウィンドウを覚えて DD_OK。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Hwnd, Flags)) -> Result<Reply, End>)]
-pub(super) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hwnd, flags): (ComObject, Hwnd, Flags)) -> Result<Reply, End> {
-    const API: &str = "IDirectDraw7::SetCooperativeLevel";
-    if not_initialized(ctx.dll(), this.0) {
-        return Ok(Reply::Return(CO_E_NOTINITIALIZED));
-    }
-    // 実機: DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN はどちらも受け付け、何度でも決め直せる。
-    let exclusive = match flags.0 {
-        DDSCL_NORMAL => false,
-        f if f == DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN => true,
-        _ => return Err(unsupported(API, DdrawCase::OtherCooperativeLevel)),
-    };
-    // 実機: DDSCL_NORMAL なら hWnd は NULL でよい (ddpal.golden)。
-    if hwnd.0 != 0 && super::needs::window_of(ctx, Hwnd(hwnd.0)).is_none() {
-        return Err(unsupported(API, DdrawCase::NotWindow));
-    }
-    if hwnd.0 == 0 && exclusive {
-        return Err(unsupported(API, DdrawCase::ExclusiveNullWindow));
-    }
-    let device = device_mut(ctx.dll_mut(), API, this.0)?;
-    device.level = Some(Hwnd(hwnd.0));
-    device.exclusive = exclusive;
-    Ok(Reply::Return(DD_OK))
 }
 
 /// 面は失われないので DD_OK。

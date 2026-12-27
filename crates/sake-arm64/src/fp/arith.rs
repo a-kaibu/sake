@@ -1,6 +1,6 @@
 //! 加減乗除・平方根・積和・比較・大小の選択。
 
-use core::cmp::Ordering;
+use sake_isa::Operands;
 
 use super::{Env, Kind, Operand, Precision, Rounding, Status, Value, invalid, nans, nonzero, numbers, round, unpack};
 use crate::bits::wide128;
@@ -64,8 +64,8 @@ const fn product(a: Value, b: Value) -> Value {
 ///
 /// # 契約
 /// - 後: 正しく丸めた和か差 @test(arithmetic_matches_the_host)
-#[flux_rs::spec(fn(Precision, u64, u64, bool, &mut Env) -> u64)]
-pub fn add(precision: Precision, a: u64, b: u64, negate: bool, env: &mut Env) -> u64 {
+#[flux_rs::spec(fn(Precision, Operands<u64>, bool, &mut Env) -> u64)]
+pub fn add(precision: Precision, Operands { a, b }: Operands<u64>, negate: bool, env: &mut Env) -> u64 {
     let (x, y) = match numbers(precision, a, b, env) {
         Ok(both) => both,
         Err(nan) => return nan,
@@ -92,8 +92,8 @@ fn total(precision: Precision, x: Operand, y: Operand, env: &mut Env) -> u64 {
 ///
 /// # 契約
 /// - 後: 正しく丸めた積。0 と無限大の積は無効な演算 @test(arithmetic_matches_the_host)
-#[flux_rs::spec(fn(Precision, u64, u64, &mut Env) -> u64)]
-pub fn multiply(precision: Precision, a: u64, b: u64, env: &mut Env) -> u64 {
+#[flux_rs::spec(fn(Precision, Operands<u64>, &mut Env) -> u64)]
+pub fn multiply(precision: Precision, Operands { a, b }: Operands<u64>, env: &mut Env) -> u64 {
     times(precision, a, b, false, env)
 }
 
@@ -101,8 +101,8 @@ pub fn multiply(precision: Precision, a: u64, b: u64, env: &mut Env) -> u64 {
 ///
 /// # 契約
 /// - 後: 正しく丸めた積か、±2 @test(special_values_follow_the_rules_of_arm)
-#[flux_rs::spec(fn(Precision, u64, u64, &mut Env) -> u64)]
-pub fn multiply_extended(precision: Precision, a: u64, b: u64, env: &mut Env) -> u64 {
+#[flux_rs::spec(fn(Precision, Operands<u64>, &mut Env) -> u64)]
+pub fn multiply_extended(precision: Precision, Operands { a, b }: Operands<u64>, env: &mut Env) -> u64 {
     times(precision, a, b, true, env)
 }
 
@@ -140,8 +140,8 @@ const fn small_integer(precision: Precision, value: u64) -> u64 {
 ///
 /// # 契約
 /// - 後: 正しく丸めた商。0 どうしと無限大どうしは無効な演算、有限の値を 0 で割ると無限大で DZC が積もる @test(arithmetic_matches_the_host)
-#[flux_rs::spec(fn(Precision, u64, u64, &mut Env) -> u64)]
-pub fn divide(precision: Precision, a: u64, b: u64, env: &mut Env) -> u64 {
+#[flux_rs::spec(fn(Precision, Operands<u64>, &mut Env) -> u64)]
+pub fn divide(precision: Precision, Operands { a, b }: Operands<u64>, env: &mut Env) -> u64 {
     let (x, y) = match numbers(precision, a, b, env) {
         Ok(both) => both,
         Err(nan) => return nan,
@@ -203,8 +203,8 @@ pub fn root(precision: Precision, a: u64, env: &mut Env) -> u64 {
 ///
 /// # 契約
 /// - 後: 正しく丸めた値。静かな NaN に 0 と無限大の積を足すのも無効な演算 @test(arithmetic_matches_the_host)
-#[flux_rs::spec(fn(Precision, u64, u64, u64, &mut Env) -> u64)]
-pub fn multiply_add(precision: Precision, addend: u64, a: u64, b: u64, env: &mut Env) -> u64 {
+#[flux_rs::spec(fn(Precision, u64, Operands<u64>, &mut Env) -> u64)]
+pub fn multiply_add(precision: Precision, addend: u64, Operands { a, b }: Operands<u64>, env: &mut Env) -> u64 {
     let (z, x, y) = (unpack(precision, addend, env), unpack(precision, a, env), unpack(precision, b, env));
     let undefined = (x.is_infinite() && y.is_zero()) || (x.is_zero() && y.is_infinite());
     if undefined && z.kind == Kind::Quiet {
@@ -224,8 +224,8 @@ pub fn multiply_add(precision: Precision, addend: u64, a: u64, b: u64, env: &mut
 ///
 /// # 契約
 /// - 後: 一度だけ丸めた値。0 と無限大の積は 0 として扱う @test(steps_and_estimates_follow_their_definitions)
-#[flux_rs::spec(fn(Precision, u64, u64, &mut Env) -> u64)]
-pub fn step_reciprocal(precision: Precision, a: u64, b: u64, env: &mut Env) -> u64 {
+#[flux_rs::spec(fn(Precision, Operands<u64>, &mut Env) -> u64)]
+pub fn step_reciprocal(precision: Precision, Operands { a, b }: Operands<u64>, env: &mut Env) -> u64 {
     step(precision, (a, b), Value { negative: false, exponent: 1, significand: 1 }, 0, env)
 }
 
@@ -233,8 +233,8 @@ pub fn step_reciprocal(precision: Precision, a: u64, b: u64, env: &mut Env) -> u
 ///
 /// # 契約
 /// - 後: 一度だけ丸めた値。0 と無限大の積は 0 として扱う @test(steps_and_estimates_follow_their_definitions)
-#[flux_rs::spec(fn(Precision, u64, u64, &mut Env) -> u64)]
-pub fn step_root(precision: Precision, a: u64, b: u64, env: &mut Env) -> u64 {
+#[flux_rs::spec(fn(Precision, Operands<u64>, &mut Env) -> u64)]
+pub fn step_root(precision: Precision, Operands { a, b }: Operands<u64>, env: &mut Env) -> u64 {
     step(precision, (a, b), Value { negative: false, exponent: -1, significand: 3 }, 1, env)
 }
 
@@ -256,74 +256,4 @@ fn step(precision: Precision, (a, b): (u64, u64), start: Value, halvings: i32, e
         return precision.infinity(value.negative);
     }
     sum(precision, start, Value { exponent: value.exponent.wrapping_sub(halvings), ..value }, env)
-}
-
-/// 二つの値を比べる。
-///
-/// # 契約
-/// - 拒む: どちらかが NaN なら `None`。信号を出す NaN か、`signal` なら IOC が積もる
-/// - 後: 大小 (0 の符号は区別しない) @test(comparisons_match_the_host)
-#[flux_rs::spec(fn(Precision, u64, u64, bool, &mut Env) -> Option<Ordering>)]
-pub fn compare(precision: Precision, a: u64, b: u64, signal: bool, env: &mut Env) -> Option<Ordering> {
-    let (x, y) = (unpack(precision, a, env), unpack(precision, b, env));
-    if x.is_nan() || y.is_nan() {
-        if signal || x.kind == Kind::Signaling || y.kind == Kind::Signaling {
-            env.status.raise(Status::INVALID);
-        }
-        return None;
-    }
-    Some(order(precision, x).cmp(&order(precision, y)))
-}
-
-/// NaN でない値の、大小の順の番号。
-///
-/// # 契約
-/// - 後: 値が大きいほど大きく、どちらの 0 も 0 の番号 @test(comparisons_match_the_host)
-const fn order(precision: Precision, x: Operand) -> i64 {
-    if x.is_zero() {
-        return 0;
-    }
-    let magnitude = (x.bits & !precision.sign()).cast_signed();
-    if x.value.negative { magnitude.wrapping_neg() } else { magnitude }
-}
-
-/// 大小の選び方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Extreme {
-    /// 大きい方を選ぶ (でなければ小さい方)。
-    pub largest: bool,
-    /// 片方だけが静かな NaN なら、数の方を選ぶ (FMAXNM など)。
-    pub number: bool,
-}
-
-/// 大きい方か小さい方。
-///
-/// # 契約
-/// - 後: 選んだ値。+0 は −0 より大きい @test(special_values_follow_the_rules_of_arm)
-#[flux_rs::spec(fn(Precision, Extreme, u64, u64, &mut Env) -> u64)]
-pub fn extreme(precision: Precision, which: Extreme, a: u64, b: u64, env: &mut Env) -> u64 {
-    let (mut x, mut y) = (unpack(precision, a, env), unpack(precision, b, env));
-    if which.number && (x.kind == Kind::Quiet) != (y.kind == Kind::Quiet) {
-        // 静かな NaN を、決して選ばれない無限大に替える。
-        let never = unpack(precision, precision.infinity(which.largest), env);
-        if x.kind == Kind::Quiet {
-            x = never;
-        } else {
-            y = never;
-        }
-    }
-    if let Some(nan) = nans(precision, &[x, y], env) {
-        return nan;
-    }
-    if x.is_zero() && y.is_zero() {
-        let negative = if which.largest { x.value.negative && y.value.negative } else { x.value.negative || y.value.negative };
-        return precision.zero(negative);
-    }
-    let first = match order(precision, x).cmp(&order(precision, y)) {
-        Ordering::Greater => which.largest,
-        Ordering::Less => !which.largest,
-        Ordering::Equal => false,
-    };
-    let chosen = if first { x } else { y };
-    if chosen.is_zero() { precision.zero(chosen.value.negative) } else { chosen.bits }
 }

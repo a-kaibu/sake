@@ -3,6 +3,7 @@
 //! 参照実行器はここを呼び、コンパイラは同じ定義から出発する。メモリ・レジスタ・fault は
 //! 扱わない。未定義のフラグは [`Update::undefined`] に載せ、実機との比較ではそこを除く。
 
+use sake_isa::Operands;
 use crate::state::{Flags, Masked, Width};
 
 mod bcd;
@@ -134,7 +135,7 @@ const fn low32_signed(value: i64) -> u32 {
 /// # 契約
 /// - 後: 幅 `width` の `a + b + carry` (切り詰めた値) と、6 つの状態フラグの変更 @test(the_reference_interpreter_matches_the_real_cpu) @kani(add_and_sub_stay_in_width)
 #[must_use]
-pub const fn add(width: Width, a: u32, b: u32, carry: bool) -> (u32, Update) {
+pub const fn add(width: Width, Operands { a, b }: Operands<u32>, carry: bool) -> (u32, Update) {
     let (a, b) = (a & width.mask(), b & width.mask());
     let sum = wide(a).wrapping_add(wide(b)).wrapping_add(if carry { 1 } else { 0 });
     let result = low32(sum) & width.mask();
@@ -150,7 +151,7 @@ pub const fn add(width: Width, a: u32, b: u32, carry: bool) -> (u32, Update) {
 /// # 契約
 /// - 後: 幅 `width` の `a - b - borrow` (切り詰めた値) と、6 つの状態フラグの変更 @test(the_reference_interpreter_matches_the_real_cpu) @kani(add_and_sub_stay_in_width)
 #[must_use]
-pub const fn sub(width: Width, a: u32, b: u32, borrow: bool) -> (u32, Update) {
+pub const fn sub(width: Width, Operands { a, b }: Operands<u32>, borrow: bool) -> (u32, Update) {
     let (a, b) = (a & width.mask(), b & width.mask());
     let taken = wide(b).wrapping_add(if borrow { 1 } else { 0 });
     let result = low32(wide(a).wrapping_sub(taken)) & width.mask();
@@ -177,7 +178,7 @@ pub const fn logic(width: Width, result: u32) -> (u32, Update) {
 /// - 後: 幅 `width` の `a + 1` と、CF を除く状態フラグの変更 @test(the_reference_interpreter_matches_the_real_cpu) @kani(unary_operations_stay_in_width)
 #[must_use]
 pub const fn inc(width: Width, a: u32) -> (u32, Update) {
-    let (result, update) = add(width, a, 1, false);
+    let (result, update) = add(width, Operands { a, b: 1 }, false);
     (result, update.within(!Flags::CF))
 }
 
@@ -187,7 +188,7 @@ pub const fn inc(width: Width, a: u32) -> (u32, Update) {
 /// - 後: 幅 `width` の `a - 1` と、CF を除く状態フラグの変更 @test(the_reference_interpreter_matches_the_real_cpu) @kani(unary_operations_stay_in_width)
 #[must_use]
 pub const fn dec(width: Width, a: u32) -> (u32, Update) {
-    let (result, update) = sub(width, a, 1, false);
+    let (result, update) = sub(width, Operands { a, b: 1 }, false);
     (result, update.within(!Flags::CF))
 }
 
@@ -197,7 +198,7 @@ pub const fn dec(width: Width, a: u32) -> (u32, Update) {
 /// - 後: 幅 `width` の `0 - a` と、状態フラグの変更 (CF は `a` が 0 でないとき) @test(the_reference_interpreter_matches_the_real_cpu) @kani(unary_operations_stay_in_width)
 #[must_use]
 pub const fn neg(width: Width, a: u32) -> (u32, Update) {
-    sub(width, 0, a, false)
+    sub(width, Operands { a: 0, b: a }, false)
 }
 
 /// 最も下の 1 のビットの位置。`a` が 0 なら `None` (ZF が立ち、宛先は変わらない)。

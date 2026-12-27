@@ -1,6 +1,7 @@
 //! 走るたびに新しい種で確かめる性質。種ごとの確かめは各々の試験の関数が持つ (そちらは決まった種で、現れるべき形が全て現れる
 //! ことも確かめる)。失敗すると、命令の数が最も少ない場合まで縮む。
 
+use sake_isa::Operands;
 use proptest::prelude::*;
 use sake_cpu::Flags;
 use sake_cpu::exec::BlockLimit;
@@ -261,7 +262,7 @@ proptest! {
         cpu.flags = Flags::from_bits(prior);
         let block = materialize(op);
         let ran = eval(&block, &cpu, &mut sake_harness::Code { base: 0, bytes: &[] }).unwrap();
-        prop_assert_eq!(ran.cpu.flags.bits(), op.apply(a, b, cpu.flags.bits()));
+        prop_assert_eq!(ran.cpu.flags.bits(), op.apply(Operands { a, b }, cpu.flags.bits()));
     }
 }
 

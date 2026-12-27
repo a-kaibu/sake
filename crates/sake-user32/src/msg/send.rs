@@ -10,9 +10,11 @@ use sake::win::callback::{Arg, Then};
 use sake::win::ctx::Ctx;
 use sake::win::portable::{MessageWparam, ProcedureLparam};
 use sake::win::word::Word;
-use sake::win::{Reply, state};
+use sake::win::{Reply, access_violation, state};
 use sake_user32_core::message::narrow;
-use sake_user32_core::message::passing::{Pointee, Raw, Shape, pointee, read_by_user32};
+use sake_user32_core::message::passing::{Pointee, Raw, Shape, pointee, read_by_user32, shape};
+use sake_save::Save;
+use sake::win::abi::{self, Guest};
 
 use super::{HWND_BROADCAST, send, window_or_fail};
 use crate::cases::User32Case;
@@ -22,10 +24,51 @@ use crate::{Encoding, User};
 pub(crate) type SendArgs = (Hwnd, MessageNumber, MessageWparam, ProcedureLparam);
 
 /// 手続きへ渡す引数と、32 ビットの処理が読む語。
-struct Words {
-    wparam: Arg,
-    lparam: Arg,
+pub struct Passing {
+    /// 手続きへ渡す WPARAM。
+    pub wparam: Arg,
+    /// 手続きへ渡す LPARAM。
+    pub lparam: Arg,
     narrow: Result<(Wparam, Lparam), End>,
+}
+
+/// 32 ビットの手続きへ写しを渡した構造体の、64 ビットの形の番地。
+#[derive(Clone, Copy, Debug, Save)]
+pub struct CopiedBack {
+    at: u64,
+    message: u32,
+    wparam: u64,
+}
+
+impl Passing {
+    /// LPARAM の写しを作ったなら、書き戻し先。
+    #[must_use]
+    pub const fn copied(&self, message: MessageNumber, wparam: MessageWparam) -> Option<CopiedBack> {
+        match self.lparam {
+            Arg::Shaped { wide, narrow: Some(_) } => Some(CopiedBack { at: wide, message: message.0, wparam: wparam.0 }),
+            Arg::Value(_) | Arg::Pointer(_) | Arg::Block(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. } | Arg::Signed(_) | Arg::Exact(_) | Arg::Shaped { narrow: None, .. } => None,
+        }
+    }
+}
+
+/// 手続きが戻った後、32 ビットの手続きが読み書きした写し `bytes` を、64 ビットの構造体 `copied` へ書き戻す。
+///
+/// # 契約
+/// - 拒む: 長さが違えば `End`。番地を読み書きできなければ access violation の返事
+/// - 後: 欄は広げた値、欄の間は変えない @test(sake::guests x64subclass::the_default_host_matches_windows)
+pub fn write_back(ctx: &mut Ctx<'_, '_, User>, api: &'static str, copied: CopiedBack, bytes: &[u8]) -> Result<Result<(), Reply>, End> {
+    let shape = shape(Raw { message: copied.message, wparam: copied.wparam, lparam: copied.at }).ok_or(state("写した構造体の形"))?;
+    let at = sake::guest::Va::new(word(api, copied.at)?);
+    let len = shape.wide_len().ok_or(state("型の表に無い構造体"))?;
+    let mut wide = match ctx.read_vec_or_raise(at, len)? {
+        Ok(wide) => wide,
+        Err(reply) => return Ok(Err(reply)),
+    };
+    shape.widened(bytes, &mut wide).map_err(|_| state("x64 の構造体へ書き戻せない"))?;
+    Ok(match abi::write_bytes(ctx.core().process, ctx.env(), at, &wide).or_fault()? {
+        Ok(()) => Ok(()),
+        Err(fault) => Err(Reply::Raise(access_violation(ctx.at().eip, fault))),
+    })
 }
 
 /// 値を 32 ビットの語にする。収まらなければ関数 `api` を名前を付けて `End`。
@@ -39,10 +82,10 @@ fn word(api: &'static str, value: u64) -> Result<u32, End> {
 /// - 拒む: 64 ビットの呼び出しの LPARAM の構造体を読めなければ `Ok(Err(返事))`、写せなければ `End`
 /// - 後: 32 ビットの呼び出しは値のまま。64 ビットの呼び出しは 64 ビットの手続きには値のまま、32 ビットの手続きには [`pointee`]
 ///   の形で写した中身 @test(sake::guests x64user::the_default_host_matches_windows) @test(sake::guests msgwide::the_default_host_matches_windows)
-fn words(ctx: &mut Ctx<'_, '_, User>, api: &'static str, number: MessageNumber, wparam: MessageWparam, lparam: ProcedureLparam) -> Result<Result<Words, Reply>, End> {
+pub fn procedure_words(ctx: &mut Ctx<'_, '_, User>, api: &'static str, number: MessageNumber, wparam: MessageWparam, lparam: ProcedureLparam) -> Result<Result<Passing, Reply>, End> {
     if lparam.width == Word::Narrow {
         let (wparam, lparam) = (word(api, wparam.0)?, word(api, lparam.value)?);
-        return Ok(Ok(Words { wparam: Arg::Value(wparam), lparam: Arg::Value(lparam), narrow: Ok((Wparam(wparam), Lparam(lparam))) }));
+        return Ok(Ok(Passing { wparam: Arg::Value(wparam), lparam: Arg::Value(lparam), narrow: Ok((Wparam(wparam), Lparam(lparam))) }));
     }
     let raw = Raw { message: number.0, wparam: wparam.0, lparam: lparam.value };
     let themed = read_by_user32(raw).map_err(|_| state("x64 から渡すメッセージの中身の形"))?;
@@ -56,7 +99,7 @@ fn words(ctx: &mut Ctx<'_, '_, User>, api: &'static str, number: MessageNumber, 
         Pointee::Unpassable => (Arg::Shaped { wide: lparam.value, narrow: None }, unread()),
     };
     let narrow = read.and_then(|lparam| Ok((Wparam(word(api, themed.wparam)?), lparam)));
-    Ok(Ok(Words { wparam: Arg::Exact(wparam.0), lparam: passed, narrow }))
+    Ok(Ok(Passing { wparam: Arg::Exact(wparam.0), lparam: passed, narrow }))
 }
 
 /// 番地 `at` の 64 ビットの構造体を、32 ビットの形で読む。
@@ -87,7 +130,7 @@ pub(crate) fn send_message(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwn
         return Err(unsupported(api, User32Case::Broadcast));
     }
     if crate::imewnd::is_own(ctx, hwnd.0)? {
-        let words = match words(ctx, api, message, wparam, lparam)? {
+        let words = match procedure_words(ctx, api, message, wparam, lparam)? {
             Ok(words) => words,
             Err(reply) => return Ok(reply),
         };
@@ -101,7 +144,7 @@ pub(crate) fn send_message(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwn
     };
     let owner = window.thread;
     crate::wintext::same_encoding(ctx, api, encoding, hwnd, message.0)?;
-    let words = match words(ctx, api, message, wparam, lparam)? {
+    let words = match procedure_words(ctx, api, message, wparam, lparam)? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };

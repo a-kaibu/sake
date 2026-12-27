@@ -66,9 +66,9 @@ fn element(user: &User, seen: &Seen<'_>, hwnd: Hwnd, stopped: bool) -> Option<El
     let text = Text::new(window.text.units());
     let (kind, name) = match user.inherited.get(&hwnd) {
         Some(Inherited::Tab(_)) => (Part::Tab, Text::default()),
-        _ => part(user, seen.locals, window, child, &text),
+        _ => part(user, seen.locals, (window, user.roles.of(hwnd)), child, &text),
     };
-    let takes = match &window.role {
+    let takes = match user.roles.of(hwnd) {
         Role::Control(control) => control.kind.presses() || crate::control::paint::plain_edit(&control.kind, window.style, window.ex_style),
         Role::Guest | Role::Derived(_) => true,
         Role::Dialog(_) | Role::Screen => false,
@@ -103,7 +103,7 @@ fn choices(user: &User, hwnd: Hwnd, window: &Window, stopped: bool) -> Vec<Eleme
             None => reach,
         })).collect();
     }
-    match &window.role {
+    match user.roles.of(hwnd) {
         Role::Control(Control { kind: Kind::ComboBox { list, .. }, .. }) => list.choices().map(listed).collect(),
         Role::Derived(derived) => match &**derived {
             Derived::ListBox(items) => items.choices().map(listed).collect(),
@@ -183,9 +183,9 @@ fn written(user: &User, drawn: &[(Hwnd, Vec<Written>)], (hwnd, window): (Hwnd, &
 }
 
 /// ウィンドウの役割と名前。
-fn part(user: &User, locals: &[&Local], window: &Window, child: bool, text: &Text) -> (Part, Text) {
+fn part(user: &User, locals: &[&Local], (window, role): (&Window, &Role), child: bool, text: &Text) -> (Part, Text) {
     let plain = || text.without_mnemonic();
-    match &window.role {
+    match role {
         Role::Derived(derived) if matches!(**derived, Derived::ListBox(_)) => (Part::ListBox, Text::default()),
         Role::Guest | Role::Derived(_) if child => (Part::Pane, text.clone()),
         Role::Guest | Role::Derived(_) => (Part::Window, text.clone()),

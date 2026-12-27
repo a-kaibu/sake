@@ -5,7 +5,7 @@
 
 use super::super::output::byte;
 use super::super::paint::Slab;
-use super::super::texture::{Reach, Sampler, Texels, Texture};
+use super::super::texture::{Reach, Sampler, Sheet, Texels, Texture};
 use crate::drawing::mixed_share;
 use crate::fixed3d::Block;
 use sake_num::{Clamped as _, len64};
@@ -43,7 +43,6 @@ pub struct Viewed<'a> {
 /// - 後: CPU の標本の割り算と同じ値 @test(cases_run_on_the_cpu)
 fn tables() -> Vec<u32> {
     let mut made: Vec<u32> = (0..=u8::MAX).map(|part| (f32::from(part) / 255.0).to_bits()).collect();
-    made.extend((0..=u16::MAX).map(|part| (f32::from(part) / 65_535.0).to_bits()));
     made.extend((0..=MOST_MIXED).map(|part| mixed_share(part).to_bits()));
     made.resize(made.len().saturating_add(VIEWS).saturating_add(SAMPLERS), 0);
     made
@@ -57,21 +56,60 @@ fn number(count: usize) -> u32 {
     u32::clamped(len64(count))
 }
 
-/// テクセルの形の番号と、圧縮した塊の番号。
+/// 形の語の下 4 ビット: 8 ビットずつの四つの要素。
+const EIGHTS: u32 = 1;
+/// 圧縮した塊。
+const BLOCKS: u32 = 2;
+/// 単精度の四つの要素。
+const SINGLES: u32 = 3;
+
+/// 持つ要素のビットを置く位置。
+const PRESENT: u32 = 4;
+/// 要素の少ない 8 ビットの形のしるし。
+const NARROW: u32 = 1 << 8;
+
+/// テクセルの形の語と、圧縮した塊の番号。
 ///
 /// # 契約
-/// - 後: `texture.wgsl` の `loaded` の分け方と同じ番号 @test(cases_run_on_the_cpu)
-const fn format(texels: Texels) -> (u32, u32) {
-    match texels {
-        Texels::Rgba => (1, 0),
-        Texels::Bgra => (2, 0),
-        Texels::Packed(Block::Cut) => (3, 0),
-        Texels::Packed(Block::Listed) => (3, 1),
-        Texels::Packed(Block::Mixed) => (3, 2),
-        Texels::Alpha => (4, 0),
-        Texels::Word => (5, 0),
-        Texels::Single => (6, 0),
+/// - 後: `texture.wgsl` の `loaded` の分け方と同じ語 @test(cases_run_on_the_cpu)
+fn format(texels: Texels) -> (u32, u32) {
+    let present = texels.present().into_iter().rev().fold(0, |made, present| made << 1 | u32::from(present)) << PRESENT;
+    let (code, kind) = match texels {
+        Texels::Octets(octets) => (if octets.narrow() { EIGHTS | NARROW } else { EIGHTS }, 0),
+        Texels::Packed(Block::Cut) => (BLOCKS, 0),
+        Texels::Packed(Block::Listed) => (BLOCKS, 1),
+        Texels::Packed(Block::Mixed) => (BLOCKS, 2),
+        Texels::Wide(_) => (SINGLES, 0),
+    };
+    (code | present, kind)
+}
+
+/// WGSL が読む中身と、その面。圧縮した塊はそのまま、他はテクセルを一つずつ、8 ビットの形は赤・緑・青・アルファの 8 ビット、
+/// 広い形は単精度の四つに並べ直す。
+///
+/// # 契約
+/// - 後: `texture.wgsl` が CPU の標本と同じ値を読む並び @test(cases_run_on_the_cpu)
+fn laid(texture: &Texture, bytes: &[u8]) -> (Vec<u8>, Vec<Slab>) {
+    let size = match texture.texels {
+        Texels::Packed(_) => return (bytes.to_vec(), texture.levels.clone()),
+        Texels::Octets(_) => 4,
+        Texels::Wide(_) => 16,
+    };
+    let (mut made, mut levels) = (Vec::new(), Vec::new());
+    for &surface in &texture.levels {
+        let sheet = Sheet { bytes, surface };
+        levels.push(Slab { offset: made.len(), row: usize::from(surface.width).saturating_mul(size), ..surface });
+        for row in 0..u32::from(surface.height) {
+            for column in 0..u32::from(surface.width) {
+                match texture.texels {
+                    Texels::Wide(kind) => made.extend(sheet.wide(kind, column, row).into_iter().flat_map(|part| part.to_bits().to_le_bytes())),
+                    Texels::Octets(kind) => made.extend(sheet.octets(kind, column, row)),
+                    Texels::Packed(_) => {}
+                }
+            }
+        }
     }
+    (made, levels)
 }
 
 /// 外の座標の扱いの番号。
@@ -102,9 +140,10 @@ impl Bindings {
             let Some(place) = usize::try_from(slot).ok().filter(|slot| *slot < VIEWS).map(|slot| places.saturating_add(slot)) else { continue };
             let at = number(made.tables.len());
             let (format, kind) = format(texture.texels);
+            let (bytes, levels) = laid(texture, bytes);
             let start = number(made.texels.len().saturating_mul(4));
-            made.tables.extend([start, number(bytes.len()), format, kind, number(texture.levels.len())]);
-            for &Slab { offset, row, width, height } in &texture.levels {
+            made.tables.extend([start, number(bytes.len()), format, kind, number(levels.len())]);
+            for Slab { offset, row, width, height } in levels {
                 made.tables.extend([number(offset), number(row), u32::from(width), u32::from(height)]);
             }
             made.texels.extend(bytes.chunks(4).map(|chunk| {
@@ -124,8 +163,9 @@ impl Bindings {
             let [smaller, larger, between] = sampler.blends.map(u32::from);
             let [across, down] = sampler.reach.map(reach);
             let [least, most] = sampler.range;
-            let [single, ..] = sampler.border;
-            made.tables.extend([smaller | larger << 1 | between << 2, across, down, sampler.bias.to_bits(), least.to_bits(), most.to_bits(), u32::from_le_bytes(sampler.border.map(byte)), single.to_bits()]);
+            made.tables.extend([smaller | larger << 1 | between << 2, across, down, sampler.bias.to_bits(), least.to_bits(), most.to_bits()]);
+            made.tables.extend(sampler.border.map(f32::to_bits));
+            made.tables.push(u32::from_le_bytes(sampler.border.map(byte)));
             if let Some(place) = made.tables.get_mut(place) {
                 *place = at;
             }

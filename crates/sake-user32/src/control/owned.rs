@@ -26,7 +26,7 @@ pub(crate) const fn edits_text(role: &Role) -> bool {
 impl User {
     /// ウィンドウ `hwnd` のコントロールの変えられる状態。
     pub(crate) fn control_mut(&mut self, hwnd: Hwnd) -> Option<&mut Control> {
-        match self.windows.get_mut(hwnd).map(|window| &mut window.role) {
+        match self.roles.of_mut(hwnd) {
             Some(Role::Control(control)) => Some(control),
             Some(Role::Guest | Role::Derived(_) | Role::Dialog(_) | Role::Screen) | None => None,
         }
@@ -40,7 +40,7 @@ impl User {
     #[must_use]
     pub fn edit_control(&self, hwnd: Hwnd, thread: kome::ThreadId) -> bool {
         self.windows.get(&hwnd).is_some_and(|window| {
-            window.thread == thread && window.life == Life::Alive && matches!(window.role, Role::Control(Control { kind: Kind::Edit { .. }, .. }))
+            window.thread == thread && window.life == Life::Alive && matches!(self.roles.of(hwnd), Role::Control(Control { kind: Kind::Edit { .. }, .. }))
         })
     }
 }

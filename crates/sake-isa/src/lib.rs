@@ -198,3 +198,12 @@ impl Address for Addr64 {
 
 #[cfg(test)]
 mod tests;
+
+/// 二つの被演算子。引く数と引かれる数など、順のあるものを取り違えないよう名前で渡す。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Operands<T> {
+    /// 左の値 (引き算では引かれる数、結果を置く側)。
+    pub a: T,
+    /// 右の値 (引き算では引く数)。
+    pub b: T,
+}

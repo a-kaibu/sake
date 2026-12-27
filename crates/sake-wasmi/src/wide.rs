@@ -59,7 +59,7 @@ fn define<I: Arch>(linker: &mut Linker<()>) -> Result<(), Failure> {
     }
     linker.func_wrap("env", "compute", |code: i32, a: i64, b: i64, c: i64| -> Result<i64, Error> {
         let code = code.cast_unsigned();
-        answer::<I>(code, a.cast_unsigned(), b.cast_unsigned(), c.cast_unsigned()).map(u64::cast_signed).ok_or_else(|| Error::host(Unknown(code)))
+        answer::<I>(code, [a, b, c].map(i64::cast_unsigned)).map(u64::cast_signed).ok_or_else(|| Error::host(Unknown(code)))
     })?;
     Ok(())
 }

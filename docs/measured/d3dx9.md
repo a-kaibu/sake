@@ -316,3 +316,13 @@
 - ビルボードは中心を行列で移し、行の長さで伸ばした軸に平行な四角形を置く。SetTransform も SetWorldView も呼ぶ前は長さが 0。
 - 行列の掛かる頂点の位置は、w の逆数の近似の命令が CPU の製造元で違うので、最後の数ビットが実機どうしでも違う。ゲストは行列を使う場面の位置を下 4 ビットで丸めて記録する。
 - 知らない IID の `QueryInterface` は E_NOINTERFACE で、出力先に NULL を書く。
+
+## ID3DXFont の作成と問い合わせ (guest/d3dxfont.golden)
+
+- `D3DXCreateFont*` は装置を AddRef し、IDirect3DDevice9Ex を QueryInterface で聞き、テクスチャの要件を D3DXCheckTextureRequirements (MANAGED、A8R8G8B8) と同じ呼び出しで二度確かめる。
+- DEFAULT_QUALITY (0) は ANTIALIASED_QUALITY (4) にして覚える。ほかの値はそのまま。名前は最初の 0 の前の 31 文字までで、後ろは 0。
+- `GetDC` の DC はマッピングモードが MM_TEXT で、記述の LOGFONT を選んでいる。`GetTextMetrics*` はその DC の値で 1 を返す。
+- 装置か出力先か記述が NULL なら D3DERR_INVALIDCALL。`GetDevice`・`GetDesc*` の出力先が NULL でも同じ。
+- 描くまでは装置の上に何も持たないので、`OnLostDevice`・`OnResetDevice` は S_OK を返すだけ。最後の `Release` が装置を Release する。
+- 知らない IID の `QueryInterface` は E_NOINTERFACE で、出力先に NULL を書く。
+- 9Ex の装置と、名前が空か無いフォントの `GetTextMetrics*` は測っていないので止める。

@@ -7,6 +7,7 @@
 //! 計算の結果は値と [`Answer::meta`] の二つ。起きた例外が不正確 (PE) だけなら結果をそのまま使い、他の例外が起きるなら
 //! [`REFUSED`] を立てる (ブロックは命令の前の状態で参照実行器へ抜け、隠し方と待たせ方は参照実行器が決める)。
 
+use sake_isa::Operands;
 use sake_cpu::Width;
 use sake_cpu::alu::low32;
 use sake_cpu::f80::{Exceptions, F80, Function, Precision, Rounded, Rounding, Trig};
@@ -149,8 +150,17 @@ pub fn compute(op: Op, control: u16, a: F80, b: F80) -> Answer {
         Op::Remainder => remainder(false),
         Op::RemainderNearest => remainder(true),
         Op::Examine => Answer::status(examine(Some(a.class()), a.negative())),
-        Op::LazyC1 => LazyC1::from_code(u32::from(control)).map(|op| Answer::status(if op.up(a.significand, b.significand) { C1 } else { 0 })).absent(Absent::NotFound, Answer::REFUSED),
+        Op::LazyC1 => LazyC1::from_code(u32::from(control)).map(|op| Answer::status(if op.up(Operands { a: a.significand, b: b.significand }) { C1 } else { 0 })).absent(Absent::NotFound, Answer::REFUSED),
     }
+}
+
+/// 口の呼び出しの、演算と制御語。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Asked {
+    /// 演算の番号。
+    pub op: i32,
+    /// 制御語。
+    pub control: i32,
 }
 
 /// 口の呼び出し ([`PARAMS`] の並び) の答え。
@@ -158,7 +168,7 @@ pub fn compute(op: Op, control: u16, a: F80, b: F80) -> Answer {
 /// # 契約
 /// - 後: 番号 `op` の演算を制御語 `control` で二つの値 (仮数、符号と指数) に施した [`compute`] の答え。知らない番号なら REFUSED @test(float_answers_match_the_reference_instructions)
 #[must_use]
-pub fn answer([op, control]: [i32; 2], values: [(i64, i32); 2]) -> Answer {
+pub fn answer(Asked { op, control }: Asked, values: [(i64, i32); 2]) -> Answer {
     let low = |value: i32| {
         let bytes = value.to_le_bytes();
         u16::from_le_bytes([bytes[0], bytes[1]])

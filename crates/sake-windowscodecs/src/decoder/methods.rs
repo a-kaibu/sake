@@ -1,17 +1,8 @@
 //! IWICBitmapDecoder の問い合わせの方法。
 
 use super::*;
-
-/// IWICBitmapDecoder::GetContainerFormat。
-///
-/// # 契約
-/// - 拒む: デコーダーでない物なら `End`。書けなければ access violation
-/// - 後: 出力先の NULL は E_INVALIDARG。他は入れ物の形式の GUID を書いて S_OK @test(sake::guests wicdecoder::the_default_host_matches_windows) @kani(wic_containers_have_their_guids)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_container_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    let container = decoding(ctx, "IWICBitmapDecoder::GetContainerFormat", this.0)?.file.container;
-    settled(given(out).and_then(|()| write(ctx, out, &container_guid(container))))
-}
+use sake::win::step::Guest;
+use sake_windowscodecs_core::decoder::calls;
 
 /// IWICBitmapDecoder::CopyPalette。
 ///
@@ -25,39 +16,6 @@ pub(super) fn copy_whole_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ou
     let file = Rc::clone(&decoding(ctx, API, this.0)?.file);
     let Some(palette) = file.palette.clone() else { return Ok(Reply::Return(code(Refusal::PaletteUnavailable))) };
     settled(given(out).and_then(|()| set_palette_at(ctx, API, out.get(), palette)))
-}
-
-/// IWICBitmapDecoder::GetPreview。
-///
-/// # 契約
-/// - 拒む: デコーダーでない物なら `End`
-/// - 後: どの入れ物も持たないので、引数を見ずに UNSUPPORTEDOPERATION @test(sake::guests wicdecoder::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_preview(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _): (ComObject, Va)) -> Result<Reply, End> {
-    decoding(ctx, "IWICBitmapDecoder::GetPreview", this.0)?;
-    Ok(Reply::Return(code(Refusal::UnsupportedOperation)))
-}
-
-/// IWICBitmapDecoder::GetColorContexts。
-///
-/// # 契約
-/// - 拒む: デコーダーでない物なら `End`
-/// - 後: どの入れ物も持たないので、引数を見ずに UNSUPPORTEDOPERATION @test(sake::guests wicdecoder::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_file_contexts(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
-    decoding(ctx, "IWICBitmapDecoder::GetColorContexts", this.0)?;
-    Ok(Reply::Return(code(Refusal::UnsupportedOperation)))
-}
-
-/// IWICBitmapDecoder::GetThumbnail。
-///
-/// # 契約
-/// - 拒む: デコーダーでない物なら `End`
-/// - 後: どの入れ物も持たないので、引数を見ずに CODECNOTHUMBNAIL @test(sake::guests wicdecoder::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_file_thumbnail(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _): (ComObject, Va)) -> Result<Reply, End> {
-    decoding(ctx, "IWICBitmapDecoder::GetThumbnail", this.0)?;
-    Ok(Reply::Return(code(Refusal::NoThumbnail)))
 }
 
 /// IWICBitmapDecoder::GetMetadataQueryReader。
@@ -74,4 +32,29 @@ pub(super) fn get_file_metadata(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out
         Container::Gif => reader::from_picture(ctx, API, this.0, None, out),
         Container::Bmp | Container::Jpeg | Container::Png => Err(Refusal::UnsupportedOperation.into()),
     }))
+}
+
+/// 表の行が借りる状態。
+pub(crate) fn decoders<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::State<'a> {
+    let process = ctx.process();
+    let (windowscodecs, _, _, env) = ctx.layers();
+    calls::State { decoders: windowscodecs, guest: Guest::new(env, process) }
+}
+
+impl calls::Decoders for Windowscodecs {
+    fn container(&self, at: u32) -> Option<[u8; 16]> {
+        match (self.objects.face_at(at), self.objects.kind_ref(at)) {
+            (Some(Face::Decoder), Some(Object::Decoder(decoding))) => Some(container_guid(decoding.file.container)),
+            _ => None,
+        }
+    }
+
+    fn thumbnail(&self, at: u32) -> Option<calls::Thumbnail> {
+        let (Some(Face::Frame(_)), Some(Object::Decoder(decoding))) = (self.objects.face_at(at), self.objects.kind_ref(at)) else { return None };
+        Some(match (decoding.file.container, decoding.file.extras.thumbnail) {
+            (Container::Jpeg, true) => calls::Thumbnail::Present,
+            (Container::Jpeg, false) => calls::Thumbnail::Missing,
+            (Container::Bmp | Container::Gif | Container::Png, _) => calls::Thumbnail::Formless,
+        })
+    }
 }

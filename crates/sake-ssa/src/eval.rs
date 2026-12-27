@@ -9,6 +9,7 @@
 //! [`Ran::rewritten`] を立てる。残りの命令は古いバイトから作ったものなので実行しない。呼び出し側は
 //! 止まった所から持ち上げ直す。
 
+use sake_isa::Operands;
 use alloc::vec::Vec;
 
 use sake_cpu::exec::{Bus, MemFault, reported};
@@ -257,7 +258,7 @@ pub fn eval_watched<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: im
         }
         now = cpu_after(&machine, cpu, step.after(), sse, x87.now)?;
         if let Some(lazy) = step.lazy()
-            && lazy.op.apply(machine.value(lazy.a)?, machine.value(lazy.b)?, machine.value(lazy.prior)?) != now.flags.bits()
+            && lazy.op.apply(Operands { a: machine.value(lazy.a)?, b: machine.value(lazy.b)? }, machine.value(lazy.prior)?) != now.flags.bits()
         {
             return Err(Refused::Lazy);
         }

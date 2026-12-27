@@ -14,6 +14,8 @@ use std::rc::Rc;
 use sake_image::{Container, Entry, Found, Kind, Meta, Miss, Place, Value};
 
 use super::Windowscodecs;
+use sake::win::step::Guest;
+use sake_windowscodecs_core::metadata::calls;
 use super::cases::WindowscodecsCase;
 use super::decoder::{Decoding, container_guid, faulted};
 use super::flow::Tap;
@@ -27,7 +29,7 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Dll, api, unsupported};
-use sake::win::args::{ComObject, DataLength};
+use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::companions::Deed;
@@ -57,8 +59,8 @@ pub static IWICMETADATAQUERYREADER: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
-        Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetContainerFormat", get_metadata_format)),
-        Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetLocation", get_location)),
+        Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetContainerFormat", pure(listings) calls::get_container_format)),
+        Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetLocation", pure(listings) calls::get_location)),
         Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetMetadataByName", get_metadata_by_name)),
         Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetEnumerator", get_enumerator)),
     ],
@@ -218,44 +220,29 @@ fn reader_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> 
     if let Object::Reader(reader) = object(ctx, api, this)? { Ok(reader.clone()) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
 }
 
-/// IWICMetadataQueryReader::GetContainerFormat。
-///
-/// # 契約
-/// - 拒む: 読み手でなければ `End`。書けなければ access violation
-/// - 後: 出力先の NULL は E_INVALIDARG。全体なら入れ物の、塊なら塊の種類の GUID を書いて S_OK @test(sake::guests wicmeta::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-fn get_metadata_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    let source = reader_at(ctx, "IWICMetadataQueryReader::GetContainerFormat", this.0)?.source;
-    let guid = match source.meta.block(source.place) {
-        Some(block) => block.kind.guid(),
-        None => container_guid(source.meta.container),
-    };
-    settled(given(out).and_then(|()| write(ctx, out, &guid)))
+/// 表の行が借りる状態。
+pub(crate) fn listings<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::State<'a> {
+    let process = ctx.process();
+    let (windowscodecs, _, _, env) = ctx.layers();
+    calls::State { listings: windowscodecs, guest: Guest::new(env, process) }
 }
 
-/// IWICMetadataQueryReader::GetLocation。
-///
-/// # 契約
-/// - 拒む: 読み手でなければ `End`。書けなければ access violation
-/// - 後: 数の出力先の NULL は E_INVALIDARG。書く所の NULL は、終わりの 0 を含む数だけを書いて S_OK。足りない所は何も書かずに INSUFFICIENTBUFFER。足りれば居場所と数を書いて S_OK @test(sake::guests wicmeta::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
-fn get_location(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, text, count): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
-    let mut path = reader_at(ctx, "IWICMetadataQueryReader::GetLocation", this.0)?.path;
-    if path.is_empty() {
-        path.push(u16::from(b'/'));
+impl calls::Listings for Windowscodecs {
+    fn located(&self, at: u32) -> Option<calls::Located> {
+        let Some(Object::Reader(reader)) = self.objects.kind_ref(at) else { return None };
+        let source = &reader.source;
+        let format = match source.meta.block(source.place) {
+            Some(block) => block.kind.guid(),
+            None => container_guid(source.meta.container),
+        };
+        Some(calls::Located { format, path: reader.path.clone() })
     }
-    path.push(0);
-    let len = u32::try_from(path.len()).map_err(|_| state("居場所の長さ"))?;
-    settled(given(count).and_then(|()| {
-        if text.get() != 0 {
-            if room.0 < len {
-                return Err(Refusal::InsufficientBuffer.into());
-            }
-            let bytes: Vec<u8> = path.iter().flat_map(|unit| unit.to_le_bytes()).collect();
-            write(ctx, text, &bytes)?;
-        }
-        write(ctx, count, &len.to_le_bytes())
-    }))
+
+    fn rewind(&mut self, at: u32) -> bool {
+        let Some(Object::Names(listing)) = self.objects.kind_mut(at) else { return false };
+        listing.at = 0;
+        true
+    }
 }
 
 /// IWICMetadataQueryReader::GetMetadataByName。
