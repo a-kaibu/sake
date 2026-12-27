@@ -36,8 +36,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: [`State::words`] の逆 @kani(d2d_states_round_trip) @test(sake::guests d2dbegin::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (写すだけ)
     #[must_use]
     pub const fn new([smoothing, text, a, b, c, d, xx, xy, yx, yy, x, y]: [u32; 12]) -> State {
         State { smoothing, text, tags: [a, b, c, d], matrix: [xx, xy, yx, yy, x, y] }
@@ -47,8 +45,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 滑らかさ、文字の滑らかさ、印、変換の順 @kani(d2d_states_round_trip) @test(sake::guests d2dbegin::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (写すだけ)
     #[must_use]
     pub const fn words(&self) -> [u32; 12] {
         let ([a, b, c, d], [xx, xy, yx, yy, x, y]) = (self.tags, self.matrix);
@@ -72,8 +68,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 0 か 1 なら `mode`、他は元のまま。他の値は変わらない @test(sake-d2d1-core state::tests)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     #[must_use]
     pub const fn smoothed(self, mode: u32) -> State {
         if mode > LAST_SMOOTHING { self } else { State { smoothing: mode, ..self } }
@@ -83,8 +77,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 0 から 3 なら `mode`、他は元のまま。他の値は変わらない @test(sake-d2d1-core state::tests)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     #[must_use]
     pub const fn lettered(self, mode: u32) -> State {
         if mode > LAST_TEXT { self } else { State { text: mode, ..self } }
@@ -114,8 +106,6 @@ impl Modes {
     ///
     /// # 契約
     /// - 後: 0 から 4 なら `blend`、他は元のまま。長さの単位は変わらない @kani(d2d_context_modes) @test(sake::guests d2dcontext::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     #[must_use]
     pub const fn blending(self, blend: u32) -> Modes {
         if blend > LAST_BLEND { self } else { Modes { blend, ..self } }
@@ -125,8 +115,6 @@ impl Modes {
     ///
     /// # 契約
     /// - 後: 0 か 1 なら `unit`、他は元のまま。混ぜ方は変わらない @kani(d2d_context_modes) @test(sake::guests d2dcontext::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     #[must_use]
     pub const fn measuring(self, unit: u32) -> Modes {
         if unit > LAST_UNIT { self } else { Modes { unit, ..self } }
@@ -143,8 +131,6 @@ impl Modes {
 ///
 /// # 契約
 /// - 後: 種類が 0 か同じで、形式と透けが 0 か同じなら `true`。種類を頼まずに作った描画先は D2D1_RENDER_TARGET_TYPE_HARDWARE @kani(d2d_supported_targets) @test(sake::guests d2dtarget::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
 pub const fn supports((held, format): (u32, form::Format), [kind, code, alpha]: [u32; 3]) -> bool {
     let held = if held == 0 { HARDWARE } else { held };

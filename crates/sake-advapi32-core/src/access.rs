@@ -46,8 +46,6 @@ impl Mapping {
     ///
     /// # 契約
     /// - 後: 総称の 4 つの旗は消え、立っていた旗の読み替えが足される。他の旗はそのまま @kani(access_masks) @test(sake::guests accesscheck::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 旗はどの値でも
     #[must_use]
     pub const fn map(self, mask: u32) -> u32 {
         let [read, write, execute, all] = GENERIC;
@@ -217,8 +215,6 @@ impl Decision {
     /// # 契約
     /// - 後: MAXIMUM_ALLOWED があれば、残りの求めた権利が `held` にあり `held` が空でなければ `held` の全て。無ければ、
     ///   求めた権利が空でなく `held` にあれば求めた権利。他は [`Decision::DENIED`] @kani(access_decisions) @test(sake::guests accesscheck::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 旗はどの値でも
     #[must_use]
     pub const fn of(Held(held): Held, Desired(desired): Desired) -> Decision {
         let named = desired & !MAXIMUM_ALLOWED;

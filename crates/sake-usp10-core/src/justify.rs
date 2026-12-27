@@ -23,8 +23,6 @@ const ZERO_WIDTH: u16 = 0x40;
 /// # 契約
 /// - 拒む: 字の後ろ (2) と空白 (4) の他の uJustification と、幅の無い印の付いた字は、測っていないので `None`
 /// - 後: 下の四ビットと fZeroWidth で決まる扱い @test(sake::guests uspmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (ビットを見るだけ)
 #[must_use]
 #[flux_rs::spec(fn(u16) -> Option<Weight>)]
 pub const fn weight_of(visible: u16) -> Option<Weight> {
@@ -49,8 +47,6 @@ pub struct Share {
 ///
 /// # 契約
 /// - 後: 0 へ切り捨てた商。`left` が 0 なら 0 @kani(usp10_portions_add_up)
-///
-/// 篩型で絞らない: 幅はどの値でも (割るだけ)
 #[must_use]
 #[flux_rs::spec(fn(Share) -> i32)]
 pub fn portion(share: Share) -> i32 {
@@ -61,9 +57,6 @@ pub fn portion(share: Share) -> i32 {
 ///
 /// # 契約
 /// - 後: 選んだグリフが前から順に [`portion`] を受け、割り切れない分は後ろのグリフが受ける @test(the_whole_change_is_spread) @test(sake::guests uspmath::the_default_host_matches_windows)
-/// - 変える: steps
-///
-/// 篩型で絞らない: 幅はどの値でも (折り返して足す)
 #[flux_rs::spec(fn(&mut [i32], i32, F))]
 fn spread<F: Fn(usize) -> bool>(steps: &mut [i32], extra: i32, taking: F) {
     let mut left = 0i32;
@@ -87,8 +80,6 @@ fn spread<F: Fn(usize) -> bool>(steps: &mut [i32], extra: i32, taking: F) {
 ///
 /// # 契約
 /// - 後: 平均の進みの四分の一を、半分は上へ丸めた値 @test(sake::guests uspmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 幅はどの値でも (割るだけ)
 #[flux_rs::spec(fn(i32) -> i32)]
 fn quarter(average: i32) -> i32 {
     portion(Share { rest: average.saturating_add(2), left: 4 })
@@ -98,8 +89,6 @@ fn quarter(average: i32) -> i32 {
 ///
 /// # 契約
 /// - 後: 頭から `front` 個のうち、扱いが `blank` (空白か) に合う数 @test(the_whole_change_is_spread)
-///
-/// 篩型で絞らない: 数はどの値でも (数えるだけ)
 #[flux_rs::spec(fn(&[Weight], usize, bool) -> i32)]
 fn counted(weights: &[Weight], front: usize, blank: bool) -> i32 {
     let mut count = 0i32;
@@ -115,8 +104,6 @@ fn counted(weights: &[Weight], front: usize, blank: bool) -> i32 {
 ///
 /// # 契約
 /// - 後: 頭から `front` 個の進みの和を、数で 0 へ切り捨てて割った値。数えるグリフが無ければ 0 @test(sake::guests uspmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 幅はどの値でも (足して割るだけ)
 #[flux_rs::spec(fn(&[Weight], &[i32], usize) -> i32)]
 fn average(weights: &[Weight], steps: &[i32], front: usize) -> i32 {
     let (mut total, mut count) = (0i32, 0i32);
@@ -136,8 +123,6 @@ fn average(weights: &[Weight], steps: &[i32], front: usize) -> i32 {
 ///
 /// # 契約
 /// - 後: 一つだけのグリフはそのまま。他は進みの和が `extra` だけ変わる @test(the_whole_change_is_spread) @test(sake::guests uspmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 幅はどの値でも (足して割るだけ)
 #[must_use]
 #[flux_rs::spec(fn(&[Weight], &[i32], i32) -> Vec<i32>)]
 pub fn justified(weights: &[Weight], steps: &[i32], extra: i32) -> Vec<i32> {

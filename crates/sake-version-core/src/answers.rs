@@ -7,8 +7,6 @@ pub const MEASURED_SMALL: u32 = 64;
 ///
 /// # 契約
 /// - 後: `len` の 2 倍 + 4 (len が 65535 以下ならあふれない) @kani(version_full_size)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[must_use]
 #[flux_rs::sig(fn(u32) -> u32{v: v >= 4})]
 pub const fn full_size(len: u32) -> u32 {
@@ -19,8 +17,6 @@ pub const fn full_size(len: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: A 版で 64 バイト以下なら真 (guest/krkrpaths.golden の small)、他は偽 (縮め方を測っていないので止める) @kani(version_wide_answers)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::sig(fn(bool[@ansi], u32[@size]) -> bool[ansi && size <= 64])]
 pub const fn measured_short(ansi: bool, size: u32) -> bool {
@@ -32,8 +28,6 @@ pub const fn measured_short(ansi: bool, size: u32) -> bool {
 /// # 契約
 /// - 拒む: 0x80 以上の文字は `None`
 /// - 後: 0x7F 以下の文字はその下位のバイト @kani(version_wide_answers)
-///
-/// 篩型で絞らない: 文字はどの値でも (比べるだけ)
 #[must_use]
 pub const fn ascii_unit(unit: u16) -> Option<u8> {
     let [low, high] = unit.to_le_bytes();

@@ -26,8 +26,6 @@ const ALIGN: u32 = 16;
 /// # 契約
 /// - 拒む: 32 ビットに収まらなければ `None`
 /// - 後: 行列の大きさの和に境の分を足したもの @test(a_block_holds_the_aligned_matrices)
-///
-/// 篩型で絞らない: どの個数でも (収まらなければ拒む)
 #[must_use]
 pub const fn block_bytes(capacity: u32) -> Option<u32> {
     Stride { base: ALIGN, step: ENTRY_BYTES }.checked(capacity)
@@ -38,8 +36,6 @@ pub const fn block_bytes(capacity: u32) -> Option<u32> {
 /// # 契約
 /// - 拒む: 32 ビットに収まらなければ `None`
 /// - 後: `block` 以上の最も小さい 16 の倍数 @test(a_block_holds_the_aligned_matrices)
-///
-/// 篩型で絞らない: どの番地でも (収まらなければ拒む)
 #[must_use]
 pub const fn aligned(block: u32) -> Option<u32> {
     block.checked_next_multiple_of(ALIGN)
@@ -66,8 +62,6 @@ impl Levels {
     /// # 契約
     /// - 拒む: 段か倍の容量が 32 ビットで表せなければ `None`
     /// - 後: 段は一つ増え、段は容量より小さい @test(the_stack_grows_by_doubling_and_never_shrinks) @kani(d3dx_stack_levels)
-    ///
-    /// 篩型で絞らない: どの値でも (表せなければ拒む)
     #[must_use]
     pub fn pushed(self) -> Option<Levels> {
         let depth = self.depth.checked_add(1)?;
@@ -79,8 +73,6 @@ impl Levels {
     ///
     /// # 契約
     /// - 後: 段は一つ減り (底は 0 のまま)、容量は変わらない @test(the_stack_grows_by_doubling_and_never_shrinks) @kani(d3dx_stack_levels)
-    ///
-    /// 篩型で絞らない: どの値でも (引くだけ)
     #[must_use]
     pub const fn popped(self) -> Levels {
         Levels { depth: self.depth.saturating_sub(1), capacity: self.capacity }
@@ -100,8 +92,6 @@ pub enum Side {
 ///
 /// # 契約
 /// - 後: [`Side::After`] は `top × given`、[`Side::Local`] は `given × top` @test(the_local_side_is_the_other_order) @test(sake::guests d3dxstack::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも (掛けるだけ)
 pub fn composed(top: &Matrix, given: &Matrix, side: Side) -> Matrix {
     match side {
         Side::After => multiply(top, given),

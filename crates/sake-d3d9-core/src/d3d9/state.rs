@@ -132,8 +132,6 @@ impl Layout {
     ///
     /// # 契約
     /// - 後: [`Layout::from_words`] の逆 @kani(d3d9_layout_round_trip)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (並べるだけ)
     #[must_use]
     pub const fn words(self) -> [u32; 3] {
         match self {
@@ -148,8 +146,6 @@ impl Layout {
     /// # 契約
     /// - 拒む: [`Layout::words`] の作らない語なら `None`
     /// - 後: [`Layout::words`] の逆 @kani(d3d9_layout_round_trip)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (作らない語は拒む)
     #[must_use]
     pub const fn from_words(words: [u32; 3]) -> Option<Self> {
         match words {
@@ -164,8 +160,6 @@ impl Layout {
     ///
     /// # 契約
     /// - 後: 据えた形か、宣言と同じ並びの形。無ければ 0 @test(sake::guests d3d9own::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 形はどの値でも (写すだけ)
     #[must_use]
     pub const fn form(self) -> u32 {
         match self {
@@ -196,8 +190,6 @@ impl Words {
     ///
     /// # 契約
     /// - 後: 全ての語 @test(sake::guests d3d9param::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (貸すだけ)
     #[must_use]
     pub fn all(&self) -> &[u32] {
         match self {
@@ -210,8 +202,6 @@ impl Words {
 impl From<u32> for Words {
     /// # 契約
     /// - 後: 一語の値 @test(sake::guests d3d9state::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (包むだけ)
     fn from(word: u32) -> Self {
         Words::One(word)
     }
@@ -220,8 +210,6 @@ impl From<u32> for Words {
 impl From<&[u32]> for Words {
     /// # 契約
     /// - 後: `words` の写し @test(sake::guests d3d9param::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (写すだけ)
     fn from(words: &[u32]) -> Self {
         match words {
             [word] => Words::One(*word),
@@ -234,8 +222,6 @@ impl From<&[u32]> for Words {
 ///
 /// # 契約
 /// - 後: 種類の範囲のどれかに `number` が入れば真。無い種類は偽 @test(sake::guests d3d9block::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn listed(lists: &[&[(u32, u32)]], kind: u32, number: u32) -> bool {
     host_len(kind).checked_sub(1).and_then(|at| lists.get(at)).is_some_and(|ranges| ranges.iter().any(|(from, to)| *from <= number && number < *to))
 }
@@ -245,8 +231,6 @@ impl Key {
     ///
     /// # 契約
     /// - 後: 描画の状態・段の状態・標本の取り方は最初の値の表に在れば、他の番号は使える範囲に在れば真 @test(sake::guests d3d9state::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn known(self) -> bool {
         match self {
@@ -268,8 +252,6 @@ impl Key {
     ///
     /// # 契約
     /// - 後: 描画の状態・段の状態・標本の取り方は最初の値を読めた番号なら、他はいつも真 @test(sake::guests d3d9state::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn readable(self) -> bool {
         !matches!(self, Key::Render(_) | Key::Stage(..) | Key::Sampler(..)) || self.initial().is_some()
@@ -280,8 +262,6 @@ impl Key {
     /// # 契約
     /// - 拒む: 最初の値の無い状態 (視野・切り取りの矩形・光) と、実機が読みを断る番号なら `None`
     /// - 後: 実機の最初の値 @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9param::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     fn initial(self) -> Option<&'static [u32]> {
         match self {
             Key::Render(state) => RENDER_STATES.get(host_len(state))?.as_ref().map(std::slice::from_ref),
@@ -302,8 +282,6 @@ impl Key {
     ///
     /// # 契約
     /// - 後: 全て (1) は実機の触れる全ての状態、画素 (2) は画素の描画の状態・段の状態・標本の取り方・画素シェーダーとその定数、頂点 (3) は頂点の描画の状態・段の状態・標本の取り方・光・面の分け方・流れの割合・宣言・頂点シェーダーとその定数。他の種類は何も覚えない @test(sake::guests d3d9block::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn covered(self, kind: u32) -> bool {
         match self {
@@ -322,8 +300,6 @@ impl Key {
     ///
     /// # 契約
     /// - 後: 128 番からの浮動小数点の定数なら 128 番前の定数、他は自身 @test(sake::guests d3d9block::the_default_host_matches_windows) @kani(d3d9_block_sources)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (引くだけ)
     #[must_use]
     pub const fn first_source(self) -> Self {
         match self {
@@ -338,8 +314,6 @@ impl Key {
     /// # 契約
     /// - 拒む: オブジェクトを持つ状態でないか、NULL なら `None`
     /// - 後: 初めの語 @test(sake::guests d3d9state::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (写すだけ)
     #[must_use]
     pub fn held(self, words: &Words) -> Option<u32> {
         match self {
@@ -357,8 +331,6 @@ pub type Values = BTreeMap<Key, Words>;
 ///
 /// # 契約
 /// - 後: 据えたテクスチャ・頂点とインデックスのバッファ・頂点の宣言の番地 @test(sake::guests d3d9state::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (写すだけ)
 #[must_use]
 pub fn objects_in(values: &Values) -> Vec<u32> {
     let mut found = Vec::new();
@@ -393,8 +365,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 何も設定せず、何も据えず、視野と切り取りの矩形は描く先の全体で、場面の外 @test(sake::guests d3d9param::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (覚えるだけ)
     #[must_use]
     pub fn new(depth: bool, width: u32, height: u32) -> Self {
         let mut state = State { depth, values: Values::new(), recording: None, scene: false, drew: false };
@@ -406,9 +376,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 視野は左上から描く先の大きさで奥行き 0 から 1、切り取りの矩形は描く先の全体 @test(sake::guests d3d9param::the_default_host_matches_windows) @test(sake::guests d3d9frame::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, u32, u32))]
     pub fn fit(&mut self, width: u32, height: u32) {
         self.values.insert(Key::Viewport, [0, 0, width, height, 0, ONE].as_slice().into());
@@ -420,8 +387,6 @@ impl State {
     /// # 契約
     /// - 拒む: 据えていない光と、実機が読みを断る番号なら `None`
     /// - 後: 据えた値か、最初の値。深度の面を持つ装置の D3DRS_ZENABLE の最初の値は D3DZB_TRUE @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9reset::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn value(&self, key: Key) -> Option<&[u32]> {
         match self.values.get(&key) {
@@ -436,8 +401,6 @@ impl State {
     /// # 契約
     /// - 拒む: [`State::value`] が無ければ `None`
     /// - 後: 今の値の初めの語 @test(sake::guests d3d9draw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn word(&self, key: Key) -> Option<u32> {
         self.value(key)?.first().copied()
@@ -448,8 +411,6 @@ impl State {
     /// # 契約
     /// - 拒む: [`State::value`] が無いか、`N` 語でなければ `None`
     /// - 後: 今の値の全ての語 @test(sake::guests d3d9param::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn words<const N: usize>(&self, key: Key) -> Option<[u32; N]> {
         self.value(key)?.try_into().ok()
@@ -460,8 +421,6 @@ impl State {
     /// # 契約
     /// - 拒む: 据えていなければ `None`
     /// - 後: 最後に据えたオブジェクトの番地 @test(sake::guests d3d9state::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn bound(&self, key: Key) -> Option<u32> {
         self.values.get(&key).and_then(|words| key.held(words))
@@ -494,8 +453,6 @@ impl State {
     /// # 契約
     /// - 拒む: 状態のブロックを記録していれば `None` (覚え方を測っていない)
     /// - 後: 場面の中か、場面の中で描いたことがあれば真 @test(sake::guests d3d9view::the_default_host_matches_windows) @test(sake::guests d3d9state::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     #[flux_rs::spec(fn(&mut Self) -> Option<bool>)]
     #[must_use]
     pub const fn admit(&mut self) -> Option<bool> {
@@ -510,9 +467,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 値が置かれ、前に置いてあった値の持っていたオブジェクト @test(sake::guests d3d9block::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号と語はどの値でも (表に置くだけ)
     #[flux_rs::spec(fn(&mut Self, Key, Words) -> Option<u32>)]
     #[must_use]
     pub fn put(&mut self, key: Key, words: Words) -> Option<u32> {
@@ -524,9 +478,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: 据えた値が無く、前の値の持っていたオブジェクト @test(sake::guests d3d9block::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表から外すだけ)
     #[flux_rs::spec(fn(&mut Self, Key) -> Option<u32>)]
     #[must_use]
     pub fn clear(&mut self, key: Key) -> Option<u32> {

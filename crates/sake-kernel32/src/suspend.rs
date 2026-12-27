@@ -19,8 +19,9 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::Handle;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::priority::{Aimed, SUSPEND_RESUME, aimed};
-use sake::win::kernel32::seh::context::{CONTEXT_I386, encode, part};
+use crate::priority::{Aimed, SUSPEND_RESUME, aimed};
+use crate::seh::context::{CONTEXT_I386, part};
+use sake::win::kernel32::seh::context::encode;
 use sake::win::{Reply, state};
 
 /// 他のスレッドを止める関数の表。

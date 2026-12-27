@@ -29,8 +29,8 @@ pub(in crate::win) use self::fault::violation;
 pub mod gui;
 pub use sake_raster::geom;
 pub use sake_raster::division;
-mod exports;
-mod fault;
+pub mod exports;
+pub mod fault;
 mod flat;
 pub mod float;
 mod gates;
@@ -40,7 +40,7 @@ pub mod ntdll;
 pub mod ole32;
 pub mod kernel32;
 pub mod handles;
-mod modules;
+pub mod modules;
 mod launch;
 pub mod leaf;
 pub mod series;
@@ -55,8 +55,8 @@ pub mod records;
 pub use self::records::Lifespan;
 pub mod resources;
 pub mod report;
-mod security;
-mod stack;
+pub mod security;
+pub mod stack;
 mod teb;
 mod threads;
 mod tls;
@@ -293,7 +293,7 @@ pub struct Core {
     pub(in crate::win) peb: Va,
     /// 実行ファイルのヘッダのスタックの大きさ。
     #[save(15)]
-    pub(in crate::win) stack: crate::pe::StackSizes,
+    pub stack: crate::pe::StackSizes,
     #[save(16)]
     pub(in crate::win) exit: Option<u32>,
     #[save(17)]

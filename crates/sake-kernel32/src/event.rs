@@ -13,7 +13,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::{Handle, Object, Signal};
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::named::{self, Recipe, mode};
+use crate::named::{Recipe, mode};
 use sake::win::kernel32::rights::Kind;
 
 /// 関数の表。
@@ -40,7 +40,7 @@ pub static APIS: [Api; 9] = [
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32, Bool32, TextIn<Ansi>)) -> Result<Reply, End>)]
 fn create_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, name): (Va, Bool32, Bool32, TextIn<Ansi>)) -> Result<Reply, End> {
-    named::create_whole(ctx, "CreateEventA", (security, name.into()), Recipe::Event { mode: mode(manual.0 != 0), set: initial.0 != 0 })
+    crate::named::create_whole(ctx, "CreateEventA", (security, name.into()), Recipe::Event { mode: mode(manual.0 != 0), set: initial.0 != 0 })
 }
 
 /// `CreateEventW`。
@@ -54,7 +54,7 @@ fn create_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, n
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32, Bool32, TextIn<Wide>)) -> Result<Reply, End>)]
 fn create_event_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, name): (Va, Bool32, Bool32, TextIn<Wide>)) -> Result<Reply, End> {
-    named::create_whole(ctx, "CreateEventW", (security, name.into()), Recipe::Event { mode: mode(manual.0 != 0), set: initial.0 != 0 })
+    crate::named::create_whole(ctx, "CreateEventW", (security, name.into()), Recipe::Event { mode: mode(manual.0 != 0), set: initial.0 != 0 })
 }
 
 /// CreateEventEx の旗 `flags` の、初めの状態。
@@ -80,7 +80,7 @@ const fn flagged(flags: u32) -> Option<Recipe> {
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, TextIn<Ansi>, Flags, AccessMask)) -> Result<Reply, End>)]
 fn create_event_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, access): (Va, TextIn<Ansi>, Flags, AccessMask)) -> Result<Reply, End> {
     let Some(recipe) = flagged(flags.0) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
-    named::create(ctx, "CreateEventExA", (security, name.into()), recipe, access)
+    crate::named::create(ctx, "CreateEventExA", (security, name.into()), recipe, access)
 }
 
 /// `CreateEventExW`。
@@ -95,7 +95,7 @@ fn create_event_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, ac
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, TextIn<Wide>, Flags, AccessMask)) -> Result<Reply, End>)]
 fn create_event_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, access): (Va, TextIn<Wide>, Flags, AccessMask)) -> Result<Reply, End> {
     let Some(recipe) = flagged(flags.0) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
-    named::create(ctx, "CreateEventExW", (security, name.into()), recipe, access)
+    crate::named::create(ctx, "CreateEventExW", (security, name.into()), recipe, access)
 }
 
 /// `OpenEventA`。
@@ -109,7 +109,7 @@ fn create_event_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, ac
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, TextIn<Ansi>)) -> Result<Reply, End>)]
 fn open_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, TextIn<Ansi>)) -> Result<Reply, End> {
-    named::open(ctx, "OpenEventA", Kind::Event, (access, inherit, name.into()))
+    crate::named::open(ctx, "OpenEventA", Kind::Event, (access, inherit, name.into()))
 }
 
 /// `OpenEventW`。
@@ -123,7 +123,7 @@ fn open_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (Acces
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, TextIn<Wide>)) -> Result<Reply, End>)]
 fn open_event_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, TextIn<Wide>)) -> Result<Reply, End> {
-    named::open(ctx, "OpenEventW", Kind::Event, (access, inherit, name.into()))
+    crate::named::open(ctx, "OpenEventW", Kind::Event, (access, inherit, name.into()))
 }
 
 /// `SetEvent`。

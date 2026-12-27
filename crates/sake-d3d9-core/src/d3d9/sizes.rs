@@ -18,8 +18,6 @@ impl Array {
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `None`
     /// - 後: `base + index * stride` @test(an_element_is_where_wide_arithmetic_puts_it)
-    ///
-    /// 篩型で絞らない: どの値でも (収まらなければ拒む)
     #[must_use]
     pub const fn at(self, index: u32) -> Option<u32> {
         match index.checked_mul(self.stride) {
@@ -33,8 +31,6 @@ impl Array {
 ///
 /// # 契約
 /// - 後: `count * 4` を `u32::MAX` で止めた値 @test(words_take_four_bytes_each)
-///
-/// 篩型で絞らない: どの値でも (収まらなければ最大の値)
 #[must_use]
 pub const fn dword_bytes(count: u32) -> u32 {
     count.saturating_mul(4)
@@ -64,8 +60,6 @@ impl Registers {
     /// # 契約
     /// - 拒む: 範囲が並びの外へ出れば `None`
     /// - 後: 終わりの番号 (含まない) @test(a_span_ends_inside_the_registers)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     #[must_use]
     pub fn end(self, span: Span) -> Option<u32> {
         span.first.checked_add(span.count).filter(|end| *end <= self.count)
@@ -75,8 +69,6 @@ impl Registers {
     ///
     /// # 契約
     /// - 後: `count * width` を `u32::MAX` で止めた値 @test(a_span_ends_inside_the_registers)
-    ///
-    /// 篩型で絞らない: どの値でも (収まらなければ最大の値)
     #[must_use]
     pub const fn words(self, count: u32) -> u32 {
         count.saturating_mul(self.width)
@@ -87,8 +79,6 @@ impl Registers {
 ///
 /// # 契約
 /// - 後: 全ての和を `u64::MAX` で止めた値 @test(the_total_is_the_sum)
-///
-/// 篩型で絞らない: どの値でも (収まらなければ最大の値)
 pub fn total(lengths: impl IntoIterator<Item = u32>) -> u64 {
     lengths.into_iter().fold(0, |sum, length| sum.saturating_add(u64::from(length)))
 }
@@ -104,8 +94,6 @@ pub const MOST_MEMORY: u64 = 0xFFF0_0000;
 ///
 /// # 契約
 /// - 後: 装置のメモリから `used` を引いた量に最も近い 1 MiB の倍数。32 ビットに収まらなければ収まる最大の倍数 @test(the_memory_left_is_a_whole_step) @kani(d3d9_texture_memory)
-///
-/// 篩型で絞らない: 量はどの値でも (装置のメモリより多ければ 0)
 #[must_use]
 pub fn texture_memory_left(used: u64) -> u32 {
     let left = TEXTURE_MEMORY.saturating_sub(used).saturating_add(MEMORY_STEP / 2);
@@ -133,8 +121,6 @@ pub fn identity_ramp() -> Box<[u32]> {
 ///
 /// # 契約
 /// - 後: 31・32・0x8000001f・0x80000020・220 なら真 @test(only_the_measured_versions_are_known) @kani(d3d9_versions)
-///
-/// 篩型で絞らない: 版はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn known_version(version: u32) -> bool {
     matches!(version & 0x7FFF_FFFF, 31 | 32) || version == 220

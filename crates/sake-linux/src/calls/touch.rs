@@ -47,10 +47,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 読めなければ EFAULT、マイクロ秒が 1 秒以上なら EINVAL
     /// - 後: 二つの組。`at` が 0 なら、どちらも今 @test(touching_matches_linux)
-    /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Address, Layout) -> Result<[Pair; 2], Failure>)]
     fn pairs(&mut self, at: Address, layout: Layout) -> Result<[Pair; 2], Failure> {
         let shape = match layout {
@@ -77,10 +74,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 時刻か名前に触れられなければ EFAULT、知らない旗か、1 秒以上のナノ秒なら EINVAL、無いか変えられなければその理由。`AT_EMPTY_PATH` の空の名前は扱わない使い方
     /// - 後: 名前の指すもの、名前の番地が 0 なら記述子そのものの時刻が、`at` の通り @test(touching_matches_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, Address, Address, u32, Layout) -> Result<u64, Failure>)]
     pub(super) fn touch(&mut self, from: u32, name: Address, at: Address, flags: u32, layout: Layout) -> Result<u64, Failure> {
         let pairs = self.pairs(at, layout)?;

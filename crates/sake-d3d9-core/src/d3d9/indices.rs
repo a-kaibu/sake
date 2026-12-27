@@ -33,8 +33,6 @@ impl Chosen {
     /// # 契約
     /// - 拒む: 番号が無いか、足した番号が 32 ビットの符号の無い数にならなければ `None`
     /// - 後: 並びの順の番号 @test(sake::guests d3d9copy::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: バイトと足す数はどの値でも (収まらなければ拒む)
     #[must_use]
     pub fn new(bytes: &[u8], width: Width, base: i32) -> Option<Self> {
         let numbers = width.numbers(bytes).into_iter().map(|number| number.checked_add_signed(base)).collect::<Option<Vec<u32>>>()?;
@@ -47,8 +45,6 @@ impl Chosen {
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `None`
     /// - 後: 一番小さい番号の頂点の始まりから、一番大きい番号の頂点の終わりまで @test(the_chosen_vertices_are_the_indexed_ones)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (収まらなければ拒む)
     #[must_use]
     pub const fn span(&self, stride: u32) -> Option<(u32, u32)> {
         let (Some(from), Some(past)) = (self.least.checked_mul(stride), self.most.checked_add(1)) else { return None };
@@ -63,8 +59,6 @@ impl Chosen {
     /// # 契約
     /// - 拒む: [`Chosen::span`] が無いか、読んでよい範囲か 32 ビットの番地を越えれば [`Miss::Outside`]
     /// - 後: [`Chosen::span`] の範囲の番地と長さ @test(the_chosen_vertices_are_the_indexed_ones)
-    ///
-    /// 篩型で絞らない: 番地と大きさはどの値でも (収まらなければ拒む)
     pub fn window(&self, source: Source) -> Result<Window, Miss> {
         let (skip, end) = self.span(source.stride).ok_or(Miss::Outside)?;
         if source.room.is_some_and(|room| end > room) {
@@ -81,8 +75,6 @@ impl Chosen {
     /// # 契約
     /// - 拒む: `pool` が範囲より短ければ `None`
     /// - 後: 使う番号ごとの一つの頂点のバイト列と、並びの順のその位置 @test(the_chosen_vertices_are_the_indexed_ones)
-    ///
-    /// 篩型で絞らない: バイトはどの値でも (写すだけ)
     #[must_use]
     pub fn shared(&self, pool: &[u8], stride: u32) -> Option<Shared> {
         let stride = host_len(stride);

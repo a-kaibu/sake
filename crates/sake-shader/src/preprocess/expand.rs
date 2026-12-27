@@ -80,10 +80,7 @@ impl Expander {
     /// # 契約
     /// - 拒む: 取り込みが要れば [`Stop::Open`]、終わらない展開なら [`Stop::Refused`]
     /// - 後: 展開し終えた字句。引数の中の行の終わりは読み飛ばす @test(sake::guests d3dpremac::the_default_host_matches_windows)
-    /// - 変える: self, state
     /// - 失敗: 変えうる self, state — 途中で止まった展開は続けない
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self, &mut State) -> Result<Read, Stop>)]
     pub fn next(&mut self, state: &mut State) -> Result<Read, Stop> {
         loop {
@@ -120,10 +117,6 @@ impl Expander {
     /// # 契約
     /// - 拒む: 指令が止まれば [`Stop`]
     /// - 後: `defined` の後ろの名前に使う @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    /// - 変える: self, state
-    /// - 失敗: 変えうる self, state — 指令の途中で止まる
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self, &mut State) -> Result<Token, Stop>)]
     pub(super) fn raw(&mut self, state: &mut State) -> Result<Token, Stop> {
         match self.again() {
@@ -137,10 +130,7 @@ impl Expander {
     /// # 契約
     /// - 拒む: 終わらない展開なら [`Stop::Refused`]
     /// - 後: 集めている呼び出しが無ければ、その字句 @test(sake::guests d3dpremac::the_default_host_matches_windows)
-    /// - 変える: self, state
     /// - 失敗: 変えうる self, state — 途中で止まった展開は続けない
-    ///
-    /// 篩型で絞らない: 字句はどの値でも
     #[flux_rs::spec(fn(&mut Self, &mut State, Option<Token>) -> Result<Option<Token>, Stop>)]
     fn deliver(&mut self, state: &mut State, ready: Option<Token>) -> Result<Option<Token>, Stop> {
         let mut ready = ready;
@@ -182,10 +172,6 @@ impl Expander {
     /// # 契約
     /// - 拒む: 指令が止まれば [`Stop`]
     /// - 後: 展開の途中なら、取りやめるときのために控える。誤りで止まれば、集めている呼び出しも終わらなかった誤りにする @test(sake::guests d3dpremac::the_default_host_matches_windows)
-    /// - 変える: self, state
-    /// - 失敗: 変えうる self, state — 指令の途中で止まる
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self, &mut State) -> Result<Token, Stop>)]
     fn source(&mut self, state: &mut State) -> Result<Token, Stop> {
         self.made = false;
@@ -209,10 +195,7 @@ impl Expander {
     /// # 契約
     /// - 拒む: 終わらない展開なら [`Stop::Refused`]
     /// - 後: そのまま渡す字句。展開を始めたら `None`。`#if` の式の `defined` も、そのまま渡す @test(sake::guests d3dpremac::the_default_host_matches_windows)
-    /// - 変える: self, state
     /// - 失敗: 変えうる self, state — 途中で止まった展開は続けない
-    ///
-    /// 篩型で絞らない: 字句はどの値でも
     #[flux_rs::spec(fn(&mut Self, &mut State, Token) -> Result<Option<Token>, Stop>)]
     fn word(&mut self, state: &mut State, token: Token) -> Result<Option<Token>, Stop> {
         if self.asking && state.sources.bytes(token.text) == b"defined" {
@@ -257,9 +240,6 @@ impl Expander {
     ///
     /// # 契約
     /// - 後: 読んだ `(` が展開の結果のものかは self.made に残る。元のソースでは空白だけを挟める @test(sake::guests d3dpremac::the_default_host_matches_windows)
-    /// - 変える: self, state
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self, &mut State) -> Opening)]
     fn open(&mut self, state: &mut State) -> Opening {
         if let Some(next) = self.peek() {
@@ -284,9 +264,6 @@ impl Expander {
     /// # 契約
     /// - 拒む: 集めていなければ `None`
     /// - 後: 内側から順に X1515 を足して、一番外の名前。終わりの字句は、もう一度読まれる @test(sake::guests d3dpremac::the_default_host_matches_windows)
-    /// - 変える: self, state
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self, &mut State) -> Option<Token>)]
     fn cut_short(&mut self, state: &mut State) -> Option<Token> {
         let mut outer = None;
@@ -302,9 +279,6 @@ impl Expander {
     ///
     /// # 契約
     /// - 後: 内側から順に X1516 を足して、一番外の名前 @test(sake::guests d3dpremac::the_default_host_matches_windows)
-    /// - 変える: self, state
-    ///
-    /// 篩型で絞らない: 字句はどの値でも
     #[flux_rs::spec(fn(&mut Self, &mut State, Token) -> Token)]
     fn abort(&mut self, state: &mut State, name: Token) -> Token {
         let mut outer = name;
@@ -320,9 +294,6 @@ impl Expander {
     ///
     /// # 契約
     /// - 後: 名前の位置の X1516 の文 @test(sake::guests d3dpremac::the_default_host_matches_windows)
-    /// - 変える: state.errors
-    ///
-    /// 篩型で絞らない: 字句はどの値でも
     #[flux_rs::spec(fn(&mut State, &Token))]
     fn miscounted(state: &mut State, name: &Token) {
         let text = state.sources.bytes(name.text).to_vec();
@@ -334,10 +305,7 @@ impl Expander {
     /// # 契約
     /// - 拒む: 終わらない展開なら [`Stop::Refused`]
     /// - 後: 呼び出しが終わって名前だけが残れば、その名前。括弧はどの種類でも閉じ合う。外側で閉じる括弧は呼び出しを終え、`)` でなければ読み直す @test(sake::guests d3dpremac::the_default_host_matches_windows)
-    /// - 変える: self, state
     /// - 失敗: 変えうる self, state — 途中で止まった展開は続けない
-    ///
-    /// 篩型で絞らない: 字句はどの値でも
     #[flux_rs::spec(fn(&mut Self, &mut State, Token) -> Result<Option<Token>, Stop>)]
     fn collect(&mut self, state: &mut State, token: Token) -> Result<Option<Token>, Stop> {
         let mark = if token.kind == Kind::Mark { state.sources.bytes(token.text) } else { b"" };
@@ -369,10 +337,7 @@ impl Expander {
     /// # 契約
     /// - 拒む: 終わらない展開なら [`Stop::Refused`]
     /// - 後: 数が違うか空の引数があれば、囲む呼び出しも失敗させて、一番外の名前。終わらない展開になるマクロなら、読んだ元のソースの字句を戻して、名前だけ @test(sake::guests d3dpremac::the_default_host_matches_windows)
-    /// - 変える: self, state
     /// - 失敗: 変えうる self, state — 途中で止まった展開は続けない
-    ///
-    /// 篩型で絞らない: 位置は閉じる括弧のもの
     #[flux_rs::spec(fn(&mut Self, &mut State, Place) -> Result<Option<Token>, Stop>)]
     fn finish(&mut self, state: &mut State, close: Place) -> Result<Option<Token>, Stop> {
         let Some(call) = self.calls.pop() else { return Ok(None) };
@@ -399,10 +364,7 @@ impl Expander {
     /// # 契約
     /// - 拒む: 字句が増えすぎれば [`Stop::Refused`]
     /// - 後: 結果を、位置 `place` の読み直す字句に足す @test(sake::guests d3dpremac::the_default_host_matches_windows)
-    /// - 変える: self, state
     /// - 失敗: 変えうる self, state — 途中で止まった展開は続けない
-    ///
-    /// 篩型で絞らない: 引数の数は確かめてある
     #[flux_rs::spec(fn(&mut Self, &mut State, &Macro, Token, Place, &[Vec<Token>]) -> Result<(), Stop>)]
     fn expand(&mut self, state: &mut State, target: &Macro, name: Token, place: Place, arguments: &[Vec<Token>]) -> Result<(), Stop> {
         if self.calls.is_empty() {
@@ -422,10 +384,7 @@ impl Expander {
     /// # 契約
     /// - 拒む: 字句が増えすぎれば [`Stop::Refused`]
     /// - 後: 引数の無いマクロでは `#` も `##` もただの字句。先頭と最後の `##` と、字句の残らなかったつなぎの後ろの `##` はそのまま残し、最後の `#` は消える @test(sake::guests d3dpremac::the_default_host_matches_windows)
-    /// - 変える: state
     /// - 失敗: 変えうる state — 途中で止まった展開は続けない
-    ///
-    /// 篩型で絞らない: 引数の数は確かめてある
     #[flux_rs::spec(fn(&mut State, &Macro, &[Vec<Token>]) -> Result<Vec<Token>, Stop>)]
     fn substitute(state: &mut State, target: &Macro, arguments: &[Vec<Token>]) -> Result<Vec<Token>, Stop> {
         let own = |token: Token| Token { join: Join::Expanded, ..token };
@@ -472,9 +431,6 @@ impl Expander {
     ///
     /// # 契約
     /// - 後: つなげた文字を切った字句と、`made` の残り。`out` の最後の字句は除く @test(sake::guests d3dpremac::the_default_host_matches_windows)
-    /// - 変える: state, out
-    ///
-    /// 篩型で絞らない: 字句はどの値でも
     #[flux_rs::spec(fn(&mut State, &mut Vec<Token>, Vec<Token>) -> Vec<Token>)]
     fn join(state: &mut State, out: &mut Vec<Token>, made: Vec<Token>) -> Vec<Token> {
         let (Some(left), Some(right)) = (out.pop(), made.first()) else { return made };
@@ -491,9 +447,6 @@ impl Call {
     ///
     /// # 契約
     /// - 後: 名前の違うソースの字句の位置 @test(sake::guests d3dpreinc::the_default_host_matches_windows)
-    /// - 変える: self.place
-    ///
-    /// 篩型で絞らない: 字句はどの値でも
     #[flux_rs::spec(fn(&mut Self, &Token))]
     fn follow(&mut self, token: &Token) {
         if token.place.name != self.place.name {
@@ -506,8 +459,6 @@ impl Call {
 ///
 /// # 契約
 /// - 後: 間のある字句と、展開した字句の前後に空白 1 つ。`"` と、文字列の中の `\` には `\` を付ける @test(sake::guests d3dpremac::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 字句はどの値でも
 fn quote(state: &State, tokens: &[Token]) -> Vec<u8> {
     let (mut text, mut before) = (vec![b'"'], None);
     for token in tokens {

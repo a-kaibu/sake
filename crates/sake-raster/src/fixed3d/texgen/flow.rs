@@ -38,8 +38,6 @@ pub(in crate::fixed3d) struct Course {
 ///
 /// # 契約
 /// - 後: 位置や法線から作る段は 3 語、行列のある段はその数、他は組のまま @test(sake::guests d3d8process::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 作り方はどれでも (表を引くだけ)
 fn piece(stage: &Coordinates, layout: Layout) -> Piece {
     let Coordinates { set, origin, transform } = *stage;
     match (origin, transform) {
@@ -58,8 +56,6 @@ impl Piece {
     /// # 契約
     /// - 拒む: 作る座標なら `None`
     /// - 後: 無い組は初めの組 @test(sake::guests d3d8process::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 組の番号はどの値でも (写すだけ)
     const fn source(&self) -> Option<u32> {
         match self {
             Piece::Set(set) | Piece::Moved { set, .. } => Some(*set),
@@ -80,8 +76,6 @@ impl Piece {
     ///
     /// # 契約
     /// - 後: 組のままなら組の数 @test(sake::guests d3d8process::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語の数はどの値でも (写すだけ)
     const fn count(&self, layout: Layout) -> u32 {
         match self {
             Piece::Set(set) => layout.count(*set),
@@ -135,8 +129,6 @@ impl Course {
     ///
     /// # 契約
     /// - 後: 並びの順の語 @test(sake::guests d3d8process::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (無い語は並べない)
     pub(in crate::fixed3d) fn words(&self, sets: &[&[u32]], tail: &[u32], seen: &Seen) -> Vec<u32> {
         let mut words = Vec::with_capacity(16);
         let bits = |row: [f32; 4], count: u32| row.into_iter().take(host_len(count)).map(f32::to_bits);
@@ -160,8 +152,6 @@ impl Course {
 ///
 /// # 契約
 /// - 後: 組の値、1、残りは 0 @test(sake::guests d3d8process::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも
 fn row(set: &[u32]) -> [f32; 4] {
     let mut row = [0.0; 4];
     row.iter_mut().zip(set.iter().map(|word| f32::from_bits(*word)).chain([1.0])).for_each(|(value, given)| *value = given);

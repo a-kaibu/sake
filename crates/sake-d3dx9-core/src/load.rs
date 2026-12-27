@@ -5,7 +5,7 @@
 //! 画素は A・R・G・B の単精度 (0 から 1) にして扱う。大きさを変える直し方は、軸ごとの「元の番と重み」の並び ([`kernel`]) で表し、
 //! 二次元の重みは二つの軸の重みの積である。
 
-use sake_geom::{Point, Size};
+use sake_geom::Size;
 use sake_num::Clamped as _;
 use sake_raster::single::{floor_i32, narrow, nearest_f32};
 
@@ -55,8 +55,6 @@ pub enum Format {
 ///
 /// # 契約
 /// - 後: 上の通り @test(a_full_chain_ends_at_one_texel)
-///
-/// 篩型で絞らない: どの値でも (数えるだけ)
 #[must_use]
 pub const fn level_count(mips: u32, size: Size<u32>) -> u32 {
     if mips != 0 {
@@ -112,8 +110,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: [`Format::from_code`] の逆 @test(codes_round_trip)
-    ///
-    /// 篩型で絞らない: 形式はどれでも (表を引くだけ)
     #[must_use]
     pub const fn code(self) -> u32 {
         match self {
@@ -142,8 +138,6 @@ impl Format {
     /// # 契約
     /// - 拒む: 測っていない値は `None`
     /// - 後: その値の形式 @test(codes_round_trip)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (表を引くだけ)
     #[must_use]
     pub fn from_code(code: u32) -> Option<Format> {
         Format::ALL.into_iter().find(|format| format.code() == code)
@@ -153,8 +147,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: 幅掛ける [`Format::bytes`] (収まらなければ最大で止まる) @test(rows_hold_every_pixel)
-    ///
-    /// 篩型で絞らない: 幅はどの値でも (掛けるだけ)
     #[must_use]
     pub const fn row_bytes(self, width: u32) -> u32 {
         width.saturating_mul(self.bytes())
@@ -164,8 +156,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: 1 から 8 @test(encoded_pixels_have_the_formats_size)
-    ///
-    /// 篩型で絞らない: 形式はどれでも (表を引くだけ)
     #[must_use]
     pub const fn bytes(self) -> u32 {
         match self {
@@ -243,8 +233,6 @@ impl Format {
     /// # 契約
     /// - 前: `pixel` は [`Format::bytes`] 個 @caller
     /// - 後: 各成分は 0 から 1 @test(decoded_colors_are_in_range)
-    ///
-    /// 篩型で絞らない: バイトはどの値でも (足りない分は 0 と読む)
     #[must_use]
     pub fn decode(self, pixel: &[u8]) -> [f32; 4] {
         let word = word_of(pixel);
@@ -258,8 +246,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: [`Format::bytes`] 個が有効な八バイト。成分は `floor(値 * 最大 + bias)` を 0 と最大の間に止めたもの。無い成分の桁は 0 @test(encoded_pixels_have_the_formats_size) @test(decoding_an_encoded_pixel_keeps_it)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (0 と最大の間に止める)
     #[must_use]
     pub fn encode(self, [alpha, red, green, blue]: [f32; 4], bias: f32, precision: Precision) -> [u8; 8] {
         let [red_weight, green_weight, blue_weight] = LUMINANCE;
@@ -312,19 +298,17 @@ fn quantized(value: f32, width: u32, bias: f32, precision: Precision) -> u32 {
 }
 
 /// ディザの有無で、幅 `width` の書く矩形の `at` の画素の切り捨ての前に足す値。
-/// 奇数の行は、並びの横の位置が幅を四で割った余りだけ左にずれる。
+/// 奇数の行は、並びの横の位置が幅を四で割った余りだけ左にずれる。立体の面は、偶数の行は面の番号だけ右に、奇数の行は左にずれる。
 ///
 /// # 契約
 /// - 後: ディザ無しは 1/2、有りは (並びの値 + 1/2) / 16 @test(dithering_keeps_exact_values)
-///
-/// 篩型で絞らない: 位置はどの値でも (四で割った余りを使う)
 #[must_use]
-pub fn bias(dither: bool, Point { x, y }: Point<u32>, width: u32) -> f32 {
+pub fn bias(dither: bool, At { x, y, z }: At, width: u32) -> f32 {
     if !dither {
         return 0.5;
     }
     let index = |at: u32| usize::from(at.to_le_bytes()[0] % 4);
-    let column = if y % 2 == 0 { x } else { x.wrapping_sub(width) };
+    let column = if y % 2 == 0 { x.wrapping_add(z) } else { x.wrapping_sub(width).wrapping_sub(z) };
     let rank = DITHER.get(index(y)).and_then(|row| row.get(index(column))).copied().unwrap_or(0);
     (f32::from(rank) + 0.5) / 16.0
 }
@@ -353,6 +337,8 @@ pub struct Filter {
     pub mirror_u: bool,
     /// 上下の端を折り返す (D3DX_FILTER_MIRROR_V)。
     pub mirror_v: bool,
+    /// 奥行きの端を折り返す (D3DX_FILTER_MIRROR_W)。
+    pub mirror_w: bool,
     /// ディザ (D3DX_FILTER_DITHER)。
     pub dither: bool,
 }
@@ -370,13 +356,41 @@ pub enum Refused {
 const DEFAULT: u32 = u32::MAX;
 
 impl Filter {
+    /// 立体を `from` から `to` にするときに、和を取る順の丸めを実機で決められていないか。
+    ///
+    /// # 契約
+    /// - 後: 大きさが変わり、ディザが無く、POINT と NONE と、ちょうど半分の BOX でないとき @test(dithered_and_point_solids_are_pinned) @test(sake::guests d3dxtexcube::the_default_host_matches_windows)
+    #[must_use]
+    pub fn unpinned(self, from: Cells, to: Cells) -> bool {
+        let boxed = self.kind == Kind::Box && halved_solid(from, to);
+        from != to && !self.dither && !boxed && matches!(self.kind, Kind::Linear | Kind::Triangle | Kind::Box)
+    }
+
+    /// 立方体の面を `from` から `to` にするときに、和を取る順の丸めを実機で決められていないか。
+    ///
+    /// # 契約
+    /// - 後: ディザの無い TRIANGLE か半分でない BOX で、どちらかの辺が縮むとき @test(a_shrunk_cube_face_is_unpinned) @test(sake::guests d3dxtexcube::the_default_host_matches_windows)
+    #[must_use]
+    pub fn unpinned_on_face(self, from: Size<u32>, to: Size<u32>) -> bool {
+        let halved = from.width == to.width.saturating_mul(2) && from.height == to.height.saturating_mul(2);
+        let shrunk = to.width < from.width || to.height < from.height;
+        shrunk && !self.dither && (self.kind == Kind::Triangle || self.kind == Kind::Box && !halved)
+    }
+
+    /// 立方体の面を画像から読むときのフィルタ: 面の端はつながず折り返す。
+    ///
+    /// # 契約
+    /// - 後: 左右も上下も折り返す @test(a_cube_face_mirrors_its_edges) @test(sake::guests d3dxtexcube::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn on_cube_face(self) -> Filter {
+        Filter { mirror_u: true, mirror_v: true, ..self }
+    }
+
     /// 旗の値を読む。
     ///
     /// # 契約
     /// - 拒む: 上の [`Refused`]
     /// - 後: D3DX_DEFAULT は TRIANGLE | DITHER @test(the_default_filter_is_a_dithered_triangle)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (読めなければ理由を返す)
     pub const fn read(flags: u32) -> Result<Filter, Refused> {
         let flags = if flags == DEFAULT { 4 | 0x8_0000 } else { flags };
         let kind = match flags & 0xFFFF {
@@ -393,7 +407,7 @@ impl Filter {
         if flags & !0x7F_FFFF != 0 {
             return Err(Refused::Invalid);
         }
-        Ok(Filter { kind, mirror_u: flags & 0x1_0000 != 0, mirror_v: flags & 0x2_0000 != 0, dither: flags & 0x8_0000 != 0 })
+        Ok(Filter { kind, mirror_u: flags & 0x1_0000 != 0, mirror_v: flags & 0x2_0000 != 0, mirror_w: flags & 0x4_0000 != 0, dither: flags & 0x8_0000 != 0 })
     }
 }
 
@@ -417,8 +431,6 @@ pub struct Axis {
 ///
 /// # 契約
 /// - 後: `to` 個。元の番は `from` より小さい @test(kernels_stay_inside_the_source) 重みの和は、NONE の範囲の外を除いて 1 @test(kernel_weights_add_up_to_one)
-///
-/// 篩型で絞らない: 大きさはどの値でも (0 なら空の並び)
 #[must_use]
 pub fn kernel(kind: Kind, Axis { from, to, mirror, halved }: Axis) -> Taps {
     if from == 0 {
@@ -439,8 +451,6 @@ pub fn kernel(kind: Kind, Axis { from, to, mirror, halved }: Axis) -> Taps {
 ///
 /// # 契約
 /// - 後: 上の通り @test(only_exact_halves_use_the_box)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[must_use]
 pub fn halved(from: Size<u32>, to: Size<u32>) -> bool {
     <[u32; 2]>::from(from).into_iter().zip(<[u32; 2]>::from(to)).all(|(from, to)| (from == 1 && to == 1) || to.checked_mul(2) == Some(from))
@@ -549,19 +559,76 @@ pub struct Image<'a> {
 /// 色を読める画素の並び。
 trait Texels {
     /// 大きさ。
-    fn size(&self) -> Size<u32>;
-    /// 色抜きをした `(x, y)` の画素。並びの外なら `None`。
-    fn texel(&self, x: u32, y: u32, key: u32) -> Option<[f32; 4]>;
+    fn cells(&self) -> Cells;
+    /// 色抜きをした `at` の画素。並びの外なら `None`。
+    fn texel(&self, at: At, key: u32) -> Option<[f32; 4]>;
+}
+
+/// 画素の位置。
+#[derive(Clone, Copy, Debug)]
+pub struct At {
+    /// 横。
+    pub x: u32,
+    /// 縦。
+    pub y: u32,
+    /// 奥行きの面。
+    pub z: u32,
+}
+
+/// 大きさと奥行き。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cells {
+    /// 面の大きさ。
+    pub size: Size<u32>,
+    /// 奥行き。
+    pub depth: u32,
+}
+
+impl Cells {
+    /// 奥行きの無い一枚。
+    const fn flat(size: Size<u32>) -> Cells {
+        Cells { size, depth: 1 }
+    }
+}
+
+/// 奥行きのある読み込む元の画素の並び。
+#[derive(Clone, Copy, Debug)]
+pub struct Solid<'a> {
+    /// 先頭の面 (`bytes` は全部の面)。
+    pub slice: Image<'a>,
+    /// 奥行き。
+    pub depth: u32,
+    /// 面の始まりの間のバイト数。
+    pub slice_pitch: u32,
 }
 
 impl Texels for Image<'_> {
-    fn size(&self) -> Size<u32> {
-        Size { width: self.width, height: self.height }
+    fn cells(&self) -> Cells {
+        Cells::flat(Size { width: self.width, height: self.height })
     }
 
-    fn texel(&self, x: u32, y: u32, key: u32) -> Option<[f32; 4]> {
-        let color = self.format.decode(self.pixel(x, y)?);
+    fn texel(&self, At { x, y, z }: At, key: u32) -> Option<[f32; 4]> {
+        let color = self.format.decode(self.pixel(x, y).filter(|_| z == 0)?);
         Some(keyed(self.format, color, key))
+    }
+}
+
+impl Texels for Solid<'_> {
+    fn cells(&self) -> Cells {
+        Cells { size: Size { width: self.slice.width, height: self.slice.height }, depth: self.depth }
+    }
+
+    fn texel(&self, At { x, y, z }: At, key: u32) -> Option<[f32; 4]> {
+        self.face(z)?.texel(At { x, y, z: 0 }, key)
+    }
+}
+
+impl<'a> Solid<'a> {
+    /// `z` 番目の面。奥行きの外か並びに無ければ `None`。
+    fn face(&self, z: u32) -> Option<Image<'a>> {
+        let from = u64::from(z).checked_mul(u64::from(self.slice_pitch))?;
+        let bytes = self.slice.bytes.get(usize::try_from(from).ok()?..)?;
+        (z < self.depth).then_some(Image { bytes, ..self.slice })
     }
 }
 
@@ -575,13 +642,13 @@ pub struct Colors<'a> {
 }
 
 impl Texels for Colors<'_> {
-    fn size(&self) -> Size<u32> {
-        self.size
+    fn cells(&self) -> Cells {
+        Cells::flat(self.size)
     }
 
-    fn texel(&self, x: u32, y: u32, key: u32) -> Option<[f32; 4]> {
+    fn texel(&self, At { x, y, z }: At, key: u32) -> Option<[f32; 4]> {
         let at = u64::from(y).checked_mul(u64::from(self.size.width))?.checked_add(u64::from(x))?;
-        let color = *self.colors.get(usize::try_from(at).ok()?)?;
+        let color = *self.colors.get(usize::try_from(at).ok().filter(|_| z == 0)?)?;
         Some(keyed(Format::A8R8G8B8, color, key))
     }
 }
@@ -647,8 +714,6 @@ fn word_of(pixel: &[u8]) -> u64 {
 /// # 契約
 /// - 拒む: `source` の画素が並びに足りなければ `None`
 /// - 後: `width * height` 画素のバイト @test(loads_have_the_targets_size) 同じ形式と大きさは写し @test(the_same_shape_is_copied)
-///
-/// 篩型で絞らない: 大きさと形式はどの値でも (足りなければ `None`)
 #[must_use]
 pub fn load(source: Image<'_>, to: Format, size: Size<u32>, filter: Filter, key: u32) -> Option<Vec<u8>> {
     let Size { width, height } = size;
@@ -669,7 +734,26 @@ pub fn load(source: Image<'_>, to: Format, size: Size<u32>, filter: Filter, key:
     if halved && filter.kind == Kind::Box && !filter.dither && key == 0 && to == source.format && to.narrow() {
         return averaged(source, size);
     }
-    packed(&source, to, size, filter, key)
+    packed(&source, to, Cells::flat(size), filter, key)
+}
+
+/// `source` を [`load`] と同じ規則で `to` の形式の `cells` の画素にする。奥行きの軸は面の軸と同じに扱い、返すのは面も行も詰めたバイト。
+///
+/// # 契約
+/// - 拒む: `source` の画素が並びに足りなければ `None`
+/// - 後: `width * height * depth` 画素のバイト @test(solids_have_the_targets_size) 同じ形式と大きさは写し @test(the_same_solid_is_copied)
+#[must_use]
+pub fn load_solid(source: Solid<'_>, to: Format, cells: Cells, filter: Filter, key: u32) -> Option<Vec<u8>> {
+    let same = cells == source.cells();
+    if same && key == 0 && to == source.slice.format && source.depth != 0 && source.slice.width != 0 && source.slice.height != 0 {
+        let mut made = Vec::new();
+        for z in 0..cells.depth {
+            made.extend_from_slice(&load(source.face(z)?, to, cells.size, filter, key)?);
+        }
+        return Some(made);
+    }
+    let filter = if same { Filter { kind: Kind::None, ..filter } } else { filter };
+    packed(&source, to, cells, filter, key)
 }
 
 /// `source` を [`load`] と同じ規則で `to` の形式の `size` の画素にする。
@@ -677,47 +761,66 @@ pub fn load(source: Image<'_>, to: Format, size: Size<u32>, filter: Filter, key:
 /// # 契約
 /// - 拒む: `source` の画素が並びに足りなければ `None`
 /// - 後: `width * height` 画素のバイト @test(colors_load_like_packed_pixels)
-///
-/// 篩型で絞らない: 大きさと形式はどの値でも (足りなければ `None`)
 #[must_use]
 pub fn load_colors(source: Colors<'_>, to: Format, size: Size<u32>, filter: Filter, key: u32) -> Option<Vec<u8>> {
     let filter = if size == source.size { Filter { kind: Kind::None, ..filter } } else { filter };
-    packed(&source, to, size, filter, key)
+    packed(&source, to, Cells::flat(size), filter, key)
 }
 
-fn packed(source: &impl Texels, to: Format, size: Size<u32>, filter: Filter, key: u32) -> Option<Vec<u8>> {
-    let Size { width, height } = size;
+/// 立体のどの軸もちょうど半分 (か 1 から 1) か。
+fn halved_solid(from: Cells, to: Cells) -> bool {
+    halved(from.size, to.size) && ((from.depth == 1 && to.depth == 1) || to.depth.checked_mul(2) == Some(from.depth))
+}
+
+fn packed(source: &impl Texels, to: Format, cells: Cells, filter: Filter, key: u32) -> Option<Vec<u8>> {
+    let Cells { size: Size { width, height }, depth } = cells;
     let stride = usize::try_from(to.bytes()).ok()?;
-    let count = usize::try_from(u64::from(width).checked_mul(u64::from(height))?.checked_mul(u64::from(to.bytes()))?).ok()?;
+    let pixels = u64::from(width).checked_mul(u64::from(height))?.checked_mul(u64::from(depth))?;
+    let count = usize::try_from(pixels.checked_mul(u64::from(to.bytes()))?).ok()?;
     let mut made = Vec::with_capacity(count);
-    let from = source.size();
-    let halved = halved(from, size);
-    let precision = if filter.kind == Kind::Box && halved { Precision::Single } else { Precision::Double };
-    let across = kernel(filter.kind, Axis { from: from.width, to: width, mirror: filter.mirror_u, halved });
-    let down = kernel(filter.kind, Axis { from: from.height, to: height, mirror: filter.mirror_v, halved });
-    for (y, rows) in (0..height).zip(&down) {
-        for (x, columns) in (0..width).zip(&across) {
-            // ちょうど半分の BOX は四つの画素を順に足し、他は横の和を先に取って縦に足す (どちらも実機の丸めと同じ順)。
-            let sequential = filter.kind == Kind::Box && halved;
-            let mut color = [0.0f32; 4];
-            for &(row, row_weight) in rows {
-                let mut line = if sequential { color } else { [0.0f32; 4] };
-                let scale = if sequential { row_weight } else { 1.0 };
-                for &(column, column_weight) in columns {
-                    let texel = source.texel(column, row, key)?;
-                    for (sum, value) in line.iter_mut().zip(texel) {
-                        *sum += value * (column_weight * scale);
+    let from = source.cells();
+    let halved = halved_solid(from, cells);
+    let precision = if filter.kind == Kind::Box && halved && from.depth == 1 { Precision::Single } else { Precision::Double };
+    let across = kernel(filter.kind, Axis { from: from.size.width, to: width, mirror: filter.mirror_u, halved });
+    let down = kernel(filter.kind, Axis { from: from.size.height, to: height, mirror: filter.mirror_v, halved });
+    let deep = kernel(filter.kind, Axis { from: from.depth, to: depth, mirror: filter.mirror_w, halved });
+    // ちょうど半分の BOX は画素を順に足し、他は軸ごとの和を先に取る (どちらも実機の丸めと同じ順)。
+    let sequential = filter.kind == Kind::Box && halved;
+    for (slice, planes) in (0..depth).zip(&deep) {
+        for (y, rows) in (0..height).zip(&down) {
+            for (x, columns) in (0..width).zip(&across) {
+                // 和は内側から横、奥行き、縦の順に取る (guest/d3dxtexcube.golden の丸め)。
+                let mut color = [0.0f32; 4];
+                for &(row, row_weight) in rows {
+                    let mut slab = if sequential { color } else { [0.0f32; 4] };
+                    let scale = if sequential { row_weight } else { 1.0 };
+                    for &(z, plane_weight) in planes {
+                        let mut line = if sequential { slab } else { [0.0f32; 4] };
+                        let scale = if sequential { plane_weight * scale } else { 1.0 };
+                        for &(column, column_weight) in columns {
+                            let texel = source.texel(At { x: column, y: row, z }, key)?;
+                            for (sum, value) in line.iter_mut().zip(texel) {
+                                *sum += value * (column_weight * scale);
+                            }
+                        }
+                        if sequential {
+                            slab = line;
+                        } else {
+                            for (sum, value) in slab.iter_mut().zip(line) {
+                                *sum += value * plane_weight;
+                            }
+                        }
+                    }
+                    if sequential {
+                        color = slab;
+                    } else {
+                        for (sum, value) in color.iter_mut().zip(slab) {
+                            *sum += value * row_weight;
+                        }
                     }
                 }
-                if sequential {
-                    color = line;
-                } else {
-                    for (sum, value) in color.iter_mut().zip(line) {
-                        *sum += value * row_weight;
-                    }
-                }
+                made.extend_from_slice(to.encode(color, bias(filter.dither, At { x, y, z: slice }, width), precision).get(..stride)?);
             }
-            made.extend_from_slice(to.encode(color, bias(filter.dither, Point { x, y }, width), precision).get(..stride)?);
         }
     }
     Some(made)

@@ -61,7 +61,6 @@ impl Raised {
     ///
     /// # 契約
     /// - 後: `exceptions` から DE を除いて足し、C1 を切り上げたか `up` (空きの値を書くなら 0) にする @test(x87_instructions_match_the_real_cpu)
-    /// - 変える: self.c1, self.flags
     const fn stored(&mut self, exceptions: Exceptions, up: bool) {
         self.add(exceptions.without_denormal());
         self.c1 = Some(up && self.flags & STACK_FAULT == 0);
@@ -85,8 +84,6 @@ impl Raised {
 ///
 /// # 契約
 /// - 後: 定数 `constant` の (指数、0 へ向けて丸めた 64 ビットの仮数、最も近い値への丸めで切り上げるか) @test(x87_instructions_match_the_real_cpu)
-///
-/// 篩型で絞らない: 指数と仮数は値のビットの並びで、添字・長さには使わない
 const fn constant(constant: Constant) -> (u16, u64, bool) {
     match constant {
         Constant::One => (0x3FFF, 1 << 63, false),
@@ -195,7 +192,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// # 契約
     /// - 拒む: 待つ命令で隠していない例外が待っていれば、その例外の `Trap::FloatError` (#MF)。メモリを読めなければ `Fault`
     /// - 後: x87 の命令 `op` を隠したときの振る舞いで計算し (隠していない例外を起こしたら、その振る舞いへ直し)、例外と C1 を状態語へ足し、書き込みを返す。制御の命令でなければ FIP を命令の番地にする @test(x87_instructions_match_the_real_cpu)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 写しの上の途中の変更と Bus の失敗の理由。step は誤りのとき写しを捨てる
     #[inline(never)]
     pub(super) fn x87(&mut self, op: X87) -> Result<Done, Exit> {
@@ -244,7 +240,6 @@ impl<B: Bus> Ctx<'_, B> {
     ///
     /// # 契約
     /// - 後: `value` を積む。積む先が空きでなければ上位桁あふれ (C1 = 1) で不定値、`value` が `None` なら C1 を変えずに不定値を積む @test(x87_instructions_match_the_real_cpu)
-    /// - 変える: raised.c1, raised.flags, self.fpu
     fn push_value(&mut self, value: Option<F80>, raised: &mut Raised) {
         let fpu = self.fpu();
         match value {
@@ -264,7 +259,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// # 契約
     /// - 拒む: メモリを読めなければ `Fault`
     /// - 後: 命令 `op` の作用を写しへ施し、起きた例外と C1 を `raised` に入れ、書き込みを返す @test(x87_instructions_match_the_real_cpu)
-    /// - 変える: raised.c1, raised.flags, self.bus, self.fpu, self.next
     /// - 失敗: 変えうる raised.c1, raised.flags, self.bus, self.fpu, self.next — 写しの上の途中の変更と Bus の失敗の理由。step は誤りのとき写しを捨てる
     fn x87_op(&mut self, op: X87, raised: &mut Raised) -> Result<Done, Exit> {
         let control = self.old.fpu.control();
@@ -377,7 +371,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// # 契約
     /// - 拒む: メモリを読めなければ `Fault`
     /// - 後: FLD・FILD: `src` を読んで積む。上位桁あふれなら変換の例外は知らせない @test(x87_instructions_match_the_real_cpu)
-    /// - 変える: raised.c1, raised.flags, self.bus, self.fpu
     /// - 失敗: 変えうる raised.c1, raised.flags, self.bus — 読む前の ST(i) の下位桁あふれと Bus の失敗の理由 (積む前に抜ける)
     fn load_st(&mut self, src: Operand, raised: &mut Raised) -> Result<Done, Exit> {
         let (value, exceptions) = self.load_operand(src, raised)?;
@@ -391,7 +384,6 @@ impl<B: Bus> Ctx<'_, B> {
 
     /// # 契約
     /// - 後: FCMOVcc: 条件が成り立てば ST(0) を ST(`src`) にする。どちらかが空きなら ST(0) を不定値にする @test(x87_instructions_match_the_real_cpu)
-    /// - 変える: raised.c1, raised.flags, self.fpu
     fn move_if(&mut self, cond: MoveIf, src: RegBits, raised: &mut Raised) -> Done {
         let fpu = &self.old.fpu;
         let (a, b) = (raised.st(fpu, 0), raised.st(fpu, src));
@@ -406,7 +398,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// # 契約
     /// - 拒む: メモリを読めなければ `Fault`
     /// - 後: ST(0) と `src` の演算 `op` の結果を ST(0) へ入れる。どちらかが空きなら不定値。メモリの SNaN は静かにせずに渡す @test(x87_instructions_match_the_real_cpu)
-    /// - 変える: raised.c1, raised.flags, self.bus, self.fpu
     /// - 失敗: 変えうる raised.c1, raised.flags, self.bus — 読む前の ST の下位桁あふれと Bus の失敗の理由 (ST(0) を書く前に抜ける)
     fn arith(&mut self, op: Arith, src: Operand, precision: Precision, rounding: Rounding, raised: &mut Raised) -> Result<Done, Exit> {
         let a = raised.st(&self.old.fpu, 0);
@@ -426,7 +417,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// # 契約
     /// - 拒む: メモリを読めなければ `Fault`
     /// - 後: FCOM・FUCOM の形: ST(0) と `src` を比べた C3・C2・C0 を状態語へ入れ、C1 = 0、`pops` 回下ろす @test(x87_instructions_match_the_real_cpu) @test(ordered_compares_signal_on_a_quiet_nan_and_unordered_do_not)
-    /// - 変える: raised.c1, raised.flags, self.bus, self.fpu
     /// - 失敗: 変えうる raised.c1, raised.flags, self.bus — 読む前の ST の下位桁あふれと Bus の失敗の理由 (状態語を書く前に抜ける)
     fn compare_st(&mut self, src: Operand, pops: PopCount, unordered: bool, raised: &mut Raised) -> Result<Done, Exit> {
         let a = raised.st(&self.old.fpu, 0);
@@ -445,7 +435,6 @@ impl<B: Bus> Ctx<'_, B> {
 
     /// # 契約
     /// - 後: FCOMI・FUCOMI の形: ST(0) と ST(`src`) を比べた結果を ZF・PF・CF へ入れ (他の状態の旗は 0)、`pop` なら下ろす @test(x87_instructions_match_the_real_cpu) @test(ordered_compares_signal_on_a_quiet_nan_and_unordered_do_not)
-    /// - 変える: raised.c1, raised.flags, self.fpu, self.next
     fn compare_flags(&mut self, src: RegBits, pop: bool, unordered: bool, raised: &mut Raised) -> Done {
         let (a, b) = (raised.st(&self.old.fpu, 0), raised.st(&self.old.fpu, src));
         let order = Self::compare(a, b, !unordered, raised);
@@ -464,7 +453,6 @@ impl<B: Bus> Ctx<'_, B> {
 
     /// # 契約
     /// - 後: ST(0) に一つの相手の演算 (符号の反転・絶対値・平方根・整数への丸め) を施す。空きなら不定値 @test(x87_instructions_match_the_real_cpu)
-    /// - 変える: raised.c1, raised.flags, self.fpu
     fn unary(&mut self, unary: Unary, precision: Precision, rounding: Rounding, raised: &mut Raised) -> Done {
         let value = match raised.st(&self.old.fpu, 0) {
             None => F80::INDEFINITE,
@@ -489,7 +477,6 @@ impl<B: Bus> Ctx<'_, B> {
     ///
     /// # 契約
     /// - 後: |ST(0)| ≥ 2^63 なら C2 = 1 で何も変えない。他は C2 = 0 で、FSIN・FCOS は ST(0) を結果にし、FSINCOS は ST(0) を sin にして cos を、FPTAN は ST(0) を tan にして 1 を積む。FSINCOS・FPTAN で積む先が空きでなければ、計算せずに上位桁あふれで ST(0) と積む値を不定値にする (C2 = 0)。ST(0) が空きなら下位桁あふれで不定値 (C2 = 0) @test(x87_instructions_match_the_real_cpu)
-    /// - 変える: raised.c1, raised.flags, self.fpu
     fn trig(&mut self, function: Function, rounding: Rounding, raised: &mut Raised) -> Done {
         let pushes = matches!(function, Function::SinCos | Function::Tan);
         let Some(value) = raised.st(&self.old.fpu, 0) else {
@@ -539,7 +526,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// # 契約
     /// - 拒む: どちらかが空きなら `None` (順序が無い。下位桁あふれは足してある)
     /// - 後: `a` と `b` の順序。比べて起きた例外を足す (`signaling` なら静かな NaN でも無効な演算) @test(x87_instructions_match_the_real_cpu)
-    /// - 変える: raised.flags
     fn compare(a: Option<F80>, b: Option<F80>, signaling: bool, raised: &mut Raised) -> Option<Ordering> {
         let (a, b) = (a?, b?);
         let (order, exceptions) = a.compare(b, signaling);
@@ -552,7 +538,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// # 契約
     /// - 拒む: 相手がレジスタなら `None` (写しの ST(i) を書く)
     /// - 後: `value` を `dst` の形へ方向 `rounding` で変換したメモリへの書き込み。変換の例外 (DE を除く) と C1 を足す @test(x87_instructions_match_the_real_cpu)
-    /// - 変える: raised.c1, raised.flags, self.fpu
     fn store_value(&mut self, dst: Operand, value: F80, rounding: Rounding, raised: &mut Raised) -> Option<Store> {
         let at = |mem: MemRef| address_of(self.old, mem);
         match dst {

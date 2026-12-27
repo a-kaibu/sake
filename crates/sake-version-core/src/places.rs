@@ -9,8 +9,6 @@ impl Base {
     ///
     /// # 契約
     /// - 後: 始まりに `offset` を足して 2^32 で割った余り @test(sake::guests krkrpaths::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (足すだけ)
     #[must_use]
     pub const fn plus(self, offset: u32) -> u32 {
         self.0.wrapping_add(offset)
@@ -43,8 +41,6 @@ impl Tree {
     /// # 契約
     /// - 拒む: 長さが 32 ビットに収まらなければ `None`
     /// - 後: 木のすぐ後ろ @test(sake::guests krkrpaths::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (足すだけ)
     #[must_use]
     pub fn mark(self) -> Option<u32> {
         Some(self.block.plus(u32::try_from(self.len).ok()?))
@@ -55,8 +51,6 @@ impl Tree {
     /// # 契約
     /// - 拒む: 位置が 32 ビットに収まらなければ `None`
     /// - 後: `at` に木と印の長さを足した位置 @test(sake::guests krkrpaths::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (越えれば None)
     #[must_use]
     pub fn copy_of(self, at: usize) -> Option<Place> {
         let offset = u32::try_from(at.checked_add(self.len)?.checked_add(self.mark_len)?).ok()?;

@@ -30,8 +30,6 @@ pub enum Layout {
 /// # 契約
 /// - 拒む: 並びの無い形式か、収まらなければ `None`
 /// - 後: 座標を `level` 回半分にし (手前の端は切り捨て、奥の端は切り上げ)、塊の境へ広げた範囲 @test(sake::guests d3d8lock::the_default_host_matches_windows) @test(sake::guests d3d8reset::the_default_host_matches_windows) @test(sake_d3d9_core::d3d8::update::tests::a_level_keeps_every_changed_pixel) @kani(d3d8_dirty_levels)
-///
-/// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 #[must_use]
 pub fn level_part(part: Area, level: u32, shape: Shape) -> Option<Area> {
     let packing = packing(shape.format)?;
@@ -51,8 +49,6 @@ pub fn level_part(part: Area, level: u32, shape: Shape) -> Option<Area> {
 /// # 契約
 /// - 拒む: 並びの無い形式か、収まらなければ `None`
 /// - 後: 一枚のバイト数の `slice` 倍 @test(sake::guests d3d8reset::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 fn slice_at(shape: Shape, slice: u32) -> Option<usize> {
     let (pitch, rows) = shape.rows()?;
     usize::try_from(pitch.checked_mul(rows)?.checked_mul(slice)?).ok()
@@ -81,10 +77,7 @@ pub struct Written<'a> {
 /// # 契約
 /// - 拒む: 画素の並びの外へ出れば `None`
 /// - 後: 範囲の全ての塊を写し、外は変えない @test(sake_d3d9_core::d3d8::update::tests::only_the_changed_area_is_copied)
-/// - 変える: into
 /// - 失敗: 変えうる into — 途中の行まで写して止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 #[must_use]
 pub fn copy_area(from: Read<'_>, into: Written<'_>, part: Area) -> Option<()> {
     let pitches = (from.shape.rows()?.0, into.shape.rows()?.0);
@@ -101,8 +94,6 @@ impl Layout {
     ///
     /// # 契約
     /// - 後: 平らは 3、立体は 4、立方体は 5 @test(sake_d3d9_core::d3d8::update::tests::each_layout_has_its_resource_number) @test(sake::guests d3d8init::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない (種類の番号を引くだけ)
     #[must_use]
     pub const fn resource(self) -> u32 {
         match self {
@@ -154,8 +145,6 @@ impl Update {
     /// # 契約
     /// - 拒む: 測っていない形の組なら `None`
     /// - 後: 元の段が多い分。種類が同じで、初めの段の大きさか、飛ばした後の初めの段の大きさが同じ平らなテクスチャか、形の全て同じテクスチャの組だけ @test(sake_d3d9_core::d3d8::update::tests::the_finer_levels_of_the_source_are_skipped)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない (形を比べるだけ)
     #[must_use]
     pub fn skipped(&self) -> Option<Skip> {
         let (from, into) = (&self.source, &self.target);
@@ -175,8 +164,6 @@ impl Update {
     ///
     /// # 契約
     /// - 後: 元の `skip` 段目から後ろと先の初めの段からを順に組み、短い方で終わる @test(sake_d3d9_core::d3d8::update::tests::the_finer_levels_of_the_source_are_skipped)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (数えるだけ)
     pub fn pairs(&self, Skip(skip): Skip, face: u32) -> impl Iterator<Item = Pair> {
         let (from, into) = (self.source.levels, self.target.levels);
         let at = move |levels: u32, level: u32| usize::try_from(face.saturating_mul(levels).saturating_add(level)).ok();

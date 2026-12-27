@@ -20,7 +20,7 @@ use crate::cases::GdiplusCase;
 use sake::win::error::WinError;
 use sake_gdi32::text::sysface::{Face, FontFile};
 use sake_gdi32::{Hgdi, Object, api};
-use sake::win::kernel32::folders::{Chars, Named, read_path_in};
+use sake_kernel32::folders::{Chars, Named, read_path_in};
 use sake_ole32::flow;
 
 use super::Gdiplus;

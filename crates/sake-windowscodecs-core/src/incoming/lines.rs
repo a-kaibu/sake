@@ -77,8 +77,6 @@ impl Lines {
     /// # 契約
     /// - 前: `span` は一行以上で絵に収まる @caller
     /// - 後: 最初の呼び出しは一番上の行への移動 @test(sake_windowscodecs_core::incoming::lines::tests::rows_are_read_from_the_top_of_the_rectangle)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[must_use]
     pub fn new(layout: Layout, span: Span) -> (Self, Ask) {
         let lines = Self { layout, span, moved: false, rows: Vec::new() };
@@ -90,8 +88,6 @@ impl Lines {
     ///
     /// # 契約
     /// - 後: 上から順の、読み終えた行 @test(sake_windowscodecs_core::incoming::lines::tests::failures_keep_the_rows_read)
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     #[must_use]
     pub fn rows(&self) -> &[Vec<u8>] {
         &self.rows
@@ -102,9 +98,6 @@ impl Lines {
     /// # 契約
     /// - 拒む: 頼んだより短い読みは `Unmeasured` @test(sake_windowscodecs_core::incoming::lines::tests::failures_keep_the_rows_read)
     /// - 後: 次の呼び出し、終わり、失敗のどれか @test(sake_windowscodecs_core::incoming::lines::tests::rows_are_read_from_the_top_of_the_rectangle)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
     pub fn step(&mut self, answer: &Answer) -> Scanned {
         if answer.result & 0x8000_0000 != 0 {
             return Scanned::Failed(answer.result);
@@ -129,8 +122,6 @@ impl Lines {
     ///
     /// # 契約
     /// - 後: 下の行から並ぶ絵は後ろから数える @test(sake_windowscodecs_core::incoming::lines::tests::rows_are_read_from_the_top_of_the_rectangle)
-    ///
-    /// 篩型で絞らない: 行はどの値でも
     fn position(&self, y: u32) -> u64 {
         let line = if self.layout.upward { self.layout.height.saturating_sub(1).saturating_sub(y) } else { y };
         self.layout.first.saturating_add(u64::from(line).saturating_mul(self.layout.stride))

@@ -67,8 +67,6 @@ impl Cover {
     ///
     /// # 契約
     /// - 後: 塗る画素のある行を全て含む、`height` より小さい行 @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdipdraw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 高さはどの値でも
     #[must_use]
     pub fn lines(&self, height: u32) -> Range<u32> {
         match self {
@@ -82,8 +80,6 @@ impl Cover {
     ///
     /// # 契約
     /// - 後: 塗る標本のある画素を全て含む並び。塗る標本の無い行では空 @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdipdraw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[must_use]
     pub fn strip(&self, y: u32, width: u32) -> Strip {
         match self {

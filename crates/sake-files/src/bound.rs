@@ -60,10 +60,7 @@ impl<S: crate::store::Store> Files<S> {
     ///   `Refusal::Invalid`、ファイルの名前を置けなければその理由
     /// - 後: ファイルの名前ならソケットの節を作る。名前の無い名前を選ぶときは、名前があればそのまま
     ///   @test(processes_behave_like_linux)
-    /// - 変える: self.table, self.tree
     /// - 失敗: 変えうる self.tree — 名前が付いているソケットにファイルの名前を付けると、節を作って消す (Linux と同じ)
-    ///
-    /// 篩型で絞らない: 番号と名前はどの値でも
     pub fn bind(&mut self, fd: i32, name: SocketName<'_>) -> Answer<()> {
         let id = self.socket_number(fd)?;
         self.bind_socket(id, name)
@@ -144,10 +141,7 @@ impl<S: crate::store::Store> Files<S> {
     ///   `Refusal::AlreadyConnected`、待ち受けていれば `Refusal::Invalid`、伝文の相手が他を相手にしていれば
     ///   `Refusal::NotPermitted`、区切りのあるソケットの相手は `Failure::Unmeasured`
     /// - 後: つながり、相手の受け付けの列に入る @test(processes_behave_like_linux)
-    /// - 変える: self.table, self.tree
     /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 名前はどのバイト列でも
     pub fn connect(&mut self, fd: i32, name: SocketName<'_>) -> Answer<()> {
         let id = self.socket_number(fd)?;
         let kind = self.table.socket_state(id)?.kind;
@@ -169,9 +163,6 @@ impl<S: crate::store::Store> Files<S> {
     /// # 契約
     /// - 拒む: ソケットでなければ `Refusal::NotSocket`
     /// - 後: 番地の無い送りは断られる @test(processes_behave_like_linux)
-    /// - 変える: self.table
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<(), Failure>)]
     pub fn disconnect(&mut self, fd: i32) -> Answer<()> {
         let id = self.socket_number(fd)?;
@@ -183,10 +174,7 @@ impl<S: crate::store::Store> Files<S> {
     /// # 契約
     /// - 拒む: ソケットでなければ `Refusal::NotSocket`、名前を引けなければ [`Files::connect`] と同じ、他は伝文の送りの理由
     /// - 後: 相手の列に一つ入る @test(processes_behave_like_linux)
-    /// - 変える: self.table, self.tree
     /// - 失敗: 変えうる self.table, self.tree — 残っていた失敗と閉じた相手を忘れるか、リンクの読んだ時刻を残す
-    ///
-    /// 篩型で絞らない: 名前と内容はどれでも
     pub fn send_message(&mut self, fd: i32, to: Option<SocketName<'_>>, data: &[u8]) -> Answer<()> {
         let id = self.socket_number(fd)?;
         let to = match to {
@@ -202,10 +190,7 @@ impl<S: crate::store::Store> Files<S> {
     /// - 拒む: ソケットでなければ `Refusal::NotSocket`、何も無ければ `Refusal::WouldBlock`、相手が替わっていれば一度だけ
     ///   `Refusal::ConnectionReset`
     /// - 後: 入るだけを写し、残りは捨てる @test(processes_behave_like_linux)
-    /// - 変える: self.table, out
     /// - 失敗: 変えうる self.table — 残っていた失敗を忘れる
-    ///
-    /// 篩型で絞らない: 長さはどの値でも
     pub fn receive(&mut self, fd: i32, out: &mut [u8], how: Reception) -> Answer<Datagram> {
         let Reception { keep, dontwait } = how;
         let id = self.socket_number(fd)?;
@@ -225,9 +210,6 @@ impl<S: crate::store::Store> Files<S> {
     /// - 拒む: ソケットでなければ `Refusal::NotSocket`、伝文のソケットなら `Refusal::NotSupported`、名前が無いか
     ///   つながっていれば `Refusal::Invalid`
     /// - 後: 待てる数は `backlog` (4096 まで) @test(processes_behave_like_linux)
-    /// - 変える: self.table
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     #[flux_rs::spec(fn(&mut Self, i32, u32) -> Result<(), Failure>)]
     pub fn listen(&mut self, fd: i32, backlog: u32) -> Answer<()> {
         let id = self.socket_number(fd)?;
@@ -248,9 +230,6 @@ impl<S: crate::store::Store> Files<S> {
     ///   いなければ `Refusal::Invalid`、記述子が空いていなければ `Refusal::TooManyOpen`、接続が無ければ
     ///   `Refusal::WouldBlock`
     /// - 後: つながったソケットの記述子 @test(processes_behave_like_linux)
-    /// - 変える: self.table
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     #[flux_rs::spec(fn(&mut Self, i32, Status, bool) -> Result<i32, Failure>)]
     pub fn accept(&mut self, fd: i32, status: Status, close_on_exec: bool) -> Answer<i32> {
         let id = self.socket_number(fd)?;
@@ -268,9 +247,6 @@ impl<S: crate::store::Store> Files<S> {
     /// # 契約
     /// - 拒む: ソケットでなければ `Refusal::NotSocket`、待ち受けていれば `Failure::Unmeasured`
     /// - 後: つながっていれば相手にも伝わる @test(processes_behave_like_linux)
-    /// - 変える: self.table
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     #[flux_rs::spec(fn(&mut Self, i32, Shut) -> Result<(), Failure>)]
     pub fn shutdown(&mut self, fd: i32, shut: Shut) -> Answer<()> {
         let id = self.socket_number(fd)?;
@@ -293,9 +269,6 @@ impl<S: crate::store::Store> Files<S> {
     /// # 契約
     /// - 拒む: つながったソケットでなければ `Refusal::Invalid`、他は読むのと同じ
     /// - 後: 写した長さ @test(processes_behave_like_linux)
-    /// - 変える: out
-    ///
-    /// 篩型で絞らない: 長さはどの値でも
     #[flux_rs::spec(fn(&Self, i32, &mut [u8]) -> Result<usize, Failure>)]
     pub fn peek(&self, fd: i32, out: &mut [u8]) -> Answer<usize> {
         let id = self.table.paired(fd).ok_or(Failure::Refused(Refusal::Invalid))?;
@@ -313,8 +286,6 @@ impl<S: crate::store::Store> Files<S> {
     /// # 契約
     /// - 拒む: ソケットでなければ `Refusal::NotSocket`
     /// - 後: ファイルの名前は終わりの 0 まで、ファイルの無い名前は始めの 0 から @test(processes_behave_like_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub fn socket_name(&self, fd: i32) -> Answer<Vec<u8>> {
         let id = self.socket_number(fd)?;
         Ok(self.table.bound(id).map(|bound| bound.path.clone()).absent(Absent::Unset, Vec::new()))
@@ -325,8 +296,6 @@ impl<S: crate::store::Store> Files<S> {
     /// # 契約
     /// - 拒む: ソケットでなければ `Refusal::NotSocket`、つながったことが無ければ `Refusal::NotConnected`
     /// - 後: 相手が閉じた後は、閉じたときの名前 @test(processes_behave_like_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub fn peer_name(&self, fd: i32) -> Answer<Vec<u8>> {
         let id = self.socket_number(fd)?;
         self.table.peer_name(id).ok_or(Failure::Refused(Refusal::NotConnected))

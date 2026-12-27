@@ -44,7 +44,6 @@ pub fn simplify_owned<M: Isa>(block: Block<M>) -> Block<M> {
 /// 大きなブロックの確保領域を引きずらない (4096 節まで)。
 /// # 契約
 /// - 後: simplify_owned と同じブロック。簡約に成功したときだけ有界の空の領域を返す @test(recycled_nodes_do_not_change_lift_or_simplify)
-/// - 変える: recycle (指定時)
 #[must_use]
 pub fn simplify_owned_recycling<M: Isa>(mut block: Block<M>, recycle: Option<&mut Vec<NodeOf<M>>>) -> Block<M> {
     if !block.well_formed() {
@@ -98,8 +97,6 @@ enum Slot {
 struct Mix(u64);
 
 impl Hasher for Mix {
-    ///
-    /// 篩型で絞らない: 混ぜるバイトはどの並びでも (混ざりは全ての値で定義できる)
     #[flux_rs::spec(fn(&mut Self, &[u8]))]
     fn write(&mut self, bytes: &[u8]) {
         for byte in bytes {
@@ -107,29 +104,21 @@ impl Hasher for Mix {
         }
     }
 
-    ///
-    /// 篩型で絞らない: 混ぜる値はどの値でも
     #[flux_rs::spec(fn(&mut Self, u8))]
     fn write_u8(&mut self, value: u8) {
         self.write_u64(u64::from(value));
     }
 
-    ///
-    /// 篩型で絞らない: 混ぜる値はどの値でも
     #[flux_rs::spec(fn(&mut Self, u32))]
     fn write_u32(&mut self, value: u32) {
         self.write_u64(u64::from(value));
     }
 
-    ///
-    /// 篩型で絞らない: 混ぜる値はどの値でも
     #[flux_rs::spec(fn(&mut Self, u64))]
     fn write_u64(&mut self, value: u64) {
         self.0 = (self.0.rotate_left(5) ^ value).wrapping_mul(0x517C_C1B7_2722_0A95);
     }
 
-    ///
-    /// 篩型で絞らない: 混ぜる値はどの値でも
     #[flux_rs::spec(fn(&mut Self, usize))]
     fn write_usize(&mut self, value: usize) {
         // 64 ビットに収まらない機械では全てのバイトを混ぜる (値を失わない)。
@@ -139,8 +128,6 @@ impl Hasher for Mix {
         }
     }
 
-    ///
-    /// 篩型で絞らない: 混ぜる値はどの値でも
     #[flux_rs::spec(fn(&mut Self, isize))]
     fn write_isize(&mut self, value: isize) {
         match i64::try_from(value) {
@@ -149,8 +136,6 @@ impl Hasher for Mix {
         }
     }
 
-    ///
-    /// 篩型で絞らない: 混ざった値はどの値でも (索引の位置にしか使わない)
     fn finish(&self) -> u64 {
         self.0
     }
@@ -325,9 +310,6 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
     /// # 契約
     /// - 拒む: 恒等式の当てはまらない形なら `None`
     /// - 後: `a op k` (k は定数) と同じ値になる、既にあるか定数の値 @test(simplify_is_equivalent_on_random_blocks) @test(shifts_undone_by_a_right_shift_disappear_only_when_nothing_overflows)
-    /// - 変える: self.full, self.nodes, self.seen
-    ///
-    /// 篩型で絞らない: 定数はどの値でも (恒等式は値ごとに調べる)
     #[flux_rs::spec(fn(&mut Self, Bin, Value, W) -> Option<Value>)]
     fn identity(&mut self, op: Bin, a: Value, k: W) -> Option<Value> {
         let (zero, all) = (k == W::from(0), k == W::MAX);
@@ -354,9 +336,6 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
     /// # 契約
     /// - 拒む: `a` の立てうるビットが分からず、`a` が定数とのビットごとの積でも、両方の `& k` が簡約できる `|` でもなければ `None`
     /// - 後: `a & k` と同じ値: `a` の値が既に `k` の中なら `a`、`k` の外にしか立たないなら 0、`a` が `x & j` なら `x & (j & k)` を簡約した値、`a` が `x | y` で `x & k` と `y & k` がどちらも新しい `& k` の節にならなければ、その `|` を簡約した値 @test(simplify_is_equivalent_on_random_blocks) @test(shifts_undone_by_a_right_shift_disappear_only_when_nothing_overflows)
-    /// - 変える: self.full, self.nodes, self.seen
-    ///
-    /// 篩型で絞らない: 覆うビットはどの並びでも
     #[flux_rs::spec(fn(&mut Self, Value, W) -> Option<Value>)]
     fn mask(&mut self, a: Value, k: W) -> Option<Value> {
         let reach = self.reach(a);
@@ -405,8 +384,6 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
     /// # 契約
     /// - 拒む: `a` が同じ量の左シフトでないか、`y` の立てうるビットが分からないか溢れるなら `None`
     /// - 後: `a >> c` と同じ値 `y` @test(shifts_undone_by_a_right_shift_disappear_only_when_nothing_overflows)
-    ///
-    /// 篩型で絞らない: ずらす量はどの値でも (一語のビットの数で割った余りと比べる)
     fn unshift(&self, a: Value, c: u32) -> Option<Value> {
         let Some(Node::Bin(Bin::Shl, y, by)) = self.node(a) else { return None };
         if amount(self.constant(by)?) != c || self.reach(y).leading_zeros() < c {
@@ -421,9 +398,6 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
     /// - 前: `c` は一語のビットの数より小さい (identity が割った余りを渡す) @caller
     /// - 拒む: `a & (!0 << c)` が `a` より簡単にならないなら `None`
     /// - 後: `a >> c` と同じ値 @test(shifts_undone_by_a_right_shift_disappear_only_when_nothing_overflows)
-    /// - 変える: self.full, self.nodes, self.seen
-    ///
-    /// 篩型で絞らない: 上限は一語のビットの数で、型ごとの定数は篩型に書けない
     #[flux_rs::spec(fn(&mut Self, Value, u32) -> Option<Value>)]
     fn drop_shifted_out(&mut self, a: Value, c: u32) -> Option<Value> {
         let narrowed = self.mask(a, W::MAX.wrapping_shl(c))?;
@@ -439,7 +413,6 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
     /// # 契約
     /// - 拒む: `b` が BITS - 1 (BITS で割った余り) の論理シフトでなければ `None`
     /// - 後: `0 - b` と同じ値: `b` が `x >> (BITS - 1)` (論理シフト) なら `x` を BITS - 1 だけ算術シフトした値 @test(a_negated_sign_bit_is_an_arithmetic_shift)
-    /// - 変える: self.full, self.nodes, self.seen
     fn negated_sign(&mut self, b: Value) -> Option<Value> {
         let Node::Bin(Bin::Shr, x, by) = self.node(b)? else { return None };
         if !top(self.constant(by)?) {
@@ -477,7 +450,6 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
 
     /// # 契約
     /// - 後: `hi:lo` を `divisor` で割る演算 `op` と同じ値の番号。全てが定数なら畳み、被除数が一語に収まり除数が定数なら掛け算とシフトにする @test(simplify_is_equivalent_on_random_blocks) @test(constant_divisions_become_multiplications)
-    /// - 変える: self.full, self.nodes, self.seen
     fn wide(&mut self, op: Wide, hi: Value, lo: Value, divisor: Value) -> Value {
         match (self.constant(hi), self.constant(lo), self.constant(divisor)) {
             (Some(h), Some(l), Some(d)) => self.add(Node::Const(op.apply(h, l, d))),

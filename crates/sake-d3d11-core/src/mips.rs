@@ -19,8 +19,6 @@ pub struct Subs {
 /// # 契約
 /// - 拒む: 資源の段の数 `all` の枚の最初の段になる番と、あふれる番は `None`
 /// - 後: `slice * levels + level` @kani(d3d11_mip_step)
-///
-/// 篩型で絞らない: 番号はどの値でも (あふれる番も拒む)
 #[must_use]
 pub fn step(Subs { all, levels }: Subs, Subresource { level, slice }: Subresource) -> Option<u32> {
     let to = slice.checked_mul(levels)?.checked_add(level)?;
@@ -32,8 +30,6 @@ pub fn step(Subs { all, levels }: Subs, Subresource { level, slice }: Subresourc
 /// # 契約
 /// - 拒む: 先が、段の数 `all` の資源の枚の最初の段になる番があれば `None` (実機は一つ前の番の 1 画素の段の外の記憶を読む)
 /// - 後: 実機は枚と段の終わりに数を使い、番を見える段の数の倍数で数える。最初の枚から枚の数の手前までの、最初の段の次から段の数の手前まで @test(sake::guests d3d11mips::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (あふれる番も拒む)
 #[must_use]
 pub fn steps(all: u32, range: &Range) -> Option<Vec<u32>> {
     let ((top, levels), (first, slices)) = (range.mips, range.slices);

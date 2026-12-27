@@ -21,8 +21,6 @@ const COSINE: [u32; 5] = [0x37CC_F5CE, 0xBAB6_061A, 0x3D2A_AAA5, 0xBF00_0000, 0x
 ///
 /// # 契約
 /// - 後: 単精度へ丸めた sin と cos。範囲の外の角は、`order` の一つを積み残しに数える @test(sake::guests dxmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 pub fn sin_cos(angle: Single, order: Angle) -> (Single, Single) {
     let (sin, cos) = angle.wide().sin_cos(order);
     let cos = cos.single();
@@ -34,8 +32,6 @@ pub fn sin_cos(angle: Single, order: Angle) -> (Single, Single) {
 ///
 /// # 契約
 /// - 後: 半分の角の sin と cos の近似で、答えのビットまで実機と同じ @test(sake::guests dxmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 fn half_angle(angle: Single) -> (Single, Single) {
     let half = angle * angle.like(HALF);
     let size = half.abs();
@@ -55,8 +51,6 @@ fn half_angle(angle: Single) -> (Single, Single) {
 ///
 /// # 契約
 /// - 後: 最も高い次数の係数から順に求めた多項式の値 @test(sake::guests dxmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 fn horner<const N: usize>(at: Single, coefficients: [u32; N]) -> Single {
     let mut each = coefficients.iter();
     let first = at.like(each.next().copied().unwrap_or(0));
@@ -67,8 +61,6 @@ fn horner<const N: usize>(at: Single, coefficients: [u32; N]) -> Single {
 ///
 /// # 契約
 /// - 後: x 軸の回りの回転の行列 @test(sake::guests dxmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 pub fn rotation_x(floats: Floats, angle: Single) -> Matrix {
     let (sin, cos) = sin_cos(angle, Angle::First);
     let (o, i) = (floats.zero(), floats.one());
@@ -79,8 +71,6 @@ pub fn rotation_x(floats: Floats, angle: Single) -> Matrix {
 ///
 /// # 契約
 /// - 後: y 軸の回りの回転の行列 @test(sake::guests dxmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 pub fn rotation_y(floats: Floats, angle: Single) -> Matrix {
     let (sin, cos) = sin_cos(angle, Angle::First);
     let (o, i) = (floats.zero(), floats.one());
@@ -91,8 +81,6 @@ pub fn rotation_y(floats: Floats, angle: Single) -> Matrix {
 ///
 /// # 契約
 /// - 後: z 軸の回りの回転の行列 @test(sake::guests dxmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 pub fn rotation_z(floats: Floats, angle: Single, order: Angle) -> Matrix {
     let (sin, cos) = sin_cos(angle, order);
     let (o, i) = (floats.zero(), floats.one());
@@ -103,8 +91,6 @@ pub fn rotation_z(floats: Floats, angle: Single, order: Angle) -> Matrix {
 ///
 /// # 契約
 /// - 後: 軸の回りの回転の行列。軸の長さは 1 にしてから使う @test(sake::guests dxnear::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 pub fn rotation_axis(floats: Floats, axis: [Single; 3], angle: Single) -> Matrix {
     let (sin, cos) = sin_cos(angle, Angle::First);
     let (sin, cos) = (sin.wide(), cos.wide());
@@ -127,8 +113,6 @@ pub fn rotation_axis(floats: Floats, axis: [Single; 3], angle: Single) -> Matrix
 ///
 /// # 契約
 /// - 後: 四元数の回転の行列。四元数の長さは 1 にしない @test(sake::guests dxmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 pub fn rotation_quaternion(floats: Floats, quaternion: [Single; 4]) -> Matrix {
     let [x, y, z, w] = quaternion.map(Single::wide);
     let (x2, y2, z2) = ((x + x).stored(), (y + y).stored(), (z + z).stored());
@@ -149,8 +133,6 @@ pub fn rotation_quaternion(floats: Floats, quaternion: [Single; 4]) -> Matrix {
 ///
 /// # 契約
 /// - 後: 軸の回りの回転の四元数。軸の長さは 1 にしてから使う @test(sake::guests dxnear::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 pub fn quaternion_axis(floats: Floats, axis: [Single; 3], angle: Single) -> [Single; 4] {
     let half = angle.wide() * floats.single(HALF).wide();
     let (sin, cos) = half.sin_cos(Angle::First);
@@ -164,8 +146,6 @@ pub fn quaternion_axis(floats: Floats, axis: [Single; 3], angle: Single) -> [Sin
 ///
 /// # 契約
 /// - 後: 横揺れ・縦揺れ・偏揺れの順に回す四元数 @test(sake::guests dxmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 pub fn quaternion_yaw_pitch_roll(yaw: Single, pitch: Single, roll: Single) -> [Single; 4] {
     let ((sy, cy), (sp, cp), (sr, cr)) = (half_angle(yaw), half_angle(pitch), half_angle(roll));
     [
@@ -180,8 +160,6 @@ pub fn quaternion_yaw_pitch_roll(yaw: Single, pitch: Single, roll: Single) -> [S
 ///
 /// # 契約
 /// - 後: 四元数の積 @test(sake::guests dxmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 pub fn quaternion_multiply([x1, y1, z1, w1]: [Single; 4], [x2, y2, z2, w2]: [Single; 4]) -> [Single; 4] {
     [
         ((w2 * x1 + x2 * w1) + y2 * z1) + -z2 * y1,
@@ -195,8 +173,6 @@ pub fn quaternion_multiply([x1, y1, z1, w1]: [Single; 4], [x2, y2, z2, w2]: [Sin
 ///
 /// # 契約
 /// - 後: 共役を長さの二乗で割った四元数 @test(sake::guests dxnear::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 pub fn quaternion_inverse([x, y, z, w]: [Single; 4]) -> [Single; 4] {
     let square = (z * z + x * x) + (w * w + y * y);
     let near = square.reciprocal();
@@ -218,8 +194,6 @@ impl Operand {
     ///
     /// # 契約
     /// - 後: 和。NaN と旗は相手の置き場所のとおり @test(sake::guests dxmath::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
     fn added(self, from: Single) -> Single {
         match self {
             Operand::Register(value) => (from.wide() + value.wide()).single(),
@@ -231,8 +205,6 @@ impl Operand {
     ///
     /// # 契約
     /// - 後: 差。NaN と旗は相手の置き場所のとおり @test(sake::guests dxmath::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
     fn taken(self, from: Single) -> Single {
         match self {
             Operand::Register(value) => (from.wide() - value.wide()).single(),
@@ -245,8 +217,6 @@ impl Operand {
 ///
 /// # 契約
 /// - 後: 3 行の前の二つだけに足した行列 @test(sake::guests dxmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 fn moved([first, second, third, [tx, ty, tz, tw]]: Matrix, [x, y]: [Operand; 2]) -> Matrix {
     [first, second, third, [x.added(tx), y.added(ty), tz, tw]]
 }
@@ -255,8 +225,6 @@ fn moved([first, second, third, [tx, ty, tz, tw]]: Matrix, [x, y]: [Operand; 2])
 ///
 /// # 契約
 /// - 後: 3 行の前の二つだけから引いた行列 @test(sake::guests dxmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 fn moved_back([first, second, third, [tx, ty, tz, tw]]: Matrix, [x, y]: [Operand; 2]) -> Matrix {
     [first, second, third, [x.taken(tx), y.taken(ty), tz, tw]]
 }
@@ -275,8 +243,6 @@ pub struct Stretch {
 ///
 /// # 契約
 /// - 後: 中心を動かさずに、傾けた軸に沿って拡大する行列 @test(sake::guests dxmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 pub fn stretched(floats: Floats, stretch: &Stretch) -> Matrix {
     let [x, y] = stretch.scale;
     let scale = scaling(floats, x, y, floats.one());
@@ -326,8 +292,6 @@ pub enum Planar {
 ///
 /// # 契約
 /// - 後: `matrix` の後に、中心の回りの回転と平行移動を続けた行列 @test(sake::guests dxmath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 pub fn turned(floats: Floats, matrix: Matrix, turn: &Turn, planar: Planar) -> Matrix {
     // Full の形で、登録に読む成分 (x、y)。Affine はどれも登録に読む。
     let shape = |[x, y]: [Single; 2], [loaded_x, loaded_y]: [bool; 2]| {

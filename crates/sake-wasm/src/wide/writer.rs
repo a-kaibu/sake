@@ -105,7 +105,6 @@ impl<M: Target> Stack for Writer<'_, M> {
 impl<M: Target> Writer<'_, M> {
     /// # 契約
     /// - 後: 命令 `instruction` を末尾へ足す
-    /// - 変える: self
     pub(super) fn op(&mut self, instruction: Instruction<'static>) {
         self.code.push(instruction);
     }
@@ -114,8 +113,6 @@ impl<M: Target> Writer<'_, M> {
     ///
     /// # 契約
     /// - 後: 割り当ての局所変数
-    ///
-    /// 篩型で絞らない: 局所変数の番号は割り当てで決まる
     #[flux_rs::spec(fn(&Self, Value) -> u32)]
     fn local(&self, value: Value) -> u32 {
         self.places.value(value).absent(Absent::NotFound, u32::MAX)
@@ -125,8 +122,6 @@ impl<M: Target> Writer<'_, M> {
     ///
     /// # 契約
     /// - 後: 割り当ての局所変数
-    ///
-    /// 篩型で絞らない: 局所変数の番号は割り当てで決まる
     #[flux_rs::spec(fn(&Self, M::Input) -> u32)]
     pub(super) fn entry_local(&self, input: M::Input) -> u32 {
         self.places.entry(M::slot(input)).absent(Absent::NotFound, u32::MAX)
@@ -136,7 +131,6 @@ impl<M: Target> Writer<'_, M> {
     ///
     /// # 契約
     /// - 後: 欄の種類の書き込みの命令を足す
-    /// - 変える: self
     fn store_slot(&mut self, input: M::Input) {
         let offset = abi::slot(M::slot(input));
         self.op(match input.kind() {
@@ -149,7 +143,6 @@ impl<M: Target> Writer<'_, M> {
     ///
     /// # 契約
     /// - 後: 欄が局所変数の値になる命令を足す
-    /// - 変える: self
     pub(super) fn store_entry_local(&mut self, input: M::Input) {
         let local = self.entry_local(input);
         self.op(Instruction::I32Const(0));
@@ -161,9 +154,6 @@ impl<M: Target> Writer<'_, M> {
     ///
     /// # 契約
     /// - 後: `memory` (メモリを読み書きする) なら表と領域の先頭と、入口の状態 `entries` の局所変数を置く命令を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 入口の状態はどれでも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, bool, &[M::Input]) -> ())]
     pub(super) fn begin(&mut self, memory: bool, entries: &[M::Input]) {
         if memory {
@@ -191,7 +181,6 @@ impl<M: Target> Writer<'_, M> {
     /// # 契約
     /// - 前: 入口のフラグの局所変数は記憶の欄の値 @caller
     /// - 後: 入口のフラグの局所変数が今のフラグの値になる命令を足す
-    /// - 変える: self
     pub(super) fn materialize_flags(&mut self) {
         let flags = self.entry_local(M::Input::FLAGS);
         self.op(Instruction::I32Const(0));
@@ -222,9 +211,6 @@ impl<M: Target> Writer<'_, M> {
     ///
     /// # 契約
     /// - 後: 番号を記憶へ書く命令を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     fn store_lazy_op(&mut self, code: u32) {
         self.op(Instruction::I32Const(0));
@@ -237,9 +223,6 @@ impl<M: Target> Writer<'_, M> {
     /// # 契約
     /// - 前: 値 `value` は計算してあるか式のまま書く値 @caller
     /// - 後: 記憶の `offset` へ値 `value` を書く命令を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, Value) -> ())]
     fn store_word(&mut self, offset: u32, value: Value) {
         self.op(Instruction::I32Const(0));
@@ -252,7 +235,6 @@ impl<M: Target> Writer<'_, M> {
     /// # 契約
     /// - 前: 値 `value` が式のまま書く値でなければ計算してある @caller
     /// - 後: 値 `value` を積む命令を足す
-    /// - 変える: self
     pub(super) fn value(&mut self, value: Value) {
         if self.inline.get(value.index()).copied().absent(Absent::PastEnd, false)
             && let Some(node) = self.block.node(value)
@@ -269,7 +251,6 @@ impl<M: Target> Writer<'_, M> {
     /// # 契約
     /// - 前: 値 `value` が式のまま書く値でなければ計算してある @caller
     /// - 後: 値が 0 でなければ 0 でない i32 を積む命令を足す
-    /// - 変える: self
     pub(super) fn truth(&mut self, value: Value) {
         if self.inline.get(value.index()).copied().absent(Absent::PastEnd, false)
             && let Some(Node::Bin(op @ (Bin::Eq | Bin::Ult | Bin::Slt), a, b)) = self.block.node(value)
@@ -288,7 +269,6 @@ impl<M: Target> Writer<'_, M> {
     /// # 契約
     /// - 前: `node` が使う値は計算してある @caller
     /// - 後: 値を積む命令を足す (読み出しの値は作用が書いた局所変数)
-    /// - 変える: self
     fn expression(&mut self, node: NodeOf<M>, value: Value) {
         match node {
             Node::Const(k) => self.op(Instruction::I64Const(k.long().cast_signed())),
@@ -340,7 +320,6 @@ impl<M: Target> Writer<'_, M> {
     /// # 契約
     /// - 前: 引数は計算してある @caller
     /// - 後: 演算の答えの i64 を積む命令を足す (`c` が無ければ 0)
-    /// - 変える: self
     fn far(&mut self, op: Far, a: Value, b: Value, c: Option<Value>) {
         self.op(Instruction::I32Const(op.code().cast_signed()));
         self.value(a);
@@ -356,8 +335,6 @@ impl<M: Target> Writer<'_, M> {
     ///
     /// # 契約
     /// - 後: 値の定義が定数 `k` なら真
-    ///
-    /// 篩型で絞らない: 定数はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&Self, Value, u32) -> bool)]
     fn is_const(&self, value: Value, k: u32) -> bool {
         matches!(self.block.node(value), Some(Node::Const(c)) if c.long() == u64::from(k))
@@ -369,7 +346,6 @@ impl<M: Target> Writer<'_, M> {
     /// # 契約
     /// - 前: 引数は計算してある @caller
     /// - 後: `op` の値の i64 を積む命令を足す
-    /// - 変える: self
     fn wide(&mut self, op: Wide, hi: Value, lo: Value, divisor: Value) {
         let one_word = match op {
             Wide::DivU | Wide::RemU | Wide::OverU => self.is_const(hi, 0),
@@ -387,9 +363,6 @@ impl<M: Target> Writer<'_, M> {
     /// # 契約
     /// - 前: 値 `at` が使う値は計算してある @caller
     /// - 後: 値 `at` を局所変数へ計算する命令を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (外なら何もしない)
     #[flux_rs::spec(fn(&mut Self, usize) -> ())]
     fn compute(&mut self, at: usize) {
         let (Some(value), Some(node)) = (Value::at(at), self.block.node_at(at)) else { return };
@@ -405,9 +378,6 @@ impl<M: Target> Writer<'_, M> {
     ///
     /// # 契約
     /// - 後: 時 `time` までに決まる本筋の値を計算する命令を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (並べるだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     fn advance(&mut self, time: u32) {
         while let Some(at) = self.order.get(self.next).copied() {
@@ -427,7 +397,6 @@ impl<M: Target> Writer<'_, M> {
     /// # 契約
     /// - 拒む: 作用の番号が外なら `None`
     /// - 後: 全ての作用と本筋の値の命令を足す
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中まで足した命令。呼び出し側は本体を捨てる
     pub(super) fn steps(&mut self) -> Option<()> {
         let block = self.block;
@@ -449,10 +418,6 @@ impl<M: Target> Writer<'_, M> {
     /// - 前: 作用が使う値は計算してある @caller
     /// - 拒む: 作用の番号が外なら `None`
     /// - 後: 作用を速い経路で、外れたら import で行う命令を足す。完了しなければ命令の前の状態で Interpret、命令のバイトを書き換えたら命令の後の状態で Next
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (外なら拒む)
     #[flux_rs::spec(fn(&mut Self, usize, Option<&Step<M>>, u32, &Step<M>) -> Option<()>)]
     fn effect(&mut self, k: usize, before: Option<&Step<M>>, index: u32, step: &Step<M>) -> Option<()> {
         match M::act(self.block.effect(k)?) {
@@ -481,9 +446,6 @@ impl<M: Target> Writer<'_, M> {
     /// # 契約
     /// - 前: `addr` は番地の i64 の局所変数 @caller
     /// - 後: `addr` の値を積む命令。札を使わない CPU では、上の 8 ビットをビット 55 と同じにした値 (利用者の番地なら札を除いたもの。ビット 55 が 1 の番地は、どちらでも利用者の番地でない) @test(tagged_arm64_addresses_stay_in_the_block)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 局所変数の番号の確かさは呼ぶ側の責任
     #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     fn bus_address(&mut self, addr: u32) {
         self.op(Instruction::LocalGet(addr));
@@ -500,9 +462,6 @@ impl<M: Target> Writer<'_, M> {
     /// # 契約
     /// - 前: `addr` の値は計算してある @caller
     /// - 後: 速い経路で、外れたら import で読んで値の局所変数へ置く (使わない値は捨てる) 命令を足す。完了しなければ命令の前の状態で Interpret
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, usize, fast::Read, Value, Option<&Step<M>>, u32) -> ())]
     fn read(&mut self, k: usize, read: fast::Read, addr: Value, before: Option<&Step<M>>, index: u32) {
         let addr = self.local(addr);
@@ -526,9 +485,6 @@ impl<M: Target> Writer<'_, M> {
     /// # 契約
     /// - 前: `addr` と `data` の値は計算してある @caller
     /// - 後: 速い経路で、外れたら import で書く命令を足す。完了しなければ命令の前の状態で Interpret、命令のバイトを書き換えたら命令の後の状態で Next
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Value, Data, Option<&Step<M>>, u32, &Step<M>) -> ())]
     fn write(&mut self, addr: Value, data: Data, before: Option<&Step<M>>, index: u32, step: &Step<M>) {
         let addr = self.local(addr);
@@ -577,9 +533,6 @@ impl<M: Target> Writer<'_, M> {
     ///
     /// # 契約
     /// - 後: スタックの上の i32 が 0 でなければ `before` の状態 (無ければブロックの入口) と命令の数 `steps` で Interpret を返す命令を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Option<&Step<M>>, u32) -> ())]
     fn leave_if(&mut self, before: Option<&Step<M>>, steps: u32) {
         self.op(Instruction::If(BlockType::Empty));
@@ -592,9 +545,6 @@ impl<M: Target> Writer<'_, M> {
     /// # 契約
     /// - 前: `step` が `None` なら `steps` は 0 @caller
     /// - 後: 領域の中なら状態を局所変数へ移して領域の出口へ移り、他は状態を記憶へ書いて返る命令を足す。本筋でまだ計算していない値はここで計算する
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Option<&Step<M>>, u32, Code) -> ())]
     pub(super) fn exit(&mut self, step: Option<&Step<M>>, steps: u32, code: Code) {
         if self.region.is_some() {
@@ -615,9 +565,6 @@ impl<M: Target> Writer<'_, M> {
     /// # 契約
     /// - 前: `steps` は実行量を超えない @caller
     /// - 後: 最後の命令 `last` の後の状態と命令の数を記憶へ書き、`env.chain(残りの実行量, 次の番地)` を末尾呼び出しする命令を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, &Step<M>, u32) -> ())]
     pub(super) fn depart(&mut self, last: &Step<M>, steps: u32) {
         self.store_state(last);
@@ -629,7 +576,6 @@ impl<M: Target> Writer<'_, M> {
     ///
     /// # 契約
     /// - 後: 命令の数の欄へ足す命令を足す
-    /// - 変える: self
     pub(super) fn add_steps(&mut self, count: Count) {
         self.op(Instruction::I32Const(0));
         self.op(Instruction::I32Const(0));
@@ -644,7 +590,6 @@ impl<M: Target> Writer<'_, M> {
     /// # 契約
     /// - 前: 状態は記憶へ書いてある @caller
     /// - 後: `env.chain` を末尾呼び出しする命令を足す
-    /// - 変える: self
     pub(super) fn chain<F: FnOnce(&mut Self)>(&mut self, count: Count, next: F) {
         self.op(Instruction::LocalGet(0));
         self.op(count.push());
@@ -657,7 +602,6 @@ impl<M: Target> Writer<'_, M> {
     ///
     /// # 契約
     /// - 後: 要る値を計算する命令を足す
-    /// - 変える: self.code
     pub(super) fn settle(&mut self, step: &Step<M>) {
         let mut need = core::mem::take(&mut self.need);
         let mut pending = core::mem::take(&mut self.pending);
@@ -673,7 +617,6 @@ impl<M: Target> Writer<'_, M> {
     ///
     /// # 契約
     /// - 後: 要る値を計算し、入口から変わった欄・次の番地・フラグ (flags_write の形) を書く命令を足す
-    /// - 変える: self
     fn store_state(&mut self, step: &Step<M>) {
         self.settle(step);
         let block = self.block;

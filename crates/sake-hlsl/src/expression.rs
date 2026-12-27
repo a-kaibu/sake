@@ -68,10 +68,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 読点でつながる式 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Start) -> Result<Maybe, Halt>)]
     pub(super) fn expression(&mut self, start: Start) -> Result<Maybe, Halt> {
         let mut left = self.assignment(start)?;
@@ -87,10 +84,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 代入の式 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Start) -> Result<Maybe, Halt>)]
     pub(super) fn assignment(&mut self, start: Start) -> Result<Maybe, Halt> {
         let left = self.conditional(start)?;
@@ -112,10 +106,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 条件と二つの値の型を合わせた式。`?` が続かなければ中の式のまま @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Start) -> Result<Maybe, Halt>)]
     pub(super) fn conditional(&mut self, start: Start) -> Result<Maybe, Halt> {
         let choice = self.binary(start, 1)?;
@@ -133,10 +124,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 強さ `floor` 以上の演算でつながる式 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Start, u8) -> Result<Maybe, Halt>)]
     pub(super) fn binary(&mut self, start: Start, floor: u8) -> Result<Maybe, Halt> {
         let mut left = self.unary(start)?;
@@ -159,10 +147,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 頭に演算の付く式 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Start) -> Result<Maybe, Halt>)]
     pub(super) fn unary(&mut self, start: Start) -> Result<Maybe, Halt> {
         let token = self.read.glance(0)?;
@@ -193,10 +178,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: `(` 型 `)` 式。型の後ろが `(` なら、値を作る式なので `None` @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Result<Option<Maybe>, Halt>)]
     fn cast(&mut self) -> Result<Option<Maybe>, Halt> {
         if self.maker_ahead(1)? {
@@ -218,10 +200,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: `(` の後ろを `body` で読み、`)` で閉じる。誤りがあれば `)` まで飛ばす @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, _) -> Result<Option<T>, Halt>)]
     pub(super) fn guarded<T>(&mut self, body: impl FnOnce(&mut Self) -> Result<T, Halt>) -> Result<Option<T>, Halt> {
         let result = body(self).and_then(|value| self.expect(b")").map(|_| value));
@@ -240,10 +219,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 引数の並び。`(` を取った後から読む @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Result<Option<Vec<Maybe>>, Halt>)]
     pub(super) fn arguments(&mut self) -> Result<Option<Vec<Maybe>>, Halt> {
         self.guarded(|own| {
@@ -265,10 +241,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 後ろに付くもの: `.名前` `[ ]` `++` `--` @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Maybe) -> Result<Maybe, Halt>)]
     fn postfix(&mut self, first: Maybe) -> Result<Maybe, Halt> {
         let mut own = first;
@@ -305,10 +278,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 式の一番内側 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Start) -> Result<Maybe, Halt>)]
     fn primary(&mut self, start: Start) -> Result<Maybe, Halt> {
         let token = self.read.glance(0)?;
@@ -340,10 +310,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 型の名前・組み込み関数・変数・真偽の値のどれかの式 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Token, Start) -> Result<Maybe, Halt>)]
     fn identifier(&mut self, token: &Token, start: Start) -> Result<Maybe, Halt> {
         let name = self.read.text(token).to_vec();
@@ -385,10 +352,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 文の頭の名前を、後ろの字句で確かめる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Token) -> Result<(), Halt>)]
     fn recognize(&mut self, token: &Token) -> Result<(), Halt> {
         let next = self.read.glance(1)?;
@@ -408,9 +372,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 知らない名前だと書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Token) -> ())]
     pub(super) fn unrecognized(&mut self, token: &Token) {
         let name = self.read.text(token).to_vec();
@@ -421,9 +382,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 変数か、`cbuffer` の要素か、`this` の要素の式。知らない名前なら誤りを書いて無い @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &[u8], crate::Place) -> Maybe)]
     fn variable(&mut self, name: &[u8], place: crate::Place) -> Maybe {
         let found = self.lookup(name).cloned().absent(Absent::NotFound, Symbol::Other);
@@ -456,9 +414,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 型の欄を `::` で指していれば X3018、他は X3004 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &[u8], crate::Place) -> ())]
     fn undeclared(&mut self, name: &[u8], place: crate::Place) {
         if let Some((class, last)) = self.split(name)
@@ -475,8 +430,6 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 名前の指すもの。名前空間の中なら、その名前も探す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &[u8]) -> Option<&Symbol>)]
     pub(super) fn lookup(&self, name: &[u8]) -> Option<&Symbol> {
         if let Some(own) = name.strip_prefix(b"::") {
@@ -494,9 +447,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 書かれた数。大きすぎれば値にならない @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Token) -> Maybe)]
     fn numeral(&mut self, token: &Token) -> Maybe {
         let bytes = self.read.text(token);

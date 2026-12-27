@@ -118,8 +118,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: `state` のソースを調べ始める @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(State, &str, bool) -> Self)]
     fn new(state: State, profile: &str, old: bool) -> Self {
         Self {
@@ -145,9 +143,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 意味の誤りを書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Place, &str, &[&[u8]]) -> ())]
     fn wrong(&mut self, place: Place, code: &str, text: &[&[u8]]) {
         self.failed = true;
@@ -160,9 +155,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 構文と型に誤りが無ければ、読み終えてから書く誤り @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Place, &str, String) -> ())]
     fn later(&mut self, place: Place, code: &'static str, text: String) {
         self.late.push((place, code, text));
@@ -172,9 +164,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 置き場所の書き方の誤りを、後で書くように残す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Place, &str, String) -> ())]
     fn homeless(&mut self, place: Place, code: &'static str, text: String) {
         self.homes.push((place, code, text));
@@ -184,9 +173,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 警告を書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Place, &str, &[&[u8]]) -> ())]
     fn warn(&mut self, place: Place, code: &str, text: &[&[u8]]) {
         if self.failed {
@@ -199,9 +185,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 次の字句を見ずに決まる式を作る @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, _) -> T)]
     fn unseen<T>(&mut self, body: impl FnOnce(&mut Self) -> T) -> T {
         self.seen = 0;
@@ -214,9 +197,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 次の字句が思わぬものだと書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Halt)]
     fn unexpected(&mut self) -> Halt {
         if self.failed {
@@ -233,8 +213,6 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 意味の誤りがあれば翻訳を終える @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self) -> Result<(), Halt>)]
     const fn settle(&self) -> Result<(), Halt> {
         if self.failed { Err(Halt::End) } else { Ok(()) }
@@ -245,10 +223,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: `text` を取る。違えば文法の誤り @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &[u8]) -> Result<sake_shader::preprocess::Token, Halt>)]
     fn expect(&mut self, text: &[u8]) -> Result<sake_shader::preprocess::Token, Halt> {
         if self.read.at(text)? { self.read.read_on() } else { Err(self.unexpected()) }
@@ -259,8 +234,6 @@ impl Compiler {
 ///
 /// # 契約
 /// - 後: 状態 `state` のソースを、対象 `profile` のために調べる。`old` なら古い書き方も読む。答えは、使えるプログラムか、前処理を続けられない訳と、誤りの文を持つ状態 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(State, &str, bool) -> (Result<Option<Program>, Cut>, State))]
 fn check(state: State, profile: &str, old: bool) -> (Result<Option<Program>, Cut>, State) {
     let mut compiler = Compiler::new(state, profile, old);

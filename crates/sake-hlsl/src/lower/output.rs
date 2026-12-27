@@ -26,8 +26,6 @@ use crate::lower::{bind, layout};
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 物の種類の、命令での次元の番号と、反映での次元の番号 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Class) -> Option<(u32, u32)>)]
 const fn dimensions(class: Class) -> Option<(u32, u32)> {
     Some(match class {
@@ -49,8 +47,6 @@ const fn dimensions(class: Class) -> Option<(u32, u32)> {
 ///
 /// # 契約
 /// - 後: 物の答えの元の型の番号と、成分の数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Object) -> (u32, u32))]
 fn returned(object: &Object) -> (u32, u32) {
     let number = object.element.as_ref().and_then(Type::as_number);
@@ -81,8 +77,6 @@ struct Thing {
 ///
 /// # 契約
 /// - 後: 書かれた番号を避けた番号。空きが無ければ、どの対象の上限も越える `u32::MAX` @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[(Option<u32>, u32)], &[(u32, u32)]) -> Vec<u32>)]
 pub(super) fn slotted(asks: &[(Option<u32>, u32)], held: &[(u32, u32)]) -> Vec<u32> {
     let mut taken: Vec<(u32, u32)> = held.iter().copied().chain(asks.iter().filter_map(|&(written, count)| Some((written?, count)))).collect();
@@ -103,8 +97,6 @@ pub(super) fn slotted(asks: &[(Option<u32>, u32)], held: &[(u32, u32)]) -> Vec<u
 ///
 /// # 契約
 /// - 後: 種類 `letter` のレジスタの番号が書かれているなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Variable) -> bool)]
 pub(super) fn stated(own: &Variable) -> bool {
     own.register.as_ref().is_some_and(|register| matches!(register.letter, b'c' | b's' | b't' | b'u'))
@@ -115,8 +107,6 @@ pub(super) fn stated(own: &Variable) -> bool {
 /// # 契約
 /// - 拒む: 読めない形なら `Err`
 /// - 後: 使った物に番号を割り当てる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Program, &sake_ordered::BTreeSet<(usize, u32)>) -> Result<Vec<Thing>, Failed>)]
 fn things(program: &Program, keys: &sake_ordered::BTreeSet<(usize, u32)>) -> Result<Vec<Thing>, Failed> {
     let mut variables: Vec<usize> = keys.iter().map(|own| own.0).collect();
@@ -150,8 +140,6 @@ type Blocks = Vec<(usize, u32, u32, bool)>;
 ///
 /// # 契約
 /// - 後: `cbuffer` に書かれた番号。使わなくても、他の `cbuffer` は置けない @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Program) -> Vec<(u32, u32)>)]
 pub(super) fn held(program: &Program) -> Vec<(u32, u32)> {
     let mut numbers = Vec::new();
@@ -170,8 +158,6 @@ pub(super) fn held(program: &Program) -> Vec<(u32, u32)> {
 ///
 /// # 契約
 /// - 後: 使った `cbuffer` に番号を割り当てる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Lowered, &Constants) -> Blocks)]
 fn blocks(own: &Lowered<'_>, constants: &Constants) -> Blocks {
     let asks: Vec<(Option<u32>, u32)> = constants
@@ -196,8 +182,6 @@ fn blocks(own: &Lowered<'_>, constants: &Constants) -> Blocks {
 ///
 /// # 契約
 /// - 後: `cbuffer` `block` のレジスタ `at` を含む変数の終わりのレジスタ @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Lowered, usize, u32) -> u32)]
 fn reach(own: &Lowered<'_>, block: usize, at: u32) -> u32 {
     let ends = own.seats.iter().filter_map(|(number, seat)| {
@@ -212,8 +196,6 @@ fn reach(own: &Lowered<'_>, block: usize, at: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 資源の区画 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Lowered, &[Thing], &Blocks, &Constants) -> Vec<u8>)]
 fn definitions(own: &Lowered<'_>, things: &[Thing], blocks: &Blocks, constants: &Constants) -> Vec<u8> {
     let program = own.program;
@@ -300,9 +282,6 @@ fn definitions(own: &Lowered<'_>, things: &[Thing], blocks: &Blocks, constants: 
 ///
 /// # 契約
 /// - 後: 入力の使った成分を印す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: inputs
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step], &mut [Element]) -> ())]
 fn marked(steps: &[Step], inputs: &mut [Element]) {
     let mut read = |cell: Cell| {
@@ -333,8 +312,6 @@ fn marked(steps: &[Step], inputs: &mut [Element]) {
 ///
 /// # 契約
 /// - 後: 出力の行 `row` のうち、書く命令のある成分。書き先のレジスタが無ければ無し @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step], &Element) -> u8)]
 fn written(steps: &[Step], row: &Element) -> u8 {
     let Some(register) = row.register else { return 0 };
@@ -353,8 +330,6 @@ fn written(steps: &[Step], row: &Element) -> u8 {
 ///
 /// # 契約
 /// - 後: 宣言の語 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Lowered, &[Thing], &Blocks, u32) -> Vec<u32>)]
 fn declared(own: &Lowered<'_>, things: &[Thing], blocks: &Blocks, temps: u32) -> Vec<u32> {
     let early = if own.early { 1 << 13 } else { 0 };
@@ -428,8 +403,6 @@ fn declared(own: &Lowered<'_>, things: &[Thing], blocks: &Blocks, temps: u32) ->
 ///
 /// # 契約
 /// - 後: 要る機能の印 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Lowered, &[Step]) -> u32)]
 fn needed(own: &Lowered<'_>, steps: &[Step]) -> u32 {
     let mut bytes = false;
@@ -450,8 +423,6 @@ fn needed(own: &Lowered<'_>, steps: &[Step]) -> u32 {
 ///
 /// # 契約
 /// - 後: 入力を補間し直す命令ごとに、補間しない入力を読むか @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step], &[Element]) -> Vec<bool>)]
 fn evaluations(steps: &[Step], inputs: &[Element]) -> Vec<bool> {
     let mut made = Vec::new();
@@ -474,8 +445,6 @@ fn evaluations(steps: &[Step], inputs: &[Element]) -> Vec<bool> {
 /// # 契約
 /// - 拒む: 読めない形なら `Err`
 /// - 後: 資源・署名・命令・統計の区画を、実機の順に並べた容器のバイト @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Lowered) -> Result<Vec<u8>, Failed>)]
 pub(super) fn container(mut own: Lowered<'_>) -> Result<Vec<u8>, Failed> {
     let mut steps = core::mem::take(&mut own.steps);

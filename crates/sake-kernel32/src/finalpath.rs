@@ -17,10 +17,10 @@ use sake::win::handles::{Handle, Object};
 use sake::win::state;
 
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::folders::{Chars, Out, write_name};
+use crate::folders::{Chars, Out, write_name};
 use crate::longname::stored_name;
 use crate::lookup::ansi;
-use sake::win::kernel32::path::{current_units, terminated};
+use crate::path::{current_units, terminated};
 
 /// 開いたものの名前の関数。
 pub static APIS: [Api; 2] = [

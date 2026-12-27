@@ -15,8 +15,6 @@ fn ends(data: &[u8], from: usize) -> Option<()> {
 /// # 契約
 /// - 拒む: 8 ビットでない、成分が 1 つでも 3 つでもない、扱わないフレームの種類、SOS までが欠けていれば `None`
 /// - 後: 灰色は L8、3 成分は X8R8G8B8 @test(sake::guests d3dximage::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub(super) fn read(data: &[u8]) -> Option<Info> {
     let mut at = 2usize;
     let mut frame = None;

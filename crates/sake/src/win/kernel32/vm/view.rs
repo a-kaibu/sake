@@ -26,13 +26,13 @@ use crate::win::{Env, Windows, state};
 pub struct View {
     /// 写像。
     #[save(1)]
-    pub(in crate::win) section: SectionKey,
+    pub section: SectionKey,
     /// 写像の中の、見え方の先頭の位置。
     #[save(2)]
-    pub(in crate::win) offset: u32,
+    pub offset: u32,
     /// 見え方の権限。
     #[save(3)]
-    pub(in crate::win) kind: ViewKind,
+    pub kind: ViewKind,
 }
 
 /// 見え方のページへの VirtualProtect・VirtualAlloc の権限の指定の解釈。
