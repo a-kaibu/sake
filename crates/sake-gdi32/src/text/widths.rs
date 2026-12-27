@@ -2,6 +2,7 @@
 //!
 //! 規則は CI の Windows で、メモリのフォントと MS ゴシックの三つの面を測った (guest/textwide.golden、docs/measured/gdi32.md)。
 
+mod western;
 use crate::text::TextDc;
 use sake::win::args::{DataLength, Hdc, Number};
 use super::font::Font;
@@ -375,7 +376,9 @@ fn sides(found: &Sized<'_>, glyph: u16, step: i32, smooth: Smooth) -> Result<[i3
     };
     // 埋め込みのビットマップのある大きさは、ビットマップの無いグリフも白黒で描く。
     let smooth = if strikes.is_some_and(|(_, ppem)| found.face.has_strike(ppem)) { Smooth::Bilevel } else { smooth };
-    let (least, most) = if smooth == Smooth::Clear {
+    let (least, most) = if let Some(extent) = western::extent(found, glyph, smooth)? {
+        extent
+    } else if smooth == Smooth::Clear {
         if !found.size.square().is_some_and(|ppem| found.face.draws_plain_outlines(ppem)) {
             return Err(SystemError::Unmeasured);
         }
@@ -390,7 +393,8 @@ fn sides(found: &Sized<'_>, glyph: u16, step: i32, smooth: Smooth) -> Result<[i3
     let (Some(least), Some(most)) = (least, most) else { return spread(0, 1) };
     let (left, right) = smooth.columns(least, most).ok_or(SystemError::Unsized)?;
     let near = |at: i64| i32::try_from(at).map_err(|_| SystemError::Unsized);
-    spread(near(left)?, near(right.saturating_sub(left).saturating_add(i64::from(over)))?)
+    // 列の幅が無くなる細い字も、幅は 1 (Windows 実機 guest/abcwest.golden の高さ -8 の「l」)。
+    spread(near(left)?, near(right.saturating_sub(left).saturating_add(i64::from(over)).max(1))?)
 }
 
 /// 32 ビットの浮動小数点の値にした画素の数。

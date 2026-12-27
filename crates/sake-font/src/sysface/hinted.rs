@@ -45,6 +45,38 @@ impl FontFile {
         Some(Hinted { contours, dropout: machine.dropout()?, advance: machine.advance()? })
     }
 
+    /// 面 `face` のグリフ `glyph` の、em が `size` 画素の大きさの白黒の描画 (`clear` なら ClearType の描画) の命令を実行した輪郭だけ。
+    /// 送り幅の始まりを横の 0 に置く。画素を塗らない測り方 (字の三つの幅) は、細い所の標本の補い方 ([`FontFile::hinted`] が要る) が
+    /// 何でも測れる。複合のグリフも実行する。
+    ///
+    /// # 契約
+    /// - 拒む: [`FontFile::fitted_glyph`] の拒むグリフ、ClearType で送り幅の決まらないグリフ、座標が溢れるものは `None`
+    /// - 後: 輪郭ごとの点 @test(sake::guests abcwest::the_default_host_matches_windows)
+    #[must_use]
+    pub fn fitted(&self, face: &Face, glyph: u16, size: Ppem, clear: bool) -> Option<Vec<Vec<Point>>> {
+        let raster = if clear {
+            let record = self.record(face, glyph)?;
+            let left = if record.starts_with(&[0xFF, 0xFF]) { composite(record)?.left } else { self.program(face, glyph)?.left };
+            let [start, end] = self.sides(face, glyph, left)?;
+            let linear = Compatible::linear(end.checked_sub(start)?, size, face.upm)?;
+            Raster::ClearType(Compatible::of(linear, self.instructed_advance(face, glyph, size)?)?)
+        } else {
+            Raster::Bilevel
+        };
+        let mut machine = self.machine(face, size, Set::Whole, raster)?;
+        self.from_origin(face, &mut machine, glyph)
+    }
+
+    /// `machine` でグリフ `glyph` の命令を実行し、送り幅の始まりを横の 0 に置いた輪郭。
+    fn from_origin<'a>(&'a self, face: &Face, machine: &mut Machine<'a>, glyph: u16) -> Option<Vec<Vec<Point>>> {
+        let mut contours = self.fitted_glyph(face, machine, glyph, 0)?;
+        let [origin, _] = machine.ends_of_advance()?;
+        for point in contours.iter_mut().flatten() {
+            point.x = point.x.checked_sub(origin)?;
+        }
+        Some(contours)
+    }
+
     /// 面 `face` のグリフ `glyph` の、em が `size` 画素の大きさの灰色の滑らかさの描画の命令を実行した輪郭と、細い所の標本の補い方。
     /// 送り幅は白黒の描画の幅で、輪郭は送り幅の始まりを横の 0 に置く。
     ///
@@ -86,11 +118,7 @@ impl FontFile {
     /// - 拒む: [`FontFile::fitted_glyph`] の拒むグリフか、座標が溢れれば `None`
     /// - 後: 輪郭と補い方と、渡した送り幅 `advance` @test(sake::guests shellglyphs::the_default_host_matches_windows)
     fn placed<'a>(&'a self, face: &Face, machine: &mut Machine<'a>, glyph: u16, advance: u16) -> Option<Hinted> {
-        let mut contours = self.fitted_glyph(face, machine, glyph, 0)?;
-        let [origin, _] = machine.ends_of_advance()?;
-        for point in contours.iter_mut().flatten() {
-            point.x = point.x.checked_sub(origin)?;
-        }
+        let contours = self.from_origin(face, machine, glyph)?;
         Some(Hinted { contours, dropout: machine.dropout()?, advance: i32::from(advance) })
     }
 

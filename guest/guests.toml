@@ -15117,3 +15117,9 @@ name = "gdipnt"
 about = "反転や回転の変換の下で切り出し指定をして描く"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "abcwest"
+about = "欧文の書体の字の三つの幅 (`guest/abcwest.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+behaviors = "none"
