@@ -181,7 +181,7 @@ impl Placement {
 }
 
 /// プロセスの権利のすべて (PROCESS_ALL_ACCESS)。
-pub(super) const ALL_ACCESS: u32 = 0x001F_FFFF;
+pub const ALL_ACCESS: u32 = 0x001F_FFFF;
 
 /// # 契約
 /// - 拒む: PROCESS_ALL_ACCESS の外の権利と、スレッドの ID を渡されたら `Unsupported`。ハンドルが尽きれば `Limit`
@@ -283,7 +283,7 @@ fn access_of(ctx: &Ctx<'_, '_, Kernel32>, handle: u32) -> u32 {
 fn set_thread_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask): (Handle, Number)) -> Result<Reply, End> {
     const API: &str = "SetThreadAffinityMask";
     let access = access_of(ctx, handle.0);
-    match aimed(ctx, API, handle.0, 0)? {
+    match aimed(ctx, API, handle, 0)? {
         Aimed::Live(thread) => {
             // 前のマスクを問う権利、マスク、置く権利の順に調べる。
             if let Err(error) = granted(Held(access), QUERY_ANY) {

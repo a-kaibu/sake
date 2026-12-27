@@ -1,5 +1,6 @@
 //! ビットマップ (ID2D1Bitmap) の作り方と、読む方法、写す方法 (guest/d2dbitmap.golden と、guest/d2dpaint.golden の bitmap.changed・child.* の行)。
 
+use sake_d2d1_core::places::{First, Line, Pixels, Table, per_dip};
 use sake_num::{Absent, OrAbsent as _};
 use sake_raster::geom::Size;
 use sake_save::Save;
@@ -41,7 +42,7 @@ pub(super) struct Bitmap {
 impl Bitmap {
     /// 画素 `image` を持ち、一インチの点の数が `dots` のビットマップ。
     pub(super) fn plain(image: Image, dots: [Real; 2]) -> Bitmap {
-        Bitmap { image, scale: dots.map(|dots| dots / super::factory::DPI), dots }
+        Bitmap { image, scale: per_dip(dots), dots }
     }
 }
 
@@ -77,7 +78,7 @@ struct Look {
 /// 方法 `api` を呼んだビットマップ `this` の大きさと形式と点の数。
 fn look(dll: &D2d1, api: &'static str, this: u32) -> Result<Look, End> {
     Ok(if let Thing::Shared(shared) = thing(dll, api, this)?.1 {
-        Look { pixels: shared.pixels, format: shared.format, scale: shared.dots.map(|dots| dots / super::factory::DPI), dots: shared.dots }
+        Look { pixels: shared.pixels, format: shared.format, scale: per_dip(shared.dots), dots: shared.dots }
     } else {
         let held = bitmap(dll, api, this)?;
         Look { pixels: held.image.pixels(), format: held.image.format(), scale: held.scale, dots: held.dots }
@@ -138,13 +139,13 @@ fn fill_rows(ctx: &mut Ctx<'_, '_, D2d1>, image: &mut Image, area: Area, (from, 
     if across == 0 {
         return Ok(Ok(()));
     }
-    let mut bytes = vec![0; host_len(across).saturating_mul(image.format().bytes())];
+    let mut bytes = vec![0; Line { across: host_len(across), each: image.format().bytes() }.bytes()];
     for row in 0..down {
         let (process, at) = (ctx.process(), ctx.at());
-        if let Err(raised) = abi::read_into(process, ctx.env(), from.wrapping_add(row.wrapping_mul(pitch)), &mut bytes).or_raise(at)? {
+        if let Err(raised) = abi::read_into(process, ctx.env(), Va::new(Table { base: from.get(), stride: pitch }.at(row)), &mut bytes).or_raise(at)? {
             return Ok(Err(raised));
         }
-        image.put_row(area.left, area.top.saturating_add(row), &bytes);
+        image.put_row(area.left, First(area.top).row(row), &bytes);
     }
     Ok(Ok(()))
 }
@@ -176,8 +177,7 @@ fn area(ctx: &mut Ctx<'_, '_, D2d1>, from: Va, pixels: [u32; 2]) -> Result<Resul
 pub(super) fn get_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::GetSize";
     let held = look(ctx.dll(), API, this.0)?;
-    let ([width, height], [across, down]) = (held.pixels.map(count), held.scale);
-    structure(ctx, API, out, &raw([width / across, height / down]))
+    structure(ctx, API, out, &raw(Pixels(held.pixels.map(count)).dips(held.scale)))
 }
 
 /// ID2D1Bitmap::GetPixelSize。

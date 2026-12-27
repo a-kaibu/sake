@@ -118,11 +118,15 @@ enum Ask {
 }
 
 /// 読んだ二つの名前の道筋と、大文字と小文字の違いを除いた形。
-pub(super) struct Pair {
-    pub(super) from: HostPath,
-    pub(super) to: HostPath,
-    pub(super) folded_from: FoldedPath,
-    pub(super) folded_to: FoldedPath,
+pub struct Pair {
+    /// 元の道筋。
+    pub from: HostPath,
+    /// 先の道筋。
+    pub to: HostPath,
+    /// 元の、大文字と小文字の違いを除いた形。
+    pub folded_from: FoldedPath,
+    /// 先の、大文字と小文字の違いを除いた形。
+    pub folded_to: FoldedPath,
 }
 
 /// 文字の形 `chars` のゲストの名前 `from` と `to` を順に道筋にする。名前を読めないか拒むなら、その答え。
@@ -276,7 +280,7 @@ fn move_file_with_progress_w(ctx: &mut Ctx<'_, '_, Kernel32>, (from, to, _progre
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 /// - 順序: 元、先の開いているファイルを確かめてから記憶域で移す
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &Pair, bool) -> Result<Reply, End>)]
-pub(super) fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair: &Pair, replace: bool) -> Result<Reply, End> {
+pub fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair: &Pair, replace: bool) -> Result<Reply, End> {
     let Pair { from, to, folded_from, folded_to } = pair;
     let files = &ctx.core().files;
     if let Some(obstacle) = files.name_obstacle(folded_from, NAME_ONLY) {
@@ -389,7 +393,7 @@ const TARGET: Opening = Opening { access: Access::WRITE, share: Share { read: tr
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 /// - 順序: 元、先の開いているファイルを確かめてから記憶域で写す
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &Pair, bool) -> Result<Reply, End>)]
-pub(super) fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool) -> Result<Reply, End> {
+pub fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool) -> Result<Reply, End> {
     let Pair { from, to, folded_from, folded_to } = pair;
     if same_file(ctx, from, to)? {
         return ctx.fail(if fail { WinError::FILE_EXISTS } else { WinError::SHARING_VIOLATION }, FALSE);

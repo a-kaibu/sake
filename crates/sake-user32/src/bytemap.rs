@@ -38,7 +38,7 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::run::CodePage;
 use sake::win::api::{Api, FALSE, TRUE, unsupported};
-use sake::win::kernel32::ctype::{lower, upper};
+use sake_kernel32_core::ctype::{lower, upper};
 use sake::win::Reply;
 #[cfg(any(test, kani))]
 use crate::charstep::{is_lead, next_width, page_leads};

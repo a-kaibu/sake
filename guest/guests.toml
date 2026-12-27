@@ -2862,6 +2862,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "shlocs"
+about = "特別なフォルダーの ITEMIDLIST を繰り返し求めたときの最後のエラーを確かめるゲスト (`guest/shlocs.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shpaths"
+about = "特別なフォルダーの道筋の関数と IsUserAnAdmin を確かめるゲスト (`guest/shpaths.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "shfolder"
 about = "特別なフォルダーの ITEMIDLIST (SHGetSpecialFolderLocation・SHGetPathFromIDListA) を確かめるゲスト (`guest/shfolder.c`)。"
 golden = true
@@ -6602,6 +6614,10 @@ golden = true
 name = "winselect"
 about = "select が読める・書ける・例外と答える場面と、残す順のゲスト (`guest/winselect.c`)。"
 golden = true
+
+[[guest]]
+name = "winfetch"
+about = "機械の外の相手と TCP と UDP で話すゲスト (`guest/winfetch.c`)。相手を引数で受け、`sake run` が本当につなぐことを試す。相手の要るゲストなので Windows 実機の golden は持たない。"
 
 [[guest]]
 name = "winoutside"
@@ -12369,3 +12385,9 @@ behaviors = "none"
 name = "d3d11ctxstate"
 about = "Direct3D 11.1 の装置の状態の入れ替え (CreateDeviceContextState と SwapDeviceContextState) のゲスト (`guest/d3d11ctxstate.c`)。"
 golden = true
+
+[[guest]]
+name = "msgwaitex"
+about = "MsgWaitForMultipleObjectsEx のゲスト (`guest/msgwaitex.c`)。"
+golden = true
+codepage = 1252

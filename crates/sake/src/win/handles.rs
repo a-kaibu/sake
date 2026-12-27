@@ -130,7 +130,7 @@ pub enum Object {
     Socket(#[save(1)] SocketKey),
     /// プロセスの一覧の写し (CreateToolhelp32Snapshot)。
     #[save(21)]
-    Snapshot(#[save(1)] super::kernel32::toolhelp::SnapshotKey),
+    Snapshot(#[save(1)] sake_kernel32_core::process::toolhelp::SnapshotKey),
     /// 開いたディレクトリ。
     #[save(22)]
     Directory(#[save(1)] FileKey),

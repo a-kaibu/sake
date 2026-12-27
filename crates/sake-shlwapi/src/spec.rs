@@ -6,7 +6,7 @@ use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage::{Length, read_units};
-use sake::win::kernel32::ctype::upper;
+use sake_kernel32_core::ctype::upper;
 use sake_shlwapi_core::spec::matches;
 
 use super::Shlwapi;

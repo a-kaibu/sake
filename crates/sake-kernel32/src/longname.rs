@@ -24,7 +24,7 @@ use sake::win::error::WinError;
 use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::folders::{Chars, Out, read_text, write_name};
 use sake::win::kernel32::look::kind_of;
-use sake::win::kernel32::lookup::ansi;
+use crate::lookup::ansi;
 use sake::win::kernel32::path::{COLON, DOT, PathError, ending_of, resolve_wide, separator, terminated};
 
 /// 名前の長い形と短い形の関数。

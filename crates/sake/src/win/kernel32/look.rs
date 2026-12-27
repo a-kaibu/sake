@@ -199,7 +199,7 @@ pub(super) fn marks_of_name(ctx: &mut Ctx<'_, '_, Kernel32>, path: &FoldedPath) 
 }
 
 /// 名前 `path` を `opening` で開けない訳 ([`crate::svc::files::Files::obstacle`])。
-pub(super) fn obstacle_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, path: &FoldedPath, opening: Opening) -> Option<Obstacle> {
+pub fn obstacle_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, path: &FoldedPath, opening: Opening) -> Option<Obstacle> {
     let (_, core, env) = ctx.parts();
     core.files.obstacle(path, opening, &mut *env.host)
 }

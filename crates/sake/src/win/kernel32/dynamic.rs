@@ -907,7 +907,7 @@ const fn thread_calls_answer(module: HandleKind) -> ThreadCalls {
 mod counts;
 mod forwarding;
 mod together;
-pub(super) use self::counts::{count_found, release};
+pub use self::counts::{count_found, release};
 use self::counts::release_table;
 mod leave;
 pub(in crate::win) mod lock;

@@ -1,6 +1,7 @@
 //! d2d1 が他の DLL に頼むこと。d2d1 の処理の関数が自分の状態 ([`super::D2d1`]) の外へ手を伸ばすのは、ここの関数を通すときだけ
 //!。
 
+use sake_d2d1_core::places::Pitch;
 use super::D2d1;
 use sake::end::End;
 use sake::host::Shown;
@@ -232,9 +233,9 @@ pub(super) fn load_pixels(ctx: &mut Ctx<'_, '_, D2d1>, id: Id, image: &mut Image
     let mut beside = ctx.beside();
     let row = pitch(beside.dll().resource_of(id)?)?;
     let [width, height] = image.pixels();
-    let wide = width.saturating_mul(4);
+    let wide = Pitch(4).offset(width);
     for y in 0..height {
-        let bytes = store::read(&mut beside, id, row.saturating_mul(y), wide)?;
+        let bytes = store::read(&mut beside, id, Pitch(row).offset(y), wide)?;
         image.put_row(0, y, &bytes);
     }
     Ok(())
@@ -257,7 +258,7 @@ pub(super) fn store_pixels(ctx: &mut Ctx<'_, '_, D2d1>, id: Id, image: &Image) -
     let [width, height] = image.pixels();
     for y in 0..height {
         let bytes = image.row(0, y, width).ok_or(state("面の画素の行"))?;
-        store::write(&mut beside, id, row.saturating_mul(y), bytes)?;
+        store::write(&mut beside, id, Pitch(row).offset(y), bytes)?;
     }
     Ok(())
 }
