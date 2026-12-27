@@ -21,12 +21,13 @@ pub(crate) fn fresh() -> Context {
 #[kani::proof]
 #[kani::unwind(33)]
 fn gl_first_error() {
-    let any = || match kani::any::<u8>() % 5 {
+    let any = || match kani::any::<u8>() % 6 {
         0 => GlError::InvalidEnum,
         1 => GlError::InvalidValue,
         2 => GlError::InvalidOperation,
         3 => GlError::StackOverflow,
-        _ => GlError::StackUnderflow,
+        4 => GlError::StackUnderflow,
+        _ => GlError::OutOfMemory,
     };
     let (first, second) = (any(), any());
     let mut context = fresh();
@@ -42,7 +43,7 @@ fn gl_first_error() {
         assert!(context.ask_error() == Some(first));
     }
     assert!(context.ask_error().is_none());
-    assert!(0x500 <= first.code() && first.code() <= 0x504 && (first.code() == second.code()) == (first == second));
+    assert!(0x500 <= first.code() && first.code() <= 0x505 && (first.code() == second.code()) == (first == second));
 }
 
 /// 行列の呼び出しは選んだ積み場の一番上だけを変え、積んだ行列は下ろすと同じビットで戻る。

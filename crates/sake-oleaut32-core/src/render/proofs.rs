@@ -1,17 +1,19 @@
 //! [`super::placement`] の証明。
 
-use super::placement;
+use sake_geom::Size;
+
+use super::{Asked, placement};
 
 /// 受ける形は、写す先の矩形が (左, 上) から絵の画素の大きさで、転送元が絵の全体になるものだけ。
 #[kani::proof]
 fn placement_covers_the_whole_picture() {
     let pixels: (u32, u32) = kani::any();
     let himetric: (i32, i32) = kani::any();
-    let args: [i32; 8] = kani::any();
-    let Some((left, top)) = placement(pixels, himetric, args) else {
+    let [x, y, cx, cy, src_x, src_y, src_cx, src_cy] = kani::any::<[i32; 8]>();
+    let asked = Asked { x, y, cx, cy, src_x, src_y, src_cx, src_cy };
+    let Some((left, top)) = placement(Size { width: pixels.0, height: pixels.1 }, Size { width: himetric.0, height: himetric.1 }, asked) else {
         return;
     };
-    let [x, y, cx, cy, src_x, src_y, src_cx, src_cy] = args;
     // 転送先の二つの角。
     let (to_x, to_y) = (i64::from(x) + i64::from(cx), i64::from(y) + i64::from(cy));
     assert_eq!((i64::from(left), i64::from(top)), (i64::from(x).min(to_x), i64::from(y).min(to_y)));

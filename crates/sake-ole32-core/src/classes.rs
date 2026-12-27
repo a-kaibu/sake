@@ -43,12 +43,22 @@ pub enum Check {
     Unmeasured,
 }
 
-/// 文脈 `context` と旗 `flags` の登録への答え。
+/// 登録の仕方。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Terms {
+    /// 文脈 (CLSCTX)。
+    pub context: u32,
+    /// 旗 (REGCLS)。
+    pub flags: u32,
+}
+
+/// `terms` の登録への答え。
 ///
 /// # 契約
 /// - 後: 測った断る値があれば `Refuse`、次に測った通る値の組は `Accept`、通る文脈の 0x10 の旗は `Agile`、他は `Unmeasured` @kani(class_check) @test(the_checks_follow_windows)
 #[must_use]
-pub const fn check(context: u32, flags: u32) -> Check {
+pub const fn check(terms: Terms) -> Check {
+    let Terms { context, flags } = terms;
     let context_valid = matches!(context, 0 | 1 | 4 | 5 | 8 | 0x10 | 0x11);
     if matches!(context, 2 | 3 | 0x100 | 0x8000_0001) || matches!(flags, 8 | 0x20 | 0x100) {
         Check::Refuse
@@ -88,7 +98,8 @@ impl Entry {
     ///
     /// # 契約
     /// - 後: 見え方は冒頭の規則 @kani(class_entry) @test(the_table_agrees_with_a_list)
-    const fn new(class: Clsid, object: u32, context: u32, flags: u32) -> Entry {
+    const fn new(class: Clsid, object: u32, terms: Terms) -> Entry {
+        let Terms { context, flags } = terms;
         let shown = flags & SUSPENDED == 0 && (context & INPROC != 0 || flags & MULTIPLE_USE != 0);
         Entry { class, object, inproc: shown, local: context & LOCAL != 0, single: flags & (MULTIPLE_USE | MULTI_SEPARATE) == 0 }
     }
@@ -109,15 +120,15 @@ pub struct Table {
 }
 
 impl Table {
-    /// クラス `class` のオブジェクト `object` を登録し、クッキーを返す。
+    /// クラス `class` のオブジェクト `object` を `terms` で登録し、クッキーを返す。
     ///
     /// # 契約
     /// - 拒む: クッキーが尽きれば `None`
     /// - 後: 0 でない、まだ渡していないクッキー @test(the_table_agrees_with_a_list)
-    pub fn register(&mut self, class: Clsid, object: u32, context: u32, flags: u32) -> Option<u32> {
+    pub fn register(&mut self, class: Clsid, object: u32, terms: Terms) -> Option<u32> {
         let cookie = self.issued.checked_add(1)?;
         self.issued = cookie;
-        self.live.insert(cookie, Entry::new(class, object, context, flags));
+        self.live.insert(cookie, Entry::new(class, object, terms));
         self.known.insert(class);
         Some(cookie)
     }

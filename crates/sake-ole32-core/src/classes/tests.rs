@@ -53,7 +53,7 @@ proptest! {
                     let local = [4, 5].contains(&context);
                     list.rows.push((list.count, class(number), object, visible, local, flags == 0 || flags == 4));
                     list.seen.push(class(number));
-                    prop_assert_eq!(table.register(class(number), object, context, flags), Some(list.count));
+                    prop_assert_eq!(table.register(class(number), object, Terms { context, flags }), Some(list.count));
                 }
                 Op::Take(number) => {
                     let mut expected = None;
@@ -89,25 +89,25 @@ proptest! {
 fn the_checks_follow_windows() {
     for context in [0, 1, 4, 5, 8, 0x10, 0x11] {
         for flags in 0..7 {
-            assert_eq!(check(context, flags), Check::Accept);
+            assert_eq!(check(Terms { context, flags }), Check::Accept);
         }
-        assert_eq!(check(context, 0x10), Check::Agile);
+        assert_eq!(check(Terms { context, flags: 0x10 }), Check::Agile);
         for flags in [8, 0x20, 0x100] {
-            assert_eq!(check(context, flags), Check::Refuse);
+            assert_eq!(check(Terms { context, flags }), Check::Refuse);
         }
         for flags in [7, 9, 0x40] {
-            assert_eq!(check(context, flags), Check::Unmeasured);
+            assert_eq!(check(Terms { context, flags }), Check::Unmeasured);
         }
     }
     for context in [2, 3, 0x100, 0x8000_0001] {
-        assert_eq!(check(context, 1), Check::Refuse);
+        assert_eq!(check(Terms { context, flags: 1 }), Check::Refuse);
     }
-    assert_eq!(check(0x17, 1), Check::Unmeasured);
+    assert_eq!(check(Terms { context: 0x17, flags: 1 }), Check::Unmeasured);
 }
 
 #[test]
 fn a_spent_table_gives_no_cookie() {
     let mut table = Table { issued: u32::MAX, ..Table::default() };
-    assert_eq!(table.register(class(1), 1, 1, 1), None);
+    assert_eq!(table.register(class(1), 1, Terms { context: 1, flags: 1 }), None);
     assert!(table.is_empty());
 }

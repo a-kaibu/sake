@@ -17,7 +17,7 @@ mod video;
 
 pub use self::audio::{Audio, Channels, FRAME_SAMPLES, Header, sound_end};
 pub use self::block::ZIGZAG;
-pub use self::frame::{Frame, Size};
+pub use self::frame::{Frame, Size, Start};
 pub use self::system::{Declared, Elementary, Payload, Splitter, Streams, Ticks};
 pub use self::video::{Picture, Rate, Sequence, Video, last_shown};
 

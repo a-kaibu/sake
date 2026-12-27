@@ -137,7 +137,7 @@ pub(super) fn gl_color_table(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(word), GlE
 fn readable(kind: [u32; 2], count: i32) -> Image {
     match table_image(Elements::from(kind), if count > MOST { 0 } else { count }) {
         Ok(image) => image,
-        Err(GlError::InvalidEnum | GlError::InvalidValue | GlError::InvalidOperation | GlError::StackOverflow | GlError::StackUnderflow) => Image::NONE,
+        Err(GlError::InvalidEnum | GlError::InvalidValue | GlError::InvalidOperation | GlError::StackOverflow | GlError::StackUnderflow | GlError::OutOfMemory) => Image::NONE,
     }
 }
 

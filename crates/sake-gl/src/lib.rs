@@ -6,6 +6,7 @@
 extern crate flux_core;
 
 pub mod array;
+pub mod buffer;
 pub mod command;
 pub mod component;
 pub mod context;

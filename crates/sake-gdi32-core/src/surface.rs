@@ -7,6 +7,7 @@ use sake_save::Save;
 use core::ops::Range;
 
 use sake_geom::{Point, Rect, Size, Span};
+use sake_num::host_len;
 use sake_raster::pixels::{self, Masks, Widen};
 
 use crate::halftone::Channels;
@@ -408,6 +409,17 @@ impl Band {
     #[must_use]
     pub const fn address(&self, bits: u32) -> Option<u32> {
         bits.checked_add(self.offset)
+    }
+
+    /// DIB の中の、帯のバイトの範囲。
+    ///
+    /// # 契約
+    /// - 拒む: ホストの大きさを越えれば `None`
+    /// - 後: [`Band::offset`] から [`Band::len`] バイト @test(a_band_starts_at_its_offset)
+    #[must_use]
+    pub fn range(&self) -> Option<Range<usize>> {
+        let start = host_len(self.offset);
+        start.checked_add(host_len(self.len)).map(|end| start..end)
     }
 
     /// 帯の中の画素 (x, y) の位置 (y は画面の行)。帯の外なら `None`。

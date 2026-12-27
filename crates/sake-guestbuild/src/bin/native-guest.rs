@@ -22,6 +22,8 @@ use sake_guestbuild::native::{Before, Candidate, FIRST_INPUTS, Ime, native_run, 
 use sake_guestbuild::record::{Measured, difference, matches};
 use sake_guestbuild::tool::{self, at};
 
+/// Microsoft Store の OpenGL の互換パックの番号。
+const COMPATIBILITY_PACK: &str = "9NQPSL29BFFF";
 /// ゲストの源。
 const SOURCES: &str = "guest";
 /// 作る途中のものの置き場。次の run へ引き継ぎ、変わらないものは作り直さない。
@@ -63,6 +65,11 @@ impl Workshop {
         let (sources, built) = (Path::new(SOURCES), Path::new(BUILT));
         fs::create_dir_all(built).map_err(at(built))?;
         Ok(Self { guests: guests::read(sources)?.into_iter().filter(|guest| guest.golden).collect(), libs: guests::libraries(sources, built)? })
+    }
+
+    /// 互換パックを入れた後で動かすゲストか。
+    fn is_compat(&self, name: &str) -> bool {
+        self.guests.iter().any(|guest| guest.name == name && guest.compat)
     }
 
     /// 引数の名前 (`ALL` は全て)。
@@ -163,6 +170,9 @@ fn on_sake(dir: &Path, guest: &Guest) -> Result<Ran, String> {
     command.arg("run").arg(placed(dir, guest)?).args(["--fonts", "target/fonts", "--measured-font-list", "--codepage", &guest.codepage.to_string()]);
     if guest.undrawn_menus {
         command.arg("--undrawn-menus");
+    }
+    if guest.compat {
+        command.arg("--opengl-driver");
     }
     if let Some(text) = &guest.stdin {
         let path = dir.join(format!("{}.stdin", guest.name));
@@ -415,13 +425,34 @@ impl Native<'_> {
 /// `windows`。
 fn windows(machine: Machine, names: &[&str]) -> Result<bool, String> {
     let workshop = Workshop::open()?;
-    let chosen = workshop.chosen(names)?;
+    let (compat, chosen): (Vec<&str>, Vec<&str>) = workshop.chosen(names)?.into_iter().partition(|name| workshop.is_compat(name));
     let mut native = Native { machine, workshop: &workshop, settings: Settings::build(&workshop.libs)?, starter: Starter::new(&workshop.libs)?, ime: None };
-    if chosen.len() == workshop.guests.len() {
-        let run = workshop.build(Path::new(PLACE), &chosen, Before::All)?;
-        return Ok(native.compare(&run, &chosen)?.is_empty());
+    let plain = workshop.guests.iter().filter(|guest| !guest.compat).count();
+    let mut fine = if chosen.len() == plain {
+        let mut run = workshop.build(Path::new(PLACE), &chosen, Before::All)?;
+        run.retain(|guest| !guest.compat);
+        native.compare(&run, &chosen)?.is_empty()
+    } else {
+        chosen.is_empty() || native.near(&chosen)?.is_empty()
+    };
+    if !compat.is_empty() {
+        if machine == Machine::Windows2025 {
+            install_compatibility_pack()?;
+        }
+        let mut run = workshop.build(Path::new(PLACE), &compat, Before::Nothing)?;
+        run.retain(|guest| compat.contains(&guest.name.as_str()));
+        fine &= native.compare(&run, &compat)?.is_empty();
     }
-    Ok(native.near(&chosen)?.is_empty())
+    Ok(fine)
+}
+
+/// OpenGL の互換パック (Microsoft の OpenGLOn12) を入れる。CI の仮想機は毎回新しいので、後片付けは要らない。
+fn install_compatibility_pack() -> Result<(), String> {
+    let status = Command::new("winget")
+        .args(["install", "--id", COMPATIBILITY_PACK, "--source", "msstore", "--accept-source-agreements", "--accept-package-agreements"])
+        .status()
+        .map_err(|error| format!("winget を起こせない: {error}"))?;
+    if status.success() { Ok(()) } else { Err(format!("OpenGL の互換パックを入れられない ({status})")) }
 }
 
 /// `sake`。C:\ は実行ファイルのディレクトリなので、並べて動かすゲストが互いのファイルを見ないように、組ごとに自分の写しで動かす。時間を測るゲストは、

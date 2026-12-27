@@ -271,6 +271,8 @@ proptest! {
         if let Some(band) = layout.span(y, 0..8) {
             let wide = u64::from(bits).wrapping_add(u64::from(band.offset));
             prop_assert_eq!(band.address(bits), u32::try_from(wide).ok());
+            let range = band.range().unwrap();
+            prop_assert_eq!((range.start, range.len()), (usize::try_from(band.offset).unwrap(), usize::try_from(band.len).unwrap()));
         }
     }
 }

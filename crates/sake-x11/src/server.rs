@@ -6,6 +6,7 @@
 use sake_num::{Absent, OrAbsent as _};
 mod draw;
 mod id;
+mod image;
 mod input;
 mod property;
 mod query;

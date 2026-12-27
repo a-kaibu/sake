@@ -3,7 +3,7 @@
 //! 全て Windows 実機 (guest/varspot.golden) で測った。前に入っていた値は放さず、書かないバイトは元のまま残る。
 
 use crate::DECIMAL;
-use super::super::decimal::Decimal;
+use super::super::decimal::{Decimal, Words};
 use crate::S_OK;
 
 #[cfg(kani)]
@@ -44,7 +44,8 @@ impl Made {
     /// # 契約
     /// - 後: 16 バイト全てを書く @kani(oleaut_made_words) @test(sake::guests varspot::the_default_host_matches_windows)
     #[must_use]
-    pub fn whole([kind, spare, low, high]: [u32; 4]) -> Made {
+    pub fn whole(words: Words) -> Made {
+        let Words([kind, spare, low, high]) = words;
         let pair = |first: u32, second: u32| (u64::from(second) << 32 | u64::from(first)).to_le_bytes().to_vec();
         Made { head: pair(kind, spare), data: pair(low, high), answer: S_OK }
     }
@@ -55,7 +56,7 @@ impl Made {
     /// - 後: 16 バイト全てを書く @test(sake::guests vardecs::the_default_host_matches_windows)
     #[must_use]
     pub fn decimal(value: Decimal) -> Made {
-        Made::whole(value.words(DECIMAL))
+        Made::whole(Words(value.words(DECIMAL)))
     }
 
     /// 種類の語を 32 ビットで書く。
