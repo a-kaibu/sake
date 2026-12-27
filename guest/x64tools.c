@@ -43,6 +43,20 @@ IMPORT HBRUSH WINAPI CreateBrushIndirect(const LOGBRUSH *brush);
 
 static HDC dc;
 
+/* 画素の行を、白は '.'、他は '#' で書く。 */
+static void rows(void) {
+    char text[SIDE + 1];
+    int x, y;
+    for (y = 0; y < SIDE; y++) {
+        for (x = 0; x < SIDE; x++) {
+            text[x] = GetPixel(dc, x, y) == 0x00ffffff ? '.' : '#';
+        }
+        text[SIDE] = 0;
+        put(text);
+        put("\r\n");
+    }
+}
+
 /* 作れたかと最後のエラー。作れた道具は選んで四角形を描き、画素の要約を書いて消す。 */
 static void drawn(const char *name, HGDIOBJ tool) {
     DWORD error = GetLastError();
@@ -62,6 +76,7 @@ static void drawn(const char *name, HGDIOBJ tool) {
             }
         }
         line("  pixels", sum);
+        rows();
         SelectObject(dc, old);
         DeleteObject(tool);
     }
