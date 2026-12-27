@@ -8,6 +8,10 @@ pub use self::pipeline::Draw;
 
 mod vertices;
 
+mod stages;
+
+pub use self::stages::{Linkage, Shaded};
+
 pub(super) use self::vertices::field;
 use self::vertices::{Vertices, Nothing, Sheets};
 
