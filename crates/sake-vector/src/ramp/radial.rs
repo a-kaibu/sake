@@ -236,7 +236,9 @@ impl Rings {
         let [weight, ..] = at.to_le_bytes();
         let index = at >> 8;
         let near = if table.extend == CLAMP { index.clamp(-PERIOD, PERIOD) } else { index.rem_euclid(PERIOD) };
-        (i32::try_from(near).unwrap_or_default(), weight)
+        // `near` は ±PERIOD の中なので、下の 4 バイトがそのまま値。
+        let [first, second, third, fourth, ..] = near.to_le_bytes();
+        (i32::from_le_bytes([first, second, third, fourth]), weight)
     }
 }
 
