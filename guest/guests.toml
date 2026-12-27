@@ -8088,6 +8088,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dfixed"
+about = "Direct2D の Factory1 の線の書式と道と、線の変換の種類の画素のゲスト (`guest/d2dfixed.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dline"
 about = "Direct2D の DrawLine と角の丸い長方形を塗り・引いた画素のゲスト (`guest/d2dline.c`)。"
 golden = true
