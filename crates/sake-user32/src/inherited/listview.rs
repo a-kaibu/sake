@@ -19,7 +19,7 @@ use sake::win::args::{Hwnd, Lparam, MessageNumber, Wparam};
 use sake::win::ctx::Ctx;
 use sake_user32_core::listview::{self as model, Change, Plan, Target, Wanted};
 use sake_user32_core::listview::scroll::View;
-use sake_user32_core::listview::keys::{self, Follow, Held, Key, Listing, Phase, Pressed};
+use sake_user32_core::listview::keys::{self, Follow, Held, Key, Listing, Phase, Pressed, Swallow};
 use sake::host::Vk;
 use crate::User;
 use crate::cases::User32Case;
@@ -153,6 +153,9 @@ pub struct ListView {
     /// 先頭の行。`None` は、行の高さを測っていないフォントの一覧を動かして分からない。
     #[save(8, absent = Some(0))]
     top: Option<u32>,
+    /// この後で受け流す文字の数。
+    #[save(9, absent = Swallow::default())]
+    swallow: Swallow,
 }
 
 impl ListView {
@@ -569,12 +572,19 @@ fn held(ctx: &Ctx<'_, '_, User>) -> Held {
 fn key_down(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, vk: u32) -> Result<Reply, End> {
     let held = held(ctx);
     let list = state_of(ctx.dll_mut(), hwnd)?;
+    list.swallow = list.swallow.pressed(vk, held);
     let steps = vec![notify(list, hwnd, Note::Key(vk), Check::Answer), then(hwnd, Act::Pressed { vk, held })];
     seq::answering(ctx, steps, 0)
 }
 
-/// WM_CHAR: 空白はフォーカスのある項目を選び、他の制御の文字は何もしない。文字で項目を探す入力は測っていない。
+/// WM_CHAR: Ctrl と空白の後は文字を受け流して TRUE。他は、空白がフォーカスのある項目を選び、他の制御の文字は何もしない。
+/// 文字で項目を探す入力は測っていない。
 fn typed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, character: u32) -> Result<Reply, End> {
+    let list = state_of(ctx.dll_mut(), hwnd)?;
+    if let Some(left) = list.swallow.taken() {
+        list.swallow = left;
+        return Ok(Reply::Return(TRUE));
+    }
     if character > u32::from(b' ') {
         return Err(unsupported(API, User32Case::ListItemForm));
     }

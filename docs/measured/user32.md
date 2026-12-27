@@ -474,6 +474,15 @@ Delphi の VCL は GetClassInfoA で得たクラスの手続きだけを替え�
 - 項目があれば Enter は NM_RETURN と LVN_ITEMACTIVATE。NMITEMACTIVATE の iItem はフォーカスのある項目 (無ければ -1)、ptAction は (-1, -1)、uKeyFlags は Ctrl が 2・Shift が 4。uNewState・uOldState・lParam は定まらない値。
 - 起点は、フォーカスを立てると (無ければ) その項目になり、前に項目を足すと後ろへ、前の項目を消すと前へ動き、終わりを越えれば終わりの項目になる。
 
+## SysListView32 のページ送りと先頭の行 (guest/listpage.golden、CI の Windows、2026-12-27)
+
+- 隠れた一覧の行の高さは 16 画素 (既定のフォント) で、行は y=0 から並ぶ。LVM_GETCOUNTPERPAGE はクライアントの高さを 16 で割った数で、0 もある。LVM_GETITEMRECT の LVIR_BOUNDS は、左 0、右は列の幅の合計、上は (項目 - 先頭の行) × 16。
+- PageDown は、フォーカスが一番下の完全に見える行より上ならその行へ、そうでなければ (ページ - 1、少なくとも 1) だけ下へ移る。PageUp は、フォーカスが先頭の行より下なら先頭の行へ、そうでなければ同じ数だけ上へ移る。端で止まる。フォーカスの無い一覧は先頭の一つ前にあるとみなす。
+- 移るキーは、知らせを全て送った後に、移る先が見えるまでだけ先頭の行を動かす。0 行のページでは移る先の次の行が先頭になる。親がフォーカスを手放すのを拒んで移らなければ動かさない。空白と WM_CHAR は動かさない。
+- LVM_ENSUREVISIBLE は無い項目に FALSE。一部だけ見える行を許す指定は効かない。
+- 大きさを変えても、項目を足しても消しても先頭の行は変わらず、全て消すと 0 に戻る。
+- Ctrl を押した空白の WM_KEYDOWN は、その後の WM_CHAR を一つ受け流させる (何もせず TRUE)。回数は重なり、文字は何でもよい。親が LVN_KEYDOWN に何を返しても、フォーカスが無くても同じ。
+
 ## システムの範囲のメッセージの PostMessageA (guest/postsys.golden、CI の Windows Server 2025、2026-12-22、体験版 4666 の 2 回目の起動)
 
 - 番号 0x20000 以上は、宛先を確かめる前に ERROR_INVALID_PARAMETER で FALSE。0x400 から 0x1FFFF はそのまま積み、最後のエラーを変えない。
