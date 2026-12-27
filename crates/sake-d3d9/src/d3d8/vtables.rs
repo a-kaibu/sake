@@ -7,8 +7,8 @@ mod device;
 
 pub use self::device::{IDIRECT3DDEVICE8};
 
-use super::bind::{set_indices, set_stream_source, set_texture};
-use super::block::{apply_state_block, begin_state_block, capture_state_block, create_state_block, delete_state_block, end_state_block};
+use sake_d3d9_core::common::reclaim::Releasing;
+use sake_d3d9_core::d3d8::{blocks, bound};
 use super::buffer::{create_index_buffer, create_vertex_buffer};
 use sake_d3d9_core::d3d8::{buffer, query};
 use super::chain::{create_additional_swap_chain, get_back_buffer, get_chain_back_buffer, present, present_chain};

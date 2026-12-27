@@ -8,6 +8,7 @@ use super::*;
 use crate::common::lives::{Refused, Remains};
 use crate::common::table::Object;
 use crate::d3d8::adapter::tests::TABLES;
+use crate::d3d8::bound::tests::lent;
 use crate::d3d8::fixed::tests::{AT, CREATION, DEPTH, DEVICE, FACTORY, TARGET, Thing, World, invalid, ok};
 
 impl Counting<Vec<u8>> for Thing {
@@ -27,12 +28,6 @@ fn world() -> World {
         world.objects.insert(held, Object::new(1, None, Thing::Other));
     }
     world
-}
-
-/// 資源の方法の借りる形。
-fn lent(world: &mut World) -> Resourcing<'_, Thing> {
-    let lent = world.lent();
-    Resourcing { objects: lent.objects, guest: lent.guest }
 }
 
 /// 問い合わせの借りる形。
@@ -74,6 +69,11 @@ proptest! {
         prop_assert_eq!(get_indices(lent(&mut world), (DEVICE, Va::new(AT), Va::new(AT.wrapping_add(4)))), ok());
         let written: [u32; 2] = world.read(AT);
         prop_assert_eq!(written, [0, 0]);
+    }
+
+    #[test]
+    fn numbers_stay_below_the_count(index in any::<u32>(), count in any::<u32>()) {
+        prop_assert_eq!(within(Index(index), count), index < count);
     }
 
     #[test]

@@ -12,6 +12,7 @@ use sake_winapi::step::{Answer, Halt};
 use super::cases::D3d8Case;
 use super::words::{read_words, write_words};
 use super::device::{Extent, settled_view};
+use super::block::Block;
 use super::shader::VertexShader;
 use super::state::{Fixed, Key, State};
 use crate::common::table::Table;
@@ -50,6 +51,8 @@ pub struct Parts<'a> {
     pub factory: u32,
     /// CreateDevice の引数 (アダプター、装置の種類、窓、動きの旗)。
     pub creation: [u32; 4],
+    /// 番号から状態の塊へ。
+    pub blocks: &'a mut BTreeMap<u32, Block>,
     /// BeginScene と EndScene の間か。
     pub drawing: &'a mut bool,
 }
