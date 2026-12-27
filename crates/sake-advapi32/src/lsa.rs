@@ -1,5 +1,5 @@
 //! ローカルのセキュリティの方針を読み書きする関数 (`LsaOpenPolicy`・`LsaClose`・`LsaAddAccountRights`)。権利の計算とハンドルは
-//! [`sake_advapi32_core::lsa`]。返すのは NTSTATUS で、最後のエラーは変えない。
+//! [`sake_advapi32_core::lsa`]。返すのは NTSTATUS で、最後のエラーは LsaOpenPolicy だけが 0 にする。
 
 use sake::end::End;
 use sake::guest::Va;
@@ -8,6 +8,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{AccessMask, Number, Psid};
 use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
 use sake::win::portable::HandleOut;
 use sake_advapi32_core::lsa::{Asked, asked};
 
@@ -40,11 +41,12 @@ fn open_policy(ctx: &mut Ctx<'_, '_, Advapi32>, (system, _attributes, access, ou
         return Err(unsupported(API, Advapi32Case::OtherSystem));
     }
     let (status, handle) = match asked(access.0, ctx.core().start.elevated) {
-        Asked::Granted { creates } => (SUCCESS, ctx.dll_mut().policies.open(creates).ok_or(End::Limit(kome::Resource::Objects))?),
+        Asked::Granted => (SUCCESS, ctx.dll_mut().policies.open().ok_or(End::Limit(kome::Resource::Objects))?),
         Asked::Denied => (ACCESS_DENIED, 0),
         Asked::Unmeasured => return Err(unsupported(API, Advapi32Case::UnmeasuredPolicyAccess)),
     };
     abi::write_bytes(ctx.process(), ctx.env(), out.at(), &out.encoded(handle)).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
+    ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(status))
 }
 
@@ -59,12 +61,15 @@ fn close(ctx: &mut Ctx<'_, '_, Advapi32>, (handle,): (Va,)) -> Result<Reply, End
 /// `LsaAddAccountRights(PolicyHandle, AccountSid, UserRights, CountOfRights)`。
 ///
 /// # 契約
-/// - 拒む: アカウントを作る権利のあるハンドル (管理者に上げたプロセスの方針の書き換え) は `Unsupported`
-/// - 後: 開いていないハンドルは STATUS_INVALID_HANDLE、アカウントを作る権利の無いハンドルは STATUS_ACCESS_DENIED @test(sake::guests lsapolicy::the_default_host_matches_windows)
+/// - 拒む: 管理者に上げたプロセスの開いたハンドル (方針の書き換え) は `Unsupported`
+/// - 後: 開いていないハンドルは STATUS_INVALID_HANDLE、管理者に上げていないプロセスは STATUS_ACCESS_DENIED (docs/measured/lsa.md)
+///   @test(sake::guests lsapolicy::the_default_host_matches_windows)
 fn add_account_rights(ctx: &mut Ctx<'_, '_, Advapi32>, (handle, _account, _rights, _count): (Va, Psid, Va, Number)) -> Result<Reply, End> {
-    match ctx.dll().policies.creates(handle.get()) {
-        None => Ok(Reply::Return(INVALID_HANDLE)),
-        Some(false) => Ok(Reply::Return(ACCESS_DENIED)),
-        Some(true) => Err(unsupported("LsaAddAccountRights", Advapi32Case::PolicyWrite)),
+    if !ctx.dll().policies.holds(handle.get()) {
+        Ok(Reply::Return(INVALID_HANDLE))
+    } else if ctx.core().start.elevated {
+        Err(unsupported("LsaAddAccountRights", Advapi32Case::PolicyWrite))
+    } else {
+        Ok(Reply::Return(ACCESS_DENIED))
     }
 }

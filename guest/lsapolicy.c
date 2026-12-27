@@ -1,6 +1,8 @@
 /*
- * LSA のポリシーを開く関数 (LsaOpenPolicy・LsaClose・LsaAddAccountRights、7-Zip File Manager)。誰でも開ける権利で開いて閉じ、
- * その権利しか無いハンドルと NULL のハンドルでの呼び出しの NTSTATUS を書く。方針は書き換えない。
+ * LSA のポリシーを開く関数 (LsaOpenPolicy・LsaClose・LsaAddAccountRights、7-Zip File Manager)。管理者に上げたプロセスとそうで
+ * ないプロセスで答えの同じ、誰でも開ける権利の開閉と NULL のハンドルの NTSTATUS を書く。管理者でないプロセスだけの答えは
+ * docs/measured/lsa.md。方針は書き換えない (管理者に上げたプロセスの LsaAddAccountRights は実際に書き換えるので、開いた
+ * ハンドルでは呼ばない)。
  */
 #include "out.h"
 
@@ -39,37 +41,22 @@ static HANDLE open_policy(DWORD access) {
     return policy;
 }
 
-typedef struct {
-    const void *sid;
-    DWORD attributes;
-} SID_AND;
-IMPORT HANDLE WINAPI GetCurrentProcess(void);
-IMPORT BOOL WINAPI OpenProcessToken(HANDLE process, DWORD access, HANDLE *token);
-IMPORT BOOL WINAPI CreateRestrictedToken(HANDLE token, DWORD flags, DWORD disable_count, const SID_AND *disable, DWORD delete_count, const void *deleted, DWORD restrict_count, const void *restricted, HANDLE *made);
-IMPORT BOOL WINAPI ImpersonateLoggedOnUser(HANDLE token);
-IMPORT BOOL WINAPI RevertToSelf(void);
-
-static const unsigned char ADMINS[] = {1, 2, 0, 0, 0, 0, 0, 5, 32, 0, 0, 0, 32, 2, 0, 0};
-
 void entry(void) {
-    static const DWORD ASKED[] = {0x1, 0x800, 0x801, 0x810, 0x000F0FFF};
+    static const DWORD PUBLIC[] = {0x1, 0x800, 0x801};
     UNICODE right = {sizeof LOCK_MEMORY - 2, sizeof LOCK_MEMORY, LOCK_MEMORY};
-    SID_AND disabled = {ADMINS, 0};
-    HANDLE token = NULL, made = NULL, policy;
+    HANDLE first, second;
     int i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    line("token", (DWORD)OpenProcessToken(GetCurrentProcess(), 0x000F01FF, &token));
-    line("restricted", (DWORD)CreateRestrictedToken(token, 0x4 | 0x1, 1, &disabled, 0, NULL, 0, NULL, &made));
-    line("impersonated", (DWORD)ImpersonateLoggedOnUser(made));
-    for (i = 0; i < 5; i++) {
-        policy = open_policy(ASKED[i]);
-        if (policy != NULL) {
-            SetLastError(0x1234);
-            line("add", (DWORD)LsaAddAccountRights(policy, USERS, &right, 1));
-            line("error", GetLastError());
-            line("close", (DWORD)LsaClose(policy));
-        }
+    for (i = 0; i < 3; i++) {
+        first = open_policy(PUBLIC[i]);
+        second = open_policy(PUBLIC[i]);
+        line("distinct", first != second);
+        SetLastError(0x1234);
+        line("close", (DWORD)LsaClose(first));
+        line("error", GetLastError());
+        line("close", (DWORD)LsaClose(second));
     }
-    line("reverted", (DWORD)RevertToSelf());
+    line("add null", (DWORD)LsaAddAccountRights(NULL, USERS, &right, 1));
+    line("close null", (DWORD)LsaClose(NULL));
     ExitProcess(42);
 }

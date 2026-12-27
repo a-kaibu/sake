@@ -2,7 +2,8 @@
 //!
 //! Windows 実機 808 の管理者に上げていないプロセス (整合性の水準は中) は、POLICY_VIEW_LOCAL_INFORMATION (0x1) と
 //! POLICY_LOOKUP_NAMES (0x800) を開け、POLICY_CREATE_ACCOUNT (0x10) を含む 0x810 と POLICY_ALL_ACCESS (0xF0FFF) は
-//! STATUS_ACCESS_DENIED になる (docs/measured/lsa.md)。
+//! STATUS_ACCESS_DENIED になる (docs/measured/lsa.md)。LsaAddAccountRights は開いたハンドルの権利でなく、呼ぶプロセスが
+//! 管理者に上げたものかで決まる。
 
 #[cfg(test)]
 mod tests;
@@ -21,11 +22,8 @@ const STRIDE: u32 = 8;
 /// 開くことを頼んだ結果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Asked {
-    /// 開ける。`creates` はアカウントを作る権利があるか。
-    Granted {
-        /// POLICY_CREATE_ACCOUNT を持つか。
-        creates: bool,
-    },
+    /// 開ける。
+    Granted,
     /// STATUS_ACCESS_DENIED。
     Denied,
     /// 答えを測っていない権利の組。
@@ -39,11 +37,10 @@ pub enum Asked {
 ///   測っていない @test(the_public_rights_open_without_elevation)
 #[must_use]
 pub const fn asked(access: u32, elevated: bool) -> Asked {
-    let creates = access & CREATE_ACCOUNT != 0;
-    if creates && !elevated {
+    if access & CREATE_ACCOUNT != 0 && !elevated {
         Asked::Denied
     } else if access != 0 && access & !(PUBLIC | CREATE_ACCOUNT) == 0 {
-        Asked::Granted { creates }
+        Asked::Granted
     } else {
         Asked::Unmeasured
     }
@@ -52,43 +49,43 @@ pub const fn asked(access: u32, elevated: bool) -> Asked {
 /// 開いたポリシーのハンドル。
 #[derive(Debug, Default, Save)]
 pub struct Policies {
-    /// 開いているハンドルと、アカウントを作る権利があるか。
+    /// 開いているハンドル。
     #[save(1)]
-    opened: Vec<(u32, bool)>,
+    opened: Vec<u32>,
     /// これまでに作ったハンドルの数。
     #[save(2)]
     made: u32,
 }
 
 impl Policies {
-    /// ハンドルを足す。`None` は番号が尽きた。
+    /// ハンドルを足す。
     ///
     /// # 契約
     /// - 拒む: 番号が尽きれば `None`
     /// - 後: 開いているどれとも違う、0 でないハンドル @test(handles_are_distinct_until_closed)
-    pub fn open(&mut self, creates: bool) -> Option<u32> {
+    pub fn open(&mut self) -> Option<u32> {
         let handle = self.made.checked_mul(STRIDE)?.checked_add(FIRST)?;
         self.made = self.made.checked_add(1)?;
-        self.opened.push((handle, creates));
+        self.opened.push(handle);
         Some(handle)
     }
 
-    /// 開いているハンドル `handle` がアカウントを作る権利を持つか。`None` は開いていないハンドル。
+    /// ハンドル `handle` が開いているか。
     ///
     /// # 契約
-    /// - 後: 開いたときの `creates` @test(handles_are_distinct_until_closed)
+    /// - 後: 開いて閉じていなければ真 @test(handles_are_distinct_until_closed)
     #[must_use]
-    pub fn creates(&self, handle: u32) -> Option<bool> {
-        self.opened.iter().find(|(open, _)| *open == handle).map(|(_, creates)| *creates)
+    pub fn holds(&self, handle: u32) -> bool {
+        self.opened.contains(&handle)
     }
 
-    /// ハンドル `handle` を閉じる。開いていなければ偽。
+    /// ハンドル `handle` を閉じる。
     ///
     /// # 契約
     /// - 後: 開いていれば取り除いて真 @test(handles_are_distinct_until_closed)
     pub fn close(&mut self, handle: u32) -> bool {
         let before = self.opened.len();
-        self.opened.retain(|(open, _)| *open != handle);
+        self.opened.retain(|open| *open != handle);
         self.opened.len() != before
     }
 }
