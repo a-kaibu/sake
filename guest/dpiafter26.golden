@@ -1,0 +1,9 @@
+dpiafter26: start
+metric=0x00000001
+error=0x00000000
+metric=0x00000001
+error=0x000004d2
+metric=0x00000001
+error=0x000004d2
+size=0x00000001
+error=0x000004d2

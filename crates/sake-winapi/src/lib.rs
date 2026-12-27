@@ -12,4 +12,5 @@ pub mod error;
 pub mod guest;
 pub mod portable;
 pub mod step;
+pub mod wait;
 pub mod word;

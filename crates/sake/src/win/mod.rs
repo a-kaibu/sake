@@ -18,6 +18,7 @@ pub mod companions;
 pub use sake_kernel32_core::encoding;
 pub mod env;
 pub use sake_kernel32_core::error;
+pub use sake_kernel32_core::locale::ThreadLocale;
 use sake_save::Save;
 use self::gates::GateTarget;
 pub use self::launch::Executable;
@@ -165,6 +166,9 @@ struct ThreadState {
     io_done: ObjectId,
     #[save(10)]
     pending: Option<(Pending, Frame)>,
+    /// [`Pending::Step`] で待つスレッドの、合図と続き。
+    #[save(14, absent = None)]
+    parked: Option<step::Parked>,
     /// 呼び出し中のゲストの手続き (内側が最後)。
     #[save(11)]
     callbacks: Vec<callback::Saved>,
@@ -174,17 +178,6 @@ struct ThreadState {
     /// ImpersonateSelf で始めたなりすまし。
     #[save(13, absent = None)]
     impersonation: Option<sake_advapi32_core::token::Worn>,
-}
-
-/// スレッドに設定した地域。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct ThreadLocale {
-    /// 地域の番号 (LCID)。
-    #[save(1)]
-    pub lcid: u32,
-    /// その地域の ANSI コードページ (Unicode だけの地域は 0)。
-    #[save(2)]
-    pub ansi: u16,
 }
 
 /// 一つの Windows プロセス。

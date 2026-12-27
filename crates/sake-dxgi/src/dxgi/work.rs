@@ -80,7 +80,7 @@ fn resources(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, list: Va, count: u3
         let at = Table { base: list.get(), stride: 4 }.at(slot).ok_or(unsupported(api, DxgiCase::BadPointer))?;
         let pointer: u32 = abi::read_value(ctx.process(), ctx.env(), Va::new(at)).or_unsupported(api, DxgiCase::BadPointer)?;
         let id = ctx.dll().id(api, pointer)?;
-        let Kind::Child(Child::Resource(_)) = ctx.dll().object(id)?.kind else {
+        let Kind::Child(Child::Resource(_)) = ctx.dll().object(ctx.dll().root(id)?)?.kind else {
             return Err(unsupported(api, DxgiCase::NotResource));
         };
         ids.push(id);
