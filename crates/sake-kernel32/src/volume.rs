@@ -57,8 +57,6 @@ impl Volume {
     ///
     /// # 契約
     /// - 後: `clusters` × クラスタあたりのセクタ × セクタあたりのバイト (`VOLUME` の形では u64 で溢れない、溢れる形は u64 の上限で止まる) @test(sake::guests fileattr::the_default_host_matches_windows) @kani(volume_values_are_consistent)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (掛けるだけ)
     fn bytes(self, clusters: u32) -> u64 {
         u64::from(clusters).saturating_mul(u64::from(self.sectors_per_cluster)).saturating_mul(u64::from(self.bytes_per_sector))
     }
@@ -76,7 +74,6 @@ enum Form {
 /// 名前の指すもの `place` のドライブの空きを答えない理由。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: ドライブの根と在るディレクトリ (区切りで終わらなくてもよい) は `None`。空の名前・C: でないドライブ・途中の無い名前は ERROR_PATH_NOT_FOUND、`\\?\C:` は ERROR_INVALID_FUNCTION、使えない名前は ERROR_INVALID_NAME、ファイルは ERROR_DIRECTORY、無いディレクトリは `form` が `Clusters` なら ERROR_FILE_NOT_FOUND で `Bytes` なら ERROR_PATH_NOT_FOUND @kani(drive_root_forms) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
 const fn free_refusal(place: Place, form: Form) -> Option<WinError> {
     match (place.target, form) {
@@ -93,7 +90,6 @@ const fn free_refusal(place: Place, form: Form) -> Option<WinError> {
 /// 開く前に 0 を書き、名前にならない空の名前と、開けるドライブの装置だけは書かない。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 空の名前と `\\?\C:` は偽、他は真 @kani(drive_root_forms) @test(sake::guests volinfo::the_default_host_matches_windows)
 const fn clears_bytes(place: Place) -> bool {
     match place.target {
@@ -107,10 +103,6 @@ const fn clears_bytes(place: Place) -> bool {
 /// # 契約
 /// - 拒む: 書けなければアクセス違反の返事
 /// - 後: NULL でなければ `bytes` を書く @test(sake::guests fileattr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, &[u8]) -> Result<Result<(), Reply>, End>)]
 fn put(ctx: &mut Ctx<'_, '_, Kernel32>, out: Va, bytes: &[u8]) -> Result<Result<(), Reply>, End> {
     if out.get() == 0 {
@@ -124,10 +116,6 @@ fn put(ctx: &mut Ctx<'_, '_, Kernel32>, out: Va, bytes: &[u8]) -> Result<Result<
 /// # 契約
 /// - 拒む: [`look`] の拒むもの。書けない出力先はアクセス違反の返事
 /// - 後: ドライブが C: なら、NULL でない出力先へクラスタあたりのセクタ・セクタあたりのバイト・空いているクラスタ・全てのクラスタを書いて TRUE (最後のエラーは変えない)。他は [`clears_bytes`] ならセクタあたりのバイトだけを 0 にして、[`free_refusal`] のエラーで FALSE (disk.*) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn get_disk_free_space(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (root, sectors, bytes, free, total): (Va, Va, Va, Va, Va)) -> Result<Reply, End> {
     match look(ctx, api, root, chars)? {
@@ -154,10 +142,7 @@ fn get_disk_free_space(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars
 /// # 契約
 /// - 拒む: `get_disk_free_space` の拒むもの
 /// - 後: `get_disk_free_space` の答え (名前は既定の ANSI コードページ) @test(sake::guests fileattr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `get_disk_free_space` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn get_disk_free_space_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Va, Va, Va)) -> Result<Reply, End> {
     get_disk_free_space(ctx, "GetDiskFreeSpaceA", Chars::Ansi, args)
@@ -166,10 +151,7 @@ fn get_disk_free_space_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Va, Va,
 /// # 契約
 /// - 拒む: `get_disk_free_space` の拒むもの
 /// - 後: `get_disk_free_space` の答え (名前は UTF-16) @test(sake::guests volinfo::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `get_disk_free_space` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn get_disk_free_space_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Va, Va, Va)) -> Result<Reply, End> {
     get_disk_free_space(ctx, "GetDiskFreeSpaceW", Chars::Wide, args)
@@ -180,10 +162,6 @@ fn get_disk_free_space_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Va, Va,
 /// # 契約
 /// - 拒む: [`look`] の拒むもの。書けない出力先はアクセス違反の返事
 /// - 後: ドライブが C: なら、NULL でない出力先へ使える空きのバイト (空きと同じ)・全体のバイト・空きのバイトを書いて TRUE (最後のエラーは変えない)。他は [`free_refusal`] のエラーで FALSE (disk.*) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn get_disk_free_space_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (root, available, total, free): (Va, Va, Va, Va)) -> Result<Reply, End> {
     match look(ctx, api, root, chars)? {
@@ -206,10 +184,7 @@ fn get_disk_free_space_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, ch
 /// # 契約
 /// - 拒む: `get_disk_free_space_ex` の拒むもの
 /// - 後: `get_disk_free_space_ex` の答え (名前は既定の ANSI コードページ) @test(sake::guests fileattr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `get_disk_free_space_ex` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn get_disk_free_space_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Va, Va)) -> Result<Reply, End> {
     get_disk_free_space_ex(ctx, "GetDiskFreeSpaceExA", Chars::Ansi, args)
@@ -218,10 +193,7 @@ fn get_disk_free_space_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Va, 
 /// # 契約
 /// - 拒む: `get_disk_free_space_ex` の拒むもの
 /// - 後: `get_disk_free_space_ex` の答え (名前は UTF-16) @test(sake::guests volinfo::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `get_disk_free_space_ex` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn get_disk_free_space_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Va, Va)) -> Result<Reply, End> {
     get_disk_free_space_ex(ctx, "GetDiskFreeSpaceExW", Chars::Wide, args)
@@ -233,9 +205,7 @@ const DRIVES: [u8; 1] = *b"C";
 /// 機械のドライブのビットの並び。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: [`DRIVES`] の [`mask`](sake_kernel32_core::files::drives::mask)。最後のエラーは変えない @test(sake::guests volinfo::the_default_host_matches_windows)
-/// - 変える: なし
 const fn get_logical_drives(_ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(sake_kernel32_core::files::drives::mask(&DRIVES)))
 }
@@ -245,10 +215,6 @@ const fn get_logical_drives(_ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<
 /// # 契約
 /// - 拒む: なし。書く先に書けなければ access violation
 /// - 後: [`Drives::strings_in`] の数だけ、それぞれ 0 で終わるドライブの根 ([`DRIVES`] の `x:\`) を文字の形 `chars` で並べて終わりの 0 を書き (一つも書かなければ終わりの 0 も書かない)、長さを文字の数で返す。最後のエラーは変えない @test(sake::guests drivestr::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Chars, u32, Va) -> Result<Reply, End>)]
 fn logical_drive_strings(ctx: &mut Ctx<'_, '_, Kernel32>, chars: Chars, size: u32, buffer: Va) -> Result<Reply, End> {
     let count = u32::try_from(DRIVES.len()).map_err(|_| state("ドライブの数"))?;
@@ -277,10 +243,7 @@ fn logical_drive_strings(ctx: &mut Ctx<'_, '_, Kernel32>, chars: Chars, size: u3
 /// # 契約
 /// - 拒む: `logical_drive_strings` の拒むもの
 /// - 後: `logical_drive_strings` の答え (文字は既定の ANSI コードページ) @test(sake::guests drivestr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `logical_drive_strings` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Capacity, Va)) -> Result<Reply, End>)]
 fn get_logical_drive_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (Capacity(size), buffer): (Capacity, Va)) -> Result<Reply, End> {
     logical_drive_strings(ctx, Chars::Ansi, size, buffer)
@@ -289,10 +252,7 @@ fn get_logical_drive_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (Capacity(size),
 /// # 契約
 /// - 拒む: `logical_drive_strings` の拒むもの
 /// - 後: `logical_drive_strings` の答え (文字は UTF-16) @test(sake::guests volinfo::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `logical_drive_strings` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Capacity, Va)) -> Result<Reply, End>)]
 fn get_logical_drive_strings_w(ctx: &mut Ctx<'_, '_, Kernel32>, (Capacity(size), buffer): (Capacity, Va)) -> Result<Reply, End> {
     logical_drive_strings(ctx, Chars::Wide, size, buffer)

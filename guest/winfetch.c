@@ -1,5 +1,5 @@
 /*
- * 機械の外の相手と TCP と UDP で話す (ws2_32)。引数は相手の番地と TCP の port と UDP の port。
+ * 機械の外の相手と TCP と UDP で話す (ws2_32)。引数は相手の名前か番地と、TCP の port と UDP の port。
  * TCP は一行を送り、送りを閉じ、相手が閉じるまで受ける。UDP は一つ送り、返事を一つ受ける。
  */
 #include "row.h"
@@ -29,7 +29,20 @@ typedef int(WINAPI *SendTo)(SOCKET socket, const void *data, int length, int fla
 typedef int(WINAPI *ReceiveFrom)(SOCKET socket, void *data, int length, int flags, void *from, int *size);
 typedef int(WINAPI *Shut)(SOCKET socket, int how);
 typedef WORD(WINAPI *Order)(WORD value);
-typedef DWORD(WINAPI *Address)(const char *text);
+
+typedef struct Info {
+    int flags;
+    int family;
+    int socktype;
+    int protocol;
+    DWORD length;
+    char *name;
+    Internet *address;
+    struct Info *next;
+} Info;
+
+typedef int(WINAPI *Lookup)(const char *node, const char *service, const Info *hints, Info **found);
+typedef void(WINAPI *Release)(Info *found);
 
 /* 次の引数を `out` に写し、読み終えた位置を返す。 */
 static const char *word(const char *at, char *out) {
@@ -90,7 +103,8 @@ void entry(void) {
     LOAD(ReceiveFrom, receive_datagram, "recvfrom");
     LOAD(Shut, shut, "shutdown");
     LOAD(Order, swap, "htons");
-    LOAD(Address, address_of, "inet_addr");
+    LOAD(Lookup, lookup, "getaddrinfo");
+    LOAD(Release, release, "freeaddrinfo");
     static unsigned char data[512];
     startup(0x0202, data);
     static char host[64], tcp_port[64], udp_port[64];
@@ -100,7 +114,14 @@ void entry(void) {
 
     static char reply[256];
     Internet to = {2, 0, 0, {0}};
-    to.address = address_of(host);
+    static const Info wanted = {0, 2, 1, 6, 0, 0, 0, 0};
+    Info *found = 0;
+    result("getaddrinfo", lookup(host, 0, &wanted, &found), last_error);
+    if (found == 0) {
+        ExitProcess(1);
+    }
+    to.address = found->address->address;
+    release(found);
     to.port = swap(number(tcp_port));
     SOCKET stream = make(2, 1, 0);
     result("connect", connect_to(stream, &to, 16), last_error);

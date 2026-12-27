@@ -3,6 +3,7 @@
 //! 作ったばかりの値は macOS 26 の記録 (`guest/mac/golden/appkit.stdout`)。
 
 use sake_ordered::BTreeMap;
+use sake_scene::Check;
 
 /// 部品の種類と、種類ごとの持ち物。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -17,6 +18,8 @@ pub enum Kind {
         caret: Caret,
         /// 打てるか、選べるかと見た目。
         style: Style,
+        /// 決めたフォントと文字の色。
+        ink: Ink,
     },
     /// 押しボタン。
     Button {
@@ -26,9 +29,88 @@ pub enum Kind {
         wiring: Wiring,
         /// `bezelStyle`。
         bezel: u64,
-        /// 状態。`stringValue` は 1 か 0。
-        on: bool,
+        /// 状態。`stringValue` は状態の数。
+        toggle: Toggle,
+        /// 見た目。
+        look: Look,
     },
+}
+
+/// ボタンの状態。混在は、許したボタンだけが持つ。
+///
+/// 移り変わりは macOS 26 の記録 (`guest/mac/golden/state.stdout`)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Toggle {
+    /// 混在を許さないボタンの、印の有無。
+    Two(bool),
+    /// `allowsMixedState` のボタン。
+    Three(Check),
+}
+
+impl Toggle {
+    /// `state` の値: 0、1、混在の -1。
+    ///
+    /// # 契約
+    /// - 後: macOS と同じ値 @test(sake-mac-core appkit::views::tests::a_toggle_moves_as_on_macos)
+    #[must_use]
+    pub const fn value(self) -> i64 {
+        match self {
+            Self::Two(false) | Self::Three(Check::Off) => 0,
+            Self::Two(true) | Self::Three(Check::On) => 1,
+            Self::Three(Check::Mixed) => -1,
+        }
+    }
+
+    /// `setState:` の後。
+    ///
+    /// # 契約
+    /// - 後: 混在を許すなら符号、許さないなら 0 かどうか @test(sake-mac-core appkit::views::tests::a_toggle_moves_as_on_macos)
+    #[must_use]
+    pub const fn set(self, value: i64) -> Self {
+        match self {
+            Self::Two(_) => Self::Two(value != 0),
+            Self::Three(_) => Self::Three(match value.signum() {
+                0 => Check::Off,
+                1 => Check::On,
+                _ => Check::Mixed,
+            }),
+        }
+    }
+
+    /// 押した後。混在を許すと、無し・混在・有りの順に回る。
+    ///
+    /// # 契約
+    /// - 後: macOS と同じ順 @test(sake-mac-core appkit::views::tests::a_toggle_moves_as_on_macos)
+    #[must_use]
+    pub const fn clicked(self) -> Self {
+        match self {
+            Self::Two(on) => Self::Two(!on),
+            Self::Three(Check::Off) => Self::Three(Check::Mixed),
+            Self::Three(Check::Mixed) => Self::Three(Check::On),
+            Self::Three(Check::On) => Self::Three(Check::Off),
+        }
+    }
+
+    /// `setAllowsMixedState:` の後。許すのをやめると、混在は有りになる。
+    ///
+    /// # 契約
+    /// - 後: 許すかは `allowed` で、0 かどうかは変わらない @test(sake-mac-core appkit::views::tests::a_toggle_moves_as_on_macos)
+    #[must_use]
+    pub const fn with_mixed(self, allowed: bool) -> Self {
+        let value = self.value();
+        if allowed { Self::Three(Check::Off).set(value) } else { Self::Two(value != 0) }
+    }
+}
+
+/// ボタンの見た目。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Look {
+    /// 押しボタン。
+    Push,
+    /// チェックボックス (`NSButtonTypeSwitch`)。
+    CheckBox,
+    /// ラジオボタン (`NSButtonTypeRadio`)。押すと印が付き、もう一度押しても消えない。
+    Radio,
 }
 
 /// `NSTextField` の真偽の持ち物。
@@ -67,6 +149,15 @@ impl Style {
     pub const fn with_selectable(self, on: bool) -> Self {
         Self { editable: self.editable && on, kept: on, ..self }
     }
+}
+
+/// 欄に決めたフォントと文字の色のオブジェクト。`None` は作ったときのもの。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Ink {
+    /// `setFont:`。
+    pub font: Option<u64>,
+    /// `setTextColor:`。
+    pub color: Option<u64>,
 }
 
 /// ボタンに設定した相手とセレクタ。0 は設定していない。
@@ -123,6 +214,17 @@ impl Caret {
     }
 }
 
+/// ボタンを押した結果。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Click {
+    /// ボタンでない。
+    NotButton,
+    /// 組のあるラジオボタン (ほかを消す動きは測っていない)。
+    Grouped,
+    /// 押せて、これを送る。
+    Sends(Sends),
+}
+
 /// 名指しで押した結果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pressed {
@@ -154,6 +256,8 @@ pub enum Refused {
     NotEditable,
     /// 相手の無い動作が応答の連なりを辿る形は測っていない。
     Chain,
+    /// 組のあるラジオボタンを押す形は測っていない。
+    Radio,
 }
 
 /// 押したときに送る相手の番地。
@@ -293,18 +397,31 @@ impl Screen {
         }
     }
 
-    /// ボタン `at` を押し、状態を切り替えて、送るものを答える。ボタンでなければ `None`。
+    /// ボタン `at` を押し、状態を切り替えて、送るものを答える。組のあるラジオボタンは状態を変えない。
     ///
     /// # 契約
     /// - 後: 状態は押すたびに入れ替わる (`guest/mac/golden/applications.stdout`) @test(sake-mac-core appkit::views::tests::each_click_flips_a_button)
-    pub fn click(&mut self, at: u64) -> Option<Sends> {
-        match &mut self.views.get_mut(&at)?.kind {
-            Kind::Button { wiring, on, .. } => {
-                *on = !*on;
-                Some(wiring.sends())
-            }
-            Kind::View | Kind::Field { .. } => None,
+    pub fn click(&mut self, at: u64) -> Click {
+        if self.grouped(at) {
+            return Click::Grouped;
         }
+        match self.views.get_mut(&at).map(|view| &mut view.kind) {
+            Some(Kind::Button { wiring, toggle, look, .. }) => {
+                *toggle = if *look == Look::Radio { toggle.set(1) } else { toggle.clicked() };
+                Click::Sends(wiring.sends())
+            }
+            Some(Kind::View | Kind::Field { .. }) | None => Click::NotButton,
+        }
+    }
+
+    /// `at` が、同じ上の部品の下に同じ動作のほかのラジオボタンがあるラジオボタンか。
+    fn grouped(&self, at: u64) -> bool {
+        let radio = |found: u64| match self.views.get(&found).map(|view| &view.kind) {
+            Some(Kind::Button { wiring, look: Look::Radio, .. }) => Some(wiring.action),
+            Some(Kind::Button { .. } | Kind::View | Kind::Field { .. }) | None => None,
+        };
+        let siblings = self.views.get(&at).and_then(|view| view.parent).and_then(|parent| self.views.get(&parent));
+        radio(at).is_some_and(|action| siblings.is_some_and(|parent| parent.subviews.iter().any(|&other| other != at && radio(other) == Some(action))))
     }
 
     /// 番号 `serial` の部品を名指しで押す。
@@ -315,12 +432,12 @@ impl Screen {
     pub fn press(&mut self, serial: u32) -> Result<Pressed, Refused> {
         let found = self.views.keys().copied().find(|at| self.views.get(at).is_some_and(|view| view.serial == serial));
         let at = found.ok_or(Refused::NotPressable)?;
-        if let Some(sends) = self.click(at) {
-            return match sends {
-                Sends::To(target, action) => Ok(Pressed::Send { target, action, sender: at }),
-                Sends::Nothing => Ok(Pressed::Nothing),
-                Sends::Chain => Err(Refused::Chain),
-            };
+        match self.click(at) {
+            Click::Sends(Sends::To(target, action)) => return Ok(Pressed::Send { target, action, sender: at }),
+            Click::Sends(Sends::Nothing) => return Ok(Pressed::Nothing),
+            Click::Sends(Sends::Chain) => return Err(Refused::Chain),
+            Click::Grouped => return Err(Refused::Radio),
+            Click::NotButton => {}
         }
         match self.views.get(&at).map(|view| &view.kind) {
             Some(Kind::Field { style: Style { editable: true, .. }, .. }) => {
@@ -343,7 +460,7 @@ impl Screen {
         let found = self.views.keys().copied().find(|at| self.views.get(at).is_some_and(|view| view.serial == serial));
         let view = found.and_then(|at| self.views.get_mut(&at)).ok_or(Refused::NotEditable)?;
         match &mut view.kind {
-            Kind::Field { value, caret, style: Style { editable: true, .. } } => {
+            Kind::Field { value, caret, style: Style { editable: true, .. }, .. } => {
                 (*caret, *value) = (Caret::after_setting(units), units.to_vec());
                 Ok(())
             }

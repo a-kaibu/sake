@@ -1,5 +1,6 @@
 //! 面の形 (D3DSURFACE_DESC) と、その中の視野 (D3DVIEWPORT9)。
 
+use sake_num::{Absent, OrAbsent};
 use std::rc::Rc;
 
 use super::bits::{A1R5G5B5, A4R4G4B4, A8R8G8B8, DXT1, DXT2, DXT3, DXT4, DXT5, R5G6B5, X1R5G5B5, X4R4G4B4};
@@ -69,11 +70,8 @@ impl Shape {
     /// # 契約
     /// - 後: 形式の塊 @test(sake::guests d3d9format::the_default_host_matches_windows)
     #[must_use]
-    pub const fn cell(self) -> (u32, u32) {
-        match small(self.format) {
-            Some(cell) => cell,
-            None => (1, 4),
-        }
+    pub fn cell(self) -> (u32, u32) {
+        small(self.format).absent(Absent::NotFound, (1, 4))
     }
 
     /// 画素の並びが 32 ビットの色でない形式なら、読み方。
@@ -113,7 +111,7 @@ impl Shape {
     /// - 拒む: 32 ビットに収まらなければ `None`
     /// - 後: 塊の数と塊のバイト数の積 @test(sake::guests d3d9format::the_default_host_matches_windows)
     #[must_use]
-    pub const fn line_bytes(self, width: u32) -> Option<u32> {
+    pub fn line_bytes(self, width: u32) -> Option<u32> {
         let (side, bytes) = self.cell();
         width.div_ceil(side).checked_mul(bytes)
     }
@@ -123,7 +121,7 @@ impl Shape {
     /// # 契約
     /// - 後: 塊の辺で割って切り上げた数 @test(rows_cover_every_pixel)
     #[must_use]
-    pub const fn rows(self, height: u32) -> u32 {
+    pub fn rows(self, height: u32) -> u32 {
         height.div_ceil(self.cell().0)
     }
 
@@ -194,7 +192,7 @@ impl Shape {
     /// # 契約
     /// - 後: 左と上が塊の一辺の倍数で、右と下が倍数か面の端なら真 @test(sake::guests d3d9format::the_default_host_matches_windows)
     #[must_use]
-    pub const fn whole_blocks(self, part: Rect<u32>) -> bool {
+    pub fn whole_blocks(self, part: Rect<u32>) -> bool {
         let (side, _) = self.cell();
         part.left.is_multiple_of(side)
             && part.top.is_multiple_of(side)
@@ -209,7 +207,7 @@ impl Shape {
     #[must_use]
     pub fn blocks(self, part: Rect<u32>) -> Rect<u32> {
         let (side, _) = self.cell();
-        let down = |edge: u32| edge.checked_div(side).unwrap_or_default();
+        let down = |edge: u32| edge.checked_div(side).absent_default(Absent::DividedByZero);
         Rect { left: down(part.left), top: down(part.top), right: part.right.div_ceil(side), bottom: part.bottom.div_ceil(side) }
     }
 
@@ -291,7 +289,7 @@ impl Cuboid {
     /// - 拒む: 空か、段の外か、塊の境でなければ `None` (guest/d3d9volume.golden)
     /// - 後: 段の中の空でない直方体 @test(boxes_stay_inside_their_level) @test(sake::guests d3d9volume::the_default_host_matches_windows)
     #[must_use]
-    pub const fn of(words: [u32; 6], shape: Shape) -> Option<Self> {
+    pub fn of(words: [u32; 6], shape: Shape) -> Option<Self> {
         let [left, top, right, bottom, front, back] = words;
         let area = Rect { left, top, right, bottom };
         let inside = left < right && right <= shape.width && top < bottom && bottom <= shape.height && front < back && back <= shape.depth;
@@ -304,8 +302,8 @@ impl Cuboid {
     /// - 後: 小さい端は切り捨て、大きい端は切り上げて段の中にしたもの (guest/d3d9volume.golden) @test(boxes_stay_inside_their_level) @test(sake::guests d3d9volume::the_default_host_matches_windows)
     #[must_use]
     pub fn lowered(self, level: u32, shape: Shape) -> Self {
-        let down = |edge: u32, most: u32| edge.checked_shr(level).unwrap_or(0).min(most.saturating_sub(1));
-        let up = |edge: u32, most: u32| edge.div_ceil(1u32.checked_shl(level).unwrap_or(u32::MAX)).min(most);
+        let down = |edge: u32, most: u32| edge.checked_shr(level).absent(Absent::OutOfRange, 0).min(most.saturating_sub(1));
+        let up = |edge: u32, most: u32| edge.div_ceil(1u32.checked_shl(level).absent(Absent::OutOfRange, u32::MAX)).min(most);
         let area = Rect { left: down(self.area.left, shape.width), top: down(self.area.top, shape.height), right: up(self.area.right, shape.width), bottom: up(self.area.bottom, shape.height) };
         Cuboid { area: shape.aligned(area), front: down(self.front, shape.depth), back: up(self.back, shape.depth) }
     }
@@ -380,7 +378,7 @@ impl Viewport {
             0.. => (start, start.saturating_add(len)),
         };
         let ((left, right), (top, bottom)) = (span(left, width), span(top, height));
-        Rect { left, top, right, bottom }.overlap(shape.bounds()).unwrap_or_default()
+        Rect { left, top, right, bottom }.overlap(shape.bounds()).absent_default(Absent::Empty)
     }
 
     /// 形 `shape` の面の中の、三角形を描く画素の範囲。

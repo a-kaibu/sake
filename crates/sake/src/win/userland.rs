@@ -149,12 +149,9 @@ fn listed(functions: &[(Dll, &str)], module: &str, symbol: &Symbol) -> bool {
 impl Windows {
     /// `module` の `symbol` がゲストの中で動く関数なら、kernelbase.dll のその export のアドレス。
     ///
-    /// 篩型で絞らない: アドレスは kernelbase.dll を置いた所によって決まる。
-    ///
     /// # 契約
     /// - 拒む: ゲストの中で動く関数でなければ `Ok(None)`。kernelbase.dll を読み込んでいないか export が無ければ `End`
     /// - 後: kernelbase.dll の同じ名前の export のアドレス @test(sake::guests critsec::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — export を引けないと分かった所で止まる
     #[flux_rs::sig(fn(&mut Self, &str, &Symbol) -> Result<Option<u32>, End>)]
     pub(super) fn guest_entry(&mut self, module: &str, symbol: &Symbol) -> Result<Option<u32>, End> {
@@ -171,8 +168,6 @@ impl Windows {
     /// - 前: 動いているプロセスは `thread` のプロセス @caller
     /// - 拒む: スレッドの状態が無い、またはスレッド環境へ書けなければ `End`
     /// - 後: スレッド環境の二つの語が、kome の今の時刻の [`tick_count_millis`] の下位 32 ビットと [`time_millis`] @test(sake::guests tickcount::the_default_host_matches_windows) @test(sake::guests mmtimer::the_default_host_matches_windows) @test(sake::clockspin every_thread_reads_the_clock_of_its_own_slice)
-    /// - 変える: self, env
-    /// - 失敗: 変えうる self, env — 書く途中で止まる
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId) -> Result<(), End>)]
     pub(crate) fn show_clock(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
         let shown = Some((thread, env.kernel.now()));

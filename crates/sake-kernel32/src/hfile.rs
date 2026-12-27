@@ -46,7 +46,6 @@ const LAST_ORIGIN: u32 = 2;
 /// CloseHandle の答え `closed` の、`_lclose` の答え。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: FALSE は HFILE_ERROR、他は 0 @kani(hfile_closed) @test(sake::guests lfile::the_default_host_matches_windows)
 #[flux_rs::spec(fn(u32) -> u32{v: v == 0 || v == 0xFFFF_FFFF})]
 const fn closed(closed: u32) -> u32 {
@@ -58,10 +57,7 @@ const fn closed(closed: u32) -> u32 {
 /// # 契約
 /// - 拒む: `create_file` の拒むもの
 /// - 後: [`open_mode`](sake_kernel32_core::files::hfile::open_mode) の権利と共有の OPEN_EXISTING の `create_file` の答え (開けなければ HFILE_ERROR は INVALID_HANDLE_VALUE と同じ値) @test(sake::guests lfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `create_file` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags)) -> Result<Reply, End>)]
 fn lopen(ctx: &mut Ctx<'_, '_, Kernel32>, (name, mode): (Va, Flags)) -> Result<Reply, End> {
     let Opening { access, share } = open_mode(mode.0);
@@ -73,10 +69,7 @@ fn lopen(ctx: &mut Ctx<'_, '_, Kernel32>, (name, mode): (Va, Flags)) -> Result<R
 /// # 契約
 /// - 拒む: 測っていない属性、`create_file` の拒むもの
 /// - 後: 属性 `attributes` (MS-DOS のラベルのビットは読み捨てる) と読み書きの権利と共有の CREATE_ALWAYS の `create_file` の答え @test(sake::guests lfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `create_file` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags)) -> Result<Reply, End>)]
 fn lcreat(ctx: &mut Ctx<'_, '_, Kernel32>, (name, attributes): (Va, Flags)) -> Result<Reply, End> {
     const API: &str = "_lcreat";
@@ -89,10 +82,7 @@ fn lcreat(ctx: &mut Ctx<'_, '_, Kernel32>, (name, attributes): (Va, Flags)) -> R
 /// # 契約
 /// - 拒む: `close_handle` の拒むもの
 /// - 後: CloseHandle が閉じれば 0、断れば HFILE_ERROR (最後のエラーは CloseHandle のもの) @test(sake::guests lfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `close_handle` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hfile,)) -> Result<Reply, End>)]
 fn lclose(ctx: &mut Ctx<'_, '_, Kernel32>, (file,): (Hfile,)) -> Result<Reply, End> {
     Ok(match close_handle(ctx, (Handle(file.0),))? {
@@ -106,10 +96,7 @@ fn lclose(ctx: &mut Ctx<'_, '_, Kernel32>, (file,): (Hfile,)) -> Result<Reply, E
 /// # 契約
 /// - 拒む: `move_pointer` の拒むもの
 /// - 後: 起点が 0 から 2 なら、上の半分の指し先の無い SetFilePointer の答え。他の起点は最後のエラーを変えずに HFILE_ERROR @test(sake::guests lfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `move_pointer` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hfile, Offset, SeekOrigin)) -> Result<Reply, End>)]
 fn llseek(ctx: &mut Ctx<'_, '_, Kernel32>, (file, offset, origin): (Hfile, Offset, SeekOrigin)) -> Result<Reply, End> {
     if origin.0 > LAST_ORIGIN {
@@ -123,10 +110,7 @@ fn llseek(ctx: &mut Ctx<'_, '_, Kernel32>, (file, offset, origin): (Hfile, Offse
 /// # 契約
 /// - 拒む: `resize` と `transfer` の拒むもの
 /// - 後: 長さ 0 はファイルの長さを今の位置にして 0、他は書いた数。失敗は HFILE_ERROR @test(sake::guests lfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `resize` か `transfer` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (Hfile, Va, DataLength)) -> Result<Reply, End>)]
 fn write(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (file, buffer, bytes): (Hfile, Va, DataLength)) -> Result<Reply, End> {
     if bytes.0 == 0 {
@@ -140,10 +124,7 @@ fn write(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (file, buffer, byte
 /// # 契約
 /// - 拒む: `transfer` の拒むもの
 /// - 後: `transfer` の答え (読んだ数、失敗は HFILE_ERROR) @test(sake::guests lfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `transfer` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hfile, Va, DataLength)) -> Result<Reply, End>)]
 fn lread(ctx: &mut Ctx<'_, '_, Kernel32>, (file, buffer, bytes): (Hfile, Va, DataLength)) -> Result<Reply, End> {
     transfer(ctx, "_lread", Asked { handle: Handle(file.0), buffer, len: bytes.0 }, Access::Write, Report::Returned)
@@ -154,10 +135,7 @@ fn lread(ctx: &mut Ctx<'_, '_, Kernel32>, (file, buffer, bytes): (Hfile, Va, Dat
 /// # 契約
 /// - 拒む: `transfer` の拒むもの
 /// - 後: `transfer` の答え (読んだ数、失敗は HFILE_ERROR) @test(sake::guests lfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `transfer` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hfile, Va, DataLength)) -> Result<Reply, End>)]
 fn hread(ctx: &mut Ctx<'_, '_, Kernel32>, (file, buffer, bytes): (Hfile, Va, DataLength)) -> Result<Reply, End> {
     transfer(ctx, "_hread", Asked { handle: Handle(file.0), buffer, len: bytes.0 }, Access::Write, Report::Returned)
@@ -168,10 +146,7 @@ fn hread(ctx: &mut Ctx<'_, '_, Kernel32>, (file, buffer, bytes): (Hfile, Va, Dat
 /// # 契約
 /// - 拒む: [`write`] の拒むもの
 /// - 後: [`write`] の答え (書いた数、失敗は HFILE_ERROR) @test(sake::guests lfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`write`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hfile, Va, DataLength)) -> Result<Reply, End>)]
 fn lwrite(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Hfile, Va, DataLength)) -> Result<Reply, End> {
     write(ctx, "_lwrite", args)
@@ -182,10 +157,7 @@ fn lwrite(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Hfile, Va, DataLength)) -> Res
 /// # 契約
 /// - 拒む: [`write`] の拒むもの
 /// - 後: [`write`] の答え (書いた数、失敗は HFILE_ERROR) @test(sake::guests lfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`write`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hfile, Va, DataLength)) -> Result<Reply, End>)]
 fn hwrite(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Hfile, Va, DataLength)) -> Result<Reply, End> {
     write(ctx, "_hwrite", args)

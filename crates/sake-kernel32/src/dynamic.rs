@@ -88,8 +88,6 @@ const SEARCH_SAFE_CURRENT_DIRS: u32 = 0x2000;
 ///
 /// # 契約
 /// - 後: 0 と、APPLICATION_DIR・USER_DIRS・SYSTEM32・DEFAULT_DIRS・SAFE_CURRENT_DIRS の外の旗は `None`。APPLICATION_DIR も DEFAULT_DIRS も無ければ真 @test(sake::guests x64shell::the_default_host_matches_windows) @test(the_default_directories_accept_only_search_flags)
-///
-/// 篩型で絞らない: 旗はゲストの値で、u32 の全ての値をとる
 const fn leaves_out_the_exe_dir(flags: u32) -> Option<bool> {
     let known = SEARCH_APPLICATION_DIR | SEARCH_USER_DIRS | crate::dynamic::routes::LOAD_LIBRARY_SEARCH_SYSTEM32 | SEARCH_DEFAULT_DIRS | SEARCH_SAFE_CURRENT_DIRS;
     if flags == 0 || flags & !known != 0 {
@@ -103,10 +101,6 @@ const fn leaves_out_the_exe_dir(flags: u32) -> Option<bool> {
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: [`leaves_out_the_exe_dir`] の受け付けない旗は 0 と ERROR_INVALID_PARAMETER で何も変えない。他は探す所を覚えて 1 @test(sake::guests x64shell::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn set_default_dll_directories(ctx: &mut Ctx<'_, '_, Kernel32>, (flags,): (Flags,)) -> Result<Reply, End> {
     let Some(left_out) = leaves_out_the_exe_dir(flags.0) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
     ctx.dll_mut().exe_dir_unsearched = left_out;
@@ -147,10 +141,6 @@ fn load_state(modules: &TableModules, stem: &str) -> (bool, u32) {
 /// # 契約
 /// - 拒む: manifest を読めなければ `End`
 /// - 後: [`named_path`] のパス。manifest の comctl32 の版を測っていない comctl32 は `None` @test(sake::guests loadcc6::the_default_host_matches_windows) @test(sake::guests loadexw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 名前はどの長さでも (比べてつなぐだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &str) -> Result<Option<String>, End>)]
 fn loaded_path(ctx: &mut Ctx<'_, '_, Kernel32>, stem: &str, text: &str) -> Result<Option<String>, End> {
     if stem != "comctl32" {
@@ -167,8 +157,6 @@ fn loaded_path(ctx: &mut Ctx<'_, '_, Kernel32>, stem: &str, text: &str) -> Resul
 /// # 契約
 /// - 拒む: 数があふれるか、読み込んでいなかったのにパスが `None` (測っていない読み込み方) なら `End` で何も変えない
 /// - 後: 読み込んだ数を一つ増やし、読み込んでいなかったかを返す @test(sake::guests loadexw::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows) @test(sake::guests richctl::the_default_host_matches_windows)
-/// - 変える: kernel32
-/// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&mut Kernel32, &str, &str, Option<String>) -> Result<bool, End>)]
 fn count_load(kernel32: &mut Kernel32, api: &'static str, stem: &str, path: Option<String>) -> Result<bool, End> {
     let (fresh, loads) = load_state(&kernel32.table_modules, stem);
@@ -182,7 +170,7 @@ fn count_load(kernel32: &mut Kernel32, api: &'static str, stem: &str, path: Opti
     let mut companions = Vec::new();
     let mut measured_set = None;
     if fresh && let Some(class) = CLASS_DLLS.iter().find(|class| class.name == stem) {
-        measured_set = sake::win::kernel32::dynamic::paths::matching_set(class, &kernel32.unmeasured_loads());
+        measured_set = crate::dynamic::paths::matching_set(class, &kernel32.unmeasured_loads());
         let extra = measured_set.and_then(|index| index.of(class)).map(|set| set.extra).absent(Absent::NotFound, &[][..]);
         for &companion in class.loads.iter().copied().flatten().chain(extra) {
             let (_, companion_loads) = load_state(&kernel32.table_modules, companion);
@@ -219,10 +207,6 @@ fn count_load(kernel32: &mut Kernel32, api: &'static str, stem: &str, path: Opti
 /// # 契約
 /// - 拒む: 260 バイトを超える名前と ASCII でない名前は `Unsupported`
 /// - 後: 名前の文字列、読めなければアクセス違反の返事 @test(sake::guests dynamic::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Result<String, Reply>, End>)]
 fn read_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, addr: u32) -> Result<Result<String, Reply>, End> {
     let at = ctx.at();
@@ -241,10 +225,6 @@ fn read_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, addr: u32) -> R
 /// # 契約
 /// - 拒む: NULL とパスを含む名前 (`C:\Windows\system32\` の下の表に無い DLL を除く)、読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL) は `Unsupported`
 /// - 後: `C:\Windows\system32\` の下の表に無い DLL は NULL と ERROR_MOD_NOT_FOUND。読み込んだゲストの DLL と実行ファイルはその基底、表の DLL (読み込んだクラスだけの DLL が一緒に読み込んだ DLL も) は読み込んだ数を一つ増やしてハンドル (最後のエラーは [`needs::left_by_load`] のとおり)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests dynamic::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ページを置くか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn load_library_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
     load(ctx, "LoadLibraryA", name.get(), Chars::Ansi, false)
@@ -255,10 +235,7 @@ fn load_library_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Rep
 /// # 契約
 /// - 拒む: [`load`] の拒む名前は `Unsupported`
 /// - 後: [`load`] の答え @test(sake::guests loadplug::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`load`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn load_library_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
     load(ctx, "LoadLibraryW", name.get(), Chars::Wide, false)
@@ -275,10 +252,6 @@ const LOAD_LIBRARY_AS_DATAFILE: u32 = 0x2;
 /// # 契約
 /// - 拒む: 0 でない予約の引数、0・LOAD_LIBRARY_AS_DATAFILE 以外の旗、旗 0 で [`load`] の拒む名前、データファイルのパスの無い名前・在るファイル・ディレクトリ・[`read_path`] の拒む名前は `Unsupported`
 /// - 後: 旗 0 は `LoadLibraryA` と同じ。データファイルの無いファイル (無いディレクトリの中も) は NULL と ERROR_FILE_NOT_FOUND @test(sake::guests loadex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ページを置くか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Handle, Flags)) -> Result<Reply, End>)]
 fn load_library_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (Va, Handle, Flags)) -> Result<Reply, End> {
     const API: &str = "LoadLibraryExA";
@@ -300,10 +273,6 @@ fn load_library_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (Va, 
 ///   KnownDLLs の名前、Windows で読み込んであったかを測っていない行き先 (combase・user32)、読み込んでいないゲストの DLL は `Unsupported`
 /// - 後: 測った名前は、行き先が読み込んだゲストの DLL ならその基底、他はその行き先の DLL を読み込んだ数を一つ増やしてハンドルを返し、行き先が Windows で初めて読み込まれたなら最後のエラーを測った値にする (他は変えない)。読み込んだゲストの
 ///   DLL と実行ファイルはその基底。どれでもなければ NULL と ERROR_MOD_NOT_FOUND @test(sake::guests loadexw::the_default_host_matches_windows) @test(sake::guests apisetcom::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ページを置くか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 予約の引数と旗はゲストの値で、u32 の全ての値をとる (測っていない値は Unsupported)
 #[flux_rs::sig(fn(&mut Ctx<Kernel32>, (Va, Handle, Flags)) -> Result<Reply, End>)]
 fn load_library_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (Va, Handle, Flags)) -> Result<Reply, End> {
     const API: &str = "LoadLibraryExW";
@@ -364,10 +333,6 @@ fn load_library_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (Va, 
 /// # 契約
 /// - 拒む: パスの無い名前、在るファイル、ディレクトリ、[`resolve`] の扱わない名前は `Unsupported`、記憶域の失敗は `End`
 /// - 後: 無いファイル (無いディレクトリの中も) は NULL と ERROR_FILE_NOT_FOUND @test(sake::guests loadex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Reply, End>)]
 fn data_file(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Reply, End> {
     let at = ctx.at();
@@ -401,10 +366,6 @@ fn data_file(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: [`plug::again`]・[`plug::named`] の拒むもの
 /// - 後: 読み込んだゲストの DLL は数を増やしてその基底、実行ファイルはその基底、実行ファイルと同じ所の読み込んでいない DLL は読み込みを始めた答え、どれでもなければ `None` @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests loadexw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み込みの途中で止まる
-///
-/// 篩型で絞らない: 基底はゲストの番地で、u32 の全ての値をとる
 #[flux_rs::sig(fn(&mut Ctx<Kernel32>, &str, &str) -> Result<Option<Reply>, End>)]
 fn guest_module(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: &str) -> Result<Option<Reply>, End> {
     if needs::modules(ctx).iter().any(|loaded| loaded.name == wanted) {
@@ -427,10 +388,6 @@ fn guest_module(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: &str
 /// # 契約
 /// - 拒む: NULL とパスを含む名前、読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL)、API の集まりの名前で読み込んでいない表の無い行き先は `Unsupported`
 /// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、API の集まりの名前で読み込んだ表の無い行き先は読み込んだ数を一つ増やして同じハンドル (最後のエラーは変えない) @test(sake::guests apisetcom::the_default_host_matches_windows)、表の DLL (読み込んだクラスだけの DLL が一緒に読み込んだ DLL も) は読み込んだ数を一つ増やしてハンドル (最後のエラーは [`needs::left_by_load`] のとおり)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests loaddmo::the_default_host_matches_windows) @test(sake::guests loaddx43::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests loadex::the_default_host_matches_windows) @test(sake::guests loadusp::the_default_host_matches_windows) @test(sake::guests wtsnotif::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ページを置くか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars, bool) -> Result<Reply, End>)]
 fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars, altered: bool) -> Result<Reply, End> {
     if name == 0 {
@@ -484,10 +441,6 @@ fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Ch
 /// # 契約
 /// - 拒む: [`release_table`] と [`plug::free`] の拒むもの
 /// - 後: 表の DLL は読み込んだ数を一つ減らして TRUE (0 になり import にも無ければ読み込んでいないものになり、名前だけの DLL は最後のエラーを [`paths::NamedDll::released`] にする)。ゲストの DLL は [`plug::free`]、実行ファイルは何もせずに TRUE。どれでもなければ FALSE と ERROR_MOD_NOT_FOUND @test(sake::guests dynamic::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, (Hinstance,)) -> Result<Reply, End>)]
 fn free_library(ctx: &mut Ctx<'_, '_, Kernel32>, mut requests: Requests<'_, '_>, (handle,): (Hinstance,)) -> Result<Reply, End> {
     if handle.0 == ctx.core().image_base {
@@ -504,8 +457,6 @@ fn free_library(ctx: &mut Ctx<'_, '_, Kernel32>, mut requests: Requests<'_, '_>,
 ///
 /// # 契約
 /// - 後: 読み込んだクラスだけの DLL が数えうる DLL ([`ClassDll::loads`] と組の `extra`) で、読み込んであれば真 @test(class_dll_release_is_refused_only_where_unmeasured)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 fn loaded_companion(modules: &TableModules, stem: &str) -> bool {
     let loaded = |name: &str| modules.get(name).is_some_and(|module| module.imported || module.loads != 0);
     CLASS_DLLS.iter().any(|class| (class.always_loads(stem) || class.sets.iter().any(|set| set.extra.contains(&stem))) && loaded(class.name) && loaded(stem))
@@ -516,8 +467,6 @@ fn loaded_companion(modules: &TableModules, stem: &str) -> bool {
 ///
 /// # 契約
 /// - 後: import に無いクラスだけの DLL の最後の読み込みか、読み込んだクラスだけの DLL が数えうる DLL ([`ClassDll::loads`] と組の `extra`) で import に無いものなら真 ([`Release::refused`]) @test(class_dll_release_is_refused_only_where_unmeasured)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 fn class_dll_release_unmeasured(modules: &TableModules, stem: &str) -> bool {
     CLASS_DLLS.iter().any(|class| {
         let dll = class.name;
@@ -534,10 +483,6 @@ fn class_dll_release_unmeasured(modules: &TableModules, stem: &str) -> bool {
 /// # 契約
 /// - 拒む: 序数を測っていない表の DLL の、互換層に無い序数と、コモンコントロール版 6 を求める実行ファイルの、版 5.82 が export しない comctl32 の名前と序数は `Unsupported`
 /// - 後: 実行ファイル (NULL のハンドルを含む) とゲストの DLL は export の表の関数 (無ければ NULL と、名前なら ERROR_PROC_NOT_FOUND、序数なら ERROR_INVALID_ORDINAL)、読み込んだ表の DLL は表の関数か呼ばれたら止まる入口 (Windows の export に無い名前と序数は実行ファイルと同じく NULL)、どちらでもないハンドルは NULL と ERROR_MOD_NOT_FOUND @test(sake::guests dynamic::the_default_host_matches_windows)。回送の DLL ([`forwarding::FORWARDING`]) の最初に引き当てた名前は、回送先の DLL を読み込んでいなければ、それを読み込んだ後の最後のエラーにする @test(sake::guests loadusp::the_default_host_matches_windows) @test(sake::guests loadfwd::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va)) -> Result<Reply, End>)]
 fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (Hinstance, Va)) -> Result<Reply, End> {
     const API: &str = "GetProcAddress";
@@ -608,8 +553,6 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (Hinstance,
 /// # 契約
 /// - 拒む: x64 の版の export を測っていない DLL と序数は `Unsupported`
 /// - 後: x64 の DLL が export する名前か序数なら x64 から呼べる入口 (x64 から呼べない関数は、呼ばれたら止まる入口)。しないものは NULL と ERROR_PROC_NOT_FOUND @test(sake::guests x64proc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn wide_address(ctx: &mut Ctx<'_, '_, Kernel32>, stem: &str, symbol: &Symbol) -> Result<Reply, End> {
     const API: &str = "GetProcAddress";
     let entry = match symbol {
@@ -681,8 +624,6 @@ const fn lookup<S: Copy>(exported: Option<bool>, spec: Option<S>) -> Lookup<S> {
 /// # 契約
 /// - 拒む: TLS の関数を持つ実行ファイル (その知らせが止まるかを Windows で測っていない) は `Unsupported`、最後のエラーを書けなければ `End`
 /// - 後: 読み込んだゲストの DLL は以後 DLL_THREAD_ATTACH・DLL_THREAD_DETACH を知らせずに TRUE。実行ファイルと読み込んだ表の DLL は TRUE。どれでもないハンドル (NULL を含む) は MOD_NOT_FOUND で FALSE。成功は最後のエラーを変えない @test(sake::guests sysmisc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn disable_thread_library_calls(ctx: &mut Ctx<'_, '_, Kernel32>, (module,): (Va,)) -> Result<Reply, End> {
     let module = module.get();
     let exe = module != 0 && module == ctx.core().image_base;

@@ -51,7 +51,6 @@ const RECORDING: Recording = Recording(());
 /// # 契約
 /// - 拒む: 資源が尽きるか kome の失敗なら `End`
 /// - 後: 二つの範囲を内容の無い予約にする @test(sake::guests vquery::the_default_host_matches_windows)
-/// - 変える: env
 /// - 失敗: 変えうる env — 塞ぐ途中で止まる (後片付けは実行統括がプロセスごと行う)
 pub(in crate::win) fn block_unusable(env: &mut Env<'_>, process: ProcessId) -> Result<(), End> {
     let blocked = [
@@ -79,8 +78,6 @@ const _: () = assert!(GATE_SLOT == 16, "入口のバイトは枠の大きさ");
 ///
 /// # 契約
 /// - 後: GATE_FIRST から GATE_LAST までなら真 @test(the_entries_are_found_at_both_ends)
-///
-/// 篩型で絞らない: 番地はどの値でも (比べるだけ)
 pub(in crate::win) fn is_gate(addr: kome::GuestAddr) -> bool {
     let first = u64::from(GATE_FIRST);
     let last = u64::from(GATE_LAST);
@@ -94,7 +91,6 @@ pub(in crate::win) fn is_gate(addr: kome::GuestAddr) -> bool {
 /// - 前: `addr` は境界の入口の範囲で、そのページはまだ置いていない @caller
 /// - 拒む: 資源が尽きるか kome の失敗なら `End`
 /// - 後: そのページは読んで実行できる、枠ごとの [`GATE_CODE`] @test(sake::guests apistub::the_default_host_matches_windows)
-/// - 変える: env
 /// - 失敗: 変えうる env — 置く途中で止まる (後片付けは実行統括がプロセスごと行う)
 pub(in crate::win) fn place_gate(env: &mut Env<'_>, process: ProcessId, addr: kome::GuestAddr) -> Result<(), End> {
     let len = u64::from(PAGE);
@@ -153,8 +149,6 @@ const API_QUERY: &str = "VirtualQuery";
 /// # 契約
 /// - 拒む: 五つの指定のどれの権限でもなければ内部の状態の誤り
 /// - 後: 書くまでの写しで書ける権限なら [`copy_protect`]、そうでなければ権限の `PAGE_*` @test(sake::guests vprotimg::the_default_host_matches_windows) @test(sake::guests imgwrite::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: `PAGE_*` は値の集まりで、範囲で述べる数ではない
 fn shown_protect(shown: Shown) -> Result<u32, End> {
     let open = shown.prot.unguarded();
     // kome の書き込み時の複製 (FILE_MAP_COPY の見え方の、まだ書いていないページ。guest/filemap.golden の view.copy.query)。
@@ -307,8 +301,6 @@ impl BasicInfo {
     /// # 契約
     /// - 後: 七つの 32 ビットの欄をこの順にリトルエンディアンで並べた 28 バイト @test(sake::guests vquery::the_default_host_matches_windows)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
     pub fn bytes(self) -> [u8; 28] {
         let fields = [self.base, self.allocation, self.allocation_protect, self.size, self.state, self.protect, self.kind];
         let mut out = [0u8; 28];
@@ -324,8 +316,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 記録した確保の長さの和 (32 ビットを超えれば u32::MAX) @test(the_krkrboot_scenario_translated_matches_windows)
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub(in crate::win) fn allocated_bytes(&self) -> u32 {
         regions::total(self.own.kernel32.allocations.values().map(|allocation| allocation.len))
     }
@@ -340,8 +330,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: `addr` がイメージの確保の中なら、その先頭。他は `None` @test(sake::guests x64unwind::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub(in crate::win) fn image_at(&self, addr: u32) -> Option<u32> {
         self.allocation_of(addr).and_then(|(base, allocation)| matches!(allocation.origin, Origin::Image).then_some(base))
     }
@@ -363,8 +351,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: VirtualAlloc の領域でもイメージでもない確保の中なら `End`
     /// - 後: `addr` を含む VirtualAlloc の領域かイメージの先頭と長さ。どの確保にも入らなければ `None` @test(sake::guests vprotimg::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: アドレスはゲストの値で、u32 の全ての値をとる
     fn protectable_region(&self, api: &'static str, addr: u32) -> Result<Option<(u32, u32)>, End> {
         match self.allocation_of(addr) {
             None => Ok(None),
@@ -388,9 +374,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: アドレスが 32 ビットを超えれば内部の不変条件の違反。kome の失敗なら `End`
     /// - 後: 利用者の範囲で `len` バイトが入る、確保の粒度に揃った最も高い空き。無ければ `None` @test(sake::guests valloctop::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     fn find_user_top(&self, env: &Env<'_>, len: u32) -> Result<Option<Va>, End> {
         const USER_END: u32 = USER_FIRST.wrapping_add(USER_SPAN);
         let narrow = |addr: kome::GuestAddr| u32::try_from(addr.get()).map_err(|_| state("32 ビットに収まらないマッピング"));
@@ -412,10 +395,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(Err(資源))` (何も記録しない)
     /// - 後: 利用者の範囲の最も低い空きに読み書きできる確保を置き、記録してその先頭を返す @test(sake::guests vquery::the_default_host_matches_windows)
-    /// - 変える: env, self.own.kernel32
-    /// - 失敗: 変えうる env — 確定の途中で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, PageLen, Origin) -> Result<Result<Va, Resource>, End>)]
     pub fn allocate(&mut self, env: &mut Env<'_>, len: PageLen, origin: Origin) -> Result<Result<Va, Resource>, End> {
         self.allocate_as(env, len, origin, PageProtect::ReadWrite)
@@ -438,10 +417,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(Err(資源))` (何も記録しない)
     /// - 後: 利用者の範囲の最も低い空きに置いた頭のページの先頭 (VirtualQuery はイメージの頭と答える) @test(sake::guests vwalk::the_default_host_matches_windows)
-    /// - 変える: env, self.own.kernel32
-    /// - 失敗: 変えうる env — 確定の途中で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env) -> Result<Result<Va, Resource>, End>)]
     pub(in crate::win) fn place_table_header(&mut self, env: &mut Env<'_>) -> Result<Result<Va, Resource>, End> {
         let Some(base) = self.find_user(env, PAGE)? else { return Ok(Err(Resource::Mappings)) };
@@ -459,10 +434,7 @@ impl Windows {
     /// - 前: `len` と `commit` はページの倍数で、`commit` は `len` 以下 @caller
     /// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(Err(資源))` (何も記録しない)
     /// - 後: 利用者の範囲の最も低い空きを予約し、先頭の `commit` バイトを確定し、記録してその先頭を返す @test(sake::guests heapcommit::the_default_host_matches_windows)
-    /// - 変える: env, self.own.kernel32
     /// - 失敗: 変えうる env, self.own.kernel32 — 予約した後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32, Origin) -> Result<Result<Va, Resource>, End>)]
     pub(in crate::win) fn reserve_committing(&mut self, env: &mut Env<'_>, len: u32, commit: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
         let Some(base) = self.find_user(env, len)? else { return Ok(Err(Resource::Mappings)) };
@@ -488,10 +460,6 @@ impl Windows {
     /// - 前: 範囲は予約した確保の中の、まだ確定していないページ @caller
     /// - 拒む: 並びを読めない、または戻せなければ `End`。資源が足りなければ `Ok(Err(資源))` (確定しない)
     /// - 後: 範囲を確定して読み書きできるようにする @test(sake::guests heapcommit::the_default_host_matches_windows)
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 確定したページを戻す途中で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32) -> Result<Result<(), Resource>, End>)]
     pub(in crate::win) fn commit_reserved(&mut self, env: &mut Env<'_>, first: u32, len: u32) -> Result<Result<(), Resource>, End> {
         let end = Region { base: first, len }.end().ok_or(state("確定の範囲の終わり"))?;
@@ -527,8 +495,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: システムの範囲の外なら内部の不変条件の違反 (利用者の範囲は記録とともに [`Windows::release`] で外す)。kome の失敗なら `End`
     /// - 後: プロセスが生きていればそのページを外す @test(sake::guests threadexit::the_default_host_matches_windows)
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 外す途中で止まる
     pub(in crate::win) fn release_system_page(&mut self, env: &mut Env<'_>, base: Va) -> Result<(), End> {
         if !(SYSTEM_FIRST..=SYSTEM_LAST).contains(&base.get()) {
             return Err(state("システムの範囲の外のページを記録なしに外す"));
@@ -555,10 +521,7 @@ impl Windows {
     /// - 前: `image` は読んだ PE のイメージ @caller
     /// - 拒む: `load::place` の拒むもの、長さ 0 のイメージなら `End`
     /// - 後: イメージを置いて確保として記録し、置いた結果を返す @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 置く途中で止まりうる。止めた実行は再開しない @test(any_damaged_library_keeps_the_runtime_whole)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない (イメージはファイルのまま)
     #[flux_rs::spec(fn(&mut Self, &mut Env, Image<A>, fn(&mut Windows, &Import) -> Result<u32, End>) -> Result<Placed, End>)]
     pub(in crate::win) fn place_image<A: Width>(&mut self, env: &mut Env<'_>, image: Image<A>, bind: fn(&mut Windows, &Import) -> Result<u32, End>) -> Result<Placed, End> {
         let size = image.size();
@@ -575,10 +538,6 @@ impl Windows {
     /// - 前: `placed` は `load::place` が `len` バイトのイメージを置いた結果 @caller
     /// - 拒む: 長さ 0 なら `End`
     /// - 後: イメージを確保として記録し、書き換えたページを覚える @test(sake::guests vquery::the_default_host_matches_windows)
-    /// - 変える: self.own.kernel32, self.core
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &Placed, u32) -> Result<(), End>)]
     fn record_image(&mut self, placed: &Placed, len: u32) -> Result<(), End> {
         let len = align_up(len, sake_mem::guest::To(PAGE)).filter(|len| *len != 0).ok_or(state("長さ 0 のイメージ"))?;
@@ -595,8 +554,6 @@ impl Windows {
     /// - 後: 0x7FFF_1000 から 0xFFFE_FFFF は WOW64 の上の半分の予約 (確保の先頭 0x7FFF_0000)。利用者の範囲の外の他は INVALID_PARAMETER。確保の中なら、そのページからの状態 (確定・予約) と
     ///   権限が同じ並び。互換層の入口・スレッドとプロセスの環境・共有のページは [`fixed`] の答え。どの確保にも無ければ、次のマッピングまでの空き (MEM_FREE、PAGE_NOACCESS) @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests vwalk::the_default_host_matches_windows)
     /// - 失敗: 何も変えない @test(sake::guests vquery::any_working_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub fn virtual_query(&self, env: &Env<'_>, addr: u32) -> Result<Result<BasicInfo, WinError>, End> {
         let unsupported = |case: Kernel32Case| End::Unsupported(Unsupported::Api { api: API_QUERY, case: case.into() });
         let page = align_down(addr, sake_mem::guest::To(PAGE));
@@ -652,9 +609,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 先頭か並びの中に穴がある、またはマッピングが 32 ビットに収まらなければ `End`
     /// - 後: 先頭のページの状態 (確定ならその `PAGE_*`) と、同じ状態と見え方が続くバイト数 @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests imgwrite::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     fn same_run(&self, env: &Env<'_>, pages: Pages) -> Result<(Option<u32>, u32), End> {
         let (head, mut at) = self.mapping_run(env, pages.first, pages.end)?;
         while at < pages.end {
@@ -673,9 +627,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: `at` にマッピングが無い、またはマッピングが 32 ビットに収まらなければ `End`
     /// - 後: 確定していればその見え方の `PAGE_*` (予約だけなら `None`) と、マッピングの終わり・写しかどうかの変わり目・実行だけの印の変わり目・`end` の最も小さいもの @test(sake::guests imgwrite::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     fn mapping_run(&self, env: &Env<'_>, at: u32, end: u32) -> Result<(Option<u32>, u32), End> {
         match self.mapping_span(env, at, end)? {
             (None, until) => Ok((None, until)),
@@ -760,10 +711,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 扱わない種類か権限か範囲なら `End`
     /// - 後: 無効な種類・権限・大きさは INVALID_PARAMETER。新しい領域なら予約して (求めれば確定して) その先頭 (場所を任され MEM_TOP_DOWN なら最も高い空き)。予約した領域の中の確定ならそのページを確定してその先頭。範囲が違えば INVALID_ADDRESS、資源が足りなければ NOT_ENOUGH_MEMORY @test(sake::headless the_default_host_matches_windows)
-    /// - 変える: env, self.own.kernel32
     /// - 失敗: 変えうる env, self.own.kernel32 — 予約した後や確定を戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, Va, DataLength, Number, Wanted) -> Result<Result<u32, WinError>, End>)]
     pub fn virtual_alloc(
         &mut self,
@@ -817,10 +765,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 扱わない権限か確保 (イメージでない確保への書くまでの写しの指定を含む) なら `End`
     /// - 後: 無効な権限か大きさ 0 は INVALID_PARAMETER。範囲の全てのページが VirtualAlloc の領域かイメージの中で確定していれば権限を変えて、先頭のページの前の見え方 (イメージのまだ書いていないページで書ける権限なら PAGE_WRITECOPY・PAGE_EXECUTE_WRITECOPY)。イメージへの PAGE_WRITECOPY・PAGE_EXECUTE_WRITECOPY は書いた後の権限で置き、まだ書いていないページは写しのまま。違えば INVALID_ADDRESS。写像の見え方の中は [`Windows::protect_view`] の答え。失敗には受け取り先へ書く値 (無効な指定は 0、確定していないページは PAGE_NOACCESS) を添える @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests vprotimg::the_default_host_matches_windows) @test(sake::guests filemap::the_default_host_matches_windows)
-    /// - 変える: env, self.own.kernel32
     /// - 失敗: 変えうる env — 権限を変える途中で止まる @test(sake::guests vquery::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, Va, DataLength, Wanted) -> Result<Result<u32, (WinError, u32)>, End>)]
     pub fn virtual_protect(&mut self, env: &mut Env<'_>, addr: Va, size: DataLength, protect_value: Wanted) -> Result<Result<u32, (WinError, u32)>, End> {
         let (addr, size, protect_value) = (addr.get(), size.0, protect_value.0);
@@ -836,10 +781,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 扱わない権限か確保 (イメージでない確保への書くまでの写しの指定を含む) なら `End`
     /// - 後: [`Windows::virtual_protect`] の、見え方でない確保の答え @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests vprotimg::the_default_host_matches_windows)
-    /// - 変える: env, self.own.kernel32
     /// - 失敗: 変えうる env — 権限を変える途中で止まる @test(sake::guests vquery::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32, u32) -> Result<Result<u32, WinError>, End>)]
     fn protect_private(&mut self, env: &mut Env<'_>, addr: u32, size: u32, protect_value: u32) -> Result<Result<u32, WinError>, End> {
         const API: &str = "VirtualProtect";
@@ -928,10 +870,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 領域の途中からの長さ 0 の MEM_DECOMMIT、または外せなければ `End`
     /// - 後: MEM_RELEASE は領域の先頭で長さ 0 なら領域を全て外す。MEM_DECOMMIT は領域の中の確定したページを予約へ戻す。違えば INVALID_PARAMETER か INVALID_ADDRESS @test(sake::headless the_default_host_matches_windows)
-    /// - 変える: env, self.own.kernel32
     /// - 失敗: 変えうる env, self.own.kernel32 — 覚えを消した後や戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, Va, DataLength, Number) -> Result<Result<(), WinError>, End>)]
     pub fn virtual_free(&mut self, env: &mut Env<'_>, addr: Va, size: DataLength, kind: Number) -> Result<Result<(), WinError>, End> {
         let (addr, size, kind) = (addr.get(), size.0, kind.0);

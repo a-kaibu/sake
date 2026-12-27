@@ -77,7 +77,6 @@ fn refused(ctx: &Ctx<'_, '_, Kernel32>, handle: Handle, error: WinError) -> Repl
 /// # 契約
 /// - 拒む: スレッドの記録が無いか、kome の失敗なら `End`
 /// - 後: 名前を覚えて成功の HRESULT。使えないハンドルと長すぎる名前は失敗の HRESULT、読めない名前はアクセス違反の返事 @test(sake::guests threadname::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読めない理由を覚える
 fn set_thread_description(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (Handle, Va)) -> Result<Reply, End> {
     let id = match thread_id(ctx, "SetThreadDescription", handle, SET_ANY)? {
@@ -104,7 +103,6 @@ fn set_thread_description(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (Hand
 /// # 契約
 /// - 拒む: スレッドの記録が無いか、kome の失敗なら `End`
 /// - 後: 説明と 0 を初めに入れた LocalAlloc のブロック (大きさは [`block_size`]) を作り、指し先を書いて成功の HRESULT。使えないハンドルと取れないブロックは失敗の HRESULT、書けない出力先はアクセス違反の返事 @test(sake::guests threadname::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを取った後で止まる
 fn get_thread_description(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (Handle, WordOut)) -> Result<Reply, End> {
     // 失敗のときも出力先は NULL になる。

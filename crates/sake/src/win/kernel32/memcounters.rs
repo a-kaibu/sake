@@ -39,7 +39,6 @@ impl Windows {
     /// - 前: `before` は外す直前の [`Windows::mapped_bytes`] @caller
     /// - 拒む: kome の失敗は `End`
     /// - 後: 最大を `before` 以上にし、減った量を返した量に足す @test(sake::guests procmem::the_default_host_matches_windows)
-    /// - 変える: self
     pub(in crate::win) fn note_returned(&mut self, env: &Env<'_>, before: u64) -> Result<(), End> {
         let after = self.mapped_bytes(env)?;
         self.own.kernel32.usage.note(Shrink { before, after });
@@ -52,8 +51,6 @@ impl Windows {
     /// - 拒む: 子のプロセスのハンドル (短くない入れ物のとき) は `End`
     /// - 後: 短ければ ERROR_INSUFFICIENT_BUFFER、プロセスでなければ ERROR_INVALID_HANDLE、問い合わせの権利が
     ///   無ければ ERROR_ACCESS_DENIED、他は書くバイト列 @test(sake::guests procmem::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
     pub fn process_memory(&self, env: &Env<'_>, api: &'static str, handle: KernelHandle, cb: Capacity) -> Result<Result<Vec<u8>, WinError>, End> {
         let width = match self.word() {
             Word::Narrow => Width::Four,

@@ -108,6 +108,14 @@ pub enum Function {
     GetSpecific,
     /// `rand`
     Rand,
+    /// `strerror`
+    Strerror,
+    /// `perror`
+    Perror,
+    /// `time`
+    Time,
+    /// `gettimeofday`
+    Gettimeofday,
 }
 
 /// 外れた `assert` の中身。
@@ -139,7 +147,7 @@ pub fn assertion(failed: Assertion<'_>) -> Vec<u8> {
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 45] = [
+    pub const ALL: [Function; 49] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -185,6 +193,10 @@ impl Function {
         Function::SetSpecific,
         Function::GetSpecific,
         Function::Rand,
+        Function::Strerror,
+        Function::Perror,
+        Function::Time,
+        Function::Gettimeofday,
     ];
 
     /// RAX に置く値。

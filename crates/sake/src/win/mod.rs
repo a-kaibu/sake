@@ -45,7 +45,7 @@ pub mod leaf;
 pub mod series;
 mod peb;
 pub mod dllversion;
-mod pending;
+pub mod pending;
 pub use self::pending::{Answered, Direction, LoaderResume, Pending, Whole};
 pub mod printf;
 mod procs;
@@ -77,7 +77,7 @@ use sake_cpu::exec::MemFault;
 use sake_cpu::{Cpu, Reg};
 
 use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, or_limit};
-use crate::guest::{GRANULE, PAGE, Va, align_up};
+use crate::guest::{PAGE, Va};
 use crate::host::{Stream, Transfer, Written};
 use crate::pe::{Import, Symbol};
 use crate::svc::files::Files;

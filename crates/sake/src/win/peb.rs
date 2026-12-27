@@ -46,10 +46,6 @@ const NORMALIZED: u32 = 1;
 /// - 前: `peb` は書ける 0 で埋まった一ページ @caller
 /// - 拒む: ページへ書けなければ `End`
 /// - 後: 実行ファイルの基底、起動の引数への指し先、起動の引数の長さ・印・標準のハンドルを書き、他の欄は 0 @test(sake::guests crtthread::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はシステムの範囲のどこでも (空きの最も低い所)
 #[flux_rs::spec(fn(ProcessId, &mut Env, Shape, Va, Va, [Handle; 3]) -> Result<(), End>)]
 pub(super) fn fill(process: ProcessId, env: &mut Env<'_>, shape: Shape, peb: Va, base: Va, standard: [Handle; 3]) -> Result<(), End> {
     let parameters = peb.wrapping_add(PARAMETERS_AT);

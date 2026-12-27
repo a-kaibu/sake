@@ -33,7 +33,7 @@ use sake_vector::real::Real;
 
 use sake_gdiplus_rules::text::{GLUE, SPACE};
 use sake_gdiplus_rules::text::kinds::{Kind, traits_of};
-use sake_gdiplus_rules::text::layout::{Asked, Dots, Letter, Role, Shown, Tabs, Trimming, Untold};
+use sake_gdiplus_rules::text::layout::{Asked, Dots, Letter, Repeated, Role, Shown, Tabs, Trimming, Untold};
 use sake_gdiplus_rules::text::measure::{Advance, Place, Room, Rows, Ruler, Size};
 
 /// 文章の関数。
@@ -295,7 +295,7 @@ impl Text<'_> {
             Ok(width) => (1, 1, width),
             Err(_) => (3, 3, self.advance(STOP)?),
         };
-        let of = |tracked| self.laid(width, tracked).map(|width| width.saturating_mul(count));
+        let of = |tracked| self.laid(width, tracked).map(|width| Repeated { width, count }.total());
         Ok(Dots { pieces, plain: of(false)?, tracked: of(true)? })
     }
 

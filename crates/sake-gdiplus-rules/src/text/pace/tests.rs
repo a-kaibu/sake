@@ -1,4 +1,4 @@
-use super::{Paced, Parts, Scaled, Sides, Steps, Walk, slid};
+use super::{Paced, Parts, Scaled, Sides, Slid, Steps, Walk, slid};
 use crate::text::measure::{GRID, whole};
 use crate::text::spread::Scale;
 use proptest::prelude::*;
@@ -71,5 +71,19 @@ proptest! {
                 && walked.ruled == widths.iter().take(ruled).sum::<i64>()
         });
         prop_assert!(kept);
+    }
+}
+
+proptest! {
+    #[test]
+    fn padding_adds_the_margin_on_one_side(em in 1i32..2000, room in -100_000i64..100_000, typographic: bool) {
+        let paced = Paced { em: Real::from_int(em), typographic };
+        prop_assert_eq!(paced.padded(room), room.saturating_add(paced.margin_pixels()));
+    }
+
+    #[test]
+    fn a_slid_start_moves_by_the_length(start in -100_000i32..100_000, by in -100_000i32..100_000) {
+        let place = Slid { start: Real::from_int(start), by: Real::from_int(by) }.place();
+        prop_assert_eq!(place.bits(), Real::from_int(start.saturating_add(by)).bits());
     }
 }

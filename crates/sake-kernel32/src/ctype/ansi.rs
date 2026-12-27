@@ -42,8 +42,6 @@ pub(super) enum Region {
 /// # 契約
 /// - 拒む: 測っていない地域は `None`
 /// - 後: 0x411 は 932、0x409 は 1252、0 は `default`、0x7777 は誤り @test(sake::guests ctypea::the_default_host_matches_windows) @kani(ansi_regions)
-///
-/// 篩型で絞らない: 地域はどの値でも (測った値で分けるだけ)
 pub(super) const fn region(locale: u32, default: CodePage) -> Option<Region> {
     match locale {
         0 => Some(Region::Known(default)),
@@ -59,8 +57,6 @@ pub(super) const fn region(locale: u32, default: CodePage) -> Option<Region> {
 /// # 契約
 /// - 拒む: 932 の変換が止まれば内部の不変条件の違反 (置き換える変換は止まらない)
 /// - 後: 932 の変換できない組は U+30FB、1252 は表の文字 @test(sake::guests ctypea::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn widened(bytes: &[u8], code_page: CodePage) -> Result<Vec<u16>, End> {
     match code_page {
         CodePage::Western => Ok(bytes.iter().map(|&byte| western_unit(byte)).collect()),
@@ -73,8 +69,6 @@ fn widened(bytes: &[u8], code_page: CodePage) -> Result<Vec<u16>, End> {
 /// # 契約
 /// - 拒む: 1252 の表に無い文字は `None`
 /// - 後: 表の文字のバイト、U+0081・U+008D・U+008F・U+0090・U+009D は同じ値、U+0191 (小文字の ƒ の大文字) は最も近い 0x83 @test(sake::guests ctypea::the_default_host_matches_windows) @kani(ansi_western_round_trip)
-///
-/// 篩型で絞らない: 単位はどの値でも (表を引くだけ)
 pub(super) fn western_back(unit: u16) -> Option<u8> {
     match unit {
         0x81 | 0x8D | 0x8F | 0x90 | 0x9D => u8::try_from(unit).ok(),
@@ -97,8 +91,6 @@ pub(super) struct Narrowed {
 /// # 契約
 /// - 拒む: 1252 の表に無い文字は `None` (最も近い文字への置き換えは測っていない)
 /// - 後: 入る文字までのバイトと、足りずに止まったか。二バイトの文字は分けない @test(sake::guests ctypea::the_default_host_matches_windows) @kani(ansi_narrowed_fits)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub(super) fn narrowed(units: &[u16], code_page: CodePage, room: Option<usize>) -> Option<Narrowed> {
     match code_page {
         CodePage::Japanese => {
@@ -124,10 +116,6 @@ pub(super) fn narrowed(units: &[u16], code_page: CodePage, room: Option<usize>) 
 /// # 契約
 /// - 拒む: 測っていない種類と地域、-1 より小さい長さ、測っていない誤りの組、読めない・書けないメモリ、列と重なる出力先なら `End`
 /// - 後: 列を地域のコードページで UTF-16 にし、文字ごとに実機で測った種類の値を書いて TRUE (長さ -1 は終わりの 0 まで。最後のエラーは変えない)。NULL の列・NULL の出力先・長さ 0・測った誤った地域は FALSE と ERROR_INVALID_PARAMETER、測った誤った種類 (0・3) は FALSE と ERROR_INVALID_FLAGS (何も書かない) @test(sake::guests ctypea::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Number, Va, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn get_string_type_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, text, len, types): (LocaleNumber, Number, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetStringTypeA";
@@ -183,10 +171,6 @@ pub(crate) struct Mapping {
 /// # 契約
 /// - 拒む: 測っていない旗と地域、-1 より小さい長さ、NULL でない 0 の入れ物、負の入れ物の大きさ、測っていない誤りの組、1252 の表に無い写し、読めない・書けないメモリ、一部だけ重なる入れ物なら `End`
 /// - 後: 列を地域のコードページで UTF-16 にして写し、同じコードページのバイトに戻して書き、バイトの数を返す (NULL の入れ物は数だけ。列と同じ入れ物も書ける)。成功すると、[`QUIET_UNITS`] より長い列は最後のエラーを 0 にし、他は変えない @test(sake::guests lcmapsize::the_default_host_matches_windows)。入れ物が足りなければ入る文字まで書いて 0 と ERROR_INSUFFICIENT_BUFFER。NULL の列・長さ 0・測った誤った地域は 0 と ERROR_INVALID_PARAMETER、旗 0 と両方の旗は 0 と ERROR_INVALID_FLAGS @test(sake::guests ctypea::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Mapping) -> Result<Reply, End>)]
 pub(crate) fn map_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, mapping: Mapping) -> Result<Reply, End> {
     const BOTH: u32 = LCMAP_LOWERCASE | LCMAP_UPPERCASE;
