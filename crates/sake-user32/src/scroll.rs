@@ -81,7 +81,7 @@ pub fn place_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, bar, i
     let (hwnd, bar, info, redraw) = (hwnd.0, bar.0, info.get(), redraw.0);
     let side = Side::of(bar).ok_or(unsupported(api, User32Case::ScrollOtherBar))?;
     if ctx.dll().window(hwnd).is_none() {
-        return super::imewnd::missing(ctx, hwnd, 0);
+        return super::imewnd::missing(ctx, hwnd, crate::imewnd::Answer(0));
     }
     super::paint::own(ctx, api, hwnd)?;
     let [size, mask, min, max, page, pos, _] = match ctx.read_or_raise::<[u32; 7]>(Va::new(info))? {
@@ -255,7 +255,7 @@ fn show_scroll_bar(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, show): (Hwnd, Scroll
     if sides(bar.0).is_empty() {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let Some((mut scroll, mut style)) = placing(ctx, API, hwnd)? else { return super::imewnd::missing(ctx, hwnd.0, FALSE) };
+    let Some((mut scroll, mut style)) = placing(ctx, API, hwnd)? else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(FALSE)) };
     for side in sides(bar.0) {
         (scroll, style) = scroll.show(*side, show.0 != 0, style).map_err(|case| unsupported(API, refused(case)))?;
     }
@@ -278,7 +278,7 @@ fn enable_scroll_bar(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, arrows): (Hwnd, Sc
     if sides(bar.0).is_empty() {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let Some((scroll, style)) = placing(ctx, API, hwnd)? else { return super::imewnd::missing(ctx, hwnd.0, FALSE) };
+    let Some((scroll, style)) = placing(ctx, API, hwnd)? else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(FALSE)) };
     let wanted = sides(bar.0).iter().fold(scroll.arrows, |all, side| all.with(*side, arrows.0));
     let Some((scroll, error)) = scroll.enable(wanted).map_err(|case| unsupported(API, refused(case)))? else { return Ok(Reply::Return(FALSE)) };
     let settled = Settled { scroll, style, error, draws: 0 };
@@ -294,7 +294,7 @@ fn enable_scroll_bar(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, arrows): (Hwnd, Sc
 fn set_scroll_range(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, min, max, _): (Hwnd, ScrollBar, Number, Number, Bool32)) -> Result<Reply, End> {
     const API: &str = "SetScrollRange";
     let Some(side) = Side::of(bar.0) else { return Err(unsupported(API, User32Case::ScrollOtherBar)) };
-    let Some((scroll, style)) = placing(ctx, API, hwnd)? else { return super::imewnd::missing(ctx, hwnd.0, FALSE) };
+    let Some((scroll, style)) = placing(ctx, API, hwnd)? else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(FALSE)) };
     let (min, max) = (min.0.cast_signed(), max.0.cast_signed());
     let old = scroll.memory.shown().absent(Absent::Unset, Ranges::DEFAULT).get(side);
     let Some(range) = (Range { min, max, ..old }).fitted() else { return ctx.fail(WinError::INVALID_SCROLLBAR_RANGE, FALSE) };
@@ -311,7 +311,7 @@ fn set_scroll_range(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, min, max, _): (Hwnd
 fn set_scroll_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, pos, _): (Hwnd, ScrollBar, Number, Bool32)) -> Result<Reply, End> {
     const API: &str = "SetScrollPos";
     let Some(side) = Side::of(bar.0) else { return Err(unsupported(API, User32Case::ScrollOtherBar)) };
-    let Some((scroll, style)) = placing(ctx, API, hwnd)? else { return super::imewnd::missing(ctx, hwnd.0, 0) };
+    let Some((scroll, style)) = placing(ctx, API, hwnd)? else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0)) };
     if scroll.memory == Memory::Absent {
         return ctx.fail(WinError::NO_SCROLLBARS, 0);
     }
@@ -332,7 +332,7 @@ fn get_scroll_range(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, min, max): (Hwnd, S
     if bar.0 == SB_CTL {
         return Err(unsupported(API, User32Case::ScrollOtherBar));
     }
-    let Some(window) = ctx.dll().window(hwnd.0) else { return super::imewnd::missing(ctx, hwnd.0, FALSE) };
+    let Some(window) = ctx.dll().window(hwnd.0) else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(FALSE)) };
     let memory = remembered(window).memory;
     let Some(side) = Side::of(bar.0) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     let (range, held) = match memory {
@@ -430,7 +430,7 @@ fn get_scroll_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, info): (Hwnd, Scroll
     if bar == SB_CTL {
         return Err(unsupported(API, User32Case::ScrollOtherBar));
     }
-    let Some(window) = ctx.dll().window(hwnd) else { return super::imewnd::missing(ctx, hwnd, FALSE) };
+    let Some(window) = ctx.dll().window(hwnd) else { return super::imewnd::missing(ctx, hwnd, crate::imewnd::Answer(FALSE)) };
     let scroll = remembered(window);
     let Some(side) = Side::of(bar) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     let words = match ctx.read_or_raise::<[u32; 2]>(Va::new(info))? {
@@ -467,7 +467,7 @@ pub fn position(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, bar): (Hw
     if bar == SB_CTL {
         return Err(unsupported(api, User32Case::ScrollOtherBar));
     }
-    let Some(window) = ctx.dll().window(hwnd) else { return super::imewnd::missing(ctx, hwnd, 0) };
+    let Some(window) = ctx.dll().window(hwnd) else { return super::imewnd::missing(ctx, hwnd, crate::imewnd::Answer(0)) };
     let Some(side) = Side::of(bar) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
     match remembered(window).memory {
         Memory::Held(ranges) => Ok(Reply::Return(ranges.get(side).pos.cast_unsigned())),

@@ -6,6 +6,7 @@ use sake_files::store::Store;
 use sake_files::{Access, Kind, Shown, Status, Device};
 use sake_guestmem::region::Region;
 
+use sake_linux_core::interface;
 use sake_linux_core::ioctl::for_a_device;
 use crate::abi::Abi;
 use crate::calls::Service;
@@ -36,6 +37,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let fd = descriptor.cast_signed();
         let outside = self.disk.port(descriptor).map_err(failure)?.is_some();
         let random = !outside && matches!(self.disk.files.device(fd), Ok(Some(Device::Random | Device::Urandom)));
+        if let Some(asked) = interface::command(command) {
+            return if random { Err(Errno::Invalid.into()) } else { self.interface_request(fd, asked, at) };
+        }
         match command {
             // (乱数の装置は、記述子と旗の命令の他の端末の命令の組を、知らない命令として断る)
             0x5401..=0x5420 | 0x5422..=0x544F | 0x5452..=0x545F if random => Err(Errno::Invalid.into()),

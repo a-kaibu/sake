@@ -239,12 +239,23 @@ const fn framed_call(visible: bool, shape: FramedShow, command: u32) -> Result<F
     }
 }
 
+/// 見せるウィンドウの形を決めるもの。
+#[derive(Clone, Copy, Debug)]
+pub struct Framed {
+    /// メニューの行がある。
+    pub menu: bool,
+    /// WM_SIZE と WM_MOVE をまだ送っていない。
+    pub size_pending: bool,
+    /// 大きさが 0。
+    pub empty: bool,
+}
+
 /// メニューの行の有無・WM_SIZE と WM_MOVE をまだ送っていないか・大きさが 0 かから、見せるときの形。
 ///
 /// # 契約
 /// - 後: メニューの行があれば送っていないかで MenuBar か AfterSizeMove、無ければ送っていなければ WithoutMenuBar、送っていれば大きさ 0 なら EmptyPopup で他は PopupWithArea @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @kani(user_framed_show)
 #[must_use]
-pub const fn framed_show(menu: bool, size_pending: bool, empty: bool) -> FramedShow {
+pub const fn framed_show(Framed { menu, size_pending, empty }: Framed) -> FramedShow {
     match (menu, size_pending, empty) {
         (true, true, _) => FramedShow::MenuBar,
         (true, false, _) => FramedShow::AfterSizeMove,
@@ -283,7 +294,7 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
         return super::maximize::show(ctx, handle);
     }
     let (width, height) = window.window.size();
-    let shape = framed_show(window.menu.is_some(), window.size_pending, width == 0 && height == 0);
+    let shape = framed_show(Framed { menu: window.menu.is_some(), size_pending: window.size_pending, empty: width == 0 && height == 0 });
     if window.visible() && command == SW_SHOWNORMAL && ctx.dll().desktop.activation.focused() && ctx.dll().desktop.activation.active() == Some(handle) {
         return Ok(Reply::Return(WAS_VISIBLE));
     }

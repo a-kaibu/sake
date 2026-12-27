@@ -9,7 +9,7 @@ use sake::win::error::WinError;
 #[kani::unwind(1)]
 fn user_class_small_icon() {
     let (big, small): (u32, u32) = kani::any();
-    assert_eq!(ClassIcons::registered(big, small).small == Small::Missing, small == 0);
+    assert_eq!(ClassIcons::registered(super::Registration { big, small }).small == Small::Missing, small == 0);
     let error = if kani::any() { Some(WinError::SUCCESS) } else { None };
     assert!(Small::first(Copied::Made(error)) == (Small::Made, error));
     assert!(Small::first(Copied::Nothing) == (Small::Missing, Some(WinError::INVALID_CURSOR_HANDLE)));
