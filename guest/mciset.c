@@ -47,19 +47,6 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     return DefWindowProcA(hwnd, msg, wparam, lparam);
 }
 
-static void drain(const char *name, DWORD span) {
-    DWORD start = GetTickCount();
-    MSG msg;
-    put(name);
-    put(".drain\r\n");
-    do {
-        while (PeekMessageA(&msg, NULL, 0, 0, 1)) {
-            DispatchMessageA(&msg);
-        }
-        Sleep(1);
-    } while (GetTickCount() - start < span);
-}
-
 static DWORD send_to(const char *name, DWORD id, UINT msg, DWORD flags, void *param) {
     DWORD result;
     DWORD error;
@@ -101,14 +88,6 @@ static void aim(const char *name, DWORD id) {
     send_to(name, id, 0x841, 0x150000, window);
 }
 
-static void play(const char *name, DWORD id, DWORD flags, DWORD from) {
-    DWORD param[3];
-    param[0] = (DWORD)child;
-    param[1] = from;
-    param[2] = 0;
-    send_to(name, id, 0x806, flags, param);
-}
-
 /* MCI_STATUS の値 (4 は MCI_STATUS_MODE、1 は MCI_STATUS_LENGTH)。 */
 /* 位置は時刻で揺れるので、初め・途中・終わりのどれかを書く。 */
 
@@ -129,42 +108,12 @@ static void item(const char *name, DWORD id, DWORD what) {
     line(" value", param[1]);
 }
 
-static void items(DWORD id) {
-    DWORD what;
-    for (what = 1; what <= 8; what++) {
-        item("status", id, what);
-    }
-}
-
 static void format(const char *name, DWORD id, DWORD flags, DWORD value) {
     DWORD param[3];
     param[0] = (DWORD)child;
     param[1] = value;
     param[2] = 0;
     send_to(name, id, 0x80D, flags, param);
-}
-
-static void caps(DWORD id, DWORD what) {
-    DWORD param[3];
-    param[0] = 0;
-    param[1] = 0x55555555u;
-    param[2] = what;
-    line("caps.item", what);
-    send_to("caps", id, 0x80B, 0x100, param);
-    line(" value", param[1]);
-}
-
-static void where(const char *name, DWORD id, DWORD flags) {
-    DWORD param[5];
-    DWORD i;
-    param[0] = 0;
-    for (i = 1; i < 5; i++) {
-        param[i] = 0x55555555u;
-    }
-    send_to(name, id, 0x843, flags, param);
-    for (i = 1; i < 5; i++) {
-        line(" rect", param[i]);
-    }
 }
 
 void entry(void) {
@@ -176,11 +125,6 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("mciset: start\r\n");
     module = GetModuleHandleA(NULL);
-    info = FindResourceA(module, (LPCSTR)1, (LPCSTR)10);
-    file = CreateFileA(CLIP, 0x40000000u, 0, NULL, 2, 0x80, NULL);
-    WriteFile(file, LockResource(LoadResource(module, info)), SizeofResource(module, info), &written, NULL);
-    CloseHandle(file);
-    line("clip", written);
     wc.style = 0;
     wc.proc = proc;
     wc.class_extra = 0;
@@ -197,62 +141,41 @@ void entry(void) {
     line("windows", top != NULL && child != NULL);
     ShowWindow(top, 5);
 
-    device = open_as("open", CLIP);
-    where("where.source.unaimed", device, 0x20000);
-    where("where.destination.unaimed", device, 0x40000);
-    aim("aim", device);
-    where("where.source", device, 0x20000);
-    where("where.destination", device, 0x40000);
-    where("where.none", device, 0);
-    where("where.wait", device, 0x20002);
     {
-        DWORD what;
-        for (what = 1; what <= 12; what++) {
-            caps(device, what);
-        }
-        caps(device, 0x4001);
-        caps(device, 0x4003);
-    }
-    items(device);
-    {
-        static const DWORD formats[] = {0, 1, 2, 3, 8, 9, 10, 77};
-        DWORD i;
-        DWORD n;
-        for (i = 0; i < sizeof(formats) / sizeof(formats[0]); i++) {
-            line("format", formats[i]);
-            format("set", device, 0x400, formats[i]);
-            item("status.format", device, 6);
-            item("status.length", device, 1);
-            item("status.position", device, 2);
-        }
-        format("set.back", device, 0x400, 3);
-        for (n = 0; n <= 45; n += 1) {
-            line("frame", n);
-            seek_to(device, n);
+        static const LPCSTR names[] = {"a.mpg", "b.mpg", "c.mpg"};
+        DWORD c;
+        for (c = 0; c < 3; c++) {
+            DWORD n;
+            info = FindResourceA(module, (LPCSTR)(c + 1), (LPCSTR)10);
+            file = CreateFileA(names[c], 0x40000000u, 0, NULL, 2, 0x80, NULL);
+            WriteFile(file, LockResource(LoadResource(module, info)), SizeofResource(module, info), &written, NULL);
+            CloseHandle(file);
+            line("clip", written);
+            device = open_as("open", names[c]);
+            aim("aim", device);
+            item("frames.length", device, 1);
             format("set.ms", device, 0x400, 0);
-            item("ms", device, 2);
-            format("set.frames", device, 0x400, 3);
+            item("ms.length", device, 1);
+            for (n = 0; n <= 3000; n = n < 4 ? n + 1 : n * 3 / 2) {
+                format("set.frames", device, 0x400, 3);
+                line("frame", n);
+                seek_to(device, n);
+                item("at", device, 2);
+                format("set.ms", device, 0x400, 0);
+                item("ms", device, 2);
+            }
+            /* ミリ秒で指定した位置が、どのコマになるか。 */
+            for (n = 0; n <= 200; n += 3) {
+                format("set.ms", device, 0x400, 0);
+                line("to.ms", n);
+                seek_to(device, n);
+                item("ms", device, 2);
+                format("set.frames", device, 0x400, 3);
+                item("at", device, 2);
+            }
+            send_to("close", device, 0x804, 2, &device);
         }
     }
-    format("set.notify", device, 0x401, 0);
-    drain("set.notify", 200);
-    format("set.wait", device, 0x402, 3);
-    format("set.none", device, 0, 0);
-    format("set.wait.only", device, 2, 0);
-    seek_to(device, 0);
-    format("set.ms", device, 0x400, 0);
-    play("play", device, 0, 0);
-    drain("playing", 500);
-    send_to("pause", device, 0x809, 0, &device);
-    item("ms", device, 2);
-    format("set.frames", device, 0x400, 3);
-    item("frames", device, 2);
-    format("set.ms", device, 0x400, 0);
-    play("play.on", device, 1, 0);
-    drain("to.end", 2000);
-    item("ms.end", device, 2);
-    item("mode", device, 4);
-    send_to("close", device, 0x804, 2, &device);
     put("mciset: done\r\n");
     ExitProcess(0);
 }

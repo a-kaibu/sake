@@ -1,1 +1,3 @@
 1 RCDATA "mpegdec/clip.mpg"
+2 RCDATA "mpegdec/coefficients.mpg"
+3 RCDATA "mpegdec/colours.mpg"
