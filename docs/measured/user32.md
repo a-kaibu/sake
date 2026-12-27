@@ -487,6 +487,7 @@ Delphi の VCL は GetClassInfoA で得たクラスの手続きだけを替え�
 
 - WM_SETFONT を受けていない一覧の WM_GETFONT は Segoe UI 高さ -12 のフォント。行の高さはどのフォントでも tmHeight + 1 で、1 ページの行数はクライアントの高さをそれで割った数。
 - LVM_GETSTRINGWIDTH は GetTextExtentPoint32 の幅そのもの。
+- 標準のフォント DEFAULT_GUI_FONT を WM_SETFONT した一覧は、CreateFontA(-11, "MS Shell Dlg") のフォントと行・矩形・当たりが同じ (節 gui)。
 - LVM_GETITEMRECT の LVIR_ICON は左右とも 2。LVIR_LABEL は 2 から初めの列の幅まで。LVIR_SELECTBOUNDS は 2 から、2 + 字の幅 + 8 と初めの列の幅の小さい方まで (空の字は 47 + 2 と列の幅の小さい方)。
 - LVM_HITTEST は、x が 2 以上で SELECTBOUNDS の右端より左の行で、項目の番号と LVHT_ONITEMLABEL (4)。ほかは -1、LVHT_NOWHERE (1)、項目 -1。subitem は書かない。
 

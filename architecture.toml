@@ -544,6 +544,17 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-glsl]
+about = "GLSL を読んで型を調べ、Direct3D と同じ翻訳器に渡す HLSL を作る。ソースの字句だけを見る"
+dependencies = ["flux-rs", "sake-shader"]
+optional = ["proptest", "sake-hlsl", "sake-raster"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-guestbuild]
 about = "ゲストの C を clang・lld-link・llvm-dlltool で i686 の実行ファイルと DLL にする (build.rs から使う)。CI の Windows のジョブは、確かめるゲストだけを native-guest で作って動かす"
 dependencies = ["serde", "toml"]
