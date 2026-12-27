@@ -1432,6 +1432,12 @@ golden = true
 timed = true
 
 [[guest]]
+name = "mmevent"
+about = "イベントで知らせる timeSetEvent と、手続きを待つ timeKillEvent のゲスト (`guest/mmevent.c`)。"
+golden = true
+timed = true
+
+[[guest]]
 name = "image"
 about = "資源の像のゲスト (`guest/image.c`)。"
 golden = true

@@ -61,7 +61,11 @@ fn touched(error: GuestError) -> Halt {
 }
 
 /// 止まった関数 `api` の結果。
-const fn halted(api: &'static str, at: At, halt: Halt) -> Result<Reply, End> {
+///
+/// # Errors
+///
+/// 答えずに止まる訳が access violation でなければ `End`。
+pub const fn halted(api: &'static str, at: At, halt: Halt) -> Result<Reply, End> {
     match halt {
         Halt::Fault(fault) => Ok(Reply::Raise(access_violation(at.eip, fault))),
         Halt::Refused(case) => Err(End::Unsupported(Unsupported::Api { api, case })),
