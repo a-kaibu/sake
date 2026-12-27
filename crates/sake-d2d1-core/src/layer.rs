@@ -118,7 +118,7 @@ pub fn grown([width, height]: [Real; 2], area: Area) -> [Real; 2] {
 
 /// 画素 `low` から `high` の前までを、偶数の位置に広げた長さ。
 fn even(low: u32, high: u32) -> Real {
-    let length = high.saturating_add(high % 2).saturating_sub(low - low % 2);
+    let length = high.saturating_add(high % 2).saturating_sub(low & !1);
     Real::from_int(length.min(i32::MAX.cast_unsigned()).cast_signed())
 }
 

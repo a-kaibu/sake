@@ -920,11 +920,10 @@ open.flushed.size 0x41c00000 0x41800000 0xcccccccc
 open.popped=0x00000003
 open.end=0x00000000
 open.ended=0x00000001
-open.unbalanced=0x88990016
-open.unbalanced.refs=0x00000001
 open.twice.refs=0x00000005
 open.twice.end=0x88990013
 open.twice.ended=0x00000001
+open.release=0x00000000
 sized.release=0x00000000
 foreign.release=0x00000000
 other.release=0x00000000

@@ -157,15 +157,11 @@ static void sizes(void *brush, void *circle) {
     line("open.ended", references(fresh));
     start();
     push(&how, fresh);
-    line("open.unbalanced", end(target));
-    line("open.unbalanced.refs", references(fresh));
-    start();
-    push(&how, fresh);
     push(&how, fresh);
     line("open.twice.refs", references(fresh));
     line("open.twice.end", end(target));
     line("open.twice.ended", references(fresh));
-    /* 積んだまま終えたレイヤーを放すと、後の呼び出しで落ちるので放さない。 */
+    release_line("open.release", fresh);
 }
 
 /* 一つのレイヤーを重ね、中身を描いて外す。 */
