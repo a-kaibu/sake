@@ -20,7 +20,7 @@ use crate::bytemap::ansi_unit;
 /// 文字の種類の関数。
 pub static APIS: [Api; 8] = [
     row!(User32, "IsCharAlphaA", is_char_alpha_a, crate::frame::FirstUse::CALLED),
-    row!(User32, "IsCharAlphaW", is_char_alpha_w, crate::frame::FirstUse::CALLED),
+    row!(User32, "IsCharAlphaW", portable is_char_alpha_w, crate::frame::FirstUse::CALLED),
     row!(User32, "IsCharAlphaNumericA", is_char_alpha_numeric_a, crate::frame::FirstUse::CALLED),
     row!(User32, "IsCharAlphaNumericW", is_char_alpha_numeric_w, crate::frame::FirstUse::CALLED),
     row!(User32, "IsCharUpperW", is_char_upper_w, crate::frame::FirstUse::CALLED),

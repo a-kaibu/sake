@@ -29,9 +29,9 @@ use sake_advapi32_core::sid::{At, sub_authority_at};
 /// SID とトークンの関数。
 pub static APIS: [Api; 4] = [
     api!(Advapi32, "AllocateAndInitializeSid", allocate_and_initialize_sid),
-    api!(Advapi32, "CheckTokenMembership", check_token_membership),
-    api!(Advapi32, "FreeSid", free_sid),
-    api!(Advapi32, "GetSidSubAuthority", get_sid_sub_authority),
+    api!(Advapi32, "CheckTokenMembership", portable check_token_membership),
+    api!(Advapi32, "FreeSid", portable free_sid),
+    api!(Advapi32, "GetSidSubAuthority", portable get_sid_sub_authority),
 ];
 
 /// SID の版 (SID_REVISION)。

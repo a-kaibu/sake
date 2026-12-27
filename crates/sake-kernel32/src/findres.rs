@@ -32,9 +32,9 @@ pub static APIS: [Api; 8] = [
     api!(Kernel32, "FindResourceW", portable find_resource_w),
     api!(Kernel32, "FindResourceExA", find_resource_ex_a),
     api!(Kernel32, "FindResourceExW", find_resource_ex_w),
-    api!(Kernel32, "LoadResource", load_resource),
-    api!(Kernel32, "LockResource", lock_resource),
-    api!(Kernel32, "SizeofResource", sizeof_resource),
+    api!(Kernel32, "LoadResource", portable load_resource),
+    api!(Kernel32, "LockResource", portable lock_resource),
+    api!(Kernel32, "SizeofResource", portable sizeof_resource),
     api!(Kernel32, "FreeResource", free_resource),
 ];
 
