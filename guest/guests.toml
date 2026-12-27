@@ -12781,6 +12781,6 @@ codepage = 1252
 
 [[guest]]
 name = "shellsnap"
-about = "MS Shell Dlg の高さの置き換えのゲスト (`guest/shellsnap.c`)。"
+about = "MS Shell Dlg と Microsoft Sans Serif の高さごとの寸法と画素のゲスト (`guest/shellsnap.c`)。"
 golden = true
 codepage = 1252

@@ -340,10 +340,28 @@ pub(super) fn sized<'a>(files: &'a [FontFile], at: SystemFace, logical: &Font) -
             let shell = ShellFont::of(height, bold)?;
             (shell.linked, Some(shell))
         }
-        Choice::Named | Choice::Substituted | Choice::Mapped => (ppem(height, face.line_is_em()).ok_or(SystemError::Unsized)?, None),
+        Choice::Named | Choice::Mapped => (ppem(height, face.line_is_em()).ok_or(SystemError::Unsized)?, None),
+        Choice::Substituted => {
+            let asked = ppem(height, face.line_is_em()).ok_or(SystemError::Unsized)?;
+            (if at.code_page == CodePage::Western && logical.width() == 0 { western_dialog_ppem(asked) } else { asked }, None)
+        }
     };
     let wide = across(logical.width(), tall, face.average_width, face.upm).ok_or(SystemError::Unmeasured)?;
     Ok(Sized { file, face, code_page: at.code_page, size: Ppem { wide, tall }, bold, shell })
+}
+
+/// 欧米の版の MS Shell Dlg (別名は一つ、[`SUBSTITUTES_WESTERN`]) の、頼んだ em の画素の数 `asked` の字の em の画素の数。
+///
+/// Windows (guest/shellsnap.golden): 9 から 12 は 11、13 から 15 は 13 の字の寸法と画素で、"Microsoft Sans Serif" を直接頼むと頼んだ大きさのまま。
+///
+/// # 契約
+/// - 後: 9 から 12 は 11、13 から 15 は 13、他はそのまま @test(sake::guests shellsnap::the_default_host_matches_windows)
+const fn western_dialog_ppem(asked: u32) -> u32 {
+    match asked {
+        9..=12 => 11,
+        13..=15 => 13,
+        other => other,
+    }
 }
 
 /// 横の em の画素の数: 論理フォントの幅 `width` が 0 なら縦 `y` と同じ、正なら平均の幅が `width` 画素になる大きさ。

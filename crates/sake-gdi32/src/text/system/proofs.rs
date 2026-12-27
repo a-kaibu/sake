@@ -88,7 +88,7 @@ fn gdi_system_charset() {
     assert_eq!(super::charset(asked, page), want);
 }
 
-/// 任意の文字の範囲とコードページで、最後が 0xFF 以上のとき、最初が 0 なら 0・0xFF・既定の文字 (932 は 0xA5、1252 は 1)・2、1252 で 13 なら 11・0xFF・12・13 を答え、他は答えないこと。
+/// 任意の文字の範囲とコードページで、最後が 0xFF 以上のとき、最初が 0 なら 0・0xFF・既定の文字 (932 は 0xA5、1252 は 1)・2、1252 で 13 なら 11・0xFF・12・13、1252 で 0x20 なら 0x1E・0xFF・0x1F・0x20 を答え、他は答えないこと。
 #[kani::proof]
 #[kani::unwind(5)]
 fn gdi_system_chars() {
@@ -99,6 +99,7 @@ fn gdi_system_chars() {
     let want = match range.first {
         0 => Some([0, 0xFF, if japanese { 0xA5 } else { 1 }, 2]),
         13 if !japanese => Some([11, 0xFF, 12, 13]),
+        0x20 if !japanese => Some([0x1E, 0xFF, 0x1F, 0x20]),
         _ => None,
     };
     assert_eq!(got, want.filter(|_| range.last >= 0xFF));
