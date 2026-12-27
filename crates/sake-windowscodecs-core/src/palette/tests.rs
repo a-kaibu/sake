@@ -9,6 +9,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use super::*;
+use crate::cases::WindowscodecsCase;
 
 /// 二つのパレットの物。
 const FIRST: ComObject = ComObject(0x1000);
