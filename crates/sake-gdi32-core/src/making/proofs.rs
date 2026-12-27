@@ -1,20 +1,21 @@
 //! 装置のビットマップを作る関数の証明。
 
-use super::{Size, format_of, extent, whitest, whole_rows};
-use crate::Format;
+use super::{Extents, Row, Shape, extent, format_of, whitest, whole_rows};
+use crate::mono::Cells;
+use sake_geom::Size;
 
 /// 大きさの読み方: 任意の幅と高さで、0 があれば標準のビットマップ、無くて負があれば失敗、他はその大きさ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_bitmap_size() {
     let (width, height): (i32, i32) = kani::any();
-    let got = extent(width.cast_unsigned(), height.cast_unsigned());
+    let got = extent(Size { width: width.cast_unsigned(), height: height.cast_unsigned() });
     let expected = if width == 0 || height == 0 {
-        Size::Stock
+        Extents::Stock
     } else if width < 0 || height < 0 {
-        Size::Negative
+        Extents::Negative
     } else {
-        Size::Made(width.cast_unsigned(), height.cast_unsigned())
+        Extents::Made(Size { width: width.cast_unsigned(), height: height.cast_unsigned() })
     };
     assert_eq!(got, expected);
 }
@@ -24,9 +25,9 @@ fn gdi_bitmap_size() {
 #[kani::unwind(1)]
 fn gdi_bitmap_format() {
     let (planes, bits): (u32, u32) = kani::any();
-    match format_of(planes, bits) {
-        Ok(Some(Format::Mono)) => assert!(planes <= 1 && bits <= 1),
-        Ok(Some(Format::Screen)) => assert_eq!((planes, bits), (1, 32)),
+    match format_of(Shape { planes, bits }) {
+        Ok(Some(Cells::Mono)) => assert!(planes <= 1 && bits <= 1),
+        Ok(Some(Cells::Screen)) => assert_eq!((planes, bits), (1, 32)),
         Ok(None) => assert_eq!((planes, bits), (0, 32)),
         Err(_) => assert!(planes > 1 || bits > 1 && bits != 32),
     }
@@ -38,7 +39,7 @@ fn gdi_bitmap_format() {
 fn gdi_bitmap_stride() {
     let (stride, width, bits): (u32, u32, u32) = kani::any();
     kani::assume(bits <= 32);
-    let whole = whole_rows(stride, width, bits);
+    let whole = whole_rows(Row { stride, width, bits });
     let fits = u64::from(width) * u64::from(bits) <= u64::from(stride) * 8;
     assert_eq!(whole, stride > 0 && stride % 2 == 0 && fits);
 }
