@@ -602,6 +602,8 @@ static const DWORD placed[16] = {0x3FCCCCCDu, 0x3F99999Au, 0, 0, 0xBFE66666u, 0x
 static const DWORD looking[16] = {P6, 0, P8, 0, 0, F1, 0, 0, M8, 0, P6, 0, F2, F4, F10, F1}; /* y 回転 */
 static const DWORD tilted[16] = {F1, 0, 0, 0, 0, P8, P6, 0, 0, M6, P8, 0, 0, 0, 0, F1};      /* x 回転 */
 
+static const DWORD sized[16] = {F2, 0, 0, 0, 0, F5, 0, 0, 0, 0, F4, 0, F1, F2, F10, F1};
+
 static void transforms(void) {
     static const DWORD *const each[] = {turned, doubled, tripled, receding};
     DWORD i;
@@ -629,6 +631,27 @@ static void world_view(const char *name, DWORD slot, const DWORD *world, const D
     depths(0x54);
 }
 
+/* 中心と位置の z を持つ四角形。 */
+static void deep(DWORD flags) {
+    static const DWORD middle[3] = {F4, F5, F2};
+    static const DWORD at[3] = {F10, F20, F5};
+    begin(flags);
+    draw(&textures[0], rect, middle, at, 0xFFFFFFFFu);
+    plain("End", 11);
+}
+
+/* SetWorldView を一度も呼んでいないスプライト。 */
+static void before_views(void) {
+    one(0x18);
+    depths(0x44);
+    depths(0x84);
+    said("SetTransform", METHOD(sprite, 5, WITH)(sprite, stretched));
+    one(0x18);
+    depths(0x44);
+    said("SetTransform", METHOD(sprite, 5, WITH)(sprite, identity));
+    one(0x18);
+}
+
 static void run(void) {
     static const DWORD flags[] = {0x00, 0x10, 0x30, 0x50, 0x90, 0x11, 0x12, 0x13, 0x14, 0x110};
     DWORD got[16];
@@ -645,6 +668,7 @@ static void run(void) {
     said("Draw before Begin", METHOD(sprite, 9, DRAW)(sprite, &textures[0], NULL, NULL, NULL, 0xFFFFFFFFu));
     plain("Flush before Begin", 10);
     plain("End before Begin", 11);
+    before_views();
     for (i = 0; i < sizeof flags / sizeof flags[0]; i++) {
         sorted(flags[i]);
     }
@@ -695,6 +719,20 @@ static void run(void) {
     said("SetTransform", METHOD(sprite, 5, WITH)(sprite, identity));
     said("SetWorldViewLH", METHOD(sprite, 7, WORLD)(sprite, NULL, NULL));
     one(0x18);
+    said("SetTransform null", METHOD(sprite, 5, WITH)(sprite, NULL));
+    said("GetTransform null", METHOD(sprite, 4, OUT_OF)(sprite, NULL));
+    said("SetWorldViewLH", METHOD(sprite, 7, WORLD)(sprite, placed, sized));
+    one(0x18);
+    deep(0x18);
+    depths(0x48);
+    depths(0x4C);
+    depths(0x8C);
+    said("SetWorldViewRH", METHOD(sprite, 6, WORLD)(sprite, sized, looking));
+    one(0x1C);
+    deep(0x1C);
+    deep(0x10);
+    depths(0x4C);
+    depths(0x8C);
     plain("OnLostDevice", 12);
     plain("OnResetDevice", 13);
     sorted(0x10);
