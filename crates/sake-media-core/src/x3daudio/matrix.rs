@@ -2,16 +2,15 @@
 
 use sake_cpu::f80::Function;
 
-use sake::win::ctx::DllState;
 use sake_float::{Raised, Single};
 use sake_float::x87::HugeAngle;
 
-use sake_media_core::x3daudio::build::{Build, HALF, dot};
+use super::build::{Build, HALF, dot};
 use super::calculate::ZERO_CENTER;
-use sake_media_core::x3daudio::layout::{EPSILON, PI, QUARTER, Speakers, TURN, row, sides, speakers, spread_rows, spreads};
-use sake_media_core::x3daudio::math::turned;
-use sake_media_core::x3daudio::scene::{Emitter, Handle, Listener, Settings, Vector, cross, minus};
-use super::work::{Step, Work};
+use super::layout::{EPSILON, PI, QUARTER, Speakers, TURN, row, sides, speakers, spread_rows, spreads};
+use super::math::turned;
+use super::scene::{Emitter, Handle, Listener, Settings, Vector, cross, minus};
+use super::work::{Memory, Step, Work};
 
 /// 均して鳴らし始める距離の下限 (3 × FLT_EPSILON)。
 const NEAR: u32 = 0x34C0_0000;
@@ -40,7 +39,7 @@ struct Seen {
     overlap: Option<Single>,
 }
 
-impl<D: DllState> Work<'_, '_, '_, D> {
+impl<M: Memory> Work<'_, M> {
     /// 向き `[right, up, front]` の聴き手から見た、位置の差 `v` の音。
     ///
     /// # 契約
@@ -101,8 +100,8 @@ impl<D: DllState> Work<'_, '_, '_, D> {
     /// - 拒む: 行列に触れられなければ access violation
     /// - 後: 二つの話者の欄に、足すと `gain` になる音量を足した。話者にぴったり重なれば片方だけに足す @test(sake::guests x3dplace::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 左の欄に足した後で止まる
-    #[flux_rs::spec(fn(&mut Self, &Column, Single, Single) -> Step<()>)]
-    fn distribute(&mut self, column: &Column<'_>, gain: Single, azimuth: Single) -> Step<()> {
+    #[flux_rs::spec(fn(&mut Self, &Column, Single, Single) -> Step<M, ()>)]
+    fn distribute(&mut self, column: &Column<'_>, gain: Single, azimuth: Single) -> Step<M, ()> {
         let Column { handle, settings, channel, centerless } = *column;
         let around = match speakers(handle.mask, centerless) {
             Speakers::Center => return self.add(settings.cell(0, channel), gain),
@@ -131,8 +130,8 @@ impl<D: DllState> Work<'_, '_, '_, D> {
     /// - 拒む: 方位か行列に触れられなければ access violation。範囲の外の角なら `Stop::Angle`
     /// - 後: 低音でないチャンネルの列が、聴き手から見た方位の話者へ振り分けた音量になる @test(sake::guests x3dplace::the_default_host_matches_windows) @test(sake::guests x3dscene::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 前の列を書いた後で止まる
-    #[flux_rs::spec(fn(&mut Self, &Handle, &Listener, &Emitter, &Settings, u32) -> Step<()>)]
-    pub(super) fn matrix(&mut self, handle: &Handle, listener: &Listener, emitter: &Emitter, settings: &Settings, flags: u32) -> Step<()> {
+    #[flux_rs::spec(fn(&mut Self, &Handle, &Listener, &Emitter, &Settings, u32) -> Step<M, ()>)]
+    pub(super) fn matrix(&mut self, handle: &Handle, listener: &Listener, emitter: &Emitter, settings: &Settings, flags: u32) -> Step<M, ()> {
         let right = cross(listener.top, listener.front);
         let axes = [right, cross(listener.front, right), listener.front];
         let arm = emitter.front.map(|side| side * emitter.radius);
@@ -158,8 +157,8 @@ impl<D: DllState> Work<'_, '_, '_, D> {
     /// - 拒む: 行列に触れられなければ access violation。範囲の外の角なら `Stop::Angle`
     /// - 後: 真上と真下は全ての話者に均して、内側の半径の中は反対側にも分けて、他は両側の話者へ振り分けた @test(sake::guests x3dplace::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 前の行を書いた後で止まる
-    #[flux_rs::spec(fn(&mut Self, &Column, Vector, [Vector; 3], (Single, Single)) -> Step<()>)]
-    fn place(&mut self, column: &Column<'_>, v: Vector, axes: [Vector; 3], inner: (Single, Single)) -> Step<()> {
+    #[flux_rs::spec(fn(&mut Self, &Column, Vector, [Vector; 3], (Single, Single)) -> Step<M, ()>)]
+    fn place(&mut self, column: &Column<'_>, v: Vector, axes: [Vector; 3], inner: (Single, Single)) -> Step<M, ()> {
         let settings = column.settings;
         let top = settings.cell(0, column.channel);
         let gain = self.value(top)?;
@@ -198,8 +197,8 @@ impl<D: DllState> Work<'_, '_, '_, D> {
     /// - 拒む: 行列に触れられなければ access violation
     /// - 後: 列に音を足し、近ければ距離 `flat` の割合で均した音量との間にした @test(sake::guests x3dplace::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 前の行を書いた後で止まる
-    #[flux_rs::spec(fn(&mut Self, &Column, Single, Single, (Single, Single), Single) -> Step<()>)]
-    fn settle_near(&mut self, column: &Column<'_>, gain: Single, whole: Single, (flat, azimuth): (Single, Single), radius: Single) -> Step<()> {
+    #[flux_rs::spec(fn(&mut Self, &Column, Single, Single, (Single, Single), Single) -> Step<M, ()>)]
+    fn settle_near(&mut self, column: &Column<'_>, gain: Single, whole: Single, (flat, azimuth): (Single, Single), radius: Single) -> Step<M, ()> {
         self.distribute(column, gain, azimuth)?;
         let half = flat.like(NEAR).max(radius * flat.like(HALF));
         if !self.reaches(half, flat) {

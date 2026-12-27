@@ -1277,6 +1277,7 @@ dependencies = [
  "flux-rs",
  "sake-cpu",
  "sake-float",
+ "sake-ordered",
 ]
 
 [[package]]
