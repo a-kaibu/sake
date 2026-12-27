@@ -7,7 +7,7 @@ pub mod api;
 mod escape;
 mod file;
 mod parse;
-pub mod read;
+mod read;
 mod write;
 
 #[cfg(test)]
@@ -39,7 +39,7 @@ impl Mode {
     /// # 契約
     /// - 後: ICU_ESCAPE があれば [`Mode::Escape`]、他に ICU_DECODE があれば [`Mode::Decode`] @test(the_flags_name_a_mode)
     #[must_use]
-    pub const fn of(flags: u32) -> Option<Self> {
+    pub(crate) const fn of(flags: u32) -> Option<Self> {
         match flags {
             0 => Some(Self::Plain),
             DECODE => Some(Self::Decode),

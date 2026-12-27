@@ -852,7 +852,7 @@ process_globals = []
 [component.sake-wininet-core]
 about = "wininet の URL の分解の計算。ゲストのメモリは sake-winapi の口だけで読み書きする"
 dependencies = ["sake-num", "flux-rs", "sake-text", "sake-winapi"]
-optional = ["proptest", "kome"]
+optional = ["proptest", "kome", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []

@@ -2943,6 +2943,7 @@ dependencies = [
  "kome",
  "proptest",
  "sake-num",
+ "sake-ordered",
  "sake-text",
  "sake-winapi",
 ]

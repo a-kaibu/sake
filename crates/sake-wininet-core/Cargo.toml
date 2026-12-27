@@ -17,6 +17,7 @@ sake-winapi.workspace = true
 [dev-dependencies]
 proptest.workspace = true
 kome.workspace = true
+sake-ordered.workspace = true
 
 [lints]
 workspace = true

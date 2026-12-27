@@ -13,7 +13,7 @@ const PATH: usize = 4;
 const EXTRA: usize = 5;
 
 /// 書き方と、書いた中で起きたこと。
-pub struct Output<'a> {
+pub(super) struct Output<'a> {
     /// 呼び出しの URL_COMPONENTS。
     pub parts: &'a Parts,
     /// 受けた URL (W の関数は UTF-8 にしたもの)。
@@ -57,7 +57,7 @@ impl Output<'_> {
     /// # Errors
     ///
     /// 書けない番地。
-    pub fn narrow(&mut self, guest: &mut Guest<'_>) -> Result<bool, Halt> {
+    pub(super) fn narrow(&mut self, guest: &mut Guest<'_>) -> Result<bool, Halt> {
         for ((index, piece), (slot, offset)) in pieces(self.cracked).into_iter().enumerate().zip(self.parts.slots.into_iter().zip(POINTERS)) {
             let length_at = field(self.parts.at, offset.wrapping_add(4));
             match slot {
@@ -92,7 +92,7 @@ impl Output<'_> {
     /// # Errors
     ///
     /// 書けない番地。
-    pub fn wide(&mut self, guest: &mut Guest<'_>) -> Result<bool, Halt> {
+    pub(super) fn wide(&mut self, guest: &mut Guest<'_>) -> Result<bool, Halt> {
         let mut values = Vec::new();
         for ((index, piece), slot) in pieces(self.cracked).into_iter().enumerate().zip(self.parts.slots) {
             let value = match slot {

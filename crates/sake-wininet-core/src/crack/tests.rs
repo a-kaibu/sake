@@ -1,8 +1,15 @@
 //! 分解と戻し方の性質。
 
+use core::num::NonZeroU32;
+
+use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
+use sake_ordered::BTreeMap;
+use sake_winapi::error::WinError;
+use sake_winapi::guest::{Guest, Va};
 use sake_num::{Absent, OrAbsent as _};
 
+use super::api::{Call, crack_url, scratch_size};
 use super::{Mode, Parsed, crack, file_name, in_place, lenient, strict};
 
 /// URL らしい並び: 区切りの字と `%` を多く含む。
@@ -97,5 +104,69 @@ fn the_flags_name_a_mode() {
     assert_eq!(modes, [Some(Mode::Plain), Some(Mode::Decode), Some(Mode::Escape), Some(Mode::Escape)]);
     for flags in [1, 0x0200_0000, 0x0400_0000, 0x2000_0000, 0x1000_0001, 0x8000_0002] {
         assert_eq!(Mode::of(flags), None);
+    }
+}
+
+/// URL の置き場所、URL_COMPONENTS の置き場所、部分ごとのバッファの置き場所。
+const URL: u32 = 0x1000;
+const PARTS: u32 = 0x2000;
+const BUFFERS: u32 = 0x3000;
+
+/// URL とバッファを持つゲスト。`room` が 0 の部分は求めない、1 はポインタ、他はその文字の数のバッファ。
+fn guest_with(url: &str, rooms: [u32; 6]) -> BTreeMap<u32, u8> {
+    let mut memory: BTreeMap<u32, u8> = (URL..URL + 0x100).map(|at| (at, 0)).collect();
+    memory.extend((URL..).zip(url.bytes()));
+    memory.extend((PARTS..PARTS + 60).map(|at| (at, 0)));
+    memory.extend((BUFFERS..BUFFERS + 6 * 0x100).map(|at| (at, 0xee)));
+    let mut put = |at: u32, value: u32| memory.extend((at..).zip(value.to_le_bytes()));
+    put(PARTS, 60);
+    for ((offset, index), room) in [4, 16, 28, 36, 44, 52].into_iter().zip(0..).zip(rooms) {
+        let (pointer, length) = match room {
+            0 => (0, 0),
+            1 => (0, 1),
+            room => (BUFFERS + index * 0x100, room),
+        };
+        put(PARTS + offset, pointer);
+        put(PARTS + offset + 4, length);
+    }
+    memory
+}
+
+proptest! {
+    /// 失敗しても成功しても、A の関数は URL と構造体とバッファの外を触らず、バッファは言った文字の数を超えて書かない。
+    #[test]
+    fn a_call_stays_inside_what_the_caller_gave(
+        url in "(http|https|ftp|file|news|x|)(:|://|:///)[a-z0-9:@/%?#\\[\\] .]{0,24}",
+        rooms in prop::array::uniform6(prop_oneof![Just(0_u32), Just(1), 2_u32..40]),
+        flags in prop_oneof![Just(0_u32), Just(0x1000_0000), Just(0x8000_0000)],
+    ) {
+        let mut memory = guest_with(&url, rooms);
+        let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
+        let call = Call { url: Va::new(URL), length: 0, flags, parts: Va::new(PARTS) };
+        let needed = scratch_size(&mut Guest::new(&mut memory, process), call, false);
+        let pointed = rooms.contains(&1) && rooms.iter().any(|&room| room >= 2) && flags != 0;
+        let size = u32::try_from(url.len()).map_err(|error| TestCaseError::fail(error.to_string()))?;
+        prop_assert_eq!(needed, Ok(pointed.then(|| size.saturating_add(1))));
+        let scratch = pointed.then(|| Va::new(0x5000));
+        memory.extend((0x5000..0x5100).map(|at| (at, 0)));
+        let before: Vec<u32> = memory.keys().copied().collect();
+        let answer = crack_url(Guest::new(&mut memory, process), call, false, scratch);
+        prop_assert!(answer.is_ok());
+        prop_assert_eq!(memory.keys().copied().collect::<Vec<_>>(), before);
+        for (index, room) in (0..6).zip(rooms) {
+            let past: Vec<u8> = (BUFFERS + index * 0x100 + room.max(1)..BUFFERS + index * 0x100 + 0x100).filter_map(|at| memory.get(&at).copied()).collect();
+            prop_assert!(past.iter().all(|&byte| byte == 0xee));
+        }
+    }
+
+    /// NULL と W の呼び出しは、呼んだ側の URL の外の入れ物を求めない。NULL は ERROR_INVALID_PARAMETER。
+    #[test]
+    fn null_and_wide_calls_need_no_scratch(flags in any::<u32>(), wide in any::<bool>()) {
+        let mut memory = guest_with("http://h/", [1, 9, 9, 9, 9, 9]);
+        let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
+        let call = Call { url: Va::new(0), length: 0, flags, parts: Va::new(PARTS) };
+        prop_assert_eq!(scratch_size(&mut Guest::new(&mut memory, process), call, wide), Ok(None));
+        let answer = crack_url(Guest::new(&mut memory, process), call, wide, None);
+        prop_assert_eq!(answer.map(|answer| answer.error), Ok(Some(WinError::INVALID_PARAMETER)));
     }
 }
