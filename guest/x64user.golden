@@ -59,6 +59,7 @@ to_ascii=0x00000001
 char=0x00000061
 alpha=0x00000002
 double_click=0x000001f4
+caret_blink=0x00000212
 got=0x00000001
 got_message=0x00000400
 got_time=0x00000001

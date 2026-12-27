@@ -54,6 +54,8 @@ static const char *const names[] = {
     "ext-ms-win-kernel32-package-current-l1-1-0",
     "ext-ms-win-ntuser-dialogbox-l1-1-0",
     "ext-ms-win-ntuser-windowstation-l1-1-0",
+    "shcore",
+    "shcore.dll",
     "nosuch-sake-module",
 };
 

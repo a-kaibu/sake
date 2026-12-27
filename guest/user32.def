@@ -135,6 +135,7 @@ GetDlgItem@8
 GetDlgItemInt@16
 GetDlgItemTextA@16
 GetDlgItemTextW@16
+GetCaretBlinkTime@0
 GetDoubleClickTime@0
 GetFocus@0
 GetForegroundWindow@0

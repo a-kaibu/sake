@@ -12624,6 +12624,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64spi"
+about = "x64 の SystemParametersInfoA と SystemParametersInfoW のゲスト (`guest/x64spi.c`、Notepad++)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "spifirstw"
 about = "プロセスで最初の user32 の関数として SystemParametersInfoW を呼ぶゲスト (`guest/spifirstw.c`)。"
 golden = true

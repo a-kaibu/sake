@@ -46,8 +46,8 @@ use sake::win::{Reply, state};
 
 /// SystemParametersInfoA と SystemParametersInfoW。
 pub static APIS: [Api; 2] = [
-    row!(User32, "SystemParametersInfoA", system_parameters_info_a, crate::frame::FirstUse::SharesMetrics, loads Metrics),
-    row!(User32, "SystemParametersInfoW", system_parameters_info_w, crate::frame::FirstUse::SharesMetrics, loads Metrics),
+    row!(User32, "SystemParametersInfoA", portable system_parameters_info_a, crate::frame::FirstUse::SharesMetrics, loads Metrics),
+    row!(User32, "SystemParametersInfoW", portable system_parameters_info_w, crate::frame::FirstUse::SharesMetrics, loads Metrics),
 ];
 
 /// 呼ばれた版の名前 (理由の報告に使う)。
