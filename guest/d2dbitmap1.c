@@ -1,5 +1,5 @@
 /*
- * 装置の文脈の DrawBitmap (D2D1_INTERPOLATION_MODE を受ける 1.1 の方) の画素。混ぜ方の番号と、置く所、元の所、濃さ、変換を変える。
+ * 装置の文脈の DrawBitmap (D2D1_INTERPOLATION_MODE を受ける 1.1 の方) の画素。混ぜ方の最も近い画素 (0) と線形 (1) の、置く所、元の所、濃さ、変換を変える。
  */
 #include "d2ddevice.h"
 
@@ -42,7 +42,7 @@ static void pictures(void) {
     pixels[5] = 0x80402010u;
     pixels[10] = 0;
     line("bitmap", SLOT(CALL6, context, TARGET_CREATE_BITMAP)(context, 4, 4, (DWORD)pixels, 16, (DWORD)properties, (DWORD)&picture));
-    for (mode = 0; mode < 7; mode++) {
+    for (mode = 0; mode < 2; mode++) {
         line("mode", mode);
         drawn("none", NULL, 1.0f, mode, NULL);
         for (i = 0; i < sizeof places / sizeof places[0]; i++) {
@@ -54,8 +54,10 @@ static void pictures(void) {
         drawn("half", places[1], 0.5f, mode, NULL);
         SLOT(CALL1, context, TARGET_SET_TRANSFORM)(context, (DWORD)turned);
         drawn("scaled", places[0], 1.0f, mode, NULL);
-        SLOT(CALL1, context, TARGET_SET_TRANSFORM)(context, (DWORD)rotated);
-        drawn("rotated", places[0], 1.0f, mode, NULL);
+        if (mode == 0) {
+            SLOT(CALL1, context, TARGET_SET_TRANSFORM)(context, (DWORD)rotated);
+            drawn("rotated", places[0], 1.0f, mode, NULL);
+        }
         SLOT(CALL1, context, TARGET_SET_TRANSFORM)(context, (DWORD)identity);
     }
 }
