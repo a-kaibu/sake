@@ -525,3 +525,12 @@ user32	GetMessageW	notminusone	-
 user32	PeekMessageW	nonzero	-
 user32	TranslateAcceleratorW	-	-
 user32	TranslateMessage	-	-
+user32	PostMessageA	-	-
+user32	PostMessageW	-	-
+user32	RegisterClassA	-	-
+user32	RegisterClassExW	-	-
+user32	RegisterClassW	-	-
+user32	SendMessageA	-	-
+user32	SendMessageW	-	-
+user32	DefWindowProcA	-	-
+user32	DefWindowProcW	-	-

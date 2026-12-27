@@ -156,7 +156,7 @@ pub(crate) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, command): (Hwnd, S
     }
     let window = own_window(ctx, API, hwnd.0)?;
     let framed = window.window != window.client();
-    let again = command.0 == SW_SHOW || command.0 == SW_SHOWDEFAULT && framed && window.menu.is_none();
+    let again = command.0 == SW_SHOW || command.0 == SW_SHOWDEFAULT && framed && !ctx.dll().bars.has(hwnd);
     if again && !window.visible() && ctx.dll().desktop.activation.active() == Some(hwnd) {
         return show_active(ctx, hwnd);
     }
@@ -299,7 +299,7 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
         return super::maximize::popup(ctx, handle, owner);
     }
     let (width, height) = window.window.size();
-    let shape = framed_show(Framed { menu: window.menu.is_some(), size_pending: window.size_pending, empty: width == 0 && height == 0 });
+    let shape = framed_show(Framed { menu: ctx.dll().bars.has(handle), size_pending: window.size_pending, empty: width == 0 && height == 0 });
     if window.visible() && command == SW_SHOWNORMAL && ctx.dll().desktop.activation.focused() && ctx.dll().desktop.activation.active() == Some(handle) {
         return Ok(Reply::Return(WAS_VISIBLE));
     }
@@ -311,7 +311,7 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     if !ctx.dll().desktop.activation.other_app_front() {
         return Err(unsupported(API, User32Case::ShowFramedForegroundElsewhere));
     }
-    let menu_bar = window.menu.is_some();
+    let menu_bar = ctx.dll().bars.has(handle);
     let size_pending = window.size_pending;
     let client = window.client();
     if let Some(window) = ctx.dll_mut().windows.get_mut(handle) {
@@ -428,16 +428,16 @@ pub(crate) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (msg,): (MsgAt,)) -
 #[flux_rs::spec(fn(&mut Ctx<User>, Message) -> Result<u32, End>)]
 pub(crate) fn translate(ctx: &mut Ctx<'_, '_, User>, typed @ Message { message, .. }: Message) -> Result<u32, End> {
     const API: &str = "TranslateMessage";
-    let wparam = crate::message::words(API, typed)?.wparam;
     let at = ctx.at();
     match message {
         WM_KEYUP => return Ok(TRUE),
         // Alt だけの押し離しは文字にならず、TRUE (guest/menubar.golden)。
-        WM_SYSKEYDOWN | WM_SYSKEYUP if wparam == u32::from(VK_MENU.0) => return Ok(TRUE),
+        WM_SYSKEYDOWN | WM_SYSKEYUP if typed.wparam == u64::from(VK_MENU.0) => return Ok(TRUE),
         WM_SYSKEYDOWN | WM_SYSKEYUP => return Err(unsupported(API, User32Case::SysKeyMessage)),
         WM_KEYDOWN => {}
         _ => return Ok(FALSE),
     }
+    let wparam = crate::message::words(API, typed)?.wparam;
     crate::msg::ensure_queue_in(ctx, at.thread)?;
     let queue = crate::msg::queue(ctx.dll_mut(), at.thread)?;
     let unit = if wparam == u32::from(VK_PACKET.0) {

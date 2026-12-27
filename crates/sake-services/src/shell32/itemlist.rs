@@ -83,6 +83,7 @@ fn locate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, csidl: u32, out: Va
     let shown = shown_of(folder, number == NETWORK, &documents);
     let bytes = encode(&items(shown)).ok_or(unsupported(api, Shell32Case::HeapExhausted))?;
     give(ctx, api, &bytes, out)?;
+    ctx.dll_mut().namespace.load();
     let first = first_located(&mut ctx.dll_mut().located, number);
     let creating = flags == CREATE;
     if let Some(folder) = folder {

@@ -73,7 +73,7 @@ pub fn show(ctx: &mut Ctx<'_, '_, User>, screen: Hwnd, picture: &Rc<Frame>) -> R
         return Ok(());
     }
     surfaces.cover(screen, |row, left, pixels| picture.bgrx_row(sake_mpeg1::Start { row, left }, pixels)).ok_or(state("映すウィンドウの親が無い"))?;
-    surfaces.present(env, screen);
+    surfaces.present(&mut env.viewer(), screen);
     Ok(())
 }
 

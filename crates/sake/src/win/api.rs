@@ -74,6 +74,8 @@ pub struct Api {
     pub name: &'static str,
     /// 引数の数 (stdcall で呼び出し先が捨てる 4 バイトの数)。
     pub args: u8,
+    /// x64 の呼び出しのスロットの数。64 ビットの整数の引数があると `args` より少ない。
+    pub wide_args: u8,
     /// 処理。
     pub call: Handler,
     /// 呼ぶと Windows が DLL を読み込む動作。
@@ -119,7 +121,7 @@ pub struct At {
 /// 表の一行を作る。
 ///
 /// 引数の数は処理の関数の引数の配列の長さから決める (表に数を書かない)。呼ぶと Windows が DLL を読み込む関数の行は、終わりに `loads <動作>`
-/// を書く ([`crate::win::companions::Deed`]。docs/measured/psapi.md)。user32 の行は、user32 の crate の `row` で作る。
+/// を書く ([`crate::win::companions::Deed`]。docs/measured/psapi.md)。32bit からしか呼べない DLL の切り出した処理は `narrow pure(..)`。user32 の行は、user32 の crate の `row` で作る。
 #[macro_export]
 macro_rules! api {
     ($dll:ident, $name:literal, pure($view:expr) $handler:expr $(, loads $deed:ident)?) => {
@@ -127,6 +129,7 @@ macro_rules! api {
             module: $crate::win::api::Dll::$dll,
             name: $name,
             args: $crate::win::step::args_of($handler),
+            wide_args: $crate::win::step::wide_args_of($handler),
             call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::step::plain(|ctx, args| $handler($view(ctx), args), loans, (win, env), call)),
             deeds: $crate::win::companions::deeds!($($deed)?),
             widths: $crate::win::api::Widths::Both,
@@ -139,11 +142,12 @@ macro_rules! api {
             module: $crate::win::api::Dll::$dll,
             name: $name,
             args: <<$operation as $crate::win::step::Operation>::Args as $crate::win::portable::PortableArgs>::ARGS,
+            wide_args: <<$operation as $crate::win::step::Operation>::Args as $crate::win::portable::PortableArgs>::WIDE_ARGS,
             call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::step::begin::<_, $operation>($view, loans, (win, env), call)),
             deeds: $crate::win::companions::deeds!($($deed)?),
             widths: $crate::win::api::Widths::Both,
             classes: <<$operation as $crate::win::step::Operation>::Args as $crate::win::portable::PortableArgs>::classes,
-            resume: $crate::win::step::Resumer::new(|loans, process, at, resume, returned| $crate::win::step::proceed::<_, $operation>($view, loans, process, at, resume, returned), $crate::win::step::Kept::read::<<$operation as $crate::win::step::Operation>::Next>),
+            resume: $crate::win::step::Resumer::new(|loans, process, at, resume, arrived| $crate::win::step::proceed::<_, $operation>($view, loans, process, at, resume, arrived), $crate::win::step::Kept::read::<<$operation as $crate::win::step::Operation>::Next>),
         }
     };
     ($dll:ident, $name:literal, portable $handler:expr $(, loads $deed:ident)?) => {
@@ -151,6 +155,7 @@ macro_rules! api {
             module: $crate::win::api::Dll::$dll,
             name: $name,
             args: $crate::win::portable::args_of(&$handler),
+            wide_args: $crate::win::portable::wide_args_of(&$handler),
             call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::portable::dispatch($handler, loans, (win, env), call)),
             deeds: $crate::win::companions::deeds!($($deed)?),
             widths: $crate::win::api::Widths::Both,
@@ -161,11 +166,15 @@ macro_rules! api {
     ($dll:ident, $name:literal, wide $handler:expr $(, loads $deed:ident)?) => {
         $crate::win::api::Api { widths: $crate::win::api::Widths::Wide, ..$crate::win::api::api!($dll, $name, portable $handler $(, loads $deed)?) }
     };
+    ($dll:ident, $name:literal, narrow pure($view:expr) $handler:expr) => {
+        $crate::win::api::Api { widths: $crate::win::api::Widths::Narrow, classes: ::std::vec::Vec::new, ..$crate::win::api::api!($dll, $name, pure($view) $handler) }
+    };
     ($dll:ident, $name:literal, $handler:expr $(, loads $deed:ident)?) => {
         $crate::win::api::Api {
             module: $crate::win::api::Dll::$dll,
             name: $name,
             args: $crate::win::ctx::args_of(&$handler),
+            wide_args: $crate::win::ctx::args_of(&$handler),
             call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::ctx::dispatch($handler, loans, (win, env), call)),
             deeds: $crate::win::companions::deeds!($($deed)?),
             widths: $crate::win::api::Widths::Narrow,

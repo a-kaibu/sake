@@ -19,11 +19,20 @@ use sake_imagehlp_core::cert::Wanted;
 use crate::imagehlp::Imagehlp;
 use crate::imagehlp::cases::ImagehlpCase;
 
-pub(super) use flow::READS;
+pub(super) use flow::{READS, refused};
 pub use job::Job;
 
-use flow::{refused, start};
+use flow::start;
 use job::Call;
+
+/// ImageGetDigestStream の読み込みを出して待たせる。
+///
+/// # 契約
+/// - 拒む: [`start`] の拒むもの
+/// - 後: 読み終えた中身を [`crate::imagehlp::digest::begin`] に渡す @test(sake::guests imagedigest::the_default_host_matches_windows)
+pub(super) fn start_digest(ctx: &mut Ctx<'_, '_, Imagehlp>, file: Handle, level: u32, sink: u32, handle: u32) -> Result<Reply, End> {
+    start(ctx, "ImageGetDigestStream", file, Call::Digest { level, sink, handle })
+}
 
 /// 証明書の関数。
 pub static APIS: [Api; 5] = [

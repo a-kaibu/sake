@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use sake_ci::{broken, flux};
+use sake_ci::{again::Again, broken, flux};
 use sake_ci::map::{ARTIFACT, Map, Test, latest};
 use sake_ci::pick::Choice;
 use sake_ci::proof::{self, CProof, Proof};
@@ -97,7 +97,7 @@ pub fn tests(base: Option<&str>, share: Share) -> Result<bool, String> {
             if documents.iter().any(|name| name == "--package=sake") {
                 documents.push("--features=sake/unit".to_owned());
             }
-            (suite::select(&change, map()?.as_ref(), &git::repo()?)?, documents)
+            (Again::parsed(&std::env::var("SAKE_AGAIN").unwrap_or_default()).tests_added(suite::select(&change, map()?.as_ref(), &git::repo()?)?), documents)
         }
     };
     let batches = match &chosen {

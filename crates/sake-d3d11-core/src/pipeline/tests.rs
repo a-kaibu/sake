@@ -125,6 +125,17 @@ proptest! {
         follow(calls)?;
     }
 
+    /// 書く先の口のどれかが付くと、書かないとは言えなくなる。
+    #[test]
+    fn a_pipeline_writes_only_through_its_outputs(at in 0..TARGETS, writes in any::<bool>()) {
+        let mut pipeline: Pipeline<u32> = Pipeline::default();
+        prop_assert!(pipeline.writes_nothing());
+        let slot = if writes { Slot::Target(at) } else { Slot::Vertex(at) };
+        let Exchange { .. } = pipeline.exchange(slot, Some(1));
+        prop_assert_eq!(pipeline.writes_nothing(), !writes);
+        prop_assert_eq!(pipeline.bound(), vec![(slot, 1)]);
+    }
+
     /// 範囲は、16 個ずつの組の数で、4096 個までのときだけ受ける。
     #[test]
     fn ranges_come_in_sixteens(first in any::<u32>(), count in prop_oneof![0u32..5000, any::<u32>()], aligned in any::<bool>()) {

@@ -16,7 +16,7 @@ pub struct Posted {
     /// 番号。
     pub message: u32,
     /// lParam。
-    pub lparam: u32,
+    pub lparam: u64,
 }
 
 /// 投函するメッセージの pt。
@@ -26,7 +26,7 @@ pub struct Posted {
 #[must_use]
 pub fn point(posted: Posted, cursor: Point<i32>) -> Point<i32> {
     if MOUSE.contains(&posted.message) {
-        let [a, b, c, d] = posted.lparam.to_le_bytes();
+        let [a, b, c, d, ..] = posted.lparam.to_le_bytes();
         Point { x: i16::from_le_bytes([a, b]).into(), y: i16::from_le_bytes([c, d]).into() }
     } else {
         cursor

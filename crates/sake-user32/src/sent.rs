@@ -36,7 +36,7 @@ use sake::win::{Env, Reply, state};
 
 /// 送ったメッセージの関数。
 pub static APIS: [Api; 3] = [
-    row!(User32, "InSendMessage", in_send_message),
+    row!(User32, "InSendMessage", pure(replying) sake_user32_core::queue::calls::in_send_message),
     row!(User32, "InSendMessageEx", in_send_message_ex),
     row!(User32, "ReplyMessage", reply_message),
 ];
@@ -192,7 +192,7 @@ pub(crate) fn thread_exited(user: &mut User, env: &mut Env<'_>, thread: ThreadId
     for step in queue.incoming() {
         match step {
             Step::Send(Send { check: Check::Reply(sender), .. }) => senders.push(*sender),
-            Step::Send(_) | Step::Focus(_) | Step::FocusIfNone(_) | Step::FocusActivated(_) | Step::FocusBeforePaint(_) | Step::Unfocus | Step::DropFocus | Step::CarryShown(_) | Step::SameClient { .. } | Step::AskIcons(_) | Step::Accelerate(_, _) | Step::Dialog { .. } | Step::List { .. } | Step::Finish(_) | Step::Repaint(_) | Step::Paint(_) | Step::Painted(_) | Step::Effect(_) | Step::Quiet(_) | Step::Succeed | Step::Error(_) | Step::LoadCaption | Step::Derived { .. } | Step::Deferred(_) | Step::Postpone(_) | Step::Commit(_) | Step::Reframe(_) | Step::ShowAsync { .. } => {}
+            Step::Send(_) | Step::Focus(_) | Step::FocusIfNone(_) | Step::FocusActivated(_) | Step::FocusBeforePaint(_) | Step::Unfocus | Step::DropFocus | Step::CarryShown(_) | Step::SameClient { .. } | Step::AskIcons(_) | Step::Accelerate(_, _) | Step::Dialog { .. } | Step::List { .. } | Step::Tab { .. } | Step::Finish(_) | Step::Repaint(_) | Step::Paint(_) | Step::Painted(_) | Step::Effect(_) | Step::Quiet(_) | Step::Succeed | Step::Error(_) | Step::LoadCaption | Step::Derived { .. } | Step::Owner { .. } | Step::Deferred(_) | Step::Postpone(_) | Step::Commit(_) | Step::Reframe(_) | Step::ShowAsync { .. } => {}
         }
     }
     for sender in senders {
@@ -201,16 +201,13 @@ pub(crate) fn thread_exited(user: &mut User, env: &mut Env<'_>, thread: ThreadId
     Ok(())
 }
 
-/// `InSendMessage()`。
+/// 呼んだスレッドが、別のスレッドから送られたメッセージを手続きで処理している最中か。
 ///
 /// # 契約
-/// - 後: 呼び出したスレッドが別のスレッドから送られたメッセージを手続きで処理している間は TRUE、他は FALSE。最後のエラーは
-///   変えない (guest/childproc.golden の proc.*) @test(sake::guests childproc::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, ()) -> Result<Reply, End>)]
-fn in_send_message(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
+/// - 後: 手続きへ渡し始めて降ろしていない送り手があれば真 (guest/childproc.golden の proc.*) @test(sake::guests childproc::the_default_host_matches_windows)
+fn replying(ctx: &Ctx<'_, '_, User>) -> bool {
     let thread = ctx.thread();
-    let replying = ctx.dll().queues.get(&thread).is_some_and(|queue| queue.replying.active());
-    Ok(Reply::Return(if replying { TRUE } else { FALSE }))
+    ctx.dll().queues.get(&thread).is_some_and(|queue| queue.replying.active())
 }
 
 /// 別のスレッド `receiver` のウィンドウ `hwnd` へ、答えを待たずに送る (SendNotifyMessageA)。

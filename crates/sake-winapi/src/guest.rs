@@ -2,7 +2,7 @@
 
 use kome::ProcessId;
 pub use sake_isa::{Access, Cause, MemFault};
-pub use sake_mem::guest::Va;
+pub use sake_mem::guest::{Ptr, Va};
 use sake_ordered::BTreeMap;
 
 use crate::step::Halt;
@@ -52,6 +52,15 @@ impl<'a> Guest<'a> {
         let mut bytes = [0; N];
         self.memory.load(self.process, at, &mut bytes)?;
         Ok(bytes)
+    }
+
+    /// `at` から `into` の長さだけ読む。
+    ///
+    /// # Errors
+    ///
+    /// 触れられなければ [`Halt::Fault`]。
+    pub fn read_into(&mut self, at: Va, into: &mut [u8]) -> Result<(), Halt> {
+        self.memory.load(self.process, at, into)
     }
 
     /// `at` の 0 で終わるバイトの並びを、0 を含めずに読む。`limit` バイトまでに 0 が無ければ `None`。

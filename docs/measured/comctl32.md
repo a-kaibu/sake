@@ -56,6 +56,13 @@ comctl32 5.82 の SysTabControl32 を引き継いだ、隠れた親の中のウ�
 - TCM_GETITEM は、文字を渡した長さに切って終わりの 0 を足し、状態の欄を 0 にする。
 - TCM_ADJUSTRECT は、左右と下を 4、上を tmHeight + 9 だけ縮める。
 
+## UninitializeFlatSB (guest/flatuninit・flatuninit6 の golden、CI の Windows、2026-12-27)
+
+- 版 6 は、NULL でも、初期化の前でも後でも、アプリが手続きを差し替えた後でも S_OK で、何もしない。
+- 版 5.82 は、スクロールバーの様式の無いウィンドウでは S_FALSE を返し、差し替えた手続きを戻す。アプリがその上に手続きを差し替えていれば手続きは残し、次の InitializeFlatSB はもう差し替えない。最後のエラーは変えない。
+- 版 5.82 のスクロールバーの様式のあるウィンドウは、InitializeFlatSB が SetWindowPos (NOSIZE・NOMOVE・NOZORDER・NOACTIVATE・FRAMECHANGED) で枠を計算し直し、手続きは WM_NCCALCSIZE の間その様式を外して渡して、戻して wParam 0 でもう一度渡す。UninitializeFlatSB は手続きを戻して同じ SetWindowPos を送り S_OK を返す。sake はこの形のウィンドウの InitializeFlatSB を拒む。
+- 版 5.82 の性質か範囲を置いた後の UninitializeFlatSB は、内部の様式を足して計算し直すことがある。sake は拒む。
+
 ## 版 5.82 の平らなスクロールバー (guest/flatform.golden、CI の Windows Server 2025、2026-12-22、体験版 9ecf)
 
 - 版 6 の manifest が無い実行ファイルの InitializeFlatSB は、ウィンドウの手続きを差し替えて TRUE を返す。無いウィンドウは
@@ -105,3 +112,22 @@ comctl32 5.82 の SysTabControl32 を引き継いだ、隠れた親の中のウ�
 - 16 色の並びは、背景の色があってもそのまま写す。足した後の ImageList_Add は、並びに初めて足すときの ERROR_INVALID_HANDLE にしない。
 - 背景の色のある他の並びへは、上の 8 ビットのある色の面は掛けた色を背景に重ね (マスクは色に使わないがマスクの帯へは写す)、無い面は透ける画素が背景と色の排他的論理和になる。
 - ImageList_SetBkColor(CLR_NONE) は、透ける画素の色だけを 0 にし、上の 8 ビットは残す。
+
+## ToolbarWindow32 の作成と大きさ (guest/toolbar.golden・toolbar6.golden)
+
+7-Zip File Manager の使い方 (CreateWindowExW で 0x50000B00、TB_BUTTONSTRUCTSIZE、TB_SETIMAGELIST、TB_ADDBUTTONSW、TB_AUTOSIZE) を、版 5.82 と版 6 の manifest のプロセスで測った。
+
+- 作成は親に WM_NOTIFYFORMAT (NF_QUERY) と WM_PARENTNOTIFY を送る。CCS_TOP を足し、TBSTYLE_FLAT なら TBSTYLE_TRANSPARENT (0x8000) も足す。
+- クラスの様式は 0x4008 (CS_GLOBALCLASS | CS_DBLCLKS)。
+- ボタンの幅は画像の幅と一番広い文字の幅の大きい方に 7、高さは画像の高さに 6 と、文字があれば文字の高さに 1 を足す。TB_GETPADDING は 0x00060007。画像の並びが無ければ画像は 16x16。区切りの幅は 8。
+- CCS_NORESIZE の無い帯は親の幅に広がり、高さは作成と TB_ADDBUTTONSW の後は画像だけの高さ + 4、TB_AUTOSIZE の後は文字も数えた高さ + 4。TB_SETIMAGELIST は大きさを変えない。
+- CCS_NODIVIDER の無い帯は上の 2 画素が非クライアントで、窓の高さはその分だけ大きい。
+- 版 5.82 の TBSTYLE_FLAT の無い帯のボタンは上を 2 あける (版 6 はあけない)。
+
+## CreateToolbarEx (guest/toolbarex.golden・toolbarex6.golden)
+
+7-Zip File Manager の呼び方 (HINST_COMMCTRL の IDB_VIEW_SMALL_COLOR、一つのボタン、大きさ 0) と IDB_STD_SMALL_COLOR を測った。
+
+- 幅 100・高さ 30 で ToolbarWindow32 を作る。CCS_NORESIZE の帯はこの大きさのまま、他は親の幅と高さ 28 (16x16 の画像 + 6 + 4 + 仕切り線 2) になる。
+- ボタンは 16x16 の画像の大きさ (23x22)。画像の並びには IDB_VIEW_SMALL_COLOR で 12、IDB_STD_SMALL_COLOR で 15 の画像が入り、nBitmaps には依らない。画像の画素は Windows の絵なので、sake は持たず、TB_GETIMAGELIST を拒む。
+- TB_GETBUTTON は渡した TBBUTTON を返す。

@@ -19,6 +19,7 @@ pub mod held;
 pub mod hint;
 pub mod format;
 pub mod frame;
+pub mod framebuffer;
 pub mod glu;
 pub mod image;
 pub mod light;

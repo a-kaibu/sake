@@ -1,0 +1,5 @@
+LIBRARY wininet.dll
+EXPORTS
+InternetGetConnectedState@8
+InternetCrackUrlA@16
+InternetCrackUrlW@16

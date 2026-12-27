@@ -19,6 +19,7 @@ mod draw;
 mod features;
 mod formats;
 mod input;
+pub(crate) mod keyed;
 mod linkage;
 mod map;
 pub(crate) mod multithread;
@@ -28,6 +29,7 @@ mod resolve;
 pub(crate) mod resource;
 mod shader;
 mod shrink;
+pub(crate) mod sharing;
 mod subres;
 pub(crate) mod states;
 pub(crate) mod store;
@@ -97,6 +99,9 @@ pub(crate) enum Kind {
     /// ID3DDeviceContextState。
     #[save(12)]
     ContextState(#[save(1)] Box<Stored<Id>>),
+    /// OpenSharedResource で開いた資源。
+    #[save(13)]
+    Opened(#[save(1)] self::sharing::Opened),
 }
 
 impl Kind {
@@ -118,6 +123,7 @@ impl Kind {
                 Dimensions::Plane => Shape::Planes,
                 Dimensions::Volume => Shape::Volume,
             },
+            Kind::Opened(opened) => opened.shape(),
             Kind::View(view) => Shape::View(view.role, false),
             Kind::State(state) => Shape::State(state.class),
             Kind::Query(query) => Shape::Query { predicate: query.predicate(), legacy: query.kind <= 7 },
@@ -137,6 +143,7 @@ impl Kind {
         match self {
             Kind::Context(_) | Kind::Deferred(_) => &vtables::ID3D11DEVICECONTEXT2,
             Kind::List(_) => &vtables::ID3D11COMMANDLIST,
+            Kind::Opened(opened) => opened.interface(),
             Kind::Resource(resource) => match resource.shape {
                 Dimensions::Buffer => &vtables::ID3D11BUFFER,
                 Dimensions::Line => &vtables::ID3D11TEXTURE1D,
@@ -177,7 +184,7 @@ impl Kind {
             Kind::ContextState(stored) => stored.pipeline.all(),
             Kind::Deferred(deferred) => deferred.holding(),
             Kind::List(commands) => commands.iter().flat_map(Command::objects).collect(),
-            Kind::Resource(_) | Kind::View(_) | Kind::State(_) | Kind::Query(_) | Kind::Shader(_) | Kind::Layout(_) | Kind::Linkage(_) | Kind::Instance(..) => Vec::new(),
+            Kind::Resource(_) | Kind::View(_) | Kind::State(_) | Kind::Query(_) | Kind::Shader(_) | Kind::Layout(_) | Kind::Linkage(_) | Kind::Instance(..) | Kind::Opened(_) => Vec::new(),
         }
     }
 }

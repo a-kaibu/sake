@@ -6,10 +6,10 @@
 //! 書けない。
 
 pub mod abi;
+mod viewer;
 
 use sake_kernel32_core::memory::regions::page_of;
 use sake_ordered::BTreeMap;
-
 use kome::{BackingId, BackingOffset, GuestRange, IoId, Kernel, MapGen, MapSource, ProcessId, Prot, Resource};
 use sake_guestmem::region::Region;
 

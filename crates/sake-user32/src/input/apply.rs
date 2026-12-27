@@ -148,7 +148,7 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
                 window.ex_style = value;
             }
         }
-        Effect::Present(hwnd) => surfaces.present(env, hwnd),
+        Effect::Present(hwnd) => surfaces.present(&mut env.viewer(), hwnd),
         Effect::Default { hwnd, default } => control::button::set_default(user, hwnd, default)?,
         Effect::Slide(hwnd) => moving::slide(user, surfaces, hwnd)?,
         Effect::Expose(hwnd) => {

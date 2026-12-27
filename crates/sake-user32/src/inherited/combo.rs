@@ -79,8 +79,8 @@ pub struct Combo {
 /// - 後: 上の列 @test(sake::guests qlieconf6::the_default_host_matches_windows) @test(sake::guests combotitle::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Holder, u32) -> Result<Reply, End>)]
 fn themed_nccreate(ctx: &mut Ctx<'_, '_, User>, holder: Holder, lparam: u32) -> Result<Reply, End> {
-    let [_, _, _, _, _, _, _, _, style, _, _, _] = match ctx.read_or_raise::<[u32; 12]>(Va::new(lparam))? {
-        Ok(fields) => fields,
+    let style = match crate::controls::create_style(ctx, lparam)? {
+        Ok(style) => style,
         Err(reply) => return Ok(reply),
     };
     if !measured_style(style, MEASURED | WS_VSCROLL) {
@@ -120,7 +120,7 @@ pub(super) const fn choose(count: u32, selected: Option<u32>, index: u32) -> (u3
 fn state_of(user: &mut User, holder: Holder) -> Result<&mut Combo, End> {
     match user.inherited.get_mut(&holder.hwnd) {
         Some(Inherited::Combo(combo)) => Ok(combo),
-        Some(Inherited::Tab(_) | Inherited::List(_)) | None => Err(unsupported(API, User32Case::DerivedControlState)),
+        Some(Inherited::Tab(_) | Inherited::List(_) | Inherited::Wide) | None => Err(unsupported(API, User32Case::DerivedControlState)),
     }
 }
 

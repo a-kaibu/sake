@@ -1,29 +1,16 @@
-//! 待機 (kernel32 の WaitForSingleObject・WaitForSingleObjectEx)。
-//!
-//! 警告可能な待ちは、積まれた APC を [`super::apc::listen`] が配ってから始める。積まれた APC が無ければ、警告可能でない待ちと
-//! 同じ答えになる (Windows 実機: guest/waittimer.golden の ex_*)。
+//! 待つハンドルの中身 (kernel32 の待つ関数は [`sake_kernel32_core::wait::calls`])。
 
-use kome::{Deadline, Instant};
 
-use crate::win::ticks::Periods;
+use kome::{Deadline, Instant, Kernel, ObjectId, ProcessId, ThreadId};
+pub use sake_kernel32_core::wait::calls::deadline_after;
+use sake_kernel32_core::sync::EndKey;
+use sake_kernel32_core::handles::FileKey;
+use sake_kernel32_core::wait::handles::{Ends, Outside};
+use sake_kernel32_core::wait::signals::Signals;
 
-use crate::win::error::INFINITE;
+use crate::win::{Core, Env};
 
-/// 今から `millis` ミリ秒の待ちの期限 (INFINITE なら無し)。0 は今 (待たずに確かめるだけ)、他は時計の割り込みで
-/// 解ける ([`Periods::wake_after`]、Windows 実機: guest/sleepgrid.golden)。
-///
-/// # 契約
-/// - 後: INFINITE なら `Deadline::Never`、0 なら今、他は今から `millis` ミリ秒の後の最初の時計の割り込み @test(sake::guests sleepgrid::the_default_host_matches_windows)
-#[must_use]
-pub fn deadline_after(periods: &Periods, now: Instant, millis: u32) -> Deadline {
-    match millis {
-        INFINITE => Deadline::Never,
-        0 => Deadline::At(now),
-        _ => Deadline::At(periods.wake_after(now, millis)),
-    }
-}
-
-impl crate::win::Core {
+impl Core {
     /// 時刻 `now` から `millis` ミリ秒の待ちの期限 ([`deadline_after`])。
     #[must_use]
     pub fn deadline(&self, now: Instant, millis: u32) -> Deadline {
@@ -31,3 +18,28 @@ impl crate::win::Core {
     }
 }
 
+impl Outside for Core {
+    fn exit_of(&self, id: u32) -> Option<ObjectId> {
+        self.records.exit(id)
+    }
+
+    fn number_of(&self, thread: ThreadId) -> Option<u32> {
+        self.threads.get(&thread).map(|state| state.id)
+    }
+
+    fn signal_of(&self, file: FileKey) -> Option<ObjectId> {
+        self.asyncs.get(&file).map(|open| open.signal)
+    }
+}
+
+impl Ends for super::pipe::Pipes {
+    fn lamp_of(&self, end: EndKey, process: ProcessId) -> Option<ObjectId> {
+        self.waited(end, process)
+    }
+}
+
+impl Signals for Env<'_> {
+    fn kernel(&mut self) -> &mut Kernel {
+        self.kernel
+    }
+}

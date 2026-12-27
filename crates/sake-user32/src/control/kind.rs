@@ -1,0 +1,192 @@
+//! コントロールの種類と、種類だけで決まる振る舞い。
+
+use sake_save::Save;
+use sake_user32_core::selection::Selection;
+use super::combo::List;
+use super::{ES_AUTOHSCROLL, Mouse, SS_NOTIFY, WS_EX_CLIENTEDGE, WS_EX_STATICEDGE};
+
+/// コントロールの種類ごとの状態。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub enum Kind {
+    /// 文字の Static (SS_LEFT・SS_CENTER・SS_RIGHT)。
+    #[save(1)]
+    TextStatic,
+    /// 像の Static (作るときは SS_BITMAP の像の無いもの)。
+    #[save(2)]
+    ImageStatic {
+        /// STM_SETIMAGE で替えたビットマップ (0 は無い)。
+        #[save(1)]
+        image: u32,
+    },
+    /// 刻んだ線の Static (SS_ETCHEDHORZ・SS_ETCHEDVERT)。
+    #[save(3)]
+    EtchedStatic {
+        /// 縦の線 (SS_ETCHEDVERT) か。
+        #[save(1)]
+        vertical: bool,
+    },
+    /// 枠の Static (SS_ETCHEDFRAME・SS_GRAYFRAME)。
+    #[save(4)]
+    FrameStatic,
+    /// 押しボタン。
+    #[save(5)]
+    PushButton {
+        /// 既定の押しボタン (BS_DEFPUSHBUTTON) か。
+        #[save(1)]
+        default: bool,
+    },
+    /// チェックボックス (BS_CHECKBOX・BS_AUTOCHECKBOX)。
+    #[save(6)]
+    CheckBox {
+        /// 押すと印を自分で替える (BS_AUTOCHECKBOX) か。
+        #[save(1)]
+        automatic: bool,
+        /// 印があるか。
+        #[save(2)]
+        checked: bool,
+    },
+    /// 組の枠 (BS_GROUPBOX)。
+    #[save(7)]
+    GroupBox,
+    /// Edit。
+    #[save(8)]
+    Edit {
+        /// 複数行 (ES_MULTILINE) か。
+        #[save(1)]
+        multiline: bool,
+        /// コンボボックスの中の Edit か。
+        #[save(2)]
+        in_combo: bool,
+        /// 選んだ文字の範囲。
+        #[save(3)]
+        selection: Selection,
+    },
+    /// CBS_DROPDOWN の ComboBox。
+    #[save(9)]
+    ComboBox {
+        /// 一覧。
+        #[save(1)]
+        list: Box<List>,
+        /// 開いた一覧の高さ (画素)。
+        #[save(2)]
+        dropped: i32,
+    },
+    /// msctls_progress32。
+    #[save(10)]
+    Progress {
+        /// 範囲の下端。
+        #[save(1)]
+        low: i32,
+        /// 範囲の上端。
+        #[save(2)]
+        high: i32,
+        /// 位置。
+        #[save(3)]
+        pos: i32,
+    },
+    /// RICHEDIT ([`super::richedit`])。
+    #[save(11)]
+    RichEdit {
+        /// 文字の数の上限 (EM_GETLIMITTEXT の答え)。
+        #[save(1)]
+        limit: u32,
+        /// 空の文字の全体を選んでいるか (他の選択は、いつも文字の終わりの空の選択)。
+        #[save(2)]
+        whole: bool,
+    },
+    /// MessageBoxA の本文 (複数行の Static)。
+    #[save(12)]
+    MessageText,
+    /// Common-Controls 6 の manifest のプロセスの msctls_progress32 (視覚スタイルの棒。[`crate::derived::progress`])。
+    #[save(13)]
+    ThemedProgress {
+        /// 棒の状態。
+        #[save(1)]
+        bar: Box<sake_user32_core::progress::Bar>,
+    },
+    /// 親が WM_DRAWITEM で描く押しボタン (BS_OWNERDRAW)。
+    #[save(14)]
+    OwnerButton,
+}
+
+impl Kind {
+    /// 様式 `style` の、見えるコントロールのマウスのメッセージの受け方 (Windows 実機 guest/ctlinput.golden の over.text・over.check、
+    /// 止めたものは stopping.up・over.stopped)。
+    ///
+    /// # 契約
+    /// - 後: 止めたものは飛ばされ、使えるボタンと縁の無い一行の Edit は受け、SS_NOTIFY の無い使える文字の Static と組の枠は通し、他は測っていない @kani(user_control_mouse) @test(sake::guests ctlinput::the_default_host_matches_windows)
+    #[must_use]
+    pub(crate) const fn mouse(&self, style: u32) -> Mouse {
+        if style & super::super::family::WS_DISABLED != 0 {
+            return Mouse::Stopped;
+        }
+        // 欄を分ける腕と条件を match に並べると、篩型の検査器が落ちる (docs/flux.md)。
+        if let Self::Edit { multiline: false, in_combo: false, .. } = self
+            && style & 0xFFFF & !ES_AUTOHSCROLL == 0
+        {
+            return Mouse::Takes;
+        }
+        match self {
+            Self::PushButton { .. } | Self::CheckBox { .. } | Self::OwnerButton => Mouse::Takes,
+            Self::TextStatic if style & SS_NOTIFY == 0 => Mouse::Through,
+            Self::GroupBox | Self::MessageText => Mouse::Through,
+            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::Edit { .. } | Self::ComboBox { .. } | Self::Progress { .. } | Self::ThemedProgress { .. } | Self::RichEdit { .. } => Mouse::Unmeasured,
+        }
+    }
+
+    /// WM_SETFONT を覚えるか (像と刻んだ線と枠の Static は覚えない。Windows 実機 guest/dialog.golden の font。RICHEDIT の
+    /// WM_GETFONT は WM_SETFONT の後も 0、guest/richedit.golden の rich.font_is_dialog)。
+    ///
+    /// # 契約
+    /// - 後: 像・刻んだ線・枠の Static と RICHEDIT は偽、他は真 @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn takes_font(&self) -> bool {
+        !matches!(self, Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::RichEdit { .. })
+    }
+
+    /// 押せるボタン (押しボタン・チェックボックス・親の描くボタン) か。
+    ///
+    /// # 契約
+    /// - 後: 押しボタン・チェックボックス・親の描くボタンは真、他は偽 @test(sake::guests dxclick::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn presses(&self) -> bool {
+        matches!(self, Self::PushButton { .. } | Self::CheckBox { .. } | Self::OwnerButton)
+    }
+
+    /// WM_GETDLGCODE の答え (lParam が NULL のとき)。
+    ///
+    /// # 契約
+    /// - 拒む: 測っていない RICHEDIT は `None`
+    /// - 後: Windows 実機 (guest/dialog.golden の code) の値 @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_control_dialog_codes)
+    #[must_use]
+    pub const fn dialog_code(&self) -> Option<u32> {
+        const DLGC_WANTARROWS: u32 = 0x0001;
+        const DLGC_WANTALLKEYS: u32 = 0x0004;
+        const DLGC_HASSETSEL: u32 = 0x0008;
+        const DLGC_DEFPUSHBUTTON: u32 = 0x0010;
+        const DLGC_UNDEFPUSHBUTTON: u32 = 0x0020;
+        const DLGC_WANTCHARS: u32 = 0x0080;
+        const DLGC_STATIC: u32 = 0x0100;
+        const DLGC_BUTTON: u32 = 0x2000;
+        Some(match self {
+            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::GroupBox | Self::MessageText => DLGC_STATIC,
+            Self::PushButton { default: true } => DLGC_BUTTON | DLGC_DEFPUSHBUTTON,
+            Self::PushButton { default: false } => DLGC_BUTTON | DLGC_UNDEFPUSHBUTTON,
+            Self::CheckBox { .. } | Self::OwnerButton => DLGC_BUTTON,
+            Self::Edit { multiline: true, .. } => DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS | DLGC_WANTALLKEYS,
+            Self::Edit { multiline: false, .. } => DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS,
+            Self::ComboBox { .. } => DLGC_WANTCHARS | DLGC_WANTARROWS,
+            Self::Progress { .. } | Self::ThemedProgress { .. } => 0,
+            Self::RichEdit { .. } => return None,
+        })
+    }
+}
+
+/// 種類 `kind`・様式 `style`・拡張の様式 `ex_style` のコントロールは、コンボボックスの外の、絵と入力を測った一行の Edit か
+/// (縁が無く、ES_AUTOHSCROLL の他の ES_* が無い。Windows 実機 guest/editline.golden)。
+///
+/// # 契約
+/// - 後: 上の Edit なら真 @test(sake::guests editline::the_default_host_matches_windows)
+pub(crate) const fn plain_edit(kind: &Kind, style: u32, ex_style: u32) -> bool {
+    matches!(kind, Kind::Edit { multiline: false, in_combo: false, .. }) && style & 0xFFFF & !ES_AUTOHSCROLL == 0 && ex_style & (WS_EX_CLIENTEDGE | WS_EX_STATICEDGE) == 0
+}

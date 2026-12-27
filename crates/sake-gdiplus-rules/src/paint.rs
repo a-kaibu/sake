@@ -3,6 +3,8 @@
 pub mod area;
 pub mod brush;
 pub mod cover;
+pub mod cubic;
+pub mod stretch;
 pub mod lent;
 pub mod mix;
 pub mod row;
@@ -11,6 +13,7 @@ pub mod sample;
 pub mod shape;
 pub mod sixteen;
 pub mod trace;
+pub mod turned;
 
 #[cfg(test)]
 mod tests;

@@ -1,13 +1,19 @@
 //! 列の入力の側。
 
+#[cfg(test)]
+mod tests;
+
 use std::collections::VecDeque;
 
 use sake_geom::Rect;
+use sake_host::Button;
+use sake_input_core::key::Vk;
+use sake_num::Clamped as _;
 use sake_winapi::args::Hwnd;
 
 use super::{KeyboardFocus, Queue};
 use crate::changes::{QS_ALLPOSTMESSAGE, QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_POSTMESSAGE, QS_RAWINPUT};
-use crate::input::{Kind, Queued, WM_KEYDOWN, WM_MOUSEMOVE};
+use crate::input::{Click, Kind, Queued, WM_KEYDOWN, WM_MOUSEMOVE};
 use crate::keys;
 use crate::mapping::point_word;
 use crate::message::signed;
@@ -87,6 +93,17 @@ impl<S, F: KeyboardFocus> Queue<S, F> {
         }
     }
 
+    /// 通し番号 `serial` のマウスの入力の宛先を、当たりを通した先のウィンドウ `to` (クライアントの長方形 `client`) にする。
+    ///
+    /// # 契約
+    /// - 後: その番号の入力の宛先が `to`、lParam が `client` のクライアントの点。他の入力は変えない @test(a_passed_input_is_aimed_below) @test(sake::guests tabinput::the_default_host_matches_windows)
+    pub fn aim_below(&mut self, serial: u64, (to, client): (Hwnd, Rect<i32>)) {
+        for queued in self.input.iter_mut().filter(|queued| queued.serial == serial) {
+            queued.message.hwnd = to.0;
+            queued.message.lparam = signed(point_word(client.to_client(queued.message.pt)));
+        }
+    }
+
     /// 通し番号 `serial` の入力を外す。
     ///
     /// # 契約
@@ -94,6 +111,36 @@ impl<S, F: KeyboardFocus> Queue<S, F> {
     #[flux_rs::spec(fn(&mut Queue<S, F>, u64))]
     pub fn remove_input(&mut self, serial: u64) {
         self.input.retain(|queued| queued.serial != serial);
+    }
+
+    /// 入力 `entry` を取り除いて取り出し、同期のキーの状態と、VK_PACKET の文字と、二度押しの判定のための最後の押しを変える。
+    /// `double` はこの取り出しを二度押しにしたか。二度押しにした押しは覚えず、次の押しを一度目と数える。
+    ///
+    /// # 契約
+    /// - 後: その番号の入力が無くなる。キーは同期の状態を変え、VK_PACKET なら文字を覚える。ボタンは同期の状態を変え、押しなら
+    ///   最後の押しを `entry` にする (`double` なら忘れる)。他の種類は他を変えない @test(taken_input_updates_the_keys_and_the_click) @test(sake::guests menubar::the_default_host_matches_windows)
+    pub fn take_input(&mut self, entry: &Queued, double: bool) {
+        self.remove_input(entry.serial);
+        match entry.kind {
+            Kind::Key { side, down, packet } => {
+                self.keys.press_sync(Vk(u8::clamped(entry.message.wparam)), side, down);
+                if let Some(unit) = packet {
+                    self.packet = unit;
+                }
+            }
+            Kind::Mouse { button: Some((button, down)), .. } => {
+                let vk = match button {
+                    Button::Left => keys::VK_LBUTTON,
+                    Button::Right => keys::VK_RBUTTON,
+                    Button::Middle => keys::VK_MBUTTON,
+                };
+                self.keys.press_sync(vk, None, down);
+                if down {
+                    self.click = (!double).then_some(Click { button, hwnd: Hwnd(entry.message.hwnd), time: entry.message.time, pt: entry.message.pt });
+                }
+            }
+            Kind::Mouse { button: None, .. } | Kind::Wheel { .. } | Kind::Leave | Kind::Raw(_) => {}
+        }
     }
 
     /// ウィンドウ `hwnd` 宛ての投函と入力を捨てる。

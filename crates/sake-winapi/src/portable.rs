@@ -32,6 +32,7 @@ mod outs;
 mod shapes;
 mod sizes;
 mod tuples;
+mod words;
 
 use sake_mem::guest::{Ptr, Va};
 use sake_win64::types::{Kind, narrow_word};
@@ -41,9 +42,10 @@ use crate::args::*;
 use crate::word::Word;
 
 pub use outs::{Encoded, HandleOut, WordOut};
-pub use shapes::{CodeAt, FlashInfoIn, HandlesIn, IoStatusAt, MsgAt, OverlappedAt, ProcessorInfoAt, SectionAt, SecurityIn, StartupInfoOut, SystemInfoOut, VariantAt};
-pub use sizes::{AffinityMask, ByteSize, LongPtr, SizeT};
+pub use shapes::{CodeAt, FlashInfoIn, HandlesIn, IoStatusAt, MsgAt, OverlappedAt, ProcessorInfoAt, SectionAt, SecurityIn, StartupInfoOut, SystemInfoOut, VariantAt, WndClassIn};
+pub use sizes::{AffinityMask, ByteSize, LongPtr, SizeT, TraceHandle};
 pub use tuples::PortableArgs;
+pub use words::{MessageLparam, MessageWparam, ProcedureLparam};
 
 /// x64 の値の何を読むか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,6 +76,9 @@ impl Class {
 pub trait Portable: Sized {
     /// スロットの何を読むか。
     const CLASS: Class;
+
+    /// 32 ビットの呼び出しで使うスタックの語の数。x64 ではどの引数も一つのスロット。
+    const WORDS: usize = 1;
 
     /// スロット `slot` を型にする。`width` は呼んだプログラムの番地の幅 (書き戻し先の型だけが持つ)。
     ///
@@ -132,6 +137,7 @@ crate::portable_low! {
     Extent, ClipboardFormat, Haccel, Hbrush, Hicon, Hmenu, Hmonitor, ScanCode,
     ShowCommand, ThreadNumber, MenuItem, ScrollBar, VirtualKey, ImageList, EnumNumber, Htheme,
     Himc, Csidl, Factor, MessageNumber, FileAttributes,
+    GlEnum, GlInt,
 }
 // オブジェクトの関数の表は呼ぶ側 (ole32 の object) が呼んだプログラムの幅で読む。
 crate::portable_address!(ComObject, Param, WordInOut, Va);

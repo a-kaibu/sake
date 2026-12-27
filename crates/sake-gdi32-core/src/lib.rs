@@ -24,6 +24,7 @@ pub mod look;
 pub mod making;
 pub mod metafile;
 pub mod mono;
+pub mod objects;
 pub mod packed;
 pub mod paint;
 pub mod palette;
@@ -38,8 +39,10 @@ pub mod stretch;
 pub mod strip;
 pub mod surface;
 pub mod window;
+pub mod windowed;
 pub mod tile;
 pub mod transfer;
+pub mod tools;
 pub mod typeset;
 
 /// 進み具合の棒の上を流れる光の幅。

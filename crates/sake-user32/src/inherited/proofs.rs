@@ -19,10 +19,10 @@ fn user_derived_style() {
 #[kani::unwind(1)]
 fn user_tab_select() {
     let (count, selected, index): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
-    kani::assume(count == 0 || selected < count);
+    kani::assume(selected == u32::MAX || selected < count);
     let (answer, after) = select(count, selected, index);
-    assert!(count == 0 || after < count);
-    assert!(if index < count { answer == selected && after == index } else { answer == u32::MAX && after == selected });
+    assert!(after == u32::MAX || after < count);
+    assert!(if index < count || index == u32::MAX { answer == selected && after == index } else { answer == u32::MAX && after == selected });
 }
 
 /// 中身の長方形は、左右と下で 4、上でフォントの高さ + 行の他の高さだけ内側。任意の長方形と高さ。

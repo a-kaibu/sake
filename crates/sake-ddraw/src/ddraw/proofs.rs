@@ -211,7 +211,7 @@ fn ddraw_returnable_dc() {
         None => Err(0x8876_024A),
         Some(dc) => if dc == hdc { Ok(()) } else { Err(0x8007_0057) },
     };
-    assert_eq!(super::surface::returnable(lent, hdc), expected);
+    assert_eq!(super::lock::returnable(lent, hdc), expected);
 }
 
 /// 標準の 256 色の一つから DIB の色へ: 任意の 32 ビットの値で、三つの色はそれぞれの桁に残り、余りは 0。
@@ -219,7 +219,7 @@ fn ddraw_returnable_dc() {
 #[kani::unwind(1)]
 fn ddraw_standard_colors_keep_their_channels() {
     let color: u32 = kani::any();
-    let quad = super::surface::quad_of_rgb(color);
+    let quad = super::lock::quad_of_rgb(color);
     assert_eq!((u32::from(quad.red), u32::from(quad.green), u32::from(quad.blue)), (color >> 16 & 0xFF, color >> 8 & 0xFF, color & 0xFF));
     assert_eq!(quad.reserved, 0);
 }
@@ -233,7 +233,7 @@ fn ddraw_lock_rectangles() {
     kani::assume(full.right > 0 && full.bottom > 0);
     let inside = |x: i32, y: i32| 0 <= x && x <= full.right && 0 <= y && y <= full.bottom;
     let expected = inside(area.left, area.top) && inside(area.right, area.bottom) && area.left <= area.right && area.top <= area.bottom;
-    assert_eq!(super::surface::lockable(area, full), expected);
+    assert_eq!(super::lock::lockable(area, full), expected);
 }
 
 /// 色表と面: 作れる色表の全ての深さと全ての形式で、付けられるのは 8 ビットの面と 256 色の色表だけ。
@@ -281,14 +281,14 @@ fn ddraw_lock_flags() {
     kani::assume(bit < 32);
     // 受けない旗のビットが一つでもあれば断る。
     if flags >> bit & 1 == 1 && !TAKEN.contains(&bit) {
-        assert!(!super::surface::lock_flags(flags));
+        assert!(!super::lock::lock_flags(flags));
     }
     // 受ける八つの旗のどの組も受ける。
     let mut set = 0u32;
     for at in TAKEN {
         set |= flags & 1 << at;
     }
-    assert!(super::surface::lock_flags(set));
+    assert!(super::lock::lock_flags(set));
 }
 
 /// SetColorKey の旗: 任意の旗で、受けるのは転送元のキー (8) と、範囲の印 (1) を足したものだけ。知らない旗は転送先のキーより先に断る。
@@ -301,7 +301,7 @@ fn ddraw_color_key_flags() {
         0 | 1 | 0x20.. => Some(0x8007_0057),
         _ => Some(0x8876_00dc),
     };
-    assert_eq!(super::surface::key_flags(flags), expected);
+    assert_eq!(super::palettes::key_flags(flags), expected);
 }
 
 /// 付いている面の照合: 任意の性質の二つの組で、当たるのは、求めたビットが一つはあり、その全てを面が持つときだけ。

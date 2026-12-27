@@ -28,8 +28,7 @@ use sake::win::args::Haccel;
 use self::table::{copy_accelerator_table_a, copy_accelerator_table_w, create_accelerator_table_a, create_accelerator_table_w, destroy_accelerator_table, load_accelerators_a, load_accelerators_w};
 
 use crate::cases::User32Case;
-use sake::win::ctx::Ctx;
-use sake::win::portable::MsgAt;
+use sake::win::{ctx::Ctx, portable::MsgAt};
 use crate::User;
 
 use super::input::api::WM_CHAR;
@@ -241,7 +240,7 @@ fn route(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, cmd: u16) -
     let Some(window) = ctx.dll().window(hwnd.0).filter(|_| cmd != 0) else { return Ok(None) };
     // GetSystemMenu で取り出していないシステムメニューは、初めの項目しか持たない。
     let searched = ctx.dll().menus.system_of(hwnd).is_some() || (window.style & WS_SYSMENU != 0 && super::menu::system::SYSTEM_ITEMS.contains(&u32::from(cmd)));
-    if let Some(menu) = window.menu.as_ref().map(|menu| menu.handle)
+    if let Some(menu) = ctx.dll().bars.handle(hwnd)
         && let Some(position) = place(ctx, api, menu, cmd)?
     {
         return Ok(Some(Route { hwnd, cmd, menu, system: false, position }));
@@ -331,10 +330,11 @@ fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, table, msg):
     let Ok(posted) = crate::msg::read_msg(ctx, msg)? else {
         return Err(unsupported(api, User32Case::UnreadableMsg));
     };
-    let crate::seq::Words { message, wparam, .. } = crate::message::words(api, posted)?;
+    let message = posted.message;
     if !matches!(message, WM_KEYDOWN | WM_SYSKEYDOWN | WM_CHAR | WM_SYSCHAR) || hwnd.0 == 0 {
         return Ok(Reply::Return(0));
     }
+    let wparam = crate::message::words(api, posted)?.wparam;
     let Some(window) = ctx.dll().window(hwnd.0) else {
         return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0));
     };

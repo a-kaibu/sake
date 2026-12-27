@@ -50,6 +50,8 @@ sake::cases! {
         SharedExponent = "R9G9B9E5_SHAREDEXP のバッファの見え方 (実機の描画器が落ちる)",
         ShaderCode = "答えを確かめていない命令のあるシェーダで描く",
         ShaderModel = "5.0 より新しい版のシェーダ",
+        SharedKind = "NT ハンドルの共有の資源のハンドル",
+        KeyedUnheld = "錠を持たない錠付きの資源を、答えを確かめていない使い方で使う",
         ComputeView = "シェーダーの宣言と違う形の、計算の段のバッファの見え方",
         CountDestination = "バッファでない行き先への CopyStructureCount",
         DispatchSize = "どれかの向きが 65535 より多い Dispatch",

@@ -9,6 +9,29 @@ fn comctl_flat_idle() {
     assert_eq!(super::prop_answer(super::Window { version6, initialized }, index), if version6 { Some(0) } else { measured.then_some(u32::from(initialized)) });
 }
 
+/// InitializeFlatSB: 差し替えの無いときだけ差し替え、解いた後のときだけまた使う。
+#[kani::proof]
+#[kani::unwind(1)]
+fn comctl_flat_installs() {
+    use super::{Init, Installed, initialize};
+    let (present, active, adjusted): (bool, bool, bool) = kani::any();
+    let answer = initialize(present.then_some(Installed { active, adjusted }));
+    assert_eq!(answer == Init::Replace, !present);
+    assert_eq!(answer == Init::Reactivate, present && !active);
+}
+
+/// UninitializeFlatSB: 解くのは使っている差し替えだけで、性質か範囲を置いた後は断る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn comctl_flat_uninstalls() {
+    use super::{Installed, Uninit, uninitialize};
+    let (present, active, adjusted): (bool, bool, bool) = kani::any();
+    let used = present && active;
+    let answer = uninitialize(present.then_some(Installed { active, adjusted }));
+    assert_eq!(answer.is_none(), used && adjusted);
+    assert_eq!(answer == Some(Uninit::Release), used && !adjusted);
+}
+
 /// 元の手続きへの渡し方: 任意のメッセージで、断るのは wParam が 1 でない WM_NCCALCSIZE だけ、二度渡すのは性質か範囲を置いた後の
 /// WM_NCCALCSIZE だけ、記録を捨てるのは WM_NCDESTROY だけ。
 #[kani::proof]

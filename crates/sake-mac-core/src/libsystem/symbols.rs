@@ -67,7 +67,7 @@ pub(super) const SORT: &[u8] = b"_qsort";
 pub(super) const BINDER: &[u8] = b"dyld_stub_binder";
 
 /// ホストを呼ぶ関数の名前と、呼び出し。
-pub(super) const HOSTED: [(&[u8], Function); 68] = [
+pub(super) const HOSTED: [(&[u8], Function); 70] = [
     (b"_printf", Function::Printf),
     (b"_fprintf", Function::Fprintf),
     (b"_puts", Function::Puts),
@@ -118,6 +118,8 @@ pub(super) const HOSTED: [(&[u8], Function); 68] = [
     (b"_gmtime_r", Function::Gmtime),
     (b"_timegm", Function::Timegm),
     (b"_strftime", Function::Strftime),
+    (b"_strptime", Function::Strptime),
+    (b"_pthread_join", Function::ThreadJoin),
     // (ゲストの地域は協定世界時なので、地方時は協定世界時)
     (b"_localtime_r", Function::Gmtime),
     (b"_dirname", Function::Dirname),
@@ -137,4 +139,43 @@ pub(super) const HOSTED: [(&[u8], Function); 68] = [
     (b"_pathconf", Function::Pathconf),
     (b"_vsnprintf", Function::Vsnprintf),
     (b"_realpath$DARWIN_EXTSN", Function::Realpath),
+];
+
+/// 取り込みは満たすが、呼ぶと止まる数学関数の名前。macOS の答えを 1 ビットまで作る計算を特定できていない (docs/measured/mac-libm.md)。
+pub(super) const UNIDENTIFIED: [&[u8]; 35] = [
+    b"___exp10",
+    b"_acos",
+    b"_acosh",
+    b"_asin",
+    b"_asinh",
+    b"_atan",
+    b"_atan2",
+    b"_atanh",
+    b"_cbrt",
+    b"_cos",
+    b"_cosh",
+    b"_erf",
+    b"_erfc",
+    b"_exp",
+    b"_exp2",
+    b"_expm1",
+    b"_hypot",
+    b"_j0",
+    b"_j1",
+    b"_jn",
+    b"_lgamma",
+    b"_lgamma_r",
+    b"_log",
+    b"_log10",
+    b"_log1p",
+    b"_log2",
+    b"_pow",
+    b"_sin",
+    b"_sinh",
+    b"_tan",
+    b"_tanh",
+    b"_tgamma",
+    b"_y0",
+    b"_y1",
+    b"_yn",
 ];

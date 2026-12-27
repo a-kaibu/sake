@@ -6,7 +6,7 @@ use sake::win::portable::Class;
 use sake_win64::types::{Kind, Value};
 use sake::win::api::{Api, Dll, MAX_ARGS, ORDINALS, Widths};
 use sake::win::leaf::Shelf;
-use sake::win::ole32::com::Interface;
+use sake::win::ole32::com::{Interface, Slot};
 use sake_save::{LoadError, read_with, write};
 use sake_windows::SHELF;
 
@@ -76,6 +76,12 @@ fn every_api_and_interface_comes_back_from_a_save() {
         }
         for &interface in SHELF.interfaces(dll) {
             assert_eq!(read_with::<&'static Interface>(&write(&interface), &[&SHELF]), Ok(interface), "{}", interface.name);
+            // 途中で止まる方法の続きは方法の行の名前で書くので、全ての方法の行が読み戻せる。
+            for slot in interface.slots {
+                if let Slot::Api(api) = slot {
+                    assert!(read_with::<&'static Api>(&write(&api), &[&SHELF]).is_ok_and(|back| back.name == api.name && back.module == dll), "{}", api.name);
+                }
+            }
         }
     }
 }
@@ -161,13 +167,14 @@ fn portable_arguments_are_read_as_their_signatures_say() {
             for (at, (class, value)) in classes.iter().zip(&function.params).enumerate() {
                 let fits = match *value {
                     Value::Word | Value::Plain(Kind::Handle) => *class == Class::Low,
+                    // 64 ビットの整数は、どちらの幅でも 8 バイト (32 ビットの呼び出しでは二語)。
+                    Value::Plain(Kind::Same(8) | Kind::Signed | Kind::Unsigned | Kind::Function) | Value::Pointed(_) => *class == Class::Full,
                     Value::Plain(Kind::Same(len)) => len <= 4 && *class == Class::Low,
                     Value::Plain(Kind::Pointer | Kind::Opaque) => matches!(class, Class::Address | Class::Full),
                     // 番地一つだけの構造体は、番地そのものとして渡る。
                     Value::Plain(Kind::Struct("MEMORY_MAPPED_VIEW_ADDRESS")) => matches!(class, Class::Address),
                     // COM のオブジェクトの番地。関数の表はプログラムの幅で読む (ole32 の object)。
                     Value::Plain(Kind::Interface) => *class == Class::Address,
-                    Value::Plain(Kind::Signed | Kind::Unsigned | Kind::Function) | Value::Pointed(_) => *class == Class::Full,
                     Value::Plain(Kind::OwnSize | Kind::Union | Kind::Struct(_) | Kind::To(_)) | Value::Single | Value::Double => false,
                 };
                 if !fits {

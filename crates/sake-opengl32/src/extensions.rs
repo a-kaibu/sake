@@ -6,15 +6,19 @@ use sake::guest::Va;
 use sake::run::OpenGl;
 use sake::win::abi::{Guest, read_c_string};
 use sake::win::api::{Api, Dll, api};
-use sake::win::args::{Coord, Extent, GlEnum};
+use sake::win::args::{Coord, Extent, GlBits, GlEnum};
 use sake::win::ctx::Ctx;
 use sake::win::{Reply, WinError};
 use sake_gl::command::Command;
 use sake_gl::extension::Extension;
+use sake_gl::framebuffer::calls;
+use sake_gl::frame::blit::{Blit, Corners};
+use sake_gl::order::Order;
 use sake_gl::hint::HintRect;
 use sake_gl::list::Making;
 
 use super::commands::{Do, Tell};
+use super::fbo::fbo;
 use super::query::ask;
 use super::{Opengl32, arrays, borrowed, buffers, multi, palette};
 
@@ -22,7 +26,7 @@ use super::{Opengl32, arrays, borrowed, buffers, multi, palette};
 pub static APIS: [Api; 2] = [api!(Opengl32, "wglGetDefaultProcAddress", wgl_get_default_proc_address), api!(Opengl32, "wglGetProcAddress", wgl_get_proc_address)];
 
 /// export しない入口: gdi32 が呼ぶ画素の形式の関数と、拡張の関数、[`MODERN`] からは 2.x の関数 (コアの名前と ARB の名前は同じ関数)。
-pub static ENTRIES: [Api; 106] = [
+pub static ENTRIES: [Api; 136] = [
     api!(Opengl32, "ChoosePixelFormat", borrowed::choose_pixel_format),
     api!(Opengl32, "DescribePixelFormat", borrowed::describe_pixel_format),
     api!(Opengl32, "GetPixelFormat", borrowed::get_pixel_format),
@@ -129,6 +133,36 @@ pub static ENTRIES: [Api; 106] = [
     api!(Opengl32, "glMapBufferARB", buffers::gl_map_buffer),
     api!(Opengl32, "glUnmapBuffer", buffers::gl_unmap_buffer),
     api!(Opengl32, "glUnmapBufferARB", buffers::gl_unmap_buffer),
+    api!(Opengl32, "glBlitFramebuffer", Do(blit_order)),
+    api!(Opengl32, "glBlitFramebufferEXT", Do(blit_order)),
+    api!(Opengl32, "glGenFramebuffers", narrow pure(fbo) calls::gen_framebuffers),
+    api!(Opengl32, "glGenFramebuffersEXT", narrow pure(fbo) calls::gen_framebuffers),
+    api!(Opengl32, "glDeleteFramebuffers", narrow pure(fbo) calls::delete_framebuffers),
+    api!(Opengl32, "glDeleteFramebuffersEXT", narrow pure(fbo) calls::delete_framebuffers),
+    api!(Opengl32, "glBindFramebuffer", narrow pure(fbo) calls::bind_framebuffer),
+    api!(Opengl32, "glBindFramebufferEXT", narrow pure(fbo) calls::bind_framebuffer),
+    api!(Opengl32, "glIsFramebuffer", narrow pure(fbo) calls::is_framebuffer),
+    api!(Opengl32, "glIsFramebufferEXT", narrow pure(fbo) calls::is_framebuffer),
+    api!(Opengl32, "glCheckFramebufferStatus", narrow pure(fbo) calls::check_status),
+    api!(Opengl32, "glCheckFramebufferStatusEXT", narrow pure(fbo) calls::check_status),
+    api!(Opengl32, "glFramebufferTexture2D", narrow pure(fbo) calls::texture_2d),
+    api!(Opengl32, "glFramebufferTexture2DEXT", narrow pure(fbo) calls::texture_2d),
+    api!(Opengl32, "glFramebufferRenderbuffer", narrow pure(fbo) calls::framebuffer_renderbuffer),
+    api!(Opengl32, "glFramebufferRenderbufferEXT", narrow pure(fbo) calls::framebuffer_renderbuffer),
+    api!(Opengl32, "glGetFramebufferAttachmentParameteriv", narrow pure(fbo) calls::attachment_parameter),
+    api!(Opengl32, "glGetFramebufferAttachmentParameterivEXT", narrow pure(fbo) calls::attachment_parameter),
+    api!(Opengl32, "glGenRenderbuffers", narrow pure(fbo) calls::gen_renderbuffers),
+    api!(Opengl32, "glGenRenderbuffersEXT", narrow pure(fbo) calls::gen_renderbuffers),
+    api!(Opengl32, "glDeleteRenderbuffers", narrow pure(fbo) calls::delete_renderbuffers),
+    api!(Opengl32, "glDeleteRenderbuffersEXT", narrow pure(fbo) calls::delete_renderbuffers),
+    api!(Opengl32, "glBindRenderbuffer", narrow pure(fbo) calls::bind_renderbuffer),
+    api!(Opengl32, "glBindRenderbufferEXT", narrow pure(fbo) calls::bind_renderbuffer),
+    api!(Opengl32, "glIsRenderbuffer", narrow pure(fbo) calls::is_renderbuffer),
+    api!(Opengl32, "glIsRenderbufferEXT", narrow pure(fbo) calls::is_renderbuffer),
+    api!(Opengl32, "glRenderbufferStorage", narrow pure(fbo) calls::renderbuffer_storage),
+    api!(Opengl32, "glRenderbufferStorageEXT", narrow pure(fbo) calls::renderbuffer_storage),
+    api!(Opengl32, "glGetRenderbufferParameteriv", narrow pure(fbo) calls::renderbuffer_parameter),
+    api!(Opengl32, "glGetRenderbufferParameterivEXT", narrow pure(fbo) calls::renderbuffer_parameter),
 ];
 
 /// [`ENTRIES`] の中の、2.x の関数の始まり。
@@ -208,4 +242,12 @@ fn gl_add_swap_hint_rect(ctx: &mut Ctx<'_, '_, Opengl32>, (Coord(x), Coord(y), E
         ctx.dll_mut().hint(thread, HintRect { x, y, width, height });
     }
     Ok(Reply::Return(0))
+}
+
+/// `glBlitFramebuffer(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1, mask, filter)` の引数。
+type BlitArgs = (Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord, GlBits, GlEnum);
+
+/// 引数から呼び出しを作る。
+const fn blit_order((Coord(left), Coord(bottom), Coord(right), Coord(top), Coord(x0), Coord(y0), Coord(x1), Coord(y1), GlBits(mask), GlEnum(filter)): BlitArgs) -> Order {
+    Order::Blit(Blit { from: Corners { left, bottom, right, top }, to: Corners { left: x0, bottom: y0, right: x1, top: y1 }, mask, filter })
 }

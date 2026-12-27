@@ -88,7 +88,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                 Arg::Linked { bytes, pointer: CALC_POS, target: CALC_POS.saturating_add(4) }
             }
             Param::MenuInit(hwnd) => {
-                let menu = ctx.dll().window(hwnd.0).and_then(|window| window.menu.as_ref()).map(|menu| menu.handle).ok_or(state("メニューの無いウィンドウ"))?;
+                let menu = ctx.dll().bars.handle(hwnd).ok_or(state("メニューの無いウィンドウ"))?;
                 let flags = ctx.dll().menus.bar(menu).ok_or(state("ウィンドウのメニューが無い"))?.bar.flags();
                 let handle = send_dc(ctx, hwnd)?;
                 lent = Some(Lent::Dc(handle));
@@ -120,7 +120,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                 Arg::Block(vec![0; sake::guest::host_len(room)])
             }
             Param::Item(note) => Arg::Block(crate::derived::list::note_bytes(ctx.dll(), note)?),
-            Param::ListNote { list, note } => Arg::Block(crate::inherited::listview::note_bytes(ctx.dll(), list, note)?),
+            Param::Notice(notice) => Arg::Block(crate::inherited::notice_bytes(ctx.dll(), notice)?),
             Param::ListAsk { list, ask } => Arg::Block(crate::inherited::listview::ask_bytes(ctx.dll(), list, ask)?),
             Param::Measure(measure) => {
                 let (bytes, after) = measure.bytes();

@@ -13,6 +13,8 @@ use super::work::{create_surface, enqueue_set_event, offer_resources, query_resi
 use super::object::{add_ref, drop_reference, get_owner, get_parent, query_interface};
 use super::private::{get_private_data, set_private_data, set_private_data_interface};
 use super::swap::{chain_desc, chain_desc1, chain_full_desc, chain_window, create_swap_chain, create_swap_chain_for_hwnd, get_buffer, get_containing_output, get_frame_statistics, get_fullscreen_state, get_last_present_count, get_window_association, is_windowed_stereo_enabled, make_window_association, present, resize_buffers, resize_target, set_fullscreen_state};
+use crate::d3d11::sharing::get_shared_handle;
+use crate::d3d11::keyed::{acquire_sync, release_sync};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -170,6 +172,24 @@ pub static IDXGIDEVICE3: Interface = Interface {
     ],
 };
 
+/// IDXGIKeyedMutex。
+pub static IDXGIKEYEDMUTEX: Interface = Interface {
+    module: sake::win::api::Dll::Dxgi,
+    name: "IDXGIKeyedMutex",
+    slots: &[
+        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::QueryInterface", query_interface)),
+        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::AddRef", add_ref)),
+        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::Release", drop_reference)),
+        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::SetPrivateData", set_private_data)),
+        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::GetPrivateData", get_private_data)),
+        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::GetParent", get_parent)),
+        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::GetDevice", get_owner)),
+        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::AcquireSync", acquire_sync)),
+        Slot::Api(api!(Dxgi, "IDXGIKeyedMutex::ReleaseSync", release_sync)),
+    ],
+};
+
 /// IDXGIResource1。
 pub static IDXGIRESOURCE1: Interface = Interface {
     module: sake::win::api::Dll::Dxgi,
@@ -183,7 +203,7 @@ pub static IDXGIRESOURCE1: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGIResource1::GetPrivateData", get_private_data)),
         Slot::Api(api!(Dxgi, "IDXGIResource1::GetParent", get_parent)),
         Slot::Api(api!(Dxgi, "IDXGIResource1::GetDevice", get_owner)),
-        Slot::Missing("IDXGIResource1::GetSharedHandle"),
+        Slot::Api(api!(Dxgi, "IDXGIResource1::GetSharedHandle", get_shared_handle)),
         Slot::Api(api!(Dxgi, "IDXGIResource1::GetUsage", get_usage)),
         Slot::Api(api!(Dxgi, "IDXGIResource1::SetEvictionPriority", set_eviction_priority)),
         Slot::Api(api!(Dxgi, "IDXGIResource1::GetEvictionPriority", write_eviction_priority)),
@@ -215,12 +235,13 @@ pub static IDXGISURFACE2: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 7] = [
+pub static INTERFACES: [&Interface; 8] = [
     &IDXGIFACTORY2,
     &IDXGIADAPTER2,
     &IDXGIOUTPUT,
     &IDXGISWAPCHAIN3,
     &IDXGIDEVICE3,
     &IDXGIRESOURCE1,
+    &IDXGIKEYEDMUTEX,
     &IDXGISURFACE2,
 ];

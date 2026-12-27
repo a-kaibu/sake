@@ -8,6 +8,8 @@
 extern crate flux_core;
 
 pub mod argv;
+pub mod change;
+pub mod dropfiles;
 pub mod execute;
 pub mod fileinfo;
 pub mod fileop;

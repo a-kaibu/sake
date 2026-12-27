@@ -76,7 +76,7 @@ struct Metric {
 
 include!(concat!(env!("OUT_DIR"), "/metrics_table.rs"));
 
-use self::once::get_system_metrics;
+pub(crate) use self::once::get_system_metrics;
 pub use self::once::{FirstUse, MetricsOnce, Once, dialog};
 
 /// SM_CYCAPTION。
@@ -291,7 +291,7 @@ pub(super) fn write_point(ctx: &mut Ctx<'_, '_, User>, addr: u32, point: [i32; 2
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn get_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     match window_or_fail(ctx, hwnd.0, 0)? {
-        Ok(_) => Ok(Reply::Return(ctx.dll().window(hwnd.0).map(|window| super::family::menu_field(window.family, window.menu.as_ref().map(|menu| menu.handle))).absent(Absent::NotFound, 0))),
+        Ok(_) => Ok(Reply::Return(ctx.dll().window(hwnd.0).map(|window| super::family::menu_field(window.family, ctx.dll().bars.handle(hwnd))).absent(Absent::NotFound, 0))),
         Err(reply) => Ok(reply),
     }
 }
@@ -425,7 +425,7 @@ pub use self::era::{Borders, FrameEra};
 mod once;
 mod screen;
 pub use self::screen::{min_max, tracked};
-pub(super) use self::screen::on_screen;
+pub(crate) use self::screen::{measured_metric, on_screen};
 mod tool;
 pub use self::tool::{modal_window, tool_window};
 mod styles;

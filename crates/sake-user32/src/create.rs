@@ -1,10 +1,12 @@
 //! CreateWindowExA・CreateWindowExW: クラスを引き、親の無いウィンドウを作り始め ([`create_top`])、作成のメッセージの戻りごとに続ける ([`create_step`])。
 //! 子のウィンドウは [`super::child`]、システムのクラスの親の無いウィンドウは [`super::control`] が作る。
 
+mod system;
+
 use sake_user32_core::template::Styles;
 use sake::guest::Va;
 use sake::win::args::{Coord, Flags, Hinstance, Hmenu, Param};
-use super::api::{SIZE_RESTORED, SYSTEM_CLASSES, WM_CREATE, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_SIZE, module_class, send};
+use super::api::{SIZE_RESTORED, SYSTEM_CLASSES, WM_CREATE, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_SIZE, send};
 use super::class::{self, require_encoding};
 use super::{Encoding, Hwnd, Life, Rect, Window, class_key};
 use sake::end::End;
@@ -92,18 +94,11 @@ fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (ex_style, 
     let [_, class_name, _, style, _, _, _, _, parent, _, instance, _] = args;
     if parent != 0 && !(parent == super::desktop::DESKTOP && style & (super::frame::WS_POPUP | super::family::WS_CHILD) == 0) {
         if encoding == Encoding::Wide {
-            if style & super::family::WS_CHILD != 0 {
-                return super::child::create(ctx, encoding, args);
-            }
-            return Err(unsupported(api, User32Case::WideParentOrOwner));
+            return system::wide_child(ctx, args);
         }
         // ゲストのクラスに無い名前: ダイアログの子に作る RichEdit (riched32 を読み込んだ後) と、子に作る STATIC・BUTTON。
-        let system = match class::class_name(ctx, api, encoding, class_name)? {
-            Ok(Ok(text)) => {
-                let key = class_key(text);
-                if ctx.dll().find_class(&key, instance).is_some() { None } else { Some(key) }
-            }
-            Ok(Err(_)) => None,
+        let system = match system::system_class(ctx, encoding, (class_name, instance))? {
+            Ok(system) => system,
             Err(reply) => return Ok(reply),
         };
         if let Some(class) = system.as_deref().and_then(|key| super::richedit::present(ctx, key)) {
@@ -117,7 +112,7 @@ fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (ex_style, 
             return super::inherited::tab::create_window(ctx, args);
         }
         if system.as_deref() == Some(super::inherited::listview::CLASS_KEY) && super::needs::comctl32_loaded(ctx) {
-            return super::inherited::listview::create_window(ctx, args);
+            return super::inherited::listview::create_window(ctx, encoding, args);
         }
         return match system.as_deref().and_then(super::control::child::class_of) {
             Some(class) => super::control::child::create_child(ctx, args, &class),
@@ -141,7 +136,7 @@ pub(super) enum CreationClass {
 /// CreateWindowExA の文字種 `encoding` のクラスの名前かアトム `class_name` を、モジュール `instance` のクラスとして引く。
 ///
 /// # 契約
-/// - 拒む: 関数と文字種の違うクラス、[`module_class`]・[`class::class_name`] の拒む名前なら `End`
+/// - 拒む: 関数と文字種の違うクラス、[`super::control::system_class`]・[`class::class_name`] の拒む名前なら `End`
 /// - 後: システムのクラスの名前か 0xC000 より小さいアトムなら `System`、ゲストのクラスならそのアトム、どちらも無ければ `Missing`。名前を読めなければ access violation を上げる答え @test(sake::guests createerr::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 名前を読むために借りる
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, u32, u32) -> Result<Result<CreationClass, Reply>, End>)]
@@ -153,7 +148,7 @@ pub(super) fn creation_class(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, cl
             if SYSTEM_CLASSES.contains(&key.as_slice()) {
                 return Ok(Ok(CreationClass::System(key)));
             }
-            module_class(ctx, api, &key, instance)?
+            super::control::system_class(ctx, api, &key, instance)?
         }
         Ok(Err(atom)) if atom < super::FIRST_ATOM => return Ok(Ok(CreationClass::System(Vec::new()))),
         Ok(Err(atom)) => Some(atom),
@@ -228,7 +223,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         if ctx.dll().menus.get(menu).is_none() {
             return Err(unsupported(api, User32Case::NotMenuHandle));
         }
-        if ctx.dll().windows.values().any(|window| window.menu.as_ref().is_some_and(|placed| placed.handle == menu)) {
+        if ctx.dll().bars.holds(menu) {
             return Err(unsupported(api, User32Case::OtherWindowMenu));
         }
     }
@@ -284,12 +279,12 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         shutdown_reason: false,
         cues_hidden: false,
         props: Vec::new(),
-        menu: (menu != 0).then(|| super::menu::WindowMenu { handle: menu, items: Box::default() }),
         family,
         children: Vec::new(),
         role: super::Role::Guest,
     };
     super::stacking::enter(ctx, hwnd, window);
+    ctx.dll_mut().give_bar(hwnd, menu);
     let args = created(args, rect, placement.ex_style);
     ctx.dll_mut().creating.insert(hwnd, args);
     if let Some(error) = entry_error {

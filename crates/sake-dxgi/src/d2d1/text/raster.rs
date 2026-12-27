@@ -78,7 +78,7 @@ fn compatible(file: &FontFile, face: &Face, index: usize, (glyph, em, scale): (G
     let fixed_average = u16::try_from(face.average_width).ok().filter(|_| face.fixed_pitch);
     let ppem = u32::from(grid.ppem());
     // hdmx の書体の自然な測り方は、Direct2D では測っていないので断る。
-    let hinting = match gdi::Hinting::of(file, face, index, gdi::Cell { glyph: glyph.number, ppem: grid.ppem() }) {
+    let hinting = match gdi::Hinting::of(file, face, index, gdi::Cell { glyph: glyph.number, ppem: grid.ppem() }, natural) {
         Hinting::Instructed { classic, .. } if file.table(index, *b"hdmx").is_some() => Hinting::Instructed { classic, natural: None },
         hinting @ (Hinting::Scaled | Hinting::Instructed { .. }) => hinting,
     };

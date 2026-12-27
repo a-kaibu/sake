@@ -3,8 +3,15 @@
 sake::cases! {
     /// comctl32 の、扱わない使い方。
     Comctl32Case {
+        ToolbarStyle = "記録していない様式の ToolbarWindow32",
+        ToolbarWindow = "状態の無いか親の無い ToolbarWindow32",
+        ToolbarMessage = "ToolbarWindow32 への、記録していないメッセージと引数",
+        ToolbarImages = "無い画像の並びの TB_SETIMAGELIST",
+        ToolbarCreation = "HINST_COMMCTRL の IDB_STD_SMALL_COLOR と IDB_VIEW_SMALL_COLOR、大きさ 0、20 バイトの文字の無いボタンの他の CreateToolbarEx",
         FlatOtherProperty = "版 5.82 の FlatSB_SetScrollProp の、様式 (WSB_PROP_VSTYLE・WSB_PROP_HSTYLE) と背景の色 (WSB_PROP_VBKGCOLOR・WSB_PROP_HBKGCOLOR) の他の番号",
         FlatPositionBar = "FlatSB_GetScrollPos の SB_HORZ・SB_VERT の他",
+        FlatScrollStyles = "版 5.82 のスクロールバーの様式のあるウィンドウの InitializeFlatSB",
+        FlatAdjustedRelease = "性質か範囲を置いた後の版 5.82 の UninitializeFlatSB",
         FlatMessage = "版 5.82 の平らなスクロールバーのウィンドウへ送る、測っていないメッセージ (wParam 0 の WM_NCCALCSIZE など)",
         SheetShape = "PSH_USECALLBACK だけの旗で持ち主の無い、CreatePropertySheetPage のハンドルのページを並べた PROPSHEETHEADERA の他",
         SheetChangedItems = "PSCB_PRECREATE で部品を書き換えた枠のひな形",

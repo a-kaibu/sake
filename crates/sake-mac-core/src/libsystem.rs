@@ -13,9 +13,10 @@ use crate::strings;
 
 mod code;
 mod symbols;
+mod threads;
 
-use code::{CHKSTK, ONCE, abort, begin, checked, exit, host, isatty, jump, maskrune, raise, sort, to_errno, wrapper};
-use symbols::{ABORTS, BINDER, ERROR, HOSTED, LSEEK, SOCKETS, SORT, UNADDRESSED};
+use code::{CHKSTK, abort, begin, checked, exit, host, isatty, jump, maskrune, raise, sort, to_errno, wrapper};
+use symbols::{ABORTS, BINDER, ERROR, HOSTED, LSEEK, SOCKETS, SORT, UNADDRESSED, UNIDENTIFIED};
 pub use symbols::WRAPPERS;
 
 /// 頁の大きさ。データの頁は、コードの始まりからこれだけ後ろ。
@@ -117,7 +118,7 @@ pub fn library(base: u64) -> Library {
     isatty(&mut code);
     symbols.push((b"_raise", begin(&mut code)));
     raise(&mut code);
-    for (name, bytes) in strings::FUNCTIONS.into_iter().chain([CHKSTK, (b"____chkstk_darwin", CHKSTK.1), ONCE]) {
+    for (name, bytes) in strings::FUNCTIONS.into_iter().chain([CHKSTK, (b"____chkstk_darwin", CHKSTK.1)]) {
         symbols.push((name, begin(&mut code)));
         code.extend_from_slice(bytes);
     }
@@ -136,6 +137,14 @@ pub fn library(base: u64) -> Library {
         host(&mut code, function);
         code.push(0xC3);
     }
+    let unidentified = begin(&mut code);
+    host(&mut code, Function::UnidentifiedMath);
+    code.push(0xC3);
+    symbols.extend(UNIDENTIFIED.iter().map(|name| (*name, unidentified)));
+    symbols.push((b"_pthread_once", begin(&mut code)));
+    threads::once(&mut code);
+    symbols.push((b"_pthread_create", begin(&mut code)));
+    threads::create(&mut code);
     symbols.push((SORT, begin(&mut code)));
     sort(&mut code);
     // 遅い束縛の番地は始める前に全て書くので、束ねる役の関数は呼ばれない

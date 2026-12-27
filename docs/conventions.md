@@ -138,7 +138,7 @@ api!(User32, "GetCaretBlinkTime", pure(carets) get_caret_blink_time)
 ```
 
 途中で止まる関数 (ゲストの手続きを呼ぶ、待つ) は、`Operation` を実装した型で書く。頼みを `Step::Ask(頼み, 続き)` で返し、済んだら `resume` が続きと答えを
-受ける。例は `sake_user32_core::flash::calls` と `sake-user32` の `flash.rs`。
+受ける。例は `sake_user32_core::flash::calls` と `sake-user32` の `flash.rs`、待つ関数は `sake_kernel32_core::wait::calls` と `sake-kernel32` の `wait.rs`。
 
 ```rust
 api!(User32, "FlashWindow", step(flasher) FlashWindow)
@@ -150,8 +150,11 @@ api!(User32, "FlashWindow", step(flasher) FlashWindow)
 | 答えずに止まる訳 | `Halt`。触れられない番地は `?` で上へ渡すと、呼んだ位置の access violation になる。関数の答えにするなら `or_fault()?` で分ける。扱わない使い方は `Halt::Refused(列挙子)` で、関数の名前は表の行が付ける |
 | ゲストのメモリ | ビューの `Guest` で読み書きする。書いた順に起こり、触れられない所で止まる |
 | 状態 | 関数が要る部分だけを並べた構造体で借りる。部分の型は欄を閉じ、変えるのは操作の関数だけにする。DLL の状態の全体は渡さない |
+| 別の DLL の状態 | 持ち主の DLL の core の型を、欄を閉じたまま借りる。向きは DLL の依存と同じで一方向 (`sake-user32-core` は `sake-gdi32-core` の `WindowSurfaces` を借り、逆は無い)。写しを持って後で合わせることはしない |
+| ホストへ見せるもの | 見せる先を値で受ける (`sake_host::screen::Viewer`: 今の時刻と出力の並び)。`Env` は渡さない |
 | 続き | 一手ごとに状態を借り直す。手続きは何でも変えられるので、手をまたぐ値は続きに書く。続きは `Save` を持つ値で、参照を持てない |
-| 頼み | 済んだときに受け取る型を、頼みの型が決める (`Ask::Reply`)。運び方は `sake::win::step::Carry` に、頼みごとに一度だけ書く |
+| 頼み | 済んだときに受け取る型を、頼みの型が決める (`Ask::Reply`)。運び方は `sake::win::step::Carry` に、頼みごとに一度だけ書く。その場で済んだ頼みは `Carried::Now` で返すと、続きを積まずに `resume` へ進む |
+| 待つ | `sake_winapi::wait::Wait` を頼み、解け方 `Woken` を受ける。積まれた手続きを呼ぶのも期限を数えるのも頼みを運ぶ側で、関数は取ったものの後始末と答えだけを決める |
 | 後始末 (返すメモリ・下げる参照) | 値で返し、`#[must_use]` を付ける (`lives::Cleanup`) |
 
 まだこの形でない関数は、触るときにこの形へ書き直す。動きは変えず、元のゲストの試験がそのまま通ることを確かめる。

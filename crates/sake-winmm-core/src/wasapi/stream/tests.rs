@@ -1,0 +1,96 @@
+//! 再生の流れの試験。
+
+use kome::Instant;
+
+use super::{Area, Lent, Returned, Stream};
+use crate::wasapi::format::Sample;
+use proptest::prelude::*;
+
+const fn millis(count: u64) -> Instant {
+    Instant::from_nanos(count.wrapping_mul(1_000_000))
+}
+
+fn filled(frames: u32) -> Stream {
+    let mut stream = Stream::new(Sample::Float, Area { frames: 4800, base: 0x1000 });
+    assert_eq!(stream.borrow(frames), Lent::Whole);
+    assert_eq!(stream.finish(frames, true), Returned::Taken(frames));
+    stream.append(frames, None);
+    stream
+}
+
+/// 装置は全体の 10 ミリ秒の格子の境ごとに 480 フレームを取り、空になっても動き続け、止めると溜まりが残る。
+#[test]
+fn the_device_takes_a_period_at_each_grid_line() {
+    let mut stream = filled(1000);
+    assert_eq!(stream.settle(millis(50)), None);
+    assert!(!stream.stop());
+    assert!(stream.start(millis(57)) && !stream.start(millis(57)) && stream.is_running());
+    assert_eq!(stream.settle(millis(59)), None);
+    assert_eq!(stream.settle(millis(60)).map(|bytes| bytes.len()), Some(480 * 4));
+    assert_eq!(stream.queued(), 520);
+    assert_eq!(stream.settle(millis(99)).map(|bytes| bytes.len()), Some(520 * 4));
+    assert_eq!((stream.queued(), stream.settle(millis(500))), (0, None));
+    stream.append(700, None);
+    assert_eq!(stream.settle(millis(505)), None);
+    assert!(stream.stop());
+    assert_eq!((stream.settle(millis(900)), stream.queued(), stream.is_running()), (None, 700, false));
+    stream.clear();
+    assert_eq!(stream.queued(), 0);
+}
+
+/// 借りた数より少なく返すと、返した分だけが溜まり、貸し借りが終わる。
+#[test]
+fn a_returned_part_is_queued_and_ends_the_loan() {
+    let mut stream = filled(4000);
+    assert_eq!(stream.borrow(801), Lent::TooMany);
+    assert_eq!(stream.borrow(800), Lent::Whole);
+    assert!(stream.is_lent());
+    assert_eq!(stream.borrow(1), Lent::Already);
+    assert_eq!(stream.finish(801, true), Returned::TooMany);
+    assert_eq!(stream.finish(1, true), Returned::Taken(1));
+    stream.append(1, Some(&[0, 0, 0, 0x3F, 0, 0, 0, 0xBF]));
+    assert!(!stream.is_lent());
+    assert_eq!((stream.queued(), stream.finish(1, false)), (4001, Returned::NotLent));
+    assert_eq!(stream.queue.iter().rev().take(4).copied().collect::<Vec<u8>>(), [0xC0, 0, 0x40, 0]);
+}
+
+proptest! {
+    /// どんな順の操作でも、溜まりは区画を越えず、溜まりのバイトの数はフレームの数の 4 倍。
+    #[test]
+    fn the_queue_stays_within_the_buffer(steps in proptest::collection::vec((0_u8..6, 0_u32..6000, 0_u64..100), 0..64)) {
+        let mut stream = Stream::new(Sample::Sixteen, Area { frames: 4800, base: 0 });
+        let mut time = 0_u64;
+        for (step, frames, passed) in steps {
+            time = time.saturating_add(passed);
+            match step {
+                0 => {
+                    let _ = stream.borrow(frames);
+                }
+                1 => {
+                    if let Returned::Taken(taken) = stream.finish(frames, true) {
+                        stream.append(taken, None);
+                    }
+                }
+                2 => {
+                    let _ = stream.start(millis(time));
+                }
+                3 => {
+                    let _ = stream.stop();
+                }
+                4 => {
+                    let before = stream.queued();
+                    let taken = stream.settle(millis(time)).map_or(0, |bytes| bytes.len());
+                    prop_assert_eq!(taken, host(before.saturating_sub(stream.queued())));
+                }
+                _ => stream.clear(),
+            }
+            prop_assert!(stream.queued() <= 4800);
+            prop_assert_eq!(stream.queue.len(), host(stream.queued()));
+        }
+    }
+}
+
+/// `frames` フレームの溜まりのバイトの数。
+fn host(frames: u32) -> usize {
+    sake_num::host_len(frames).saturating_mul(4)
+}

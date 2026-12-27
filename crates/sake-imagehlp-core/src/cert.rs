@@ -14,10 +14,7 @@ mod tests;
 use sake_num::{Absent, OrAbsent as _};
 use sake_pe::u32_at;
 
-use crate::checksum::NEW_HEADER;
-
-/// 見出しの版の欄の、`PE` の見出しからの位置。
-const MAGIC: usize = 24;
+use crate::header::{Accepted, accepted};
 
 /// 項目の見出しのバイト数。
 const HEADER: usize = 8;
@@ -140,25 +137,8 @@ impl<'a> Image<'a> {
     /// - 後: `MZ` と `PE\0\0`、版が 32 ビットか 64 ビット、リンカの版が 3 以上か小版が 5 以上で、セキュリティのディレクトリを読める像だけを受ける @test(images_need_a_new_enough_linker)
     #[must_use]
     pub fn open(file: &'a [u8]) -> Option<Self> {
-        if !file.starts_with(b"MZ") {
-            return None;
-        }
-        let header = field(file, NEW_HEADER)?;
-        if u32_at(file, header) != Some(0x4550) {
-            return None;
-        }
-        let optional = header.checked_add(MAGIC)?;
-        let magic = [*file.get(optional)?, *file.get(optional.checked_add(1)?)?];
-        let directories = match u16::from_le_bytes(magic) {
-            0x10B => 96,
-            0x20B => 112,
-            _ => return None,
-        };
-        let major = *file.get(optional.checked_add(2)?)?;
-        let minor = *file.get(optional.checked_add(3)?)?;
-        if major < 3 && minor < 5 {
-            return None;
-        }
+        let Accepted { header, optional, wide, .. } = accepted(file)?;
+        let directories: usize = if wide { 112 } else { 96 };
         // セキュリティのディレクトリは 5 番目で、NumberOfRvaAndSizes を見ない。
         let directory = optional.checked_add(directories)?.checked_add(32)?;
         let start = field(file, directory)?;

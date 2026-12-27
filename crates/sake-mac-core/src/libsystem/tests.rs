@@ -12,7 +12,7 @@ fn word(code: &[u8], at: usize) -> u32 {
 fn every_function_makes_its_call() {
     let library = library(BASE);
     assert!(library.code.len() <= PAGE);
-    assert_eq!(library.symbols.len(), WRAPPERS.len().saturating_add(6).saturating_add(36).saturating_add(23).saturating_add(23).saturating_add(20).saturating_add(18));
+    assert_eq!(library.symbols.len(), WRAPPERS.len().saturating_add(6).saturating_add(36).saturating_add(23).saturating_add(23).saturating_add(20).saturating_add(21).saturating_add(35));
     let data_names: [&[u8]; 5] = [b"__NSConcreteGlobalBlock", b"_abort", b"___stack_chk_fail", b"___stack_chk_guard", b"dyld_stub_binder"];
     // (システムコールを呼ぶ関数は、文字列の関数より前にある)
     let wrappers = library.symbols.iter().position(|(name, _)| *name == b"_abort").unwrap();
@@ -121,4 +121,15 @@ fn the_streams_point_at_their_files() {
         let call = function.number().to_le_bytes();
         assert!(library.code.windows(5).any(|bytes| bytes.first() == Some(&0xB8) && bytes.get(1..) == Some(&call[..])), "{function:?}");
     }
+}
+
+/// 作り方を特定できていない数学関数は、どれも呼ぶと止まる同じ呼び出しになる。
+#[test]
+fn unidentified_math_stops() {
+    let library = library(BASE);
+    let at = library.find(b"_sin").unwrap();
+    for name in super::symbols::UNIDENTIFIED {
+        assert_eq!(library.find(name), Some(at));
+    }
+    assert_eq!(library.code.get(at.saturating_add(1)..at.saturating_add(5)), Some(&Function::UnidentifiedMath.number().to_le_bytes()[..]));
 }
