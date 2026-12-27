@@ -331,8 +331,8 @@ trusted = 1
 
 [component.sake-ddraw-core]
 about = "DirectDraw と Direct3D 1〜7 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "libm", "sake-num", "sake-raster", "sake-save"]
-optional = ["proptest", "sake-ordered"]
+dependencies = ["flux-rs", "libm", "sake-num", "sake-ordered", "sake-raster", "sake-save"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []

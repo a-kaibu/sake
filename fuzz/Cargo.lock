@@ -945,6 +945,7 @@ dependencies = [
  "flux-rs",
  "libm",
  "sake-num",
+ "sake-ordered",
  "sake-raster",
  "sake-save",
 ]

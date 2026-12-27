@@ -30,7 +30,7 @@ pub(in crate::ddraw) fn set_render_state_early(ctx: &mut Ctx<'_, '_, Ddraw>, (th
     const TEXTUREHANDLE: usize = 1;
     let core = core_of(ctx.dll(), this.0);
     let index = usize::clamped(index.0);
-    let bound = value.0 == 0 || (any_early(ctx.dll(), API, core)?.edition != Edition::Third && surface(ctx.dll(), API, value.0).is_ok());
+    let bound = value.0 == 0 || (any_early(ctx.dll(), API, core)?.edition != Edition::Third && surface(ctx.dll(), API, ctx.dll().handles.core_of(value.0)).is_ok());
     if index == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
