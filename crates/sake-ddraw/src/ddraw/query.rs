@@ -8,12 +8,12 @@ use sake_ddraw_core::listing::Row;
 use sake_ddraw_core::caps;
 use sake_ddraw_core::listing;
 use sake::guest::Va;
-use sake::win::args::{ComObject, DataLength, Flags, Hdc, Millis, Number};
+use sake_num::{Absent, OrAbsent as _};
+use sake::win::args::{ComObject, DataLength, Flags, Hdc, Millis};
 use crate::ddraw::cases::DdrawCase;
 use super::api::{DD_OK, DDERR_NOTFOUND, E_INVALIDARG, CO_E_NOTINITIALIZED, device, device_mut, kind_mut, laid_out, not_initialized, read_word, surface, write_out};
 use super::faces::{DrawVersion, SurfaceVersion};
 use super::refs::{draw_version, lend, new_object, surface_face};
-use super::modes::MODES;
 use super::refs::core_of;
 use super::{Chain, DDSCAPS_PRIMARYSURFACE, Kind};
 use sake_gdi32::Lent;
@@ -207,7 +207,7 @@ pub(super) fn get_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc): (ComO
         return Ok(Reply::Return(CO_E_NOTINITIALIZED));
     }
     // 実機の答え (ddcaps.golden): dwFlags=0x4100e。縦横と深さは SetDisplayMode で変わる (ddmode.golden)。
-    let mode = device(ctx.dll(), API, this.0)?.mode;
+    let mode = device(ctx.dll(), API, this.0)?.display.mode.absent(Absent::Unset, super::screen::DEFAULT_MODE);
     let form = draw_version(ctx.dll(), API, this.0)?.surface().form();
     write_out(ctx, API, desc.get(), &mode_desc(mode, NOW_RATE, form)?)?;
     Ok(Reply::Return(DD_OK))
@@ -429,52 +429,6 @@ pub(super) fn get_device_identifier(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out, _f
     let mut bytes = vec![0u8; sake::guest::host_len(size)];
     caps::fill(&mut bytes, sake::guest::host_len(size), DEVICE_IDENTIFIER);
     write_out(ctx, API, out.get(), &bytes)?;
-    Ok(Reply::Return(DD_OK))
-}
-
-/// # 契約
-/// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 実機の規則 — 列挙するモードにあれば決めて DD_OK (協調レベルは問わない)。
-///   無いモードや幅・高さ・深さの 0 は E_NOTIMPL、知らない flags は E_INVALIDARG @test(sake::guests ddmode::the_default_host_matches_windows)
-/// - 失敗: 何も変えない @test(sake::guests ddmode::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Number, Number, Number, Number, Flags)) -> Result<Reply, End>)]
-pub(super) fn set_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, width, height, bpp, refresh, flags): (ComObject, Number, Number, Number, Number, Flags)) -> Result<Reply, End> {
-    const API: &str = "IDirectDraw7::SetDisplayMode";
-    device(ctx.dll(), API, this.0)?;
-    // 実機: flags は STANDARDVGAMODE (1) まで通り、未知のビットは E_INVALIDARG (ddmode.golden の sdm-flagx)。
-    if flags.0 & !1 != 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    if refresh.0 != 0 {
-        return Err(unsupported(API, DdrawCase::RefreshRate));
-    }
-    // 実機: 列挙するモードに無い幅・高さ・深さは E_NOTIMPL (0x80004001 — sdm-w0/h0/bpp0/bpp12/huge/bogus)。
-    if !MODES.contains(&(width.0, height.0, bpp.0)) {
-        return Ok(Reply::Return(0x8000_4001));
-    }
-    device_mut(ctx.dll_mut(), API, this.0)?.mode = (width.0, height.0, bpp.0);
-    Ok(Reply::Return(DD_OK))
-}
-
-/// IDirectDraw の SetDisplayMode。リフレッシュレートと旗を受け取らない。
-///
-/// # 契約
-/// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: リフレッシュレートと旗が 0 の [`set_display_mode`] @test(sake::guests ddlegacy::the_default_host_matches_windows)
-/// - 失敗: 何も変えない @test(sake::guests ddlegacy::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Number, Number, Number)) -> Result<Reply, End>)]
-pub(super) fn set_display_mode_first(ctx: &mut Ctx<'_, '_, Ddraw>, (this, width, height, bpp): (ComObject, Number, Number, Number)) -> Result<Reply, End> {
-    set_display_mode(ctx, (this, width, height, bpp, Number(0), Flags(0)))
-}
-
-/// # 契約
-/// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 表示モードを参照機の既定 (2560×1440・32) に戻して DD_OK @test(sake::guests ddmode::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn restore_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "IDirectDraw7::RestoreDisplayMode";
-    device(ctx.dll(), API, this.0)?;
-    device_mut(ctx.dll_mut(), API, this.0)?.mode = (2560, 1440, 32);
     Ok(Reply::Return(DD_OK))
 }
 

@@ -102,3 +102,6 @@ indexed.release=0x00000001
 palette.release=0x00000001
 restore=0x00000000
 normal=0x00000000
+dd.release=0x00000000
+destroy=0x00000001
+ddfull: exit
