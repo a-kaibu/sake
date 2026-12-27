@@ -115,6 +115,7 @@ static void *their_mutex;
 static DWORD waited;
 
 static DWORD WINAPI waiter(void *arg) {
+    (void)arg;
     waited = SLOT(ACQUIRE, their_mutex, 8)(their_mutex, 7, 0, 0xFFFFFFFF);
     return 0;
 }
