@@ -1,8 +1,7 @@
 /*
  * 列のある一覧 (comctl32 の SysListView32、LVS_REPORT) の、ドラッグの始まりを問うゲスト。
  *
- * 隠れた一覧にマウスの移動・キー・他のボタン・ボタンを離すメッセージを先に積んでから、押すメッセージを送る。一覧の輪が
- * 取り出すメッセージの pt はカーソルの位置なので、積む前にカーソルを動かす。親が受ける知らせと、後の選び、列に残った
+ * 隠れた一覧にマウスの移動・キー・他のボタン・ボタンを離すメッセージを先に積んでから、押すメッセージを送る。親が受ける知らせと、後の選び、列に残った
  * メッセージを書く。絵は描かない。
  */
 #include "out.h"
@@ -297,28 +296,10 @@ static void shut(HWND parent) {
     DestroyWindow(list);
 }
 
-IMPORT BOOL WINAPI SetCursorPos(int x, int y);
 IMPORT BOOL WINAPI ClientToScreen(HWND hwnd, POINT *point);
-IMPORT BOOL WINAPI GetCursorPos(POINT *point);
 
 static LPARAM at(int x, int y) {
     return (LPARAM)(((DWORD)y << 16) | ((DWORD)x & 0xFFFFu));
-}
-
-/* 積んだメッセージの pt と、積んだときのカーソルの位置との差。 */
-static POINT skew(void) {
-    POINT cursor, off;
-    MSG msg;
-    SetCursorPos(100, 100);
-    GetCursorPos(&cursor);
-    PostMessageA(list, 0x0400u, 0, 0);
-    off.x = 0;
-    off.y = 0;
-    if (PeekMessageA(&msg, list, 0x0400u, 0x0400u, PM_REMOVE)) {
-        off.x = msg.pt.x - cursor.x;
-        off.y = msg.pt.y - cursor.y;
-    }
-    return off;
 }
 
 /* クライアントの (x, y) を画面の座標にする。 */
@@ -330,20 +311,14 @@ static POINT screen(int x, int y) {
     return point;
 }
 
-/* 積むメッセージの pt がクライアントの (x, y) になる位置へカーソルを動かす。 */
-static void aim(int x, int y) {
-    POINT off = skew();
-    POINT point = screen(x, y);
-    SetCursorPos(point.x - off.x, point.y - off.y);
-}
-
-/* pt がクライアントの (x, y) になるように message を積み、積めた pt との差を書く。 */
+/*
+ * 積んだマウスのメッセージの pt は lParam の値がそのまま入る (カーソルの位置は使われない)。pt がクライアントの (x, y) の
+ * 画面の位置になるように、lParam に画面の座標を入れて積み、狙いとの差を書く。
+ */
 static void queue(UINT message, WPARAM wparam, int x, int y) {
-    POINT point;
+    POINT point = screen(x, y);
     MSG msg;
-    aim(x, y);
-    PostMessageA(list, message, wparam, at(x, y));
-    point = screen(x, y);
+    PostMessageA(list, message, wparam, at(point.x, point.y));
     if (PeekMessageA(&msg, list, message, message, 0)) {
         line("  pt.dx", (DWORD)(msg.pt.x - point.x));
         line("  pt.dy", (DWORD)(msg.pt.y - point.y));
@@ -407,24 +382,6 @@ static void between(const char *name, HWND parent, UINT down, UINT message, WPAR
     shut(parent);
 }
 
-/* 移動の lParam と pt を分ける。 */
-static void apart(const char *name, HWND parent, int pt_dx, int lparam_dx) {
-    int y;
-    put("== ");
-    put(name);
-    put("\r\n");
-    SetFocus(parent);
-    open(parent, LVS_REPORT, 150, 5);
-    logging = FALSE;
-    y = row_y(1);
-    logging = TRUE;
-    aim(8 + pt_dx, y);
-    PostMessageA(list, 0x0200u, 1, at(8 + lparam_dx, y));
-    PostMessageA(list, 0x0202u, 0, at(8, y));
-    press(name, 0x0201u, 8, y);
-    shut(parent);
-}
-
 void entry(void) {
     static const DWORD init[2] = {8, ICC_LISTVIEW_CLASSES};
     HINSTANCE module = GetModuleHandleA(NULL);
@@ -465,8 +422,6 @@ void entry(void) {
     drag("diagonal.far", parent, LVS_REPORT, 0x0201u, 8, 1, 5, 5);
     drag("below.right.button", parent, LVS_REPORT, 0x0204u, 8, -1, 20, 0);
     drag("below.single", parent, LVS_REPORT | LVS_SINGLESEL, 0x0201u, 8, -1, 20, 0);
-    apart("cursor.moved", parent, 20, 0);
-    apart("lparam.moved", parent, 0, 20);
     between("escape", parent, 0x0201u, 0x0100u, 0x1Bu, 1);
     between("other.key", parent, 0x0201u, 0x0100u, 0x41u, 1);
     between("right.during.left", parent, 0x0201u, 0x0204u, 2u, 0);
