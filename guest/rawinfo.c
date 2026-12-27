@@ -76,7 +76,12 @@ static void named(int wide, HANDLE device) {
                                       : narrow[0] == '\\' && narrow[1] == '\\' && narrow[2] == '?' && narrow[3] == '\\');
     {
         UINT length = needed > 0 ? (wide ? needed : needed / 2) - 1 : 0;
-        ask("name.exact", wide, device, NAME, room, length + 1);
+        size = length + 1;
+        SetLastError(MARK);
+        i = wide ? GetRawInputDeviceInfoW(device, NAME, room, &size) : GetRawInputDeviceInfoA(device, NAME, room, &size);
+        line("name.exact.is_length_and_end", i == length + 1);
+        line("name.exact.kept", size == length + 1);
+        line("name.exact.error", GetLastError());
         ask("name.one_less", wide, device, NAME, room, length);
         line("name.one_less.size", size == needed);
     }

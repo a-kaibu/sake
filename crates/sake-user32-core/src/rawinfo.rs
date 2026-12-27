@@ -1,19 +1,23 @@
-//! GetRawInputDeviceInfoA・W。機器は [`crate::rawdata`] のマウスとキーボードの二つ (Windows 実機 guest/rawinfo.golden)。
+//! GetRawInputDeviceList と GetRawInputDeviceInfoA・W。機器は [`crate::rawdata`] のマウスとキーボードの二つ (Windows 実機 guest/rawinfo.golden)。
 //!
 //! 装置の名は Windows の仮想の入力装置 (ターミナル サーバーのマウスとキーボード) の名の形。
 
 #[cfg(test)]
 mod tests;
 
+use sake_core::end::{Broken, Case};
 use sake_winapi::args::{Handle, Number};
-use sake_winapi::error::WinError;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::error::{Side, WinError};
+use sake_winapi::guest::{Guest, OrFault, Ptr, Va};
 use sake_winapi::step::{Answer, Halt};
 
+use crate::ask::AskCase;
 use crate::rawdata::{KEYBOARD_DEVICE, MOUSE_DEVICE, TYPE_KEYBOARD, TYPE_MOUSE};
 
 /// 処理の関数に貸す状態。
 pub struct View<'a> {
+    /// x64 のプログラムか。
+    pub wide_program: bool,
     /// 呼んだプログラムのメモリ。
     pub guest: Guest<'a>,
 }
@@ -28,6 +32,47 @@ const DEVICE_NAME: u32 = 0x2000_0007;
 const DEVICE_INFO: u32 = 0x2000_000B;
 /// RID_DEVICE_INFO の大きさ。
 const INFO_LEN: u32 = 32;
+
+/// 書けない所へ書くのは、Windows で測っていないので止める。
+fn written(guest: &mut Guest<'_>, at: Va, bytes: &[u8]) -> Result<(), Halt> {
+    guest.write(at, bytes).or_fault()?.map_err(|_| Halt::Refused(Case::from(AskCase::UnwritableDeviceList)))
+}
+
+/// 並べる機器。
+const LISTED: [(u32, u32); 2] = [(MOUSE_DEVICE, TYPE_MOUSE), (KEYBOARD_DEVICE, TYPE_KEYBOARD)];
+
+/// GetRawInputDeviceList。RAWINPUTDEVICELIST はハンドルと種類で、x64 は各々 8 バイト。
+///
+/// # 契約
+/// - 拒む: 書けない数か入れ物は `Halt`
+/// - 後: 大きさの誤りは ERROR_INVALID_PARAMETER、読めない数は ERROR_NOACCESS、足りない数は機器の数を書いて ERROR_INSUFFICIENT_BUFFER で -1。NULL の入れ物は機器の数を書いて 0。他はマウスとキーボードを書いて 2 @test(sake::guests rawinput::the_default_host_matches_windows) @test(sake::guests rawinfo::the_default_host_matches_windows) @test(lists_keep_the_rules)
+pub fn get_raw_input_device_list(mut view: View<'_>, (list, count, size): (Ptr, Va, Number)) -> Result<Answer, Halt> {
+    let Some(list) = list.near() else { return Err(Halt::Refused(Case::from(AskCase::UnwritableDeviceList))) };
+    let word: usize = if view.wide_program { 8 } else { 4 };
+    let entry = word.wrapping_mul(2);
+    if usize::try_from(size.0) != Ok(entry) {
+        return Ok(Answer::fail(WinError::INVALID_PARAMETER, FAILED));
+    }
+    let room = match view.guest.read(count).or_fault()? {
+        Ok(room) => u32::from_le_bytes(room),
+        Err(fault) => return Ok(Answer::fail(WinError::of_buffer(fault, Side::Caught), FAILED)),
+    };
+    let held = counted(LISTED.len())?;
+    if list.get() == 0 || room < held {
+        written(&mut view.guest, count, &held.to_le_bytes())?;
+        return Ok(if list.get() == 0 { Answer::new(0) } else { Answer::fail(WinError::INSUFFICIENT_BUFFER, FAILED) });
+    }
+    let mut bytes = Vec::new();
+    for (handle, kind) in LISTED {
+        for value in [handle, kind] {
+            let start = bytes.len();
+            bytes.extend(value.to_le_bytes());
+            bytes.resize(start.wrapping_add(word), 0);
+        }
+    }
+    written(&mut view.guest, list, &bytes)?;
+    Ok(Answer::new(held))
+}
 
 /// 機器。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,7 +134,7 @@ struct Held {
 }
 
 fn counted(units: usize) -> Result<u32, Halt> {
-    u32::try_from(units).map_err(|_| Halt::Broken("名前の長さが 32 ビットを超える"))
+    u32::try_from(units).map_err(|_| Halt::Broken(Broken::State("生の入力の中身の長さが 32 ビットを超える")))
 }
 
 fn held(device: Device, text: Text, command: u32) -> Result<Option<Held>, Halt> {
@@ -113,7 +158,7 @@ fn held(device: Device, text: Text, command: u32) -> Result<Option<Held>, Halt> 
 fn query(mut view: View<'_>, asked: Query) -> Result<Answer, Halt> {
     let Query { text, handle, command, data, size } = asked;
     if size.get() == 0 {
-        return Ok(Answer::fail(WinError::NOACCESS, FAILED));
+        return Ok(Answer::fail(WinError::NULL_OUTPUT, FAILED));
     }
     let Some(device) = Device::of(handle) else {
         return Ok(Answer::fail(WinError::INVALID_HANDLE, FAILED));
