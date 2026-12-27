@@ -7770,6 +7770,13 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "listwide"
+about = "CreateWindowExW の SysListView32 の W と A の文字と、知らせの形式を問うゲスト (`guest/listwide.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "shownormal"
 about = "作ったままの隠れた枠つきのウィンドウを SW_SHOWNORMAL で見せる縦断シナリオのゲスト (`guest/shownormal.c`、体験版 2037)。"
 golden = true
