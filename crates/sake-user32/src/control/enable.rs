@@ -53,7 +53,7 @@ pub(super) fn changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, kind: &Kind, enab
 /// # 契約
 /// - 拒む: フォーカスを持つ ScrollBar の他を止めるなら `DisableFocusedControl`
 /// - 後: (止めるなら WM_CANCELMODE →) フォーカスを外す → 様式を替える → WM_ENABLE の段 @test(sake::guests enabletop::the_default_host_matches_windows) @test(sake::guests scrollmsg::the_default_host_matches_windows)
-pub(crate) fn disable_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, was_disabled: bool) -> Result<Vec<Step>, End> {
+pub(crate) fn disable_steps(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, was_disabled: bool) -> Result<Vec<Step>, End> {
     let focused = !was_disabled && ctx.dll().queues.get(&ctx.thread()).and_then(|queue| queue.focus.hwnd()) == Some(hwnd);
     if focused && !super::pressing::scroll(ctx.dll(), hwnd) {
         return Err(unsupported("EnableWindow", User32Case::DisableFocusedControl));
