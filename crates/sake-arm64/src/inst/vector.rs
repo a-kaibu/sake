@@ -640,8 +640,6 @@ impl Layout {
     ///
     /// # 契約
     /// - 後: 触れる要素の数と幅の積 (64 以下) @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm)
-    ///
-    /// 篩型で絞らない: 数の範囲は解読が決める
     #[must_use]
     pub const fn bytes(self) -> u32 {
         let (lane, elements) = match self {

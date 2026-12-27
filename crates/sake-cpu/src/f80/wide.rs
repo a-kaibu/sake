@@ -32,8 +32,6 @@ impl Wide {
     ///
     /// # 契約
     /// - 後: `mantissa × 2^(exponent - 127)` に符号 `negative` をつけた値 (仮数を左へ寄せ、指数を寄せた分だけ減らす)。仮数が 0 なら 0 @test(wide_arithmetic_matches_exact_fractions)
-    ///
-    /// 篩型で絞らない: 指数と仮数は値のビットの並びで、添字・長さには使わない
     pub const fn new(negative: bool, exponent: i32, mantissa: u128) -> Wide {
         if mantissa == 0 {
             return Wide::ZERO;
@@ -56,8 +54,6 @@ impl Wide {
     ///
     /// # 契約
     /// - 後: `value × 2^-scale` と等しい値 @test(wide_arithmetic_matches_exact_fractions)
-    ///
-    /// 篩型で絞らない: 固定小数点からの変換はビット演算で、値は篩型に載らない
     pub const fn from_fixed(value: i128, scale: i32) -> Wide {
         Wide::new(value.is_negative(), 127i32.wrapping_sub(scale), value.unsigned_abs())
     }
@@ -74,8 +70,6 @@ impl Wide {
     ///
     /// # 契約
     /// - 後: 0 か、指数が `scale - NEGLIGIBLE` より小さければ真 @test(negligible_terms_are_zero_or_below_the_mantissa)
-    ///
-    /// 篩型で絞らない: 指数は値のビットの並びで、添字・長さには使わない
     pub(crate) const fn negligible(self, scale: i32) -> bool {
         self.is_zero() || self.exponent < scale.wrapping_sub(NEGLIGIBLE)
     }
@@ -172,8 +166,6 @@ impl Wide {
     ///
     /// # 契約
     /// - 後: `self ÷ divisor` を 128 ビットの仮数へ切り捨てた値。`divisor` が 0 なら 0 @test(wide_arithmetic_matches_exact_fractions)
-    ///
-    /// 篩型で絞らない: 割り算はビットの並びの算術で、値は篩型に載らない
     pub fn div_small(self, divisor: u64) -> Wide {
         if self.is_zero() || divisor == 0 {
             return Wide::ZERO;

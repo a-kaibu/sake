@@ -71,8 +71,6 @@ impl Folder {
     /// # 契約
     /// - 拒む: 道筋を測っていない番号は `None`
     /// - 後: 番号のフォルダー @kani(shell32_folder_numbers) @test(sake::guests folderw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub const fn of_csidl(csidl: u32) -> Option<Folder> {
         match csidl {
@@ -107,8 +105,6 @@ impl Folder {
     /// # 契約
     /// - 拒む: 道筋を測っていない GUID は `None`
     /// - 後: GUID のフォルダー @test(sake::guests folderw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: GUID はどの値でも (表を引くだけ)
     #[must_use]
     pub const fn of_id(id: [u32; 4]) -> Option<Folder> {
         match id {
@@ -185,8 +181,6 @@ impl Folder {
     ///
     /// # 契約
     /// - 後: 利用者のフォルダーと、全員のスタート メニューから文書までは [`PERSONAL`]。他はフォルダーごとの、一つの印 @kani(shell32_folder_errors) @test(sake::guests oncepairs::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 組の印は型ごとに決まる値 (証明は shell32_folder_errors)
     #[must_use]
     #[flux_rs::spec(fn(Self) -> u16)]
     const fn group(self) -> u16 {
@@ -211,8 +205,6 @@ impl Folder {
     ///
     /// # 契約
     /// - 後: 利用者のフォルダーは [`Folder::Profile`]、全員のスタート メニューとひな形は [`Folder::ProgramData`]、フォントは [`Folder::Windows`] の組。他は無い (0) @kani(shell32_folder_errors) @test(sake::guests oncemarks::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 組の印は型ごとに決まる値 (証明は shell32_folder_errors)
     #[must_use]
     #[flux_rs::spec(fn(Self) -> u16)]
     const fn base(self) -> u16 {
@@ -266,7 +258,6 @@ impl Lookups {
     ///
     /// # 契約
     /// - 後: 文書と利用者のデータの組を尋ねたことになる @test(sake::guests krkrpaths::the_default_host_matches_windows)
-    /// - 変える: self
     #[flux_rs::spec(fn(&mut Lookups))]
     pub const fn names_compared(&mut self) {
         self.0 |= PERSONAL;
@@ -276,7 +267,6 @@ impl Lookups {
     ///
     /// # 契約
     /// - 後: 文書などの組、空の名前なら利用者のフォルダーの組も、見える名前を持つフォルダーなら全ての組を尋ねたことになる @kani(shell32_folder_errors) @test(sake::guests oncemarks::the_default_host_matches_windows)
-    /// - 変える: self
     #[flux_rs::spec(fn(&mut Lookups, Shown))]
     pub const fn shown(&mut self, shown: Shown) {
         self.0 |= match shown {
@@ -290,7 +280,6 @@ impl Lookups {
     ///
     /// # 契約
     /// - 後: 作る指定なら ERROR_ALREADY_EXISTS、既定の道筋は 0。他は、フォルダーの組の初めの問い合わせなら 0、以後は ERROR_NO_TOKEN。尋ねた組 (LocalLow は文書の組も、作る指定なら [`Folder::base`] も) を覚える。既定の道筋で覚えるのは文書の組だけ @kani(shell32_folder_errors) @test(sake::guests folderw::the_default_host_matches_windows) @test(sake::guests oncefolderd::the_default_host_matches_windows) @test(sake::guests oncepairs::the_default_host_matches_windows) @test(sake::guests oncemarks::the_default_host_matches_windows)
-    /// - 変える: self
     #[flux_rs::spec(fn(&mut Lookups, Folder, Asked) -> Told)]
     pub const fn after(&mut self, folder: Folder, asked: Asked) -> Told {
         let first = self.0 & folder.group() == 0;

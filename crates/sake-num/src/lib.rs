@@ -95,8 +95,6 @@ clamped! {
 ///
 /// # 契約
 /// - 後: 下の 16 ビット @test(sake::guests charlower::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (上のビットを捨てるだけ)
 #[must_use]
 pub const fn low_half(value: u32) -> u16 {
     let [low, high, ..] = value.to_le_bytes();
@@ -107,8 +105,6 @@ pub const fn low_half(value: u32) -> u16 {
 ///
 /// # 契約
 /// - 後: 表の `at` 番目 @test(sake-num tests::every_byte_has_its_entry)
-///
-/// 篩型で絞らない: バイトはどの値でも
 #[must_use]
 #[inline]
 pub fn by_byte<T>(table: &[T; 256], at: u8) -> &T {

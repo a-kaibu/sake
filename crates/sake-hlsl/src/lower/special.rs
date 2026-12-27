@@ -12,10 +12,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`。違えば `Ok(None)`
     /// - 後: 書き先を持つか、値を返さない組み込み関数 `name` @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &str, &[Expr], &Expr) -> Result<Option<Vec<Cell>>, Stuck>)]
     pub(super) fn special(&mut self, name: &'static str, all: &[Expr], expr: &Expr) -> Result<Option<Vec<Cell>>, Stuck> {
         if name == "noise" {
@@ -62,10 +59,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 仮数を答え、指数を二つ目の引数に書く命令の答え @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Expr, &Expr) -> Result<Vec<Cell>, Stuck>)]
     fn taken(&mut self, own: &Expr, power: &Expr) -> Result<Vec<Cell>, Stuck> {
         let cells = self.read(own)?;

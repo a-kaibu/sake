@@ -10,8 +10,6 @@
 ///   左右を返す形なら `None` (Windows で測っていない)
 /// - 後: 転送先の上下を返して転送元をそのまま (x, y, w, -h, 0, 0, W, H) なら (x, y - h)、転送先をそのままで転送元の上下を返す
 ///   (x, y, w, h, 0, H, W, -H) なら (x, y) @test(sake::guests olepicture::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[must_use]
 pub fn placement(pixels: (u32, u32), himetric: (i32, i32), [x, y, cx, cy, src_x, src_y, src_cx, src_cy]: [i32; 8]) -> Option<(i32, i32)> {
     let (width, height) = (i32::try_from(pixels.0).ok()?, i32::try_from(pixels.1).ok()?);

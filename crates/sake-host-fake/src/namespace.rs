@@ -24,7 +24,6 @@ impl Namespace for FakeHost {
     /// # 契約
     /// - 拒む: 根かディレクトリは IsDirectory。無いファイルで、親がディレクトリでなければ PathNotFound、作らない指定なら NotFound。あるファイルを新しく作る指定なら AlreadyExists @test(the_fake_host_follows_the_model)
     /// - 後: 無ければ空のファイルを作り、切り詰める指定なら空にして、開くたびに違う識別で開き、在ったかと長さを返す @test(the_fake_host_follows_the_model)
-    /// - 変える: self.files, self.spelled, self.next_token, self.open
     /// - 失敗: 何も変えない @test(the_fake_host_follows_the_model)
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
         self.scripted(Call::Open)?;
@@ -65,7 +64,6 @@ impl Namespace for FakeHost {
     /// # 契約
     /// - 拒む: 名前の無い道筋は AccessDenied、親がディレクトリでなければ (`CreateTree` は途中にファイルがあれば) PathNotFound。作るものが既にあれば AlreadyExists。消すものが無ければ NotFound、ファイルを消す先がディレクトリなら IsDirectory、ディレクトリを消す先がファイルなら NotDirectory、空でなければ NotEmpty @test(directory_changes_agree_between_the_native_and_fake_hosts)
     /// - 後: ディレクトリを (`CreateTree` なら上の無いディレクトリごと) 作るか、ファイルか空のディレクトリを消す。ファイルを消したら、その上のディレクトリは残す @test(directory_changes_agree_between_the_native_and_fake_hosts)
-    /// - 変える: self.files, self.directories, self.spelled
     /// - 失敗: 何も変えない @test(directory_changes_agree_between_the_native_and_fake_hosts)
     fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {
         self.scripted(Call::Change)?;
@@ -118,10 +116,7 @@ impl Namespace for FakeHost {
     /// # 契約
     /// - 拒む: [`Namespace::relocate`] の順と失敗 @test(relocations_agree_between_the_native_and_fake_hosts)
     /// - 後: 移すなら `from` とその下のもの (内容・ディレクトリ・綴り・開いている識別) を `to` の下へ付け替え、`from` の親のディレクトリは残し、置き換えた先のファイルの開いている識別は閉じたものとし、その名前の綴りは残す。写すなら `to` の内容を `from` の内容にする (在れば綴りはそのまま)。`to` のファイルの長さを返す @test(relocations_agree_between_the_native_and_fake_hosts)
-    /// - 変える: self.files, self.directories, self.spelled, self.open
     /// - 失敗: 何も変えない @test(relocations_agree_between_the_native_and_fake_hosts)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (記憶域の答えを返すだけ)
     #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
         self.scripted(Call::Relocate)?;
@@ -211,7 +206,6 @@ impl Namespace for FakeHost {
     /// # 契約
     /// - 拒む: [`Namespace::link`] の順と失敗 @test(links_agree_between_the_native_and_fake_hosts)
     /// - 後: 同じ中身を指す名前を足し、置いた綴りを覚える @test(links_agree_between_the_native_and_fake_hosts)
-    /// - 変える: self.files, self.spelled
     /// - 失敗: 何も変えない @test(links_agree_between_the_native_and_fake_hosts)
     fn link(&mut self, existing: &HostPath, name: &HostPath) -> Result<(), StorageError> {
         self.scripted(Call::Link)?;
@@ -236,8 +230,6 @@ impl Namespace for FakeHost {
     /// # 契約
     /// - 拒む: [`Namespace::identify`] の失敗 @test(links_agree_between_the_native_and_fake_hosts)
     /// - 後: ファイルは中身の番号と名前の数、ディレクトリは `None` @test(links_agree_between_the_native_and_fake_hosts)
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
     fn identify(&mut self, path: &HostPath) -> Result<Option<FileIdentity>, StorageError> {
         self.scripted(Call::Link)?;
         let path = path.folded().into_path();
@@ -254,8 +246,6 @@ impl Namespace for FakeHost {
     /// # 契約
     /// - 拒む: ファイルなら `NotDirectory`、無いディレクトリは親がディレクトリなら `NotFound`、でなければ `PathNotFound`
     /// - 後: すぐ下のファイル (長さも) とディレクトリ (作ったものと、より下のものの途中にあるもの) の、置いたときの綴りの名前の順 @test(listings_agree_between_the_native_and_fake_hosts)
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
     fn list(&mut self, path: &HostPath) -> Result<Vec<Listed>, StorageError> {
         self.scripted(Call::List)?;
         let path = path.folded().into_path();
@@ -293,7 +283,6 @@ impl Namespace for FakeHost {
 
     /// # 契約
     /// - 後: そのファイルを閉じる (知らない識別なら何もしない) @test(the_fake_host_follows_the_model)
-    /// - 変える: self.open
     fn close(&mut self, file: FileToken) {
         self.open.remove(&file);
     }

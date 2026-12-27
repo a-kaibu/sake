@@ -18,10 +18,7 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 拒む: 実行器が読み込めなければ `Engine`
     /// - 後: 先頭 `eip` の二命令以上の baseline のブロックを、最初の命令だけのブロックに作り直す (以後は数えない) @test(a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up)
-    /// - 変える: bus, meter, self.heads, self.shelf, self.sync
     /// - 失敗: 変えうる bus, meter, self.heads, self.shelf, self.sync — 捨てた古いブロック、上限で空にした置き場、実行器の失敗の理由、初めて使う翻訳の頭
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
     #[flux_rs::spec(fn<B, R>(&mut Self, &mut B, u32, Option<Gate>, &mut R) -> Result<(), Broken<E::Error>>)]
     pub(super) fn split_unlifted<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>, meter: &mut R) -> Result<(), Broken<E::Error>>
     where
@@ -43,8 +40,6 @@ impl<E, M> Translator<E, M> {
     ///
     /// # 契約
     /// - 後: `eip` に Extended を覚えていれば Extended、他は `shape` @test(a_block_leaving_for_its_precision_is_rebuilt_for_it)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
     pub(super) fn remembered(&self, eip: u32, shape: Shape) -> Shape {
         match self.shapes.get(&eip) {
             Some(Shape::Extended) => Shape::Extended,
@@ -56,9 +51,6 @@ impl<E, M> Translator<E, M> {
     ///
     /// # 契約
     /// - 後: shapes の `eip` が `shape` (上限 [`Limits::blocks`](super::Limits::blocks) に届いていれば先に空にする) @test(a_block_leaving_for_its_precision_is_rebuilt_for_it) @test(any_cache_limits_run_the_same_as_the_reference)
-    /// - 変える: self.shapes
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
     #[flux_rs::spec(fn(&mut Self, u32, Shape) -> ())]
     fn remember(&mut self, eip: u32, shape: Shape) {
         if self.shapes.len() >= self.shelf.blocks.limits().blocks {
@@ -73,10 +65,7 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 拒む: 持ち上げる命令が無ければ Empty、module を作れないか、空のセグメントに触れうる命令があれば Unemitted
     /// - 後: [`lift`] の形の翻訳器で作ったブロックと、その形。Extended で x87 を触るなら shapes に覚える @test(a_block_leaving_for_its_precision_is_rebuilt_for_it) @test(any_cache_limits_run_the_same_as_the_reference) @test(blocks_with_wide_instructions_take_the_extended_form)
-    /// - 変える: bus, meter, self.shapes, self.heads, self.shelf
     /// - 失敗: 変えうる bus, meter, self.shapes, self.heads, self.shelf — 作った段までの計測と、初めて使う翻訳の頭
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
     #[flux_rs::spec(fn<B, R>(&mut Self, &mut B, u32, Option<Gate>, Shape, &mut R) -> Result<(Block, Shape), CompileError>)]
     pub(super) fn build<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>, shape: Shape, meter: &mut R) -> Result<(Block, Shape), CompileError> {
         let (profile, empty) = (self.profile, self.empty);
@@ -97,7 +86,6 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 拒む: 実行器が読み込めなければ `Engine`
     /// - 後: `block` が上限より大きければ何も変えず `false`。他は古いブロックを捨てて `block` を置き、最適化の段へ上げた数を足して `true` @test(optimized_blocks_run_the_same_as_the_reference) @test(a_block_leaving_for_its_precision_is_rebuilt_for_it)
-    /// - 変える: bus, meter, self.shelf, self.sync
     /// - 失敗: 変えうる bus, meter, self.shelf, self.sync — 捨てた古いブロック、上限で空にした置き場、実行器の失敗の理由
     pub(super) fn replace<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, (block, shape): (Block, Shape), gate: Option<Gate>, meter: &mut R) -> Result<bool, Broken<E::Error>>
     where
@@ -117,8 +105,6 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 拒む: 先頭 `eip` のブロックが無いか、最適化の段の x87 を触るブロックでないか、Extended か `wanted` の形なら `None`
     /// - 後: 今の制御語で計算できる形 `wanted` @test(a_block_leaving_for_its_precision_is_rebuilt_for_it)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
     pub(super) fn unfit(&self, eip: u32, wanted: Shape) -> Option<Shape> {
         let entry = self.shelf.blocks.get(eip)?;
         match entry.content.tier {
@@ -134,10 +120,7 @@ impl<E, M> Translator<E, M> {
     /// - 前: 先頭 `eip` のブロックは x87 を触る最適化の段のブロックで、Extended でも `shape` でもない形 @caller
     /// - 拒む: 実行器が読み込めなければ `Engine`
     /// - 後: 覚えていない入口なら `shape` を覚えてその形に、一度作り直した入口なら Extended に作り直す (上限より大きければ前の形のまま)。Extended を覚えた入口なら何も変えない @test(a_block_leaving_for_its_precision_is_rebuilt_for_it)
-    /// - 変える: bus, meter, self.shelf, self.shapes, self.heads, self.sync
     /// - 失敗: 変えうる bus, meter, self.shelf, self.shapes, self.heads, self.sync — 捨てた古いブロック、上限で空にした置き場、実行器の失敗の理由
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
     #[flux_rs::spec(fn<B, R>(&mut Self, &mut B, u32, Option<Gate>, Shape, &mut R) -> Result<(), Broken<E::Error>>)]
     pub(super) fn reshape<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>, shape: Shape, meter: &mut R) -> Result<(), Broken<E::Error>>
     where

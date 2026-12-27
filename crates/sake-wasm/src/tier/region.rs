@@ -91,8 +91,6 @@ fn inverse_operand(block: &Block, value: Value) -> Option<Value> {
 /// - 前: `blocks` の最初が入口で、先頭は昇順 @caller
 /// - 拒む: module にできないブロックがあれば `None`
 /// - 後: どのブロックから出ても、一つずつの module をつないだときと同じ状態・実行数・理由になる module @test(joined_programs_match_the_reference) @test(a_region_stops_at_every_budget) @test(a_region_that_rewrites_its_later_block_runs_the_new_code)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
 pub(super) fn module(head: &Head, blocks: &[Block], continuation: Option<&crate::region::Continuation>, compact_exits: bool, native: Size) -> Option<Vec<u8>> {
     let form = x87::Form::of(head, native);
     let ways: Vec<Way<u32>> = blocks.iter().map(Way::of).collect::<Option<_>>()?;
@@ -195,9 +193,6 @@ impl Tier<'_> {
     /// # 契約
     /// - 拒む: 作用の番号が表の外なら `None`
     /// - 後: 実行量が `count` より少なければ入口の状態で Short で出て、他は全ての作用を行う命令を足す @test(a_region_stops_at_every_budget)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 個数と時刻はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Shared, u32, &[u32]) -> Option<()>)]
     fn part(&mut self, shared: Shared, count: u32, times: &[u32]) -> Option<()> {
         // ブロックの全ての命令を実行するだけの実行量が無ければ、このブロックの入口の状態で出る。
@@ -229,9 +224,6 @@ impl Tier<'_> {
     ///
     /// # 契約
     /// - 後: XMM・x87・MMX を記憶へ、レジスタと EFLAGS を局所変数へ書き、`count` を数え、行き先が領域の中ならそのブロックへ、外なら出口へ移る命令を足す @test(joined_programs_match_the_reference)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 個数と番号はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Shared, &[Block], usize, Finish) -> ())]
     fn part_end(&mut self, shared: Shared, blocks: &[Block], index: usize, finish: Finish) {
         let Finish { way, count, full, guarded, order } = finish;
@@ -259,7 +251,6 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: 状態を書くのに要る値は計算してある @caller
     /// - 後: 変わるレジスタの入口の局所変数と、EFLAGS を書く命令なら ENTRY_FLAGS と遅延したフラグの局所変数を、命令の後の値にする命令を足す (全て読んでから書く) @test(joined_programs_match_the_reference)
-    /// - 変える: self
     fn carry(&mut self, shared: Shared, step: Step, full: bool) {
         let block = self.block;
         let state = step.after();
@@ -300,9 +291,6 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: XMM・x87・MMX は記憶へ書いてある @caller
     /// - 後: 状態と次の EIP を局所変数へ移し、`steps` を数え、理由を置いて出口へ移る命令を足す @test(joined_programs_match_the_reference)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Shared, Option<Step>, u32, Code) -> ())]
     pub(super) fn region_leave(&mut self, shared: Shared, step: Option<Step>, steps: u32, code: Code) {
         match step {
@@ -327,7 +315,6 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: 開いているのは `loop` と外の `block` だけ @caller
     /// - 後: 構造を閉じ、レジスタ・EIP・EFLAGS・実行数を記憶へ書き、理由があればそれで返り、無ければ次のブロックへつなぐ命令を足す @test(joined_programs_match_the_reference)
-    /// - 変える: self
     fn region_exit(&mut self, shared: Shared) {
         self.op(Instruction::End);
         self.op(Instruction::End);
@@ -351,7 +338,6 @@ impl Tier<'_> {
     ///
     /// # 契約
     /// - 後: 領域のブロックが EFLAGS を書くなら、FLAGS・LAZY_OP・LAZY_A・LAZY_B の欄を局所変数から書く命令を足す @test(joined_programs_match_the_reference)
-    /// - 変える: self.code
     fn store_carried_flags(&mut self, shared: Shared) {
         if shared.untouched.flags() {
             return;

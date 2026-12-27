@@ -57,7 +57,6 @@ impl Extent {
     ///
     /// # 契約
     /// - 後: 逆の方の組 (x87 と MMX) の命令が既に入っていれば Before(Shared)、持ち上げない命令なら Before(Unlifted)、分岐・呼び出し・復帰なら Last、それ以外は Inside @test(the_extent_ends_where_the_lifter_does) @test(x87_and_mmx_never_share_a_block)
-    /// - 変える: self.x87, self.mmx
     pub const fn take(&mut self, op: Op) -> Reach {
         // x87 と MMX は同じレジスタを違う形で持つので、逆の方の命令からは次のブロックにする。
         self.x87 |= matches!(op, Op::X87(_));
@@ -89,10 +88,7 @@ const fn shift3(op: Shift) -> Option<Shift3> {
 ///
 /// # 契約
 /// - 後: `start` からの命令を、上限 `limit` 個まで、読めないか持ち上げない命令の前、`gate` の範囲の命令 (最初を除く) の前、または分岐の後まで写したブロック。約束 (Block::well_formed) が成り立つ @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(every_unlifted_kind_ends_the_block_before_it) @test(a_block_stops_before_an_unreadable_instruction)
-/// - 変える: bus
 /// - 順序: 命令のバイトを start から順に読む @test(lifted_blocks_and_their_rewrites_match_the_reference)
-///
-/// 篩型で絞らない: 番地は 32 ビットで巡回し、どの値からでも読み始める
 #[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>, BlockLimit) -> Block)]
 pub fn lift<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>, limit: BlockLimit) -> Block {
     lift_recycling(bus, start, gate, limit, Vec::new())
@@ -101,7 +97,6 @@ pub fn lift<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>, limit: BlockLim
 /// `lift` と同じブロック。既存の節の確保領域を空にして使い回す。
 /// # 契約
 /// - 後: 領域の以前の内容によらず `lift` と同じ結果 @test(recycled_nodes_do_not_change_lift_or_simplify)
-/// - 変える: bus
 #[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>, BlockLimit, Vec<Node>) -> Block)]
 pub fn lift_recycling<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>, limit: BlockLimit, nodes: Vec<Node>) -> Block {
     lift_with(start, gate, limit, nodes, |eip| fetch_decode(bus, eip).ok())
@@ -112,8 +107,6 @@ pub fn lift_recycling<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>, limit
 /// # 契約
 /// - 後: [`lift`] と同じ区切り・命令の意味。番地は 32 ビットで巡回し、入力の末尾を越える命令の前で止まる @test(byte_input_matches_the_lift_from_memory) @test(the_compiler_respects_gate_limit_and_wrapping_addresses)
 #[must_use]
-///
-/// 篩型で絞らない: 番地は巡回し、切れ端はどの長さでも (get が範囲を確かめる)
 pub fn lift_bytes(start: u32, bytes: &[u8], gate: Option<Gate>, limit: BlockLimit) -> Block {
     lift_with(start, gate, limit, Vec::new(), |eip| {
         let offset = usize::try_from(eip.wrapping_sub(start)).ok()?;
@@ -151,8 +144,6 @@ fn lift_with<F: FnMut(u32) -> Option<Inst>>(start: u32, gate: Option<Gate>, limi
 /// # 契約
 /// - 前: `take` は足せない命令では何も足さない @caller
 /// - 後: 上限 `limit` の命令の数、二つ目からの命令の `gate` の入口、`take` が断った理由の順に確かめて、足した命令の次の番地と理由 @test(a_long_run_stops_at_the_limit) @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(x64_blocks_and_their_rewrites_match_the_reference)
-///
-/// 篩型で絞らない: 番地は巡回し、どの値でもよい
 pub(crate) fn walk<A: Copy + Ord, F: FnMut(A) -> Result<(A, bool), Stop>>(start: A, gate: Option<Gate<A>>, limit: BlockLimit, mut take: F) -> (A, Stop) {
     let (mut at, mut count) = (start, 0usize);
     loop {
@@ -361,7 +352,6 @@ impl Exec<'_> {
 
     /// # 契約
     /// - 後: 参照実行器と同じ二項演算 `op`: STATUS のフラグを入れ、CMP 以外は結果を `dst` へ書く @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b, self.next, self.store, self.flags
     fn alu(&mut self, op: Alu, width: Width, dst: Place, src: Operand) {
         let a = self.read(width, dst);
         let b = self.operand(width, src);
@@ -376,7 +366,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 参照実行器と同じ XADD (フラグは ADD と同じ、源のレジスタを置いてから宛先を書く) @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b, self.next, self.store, self.flags
     fn xadd(&mut self, width: Width, dst: Place, src: RegRef) {
         let a = self.read(width, dst);
         let b = self.old_part(src);
@@ -391,7 +380,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 参照実行器と同じ CMPXCHG (宛先へは必ず書く) @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b, self.next, self.store, self.flags
     fn cmpxchg(&mut self, width: Width, dst: Place, src: RegRef) {
         let acc = RegRef::accumulator(width);
         let expected = self.old_part(acc);
@@ -409,7 +397,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 参照実行器と同じ CMPXCHG8B (宛先へは必ず書く) @test(cmpxchg8b_blocks_match_the_reference)
-    /// - 変える: self.b, self.next, self.store, self.flags
     fn cmpxchg8b(&mut self, mem: MemRef) {
         let addr = self.address(self.old, mem);
         let [low, high] = self.quad(addr);
@@ -427,7 +414,6 @@ impl Exec<'_> {
 
     /// # 契約
     /// - 後: 参照実行器と同じ単項演算 `op` (INC・DEC は CF を変えない、NOT はフラグを変えない) @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b, self.next, self.store, self.flags
     fn unary(&mut self, op: Unary, width: Width, dst: Place) {
         let a = self.read(width, dst);
         let result = self.flags.unary(self.b, op, width, a);
@@ -436,7 +422,6 @@ impl Exec<'_> {
 
     /// # 契約
     /// - 後: 参照実行器と同じ SHL・SHR・SAR。回数は 32 で割った余りで、0 ならフラグを変えない @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b, self.next, self.store, self.flags
     fn shift(&mut self, op: Shift3, width: Width, dst: Place, count: Count) {
         let a = self.read(width, dst);
         let a = self.b.bin_c(Bin::And, a, width.mask());
@@ -464,7 +449,6 @@ impl Exec<'_> {
 
     /// # 契約
     /// - 後: 参照実行器と同じ ROL・ROR。回数は 32 で割った余りで、0 ならフラグを変えない。フラグは CF と OF だけを変える @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(rotates_match_the_reference_for_every_count)
-    /// - 変える: self.b, self.next, self.store, self.flags
     fn rotate(&mut self, left: bool, width: Width, dst: Place, count: Count) {
         let a = self.read(width, dst);
         let a = self.b.bin_c(Bin::And, a, width.mask());
@@ -481,7 +465,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 分岐でない命令 `op` を写して `true`。持ち上げない命令なら `false` (呼び出し側が作ったものを戻す) @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b, self.next, self.store, self.flags
     fn body(&mut self, op: Op) -> bool {
         match op {
             Op::Alu { op, width, dst, src } => self.alu(op, width, dst, src),

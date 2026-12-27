@@ -147,10 +147,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 引数が合わなければその理由、AF_UNIX の他の家族は扱わない使い方、記述子が空いていなければ EMFILE
     /// - 後: 繋がっていないソケットの記述子 @test(processes_behave_like_linux)
-    /// - 変える: self.disk
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, u32, u32) -> Result<u64, Failure>)]
     pub(super) fn socket(&mut self, domain: u32, kind: u32, protocol: u32) -> Result<u64, Failure> {
         let asked = Asked { domain, kind, protocol };
@@ -179,10 +175,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 知らない旗なら EINVAL、記述子が二つ空いていなければ EMFILE、番号を書けなければ EFAULT、引数が合わなければ
     ///   その理由、AF_UNIX の流れと伝文の他は扱わない使い方
     /// - 後: つながった二つのソケット @test(processes_behave_like_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.memory — 番号を書いた後で断る (Linux と同じ)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Asked, Address) -> Result<u64, Failure>)]
     pub(super) fn socket_pair(&mut self, asked: Asked, at: Address) -> Result<u64, Failure> {
         let made = socket::made(asked);
@@ -218,10 +211,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 長すぎれば EINVAL、読めなければ EFAULT
     /// - 後: 番地のバイト列 @test(processes_behave_like_linux)
-    /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Address, u32) -> Result<Vec<u8>, Failure>)]
     pub(super) fn address(&mut self, at: Address, length: u32) -> Result<Vec<u8>, Failure> {
         let Some(length) = usize::try_from(length).ok().filter(|length| *length <= STORAGE) else { return Err(Errno::Invalid.into()) };
@@ -238,10 +228,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 開いていなければ EBADF、番地が長すぎれば EINVAL、読めなければ EFAULT、ソケットでなければ ENOTSOCK、
     ///   番地が合わなければ EINVAL、名前が無ければ ENOENT、待っている相手が居なければ ECONNREFUSED
     /// - 後: 伝文のソケットが相手を外せば 0 @test(processes_behave_like_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばすか、たどったリンクの読んだ時刻を残した後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, Address, u32) -> Result<u64, Failure>)]
     pub(super) fn connect(&mut self, fd: i32, at: Address, length: u32) -> Result<u64, Failure> {
         self.disk.files.opened(fd).map_err(failure)?;
@@ -285,10 +272,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: ソケットでなければ ENOTSOCK、知らない階層か設定なら扱わない使い方、長さが負なら EINVAL、写せなければ EFAULT
     /// - 後: 呼び手の置き場の長さと 4 の短い方まで値を書き、書いた長さを答える @test(processes_behave_like_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — 失敗を知らせたことにした後で写せない
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, (u32, u32), Piece) -> Result<u64, Failure>)]
     pub(super) fn read_setting(&mut self, fd: i32, (level, name): (u32, u32), (value, size): Piece) -> Result<u64, Failure> {
         let level = socket::level(level);
@@ -341,10 +325,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: ソケットでなければ ENOTSOCK、知らない階層か設定なら扱わない使い方、聞くだけの設定なら ENOPROTOOPT、
     ///   長さが 4 より短ければ EINVAL、読めなければ EFAULT
     /// - 後: 0 でない値は頼んだことになる @test(processes_behave_like_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, (u32, u32), (Address, u32)) -> Result<u64, Failure>)]
     pub(super) fn write_setting(&mut self, fd: i32, (level, name): (u32, u32), (value, length): (Address, u32)) -> Result<u64, Failure> {
         self.disk.files.socket_facts(fd).map_err(failure)?;
@@ -385,10 +366,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 送れなければ EPIPE (旗が無ければ SIGPIPE)、切断を知らせる一度は ECONNRESET、一杯で待たなければ EAGAIN、
     ///   読めなければ EFAULT
     /// - 後: 送った長さ @test(processes_behave_like_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — SIGPIPE を送るか、途中まで送って待つ
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, &[Piece], Message) -> Result<u64, Failure>)]
     pub(super) fn send_internet(&mut self, fd: i32, pieces: &[Piece], message: Message) -> Result<u64, Failure> {
         let gathered = self.gather(pieces)?;
@@ -435,10 +413,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///   番地があれば、つながっていれば EISCONN で他は EOPNOTSUPP、つながっていなければ ENOTCONN、送る向きが閉じていれば
     ///   EPIPE (旗が無ければ SIGPIPE)、読めなければ EFAULT
     /// - 後: 送った長さ @test(processes_behave_like_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — SIGPIPE を送るか、スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, Piece, u32, Piece) -> Result<u64, Failure>)]
     pub(super) fn send_to(&mut self, fd: i32, (start, length): Piece, flags: u32, (to, to_length): Piece) -> Result<u64, Failure> {
         if self.internet_stream(fd) {
@@ -461,10 +436,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 番地を添えれば、つながっていれば EISCONN で他は EOPNOTSUPP、つながっていなければ ENOTCONN、送る向きが
     ///   閉じていれば EPIPE (旗が無ければ SIGPIPE)、読めなければ EFAULT
     /// - 後: 送った長さ @test(processes_behave_like_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — SIGPIPE を送るか、スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, &[Piece], bool, Message) -> Result<u64, Failure>)]
     fn send_stream(&mut self, fd: i32, pieces: &[Piece], addressed: bool, message: Message) -> Result<u64, Failure> {
         let connected = self.disk.files.socket_piece(fd);
@@ -481,10 +453,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 番地が合わなければ EINVAL、読めなければ EFAULT、他は伝文の送りの理由
     /// - 後: 送った長さ @test(processes_behave_like_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — 残っていた失敗を忘れるか、スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, &[Piece], Option<&[u8]>, bool) -> Result<u64, Failure>)]
     pub(super) fn send_datagram(&mut self, fd: i32, pieces: &[Piece], to: Option<&[u8]>, dontwait: bool) -> Result<u64, Failure> {
         if self.disk.files.routing(fd) {
@@ -521,10 +490,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 何も無くて待たないなら EAGAIN、写せなければ EFAULT (覗くのでなければ伝文は無くなる)
     /// - 後: 写した長さ (`MSG_TRUNC` なら伝文の長さ) と送り手の名前 @test(processes_behave_like_linux)
-    /// - 変える: self.disk, self.memory
-    /// - 失敗: 変えうる self.disk, self.memory — 写す途中で止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, &[Piece], Message) -> Result<Got, Failure>)]
     pub(super) fn receive_datagram(&mut self, fd: i32, pieces: &[Piece], message: Message) -> Result<Got, Failure> {
         let asked = total(pieces);
@@ -591,10 +556,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 開いていなければ EBADF、ソケットでなければ ENOTSOCK、扱わない旗や繋がっていない伝文は扱わない使い方、
     ///   つながっていなければ EINVAL、何も無くて待たないなら EAGAIN、写せなければ EFAULT
     /// - 後: 受けた長さ @test(processes_behave_like_linux)
-    /// - 変える: self.disk, self.memory
-    /// - 失敗: 変えうる self.disk, self.memory — 写す途中で止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, Piece, u32, Piece) -> Result<u64, Failure>)]
     pub(super) fn receive_from(&mut self, fd: i32, (start, length): Piece, flags: u32, (from, size): Piece) -> Result<u64, Failure> {
         if self.internet_stream(fd) {
@@ -637,10 +598,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: つながっていなければ EINVAL、何も無くて待たないなら EAGAIN、写せなければ EFAULT
     /// - 後: 受けた長さ @test(processes_behave_like_linux)
-    /// - 変える: self.disk, self.memory
-    /// - 失敗: 変えうる self.disk, self.memory — 写す途中で止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, &[Piece], Message) -> Result<u64, Failure>)]
     fn receive_stream(&mut self, fd: i32, pieces: &[Piece], message: Message) -> Result<u64, Failure> {
         if self.disk.files.socket_piece(fd).is_none() {
@@ -674,10 +631,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 写せなければ EFAULT
     /// - 後: 写した @test(processes_behave_like_linux)
-    /// - 変える: self.memory
-    /// - 失敗: 変えうる self.memory — 写す途中で止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, &[u8], &[Piece]) -> Result<(), Failure>)]
     pub(super) fn scatter(&mut self, data: &[u8], pieces: &[Piece]) -> Result<(), Failure> {
         let mut rest = data;
@@ -697,10 +650,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 読めなければ EFAULT、名前の長さが負なら EINVAL、並びが 1024 を超えれば EMSGSIZE、補助の内容を送るのは扱わない使い方
     /// - 後: 欄の値 @test(processes_behave_like_linux)
-    /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, Address) -> Result<Header, Failure>)]
     fn header(&mut self, fd: i32, at: Address) -> Result<Header, Failure> {
         let mut bytes = vec![0; self.abi.word().saturating_mul(HEADER_FIELDS)];
@@ -725,10 +675,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 開いていなければ EBADF、ソケットでなければ ENOTSOCK、[`Service::header`] と送りの理由、補助の内容を
     ///   添えるのは扱わない使い方
     /// - 後: 送った長さ @test(processes_behave_like_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — SIGPIPE を送るか、スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, Address, u32) -> Result<u64, Failure>)]
     pub(super) fn send_message(&mut self, fd: i32, at: Address, flags: u32) -> Result<u64, Failure> {
         let kind = self.disk.files.socket_kind(fd).map_err(failure)?;
@@ -758,10 +705,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 一つ目を送れなければ、その理由 ([`Service::send_message`])
     /// - 後: 送れた分の長さの欄を書く。二つ目からは待たない @test(processes_behave_like_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — 一つ目の失敗と同じ
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, Address, (u32, u32)) -> Result<u64, Failure>)]
     pub(super) fn send_messages(&mut self, fd: i32, at: Address, (count, flags): (u32, u32)) -> Result<u64, Failure> {
         self.disk.files.socket_kind(fd).map_err(failure)?;
@@ -791,10 +735,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 開いていなければ EBADF、ソケットでなければ ENOTSOCK、[`Service::header`] と受けの理由、書けなければ EFAULT
     /// - 後: 受けた長さ @test(processes_behave_like_linux)
-    /// - 変える: self.disk, self.memory
-    /// - 失敗: 変えうる self.disk, self.memory — 写す途中で止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, Address, u32) -> Result<u64, Failure>)]
     pub(super) fn receive_message(&mut self, fd: i32, at: Address, flags: u32) -> Result<u64, Failure> {
         let kind = self.disk.files.socket_kind(fd).map_err(failure)?;
@@ -852,10 +792,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 開いていなければ EBADF、ソケットでなければ ENOTSOCK、向きが 2 を超えれば EINVAL、待ち受けていれば扱わない使い方
     /// - 後: 0 @test(processes_behave_like_linux)
-    /// - 変える: self.disk
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, u32) -> Result<u64, Failure>)]
     pub(super) fn shutdown(&mut self, fd: i32, how: u32) -> Result<u64, Failure> {
         let internet = self.disk.files.internet_endpoint(fd).is_some();
@@ -878,10 +814,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 開いていなければ EBADF、ソケットでなければ ENOTSOCK、伝文のソケットなら EOPNOTSUPP、名前が無いか
     ///   つながっていれば EINVAL
     /// - 後: 0 @test(processes_behave_like_linux)
-    /// - 変える: self.disk
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, u32) -> Result<u64, Failure>)]
     pub(super) fn listen(&mut self, fd: i32, backlog: u32) -> Result<u64, Failure> {
         done(if self.disk.files.internet_endpoint(fd).is_some() { self.disk.files.internet_listen(fd, backlog) } else { self.disk.files.listen(fd, backlog) })
@@ -894,10 +826,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///   EOPNOTSUPP、待ち受けていなければ EINVAL、接続が無く待たない印があれば EAGAIN、名前を書けなければ EFAULT か
     ///   EINVAL (受け付けた接続は閉じる)
     /// - 後: つながったソケットの記述子 @test(processes_behave_like_linux)
-    /// - 変える: self.disk, self.memory
-    /// - 失敗: 変えうる self.disk, self.memory — 受け付けた接続を閉じるか、写す途中で止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, Address, Address, u32) -> Result<u64, Failure>)]
     pub(super) fn accept(&mut self, fd: i32, at: Address, size: Address, flags: u32) -> Result<u64, Failure> {
         let Some(wanted) = socket::accepting(flags) else { return Err(Errno::Invalid.into()) };
@@ -930,10 +858,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 開いていなければ EBADF、ソケットでなければ ENOTSOCK、番地が長すぎるか合わなければ EINVAL、読めなければ
     ///   EFAULT、名前が使われていれば EADDRINUSE、名前が付いていれば EINVAL
     /// - 後: 名前が付いて 0 @test(processes_behave_like_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばすか、節を作って消した後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, Address, u32) -> Result<u64, Failure>)]
     pub(super) fn bind(&mut self, fd: i32, at: Address, length: u32) -> Result<u64, Failure> {
         if self.disk.files.routing(fd) {
@@ -960,10 +885,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 開いていなければ EBADF、ソケットでなければ ENOTSOCK、相手を聞いてつながったことが無ければ ENOTCONN、
     ///   長さの欄を読めず書けなければ EFAULT、長さが負なら EINVAL
     /// - 後: `at` に入るだけの名前を写し、0 @test(processes_behave_like_linux)
-    /// - 変える: self.memory
-    /// - 失敗: 変えうる self.memory — 写す途中で止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Side, i32, Address, Address) -> Result<u64, Failure>)]
     pub(super) fn socket_named(&mut self, side: Side, fd: i32, at: Address, size: Address) -> Result<u64, Failure> {
         if self.disk.files.routing(fd) {
@@ -1001,10 +922,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 長さの欄を読めず書けなければ EFAULT、長さが負なら EINVAL
     /// - 後: 写した @test(processes_behave_like_linux)
-    /// - 変える: self.memory
-    /// - 失敗: 変えうる self.memory — 写す途中で止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, &[u8], Address, Address) -> Result<(), Failure>)]
     fn write_address(&mut self, address: &[u8], at: Address, size: Address) -> Result<(), Failure> {
         let mut room = [0; 4];
@@ -1025,10 +942,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 無い呼び出しなら EINVAL、`socket`・`bind`・`connect`・`listen`・`accept`・`accept4`・`getsockname`・`getpeername`・`socketpair`・`send`・`recv`・`sendto`・`recvfrom`・`shutdown`・`sendmsg`・`recvmsg`・`sendmmsg` の他は扱わない使い方、引数を読めなければ EFAULT、他は呼び出しの理由
     /// - 後: 呼び出しの答え @test(processes_behave_like_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — 呼び出しの失敗と同じ
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, Address) -> Result<u64, Failure>)]
     pub(super) fn socket_call(&mut self, operation: u32, at: Address) -> Result<u64, Failure> {
         if operation == 0 || operation > LAST_OPERATION {

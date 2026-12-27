@@ -39,8 +39,6 @@ impl Wanted {
     ///
     /// # 契約
     /// - 後: 260 単位を超える名前は空、他は最後の `\` か `/` の後ろから終わりの点と空白を除いたもの (`t*.` は `t*` になる) @test(sake::guests treefind::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (切り分けるだけ)
     #[must_use]
     pub fn new(name: &[u16]) -> Wanted {
         let name = held(name);
@@ -66,8 +64,6 @@ impl Dir {
     ///
     /// # 契約
     /// - 後: 260 単位を超える根は空 (現在のディレクトリ)、空でなく `\` で終わらなければ `\` を足す @test(sake::guests treefind::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
     #[must_use]
     pub fn root(root: &[u16]) -> Dir {
         let mut units = held(root).to_vec();
@@ -158,8 +154,6 @@ pub enum Found<E> {
 /// - 後: 合うファイルがあれば、浅い順でなく深さ優先で最初の道筋 (各ディレクトリはファイルが先) @test(walking_finds_a_file_whenever_one_fits)
 /// - 失敗: [`Tree::list`] の外側の失敗
 ///
-/// 篩型で絞らない: 深さは長さの決まりで 260 段までになる
-///
 /// # Errors
 ///
 /// [`Tree::list`] の外側の失敗。
@@ -191,8 +185,6 @@ pub fn walk<T: Tree>(tree: &mut T, root: &Dir, wanted: &Wanted) -> Result<Found<
 ///
 /// # 契約
 /// - 後: `\\サーバー\共有\` と `ドライブ:` (と続く `\`) の後ろの `\` の位置の並び (小さい順)。`/` は区切りでない @test(prefixes_end_at_separators) @test(sake::guests treefind::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[must_use]
 pub fn prefixes(path: &[u16]) -> Vec<usize> {
     let start = skipped(path);

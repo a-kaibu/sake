@@ -18,8 +18,6 @@ impl Objects {
     ///
     /// # 契約
     /// - 後: 生きている @test(sake-mac-core objc::objects::tests::counts_match_the_model)
-    ///
-    /// 篩型で絞らない: どの番地でも
     pub fn create(&mut self, at: u64) {
         self.counts.insert(at, 1);
     }
@@ -28,8 +26,6 @@ impl Objects {
     ///
     /// # 契約
     /// - 後: 生きていれば数が一つ増える @test(sake-mac-core objc::objects::tests::counts_match_the_model)
-    ///
-    /// 篩型で絞らない: どの番地でも
     pub fn retain(&mut self, at: u64) {
         if let Some(count) = self.counts.get_mut(&at) {
             *count = count.saturating_add(1);
@@ -40,8 +36,6 @@ impl Objects {
     ///
     /// # 契約
     /// - 後: 最後の参照なら一度だけ真で、片付けている状態になる @test(sake-mac-core objc::objects::tests::counts_match_the_model)
-    ///
-    /// 篩型で絞らない: どの番地でも
     pub fn release(&mut self, at: u64, class: u64) -> bool {
         let Some(count) = self.counts.get_mut(&at) else { return false };
         *count = count.saturating_sub(1);
@@ -57,8 +51,6 @@ impl Objects {
     ///
     /// # 契約
     /// - 後: 呼ぶ実装。もう無ければ、また片付けていないものなら `None` @test(sake-mac-core objc::objects::tests::counts_match_the_model)
-    ///
-    /// 篩型で絞らない: どの番地でも
     pub fn destructor(&mut self, at: u64, find: impl FnOnce(u64) -> Option<(u64, Option<u64>)>) -> Option<u64> {
         let next = self.dying.get_mut(&at)?;
         let (imp, above) = find((*next)?)?;
@@ -70,8 +62,6 @@ impl Objects {
     ///
     /// # 契約
     /// - 後: 生きているか片付けているものを忘れる @test(sake-mac-core objc::objects::tests::counts_match_the_model)
-    ///
-    /// 篩型で絞らない: どの番地でも
     pub fn free(&mut self, at: u64) -> bool {
         let alive = self.counts.remove(&at).is_some();
         let dying = self.dying.remove(&at).is_some();
@@ -82,8 +72,6 @@ impl Objects {
     ///
     /// # 契約
     /// - 後: 今の待ち行列の終わりに足す @test(sake-mac-core objc::objects::tests::counts_match_the_model)
-    ///
-    /// 篩型で絞らない: どの番地でも
     pub fn autorelease(&mut self, at: u64) {
         self.pooled.push(at);
     }
@@ -101,8 +89,6 @@ impl Objects {
     ///
     /// # 契約
     /// - 後: `token` より後に足したものだけを返す @test(sake-mac-core objc::objects::tests::counts_match_the_model)
-    ///
-    /// 篩型で絞らない: どの印でも (知らない印は空か全部)
     pub fn pop(&mut self, token: u64) -> Option<u64> {
         if sake_num::len64(self.pooled.len()) < token {
             return None;

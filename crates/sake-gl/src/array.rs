@@ -91,8 +91,6 @@ impl PickKind {
     ///
     /// # 契約
     /// - 後: 型の大きさ @test(picks_are_read_by_their_kind)
-    ///
-    /// 篩型で絞らない: 1 から 4 の決まった数を返すだけ
     #[must_use]
     #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn size(self) -> u32 {
@@ -107,8 +105,6 @@ impl PickKind {
     ///
     /// # 契約
     /// - 後: 符号の無い番号。半端なバイトは捨てる @test(picks_are_read_by_their_kind)
-    ///
-    /// 篩型で絞らない: ゲストのどのバイトでも
     #[must_use]
     #[flux_rs::spec(fn(Self, &[u8]) -> Vec<u32>)]
     pub fn picks(self, bytes: &[u8]) -> Vec<u32> {
@@ -150,8 +146,6 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: 型の大きさ @test(elements_become_their_calls)
-    ///
-    /// 篩型で絞らない: 1 から 8 の決まった数を返すだけ
     #[flux_rs::spec(fn(Self) -> u32)]
     const fn size(self) -> u32 {
         match self {
@@ -166,8 +160,6 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: 型の大きさのバイトだけで決まる値 @test(elements_become_their_calls)
-    ///
-    /// 篩型で絞らない: ゲストのどのバイトでも
     #[flux_rs::spec(fn(Self, [u8; 8], Reading) -> f32)]
     fn part(self, bytes: [u8; 8], reading: Reading) -> f32 {
         let [a, b, c, d, ..] = bytes;
@@ -203,8 +195,6 @@ impl Array {
     ///
     /// # 契約
     /// - 後: GL 1.1 の表 2.4 の数 @test(pointers_are_checked_in_order)
-    ///
-    /// 篩型で絞らない: 決まった並びの一つを返すだけ
     #[flux_rs::spec(fn(Self) -> &[i32])]
     const fn sizes(self) -> &'static [i32] {
         match self {
@@ -234,8 +224,6 @@ impl Array {
     ///
     /// # 契約
     /// - 後: 同じ値を渡す呼び出し。無い成分は 0、位置・色・テクスチャの座標の四つ目は 1 @test(elements_become_their_calls)
-    ///
-    /// 篩型で絞らない: ゲストのどのバイトでも
     #[flux_rs::spec(fn(Self, Kind, &[u8]) -> Command)]
     fn command(self, kind: Kind, bytes: &[u8]) -> Command {
         let reading = match self {
@@ -288,8 +276,6 @@ impl Track {
     ///
     /// # 契約
     /// - 後: 成分の数と型の大きさの積 @test(elements_become_their_calls)
-    ///
-    /// 篩型で絞らない: 大きさは [`Arrays::point`] が確かめてある
     #[flux_rs::spec(fn(&Self) -> u32)]
     const fn len(&self) -> u32 {
         self.size.unsigned_abs().saturating_mul(self.kind.size())
@@ -299,8 +285,6 @@ impl Track {
     ///
     /// # 契約
     /// - 後: 32 ビットで回る番地 @test(elements_become_their_calls) @kani(gl_array_places)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの番号でも
     #[flux_rs::spec(fn(&Self, u32) -> u32)]
     const fn place(&self, element: u32) -> u32 {
         let stride = if self.stride == 0 { self.len() } else { self.stride.cast_unsigned() };
@@ -327,8 +311,6 @@ impl Weave {
     /// # 契約
     /// - 拒む: GL_V2F から GL_T4F_C4F_N3F_V4F の外の語は `None`
     /// - 後: GL 1.1 の表 2.5 の形 @test(woven_arrays_follow_their_form)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
     #[flux_rs::spec(fn(u32) -> Option<Weave>)]
     const fn new(form: u32) -> Option<Weave> {
         let (coord, color, normal, vertex) = match form {
@@ -380,8 +362,6 @@ impl Woven {
     ///
     /// # 契約
     /// - 後: [`LAST_FORM`] より大きい語だけ `true` @test(forms_past_the_table_are_told_apart)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの語でも
     #[must_use]
     #[flux_rs::spec(fn(Woven) -> bool)]
     pub const fn is_past_table(self) -> bool {
@@ -439,7 +419,6 @@ impl Arrays {
     ///
     /// # 契約
     /// - 後: [`Arrays::get`] と同じ並び @test(pointers_are_checked_in_order)
-    /// - 変える: なし
     const fn track(&mut self, array: Array) -> &mut Track {
         match array {
             Array::Vertex => &mut self.vertex,
@@ -455,8 +434,6 @@ impl Arrays {
     ///
     /// # 契約
     /// - 後: 最後に渡された番地 @test(pointers_are_checked_in_order)
-    ///
-    /// 篩型で絞らない: ゲストの渡したどの番地でも
     #[must_use]
     #[flux_rs::spec(fn(&Self, PlaceName) -> u32)]
     pub const fn place(&self, name: PlaceName) -> u32 {
@@ -475,7 +452,6 @@ impl Arrays {
     ///
     /// # 契約
     /// - 後: その配列だけが変わる @test(woven_arrays_follow_their_form)
-    /// - 変える: self
     pub const fn enable(&mut self, array: Array, enabled: bool) {
         self.track(array).enabled = enabled;
     }
@@ -485,10 +461,7 @@ impl Arrays {
     /// # 契約
     /// - 拒む: 渡せない型は [`GlError::InvalidEnum`]、その後で、渡せない成分の数と負の間は [`GlError::InvalidValue`]
     /// - 後: その配列の並びだけが変わり、使うかは同じ @test(pointers_are_checked_in_order)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(pointers_are_checked_in_order)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの値でも (渡せない値は拒む)
     #[flux_rs::spec(fn(&mut Self, Array, Shape, u32) -> Result<(), GlError>)]
     pub fn point(&mut self, array: Array, Shape { size, kind, stride }: Shape, at: u32) -> Result<(), GlError> {
         let kind = Kind::new(kind).filter(|kind| array.kinds().contains(kind)).ok_or(GlError::InvalidEnum)?;
@@ -505,10 +478,7 @@ impl Arrays {
     /// # 契約
     /// - 拒む: 知らない形は [`GlError::InvalidEnum`]、その後で、負の間は [`GlError::InvalidValue`]
     /// - 後: 形にある配列は使い、他は使わない。形に無い配列の並びは同じ @test(woven_arrays_follow_their_form)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(woven_arrays_follow_their_form)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの値でも (知らない形と負の間は拒む)
     #[flux_rs::spec(fn(&mut Self, Woven, u32) -> Result<(), GlError>)]
     pub fn weave(&mut self, Woven { form, stride }: Woven, at: u32) -> Result<(), GlError> {
         let weave = Weave::new(form).ok_or(GlError::InvalidEnum)?;
@@ -548,10 +518,7 @@ impl Arrays {
     /// # 契約
     /// - 拒む: `read` の拒む番地では、その答え
     /// - 後: 使う配列の要素を [`ORDER`] の順に読んだ呼び出し @test(elements_become_their_calls)
-    /// - 変える: made
     /// - 失敗: 変えうる made — 読めない配列より前の呼び出しが残る @test(elements_become_their_calls)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの番号でも
     #[flux_rs::spec(fn<E, R>(&Self, u32, &mut R, &mut Vec<Command>) -> Result<(), E>)]
     pub fn element<E, R: FnMut(u32, &mut [u8]) -> Result<(), E>>(&self, element: u32, read: &mut R, made: &mut Vec<Command>) -> Result<(), E> {
         for array in ORDER {
@@ -590,10 +557,7 @@ impl Context {
     /// # 契約
     /// - 拒む: 積み場が一杯なら [`GlError::StackOverflow`]
     /// - 後: 今の配列と画像の並びと `mask` を積む @test(client_state_comes_back)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(client_state_comes_back)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどのビットでも
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), GlError>)]
     pub fn push_client(&mut self, mask: u32) -> Result<(), GlError> {
         if self.client.len() >= CLIENT_DEPTH {
@@ -608,7 +572,6 @@ impl Context {
     /// # 契約
     /// - 拒む: 積んだものが無ければ [`GlError::StackUnderflow`]
     /// - 後: 積んだときの `mask` のビットの選ぶものだけが戻る @test(client_state_comes_back)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(client_state_comes_back)
     pub fn pop_client(&mut self) -> Result<(), GlError> {
         let Saved { mask, arrays, unpack, pack } = self.client.pop().ok_or(GlError::StackUnderflow)?;

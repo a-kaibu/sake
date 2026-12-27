@@ -19,8 +19,6 @@ fn reach(addr: u64, len: u8) -> Option<Addr64> {
 impl Guest for X64 {
     type Cpu = Cpu;
 
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     fn admit(cpu: &Cpu, start: u64) -> Result<(), Refused> {
         if cpu.rip != start {
             return Err(Refused::Elsewhere);
@@ -28,8 +26,6 @@ impl Guest for X64 {
         if cpu.flags.any(Flags::TF) { Err(Refused::SingleStep) } else { Ok(()) }
     }
 
-    ///
-    /// 篩型で絞らない: 状態の値はどの値でも
     fn input(cpu: &Cpu, input: Input) -> Datum<u64> {
         Datum::Word(match input {
             Input::Reg(reg) => cpu.reg(reg),
@@ -41,8 +37,6 @@ impl Guest for X64 {
         })
     }
 
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     #[flux_rs::spec(fn<B, V>(&mut B, Effect, &V) -> Result<Done, Refused>)]
     fn perform<B: Bus<Addr64>, V: Values>(bus: &mut B, effect: Effect, values: &V) -> Result<Done, Refused> {
         let mut bytes = [0u8; 8];
@@ -90,8 +84,6 @@ impl Guest for X64 {
         })
     }
 
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     fn after<V: Values>(entry: &Cpu, state: State, values: &V) -> Result<Cpu, Refused> {
         let mut cpu = *entry;
         for (reg, new) in Reg::ALL.into_iter().zip(state.regs) {
@@ -105,8 +97,6 @@ impl Guest for X64 {
         Ok(cpu)
     }
 
-    ///
-    /// 篩型で絞らない: ビットの並びはどの値でも
     fn flags(cpu: &Cpu) -> u64 {
         u64::from(cpu.flags.bits())
     }

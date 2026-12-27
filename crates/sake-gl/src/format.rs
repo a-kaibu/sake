@@ -137,8 +137,6 @@ impl Number {
     /// # 契約
     /// - 拒む: 1 から [`COUNT`] でなければ `None`
     /// - 後: 番号が `value` @kani(gl_format_numbers)
-    ///
-    /// 篩型で絞らない: 番号はゲストの渡すどの値でも (範囲の外は拒む)
     #[must_use]
     pub const fn new(value: u32) -> Option<Number> {
         if value >= 1 && value <= COUNT { Some(Number(value)) } else { None }
@@ -148,8 +146,6 @@ impl Number {
     ///
     /// # 契約
     /// - 後: 作ったときの値 @kani(gl_format_numbers)
-    ///
-    /// 篩型で絞らない: 作るときに確かめた値を返すだけ
     #[must_use]
     pub const fn get(self) -> u32 {
         self.0
@@ -277,8 +273,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: ウィンドウの一枚は 0x807C、二枚は 0x8465、ビットマップだけは 0x78 @test(the_table_is_the_measured_one)
-    ///
-    /// 篩型で絞らない: 決まった語の一つを返すだけ
     #[must_use]
     pub const fn flags(self) -> u32 {
         let always = SUPPORT_OPENGL | GENERIC_FORMAT;
@@ -293,8 +287,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: 赤・緑・青の順の (ビット数, 位置) @test(the_table_is_the_measured_one)
-    ///
-    /// 篩型で絞らない: 決まった組の一つを返すだけ
     #[must_use]
     pub const fn channels(self) -> [(u8, u8); 3] {
         match self.color {
@@ -323,8 +315,6 @@ impl Format {
     /// # 契約
     /// - 後: 色のビット数。8 を超えない (色の形式でも同じ) @test(indexes_have_at_most_eight_bits)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 決まった数の一つを返すだけ
     pub(crate) const fn index_bits(self) -> u8 {
         match self.color {
             Color::Bits32 | Color::Bits24 | Color::Bits16 | Color::Bits8 => 8,
@@ -336,8 +326,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: 0 から番号の数までの間なら同じ値。負なら番号の数を法とする値。32 ビットの整数に入らない番号は、-2 の 31 乗を引いた値 @test(indexes_wrap_at_the_size_of_the_palette) @test(sake::guests gldraw::the_default_host_matches_windows) @test(sake::guests glindex::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの値でも
     #[must_use]
     #[flux_rs::spec(fn(Self, f32) -> f32)]
     pub(crate) fn wrapped_index(self, index: f32) -> f32 {
@@ -351,8 +339,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: 0 へ寄せた 1/16 の倍数の、番号のビットだけ @test(clear_indexes_are_fixed_point) @test(sake::guests glcalc::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの値でも
     #[must_use]
     pub(crate) fn held_index(self, index: f32) -> f32 {
         let fixed = truncated(index * 16.0).cast_unsigned() & (self.index_mask() << 4 | 0xf);
@@ -365,8 +351,6 @@ impl Format {
     /// # 契約
     /// - 後: 下から [`Format::index_bits`] 個のビット @test(indexes_have_at_most_eight_bits)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 決まった数の一つを返すだけ
     pub const fn index_mask(self) -> u32 {
         match self.color {
             Color::Bits32 | Color::Bits24 | Color::Bits16 | Color::Bits8 => 0xff,
@@ -378,8 +362,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: 色の番号の形式は 0。他は色のビット数で決まる大きさと、成分のビット数 @test(the_table_is_the_measured_one)
-    ///
-    /// 篩型で絞らない: 決まった組の一つを返すだけ
     #[must_use]
     pub const fn accum(self) -> Accum {
         match (self.color, self.kind) {
@@ -397,8 +379,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: nSize 40、nVersion 1、形式の値の並び。補助の面・重ねの面・マスクは 0 @test(the_table_is_the_measured_one)
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     #[must_use]
     pub const fn descriptor(self) -> [u8; DESCRIPTOR_LEN] {
         let [f0, f1, f2, f3] = self.flags().to_le_bytes();
@@ -460,8 +440,6 @@ impl Wanted {
     /// # 契約
     /// - 後: 二枚の面を求めて一枚なら 2、累積が足りなければ 3、多ければ 1 (求めたときだけ)、型が違えば 2、色のビット数が違えば 1
     ///   (求めたときだけ)、アルファが無ければ 2、あって足りなければ 1、奥行きが足りなければ 7、余れば 16 ビットごとに 1 の和。PFD_DOUBLEBUFFER_DONTCARE は二枚の面を求めないこと、PFD_DEPTH_DONTCARE は奥行き 0 を求めることと同じ @test(the_measured_choices_follow) @kani(gl_format_choice)
-    ///
-    /// 篩型で絞らない: 和の上限は証明 gl_format_choice が確かめる
     #[must_use]
     pub const fn distance(self, format: Format) -> u32 {
         let twice = self.flags & DOUBLEBUFFER != 0 && self.flags & DOUBLEBUFFER_DONTCARE == 0;

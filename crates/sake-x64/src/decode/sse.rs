@@ -38,7 +38,6 @@ impl ModRm {
 /// # 契約
 /// - 拒む: 読めなければ `TooLong` か `Short`、SSE3 以降・接頭辞の合わない形は `Unsupported`、レジスタとメモリの形が合わなければ `Invalid`
 /// - 後: 番号と接頭辞の命令を最後まで読み進め、その作用を返す @test(sake-x64::iced any_bytes_agree_with_iced) @test(random_instructions_match_the_cpu)
-/// - 変える: cur
 /// - 失敗: 変えうる cur — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, prefix: Mandatory, opcode: u8) -> Result<Sse, DecodeError> ensures cur: Cursor[len, #out], at <= out)]
 pub(super) fn sse(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opcode: u8) -> Result<Sse, DecodeError> {

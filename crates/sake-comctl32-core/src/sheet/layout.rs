@@ -72,8 +72,6 @@ const RIGHT: i32 = 6;
 /// # 契約
 /// - 後: ページは下限まで広げた大きさ、クライアントはそれより (20, 69) 大きく、出るボタンは右に寄せて並び、出ないボタンは右の外
 ///   (@test(sake_comctl32_core::sheet::layout::tests::buttons_end_at_the_right_edge))
-///
-/// 篩型で絞らない: 大きさはどの値でも (溢れは端に留める)
 #[must_use]
 pub fn sheet(template: Extent, shown: Shown) -> Sheet {
     let page = Extent { width: template.width.max(SMALLEST_PAGE.width), height: template.height.max(SMALLEST_PAGE.height) };

@@ -10,8 +10,6 @@ use crate::state::{Nzcv, Size};
 ///
 /// # 契約
 /// - 後: 幅 `size` の和と、N・Z・C (符号なしの桁上がり)・V (符号つきの桁あふれ) @kani(additions_stay_in_size) @kani(addition_flags_mean_what_the_comparisons_say)
-///
-/// 篩型で絞らない: 値はビットの並びで、2 の冪を法とする和はどの値もありうる
 #[must_use]
 pub const fn add_with_carry(size: Size, a: u64, b: u64, carry: bool) -> (u64, Nzcv) {
     let (a, b) = (size.cut(a), size.cut(b));
@@ -30,8 +28,6 @@ pub const fn add_with_carry(size: Size, a: u64, b: u64, carry: bool) -> (u64, Nz
 ///
 /// # 契約
 /// - 後: N は最上位のビット、Z は 0 か、C と V は 0 @test(logic_flags_come_from_the_result)
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[must_use]
 pub const fn logic_flags(size: Size, value: u64) -> Nzcv {
     let value = size.cut(value);
@@ -42,8 +38,6 @@ pub const fn logic_flags(size: Size, value: u64) -> Nzcv {
 ///
 /// # 契約
 /// - 後: 幅 `size` の結果 (ASR は最上位のビットで埋め、ROR は下から出たビットを上に入れる) @kani(shifts_match_their_definition)
-///
-/// 篩型で絞らない: 値はビットの並びで、量は幅を法として読む
 #[must_use]
 pub const fn shift(kind: Shift, size: Size, value: u64, amount: u32) -> u64 {
     match size {
@@ -69,8 +63,6 @@ pub const fn shift(kind: Shift, size: Size, value: u64, amount: u32) -> u64 {
 ///
 /// # 契約
 /// - 後: `kind` の幅の下位を 0 か符号で 64 ビットへ広げ、`amount` (64 を法とする) だけ左へずらした値 @test(extensions_read_only_their_width)
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 #[must_use]
 pub const fn extend(kind: Extend, value: u64, amount: u32) -> u64 {
     let wide = match kind {
@@ -92,8 +84,6 @@ pub const fn extend(kind: Extend, value: u64, amount: u32) -> u64 {
 /// # 契約
 /// - 拒む: 要素の長さが決まらない (N も imms の上位も 0)、要素が全て 1、W で N が 1 なら `None` @kani(logical_immediates_are_never_zero_or_all_ones)
 /// - 後: 幅 `size` の即値 (0 と全て 1 にはならない) @kani(logical_immediates_are_never_zero_or_all_ones) @test(every_logical_immediate_is_a_distinct_repeated_run)
-///
-/// 篩型で絞らない: 欄の値はビットの並びで、下位 6 ビットだけを読む
 #[must_use]
 pub const fn logical_immediate(size: Size, n: bool, immr: u32, imms: u32) -> Option<u64> {
     // 要素の長さは、N:NOT(imms) の一番上の 1 のビットの位置で決まる。
@@ -147,8 +137,6 @@ pub struct FieldMove {
 ///
 /// # 契約
 /// - 後: 回した値から取るビットと、欄が占める範囲 (どちらも幅 `size` の中) @test(field_moves_match_their_two_shapes)
-///
-/// 篩型で絞らない: 欄の値はビットの並びで、幅を法として読む
 #[must_use]
 pub const fn field_move(size: Size, immr: u32, imms: u32) -> FieldMove {
     let last = size.bits().wrapping_sub(1);
@@ -162,8 +150,6 @@ pub const fn field_move(size: Size, immr: u32, imms: u32) -> FieldMove {
 ///
 /// # 契約
 /// - 後: `high:low` を右へ `lsb` (幅を法とする) ずらした下位 @test(extraction_joins_two_registers)
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 #[must_use]
 pub const fn extract(size: Size, high: u64, low: u64, lsb: u32) -> u64 {
     let joined = wide128(size.cut(high)).wrapping_shl(size.bits()) | wide128(size.cut(low));
@@ -174,8 +160,6 @@ pub const fn extract(size: Size, high: u64, low: u64, lsb: u32) -> u64 {
 ///
 /// # 契約
 /// - 後: 幅 `size` の商 (除数が 0 なら 0、桁あふれは 2 の冪を法とする) @test(division_never_traps)
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[must_use]
 pub const fn divide(size: Size, signed: bool, a: u64, b: u64) -> u64 {
     let (a, b) = (size.cut(a), size.cut(b));
@@ -195,8 +179,6 @@ pub const fn divide(size: Size, signed: bool, a: u64, b: u64) -> u64 {
 ///
 /// # 契約
 /// - 後: 128 ビットの積 (符号つきか符号なし) の上位 64 ビット @test(high_products_match_wide_multiplication)
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 #[must_use]
 pub const fn multiply_high(signed: bool, a: u64, b: u64) -> u64 {
     let (a, b) = if signed { (signed128(a), signed128(b)) } else { (wide128(a), wide128(b)) };
@@ -207,8 +189,6 @@ pub const fn multiply_high(signed: bool, a: u64, b: u64) -> u64 {
 ///
 /// # 契約
 /// - 後: 幅 `size` の結果 @test(unary_operations_match_a_bit_by_bit_model)
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 #[must_use]
 pub const fn unary(op: Unary, size: Size, value: u64) -> u64 {
     let value = size.cut(value);
@@ -234,8 +214,6 @@ pub const fn unary(op: Unary, size: Size, value: u64) -> u64 {
 ///
 /// # 契約
 /// - 後: `crc` を `value` の下位 `width` で進めた CRC @test(crc_matches_the_published_check_values)
-///
-/// 篩型で絞らない: CRC はビットの並びで、どの値もありうる
 #[must_use]
 pub(crate) const fn crc32(poly: CrcPoly, width: MemSize, crc: u32, value: u64) -> u32 {
     let poly = match poly {

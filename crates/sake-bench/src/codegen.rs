@@ -148,7 +148,6 @@ pub fn generate(fixture: Fixture) -> Result<Generated, String> {
 /// # 契約
 /// - 拒む: generate と同じ
 /// - 後: `codegen.<名前>` の行 (ssa.main・ssa.flags・ssa.exits・ssa.effects、種類ごとの wasm.*・path.*、wasm.bytes) を足し、生成物を返す @test(measured_rows_cover_every_kind)
-/// - 変える: table
 pub fn measure(table: &mut Table, fixture: Fixture) -> Result<Generated, String> {
     let generated = generate(fixture)?;
     let scenario = scenario(fixture);

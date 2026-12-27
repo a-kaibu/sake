@@ -25,8 +25,6 @@ pub enum Side {
 /// # 契約
 /// - 拒む: 記号・右から書く字・種類の違う改行 (U+2028 と U+000C) など、他の決まりの要る文字は `None`
 /// - 後: ラテン・ギリシャ・キリル文字、かな、漢字、ハングルは [`Side::Letter`]、ASCII の数字は [`Side::Digit`] @kani(dwrite_levels_sides) @test(sake::guests dwturn::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (場合を分けるだけ)
 #[must_use]
 pub const fn side_of(point: u32, role: Role) -> Option<Side> {
     match point {
@@ -47,8 +45,6 @@ pub const fn side_of(point: u32, role: Role) -> Option<Side> {
 /// # 契約
 /// - 拒む: [`side_of`] の知らない文字か、区切りの中で字より前の数字が在れば `None`
 /// - 後: まとまりごとの向き @test(blanks_turn_outside_the_letters) @test(sake::guests dwturn::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: まとまりの数の和は [`super::wrap::lines`] が決める (足りない行は見ない)
 #[must_use]
 pub fn turned(clusters: &[(u32, Role)], lines: &[usize]) -> Option<Vec<bool>> {
     let mut turned = vec![true; clusters.len()];
@@ -84,8 +80,6 @@ pub fn turned(clusters: &[(u32, Role)], lines: &[usize]) -> Option<Vec<bool>> {
 ///
 /// # 契約
 /// - 後: 一つの行の、同じ向きの続く並びの数の、最も大きいもの (1 以上) @test(blanks_turn_outside_the_letters) @test(sake::guests dwturn::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: まとまりの数の和は [`super::wrap::lines`] が決める (足りない行は見ない)
 #[must_use]
 pub fn depth(turned: &[bool], lines: &[usize]) -> u32 {
     let (mut deepest, mut rest) = (1_u32, turned);
@@ -105,8 +99,6 @@ pub fn depth(turned: &[bool], lines: &[usize]) -> u32 {
 ///
 /// # 契約
 /// - 後: 右から読む文字の範囲に入れば真 @kani(dwrite_layout_wrapping)
-///
-/// 篩型で絞らない: 文字はどの値でも (比べるだけ)
 #[must_use]
 pub const fn is_backward(point: u32) -> bool {
     matches!(point, 0x590..=0x8FF | 0x200E..=0x200F | 0x202A..=0x202E | 0x2066..=0x2069 | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFE | 0x1_0800..=0x1_0FFF | 0x1_E800..=0x1_EFFF)

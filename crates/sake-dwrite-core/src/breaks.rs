@@ -163,8 +163,6 @@ pub const fn joined(a: Class, b: Class, base: Option<Class>) -> bool {
 ///
 /// # 契約
 /// - 後: 改行の後は必ず (CR と LF の間は折り返さない)。結合した文字・改行・空白・ZW の前は折り返さない。ZW と空白の後は折り返せる。他は [`joined`] か、ハングルの字母の並びか、組にならない地域の印の後なら折り返さない @test(breaks_follow_the_measured_lines) @test(sake::guests dwlines::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 分類はどの並びでも (場合を分けるだけ)
 fn between(before: &[Unit], next: Unit) -> After {
     let Some(last) = before.last().copied() else { return After::May };
     if mandatory(last.class) {
@@ -186,8 +184,6 @@ fn between(before: &[Unit], next: Unit) -> After {
 ///
 /// # 契約
 /// - 後: 隣り合う文字の間は [`between`]。終わりは改行なら必ず、他は折り返せる @test(breaks_follow_the_measured_lines) @test(sake::guests dwlines::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 分類はどの並びでも (場合を分けるだけ)
 #[must_use]
 pub fn breaks(classes: &[Class]) -> Vec<After> {
     let mut units: Vec<Unit> = Vec::new();
@@ -211,8 +207,6 @@ include!(concat!(env!("OUT_DIR"), "/linebreak_table.rs"));
 ///
 /// # 契約
 /// - 後: 表の範囲の分類。無ければ AL @test(classes_come_from_the_table) @test(sake::guests dwlines::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 #[must_use]
 pub fn class_of(point: u32) -> Class {
     let after = CLASSES.partition_point(|(_, last, _)| *last < point);

@@ -45,10 +45,7 @@ fn latest<A>(maps: &mut [Mapped<A>], at: Sub) -> Option<&mut Mapped<A>> {
 ///
 /// # 契約
 /// - 後: 番の今の領域は `memory` で開いていて、前の領域は閉じている @test(discarding_replaces_the_region_of_the_part)
-/// - 変える: maps
 /// - 失敗: 無い
-///
-/// 篩型で絞らない: 長さはどの値でも (持つだけ)
 pub fn discard<A>(maps: &mut Vec<Mapped<A>>, at: Sub, memory: A, len: u32) {
     if let Some(previous) = latest(maps, at) {
         previous.open = false;
@@ -60,10 +57,7 @@ pub fn discard<A>(maps: &mut Vec<Mapped<A>>, at: Sub, memory: A, len: u32) {
 ///
 /// # 契約
 /// - 後: 捨てた後なら、今の領域を開いてその番地。捨てる前は `None` で何も変えない @test(writing_without_discard_needs_an_earlier_discard)
-/// - 変える: maps
 /// - 失敗: 変えない
-///
-/// 篩型で絞らない: 番はどの値でも (探すだけ)
 pub fn reopen<A: Copy>(maps: &mut [Mapped<A>], at: Sub) -> Option<A> {
     let mapped = latest(maps, at)?;
     mapped.open = true;
@@ -74,10 +68,7 @@ pub fn reopen<A: Copy>(maps: &mut [Mapped<A>], at: Sub) -> Option<A> {
 ///
 /// # 契約
 /// - 後: 開いていれば閉じてその写し (中身を書く命令にする)。開いていなければ `None` @test(closing_returns_each_open_region_once)
-/// - 変える: maps
 /// - 失敗: 変えない
-///
-/// 篩型で絞らない: 番はどの値でも (探すだけ)
 pub fn close<A: Copy>(maps: &mut [Mapped<A>], at: Sub) -> Option<Mapped<A>> {
     let mapped = latest(maps, at).filter(|mapped| mapped.open)?;
     mapped.open = false;

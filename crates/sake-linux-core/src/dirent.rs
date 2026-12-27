@@ -77,8 +77,6 @@ impl Record {
     /// # Errors
     ///
     /// 番号が収まらなければ [`Errno::Overflow`]。
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     pub fn new(listed: &Entry<'_>, next: i64, first: bool, layout: Layout) -> Result<Record, Errno> {
         let number = listed.number;
         let kind = vec![listed.kind.value()];

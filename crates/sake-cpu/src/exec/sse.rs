@@ -100,7 +100,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// # 契約
     /// - 拒む: 揃った番地を求めるオペランドが揃っていなければ #GP (LDMXCSR・FXRSTOR の予約のビットも)、メモリを読めなければ `Fault`、隠していない例外は #XM
     /// - 後: SSE・SSE2 の命令 `op` の作用を写しに書き、メモリへの書き込みを返す @test(sse_instructions_match_the_cpu)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 写しの上の途中の変更と Bus の失敗の理由。step は誤りのとき写しを捨てる (#XM では MXCSR だけを書く)
     #[inline(never)]
     pub(super) fn sse(&mut self, op: Op) -> Result<Done, Exit> {

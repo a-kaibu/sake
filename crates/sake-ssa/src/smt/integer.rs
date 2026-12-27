@@ -22,8 +22,6 @@ const CHECK: &str = "(check-sat-using (then simplify (using-params smt :arith.so
 ///
 /// # 契約
 /// - 後: 2 の W::BITS 乗 @test(constant_divisions_become_multiplications)
-///
-/// 篩型で絞らない: 幅は型ごとの定数で、篩型に書けない
 const fn modulus<W: Word>() -> i128 {
     1i128.wrapping_shl(W::BITS)
 }
@@ -71,8 +69,6 @@ fn wrap<W: Word>(x: &str, range: Range) -> (String, Range) {
 /// - 前: `ranges` はブロックの `node` より前の値の範囲 @caller
 /// - 拒む: 線形でない値なら `None` (変数どうしの積・上位の積、ビットごとの演算、ずらす量が定数でないシフト、除数が定数でない割り算、読み出しの値)
 /// - 後: 値 `node` を 一語の範囲 の整数とした式 (Bin::apply・Wide::apply と同じ値) と、値の範囲 @test(constant_divisions_become_multiplications)
-///
-/// 篩型で絞らない: 範囲の並びはどの長さでも (届かない値は線形でないものとして拒む)
 fn expr<M: Isa>(prefix: char, block: &Block<M>, ranges: &[Range], node: NodeOf<M>) -> Option<(String, Range)> {
     let (modulus, word) = (modulus::<M::Word>(), word::<M::Word>());
     let half = modulus.wrapping_shr(1);

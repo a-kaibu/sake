@@ -79,8 +79,6 @@ const WRAP: i32 = 24576;
 /// # 契約
 /// - 前: `significand` の最上位 (整数ビット) は、正規化した有限の値なら 1 @caller
 /// - 後: [`round_pack`] と同じ値・例外・切り上げで、ずらした値は `None` @test(a_denormal_tie_rounds_to_even_only_when_nearest)
-///
-/// 篩型で絞らない: 丸めと詰め込みはビット演算で、値は篩型に載らない
 fn pack(negative: bool, exponent: i32, significand: u64, extra: u64, precision: Precision, rounding: Rounding) -> Rounded {
     let nearest = rounding == Rounding::Nearest;
     let mut raised = Exceptions::NONE;
@@ -195,7 +193,6 @@ impl F80 {
     /// 正規化して指数を 24576 ずらした値 (厳密)。
     ///
     /// # 契約
-    /// - 拒む: なし
     /// - 後: `self` が非正規化数 (擬似非正規化数と 0 を除く) なら、同じ符号で、仮数を整数のビットまで左へずらし、ずらした分を指数から引いて 24576 を足した値 (不正確・切り上げは無し)。それ以外は `None` @test(x87_unmasked_exceptions_match_the_real_cpu)
     pub(super) fn tiny_wrapped(self) -> Option<Wrapped> {
         if self.sign_exponent & 0x7FFF != 0 || self.significand == 0 || self.significand & INTEGER != 0 {

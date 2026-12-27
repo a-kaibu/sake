@@ -23,8 +23,6 @@ impl Value {
     ///
     /// # 契約
     /// - 後: 整数はそのまま、浮動小数点数は [`nearest`]、色は 2147482496 倍を切り捨てた整数、真偽は 0 か 1 @test(integers_follow_the_measured_rules)
-    ///
-    /// 篩型で絞らない: どの整数もありうる
     #[must_use]
     pub fn integer(self) -> i32 {
         match self {

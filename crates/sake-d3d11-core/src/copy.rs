@@ -12,8 +12,6 @@ pub type Region = ([u32; 3], [u32; 3]);
 /// # 契約
 /// - 拒む: 空か逆さなら `None`
 /// - 後: 左上手前の角と、右下奥までの寸法 @test(sake::guests d3d11use::the_default_host_matches_windows) @kani(d3d11_boxes)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn region(corners: [u32; 6]) -> Option<Region> {
     let [left, top, front, right, bottom, back] = corners;
@@ -28,8 +26,6 @@ pub const fn region(corners: [u32; 6]) -> Option<Region> {
 ///
 /// # 契約
 /// - 後: どの辺も寸法を超えず、先頭が単位の倍数で、終わりが単位の倍数か寸法の端なら真 @test(sake::guests d3d11use::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 寸法はどの値でも (あふれは偽)
 #[must_use]
 pub fn inside((from, extent): Region, size: [u32; 3], block: Block) -> bool {
     let [_, _, deep] = size;
@@ -56,8 +52,6 @@ const TILEABLE: u32 = 4;
 ///
 /// # 契約
 /// - 後: NO_OVERWRITE と DISCARD の両方でなく、TILEABLE の他の旗も無ければ真 @test(sake::guests d3d11copies::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn copies(flags: u32) -> bool {
     flags & !(NO_OVERWRITE | DISCARD | TILEABLE) == 0 && flags & (NO_OVERWRITE | DISCARD) != NO_OVERWRITE | DISCARD
@@ -67,8 +61,6 @@ pub const fn copies(flags: u32) -> bool {
 ///
 /// # 契約
 /// - 後: 旗が無いか、NO_OVERWRITE か DISCARD の一つだけなら真 @test(sake::guests d3d11copies::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn updates(flags: u32) -> bool {
     matches!(flags, 0 | NO_OVERWRITE | DISCARD)
@@ -78,8 +70,6 @@ pub const fn updates(flags: u32) -> bool {
 ///
 /// # 契約
 /// - 後: 旗があり、箱の両端が定数一つ (16 バイト) の境に揃うなら真 @test(sake::guests d3d11copies::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 範囲と旗はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn constants(([left, _, _], [width, _, _]): Region, flags: u32) -> bool {
     flags != 0 && left.is_multiple_of(16) && width.is_multiple_of(16)
@@ -108,8 +98,6 @@ pub struct Count {
 /// # 契約
 /// - 拒む: 位置が 32 ビットに収まらなければ `None`
 /// - 後: 面・行の順の位置 (歩幅 0 は同じ行を繰り返す) @test(sake::guests d3d11use::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 歩幅と数はどの値でも (あふれは拒む)
 #[must_use]
 pub fn starts(first: u32, strides: Strides, count: Count) -> Option<Vec<u32>> {
     let (Strides { row, slice }, Count { high, deep }) = (strides, count);
@@ -129,8 +117,6 @@ pub fn rows(unit: Unit, extent: [u32; 3]) -> Option<(u32, u32, u32)> {
 /// # 契約
 /// - 拒む: 位置が 32 ビットに収まらなければ `None`
 /// - 後: 面・行の順の、資源の中の位置 @test(sake::guests d3d11use::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 範囲はどの値でも (段の中かは [`inside`] が確かめる)
 #[must_use]
 pub fn lines(unit: Unit, part: Part, (from, extent): Region) -> Option<(Vec<u32>, u32)> {
     let [x, y, z] = from;
@@ -166,8 +152,6 @@ const RESOLVES: u32 = 0x4_0000;
 ///
 /// # 契約
 /// - 後: まとめられる形で、両方の資源と同じ仲間で、写し先が DEFAULT の一つの標本の面なら真 @test(sake::guests d3d11resolve::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
 pub fn resolves<M>(to: &Resource<M>, from: &Resource<M>, format: u32) -> bool {
     let group = family(format);

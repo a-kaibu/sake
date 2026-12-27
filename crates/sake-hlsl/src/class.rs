@@ -119,8 +119,6 @@ impl Class {
     /// # 契約
     /// - 拒む: 置き場所の無い物なら `None`
     /// - 後: 置き場所の文字 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self) -> Option<u8>)]
     pub(super) const fn letter(self) -> Option<u8> {
         match self {
@@ -185,8 +183,6 @@ impl Class {
     ///
     /// # 契約
     /// - 後: 誤りの文での名前 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self) -> &str)]
     pub(super) const fn name(self) -> &'static str {
         match self {
@@ -251,8 +247,6 @@ impl Class {
     ///
     /// # 契約
     /// - 後: この種類の物を、種類 `wanted` の変数に置けるなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self, Self) -> bool)]
     pub(super) fn accepts(self, wanted: Self) -> bool {
         self == wanted || (self == Self::Sampler && matches!(wanted, Self::Sampler1 | Self::Sampler2 | Self::Sampler3 | Self::SamplerCube))
@@ -262,8 +256,6 @@ impl Class {
     ///
     /// # 契約
     /// - 後: 標本の取り方なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn samples(self) -> bool {
         matches!(self, Self::Sampler | Self::Comparison | Self::Sampler1 | Self::Sampler2 | Self::Sampler3 | Self::SamplerCube)
@@ -273,8 +265,6 @@ impl Class {
     ///
     /// # 契約
     /// - 後: 読むだけの物なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn reads(self) -> bool {
         matches!(
@@ -299,8 +289,6 @@ impl Class {
     ///
     /// # 契約
     /// - 後: 並びの流れなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn stream(self) -> bool {
         matches!(self, Self::Points | Self::Lines | Self::Triangles)
@@ -310,8 +298,6 @@ impl Class {
     ///
     /// # 契約
     /// - 後: 効果のファイルだけで使う物なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn effect(self) -> bool {
         matches!(
@@ -324,8 +310,6 @@ impl Class {
     ///
     /// # 契約
     /// - 後: 書き込める物なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn writable(self) -> bool {
         matches!(

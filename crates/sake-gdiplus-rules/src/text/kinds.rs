@@ -68,8 +68,6 @@ pub struct Traits {
 /// # 契約
 /// - 拒む: 測っていない字 (制御の字・組み合わせる字・右から左の字・サロゲートなど) なら `None`
 /// - 後: 字を含む範囲の性質 @test(sake::guests gdipbrk::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 字はゲストの値でどの値でも
 #[must_use]
 pub fn traits_of(unit: u16) -> Option<Traits> {
     let at = RANGES.partition_point(|range| range.last < unit);

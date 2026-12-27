@@ -44,8 +44,6 @@ pub enum Care {
 ///
 /// # 契約
 /// - 後: 16 ビットに表せれば同じ値、他は近い方の端 @kani(acm_adpcm_narrow)
-///
-/// 篩型で絞らない: 値はどの値でも (端に収める)
 fn narrow(value: i32) -> i16 {
     let [low, high, _, _] = value.clamp(-32768, 32767).to_le_bytes();
     i16::from_le_bytes([low, high])
@@ -75,8 +73,6 @@ impl Ima {
     /// # 契約
     /// - 拒む: 番号が歩幅の表の外なら `None`
     /// - 後: 頭の標本と番号 @kani(acm_ima_steps) @test(sake::guests acmadpcm::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 頭はどの値でも (表の外は拒む)
     #[must_use]
     pub const fn new([low, high, index, _]: [u8; 4]) -> Option<Ima> {
         if index > 88 {
@@ -89,9 +85,6 @@ impl Ima {
     ///
     /// # 契約
     /// - 後: 歩幅の 1/8 と、下の 3 ビットの立つ 1・1/2・1/4 の和を、最上位が立てば引き、他は足して 16 ビットに収めた標本 @kani(acm_ima_steps) @test(sake::guests acmadpcm::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 差分は下の 4 ビットだけを見る
     #[flux_rs::spec(fn(&mut Self, u8) -> i16)]
     pub fn next(&mut self, nibble: u8) -> i16 {
         let step = STEPS.get(usize::from(self.index)).copied().unwrap_or(0);
@@ -124,9 +117,6 @@ impl Ima {
     ///
     /// # 契約
     /// - 後: 差の大きさから歩幅・その 1/2・その 1/4 を順に引けるだけ引いた 3 ビットと、負なら最上位 @kani(acm_ima_pack) @test(sake::guests acmpack::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 標本はどの値でも (差分は 4 ビット)
     #[flux_rs::spec(fn(&mut Self, i16) -> u8)]
     fn pack(&mut self, level: i16) -> u8 {
         let change = i32::from(level).saturating_sub(i32::from(self.level));
@@ -148,8 +138,6 @@ impl Ima {
     ///
     /// # 契約
     /// - 後: [`Ima::new`] が同じ状態に戻すバイト @kani(acm_ima_pack)
-    ///
-    /// 篩型で絞らない: 状態はどの値でも (写すだけ)
     const fn head(self) -> [u8; 4] {
         let [low, high] = self.level.to_le_bytes();
         [low, high, self.index, 0]
@@ -175,8 +163,6 @@ impl Ms {
     /// # 契約
     /// - 拒む: 係数の番号が表の外なら `None`
     /// - 後: 三つ目から五つ目までの標本 `next` と、その前の二つから見込んだ値との差の大きさの和の 1/12。16 に満たなければ 16 @kani(acm_ms_first_delta) @test(sake::guests acmmode::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 標本はどの値でも (32 ビットに収まる和)
     fn first_delta(pair: u8, [before, last]: [i16; 2], next: [i16; 3]) -> Option<i16> {
         let mut state = Ms::new(pair, 0, last, before)?;
         let mut total = 0i32;
@@ -192,9 +178,6 @@ impl Ms {
     ///
     /// # 契約
     /// - 後: 見込みとの差を歩幅で割り、0 の方へ切り捨てて符号つきの 4 ビットに収めた差分 @kani(acm_ms_pack) @test(sake::guests acmpack::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 標本はどの値でも (差分は 4 ビットに収める)
     #[flux_rs::spec(fn(&mut Self, i16) -> u8)]
     fn pack(&mut self, level: i16) -> u8 {
         let error = i32::from(level).wrapping_sub(self.expected());
@@ -208,8 +191,6 @@ impl Ms {
     ///
     /// # 契約
     /// - 後: 係数を掛けた和の 1/256 @kani(acm_ms_steps) @test(sake::guests acmadpcm::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 標本はどの値でも (和は 32 ビットで回る)
     fn expected(&self) -> i32 {
         let (near, far) = self.pair;
         i32::from(self.last).wrapping_mul(i32::from(near)).wrapping_add(i32::from(self.before).wrapping_mul(i32::from(far))) >> 8
@@ -220,8 +201,6 @@ impl Ms {
     /// # 契約
     /// - 拒む: 係数の番号が表の外なら `None`
     /// - 後: 頭の値の状態 @kani(acm_ms_steps) @test(sake::guests acmadpcm::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 頭はどの値でも (表の外は拒む)
     #[must_use]
     pub fn new(pair: u8, delta: i16, last: i16, before: i16) -> Option<Ms> {
         Some(Ms { pair: *PAIRS.get(usize::from(pair))?, delta: i32::from(delta), last, before })
@@ -231,9 +210,6 @@ impl Ms {
     ///
     /// # 契約
     /// - 後: 前の二つの標本に係数を掛けた和の 1/256 に、符号つきの差分と歩幅の積を足して 16 ビットに収めた標本。歩幅は差分ごとの倍率を掛けた 16 以上の値になる @kani(acm_ms_steps) @test(sake::guests acmadpcm::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 差分は下の 4 ビットだけを見る
     #[flux_rs::spec(fn(&mut Self, u8) -> i16)]
     pub fn next(&mut self, nibble: u8) -> i16 {
         let code = nibble % 16;
@@ -252,8 +228,6 @@ impl Ms {
 /// # 契約
 /// - 拒む: ブロックの外なら `None`
 /// - 後: そのバイト @test(sake::guests acmadpcm::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (外は拒む)
 fn byte(block: &[u8], at: usize) -> Option<u8> {
     block.get(at).copied()
 }
@@ -263,8 +237,6 @@ fn byte(block: &[u8], at: usize) -> Option<u8> {
 /// # 契約
 /// - 拒む: ブロックの外なら `None`
 /// - 後: 小さい端の順の値 @test(sake::guests acmadpcm::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (外は拒む)
 fn word(block: &[u8], at: usize) -> Option<i16> {
     Some(i16::from_le_bytes([byte(block, at)?, byte(block, at.checked_add(1)?)?]))
 }
@@ -274,8 +246,6 @@ fn word(block: &[u8], at: usize) -> Option<i16> {
 /// # 契約
 /// - 拒む: 頭が足りないか、どちらかのチャンネルの頭が壊れていれば `None`
 /// - 後: 頭の標本と、差分の下の 4 ビットから順の標本。二つのチャンネルは 4 バイトずつ交互の差分を、一つずつ交互に並べる @test(sake::guests acmadpcm::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ブロックはどの長さでも (足りなければ拒む)
 #[must_use]
 pub fn ima(channels: Channels, block: &[u8]) -> Option<Vec<i16>> {
     let mut samples = Vec::with_capacity(block.len().saturating_mul(2));
@@ -314,8 +284,6 @@ pub fn ima(channels: Channels, block: &[u8]) -> Option<Vec<i16>> {
 /// # 契約
 /// - 拒む: 頭が足りないか、どちらかのチャンネルの頭が壊れていれば `None`
 /// - 後: 頭の二つ前と一つ前の標本と、差分の上の 4 ビットから順の標本。二つのチャンネルは上が左、下が右 @test(sake::guests acmadpcm::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ブロックはどの長さでも (足りなければ拒む)
 #[must_use]
 pub fn ms(channels: Channels, block: &[u8]) -> Option<Vec<i16>> {
     let mut samples = Vec::with_capacity(block.len().saturating_mul(2));
@@ -359,10 +327,6 @@ pub struct Strides {
 /// # 契約
 /// - 拒む: 頭の標本が足りなければ `None`
 /// - 後: 頭は始めの標本と `strides` の番号、続きは [`ima`] が読む並びの差分。`strides` は最後の番号になる @test(sake::guests acmpack::the_default_host_matches_windows)
-/// - 変える: strides
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 標本の数はどの値でも (足りなければ拒む)
 #[flux_rs::spec(fn(Channels, &[i16], &mut Strides) -> Option<Vec<u8>>)]
 #[must_use]
 pub fn pack_ima(channels: Channels, samples: &[i16], strides: &mut Strides) -> Option<Vec<u8>> {
@@ -421,8 +385,6 @@ impl Track {
     /// # 契約
     /// - 拒む: 始めの二つの標本が足りないか、係数の番号が表の外なら `None`
     /// - 後: 三つ目からの標本ごとの差分 @test(sake::guests acmpack::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 標本の数はどの値でも (足りなければ拒む)
     fn new(samples: &[i16], pair: u8, delta: i16) -> Option<Track> {
         let (&start, rest) = samples.split_first_chunk::<2>()?;
         let [before, last] = start;
@@ -441,8 +403,6 @@ impl Track {
     /// # 契約
     /// - 拒む: 始めの二つの標本が足りなければ `None`
     /// - 後: 歩幅は [`Ms::first_delta`] (五つに満たない標本は 0 を足して見る)。誤差が同じなら番号の小さい組 @test(sake::guests acmmode::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 標本の数はどの値でも (足りなければ拒む)
     fn best(samples: &[i16]) -> Option<Track> {
         let (&start, rest) = samples.split_first_chunk::<2>()?;
         let mut next = [0; 3];
@@ -459,8 +419,6 @@ impl Track {
 /// # 契約
 /// - 拒む: 頭の二つのフレームが足りなければ `None`
 /// - 後: 頭はチャンネルごとの係数の番号、歩幅、始めの二つのフレームで、続きは [`ms`] が読む並びの差分。係数と歩幅は `care` の選び方 @test(sake::guests acmpack::the_default_host_matches_windows) @test(sake::guests acmmode::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 標本の数はどの値でも (足りなければ拒む)
 #[must_use]
 pub fn pack_ms(channels: Channels, samples: &[i16], care: Care) -> Option<Vec<u8>> {
     let pack = |samples: &[i16]| match care {
@@ -492,8 +450,6 @@ pub fn pack_ms(channels: Channels, samples: &[i16], care: Care) -> Option<Vec<u8
 ///
 /// # 契約
 /// - 後: 4 ビットの値の組なら、[`nibbles`] が同じ二つに戻すバイト @kani(acm_adpcm_narrow)
-///
-/// 篩型で絞らない: どの値でも (下の 4 ビットずつを使う)
 const fn joined(high: u8, low: u8) -> u8 {
     (high << 4) | (low & 15)
 }

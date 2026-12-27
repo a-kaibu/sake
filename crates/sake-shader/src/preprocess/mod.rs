@@ -118,8 +118,6 @@ pub struct Outcome {
 /// # 契約
 /// - 拒む: Windows の答えの決まらない入力なら [`Refusal`]
 /// - 後: 答えは入力だけで決まる。取り込みが足りなければ [`Verdict::Open`] で終わり、足して初めからやり直す @test(sake::guests d3dpremix::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 入力はどの値でも
 pub fn run(input: &Input, given: &[Option<Rc<[u8]>>]) -> Result<Outcome, Refusal> {
     let mut state = State::new(Rc::clone(&input.source), &input.name, given.to_vec(), input.handler);
     let verdict = process(&mut state, &input.defines).or_else(stopped)?;
@@ -131,8 +129,6 @@ impl Outcome {
     ///
     /// # 契約
     /// - 後: 続きを頼むのでなければ、開いたままのソースも閉じる @test(sake::guests d3dpremix::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 状態はどの形でも
     #[flux_rs::spec(fn(Verdict, State) -> Self)]
     #[must_use]
     pub fn new(verdict: Verdict, mut state: State) -> Self {
@@ -148,8 +144,6 @@ impl Outcome {
 /// # 契約
 /// - 拒む: Windows の答えの決まらない入力なら [`Refusal`]
 /// - 後: 止まった理由ごとの答え @test(sake::guests d3dpremix::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 理由はどれでも
 #[flux_rs::spec(fn(Stop) -> Result<Verdict, Refusal>)]
 pub fn stopped(stop: Stop) -> Result<Verdict, Refusal> {
     match stop {
@@ -166,10 +160,6 @@ pub fn stopped(stop: Stop) -> Result<Verdict, Refusal> {
 /// # 契約
 /// - 拒む: 続けられなければ [`Stop`]
 /// - 後: マクロの字句に誤りが無いか @test(sake::guests d3dpremix::the_default_host_matches_windows)
-/// - 変える: state
-/// - 失敗: 変えうる state — 途中で止まる
-///
-/// 篩型で絞らない: マクロはどの値でも
 #[flux_rs::spec(fn(&mut State, &[(Vec<u8>, Vec<u8>)]) -> Result<bool, Stop>)]
 pub fn defined(state: &mut State, defines: &[(Vec<u8>, Vec<u8>)]) -> Result<bool, Stop> {
     let mut sound = true;
@@ -188,10 +178,6 @@ pub fn defined(state: &mut State, defines: &[(Vec<u8>, Vec<u8>)]) -> Result<bool
 /// # 契約
 /// - 拒む: 続けられなければ [`Stop`]
 /// - 後: マクロの字句に誤りがあれば、ソースは読まない @test(sake::guests d3dpremix::the_default_host_matches_windows)
-/// - 変える: state
-/// - 失敗: 変えうる state — 途中で止まる
-///
-/// 篩型で絞らない: マクロはどの値でも
 #[flux_rs::spec(fn(&mut State, &[(Vec<u8>, Vec<u8>)]) -> Result<Verdict, Stop>)]
 fn process(state: &mut State, defines: &[(Vec<u8>, Vec<u8>)]) -> Result<Verdict, Stop> {
     if !defined(state, defines)? {

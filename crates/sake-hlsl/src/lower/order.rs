@@ -13,8 +13,6 @@ type Rank = (u8, usize, u32);
 ///
 /// # 契約
 /// - 後: 左右を並べ直す命令なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Op) -> bool)]
 const fn sorted(op: Op) -> bool {
     op.swaps() && !matches!(op, Op::MAD | Op::IMAD) || matches!(op, Op::EQ | Op::NE | Op::IEQ | Op::INE | Op::IMIN | Op::IMAX | Op::UMIN | Op::UMAX)
@@ -24,9 +22,6 @@ const fn sorted(op: Op) -> bool {
 ///
 /// # 契約
 /// - 後: 左右が逆なだけの成分どうしを、同じ読み方にする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: own.sources
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&mut Inst) -> ())]
 fn alternate(own: &mut Inst) {
     let Some((mut left, mut right)) = own.sources.first().cloned().zip(own.sources.get(1).cloned()) else { return };
@@ -47,8 +42,6 @@ fn alternate(own: &mut Inst) {
 ///
 /// # 契約
 /// - 後: 引数の成分 `cell` を並べる順。小さいほど先 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Cell, &Seats, &[usize]) -> Rank)]
 fn rank(cell: &Cell, seats: &Seats, blocks: &[usize]) -> Rank {
     match cell.base {
@@ -65,8 +58,6 @@ fn rank(cell: &Cell, seats: &Seats, blocks: &[usize]) -> Rank {
 ///
 /// # 契約
 /// - 後: 2 つの引数の順が、元の並びと逆なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Inst, &Seats, &[usize]) -> bool)]
 fn backward(own: &Inst, seats: &Seats, blocks: &[usize]) -> bool {
     let (Some(left), Some(right)) = (own.sources.first(), own.sources.get(1)) else { return false };
@@ -78,8 +69,6 @@ fn backward(own: &Inst, seats: &Seats, blocks: &[usize]) -> bool {
 ///
 /// # 契約
 /// - 後: 2 つの引数の初めの成分が、左右を入れ替えられる読み方なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Inst) -> bool)]
 fn level(own: &Inst) -> bool {
     let (Some(left), Some(right)) = (own.sources.first(), own.sources.get(1)) else { return false };
@@ -90,9 +79,6 @@ fn level(own: &Inst) -> bool {
 ///
 /// # 契約
 /// - 後: 引数を、元の並びにする。`blocks` は `cbuffer` の宣言の順。同じレジスタを読むなら、書かれた順の逆になる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: steps
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&mut Vec<Step>, &Seats, &[usize]) -> ())]
 pub(super) fn arrange(steps: &mut Vec<Step>, seats: &Seats, blocks: &[usize]) {
     lists(steps, &mut |own| {

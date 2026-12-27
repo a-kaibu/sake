@@ -25,7 +25,6 @@ impl Tier<'_> {
     ///
     /// # 契約
     /// - 後: kept でない欄へ、入口の局所変数の値を書く命令を足す @test(registers_the_loop_keeps_are_not_written_back)
-    /// - 変える: self.code
     pub(in crate::tier) fn store_entry_registers(&mut self) {
         for (index, offset) in REG_SLOTS {
             if !self.kept(index) {
@@ -60,7 +59,6 @@ impl Tier<'_> {
     ///
     /// # 契約
     /// - 後: EIP の値 `eip` を記憶の EIP の欄へ書く命令を足す。chain ならつなぎの読む局所変数にも置く @test(compiled_exit_eip_and_steps_match_each_exit_kind)
-    /// - 変える: self
     pub(in crate::tier) fn store_eip(&mut self, eip: Value, chain: bool) {
         if self.compact_exits && !chain {
             self.store_word(abi::EIP, eip);
