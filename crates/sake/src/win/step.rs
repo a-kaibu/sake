@@ -75,10 +75,8 @@ fn answered<D: SetsLastError>(ctx: &mut Ctx<'_, '_, D>, answer: Answer) -> Resul
     if let Some(error) = answer.error {
         ctx.set_last_error(error)?;
     }
-    Ok(match answer.long() {
-        Some(long) => Reply::Return64(long),
-        None => Reply::Return(answer.value),
-    })
+    let short = if answer.single { Reply::ReturnSingle } else { Reply::Return };
+    Ok(if let Some(long) = answer.long() { Reply::Return64(long) } else { short(answer.value) })
 }
 
 /// 済んだ頼みから届いたもの。
