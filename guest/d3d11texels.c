@@ -145,6 +145,20 @@ static void special(void *point, void *linear) {
     drop(&into);
 }
 
+/* 幅が 1 の面を、縦に混ぜる。 */
+static void column(void *linear) {
+    static const DWORD SINGLES[8] = {0x7F800000, 0xFF800000, 0x7FC00000, 0x7F800001, 0x3F800000, 0x40000000, 0x007FFFFF, 0x00800000};
+    TEXTURE2 desc = {1, 8, 1, 1, 41, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0};
+    INITIAL data = {SINGLES, 4, 0};
+    TARGET into = target(1, 8, FLOATS);
+    void *memory = texture(&desc, &data), *view = view_of(memory);
+    sampled("column.between", &into, view, linear, 0.03125f, 1.03125f);
+    sampled("column.centres", &into, view, linear, 0, 1);
+    release(view);
+    release(memory);
+    drop(&into);
+}
+
 /* 有限でない値と小さい値を並べた 4×4 を、二つの向きの端数が 0 の所と 0 でない所で混ぜる。 */
 static void grid(void *linear) {
     static const DWORD WORDS[8] = {0x7F800000, 0xFF800000, 0x7FC00002, 0x7F800003, 0x00000007, 0x3F800000, 0xC0400000, 0x00800000};
@@ -178,6 +192,7 @@ void entry(void) {
     decoded(point);
     special(point, linear);
     grid(linear);
+    column(linear);
     put("d3d11texels: end\r\n");
     ExitProcess(42);
 }
