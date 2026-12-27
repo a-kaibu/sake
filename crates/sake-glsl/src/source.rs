@@ -46,6 +46,24 @@ fn directive(line: &[u8]) -> Option<(&[u8], &[u8])> {
     Some((name, rest.trim_ascii()))
 }
 
+/// `名前 : 働き` の働きが `behavior` なら、その名前。
+fn asked<'a>(rest: &'a [u8], behavior: &[u8]) -> Option<&'a [u8]> {
+    Some(rest.strip_suffix(behavior)?.trim_ascii_end().strip_suffix(b":")?.trim_ascii_end())
+}
+
+/// `#extension` の行。使えない拡張を求める指令の成否は、実装の持つ拡張で決まる。
+fn extension(rest: &[u8]) -> Result<bool, Refused> {
+    for behavior in [&b"enable"[..], b"warn", b"disable"] {
+        if asked(rest, behavior).is_some() {
+            return Ok(false);
+        }
+    }
+    match asked(rest, b"require") {
+        Some(b"all") => Err(Refused::Invalid),
+        _ => Err(Refused::Directive),
+    }
+}
+
 /// 行を順に読んでいる途中。
 #[derive(Default)]
 struct Reading {
@@ -80,12 +98,7 @@ impl Reading {
                 };
                 Ok(false)
             }
-            // 使えない拡張を求める指令の成否は、実装の持つ拡張で決まる。
-            b"extension" => match rest.split(|&byte| byte == b':').map(<[u8]>::trim_ascii).collect::<Vec<_>>().as_slice() {
-                [_, b"enable" | b"warn" | b"disable"] => Ok(false),
-                [b"all", b"require"] => Err(Refused::Invalid),
-                _ => Err(Refused::Directive),
-            },
+            b"extension" => extension(rest),
             b"version" | b"pragma" => Ok(false),
             // 行の番号の付け替えは、C と数え方が違う。
             b"line" => Err(Refused::Directive),
