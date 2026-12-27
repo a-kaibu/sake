@@ -299,11 +299,11 @@ thread_locals = []
 process_globals = []
 
 [component.sake-dbus]
-about = "D-Bus の伝文の並び (型の署名・値・見出し) を読み書きする。ソケットもバスの規則も知らない"
-dependencies = []
+about = "D-Bus の伝文の並び (型の署名・値・見出し) を読み書きする。認証・名前・配送のバスも持つ。ソケットは知らない"
+dependencies = ["sake-num", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
-host_io = ["tests/daemon.rs"]
+host_io = ["tests/bus.rs", "tests/daemon.rs", "tests/peer/mod.rs"]
 io_paths = []
 real_time = []
 thread_locals = []

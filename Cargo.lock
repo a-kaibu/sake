@@ -1394,6 +1394,8 @@ name = "sake-dbus"
 version = "0.1.0"
 dependencies = [
  "proptest",
+ "sake-num",
+ "sake-ordered",
 ]
 
 [[package]]
