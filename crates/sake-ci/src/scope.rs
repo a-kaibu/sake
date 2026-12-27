@@ -6,13 +6,32 @@ use sake_ci::flux;
 use sake_ci::guests::{Compared, compared};
 use sake_ci::jobs::{BUSY, CI, Selected, plan};
 use sake_ci::pick::Choice;
-use sake_ci::{proof, suite};
+use sake_ci::{length, proof, suite};
 use sake_guestbuild::tool::{output, read, tell};
 
 use crate::{git, run};
 
 /// 毎時の main の run を指す、知らせの名前の代わり (ci.yml の `SAKE_HOURLY`)。
 const HOURLY: &str = "hourly";
+
+/// この一時間に始めた main の run の数を問う jq の式。`own` はこの run の番号。取り消した run (この理由で取り消したものを含む) は数えない。
+fn recent(own: &str) -> String {
+    format!("[.workflow_runs[] | select(.id != {own} and (.event == \"push\" or .event == \"schedule\") and .conclusion != \"cancelled\" and (.created_at | fromdate) > now - 3600)] | length")
+}
+
+/// 毎時の run で、この一時間に始めた main の run があれば、この run を取り消す。成功で終えると、次の run の変更の起点がここまで進み、
+/// 確かめていないコミットが抜ける。
+fn yield_to_recent() -> Result<(), String> {
+    let own = from("GITHUB_RUN_ID");
+    if api("actions/workflows/ci.yml/runs?branch=main&per_page=50", &recent(&own))? == "0" {
+        return Ok(());
+    }
+    println!("この一時間に始めた main の run があるので、この run を取り消す");
+    let cancel = format!("repos/{}/actions/runs/{own}/cancel", from("GITHUB_REPOSITORY"));
+    output(Command::new("gh").args(["api", "-X", "POST", &cancel]))?;
+    // scope を失敗で終えると、取り消しが届く前でも、後のジョブは始まらない。
+    Err("この run は取り消した".to_owned())
+}
 
 /// CI の環境変数。手元では空。
 fn from(name: &str) -> String {
@@ -92,6 +111,9 @@ fn ready(event: &str) -> Result<(bool, bool), String> {
 /// この run の答えを `GITHUB_OUTPUT` に書く。
 pub fn write() -> Result<bool, String> {
     let event = if from("SAKE_HOURLY") == "true" { HOURLY.to_owned() } else { from("GITHUB_EVENT_NAME") };
+    if event == HOURLY {
+        yield_to_recent()?;
+    }
     let base = base(&event)?;
     let (heavy, light) = ready(&event)?;
     let change = base.as_deref().map(git::change).transpose()?;
@@ -99,6 +121,7 @@ pub fn write() -> Result<bool, String> {
     let light = light && !(event == HOURLY && change.as_ref().is_some_and(|change| change.files.is_empty()));
     if let Some(change) = change.as_ref().filter(|_| event == "pull_request") {
         suite::tightened(change)?;
+        length::within(change)?;
     }
     let repo = git::repo()?;
     if let Some(change) = change.as_ref().filter(|_| event == "pull_request") {
