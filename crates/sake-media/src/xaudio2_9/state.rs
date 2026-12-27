@@ -1,5 +1,6 @@
 //! プロセスの xaudio2_9 の状態。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
 use kome::{Instant, ObjectId, ThreadId};
@@ -188,7 +189,7 @@ pub(super) fn owner(ctx: &Ctx<'_, '_, Xaudio2>, api: &'static str, this: u32) ->
 /// Initialize の前でも呼べる方法の `this` のエンジン。
 pub(super) fn any_owner(ctx: &Ctx<'_, '_, Xaudio2>, api: &'static str, this: u32) -> Result<u32, End> {
     let audio = ctx.dll();
-    let engine = audio.unknowns.get(&this).copied().unwrap_or(this);
+    let engine = audio.unknowns.get(&this).copied().absent(Absent::NotFound, this);
     if audio.engines.contains_key(&engine) { Ok(engine) } else { Err(unsupported(api, Xaudio2Case::NotEngine)) }
 }
 

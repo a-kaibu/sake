@@ -6,6 +6,7 @@
 //! 使い方の順は型で決まる: まず頭と終わりの塊を渡して [`Facts`] を決め ([`Stage::Examined`])、流れの初めへ戻してから
 //! ([`Stage::Known`]) 絵と音を取り出す。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use std::collections::VecDeque;
 use std::rc::Rc;
@@ -405,7 +406,7 @@ impl Stream {
     /// - 失敗: 変えうる self — 壊れた絵の手前まで進む
     pub fn picture(&mut self) -> Result<Progress<Moment>, Unplayable> {
         let facts = self.known()?;
-        let (origin, period) = (facts.origin, facts.pictures.as_ref().map_or(Moment(0), |pictures| pictures.period));
+        let (origin, period) = (facts.origin, facts.pictures.as_ref().map(|pictures| pictures.period).absent(Absent::NotFound, Moment(0)));
         let flow = &mut self.going;
         let made = match &mut flow.video {
             Track::Open(video) => video.next_picture()?,

@@ -2,6 +2,7 @@
 //!
 //! 領域の持ち方と演算は [`sake_raster::gdi`] にある。GetRegionData の並びがその正規の形。
 
+use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::{Point, Size};
 use sake_num::Clamped;
 use sake::win::args::{Coord, DataLength, Extent, Hrgn, Number};
@@ -254,7 +255,7 @@ fn get_region_data(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, count, data): (Hrgn, DataLe
         return Err(unsupported(API, Gdi32Case::SizeTooSmall));
     }
     let mut bytes = Vec::with_capacity(sake::guest::host_len(size));
-    let bound = region.bounds().unwrap_or(Area { left: 0, top: 0, right: 0, bottom: 0 });
+    let bound = region.bounds().absent(Absent::Empty, Area { left: 0, top: 0, right: 0, bottom: 0 });
     // nRgnSize は矩形の並びだけの大きさ (見出しを入れない — guest/gdirgn.golden の hdr)。
     for word in [RGNDATA_HEADER, 1, rects, rects.saturating_mul(16)] {
         bytes.extend_from_slice(&word.to_le_bytes());
@@ -281,7 +282,7 @@ fn get_rgn_box(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, rect): (Hrgn, Va)) -> Result<Re
         return Ok(Reply::Return(0));
     }
     let region = ctx.dll().region(Hgdi(rgn.0)).ok_or(unsupported(API, Gdi32Case::NotRegion))?.clone();
-    let bound = region.bounds().unwrap_or(Area { left: 0, top: 0, right: 0, bottom: 0 });
+    let bound = region.bounds().absent(Absent::Empty, Area { left: 0, top: 0, right: 0, bottom: 0 });
     let mut bytes = Vec::with_capacity(16);
     for word in [bound.left, bound.top, bound.right, bound.bottom] {
         bytes.extend_from_slice(&clamp32(word).to_le_bytes());
@@ -425,7 +426,7 @@ fn ext_create_region(ctx: &mut Ctx<'_, '_, Gdi>, (xform, count, data): (Va, Data
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
-    let dword = |bytes: &[u8], i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes);
+    let dword = |bytes: &[u8], i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map(u32::from_le_bytes).absent(Absent::PastEnd, 0);
     let nrects = dword(&header, 2);
     let need = 32u32.saturating_add(nrects.saturating_mul(16));
     if count.0 < need {

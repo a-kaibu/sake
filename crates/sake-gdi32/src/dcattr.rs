@@ -11,6 +11,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake::win::state;
 use sake::win::args::{Color, Extent, Hbitmap, Hdc, Number};
 use crate::windowed::Pane;
@@ -147,7 +148,7 @@ impl Gdi {
             return Managed::Before;
         }
         // 選んでいる間は消せないので、色空間は在る (guest/colorsp.golden の held.*)。
-        Managed::First(self.color_space(space).map_or(Transform::Unmeasured, |found| found.transform(space == default_color_space())))
+        Managed::First(self.color_space(space).map(|found| found.transform(space == default_color_space())).absent(Absent::NotFound, Transform::Unmeasured))
     }
 
     /// DC の状態 `dc` で描くときの、選んでいるペン。DC_PEN は DC のペンの色。
@@ -498,7 +499,7 @@ fn gdi_set_batch_limit(ctx: &mut Ctx<'_, '_, Gdi>, (limit,): (Number,)) -> Resul
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, ()) -> Result<Reply, End>)]
 fn gdi_get_batch_limit(ctx: &mut Ctx<'_, '_, Gdi>, (): ()) -> Result<Reply, End> {
     let thread = ctx.thread();
-    Ok(Reply::Return(ctx.dll().batches.get(&thread).copied().unwrap_or(BATCH)))
+    Ok(Reply::Return(ctx.dll().batches.get(&thread).copied().absent(Absent::Unset, BATCH)))
 }
 
 /// 覚えた大きさ `kept` の答え。
@@ -508,7 +509,7 @@ fn gdi_get_batch_limit(ctx: &mut Ctx<'_, '_, Gdi>, (): ()) -> Result<Reply, End>
 ///
 /// 篩型で絞らない: 大きさはどの値でも (写すだけ)
 fn told_dimension(kept: Option<&[i32; 2]>) -> [i32; 2] {
-    kept.copied().unwrap_or([0, 0])
+    kept.copied().absent(Absent::Unset, [0, 0])
 }
 
 /// ビットマップの覚え書きの大きさ (覚えていなければ (0, 0))。

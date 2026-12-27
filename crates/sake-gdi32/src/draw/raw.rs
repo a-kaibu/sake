@@ -3,6 +3,7 @@
 //!
 //! 行は opengl32 の数え方で数える: DIB は (上から並ぶものも) メモリの順、他は下から。
 
+use sake_num::{Absent, OrAbsent};
 use core::ops::Range;
 
 use super::{Area, Pixels, band_of, draw_target, unclipped_target, source_target, paint, read_target_band, write_band};
@@ -90,7 +91,7 @@ pub fn put_raw_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, fir
     }
     let mut values = inside.into_iter().flat_map(|line| (0..width).zip(line.iter().copied().map(Some).chain(core::iter::repeat(None))).map(|(_, value)| value));
     let area = Area { left: 0, top: i64::from(rows.start), right: i64::from(width), bottom: i64::from(rows.end) };
-    paint(ctx, &pixels, area, |_, _, held| Ok(values.next().flatten().unwrap_or(held)))
+    paint(ctx, &pixels, area, |_, _, held| Ok(values.next().flatten().absent(Absent::PastEnd, held)))
 }
 
 /// 別の DLL が画素を借りて描く先。

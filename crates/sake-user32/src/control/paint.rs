@@ -222,7 +222,8 @@ pub(crate) fn paint_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<R
     let (state_kind, style, ex_style) = (state.kind.clone(), window.style, window.ex_style);
     let erases = window.erase && matches!(state.kind, Kind::PushButton { .. } | Kind::CheckBox { .. });
     let erase = Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) };
-    let mut steps = if erases { vec![Step::Send(erase)] } else { Vec::new() };
+    let mut steps: Vec<Step> = crate::child::unframed_step(ctx, hwnd)?.into_iter().collect();
+    steps.extend(erases.then_some(Step::Send(erase)));
     steps.extend(color_steps(ctx.dll(), hwnd, true)?);
     steps.push(Step::Effect(Effect::Validate(hwnd)));
     if plain_edit(&state_kind, style, ex_style) {

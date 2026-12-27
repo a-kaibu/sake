@@ -7,7 +7,7 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use super::{Field, Ledger, Number, Shape};
+use super::{Field, Ledger, Number, Shape, State};
 
 /// 比べている途中。
 struct Walk<'a> {
@@ -67,9 +67,11 @@ impl<'a> Walk<'a> {
             }
             (Shape::Named(new), Shape::Named(old)) => {
                 for (name, before) in old {
-                    match new.get(name) {
-                        Some(now) => self.walk(&format!("{at} の {name}"), now, before),
-                        None => self.refuse(at, &format!("{name} の状態が無い")),
+                    match (new.get(name), before) {
+                        (Some(State::Retired), _) => {}
+                        (Some(State::Kept(now)), State::Kept(before)) => self.walk(&format!("{at} の {name}"), now, before),
+                        (Some(State::Kept(_)), State::Retired) => self.refuse(at, &format!("やめた状態の名前 {name} を使っている")),
+                        (None, _) => self.refuse(at, &format!("{name} の状態が無い")),
                     }
                 }
             }

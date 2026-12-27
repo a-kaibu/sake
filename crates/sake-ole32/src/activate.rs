@@ -75,8 +75,6 @@ impl QuartzClass {
     ///
     /// # 契約
     /// - 後: フィルタグラフは 0、標本の入れ物は 1 (guest/crt/quartz.c の CreateObject が分ける値) @test(sake::guests directshow::dsalloc_matches_japanese_windows) @kani(ole32_class_rules)
-    ///
-    /// 篩型で絞らない: どのクラスでも (二つだけの列挙)
     const fn kind(self) -> u32 {
         match self {
             QuartzClass::FilterGraph => 0,
@@ -100,8 +98,6 @@ impl Class {
     /// # 契約
     /// - 拒む: 表に無い CLSID は `None`
     /// - 後: 表の CLSID ならそのクラス @test(sake::guests comdsound::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: CLSID はどのバイト列でも (表を引くだけ)
     const fn of(clsid: &[u8; 16]) -> Option<Class> {
         match *clsid {
             CLSID_WEB_BROWSER => Some(Class::WebBrowser),
@@ -171,8 +167,6 @@ impl Context {
     /// # 契約
     /// - 拒む: 測っていない語は `None`
     /// - 後: 1・5・0x17 は `InProcess`、4 は `LocalServer`、0 と 2 は `NoServer` @kani(ole32_activation)
-    ///
-    /// 篩型で絞らない: 文脈はどの値でも (表を引くだけ)
     pub(crate) const fn of(word: u32) -> Option<Context> {
         match word {
             1 | 5 | 0x17 => Some(Context::InProcess),
@@ -201,8 +195,6 @@ impl Refusal {
     ///
     /// # 契約
     /// - 後: 出力先の NULL は E_INVALIDARG、他は CO_E_NOTINITIALIZED・REGDB_E_CLASSNOTREG・CLASS_E_NOAGGREGATION @kani(ole32_activation)
-    ///
-    /// 篩型で絞らない: 列挙はどの値でも (表を引くだけ)
     const fn answer(self) -> u32 {
         match self {
             Refusal::NullOut => E_INVALIDARG,
@@ -218,8 +210,6 @@ impl Refusal {
 /// # 契約
 /// - 拒む: 測っていない組合せ (出力先の NULL と他の拒み、サーバの無い文脈と集約) と測っていない文脈は `UnmeasuredActivation`
 /// - 後: 初期化していないスレッドは他の引数に関わらず `NotInitialized`。初期化してあれば、出力先の NULL は `NullOut`、サーバの無い文脈は `NotRegistered`、集約は `NoAggregation`、どれでもなければ `None` @kani(ole32_activation)
-///
-/// 篩型で絞らない: 文脈と真偽はどの値でも (表を引くだけ)
 const fn refusal(initialized: bool, null_out: bool, context: u32, aggregated: bool) -> Result<Option<Refusal>, Ole32Case> {
     let Some(context) = Context::of(context) else { return Err(Ole32Case::UnmeasuredActivation) };
     match (initialized, null_out, context, aggregated) {
@@ -238,10 +228,7 @@ const fn refusal(initialized: bool, null_out: bool, context: u32, aggregated: bo
 /// # 契約
 /// - 拒む: 読めない番地は `Unsupported`
 /// - 後: `addr` からの 16 バイト @test(sake::guests comdsound::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<[u8; 16], End>)]
 pub(crate) fn read_guid(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, addr: u32) -> Result<[u8; 16], End> {
     let mut bytes = [0u8; 16];
@@ -259,10 +246,7 @@ pub(crate) fn read_guid(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, addr: u
 /// # 契約
 /// - 拒む: 書けない出力先か、部品の DLL を置けなければ `End`
 /// - 後: 出力先を NULL、最後のエラーを ERROR_SXS_KEY_NOT_FOUND にして、`iid` の口を `out` に置く関数を呼ぶ。その答えが CoCreateInstance の答え @test(sake::guests webmake::the_default_host_matches_windows) @test(sake::guests webhost::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 出力先を書いた後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, u32, u32) -> Result<Reply, End>)]
 fn web_browser(ctx: &mut Ctx<'_, '_, Ole32>, iid: u32, out: u32) -> Result<Reply, End> {
     com_out(ctx.process(), ctx.env(), "CoCreateInstance", out, &[0; 4])?;
@@ -276,9 +260,6 @@ fn web_browser(ctx: &mut Ctx<'_, '_, Ole32>, iid: u32, out: u32) -> Result<Reply
 ///
 /// # 契約
 /// - 後: クラスを探したことと、`deed` をしたことになる @test(sake::guests commods::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: どの動作でも (印を立てるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, Deed))]
 fn served(ctx: &mut Ctx<'_, '_, Ole32>, deed: Deed) {
     ctx.parts().1.deeds.mark(Deed::ClassSearch);
@@ -288,10 +269,7 @@ fn served(ctx: &mut Ctx<'_, '_, Ole32>, deed: Deed) {
 /// # 契約
 /// - 拒む: 測っていない引数の組合せ、読めない GUID、sake が作り手を持たないクラス、書けない出力先なら `End`
 /// - 後: 作る前に決まる拒みはその答えで、出力先があれば NULL を書く。他はクラスの作り手 (quartz.dll のクラスはゲストの中で動くその関数) がオブジェクトを作り、IID を答えなければ E_NOINTERFACE と NULL、答えれば S_OK とそのポインタ @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests comgraph::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, Requests, (Va, Va, ValueType, Va, Va)) -> Result<Reply, End>)]
 fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, mut requests: Requests<'_, '_>, (clsid, outer, context, iid, out): (Va, Va, ValueType, Va, Va)) -> Result<Reply, End> {
     const API: &str = "CoCreateInstance";
@@ -373,10 +351,6 @@ const LEVEL: u32 = 3;
 /// # 契約
 /// - 拒む: WMI の接続でない代理、測った引数 (RPC_C_AUTHN_WINNT・0・NULL・3・3・NULL・0) の他なら `End`
 /// - 後: S_OK で、最後のエラーは何度目でも ERROR_NO_TOKEN @test(sake::guests wmi::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Number, Number, Va, Number, Number, Va, Flags)) -> Result<Reply, End>)]
 fn co_set_proxy_blanket(ctx: &mut Ctx<'_, '_, Ole32>, (proxy, service, authorization, principal, level, impersonation, identity, capabilities): (ComObject, Number, Number, Va, Number, Number, Va, Flags)) -> Result<Reply, End> {
     let settings = [service.0, authorization.0, principal.get(), level.0, impersonation.0, identity.get(), capabilities.0];
