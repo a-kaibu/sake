@@ -169,6 +169,29 @@ static void limited(const char *name) {
     SLOT(COUNT, made_object, RELEASE)(made_object);
 }
 
+/* D3D10 の面の 2D テクスチャの作成: 段で変わる形式と、10 と 11 で意味の違う旗。 */
+static void shaped(const char *name, DWORD format, DWORD bind, DWORD misc) {
+    TEXTURE2 desc = {4, 4, 1, 1, format, 1, 0, 0, bind, 0, misc};
+    void *made_object = NULL;
+    put(name);
+    DWORD answer = SLOT(DWORD(WINAPI *)(void *, const TEXTURE2 *, const void *, void **), ten_face, 73)(ten_face, &desc, NULL, &made_object);
+    put_value("hr", answer);
+    done();
+    if (answer == 0) {
+        SLOT(COUNT, made_object, RELEASE)(made_object);
+    }
+}
+
+static void flagged(void) {
+    shaped("shaped.bc7", 98, 8, 0);
+    shaped("shaped.exponent", 67, 0x20, 0);
+    shaped("shaped.565", 85, 8, 0);
+    shaped("shaped.0x10", 28, 0x28, 0x10);
+    shaped("shaped.0x20", 87, 0x28, 0x20);
+    shaped("shaped.0x100", 28, 0x28, 0x100);
+    shaped("shaped.0x200", 87, 0x28, 0x200);
+}
+
 static void buffered(const char *name) {
     DWORD desc[5] = {64, 0, 1, 0, 0};
     void *made_buffer = NULL;
@@ -216,6 +239,7 @@ void entry(void) {
     seen("eleven.seen.set");
     buffered("eleven.buffer");
     limited("eleven.limit");
+    flagged();
     painted_target = target(4, 4, 28);
     other = target(4, 4, 28);
     clear(&painted_target, 1, 0, 0, 1);
