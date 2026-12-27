@@ -274,6 +274,18 @@ static void edges(const char *name, HWND parent, DWORD style) {
     DestroyWindow(list);
 
     open(parent, style);
+    key("fresh.left", 0, 0, 0x25);
+    DestroyWindow(list);
+
+    open(parent, style);
+    key("fresh.right.ctrl", 0, 1, 0x27);
+    DestroyWindow(list);
+
+    open(parent, style);
+    key("fresh.shift.up", 1, 0, 0x26);
+    DestroyWindow(list);
+
+    open(parent, style);
     key("fresh.space", 0, 0, 0x20);
     key("fresh.return", 0, 0, 0x0D);
     key("fresh.shift.space", 1, 0, 0x20);
@@ -285,6 +297,10 @@ static void edges(const char *name, HWND parent, DWORD style) {
     key("shift.up.at.top", 1, 0, 0x26);
     key("ctrl.up.at.top", 0, 1, 0x26);
     key("space.on.unselected", 0, 0, 0x20);
+    key("left.on.unselected", 0, 0, 0x25);
+    quiet_state(0, 0, LVIS_SELECTED);
+    key("shift.left", 1, 0, 0x25);
+    key("ctrl.left", 0, 1, 0x25);
     key("down", 0, 0, 0x28);
     quiet_state(6, LVIS_SELECTED, LVIS_SELECTED);
     key("ctrl.shift.down.outside", 1, 1, 0x28);
