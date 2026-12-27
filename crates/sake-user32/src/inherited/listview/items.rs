@@ -4,6 +4,7 @@ use sake::win::abi::Guest;
 use crate::User;
 use crate::cases::User32Case;
 use crate::Encoding;
+use sake_user32_core::listview::column;
 use sake_user32_core::listview::rows::{Column, Row};
 use crate::seq;
 use crate::seq::Check;
@@ -31,10 +32,6 @@ const ITEM_WORDS: usize = 9;
 /// LPSTR_TEXTCALLBACK。
 const CALLBACK: u32 = u32::MAX;
 
-/// LVCF_FMT・LVCF_WIDTH・LVCF_TEXT。
-const LVCF_MEASURED: u32 = 0x0007;
-/// LVCF_WIDTH・LVCF_TEXT。書式は左寄せ (Windows 実機 guest/dlglist.golden)。
-const LVCF_UNFORMATTED: u32 = 0x0006;
 
 /// LVITEMA を読む。
 #[flux_rs::spec(fn(&mut Ctx<User>, u32) -> Result<Result<[u32; _], Reply>, End>)]
@@ -67,26 +64,24 @@ pub(super) fn set_state(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32, lpa
 /// LVM_INSERTCOLUMNA: 列を足す。
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, (u32, Encoding)) -> Result<Reply, End>)]
 pub(super) fn insert_column(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32, (lparam, encoding): (u32, Encoding)) -> Result<Reply, End> {
-    let [mask, format, width, heading] = match ctx.read_or_raise::<[u32; 4]>(Va::new(lparam))? {
+    let [mask, format, width, heading, _, subitem] = match ctx.read_or_raise::<[u32; 6]>(Va::new(lparam))? {
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
-    let format = if mask == LVCF_UNFORMATTED { 0 } else { format };
-    if mask != LVCF_MEASURED && mask != LVCF_UNFORMATTED {
-        return Err(unsupported(API, User32Case::ListItemForm));
-    }
     let text = match text::read(ctx, heading, encoding)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
     let list = state_of(ctx.dll_mut(), hwnd)?;
     let at = sake::guest::host_len(index).min(list.columns.len());
+    let place = u32::try_from(at).map_err(|_| sake::win::state("列の番号が 32 ビットを超えた"))?;
+    let format = column::inserted_format(column::Asked { mask, format, subitem }, place).ok_or(unsupported(API, User32Case::ListItemForm))?;
     // 項目のある一覧の途中に列を足すと副項目の文字がずれるが、その並びは Windows で測っていない。
     if at < list.columns.len() && !list.rows.is_empty() {
         return Err(unsupported(API, User32Case::ListItemForm));
     }
     list.columns.insert(at, Column { text, width, format });
-    Ok(Reply::Return(u32::try_from(at).map_err(|_| sake::win::state("列の番号が 32 ビットを超えた"))?))
+    Ok(Reply::Return(place))
 }
 
 /// ゲストの項目の文字 (LPSTR_TEXTCALLBACK は持たない)。

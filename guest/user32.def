@@ -52,6 +52,8 @@ CreateAcceleratorTableW@8
 CreateCaret@16
 CreateCursor@28
 CreateIcon@28
+CreateIconFromResource@16
+CreateIconFromResourceEx@28
 CreateIconIndirect@4
 CreateMenu@0
 CreatePopupMenu@0
@@ -60,6 +62,7 @@ CreateWindowExW@48
 DefDlgProcA@16
 DefFrameProcA@20
 DefMDIChildProcA@16
+LoadCursorFromFileW@4
 MessageBeep@4
 IsImmersiveProcess@4
 TranslateMDISysAccel@8

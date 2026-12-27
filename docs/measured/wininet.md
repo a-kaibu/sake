@@ -29,3 +29,10 @@ Windows (CI の Windows の runner) で測った規則。記録は `guest/cracku
 - 相手がいなければ 12029。/ で始まらない道には `/` を足す。
 - 接続は相手と InternetOpen のハンドルごとに使い回す。返事の後ろに余りのバイトが届いた接続 (本文の付いた HEAD への返事など) と、閉じるまでが本文の返事の接続は使い回さない。
 - InternetQueryDataAvailable は最後のエラーを変えない。チャンクの返事の初めの呼び出しだけは 0 にする。HttpSendRequest と InternetReadFile は成功で 0 にする。
+
+## リダイレクト (guest/httpredirect.golden)
+
+- 300・301・302・303・307・308 と `Location` があると、GET と HEAD はそのまま、全ての方法の 303 (HEAD も) と POST の 300・301・302 は本文と `Content-Type` を落とした GET でたどる。他は 12168 で、URL は行き先に変わり、返事の状態と `Location` は問い合わせられる。
+- `Location` が無いと 12150。10 回を超えてたどると 12156。ポートが 65535 を超えると 12005。`ftp:` と相手の名前が空の `http://` はたどらずに返事にする。
+- 相対の行き先は、問い合わせを除いた今の道から解く。空は `/`、`?` だけなら今の道に付け、`#` から後ろは捨て、空白は `%20` にする。
+- たどる要求の末尾には `Connection: Keep-Alive` を足す。相手が変わると `Host` は `Cache-Control` の後ろに回る。

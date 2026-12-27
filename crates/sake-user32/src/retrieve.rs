@@ -328,12 +328,12 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
 fn paint(ctx: &Ctx<'_, '_, User>, thread: ThreadId, filter: Filter, now: Instant) -> Option<Message> {
     let user = ctx.dll();
     let due = |hwnd: Hwnd| user.windows.get(&hwnd).is_some_and(|window| {
-        window.thread == thread && user.dirty(hwnd) && filter.accepts(hwnd, WM_PAINT) && super::family::shown(user, hwnd)
+        window.thread == thread && user.dirty(hwnd) && filter.accepts(hwnd, WM_PAINT) && user.windows.shown(hwnd)
     });
     let mut waiting = user.windows.keys().copied().filter(|hwnd| due(*hwnd));
     let first = waiting.next()?;
     let hwnd = if waiting.next().is_none() { first } else {
-        user.desktop.stack.front_first().iter().find_map(|top| core::iter::once(*top).chain(super::family::visible_descendants(user, *top)).find(|hwnd| due(*hwnd))).absent(Absent::NotFound, first)
+        user.desktop.stack.front_first().iter().find_map(|top| core::iter::once(*top).chain(user.windows.visible_descendants(*top)).find(|hwnd| due(*hwnd))).absent(Absent::NotFound, first)
     };
     Some(Message { hwnd: hwnd.0, message: WM_PAINT, wparam: 0, lparam: 0, time: TickCount::at(now), pt: user.desktop.cursor })
 }

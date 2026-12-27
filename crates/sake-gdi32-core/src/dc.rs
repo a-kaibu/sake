@@ -275,4 +275,9 @@ impl Attributes {
     pub const fn restore_brush(&mut self) {
         self.brush_origin = self.brush_origin.restored();
     }
+
+    /// 模様を並べる原点を装置の座標で `by` ずらす ([`BrushOrigin::displaced`])。
+    pub const fn displace_brush(&mut self, by: [i32; 2]) {
+        self.brush_origin = self.brush_origin.displaced(by);
+    }
 }

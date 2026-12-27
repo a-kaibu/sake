@@ -43,6 +43,7 @@ pub(super) fn blank<'a>(
         homeless: None,
         eager: ask.flags & PLAIN == 0,
         precise: Rc::new(Precise::of(program)),
+        reader: ask.reader,
     }
 }
 

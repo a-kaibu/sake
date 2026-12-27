@@ -1,16 +1,16 @@
 //! ブラシとグラデーションの停止点の、値の読み書き。
 
 use crate::d2d1::D2d1;
-use crate::d2d1::factory::{answer, length, raw, reals};
+use crate::d2d1::factory::{answer, raw, reals};
 use crate::d2d1::object::{given, hand_over};
 use crate::d2d1::state::structure;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::args::{ComObject, DataLength};
+use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake_vector::real::Real;
-use super::{linear, look_of, set_look, solid, stops};
+use super::{linear, look_of, set_look, solid};
 
 /// ID2D1Brush::SetOpacity。
 ///
@@ -152,50 +152,4 @@ pub(in crate::d2d1) fn get_gradient_stop_collection(ctx: &mut Ctx<'_, '_, D2d1>,
     given(API, &[out])?;
     let stops = linear(ctx, API, this.0)?.stops;
     hand_over(ctx, API, stops, out, Reply::Return(0))
-}
-
-/// ID2D1GradientStopCollection::GetGradientStopCount。
-///
-/// # 契約
-/// - 拒む: その物のポインタでなければ `End`
-/// - 後: 色の数 @test(sake::guests d2dbrush::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn get_gradient_stop_count(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "ID2D1GradientStopCollection::GetGradientStopCount";
-    Ok(Reply::Return(length(stops(ctx.dll(), API, this.0)?.stops.len())?))
-}
-
-/// ID2D1GradientStopCollection::GetGradientStops。
-///
-/// # 契約
-/// - 拒む: その物のポインタでないか、NULL の番地なら `End`
-/// - 後: 初めの `count` 色を順に書く。持つ色より後の欄は変えない @test(sake::guests d2dbrush::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn get_gradient_stops(ctx: &mut Ctx<'_, '_, D2d1>, (this, out, count): (ComObject, Va, DataLength)) -> Result<Reply, End> {
-    const API: &str = "ID2D1GradientStopCollection::GetGradientStops";
-    let held = &stops(ctx.dll(), API, this.0)?.stops;
-    let words: Vec<u32> = held.iter().take(sake::guest::host_len(count.0)).flatten().copied().collect();
-    answer(ctx, API, out, &words)
-}
-
-/// ID2D1GradientStopCollection::GetColorInterpolationGamma。
-///
-/// # 契約
-/// - 拒む: その物のポインタでなければ `End`
-/// - 後: 混ぜ方 @test(sake::guests d2dbrush::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn get_color_interpolation_gamma(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "ID2D1GradientStopCollection::GetColorInterpolationGamma";
-    Ok(Reply::Return(stops(ctx.dll(), API, this.0)?.gamma))
-}
-
-/// ID2D1GradientStopCollection::GetExtendMode。
-///
-/// # 契約
-/// - 拒む: その物のポインタでなければ `End`
-/// - 後: 範囲の外の塗り方 @test(sake::guests d2dbrush::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn get_extend_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "ID2D1GradientStopCollection::GetExtendMode";
-    Ok(Reply::Return(stops(ctx.dll(), API, this.0)?.extend))
 }

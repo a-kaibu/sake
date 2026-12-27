@@ -4,28 +4,28 @@ use kome::ThreadId;
 use sake_save::Save;
 use sake_winapi::args::Hwnd;
 
-use super::{KeyboardFocus, Queue};
+use super::Queue;
 
 /// スレッドごとのメッセージの列 (スレッドの番号の順)。スレッドは少ないので、番号の順に並べた一つの切れ端に置く (二分探索で
 /// 引く)。BTreeMap の葉 (11 個ぶんの場所) や倍ずつ伸びる Vec (初めに 4 個ぶん) と違い、列の大きさ × 使う数に近い場所しか取らない。
 #[derive(Debug, Save)]
-pub struct Queues<S, F> {
-    slots: Vec<(ThreadId, Queue<S, F>)>,
+pub struct Queues<S> {
+    slots: Vec<(ThreadId, Queue<S>)>,
 }
 
-impl<S, F: KeyboardFocus> Default for Queues<S, F> {
-    fn default() -> Queues<S, F> {
+impl<S> Default for Queues<S> {
+    fn default() -> Queues<S> {
         Queues::new()
     }
 }
 
-impl<S, F: KeyboardFocus> Queues<S, F> {
+impl<S> Queues<S> {
     /// 列の無い表。
     ///
     /// # 契約
     /// - 後: どのスレッドの列も無い @test(sake::messages messages::queues_follow_a_sorted_map)
     #[must_use]
-    pub const fn new() -> Queues<S, F> {
+    pub const fn new() -> Queues<S> {
         Queues { slots: Vec::new() }
     }
 
@@ -44,7 +44,7 @@ impl<S, F: KeyboardFocus> Queues<S, F> {
     /// - 拒む: 無ければ `None`
     /// - 後: `thread` の列 @test(sake::messages messages::queues_follow_a_sorted_map)
     #[must_use]
-    pub fn get(&self, thread: &ThreadId) -> Option<&Queue<S, F>> {
+    pub fn get(&self, thread: &ThreadId) -> Option<&Queue<S>> {
         self.find(*thread).ok().and_then(|at| self.slots.get(at)).map(|(_, queue)| queue)
     }
 
@@ -53,8 +53,8 @@ impl<S, F: KeyboardFocus> Queues<S, F> {
     /// # 契約
     /// - 拒む: 無ければ `None`
     /// - 後: `thread` の列 @test(sake::messages messages::queues_follow_a_sorted_map)
-    #[flux_rs::spec(fn(&mut Queues<S, F>, &ThreadId) -> Option<&mut Queue<S, F>>)]
-    pub fn get_mut(&mut self, thread: &ThreadId) -> Option<&mut Queue<S, F>> {
+    #[flux_rs::spec(fn(&mut Queues<S>, &ThreadId) -> Option<&mut Queue<S>>)]
+    pub fn get_mut(&mut self, thread: &ThreadId) -> Option<&mut Queue<S>> {
         let at = self.find(*thread).ok()?;
         self.slots.get_mut(at).map(|(_, queue)| queue)
     }
@@ -90,8 +90,8 @@ impl<S, F: KeyboardFocus> Queues<S, F> {
     ///
     /// # 契約
     /// - 後: `thread` の列が `queue` (番号の順は保つ)。前の列があればそれを返す @test(sake::messages messages::queues_follow_a_sorted_map)
-    #[flux_rs::spec(fn(&mut Queues<S, F>, ThreadId, Queue<S, F>) -> Option<Queue<S, F>>)]
-    pub fn insert(&mut self, thread: ThreadId, queue: Queue<S, F>) -> Option<Queue<S, F>> {
+    #[flux_rs::spec(fn(&mut Queues<S>, ThreadId, Queue<S>) -> Option<Queue<S>>)]
+    pub fn insert(&mut self, thread: ThreadId, queue: Queue<S>) -> Option<Queue<S>> {
         match self.find(thread) {
             Ok(at) => self.slots.get_mut(at).map(|(_, old)| core::mem::replace(old, queue)),
             Err(at) => {
@@ -108,8 +108,8 @@ impl<S, F: KeyboardFocus> Queues<S, F> {
     /// # 契約
     /// - 拒む: 無ければ `None` で何も変えない
     /// - 後: `thread` の列を外して返す (他の順は保つ) @test(sake::messages messages::queues_follow_a_sorted_map)
-    #[flux_rs::spec(fn(&mut Queues<S, F>, &ThreadId) -> Option<Queue<S, F>>)]
-    pub fn remove(&mut self, thread: &ThreadId) -> Option<Queue<S, F>> {
+    #[flux_rs::spec(fn(&mut Queues<S>, &ThreadId) -> Option<Queue<S>>)]
+    pub fn remove(&mut self, thread: &ThreadId) -> Option<Queue<S>> {
         let at = self.find(*thread).ok()?;
         Some(self.slots.remove(at).1)
     }
@@ -119,7 +119,7 @@ impl<S, F: KeyboardFocus> Queues<S, F> {
     /// # 契約
     /// - 後: 番号の順の組 @test(sake::messages messages::queues_follow_a_sorted_map)
     #[must_use]
-    pub fn slots(&self) -> &[(ThreadId, Queue<S, F>)] {
+    pub fn slots(&self) -> &[(ThreadId, Queue<S>)] {
         &self.slots
     }
 
@@ -127,12 +127,12 @@ impl<S, F: KeyboardFocus> Queues<S, F> {
     ///
     /// # 契約
     /// - 後: どの列にも `hwnd` 宛ての投函と入力が無く、`hwnd` のフォーカスと二度押しの判定のボタンを外す @test(sake::guests createvis::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Queues<S, F>, Hwnd))]
+    #[flux_rs::spec(fn(&mut Queues<S>, Hwnd))]
     pub fn forget_window(&mut self, hwnd: Hwnd) {
         for (_, queue) in &mut self.slots {
             queue.forget_window(hwnd.0);
             if queue.focus.hwnd() == Some(hwnd) {
-                queue.focus.leave();
+                queue.focus.take();
             }
             if queue.click.is_some_and(|click| click.hwnd == hwnd) {
                 queue.click = None;

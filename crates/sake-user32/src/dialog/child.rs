@@ -14,7 +14,6 @@ use sake::win::ctx::Ctx;
 
 use crate::cases::User32Case;
 use crate::child::{WM_PARENTNOTIFY, notify, show_steps};
-use crate::family;
 use crate::control::SystemClass;
 use crate::seq::{self, Done, Effect, Step};
 use crate::then::UserThen;
@@ -113,9 +112,9 @@ fn reveal(user: &User, hwnd: Hwnd) -> Result<Vec<Step>, End> {
         return Err(state("子のダイアログの親が無い"));
     };
     let mut steps = show_steps(user, hwnd, parent, "CreateDialogParamA")?;
-    if family::shown(user, parent) {
+    if user.windows.shown(parent) {
         steps.push(Step::Effect(Effect::ReleaseUnder(hwnd)));
-        steps.extend(core::iter::once(hwnd).chain(family::descendants(user, hwnd)).map(Step::Paint));
+        steps.extend(core::iter::once(hwnd).chain(user.windows.descendants(hwnd)).map(Step::Paint));
     }
     Ok(steps)
 }

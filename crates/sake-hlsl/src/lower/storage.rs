@@ -22,8 +22,8 @@ pub(super) enum Root {
     Variable(usize),
     /// `cbuffer` の番号。
     Constant(usize),
-    /// 書かれた表。
-    Table,
+    /// 変数の値が全て書かれた数のときに置いた、即値の表。番号は変数。
+    Table(usize),
     /// 添え字で読み書きする並びの番号。
     Array(usize),
 }
@@ -200,7 +200,7 @@ impl Lower<'_> {
                 }),
             },
             Root::Variable(_) => return Ok(None),
-            Root::Constant(_) | Root::Table | Root::Array(_) => spot,
+            Root::Constant(_) | Root::Table(_) | Root::Array(_) => spot,
         };
         let first = spot.part(0, width);
         let second = spot.part(width, width);
@@ -242,6 +242,6 @@ impl Lower<'_> {
         }
         let first = self.build.tabled(&rows);
         let map = map.into_iter().map(|(row, lane)| (row.saturating_add(first), lane)).collect();
-        Some(Spot { root: Root::Table, map, index: None })
+        Some(Spot { root: Root::Table(number), map, index: None })
     }
 }

@@ -1,21 +1,7 @@
 //! 縮尺を変える途中の状態。
 
+pub use sake_windowscodecs_core::foreign::Scaled;
 use super::*;
-
-/// ゲストの作った源の上の、初期化した大きさの変換。
-#[derive(Debug, Save)]
-pub struct Scaled {
-    /// 源 (参照を一つ持つ)。
-    pub(crate) source: u32,
-    /// 計算。
-    pub(super) scaler: Rc<Scaler>,
-    /// 前の CopyPixels から残る源の行。
-    pub(super) held: Held,
-    /// 源が行の途中で断ったか。そのあと Windows の残す行は測れていないので、次の写しは止まる。
-    pub(super) broken: bool,
-    /// 行を読む、源の写しのインターフェイス (参照を一つ持つ)。源の CopyPixels を読むなら 0。
-    pub(super) transform: u32,
-}
 
 /// 初期化の引数。
 #[derive(Clone, Copy, Debug, Save)]

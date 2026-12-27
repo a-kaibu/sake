@@ -4,19 +4,15 @@
 //! DEFAULT の動的でないテクスチャは Lock できない。
 
 pub(super) use sake_d3d9_core::d3d8::update::Layout;
-mod lock;
-
-pub(super) use self::lock::{lock_texture, unlock_texture, lock_cube, unlock_cube, add_dirty_rect, add_dirty_cube};
-
 use sake_save::Save;
-use sake::win::args::{ComObject, D3dFormat, D3dPool, Flags, Index, Number, ValueType};
+use sake::win::args::{ComObject, D3dFormat, D3dPool, Flags, Number};
 use sake_ordered::BTreeMap;
 
 use super::adapter::TABLES;
 use sake_d3d9_core::d3d8::adapter::{Wanted};
-use sake_d3d9_core::d3d8::texture::{Form, Mips, Offsets, Subresource, USAGE_DYNAMIC};
-use super::image::{Area, Image, Lock, POOL_DEFAULT, POOL_MANAGED, POOL_SCRATCH, POOL_SYSTEMMEM, Place, Shape, Spot, Span, USAGE_RENDERTARGET, lock_spot, packing, put_words, read_span, unlock_spot};
-use super::object::{Kind, Level, new_object, retain};
+use sake_d3d9_core::d3d8::texture::{Form, Offsets, USAGE_DYNAMIC};
+use super::image::{Area, Image, POOL_DEFAULT, POOL_MANAGED, POOL_SCRATCH, POOL_SYSTEMMEM, Place, Shape, USAGE_RENDERTARGET, packing, put_words};
+use super::object::{Kind, new_object};
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
 use sake::guest::Va;
@@ -57,31 +53,6 @@ impl Texture {
     /// - 後: 形 @test(sake::guests d3d8lock::the_default_host_matches_windows)
     pub(super) fn first(&self) -> Option<Shape> {
         self.images.first().map(|image| image.shape)
-    }
-
-    /// 段の並び。
-    ///
-    /// # 契約
-    /// - 後: 種類と段の数 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    const fn mips(&self) -> Mips {
-        Mips { layout: self.layout, levels: self.levels }
-    }
-
-    /// 段 `index` の範囲 `span` を書き換えた所に足す。
-    ///
-    /// # 契約
-    /// - 後: SYSTEMMEM のテクスチャの (立方体なら面ごとの) 初めの段なら、範囲の段の中の部分を足した。他は何も変えない @test(sake::guests d3d8lock::the_default_host_matches_windows) @test(sake::guests d3d8reset::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, usize, &Span))]
-    pub(super) fn touch(&mut self, index: usize, span: &Span) {
-        let Some(shape) = self.first().filter(|shape| shape.pool == POOL_SYSTEMMEM) else {
-            return;
-        };
-        let mips = self.mips();
-        for (face, dirty) in (0..).zip(self.dirty.iter_mut()) {
-            if let (true, Some(part)) = (mips.index(Subresource { face, level: 0 }) == Some(index), span.within(shape)) {
-                dirty.add(shape.area(), part);
-            }
-        }
     }
 }
 
@@ -202,55 +173,4 @@ pub(super) fn create_cube_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, edge, leve
 pub(super) fn create_volume_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, width, height, depth, levels, usage, format, pool, out): (ComObject, Number, Number, Number, Number, Flags, D3dFormat, D3dPool, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::CreateVolumeTexture";
     create(ctx, API, this.0, Form { layout: Layout::Volume, levels: levels.0, shape: Shape { format: format.0, usage: usage.0, pool: pool.0, samples: 0, width: width.0, height: height.0, depth: depth.0 } }, out.get())
-}
-
-/// テクスチャ `this` の面 `face` の `level` 段のオブジェクトを `out` へ書く。
-///
-/// # 契約
-/// - 拒む: テクスチャでない、尽きた資源、書けない出力先なら `api` の `End`
-/// - 後: 段のオブジェクトを書いて D3D_OK (同じ段はいつも同じ番地。テクスチャの参照が一つ増える)。無い面か段は NULL を書いて INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, u32, u32, u32) -> Result<Reply, End>)]
-fn hand(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, face: u32, level: u32, out: u32) -> Result<Reply, End> {
-    let texture = ctx.dll().texture(api, this)?;
-    let Some(index) = texture.mips().index(Subresource { face, level }) else {
-        put_words(ctx, api, out, &[0])?;
-        return Ok(Reply::Return(INVALIDCALL));
-    };
-    let volume = texture.layout == Layout::Volume;
-    let object = if let Some(object) = texture.handed.get(&index) {
-        *object
-    } else {
-        let level = Level { texture: this, index };
-        let made = new_object(ctx, 0, None, if volume { Kind::Volume(level) } else { Kind::Level(level) })?;
-        ctx.dll_mut().texture_mut(api, this)?.handed.insert(index, made);
-        made
-    };
-    retain(ctx.dll_mut(), api, object)?;
-    put_words(ctx, api, out, &[object])?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DTexture8::GetSurfaceLevel — 立体の GetVolumeLevel も同じ。
-///
-/// # 契約
-/// - 拒む: テクスチャでない、尽きた資源、書けない出力先なら `End`
-/// - 後: 段の面を書いて D3D_OK。無い段は NULL を書いて INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va)) -> Result<Reply, End>)]
-pub(super) fn get_surface_level(ctx: &mut Ctx<'_, '_, D3d8>, (this, level, out): (ComObject, Index, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DTexture8::GetSurfaceLevel";
-    hand(ctx, API, this.0, 0, level.0, out.get())
-}
-
-/// IDirect3DCubeTexture8::GetCubeMapSurface。
-///
-/// # 契約
-/// - 拒む: テクスチャでない、尽きた資源、書けない出力先なら `End`
-/// - 後: 面の段の面を書いて D3D_OK。無い面か段は NULL を書いて INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ValueType, Index, Va)) -> Result<Reply, End>)]
-pub(super) fn get_cube_map_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, face, level, out): (ComObject, ValueType, Index, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DCubeTexture8::GetCubeMapSurface";
-    hand(ctx, API, this.0, face.0, level.0, out.get())
 }

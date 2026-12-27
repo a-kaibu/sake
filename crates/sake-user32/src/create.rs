@@ -8,7 +8,7 @@ use sake::guest::Va;
 use sake::win::args::{Coord, Flags, Hinstance, Hmenu, Param};
 use super::api::{SIZE_RESTORED, SYSTEM_CLASSES, WM_CREATE, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_SIZE, send};
 use super::class::{self, require_encoding};
-use super::{Encoding, Hwnd, Life, Rect, Window, class_key};
+use super::{Encoding, Hwnd, Life, Rect, class_key};
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::then::UserThen;
@@ -139,7 +139,7 @@ pub(super) fn creation_class(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, cl
     let atom = match class::class_name(ctx, api, encoding, class_name)? {
         Ok(Ok(text)) => {
             let key = class_key(text);
-            if SYSTEM_CLASSES.contains(&key.as_slice()) {
+            if !(key == super::sysclass::TOOLTIPS_KEY && super::needs::comctl32_loaded(ctx)) && SYSTEM_CLASSES.contains(&key.as_slice()) {
                 return Ok(Ok(CreationClass::System(key)));
             }
             super::control::system_class(ctx, api, &key, instance)?
@@ -173,8 +173,8 @@ pub(super) fn enlist(user: &mut User, atom: u16) -> Result<(Hwnd, u32, u32), End
 /// CreateWindowExA に渡した持ち主 `parent` (0 でない) の、持ち主になるウィンドウ。
 ///
 /// # 契約
-/// - 拒む: 無いウィンドウ・デスクトップ・メッセージだけのウィンドウの親 (HWND_MESSAGE)・子のウィンドウ・別のスレッドのウィンドウ・作成か破棄の途中のウィンドウ (Windows で測っていない) ならその場合
-/// - 後: 呼んだスレッドの生きた親の無いウィンドウ @test(sake::guests ownedpop::the_default_host_matches_windows)
+/// - 拒む: 無いウィンドウ・デスクトップ・メッセージだけのウィンドウの親 (HWND_MESSAGE)・子のウィンドウ・別のスレッドのウィンドウ・WM_NCCREATE の前か破棄の途中のウィンドウ (Windows で測っていない) ならその場合
+/// - 後: 呼んだスレッドの生きた (WM_CREATE の中の作成の途中も。guest/themepop.golden) 親の無いウィンドウ @test(sake::guests ownedpop::the_default_host_matches_windows) @test(sake::guests themepop::the_default_host_matches_windows)
 fn owner_of(user: &User, thread: ThreadId, parent: u32) -> Result<Hwnd, User32Case> {
     let window = user.window(parent).ok_or(User32Case::MissingOwner)?;
     if window.thread != thread {
@@ -184,8 +184,8 @@ fn owner_of(user: &User, thread: ThreadId, parent: u32) -> Result<Hwnd, User32Ca
         return Err(User32Case::ChildOwner);
     }
     match window.life {
-        Life::Alive => Ok(Hwnd(parent)),
-        Life::Unborn | Life::Creating | Life::Destroying | Life::Freeing => Err(User32Case::OwnerNotAlive),
+        Life::Alive | Life::Creating => Ok(Hwnd(parent)),
+        Life::Unborn | Life::Destroying | Life::Freeing => Err(User32Case::OwnerNotAlive),
     }
 }
 
@@ -249,7 +249,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
     };
     let (hwnd, proc_addr, extra) = enlist(ctx.dll_mut(), atom)?;
     let rect = placement.rect;
-    let window = Window {
+    let window = sake_user32_core::window::NewWindow {
         atom,
         thread: at.thread,
         proc_addr,
@@ -257,7 +257,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         ex_style: placement.ex_style,
         instance,
         window: rect,
-        seat: super::seat::Seat::default(),
+        client: super::Rect::default(), visible: false,
         text: sake::text::Wide::default(),
         life: Life::Unborn,
         family,
@@ -330,7 +330,7 @@ pub(super) fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: H
             let bytes: [u8; 16] = contents.first().and_then(|bytes| bytes.as_slice().try_into().ok()).ok_or(state("WM_NCCALCSIZE の長方形"))?;
             let (outer, client) = (window.window, Rect::from_bytes(bytes));
             let (user, surfaces, _) = super::needs::surfaces(ctx);
-            user.settle(surfaces, hwnd, outer, client).ok_or(state("作るウィンドウが無い"))?;
+            user.windows.settle(surfaces, hwnd, outer, client).ok_or(state("作るウィンドウが無い"))?;
             send(ctx, hwnd, WM_CREATE, Arg::Value(0), Arg::Block(create_struct(&args)), next(CreateStep::Create))
         }
         CreateStep::Create => {

@@ -88,7 +88,7 @@ pub(super) fn static_image(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32
     if lparam == 0 || window.style & SS_CENTERIMAGE != 0 || window.window != window.client() {
         return Err(unsupported(API, User32Case::UnmeasuredStaticImage));
     }
-    if super::super::family::shown(ctx.dll(), hwnd) {
+    if ctx.dll().windows.shown(hwnd) {
         return Err(unsupported(API, User32Case::VisibleControlRepaint));
     }
     let Some((cx, cy)) = super::super::needs::bitmap_size(ctx, sake_gdi32::Hgdi(lparam)) else {
@@ -100,7 +100,7 @@ pub(super) fn static_image(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32
     let bottom = i32::try_from(cy).ok().and_then(|cy| top.checked_add(cy)).ok_or(state("像の Static の下端が 32 ビットを超えた"))?;
     let rect = super::super::Rect { left, top, right, bottom };
     let (user, surfaces, _) = super::super::needs::surfaces(ctx);
-    user.place(surfaces, hwnd, rect, rect).ok_or(state("像の Static が無い"))?;
+    user.windows.place(surfaces, hwnd, rect, rect).ok_or(state("像の Static が無い"))?;
     if let Some(Role::Control(Control { kind: Kind::ImageStatic { image }, .. })) = user.roles.of_mut(hwnd) {
         *image = lparam;
     }

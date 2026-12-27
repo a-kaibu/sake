@@ -237,7 +237,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
             Ok(Reply::Return(len))
         }
         CB_SETCURSEL => {
-            if super::super::family::shown(ctx.dll(), hwnd) {
+            if ctx.dll().windows.shown(hwnd) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
             }
             let chosen = list(ctx.dll_mut(), hwnd)?.select(wparam);

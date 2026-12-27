@@ -164,7 +164,7 @@ fn press(user: &User, hwnd: Hwnd, target: Hwnd, message: Message) -> Result<Vec<
     let mut steps = Vec::new();
     let become_default = |button: Hwnd, value: bool| [Step::Effect(Effect::Default { hwnd: button, default: value }), Step::Effect(Effect::Invalidate(button))];
     if let Some(already) = default_of(target) {
-        for child in family::descendants(user, hwnd) {
+        for child in user.windows.descendants(hwnd) {
             if child != target && default_of(child) == Some(true) {
                 steps.extend(become_default(child, false));
             }

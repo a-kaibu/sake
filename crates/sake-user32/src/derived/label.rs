@@ -81,7 +81,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32, [messa
         }
         WM_SETTEXT => {
             let done = super::set_text(ctx, STATIC_PROC, hwnd, lparam, None)?;
-            if matches!(done, Reply::Return(TRUE)) && super::super::family::shown(ctx.dll(), hwnd) { super::paint::rewritten(ctx, hwnd, font) } else { Ok(done) }
+            if matches!(done, Reply::Return(TRUE)) && ctx.dll().windows.shown(hwnd) { super::paint::rewritten(ctx, hwnd, font) } else { Ok(done) }
         }
         WM_PAINT => super::paint::label(ctx, hwnd, font),
         WM_ERASEBKGND => Ok(Reply::Return(TRUE)),

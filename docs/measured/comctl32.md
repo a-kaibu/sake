@@ -155,6 +155,12 @@ WM_PAINT の wParam にメモリの DC を渡して描いた画素。16x16 の�
 - 窓の高さが行の高さと枠に合わなければ直し、行の高さが変われば RBN_HEIGHTCHANGE を送って、もう一度 RBN_CHILDSIZE を送る。版 5.82 では MoveWindow にクライアントの高さを渡すと 4 足りないので、幅を替えるたびに直す。
 - RB_GETBANDINFOW の cx は渡した値のままで、帯を広げても変わらない。
 
+ReBar の描画 (guest/rebarpaint.golden・rebarpaint6.golden、WM_ERASEBKGND と WM_PAINT の wParam の DC):
+
+- 絵は WM_ERASEBKGND が全部描いて TRUE を返し、WM_PAINT は何も描かず 0 を返す。
+- クライアントを塗る (版 5.82 は面の色、版 6 は白)。行ごとに行の下の端の行に暗い線 (版 5.82 は影の色、版 6 は 0xB4B4B4)、その下の行に明るい線 (版 5.82 は明るい色、版 6 は 0xF4F7FC) を引く。版 6 は最後の行の下の端の 1 行上も 0xDCDCDC にする。
+- 同じ行の帯の間は、左の帯の右の端 (版 6 は 2 右) の列に暗い線、次の列に明るい線を、行の上から下の暗い線の行まで引く。
+
 ## 状態の帯 (guest/statusbar.golden・statusbar6.golden、CI の Windows Server 2025、2026-12-27)
 
 7-Zip File Manager の使い方 (CreateStatusWindowW、SB_SETPARTS、SB_SETTEXTW、親の大きさが変わった後の WM_SIZE) を、版 5.82 と版 6 の manifest のプロセスで測った。

@@ -1,13 +1,49 @@
 //! 頂点と画素の組を、Direct3D の翻訳器に渡す HLSL にする。
 
+use sake_save::Save;
+
 use crate::Refused;
 use crate::expression::spelled;
 use crate::functions::mangled;
 use crate::prelude;
 use crate::kind::Kind;
 use crate::lower::GIVEN;
-use crate::tree::{Function, Global, Parameter, Passing, Shader, Stage, Storage, Variable};
-use crate::write::body;
+use crate::tree::{Function, Global, Parameter, Passing, Shader, Stage, Statement, Storage, Variable};
+use crate::write::{body, zeroed};
+
+/// 一様変数の宣言。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub struct Uniform {
+    /// 名前。
+    pub name: Vec<u8>,
+    /// 型。配列なら要素の型。
+    pub kind: Kind,
+    /// 配列なら要素の数。
+    pub length: Option<u16>,
+}
+
+impl Uniform {
+    /// 場所の数。配列は要素ごとに一つ。
+    ///
+    /// # 契約
+    /// - 後: 配列でなければ 1 @test(uniform_arrays_take_a_place_for_each_element)
+    #[must_use]
+    pub fn places(&self) -> usize {
+        match self.length {
+            Some(length) => usize::from(length),
+            None => 1,
+        }
+    }
+
+    /// 使う定数のレジスタの数。
+    ///
+    /// # 契約
+    /// - 後: 場所の数と型のレジスタの数の積 @test(uniform_arrays_take_a_place_for_each_element)
+    #[must_use]
+    pub fn registers(&self) -> usize {
+        self.places().saturating_mul(usize::from(self.kind.registers()))
+    }
+}
 
 /// 組の翻訳の答え。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -17,7 +53,7 @@ pub struct Linked {
     /// 画素の段の HLSL (入口は `main`、対象は `ps_4_0`)。
     pub pixel: String,
     /// 一様変数。順に定数のレジスタに置き、`mat4` は 4 個、他は 1 個を使う。固定の行列は `gl_ModelViewProjectionMatrix`。
-    pub uniforms: Vec<(Vec<u8>, Kind)>,
+    pub uniforms: Vec<Uniform>,
     /// 頂点の入力。`ATTRIB` の番号の順。固定の位置と色は `gl_Vertex` と `gl_Color`。
     pub attributes: Vec<Vec<u8>>,
 }
@@ -55,6 +91,16 @@ fn defined(out: &mut String, functions: &[Function], at: usize, done: &mut [bool
 /// 利用者の関数と、`main` の中身の関数。
 fn code(shader: &Shader) -> Result<String, Refused> {
     let mut out = String::new();
+    for Global { storage, variable, value } in &shader.globals {
+        if matches!(storage, Storage::Private | Storage::Constant) {
+            out.push_str("static ");
+            let name = spelled("g_", &variable.name);
+            match variable.length {
+                Some(length) => out.push_str(&format!("{} {name}[{length}];\n", variable.kind.hlsl())),
+                None => body(&mut out, &[Statement::Declare(name, variable.kind, value.clone())]),
+            }
+        }
+    }
     let mut done = vec![false; shader.functions.len()];
     for &called in &shader.calls {
         defined(&mut out, &shader.functions, called, &mut done)?;
@@ -66,6 +112,11 @@ fn code(shader: &Shader) -> Result<String, Refused> {
         }
     }
     out.push_str("void glsl_main() {\n");
+    for Global { storage, variable, .. } in &shader.globals {
+        if let (Storage::Private, Some(length)) = (storage, variable.length) {
+            zeroed(&mut out, &spelled("g_", &variable.name), variable.kind, length);
+        }
+    }
     body(&mut out, &shader.body);
     out.push_str("}\n");
     Ok(out)
@@ -74,7 +125,7 @@ fn code(shader: &Shader) -> Result<String, Refused> {
 /// 種類が `storage` の大域の変数。
 fn globals(shader: &Shader, storage: Storage) -> Vec<&Variable> {
     let mut found = Vec::new();
-    for Global { storage: kept, variable } in &shader.globals {
+    for Global { storage: kept, variable, .. } in &shader.globals {
         if *kept == storage {
             found.push(variable);
         }
@@ -82,30 +133,36 @@ fn globals(shader: &Shader, storage: Storage) -> Vec<&Variable> {
     found
 }
 
-/// 両方の段の一様変数。同じ名前は同じ型。
-fn uniforms(vertex: &Shader, fragment: &Shader) -> Result<Vec<(Vec<u8>, Kind)>, Refused> {
-    let mut all: Vec<(Vec<u8>, Kind)> = Vec::new();
+/// 両方の段の一様変数。同じ名前は同じ型と長さ。
+fn uniforms(vertex: &Shader, fragment: &Shader) -> Result<Vec<Uniform>, Refused> {
+    let mut all: Vec<Uniform> = Vec::new();
     if vertex.transformed || fragment.transformed {
-        all.push((b"gl_ModelViewProjectionMatrix".to_vec(), Kind::Mat4));
+        all.push(Uniform { name: b"gl_ModelViewProjectionMatrix".to_vec(), kind: Kind::Mat4, length: None });
     }
     for variable in globals(vertex, Storage::Uniform).into_iter().chain(globals(fragment, Storage::Uniform)) {
-        match all.iter().find(|(name, _)| *name == variable.name) {
-            Some(&(_, kind)) if kind == variable.kind => {}
+        let made = Uniform { name: variable.name.clone(), kind: variable.kind, length: variable.length };
+        match all.iter().find(|held| held.name == made.name) {
+            Some(held) if *held == made => {}
             Some(_) => return Err(Refused::Mismatch),
-            None => all.push((variable.name.clone(), variable.kind)),
+            None => all.push(made),
         }
     }
     Ok(all)
 }
 
-/// 定数の区画。
-fn constants(uniforms: &[(Vec<u8>, Kind)]) -> String {
+/// 定数の区画。配列の要素は、レジスタの境から始まる。
+fn constants(uniforms: &[Uniform]) -> String {
     let mut out = String::new();
     let mut register = 0_usize;
-    for (name, kind) in uniforms {
+    for uniform in uniforms {
+        let name = &uniform.name;
         let spelled = if name.starts_with(b"gl_") { String::from_utf8_lossy(name).into_owned() } else { spelled("u_", name) };
-        out.push_str(&format!("    {} {spelled} : packoffset(c{register});\n", kind.hlsl()));
-        register = register.saturating_add(usize::from(kind.registers()));
+        let sized = match uniform.length {
+            Some(length) => format!("[{length}]"),
+            None => String::new(),
+        };
+        out.push_str(&format!("    {} {spelled}{sized} : packoffset(c{register});\n", uniform.kind.hlsl()));
+        register = register.saturating_add(uniform.registers());
     }
     if out.is_empty() { out } else { format!("cbuffer Uniforms {{\n{out}}};\n") }
 }

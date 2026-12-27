@@ -2,18 +2,19 @@ use proptest::prelude::*;
 use sake_geom::Size;
 use sake_vector::real::Real;
 
-use super::{at_least_half, laid_exact};
+use super::{Aim, at_least_half};
 
 proptest! {
     #[test]
-    fn a_rectangle_is_laid_as_given(x in -100_i32..100, y in -100_i32..100, width in -5_i32..100, height in -5_i32..100) {
-        let real = [x, y, width, height].map(Real::from_int);
-        let laid = laid_exact(real);
-        prop_assert_eq!(laid.is_some(), width > 0 && height > 0);
-        if let Some([across, down]) = laid {
-            let values = [across.start, down.start, across.length, down.length];
-            prop_assert!(values.iter().zip(real).all(|(got, want)| got.equals(want)));
-        }
+    fn only_a_positive_fraction_is_a_target(width in -100_i32..100, height in -100_i32..100) {
+        // 4 分の 1 ずれた位置は整数でない。
+        let quarter = Real::of(0.25);
+        let real = [quarter, quarter, Real::from_int(width), Real::from_int(height)];
+        let target = Aim::of(real);
+        prop_assert_eq!(matches!(target, Some(Aim::Fraction(_))), width > 0 && height > 0);
+        prop_assert!(target.is_none_or(|target| target.boxed().is_none()));
+        let whole = [width, height, width, height].map(Real::from_int);
+        prop_assert!(matches!(Aim::of(whole), Some(Aim::Whole(boxed)) if boxed.width == width));
     }
 
     #[test]

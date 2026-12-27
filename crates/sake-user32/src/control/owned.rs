@@ -22,7 +22,7 @@ pub(crate) fn set_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Re
 /// - 拒む: 見えるコントロールの描き直し (lparam が 0 でない) は `VisibleControlRepaint`
 /// - 後: Edit は 1、他は 0 @test(sake::guests dialog::the_default_host_matches_windows)
 pub(super) fn font_message(ctx: &mut Ctx<'_, '_, User>, (hwnd, owner): (Hwnd, Hwnd), kind: &Kind, (font, redraw): (u32, u32)) -> Result<Reply, End> {
-    if redraw != 0 && crate::family::shown(ctx.dll(), hwnd) {
+    if redraw != 0 && ctx.dll().windows.shown(hwnd) {
         return Err(unsupported("ControlProc", User32Case::VisibleControlRepaint));
     }
     if kind.takes_font() {

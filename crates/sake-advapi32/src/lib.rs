@@ -23,6 +23,7 @@ mod named;
 mod needs;
 mod privilege;
 mod lsa;
+mod perf;
 mod registry;
 mod sid;
 mod token;
@@ -46,6 +47,8 @@ pub struct Advapi32 {
     pub(crate) policies: sake_advapi32_core::lsa::Policies,
     /// 登録した ETW の提供者。
     pub(crate) providers: sake_advapi32_core::trace::Providers,
+    /// 性能カウンターの提供側と問い合わせ。
+    pub(crate) perf: sake_advapi32_core::perf::Perf,
 }
 
 impl sake::win::ctx::SetsLastError for Advapi32 {}
@@ -67,6 +70,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &entries::APIS,
     &lsa::APIS,
     &trace::APIS,
+    &perf::APIS,
     &unicode::APIS,
     &lsa::names::APIS,
     &lsa::query::APIS,

@@ -176,7 +176,7 @@ fn dropped(ctx: &mut Ctx<'_, '_, D2d1>, lent: Lent, then: Finish) -> Result<Repl
 fn finished(ctx: &mut Ctx<'_, '_, D2d1>, job: Job, then: Finish) -> Result<Reply, End> {
     match then {
         Finish::Fail(result) => failure(ctx, job, result),
-        Finish::Build(image) => keep(ctx, API, job.target, Thing::Bitmap(Bitmap::plain(image, job.dots)), Va::new(job.out)),
+        Finish::Build(image) => keep(ctx, API, job.target, Thing::Bitmap(Bitmap { options: job.options, ..Bitmap::plain(image, job.dots) }), Va::new(job.out)),
     }
 }
 

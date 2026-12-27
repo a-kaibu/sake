@@ -24,6 +24,7 @@ use sake_user32_core::progress::{Flow, Limits, MOVE, Portion, REST, Redraw, ligh
 pub use sake_user32_core::progress::Bar;
 use crate::User;
 use crate::Setting;
+use crate::Key;
 use sake_gdi32::progress::{self, Part};
 use sake_num::{Ratio, mul_div};
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
@@ -121,16 +122,16 @@ fn keep(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, bar: Bar) -> Result<(), End> {
         },
         Some(Role::Control(Control { kind, .. })) => match kind {
             Kind::ThemedProgress { bar } => &mut **bar,
-            Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } | Kind::MessageText => return Err(other()),
+            Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } | Kind::MessageText => return Err(other()),
         },
         Some(Role::Guest | Role::Dialog(_) | Role::Screen) | None => return Err(other()),
     };
     let old = core::mem::replace(held, bar);
     for ((id, period), had, wants) in [(MOVE, old.moving, bar.moving), (REST, old.resting, bar.resting)] {
         if wants && !had {
-            user.set_timer(thread, hwnd, u64::from(id), Setting { millis: period, proc_addr: 0 }, now).ok_or(End::Limit(kome::Resource::HostMemory))?;
+            user.timers.set(Key { thread, hwnd: hwnd.0, id: u64::from(id) }, Setting { millis: period, proc_addr: 0 }, now).ok_or(End::Limit(kome::Resource::HostMemory))?;
         } else if had && !wants {
-            user.kill_timer(thread, hwnd, u64::from(id));
+            user.timers.kill(Key { thread, hwnd: hwnd.0, id: u64::from(id) });
         }
     }
     Ok(())
@@ -145,7 +146,7 @@ fn keep(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, bar: Bar) -> Result<(), End> {
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, (Bar, Redraw), u32) -> Result<Reply, End>)]
 fn change(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (bar, redraw): (Bar, Redraw), value: u32) -> Result<Reply, End> {
     keep(ctx, hwnd, bar)?;
-    if redraw == Redraw::Keep || !super::super::family::shown(ctx.dll(), hwnd) {
+    if redraw == Redraw::Keep || !ctx.dll().windows.shown(hwnd) {
         return Ok(Reply::Return(value));
     }
     let now = redraw == Redraw::Now;
@@ -184,7 +185,7 @@ pub(crate) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, bar: Bar, [messag
         PBM_SETRANGE | PBM_SETRANGE32 => {
             let old = packed(bar.limits()).ok_or_else(refuse)?;
             let limits = if message == PBM_SETRANGE { unpacked(lparam) } else { Limits { low: wparam.cast_signed(), high: lparam.cast_signed() } };
-            let visible = super::super::family::shown(ctx.dll(), hwnd);
+            let visible = ctx.dll().windows.shown(hwnd);
             change(ctx, hwnd, bar.ranged(limits, visible).ok_or_else(refuse)?, old)
         }
         PBM_GETRANGE if lparam == 0 => Ok(Reply::Return(if wparam == 0 { bar.high } else { bar.low }.cast_unsigned())),

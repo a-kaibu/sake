@@ -91,7 +91,7 @@ pub(crate) mod props;
 pub mod retrieve;
 pub mod seq;
 mod timers;
-pub use sake_user32_core::timers::{Setting, TIMER_MAXIMUM, TIMER_MINIMUM, Timer};
+pub use sake_user32_core::timers::{Key, Setting, TIMER_MAXIMUM, TIMER_MINIMUM, Timer, TimerTable};
 mod queue;
 mod msgstate;
 pub(crate) mod msgbox;
@@ -155,7 +155,6 @@ use sake_save::Save;
 use sake_ordered::BTreeMap;
 
 use kome::{Instant, ThreadId};
-use sake::text::Wide;
 use sake::win::args::Hwnd;
 use self::desk::Desk;
 
@@ -198,56 +197,14 @@ pub struct Class {
     pub windows: usage::Usage,
 }
 
-pub use self::{destroy::{Destruction, Life}, family::{Family, Role}};
+pub use self::{destroy::Destruction, family::Role};
 pub use self::input::pointer::{Moves, Travel};
 
 pub use sake_user32_core::border::Border;
 /// 長方形 (left, top, right, bottom)。
 pub type Rect = sake::win::geom::Rect<i32>;
 
-/// 一つのウィンドウ。表 ([`User::windows`]) に一つだけある (Clone を実装しない。読むときは借りる)。
-#[derive(Debug, PartialEq, Eq, Save)]
-pub struct Window {
-    /// クラスのアトム。
-    pub atom: u16,
-    /// 作ったスレッド (メッセージの列の持ち主)。
-    pub thread: ThreadId,
-    /// ウィンドウの手続き。
-    pub proc_addr: u32,
-    /// WS_* の様式。
-    pub style: u32,
-    /// WS_EX_* の様式。
-    pub ex_style: u32,
-    /// 作成に渡したモジュール。
-    pub instance: u32,
-    /// 画面の座標のウィンドウの長方形。
-    pub window: Rect,
-    /// クライアントの場所と、見えるか。
-    seat: seat::Seat,
-    /// 題名。Windows と同じに UTF-16 で持ち、A 版の関数と手続きは既定の ANSI コードページで変える。
-    pub text: Wide,
-    /// 寿命の段階。
-    pub life: Life,
-    /// 家族の中の位置 (親と子の番号)。
-    pub family: Family,
-    /// 子 (Z 順の上から。GetWindow の GW_CHILD・GW_HWNDNEXT の順)。
-    pub children: Vec<Hwnd>,
-}
-
-// どのウィンドウもこの大きさを持ち、ウィンドウの表の節は十一個分をまとめて取るので、欄を足して大きくすると、ウィンドウを作る全ての実行の
-// 確保が増える (bench の alloc_bytes)。足す欄は詰め物に収めるか、持つウィンドウが少なければ [`User`] の表に置く。
-#[cfg(target_pointer_width = "64")]
-const _: () = assert!(core::mem::size_of::<Window>() <= 344, "Window が大きくなった (ウィンドウを作る実行の確保が増える)");
-
-impl Window {
-    /// 題名の欄があり、親もメニューの行も無い、重なるウィンドウか。
-    ///
-    /// # 契約
-    /// - 後: 様式に WS_CAPTION の両方のビットがあって WS_POPUP と WS_CHILD が無く、メニューも無ければ真 @test(sake::guests unitywin::the_default_host_matches_windows)
-    pub(crate) const fn plainly_captioned(&self, menu: bool) -> bool {
-        frame::captioned(self.style) && self.style & (frame::WS_POPUP | family::WS_CHILD) == 0 && !menu
-    }
-}
+pub use sake_user32_core::window::{Family, Life, NewWindow, Window};
 
 /// user32 の状態のうち、Windows でプロセスごとのもの。プロセスを切り替えるときに [`Desk`] がまとめて入れ替える。
 #[derive(Debug, Default, Save)]
@@ -295,7 +252,7 @@ pub struct User {
     /// クリップボード。
     pub(crate) clipboard: clipboard::Board,
     /// ウィンドウ。
-    pub windows: seat::WindowTable,
+    pub windows: sake_user32_core::windows::Windows,
     /// スレッドごとのメッセージの列 (最初に使ったときに作る)。
     pub queues: Queues,
     /// 関数の中で待っているスレッドの続き ([`then::Wait`])。
@@ -313,7 +270,7 @@ pub struct User {
     /// スレッドごとの既定の IME のウィンドウ。
     pub ime_windows: imewnd::ImeWindows,
     /// タイマ。
-    pub timers: Vec<Timer>,
+    pub timers: TimerTable,
     /// 作成の途中のウィンドウの CreateWindowExA の引数 (WM_CREATE にも同じ CREATESTRUCTA を渡す)。
     pub creating: BTreeMap<Hwnd, [u32; 12]>,
     /// 子を作る前のダイアログのテンプレート (DialogBoxParamA の WM_SETFONT の後で子を作る)。
@@ -376,8 +333,6 @@ pub struct User {
     /// 最小化したことのあるウィンドウ。
     pub(crate) iconics: iconic::Iconics,
     next_hwnd: u32,
-    next_thread_timer: u32,
-    next_order: u64,
     /// BeginDeferWindowPos の、まだ終えていない束。
     pub(crate) batches: defer::Batches,
     /// ShowScrollBar がバーを出したことがあるか (プロセスで初めての呼び出しは最後のエラーが 0)。
@@ -508,7 +463,7 @@ impl User {
         if !self.windows.values().any(|other| other.thread == window.thread) {
             self.ime_windows.windowless(window.thread);
         }
-        self.timers.retain(|timer| timer.hwnd != hwnd.0);
+        self.timers.forget_window(hwnd.0);
         // 壊したウィンドウのホットキーは消える。
         self.desktop.hot_keys.forget(|target| target.window == Some(hwnd));
         self.queues.forget_window(hwnd);
@@ -563,7 +518,7 @@ impl User {
         self.openings.remove(&thread);
         self.ime.exited(thread);
         self.local.hooks.exited(thread);
-        self.timers.retain(|timer| timer.thread != thread);
+        self.timers.forget_thread(thread);
         self.documents.retain(|_, (reader, _)| *reader != thread);
         self.carets.exited(thread);
         self.blinks.remove(&thread);

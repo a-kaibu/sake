@@ -1,6 +1,8 @@
 //! user32 が他の DLL とプロセス全体に頼むこと。user32 の処理の関数が自分の状態 ([`super::User`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+mod reach;
+use reach::see;
 use sake_num::{Absent, OrAbsent};
 use sake_geom::{Point, Size};
 use kome::IoOutcome;
@@ -14,7 +16,6 @@ use sake::win::error::WinError;
 use sake_gdi32::{Gdi, Hgdi};
 use sake_gdi32::colorref::ColorRef;
 use sake_gdi32::draw::{Copied, Grain};
-use sake_gdi32::regions::{Mode, combine_scanline};
 use sake_gdi32::surface::{Area, Region};
 use sake_gdi32::windowed::WindowSurfaces;
 use sake::win::Env;
@@ -52,40 +53,6 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) {
     surfaces.present(&mut env.viewer(), hwnd);
 }
 
-/// ウィンドウ `hwnd` のクライアントのうち描ける所。狭める物 (子の見える範囲と、WS_CLIPCHILDREN の見える子) が無ければ `None`。
-///
-/// # 契約
-/// - 拒む: なし (`None` は狭めない答え)
-/// - 後: 子か、見える子のある WS_CLIPCHILDREN のウィンドウなら、クライアントの全体を [`uncovered`] で狭めた所、他は `None` @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests formshow::the_default_host_matches_windows)
-pub(super) fn visible_part(user: &User, hwnd: Hwnd) -> Option<Region> {
-    let window = user.window(hwnd.0)?;
-    let clipped = window.style & super::frame::WS_CLIPCHILDREN != 0 && window.children.iter().any(|child| user.window(child.0).is_some_and(super::Window::visible));
-    if !clipped && user.child_area(hwnd).is_none() {
-        return None;
-    }
-    let (width, height) = window.client().size();
-    Some(uncovered(user, hwnd, Region::rect(Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) })))
-}
-
-/// `region` (ウィンドウ `hwnd` のクライアントの座標) のうち、子なら見えている所 ([`User::child_area`])、WS_CLIPCHILDREN のウィンドウなら
-/// 見える子の下を除いた所 (Windows 実機 guest/formshow.golden: クライアントを覆う子のあるフォームには WM_PAINT は来るが、rcPaint は空)。
-///
-/// # 契約
-/// - 後: 子なら `region` と見えている所の重なり、他は `region`。WS_CLIPCHILDREN があれば、そこから見える子のウィンドウの長方形を除いた残り @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests formshow::the_default_host_matches_windows)
-pub(super) fn uncovered(user: &User, hwnd: Hwnd, region: Region) -> Region {
-    let mut left = match user.child_area(hwnd) {
-        Some(area) => region.intersect(area),
-        None => region,
-    };
-    let Some(window) = user.window(hwnd.0).filter(|window| window.style & super::frame::WS_CLIPCHILDREN != 0) else { return left };
-    let (x, y) = (i64::from(window.client().left), i64::from(window.client().top));
-    for child in window.children.iter().filter_map(|child| user.window(child.0)).filter(|child| child.visible()) {
-        let covered = Region::rect(super::grow::area(child.window)).offset(Point { x: x.wrapping_neg(), y: y.wrapping_neg() });
-        left = combine_scanline(left.areas(), covered.areas(), Mode::Diff);
-    }
-    left
-}
-
 /// ウィンドウ `hwnd` のクライアントへ描く DC を gdi32 に作る。描ける範囲は `system` (`None` ならそのときどきのクライアントの全体) のうち、
 /// 描くときに見えている所 ([`visible_part`]。後から変わる子も追う)。
 ///
@@ -93,14 +60,8 @@ pub(super) fn uncovered(user: &User, hwnd: Hwnd, region: Region) -> Region {
 /// - 拒む: DC を作れなければ `Limit(Objects)`
 /// - 後: 新しいウィンドウの DC @test(sake::guests owndc::the_default_host_matches_windows) @test(sake::guests dcclip::the_default_host_matches_windows)
 pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Option<Region>) -> Result<Hgdi, End> {
-    see(ctx, hwnd);
+    let system = see(ctx, hwnd, system);
     ctx.under_mut().client_dc(hwnd, system).ok_or(End::Limit(kome::Resource::Objects))
-}
-
-/// ウィンドウ `hwnd` の描ける所を gdi32 の面の表へ書き直す (様式の WS_CLIPCHILDREN を書き換えた後の DC のため)。
-fn see(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) {
-    let seen = visible_part(ctx.dll(), hwnd);
-    surfaces(ctx).1.see(hwnd, seen);
 }
 
 /// 子 `hwnd` の非クライアントへ描く、親のウィンドウの DC。`whole` は親のクライアントの座標のウィンドウの長方形。
@@ -124,7 +85,7 @@ pub(super) fn frame_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, whole: Area) -> 
             return Err(sake::win::api::unsupported("WM_NCPAINT", crate::cases::User32Case::UnmeasuredControlFace));
         }
     }
-    let seen = user.child_area(parent).absent_with(Absent::Unset, || placed(outer.client()));
+    let seen = user.windows.child_area(parent).absent_with(Absent::Unset, || placed(outer.client()));
     let system = Region::rect(whole.intersect(seen)).without(placed(window.client()));
     ctx.under_mut().window_dc(parent, Some(system)).ok_or(End::Limit(kome::Resource::Objects))
 }
@@ -252,7 +213,7 @@ pub(super) fn discard_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
 /// - 拒む: そういう DC が無ければ内部の不変条件の違反
 /// - 後: DC の描く先が `hwnd`、描ける範囲が `system`。選んだものと属性は変えない @test(sake::guests owndc::the_default_host_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows)
 pub(super) fn aim_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, hwnd: Hwnd, system: Option<Region>) -> Result<(), End> {
-    see(ctx, hwnd);
+    let system = see(ctx, hwnd, system);
     ctx.under_mut().aim(dc, hwnd, system).ok_or(sake::win::state("ウィンドウの DC が無い"))
 }
 
@@ -750,9 +711,9 @@ pub(super) fn text_order(first: &[u8], second: &[u8], code_page: sake::run::Code
 /// - 拒む: kernel32 の `read_path_in` の拒む名前、ゲストへ誤りを返す名前 (Windows で測っていない) なら `End`
 /// - 後: 道筋。読めない名前は呼び出し元のスレッドの access violation の答え @test(sake::guests curfile::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 名前を読む途中の kome の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<HostPath, sake::win::Reply>, End>)]
-pub(super) fn cursor_path(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32) -> Result<Result<HostPath, sake::win::Reply>, End> {
-    match sake_kernel32::folders::read_path_in(&mut ctx.base(), api, name, Chars::Ansi)? {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, Chars) -> Result<Result<HostPath, sake::win::Reply>, End>)]
+pub(super) fn cursor_path(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32, chars: Chars) -> Result<Result<HostPath, sake::win::Reply>, End> {
+    match sake_kernel32::folders::read_path_in(&mut ctx.base(), api, name, chars)? {
         Named::Path(path) => Ok(Ok(path)),
         Named::Raise(reply) => Ok(Err(reply)),
         Named::Fail(_) => Err(sake::win::api::unsupported(api, crate::cases::User32Case::UnmeasuredCursorFileName)),

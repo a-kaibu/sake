@@ -66,7 +66,7 @@ fn bares(user: &User, hwnd: Hwnd, parent: Hwnd, showing: bool) -> Option<bool> {
         return Some(false);
     }
     let focus = user.queues.get(&window.thread).and_then(|queue| queue.focus.hwnd());
-    if focus == Some(hwnd) || super::super::family::descendants(user, hwnd).into_iter().any(|child| focus == Some(child)) {
+    if focus == Some(hwnd) || user.windows.descendants(hwnd).into_iter().any(|child| focus == Some(child)) {
         return None;
     }
     let mut before = true;
@@ -114,7 +114,7 @@ pub(crate) fn arranged(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, re
     let Some(asked) = arrangement(order::Asked { after, flags }).filter(|asked| user.roles.of(hwnd).guest_class() || matches!(user.roles.of(hwnd), Role::Dialog(_)) && matches!(asked, Arrangement::PlaceRaised | Arrangement::Raise)) else { return Err(refuse(User32Case::ChildWindowPos)) };
     let above = user.window(parent.0).ok_or(state("子の親が無い"))?;
     let (siblings, client) = (&above.children, above.client());
-    let inside = super::super::family::shown(user, parent);
+    let inside = user.windows.shown(parent);
     let given = [x, y, cx, cy].map(u32::cast_signed);
     let Spot { rect, place } = spot(user, hwnd)?;
     let pos = |message, rect, flags| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam: Param::Pos(WindowPos { hwnd, after, rect, flags }), check: Check::Nothing });

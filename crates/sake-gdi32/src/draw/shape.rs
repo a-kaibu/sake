@@ -100,6 +100,11 @@ pub(crate) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, 
 fn follow(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, sink: &Sink, figure: Figure) -> Result<(), End> {
     let from = sink.position(api)?;
     let landed = figure.end();
+    // 弧の終わりは描く先の座標なので、DC の装置の座標に戻して覚える。
+    let by = match sink {
+        Sink::Path(_) => sake_geom::Point { x: 0, y: 0 },
+        Sink::Canvas(canvas) => canvas.target().by,
+    };
     match sink {
         Sink::Path(tape) => tape.extend(ctx, from, std::iter::once(Segment::Line(figure.start)).chain(figure.segments))?,
         Sink::Canvas(canvas) => {
@@ -109,7 +114,7 @@ fn follow(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, sink: &Sink, f
             }
         }
     }
-    ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?.land(landed);
+    ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?.land((landed.0.saturating_sub(i64::from(by.x).saturating_mul(16)), landed.1.saturating_sub(i64::from(by.y).saturating_mul(16))));
     Ok(())
 }
 

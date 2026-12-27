@@ -7,6 +7,12 @@ mod tests;
 
 /// WS_VISIBLE。
 pub const WS_VISIBLE: u32 = 0x1000_0000;
+/// WS_CLIPSIBLINGS。
+pub const WS_CLIPSIBLINGS: u32 = 0x0400_0000;
+/// クラスの様式 CS_PARENTDC。
+pub const CS_PARENTDC: u32 = 0x0080;
+/// WS_CLIPCHILDREN。
+pub const WS_CLIPCHILDREN: u32 = 0x0200_0000;
 /// WS_DISABLED。
 pub const WS_DISABLED: u32 = 0x0800_0000;
 /// WS_MINIMIZE。

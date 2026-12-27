@@ -3,27 +3,9 @@
 use sake_save::Save;
 use std::collections::VecDeque;
 use kome::{ObjectId, ThreadId};
-use sake::win::args::Hwnd;
+pub use sake_winmm_core::wave::open::Notify;
 use crate::device::Device;
-use super::*;
-
-/// 通知の仕方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Notify {
-    /// 通知しない (CALLBACK_NULL)。
-    Nothing,
-    /// イベントを知らせる (CALLBACK_EVENT)。
-    Event(ObjectId),
-    /// ウィンドウへ投函する (CALLBACK_WINDOW)。
-    Window(Hwnd),
-    /// 手続きを呼ぶ (CALLBACK_FUNCTION)。
-    Function {
-        /// 手続き。
-        proc_addr: u32,
-        /// 手続きへ渡す値。
-        instance: u32,
-    },
-}
+use sake_winmm_core::wave::open::Route;
 
 /// 開いた装置。
 #[derive(Debug, Save)]
@@ -31,7 +13,7 @@ pub struct Wave {
     /// 仮想の装置。
     pub device: Device,
     /// 開いたときの先 (番号 0 か WAVE_MAPPER)。
-    pub(super) route: waveinfo::Route,
+    pub(super) route: Route,
     /// 通知の仕方。
     pub notify: Notify,
     /// 通知のスレッド。

@@ -1,15 +1,23 @@
 //! 画素の転送: 転送元の画素を転送先の形式にして読み、ROP で書く。
 
 mod conversion;
+mod dib;
+mod gradient;
 #[cfg(kani)]
 mod proofs;
 mod replace;
+mod scaled;
+mod shaped;
 mod source;
 #[cfg(test)]
 mod tests;
 
 pub use conversion::Conversion;
+pub use dib::{DibForm, INFO_HEADER, MemoryDib, Scans, dib_form};
+pub use gradient::{Figures, Gradient};
 pub use replace::{replace, replace_color_device};
+pub use scaled::Scaled;
+pub use shaped::{Masked, parallelogram};
 pub use source::{mix_of, source_pixels};
 
 use sake_core::end::Broken;

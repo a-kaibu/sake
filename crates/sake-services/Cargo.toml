@@ -15,6 +15,7 @@ sake-kernel32.workspace = true
 sake-ordered.workspace = true
 sake-cabinet-core.workspace = true
 sake-crypt32-core.workspace = true
+sake-dnsapi-core.workspace = true
 sake-imagehlp-core.workspace = true
 sake-shell32-core.workspace = true
 sake-version-core.workspace = true

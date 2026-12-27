@@ -5,6 +5,7 @@ use sake::text::Wide;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::state;
+use sake_num::{Absent, OrAbsent};
 use sake_geom::{Point, Size};
 use sake_user32_core::insets::{inset, placed, shifted, trimmed};
 use sake_user32_core::template::{ItemClass, Styles};
@@ -13,6 +14,7 @@ use super::super::super::{Family, Hwnd, Rect, Role};
 use super::super::{COMBO_EDIT_RIGHT, WS_EX_NOPARENTNOTIFY, Shape, Units, base, child_edge, insert, modal, modal_mut, to_pixels};
 use super::API;
 use crate::User;
+use crate::cases::User32Case;
 
 /// 項目の、子を作るのに要る欄。
 pub(super) struct Item<'a> {
@@ -22,6 +24,8 @@ pub(super) struct Item<'a> {
     pub ex_style: u32,
     pub at: (i16, i16),
     pub extent: (i16, i16),
+    /// 文字の欄の資源の番号 (文字列なら `None`)。
+    pub resource: Option<u16>,
 }
 
 impl Item<'_> {
@@ -44,14 +48,21 @@ pub(super) fn child(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: &Item<'_>, te
     let around = control::bar::surroundings(ctx, item.class, text.is_empty())?;
     let plan = control::plan(item.class, Styles { style: item.style, ex_style: item.ex_style }, around).map_err(|case| unsupported(API, case))?;
     let [x, y, cx, cy] = item.pixels(units);
+    let icon_static = matches!(plan.kind, Kind::IconStatic { .. });
+    if item.resource.is_some() && !icon_static {
+        return Err(unsupported(API, User32Case::ControlTextResourceId));
+    }
+    let found = if icon_static { control::iconstatic::resolve(ctx, instance, item.resource, text.units())? } else { 0 };
     let Size { width: cx, height: cy } = control::created_size(&plan.kind, Size { width: cx, height: cy });
     let (cy, kind) = match plan.kind {
+        Kind::IconStatic { .. } => (cy, Kind::IconStatic { icon: found }),
         Kind::ComboBox { list, .. } => (units.1.saturating_add(control::COMBO_EXTRA_HEIGHT), Kind::ComboBox { list, dropped: cy }),
         other @ (Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. }) => (cy, other),
     };
     let corner = shifted(Point { x: origin.0, y: origin.1 }, Point { x, y });
-    let window = placed(corner, Size { width: cx, height: cy });
     let ex_style = plan.ex_style | WS_EX_NOPARENTNOTIFY;
+    let size = control::iconstatic::created_size(found, plan.style, child_edge(plan.style, ex_style)).absent(Absent::Declined, Size { width: cx, height: cy });
+    let window = placed(corner, size);
     let client = inset(window, child_edge(plan.style, ex_style));
     if matches!(kind, Kind::PushButton { default: true, .. }) {
         modal_mut(ctx.dll_mut(), hwnd)?.def_id = item.id;

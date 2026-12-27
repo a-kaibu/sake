@@ -1,15 +1,13 @@
-//! 子を連れて動くウィンドウと、ウィンドウに付いてくる gdi32 の面と、Z 順の前後。
+//! Z 順の前後と、他の試験の使う小さいウィンドウの作り方。
 
-use sake_gdi32::windowed::Pane;
-use proptest::prelude::{Strategy, any, prop_assert_eq, prop_oneof, proptest};
-
-use super::Seat;
 use sake_gdi32::windowed::{Reach, WindowSurfaces};
+
 use crate::control::{Control, Kind};
-use crate::frame::WS_EX_TOPMOST;
 use crate::input::mouse_target;
+
+use crate::frame::WS_EX_TOPMOST;
 use crate::stacking::Lift;
-use crate::{Family, Hwnd, Life, Point, Rect, Role, User, Window};
+use crate::{Family, Hwnd, Life, NewWindow, Point, Rect, Role, User};
 
 /// 長方形 (左, 上, 幅, 高さ)。
 pub(crate) const fn rect(left: i32, top: i32, width: i32, height: i32) -> Rect {
@@ -23,99 +21,16 @@ fn thread() -> kome::ThreadId {
 }
 
 /// 長方形 `window` の、枠の無い隠れたウィンドウ。
-pub(crate) fn window(window: Rect, ex_style: u32, family: Family, children: Vec<Hwnd>) -> Window {
-    Window {
-        atom: 0xC001, thread: thread(), proc_addr: 0, style: 0, ex_style, instance: 0, window, seat: Seat::new(window, false), text: sake::text::Wide::default(),
-        life: Life::Alive,
-       
-        family, children,
+pub(crate) fn window(window: Rect, ex_style: u32, family: Family, children: Vec<Hwnd>) -> NewWindow {
+    NewWindow {
+        atom: 0xC001, thread: thread(), proc_addr: 0, style: 0, ex_style, instance: 0, window, client: window, visible: false, text: sake::text::Wide::default(),
+        life: Life::Alive, family, children,
     }
 }
 
 /// 長方形 `rect` の、枠の無い見えるウィンドウ。
-fn shown(rect: Rect, family: Family, children: Vec<Hwnd>) -> Window {
-    Window { seat: Seat::new(rect, true), ..window(rect, 0, family, children) }
-}
-
-/// ウィンドウの表の一手。番号は 0〜3 の組で、親は自分より小さい番号。
-#[derive(Clone, Copy, Debug)]
-enum Move {
-    /// 作る (まだ無く、親が在るとき)。
-    Open(u32, Option<u32>, (i32, i32, i32, i32), bool),
-    /// 動かす。
-    Place(u32, (i32, i32, i32, i32)),
-    /// 見えるかを替える。
-    Show(u32, bool),
-    /// 壊す (子が無いとき)。
-    Close(u32),
-}
-
-/// 一手の全ての形。
-fn moves() -> impl Strategy<Value = Move> {
-    let spot = || (-9..9i32, -9..9i32, 0..5i32, 0..5i32);
-    prop_oneof![
-        (0..4u32, proptest::option::of(0..4u32), spot(), any::<bool>()).prop_map(|(at, parent, spot, shown)| Move::Open(at, parent, spot, shown)),
-        (0..4u32, spot()).prop_map(|(at, spot)| Move::Place(at, spot)),
-        (0..4u32, any::<bool>()).prop_map(|(at, shown)| Move::Show(at, shown)),
-        (0..4u32).prop_map(Move::Close),
-    ]
-}
-
-proptest! {
-    /// 作る・動かす・見せる・隠す・壊すをどの順にしても、gdi32 の面はウィンドウと同じ所にあり、自分と親の全てが見えるときだけ描ける。
-    #[test]
-    fn the_surfaces_follow_the_windows(moves in proptest::collection::vec(moves(), 0..24)) {
-        let mut user = User::new(sake::run::Screen::Xga);
-        let mut surfaces = WindowSurfaces::new(sake::run::Screen::Xga);
-        let named = |at: u32| Hwnd(at.saturating_mul(2).saturating_add(2));
-        let spread = |(left, top, width, height)| rect(left, top, width, height);
-        for step in moves {
-            match step {
-                Move::Open(at, parent, spot, visible) => {
-                    let parent = parent.filter(|parent| *parent < at).map(named);
-                    if !user.windows.contains_key(&named(at)) && parent.is_none_or(|parent| user.windows.contains_key(&parent)) {
-                        let family = parent.map_or(Family::Top, |parent| Family::Child { parent, id: 1 });
-                        user.open(&mut surfaces, named(at), Window { seat: Seat::new(spread(spot), visible), ..window(spread(spot), 0, family, Vec::new()) }, Role::Guest.into());
-                        if let Some(parent) = parent.and_then(|parent| user.windows.get_mut(parent)) {
-                            parent.children.push(named(at));
-                        }
-                    }
-                }
-                Move::Place(at, spot) => drop(user.place(&mut surfaces, named(at), spread(spot), spread(spot))),
-                Move::Show(at, visible) => drop(user.set_visible(&mut surfaces, named(at), if visible { Reach::Shown } else { Reach::Hidden })),
-                Move::Close(at) => {
-                    if user.windows.get(&named(at)).is_some_and(|window| window.children.is_empty()) {
-                        super::super::family::unlink(&mut user, named(at));
-                        user.close(&mut surfaces, named(at));
-                    }
-                }
-            }
-            for hwnd in (0..4).map(named) {
-                let window = user.windows.get(&hwnd);
-                prop_assert_eq!(surfaces.origin(Pane::Client(hwnd)), window.map(|window| (window.client().left, window.client().top)));
-                let size = window.filter(|_| super::super::family::shown(&user, hwnd)).map(|window| window.client().size()).filter(|(width, height)| *width > 0 && *height > 0);
-                let layout = surfaces.layout(Pane::Client(hwnd));
-                prop_assert_eq!((layout.width(), layout.height()), size.unwrap_or((0, 0)));
-            }
-        }
-    }
-}
-
-/// 動かしたウィンドウの孫まで同じだけ動き、クライアントの大きさだけを替えれば動かない。座標があふれるなら何も変えない。
-#[test]
-fn placing_a_window_carries_its_children() {
-    let mut user = User::new(sake::run::Screen::Xga);
-    let mut surfaces = WindowSurfaces::new(sake::run::Screen::Xga);
-    user.open(&mut surfaces, Hwnd(2), window(rect(10, 20, 100, 50), 0, Family::Top, vec![Hwnd(4)]), Role::Guest.into());
-    user.open(&mut surfaces, Hwnd(4), window(rect(15, 30, 40, 20), 0, Family::Child { parent: Hwnd(2), id: 1 }, vec![Hwnd(6)]), Role::Guest.into());
-    user.open(&mut surfaces, Hwnd(6), window(rect(16, 31, 5, 5), 0, Family::Child { parent: Hwnd(4), id: 2 }, Vec::new()), Role::Guest.into());
-    let places = |user: &User| [2, 4, 6].map(|hwnd| { let window = &user.windows.get(&Hwnd(hwnd)).unwrap(); (window.window, window.client()) });
-    assert_eq!(user.place(&mut surfaces, Hwnd(2), rect(7, 24, 90, 60), rect(8, 25, 80, 50)), Some(()));
-    let moved = [(rect(7, 24, 90, 60), rect(8, 25, 80, 50)), (rect(13, 35, 40, 20), rect(13, 35, 40, 20)), (rect(14, 36, 5, 5), rect(14, 36, 5, 5))];
-    assert_eq!(places(&user), moved);
-    let far = Rect { left: i32::MAX, top: 25, right: i32::MAX, bottom: 30 };
-    assert_eq!(user.place(&mut surfaces, Hwnd(2), far, far), None);
-    assert_eq!(places(&user), moved);
+fn shown(rect: Rect, family: Family, children: Vec<Hwnd>) -> NewWindow {
+    NewWindow { visible: true, ..window(rect, 0, family, children) }
 }
 
 /// ウィンドウ (番号と拡張の様式と家族) を作り、`lifts` の順に動かした後の、それぞれの重なりの順。
@@ -175,7 +90,7 @@ fn a_point_over_a_shown_child_finds_its_window() {
     user.desktop.capture = Some(Hwnd(2));
     assert_eq!(target(&user, 10), Some(Some((Hwnd(2), true))));
     user.desktop.capture = None;
-    assert!(user.set_visible(&mut surfaces, Hwnd(4), Reach::Hidden).is_some());
+    assert!(user.windows.set_visible(&mut surfaces, Hwnd(4), Reach::Hidden).is_some());
     assert_eq!(target(&user, 10), Some(Some((Hwnd(2), false))));
 }
 
@@ -187,7 +102,7 @@ fn a_background_lift_stops_at_the_shown_window() {
     let mut surfaces = WindowSurfaces::new(sake::run::Screen::Xga);
     let mut make = |user: &mut User, hwnd: u32, family: Family, visible: bool| {
         user.open(&mut surfaces, Hwnd(hwnd), window(rect(0, 0, 10, 10), 0, family, Vec::new()), Role::Guest.into());
-        user.set_visible(&mut surfaces, Hwnd(hwnd), if visible { Reach::Shown } else { Reach::Hidden });
+        user.windows.set_visible(&mut surfaces, Hwnd(hwnd), if visible { Reach::Shown } else { Reach::Hidden });
         user.lifted(Hwnd(hwnd), Lift::Created);
     };
     let order = |user: &User| user.desktop.stack.front_first().iter().map(|hwnd| hwnd.0).collect::<Vec<_>>();

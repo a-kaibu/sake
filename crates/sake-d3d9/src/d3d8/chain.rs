@@ -10,11 +10,10 @@ use sake_raster::geom::Size;
 use sake_d3d9_core::d3d8::present::Window;
 use sake_save::Save;
 use sake::guest::Va;
-use sake::win::args::{ComObject, Index, ValueType};
+use sake::win::args::{ComObject};
 use sake::win::args::Hwnd;
 use super::image::{D16_LOCKABLE, Image, POOL_DEFAULT, Shape, Spot, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, get_words, load, put_words, store};
 use super::object::{Kind, new_object, pin};
-use super::resource::give;
 use super::settle::{Frame, PRESENT, Purpose, Verdict, replaced_format, settle};
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
@@ -110,37 +109,6 @@ fn implicit(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, device: u32, image: 
 
 /// Present の頼み: 元の矩形、行き先の矩形、窓、書き換えた領域。
 pub(super) type Showing = [u32; 4];
-
-/// IDirect3DDevice8::GetBackBuffer。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
-/// - 後: 参照を増やした裏の面を書いて D3D_OK (種類は見ない)。無い番号は NULL を書いて INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, ValueType, Va)) -> Result<Reply, End>)]
-pub(super) fn get_back_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, _kind, out): (ComObject, Index, ValueType, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::GetBackBuffer";
-    if let Some(back) = ctx.dll().device(API, this.0)?.chain.backs.get(host_len(index.0)).copied() {
-        return give(ctx, API, back, out.get());
-    }
-    put_words(ctx, API, out.get(), &[0])?;
-    Ok(Reply::Return(INVALIDCALL))
-}
-
-/// IDirect3DSwapChain8::GetBackBuffer。
-///
-/// # 契約
-/// - 拒む: IDirect3DSwapChain8 でないか、書けない出力先なら `End`
-/// - 後: 参照を増やした裏の面を書いて D3D_OK。無い番号は何も書かず INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, ValueType, Va)) -> Result<Reply, End>)]
-pub(super) fn get_chain_back_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, _kind, out): (ComObject, Index, ValueType, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DSwapChain8::GetBackBuffer";
-    match ctx.dll().chain(API, this.0)?.backs.get(host_len(index.0)).copied() {
-        Some(back) => give(ctx, API, back, out.get()),
-        None => Ok(Reply::Return(INVALIDCALL)),
-    }
-}
 
 /// IDirect3DDevice8::CreateAdditionalSwapChain。
 ///

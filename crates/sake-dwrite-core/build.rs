@@ -2,6 +2,8 @@
 
 #[path = "build/compositions.rs"]
 mod compositions;
+#[path = "build/dwfonts.rs"]
+mod dwfonts;
 #[path = "build/linebreak.rs"]
 mod linebreak;
 #[path = "build/scripts.rs"]
@@ -11,10 +13,24 @@ mod stretch;
 #[path = "build/ucd.rs"]
 mod ucd;
 
-use sake_tablegen::{Done, emit, of, places, read, write_bytes};
+use std::path::Path;
+
+use sake_tablegen::{Done, emit, of, places, read, write, write_bytes};
+
+/// DirectWrite の書体の集まりの表 (機械ごとの、二つの方式の、更新を確かめる前と後の出力から)。
+fn dwfonts_table(guest: &Path, out: &Path) -> Done {
+    let mut texts = dwfonts::MACHINES.map(|_| [const { String::new() }; 4]);
+    for (machine, texts) in dwfonts::MACHINES.iter().zip(&mut texts) {
+        for (name, text) in ["dwfonts", "dwfresh", "dwtypo", "dwtypofresh"].iter().zip(texts) {
+            *text = read(&guest.join(format!("{name}.{}", machine.extension)))?;
+        }
+    }
+    write(out, "dwfonts_table.rs", &dwfonts::generate(&texts)?)
+}
 
 fn main() -> Done {
     let (guest, out) = places()?;
+    dwfonts_table(&guest, &out)?;
     for (machine, extension) in [("WESTERN", "golden"), ("JAPANESE", "ja-golden")] {
         let golden = format!("dwjustset.{extension}");
         let stretches = of(&golden, stretch::generate(&read(&guest.join(&golden))?))?;

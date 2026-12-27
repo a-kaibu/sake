@@ -15,6 +15,10 @@ use crate::dash::ChosenPen;
 use crate::dc::Attributes;
 use crate::state::{ChosenFont, Format, Made, Spare, Surface};
 use crate::surface::{Area, Depth, Layout, Region, Rgb};
+use crate::state::{DcState, Narrowing};
+use crate::windowed::Reach;
+use sake_geom::Rect;
+use sake_winapi::args::Hwnd;
 
 const BITMAP: Hgdi = Hgdi(7);
 const STANDARD: Hgdi = Hgdi(8);
@@ -124,5 +128,25 @@ proptest! {
             None
         };
         prop_assert_eq!(undrawable(&current, STANDARD), expected);
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_borrowing_child_targets_its_parent((x, y) in (0i32..250, 0i32..180)) {
+        let mut canvas = Fake::default();
+        let surfaces = canvas.surfaces_mut();
+        surfaces.open(Hwnd(1), None, Rect { left: 0, top: 0, right: 300, bottom: 200 }, Reach::Shown);
+        surfaces.open(Hwnd(2), Some(Hwnd(1)), Rect { left: x, top: y, right: x.wrapping_add(50), bottom: y.wrapping_add(20) }, Reach::Shown);
+        surfaces.lend_to(Hwnd(2), Some(Hwnd(1)));
+        let mut state = DcState::new(Made { surface: Surface::Window(Hwnd(2)), brush: Hgdi(1), palette: Hgdi(2), pen: ChosenPen::new(Hgdi(3)), attributes: Attributes::new(STANDARD), font: ChosenFont::new(Hgdi(5)), system: None });
+        state.narrowing = Narrowing::Follows;
+        let own = own_target(&canvas, &state).unwrap();
+        let lent = target(&canvas, &state).unwrap();
+        prop_assert_eq!(own.by, sake_geom::Point { x: 0, y: 0 });
+        prop_assert_eq!(own.dc.surface(), Surface::Window(Hwnd(2)));
+        prop_assert_eq!(lent.by, sake_geom::Point { x, y });
+        prop_assert_eq!(lent.dc.surface(), Surface::Window(Hwnd(1)));
+        prop_assert_eq!(lent.clip.bounds(), Some(Area { left: 0, top: 0, right: 300, bottom: 200 }));
     }
 }

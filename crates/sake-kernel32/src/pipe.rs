@@ -35,7 +35,7 @@ use sake::win::cases::Kernel32Case;
 use sake::win::handles::{Handle, Object};
 use crate::notice::Area;
 use crate::park::signal_of;
-use sake::win::kernel32::pipe::later::{After, Later};
+use sake::win::kernel32::pipe::later::{After, Apply as _, Later};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [

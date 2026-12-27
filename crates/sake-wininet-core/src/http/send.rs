@@ -14,6 +14,7 @@ use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::strings::put;
 use super::transfer::{Exchanges, Goal, Line, Pumped};
+use request::Verdict;
 use super::{Entry, FALSE, Node, TRUE, Wire, case, done, refuse};
 use crate::WininetCase;
 
@@ -58,6 +59,12 @@ pub struct SendRequestA;
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Sent {
     request: u32,
+    /// たどった回数。
+    hops: u32,
+    /// 今の返事の本文を読み切っている。
+    draining: bool,
+    /// 読み切ったら失敗で返すエラー。
+    failure: Option<WinError>,
 }
 
 impl Operation for SendRequestA {
@@ -71,16 +78,28 @@ impl Operation for SendRequestA {
         if let Some(error) = request::begin(&mut state, args)? {
             return Ok(Step::Done(Answer::fail(error, FALSE)));
         }
-        Self::resume(state, Sent { request }, ())
+        Self::resume(state, Sent { request, hops: 0, draining: false, failure: None }, ())
     }
 
-    fn resume(mut state: Sending<'_>, next: Sent, (): ()) -> Result<Step<NetAsk, Sent>, Halt> {
-        match driven(&mut state, next.request, Goal::Head, next)? {
-            Err(step) => Ok(step),
-            Ok(Pumped::Failed(error)) => Ok(Step::Done(Answer::fail(error, FALSE))),
-            Ok(_) => {
-                request::received(&mut state, next.request)?;
-                Ok(Step::Done(done()))
+    fn resume(mut state: Sending<'_>, mut next: Sent, (): ()) -> Result<Step<NetAsk, Sent>, Halt> {
+        loop {
+            let goal = if next.draining { Goal::Body(usize::MAX) } else { Goal::Head };
+            match driven(&mut state, next.request, goal, next)? {
+                Err(step) => return Ok(step),
+                Ok(Pumped::Failed(error)) => return Ok(Step::Done(Answer::fail(error, FALSE))),
+                Ok(_) if next.draining => {
+                    if let Some(error) = next.failure {
+                        state.exchanges.drop_flight(&mut state.line, next.request);
+                        return Ok(Step::Done(Answer::fail(error, FALSE)));
+                    }
+                    request::follow(&mut state, next.request)?;
+                    next = Sent { draining: false, ..next };
+                }
+                Ok(_) => match request::received(&mut state, next.request, next.hops)? {
+                    Verdict::Respond => return Ok(Step::Done(done())),
+                    Verdict::Follow => next = Sent { hops: next.hops.saturating_add(1), draining: true, ..next },
+                    Verdict::Fail(error) => next = Sent { draining: true, failure: Some(error), ..next },
+                },
             }
         }
     }

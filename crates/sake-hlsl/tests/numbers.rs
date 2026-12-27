@@ -3,13 +3,13 @@
 use std::rc::Rc;
 
 use proptest::prelude::{ProptestConfig, any, prop_assert_eq, proptest};
-use sake_hlsl::{Entry, Halted, Order, Refusal, compile};
+use sake_hlsl::{Entry, Halted, Order, Reader, Refusal, compile};
 use sake_shader::preprocess::{Naming, Outcome, State};
 
 /// 画素のシェーダー `source` の翻訳。
 fn compiled(source: &str) -> Result<Outcome, Halted> {
     let state = State::new(Rc::from(format!("{source}\n").as_bytes()), b"numbers", Vec::new(), false);
-    let order = Order { target: b"ps_4_0", entry: Entry::Named(b"main"), flags: 0, effect: 0, torn: None, naming: Naming::Ascii, defines: &[] };
+    let order = Order { target: b"ps_4_0", entry: Entry::Named(b"main"), flags: 0, effect: 0, torn: None, naming: Naming::Ascii, defines: &[], reader: Reader::Guest };
     compile(state, order)
 }
 

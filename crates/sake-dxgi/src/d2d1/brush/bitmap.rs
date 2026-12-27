@@ -6,13 +6,12 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
-use sake_d2d1_core::bbrush::{BitmapBrush, BitmapBrushes, Modes, State};
+use sake_d2d1_core::bbrush::{BitmapBrush, BitmapBrushes, Modes, Sampling, State};
 use sake_vector::paint::{Canvas, Placed, Source};
 use sake_vector::picture::{Drawing, Extend};
 
 use super::look;
 use crate::d2d1::D2d1;
-use crate::d2d1::bitmap::bitmap;
 use crate::d2d1::cases::D2d1Case;
 use crate::d2d1::factory::{E_INVALIDARG, refuse};
 use crate::d2d1::object::{Object, Thing, given, hand_over, release, stranger, thing};
@@ -68,9 +67,9 @@ pub(in crate::d2d1) fn fault(dll: &D2d1, api: &'static str, this: u32) -> Result
 /// - 後: ビットマップをブラシと描画先の変換で引く色 @test(sake::guests d2dbbrushfill::the_default_host_matches_windows)
 pub(in crate::d2d1) fn ink(dll: &D2d1, api: &'static str, brush: &BitmapBrush, (canvas, placed): (&Canvas, &Placed)) -> Result<Source, End> {
     let unmeasured = || unsupported(api, D2d1Case::UnmeasuredOptions);
-    let held = bitmap(dll, api, brush.bitmap)?;
+    let held = crate::d2d1::bitmap::source(dll, api, brush.bitmap)?;
     let Modes { across, down, sampling } = brush.modes;
-    let (Some(across), Some(down), true) = (Extend::of(across), Extend::of(down), brush.modes.acceptable()) else { return Err(unmeasured()) };
+    let (Some(across), Some(down), true) = (Extend::of(across), Extend::of(down), brush.modes.acceptable(Sampling::Bitmap)) else { return Err(unmeasured()) };
     let drawing = Drawing { image: held.image.clone(), scale: held.scale, opacity: brush.look.opacity, linear: sampling == 1, opaque: false, extend: [across, down] };
     let picture = drawing.brushed(canvas, placed, brush.look.matrix).map_err(|case| unsupported(api, D2d1Case::from(case)))?;
     picture.map(Source::Picture).ok_or_else(unmeasured)
@@ -79,17 +78,36 @@ pub(in crate::d2d1) fn ink(dll: &D2d1, api: &'static str, brush: &BitmapBrush, (
 /// ID2D1RenderTarget::CreateBitmapBrush。
 ///
 /// # 契約
+/// - 後: [`create`] の描画先の方法 @test(sake::guests d2dbbrush::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(in crate::d2d1) fn create_bitmap_brush(ctx: &mut Ctx<'_, '_, D2d1>, args: (ComObject, ComObject, Va, Va, Va)) -> Result<Reply, End> {
+    create(ctx, "ID2D1RenderTarget::CreateBitmapBrush", args, Sampling::Bitmap)
+}
+
+/// ID2D1DeviceContext::CreateBitmapBrush (1.1)。
+///
+/// # 契約
+/// - 後: [`create`] の装置の文脈の方法 @test(sake::guests d2dbbrush::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(in crate::d2d1) fn create_in_context(ctx: &mut Ctx<'_, '_, D2d1>, args: (ComObject, ComObject, Va, Va, Va)) -> Result<Reply, End> {
+    create(ctx, "ID2D1DeviceContext::CreateBitmapBrush", args, Sampling::Interpolation)
+}
+
+/// `by` の方法でビットマップのブラシを作る。
+///
+/// # 契約
 /// - 拒む: 描画先のポインタでないか、ビットマップでないポインタか、NULL の出力先なら `End`
 /// - 後: ビットマップの参照を一つ持つブラシを作って S_OK。他の装置のビットマップは D2DERR_WRONG_RESOURCE_DOMAIN、知らない番号の記述は E_INVALIDARG で、NULL を書く @test(sake::guests d2dbbrush::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject, Va, Va, Va)) -> Result<Reply, End>)]
-pub(in crate::d2d1) fn create_bitmap_brush(ctx: &mut Ctx<'_, '_, D2d1>, (this, held, modes, properties, out): (ComObject, ComObject, Va, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1RenderTarget::CreateBitmapBrush";
-    target(ctx.dll(), API, this.0)?;
-    let device = thing(ctx.dll(), API, this.0)?.0;
-    given(API, &[out])?;
-    if held.0 != 0 && device_of(ctx.dll(), API, held.0)? != device {
-        return refuse(ctx, API, out, WRONG_DOMAIN);
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, (ComObject, ComObject, Va, Va, Va), Sampling) -> Result<Reply, End>)]
+fn create(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, held, modes, properties, out): (ComObject, ComObject, Va, Va, Va), by: Sampling) -> Result<Reply, End> {
+    target(ctx.dll(), api, this.0)?;
+    let device = thing(ctx.dll(), api, this.0)?.0;
+    given(api, &[out])?;
+    if held.0 != 0 && device_of(ctx.dll(), api, held.0)? != device {
+        return refuse(ctx, api, out, WRONG_DOMAIN);
     }
     let modes = if modes.get() == 0 {
         Modes::PLAIN
@@ -99,11 +117,11 @@ pub(in crate::d2d1) fn create_bitmap_brush(ctx: &mut Ctx<'_, '_, D2d1>, (this, h
             Err(raised) => return Ok(raised),
         }
     };
-    if !modes.acceptable() {
-        return refuse(ctx, API, out, E_INVALIDARG);
+    if !modes.acceptable(by) {
+        return refuse(ctx, api, out, E_INVALIDARG);
     }
     match look(ctx, properties)? {
-        Ok(look) => keep(ctx, API, this.0, Thing::BitmapBrush(BitmapBrush { look, modes, bitmap: held.0 }), out),
+        Ok(look) => keep(ctx, api, this.0, Thing::BitmapBrush(BitmapBrush { look, modes, bitmap: held.0 }), out),
         Err(raised) => Ok(raised),
     }
 }

@@ -85,6 +85,19 @@ impl Path {
         &self.figures
     }
 
+    /// 全ての輪郭を装置の画素で `by` だけずらしたパス ([`Figure::displaced`])。
+    ///
+    /// # 契約
+    /// - 後: 輪郭の数は同じで、各輪郭は [`Figure::displaced`] @test(a_displaced_figure_moves_every_point)
+    #[must_use]
+    pub fn displaced(&self, by: Point<i32>) -> Path {
+        let mut figures = Vec::with_capacity(self.figures.len());
+        for figure in &self.figures {
+            figures.push(figure.displaced(by));
+        }
+        Path { figures }
+    }
+
     /// GetPath の 28.4 の装置の点と型の番号。
     #[must_use]
     pub fn points(&self) -> Vec<(Sixteenths, u8)> {

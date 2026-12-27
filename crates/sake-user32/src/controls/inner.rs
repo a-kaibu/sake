@@ -71,7 +71,7 @@ pub fn seat(ctx: &mut Ctx<'_, '_, User>, child: Hwnd, rect: Rect<i32>) -> Result
     let base = ctx.dll().window(parent.0).ok_or(state("置く子の親が無い"))?.client();
     let target = rect.moved(Point { x: base.left, y: base.top }).ok_or(state("置く先が 32 ビットを超えた"))?;
     let (user, surfaces, _) = crate::needs::surfaces(ctx);
-    user.place(surfaces, child, target, target).ok_or(state("子を置けない"))
+    user.windows.place(surfaces, child, target, target).ok_or(state("子を置けない"))
 }
 
 /// 子 `child` を `parent` の子にする。親のクライアントからの位置は保ち、メッセージは送らない。

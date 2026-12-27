@@ -9,7 +9,6 @@ mod buffer;
 pub mod cases;
 mod chain;
 mod clear;
-mod copy;
 mod cursor;
 mod device;
 mod draw;
@@ -23,6 +22,7 @@ mod process;
 mod vertex_shading;
 #[cfg(kani)]
 mod proofs;
+mod made;
 mod reclaim;
 mod reset;
 mod resource;
@@ -31,7 +31,6 @@ mod settle;
 mod state;
 mod surface;
 mod texture;
-mod update;
 pub mod vtables;
 
 use sake_user32::desk::Desk;

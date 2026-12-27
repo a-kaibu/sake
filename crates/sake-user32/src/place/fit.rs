@@ -66,7 +66,7 @@ pub fn fit_client(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, si
     if !window.visible() {
         return Err(unsupported(api, User32Case::PosMoveHidden));
     }
-    if !window.plainly_captioned(ctx.dll().bars.has(hwnd)) {
+    if !plainly_captioned(window, ctx.dll().bars.has(hwnd)) {
         return Err(unsupported(api, User32Case::FitOtherStyle));
     }
     let [width, height] = size.map(u32::cast_signed);
@@ -104,4 +104,12 @@ pub fn fit_client(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, si
         Step::Succeed,
     ]);
     seq::run(ctx, at.thread, steps, Done::Value(S_OK))
+}
+
+/// 題名の欄があり、親もメニューの行も無い、重なるウィンドウか。
+///
+/// # 契約
+/// - 後: 様式に WS_CAPTION の両方のビットがあって WS_POPUP と WS_CHILD が無く、メニューも無ければ真 @test(sake::guests unitywin::the_default_host_matches_windows)
+pub(crate) const fn plainly_captioned(window: &sake_user32_core::window::Window, menu: bool) -> bool {
+    crate::frame::captioned(window.style) && window.style & (crate::frame::WS_POPUP | crate::family::WS_CHILD) == 0 && !menu
 }

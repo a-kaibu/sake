@@ -351,7 +351,7 @@ pub(crate) fn key(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, mes
     } else {
         Press::Pass
     };
-    let buttons: Vec<Hwnd> = family::descendants(ctx.dll(), hwnd)
+    let buttons: Vec<Hwnd> = ctx.dll().windows.descendants(hwnd)
         .into_iter()
         .filter(|child| matches!(ctx.dll().roles.of(*child), Role::Control(Control { kind: control::Kind::PushButton { .. }, .. })))
         .collect();

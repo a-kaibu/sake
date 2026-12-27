@@ -12,6 +12,8 @@ use std::rc::Rc;
 
 use sake_image::{Close, Container, Picture, Reading, Reads, Rect, Shrink};
 
+pub(super) use sake_windowscodecs_core::source::picture;
+use sake_windowscodecs_core::source as table;
 use super::flow::Tap;
 use super::Windowscodecs;
 use super::decoder::decoders;
@@ -19,7 +21,7 @@ use sake_windowscodecs_core::decoder::calls;
 use super::cases::WindowscodecsCase;
 use super::decoder::{Decoding, faulted};
 use super::flow;
-use super::objects::{Face, Facts, Halt, Object, add_ref, given, object, object_mut, query_interface, release, settled, write};
+use super::objects::{Halt, Object, add_ref, given, object, object_mut, query_interface, release, settled, write};
 use super::reader;
 use super::hresult::code;
 use sake_windowscodecs_core::refusal::Refusal;
@@ -70,25 +72,13 @@ pub static IWICBITMAPFRAMEDECODE: Interface = Interface {
 /// GIF と JPEG を一度に読むバイト数。
 const BLOCK: usize = 4096;
 
-/// デコーダーの `number` 番目の絵。
-///
-/// # 契約
-/// - 拒む: 無い番目は `None`
-/// - 後: その絵 @test(sake::guests wicframe::the_default_host_matches_windows)
-pub(super) fn picture(decoding: &Decoding, number: u32) -> Option<&Picture> {
-    decoding.file.pictures.get(usize::try_from(number).ok()?)
-}
-
 /// `this` の絵のデコーダーと番目。
 ///
 /// # 契約
 /// - 拒む: 絵のポインタでなければ `NotWicObject` で止まる
 /// - 後: デコーダーの状態と絵の番目 @test(sake::guests wicframe::the_default_host_matches_windows)
 pub(super) fn framed<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<(&'c Decoding, u32), End> {
-    match (ctx.dll().objects.face_at(this), object(ctx, api, this)?) {
-        (Some(Face::Frame(number)), Object::Decoder(decoding)) => Ok((decoding, number)),
-        _ => Err(unsupported(api, WindowscodecsCase::NotWicObject)),
-    }
+    table::framed(&ctx.dll().objects, this).map_err(|_| unsupported(api, WindowscodecsCase::NotWicObject))
 }
 
 /// `this` の絵。
@@ -115,17 +105,6 @@ pub(super) fn is_jpeg(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
 /// - 後: JPEG と PNG の絵なら真。縮めるのは JPEG だけで、PNG は元の大きさだけを渡す @test(sake::guests wicweave::the_default_host_matches_windows)
 pub(super) fn transforms(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
     matches!(ctx.dll().objects.kind_ref(this), Some(Object::Decoder(decoding)) if matches!(decoding.file.container, Container::Jpeg | Container::Png))
-}
-
-/// 絵の大きさ・形式・解像度。
-///
-/// # 契約
-/// - 後: 解像度は double の小さい桁の語から @test(sake::guests wicframe::the_default_host_matches_windows)
-pub(super) fn facts_of(picture: &Picture) -> Facts {
-    let [across, down] = picture.resolution.map(f64::to_le_bytes);
-    let ([a, b, c, d, e, f, g, h], [i, j, k, l, m, n, o, p]) = (across, down);
-    let resolution = [u32::from_le_bytes([a, b, c, d]), u32::from_le_bytes([e, f, g, h]), u32::from_le_bytes([i, j, k, l]), u32::from_le_bytes([m, n, o, p])];
-    Facts { size: picture.size, format: picture.format, resolution }
 }
 
 /// 絵の矩形の画素を読む。流れの位置と最後のエラーは Windows の読み手と同じに変わる。

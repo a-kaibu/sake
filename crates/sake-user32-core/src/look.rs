@@ -18,6 +18,7 @@
 //! - 刻んだ線の Static は [`static_edge`] だけ。像の Static は像をそのまま写す。
 //! - 進み具合の棒 (PBS_SMOOTH) は [`static_edge`] の中に [`progress_ops`]。
 
+mod check;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -69,6 +70,8 @@ pub enum Look<B> {
     },
     /// チェック ボックス。
     Check {
+        /// 印の形。
+        mark: Mark,
         /// 印・押された見かけ・フォーカス。
         shown: Shown,
         /// 使えるか。
@@ -109,6 +112,15 @@ pub enum Look<B> {
     Etched,
     /// 像の Static。
     Image(B),
+}
+
+/// 印の形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
+pub enum Mark {
+    /// チェック ボックスの四角とチェック。
+    Tick,
+    /// ラジオボタンの丸と点。
+    Dot,
 }
 
 /// コントロールの文字と、その寸法。
@@ -167,8 +179,6 @@ pub const GROUP_TEXT: i64 = 9;
 const GROUP_GAP: i64 = 2;
 /// 下線の太さ。文字を高さの真ん中に置くときは、下線の分も入れる。
 const UNDERLINE: i64 = 1;
-/// 印の、箱の左上からの (列の始め, 列の終わり, 行)。
-const MARK: [(i64, i64, i64); 9] = [(9, 10, 3), (8, 10, 4), (3, 4, 5), (7, 10, 5), (3, 5, 6), (6, 9, 6), (3, 8, 7), (4, 7, 8), (5, 6, 9)];
 
 /// 開くボタンの下向きの三角。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -347,37 +357,6 @@ fn push_button<B: Copy>(ops: &mut Vec<Draw<B>>, whole: Area, label: &Label, pain
     }
 }
 
-/// チェック ボックス。
-///
-/// # 契約
-/// - 後: `ops` の後ろに、背景・箱・印・文字・点線の並びを足した
-fn check_box<B: Copy>(ops: &mut Vec<Draw<B>>, whole: Area, label: &Label, paints: Paints<B>, shown: Shown, enabled: bool, left: i64) {
-    let Shown { checked, pressed, focused } = shown;
-    ops.push(Draw::Brush(whole, paints.brush));
-    let top = middle(Slack { room: whole.bottom, size: BOX });
-    let frame = Area { left: 0, top, right: BOX, bottom: top.saturating_add(BOX) };
-    let inside = if enabled && !pressed { Color::Window } else { Color::Face3d };
-    ops.push(Draw::Fill(frame, Ink::System(inside)));
-    sunken(ops, frame);
-    if checked == Some(true) {
-        let ink = if enabled { Color::WindowText } else { Color::Shadow3d };
-        for (from, to, row) in MARK {
-            let top = top.saturating_add(row);
-            ops.push(Draw::Fill(Area { left: from, top, right: to, bottom: top.saturating_add(1) }, Ink::System(ink)));
-        }
-    }
-    let at = Point { x: left, y: middle(Slack { room: whole.bottom, size: label.size.height.saturating_add(UNDERLINE) }) };
-    if enabled {
-        write(ops, label, at, Ink::Given(paints.text), Smoothing::Font);
-    } else {
-        write_disabled(ops, label, at);
-    }
-    if focused {
-        let around = Area { left: left.saturating_sub(1), top: at.y.saturating_sub(1), right: left.saturating_add(label.size.width).saturating_add(1), bottom: at.y.saturating_add(label.size.height).saturating_add(2) };
-        ops.push(Draw::Dots(around.intersect(whole), Ink::System(Color::Face3d)));
-    }
-}
-
 /// 組の枠。
 ///
 /// # 契約
@@ -529,7 +508,7 @@ pub fn ops<B: Copy>(look: Look<B>, Size { width, height }: Size<u32>, label: &La
     let mut ops = Vec::new();
     match look {
         Look::Push { default, shown, enabled } => push_button(&mut ops, whole, label, paints, default, shown, enabled),
-        Look::Check { shown, enabled, left } => check_box(&mut ops, whole, label, paints, shown, enabled, left),
+        Look::Check { mark, shown, enabled, left } => check::boxed(&mut ops, whole, label, paints, (mark, shown, enabled, left)),
         Look::Group => group_box(&mut ops, whole, label, paints),
         Look::Text(align) => {
             ops.push(Draw::Brush(whole, paints.brush));

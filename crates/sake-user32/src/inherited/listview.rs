@@ -26,14 +26,14 @@ use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCCREA
 use super::super::child::WM_PARENTNOTIFY;
 use super::Notice;
 use super::super::control::{WM_GETDLGCODE, WM_GETFONT, WM_SETFONT};
-use super::super::input::{WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP};
+use super::super::input::{WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::super::input::api::WM_CHAR;
 use super::super::derived::WM_QUERYUISTATE;
 use super::super::defproc::{NF_QUERY, NFR_ANSI, WM_NOTIFY, WM_NOTIFYFORMAT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a, def_window_proc_w, WM_SHOWWINDOW};
-use super::super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::super::seq::{self, Check, Param, Send, Step};
 use super::{Inherited, Holder, application, holder};
 
+mod header;
 mod note;
 mod act;
 mod fetch;
@@ -52,9 +52,10 @@ pub use act::Act;
 pub use images::ImageThen;
 pub(crate) use images::returned as images_returned;
 pub(crate) use act::act;
+pub(crate) use header::header_proc;
 pub use note::{Ask, Note};
 pub use state::ListView;
-pub(crate) use note::{answered, ask_bytes, note_bytes};
+pub(crate) use note::{HEADING_ITEM, HEADING_POINTER, answered, ask_bytes, note_bytes};
 pub(crate) use tracking::{awaiting, deliver};
 use press::button_down;
 use messages::*;
@@ -115,6 +116,12 @@ pub(crate) fn create_window(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, arg
 /// 親へ WM_NOTIFY を送る段。
 const fn notify(list: &ListView, hwnd: Hwnd, note: Note, check: Check) -> Step {
     Step::Send(Send { hwnd: Hwnd(list.parent), message: WM_NOTIFY, wparam: Param::Value(list.id), lparam: Param::Notice(Notice::List { list: hwnd, note }), check })
+}
+
+/// 親へ、見出しからの列の幅の知らせ (NMHEADERW、wParam は見出しの id の 0) を送る段。
+const fn notify_from_header(list: &ListView, hwnd: Hwnd, code: u32, item: u32, width: u32, check: Check) -> Step {
+    let note = Note::Heading { header: list.head, code, item, width };
+    Step::Send(Send { hwnd: Hwnd(list.parent), message: WM_NOTIFY, wparam: Param::Value(0), lparam: Param::Notice(Notice::List { list: hwnd, note }), check })
 }
 
 /// 答えを待つ段。
@@ -215,6 +222,9 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
         LVM_GETITEMRECT => item_rect(ctx, hwnd, wparam.0, lparam.0),
         LVM_HITTEST => hit_test(ctx, hwnd, lparam.0),
         LVM_GETSTRINGWIDTHA => string_width(ctx, hwnd, lparam.0),
+        LVM_GETSTRINGWIDTHW => header::string_width(ctx, hwnd, lparam.0),
+        LVM_GETHEADER => header::window_of(ctx.dll_mut(), hwnd),
+        LVM_SETCOLUMNWIDTH => header::set_width(ctx, hwnd, wparam.0, lparam.0),
         LVM_GETSELECTIONMARK => Ok(Reply::Return(state_of(ctx.dll_mut(), hwnd)?.mark.absent(Absent::NotFound, NONE))),
         LVM_SETSELECTIONMARK => {
             let list = state_of(ctx.dll_mut(), hwnd)?;
@@ -283,6 +293,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     let headless = split.rest & LVS_NOCOLUMNHEADER != 0;
     let list = ListView { headless, images, wide_window, single: split.single, id, parent: parent.0, edit_labels: split.rest & LVS_EDITLABELS != 0, top: Some(0), line: RowHeight::DEFAULT.0, ..ListView::default() };
     ctx.dll_mut().inherited.insert(hwnd, Inherited::List(list));
+    header::create(ctx, hwnd)?;
     let ask = Step::Send(Send { hwnd: parent, message: WM_NOTIFYFORMAT, wparam: Param::Value(hwnd.0), lparam: Param::Value(NF_QUERY), check: Check::Answer });
     let state = Step::Send(Send { hwnd: parent, message: WM_QUERYUISTATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Equals(0) });
     seq::answering(ctx, vec![ask, then(hwnd, Act::Format), state, Step::Succeed], 0)

@@ -22,7 +22,6 @@
 use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
-use sake_geom::Size;
 use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
 use sake::win::args::{Lparam, MessageNumber, Wparam};
@@ -96,10 +95,6 @@ pub(super) const ETCHED_THICKNESS: i32 = 2;
 const BS_PUSHBUTTON: u32 = 0x00;
 /// BS_DEFPUSHBUTTON。
 const BS_DEFPUSHBUTTON: u32 = 0x01;
-/// BS_CHECKBOX。
-const BS_CHECKBOX: u32 = 0x02;
-/// BS_AUTOCHECKBOX。
-const BS_AUTOCHECKBOX: u32 = 0x03;
 /// BS_GROUPBOX。
 const BS_GROUPBOX: u32 = 0x07;
 /// BS_OWNERDRAW。
@@ -219,13 +214,17 @@ pub fn plan(class: &ItemClass, Styles { style, ex_style }: Styles, Surroundings 
     };
     match &class {
         ItemClass::Static => {
-            let image_flags = if body & SS_TYPEMASK == SS_BITMAP { SS_REALSIZEIMAGE } else { 0 };
+            let image_flags = if matches!(body & SS_TYPEMASK, SS_BITMAP | SS_ICON) { SS_REALSIZEIMAGE } else { 0 };
+            if body & SS_TYPEMASK == SS_ICON && body & (SS_CENTERIMAGE | SS_REALSIZEIMAGE) == SS_CENTERIMAGE | SS_REALSIZEIMAGE {
+                return Err(User32Case::UnmeasuredControlStyle);
+            }
             if upper & !COMMON != 0 || body & !(SS_TYPEMASK | STATIC_FLAGS | image_flags) != 0 {
                 return Err(User32Case::UnmeasuredControlStyle);
             }
             let sunken = if body & SS_SUNKEN != 0 { WS_EX_STATICEDGE } else { 0 };
             let (kind, edge) = match body & SS_TYPEMASK {
                 SS_LEFT | SS_CENTER | SS_RIGHT | kind::SS_LEFTNOWORDWRAP => (Kind::TextStatic, sunken),
+                SS_ICON => (Kind::IconStatic { icon: 0 }, sunken),
                 SS_BITMAP if blank => (Kind::ImageStatic { image: 0 }, sunken),
                 SS_BITMAP => return Err(User32Case::ImageStaticWithResource),
                 SS_ETCHEDHORZ => (Kind::EtchedStatic { vertical: false }, WS_EX_STATICEDGE),
@@ -241,10 +240,9 @@ pub fn plan(class: &ItemClass, Styles { style, ex_style }: Styles, Surroundings 
             }
             let kind = match body {
                 BS_PUSHBUTTON | BS_DEFPUSHBUTTON => Kind::PushButton { default: body == BS_DEFPUSHBUTTON },
-                BS_CHECKBOX | BS_AUTOCHECKBOX => Kind::CheckBox { automatic: body == BS_AUTOCHECKBOX, checked: false },
                 BS_GROUPBOX => Kind::GroupBox,
                 BS_OWNERDRAW => Kind::OwnerButton,
-                _ => return Err(User32Case::UnmeasuredControlStyle),
+                _ => kind::check_button(body).ok_or(User32Case::UnmeasuredControlStyle)?,
             };
             Ok(Plan { class: SystemClass::Button, style, ex_style, kind })
         }
@@ -264,29 +262,6 @@ pub fn plan(class: &ItemClass, Styles { style, ex_style }: Styles, Surroundings 
         ItemClass::Named(_) if bar::progress_class(&class) => bar::plan(Styles { style, ex_style }, Surroundings { blank, comctl32, version6 }),
         ItemClass::ListBox | ItemClass::ScrollBar | ItemClass::Named(_) => scrollbar::plan(&class, Styles { style, ex_style }),
     }
-}
-
-/// 種類 `kind` のコントロールの、テンプレートから求めた大きさ `size` (`cx`, `cy`) を作った後の大きさにする。
-///
-/// # 契約
-/// - 後: 横の刻んだ線は (`cx` - 2, 2)、縦の刻んだ線は (2, `cy` - 2)、他はそのまま (Windows 実機 guest/dialog.golden の edge) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_control_etched_size)
-#[must_use]
-pub const fn created_size(kind: &Kind, size: Size<i32>) -> Size<i32> {
-    let Size { width: cx, height: cy } = size;
-    match kind {
-        Kind::EtchedStatic { vertical: false } => Size { width: cx.saturating_sub(ETCHED_THICKNESS), height: ETCHED_THICKNESS },
-        Kind::EtchedStatic { vertical: true } => Size { width: ETCHED_THICKNESS, height: cy.saturating_sub(ETCHED_THICKNESS) },
-        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => size,
-    }
-}
-
-/// コンボボックスの中の Edit の様式。
-///
-/// # 契約
-/// - 後: WS_CHILD | WS_VISIBLE | ES_COMBO | ES_NOHIDESEL、コンボボックスが CBS_AUTOHSCROLL なら ES_AUTOHSCROLL も (Windows 実機 guest/dialog.golden の inner) @test(sake::guests dialog::the_default_host_matches_windows)
-#[must_use]
-pub const fn combo_edit_style(combo_style: u32) -> u32 {
-    if combo_style & CBS_AUTOHSCROLL != 0 { COMBO_EDIT_STYLE | ES_AUTOHSCROLL } else { COMBO_EDIT_STYLE }
 }
 
 /// WM_DESTROY。
@@ -309,6 +284,12 @@ pub(super) const WM_GETFONT: u32 = 0x0031;
 const WM_NCDESTROY: u32 = 0x0082;
 /// WM_GETDLGCODE。
 pub(super) const WM_GETDLGCODE: u32 = 0x0087;
+/// STM_SETICON。
+const STM_SETICON: u32 = 0x0170;
+/// STM_GETICON。
+const STM_GETICON: u32 = 0x0171;
+/// SS_ICON。
+const SS_ICON: u32 = 0x0003;
 /// STM_SETIMAGE。
 const STM_SETIMAGE: u32 = 0x0172;
 /// STM_GETIMAGE。
@@ -360,7 +341,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
                 handle
             }
         }
-        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => handle,
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => handle,
     };
     // 文字を運ぶメッセージの文字種はウィンドウのもの (W 版のダイアログの中のコントロールは UTF-16。guest/dlgtextw.golden)。
     let encoding = ctx.dll().encoding(handle).ok_or(state("コントロールの文字種が無い"))?;
@@ -369,10 +350,14 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
     }
     match message.0 {
         WM_SETTEXT => {
+            // アイコンの Static の文字を替えたときの絵は測っていない。
+            if matches!(kind, Kind::IconStatic { .. }) {
+                return Err(unsupported(API, User32Case::UnmeasuredStaticImage));
+            }
             if matches!(kind, Kind::Edit { multiline: true, .. }) {
                 return Err(unsupported(API, User32Case::EditSetText));
             }
-            let shown = super::family::shown(ctx.dll(), handle);
+            let shown = ctx.dll().windows.shown(handle);
             let plain = ctx.dll().window(handle.0).is_some_and(|window| paint::plain_edit(&kind, window.style, window.ex_style));
             if shown && !plain && !matches!(kind, Kind::ComboBox { .. } | Kind::Edit { in_combo: true, .. } | Kind::PushButton { .. } | Kind::OwnerButton) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
@@ -425,7 +410,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         super::retrieve::WM_PAINT => paint::paint_message(ctx, handle),
         // 見えないコントロールの置き直し (プロパティシートの下のボタン) と、押しボタンの移動は、既定の処理が受ける (guest/sheetpage.golden・
         // guest/movebutton.golden)。
-        super::input::WM_WINDOWPOSCHANGING | super::input::WM_WINDOWPOSCHANGED | super::api::WM_NCCALCSIZE | super::api::WM_MOVE | super::api::WM_SIZE if matches!(kind, Kind::PushButton { .. } | Kind::OwnerButton) || !super::family::shown(ctx.dll(), handle) => {
+        super::input::WM_WINDOWPOSCHANGING | super::input::WM_WINDOWPOSCHANGED | super::api::WM_NCCALCSIZE | super::api::WM_MOVE | super::api::WM_SIZE if matches!(kind, Kind::PushButton { .. } | Kind::OwnerButton) || !ctx.dll().windows.shown(handle) => {
             super::defproc::def_window_proc_a(ctx, (hwnd, message, wparam, lparam))
         }
         // ボタンはマウスを受け、文字と組の枠は下のウィンドウへ通す (Windows 実機 guest/dxclick.golden)。
@@ -469,17 +454,21 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP if matches!(kind, Kind::Edit { .. }) => typed::mouse(ctx, handle, message.0, wparam.0, lparam.0),
         PBM_SETPOS | PBM_GETPOS if matches!(kind, Kind::Progress { .. }) => messages::progress_message(ctx, handle, message.0, wparam.0),
         number if let Kind::ThemedProgress { bar } = &kind && crate::derived::progress::handles(number) => crate::derived::progress::message(ctx, handle, **bar, [number, wparam.0, lparam.0]),
+        STM_SETICON | STM_GETICON if matches!(kind, Kind::IconStatic { .. }) => iconstatic::message(ctx, handle, message.0, wparam.0),
         STM_SETIMAGE | STM_GETIMAGE if matches!(kind, Kind::ImageStatic { .. }) => messages::static_image(ctx, handle, message.0, wparam.0, lparam.0),
         _ => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
     }
 }
 mod created;
 mod foreign;
+pub(super) mod iconstatic;
 pub(super) mod pressing;
 pub(super) mod scrollbar;
+mod framed;
 mod kind;
 mod owner;
-pub use kind::Kind;
+mod radio;
+pub use kind::{Kind, combo_edit_style, created_size};
 pub(crate) use owner::{item_bytes as owner_bytes, steps as owner_steps};
 pub(super) mod caret;
 pub(super) mod button;

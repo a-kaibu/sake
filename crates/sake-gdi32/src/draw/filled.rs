@@ -42,6 +42,8 @@ fn drawn<F: FnOnce(&mut Ctx<'_, '_, Gdi>, &Canvas, &Path) -> Result<(), End>>(ct
         Err(reply) => return Ok(reply),
     };
     let Sink::Canvas(canvas) = sink(ctx, api, dc)? else { return Err(state("取り出したパスの記録が続いている")) };
+    // パスは DC の装置の座標で記録してあるので、描く先の座標にする。
+    let path = path.displaced(canvas.target().by);
     draw(ctx, &canvas, &path)?;
     Ok(Reply::Return(TRUE))
 }

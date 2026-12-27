@@ -1,3 +1,5 @@
+use super::paint::erase;
+use sake_geom::Size;
 use super::{Band, Change, Notice, Placed, Rebar, Step, Styles, added, auto_break, child_size, client_width, framed, height, height_change, information, outer_height, outer_size, placing, rows, style, tall};
 use sake_geom::Rect;
 
@@ -107,5 +109,33 @@ proptest::proptest! {
         bar.bands.push(Band { child: 1, style: 0x100, width: least, wanted: least.wrapping_add(more), height: 22 });
         proptest::prop_assert_eq!(bar.wanting(), more > 0);
         proptest::prop_assert_eq!(bar.fits(width), more == 0 || width <= least.wrapping_add(more));
+    }
+}
+
+#[test]
+fn the_ground_is_painted_first() {
+    let one = Placed { row: 0, band: Rect { left: 0, top: 0, right: 40, bottom: 22 }, child: Rect { left: 0, top: 0, right: 36, bottom: 22 } };
+    let client = Size { width: 100, height: 22 };
+    let fills = erase(&[one], client, false).unwrap();
+    assert_eq!(fills.first().map(|fill| fill.rect), Some(Rect { left: 0, top: 0, right: 100, bottom: 22 }));
+    assert_eq!(erase(&[], client, false), None);
+}
+
+proptest::proptest! {
+    /// どの置き方でも、塗るものはクライアントの幅を越えず、縦は行の下の線の 2 行までに収まる。
+    #[test]
+    fn the_ground_stays_inside(width in 100i32..900, sizes in proptest::collection::vec((10i32..80, 16i32..30), 1..5), version6 in proptest::bool::ANY) {
+        let mut bar = Rebar { version6, ..Rebar::default() };
+        for (own, tall) in sizes {
+            bar.bands.push(Band { child: 1, style: 0x100, width: own, wanted: own, height: tall });
+        }
+        let placed = bar.place(width);
+        let bottom = height(&placed);
+        let client = Size { width, height: bottom };
+        if let Some(fills) = erase(&placed, client, version6) {
+            for fill in fills {
+                proptest::prop_assert!(fill.rect.right <= width.saturating_add(4) && fill.rect.bottom <= bottom.saturating_add(2));
+            }
+        }
     }
 }

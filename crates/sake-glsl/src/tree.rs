@@ -20,6 +20,10 @@ pub(crate) enum Storage {
     Attribute,
     /// `varying`
     Varying,
+    /// 修飾子の無い大域の変数。
+    Private,
+    /// `const`
+    Constant,
 }
 
 /// 変数。
@@ -27,6 +31,8 @@ pub(crate) enum Storage {
 pub(crate) struct Variable {
     pub(crate) name: Vec<u8>,
     pub(crate) kind: Kind,
+    /// 配列なら要素の数。
+    pub(crate) length: Option<u16>,
 }
 
 /// 大域の変数。
@@ -34,6 +40,8 @@ pub(crate) struct Variable {
 pub(crate) struct Global {
     pub(crate) storage: Storage,
     pub(crate) variable: Variable,
+    /// 修飾子の無い変数と `const` の初めの値 (定数式)。
+    pub(crate) value: Option<Expr>,
 }
 
 /// 式の中身。
@@ -55,6 +63,8 @@ pub(crate) enum Node {
     Componentwise(Vec<Expr>),
     /// 成分の取り出し。`xyzw` で書く。
     Pick(Box<Expr>, String),
+    /// HLSL での名前の配列の要素。
+    Element(String, Box<Expr>),
     /// 単項の `-`。
     Negate(Box<Expr>),
     /// 単項の `!`。
@@ -108,6 +118,8 @@ pub(crate) struct Function {
 pub(crate) enum Statement {
     /// HLSL での名前の変数の宣言。値を書かなければ 0 にする (言語では不定)。
     Declare(String, Kind, Option<Expr>),
+    /// HLSL での名前の配列の宣言。全ての要素を 0 にする (言語では不定)。
+    Array(String, Kind, u16),
     /// 代入。左辺は HLSL での書き方。
     Assign(String, Expr),
     /// `return`

@@ -6,7 +6,13 @@
 use sake_num::{Absent, OrAbsent as _};
 
 mod float;
+mod log;
 mod mac_roman;
+mod spec;
+
+use spec::{Flags, Length, Reader, Spec, spec};
+
+pub use log::without_errno;
 
 /// 書く長さの上限。これより長い欄は扱わない。
 pub const LIMIT: usize = 1 << 20;
@@ -63,157 +69,6 @@ impl Formatted {
         pieces.extend(self.bytes.get(at..).absent_default(Absent::PastEnd).chunks(PIECE));
         pieces
     }
-}
-
-/// 指定の旗。
-#[derive(Clone, Copy, Debug, Default)]
-struct Flags {
-    left: bool,
-    plus: bool,
-    space: bool,
-    alternate: bool,
-    zero: bool,
-}
-
-/// 長さの指定の、読む幅 (ビット)。
-#[derive(Clone, Copy, Debug)]
-enum Length {
-    Char,
-    Short,
-    Int,
-    Long,
-}
-
-impl Length {
-    const fn bits(self) -> u32 {
-        match self {
-            Length::Char => 8,
-            Length::Short => 16,
-            Length::Int => 32,
-            Length::Long => 64,
-        }
-    }
-
-    /// 下の `bits` ビット。
-    const fn unsigned(self, value: u64) -> u64 {
-        let shift = 64_u32.saturating_sub(self.bits());
-        value.wrapping_shl(shift).wrapping_shr(shift)
-    }
-
-    /// 下の `bits` ビットを符号の有る数として読んだ値。
-    const fn signed(self, value: u64) -> i64 {
-        let shift = 64_u32.saturating_sub(self.bits());
-        value.wrapping_shl(shift).cast_signed().wrapping_shr(shift)
-    }
-}
-
-/// 一つの指定。
-struct Spec {
-    flags: Flags,
-    width: usize,
-    precision: Option<usize>,
-    length: Length,
-    /// `%` と変換の文字の間に何も無い。
-    bare: bool,
-    /// 幅か精度を引数から取る (`*`)。
-    starred: bool,
-}
-
-/// 書式の文字の読み口。
-struct Reader<'a> {
-    format: &'a [u8],
-    at: usize,
-}
-
-impl Reader<'_> {
-    fn peek(&self) -> Option<u8> {
-        self.format.get(self.at).copied()
-    }
-
-    fn take(&mut self) -> Option<u8> {
-        let byte = self.peek()?;
-        self.at = self.at.saturating_add(1);
-        Some(byte)
-    }
-
-    fn eat(&mut self, byte: u8) -> bool {
-        let found = self.peek() == Some(byte);
-        if found {
-            self.at = self.at.saturating_add(1);
-        }
-        found
-    }
-
-    fn number(&mut self) -> Result<usize, Unformatted> {
-        let mut value = 0_usize;
-        while let Some(digit @ b'0'..=b'9') = self.peek() {
-            self.at = self.at.saturating_add(1);
-            value = value.saturating_mul(10).saturating_add(usize::from(digit.saturating_sub(b'0')));
-            if value > LIMIT {
-                return Err(Unformatted::Long);
-            }
-        }
-        Ok(value)
-    }
-}
-
-/// `*` の引数 (int)。
-fn star<A: Arguments>(arguments: &mut A) -> Result<i64, Unformatted> {
-    Ok(Length::Int.signed(arguments.integer().ok_or(Unformatted::Argument)?))
-}
-
-fn size(value: u64) -> Result<usize, Unformatted> {
-    usize::try_from(value).ok().filter(|value| *value <= LIMIT).ok_or(Unformatted::Long)
-}
-
-/// `%` の後ろの、変換の文字の前まで。
-fn spec<A: Arguments>(reader: &mut Reader<'_>, arguments: &mut A) -> Result<Spec, Unformatted> {
-    let mut flags = Flags::default();
-    let start = reader.at;
-    loop {
-        match reader.peek() {
-            Some(b'-') => flags.left = true,
-            Some(b'+') => flags.plus = true,
-            Some(b' ') => flags.space = true,
-            Some(b'#') => flags.alternate = true,
-            Some(b'0') => flags.zero = true,
-            _ => break,
-        }
-        reader.at = reader.at.saturating_add(1);
-    }
-    let width = if reader.eat(b'*') {
-        // (負の幅は左寄せ)
-        let given = star(arguments)?;
-        flags.left |= given < 0;
-        size(given.unsigned_abs())?
-    } else {
-        reader.number()?
-    };
-    let precision = if reader.eat(b'.') {
-        if reader.eat(b'*') {
-            // (負の精度は無いのと同じ)
-            let given = star(arguments)?;
-            u64::try_from(given).ok().map(size).transpose()?
-        } else {
-            Some(reader.number()?)
-        }
-    } else {
-        None
-    };
-    let length = if reader.eat(b'h') {
-        if reader.eat(b'h') { Length::Char } else { Length::Short }
-    } else if reader.eat(b'l') {
-        // (`l` も `ll` も 64 ビット)
-        reader.eat(b'l');
-        Length::Long
-    } else if reader.eat(b'z') || reader.eat(b'j') || reader.eat(b't') || reader.eat(b'q') {
-        Length::Long
-    } else {
-        Length::Int
-    };
-    let bare = reader.at == start;
-    let starred = reader.format.get(start..reader.at).is_some_and(|written| written.contains(&b'*'));
-    Ok(Spec { flags, width, precision, length, bare, starred })
 }
 
 /// 欄一つ: 符号などの前置きと本体を、幅まで詰めて足す。`zeros` なら前置きと本体の間を 0 で詰める。

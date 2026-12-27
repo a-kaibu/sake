@@ -8,10 +8,10 @@ mod capabilities;
 use self::capabilities::{wave_out_get_dev_caps_a, wave_out_get_dev_caps_w};
 mod messages;
 use self::messages::wave_out_message;
-use sake_save::Save;
 use sake::end::End;
 use sake::guest::{Va, le_bytes};
 use sake::run::Speakers;
+use sake_winmm_core::wave::open::Route;
 use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{Number, WaveOut};
@@ -40,8 +40,6 @@ const MMSYSERR_INVALHANDLE: u32 = 5;
 const MMSYSERR_NODRIVER: u32 = 6;
 const MMSYSERR_NOTSUPPORTED: u32 = 8;
 const MMSYSERR_INVALPARAM: u32 = 11;
-/// WAVE_MAPPER。
-const WAVE_MAPPER: u32 = 0xFFFF_FFFF;
 /// WAVEOUTCAPSA と WAVEOUTCAPSW の大きさ。
 const ANSI_LEN: u32 = 52;
 const WIDE_LEN: u32 = 84;
@@ -54,16 +52,6 @@ const FORMATS: u32 = 0x000F_FFFF;
 const CHANNELS: u32 = 2;
 const SUPPORT: u32 = 0x0000_002E;
 
-/// 音を出す先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(super) enum Route {
-    /// 番号 0 の仮想の装置。
-    Device,
-    /// WAVE_MAPPER。
-    Mapper,
-}
-
 /// 音を出す先の説明のうち、先ごとに違う欄。
 struct Caps {
     /// wMid と wPid。
@@ -74,40 +62,14 @@ struct Caps {
     pname: &'static str,
 }
 
-impl Route {
-    /// 番号の先。
-    ///
-    /// # 契約
-    /// - 拒む: 0 と WAVE_MAPPER の他の番号なら `None`
-    /// - 後: 0 は仮想の装置、WAVE_MAPPER は [`Route::Mapper`] @kani(wave_routes)
-    pub(super) const fn of(id: u32) -> Option<Route> {
-        match id {
-            0 => Some(Route::Device),
-            WAVE_MAPPER => Some(Route::Mapper),
-            _ => None,
-        }
-    }
-
-    /// 先の番号。
-    ///
-    /// # 契約
-    /// - 後: [`Route::of`] で同じ先に戻る番号 @kani(wave_routes)
-    const fn id(self) -> u32 {
-        match self {
-            Route::Device => 0,
-            Route::Mapper => WAVE_MAPPER,
-        }
-    }
-
-    /// 先の説明。
-    ///
-    /// # 契約
-    /// - 後: Windows の仮想の装置か Microsoft Sound Mapper の説明 @test(sake::guests waveinfo::the_default_host_matches_windows)
-    const fn caps(self) -> Caps {
-        match self {
-            Route::Device => Caps { ids: 0x0064_0001, version: 0x0A00, pname: "Speakers (Scream (WDM))" },
-            Route::Mapper => Caps { ids: 0x0002_0001, version: 0x0500, pname: "Microsoft Sound Mapper" },
-        }
+/// 先の説明。
+///
+/// # 契約
+/// - 後: Windows の仮想の装置か Microsoft Sound Mapper の説明 @test(sake::guests waveinfo::the_default_host_matches_windows)
+const fn caps_of(route: Route) -> Caps {
+    match route {
+        Route::Device => Caps { ids: 0x0064_0001, version: 0x0A00, pname: "Speakers (Scream (WDM))" },
+        Route::Mapper => Caps { ids: 0x0002_0001, version: 0x0500, pname: "Microsoft Sound Mapper" },
     }
 }
 

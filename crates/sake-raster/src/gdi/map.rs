@@ -88,6 +88,17 @@ impl Mapping {
     /// 作った DC の写像: MM_TEXT、GM_COMPATIBLE、伸幅 1、原点 0、単位の世界の変換。
     pub const INITIAL: Mapping = Mapping { mode: Mode::Text, graphics: Graphics::Compatible, window_ext: (1, 1), viewport_ext: (1, 1), window_org: (0, 0), viewport_org: (0, 0), world: IDENTITY, warm: false, worn: false, unsettled: false };
 
+    /// 装置の座標を `by` だけずらした写像 (子のウィンドウの DC が親の面へ描くとき)。
+    ///
+    /// # 契約
+    /// - 後: どの点の写り先も、元の写り先に `by` を足した点 @test(a_displaced_map_moves_every_point)
+    #[must_use]
+    pub const fn displaced(mut self, by: Point<i32>) -> Mapping {
+        let (x, y) = self.viewport_org;
+        self.viewport_org = (x.wrapping_add(by.x), y.wrapping_add(by.y));
+        self
+    }
+
     /// マッピングモード。
     #[must_use]
     pub const fn mode(&self) -> Mode {
@@ -221,5 +232,7 @@ impl Mapping {
     }
 }
 
+#[cfg(test)]
+mod displaced;
 #[cfg(test)]
 mod tests;

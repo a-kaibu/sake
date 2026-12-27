@@ -985,6 +985,7 @@ dependencies = [
  "sake-core",
  "sake-cpu",
  "sake-crt",
+ "sake-dnsapi-core",
  "sake-dst",
  "sake-dst-windows",
  "sake-float",
@@ -1492,6 +1493,22 @@ dependencies = [
  "sake-user32",
  "sake-usp10-core",
  "sake-uxtheme-core",
+]
+
+[[package]]
+name = "sake-dnsapi-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake-core",
+ "sake-kernel32-core",
+ "sake-net-core",
+ "sake-num",
+ "sake-ordered",
+ "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -2561,6 +2578,7 @@ dependencies = [
  "sake-advapi32-core",
  "sake-cabinet-core",
  "sake-crypt32-core",
+ "sake-dnsapi-core",
  "sake-imagehlp-core",
  "sake-kernel32",
  "sake-kernel32-core",
@@ -2775,6 +2793,7 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-tablegen",
+ "sake-text",
  "sake-win64",
  "sake-winapi",
 ]
@@ -2831,7 +2850,13 @@ name = "sake-version-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
+ "sake-core",
+ "sake-kernel32-core",
+ "sake-ordered",
+ "sake-shell32-core",
+ "sake-winapi",
 ]
 
 [[package]]

@@ -1,10 +1,13 @@
 //! 装置と装置の文脈の仮想関数の表。
 
+use crate::d2d1::draw::blit::draw_image;
+use crate::d2d1::brush::stops::create_in_context as context_stop_collection;
+use crate::d2d1::brush::bitmap::create_in_context as context_bitmap_brush;
 use crate::d2d1::brush::bitmap::create_bitmap_brush;
 use crate::d2d1::brush::radial::create_radial_gradient_brush;
 use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::text::{draw_described_glyph_run, draw_glyph_run};
-use crate::d2d1::wic::create_from_wic;
+use crate::d2d1::wic::{create_from_wic, create_in_context};
 use crate::d2d1::bitmap::create_bitmap;
 use crate::d2d1::brush::{create_gradient_stop_collection, create_linear_gradient_brush, create_solid_color_brush};
 use crate::d2d1::context::{create_device_context, get_device, get_primitive_blend, get_rendering_controls, get_target, get_unit_mode, set_primitive_blend, set_unit_mode};
@@ -83,15 +86,15 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetMaximumBitmapSize", get_maximum_bitmap_size)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::IsSupported", is_supported)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmap1", create_own)),
-        Slot::Missing("ID2D1DeviceContext::CreateBitmapFromWicBitmap"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapFromWicBitmap", create_in_context)),
         Slot::Missing("ID2D1DeviceContext::CreateColorContext"),
         Slot::Missing("ID2D1DeviceContext::CreateColorContextFromFilename"),
         Slot::Missing("ID2D1DeviceContext::CreateColorContextFromWicColorContext"),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapFromDxgiSurface", create_from_surface)),
         Slot::Missing("ID2D1DeviceContext::CreateEffect"),
-        Slot::Missing("ID2D1DeviceContext::CreateGradientStopCollection"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateGradientStopCollection", context_stop_collection)),
         Slot::Missing("ID2D1DeviceContext::CreateImageBrush"),
-        Slot::Missing("ID2D1DeviceContext::CreateBitmapBrush"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapBrush", context_bitmap_brush)),
         Slot::Missing("ID2D1DeviceContext::CreateCommandList"),
         Slot::Missing("ID2D1DeviceContext::IsDxgiFormatSupported"),
         Slot::Missing("ID2D1DeviceContext::IsBufferPrecisionSupported"),
@@ -108,7 +111,7 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetUnitMode", set_unit_mode)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetUnitMode", get_unit_mode)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawGlyphRun", draw_described_glyph_run)),
-        Slot::Missing("ID2D1DeviceContext::DrawImage"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawImage", draw_image)),
         Slot::Missing("ID2D1DeviceContext::DrawGdiMetafile"),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawBitmap", draw_interpolated_bitmap)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::PushLayer", push_layer)),

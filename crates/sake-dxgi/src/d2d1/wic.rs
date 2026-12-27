@@ -6,8 +6,11 @@
 //! - GetPixelFormat の後、参照を二つ増やし、インターフェイスを二つ尋ねて参照を返し、IWICBitmap ともう一つを尋ねてから、大きさを聞く。
 //! - 源が IWICBitmap を答えれば CopyPixels を呼ばず、Lock した画素を写す (GetDataPointer、GetStride、IWICBitmap の Release、ロックの Release の順)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_d2d1_core::Refused;
-use sake_d2d1_core::wic::Source;
+use sake_d2d1_core::wic::{self as calls, Source};
+use super::cases::D2d1Case;
+use sake::win::api::unsupported;
 use sake_save::Save;
 use sake_vector::form::Format;
 use sake_vector::image::Image;
@@ -96,6 +99,8 @@ pub struct Job {
     pub(super) asked: [u32; 2],
     /// 一インチの点の数。
     pub(super) dots: [Real; 2],
+    /// 装置の文脈で作るなら D2D1_BITMAP_OPTIONS。
+    pub(super) options: Option<u32>,
 }
 
 /// 源の形式から決まった、作るビットマップ。
@@ -220,11 +225,51 @@ pub(super) fn create_from_wic(ctx: &mut Ctx<'_, '_, D2d1>, (this, source, proper
             Err(raised) => return Ok(raised),
         }
     };
-    // 記述が無ければ 96、点の数がどちらも 0 の記述は描画先の点の数。
-    let default = if properties.get() == 0 { [DPI; 2] } else { dots_of_target };
-    let Some(dots) = sake_vector::form::dots(reals([across, down]), default) else {
-        return refused(ctx, API, out, Refused::Argument);
+    let described = (properties.get() != 0).then_some([across, down]);
+    let job = Job { target: this.0, source: source.get(), out: out.get(), asked: [format, alpha], dots: dots_of_target, options: None };
+    ask_format(ctx, API, job, described)
+}
+
+/// 点の数を決めて、源の形式を聞く。`job.dots` は描画先の点の数、`described` は記述の点の数で、記述が無ければ `None`。
+///
+/// # 契約
+/// - 後: 記述が無ければ 96、点の数がどちらも 0 の記述は描画先の点の数。誤った点の数は NULL を書いた E_INVALIDARG @test(sake::guests d2dwic::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 源を呼ぶ
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Job, Option<[u32; 2]>) -> Result<Reply, End>)]
+fn ask_format(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, job: Job, described: Option<[u32; 2]>) -> Result<Reply, End> {
+    let default = if described.is_none() { [DPI; 2] } else { job.dots };
+    let across_down = described.absent(Absent::Omitted, [0; 2]);
+    let Some(dots) = sake_vector::form::dots(reals(across_down), default) else {
+        return refused(ctx, api, Va::new(job.out), Refused::Argument);
     };
-    let job = Job { target: this.0, source: source.get(), out: out.get(), asked: [format, alpha], dots };
-    asked(ctx, job.source, GET_PIXEL_FORMAT, vec![Arg::Block(vec![0; 16])], Step::Format(job))
+    asked(ctx, job.source, GET_PIXEL_FORMAT, vec![Arg::Block(vec![0; 16])], Step::Format(Job { dots, ..job }))
+}
+
+/// ID2D1DeviceContext::CreateBitmapFromWicBitmap (1.1)。記述は形式、透け、点の数、選択肢、色の文脈の六語。
+///
+/// # 契約
+/// - 拒む: 描画先のポインタでないか、NULL の出力先か、測っていない選択肢か色の文脈なら `End`
+/// - 後: 作れない選択肢か点の数の誤りは NULL を書いた E_INVALIDARG。他は源の形式を聞き、作ったビットマップは選択肢を持つ @test(sake::guests d2dwic::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 記述を読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_in_context(ctx: &mut Ctx<'_, '_, D2d1>, (this, source, properties, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
+    const API: &str = "ID2D1DeviceContext::CreateBitmapFromWicBitmap";
+    let dots_of_target = target(ctx.dll(), API, this.0)?.dots;
+    given(API, &[out])?;
+    let [format, alpha, across, down, options, colors] = if properties.get() == 0 {
+        [0; 6]
+    } else {
+        match ctx.read_or_raise::<[u32; 6]>(properties)? {
+            Ok(words) => words,
+            Err(raised) => return Ok(raised),
+        }
+    };
+    match calls::options(calls::Asked { options, colors }) {
+        calls::Options::Made => {}
+        calls::Options::Invalid => return refused(ctx, API, out, Refused::Argument),
+        calls::Options::Unmeasured => return Err(unsupported(API, D2d1Case::UnmeasuredOptions)),
+    }
+    let described = (properties.get() != 0).then_some([across, down]);
+    let job = Job { target: this.0, source: source.get(), out: out.get(), asked: [format, alpha], dots: dots_of_target, options: Some(options) };
+    ask_format(ctx, API, job, described)
 }

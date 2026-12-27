@@ -102,6 +102,7 @@ fn find(state: &mut Asking<'_>, request: u32, info: u32, buffer: Va, index: u32,
             STATUS_TEXT => fixed(&head.reason),
             RAW => fixed(&[head.raw(b"\0").as_slice(), b"\0"].concat()),
             RAW_CRLF => fixed(&[head.raw(b"\r\n").as_slice(), b"\r\n"].concat()),
+            METHOD => fixed(verb),
             _ => named(state, code, buffer, (&head.headers.clone(), index), kind),
         };
     }

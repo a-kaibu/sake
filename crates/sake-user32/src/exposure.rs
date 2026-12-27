@@ -43,7 +43,7 @@ fn renew(user: &mut User, hwnd: Hwnd, region: &Region) -> Result<bool, End> {
 /// - 後: それぞれの、`region` と重なる所が更新の領域にあり、重なるゲストのクラスのものは枠も描き直す @test(sake::guests childseen::the_default_host_matches_windows)
 /// - 失敗: 変えうる user — 子孫の一つが無いと分かる
 fn renew_tree(user: &mut User, hwnd: Hwnd, region: &Region) -> Result<(), End> {
-    let inner = super::family::visible_descendants(user, hwnd);
+    let inner = user.windows.visible_descendants(hwnd);
     for hwnd in core::iter::once(hwnd).chain(inner) {
         if renew(user, hwnd, region)? && let Some(window) = user.windows.get(&hwnd) && let Some(paint) = user.paints.get_mut(hwnd) {
             let frames = framed(window, user.roles.of(hwnd));
@@ -91,7 +91,7 @@ pub(super) fn uncovered(user: &mut User, hwnd: Hwnd, rect: Rect) -> Result<(), E
         return Ok(());
     }
     let region = Region::rect(local(rect, Point { x: 0, y: 0 }));
-    for child in super::family::visible_descendants(user, hwnd) {
+    for child in user.windows.visible_descendants(hwnd) {
         renew_tree(user, child, &region)?;
     }
     Ok(())
@@ -104,7 +104,7 @@ pub(super) fn uncovered(user: &mut User, hwnd: Hwnd, rect: Rect) -> Result<(), E
 /// - 後: それぞれの見える所が更新の領域にあって消去を求め、ゲストのクラスのものは枠も描き直す @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
 pub(super) fn appeared(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     user.invalidate_family(hwnd).ok_or(state("見せる子が無い"))?;
-    let inner = super::family::visible_descendants(user, hwnd);
+    let inner = user.windows.visible_descendants(hwnd);
     for hwnd in core::iter::once(hwnd).chain(inner) {
         let dirty = user.dirty(hwnd);
         if let Some(window) = user.windows.get(&hwnd) && let Some(paint) = user.paints.get_mut(hwnd) {

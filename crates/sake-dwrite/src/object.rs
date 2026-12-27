@@ -1,6 +1,8 @@
 //! DirectWrite のオブジェクトの種類と面。参照の数は [`sake::win::ole32::shared::SharedObjects`] が数える。
 
 use sake_save::Save;
+pub(super) use sake_dwrite_core::collections::Model;
+pub(super) use sake_dwrite_core::giving::Home;
 use super::fonts::{FaceKey, FamilyRow, FontRow, Look, Texts};
 use super::format::Format;
 use super::layout::state::Layout;
@@ -23,15 +25,6 @@ pub(super) enum Face {
     Reference,
 }
 
-/// 家族と一覧と書体の置き場所: 持っている集まりと家族のポインタ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Home {
-    /// 書体の集まり。
-    pub(super) collection: u32,
-    /// 書体の家族。
-    pub(super) family: u32,
-}
-
 /// 書体の実体。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct FontFace {
@@ -52,15 +45,6 @@ pub(super) struct Lent {
     pub(super) base: u32,
     /// 大きさ。
     pub(super) size: u32,
-}
-
-/// 家族の分け方 (DWRITE_FONT_FAMILY_MODEL)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Model {
-    /// 活字の家族 (TYPOGRAPHIC)。
-    Typographic,
-    /// 太さ・幅・傾き (WEIGHT_STRETCH_STYLE)。
-    Shapes,
 }
 
 /// システムの書体の集まりの求め方: 同じ工場で同じ求め方の集まりは、生きている間は一つを分け合う (guest/dwcollect.golden)。

@@ -8,6 +8,7 @@
 //!   チェックボックスなら最後のエラーを変えず、押しボタンなら描いた後で 0 にする。
 //! - 親へ送るとき、Static の DC は WM_SETFONT のフォントを選んであり、ボタンの DC はまだシステムのフォント (ボタンは答えの後で選ぶ)。
 
+use super::framed::framed;
 use super::look::Reach;
 use sake_geom::{Point, Size};
 use sake_save::Save;
@@ -32,7 +33,6 @@ use super::super::syscolor::{Color, rgb, system_color};
 use super::super::{Hwnd, Role, Window};
 use super::look::{self, Label, Look, Paints, Shown};
 use super::{Control, Kind, PBS_SMOOTH, SS_NOPREFIX, kind, statics};
-use sake_user32_core::frames::{Painted, Shade, painted};
 
 /// 絵を描く処理の名前 (止めたときの文)。
 pub(super) const API: &str = "コントロールの描画";
@@ -73,36 +73,12 @@ const fn asks(kind: &Kind, style: u32, ex_style: u32) -> Result<(u32, &'static [
         Kind::GroupBox | Kind::TextStatic | Kind::MessageText if disabled => Err(User32Case::DisabledControlPaint),
         Kind::PushButton { .. } => Ok((WM_CTLCOLORBTN, &[Part::Whole])),
         Kind::OwnerButton => Ok((WM_CTLCOLORBTN, &[])),
-        Kind::CheckBox { .. } | Kind::GroupBox | Kind::TextStatic | Kind::MessageText | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } => Ok((WM_CTLCOLORSTATIC, &[Part::Whole])),
+        Kind::CheckBox { .. } | Kind::GroupBox | Kind::TextStatic | Kind::MessageText | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } => Ok((WM_CTLCOLORSTATIC, &[Part::Whole])),
         Kind::ComboBox { .. } => Ok((field, &[Part::Whole])),
         Kind::Edit { in_combo, multiline, .. } => if (*in_combo && !*multiline) || plain_edit(kind, style, ex_style) { Ok((field, &[Part::Back, Part::Text])) } else { Err(User32Case::UnmeasuredControlFace) },
         Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } => Ok((WM_CTLCOLORSTATIC, &[])),
         Kind::FrameStatic if framed(style).is_some() => Ok((WM_CTLCOLORSTATIC, &[Part::Whole])),
         Kind::FrameStatic | Kind::ScrollBar { .. } => Err(User32Case::VisibleControlRepaint),
-    }
-}
-
-/// 濃さ `shade` の色。
-///
-/// # 契約
-/// - 後: 黒は三次元の濃い影、灰は影、白はウィンドウの色 (Windows 実機 guest/ctlframe.golden) @test(sake::guests ctlframe::the_default_host_matches_windows)
-const fn shaded(shade: Shade) -> Color {
-    match shade {
-        Shade::Black => Color::DarkShadow3d,
-        Shade::Gray => Color::Shadow3d,
-        Shade::White => Color::Window,
-    }
-}
-
-/// 矩形か枠の固定文の様式 `style` の描き方。SS_ETCHEDFRAME は `None`。
-///
-/// # 契約
-/// - 後: 黒は三次元の濃い影、灰は影、白はウィンドウの色 (Windows 実機 guest/ctlframe.golden) @test(sake::guests ctlframe::the_default_host_matches_windows)
-const fn framed(style: u32) -> Option<Look> {
-    match painted(style) {
-        Some(Painted::Rect(shade)) => Some(Look::Filled(shaded(shade))),
-        Some(Painted::Frame(shade)) => Some(Look::Outlined(shaded(shade))),
-        None => None,
     }
 }
 
@@ -124,7 +100,8 @@ pub(super) fn color_steps(user: &User, hwnd: Hwnd, update: bool) -> Result<Vec<S
     if state.kind == Kind::OwnerButton {
         steps.push(Step::Owner { hwnd, action: super::owner::ENTIRE, update });
     }
-    if matches!(state.kind, Kind::EtchedStatic { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. }) {
+    let sunken_icon = matches!(state.kind, Kind::IconStatic { .. }) && window.ex_style & super::WS_EX_STATICEDGE != 0;
+    if sunken_icon || matches!(state.kind, Kind::EtchedStatic { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. }) {
         steps.push(Step::Quiet(hwnd));
     }
     Ok(steps)
@@ -180,7 +157,7 @@ pub(crate) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> 
             super::caret::covered(ctx.dll_mut(), hwnd);
             super::caret::light(ctx, hwnd)?;
         }
-        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::ThemedProgress { .. } | Kind::ScrollBar { .. } => {}
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::ThemedProgress { .. } | Kind::ScrollBar { .. } => {}
     }
     super::super::needs::present(ctx, hwnd);
     Ok(())
@@ -196,7 +173,7 @@ pub(crate) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> 
 pub(crate) fn paint_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let thread = ctx.at().thread;
     let (window, state) = control(ctx.dll(), hwnd)?;
-    let (state_kind, style, ex_style) = (state.kind.clone(), window.style, window.ex_style);
+    let (state_kind, style, ex_style, blank) = (state.kind.clone(), window.style, window.ex_style, window.text.units().is_empty());
     let erases = ctx.dll().paints.get(hwnd).is_some_and(|paint| paint.erase) && matches!(state.kind, Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. });
     let erase = Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) };
     let mut steps: Vec<Step> = crate::child::unframed_step(ctx, hwnd)?.into_iter().collect();
@@ -208,7 +185,7 @@ pub(crate) fn paint_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<R
         if !super::caret::holds(ctx.dll(), thread, hwnd) {
             steps.insert(0, Step::Error(WinError::ACCESS_DENIED));
         }
-    } else {
+    } else if !(blank && state_kind.is_radio()) {
         steps.push(Step::Succeed);
     }
     seq::run(ctx, thread, steps, Done::Value(0))
@@ -220,7 +197,7 @@ pub(crate) fn paint_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<R
 /// - 拒む: [`color_steps`] の拒むもの
 /// - 後: 見えていれば色を問うて描く段 (押しボタンは最後のエラーを 0 にする段も。更新の領域は残る)、他は空 @test(sake::guests ctlpaint::the_default_host_matches_windows)
 pub(crate) fn repaint_steps(user: &User, hwnd: Hwnd) -> Result<Vec<Step>, End> {
-    if !family::shown(user, hwnd) {
+    if !user.windows.shown(hwnd) {
         return Ok(Vec::new());
     }
     let mut steps = color_steps(user, hwnd, false)?;
@@ -240,7 +217,7 @@ pub(crate) fn control_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool) 
     let (_, state) = control(ctx.dll(), hwnd)?;
     let font = match state.kind {
         Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox => 0,
-        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => state.font,
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => state.font,
     };
     selected_dc(ctx, hwnd, update, font)
 }
@@ -291,7 +268,7 @@ pub(crate) const fn leads(code_page: sake::run::CodePage, byte: u8) -> bool {
 }
 
 /// 文字の無い絵。
-const BLANK: Label = Label { text: Vec::new(), size: TextSize { width: 0, height: 0, ascent: 0 }, underline: None };
+pub(super) const BLANK: Label = Label { text: Vec::new(), size: TextSize { width: 0, height: 0, ascent: 0 }, underline: None };
 
 /// Edit `hwnd` の文字の左と右の余白 (画素)。コンボボックスの中は左の余白だけを測った。
 ///
@@ -306,7 +283,7 @@ pub(super) fn margins(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(i32, i32),
         Kind::Edit { in_combo: false, .. } if state.font == 0 => Ok((0, 0)),
         Kind::Edit { in_combo: false, .. } => needs::borderless_edit_margins(ctx, font).map_err(refuse),
         Kind::Edit { in_combo: true, .. } => needs::edit_margin(ctx, font).map(|left| (left, 0)).map_err(refuse),
-        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => Err(sake::win::state("余白を問うコントロールが Edit でない")),
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => Err(sake::win::state("余白を問うコントロールが Edit でない")),
     }
 }
 
@@ -379,6 +356,9 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
         return Err(refuse(User32Case::ControlColorChanged));
     }
     let brush = if push { face } else { brush };
+    if let Kind::IconStatic { icon } = kind {
+        return super::iconstatic::paint(ctx, hwnd, dc, Hgdi(brush), icon);
+    }
     needs::select_font(ctx, dc, font);
     let enabled = style & family::WS_DISABLED == 0;
     let room = (i64::from(width), i64::from(height));
@@ -392,7 +372,7 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
             (from, to) => enabled && focused && (from == to || (from == 0 && u32::try_from(units) == Ok(to))),
         },
         Kind::ImageStatic { image } => *image != 0,
-        Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::TextStatic | Kind::MessageText | Kind::EtchedStatic { .. } => true,
+        Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::TextStatic | Kind::MessageText | Kind::EtchedStatic { .. } | Kind::IconStatic { .. } => true,
         Kind::FrameStatic => framed(style).is_some(),
         Kind::OwnerButton | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => false,
     };
@@ -402,13 +382,13 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
     let shown_kind = kind.clone();
     let (look, label) = match kind {
         Kind::PushButton { default } => (Look::Push { default, shown: Shown { checked: None, pressed, focused }, enabled }, label(ctx, dc, &words, true, (room.0, room.1.saturating_sub(1)))?),
-        Kind::CheckBox { checked, .. } => {
-            if room.1 < look::BOX || (focused && words.is_empty()) {
+        Kind::CheckBox { checked, mark, .. } => {
+            if room.1 < look::BOX || (focused && words.is_empty() && mark == sake_user32_core::look::Mark::Tick) {
                 return Err(refuse(User32Case::UnmeasuredControlFace));
             }
             let left = if words.is_empty() { 0 } else { look::check_text(needs::text_size(ctx, dc, b"0")?.width) };
             let across = room.0.saturating_sub(left).saturating_sub(i64::from(focused));
-            (Look::Check { shown: Shown { checked: Some(checked), pressed, focused }, enabled, left }, label(ctx, dc, &words, true, (across, room.1.saturating_sub(1)))?)
+            (Look::Check { mark, shown: Shown { checked: Some(checked), pressed, focused }, enabled, left }, label(ctx, dc, &words, true, (across, room.1.saturating_sub(1)))?)
         }
         Kind::GroupBox => (Look::Group, label(ctx, dc, &words, true, (room.0.saturating_sub(look::GROUP_TEXT), room.1))?),
         Kind::TextStatic => {
@@ -432,7 +412,7 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
             }
         },
         Kind::FrameStatic => (framed(style).ok_or(refuse(User32Case::UnmeasuredControlFace))?, BLANK),
-        Kind::OwnerButton | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => return Err(refuse(User32Case::UnmeasuredControlFace)),
+        Kind::OwnerButton | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } | Kind::IconStatic { .. } => return Err(refuse(User32Case::UnmeasuredControlFace)),
     };
     let paints = Paints { brush: Hgdi(brush), text: rgb(Color::WindowText) };
     if part == Part::Line {

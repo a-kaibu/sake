@@ -20,6 +20,7 @@ pub mod key;
 pub mod lsa;
 pub mod marshal;
 pub mod pieces;
+pub mod perf;
 pub mod private_key;
 pub mod privilege;
 pub mod public_key;

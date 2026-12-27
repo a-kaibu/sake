@@ -1,0 +1,241 @@
+//! IDirect3D と頂点バッファ・テクスチャ・ビューポートなどの表。
+
+use super::super::ask::{query_interface, query_interface_child, query_interface_surface};
+use super::super::refs::add_ref;
+use super::super::cover::release;
+use super::super::d3d::{create_device, create_vertex_buffer, create_vertex_buffer_early, process_vertices_early, enum_devices, enum_devices_early, find_device, enum_zbuffer_formats, enum_zbuffer_formats_early, evict_managed_textures, optimize, vb_lock, vb_unlock, vb_get_desc, process_vertices, process_vertices_strided};
+use super::super::d3d::backdrop::{get_background_depth, get_background_depth2, set_background_depth, set_background_depth2};
+use super::super::d3d::transform_vertices::{light_elements, transform_vertices};
+use super::super::d3d::matter::{create_light, create_material, get_d3d_light, get_d3d_material, get_material_handle, query_interface_material, set_d3d_light, set_d3d_material};
+use super::super::d3d::view::{add_light, create_viewport, delete_light, get_background, get_viewport as get_d3d_viewport, get_viewport2, next_light, set_background, query_interface_part, set_viewport as set_d3d_viewport, set_viewport2};
+use super::super::d3d::early_draw::{clear2_viewport, clear_viewport};
+use super::super::tex::{load_texture, get_texture_handle};
+use super::super::d3d::execute::{get_execute_data, lock_execute_buffer, set_execute_data, unlock_execute_buffer};
+use super::super::d3d::early::{create_device_second, create_device_third};
+use sake::win::api::api;
+use sake::win::ole32::com::{Interface, Slot};
+
+/// IDirect3D7。DirectDraw7 のオブジェクトに QueryInterface で得る Direct3D 7 のインターフェイス。
+pub static IDIRECT3D7: Interface = Interface {
+    module: sake::win::api::Dll::Ddraw,
+    name: "IDirect3D7",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3D7::QueryInterface", query_interface)),
+        Slot::Api(api!(Ddraw, "IDirect3D7::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3D7::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirect3D7::EnumDevices", enum_devices)),
+        Slot::Api(api!(Ddraw, "IDirect3D7::CreateDevice", create_device)),
+        Slot::Api(api!(Ddraw, "IDirect3D7::CreateVertexBuffer", create_vertex_buffer)),
+        Slot::Api(api!(Ddraw, "IDirect3D7::EnumZBufferFormats", enum_zbuffer_formats)),
+        Slot::Api(api!(Ddraw, "IDirect3D7::EvictManagedTextures", evict_managed_textures)),
+    ],
+};
+
+/// IDirect3DVertexBuffer。IDirect3D3::CreateVertexBuffer で作る頂点バッファ。
+pub static IDIRECT3DVERTEXBUFFER: Interface = Interface {
+    module: sake::win::api::Dll::Ddraw,
+    name: "IDirect3DVertexBuffer",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::QueryInterface", query_interface_child)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::Lock", vb_lock)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::Unlock", vb_unlock)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::ProcessVertices", process_vertices_early)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::GetVertexBufferDesc", vb_get_desc)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::Optimize", optimize)),
+    ],
+};
+
+/// IDirect3DVertexBuffer7。CreateVertexBuffer で作る頂点バッファ。
+pub static IDIRECT3DVERTEXBUFFER7: Interface = Interface {
+    module: sake::win::api::Dll::Ddraw,
+    name: "IDirect3DVertexBuffer7",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::QueryInterface", query_interface_child)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::Lock", vb_lock)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::Unlock", vb_unlock)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::ProcessVertices", process_vertices)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::GetVertexBufferDesc", vb_get_desc)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::Optimize", optimize)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::ProcessVerticesStrided", process_vertices_strided)),
+    ],
+};
+
+/// IDirect3D。DirectDrawCreate の DirectDraw から得る、Direct3D 1〜3 の入口。
+pub static IDIRECT3D: Interface = Interface {
+    module: sake::win::api::Dll::Ddraw,
+    name: "IDirect3D",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3D::QueryInterface", query_interface)),
+        Slot::Api(api!(Ddraw, "IDirect3D::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3D::Release", release)),
+        Slot::Missing("IDirect3D::Initialize"),
+        Slot::Api(api!(Ddraw, "IDirect3D::EnumDevices", enum_devices_early)),
+        Slot::Missing("IDirect3D::CreateLight"),
+        Slot::Missing("IDirect3D::CreateMaterial"),
+        Slot::Api(api!(Ddraw, "IDirect3D::CreateViewport", create_viewport)),
+        Slot::Api(api!(Ddraw, "IDirect3D::FindDevice", find_device)),
+    ],
+};
+
+/// IDirect3D2。Direct3D 5 の入口。
+pub static IDIRECT3D2: Interface = Interface {
+    module: sake::win::api::Dll::Ddraw,
+    name: "IDirect3D2",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3D2::QueryInterface", query_interface)),
+        Slot::Api(api!(Ddraw, "IDirect3D2::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3D2::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirect3D2::EnumDevices", enum_devices_early)),
+        Slot::Api(api!(Ddraw, "IDirect3D2::CreateLight", create_light)),
+        Slot::Api(api!(Ddraw, "IDirect3D2::CreateMaterial", create_material)),
+        Slot::Api(api!(Ddraw, "IDirect3D2::CreateViewport", create_viewport)),
+        Slot::Api(api!(Ddraw, "IDirect3D2::FindDevice", find_device)),
+        Slot::Api(api!(Ddraw, "IDirect3D2::CreateDevice", create_device_second)),
+    ],
+};
+
+/// IDirect3D3。Direct3D 6 の入口。
+pub static IDIRECT3D3: Interface = Interface {
+    module: sake::win::api::Dll::Ddraw,
+    name: "IDirect3D3",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3D3::QueryInterface", query_interface)),
+        Slot::Api(api!(Ddraw, "IDirect3D3::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3D3::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirect3D3::EnumDevices", enum_devices_early)),
+        Slot::Api(api!(Ddraw, "IDirect3D3::CreateLight", create_light)),
+        Slot::Api(api!(Ddraw, "IDirect3D3::CreateMaterial", create_material)),
+        Slot::Api(api!(Ddraw, "IDirect3D3::CreateViewport", create_viewport)),
+        Slot::Api(api!(Ddraw, "IDirect3D3::FindDevice", find_device)),
+        Slot::Api(api!(Ddraw, "IDirect3D3::CreateDevice", create_device_third)),
+        Slot::Api(api!(Ddraw, "IDirect3D3::CreateVertexBuffer", create_vertex_buffer_early)),
+        Slot::Api(api!(Ddraw, "IDirect3D3::EnumZBufferFormats", enum_zbuffer_formats_early)),
+        Slot::Missing("IDirect3D3::EvictManagedTextures"),
+    ],
+};
+
+/// IDirect3DTexture。面から得る、Direct3D 1〜3 のテクスチャ。
+pub static IDIRECT3DTEXTURE: Interface = Interface {
+    module: sake::win::api::Dll::Ddraw,
+    name: "IDirect3DTexture",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3DTexture::QueryInterface", query_interface_surface)),
+        Slot::Api(api!(Ddraw, "IDirect3DTexture::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3DTexture::Release", release)),
+        Slot::Missing("IDirect3DTexture::Initialize"),
+        Slot::Missing("IDirect3DTexture::GetHandle"),
+        Slot::Missing("IDirect3DTexture::PaletteChanged"),
+        Slot::Missing("IDirect3DTexture::Load"),
+        Slot::Missing("IDirect3DTexture::Unload"),
+    ],
+};
+
+/// IDirect3DTexture2。Direct3D 5 と 6 のテクスチャ。
+pub static IDIRECT3DTEXTURE2: Interface = Interface {
+    module: sake::win::api::Dll::Ddraw,
+    name: "IDirect3DTexture2",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3DTexture2::QueryInterface", query_interface_surface)),
+        Slot::Api(api!(Ddraw, "IDirect3DTexture2::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3DTexture2::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirect3DTexture2::GetHandle", get_texture_handle)),
+        Slot::Missing("IDirect3DTexture2::PaletteChanged"),
+        Slot::Api(api!(Ddraw, "IDirect3DTexture2::Load", load_texture)),
+    ],
+};
+
+/// IDirect3DExecuteBuffer。
+pub static IDIRECT3DEXECUTEBUFFER: Interface = Interface {
+    module: sake::win::api::Dll::Ddraw,
+    name: "IDirect3DExecuteBuffer",
+    slots: &[
+        Slot::Missing("IDirect3DExecuteBuffer::QueryInterface"),
+        Slot::Api(api!(Ddraw, "IDirect3DExecuteBuffer::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3DExecuteBuffer::Release", release)),
+        Slot::Missing("IDirect3DExecuteBuffer::Initialize"),
+        Slot::Api(api!(Ddraw, "IDirect3DExecuteBuffer::Lock", lock_execute_buffer)),
+        Slot::Api(api!(Ddraw, "IDirect3DExecuteBuffer::Unlock", unlock_execute_buffer)),
+        Slot::Api(api!(Ddraw, "IDirect3DExecuteBuffer::SetExecuteData", set_execute_data)),
+        Slot::Api(api!(Ddraw, "IDirect3DExecuteBuffer::GetExecuteData", get_execute_data)),
+        Slot::Missing("IDirect3DExecuteBuffer::Validate"),
+        Slot::Missing("IDirect3DExecuteBuffer::Optimize"),
+    ],
+};
+
+/// IDirect3DViewport3。IDirect3DViewport と IDirect3DViewport2 の並びはこの表の頭と同じなので、どの版にもこの表を渡す。
+pub static IDIRECT3DVIEWPORT3: Interface = Interface {
+    module: sake::win::api::Dll::Ddraw,
+    name: "IDirect3DViewport3",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::QueryInterface", query_interface_part)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::Release", release)),
+        Slot::Missing("IDirect3DViewport3::Initialize"),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetViewport", get_d3d_viewport)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetViewport", set_d3d_viewport)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::TransformVertices", transform_vertices)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::LightElements", light_elements)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetBackground", set_background)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetBackground", get_background)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetBackgroundDepth", set_background_depth)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetBackgroundDepth", get_background_depth)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::Clear", clear_viewport)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::AddLight", add_light)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::DeleteLight", delete_light)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::NextLight", next_light)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetViewport2", get_viewport2)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetViewport2", set_viewport2)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetBackgroundDepth2", set_background_depth2)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetBackgroundDepth2", get_background_depth2)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::Clear2", clear2_viewport)),
+    ],
+};
+
+/// IDirect3DMaterial3。IDirect3DMaterial2 も同じ並び。
+pub static IDIRECT3DMATERIAL3: Interface = Interface {
+    module: sake::win::api::Dll::Ddraw,
+    name: "IDirect3DMaterial3",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial3::QueryInterface", query_interface_material)),
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial3::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial3::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial3::SetMaterial", set_d3d_material)),
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial3::GetMaterial", get_d3d_material)),
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial3::GetHandle", get_material_handle)),
+    ],
+};
+
+/// IDirect3DMaterial。
+pub static IDIRECT3DMATERIAL: Interface = Interface {
+    module: sake::win::api::Dll::Ddraw,
+    name: "IDirect3DMaterial",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial::QueryInterface", query_interface_material)),
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial::Release", release)),
+        Slot::Missing("IDirect3DMaterial::Initialize"),
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial::SetMaterial", set_d3d_material)),
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial::GetMaterial", get_d3d_material)),
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial::GetHandle", get_material_handle)),
+        Slot::Missing("IDirect3DMaterial::Reserve"),
+        Slot::Missing("IDirect3DMaterial::Unreserve"),
+    ],
+};
+
+/// IDirect3DLight。
+pub static IDIRECT3DLIGHT: Interface = Interface {
+    module: sake::win::api::Dll::Ddraw,
+    name: "IDirect3DLight",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3DLight::QueryInterface", query_interface_part)),
+        Slot::Api(api!(Ddraw, "IDirect3DLight::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3DLight::Release", release)),
+        Slot::Missing("IDirect3DLight::Initialize"),
+        Slot::Api(api!(Ddraw, "IDirect3DLight::SetLight", set_d3d_light)),
+        Slot::Api(api!(Ddraw, "IDirect3DLight::GetLight", get_d3d_light)),
+    ],
+};

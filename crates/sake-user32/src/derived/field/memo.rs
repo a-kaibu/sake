@@ -35,7 +35,7 @@ use super::super::super::retrieve::{WM_NCHITTEST, WM_PAINT};
 use super::super::super::seq::{self, Done, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
 use super::super::super::syscolor::{Color, rgb};
 use super::super::super::wintext::{WM_GETTEXT, WM_GETTEXTLENGTH};
-use super::super::super::{Hwnd, Point, Rect, family, needs, scroll};
+use super::super::super::{Hwnd, Point, Rect, needs, scroll};
 use super::super::bar;
 use super::super::ink::{self, area};
 use super::super::rich::{EM_GETMODIFY, EM_LIMITTEXT, EM_SETMODIFY};
@@ -153,7 +153,7 @@ fn insert(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, text: u32) -> R
         Ok(added) => added,
         Err(reply) => return Ok(reply),
     };
-    if family::shown(ctx.dll(), hwnd) || field.from != field.selected || added.is_empty() {
+    if ctx.dll().windows.shown(hwnd) || field.from != field.selected || added.is_empty() {
         return Err(unmeasured());
     }
     let added = super::super::super::wintext::title(ctx, &added)?;
@@ -291,7 +291,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, [me
             rewrite(ctx, hwnd, field, Wide::default())?;
             Ok(Reply::Return(TRUE))
         }
-        WM_SIZE if !family::shown(ctx.dll(), hwnd) => Ok(Reply::Return(TRUE)),
+        WM_SIZE if !ctx.dll().windows.shown(hwnd) => Ok(Reply::Return(TRUE)),
         WM_SETFONT => super::dress(ctx, hwnd, field, wparam),
         WM_SETTEXT => {
             match super::super::super::control::messages::control_text(ctx, API, lparam)? {

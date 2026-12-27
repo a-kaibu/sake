@@ -23,7 +23,8 @@ use super::super::seq::{self, Done, Effect, Hold, Send, Step, WM_KILLFOCUS, WM_S
 use super::super::accel::WM_COMMAND;
 use super::super::input::{WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE};
 use super::super::{Hwnd, Role};
-use super::{BS_DEFPUSHBUTTON, Control, Kind};
+use super::{BS_DEFPUSHBUTTON, Control, Kind, radio};
+use sake_user32_core::look::Mark;
 
 /// BM_GETCHECK。
 pub(super) const BM_GETCHECK: u32 = 0x00F0;
@@ -117,8 +118,15 @@ fn release_steps(user: &User, hwnd: Hwnd, kind: &Kind, pressed: bool) -> Result<
     let mut steps = Vec::new();
     if pressed {
         steps.push(Step::tell(hwnd, Words { message: BM_SETSTATE, wparam: 0, lparam: 0 }));
-        if let Kind::CheckBox { automatic: true, checked } = kind {
-            steps.push(Step::tell(hwnd, Words { message: BM_SETCHECK, wparam: u32::from(!*checked), lparam: 0 }));
+        if let Kind::CheckBox { automatic: true, checked, mark } = kind {
+            let next = match mark {
+                Mark::Tick => !*checked,
+                Mark::Dot => true,
+            };
+            steps.push(Step::tell(hwnd, Words { message: BM_SETCHECK, wparam: u32::from(next), lparam: 0 }));
+            if *mark == Mark::Dot {
+                steps.extend(radio::others(user, parent, hwnd)?.into_iter().map(|other| Step::tell(other, Words { message: BM_SETCHECK, wparam: 0, lparam: 0 })));
+            }
         }
     }
     steps.push(Step::Effect(Effect::Release(hwnd)));
@@ -141,7 +149,7 @@ fn restyle(user: &mut User, hwnd: Hwnd, style: u32, redraw: bool) -> Result<Vec<
         return Err(unsupported(API, User32Case::UnmeasuredButtonStyle));
     }
     set_default(user, hwnd, style == BS_DEFPUSHBUTTON)?;
-    let steps = if redraw && family::shown(user, hwnd) { vec![Step::Effect(Effect::Redraw { hwnd, erase: true })] } else { Vec::new() };
+    let steps = if redraw && user.windows.shown(hwnd) { vec![Step::Effect(Effect::Redraw { hwnd, erase: true })] } else { Vec::new() };
     Ok(steps)
 }
 
@@ -156,14 +164,14 @@ fn input_steps(user: &User, hwnd: Hwnd, message: u32, (wparam, lparam): (u32, u3
     if message == WM_MOUSEMOVE {
         return Ok(if hold == Some(Hold::Mouse) { vec![Step::tell(hwnd, Words { message: BM_SETSTATE, wparam: u32::from(inside), lparam: 0 })] } else { Vec::new() });
     }
-    if !family::shown(user, hwnd) {
+    if !user.windows.shown(hwnd) {
         return Err(unsupported(API, User32Case::HiddenButtonClick));
     }
     let disabled = user.window(hwnd.0).is_some_and(|window| window.style & family::WS_DISABLED != 0);
     if disabled || user.desktop.capture.is_some_and(|other| other != hwnd) {
         return Err(unsupported(API, User32Case::DisabledButtonPress));
     }
-    let press = |hold: Hold, down: bool| vec![Step::Focus(hwnd), Step::Effect(Effect::Capture { hwnd, hold }), Step::tell(hwnd, Words { message: BM_SETSTATE, wparam: u32::from(down), lparam: 0 })];
+    let press = |hold: Hold, down: bool| vec![Step::Effect(Effect::Capture { hwnd, hold }), Step::Focus(hwnd), Step::tell(hwnd, Words { message: BM_SETSTATE, wparam: u32::from(down), lparam: 0 })];
     match (message, hold, wparam == VK_SPACE) {
         (WM_LBUTTONDOWN | WM_LBUTTONDBLCLK, None, _) => Ok(press(Hold::Mouse, inside)),
         (WM_KEYDOWN, None, true) => Ok(press(Hold::Key, true)),
@@ -184,13 +192,16 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, (wp
     let (kind, pressed, hold) = button(ctx.dll(), hwnd)?;
     let checked = match kind {
         Kind::CheckBox { checked, .. } => Some(checked),
-        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => None,
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => None,
     };
     let steps = match message {
         BM_GETCHECK => return Ok(Reply::Return(u32::from(checked == Some(true)))),
         BM_SETCHECK => {
             if wparam > BST_CHECKED {
                 return Err(unsupported(API, User32Case::IndeterminateCheck));
+            }
+            if matches!(kind, Kind::CheckBox { mark: Mark::Dot, .. }) {
+                radio::tab_stop(ctx.dll_mut(), hwnd, wparam == BST_CHECKED)?;
             }
             match checked {
                 Some(old) if old != (wparam == BST_CHECKED) => vec![Step::Effect(Effect::Toggle(hwnd)), Step::Repaint(hwnd)],
@@ -205,7 +216,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, (wp
             let next = wparam != 0;
             if next == pressed {
                 // 形が変わらなければ、押しボタンも最後のエラーを変えずに描き直す (guest/dlgspy.golden の quit.down の WM_MOUSEMOVE)。
-                if kind == Kind::OwnerButton { super::owner::repaint(ctx.dll(), hwnd, &kind, super::owner::SELECT) } else if family::shown(ctx.dll(), hwnd) { super::paint::color_steps(ctx.dll(), hwnd, false)? } else { Vec::new() }
+                if kind == Kind::OwnerButton { super::owner::repaint(ctx.dll(), hwnd, &kind, super::owner::SELECT) } else if ctx.dll().windows.shown(hwnd) { super::paint::color_steps(ctx.dll(), hwnd, false)? } else { Vec::new() }
             } else {
                 let mut steps = vec![Step::Effect(Effect::Press { hwnd, pressed: next })];
                 steps.extend(super::owner::repaint(ctx.dll(), hwnd, &kind, super::owner::SELECT));
@@ -213,16 +224,22 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, (wp
             }
         }
         BM_SETSTYLE => restyle(ctx.dll_mut(), hwnd, wparam & 0xFFFF, lparam != 0)?,
-        WM_SETFOCUS => super::owner::repaint(ctx.dll(), hwnd, &kind, super::owner::FOCUS),
+        WM_SETFOCUS => {
+            let mut steps = super::owner::repaint(ctx.dll(), hwnd, &kind, super::owner::FOCUS);
+            if hold.is_none() && matches!(kind, Kind::CheckBox { mark: Mark::Dot, checked: false, .. }) {
+                steps.push(radio::clicked(ctx.dll(), hwnd)?);
+            }
+            steps
+        }
         WM_KILLFOCUS => {
             let mut steps = super::owner::repaint(ctx.dll(), hwnd, &kind, super::owner::FOCUS);
-            if family::shown(ctx.dll(), hwnd) {
+            if ctx.dll().windows.shown(hwnd) {
                 steps.push(Step::Effect(Effect::Redraw { hwnd, erase: false }));
             }
             steps
         }
         BM_CLICK => {
-            if !family::shown(ctx.dll(), hwnd) {
+            if !ctx.dll().windows.shown(hwnd) {
                 return Err(unsupported(API, User32Case::HiddenButtonClick));
             }
             vec![Step::tell(hwnd, Words { message: WM_LBUTTONDOWN, wparam: 0, lparam: 0 }), Step::tell(hwnd, Words { message: WM_LBUTTONUP, wparam: 0, lparam: 0 })]

@@ -15,6 +15,8 @@ struct Named {
     text: String,
     kind: Kind,
     writable: bool,
+    /// 配列なら要素の数。
+    length: Option<u16>,
 }
 
 /// 利用者の名前の、HLSL での書き方。
@@ -51,9 +53,12 @@ impl Parser {
     /// 名前の指す値。
     fn named(&mut self, name: &[u8]) -> Result<Named, Refused> {
         let vertex = self.shader.stage == Stage::Vertex;
-        let found = |text: &str, kind, writable| Ok(Named { text: text.to_owned(), kind, writable });
+        let found = |text: &str, kind, writable| Ok(Named { text: text.to_owned(), kind, writable, length: None });
         match name {
             b"gl_Position" if vertex => return found("o.gl_Position", Kind::Vec4, true),
+            // 他の段の出力は無い。
+            b"gl_Position" => return Err(Refused::Invalid),
+            b"gl_FragColor" if vertex => return Err(Refused::Invalid),
             b"gl_FragColor" if !vertex => return found("o_color", Kind::Vec4, true),
             b"gl_Vertex" if vertex => return found("i.gl_Vertex", Kind::Vec4, false),
             b"gl_Color" if vertex => {
@@ -67,7 +72,7 @@ impl Parser {
             _ => {}
         }
         if let Some(local) = self.locals.iter().rev().find(|local| local.variable.name == name) {
-            return Ok(Named { text: local.text.clone(), kind: local.variable.kind, writable: !local.constant });
+            return Ok(Named { text: local.text.clone(), kind: local.variable.kind, writable: !local.constant, length: local.variable.length });
         }
         let global = self.shader.globals.iter().find(|global| global.variable.name == name).ok_or(Refused::Name)?;
         let kind = global.variable.kind;
@@ -76,23 +81,33 @@ impl Parser {
             Storage::Attribute => (spelled("i.a_", name), false),
             Storage::Varying if vertex => (spelled("o.v_", name), true),
             Storage::Varying => (spelled("i.v_", name), false),
+            Storage::Private => (spelled("g_", name), true),
+            Storage::Constant => (spelled("g_", name), false),
         };
-        Ok(Named { text, kind, writable })
+        Ok(Named { text, kind, writable, length: global.variable.length })
     }
 
     /// 代入の左辺。`word` はもう取った名前。
     pub(crate) fn target(&mut self, word: &[u8]) -> Result<(String, Kind), Refused> {
+        // `gl_FragCoord` には、どの段でも書けない。
+        if word == b"gl_FragCoord" {
+            return Err(Refused::Invalid);
+        }
         let named = self.named(word)?;
         if !named.writable {
             return Err(Refused::Invalid);
         }
+        let text = match named.length {
+            Some(length) => self.place(named.text, named.kind, length)?,
+            None => named.text,
+        };
         if !self.eat(b".") {
-            return Ok((named.text, named.kind));
+            return Ok((text, named.kind));
         }
         let picked = swizzle(&self.word()?, named.kind.components()).ok_or(Refused::Invalid)?;
         let twice = picked.chars().enumerate().any(|(at, one)| picked.chars().skip(at.saturating_add(1)).any(|other| other == one));
         let kind = Kind::of_components(picked.len()).filter(|_| !twice && named.kind.is_vector()).ok_or(Refused::Invalid)?;
-        Ok((format!("{}.{picked}", named.text), kind))
+        Ok((format!("{text}.{picked}"), kind))
     }
 
     /// 利用者の変数の隠していない組み込み関数の呼び出しか。
@@ -130,10 +145,16 @@ impl Parser {
         if self.calls_builtin(word) {
             return self.invocation(word, depth);
         }
+        let call = matches!(self.peek(), Some(Token::Mark(mark)) if mark == b"(");
         match self.named(word) {
-            Ok(named) => Ok(Expr { node: Node::Name(named.text), kind: named.kind }),
-            // 組み込みの変数は `gl_` で始まるので、呼び出しでない他の宣言の無い名前は、必ず誤り。
-            Err(Refused::Name) if self.declares_later(word) || !(word.starts_with(b"gl_") || matches!(self.peek(), Some(Token::Mark(mark)) if mark == b"(")) => Err(Refused::Invalid),
+            Ok(named) => match named.length {
+                Some(length) => self.indexed(named.text, named.kind, length, depth),
+                None => Ok(Expr { node: Node::Name(named.text), kind: named.kind }),
+            },
+            Err(Refused::Name) if self.declares_later(word) => Err(Refused::Invalid),
+            // 組み込みの変数は `gl_` で始まり、関数と型は言語の名前だけなので、他の宣言の無い名前は必ず誤り。
+            Err(Refused::Name) if call && !self.exists_unread(word) => Err(Refused::Invalid),
+            Err(Refused::Name) if !call && !word.starts_with(b"gl_") => Err(Refused::Invalid),
             Err(refused) => Err(refused),
         }
     }

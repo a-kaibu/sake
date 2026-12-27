@@ -1,5 +1,13 @@
 //! 転送: Blt・BltFast と塗りつぶし、主面への転送。旗と DDBLTFX から仕事を決める [`plan`] は `sake-ddraw-core` にあり、面とメモリは [`blt`] が扱う。
 
+mod band;
+mod clip;
+mod host;
+use band::read_origin;
+use clip::{Clip, clip_of, read_fx, ends};
+use host::{Sent, refused, hand_over};
+pub(super) use band::{Band, read_band, read_surface_band, write_band};
+
 use sake_num::{Absent, OrAbsent as _};
 use sake_ddraw_core::blt::{Asked, DDBLTFAST_DESTCOLORKEY, DDBLTFAST_SRCCOLORKEY, Onto, Paint, SourceKey, Work, fast_key, needs_fx, plan};
 use sake::win::args::{ComObject, Flags, Pixel};
@@ -28,148 +36,12 @@ const REFUSED: u32 = 0x2000_0000;
 const DDBLTFAST_DONOTWAIT: u32 = 0x20;
 const DDERR_EXCEPTION: u32 = 0x8876_0037;
 
-/// 面の矩形の行の帯をゲストのメモリから読む: 帯の先頭の番地、帯の並び、帯の中の矩形、内容。
-pub(super) struct Band {
-    /// 帯を読んだ面。書き戻すと、主面なら画面に見せる。
-    surface: u32,
-    addr: u32,
-    pub(super) plane: Plane,
-    pub(super) rect: Rect,
-    pub(super) bytes: Vec<u8>,
-}
-
-/// 矩形の行の帯の番地・並び・帯の中へ動かした矩形と、その画素のバイト列。
-pub(super) fn read_band(process: ProcessId, env: &mut Env<'_>, api: &'static str, (id, surface): (u32, &Surface), rect: Rect) -> Result<Band, End> {
-    let pixels = pixels_of(surface, api)?;
-    let top = u32::try_from(rect.top).map_err(|_| state("帯の上"))?;
-    let bottom = u32::try_from(rect.bottom).map_err(|_| state("帯の下"))?;
-    let (addr, plane) = surface.plane.band_from(pixels, top..bottom).ok_or(state("面の外の帯"))?;
-    let Ok(bytes) = abi::read_vec(process, env, Va::new(addr), host_len(plane.bytes())).or_fault()? else {
-        return Err(state("面の画素を読めない"));
-    };
-    Ok(Band { surface: id, addr, plane, rect: rect.moved_back(Point { x: 0, y: rect.top }).ok_or(state("帯の中の矩形"))?, bytes })
-}
-
-/// 面 `id` の矩形の行の帯を読む ([`read_band`] を自分の状態とゲストのメモリを同時に借りて呼ぶ)。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, Rect) -> Result<Band, End>)]
-pub(super) fn read_surface_band(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, id: u32, rect: Rect) -> Result<Band, End> {
-    let process = ctx.process();
-    let (ddraw, _, env) = ctx.parts();
-    read_band(process, env, api, (id, surface(ddraw, api, id)?), rect)
-}
-
-/// 帯のバイト列をその番地へ書き、排他の協調レベルの主面なら画面に見せる。
-pub(super) fn write_band(ctx: &mut Ctx<'_, '_, Ddraw>, band: &Band) -> Result<(), End> {
-    if abi::write_bytes(ctx.process(), ctx.env(), Va::new(band.addr), &band.bytes).or_fault()?.is_err() {
-        return Err(state("面の画素へ書けない"));
-    }
-    present(ctx, band.surface)
-}
-
-/// 転送元の矩形の帯と、そのすぐ前の 3 バイト。
-struct Origin {
-    band: Band,
-    lead: [u8; 3],
-}
-
-impl Origin {
-    /// 転送に渡す形。
-    fn source(&self) -> Source<'_> {
-        Source { bytes: &self.band.bytes, plane: self.band.plane, lead: self.lead }
-    }
-}
-
-/// 転送元の面 `id` の、転送の読む画素を読む。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, Transfer) -> Result<Origin, End>)]
-fn read_origin(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, id: u32, transfer: Transfer) -> Result<Origin, End> {
-    let band = read_surface_band(ctx, api, id, transfer.from)?;
-    let mut lead = [0u8; 3];
-    if transfer.within.extra > 0 && transfer.from.top > 0 {
-        let at = band.addr.checked_sub(3).ok_or(state("帯の前の番地"))?;
-        lead.copy_from_slice(&read_in(ctx, api, at, 3)?);
-    }
-    Ok(Origin { band, lead })
-}
-
 /// 転送に使えない面か: Lock しているか、DC を開いている (実機: 転送元でも転送先でも DDERR_SURFACEBUSY — dddc.golden の dc-blt、kikizake ddlock の lockedblt)。
 ///
 /// # 契約
 /// - 後: Lock か DC が残っていれば真 @test(sake::guests dddc::the_default_host_matches_windows)
 const fn busy(surface: &Surface) -> bool {
     !surface.locks.is_empty() || surface.dc.is_some()
-}
-
-/// 転送先に付けたクリッパの矩形。
-enum Clip {
-    /// クリッパが無い。
-    Free,
-    /// 主面。クリッパのウィンドウで切るので、画面の外へ出る矩形も受ける (guest/ddclipfree.golden の beyond・outside)。
-    Window,
-    /// リストを決めていないクリッパ。
-    Unlisted,
-    /// リストの矩形。
-    Listed(Vec<Rect>),
-}
-
-impl Clip {
-    /// 転送先の矩形の指定 `wanted` (無ければ `bounds` の全体)。
-    fn target(&self, plane: Plane, wanted: Option<Rect>) -> Option<Rect> {
-        let to = wanted.absent(Absent::Omitted, plane.bounds());
-        let fits = match self {
-            Clip::Listed(_) | Clip::Window => !to.is_empty(),
-            Clip::Free | Clip::Unlisted => plane.contains(to),
-        };
-        fits.then_some(to)
-    }
-
-    /// 写してよい矩形の列。
-    fn rects(&self) -> Option<&[Rect]> {
-        match self {
-            Clip::Free | Clip::Window | Clip::Unlisted => None,
-            Clip::Listed(rects) => Some(rects),
-        }
-    }
-}
-
-/// 面 `this` に付けたクリッパの矩形。
-fn clip_of(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<Clip, End> {
-    let surface = surface(ddraw, api, this)?;
-    if surface.is(DDSCAPS_PRIMARYSURFACE) && surface.backing.is_none() {
-        return Ok(Clip::Window);
-    }
-    let Some(clipper) = surface.clipper else { return Ok(Clip::Free) };
-    let Kind::Clipper(Clipper { hwnd: _, owner: _, list, pending: _ }) = kind(ddraw, api, clipper)? else { return Err(state("面のクリッパが無い")) };
-    Ok(list.as_ref().map(|list| Clip::Listed(list.rects.clone())).absent(Absent::Unset, Clip::Unlisted))
-}
-
-/// Blt の旗を見る前の DDBLTFX の誤りを確かめ、DDBLTFX を読む。
-///
-/// # 契約
-/// - 拒む: 読めない番地なら `End`。[`REFUSED`] の旗、NULL でない違う大きさの DDBLTFX、DDBLTFX の要る旗 ([`needs_fx`]) に NULL は DDERR_INVALIDPARAMS
-/// - 後: 番地の DDBLTFX。NULL なら全ての欄が 0 @test(sake::guests ddmix::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 引数を読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32) -> Result<Result<BltFx, u32>, End>)]
-fn read_fx(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, flags: u32, fx: u32) -> Result<Result<BltFx, u32>, End> {
-    if flags & REFUSED != 0 {
-        return Ok(Err(DDERR_INVALIDPARAMS));
-    }
-    if fx == 0 {
-        return Ok(if needs_fx(flags) { Err(DDERR_INVALIDPARAMS) } else { Ok(BltFx::default()) });
-    }
-    if read_word(ctx, api, fx)? != FX_LEN {
-        return Ok(Err(DDERR_INVALIDPARAMS));
-    }
-    Ok(Ok(BltFx::read(&read_in(ctx, api, fx, FX_LEN)?)?))
-}
-
-/// 転送先 `this` と転送元 `source` (NULL なら無し) の面。
-///
-/// # 契約
-/// - 拒む: NULL でない番地が面でなければ `api` の `End`
-/// - 後: 二つの面 @test(sake::guests ddunique::the_default_host_matches_windows)
-fn ends<'a>(ddraw: &'a Ddraw, api: &'static str, this: ComObject, source: ComObject) -> Result<(&'a Surface, Option<&'a Surface>), End> {
-    let target = surface(ddraw, api, this.0)?;
-    Ok((target, if source.0 == 0 { None } else { Some(surface(ddraw, api, source.0)?) }))
 }
 
 /// # 契約
@@ -243,87 +115,6 @@ fn fill(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, to: Rect, value: Paint, clip: &
         Err(refusal) => return refused(API, refusal),
     };
     paint(ctx, this, to, value, clip)?;
-    Ok(Reply::Return(DD_OK))
-}
-
-/// 確かめた矩形と効果の転送。
-#[derive(Clone, Copy)]
-struct Sent {
-    from: Rect,
-    to: Rect,
-    mirror: Mirror,
-    key: Option<u32>,
-}
-
-/// 写さない理由を API の答えにする。
-///
-/// # 契約
-/// - 拒む: 実機の答えを測れない使い方は `End`
-/// - 後: 実機の返すエラー @test(sake::guests ddblocks::the_default_host_matches_windows)
-fn refused(api: &'static str, refusal: Refusal) -> Result<Reply, End> {
-    match refusal {
-        Refusal::Answer(error) => Ok(Reply::Return(error)),
-        Refusal::Unmeasured(case) => Err(unsupported(api, case)),
-    }
-}
-
-/// 面 `source` から面 `this` へ、[`between::way`] の決めた写し方で写す。
-///
-/// # 契約
-/// - 前: 転送元の矩形は面の中にあり、転送先の矩形は空でない
-/// - 拒む: [`between::way`] の拒むエラーと使い方、ビデオメモリの写しの面 (DuplicateSurface) は E_FAIL、`copy` と `to_primary` の拒むものなら `End`
-/// - 後: Lock も DC も残らない面なら、断るときも転送先の一意さの数を一つ増やす @test(sake::guests ddunique::the_default_host_matches_windows)。主面ならクリッパのウィンドウへ、ほかなら面へ写して DD_OK @test(sake::guests ddcross::the_default_host_matches_windows) @test(sake::guests ddblocks::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, (u32, u32), Sent, &Clip) -> Result<Reply, End>)]
-fn hand_over(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, source): (u32, u32), sent: Sent, clip: &Clip) -> Result<Reply, End> {
-    let Sent { from, to, mirror, key } = sent;
-    let (target, origin) = (surface(ctx.dll(), api, this)?, surface(ctx.dll(), api, source)?);
-    let (onto, side) = (Side::of(target), Side::of(origin));
-    let ((width, height), (wide, high)) = (from.size(), to.size());
-    let fold = if this != source || from.overlap(to).is_none() || high <= height {
-        Fold::Apart
-    } else if height > 1 && (wide == width || (wide > width && width > 1)) {
-        Fold::Over
-    } else {
-        Fold::Other
-    };
-    let shape = Shape {
-        level: from.size() == to.size(),
-        whole: from == origin.plane.bounds(),
-        aligned: cornered(from) && cornered(to),
-        keyed: key.is_some(),
-        mirrored: mirror != Mirror::default(),
-        fold,
-    };
-    let window = matches!(clip, Clip::Window);
-    let way = match if window { between::window(&side, shape) } else { between::way(&onto, &side, shape) } {
-        Ok(way) => way,
-        Err(refusal) => return refused(api, refusal),
-    };
-    if lent(target) || lent(origin) {
-        return Ok(Reply::Return(E_FAIL));
-    }
-    let plain = Transfer::plain(from, to);
-    let transfer = match way {
-        Way::Units => {
-            units(ctx, api, (this, source), from, to)?;
-            return Ok(Reply::Return(DD_OK));
-        }
-        Way::Pixels => Transfer { key: key.map(|low| Key::Whole(side.format.keyed(low))), mirror, ..plain },
-        Way::Device { means, tint } => {
-            let key = match key {
-                Some(low) => Some(Key::device(side.format, onto.format, low).ok_or(state("表示装置の読まない形式のキー"))?),
-                None => None,
-            };
-            Transfer { key, means, tint, ..plain }
-        }
-        Way::Window { tint, mirrors } => Transfer { mirror: if mirrors { mirror } else { Mirror::default() }, means: Means::Window, tint, ..plain },
-        Way::Nothing => return Ok(Reply::Return(DD_OK)),
-    };
-    if window {
-        to_primary(ctx, this, source, transfer)?;
-    } else {
-        copy(ctx, api, this, source, transfer, clip)?;
-    }
     Ok(Reply::Return(DD_OK))
 }
 

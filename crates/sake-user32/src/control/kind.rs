@@ -5,7 +5,9 @@ use sake_user32_core::selection::Selection;
 use sake_user32_core::template::ItemClass;
 use super::combo::List;
 use sake::win::args::MessageNumber;
-use super::{ES_AUTOHSCROLL, Mouse, SS_NOTIFY, WS_EX_CLIENTEDGE, WS_EX_STATICEDGE};
+use sake_geom::Size;
+use sake_user32_core::look::Mark;
+use super::{CBS_AUTOHSCROLL, COMBO_EDIT_STYLE, ETCHED_THICKNESS, ES_AUTOHSCROLL, Mouse, SS_NOTIFY, WS_EX_CLIENTEDGE, WS_EX_STATICEDGE};
 use sake_user32_core::edit_frame::Frame;
 
 /// SS_LEFTNOWORDWRAP: 折り返さない固定文。
@@ -26,6 +28,11 @@ pub enum Kind {
         /// STM_SETIMAGE で替えたビットマップ (0 は無い)。
         image: u32,
     },
+    /// アイコンの Static (SS_ICON)。
+    IconStatic {
+        /// 表示するアイコンのハンドル (0 は無い)。
+        icon: u32,
+    },
     /// 刻んだ線の Static (SS_ETCHEDHORZ・SS_ETCHEDVERT)。
     EtchedStatic {
         /// 縦の線 (SS_ETCHEDVERT) か。
@@ -44,6 +51,8 @@ pub enum Kind {
         automatic: bool,
         /// 印があるか。
         checked: bool,
+        /// 印の形 (四角のチェックか、丸のラジオボタン)。
+        mark: Mark,
     },
     /// 組の枠 (BS_GROUPBOX)。
     GroupBox,
@@ -128,7 +137,7 @@ impl Kind {
             Self::PushButton { .. } | Self::CheckBox { .. } | Self::OwnerButton | Self::ScrollBar { .. } => Mouse::Takes,
             Self::TextStatic if style & SS_NOTIFY == 0 => Mouse::Through,
             Self::GroupBox | Self::MessageText => Mouse::Through,
-            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::Edit { .. } | Self::ComboBox { .. } | Self::Progress { .. } | Self::ThemedProgress { .. } | Self::RichEdit { .. } => Mouse::Unmeasured,
+            Self::TextStatic | Self::ImageStatic { .. } | Self::IconStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::Edit { .. } | Self::ComboBox { .. } | Self::Progress { .. } | Self::ThemedProgress { .. } | Self::RichEdit { .. } => Mouse::Unmeasured,
         }
     }
 
@@ -139,7 +148,7 @@ impl Kind {
     /// - 後: 像・刻んだ線・枠の Static と RICHEDIT は偽、他は真 @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows)
     #[must_use]
     pub const fn takes_font(&self) -> bool {
-        !matches!(self, Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::RichEdit { .. })
+        !matches!(self, Self::ImageStatic { .. } | Self::IconStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::RichEdit { .. })
     }
 
     /// 押せるボタン (押しボタン・チェックボックス・親の描くボタン) か。
@@ -149,6 +158,15 @@ impl Kind {
     #[must_use]
     pub const fn presses(&self) -> bool {
         matches!(self, Self::PushButton { .. } | Self::CheckBox { .. } | Self::OwnerButton)
+    }
+
+    /// ラジオボタンか。
+    ///
+    /// # 契約
+    /// - 後: 丸の印のチェックのボタンは真、他は偽 @test(sake::guests radio::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn is_radio(&self) -> bool {
+        matches!(self, Self::CheckBox { mark: Mark::Dot, .. })
     }
 
     /// WM_GETDLGCODE の答え (lParam が NULL のとき)。
@@ -161,16 +179,18 @@ impl Kind {
         const DLGC_WANTARROWS: u32 = 0x0001;
         const DLGC_WANTALLKEYS: u32 = 0x0004;
         const DLGC_HASSETSEL: u32 = 0x0008;
+        const DLGC_RADIOBUTTON: u32 = 0x0040;
         const DLGC_DEFPUSHBUTTON: u32 = 0x0010;
         const DLGC_UNDEFPUSHBUTTON: u32 = 0x0020;
         const DLGC_WANTCHARS: u32 = 0x0080;
         const DLGC_STATIC: u32 = 0x0100;
         const DLGC_BUTTON: u32 = 0x2000;
         Some(match self {
-            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::GroupBox | Self::MessageText => DLGC_STATIC,
+            Self::TextStatic | Self::ImageStatic { .. } | Self::IconStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::GroupBox | Self::MessageText => DLGC_STATIC,
             Self::PushButton { default: true } => DLGC_BUTTON | DLGC_DEFPUSHBUTTON,
             Self::PushButton { default: false } => DLGC_BUTTON | DLGC_UNDEFPUSHBUTTON,
-            Self::CheckBox { .. } | Self::OwnerButton => DLGC_BUTTON,
+            Self::CheckBox { mark: Mark::Dot, .. } => DLGC_BUTTON | DLGC_RADIOBUTTON,
+            Self::CheckBox { mark: Mark::Tick, .. } | Self::OwnerButton => DLGC_BUTTON,
             Self::Edit { multiline: true, .. } => DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS | DLGC_WANTALLKEYS,
             Self::Edit { multiline: false, .. } => DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS,
             Self::ComboBox { .. } => DLGC_WANTCHARS | DLGC_WANTARROWS,
@@ -188,6 +208,29 @@ impl Kind {
 /// - 後: 上の Edit なら真 @test(sake::guests editline::the_default_host_matches_windows)
 pub(crate) const fn plain_edit(kind: &Kind, style: u32, ex_style: u32) -> bool {
     matches!(kind, Kind::Edit { multiline: false, in_combo: false, .. }) && style & 0xFFFF & !ES_AUTOHSCROLL == 0 && ex_style & WS_EX_STATICEDGE == 0
+}
+
+/// 種類 `kind` のコントロールの、テンプレートから求めた大きさ `size` (`cx`, `cy`) を作った後の大きさにする。
+///
+/// # 契約
+/// - 後: 横の刻んだ線は (`cx` - 2, 2)、縦の刻んだ線は (2, `cy` - 2)、他はそのまま (Windows 実機 guest/dialog.golden の edge) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_control_etched_size)
+#[must_use]
+pub const fn created_size(kind: &Kind, size: Size<i32>) -> Size<i32> {
+    let Size { width: cx, height: cy } = size;
+    match kind {
+        Kind::EtchedStatic { vertical: false } => Size { width: cx.saturating_sub(ETCHED_THICKNESS), height: ETCHED_THICKNESS },
+        Kind::EtchedStatic { vertical: true } => Size { width: ETCHED_THICKNESS, height: cy.saturating_sub(ETCHED_THICKNESS) },
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => size,
+    }
+}
+
+/// コンボボックスの中の Edit の様式。
+///
+/// # 契約
+/// - 後: WS_CHILD | WS_VISIBLE | ES_COMBO | ES_NOHIDESEL、コンボボックスが CBS_AUTOHSCROLL なら ES_AUTOHSCROLL も (Windows 実機 guest/dialog.golden の inner) @test(sake::guests dialog::the_default_host_matches_windows)
+#[must_use]
+pub const fn combo_edit_style(combo_style: u32) -> u32 {
+    if combo_style & CBS_AUTOHSCROLL != 0 { COMBO_EDIT_STYLE | ES_AUTOHSCROLL } else { COMBO_EDIT_STYLE }
 }
 
 /// 名前で書いた項目のクラスを、システムのクラスの名前 (大文字と小文字を区別しない) なら番号のクラスにする。
@@ -212,4 +255,20 @@ pub(super) fn named(name: &[u16]) -> ItemClass {
     } else {
         ItemClass::Named(lower)
     }
+}
+
+/// ボタンの様式の下位 16 ビット `body` のチェックボックスかラジオボタン。
+///
+/// # 契約
+/// - 拒む: その他のボタンなら `None` @test(sake::guests radio::the_default_host_matches_windows)
+/// - 後: BS_CHECKBOX (2)・BS_AUTOCHECKBOX (3) は四角、BS_RADIOBUTTON (4)・BS_AUTORADIOBUTTON (9) は丸の印で、3 と 9 は自分で印を替える @test(sake::guests radio::the_default_host_matches_windows)
+pub(super) const fn check_button(body: u32) -> Option<Kind> {
+    let (automatic, mark) = match body {
+        2 => (false, Mark::Tick),
+        3 => (true, Mark::Tick),
+        4 => (false, Mark::Dot),
+        9 => (true, Mark::Dot),
+        _ => return None,
+    };
+    Some(Kind::CheckBox { automatic, checked: false, mark })
 }

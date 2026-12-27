@@ -5,6 +5,7 @@ use core::num::NonZeroU32;
 use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
+use sake_raster::gdi::gradient::Corner;
 use sake_raster::geom::Size;
 use sake_winapi::guest::Guest;
 use sake_winapi::step::Halt;
@@ -164,3 +165,44 @@ proptest! {
         prop_assert_eq!(out, [want.clone(), want].concat());
     }
 }
+
+fn corner(x: i32, y: i32, red: u16) -> Corner {
+    Corner { x, y, color: [0, 0, red, 0] }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(32))]
+
+    #[test]
+    fn a_flat_gradient_fills_its_rectangle((left, right) in span(), (top, bottom) in span(), under in any::<u32>(), vertical in any::<bool>()) {
+        let small = |value: i64| i32::try_from(value).expect("小さい座標");
+        let area = Area { left, top, right, bottom };
+        let corners = vec![corner(small(left), small(top), 0xFF00), corner(small(right), small(bottom), 0xFF00)];
+        let figures = Figures::Rectangles { pairs: vec![[0, 1], [0, 2]], vertical };
+        let mut canvas = canvas(0, under);
+        let to = target(&canvas, &dc(TARGET)).expect("描ける DC");
+        let clip = to.clip.intersect(area);
+        let gradient = Gradient { corners, figures, extent: area, halftone_palette: false };
+        let drawn = run(&mut canvas, |canvas, guest| gradient.draw(canvas, guest, &to, &clip, area));
+        prop_assert_eq!(drawn, Ok(true));
+        prop_assert_eq!(colors(&canvas, TARGET), expected(area, under, |_, _, _| 0x00FF_0000));
+    }
+
+    #[test]
+    fn a_flat_triangle_paints_only_its_color(size in 2i32..6, under in any::<u32>()) {
+        let corners = vec![corner(0, 0, 0xFF00), corner(size, 0, 0xFF00), corner(0, size, 0xFF00)];
+        let area = Area { left: 0, top: 0, right: size.into(), bottom: size.into() };
+        let mut canvas = canvas(0, under);
+        let to = target(&canvas, &dc(TARGET)).expect("描ける DC");
+        let gradient = Gradient { corners, figures: Figures::Triangles(vec![[0, 1, 2]]), extent: area, halftone_palette: false };
+        let drawn = run(&mut canvas, |canvas, guest| gradient.draw(canvas, guest, &to, &to.clip.intersect(area), area));
+        prop_assert_eq!(drawn, Ok(true));
+        let before = expected(area, under, |_, _, old| old);
+        let after = colors(&canvas, TARGET);
+        prop_assert!(after.iter().zip(&before).all(|(now, old)| now == old || *now == rgb(0x00FF_0000)));
+        prop_assert_eq!(after.first().copied(), Some(rgb(0x00FF_0000)));
+    }
+}
+
+mod dib;
+mod shaped;

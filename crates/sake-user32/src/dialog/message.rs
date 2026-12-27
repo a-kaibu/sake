@@ -90,7 +90,7 @@ fn is_dialog_message(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, msg
         return Ok(Reply::Return(FALSE));
     }
     let target = Hwnd(message.hwnd);
-    if message.hwnd != hwnd.0 && !super::super::family::descendants(ctx.dll(), hwnd).contains(&target) {
+    if message.hwnd != hwnd.0 && !ctx.dll().windows.descendants(hwnd).contains(&target) {
         return Ok(Reply::Return(FALSE));
     }
     if message.message == WM_TIMER && message.lparam != 0 {

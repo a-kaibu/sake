@@ -76,7 +76,7 @@ pub(crate) fn moved(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd, 
     if let Some(window) = user.windows.get_mut(hwnd) {
         window.family = Family::Child { parent, id };
     }
-    user.place(surfaces, hwnd, offset(rect, Point { x: dx, y: dy }), offset(client, Point { x: dx, y: dy })).ok_or(state("付け替えた子を置けない"))
+    user.windows.place(surfaces, hwnd, offset(rect, Point { x: dx, y: dy }), offset(client, Point { x: dx, y: dy })).ok_or(state("付け替えた子を置けない"))
 }
 
 /// SetParent。
@@ -108,7 +108,7 @@ pub(crate) fn set_parent(ctx: &mut Ctx<'_, '_, User>, (child, parent): (Hwnd, Hw
         return Err(refused());
     }
     let visible = window.style & WS_VISIBLE != 0;
-    let clear = |at: Hwnd| family::shown(user, at) && !child::clips_children(user, at) && !user.iconics.minimized(at);
+    let clear = |at: Hwnd| user.windows.shown(at) && !child::clips_children(user, at) && !user.iconics.minimized(at);
     if visible && !(clear(old) && clear(parent)) {
         return Err(refused());
     }

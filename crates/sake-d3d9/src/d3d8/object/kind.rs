@@ -1,13 +1,15 @@
 //! オブジェクトの種類が、core の表と方法に教えること。
 
 use sake::guest::Va;
-use sake_d3d9_core::common::Guid;
+use sake_d3d9_core::common::{Dirty, Guid};
+use sake_d3d9_core::d3d8::lock::{Latch, Latching};
+use sake_d3d9_core::d3d8::surfaces::Handing;
 use sake_d3d9_core::common::lives::{Refused, Remains};
 use sake_d3d9_core::common::table::{Counting, Table};
 use sake_d3d9_core::d3d8::bound::{Bindable, Binding};
 use sake_d3d9_core::d3d8::buffer::{Buffer, Buffered, INDEX_BUFFER, VERTEX_BUFFER};
 use sake_d3d9_core::d3d8::query::{Pictured, Shaped, Textured};
-use sake_d3d9_core::d3d8::image::Shape;
+use sake_d3d9_core::d3d8::image::{Area, Shape};
 use sake_d3d9_core::d3d8::device::Extent;
 use sake_d3d9_core::d3d8::fixed::{Deviced, Parts};
 use sake_d3d9_core::d3d8::resource::{Container, Described, Resource};
@@ -133,6 +135,52 @@ impl Bindable for Kind {
             Kind::Vertices(_) => Binding::Vertices,
             Kind::Indices(_) => Binding::Indices,
             Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Surface(_) | Kind::Level(_) | Kind::Volume(_) => Binding::Other,
+        }
+    }
+}
+
+impl Latching for Kind {
+    fn latch(&mut self, level: Option<usize>) -> Option<Latch<'_>> {
+        let image = match (self, level) {
+            (Kind::Surface(image), None) => image,
+            (Kind::Texture(texture), Some(index)) => texture.images.get_mut(index)?,
+            (Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Surface(_) | Kind::Texture(_) | Kind::Level(_) | Kind::Volume(_) | Kind::Vertices(_) | Kind::Indices(_), _) => return None,
+        };
+        let base = image.base();
+        let host = match &mut image.place {
+            Place::Host(pixels) => Some(pixels),
+            Place::Guest(_) | Place::Depth(_) => None,
+        };
+        Some(Latch { shape: image.shape, base, locked: &mut image.locked, seen: &mut image.seen, host })
+    }
+
+    fn marks(&mut self) -> Option<&mut Vec<Dirty<Area>>> {
+        match self {
+            Kind::Texture(texture) => Some(&mut texture.dirty),
+            Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Surface(_) | Kind::Level(_) | Kind::Volume(_) | Kind::Vertices(_) | Kind::Indices(_) => None,
+        }
+    }
+}
+
+impl Handing for Kind {
+    fn handed(&self, index: usize) -> Option<u32> {
+        match self {
+            Kind::Texture(texture) => texture.handed.get(&index).copied(),
+            Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Surface(_) | Kind::Level(_) | Kind::Volume(_) | Kind::Vertices(_) | Kind::Indices(_) => None,
+        }
+    }
+
+    fn device_backs(&self) -> Option<&[u32]> {
+        match self {
+            Kind::Device(device) => Some(&device.chain.backs),
+            Kind::Factory | Kind::Chain(_) | Kind::Surface(_) | Kind::Texture(_) | Kind::Level(_) | Kind::Volume(_) | Kind::Vertices(_) | Kind::Indices(_) => None,
+        }
+    }
+
+    fn chain_backs(&self) -> Option<&[u32]> {
+        match self {
+            Kind::Chain(chain) => Some(&chain.backs),
+            Kind::Factory | Kind::Device(_) | Kind::Surface(_) | Kind::Texture(_) | Kind::Level(_) | Kind::Volume(_) | Kind::Vertices(_) | Kind::Indices(_) => None,
         }
     }
 }

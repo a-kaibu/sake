@@ -17,6 +17,7 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
 use sake::win::Reply;
+use sake::win::callback::Arg;
 use super::{Family, Hwnd, Role};
 
 /// 引き継いだウィンドウの、元の手続きの状態。
@@ -87,6 +88,19 @@ pub(crate) fn notice_bytes(user: &User, notice: Notice) -> Result<Vec<u8>, End> 
     }
 }
 
+/// 知らせ `notice` の中身を、中の番地を持つ形も含めて渡す。
+///
+/// # 契約
+/// - 拒む: [`notice_bytes`] の拒むもの
+/// - 後: 見出しの知らせは pitem が後ろの HDITEMW を指す @test(sake::guests dlglist::the_default_host_matches_windows)
+pub(crate) fn notice_arg(user: &User, notice: Notice) -> Result<Arg, End> {
+    let bytes = notice_bytes(user, notice)?;
+    Ok(match notice {
+        Notice::List { note: listview::Note::Heading { .. }, .. } => Arg::Linked { bytes, pointer: listview::HEADING_POINTER, target: listview::HEADING_ITEM },
+        Notice::List { .. } | Notice::Tab { .. } | Notice::TabKey { .. } => Arg::Block(bytes),
+    })
+}
+
 /// 元の手続きを呼んだウィンドウ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Holder {
@@ -110,7 +124,7 @@ fn holder(user: &User, api: &'static str, hwnd: u32) -> Result<Holder, End> {
     let Family::Child { parent, .. } = window.family else {
         return Err(unsupported(api, User32Case::ControlProcOnOtherWindow));
     };
-    Ok(Holder { hwnd: Hwnd(hwnd), parent, style: window.style, visible: super::family::shown(user, Hwnd(hwnd)) })
+    Ok(Holder { hwnd: Hwnd(hwnd), parent, style: window.style, visible: user.windows.shown(Hwnd(hwnd)) })
 }
 
 /// 元の手続きが読まない、アプリケーションの間の番号 (WM_APP から 0xBFFF) のメッセージか。Delphi の VCL は、親へ来た知らせを
@@ -150,7 +164,12 @@ fn text_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<
 /// - 後: 一覧の番号なら真 @test(sake::guests qlieconf::the_default_host_matches_windows)
 #[must_use]
 pub(super) fn is_list(user: &User, hwnd: Hwnd) -> bool {
-    user.inherited.values().any(|state| matches!(state, Inherited::Combo(combo) if combo.list == hwnd))
+    lists(&user.inherited, hwnd)
+}
+
+/// 引き継いだ部品 `inherited` のコンボボックスの開く一覧の番号か。
+pub(super) fn lists(inherited: &sake_ordered::BTreeMap<Hwnd, Inherited>, hwnd: Hwnd) -> bool {
+    inherited.values().any(|state| matches!(state, Inherited::Combo(combo) if combo.list == hwnd))
 }
 
 /// ウィンドウの番号 `hwnd` が、コンボボックスの開く一覧なら止める。一覧は Windows では本当のウィンドウだが、中身を測っていない。

@@ -6,6 +6,7 @@
 
 use sake_kernel32_core::pipe::link::Done;
 use sake::win::kernel32::pipe::EndKey;
+use sake::win::kernel32::pipe::later::Signal as _;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::{FALSE, TRUE, unsupported};

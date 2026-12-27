@@ -6,6 +6,7 @@
 //!   付けない)、`Content-Length` (本文があるか、方法が GET でも HEAD でもなければ)、`Connection: Keep-Alive` (INTERNET_FLAG_KEEP_CONNECTION)、
 //!   `Cache-Control: no-cache` (INTERNET_FLAG_RELOAD) の順に足す。
 //! - 呼んだ側の `Connection: close` は `Connection: Close` にする。
+//! - リダイレクトでたどる要求は `Connection: Keep-Alive` を最後に足し、相手が変われば `Host` をその前に回す。
 
 use super::Header;
 
@@ -30,6 +31,20 @@ pub struct Composed<'a> {
     pub keep_connection: bool,
     /// INTERNET_FLAG_RELOAD。
     pub reload: bool,
+    /// 何本目の要求か。
+    pub leg: Leg,
+}
+
+/// 何本目の要求か。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Leg {
+    /// 呼んだ側の要求。
+    First,
+    /// リダイレクトでたどる要求。相手が変わると `Host` は後ろに回る。
+    Followed {
+        /// 相手の名前かポートが変わった。
+        host_moved: bool,
+    },
 }
 
 /// 測っていない要求の形。
@@ -89,9 +104,16 @@ pub fn compose(request: &Composed<'_>) -> Result<Vec<u8>, Unmeasured> {
     if !agent && !request.agent.is_empty() {
         line(&mut out, b"User-Agent", request.agent);
     }
-    if !host {
-        let port = if request.port == 80 { String::new() } else { format!(":{}", request.port) };
-        line(&mut out, b"Host", &[request.host, port.as_bytes()].concat());
+    let followed = matches!(request.leg, Leg::Followed { .. });
+    // たどる要求の Host・Connection: close・KEEP_CONNECTION・本文は測っていない
+    if followed && (host || request.keep_connection || !request.body.is_empty() || request.headers.iter().any(|header| header.name.eq_ignore_ascii_case(b"connection"))) {
+        return Err(Unmeasured);
+    }
+    let moved = request.leg == Leg::Followed { host_moved: true };
+    let port = if request.port == 80 { String::new() } else { format!(":{}", request.port) };
+    let name = [request.host, port.as_bytes()].concat();
+    if !host && !moved {
+        line(&mut out, b"Host", &name);
     }
     let get = request.verb.eq_ignore_ascii_case(b"GET") || request.verb.eq_ignore_ascii_case(b"HEAD");
     if get && request.verb != b"GET" && request.verb != b"HEAD" {
@@ -105,6 +127,12 @@ pub fn compose(request: &Composed<'_>) -> Result<Vec<u8>, Unmeasured> {
     }
     if request.reload {
         line(&mut out, b"Cache-Control", b"no-cache");
+    }
+    if moved {
+        line(&mut out, b"Host", &name);
+    }
+    if followed {
+        line(&mut out, b"Connection", b"Keep-Alive");
     }
     out.extend_from_slice(b"\r\n");
     out.extend_from_slice(request.body);

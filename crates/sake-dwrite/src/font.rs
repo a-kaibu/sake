@@ -4,13 +4,13 @@ use sake::win::portable::WordOut;
 use super::api::{answered, created, made};
 use super::cases::DwriteCase;
 use super::file::file_made;
-use super::fonts::{Look, Texts, Word};
+use super::fonts::{Look, Texts};
 use super::held::{factory_of, factory_mut, font_at, referenced};
 use super::object::{Face, FontFace, Kind};
 use super::text::given;
 use super::{Dwrite, needs};
 use sake::end::End;
-use sake::guest::{Va, le_bytes};
+use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::args::{ComObject, EnumNumber, Number};
@@ -69,102 +69,6 @@ const fn locale_of(language: u16) -> Option<&'static str> {
         0x0411 => Some("ja-jp"),
         _ => None,
     }
-}
-
-/// IDWriteFont::GetFontFamily。
-///
-/// # 契約
-/// - 拒む: 書体でないポインタなら `End`。書けない出力先なら access violation
-/// - 後: 持っている家族の参照を一つ増やして、そのポインタを書いて S_OK @test(sake::guests dwobj::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, WordOut)) -> Result<Reply, End>)]
-pub(super) fn get_font_family_of(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, WordOut)) -> Result<Reply, End> {
-    const API: &str = "IDWriteFont::GetFontFamily";
-    let (_, home) = font_at(ctx, API, this.0)?;
-    if let Err(reply) = ctx.write_or_raise(out.at(), &out.encoded(0))? {
-        return Ok(reply);
-    }
-    referenced(ctx, API, home.family)?;
-    answered(ctx, out, home.family)
-}
-
-/// IDWriteFont::GetWeight。
-///
-/// # 契約
-/// - 拒む: 書体でないポインタなら `End`
-/// - 後: 太さ (足した太字の模倣は 700) @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn get_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let (look, _) = font_at(ctx, "IDWriteFont::GetWeight", this.0)?;
-    Ok(Reply::Return(look.look_number(Word::Weight)))
-}
-
-/// IDWriteFont::GetStretch。
-///
-/// # 契約
-/// - 拒む: 書体でないポインタなら `End`
-/// - 後: 幅 @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn get_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let (look, _) = font_at(ctx, "IDWriteFont::GetStretch", this.0)?;
-    Ok(Reply::Return(look.look_number(Word::Stretch)))
-}
-
-/// IDWriteFont::GetStyle。
-///
-/// # 契約
-/// - 拒む: 書体でないポインタなら `End`
-/// - 後: 傾き (足した斜体の模倣は 1) @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn get_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let (look, _) = font_at(ctx, "IDWriteFont::GetStyle", this.0)?;
-    Ok(Reply::Return(look.look_number(Word::Style)))
-}
-
-/// IDWriteFont::IsSymbolFont。
-///
-/// # 契約
-/// - 拒む: 書体でないポインタなら `End`
-/// - 後: 記号の書体なら 1 @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn is_symbol_font(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let (look, _) = font_at(ctx, "IDWriteFont::IsSymbolFont", this.0)?;
-    Ok(Reply::Return(look.look_number(Word::Symbol)))
-}
-
-/// IDWriteFont::GetSimulations。
-///
-/// # 契約
-/// - 拒む: 書体でないポインタなら `End`
-/// - 後: 表の模倣と足した模倣 @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn get_simulations(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let (look, _) = font_at(ctx, "IDWriteFont::GetSimulations", this.0)?;
-    Ok(Reply::Return(look.look_number(Word::Simulations)))
-}
-
-/// IDWriteFont::GetMetrics。
-///
-/// # 契約
-/// - 拒む: 書体でないポインタなら `End`。書けない出力先なら access violation
-/// - 後: 設計の寸法の 10 語を書く。最後のエラーは変えない @test(sake::guests dwfonts::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    let (look, _) = font_at(ctx, "IDWriteFont::GetMetrics", this.0)?;
-    Ok(Reply::after(ctx.write_or_raise(out, &le_bytes(&look.row.metrics))?, Reply::Return(0)))
-}
-
-/// IDWriteFont::GetFaceNames。
-///
-/// # 契約
-/// - 拒む: 書体でないポインタなら `End`。書けない出力先なら access violation
-/// - 後: 地域ごとの書体の名前の新しい文字列を書いて S_OK。最後のエラーは変えない @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, WordOut)) -> Result<Reply, End>)]
-pub(super) fn get_face_names(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, WordOut)) -> Result<Reply, End> {
-    let (look, _) = font_at(ctx, "IDWriteFont::GetFaceNames", this.0)?;
-    if let Err(reply) = ctx.write_or_raise(out.at(), &out.encoded(0))? {
-        return Ok(reply);
-    }
-    made(ctx, out, Kind::Strings(look.names()))
 }
 
 /// IDWriteFont::GetInformationalStrings。

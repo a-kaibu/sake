@@ -10,6 +10,7 @@ use sake_save::Save;
 
 mod frame;
 mod notices;
+pub mod paint;
 #[cfg(test)]
 mod tests;
 

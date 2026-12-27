@@ -2,31 +2,17 @@
 
 #[path = "build/dwfall.rs"]
 mod dwfall;
-#[path = "build/dwfonts.rs"]
-mod dwfonts;
 
 use std::path::Path;
 
 use sake_tablegen::{Done, of, places, read, write, write_bytes};
 
-/// DirectWrite の書体の集まりの表 (機械ごとの、二つの方式の、更新を確かめる前と後の出力から) と、レイアウトの表 ([`dwfall_table`])。
-fn dwfonts_table(guest: &Path, out: &Path) -> Done {
-    let mut texts = dwfonts::MACHINES.map(|_| [const { String::new() }; 4]);
-    for (machine, texts) in dwfonts::MACHINES.iter().zip(&mut texts) {
-        for (name, text) in ["dwfonts", "dwfresh", "dwtypo", "dwtypofresh"].iter().zip(texts) {
-            *text = read(&guest.join(format!("{name}.{}", machine.extension)))?;
-        }
-    }
-    write(out, "dwfonts_table.rs", &dwfonts::generate(&texts)?)?;
-    dwfall_table(guest, out)
-}
-
 /// DirectWrite の代わりの書体の表 (機械ごと) を全ての文字の測った出力から作る。
 fn dwfall_table(guest: &Path, out: &Path) -> Done {
     let mut source = String::new();
-    for machine in &dwfonts::MACHINES {
-        let golden = format!("dwfallmap.{}", machine.extension);
-        let (table, files) = of(&golden, dwfall::generate(machine.name, &read(&guest.join(&golden))?))?;
+    for (machine, extension) in [("WESTERN", "golden"), ("JAPANESE", "ja-golden")] {
+        let golden = format!("dwfallmap.{extension}");
+        let (table, files) = of(&golden, dwfall::generate(machine, &read(&guest.join(&golden))?))?;
         source.push_str(&table);
         for (name, bytes) in files {
             write_bytes(out, &name, &bytes)?;
@@ -37,5 +23,5 @@ fn dwfall_table(guest: &Path, out: &Path) -> Done {
 
 fn main() -> Done {
     let (guest, out) = places()?;
-    dwfonts_table(&guest, &out)
+    dwfall_table(&guest, &out)
 }

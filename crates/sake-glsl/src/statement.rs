@@ -1,10 +1,11 @@
 //! 関数の中の文と、入れ子の `{ }` の中の名前。
 
 use crate::Refused;
-use crate::expression::DEPTH;
+use crate::expression::{DEPTH, spelled};
 use crate::kind::{Kind, Operator};
 use crate::parse::{Local, Parser, RESERVED};
-use crate::tree::{Expr, Node, Stage, Statement, Variable};
+use crate::tokens::Token;
+use crate::tree::{Expr, Global, Node, Stage, Statement, Storage, Variable};
 
 /// 代入の記号と、その前にする演算。
 const ASSIGNMENTS: [(&[u8], Option<Operator>); 5] =
@@ -25,7 +26,7 @@ impl Parser {
         if reserved || self.locals.iter().skip(start).any(|local| local.variable.name == name) {
             Err(Refused::Invalid)
         } else {
-            Ok(Variable { name, kind })
+            Ok(Variable { name, kind, length: None })
         }
     }
 
@@ -35,7 +36,7 @@ impl Parser {
             0 => "l_".to_owned(),
             depth => format!("l{depth}_"),
         };
-        let text = crate::expression::spelled(&prefix, &variable.name);
+        let text = spelled(&prefix, &variable.name);
         self.locals.push(Local { variable, text: text.clone(), constant });
         text
     }
@@ -43,7 +44,17 @@ impl Parser {
     /// 宣言。型の名前の後から。
     pub(crate) fn declaration(&mut self, kind: Kind, constant: bool, out: &mut Vec<Statement>) -> Result<(), Refused> {
         loop {
-            let variable = self.declared(kind)?;
+            let mut variable = self.declared(kind)?;
+            variable.length = self.sized()?;
+            if let Some(length) = variable.length {
+                self.uninitialized(constant)?;
+                let text = self.declare(variable, constant);
+                out.push(Statement::Array(text, kind, length));
+                if !self.eat(b",") {
+                    return self.expect(b";");
+                }
+                continue;
+            }
             // 初めの値の中では、新しい名前はまだ見えない。
             let value = if self.eat(b"=") { Some(self.expression()?) } else { None };
             match &value {
@@ -65,16 +76,22 @@ impl Parser {
     }
 
     /// 定数式か。
-    fn is_constant(&self, value: &Expr) -> bool {
+    pub(crate) fn is_constant(&self, value: &Expr) -> bool {
         match &value.node {
             Node::Literal(_) => true,
-            Node::Name(text) => self.locals.iter().any(|local| local.constant && local.text == *text),
+            Node::Name(text) => self.constant(text),
             Node::Build(parts) | Node::Call(_, parts) | Node::Columns(parts) | Node::Componentwise(parts) => parts.iter().all(|part| self.is_constant(part)),
             Node::Pick(one, _) | Node::Negate(one) | Node::Not(one) => self.is_constant(one),
             Node::Binary(_, left, right) => self.is_constant(left) && self.is_constant(right),
             Node::Select(condition, then, other) => self.is_constant(condition) && self.is_constant(then) && self.is_constant(other),
-            Node::Invoke(..) => false,
+            Node::Invoke(..) | Node::Element(..) => false,
         }
+    }
+
+    /// HLSL での名前 `text` は `const` の変数か。
+    pub(crate) fn constant(&self, text: &str) -> bool {
+        let global = |global: &Global| global.storage == Storage::Constant && spelled("g_", &global.variable.name) == text;
+        self.locals.iter().any(|local| local.constant && local.text == text) || self.shader.globals.iter().any(global)
     }
 
     /// 名前 `word` への代入か、一つ足すか引く文。`;` の前まで。
@@ -174,7 +191,7 @@ impl Parser {
         if self.eat(b";") {
             return Ok(());
         }
-        if matches!(self.peek(), Some(crate::tokens::Token::Mark(mark)) if mark == b"{") {
+        if matches!(self.peek(), Some(Token::Mark(mark)) if mark == b"{") {
             let inner = self.nested(depth)?;
             out.push(Statement::Block(inner));
             return Ok(());
@@ -220,6 +237,8 @@ impl Parser {
             let invocation = self.invocation_of(&word, DEPTH)?;
             self.expect(b";")?;
             Statement::Invoke(invocation.called, invocation.arguments, invocation.written, invocation.gives)
+        } else if matches!(self.peek(), Some(Token::Word(_))) {
+            return Err(self.no_type(&word));
         } else {
             let statement = self.assignment(&word, None)?;
             self.expect(b";")?;

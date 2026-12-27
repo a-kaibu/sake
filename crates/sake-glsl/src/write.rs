@@ -1,6 +1,6 @@
 //! 式と文を HLSL で書く。
 
-use crate::kind::{Operator, Sides};
+use crate::kind::{Kind, Operator, Sides};
 use crate::tree::{Expr, Node, Statement};
 
 /// 括弧に入れた引数の並び。
@@ -14,7 +14,7 @@ fn list(out: &mut String, parts: &[Expr]) {
 }
 
 /// 式を HLSL で書く。
-fn written(out: &mut String, expr: &Expr) {
+pub(crate) fn written(out: &mut String, expr: &Expr) {
     match &expr.node {
         Node::Literal(text) => out.push_str(&String::from_utf8_lossy(text)),
         Node::Name(name) => out.push_str(name),
@@ -45,6 +45,12 @@ fn written(out: &mut String, expr: &Expr) {
                 written(out, part);
             }
             out.push(')');
+        }
+        Node::Element(array, index) => {
+            out.push_str(array);
+            out.push('[');
+            written(out, index);
+            out.push(']');
         }
         Node::Pick(value, letters) => {
             written(out, value);
@@ -105,6 +111,14 @@ pub(crate) fn body(out: &mut String, statements: &[Statement]) {
     }
 }
 
+/// 配列の全ての要素を 0 にする文。
+pub(crate) fn zeroed(out: &mut String, name: &str, kind: Kind, length: u16) {
+    let held = kind.hlsl();
+    for at in 0..length {
+        out.push_str(&format!("    {name}[{at}] = ({held})0;\n"));
+    }
+}
+
 /// `{ }` で括った文の並び。
 fn braced(out: &mut String, statements: &[Statement]) {
     out.push_str("{\n");
@@ -122,6 +136,11 @@ fn single(out: &mut String, statement: &Statement) {
                 out.push_str(&format!("({held})0"));
             }
             value.as_ref()
+        }
+        Statement::Array(name, kind, length) => {
+            let held = kind.hlsl();
+            out.push_str(&format!("{held} {name}[{length}];\n"));
+            return zeroed(out, name, *kind, *length);
         }
         Statement::Assign(target, value) => {
             out.push_str(target);

@@ -4,19 +4,4 @@
 //! 転送量が入り、イベントがシグナルになる。その前に断られた要求は STATUS_PENDING を残す
 //! (Windows 実機 guest/overlap.golden と guest/overlapedge.golden)。ファイルの読み書きは [`super::overlapped`] が扱う。
 
-use sake_save::Save;
-use kome::ObjectId;
-
-use crate::guest::Va;
-
-/// 済んだ要求の結果を書く所と、シグナルにするイベント。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Notice {
-    /// Internal と InternalHigh の置き場。
-    pub base: Va,
-    /// 済めばシグナルになるイベント。
-    pub event: Option<ObjectId>,
-    /// イベントのハンドルの下位のビットが立っていて、完了ポートに知らせない。
-    pub silent: bool,
-}
-
+pub use sake_kernel32_core::pipe::table::types::Notice;

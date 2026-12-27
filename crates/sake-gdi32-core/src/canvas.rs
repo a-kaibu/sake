@@ -10,7 +10,7 @@ mod target;
 mod tests;
 
 pub use band::{band_of, read, write};
-pub use target::{Pixels, Target, clipped, device_pixels, surface_bounds, target, undrawable};
+pub use target::{Pixels, Target, clipped, device_pixels, own_target, surface_bounds, target, undrawable};
 
 use crate::brushing::Tile;
 use crate::dc::Hgdi;

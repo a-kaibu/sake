@@ -4,7 +4,7 @@ use crate::Refused;
 use crate::functions::recurses;
 use crate::kind::Kind;
 use crate::tokens::{Token, Version, tokens};
-use crate::tree::{Global, Shader, Stage, Storage, Variable};
+use crate::tree::{Shader, Stage, Storage, Variable};
 
 /// 読んでいる途中。
 pub(crate) struct Parser {
@@ -101,33 +101,6 @@ impl Parser {
         Kind::named(&self.word()?).ok_or(Refused::Syntax)
     }
 
-    /// 大域の宣言を一つ読む。
-    fn global(&mut self, storage: Storage) -> Result<(), Refused> {
-        let kind = self.kind()?;
-        let variable = self.declared(kind)?;
-        self.expect(b";")?;
-        // `int` と `bool` は段の間を渡せない。一様変数の呼び出しは読まない。
-        if matches!(kind, Kind::Int | Kind::Bool) {
-            return Err(if storage == Storage::Uniform { Refused::Type } else { Refused::Invalid });
-        }
-        let taken = self.shader.globals.iter().any(|global| global.variable.name == variable.name);
-        if taken {
-            return Err(Refused::Invalid);
-        }
-        if self.shader.functions.iter().any(|function| function.name == variable.name) {
-            return Err(Refused::Name);
-        }
-        if storage == Storage::Attribute && self.shader.stage != Stage::Vertex {
-            return Err(Refused::Invalid);
-        }
-        // 行列の属性は、言語では書けるが読まない。
-        if storage == Storage::Attribute && kind.order().is_some() {
-            return Err(Refused::Type);
-        }
-        self.shader.globals.push(Global { storage, variable });
-        Ok(())
-    }
-
     /// `void main` の後。
     fn main(&mut self) -> Result<(), Refused> {
         self.expect(b"(")?;
@@ -150,8 +123,16 @@ impl Parser {
                 b"uniform" => self.global(Storage::Uniform)?,
                 b"attribute" => self.global(Storage::Attribute)?,
                 b"varying" => self.global(Storage::Varying)?,
+                b"const" => self.global(Storage::Constant)?,
                 gives => {
-                    let result = if gives == b"void" { None } else { Some(Kind::named(gives).ok_or(Refused::Syntax)?) };
+                    let result = if gives == b"void" { None } else { Some(Kind::named(gives).ok_or_else(|| self.no_type(gives))?) };
+                    // 名前の後が `(` なら関数、他は修飾子の無い変数。
+                    let function = matches!(self.tokens.get(self.at.saturating_add(1)), Some(Token::Mark(mark)) if mark == b"(");
+                    if result.is_some() && !function {
+                        self.at = self.at.saturating_sub(1);
+                        self.global(Storage::Private)?;
+                        continue;
+                    }
                     let name = self.word()?;
                     if name != b"main" {
                         self.function(result, name)?;
@@ -182,6 +163,11 @@ impl Parser {
 pub fn read(stage: Stage, source: &[u8]) -> Result<Shader, Refused> {
     let shader = Shader { stage, globals: Vec::new(), functions: Vec::new(), body: Vec::new(), calls: Vec::new(), transformed: false, colored: false };
     let (version, tokens) = tokens(source)?;
+    // 一方に書くシェーダーは、他方に書けない。
+    let writes = |name: &[u8]| tokens.iter().any(|token| matches!(token, Token::Word(word) if word == name));
+    if writes(b"gl_FragColor") && writes(b"gl_FragData") {
+        return Err(Refused::Invalid);
+    }
     let mut parser = Parser { tokens, at: 0, shader, version, locals: Vec::new(), scopes: Vec::new(), calls: Vec::new(), result: None, returns: false, loops: 0, made: 0 };
     parser.unit()?;
     Ok(parser.shader)

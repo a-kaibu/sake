@@ -1,7 +1,11 @@
 //! 位置を渡す読み書きの、始まりと範囲の計算。
 
+use sake_winapi::word::Word;
+
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
 
 /// 位置の代わりに渡す、ファイルの今の位置を使う印 (FILE_USE_FILE_POINTER_POSITION)。
 const CURRENT_POSITION: u64 = 0xFFFF_FFFF_FFFF_FFFE;
@@ -51,5 +55,35 @@ pub fn fits(at: u64, len: u32) -> bool {
     match at.checked_add(u64::from(len)) {
         Some(end) => end <= i64::MAX.cast_unsigned(),
         None => false,
+    }
+}
+
+/// 転送の結果として OVERLAPPED か IO_STATUS_BLOCK に書くもの。
+#[derive(Clone, Copy, Debug)]
+pub struct Outcome {
+    /// NTSTATUS。
+    pub status: u32,
+    /// 運んだバイト数。
+    pub count: u32,
+}
+
+/// OVERLAPPED の Internal と InternalHigh に書く、結果の状態と転送量。どちらも番地の幅。
+///
+/// # 契約
+/// - 後: 32 ビットは 4 バイトずつ、64 ビットは 8 バイトずつのリトルエンディアン @test(the_status_and_count_fill_two_words)
+#[must_use]
+pub fn words(word: Word, Outcome { status, count }: Outcome) -> Vec<u8> {
+    [status, count].into_iter().flat_map(|value| u64::from(value).to_le_bytes().into_iter().take(low_len(word))).collect()
+}
+
+/// 番地の幅 `word` の語のバイトの数。
+///
+/// # 契約
+/// - 後: 4 か 8 @test(the_status_and_count_fill_two_words)
+#[must_use]
+pub const fn low_len(word: Word) -> usize {
+    match word {
+        Word::Narrow => 4,
+        Word::Wide => 8,
     }
 }

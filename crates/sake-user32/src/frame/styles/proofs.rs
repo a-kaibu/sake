@@ -58,19 +58,20 @@ fn user_modal_window() {
     assert_eq!(crate::frame::modal_window(Styles { style, ex_style }), caption && (ex_style == 1 || ex_style == 0x101));
 }
 
-/// 重なるウィンドウの様式は、様式 0 か WS_DLGFRAME だけなら題名の欄 (WS_CAPTION) を足し、題名の欄のある測った様式はそのまま、他は受けない。
+/// 重なるウィンドウの様式は、下の語を残す。上の語が 0 か WS_DLGFRAME だけなら題名の欄 (WS_CAPTION) を足し、題名の欄のある測った様式はそのまま、他は受けない。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_overlapped_style() {
     let style: u32 = kani::any();
-    let measured = 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0001_0000 | 0x0004_0000 | 0x0400_0000 | 0x0200_0000;
+    let measured = 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0001_0000 | 0x0004_0000 | 0x0400_0000 | 0x0200_0000 | 0xFFFF;
+    let bare = style & !0xFFFF == 0 || style & !0xFFFF == 0x0040_0000;
     match crate::frame::overlapped_style(style) {
-        Some(0x00C0_0000) if style == 0 || style == 0x0040_0000 => {}
+        Some(kept) if bare => assert_eq!(kept, 0x00C0_0000 | style & 0xFFFF),
         Some(kept) => {
             assert_eq!(kept, style);
             assert_eq!(style & !measured, 0);
             assert_eq!(style & 0x00C0_0000, 0x00C0_0000);
         }
-        None => assert!(style != 0 && style != 0x0040_0000 && (style & !measured != 0 || style & 0x00C0_0000 != 0x00C0_0000)),
+        None => assert!(!bare && (style & !measured != 0 || style & 0x00C0_0000 != 0x00C0_0000)),
     }
 }

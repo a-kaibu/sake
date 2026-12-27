@@ -113,7 +113,7 @@ pub(super) const fn positioning(hwnd: Hwnd, after: u32, flags: u32) -> Step {
 pub(super) fn paint_steps(user: &User, hwnd: Hwnd) -> Vec<Step> {
     let mut steps = Vec::new();
     let mut hidden = Vec::new();
-    for next in core::iter::once(hwnd).chain(super::family::descendants(user, hwnd)) {
+    for next in core::iter::once(hwnd).chain(user.windows.descendants(hwnd)) {
         let Some(window) = user.window(next.0) else { continue };
         let covered = matches!(window.family, super::Family::Child { parent, .. } if hidden.contains(&parent));
         if next != hwnd && (covered || !window.visible()) {
@@ -245,7 +245,7 @@ pub(super) fn set_active_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -
 /// - 後: 見せてからまだ描き直していなければ真 @test(sake::guests wizshow::the_default_host_matches_windows)。フォームも見える子孫も描き終えていれば偽 @test(sake::wizard wizlong_matches_japanese_windows)
 #[flux_rs::spec(fn(&User, Hwnd) -> Option<bool>)]
 fn repaints(user: &User, hwnd: Hwnd) -> Option<bool> {
-    let waiting = core::iter::once(hwnd).chain(super::family::descendants(user, hwnd)).find(|at| user.dirty(*at) && super::family::shown(user, *at));
+    let waiting = core::iter::once(hwnd).chain(user.windows.descendants(hwnd)).find(|at| user.dirty(*at) && user.windows.shown(*at));
     match waiting {
         None => Some(false),
         Some(at) if at == hwnd => Some(true),
