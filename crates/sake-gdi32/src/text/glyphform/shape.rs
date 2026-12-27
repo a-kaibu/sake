@@ -158,11 +158,11 @@ impl Form {
     /// 行の箱の中の行 (黒い箱の行) の濃さ。
     ///
     /// # 契約
-    /// - 拒む: 上の切る行の数が数えられなければ `None`
+    /// - 拒む: 黒い箱の行が `rows` の外なら `None`
     /// - 後: 行の箱の上で切った行を除いた、黒い箱の高さの行 @test(sake_gdi32::the_boxes_and_pixels_are_those_of_windows)
-    pub(in crate::text) fn visible(&self) -> Option<impl Iterator<Item = &Vec<u8>>> {
+    pub(in crate::text) fn visible(&self) -> Option<&[Vec<u8>]> {
         let above = usize::try_from(self.above).ok()?;
-        Some(self.rows.iter().skip(above).take(usize::try_from(self.height).ok()?))
+        self.rows.get(above..above.checked_add(usize::try_from(self.height).ok()?)?)
     }
 }
 

@@ -88,6 +88,6 @@ impl Gdi {
         let narrow = |value: i64| i32::try_from(value).ok();
         let size = Size { width: narrow(form.width)?, height: narrow(form.height)? };
         let origin = Point { x: narrow(form.left)?, y: narrow(form.top)? };
-        Some(Inked { size, origin, levels: form.visible()?.flatten().map(|covered| gray(*covered)).collect() })
+        Some(Inked { size, origin, levels: form.visible()?.iter().flatten().map(|covered| gray(*covered)).collect() })
     }
 }
