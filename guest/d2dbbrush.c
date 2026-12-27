@@ -11,9 +11,9 @@ static void state(const char *name, void *brush, void *expected) {
     void *held = UNTOUCHED;
     put(name);
     put("\r\n");
-    number("  across", brush, BBRUSH_GET_EXTEND_MODE_X);
-    number("  down", brush, BBRUSH_GET_EXTEND_MODE_Y);
-    number("  interpolation", brush, BBRUSH_GET_INTERPOLATION_MODE);
+    line("  across", SLOT(CALL0, brush, BBRUSH_GET_EXTEND_MODE_X)(brush));
+    line("  down", SLOT(CALL0, brush, BBRUSH_GET_EXTEND_MODE_Y)(brush));
+    line("  interpolation", SLOT(CALL0, brush, BBRUSH_GET_INTERPOLATION_MODE)(brush));
     number("  opacity", brush, BBRUSH_GET_OPACITY);
     fill(got, 8);
     SLOT(CALL1, brush, BBRUSH_GET_TRANSFORM)(brush, (DWORD)got);
@@ -57,6 +57,10 @@ void entry(void) {
         line("bbrush.bitmap.held", references(bitmap));
         state("bbrush.get", brush, bitmap);
         faces("bbrush", brush);
+        {
+            static const DWORD iid[4] = {0x41343a53, 0x49a2e41a, 0x7921cd91, 0xe562bb3b};
+            face("bbrush", brush, "bitmapbrush1", iid);
+        }
         owned("bbrush", brush);
         for (i = 0; i < sizeof values / sizeof values[0]; i++) {
             SLOT(CALL1, brush, BBRUSH_SET_EXTEND_MODE_X)(brush, values[i][0]);
@@ -73,6 +77,16 @@ void entry(void) {
         line("bbrush.unset.second", references(second));
         state("bbrush.unset", brush, NULL);
         SLOT(CALL1, brush, BBRUSH_SET_BITMAP)(brush, (DWORD)bitmap);
+        /* 範囲の外の値を持たせたまま塗る。 */
+        for (i = 0; i < 2; i++) {
+            static const DWORD place[4] = {ZERO, ZERO, TEN, TEN};
+            SLOT(CALL1, brush, BBRUSH_SET_EXTEND_MODE_X)(brush, i == 0 ? 3 : 0);
+            SLOT(CALL1, brush, BBRUSH_SET_EXTEND_MODE_Y)(brush, 0);
+            SLOT(CALL1, brush, BBRUSH_SET_INTERPOLATION_MODE)(brush, i == 0 ? 0 : 2);
+            begin(target);
+            SLOT(CALL2, target, TARGET_FILL_RECTANGLE)(target, (DWORD)place, (DWORD)brush);
+            line("bbrush.invalid.end", end(target));
+        }
         release_line("bbrush.release", brush);
         line("bbrush.bitmap.left", references(bitmap));
     }
