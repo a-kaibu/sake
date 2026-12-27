@@ -92,7 +92,7 @@ impl Machine<'_> {
     fn project(&self, onto: Vector, dx: i64, dy: i64) -> Option<i64> {
         match self.raster {
             Raster::Bilevel => onto.project(dx, dy),
-            Raster::ClearType(_) => onto.project_by_parts(dx, dy),
+            Raster::ClearType(_) | Raster::Natural => onto.project_by_parts(dx, dy),
         }
     }
 
@@ -100,7 +100,7 @@ impl Machine<'_> {
     fn unit(&self, dx: i64, dy: i64) -> Option<Vector> {
         match self.raster {
             Raster::Bilevel => Vector::normalized(dx, dy),
-            Raster::ClearType(_) => Vector::nearest_unit(dx, dy),
+            Raster::ClearType(_) | Raster::Natural => Vector::nearest_unit(dx, dy),
         }
     }
 
@@ -487,10 +487,10 @@ impl Machine<'_> {
                 let stretched = if asked & 4 != 0 && self.ppem.wide != self.ppem.tall { 1 << 9 } else { 0 };
                 let answer = match self.raster {
                     Raster::Bilevel => if asked & 1 == 0 { 0 } else { RASTERIZER },
-                    Raster::ClearType(_) => {
+                    Raster::ClearType(_) | Raster::Natural => {
                         let version = if asked & 1 == 0 { 0 } else { CLEARTYPE_RASTERIZER };
                         let enabled = if asked & 64 != 0 { CLEARTYPE_ENABLED } else { 0 };
-                        let compatible = if asked & 128 != 0 { COMPATIBLE_WIDTHS } else { 0 };
+                        let compatible = if asked & 128 != 0 && self.raster != Raster::Natural { COMPATIBLE_WIDTHS } else { 0 };
                         version | enabled | compatible
                     }
                 };

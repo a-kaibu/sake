@@ -51,6 +51,7 @@ sake::cases! {
         ShaderCode = "答えを確かめていない命令のあるシェーダで描く",
         ShaderModel = "5.0 より新しい版のシェーダ",
         ComputeView = "シェーダーの宣言と違う形の、計算の段のバッファの見え方",
+        CountDestination = "バッファでない行き先への CopyStructureCount",
         DispatchSize = "どれかの向きが 65535 より多い Dispatch",
         DispatchArguments = "旗の無いバッファや 4 の倍数でない位置やバッファの外からの DispatchIndirect",
         TargetCount = "8 より多い描く先",

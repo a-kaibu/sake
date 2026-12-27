@@ -415,7 +415,7 @@ impl<'a> Machine<'a> {
             _ if !on => Some(Dropout::Off),
             0 => Some(Dropout::WithStubs),
             1 => Some(Dropout::WithoutStubs),
-            4 if matches!(self.raster, Raster::ClearType(_)) => Some(Dropout::SmartWithStubs),
+            4 if self.raster.subpixel() => Some(Dropout::SmartWithStubs),
             _ => None,
         }
     }
@@ -445,7 +445,7 @@ impl<'a> Machine<'a> {
             let first = scaled(units, per_pixel.wide, self.upm)?;
             let now = match self.raster {
                 Raster::Bilevel => scaled(first, 1, PIXEL)?.checked_mul(PIXEL)?,
-                Raster::ClearType(_) => Machine::fine_side(first)?,
+                Raster::ClearType(_) | Raster::Natural => Machine::fine_side(first)?,
             };
             let along = |wide: i64| Pair { wide, tall: 0 };
             self.knots.push(Knot { units: along(units), first: along(first), now: along(now), touched: Pair::default(), on: true });
@@ -460,9 +460,7 @@ impl<'a> Machine<'a> {
         if self.control & 1 == 0 {
             let (controls, storage, twilight) = (self.controls.clone(), self.storage.clone(), self.twilight.clone());
             self.start(self.prepared);
-            if let Raster::ClearType(_) = self.raster {
-                self.glyph = Some(subpixel::Glyph::starting(self.knots.len(), !self.composite));
-            }
+            self.glyph = self.starting_glyph();
             let ran = self.run(code, 0).and_then(|()| self.adjust_across());
             self.glyph = None;
             self.controls = controls;
@@ -500,8 +498,8 @@ impl<'a> Machine<'a> {
             if round { scaled(length, 1, PIXEL)?.checked_mul(PIXEL) } else { Some(length) }
         };
         let dx = match self.raster {
-            Raster::ClearType(_) if round => Machine::fine_side(scaled(i64::from(wide), size.wide.checked_mul(PIXEL)?, upm)?)?,
-            Raster::ClearType(_) | Raster::Bilevel => place(wide, size.wide)?,
+            Raster::ClearType(_) | Raster::Natural if round => Machine::fine_side(scaled(i64::from(wide), size.wide.checked_mul(PIXEL)?, upm)?)?,
+            Raster::ClearType(_) | Raster::Natural | Raster::Bilevel => place(wide, size.wide)?,
         };
         let dy = place(tall, size.tall)?;
         let by = |value: i64, scale: i16| muldiv(value, i64::from(scale), UNIT);
@@ -532,8 +530,7 @@ impl<'a> Machine<'a> {
             ends
         } else {
             let [start, end] = sides;
-            let rounded = |units: i64| scaled(scaled(units, self.ppem.wide.checked_mul(PIXEL)?, self.upm)?, 1, PIXEL)?.checked_mul(PIXEL);
-            [rounded(start)?, rounded(end)?]
+            [self.composite_side(start)?, self.composite_side(end)?]
         };
         for wide in [start, end] {
             let at = Pair { wide, tall: 0 };

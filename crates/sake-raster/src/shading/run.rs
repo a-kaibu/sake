@@ -7,6 +7,7 @@ use sake_num::{Absent, OrAbsent as _, host_len};
 use super::compute::Bank;
 use super::math;
 use super::program::{Binary, Recipe, Lod, Moved, PARTS, Place, Read, Sample, Step, Unary, Value, Write, Source};
+mod access;
 
 /// 一度に進める数。
 pub(super) const LANES: usize = 16;
@@ -401,65 +402,6 @@ impl<'a> Machine<'a> {
         self.write(to, &made, live);
     }
 
-    /// 並びごとの、構造の番号 `index` と中の位置 `offset` の指すバイトの位置。
-    ///
-    /// # 契約
-    /// - 後: 番号と構造のバイト数の積に位置を足した値 (32 ビットに収まらなければ範囲の外) @test(a_compute_shader_is_read)
-    fn addresses(&self, source: &Source, index: &Read, offset: &Read) -> Lane {
-        pair(&self.integer(index, 0), &self.integer(offset, 0), |index, offset| index.saturating_mul(source.stride).saturating_add(offset))
-    }
-
-    /// 並びごとの、番地から続く 4 語。
-    ///
-    /// # 契約
-    /// - 後: 範囲の外と結び付いていない口は 0 @test(a_compute_shader_is_read)
-    fn load(&self, source: &Source, index: &Read, offset: &Read) -> Register {
-        let base = self.addresses(source, index, offset);
-        core::array::from_fn(|word| {
-            let past = sake_num::len32(word).absent(Absent::PastEnd, u32::MAX).saturating_mul(4);
-            base.map(|at| self.bank.load(source, at.saturating_add(past)))
-        })
-    }
-
-    /// 並びごとの、型のあるバッファの要素 (x は値、w は 1)。
-    ///
-    /// # 契約
-    /// - 後: 範囲の外と結び付いていない口は全ての要素が 0 @test(a_compute_shader_is_read)
-    fn fetch(&self, source: &Source, element: &Read) -> Register {
-        let at = self.integer(element, 0).map(|element| element.saturating_mul(4));
-        let value = at.map(|at| self.bank.load(source, at));
-        let one = at.map(|at| u32::from(self.bank.holds(source, at)));
-        [value, NONE, NONE, one]
-    }
-
-    /// 生きた並びごとに、番地へ値の初めの `count` 語を書く。
-    ///
-    /// # 契約
-    /// - 後: 範囲の中の語だけを書く @test(a_compute_shader_is_read)
-    fn poke(&mut self, source: &Source, count: usize, (index, offset): (&Read, &Read), value: &Read, live: &Lane) {
-        let base = self.addresses(source, index, offset);
-        let words: [Lane; PARTS] = core::array::from_fn(|part| self.integer(value, part));
-        for (lane, (live, base)) in live.iter().zip(base).enumerate() {
-            if *live == 0 {
-                continue;
-            }
-            for (word, values) in words.iter().take(count).enumerate() {
-                let past = sake_num::len32(word).absent(Absent::PastEnd, u32::MAX).saturating_mul(4);
-                if let Some(value) = values.get(lane) {
-                    self.bank.store(source.slot, base.saturating_add(past), *value);
-                }
-            }
-        }
-    }
-
-    /// 読んだ 4 語 `words` を `parts` の順に並べ替えて書く。
-    ///
-    /// # 契約
-    /// - 後: 覆いの要素だけを書く @test(a_compute_shader_is_read)
-    fn pick(&mut self, to: &Write, words: &Register, parts: &[usize; PARTS], live: &Lane) {
-        self.parts(to, live, |_, part| parts.get(part).and_then(|at| words.get(*at)).copied().absent(Absent::PastEnd, NONE));
-    }
-
     /// 整数として読む引数 `read` の要素 `part`。符号の印は 2 の補数。
     ///
     /// # 契約
@@ -563,6 +505,7 @@ impl<'a> Machine<'a> {
                 }
                 Step::Load(to, source, index, offset, parts) => self.pick(to, &self.load(source, index, offset), parts, &live),
                 Step::Fetch(to, source, element, parts) => self.pick(to, &self.fetch(source, element), parts, &live),
+                Step::Count(to, slot, taking) => self.count(to, *slot, *taking, &live),
                 Step::Poke(source, count, index, offset, value) => self.poke(source, *count, (index, offset), value, &live),
                 Step::Discard(wanted, test) => {
                     let gone = pair(&live, &self.passes(*wanted, test), |live, passed| live & passed);

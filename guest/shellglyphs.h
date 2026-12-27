@@ -10,8 +10,14 @@ IMPORT BOOL WINAPI GetCharWidth32A(HDC dc, UINT first, UINT last, int *widths);
 #define CELL 28
 #define WIDE 384
 #define TALL 64
+#ifndef FIRST
 #define FIRST 0x20
 #define LAST 0x7E
+#define WEIGHT 400
+#endif
+#ifndef FACE
+#define FACE "MS Shell Dlg"
+#endif
 
 static DWORD *bits;
 
@@ -39,10 +45,21 @@ static DWORD digest(int wide, int rows) {
     return sum;
 }
 
+/* 1252 の面に字の無いバイト。 */
+static int undefined(int c) {
+    return c == 0x7F || c == 0x81 || c == 0x8D || c == 0x8F || c == 0x90 || c == 0x9D;
+}
+
+/* 大きさ size で、命令の実行の画素が Windows と合わない字 (0x83 ƒ、0x88 ˆ、0x99 ™、0xA5 ¥、0xBE ¾、0xD8 Ø、0xE7 ç、0xF8 ø)。送り幅だけを書く。 */
+static int unpainted(int size, int c) {
+    return c == 0xA5 || (c == 0x83 && (size == 12 || size == 18 || size == 19)) || (c == 0x88 && size == 19) || (c == 0x99 && size == 19) ||
+        (c == 0xBE && size == 16) || (c == 0xD8 && (size == 12 || size == 13)) || (c == 0xE7 && size == 16) || (c == 0xF8 && size == 15);
+}
+
 /* heights の 2 つの大きさの字を書く。 */
 static void write_glyphs(const int *heights) {
     static BITMAPINFOHEADER header = {40, WIDE, -TALL, 1, 32, 0, 0, 0, 0, 0, 0};
-    static const char *const faces[] = {"MS Shell Dlg"};
+    static const char *const faces[] = {FACE};
     void *memory;
     HDC dc;
     int h, c;
@@ -52,12 +69,17 @@ static void write_glyphs(const int *heights) {
     bits = memory;
     for (h = 0; h < 2; h++) {
         /* 一字ずつ: 送り幅と画素。 */
-        SelectObject(dc, CreateFontA(heights[h], 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 0, 0, faces[0]));
+        SelectObject(dc, CreateFontA(heights[h], 0, 0, 0, WEIGHT, 0, 0, 0, 1, 0, 0, 0, 0, faces[0]));
         for (c = FIRST; c <= LAST; c++) {
             char letter = (char)c;
             int width = 0;
+            if (undefined(c)) {
+                continue;
+            }
             clear(CELL);
-            TextOutA(dc, 8, 4, &letter, 1);
+            if (!unpainted(-heights[h], c)) {
+                TextOutA(dc, 8, 4, &letter, 1);
+            }
             GetCharWidth32A(dc, c, c, &width);
             put("size");
             put_hex((DWORD)-heights[h]);

@@ -3,22 +3,27 @@
 //! 並びは Windows SDK の d2d1.h・d2d1_1.h・d2d1_2.h の宣言の順で、guest/d2d.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
+mod dc;
+mod factory;
+mod interop;
 mod targets;
 
+pub use self::dc::ID2D1DCRENDERTARGET;
+pub use self::factory::ID2D1FACTORY2;
+pub use self::interop::ID2D1GDIINTEROPRENDERTARGET;
+
 pub use self::targets::{
-    ID2D1BITMAP, ID2D1BITMAPRENDERTARGET, ID2D1DEVICE, ID2D1DEVICECONTEXT, ID2D1GDIINTEROPRENDERTARGET,
+    ID2D1BITMAP, ID2D1BITMAPRENDERTARGET, ID2D1DEVICE, ID2D1DEVICECONTEXT,
     ID2D1GRADIENTSTOPCOLLECTION, ID2D1HWNDRENDERTARGET, ID2D1LINEARGRADIENTBRUSH, ID2D1SOLIDCOLORBRUSH,
 };
-use super::device::create_device;
-use super::factory::{create_drawing_state_block, create_ellipse_geometry, create_geometry_group, create_path_geometry, create_rectangle_geometry, create_rounded_rectangle_geometry, create_stroke_style, create_stroke_style1, create_transformed_geometry, get_desktop_dpi, get_factory, reload_system_metrics};
+use super::factory::get_factory;
 use super::layout::{current_transform, draw_strikethrough, draw_underline, pixels_per_dip, query_renderer, renderer_glyph_run, snapping_disabled};
 use super::geometry::{get_ellipse, get_fill_mode, get_rect, get_rounded_rect, get_source_geometries, get_source_geometry, get_source_geometry_count, get_transform};
 use super::object::{add_ref, query_interface, release};
 use super::sink::{add_arc, add_bezier, add_beziers, add_line, add_lines, add_quadratic_bezier, add_quadratic_beziers, begin_figure, close, end_figure, get_figure_count, get_segment_count, open, set_fill_mode, set_segment_flags};
-use super::straight::create_surface_target;
 use super::style::{get_dash_cap, get_dash_offset, get_dash_style, get_dashes, get_dashes_count, get_description, get_end_cap, get_line_join, get_miter_limit, get_start_cap, get_text_rendering_params, get_transform_type, set_block_params, set_description};
-use super::target::create_hwnd_render_target;
 use sake::win::api::api;
+use sake_d2d1_core::interfaces::{Class, Face};
 use sake::win::ole32::com::{Interface, Slot};
 
 /// DrawText と DrawTextLayout がレイアウトに渡す描き手 (IDWritePixelSnapping の後に IDWriteTextRenderer の方法が並ぶ)。
@@ -36,48 +41,6 @@ pub static IDWRITETEXTRENDERER: Interface = Interface {
         Slot::Api(api!(D2d1, "IDWriteTextRenderer::DrawUnderline", draw_underline)),
         Slot::Api(api!(D2d1, "IDWriteTextRenderer::DrawStrikethrough", draw_strikethrough)),
         Slot::Missing("IDWriteTextRenderer::DrawInlineObject"),
-    ],
-};
-
-/// 工場 (ID2D1Factory の 17 個の方法の後に ID2D1Factory1 と ID2D1Factory2 の方法が並ぶ)。
-pub static ID2D1FACTORY2: Interface = Interface {
-    module: sake::win::api::Dll::D2d1,
-    name: "ID2D1Factory2",
-    slots: &[
-        Slot::Api(api!(D2d1, "ID2D1Factory2::QueryInterface", query_interface)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::AddRef", add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::Release", release)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::ReloadSystemMetrics", reload_system_metrics)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::GetDesktopDpi", get_desktop_dpi)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateRectangleGeometry", create_rectangle_geometry)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateRoundedRectangleGeometry", create_rounded_rectangle_geometry)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateEllipseGeometry", create_ellipse_geometry)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateGeometryGroup", create_geometry_group)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateTransformedGeometry", create_transformed_geometry)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreatePathGeometry", create_path_geometry)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateStrokeStyle", create_stroke_style)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDrawingStateBlock", create_drawing_state_block)),
-        Slot::Missing("ID2D1Factory2::CreateWicBitmapRenderTarget"),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateHwndRenderTarget", create_hwnd_render_target)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDxgiSurfaceRenderTarget", create_surface_target)),
-        Slot::Missing("ID2D1Factory2::CreateDCRenderTarget"),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice", create_device)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateStrokeStyle1", create_stroke_style1)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreatePathGeometry1", create_path_geometry)),
-        Slot::Missing("ID2D1Factory2::CreateDrawingStateBlock1"),
-        Slot::Missing("ID2D1Factory2::CreateGdiMetafile"),
-        Slot::Missing("ID2D1Factory2::RegisterEffectFromStream"),
-        Slot::Missing("ID2D1Factory2::RegisterEffectFromString"),
-        Slot::Missing("ID2D1Factory2::UnregisterEffect"),
-        Slot::Missing("ID2D1Factory2::GetRegisteredEffects"),
-        Slot::Missing("ID2D1Factory2::GetEffectProperties"),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice1", create_device)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice2", create_device)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice3", create_device)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice4", create_device)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice5", create_device)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice6", create_device)),
-        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice7", create_device)),
     ],
 };
 
@@ -322,7 +285,7 @@ pub static ID2D1DRAWINGSTATEBLOCK1: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 21] = [
+pub static INTERFACES: [&Interface; 22] = [
     &IDWRITETEXTRENDERER,
     &ID2D1FACTORY2,
     &ID2D1MULTITHREAD,
@@ -335,6 +298,7 @@ pub static INTERFACES: [&Interface; 21] = [
     &ID2D1GEOMETRYSINK,
     &ID2D1STROKESTYLE1,
     &ID2D1DRAWINGSTATEBLOCK1,
+    &ID2D1DCRENDERTARGET,
     &targets::ID2D1HWNDRENDERTARGET,
     &targets::ID2D1BITMAPRENDERTARGET,
     &targets::ID2D1BITMAP,
@@ -342,6 +306,37 @@ pub static INTERFACES: [&Interface; 21] = [
     &targets::ID2D1LINEARGRADIENTBRUSH,
     &targets::ID2D1GRADIENTSTOPCOLLECTION,
     &targets::ID2D1DEVICECONTEXT,
-    &targets::ID2D1GDIINTEROPRENDERTARGET,
+    &ID2D1GDIINTEROPRENDERTARGET,
     &targets::ID2D1DEVICE,
 ];
+
+/// 種類 `class` のポインタ `face` の仮想関数の表。
+///
+/// # 契約
+/// - 後: 種類の表。工場と描画先の別のポインタは、その面の表 @test(sake::guests d2dfact::the_default_host_matches_windows)
+pub(super) const fn interface(class: Class, face: Face) -> &'static Interface {
+    match (face, class) {
+        (Face::Multithread, _) => &ID2D1MULTITHREAD,
+        (Face::Main, Class::Factory) => &ID2D1FACTORY2,
+        (Face::Main, Class::Rectangle) => &ID2D1RECTANGLEGEOMETRY,
+        (Face::Main, Class::Rounded) => &ID2D1ROUNDEDRECTANGLEGEOMETRY,
+        (Face::Main, Class::Ellipse) => &ID2D1ELLIPSEGEOMETRY,
+        (Face::Main, Class::Group) => &ID2D1GEOMETRYGROUP,
+        (Face::Main, Class::Transformed) => &ID2D1TRANSFORMEDGEOMETRY,
+        (Face::Main, Class::Path) => &ID2D1PATHGEOMETRY1,
+        (Face::Main, Class::Sink) => &ID2D1GEOMETRYSINK,
+        (Face::Main, Class::Stroke) => &ID2D1STROKESTYLE1,
+        (Face::Context, _) | (Face::Main, Class::Context) => &ID2D1DEVICECONTEXT,
+        (Face::Interop, _) => &ID2D1GDIINTEROPRENDERTARGET,
+        (Face::Main, Class::Block) => &ID2D1DRAWINGSTATEBLOCK1,
+        (Face::Main, Class::Device) => &ID2D1DEVICE,
+        (Face::Main, Class::WindowTarget) => &ID2D1HWNDRENDERTARGET,
+        (Face::Main, Class::DcTarget) => &ID2D1DCRENDERTARGET,
+        (Face::Main, Class::BitmapTarget) => &ID2D1BITMAPRENDERTARGET,
+        (Face::Main, Class::Bitmap) => &ID2D1BITMAP,
+        (Face::Main, Class::Solid) => &ID2D1SOLIDCOLORBRUSH,
+        (Face::Main, Class::Linear) => &ID2D1LINEARGRADIENTBRUSH,
+        (Face::Main, Class::Stops) => &ID2D1GRADIENTSTOPCOLLECTION,
+        (Face::Main, Class::Renderer) => &IDWRITETEXTRENDERER,
+    }
+}

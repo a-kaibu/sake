@@ -89,7 +89,7 @@ fn expand_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (source, dest, 
         Ok(None) => return Err(unsupported(API, Kernel32Case::NameOrValueOver32767Chars)),
         Err(reply) => return Ok(reply),
     };
-    let text = expanded(&ctx.dll().environment, &source, ctx.core().code_page)?.map_err(|case| unsupported(API, case))?;
+    let text = expanded(&ctx.dll().environment, &source, ctx.core().code_page).map_err(sake::win::state)?.map_err(|case| unsupported(API, case))?;
     let (units, back) = measured(&text, ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::ExpandUntranslatable))?;
     let units = u32::try_from(units).ok().and_then(|units| units.checked_add(1)).ok_or(unsupported(API, Kernel32Case::NameOrValueOver32767Chars))?;
     let bytes = u32::try_from(back.len()).ok().and_then(|bytes| bytes.checked_add(1)).ok_or(unsupported(API, Kernel32Case::NameOrValueOver32767Chars))?;
