@@ -160,7 +160,7 @@ static void security(void) {
     line("security.plain", CreateEventW(&attributes, 0, 0, 0) != 0);
 }
 
-/* SIZE_T と DWORD_PTR を受けて返す呼び出し。4 GiB から先のビットの CPU は、どの機械にも無い。 */
+/* SIZE_T と DWORD_PTR を受けて返す呼び出し。CPU は 4 つの機械で、他のビットの CPU は無い。 */
 static void sizes(void) {
     HANDLE heap = GetProcessHeap();
     void *block = HeapAlloc(heap, 8, 100);

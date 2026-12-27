@@ -116,7 +116,7 @@ fn access_of(ctx: &Ctx<'_, '_, Kernel32>, handle: u32) -> u32 {
 
 /// # 契約
 /// - 拒む: 終わったスレッド、現在のプロセスの疑似ハンドル、レジストリのキーのハンドルなら `Unsupported`。スレッドの状態が無ければ内部の不変条件の違反
-/// - 後: 動いているスレッド (止まっているもの・自分の疑似ハンドルを含む) に [`PROCESSORS`] の中でプロセスのマスクと重なるマスクなら、前のマスク (始めはプロセスのマスク) を返して重なる部分を覚え、最後のエラーを変えない。0・外のビットを含むマスク・プロセスのマスクと重ならないマスクは ERROR_INVALID_PARAMETER で 0 (マスクは変えない)。スレッドでないハンドルは、マスクに関わらず ERROR_INVALID_HANDLE で 0。前のマスクを問う権利 (THREAD_QUERY_INFORMATION か THREAD_QUERY_LIMITED_INFORMATION) が無ければマスクより先に、置く権利 (THREAD_SET_INFORMATION か THREAD_SET_LIMITED_INFORMATION) が無ければマスクの後に ERROR_ACCESS_DENIED で 0 (guest/affinity.golden、guest/procthr.golden の rights) @test(the_affinity_scenario_translated_matches_windows)
+/// - 後: 動いているスレッド (止まっているもの・自分の疑似ハンドルを含む) に [`PROCESSORS`] の中でプロセスのマスクと重なるマスクなら、前のマスク (始めはプロセスのマスク) を返して重なる部分を覚え、最後のエラーを変えない。在る CPU の外のビットは読み捨てる。残りが無いマスク (0 を含む) とプロセスのマスクと重ならないマスクは ERROR_INVALID_PARAMETER で 0 (マスクは変えない)。スレッドでないハンドルは、マスクに関わらず ERROR_INVALID_HANDLE で 0。前のマスクを問う権利 (THREAD_QUERY_INFORMATION か THREAD_QUERY_LIMITED_INFORMATION) が無ければマスクより先に、置く権利 (THREAD_SET_INFORMATION か THREAD_SET_LIMITED_INFORMATION) が無ければマスクの後に ERROR_ACCESS_DENIED で 0 (guest/affinity.golden、guest/procthr.golden の rights) @test(the_affinity_scenario_translated_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, AffinityMask)) -> Result<Reply, End>)]
 fn set_thread_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask): (Handle, AffinityMask)) -> Result<Reply, End> {
     const API: &str = "SetThreadAffinityMask";
@@ -129,7 +129,7 @@ fn set_thread_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask): (Ha
             }
             let id = needs::id_of(ctx, thread)?;
             let whole = needs::records(ctx).fresh().mask();
-            let Some(mask) = u32::try_from(mask.0).ok().and_then(Mask::of).and_then(|mask| mask.shared(whole)) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
+            let Some(mask) = Mask::existing(mask.0).and_then(|mask| mask.shared(whole)) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
             if let Err(error) = granted(Held(access), SET_ANY) {
                 return ctx.fail(error, 0);
             }

@@ -38,6 +38,18 @@ impl Mask {
         Some(Mask(narrowed))
     }
 
+    /// `value` のビットのうち、見せる CPU のもの。
+    ///
+    /// # 契約
+    /// - 拒む: 見せる CPU のビットが一つも無ければ `None`
+    /// - 後: `value` と [`PROCESSORS`] の両方に立つビットのマスク @test(sake::guests affinity::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn existing(value: u64) -> Option<Mask> {
+        let [low, ..] = value.to_le_bytes();
+        let [shown, ..] = PROCESSORS.to_le_bytes();
+        if low & shown == 0 { None } else { Some(Mask(low & shown)) }
+    }
+
     /// `other` と共に持つ CPU のマスク。
     ///
     /// # 契約
