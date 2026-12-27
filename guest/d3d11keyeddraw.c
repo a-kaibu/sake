@@ -9,8 +9,6 @@ typedef void *(WINAPI *BLOB_DATA)(void *blob);
 typedef DWORD(WINAPI *BLOB_SIZE)(void *blob);
 
 static const char SOURCE[] =
-    "Texture2D from : register(t0);\n"
-    "float4 ps(float4 p : SV_Position) : SV_Target { return from.Load(int3(p.xy, 0)) + float4(0.25, 0.25, 0.25, 0.25); }\n"
     "float4 flat_ps() : SV_Target { return float4(1, 2, 3, 4); }\n";
 
 static COMPILE compile;
@@ -105,8 +103,7 @@ void entry(void) {
     open_paint();
     module = LoadLibraryA("d3dcompiler_47.dll");
     compile = (COMPILE)GetProcAddress(module, "D3DCompile");
-    code = build("ps", "ps_4_0", &size);
-    must("ps", DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &sampling));
+    sampling = shader(PS_SAMPLE, sizeof PS_SAMPLE);
     code = build("flat_ps", "ps_4_0", &size);
     must("flat", DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &flat));
     open_desc = keyed;

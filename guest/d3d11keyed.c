@@ -13,8 +13,6 @@ typedef void(WINAPI *UNMAP_CALL)(void *context, void *resource, DWORD part);
 typedef void(WINAPI *FLUSH)(void *context);
 
 static const IID IID_TEXTURE = {0x6f15aaf2, 0xd208, 0x4e89, {0x9a, 0xb4, 0x48, 0x95, 0x35, 0xd3, 0x4f, 0x9c}};
-static const IID IID_BUFFER = {0x48570b85, 0xd1ee, 0x4fcd, {0xa2, 0x50, 0xeb, 0x35, 0x07, 0x22, 0xb0, 0x37}};
-static const IID IID_RESOURCE = {0xdc8e63f3, 0xd12b, 0x4952, {0xb4, 0x7b, 0x5e, 0x45, 0x02, 0x6a, 0x86, 0x2d}};
 static const IID IID_SHARING = {0x035f3ab4, 0x482e, 0x4e50, {0xb4, 0x1f, 0x8a, 0x7f, 0x8b, 0xd8, 0x96, 0x0b}};
 
 static void *first, *first_context, *second, *second_context;
@@ -217,7 +215,7 @@ static void computed(void) {
 
 /* 同じ装置で開き直した資源と、64 bit の鍵で持ったまま消える持ち主。 */
 static void again(void) {
-    void *one, *mutex, *sharing = NULL, *mine = NULL, *other = NULL, *other_mutex;
+    void *one, *mutex, *sharing = NULL, *other = NULL, *other_mutex;
     void *here = NULL, *here_mutex;
     HANDLE handle = NULL;
     one = texture("again", 0, 0x28, 0, 0x100);
@@ -280,7 +278,7 @@ static void unheld(void) {
 }
 
 void entry(void) {
-    void *shared, *plain, *opened = NULL, *mine, *theirs, *ordinary;
+    void *shared, *plain, *opened = NULL, *mine, *theirs;
     void *sharing = NULL;
     HANDLE handle = NULL, thread;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -292,7 +290,7 @@ void entry(void) {
     texture("dynamic", 2, 8, 0x10000, 0x100);
     texture("staging", USAGE_STAGING, 0, CPU_READ, 0x100);
     plain = texture("plain", 0, 0x28, 0, 2);
-    ordinary = keyed("plain.mutex", plain);
+    keyed("plain.mutex", plain);
     mine = keyed("mine", shared);
     put("query");
     put_value("hr", SLOT(QUERY, shared, QUERY_INTERFACE)(shared, &IID_SHARING, &sharing));
