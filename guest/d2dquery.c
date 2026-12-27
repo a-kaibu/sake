@@ -66,6 +66,8 @@ static void priorities(void) {
         line("  set", asked[i]);
         line("  priority", SLOT(CALL0, device, DEVICE_GET_RENDERING_PRIORITY)(device));
     }
+    /* 知らない優先度を持ったまま装置を使うと Windows はプロセスを終わらせる。 */
+    SLOT(CALL1, device, DEVICE_SET_RENDERING_PRIORITY)(device, 0);
 }
 
 static void memory(void) {
@@ -92,11 +94,6 @@ void entry(void) {
     rendering();
     priorities();
     memory();
-    /* 端の値を持ったまま放すと Windows はプロセスを終わらせるので、初めの値に戻してから放す。 */
-    controls("back", 0, 1024, 1024);
-    SLOT(CALL1, device, DEVICE_SET_RENDERING_PRIORITY)(device, 0);
-    SLOT(CALL1, device, DEVICE_SET_GLYPH_MEMORY)(device, 0x02000000u);
-    put("back\r\n");
     release_line("context.release", context);
     release_line("device.release", device);
     SLOT(CALL0, surface, D3D9_RELEASE)(surface);
