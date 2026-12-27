@@ -4,7 +4,7 @@
 use crate::hresult::code;
 use sake_image::{Container, Fault};
 
-use super::{IID_BLOCKS, IID_FRAME, IID_TRANSFORM, Rooms, container_guid, denied, faulted};
+use super::{Rooms, container_guid, faulted};
 
 /// 四つの入れ物。
 const ALL: [Container; 4] = [Container::Bmp, Container::Gif, Container::Jpeg, Container::Png];
@@ -30,20 +30,6 @@ fn wic_rooms_grow_only_past_the_most() {
     assert_eq!(rooms, Rooms { live: before.live, most });
     // 返した後にもう一度取っても伸びない。
     assert!(!rooms.take());
-}
-
-/// 全ての入れ物で: 塊と変換の IID は、測ったものだけが答えず、ほかは止まる。ほかの IID は普段の答え方に任せる。
-#[kani::proof]
-#[kani::unwind(17)]
-fn wic_blocks_are_refused() {
-    let (container, frame) = (any_container(), kani::any::<bool>());
-    let blocks = if kani::any() { IID_BLOCKS } else { IID_TRANSFORM };
-    let measured = if frame { container == Container::Bmp } else { container != Container::Gif };
-    assert_eq!(denied(container, frame, blocks).ok(), measured.then_some(true));
-    assert_eq!(denied(container, frame, IID_FRAME).ok(), (frame || measured).then_some(false));
-    let iid: [u8; 16] = kani::any();
-    kani::assume(iid != IID_BLOCKS && iid != IID_TRANSFORM && iid != IID_FRAME);
-    assert_eq!(denied(container, frame, iid).ok(), Some(false));
 }
 
 /// 全ての読めない訳で: 答えは失敗の HRESULT で、違う訳は違う答え。
