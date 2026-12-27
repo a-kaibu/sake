@@ -9013,6 +9013,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   21 { 1 u32, },
   22 { 1 u32, },
   23 {},
+  24 { 1 u32, },
 >;
 `sake_user32::seq::Fixed` = <
   1 {},
@@ -9117,6 +9118,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   47 { 1 u32, },
   48 { 1 u32, },
   49 { 1 u32, 2 u32, },
+  50 { 1 u32, },
 >;
 `sake_user32::seq::effect::Hold` = <
   1 {},
