@@ -5,15 +5,21 @@ use sake_user32_core::template::Styles;
 use crate::cases::User32Case;
 
 /// WS_VISIBLE で作るポップアップは、WS_POPUP・WS_CLIPCHILDREN・WS_CLIPSIBLINGS の他が題名の欄・システムメニュー・最小化の
-/// ボタンちょうどで大きさ 0 のときだけ測った形。
+/// ボタンちょうどで大きさ 0 のもの (持ち主無し) と、WS_BORDER ちょうどで幅 0 のもの (持ち主あり) だけが測った形。
 #[kani::proof]
 #[kani::unwind(1)]
-fn user_visible_popup_measured() {
+fn user_visible_popup() {
     let style: u32 = kani::any();
     let size = Size::<u32> { width: kani::any(), height: kani::any() };
     let body = style & !(0x8000_0000 | 0x0200_0000 | 0x0400_0000);
-    let measured = crate::frame::visible_popup_measured(style, size);
-    assert_eq!(measured, body == 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 && size == Size { width: 0, height: 0 });
+    let expected = if body == 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 && size == (Size { width: 0, height: 0 }) {
+        Some(crate::frame::VisiblePopup::Unowned)
+    } else if body == 0x0080_0000 && size.width == 0 {
+        Some(crate::frame::VisiblePopup::Owned)
+    } else {
+        None
+    };
+    assert_eq!(crate::frame::visible_popup(style, size), expected);
 }
 
 /// ポップアップの様式は、枠の無いもの (拡張の様式は 0 か WS_EX_TOPMOST か WS_EX_TOOLWINDOW)、題名の欄だけ、それにシステムメニュー、
@@ -25,13 +31,13 @@ fn user_popup_frame() {
     let (style, ex_style): (u32, u32) = (kani::any(), kani::any());
     let body = style & !(0x8000_0000 | 0x0200_0000 | 0x0400_0000);
     let full = body & !(0x0001_0000 | 0x0004_0000) == 0x00CA_0000;
-    let known = body == 0 || body == 0x00C0_0000 || body == 0x00C8_0000 || full;
+    let known = body == 0 || body == 0x0080_0000 || body == 0x00C0_0000 || body == 0x00C8_0000 || full;
     let modal = body & 0x0005_0000 == 0;
-    let accepted = if body == 0 { ex_style & !8 == 0 || ex_style == 0x80 } else { ex_style & !0x100 == 0 || modal && ex_style & !0x100 == 1 || body == 0x00CA_0000 && ex_style == 0x0004_0000 };
+    let accepted = if body == 0 { ex_style & !8 == 0 || ex_style == 0x80 } else if body == 0x0080_0000 { ex_style == 0 } else { ex_style & !0x100 == 0 || modal && ex_style & !0x100 == 1 || body == 0x00CA_0000 && ex_style == 0x0004_0000 };
     match crate::frame::popup_frame(style, ex_style) {
         Ok((edges, min_max)) => {
             assert!(known && accepted);
-            assert_eq!(edges, if body == 0 { ex_style } else { ex_style | 0x100 });
+            assert_eq!(edges, if body == 0 || body == 0x0080_0000 { ex_style } else { ex_style | 0x100 });
             assert_eq!(min_max, body & 0x0004_0000 != 0);
         }
         Err(case) => {
