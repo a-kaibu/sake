@@ -150,6 +150,18 @@ pub enum Fixed {
     Plane(u32),
     /// 今のパレットの番号。
     Palette,
+    /// 描画の状態。
+    Render(u32),
+    /// 段の状態 (段と状態の番号)。
+    Stage(u32, u32),
+    /// 頂点シェーダーの番号か頂点の形。
+    VertexShader,
+    /// 画素シェーダーの番号。
+    PixelShader,
+    /// 頂点シェーダーの定数。
+    VertexConstant(u32),
+    /// 画素シェーダーの定数。
+    PixelConstant(u32),
 }
 
 impl From<Fixed> for Key {
@@ -162,6 +174,12 @@ impl From<Fixed> for Key {
             Fixed::LightOn(index) => Key::LightOn(index),
             Fixed::Plane(index) => Key::Plane(index),
             Fixed::Palette => Key::Palette,
+            Fixed::Render(number) => Key::Render(number),
+            Fixed::Stage(stage, state) => Key::Stage(stage, state),
+            Fixed::VertexShader => Key::VertexShader,
+            Fixed::PixelShader => Key::PixelShader,
+            Fixed::VertexConstant(register) => Key::VertexConstant(register),
+            Fixed::PixelConstant(register) => Key::PixelConstant(register),
         }
     }
 }

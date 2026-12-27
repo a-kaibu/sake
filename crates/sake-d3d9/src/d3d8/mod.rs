@@ -25,7 +25,6 @@ mod process;
 mod vertex_shading;
 #[cfg(kani)]
 mod proofs;
-mod render;
 mod reset;
 mod resource;
 mod shader;
