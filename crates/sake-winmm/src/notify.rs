@@ -3,7 +3,7 @@
 use sake_save::Save;
 use std::collections::VecDeque;
 use kome::{ObjectId, ThreadId};
-use sake::win::args::Hwnd;
+use sake::win::args::{Handle, Hwnd};
 use crate::device::Device;
 use super::*;
 
@@ -12,10 +12,12 @@ use super::*;
 pub enum Notify {
     /// 通知しない (CALLBACK_NULL)。
     Nothing,
-    /// イベントを知らせる (CALLBACK_EVENT)。
-    Event(ObjectId),
+    /// イベントのハンドル (CALLBACK_EVENT)。知らせるときにイベントなら立てる。
+    Event(Handle),
     /// ウィンドウへ投函する (CALLBACK_WINDOW)。
     Window(Hwnd),
+    /// スレッドの番号へ投函する (CALLBACK_THREAD)。
+    Thread(u32),
     /// 手続きを呼ぶ (CALLBACK_FUNCTION)。
     Function {
         /// 手続き。
