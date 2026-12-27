@@ -991,6 +991,7 @@ dependencies = [
  "sake-font",
  "sake-gdi32",
  "sake-geom",
+ "sake-guestbuild",
  "sake-guestmem",
  "sake-harness",
  "sake-host",
@@ -2125,6 +2126,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-save",

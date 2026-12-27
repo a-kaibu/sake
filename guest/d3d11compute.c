@@ -1,5 +1,5 @@
 /*
- * Direct3D 11 の計算の段の Dispatch と、型のある書く口 (RWBuffer<uint>) への書き込みを確かめるゲスト。
+ * Direct3D 11 の計算の段の Dispatch・DispatchIndirect と、型のある書く口 (RWBuffer<uint>) への書き込みを確かめるゲスト。
  * シェーダーは d3dcompiler_47 が cs_5_0 でコンパイルした容器をそのまま持つ。
  */
 #include "d3d11.h"
@@ -82,6 +82,8 @@ typedef void(WINAPI *SET_SHADER)(void *context, void *shader, void **instances, 
 typedef void(WINAPI *SET_VIEWS)(void *context, DWORD start, DWORD many, void **views, const DWORD *initial);
 typedef void(WINAPI *SET_BUFFERS)(void *context, DWORD start, DWORD many, void **buffers);
 typedef void(WINAPI *DISPATCH)(void *context, DWORD across, DWORD down, DWORD deep);
+typedef void(WINAPI *DISPATCH_FROM)(void *context, void *arguments, DWORD offset);
+typedef void(WINAPI *UPDATE)(void *context, void *resource, DWORD part, const void *box, const void *data, DWORD row, DWORD depth);
 typedef void(WINAPI *COPY_ALL)(void *context, void *into, void *from);
 typedef DWORD(WINAPI *MAP_CALL)(void *context, void *resource, DWORD part, DWORD type, DWORD flags, MAPPED *mapped);
 typedef void(WINAPI *UNMAP_CALL)(void *context, void *resource, DWORD part);
@@ -142,7 +144,7 @@ void entry(void) {
     static const DWORD HUNDRED[4] = {100, 2, 3, 4};
     INITIAL initial = {HUNDRED, 0, 0};
     TARGET whole, part, places, added, later, unbound;
-    void *triple, *arranged, *adding, *constant = NULL, *deferred = NULL, *list = NULL, *bound = (void *)0x11;
+    void *triple, *arranged, *adding, *changed = NULL, *constant = NULL, *deferred = NULL, *list = NULL, *bound = (void *)0x11;
     DWORD many = 0, level = 0;
     static const DWORD levels[] = {0xB000};
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -195,11 +197,40 @@ void entry(void) {
     dispatch(context, 1, 1, 1);
     look("added", &added);
 
+    /* 間接の Dispatch: 引数の位置の 3 語が組の数。 */
+    {
+        static const DWORD ARGUMENTS[6] = {32, USAGE_DEFAULT, 0, 0, 0x10, 0};
+        static const DWORD WORDS[8] = {9, 3, 1, 1, 0, 5, 5, 0};
+        INITIAL counts = {WORDS, 0, 0};
+        void *from = NULL;
+        TARGET indirect = target(0, ELEMENTS);
+        line("arguments", SLOT(MAKE_DATA, device, DEVICE3_CREATE_BUFFER)(device, ARGUMENTS, &counts, &from));
+        bind(context, 1, NULL);
+        bind(context, 0, indirect.view);
+        use(context, triple);
+        SLOT(DISPATCH_FROM, context, CONTEXT2_DISPATCH_INDIRECT)(context, from, 4);
+        look("indirect", &indirect);
+        SLOT(DISPATCH_FROM, context, CONTEXT2_DISPATCH_INDIRECT)(context, from, 16);
+        look("indirect-none", &indirect);
+        bind(context, 0, NULL);
+        bind(context, 1, added.view);
+        use(context, adding);
+    }
+
     later = target(0, ELEMENTS);
     line("deferred", SLOT(MAKE_DEFERRED, device, DEVICE3_CREATE_DEFERRED_CONTEXT)(device, 0, &deferred));
     use(deferred, triple);
     bind(deferred, 0, later.view);
     dispatch(deferred, 2, 1, 1);
+    /* 引数のバッファは実行する時の中身が読まれる。 */
+    {
+        static const DWORD ARGUMENTS[6] = {12, USAGE_DEFAULT, 0, 0, 0x10, 0};
+        static const DWORD BEFORE[3] = {0, 0, 0}, AFTER[3] = {4, 1, 1};
+        INITIAL counts = {BEFORE, 0, 0};
+        line("arguments", SLOT(MAKE_DATA, device, DEVICE3_CREATE_BUFFER)(device, ARGUMENTS, &counts, &changed));
+        SLOT(DISPATCH_FROM, deferred, CONTEXT2_DISPATCH_INDIRECT)(deferred, changed, 0);
+        SLOT(UPDATE, context, CONTEXT2_UPDATE_SUBRESOURCE)(context, changed, 0, NULL, AFTER, 0, 0);
+    }
     look("recorded", &later);
     line("finish", SLOT(FINISH, deferred, CONTEXT2_FINISH_COMMAND_LIST)(deferred, 0, &list));
     SLOT(EXECUTE, context, CONTEXT2_EXECUTE_COMMAND_LIST)(context, list, 1);

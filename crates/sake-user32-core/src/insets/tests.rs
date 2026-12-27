@@ -5,7 +5,7 @@ use sake_geom::{Point, Rect, Size};
 
 use crate::corners::rectangles;
 
-use super::{Insets, Widths, fits, framed, inset, placed, shifted, trimmed};
+use super::{Insets, Widths, fits, framed, inset, placed, shifted, trimmed, wrapped};
 
 /// 端で止まらない小さな座標。
 fn small() -> impl Strategy<Value = i32> {
@@ -95,5 +95,14 @@ proptest! {
             _ => (if thick { 9 } else { 8 }, 23),
         };
         prop_assert_eq!(got, Insets { border, top: border.saturating_add(caption).saturating_add(if menu { 20 } else { 0 }), edge: 0 });
+    }
+}
+
+proptest! {
+    #[test]
+    fn wrapped_boxes_wrap(left in any::<i32>(), top in any::<i32>(), width in any::<i32>(), height in any::<i32>()) {
+        let got = wrapped(Point { x: left, y: top }, Size { width, height });
+        prop_assert_eq!((got.left, got.top), (left, top));
+        prop_assert_eq!((got.right.wrapping_sub(left), got.bottom.wrapping_sub(top)), (width, height));
     }
 }

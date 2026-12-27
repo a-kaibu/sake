@@ -1,4 +1,5 @@
 //! 図形: Rectangle・Arc・ArcTo・AngleArc・Chord・Pie・Ellipse・RoundRect (28.4 の固定小数点の走査)。
+use sake_gdi32_core::ink::{Inked, rop2};
 use sake::win::args::{Coord, Extent, Hdc, Number};
 use super::*;
 use crate::mapping::Lay;
@@ -227,7 +228,7 @@ pub(super) const fn halved(target: &Target, x: u32, pattern: u32, old: u32) -> u
     if mode == 4 && matches!(target.pixels.layout().depth(), Depth::Rgb555 | Depth::Rgb565) {
         return if x & 1 == 0 { !pattern } else { !0 };
     }
-    rop2(mode, pattern, old)
+    rop2(mode, Inked { pen: pattern, below: old })
 }
 
 /// 輪郭 `figure` で囲んだ中の、DC の塗り方の行ごとの区間。
@@ -256,7 +257,7 @@ fn fill_scanned(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, area: Area, pat: &P
             let value = pat.at(px, py);
             Ok(match mixing {
                 Mixing::Alone => halved(target, px, value, old),
-                Mixing::Together => rop2(target.dc.attributes.rop2, value, old),
+                Mixing::Together => rop2(target.dc.attributes.rop2, Inked { pen: value, below: old }),
             })
         })?;
     }

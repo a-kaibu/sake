@@ -14,7 +14,7 @@ fn part() -> f32 {
 fn xaudio2_steps_keep_the_fraction() {
     let (whole, index, part_of): (i32, i32, f32) = (kani::any(), kani::any(), part());
     kani::assume((0..=1 << 20).contains(&whole) && (-1..=1 << 20).contains(&index));
-    let mut going = Going { fraction: part(), index, done: 0 };
+    let mut going = Going { fraction: part(), index, done: 0, places: Vec::new() };
     let before = going.fraction;
     going.one(whole, part_of);
     assert!((0.0..1.0).contains(&going.fraction) && going.done == 1);

@@ -22,6 +22,14 @@ impl Order {
         }
     }
 
+    /// この順で並べた 2 バイト。
+    pub(crate) const fn u16_bytes(self, value: u16) -> [u8; 2] {
+        match self {
+            Order::Little => value.to_le_bytes(),
+            Order::Big => value.to_be_bytes(),
+        }
+    }
+
     pub(crate) const fn u32(self, bytes: [u8; 4]) -> u32 {
         match self {
             Order::Little => u32::from_le_bytes(bytes),

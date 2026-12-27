@@ -136,8 +136,8 @@ fn attributes(resources: &Resources, list: &[(u32, u32)], opcode: u8) -> Result<
                 if !events.within(mask::ALL) {
                     return Err(Fail::Error(Code::Value, value));
                 }
-                // ウィンドウマネージャの横取りと、VisibilityNotify と KeymapNotify は扱わない。
-                if events.intersects(mask::RESIZE_REDIRECT.or(mask::SUBSTRUCTURE_REDIRECT).or(mask::KEYMAP).or(mask::VISIBILITY)) {
+                // ウィンドウマネージャの横取りと KeymapNotify は扱わない。
+                if events.intersects(mask::RESIZE_REDIRECT.or(mask::SUBSTRUCTURE_REDIRECT).or(mask::KEYMAP)) {
                     return Err(Fail::Unsupported(Unsupported::Argument(opcode)));
                 }
                 found.events = Some(events);
@@ -177,6 +177,7 @@ impl Server {
             20 => self.get_property(client, head.data, fields),
             22 => self.set_selection_owner(client, fields),
             23 => self.get_selection_owner(client, fields),
+            25 => self.send_event(head.data, fields),
             36 => {
                 fields.done()?;
                 self.grab = Some(client);
@@ -236,7 +237,7 @@ impl Server {
             }
             127 => Ok(()),
             // 中核の要求の番号は 1 から 119 と 127。
-            5..=7 | 11 | 13 | 21 | 24..=35 | 39 | 41..=42 | 44 | 48 | 50..=52 | 57..=58 | 63..=69 | 71 | 75 | 77..=92 | 96..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
+            5..=7 | 11 | 13 | 21 | 24 | 26..=35 | 39 | 41..=42 | 44 | 48 | 50..=52 | 57..=58 | 63..=69 | 71 | 75 | 77..=92 | 96..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
             0 | 120..=126 | 128..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
         }
     }
@@ -318,6 +319,7 @@ impl Server {
             do_not_propagate: found.do_not_propagate.absent(Absent::Omitted, EventMask::default()),
             properties: Map::new(),
             written: Vec::new(),
+            visibility: None,
         };
         let redirect = window.override_redirect;
         self.windows.insert(id, window);

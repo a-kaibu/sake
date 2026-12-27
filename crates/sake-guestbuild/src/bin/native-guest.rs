@@ -16,7 +16,7 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
-use sake_guestbuild::each;
+use sake_guestbuild::{apart, each};
 use sake_guestbuild::guests::{self, Guest, Libraries};
 use sake_guestbuild::native::{Before, Candidate, FIRST_INPUTS, Ime, native_run, needed, recheck_set, uses_the_desktop};
 use sake_guestbuild::record::{Measured, difference, matches};
@@ -203,8 +203,12 @@ impl Machine {
     }
 }
 
-/// 標準出力が記録に合うか。
+/// 標準出力が記録に合うか。sake の実ホストは、一覧 (guest/<名前>.apart) の画素の差 1 を試験の照合と同じく許す。
 fn stdout_matches(machine: Machine, guest: &Guest, golden: &[u8], got: &[u8]) -> Result<bool, String> {
+    if machine == Machine::Sake && let Some(list) = apart::listed(Path::new(SOURCES), &guest.name)? {
+        let text = |bytes| std::str::from_utf8(bytes).map_err(|error| format!("{}: {error}", guest.name));
+        return Ok(apart::agrees(text(got)?, text(golden)?, &list));
+    }
     let changes = Path::new(SOURCES).join("windows-2025").join(format!("{}.diff", guest.name));
     let changes = if machine == Machine::Windows2025 && changes.is_file() { Some(fs::read_to_string(&changes).map_err(at(&changes))?) } else { None };
     let measured = changes.as_deref().map(|changes| Measured { changes, two_ways: guest.two_ways, same: &guest.same });

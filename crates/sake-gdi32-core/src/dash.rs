@@ -1,5 +1,6 @@
 //! DC に選んだペンと破線の位相 (guest/gdidash.golden と kikizake の GDI.PEN.STYLE)。
 
+use sake_num::Clamped;
 use sake_raster::gdi::styled::UserRuns;
 use sake_save::Save;
 
@@ -113,6 +114,12 @@ pub fn dash_pattern(style: u32, user: &UserRuns) -> Vec<u64> {
         _ => &[],
     };
     fixed.to_vec()
+}
+
+/// 位相 `start` から数えて `index` 番目の画素が灯くか ([`dash_lit`])。
+#[must_use]
+pub fn lit_after(pattern: &[u64], start: u32, index: usize) -> bool {
+    dash_lit(pattern, start.wrapping_add(u32::clamped(index)))
 }
 
 /// 破線の位相 `phase` (進んだ画素数) で画素が灯くか。点灯と消灯の帯を繰り返す。

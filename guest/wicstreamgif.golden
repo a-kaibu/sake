@@ -1,0 +1,148 @@
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 s0:0 s1:0 r4096 s1:0 s0:0 stat1 s0:55 s1:0 s0:0n r13! s0:55n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+one
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 s0:0 s1:0 r4096 s1:0 s0:0 stat1 s0:55 s1:0 s0:0n r13 s0:55n s1:0 s0:25 s0:55
+  decoder=0x00000000 refs=2 at=55
+  frame:
+  frame=0x00000000 refs=2 at=55
+  wide=5 high=4
+  size=0x00000000 refs=2 at=55
+  format=0x00000004
+  format=0x00000000 refs=2 at=55
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=55
+ 0xff000000 0xffff0000 0xff00ff00 0xff0000ff
+  palette=0x00000000 refs=2 at=55
+  rows 0+1: sum=0xc55bf3db
+  copy=0x00000000 refs=2 at=55
+  rows 1+1: sum=0xc55bf3db
+  copy=0x00000000 refs=2 at=55
+  rows 0+4: s0:36 r4096 sum=0x62e3a925
+  copy=0x00000000 refs=2 at=55
+  rows 0+1: s0:36 r4096 sum=0xc55bf3db
+  copy=0x00000000 refs=2 at=55
+  rows 1+2: sum=0xc3eacfb5
+  copy=0x00000000 refs=2 at=55
+  rows 0+4: s0:36 r4096 sum=0x62e3a925
+  copy=0x00000000 refs=2 at=55
+  rows 0+4: s0:36 r4096 sum=0x62e3a925
+  copy=0x00000000 refs=2 at=55
+  release frame: left=1
+  released=0x00000000 refs=2 at=55
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=55
+s60
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 s0:0 s1:0 r4096 s1:0 s0:0 stat1 s0:4096 s1:0 s0:0n r13 s0:4096n s1:0 s0:25 s0:4096
+  decoder=0x00000000 refs=2 at=4096
+  frame:
+  frame=0x00000000 refs=2 at=4096
+  wide=100 high=60
+  size=0x00000000 refs=2 at=4096
+  format=0x00000004
+  format=0x00000000 refs=2 at=4096
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=4096
+ 0xff000000 0xffff0000 0xff00ff00 0xff0000ff
+  palette=0x00000000 refs=2 at=4096
+  rows 0+60: r3877 sum=0x0eb3b83d
+  copy=0x00000000 refs=2 at=4557
+  rows 0+60: s0:36 r4096 r4096 sum=0x0eb3b83d
+  copy=0x00000000 refs=2 at=4557
+  release frame: left=1
+  released=0x00000000 refs=2 at=4557
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=4557
+s200
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 s0:0 s1:0 r4096 s1:0 s0:0 stat1 s0:4096 s1:0 s0:0n r13 s0:4096n s1:0 s0:25 s0:4096
+  decoder=0x00000000 refs=2 at=4096
+  frame:
+  frame=0x00000000 refs=2 at=4096
+  wide=100 high=200
+  size=0x00000000 refs=2 at=4096
+  format=0x00000004
+  format=0x00000000 refs=2 at=4096
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=4096
+ 0xff000000 0xffff0000 0xff00ff00 0xff0000ff
+  palette=0x00000000 refs=2 at=4096
+  rows 0+200: r3877 r4096 r4096 sum=0x53ad6155
+  copy=0x00000000 refs=2 at=15098
+  rows 0+200: s0:36 r4096 r4096 r4096 r4096 sum=0x53ad6155
+  copy=0x00000000 refs=2 at=15098
+  release frame: left=1
+  released=0x00000000 refs=2 at=15098
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=15098
+l300
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 s0:0 s1:0 r4096 s1:0 s0:0 stat1 s0:4096 s1:0 s0:0n r13 s0:4096n s1:0 s0:25 s0:4096
+  decoder=0x00000000 refs=2 at=4096
+  frame:
+  frame=0x00000000 refs=2 at=4096
+  wide=100 high=300
+  size=0x00000000 refs=2 at=4096
+  format=0x00000004
+  format=0x00000000 refs=2 at=4096
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=4096
+ 0xff000000 0xffff0000 0xff00ff00 0xff0000ff
+  palette=0x00000000 refs=2 at=4096
+  rows 0+300: r3877 r4096 r4096 r4096 r4096 sum=0x6c1aaf9d
+  copy=0x00000000 refs=2 at=22628
+  rows 0+300: s0:36 r4096 r4096 r4096 r4096 r4096 r4096 sum=0x6c1aaf9d
+  copy=0x00000000 refs=2 at=22628
+  release frame: left=1
+  released=0x00000000 refs=2 at=22628
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=22628
+two
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 s0:0 s1:0 r4096 s1:0 s0:0 stat1 s0:4096 s1:0 s0:0n r13 s0:4096n s1:0 s0:25 s0:4096 s1:0 s0:28n r4 s0:4096n s1:0 s0:33 s0:4096 s1:0 s0:42 s0:4096 s1:0 s0:61 s0:4096
+  decoder=0x00000000 refs=2 at=4096
+  frame:
+  frame=0x00000000 refs=2 at=4096
+  wide=100 high=60
+  size=0x00000000 refs=2 at=4096
+  format=0x00000004
+  format=0x00000000 refs=2 at=4096
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=4096
+ 0xff000000 0x00ff0000 0xff00ff00 0xff0000ff
+  palette=0x00000000 refs=2 at=4096
+  rows 0+60: r3925 sum=0x0eb3b83d
+  copy=0x00000000 refs=2 at=6885
+  rows 0+60: s0:84 r4096 r4096 sum=0x0eb3b83d
+  copy=0x00000000 refs=2 at=6885
+  release frame: left=1
+  released=0x00000000 refs=2 at=6885
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=6885
+old
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 s0:0 s1:0 r4096 s1:0 s0:0 stat1 s0:136 s1:0 s0:0n r13 s0:136n s1:0 s0:25 s0:136
+  decoder=0x00000000 refs=2 at=136
+  frame:
+  frame=0x00000000 refs=2 at=136
+  wide=16 high=8
+  size=0x00000000 refs=2 at=136
+  format=0x00000004
+  format=0x00000000 refs=2 at=136
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=136
+ 0xff000000 0xffff0000 0xff00ff00 0xff0000ff
+  palette=0x00000000 refs=2 at=136
+  rows 0+1: sum=0x1e767495
+  copy=0x00000000 refs=2 at=136
+  rows 1+1: sum=0xedf78445
+  copy=0x00000000 refs=2 at=136
+  rows 0+8: s0:36 r4096 sum=0xb023f805
+  copy=0x00000000 refs=2 at=136
+  rows 0+1: s0:36 r4096 sum=0x1e767495
+  copy=0x00000000 refs=2 at=136
+  rows 1+2: sum=0x3ff993c5
+  copy=0x00000000 refs=2 at=136
+  rows 0+8: s0:36 r4096 sum=0xb023f805
+  copy=0x00000000 refs=2 at=136
+  rows 0+8: s0:36 r4096 sum=0xb023f805
+  copy=0x00000000 refs=2 at=136
+  release frame: left=1
+  released=0x00000000 refs=2 at=136
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=136

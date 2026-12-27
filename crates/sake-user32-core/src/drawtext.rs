@@ -2,7 +2,7 @@
 //!
 //! 808 の日本語版 Windows で測った規則は `sake-user32` の `drawtext` にある。文字の幅はゲストの DC の書体から呼ぶ側が渡す。
 
-use sake_geom::{Point, Rect, Size};
+use sake_geom::Point;
 use sake_num::{Absent, OrAbsent};
 use sake_raster::gdi::region::Area;
 
@@ -16,15 +16,6 @@ mod tests;
 const CAPTION: u32 = 0x44;
 /// 基線と下線の間の行。
 const UNDERLINE: i64 = 1;
-
-/// DT_CALCRECT が書く長方形: 左上 `at` から文字の大きさ `size` だけ離した右下。
-///
-/// # 契約
-/// - 後: 左上はそのままで、右は左に幅を、下は上に高さを足した所 (32 ビットで回る) @kani(user_measured_text_rect)
-#[must_use]
-pub const fn measured(at: Point<i32>, size: Size<i32>) -> Rect<i32> {
-    Rect { left: at.x, top: at.y, right: at.x.wrapping_add(size.width), bottom: at.y.wrapping_add(size.height) }
-}
 
 /// 断る理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

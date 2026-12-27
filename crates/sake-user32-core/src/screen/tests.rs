@@ -34,3 +34,11 @@ proptest! {
         prop_assert_eq!(floored(rect, Size { width: 112, height: 27 }), rect);
     }
 }
+
+proptest! {
+    #[test]
+    fn the_centre_is_half_the_size(width in 0i32..10_000, height in 0i32..10_000) {
+        let got = super::centred(Size { width, height });
+        prop_assert_eq!((got.x, got.y), (width.checked_div(2).unwrap_or(0), height.checked_div(2).unwrap_or(0)));
+    }
+}

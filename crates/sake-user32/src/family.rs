@@ -576,7 +576,7 @@ fn map_window_points(ctx: &mut Ctx<'_, '_, User>, (from, to, points, count): (Hw
     if let Err(reply) = ctx.write_or_raise(points, &moved)? {
         return Ok(reply);
     }
-    Ok(Reply::Return(mapping::moved_answer(by)))
+    Ok(Reply::Return(mapping::point_word(by)))
 }
 
 /// # 契約
