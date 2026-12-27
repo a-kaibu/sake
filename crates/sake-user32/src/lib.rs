@@ -531,7 +531,7 @@ pub struct User {
     #[save(55, absent = Default::default())]
     pub(crate) dpi: sake_user32_core::dpi::calls::Awareness,
     /// DDEML の状態。
-    #[save(56, absent = Default::default())]
+    #[save(57, absent = Default::default())]
     pub(crate) dde: sake_user32_core::dde::Dde,
 }
 
