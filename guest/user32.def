@@ -72,6 +72,7 @@ DestroyMenu@4
 DestroyWindow@4
 DialogBoxParamA@20
 DialogBoxIndirectParamA@20
+DialogBoxIndirectParamW@20
 CreateDialogParamA@20
 CreateDialogIndirectParamA@20
 DisableProcessWindowsGhosting@0
