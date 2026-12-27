@@ -141,7 +141,7 @@ pub(super) fn listed(ctx: &mut Ctx<'_, '_, Xaudio2>, api: &'static str, chain: V
 
 /// 声の効果の扱う周波数: 混ぜる声と主の声は自分の周波数、ソース声は出力先の周波数 (周波数の変換の後の標本を扱う。
 /// guest/xaudiofx.golden の converted)。送り先の無いソース声は自分の周波数。
-#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, u32, &Voice) -> Result<u32, End>)]
+#[flux_rs::spec(fn(&Ctx<Xaudio2>, u32, &Voice) -> Result<u32, End>)]
 pub(super) fn effect_rate(ctx: &Ctx<'_, '_, Xaudio2>, engine: u32, voice: &Voice) -> Result<u32, End> {
     let audio = &ctx.dll().instance(engine)?.engine;
     let rate = match voice.kind() {
