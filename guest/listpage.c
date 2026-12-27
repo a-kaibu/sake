@@ -441,6 +441,23 @@ static void edges(HWND parent) {
     line("  answer", (DWORD)SendMessageA(list, 0x0102u, ' ', 1));
     view();
     key("side", 0x25, 0, 0);
+    /* WM_CHAR の空白を、見えている項目と見えていない項目に。 */
+    put("char.shown:\r\n");
+    line("  answer", (DWORD)SendMessageA(list, 0x0102u, ' ', 1));
+    view();
+    focus(0);
+    put("char.hidden:\r\n");
+    line("  answer", (DWORD)SendMessageA(list, 0x0102u, ' ', 1));
+    view();
+    states();
+    put("char.hidden.again:\r\n");
+    line("  answer", (DWORD)SendMessageA(list, 0x0102u, ' ', 1));
+    view();
+    /* 移る前のフォーカスを手放すのを拒まれたキーはスクロールするか。 */
+    key("home.shown", 0x24, 0, 0);
+    veto = 1;
+    key("end.refused", 0x23, 0, 0);
+    veto = 0;
     DestroyWindow(list);
     /* 列の幅がクライアントより広い一覧。 */
     put("== wide\r\n");
