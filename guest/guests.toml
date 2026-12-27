@@ -6368,6 +6368,11 @@ about = "別のプロセスの起こしたディレクトリの変化の通知�
 golden = true
 
 [[guest]]
+name = "wtsquery"
+about = "端末のセッションを尋ねる関数 (wtsapi32 と kernel32 の WTSGetActiveConsoleSessionId・ProcessIdToSessionId)を確かめるゲスト (`guest/wtsquery.c`)。"
+golden = true
+
+[[guest]]
 name = "wtsnotif"
 about = "セッションの通知の登録 (wtsapi32 の WTSRegisterSessionNotification・WTSUnRegisterSessionNotification)を確かめるゲスト (`guest/wtsnotif.c`、体験版 a3fd)。"
 golden = true

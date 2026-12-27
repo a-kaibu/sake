@@ -291,7 +291,7 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         queue.aim_keys();
         super::input::aim_buttons(ctx.dll_mut(), thread)?;
         let queue = ctx.dll().queues.get(&thread).ok_or(state("メッセージの列が無い"))?;
-        if let Some(entry) = queue.input().iter().find(|entry| fresh.filter.accepts(entry.message.hwnd, entry.message.message)).copied() {
+        if let Some(entry) = queue.input().iter().find(|entry| fresh.filter.accepts(Hwnd(entry.message.hwnd), entry.message.message)).copied() {
             return input(ctx, thread, fresh, entry);
         }
         if let Some(message) = paint(ctx, thread, fresh.filter, now) {
@@ -353,7 +353,7 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
 fn paint(ctx: &Ctx<'_, '_, User>, thread: ThreadId, filter: Filter, now: Instant) -> Option<Message> {
     let user = ctx.dll();
     let due = |hwnd: Hwnd| user.windows.get(&hwnd).is_some_and(|window| {
-        window.thread == thread && !window.update.is_empty() && filter.accepts(hwnd.0, WM_PAINT) && super::family::shown(user, hwnd)
+        window.thread == thread && !window.update.is_empty() && filter.accepts(hwnd, WM_PAINT) && super::family::shown(user, hwnd)
     });
     let mut waiting = user.windows.keys().copied().filter(|hwnd| due(*hwnd));
     let first = waiting.next()?;

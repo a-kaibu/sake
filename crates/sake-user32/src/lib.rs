@@ -125,7 +125,7 @@ pub(crate) mod props;
 pub mod retrieve;
 pub mod seq;
 mod timers;
-pub use sake_user32_core::timers::{TIMER_MAXIMUM, TIMER_MINIMUM, Timer};
+pub use sake_user32_core::timers::{Setting, TIMER_MAXIMUM, TIMER_MINIMUM, Timer};
 mod queue;
 mod msgstate;
 pub(crate) mod msgbox;
@@ -179,6 +179,7 @@ mod validate;
 pub mod update;
 pub use self::class::class_key;
 pub use self::message::{Filter, Message, Target, TickCount};
+pub use sake_user32_core::changes::MessageRange;
 pub use sake::win::encoding::Encoding;
 
 use sake_gdi32::windowed::WindowSurfaces;
@@ -680,7 +681,7 @@ impl User {
     pub fn take_posted(&mut self, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
         let pt = self.desktop.cursor;
         let queue = self.queues.get_mut(&thread)?;
-        if let Some(at) = queue.posted().iter().position(|message| filter.accepts(message.hwnd, message.message)) {
+        if let Some(at) = queue.posted().iter().position(|message| filter.accepts(Hwnd(message.hwnd), message.message)) {
             if remove {
                 return queue.remove_posted(at);
             }
