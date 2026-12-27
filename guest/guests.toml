@@ -12430,3 +12430,9 @@ name = "loadbitmapw"
 about = "資源のビットマップを LoadBitmapW で読むゲスト (`guest/loadbitmapw.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "showasync"
+about = "ShowWindowAsync のゲスト (`guest/showasync.c`)。"
+golden = true
+codepage = 1252

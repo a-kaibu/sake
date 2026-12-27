@@ -564,6 +564,10 @@ pub struct User {
     /// SetWindowLongPtr で書いた値の上の語。持つウィンドウは少ないので、ウィンドウの表と別に置く (ウィンドウを壊すと忘れる)。
     #[save(49, absent = Default::default())]
     pub(crate) long_highs: BTreeMap<Hwnd, longs::LongHighs>,
+    /// ShowWindowAsync の頼んだ、まだ行っていない見せる・隠す (持ち主のスレッドごと、古い順)。持つスレッドは少ないので、
+    /// スレッドの列と別に置く。
+    #[save(50, absent = Default::default())]
+    pub(crate) shows: BTreeMap<ThreadId, Vec<seq::Step>>,
 }
 
 impl Default for User {
@@ -573,6 +577,20 @@ impl Default for User {
 }
 
 impl User {
+    /// スレッド `thread` が次に行う見せる・隠すを外して返す。
+    ///
+    /// # 契約
+    /// - 後: 最も古いものを外して返す。無ければ `None` @test(sake::guests showasync::the_default_host_matches_windows)
+    /// - 変える: self.shows
+    pub(crate) fn next_show(&mut self, thread: ThreadId) -> Option<seq::Step> {
+        let shows = self.shows.get_mut(&thread)?;
+        let show = (!shows.is_empty()).then(|| shows.remove(0));
+        if shows.is_empty() {
+            self.shows.remove(&thread);
+        }
+        show
+    }
+
     /// 子のウィンドウ `hwnd` の親。
     ///
     /// # 契約
@@ -769,6 +787,7 @@ impl User {
         self.carets.remove(&thread);
         self.blinks.remove(&thread);
         self.raws.remove(&thread);
+        self.shows.remove(&thread);
         self.quiet.forget(thread);
         (self.queues.remove(&thread), props)
     }

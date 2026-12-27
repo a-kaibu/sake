@@ -136,19 +136,15 @@ fn uncovered(user: &User, one: Hwnd) -> Result<Step, End> {
     Ok(Step::Effect(Effect::Uncover { hwnd: one, rect: window.window }))
 }
 
-/// [`applies`] の呼び出しなら、見せるか隠す列を始めた答え。他は `None`。
+/// [`applies`] の呼び出しなら、見せるか隠す列と、前に見えていたかの答え。知らせの要らない呼び出しの列は空。他は `None`。
 ///
 /// # 契約
 /// - 拒む: [`Unmeasured`] の組み合わせと、順の変わる見えるウィンドウがどの見えるウィンドウとも重ならない形なら `End`
 /// - 後: [`showing::plan`] の通りに WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・見せるか隠すか先頭へ動かす・WM_NCPAINT と
-///   WM_ERASEBKGND・WM_WINDOWPOSCHANGED を送り (初めて見せるなら WM_SIZE と WM_MOVE も)、前に見えていたかを返す。知らせの要らない
-///   呼び出しは何も送らない。最後のエラーは変えない @test(sake::guests showhide::the_default_host_matches_windows)
+///   WM_ERASEBKGND・WM_WINDOWPOSCHANGED を送る列 (初めて見せるなら WM_SIZE と WM_MOVE も) @test(sake::guests showhide::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 // Flux は知らせるウィンドウの繰り返しの閉包で内部の誤りになるので、本体は信じる。
-pub(crate) fn show(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, command: u32) -> Result<Option<Reply>, End> {
+fn planned(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, command: u32) -> Result<Option<(Vec<Step>, u32)>, End> {
     let Some(asked) = applies(ctx.dll(), hwnd, command) else { return Ok(None) };
     let user = ctx.dll();
     let order = user.desktop.stack.front_first();
@@ -158,7 +154,7 @@ pub(crate) fn show(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, c
     let plan: Plan<Hwnd> = showing::plan(Desk { order, visible: &visible, active: user.desktop.activation.active(), ime_host: user.desktop.ime_host }, hwnd, asked, owner).map_err(|_unmeasured: Unmeasured| unsupported(api, User32Case::OtherZOrder))?;
     let answer = if shown { WAS_VISIBLE } else { 0 };
     if plan.changing.is_empty() {
-        return Ok(Some(Reply::Return(answer)));
+        return Ok(Some((Vec::new(), answer)));
     }
     let window = user.window(hwnd.0).ok_or(state("見せるウィンドウが無い"))?;
     let rect = window.window;
@@ -246,6 +242,43 @@ pub(crate) fn show(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, c
         }
     }
     steps.push(Step::Effect(Effect::Arranged));
+    Ok(Some((steps, answer)))
+}
+
+/// [`applies`] の呼び出しなら、見せるか隠す列を始めた答え。他は `None`。
+///
+/// # 契約
+/// - 拒む: [`planned`] の拒むもの
+/// - 後: [`planned`] の列を流して、前に見えていたかを返す。知らせの要らない呼び出しは何も送らない。最後のエラーは変えない @test(sake::guests showhide::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始める途中で止まる
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32) -> Result<Option<Reply>, End>)]
+pub(crate) fn show(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, command: u32) -> Result<Option<Reply>, End> {
+    let Some((steps, answer)) = planned(ctx, api, hwnd, command)? else { return Ok(None) };
+    if steps.is_empty() {
+        return Ok(Some(Reply::Return(answer)));
+    }
     let thread = ctx.at().thread;
     seq::run(ctx, thread, steps, Done::Value(answer)).map(Some)
+}
+
+/// ShowWindowAsync の見せる・隠すを、取り出すスレッドが行う列。
+///
+/// # 契約
+/// - 拒む: [`planned`] の扱わない形なら ShowWindowAsync の `Unsupported`
+/// - 後: ウィンドウが壊れていれば空。知らせがあれば [`planned`] の列で、見せる指定なら後で最後のエラーを 0 にする段を足す @test(sake::guests showasync::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を作る途中で止まる
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Vec<Step>, End>)]
+pub(crate) fn later(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, command: u32) -> Result<Vec<Step>, End> {
+    const API: &str = "ShowWindowAsync";
+    if ctx.dll().window(hwnd.0).is_none() {
+        return Ok(Vec::new());
+    }
+    let Some((mut steps, _)) = planned(ctx, API, hwnd, command)? else { return Err(unsupported(API, User32Case::OtherShowCommand)) };
+    // 見せた後の最後のエラーは 0 になり、隠した後は変わらない (guest/showasync.golden の own.again.take と own.twice.show)。
+    if command != SW_HIDE && !steps.is_empty() {
+        steps.push(Step::Succeed);
+    }
+    Ok(steps)
 }

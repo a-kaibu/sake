@@ -104,6 +104,10 @@ pub enum Stage {
         #[save(2)]
         hit: Hit,
     },
+    /// ShowWindowAsync の見せる・隠すを行う列の後で、同じ取り出しを続ける。列を見た印は降ろし直さない: 見せて立った
+    /// QS_PAINT は新しい印のまま残る (Windows 実機 guest/showasync.golden の other.owner.after)。
+    #[save(5)]
+    Shown,
 }
 
 /// 取り出したメッセージの渡し先。
@@ -258,13 +262,16 @@ fn call(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: 
 /// - 順序: 送られた段、投函、入力、WM_PAINT、WM_SYSTIMER、WM_TIMER の順 (Windows 実機の順) @test(the_input_scenario_matches_windows)
 pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve) -> Result<Reply, End> {
     let fresh = retrieve.at(Stage::Fresh);
+    let mut resumed = retrieve.stage == Stage::Shown;
     for _ in 0..RETRIES {
         let now = ctx.now();
         super::msg::ensure_queue_in(ctx, thread)?;
         let queue = super::msg::queue(ctx.dll_mut(), thread)?;
-        queue.looked(fresh.filter.range, now);
-        if covered(fresh.filter.range.map(MessageRange::from)) & QS_PAINT != 0 {
-            super::msgstate::painted_noticed(ctx.dll_mut(), thread);
+        if !std::mem::take(&mut resumed) {
+            queue.looked(fresh.filter.range, now);
+            if covered(fresh.filter.range.map(MessageRange::from)) & QS_PAINT != 0 {
+                super::msgstate::painted_noticed(ctx.dll_mut(), thread);
+            }
         }
         let queue = super::msg::queue(ctx.dll_mut(), thread)?;
         queue.read = super::hung::Read::at(now);
@@ -273,6 +280,9 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         }
         if let Some(message) = ctx.dll_mut().take_posted(thread, fresh.filter, fresh.removes(), now) {
             return deliver(ctx, thread, fresh, message, PLAIN);
+        }
+        if let Some(show) = ctx.dll_mut().next_show(thread) {
+            return seq::run(ctx, thread, vec![show], Done::Retrieve(retrieve.at(Stage::Shown)));
         }
         let (user, _, env) = ctx.parts();
         super::input::late::overdue(user, env)?;
@@ -388,7 +398,7 @@ fn input(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, entr
 pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve) -> Result<Reply, End> {
     match retrieve.stage {
         Stage::Activating { .. } => returned(ctx, thread, retrieve, MA_ACTIVATE),
-        Stage::Fresh | Stage::Hitting { .. } | Stage::Cursoring { .. } => retrieve_with(ctx, thread, retrieve),
+        Stage::Fresh | Stage::Shown | Stage::Hitting { .. } | Stage::Cursoring { .. } => retrieve_with(ctx, thread, retrieve),
     }
 }
 
@@ -404,14 +414,14 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: R
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Retrieve, u32) -> Result<Reply, End>)]
 pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, result: u32) -> Result<Reply, End> {
     let serial = match retrieve.stage {
-        Stage::Fresh => return Err(state("取り出しの途中でない手続きの戻り")),
+        Stage::Fresh | Stage::Shown => return Err(state("取り出しの途中でない手続きの戻り")),
         Stage::Hitting { serial } | Stage::Activating { serial, .. } | Stage::Cursoring { serial, .. } => serial,
     };
     let found = ctx.dll().queues.get(&thread).and_then(|queue| queue.input().iter().find(|entry| entry.serial == serial)).copied();
     // 手続きの中で入力が取り出された。初めから選び直す。
     let Some(entry) = found else { return retrieve_with(ctx, thread, retrieve.at(Stage::Fresh)) };
     match retrieve.stage {
-        Stage::Fresh => Err(state("取り出しの途中でない手続きの戻り")),
+        Stage::Fresh | Stage::Shown => Err(state("取り出しの途中でない手続きの戻り")),
         Stage::Hitting { serial } => {
             let hit = Hit::of(result);
             if hit == Hit::Transparent && thread_window_below(ctx, thread, &entry) {

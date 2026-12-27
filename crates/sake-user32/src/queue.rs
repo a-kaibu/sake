@@ -99,6 +99,10 @@ pub struct Queue {
     /// 二度押しの判定に使う、最後に取り出したボタンを押したメッセージ。
     #[save(16)]
     pub click: Option<input::Click>,
+    /// ShowWindowAsync の頼みを積んでから、まだ取り出しが列を見ていない (GetQueueStatus の QS_SENDMESSAGE はその間だけ立つ。
+    /// Windows 実機 guest/showasync.golden の own.taken)。頼みの列は [`crate::User`] の表に持つ。
+    #[save(17, absent = false)]
+    shows_unseen: bool,
 }
 
 // スレッドの列はまとめて確保される (空きの分も)。一部のスレッドだけが持つものは User の表に置く。
@@ -130,6 +134,7 @@ impl Queue {
             ime_started: false,
             packet: 0,
             click: None,
+            shows_unseen: false,
         }
     }
 
@@ -216,6 +221,7 @@ impl Queue {
     #[flux_rs::spec(fn(&mut Queue, Option<(u32, u32)>, Instant))]
     pub fn looked(&mut self, range: Option<(u32, u32)>, now: Instant) {
         self.quitting = false;
+        self.shows_unseen = false;
         self.changes.checked(range.map(MessageRange::from), now);
     }
 
@@ -290,6 +296,16 @@ impl Queue {
         self.incoming.pop_front()
     }
 
+    /// 後で行う見せる・隠すを積んだ印を立てる。
+    ///
+    /// # 契約
+    /// - 後: 次の取り出しまで QS_SENDMESSAGE の印を立てる @test(sake::guests showasync::the_default_host_matches_windows)
+    /// - 変える: self.shows_unseen, self.changes
+    pub const fn show_asked(&mut self) {
+        self.changes.mark(QS_SENDMESSAGE);
+        self.shows_unseen = true;
+    }
+
     /// 列に今ある投函・WM_QUIT・入力・送られた処理の種類 (GetQueueStatus の上位の語のうち、列の持つもの)。
     ///
     /// # 契約
@@ -302,7 +318,7 @@ impl Queue {
         if !self.posted.is_empty() || self.quit.is_some() || self.quitting {
             bits |= QS_POSTMESSAGE | QS_ALLPOSTMESSAGE;
         }
-        if !self.incoming.is_empty() {
+        if !self.incoming.is_empty() || self.shows_unseen {
             bits |= QS_SENDMESSAGE;
         }
         for entry in &self.input {
