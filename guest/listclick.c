@@ -10,6 +10,7 @@
 IMPORT BOOL WINAPI InitCommonControlsEx(const DWORD *init);
 IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
 IMPORT HWND WINAPI GetFocus(void);
+IMPORT HWND WINAPI SetFocus(HWND hwnd);
 IMPORT LRESULT WINAPI CallWindowProcA(void *proc, HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 
 #define WM_NOTIFY 0x004Eu
@@ -95,6 +96,7 @@ static HWND list;
 static BOOL logging;
 /* 親が LVN_ITEMCHANGING と LVN_DELETEALLITEMS に返す答え。 */
 static LRESULT veto;
+static LRESULT rclick_answer;
 static LRESULT suppress;
 /* この番号の項目の LVN_ITEMCHANGING だけを拒む (-1 はどれも拒まない)。 */
 static int veto_only = -1;
@@ -168,6 +170,9 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
                 }
             }
             put("\r\n");
+            if (code == 0xFFFFFFFBu) {
+                return rclick_answer;
+            }
             if (code == 0xFFFFFF65u) {
                 return keyed;
             }
@@ -335,37 +340,51 @@ static void clicks(const char *name, HWND parent, DWORD style) {
     DestroyWindow(list);
 }
 
-/* 押した点から (dx, dy) だけ動かしてから離す。 */
-static void drag(const char *name, UINT down, UINT up, int x, int y, int dx, int dy, WPARAM button) {
-    LPARAM point = (LPARAM)(((DWORD)y << 16) | ((DWORD)x & 0xFFFFu));
-    LPARAM moved = (LPARAM)(((DWORD)(y + dy) << 16) | ((DWORD)(x + dx) & 0xFFFFu));
-    MSG message;
-    put(name);
-    put(":\r\n");
-    PostMessageA(list, 0x0200u, button, moved);
-    PostMessageA(list, up, 0, moved);
-    line("  answer", (DWORD)SendMessageA(list, down, button, point));
-    states();
-    /* 輪が残したメッセージ。 */
-    while (PeekMessageA(&message, list, 0x0200u, 0x0209u, 1)) {
-        line("  left", message.message);
-    }
-}
-
-static void drags(const char *name, HWND parent) {
-    int y1, y2;
+/* 範囲で選んだ一覧の、選んでいる項目を押す。 */
+static void chosen(const char *name, HWND parent) {
+    int y0, y1, y3;
     put("== ");
     put(name);
     put("\r\n");
     open(parent, LVS_REPORT, 150, 5);
     logging = FALSE;
+    y0 = row_y(0);
     y1 = row_y(1);
-    y2 = row_y(2);
+    y3 = row_y(3);
     logging = TRUE;
-    drag("small", 0x0201u, 0x0202u, 8, y1, 1, 1, 1);
-    drag("far", 0x0201u, 0x0202u, 8, y2, 30, 0, 1);
-    drag("far.below", 0x0201u, 0x0202u, 8, 140, 30, 0, 1);
-    drag("far.right.button", 0x0204u, 0x0205u, 8, y1, 30, 0, 2);
+    mouse("click.first", 0x0201u, 0x0202u, 8, y0, 0);
+    mouse("shift.click", 0x0201u, 0x0202u, 8, y3, 4);
+    mouse("click.chosen", 0x0201u, 0x0202u, 8, y1, 0);
+    mouse("shift.click.again", 0x0201u, 0x0202u, 8, y3, 4);
+    mouse("click.chosen.focused", 0x0201u, 0x0202u, 8, y3, 0);
+    mouse("shift.click.third", 0x0201u, 0x0202u, 8, y0, 4);
+    mouse("right.chosen", 0x0204u, 0x0205u, 8, y1, 0);
+    mouse("ctrl.click.chosen", 0x0201u, 0x0202u, 8, y3, 8);
+    DestroyWindow(list);
+}
+
+/* フォーカスの無い新しい一覧を、初めに押す。 */
+static void fresh(const char *name, HWND parent, UINT down, UINT up, int x, int y, WPARAM held) {
+    put("== ");
+    put(name);
+    put("\r\n");
+    SetFocus(parent);
+    open(parent, LVS_REPORT, 150, 5);
+    mouse(name, down, up, x, y, held);
+    DestroyWindow(list);
+}
+
+/* 親が NM_RCLICK に 1 を返す。 */
+static void refused(const char *name, HWND parent) {
+    put("== ");
+    put(name);
+    put("\r\n");
+    open(parent, LVS_REPORT, 150, 5);
+    logging = FALSE;
+    logging = TRUE;
+    rclick_answer = 1;
+    mouse("right", 0x0204u, 0x0205u, 8, 8, 0);
+    rclick_answer = 0;
     DestroyWindow(list);
 }
 
@@ -391,7 +410,11 @@ void entry(void) {
     parent = CreateWindowExA(0, "SakeClickParent", "parent", 0x00CF0000u, 0, 0, 300, 200, NULL, NULL, module, NULL);
     clicks("multi", parent, LVS_REPORT);
     clicks("single", parent, LVS_REPORT | LVS_SINGLESEL);
-    drags("drags", parent);
+    chosen("chosen", parent);
+    fresh("fresh.below", parent, 0x0201u, 0x0202u, 8, 140, 0);
+    fresh("fresh.right", parent, 0x0204u, 0x0205u, 8, 24, 0);
+    fresh("fresh.double", parent, 0x0203u, 0x0202u, 8, 24, 0);
+    refused("rclick.refused", parent);
     put("listclick: end\r\n");
     ExitProcess(42);
 }
