@@ -73,7 +73,7 @@ struct Place {
 /// 描く先 `graphics` に絵 `image` を置く。
 ///
 /// # 契約
-/// - 拒む: 整数でないか負の大きさや、整数でない位置と元の範囲や、大きさの無い元の範囲なら `ImageShape`、大きさの無いファイルの絵なら `ImageDpi`、描く先が DC かウィンドウなら `PaintedDevice`、
+/// - 拒む: 整数でないか負の大きさや、整数でない位置と元の範囲や、大きさの無い元の範囲なら `ImageShape`、大きさの無いファイルの絵なら `ImageDpi`、描く先が [`canvas_of`] の拒む DC かウィンドウなら `PaintedDevice`、
 ///   光の強さで混ぜるなら `DrawnGamma`、回転や傾きや反転の変換で元の範囲や色の変え方を指定するか、長さの単位で画素が 1 でなければ `TransformedDrawing`、双三次や高品質の拡大縮小なら `ImageSampling`、
 ///   番号の絵や 48・64・555 の色の絵か、描く先と同じ絵なら `ImageSource`
 /// - 後: 描く先か絵が NULL なら InvalidParameter、絵を貸し出していれば ObjectBusy。大きさが 0 なら何も描かず Ok @test(sake::guests gdipdi::the_default_host_matches_windows)
@@ -111,7 +111,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
     match held.target {
         Target::Image(target) if target == image => return Err(unsupported(api, GdiplusCase::ImageSource)),
         Target::Image(_) => {}
-        Target::Dc(_) | Target::Window(_) => return Err(unsupported(api, GdiplusCase::PaintedDevice)),
+        Target::Dc(_) | Target::Window(_) => {}
     }
     let canvas = match canvas_of(ctx, api, &held)? {
         Ok(canvas) => canvas,

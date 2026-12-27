@@ -606,6 +606,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipdcim"
+about = "DC とウィンドウへの GDI+ の絵の描画"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipdi"
 about = "GDI+ の GdipDrawImage の画素"
 golden = true
