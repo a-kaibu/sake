@@ -1,0 +1,134 @@
+made: value 0 in 0 1 int 0 string [0]
+continuous 1 ticks 0 only 0 vertical 0
+set 0.75
+ after: value 0.75 in 0 1 int 0 string [0.75]
+set 0.10000000000000001
+ after: value 0.10000000000000001 in 0 1 int 0 string [0.1]
+set 0.33333333333333331
+ after: value 0.33333333333333331 in 0 1 int 0 string [0.333333]
+set -2
+ after: value 0 in 0 1 int 0 string [0]
+set 7
+ after: value 1 in 0 1 int 1 string [1]
+set 0.5
+ after: value 0.5 in 0 1 int 0 string [0.5]
+max 200: value 0.5 in 0 200 int 0 string [0.5]
+set 100: value 100 in 0 200 int 100 string [100]
+max 50: value 50 in 0 50 int 50 string [50]
+max 200 again: value 50 in 0 200 int 50 string [50]
+min 80: value 80 in 80 200 int 80 string [80]
+min 300: value 300 in 300 200 int 300 string [300]
+string 0.25: value 0.25 in 0 1 int 0 string [0.25]
+string words: value 0 in 0 1 int 0 string [0]
+ticks, not only: value 0.52000000000000002 in 0 1 int 0 string [0.52]
+ticks only: value 0.5 in 0 1 int 0 string [0.5]
+set 0.52000000000000002
+ after: value 0.5 in 0 1 int 0 string [0.5]
+set 0.55000000000000004
+ after: value 0.5 in 0 1 int 0 string [0.5]
+set 0.55000009999999999
+ after: value 0.60000000000000009 in 0 1 int 0 string [0.6]
+set 0.98999999999999999
+ after: value 1 in 0 1 int 1 string [1]
+set 2
+ after: value 1 in 0 1 int 1 string [1]
+set -1
+ after: value 0 in 0 1 int 0 string [0]
+set 0.5
+ after: value 0.5 in 0 1 int 0 string [0.5]
+tick 0 0
+tick 1 0.10000000000000001
+tick 2 0.20000000000000001
+tick 3 0.30000000000000004
+tick 4 0.40000000000000002
+tick 5 0.5
+tick 6 0.60000000000000009
+tick 7 0.70000000000000007
+tick 8 0.80000000000000004
+tick 9 0.90000000000000002
+tick 10 1
+slider: role AXUnknown subrole nil value nil min nil max nil
+slider cell: role AXSlider subrole nil value 0.5 min 0 max 1
+ in the action: value 0.55000000000000004 in 0 1 int 0 string [0.55]
+increment 0
+ after: value 0.55000000000000004 in 0 1 int 0 string [0.55]
+ in the action: value 0.60000000000000009 in 0 1 int 0 string [0.6]
+cell increment 0
+ after: value 0.60000000000000009 in 0 1 int 0 string [0.6]
+ in the action: value 0.55000000000000004 in 0 1 int 0 string [0.55]
+cell decrement 0
+ after: value 0.55000000000000004 in 0 1 int 0 string [0.55]
+ax set
+ after: value 0.55000000000000004 in 0 1 int 0 string [0.55]
+cell ax set
+ in the action: value 0.80000000000000004 in 0 1 int 0 string [0.8]
+ after: value 0.80000000000000004 in 0 1 int 0 string [0.8]
+cell ax set past the end
+ in the action: value 1 in 0 1 int 1 string [1]
+ after: value 1 in 0 1 int 1 string [1]
+ticked cell ax set
+ in the action: value 0.30000000000000004 in 0 1 int 0 string [0.3]
+ after: value 0.30000000000000004 in 0 1 int 0 string [0.3]
+ in the action: value 0.40000000000000002 in 0 1 int 0 string [0.4]
+ticked increment 0
+ after: value 0.40000000000000002 in 0 1 int 0 string [0.4]
+disabled cell ax set
+ after: value 1 in 0 1 int 1 string [1]
+progress made: value 0 in 0 100 indeterminate 1
+indeterminate: role AXBusyIndicator subrole nil value 0 min nil max nil
+set 40 indeterminate: value 40 in 0 100 indeterminate 1
+animating: value 40 in 0 100 indeterminate 1
+animating: role AXBusyIndicator subrole nil value 1 min nil max nil
+determinate: value 40 in 0 100 indeterminate 0
+set 0
+ after: value 0 in 0 100 indeterminate 0
+set 50
+ after: value 50 in 0 100 indeterminate 0
+set 100
+ after: value 100 in 0 100 indeterminate 0
+set 150
+ after: value 100 in 0 100 indeterminate 0
+set -5
+ after: value 0 in 0 100 indeterminate 0
+set 2.5
+ after: value 2.5 in 0 100 indeterminate 0
+by 60: value 62.5 in 0 100 indeterminate 0
+by 60 again: value 100 in 0 100 indeterminate 0
+max 200, 150: value 150 in 0 200 indeterminate 0
+max 100: value 150 in 0 100 indeterminate 0
+determinate: role AXProgressIndicator subrole nil value 1.5 min 0 max 1
+cell ax set the same
+ in the action: value 1 in 0 1 int 1 string [1]
+ after: value 1 in 0 1 int 1 string [1]
+wide: value 1234567.5 in -10000000 10000000 int 1234567 string [1.23457e+06]
+wide: value 100000 in -10000000 10000000 int 100000 string [100000]
+wide: value 1000000 in -10000000 10000000 int 1000000 string [1e+06]
+wide: value 1.23456789e-05 in -10000000 10000000 int 0 string [1.23457e-05]
+wide: value 100.5 in -10000000 10000000 int 100 string [100.5]
+wide: value 123456.7 in -10000000 10000000 int 123456 string [123457]
+wide: value -0.25 in -10000000 10000000 int 0 string [-0.25]
+three ticks 0.25 -> 0
+three ticks 0.75 -> 0.5
+three ticks 0.2500001 -> 0.5
+three ticks 0.74999990000000005 -> 0.5
+three ticks, max 10: value 0.5 in 0 10 int 0 string [0.5]
+three ticks, 7.5: value 5 in 0 10 int 5 string [5]
+three ticks, max 20: value 5 in 0 20 int 5 string [5]
+six ticks: value 4 in 0 20 int 4 string [4]
+two ticks: value 0 in 0 20 int 0 string [0]
+one tick: value 10 in 0 20 int 10 string [10]
+no ticks: value 10 in 0 20 int 10 string [10]
+no ticks, 3: value 3 in 0 20 int 3 string [3]
+max -5: value 0 in 0 -5 int 0 string [0]
+set -2: value 0 in 0 -5 int 0 string [0]
+set 7: value 0 in 0 -5 int 0 string [0]
+indeterminate 150: value 100 in 0 100 indeterminate 1
+then determinate: value 100 in 0 100 indeterminate 0
+determinate again: value 100 in 0 100 indeterminate 0
+min 120: value 100 in 120 100 indeterminate 0
+over: role AXProgressIndicator subrole nil value 1 min 0 max 1
+max 120: value 100 in 120 120 indeterminate 0
+empty range: role AXProgressIndicator subrole nil value nil min 0 max 1
+min 120 max 100, set 50: value 120 in 120 100 indeterminate 0
+set 200: value 120 in 120 100 indeterminate 0
+set 110: value 120 in 120 100 indeterminate 0
