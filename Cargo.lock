@@ -1996,6 +1996,7 @@ dependencies = [
  "proptest",
  "sake-cpu",
  "sake-float",
+ "sake-ordered",
 ]
 
 [[package]]

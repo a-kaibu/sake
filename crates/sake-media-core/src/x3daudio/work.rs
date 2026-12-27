@@ -2,62 +2,64 @@
 
 use core::cmp::Ordering;
 
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::abi::Layout;
-use sake::win::api::unsupported;
-use crate::x3daudio1_7::cases::X3daudioCase;
-use sake::win::ctx::{Ctx, DllState};
 use sake_float::x87::HugeAngle;
 use sake_float::{Floats, Raised, Single};
 
-use sake_media_core::x3daudio::build::Build;
+use super::build::Build;
+use super::calculate::Arguments;
+
+/// 計算が読み書きするメモリ。
+pub trait Memory {
+    /// 触れられないときの理由。
+    type Fault;
+
+    /// 番地 `at` からの `N` 語。
+    ///
+    /// # Errors
+    /// 読めない。
+    fn read<const N: usize>(&mut self, at: u32) -> Result<[u32; N], Self::Fault>;
+
+    /// 番地 `at` に語を書く。
+    ///
+    /// # Errors
+    /// 書けない。
+    fn write(&mut self, at: u32, word: u32) -> Result<(), Self::Fault>;
+}
 
 /// 計算の途中で止まる理由。
-pub(super) enum Stop {
-    /// 実行を終える。
-    End(End),
-    /// 触れられない番地の例外。
-    Raise(Reply),
+#[derive(Debug, PartialEq, Eq)]
+pub enum Stop<F> {
+    /// メモリに触れられない。
+    Memory(F),
     /// 範囲の外の角。
     Angle(HugeAngle),
 }
 
-impl From<End> for Stop {
-    fn from(end: End) -> Stop {
-        Stop::End(end)
-    }
-}
-
-impl From<HugeAngle> for Stop {
-    fn from(angle: HugeAngle) -> Stop {
+impl<F> From<HugeAngle> for Stop<F> {
+    fn from(angle: HugeAngle) -> Stop<F> {
         Stop::Angle(angle)
     }
 }
 
 /// 途中で止まりうる計算の結果。
-pub(super) type Step<T> = Result<T, Stop>;
+pub(super) type Step<M, T> = Result<T, Stop<<M as Memory>::Fault>>;
 
-impl Stop {
-    /// 関数 `api` の答え。
-    ///
-    /// # 契約
-    /// - 拒む: 実行を終えるか、範囲の外の角なら `End`
-    /// - 後: 触れられない番地の例外の答え @test(sake::guests x3dscene::the_default_host_matches_windows)
-    pub(super) fn reply(self, api: &'static str) -> Result<Reply, End> {
-        match self {
-            Stop::End(end) => Err(end),
-            Stop::Raise(reply) => Ok(reply),
-            Stop::Angle(HugeAngle) => Err(unsupported(api, X3daudioCase::HugeAngle)),
-        }
-    }
+/// X3DAudioCalculate: 作り `build` の DLL が環境 `floats` で、`memory` の構造体 `asked` を読んで答えを書く。
+/// 返す旗は、止まった場合も含めて計算が起こした例外の旗。
+///
+/// # 契約
+/// - 後: 頼まれた欄だけを書いた @test(only_the_asked_fields_are_written) @test(a_fault_stops_the_calculation)
+/// - 失敗: 変えうる memory — 前の欄を書いた後で止まる
+pub fn calculate<M: Memory>(memory: &mut M, build: Build, floats: Floats, asked: Arguments) -> (Result<(), Stop<M::Fault>>, Raised) {
+    let mut work = Work { memory, build, floats, seen: Raised::default() };
+    let done = work.calculate(asked);
+    (done, work.seen)
 }
 
 /// 一つの計算。
-pub(super) struct Work<'c, 'w, 'e, D: DllState> {
-    /// 呼び出しの文脈。
-    ctx: &'c mut Ctx<'w, 'e, D>,
+pub(super) struct Work<'m, M: Memory> {
+    /// 読み書きするメモリ。
+    memory: &'m mut M,
     /// DLL の作り。
     pub(super) build: Build,
     /// 計算の環境。
@@ -66,17 +68,7 @@ pub(super) struct Work<'c, 'w, 'e, D: DllState> {
     seen: Raised,
 }
 
-impl<'c, 'w, 'e, D: DllState> Work<'c, 'w, 'e, D> {
-    /// 作り `build` の DLL の、環境 `floats` での計算。
-    pub(super) fn new(ctx: &'c mut Ctx<'w, 'e, D>, build: Build, floats: Floats) -> Self {
-        Work { ctx, build, floats, seen: Raised::default() }
-    }
-
-    /// 集めた旗。
-    pub(super) const fn seen(&self) -> Raised {
-        self.seen
-    }
-
+impl<M: Memory> Work<'_, M> {
     /// 旗 `raised` を集める。
     pub(super) const fn note(&mut self, raised: Raised) {
         self.seen = self.seen.with(raised);
@@ -88,9 +80,8 @@ impl<'c, 'w, 'e, D: DllState> Work<'c, 'w, 'e, D> {
     /// - 拒む: 触れられなければ access violation
     /// - 後: 番地に在る語 @test(sake::guests x3dplace::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 読むために借りる。ゲストの状態は変えない
-    #[flux_rs::spec(fn(&mut Self, u32) -> Step<T>)]
-    pub(super) fn read<T: Layout>(&mut self, at: u32) -> Step<T> {
-        self.ctx.read_or_raise(Va::new(at))?.map_err(Stop::Raise)
+    pub(super) fn read<const N: usize>(&mut self, at: u32) -> Step<M, [u32; N]> {
+        self.memory.read(at).map_err(Stop::Memory)
     }
 
     /// 番地 `at` の単精度の値。
@@ -99,9 +90,10 @@ impl<'c, 'w, 'e, D: DllState> Work<'c, 'w, 'e, D> {
     /// - 拒む: 触れられなければ access violation
     /// - 後: 番地に在る値 @test(sake::guests x3dplace::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 読むために借りる。ゲストの状態は変えない
-    #[flux_rs::spec(fn(&mut Self, u32) -> Step<Single>)]
-    pub(super) fn value(&mut self, at: u32) -> Step<Single> {
-        Ok(self.floats.single(self.read(at)?))
+    #[flux_rs::spec(fn(&mut Self, u32) -> Step<M, Single>)]
+    pub(super) fn value(&mut self, at: u32) -> Step<M, Single> {
+        let [word] = self.read(at)?;
+        Ok(self.floats.single(word))
     }
 
     /// 番地 `at` に値を書き、その旗を集める。
@@ -110,10 +102,10 @@ impl<'c, 'w, 'e, D: DllState> Work<'c, 'w, 'e, D> {
     /// - 拒む: 触れられなければ access violation
     /// - 後: 番地に値のビットが在る @test(sake::guests x3dplace::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 旗を集めた後で止まる
-    #[flux_rs::spec(fn(&mut Self, u32, Single) -> Step<()>)]
-    pub(super) fn write(&mut self, at: u32, value: Single) -> Step<()> {
+    #[flux_rs::spec(fn(&mut Self, u32, Single) -> Step<M, ()>)]
+    pub(super) fn write(&mut self, at: u32, value: Single) -> Step<M, ()> {
         self.note(Raised::of(&[value]));
-        self.ctx.write_or_raise(Va::new(at), &value.bits().to_le_bytes())?.map_err(Stop::Raise)
+        self.memory.write(at, value.bits()).map_err(Stop::Memory)
     }
 
     /// 番地 `at` の値に `factor` を掛ける。
@@ -122,8 +114,8 @@ impl<'c, 'w, 'e, D: DllState> Work<'c, 'w, 'e, D> {
     /// - 拒む: 触れられなければ access violation
     /// - 後: 番地に積が在る @test(sake::guests x3dscene::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 旗を集めた後で止まる
-    #[flux_rs::spec(fn(&mut Self, u32, Single) -> Step<()>)]
-    pub(super) fn scale(&mut self, at: u32, factor: Single) -> Step<()> {
+    #[flux_rs::spec(fn(&mut Self, u32, Single) -> Step<M, ()>)]
+    pub(super) fn scale(&mut self, at: u32, factor: Single) -> Step<M, ()> {
         let value = self.value(at)?;
         self.write(at, factor * value)
     }
@@ -134,8 +126,8 @@ impl<'c, 'w, 'e, D: DllState> Work<'c, 'w, 'e, D> {
     /// - 拒む: 触れられなければ access violation
     /// - 後: 番地に和が在る @test(sake::guests x3dplace::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 旗を集めた後で止まる
-    #[flux_rs::spec(fn(&mut Self, u32, Single) -> Step<()>)]
-    pub(super) fn add(&mut self, at: u32, term: Single) -> Step<()> {
+    #[flux_rs::spec(fn(&mut Self, u32, Single) -> Step<M, ()>)]
+    pub(super) fn add(&mut self, at: u32, term: Single) -> Step<M, ()> {
         let value = self.value(at)?;
         self.write(at, term + value)
     }

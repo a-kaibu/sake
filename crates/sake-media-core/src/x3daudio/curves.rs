@@ -1,13 +1,12 @@
 //! 距離の曲線: 音量・低音・減衰・残響の値。
 
-use sake::win::ctx::DllState;
 use sake_float::{ONE, Single};
 
 use super::calculate::{LPF_DIRECT, LPF_REVERB, MATRIX, REDIRECT_TO_LFE, REVERB};
-use sake_media_core::x3daudio::layout::TURN;
-use sake_media_core::x3daudio::math::line;
-use sake_media_core::x3daudio::scene::{Emitter, Handle, Settings};
-use super::work::{Step, Work};
+use super::layout::TURN;
+use super::math::line;
+use super::scene::{Emitter, Handle, Settings};
+use super::work::{Memory, Step, Work};
 
 /// 0.75。
 const THREE_QUARTERS: u32 = 0x3F40_0000;
@@ -21,15 +20,15 @@ enum Standard {
     Inverse,
 }
 
-impl<D: DllState> Work<'_, '_, '_, D> {
+impl<M: Memory> Work<'_, M> {
     /// 番地 `curve` の曲線 (NULL なら `standard`) の、距離 `at` の値。
     ///
     /// # 契約
     /// - 拒む: 点を読めなければ access violation
     /// - 後: 距離を挟む二点を結ぶ直線の値。終わりの点より遠ければ終わりの値 @test(sake::guests x3dscene::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 旗を集めた後で止まる
-    #[flux_rs::spec(fn(&mut Self, u32, Standard, Single) -> Step<Single>)]
-    fn along(&mut self, curve: u32, standard: Standard, at: Single) -> Step<Single> {
+    #[flux_rs::spec(fn(&mut Self, u32, Standard, Single) -> Step<M, Single>)]
+    fn along(&mut self, curve: u32, standard: Standard, at: Single) -> Step<M, Single> {
         let (zero, one) = (self.floats.zero(), self.floats.one());
         if curve == 0 {
             return Ok(match standard {
@@ -57,8 +56,8 @@ impl<D: DllState> Work<'_, '_, '_, D> {
     /// - 拒む: 曲線か方位を読めないか、答えを書けなければ access violation
     /// - 後: 頼まれた (`flags`) 欄と、頼まれていれば行列に、距離 `length` の曲線の値が在る。行列はチャンネルごとに一行目が音量で他は 0、低音のチャンネルは低音の行だけに低音の値 @test(sake::guests x3dscene::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 前の欄を書いた後で止まる
-    #[flux_rs::spec(fn(&mut Self, &Handle, &Emitter, &Settings, u32, Single) -> Step<()>)]
-    pub(super) fn curves(&mut self, handle: &Handle, emitter: &Emitter, settings: &Settings, flags: u32, length: Single) -> Step<()> {
+    #[flux_rs::spec(fn(&mut Self, &Handle, &Emitter, &Settings, u32, Single) -> Step<M, ()>)]
+    pub(super) fn curves(&mut self, handle: &Handle, emitter: &Emitter, settings: &Settings, flags: u32, length: Single) -> Step<M, ()> {
         let at = length / emitter.scaler;
         let [volume, low, direct, reverb_direct, reverb] = emitter.curves;
         for (flag, curve, standard, field) in [

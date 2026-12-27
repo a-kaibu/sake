@@ -749,11 +749,11 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 97
+calculations = 14
 
 [component.sake-media-core]
 about = "音と動画の補助の DLL の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "sake-cpu", "sake-float"]
+dependencies = ["flux-rs", "sake-cpu", "sake-float", "sake-ordered"]
 optional = ["libm", "proptest"]
 unsafe = false
 unexplained = 1
