@@ -30,8 +30,8 @@ use kome::ProcessId;
 
 /// 実装している user32 の関数。
 pub static APIS: [Api; 59] = [
-    row!(User32, "RegisterClassA", register_class_a, crate::frame::FirstUse::BOTH),
-    row!(User32, "RegisterClassExA", register_class_ex_a, crate::frame::FirstUse::CALLED),
+    row!(User32, "RegisterClassA", portable register_class_a, crate::frame::FirstUse::BOTH),
+    row!(User32, "RegisterClassExA", portable register_class_ex_a, crate::frame::FirstUse::CALLED),
     row!(User32, "UnregisterClassA", portable unregister_class_a),
     row!(User32, "UnregisterClassW", portable unregister_class_w),
     row!(User32, "GetClassInfoA", get_class_info_a, crate::frame::FirstUse::CALLED),
@@ -46,7 +46,7 @@ pub static APIS: [Api; 59] = [
     row!(User32, "SendMessageTimeoutA", send_message_timeout_a),
     row!(User32, "SendMessageTimeoutW", send_message_timeout_w),
     row!(User32, "CallWindowProcW", call_window_proc_w),
-    row!(User32, "RegisterClassW", register_class_w, crate::frame::FirstUse::CALLED),
+    row!(User32, "RegisterClassW", portable register_class_w, crate::frame::FirstUse::CALLED),
     row!(User32, "GetClassInfoW", get_class_info_w, crate::frame::FirstUse::CALLED),
     row!(User32, "CallWindowProcA", call_window_proc_a),
     row!(User32, "PostMessageA", portable post_message_a),
@@ -86,7 +86,7 @@ pub static APIS: [Api; 59] = [
     row!(User32, "RedrawWindow", portable redraw_window),
     row!(User32, "GetUpdateRect", get_update_rect),
     row!(User32, "UpdateWindow", portable update_window),
-    row!(User32, "RegisterClassExW", register_class_ex_w, crate::frame::FirstUse::CALLED),
+    row!(User32, "RegisterClassExW", portable register_class_ex_w, crate::frame::FirstUse::CALLED),
     row!(User32, "GetClassInfoExA", get_class_info_ex_a),
     row!(User32, "GetClassInfoExW", get_class_info_ex_w),
 ];

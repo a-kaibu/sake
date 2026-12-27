@@ -3,7 +3,7 @@
 use sake_core::host::{Clock, Console, WallClock};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_mac_core::calendar::{self, Tm, Zoned};
+use sake_mac_core::calendar::{self, Request, Tm, Zoned};
 use sake_mac_core::time::Moment;
 use sake_mem::guest::len64;
 use sake_process::input::Input;
@@ -99,5 +99,27 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         text.truncate(room);
         self.store(buffer, &text)?;
         Ok(if length < size { length } else { 0 })
+    }
+
+    /// `strptime(text, pattern, tm)`: 読み終えた所の番地、失敗は NULL。読んだ欄は失敗しても残る。
+    pub(super) fn parsed(&mut self, text: u64, pattern: u64, tm: u64) -> Result<u64, Stop> {
+        let input = self.whole(text)?;
+        let format = self.whole(pattern)?;
+        let held = self.take(tm, calendar::SIZE)?;
+        let (fields, zone) = self.fields(tm)?;
+        let parsed = calendar::parse(Request { text: &input, pattern: &format }, fields);
+        let zone = if parsed.universal { self.universal()? } else { zone };
+        let mut bytes = parsed.tm.write(zone);
+        // (九つの `int` の後の詰め物は変えない)
+        if let (Some(new), Some(old)) = (bytes.get_mut(36..40), held.get(36..40)) {
+            new.copy_from_slice(old);
+        }
+        if bytes != held {
+            self.store(tm, &bytes)?;
+        }
+        Ok(match parsed.used {
+            Some(used) => text.wrapping_add(len64(used)),
+            None => 0,
+        })
     }
 }

@@ -65,7 +65,7 @@ pub struct Level {
 ///
 /// # 契約
 /// - 後: 255 を掛けて四捨五入した値 @test(sake-gl texture::upload::tests::images_are_kept_as_their_format) @kani(gl_texture_bytes)
-pub(super) fn byte(value: f32) -> u8 {
+pub(crate) fn byte(value: f32) -> u8 {
     octet(unsigned(value.mul_add(255.0, 0.5)))
 }
 

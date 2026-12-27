@@ -2,11 +2,12 @@
 
 use crate::User;
 use crate::cases::User32Case;
-use crate::inherited::text_at;
+use crate::Encoding;
+use super::messages::NFR_UNICODE;
+use crate::defproc::NFR_ANSI;
 use crate::seq::Check;
 use crate::seq::Step;
 use sake::end::End;
-use sake::win::api::TRUE;
 use sake::win::api::unsupported;
 use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
@@ -20,7 +21,7 @@ use sake_user32_core::listview::keys;
 use sake_user32_core::listview::keys::Follow;
 use sake_user32_core::listview::keys::Held;
 use super::note::Note;
-use super::{API, LVIF_PARAM, LVIF_TEXT, items::cell_at, commit, items::copy, view::height_of, notify, keyboard::pressed_key, starts, state::state_of, then, keyboard::unfocused, view::viewed};
+use super::{API, LVIF_PARAM, LVIF_TEXT, items::cell_at, commit, fetch, view::height_of, notify, keyboard::pressed_key, starts, state::state_of, then, keyboard::unfocused, view::viewed};
 
 /// 親の答えを待って進める段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -70,6 +71,9 @@ pub enum Act {
         text: u32,
         #[save(5)]
         param: u32,
+        /// `text` が UTF-16 か。
+        #[save(6)]
+        wide: bool,
     },
     /// 親の答えた文字を入れ物へ写す。`length` なら写した長さ、他は TRUE を答える。
     #[save(6)]
@@ -79,7 +83,13 @@ pub enum Act {
         #[save(2)]
         room: u32,
         #[save(3)]
-        length: bool,
+        wanted: fetch::Wanted,
+        /// 呼び出し側が UTF-16 で受けるか。
+        #[save(4)]
+        wide: bool,
+        /// 親に貸した入れ物 (無ければ 0)。
+        #[save(5)]
+        lent: u32,
     },
     /// LVN_DELETEALLITEMS を送る。
     #[save(7)]
@@ -129,6 +139,9 @@ pub enum Act {
     /// キーの動きの後で、項目を見えるようにする。
     #[save(17)]
     Show(#[save(1)] u32),
+    /// 親の WM_NOTIFYFORMAT の答えを受けた。
+    #[save(19)]
+    Format,
     /// マウスのボタンの段。
     #[save(18)]
     Press(#[save(1)] super::press::Press),
@@ -179,12 +192,12 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
                 vec![notify(list, hwnd, Note::Changed { change: told, was }, Check::Nothing)]
             }
         }
-        Act::Edit { item, mask, subitem, text, param } => {
+        Act::Edit { item, mask, subitem, text, param, wide } => {
             if subitem == 0 && answer != 0 {
                 return Ok(refused(true));
             }
             let cell = if mask & LVIF_TEXT != 0 {
-                match cell_at(ctx, text)? {
+                match cell_at(ctx, text, encoding_of(wide))? {
                     Ok(cell) => Some(cell),
                     Err(_) => return Err(unsupported(API, User32Case::UnreadableWritableMemory)),
                 }
@@ -203,13 +216,7 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
             }
             if subitem == 0 && changed != 0 { vec![notify(list, hwnd, Note::Edited { item, after: true, changed }, Check::Nothing)] } else { Vec::new() }
         }
-        Act::Copy { buffer, room, length } => {
-            let Ok(text) = text_at(ctx, API, answer)? else {
-                return Err(unsupported(API, User32Case::UnreadableWritableMemory));
-            };
-            let copied = copy(ctx, &text, buffer, room)?;
-            vec![Step::Finish(if length { copied } else { TRUE })]
-        }
+        Act::Copy { buffer, room, wanted, wide, lent } => vec![Step::Finish(fetch::deliver(ctx, hwnd, answer, (buffer, room, wanted, wide, lent))?)],
         Act::DeleteAll => vec![notify(list, hwnd, Note::DeletingAll, Check::Answer), then(hwnd, Act::Cleared)],
         Act::Cleared if answer == 0 => vec![then(hwnd, Act::DropLast)],
         Act::Cleared => {
@@ -231,6 +238,14 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
                 list.rows.remove(sake::guest::host_len(item));
                 list.mark = model::mark_deleted(list.mark, model::Removed { at: item, left: list.count()? });
             }
+            Vec::new()
+        }
+        Act::Format => {
+            list.unicode = match answer {
+                NFR_ANSI => false,
+                NFR_UNICODE => true,
+                _ => return Err(unsupported(API, User32Case::NonDefaultAnswer)),
+            };
             Vec::new()
         }
         Act::Inserted(item) => vec![notify(list, hwnd, Note::Inserted(item), Check::Nothing)],
@@ -259,4 +274,9 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
             starts(hwnd, plans)
         }
     })
+}
+
+/// UTF-16 の呼び方か ANSI の呼び方か。
+const fn encoding_of(wide: bool) -> Encoding {
+    if wide { Encoding::Wide } else { Encoding::Ansi }
 }

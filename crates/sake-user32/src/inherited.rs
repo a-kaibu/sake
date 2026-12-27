@@ -31,6 +31,23 @@ pub enum Inherited {
     /// SysListView32。
     #[save(3)]
     List(#[save(1)] listview::ListView),
+    /// CreateWindowExW で作り、WM_CREATE の前の comctl32 のコントロール。
+    #[save(4)]
+    Wide,
+}
+
+impl Inherited {
+    /// CreateWindowExW で作ったコントロールか。
+    ///
+    /// # 契約
+    /// - 後: W で作った一覧なら真 @test(sake::guests listwide::the_default_host_matches_windows)
+    pub(crate) const fn made_wide(&self) -> bool {
+        match self {
+            Self::Wide => true,
+            Self::List(list) => list.wide_window,
+            Self::Tab(_) | Self::Combo(_) => false,
+        }
+    }
 }
 
 /// 元の手続きを呼んだウィンドウ。

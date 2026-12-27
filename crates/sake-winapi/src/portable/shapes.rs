@@ -4,6 +4,7 @@
 mod tests;
 
 use sake_mem::guest::Va;
+use sake_win64::types::structure;
 
 use super::{Class, Lost, Portable};
 use crate::args::FromArg;
@@ -80,8 +81,36 @@ width_shaped! {
     CodeAt,
     /// MSG の番地。長さと欄の位置は幅で違う。
     MsgAt,
+    /// WNDCLASS と WNDCLASSEX の番地。番地とハンドルの欄は幅で違う。
+    WndClassIn,
     /// FLASHWINFO を指す引数。HWND の欄の大きさと場所が番地の幅で違う。
     FlashInfoIn,
+}
+
+impl WndClassIn {
+    /// 型情報の表の構造体 `name` の、呼んだ幅での大きさ。表に無ければ `None`。
+    ///
+    /// # 契約
+    /// - 後: 32 ビットと 64 ビットのそれぞれの大きさ @test(a_window_class_is_read_at_its_width)
+    #[must_use]
+    pub fn size(self, name: &str) -> Option<usize> {
+        structure(name).map(|layout| match self.width {
+            Word::Narrow => layout.narrow,
+            Word::Wide => layout.wide,
+        })
+    }
+
+    /// 読んだ `bytes` を、32 ビットの構造体 `name` の並びにする。表に無い名前と、長さが違うものは [`Lost::Length`]。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットに収まらない番地か値なら [`Lost`] @test(a_window_class_is_read_at_its_width)
+    /// - 後: 32 ビットの呼び出しのものはそのまま @test(a_window_class_is_read_at_its_width)
+    pub fn narrowed(self, name: &str, bytes: Vec<u8>) -> Result<Vec<u8>, Lost> {
+        match self.width {
+            Word::Narrow => Ok(bytes),
+            Word::Wide => structure(name).ok_or(Lost::Length)?.to_narrow(&bytes),
+        }
+    }
 }
 
 impl SecurityIn {

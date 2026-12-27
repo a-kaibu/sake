@@ -9,6 +9,7 @@ use sake_user32::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::float::thread;
 use sake::win::args::Hwnd;
+use sake_raster::geom::Size;
 use sake_user32::cursor::{Cursor, Hcursor};
 
 use super::D3d8;
@@ -35,7 +36,7 @@ pub(super) fn shown(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<bool> {
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, u32, Vec<u8>) -> Result<(), End>)]
 pub(super) fn show(ctx: &mut Ctx<'_, '_, D3d8>, hwnd: u32, pixels: Vec<u8>) -> Result<(), End> {
     let (_, desk, _, env) = ctx.layers();
-    desk.gdi.windows.hang_over(env, Hwnd(hwnd), Shown::Pixels(pixels))
+    desk.show_face(env, Hwnd(hwnd), Shown::Pixels(pixels))
 }
 
 /// ウィンドウ `hwnd` のクライアントの画素を `write` で書き換えて見せる (Present が窓の一部へ出すとき)。
@@ -46,7 +47,7 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, D3d8>, hwnd: u32, pixels: Vec<u8>) -> R
 #[flux_rs::spec(fn<F>(&mut Ctx<D3d8>, u32, F) -> Result<(), End>)]
 pub(super) fn draw<F: FnOnce(&mut [u8])>(ctx: &mut Ctx<'_, '_, D3d8>, hwnd: u32, write: F) -> Result<(), End> {
     let (_, desk, _, env) = ctx.layers();
-    desk.gdi.windows.draw_over(env, Hwnd(hwnd), |canvas| {
+    desk.draw_face(env, Hwnd(hwnd), |canvas| {
         write(canvas);
         Ok(())
     })
@@ -117,12 +118,12 @@ pub(super) fn point_at(ctx: &mut Ctx<'_, '_, D3d8>, (x, y): (i32, i32)) -> Resul
     sake_user32::input::place(&mut desk.user, env, sake_user32::Point { x, y })
 }
 
-/// 大きさ `size` の画面の画素 (青・緑・赤・0 の並び、上の行から)。
+/// 大きさ `width` × `height` の画面の画素 (青・緑・赤・0 の並び、上の行から)。
 ///
 /// # 契約
 /// - 後: 見えるウィンドウのクライアントを Z 順の奥から重ねた画素。他は黒 @test(sake::guests d3d8cursor::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Vec<u8>)]
-pub(super) fn screen(ctx: &mut Ctx<'_, '_, D3d8>, size: (u32, u32)) -> Vec<u8> {
+pub(super) fn screen(ctx: &mut Ctx<'_, '_, D3d8>, (width, height): (u32, u32)) -> Vec<u8> {
     let desk = ctx.under_mut();
-    desk.gdi.windows.screen_pixels(size, desk.user.desktop.front_first())
+    desk.gdi.windows.screen_pixels(Size { width, height }, desk.user.desktop.front_first())
 }

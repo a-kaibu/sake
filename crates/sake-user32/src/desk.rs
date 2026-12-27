@@ -11,9 +11,10 @@ use sake_scene::Scene;
 
 use super::User;
 use sake::end::End;
-use sake::host::InputEvent;
+use sake::host::{InputEvent, Shown};
 use sake::run::{FontList, MachineFont, Options};
 use sake::win::api::Dll;
+use sake::win::args::Hwnd;
 use sake::win::ctx::{Borrowed, DllState, Holds, Within};
 use sake_gdi32::Gdi;
 use sake::win::gui::{Beneath, Gui};
@@ -63,10 +64,36 @@ impl Desk {
         }
     }
 
+    /// ウィンドウ `hwnd` のクライアントの面を `face` にしてホストへ見せる ([`sake_gdi32::windowed::WindowSurfaces::hang_over`])。
+    ///
+    /// # 契約
+    /// - 前: `face` はクライアントの大きさで、四つ目のバイトは 0 @caller
+    /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+    /// - 後: 面を `face` にし、ホストへの出力に足した @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Hwnd, Shown) -> Result<(), End>)]
+    pub fn show_face(&mut self, env: &mut Env<'_>, hwnd: Hwnd, face: Shown) -> Result<(), End> {
+        self.gdi.windows.hang_over(&mut env.viewer(), hwnd, face).ok_or(unseated())
+    }
+
+    /// ウィンドウ `hwnd` のクライアントの面を `draw` で書き換えてホストへ見せる ([`sake_gdi32::windowed::WindowSurfaces::draw_over`])。
+    ///
+    /// # 契約
+    /// - 拒む: ウィンドウが無ければ内部の不変条件の違反、`draw` が拒めばその誤り
+    /// - 後: `draw` が書いた面をホストへの出力に足した @test(sake::guests ddclip::the_default_host_matches_windows)
+    #[flux_rs::spec(fn<F>(&mut Self, &mut Env, Hwnd, F) -> Result<(), End>)]
+    pub fn draw_face<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(&mut self, env: &mut Env<'_>, hwnd: Hwnd, draw: F) -> Result<(), End> {
+        self.gdi.windows.draw_over(&mut env.viewer(), hwnd, draw).ok_or(unseated())?
+    }
+
     /// 動いているプロセス `process` の状態を `gui` から借りる。
     fn of(gui: &mut dyn Gui, process: ProcessId) -> Option<&mut Desk> {
         gui.lend(process, Dll::User32)?.downcast_mut()
     }
+}
+
+/// 面を写すウィンドウの無い誤り。
+const fn unseated() -> End {
+    sake::win::state("面を写すウィンドウが無い")
 }
 
 impl Gui for Desk {
@@ -130,7 +157,7 @@ impl Gui for Desk {
 
     fn refresh(&mut self, env: &mut Env<'_>) {
         super::page::settled(&mut self.user, env);
-        self.gdi.windows.refreshed(env);
+        self.gdi.windows.refreshed(&mut env.viewer());
     }
 
     fn next_refresh(&self) -> Option<Instant> {
@@ -138,7 +165,7 @@ impl Gui for Desk {
     }
 
     fn show_again(&mut self, env: &mut Env<'_>) {
-        self.gdi.windows.present_all(env);
+        self.gdi.windows.present_all(&mut env.viewer());
     }
 }
 

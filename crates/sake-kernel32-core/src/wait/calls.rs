@@ -71,7 +71,7 @@ pub struct Waiter<'a> {
 impl Waiter<'_> {
     /// 呼んだスレッドの番号。
     fn me(&self) -> Result<u32, Halt> {
-        self.lookup.handles.number_of(self.thread).ok_or(broken("待つスレッドの番号が無い"))
+        self.lookup.outside.number_of(self.thread).ok_or(broken("待つスレッドの番号が無い"))
     }
 
     /// `key` の mutex。

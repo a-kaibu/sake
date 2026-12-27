@@ -1,4 +1,7 @@
 class_atom=0x00000001
+class_w=0x00000001
+class_a=0x00000001
+class_exa=0x00000001
 window=0x00000001
 adjust=0x00000001
 adjusted_width=0x00000074

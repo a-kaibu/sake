@@ -30,6 +30,7 @@ use sake::win::ctx::Ctx;
 use super::Opengl32;
 use super::contexts::Stage;
 use super::orders::submit;
+use super::query::ask_both;
 use super::paint::{Touch, checked, fitted, on_surface};
 
 mod spot;
@@ -195,7 +196,15 @@ pub(super) fn write_bits<I: IntoIterator<Item = Bits>>(ctx: &mut Ctx<'_, '_, Ope
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Coord, Coord, Extent, Extent, GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn gl_read_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (x, y, width, height, format, kind, out): (Coord, Coord, Extent, Extent, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     let done = Ok(Reply::Return(0));
-    let Some((image, store)) = checked(ctx, |context| Ok((Image::new(Size { width: width.0, height: height.0 }, Elements { format: format.0, kind: kind.0 }, Direction::Read, context.format.kind)?, context.pack))) else { return done };
+    let Some((image, store)) = checked(ctx, |context| {
+        let image = Image::new(Size { width: width.0, height: height.0 }, Elements { format: format.0, kind: kind.0 }, Direction::Read, context.format.kind)?;
+        Ok((image, context.pack))
+    }) else {
+        return done;
+    };
+    if ask_both(ctx, |context, shared| context.framebuffers.readable(shared, image.format)).is_none() {
+        return done;
+    }
     let made = on_surface(ctx, "glReadPixels", Touch::Read, |Stage { context, frame, .. }| {
         let (wide, high) = frame.size();
         let (columns, rows) = (Overlap::new(Stretch { origin: x.0, size: image.width }, wide), Overlap::new(Stretch { origin: y.0, size: image.height }, high));

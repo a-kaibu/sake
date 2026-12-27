@@ -14,6 +14,7 @@ mod commands;
 mod contexts;
 pub mod glu;
 mod extensions;
+mod fbo;
 mod formats;
 mod fragment;
 mod layers;

@@ -12,6 +12,7 @@ use sake::win::api::TRUE;
 use sake::win::api::unsupported;
 use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
+use sake::win::kernel32::codepage::{self, cp932::Invalid};
 use sake_gdi32::Hgdi;
 use sake_num::Absent;
 use sake_num::OrAbsent;
@@ -65,6 +66,23 @@ pub(super) fn measure(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, bytes: &[u8]) -> 
     crate::msgbox::measured(ctx, font, |ctx, dc| crate::needs::text_extent(ctx, API, dc.0, bytes))
 }
 
+/// 一覧のフォントでの文字列 `units` の幅と tmHeight。既定の ANSI コードページの文字だけなら A の文字と同じに測り、
+/// 他の文字があれば一字ずつの幅の和。
+pub(super) fn measure_wide(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, units: &[u16]) -> Result<(i32, i32), End> {
+    let code_page = ctx.core().code_page;
+    if let Some(bytes) = codepage::ansi(units, code_page).filter(|bytes| codepage::widen(bytes, code_page, Invalid::Replace).is_some_and(|back| back == units)) {
+        return measure(ctx, hwnd, &bytes);
+    }
+    let (_, height) = measure(ctx, hwnd, &[])?;
+    let font = font_of(ctx, hwnd)?;
+    let mut width = 0_i32;
+    for &unit in units {
+        let letter = crate::msgbox::measured(ctx, font, |ctx, dc| crate::needs::text_letter(ctx, API, dc.0, unit))?;
+        width = width.checked_add(letter).ok_or(unsupported(API, User32Case::ListItemForm))?;
+    }
+    Ok((width, height))
+}
+
 /// 一覧のクライアントの高さ。
 pub(super) fn height_of(user: &User, hwnd: Hwnd) -> Result<u32, End> {
     let window = user.window(hwnd.0).ok_or(sake::win::state("一覧のウィンドウが無い"))?;
@@ -87,7 +105,7 @@ pub(super) fn label_of(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32) -> Re
     let list = state_of(ctx.dll_mut(), hwnd)?;
     let column = list.columns.first().map(|column| column.width).ok_or(unsupported(API, User32Case::ListItemForm))?;
     let text = list.row(item).and_then(|row| row.cell(0).cloned()).ok_or(unsupported(API, User32Case::ListItemForm))?;
-    let (width, _) = measure(ctx, hwnd, &text)?;
+    let (width, _) = measure_wide(ctx, hwnd, &text)?;
     Ok(Label { text: width, column })
 }
 

@@ -1,6 +1,7 @@
 //! 文脈どうしが共にするもの (wglShareLists)。
 
 use crate::buffer::Buffers;
+use crate::framebuffer::renderbuffer::Renderbuffers;
 use sake_save::Save;
 use crate::list::Lists;
 use crate::texture::library::Library;
@@ -17,4 +18,7 @@ pub struct Shared {
     /// バッファ オブジェクト。
     #[save(3, absent = Buffers::default())]
     pub buffers: Buffers,
+    /// レンダーバッファー。
+    #[save(4, absent = Renderbuffers::default())]
+    pub renderbuffers: Renderbuffers,
 }

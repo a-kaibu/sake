@@ -11,7 +11,11 @@ use sake_winapi::error::WinError;
 use sake_winapi::step::Halt;
 
 use crate::cases::Kernel32Case;
+use crate::handles::{FileKey, Handles, MutexRef, Object, Signal};
 use crate::sync::{EndKey, MutexKey};
+
+/// SYNCHRONIZE (待つ権利)。
+const SYNCHRONIZE: u32 = 0x0010_0000;
 
 /// GetCurrentProcess の返す疑似ハンドル。
 const CURRENT_PROCESS: Handle = Handle(0xFFFF_FFFF);
@@ -70,29 +74,16 @@ pub enum Signalable {
     Other,
 }
 
-/// 開いているハンドルが待たせるもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Held {
-    /// ハンドルだけで決まるもの。
-    Known(Waitable),
-    /// 名前のパイプの端。合図は [`Ends`] が知る。
-    End(EndKey),
-}
-
-/// ハンドルの表。中身の型が `sake` にある間の口。
-pub trait Handles {
-    /// ハンドル `handle` を待つときの中身。
-    ///
-    /// # Errors
-    ///
-    /// ハンドルの指すスレッドの記録が無い。
-    fn waited(&self, handle: Handle) -> Result<Held, Halt>;
-
-    /// ハンドル `handle` を合図するときの中身。開いていなければ `None`。
-    fn signaled(&self, handle: Handle) -> Option<Signalable>;
+/// ハンドルの指すもののうち、表の外にある記録の口。中身の型が `sake` にある。
+pub trait Outside {
+    /// 番号 `id` のスレッドが終わると立つ合図。記録が無ければ `None`。
+    fn exit_of(&self, id: u32) -> Option<ObjectId>;
 
     /// 動いているスレッド `thread` の番号。
     fn number_of(&self, thread: ThreadId) -> Option<u32>;
+
+    /// ファイル `file` を重ねて読み書きするために開いたときの合図。重ねない開き方なら `None`。
+    fn signal_of(&self, file: FileKey) -> Option<ObjectId>;
 }
 
 /// 名前のパイプの端の表。中身の型が `sake` にある間の口。
@@ -105,7 +96,9 @@ pub trait Ends {
 #[derive(Clone, Copy)]
 pub struct Lookup<'a> {
     /// ハンドルの表。
-    pub handles: &'a dyn Handles,
+    pub handles: &'a Handles,
+    /// 表の外の記録。
+    pub outside: &'a dyn Outside,
     /// パイプの端。
     pub ends: &'a dyn Ends,
     /// 呼んだプロセス。
@@ -118,10 +111,31 @@ impl Lookup<'_> {
     /// # Errors
     ///
     /// ハンドルの指すスレッドの記録が無い。
+    ///
+    /// # 契約
+    /// - 拒む: スレッドのハンドルに記録が無ければ内部の不変条件の違反
+    /// - 後: イベント・セマフォ・待機可能タイマ・ディレクトリの変化の通知・スレッド (終わりの合図)・子のプロセスとそのスレッドは合図、名前のパイプの端は端の合図 (扱わない端は扱わない場合)、mutex はその鍵、重ねて読み書きするファイルは開いたときの合図、他のファイルとコンソールとレジストリのキーとトークンは扱わない場合、写像と、待つ権利の無いスレッドとプロセスのハンドルと、無いハンドルは待てないもの @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests msgwait::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
     pub fn opened(&self, handle: Handle) -> Result<Waitable, Halt> {
-        Ok(match self.handles.waited(handle)? {
-            Held::Known(waitable) => waitable,
-            Held::End(end) => self.ends.lamp_of(end, self.process).map(Waitable::Object).absent(Absent::Unset, Waitable::Refused(Kernel32Case::WaitFileOrConsole)),
+        Ok(match self.handles.get(handle) {
+            Some(Object::Event(Signal { rights, .. }) | Object::Semaphore(Signal { rights, .. }) | Object::Timer(Signal { rights, .. }) | Object::Mutex(MutexRef { rights, .. })) if rights.waits().is_err() => Waitable::Failed(Unwaitable::Forbidden),
+            Some(Object::Event(signal) | Object::Semaphore(signal) | Object::Timer(signal)) => Waitable::Object(signal.object),
+            Some(Object::Mutex(mutex)) => Waitable::Mutex(mutex.key),
+            Some(Object::Thread(thread)) if thread.access & SYNCHRONIZE == 0 => Waitable::Failed(Unwaitable::Forbidden),
+            Some(Object::Thread(thread)) => Waitable::Object(self.outside.exit_of(thread.id).ok_or(Halt::Broken(Broken::State("スレッドのハンドルに記録が無い")))?),
+            Some(Object::Process(access)) if access & SYNCHRONIZE == 0 => Waitable::Failed(Unwaitable::Forbidden),
+            Some(Object::Process(_)) => Waitable::Ourselves,
+            Some(Object::Change(watch)) => Waitable::Object(watch.signal),
+            Some(Object::ChildProcess(child)) => Waitable::Object(child.exit),
+            Some(Object::ChildThread(child)) => Waitable::Object(child.exit),
+            Some(Object::Port(port)) => Waitable::Object(port.ready),
+            Some(Object::Pipe(end)) => self.ends.lamp_of(end, self.process).map(Waitable::Object).absent(Absent::Unset, Waitable::Refused(Kernel32Case::WaitFileOrConsole)),
+            Some(Object::File(key)) => self.outside.signal_of(key).map(Waitable::Object).absent(Absent::Unset, Waitable::Refused(Kernel32Case::WaitFileOrConsole)),
+            Some(Object::Directory(_) | Object::Null | Object::ConsoleOutput(_)) => Waitable::Refused(Kernel32Case::WaitFileOrConsole),
+            Some(Object::Key(..) | Object::Desktop | Object::Station) => Waitable::Refused(Kernel32Case::RegistryKeyHandle),
+            Some(Object::Token(..)) => Waitable::Refused(Kernel32Case::WaitToken),
+            Some(Object::Socket(_)) => Waitable::Refused(Kernel32Case::WaitSocket),
+            Some(Object::Section(..) | Object::Snapshot(_)) => Waitable::Failed(Unwaitable::Section),
+            None => Waitable::Failed(Unwaitable::Missing),
         })
     }
 
@@ -137,7 +151,16 @@ impl Lookup<'_> {
     /// 合図するハンドル `handle` の中身。無いハンドルは `None`、疑似ハンドルは合図できない。
     #[must_use]
     pub fn signaled(&self, handle: Handle) -> Option<Signalable> {
-        if handle == CURRENT_PROCESS || handle == CURRENT_THREAD { Some(Signalable::Other) } else { self.handles.signaled(handle) }
+        if handle == CURRENT_PROCESS || handle == CURRENT_THREAD {
+            return Some(Signalable::Other);
+        }
+        Some(match self.handles.get(handle)? {
+            Object::Event(signal) => Signalable::Event(signal.rights.changes().map(|()| signal.object)),
+            Object::Semaphore(signal) => Signalable::Semaphore(signal.rights.changes().map(|()| signal.object)),
+            Object::Mutex(mutex) => Signalable::Mutex(mutex.key),
+            Object::Null | Object::Pipe(_) | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Socket(_)
+            | Object::Section(..) | Object::Snapshot(_) | Object::Directory(_) | Object::Change(_) | Object::Port(_) | Object::Key(..) | Object::Desktop | Object::Station => Signalable::Other,
+        })
     }
 }
 

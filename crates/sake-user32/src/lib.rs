@@ -594,7 +594,7 @@ impl User {
     #[must_use]
     pub fn encoding(&self, hwnd: Hwnd) -> Option<Encoding> {
         let window = self.windows.get(&hwnd)?;
-        if self.in_wide_dialog(window) {
+        if self.in_wide_dialog(window) || self.inherited.get(&hwnd).is_some_and(inherited::Inherited::made_wide) {
             return Some(Encoding::Wide);
         }
         self.local.classes.get(&window.atom).map(|class| class.encoding)

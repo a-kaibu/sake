@@ -2,8 +2,7 @@ use proptest::prelude::*;
 
 use super::super::super::Answer;
 use super::super::super::fake::Fake;
-use super::super::tests::{PALETTE, control, file, image};
-use super::super::{Found, Walk};
+use super::super::tests::{created, PALETTE, control, file, image};
 use super::{Blocks, Start, Step};
 
 /// 失敗させた呼び出しの返す HRESULT。
@@ -24,19 +23,6 @@ fn named(name: &str) -> Vec<u8> {
             let mut laced = tall(300);
             laced[9] |= 0x40;
             file((100, 300), &PALETTE, &[laced])
-        }
-    }
-}
-
-/// 流れを `fake` に読ませて、作成の呼び順をたどる。
-fn created(fake: &mut Fake<'_>) -> Found {
-    let (mut walk, mut ask) = Walk::new();
-    loop {
-        let answer = fake.answer(&ask);
-        match walk.step(&answer) {
-            super::super::Step::Ask(next) => ask = next,
-            super::super::Step::Found(found) => return found,
-            end @ (super::super::Step::Loaded(_) | super::super::Step::Failed(_) | super::super::Step::Ended | super::super::Step::Unmeasured) => panic!("{end:?}"),
         }
     }
 }
