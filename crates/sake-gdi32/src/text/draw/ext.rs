@@ -1,6 +1,8 @@
 //! ExtTextOutA と ExtTextOutW: 選択肢の矩形・進みの列・グリフの番号を読んで、文字列を描く。
 
 use sake_gdi32_core::dc::Value;
+use sake_gdi32_core::textout::{self, CLIPPED, Corners, GLYPH_INDEX, IGNORE_LANGUAGE, OPAQUE, PAIRS};
+use sake_geom::Point;
 use sake::win::args::{Coord, DataLength, Flags, Hdc};
 use crate::colorref::ColorRef;
 use crate::surface::Rgb;
@@ -20,23 +22,10 @@ use crate::Gdi;
 use crate::surface::Area;
 use sake::win::{Reply, WinError};
 
-/// ETO_OPAQUE: 渡した矩形を背景の色で塗る。
-const OPAQUE: u32 = 2;
-/// ETO_CLIPPED: 渡した矩形で文字を切る。
-const CLIPPED: u32 = 4;
-/// ETO_GLYPH_INDEX: 文字列は面のグリフの番号。
-const GLYPH_INDEX: u32 = 0x10;
-/// ETO_IGNORELANGUAGE: 文字の並べ替えをしない。
-const IGNORE_LANGUAGE: u32 = 0x1000;
-/// ETO_PDY: 進みの列は横と上への組。
-const PAIRS: u32 = 0x2000;
-/// 答えも画素も変えない選択肢: 1 と、ETO_NUMERICSLOCAL・ETO_NUMERICSLATIN と、ETO_REVERSE_INDEX_MAP。
-const IDLE: u32 = 0x1_0C01;
-
 /// ExtTextOut の、文字列の他の引数。
 struct Request {
     dc: u32,
-    at: (i64, i64),
+    at: Point<i64>,
     options: u32,
     rect: u32,
     len: u32,
@@ -46,7 +35,7 @@ struct Request {
 impl Request {
     /// ExtTextOut の、文字列の他の引数から作る。
     fn new((dc, x, y): (Hdc, Coord, Coord), options: Flags, rect: Va, len: DataLength, steps: Va) -> Request {
-        Request { dc: dc.0, at: (i64::from(x.0), i64::from(y.0)), options: options.0, rect: rect.get(), len: len.0, steps: steps.get() }
+        Request { dc: dc.0, at: Point { x: i64::from(x.0), y: i64::from(y.0) }, options: options.0, rect: rect.get(), len: len.0, steps: steps.get() }
     }
 
     /// 選択肢の矩形と進みの列を読む。
@@ -56,14 +45,14 @@ impl Request {
     /// - 後: ETO_OPAQUE と ETO_CLIPPED の矩形 (角はどちらの順でも入れ替える。NULL ならどちらも無い) と進みの列 @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests textoutw::the_default_host_matches_windows) @test(sake::guests textpace::the_default_host_matches_windows)
     /// - 失敗: 変えうる ctx — 読むために借りる
     fn read(&self, ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str) -> Result<Opts, End> {
-        if self.options & !(OPAQUE | CLIPPED | GLYPH_INDEX | IGNORE_LANGUAGE | PAIRS | IDLE) != 0 {
+        if !textout::options_known(self.options) {
             return Err(unsupported(api, Gdi32Case::OtherTextOutOptions));
         }
         let area = if self.rect == 0 {
             None
         } else {
-            let [x0, y0, x1, y1] = abi::read_value::<[u32; 4]>(ctx.core().process, ctx.env(), Va::new(self.rect)).or_unsupported(api, Gdi32Case::UnreadableRectangle)?.map(|word| i64::from(word.cast_signed()));
-            Some(Area { left: x0.min(x1), top: y0.min(y1), right: x0.max(x1), bottom: y0.max(y1) })
+            let [x0, y0, x1, y1] = abi::read_value::<[u32; 4]>(ctx.core().process, ctx.env(), Va::new(self.rect)).or_unsupported(api, Gdi32Case::UnreadableRectangle)?;
+            Some(textout::rectangle(Corners { x0, y0, x1, y1 }))
         };
         Ok(Opts { opaque: area.filter(|_| self.options & OPAQUE != 0), clip: area.filter(|_| self.options & CLIPPED != 0), behind: Behind::Own, pace: self.pace(ctx, api)? })
     }
@@ -96,11 +85,9 @@ impl Request {
         if self.steps == 0 {
             return Ok(Pace::Natural);
         }
-        let each = if self.options & PAIRS == 0 { 4 } else { 8 };
-        let bytes = usize::try_from(self.len).ok().and_then(|len| len.checked_mul(each)).ok_or(unsupported(api, Gdi32Case::TooWide))?;
+        let bytes = textout::pace_bytes(self.len, self.options & PAIRS != 0).ok_or(unsupported(api, Gdi32Case::TooWide))?;
         let bytes = if bytes == 0 { Vec::new() } else { abi::read_vec(ctx.core().process, ctx.env(), Va::new(self.steps), bytes).or_unsupported(api, Gdi32Case::UnreadableDx)? };
-        let steps: Vec<i32> = bytes.as_chunks::<4>().0.iter().map(|word| i32::from_le_bytes(*word)).collect();
-        Ok(if self.options & PAIRS == 0 { Pace::Across(steps) } else { Pace::Pairs(steps.as_chunks::<2>().0.to_vec()) })
+        Ok(textout::pace_of(&bytes, self.options))
     }
 }
 
@@ -178,7 +165,7 @@ pub fn glyph_run(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, (x, y):
         }
     }
     set_attributes(ctx.dll_mut(), dc, chosen);
-    let drawn = draw_text(ctx, api, dc.0, (i64::from(x.0), i64::from(y.0)), &Text::Glyphs(glyphs), &opts);
+    let drawn = draw_text(ctx, api, dc.0, Point { x: i64::from(x.0), y: i64::from(y.0) }, &Text::Glyphs(glyphs), &opts);
     set_attributes(ctx.dll_mut(), dc, old);
     drawn
 }

@@ -48,6 +48,7 @@ pub mod stencil;
 pub mod stretch;
 pub mod strip;
 pub mod surface;
+pub mod textout;
 pub mod window;
 pub mod windowed;
 pub mod tile;
