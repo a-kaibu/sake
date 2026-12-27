@@ -256,7 +256,7 @@ fn monitor_from_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, flags): (Hwnd, Flags)
         return answer(ctx, false, flags.0);
     }
     let Some(window) = ctx.dll().window(hwnd.0) else {
-        return super::imewnd::missing(ctx, hwnd.0, 0);
+        return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0));
     };
     let found = on_screen(desktop_rect(ctx.dll().desktop.screen()), window.window);
     answer(ctx, found, flags.0)

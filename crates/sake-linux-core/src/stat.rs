@@ -103,6 +103,8 @@ pub struct Status<'a> {
     pub caught: u64,
     /// nice 値。
     pub nice: i8,
+    /// プロセスのスレッドの数。
+    pub threads: u64,
 }
 
 /// `status` の一行 (改行まで)。欄は 52 で、端末は無い。
@@ -142,7 +144,7 @@ pub fn line(status: &Status<'_>) -> Vec<u8> {
         out.extend_from_slice(format!(" {field}").as_bytes());
     }
     // (priority・nice・num_threads・itrealvalue)
-    out.extend_from_slice(format!(" {} {} 1 0", PRIORITY.saturating_add(status.nice.into()), status.nice).as_bytes());
+    out.extend_from_slice(format!(" {} {} {} 0", PRIORITY.saturating_add(status.nice.into()), status.nice, status.threads).as_bytes());
     let memory_fields = [
         status.started,
         memory.size,

@@ -229,4 +229,28 @@ proptest! {
             prop_assert_eq!(handlers.queued() & signal.bit() != 0, held.contains(&(Queue::Process, signal)));
         }
     }
+
+    #[test]
+    fn a_new_thread_keeps_only_the_mask(mask in any::<u64>()) {
+        let mut first = Signals::default();
+        first.block(Change::Replace, mask);
+        let second = first.spawned();
+        prop_assert_eq!(second.blocked(), first.blocked());
+        prop_assert!(!second.stack(0).enabled());
+        prop_assert_eq!(second.private(), 0);
+    }
+
+    #[test]
+    fn the_leader_takes_the_process_signals_it_does_not_block(blocked in any::<bool>()) {
+        let mut process = ProcessSignals::default();
+        let (mut leader, mut other) = (Signals::default(), Signals::default());
+        if blocked {
+            leader.block(Change::Replace, Signal::HANG_UP.bit());
+        }
+        other.post(&mut process, Signal::HANG_UP, Cause::Kernel, Queue::Process);
+        other.defer(Some(&leader));
+        prop_assert_eq!(other.interrupting(&process).is_some(), blocked);
+        prop_assert_eq!(other.due(&mut process).is_some(), blocked);
+        prop_assert_eq!(leader.due(&mut process).is_some(), !blocked);
+    }
 }

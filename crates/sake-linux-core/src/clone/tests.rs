@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{arguments, combined, readable, shape, Refused, Sharing};
+use super::{arguments, combined, readable, shape, Kind, Refused, Sharing};
 use crate::errno::Errno;
 
 /// 欄の並びの `struct clone_args`。
@@ -26,11 +26,11 @@ proptest! {
                     (false, true) => Sharing::CopyAndWait,
                     (false | true, false) => Sharing::Copy,
                 };
-                prop_assert_eq!(cloning.sharing, expected);
+                prop_assert_eq!(cloning.kind, Kind::Process { sharing: expected, resets_handlers: false });
                 prop_assert_eq!(cloning.tells_parent, flags & 0x10_0000 != 0);
                 prop_assert_eq!(cloning.clears, flags & 0x20_0000 != 0);
                 prop_assert_eq!(cloning.tells_child, flags & 0x100_0000 != 0);
-                prop_assert!(!cloning.resets_handlers);
+                prop_assert!(!cloning.sets_tls);
             }
             Err(refused) => {
                 prop_assert_eq!(refused, Refused::Unsupported);
@@ -40,6 +40,24 @@ proptest! {
         let low = u32::try_from(flags).unwrap();
         prop_assert_eq!(combined(low | 0x11), shape(flags, 17));
         prop_assert_eq!(combined(low | 0xA), Err(Refused::Unsupported));
+    }
+
+    #[test]
+    fn threads_share_everything(dropped in prop::sample::select(vec![0_u64, 0x100, 0x200, 0x400, 0x800]), more in prop::sample::subsequence(vec![0x4_0000_u64, 0x8_0000, 0x10_0000, 0x20_0000, 0x100_0000], 0..=5), signal in 0_u64..64) {
+        let extra: u64 = more.iter().sum();
+        let flags = (0x1_0F00 | extra) & !dropped;
+        let expected = match dropped {
+            0 => Ok(Kind::Thread),
+            // (シグナルの動作やメモリを分け合わないスレッドは Linux も断る)
+            0x100 | 0x800 => Err(Refused::Errno(Errno::Invalid)),
+            _ => Err(Refused::Unsupported),
+        };
+        let found = shape(flags, signal);
+        prop_assert_eq!(found.map(|cloning| cloning.kind), expected);
+        if let Ok(cloning) = found {
+            prop_assert_eq!(cloning.sets_tls, extra & 0x8_0000 != 0);
+            prop_assert_eq!(cloning.clears, extra & 0x20_0000 != 0);
+        }
     }
 
     #[test]
@@ -61,7 +79,8 @@ proptest! {
                 prop_assert_eq!(read.stack, stack.saturating_add(size));
                 prop_assert_eq!(read.child_id_at, child);
                 prop_assert_eq!(read.parent_id_at, parent);
-                prop_assert_eq!(read.cloning.resets_handlers, cleared);
+                let reset = matches!(read.cloning.kind, Kind::Process { resets_handlers, .. } if resets_handlers == cleared);
+                prop_assert!(reset);
             }
             Err(refused) => prop_assert_eq!(refused, Refused::Unsupported),
         }

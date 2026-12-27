@@ -102,7 +102,7 @@ fn copy_within(canvas: &mut [u8], width: u32, copy: &Region, (dx, dy): (i64, i64
 /// - 後: 内の答えは、二つの長方形か、無いウィンドウの答え (ERROR_INVALID_WINDOW_HANDLE で 0) か、読めない RECT の access violation @test(sake::guests scrollwin::the_default_host_matches_windows)
 fn arguments(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, rects: [Va; 2]) -> Result<Result<[Option<Area>; 2], Reply>, End> {
     if ctx.dll().window(hwnd.0).is_none() {
-        return Ok(Err(imewnd::missing(ctx, hwnd.0, 0)?));
+        return Ok(Err(imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0))?));
     }
     own(ctx, api, hwnd.0)?;
     let eip = ctx.at().eip;
