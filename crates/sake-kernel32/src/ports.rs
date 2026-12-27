@@ -12,7 +12,7 @@ use kome::{SignalMode, SignalSpec};
 use sake::end::{End, or_limit};
 use sake::svc::files::FileKey;
 use sake::win::Reply;
-use sake::win::api::{Api, api};
+use sake::win::api::{Api, Widths, api};
 use sake::win::args::Number;
 use sake::win::ctx::Ctx;
 use sake::win::error::{INVALID_HANDLE_VALUE, WinError};
@@ -28,9 +28,9 @@ use crate::overlapped::Unbound;
 /// 関数の表。
 pub static APIS: [Api; 4] = [
     api!(Kernel32, "CreateIoCompletionPort", create_io_completion_port),
-    api!(Kernel32, "GetQueuedCompletionStatus", step(receiving) GetQueuedCompletionStatus),
-    api!(Kernel32, "GetQueuedCompletionStatusEx", step(receiving) GetQueuedCompletionStatusEx),
-    api!(Kernel32, "PostQueuedCompletionStatus", pure(receiving) post_queued_completion_status),
+    Api { widths: Widths::Narrow, ..api!(Kernel32, "GetQueuedCompletionStatus", step(receiving) GetQueuedCompletionStatus) },
+    Api { widths: Widths::Narrow, ..api!(Kernel32, "GetQueuedCompletionStatusEx", step(receiving) GetQueuedCompletionStatusEx) },
+    Api { widths: Widths::Narrow, ..api!(Kernel32, "PostQueuedCompletionStatus", pure(receiving) post_queued_completion_status) },
 ];
 
 /// 受ける関数の触る所は呼び出しの文脈。
