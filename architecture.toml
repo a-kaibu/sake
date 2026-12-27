@@ -533,7 +533,7 @@ process_globals = []
 
 [component.sake-gl]
 about = "Windows の OpenGL 1.1 のソフトウェアの実装 (GDI Generic) と同じ値を出す純粋な計算"
-dependencies = ["flux-rs", "libm", "sake-save", "sake-ordered", "sake-num", "sake-geom", "sake-glsl", "sake-mem", "sake-winapi"]
+dependencies = ["flux-rs", "libm", "sake-save", "sake-ordered", "sake-num", "sake-geom", "sake-glsl", "sake-mem", "sake-raster", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -544,8 +544,8 @@ process_globals = []
 
 [component.sake-glsl]
 about = "GLSL を読んで型を調べ、Direct3D と同じ翻訳器に渡す HLSL を作る。ソースの字句だけを見る"
-dependencies = ["flux-rs", "sake-shader"]
-optional = ["proptest", "sake-hlsl", "sake-raster"]
+dependencies = ["flux-rs", "sake-hlsl", "sake-raster", "sake-save", "sake-shader"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []

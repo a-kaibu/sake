@@ -3,6 +3,7 @@
 //!
 //! 読める書き方の外は、コンパイルの成否を推し量らずに [`Refused`] で断る。
 
+mod build;
 mod emit;
 mod expression;
 mod kind;
@@ -13,6 +14,7 @@ mod tree;
 #[cfg(test)]
 mod tests;
 
+pub use self::build::Built;
 pub use self::emit::{Linked, link};
 pub use self::kind::Kind;
 pub use self::parse::read;
@@ -33,4 +35,6 @@ pub enum Refused {
     Type,
     /// 頂点と画素の間の varying か、一様変数の型が合わない組。
     Mismatch,
+    /// 読めた組を、Direct3D の翻訳器が命令にできない。
+    Translation,
 }
