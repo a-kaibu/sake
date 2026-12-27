@@ -37,6 +37,10 @@ pub const MOST_BLOB: usize = 2560;
 pub const MOST_VALUE: usize = 256;
 /// 名前の `.` で区切った一つの部分の長さの上限。
 const MOST_LABEL: usize = 63;
+/// `.` で区切った名前の全体の長さの上限。
+const MOST_DOTTED: usize = 253;
+/// domain の種類の対象の名前を引くときの長さの上限。
+const MOST_ASKED: usize = 256;
 /// 利用者の名前の、分野の無い名前の長さの上限。
 const MOST_NAME: usize = 256;
 /// 属性のキーワードの長さの上限。
@@ -306,39 +310,55 @@ fn part_fits(part: &[u16]) -> bool {
     !part.iter().any(|&unit| is_forbidden(unit)) && part.iter().any(|&unit| unit != dot && unit != space)
 }
 
-/// `.` で区切った部分がどれも [`MOST_LABEL`] 単位以下。
+/// `.` で区切った部分がどれも [`MOST_LABEL`] 単位以下で、全体が [`MOST_DOTTED`] 単位以下。
 fn labels_fit(name: &[u16]) -> bool {
-    name.split(|&unit| unit == u16::from(b'.')).all(|label| label.len() <= MOST_LABEL)
+    name.len() <= MOST_DOTTED && name.split(|&unit| unit == u16::from(b'.')).all(|label| label.len() <= MOST_LABEL)
 }
 
-/// domain の種類の対象の名前の形。`*` は全体か `*.` で始まる形か `*Session` だけで、`\` は端でない所に一つまで。
+/// domain の種類の対象の名前を引くときの形。`*` は全体か `*.` で始まる形か `*Session` だけで、`\` は端でない所に一つまで。
+/// 空白は通す。
 ///
 /// # 契約
 /// - 拒む: 形が違えば偽 @test(domain_names_hold_their_shape)
-fn domain_name_fits(name: &[u16]) -> bool {
+fn domain_name_shaped(name: &[u16]) -> bool {
     let (star, slash, space) = (u16::from(b'*'), u16::from(b'\\'), u16::from(b' '));
     if fold(name) == "*SESSION".encode_utf16().collect::<Vec<u16>>() {
         return true;
     }
-    let rest = match name {
-        [first] if *first == star => return true,
-        [first, second, rest @ ..] if *first == star && *second == u16::from(b'.') => rest,
-        _ => name,
-    };
+    let rest = after_wildcard(name);
     let mut parts = rest.split(|&unit| unit == slash);
     let parts_fit = match (parts.next(), parts.next(), parts.next()) {
         (Some(_), None, None) => true,
         (Some(head), Some(tail), None) => !head.is_empty() && !tail.is_empty(),
         _ => false,
     };
-    parts_fit && !rest.iter().any(|&unit| unit == space || is_forbidden(unit)) && labels_fit(rest)
+    parts_fit && !rest.iter().any(|&unit| unit != space && is_forbidden(unit))
+}
+
+/// 全体が `*` の名前は空、`*.` で始まる名前はその後、他はそのまま。
+fn after_wildcard(name: &[u16]) -> &[u16] {
+    let star = u16::from(b'*');
+    match name {
+        [first] if *first == star => &[],
+        [first, second, rest @ ..] if *first == star && *second == u16::from(b'.') => rest,
+        _ => name,
+    }
+}
+
+/// domain の種類の対象の名前を書くときの形: 引くときの形に加えて、空白が無く、部分と全体の長さが上限まで。
+///
+/// # 契約
+/// - 拒む: 形が違えば偽 @test(labels_and_marks_are_checked)
+fn domain_name_fits(name: &[u16]) -> bool {
+    let rest = after_wildcard(name);
+    domain_name_shaped(name) && !rest.contains(&u16::from(b' ')) && labels_fit(rest)
 }
 
 /// `名前@分野` の分野の形: 英数字と `-` と `_` と ASCII の外の字の、空でない部分を `.` で区切る。末尾の点は一つまで。
 fn mail_domain_fits(domain: &[u16]) -> bool {
-    without_dot(domain).split(|&unit| unit == u16::from(b'.')).all(|label| {
+    let domain = without_dot(domain);
+    labels_fit(domain) && domain.split(|&unit| unit == u16::from(b'.')).all(|label| {
         !label.is_empty()
-            && label.len() <= MOST_LABEL
             && label.iter().all(|&unit| unit >= 0x80 || u8::try_from(unit).is_ok_and(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'))
     })
 }
@@ -356,7 +376,7 @@ fn password_user_fits(user: &[u16]) -> bool {
     let mut parts = user.split(|&unit| unit == slash);
     match (parts.next(), parts.next(), parts.next()) {
         (Some(domain), Some(name), None) => {
-            domain.len() <= MOST_LABEL && !domain.contains(&space) && part_fits(domain) && name.len() <= MOST_NAME && part_fits(name)
+            labels_fit(domain) && !domain.contains(&space) && part_fits(domain) && name.len() <= MOST_NAME && part_fits(name)
         }
         (Some(_), None, None) => {
             let mut sides = user.rsplitn(2, |&unit| unit == at);
@@ -369,22 +389,25 @@ fn password_user_fits(user: &[u16]) -> bool {
     }
 }
 
-/// 対象の名前を、置く形にする。
-fn target_of(kind: Kind, name: Option<&[u16]>) -> Result<Vec<u16>, Refusal> {
+/// 対象の名前を調べて、置く形にする。`most` は長さの上限、`shaped` は domain の種類の名前の形の検査。
+fn target_of(kind: Kind, name: Option<&[u16]>, most: usize, shaped: fn(&[u16]) -> bool) -> Result<Vec<u16>, Refusal> {
     let name = match name {
         Some(name) if !name.is_empty() => name,
         Some(_) | None => return Err(Refusal::Parameter),
     };
-    if name.len() > MOST_TARGET {
-        return Err(Refusal::Bound);
-    }
     if !kind.is_domain() {
-        return Ok(name.to_vec());
+        return if name.len() > MOST_TARGET { Err(Refusal::Bound) } else { Ok(name.to_vec()) };
     }
-    if !domain_name_fits(name) {
+    if name.len() > most || !shaped(name) {
         return Err(Refusal::Parameter);
     }
     Ok(without_dot(name).to_vec())
+}
+
+/// `名前@分野` の形の利用者の名前は、末尾の点を除いて置く。
+fn stored_user(user: Vec<u16>) -> Vec<u16> {
+    let mail = user.contains(&u16::from(b'@')) && !user.contains(&u16::from(b'\\')) && unmarshal(&user).credential.is_none();
+    if mail { without_dot(&user).to_vec() } else { user }
 }
 
 /// 種類ごとの利用者の名前の検査。
@@ -452,7 +475,7 @@ impl Store {
         }
         let kind = Kind::from_number(draft.kind).ok_or(Refusal::Parameter)?;
         let persist = Persist::from_number(draft.persist).ok_or(Refusal::Parameter)?;
-        let target = target_of(kind, draft.target.as_deref())?;
+        let target = target_of(kind, draft.target.as_deref(), MOST_TARGET, domain_name_fits)?;
         let comment = text(draft.comment, MOST_TEXT)?;
         let alias = text(draft.alias, MOST_TEXT)?;
         let user = text(draft.user, MOST_USER)?;
@@ -484,6 +507,7 @@ impl Store {
         if let Some(index) = previous {
             self.entries.remove(index);
         }
+        let user = user.map(|user| if matches!(kind, Kind::DomainPassword | Kind::DomainVisible) { stored_user(user) } else { user });
         self.entries.push(Stored { kind, persist, target, comment, written: now, blob, attributes, alias, user });
         Ok(())
     }
@@ -494,7 +518,7 @@ impl Store {
             return Err(Refusal::Parameter);
         }
         let kind = Kind::from_number(kind).ok_or(Refusal::Parameter)?;
-        let target = target_of(kind, target)?;
+        let target = target_of(kind, target, MOST_ASKED, domain_name_shaped)?;
         self.position(kind, &target).filter(|&index| self.entries.get(index).is_some_and(|entry| entry.kind == kind)).ok_or(Refusal::NotFound)
     }
 

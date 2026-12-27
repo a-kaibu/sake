@@ -946,6 +946,25 @@ static void totals(void) {
     remove("o.x", L"sake-test-c", 2, 0);
 }
 
+/* 利用者の名前の末尾の点の扱い。 */
+static void stored_users(void) {
+    static const WCHAR *const users[] = {L"a.\\c", L"a\\c.", L"p.", L"a@b@c.d.", L"x.y.@z"};
+    static const char *const labels[] = {"z.domaindot", "z.namedot", "z.plaindot", "z.maildot", "z.localdot"};
+    DWORD i, type;
+    for (i = 0; i < sizeof(users) / sizeof(users[0]); i++) {
+        for (type = 2; type <= 4; type += 2) {
+            CREDENTIAL c;
+            clear(&c);
+            c.target = L"sake-test-z";
+            c.type = type;
+            c.user = users[i];
+            write(labels[i], &c, 0);
+            read(labels[i], L"sake-test-z", type, 0);
+            remove(labels[i], L"sake-test-z", type, 0);
+        }
+    }
+}
+
 void entry(void) {
     CREDENTIAL c;
     ATTRIBUTE attributes[2];
@@ -1158,6 +1177,7 @@ void entry(void) {
     characters();
     parts();
     totals();
+    stored_users();
     remove("x.backslash", L"sake-test\\r", 2, 0);
     remove("x.server", L"sake-test-server", 2, 0);
     remove("x.server2", L"sake-test-server2", 2, 0);
