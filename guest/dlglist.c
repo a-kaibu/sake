@@ -39,6 +39,10 @@ IMPORT HANDLE WINAPI AddFontMemResourceEx(const void *font, DWORD size, void *re
 #define LVM_INSERTITEMW 0x104Du
 #define LVM_INSERTCOLUMNW 0x1061u
 #define LVM_GETCOLUMNWIDTH 0x101Du
+#define LVM_GETHEADER 0x101Fu
+#define LVM_GETSTRINGWIDTHW 0x1057u
+#define HDN_ITEMCHANGINGW 0xFFFFFEC0u
+#define HDN_ITEMCHANGEDW 0xFFFFFEBFu
 #define LVM_SETCOLUMNWIDTH 0x101Eu
 #define LVM_DELETEALLITEMS 0x1009u
 #define LVM_GETITEMTEXTW 0x1073u
@@ -73,6 +77,19 @@ typedef struct {
     UINT id;
     UINT code;
 } Notify;
+
+typedef struct {
+    Notify header;
+    int item;
+    int button;
+    const struct {
+        UINT mask;
+        int cxy;
+    } *changed;
+} HeaderNotify;
+
+/* WM_NOTIFY の見出しの知らせを比べる一覧の見出しのウィンドウ。 */
+static HWND heading_window;
 
 typedef unsigned short WORD;
 
@@ -210,6 +227,22 @@ static void column_widths(HWND list) {
     static WCHAR wide[] = {'W', 'W', 'W', 'W', 'W', 'W', 'W', 'W', 0};
     static WCHAR empty[] = {0};
     Item item = {0, 0, 0, 0, 0, wide, 0, 0, 0};
+    static WCHAR name[] = {'n', 'a', 'm', 'e', 0};
+    static WCHAR two[] = {'t', 'w', 'o', 0};
+    static WCHAR one[] = {'o', 'n', 'e', 0};
+    char cls[32];
+    heading_window = (HWND)SendMessageW(list, LVM_GETHEADER, 0, 0);
+    GetClassNameA(heading_window, cls, sizeof cls);
+    put("  header.window class=");
+    put(cls);
+    field("style", (DWORD)GetWindowLongA(heading_window, GWL_STYLE));
+    field("ex", (DWORD)GetWindowLongA(heading_window, GWL_EXSTYLE));
+    field("visible", (DWORD)IsWindowVisible(heading_window));
+    put("\r\n");
+    line("  string.name", (DWORD)SendMessageW(list, LVM_GETSTRINGWIDTHW, 0, (LPARAM)name));
+    line("  string.one", (DWORD)SendMessageW(list, LVM_GETSTRINGWIDTHW, 0, (LPARAM)one));
+    line("  string.two", (DWORD)SendMessageW(list, LVM_GETSTRINGWIDTHW, 0, (LPARAM)two));
+    line("  string.wide", (DWORD)SendMessageW(list, LVM_GETSTRINGWIDTHW, 0, (LPARAM)wide));
     resize("  set", list, 0, 70);
     resize("  auto", list, 0, -1);
     resize("  auto.sub", list, 1, -1);
@@ -217,12 +250,16 @@ static void column_widths(HWND list) {
     resize("  header.sub", list, 1, -2);
     SendMessageW(list, LVM_SETITEMTEXTW, 1, (LPARAM)&item);
     resize("  auto.long", list, 0, -1);
+    resize("  header.long", list, 0, -2);
     item.text = empty;
     SendMessageW(list, LVM_SETITEMTEXTW, 1, (LPARAM)&item);
     SendMessageW(list, LVM_SETITEMTEXTW, 0, (LPARAM)&item);
     resize("  auto.empty.text", list, 0, -1);
     line("  clear", (DWORD)SendMessageW(list, LVM_DELETEALLITEMS, 0, 0));
     resize("  auto.no.rows", list, 0, -1);
+    resize("  auto.no.rows.sub", list, 1, -1);
+    resize("  header.no.rows", list, 0, -2);
+    resize("  header.no.rows.sub", list, 1, -2);
     resize("  set.zero", list, 0, 0);
     resize("  set.missing", list, 5, 10);
 }
@@ -239,6 +276,15 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         field("msg", msg);
         if (msg == WM_NOTIFY) {
             field("code", ((Notify *)lparam)->code);
+            if (((Notify *)lparam)->code == HDN_ITEMCHANGINGW || ((Notify *)lparam)->code == HDN_ITEMCHANGEDW) {
+                const HeaderNotify *note = (const HeaderNotify *)lparam;
+                field("from.header", (DWORD)(note->header.from == heading_window));
+                field("id", note->header.id);
+                field("item", (DWORD)note->item);
+                field("button", (DWORD)note->button);
+                field("mask", note->changed->mask);
+                field("cxy", (DWORD)note->changed->cxy);
+            }
         }
         put("\r\n");
     }
