@@ -264,94 +264,46 @@ static void own_sprite(void) {
     plain_font("Release", 2);
 }
 
-typedef struct {
-    LONG at;
-    WORD analysis;
-    WORD state;
-} PROBE_ITEM;
-IMPORT LONG WINAPI ScriptItemize(const WCHAR *, int, int, const DWORD *, const WORD *, PROBE_ITEM *, int *);
-IMPORT LONG WINAPI ScriptShape(void *, void **, const WCHAR *, int, int, WORD *, WORD *, WORD *, WORD *, int *);
-IMPORT LONG WINAPI ScriptPlace(void *, void **, const WORD *, int, const WORD *, WORD *, int *, void *, int *);
-IMPORT LONG WINAPI ScriptFreeCache(void **);
-IMPORT void *WINAPI CreateCompatibleDC(void *);
-IMPORT void *WINAPI CreateFontW(int, int, int, int, int, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, const WCHAR *);
-IMPORT void *WINAPI SelectObject(void *, void *);
+IMPORT BOOL WINAPI GetCharABCWidthsI(void *, UINT, UINT, WORD *, int *);
+IMPORT DWORD WINAPI GetGlyphIndicesW(void *, const WCHAR *, int, WORD *, DWORD);
 
-/* Uniscribe が DrawText の書体の文字列に返すグリフと送り。 */
-static void shaped(void) {
-    static const WCHAR *const texts[] = {L"To AV. fj", L"fj", L"f j", L"ffi"};
-    static const int LENGTHS[] = {9, 2, 3, 3};
-    void *dc = CreateCompatibleDC(NULL);
-    void *cache = NULL;
-    DWORD i;
-    SelectObject(dc, CreateFontW(-20, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 0, 0, L"Verdana"));
-    for (i = 0; i < 4; i++) {
-        PROBE_ITEM items[8];
-        WORD glyphs[32], clusters[32], visible[32], analysis;
-        int steps[32], offsets[32], abc[3], made = 0, found = 0, g;
-        ScriptItemize(texts[i], LENGTHS[i], 8, NULL, NULL, items, &found);
-        analysis = items[0].analysis;
-        put_hex((DWORD)found);
-        put_hex((DWORD)ScriptShape(dc, &cache, texts[i], LENGTHS[i], 32, &analysis, glyphs, clusters, visible, &made));
-        put_hex((DWORD)ScriptPlace(dc, &cache, glyphs, made, visible, &analysis, steps, offsets, abc));
-        for (g = 0; g < made; g++) {
-            put(" ");
-            put_hex(glyphs[g]);
-            put_hex((DWORD)steps[g]);
-            put_hex((DWORD)offsets[2 * g]);
-        }
-        put("\r\n");
-    }
-    ScriptFreeCache(&cache);
-}
-
-/* 字の番号の升を書く。 */
-static void picked(DWORD index) {
-    typedef HRESULT(WINAPI * PICK)(void *, UINT, void **, DWORD *, LONG *);
-    void *texture = NULL;
-    DWORD box[4] = {0, 0, 0, 0};
-    LONG cell[2] = {0, 0};
-    put("index ");
-    put_hex(index);
-    said("GetGlyphData", METHOD(font, 9, PICK)(font, index, &texture, box, cell));
-    put_hex(box[0]);
-    put_hex(box[1]);
-    put_hex(box[2]);
-    put_hex(box[3]);
-    put_hex((DWORD)cell[0]);
-    put_hex((DWORD)cell[1]);
-    put("\r\n");
-}
-
-/* DrawText の読み込んだ字と GetGlyphData の読み込んだ字が同じかと、f と j だけの画素。 */
+/* 一字ずつ描いてから GetGlyphData で聞き、字の番号の升を読み直すかと ABC を書く。読み直すなら LockRect が出る。 */
 static void rasterized(void) {
+    typedef HRESULT(WINAPI * PICK)(void *, UINT, void **, DWORD *, LONG *);
+    static const WCHAR LETTERS[] = L"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,;:'\"!?()[]{}/\\|-_+*=<>&%$#@^~`";
     DWORD i;
-    if (!created_font(-20, L"Verdana")) {
-        return;
-    }
-    drawn("o", FAKE, L"o", -1, WIDE, 0);
-    picked(82);
-    drawn("j", FAKE, L"j", -1, WIDE, 0);
-    picked(77);
-    drawn("f", FAKE, L"f", -1, WIDE, 0);
-    picked(73);
-    drawn("f after picking", FAKE, L"f", -1, WIDE, 0);
-    drawn("o f", FAKE, L"o f", -1, WIDE, 0);
-    drawn("of", FAKE, L"of", -1, WIDE, 0);
-    plain_font("Release", 2);
-    if (!created_font(-20, L"Verdana")) {
-        return;
-    }
-    picked(73);
-    picked(77);
-    drawn("f picked first", FAKE, L"f", -1, WIDE, 0);
-    drawn("j picked first", FAKE, L"j", -1, WIDE, 0);
-    drawn("fj picked first", FAKE, L"fj", -1, WIDE, 0);
-    for (i = 0; i < 5; i++) {
-        static const WCHAR *const more[] = {L"T", L"V", L"W", L"y", L"x"};
-        static const DWORD ids[] = {55, 57, 58, 92, 91};
-        drawn("letter", FAKE, more[i], -1, WIDE, 0);
-        picked(ids[i]);
+    for (i = 0; LETTERS[i] != 0; i++) {
+        WCHAR one[2];
+        WORD index = 0;
+        int abc[3] = {0, 0, 0};
+        void *texture = NULL;
+        DWORD box[4] = {0, 0, 0, 0};
+        LONG cell[2] = {0, 0};
+        void *dc;
+        if (i % 24 == 0) {
+            if (i != 0) {
+                plain_font("Release", 2);
+            }
+            if (!created_font(-20, L"Verdana")) {
+                return;
+            }
+        }
+        one[0] = LETTERS[i];
+        one[1] = 0;
+        dc = ((void *(WINAPI *)(void *))(*(void ***)font)[8])(font);
+        GetGlyphIndicesW(dc, one, 1, &index, 0);
+        GetCharABCWidthsI(dc, index, 1, NULL, abc);
+        put("letter ");
+        put_hex(one[0]);
+        put_hex(index);
+        put_hex((DWORD)abc[0]);
+        put_hex((DWORD)abc[1]);
+        put_hex((DWORD)abc[2]);
+        put("\r\n");
+        drawn("one", FAKE, one, 1, WIDE, 0);
+        put("pick\r\n");
+        METHOD(font, 9, PICK)(font, index, &texture, box, cell);
+        put("picked\r\n");
     }
     plain_font("Release", 2);
 }
@@ -364,7 +316,6 @@ void entry(void) {
     proportional();
     broken();
     own_sprite();
-    shaped();
     rasterized();
     blank_line();
     put("d3dxdraw: end\r\n");
