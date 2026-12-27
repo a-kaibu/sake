@@ -147,6 +147,8 @@ pub enum Iid {
     DepthStencilView,
     /// ID3D11UnorderedAccessView。
     UnorderedAccessView,
+    /// ID3D11UnorderedAccessView1。
+    UnorderedAccessView1,
     /// ID3D11BlendState。
     BlendState,
     /// ID3D11BlendState1。
@@ -424,7 +426,7 @@ impl Shape {
                 | (Role::Shader, Iid::ShaderResourceView | Iid::ShaderResourceView1)
                 | (Role::Target, Iid::RenderTargetView | Iid::RenderTargetView1)
                 | (Role::Depth, Iid::DepthStencilView)
-                | (Role::Unordered, Iid::UnorderedAccessView) => Some(Face::Main),
+                | (Role::Unordered, Iid::UnorderedAccessView | Iid::UnorderedAccessView1) => Some(Face::Main),
                 (Role::Shader, Iid::DxgiObject | Iid::DxgiDeviceSubObject | Iid::DxgiSurface) => Some(Face::DxgiSurface),
                 _ => None,
             },
