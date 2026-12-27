@@ -1,0 +1,85 @@
+rsrc_spills_debug level 0001
+  c 0080 640698d3
+  c 00f8 236ace2f
+  c 00f0 a268ce62
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0044 479a33d5
+  c 0134 b44be57f
+  c 0070 2af13af5
+  = 1 err 00000000 pos 00000013 size 1000
+rsrc_spills_part level 0001
+  c 0080 640698d3
+  c 00f8 236ace2f
+  c 00f0 a268ce62
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0100 1acdfa89
+  c 0180 0b05029f
+  c 0044 479a33d5
+  c 0134 b44be57f
+  c 0070 2af13af5
+  = 1 err 00000000 pos 00000013 size 1000
+rsrc_spills_table_order level 0001
+  c 0080 640698d3
+  c 00f8 236ace2f
+  c 00f0 a268ce62
+  c 0200 38894303
+  c 0200 dd6bbeae
+  c 0200 e8a2345f
+  = 1 err 00000000 pos 00000013 size 1000
+rsrc_in_header_raw level 0000
+  c 0080 640698d3
+  c 00f8 236ace2f
+  c 00f0 9a7e6913
+  c 0040 d7bcb87f
+  c 0200 38894303
+  c 0200 dd6bbeae
+  c 0044 479a33d5
+  c 0134 b44be57f
+  c 0070 2af13af5
+  = 1 err 00000000 pos 00000013 size 1000
+iat_in_header_raw level 0000
+  c 0080 640698d3
+  c 00f8 85c0443f
+  c 00f0 23fcaa69
+  c 0010 557be6c2
+  c 0020 082731d9
+  c 0200 38894303
+  c 0100 83561132
+  c 0044 479a33d5
+  c 01b4 0498c0df
+  = 1 err 00000000 pos 00000013 size 1000
+thunk_in_header_raw level 0000
+  c 0080 640698d3
+  c 00f8 61bb22cf
+  c 00f0 23fcaa69
+  c 0040 4872a66f
+  c 0200 38894303
+  c 0100 83561132
+  c 0044 479a33d5
+  c 01b4 b9b209d0
+  = 1 err 00000000 pos 00000013 size 1000
+rsrc_on_import level 0004
+  c 0080 640698d3
+  c 00f8 236ace2f
+  c 00f0 9540754e
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0200 dd6bbeae
+  c 0040 ad1ddda5
+  c 01b0 2d525cef
+  = 1 err 00000000 pos 00000013 size 1000
+rsrc_eats_import level 0000
+  c 0080 640698d3
+  c 00f8 236ace2f
+  c 00f0 9540754e
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0200 dd6bbeae
+  = 1 err 00000000 pos 00000013 size 1000
+imports_at_page_end level 0000
+  c 0080 640698d3
+  c 00f8 236ace2f
+  c 00f0 507bbe06
+  = 0 err 00000057 pos 00000013 size 1000

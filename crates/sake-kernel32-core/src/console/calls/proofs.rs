@@ -1,11 +1,11 @@
 //! コンソールでないハンドルへの答えの種類分け (`refusal`)。Windows 実機との照合は guest/conhandle.c の縦断試験。
 
 use super::{Asked, refusal};
-use sake::host::Stream;
-use sake::svc::files::FileKey;
-use sake::win::cases::Kernel32Case;
-use sake::win::error::WinError;
-use sake::win::handles::{Object, ThreadRef};
+use sake_core::host::Stream;
+use sake_winapi::error::WinError;
+
+use crate::cases::Kernel32Case;
+use crate::handles::{FileKey, Object, ThreadRef};
 
 /// 装置の読み書きは 1、ファイルから読むのは 87、他は無いハンドルも 6。他の DLL のものは断る。
 #[kani::proof]

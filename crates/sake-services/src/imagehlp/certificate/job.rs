@@ -47,6 +47,15 @@ pub(super) enum Call {
         #[save(1)]
         index: u32,
     },
+    #[save(6)]
+    Digest {
+        #[save(1)]
+        level: u32,
+        #[save(2)]
+        sink: u32,
+        #[save(3)]
+        handle: u32,
+    },
 }
 
 /// 進み具合。
