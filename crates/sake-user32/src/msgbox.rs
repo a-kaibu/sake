@@ -1,9 +1,12 @@
-//! MessageBoxA。
+//! MessageBoxA と MessageBoxW。
 //!
 //! 箱は #32770 のダイアログで、左から並ぶ押しボタンと本文の Static を子に持つ。寸法と旗の読み方は [`sake_user32_core::msgbox`]。
 //! Windows 実機 (guest/msgbox.golden) の欧米版で測った順: 持ち主へ WM_CANCELMODE を送って止め (フォーカスを外してから WM_ENABLE (0))、
 //! 活性を箱へ移して既定の押しボタンにフォーカスを置く。閉じるときは持ち主を動かして (WM_ENABLE (1)) 活性とフォーカスを返し、箱を
 //! 隠して壊す。
+//!
+//! W は文字列を既定の ANSI コードページのバイトにして同じ箱を作る。欧米版で幅を測った字は ASCII だけで、どちらの名前でも他の字は
+//! 拒むので、二つの違いは読み方と箱と子が Unicode のウィンドウかどうか (guest/msgboxw.golden)。
 
 use crate::seq::Words;
 use sake_user32_core::template::Styles;
@@ -30,13 +33,13 @@ use crate::input::{SWP_ZORDER, WM_ACTIVATE, WM_NCACTIVATE, WM_WINDOWPOSCHANGING}
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::syscolor::{Color, system_color};
 use crate::wintext::title;
-use crate::{Family, Hwnd, Message, Rect, Role, User, family, needs};
+use crate::{Encoding, Family, Hwnd, Message, Rect, Role, User, family, needs};
 use crate::input::WM_KEYDOWN;
 use sake_user32_core::keys::VK_SHIFT;
 use kome::ThreadId;
 
 /// 関数の名前 (扱わない使い方の報告)。
-const API: &str = "MessageBoxA";
+const API: &str = "MessageBox";
 /// 本文と題名の読める長さの上限 (バイト)。
 const TEXT_LIMIT: usize = 4096;
 /// 本文の書体の高さ (Segoe UI の 9 ポイントより一段小さい、子の WM_GETFONT の答え)。
@@ -130,11 +133,22 @@ fn folded(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8]) -> Result<(Vec<Glyph>,
     Ok((glyphs, lines, tab))
 }
 
-/// ANSI の文字列の引数 `addr` を読む。
-fn read(ctx: &mut Ctx<'_, '_, User>, addr: Va) -> Result<Vec<u8>, End> {
+/// 文字列の引数 `addr` を、既定の ANSI コードページのバイトとして読む。
+///
+/// # 契約
+/// - 拒む: 読めない、長すぎる、既定の ANSI コードページにできない文字列なら `End`
+/// - 後: 終わりの 0 を含めないバイト @test(sake::guests msgbox::the_default_host_matches_windows) @test(sake::guests msgboxw::the_default_host_matches_windows)
+fn read(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, addr: Va) -> Result<Vec<u8>, End> {
+    let unreadable = || unsupported(API, User32Case::UnreadableName);
+    let too_long = || unsupported(API, User32Case::ControlTextTooLong);
     let process = ctx.process();
-    let read = abi::read_c_string(process, ctx.env(), addr, TEXT_LIMIT).map_err(|_| unsupported(API, User32Case::UnreadableName))?;
-    read.ok_or(unsupported(API, User32Case::ControlTextTooLong))
+    match encoding {
+        Encoding::Ansi => abi::read_c_string(process, ctx.env(), addr, TEXT_LIMIT).map_err(|_| unreadable())?.ok_or_else(too_long),
+        Encoding::Wide => {
+            let wide = abi::read_wide(process, ctx.env(), addr, TEXT_LIMIT).map_err(|_| unreadable())?.ok_or_else(too_long)?;
+            crate::wintext::ansi(ctx, API, &wide)
+        }
+    }
 }
 
 /// 持ち主にするウィンドウ (子なら一番上の親)。
@@ -171,14 +185,14 @@ fn child(ctx: &mut Ctx<'_, '_, User>, instance: u32, parent: Hwnd, class: System
     dialog::insert(ctx, instance, shape)
 }
 
-/// MessageBoxA。
+/// MessageBoxA と MessageBoxW。
 ///
 /// # 契約
 /// - 拒む: 測っていない旗、日本語版のコードページ、持ち主 ([`owner_of`])、本文が NULL、読めないか長すぎる文字列、作業の領域より大きい箱なら `End`
 /// - 後: 箱を作って見せ、モーダルの輪に入る。閉じた押しボタンの番号を返す @test(sake::guests msgbox::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — フォントか窓を作った後で止まる
 /// - 順序: 文字列を読む → 寸法を決める → 箱と子を作る → 持ち主を止める → 活性を移す → 描く → 輪
-fn message_box_a(ctx: &mut Ctx<'_, '_, User>, (owner, text, caption, flags): (Handle, Va, Va, Flags)) -> Result<Reply, End> {
+fn message_box(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (owner, text, caption, flags): (Handle, Va, Va, Flags)) -> Result<Reply, End> {
     let flags = flags.0;
     let kind = core::kind(flags).ok_or(unsupported(API, User32Case::MessageBoxFlags))?;
     if ctx.core().code_page != CodePage::Western {
@@ -188,8 +202,8 @@ fn message_box_a(ctx: &mut Ctx<'_, '_, User>, (owner, text, caption, flags): (Ha
     if text.get() == 0 {
         return Err(unsupported(API, User32Case::UnreadableName));
     }
-    let body = read(ctx, text)?;
-    let caption = if caption.get() == 0 { b"Error".to_vec() } else { read(ctx, caption)? };
+    let body = read(ctx, encoding, text)?;
+    let caption = if caption.get() == 0 { b"Error".to_vec() } else { read(ctx, encoding, caption)? };
 
     let code_page = ctx.core().code_page;
     let font = ctx.under_mut().message_font(TEXT_FONT, code_page).ok_or(End::Limit(kome::Resource::Objects))?;
@@ -218,7 +232,7 @@ fn message_box_a(ctx: &mut Ctx<'_, '_, User>, (owner, text, caption, flags): (Ha
     let client = insets.inner(window);
     let instance = 0;
     let default = kind.buttons.get(kind.default).ok_or(state("既定のボタン"))?;
-    let modal = Modal { font: font.0, units: (core::BASE_X, core::BASE_Y), def_id: default.answer, focus: None, ended: None, mode: Mode::Modal, wide: false, param: 0, owner, idle_told: false };
+    let modal = Modal { font: font.0, units: (core::BASE_X, core::BASE_Y), def_id: default.answer, focus: None, ended: None, mode: Mode::Modal, wide: encoding == Encoding::Wide, param: 0, owner, idle_told: false };
     let shape = Shape {
         class: SystemClass::Dialog, style: STYLE, ex_style: EX_STYLE, window, client, text: title(ctx, &caption)?,
         family: owner.map(|owner| Family::Owned { owner }).absent(Absent::Omitted, Family::Top), role: Role::Dialog(modal),
@@ -239,6 +253,24 @@ fn message_box_a(ctx: &mut Ctx<'_, '_, User>, (owner, text, caption, flags): (Ha
     let text = child(ctx, instance, hwnd, SystemClass::Static, (TEXT_STYLE, TEXT_ID, place(origin, layout.text)), &body, control)?;
     let focus = buttons.get(kind.default).copied().ok_or(state("既定のボタン"))?;
     open(ctx, hwnd, owner, focus, &buttons, text)
+}
+
+/// MessageBoxA。
+///
+/// # 契約
+/// - 後: [`message_box`] の ANSI 版 @test(sake::guests msgbox::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — [`message_box`] の失敗
+fn message_box_a(ctx: &mut Ctx<'_, '_, User>, args: (Handle, Va, Va, Flags)) -> Result<Reply, End> {
+    message_box(ctx, Encoding::Ansi, args)
+}
+
+/// MessageBoxW。
+///
+/// # 契約
+/// - 後: [`message_box`] の Unicode 版 @test(sake::guests msgboxw::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — [`message_box`] の失敗
+fn message_box_w(ctx: &mut Ctx<'_, '_, User>, args: (Handle, Va, Va, Flags)) -> Result<Reply, End> {
+    message_box(ctx, Encoding::Wide, args)
 }
 
 /// 持ち主を止め、活性とフォーカスを箱へ移して描く列。
@@ -454,8 +486,11 @@ const fn tab_stop(x: i64, tab: i64) -> i64 {
     }
 }
 
-/// MessageBoxA の API の表。
-pub static APIS: [sake::win::api::Api; 1] = [row!(User32, "MessageBoxA", message_box_a, crate::frame::FirstUse::BOTH, loads Unmeasured)];
+/// MessageBoxA と MessageBoxW の API の表。
+pub static APIS: [sake::win::api::Api; 2] = [
+    row!(User32, "MessageBoxA", message_box_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "MessageBoxW", message_box_w, crate::frame::FirstUse::BOTH, loads Unmeasured),
+];
 
 /// 本文から CR LF の CR を除いた字の並び。
 ///
