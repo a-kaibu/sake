@@ -2,10 +2,12 @@
 
 pub mod cases;
 mod needs;
+mod query;
 mod session;
 
 use sake_user32::desk::Desk;
 use sake_save::Save;
+use sake_kernel32_core::sessions::Server;
 use sake_ordered::BTreeMap;
 
 use sake::win::args::Hwnd;
@@ -17,12 +19,16 @@ pub struct Wtsapi32 {
     /// ウィンドウの登録が別のウィンドウのものになることはない。
     #[save(1)]
     registered: BTreeMap<Hwnd, session::Registration>,
+    /// `WTSOpenServer` で開いて閉じていないハンドル (ヒープのブロックの番地) と相手。
+    #[save(2, absent = BTreeMap::new())]
+    servers: BTreeMap<u32, Server>,
 }
 
 sake::win::leaf::leaf!(Wtsapi32, Wtsapi32, over Desk);
 
 /// この DLL の関数の表。src/wtsapi32/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
+    &query::APIS,
     &session::APIS,
 ];
 

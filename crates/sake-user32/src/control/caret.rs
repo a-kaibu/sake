@@ -172,7 +172,7 @@ pub(super) fn light(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End> 
 #[must_use]
 pub(crate) fn due(user: &User, thread: ThreadId, filter: Filter) -> Option<Instant> {
     let caret = user.blinks.get(&thread)?;
-    filter.accepts(caret.hwnd.0, WM_SYSTIMER).then_some(caret.due)
+    filter.accepts(caret.hwnd, WM_SYSTIMER).then_some(caret.due)
 }
 
 /// 時刻の来た点滅の WM_SYSTIMER を取り出す。`remove` なら次の時刻へ進める。

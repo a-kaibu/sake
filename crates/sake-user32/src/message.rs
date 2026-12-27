@@ -142,7 +142,8 @@ impl Filter {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    pub const fn new(target: Target, first: u32, last: u32) -> Filter {
+    pub const fn new(target: Target, range: MessageRange) -> Filter {
+        let MessageRange { first, last } = range;
         Filter { target, range: if first == 0 && last == 0 { None } else { Some((first, last)) } }
     }
 
@@ -153,11 +154,11 @@ impl Filter {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    pub const fn accepts(&self, hwnd: u32, message: u32) -> bool {
+    pub const fn accepts(&self, hwnd: Hwnd, message: u32) -> bool {
         let target = match self.target {
             Target::Any => true,
-            Target::Thread => hwnd == 0,
-            Target::Window(window) => window.0 == hwnd,
+            Target::Thread => hwnd.0 == 0,
+            Target::Window(window) => window.0 == hwnd.0,
         };
         let range = match self.range {
             None => true,

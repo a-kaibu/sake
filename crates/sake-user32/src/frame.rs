@@ -6,6 +6,7 @@
 
 use sake_num::{Absent, OrAbsent};
 use sake::win::args::{Bool32, Flags};
+use sake_geom::Size;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::args::Hwnd;
@@ -437,7 +438,7 @@ pub fn placement(api: &'static str, styles: Styles, [x, y, cx, cy]: [u32; 4], de
         let style = style & !WS_VISIBLE;
         let (ex_style, min_max) = popup_frame(style, ex_style).map_err(|case| unsupported(api, case))?;
         let (origin, size) = popup_default([x, y, cx, cy]).ok_or(unsupported(api, User32Case::PopupDefaultPosition))?;
-        if visible && !visible_popup_measured(style, size) {
+        if visible && !visible_popup_measured(style, Size { width: size.0, height: size.1 }) {
             return Err(unsupported(api, User32Case::UnmeasuredVisiblePopup));
         }
         let rect = Rect { left: origin.0, top: origin.1, right: origin.0.saturating_add(size.0.cast_signed()), bottom: origin.1.saturating_add(size.1.cast_signed()) };
@@ -486,7 +487,7 @@ pub fn track(rect: Rect, info: &[u8]) -> Option<Rect> {
 
 pub(super) mod bars;
 mod era;
-pub use self::era::FrameEra;
+pub use self::era::{Borders, FrameEra};
 mod once;
 mod screen;
 pub use self::screen::{min_max, tracked};
