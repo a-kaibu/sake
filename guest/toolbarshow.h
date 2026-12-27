@@ -14,7 +14,38 @@ IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
 IMPORT HDC WINAPI GetWindowDC(HWND hwnd);
 
+IMPORT HWND WINAPI WindowFromDC(HDC dc);
+IMPORT BOOL WINAPI GetViewportOrgEx(HDC dc, int *point);
+
 static HDC canvas_dc;
+static HWND watched;
+static HBRUSH painted_by_parent;
+
+/* 帯を描き直す間に親が受けるメッセージを書き、帯の DC の地の塗りは青にして誰が塗ったかを絵に残す。 */
+static LRESULT WINAPI parent_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (watched && (msg == 0x0014u || msg == 0x0318u || msg == 0x004Eu)) {
+        int origin[2] = {0, 0};
+        put(" parent message=");
+        put_hex(msg);
+        if (msg != 0x004Eu) {
+            GetViewportOrgEx((HDC)wparam, origin);
+            number(" own=", WindowFromDC((HDC)wparam) == watched);
+            number(" org.x=", origin[0]);
+            number(" org.y=", origin[1]);
+        }
+        put("\r\n");
+        if (msg == 0x0014u) {
+            RECT all;
+            all.left = -WIDTH;
+            all.top = -HEIGHT;
+            all.right = WIDTH;
+            all.bottom = HEIGHT;
+            FillRect((HDC)wparam, &all, painted_by_parent);
+            return 1;
+        }
+    }
+    return DefWindowProcA(hwnd, msg, wparam, lparam);
+}
 
 static void shown(const char *label, HWND bar) {
     HBRUSH back = CreateSolidBrush(0x00FF00FFu);
@@ -97,6 +128,12 @@ static void on_screen(const char *name, DWORD style, int labels, HGDIOBJ font) {
     ShowWindow(bar, 5);
     UpdateWindow(parent);
     shown(name, bar);
+    put(name);
+    put(" repaint:\r\n");
+    watched = bar;
+    InvalidateRect(bar, NULL, 1);
+    shown(name, bar);
+    watched = NULL;
     DestroyWindow(parent);
     DeleteObject(images);
 }
@@ -112,7 +149,8 @@ static void run(void) {
     InitCommonControls();
     AddFontMemResourceEx(SAKEDLG_FONT, sizeof SAKEDLG_FONT, NULL, &fonts);
     font = CreateFontA(-12, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "SakeDlg Probe"); /* CLEARTYPE_QUALITY */
-    wc.proc = DefWindowProcA;
+    wc.proc = parent_proc;
+    painted_by_parent = CreateSolidBrush(0x00FF0000u);
     wc.instance = GetModuleHandleA(NULL);
     wc.class_name = "SakeBarShow";
     wc.background = CreateSolidBrush(0x0000FF00u);
