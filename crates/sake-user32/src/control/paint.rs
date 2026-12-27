@@ -37,7 +37,7 @@ use super::{Control, Kind, PBS_SMOOTH, SS_CENTER, SS_NOPREFIX, SS_RIGHT, SS_TYPE
 use sake_user32_core::frames::{Painted, Shade, painted};
 
 /// 絵を描く処理の名前 (止めたときの文)。
-const API: &str = "コントロールの描画";
+pub(super) const API: &str = "コントロールの描画";
 
 /// 一つの WM_CTLCOLOR* の答えで描く部分。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -170,9 +170,7 @@ pub(crate) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> 
     if let Kind::ThemedProgress { bar } = kind {
         return super::bar::themed(ctx, hwnd, *bar);
     }
-    if matches!(kind, Kind::Progress { .. }) && !smooth {
-        return Err(unsupported(API, User32Case::UnmeasuredControlFace));
-    }
+    super::bar::refuse_rough(&kind, smooth)?;
     let edges = if matches!(kind, Kind::RichEdit { .. }) { look::rich_frame } else { look::static_edge };
     let parent = ctx.dll().parent_of(hwnd).ok_or(state("描くコントロールの親が無い"))?;
     let client = ctx.dll().window(parent.0).ok_or(state("コントロールの親が無い"))?.client();

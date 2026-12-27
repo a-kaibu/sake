@@ -453,9 +453,6 @@ pub const fn created_size(kind: &Kind, size: Size<i32>) -> Size<i32> {
     }
 }
 
-/// msctls_progress32 の名前 (小文字。名前は大文字と小文字を区別しない)。
-const PROGRESS_CLASS: &str = "msctls_progress32";
-
 /// 名前で書いた項目のクラスを、システムのクラスの名前 (大文字と小文字を区別しない) なら番号のクラスにする。
 ///
 /// # 契約

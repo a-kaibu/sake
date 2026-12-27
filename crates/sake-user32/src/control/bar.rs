@@ -1,6 +1,7 @@
 //! msctls_progress32 のコントロール: テンプレートから作る形と、描き方。
 
 use sake::end::End;
+use sake::win::api::unsupported;
 use sake::win::companions::Deed;
 use sake::win::ctx::Ctx;
 use sake_geom::Size;
@@ -52,6 +53,18 @@ pub(super) fn plan(Styles { style, ex_style }: Styles, Surroundings { comctl32, 
     }
     let kind = if version6 { Kind::ThemedProgress { bar: Box::new(Bar::NEW) } } else { Kind::Progress { low: 0, high: 100, pos: 0 } };
     Ok(Plan { class: SystemClass::Progress, style, ex_style: bar_edge(ex_style, version6), kind })
+}
+
+/// 版 6 でない棒は、滑らか (PBS_SMOOTH) なものの描き方だけを測った。
+///
+/// # 契約
+/// - 拒む: 滑らかでない版 6 でない棒なら `UnmeasuredControlFace`
+/// - 後: 他は何もしない @test(sake::guests dialog::the_default_host_matches_windows)
+pub(super) fn refuse_rough(kind: &Kind, smooth: bool) -> Result<(), End> {
+    if matches!(kind, Kind::Progress { .. }) && !smooth {
+        return Err(unsupported(super::paint::API, User32Case::UnmeasuredControlFace));
+    }
+    Ok(())
 }
 
 /// 版 6 の棒 `hwnd` (状態は `bar`) を描いて画面へ見せる。親に縁を描かず、枠ごと自分の DC に描く。
