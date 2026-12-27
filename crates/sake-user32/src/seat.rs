@@ -89,6 +89,7 @@ impl User {
         self.windows.0.insert(hwnd, window);
         self.roles.put(hwnd, birth.role);
         self.words.reserve(hwnd, birth.extra);
+        self.marks.set_cues_hidden(hwnd, birth.cues_hidden);
         self.see_family(surfaces, hwnd);
     }
 
