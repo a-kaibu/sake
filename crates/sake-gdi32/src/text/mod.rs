@@ -42,7 +42,6 @@ use crate::{Gdi, mapping::Mapped as _};
 use sake::win::abi::{self, Guest};
 use super::api::dc_ref_of;
 use super::Hgdi;
-
 mod wire;
 mod encoding;
 pub mod measured;
