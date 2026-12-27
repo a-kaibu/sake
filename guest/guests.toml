@@ -15075,3 +15075,9 @@ name = "gdipnt"
 about = "反転や回転の変換の下で切り出し指定をして描く"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "gdipna"
+about = "反転や回転の絵に色の行列と透過色を指定して描く"
+golden = true
+codepage = 1252
