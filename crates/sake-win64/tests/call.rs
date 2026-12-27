@@ -225,8 +225,8 @@ mod tests {
             prop_assert_eq!(Form::Stdcall.slots(&narrow, &mut out), Some(widened.as_slice()));
             prop_assert_eq!(Form::Stdcall.slots(&narrow, &mut out[..1]), None);
             let count = u8::try_from(values.len()).unwrap();
-            prop_assert_eq!(usize::from(Form::Slots.words(count)), words.len());
-            prop_assert_eq!(Form::Stdcall.words(count), count);
+            prop_assert_eq!(usize::from(Form::Slots.words(count.saturating_add(1), count)), words.len());
+            prop_assert_eq!(Form::Stdcall.words(count, count.saturating_add(1)), count);
             prop_assert_eq!(joined(Returned { eax, edx }), u64::from(edx) << 32 | u64::from(eax));
         }
     }

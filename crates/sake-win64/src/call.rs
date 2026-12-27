@@ -216,15 +216,15 @@ impl Form {
         }
     }
 
-    /// stdcall で `args` 語を捨てる関数を、この並べ方で呼ぶときの語の数。
+    /// stdcall で `args` 語を捨て、x64 では `slots` 個のスロットを使う関数を、この並べ方で呼ぶときの語の数。
     ///
     /// # 契約
-    /// - 後: stdcall なら `args`、スロットなら引数ごとに二語 @test(sake-win64::call tests::slots_survive_the_flat_stack)
+    /// - 後: stdcall なら `args`、スロットならスロットごとに二語 @test(sake-win64::call tests::slots_survive_the_flat_stack)
     #[must_use]
-    pub const fn words(self, args: u8) -> u8 {
+    pub const fn words(self, args: u8, slots: u8) -> u8 {
         match self {
             Form::Stdcall => args,
-            Form::Slots => args.saturating_mul(2),
+            Form::Slots => slots.saturating_mul(2),
         }
     }
 }

@@ -9,6 +9,7 @@
 //! スレッドの待ち ([`wait`]) に積む。その場で済んだ頼みは、続きを積まずに次の一手へ進む。
 
 mod called;
+mod columns;
 mod wait;
 
 use core::fmt::Debug;
@@ -17,6 +18,7 @@ pub use sake_kept::Kept;
 use sake_save::{Input, LoadError, Save, Writer};
 pub use sake_winapi::guest::Guest;
 use sake_winapi::guest::Memory;
+pub use self::columns::{args_of, classes_of, wide_args_of};
 pub use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 use sake_winapi::wait::Woken;
 
@@ -25,7 +27,7 @@ use super::callback::Then;
 use super::ctx::{Ctx, DllState, SetsLastError, alone};
 use super::env::abi::{self, GuestError};
 use super::leaf::Loans;
-use super::portable::{Class, PortableArgs, read};
+use super::portable::{PortableArgs, read};
 use super::{Env, Reply, Windows, access_violation, state};
 pub use called::Called;
 pub(in crate::win) use wait::{Parked, woken};
@@ -300,22 +302,4 @@ pub fn proceed<D: SetsLastError, O: Operation<Ask: Carry<D>>>(
     let mut ctx = super::leaf::enter::<D>(loans, process, at)?;
     let step = O::resume(view(&mut ctx), next, reply);
     driven::<D, O>(&mut ctx, &view, api, step)
-}
-
-/// 一度で済む関数の引数の数。
-#[must_use]
-pub const fn args_of<V, A: PortableArgs>(_: fn(V, A) -> Result<Answer, Halt>) -> u8 {
-    A::ARGS
-}
-
-/// 一度で済む関数の x64 のスロットの数。
-#[must_use]
-pub const fn wide_args_of<V, A: PortableArgs>(_: fn(V, A) -> Result<Answer, Halt>) -> u8 {
-    A::WIDE_ARGS
-}
-
-/// 一度で済む関数の、引数の読み方。
-#[must_use]
-pub const fn classes_of<V, A: PortableArgs>(_: fn(V, A) -> Result<Answer, Halt>) -> fn() -> Vec<Class> {
-    A::classes
 }
