@@ -800,11 +800,12 @@ macro_rules! leaf {
 }
 pub use leaf;
 
-/// 状態の集まりを、DLL の名前と状態の二つの区切りを並べて書く。保存に無い DLL (後の版で足したもの) は初めの状態にする。
+/// 状態の集まりを、DLL の名前と状態の二つの区切りを並べて書く。保存に無い DLL (後の版で足したもの) は初めの状態にし、
+/// 状態を持つのをやめた DLL (`retired`) は読み飛ばす。
 #[doc(hidden)]
 #[macro_export]
 macro_rules! by_name {
-    ($states:ident { $($dll:ident = $at:ident;)* }) => {
+    ($states:ident { $($dll:ident = $at:ident;)* } $(retired { $($gone:ident)* })?) => {
         impl sake_save::Save for $states {
             fn save(&self, out: &mut sake_save::Writer) {
                 $(
@@ -824,6 +825,7 @@ macro_rules! by_name {
                     }
                     match dll {
                         $($crate::win::api::Dll::$dll => states.$at = sake_save::Save::load(state)?,)*
+                        $($($crate::win::api::Dll::$gone => {})*)?
                         _ => return Err(sake_save::LoadError::Newer),
                     }
                 }
@@ -831,7 +833,7 @@ macro_rules! by_name {
             }
 
             fn shape(shapes: &sake_save::shape::Shapes) -> sake_save::shape::Shape {
-                sake_save::shape::Shape::named([$(($crate::win::api::Dll::$dll.name(), shapes.of(|states: &$states| &states.$at)),)*])
+                sake_save::shape::Shape::named([$(($crate::win::api::Dll::$dll.name(), shapes.of(|states: &$states| &states.$at)),)*], &[$($($crate::win::api::Dll::$gone.name(),)*)?])
             }
         }
     };
