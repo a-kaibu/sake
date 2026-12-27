@@ -21,7 +21,7 @@ static void *first, *first_context, *second, *second_context;
 
 enum { SIDE = 4, BGRA = 87 };
 
-static void device(const char *name, void **made, void **context) {
+static void make_device(const char *name, void **made, void **context) {
     static const DWORD levels[] = {0xB000};
     DWORD level = 0;
     line(name, D3D11CreateDevice(NULL, 5, NULL, 0, levels, 1, 7, made, &level, context));
@@ -128,8 +128,8 @@ void entry(void) {
     HANDLE handle, buffered;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d3d11handle: start\r\n");
-    device("first", &first, &first_context);
-    device("second", &second, &second_context);
+    make_device("first", &first, &first_context);
+    make_device("second", &second, &second_context);
     shared = texture("shared", 0, 0x28, 0, 2);
     plain = texture("plain", 0, 0x28, 0, 0);
     handle = handle_of("handle", shared);
