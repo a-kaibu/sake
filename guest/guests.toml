@@ -13405,6 +13405,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dde"
+about = "DDEML の初期化、文字列ハンドル、相手のいない接続を読むゲスト (`guest/dde.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dpimetrics"
 about = "DPI を指定する寸法・窓の枠・システムの設定の関数 (`guest/dpimetrics.c`)。"
 golden = true
