@@ -7869,6 +7869,20 @@ machine = "x64"
 exit = 42
 
 [[guest]]
+name = "rawbuffer"
+about = "GetRawInputBuffer の答えと書く中身を確かめるゲスト (`guest/rawbuffer.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64rawbuffer"
+about = "同じゲストの x64 版 (`guest/x64rawbuffer.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
+
+[[guest]]
 name = "rawmsg"
 about = "WM_INPUT の配達と GetRawInputData のゲスト (`guest/rawmsg.c`、体験版 35b2)。"
 golden = true
