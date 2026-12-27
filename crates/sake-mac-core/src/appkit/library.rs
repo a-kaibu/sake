@@ -11,7 +11,7 @@ mod class;
 mod methods;
 
 pub use class::Class;
-pub use methods::{Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
+pub use methods::{AlertMethod, Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
 
 use crate::appkit::Notice;
 use crate::appkit::fonts::Channel;
@@ -33,6 +33,8 @@ pub enum Method {
     Window(Window),
     /// `NSView` と下のクラスのメソッド。
     View(View),
+    /// `NSAlert` のメソッド。
+    Alert(AlertMethod),
     /// `NSArray` のメソッド。
     Array(Array),
     /// 部品を作るクラスのメソッド。
@@ -51,7 +53,7 @@ pub enum Method {
 
 impl Method {
     /// 全ての呼び出し (番号の順)。
-    pub const ALL: [Self; 91] = [
+    pub const ALL: [Self; 99] = [
         Self::Application(Application::Shared),
         Self::Application(Application::SetActivationPolicy),
         Self::Application(Application::SetDelegate),
@@ -100,6 +102,14 @@ impl Method {
         Self::View(View::Set(Setting::Field(FieldSetting::Selectable))),
         Self::Array(Array::Count),
         Self::Array(Array::ObjectAt),
+        Self::Alert(AlertMethod::SetMessage),
+        Self::Alert(AlertMethod::Message),
+        Self::Alert(AlertMethod::SetInformative),
+        Self::Alert(AlertMethod::Informative),
+        Self::Alert(AlertMethod::SetStyle),
+        Self::Alert(AlertMethod::Style),
+        Self::Alert(AlertMethod::AddButton),
+        Self::Alert(AlertMethod::Begin),
         Self::Factory(Factory::Label),
         Self::Factory(Factory::Button),
         Self::View(View::Font),
@@ -214,6 +224,8 @@ pub struct AppKit {
     pub symbols: Vec<(&'static [u8], u64)>,
     /// 登録するクラス。
     pub classes: Vec<Definition>,
+    /// `objc_msgSend` の番地。
+    pub send: u64,
     /// 一つだけのアプリのオブジェクト。
     pub shared: u64,
     /// デリゲートに渡す知らせのオブジェクト。
@@ -305,11 +317,11 @@ impl Assembly {
 
     /// 次に送るものを `call` で聞いて送ることをくり返し、`tail` を行う関数。
     fn drive(&mut self, call: Sending, tail: impl FnOnce(&mut Code)) -> u64 {
-        let send = self.send;
         self.code.each(
             Call::App(Method::Sending(call)),
             |code| {
-                code.call(send.0);
+                // call r11 (送る関数はホストが決める: `objc_msgSend` か、ブロックの本体)
+                code.put(&[0x41, 0xFF, 0xD3]);
                 // mov rdx, rax (答えを次に聞くときに渡す)
                 code.put(&[0x48, 0x89, 0xC2]);
             },
@@ -371,6 +383,17 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"subviews", assembly.ask(Method::View(View::Subviews))),
         (b"isFlipped", assembly.ask(Method::View(View::Is(Flag::Flipped)))),
         (b"setAutoresizingMask:", assembly.ask(Method::View(View::Set(Setting::Resizing)))),
+    ]);
+    let alert_method = |assembly: &mut Assembly, method: AlertMethod| assembly.ask(Method::Alert(method));
+    let alert = methods([
+        (b"setMessageText:", alert_method(&mut assembly, AlertMethod::SetMessage)),
+        (b"messageText", alert_method(&mut assembly, AlertMethod::Message)),
+        (b"setInformativeText:", alert_method(&mut assembly, AlertMethod::SetInformative)),
+        (b"informativeText", alert_method(&mut assembly, AlertMethod::Informative)),
+        (b"setAlertStyle:", alert_method(&mut assembly, AlertMethod::SetStyle)),
+        (b"alertStyle", alert_method(&mut assembly, AlertMethod::Style)),
+        (b"addButtonWithTitle:", alert_method(&mut assembly, AlertMethod::AddButton)),
+        (b"beginSheetModalForWindow:completionHandler:", assembly.ask_with_fourth(Method::Alert(AlertMethod::Begin))),
     ]);
     let array = methods([(b"count", assembly.ask(Method::Array(Array::Count))), (b"objectAtIndex:", assembly.ask(Method::Array(Array::ObjectAt)))]);
     let control = methods([
@@ -510,6 +533,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             Class::Window => (&window, &[]),
             Class::View => (&view, &[]),
             Class::Array => (&array, &[]),
+            Class::Alert => (&alert, &[]),
             Class::Control => (&control, &[]),
             Class::TextField => (&field, &[&label]),
             Class::Button => (&button, &[&pushed]),
@@ -584,7 +608,8 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let should_close = place(data.len());
     data.extend_from_slice(SHOULD_CLOSE);
     data.push(0);
-    AppKit { code: assembly.code.bytes, data, symbols, classes, shared: place(SHARED), note: place(NOTE), manager: place(MANAGER), run_loop: place(LOOP), modes, selectors, should_close }
+    AppKit {
+        send: imports.send.0, code: assembly.code.bytes, data, symbols, classes, shared: place(SHARED), note: place(NOTE), manager: place(MANAGER), run_loop: place(LOOP), modes, selectors, should_close }
 }
 
 #[cfg(test)]

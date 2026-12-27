@@ -278,6 +278,29 @@ mod messaging {
         assert_eq!(agent.host.stdout(), b"window made 8\nconverted [HELLO]\n");
     }
 
+    /// `NSAlert` のシートが出ている間は裏の窓を押せず、シートのボタンを押すとブロックに答えが届いてシートが消える。
+    #[test]
+    fn a_sheet_answers_its_block() {
+        let mut agent = Agent::start(&build("alert", false));
+        assert_eq!(agent.wait(), Progress::Waiting);
+        let button = |title: &str| format!("button \"{title}\"").parse::<Selector>().unwrap();
+        let mut told = String::new();
+        for (asks, answer, says) in [("Ask", "Cancel", "alert [Message] [Hello, World!] style 2\nshown\nanswered 1001\n"), ("Ask", "OK", "alert [Message] [Hello, World!] style 2\nshown\nanswered 1000\n"), ("Ask plain", "OK", "answered 0\n"), ("Ask silently", "OK", "")] {
+            agent.press(&button(asks));
+            assert_eq!(agent.wait(), Progress::Waiting);
+            let tree = agent.process.scene().to_string();
+            assert!(tree.contains("dialog \"alert\""), "{tree}");
+            let behind = agent.process.scene().find(&button("Ask")).map(|element| element.id.0).unwrap();
+            assert!(agent.process.press(behind).is_err());
+            agent.press(&button(answer));
+            assert_eq!(agent.wait(), Progress::Waiting);
+            let tree = agent.process.scene().to_string();
+            assert!(!tree.contains("dialog"), "{tree}");
+            told.push_str(says);
+            assert_eq!(String::from_utf8_lossy(agent.host.stdout()), told);
+        }
+    }
+
     /// 起動の後に送るものの無い `run` は、名前を付けて止まる。
     #[test]
     fn an_application_waiting_for_events_stops() {
