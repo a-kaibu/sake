@@ -12,13 +12,14 @@ IMPORT HRESULT WINAPI D3DXFillTexture(void *texture, FILL function, void *data);
 static const DWORD VALUES[] = {0x00000000u, 0x3F800000u, 0x3F000000u, 0xBF800000u, 0x40000000u, 0x3B008081u, 0x3BC0C0C1u, 0x3F000000u, 0x3F7F7F7Fu, 0x3C842108u, 0x3F000000u, 0x3C020821u, 0x3D088889u, 0x3F000000u, 0x3E800000u, 0x3F400000u, 0x3EFFFFFDu, 0x7FC00000u, 0x7F800000u, 0xFF800000u, 0x3F000001u, 0x3EFFFFFFu};
 #define COUNT (sizeof VALUES / sizeof *VALUES)
 
-static DWORD calls, shift;
+static DWORD calls, shift, across;
 
 static void WINAPI paint(DWORD *out, const DWORD *coordinate, const DWORD *size, void *data) {
     DWORD i;
     DWORD list[8];
+    /* 一番上の行の out は d3dx が確保した領域の残りのままで、値が決まらない。 */
     for (i = 0; i < 4; i++) {
-        list[i] = out[i];
+        list[i] = calls < across ? D : out[i];
     }
     list[4] = coordinate[0];
     list[5] = coordinate[1];
@@ -29,12 +30,6 @@ static void WINAPI paint(DWORD *out, const DWORD *coordinate, const DWORD *size,
         out[i] = VALUES[(calls * 4 + i + shift) % COUNT];
     }
     calls++;
-}
-
-/* 何も書かない関数。色の初めの値が分かる。 */
-static void WINAPI untouched(DWORD *out, const DWORD *coordinate, const DWORD *size, void *data) {
-    (void)out, (void)coordinate, (void)size, (void)data;
-    put("untouched\r\n");
 }
 
 static void last(HRESULT hr) {
@@ -53,6 +48,7 @@ static void filled(const char *name, DWORD width, DWORD height, DWORD mips, DWOR
         return;
     }
     calls = 0;
+    across = width;
     shift = from;
     SetLastError(0);
     last(D3DXFillTexture(texture, function, (void *)0x12345678u));
@@ -75,7 +71,6 @@ static void cases(void) {
     filled("l8", 4, 4, 1, 50, POOL_MANAGED, paint, 0);
     filled("a8l8", 4, 4, 1, 51, POOL_MANAGED, paint, 0);
     filled("a2b10g10r10", 4, 4, 1, 31, POOL_MANAGED, paint, 0);
-    filled("untouched", 2, 2, 1, A8R8G8B8, POOL_MANAGED, untouched, 0);
     filled("default pool", 2, 2, 1, A8R8G8B8, POOL_DEFAULT, paint, 0);
     filled("npot", 3, 3, 0, A8R8G8B8, POOL_MANAGED, paint, 0);
     put("null texture\r\n");
