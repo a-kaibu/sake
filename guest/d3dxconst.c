@@ -1,5 +1,5 @@
 /*
- * D3DXGetShaderConstantTable{,Ex} (d3dx9_35.dll) と、ID3DXConstantTable の問い合わせの方法。
+ * D3DXGetShaderConstantTable (d3dx9_35.dll。この版に Ex は無い) と、ID3DXConstantTable の問い合わせの方法。
  *
  * 定数の表 (CTAB の注釈) を手で組んだ版ごとのコードから表を作り、返す値、定数の形、ハンドルの同じ・違いを書く。ハンドルは
  * 初めに出た順の番号で、表の中を指す番地は表の先頭 (GetBufferPointer) からの位置で書く。
@@ -25,7 +25,6 @@ typedef struct {
 } CONSTANT_DESC;
 
 IMPORT HRESULT WINAPI D3DXGetShaderConstantTable(const DWORD *code, void **table);
-IMPORT HRESULT WINAPI D3DXGetShaderConstantTableEx(const DWORD *code, DWORD flags, void **table);
 
 typedef HRESULT(WINAPI *QUERY_OF)(void *, const BYTE *, void **);
 typedef DWORD(WINAPI *COUNT_OF)(void *);
@@ -404,15 +403,6 @@ static void null_out(void) {
     line("null out", (DWORD)D3DXGetShaderConstantTable(code, NULL));
 }
 
-static void extended(const char *name, DWORD flags) {
-    void *table = (void *)0x11111111;
-    HRESULT hr = D3DXGetShaderConstantTableEx(code, flags, &table);
-    line(name, (DWORD)hr);
-    if (hr == 0) {
-        line(" released", METHOD(table, 2, COUNT_OF)(table));
-    }
-}
-
 /* 壊れた表。 */
 static void broken(const char *name, DWORD at, DWORD value) {
     standard(0xFFFF0300u);
@@ -485,10 +475,6 @@ void entry(void) {
     tried("first", first);
     tried("vertex", vertex);
     standard(0xFFFF0300u);
-    extended("ex 0", 0);
-    extended("ex large", 0x20000u);
-    extended("ex 1", 1u);
-    extended("ex all", 0xFFFFFFFFu);
     tried("broken", broken_cases);
     tried("null out", null_out);
     put("d3dxconst: end\r\n");
