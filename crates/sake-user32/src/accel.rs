@@ -28,8 +28,7 @@ use sake::win::args::Haccel;
 use self::table::{copy_accelerator_table_a, copy_accelerator_table_w, create_accelerator_table_a, create_accelerator_table_w, destroy_accelerator_table, load_accelerators_a, load_accelerators_w};
 
 use crate::cases::User32Case;
-use sake::win::ctx::Ctx;
-use sake::win::portable::MsgAt;
+use sake::win::{ctx::Ctx, portable::MsgAt};
 use crate::User;
 
 use super::input::api::WM_CHAR;
