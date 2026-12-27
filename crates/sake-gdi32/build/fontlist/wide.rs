@@ -53,7 +53,7 @@ fn row(text: &str, asked: &str) -> Result<String, String> {
         return Err(format!("lParam をそのまま受けていない: {text}"));
     }
     Ok(format!(
-        "WideListed {{ kind: {:#x}, face: &[{}], full: &[{}], style: &[{}], script: &[{}], font: [{}], metric: [{}] }}",
+        "WideListed {{ kind: {:#x}, face: &[{}], full: &[{}], style: &[{}], script: &[{}], font: &[{}], metric: &[{}] }}",
         hex(kind)?,
         list(&face),
         list(&full),
@@ -118,6 +118,13 @@ fn lists(page: u16, asked: &str, output: &str) -> Result<Vec<String>, String> {
     }
     entries.extend(whole.iter().map(|walk| format!("({page}, {}, \"{asked}\", &[\n        {},\n    ])", walk.charset, walk.rows.join(",\n        "))));
     Ok(entries)
+}
+
+/// 一つの列挙の行を二つに分けて書いた出力 `first` と `rest` を、一つの出力にする: `rest` の行は `first` の答えの行の前に入る。
+pub fn joined(first: &str, rest: &str) -> String {
+    let later = rest.lines().filter(|line| line.trim_start().starts_with("font="));
+    let (rows, answers): (Vec<&str>, Vec<&str>) = first.lines().partition(|line| !line.trim_start().starts_with("returned="));
+    rows.into_iter().chain(later).chain(answers).flat_map(|line| [line, "\n"]).collect()
 }
 
 /// `WIDE_LISTS` を、(コードページ、列挙した名前、出力) の並びから作る。

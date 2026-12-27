@@ -53,6 +53,9 @@ IMPORT BOOL WINAPI GdiFlush(void);
 #ifndef ROWS_MAX
 #define ROWS_MAX 32
 #endif
+#ifndef ROWS_FIRST
+#define ROWS_FIRST 1
+#endif
 
 __attribute__((unused)) static const WCHAR gothic[] = {0xFF2D, 0xFF33, 0x0020, 0x30B4, 0x30B7, 0x30C3, 0x30AF, 0};
 __attribute__((unused)) static BYTE bitmap_info[sizeof(BITMAPINFO256)];
@@ -83,7 +86,7 @@ static int CALLBACK each(const ENUMLOGFONTEXW *font, const DWORD *metrics, DWORD
     const DWORD *words = (const DWORD *)font;
     int i;
     calls++;
-    if (calls <= ROWS_MAX) {
+    if (calls >= ROWS_FIRST && calls <= ROWS_MAX) {
         put("  font=");
         for (i = 0; i < 7; i++) {
             put_hex(words[i]);

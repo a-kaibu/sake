@@ -41,9 +41,9 @@ pub(super) struct WideListed {
     /// 文字集合の名前 (elfScript)。
     pub(super) script: &'static [u16],
     /// LOGFONTW の名前の前の 7 語。
-    pub(super) font: [u32; 7],
+    pub(super) font: &'static [u32; 7],
     /// NEWTEXTMETRICEXW の 25 語。
-    pub(super) metric: [u32; 25],
+    pub(super) metric: &'static [u32; 25],
 }
 
 /// `ROOM` 単位の名前の欄。
@@ -77,7 +77,7 @@ impl WideListed {
     /// # 契約
     /// - 後: LOGFONTW の名前の前の 7 語、名前、全体の名前、形の名前、文字集合の名前 (各々 NUL の後ろは 0) @test(sake::guests widefont_matches_japanese_windows)
     pub(super) fn enum_log_font(&self) -> Vec<u8> {
-        let mut bytes = log_font_bytes(&self.font, (self.face, self.full, self.style));
+        let mut bytes = log_font_bytes(self.font, (self.face, self.full, self.style));
         bytes.extend(field::<32>(self.script).iter().flat_map(|unit| unit.to_le_bytes()));
         bytes
     }

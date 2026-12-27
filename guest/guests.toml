@@ -4209,6 +4209,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "fontenumwrest"
+about = "英語版の Windows の W の書体の列挙の後の半分 (`guest/fontenumwrest.c`、Notepad++)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "x64fontenumw"
 about = "x64 の W の書体の列挙のゲスト (`guest/x64fontenumw.c`、Notepad++)。"
 golden = true
