@@ -137,34 +137,6 @@ static void place(const char *name, DWORD id) {
     send_to(name, id, 0x814, 0x100, param);
     put(name);
     line(".where", param[1] == 0 ? 0 : param[1] >= total ? 2 : 1);
-    line(".exact", param[1]);
-}
-
-static void seek(const char *name, DWORD id, DWORD flags, DWORD to) {
-    DWORD param[2];
-    param[0] = (DWORD)child;
-    param[1] = to;
-    send_to(name, id, 0x807, flags, param);
-}
-
-IMPORT HANDLE WINAPI GetDC(HWND hwnd);
-IMPORT int WINAPI ReleaseDC(HWND hwnd, HANDLE dc);
-IMPORT DWORD WINAPI GetPixel(HANDLE dc, int x, int y);
-
-/* 映している絵の、格子の 12 点の色。窓の知らせを流してから読む。 */
-static void shade(const char *name) {
-    HANDLE dc;
-    int x, y;
-    drain(name, 200);
-    dc = GetDC(child);
-    for (y = 20; y < 120; y += 40) {
-        for (x = 20; x < 160; x += 40) {
-            put_hex(GetPixel(dc, x, y));
-            put(" ");
-        }
-    }
-    put("\r\n");
-    ReleaseDC(child, dc);
 }
 
 static void look(const char *name, DWORD id) {
@@ -219,7 +191,7 @@ void entry(void) {
     plain("pause.never", device, 0x809, 2);
     look("never", device);
     plain("resume.never", device, 0x855, 2);
-    look("never.resumed", device);
+    status("never.resumed", device, 4);
     drain("never", 300);
     plain("stop.first", device, 0x808, 2);
 
@@ -242,38 +214,40 @@ void entry(void) {
     look("end.resumed", device);
     drain("end.resumed", 300);
 
-    {
-        static const DWORD TARGETS[] = {0, 1, 2, 7, 13, 22, 30, 44, 45};
-        DWORD i;
-        /* 映すウィンドウを見せてから、移した先の絵を読む。 */
-        play("reveal", device, 4, 0);
-        drain("reveal", 300);
-        plain("reveal.stop", device, 0x808, 2);
-        for (i = 0; i < sizeof TARGETS / sizeof TARGETS[0]; i++) {
-            line("target", TARGETS[i]);
-            seek("seek", device, 0xA, TARGETS[i]);
-            shade("shown");
-            look("sought", device);
-            plain("pause.sought", device, 0x809, 2);
-            look("paused.sought", device);
-        }
-        /* 再生して 1 秒の後の位置は、約 25 コマ。 */
-        seek("rewind", device, 0x102, 0);
-        play("play", device, 1, 0);
-        drain("one.second", 1000);
-        status("position", device, 2);
-        plain("pause.mid", device, 0x809, 2);
-        status("position.paused", device, 2);
-    }
-    play("to.end", device, 1, 0);
+    /* 終わりまで再生した後の一時停止と再開。 */
+    play("to.end", device, 5, 0);
     drain("to.end", 3000);
     look("ended", device);
-    seek("seek.to.end", device, 0x202, 0);
-    look("sought.end", device);
-    play("play.at.end", device, 1, 0);
-    look("playing.at.end", device);
-    drain("at.end", 300);
-    look("after.end", device);
+    status("ended.position", device, 2);
+    plain("pause.ended", device, 0x809, 2);
+    look("paused.ended", device);
+    plain("resume.ended", device, 0x855, 2);
+    status("resumed.ended", device, 4);
+    drain("resumed.ended", 300);
+    status("after.ended", device, 4);
+    /* 待っている知らせがあるときの、知らせを求める一時停止と再開。 */
+    play("play2", device, 5, 0);
+    drain("play2", 300);
+    plain("resume.superseding", device, 0x855, 1);
+    drain("resume.superseding", 300);
+    plain("pause.superseding", device, 0x809, 1);
+    drain("pause.superseding", 300);
+    plain("resume.notify", device, 0x855, 1);
+    drain("resume.notify", 3000);
+    look("after.notify", device);
+    play("play3", device, 5, 0);
+    drain("play3", 300);
+    plain("pause3", device, 0x809, 0);
+    status("paused3", device, 4);
+    play("play.paused", device, 1, 0);
+    status("played.paused", device, 4);
+    drain("played.paused", 3000);
+    play("play4", device, 5, 0);
+    drain("play4", 300);
+    plain("pause4", device, 0x809, 2);
+    plain("stop.paused", device, 0x808, 1);
+    status("stopped.paused", device, 4);
+    drain("stop.paused", 300);
     plain("close", device, 0x804, 0);
     drain("close", 500);
     DestroyWindow(top);
