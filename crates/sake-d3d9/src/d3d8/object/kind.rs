@@ -139,19 +139,34 @@ impl Bindable for Kind {
     }
 }
 
+impl Kind {
+    /// `level` が `None` なら自分の中身を持つ面、他はテクスチャの `level` 番目の段。
+    fn image_at(&mut self, level: Option<usize>) -> Option<&mut Image> {
+        match (self, level) {
+            (Kind::Surface(image), None) => Some(image),
+            (Kind::Texture(texture), Some(index)) => texture.images.get_mut(index),
+            (Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Surface(_) | Kind::Texture(_) | Kind::Level(_) | Kind::Volume(_) | Kind::Vertices(_) | Kind::Indices(_), _) => None,
+        }
+    }
+}
+
 impl Latching for Kind {
     fn latch(&mut self, level: Option<usize>) -> Option<Latch<'_>> {
-        let image = match (self, level) {
-            (Kind::Surface(image), None) => image,
-            (Kind::Texture(texture), Some(index)) => texture.images.get_mut(index)?,
-            (Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Surface(_) | Kind::Texture(_) | Kind::Level(_) | Kind::Volume(_) | Kind::Vertices(_) | Kind::Indices(_), _) => return None,
-        };
+        let image = self.image_at(level)?;
         let base = image.base();
         let host = match &mut image.place {
             Place::Host(pixels) => Some(pixels),
             Place::Guest(_) | Place::Depth(_) => None,
         };
         Some(Latch { shape: image.shape, base, locked: &mut image.locked, seen: &mut image.seen, host })
+    }
+
+    fn buried(&mut self, level: Option<usize>) -> Option<&mut Vec<u32>> {
+        let image = self.image_at(level)?;
+        match &mut image.place {
+            Place::Depth(pixels) => Some(pixels),
+            Place::Guest(_) | Place::Host(_) => None,
+        }
     }
 
     fn marks(&mut self) -> Option<&mut Vec<Dirty<Area>>> {

@@ -121,6 +121,25 @@ impl<O: Copy + Ord> Machine<O> {
     /// # Errors
     /// [`Denied`] の理由。
     pub fn connect(&mut self, owner: O, dial: Dial) -> Result<Connected, Denied> {
+        self.join(owner, dial, None)
+    }
+
+    /// 外の相手 `server` に TLS でつなぐ。呼ぶ側が TLS を話し、ゲストの側は平文を送り受けする。
+    ///
+    /// # 契約
+    /// - 拒む: [`Machine::connect`] の拒むもの。127.0.0.0/8 (機械の中に TLS を話す相手は居ない) なら `OperationNotSupported`
+    /// - 後: 引き受けていれば呼ぶ側に頼み、他はすぐ [`outside`] の失敗 @test(sake-net-core winsock::outside::tests::a_secure_dial_is_asked_for_with_its_name)
+    ///
+    /// # Errors
+    /// [`Denied`] の理由。
+    pub fn connect_secure(&mut self, owner: O, dial: Dial, server: String) -> Result<Connected, Denied> {
+        if outside(dial.to.address).is_none() {
+            return Err(Denied::OperationNotSupported);
+        }
+        self.join(owner, dial, Some(server))
+    }
+
+    fn join(&mut self, owner: O, dial: Dial, server: Option<String>) -> Result<Connected, Denied> {
         let number = self.numbered(owner);
         if self.queues.contains_key(&number) {
             return Err(Denied::Invalid);
@@ -133,6 +152,7 @@ impl<O: Copy + Ord> Machine<O> {
         }
         self.refusals.remove(&number);
         self.reasons.remove(&number);
+        self.outside.distrust.remove(&number);
         let Dial { to, now } = dial;
         if to.address == ANY || to.port == 0 {
             return Err(Denied::AddressNotAvailable);
@@ -145,7 +165,7 @@ impl<O: Copy + Ord> Machine<O> {
         }
         match outside(to.address) {
             Some(Failure::Unreachable) if self.outside.source.is_some() => {
-                self.outside.dials.insert(number, super::outside::Dialing::new(to));
+                self.outside.dials.insert(number, super::outside::Dialing::new(to, server));
                 return Ok(Connected::Dialing);
             }
             Some(failure) => return Ok(Connected::FailedAt { at: now, failure }),

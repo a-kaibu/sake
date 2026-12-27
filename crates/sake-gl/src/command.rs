@@ -150,6 +150,8 @@ pub enum Command {
     Color([f32; 4]),
     /// glTexCoord。
     TexCoord([f32; 4]),
+    /// glVertexAttrib (番号、値)。番号 0 は頂点も渡す。
+    VertexAttrib(u32, [f32; 4]),
     /// glNormal。
     Normal([f32; 3]),
     /// glIndex。

@@ -17,6 +17,19 @@ impl Command {
         Command::MultiTexCoord(unit, coords)
     }
 
+    /// 番号 `index` の属性を `values` (横から順。足りない成分は (0, 0, 0, 1) のもの) にする呼び出し。
+    ///
+    /// # 契約
+    /// - 後: [`Command::VertexAttrib`] @test(sake-gl command::tests::missing_attribute_parts_are_filled)
+    #[must_use]
+    pub fn vertex_attribute(index: u32, values: &[f32]) -> Command {
+        let mut held = FIRST_COORDS;
+        for (to, from) in held.iter_mut().zip(values) {
+            *to = *from;
+        }
+        Command::VertexAttrib(index, held)
+    }
+
     /// 2.x で足された呼び出し (GL_ADD の合わせ方と、GL_COLOR_ATTACHMENT0 の面) か。
     ///
     /// # 契約
@@ -57,6 +70,6 @@ impl Command {
     /// - 後: 頂点を渡すもの、今の値と材質を変えるもの、glFlush、glFinish だけが真 @test(only_vertex_values_change_between_begin_and_end)
     #[must_use]
     pub const fn inside(&self) -> bool {
-        matches!(self, Command::Vertex(_) | Command::Flush | Command::Color(_) | Command::TexCoord(_) | Command::MultiTexCoord(..) | Command::Normal(_) | Command::Index(_) | Command::Edge(_) | Command::Material(..))
+        matches!(self, Command::Vertex(_) | Command::Flush | Command::Color(_) | Command::TexCoord(_) | Command::VertexAttrib(..) | Command::MultiTexCoord(..) | Command::Normal(_) | Command::Index(_) | Command::Edge(_) | Command::Material(..))
     }
 }

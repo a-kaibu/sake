@@ -18,6 +18,8 @@ pub struct Built {
     pub uniforms: Vec<Uniform>,
     /// 頂点の入力。[`Linked::attributes`] と同じ。
     pub attributes: Vec<Vec<u8>>,
+    /// 頂点の段が固定の位置 `gl_Vertex` を読むか。
+    pub positioned: bool,
 }
 
 /// 入れ物の、命令の区画の語。
@@ -49,6 +51,6 @@ impl Linked {
     pub fn build(self) -> Result<Built, Refused> {
         let vertex = stage(&self.vertex, b"vs_4_0", program::Stage::Vertex)?;
         let pixel = stage(&self.pixel, b"ps_4_0", program::Stage::Pixel)?;
-        Ok(Built { vertex, pixel, uniforms: self.uniforms, attributes: self.attributes })
+        Ok(Built { vertex, pixel, uniforms: self.uniforms, attributes: self.attributes, positioned: self.positioned })
     }
 }

@@ -18,7 +18,7 @@ use crate::texture::coords::Gens;
 
 mod current;
 
-pub use current::{Current, FIRST_COORDS};
+pub use current::{Current, FIRST_COORDS, Generic, MOST_ATTRIBUTES};
 
 mod parts;
 
@@ -132,7 +132,7 @@ impl Groups {
         let stencil = u8::MAX.unbounded_shr(u8::BITS.saturating_sub(u32::from(STENCIL_BITS)));
         Groups {
             enables: Enables::default(),
-            current: Current { color: [1.0; 4], index: 1.0, normal: [0.0, 0.0, 1.0], coords: [0.0, 0.0, 0.0, 1.0], edge: 1, raster: Raster::at([0.0; 3], 1.0, height), second: FIRST_COORDS },
+            current: Current { color: [1.0; 4], index: 1.0, normal: [0.0, 0.0, 1.0], coords: [0.0, 0.0, 0.0, 1.0], edge: 1, raster: Raster::at([0.0; 3], 1.0, height), second: FIRST_COORDS, generic: [FIRST_COORDS; 16] },
             point_size: 1.0,
             line: Line { width: 1.0, factor: 1, pattern: 0xffff },
             polygon: Polygon { cull: Face::Back, front: Winding::Ccw, modes: [PolygonMode::Fill; 2], offset_factor: 0.0, offset_units: 0.0 },

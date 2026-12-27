@@ -96,4 +96,22 @@ proptest! {
         detach_shader(host.glsl(), (GlEnum(shader), GlEnum(shader))).unwrap();
         prop_assert_eq!(host.context.ask_error(), Some(GlError::InvalidOperation));
     }
+
+    /// 決めた場所は次のリンクから答えになる。最大以上の番号と `gl_` の名前は置けない。
+    #[test]
+    fn bound_places_are_answered_after_linking(index in 0_u32..40) {
+        let mut host = Host::new();
+        host.memory.extend((0x340..).zip(b"tint\0".iter().copied()));
+        host.memory.extend((0x348..).zip(b"gl_x\0".iter().copied()));
+        let program = create_program(host.glsl(), ()).unwrap().value;
+        prop_assert_eq!(attribute_location(host.glsl(), (GlEnum(program), Va::new(0x340))).unwrap().value, u32::MAX);
+        prop_assert_eq!(host.context.ask_error(), Some(GlError::InvalidOperation));
+        bind_attribute(host.glsl(), (GlEnum(program), GlEnum(index), Va::new(0x340))).unwrap();
+        prop_assert_eq!(host.context.ask_error(), (index >= 16).then_some(GlError::InvalidValue));
+        bind_attribute(host.glsl(), (GlEnum(program), GlEnum(0), Va::new(0x348))).unwrap();
+        prop_assert_eq!(host.context.ask_error(), Some(GlError::InvalidOperation));
+        link_program(host.glsl(), (GlEnum(program),)).unwrap();
+        prop_assert_eq!(attribute_location(host.glsl(), (GlEnum(program), Va::new(0x340))).unwrap().value, u32::MAX);
+        prop_assert_eq!(host.context.ask_error(), None);
+    }
 }
