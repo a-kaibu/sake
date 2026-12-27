@@ -91,7 +91,7 @@ pub enum Executable {
     /// 64 ビット (PE32+)。
     Wide(Box<Image<u64>>),
     /// 16 ビットの NE。
-    Segmented(Box<super::win16::Program>),
+    Segmented(Box<sake_win16_core::program::Program>),
 }
 
 impl Executable {

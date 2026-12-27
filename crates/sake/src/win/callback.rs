@@ -12,6 +12,7 @@ use sake_save::Save;
 use sake_win64::types::Kind;
 use sake_num::{Absent, Clamped, OrAbsent as _};
 use crate::win::leaf::Loans;
+use crate::end::Violation;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{At, Dll};
 use crate::win::ctx::Ctx;
@@ -372,7 +373,7 @@ impl Windows {
         let Some(saved) = entry.callbacks.pop() else {
             // 呼んでいない所へ戻ってきた。そこに命令は無い。
             let eip = entry.cpu.eip;
-            return self.raise(env, thread, violation(eip, eip, Touch::Execute));
+            return self.raise(env, thread, violation(eip, Violation { addr: eip, access: Touch::Execute }));
         };
         let eax = entry.cpu.reg(Reg::Eax);
         entry.cpu.set_reg(Reg::Esp, saved.esp);
@@ -396,7 +397,7 @@ impl Windows {
             let read = abi::read_into(self.core.process, env, *at, &mut bytes).or_fault()?;
             if read.is_err() {
                 // 手続きがスタックを壊した。中身は手続きに渡したままとみなさず、例外にする。
-                return self.raise(env, thread, violation(saved.frame.ret, at.get(), Touch::Read));
+                return self.raise(env, thread, violation(saved.frame.ret, Violation { addr: at.get(), access: Touch::Read }));
             }
             contents.push(bytes);
         }
