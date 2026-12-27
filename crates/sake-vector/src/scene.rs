@@ -21,10 +21,8 @@ pub type Tags = [u32; 4];
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Fault {
     /// HRESULT。
-    #[save(1)]
     pub code: u32,
     /// 誤りのときの印。
-    #[save(2)]
     pub tags: Tags,
 }
 
@@ -32,13 +30,10 @@ pub struct Fault {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Scene {
     /// BeginDraw と EndDraw の間か。
-    #[save(1)]
     drawing: bool,
     /// 覚えた初めの誤り。
-    #[save(2)]
     fault: Option<Fault>,
     /// この一枚で積んだ切り抜きの数。
-    #[save(3)]
     depth: usize,
 }
 

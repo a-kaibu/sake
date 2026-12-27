@@ -47,16 +47,12 @@ pub struct Width(pub u32);
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct View {
     /// 先頭の行。
-    #[save(1)]
     pub top: u32,
     /// 完全に見える行の数。
-    #[save(2)]
     pub page: u32,
     /// 行の高さ (画素)。
-    #[save(3, absent = 16)]
     pub row: u32,
     /// 行の上の見出しの高さ (画素)。
-    #[save(4, absent = 0)]
     pub head: u32,
 }
 

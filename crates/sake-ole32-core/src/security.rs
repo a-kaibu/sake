@@ -85,10 +85,8 @@ pub struct Answer {
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Save)]
 pub struct Security {
     /// COM の初期化の後で呼ばれた。
-    #[save(1)]
     asked: bool,
     /// 安全性を決めた。
-    #[save(2)]
     set: bool,
 }
 

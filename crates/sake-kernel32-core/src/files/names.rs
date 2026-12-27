@@ -14,10 +14,8 @@ use crate::word::{FALSE, TRUE};
 pub enum NameKind {
     /// 既定の ANSI コードページ。
     #[default]
-    #[save(1)]
     Ansi,
     /// 既定の OEM コードページ。
-    #[save(2)]
     Oem,
 }
 

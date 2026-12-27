@@ -43,7 +43,6 @@ pub const INDEXES: u32 = 1088;
 /// 使っている番号。
 #[derive(Debug, Default, Save)]
 pub struct Slots {
-    #[save(1)]
     used: BTreeSet<u32>,
 }
 

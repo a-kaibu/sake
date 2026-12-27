@@ -6,36 +6,26 @@ use super::*;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum Phase {
     /// 作ったばかり。
-    #[save(1)]
     Fresh,
     /// シェーダーの間。
-    #[save(2)]
     Idle,
     /// Begin の後で、版の語の前。
-    #[save(3)]
     Begun,
     /// シェーダーの途中。
-    #[save(4)]
     Open {
         /// 今までの命令。
-        #[save(1)]
         program: Box<Program>,
         /// 終わりの語を受けたか。
-        #[save(2)]
         ended: bool,
         /// 誤りがあったか。
-        #[save(3)]
         wrong: bool,
     },
     /// 版が無いか、続けられない誤りがあったので検査をやめた。
-    #[save(5)]
     Aborted {
         /// 次の順の誤りの報告の行。
-        #[save(1)]
         line: u32,
     },
     /// Begin の前に呼ばれたので、もう使えない。
-    #[save(6)]
     Broken,
 }
 
@@ -43,13 +33,10 @@ pub(super) enum Phase {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(in crate::d3d9) struct Validator {
     /// 報告の関数。
-    #[save(1)]
     pub(super) report: u32,
     /// 報告の関数に渡す値。
-    #[save(2)]
     pub(super) context: u32,
     /// 段階。
-    #[save(3)]
     pub(super) phase: Phase,
 }
 

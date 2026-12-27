@@ -46,16 +46,12 @@ const WINDOWED: [u32; 5] = [0, 1, 0, 0, 1];
 #[derive(Debug, Save)]
 pub(crate) struct Chain {
     /// 出す先のウィンドウ。
-    #[save(1)]
     window: Hwnd,
     /// DXGI_SWAP_CHAIN_DESC1 の語。
-    #[save(2)]
     desc: [u32; 12],
     /// DXGI_SWAP_CHAIN_FULLSCREEN_DESC の語。
-    #[save(3)]
     full: [u32; 5],
     /// 出した数。
-    #[save(4)]
     presents: u32,
 }
 

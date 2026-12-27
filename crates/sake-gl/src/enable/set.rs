@@ -4,7 +4,6 @@ use super::*;
 
 /// 機能ごとの入り切り。[`Cap`] の並びの番号のビット。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Enables(pub(super) u64);
 
 // 一つの機能に一つのビット。

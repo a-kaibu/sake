@@ -50,10 +50,8 @@ const ROOM: usize = 1 << 15;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Spec {
     /// 鍵交換。
-    #[save(1)]
     Exchange,
     /// 署名。
-    #[save(2)]
     Signature,
 }
 
@@ -145,13 +143,10 @@ impl Generation {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct RsaPrivate {
     /// 使い道。
-    #[save(1)]
     spec: Spec,
     /// 取り出せるか。
-    #[save(2)]
     exportable: bool,
     /// BCRYPT_RSAKEY_BLOB の RSA2 の形。
-    #[save(3)]
     secret: Vec<u8>,
 }
 

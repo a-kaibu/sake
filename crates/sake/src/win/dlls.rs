@@ -7,7 +7,7 @@ use sake_save::{Input, LoadError, Save, Writer};
 
 use super::api::Api;
 use super::ctx::{Borrowed, DllState, Within};
-use super::leaf::{Loans, by_name};
+use super::leaf::Loans;
 use super::*;
 
 /// 一覧の一行は `名前 = "import での名前", モジュール: 状態の型;`。`leaf` は、状態と表を `sake_windows::leaves` が持つ葉の DLL ([`super::leaf`])。
@@ -46,12 +46,10 @@ macro_rules! dlls {
         }
 
         /// プロセスごとに持つ DLL の状態。
-        #[derive(Debug, Default)]
+        #[derive(Debug, Default, Save)]
         pub(in crate::win) struct Own {
             $(pub(in crate::win) $own_at: $own_state,)*
         }
-
-        by_name!(Own { $($own = $own_at;)* } retired { Sake });
 
         $(impl DllState for $own_state {
             type Lent = Within;
@@ -75,7 +73,7 @@ macro_rules! dlls {
     };
 }
 
-/// 名前で書く。一覧の並びを変えても、前の保存は同じ DLL を指す。
+/// 名前で書く。
 impl Save for Dll {
     fn save(&self, out: &mut Writer) {
         String::from(self.name()).save(out);
@@ -83,7 +81,7 @@ impl Save for Dll {
 
     fn load(input: Input<'_>) -> Result<Dll, LoadError> {
         let name = String::load(input)?;
-        Dll::ALL.iter().copied().find(|dll| dll.name() == name).ok_or(LoadError::Newer)
+        Dll::ALL.iter().copied().find(|dll| dll.name() == name).ok_or(LoadError::Malformed)
     }
 }
 

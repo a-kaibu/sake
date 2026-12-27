@@ -20,7 +20,6 @@ use brush_origin::BrushOrigin;
 
 /// GDI のオブジェクトのハンドル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct Hgdi(pub u32);
 
 impl FromArg for Hgdi {
@@ -59,37 +58,21 @@ pub enum Value {
 /// DC の属性。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Attributes {
-    #[save(1)]
     background: ColorRef,
-    #[save(2)]
     mode: u32,
-    #[save(3)]
     text: ColorRef,
-    #[save(4)]
     brush_origin: BrushOrigin,
-    #[save(5)]
     stretch: u32,
-    #[save(6)]
     polyfill: u32,
-    #[save(7)]
     rop2: u32,
-    #[save(8)]
     align: u32,
-    #[save(9)]
     extra: i32,
-    #[save(10)]
     arc_direction: u32,
-    #[save(11)]
     brush_color: ColorRef,
-    #[save(12)]
     pen_color: ColorRef,
-    #[save(13)]
     layout: u32,
-    #[save(14)]
     icm: u32,
-    #[save(15)]
     miter: MiterLimit,
-    #[save(16)]
     color_space: Hgdi,
 }
 

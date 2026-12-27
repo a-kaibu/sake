@@ -184,16 +184,12 @@ impl Family {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Table {
     /// EnumFontFamiliesExA の `FONT_ROWS`。
-    #[save(1)]
     Fonts,
     /// EnumFontFamiliesA の `FAMILY_ROWS_932`。
-    #[save(2)]
     Families,
     /// EnumFontFamiliesExW の `WIDE_LISTS_932` の、この番号の列挙。
-    #[save(3)]
-    Wide(#[save(1)] usize),
+    Wide(usize),
     /// EnumFontFamiliesW と EnumFontsW の `WIDE_FAMILY_ROWS`。
-    #[save(4)]
     WideFamilies,
 }
 

@@ -54,10 +54,8 @@ use self::object::Object;
 #[derive(Debug, Default, Save)]
 pub struct D2d1 {
     /// 生きているオブジェクト。
-    #[save(1)]
     objects: SharedObjects<Face, Object>,
     /// D2D1CreateFactory が一度でも失敗したか (最初の失敗の後だけ最後のエラーが違う)。
-    #[save(2)]
     refused: bool,
 }
 
@@ -67,14 +65,11 @@ impl sake::win::ctx::SetsLastError for D2d1 {}
 #[derive(Clone, Debug, Save)]
 pub enum Next {
     /// WIC の源の方法。
-    #[save(1)]
-    Wic(#[save(1)] wic::Step),
+    Wic(wic::Step),
     /// 文字の並びの書体の方法。
-    #[save(2)]
-    Text(#[save(1)] text::Step),
+    Text(text::Step),
     /// DrawText と DrawTextLayout の呼ぶ方法。
-    #[save(3)]
-    Layout(#[save(1)] layout::Step),
+    Layout(layout::Step),
 }
 
 impl sake::win::leaf::Continues for D2d1 {

@@ -55,13 +55,10 @@ impl Placed for Plane {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Loan {
     /// 左端。
-    #[save(1)]
     pub(crate) x: u32,
     /// 上端。
-    #[save(2)]
     pub(crate) y: u32,
     /// 高さ。
-    #[save(3)]
     pub(crate) height: u32,
 }
 
@@ -69,16 +66,12 @@ pub(crate) struct Loan {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Source {
     /// `GdipGetImageFlags` の答え。
-    #[save(1)]
     pub(crate) flags: u32,
     /// 絵が参照を持つ流れ。
-    #[save(2)]
     pub(crate) stream: u32,
     /// 持っている参照の数。
-    #[save(3)]
     pub(crate) holds: u32,
     /// ファイルから読んだ絵が開いたまま持つファイル。
-    #[save(4, absent = None)]
     pub(crate) file: Option<FileKey>,
 }
 
@@ -86,28 +79,20 @@ pub(crate) struct Source {
 #[derive(Debug, Save)]
 pub(crate) struct Sheet {
     /// 画素。
-    #[save(1)]
     pub(crate) plane: Plane,
     /// パレット。
-    #[save(2)]
     pub(crate) palette: Palette,
     /// 貸し出している長方形。
-    #[save(3)]
     pub(crate) loan: Option<Loan>,
     /// 貸し出している間の答え。貸し出していない画素を一度でも返されると、WrongState から Win32Error に変わったままになる。
-    #[save(4)]
     pub(crate) busy: Status,
     /// 分け合う絵の数。
-    #[save(5)]
     users: u32,
     /// GDI+ が確保した画素か。
-    #[save(6)]
     owned: bool,
     /// ファイルか流れから読んだ絵の値。
-    #[save(7, absent = None)]
     pub(crate) source: Option<Source>,
     /// 大きさを指定せずに描くと、画素の数と違う大きさになる解像度か。
-    #[save(8, absent = false)]
     pub(crate) resized: bool,
 }
 
@@ -115,10 +100,8 @@ pub(crate) struct Sheet {
 #[derive(Debug, Default, Save)]
 pub(crate) struct Sheets {
     /// 番号と中身。
-    #[save(1)]
     held: BTreeMap<u32, Sheet>,
     /// これまでに作った数。次の番号になる。
-    #[save(2)]
     made: u32,
 }
 

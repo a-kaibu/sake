@@ -10,19 +10,15 @@ use sake::host::Scan;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 struct Last {
     /// 押したか。
-    #[save(1)]
     down: bool,
     /// 出来事の通し番号 (1 から。0 はまだ無い)。
-    #[save(2)]
     at: u64,
 }
 
 /// 番号 (DIK_*) ごとの最後の出来事。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Scans {
-    #[save(1)]
     keys: [Last; 256],
-    #[save(2)]
     events: u64,
 }
 

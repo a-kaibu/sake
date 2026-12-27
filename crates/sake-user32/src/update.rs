@@ -12,9 +12,7 @@ use sake_gdi32::surface::{Area, Region};
 /// 更新の領域 (クライアントの座標)。読むのは領域と同じ。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Update {
-    #[save(1)]
     region: Region,
-    #[save(2)]
     fresh: bool,
 }
 

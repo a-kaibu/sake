@@ -53,13 +53,10 @@ const E_INVALIDARG: u32 = 0x8007_0057;
 #[derive(Debug, Default, Save)]
 pub(super) struct Buffered {
     /// BufferedPaintInit の回数から BufferedPaintUnInit の回数を引いた数。
-    #[save(1)]
     inits: u32,
     /// 始めたバッファの数 (ハンドルを決める)。
-    #[save(2)]
     begun: u32,
     /// 終えていないバッファ。
-    #[save(3)]
     paints: BTreeMap<u32, Paint>,
 }
 
@@ -67,22 +64,16 @@ pub(super) struct Buffered {
 #[derive(Debug, Save)]
 struct Paint {
     /// 写す先の DC。
-    #[save(1)]
     target: u32,
     /// 写す先の論理座標の四角。
-    #[save(2)]
     area: Rect<i32>,
     /// 写さない四角。
-    #[save(3)]
     exclude: Option<Rect<i32>>,
     /// 混ぜ方 (BLENDFUNCTION)。
-    #[save(4)]
     blend: Option<u32>,
     /// 画素の形。
-    #[save(5)]
     form: Form,
     /// 画素と DC。
-    #[save(6)]
     buffer: Buffer,
 }
 

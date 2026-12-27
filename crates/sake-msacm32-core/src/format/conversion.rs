@@ -9,33 +9,24 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Conversion {
     /// PCM から PCM。
-    #[save(1)]
     Pcm {
         /// 元。
-        #[save(1)]
         from: Pcm,
         /// 先。
-        #[save(2)]
         to: Pcm,
     },
     /// ADPCM から PCM。
-    #[save(2)]
     Decode {
         /// 元。
-        #[save(1)]
         from: Adpcm,
         /// 先。
-        #[save(2)]
         to: Pcm,
     },
     /// PCM から ADPCM。
-    #[save(3)]
     Encode {
         /// 元。
-        #[save(1)]
         from: Pcm,
         /// 先。
-        #[save(2)]
         to: Adpcm,
     },
 }

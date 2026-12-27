@@ -34,7 +34,6 @@ type Names = BTreeMap<Key, Languages>;
 /// 種類、名前、言語の三段の資源の表。空の段は持たない。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Tree {
-    #[save(1)]
     kinds: BTreeMap<Key, Names>,
 }
 

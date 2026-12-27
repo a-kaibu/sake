@@ -23,19 +23,14 @@ pub use sake_kernel32_core::sync::SectionKey;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum SectionProtect {
     /// PAGE_READONLY
-    #[save(1)]
     ReadOnly,
     /// PAGE_READWRITE
-    #[save(2)]
     ReadWrite,
     /// PAGE_WRITECOPY
-    #[save(3)]
     WriteCopy,
     /// PAGE_EXECUTE_READ
-    #[save(4)]
     ExecuteRead,
     /// PAGE_EXECUTE_READWRITE
-    #[save(5)]
     ExecuteReadWrite,
 }
 
@@ -43,25 +38,18 @@ pub enum SectionProtect {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum ViewKind {
     /// アクセス 0 (PAGE_NOACCESS)。
-    #[save(1)]
     NoAccess,
     /// 読むだけ (PAGE_READONLY)。
-    #[save(2)]
     Read,
     /// 読み書き (PAGE_READWRITE)。
-    #[save(3)]
     Write,
     /// 読んで実行 (PAGE_EXECUTE_READ)。
-    #[save(4)]
     ExecuteRead,
     /// 読み書きと実行 (PAGE_EXECUTE_READWRITE)。
-    #[save(5)]
     ExecuteWrite,
     /// 書くまで共有 (PAGE_WRITECOPY)。
-    #[save(6)]
     Copy,
     /// 書くまで共有して実行 (PAGE_EXECUTE_WRITECOPY)。
-    #[save(7)]
     ExecuteCopy,
 }
 

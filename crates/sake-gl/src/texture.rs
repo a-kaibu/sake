@@ -81,10 +81,8 @@ impl Proxy {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Pair<T> {
     /// 一次元のもの。
-    #[save(1)]
     pub line: T,
     /// 二次元のもの。
-    #[save(2)]
     pub plane: T,
 }
 
@@ -119,10 +117,8 @@ impl<T> Pair<T> {
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Held {
     /// 名前 (0 は初めのテクスチャ)。
-    #[save(1)]
     pub name: u32,
     /// 値。
-    #[save(2)]
     pub params: Params,
 }
 
@@ -138,22 +134,16 @@ impl Held {
 #[derive(Clone, Debug, PartialEq, Save)]
 pub struct Textures {
     /// 今の名前と値。
-    #[save(1)]
     pub held: Pair<Held>,
     /// 今のテクスチャの番号。初めのテクスチャなら `None`。
-    #[save(2)]
     keys: Pair<Option<Key>>,
     /// 初めのテクスチャ。
-    #[save(3)]
     defaults: Pair<Object>,
     /// 確かめただけの画像の大きさと形式。
-    #[save(4, absent = Textures::START.proxies)]
     proxies: Pair<[Tried; LEVELS]>,
     /// 確かめただけの色の表の大きさと形式。
-    #[save(5, absent = Textures::START.tables)]
     tables: Pair<Shape>,
     /// 今の単位でない方の、名前と値と番号。
-    #[save(6, absent = Bound::START)]
     other: Bound,
 }
 
@@ -161,10 +151,8 @@ pub struct Textures {
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Bound {
     /// 今の名前と値。
-    #[save(1)]
     pub held: Pair<Held>,
     /// 今のテクスチャの番号。
-    #[save(2)]
     keys: Pair<Option<Key>>,
 }
 

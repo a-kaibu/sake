@@ -36,9 +36,7 @@ const STEP: u32 = 0x20;
 /// プロセスの登録。
 #[derive(Debug, Default, Save)]
 pub struct Notices {
-    #[save(1)]
     given: BTreeSet<u32>,
-    #[save(2)]
     count: u32,
 }
 

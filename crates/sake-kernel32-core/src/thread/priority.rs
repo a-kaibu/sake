@@ -11,28 +11,20 @@ mod tests;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Priority {
     /// THREAD_PRIORITY_IDLE。
-    #[save(1)]
     Idle,
     /// THREAD_PRIORITY_LOWEST。
-    #[save(2)]
     Lowest,
     /// THREAD_PRIORITY_BELOW_NORMAL。
-    #[save(3)]
     BelowNormal,
     /// THREAD_PRIORITY_NORMAL (作ったスレッドの優先度)。
-    #[save(4)]
     Normal,
     /// THREAD_PRIORITY_ABOVE_NORMAL。
-    #[save(5)]
     AboveNormal,
     /// THREAD_PRIORITY_HIGHEST。
-    #[save(6)]
     Highest,
     /// "Audio" の仕事 (avrt) に入ったスレッドの優先度 13。SetThreadPriority では置けない。
-    #[save(7)]
     AudioTask,
     /// THREAD_PRIORITY_TIME_CRITICAL。
-    #[save(8)]
     TimeCritical,
 }
 

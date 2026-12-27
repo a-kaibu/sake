@@ -396,7 +396,6 @@ impl Kernel32 {
 /// クラスだけの DLL の測った組 ([`ClassDll::sets`]) の位置。表の DLL の状態 ([`super::TableModule`]) の詰め物に収まるように
 /// 1 バイトで持つ (起動のときに作る表の大きさを増やさない)。組の数が 256 以下であることは [`CLASS_DLLS`] の後の定数の検査が確かめる。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct SetIndex(u8);
 
 impl SetIndex {

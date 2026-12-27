@@ -40,22 +40,16 @@ const SIZE: u32 = 44;
 #[derive(Debug, Save)]
 pub(crate) struct Viewport {
     /// 作った DirectDraw。
-    #[save(1)]
     pub(crate) owner: Owner,
     /// 付いている装置。
-    #[save(2)]
     pub(crate) device: Option<u32>,
     /// 視野。決めるまでは無い。
-    #[save(3)]
     pub(crate) window: Option<Window>,
     /// 背景の材料の番号。
-    #[save(4)]
     pub(crate) background: Option<u32>,
     /// 照らす光 (付けた順)。参照を一つずつ持つ。
-    #[save(5)]
     pub(crate) lights: Vec<u32>,
     /// 背景の深度面。
-    #[save(6, absent = None)]
     pub(crate) depth: Option<Backdrop>,
 }
 

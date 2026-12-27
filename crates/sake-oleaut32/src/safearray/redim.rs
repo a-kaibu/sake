@@ -26,16 +26,12 @@ pub static APIS: [Api; 1] = [
 /// 決まった作り直し。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
 pub(crate) struct Change {
-    #[save(1)]
     array: Array,
     /// 新しい最後の次元の範囲。
-    #[save(2)]
     bound: Bound,
     /// 今のデータの大きさ。
-    #[save(3)]
     old: u32,
     /// 新しいデータの大きさ。
-    #[save(4)]
     new: u32,
 }
 

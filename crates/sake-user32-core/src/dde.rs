@@ -21,13 +21,10 @@ pub const NO_CONVERSATION: u32 = 0x400A;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Instance {
     /// 作ったスレッド。
-    #[save(1)]
     thread: ThreadId,
     /// DdeGetLastError がまだ読んでいないエラー。
-    #[save(2)]
     error: u32,
     /// コールバックを渡したか。
-    #[save(3)]
     callback: bool,
 }
 
@@ -35,15 +32,11 @@ struct Instance {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Dde {
     /// 文字列ハンドルの表。
-    #[save(1)]
     strings: Atoms,
     /// 生きている実体。
-    #[save(2)]
     instances: BTreeMap<u32, Instance>,
     /// 最後に作った実体の番号。
-    #[save(3)]
     last: u32,
     /// DdeNameService で登録した (実体, 名前のハンドル)。
-    #[save(4)]
     names: BTreeSet<(u32, u32)>,
 }

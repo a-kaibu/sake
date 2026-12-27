@@ -40,10 +40,8 @@ const FIRST: u32 = 0x0001_0001;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Hook {
     /// 掛けたスレッド。
-    #[save(1)]
     thread: ThreadId,
     /// 関数の番地。
-    #[save(2)]
     function: u32,
 }
 
@@ -51,13 +49,10 @@ struct Hook {
 #[derive(Debug, Default, Save)]
 pub(crate) struct Hooks {
     /// 掛けているフック。ハンドルは増える順に渡すので、大きいほど後に掛けた。
-    #[save(1)]
     installed: BTreeMap<u32, Hook>,
     /// これまでに渡したハンドルの数。
-    #[save(2)]
     handed: u32,
     /// スレッドごとの、呼んでいる途中のフックのハンドル (入れ子の順)。
-    #[save(3)]
     running: BTreeMap<ThreadId, Vec<u32>>,
 }
 
@@ -89,13 +84,10 @@ impl Hooks {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Taken {
     /// ゲストの MSG の番地。
-    #[save(1)]
     pub msg: MsgAt,
     /// GetMessage か。
-    #[save(2)]
     pub get: bool,
     /// 取り除いたか。
-    #[save(3)]
     pub removed: bool,
 }
 
@@ -103,11 +95,9 @@ pub struct Taken {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum HookAfter {
     /// CallNextHookEx の呼んだ次の関数の値を返す。
-    #[save(1)]
     Next,
     /// 取り出しを終える。
-    #[save(2)]
-    Fetched(#[save(1)] Taken),
+    Fetched(Taken),
 }
 
 /// スレッド `thread` のフック (ハンドル `handle`) を引数 `args` で呼ぶ。

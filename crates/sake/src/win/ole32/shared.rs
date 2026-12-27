@@ -17,31 +17,24 @@ use crate::win::state;
 #[derive(Debug, Save)]
 struct Body<F: Ord, K> {
     /// 参照の数。
-    #[save(1)]
     refs: u32,
     /// 作ったポインタ (種類ごとに一つ)。
-    #[save(2)]
     faces: BTreeMap<F, u32>,
     /// 種類と状態。
-    #[save(3)]
     kind: K,
 }
 
 /// オブジェクトの番号 (作った順)。使い回さない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct BodyId(u64);
 
 /// 一つの DLL の全てのオブジェクト。`F` はポインタの種類、`K` はオブジェクトの種類と状態。
 #[derive(Debug, Save)]
 pub struct SharedObjects<F: Ord, K> {
-    #[save(1)]
     bodies: BTreeMap<BodyId, Body<F, K>>,
     /// ポインタからオブジェクトへ。
-    #[save(2)]
     owners: BTreeMap<u32, BodyId>,
     /// 次のオブジェクトの番号。
-    #[save(3)]
     next: u64,
 }
 

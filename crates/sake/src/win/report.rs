@@ -15,17 +15,13 @@ pub const HFILE_ERROR: u32 = 0xFFFF_FFFF;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Report {
     /// 真偽を返す (SetEndOfFile)。
-    #[save(1)]
     Flag,
     /// 転送量を番地へ書いて真偽を返す (ReadFile・WriteFile)。
-    #[save(2)]
-    Counted(#[save(1)] Va),
+    Counted(Va),
     /// 転送量を返す (`_lread`・`_hread`・`_lwrite`・`_hwrite`)。
-    #[save(3)]
     Returned,
     /// IO_STATUS_BLOCK に NTSTATUS と転送量を書き、NTSTATUS を返す (ntdll の NtReadFile・NtWriteFile)。最後のエラーは変えない。
-    #[save(4)]
-    Status(#[save(1)] Va, #[save(2)] Word),
+    Status(Va, Word),
 }
 
 /// 転送できないときの伝え方。
@@ -98,10 +94,8 @@ impl Report {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Progress {
     /// 転送したバイト数。
-    #[save(1)]
     pub done: u32,
     /// 結果の伝え方。
-    #[save(2)]
     pub report: Report,
 }
 

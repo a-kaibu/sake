@@ -10,16 +10,12 @@ use crate::pixel::Store;
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub(crate) struct Saved {
     /// 戻すものを選ぶビット。
-    #[save(1)]
     mask: u32,
     /// 頂点の配列。
-    #[save(2)]
     arrays: Arrays,
     /// 渡す画像の並び。
-    #[save(3)]
     unpack: Store,
     /// 受け取る画像の並び。
-    #[save(4)]
     pack: Store,
 }
 

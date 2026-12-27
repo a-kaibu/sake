@@ -28,25 +28,18 @@ pub(in crate::win) type SectionReads = BTreeMap<IoId, SectionRead>;
 #[derive(Debug, Save)]
 pub struct SectionRead {
     /// 呼ばれた関数。
-    #[save(1)]
     pub api: &'static Api,
     /// 裏のファイルの道筋 (読む間に消えるか置き換わったら None)。
-    #[save(2)]
     pub path: Option<FoldedPath>,
     /// 写像の大きさ。
-    #[save(3)]
     pub len: u32,
     /// 読むバイト数。
-    #[save(4)]
     pub asked: u32,
     /// 区画の保護。
-    #[save(5)]
     pub protect: SectionProtect,
     /// 区画の名前。
-    #[save(6)]
     pub name: Option<ObjectName>,
     /// 読み始めてから同じファイルへ書いた、位置と内容。
-    #[save(7)]
     pub writes: Vec<(u64, Payload)>,
 }
 

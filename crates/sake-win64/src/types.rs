@@ -17,13 +17,10 @@ const SAKE: &str = include_str!("types/sake.tsv");
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Direction {
     /// 読むだけ。
-    #[save(1)]
     Read,
     /// 書くだけ。
-    #[save(2)]
     Write,
     /// 読んで書くか、分からない。
-    #[save(3)]
     Both,
 }
 
@@ -183,7 +180,7 @@ impl Save for Kind {
         } else {
             in_table(&code).and_then(Kind::parse)
         };
-        kind.ok_or(LoadError::Newer)
+        kind.ok_or(LoadError::Malformed)
     }
 }
 

@@ -36,10 +36,8 @@ pub enum Reached {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Consumed {
     /// ビットの読み手。走査の始まりを決める前は使わない。
-    #[save(1)]
     bits: Bits,
     /// 解読した MCU の数。
-    #[save(2)]
     done: u32,
 }
 

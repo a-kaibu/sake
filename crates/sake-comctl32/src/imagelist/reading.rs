@@ -6,13 +6,10 @@ use super::*;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Gather {
     /// 読んだ BITMAPINFOHEADER と色表と画素。帯の形は見出しから決まる ([`Gather::layout`])。
-    #[save(1)]
     pub(super) bytes: Vec<u8>,
     /// 残りの画素のバイト数。
-    #[save(2)]
     pub(super) left: u32,
     /// 画素を直に読み込む DIB セクションのメモリ。
-    #[save(3)]
     pub(super) direct: Option<Va>,
 }
 
@@ -20,22 +17,16 @@ pub(super) struct Gather {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Reading {
     /// IStream。
-    #[save(1)]
     pub(super) stream: u32,
     /// 今読んでいる部分。
-    #[save(2)]
     pub(super) part: Part,
     /// 見出し (読んだ後)。
-    #[save(3)]
     pub(super) head: Option<Head>,
     /// 今の帯。
-    #[save(4)]
     pub(super) gather: Option<Gather>,
     /// 作った色の帯。
-    #[save(5)]
     pub(super) image: Option<Hgdi>,
     /// 作ったマスクの帯。
-    #[save(6)]
     pub(super) mask: Option<Hgdi>,
 }
 

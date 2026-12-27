@@ -9,7 +9,6 @@ pub(super) mod title;
 #[derive(Debug, Default, Save)]
 pub struct Comdlg32 {
     /// 道筋を見る関数を呼んだことがあるか (初めの呼び出しだけが、空の道筋でも最後のエラーを 0 にする)。
-    #[save(1)]
     begun: bool,
 }
 

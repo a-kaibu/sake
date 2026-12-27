@@ -16,15 +16,12 @@ const MOST: u32 = 3;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum AutoDepth {
     /// 作らない。形式の語は使われず、そのまま書き戻す。
-    #[save(1)]
     Absent {
         /// 形式の語。
-        #[save(1)]
         word: u32,
     },
     /// 作る。
-    #[save(2)]
-    Made(#[save(1)] DepthFormat),
+    Made(DepthFormat),
 }
 
 impl AutoDepth {
@@ -68,31 +65,22 @@ pub struct Defaults {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Present {
     /// 裏の面の幅 (0 は窓に合わせる)。
-    #[save(1)]
     pub width: u32,
     /// 裏の面の高さ (0 は窓に合わせる)。
-    #[save(2)]
     pub height: u32,
     /// 裏の面の形式 (0 は表示の形式)。
-    #[save(3)]
     pub format: u32,
     /// 裏の面の数 (0 は 1)。
-    #[save(4)]
     pub count: u32,
     /// 表への出し方 (D3DSWAPEFFECT)。
-    #[save(5)]
     pub swap: u32,
     /// 描く窓。
-    #[save(6)]
     pub window: u32,
     /// 自動の深度の面の形式。作らないときは語をそのまま覚える。
-    #[save(7)]
     pub depth: AutoDepth,
     /// 旗 (D3DPRESENTFLAG_*)。
-    #[save(8)]
     flags: u32,
     /// 表への出しの間隔。
-    #[save(9)]
     pub interval: u32,
 }
 

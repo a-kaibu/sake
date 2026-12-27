@@ -91,13 +91,10 @@ impl Interface {
 #[derive(Debug, Default, Save)]
 pub struct Com {
     /// ゲストに仮想関数の表を置いたインターフェイスと、その番地。
-    #[save(1)]
     pub(super) vtables: Vec<(&'static Interface, u32)>,
     /// 空いた区画。
-    #[save(2)]
     pub(super) free: Vec<u32>,
     /// 今の確保の領域の次に使う番地と終わり。
-    #[save(3)]
     pub(super) cursor: Option<(u32, u32)>,
 }
 
@@ -111,7 +108,6 @@ pub const S_FALSE: u32 = 1;
 /// 参照の数を数える COM のオブジェクトの表 (区画の番地から、参照の数と値へ)。区画を作る・空けるのは caller。
 #[derive(Debug, Save)]
 pub struct Counted<T> {
-    #[save(1)]
     objects: BTreeMap<u32, (u32, T)>,
 }
 

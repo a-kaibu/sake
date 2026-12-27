@@ -70,7 +70,6 @@ pub enum Progress<T> {
 
 /// 100 ナノ秒を単位とする流れの時刻 (REFERENCE_TIME)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct Moment(pub i64);
 
 impl Moment {
@@ -89,22 +88,16 @@ impl Moment {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Pictures {
     /// 幅 (画素)。
-    #[save(1)]
     pub width: u16,
     /// 高さ (画素)。
-    #[save(2)]
     pub height: u16,
     /// 並びの頭に書かれた、一秒のビット数。
-    #[save(3)]
     pub bit_rate: u32,
     /// 最初の絵の組の頭の時刻の符号。
-    #[save(4)]
     pub time_code: u32,
     /// 一枚の時間。
-    #[save(5)]
     pub period: Moment,
     /// 並びの頭のバイトの並び。
-    #[save(6)]
     pub header: Vec<u8>,
 }
 
@@ -112,10 +105,8 @@ pub struct Pictures {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Sounds {
     /// 標本の速さ (Hz)。
-    #[save(1)]
     pub rate: u32,
     /// 並びの数 (1 か 2)。
-    #[save(2)]
     pub channels: u16,
 }
 
@@ -123,19 +114,14 @@ pub struct Sounds {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Facts {
     /// 映像の形。無ければ `None`。
-    #[save(1)]
     pub pictures: Option<Pictures>,
     /// 音の形。無ければ `None`。
-    #[save(2)]
     pub sounds: Option<Sounds>,
     /// 長さを知るために読む、終わりの塊のバイト数。
-    #[save(3)]
     pub tail: u32,
     /// 全体の長さ。終わりの塊を渡すまでは 0。
-    #[save(4)]
     pub length: Moment,
     /// 流れの時刻 0 の、書かれた時刻。
-    #[save(5)]
     origin: Ticks,
 }
 
@@ -143,13 +129,10 @@ pub struct Facts {
 #[derive(Clone, Debug, Default, Save)]
 struct Heads {
     /// 映像に最初に書かれた時刻。
-    #[save(1)]
     picture: Option<Ticks>,
     /// 音に最初に書かれた時刻。
-    #[save(2)]
     sound: Option<Ticks>,
     /// 終わりの塊を分けるもの。
-    #[save(3)]
     tail: Option<Splitter>,
 }
 
@@ -157,54 +140,40 @@ struct Heads {
 #[derive(Clone, Debug, Save)]
 enum Stage {
     /// 頭と終わりの塊を調べている。
-    #[save(1)]
-    Examined(#[save(1)] Heads),
+    Examined(Heads),
     /// 分かったことが決まり、流している。
-    #[save(2)]
-    Known(#[save(1)] Facts),
+    Known(Facts),
 }
 
 /// 一つの動画の復号。
 #[derive(Clone, Debug, Save)]
 pub struct Stream {
-    #[save(1)]
     stage: Stage,
-    #[save(2)]
     going: Going,
 }
 
 /// 復号した絵と、見せる時刻。
 #[derive(Clone, Debug, Save)]
 struct Shown {
-    #[save(1)]
     frame: Rc<Frame>,
-    #[save(2)]
     from: Moment,
 }
 
 /// 流れの初めからの復号の途中。
 #[derive(Clone, Debug, Save)]
 struct Going {
-    #[save(1)]
     splitter: Splitter,
-    #[save(2)]
     video: Track<Video>,
-    #[save(3)]
     audio: Track<Audio>,
     /// 全てが渡されたか。
-    #[save(4)]
     ended: bool,
     /// 終わりの符号だけの組が来たか。
-    #[save(5)]
     lone_end: bool,
     /// 最後に復号した絵。
-    #[save(6)]
     shown: Option<Shown>,
     /// 復号して、まだ渡していない PCM。
-    #[save(7)]
     ready: VecDeque<u8>,
     /// 最初の音の時刻。無音を足した後は `None`。
-    #[save(8)]
     quiet: Option<Ticks>,
 }
 

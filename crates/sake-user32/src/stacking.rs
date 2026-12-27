@@ -88,7 +88,6 @@ const fn layer(topmost: bool, kin: Kin) -> u8 {
 ///
 /// 並べるのはこのモジュールだけで、他は [`Stack::front_first`] で読む (中身を外へ書かせないので、順を他の決まりで変えられない)。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub(crate) struct Stack(Vec<Hwnd>);
 
 impl Stack {

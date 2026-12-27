@@ -13,16 +13,13 @@ const UNSET: u32 = u32::MAX;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub(crate) struct Slot {
     /// 装置。
-    #[save(1)]
     pub(crate) device: BodyId,
     /// 据えた形式の中の位置 (dwOfs)。
-    #[save(2)]
     pub(crate) offset: u32,
 }
 
 /// 据えた応用の値の表。
 #[derive(Debug, Default, Save)]
-#[save(transparent)]
 pub(crate) struct AppData(BTreeMap<Slot, u32>);
 
 impl AppData {

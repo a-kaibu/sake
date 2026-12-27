@@ -34,19 +34,14 @@ pub struct Unmeasured;
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Sample {
     /// 符号の無い 8 ビット。
-    #[save(1)]
     Eight,
     /// 符号の付いた 16 ビット。
-    #[save(2)]
     Sixteen,
     /// 符号の付いた 24 ビット。
-    #[save(3)]
     TwentyFour,
     /// 符号の付いた 32 ビット。
-    #[save(4)]
     ThirtyTwo,
     /// 32 ビットの浮動小数点。
-    #[save(5)]
     Float,
 }
 

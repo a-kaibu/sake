@@ -11,13 +11,10 @@ use super::{OVERFLOW, UNIT};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Walk {
     /// 初めの画素の位置 (16.16)。
-    #[save(1)]
     pub(super) start: i32,
     /// 一画素の進み (16.16)。
-    #[save(2)]
     pub(super) step: i32,
     /// 初めの画素。
-    #[save(3)]
     pub(super) first: u32,
 }
 
@@ -76,18 +73,13 @@ pub fn between([a, b, c, d]: Pixel, [e, f, g, h]: Pixel, weight: u8) -> Pixel {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Drawing {
     /// 引く画素。
-    #[save(1)]
     pub image: Image,
     /// 1/96 インチあたりの画素の数。
-    #[save(2)]
     pub scale: [Real; 2],
     /// 濃さ。
-    #[save(3)]
     pub opacity: Real,
     /// 周りの画素と混ぜるか。
-    #[save(4)]
     pub linear: bool,
     /// 透けを見ないか。
-    #[save(5)]
     pub opaque: bool,
 }

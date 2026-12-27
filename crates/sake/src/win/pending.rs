@@ -14,20 +14,15 @@ use crate::svc::files::FileKey;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Direction {
     /// ゲストへ読み込む。
-    #[save(1)]
     Read {
         /// 読み込む先。
-        #[save(1)]
         buffer: Va,
     },
     /// ゲストの内容を書き出す。
-    #[save(2)]
     Write,
     /// ファイルの長さを変える (SetEndOfFile)。転送量を書く先は無い。
-    #[save(3)]
     Resize {
         /// 新しい長さ。
-        #[save(1)]
         len: u64,
     },
 }
@@ -36,132 +31,94 @@ pub enum Direction {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum LoaderResume {
     /// 呼ばれた入口から同じ処理をやり直す (錠に入る前に何も変えていない)。
-    #[save(1)]
     Entry,
     /// FLS の後始末を終えたスレッドを、この終了コードで終える続き。
-    #[save(2)]
-    EndThread(#[save(1)] u32),
+    EndThread(u32),
 }
 
 /// スレッドが止まっている理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Pending {
     /// 純粋な crate に書いた関数の待ち。続きはスレッドの状態が持つ ([`super::step`])。
-    #[save(1)]
     Step,
     /// クリティカルセクションの待機。起こされたら入り直す。
-    #[save(5)]
     Section {
         /// 待っているクリティカルセクション。
-        #[save(1)]
         cs: u32,
     },
     /// 名前のパイプの空きを待つスレッド ([`kernel32::pipe::waits`])。
-    #[save(21)]
     PipeName,
     /// パイプの相手の端を待つスレッド ([`kernel32::pipe`])。
-    #[save(6)]
     Pipe {
         /// 答えを書く所。
-        #[save(1)]
         outs: kernel32::pipe::Outs,
         /// 読み書きの OVERLAPPED の結果を書く所 (イベントは待つ間保持する)。
-        #[save(2)]
         notice: Option<Notice>,
     },
     /// ファイルの範囲の錠が外れるのを待つスレッド ([`kernel32::lockex`])。
-    #[save(7)]
     FileLock {
         /// OVERLAPPED の結果を書く所 (イベントは待つ間保持する)。
-        #[save(1)]
         notice: Notice,
     },
     /// 番地ごとの列で待つスレッド ([`kernel32::park`])。起こされるか時間切れで解ける。
-    #[save(8)]
     Park {
         /// 待っている語の番地。
-        #[save(1)]
         address: u32,
         /// 列が空になれば 0 にする語のビット。
-        #[save(2)]
         mark: u32,
     },
     /// 完了ポートの知らせの待機。知らせを渡されるか、ポートが閉じるか、時間切れで解ける。
-    #[save(9)]
     Port {
         /// 待っているポート。
-        #[save(1)]
         port: kernel32::ports::PortKey,
         /// 受けたものを書く場所。
-        #[save(2)]
         want: kernel32::ports::Want,
     },
     /// 位置を渡す読み書き (続きは [`kernel32::Kernel32::overlaps`])。
-    #[save(10)]
     Overlapped {
         /// kome の要求。
-        #[save(1)]
         io: IoId,
     },
     /// ローダの錠の待機。
-    #[save(11)]
     Loader {
         /// 錠が空いてから続ける所。
-        #[save(1)]
         resume: LoaderResume,
     },
     /// 他のスレッドの持つヒープの錠の待機。解けたら呼んだ関数を初めからやり直す。
-    #[save(22)]
     Heap {
         /// ヒープのハンドル。
-        #[save(1)]
         heap: u32,
     },
     /// 葉の DLL の裏のスレッド (音の出力装置の通知・マルチメディアの時計) の待機 (続きは [`super::leaf::Hooks::serve`])。起こす印か次の期限で解ける。
-    #[save(12)]
     Service,
     /// DLL の待機 (続きは [`super::leaf::Waits`])。
-    #[save(17)]
-    Leaf(#[save(1)] super::api::Dll),
+    Leaf(super::api::Dll),
     /// 同期の読み書き。
-    #[save(19)]
     Transfer {
         /// kome の要求。
-        #[save(1)]
         io: IoId,
         /// 向き。
-        #[save(2)]
         direction: Direction,
         /// 対象がファイルなら、そのファイル。
-        #[save(3)]
         file: Option<FileKey>,
         /// 転送したバイト数と、結果の伝え方。
-        #[save(4)]
         progress: super::report::Progress,
         /// 終端したときに決まった、ゲストへ返すエラー。
-        #[save(5)]
         error: Option<WinError>,
         /// 終端したときに決まった、ゲストの中で起こす例外。
-        #[save(6)]
         fault: Option<Exception>,
         /// 終端したか。
-        #[save(7)]
         settled: bool,
     },
     /// ファイル全体の読み込み ([`Whole`] の関数)。終端したら中身で答える。
-    #[save(20)]
     Whole {
         /// kome の要求。
-        #[save(1)]
         io: IoId,
         /// 読んでいるファイル (答えたら閉じる)。
-        #[save(2)]
         file: FileKey,
         /// 読み終えたら答える関数の種類。
-        #[save(3)]
         reader: Whole,
         /// 終端したときに決まった答え。
-        #[save(4)]
         answer: Option<Answered>,
     },
 }
@@ -204,22 +161,16 @@ impl Pending {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Whole {
     /// 初期化ファイル (GetPrivateProfileStringA・GetPrivateProfileIntA、kernel32 の profile_reads)。
-    #[save(1)]
     Profile,
     /// ファイルを裏にする写像の中身 (CreateFileMappingA・CreateFileMappingW、kernel32 の section_reads)。ファイルはゲストのもの。
-    #[save(2)]
     Section,
     /// DLL の読むファイル (AddFontResourceExA・LoadCursorFromFileA・GdipPrivateAddFontFile など、続きは [`super::leaf::Reads`])。
-    #[save(4)]
-    Leaf(#[save(1)] super::api::Dll),
+    Leaf(super::api::Dll),
     /// 実行中に読み込むゲストの DLL (LoadLibraryA など、kernel32 の loader)。待ちが解けた後で続きを決める。
-    #[save(6)]
     Library,
     /// 子のプロセスの実行ファイル (CreateProcessA、kernel32 の launches)。
-    #[save(7)]
     Image,
     /// 資源を書き換えるファイル (BeginUpdateResourceA・EndUpdateResourceA、kernel32 の resupdate)。
-    #[save(8)]
     Update,
 }
 
@@ -227,9 +178,7 @@ pub enum Whole {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Answered {
     /// 戻り値。
-    #[save(1)]
     pub value: u32,
     /// 最後のエラー。
-    #[save(2)]
     pub error: WinError,
 }

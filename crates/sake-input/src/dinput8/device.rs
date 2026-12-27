@@ -43,16 +43,12 @@ const NOWINKEY: u32 = 0x10;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Hold {
     /// 取得していない。
-    #[save(1)]
     Idle,
     /// 取得した。
-    #[save(2)]
     Held {
         /// 取得したときまでに届いたキーの出来事の数 (これより後の出来事だけが状態に出る)。
-        #[save(1)]
         since: u64,
         /// 前面に結び付いた取得なら、取得したときまでに協調レベルのウィンドウが活性でなくなった回数。
-        #[save(2)]
         losses: Option<u32>,
     },
 }
@@ -75,34 +71,24 @@ pub(crate) enum Standing {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Device {
     /// 据えたデータの形式 (据えていなければ `None`)。
-    #[save(1)]
     format: Option<Layout>,
     /// 協調レベル。
-    #[save(2)]
     level: Level,
     /// 取得。
-    #[save(3)]
     hold: Hold,
     /// 取得している間のマウスの動きの合計 (絶対の軸の量)。
-    #[save(4, absent = STILL)]
     carried: Travel,
     /// 出来事の行き先の番号 (まだ取得していなければ 0)。
-    #[save(5, absent = 0)]
     feed: u32,
     /// DIPROP_BUFFERSIZE (0 は緩衝しない)。
-    #[save(6, absent = 0)]
     buffer: u32,
     /// DIPROP_AXISMODE で据えた、軸の量が合計か。据えていなければ形式のまま。
-    #[save(7, absent = None)]
     absolute: Option<bool>,
     /// SetEventNotification で据えたイベント。
-    #[save(8, absent = None)]
     event: Option<ObjectId>,
     /// システムの装置か、エミュレーションの別名か。
-    #[save(9, absent = Instance::System)]
     instance: Instance,
     /// DIPROP_FFGAIN。
-    #[save(10, absent = FULL_GAIN)]
     gain: u32,
 }
 

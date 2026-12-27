@@ -3,27 +3,22 @@
 use core::any::Any;
 
 use proptest::prelude::*;
-use sake_save::{Input, LoadError, Save, Writer, fields, read, read_with, required, variant, write};
+use sake_save::{Input, LoadError, Save, Writer, fields, read, read_with, variant, write};
 
-/// 読む番号。
-const KNOWN: [u64; 4] = [1, 2, 200, u64::MAX];
-/// やめた番号。
-const RETIRED: [u64; 2] = [3, 300];
-
-/// 書いた順の欄。読むと、[`KNOWN`] の順の中身になる。
+/// 二つの欄の、書いた中身。何個でも書ける。
 #[derive(Debug, PartialEq)]
-struct Written(Vec<(u64, Vec<u8>)>);
+struct Written(Vec<Vec<u8>>);
 
 impl Save for Written {
     fn save(&self, out: &mut Writer) {
-        for (number, body) in &self.0 {
-            out.field(*number, body);
+        for body in &self.0 {
+            out.field(body);
         }
     }
 
     fn load(input: Input<'_>) -> Result<Self, LoadError> {
-        let found = fields(input, KNOWN, &RETIRED)?;
-        Ok(Written(KNOWN.into_iter().zip(found).filter_map(|(number, body)| Some((number, body?.bytes().to_vec()))).collect()))
+        let found: [Input<'_>; 2] = fields(input)?;
+        Ok(Written(found.into_iter().map(|body| body.bytes().to_vec()).collect()))
     }
 }
 
@@ -33,7 +28,8 @@ struct Kind(u64, Vec<Vec<u8>>);
 
 impl Save for Kind {
     fn save(&self, out: &mut Writer) {
-        out.variant(self.0, |out| self.1.iter().for_each(|part| out.chunk(|out| part.save(out))));
+        out.tag(self.0);
+        self.1.iter().for_each(|part| out.field(part));
     }
 
     fn load(input: Input<'_>) -> Result<Self, LoadError> {
@@ -58,23 +54,6 @@ impl Save for Given {
     }
 }
 
-/// 欄の番号 (知っている・やめた・知らないものが混ざる)。
-fn number() -> impl Strategy<Value = u64> {
-    prop_oneof![8 => prop::sample::select(KNOWN.to_vec()), 3 => prop::sample::select(RETIRED.to_vec()), 1 => any::<u64>()]
-}
-
-/// 欄 1 の中身の長さを、要る欄として読んだもの。
-struct Needs;
-
-impl Save for Needs {
-    fn save(&self, _: &mut Writer) {}
-
-    fn load(input: Input<'_>) -> Result<Self, LoadError> {
-        let [first] = fields(input, [1], &[])?;
-        required::<Vec<u8>>(first).map(|_| Needs)
-    }
-}
-
 /// 区切りの中身 (長さの数が二バイトになるものも)。
 fn body() -> impl Strategy<Value = Vec<u8>> {
     prop_oneof![4 => prop::collection::vec(any::<u8>(), 0..6), 1 => prop::collection::vec(any::<u8>(), 120..140)]
@@ -83,46 +62,26 @@ fn body() -> impl Strategy<Value = Vec<u8>> {
 proptest! {
     #![proptest_config(ProptestConfig { failure_persistence: None, ..ProptestConfig::with_cases(500) })]
 
-    /// 欄はどの順に書いても番号で見つかり、やめた欄は消える。前から読んで先に当たる誤りが答え: 同じ欄の二度目か、知らない番号。
+    /// 欄は書いた順に戻る。型の欄の数と違えば拒む。
     #[test]
-    fn fields_are_found_by_their_numbers(written in prop::collection::vec((number(), body()), 0..5)) {
-        let mut wanted = Ok(Vec::new());
-        for (number, body) in &written {
-            if let Ok(found) = &mut wanted {
-                if KNOWN.contains(number) {
-                    let again = found.iter().any(|(known, _)| known == number);
-                    found.push((*number, body.clone()));
-                    if again { wanted = Err(LoadError::Malformed); }
-                } else if !RETIRED.contains(number) {
-                    wanted = Err(LoadError::Newer);
-                }
-            }
-        }
-        let wanted = wanted.map(|mut found| { found.sort_unstable(); Written(found) });
-        prop_assert_eq!(read::<Written>(&write(&Written(written))), wanted);
+    fn fields_come_back_in_order(written in prop::collection::vec(body(), 0..5)) {
+        let bytes = write(&Written(written.clone()));
+        let wanted = if written.len() == 2 { Ok(Written(written)) } else { Err(LoadError::Malformed) };
+        prop_assert_eq!(read::<Written>(&bytes), wanted);
     }
 
-    /// 要る欄は、書いてあれば書いた値、無ければ壊れた保存。
-    #[test]
-    fn a_required_field_is_read_or_refused(written in prop::option::of(any::<u64>())) {
-        let bytes = write(&Written(written.iter().map(|value| (1, value.to_le_bytes().to_vec())).collect()));
-        let wanted = match written {
-            Some(_) => Ok(()),
-            None => Err(LoadError::Malformed),
-        };
-        prop_assert_eq!(read::<Needs>(&bytes).map(|_| ()), wanted);
-    }
-
-    /// 種類の番号と、中の区切りは、書いた順に戻る。後ろに何か付けば、形が違う。
+    /// 種類の番号と、中の区切りは、書いた順に戻る。後ろに半端な区切りが付けば、形が違う。
     #[test]
     fn a_kind_and_its_parts_come_back_in_order(tag in any::<u64>(), parts in prop::collection::vec(body(), 0..5), extra in any::<u8>()) {
         let kind = Kind(tag, parts);
         let bytes = write(&kind);
-        prop_assert_eq!(read::<Kind>(&bytes), Ok(kind));
-        prop_assert_eq!(read::<Kind>(&[&bytes[..], &[extra]].concat()), Err(LoadError::Malformed));
-        // 途中で切れば、どこで切っても読めない。
-        for end in 5..bytes.len() {
-            prop_assert_eq!(read::<Kind>(&bytes[..end]), Err(LoadError::Malformed));
+        prop_assert_eq!(read::<Kind>(&bytes), Ok(kind.clone()));
+        prop_assert_eq!(read::<Kind>(&[&bytes[..], &[extra | 1]].concat()), Err(LoadError::Malformed));
+        // 途中で切れば、読めないか、前の方の区切りだけになる。
+        for end in 0..bytes.len() {
+            if let Ok(cut) = read::<Kind>(&bytes[..end]) {
+                prop_assert!(cut.0 == kind.0 && cut.1.len() < kind.1.len() && kind.1.starts_with(&cut.1));
+            }
         }
     }
 

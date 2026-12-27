@@ -12,16 +12,12 @@ use sake_user32_core::pointer::unaccelerated;
 /// マウスの動きの合計と、左・右・中のボタンを押しているか。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Pointer {
-    #[save(1)]
     travel: Travel,
     /// ホストのポインタの最後の位置 (ホストは位置だけを知らせるので、差が動きになる)。
-    #[save(2)]
     at: Point,
-    #[save(3)]
     buttons: [bool; 3],
     /// `travel` のうち、SendInput の絶対の位置の移動の分。DirectInput 8 の装置には届かない
     /// (guest/dinputformat.golden の both)。
-    #[save(4, absent = Travel { x: 0, y: 0, wheel: 0 })]
     injected: Travel,
 }
 
@@ -29,10 +25,8 @@ pub struct Pointer {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Moves {
     /// 全ての動き (dinput.dll の装置が読む)。
-    #[save(1)]
     pub all: Travel,
     /// SendInput の絶対の位置の移動を除いた動き (dinput8.dll の装置が読む)。
-    #[save(2)]
     pub device: Travel,
 }
 

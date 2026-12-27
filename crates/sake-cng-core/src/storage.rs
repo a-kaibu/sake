@@ -215,10 +215,8 @@ pub fn provider_listing(base: u32) -> Option<Vec<u8>> {
 #[derive(Debug, Default, Clone, PartialEq, Eq, Save)]
 pub struct StorageProviders {
     /// 渡したハンドルの数。
-    #[save(1)]
     opened: u32,
     /// 開いているハンドル。
-    #[save(2)]
     live: BTreeSet<u32>,
 }
 

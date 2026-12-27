@@ -7,9 +7,7 @@ use sake_save::Save;
 pub enum Sorting {
     /// まだ比べていない。
     #[default]
-    #[save(1)]
     Unready,
     /// 一度比べた。
-    #[save(2)]
     Ready,
 }

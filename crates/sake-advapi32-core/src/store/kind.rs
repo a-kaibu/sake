@@ -6,19 +6,14 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Kind {
     /// CRED_TYPE_GENERIC (1)。
-    #[save(1)]
     Generic,
     /// CRED_TYPE_DOMAIN_PASSWORD (2)。
-    #[save(2)]
     DomainPassword,
     /// CRED_TYPE_DOMAIN_CERTIFICATE (3)。
-    #[save(3)]
     DomainCertificate,
     /// CRED_TYPE_DOMAIN_VISIBLE_PASSWORD (4)。
-    #[save(4)]
     DomainVisible,
     /// CRED_TYPE_GENERIC_CERTIFICATE (5)。
-    #[save(5)]
     GenericCertificate,
 }
 
@@ -73,13 +68,10 @@ impl Kind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Persist {
     /// CRED_PERSIST_SESSION (1)。
-    #[save(1)]
     Session,
     /// CRED_PERSIST_LOCAL_MACHINE (2)。
-    #[save(2)]
     LocalMachine,
     /// CRED_PERSIST_ENTERPRISE (3)。
-    #[save(3)]
     Enterprise,
 }
 
