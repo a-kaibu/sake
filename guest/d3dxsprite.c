@@ -60,6 +60,9 @@ static Buffer index_buffers[BUFFERS];
 static Texture textures[2] = {{texture_table, 1, 64, 32}, {texture_table, 2, 100, 50}};
 static DWORD vertex_made;
 static DWORD index_made;
+static const unsigned char *bound;
+static DWORD colors_only;
+static DWORD releases;
 
 /* 引数の番地が偽の物なら、その名前。 */
 static const char *object_name(DWORD value) {
@@ -130,6 +133,17 @@ static void words(const char *name, const DWORD *data, DWORD count) {
     put("\r\n");
 }
 
+/* 四角形ごとの最初の頂点の色。 */
+static void colors(const DWORD *data, DWORD quads) {
+    DWORD i;
+    put("    colors");
+    for (i = 0; i < quads && i < 64; i++) {
+        put(i % 8 == 0 ? "\r\n     " : " ");
+        put_hex(data[24 * i + 3]);
+    }
+    put("\r\n");
+}
+
 static void fill(void *to, DWORD value, DWORD count) {
     volatile DWORD *at = to;
     DWORD i;
@@ -145,8 +159,9 @@ static void matrix(DWORD *to, DWORD first) {
     }
 }
 
+/* 頁 0 は全部 0、頁 1 は全部の印。ほかは一つの能力だけを立てる。 */
 static void caps(DWORD *to) {
-    fill(to, page == 0 ? 0 : 0xFFFFFFFFu, 76);
+    fill(to, page == 1 ? 0xFFFFFFFFu : 0, 76);
     if (page == 0) {
         return;
     }
@@ -154,13 +169,24 @@ static void caps(DWORD *to) {
     to[1] = 0;
     to[22] = 4096;
     to[23] = 4096;
-    to[27] = 16;
+    to[27] = page == 1 ? 16 : 4;
     to[37] = 8;
     to[38] = 8;
     to[40] = 8;
     to[47] = 16;
     to[49] = 0xFFFE0300u;
     to[51] = 0xFFFF0300u;
+    if (page == 2) {
+        to[13] = 0x10;       /* AlphaCmpCaps: GREATER だけ */
+        to[16] = 0x00000400; /* TextureFilterCaps: MINFANISOTROPIC だけ */
+    }
+    if (page == 3) {
+        to[13] = 0xEF;       /* GREATER 以外 */
+        to[16] = 0x04000000; /* MAGFANISOTROPIC だけ */
+    }
+    if (page == 4) {
+        to[16] = 0x00020000; /* MIPFLINEAR だけ */
+    }
 }
 
 static Object *new_block(void) {
@@ -253,9 +279,19 @@ static DWORD called_device(void *self, DWORD slot, const char *name, const char 
         break;
     case 82: { /* DrawIndexedPrimitive(type, base, first, vertices, start, count) */
         DWORD from = (a[1] + a[2]) * 6, size = a[3] * 6;
-        words("drawn", (const DWORD *)vertex_buffers[0].data + from, quiet ? 6 : size < 144 ? size : 144);
+        const DWORD *data = (const DWORD *)bound + from;
+        if (colors_only) {
+            colors(data, size / 24);
+        } else {
+            words("drawn", data, quiet ? 6 : size < 288 ? size : 288);
+        }
         break;
     }
+    case 100: /* SetStreamSource(stream, buffer, offset, stride) */
+        if (a[1] != 0) {
+            bound = ((const Buffer *)a[1])->data;
+        }
+        break;
     case 45: /* GetTransform */
         matrix((DWORD *)a[1], 0x3F000000u);
         break;
@@ -348,6 +384,9 @@ static DWORD called_indices(void *self, DWORD slot, const char *name, const char
 
 static DWORD called_texture(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a) {
     const Texture *texture = self;
+    if (quiet && slot == 2) {
+        releases++;
+    }
     traced("texture ", texture->number, name, kinds, a);
     if (slot == 17) { /* GetLevelDesc(level, desc) */
         DWORD *to = (DWORD *)a[1];
@@ -482,14 +521,116 @@ static void many(DWORD count) {
     for (i = 0; i < count; i++) {
         METHOD(sprite, 9, DRAW)(sprite, &textures[(i / 3000) % 2], NULL, NULL, NULL, i);
     }
-    quiet = 0;
+    releases = 0;
     plain("Flush", 10);
+    quiet = 0;
+    put("released ");
+    put_hex(releases);
+    put("\r\n");
+}
+
+static void created(void) {
+    said("Create", D3DXCreateSprite(&device, &sprite));
+    begin(0x10);
+    draw(&textures[0], NULL, NULL, NULL, 0xFFFFFFFFu);
+    plain("End", 11);
+    plain("Release", 2);
+}
+
+/* 重なりの順を見る。色が何番目の Draw かを表す。 */
+static void mixed(DWORD flags, DWORD count) {
+    static const DWORD depth[5] = {0x3F000000u, 0x3E800000u, 0x3F400000u, 0x3E800000u, 0x3F000000u};
+    static const DWORD which[7] = {1, 0, 1, 0, 0, 1, 1};
+    DWORD i;
+    put("mixed ");
+    put_hex(count);
+    put("\r\n");
+    begin(flags);
+    for (i = 0; i < count; i++) {
+        DWORD at[3] = {F10, F20, 0};
+        at[2] = depth[i % 5];
+        draw(&textures[which[i % 7]], NULL, NULL, at, i);
+    }
+    colors_only = 1;
+    plain("Flush", 10);
+    colors_only = 0;
+    plain("End", 11);
+}
+
+/* 深さの並べ替えが中心と位置と変換のどれを見るか。 */
+static void depths(DWORD flags) {
+    static const DWORD center_far[3] = {F0, F0, 0x3E99999Au};     /* 0.3 */
+    static const DWORD center_near[3] = {F0, F0, 0xBDCCCCCDu};    /* -0.1 */
+    static const DWORD at_a[3] = {F10, F20, 0x3E4CCCCDu};         /* 0.2 */
+    static const DWORD at_b[3] = {F10, F20, 0x3EE66666u};         /* 0.45 */
+    begin(flags);
+    draw(&textures[0], NULL, center_far, at_a, 1);
+    draw(&textures[0], NULL, NULL, at_b, 2);
+    draw(&textures[0], NULL, center_near, at_b, 3);
+    draw(&textures[0], NULL, center_far, at_b, 4);
+    colors_only = 1;
+    plain("Flush", 10);
+    colors_only = 0;
+    plain("End", 11);
+}
+
+static void one(DWORD flags) {
+    begin(flags);
+    draw(&textures[0], rect, center, position, 0xFFFFFFFFu);
+    draw(&textures[1], NULL, NULL, NULL, 0xFFFFFFFFu);
+    draw(&textures[1], NULL, center, nearer, 0xFFFFFFFFu);
+    plain("End", 11);
+}
+
+#define M1 0xBF800000u
+#define F3 0x40400000u
+#define P6 0x3F19999Au  /* 0.6 */
+#define M6 0xBF19999Au
+#define P8 0x3F4CCCCDu  /* 0.8 */
+#define M8 0xBF4CCCCDu
+#define X100 0x42C8999Au /* 100.3 */
+#define Y50 0x424ACCCDu  /* 50.7 */
+static const DWORD identity[16] = {F1, 0, 0, 0, 0, F1, 0, 0, 0, 0, F1, 0, 0, 0, 0, F1};
+static const DWORD stretched[16] = {F2, 0, 0, 0, 0, F4, 0, 0, 0, 0, F1, 0, F10, F20, 0, F1};
+static const DWORD turned[16] = {P8, P6, 0, 0, M6, P8, 0, 0, 0, 0, F1, 0, X100, Y50, 0, F1};
+static const DWORD doubled[16] = {F1, 0, 0, 0, 0, F1, 0, 0, 0, 0, F1, 0, 0, 0, 0, F2};
+static const DWORD tripled[16] = {F1, 0, 0, 0, 0, F1, 0, 0, 0, 0, F1, 0, 0, 0, 0, F3};
+static const DWORD receding[16] = {F1, 0, 0, 0x3A83126Fu, 0, F1, 0, 0x3B03126Fu, 0, 0, F1, 0, 0, 0, 0, F1};
+static const DWORD flipped[16] = {F1, 0, 0, 0, 0, F1, 0, 0, 0, 0, M1, 0, 0, 0, F1, F1};
+static const DWORD placed[16] = {0x3FCCCCCDu, 0x3F99999Au, 0, 0, 0xBFE66666u, 0x4019999Au, 0, 0,
+                                 0, 0, F1, 0, F10, F20, F5, F1};     /* z 回転と (2, 3) 倍 */
+static const DWORD looking[16] = {P6, 0, P8, 0, 0, F1, 0, 0, M8, 0, P6, 0, F2, F4, F10, F1}; /* y 回転 */
+static const DWORD tilted[16] = {F1, 0, 0, 0, 0, P8, P6, 0, 0, M6, P8, 0, 0, 0, 0, F1};      /* x 回転 */
+
+static void transforms(void) {
+    static const DWORD *const each[] = {turned, doubled, tripled, receding};
+    DWORD i;
+    for (i = 0; i < 4; i++) {
+        said("SetTransform", METHOD(sprite, 5, WITH)(sprite, each[i]));
+        one(0x10);
+    }
+    said("SetTransform", METHOD(sprite, 5, WITH)(sprite, turned));
+    one(0x14);
+    said("SetTransform", METHOD(sprite, 5, WITH)(sprite, flipped));
+    depths(0x40);
+    depths(0x80);
+    said("SetTransform", METHOD(sprite, 5, WITH)(sprite, identity));
+    depths(0x40);
+    depths(0x80);
+}
+
+static void world_view(const char *name, DWORD slot, const DWORD *world, const DWORD *view) {
+    said(name, METHOD(sprite, slot, WORLD)(sprite, world, view));
+    one(0x10);
+    one(0x14);
+    one(0x18);
+    one(0x1C);
+    depths(0x40);
+    depths(0x54);
 }
 
 static void run(void) {
-    static const DWORD flags[] = {0x00, 0x10, 0x30, 0x50, 0x90, 0x11, 0x12, 0x13, 0x14, 0x18, 0x1C, 0x110};
-    static const DWORD stretched[16] = {F2, 0, 0, 0, 0, F4, 0, 0, 0, 0, F1, 0, F10, F20, 0, F1};
-    static const DWORD identity[16] = {F1, 0, 0, 0, 0, F1, 0, 0, 0, 0, F1, 0, 0, 0, 0, F1};
+    static const DWORD flags[] = {0x00, 0x10, 0x30, 0x50, 0x90, 0x11, 0x12, 0x13, 0x14, 0x110};
     DWORD got[16];
     void *held = NULL;
     DWORD i;
@@ -511,6 +652,24 @@ static void run(void) {
     begin(0x10);
     draw(NULL, NULL, NULL, NULL, 0xFFFFFFFFu);
     plain("End with nothing", 11);
+    begin(0x10);
+    draw(&textures[0], NULL, NULL, NULL, 1);
+    plain("Flush", 10);
+    draw(&textures[0], NULL, NULL, NULL, 2);
+    plain("Flush", 10);
+    plain("Flush again", 10);
+    plain("End", 11);
+    mixed(0x30, 7);
+    mixed(0x50, 7);
+    mixed(0x90, 7);
+    mixed(0x70, 7);
+    mixed(0xB0, 7);
+    mixed(0xD0, 7);
+    mixed(0x50, 40);
+    mixed(0x90, 40);
+    mixed(0x30, 40);
+    depths(0x40);
+    depths(0x80);
     said("SetTransform", METHOD(sprite, 5, WITH)(sprite, stretched));
     said("GetTransform", METHOD(sprite, 4, OUT_OF)(sprite, got));
     words("transform", got, 16);
@@ -519,10 +678,23 @@ static void run(void) {
     said("SetTransform", METHOD(sprite, 5, WITH)(sprite, identity));
     draw(&textures[0], rect, center, position, 0xFFFFFFFFu);
     plain("End", 11);
-    said("SetWorldViewLH", METHOD(sprite, 7, WORLD)(sprite, stretched, identity));
-    sorted(0x1C);
-    said("SetWorldViewRH", METHOD(sprite, 6, WORLD)(sprite, identity, stretched));
-    sorted(0x18);
+    transforms();
+    world_view("SetWorldViewLH", 7, identity, identity);
+    world_view("SetWorldViewRH", 6, identity, identity);
+    world_view("SetWorldViewLH", 7, stretched, identity);
+    world_view("SetWorldViewRH", 6, identity, stretched);
+    world_view("SetWorldViewLH", 7, placed, identity);
+    world_view("SetWorldViewLH", 7, identity, looking);
+    world_view("SetWorldViewLH", 7, placed, looking);
+    world_view("SetWorldViewRH", 6, placed, tilted);
+    world_view("SetWorldViewLH", 7, identity, flipped);
+    said("SetWorldViewLH", METHOD(sprite, 7, WORLD)(sprite, placed, looking));
+    said("SetTransform", METHOD(sprite, 5, WITH)(sprite, turned));
+    one(0x18);
+    one(0x10);
+    said("SetTransform", METHOD(sprite, 5, WITH)(sprite, identity));
+    said("SetWorldViewLH", METHOD(sprite, 7, WORLD)(sprite, NULL, NULL));
+    one(0x18);
     plain("OnLostDevice", 12);
     plain("OnResetDevice", 13);
     sorted(0x10);
@@ -535,18 +707,22 @@ static void run(void) {
     many(1);
     plain("End", 11);
     begin(0x10);
+    four_draws();
     plain("OnLostDevice begun", 12);
     said("Draw after lost", METHOD(sprite, 9, DRAW)(sprite, &textures[0], NULL, NULL, NULL, 0xFFFFFFFFu));
     plain("End", 11);
     plain("OnResetDevice", 13);
+    sorted(0x10);
     plain("AddRef", 1);
     plain("Release", 2);
+    begin(0x10);
+    four_draws();
     plain("Release begun", 2);
 }
 
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    for (page = 0; page < 2; page++) {
+    for (page = 0; page < 5; page++) {
         put("page ");
         put_hex(page);
         put("\r\n");
@@ -554,7 +730,11 @@ void entry(void) {
         block_made = 0;
         index_made = 0;
         sprite = NULL;
-        run();
+        if (page == 0) {
+            run();
+        } else {
+            created();
+        }
     }
     put("d3dxsprite: end\r\n");
     ExitProcess(42);
