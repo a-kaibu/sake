@@ -15183,3 +15183,9 @@ name = "gdipnf"
 about = "整数でない位置に色の行列や変換を組み合わせて描く"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "gdipnp"
+about = "平行四辺形に絵を描く"
+golden = true
+codepage = 1252
