@@ -16,7 +16,9 @@ use crate::cases::User32Case;
 use crate::child::shift::WM_CHILDACTIVATE;
 use crate::child::{self, Drawing};
 use crate::family::{self, Family};
-use crate::place::shifted;
+use sake_user32_core::offscreen::delta;
+use sake_user32_core::rects::offset;
+use crate::Point;
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::{Hwnd, User};
 
@@ -71,7 +73,7 @@ pub(crate) fn moved(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd, 
     if let Some(window) = user.windows.get_mut(hwnd) {
         window.family = Family::Child { parent, id };
     }
-    user.place(surfaces, hwnd, shifted(rect, dx, dy), shifted(client, dx, dy)).ok_or(state("付け替えた子を置けない"))
+    user.place(surfaces, hwnd, offset(rect, Point { x: dx, y: dy }), offset(client, Point { x: dx, y: dy })).ok_or(state("付け替えた子を置けない"))
 }
 
 /// SetParent。
@@ -115,7 +117,7 @@ pub(crate) fn set_parent(ctx: &mut Ctx<'_, '_, User>, (child, parent): (Hwnd, Hw
     let mut after = before;
     if parent != old {
         let origin = family::origin(user, Family::Child { parent, id }).ok_or(state("次の親が無い"))?;
-        after.rect = shifted(before.rect, origin.x.wrapping_add(x).wrapping_sub(before.rect.left), origin.y.wrapping_add(y).wrapping_sub(before.rect.top));
+        after.rect = offset(before.rect, delta(before.rect, Point { x: origin.x.wrapping_add(x), y: origin.y.wrapping_add(y) }));
         steps.extend([Step::Effect(Effect::Reparent { hwnd: child, parent }), place(WM_WINDOWPOSCHANGED, [x, y, width, height], MOVED_FLAGS)]);
     }
     if visible {

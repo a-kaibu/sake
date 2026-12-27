@@ -13,6 +13,7 @@
 //!
 //! 値は番地の幅で持つ: x64 の C の実行時は、作りかけの印に幅いっぱいの -1 を置く (guest/x64fls.golden)。
 
+use sake::win::portable::CodeAt;
 use sake::end::End;
 use sake::win::api::{unsupported, Api, FALSE, TRUE, api};
 use sake::win::cases::Kernel32Case;
@@ -30,7 +31,7 @@ use sake::win::kernel32::fls::{cleanups, listed};
 
 /// ファイバーごとの記憶域の関数。
 pub static APIS: [Api; 5] = [
-    api!(Kernel32, "FlsAlloc", fls_alloc),
+    api!(Kernel32, "FlsAlloc", portable fls_alloc),
     api!(Kernel32, "FlsGetValue", fls_get_value),
     api!(Kernel32, "FlsGetValue2", fls_get_value2),
     api!(Kernel32, "FlsSetValue", fls_set_value),
@@ -43,7 +44,8 @@ const OUT_OF_INDEXES: u32 = 0xFFFF_FFFF;
 /// # 契約
 /// - 拒む: 番号が上限に着いた後に小さい空きがある (Windows で測っていない) なら `End`、最後のエラーを書けなければ `End`
 /// - 後: 使っている最も大きい番号の次 (無ければ 1) を使うことにして返す。上限を超えれば NOT_ENOUGH_MEMORY で FLS_OUT_OF_INDEXES。最後のエラーは成功なら変えない @test(sake::guests flsorder::the_default_host_matches_windows) @test(sake::guests fls::the_default_host_matches_windows)
-fn fls_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (callback,): (Va,)) -> Result<Reply, End> {
+fn fls_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (callback,): (CodeAt,)) -> Result<Reply, End> {
+    let callback = callback.at();
     match ctx.dll_mut().fls.alloc(callback.get()) {
         Ok(index) => Ok(Reply::Return(index.get())),
         Err(Exhausted::ReuseAfterTop) => Err(unsupported("FlsAlloc", Kernel32Case::FlsReuseAfterTop)),

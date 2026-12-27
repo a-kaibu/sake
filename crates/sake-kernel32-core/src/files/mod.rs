@@ -9,6 +9,7 @@ pub mod fullpath;
 pub mod hfile;
 pub mod inifile;
 pub mod name;
+pub mod names;
 pub mod open;
 pub mod opening;
 pub mod overlapped;

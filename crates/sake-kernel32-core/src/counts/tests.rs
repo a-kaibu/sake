@@ -1,18 +1,12 @@
 use proptest::prelude::*;
 
-use super::{Common, Decimal, Pcm, Stamp, Twice, Bit, Allowance, Halves16, Halves32, Numbered, RoundDown, RoundUp, Since, Tally, Without};
+use super::{Common, Pcm, Stamp, Twice, Bit, Allowance, Halves16, Halves32, Numbered, RoundDown, RoundUp, Since, Tally, Without};
 
 proptest! {
     #[test]
     fn a_second_of_sound_has_every_sample(rate: u32, channels: u16, sample_bytes: u16) {
         let exact = u128::from(rate).saturating_mul(u128::from(channels)).saturating_mul(u128::from(sample_bytes));
         prop_assert_eq!(u128::from(Pcm { rate, channels, sample_bytes }.bytes_per_second()), exact.min(u128::from(u32::MAX)));
-    }
-
-    #[test]
-    fn digits_read_as_a_wrapping_number(number: u32) {
-        let read = number.to_string().bytes().fold(0, |value, digit| Decimal { value, digit }.read());
-        prop_assert_eq!(read, number);
     }
 
     #[test]

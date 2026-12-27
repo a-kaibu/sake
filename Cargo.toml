@@ -97,6 +97,7 @@ sake-prof = { path = "crates/sake-prof" }
 sake-quartz = { path = "crates/sake-quartz" }
 sake-quartz-core = { path = "crates/sake-quartz-core" }
 sake-raster = { path = "crates/sake-raster" }
+sake-run = { path = "crates/sake-run" }
 sake-runner = { path = "crates/sake-runner" }
 sake-save = { path = "crates/sake-save" }
 sake-save-macros = { path = "crates/sake-save-macros" }
@@ -173,9 +174,9 @@ rsa = { version = "0.9", default-features = false, features = ["hazmat", "u64_di
 num-integer = { version = "0.1", default-features = false }
 num-traits = { version = "0.2", default-features = false }
 num-bigint-dig = { version = "0.8", default-features = false }
-p256 = { version = "0.13", default-features = false, features = ["ecdsa"] }
-p384 = { version = "0.13", default-features = false, features = ["ecdsa"] }
-p521 = { version = "0.13", default-features = false, features = ["ecdsa"] }
+p256 = { version = "0.13", default-features = false, features = ["ecdh", "ecdsa"] }
+p384 = { version = "0.13", default-features = false, features = ["ecdh", "ecdsa"] }
+p521 = { version = "0.13", default-features = false, features = ["ecdh", "ecdsa"] }
 sha2 = { version = "0.10", default-features = false }
 md-5 = { version = "0.10", default-features = false }
 # baseline コンパイラの Wasm の符号化と、試験での検証・実行。

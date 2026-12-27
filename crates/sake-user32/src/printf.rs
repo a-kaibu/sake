@@ -23,7 +23,7 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage::{ansi, cp932::{Invalid, is_lead}, widen};
 use crate::{Encoding, User};
-use sake::win::printf::{Kind, NO_PRECISION, Piece, Size, Spec, piece};
+use sake_user32_core::printf::{Kind, NO_PRECISION, Piece, Size, Spec, piece};
 use sake::win::{Env, state};
 use sake::win::api::At;
 use kome::ProcessId;

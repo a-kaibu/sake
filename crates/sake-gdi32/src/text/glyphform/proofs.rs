@@ -1,6 +1,6 @@
 //! 字の形の純な関数の証明。
 
-use super::{Ppem, Shade, clamped, covered, is_measured, packed, pixels, sampled, smear};
+use super::{Ppem, Shade, clamped, covered, is_measured, packed, sampled, smear};
 
 /// 任意の形。
 fn shade() -> Shade {
@@ -61,17 +61,6 @@ fn gdi_form_covered() {
     assert!(center(start) >= low && center(start - 1) < low);
     assert!(center(end) > high);
     assert!(end == start + 1 || center(end - 1) <= high);
-}
-
-/// 任意の 32 ビットの標本の範囲と 1・2・4・8 の標本の数で、画素の範囲が標本の範囲を含む最も狭いものであること。
-#[kani::proof]
-#[kani::unwind(1)]
-fn gdi_form_pixels() {
-    let (start, end) = (i64::from(kani::any::<i32>()), i64::from(kani::any::<i32>()));
-    let samples = shade().samples();
-    let (left, right) = pixels((start, end), samples);
-    assert!(left * samples <= start && start < (left + 1) * samples);
-    assert!((right - 1) * samples < end && end <= right * samples);
 }
 
 /// 任意の 32 ビットの空でない二つの範囲で、答えが箱の中の空でない範囲で、箱の中の灯りは変えないこと。
