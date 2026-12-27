@@ -21,12 +21,13 @@ pub(crate) fn fresh() -> Context {
 #[kani::proof]
 #[kani::unwind(33)]
 fn gl_first_error() {
-    let any = || match kani::any::<u8>() % 5 {
+    let any = || match kani::any::<u8>() % 6 {
         0 => GlError::InvalidEnum,
         1 => GlError::InvalidValue,
         2 => GlError::InvalidOperation,
         3 => GlError::StackOverflow,
-        _ => GlError::StackUnderflow,
+        4 => GlError::StackUnderflow,
+        _ => GlError::OutOfMemory,
     };
     let (first, second) = (any(), any());
     let mut context = fresh();
