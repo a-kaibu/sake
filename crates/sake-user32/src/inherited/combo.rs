@@ -79,7 +79,7 @@ pub struct Combo {
 /// - 後: 上の列 @test(sake::guests qlieconf6::the_default_host_matches_windows) @test(sake::guests combotitle::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Holder, u32) -> Result<Reply, End>)]
 fn themed_nccreate(ctx: &mut Ctx<'_, '_, User>, holder: Holder, lparam: u32) -> Result<Reply, End> {
-    let style = match crate::createstyle::read(ctx, lparam)? {
+    let style = match crate::controls::create_style(ctx, lparam)? {
         Ok(style) => style,
         Err(reply) => return Ok(reply),
     };

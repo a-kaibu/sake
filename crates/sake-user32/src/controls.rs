@@ -1,6 +1,8 @@
-//! comctl32 の帯が使う画面の書体 (Segoe UI の 9 ポイント) と、その文字の寸法。
+//! comctl32 の帯が user32 に頼むもの: 画面の書体 (Segoe UI の 9 ポイント) とその文字の寸法、CREATESTRUCT の様式。
 
 use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use sake_gdi32::Hgdi;
 
@@ -37,4 +39,12 @@ pub fn delete(ctx: &mut Ctx<'_, '_, User>, font: Hgdi) {
 /// - 失敗: 変えうる ctx — 測る DC を作った後で止まる
 pub fn size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, font: Hgdi, bytes: &[u8]) -> Result<(i32, i32), End> {
     crate::msgbox::measured(ctx, font, |ctx, dc| needs::text_extent(ctx, api, dc.0, bytes))
+}
+
+/// CREATESTRUCT `structure` の様式 (32 ビット)。
+///
+/// # 契約
+/// - 後: 様式。読めなければ access violation の答え @test(sake::guests toolbar::the_default_host_matches_windows) @test(sake::guests qlieconf6::the_default_host_matches_windows)
+pub fn create_style(ctx: &mut Ctx<'_, '_, User>, structure: u32) -> Result<Result<u32, Reply>, End> {
+    Ok(ctx.read_or_raise::<[u32; 12]>(Va::new(structure))?.map(|[_, _, _, _, _, _, _, _, style, _, _, _]| style))
 }

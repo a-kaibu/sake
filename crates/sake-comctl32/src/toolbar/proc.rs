@@ -53,7 +53,7 @@ pub(crate) fn toolbar_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wpar
         WM_NCCALCSIZE => buttons::frame(ctx, window, pointer),
         WM_NCDESTROY => {
             if let Some(bar) = ctx.dll_mut().toolbars.remove(&window) {
-                sake_user32::barfont::delete(&mut ctx.on::<User>(), sake_gdi32::Hgdi(bar.font));
+                sake_user32::controls::delete(&mut ctx.on::<User>(), sake_gdi32::Hgdi(bar.font));
             }
             Ok(Reply::Return(0))
         }

@@ -17,7 +17,7 @@ const LIMIT: usize = 0x7FFF;
 /// - 後: 状態を覚え、親の知らせが戻ったら大きさを決めて 0 @test(sake::guests toolbar::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 書体を作った後で止まる
 pub(super) fn create(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, structure: u32) -> Result<Reply, End> {
-    let style = match sake_user32::createstyle::read(&mut ctx.on::<User>(), structure)? {
+    let style = match sake_user32::controls::create_style(&mut ctx.on::<User>(), structure)? {
         Ok(style) => style,
         Err(reply) => return Ok(reply),
     };
@@ -28,7 +28,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, structure: u32)
     let sake_user32::Family::Child { parent, .. } = window.family else {
         return Err(unsupported(API, Comctl32Case::ToolbarWindow));
     };
-    let font = sake_user32::barfont::create(&mut ctx.on::<User>())?;
+    let font = sake_user32::controls::create(&mut ctx.on::<User>())?;
     let state = Toolbar { version6, ..Toolbar::default() };
     ctx.dll_mut().toolbars.insert(hwnd, Bar { state, font: font.0 });
     user32(ctx, "SendMessageW", vec![parent.0, super::proc::NOTIFY_FORMAT, hwnd, super::proc::NOTIFY_QUERY], Stage::Notified(hwnd))
@@ -115,7 +115,7 @@ fn label(ctx: &mut Ctx<'_, '_, Comctl32>, font: Hgdi, string: u32) -> Result<Res
         Err(reply) => return Ok(Err(reply)),
     };
     let text = codepage::ansi(units.units(), ctx.core().code_page).ok_or(unsupported(API, Comctl32Case::ToolbarMessage))?;
-    let (width, height) = sake_user32::barfont::size(&mut ctx.on::<User>(), API, font, &text)?;
+    let (width, height) = sake_user32::controls::size(&mut ctx.on::<User>(), API, font, &text)?;
     Ok(Ok(Label { text, size: sake_geom::Size { width, height } }))
 }
 
