@@ -10,6 +10,8 @@ description = "アクセシビリティ (AT-SPI) のバスと、その登録先"
 [dependencies]
 sake-dbus.workspace = true
 sake-num.workspace = true
+sake-ordered.workspace = true
+sake-scene.workspace = true
 
 [lints]
 workspace = true

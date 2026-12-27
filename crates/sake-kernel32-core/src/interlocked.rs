@@ -7,6 +7,7 @@
 //! 命令なので、読めない番地でも、比べて違うときでも、触れられなければ書くアクセス違反 (guest/intercmp.golden)。
 //! `InitializeSListHead` は頭の 8 バイトを 0 にする (guest/sysmisc.golden の slist.*)。
 
+pub mod slist;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

@@ -61,7 +61,7 @@ impl<S: Store> Files<S> {
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
     /// - 後: 木の中のものならその `stat`、パイプなら入っている量、外の口ならその番号 @test(every_case_answers_as_macos_did)
     pub fn stat_open(&self, fd: i32) -> Answer<Shown> {
-        match self.table.description(fd)?.target {
+        match self.table.located(fd)?.target {
             Target::Node(id) | Target::Fifo { node: id, .. } => Ok(Shown::Node(self.show(id)?)),
             Target::PipeRead(id) | Target::PipeWrite(id) => self.table.pipe_state(id),
             Target::Outside(outside) => Ok(Shown::Outside(outside)),
@@ -78,7 +78,7 @@ impl<S: Store> Files<S> {
     /// - 失敗: 何も変えない @test(a_refused_call_changes_nothing)
     #[flux_rs::spec(fn(&mut Self, i32, core::ops::RangeFrom<i32>, bool) -> Result<i32, Failure>)]
     pub fn duplicate(&mut self, fd: i32, core::ops::RangeFrom { start: from }: core::ops::RangeFrom<i32>, close_on_exec: bool) -> Answer<i32> {
-        self.table.description(fd)?;
+        self.table.located(fd)?;
         if !self.table.is_number(from) {
             return Err(Refusal::Invalid.into());
         }
@@ -95,7 +95,7 @@ impl<S: Store> Files<S> {
     /// - 失敗: 変えうる self.store, self.table, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
     #[flux_rs::spec(fn(&mut Self, i32, Onto) -> Result<(), Failure>)]
     pub fn duplicate_to(&mut self, fd: i32, Onto(to): Onto) -> Answer<()> {
-        self.table.description(fd)?;
+        self.table.located(fd)?;
         if !self.table.is_number(to) {
             return Err(Refusal::BadDescriptor.into());
         }

@@ -1637,8 +1637,11 @@ name = "sake-shell32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-comctl32-core",
+ "sake-core",
  "sake-num",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1738,11 +1741,13 @@ dependencies = [
  "sake-gdi32-core",
  "sake-geom",
  "sake-input-core",
+ "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-tablegen",
+ "sake-win64",
  "sake-winapi",
 ]
 

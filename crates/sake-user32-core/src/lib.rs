@@ -32,6 +32,7 @@ pub mod memo;
 pub mod menutemplate;
 pub mod mapping;
 pub mod menubar;
+pub mod message;
 pub mod minmax;
 pub mod flash;
 pub mod frames;

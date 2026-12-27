@@ -45,7 +45,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Range::Start => Tuning::Animate(true),
             Range::Stop => Tuning::Animate(false),
             // (ほかの番号の形は測っていない)
-            Range::SetStyle => Tuning::Style(LevelStyle::from_number(word).ok_or_else(argument)?),
+            Range::SetStyle => match Self::kind(messaging, this)? {
+                Kind::Bar { .. } if word <= 1 => Tuning::Spinning(word == 1),
+                Kind::Bar { .. } => return Err(argument()),
+                Kind::View | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Level { .. } => Tuning::Style(LevelStyle::from_number(word).ok_or_else(argument)?),
+            },
             Range::Whole | Range::Ticks | Range::IsIndeterminate | Range::Style => {
                 return match (method, Self::kind(messaging, this)?) {
                     // (`int` の戻り値は下の 32 ビット)
@@ -54,6 +58,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                     (Range::IsIndeterminate, Kind::Bar { bar, .. }) => Ok(u64::from(bar.indeterminate)),
                     (Range::Whole, Kind::Level { level }) => Ok(u64::from(level.value.whole().ok_or_else(argument)?.cast_unsigned())),
                     (Range::Style, Kind::Level { level }) => Ok(level.style.number()),
+                    (Range::Style, Kind::Bar { bar, .. }) => Ok(u64::from(bar.spinning)),
                     _ => Err(receiver()),
                 };
             }
