@@ -2986,6 +2986,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "credorder"
+about = "CredEnumerateW の並びと、対象の名前の形ごとの同じ・別を確かめるゲスト (`guest/credorder.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "shfolder"
 about = "特別なフォルダーの ITEMIDLIST (SHGetSpecialFolderLocation・SHGetPathFromIDListA) を確かめるゲスト (`guest/shfolder.c`)。"
 golden = true
@@ -13100,3 +13106,9 @@ about = "隠れた SysListView32 の行の高さ、文字の矩形と点の当�
 golden = true
 behaviors = "none"
 exit = 42
+
+[[guest]]
+name = "gl2multi"
+about = "OpenGL 2.x の複数のテクスチャを確かめるゲスト (`guest/gl2multi.c`)。"
+golden = true
+compat = true

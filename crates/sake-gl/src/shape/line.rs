@@ -79,6 +79,7 @@ impl Painter<'_> {
     /// - 後: glClipPlane の面で切ってから、塗り方と状態で決まる道の線 @test(sake-gl shape::tests::lines_take_their_course)
     #[flux_rs::spec(fn(&mut Self, [Corner; 2], bool, f32))]
     pub(super) fn segment(&mut self, ends: [Corner; 2], fresh: bool, lift: f32) {
+        self.lay_along(&ends);
         let Some(cut) = within_planes(ends) else { return };
         if self.is_threaded() {
             let (scales, [_, last]) = (self.scales(), ends);
@@ -132,6 +133,7 @@ impl Painter<'_> {
     /// - 後: 奥行きの同じ一色の細い線は切らずに、他は見える範囲で切って、[`Stroke`] の画素を描く。横切る向きに隠れた画素も、色と破線を進める @test(sake-gl shape::tests::hidden_pixels_move_the_line_forward) @test(sake-gl shape::tests::lines_take_their_course) @test(sake-gl shape::tests::slanted_shapes_change_their_depth)
     #[flux_rs::spec(fn(&mut Self, [Corner; 2], f32, Rounding))]
     pub(super) fn stroke(&mut self, ends: [Corner; 2], lift: f32, plain: Rounding) {
+        self.lay_along(&ends);
         let ([from, to], thick) = (ends, self.thick());
         let mixed = from.color != to.color;
         let ([left, top, near, w], [_, _, far, v]) = (from.clip, to.clip);
