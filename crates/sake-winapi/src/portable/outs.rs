@@ -8,6 +8,9 @@ use super::{Class, Lost, Portable};
 use crate::args::FromArg;
 use crate::word::Word;
 
+#[cfg(test)]
+mod tests;
+
 /// 書き戻し先に書くバイト (プログラムの番地の幅)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Encoded {
@@ -65,6 +68,19 @@ macro_rules! out_types {
                     Word::Narrow => Encoded::Narrow(value.to_le_bytes()),
                     Word::Wide => Encoded::Wide(widen_word(Kind::$kind, value).to_le_bytes()),
                 }
+            }
+        }
+
+        impl $name {
+            /// 番地の幅の値 `value` を書くときのバイト。32 ビットのプログラムへは下の 32 ビットに収まる値だけを書ける。
+            ///
+            /// # 契約
+            /// - 拒む: 32 ビットのプログラムへ収まらない値なら [`Lost`] @test(a_long_word_keeps_its_width)
+            pub fn encoded_long(self, value: u64) -> Result<Encoded, Lost> {
+                Ok(match self.width {
+                    Word::Narrow => Encoded::Narrow(Class::Address.word(value)?.to_le_bytes()),
+                    Word::Wide => Encoded::Wide(value.to_le_bytes()),
+                })
             }
         }
 

@@ -143,8 +143,7 @@ impl<E, M> Translator<E, M> {
                     break Ran { exit: Exit::Fault(fault), steps };
                 }
                 Code::Trap => {
-                    let (kind, value) = called.trap;
-                    let trap = trap_from(kind, value).ok_or(Broken::Trap(kind, value))?;
+                    let trap = trap_from(called.trap).ok_or(Broken::Trap(called.trap))?;
                     break Ran { exit: Exit::Trap(trap), steps };
                 }
                 Code::Interpret => {

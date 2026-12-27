@@ -173,7 +173,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     ///
     /// `module` にその名前の入口が無いか、入口が尽きた。
     pub fn entry_address(&mut self, module: Dll, name: &'static str) -> Result<u32, End> {
-        let target = GateTarget::Api(self.win.core.leaves.entry(module, name).ok_or(state("求めた入口が葉の DLL に無い"))?);
+        let target = GateTarget::procedure(self.win.core.leaves.entry(module, name).ok_or(state("求めた入口が葉の DLL に無い"))?, self.win.is_wide());
         self.win.gate_address(target).ok_or(End::Unsupported(Unsupported::TooManyImports))
     }
 

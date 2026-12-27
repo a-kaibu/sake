@@ -4,6 +4,7 @@
 
 use sake_ordered::BTreeMap;
 
+mod combo;
 mod controls;
 mod operate;
 mod outcomes;
@@ -12,6 +13,7 @@ mod tabs;
 mod tuning;
 mod windows;
 
+pub use combo::{Choice, Combo, Offered};
 pub use controls::{Caret, Ink, Look, Sends, Style, Switch, Toggle, Wiring};
 pub use outcomes::{Click, Pressed, Refused};
 pub use tabs::{Placing, TabItem};
@@ -44,6 +46,13 @@ pub enum Kind {
     Scroll {
         /// `borderType`。
         border: u64,
+    },
+    /// `NSComboBox`。
+    Combo {
+        /// 中身。
+        list: Combo,
+        /// 押したときに送る相手とセレクタ。
+        wiring: Wiring,
     },
     /// `NSTextField`。
     Field {
@@ -196,6 +205,11 @@ impl Screen {
     /// # 契約
     /// - 後: 打っている欄は全体が選ばれる @test(sake-mac-core appkit::views::tests::a_first_responder_selects_the_whole_field)
     pub fn assign(&mut self, at: u64, units: Vec<u16>) -> bool {
+        // (選ぶ欄は、入れた文字で選んでいる項目が変わらない)
+        if let Some(Kind::Combo { list, .. }) = self.views.get_mut(&at).map(|view| &mut view.kind) {
+            list.value = units;
+            return true;
+        }
         let editing = self.focus == Some(at);
         let Some(Kind::Field { value, caret, .. }) = self.views.get_mut(&at).map(|view| &mut view.kind) else { return false };
         *caret = if editing { Caret::All } else { Caret::after_setting(&units) };
@@ -237,7 +251,7 @@ impl Screen {
                 self.focus = None;
                 true
             }
-            Some(Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => false,
+            Some(Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => false,
         }
     }
 

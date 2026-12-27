@@ -3,6 +3,7 @@
 //! 数学関数は 64 ビットの仮数で求めた値を倍精度へ丸める。UCRT の関数の答えとの差は倍精度の最後のビットまでで、使う側
 //! (X3DAudio) は答えを単精度へ丸める。
 
+use sake_cpu::Operands;
 use core::ops::{Add, Mul};
 
 use sake_cpu::alu::low32;
@@ -131,7 +132,7 @@ macro_rules! double_operator {
         impl $trait for Double {
             type Output = Double;
             fn $method(self, other: Double) -> Double {
-                let result = sse::float(Float::$op, Size::Double, self.bits, other.bits, self.floats.mode);
+                let result = sse::float(Float::$op, Size::Double, Operands { a: self.bits, b: other.bits }, self.floats.mode);
                 Double::kept(result, self.raised.with(other.raised), self.floats)
             }
         }

@@ -218,11 +218,10 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, 
         props: Vec::new(),
         family: Family::Child { parent, id },
         children: Vec::new(),
-        role: Role::Guest,
     };
     ctx.parts().1.deeds.mark(sake::win::companions::Deed::Window);
     let (user, surfaces, _) = super::needs::surfaces(ctx);
-    user.open(surfaces, hwnd, window);
+    user.open(surfaces, hwnd, window, Role::Guest);
     // 木から外した親の下では、番号を取ったウィンドウへ WM_NCDESTROY だけが届く (Windows 実機 guest/destroynest.golden の `t/tz/create t`)。
     if freeing {
         ctx.set_last_error(WinError::INVALID_PARAMETER)?;

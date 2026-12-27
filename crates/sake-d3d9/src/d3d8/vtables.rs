@@ -17,7 +17,8 @@ use super::cursor::{get_front_buffer, set_cursor_position, set_cursor_properties
 use super::device::{create_device, get_creation_parameters, get_device_caps, get_direct3d, get_display_mode};
 use super::factory::{check_depth_stencil_match, check_device_format, check_device_multi_sample_type, check_device_type, enum_adapter_modes, get_adapter_caps, get_adapter_count, get_adapter_display_mode, get_adapter_identifier, get_adapter_mode_count, get_adapter_monitor, register_software_device};
 use super::draw::{draw_indexed_primitive, draw_indexed_primitive_up, draw_primitive, draw_primitive_up};
-use super::fixed::{get_clip_plane, get_clip_status, get_current_texture_palette, get_light, get_light_enable, get_material, get_palette_entries, get_transform, get_viewport, light_enable, multiply_transform, set_clip_plane, set_clip_status, set_current_texture_palette, set_light, set_material, set_palette_entries, set_transform, set_viewport};
+use super::fixed::devices;
+use sake_d3d9_core::d3d8::fixed as calls;
 use super::misc::{
     delete_patch, draw_rect_patch, draw_tri_patch, get_available_texture_mem, get_gamma_ramp, get_info, get_raster_status, resource_manager_discard_bytes, set_gamma_ramp, validate_device,
 };

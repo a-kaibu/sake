@@ -139,10 +139,10 @@ impl LazyOp<Width> {
     /// # 契約
     /// - 後: `prior` の defines の外のビットと、sake-x64 の alu (add・sub・logic、引数は幅に切る) の状態フラグの defines のビットを合わせた値 @test(x64_blocks_and_their_rewrites_match_the_reference)
     #[must_use]
-    pub const fn apply(self, a: u64, b: u64, prior: u32) -> u32 {
+    pub const fn apply(self, sake_isa::Operands { a, b }: sake_isa::Operands<u64>, prior: u32) -> u32 {
         let update = match self.kind {
-            LazyKind::Add => alu::add(self.width, alu::Operands { a, b }, false).1,
-            LazyKind::Sub => alu::sub(self.width, alu::Operands { a, b }, false).1,
+            LazyKind::Add => alu::add(self.width, sake_isa::Operands { a, b }, false).1,
+            LazyKind::Sub => alu::sub(self.width, sake_isa::Operands { a, b }, false).1,
             LazyKind::Logic => alu::logic(self.width, a).1,
         };
         let defined = update.within(self.defines()).apply(Flags::from_bits(prior)).bits();
@@ -186,7 +186,7 @@ impl LazyFlags for LazyOp<Width> {
     }
 
     fn flags(self, a: u64, b: u64, prior: u32) -> u32 {
-        self.apply(a, b, prior)
+        self.apply(sake_isa::Operands { a, b }, prior)
     }
 
     fn keeps_some(self) -> bool {
