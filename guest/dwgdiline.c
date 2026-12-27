@@ -3,11 +3,13 @@
  * 縦の倍率の組を変えて測る。
  *
  * - <書体> <大きさ> <画素の比> t<変換>: 行の寸法の hr と、行の数と、初めの行の高さと基線の語。
+ * - <書体> face <大きさ> <画素の比> t<変換>: 書体の実体の GetGdiCompatibleMetrics の hr と 10 語。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
 #include "dwlayout.h"
 
+typedef HRESULT(WINAPI *METRICFN)(void *self, DWORD em, DWORD pixels_per_dip, const DWORD *transform, unsigned short *metrics);
 typedef HRESULT(WINAPI *GDIFN)(void *self, const WCHAR *string, DWORD length, void *format, DWORD width, DWORD height, DWORD pixels_per_dip, const DWORD *transform, DWORD natural, void **layout);
 
 static const WCHAR TEXT[] = {'A', 'g'};
@@ -39,6 +41,23 @@ static void shown(const char *name, const WCHAR *family, DWORD size, DWORD pixel
     flush();
 }
 
+static void faced(const char *name, void *face, DWORD size, DWORD pixels, const DWORD *transform) {
+    unsigned short words[10] = {0};
+    DWORD j;
+    HRESULT hr = SLOT(face, 16, METRICFN)(face, size, pixels, transform, words);
+    add(name);
+    add(" face");
+    add_field(" ", size);
+    add_field(" ", pixels);
+    add_field(" t=", transform != NULL);
+    add(" hr=");
+    add_hex((DWORD)hr, 8);
+    for (j = 0; j < 10; j++) {
+        add_field(" ", words[j]);
+    }
+    flush();
+}
+
 void entry(void) {
     static const DWORD PIXELS[] = {0x3f800000u, 0x3fa00000u, 0x3fc00000u};
     static const DWORD SCALED[6] = {0x3fc00000u, 0, 0, 0x3fc00000u, 0, 0};
@@ -48,11 +67,20 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     begin_fonts("dwgdiline");
     for (f = 0; f < 3; f++) {
+        void *family = NULL, *font = NULL, *face = NULL;
+        DWORD index = MARK;
+        BOOL exists = FALSE;
+        SLOT(collection, 5, FINDFN)(collection, families[f], &index, &exists);
+        SLOT(collection, 4, ATFN)(collection, index, &family);
+        SLOT(family, 5, ATFN)(family, 0, &font);
+        SLOT(font, 13, OUTFN)(font, &face);
         for (i = 8; i <= 24; i++) {
             float size = (float)i;
             for (k = 0; k < COUNT(PIXELS); k++) {
                 shown(NAMES[f], families[f], *(DWORD *)&size, PIXELS[k], NULL);
                 shown(NAMES[f], families[f], *(DWORD *)&size, PIXELS[k], SCALED);
+                faced(NAMES[f], face, *(DWORD *)&size, PIXELS[k], NULL);
+                faced(NAMES[f], face, *(DWORD *)&size, PIXELS[k], SCALED);
             }
         }
     }
