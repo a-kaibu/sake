@@ -11,7 +11,7 @@ use super::held::{kind_at, referenced};
 use super::layout::spans::{Extent, Requested};
 use super::layout::state::{Compatible, Layout, Style};
 use super::object::Kind;
-use super::text::{given, read_items, taken};
+use super::text::{read_items, taken};
 use super::{Dwrite, real};
 use sake::end::End;
 use sake::guest::Va;
@@ -21,12 +21,36 @@ use sake::win::args::{Bool32, ComObject, DataLength, SingleBits};
 use sake::win::ctx::Ctx;
 use sake::win::series::{Method, methods};
 use sake::win::ole32::com::S_OK;
+use sake::win::step::Guest;
+use sake_dwrite_core::layout::calls::{Layouts, Table};
 
 mod names;
 mod ranges;
 
-pub(super) use names::{get_character_spacing, get_range_font_family_name, get_range_font_family_name_length, get_range_locale_name, get_range_locale_name_length, set_character_spacing, set_range_font_family_name, set_range_locale_name};
-pub(super) use ranges::{get_range_font_size, get_range_font_stretch, get_range_font_style, get_range_font_weight, get_range_strikethrough, get_range_underline, set_range_font_size, set_range_font_stretch, set_range_font_style, set_range_font_weight, set_range_strikethrough, set_range_underline};
+pub(super) use names::{set_character_spacing, set_range_font_family_name, set_range_locale_name};
+pub(super) use ranges::{set_range_font_size, set_range_font_stretch, set_range_font_style, set_range_font_weight, set_range_strikethrough, set_range_underline};
+
+impl Table for Dwrite {
+    fn layout(&self, this: ComObject) -> Option<&Layout> {
+        match self.objects.kind_ref(this.0)? {
+            Kind::Layout(layout) => Some(layout),
+            Kind::Factory(_) | Kind::Format(_) | Kind::Params(_) | Kind::Substitution | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
+        }
+    }
+
+    fn layout_mut(&mut self, this: ComObject) -> Option<&mut Layout> {
+        let Some(Kind::Layout(layout)) = self.objects.kind_mut(this.0) else { return None };
+        layout.measured = None;
+        Some(layout)
+    }
+}
+
+/// 方法に貸すオブジェクトの表と呼び出し元のメモリ。
+pub(super) fn layouts<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>) -> Layouts<'a> {
+    let process = ctx.process();
+    let (dwrite, _, _, env) = ctx.layers();
+    Layouts { table: dwrite, guest: Guest::new(env, process) }
+}
 
 /// レイアウト `this`。
 ///
@@ -131,75 +155,4 @@ pub(super) fn styled(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32
         Some(extent) => regripped(ctx, api, this, extent, change),
         None => Ok(taken(false)),
     }
-}
-
-/// 位置 `position` の書式の値と範囲を書く。
-///
-/// # 契約
-/// - 拒む: レイアウトでないポインタなら `End`。書けない出力先は access violation
-/// - 後: `value` が選んだ語の並びと、NULL でなければ書式の同じ範囲の初めと長さ。文字列の外の位置も受ける @test(sake::guests dwrange::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, u32), (&[Va], Va), _) -> Result<Reply, End>)]
-fn style_given(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, position): (u32, u32), (outs, range): (&[Va], Va), value: impl Fn(&Style) -> Vec<u32>) -> Result<Reply, End> {
-    let span = layout_at(ctx, api, this)?.styles.at(position);
-    let (words, extent) = (value(span.value), span.words());
-    for (out, word) in outs.iter().zip(words) {
-        if let Err(reply) = ctx.write_or_raise(*out, &word.to_le_bytes())? {
-            return Ok(reply);
-        }
-    }
-    if range.get() == 0 { Ok(taken(true)) } else { given(ctx, range, &extent) }
-}
-
-/// IDWriteTextLayout::SetMaxWidth。
-///
-/// # 契約
-/// - 拒む: レイアウトでないポインタなら `End`
-/// - 後: 負でなく NaN でない幅なら据えて S_OK、他は E_INVALIDARG @test(sake::guests dwrange::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits)) -> Result<Reply, End>)]
-pub(super) fn set_max_width(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComObject, SingleBits)) -> Result<Reply, End> {
-    let accepted = real::not_negative(value.0);
-    let layout = layout_mut(ctx, "IDWriteTextLayout::SetMaxWidth", this.0)?;
-    if accepted {
-        let [_, height] = layout.sides;
-        layout.sides = [value.0, height];
-    }
-    Ok(taken(accepted))
-}
-
-/// IDWriteTextLayout::GetMaxWidth。
-///
-/// # 契約
-/// - 拒む: レイアウトでないポインタなら `End`
-/// - 後: 据えた幅 (小数の戻り値) @test(sake::guests dwrange::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn get_max_width(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let [side, _] = layout_at(ctx, "IDWriteTextLayout::GetMaxWidth", this.0)?.sides;
-    Ok(Reply::ReturnSingle(side))
-}
-
-/// IDWriteTextLayout::SetMaxHeight。
-///
-/// # 契約
-/// - 拒む: レイアウトでないポインタなら `End`
-/// - 後: 負でなく NaN でない高さなら据えて S_OK、他は E_INVALIDARG @test(sake::guests dwrange::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits)) -> Result<Reply, End>)]
-pub(super) fn set_max_height(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value): (ComObject, SingleBits)) -> Result<Reply, End> {
-    let accepted = real::not_negative(value.0);
-    let layout = layout_mut(ctx, "IDWriteTextLayout::SetMaxHeight", this.0)?;
-    if accepted {
-        let [width, _] = layout.sides;
-        layout.sides = [width, value.0];
-    }
-    Ok(taken(accepted))
-}
-
-/// IDWriteTextLayout::GetMaxHeight。
-///
-/// # 契約
-/// - 拒む: レイアウトでないポインタなら `End`
-/// - 後: 据えた高さ (小数の戻り値) @test(sake::guests dwrange::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn get_max_height(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let [_, side] = layout_at(ctx, "IDWriteTextLayout::GetMaxHeight", this.0)?.sides;
-    Ok(Reply::ReturnSingle(side))
 }

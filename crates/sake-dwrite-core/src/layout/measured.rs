@@ -7,10 +7,10 @@
 use sake_save::Save;
 
 /// DWRITE_INLINE_OBJECT_METRICS の語: 幅・高さ・基線の単精度の語と、横向きに描けるかの BOOL。
-pub(crate) type Words = [u32; 4];
+pub type Words = [u32; 4];
 
 /// IDWriteInlineObject::GetMetrics の仮想関数の番号。
-pub(crate) const GET_METRICS: u32 = 4;
+pub const GET_METRICS: u32 = 4;
 
 /// DWRITE_BREAK_CONDITION の MAY_NOT_BREAK。
 const MAY_NOT_BREAK: u32 = 2;
@@ -19,27 +19,28 @@ const MUST_BREAK: u32 = 3;
 
 /// 行の中のオブジェクト一つの測った値。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub(crate) struct Item {
+pub struct Item {
     /// オブジェクト。
-    pub(crate) object: u32,
+    pub object: u32,
     /// 寸法。
-    pub(crate) metrics: Words,
+    pub metrics: Words,
     /// 前と後ろの折り返せる条件。
-    pub(crate) conditions: [u32; 2],
+    pub conditions: [u32; 2],
 }
 
 /// レイアウトの全てのオブジェクトと印の測った値。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
-pub(crate) struct Measured {
+pub struct Measured {
     /// オブジェクトごとの値。
-    pub(crate) items: Vec<Item>,
+    pub items: Vec<Item>,
     /// 切り詰めの印の寸法。
-    pub(crate) sign: Option<Words>,
+    pub sign: Option<Words>,
 }
 
 impl Measured {
     /// オブジェクト `object` の値。測っていなければ `None`。
-    pub(crate) fn item(&self, object: u32) -> Option<&Item> {
+    #[must_use]
+    pub fn item(&self, object: u32) -> Option<&Item> {
         self.items.iter().find(|item| item.object == object)
     }
 }
@@ -48,7 +49,8 @@ impl Measured {
 ///
 /// # 契約
 /// - 後: MUST_BREAK は両方真、MAY_NOT_BREAK は両方偽、他は文字のままで必ず折り返さない @kani(dwrite_break_conditions)
-pub(crate) const fn conditioned(wraps: bool, condition: u32) -> (bool, bool) {
+#[must_use]
+pub const fn conditioned(wraps: bool, condition: u32) -> (bool, bool) {
     match condition {
         MUST_BREAK => (true, true),
         MAY_NOT_BREAK => (false, false),

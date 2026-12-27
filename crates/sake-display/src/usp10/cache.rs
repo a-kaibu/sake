@@ -36,7 +36,7 @@ const FONT_PROPERTIES_SIZE: u32 = 16;
 #[derive(Clone, Debug, Save)]
 pub(super) struct Cache {
     /// 作ったときのフォント。
-    font: Font,
+    pub(super) font: Font,
     /// 同じ番地を持つ、手放していない SCRIPT_CACHE の数。
     holders: u32,
     /// ScriptStringAnalyse が使って、手放されなくなったか。

@@ -1,0 +1,138 @@
+mcipause: start
+clip=0x00011000
+windows=0x00000001
+open=0x00000000 error=0x0000007e
+open.device=0x00000001
+length=0x00000000 error=0x00000000
+length.value=0x0000002d
+pause.unaimed=0x00000000 error=0x00000000
+unaimed=0x00000000 error=0x00000000
+unaimed.value=0x00000211
+unaimed=0x00000000 error=0x00000000
+unaimed.where=0x00000000
+window=0x00000000 error=0x00000000
+pause.never=0x00000000 error=0x00000000
+never=0x00000000 error=0x00000000
+never.value=0x00000211
+never=0x00000000 error=0x00000000
+never.where=0x00000000
+resume.never=0x00000000 error=0x00000000
+never.resumed=0x00000000 error=0x00000000
+never.resumed.value=0x0000020e
+never.drain
+stop.first=0x00000000 error=0x00000000
+play=0x00000000 error=0x00000000
+play.drain
+pause=0x00000000 error=0x00000000
+paused=0x00000000 error=0x00000000
+paused.value=0x00000211
+paused=0x00000000 error=0x00000000
+paused.where=0x00000001
+paused.drain
+pause.again=0x00000000 error=0x00000000
+paused.again=0x00000000 error=0x00000000
+paused.again.value=0x00000211
+paused.again=0x00000000 error=0x00000000
+paused.again.where=0x00000001
+resume=0x00000000 error=0x00000000
+resumed=0x00000000 error=0x00000000
+resumed.value=0x0000020e
+resumed=0x00000000 error=0x00000000
+resumed.where=0x00000001
+resumed.drain
+resume.playing=0x00000000 error=0x00000000
+to.end.drain
+  notify to=child wparam=0x00000001 device=0x00000001 default=0x00000000
+end=0x00000000 error=0x00000000
+end.value=0x0000020d
+end=0x00000000 error=0x00000000
+end.where=0x00000002
+pause.end=0x00000000 error=0x00000000
+end.paused=0x00000000 error=0x00000000
+end.paused.value=0x00000211
+end.paused=0x00000000 error=0x00000000
+end.paused.where=0x00000002
+resume.end=0x00000000 error=0x00000000
+end.resumed=0x00000000 error=0x00000000
+end.resumed.value=0x0000020e
+end.resumed=0x00000000 error=0x00000000
+end.resumed.where=0x00000002
+end.resumed.drain
+to.end=0x00000000 error=0x00000000
+to.end.drain
+  notify to=child wparam=0x00000001 device=0x00000001 default=0x00000000
+ended=0x00000000 error=0x00000000
+ended.value=0x0000020d
+ended=0x00000000 error=0x00000000
+ended.where=0x00000002
+ended.position=0x00000000 error=0x00000000
+ended.position.value=0x0000002d
+pause.ended=0x00000000 error=0x00000000
+paused.ended=0x00000000 error=0x00000000
+paused.ended.value=0x00000211
+paused.ended=0x00000000 error=0x00000000
+paused.ended.where=0x00000002
+resume.ended=0x00000000 error=0x00000000
+resumed.ended=0x00000000 error=0x00000000
+resumed.ended.value=0x0000020e
+resumed.ended.drain
+after.ended=0x00000000 error=0x00000000
+after.ended.value=0x0000020d
+play2=0x00000000 error=0x00000000
+play2.drain
+resume.superseding=0x00000000 error=0x00000000
+resume.superseding.drain
+  notify to=child wparam=0x00000002 device=0x00000001 default=0x00000000
+  notify to=child wparam=0x00000001 device=0x00000001 default=0x00000000
+pause.superseding=0x00000000 error=0x00000000
+pause.superseding.drain
+  notify to=child wparam=0x00000001 device=0x00000001 default=0x00000000
+resume.notify=0x00000000 error=0x00000000
+resume.notify.drain
+  notify to=child wparam=0x00000001 device=0x00000001 default=0x00000000
+after.notify=0x00000000 error=0x00000000
+after.notify.value=0x0000020d
+after.notify=0x00000000 error=0x00000000
+after.notify.where=0x00000002
+play3=0x00000000 error=0x00000000
+play3.drain
+pause3=0x00000000 error=0x00000000
+paused3=0x00000000 error=0x00000000
+paused3.value=0x00000211
+play.paused=0x00000000 error=0x00000000
+played.paused=0x00000000 error=0x00000000
+played.paused.value=0x0000020e
+played.paused.drain
+  notify to=child wparam=0x00000002 device=0x00000001 default=0x00000000
+  notify to=child wparam=0x00000001 device=0x00000001 default=0x00000000
+play5=0x00000000 error=0x00000000
+play5.drain
+pause5=0x00000000 error=0x00000000
+play.quiet=0x00000000 error=0x00000000
+play.quiet.drain
+  notify to=child wparam=0x00000001 device=0x00000001 default=0x00000000
+play6=0x00000000 error=0x00000000
+play6.drain
+pause6=0x00000000 error=0x00000000
+play.from.notify=0x00000000 error=0x00000000
+play.from.notify.drain
+  notify to=child wparam=0x00000004 device=0x00000001 default=0x00000000
+  notify to=child wparam=0x00000001 device=0x00000001 default=0x00000000
+play7=0x00000000 error=0x00000000
+play7.drain
+pause7=0x00000000 error=0x00000000
+play.from.quiet=0x00000000 error=0x00000000
+play.from.quiet.drain
+  notify to=child wparam=0x00000004 device=0x00000001 default=0x00000000
+play4=0x00000000 error=0x00000000
+play4.drain
+pause4=0x00000000 error=0x00000000
+stop.paused=0x00000000 error=0x00000000
+stopped.paused=0x00000000 error=0x00000000
+stopped.paused.value=0x0000020d
+stop.paused.drain
+  notify to=child wparam=0x00000004 device=0x00000001 default=0x00000000
+  notify to=child wparam=0x00000001 device=0x00000001 default=0x00000000
+close=0x00000000 error=0x00000000
+close.drain
+mcipause: end

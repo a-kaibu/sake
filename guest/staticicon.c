@@ -58,7 +58,7 @@ static void dword(DWORD value) {
     word((WORD)(value >> 16));
 }
 
-/* 340x100 単位の隠れたポップアップ。 */
+/* 360x70 単位の隠れたポップアップ。 */
 static void begin_template(WORD count) {
     static const char face[] = "MS Shell Dlg";
     int i;
@@ -68,7 +68,7 @@ static void begin_template(WORD count) {
     word(count);
     word(0);
     word(0);
-    word(340);
+    word(360);
     word(70);
     word(0);
     word(0);
@@ -91,6 +91,7 @@ static const Item ITEMS[] = {
     {0x50000003u, 2, 10, 323, NULL},  {0x50000003u, 44, 10, 0, "SECOND"}, {0x50000003u, 86, 10, 999, NULL},
     {0x50000003u, 128, 10, 0, ""},    {0x50000203u, 170, 36, 323, NULL},  {0x50000803u, 212, 10, 323, NULL},
     {0x50001003u, 254, 10, 323, NULL},  {0x50000003u, 296, 10, 0, "BOTH"},
+    {0x50000003u, 320, 10, 0, "#323"},
 };
 
 #define COUNT ((int)(sizeof(ITEMS) / sizeof(ITEMS[0])))

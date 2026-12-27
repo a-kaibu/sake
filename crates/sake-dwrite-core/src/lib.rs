@@ -21,6 +21,7 @@ pub mod grains;
 pub mod groups;
 pub mod ink;
 pub mod justify;
+pub mod layout;
 pub mod levels;
 pub mod marks;
 pub mod matching;

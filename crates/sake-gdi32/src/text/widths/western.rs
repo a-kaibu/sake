@@ -1,5 +1,7 @@
 //! 欧文の書体 (Verdana・Segoe UI) の、命令を実行して測る字の三つの幅 (Windows 実機 guest/abcwest.golden)。
 
+use sake_font::sysface::hinted::Run;
+
 use super::super::smooth::Smooth;
 use super::super::system::{Sized, SystemError, glyph_of};
 
@@ -34,7 +36,8 @@ pub(super) fn extent(found: &Sized<'_>, glyph: u16, smooth: Smooth) -> Result<Op
     if found.file.contours(found.face, glyph).is_some_and(|contours| contours.is_empty()) {
         return Ok(Some((None, None)));
     }
-    let contours = found.file.fitted(found.face, glyph, found.size, smooth == Smooth::Clear).ok_or(SystemError::Undrawable)?;
+    let run = if smooth == Smooth::Clear { Run::ClearType } else { Run::Bilevel };
+    let contours = found.file.fitted(found.face, glyph, found.size, run).ok_or(SystemError::Undrawable)?;
     let columns = || contours.iter().flatten().map(|point| point.x);
     Ok(Some((columns().min(), columns().max())))
 }

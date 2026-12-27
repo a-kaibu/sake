@@ -151,7 +151,7 @@ fn release(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Result<(), End> {
 /// - 失敗: 変えうる ctx — [`deliver`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, MessageNumber, MessageWparam, ProcedureLparam)) -> Result<Reply, End>)]
 fn subclass_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, MessageWparam, ProcedureLparam)) -> Result<Reply, End> {
-    super::needs::procedure_called(ctx);
+    super::needs::subclass_called(ctx);
     let delivery = Delivery { hwnd, message, wparam, lparam };
     deliver(ctx, delivery, None, Step::Arrived(message.0 == WM_NCDESTROY))
 }

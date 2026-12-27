@@ -18,7 +18,8 @@ use super::transform::guest_source;
 use super::converter::source_palette;
 use super::loads::inked;
 use super::frame;
-use super::objects::{Halt, Object, add_ref, given, object, object_mut, query_interface, release, retain, settled};
+use super::objects::{Halt, Object, given, object, object_mut, release, retain, settled, counting};
+use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::buffer::scaled;
 use sake_windowscodecs_core::refusal::Refusal;
 use super::source::{self, copy_palette, copy_pixels, get_pixel_format, get_resolution, get_size};
@@ -36,8 +37,8 @@ pub static IWICBITMAPSCALER: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICBitmapScaler",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", get_size)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", get_pixel_format)),

@@ -192,6 +192,11 @@ pub(super) fn placed(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, dc: u32, c
             return Err(unsupported(api, Usp10Case::TooWide));
         }
     }
+    let font = ctx.dll().caches.get(&cell).ok_or_else(|| unsupported(api, Usp10Case::UnknownCache))?.font;
+    let adds = ctx.under().shaping_kerns(api, &font, glyphs)?;
+    if !found.kern(&adds) {
+        return Err(unsupported(api, Usp10Case::TooWide));
+    }
     Ok(Run { steps: found.steps().to_vec(), sides: Some(found.sides()) })
 }
 
