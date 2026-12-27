@@ -35,13 +35,23 @@ pub struct Cell {
     pub height: i32,
 }
 
-/// 寸法を決め直す。`average` と `tall` は書体の tmAveCharWidth と tmHeight、`icon` は像の一覧の像の高さ (一覧が無ければ `None`)。
+/// 書体の tmAveCharWidth と tmHeight。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Font {
+    /// tmAveCharWidth。
+    pub average: i32,
+    /// tmHeight。
+    pub tall: i32,
+}
+
+/// 寸法を決め直す。`icon` は像の一覧の像の高さ (一覧が無ければ `None`)。
 ///
 /// # 契約
 /// - 拒む: 座標が 32 ビットを超えれば `None`
 /// - 後: 上の決まりの寸法 @test(a_cell_is_the_text_and_the_padding) @test(sake::guests tabown::the_default_host_matches_windows)
 #[must_use]
-pub fn cell(average: i32, tall: i32, icon: Option<i32>, pad: Padding) -> Option<Cell> {
+pub fn cell(font: Font, icon: Option<i32>, pad: Padding) -> Option<Cell> {
+    let Font { average, tall } = font;
     let text = tall.checked_sub(1)?;
     let inner = match icon {
         Some(height) => height.checked_sub(3)?.max(text),

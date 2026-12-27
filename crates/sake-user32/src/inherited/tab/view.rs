@@ -18,6 +18,20 @@ use crate::rects::write_rect_at;
 use crate::seq;
 use crate::syscolor::system_color;
 
+/// TCS_MULTILINE のタブは、見出し `items` が一行に入る形だけを測った。
+///
+/// # 契約
+/// - 拒む: TCS_MULTILINE のタブで一行に入らないか、幅を 32 ビットにできなければ `End`
+/// - 後: 何も変えない @test(sake::guests tabown::the_default_host_matches_windows)
+pub(super) fn fits_one_row(ctx: &Ctx<'_, '_, User>, holder: Holder, items: &[[i32; 4]]) -> Result<(), End> {
+    let refuse = || unsupported(API, User32Case::UnmeasuredControlFace);
+    if holder.style & TCS_MULTILINE == 0 {
+        return Ok(());
+    }
+    let width = i32::try_from(seq::window_bounds(ctx, holder.hwnd)?.right).map_err(|_| refuse())?;
+    if sake_user32_core::tab::one_row(items, width) { Ok(()) } else { Err(refuse()) }
+}
+
 /// タブ `holder` の見出しの長方形と、そのフォント。
 ///
 /// # 契約
@@ -40,13 +54,7 @@ pub(super) fn layout(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<(Vec
     let height = needs::font_height(ctx, API, font)?;
     let widths = crate::msgbox::measured(ctx, Hgdi(font), |ctx, dc| texts.iter().map(|text| needs::text_extent(ctx, API, dc.0, text).map(|(width, _)| width)).collect::<Result<Vec<_>, End>>())?;
     let items = sake_user32_core::tab::items(&widths, height).ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?;
-    if holder.style & TCS_MULTILINE != 0 {
-        let whole = seq::window_bounds(ctx, holder.hwnd)?;
-        let width = i32::try_from(whole.right).map_err(|_| unsupported(API, User32Case::UnmeasuredControlFace))?;
-        if !sake_user32_core::tab::one_row(&items, width) {
-            return Err(unsupported(API, User32Case::UnmeasuredControlFace));
-        }
-    }
+    fits_one_row(ctx, holder, &items)?;
     Ok((items, font))
 }
 

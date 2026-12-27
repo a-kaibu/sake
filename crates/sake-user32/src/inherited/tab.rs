@@ -184,12 +184,11 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
             if tab.items.is_empty() {
                 return Err(unsupported(API, User32Case::DerivedControlState));
             }
-            let (height, row) = match tab.owner {
-                Some(owner) => (owner.height().ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?, EDGE),
-                None => {
-                    let (font, row) = (tab.font, if tab.themed { ROW_EXTRA.wrapping_add(1) } else { ROW_EXTRA });
-                    (needs::font_height(ctx, API, font)?, row)
-                }
+            let (height, row) = if let Some(owner) = tab.owner {
+                (owner.height().ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?, EDGE)
+            } else {
+                let (font, row) = (tab.font, if tab.themed { ROW_EXTRA.wrapping_add(1) } else { ROW_EXTRA });
+                (needs::font_height(ctx, API, font)?, row)
             };
             let rect = read_rect_at(ctx, API, lparam.0)?;
             write_rect_at(ctx, API, lparam.0, inner(rect, height, row))?;

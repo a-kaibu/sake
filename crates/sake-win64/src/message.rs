@@ -99,10 +99,9 @@ pub fn lparam(sent: Sent) -> Lparam {
         WM_UAHMEASUREMENUITEM => Lparam::Pointed(Kind::Struct("UAHMEASUREMENUITEM")),
         WM_GETMINMAXINFO => Lparam::Pointed(Kind::Same(40)),
         WM_STYLECHANGING | WM_STYLECHANGED => Lparam::Pointed(Kind::Same(8)),
-        WM_NCCALCSIZE => Lparam::Pointed(Kind::Same(16)),
+        WM_NCCALCSIZE | TCM_GETITEMRECT | TCM_ADJUSTRECT => Lparam::Pointed(Kind::Same(16)),
         TCM_GETITEMA | TCM_SETITEMA | TCM_INSERTITEMA => Lparam::Pointed(Kind::Struct("TCITEMA")),
         TCM_GETITEMW | TCM_SETITEMW | TCM_INSERTITEMW => Lparam::Pointed(Kind::Struct("TCITEMW")),
-        TCM_GETITEMRECT | TCM_ADJUSTRECT => Lparam::Pointed(Kind::Same(16)),
         _ if PLAIN.iter().any(|(first, last)| (*first..=*last).contains(&message)) => Lparam::Plain,
         _ => Lparam::Unknown,
     }

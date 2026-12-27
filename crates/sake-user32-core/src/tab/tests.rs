@@ -92,7 +92,7 @@ proptest! {
 proptest! {
     #[test]
     fn a_cell_is_the_text_and_the_padding(average in 1i32..40, tall in 1i32..60, icon in prop::option::of(1i32..64), x in 0u16..40, y in 1u16..40) {
-        let found = owner::cell(average, tall, icon, owner::Padding { x, y }).unwrap();
+        let found = owner::cell(owner::Font { average, tall }, icon, owner::Padding { x, y }).unwrap();
         let text = tall.saturating_sub(1);
         let inner = icon.map_or(text, |height| height.saturating_sub(3).max(text));
         prop_assert_eq!(found.narrowest, average.saturating_mul(6).saturating_add(i32::from(x).saturating_mul(2)));

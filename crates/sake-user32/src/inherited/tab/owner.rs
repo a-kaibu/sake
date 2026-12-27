@@ -9,14 +9,14 @@ use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
 use sake_gdi32::Hgdi;
 use sake_save::Save;
-use sake_user32_core::tab::owner::{self, Label, Padding};
+use sake_user32_core::tab::owner::{self, Font, Label, Padding};
 
-use super::{API, NONE, TCS_MULTILINE, count, state_of};
+use super::{API, NONE, count, state_of};
+use super::view::fits_one_row;
 use super::super::Holder;
 use crate::User;
 use crate::cases::User32Case;
 use crate::needs;
-use crate::seq;
 use crate::then::UserThen;
 
 pub(super) const TCM_SETIMAGELIST: u32 = 0x1303;
@@ -84,7 +84,7 @@ fn recompute(ctx: &mut Ctx<'_, '_, User>, holder: Holder, mut state: Owner) -> R
             Some((_, height)) => Some(i32::try_from(height).map_err(|_| unsupported(API, User32Case::UnmeasuredControlFace))?),
             None => None,
         };
-        let cell = owner::cell(average, tall, icon, state.pad()).ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?;
+        let cell = owner::cell(Font { average, tall }, icon, state.pad()).ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?;
         state.cell = Some((cell.narrowest, cell.height));
     }
     store(ctx, holder, state)
@@ -142,11 +142,8 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, holder: Holder, message: u32,
             if items.is_empty() {
                 return Err(unsupported(API, User32Case::DerivedControlState));
             }
-            let whole = seq::window_bounds(ctx, holder.hwnd)?;
-            let width = i32::try_from(whole.right).map_err(|_| unsupported(API, User32Case::UnmeasuredControlFace))?;
-            if !sake_user32_core::tab::one_row(&items, width) {
-                return Err(unsupported(API, User32Case::UnmeasuredControlFace));
-            }
+            // 一行に入る形だけを測った (TCS_MULTILINE でないタブは常に一行)。
+            fits_one_row(ctx, holder, &items)?;
             Ok(Reply::Return(1))
         }
         _ => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
@@ -154,13 +151,13 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, holder: Holder, message: u32,
 }
 
 /// lParam の下位と上位の 16 ビット。
-fn halves(value: u32) -> [u16; 2] {
+const fn halves(value: u32) -> [u16; 2] {
     let [a, b, c, d] = value.to_le_bytes();
     [u16::from_le_bytes([a, b]), u16::from_le_bytes([c, d])]
 }
 
 /// 下位と上位の 16 ビットを合わせる。
-fn joined((low, high): (u16, u16)) -> u32 {
+const fn joined((low, high): (u16, u16)) -> u32 {
     let ([a, b], [c, d]) = (low.to_le_bytes(), high.to_le_bytes());
     u32::from_le_bytes([a, b, c, d])
 }
@@ -242,12 +239,6 @@ pub(super) fn layout(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<(Vec
         None => None,
     };
     let items = owner::items(&labels, icon, state.pad(), owner::Cell { narrowest, height }).ok_or_else(refuse)?;
-    if holder.style & TCS_MULTILINE != 0 {
-        let whole = seq::window_bounds(ctx, holder.hwnd)?;
-        let width = i32::try_from(whole.right).map_err(|_| refuse())?;
-        if !sake_user32_core::tab::one_row(&items, width) {
-            return Err(refuse());
-        }
-    }
+    fits_one_row(ctx, holder, &items)?;
     Ok((items, font))
 }
