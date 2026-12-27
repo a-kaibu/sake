@@ -10,7 +10,7 @@ fn the_least_buffer_follows_the_measured_table() {
     assert_eq!(least(44_101, Quality::Fast), None);
     assert_eq!(frames(12_345_678, 8_000, Quality::Default), Some(9877));
     assert_eq!(frames(0, 8_000, Quality::Default), Some(242));
-    assert_eq!(frames(100_000_001, 8_000, Quality::Default), None);
+    assert_eq!(frames(200_000_000, 8_000, Quality::Default), Some(160_000));
 }
 
 #[test]

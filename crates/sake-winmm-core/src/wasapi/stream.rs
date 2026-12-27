@@ -14,9 +14,7 @@ use super::format::{Layout, RATE};
 /// 装置が一度に取る時間 (ナノ秒)。
 const PERIOD_NANOS: u64 = 10_000_000;
 /// 区画の最も少ないフレームの数 (guest/wasapiclient.golden の length)。
-const LEAST_FRAMES: u32 = 1056;
-/// 区画の長さの、測った最も長い値 (100 ナノ秒の数。10 秒)。
-const LONGEST: u64 = 100_000_000;
+const LEAST_FRAMES: u64 = 1056;
 /// 一秒の、100 ナノ秒の数。
 const UNITS: u64 = 10_000_000;
 /// 溜まりの一つのサンプルのバイト数 (16 ビット)。
@@ -25,18 +23,12 @@ const KEPT_SAMPLE: usize = 2;
 /// 長さ `length` (100 ナノ秒の数) を頼まれた区画のフレームの数。
 ///
 /// # 契約
-/// - 拒む: 測った長さ (10 秒) より長ければ `None`
 /// - 後: 長さの間のフレームの数を四捨五入した数で、少なくとも 1056 @kani(wasapi_buffer_frames) @test(sake::guests wasapiclient::the_default_host_matches_windows)
-#[flux_rs::sig(fn(u64) -> Option<u32{v: v >= 1056}>)]
+#[flux_rs::sig(fn(u64) -> u64{v: v >= 1056})]
 #[must_use]
-pub const fn frames_for(length: u64) -> Option<u32> {
-    if length > LONGEST {
-        return None;
-    }
+pub const fn frames_for(length: u64) -> u64 {
     let frames = length.saturating_mul(48).saturating_add(5_000).wrapping_div(10_000);
-    let [b0, b1, b2, b3, _, _, _, _] = frames.to_le_bytes();
-    let frames = u32::from_le_bytes([b0, b1, b2, b3]);
-    Some(if frames < LEAST_FRAMES { LEAST_FRAMES } else { frames })
+    if frames < LEAST_FRAMES { LEAST_FRAMES } else { frames }
 }
 
 const _: () = assert!(UNITS == 10_000 * 1_000 && RATE == 48 * 1_000);
