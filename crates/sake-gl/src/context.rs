@@ -4,7 +4,7 @@ use sake_geom::Size;
 use crate::texture::cloth::Slopes;
 use crate::array::{Arrays, Saved};
 use sake_save::Save;
-use crate::enable::{Cap, Group, Mask};
+use crate::enable::{Group, Mask};
 use crate::error::GlError;
 use crate::format::Format;
 use crate::list::Draft;
@@ -302,16 +302,6 @@ impl Context {
     #[must_use]
     pub fn cloth<'a>(&'a self, shared: &'a Shared) -> Option<Cloth<'a>> {
         Cloth::new(self.format, &self.groups, |target| (self.textures.object(shared, target), self.textures.held.get(target).params))
-    }
-
-    /// 形と画像を、今のテクスチャの状態で Windows と同じに描けるか。
-    ///
-    /// # 契約
-    /// - 後: 貼るテクスチャが無いか色を変えなければ真。色を変えるなら、アルファを 0 にする組を混ぜるかアルファで検査するときだけ偽 @test(sake-gl texture::cloth::tests::only_read_dropped_alpha_is_refused)
-    #[must_use]
-    pub fn wears(&self, shared: &Shared) -> bool {
-        let alpha_read = self.groups.enables.has(Cap::Blend) || self.groups.enables.has(Cap::AlphaTest);
-        self.cloth(shared).is_none_or(|cloth| cloth.leaves() || !(cloth.drops() && alpha_read))
     }
 
     /// 描く前に状態を確かめる。

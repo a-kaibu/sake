@@ -66,6 +66,7 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("dwfalljoin", JapaneseGolden(include_bytes!("../../../guest/dwfalljoin.ja-golden"))),
     ("dwfallmap", JapaneseGolden(include_bytes!("../../../guest/dwfallmap.ja-golden"))),
     ("dwheight", JapaneseGolden(include_bytes!("../../../guest/dwheight.ja-golden"))),
+    ("dwfallsame", JapaneseGolden(include_bytes!("../../../guest/dwfallsame.ja-golden"))),
     ("dwfallrun", JapaneseGolden(include_bytes!("../../../guest/dwfallrun.ja-golden"))),
     ("dwfirstface", JapaneseGolden(include_bytes!("../../../guest/dwfirstface.ja-golden"))),
     ("dwfirstfile", JapaneseGolden(include_bytes!("../../../guest/dwfirstfile.ja-golden"))),

@@ -107,17 +107,45 @@ pub(super) fn track_mouse(ctx: &mut Ctx<'_, '_, Comctl32>, event: u32) -> Result
     sake_user32::input::track::track_mouse_event(&mut ctx.on::<User>(), (Va::new(event),))
 }
 
-/// user32 のウィンドウ `hwnd` の手続きを、平らなスクロールバーの手続き (FlatProc) に差し替える。
+/// user32 のウィンドウ `hwnd` の手続きを、入口 `entry` に差し替える。
 ///
 /// # 契約
 /// - 拒む: 境界の入口が尽きれば内部の不変条件の違反
-/// - 後: 元の手続きのアドレス。無いウィンドウは `None` で何も変えない @test(sake::guests flatform::the_default_host_matches_windows)
+/// - 後: 元の手続きのアドレス。無いウィンドウは `None` で何も変えない @test(sake::guests flatform::the_default_host_matches_windows) @test(sake::guests subclass::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 新しい入口を足した後で範囲を超えると分かる
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, Hwnd) -> Result<Option<u32>, End>)]
-pub(super) fn subclass(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Result<Option<u32>, End> {
-    let gate = ctx.entry_address(sake::win::api::Dll::Comctl32, "FlatProc")?;
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, Hwnd, &str) -> Result<Option<u32>, End>)]
+pub(super) fn replace_proc(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: Hwnd, entry: &'static str) -> Result<Option<u32>, End> {
+    let gate = ctx.entry_address(sake::win::api::Dll::Comctl32, entry)?;
     let desk = ctx.under_mut();
     Ok(desk.user.windows.get_mut(hwnd).map(|window| core::mem::replace(&mut window.proc_addr, gate)))
+}
+
+/// ウィンドウ `hwnd` の手続きが入口 `entry` のままなら `old` に戻す。戻したかウィンドウが無ければ真。
+///
+/// # 契約
+/// - 拒む: 境界の入口が尽きれば内部の不変条件の違反
+/// - 後: 上の通り @test(sake::guests subclass::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 新しい入口を足した後で範囲を超えると分かる
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, Hwnd, &str, u32) -> Result<bool, End>)]
+pub(super) fn restore(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: Hwnd, entry: &'static str, old: u32) -> Result<bool, End> {
+    let gate = ctx.entry_address(sake::win::api::Dll::Comctl32, entry)?;
+    match ctx.under_mut().user.windows.get_mut(hwnd) {
+        Some(window) if window.proc_addr == gate => {
+            window.proc_addr = old;
+            Ok(true)
+        }
+        Some(_) => Ok(false),
+        None => Ok(true),
+    }
+}
+
+/// 呼んだスレッドの持つウィンドウか。
+///
+/// # 契約
+/// - 後: 上の通り @test(sake::guests subclass::the_default_host_matches_windows)
+pub(super) fn own_window(ctx: &Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> bool {
+    let thread = ctx.thread();
+    ctx.under().user.window(hwnd.0).is_some_and(|window| window.thread == thread)
 }
 
 /// user32 の無いウィンドウ `hwnd` の最後のエラー ([`sake_user32::imewnd::absent`])。

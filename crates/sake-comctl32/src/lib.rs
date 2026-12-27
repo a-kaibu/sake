@@ -20,6 +20,7 @@ mod mouse;
 mod needs;
 mod sheet;
 mod propsheet;
+mod subclass;
 
 /// comctl32 の状態 (プロセスの [`sake::win::Windows`] の一部)。
 #[derive(Debug, Default, Save)]
@@ -39,6 +40,12 @@ pub struct Comctl32 {
     /// 全ての並びが分け合う、混ぜるための作業用のビットマップの大きさ (最後の並びを消すと無くなる)。
     #[save(5)]
     bench: (i32, i32),
+    /// 手続きを重ねたウィンドウ。
+    #[save(6, absent = Default::default())]
+    subclassed: sake_ordered::BTreeMap<sake::win::args::Hwnd, subclass::Subclassed>,
+    /// 開いているプロパティシート (ウィンドウごと)。
+    #[save(7, absent = sake_ordered::BTreeMap::new())]
+    sheets: sake_ordered::BTreeMap<u32, propsheet::Open>,
 }
 
 /// 呼んだゲストの手続きの続き。
@@ -56,6 +63,9 @@ pub enum Next {
     /// PropertySheetA の呼んだゲストか user32 の関数が戻った ([`propsheet::resumed`])。
     #[save(4)]
     Sheet(#[save(1)] propsheet::Stage),
+    /// 重ねた手続きが戻った ([`subclass::returned`])。
+    #[save(5)]
+    Subclass(#[save(1)] subclass::Returning),
 }
 
 impl Continues for Comctl32 {
@@ -66,11 +76,15 @@ impl Continues for Comctl32 {
             Next::Read(reading) => imagelist::read_returned(ctx, *reading, result, contents),
             Next::Released(page) => sheet::released(ctx, page),
             Next::Sheet(stage) => propsheet::resumed(ctx, stage, result),
+            Next::Subclass(returning) => subclass::returned(ctx, returning, result, contents),
         }
     }
 }
 
-sake::win::leaf::leaf!(Comctl32, Comctl32, continues Next, over Desk, entries &flat::ENTRIES);
+sake::win::leaf::leaf!(Comctl32, Comctl32, continues Next, over Desk, entries &ENTRIES);
+
+/// ウィンドウの手続きに差し替える入口。
+static ENTRIES: [sake::win::api::Api; 2] = [flat::ENTRY, subclass::ENTRY];
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
 pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
@@ -83,6 +97,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &mouse::APIS,
     &propsheet::APIS,
     &sheet::APIS,
+    &subclass::APIS,
 ];
 
 impl sake::win::ctx::SetsLastError for Comctl32 {}

@@ -3,7 +3,6 @@ use super::texts;
 use sake_raster::geom::{Point, Size};
 use sake::guest::Va;
 use sake::win::args::{Coord, DataLength, Extent, Hbitmap, Hdc, Number, RasterOp};
-use sake::win::division::floor_div;
 
 use crate::cases::Gdi32Case;
 use sake_raster::gdi::colormap::Colormap;
@@ -12,7 +11,9 @@ use crate::mapping::Shift;
 use crate::surface::{Operands, Region};
 use super::pixel::{Mix, Placing, mix_of};
 use super::rows::replace;
+use sake_gdi32_core::parallelogram::{Parallelogram, Pick, Shape};
 use sake_gdi32_core::rows::Rows;
+use sake_gdi32_core::stencil::Stencil;
 use sake_gdi32_core::stretch::Stretch;
 use sake_raster::gdi::halftone;
 use super::*;
@@ -180,8 +181,7 @@ pub(crate) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, sou
     };
     // 転送の矩形の並びごとに、転送元を全部読んでから書く。マスクの位置は転送先の矩形の原点からのずれ。
     let parts = read_blit_parts(ctx, API, &target, area, (&source.pixels, input.mix, shift))?;
-    let (origin_x, origin_y) = (area.left, area.top);
-    let (mx, my) = (i64::from(mx.0), i64::from(my.0));
+    let stencil = mask_pixels.as_ref().map(|mask| (Stencil { size: Size { width: mask.width, height: mask.height }, origin: sake_geom::Point { x: area.left, y: area.top }, start: sake_geom::Point { x: mx.0, y: my.0 } }, mask));
     for (part, pixels) in parts {
         let mut next = pixels.into_iter();
         // マスクが無ければ、前景の ROP だけの転送と同じ読み方。
@@ -189,14 +189,8 @@ pub(crate) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, sou
         paint(ctx, &target.pixels, part, |x, y, old| {
             let s = next.next().ok_or(state("転送元の画素の数"))?;
             // マスクの画素: 白なら前景、他は背景。面の外は背景とみなす。
-            let foreground = mask_pixels.as_ref().is_none_or(|mask| {
-                let bit_x = i64::from(x).saturating_sub(origin_x).saturating_add(mx);
-                let bit_y = i64::from(y).saturating_sub(origin_y).saturating_add(my);
-                if bit_x < 0 || bit_x >= i64::from(mask.width.cast_signed()) || bit_y < 0 || bit_y >= i64::from(mask.height.cast_signed()) {
-                    return false;
-                }
-                let index = usize::try_from(bit_y).ok().and_then(|row| row.checked_mul(usize::try_from(mask.width).ok()?)).and_then(|base| base.checked_add(usize::try_from(bit_x).ok()?));
-                index.is_some_and(|index| mask.pixels.get(index) == Some(&device::WHITE))
+            let foreground = stencil.as_ref().is_none_or(|(stencil, mask)| {
+                stencil.index(sake_geom::Point { x: i64::from(x), y: i64::from(y) }).is_some_and(|index| mask.pixels.get(index) == Some(&device::WHITE))
             });
             let code = if foreground { fore } else { back };
             Ok(rop3(code, Operands { pattern: pat.at(x, y), source: s, destination: old }))
@@ -222,9 +216,7 @@ pub(super) fn nothing_to_stretch(dc: u32, width: u32, height: u32) -> Option<Rep
 /// GDI の PlgBlt: 転送元の矩形を平行四辺形に写す。
 ///
 /// 実機で測った規則 (guest/gdiplg.golden):
-/// - 3 つの点は上左・上右・下左で、転送元の (0,0) が上左・(幅,0) 方向が上右・(0,高さ) 方向が下左へ写る。
-/// - 転送先の画素ごとに逆のアフィン写像で転送元の位置を求め、切り捨てた画素を写す。
-///   逆の位置が転送元の矩形の内側の画素だけが写る。
+/// - 3 つの点と画素の対応は [`Parallelogram`]。
 /// - DC が NULL なら FALSE。幅か高さが 0 か負でも TRUE。
 ///
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Hdc, Coord, Coord, Extent, Extent, Hbitmap, Coord, Coord)) -> Result<Reply, End>)]
@@ -253,48 +245,24 @@ pub(crate) fn plg_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, source_dc, sx, sy
         return Err(unsupported(API, Gdi32Case::MixedMonoAndColorBlt));
     }
     // 転送元の矩形全体を読む。
-    let sw = i64::from(swidth.0);
-    let sh = i64::from(sheight.0);
-    let source_area = Area { left: i64::from(sx.0), top: i64::from(sy.0), right: i64::from(sx.0).checked_add(sw).ok_or(state("転送元の矩形"))?, bottom: i64::from(sy.0).checked_add(sh).ok_or(state("転送元の矩形"))? };
+    let size = Size { width: i64::from(swidth.0), height: i64::from(sheight.0) };
+    let source_area = Area::at(sake_geom::Point { x: i64::from(sx.0), y: i64::from(sy.0) }, size);
     if source_area.intersect(source.pixels.layout().bounds()) != source_area {
         return Err(unsupported(API, Gdi32Case::BltOutsideSourceBitmap));
     }
     let pixels = source_pixels(ctx, API, &source.pixels, source_area, (&target.pixels, mix, Placing::Copied))?;
-    // 逆のアフィン写像を整数の有理数演算で: dst = p0 + (u/sw)(p1-p0) + (v/sh)(p2-p0) を
-    // u,v について解くと u = sw·sh·(dx·D - B·dy)/det (切り捨ては床)。実機で測った規則と一致する
-    // (guest/gdiplg.golden の shear: ちょうど半分の位置は下へ切り捨て)。
-    let a = x1.checked_sub(x0).and_then(|d| d.checked_mul(sh)).ok_or(state("写像の係数"))?;
-    let b = x2.checked_sub(x0).and_then(|d| d.checked_mul(sw)).ok_or(state("写像の係数"))?;
-    let c = y1.checked_sub(y0).and_then(|d| d.checked_mul(sh)).ok_or(state("写像の係数"))?;
-    let d = y2.checked_sub(y0).and_then(|d| d.checked_mul(sw)).ok_or(state("写像の係数"))?;
-    let det = a.checked_mul(d).and_then(|ad| b.checked_mul(c).and_then(|bc| ad.checked_sub(bc))).ok_or(state("写像の係数"))?;
-    if det == 0 {
-        return Ok(Reply::Return(TRUE));
-    }
-    let scale = sw.checked_mul(sh).ok_or(state("写像の係数"))?;
-    // 4 つの角を囲む矩形を走査する。
-    let x3 = x1.checked_sub(x0).and_then(|d| x2.checked_add(d)).ok_or(state("角の位置"))?;
-    let y3 = y1.checked_sub(y0).and_then(|d| y2.checked_add(d)).ok_or(state("角の位置"))?;
-    let left = x0.min(x1).min(x2).min(x3);
-    let right = x0.max(x1).max(x2).max(x3);
-    let top = y0.min(y1).min(y2).min(y3);
-    let bottom = y0.max(y1).max(y2).max(y3);
-    let bounds = Area { left, top, right: right.checked_add(1).ok_or(state("走査の矩形"))?, bottom: bottom.checked_add(1).ok_or(state("走査の矩形"))? };
-    for part in target.clip.intersect(bounds).areas() {
+    let corners = [(x0, y0), (x1, y1), (x2, y2)].map(|(x, y)| sake_geom::Point { x, y });
+    let shape = match Parallelogram::shape(corners, size).ok_or(state("写像の係数"))? {
+        Shape::Flat => return Ok(Reply::Return(TRUE)),
+        Shape::Spread(shape) => shape,
+    };
+    for part in target.clip.intersect(shape.bounds().ok_or(state("走査の矩形"))?).areas() {
         let part = *part;
         paint(ctx, &target.pixels, part, |x, y, old| {
-            let dx = i64::from(x).checked_sub(x0).ok_or(state("画素の位置"))?;
-            let dy = i64::from(y).checked_sub(y0).ok_or(state("画素の位置"))?;
-            let unum = dx.checked_mul(d).and_then(|xd| b.checked_mul(dy).and_then(|bd| xd.checked_sub(bd))).and_then(|v| v.checked_mul(scale)).ok_or(state("写像の分子"))?;
-            let vnum = a.checked_mul(dy).and_then(|ad| dx.checked_mul(c).and_then(|xc| ad.checked_sub(xc))).and_then(|v| v.checked_mul(scale)).ok_or(state("写像の分子"))?;
-            let su = floor_div(unum, det);
-            let sv = floor_div(vnum, det);
-            if su < 0 || su >= sw || sv < 0 || sv >= sh {
-                return Ok(old);
+            match shape.pick(sake_geom::Point { x: i64::from(x), y: i64::from(y) }).ok_or(state("写像の分子"))? {
+                Pick::Outside => Ok(old),
+                Pick::Source(index) => Ok(pixels.get(index).copied().ok_or(state("転送元の画素"))?),
             }
-            let index = usize::try_from(sv).ok().and_then(|row| row.checked_mul(usize::try_from(sw).ok()?)).and_then(|base| base.checked_add(usize::try_from(su).ok()?));
-            let pixel = index.and_then(|index| pixels.get(index).copied()).ok_or(state("転送元の画素"))?;
-            Ok(pixel)
         })?;
     }
     Ok(Reply::Return(TRUE))

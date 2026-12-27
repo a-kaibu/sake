@@ -1,12 +1,7 @@
 //! 初期化ファイルの名前の照合 (`same_name`)、入れ物への入れ方 (`fit_text`・`fit_list`)、数の読み方 (`parse_int`) の
 //! 性質。ファイルの読み込みと Windows 実機との照合は guest/profile.c の縦断試験。
 
-use sake::win::cases::Kernel32Case;
-use crate::inifile::fit_list;
-use crate::inifile::fit_text;
-use crate::inifile::parse_int;
-use crate::inifile::same_name;
-use sake::win::error::WinError;
+use super::{Refusal, fit_list, fit_text, parse_int, same_name};
 
 /// ASCII の名前は大文字と小文字だけの違いなら同じ、他の違いがあれば違う (guest/profile.golden の width_case)。
 #[kani::proof]
@@ -28,29 +23,29 @@ fn profile_fit_rules() {
     kani::assume(text.iter().all(|byte| (1..0x80).contains(byte)));
     let size: u32 = kani::any();
     kani::assume(size <= 6);
-    match fit_text(&text, size, WinError::SUCCESS, WinError::MORE_DATA) {
-        Err(case) => assert!(size == 0 && case == Kernel32Case::ProfileZeroSize),
+    match fit_text(&text, size) {
+        Err(case) => assert!(size == 0 && case == Refusal::ZeroSize),
         Ok(answer) => {
-            assert_eq!(answer.bytes.len() as u32, answer.answered.value + 1);
+            assert_eq!(answer.bytes.len() as u32, answer.len + 1);
             assert_eq!(answer.bytes.last(), Some(&0));
             if size >= 4 {
-                assert_eq!(answer.answered, sake::win::Answered { value: 3, error: WinError::SUCCESS });
+                assert!(answer.len == 3 && answer.whole);
             } else {
-                assert_eq!(answer.answered, sake::win::Answered { value: size - 1, error: WinError::MORE_DATA });
+                assert!(answer.len == size - 1 && !answer.whole);
             }
-            assert_eq!(&answer.bytes[..answer.answered.value as usize], &text[..answer.answered.value as usize]);
+            assert_eq!(&answer.bytes[..answer.len as usize], &text[..answer.len as usize]);
         }
     }
     let names = [text[..1].to_vec(), text[1..].to_vec()];
     match fit_list(&names, size) {
-        Err(case) => assert!(size < 2 && case == Kernel32Case::ProfileListBufferUnder2),
+        Err(case) => assert!(size < 2 && case == Refusal::ListBufferUnder2),
         Ok(answer) => {
             // 並べた列は 名前 0 名前 名前 0 の 5 バイト。
             if size >= 6 {
-                assert_eq!(answer.answered, sake::win::Answered { value: 5, error: WinError::SUCCESS });
+                assert!(answer.len == 5 && answer.whole);
                 assert_eq!(answer.bytes.len(), 6);
             } else {
-                assert_eq!(answer.answered, sake::win::Answered { value: size - 2, error: WinError::MORE_DATA });
+                assert!(answer.len == size - 2 && !answer.whole);
                 assert_eq!(answer.bytes.len() as u32, size);
                 assert_eq!(&answer.bytes[answer.bytes.len() - 2..], &[0, 0]);
             }

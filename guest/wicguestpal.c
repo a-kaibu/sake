@@ -184,6 +184,11 @@ void entry(void) {
             made(16, 0);
         }
         for (k = 0; k < sizeof sizes / sizeof *sizes; k++) {
+            /* 二度目の大きさが小さくなる組 (0 と 2) は載せない。Windows の WIC は小さい方で場所を取り、大きい矩形を写させて
+             * 自分のヒープを壊し、時々 0xc0000374 で落ちる (docs/measured/windowscodecs.md)。 */
+            if (k == 0 || k == 2) {
+                continue;
+            }
             for (i = 0; i < 2; i++) {
                 started("resize", kinds[i]);
                 put(" ");
@@ -244,6 +249,10 @@ void entry(void) {
             made(16, 0);
         }
         for (k = 0; k < sizeof spans / sizeof *spans; k++) {
+            /* 二度目が 0 の組 (2) も同じで Windows が落ちる。 */
+            if (k == 2) {
+                continue;
+            }
             for (i = 0; i < 2; i++) {
                 started("span", kinds[i]);
                 put(" ");

@@ -35,7 +35,7 @@
 - 縮めるときは、空白と U+3000 は大きさの 1/4 まで (後ろだけ)、他は縁ごとに 1/32 まで。残りが 2^-23 以下なら次の段へ進まない。
 - 広がり方は文字ごとに決まる。日本語版 Windows 11 では五つの文字だけ違う: U+17D3 と U+17DD は漢字と同じ、U+180E・U+1843・U+11A86 は動かない。
 
-## 代わりの書体 (guest/dwfall.golden・dwfallrun.golden・dwfalljoin.golden・dwfallmap.golden と dwfall・dwfallrun・dwfallmap の ja-golden)
+## 代わりの書体 (guest/dwfall.golden・dwfallrun.golden・dwfalljoin.golden・dwfallmap.golden・dwfallsame.golden と dwfall・dwfallrun・dwfallmap の ja-golden)
 
 - MapCharacters は、もとの家族が集まりに在って初めの文字を持てばその家族の書体、無ければ文字の組の家族の書体を答える。組の表は言語の情報で替わる。
 - 基底の文字の続きは、もとの家族の範囲なら、家族の中で同じ書体が選ばれる限り。代わりの範囲なら、もとの家族に無く、組が同じで、組の家族の中で同じ書体が選ばれる限り。

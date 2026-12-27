@@ -1,0 +1,228 @@
+subclass: start
+outside.none
+ result=0x00000000
+ error=0x000004d2
+set.null.window
+ result=0x00000000
+ error=0x000004d2
+set.bogus
+ result=0x00000000
+ error=0x000004d2
+set.null.proc
+ result=0x00000000
+ error=0x000004d2
+get.none
+ result=0x00000000
+ error=0x000004d2
+ data=0x00000000
+remove.none
+ result=0x00000000
+ error=0x000004d2
+set.first
+ result=0x00000001
+ error=0x000004d2
+set.second
+ result=0x00000001
+ error=0x000004d2
+get.first
+ result=0x00000001
+ error=0x000004d2
+ data=0x0000000b
+get.other.id
+ result=0x00000000
+ error=0x000004d2
+ data=0x00000000
+get.null
+ result=0x00000001
+ error=0x000004d2
+second
+ message=0x00000400
+ id=0x00000002
+ data=0x00000016
+first
+ message=0x00000400
+ id=0x00000001
+ data=0x0000000b
+proc
+ message=0x00000400
+ id=0x00000000
+ data=0x00000000
+send
+ result=0x0000006f
+ error=0x000004d2
+outside
+ result=0x00000000
+ error=0x000004d2
+set.again
+ result=0x00000001
+ error=0x000004d2
+second
+ message=0x00000400
+ id=0x00000002
+ data=0x00000016
+first
+ message=0x00000400
+ id=0x00000001
+ data=0x0000000c
+proc
+ message=0x00000400
+ id=0x00000000
+ data=0x00000000
+send.updated
+ result=0x0000006f
+ error=0x000004d2
+second
+ message=0x00000400
+ id=0x00000002
+ data=0x00000016
+first
+ message=0x00000400
+ id=0x00000001
+ data=0x0000000c
+second
+ message=0x00000401
+ id=0x00000002
+ data=0x00000016
+first
+ message=0x00000401
+ id=0x00000001
+ data=0x0000000c
+proc
+ message=0x00000401
+ id=0x00000000
+ data=0x00000000
+ inner=0x0000006f
+proc
+ message=0x00000400
+ id=0x00000004
+ data=0x00000000
+send.nested
+ result=0x0000006f
+ error=0x000004d2
+second
+ message=0x00000400
+ id=0x00000002
+ data=0x00000016
+ added=0x00000001
+first
+ message=0x00000400
+ id=0x00000001
+ data=0x0000000c
+proc
+ message=0x00000400
+ id=0x00000002
+ data=0x00000000
+send.add
+ result=0x0000006f
+ error=0x000004d2
+second
+ message=0x00000400
+ id=0x00000003
+ data=0x00000017
+second
+ message=0x00000400
+ id=0x00000002
+ data=0x00000016
+first
+ message=0x00000400
+ id=0x00000001
+ data=0x0000000c
+proc
+ message=0x00000400
+ id=0x00000000
+ data=0x00000000
+send.added
+ result=0x00000070
+ error=0x000004d2
+remove.added
+ result=0x00000001
+ error=0x000004d2
+second
+ message=0x00000400
+ id=0x00000002
+ data=0x00000016
+ removed=0x00000001
+proc
+ message=0x00000400
+ id=0x00000003
+ data=0x00000000
+send.remove.first
+ result=0x00000065
+ error=0x000004d2
+second
+ message=0x00000400
+ id=0x00000002
+ data=0x00000016
+proc
+ message=0x00000400
+ id=0x00000000
+ data=0x00000000
+send.without.first
+ result=0x00000065
+ error=0x000004d2
+set.first.again
+ result=0x00000001
+ error=0x000004d2
+first
+ message=0x00000400
+ id=0x00000001
+ data=0x0000000d
+ removed=0x00000001
+second
+ message=0x00000400
+ id=0x00000002
+ data=0x00000016
+proc
+ message=0x00000400
+ id=0x00000001
+ data=0x00000000
+send.remove.self
+ result=0x0000006f
+ error=0x000004d2
+second
+ message=0x00000400
+ id=0x00000002
+ data=0x00000016
+proc
+ message=0x00000400
+ id=0x00000000
+ data=0x00000000
+send.after
+ result=0x00000065
+ error=0x000004d2
+minmax
+ result=0x00000000
+ error=0x000004d2
+ x=0x00000141
+remove.second
+ result=0x00000001
+ error=0x000004d2
+proc
+ message=0x00000400
+ id=0x00000000
+ data=0x00000000
+send.bare
+ result=0x00000064
+ error=0x000004d2
+set.first.last
+ result=0x00000001
+ error=0x000004d2
+first
+ message=0x00000082
+ id=0x00000001
+ data=0x0000000e
+proc
+ message=0x00000082
+ id=0x00000000
+ data=0x00000000
+destroy
+ result=0x00000001
+ error=0x00000000
+get.destroyed
+ result=0x00000000
+ error=0x000004d2
+ data=0x00000000
+remove.destroyed
+ result=0x00000000
+ error=0x000004d2
+subclass: end
