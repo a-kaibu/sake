@@ -3,6 +3,7 @@
  * シートとボタンのメッセージを問うゲスト (中身は guest/sheet.h)。
  */
 #define WATCH_CLOSE
+#define WATCH_APPLY
 #include "sheet.h"
 
 void entry(void) {
