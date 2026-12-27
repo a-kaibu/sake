@@ -73,8 +73,11 @@ pub fn pointee(raw: Raw) -> Pointee {
         return Pointee::Same;
     }
     // 形を決める WPARAM は下の 32 ビット。
-    let [b0, b1, b2, b3, ..] = raw.wparam.to_le_bytes();
-    match lparam(Sent { message: raw.message, wparam: u32::from_le_bytes([b0, b1, b2, b3]) }) {
+    let wparam = match raw.wparam.to_le_bytes().first_chunk::<4>() {
+        Some(low) => u32::from_le_bytes(*low),
+        None => 0,
+    };
+    match lparam(Sent { message: raw.message, wparam }) {
         Lparam::Plain => Pointee::Same,
         Lparam::Pointed(kind) if kind.sizes().is_some_and(|(narrow, wide)| narrow == wide) => Pointee::Same,
         Lparam::Pointed(Kind::Struct("UAHMEASUREMENUITEM")) | Lparam::Unknown => Pointee::Unpassable,

@@ -91,3 +91,17 @@ proptest::proptest! {
         proptest::prop_assert_eq!(narrow(wide).is_ok(), high == 0 || (high == u32::MAX && negative));
     }
 }
+
+proptest::proptest! {
+    /// WM_THEMECHANGED の -1 と 0x80000001 は user32 の形に広げ直し、化ける値は拒み、他の番号は変えない。
+    #[test]
+    fn the_theme_words_are_read_as_user32_sends_them(message: u64, wparam: u64, lparam: u64) {
+        let themed = theme_words(Words { message: 0x031A, wparam: u64::MAX, lparam: 0x8000_0001 });
+        proptest::prop_assert_eq!(themed, Ok(Words { message: 0x031A, wparam: u64::from(u32::MAX), lparam: 0xFFFF_FFFF_8000_0001 }));
+        proptest::prop_assert!(theme_words(Words { message: 0x031A, wparam: u64::from(u32::MAX), lparam }).is_err());
+        let words = Words { message, wparam, lparam };
+        if message != 0x031A {
+            proptest::prop_assert_eq!(theme_words(words), Ok(words));
+        }
+    }
+}
