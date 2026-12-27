@@ -156,6 +156,11 @@ typedef HRESULT(WINAPI *FONT_OUT)(void *, void *);
 
 static void *font;
 
+static void plain_font(const char *what, DWORD slot) {
+    said(what, (HRESULT)METHOD(font, slot, PLAIN)(font));
+}
+
+#ifndef D3DXGLYPH
 /* 名前の無いフォントと無い名前のフォントは、GDI の代わりの書体の寸法を聞かない。 */
 static int with_metrics = 1;
 
@@ -184,10 +189,6 @@ static void queried(void) {
     fill(logical, 0, 23);
     GetObjectW(GetCurrentObject(dc, 6), 92, logical);
     words("selected", logical, 7);
-}
-
-static void plain_font(const char *what, DWORD slot) {
-    said(what, (HRESULT)METHOD(font, slot, PLAIN)(font));
 }
 
 static void one_font(INT height, UINT weight, UINT mips, DWORD quality, const WCHAR *face) {
@@ -289,3 +290,4 @@ void entry(void) {
     put("d3dxfont: end\r\n");
     ExitProcess(42);
 }
+#endif
