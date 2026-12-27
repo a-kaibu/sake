@@ -56,7 +56,7 @@ pub struct Uuids {
 
 impl Uuids {
     /// 初期化したと覚え、この呼び出しが最初だったかを返す。
-    fn begin(&mut self) -> bool {
+    const fn begin(&mut self) -> bool {
         !core::mem::replace(&mut self.started, true)
     }
 }
