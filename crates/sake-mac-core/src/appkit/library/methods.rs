@@ -103,6 +103,10 @@ pub enum Application {
     SetActivationPolicy,
     /// `-setDelegate:`
     SetDelegate,
+    /// `-stop:`
+    Stop,
+    /// `-isRunning`
+    IsRunning,
 }
 
 /// メッセージを送るメソッド。

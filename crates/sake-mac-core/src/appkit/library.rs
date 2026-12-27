@@ -162,6 +162,19 @@ impl Assembly {
         at
     }
 
+    /// [`Assembly::ask_with_fourth`] と同じく呼び、ホストが送るものを返せば送って戻る関数。
+    fn send_with_fourth(&mut self, method: Method) -> u64 {
+        let at = self.code.begin();
+        // push rbx (スタックを 16 の倍数にする) ; mov r10, rcx
+        self.code.put(&[0x53, 0x49, 0x89, 0xCA]);
+        self.code.host(Call::App(method));
+        // test rax, rax ; jz 後ろ ; call r11
+        self.code.put(&[0x48, 0x85, 0xC0, 0x74, 0x03, 0x41, 0xFF, 0xD3]);
+        // pop rbx ; ret
+        self.code.put(&[0x5B, 0xC3]);
+        at
+    }
+
     /// ホストを呼んで戻る関数。
     fn ask(&mut self, method: Method) -> u64 {
         self.code.ask(Call::App(method))
@@ -245,6 +258,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     });
     let finish = assembly.drive(Sending::FinishLaunching, |_| {});
     let application = methods([(b"setActivationPolicy:", policy), (b"setDelegate:", delegate), (b"run", run), (b"terminate:", terminate), (b"finishLaunching", finish)]);
+    let stopping = methods([(b"stop:", assembly.ask(Method::Application(Application::Stop))), (b"isRunning", assembly.ask(Method::Application(Application::IsRunning)))]);
     let window = window::table(&mut assembly);
     let mut view = methods([
         (b"initWithFrame:", assembly.ask(Method::View(View::Init))),
@@ -266,7 +280,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let [font, font_class, manager, manager_class, mut color, mut color_class] = styles::tables(&mut assembly);
     let looks = decor::tables(&mut assembly);
     let menus = menus::tables(&mut assembly);
-    let application: Methods = application.into_iter().chain(menus.application.iter().cloned()).collect();
+    let application: Methods = application.into_iter().chain(stopping).chain(menus.application.iter().cloned()).collect();
     view.extend(looks.view.iter().cloned());
     tabbed.extend(looks.tabbed.iter().cloned());
     color.extend(looks.color.iter().cloned());
