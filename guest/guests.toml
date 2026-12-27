@@ -12490,3 +12490,9 @@ name = "showasync"
 about = "ShowWindowAsync のゲスト (`guest/showasync.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "flashw"
+about = "FlashWindow・FlashWindowEx・IsDialogMessageW のゲスト (`guest/flashw.c`)。"
+golden = true
+codepage = 1252
