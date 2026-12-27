@@ -37,5 +37,11 @@ sake::cases! {
         UnwritableFileOperation = "書けない SHFILEOPSTRUCT",
         UnwritableFileInfo = "書けない SHFILEINFOA",
         UnwritableOut = "書けない出力先",
+        UnmeasuredStoreInterface = "IUnknown・IPropertyStore・IPersist の他の IID をウィンドウのプロパティの保管所に問う (Windows で測っていない)",
+        NotPropertyStore = "作っていないか、参照が無くなった IPropertyStore のポインタ",
+        NullStoreOutput = "出力先が NULL の SHGetPropertyStoreForWindow (Windows で測っていない)",
+        DesktopStore = "デスクトップのウィンドウの SHGetPropertyStoreForWindow (Windows で測っていない)",
+        UnmeasuredPropertyKey = "AppUserModel の 2・3・4・5・8・9 の他の鍵の IPropertyStore の呼び出し (Windows で測っていない)",
+        UnmeasuredPropertyValue = "鍵の型 (文字列か VARIANT_BOOL の 0・0xFFFF) でも VT_EMPTY でもない値の SetValue (Windows の型の変換は測っていない)",
     }
 }
