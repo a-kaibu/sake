@@ -1166,7 +1166,7 @@ fn custom_state(ctx: &mut Ctx<'_, '_, Dinput8>, this: u32, gear: Gear, custom: &
     match gear {
         Gear::Keyboard => {
             let keys = needs::keys_since(ctx, since);
-            custom.write(&mut state, |number| Value::Button(keys.get(number).copied().unwrap_or_default()));
+            custom.write(&mut state, |number| Value::Button(keys.get(number).copied().absent_default(Absent::PastEnd)));
         }
         Gear::Mouse(_) => {
             let absolute = device(ctx, "IDirectInputDevice8::GetDeviceState", this)?.absolute().absent(Absent::Unset, custom.is_absolute());
@@ -1174,7 +1174,7 @@ fn custom_state(ctx: &mut Ctx<'_, '_, Dinput8>, this: u32, gear: Gear, custom: &
             let [x, y, wheel] = moves(if absolute { total } else { moved });
             let [left, right, middle] = needs::buttons(ctx);
             let objects = [Value::Axis(x), Value::Axis(y), Value::Axis(wheel), Value::Button(left), Value::Button(right), Value::Button(middle)];
-            custom.write(&mut state, |number| objects.get(number).copied().unwrap_or(Value::Button(0)));
+            custom.write(&mut state, |number| objects.get(number).copied().absent(Absent::PastEnd, Value::Button(0)));
         }
     }
     Ok(state)

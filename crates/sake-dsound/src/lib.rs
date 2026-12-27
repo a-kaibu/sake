@@ -23,7 +23,7 @@ mod version;
 mod wave;
 
 use sake_save::Save;
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
 use kome::{Instant, ObjectId, ThreadId};
@@ -251,7 +251,7 @@ impl Buffer {
             return pos;
         }
         let spare = u32::clamped(self.bytes_per_second() / 100);
-        pos.saturating_add(spare).checked_rem(self.bytes.get().max(1)).unwrap_or(0)
+        pos.saturating_add(spare).checked_rem(self.bytes.get().max(1)).absent(Absent::DividedByZero, 0)
     }
 
     /// 再生の周波数 — freq が 0 なら元の rate (dsound.golden の freq-after)。
@@ -268,7 +268,7 @@ impl Buffer {
     fn advanced(&self, play: Play, now: Instant) -> u64 {
         let elapsed = now.nanos().saturating_sub(play.anchor.nanos());
         let scaled = u128::from(elapsed).saturating_mul(u128::from(self.bytes_per_second()));
-        let advanced = scaled.checked_div(1_000_000_000u128).unwrap_or(0);
+        let advanced = scaled.checked_div(1_000_000_000u128).absent(Absent::DividedByZero, 0);
         u64::clamped(advanced)
     }
 

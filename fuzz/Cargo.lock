@@ -1252,6 +1252,7 @@ dependencies = [
  "sake-gdi32",
  "sake-kernel32-core",
  "sake-media-core",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "sake-xaudio2-core",
@@ -1308,6 +1309,7 @@ dependencies = [
  "sake",
  "sake-kernel32-core",
  "sake-msacm32-core",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "sake-tablegen",
@@ -1437,6 +1439,7 @@ dependencies = [
  "sake",
  "sake-kernel32",
  "sake-mpeg1",
+ "sake-num",
  "sake-ordered",
  "sake-quartz-core",
  "sake-save",
@@ -1449,6 +1452,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-mpeg1",
+ "sake-num",
  "sake-raster",
  "sake-save",
 ]

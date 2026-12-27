@@ -3,6 +3,7 @@
 //! 規則は Windows 実機 (docs/measured/quartz.md)。終わりの時刻は、トラックの終わりの印を除く最後の出来事 (音・制御・文字など種類に
 //! よらない) の時刻で、印までの空きは数えない。音の合成はホストの仕事なので、ここは音符の中身を見ない。
 
+use sake_num::{Absent, OrAbsent as _};
 use kome::Duration;
 
 use crate::cases::QuartzCase;
@@ -239,7 +240,7 @@ pub(super) fn length(file: &[u8]) -> Result<Duration, Unread> {
         return Err(Unread::Empty);
     }
     let wrapped = file.starts_with(b"RIFF") && file.get(8..16) == Some(b"RMIDdata".as_slice());
-    let rest = if wrapped { file.get(20..).unwrap_or(&[]) } else { file };
+    let rest = if wrapped { file.get(20..).absent(Absent::PastEnd, &[]) } else { file };
     if !rest.starts_with(b"MThd") {
         return Err(Unread::Unmeasured(QuartzCase::NotMidi));
     }

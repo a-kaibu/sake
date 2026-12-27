@@ -4,6 +4,7 @@
 //! 16 ビットに収め、一つを二つにするときは同じ値を並べる。周波数は間を補わず、元のフレームを繰り返すか飛ばす。どれをいくつ繰り返すかは
 //! [`Pace`] の誤差で決まる。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use std::num::NonZeroU32;
 
@@ -240,8 +241,8 @@ pub struct Converted {
 /// - 後: その数を直したフレームの数は `room` のフレームの数を越えない @kani(acm_pcm_room) @test(sake::guests acmpcm::the_default_host_matches_windows)
 #[must_use]
 pub fn fitting(from: Pcm, to: Pcm, room: u32) -> u64 {
-    let frames = room.checked_div(to.frame()).unwrap_or(0);
-    u64::from(frames).saturating_mul(u64::from(from.rate.get())).checked_div(u64::from(to.rate.get())).unwrap_or(0)
+    let frames = room.checked_div(to.frame()).absent(Absent::DividedByZero, 0);
+    u64::from(frames).saturating_mul(u64::from(from.rate.get())).checked_div(u64::from(to.rate.get())).absent(Absent::DividedByZero, 0)
 }
 
 /// `source` を `from` から `to` に直す。出力は `room` バイトまで。

@@ -11,6 +11,7 @@ mod manage;
 pub mod run;
 mod script;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::win::args::{AcmHandle, Flags, Param};
 use sake_ordered::BTreeMap;
@@ -319,7 +320,7 @@ impl Msacm32 {
                 }
             }
         }
-        Some(Facts { support: added.support, largest: added.size(None).unwrap_or_default(), priority })
+        Some(Facts { support: added.support, largest: added.size(None).absent_default(Absent::Unset), priority })
     }
 
     /// 足した駆動部だけの、種類 `tag` の形式の最も大きいバイト数。
@@ -347,7 +348,7 @@ impl Msacm32 {
         if Place::handled(tag) {
             return Pick::Other;
         }
-        last(false).map_or(Pick::Other, Pick::Own)
+        last(false).map(Pick::Own).absent(Absent::NotFound, Pick::Other)
     }
 
     /// 全ての駆動部から、種類 `tag` (0 ならどれでも) の最も大きい形式を答える駆動部。
@@ -645,7 +646,7 @@ pub(super) fn describe_tag(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, out, flags):
     const LARGEST: u32 = 2;
     let state = ctx.dll();
     let pick = if handle != 0 {
-        state.own_opened(handle).map_or(Pick::Other, Pick::Own)
+        state.own_opened(handle).map(Pick::Own).absent(Absent::NotFound, Pick::Other)
     } else if flags == LARGEST {
         state.largest_describer(tag)
     } else {
@@ -718,7 +719,7 @@ pub(super) fn suggest(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, asked: 
     let wished = if flags & SUGGEST_TAG == 0 { None } else { Some(short(ctx, api, to)?) };
     if handle != 0 {
         let Some(whom) = ctx.dll().own_opened(handle) else { return Ok(None) };
-        let open = ctx.dll().opened_own.get(&handle).map_or(whom, |open| open.whom);
+        let open = ctx.dll().opened_own.get(&handle).map(|open| open.whom).absent(Absent::NotFound, whom);
         let Some(size) = ctx.dll().own_named(handle).and_then(|added| added.size(wished)) else { return Ok(Some(Reply::Return(NOTPOSSIBLE))) };
         if wished.is_none() && room < size {
             return Ok(Some(Reply::Return(INVALPARAM)));
@@ -739,7 +740,7 @@ pub(super) fn suggest(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, asked: 
         Pick::Own(whom) => Some((whom, tag)),
         Pick::Other => None,
     });
-    if wished.is_none() && room < Place::largest(None).max(state.own_largest(None)).unwrap_or_default() {
+    if wished.is_none() && room < Place::largest(None).max(state.own_largest(None)).absent_default(Absent::Empty) {
         return Ok(Some(Reply::Return(INVALPARAM)));
     }
     let built_in = super::suggest::built_in(ctx, api, Asked { handle, from, to, room, flags }, source, wished)?;

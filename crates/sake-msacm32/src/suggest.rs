@@ -2,6 +2,7 @@
 //!
 //! 管理は、元の形式を扱う駆動部に順に聞き、初めに勧めたものを写す。勧め方は駆動部ごとに違う ([`offer`])。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::win::args::{AcmHandle, DataLength, Flags};
 use super::{Msacm32, own};
 use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NODRIVER, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, Place, every, load, searched, touch};
@@ -235,9 +236,9 @@ fn offer(style: Style, source: &Format, wish: &Wish) -> Result<Vec<u8>, Refusal>
 ///
 /// 篩型で絞らない: 欄はどの値でも (合わなければ拒む)
 fn converted(pcm: Pcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
-    let count = wish.channels.and_then(channels).unwrap_or(pcm.channels);
-    let depth = wish.bits.and_then(bits).unwrap_or(pcm.bits);
-    let shape = Fields::pcm(count, wish.rate.unwrap_or(pcm.rate.get()), depth);
+    let count = wish.channels.and_then(channels).absent(Absent::Omitted, pcm.channels);
+    let depth = wish.bits.and_then(bits).absent(Absent::Omitted, pcm.bits);
+    let shape = Fields::pcm(count, wish.rate.absent(Absent::Omitted, pcm.rate.get()), depth);
     compare(wish, &shape).map(|()| shape.bytes())
 }
 
@@ -265,7 +266,7 @@ fn packed(codec: Codec, pcm: Pcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
 ///
 /// 篩型で絞らない: 欄はどの値でも (合わなければ拒む)
 fn unpacked(codec: Codec, adpcm: &Adpcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
-    let shape = Fields::pcm(adpcm.channels(), adpcm.fields().rate, wish.bits.and_then(bits).unwrap_or(Bits::Sixteen));
+    let shape = Fields::pcm(adpcm.channels(), adpcm.fields().rate, wish.bits.and_then(bits).absent(Absent::Omitted, Bits::Sixteen));
     let moved = !Wish { bits: None, ..*wish }.fits(&shape);
     if codec == Codec::Ms && moved {
         return Err(Refusal::new(NOTPOSSIBLE));
@@ -555,7 +556,7 @@ fn acm_format_suggest(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, from, to, room, f
         asked(ctx, driver, &source, &wish)?
     } else {
         // 種類を決めずに PCM でない元を渡すと、管理が先に、全ての形式の入る写す先かを見る。
-        if wish.tag.is_none() && source.tag() != Some(TAG_PCM) && room.0 < Place::largest(None).max(ctx.dll().own_largest(None)).unwrap_or_default() {
+        if wish.tag.is_none() && source.tag() != Some(TAG_PCM) && room.0 < Place::largest(None).max(ctx.dll().own_largest(None)).absent_default(Absent::Empty) {
             return Ok(Reply::Return(INVALPARAM));
         }
         ctx.set_last_error(WinError::SUCCESS)?;

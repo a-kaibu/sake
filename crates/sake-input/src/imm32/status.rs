@@ -16,6 +16,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::win::args::{Bool32, Flags, Himc};
 use sake::end::End;
@@ -291,5 +292,5 @@ fn imm_get_default_ime_wnd(ctx: &mut Ctx<'_, '_, Imm32>, (hwnd,): (Hwnd,)) -> Re
         return needs::missing_window(ctx, hwnd);
     }
     let window = needs::default_window(ctx)?;
-    Ok(Reply::Return(window.map_or(0, |window| window.0)))
+    Ok(Reply::Return(window.map(|window| window.0).absent(Absent::Unset, 0)))
 }

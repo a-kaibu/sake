@@ -1,7 +1,7 @@
 //! Microsoft ADPCM の形式の欄とブロックの復号。xaudio2_9.dll の出力とビット単位で同じ (guest/xaudioadpcm.golden と
 //! guest/xaudioadpcmt.golden)。msacm32 の復号とは、予測を 256 で割る丸め方と、表の外の係数の番号の扱いが違う。
 
-use sake_num::Clamped as _;
+use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use sake_save::Save;
 
 use crate::units::Channels;
@@ -92,7 +92,7 @@ impl Channel {
         let product = i32::from(self.last).wrapping_mul(self.c1).wrapping_add(i32::from(self.before).wrapping_mul(self.c2));
         let signed = i32::from((nibble << 4).cast_signed() >> 4);
         let sample = i16::clamped((product >> 8).wrapping_add(signed.wrapping_mul(self.step)));
-        let adapt = ADAPT.get(usize::from(nibble)).copied().unwrap_or(0);
+        let adapt = ADAPT.get(usize::from(nibble)).copied().absent(Absent::PastEnd, 0);
         self.step = (adapt.wrapping_mul(self.step) >> 8).max(LEAST_STEP);
         self.before = std::mem::replace(&mut self.last, sample);
         sample

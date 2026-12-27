@@ -1,6 +1,7 @@
 //! 二次バッファごとに、仮想時計で消費した完全なフレームをホストへ渡す。
 //! COM の番地は 16 の倍数なので、奇数の waveOut の流れとは重ならない。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::cases::DsoundCase;
 use super::{Buffer, Kind, api};
 use sake_dsound_core::gain;
@@ -61,7 +62,7 @@ pub(super) fn advance(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), 
     let (bits, channels, volume, pan, align) = (buffer.wave.bits, buffer.wave.channels, buffer.volume, buffer.pan, buffer.wave.align);
     let size = u64::from(len);
     let ended = !play.looping && total >= size;
-    let until = if ended { size } else { total.saturating_sub(total.checked_rem(u64::from(align)).unwrap_or(0)) };
+    let until = if ended { size } else { total.saturating_sub(total.checked_rem(u64::from(align)).absent(Absent::DividedByZero, 0)) };
     while sent < until {
         let offset = sent.checked_rem(size).ok_or(state("空の音のバッファ"))?;
         let count = until.saturating_sub(sent).min(size.saturating_sub(offset));

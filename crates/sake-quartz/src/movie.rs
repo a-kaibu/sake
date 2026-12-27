@@ -3,6 +3,7 @@
 //! 復号の途中は [`Stream`] が持ち、ここはゲストのメモリとの受け渡しだけをする。呼ぶのは sake の quartz.dll だけなので、知らない番号は
 //! 互換層の状態の誤りになる。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
@@ -240,19 +241,19 @@ pub(super) fn mpeg_facts(ctx: &mut Ctx<'_, '_, Quartz>, (id, out): (MovieNumber,
     let words = [
         u32::from(facts.is_some()),
         u32::from(pictures.is_some()),
-        pictures.map_or(0, |pictures| u32::from(pictures.width)),
-        pictures.map_or(0, |pictures| u32::from(pictures.height)),
-        pictures.map_or(0, |pictures| pictures.bit_rate),
-        pictures.map_or(0, |pictures| pictures.time_code),
+        pictures.map(|pictures| u32::from(pictures.width)).absent(Absent::NotFound, 0),
+        pictures.map(|pictures| u32::from(pictures.height)).absent(Absent::NotFound, 0),
+        pictures.map(|pictures| pictures.bit_rate).absent(Absent::NotFound, 0),
+        pictures.map(|pictures| pictures.time_code).absent(Absent::NotFound, 0),
         u32::from(sounds.is_some()),
-        sounds.map_or(0, |sounds| sounds.rate),
-        sounds.map_or(0, |sounds| u32::from(sounds.channels)),
-        facts.as_ref().map_or(0, |facts| facts.tail),
+        sounds.map(|sounds| sounds.rate).absent(Absent::NotFound, 0),
+        sounds.map(|sounds| u32::from(sounds.channels)).absent(Absent::NotFound, 0),
+        facts.as_ref().map(|facts| facts.tail).absent(Absent::NotFound, 0),
     ];
     let mut bytes: Vec<u8> = words.into_iter().flat_map(u32::to_le_bytes).collect();
-    let moments = [pictures.map_or(Moment(0), |pictures| pictures.period), facts.as_ref().map_or(Moment(0), |facts| facts.length)];
+    let moments = [pictures.map(|pictures| pictures.period).absent(Absent::NotFound, Moment(0)), facts.as_ref().map(|facts| facts.length).absent(Absent::NotFound, Moment(0))];
     bytes.extend(moments.into_iter().flat_map(|moment| moment.0.to_le_bytes()));
-    let header = pictures.map_or(&[][..], |pictures| pictures.header.as_slice());
+    let header = pictures.map(|pictures| pictures.header.as_slice()).absent(Absent::NotFound, &[][..]);
     let size = u32::try_from(header.len()).ok().filter(|_| header.len() <= HEADER_ROOM).ok_or(state("映像の並びの頭の大きさ"))?;
     bytes.extend(size.to_le_bytes());
     bytes.extend_from_slice(header);

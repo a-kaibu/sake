@@ -1,5 +1,6 @@
 //! 管理の数 (acmMetrics)。決まりは Windows 実機 (guest/acmstream.golden・guest/acmadmin.golden・guest/acmedge.golden) で測った。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::guest::Va;
 use sake::win::args::{AcmHandle, InfoClass};
 use super::{Msacm32, own};
@@ -190,7 +191,7 @@ fn acm_metrics(ctx: &mut Ctx<'_, '_, Msacm32>, (object, metric, out): (AcmHandle
         return Ok(reply);
     }
     let state = ctx.dll();
-    let (mut codecs, mut converters, mut most) = (0u32, 0u32, state.own_largest(None).unwrap_or_default());
+    let (mut codecs, mut converters, mut most) = (0u32, 0u32, state.own_largest(None).absent_default(Absent::Empty));
     for (_, driver) in every() {
         let kind = if driver.is_codec() { &mut codecs } else { &mut converters };
         *kind = kind.saturating_add(1);
@@ -212,9 +213,9 @@ fn acm_metrics(ctx: &mut Ctx<'_, '_, Msacm32>, (object, metric, out): (AcmHandle
         codecs,
         converters,
         local,
-        largest: own.map_or(built_in.map_or(most, AcmDriver::largest), |own| own.largest),
-        support: own.map_or(built_in.map_or(0, AcmDriver::support), |own| own.support),
-        priority: own.map_or(place.map_or(0, Place::priority), |own| own.priority),
+        largest: own.map(|own| own.largest).absent_with(Absent::Declined, || built_in.map(AcmDriver::largest).absent(Absent::Unset, most)),
+        support: own.map(|own| own.support).absent_with(Absent::Declined, || built_in.map(AcmDriver::support).absent(Absent::Unset, 0)),
+        priority: own.map(|own| own.priority).absent_with(Absent::Declined, || place.map(Place::priority).absent(Absent::Unset, 0)),
     };
     let measure = measure(metric.0, subject, facts);
     if measure.clears {

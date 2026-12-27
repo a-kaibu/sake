@@ -1,6 +1,6 @@
 //! IDirectSoundNotify — 位置と停止の通知。
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 use sake::guest::Va;
 use sake::win::args::{ComObject, DataLength};
 use crate::cases::DsoundCase;
@@ -281,7 +281,7 @@ fn next_due(buffer: &super::Buffer, now: kome::Instant) -> Option<kome::Instant>
             continue;
         };
         let nanos = nanos_for(u64::from(delta), speed);
-        best = Some(best.map_or(nanos, |old| old.min(nanos)));
+        best = Some(best.map(|old| old.min(nanos)).absent(Absent::Unset, nanos));
     }
     best.and_then(|nanos| now.checked_add(kome::Duration::from_nanos(nanos)))
 }
@@ -311,7 +311,7 @@ fn serve_notify(ctx: &mut Ctx<'_, '_, Dsound>, (target, wake): (u32, kome::Objec
         scan(ctx, target)?;
         let now = ctx.now();
         let Kind::Buffer(buffer) = super::api::dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
-        let deadline = next_due(buffer, now).map_or(kome::Deadline::Never, kome::Deadline::At);
+        let deadline = next_due(buffer, now).map(kome::Deadline::At).absent(Absent::Unset, kome::Deadline::Never);
         match sake::end::or_limit(ctx.env().kernel.wait(thread, &[wake], kome::WaitMode::Any, deadline, kome::Interruptible::No))? {
             Ok(kome::WaitStart::Blocked) => return Ok(Reply::Block(sake::win::Pending::Service)),
             Ok(kome::WaitStart::Done(_)) => {}

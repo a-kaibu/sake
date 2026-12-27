@@ -123,10 +123,11 @@ impl Dinput8 {
     ///
     /// 篩型で絞らない: 形式はどれでも (比べて置くだけ)
     pub(crate) fn intern(&mut self, custom: Custom) -> usize {
-        self.formats.iter().position(|known| *known == custom).unwrap_or_else(|| {
-            self.formats.push(custom);
-            self.formats.len().saturating_sub(1)
-        })
+        if let Some(at) = self.formats.iter().position(|known| *known == custom) {
+            return at;
+        }
+        self.formats.push(custom);
+        self.formats.len().saturating_sub(1)
     }
 }
 

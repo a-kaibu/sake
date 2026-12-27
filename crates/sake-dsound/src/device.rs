@@ -60,7 +60,7 @@ pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Dsound>, (this, caps): (ComObject, 
     }
     let size_bytes = dread(ctx, API, caps.get(), 4)?;
     let size = u32_at(&size_bytes, 0);
-    if usize::try_from(size).map_or(true, |s| s < 0x60) {
+    if !usize::try_from(size).is_ok_and(|s| s >= 0x60) {
         return Err(unsupported(API, DsoundCase::CapsTooSmall));
     }
     let mut bytes = Vec::with_capacity(0x60);

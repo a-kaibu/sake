@@ -3,6 +3,7 @@
 //! Windows 実機 (guest/drawdib.golden): 元の矩形は画像の左上から測り、gdi32 の StretchDIBits と同じ写像で SRCCOPY する。
 //! DC の伸縮のモードは COLORONCOLOR のまま残る (DDF_SAME_HDC なら前のまま)。上から下への並びの DIB は写さずに FALSE。最後のエラーは変えない。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::args::{Coord, DrawDib, Extent, Flags, Hdc, Number, RasterOp};
@@ -193,7 +194,7 @@ fn draw_dib_draw(ctx: &mut Ctx<'_, '_, Msvfw32>, (handle, dc, x, y, width, heigh
     }
     let mut head = [0u8; 12];
     abi::read_into(ctx.process(), ctx.env(), header, &mut head).or_unsupported(API, Msvfw32Case::UnreadableHeader)?;
-    let word = |at: usize| head.get(at..at.saturating_add(4)).and_then(|word| word.try_into().ok()).map_or(0, i32::from_le_bytes);
+    let word = |at: usize| head.get(at..at.saturating_add(4)).and_then(|word| word.try_into().ok()).map(i32::from_le_bytes).absent(Absent::PastEnd, 0);
     let image = (word(4), word(8));
     let whole = (image.0, image.1.saturating_abs());
     if word(0) != HEADER.cast_signed() || image.0 < 0 {

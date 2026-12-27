@@ -8,6 +8,7 @@
 //! - 二次バッファは、知らない形式には NULL を書いて E_NOTIMPL、3 チャンネル以上の PCM と 16 ビットの器の 8 ビットには NULL を書いて E_INVALIDARG。
 //! - 覚えた形式は、PCM なら cbSize を 0 にし、有効なビットの 0 は器のビットの数にする。他は渡したバイトのまま。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::Dsound;
 use super::api::{dread, u16_at, u32_at};
@@ -95,10 +96,7 @@ pub(super) fn consistent(head: Head) -> bool {
 ///
 /// 篩型で絞らない: 値はどれでも (全ての組に扱いがある)
 pub(super) fn verdict(head: Head) -> Verdict {
-    let (extra, valid) = match head.extended {
-        Some(extension) => extension,
-        None => (EXTENSION, 0),
-    };
+    let (extra, valid) = head.extended.absent(Absent::Omitted, (EXTENSION, 0));
     if head.samples == Samples::Other && head.extended.is_none() {
         return Verdict::Foreign;
     }

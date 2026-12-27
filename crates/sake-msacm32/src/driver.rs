@@ -4,6 +4,7 @@
 //! 実機の最後のエラー: msacm32.dll の中にある PCM の変換は変えない。別のファイルにある他の五つは、説明を聞く・開く・形式を聞く・
 //! 閉じる度に 0 にする。列挙が終わると 0 になる。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::win::args::{AcmHandle, Flags, Param};
 use super::{Msacm32, Next, own};
@@ -119,7 +120,7 @@ impl AcmDriver {
     ///
     /// 篩型で絞らない: 実機の語はどの値でも (比べるだけ)
     pub(super) fn largest(&self) -> u32 {
-        self.size(None).unwrap_or(0)
+        self.size(None).absent(Absent::Empty, 0)
     }
 }
 
@@ -204,7 +205,7 @@ impl Place {
     ///
     /// 篩型で絞らない: 決まった数
     pub(super) fn count() -> u32 {
-        every().iter().map(|(place, _)| place.priority()).max().unwrap_or_default()
+        every().iter().map(|(place, _)| place.priority()).max().absent_default(Absent::Empty)
     }
 
     /// Windows に入っている駆動部のどれかが形式 `tag` を扱うか。

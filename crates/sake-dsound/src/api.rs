@@ -1,6 +1,7 @@
 //! dsound の関数の表 (`DirectSoundCreate`・`DirectSoundEnumerateA`)、オブジェクトを引くことと
 //! 参照の数、IDirectSound の方法。バッファの方法は [`super::buffer`]、仮想関数の表は [`super::vtables`]。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::win::series::{self, OnZero};
 use sake::win::args::{ComObject, Param};
 use crate::cases::DsoundCase;
@@ -80,12 +81,12 @@ pub(super) fn dwrite(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, addr: u32
 
 /// バイト列の `at` からの小さい端の 16 ビット。足りなければ 0 (固定長の入力を読むので届かないことはない)。
 pub(super) fn u16_at(bytes: &[u8], at: usize) -> u16 {
-    bytes.get(at..).and_then(|tail| tail.first_chunk::<2>()).map_or(0, |chunk| u16::from_le_bytes(*chunk))
+    bytes.get(at..).and_then(|tail| tail.first_chunk::<2>()).map(|chunk| u16::from_le_bytes(*chunk)).absent(Absent::PastEnd, 0)
 }
 
 /// バイト列の `at` からの小さい端の 32 ビット。足りなければ 0 (固定長の入力を読むので届かないことはない)。
 pub(super) fn u32_at(bytes: &[u8], at: usize) -> u32 {
-    bytes.get(at..).and_then(|tail| tail.first_chunk::<4>()).map_or(0, |chunk| u32::from_le_bytes(*chunk))
+    bytes.get(at..).and_then(|tail| tail.first_chunk::<4>()).map(|chunk| u32::from_le_bytes(*chunk)).absent(Absent::PastEnd, 0)
 }
 
 /// 新しい COM の区画を作る。
@@ -340,7 +341,7 @@ fn nulstr(bytes: &[u8]) -> Vec<u8> {
 
 /// 列挙の呼び返しに渡す、音の出力装置 `device` の引数。
 fn device_args(device: &EnumDevice, context: u32) -> Vec<Arg> {
-    let guid = device.guid.map_or(Arg::Value(0), |bytes| Arg::Block(bytes.to_vec()));
+    let guid = device.guid.map(|bytes| Arg::Block(bytes.to_vec())).absent(Absent::Omitted, Arg::Value(0));
     vec![guid, Arg::Block(nulstr(device.desc)), Arg::Block(nulstr(device.module)), Arg::Value(context)]
 }
 

@@ -8,6 +8,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use kome::{ObjectId, ThreadId};
 use sake::win::args::{ComObject, Millis, Number};
@@ -392,7 +393,7 @@ pub(super) fn stop(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Resu
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Millis, Va)) -> Result<Reply, End>)]
 pub(super) fn get_state(ctx: &mut Ctx<'_, '_, Quartz>, (this, _timeout, out): (ComObject, Millis, Va)) -> Result<Reply, End> {
-    let state = graph(ctx, "IMediaControl::GetState", this.0)?.song.map_or(FilterState::Stopped, |(_, playback)| playback.state());
+    let state = graph(ctx, "IMediaControl::GetState", this.0)?.song.map(|(_, playback)| playback.state()).absent(Absent::Unset, FilterState::Stopped);
     let word = match state {
         FilterState::Stopped => 0,
         FilterState::Paused => 1,
