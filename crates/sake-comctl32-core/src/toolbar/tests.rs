@@ -122,7 +122,7 @@ proptest! {
     /// CCS_BOTTOM の帯は親の下の端で終わり、他の帯は上の端から始まる。
     #[test]
     fn a_bottom_bar_ends_at_the_parent(parent in 0i32..900, tall in 0i32..100) {
-        prop_assert_eq!(top(0x5000_0B03, Rows { parent, tall }) + tall, parent);
+        prop_assert_eq!(top(0x5000_0B03, Rows { parent, tall }).saturating_add(tall), parent);
         prop_assert_eq!(top(0x5000_0B00, Rows { parent, tall }), 0);
     }
 }
@@ -138,6 +138,6 @@ proptest! {
     /// DC のハンドルの番地は四角の後。
     #[test]
     fn the_slot_follows_the_rectangle(block in 0u32..0x7FFF_0000) {
-        prop_assert_eq!(slot(block), Some(block + 16));
+        prop_assert_eq!(slot(block), block.checked_add(16));
     }
 }
