@@ -1,0 +1,240 @@
+/*
+ * ウィンドウのプロパティの保管所 (shell32 の SHGetPropertyStoreForWindow が返す IPropertyStore) の縦断シナリオ。
+ *
+ * アプリはタスクバーでのまとまりを決める AppUserModelID などを、ウィンドウの保管所に書く。問える IID、参照の数、書く前の
+ * 中身、値の型、並び、消し方、Commit、壊したウィンドウの答えを書く。
+ */
+#include "out.h"
+#include "user.h"
+
+typedef long HRESULT;
+typedef unsigned short WCHAR;
+typedef struct {
+    DWORD first;
+    unsigned short second;
+    unsigned short third;
+    unsigned char rest[8];
+} GUID;
+typedef struct {
+    GUID format;
+    DWORD id;
+} KEY;
+typedef struct {
+    unsigned short type, reserved1, reserved2, reserved3;
+    DWORD low, high;
+} VARIANT;
+
+static const GUID IID_UNKNOWN = {0x00000000, 0x0000, 0x0000, {0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+static const GUID IID_STORE = {0x886d8eeb, 0x8cf2, 0x4446, {0x8d, 0x02, 0xcd, 0xba, 0x1d, 0xbd, 0xcf, 0x99}};
+static const GUID IID_PERSIST = {0x0000010c, 0x0000, 0x0000, {0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+#define APP_FORMAT {0x9f4c2855, 0x9f79, 0x4b39, {0xa8, 0xd0, 0xe1, 0xd4, 0x2d, 0xe1, 0xd5, 0xf3}}
+static const KEY KEY_ID = {APP_FORMAT, 5};
+static const KEY KEY_COMMAND = {APP_FORMAT, 2};
+static const KEY KEY_NAME = {APP_FORMAT, 4};
+static const KEY KEY_PIN = {APP_FORMAT, 9};
+static const KEY KEY_OWN = {{0x11111111, 0x2222, 0x3333, {1, 2, 3, 4, 5, 6, 7, 8}}, 7};
+
+#define VT_EMPTY 0
+#define VT_UI4 19
+#define VT_BOOL 11
+#define VT_LPWSTR 31
+#define MARK 1234u
+
+IMPORT HRESULT WINAPI CoInitialize(void *reserved);
+IMPORT void WINAPI CoUninitialize(void);
+IMPORT void *WINAPI CoTaskMemAlloc(DWORD size);
+IMPORT HRESULT WINAPI PropVariantClear(VARIANT *value);
+IMPORT HRESULT WINAPI SHGetPropertyStoreForWindow(HWND window, const GUID *iid, void **store);
+
+typedef HRESULT(WINAPI *QIFN)(void *self, const GUID *iid, void **out);
+typedef DWORD(WINAPI *REFFN)(void *self);
+typedef HRESULT(WINAPI *COUNTFN)(void *self, DWORD *count);
+typedef HRESULT(WINAPI *ATFN)(void *self, DWORD index, KEY *key);
+typedef HRESULT(WINAPI *GETFN)(void *self, const KEY *key, VARIANT *value);
+typedef HRESULT(WINAPI *SETFN)(void *self, const KEY *key, const VARIANT *value);
+typedef HRESULT(WINAPI *COMMITFN)(void *self);
+
+#define CALL(object, slot, type) ((type)(*(void ***)(object))[slot])
+
+static void show(const char *name, HRESULT hr) {
+    DWORD error = GetLastError();
+    put(name);
+    put("=");
+    put_hex((DWORD)hr);
+    put(" error=");
+    put_hex(error);
+    put("\r\n");
+}
+
+static void show_text(const WCHAR *text) {
+    static char narrow[128];
+    DWORD i = 0;
+    while (text[i] != 0 && i < 100) {
+        narrow[i] = (char)text[i];
+        i++;
+    }
+    narrow[i] = 0;
+    put("  text=[");
+    put(narrow);
+    put("]\r\n");
+}
+
+static void count(const char *name, void *store) {
+    DWORD found = 0xCCCCCCCCu;
+    SetLastError(MARK);
+    show(name, CALL(store, 3, COUNTFN)(store, &found));
+    line("  count", found);
+}
+
+static void at(const char *name, void *store, DWORD index) {
+    KEY key;
+    DWORD i;
+    unsigned char *bytes = (unsigned char *)&key;
+    for (i = 0; i < sizeof key; i++) {
+        bytes[i] = 0xCC;
+    }
+    SetLastError(MARK);
+    show(name, CALL(store, 4, ATFN)(store, index, &key));
+    line("  format", key.format.first);
+    line("  id", key.id);
+}
+
+static void get(const char *name, void *store, const KEY *key, const WCHAR *given) {
+    VARIANT value;
+    DWORD i;
+    unsigned char *bytes = (unsigned char *)&value;
+    for (i = 0; i < sizeof value; i++) {
+        bytes[i] = 0xCC;
+    }
+    SetLastError(MARK);
+    show(name, CALL(store, 5, GETFN)(store, key, &value));
+    line("  type", value.type);
+    if (value.type == VT_LPWSTR) {
+        show_text((const WCHAR *)value.low);
+        line("  same pointer", (const WCHAR *)value.low == given);
+        show("  clear", PropVariantClear(&value));
+    } else {
+        line("  low", value.low);
+    }
+}
+
+static void set(const char *name, void *store, const KEY *key, unsigned short type, DWORD low) {
+    VARIANT value = {0, 0, 0, 0, 0, 0};
+    value.type = type;
+    value.low = low;
+    SetLastError(MARK);
+    show(name, CALL(store, 6, SETFN)(store, key, &value));
+}
+
+static void *open_store(const char *name, HWND window, const GUID *iid) {
+    void *store = (void *)0xCCCCCCCCu;
+    HRESULT hr;
+    SetLastError(MARK);
+    hr = SHGetPropertyStoreForWindow(window, iid, &store);
+    show(name, hr);
+    line("  out", store == NULL ? 0u : store == (void *)0xCCCCCCCCu ? 2u : 1u);
+    return hr == 0 ? store : NULL;
+}
+
+static void release(const char *name, void *store) {
+    if (store != NULL) {
+        line(name, CALL(store, 2, REFFN)(store));
+    }
+}
+
+static LRESULT CALLBACK proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
+    return DefWindowProcA(hwnd, message, wparam, lparam);
+}
+
+void entry(void) {
+    static const WCHAR id[] = L"Sake.Guest.App";
+    static const WCHAR command[] = L"sake --open";
+    WNDCLASSA wc;
+    HWND window, other;
+    void *store, *again, *unknown, *got;
+    unsigned char *bytes = (unsigned char *)&wc;
+    DWORD i;
+    out = GetStdHandle((DWORD)-11);
+    for (i = 0; i < sizeof wc; i++) {
+        bytes[i] = 0;
+    }
+    wc.proc = proc;
+    wc.instance = GetModuleHandleA(NULL);
+    wc.class_name = "SakeProps";
+    RegisterClassA(&wc);
+    window = CreateWindowExA(0, "SakeProps", "props", 0x00CF0000u, 0, 0, 200, 100, NULL, NULL, wc.instance, NULL);
+    other = CreateWindowExA(0, "SakeProps", "other", 0x00CF0000u, 0, 0, 200, 100, NULL, NULL, wc.instance, NULL);
+
+    store = open_store("before com", window, &IID_STORE);
+    release("  release", store);
+    CoInitialize(NULL);
+    store = open_store("store", window, &IID_STORE);
+    again = open_store("store again", window, &IID_STORE);
+    line("  same object", store == again);
+    unknown = open_store("unknown", window, &IID_UNKNOWN);
+    line("  same object", unknown == store);
+    release("  release unknown", unknown);
+    release("  release again", again);
+    open_store("persist", window, &IID_PERSIST);
+    open_store("null window", NULL, &IID_STORE);
+    open_store("bad window", (HWND)0x7FFFFFF0u, &IID_STORE);
+
+    SetLastError(MARK);
+    got = (void *)0xCCCCCCCCu;
+    show("qi unknown", CALL(store, 0, QIFN)(store, &IID_UNKNOWN, &got));
+    line("  same", got == store);
+    release("  release", got);
+    got = (void *)0xCCCCCCCCu;
+    SetLastError(MARK);
+    show("qi persist", CALL(store, 0, QIFN)(store, &IID_PERSIST, &got));
+    line("  null", got == NULL);
+    line("add ref", CALL(store, 1, REFFN)(store));
+    line("release once", CALL(store, 2, REFFN)(store));
+
+    count("count new", store);
+    get("get unset", store, &KEY_ID, NULL);
+    at("at empty", store, 0);
+    set("set id", store, &KEY_ID, VT_LPWSTR, (DWORD)id);
+    get("get id", store, &KEY_ID, id);
+    count("count one", store);
+    set("set command", store, &KEY_COMMAND, VT_LPWSTR, (DWORD)command);
+    set("set name", store, &KEY_NAME, VT_LPWSTR, (DWORD)command);
+    set("set pin", store, &KEY_PIN, VT_BOOL, 0xFFFF);
+    set("set own", store, &KEY_OWN, VT_UI4, 42);
+    count("count five", store);
+    for (i = 0; i < 6; i++) {
+        at("at", store, i);
+    }
+    get("get pin", store, &KEY_PIN, NULL);
+    get("get own", store, &KEY_OWN, NULL);
+    set("set id as number", store, &KEY_ID, VT_UI4, 7);
+    get("get id after number", store, &KEY_ID, id);
+    set("set pin as text", store, &KEY_PIN, VT_LPWSTR, (DWORD)command);
+    get("get pin after text", store, &KEY_PIN, command);
+    set("remove name", store, &KEY_NAME, VT_EMPTY, 0);
+    get("get removed", store, &KEY_NAME, NULL);
+    set("remove unset", store, &KEY_NAME, VT_EMPTY, 0);
+    count("count after remove", store);
+    SetLastError(MARK);
+    show("commit", CALL(store, 7, COMMITFN)(store));
+    again = open_store("store later", window, &IID_STORE);
+    count("count later", again);
+    get("get later", again, &KEY_COMMAND, command);
+    release("  release later", again);
+    again = open_store("store of other", other, &IID_STORE);
+    count("count other", again);
+    release("  release other", again);
+    release("release", store);
+    store = open_store("store reopened", window, &IID_STORE);
+    count("count reopened", store);
+    DestroyWindow(window);
+    count("count destroyed", store);
+    get("get destroyed", store, &KEY_COMMAND, command);
+    set("set destroyed", store, &KEY_ID, VT_LPWSTR, (DWORD)id);
+    SetLastError(MARK);
+    show("commit destroyed", CALL(store, 7, COMMITFN)(store));
+    release("release destroyed", store);
+    open_store("destroyed window", window, &IID_STORE);
+    CoUninitialize();
+    ExitProcess(42);
+}
