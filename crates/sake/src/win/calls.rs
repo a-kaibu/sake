@@ -1,6 +1,7 @@
 //! ゲートでの API の呼び出しと、kome からの出来事 (待機の完了、I/O、終了) の反映。
 
 use sake_kernel32_core::thread::frames::Popping;
+use sake_kernel32_core::thread::records::Finish;
 use sake_kernel32_core::ticks::return_words_64;
 use crate::win::error::Side;
 use crate::win::report::{Progress, Refusal, Report};
@@ -442,7 +443,7 @@ impl Windows {
             }
         }
         let code = return_words_64(code.get()).0;
-        let last = self.core.records.finish(entry.id, code, env.host.wall().utc).or(Err(state("スレッドの記録が無い")))?;
+        let last = self.core.records.finish(entry.id, Finish { code, now: env.host.wall().utc }).or(Err(state("スレッドの記録が無い")))?;
         self.release_exit(env, last)
     }
 

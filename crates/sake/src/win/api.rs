@@ -213,10 +213,8 @@ pub fn read_rect_16(process: ProcessId, env: &mut Env<'_>, at: At, addr: u32) ->
     Ok(Ok([le_i32_at(&bytes, 0), le_i32_at(&bytes, 1), le_i32_at(&bytes, 2), le_i32_at(&bytes, 3)]))
 }
 
-/// 真の BOOL。
-pub const TRUE: u32 = 1;
-/// 偽の BOOL。
-pub const FALSE: u32 = 0;
+pub use sake_kernel32_core::word::{FALSE, TRUE};
+
 /// 現在のプロセスを表す疑似ハンドル。
 pub const CURRENT_PROCESS: u32 = 0xFFFF_FFFF;
 /// 現在のスレッドを表す疑似ハンドル。

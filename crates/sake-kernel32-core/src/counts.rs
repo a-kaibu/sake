@@ -258,27 +258,6 @@ impl Pcm {
     }
 }
 
-/// 10 進の数字を読み進める。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Decimal {
-    /// これまでの値。
-    pub value: u32,
-    /// 次の数字の文字 (`0` から `9`)。
-    pub digit: u8,
-}
-
-impl Decimal {
-    /// 数字を一つ足した値。
-    ///
-    /// # 契約
-    /// - 前: `digit` は `0` から `9` の文字 @caller
-    /// - 後: `value * 10 + 数` を 32 ビットで回り込ませた値 @test(tests::digits_read_as_a_wrapping_number)
-    #[must_use]
-    pub fn read(self) -> u32 {
-        self.value.wrapping_mul(10).wrapping_add(u32::from(self.digit.wrapping_sub(b'0')))
-    }
-}
-
 /// 番地に結び付けた印。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Stamp {
