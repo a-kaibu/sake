@@ -45,6 +45,11 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
             user.raise_shown(hwnd);
         }
         Effect::ShowInPlace(hwnd) => show::reveal(user, surfaces, hwnd)?,
+        Effect::Zoom(hwnd) => {
+            if let Some(window) = user.windows.get_mut(hwnd) {
+                window.style |= crate::frame::WS_MAXIMIZE;
+            }
+        }
         Effect::ShowFamily(hwnd) => {
             show::reveal_family(user, surfaces, hwnd)?;
             user.raise_shown(hwnd);

@@ -1,3 +1,4 @@
 LIBRARY dwmapi.dll
 EXPORTS
 DwmGetColorizationColor@8
+DwmSetWindowAttribute@16
