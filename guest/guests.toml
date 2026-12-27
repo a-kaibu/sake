@@ -24,6 +24,8 @@
 # - exports: link に渡す /export (実行ファイル自身の export の転送を確かめる)。
 # - own: golden を どれかの crate の tests/<name>.rs (tests があればその名前) が自分で比べる (DLL・データ・引数が要る)。他の golden のゲストは
 #   crates/sake/tests/guests.rs がこの一覧から試験を作る。
+# - compat: true なら、CI の Windows は Microsoft の互換パック (OpenGLOn12) を入れた後で動かす (GPU のドライバーのある PC の
+#   OpenGL 2.x 以降の答え)。入れると素の OpenGL の版が変わるので、他のゲストを全て動かした後になる。
 # - measured_only: golden は Windows 実機で測った表で、sake は同じ出力を作らない (CI の Windows は実機だけで動かす)。
 #   own のゲストだけが持てる。
 # - tests: own の golden を比べる試験のファイルの名前 (既定 <name>)。いくつかのゲストの出力を合わせて一つの表にするとき。
@@ -37,7 +39,6 @@
 # - behaviors: guests.rs の、偽のホストの様々な振る舞いの性質試験。既定の "any" は全ての振る舞い、"paced" は命令の速さだけ
 #   既定のまま (画素にキャレットの点滅が写り、Windows でも書く間に 530 ミリ秒が過ぎれば出力が変わるゲスト)、"none" は作らない
 #   (一度の実行が重いゲスト)。
-# - compat: true なら、CI の Windows は Microsoft の互換パック (OpenGLOn12) を入れた後で動かす (GPU のドライバーのある PC の
 
 [[guest]]
 name = "d3d7jump"
