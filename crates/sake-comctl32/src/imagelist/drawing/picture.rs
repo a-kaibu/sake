@@ -57,7 +57,7 @@ pub(super) fn spared(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (list, 
 /// # 契約
 /// - 拒む: 一度も混ぜていない (`blend` が `None`) 並びの前の色が CLR_NONE なら `None`
 /// - 後: 前の色が覚えたもの (始めは CLR_NONE の黒) と同じなら覚えたまま、違えば新しい前の色と割合 @kani(imagelist_blend_kept) @test(sake::guests imagemix::the_default_host_matches_windows)
-pub(super) const fn blend_kept(blend: Option<Blend>, fore: u32, share: Share) -> Option<Blend> {
+pub(in crate::imagelist) const fn blend_kept(blend: Option<Blend>, fore: u32, share: Share) -> Option<Blend> {
     let known = match blend {
         Some(blend) => blend.fore,
         None => CLR_NONE,

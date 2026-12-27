@@ -30,6 +30,8 @@ use super::making::{solid_width, tint, touch_corner};
 use super::{Blend, List, list_of};
 
 mod picture;
+#[cfg(kani)]
+pub(super) use picture::blend_kept;
 mod presenting;
 use presenting::{canvas_of, show, veiled};
 use picture::{benched, blended, screened};
