@@ -17,6 +17,8 @@ IMPORT HDC WINAPI GetWindowDC(HWND hwnd);
 IMPORT HWND WINAPI WindowFromDC(HDC dc);
 IMPORT BOOL WINAPI GetViewportOrgEx(HDC dc, int *point);
 IMPORT DWORD WINAPI GetObjectType(void *object);
+IMPORT BOOL WINAPI GetWindowOrgEx(HDC dc, int *point);
+IMPORT int WINAPI GetClipBox(HDC dc, RECT *rect);
 
 static HDC canvas_dc;
 static HWND watched;
@@ -47,6 +49,17 @@ static LRESULT WINAPI parent_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpa
             number(" type=", (int)GetObjectType((void *)wparam));
             number(" org.x=", origin[0]);
             number(" org.y=", origin[1]);
+            GetWindowOrgEx((HDC)wparam, origin);
+            number(" window.x=", origin[0]);
+            number(" window.y=", origin[1]);
+            {
+                RECT box;
+                GetClipBox((HDC)wparam, &box);
+                number(" clip=", box.left);
+                number(",", box.top);
+                number(",", box.right);
+                number(",", box.bottom);
+            }
         }
         if (msg == 0x004Eu) {
             custom_draw((const DWORD *)lparam);
@@ -54,10 +67,10 @@ static LRESULT WINAPI parent_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpa
         put("\r\n");
         if (msg == 0x0014u) {
             RECT all;
-            all.left = -WIDTH;
-            all.top = -HEIGHT;
-            all.right = WIDTH;
-            all.bottom = HEIGHT;
+            all.left = -2000;
+            all.top = -2000;
+            all.right = 2000;
+            all.bottom = 2000;
             FillRect((HDC)wparam, &all, painted_by_parent);
             return 1;
         }
