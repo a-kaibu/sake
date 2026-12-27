@@ -46,8 +46,8 @@ IMPORT DWORD WINAPI SetBkColor(HANDLE dc, DWORD color);
 IMPORT int WINAPI GetBkMode(HANDLE dc);
 IMPORT HANDLE WINAPI GetCurrentObject(HANDLE dc, UINT kind);
 
-#define WIDTH 320
-#define HEIGHT 180
+#define WIDTH 400
+#define HEIGHT 290
 
 IMPORT BOOL WINAPI SetForegroundWindow(HWND hwnd);
 IMPORT LRESULT WINAPI SendMessageA(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
@@ -84,16 +84,62 @@ typedef struct {
     DWORD style;
     int max;
     int pos;
+    UINT page;
 } Item;
 
 #define SB_CTL 2
 
+typedef struct {
+    UINT size;
+    UINT mask;
+    int min;
+    int max;
+    UINT page;
+    int pos;
+    int track;
+} SCROLLINFO;
+
+IMPORT int WINAPI SetScrollInfo(HWND hwnd, int bar, const SCROLLINFO *info, BOOL redraw);
+
 static const Item ITEMS[] = {
-    {10, 5, 17, 100, 0x50000001u, 100, 0},  {35, 5, 12, 100, 0x50000001u, 100, 50}, {55, 5, 25, 100, 0x50000001u, 100, 100},
-    {90, 5, 17, 40, 0x50000001u, 100, 50},  {115, 5, 17, 24, 0x50000001u, 100, 50}, {140, 5, 17, 100, 0x50000001u, 0, 0},
-    {165, 5, 17, 100, 0x58000001u, 100, 50}, {190, 5, 15, 75, 0x50010001u, 25, 10},  {215, 5, 40, 60, 0x50000001u, 10, 3},
-    {10, 120, 150, 17, 0x50000000u, 100, 50}, {10, 145, 150, 10, 0x50000000u, 100, 25}, {10, 160, 40, 17, 0x50000000u, 100, 50},
-    {180, 120, 100, 25, 0x58000000u, 100, 0},
+    {5, 5, 5, 60, 0x50000001u, 100, 50, 0},
+    {13, 5, 6, 60, 0x50000001u, 100, 50, 0},
+    {22, 5, 7, 60, 0x50000001u, 100, 50, 0},
+    {32, 5, 8, 60, 0x50000001u, 100, 50, 0},
+    {43, 5, 9, 60, 0x50000001u, 100, 50, 0},
+    {55, 5, 10, 60, 0x50000001u, 100, 50, 0},
+    {68, 5, 11, 60, 0x50000001u, 100, 50, 0},
+    {82, 5, 12, 60, 0x50000001u, 100, 50, 0},
+    {97, 5, 13, 60, 0x50000001u, 100, 50, 0},
+    {113, 5, 14, 60, 0x50000001u, 100, 50, 0},
+    {130, 5, 15, 60, 0x50000001u, 100, 50, 0},
+    {148, 5, 16, 60, 0x50000001u, 100, 50, 0},
+    {167, 5, 17, 60, 0x50000001u, 100, 50, 0},
+    {200, 5, 60, 5, 0x50000000u, 100, 50, 0},
+    {200, 11, 60, 6, 0x50000000u, 100, 50, 0},
+    {200, 18, 60, 7, 0x50000000u, 100, 50, 0},
+    {200, 26, 60, 8, 0x50000000u, 100, 50, 0},
+    {200, 35, 60, 9, 0x50000000u, 100, 50, 0},
+    {200, 45, 60, 10, 0x50000000u, 100, 50, 0},
+    {200, 56, 60, 11, 0x50000000u, 100, 50, 0},
+    {200, 68, 60, 12, 0x50000000u, 100, 50, 0},
+    {200, 81, 60, 13, 0x50000000u, 100, 50, 0},
+    {200, 95, 60, 14, 0x50000000u, 100, 50, 0},
+    {200, 110, 60, 15, 0x50000000u, 100, 50, 0},
+    {200, 126, 60, 16, 0x50000000u, 100, 50, 0},
+    {200, 143, 60, 17, 0x50000000u, 100, 50, 0},
+    {5, 70, 17, 100, 0x50000001u, 100, 50, 1},
+    {27, 70, 17, 100, 0x50000001u, 100, 50, 10},
+    {49, 70, 17, 100, 0x50000001u, 100, 50, 25},
+    {71, 70, 17, 100, 0x50000001u, 100, 100, 50},
+    {93, 70, 17, 100, 0x50000001u, 100, 0, 90},
+    {115, 70, 17, 100, 0x50000001u, 100, 0, 101},
+    {137, 70, 17, 100, 0x50000001u, 100, 0, 200},
+    {159, 70, 17, 51, 0x50000001u, 100, 50, 0},
+    {181, 70, 17, 51, 0x50000001u, 100, 50, 50},
+    {203, 70, 17, 100, 0x50000001u, 3, 2, 0},
+    {225, 70, 17, 200, 0x50000001u, 100, 37, 30},
+    {247, 70, 17, 43, 0x50000001u, 100, 50, 40},
 };
 #define COUNT (sizeof(ITEMS) / sizeof(ITEMS[0]))
 
@@ -193,6 +239,10 @@ void entry(void) {
             put_number(" set", (DWORD)SetScrollPos(bars[i], SB_CTL, item->pos, TRUE));
             put_number(" got", (DWORD)GetScrollPos(bars[i], SB_CTL));
             put_number(" sbm", (DWORD)SendMessageA(bars[i], 0x00E1u, 0, 0));
+        }
+        if (item->page != 0) {
+            SCROLLINFO info = {sizeof(SCROLLINFO), 0x17u, 0, item->max, item->page, item->pos, 0};
+            put_number(" info", (DWORD)SetScrollInfo(bars[i], SB_CTL, &info, TRUE));
         }
         put_number(" style", (DWORD)GetWindowLongA(bars[i], -16));
         put("\r\n");
