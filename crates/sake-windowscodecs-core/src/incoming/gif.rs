@@ -3,8 +3,14 @@
 //! Windows の読み手は 4096 バイトの窓を通して最初の絵までの塊をたどる。塊ごとに、流れの位置を聞き、塊の始まりへ移り、元の位置へ
 //! 戻る。規則は Windows 実機で測った (docs/measured/windowscodecs.md の「ゲストの作った流れの GIF」)。
 
+use core::ops::Range;
+
+use sake_save::Save;
+
 use super::{Answer, Ask};
 
+pub mod animation;
+pub mod pixels;
 #[cfg(test)]
 mod tests;
 
@@ -24,16 +30,47 @@ const APPLICATION: u8 = 11;
 const STREAM_READ: u32 = 0x8898_2f72;
 
 /// 読み終えた最初の絵。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Found {
     /// 画面の見出しと全体のパレット。
+    #[save(1)]
     pub screen: Vec<u8>,
     /// 絵の前の図形の制御の中身。
+    #[save(2)]
     pub control: Option<[u8; 4]>,
     /// 区切りを除いた絵の記述子。
+    #[save(3)]
     pub descriptor: [u8; 9],
+    /// 絵ごとのパレット。無ければ空。
+    #[save(4)]
+    pub local: Vec<u8>,
+    /// LZW の符号の大きさ。
+    #[save(5)]
+    pub code: u8,
     /// 絵の区切りの位置。
+    #[save(6)]
     pub at: u64,
+    /// 読み手が持っている窓の先頭の位置。
+    #[save(7)]
+    pub from: u64,
+    /// 読み手が持っている窓。
+    #[save(8)]
+    pub window: Vec<u8>,
+}
+
+impl Found {
+    /// 画素の小塊が始まる位置。
+    ///
+    /// # 契約
+    /// - 後: 区切り、記述子、絵ごとのパレット、符号の大きさの次 @test(sake_windowscodecs_core::incoming::gif::tests::the_first_picture_is_reported)
+    #[must_use]
+    pub fn data(&self) -> u64 {
+        let palette = match u64::try_from(self.local.len()) {
+            Ok(len) => len,
+            Err(core::num::TryFromIntError { .. }) => u64::MAX,
+        };
+        self.at.saturating_add(11).saturating_add(palette)
+    }
 }
 
 /// 次にすること。
@@ -50,127 +87,177 @@ pub enum Step {
 }
 
 /// 塊の中で、窓に要るもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Want {
     /// 塊の区切り。
+    #[save(1)]
     Introducer,
     /// 拡張の種類。
+    #[save(2)]
     Label,
     /// 小塊の長さ。
+    #[save(3)]
     Length {
         /// 長さの位置。
+        #[save(1)]
         at: u64,
         /// 拡張の種類。
+        #[save(2)]
         label: u8,
     },
     /// アプリの拡張の一つ目の小塊の中身。
+    #[save(4)]
     Name {
         /// 長さの位置。
+        #[save(1)]
         at: u64,
     },
     /// 図形の制御の終わりの 0。
+    #[save(5)]
     Terminator,
     /// 絵の記述子。
+    #[save(6)]
     Descriptor,
     /// 絵の LZW の符号の大きさ。
+    #[save(7)]
     CodeSize,
 }
 
 /// 位置を聞いて塊へ移って戻る間にすること。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Inside {
     /// 何もしない。次は `next` の塊。
+    #[save(1)]
     Skip {
         /// 次の塊の位置。
+        #[save(1)]
         next: u64,
     },
     /// 文字の拡張の中身を流れから読む。次は `next` の塊。
+    #[save(2)]
     Text {
         /// 次の塊の位置。
+        #[save(1)]
         next: u64,
     },
     /// 図形の制御の中身を読む。
+    #[save(3)]
     Control,
     /// 絵の記述子を読む。
+    #[save(4)]
     Image,
 }
 
 /// 直前の呼び出し。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Stage {
     /// 先頭へ移った。
+    #[save(1)]
     Start,
     /// 位置を聞いた。
+    #[save(2)]
     Before,
     /// 初めの窓を読んだ。
+    #[save(3)]
     Head,
     /// 窓の後で位置を聞いた。
+    #[save(4)]
     After,
     /// 先頭へ戻した。
+    #[save(5)]
     Zero,
     /// 大きさを聞いた。
+    #[save(6)]
     Sized,
     /// 窓の終わりへ移った。
+    #[save(7)]
     End,
     /// 画面の見出しを読む前に位置を聞いた。
+    #[save(8)]
     Keep,
     /// 見出しのために先頭へ移った。
+    #[save(9)]
     Top,
     /// 画面の見出しを読んだ。
+    #[save(10)]
     Screen,
     /// 元の位置へ戻した。`failed` があれば断る。
+    #[save(11)]
     Restore {
         /// 見出しの読みの失敗。
+        #[save(1)]
         failed: Option<u32>,
     },
     /// 窓を読み直す位置へ移った。
-    Seek(Want),
+    #[save(12)]
+    Seek(#[save(1)] Want),
     /// 窓を読み直した。
-    Fill(Want),
+    #[save(13)]
+    Fill(#[save(1)] Want),
     /// 窓の残りに読み足した。
-    Gather(Want),
+    #[save(14)]
+    Gather(#[save(1)] Want),
     /// 塊の始まりへ行く前に位置を聞いた。
-    Here(Inside),
+    #[save(15)]
+    Here(#[save(1)] Inside),
     /// 塊の始まりへ移った。
-    Visit(Inside),
+    #[save(16)]
+    Visit(#[save(1)] Inside),
     /// 文字の拡張の前に位置を聞いた。
-    TextPlace(Inside),
+    #[save(17)]
+    TextPlace(#[save(1)] Inside),
     /// 文字の拡張を読んだ。
-    TextRead(Inside),
+    #[save(18)]
+    TextRead(#[save(1)] Inside),
     /// 文字の拡張の始まりへ戻した。
-    TextBack(Inside),
+    #[save(19)]
+    TextBack(#[save(1)] Inside),
     /// 元の位置へ戻した。
-    Return(Inside),
+    #[save(20)]
+    Return(#[save(1)] Inside),
     /// 図形の制御の前に位置を聞いた。
+    #[save(21)]
     ControlPlace,
     /// 図形の制御の中身へ移った。
+    #[save(22)]
     ControlSeek,
     /// 図形の制御の中身を読んだ。
+    #[save(23)]
     ControlRead,
     /// 図形の制御の前の位置へ戻した。
+    #[save(24)]
     ControlBack,
 }
 
 /// 流れをたどる途中。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Walk {
     /// 直前の呼び出し。
+    #[save(1)]
     stage: Stage,
     /// 流れの位置。
+    #[save(2)]
     position: u64,
     /// 戻る位置。
+    #[save(3)]
     saved: u64,
     /// 窓の先頭の位置。
+    #[save(4)]
     from: u64,
     /// 窓。
+    #[save(5)]
     window: Vec<u8>,
     /// 画面の見出しと全体のパレット。
+    #[save(6)]
     screen: Vec<u8>,
     /// 今の塊の区切りの位置。
+    #[save(7)]
     block: u64,
     /// 図形の制御の中身。
+    #[save(8)]
     control: Option<[u8; 4]>,
     /// 絵の記述子。
+    #[save(9)]
     descriptor: [u8; 9],
 }
 
@@ -188,6 +275,16 @@ const fn failed(result: u32) -> bool {
 /// - 後: 旗が無ければ 0、あれば 2 の (下 3 ビット + 1) 乗の色の 3 バイトずつ @test(sake_windowscodecs_core::incoming::gif::tests::the_palette_size_follows_the_flags)
 const fn palette(flags: u8) -> u32 {
     if flags & 0x80 == 0 { 0 } else { 6_u32 << (flags & 7) }
+}
+
+/// 位置 `from` から始まる窓 `window` の、位置の範囲 `range`。
+///
+/// # 契約
+/// - 拒む: 窓に足りなければ `None` @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows)
+fn span(window: &[u8], from: u64, range: Range<u64>) -> Option<&[u8]> {
+    let start = usize::try_from(range.start.checked_sub(from)?).ok()?;
+    let end = usize::try_from(range.end.checked_sub(from)?).ok()?;
+    window.get(start..end)
 }
 
 impl Walk {
@@ -459,9 +556,7 @@ impl Walk {
     /// # 契約
     /// - 拒む: 窓に足りなければ `None` @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows)
     fn bytes(&self, at: u64, len: u64) -> Option<&[u8]> {
-        let start = usize::try_from(at.checked_sub(self.from)?).ok()?;
-        let end = start.checked_add(usize::try_from(len).ok()?)?;
-        self.window.get(start..end)
+        span(&self.window, self.from, at..at.checked_add(len)?)
     }
 
     /// 要るものの始まりの位置。
@@ -670,6 +765,20 @@ impl Walk {
     /// # 契約
     /// - 後: 見出しと制御と記述子と位置 @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows)
     fn opened(&mut self) -> Step {
-        Step::Found(Found { screen: core::mem::take(&mut self.screen), control: self.control, descriptor: self.descriptor, at: self.block })
+        let [_, _, _, _, _, _, _, _, flags] = self.descriptor;
+        let local = u64::from(palette(flags));
+        let table = self.block.saturating_add(10);
+        let Some(colours) = self.bytes(table, local).map(<[u8]>::to_vec) else { return Step::Unmeasured };
+        let Some(code) = self.byte(table.saturating_add(local)) else { return Step::Unmeasured };
+        Step::Found(Found {
+            screen: core::mem::take(&mut self.screen),
+            control: self.control,
+            descriptor: self.descriptor,
+            local: colours,
+            code,
+            at: self.block,
+            from: self.from,
+            window: core::mem::take(&mut self.window),
+        })
     }
 }

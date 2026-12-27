@@ -1,10 +1,10 @@
 //! 面の判定と、描画の状態の Kani の証明。
 
-use super::arguments::{drawable, known_factory, known_fill, succeeds_quietly};
-use super::state::{Modes, State, supports};
-use super::wic::Source;
+use super::arguments::{Factory, drawable, known_factory, known_fill, succeeds_quietly};
+use super::state::{Modes, Shape, State};
+use super::wic::{Named, Source};
 use super::straight::{Described, judge as straight};
-use super::surface::{Asked, judge};
+use super::surface::{Asked, Surface, judge};
 use sake_d3d11_core::resource::{BIND_SHADER, BIND_TARGET};
 use sake_vector::form;
 use sake_vector::real::Real;
@@ -18,7 +18,7 @@ fn d2d_straight_targets() {
     let (format, bind): (u32, u32) = (kani::any(), kani::any());
     let valid: bool = kani::any();
     let dots = valid.then_some([Real::from_int(96); 2]);
-    if let Ok((made, _)) = straight(wanted, dots, format, bind) {
+    if let Ok((made, _)) = straight(wanted, dots, Surface { format, bind }) {
         assert!(valid && made.code == format && matches!(made.alpha, 1 | 3) && bind != BIND_SHADER);
         assert!(matches!(format, 28 | 87) && matches!(wanted.kind, 0 | 2) && wanted.usage < 2);
     }
@@ -30,7 +30,7 @@ fn d2d_straight_targets() {
 fn d2d_surface_bitmaps() {
     let (format, bind): (u32, u32) = (kani::any(), kani::any());
     let asked: Option<Asked> = kani::any();
-    if let Ok((made, options)) = judge(format, bind, asked) {
+    if let Ok((made, options)) = judge(Surface { format, bind }, asked) {
         assert!(made.code == format && options < 4);
         assert!(options & 1 == 0 || bind & BIND_TARGET != 0);
         assert!(options & 2 != 0 || bind & BIND_SHADER != 0);
@@ -66,10 +66,10 @@ fn d2d_states_keep_known_modes() {
 fn d2d_supported_targets() {
     let (held, format) = (kani::any::<u32>(), form::Format { code: kani::any(), alpha: kani::any() });
     let [kind, code, alpha]: [u32; 3] = kani::any();
-    assert!(supports((held, format), [0; 3]));
+    assert!(Shape { kind: held, format }.supports(Shape { kind: 0, format: form::Format { code: 0, alpha: 0 } }));
     let same = |asked: u32, held: u32| asked == 0 || asked == held;
     let expected = same(kind, if held == 0 { 2 } else { held }) && same(code, format.code) && same(alpha, format.alpha);
-    assert!(supports((held, format), [kind, code, alpha]) == expected);
+    assert!(Shape { kind: held, format }.supports(Shape { kind, format: form::Format { code, alpha } }) == expected);
 }
 
 /// 全ての二つの番号: 混ぜ方は 0 から 4、長さの単位は 0 と 1 だけが置かれ、他の番号と、もう一方を置くことでは変わらない。
@@ -93,7 +93,7 @@ fn d2d_wic_bitmaps() {
     let at: usize = kani::any();
     kani::assume(at < Source::ALL.len());
     let (format, alpha): (u32, u32) = (kani::any(), kani::any());
-    if let Ok(made) = Source::ALL[at].bitmap(format, alpha) {
+    if let Ok(made) = Source::ALL[at].bitmap(Named { format, alpha }) {
         assert!(format == 0 || format == made.code);
         assert!(alpha == 0 || alpha == made.alpha);
         assert!(made.alpha >= 1 && made.alpha <= 3);
@@ -172,9 +172,9 @@ fn d2d_fill_modes() {
 #[kani::unwind(1)]
 fn d2d_factory_arguments() {
     let (kind, level): (u32, u32) = (kani::any(), kani::any());
-    assert!(known_factory(kind, level) == (matches!(kind, 0 | 1) && matches!(level, 0..=3)));
-    assert!(!succeeds_quietly(kind, level, false) == (kind > 1 || (kind == 0 && level == 0)));
-    assert!(succeeds_quietly(kind, level, true));
+    assert!(known_factory(Factory { kind, level }) == (matches!(kind, 0 | 1) && matches!(level, 0..=3)));
+    assert!(!succeeds_quietly(Factory { kind, level }, false) == (kind > 1 || (kind == 0 && level == 0)));
+    assert!(succeeds_quietly(Factory { kind, level }, true));
 }
 
 /// 全ての弧の記述: 受けるかは半径の符号と列挙だけで決まり、点と傾きでは変わらない。負の NaN と -0 は受ける。

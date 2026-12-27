@@ -99,6 +99,19 @@ fn next(ctx: &mut Ctx<'_, '_, Ole32>, mut later: Vec<u32>, after: After) -> Resu
     }
 }
 
+/// ドラッグして落とす先 `rest` を後ろから Release し、尽きれば [`apartment_ends`] へ進む答え。
+///
+/// # 契約
+/// - 拒む: [`apartment_ends`] と [`call`] の拒むもの
+/// - 後: 冒頭の順 @test(sake::guests dragdrop::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — [`apartment_ends`] に従う
+pub(crate) fn disconnect(ctx: &mut Ctx<'_, '_, Ole32>, mut rest: Vec<u32>, last: bool) -> Result<Reply, End> {
+    match rest.pop() {
+        Some(target) => count(ctx, target, Method::Release, Step::Disconnected { rest, last }),
+        None => apartment_ends(ctx, last),
+    }
+}
+
 /// クラス `class` の登録を進程内の要求として取り出し、`instance` があれば作る答え。見える登録が無ければ `None`。
 ///
 /// # 契約
@@ -153,6 +166,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Ole32>, step: Step, result: u32, co
         Step::Identity(revocation) => identity(ctx, revocation, accepted.then_some(written)),
         Step::Unasked(revocation) => unasked(ctx, revocation),
         Step::Dropped(revocation) => dropped(ctx, *revocation),
+        Step::Disconnected { rest, last } => disconnect(ctx, rest, last),
     }
 }
 

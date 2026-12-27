@@ -1,6 +1,6 @@
 //! InitCommonControlsEx の決め方の性質。
 
-use super::{Decision, decide};
+use super::{Asked, Decision, decide};
 use proptest::prelude::{ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 
 /// 種類のビットを 1 つか 2 つと、どの値も。
@@ -22,7 +22,7 @@ proptest! {
         let (mut registered, mut model) = (0u32, Vec::<u32>::new());
         for (size, classes) in calls {
             let again: Vec<u32> = (0..32).filter(|bit| classes & 1 << bit != 0 && model.contains(bit)).collect();
-            match decide(size, classes, registered) {
+            match decide(Asked { size, classes }, registered) {
                 Decision::Refuse => prop_assert!(size != 8 || any_bit(classes, 14, 30)),
                 Decision::Unmeasured => prop_assert!(size == 8 && again.iter().any(|&bit| (8..=13).contains(&bit))),
                 Decision::Register { registered: after, again: told } => {
@@ -43,6 +43,6 @@ fn a_second_registration_is_sorted_by_its_bit() {
     for bit in 0..14 {
         let one = 1 << bit;
         let expected = if bit < 8 { Decision::Register { registered: one, again: true } } else { Decision::Unmeasured };
-        assert_eq!(decide(8, one, one), expected, "bit {bit}");
+        assert_eq!(decide(Asked { size: 8, classes: one }, one), expected, "bit {bit}");
     }
 }

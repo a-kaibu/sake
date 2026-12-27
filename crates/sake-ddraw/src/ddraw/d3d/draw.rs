@@ -10,7 +10,7 @@ use sake_raster::soft3d::output::clear_raw;
 use sake_raster::surface::blit;
 use sake_raster::surface::plane::Rect;
 use super::super::transfer::{read_surface_band, write_band};
-use sake_ddraw_core::figures::{Figures, Reading};
+use sake_ddraw_core::figures::{Asked, Figures, Reading};
 use super::render::{Drawing, drawn_depth, parse_vertices, remap_by_indices, render, viewport_of};
 use super::xyz::{XyzDrawArgs, XyzFlatArgs, draw_xyz_flat_bytes, draw_xyz_primitive};
 use super::{E_INVALIDARG, device7};
@@ -116,7 +116,7 @@ fn draw_tl_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: TlDrawArgs) -> Result<R
         return Err(unsupported(api, DdrawCase::NonzeroFlag));
     }
     let _ = device7(ctx.dll(), api, this)?;
-    let Some(Reading { topology, count: _, used, indices }) = Reading::of(primtype, count, indices) else {
+    let Some(Reading { topology, count: _, used, indices }) = Reading::of(Asked { kind: primtype, count }, indices) else {
         // 実機: 未知の種類 99 は何もせず DD_OK (d3d7tri.golden の draw-badtype)。
         return Ok(Reply::Return(DD_OK));
     };
@@ -129,7 +129,7 @@ fn draw_tl_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: TlDrawArgs) -> Result<R
 /// ゲストのメモリから読んだのでない頂点の並び `bytes` (Direct3D 5・6 の Begin と End の間に集めたもの) を描く。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, (u32, u32, u32), (&[u8], &[u8])) -> Result<Reply, End>)]
 pub(super) fn draw_bytes(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, (primtype, fvf, count): (u32, u32, u32), (bytes, unused): (&[u8], &[u8])) -> Result<Reply, End> {
-    let Some(reading) = Reading::of(primtype, count, None) else { return Ok(Reply::Return(DD_OK)) };
+    let Some(reading) = Reading::of(Asked { kind: primtype, count }, None) else { return Ok(Reply::Return(DD_OK)) };
     if fvf & 0x0e == 0x04 {
         let verts = parse_vertices(bytes, reading.used)?;
         let loose = vertices(unused, unused.as_chunks::<32>().0.len()).ok_or(state("頂点の読み"))?;
@@ -208,7 +208,7 @@ fn draw_strided_xyz(ctx: &mut Ctx<'_, '_, Ddraw>, args: StridedDrawArgs) -> Resu
     if count == 0 {
         return Ok(Reply::Return(DD_OK));
     }
-    let Some(reading) = Reading::of(primtype, count, indices) else { return Ok(Reply::Return(DD_OK)) };
+    let Some(reading) = Reading::of(Asked { kind: primtype, count }, indices) else { return Ok(Reply::Return(DD_OK)) };
     let (bytes, build_fvf) = super::strided::read_strided_vertices(ctx, api, data, count, fvf, lighting)?;
     draw_xyz_flat_bytes(ctx, super::xyz::XyzFlatArgs { api, this, reading, fvf: build_fvf, bytes: &bytes, unused: &[] })
 }

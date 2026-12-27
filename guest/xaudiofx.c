@@ -261,13 +261,15 @@ static void states(Object *voice, DWORD index) {
 }
 
 /* scene: 0 ソース声の効果、1 混ぜる声の効果、2 主の声の効果。 */
-static void scene(const char *name, DWORD where) {
+static void scene(const char *name, DWORD where, DWORD rate) {
     static WAVE wave = {1, 2, 48000, 192000, 4, 16, 0};
     static SEND send;
     SENDS sends = {1, &send};
     static BUFFER buffer;
     Object *source = NULL, *submix = NULL, *voice;
     DWORD i, word = 1234, back = 0x55555555u;
+    wave.rate = rate;
+    wave.average = rate * 4;
     fresh(&one, '1', 0);
     fresh(&two, '2', 1);
     put("== ");
@@ -401,11 +403,12 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     CoInitialize(NULL);
     first_thread = GetCurrentThreadId();
-    scene("source", 0);
-    scene("submix", 1);
-    scene("master", 2);
+    scene("source", 0, 48000);
+    scene("submix", 1, 48000);
+    scene("master", 2, 48000);
     both("both", 0);
     both("forced", 1);
+    scene("converted", 0, 44100);
     put("xaudiofx: end\r\n");
     ExitProcess(42);
 }

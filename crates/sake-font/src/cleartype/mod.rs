@@ -51,7 +51,8 @@ pub fn placed(units: i16, ppem: u32, upm: u16) -> i64 {
 pub fn image<D: Fn(u32) -> Option<Dropout>>(contours: &[Vec<OutlinePoint>], upm: u16, dropout: D, ppem: u32, bold: bool) -> Option<Image> {
     let (right, up) = if bold { emboldening(ppem) } else { (0, 0) };
     let size = ppem.checked_sub(up)?;
-    let mut scan = Scan::default();
+    let dropout = dropout(size)?;
+    let mut scan = Scan::filling(dropout);
     let across = contours.iter().flatten().map(|point| placed(point.x, size, upm));
     let edges = across.clone().min().zip(across.max()).map(|(least, most)| (floor_div(least, 64).saturating_sub(1), ceil_div(most, 64).saturating_add(i64::from(right)).saturating_add(1)));
     for contour in contours {
@@ -62,8 +63,30 @@ pub fn image<D: Fn(u32) -> Option<Dropout>>(contours: &[Vec<OutlinePoint>], upm:
         };
         scan.contour(&contour.iter().map(place).collect::<Vec<Point>>())?;
     }
-    let Some(samples) = Samples::of(&scan.spans(dropout(size)?)?, i64::from(right)) else { return Some(Image::default()) };
+    let Some(samples) = Samples::of(&scan.spans(dropout)?, i64::from(right)) else { return Some(Image::default()) };
     let samples = if bold { samples.bold(bits::Smear { right: usize::try_from(right).ok()?, up: usize::try_from(up).ok()? }) } else { samples };
+    let image = samples.levels();
+    Some(match edges {
+        Some((start, end)) => image.spanning(start..end),
+        None => image,
+    })
+}
+
+/// 命令を実行した輪郭 `contours` (1/64 画素、y は上向き) の濃さの像。
+///
+/// # 契約
+/// - 拒む: 走査変換できない輪郭 ([`Scan::contour`]・[`Scan::spans`]) なら `None`
+/// - 後: [`image`] と同じ標本と列の数え方の濃さの像。灯りの無い輪郭は空の像 @test(sake::guests shellglyphs::the_default_host_matches_windows)
+#[must_use]
+pub fn fitted_image(contours: &[Vec<Point>], dropout: Dropout) -> Option<Image> {
+    let mut scan = Scan::filling(dropout);
+    let across = contours.iter().flatten().map(|point| point.x);
+    let edges = across.clone().min().zip(across.max()).map(|(least, most)| (floor_div(least, 64).saturating_sub(1), ceil_div(most, 64).saturating_add(1)));
+    for contour in contours {
+        let place = |point: &Point| Point { x: point.x.saturating_mul(ACROSS), y: point.y.saturating_mul(DOWN), on: point.on };
+        scan.contour(&contour.iter().map(place).collect::<Vec<Point>>())?;
+    }
+    let Some(samples) = Samples::of(&scan.spans(dropout)?, 0) else { return Some(Image::default()) };
     let image = samples.levels();
     Some(match edges {
         Some((start, end)) => image.spanning(start..end),
