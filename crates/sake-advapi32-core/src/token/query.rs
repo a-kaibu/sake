@@ -18,6 +18,8 @@ const MEDIUM: u32 = 0x2000;
 const HIGH: u32 = 0x3000;
 /// 整合性の水準の答え (TOKEN_MANDATORY_LABEL と SID) の大きさ。
 pub const LABEL_LEN: u32 = 20;
+/// x64 の整合性の水準の答えの大きさ (SID の番地が 8 バイトで、詰め物が 4 バイト)。
+const WIDE_LABEL_LEN: u32 = 28;
 /// DWORD の答えの大きさ。
 pub const DWORD_LEN: u32 = 4;
 
@@ -30,6 +32,8 @@ pub struct Question {
     pub length: u32,
     /// 管理者に上げたプロセスか。
     pub elevated: bool,
+    /// 番地が 8 バイトの呼び出しか。
+    pub wide: bool,
 }
 
 /// GetTokenInformation の答え。
@@ -57,7 +61,7 @@ impl Token {
     ///   @kani(token_answers) @test(sake::guests imperson::the_default_host_matches_windows)
     #[must_use]
     pub const fn answer(self, question: Question) -> Option<Answer> {
-        let Question { class, length, elevated } = question;
+        let Question { class, length, elevated, wide } = question;
         if !matches!(class, TYPE | IMPERSONATION_LEVEL | ELEVATION_TYPE | ELEVATION | INTEGRITY_LEVEL) {
             return None;
         }
@@ -80,7 +84,8 @@ impl Token {
                 if elevated { 1 } else { 0 }
             }
             _ => {
-                return Some(if length < LABEL_LEN { Answer::Short(LABEL_LEN) } else { Answer::Label(if elevated { HIGH } else { MEDIUM }) });
+                let needed = Label::len(wide);
+                return Some(if length < needed { Answer::Short(needed) } else { Answer::Label(if elevated { HIGH } else { MEDIUM }) });
             }
         };
         Some(if length < DWORD_LEN { Answer::Short(DWORD_LEN) } else { Answer::Value(value) })
@@ -97,6 +102,29 @@ pub struct Label {
 }
 
 impl Label {
+    /// 答えの大きさ。
+    ///
+    /// # 契約
+    /// - 後: 32 ビットは 20、x64 は 28 @test(sake::guests x64tokenlevel::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn len(wide: bool) -> u32 {
+        if wide { WIDE_LABEL_LEN } else { LABEL_LEN }
+    }
+
+    /// 置き場の先頭からの位置と、そこに書く語。x64 は SID の番地が 8 バイトで、SID は 16 バイト目から。詰め物は書かない。
+    ///
+    /// # 契約
+    /// - 後: 番地は置き場の SID の位置を指し、SID は [`Label::words`] のもの @test(sake::guests x64tokenlevel::the_default_host_matches_windows)
+    #[must_use]
+    pub fn places(self, wide: bool) -> Vec<(u32, Vec<u32>)> {
+        let [pointer, attributes, head, authority, level] = self.words();
+        if wide {
+            vec![(0, vec![self.buffer.wrapping_add(16), 0, attributes]), (16, vec![head, authority, level])]
+        } else {
+            vec![(0, vec![pointer, attributes, head, authority, level])]
+        }
+    }
+
     /// 置き場に書く TOKEN_MANDATORY_LABEL と SID の語。
     ///
     /// # 契約

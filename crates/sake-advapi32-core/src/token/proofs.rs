@@ -76,13 +76,13 @@ fn token_thread() {
 #[kani::proof]
 fn token_answers() {
     let token = token();
-    let question = Question { class: kani::any(), length: kani::any(), elevated: kani::any() };
+    let question = Question { class: kani::any(), length: kani::any(), elevated: kani::any(), wide: kani::any() };
     match token.answer(question) {
         None => assert!(!matches!(question.class, 8 | 9 | 18 | 20 | 25)),
         Some(Answer::Denied) => assert!(!token.rights.query()),
         Some(Answer::NotImpersonation) => assert!(question.class == 9 && token.kind == Kind::Primary),
         Some(Answer::Value(_)) => assert!(question.length >= 4),
-        Some(Answer::Label(_)) => assert!(question.class == 25 && question.length >= 20),
+        Some(Answer::Label(_)) => assert!(question.class == 25 && question.length >= Label::len(question.wide)),
         Some(Answer::Short(needed)) => assert!(question.length < needed),
     }
 }
