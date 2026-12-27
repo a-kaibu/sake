@@ -45,16 +45,20 @@
 - 列を作る時は、全ての効果を順に調べて (IXAPO を問い合わせ、GetRegistrationProperties、Release)、効果を順に開き (調べ直し、IXAPO と
   IXAPOParameters を持ち、LockForProcess)、前の列を順に外す。LockForProcess の形式は 32 ビットの単精度の WAVEFORMATEXTENSIBLE、周波数は
   出力先の周波数、拍の長さは 480 標本。
-- 掛かる順は、ソース声がフィルタ、効果、音量と行列。混ぜる声が入力の音量、フィルタ、効果、行列。
+- 掛かる順は、ソース声がフィルタ、効果、音量と行列。混ぜる声が入力の音量、フィルタ、効果、行列。主の声は、主の音量を掛けて足した後の
+  流れに効果を掛ける (主の声の SetChannelVolumes は XAUDIO2_E_INVALID_CALL)。
+- 無音の旗の付いた効果の出力は送り先の入力にならず、入力の無い声の効果は無音の旗を受ける。効果が無音の入力に音を出して旗を下ろせば、
+  送り先はそれを受ける。
+- 主の声を壊すと、前の列を外す前に全ての効果の Reset を呼ぶ。
 - Process は鳴らすスレッドで呼ぶ。出力は入力と同じ場所で、混ぜる声の効果は入力の無い拍も呼ぶ (旗は XAPO_BUFFER_SILENT)。無効にした効果も
   呼び、有効の引数が 0 になる。
 - SetEffectParameters は鳴らすスレッドの次の拍で IXAPOParameters::SetParameters になる。GetEffectParameters は呼んだスレッドで
   GetParameters を呼ぶ。IXAPOParameters の無い効果には何もせず S_OK。番号の効果が無ければ XAUDIO2_E_INVALID_CALL。
-- sake の扱うのは、ソース声 (周波数の変換を受けないもの) と混ぜる声の、チャンネルの数を変えない効果。
+- sake の扱うのは、ソース声 (周波数の変換を受けないもの)、混ぜる声、主の声の、チャンネルの数を変えない効果。
 
 ## 残りの作業
 
 - 周波数の変換を受ける声の、音を変えるフィルタ: sake は音が出る時点で止める (`Fault::FilteredSound`)。上の境目の規則が分かるまで、
   差の残る形では入れない。
-- 主の声の効果 (混ぜた後の一つの流れに掛ける)、周波数の変換を受けるソース声の効果、チャンネルの数を変える効果: sake は止める。
+- 周波数の変換を受けるソース声の効果と、効果のある声へ変換の要る音を送る形、チャンネルの数を変える効果: sake は止める。
 - XAPOFX と CreateAudioReverb・CreateAudioVolumeMeter の効果。

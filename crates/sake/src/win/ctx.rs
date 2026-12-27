@@ -242,17 +242,17 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     }
 
     /// プロセス `process` を走らせてよい CPU。
-    pub(in crate::win) fn process_affinity(&self, process: kome::ProcessId) -> Result<Mask, End> {
+    pub fn process_affinity(&self, process: kome::ProcessId) -> Result<Mask, End> {
         self.win.process_affinity(process)
     }
 
     /// プロセス `process` を走らせてよい CPU を `mask` にする。
-    pub(in crate::win) fn confine_process(&mut self, process: kome::ProcessId, mask: Mask) -> Result<(), End> {
+    pub fn confine_process(&mut self, process: kome::ProcessId, mask: Mask) -> Result<(), End> {
         self.win.confine_process(process, mask)
     }
 
     /// 子のプロセス `process` の最初のスレッドの終了コード (動いていれば `None`)。
-    pub(crate) fn main_thread_exit_code(&self, process: kome::ProcessId) -> Result<Option<u32>, End> {
+    pub fn main_thread_exit_code(&self, process: kome::ProcessId) -> Result<Option<u32>, End> {
         self.win.main_thread_exit_code(process)
     }
 

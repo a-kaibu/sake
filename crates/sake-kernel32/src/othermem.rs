@@ -17,7 +17,7 @@ use sake::win::args::{DataLength, Number, Protection};
 use sake::win::ctx::Ctx;
 use sake::win::error::{Side, WinError};
 use sake::win::handles::Handle;
-use sake::win::kernel32::settings::{Held, granted, own_access, own_process};
+use crate::settings::{Held, granted, own_access, own_process};
 use sake::win::kernel32::vm::BasicInfo;
 use sake::win::kernel32::vm::look::Look;
 use crate::memory;

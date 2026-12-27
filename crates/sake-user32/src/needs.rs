@@ -8,7 +8,7 @@ use kome::IoOutcome;
 use sake::end::End;
 use sake::host::HostPath;
 use sake::win::kernel32::file::{Started, Unstarted, Writers};
-use sake::win::kernel32::folders::{Chars, Named};
+use sake_kernel32::folders::{Chars, Named};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_gdi32::{Gdi, Hgdi};
@@ -20,7 +20,7 @@ use sake_gdi32::windowed::WindowSurfaces;
 use sake::win::Env;
 use sake::win::abi::{self, Guest};
 use sake_kernel32::global;
-use sake::win::kernel32::manifest::{self, CommonControls};
+use sake::win::kernel32::manifest::CommonControls;
 use sake_ole32::flow;
 
 use super::{Hwnd, User};
@@ -889,7 +889,7 @@ pub(super) fn text_order(first: &[u8], second: &[u8], code_page: sake::run::Code
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<HostPath, sake::win::Reply>, End>)]
 pub(super) fn cursor_path(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32) -> Result<Result<HostPath, sake::win::Reply>, End> {
-    match sake::win::kernel32::folders::read_path_in(&mut ctx.base(), api, name, Chars::Ansi)? {
+    match sake_kernel32::folders::read_path_in(&mut ctx.base(), api, name, Chars::Ansi)? {
         Named::Path(path) => Ok(Ok(path)),
         Named::Raise(reply) => Ok(Err(reply)),
         Named::Fail(_) => Err(sake::win::api::unsupported(api, crate::cases::User32Case::UnmeasuredCursorFileName)),
@@ -963,5 +963,5 @@ pub(super) fn font_height(ctx: &mut Ctx<'_, '_, User>, api: &'static str, font: 
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — manifest を読むために借りる
 pub(super) fn wanted_controls(ctx: &mut Ctx<'_, '_, User>) -> Result<CommonControls, End> {
-    manifest::common_controls(&mut ctx.base())
+    sake_kernel32::manifest::common_controls(&mut ctx.base())
 }

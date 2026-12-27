@@ -11,12 +11,14 @@ use sake::win::api::{TRUE, unsupported};
 use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::folders::tree::refused;
-use sake::win::kernel32::folders::{Chars, change_path, read_name, read_name_units};
-use sake::win::kernel32::look::{Kind, kind_of};
-use sake::win::kernel32::names::name_page;
-use sake::win::kernel32::path::{Ending, decode, matches, ntfs_order, resolve_wide, search_units};
-use sake::win::kernel32::relocate::{Pair, copy_pair, move_pair};
+use crate::folders::tree::refused;
+use crate::folders::{Chars, change_path, read_name, read_name_units};
+use sake::win::kernel32::look::Kind;
+use crate::look::kind_of;
+use crate::names::name_page;
+use sake::win::kernel32::path::{Ending, decode, matches};
+use crate::path::{ntfs_order, resolve_wide, search_units};
+use crate::relocate::{Pair, copy_pair, move_pair};
 
 /// 0 で終わる名前を並べ、空の名前で終わる並び (番地 `list` から) を UTF-16 で読む。
 ///
