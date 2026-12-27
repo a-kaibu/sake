@@ -20,7 +20,7 @@ const BSD: u32 = 0x200_0000;
 ///
 /// (`_exit` は C の `exit`、`__exit` は C の `_exit`。C の `exit` は `atexit` の関数を後に足した順に呼び、stdio の溜めた分を
 /// 書いてから終わる)
-pub const WRAPPERS: [(&[u8], u16); 17] = [
+pub const WRAPPERS: [(&[u8], u16); 19] = [
     (b"_exit", 1),
     (b"__exit", 1),
     (b"_read", 3),
@@ -38,6 +38,8 @@ pub const WRAPPERS: [(&[u8], u16); 17] = [
     (b"_dup2", 90),
     (b"_mkdir", 136),
     (b"_rmdir", 137),
+    (b"_stat$INODE64", 338),
+    (b"_fstat$INODE64", 339),
 ];
 
 /// `lseek` は 64 ビットの位置を返す。
@@ -78,7 +80,7 @@ const GUARD: (&[u8], usize) = (b"___stack_chk_guard", 8);
 const GUARD_VALUE: u64 = 0x5A3C_96F1_D2B4_7800;
 
 /// ホストを呼ぶ関数の名前と、呼び出し。
-const HOSTED: [(&[u8], Function); 37] = [
+const HOSTED: [(&[u8], Function); 43] = [
     (b"_printf", Function::Printf),
     (b"_fprintf", Function::Fprintf),
     (b"_puts", Function::Puts),
@@ -116,7 +118,27 @@ const HOSTED: [(&[u8], Function); 37] = [
     (b"_getc", Function::Fgetc),
     (b"_clearerr", Function::Clearerr),
     (b"___assert_rtn", Function::Assert),
+    (b"_fopen$DARWIN_EXTSN", Function::Fopen),
+    (b"_fdopen$DARWIN_EXTSN", Function::Fdopen),
+    (b"_pthread_key_create", Function::KeyCreate),
+    (b"_pthread_setspecific", Function::SetSpecific),
+    (b"_pthread_getspecific", Function::GetSpecific),
+    (b"_rand", Function::Rand),
 ];
+/// `pthread_once`: 制御の語 (署名の後ろ) が 1 でなければ 1 にして初期化の関数を呼び、0 を返す。
+const ONCE: (&[u8], &[u8]) = (
+    b"_pthread_once",
+    &[
+        0x83, 0x7F, 0x08, 0x01, // cmp dword [rdi+8], 1
+        0x74, 0x11, // je done
+        0xC7, 0x47, 0x08, 0x01, 0x00, 0x00, 0x00, // mov dword [rdi+8], 1
+        0x48, 0x83, 0xEC, 0x08, // sub rsp, 8
+        0xFF, 0xD6, // call rsi
+        0x48, 0x83, 0xC4, 0x08, // add rsp, 8
+        0x31, 0xC0, // done: xor eax, eax
+        0xC3,
+    ],
+);
 /// `___chkstk_darwin`: RAX バイト下のスタックまで頁ごとに触れる。レジスタは変えない。
 const CHKSTK: (&[u8], &[u8]) = (
     b"___chkstk_darwin",
@@ -335,7 +357,7 @@ pub fn library(base: u64) -> Library {
     abort(&mut code);
     symbols.push((b"_isatty", begin(&mut code)));
     isatty(&mut code);
-    for (name, bytes) in strings::FUNCTIONS.into_iter().chain([CHKSTK]) {
+    for (name, bytes) in strings::FUNCTIONS.into_iter().chain([CHKSTK, ONCE]) {
         symbols.push((name, begin(&mut code)));
         code.extend_from_slice(bytes);
     }
@@ -361,6 +383,7 @@ pub fn library(base: u64) -> Library {
     data.extend_from_slice(&GUARD_VALUE.to_le_bytes());
     symbols.push((GUARD.0, PAGE.saturating_add(GUARD.1)));
     data.resize(ENVIRONMENT.saturating_add(8), 0);
+    symbols.push((b"_environ", PAGE.saturating_add(ENVIRONMENT)));
     let mut streams = [(0, 0); 2];
     for ((slot, stream), (name, descriptor)) in (0_usize..).zip(&mut streams).zip(STREAMS) {
         let pointer = POINTERS.saturating_add(slot.saturating_mul(8));
