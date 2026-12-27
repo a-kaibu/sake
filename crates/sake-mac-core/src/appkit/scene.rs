@@ -4,6 +4,8 @@
 
 use sake_scene::{Check, Element, Id, Kind as Role, Reach, Scene, Text};
 
+mod menu;
+
 use super::range::Amount;
 use super::views::{Kind, Look, Screen, Sheet, Style, Toggle, Switch};
 
@@ -98,13 +100,20 @@ fn dialog(screen: &Screen, sheet: &Sheet) -> Element {
 pub fn scene(screen: &Screen) -> Scene {
     let mut shown: Vec<_> = screen.windows.iter().filter(|(_, window)| window.visible).collect();
     shown.sort_by_key(|(_, window)| core::cmp::Reverse(window.raised));
-    let windows = shown.into_iter().map(|(at, window)| {
+    // (メニューの行は一番前の窓に付ける)
+    let mut bar = menu::bar(&screen.menus);
+    let mut windows: Vec<Element> = shown.into_iter().map(|(at, window)| {
         let mut children: Vec<_> = element(screen, window.content, 0).map(|content| content.children).into_iter().flatten().collect();
         // (付いたシートは窓の下の対話の枠。読み上げの名前は "alert")
         if let Some(sheet) = screen.sheets.get(at) {
             children.push(dialog(screen, sheet));
         }
-        Element { id: Id(window.serial), kind: Role::Window, name: Text::new(&window.title), reach: Reach::Inert, focused: false, menu: Vec::new(), children }
-    });
-    Scene::new(windows.collect())
+        Element { id: Id(window.serial), kind: Role::Window, name: Text::new(&window.title), reach: Reach::Inert, focused: false, menu: std::mem::take(&mut bar), children }
+    }).collect();
+    // (窓が無ければ、行だけの部品)
+    if !bar.is_empty() {
+        windows.push(Element { id: Id(0), kind: Role::Pane, name: Text::new(&[]), reach: Reach::Inert, focused: false, menu: bar, children: Vec::new() });
+    }
+    windows.extend(menu::opened(&screen.menus));
+    Scene::new(windows)
 }

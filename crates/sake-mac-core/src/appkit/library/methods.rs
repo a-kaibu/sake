@@ -120,6 +120,8 @@ pub enum Sending {
     ShouldClose,
     /// `-[NSButton performClick:]`
     PerformClick,
+    /// `-[NSMenu performActionForItemAtIndex:]`
+    PerformItem,
 }
 
 /// `NSWindow` のメソッド。

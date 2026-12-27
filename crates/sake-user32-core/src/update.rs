@@ -7,7 +7,7 @@
 use sake_save::Save;
 use core::ops::Deref;
 
-use sake_gdi32::surface::{Area, Region};
+use sake_gdi32_core::surface::{Area, Region};
 
 /// 更新の領域 (クライアントの座標)。読むのは領域と同じ。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
@@ -90,7 +90,7 @@ mod proofs;
 mod tests {
     use sake_geom::{Point, Size};
     use super::Update;
-    use sake_gdi32::surface::{Area, Region};
+    use sake_gdi32_core::surface::{Area, Region};
 
     #[test]
     fn an_update_is_new_once_until_it_empties() {

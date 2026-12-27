@@ -113,6 +113,22 @@ static void console(void) {
     answer("feature.sse2", (DWORD)IsProcessorFeaturePresent(10));
 }
 
+/* 渡した文への差し込み: DWORD_PTR の配列と va_list は一語が 8 バイトで、数は下の 32 ビット。 */
+static void inserted(void) {
+    static WCHAR text[128];
+    static QWORD args[3];
+    char *list = (char *)args;
+    int count;
+    args[0] = (QWORD)L"name";
+    args[1] = 0x100000007ull;
+    args[2] = 0xfffffff0ull;
+    count = (int)FormatMessageW(0x2400, L"%1 %2!u! %3!d!", 0, 0, text, 128, args);
+    text_answer("insert.array", count, text);
+    count = (int)FormatMessageW(0x400, L"%1|%3!x!", 0, 0, text, 128, &list);
+    text_answer("insert.list", count, text);
+    line("insert.advanced", (DWORD)(list - (char *)args));
+}
+
 static void strings(void) {
     static WCHAR text[128];
     static unsigned short types[8];
@@ -140,6 +156,7 @@ static void strings(void) {
     text_answer("map.ex", count, text);
     count = (int)FormatMessageW(0x1200, NULL, 2, ENGLISH, text, 128, NULL);
     text_answer("message", count, text);
+    inserted();
 }
 
 /* 語の比べ方・長さを限った写し・地域を取る文字の種類。 */

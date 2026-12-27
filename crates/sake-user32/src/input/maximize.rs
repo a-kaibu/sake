@@ -63,7 +63,7 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, E
     let window = user.window(handle.0).ok_or(state("最大化するウィンドウが無い"))?;
     let shown_child = window.children.iter().any(|child| user.window(child.0).is_some_and(|child| child.style & (WS_CHILD | WS_VISIBLE) == WS_CHILD | WS_VISIBLE));
     let boxed = window.style & (WS_THICKFRAME | WS_MAXIMIZEBOX) == WS_THICKFRAME | WS_MAXIMIZEBOX;
-    let plain = window.family == Family::Top && user.bars.has(handle) && window.size_pending && boxed && !shown_child;
+    let plain = window.family == Family::Top && user.bars.has(handle) && user.marks.size_pending(handle) && boxed && !shown_child;
     let held = user.queues.get(&thread).and_then(|queue| queue.focus.hwnd()).is_some();
     let activation = &user.desktop.activation;
     if !plain || held || activation.active() != Some(handle) || activation.behind() {
@@ -72,9 +72,7 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, E
     let (frame, all) = over_screen(ctx, handle)?;
     let work = crate::spi::work_area(ctx.dll().desktop.screen()).ok_or(unsupported(API, User32Case::UnmeasuredWorkArea))?;
     let placed = zoomed(work, frame);
-    if let Some(window) = ctx.dll_mut().windows.get_mut(handle) {
-        window.size_pending = false;
-    }
+    ctx.dll_mut().marks.set_size_pending(handle, false);
     ctx.dll_mut().placing.insert(handle, placed);
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
     let steps = vec![
@@ -106,7 +104,7 @@ pub(super) fn popup(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, owner: Hwnd) -> R
     let thread = ctx.at().thread;
     let user = ctx.dll();
     let window = user.window(handle.0).ok_or(state("最大化するウィンドウが無い"))?;
-    let bare = window.style & WS_POPUP != 0 && window.style & WS_THICKFRAME == 0 && !user.bars.has(handle) && !window.size_pending;
+    let bare = window.style & WS_POPUP != 0 && window.style & WS_THICKFRAME == 0 && !user.bars.has(handle) && !user.marks.size_pending(handle);
     let activation = &user.desktop.activation;
     if !bare || activation.active() != Some(handle) || activation.behind() {
         return Err(unsupported(API, User32Case::MaximizeOtherWindow));

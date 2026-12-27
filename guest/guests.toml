@@ -6544,6 +6544,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "fontcell"
+about = "正の lfHeight の機械のフォントの GetTextMetricsW (`guest/fontcell.c`)。引数は固定の高さなので、性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "glyphindex"
 about = "字の番号の GetGlyphOutlineW (GGO_GLYPH_INDEX) の濃さの形を ANTIALIASED_QUALITY の四つの面で確かめるゲスト (`guest/glyphindex.c`)。引数は固定の字なので、性質試験は作らない。"
 golden = true
@@ -14366,6 +14373,12 @@ compat = true
 [[guest]]
 name = "gl2builtin"
 about = "GLSL の組み込み関数を確かめるゲスト (`guest/gl2builtin.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2define"
+about = "GLSL の前処理の指令を確かめるゲスト (`guest/gl2define.c`)。"
 golden = true
 compat = true
 

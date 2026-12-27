@@ -412,19 +412,19 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (Hwnd, Paint
     const API: &str = "BeginPaint";
     own(ctx, API, hwnd.0)?;
     let handle = hwnd;
-    let window = ctx.dll_mut().windows.get_mut(handle).ok_or(state("ウィンドウが無い"))?;
+    let paint = ctx.dll_mut().paints.get_mut(handle).ok_or(state("ウィンドウが無い"))?;
     // 更新の領域は BeginPaint で空になり、DC はその領域だけへ描く (Windows 実機: 離れた二つの
     // 矩形の間は描かれない)。
-    let update = window.update.take();
-    let erase = window.erase;
-    let unframed = window.border.painted();
+    let update = paint.update.take();
+    let erase = paint.erase;
+    let unframed = paint.border.painted();
     let update = super::needs::uncovered(ctx.dll(), handle, update);
     let covered = erase && update.is_empty();
     // 子の下に隠れて描く所の残らないウィンドウは、消去を済んだことにする (Windows 実機 guest/clipchild.golden の inside.erase)。
     if covered {
-        let window = ctx.dll_mut().windows.get_mut(handle).ok_or(state("ウィンドウが無い"))?;
-        window.erase = false;
-        window.unerased = false;
+        let paint = ctx.dll_mut().paints.get_mut(handle).ok_or(state("ウィンドウが無い"))?;
+        paint.erase = false;
+        paint.unerased = false;
     }
     let update = super::needs::surfaces(ctx).1.on_screen(handle, &update);
     let rect = update.bounds().map(|area| {
@@ -450,7 +450,7 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (Hwnd, Paint
 
 /// BeginPaint の終わり: PAINTSTRUCT を書いて DC を返す。
 pub(super) fn begin_paint_done(ctx: &mut Ctx<'_, '_, User>, painting: Painting) -> Result<Reply, End> {
-    let unerased = ctx.dll().window(painting.hwnd.0).is_some_and(|window| window.unerased);
+    let unerased = ctx.dll().paints.get(painting.hwnd).is_some_and(|paint| paint.unerased);
     let mut bytes = Vec::with_capacity(PAINTSTRUCT_HEAD);
     bytes.extend_from_slice(&painting.dc.0.to_le_bytes());
     bytes.extend_from_slice(&u32::from(unerased).to_le_bytes());
@@ -576,7 +576,7 @@ pub(super) fn get_update_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
     if erase.0 != 0 {
         return Err(unsupported(API, User32Case::UpdateRectErase));
     }
-    let bounds = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?.update.bounds();
+    let bounds = ctx.dll().paints.get(hwnd).ok_or(state("ウィンドウが無い"))?.update.bounds();
     if rect.get() != 0 {
         let sides = update_sides(bounds).ok_or(state("更新の領域の座標"))?;
         let bytes = sake::guest::le_bytes(&sides.map(i32::cast_unsigned));
@@ -589,7 +589,7 @@ pub(super) fn get_update_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
 
 /// # 契約
 /// - 拒む: 呼んだスレッドのウィンドウでないか、親の更新の領域が子の下の他にもあるゲストのクラスの子なら `End`
-/// - 後: ウィンドウが見えていて更新の領域のあるゲストのクラスの子なら、親の更新の領域から子の下を除く ([`Window::release`])。ウィンドウと子孫のうち、見えていて更新の領域があるものへ親から順に WM_PAINT を直に送り、それぞれの [`painted`] の後で TRUE @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests paintkids::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
+/// - 後: ウィンドウが見えていて更新の領域のあるゲストのクラスの子なら、親の更新の領域から子の下を除く ([`sake_user32_core::paints::Paint::release`])。ウィンドウと子孫のうち、見えていて更新の領域があるものへ親から順に WM_PAINT を直に送り、それぞれの [`painted`] の後で TRUE @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests paintkids::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — WM_PAINT を送る列を積んだ後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 pub(super) fn update_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
@@ -604,8 +604,8 @@ pub(super) fn update_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Re
     let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
     let rect = window.window;
     if own && let super::Family::Child { parent, .. } = window.family && ctx.dll().roles.of(hwnd).guest_class() {
-        let under = ctx.dll_mut().windows.get_mut(parent).ok_or(state("子の親が無い"))?;
-        if !under.release(rect) {
+        let client = ctx.dll().window(parent.0).ok_or(state("子の親が無い"))?.client();
+        if !ctx.dll_mut().paints.get_mut(parent).ok_or(state("子の親が無い"))?.release(client, rect) {
             return Err(unsupported(API, User32Case::UpdateChildOverParent));
         }
     }
@@ -659,7 +659,7 @@ pub(super) fn painted(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sender: PaintSend
 /// - 拒む: 送る消去が残っていなければ `None`
 /// - 後: 消去の答えを覚える WM_ERASEBKGND の段 @test(sake::guests enddisp::the_default_host_matches_windows) @test(sake::guests paintkids::the_default_host_matches_windows)
 pub(super) fn erase_step(user: &User, hwnd: Hwnd) -> Option<Step> {
-    let left = user.window(hwnd.0).is_some_and(|window| erase_left(super::family::shown(user, hwnd), window.erase, window.update.is_empty()));
+    let left = user.paints.get(hwnd).is_some_and(|paint| erase_left(super::family::shown(user, hwnd), paint.erase, paint.update.is_empty()));
     left.then_some(Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) }))
 }
 

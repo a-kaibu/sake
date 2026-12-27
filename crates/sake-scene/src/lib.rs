@@ -203,7 +203,7 @@ pub enum MenuEntry {
         name: Text,
         /// 名前の後に書かれたキー (`Ctrl+S` など)。
         shortcut: Option<Text>,
-        /// 番号 (WM_COMMAND の番号)。下の一覧を開く項目は `None`。
+        /// 番号。Windows は WM_COMMAND の番号 (下の一覧を開く項目は `None`)、AppKit は名指して押すための項目の番号。
         command: Option<u32>,
         /// 印があるか。
         checked: bool,
