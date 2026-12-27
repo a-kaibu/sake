@@ -1,5 +1,5 @@
 use proptest::prelude::*;
-use sake::win::geom::Rect;
+use sake_geom::Rect;
 
 use super::{BLANK, FrameLayer};
 
@@ -11,7 +11,7 @@ proptest! {
         let (left, top) = (left.saturating_add(10), top.saturating_add(20));
         let client = Rect { left, top, right: left.saturating_add(width).min(window.right), bottom: top.saturating_add(height).min(window.bottom) };
         let (across, down) = client.size();
-        let mut canvas = vec![0; sake::guest::host_len(across.saturating_mul(down).saturating_mul(4))];
+        let mut canvas = vec![0; sake_num::host_len(across.saturating_mul(down).saturating_mul(4))];
         let mut layer = FrameLayer::new(window);
         let all = 0..8 * 7 * 4;
         let before = layer.read(client, &canvas, all.clone());
@@ -60,4 +60,16 @@ fn a_drawn_frame_is_shown_once_and_again_after_it_moves() {
     assert_eq!(layer.take_unshown(), Some([[1, 2, 3, 255], [0; 4], [0; 4], [0; 4]].concat()));
     layer.place(Rect { left: 1, top: 0, right: 4, bottom: 2 });
     assert_eq!(layer.take_unshown(), Some(vec![0; 24]));
+}
+
+/// 描いた枠の大きさが、見せる前に二度変わっても、描いていない枠を一度見せる。
+#[test]
+fn a_frame_resized_twice_is_still_shown() {
+    let sized = |right| Rect { left: 0, top: 0, right, bottom: 1 };
+    let mut layer = FrameLayer::new(sized(1));
+    assert_eq!(layer.write(sized(0), &mut [], 0, &[1, 2, 3, 0]), Some(()));
+    layer.place(sized(2));
+    layer.place(sized(3));
+    assert_eq!(layer.take_unshown(), Some(vec![0; 12]));
+    assert_eq!(layer.take_unshown(), None);
 }

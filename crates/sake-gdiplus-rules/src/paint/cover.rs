@@ -48,6 +48,25 @@ impl Strip {
         self.counts.iter_mut().skip(tail).for_each(|count| *count = 0);
         self
     }
+
+    /// 塗る画素の色を、範囲 `across` の中の列だけ `of` に聞いて並べる。外は 0。
+    ///
+    /// GDI+ は切り抜いてから塗る行の色を作るので、行の最初の画素で丸める拾い方 (双三次) は切り抜きの端から始まる。
+    ///
+    /// # 契約
+    /// - 拒む: `of` の失敗
+    /// - 後: 塗る画素の数の並びで、範囲の中は `of` の色 @proptest(sake_gdiplus_rules::paint::tests::colors_are_asked_for_the_clipped_columns)
+    pub fn over<E>(&self, across: &Range<u32>, of: impl FnOnce(Range<u32>) -> Result<Vec<u32>, E>) -> Result<Vec<u32>, E> {
+        let columns = self.columns();
+        let start = columns.start.max(across.start).min(columns.end);
+        let shown = start..columns.end.min(across.end).max(start);
+        let skipped = host_len(start.saturating_sub(columns.start));
+        let mut colors = vec![0; self.counts.len()];
+        for (to, color) in colors.iter_mut().skip(skipped).zip(of(shown)?) {
+            *to = color;
+        }
+        Ok(colors)
+    }
 }
 
 /// 一つの塗りの、塗る画素の決め方。

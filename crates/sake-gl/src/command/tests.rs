@@ -22,6 +22,7 @@ fn missing_coords_are_filled() {
     assert!(Command::TexEnv(0x2300, 0x2200, Given::One(260.0)).is_modern());
     assert!(!Command::TexEnv(0x2300, 0x2200, Given::One(8448.0)).is_modern());
     assert!(!Command::Flush.is_modern());
+    assert!(Command::DrawBuffer(0x8ce0).is_modern() && Command::ReadBuffer(0x8ce0).is_modern() && !Command::DrawBuffer(0x405).is_modern());
 }
 
 #[test]

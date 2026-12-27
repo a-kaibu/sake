@@ -9,7 +9,7 @@ fn segoe() -> FontFile {
 #[test]
 fn only_the_measured_families_are_named() {
     let named = |name: &str| MeasuredFace::named(&name.encode_utf16().collect::<Vec<u16>>());
-    assert_eq!([named("Segoe UI"), named("Microsoft Sans Serif"), named("MS UI Gothic"), named("Meiryo UI"), named("MS Gothic")], [Some(MeasuredFace::SegoeUi), Some(MeasuredFace::SansSerif), Some(MeasuredFace::Gothic), Some(MeasuredFace::Meiryo), None]);
+    assert_eq!([named("Segoe UI"), named("Microsoft Sans Serif"), named("MS UI Gothic"), named("Meiryo UI"), named("MS Gothic"), named("Verdana")], [Some(MeasuredFace::SegoeUi), Some(MeasuredFace::SansSerif), Some(MeasuredFace::Gothic), Some(MeasuredFace::Meiryo), None, Some(MeasuredFace::Verdana)]);
 }
 
 /// 値は Windows 実機 (日本語版の GetGdiCompatibleGlyphMetrics) の Meiryo。

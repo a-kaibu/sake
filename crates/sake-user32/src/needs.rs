@@ -49,7 +49,7 @@ pub(super) fn surfaces<'c, 'e>(ctx: &'c mut Ctx<'_, 'e, User>) -> (&'c mut User,
 /// ウィンドウ `hwnd` の描いた面をホストへ見せる ([`WindowSurfaces::present`])。
 pub(super) fn present(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) {
     let (_, surfaces, env) = self::surfaces(ctx);
-    surfaces.present(env, hwnd);
+    surfaces.present(&mut env.viewer(), hwnd);
 }
 
 /// ウィンドウ `hwnd` のクライアントのうち描ける所。狭める物 (子の見える範囲と、WS_CLIPCHILDREN の見える子) が無ければ `None`。

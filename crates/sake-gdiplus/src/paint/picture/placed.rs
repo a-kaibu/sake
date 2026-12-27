@@ -2,7 +2,9 @@
 
 use std::ops::Range;
 
+use sake_geom::Point;
 use sake_gdiplus_rules::paint::cover::Line;
+use sake_gdiplus_rules::paint::cubic::Cubic;
 use sake_gdiplus_rules::paint::turned::{Filter, Source, Tap, Tilted};
 use sake_ordered::BTreeMap;
 
@@ -23,6 +25,8 @@ pub(in crate::paint) enum Sampling {
     Nearest,
     /// 囲む四つの画素を混ぜる。
     Bilinear,
+    /// 周りの 16 画素を混ぜる。
+    Cubic,
 }
 
 /// 絵の置き方。
@@ -35,6 +39,8 @@ pub(in crate::paint) enum Laying {
         /// 縦の対応。
         down: Span,
     },
+    /// 軸に沿って整数の位置に置き、双三次で伸び縮みさせる。
+    Cubic(Cubic),
     /// 回したり傾けたり裏返したりして置く。`width` は描く先の絵の幅。
     Tilted {
         /// 置き方。
@@ -95,6 +101,7 @@ impl Placed {
     pub(in crate::paint) fn line(&self, memory: &mut Batch<'_, '_>, y: u32, columns: Range<u32>) -> Result<Vec<u32>, MemFault> {
         match &self.laying {
             Laying::Straight { across, down } => self.straight(memory, (*across, *down), (y, columns)),
+            Laying::Cubic(cubic) => self.cubic(memory, *cubic, (y, columns)),
             Laying::Tilted { tilted, width } => self.tilted(memory, tilted, (Line { y, width: *width }, columns)),
         }
     }
@@ -112,7 +119,8 @@ impl Placed {
                 let row = self.row(memory, down.nearest_row(y).filter(|row| down.covers(*row)))?;
                 Ok(columns.map(|x| self.color(&row, across.nearest(x))).collect())
             }
-            Sampling::Bilinear => {
+            // 双三次は Laying::Cubic だけが使う。
+            Sampling::Bilinear | Sampling::Cubic => {
                 let Some(down) = down.blend(y) else { return Ok(columns.map(|_| 0).collect()) };
                 let [above, below] = neighbors(down);
                 let rows = [self.row(memory, above)?, self.row(memory, below)?];
@@ -133,6 +141,31 @@ impl Placed {
         }
     }
 
+    /// 元の画素 `at` の色。読んだ行は `lines` に覚えておく。
+    ///
+    /// # 契約
+    /// - 拒む: 元の画素に触れられなければ `MemFault`
+    /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
+    #[flux_rs::spec(fn(&Self, &mut Batch, &mut BTreeMap<i64, Vec<u8>>, Source) -> Result<u32, MemFault>)]
+    fn kept(&self, memory: &mut Batch<'_, '_>, lines: &mut BTreeMap<i64, Vec<u8>>, at: Source) -> Result<u32, MemFault> {
+        let row = lines.entry(at.row).or_try_insert_with(|| self.row(memory, Some(at.row)))?;
+        Ok(self.color(row, Some(at.column)))
+    }
+
+    /// 双三次で伸び縮みさせる絵の行の色。
+    ///
+    /// # 契約
+    /// - 拒む: 元の画素に触れられなければ `MemFault`
+    /// - 後: 画素ごとの、周りの 16 画素を混ぜた色 @test(sake::guests gdipbc::the_default_host_matches_windows)
+    /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
+    #[flux_rs::spec(fn(&Self, &mut Batch, Cubic, (u32, Range<u32>)) -> Result<Vec<u32>, MemFault>)]
+    fn cubic(&self, memory: &mut Batch<'_, '_>, cubic: Cubic, (y, columns): (u32, Range<u32>)) -> Result<Vec<u32>, MemFault> {
+        let Some(line) = cubic.row(Point { x: columns.start, y }) else { return Ok(columns.map(|_| 0).collect()) };
+        let mut lines: BTreeMap<i64, Vec<u8>> = BTreeMap::new();
+        let mut color = |at: Source| self.kept(memory, &mut lines, at);
+        columns.map(|x| line.color(x, &mut color)).collect()
+    }
+
     /// 回して置く絵の行の色。一本の走査線は元の絵の複数の行を拾うので、読んだ行を覚えておく。
     ///
     /// # 契約
@@ -143,13 +176,10 @@ impl Placed {
     fn tilted(&self, memory: &mut Batch<'_, '_>, tilted: &Tilted, (line, columns): (Line, Range<u32>)) -> Result<Vec<u32>, MemFault> {
         let filter = match self.sampling {
             Sampling::Nearest => Filter::Nearest,
-            Sampling::Bilinear => Filter::Bilinear,
+            Sampling::Bilinear | Sampling::Cubic => Filter::Bilinear,
         };
         let mut lines: BTreeMap<i64, Vec<u8>> = BTreeMap::new();
-        let mut color = |at: Source| -> Result<u32, MemFault> {
-            let row = lines.entry(at.row).or_try_insert_with(|| self.row(memory, Some(at.row)))?;
-            Ok(self.color(row, Some(at.column)))
-        };
+        let mut color = |at: Source| self.kept(memory, &mut lines, at);
         let mut colors = Vec::new();
         for tap in tilted.taps(line, columns, filter) {
             colors.push(match tap {

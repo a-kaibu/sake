@@ -89,6 +89,7 @@ fn gl_delete_textures(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(count), names): (G
             Err(reply) => return Ok(reply),
         };
         ask_both(ctx, |context, shared| {
+            context.framebuffers.forget_textures(&names);
             context.textures.delete(shared, &names);
             Ok(())
         });

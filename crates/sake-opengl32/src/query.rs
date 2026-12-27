@@ -1,5 +1,6 @@
 //! 文脈の状態を読む関数 (glGet・glIsEnabled・glGetError・glGetString など)。
 
+use sake_gl::framebuffer;
 use sake_gl::query::Ask;
 use sake_num::{Absent, OrAbsent};
 use sake_gl::context::Context;
@@ -16,6 +17,7 @@ use sake::win::args::GlEnum;
 use sake::win::ctx::Ctx;
 
 use super::images::write_part;
+use super::contexts::Stage;
 use super::paint::fitted;
 use super::{Opengl32, needs};
 
@@ -70,10 +72,18 @@ pub(super) fn ask_both<T>(ctx: &mut Ctx<'_, '_, Opengl32>, ask: impl FnOnce(&mut
 fn read(ctx: &mut Ctx<'_, '_, Opengl32>, name: u32) -> Option<Vec<Value>> {
     let thread = ctx.thread();
     fitted(ctx)?;
-    let look = ctx.dll_mut().stage(thread)?.frame.look();
+    let Stage { context, shared, frame } = ctx.dll_mut().stage(thread)?;
+    let look = match framebuffer::blank(context, shared) {
+        Some(offscreen) => offscreen.look(),
+        None => frame.look(),
+    };
+    let bits = context.framebuffers.current().and_then(|held| held.bits(shared, name));
     // 2.x で足された値の名前は、GDI Generic には無い。
     let hidden = ctx.core().opengl == OpenGl::Generic && sake_gl::buffer::is_modern_name(name);
-    ask(ctx, |state| if hidden { Err(GlError::InvalidEnum) } else { state.get(name, look) })
+    ask(ctx, |state| if hidden { Err(GlError::InvalidEnum) } else { match bits {
+        Some(bits) => state.outside().map(|()| vec![Value::Int(bits.cast_signed())]),
+        None => state.get(name, look),
+    } })
 }
 
 /// 状態の値を書く型 (glGetBooleanv から glGetDoublev の、読む側の型)。
