@@ -10,6 +10,7 @@ pub mod cases;
 pub mod clear;
 pub mod copy;
 pub mod copying;
+pub mod create;
 pub mod cursor;
 pub mod declared;
 pub mod device;

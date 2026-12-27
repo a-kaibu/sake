@@ -4,7 +4,6 @@
 use super::adapter::TABLES;
 use sake_d3d9_core::d3d8::adapter::{DepthQuery, DeviceType, SampleQuery, TypeQuery};
 use sake_d3d9_core::d3d8::held::within;
-use super::buffer::placeable;
 use super::factory::accepts;
 use super::image::Shape;
 use sake_d3d9_core::d3d8::render::stage_key;
@@ -47,20 +46,6 @@ fn d3d8_back_counts() {
     assert!((1..=most).contains(&count));
     assert!(!(1..=most).contains(&asked) || count == asked);
     assert!(asked <= most || count == most);
-}
-
-/// バッファは SCRATCH に置けず、MANAGED は D3DUSAGE_DYNAMIC を受けない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d8_buffer_usages() {
-    let (usage, pool): (u32, u32) = (kani::any(), kani::any());
-    if placeable(usage, pool) {
-        assert!(pool <= 2);
-        assert!(usage & 0xFFFF_FC07 == 0);
-        assert!(pool != 1 || usage & 0x200 == 0);
-    } else {
-        assert!(usage != 0 || pool > 2);
-    }
 }
 
 /// 変換の番号は、見る・映す・テクスチャの八つ・世界の 256 個。

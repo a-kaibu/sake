@@ -8,8 +8,7 @@ mod device;
 pub use self::device::{IDIRECT3DDEVICE8};
 
 use sake_d3d9_core::common::reclaim::Releasing;
-use sake_d3d9_core::d3d8::{blocks, bound, copying, lock, surfaces, targets};
-use super::buffer::{create_index_buffer, create_vertex_buffer};
+use sake_d3d9_core::d3d8::{blocks, bound, copying, create, lock, surfaces, targets};
 use sake_d3d9_core::d3d8::{buffer, query};
 use super::chain::{create_additional_swap_chain, present, present_chain};
 use super::clear::clear;
@@ -27,7 +26,7 @@ use sake_d3d9_core::d3d8::misc;
 use super::object::release;
 use super::process::process_vertices;
 use sake_d3d9_core::d3d8::render;
-use super::reset::{reset, test_cooperative_level};
+use super::reset::{reset};
 use super::resource::resourcing;
 use sake_d3d9_core::d3d8::resource;
 use sake_d3d9_core::d3d8::shader;
