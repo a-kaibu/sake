@@ -44,6 +44,14 @@ pub struct Parts<'a> {
     pub gamma: &'a mut Option<Vec<u8>>,
     /// 今の描く先のオブジェクト。
     pub target: u32,
+    /// 今の深度の面のオブジェクト。
+    pub depth: Option<u32>,
+    /// 作った IDirect3D8。
+    pub factory: u32,
+    /// CreateDevice の引数 (アダプター、装置の種類、窓、動きの旗)。
+    pub creation: [u32; 4],
+    /// BeginScene と EndScene の間か。
+    pub drawing: &'a mut bool,
 }
 
 /// 装置を持ちうる、オブジェクトの種類。
