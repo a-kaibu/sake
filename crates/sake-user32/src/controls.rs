@@ -79,6 +79,16 @@ pub fn toolbar_atom(ctx: &mut Ctx<'_, '_, User>) -> Result<u16, End> {
     crate::control::ensure_class(ctx, crate::control::SystemClass::Toolbar).map(|(atom, _)| atom)
 }
 
+/// 子 `hwnd` の非クライアントのうち、ウィンドウの左上からの矩形 `fills` を塗る。
+///
+/// # 契約
+/// - 拒む: 子でないか、見える兄弟と重なるウィンドウなら `End`
+/// - 後: 塗られる @test(sake::guests toolbarshow::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 塗る途中の失敗
+pub fn fill_outside(ctx: &mut Ctx<'_, '_, User>, hwnd: crate::Hwnd, fills: &[(sake_geom::Rect<i32>, sake_gdi32::surface::Rgb)]) -> Result<(), End> {
+    crate::derived::fill_outside(ctx, hwnd, fills)
+}
+
 mod inner;
 pub use inner::{Adoption, Inner, adopt, inner_combo, seat};
 

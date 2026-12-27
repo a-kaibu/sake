@@ -130,7 +130,6 @@ sake_core::cases! {
         RopWithHollowBrush = "中空のブラシで塗る ROP",
         RopWithSource = "転送元を使う ROP",
         RopWithSourceNullDc = "転送元を使う ROP で転送元の DC が NULL",
-        ScreenAndWindowDc = "画面とウィンドウの DC",
         ScreenDc = "画面の DC",
         SelectedPalette = "パレット (SelectPalette で選ぶ)",
         SizeTooSmall = "足りない大きさ",

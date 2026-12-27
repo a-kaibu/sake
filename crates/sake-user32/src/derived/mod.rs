@@ -48,7 +48,8 @@ use sake::win::args::{Lparam, MessageNumber, Wparam};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake_gdi32::surface::Area;
+use sake_gdi32::look::Op;
+use sake_gdi32::surface::{Area, Rgb};
 use crate::User;
 use sake::win::{Reply, state};
 use super::{Family, Hwnd, Role, needs};
@@ -387,6 +388,26 @@ pub(crate) fn combo_box_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn progress_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     receive(ctx, Base::Progress, [hwnd.0, message.0, wparam.0, lparam.0])
+}
+
+/// 子 `hwnd` の非クライアントのうち、ウィンドウの左上からの矩形 `fills` を塗ってホストへ見せる。
+///
+/// # 契約
+/// - 拒む: [`needs::frame_dc`] の拒むものなら `End`
+/// - 後: クライアントの外の `fills` が塗られる。最後のエラーは変えない @test(sake::guests toolbarshow::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 塗る途中の失敗
+pub(crate) fn fill_outside(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, fills: &[(sake_geom::Rect<i32>, Rgb)]) -> Result<(), End> {
+    let whole = outline(ctx.dll(), hwnd)?;
+    let origin = Point { x: whole.left, y: whole.top };
+    let ops: Vec<Op> = fills.iter().map(|&(rect, color)| {
+        let area = Area { left: i64::from(rect.left), top: i64::from(rect.top), right: i64::from(rect.right), bottom: i64::from(rect.bottom) };
+        Op::Fill(area.shift(origin), color)
+    }).collect();
+    let dc = needs::frame_dc(ctx, hwnd, whole)?;
+    needs::draw_look(ctx, dc, &ops)?;
+    needs::discard_dc(ctx, dc);
+    paint::present(ctx, hwnd);
+    Ok(())
 }
 
 /// 子 `hwnd` の、枠まで入れた長方形。親の面の座標。

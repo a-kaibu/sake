@@ -13,7 +13,7 @@ use sake::win::args::{Hwnd, Lparam, MessageNumber, Wparam};
 use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
 use sake::win::leaf;
-use sake_comctl32_core::toolbar::{self, Counted, Toolbar};
+use sake_comctl32_core::toolbar::{self, Counted, Rows, Toolbar};
 use sake_save::Save;
 use sake_user32::User;
 
@@ -22,10 +22,12 @@ use crate::{Comctl32, Next, creating};
 
 mod buttons;
 mod draw;
+mod painting;
 mod ex;
 mod proc;
 
 pub(crate) use ex::APIS;
+pub(crate) use painting::screen;
 pub(crate) use proc::toolbar_proc;
 
 const API: &str = "ToolbarProc";
@@ -55,6 +57,8 @@ pub enum Stage {
     Placed(u32),
     /// CreateToolbarEx の CreateWindowExW が戻った ([`ex::created`])。
     Created(ex::Pending),
+    /// 描画の中で呼んだ関数が戻った ([`painting::resumed`])。
+    Painting(painting::Step),
 }
 
 /// user32 の関数 `name` を `args` で呼び、戻ったら `stage`。
@@ -99,9 +103,11 @@ fn settle(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, counted: Counted, answer: 
     let Some(sake_user32::Family::Child { parent, .. }) = ctx.under().user.window(hwnd).map(|window| window.family) else {
         return Err(unsupported(API, Comctl32Case::ToolbarWindow));
     };
-    let (width, _) = sake_user32::screen::client_size(&ctx.under().user, parent).ok_or(unsupported(API, Comctl32Case::ToolbarWindow))?;
+    let (width, rows) = sake_user32::screen::client_size(&ctx.under().user, parent).ok_or(unsupported(API, Comctl32Case::ToolbarWindow))?;
+    let room = Rows { parent: i32::try_from(rows).map_err(|_| unsupported(API, Comctl32Case::ToolbarWindow))?, tall: height };
+    let top = sake_comctl32_core::toolbar::top(style, room).cast_unsigned();
     let height = u32::try_from(height).map_err(|_| unsupported(API, Comctl32Case::ToolbarWindow))?;
-    user32(ctx, "SetWindowPos", vec![hwnd, 0, 0, 0, width, height, PLACING], Stage::Placed(answer))
+    user32(ctx, "SetWindowPos", vec![hwnd, 0, 0, top, width, height, PLACING], Stage::Placed(answer))
 }
 
 /// [`user32`] で呼んだ関数が戻った。
@@ -116,5 +122,6 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
         Stage::Notified(hwnd) => settle(ctx, hwnd, Counted::Images, 0),
         Stage::Placed(answer) => Ok(Reply::Return(answer)),
         Stage::Created(pending) => ex::created(ctx, pending, result),
+        Stage::Painting(step) => painting::resumed(ctx, step, result),
     }
 }

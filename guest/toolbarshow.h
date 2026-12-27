@@ -1,6 +1,6 @@
 /*
  * 画面に出した ToolbarWindow32 の絵を問うゲスト。ボタンの組み方は guest/toolbarpaint.h と同じ。緑のクラスのブラシを持つ見える親の
- * 下に帯を作り、隠してボタンを足してから見せ、仕切り線の非クライアントも含むウィンドウの DC の画素をメモリの DC へ写して、
+ * 下に帯を作り、隠してボタンを足してから見せ、仕切り線の非クライアントも含む帯の範囲の画素を親の DC からをメモリの DC へ写して、
  * 行ごとに (色:数) の並びで書く。guest/toolbarshow.c は版 5.82、guest/toolbarshow6.c は版 6 の manifest を持つ。
  */
 #include "out.h"
@@ -12,7 +12,8 @@
 
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
-IMPORT HDC WINAPI GetWindowDC(HWND hwnd);
+IMPORT BOOL WINAPI ScreenToClient(HWND hwnd, int *point);
+IMPORT HWND WINAPI GetParent(HWND hwnd);
 
 IMPORT HWND WINAPI WindowFromDC(HDC dc);
 IMPORT BOOL WINAPI GetViewportOrgEx(HDC dc, int *point);
@@ -123,9 +124,14 @@ static void shown(const char *label, HWND bar) {
     number(" width=", window.right - window.left);
     number(" height=", window.bottom - window.top);
     put("\r\n");
-    dc = GetWindowDC(bar);
-    BitBlt(canvas_dc, 0, 0, window.right - window.left, window.bottom - window.top, dc, 0, 0, 0x00CC0020u);
-    ReleaseDC(bar, dc);
+    /* 親は WS_CLIPCHILDREN でないので、親の DC から帯の非クライアントまで読める。 */
+    {
+        int corner[2] = {window.left, window.top};
+        ScreenToClient(GetParent(bar), corner);
+        dc = GetDC(GetParent(bar));
+        BitBlt(canvas_dc, 0, 0, window.right - window.left, window.bottom - window.top, dc, corner[0], corner[1], 0x00CC0020u);
+        ReleaseDC(GetParent(bar), dc);
+    }
     dumped(label);
 }
 
@@ -182,6 +188,7 @@ static void on_screen(const char *name, DWORD style, int labels, HGDIOBJ font) {
     }
     SendMessageW(bar, TB_ADDBUTTONSW_, 4, (LPARAM)buttons);
     SendMessageW(bar, TB_AUTOSIZE_, 0, 0);
+    line("style", (DWORD)SendMessageW(bar, 0x439u, 0, 0)); /* TB_GETSTYLE */
     ShowWindow(bar, 5);
     UpdateWindow(parent);
     shown(name, bar);
