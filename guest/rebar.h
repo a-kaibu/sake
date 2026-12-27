@@ -152,7 +152,7 @@ static void report(const char *name, HWND rebar, HWND *children) {
             ((volatile UINT *)&band)[i] = 0;
         }
         band.cbSize = sizeof band;
-        band.fMask = 0x271u; /* STYLE | CHILD | CHILDSIZE | SIZE | HEADERSIZE */
+        band.fMask = 0x871u; /* STYLE | CHILD | CHILDSIZE | SIZE | HEADERSIZE */
         put_value("  info", (DWORD)SendMessageW(rebar, RB_GETBANDINFOW_, (WPARAM)index, (LPARAM)&band));
         put_value(" style", band.fStyle);
         put_value(" cxmin", band.cxMinChild);
