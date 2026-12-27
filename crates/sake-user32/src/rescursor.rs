@@ -149,6 +149,23 @@ pub(super) fn wide_resource_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, 
     Ok(wide_key_of(ctx.process(), ctx.env(), at, api, name.get(), Hash::Number)?.map(|key| (module, key)))
 }
 
+/// 呼んだ版 `encoding` の名前の読み方の [`resource_key`]。
+///
+/// # 契約
+/// - 拒む: [`resource_key`] と [`wide_resource_key`] の拒むもの
+/// - 後: A 版は [`resource_key`]、W 版は [`wide_resource_key`] の答え @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests loadbitmapw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (Hinstance, Va)) -> Result<Result<(u32, Key), Reply>, End>)]
+pub(super) fn encoded_resource_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, args: (Hinstance, Va)) -> Result<Result<(u32, Key), Reply>, End> {
+    match encoding {
+        Encoding::Ansi => resource_key(ctx, api, args),
+        Encoding::Wide => wide_resource_key(ctx, api, args),
+    }
+}
+
 /// 表の資源 (アクセラレータの表・メニュー) の読む最も大きいバイト数。
 const TABLE_LIMIT: u32 = 0x1_0000;
 

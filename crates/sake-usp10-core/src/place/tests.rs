@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Placed, edges, margin, placeable};
+use super::{Placed, edges, Height, margin, placeable};
 use crate::shape::{SHAPED, ZERO_WIDTH};
 
 #[test]
@@ -30,8 +30,8 @@ proptest! {
         prop_assert_eq!(before, glyphs.first().map_or(0, |glyph| glyph.0));
         prop_assert_eq!(after, glyphs.last().map_or(0, |glyph| glyph.2));
         let found = edges([total, before, after], height).expect("小さい幅");
-        prop_assert_eq!(found[0], margin(before, height).expect("小さい幅"));
-        prop_assert_eq!(found[2], margin(after, height).expect("小さい幅"));
+        prop_assert_eq!(found[0], margin(before, Height(height)).expect("小さい幅"));
+        prop_assert_eq!(found[2], margin(after, Height(height)).expect("小さい幅"));
         prop_assert_eq!(found.iter().sum::<i32>(), total);
     }
 

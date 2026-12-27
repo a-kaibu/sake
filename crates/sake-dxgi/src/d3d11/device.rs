@@ -1,5 +1,6 @@
 //! 装置: D3D11CreateDevice と、装置そのものを尋ねる ID3D11Device の方法。
 
+use sake_d3d11_core::ten::Support;
 use sake_d3d11_core::address::Table;
 use kome::ThreadId;
 use sake_d3d11_core::gate::Gate;
@@ -86,7 +87,7 @@ const LATENCY: u32 = 3;
 impl Device {
     /// D3D10 の装置としての、D3D11 の旗が `support` の形 `format` の旗。
     pub(crate) const fn ten_support(&self, format: u32, support: u32) -> u32 {
-        sake_d3d11_core::ten::format_support(format, self.level, support)
+        sake_d3d11_core::ten::format_support(Support { format, level: self.level, uses: support })
     }
 
     /// D3D10 の装置としての頂点のバッファの口の数。

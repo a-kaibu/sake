@@ -63,7 +63,7 @@ proptest! {
         let len = core::num::NonZeroUsize::new(widths.len()).unwrap();
         let (first, last) = (a % len, b % len);
         let total: i64 = widths.iter().map(|width| i64::from(*width)).sum();
-        let found = chosen(&spans, &widths, i32::try_from(first).unwrap(), i32::try_from(last.strict_add(1)).unwrap());
+        let found = chosen(&spans, &widths, i32::try_from(first).unwrap()..i32::try_from(last.strict_add(1)).unwrap());
         if first <= last {
             let (start, end) = found.flatten().unwrap();
             prop_assert!(0 <= start && start <= end && end <= total);
@@ -77,8 +77,8 @@ proptest! {
 #[test]
 fn the_chosen_columns_reach_one_pixel_past() {
     let spans = [Span { at: 0, len: 3, stops: Stops::Every }];
-    assert_eq!(chosen(&spans, &[5, 6, 7], 1, 2), Some(Some((5, 12))));
-    assert_eq!(chosen(&spans, &[5, 6, 7], 0, 3), Some(Some((0, 18))));
-    assert_eq!(chosen(&spans, &[5, 6, 7], 2, 2), Some(None));
-    assert_eq!(chosen(&spans, &[5, 6, 7], 1, 4), None);
+    assert_eq!(chosen(&spans, &[5, 6, 7], 1..2), Some(Some((5, 12))));
+    assert_eq!(chosen(&spans, &[5, 6, 7], 0..3), Some(Some((0, 18))));
+    assert_eq!(chosen(&spans, &[5, 6, 7], 2..2), Some(None));
+    assert_eq!(chosen(&spans, &[5, 6, 7], 1..4), None);
 }

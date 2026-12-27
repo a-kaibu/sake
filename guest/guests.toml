@@ -7362,6 +7362,11 @@ about = "起動のときの設定の窓のチェックボックスと押しボ�
 golden = true
 
 [[guest]]
+name = "dlgdefid"
+about = "子のダイアログを含むダイアログの DM_SETDEFID と DM_GETDEFID を問うゲスト (`guest/dlgdefid.c`)。"
+golden = true
+
+[[guest]]
 name = "dlgnext"
 about = "GetNextDlgTabItem の起点と向きごとの答え (子のダイアログの中を含む) を問うゲスト (`guest/dlgnext.c`)。"
 golden = true
@@ -10977,6 +10982,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicjpgexif"
+about = "Exif の APP1 を持つ、ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と読みの失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgload"
 about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
 golden = true
@@ -12395,5 +12406,11 @@ golden = true
 [[guest]]
 name = "msgwaitex"
 about = "MsgWaitForMultipleObjectsEx のゲスト (`guest/msgwaitex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loadbitmapw"
+about = "資源のビットマップを LoadBitmapW で読むゲスト (`guest/loadbitmapw.c`)。"
 golden = true
 codepage = 1252
