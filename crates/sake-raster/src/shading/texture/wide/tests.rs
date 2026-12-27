@@ -69,3 +69,11 @@ proptest! {
         prop_assert_eq!(wide.map(f32::to_bits), [u32::from_le_bytes(bytes), 0, 0, 1.0f32.to_bits()]);
     }
 }
+
+proptest! {
+    #[test]
+    fn mixing_keeps_no_small_values(a in any::<u32>(), b in any::<u32>()) {
+        let made = super::super::arithmetic(f32::from_bits(a), f32::from_bits(b), |a, b| a - b);
+        prop_assert!(!made.is_subnormal());
+    }
+}

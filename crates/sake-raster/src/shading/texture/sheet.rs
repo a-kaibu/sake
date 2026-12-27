@@ -84,18 +84,18 @@ impl Sheet<'_> {
     #[inline]
     pub(in crate::shading) fn sample<T: Mixed, F: Fn(&Self, Option<(u32, u32)>) -> Four<T>>(&self, [u, v]: [f32; 2], blends: bool, reach: [Reach; 2], load: F) -> Four<T> {
         let Slab { width, height, .. } = self.surface;
-        let [across, down] = reach;
+        let [sideways, downward] = reach;
         let (x, y) = (u * f32::from(width), v * f32::from(height));
         if !blends {
-            return load(self, place(across.index(floor(x), width), down.index(floor(y), height)));
+            return load(self, place(sideways.index(floor(x), width), downward.index(floor(y), height)));
         }
         // 配列の `map` と `zip` は呼び出しが残って遅いので、四つのテクセルを一つずつ読む。
         let (x, y) = (floor((x - 0.5) * 256.0), floor((y - 0.5) * 256.0));
-        let (left, right) = (across.index(x >> 8, width), across.index((x >> 8).saturating_add(1), width));
-        let (top, bottom) = (down.index(y >> 8, height), down.index((y >> 8).saturating_add(1), height));
+        let (left, right) = (sideways.index(x >> 8, width), sideways.index((x >> 8).saturating_add(1), width));
+        let (top, bottom) = (downward.index(y >> 8, height), downward.index((y >> 8).saturating_add(1), height));
         let near = toward(load(self, place(left, top)), load(self, place(left, bottom)), y & 255);
         let far = toward(load(self, place(right, top)), load(self, place(right, bottom)), y & 255);
-        toward(near, far, x & 255)
+        across(near, far, x & 255)
     }
 }
 

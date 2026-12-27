@@ -275,21 +275,25 @@ fn loaded(view: View, picker: Picker, sheet: Sheet, column: i32, row: i32, scale
     return made;
 }
 
-// `share` / 256 だけ `to` の方へ寄せる。`scaled` は整数の値。
-fn toward(from_value: vec4<u32>, to: vec4<u32>, share: i32, scaled: bool) -> vec4<u32> {
-    if share == 0 {
-        return from_value;
-    }
+// `share` / 256 だけ `to` の方へ寄せる。`scaled` は整数の値。単精度は非正規化数を 0 にして混ぜる。
+fn across(from_value: vec4<u32>, to: vec4<u32>, share: i32, scaled: bool) -> vec4<u32> {
     if scaled {
         let a = bitcast<vec4<i32>>(from_value);
         let b = bitcast<vec4<i32>>(to);
         return bitcast<vec4<u32>>(a + (((b - a) * share) >> vec4<u32>(8u)));
     }
-    let a = bitcast<vec4<f32>>(from_value);
-    let b = bitcast<vec4<f32>>(to);
-    // 積を語にしてから足す。積と和を一度に丸める命令にまとめられると、CPU の二度の丸めと違う答えになる。
-    let product = bitcast<vec4<u32>>((b - a) * (f32(share) / 256.0));
-    return bitcast<vec4<u32>>(a + bitcast<vec4<f32>>(product));
+    let a = flush(from_value);
+    let difference = stored_word(real(to) - real(a));
+    let step = stored_word(real(difference) * (f32(share) / 256.0));
+    return stored_word(real(a) + real(step));
+}
+
+// 端数が 0 なら混ぜない `across`。
+fn toward(from_value: vec4<u32>, to: vec4<u32>, share: i32, scaled: bool) -> vec4<u32> {
+    if share == 0 {
+        return from_value;
+    }
+    return across(from_value, to, share, scaled);
 }
 
 fn level_sample(view: View, picker: Picker, level: u32, u: f32, v: f32, blends: bool, scaled: bool) -> vec4<u32> {
@@ -312,7 +316,7 @@ fn level_sample(view: View, picker: Picker, level: u32, u: f32, v: f32, blends: 
         let below = loaded(view, picker, sheet, column, reached(picker.reach.y, first_y + 1, sheet.height), scaled);
         columns[side] = toward(above, below, fine_y & 255, scaled);
     }
-    return toward(columns[0], columns[1], fine_x & 255, scaled);
+    return across(columns[0], columns[1], fine_x & 255, scaled);
 }
 
 // 一つの画素の標本。結果は四つの要素の単精度の語。
