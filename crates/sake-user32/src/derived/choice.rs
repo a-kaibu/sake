@@ -205,7 +205,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, choice: Choice, [
         WM_NCDESTROY => {
             // 一覧は先に壊れていることがある。
             if let Some(list) = choice.list {
-                needs::forget_window(ctx, list);
+                crate::props::forget_window(ctx, list);
             }
             ctx.fail(WinError::SUCCESS, TRUE)
         }

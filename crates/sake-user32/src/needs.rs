@@ -304,24 +304,12 @@ pub(super) fn delete_atom(ctx: &mut Ctx<'_, '_, User>, atom: u16) {
     ctx.whole().0.atoms_mut().delete(atom);
 }
 
-/// ウィンドウ `hwnd` を忘れ ([`User::forget`])、そのプロパティを放す ([`release_props`])。
-///
-/// # 契約
-/// - 拒む: 無いウィンドウは `None`
-/// - 後: ウィンドウとプロパティが無くなる @test(sake::guests richedit::the_default_host_matches_windows)
-pub(super) fn forget_window(ctx: &mut Ctx<'_, '_, User>, hwnd: super::Hwnd) -> Option<()> {
-    let (user, surfaces, _) = surfaces(ctx);
-    let released = user.forget(surfaces, hwnd)?;
-    release_props(ctx, &released);
-    Some(())
-}
-
 /// 壊したウィンドウのプロパティの、名前で付けたものの大域のアトムを放し ([`super::props::release_props`])、ドラッグして落とす先の
 /// 記録を Release せずに捨てる。
 ///
 /// # 契約
 /// - 後: 名前で付けたプロパティごとに、そのアトムの参照の数を一つ減らす @test(the_atoms_scenario_translated_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, &[super::props::Prop]))]
+#[flux_rs::spec(fn(&mut Ctx<User>, &[sake_user32_core::props::Prop]))]
 pub(super) fn release_props(ctx: &mut Ctx<'_, '_, User>, props: &[sake_user32_core::props::Prop]) {
     if let Some(atom) = ctx.view().atoms().find(&super::dragdrop::ENDPOINT.encode_utf16().collect::<Vec<u16>>()) {
         for prop in props.iter().filter(|prop| prop.atom == atom) {

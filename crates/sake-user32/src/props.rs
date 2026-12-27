@@ -219,6 +219,18 @@ fn remove_prop(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, name): (H
     Ok(Reply::Return(removed.data))
 }
 
+/// ウィンドウ `hwnd` を忘れ ([`User::forget`])、そのプロパティを放す ([`release_props`] と [`super::needs::release_props`])。
+///
+/// # 契約
+/// - 拒む: 無いウィンドウは `None`
+/// - 後: ウィンドウとプロパティが無くなる @test(sake::guests richedit::the_default_host_matches_windows)
+pub(crate) fn forget_window(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Option<()> {
+    let (user, surfaces, _) = super::needs::surfaces(ctx);
+    let released = user.forget(surfaces, hwnd)?;
+    super::needs::release_props(ctx, &released);
+    Some(())
+}
+
 /// 壊したウィンドウのプロパティのうち、名前で付けたものの分だけグローバルのアトムの参照の数を減らす。
 ///
 /// # 契約
