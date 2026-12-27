@@ -23,6 +23,8 @@ gl_enum! {
         Modulate = 0x2100,
         /// テクスチャのアルファで重ねる。
         Decal = 0x2101,
+        /// 色を足す (2.x の GL_ADD)。
+        Add = 0x104,
     }
 }
 
@@ -38,6 +40,11 @@ gl_enum! {
 
 /// 合わせ方の先 (GL_TEXTURE_ENV)。
 const TARGET: u32 = 0x2300;
+
+/// 値の名前 `name` に `value` を与えると、合わせ方が GL_ADD になるか。
+pub(crate) const fn adds(name: u32, value: &Given) -> bool {
+    name == EnvName::Mode.word() && chosen(value.first()) == Blend::Add.word()
+}
 
 /// 合わせ方と、混ぜる色。
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
@@ -118,6 +125,14 @@ impl Env {
             Base::Index => [None; 4],
         };
         match self.mode {
+            // 色は足して最も大きい値に止め、アルファは掛ける (明るさの貼り物はアルファも足す)。
+            Blend::Add => {
+                let sum = each(parts, color, scales, |own, texel, scale| (own + texel * scale).min(scale));
+                let [red, green, blue, strong] = sum;
+                let [.., held] = color;
+                let [.., cover] = parts;
+                [red, green, blue, if base == Base::Intensity { strong } else { cover.map(|cover| held * cover).absent(Absent::NotFound, held) }]
+            }
             Blend::Modulate => each(parts, color, scales, |own, texel, _| own * texel),
             Blend::Replace => each(parts, color, scales, |_, texel, scale| scale * texel),
             Blend::Decal => match base {

@@ -859,7 +859,7 @@ pub(super) const fn dialog_pitch(choice: Choice, code_page: CodePage, extended: 
 }
 
 pub(super) mod bilevel;
-mod fitted;
+pub(super) mod fitted;
 mod chars;
 pub(super) mod japanese;
 mod letter;

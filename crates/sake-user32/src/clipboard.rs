@@ -504,7 +504,7 @@ fn get_clipboard_format_name_a(ctx: &mut Ctx<'_, '_, User>, (format, buffer, siz
     if format.0 < FIRST_REGISTERED {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    let Some(name) = super::atoms::registered_name(ctx.dll(), format.0) else { return ctx.fail(WinError::INVALID_HANDLE, 0) };
+    let Some(name) = ctx.dll().atoms.name_of(format.0) else { return ctx.fail(WinError::INVALID_HANDLE, 0) };
     let room = usize::try_from(size.0.cast_signed()).map_err(|_| unsupported(API, User32Case::BufferNonPositiveCount))?;
     let Some(mut bytes) = fitted_name(name, room) else { return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0) };
     let written = u32::try_from(bytes.len()).map_err(|_| state("形式の名前の長さ"))?;

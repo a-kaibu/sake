@@ -16,6 +16,7 @@ pub mod fontfile;
 pub(crate) mod outlinetm;
 pub(crate) mod draw;
 pub(crate) mod truetype;
+mod codes;
 mod substitute;
 pub mod system;
 pub mod extent;
@@ -40,7 +41,6 @@ use crate::Gdi;
 use sake::win::abi::{self, Guest};
 use super::api::dc_ref_of;
 use super::Hgdi;
-use sake_kernel32::codepage::drawn_japanese;
 
 mod wire;
 mod encoding;
@@ -49,6 +49,7 @@ pub(super) mod metrics;
 pub mod smooth;
 mod language;
 
+use self::codes::{system_advance, system_codes};
 use self::raster::raster_of;
 use self::language::get_font_language_info;
 use self::measured::measured_of;
@@ -197,36 +198,6 @@ pub(super) fn system_error(api: &'static str, error: system::SystemError) -> End
         system::SystemError::Linked => unsupported(api, Gdi32Case::LinkedFontGlyph),
         system::SystemError::Styled | system::SystemError::Unmeasured => unsupported(api, Gdi32Case::UnmeasuredSystemFont),
     }
-}
-
-/// 機械のフォントで文字のバイト `byte` の送り幅 (ASCII の印字できる文字 0x20-0x7E だけ測った)。
-///
-/// # 契約
-/// - 拒む: 制御文字 (0x00-0x1F・0x7F) は ControlCharacter、0x80 以上は NonAsciiCharacter、[`system::advance`] の拒むもの
-/// - 後: その文字の送り幅 (Windows 実機 guest/sysfont.golden の widths・letters) @test(sake::guests sysfont::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Gdi, &str, system::SystemFace, &font::Font, u32) -> Result<i32, End>)]
-fn system_advance(gdi: &Gdi, api: &'static str, face: system::SystemFace, logical: &font::Font, code: u32) -> Result<i32, End> {
-    match code {
-        0x20..=0x7E => system::advance(&gdi.system, face, logical, code).map_err(|error| system_error(api, error)),
-        0x00..=0x1F | 0x7F => Err(unsupported(api, Gdi32Case::ControlCharacter)),
-        _ => Err(unsupported(api, Gdi32Case::NonAsciiCharacter)),
-    }
-}
-
-/// 機械のフォントで測るか描く文字列 `text` の符号位置。
-///
-/// # 契約
-/// - 拒む: 制御文字 (0x00-0x1F・0x7F) は ControlCharacter、[`system::charset`] が SHIFTJIS_CHARSET でない文字集合の 0x80 以上は NonAsciiCharacter
-/// - 後: [`system::charset`] が SHIFTJIS_CHARSET なら 932 のバイトの文字 (文字の無い組は U+30FB)、他は ASCII の文字 @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textstrike::the_default_host_matches_windows)
-fn system_codes(api: &'static str, face: system::SystemFace, logical: &font::Font, text: &[u8]) -> Result<Vec<u32>, End> {
-    if text.iter().any(u8::is_ascii_control) {
-        return Err(unsupported(api, Gdi32Case::ControlCharacter));
-    }
-    if system::charset(logical.charset(), face.code_page) == Some(system::SHIFTJIS_CHARSET) {
-        let units = drawn_japanese(text).ok_or(sake::win::state("置き換える 932 の変換が失敗した"))?;
-        return Ok(units.into_iter().map(u32::from).collect());
-    }
-    if text.is_ascii() { Ok(text.iter().copied().map(u32::from).collect()) } else { Err(unsupported(api, Gdi32Case::NonAsciiCharacter)) }
 }
 
 /// 既定のフォントが選ばれているか。

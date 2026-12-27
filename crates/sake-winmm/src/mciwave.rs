@@ -6,6 +6,7 @@
 
 mod deck;
 
+use sake_winmm_core::layout::mci_stream;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake_ordered::BTreeMap;
@@ -218,9 +219,9 @@ impl WaveDecks {
 /// 番号 `id` の装置の音の流れ (動画の装置と番号を分け合うので重ならない。HWAVEOUT は奇数、DirectSound のバッファは 16 の倍数)。
 ///
 /// # 契約
-/// - 後: 番号ごとに違う、16 で割って 2 余る値 @kani(mci_streams)
+/// - 後: [`mci_stream`] の番号の流れ
 pub(super) const fn stream(id: u32) -> SoundStream {
-    SoundStream(id.wrapping_mul(16).wrapping_sub(14))
+    SoundStream(mci_stream(id))
 }
 
 /// 開いている音の流れを閉じる。
@@ -723,5 +724,3 @@ pub(super) fn status(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, i
     }
 }
 
-#[cfg(kani)]
-mod proofs;

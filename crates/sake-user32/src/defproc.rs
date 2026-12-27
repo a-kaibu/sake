@@ -6,7 +6,6 @@
 //! WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送り、
 //! WM_RBUTTONUP は WM_CONTEXTMENU を送り、WM_PAINT は描き直しを済ませる。
 
-use sake_user32_core::mapping::translated;
 use crate::seq::Words;
 use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
@@ -16,6 +15,8 @@ use sake::win::ctx::Ctx;
 use crate::User;
 use sake::guest::Va;
 use sake::win::abi::{self, Guest};
+mod context;
+
 use super::derived::{WM_CHANGEUISTATE, WM_QUERYUISTATE, WM_UPDATEUISTATE};
 use super::clipboard::{WM_CHANGECBCHAIN, WM_CLIPBOARDUPDATE, WM_DESTROYCLIPBOARD, WM_DRAWCLIPBOARD, WM_RENDERALLFORMATS, WM_RENDERFORMAT};
 use super::api::{WM_CLOSE, WM_CREATE, WM_DESTROY, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_NULL, WM_SIZE, WM_UAHDESTROYWINDOW, WM_USER};
@@ -343,7 +344,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         WM_WINDOWPOSCHANGING => window_pos_changing(ctx, handle, lparam.0),
         super::iconic::WM_QUERYOPEN => Ok(Reply::Return(TRUE)),
         WM_NCACTIVATE => nc_activate(ctx, handle, wparam.0),
-        WM_NCPAINT if ctx.dll().window(hwnd.0).is_some_and(|window| window.visible() && super::menu::init::has_row(ctx.dll(), window)) => nc_paint_menu(ctx, api, handle, wparam.0),
+        WM_NCPAINT if super::child::nonclient::paints(ctx.dll(), hwnd.0) => super::child::nonclient::paint(ctx, api, handle, wparam.0),
         WM_ACTIVATE if wparam.0 & 0xFFFF != 0 => {
             if ctx.dll().desktop.activation.active() != Some(handle) {
                 return Err(unsupported(api, User32Case::ActivateInactiveWindow));
@@ -410,12 +411,10 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         WM_MOUSEACTIVATE if let Some(parent) = ctx.dll().parent_of(handle) => super::api::send(ctx, parent, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0), Then::Result),
         WM_MOUSEACTIVATE if lparam.0 & 0xFFFF == HTCLIENT => Ok(Reply::Return(MA_ACTIVATE)),
         WM_MOUSEACTIVATE => Err(unsupported(api, User32Case::MouseActivateOffClient)),
+        // 子は WM_CONTEXTMENU を親へそのまま渡す (Windows 実機 guest/listclick.golden の right)。
+        WM_CONTEXTMENU if let Some(parent) = ctx.dll().parent_of(handle) => super::api::send(ctx, parent, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0), Then::Result),
         WM_SETCURSOR => super::setcursor::default_set_cursor(ctx, api, handle, wparam.0, lparam.0),
-        WM_RBUTTONUP => {
-            let client = point(lparam.0);
-            let screen = translated(client, Point { x: client_rect.left, y: client_rect.top });
-            seq::run(ctx, at.thread, vec![Step::Send(Send::values(handle, Words { message: WM_CONTEXTMENU, wparam: hwnd.0, lparam: point_lparam(screen) }))], Done::Value(0))
-        }
+        WM_RBUTTONUP => context::menu_after_right_button(ctx, at.thread, hwnd, lparam.0, client_rect),
         super::family::WM_CANCELMODE if ctx.dll().desktop.capture.is_some() => Err(unsupported(api, User32Case::CancelModeWithCapture)),
         // 枠の無いポップアップの WM_NCPAINT は描くものが無い。WM_GETMINMAXINFO は渡された値を変えない。メニューの知らせと WM_SETFONT は何もしない (guest/translateaccel.golden・wizform.golden)。
         WM_NULL | WM_SETFONT | WM_GETFONT | WM_CREATE | WM_DESTROY | WM_MOVE | WM_SIZE | WM_NCDESTROY | WM_GETMINMAXINFO | WM_UAHDESTROYWINDOW | WM_TIMER | WM_SHOWWINDOW
@@ -526,7 +525,7 @@ fn nc_activate(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result
 /// - 拒む: wParam が 1 でも領域のハンドルでもない、活性でないウィンドウ、[`super::menu::draw_steps`] の拒むものなら `End`
 /// - 後: 上の答え @test(sake::guests showframed::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32) -> Result<Reply, End>)]
-fn nc_paint_menu(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
+pub(super) fn nc_paint_menu(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
     let at = ctx.at();
     if wparam != 1 && !super::needs::is_region(ctx, wparam) {
         return Err(unsupported(api, User32Case::PartialNcPaintWithMenu));

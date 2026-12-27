@@ -45,6 +45,7 @@ fn element(screen: &Screen, at: u64, depth: u32) -> Option<Element> {
             let ends = bar.ends();
             (Role::Progress { low: shown(ends.low), high: shown(ends.high), position: (!bar.indeterminate).then(|| shown(bar.value())) }, Text::new(&[]), Reach::Inert)
         }
+        Kind::Level { level } => (Role::Progress { low: shown(level.ends.low), high: shown(level.ends.high), position: Some(shown(level.value)) }, Text::new(&[]), Reach::Inert),
         Kind::Switch { switch, .. } => (Role::Switch { check: switched(*switch) }, Text::new(&[]), Reach::Press),
         Kind::View => (Role::Pane, Text::new(&[]), Reach::Inert),
         Kind::Field { value, style: Style { editable: true, .. }, .. } => (Role::Edit { value: Some(Text::new(value)) }, Text::new(&[]), Reach::Press),

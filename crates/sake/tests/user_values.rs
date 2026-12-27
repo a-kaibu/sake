@@ -4,7 +4,6 @@
 
 #[cfg(test)]
 mod user_values {
-    use sake_ordered::BTreeSet;
 
     use kome::Instant;
     use proptest::prelude::*;
@@ -53,13 +52,8 @@ mod user_values {
     }
 
     #[test]
-    fn atoms_and_handles_are_fresh_until_they_run_out() {
+    fn handles_are_fresh_until_they_run_out() {
         let mut user = User::new(sake::run::Screen::Xga);
-        let atoms: Vec<u16> = std::iter::from_fn(|| user.take_atom()).collect();
-        assert_eq!(atoms.first(), Some(&0xC000));
-        assert_eq!(atoms.len(), usize::from(u16::MAX.wrapping_sub(0xC000)), "0xFFFE の次は無い (0xFFFF は返さない)");
-        assert_eq!(atoms.iter().collect::<BTreeSet<_>>().len(), atoms.len());
-        assert_eq!(user.take_atom(), None, "尽きた後も無い");
         let hwnds: Vec<u32> = (0..1000).map_while(|_| user.take_hwnd()).map(|hwnd| hwnd.0).collect();
         assert_eq!(hwnds.first(), Some(&0x0001_0002));
         // デスクトップのハンドル (0x0001000C) は飛ばし、他は 2 ずつ増える。

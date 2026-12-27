@@ -5,7 +5,7 @@ use sake::win::error::WinError;
 
 use sake_winmm_core::mmio::{ALLOCATED, Distance, Ending, File, Growth, Held, Transfer};
 use super::machine::Machine;
-use super::want::{CANNOT_EXPAND, CANNOT_READ, DONE, Device, EMPTY_BUFFER, FAILED, FROM_END, FROM_HERE, FROM_START, First, READ, SEEK, Source, Step, Stop, UNBUFFERED, WRITE, Want, advanced, source_from};
+use super::want::{CANNOT_EXPAND, CANNOT_READ, DONE, Device, EMPTY_BUFFER, FAILED, FROM_END, FROM_HERE, FROM_START, First, READ, SEEK, Source, Step, Stop, UNBUFFERED, WRITE, Want};
 /// mmioAdvance の MMIO_WRITE。
 const FOR_WRITING: u32 = 1;
 
@@ -63,7 +63,7 @@ impl Machine<'_> {
     pub(super) fn write(&mut self, from: Source, count: u32) -> Step<u32> {
         let memory = self.device == Device::Memory;
         if !memory && self.file.buffer == 0 {
-            return self.direct(WRITE, source_from(from, 0), count);
+            return self.direct(WRITE, from.advanced(0).first(), count);
         }
         if count.cast_signed() < 0 {
             return Ok(FAILED);
@@ -78,7 +78,7 @@ impl Machine<'_> {
         loop {
             let part = moved.part(self.file.writable());
             if part != 0 {
-                self.ask(Want::Copy { to: self.file.next, from: advanced(from, moved.done), count: part })?;
+                self.ask(Want::Copy { to: self.file.next, from: from.advanced(moved.done), count: part })?;
                 self.file.wrote(part);
                 moved = moved.step(part);
             }
@@ -91,7 +91,7 @@ impl Machine<'_> {
             }
             self.file.empty();
             if left > self.file.size {
-                let got = self.direct(WRITE, source_from(from, moved.done), left)?;
+                let got = self.direct(WRITE, from.advanced(moved.done).first(), left)?;
                 return Ok(if got == FAILED { FAILED } else { moved.with(got) });
             }
         }

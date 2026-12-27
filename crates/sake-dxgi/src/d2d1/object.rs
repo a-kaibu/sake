@@ -16,7 +16,7 @@ use super::path::Path;
 use super::stroke::Stroke;
 use super::surface::{SURFACE_REFS, Shared};
 use super::target::{Place, Target};
-use super::vtables;
+use super::vtables::interface;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -26,7 +26,7 @@ use sake::win::args::ComObject;
 use crate::d2d1::cases::D2d1Case;
 use sake::win::ctx::Ctx;
 use sake_d3d11_core::lives::Id;
-use sake::win::ole32::com::{Interface, S_OK};
+use sake::win::ole32::com::S_OK;
 use sake::win::ole32::shared::Dropped;
 use sake_vector::real::Real;
 
@@ -129,6 +129,7 @@ impl Thing {
             Thing::Target(target) => match target.place {
                 Place::Window { .. } => Class::WindowTarget,
                 Place::Bitmap(_) => Class::BitmapTarget,
+                Place::Dc { .. } => Class::DcTarget,
                 Place::Context | Place::Bound(_) => Class::Context,
             },
             Thing::Bitmap(_) | Thing::Shared(_) => Class::Bitmap,
@@ -280,36 +281,6 @@ impl Object {
 
 /// 装置の上で合わせた描画先でないものが生きている間、まとめて多く持つ装置の参照の数 (guest/d2dnewiid.golden の device.after)。
 const SHARED_DEVICE_REFS: usize = 2;
-
-/// 種類 `class` のポインタ `face` の仮想関数の表。
-///
-/// # 契約
-/// - 後: 種類の表。工場と描画先の別のポインタは、その面の表 @test(sake::guests d2dfact::the_default_host_matches_windows)
-const fn interface(class: Class, face: Face) -> &'static Interface {
-    match (face, class) {
-        (Face::Multithread, _) => &vtables::ID2D1MULTITHREAD,
-        (Face::Main, Class::Factory) => &vtables::ID2D1FACTORY2,
-        (Face::Main, Class::Rectangle) => &vtables::ID2D1RECTANGLEGEOMETRY,
-        (Face::Main, Class::Rounded) => &vtables::ID2D1ROUNDEDRECTANGLEGEOMETRY,
-        (Face::Main, Class::Ellipse) => &vtables::ID2D1ELLIPSEGEOMETRY,
-        (Face::Main, Class::Group) => &vtables::ID2D1GEOMETRYGROUP,
-        (Face::Main, Class::Transformed) => &vtables::ID2D1TRANSFORMEDGEOMETRY,
-        (Face::Main, Class::Path) => &vtables::ID2D1PATHGEOMETRY1,
-        (Face::Main, Class::Sink) => &vtables::ID2D1GEOMETRYSINK,
-        (Face::Main, Class::Stroke) => &vtables::ID2D1STROKESTYLE1,
-        (Face::Context, _) | (Face::Main, Class::Context) => &vtables::ID2D1DEVICECONTEXT,
-        (Face::Interop, _) => &vtables::ID2D1GDIINTEROPRENDERTARGET,
-        (Face::Main, Class::Block) => &vtables::ID2D1DRAWINGSTATEBLOCK1,
-        (Face::Main, Class::Device) => &vtables::ID2D1DEVICE,
-        (Face::Main, Class::WindowTarget) => &vtables::ID2D1HWNDRENDERTARGET,
-        (Face::Main, Class::BitmapTarget) => &vtables::ID2D1BITMAPRENDERTARGET,
-        (Face::Main, Class::Bitmap) => &vtables::ID2D1BITMAP,
-        (Face::Main, Class::Solid) => &vtables::ID2D1SOLIDCOLORBRUSH,
-        (Face::Main, Class::Linear) => &vtables::ID2D1LINEARGRADIENTBRUSH,
-        (Face::Main, Class::Stops) => &vtables::ID2D1GRADIENTSTOPCOLLECTION,
-        (Face::Main, Class::Renderer) => &vtables::IDWRITETEXTRENDERER,
-    }
-}
 
 /// 方法 `api` を、その方法を持つオブジェクトでないポインタで呼んだ終わり。
 pub(super) fn stranger(api: &'static str) -> End {

@@ -9,7 +9,8 @@ use crate::matrix::Matrix;
 use crate::names::Primitive;
 use crate::shape::corner::{Corner, inner};
 use crate::shine::{Spot, unit};
-use crate::texture::coords::Source;
+use crate::texture::coords::{Gens, Source};
+use crate::enable::Enables;
 
 /// 頂点。
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
@@ -40,11 +41,14 @@ pub struct Camera {
     /// 法線をそのまま使う (GL_NORMALIZE も掛けない)。
     #[save(5, absent = false)]
     raw: bool,
+    /// 単位 1 のテクスチャの行列 (`texture` は単位 0)。
+    #[save(6, absent = Matrix::IDENTITY)]
+    second: Matrix,
 }
 
 impl Camera {
     /// 動かさないもの。
-    pub const START: Camera = Camera { modelview: Matrix::IDENTITY, through: Matrix::IDENTITY, normals: Matrix::IDENTITY, texture: Matrix::IDENTITY, raw: false };
+    pub const START: Camera = Camera { modelview: Matrix::IDENTITY, through: Matrix::IDENTITY, normals: Matrix::IDENTITY, texture: Matrix::IDENTITY, raw: false, second: Matrix::IDENTITY };
 }
 
 impl Context {
@@ -72,15 +76,24 @@ impl Context {
         }
     }
 
+    /// 単位 `unit` 番のテクスチャの行列。
+    ///
+    /// # 契約
+    /// - 後: その単位の積み場の一番上 @test(sake-gl context::tests::units_keep_their_own_state)
+    const fn matrices_of(&self, unit: u32) -> Matrix {
+        if self.groups.other.active == unit { self.matrices.texture.top() } else { self.matrices.other_texture.top() }
+    }
+
     /// 球の写像で座標を作るか。
     fn sphere_mapped(&self) -> bool {
-        self.groups.gens.spheres([Cap::TextureGenS, Cap::TextureGenT].map(|cap| self.groups.enables.has(cap)))
+        let spheres = |enables: Enables, gens: Gens| gens.spheres([Cap::TextureGenS, Cap::TextureGenT].map(|cap| enables.has(cap)));
+        spheres(self.groups.enables, self.groups.gens) || spheres(self.groups.other.enables, self.groups.other.gens)
     }
 
     fn camera_with(&mut self, turned: bool, raw: bool) -> Camera {
         let modelview = self.matrices.modelview.top();
         let normals = if turned { self.matrices.modelview.inverse_transposed() } else { Matrix::IDENTITY };
-        Camera { modelview, through: self.matrices.projection.top().times(&modelview), normals, texture: self.matrices.texture.top(), raw }
+        Camera { modelview, through: self.matrices.projection.top().times(&modelview), normals, texture: self.matrices_of(0), raw, second: self.matrices_of(1) }
     }
 
     /// 頂点の色 (番号の形式では初めの値が番号)。
@@ -129,9 +142,13 @@ impl Context {
         let [_, _, depth, _] = eye;
         let both = groups.lighting.two_sided && groups.enables.has(Cap::Lighting);
         let edge = groups.current.edge != 0 || !matches!(drawing, Primitive::Triangles | Primitive::Quads | Primitive::Polygon);
-        let on = [Cap::TextureGenS, Cap::TextureGenT, Cap::TextureGenR, Cap::TextureGenQ].map(|cap| groups.enables.has(cap));
-        let coords = camera.texture.apply(groups.gens.made(groups.current.coords, on, &Source { place, eye, normal: self.turned(camera) }));
-        let corner = Corner { clip: camera.through.project(place), color: self.lit(camera, eye, false), eye: depth, fog: if groups.enables.has(Cap::Fog) { groups.fog.factor(depth) } else { 1.0 }, coords, inner: inner(groups.enables, &groups.planes, eye), edge };
+        let source = Source { place, eye, normal: self.turned(camera) };
+        let [coords, second] = [(0, camera.texture, groups.current.coords), (1, camera.second, groups.current.second)].map(|(unit, matrix, current)| {
+            let (enables, gens) = if groups.other.active == unit { (groups.enables, groups.gens) } else { (groups.other.enables, groups.other.gens) };
+            let on = [Cap::TextureGenS, Cap::TextureGenT, Cap::TextureGenR, Cap::TextureGenQ].map(|cap| enables.has(cap));
+            matrix.apply(gens.made(current, on, &source))
+        });
+        let corner = Corner { clip: camera.through.project(place), color: self.lit(camera, eye, false), eye: depth, fog: if groups.enables.has(Cap::Fog) { groups.fog.factor(depth) } else { 1.0 }, coords, second, inner: inner(groups.enables, &groups.planes, eye), edge };
         Vertex { corner, back: both.then(|| self.lit(camera, eye, true)) }
     }
 

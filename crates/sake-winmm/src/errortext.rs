@@ -3,6 +3,7 @@
 //! 文は Windows 実機 (英語の版) の winmm が返すもの (guest/wavetext.golden)。SDL 1.2 は waveOutOpen などが
 //! 失敗すると、この文を SDL_SetError に渡す。
 
+use sake_winmm_core::code::{Bundle, table_code};
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -128,25 +129,13 @@ fn wave_out_get_error_text_w(ctx: &mut Ctx<'_, '_, Winmm>, args: (ErrorCode, Va,
     wave_error_text(ctx, args, Chars::Wide)
 }
 
-/// 開いている MCI の装置の番号 (上の 16 ビット) が付いた番号の文 (MCIERR_DRIVER_INTERNAL の 0x116)。sake に開いた MCI の装置は無いので、
-/// 番号の装置の駆動の側は文を答えない (guest/mcierror.golden の device)。
-const DRIVER_CLOSED: u32 = 0x116;
-
-/// 番号 `error` の文を引く番号。
-///
-/// # 契約
-/// - 後: 上の 16 ビットが 0 なら番号そのもの、他は [`DRIVER_CLOSED`] @kani(mci_error_codes_stay_in_the_table)
-pub(super) const fn mci_code(error: u32) -> u32 {
-    if error >> 16 == 0 { error } else { DRIVER_CLOSED }
-}
-
 /// mciGetErrorStringA の番号 `error` の文。
 ///
 /// # 契約
 /// - 拒む: 文の無い番号なら `None`
 /// - 後: 上の 16 ビットが 0 なら番号の文 (waveOutGetErrorTextA の文と [`MCI_TEXTS`])、他は駆動の側の閉じた装置の文 @test(sake::guests mcierror::the_default_host_matches_windows)
 fn mci_text_of(error: u32) -> Option<&'static str> {
-    let code = mci_code(error);
+    let code = table_code(error);
     text_of(code).or_else(|| MCI_TEXTS.iter().find(|(known, _)| *known == code).map(|(_, text)| *text))
 }
 
@@ -155,8 +144,8 @@ fn mci_text_of(error: u32) -> Option<&'static str> {
 /// # 契約
 /// - 後: 同じ束 (下の 4 ビットの他が同じ番号) に文のある番号が無ければ ERROR_RESOURCE_NAME_NOT_FOUND、あれば `None` (最後のエラーを変えない) @test(sake::guests mcierror::the_default_host_matches_windows)
 fn missing_error(error: u32) -> Option<WinError> {
-    let bundle = error >> 4;
-    if TEXTS.iter().chain(&MCI_TEXTS).any(|(code, _)| *code >> 4 == bundle) { None } else { Some(WinError::RESOURCE_NAME_NOT_FOUND) }
+    let bundle = Bundle::of(error);
+    if TEXTS.iter().chain(&MCI_TEXTS).any(|(code, _)| Bundle::of(*code) == bundle) { None } else { Some(WinError::RESOURCE_NAME_NOT_FOUND) }
 }
 
 /// 文 `message` を大きさ `size` の入れ物へ写すバイトの列。

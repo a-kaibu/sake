@@ -293,6 +293,22 @@ impl Enables {
         self.0 & Enables::bit(cap) != 0
     }
 
+    /// 何も入っていない。
+    pub const NONE: Enables = Enables(0);
+
+    /// テクスチャの単位ごとに持つ機能のビット。
+    const PER_UNIT: u64 = Enables::bit(Cap::Texture1d) | Enables::bit(Cap::Texture2d) | Enables::bit(Cap::TextureGenS) | Enables::bit(Cap::TextureGenT) | Enables::bit(Cap::TextureGenR) | Enables::bit(Cap::TextureGenQ);
+
+    /// 単位ごとに持つ機能を `other` と入れ替える。`other` は単位ごとの機能だけを持つ。
+    ///
+    /// # 契約
+    /// - 後: 他の機能は変わらない @test(sake-gl state::random::units_swap_back)
+    pub const fn trade_units(&mut self, other: &mut Enables) {
+        let mine = self.0 & Enables::PER_UNIT;
+        self.0 = self.0 & !Enables::PER_UNIT | other.0;
+        other.0 = mine;
+    }
+
     /// 機能 `cap` を入れるか切る (glEnable と glDisable)。1 変数か 2 変数の評価器の、最後に入っている一つは切れない (Windows の
     /// 振る舞い。guest/glset.golden の cap と attrib)。
     ///
@@ -330,63 +346,4 @@ impl Enables {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Cap, Enables, Group, Mask};
-
-    #[test]
-    fn caps_have_one_group() {
-        for cap in Cap::ALL {
-            assert_eq!(Cap::new(cap.word()), Some(*cap));
-            assert_eq!((0..20).filter(|bit| Mask(1 << bit).has(cap.group())).count(), 1);
-            assert!(!Mask(0).has(cap.group()) && cap.group() != Group::Enable);
-        }
-        assert_eq!(Cap::new(0x8074), None);
-    }
-
-    #[test]
-    fn the_last_evaluator_stays() {
-        for (first, second) in [(Cap::Map1Color4, Cap::Map1Vertex4), (Cap::Map2Color4, Cap::Map2Vertex4)] {
-            let mut enables = Enables(0);
-            enables.switch(first, true);
-            enables.switch(first, false);
-            assert!(enables.has(first));
-            enables.switch(second, true);
-            enables.switch(first, false);
-            enables.switch(second, false);
-            assert_eq!([first, second].map(|cap| enables.has(cap)), [false, true]);
-            // 戻すときは全て切れる。
-            enables.restore(Enables(0), Mask(0x1_0000));
-            assert_eq!(enables, Enables(0));
-        }
-    }
-
-    #[test]
-    fn each_cap_is_its_own_switch() {
-        assert!(Cap::ALL.iter().all(|cap| Enables::default().has(*cap) == (*cap == Cap::Dither)));
-        for cap in Cap::ALL {
-            let mut enables = Enables(0);
-            enables.set(*cap, true);
-            assert!(Cap::ALL.iter().all(|other| enables.has(*other) == (other == cap)));
-            enables.set(*cap, false);
-            assert_eq!(enables, Enables(0));
-        }
-    }
-
-    #[test]
-    fn pops_restore_the_caps_of_the_mask() {
-        let mut saved = Enables(0);
-        saved.set(Cap::Fog, true);
-        saved.set(Cap::Blend, true);
-        let mut now = Enables::default();
-        now.restore(saved, Mask(0x80));
-        assert!(now.has(Cap::Fog) && now.has(Cap::Dither) && !now.has(Cap::Blend));
-        now.restore(saved, Mask(0x2000));
-        assert_eq!(now, saved);
-        for (mask, on) in [(0x8, true), (0x10, true), (0x4, false)] {
-            saved.set(Cap::PolygonStipple, true);
-            now.set(Cap::PolygonStipple, false);
-            now.restore(saved, Mask(mask));
-            assert_eq!(now.has(Cap::PolygonStipple), on);
-        }
-    }
-}
+mod tests;
