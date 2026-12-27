@@ -17,12 +17,14 @@ pub mod metafile;
 pub mod packed;
 pub mod parallelogram;
 pub mod placement;
+pub mod regions;
 pub mod rows;
 pub mod shared;
 pub mod sprite;
 pub mod stencil;
 pub mod stretch;
 pub mod surface;
+pub mod tile;
 
 /// 進み具合の棒の上を流れる光の幅。
 pub const LIGHT_SPAN: i32 = 127;
