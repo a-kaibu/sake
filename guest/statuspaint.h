@@ -143,7 +143,7 @@ static void run(void) {
     SelectObject(dc, canvas);
     scenario("simple", 0x80000000u, 0, font, dc);
     scenario("parts", 0x80000000u, 1, font, dc);
-    scenario("grip", 0x80040000u, 1, font, dc);
+    scenario("grip", 0x00CF0000u, 1, font, dc);
     scenario("large", 0x80000000u, 1, CreateFontA(-24, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "SakeDlg Probe"), dc);
     scenario("small", 0x80000000u, 1, CreateFontA(-8, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "SakeDlg Probe"), dc);
 }
