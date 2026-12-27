@@ -1,7 +1,6 @@
 //! user32 の関数が止める、扱わない使い方。
 
 use crate::track::Unmeasured;
-
 sake_core::cases! {
     /// user32 の、扱わない使い方。
     User32Case {
