@@ -359,8 +359,8 @@ impl Voice {
         let settled = self.next_filter.is_none() && self.sends.iter().all(|send| send.next_filter.is_none());
         // 鳴らす標本の無くなった声は、次の拍でフィルタの状態を初めに戻す。
         let forgotten = self.memory.is_empty() && self.sends.iter().all(|send| send.memory.is_empty());
-        // 混ぜる声の効果は、入力が無くても毎拍音を通す。
-        if matches!(self.kind, Kind::Submix { .. }) && !self.rack.is_empty() {
+        // 混ぜる声と主の声の効果は、入力が無くても毎拍音を通す。
+        if self.source().is_none() && !self.rack.is_empty() {
             return false;
         }
         self.source().map_or(settled && forgotten, |source| source.next_ratio.is_none() && (!source.running || (settled && forgotten && source.listener.is_none() && source.queue.starved())))
