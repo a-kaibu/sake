@@ -222,5 +222,7 @@ pub fn get_rendering_mode_1(table: Rendering<'_>, (this,): (ComObject,)) -> Resu
     answer(table.0, this, Shown::Mode)
 }
 
+#[cfg(kani)]
+mod proofs;
 #[cfg(test)]
 mod tests;
