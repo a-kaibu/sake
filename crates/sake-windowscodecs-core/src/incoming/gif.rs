@@ -206,12 +206,55 @@ impl Walk {
     /// # 契約
     /// - 後: 次の呼び出しか、結果 @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows) @test(sake_windowscodecs_core::incoming::gif::tests::every_failure_ends_the_walk)
     pub fn step(&mut self, answer: &Answer) -> Step {
-        let bad = failed(answer.result);
-        match self.stage {
-            // 図形の制御の中身を読む呼び出しの失敗は、Windows では無視される。
-            Stage::ControlRead if bad => self.restore_control(),
-            Stage::ControlPlace | Stage::ControlSeek | Stage::ControlBack if bad => self.skipped_control(),
-            Stage::Screen if bad => self.ask(Stage::Restore { failed: Some(answer.result) }, Ask::Back { at: self.saved }),
+        let stage = self.stage;
+        if failed(answer.result) {
+            return self.refused(stage, answer.result);
+        }
+        match stage {
+            Stage::Start | Stage::Before | Stage::Head | Stage::After | Stage::Zero | Stage::Sized | Stage::End => self.prepared(stage, answer),
+            Stage::Keep | Stage::Top | Stage::Screen => self.headed(stage, answer),
+            Stage::Restore { failed: Some(result) } => Step::Failed(result),
+            Stage::Restore { failed: None } => {
+                self.position = self.saved;
+                self.begin()
+            }
+            Stage::Seek(want) => {
+                self.position = self.wanted(want);
+                self.ask(Stage::Fill(want), Ask::Read { len: WINDOW })
+            }
+            Stage::Fill(want) => self.filled(want, answer),
+            Stage::Gather(want) => self.gathered(want, answer),
+            Stage::Here(inside) => {
+                self.saved = answer.value;
+                self.ask(Stage::Visit(inside), Ask::Go { at: self.block })
+            }
+            Stage::Visit(inside) => self.arrived(inside),
+            Stage::TextPlace(inside) => self.ask(Stage::TextRead(inside), Ask::Read { len: TEXT }),
+            Stage::TextRead(inside) => {
+                self.advance(answer);
+                self.ask(Stage::TextBack(inside), Ask::Back { at: self.block })
+            }
+            Stage::TextBack(inside) => {
+                self.position = self.block;
+                self.ask(Stage::Return(inside), Ask::Go { at: self.saved })
+            }
+            Stage::Return(inside) => {
+                self.position = self.saved;
+                self.visited(inside)
+            }
+            Stage::ControlPlace | Stage::ControlSeek | Stage::ControlRead | Stage::ControlBack => self.controlled(stage, answer),
+        }
+    }
+
+    /// 呼び出しが `result` で失敗した後。図形の制御の中身を読む呼び出しの失敗は、Windows では無視される。
+    ///
+    /// # 契約
+    /// - 後: 断りか、無視して進む呼び出し @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows)
+    fn refused(&mut self, stage: Stage, result: u32) -> Step {
+        match stage {
+            Stage::ControlRead => self.restore_control(),
+            Stage::ControlPlace | Stage::ControlSeek | Stage::ControlBack => self.skipped_control(),
+            Stage::Screen => self.ask(Stage::Restore { failed: Some(result) }, Ask::Back { at: self.saved }),
             Stage::Start
             | Stage::Before
             | Stage::Head
@@ -230,11 +273,16 @@ impl Walk {
             | Stage::TextPlace(_)
             | Stage::TextRead(_)
             | Stage::TextBack(_)
-            | Stage::Return(_)
-                if bad =>
-            {
-                Step::Failed(answer.result)
-            }
+            | Stage::Return(_) => Step::Failed(result),
+        }
+    }
+
+    /// 初めの窓を読んで大きさを聞き、読んだ終わりへ戻すまで。
+    ///
+    /// # 契約
+    /// - 後: 次の呼び出し @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows)
+    fn prepared(&mut self, stage: Stage, answer: &Answer) -> Step {
+        match stage {
             Stage::Start => {
                 self.position = 0;
                 self.ask(Stage::Before, Ask::Here)
@@ -259,95 +307,110 @@ impl Walk {
                 self.position = self.saved;
                 self.ask(Stage::Keep, Ask::Here)
             }
-            Stage::Keep => {
-                self.saved = answer.value;
-                self.ask(Stage::Top, Ask::Back { at: 0 })
-            }
-            Stage::Top => {
-                self.position = 0;
-                self.ask(Stage::Screen, Ask::Read { len: SCREEN })
-            }
-            Stage::Screen => {
-                self.advance(answer);
-                let whole = u32::try_from(answer.bytes.len()) == Ok(SCREEN);
-                let failed = if whole { None } else { Some(STREAM_READ) };
-                self.ask(Stage::Restore { failed }, Ask::Back { at: self.saved })
-            }
-            Stage::Restore { failed: Some(result) } => Step::Failed(result),
-            Stage::Restore { failed: None } => {
-                self.position = self.saved;
-                self.begin()
-            }
-            Stage::Seek(want) => {
-                self.position = self.wanted(want);
-                self.ask(Stage::Fill(want), Ask::Read { len: WINDOW })
-            }
-            Stage::Fill(want) => {
-                self.from = self.wanted(want);
-                self.window.clone_from(&answer.bytes);
-                self.advance(answer);
-                if self.byte(self.from).is_none() {
-                    return Step::Unmeasured;
-                }
-                self.look(want)
-            }
-            Stage::Gather(want) => {
-                self.window.extend_from_slice(&answer.bytes);
-                self.advance(answer);
-                let end = self.from.saturating_add(self.held());
-                if end < self.wanted_end(want) {
-                    return Step::Unmeasured;
-                }
-                self.look(want)
-            }
-            Stage::Here(inside) => {
-                self.saved = answer.value;
-                self.ask(Stage::Visit(inside), Ask::Go { at: self.block })
-            }
-            Stage::Visit(inside) => {
-                self.position = self.block;
-                match inside {
-                    Inside::Text { .. } => self.ask(Stage::TextPlace(inside), Ask::Here),
-                    Inside::Skip { .. } | Inside::Control | Inside::Image => self.ask(Stage::Return(inside), Ask::Go { at: self.saved }),
-                }
-            }
-            Stage::TextPlace(inside) => {
-                self.ask(Stage::TextRead(inside), Ask::Read { len: TEXT })
-            }
-            Stage::TextRead(inside) => {
-                self.advance(answer);
-                self.ask(Stage::TextBack(inside), Ask::Back { at: self.block })
-            }
-            Stage::TextBack(inside) => {
-                self.position = self.block;
-                self.ask(Stage::Return(inside), Ask::Go { at: self.saved })
-            }
-            Stage::Return(inside) => {
-                self.position = self.saved;
-                self.visited(inside)
-            }
-            Stage::ControlPlace => {
-                self.saved = answer.value;
-                let data = self.block.saturating_add(3);
-                if data == self.position {
-                    return self.ask(Stage::ControlRead, Ask::Read { len: CONTROL });
-                }
-                self.ask(Stage::ControlSeek, Ask::Back { at: data })
-            }
-            Stage::ControlSeek => {
-                self.position = self.block.saturating_add(3);
-                self.ask(Stage::ControlRead, Ask::Read { len: CONTROL })
-            }
-            Stage::ControlRead => {
-                self.advance(answer);
-                self.control = answer.bytes.first_chunk().copied();
-                self.restore_control()
-            }
-            Stage::ControlBack => {
-                self.position = self.saved;
-                self.skipped_control()
-            }
+            Stage::Keep
+            | Stage::Top
+            | Stage::Screen
+            | Stage::Restore { .. }
+            | Stage::Seek(_)
+            | Stage::Fill(_)
+            | Stage::Gather(_)
+            | Stage::Here(_)
+            | Stage::Visit(_)
+            | Stage::TextPlace(_)
+            | Stage::TextRead(_)
+            | Stage::TextBack(_)
+            | Stage::Return(_)
+            | Stage::ControlPlace
+            | Stage::ControlSeek
+            | Stage::ControlRead
+            | Stage::ControlBack => Step::Unmeasured,
         }
+    }
+
+    /// 画面の見出しを読み直す間。
+    ///
+    /// # 契約
+    /// - 後: 次の呼び出し @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows) @test(sake_windowscodecs_core::incoming::gif::tests::every_failure_ends_the_walk)
+    fn headed(&mut self, stage: Stage, answer: &Answer) -> Step {
+        if stage == Stage::Keep {
+            self.saved = answer.value;
+            return self.ask(Stage::Top, Ask::Back { at: 0 });
+        }
+        if stage == Stage::Top {
+            self.position = 0;
+            return self.ask(Stage::Screen, Ask::Read { len: SCREEN });
+        }
+        self.advance(answer);
+        let whole = u32::try_from(answer.bytes.len()) == Ok(SCREEN);
+        let failed = if whole { None } else { Some(STREAM_READ) };
+        self.ask(Stage::Restore { failed }, Ask::Back { at: self.saved })
+    }
+
+    /// 窓を読み直した後。
+    ///
+    /// # 契約
+    /// - 拒む: 要るバイトが読めなければ `Unmeasured` @test(sake_windowscodecs_core::incoming::gif::tests::unmeasured_shapes_stop)
+    /// - 後: 次の呼び出し @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows)
+    fn filled(&mut self, want: Want, answer: &Answer) -> Step {
+        self.from = self.wanted(want);
+        self.window.clone_from(&answer.bytes);
+        self.advance(answer);
+        if self.byte(self.from).is_none() {
+            return Step::Unmeasured;
+        }
+        self.look(want)
+    }
+
+    /// 窓の残りに読み足した後。
+    ///
+    /// # 契約
+    /// - 拒む: 要るバイトが揃わなければ `Unmeasured` @test(sake_windowscodecs_core::incoming::gif::tests::unmeasured_shapes_stop)
+    /// - 後: 次の呼び出し @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows)
+    fn gathered(&mut self, want: Want, answer: &Answer) -> Step {
+        self.window.extend_from_slice(&answer.bytes);
+        self.advance(answer);
+        if self.from.saturating_add(self.held()) < self.wanted_end(want) {
+            return Step::Unmeasured;
+        }
+        self.look(want)
+    }
+
+    /// 塊の始まりへ移った後。
+    ///
+    /// # 契約
+    /// - 後: 文字の拡張は読み、ほかは戻る @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows)
+    const fn arrived(&mut self, inside: Inside) -> Step {
+        self.position = self.block;
+        match inside {
+            Inside::Text { .. } => self.ask(Stage::TextPlace(inside), Ask::Here),
+            Inside::Skip { .. } | Inside::Control | Inside::Image => self.ask(Stage::Return(inside), Ask::Go { at: self.saved }),
+        }
+    }
+
+    /// 図形の制御の中身を読む呼び出しの答えの後。
+    ///
+    /// # 契約
+    /// - 後: 次の呼び出し @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows)
+    fn controlled(&mut self, stage: Stage, answer: &Answer) -> Step {
+        let data = self.block.saturating_add(3);
+        if stage == Stage::ControlPlace {
+            self.saved = answer.value;
+            if data == self.position {
+                return self.ask(Stage::ControlRead, Ask::Read { len: CONTROL });
+            }
+            return self.ask(Stage::ControlSeek, Ask::Back { at: data });
+        }
+        if stage == Stage::ControlSeek {
+            self.position = data;
+            return self.ask(Stage::ControlRead, Ask::Read { len: CONTROL });
+        }
+        if stage == Stage::ControlRead {
+            self.advance(answer);
+            self.control = answer.bytes.first_chunk().copied();
+            return self.restore_control();
+        }
+        self.position = self.saved;
+        self.skipped_control()
     }
 
     /// 次の呼び出しを出して、`stage` で待つ。
