@@ -2,6 +2,8 @@
 
 mod run;
 
+#[cfg(flux)]
+use crate::Failure;
 use crate::{Answer, Files, Identity};
 use crate::name::Name;
 use crate::open::stored;
