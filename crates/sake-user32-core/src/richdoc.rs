@@ -6,46 +6,74 @@
 //! - 行の高さは、書体の高さのままの 12。日本語の文字のある最初の行からは 16 で、文字は行の上端から 2 だけ下。最後の空の行だけは 12 のまま。
 //! - 日本語の文書を読んだ欄にまた読ませると、ASCII だけの文書の行も全て 16。
 
-use sake_user32_core::drawtext::TabStep;
-use sake_num::{Absent, OrAbsent};
 use core::ops::Range;
 
-use crate::cases::User32Case;
+use sake_geom::Size;
+use sake_num::{Absent, OrAbsent};
+
+use crate::drawtext::TabStep;
+
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod tests;
+
+/// クライアントの縁から文書まで。
+pub const MARGIN: i32 = 1;
+/// DEFAULT_GUI_FONT (一行の高さは 13 か 14) と既定のフォント (16) の一行の高さの、余裕を持たせた上限。
+pub const TALL_ROW: i32 = 24;
+/// DEFAULT_GUI_FONT と既定のフォントの一文字の幅の上限 (高さを越える幅の文字は無い)。
+pub const WIDE_LETTER: i32 = 16;
+/// 文字の升の上端から、リンクの下線まで。
+const LINK_LINE: i64 = 11;
+
+/// 並べられない文書の理由 (どれも Windows で測っていない)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refusal {
+    /// 分け方を測っていない文字の所で分ける行。
+    Wrap,
+    /// 高さを測っていない行。
+    Line,
+    /// 桁の溢れる文書。
+    TooLarge,
+    /// 終わり方を測っていないリンク。
+    Link,
+}
 
 /// 扱う書体の高さ (tmHeight)。
-pub(super) const CELL: i32 = 12;
+pub const CELL: i32 = 12;
 /// 日本語の文書の行の、文字の上と下に足す高さ。
 const LEADING: i32 = 2;
 /// 日本語のある行の高さ。
 const TALL_CELL: i32 = 16;
 const _: () = assert!(TALL_CELL == CELL + 2 * LEADING, "上下に LEADING ずつ空ける");
 /// タブの止まる幅 (半インチ)。
-pub(super) const TAB_STOP: i32 = 48;
+pub const TAB_STOP: i32 = 48;
 /// 段落の終わり。
-pub(super) const END: u16 = 0x0D;
+pub const END: u16 = 0x0D;
 /// タブ。
-pub(super) const TAB: u16 = 0x09;
+pub const TAB: u16 = 0x09;
 /// 空白。
 const SPACE: u16 = 0x20;
 
 /// 一つの行。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Row {
+pub struct Row {
     /// 最初の文字の位置。
-    pub(super) head: usize,
+    pub head: usize,
     /// 文字の数 (段落の終わりは数えない)。
-    pub(super) count: usize,
+    pub count: usize,
     /// 文書の上端からの、文字の升の上端。
-    pub(super) cell: i32,
+    pub cell: i32,
 }
 
 /// 並べた文書。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Laid {
+pub struct Laid {
     /// 上から順の行。
-    pub(super) rows: Vec<Row>,
+    pub rows: Vec<Row>,
     /// 全ての行の高さの和。
-    pub(super) height: i32,
+    pub height: i32,
 }
 
 /// 行を分けるときの文字の種類。
@@ -176,7 +204,7 @@ const fn splits_between(before: u16, after: u16) -> Option<bool> {
 /// - 後: CR LF と、一つだけの CR と LF が、一つの CR になる @test(paragraph_ends_become_one_letter)
 #[must_use]
 #[flux_rs::spec(fn(&[u16]) -> Vec<u16>)]
-pub(super) fn letters(units: &[u16]) -> Vec<u16> {
+pub fn letters(units: &[u16]) -> Vec<u16> {
     let mut found = Vec::with_capacity(units.len());
     let mut previous = 0;
     for unit in units {
@@ -202,20 +230,20 @@ const fn japanese(letter: u16) -> bool {
 
 /// 文書を並べる条件。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Page {
+pub struct Page {
     /// 行に入る幅。
-    pub(super) limit: i32,
+    pub limit: i32,
     /// 前にも日本語の文書を読んでいるか (全ての行が日本語の高さになる)。
-    pub(super) kept: bool,
+    pub kept: bool,
 }
 
 /// 文字 `letters` (幅は同じ位置の `widths`) を `page` に並べる。
 ///
 /// # 契約
-/// - 拒む: 分け方を測っていない文字の所で分ける行は UnmeasuredRichWrap、行の高さを測っていない文書 (二行目からが日本語になる段落と、前にも日本語の文書を読んだ欄の、最後の空の行) は UnmeasuredRichLine、桁の溢れる文書は RichTextOverLimit
+/// - 拒む: 分け方を測っていない文字の所で分ける行は Refusal::Wrap、行の高さを測っていない文書 (二行目からが日本語になる段落と、前にも日本語の文書を読んだ欄の、最後の空の行) は Refusal::Line、桁の溢れる文書は Refusal::TooLarge
 /// - 後: 上から順の行と、その高さの和。段落の終わりと、最後の終わりの後の空の行も数える。最初の日本語の文字のある行からが日本語の高さで、最後の空の行だけは書体の高さ @test(the_line_heights_of_a_document) @test(sake::wizard wizlines_matches_japanese_windows)
-#[flux_rs::spec(fn(&[u16], &[i32], Page) -> Result<Laid, User32Case>)]
-pub(super) fn lay(letters: &[u16], widths: &[i32], page: Page) -> Result<Laid, User32Case> {
+#[flux_rs::spec(fn(&[u16], &[i32], Page) -> Result<Laid, Refusal>)]
+pub fn lay(letters: &[u16], widths: &[i32], page: Page) -> Result<Laid, Refusal> {
     let (mut rows, mut top) = (Vec::new(), 0i32);
     let (mut head, mut tall) = (0, page.kept);
     loop {
@@ -225,7 +253,7 @@ pub(super) fn lay(letters: &[u16], widths: &[i32], page: Page) -> Result<Laid, U
         let stop = head.saturating_add(paragraph);
         let last = paragraph == rest.len();
         if last && paragraph == 0 && page.kept {
-            return Err(User32Case::UnmeasuredRichLine);
+            return Err(Refusal::Line);
         }
         loop {
             let span = at..stop;
@@ -233,13 +261,13 @@ pub(super) fn lay(letters: &[u16], widths: &[i32], page: Page) -> Result<Laid, U
             let count = fitting(row, widths.get(span).absent_default(Absent::PastEnd), page.limit)?;
             if !tall && row.get(..count).absent_default(Absent::PastEnd).iter().any(|letter| japanese(*letter)) {
                 if at != head {
-                    return Err(User32Case::UnmeasuredRichLine);
+                    return Err(Refusal::Line);
                 }
                 tall = true;
             }
             let leading = if tall && !(last && paragraph == 0) { LEADING } else { 0 };
-            rows.push(Row { head: at, count, cell: top.checked_add(leading).ok_or(User32Case::RichTextOverLimit)? });
-            top = top.checked_add(if leading == 0 { CELL } else { TALL_CELL }).ok_or(User32Case::RichTextOverLimit)?;
+            rows.push(Row { head: at, count, cell: top.checked_add(leading).ok_or(Refusal::TooLarge)? });
+            top = top.checked_add(if leading == 0 { CELL } else { TALL_CELL }).ok_or(Refusal::TooLarge)?;
             at = at.saturating_add(count);
             if at >= stop {
                 break;
@@ -255,10 +283,10 @@ pub(super) fn lay(letters: &[u16], widths: &[i32], page: Page) -> Result<Laid, U
 /// 段落の残り `letters` の、幅 `limit` の行に入る文字の数。
 ///
 /// # 契約
-/// - 拒む: 分け方を測っていない文字の所で分けるなら UnmeasuredRichWrap、桁が溢れれば RichTextOverLimit
+/// - 拒む: 分け方を測っていない文字の所で分けるなら Refusal::Wrap、桁が溢れれば Refusal::TooLarge
 /// - 後: 残りが空なら 0、他は 1 以上。入りきらなければ、入る所までの最後の分けられる所まで (無ければ入る所まで) @test(sake::wizard wizlines_matches_japanese_windows)
-#[flux_rs::spec(fn(&[u16], &[i32], i32) -> Result<usize, User32Case>)]
-fn fitting(letters: &[u16], widths: &[i32], limit: i32) -> Result<usize, User32Case> {
+#[flux_rs::spec(fn(&[u16], &[i32], i32) -> Result<usize, Refusal>)]
+fn fitting(letters: &[u16], widths: &[i32], limit: i32) -> Result<usize, Refusal> {
     let (mut x, mut split) = (0i32, Ok(None));
     let mut previous = None;
     for (at, (letter, width)) in letters.iter().zip(widths).enumerate() {
@@ -266,10 +294,10 @@ fn fitting(letters: &[u16], widths: &[i32], limit: i32) -> Result<usize, User32C
             match splits_between(before, *letter) {
                 Some(true) => split = Ok(Some(at)),
                 Some(false) => {}
-                None => split = Err(User32Case::UnmeasuredRichWrap),
+                None => split = Err(Refusal::Wrap),
             }
         }
-        let end = if *letter == TAB { tab_after(x) } else { x.checked_add(*width) }.ok_or(User32Case::RichTextOverLimit)?;
+        let end = if *letter == TAB { tab_after(x) } else { x.checked_add(*width) }.ok_or(Refusal::TooLarge)?;
         if end > limit && *letter != SPACE && at != 0 {
             return Ok(split?.absent(Absent::NotFound, at));
         }
@@ -286,7 +314,7 @@ fn fitting(letters: &[u16], widths: &[i32], limit: i32) -> Result<usize, User32C
 /// - 後: `x` より大きい、最初の [`TAB_STOP`] の倍数 @kani(user_document_tab)
 #[must_use]
 #[flux_rs::spec(fn(i32) -> Option<i32>)]
-pub(super) const fn tab_after(x: i32) -> Option<i32> {
+pub const fn tab_after(x: i32) -> Option<i32> {
     TabStep::pixels(TAB_STOP).after(x)
 }
 
@@ -296,10 +324,10 @@ const SCHEMES: [&str; 5] = ["http://", "https://", "ftp://", "mailto:", "www."];
 /// 文書 `letters` のリンクの範囲。
 ///
 /// # 契約
-/// - 拒む: 終わり方を測っていないリンク (英数字と / の他で終わるもの、測っていない記号の続くもの) は UnmeasuredRichLink
+/// - 拒む: 終わり方を測っていないリンク (英数字と / の他で終わるもの、測っていない記号の続くもの) は Refusal::Link
 /// - 後: 語の頭の [`SCHEMES`] の一つから、英数字と `/ . : _ ? = @` の続く所まで @test(links_end_where_they_were_measured)
-#[flux_rs::spec(fn(&[u16]) -> Result<Vec<Range<usize>>, User32Case>)]
-pub(super) fn links(letters: &[u16]) -> Result<Vec<Range<usize>>, User32Case> {
+#[flux_rs::spec(fn(&[u16]) -> Result<Vec<Range<usize>>, Refusal>)]
+pub fn links(letters: &[u16]) -> Result<Vec<Range<usize>>, Refusal> {
     let mut found = Vec::new();
     let mut at = 0;
     let mut inside_word = false;
@@ -310,7 +338,7 @@ pub(super) fn links(letters: &[u16]) -> Result<Vec<Range<usize>>, User32Case> {
             let whole = rest.get(..length).and_then(<[u16]>::last).is_some_and(|letter| alphanumeric(*letter) || *letter == u16::from(b'/'));
             let next = rest.get(length).copied();
             if !whole || !next.is_none_or(|letter| matches!(letter, SPACE | TAB | END | 0x29) || letter >= 0x80) {
-                return Err(User32Case::UnmeasuredRichLink);
+                return Err(Refusal::Link);
             }
             found.push(at..at.saturating_add(length));
             at = at.saturating_add(length);
@@ -343,77 +371,150 @@ const fn linked(letter: u16) -> bool {
     alphanumeric(letter) || matches!(letter, 0x2E | 0x2F | 0x3A | 0x3D | 0x3F | 0x40 | 0x5F)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{Laid, Page, lay, letters, links};
-    use crate::cases::User32Case;
+/// 文書の行の数と、一番長い段落の幅の上限。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Extent {
+    /// 行の数。
+    pub rows: i32,
+    /// 一番長い段落の幅。
+    pub widest: i32,
+}
 
-    fn units(text: &str) -> Vec<u16> {
-        letters(&text.encode_utf16().collect::<Vec<_>>())
+/// 書体の幅を知らずに見積もる文書 `letters` の大きさ。一文字は [`WIDE_LETTER`]、タブは [`TAB_STOP`]。
+///
+/// # 契約
+/// - 後: 行の数は段落の数、幅は一番長い段落の上限 @test(the_estimate_bounds_every_paragraph)
+#[must_use]
+pub fn estimate(letters: &[u16]) -> Extent {
+    let (mut rows, mut widest) = (0i32, 0i32);
+    for paragraph in letters.split(|letter| *letter == END) {
+        let across = paragraph.iter().fold(0i32, |across, letter| across.saturating_add(if *letter == TAB { TAB_STOP } else { WIDE_LETTER }));
+        rows = rows.saturating_add(1);
+        widest = widest.max(across);
     }
+    Extent { rows, widest }
+}
 
-    fn laid(text: &str, limit: i32, kept: bool) -> Result<Laid, User32Case> {
-        let letters = units(text);
-        let widths: Vec<i32> = letters.iter().map(|letter| if *letter < 0x20 { 0 } else if *letter < 0x80 { 6 } else { 12 }).collect();
-        lay(&letters, &widths, Page { limit, kept })
-    }
+/// 描くもの一つ。座標はウィンドウの左上から。
+#[derive(Debug, PartialEq, Eq)]
+pub enum Item {
+    /// 左上 `at` に文字の範囲 `letters` を書く。
+    Text {
+        /// 左上 (x, y)。
+        at: (i64, i64),
+        /// 文字の範囲。
+        letters: Range<usize>,
+        /// リンクの色で書く。
+        link: bool,
+    },
+    /// リンクの下線。
+    Underline {
+        /// 左。
+        left: i64,
+        /// 上。
+        top: i64,
+        /// 右。
+        right: i64,
+        /// 下。
+        bottom: i64,
+    },
+}
 
-    /// CR LF と、一つだけの CR と LF が、一つの段落の終わりになる。
-    #[test]
-    fn paragraph_ends_become_one_letter() {
-        assert_eq!(units("a\r\nb\rc\nd\r\r\n"), units("a\rb\rc\rd\r\r"));
-        assert_eq!(units("\n\r"), vec![0x0D, 0x0D]);
-    }
+/// 文書の文字と文字ごとの幅、並べた行、リンクの範囲。
+#[derive(Clone, Copy, Debug)]
+pub struct Shown<'a> {
+    /// 文字。
+    pub letters: &'a [u16],
+    /// 同じ位置の文字の幅。
+    pub widths: &'a [i32],
+    /// 並べた行。
+    pub rows: &'a [Row],
+    /// リンクの範囲。
+    pub links: &'a [Range<usize>],
+}
 
-    /// 測った文書の高さ (guest/wizlines.ja-golden の mixed の max と、日本語の文書を読んだ後の lines)。
-    #[test]
-    fn the_line_heights_of_a_document() {
-        for (text, count, height) in [
-            ("a\r\nb\r\nc\r\n漢\r\nd\r\ne\r\nf\r\ng\r\nh", 9, 0x84),
-            ("漢\r\na\r\nb\r\nc\r\nd\r\ne\r\nf\r\ng\r\nh", 9, 0x90),
-            ("a\r\nb\r\nc\r\nd\r\ne\r\nf\r\ng\r\nh\r\n漢\r\n", 10, 0x7C),
-            ("漢\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n", 9, 0x8C),
-            ("\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n漢", 9, 0x70),
-            ("a\r\nb\r\nc\r\nd\r\ne\r\nf\r\ng\r\nh\r\n", 9, 0x6C),
-        ] {
-            assert_eq!(laid(text, 77, false).map(|laid| (laid.rows.len(), laid.height)), Ok((count, height)), "{text:?}");
+/// 上端が `bottom` より上の行の、文字と下線を順に。
+///
+/// # 契約
+/// - 拒む: 幅の和かタブの位置が溢れれば [`Refusal::TooLarge`]
+/// - 後: リンクとタブで分けた文字の列と、リンクの下線。タブは次の止まる所へ進む @test(links_and_tabs_split_the_drawn_text) @test(sake::wizard wizrich_matches_japanese_windows)
+pub fn items(Shown { letters, widths, rows, links }: Shown<'_>, bottom: i64) -> Result<Vec<Item>, Refusal> {
+    let mut found = Vec::new();
+    for &Row { head, count, cell } in rows {
+        let top = i64::from(MARGIN).saturating_add(i64::from(cell));
+        if top >= bottom {
+            break;
         }
-        assert_eq!(laid("1\r\n2", 77, true).map(|laid| laid.height), Ok(32));
-        assert_eq!(laid("1\r\n", 77, true), Err(User32Case::UnmeasuredRichLine));
-        assert_eq!(laid("aa 漢", 13, false), Err(User32Case::UnmeasuredRichLine));
-    }
-
-    /// 測っていない組の所で分ける行だけを断る。
-    #[test]
-    fn only_a_line_split_at_an_unmeasured_pair_is_refused() {
-        let heads = |text: &str, limit| laid(text, limit, false).map(|laid| laid.rows.iter().map(|row| row.head).collect::<Vec<_>>());
-        assert_eq!(heads("漢漢漢漢", 36), Ok(vec![0, 3]));
-        assert_eq!(heads("漢漢漢、漢", 36), Ok(vec![0, 2]));
-        assert_eq!(heads("漢a、漢漢", 36), Ok(vec![0, 3]));
-        assert_eq!(heads("漢漢a、漢", 36), Err(User32Case::UnmeasuredRichWrap));
-        assert_eq!(heads("abcdefgh", 36), Ok(vec![0, 6]));
-    }
-
-    /// 測ったリンクの終わり (guest/wizlines.ja-golden の picture wide)。
-    #[test]
-    fn links_end_where_they_were_measured() {
-        let found = |text: &str| {
-            let letters = units(text);
-            links(&letters).map(|links| links.into_iter().map(|link| letters.get(link).unwrap_or_default().to_vec()).collect::<Vec<_>>())
-        };
-        for (text, link) in [
-            ("は http://www.example.org/ を", "http://www.example.org/"),
-            ("(www.example.com)、", "www.example.com"),
-            ("、mailto:sake@example.org。", "mailto:sake@example.org"),
-            ("ftp://ftp.example.net/a_b?c=1 end", "ftp://ftp.example.net/a_b?c=1"),
-            ("https://example.org/漢字", "https://example.org/"),
-        ] {
-            assert_eq!(found(text), Ok(vec![units(link)]), "{text}");
+        let end = head.saturating_add(count);
+        let (mut at, mut x) = (head, 0i32);
+        while at < end {
+            let link = links.iter().find(|link| link.contains(&at));
+            let next = link.map(|link| link.end).absent_with(Absent::NotFound, || links.iter().map(|link| link.start).find(|start| *start > at).absent(Absent::NotFound, end)).min(end);
+            let run = letters.get(at..next).absent_default(Absent::PastEnd);
+            let words = run.iter().take_while(|letter| **letter != TAB).count();
+            let left = i64::from(MARGIN).saturating_add(i64::from(x));
+            for width in widths.get(at..at.saturating_add(words)).absent_default(Absent::PastEnd) {
+                x = x.checked_add(*width).ok_or(Refusal::TooLarge)?;
+            }
+            if words > 0 {
+                found.push(Item::Text { at: (left, top), letters: at..at.saturating_add(words), link: link.is_some() });
+            }
+            if link.is_some() {
+                let line = top.saturating_add(LINK_LINE);
+                found.push(Item::Underline { left, top: line, right: i64::from(MARGIN).saturating_add(i64::from(x)), bottom: line.saturating_add(1) });
+            }
+            at = at.saturating_add(words);
+            if at < next {
+                x = tab_after(x).ok_or(Refusal::TooLarge)?;
+                at = at.saturating_add(1);
+            }
         }
-        assert_eq!(found("the Example.org Foundation"), Ok(vec![]));
-        assert_eq!(found("http://example.org/."), Err(User32Case::UnmeasuredRichLink));
+    }
+    Ok(found)
+}
+
+/// 幅 `width` のクライアントに並べる条件。
+///
+/// # 契約
+/// - 後: 左右の [`MARGIN`] を除いた幅と、前にも日本語の文書を読んだか (`kept`) @test(sake::wizard wizlines_matches_japanese_windows) @test(the_page_leaves_the_margins)
+#[flux_rs::spec(fn(bool, i32) -> Page)]
+#[must_use]
+pub const fn page(kept: bool, width: i32) -> Page {
+    Page { limit: width.saturating_sub(2 * MARGIN), kept }
+}
+
+/// 縦の棒を決める高さ。
+#[derive(Clone, Copy, Debug)]
+pub struct Heights {
+    /// 文書。
+    pub document: i32,
+    /// クライアント。
+    pub client: i32,
+}
+
+/// 高さ `height` の文書に、高さ `client` のクライアントで縦の棒が要るか。
+///
+/// # 契約
+/// - 拒む: 棒が要るか測っていない高さ (ページの長さ) は `None`
+/// - 後: 文書がページ (クライアントより 1 小さい) より高ければ真、低ければ偽 @kani(user_view_needs_bar)
+#[must_use]
+#[flux_rs::spec(fn(Heights) -> Option<bool>)]
+pub const fn needs_bar(Heights { document: height, client }: Heights) -> Option<bool> {
+    if height >= client {
+        Some(true)
+    } else if height < client.saturating_sub(1) {
+        Some(false)
+    } else {
+        None
     }
 }
 
-#[cfg(kani)]
-mod proofs;
+/// `rows` 行の、一番長い段落の幅が `widest` を越えない文書が、幅 `width`・高さ `height` の欄に折り返さずに入り、縦の棒が要らないか。
+///
+/// # 契約
+/// - 後: `widest` が左右の [`MARGIN`] の内側に入り、行の数 × [`TALL_ROW`] が `height` より小さければ真 @kani(user_view_roomy) @test(sake::wizard rich20ja_matches_japanese_windows)
+#[must_use]
+#[flux_rs::spec(fn(Extent, Size<i32>) -> bool)]
+pub const fn roomy(Extent { rows, widest }: Extent, Size { width, height }: Size<i32>) -> bool {
+    widest <= width.saturating_sub(2 * MARGIN) && rows.saturating_mul(TALL_ROW) < height
+}
