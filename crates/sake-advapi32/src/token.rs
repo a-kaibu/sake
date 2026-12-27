@@ -29,6 +29,7 @@
 //! 疑似ハンドル -4 (プロセス)・-5 (スレッド)・-6 (どちらか効く方) は GetTokenInformation だけが受け、複製は
 //! ERROR_INVALID_HANDLE。
 
+use sake::win::portable::HandleOut;
 use sake::end::End;
 use sake_num::{Absent, OrAbsent};
 use sake::guest::Va;
@@ -46,7 +47,7 @@ use crate::cases::Advapi32Case;
 
 /// トークンの関数。
 pub static APIS: [Api; 7] = [
-    api!(Advapi32, "OpenProcessToken", open_process_token),
+    api!(Advapi32, "OpenProcessToken", portable open_process_token),
     api!(Advapi32, "GetTokenInformation", get_token_information),
     api!(Advapi32, "ImpersonateSelf", impersonate_self),
     api!(Advapi32, "RevertToSelf", revert_to_self),
@@ -85,21 +86,27 @@ const fn error_of(refusal: Refusal) -> WinError {
 /// - 拒む: 書けない受け取り先は `Unsupported`、ハンドルの表が尽きたら `End`
 /// - 後: 新しいハンドルを書いて TRUE (最後のエラーは変えない) @test(sake::guests imperson::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ハンドルを足した後で受け取り先に書けずに止まる
-fn give(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, token: Token, out: Va) -> Result<Reply, End> {
+fn give(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, token: Token, out: HandleOut) -> Result<Reply, End> {
     let handle = ctx.parts().1.handles.insert(Object::Token(token.rights, token.kind)).ok_or(End::Limit(kome::Resource::Objects))?;
-    abi::write_u32(ctx.process(), ctx.env(), out, handle.0).or_unsupported(api, Advapi32Case::UnwritableReceiver)?;
+    abi::write_bytes(ctx.process(), ctx.env(), out.at(), &out.encoded(handle.0)).or_unsupported(api, Advapi32Case::UnwritableReceiver)?;
     Ok(Reply::Return(TRUE))
 }
 
-/// 受け取り先に 0 を書く。書けなければ FALSE と触れられないバッファの誤りの返事。
+/// 受け取り先を確かめる。32 ビットの呼び出しは 0 を書き、x64 の呼び出しは中身を変えない (guest/x64outs.golden の token.null)。
+/// 書けなければ FALSE と触れられないバッファの誤りの返事。
 ///
 /// Windows はトークンのハンドルを返す呼び出しで、他の引数より先に受け取り先を確かめる (guest/rawptrk.golden の *.out)。
 ///
 /// # 契約
 /// - 拒む: 書けない受け取り先は [`WinError::of_buffer`] の返事。kome の失敗は `End`
-/// - 後: 受け取り先に 0 @test(sake::guests rawptrk::the_default_host_matches_windows) @test(sake::guests imperson::the_default_host_matches_windows)
-fn cleared(ctx: &mut Ctx<'_, '_, Advapi32>, out: Va) -> Result<Result<(), Reply>, End> {
-    match abi::write_u32(ctx.process(), ctx.env(), out, 0).or_fault()? {
+/// - 後: 32 ビットの受け取り先には 0 @test(sake::guests rawptrk::the_default_host_matches_windows) @test(sake::guests imperson::the_default_host_matches_windows)
+fn cleared(ctx: &mut Ctx<'_, '_, Advapi32>, out: HandleOut) -> Result<Result<(), Reply>, End> {
+    let checked = if out.is_narrow() {
+        abi::write_u32(ctx.process(), ctx.env(), out.at(), 0).or_fault()?
+    } else {
+        abi::probe(ctx.process(), ctx.env(), out.at(), 8, sake_cpu::exec::Access::Write).or_fault()?
+    };
+    match checked {
         Ok(()) => Ok(Ok(())),
         Err(fault) => ctx.fail(WinError::of_buffer(fault, Side::Out), FALSE).map(Err),
     }
@@ -112,7 +119,7 @@ fn cleared(ctx: &mut Ctx<'_, '_, Advapi32>, out: Va) -> Result<Result<(), Reply>
 /// - 後: 自分の疑似ハンドルは新しいトークンのハンドルを書いて TRUE で最後のエラーを変えない。NULL は 0 を書いて FALSE と ERROR_INVALID_HANDLE (guest/token.golden の open・open.null) @test(sake::guests token::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ハンドルを足した後で受け取り先に書けずに止まる
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (KernelHandle, AccessMask, Va)) -> Result<Reply, End>)]
-fn open_process_token(ctx: &mut Ctx<'_, '_, Advapi32>, (process, access, token_out): (KernelHandle, AccessMask, Va)) -> Result<Reply, End> {
+fn open_process_token(ctx: &mut Ctx<'_, '_, Advapi32>, (process, access, token_out): (KernelHandle, AccessMask, HandleOut)) -> Result<Reply, End> {
     const API: &str = "OpenProcessToken";
     if let Err(reply) = cleared(ctx, token_out)? {
         return Ok(reply);
@@ -222,7 +229,7 @@ fn revert_to_self(ctx: &mut Ctx<'_, '_, Advapi32>, (): ()) -> Result<Reply, End>
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (KernelHandle, AccessMask, Bool32, Va)) -> Result<Reply, End>)]
 fn open_thread_token(ctx: &mut Ctx<'_, '_, Advapi32>, (thread, access, _as_self, token_out): (KernelHandle, AccessMask, Bool32, Va)) -> Result<Reply, End> {
     const API: &str = "OpenThreadToken";
-    if let Err(reply) = cleared(ctx, token_out)? {
+    if let Err(reply) = cleared(ctx, HandleOut::narrow(token_out))? {
         return Ok(reply);
     }
     let thread = if thread.0 == CURRENT_THREAD {
@@ -241,7 +248,7 @@ fn open_thread_token(ctx: &mut Ctx<'_, '_, Advapi32>, (thread, access, _as_self,
     };
     let worn = thread.and_then(|thread| ctx.core().impersonation(thread));
     match Asked(access.0).open(worn) {
-        Ok(token) => give(ctx, API, token, token_out),
+        Ok(token) => give(ctx, API, token, HandleOut::narrow(token_out)),
         Err(refusal) => ctx.fail(error_of(refusal), FALSE),
     }
 }
@@ -253,7 +260,7 @@ fn open_thread_token(ctx: &mut Ctx<'_, '_, Advapi32>, (thread, access, _as_self,
 /// - 後: 形の拒み・開いていないハンドル・[`Duplicate::of`] の拒みの順に調べ、0 を残して FALSE。他は新しいハンドル (guest/imperson.golden の duplicate・ex.*・order.*) @test(sake::guests imperson::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ハンドルを足した後で受け取り先に書けずに止まる
 fn duplicated(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, from: KernelHandle, requested: Result<Duplicate, Refusal>, rights: impl Fn(Rights) -> Rights, out: Va) -> Result<Reply, End> {
-    if let Err(reply) = cleared(ctx, out)? {
+    if let Err(reply) = cleared(ctx, HandleOut::narrow(out))? {
         return Ok(reply);
     }
     let requested = match requested {
@@ -262,7 +269,7 @@ fn duplicated(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, from: KernelHa
     };
     let Some(Object::Token(held, kind)) = ctx.core().handles.get(from) else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
     match requested.of(Token { rights: held, kind }) {
-        Ok(kind) => give(ctx, api, Token { rights: rights(held), kind }, out),
+        Ok(kind) => give(ctx, api, Token { rights: rights(held), kind }, HandleOut::narrow(out)),
         Err(refusal) => ctx.fail(error_of(refusal), FALSE),
     }
 }
