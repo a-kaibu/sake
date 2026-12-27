@@ -6,7 +6,7 @@ use sake_save::Save;
 use sake_num::{Absent, OrAbsent as _};
 
 use super::{Access, Opening, SecurityRights, Share};
-use crate::host::FoldedPath;
+use sake_host::FoldedPath;
 
 /// 開いているディレクトリ。
 #[derive(Clone, Debug, Save)]

@@ -8,8 +8,8 @@ mod host {
 
     use kome::{HostError, InstanceId};
     use proptest::prelude::*;
-    use sake::host::{fold_unit, FileToken, HostPath, Payload, Runs, StorageError, Transfer};
-    use sake::text::Wtf8;
+    use sake_host::{fold_code_point, fold_name, fold_unit, FileToken, HostPath, Payload, Runs, StorageError, Transfer};
+    use sake_text::Wtf8;
 
     #[test]
     fn storage_errors_round_trip_their_codes() {
@@ -91,6 +91,17 @@ mod host {
     }
 
     proptest! {
+        /// 名前の全体を写しても、符号点を一つずつ写しても同じ (対になっていないサロゲートと補助面の文字も)。
+        #[test]
+        fn folding_a_name_folds_each_character(units in prop::collection::vec(prop_oneof![any::<u16>(), 0xD7F0u16..0xE010, 0x41u16..0x7B], 0..12)) {
+            let name = Wtf8::from_units(&units);
+            let mut folded = Vec::new();
+            for code in name.code_points() {
+                fold_code_point(code).push_units(&mut folded);
+            }
+            prop_assert_eq!(folded, fold_name(&name).to_units());
+        }
+
         #[test]
         fn unknown_codes_do_not_come_back(code in any::<u32>()) {
             let known = StorageError::ALL.iter().any(|error| error.code().get() == code);

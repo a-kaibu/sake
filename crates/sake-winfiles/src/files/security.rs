@@ -8,7 +8,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 
-use crate::host::FoldedPath;
+use sake_host::FoldedPath;
 
 /// 道筋ごとの記述子。
 #[derive(Debug, Default, Save)]

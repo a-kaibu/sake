@@ -2,7 +2,7 @@
 
 use sake_ordered::BTreeMap;
 
-use sake::svc::stamps::Wish;
+use sake_winfiles::stamps::Wish;
 
 /// 作った時刻、触れた時刻、書いた時刻、番号。
 pub type Times = (u64, u64, u64, u64);

@@ -24,8 +24,8 @@ use kome::{Duration, Instant};
 use sake_raster::geom::{Point, Rect, Size};
 use sake_raster::grid::{Difference, Grid, Part, Same};
 
-use super::{Frame, Border, InputEvent, Pending, Scan, Vk};
-use crate::end::End;
+use sake_host::{Frame, Border, InputEvent, Pending, Scan, Vk};
+use std::fmt::Debug;
 
 /// 押してから離すまで。
 const HOLD: Duration = Duration::from_nanos(80_000_000);
@@ -126,8 +126,6 @@ pub struct Scenes {
 ///
 /// # 契約
 /// - 後: `count` ミリ秒の長さ (u64 のナノ秒の上限で止まる) @test(a_program_plays_to_its_end)
-///
-/// 篩型で絞らない: ミリ秒はどの値でも (上限で止まる)
 const fn millis(count: u64) -> Duration {
     Duration::from_nanos(count.saturating_mul(1_000_000))
 }
@@ -137,7 +135,6 @@ const fn millis(count: u64) -> Duration {
 /// # 契約
 /// - 拒む: 語が無いか、`T` の値でなければ理由 @test(a_program_that_is_not_one_is_refused)
 /// - 後: 次の語の値 @test(a_program_plays_to_its_end)
-/// - 変える: words
 /// - 失敗: 変えうる words — 読めない語も取る
 fn word<'w, T: std::str::FromStr>(words: &mut impl Iterator<Item = &'w str>) -> Result<T, String> {
     let text = words.next().ok_or("語が足りない")?;
@@ -149,7 +146,6 @@ fn word<'w, T: std::str::FromStr>(words: &mut impl Iterator<Item = &'w str>) -> 
 /// # 契約
 /// - 拒む: 操作の形でなければ理由 @test(a_program_that_is_not_one_is_refused)
 /// - 後: 読んだ操作 @test(a_program_plays_to_its_end)
-/// - 変える: words
 /// - 失敗: 変えうる words — 読めない語も取る
 fn act<'w>(words: &mut impl Iterator<Item = &'w str>) -> Result<Act, String> {
     match words.next() {
@@ -165,7 +161,6 @@ fn act<'w>(words: &mut impl Iterator<Item = &'w str>) -> Result<Act, String> {
 /// # 契約
 /// - 拒む: 大きさの形でなければ理由 @test(a_program_that_is_not_one_is_refused)
 /// - 後: 幅と高さ @test(a_program_plays_to_its_end)
-/// - 変える: words
 /// - 失敗: 変えうる words — 読めない語も取る
 fn size<'w>(words: &mut impl Iterator<Item = &'w str>) -> Result<(u32, u32), String> {
     let size: String = word(words)?;
@@ -178,7 +173,6 @@ fn size<'w>(words: &mut impl Iterator<Item = &'w str>) -> Result<(u32, u32), Str
 /// # 契約
 /// - 拒む: 形が違うか、升の色の数が違えば理由 @test(a_program_that_is_not_one_is_refused)
 /// - 後: 読んだ画面 @test(a_program_plays_to_its_end)
-/// - 変える: words
 /// - 失敗: 変えうる words — 読めない語も取る
 fn goal<'w>(words: &mut impl Iterator<Item = &'w str>) -> Result<Goal, String> {
     let name = word(words)?;
@@ -217,7 +211,6 @@ impl Scenes {
     /// # 契約
     /// - 拒む: 台本の形でなければ理由 @test(a_program_that_is_not_one_is_refused)
     /// - 後: 同じとみなす境か画面の大きさを決めるか、一手を終わりに足す @test(a_program_plays_to_its_end)
-    /// - 変える: self.same, self.desktop, self.steps
     /// - 失敗: 変えうる self.same, self.desktop, self.steps — 余分な語は足した後で見つける
     fn line(&mut self, text: &str) -> Result<(), String> {
         let mut words = text.split(' ');
@@ -262,7 +255,6 @@ impl Scenes {
     ///
     /// # 契約
     /// - 後: ウィンドウの最後の画面を `frame` にし、着く画面を待っているなら、比べる印を付け、前に比べてから間隔が過ぎていればすぐに比べる ([`Scenes::look`]) @test(a_screen_that_does_not_hold_still_is_not_an_arrival) @test(screens_between_looks_are_not_painted)
-    /// - 変える: self.shown, self.latest, self.begun, self.unseen
     pub fn frame(&mut self, frame: Frame) {
         let (window, now) = (frame.window, frame.at);
         self.latest = Some(window);
@@ -277,7 +269,6 @@ impl Scenes {
     ///
     /// # 契約
     /// - 後: ウィンドウの最後の枠を `border` にする @test(a_border_surrounds_its_client)
-    /// - 変える: self.borders
     pub fn border(&mut self, border: Border) {
         self.borders.insert(border.window, border);
     }
@@ -297,7 +288,6 @@ impl Scenes {
     ///
     /// # 契約
     /// - 後: 時刻 `now` が次に比べてよい時刻の前なら何も変えない。他は印の付いたウィンドウの最後の画面を比べ、記録と同じになった時刻を覚えるか、違う画面なら忘れる。次に比べてよいのは間隔の後 @test(screens_between_looks_are_not_painted)
-    /// - 変える: self.begun, self.unseen
     fn look(&mut self, now: Instant) {
         let (Some(Step::Arrive(goal)), Some(begun)) = (self.steps.front(), self.begun.as_mut()) else { return };
         if self.unseen.is_empty() || now < begun.look {
@@ -319,11 +309,10 @@ impl Scenes {
     ///
     /// # 契約
     /// - 後: 時刻 `now` に押し、80 ミリ秒の後に離す入力を積む (離す時刻が表せなければ積まない) @test(a_program_plays_to_its_end)
-    /// - 変える: self.pending
     fn perform(&mut self, now: Instant, act: Act) {
         let Some(release) = now.checked_add(HOLD) else { return };
         match act {
-            Act::Click { x, y } => self.pending.click(sake_geom::Point { x: self.origin.0.saturating_add(x), y: self.origin.1.saturating_add(y) }, now, release),
+            Act::Click { x, y } => self.pending.click(sake_raster::geom::Point { x: self.origin.0.saturating_add(x), y: self.origin.1.saturating_add(y) }, now, release),
             Act::Restore => self.pending.add(now, InputEvent::Restore),
             Act::Key { vk, scan } => {
                 self.pending.add(now, InputEvent::Key { vk, scan, down: true });
@@ -336,7 +325,6 @@ impl Scenes {
     ///
     /// # 契約
     /// - 後: 一手を始めた時刻と、着く画面なら今見えている画面が同じかと、繰り返す操作の最初の時刻を決め、操作なら入れる @test(a_program_plays_to_its_end) @test(a_screen_already_shown_counts)
-    /// - 変える: self.pending, self.unseen
     fn begin(&mut self, now: Instant) -> Begun {
         let mut begun = Begun { at: now, press: None, held: None, look: now };
         self.unseen.clear();
@@ -385,7 +373,6 @@ impl Scenes {
     ///
     /// # 契約
     /// - 後: 時刻 `now` までに終わる手を順に終え、着いた画面を覚えて操作の位置の起点をそのウィンドウの左上にし、繰り返す操作を入れ、期限を過ぎた手があれば止める @test(a_program_plays_to_its_end) @test(a_late_screen_stops_the_run)
-    /// - 変える: self
     fn advance(&mut self, now: Instant) {
         while !self.late {
             let begun = match self.begun {
@@ -431,7 +418,6 @@ impl Scenes {
     /// # 契約
     /// - 拒む: 台本を時刻 `now` まで進めても、届く入力が無ければ `None` @test(a_program_plays_to_its_end)
     /// - 後: 台本を時刻 `now` まで進め、届く一番早い入力を取り出す @test(a_program_plays_to_its_end)
-    /// - 変える: self
     pub fn input(&mut self, now: Instant) -> Option<InputEvent> {
         self.advance(now);
         self.pending.take(now)
@@ -462,8 +448,6 @@ impl Scenes {
     /// # 契約
     /// - 後: 着いた画面を着いた順に @test(a_program_plays_to_its_end)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 着いた画面の数はどの値でも
     pub fn arrivals(&self) -> &[Arrival] {
         &self.arrivals
     }
@@ -502,7 +486,7 @@ impl Scenes {
         if self.late { Stand::Late(about) } else { Stand::Waiting(about) }
     }
 
-    /// 終わり方 `end` と命令の数 `steps` を添えた報告。crates/sake-trials が読む:
+    /// 止まった訳 `stopped` (ゲームが自分で終わったなら無い) と命令の数 `steps` を添えた報告。crates/sake-trials が読む:
     ///
     /// ```text
     /// arrive <名前> <着いたミリ秒>
@@ -512,17 +496,18 @@ impl Scenes {
     ///
     /// # 契約
     /// - 後: 着いた画面を着いた順に、台本がどこにいるか、ゲームが自分で終わったか @test(the_report_tells_arrivals_the_stand_and_the_end)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (文に写すだけ)
     #[must_use]
-    pub fn report(&self, end: &End, steps: u64) -> String {
+    pub fn report(&self, stopped: Option<&dyn Debug>, steps: u64) -> String {
         let mut lines: Vec<String> = self.arrivals.iter().map(|arrival| format!("arrive {} {}", arrival.name, arrival.at.nanos() / 1_000_000)).collect();
         lines.push(match self.stand() {
             Stand::Done => "done".to_owned(),
             Stand::Late(about) => format!("late {about}"),
             Stand::Waiting(about) => format!("waiting {about}"),
         });
-        lines.push(if let End::Exited { .. } = end { "exited".to_owned() } else { format!("stopped {end:?} ({steps} 命令)") });
+        lines.push(match stopped {
+            None => "exited".to_owned(),
+            Some(stopped) => format!("stopped {stopped:?} ({steps} 命令)"),
+        });
         lines.push(String::new());
         lines.join("\n")
     }
