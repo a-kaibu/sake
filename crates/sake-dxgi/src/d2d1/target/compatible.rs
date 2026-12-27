@@ -82,7 +82,7 @@ pub(in crate::d2d1) fn create_compatible_render_target(ctx: &mut Ctx<'_, '_, D2d
     let (pixels, dots) = (sides.map(|side: Extent| side.pixels), sides.map(|side| side.dots));
     let image = Image::new(pixels, format).ok_or(unsupported(API, D2d1Case::HugeImage))?;
     let device = thing(ctx.dll(), API, this.0)?.0;
-    let bitmap = Bitmap { image, scale: sides.map(|side| side.scale), dots };
+    let bitmap = Bitmap { image, scale: sides.map(|side| side.scale), dots, options: None };
     let bitmap = create(ctx, API, Object::Owned(device, Thing::Bitmap(bitmap)))?;
     let made = Target::new(factory, Place::Bitmap(bitmap), (pixels, format), dots);
     let addr = create(ctx, API, Object::Owned(device, Thing::Target(Box::new(made))))?;

@@ -1689,6 +1689,12 @@ golden = true
 timed = true
 
 [[guest]]
+name = "waveopen"
+about = "waveOutOpen の知らせ方と指定の外れた値 (`guest/waveopen.c`)。"
+golden = true
+timed = true
+
+[[guest]]
 name = "wavetext"
 about = "waveOut のエラーの文の縦断シナリオのゲスト (`guest/wavetext.c`)。"
 golden = true
@@ -8451,6 +8457,12 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "d3dxdraw"
+about = "D3DX 9 (d3dx9_35.dll) の ID3DXFont の DrawTextA・DrawTextW のゲスト (`guest/d3dxdraw.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "d3dxglyph"
 about = "D3DX 9 (d3dx9_35.dll) の ID3DXFont の GetGlyphData と字のテクスチャのゲスト (`guest/d3dxglyph.c`)。"
 golden = true
@@ -14630,6 +14642,12 @@ compat = true
 [[guest]]
 name = "gl2loop"
 about = "GLSL の繰り返しを確かめるゲスト (`guest/gl2loop.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2glsl"
+about = "GLSL のどの書き方がコンパイルできるかを確かめるゲスト (`guest/gl2glsl.c`)。"
 golden = true
 compat = true
 

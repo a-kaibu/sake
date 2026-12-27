@@ -26,6 +26,9 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::User;
+use crate::seq::Words;
+use sake::win::Env;
+use super::{Message, TickCount};
 
 use super::{Family, Hwnd};
 
@@ -207,4 +210,15 @@ fn get_last_active_popup(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Resul
         return Ok(reply);
     }
     Ok(Reply::Return(ctx.dll().desktop.popups.last(hwnd).0))
+}
+
+/// スレッド `thread` の列へ、今の時刻とカーソルの位置で、ウィンドウの無いメッセージを積む。列が無ければ作る。
+///
+/// # 契約
+/// - 拒む: 列に積めなければ `End`
+/// - 後: `thread` の列に積んだ @test(sake::guests waveopen::the_default_host_matches_windows)
+pub fn post_to_thread(user: &mut User, env: &mut Env<'_>, thread: ThreadId, Words { message, wparam, lparam }: Words) -> Result<(), End> {
+    let time = TickCount::at(env.kernel.now());
+    let pt = user.desktop.cursor;
+    crate::msg::post(user, env, thread, Message { hwnd: 0, message, wparam: u64::from(wparam), lparam: sake_user32_core::message::signed(lparam), time, pt })
 }

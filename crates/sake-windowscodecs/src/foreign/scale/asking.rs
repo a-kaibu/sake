@@ -121,7 +121,7 @@ pub(super) fn initializable(ctx: &Ctx<'_, '_, Windowscodecs>, start: Start) -> R
 /// - 後: 尋ねて受けた参照を返して S_OK。源と写しのインターフェイスの参照は物が持つ @test(sake::guests wicshrunk::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 物を書き換えた後で止まる
 pub(super) fn fitted(ctx: &mut Ctx<'_, '_, Windowscodecs>, start: Start) -> Result<Reply, Halt> {
-    let direct = Direct::fitted(start.source, start.transform, start.target);
+    let direct = Direct::fitted(sake_windowscodecs_core::foreign::Links { source: start.source, transform: start.transform }, start.target);
     *object_mut(ctx, API, start.this)? = Object::GuestDirectScaler(direct);
     Ok(series::methods(ctx, vec![Method::release(start.transform)], S_OK)?)
 }

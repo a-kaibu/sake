@@ -183,7 +183,7 @@ pub(super) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
     let Some(dialog) = control::own_dialog(ctx, Hwnd(parent))? else {
         return Err(unsupported(API, User32Case::RichEditOutsideDialog));
     };
-    if super::family::shown(ctx.dll(), dialog.hwnd()) {
+    if ctx.dll().windows.shown(dialog.hwnd()) {
         return Err(unsupported(API, User32Case::VisibleControlRepaint));
     }
     if !measured_creation(&args) || title == 0 {
@@ -233,7 +233,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
         WM_GETTEXTLENGTH => super::wintext::default_text_length(ctx, super::Encoding::Ansi, hwnd).map(Reply::Return),
         EM_GETLIMITTEXT => Ok(Reply::Return(limit)),
         control::WM_SETFONT => {
-            if super::family::shown(ctx.dll(), hwnd) {
+            if ctx.dll().windows.shown(hwnd) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
             }
             // WM_GETFONT は 0 のまま、書体だけを替える (guest/sfxrich.ja-golden の fonted)。
