@@ -37,4 +37,11 @@ proptest! {
         let same = ex_style_rewrite(Change { old, new: old });
         prop_assert!(same.is_some());
     }
+
+    #[test]
+    fn stacking_changes_only_the_topmost_bit(ex_style in any::<u32>(), front: bool) {
+        let value = stacked_ex_style(ex_style, front);
+        prop_assert_eq!(value & WS_EX_TOPMOST != 0, front);
+        prop_assert_eq!(value & !WS_EX_TOPMOST, ex_style & !WS_EX_TOPMOST);
+    }
 }

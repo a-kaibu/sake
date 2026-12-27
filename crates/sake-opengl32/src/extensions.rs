@@ -12,6 +12,7 @@ use sake::win::{Reply, WinError};
 use sake_gl::command::Command;
 use sake_gl::extension::Extension;
 use sake_gl::framebuffer::calls;
+use sake_gl::shader::calls as shaders;
 use sake_gl::frame::blit::{Blit, Corners};
 use sake_gl::order::Order;
 use sake_gl::hint::HintRect;
@@ -19,6 +20,7 @@ use sake_gl::list::Making;
 
 use super::commands::{Do, Tell};
 use super::fbo::fbo;
+use super::glsl::{gl_compile_shader, glsl};
 use super::query::ask;
 use super::{Opengl32, arrays, borrowed, buffers, multi, palette};
 
@@ -26,7 +28,7 @@ use super::{Opengl32, arrays, borrowed, buffers, multi, palette};
 pub static APIS: [Api; 2] = [api!(Opengl32, "wglGetDefaultProcAddress", wgl_get_default_proc_address), api!(Opengl32, "wglGetProcAddress", wgl_get_proc_address)];
 
 /// export しない入口: gdi32 が呼ぶ画素の形式の関数と、拡張の関数、[`MODERN`] からは 2.x の関数 (コアの名前と ARB の名前は同じ関数)。
-pub static ENTRIES: [Api; 136] = [
+pub static ENTRIES: [Api; 155] = [
     api!(Opengl32, "ChoosePixelFormat", borrowed::choose_pixel_format),
     api!(Opengl32, "DescribePixelFormat", borrowed::describe_pixel_format),
     api!(Opengl32, "GetPixelFormat", borrowed::get_pixel_format),
@@ -163,6 +165,25 @@ pub static ENTRIES: [Api; 136] = [
     api!(Opengl32, "glRenderbufferStorageEXT", narrow pure(fbo) calls::renderbuffer_storage),
     api!(Opengl32, "glGetRenderbufferParameteriv", narrow pure(fbo) calls::renderbuffer_parameter),
     api!(Opengl32, "glGetRenderbufferParameterivEXT", narrow pure(fbo) calls::renderbuffer_parameter),
+    api!(Opengl32, "glCreateShader", narrow pure(glsl) shaders::create_shader),
+    api!(Opengl32, "glCreateProgram", narrow pure(glsl) shaders::create_program),
+    api!(Opengl32, "glDeleteShader", narrow pure(glsl) shaders::delete_shader),
+    api!(Opengl32, "glDeleteProgram", narrow pure(glsl) shaders::delete_program),
+    api!(Opengl32, "glIsShader", narrow pure(glsl) shaders::is_shader),
+    api!(Opengl32, "glIsProgram", narrow pure(glsl) shaders::is_program),
+    api!(Opengl32, "glShaderSource", narrow pure(glsl) shaders::shader_source),
+    api!(Opengl32, "glGetShaderSource", narrow pure(glsl) shaders::get_shader_source),
+    api!(Opengl32, "glGetShaderInfoLog", narrow pure(glsl) shaders::shader_log),
+    api!(Opengl32, "glGetProgramInfoLog", narrow pure(glsl) shaders::program_log),
+    api!(Opengl32, "glGetShaderiv", narrow pure(glsl) shaders::get_shader),
+    api!(Opengl32, "glGetProgramiv", narrow pure(glsl) shaders::get_program),
+    api!(Opengl32, "glAttachShader", narrow pure(glsl) shaders::attach_shader),
+    api!(Opengl32, "glDetachShader", narrow pure(glsl) shaders::detach_shader),
+    api!(Opengl32, "glGetAttachedShaders", narrow pure(glsl) shaders::attached_shaders),
+    api!(Opengl32, "glLinkProgram", narrow pure(glsl) shaders::link_program),
+    api!(Opengl32, "glValidateProgram", narrow pure(glsl) shaders::validate_program),
+    api!(Opengl32, "glUseProgram", narrow pure(glsl) shaders::use_program),
+    api!(Opengl32, "glCompileShader", gl_compile_shader),
 ];
 
 /// [`ENTRIES`] の中の、2.x の関数の始まり。

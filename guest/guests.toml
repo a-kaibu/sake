@@ -240,6 +240,11 @@ about = "DirectDraw 7 の残りの小さいスロットのゲスト (`guest/ddre
 golden = true
 
 [[guest]]
+name = "ddwindow"
+about = "DirectDraw の排他の協調レベルと表示モードがウィンドウと画面の大きさに何をするかのゲスト (`guest/ddwindow.c`)。"
+golden = true
+
+[[guest]]
 name = "ddlegacy"
 about = "古い IDirectDraw (v1) のゲスト (`guest/ddlegacy.c`)。"
 golden = true
@@ -638,6 +643,12 @@ codepage = 1252
 [[guest]]
 name = "gdiprr"
 about = "GDI+ の元の範囲を指定する絵の伸び縮み"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipck"
+about = "GDI+ の ImageAttributes の色のキー"
 golden = true
 codepage = 1252
 
@@ -11258,6 +11269,12 @@ about = "活性のウィンドウの無いスレッドで、隠れたポップ�
 golden = true
 
 [[guest]]
+name = "setfocuspopup"
+about = "持ち主が活性のとき、持ち主つきのポップアップかその子へ SetFocus する順"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "setfocusowner"
 about = "見える持ち主つきのポップアップが活性のとき、持ち主へ SetFocus するゲスト (`guest/setfocusowner.c`、Castle of the Winds)。"
 golden = true
@@ -14050,6 +14067,12 @@ codepage = 1252
 [[guest]]
 name = "gl2frame"
 about = "OpenGL のフレームバッファーオブジェクトを確かめるゲスト (`guest/gl2frame.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2program"
+about = "OpenGL のシェーダーとプログラムの呼び出しを確かめるゲスト (`guest/gl2program.c`)。"
 golden = true
 compat = true
 

@@ -1609,3 +1609,7 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 打った字の無いときの空白は、探さずに空白の動きをする。
 - 親が LVN_KEYDOWN に 0 でない値を返すか、Ctrl と空白を押すと、次の WM_CHAR を一つ受け流して TRUE を返す (両方でも一つ)。
 - 隠れた一覧の LVM_GETISEARCHSTRINGA は、打った直後でも 0。
+
+## 活性の持ち主から、持つポップアップへの SetFocus (guest/setfocuspopup.golden、CI の Windows)
+
+- ポップアップの WM_WINDOWPOSCHANGING (SWP_NOSIZE | SWP_NOMOVE)、持ち主の WM_WINDOWPOSCHANGING (SWP_NOACTIVATE を足す)、ポップアップの WM_WINDOWPOSCHANGED (SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE を足した今の長方形) の順で手前に出してから、活性を移す。
