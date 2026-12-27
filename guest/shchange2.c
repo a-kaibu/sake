@@ -7,6 +7,10 @@ typedef unsigned int UINT;
 
 IMPORT void WINAPI SHChangeNotify(LONG event, UINT flags, const void *first, const void *second);
 
+IMPORT long WINAPI SHGetSpecialFolderLocation(HANDLE window, int folder, void **list);
+
+static const unsigned short WIDE[] = {'C', ':', '\\', 's', 'a', 'k', 'e', '-', 'n', 'o', 'n', 'e', 0};
+
 static void notify(const char *name, LONG event, UINT flags, const void *first) {
     SetLastError(0x1234);
     SHChangeNotify(event, flags, first, NULL);
@@ -25,6 +29,19 @@ void entry(void) {
     notify("dword", 0x2, 0x3, (const void *)1);
     notify("assoc", 0x08000000, 0, NULL);
     notify("empty-list", 0x2, 0, EMPTY);
+    notify("assoc", 0x08000000, 0, NULL);
+    {
+        void *documents = NULL;
+        line("location", (DWORD)SHGetSpecialFolderLocation(NULL, 5, &documents));
+        notify("assoc", 0x08000000, 0, NULL);
+        notify("real-list", 0x1000, 0, documents);
+        notify("assoc", 0x08000000, 0, NULL);
+    }
+    notify("printer-a", 0x2, 0x2, PATH);
+    notify("assoc", 0x08000000, 0, NULL);
+    notify("type-4", 0x2, 0x4, PATH);
+    notify("assoc", 0x08000000, 0, NULL);
+    notify("create-w", 0x2, 0x5, WIDE);
     notify("assoc", 0x08000000, 0, NULL);
     notify("assoc-path", 0x08000000, 0x1, PATH);
     notify("assoc", 0x08000000, 0, NULL);
