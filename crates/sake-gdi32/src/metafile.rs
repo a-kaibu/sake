@@ -58,11 +58,9 @@ const fn closing(format: Format) -> &'static str {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Recording {
     /// CreateMetaFile の DC。
-    #[save(1)]
-    Windows(#[save(1)] Drawing),
+    Windows(Drawing),
     /// CreateEnhMetaFile の DC。
-    #[save(2)]
-    Enhanced(#[save(1)] Drawing, #[save(2)] Heading),
+    Enhanced(Drawing, Heading),
 }
 
 impl Recording {
@@ -94,10 +92,8 @@ impl Recording {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Metafile {
     /// 形。
-    #[save(1)]
     pub(crate) format: Format,
     /// バイト列。
-    #[save(2)]
     bytes: Vec<u8>,
 }
 
@@ -332,13 +328,10 @@ fn close(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, format: Format) -> Result<Reply, E
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct MetaWrite {
     /// 閉じた関数。
-    #[save(1)]
     api: &'static Api,
     /// できたメタファイル。
-    #[save(2)]
     handle: Hgdi,
     /// 書くバイト数。
-    #[save(3)]
     len: u32,
 }
 

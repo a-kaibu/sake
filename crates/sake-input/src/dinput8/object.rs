@@ -13,13 +13,10 @@ use sake_input_core::dinput::custom::Custom;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub(crate) enum Face {
     /// A のインターフェイス。
-    #[save(1)]
     Ansi,
     /// W のインターフェイス。
-    #[save(2)]
     Wide,
     /// IUnknown。
-    #[save(3)]
     Unknown,
 }
 
@@ -27,10 +24,8 @@ pub(crate) enum Face {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Edition {
     /// dinput.dll の IDirectInput・IDirectInput2・IDirectInput7 とその装置。
-    #[save(1)]
     Classic,
     /// dinput8.dll の IDirectInput8 とその装置。
-    #[save(2)]
     Eight,
 }
 
@@ -38,22 +33,18 @@ pub(crate) enum Edition {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Gear {
     /// システムのキーボード。
-    #[save(1)]
     Keyboard,
     /// システムのマウス。最後に状態を読んだ (読んでいなければ取得した) ときまでの動きの合計。
-    #[save(2)]
-    Mouse(#[save(1)] Travel),
+    Mouse(Travel),
 }
 
 /// オブジェクトの種類と状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Kind {
     /// IDirectInput。
-    #[save(1)]
-    Input(#[save(1)] Edition),
+    Input(Edition),
     /// 装置の IDirectInputDevice。
-    #[save(2)]
-    Device(#[save(1)] Edition, #[save(2)] Gear, #[save(3)] Device),
+    Device(Edition, Gear, Device),
 }
 
 impl Kind {

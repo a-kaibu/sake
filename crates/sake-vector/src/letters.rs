@@ -15,10 +15,8 @@ mod tests;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Dot {
     /// 横と縦の位置。
-    #[save(1)]
     at: [u32; 2],
     /// 赤・緑・青の重み (255 で字の色)。
-    #[save(2)]
     weights: [u8; 3],
 }
 
@@ -26,13 +24,10 @@ pub struct Dot {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Letters {
     /// 字の色 (赤・緑・青)。
-    #[save(1)]
     ink: [u8; 3],
     /// 重ねる順の画素。
-    #[save(2)]
     dots: Vec<Dot>,
     /// 混ぜる色を 8 ビットに丸めないときの色 (赤・緑・青、0 から 255)。
-    #[save(3, absent = None)]
     exact: Option<[Real; 3]>,
 }
 
@@ -100,13 +95,10 @@ impl Letters {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Stamped {
     /// 横と縦の位置。
-    #[save(1)]
     at: [u32; 2],
     /// 重ねる色 (赤・緑・青。透けと重みを掛けた値)。
-    #[save(2)]
     color: [u8; 3],
     /// 重ねる透け (赤・緑・青の順)。
-    #[save(3)]
     alpha: [u8; 3],
 }
 
@@ -123,7 +115,6 @@ pub struct Cover {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Stamps {
     /// 重ねる順の画素。
-    #[save(1)]
     dots: Vec<Stamped>,
 }
 

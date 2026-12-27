@@ -8,16 +8,12 @@ use super::super::{Found, Held, APPLICATION};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::incoming::gif) enum Part {
     /// 位置を聞いた。
-    #[save(1)]
     Place,
     /// 読む位置へ移った。
-    #[save(2)]
     Seek,
     /// 読んだ。
-    #[save(3)]
     Read,
     /// 塊の始まりへ戻した。
-    #[save(4)]
     Back,
 }
 
@@ -25,10 +21,8 @@ pub(in crate::incoming::gif) enum Part {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::incoming::gif) struct Extent {
     /// 塊の始まりからの位置。
-    #[save(1)]
     pub(super) at: u64,
     /// 長さ。
-    #[save(2)]
     pub(super) len: u32,
 }
 

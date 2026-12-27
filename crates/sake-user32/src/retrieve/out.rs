@@ -9,15 +9,11 @@ use crate::Hwnd;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Out {
     /// ゲストの MSG。
-    #[save(1)]
-    Guest(#[save(1)] MsgAt),
+    Guest(MsgAt),
     /// モーダルのダイアログのメッセージの輪 ([`crate::dialog::modal`])。
-    #[save(2)]
-    Dialog(#[save(1)] Hwnd),
+    Dialog(Hwnd),
     /// 開いたメニューの追跡の輪 ([`crate::menu::tracking`])。
-    #[save(3)]
     Menu,
     /// ボタンが離れるのを待つ一覧の輪 ([`crate::inherited::listview`])。
-    #[save(4)]
-    Press(#[save(1)] Hwnd),
+    Press(Hwnd),
 }

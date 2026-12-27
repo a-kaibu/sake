@@ -1,20 +1,59 @@
 name: maps
 
-# 毎朝の run の map のジョブが残した記録 (reached-*、一日だけ残る) から、試験の表を作り直して残す。表を失った・maps の
-# ジョブだけが落ちたときに、毎朝の全件を走らせ直さずに済ます。
+# どの試験がどの関数を通るかの表を作り直して残す (PR が走らせる試験を選ぶ)。毎朝の nightly.yml と日曜の weekly.yml が呼ぶ。
+# 表だけを今作り直すときは、手で起動する。
 on:
+  workflow_call:
   workflow_dispatch:
-    inputs:
-      run:
-        description: 記録を残した nightly の run の番号
-        required: true
 
 permissions:
   contents: read
-  actions: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
 
 jobs:
+  map:
+    # 試験ごとに通った関数を記録する (計測を入れた試験は遅いので分ける)。
+    name: map ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      # PR の検査と枠を取り合わないように、二つずつ。
+      max-parallel: 2
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: 道具
+        run: |
+          rustup component add llvm-tools
+          rustup target add i686-unknown-linux-musl
+      - uses: ./.github/actions/test-tools
+      - uses: ./.github/actions/tools
+      - name: 試験ごとに通った関数
+        run: |
+          sake-ci fonts
+          sake-ci map ${{ matrix.part }}/${{ strategy.job-total }} target/reached
+      # 落ちた試験があっても (このジョブは赤になる)、通った試験の記録は表にする。小さいファイルが数千あるので、一つにまとめて渡す。
+      - name: 記録をまとめる
+        if: "!cancelled()"
+        run: tar -czf reached.tar.gz -C target reached
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: "!cancelled()"
+        with:
+          name: reached-${{ matrix.part }}
+          path: reached.tar.gz
+          retention-days: 1
+
   maps:
+    name: maps
+    needs: map
+    if: "!cancelled()"
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -24,8 +63,6 @@ jobs:
         with:
           pattern: reached-*
           path: target/packed
-          run-id: ${{ inputs.run }}
-          github-token: ${{ github.token }}
       - name: 試験の表
         run: |
           for packed in target/packed/*/reached.tar.gz; do tar -xzf "$packed" -C "$(dirname "$packed")"; done

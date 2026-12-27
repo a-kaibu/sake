@@ -13,13 +13,10 @@ use crate::guest::Va;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Notice {
     /// Internal と InternalHigh の置き場。
-    #[save(1)]
     pub base: Va,
     /// 済めばシグナルになるイベント。
-    #[save(2)]
     pub event: Option<ObjectId>,
     /// イベントのハンドルの下位のビットが立っていて、完了ポートに知らせない。
-    #[save(3, absent = false)]
     pub silent: bool,
 }
 

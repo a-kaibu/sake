@@ -23,16 +23,12 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Stamp {
     /// 作った時刻。
-    #[save(1)]
     pub created: u64,
     /// 最後に触れた時刻。
-    #[save(2)]
     pub accessed: u64,
     /// 最後に書いた時刻。
-    #[save(3)]
     pub written: u64,
     /// 実行の間、名前ごとに違う番号 (移しても変わらない)。
-    #[save(4)]
     pub number: u64,
 }
 
@@ -40,10 +36,8 @@ pub struct Stamp {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Pinned {
     /// 触れた時刻。
-    #[save(1)]
     pub accessed: bool,
     /// 書いた時刻。
-    #[save(2)]
     pub written: bool,
 }
 
@@ -137,10 +131,8 @@ pub const TUNNEL: u64 = 150_000_000;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Left {
     /// 作った時刻。
-    #[save(1)]
     created: u64,
     /// 空いた時刻。
-    #[save(2)]
     at: u64,
 }
 
@@ -167,16 +159,12 @@ pub enum Entry {
 /// 時刻と番号の表。道筋は大文字と小文字の違いを除いた形。
 #[derive(Debug, Default, Save)]
 pub struct Stamps {
-    #[save(1)]
     known: BTreeMap<FoldedPath, Stamp>,
     /// 空いた名前の前のファイル ([`TUNNEL`] の間)。
-    #[save(2)]
     left: BTreeMap<FoldedPath, Left>,
     /// 最後に渡した番号。
-    #[save(3)]
     last: u64,
     /// 実行を始めた時の壁時計 (FILETIME)。初めて時刻が要るときに、壁時計を一度だけ読んで決める。
-    #[save(4)]
     epoch: Option<u64>,
 }
 

@@ -22,10 +22,8 @@ use super::{Listed, Windowscodecs, needs};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(super) struct Once {
     /// oleaut32 の関数を引いた (GIF のデコーダーを作ったか、覚え書きの塊を渡した)。
-    #[save(1)]
     automation: bool,
     /// CMYK と他の形式の間の変換器を作った。
-    #[save(2)]
     ink: bool,
 }
 
@@ -33,10 +31,8 @@ pub(super) struct Once {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(super) struct Readers {
     /// どれかの塊。
-    #[save(1)]
     block: bool,
     /// XMP の塊。
-    #[save(2)]
     xmp: bool,
 }
 

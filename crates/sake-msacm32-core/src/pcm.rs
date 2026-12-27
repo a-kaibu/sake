@@ -17,10 +17,8 @@ mod tests;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Bits {
     /// 8 ビット (符号なし、128 が無音)。
-    #[save(1)]
     Eight,
     /// 16 ビット (符号つき)。
-    #[save(2)]
     Sixteen,
 }
 
@@ -28,10 +26,8 @@ pub enum Bits {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Channels {
     /// 一つ。
-    #[save(1)]
     Mono,
     /// 二つ。
-    #[save(2)]
     Stereo,
 }
 
@@ -67,13 +63,10 @@ impl Channels {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Pcm {
     /// チャンネル。
-    #[save(1)]
     pub channels: Channels,
     /// 標本化周波数。
-    #[save(2)]
     pub rate: NonZeroU32,
     /// ビット数。
-    #[save(3)]
     pub bits: Bits,
 }
 

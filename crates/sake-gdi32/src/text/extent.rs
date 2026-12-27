@@ -43,7 +43,6 @@ const REPLACEMENT: u16 = 0x30FB;
 
 /// プロセスが字の並びを測ったか。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub(crate) struct Measured(bool);
 
 impl Measured {

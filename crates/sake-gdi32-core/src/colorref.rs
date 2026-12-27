@@ -21,7 +21,6 @@ pub const BLACK: Rgb = Rgb { red: 0, green: 0, blue: 0 };
 
 /// ゲストの渡した COLORREF。赤・緑・青は [`ColorRef::color`] か [`ColorRef::kind`] だけで求める (上の 8 ビットの印を見ずに読めない)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct ColorRef(u32);
 
 /// COLORREF の上の 16 ビットの印の意味。

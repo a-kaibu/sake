@@ -33,25 +33,18 @@ const VOLUME_EXTENT: u32 = 2049;
 #[derive(Debug, Save)]
 pub(super) struct Texture {
     /// 種類。
-    #[save(1)]
     pub(super) layout: Layout,
     /// 段の数。
-    #[save(2)]
     pub(super) levels: u32,
     /// 段。立方体は面ごとに続く。
-    #[save(3)]
     pub(super) images: Vec<Image>,
     /// 全ての段を置いたゲストのメモリの先頭。
-    #[save(4)]
     pub(super) memory: Option<Va>,
     /// 使う最も細かい段。
-    #[save(5)]
     pub(super) lod: u32,
     /// SYSTEMMEM の平らなテクスチャの、書き換えた所。
-    #[save(6)]
     pub(super) dirty: Vec<Dirty<Area>>,
     /// 渡した段の面と立体の段。
-    #[save(7)]
     pub(super) handed: BTreeMap<usize, u32>,
 }
 

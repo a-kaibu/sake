@@ -21,7 +21,6 @@ const _: () = assert!(1_000_000_000 % FREQUENCY == 0 && 1_000_000_000 / FREQUENC
 
 /// 次の画面の書き換えの時刻 (ナノ秒)。始めは 0 で、書き換えるごとに一周期の後になる。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Refresh(u64);
 
 impl Refresh {

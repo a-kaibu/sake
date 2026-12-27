@@ -24,29 +24,21 @@ const FIRST: u32 = 33;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Stage {
     /// 今の位置を聞いた。
-    #[save(1)]
     Asked,
     /// 読む所へ移った。
-    #[save(2)]
     Moved,
     /// 読んだ。
-    #[save(3)]
     Read {
         /// 読みの失敗。
-        #[save(1)]
         failed: Option<u32>,
         /// 中身の調べ。
-        #[save(2)]
         checked: Checked,
     },
     /// 元の位置へ戻した。
-    #[save(4)]
     Returned {
         /// 読みの失敗。
-        #[save(1)]
         failed: Option<u32>,
         /// 中身の調べ。
-        #[save(2)]
         checked: Checked,
     },
 }
@@ -68,22 +60,16 @@ pub enum Taken {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Reading {
     /// 読む塊。
-    #[save(1)]
     blocks: Vec<Block>,
     /// 絵の色の種類。
-    #[save(2)]
     colour: u8,
     /// 今の塊の番目。
-    #[save(3)]
     block: u32,
     /// 今の塊の中の読みの番目。
-    #[save(4)]
     index: u32,
     /// 直前の呼び出し。
-    #[save(5)]
     stage: Stage,
     /// 読む前の位置。
-    #[save(6)]
     here: u64,
 }
 

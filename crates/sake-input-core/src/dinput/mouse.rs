@@ -60,13 +60,3 @@ pub const fn state(moved: Moves, buttons: [u8; 3]) -> [u8; 16] {
     let [left, right, middle] = buttons;
     [x0, x1, x2, x3, y0, y1, y2, y3, z0, z1, z2, z3, left, right, middle, 0]
 }
-
-/// 8 バイトの状態の後ろの半分に置いた、軸の量 `moved`。
-///
-/// # 契約
-/// - 後: 前の 4 バイトは 0、後ろの 4 バイトは `moved` @test(sake::guests dinputwheel::the_default_host_matches_windows) @test(states_hold_the_moves_in_order)
-#[must_use]
-pub const fn late(moved: i32) -> [u8; 8] {
-    let [b0, b1, b2, b3] = moved.to_le_bytes();
-    [0, 0, 0, 0, b0, b1, b2, b3]
-}

@@ -38,11 +38,8 @@ const LARGEST_SET: u32 = 4096;
 /// 見ているソケット。
 #[derive(Clone, Copy, Debug, Save)]
 pub(super) struct Member {
-    #[save(1)]
     socket: u32,
-    #[save(2)]
     key: SocketKey,
-    #[save(3)]
     wanted: Interest,
 }
 
@@ -50,15 +47,11 @@ pub(super) struct Member {
 #[derive(Clone, Debug, Save)]
 pub(super) struct Selection {
     /// 読む・書く・例外の集合の番地 (NULL は無い)。
-    #[save(1)]
     sets: [Va; 3],
     /// 呼び出したときの各集合の番号 (重なりは無い)。
-    #[save(4)]
     listed: Listed,
-    #[save(2)]
     members: Vec<Member>,
     /// 期限 (ナノ秒)。無ければ待ち続ける。
-    #[save(3)]
     until: Option<u64>,
 }
 

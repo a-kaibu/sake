@@ -13,24 +13,19 @@ use sake_mem::guest::host_len;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Export {
     /// イメージの中の位置 (RVA)。
-    #[save(1)]
-    Code(#[save(1)] u32),
+    Code(u32),
     /// 別の DLL の export への転送 (表に書かれたまま)。
-    #[save(2)]
-    Forward(#[save(1)] String),
+    Forward(String),
 }
 
 /// export の表。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Exports {
     /// 最初の項目の序数。
-    #[save(1)]
     pub base: u32,
     /// アドレスの表 (序数 - base の位置)。空きの項目は `None`。
-    #[save(2)]
     pub entries: Vec<Option<Export>>,
     /// 名前の表。
-    #[save(3)]
     pub names: Names,
 }
 
@@ -38,10 +33,8 @@ pub struct Exports {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Names {
     /// 全ての名前を表の順に続けたもの。
-    #[save(1)]
     text: String,
     /// 名前ごとの、`text` の中の終わりと、アドレスの表の位置。
-    #[save(2)]
     rows: Vec<(usize, u32)>,
 }
 

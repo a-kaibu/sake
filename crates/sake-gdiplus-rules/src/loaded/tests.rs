@@ -18,3 +18,28 @@ proptest! {
         }
     }
 }
+
+/// 解像度が横 `across`、縦 `down` (1 m の画素の数) の 1x1 の 32 ビットの BMP。
+fn bitmap(across: u32, down: u32) -> Vec<u8> {
+    let mut data = vec![0; 58];
+    let words = [(0, u32::from_le_bytes(*b"BM\0\0")), (2, 58), (10, 54), (14, 40), (18, 1), (22, 1), (26, 0x0020_0001), (38, across), (42, down)];
+    for (at, word) in words {
+        for (to, byte) in data.iter_mut().skip(at).zip(word.to_le_bytes()) {
+            *to = byte;
+        }
+    }
+    data
+}
+
+proptest! {
+    #[test]
+    fn only_a_screen_resolution_keeps_the_pixel_size(across in 3770_u32..3790, down in prop::sample::select(vec![0_u32, 2835, 3779, 3780])) {
+        let loaded = load(&bitmap(across, down)).unwrap_or_else(|_| panic!("BMP は読める"));
+        prop_assert_eq!(loaded.natural, (3778..=3781).contains(&across) && (3778..=3781).contains(&down));
+    }
+}
+
+#[test]
+fn a_file_without_a_resolution_keeps_the_pixel_size() {
+    assert!(load(&bitmap(0, 0)).is_ok_and(|loaded| loaded.natural));
+}

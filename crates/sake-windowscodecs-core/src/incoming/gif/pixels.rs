@@ -16,10 +16,8 @@ mod tests;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Stage {
     /// 次に要る位置へ移った。
-    #[save(1)]
     Sought,
     /// 窓を読んだ。
-    #[save(2)]
     Read,
 }
 
@@ -38,25 +36,18 @@ pub enum Step {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Blocks {
     /// 直前の呼び出し。
-    #[save(1)]
     stage: Stage,
     /// 次の小塊の長さの位置。
-    #[save(2)]
     next: u64,
     /// 流れの位置。
-    #[save(3)]
     position: u64,
     /// 窓の先頭の位置。
-    #[save(4)]
     from: u64,
     /// 窓。
-    #[save(5)]
     window: Vec<u8>,
     /// 読んだ小塊の並び。
-    #[save(6)]
     gathered: Vec<u8>,
     /// 長さを読んで、中身を `next` から読み足している小塊の長さ。
-    #[save(7)]
     pending: Option<u8>,
 }
 

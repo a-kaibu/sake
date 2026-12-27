@@ -20,10 +20,8 @@ const TICKS: u64 = 1000;
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Save)]
 pub struct Ticks {
     /// 次に渡す時刻。
-    #[save(1)]
     next: u64,
     /// 取り置いた時刻の終わり (これは渡さない)。
-    #[save(2)]
     end: u64,
 }
 

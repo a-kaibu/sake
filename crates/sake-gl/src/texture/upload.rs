@@ -127,13 +127,10 @@ pub struct Whole {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Size {
     /// 縁を含む幅。
-    #[save(1)]
     pub width: i32,
     /// 縁を含む高さ。一次元では使わない。
-    #[save(2)]
     pub height: i32,
     /// 縁の幅。
-    #[save(3)]
     pub border: i32,
 }
 
@@ -229,16 +226,12 @@ pub struct Part {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Rect {
     /// 縁の内側から数えた、左から。
-    #[save(1)]
     pub x: i32,
     /// 縁の内側から数えた、下から。
-    #[save(2)]
     pub y: i32,
     /// 幅。
-    #[save(3)]
     pub width: i32,
     /// 高さ。
-    #[save(4)]
     pub height: i32,
 }
 

@@ -20,10 +20,8 @@ mod tests;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Rows {
     /// 上の端の行。
-    #[save(1)]
     pub top: u32,
     /// 下の端の次の行。
-    #[save(2)]
     pub bottom: u32,
 }
 
@@ -57,24 +55,19 @@ pub enum Step {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Goal {
     /// 絵の数。
-    #[save(1)]
     Count,
     /// この番号の絵。
-    #[save(2)]
-    Frame(#[save(1)] u32),
+    Frame(u32),
 }
 
 /// 塊をたどる途中。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 struct Walking {
     /// たどる読み手。
-    #[save(1)]
     walk: Walk,
     /// 調べていること。
-    #[save(2)]
     goal: Goal,
     /// この呼び出しで絵を通った。
-    #[save(3)]
     passed: bool,
 }
 
@@ -82,43 +75,30 @@ struct Walking {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Animation {
     /// 作成で読んだ最初の絵。
-    #[save(1)]
     found: Found,
     /// 読み終えた画素の小塊。まだ読んでいないか、読み直している間は `None`。
-    #[save(2)]
     gathered: Option<Vec<u8>>,
     /// 画素を読み足している途中。
-    #[save(3)]
     fetching: Option<Blocks>,
     /// `gathered` の絵の画素が窓に収まっていた。
-    #[save(4)]
     small: bool,
     /// 読み直さずに写せる次の行。
-    #[save(5)]
     next: u32,
     /// 一度でも写した。
-    #[save(6)]
     used: bool,
     /// 写している行。
-    #[save(7)]
     rows: Rows,
     /// 二枚目からの絵。窓と画面の見出しは持たない。
-    #[save(8, absent = Vec::new())]
     later: Vec<Found>,
     /// 終わりの印まで調べた。
-    #[save(9, absent = false)]
     counted: bool,
     /// 読み手の窓。まだ読み進めていなければ、作成の窓。
-    #[save(10, absent = None)]
     held: Option<Held>,
     /// `gathered` か `fetching` の絵の番号。
-    #[save(11, absent = 0)]
     target: u32,
     /// 塊をたどる途中。
-    #[save(12, absent = None)]
     walking: Option<Walking>,
     /// OnLoad で作った。数え直しも塊の中身を読む。
-    #[save(13, absent = false)]
     loading: bool,
 }
 

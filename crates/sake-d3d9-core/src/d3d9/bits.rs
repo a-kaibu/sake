@@ -33,19 +33,14 @@ pub const DXT5: u32 = u32::from_le_bytes(*b"DXT5");
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum DepthFormat {
     /// D3DFMT_D16。
-    #[save(1)]
     D16,
     /// D3DFMT_D24S8。
-    #[save(2)]
     D24S8,
     /// D3DFMT_D24X8。
-    #[save(3)]
     D24X8,
     /// D3DFMT_D16_LOCKABLE。
-    #[save(4)]
     D16Lockable,
     /// D3DFMT_D32F_LOCKABLE。
-    #[save(5)]
     D32fLockable,
 }
 

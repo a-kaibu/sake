@@ -68,28 +68,21 @@ fn opening(name: Name, access: u32, disposition: u32) -> (Target, Vec<Arg>) {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum Reading {
     /// CreateFile を待つ。
-    #[save(1)]
     Open,
     /// GetFileSize を待つ。
-    #[save(2)]
     Size {
         /// ファイル。
-        #[save(1)]
         file: u32,
     },
     /// ReadFile を待つ。
-    #[save(3)]
     Read {
         /// ファイル。
-        #[save(1)]
         file: u32,
         /// 読み込み先のブロック。
-        #[save(2)]
         at: u32,
     },
     /// CloseHandle を待つ。
-    #[save(4)]
-    Close(#[save(1)] Result<Vec<u8>, u32>),
+    Close(Result<Vec<u8>, u32>),
 }
 
 /// 読み込みの次にすること。
@@ -152,10 +145,8 @@ impl Reading {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Loading {
     /// 出力先。
-    #[save(1)]
     out: Va,
     /// 読み込み。
-    #[save(2)]
     reading: Reading,
 }
 
@@ -203,26 +194,19 @@ fn read_file_to_blob(ctx: &mut Ctx<'_, '_, D3dcompiler>, (name, out): (Va, Va)) 
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 enum Writing {
     /// CreateFileW。
-    #[save(1)]
     Open,
     /// GetBufferSize。
-    #[save(2)]
     Size,
     /// GetBufferPointer。
-    #[save(3)]
     Pointer {
         /// 中身の大きさ。
-        #[save(1)]
         size: u32,
     },
     /// WriteFile。
-    #[save(4)]
     Write,
     /// CloseHandle。
-    #[save(5)]
     Close {
         /// 関数の答え。
-        #[save(1)]
         answer: u32,
     },
 }
@@ -231,13 +215,10 @@ enum Writing {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Saving {
     /// 書く ID3DBlob。
-    #[save(1)]
     blob: u32,
     /// 開いたファイル。
-    #[save(2)]
     file: u32,
     /// 待っていること。
-    #[save(3)]
     writing: Writing,
 }
 

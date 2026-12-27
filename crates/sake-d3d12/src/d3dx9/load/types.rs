@@ -6,31 +6,22 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Request {
     /// 書く面。
-    #[save(1)]
     pub(in crate::d3dx9) surface: u32,
     /// 書く矩形の番地 (NULL は面の全体)。
-    #[save(2)]
     pub(in crate::d3dx9) to: Va,
     /// 読む画素か画像の番地。
-    #[save(3)]
     pub(in crate::d3dx9) memory: Va,
     /// 読む画素の形式。
-    #[save(4)]
     pub(in crate::d3dx9) format: u32,
     /// 読む画素の行の間のバイト数。
-    #[save(5)]
     pub(in crate::d3dx9) pitch: u32,
     /// 読む矩形 (左・上・右・下)。
-    #[save(6)]
     pub(in crate::d3dx9) from: [u32; 4],
     /// フィルタ。
-    #[save(7)]
     pub(in crate::d3dx9) filter: u32,
     /// 色抜きの色。
-    #[save(8)]
     pub(in crate::d3dx9) key: u32,
     /// `memory` に在るもの。
-    #[save(9, absent = Pixels::Memory)]
     pub(in crate::d3dx9) pixels: Pixels,
 }
 
@@ -38,23 +29,17 @@ pub struct Request {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Pixels {
     /// 形式と行の間を呼び出し元の決めた画素。
-    #[save(1)]
     Memory,
     /// 呼び出し元か資源の持つ画像。
-    #[save(2)]
     Picture {
         /// バイト数。
-        #[save(1)]
         size: u32,
     },
     /// ロックした面の画素。形式は面の形式。
-    #[save(4)]
     Surface,
     /// ファイルを読んで置いた画像。呼び出しの終わりに解く。
-    #[save(3)]
     Read {
         /// バイト数。
-        #[save(1)]
         size: u32,
     },
 }
@@ -63,22 +48,16 @@ pub enum Pixels {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Wish {
     /// 書く面。
-    #[save(1)]
     pub(super) surface: u32,
     /// 書く矩形の番地。
-    #[save(2)]
     pub(super) to: Va,
     /// 読む矩形の番地 (NULL は画像の全体)。
-    #[save(3)]
     pub(super) from: Va,
     /// フィルタ。
-    #[save(4)]
     pub(super) filter: u32,
     /// 色抜きの色。
-    #[save(5)]
     pub(super) key: u32,
     /// D3DXIMAGE_INFO を書く番地 (NULL は書かない)。
-    #[save(6)]
     pub(super) info: Va,
 }
 
@@ -86,10 +65,8 @@ pub struct Wish {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Reading {
     /// 呼び出し元の頼み。
-    #[save(1)]
     pub(super) wish: Wish,
     /// 読み終えた中身。
-    #[save(2)]
     pub(super) bytes: Vec<u8>,
 }
 
@@ -110,19 +87,15 @@ impl Job {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Target {
     /// 面の形式。
-    #[save(1)]
     pub(super) format: u32,
     /// 書く矩形 (左・上・右・下)。
-    #[save(2)]
     pub(super) rect: [u32; 4],
 }
 
 /// ロックした面の行の間のバイト数と先頭の番地。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Locked {
-    #[save(1)]
     pub(in crate::d3dx9) pitch: u32,
-    #[save(2)]
     pub(in crate::d3dx9) bits: u32,
 }
 
@@ -130,37 +103,27 @@ pub struct Locked {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Step {
     /// GetDesc。
-    #[save(1)]
     Described,
     /// LockRect。
-    #[save(2)]
     Locked {
         /// 書く先。
-        #[save(1)]
         target: Target,
     },
     /// AddRef。
-    #[save(3)]
     Held {
         /// 書く先。
-        #[save(1)]
         target: Target,
         /// ロックした所。
-        #[save(2)]
         locked: Locked,
     },
     /// UnlockRect。
-    #[save(4)]
     Unlocked {
         /// 頼みの答え。
-        #[save(1)]
         answer: u32,
     },
     /// Release。
-    #[save(5)]
     Released {
         /// 頼みの答え。
-        #[save(1)]
         answer: u32,
     },
 }
@@ -169,13 +132,10 @@ pub enum Step {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Job {
     /// 呼び出し元の頼み。
-    #[save(1)]
     pub(super) request: Request,
     /// 待っている方法。
-    #[save(2)]
     pub(super) step: Step,
     /// 読み込みの答えの行き先。
-    #[save(3, absent = After::Answer)]
     pub(super) after: After,
 }
 
@@ -183,11 +143,9 @@ pub struct Job {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum After {
     /// 呼び出しの答え。
-    #[save(1)]
     Answer,
     /// D3DXLoadSurfaceFromSurface が読む面を解く。
-    #[save(2)]
-    Surface(#[save(1)] from_surface::Tail),
+    Surface(from_surface::Tail),
 }
 
 impl After {

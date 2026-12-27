@@ -19,10 +19,8 @@ use sake::win::error::WinError;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Stage {
     /// CoCreateInstance で作ったまま: IUnknown の方法と Initialize だけが働き、他は DSERR_UNINITIALIZED。
-    #[save(1)]
     Fresh,
     /// DirectSoundCreate・DirectSoundCreate8 で作ったか、Initialize が成功した。
-    #[save(2)]
     Ready,
 }
 

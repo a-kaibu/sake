@@ -18,10 +18,8 @@ use crate::shell32::Shell32;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct VersionRead {
     /// 呼ばれた関数。
-    #[save(1)]
     api: &'static Api,
     /// 問い合わせ。
-    #[save(2)]
     query: fileversion::Query,
 }
 
@@ -29,7 +27,6 @@ struct VersionRead {
 #[derive(Debug, Default, Save)]
 pub struct Version {
     /// 版の情報を読んでいるファイルの問い合わせ (要求の番号ごと)。
-    #[save(1)]
     reads: sake_ordered::BTreeMap<kome::IoId, VersionRead>,
 }
 

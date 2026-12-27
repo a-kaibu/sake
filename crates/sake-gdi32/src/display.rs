@@ -42,16 +42,12 @@ const DRIVER_LIMIT: usize = 260;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Display {
     /// CreateDCA で作ったまま。
-    #[save(1)]
     Live,
     /// CreateICA で作ったまま (ReleaseDC で返せない)。
-    #[save(2)]
     Information,
     /// ReleaseDC(NULL, ..) が TRUE を返した後 (DC は残る)。
-    #[save(3)]
     Released,
     /// DeleteDC で消した後 (DC として使えないが GetObjectType は OBJ_DC)。
-    #[save(4)]
     Deleted,
 }
 

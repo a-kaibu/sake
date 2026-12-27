@@ -64,14 +64,11 @@ impl SegReg {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct SegCpu {
     /// 平らな実行器と共通の状態 (整数のレジスタ、x87、SSE)。FS・GS の基底とセレクターの欄は使わない。
-    #[save(1)]
     pub cpu: Cpu,
     /// セグメントのレジスタ。
-    #[save(2)]
     pub segments: Segments,
     /// 直前の命令が SS を書いたか、STI で割り込みを許した。次の一命令が終わるまで、外からの割り込みを届けない
     /// (SS と SP を続けて変える間に割り込みが入ると、スタックが壊れるため)。
-    #[save(3)]
     pub holds_interrupts: bool,
 }
 

@@ -20,10 +20,8 @@ use crate::texture::upload::{Place, Rect, Size};
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Row {
     /// 画像の先頭からのバイトの位置。
-    #[save(1)]
     pub at: u64,
     /// そこからのバイト。
-    #[save(2)]
     pub bytes: Vec<u8>,
 }
 
@@ -31,10 +29,8 @@ pub struct Row {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Kept {
     /// 読んだときの並び。
-    #[save(1)]
     pub store: Store,
     /// 位置の順の行。
-    #[save(2)]
     rows: Vec<Row>,
 }
 
@@ -66,13 +62,10 @@ impl Kept {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Picture {
     /// 幅と高さ。
-    #[save(1)]
     pub size: [i32; 2],
     /// 画素の形式の語。
-    #[save(2)]
     pub format: u32,
     /// 要素の型の語。
-    #[save(3)]
     pub kind: u32,
 }
 
@@ -80,13 +73,10 @@ pub struct Picture {
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Bitmap {
     /// 幅と高さ。
-    #[save(1)]
     pub size: [i32; 2],
     /// ラスタの位置に置く所。
-    #[save(2)]
     pub origin: [f32; 2],
     /// 描いた後に動かす量。
-    #[save(3)]
     pub step: [f32; 2],
 }
 
@@ -107,19 +97,14 @@ impl Bitmap {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct NewLevel {
     /// 種類。
-    #[save(1)]
     pub target: Target,
     /// 先の語。
-    #[save(2)]
     pub word: u32,
     /// 段の番号。
-    #[save(3)]
     pub level: i32,
     /// 中の形式の語。
-    #[save(4)]
     pub internal: u32,
     /// 大きさ。
-    #[save(5)]
     pub size: Size,
 }
 
@@ -127,16 +112,12 @@ pub struct NewLevel {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct OldLevel {
     /// 種類。
-    #[save(1)]
     pub target: Target,
     /// 先の語。
-    #[save(2)]
     pub word: u32,
     /// 段の番号。
-    #[save(3)]
     pub level: i32,
     /// 替える所。
-    #[save(4)]
     pub rect: Rect,
 }
 
@@ -144,13 +125,10 @@ pub struct OldLevel {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct NewTable {
     /// 先の語。
-    #[save(1)]
     pub word: u32,
     /// 中の形式の語。
-    #[save(2)]
     pub internal: u32,
     /// 色の数。
-    #[save(3)]
     pub width: i32,
 }
 
@@ -158,13 +136,10 @@ pub struct NewTable {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct OldTable {
     /// 先の語。
-    #[save(1)]
     pub word: u32,
     /// 始まりの色。
-    #[save(2)]
     pub start: i32,
     /// 色の数。
-    #[save(3)]
     pub count: i32,
 }
 
@@ -172,80 +147,55 @@ pub struct OldTable {
 #[derive(Clone, Debug, PartialEq, Save)]
 pub enum Order {
     /// 状態だけを変えるもの。
-    #[save(1)]
-    Set(#[save(1)] Command),
+    Set(Command),
     /// glRasterPos。
-    #[save(2)]
-    RasterAt(#[save(1)] [f32; 4]),
+    RasterAt([f32; 4]),
     /// glRect の、向かい合う角。
-    #[save(3)]
-    Rectangle(#[save(1)] [[f32; 2]; 2]),
+    Rectangle([[f32; 2]; 2]),
     /// glEnd。
-    #[save(4)]
     End,
     /// glDrawArrays・glDrawElements の、つなぎ方の語と、頂点までの呼び出し。
-    #[save(21)]
-    Batch(#[save(1)] u32, #[save(2)] Vec<Command>),
+    Batch(u32, Vec<Command>),
     /// glClear。
-    #[save(5)]
-    Clear(#[save(1)] u32),
+    Clear(u32),
     /// glAccum。
-    #[save(6)]
-    Accum(#[save(1)] u32, #[save(2)] f32),
+    Accum(u32, f32),
     /// glCopyPixels (位置と大きさ、面)。
-    #[save(7)]
-    CopyPixels(#[save(1)] [i32; 4], #[save(2)] u32),
+    CopyPixels([i32; 4], u32),
     /// glBlitFramebuffer。
-    #[save(24)]
-    Blit(#[save(1)] Blit),
+    Blit(Blit),
     /// glDrawPixels。
-    #[save(8)]
-    DrawPixels(#[save(1)] Picture, #[save(2)] Kept),
+    DrawPixels(Picture, Kept),
     /// glBitmap。
-    #[save(9)]
-    DrawBits(#[save(1)] Bitmap, #[save(2)] Kept),
+    DrawBits(Bitmap, Kept),
     /// glPolygonStipple。
-    #[save(10)]
-    Stipple(#[save(1)] [u32; 32]),
+    Stipple([u32; 32]),
     /// glPixelMap。
-    #[save(11)]
-    PixelMap(#[save(1)] MapName, #[save(2)] Table),
+    PixelMap(MapName, Table),
     /// glTexImage (形式と型の語)。NULL の画像は `None`。
-    #[save(12)]
-    LoadTexture(#[save(1)] NewLevel, #[save(2)] [u32; 2], #[save(3)] Option<Kept>),
+    LoadTexture(NewLevel, [u32; 2], Option<Kept>),
     /// glTexSubImage (形式と型の語)。
-    #[save(13)]
-    PutTexture(#[save(1)] OldLevel, #[save(2)] [u32; 2], #[save(3)] Kept),
+    PutTexture(OldLevel, [u32; 2], Kept),
     /// glColorTableEXT (形式と型の語)。確かめるだけの先は画像が無い。
-    #[save(22)]
-    ColorTable(#[save(1)] NewTable, #[save(2)] [u32; 2], #[save(3)] Option<Kept>),
+    ColorTable(NewTable, [u32; 2], Option<Kept>),
     /// glColorSubTableEXT (形式と型の語)。
-    #[save(23)]
-    ColorSubTable(#[save(1)] OldTable, #[save(2)] [u32; 2], #[save(3)] Kept),
+    ColorSubTable(OldTable, [u32; 2], Kept),
     /// glCopyTexImage。
-    #[save(14)]
-    CopyTexture(#[save(1)] NewLevel, #[save(2)] [i32; 2]),
+    CopyTexture(NewLevel, [i32; 2]),
     /// glCopyTexSubImage。
-    #[save(15)]
-    CopyTexturePart(#[save(1)] OldLevel, #[save(2)] [i32; 2]),
+    CopyTexturePart(OldLevel, [i32; 2]),
     /// glPrioritizeTextures (名前、優先度)。
-    #[save(16)]
-    Prioritize(#[save(1)] Vec<u32>, #[save(2)] Vec<f32>),
+    Prioritize(Vec<u32>, Vec<f32>),
     /// glListBase。
-    #[save(17)]
-    ListBase(#[save(1)] u32),
+    ListBase(u32),
     /// glCallList。
-    #[save(18)]
-    Call(#[save(1)] u32),
+    Call(u32),
     /// glCallLists (基を足す前の名前)。
-    #[save(19)]
-    Calls(#[save(1)] Result<Vec<u32>, GlError>),
+    Calls(Result<Vec<u32>, GlError>),
     /// glBegin と glEnd の間かを確かめてから記録する、引数の誤り。
-    #[save(99)]
-    Refuse(#[save(1)] GlError),
+    Refuse(GlError),
     /// 引数の誤り。
-    #[save(20)]
-    Raise(#[save(1)] GlError),
+    Raise(GlError),
 }
 
 impl From<Command> for Order {

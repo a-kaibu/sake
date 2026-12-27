@@ -36,23 +36,17 @@ const TRANSLATED_FRAMES: u32 = 32768;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 enum Kind {
     /// ブロックの見出しを読む前。
-    #[save(1)]
     Between,
     /// 逐語のブロック。
-    #[save(2)]
     Verbatim,
     /// 整列のブロック。
-    #[save(3)]
     Aligned {
         /// 整列の木の符号の長さ。
-        #[save(1)]
         lengths: [u8; 8],
     },
     /// 無圧縮のブロック。
-    #[save(4)]
     Uncompressed {
         /// 終わりに詰めのバイトが一つある (ブロックの長さが奇数)。
-        #[save(1)]
         padded: bool,
     },
 }
@@ -61,34 +55,24 @@ enum Kind {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Lzx {
     /// 窓。大きさは 2 の累乗。
-    #[save(1)]
     window: Vec<u8>,
     /// これまでに展開したバイトの数 (窓の次に書く位置は、この数を窓の大きさで割った余り)。
-    #[save(2)]
     made: u64,
     /// 直前の三つの距離。
-    #[save(3)]
     recent: [u32; 3],
     /// 主の木の符号の長さ (次のブロックは差を読む)。
-    #[save(4)]
     main: Vec<u8>,
     /// 長さの木の符号の長さ。
-    #[save(5)]
     lengths: Vec<u8>,
     /// ブロックの種類。
-    #[save(6)]
     kind: Kind,
     /// ブロックの残りの展開後の大きさ。
-    #[save(7)]
     remaining: u32,
     /// E8 の訳のファイルの大きさ (0 なら訳さない)。流れの初めに読むまで `None`。
-    #[save(8)]
     translation: Option<u32>,
     /// 展開した枠の数。
-    #[save(9)]
     frames: u32,
     /// 詰めのバイトが次の枠の初めにある。
-    #[save(10)]
     pad: bool,
 }
 

@@ -6,7 +6,6 @@ use sake_save::Save;
 
 /// クラスのウィンドウの数。0 は一度も作っていない、n は作ったことがあって n - 1 個が生きている。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Usage(u32);
 
 impl Usage {

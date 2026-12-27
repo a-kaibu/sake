@@ -19,7 +19,6 @@ pub const GRANULE: u32 = 0x1_0000;
 /// let _ = bytes[sake_mem::guest::Va::new(0)];
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct Va(u32);
 
 impl Va {

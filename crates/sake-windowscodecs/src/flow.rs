@@ -41,53 +41,39 @@ pub(super) use readers::{cast_off, outer_position, resets_error, spot, stream_nu
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Flow {
     /// 初期化の前。
-    #[save(1)]
     New,
     /// 番地 `start` からの `size` バイト。
-    #[save(2)]
     Memory {
         /// 始まりの番地。
-        #[save(1)]
         start: u32,
         /// バイト数。
-        #[save(2)]
         size: u32,
         /// 位置 (大きさ以下)。
-        #[save(3)]
         at: Spot<u32>,
     },
     /// 番地のほかの IStream (参照を一つ持つ)。
-    #[save(3)]
-    Over(#[save(1)] u32),
+    Over(u32),
     /// 番地 `under` のほかの IStream (参照を一つ持つ) の、`start` からの `size` バイト。
-    #[save(4)]
     Region {
         /// 元の流れ。
-        #[save(1)]
         under: u32,
         /// 元の流れの中の始まり。
-        #[save(2)]
         start: u64,
         /// バイト数。
-        #[save(3)]
         size: u64,
         /// 位置。
-        #[save(4)]
         at: Spot<u64>,
     },
     /// ファイル (中身は [`Held`])。値は位置。
-    #[save(5)]
-    File(#[save(1)] Spot<u64>),
+    File(Spot<u64>),
 }
 
 /// 開いているファイルと、開いたときに読んだ中身。書き手を許さないので、開いている間は変わらない。
 #[derive(Clone, Debug, Save)]
 pub(super) struct Held {
     /// ファイルの表の鍵。
-    #[save(1)]
     pub key: FileKey,
     /// 中身。
-    #[save(2)]
     pub bytes: Rc<[u8]>,
 }
 
@@ -95,14 +81,11 @@ pub(super) struct Held {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Tap {
     /// IWICStream の中の流れ (番号)。
-    #[save(1)]
-    Inner(#[save(1)] u32),
+    Inner(u32),
     /// ole32 の流れ (番地)。
-    #[save(2)]
-    Outer(#[save(1)] u32),
+    Outer(u32),
     /// ゲームの流れ (番地)。デコーダーを作るときだけ呼ぶので、後の読みは扱わない。
-    #[save(3)]
-    Guest(#[save(1)] u32),
+    Guest(u32),
 }
 
 /// 番号 `number` の流れ。

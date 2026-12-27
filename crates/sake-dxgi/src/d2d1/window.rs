@@ -57,7 +57,7 @@ pub(super) fn create_hwnd_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, prop
     let image = Image::new(pixels, format).ok_or(unsupported(API, D2d1Case::HugeImage))?;
     let device = create(ctx, API, Object::Device(Device::new(this.0, None)))?;
     let bitmap = create(ctx, API, Object::Owned(device, Thing::Bitmap(Bitmap::plain(image, dots))))?;
-    let target = Target::new(this.0, Place::Window { kind, hwnd, lost: false, bitmap, inline: Image::empty() }, (pixels, format), dots);
+    let target = Target::new(this.0, Place::Window { kind, hwnd, lost: false, bitmap }, (pixels, format), dots);
     let addr = create(ctx, API, Object::Owned(device, Thing::Target(Box::new(target))))?;
     release(ctx, (ComObject(bitmap),))?;
     release(ctx, (ComObject(device),))?;

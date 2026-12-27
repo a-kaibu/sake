@@ -15,31 +15,22 @@ use crate::win::Outgoing;
 #[derive(Debug, Save)]
 pub(super) struct State {
     /// 互換層が出し、まだホストへ出していない要求の中身。
-    #[save(1)]
     pub(super) outgoing: BTreeMap<IoId, Outgoing>,
     /// ホストへ出している要求。
-    #[save(2)]
     pub(super) in_flight: BTreeMap<IoId, InFlight>,
     /// 接続から渡され、まだ互換層へ渡していない入力 (届く時刻の順)。
-    #[save(3)]
     pub(super) inputs: VecDeque<(Instant, InputEvent)>,
     /// 互換層が写して、まだホストへ知らせていない画素の数。
-    #[save(4)]
     pub(super) drawn: Drawn,
     /// 実行した命令の数。
-    #[save(5)]
     pub(super) steps: u64,
     /// 実行する命令の数の上限 ([`super::Options::step_limit`])。
-    #[save(6)]
     pub(super) step_limit: u64,
     /// 最後に時計を読んで kome の時刻を進めたときの、実行した命令の数 ([`super::Runtime::advance_when_due`])。
-    #[save(7)]
     pub(super) clock_steps: u64,
     /// 次の出来事を待たずに返した ([`super::Wait::Return`])。次に回すとき、まず時計を進める ([`super::Wait::Sleep`] で待った後と同じ順にする)。
-    #[save(8)]
     pub(super) returned_idle: bool,
     /// ホストへ渡した出力のうち、続いているもの。
-    #[save(9)]
     pub(super) standing: Standing,
 }
 

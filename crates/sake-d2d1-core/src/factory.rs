@@ -46,10 +46,8 @@ impl Ask for NewFactory {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Made {
     /// ポインタの出力先。
-    #[save(1)]
     out: WordOut,
     /// 最後のエラー。
-    #[save(2)]
     error: WinError,
 }
 

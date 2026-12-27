@@ -36,13 +36,10 @@ const PLACING: u32 = 0x0014;
 #[derive(Debug, Save)]
 pub struct Bar {
     /// ボタンと画像の並び。
-    #[save(1)]
     state: Toolbar,
     /// 帯の書体。
-    #[save(2)]
     font: u32,
     /// 書体が WM_SETFONT で渡されたアプリのものか (帯は消さない)。
-    #[save(3, absent = false)]
     lent: bool,
 }
 
@@ -50,17 +47,13 @@ pub struct Bar {
 #[derive(Clone, Copy, Debug, Save)]
 pub enum Stage {
     /// DefWindowProcW の答えを返す。
-    #[save(1)]
     Defaulted,
     /// 親の WM_NOTIFYFORMAT が戻ったので大きさを決める。
-    #[save(2)]
-    Notified(#[save(1)] u32),
+    Notified(u32),
     /// SetWindowPos が戻ったので `answer` を返す。
-    #[save(3)]
-    Placed(#[save(1)] u32),
+    Placed(u32),
     /// CreateToolbarEx の CreateWindowExW が戻った ([`ex::created`])。
-    #[save(4)]
-    Created(#[save(1)] ex::Pending),
+    Created(ex::Pending),
 }
 
 /// user32 の関数 `name` を `args` で呼び、戻ったら `stage`。

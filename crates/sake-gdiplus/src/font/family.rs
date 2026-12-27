@@ -39,10 +39,8 @@ const JAPANESE: u16 = 0x411;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 struct Title {
     /// 言語。
-    #[save(1)]
     language: u16,
     /// 名前。
-    #[save(2)]
     units: Vec<u16>,
 }
 
@@ -50,22 +48,16 @@ struct Title {
 #[derive(Clone, Debug, Save)]
 pub(crate) struct Given {
     /// 言語ごとの名前 (名前表の順、空でない)。
-    #[save(1)]
     titles: Vec<Title>,
     /// 寸法。
-    #[save(2)]
     cells: Cells,
     /// 借りの数。0 にはならない。
-    #[save(3)]
     holds: u32,
     /// 書体のファイル。
-    #[save(4)]
     font: Rc<FontFile>,
     /// ファイルの中の面の番号。
-    #[save(5)]
     index: usize,
     /// ファイルから加えて、まだ寸法を使っていない (初めて使う関数が最後のエラーを 0 にする)。
-    #[save(6)]
     unread: bool,
 }
 
@@ -73,21 +65,17 @@ pub(crate) struct Given {
 #[derive(Clone, Debug, Save)]
 pub(crate) enum Family {
     /// 機械の族。
-    #[save(1)]
-    Machine(#[save(1)] &'static Listed),
+    Machine(&'static Listed),
     /// 渡した書体の族。
-    #[save(2)]
-    Given(#[save(1)] Given),
+    Given(Given),
 }
 
 /// 族の集まり。
 #[derive(Clone, Debug, Default, Save)]
 pub(crate) struct Collection {
     /// 渡した書体の族のポインタ (加えた順)。
-    #[save(1)]
     given: Vec<u32>,
     /// 機械の族も持つか。
-    #[save(2)]
     installed: bool,
 }
 

@@ -7,10 +7,8 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Extent {
     /// 幅。
-    #[save(1)]
     pub width: i32,
     /// 高さ。
-    #[save(2)]
     pub height: i32,
 }
 

@@ -18,7 +18,6 @@ mod proofs;
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Save)]
 pub struct Slot {
     /// 持っている情報 (IErrorInfo を出すオブジェクト)。0 は無し。
-    #[save(1)]
     pub held: u32,
 }
 
@@ -48,7 +47,6 @@ impl Slot {
 
 /// スレッドごとの情報。
 #[derive(Debug, Default, Save)]
-#[save(transparent)]
 pub struct Errors(pub BTreeMap<ThreadId, Slot>);
 
 impl Errors {
@@ -88,20 +86,15 @@ impl Errors {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
 pub enum Step {
     /// 前の情報を Release した。新しい情報を AddRef する。
-    #[save(1)]
     Released {
         /// 新しい情報 (0 は無し)。
-        #[save(1)]
         new: u32,
     },
     /// 情報に QueryInterface を頼んだ。
-    #[save(2)]
     Asked {
         /// 頼んだ情報。
-        #[save(1)]
         object: u32,
         /// GetErrorInfo の出力先。
-        #[save(2)]
         out: u32,
     },
 }

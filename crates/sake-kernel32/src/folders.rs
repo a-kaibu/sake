@@ -151,10 +151,8 @@ pub enum Named {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Chars {
     /// 既定の ANSI コードページのバイト (A 版の関数)。
-    #[save(1)]
     Ansi,
     /// UTF-16 (W 版の関数)。
-    #[save(2)]
     Wide,
 }
 

@@ -34,10 +34,8 @@ const ARM: Real = Real::from_bits(0x3f0d_6288);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Node {
     /// 位置。
-    #[save(1)]
     pub at: Point,
     /// 種類のバイト (`PathPointType`)。
-    #[save(2)]
     pub kind: u8,
 }
 
@@ -45,10 +43,8 @@ pub struct Node {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Path {
     /// 塗りの決まりの番号 (`GpFillMode`)。GdipCreatePath と GdipSetPathFillMode は番号を確かめずに持つ。
-    #[save(1)]
     pub fill: u32,
     /// 点。
-    #[save(2)]
     pub nodes: Vec<Node>,
 }
 

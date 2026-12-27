@@ -10,14 +10,11 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Level {
     /// まだ据えていない (前面でなくても取得できる)。
-    #[save(1)]
     Unset,
     /// DISCL_NONEXCLUSIVE | DISCL_BACKGROUND。
-    #[save(2)]
     Background,
     /// DISCL_NONEXCLUSIVE | DISCL_FOREGROUND とそのウィンドウ。
-    #[save(3)]
-    Foreground(#[save(1)] Hwnd),
+    Foreground(Hwnd),
 }
 
 /// 前面のウィンドウと、装置の協調レベルのウィンドウが活性でなくなった回数。

@@ -45,16 +45,12 @@ pub(crate) use super::kind::plain_edit;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Part {
     /// コントロールの全体。
-    #[save(1)]
     Whole,
     /// Edit の背景。
-    #[save(2)]
     Back,
     /// Edit の文字。
-    #[save(3)]
     Text,
     /// Edit の背景と文字 (選択を解いた描き直し)。
-    #[save(4)]
     Line,
 }
 

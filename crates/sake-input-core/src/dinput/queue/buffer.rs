@@ -8,13 +8,10 @@ use super::*;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Item {
     /// dwOfs。
-    #[save(1)]
     pub offset: u32,
     /// dwData。
-    #[save(2)]
     pub data: u32,
     /// dwTimeStamp と dwSequence。
-    #[save(3)]
     pub stamp: Stamp,
 }
 
@@ -30,11 +27,8 @@ pub struct Read {
 /// 大きさ (DIPROP_BUFFERSIZE) が決まったバッファ。持てる出来事は大きさより一つ少なく、古いものから捨てる。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Buffer {
-    #[save(1)]
     pub(super) size: u32,
-    #[save(2)]
     pub(super) items: Vec<Item>,
-    #[save(3)]
     pub(super) overflow: bool,
 }
 

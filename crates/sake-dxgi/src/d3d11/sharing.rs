@@ -25,16 +25,12 @@ const GONE: u32 = 0x8876_0873;
 #[derive(Clone, Copy, Debug, Save)]
 pub(crate) struct Opened {
     /// 中身を持つ資源。
-    #[save(1)]
     root: Id,
     /// 次元。
-    #[save(2)]
     dimensions: Dimensions,
     /// 番が一つか。
-    #[save(3)]
     single: bool,
     /// 構造の並びのバッファか。
-    #[save(4)]
     structured: bool,
 }
 

@@ -25,9 +25,7 @@ use sake_quartz_core::stream::{Moment, Progress, Stream, Unplayable};
 /// 開いている動画。番号は 1 から。
 #[derive(Debug, Default, Save)]
 pub(super) struct Movies {
-    #[save(1)]
     streams: BTreeMap<u32, Stream>,
-    #[save(2)]
     last: u32,
 }
 

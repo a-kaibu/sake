@@ -7,29 +7,21 @@ use super::*;
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Weight {
     /// 0。
-    #[save(1)]
     Zero,
     /// 1。
-    #[save(2)]
     One,
     /// 元の色か、1 からの残り。
-    #[save(3)]
-    Source(#[save(1)] bool),
+    Source(bool),
     /// 元のアルファか、1 からの残り。
-    #[save(4)]
-    SourceAlpha(#[save(1)] bool),
+    SourceAlpha(bool),
     /// 先のアルファか、1 からの残り。
-    #[save(5)]
-    TargetAlpha(#[save(1)] bool),
+    TargetAlpha(bool),
     /// 先の色か、1 からの残り。
-    #[save(6)]
-    Target(#[save(1)] bool),
+    Target(bool),
     /// 元のアルファと先の残りの小さい方 (アルファは 1)。
-    #[save(7)]
     Saturated,
     /// 渡した係数か、1 からの残り。
-    #[save(8)]
-    Given(#[save(1)] bool),
+    Given(bool),
 }
 
 impl Weight {
@@ -119,19 +111,14 @@ impl Weight {
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Join {
     /// 和。
-    #[save(1)]
     Add,
     /// 元から先を引く。
-    #[save(2)]
     Subtract,
     /// 先から元を引く。
-    #[save(3)]
     Reverse,
     /// 係数の無い、小さい方。
-    #[save(4)]
     Min,
     /// 係数の無い、大きい方。
-    #[save(5)]
     Max,
 }
 
@@ -158,13 +145,10 @@ impl Join {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Mix {
     /// 元の係数。
-    #[save(1)]
     pub source: Weight,
     /// 先の係数。
-    #[save(2)]
     pub target: Weight,
     /// 演算。
-    #[save(3)]
     pub join: Join,
 }
 

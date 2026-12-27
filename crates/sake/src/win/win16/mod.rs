@@ -34,7 +34,6 @@ use crate::end::End;
 #[derive(Debug, Default, Save)]
 pub struct Win16 {
     /// 動いているシステム。
-    #[save(1)]
     system: Option<System>,
 }
 

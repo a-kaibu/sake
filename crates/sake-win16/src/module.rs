@@ -12,13 +12,10 @@ use sake_save::Save;
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Module {
     /// GetModuleHandle が返すハンドル (NE の頭を置いたセグメントのセレクター)。
-    #[save(1)]
     pub handle: u16,
     /// NE の残る名前の表の頭にあるモジュールの名前。
-    #[save(2)]
     pub name: Vec<u8>,
     /// 実行ファイルのパス。
-    #[save(3)]
     pub path: Vec<u8>,
 }
 

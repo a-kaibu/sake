@@ -6,10 +6,8 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Grid {
     /// 1 DIP の画素の数。
-    #[save(1)]
     pub pixels: u32,
     /// 変換の m11・m12・m21・m22・dx・dy。
-    #[save(2)]
     pub matrix: [u32; 6],
 }
 

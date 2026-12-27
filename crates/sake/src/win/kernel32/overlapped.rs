@@ -53,10 +53,8 @@ pub const fn last_error(status: Status) -> Option<WinError> {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Quiet {
     /// すぐに成功した転送を完了ポートへ知らせない。
-    #[save(1)]
     pub port: bool,
     /// ファイルの合図を立てない。
-    #[save(2)]
     pub handle: bool,
 }
 
@@ -64,13 +62,10 @@ pub struct Quiet {
 #[derive(Clone, Copy, Debug, Save)]
 pub struct AsyncFile {
     /// ファイルのハンドルを待つ合図 (開いた時は立っている)。
-    #[save(1)]
     pub signal: ObjectId,
     /// 結んだ完了ポート。
-    #[save(2)]
     pub port: Option<Binding>,
     /// 終わりを知らせない所。
-    #[save(3)]
     pub quiet: Quiet,
 }
 
@@ -78,37 +73,26 @@ pub struct AsyncFile {
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Overlap {
     /// OVERLAPPED の番地。
-    #[save(1)]
     pub overlapped: Va,
     /// 転送量を書く場所 (0 なら書かない)。
-    #[save(2)]
     pub count: Va,
     /// 読み書きするファイル。
-    #[save(3)]
     pub file: FileKey,
     /// 済んだら立てるイベント。
-    #[save(4)]
     pub event: Option<ObjectId>,
     /// 済んだら知らせる完了ポート (イベントの下位のビットが立っていれば知らせない)。
-    #[save(5)]
     pub port: Option<Binding>,
     /// FILE_FLAG_OVERLAPPED のファイルか。
-    #[save(6)]
     pub asynchronous: bool,
     /// 読むか (偽なら書く)。
-    #[save(7)]
     pub reading: bool,
     /// ファイルの中の始まり。
-    #[save(8)]
     pub start: u64,
     /// 読み込む先 (書き込みでは使わない)。
-    #[save(9)]
     pub buffer: Va,
     /// 求めた長さ。
-    #[save(10)]
     pub len: u32,
     /// 記憶域の転送の結果と、転送したバイト数。
-    #[save(11)]
     pub settled: Option<(Status, u32)>,
 }
 

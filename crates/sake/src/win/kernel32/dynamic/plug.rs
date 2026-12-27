@@ -43,21 +43,17 @@ use crate::win::{Answered, Pending, Reply, TlsReason, Whole, Windows, state};
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Search {
     /// 実行ファイルのディレクトリから (旗 0)。
-    #[save(1)]
     Standard,
     /// 実行ファイルのディレクトリの代わりに、読み込む DLL のディレクトリから (LOAD_WITH_ALTERED_SEARCH_PATH と完全な名前)。
-    #[save(2)]
-    Altered(#[save(1)] HostPath),
+    Altered(HostPath),
 }
 
 /// 読み込みか解放の途中。
 #[derive(Debug, Save)]
 pub struct Work {
     /// 呼ばれた関数の名前 (止めるときに使う)。
-    #[save(1)]
     pub api: &'static Api,
     /// 今の段。
-    #[save(2)]
     pub phase: Phase,
 }
 
@@ -65,32 +61,23 @@ pub struct Work {
 #[derive(Debug, Save)]
 pub enum Phase {
     /// ファイルを読んでいる。
-    #[save(1)]
-    Fetch(#[save(1)] Fetch),
+    Fetch(Fetch),
     /// 置いた DLL の DllMain を DLL_PROCESS_ATTACH で呼んでいる。
-    #[save(2)]
     Attach {
         /// 読み込んだ DLL の名前。
-        #[save(1)]
         root: String,
         /// 置いた DLL の名前 (初期化の順)。
-        #[save(2)]
         placed: Vec<String>,
         /// 次に知らせる DLL の番号。
-        #[save(3)]
         next: usize,
     },
     /// 外す DLL の DllMain を DLL_PROCESS_DETACH で呼んでいる。
-    #[save(3)]
     Detach {
         /// 外す DLL の名前 (知らせる順)。
-        #[save(1)]
         dying: Leaving,
         /// 次に知らせる DLL の番号。
-        #[save(2)]
         next: usize,
         /// 外し終えたときの答え。
-        #[save(3)]
         done: Done,
     },
 }
@@ -99,10 +86,8 @@ pub enum Phase {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Done {
     /// 呼び出し元へ返す値。
-    #[save(1)]
     pub value: u32,
     /// 置く最後のエラー (無ければ変えない)。
-    #[save(2)]
     pub error: Option<WinError>,
 }
 
@@ -110,22 +95,16 @@ pub struct Done {
 #[derive(Debug, Save)]
 pub struct Fetch {
     /// 読み込む DLL の名前 (小文字、拡張子つき)。
-    #[save(1)]
     pub root: String,
     /// 依存を探す所。
-    #[save(2)]
     pub search: Search,
     /// 読んだ DLL (名前から)。
-    #[save(3)]
     pub found: BTreeMap<String, Plug>,
     /// まだ探していない依存の名前。
-    #[save(4)]
     pub needs: Vec<String>,
     /// 読んでいる DLL の名前と道筋。
-    #[save(5)]
     pub reading: Option<(String, HostPath)>,
     /// 読んだファイルを断る理由 (読み終えたときに決まる)。
-    #[save(6)]
     pub refused: Option<WinError>,
 }
 
@@ -133,10 +112,8 @@ pub struct Fetch {
 #[derive(Debug, Default, Save)]
 pub struct Loader {
     /// ローダの錠。
-    #[save(1)]
     pub(super) lock: super::lock::Lock,
     /// スレッドごとの、読み込みの続き (入れ子の内側が後ろ)。
-    #[save(2)]
     pub works: BTreeMap<ThreadId, Vec<Work>>,
 }
 

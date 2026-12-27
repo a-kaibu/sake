@@ -48,13 +48,10 @@ const NAME_LIMIT: usize = 0x1_0000;
 #[derive(Debug, Clone, Save)]
 pub(super) struct Handed {
     /// 証明書の入ったメッセージ。
-    #[save(1)]
     message: Vec<u8>,
     /// メッセージの中の番号。
-    #[save(2)]
     at: u32,
     /// 入れ物のハンドル。
-    #[save(3)]
     store: u32,
 }
 

@@ -6,73 +6,49 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Stage {
     /// DialogBoxIndirectParamA が戻った。`block` は枠のひな形、`cookie` は WM_INITDIALOG へ渡した欄。
-    #[save(1)]
     Closed {
-        #[save(1)]
         block: u32,
-        #[save(2)]
         cookie: u32,
         /// phpage の配列の番地。ページが一つのシートの保存は持たない。
-        #[save(3, absent = 0)]
         list: u32,
         /// ページの数。
-        #[save(4, absent = 1)]
         count: u32,
     },
     /// PSN_KILLACTIVE が戻った。
-    #[save(2)]
     Leaving {
-        #[save(1)]
         closing: Closing,
     },
     /// PSN_APPLY が戻った。
-    #[save(3)]
     Applying {
-        #[save(1)]
         closing: Closing,
         /// 知らせたページの番号。
-        #[save(2, absent = 0)]
         index: u32,
     },
     /// 適用の後の知らせ (-211) が戻った。
-    #[save(4)]
     Applied {
-        #[save(1)]
         closing: Closing,
         /// 知らせたページの番号。
-        #[save(2, absent = 0)]
         index: u32,
     },
     /// sakeuser32 の FinishDialog が戻った。
-    #[save(5)]
     Ended,
     /// 閉じたシートのページの PSPCB_RELEASE が戻った。`result` は DialogBoxIndirectParamA の答え。
-    #[save(6)]
     Releasing {
-        #[save(1)]
         page: u32,
-        #[save(2)]
         result: u32,
         /// phpage の配列の番地。
-        #[save(3, absent = 0)]
         list: u32,
         /// まだ解いていない前の方のページの数。
-        #[save(4, absent = 0)]
         left: u32,
     },
     /// PSN_QUERYCANCEL が戻った。
-    #[save(7)]
     Cancelling {
-        #[save(1)]
         closing: Closing,
     },
     /// PSN_RESET が戻った。
-    #[save(8)]
     Reset {
-        #[save(1)]
         closing: Closing,
         /// 知らせたページの番号。
-        #[save(2, absent = 0)]
         index: u32,
     },
 }
