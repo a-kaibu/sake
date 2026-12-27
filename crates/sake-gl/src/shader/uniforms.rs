@@ -65,11 +65,10 @@ impl Put {
     pub fn needed(&self) -> u32 {
         let each = match self.shape {
             // 一組の小数は 4 個まで。
-            Shape::Floats(1) => 1,
+            Shape::Floats(1) | Shape::Integers => 1,
             Shape::Floats(2) => 2,
             Shape::Floats(3) => 3,
             Shape::Floats(_) => 4,
-            Shape::Integers => 1,
             Shape::Matrix { order, .. } => u32::from(order).saturating_mul(u32::from(order)),
         };
         let groups = if self.location == -1 { 0 } else { self.count.clamp(0, MOST).unsigned_abs() };
