@@ -4,10 +4,6 @@
 //! DEFAULT の動的でないテクスチャは Lock できない。
 
 pub(super) use sake_d3d9_core::d3d8::update::Layout;
-mod lock;
-
-pub(super) use self::lock::{lock_texture, unlock_texture, lock_cube, unlock_cube, add_dirty_rect, add_dirty_cube};
-
 use sake_save::Save;
 use sake::win::args::{ComObject, D3dFormat, D3dPool, Flags, Index, Number, ValueType};
 use sake_ordered::BTreeMap;
@@ -15,7 +11,7 @@ use sake_ordered::BTreeMap;
 use super::adapter::TABLES;
 use sake_d3d9_core::d3d8::adapter::{Wanted};
 use sake_d3d9_core::d3d8::texture::{Form, Mips, Offsets, Subresource, USAGE_DYNAMIC};
-use super::image::{Area, Image, Lock, POOL_DEFAULT, POOL_MANAGED, POOL_SCRATCH, POOL_SYSTEMMEM, Place, Shape, Spot, Span, USAGE_RENDERTARGET, lock_spot, packing, put_words, read_span, unlock_spot};
+use super::image::{Area, Image, POOL_DEFAULT, POOL_MANAGED, POOL_SCRATCH, POOL_SYSTEMMEM, Place, Shape, USAGE_RENDERTARGET, packing, put_words};
 use super::object::{Kind, Level, new_object, retain};
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
@@ -65,23 +61,6 @@ impl Texture {
     /// - 後: 種類と段の数 @test(sake::guests d3d8init::the_default_host_matches_windows)
     const fn mips(&self) -> Mips {
         Mips { layout: self.layout, levels: self.levels }
-    }
-
-    /// 段 `index` の範囲 `span` を書き換えた所に足す。
-    ///
-    /// # 契約
-    /// - 後: SYSTEMMEM のテクスチャの (立方体なら面ごとの) 初めの段なら、範囲の段の中の部分を足した。他は何も変えない @test(sake::guests d3d8lock::the_default_host_matches_windows) @test(sake::guests d3d8reset::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, usize, &Span))]
-    pub(super) fn touch(&mut self, index: usize, span: &Span) {
-        let Some(shape) = self.first().filter(|shape| shape.pool == POOL_SYSTEMMEM) else {
-            return;
-        };
-        let mips = self.mips();
-        for (face, dirty) in (0..).zip(self.dirty.iter_mut()) {
-            if let (true, Some(part)) = (mips.index(Subresource { face, level: 0 }) == Some(index), span.within(shape)) {
-                dirty.add(shape.area(), part);
-            }
-        }
     }
 }
 

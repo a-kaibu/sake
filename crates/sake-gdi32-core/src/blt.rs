@@ -1,6 +1,7 @@
 //! 画素の転送: 転送元の画素を転送先の形式にして読み、ROP で書く。
 
 mod conversion;
+mod gradient;
 #[cfg(kani)]
 mod proofs;
 mod replace;
@@ -9,6 +10,7 @@ mod source;
 mod tests;
 
 pub use conversion::Conversion;
+pub use gradient::{Figures, Gradient};
 pub use replace::{replace, replace_color_device};
 pub use source::{mix_of, source_pixels};
 

@@ -9,7 +9,7 @@ use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_kernel32_core::sessions::Clock;
 use sake_save::Save;
 use sake_user32::desk::Desk;
-use sake_wtsapi32_core::ask::{Block, Release};
+use sake_wtsapi32_core::ask::Block;
 use sake_wtsapi32_core::server::{Close, Enumerate, Free, Open, Query, Querying, Servers, Serving};
 use sake_wtsapi32_core::session::{self, Notifying, Registrations};
 use std::fmt::Debug;
@@ -80,17 +80,6 @@ impl Carry<Wtsapi32> for Block {
     }
 
     fn received(_: Arrived<'_>) -> Result<Option<u32>, End> {
-        immediate()
-    }
-}
-
-impl Carry<Wtsapi32> for Release {
-    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Wtsapi32>, keep: Keep<N>) -> Result<Carried<bool, N>, End> {
-        let freed = ctx.heap_free(self.block);
-        Ok(Carried::Now(freed, keep))
-    }
-
-    fn received(_: Arrived<'_>) -> Result<bool, End> {
         immediate()
     }
 }
