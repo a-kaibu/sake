@@ -174,7 +174,7 @@ fn put(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, settled: &S
     remember(ctx, handle, settled.scroll, settled.style)?;
     let mut steps = if settled.style == style { Vec::new() } else {
         let mut steps = super::menu::set::frame_steps(ctx, handle, super::menu::set::MENU_REFRAME)?;
-        steps.push(Step::AskIcons(handle));
+        steps.extend((settled.style & WS_CHILD == 0).then_some(Step::AskIcons(handle)));
         steps
     };
     if let Some(error) = settled.error {
@@ -304,10 +304,7 @@ fn set_scroll_range(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, min, max, _): (Hwnd
     let Some(range) = (Range { min, max, ..old }).fitted() else { return ctx.fail(WinError::INVALID_SCROLLBAR_RANGE, FALSE) };
     let mut settled = scroll.settle(How::Range, side, range, style).map_err(|case| unsupported(API, refused(case)))?;
     if style & WS_CHILD != 0 {
-        // 隠れた子は、バーの出し入れの無い置き方だけを測った: 題名の欄は描き直さない (guest/childframe.golden)。
-        if settled.style != style {
-            return Err(unsupported(API, User32Case::ScrollOtherWindow));
-        }
+        // 子には題名の欄が無いので描き直さない (guest/childframe.golden)。
         settled = Settled { draws: 0, ..settled };
     }
     put(ctx, API, hwnd, &settled, false, Done::Value(TRUE))

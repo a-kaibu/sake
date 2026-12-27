@@ -151,8 +151,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &dynamic::APIS,
     &enumres::APIS,
     &environ::APIS,
-    &environ::expand::APIS,
-    &environ::wide::APIS,
     &event::APIS,
     &exception::APIS,
     &fiber::APIS,

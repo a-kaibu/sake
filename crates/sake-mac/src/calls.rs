@@ -29,9 +29,6 @@ const BSD: u32 = 2 << 24;
 const NUMBER: u32 = 0xFF_FFFF;
 /// 引数で番号を渡すシステムコール (syscall)。
 const INDIRECT: u32 = 0;
-/// kill(2) と SIGABRT の番号。
-const KILL: u32 = 37;
-const ABORT: i32 = 6;
 /// mmap の番号。引数が六つあるのはこれだけ。
 const MAP: u32 = 197;
 /// 一度に読み書きできる長さの上限。超えれば EINVAL。
@@ -62,6 +59,7 @@ pub const ERROR: u32 = 2;
 
 mod messaging;
 mod poll;
+mod signal;
 mod socket;
 mod stdio;
 mod xmm;
@@ -130,8 +128,8 @@ pub enum Outcome {
     Continue,
     /// プロセスが終わる。値は終了コード。
     Exit(u8),
-    /// プロセスが自分へ SIGABRT を送った。
-    Abort,
+    /// プロセスがシグナルで終わる。
+    Signaled(Signal),
     /// 標準入力に何も届いていない。何も変えていないので、届いてから同じ呼び出しを行う。
     Wait,
 }
@@ -145,6 +143,8 @@ enum Stop {
     Errno(u8),
     /// 確かめていない使い方。
     Unmeasured(Case),
+    /// プロセスがシグナルで終わる。
+    Signaled(Signal),
     /// 実行を止める。
     End(End),
 }
@@ -340,14 +340,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             let [code, ..] = arguments[0].to_le_bytes();
             return Ok(Outcome::Exit(code));
         }
-        if number == KILL {
-            let [pid, signal, ..] = arguments;
-            // (確かめたのは、自分へ SIGABRT を送る形だけ)
-            if int(pid) == self.files.process().0.cast_signed() && int(signal) == ABORT {
-                return Ok(Outcome::Abort);
-            }
-            return Err(End::Unsupported(Unsupported::Use(number, Case::Signal)));
-        }
         self.files.set_now(stamp(self.host.wall()));
         self.memory.settle(self.files)?;
         let answer = self.answer(number, arguments);
@@ -357,6 +349,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Ok((first, second)) => (0, first, second),
             // (失敗は RDX を変えない)
             Err(Stop::Wait) => return Ok(Outcome::Wait),
+            Err(Stop::Signaled(signal)) => return Ok(Outcome::Signaled(signal)),
             Err(Stop::Errno(error)) => (Flags::CF, u64::from(error), cpu.reg(Reg::Rdx)),
             Err(Stop::Unmeasured(case)) => return Err(End::Unsupported(Unsupported::Use(number, case))),
             Err(Stop::End(end)) => return Err(end),
@@ -396,6 +389,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             24 | 25 => Ok((self.files.identity().user.into(), 0)),
             43 | 47 => Ok((self.files.identity().group.into(), 0)),
             33 => self.named(a, |files, path| files.may(path, mode(b) & 7)),
+            37 => self.kill(int(a), int(b)),
             41 => Ok(signed(self.files.duplicate(int(a), 0.., false)?.into())),
             42 => {
                 let (read, write) = self.files.pipe()?;

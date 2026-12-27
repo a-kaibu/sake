@@ -1,8 +1,9 @@
 //! 開いたものの表が合っているかを確かめる。
 
-use super::{Descriptors, Table, Target};
 use crate::{Answer, Failure};
 use crate::tree::NodeId;
+
+use super::{Descriptors, Table, Target};
 impl Table {
     /// `others` の他のプロセスの記述子も合わせて、表が互いに合っているかを確かめ、木の中の使っているものを返す。
     pub(crate) fn audit(&self, others: &[&Descriptors]) -> Answer<Vec<NodeId>> {

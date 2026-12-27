@@ -1,4 +1,8 @@
+mod applications;
+mod profiles;
+
 use proptest::prelude::*;
+
 
 use crate::incoming::xmp;
 use super::super::fake::Fake;
@@ -107,91 +111,6 @@ fn failures_follow_windows() {
     }
 }
 
-/// 名乗りが `name` で中身が `body` の APP1 を持つ、走査の見出しまでの JPEG。
-fn with_app1(name: &[u8], body: &[u8]) -> Vec<u8> {
-    let mut data = vec![0xff, 0xd8, 0xff, 0xe1];
-    data.extend_from_slice(&u16::try_from(name.len().saturating_add(body.len()).saturating_add(2)).unwrap().to_be_bytes());
-    data.extend_from_slice(name);
-    data.extend_from_slice(body);
-    data.extend_from_slice(&[0xff, 0xda, 0, 2]);
-    data
-}
-
-#[test]
-fn an_exif_segment_is_read_by_its_plan() {
-    // 項目の無い IFD。
-    let data = with_app1(b"Exif\0\0", b"II*\0\x08\0\0\0\0\0\0\0\0\0");
-    let end = data.len();
-    let (trace, done) = run(&data, None);
-    let items = pieces(end, &[(4, 2), (2, 24), (6, 6), (12, 8), (20, 2), (22, 4), (20, 2), (22, 4)]);
-    assert!(trace.ends_with(&format!("s1:0 {items} s0:{end}n")), "{trace}");
-    assert_eq!(done, Marked::Done);
-    // TIFF の中身が無ければ、四つ目の項目は読まず、読み手を終える戻りの後で断る。
-    let data = with_app1(b"Exif\0\0", b"");
-    let end = data.len();
-    let (trace, done) = run(&data, None);
-    let items = pieces(end, &[(4, 2), (2, 10), (6, 6)]);
-    assert!(trace.ends_with(&format!("s1:0 {items} s1:0 s0:{end}n s0:{end}n")), "{trace}");
-    assert_eq!(done, Marked::Failed(0x8898_2f72));
-}
-
-#[test]
-fn failures_in_photoshop_fields_are_passed_over() {
-    // 解像度の項目 (中身 16 バイト) 一つの Photoshop の塊。
-    let mut data = vec![0xff, 0xd8, 0xff, 0xed, 0, 44];
-    data.extend_from_slice(b"Photoshop 3.0\x008BIM\x03\xed\0\0\0\0\0\x10");
-    data.extend_from_slice(&[7; 16]);
-    data.extend_from_slice(&[0xff, 0xda, 0, 2]);
-    let (whole, done) = run(&data, None);
-    assert_eq!(done, Marked::Done);
-    let calls = whole.split(' ').count();
-    // 失敗は、欄の読みより前の呼び出しと読み手を終える戻りだけが断りになる。
-    let refused: Vec<bool> = (0..calls).map(|fail| matches!(run(&data, Some(fail)).1, Marked::Failed(_))).collect();
-    let passed = refused.iter().filter(|&&refused| !refused).count();
-    assert!(passed > 30, "{passed}: {refused:?}");
-    assert_eq!(refused.last(), Some(&true));
-}
-
-#[test]
-fn an_xmp_segment_is_read_twice() {
-    let packet = b"<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\"/></rdf:RDF>";
-    let data = with_app1(b"http://ns.adobe.com/xap/1.0/\0", packet);
-    let end = data.len();
-    let (trace, done) = run(&data, None);
-    let items = pieces(end, &[(4, 2), (2, 33), (35, 76), (35, u32::try_from(packet.len()).unwrap())]);
-    assert!(trace.ends_with(&format!("s1:0 {items} s1:0 s0:{end}n s0:{end}n")), "{trace}");
-    assert_eq!(done, Marked::Done);
-}
-
-#[test]
-fn a_long_xmp_packet_is_read_in_two_parts() {
-    let mut packet = b"<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"/>".to_vec();
-    packet.resize(5000, b' ');
-    let data = with_app1(b"http://ns.adobe.com/xap/1.0/\0", &packet);
-    let end = data.len();
-    let (trace, done) = run(&data, None);
-    let items = pieces(end, &[(4, 2), (2, 33), (35, 76), (35, 4092), (4127, 908)]);
-    assert!(trace.ends_with(&format!("s1:0 {items} s1:0 s0:{end}n s0:{end}n")), "{trace}");
-    assert_eq!(done, Marked::Done);
-}
-
-#[test]
-fn a_broken_xmp_segment_is_refused_after_its_reads() {
-    let data = with_app1(b"http://ns.adobe.com/xap/1.0/\0", b"<a></b>");
-    let end = data.len();
-    let (trace, done) = run(&data, None);
-    let items = pieces(end, &[(4, 2), (2, 33), (35, 7), (35, 7), (35, 7)]);
-    assert!(trace.contains(&format!("{items} s1:0 s0:{end}n")), "{trace}");
-    assert_eq!(done, Marked::Failed(xmp::INVALID));
-    // 根が違うと、開くときと同じ順に読んでから断る。
-    let data = with_app1(b"http://ns.adobe.com/xap/1.0/\0", b"<abcde/>");
-    let end = data.len();
-    let (trace, done) = run(&data, None);
-    let items = pieces(end, &[(4, 2), (2, 33), (35, 8), (35, 8)]);
-    assert!(trace.contains(&format!("{items} s1:0 s0:{end}n")), "{trace}");
-    assert_eq!(done, Marked::Failed(xmp::BAD_HEADER));
-}
-
 #[test]
 fn other_segments_are_not_measured() {
     for data in [
@@ -251,82 +170,6 @@ fn an_app14_segment_reads_the_header_again() {
     // 読み直しの移動と読みの失敗は測っていない。
     for fail in [3, 4] {
         assert_eq!(run(&data, Some(fail)).1, Marked::Unmeasured, "{fail}");
-    }
-}
-
-/// 印 `marker` で中身が 12 バイトの塊だけを持つ JPEG。
-fn only(marker: u8) -> Vec<u8> {
-    let mut data = vec![0xff, 0xd8, 0xff, marker, 0, 14];
-    data.extend_from_slice(b"Other\0\0\0\0\0\0\0");
-    data.extend_from_slice(&[0xff, 0xda, 0, 2]);
-    data
-}
-
-#[test]
-fn app2_and_app13_are_read_as_they_are_passed() {
-    for (marker, probe, calls) in [(0xe2, "s1:0 s1:0 s0:4 r2 s0:22n s0:2n r16 s0:22n", 8), (0xed, "s1:0 s0:6n r10 s0:22n", 4)] {
-        let data = only(marker);
-        let (trace, done) = run(&data, None);
-        let start = format!("s0:0 r22 s1:0 {probe} s1:0 s1:0 s0:4 r2 s0:22n s1:0 s0:2n r16 ");
-        assert!(trace.starts_with(&start), "{marker}: {trace}");
-        assert_eq!(done, Marked::Done);
-        // 先の読みの失敗は測っていない (移動と読み戻しの失敗も同じ)。
-        for fail in (0..calls).map(|call| 3_usize.saturating_add(call)) {
-            assert_eq!(run(&data, Some(fail)).1, Marked::Unmeasured, "{marker} {fail}");
-        }
-    }
-    assert_eq!(Segment { at: 2, len: 14, jfif: None, unknown: true, probe: None, profile: false, later: Vec::new(), exif: None, photoshop: None, xmp: None, reading: None }.probed(0, 0), None);
-    let (mut markers, _) = Markers::new(&found(&only(0xed), 0)).unwrap();
-    // 10 バイトに満たない先の読みは測っていない。
-    let cut = only(0xed);
-    let mut stream = Fake::new(&cut[..12]);
-    let mut ask = Ask::Go { at: 0 };
-    let done = loop {
-        match markers.step(&stream.answer(&ask)) {
-            Marked::Ask(next) => ask = next,
-            done @ (Marked::Done | Marked::Failed(_) | Marked::Unmeasured) => break done,
-        }
-    };
-    assert_eq!(done, Marked::Unmeasured);
-}
-
-#[test]
-fn a_single_icc_segment_is_read_like_any_app2() {
-    let mut data = only(0xe2);
-    let other = run(&data, None).0;
-    data[6..18].copy_from_slice(b"ICC_PROFILE\0");
-    assert_eq!(run(&data, None), (other, Marked::Done));
-}
-
-/// 番号と総数が `numbers` の、中身の無い ICC の塊を並べた JPEG。
-fn profiles(numbers: &[[u8; 2]]) -> Vec<u8> {
-    let mut data = vec![0xff, 0xd8];
-    for pair in numbers {
-        data.extend_from_slice(&[0xff, 0xe2, 0, 16]);
-        data.extend_from_slice(b"ICC_PROFILE\0");
-        data.extend_from_slice(pair);
-    }
-    data.extend_from_slice(&[0xff, 0xda, 0, 2]);
-    data
-}
-
-#[test]
-fn split_profiles_are_read_by_one_reader() {
-    // 塊は 2 と 20 の位置で、長さは 18 バイト。長さの語を二つ、先頭から 33 バイト (18 と 15)、全体を二つの順。
-    let data = profiles(&[[1, 2], [2, 2]]);
-    let (trace, done) = run(&data, None);
-    let reader = "s1:0 s1:0 s0:4 r2 s0:42n s1:0 s0:22 r2 s0:42n s1:0 s0:2n r18 s0:20n r15 s0:42n s1:0 s0:2n r18 s0:20n r18 s0:42n s0:42n";
-    assert!(trace.ends_with(reader), "{trace}");
-    assert_eq!(done, Marked::Done);
-    // 二つ目の範囲の移動と読みの失敗は測っていない。
-    let calls = trace.split(' ').count();
-    let unmeasured = (0..calls).filter(|fail| run(&data, Some(*fail)).1 == Marked::Unmeasured).count();
-    assert!(unmeasured > 0);
-    // 全て 1/1 の塊は、それぞれの読み手が読む。
-    let apart = run(&profiles(&[[1, 1], [1, 1]]), None).0;
-    assert!(apart.contains("s0:4 r2 ") && apart.contains("s0:22 r2 s0:42n s1:0 s0:20n r18 s0:42n"), "{apart}");
-    for numbers in [[[1, 2], [1, 2]], [[1, 1], [2, 1]]] {
-        assert!(Markers::new(&found(&profiles(&numbers), 0)).is_none(), "{numbers:?}");
     }
 }
 
