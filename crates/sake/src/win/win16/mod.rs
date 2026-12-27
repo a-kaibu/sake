@@ -12,7 +12,8 @@
 
 use sake_save::Save;
 
-use kome::ThreadId;
+use kome::{Resource, ThreadId};
+use sake_win16::names::Names;
 use sake_cpu::segmented::SegCpu;
 use sake_cpu::segmented::exec::{FarGate, Stop};
 use sake_win16::selector::Descriptor;
@@ -104,6 +105,30 @@ impl Windows {
     #[must_use]
     pub const fn sixteen_bit(&self) -> bool {
         self.win16.system.is_some()
+    }
+
+    /// 16 ビットのプログラムがコントロールに渡したハンドルの番号 `value` の 32 ビットの値。32 ビットのプログラムならそのまま。
+    ///
+    /// # 契約
+    /// - 後: 16 ビットのプログラムなら番号の指すハンドル @test(sake::win16icon a_sixteen_bit_program_swaps_a_static_icon)
+    #[must_use]
+    pub fn widened_handle(&self, value: u32) -> u32 {
+        match &self.win16.system {
+            Some(system) => system.wide_handle(value),
+            None => value,
+        }
+    }
+
+    /// コントロールが返すハンドル `value` の、呼んだプログラムの幅の形。
+    ///
+    /// # 契約
+    /// - 拒む: 16 ビットの番号が尽きたら `End`
+    /// - 後: 16 ビットのプログラムなら番号、32 ビットならそのまま @test(sake::win16icon a_sixteen_bit_program_swaps_a_static_icon)
+    pub fn narrowed_handle(&mut self, value: u32) -> Result<u32, End> {
+        match &mut self.win16.system {
+            Some(system) => system.handles.narrow(value).map(u32::from).ok_or(End::Limit(Resource::HostMemory)),
+            None => Ok(value),
+        }
     }
 
     /// スレッド `thread` が 16 ビットの形で走るときの、CPU の状態と API の入口のセグメント。

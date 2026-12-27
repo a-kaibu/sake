@@ -107,14 +107,22 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// この種類のコントロールの手続きが受ける番号 `message`。`sixteen` は 16 ビットのプログラムで、ボタンの番号は `WM_USER` から。
+    /// この種類のコントロールの手続きが受ける番号 `message`。`sixteen` は 16 ビットのプログラムで、ボタンの番号とアイコンの Static の番号は `WM_USER` から。
     ///
     /// # 契約
-    /// - 後: 16 ビットのプログラムの押せるコントロールは 32 ビットの番号、他はそのまま @test(sake_user32_core::wow::tests::buttons)
+    /// - 後: 16 ビットのプログラムの押せるコントロールとアイコンの Static は 32 ビットの番号、他はそのまま @test(sake_user32_core::wow::tests::buttons)
     #[must_use]
     #[flux_rs::spec(fn(&Self, bool, MessageNumber) -> MessageNumber)]
     pub(super) const fn numbered(&self, sixteen: bool, message: MessageNumber) -> MessageNumber {
-        if sixteen && self.presses() { MessageNumber(sake_user32_core::wow::button_number(message.0)) } else { message }
+        if !sixteen {
+            message
+        } else if matches!(self, Self::IconStatic { .. }) {
+            MessageNumber(sake_user32_core::wow::icon_number(message.0))
+        } else if self.presses() {
+            MessageNumber(sake_user32_core::wow::button_number(message.0))
+        } else {
+            message
+        }
     }
 
     /// 様式 `style` の、見えるコントロールのマウスのメッセージの受け方 (Windows 実機 guest/ctlinput.golden の over.text・over.check、
