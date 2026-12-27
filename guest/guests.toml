@@ -14212,6 +14212,20 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dispex"
+about = "画面の設定の W 版と Ex 版の答えを読むゲスト (`guest/dispex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64dispex"
+about = "dispex を x64 で動かすゲスト (`guest/x64dispex.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
+
+[[guest]]
 name = "userask"
 about = "状態を尋ねる user32 の関数の答えを読むゲスト (`guest/userask.c`)。"
 golden = true
