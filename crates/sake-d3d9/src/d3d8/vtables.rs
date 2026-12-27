@@ -8,10 +8,10 @@ mod device;
 pub use self::device::{IDIRECT3DDEVICE8};
 
 use sake_d3d9_core::common::reclaim::Releasing;
-use sake_d3d9_core::d3d8::{blocks, bound, lock, targets};
+use sake_d3d9_core::d3d8::{blocks, bound, lock, surfaces, targets};
 use super::buffer::{create_index_buffer, create_vertex_buffer};
 use sake_d3d9_core::d3d8::{buffer, query};
-use super::chain::{create_additional_swap_chain, get_back_buffer, get_chain_back_buffer, present, present_chain};
+use super::chain::{create_additional_swap_chain, present, present_chain};
 use super::clear::clear;
 use super::copy::copy_rects;
 use super::cursor::{get_front_buffer, set_cursor_position, set_cursor_properties, show_cursor};
@@ -33,7 +33,7 @@ use super::resource::resourcing;
 use sake_d3d9_core::d3d8::resource;
 use sake_d3d9_core::d3d8::shader;
 use super::surface::{create_depth_stencil_surface, create_image_surface, create_render_target};
-use super::texture::{create_cube_texture, create_texture, create_volume_texture, get_cube_map_surface, get_surface_level};
+use super::texture::{create_cube_texture, create_texture, create_volume_texture};
 use super::update::update_texture;
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
@@ -71,7 +71,7 @@ pub static IDIRECT3DSWAPCHAIN8: Interface = Interface {
         Slot::Api(api!(D3d8, "IDirect3DSwapChain8::AddRef", pure(resourcing) held::add_ref::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DSwapChain8::Release", release)),
         Slot::Api(api!(D3d8, "IDirect3DSwapChain8::Present", present_chain)),
-        Slot::Api(api!(D3d8, "IDirect3DSwapChain8::GetBackBuffer", get_chain_back_buffer)),
+        Slot::Api(api!(D3d8, "IDirect3DSwapChain8::GetBackBuffer", pure(resourcing) surfaces::get_chain_back_buffer::<Kind>)),
     ],
 };
 
@@ -95,7 +95,7 @@ pub static IDIRECT3DTEXTURE8: Interface = Interface {
         Slot::Api(api!(D3d8, "IDirect3DTexture8::GetLOD", pure(resourcing) query::get_lod::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DTexture8::GetLevelCount", pure(resourcing) query::get_level_count::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DTexture8::GetLevelDesc", pure(resourcing) query::get_level_desc::<Kind>)),
-        Slot::Api(api!(D3d8, "IDirect3DTexture8::GetSurfaceLevel", get_surface_level)),
+        Slot::Api(api!(D3d8, "IDirect3DTexture8::GetSurfaceLevel", step(resourcing) surfaces::GetSurface<Kind, surfaces::ByLevel>)),
         Slot::Api(api!(D3d8, "IDirect3DTexture8::LockRect", pure(resourcing) lock::lock_texture::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DTexture8::UnlockRect", pure(resourcing) lock::unlock_texture::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DTexture8::AddDirtyRect", pure(resourcing) lock::add_dirty_rect::<Kind>)),
@@ -122,7 +122,7 @@ pub static IDIRECT3DVOLUMETEXTURE8: Interface = Interface {
         Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::GetLOD", pure(resourcing) query::get_lod::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::GetLevelCount", pure(resourcing) query::get_level_count::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::GetLevelDesc", pure(resourcing) query::get_level_desc::<Kind>)),
-        Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::GetVolumeLevel", get_surface_level)),
+        Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::GetVolumeLevel", step(resourcing) surfaces::GetSurface<Kind, surfaces::ByLevel>)),
         Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::LockBox", pure(resourcing) lock::lock_texture::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::UnlockBox", pure(resourcing) lock::unlock_texture::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::AddDirtyBox", pure(resourcing) lock::add_dirty_rect::<Kind>)),
@@ -149,7 +149,7 @@ pub static IDIRECT3DCUBETEXTURE8: Interface = Interface {
         Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::GetLOD", pure(resourcing) query::get_lod::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::GetLevelCount", pure(resourcing) query::get_level_count::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::GetLevelDesc", pure(resourcing) query::get_level_desc::<Kind>)),
-        Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::GetCubeMapSurface", get_cube_map_surface)),
+        Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::GetCubeMapSurface", step(resourcing) surfaces::GetSurface<Kind, surfaces::ByFace>)),
         Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::LockRect", pure(resourcing) lock::lock_cube::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::UnlockRect", pure(resourcing) lock::unlock_cube::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::AddDirtyRect", pure(resourcing) lock::add_dirty_cube::<Kind>)),

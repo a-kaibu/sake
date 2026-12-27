@@ -23,6 +23,7 @@ mod process;
 mod vertex_shading;
 #[cfg(kani)]
 mod proofs;
+mod made;
 mod reclaim;
 mod reset;
 mod resource;
