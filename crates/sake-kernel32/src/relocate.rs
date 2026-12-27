@@ -8,6 +8,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake::win::portable::CodeAt;
 use sake::svc::attributes::{Attributes, Marks};
 use sake::win::kernel32::{needs, Kernel32, notify};
 use sake_advapi32_core::inherit::Node;
@@ -40,7 +41,7 @@ pub static APIS: [Api; 8] = [
     api!(Kernel32, "MoveFileExA", move_file_ex_a),
     api!(Kernel32, "MoveFileExW", portable move_file_ex_w),
     api!(Kernel32, "MoveFileWithProgressA", move_file_with_progress_a),
-    api!(Kernel32, "MoveFileWithProgressW", move_file_with_progress_w),
+    api!(Kernel32, "MoveFileWithProgressW", portable move_file_with_progress_w),
     api!(Kernel32, "CopyFileA", copy_file_a),
     api!(Kernel32, "CopyFileW", portable copy_file_w),
 ];
@@ -242,8 +243,8 @@ fn move_file_with_progress_a(ctx: &mut Ctx<'_, '_, Kernel32>, (from, to, _progre
 /// - 拒む: MoveFileExW と同じ
 /// - 後: MoveFileWithProgressA と同じ (名前は UTF-16) @test(sake::guests moveprogress::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — `move_file_ex` の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, Va, Flags)) -> Result<Reply, End>)]
-fn move_file_with_progress_w(ctx: &mut Ctx<'_, '_, Kernel32>, (from, to, _progress, _data, flags): (Va, Va, Va, Va, Flags)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, CodeAt, Va, Flags)) -> Result<Reply, End>)]
+fn move_file_with_progress_w(ctx: &mut Ctx<'_, '_, Kernel32>, (from, to, _progress, _data, flags): (Va, Va, CodeAt, Va, Flags)) -> Result<Reply, End> {
     move_file_ex(ctx, "MoveFileWithProgressW", Chars::Wide, (from, to, flags))
 }
 
