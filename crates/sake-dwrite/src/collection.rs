@@ -5,23 +5,19 @@ use super::api::{answered, created, made, works};
 use super::cases::DwriteCase;
 use super::factory::begun;
 use super::first::Work;
-use super::fonts::{self, Collections, FamilyRow, JAPANESE, Look, WESTERN};
-use super::held::{dropped, face_at, factory_mut, kind_at, referenced};
+use super::fonts::{Collections, FamilyRow, JAPANESE, Look, WESTERN};
+use super::held::{factory_mut, kind_at, referenced};
 use super::object::{Asked, Face, Home, Kind, Model};
 use super::Dwrite;
 use sake::end::End;
-use sake::guest::Va;
 use sake::run::CodePage;
 use sake::win::Reply;
 use sake::win::api::unsupported;
-use sake::win::args::{Bool32, ComObject, EnumNumber, Index};
+use sake::win::args::{Bool32, ComObject, EnumNumber};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::step::Guest;
 use sake_dwrite_core::collections::{Fonts, Table, model_of, rows};
-
-/// E_FAIL: 並びの外の番号。
-pub(super) const E_FAIL: u32 = 0x8000_4005;
 
 /// 集まり `this` の家族の並び。
 ///
@@ -44,7 +40,7 @@ pub(super) fn usual_families(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, facto
 }
 
 /// ANSI コードページ `page` の機械の書体の集まり。
-const fn machine(page: CodePage) -> &'static Collections {
+pub(super) const fn machine(page: CodePage) -> &'static Collections {
     match page {
         CodePage::Western => &WESTERN,
         CodePage::Japanese => &JAPANESE,
@@ -183,32 +179,6 @@ pub(super) fn family_made(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this
     created(ctx, Face::Main, Kind::Family { collection: this, row })
 }
 
-/// IDWriteFontCollection::GetFontFamily。
-///
-/// # 契約
-/// - 拒む: 集まりでないポインタなら `End`。書けない出力先なら access violation
-/// - 後: まず出力先を NULL にする。並びの中の番号なら新しい家族を書いて S_OK、外なら E_FAIL。最後のエラーは変えない @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, WordOut)) -> Result<Reply, End>)]
-pub(super) fn get_font_family(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out): (ComObject, Index, WordOut)) -> Result<Reply, End> {
-    const API: &str = "IDWriteFontCollection::GetFontFamily";
-    let rows = families(ctx, API, this.0)?;
-    if let Err(reply) = ctx.write_or_raise(out.at(), &out.encoded(0))? {
-        return Ok(reply);
-    }
-    let Some(row) = at(rows, index.0) else { return Ok(Reply::Return(E_FAIL)) };
-    let family = family_made(ctx, API, this.0, row)?;
-    answered(ctx, out, family)
-}
-
-/// 並び `rows` の `index` 番目。
-///
-/// # 契約
-/// - 拒む: 並びの外なら `None`
-/// - 後: その番号の要素 @kani(dwrite_row_index) @test(sake::guests dwobj::the_default_host_matches_windows)
-pub(super) fn at<T>(rows: &[T], index: u32) -> Option<&T> {
-    rows.get(usize::try_from(index).ok()?)
-}
-
 /// 家族 `home` の書体 `look` を新しく作り、`out` へ書いて S_OK を返す。
 ///
 /// # 契約
@@ -219,27 +189,4 @@ pub(super) fn font_made(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, out: W
     referenced(ctx, api, home.collection)?;
     referenced(ctx, api, home.family)?;
     made(ctx, out, Kind::Font { home, look })
-}
-
-/// IDWriteFontCollection::GetFontFromFontFace。
-///
-/// # 契約
-/// - 拒む: 集まりでないポインタか、書体の実体でない `face` か、集まりに無い実体なら `End`。NULL の `face` と書けない出力先は access violation
-/// - 後: 実体と鍵の同じ書体を、新しい家族と共に作って書く。他の工場の実体も受ける。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, WordOut)) -> Result<Reply, End>)]
-pub(super) fn get_font_from_font_face(ctx: &mut Ctx<'_, '_, Dwrite>, (this, face, out): (ComObject, Va, WordOut)) -> Result<Reply, End> {
-    const API: &str = "IDWriteFontCollection::GetFontFromFontFace";
-    let rows = families(ctx, API, this.0)?;
-    if let Err(reply) = ctx.write_or_raise(out.at(), &out.encoded(0))? {
-        return Ok(reply);
-    }
-    if let Err(reply) = ctx.read_or_raise::<u32>(face)? {
-        return Ok(reply);
-    }
-    let key = face_at(ctx, API, face.get())?.look.key();
-    let (row, look) = fonts::font_of(rows, key).ok_or(unsupported(API, DwriteCase::StrangeFace))?;
-    let family = family_made(ctx, API, this.0, row)?;
-    let reply = font_made(ctx, API, out, (Home { collection: this.0, family }, look))?;
-    dropped(ctx, API, family)?;
-    Ok(reply)
 }

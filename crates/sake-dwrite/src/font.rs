@@ -71,36 +71,6 @@ const fn locale_of(language: u16) -> Option<&'static str> {
     }
 }
 
-/// IDWriteFont::GetFontFamily。
-///
-/// # 契約
-/// - 拒む: 書体でないポインタなら `End`。書けない出力先なら access violation
-/// - 後: 持っている家族の参照を一つ増やして、そのポインタを書いて S_OK @test(sake::guests dwobj::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, WordOut)) -> Result<Reply, End>)]
-pub(super) fn get_font_family_of(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, WordOut)) -> Result<Reply, End> {
-    const API: &str = "IDWriteFont::GetFontFamily";
-    let (_, home) = font_at(ctx, API, this.0)?;
-    if let Err(reply) = ctx.write_or_raise(out.at(), &out.encoded(0))? {
-        return Ok(reply);
-    }
-    referenced(ctx, API, home.family)?;
-    answered(ctx, out, home.family)
-}
-
-/// IDWriteFont::GetFaceNames。
-///
-/// # 契約
-/// - 拒む: 書体でないポインタなら `End`。書けない出力先なら access violation
-/// - 後: 地域ごとの書体の名前の新しい文字列を書いて S_OK。最後のエラーは変えない @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, WordOut)) -> Result<Reply, End>)]
-pub(super) fn get_face_names(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, WordOut)) -> Result<Reply, End> {
-    let (look, _) = font_at(ctx, "IDWriteFont::GetFaceNames", this.0)?;
-    if let Err(reply) = ctx.write_or_raise(out.at(), &out.encoded(0))? {
-        return Ok(reply);
-    }
-    made(ctx, out, Kind::Strings(look.names()))
-}
-
 /// IDWriteFont::GetInformationalStrings。
 ///
 /// # 契約

@@ -1,6 +1,5 @@
 //! DirectWrite の書体の番号と表とファイルの鍵の規則。ゲストの読み書きとオブジェクトの表は範囲外。
 
-use crate::collection::at;
 use crate::face::{known_glyph, lent_table};
 use crate::file::{file_kind, key_of, read_key};
 use crate::font::{Information, information, present};
@@ -21,21 +20,6 @@ fn dwrite_information_ids() {
         _ => None,
     };
     assert_eq!(information(id), expected);
-}
-
-/// 並びの番号は、中ならその要素、外なら無い。
-#[kani::proof]
-#[kani::unwind(1)]
-fn dwrite_row_index() {
-    let rows: [u8; 3] = kani::any();
-    let index: u32 = kani::any();
-    let expected = match index {
-        0 => Some(&rows[0]),
-        1 => Some(&rows[1]),
-        2 => Some(&rows[2]),
-        _ => None,
-    };
-    assert_eq!(at(&rows, index), expected);
 }
 
 /// 渡した表は名前だけで見つかり、見つかるのは名前の同じ表。

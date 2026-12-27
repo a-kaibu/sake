@@ -14,7 +14,7 @@ const NAME: u32 = 0x1000;
 const OUT: u32 = 0x2000;
 
 /// 集まり 1 と、書体 2 を持つ表。
-struct Held(Look);
+pub(crate) struct Held(pub(crate) Look);
 
 impl Table for Held {
     fn collection(&self, ComObject(this): ComObject) -> Option<(Model, bool)> {
