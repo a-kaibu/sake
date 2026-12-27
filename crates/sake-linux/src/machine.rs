@@ -120,6 +120,15 @@ pub trait Machine {
     #[flux_rs::spec(fn(&mut Self::Cpu, u64) -> Result<(), End>)]
     fn set_pointer(cpu: &mut Self::Cpu, pointer: u64) -> Result<(), End>;
 
+    /// `clone` の子のスレッドの局所の場所を `value` (`tls` の引数) にする。
+    ///
+    /// # 契約
+    /// - 拒む: Linux が断れば errno、扱わない使い方なら `Unsupported`、kome の失敗なら `End`
+    /// - 後: i386 は `value` の番地の user_desc の記述子、Arm64 は TPIDR_EL0 が `value` @test(threads_behave_like_linux)
+    /// - 失敗: 変えうる memory — スタックを伸ばした後で断る
+    #[flux_rs::spec(fn(&mut Self::Cpu, &mut ProcessMemory<Self::Region>, u64) -> Result<(), Failure>)]
+    fn set_thread_local(cpu: &mut Self::Cpu, memory: &mut ProcessMemory<'_, Self::Region>, value: u64) -> Result<(), Failure>;
+
     /// 次に実行する命令の番地。
     fn pc(cpu: &Self::Cpu) -> u64;
 

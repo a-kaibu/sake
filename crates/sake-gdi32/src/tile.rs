@@ -7,12 +7,13 @@
 //!   8 ビットまで写す。
 //! - `CreateDIBPatternBrush` は GlobalLock して読み、GlobalUnlock する (最後のエラーの変わり方は GlobalUnlock のもの)。
 
-use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::win::args::{Hbitmap, Hglobal, Number};
 use kome::Resource;
 
 use super::family::Family;
+use sake_gdi32_core::tile::{color_entries, table_len};
+pub(super) use sake_gdi32_core::tile::{Axis, Reading, Run, Step, lead, pixel, wrap};
 use super::api::{BI_RGB, DIB_RGB_COLORS, HEADER_LEN, header_extent, header_word};
 use super::surface::{Depth, Layout, Quad, Rgb, from_raw, to_raw};
 use super::{Bitmap, Brush, Device, Dib, Format, Gdi, Hgdi, Object, device};
@@ -212,20 +213,10 @@ fn packed_brush(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, packed: u32, usag
         return Err(unsupported(api, Gdi32Case::OtherCompression));
     }
     let layout = Layout::new(header_extent(&header), depth).ok_or(unsupported(api, Gdi32Case::DibBadSize))?;
-    let count = match depth {
-        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => {
-            let used = header_word(&header, 32);
-            let full = 1u32 << depth.bits();
-            if used > full {
-                return Err(unsupported(api, Gdi32Case::PackedColorsUsed));
-            }
-            if used == 0 { full } else { used }
-        }
-        Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32 => 0,
-    };
+    let count = color_entries(depth, header_word(&header, 32)).ok_or(unsupported(api, Gdi32Case::PackedColorsUsed))?;
     let table = packed.checked_add(40).ok_or(unsupported(api, Gdi32Case::UnreadableBitmapInfo))?;
     let palette = color_table(ctx, api, table, count)?;
-    let bits = table.checked_add(count.saturating_mul(4)).ok_or(unsupported(api, Gdi32Case::UnreadablePixels))?;
+    let bits = table.checked_add(table_len(count)).ok_or(unsupported(api, Gdi32Case::UnreadablePixels))?;
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(bits), host_len(layout.bytes())).or_unsupported(api, Gdi32Case::UnreadablePixels)?;
     let cells = cells_of(&bytes, layout, &palette).ok_or(unsupported(api, Gdi32Case::PixelOutsideColorTable))?;
     let tile = Tile { width: layout.width(), height: layout.height(), cells: Cells::Color(cells), depth, style: BS_DIBPATTERN };
@@ -267,19 +258,8 @@ fn create_dib_pattern_brush(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (Hgloba
 /// - 失敗: 変えうる ctx — 読むために借りる
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32) -> Result<Vec<Quad>, End>)]
 pub(super) fn color_table(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, table: u32, count: u32) -> Result<Vec<Quad>, End> {
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(table), host_len(count.saturating_mul(4))).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
+    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(table), host_len(table_len(count))).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
     Ok(bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect())
-}
-
-/// 装置の座標 `at` の、原点 `origin` から大きさ `size` で並べた模様の中の位置。
-///
-/// # 契約
-/// - 前: `size` は 0 でない
-/// - 後: 原点からの差を大きさで割った、0 以上で大きさより小さい余り (大きさが 0 なら 0) @kani(gdi_tile_wrap) @test(sake::guests bmpmake::the_default_host_matches_windows)
-pub(super) fn wrap(at: u32, origin: i32, size: u32) -> u32 {
-    let inside = i64::from(at).saturating_sub(i64::from(origin)).checked_rem_euclid(i64::from(size)).absent(Absent::DividedByZero, 0);
-    let [a, b, c, d, ..] = inside.to_le_bytes();
-    u32::from_le_bytes([a, b, c, d])
 }
 
 /// 白黒の模様の画素 `cells` を、文字の色 `text` と背景の色 `back` の色にする。
@@ -289,80 +269,4 @@ pub(super) fn wrap(at: u32, origin: i32, size: u32) -> u32 {
 pub(super) fn painted(cells: &[bool], text: Rgb, back: Rgb) -> Vec<u32> {
     let word = |color: Rgb| u32::from_le_bytes([color.blue, color.green, color.red, 0]);
     cells.iter().map(|white| word(if *white { back } else { text })).collect()
-}
-
-#[cfg(kani)]
-mod proofs;
-
-/// 模様の行の読み方。どちらになるかは模様と転送先の混ぜ方で決まる (guest/patshape.golden の operations と figures)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Reading {
-    /// 模様の値を写す・反転して写す・転送先と XOR する。幅 4 以上の模様は、原点からの差のとおりの画素から始まる。
-    Plain,
-    /// 他の混ぜ方。どの幅の模様も [`Reading::Plain`] の幅 3 以下と同じ。
-    Mixed,
-}
-
-/// `Reading::Plain` で、原点からの差を符号なしで読む模様の幅の最大。
-const NARROW: u32 = 3;
-
-impl Reading {
-    /// 三項の ROP の番号 `code` の読み方。
-    ///
-    /// # 契約
-    /// - 後: 模様だけを写す 0xF0、反転して写す 0x0F、転送先と XOR する 0x5A だけが `Plain` @test(sake::guests patmix::the_default_host_matches_windows) @test(sake::guests patshape::the_default_host_matches_windows)
-    pub(super) const fn of_rop3(code: u8) -> Reading {
-        match code {
-            0xF0 | 0x0F | 0x5A => Reading::Plain,
-            _ => Reading::Mixed,
-        }
-    }
-
-    /// ROP2 の形 `mode` の読み方。
-    ///
-    /// # 契約
-    /// - 後: R2_COPYPEN・R2_NOTCOPYPEN・R2_XORPEN だけが `Plain` @kani(gdi_tile_readings) @test(sake::guests patshape::the_default_host_matches_windows)
-    pub(super) const fn of_rop2(mode: u32) -> Reading {
-        match mode {
-            4 | 7 | 13 => Reading::Plain,
-            _ => Reading::Mixed,
-        }
-    }
-}
-
-/// 装置の座標 `left` から塗り始める行が最初に読む、幅 `size` の模様の行の中のバイトの位置 (`step` は一画素のバイト数)。
-///
-/// 原点より左から始まる行は、幅 3 以下の模様か [`Reading::Mixed`] なら、負の差のバイト数を符号なしの 32 ビットと読んだ余りから始まる。
-/// 24 ビットの面では画素の境に揃わず、色のバイトがずれる (guest/patphase.golden)。
-///
-/// # 契約
-/// - 前: `size` は 0 でなく、`size * step` は 2^32 より小さい
-/// - 後: 模様の行のバイト数より小さい位置。原点か右から始まる行では、どちらの読み方も原点からの差のとおりの画素の先頭 @kani(gdi_tile_lead) @test(sake::guests patphase::the_default_host_matches_windows) @test(sake::guests patmix::the_default_host_matches_windows)
-pub(super) fn lead(left: u32, origin: i32, size: u32, step: u32, reading: Reading) -> u32 {
-    if reading == Reading::Plain && size > NARROW {
-        return wrap(left, origin, size).wrapping_mul(step);
-    }
-    let bytes = left.wrapping_sub(origin.cast_unsigned()).wrapping_mul(step);
-    bytes.checked_rem(size.wrapping_mul(step)).absent(Absent::DividedByZero, 0)
-}
-
-/// 幅 `size` の模様の行 `row` の、バイトの位置 `at` (行のバイト数で折り返す) から始まる画素の値。
-///
-/// # 契約
-/// - 前: `step` は 1 から 4 で、`row` は一画素に一つの生の値を `size` 個以上持つ
-/// - 後: 画素の境なら生の値そのまま。境でなければ (24 ビットの面だけ) 隣り合う二つの値のバイトを続けて読んだ値 @kani(gdi_tile_pixel) @test(sake::guests patphase::the_default_host_matches_windows)
-pub(super) fn pixel(row: &[u32], at: u32, size: u32, step: u32) -> u32 {
-    let whole = size.wrapping_mul(step);
-    let at = at.checked_rem(whole).absent(Absent::DividedByZero, 0);
-    let (index, inside) = (at.checked_div(step).absent(Absent::DividedByZero, 0), at.checked_rem(step).absent(Absent::DividedByZero, 0));
-    let first = row.get(host_len(index)).copied().absent(Absent::PastEnd, 0);
-    if inside == 0 {
-        return first;
-    }
-    let next = if index.wrapping_add(1) < size { index.wrapping_add(1) } else { 0 };
-    let second = row.get(host_len(next)).copied().absent(Absent::PastEnd, 0);
-    let shift = inside.wrapping_mul(8);
-    let keep = step.wrapping_mul(8).wrapping_sub(shift);
-    let mask = u32::MAX.wrapping_shr(32u32.wrapping_sub(step.wrapping_mul(8)));
-    (first.wrapping_shr(shift) | second.wrapping_shl(keep)) & mask
 }

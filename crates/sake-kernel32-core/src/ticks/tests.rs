@@ -5,9 +5,18 @@ use std::num::{NonZeroU32, NonZeroU64};
 use kome::Instant;
 use proptest::prelude::*;
 
-use super::{Past, Periods, filetime_at, TICK_PHASE_NANOS, expiry_nanos, interrupt_at_or_after, passed_nanos, return_words_64, tick_count_millis, time_millis};
+use super::{Lapse, Past, Periods, filetime_at, TICK_PHASE_NANOS, expiry_nanos, interrupt_at_or_after, passed_nanos, return_words_64, tick_count_millis, time_millis};
 
 proptest! {
+    #[test]
+    fn the_next_due_time_follows_the_cycle(due in 0u64..1 << 40, late in 0u64..1 << 40, period in 1u64..1 << 30) {
+        let after = due.saturating_add(late);
+        let period = NonZeroU64::new(period).unwrap_or(NonZeroU64::MIN);
+        let next = Lapse { due, period, after }.next_due();
+        prop_assert!(next > after && next.saturating_sub(after) <= period.get());
+        prop_assert_eq!(next.saturating_sub(due).checked_rem(period.get()), Some(0));
+    }
+
     #[test]
     fn a_past_moment_is_earlier_on_the_wall(wall in 1_000_000_000_000u64.., now: u32, back: u32) {
         let now = u64::from(now).saturating_add(u64::from(back));
