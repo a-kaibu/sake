@@ -6,6 +6,7 @@ use super::layout::{Frame, KNOWN, Letter, NOCLIP, lay};
 use super::quads::quads;
 use super::runs::{Kind, drawable, split};
 use super::shape;
+use crate::font::operation::draw::kern;
 use crate::font::atlas::Loaded;
 
 /// 空白の字の番号。
@@ -88,6 +89,18 @@ proptest! {
             prop_assert!(at[0] >= left && at[1] >= top);
             let end = [at[0].saturating_add(x1.saturating_sub(x0)), at[1].saturating_add(y1.saturating_sub(y0))];
             prop_assert!(end[0] <= right && end[1] <= bottom);
+        }
+    }
+}
+
+proptest! {
+    #[test]
+    fn kerning_adds_to_each_advance(units in text(), adds in proptest::collection::vec(-5..5_i32, 0..40)) {
+        let mut found = letters(&units);
+        let before = found.clone();
+        kern(&mut found, &adds);
+        for (at, (after, before)) in found.iter().zip(&before).enumerate() {
+            prop_assert_eq!(after.advance, before.advance.saturating_add(adds.get(at).copied().unwrap_or(0)));
         }
     }
 }

@@ -1,0 +1,88 @@
+staticset: start
+class=0x00000001
+peeked_all=0x00000001
+left.call
+  proc=parent msg=0x00000138 dc=0x00000001 control=0x00000001
+left result=0x00000001
+pending=0x00000000
+differs=0x00000001
+peeked_all=0x00000001
+repainted_same=0x00000001
+shorter.call
+  proc=parent msg=0x00000138 dc=0x00000001 control=0x00000001
+shorter result=0x00000001
+pending=0x00000000
+differs=0x00000001
+peeked_all=0x00000001
+repainted_same=0x00000001
+same.call
+  proc=parent msg=0x00000138 dc=0x00000001 control=0x00000001
+same result=0x00000001
+pending=0x00000000
+differs=0x00000000
+peeked_all=0x00000001
+repainted_same=0x00000001
+empty.call
+  proc=parent msg=0x00000138 dc=0x00000001 control=0x00000001
+empty result=0x00000001
+pending=0x00000000
+differs=0x00000001
+peeked_all=0x00000001
+repainted_same=0x00000001
+center.call
+  proc=parent msg=0x00000138 dc=0x00000001 control=0x00000002
+center result=0x00000001
+pending=0x00000000
+differs=0x00000001
+peeked_all=0x00000001
+repainted_same=0x00000001
+shorter.call
+  proc=parent msg=0x00000138 dc=0x00000001 control=0x00000002
+shorter result=0x00000001
+pending=0x00000000
+differs=0x00000001
+peeked_all=0x00000001
+repainted_same=0x00000001
+same.call
+  proc=parent msg=0x00000138 dc=0x00000001 control=0x00000002
+same result=0x00000001
+pending=0x00000000
+differs=0x00000000
+peeked_all=0x00000001
+repainted_same=0x00000001
+empty.call
+  proc=parent msg=0x00000138 dc=0x00000001 control=0x00000002
+empty result=0x00000001
+pending=0x00000000
+differs=0x00000001
+peeked_all=0x00000001
+repainted_same=0x00000001
+right.call
+  proc=parent msg=0x00000138 dc=0x00000001 control=0x00000003
+right result=0x00000001
+pending=0x00000000
+differs=0x00000001
+peeked_all=0x00000001
+repainted_same=0x00000001
+shorter.call
+  proc=parent msg=0x00000138 dc=0x00000001 control=0x00000003
+shorter result=0x00000001
+pending=0x00000000
+differs=0x00000001
+peeked_all=0x00000001
+repainted_same=0x00000001
+same.call
+  proc=parent msg=0x00000138 dc=0x00000001 control=0x00000003
+same result=0x00000001
+pending=0x00000000
+differs=0x00000000
+peeked_all=0x00000001
+repainted_same=0x00000001
+empty.call
+  proc=parent msg=0x00000138 dc=0x00000001 control=0x00000003
+empty result=0x00000001
+pending=0x00000000
+differs=0x00000001
+peeked_all=0x00000001
+repainted_same=0x00000001
+staticset: end

@@ -4,6 +4,7 @@
 //! ブラシやビットマップで描くと D2DERR_WRONG_RESOURCE_DOMAIN になる。参照の数 (guest/d2dtarget.golden と d2dbrush.golden の
 //! factory.refs) は、描画先が工場を二つ、装置が工場を一つ持つとしたものと同じ。
 
+use sake_d2d1_core::query::Controls;
 use sake_save::Save;
 use super::D2d1;
 use sake_d2d1_core::state::Modes;
@@ -122,6 +123,8 @@ pub(super) struct Target {
     pub(super) queue: Queue,
     /// 混ぜ方と長さの単位。
     pub(super) modes: Modes,
+    /// SetRenderingControls の描き方。
+    pub(super) controls: Controls,
     /// SetTextRenderingParams の描画の設定 (無ければ 0)。参照を二つ持つ。
     pub(super) params: u32,
     /// BeginDraw で使い始めた描画の設定 (無ければ 0)。別の設定で描き始めるまで参照を一つ持つ。
@@ -158,7 +161,7 @@ impl Target {
     /// # 契約
     /// - 後: 変換は単位行列、滑らかさと印は 0 で、描いている間でない @test(sake::guests d2dtarget::the_default_host_matches_windows)
     pub(super) const fn new(factory: u32, place: Place, (pixels, format): ([u32; 2], Format), dots: [Real; 2]) -> Target {
-        Target { factory, place, pixels, format, dots, state: State::new(PLAIN_STATE), scene: Scene::new(), queue: Queue::new(), modes: Modes::PLAIN, params: 0, cached: 0, held: Vec::new(), layers: Vec::new() }
+        Target { factory, place, pixels, format, dots, state: State::new(PLAIN_STATE), scene: Scene::new(), queue: Queue::new(), modes: Modes::PLAIN, controls: Controls::FIRST, params: 0, cached: 0, held: Vec::new(), layers: Vec::new() }
     }
 }
 

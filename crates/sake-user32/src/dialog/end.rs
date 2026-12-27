@@ -6,6 +6,9 @@ use sake::win::api::{FALSE, TRUE, unsupported};
 use sake::win::args::Lresult;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
+use crate::family;
+use sake_num::{Absent, OrAbsent};
+use sake_user32_core::fronting;
 use crate::{Family, Hwnd, User};
 use crate::input::{WM_ACTIVATE, WM_NCACTIVATE};
 use crate::destroy::{SWP_HIDDEN, SWP_HIDE};
@@ -29,7 +32,7 @@ fn modeless_owner(user: &User, hwnd: Hwnd) -> Option<Hwnd> {
 }
 
 /// 持ち主へ活性を返す列の、二つの Windows の記録で違う値。
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct Returning {
     /// ダイアログの WM_WINDOWPOSCHANGING の後ろの窓。
     behind_dialog: u32,
@@ -37,25 +40,32 @@ struct Returning {
     behind_owner: u32,
     /// 持ち主の WM_NCACTIVATE の wParam。
     front: u32,
+    /// 持ち主の持つ他の見えるウィンドウと、それぞれのすぐ上に来るもの (前から)。
+    trailing: Vec<(Hwnd, Hwnd)>,
 }
 
 /// 活性の持ち主のあるダイアログ `dialog` を終えるときに、持ち主 `owner` を活性にする段。
 ///
 /// # 契約
-/// - 後: ダイアログを非活性にし (WM_NCACTIVATE 0・WM_ACTIVATE 0、lParam は持ち主)、持ち主を活性にして WM_NCACTIVATE と WM_ACTIVATE 1 を送る段。
+/// - 後: ダイアログを非活性にし (WM_NCACTIVATE 0・WM_ACTIVATE 0、lParam は持ち主)、持ち主とその持つ他のウィンドウ `with.trailing` を
+///   並べて持ち主を活性にし、WM_NCACTIVATE と WM_ACTIVATE 1 を送る段。持つウィンドウは持ち主の上に残る (guest/dlgsibling.golden)。
 ///   持ち主の DefWindowProcA がフォーカスを持ち主へ移す (Windows 実機 guest/dlgownedless.golden・dlgfront.golden) @test(sake::guests dlgownedless::the_default_host_matches_windows) @test(sake::guests dlgfront::the_default_host_matches_windows)
 fn hand_back(dialog: Hwnd, owner: Hwnd, with: Returning) -> Vec<Step> {
     let send = |hwnd, message, wparam, lparam| Step::Send(Send { hwnd, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Nothing });
     let moved = |hwnd, after, flags| Step::Send(Send { hwnd, message: crate::input::WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: Param::Pos(WindowPos { hwnd, after, rect: [0; 4], flags }), check: Check::Nothing });
-    vec![
+    let below = with.trailing.last().map(|(window, _)| *window);
+    let mut steps = vec![
         send(dialog, WM_NCACTIVATE, 0, owner.0),
         send(dialog, WM_ACTIVATE, 0, owner.0),
         moved(dialog, with.behind_dialog, SWP_DIALOG_LOWERED),
-        moved(owner, with.behind_owner, SWP_OWNER_RAISED),
-        Step::Effect(Effect::Activate(owner)),
-        send(owner, WM_NCACTIVATE, with.front, dialog.0),
-        send(owner, WM_ACTIVATE, 1, dialog.0),
-    ]
+    ];
+    steps.extend(with.trailing.iter().map(|&(window, above)| moved(window, above.0, SWP_DIALOG_LOWERED)));
+    steps.push(moved(owner, below.map(|window| window.0).absent(Absent::Empty, with.behind_owner), SWP_OWNER_RAISED));
+    steps.push(Step::Effect(Effect::Activate(owner)));
+    steps.extend(with.trailing.iter().rev().map(|&(window, _)| Step::Effect(Effect::Raise(window))));
+    steps.push(send(owner, WM_NCACTIVATE, with.front, dialog.0));
+    steps.push(send(owner, WM_ACTIVATE, 1, dialog.0));
+    steps
 }
 
 /// 持ち主へ活性を戻した後の最後のエラー。作るときの活性化 ([`super::show::activation_error`]) と英語の Windows で違う。
@@ -143,10 +153,14 @@ pub(super) fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (Hwnd, Lre
             (Some(owner), _) => {
                 // 他のアプリが前面のままなら、持ち主の WM_NCACTIVATE は 0。
                 let front = u32::from(!ctx.dll().desktop.activation.behind());
-                steps.extend(hand_back(handle, owner, Returning { behind_dialog: crate::input::api::OTHER_APP_WINDOW, behind_owner: handle.0, front }));
+                let user = ctx.dll();
+                let trailing = fronting::trailing(user.desktop.stack.front_first(), handle, |window| {
+                    window != handle && user.window(window.0).is_some_and(|one| one.visible() && family::owner(one.family) == Some(owner))
+                });
+                steps.extend(hand_back(handle, owner, Returning { behind_dialog: crate::input::api::OTHER_APP_WINDOW, behind_owner: handle.0, front, trailing }));
             }
             (None, Some(owner)) if held => {
-                steps.extend(hand_back(handle, owner, Returning { behind_dialog: 0, behind_owner: 0, front: 0 }));
+                steps.extend(hand_back(handle, owner, Returning { behind_dialog: 0, behind_owner: 0, front: 0, trailing: Vec::new() }));
                 steps.push(Step::Error(handed_back_error(ctx.core().code_page)));
             }
             (None, Some(_) | None) => steps.push(Step::Effect(Effect::Retire(handle))),

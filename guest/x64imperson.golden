@@ -1,0 +1,47 @@
+x64imperson: start
+none returned=0x00000000 error=0x000003f0
+  receiver=0x00000001
+copy returned=0x00000001 error=0x000004d2
+  receiver=0x00000002
+  query returned=0x00000001 error=0x000004d2
+  value=0x00000002
+  written=0x00000004
+  query returned=0x00000001 error=0x000004d2
+  value=0x00000002
+  written=0x00000004
+copy.badlevel returned=0x00000000 error=0x00000542
+  receiver=0x00000001
+copy.badhandle returned=0x00000000 error=0x00000006
+  receiver=0x00000001
+ex returned=0x00000001 error=0x000004d2
+  receiver=0x00000002
+  query returned=0x00000001 error=0x000004d2
+  value=0x00000001
+  written=0x00000004
+  query returned=0x00000000 error=0x00000057
+  value=0xcdcdcdcd
+  written=0xcdcdcdcd
+ex.attributes returned=0x00000001 error=0x000004d2
+  receiver=0x00000002
+  query returned=0x00000001 error=0x000004d2
+  value=0x00000002
+  written=0x00000004
+  query returned=0x00000001 error=0x000004d2
+  value=0x00000002
+  written=0x00000004
+impersonate.bad returned=0x00000000 error=0x00000542
+impersonate returned=0x00000001 error=0x000004d2
+worn returned=0x00000001 error=0x000004d2
+  receiver=0x00000002
+  query returned=0x00000001 error=0x000004d2
+  value=0x00000002
+  written=0x00000004
+  query returned=0x00000001 error=0x000004d2
+  value=0x00000002
+  written=0x00000004
+worn.noaccess returned=0x00000000 error=0x00000005
+  receiver=0x00000001
+revert returned=0x00000001 error=0x000004d2
+reverted returned=0x00000000 error=0x000003f0
+  receiver=0x00000001
+x64imperson: end
