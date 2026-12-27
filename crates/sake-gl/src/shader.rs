@@ -10,6 +10,7 @@ use sake_save::Save;
 use crate::error::GlError;
 
 pub mod calls;
+mod places;
 pub mod uniforms;
 
 /// GL_FRAGMENT_SHADER。
