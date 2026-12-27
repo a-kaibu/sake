@@ -81,10 +81,13 @@ static DWORD start_of(const Made *made, DWORD level) {
 }
 
 /* 0 でない画素のある行を、行の番号、初めの列、そこからの画素で書く。 */
+/* 0 でなければ、UnlockRect で画素を書き出さない。 */
+static int hidden;
+
 static void shown_level(const Made *made, DWORD level) {
     DWORD width = side(made->width, level), height = side(made->height, level), x, y;
     const DWORD *from = made->pixels + start_of(made, level);
-    for (y = 0; y < height; y++) {
+    for (y = 0; y < height && !hidden; y++) {
         const DWORD *row = from + y * width;
         DWORD first = width, last = 0;
         for (x = 0; x < width; x++) {
@@ -156,6 +159,11 @@ typedef HRESULT(WINAPI *FONT_OUT)(void *, void *);
 
 static void *font;
 
+static void plain_font(const char *what, DWORD slot) {
+    said(what, (HRESULT)METHOD(font, slot, PLAIN)(font));
+}
+
+#ifndef D3DXGLYPH
 /* 名前の無いフォントと無い名前のフォントは、GDI の代わりの書体の寸法を聞かない。 */
 static int with_metrics = 1;
 
@@ -184,10 +192,6 @@ static void queried(void) {
     fill(logical, 0, 23);
     GetObjectW(GetCurrentObject(dc, 6), 92, logical);
     words("selected", logical, 7);
-}
-
-static void plain_font(const char *what, DWORD slot) {
-    said(what, (HRESULT)METHOD(font, slot, PLAIN)(font));
 }
 
 static void one_font(INT height, UINT weight, UINT mips, DWORD quality, const WCHAR *face) {
@@ -289,3 +293,4 @@ void entry(void) {
     put("d3dxfont: end\r\n");
     ExitProcess(42);
 }
+#endif

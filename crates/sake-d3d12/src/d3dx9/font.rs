@@ -10,7 +10,9 @@ use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, Slot};
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
-use sake_d3dx9_core::font::Font;
+use sake_d3dx9_core::font::{Font, Held};
+use sake_d3dx9_core::font::atlas::Raster;
+use sake_d3dx9_core::font::operation::preload::{GetGlyphData, PreloadCharacters, PreloadGlyphs, PreloadTextA, PreloadTextW};
 use sake_d3dx9_core::font::operation::object::{AddRef, GetDc, GetDescA, GetDescW, GetDevice, GetTextMetricsA, GetTextMetricsW, DeviceNotice, QueryInterface, Release};
 use sake_d3dx9_core::font::operation::create::{CreateA, CreateIndirectA, CreateIndirectW, CreateW};
 use sake_d3dx9_core::font::operation::{Answered, FontCase, Request, Screen, Scripted};
@@ -20,6 +22,7 @@ use sake_save::Save;
 
 use super::D3dx9;
 use super::sprite::{answered, invoke};
+use sake_gdi32::text::font::held::glyphs::GlyphIndex;
 
 /// IUnknown の表の Release の欄。
 const RELEASE: u32 = 2;
@@ -53,11 +56,11 @@ pub(in crate::d3dx9) static ID3DXFONT: Interface = Interface {
         Slot::Api(narrow!("ID3DXFont::GetTextMetricsA", Scripted<GetTextMetricsA>)),
         Slot::Api(narrow!("ID3DXFont::GetTextMetricsW", Scripted<GetTextMetricsW>)),
         Slot::Api(narrow!("ID3DXFont::GetDC", Scripted<GetDc>)),
-        Slot::Missing("ID3DXFont::GetGlyphData"),
-        Slot::Missing("ID3DXFont::PreloadCharacters"),
-        Slot::Missing("ID3DXFont::PreloadGlyphs"),
-        Slot::Missing("ID3DXFont::PreloadTextA"),
-        Slot::Missing("ID3DXFont::PreloadTextW"),
+        Slot::Api(narrow!("ID3DXFont::GetGlyphData", Scripted<GetGlyphData>)),
+        Slot::Api(narrow!("ID3DXFont::PreloadCharacters", Scripted<PreloadCharacters>)),
+        Slot::Api(narrow!("ID3DXFont::PreloadGlyphs", Scripted<PreloadGlyphs>)),
+        Slot::Api(narrow!("ID3DXFont::PreloadTextA", Scripted<PreloadTextA>)),
+        Slot::Api(narrow!("ID3DXFont::PreloadTextW", Scripted<PreloadTextW>)),
         Slot::Missing("ID3DXFont::DrawTextA"),
         Slot::Missing("ID3DXFont::DrawTextW"),
         Slot::Api(narrow!("ID3DXFont::OnLostDevice", Scripted<DeviceNotice>)),
@@ -74,8 +77,23 @@ pub(in crate::d3dx9) static APIS: [Api; 4] = [
 ];
 
 /// `font` の GDI のフォントと DC。
-const fn held(font: &Font) -> HeldFont {
+const fn held(font: Held) -> HeldFont {
     HeldFont { dc: font.dc, font: font.handle }
+}
+
+/// 字の画素と寸法。
+fn raster(ctx: &mut Ctx<'_, '_, D3dx9>, font: Held, glyph: u16) -> Option<Raster> {
+    let gdi = &ctx.under_mut().gdi;
+    let line = gdi.held_line(held(font))?;
+    let outline = gdi.held_glyph_box(held(font), GlyphIndex(glyph))?;
+    let pixels = gdi.held_glyph_pixels(held(font), GlyphIndex(glyph))?;
+    Some(Raster {
+        size: [u16::try_from(outline.size.width).ok()?, u16::try_from(outline.size.height).ok()?],
+        origin: [i16::try_from(outline.origin.x).ok()?, i16::try_from(outline.origin.y).ok()?],
+        line: [u16::try_from(line.height).ok()?, u16::try_from(line.ascent).ok()?],
+        area: [pixels.area.left, pixels.area.top, pixels.area.right, pixels.area.bottom],
+        levels: pixels.levels,
+    })
 }
 
 /// GDI のフォントを作って、COM のオブジェクトにする。
@@ -94,7 +112,7 @@ fn publish(ctx: &mut Ctx<'_, '_, D3dx9>, mut font: Font) -> Result<u32, End> {
 fn metrics(ctx: &mut Ctx<'_, '_, D3dx9>, font: &Font, ansi: bool) -> Result<Vec<u8>, End> {
     let page = ctx.core().code_page;
     let gdi = &ctx.under_mut().gdi;
-    let bytes = if ansi { gdi.held_metrics_ansi(held(font), page) } else { gdi.held_metrics(held(font), page).map(Vec::from) };
+    let bytes = if ansi { gdi.held_metrics_ansi(held(font.held()), page) } else { gdi.held_metrics(held(font.held()), page).map(Vec::from) };
     bytes.ok_or(state(FontCase::NoMetrics.name()))
 }
 
@@ -104,14 +122,24 @@ impl Carry<D3dx9> for Request {
             Request::Call(method) => method,
             Request::Publish(font) => {
                 let result = publish(ctx, *font)?;
-                return Ok(Carried::Now(Answered { result, contents: Vec::new() }, keep));
+                return Ok(Carried::Now(Answered { result, ..Answered::default() }, keep));
             }
             Request::Metrics { font, ansi } => {
                 let bytes = metrics(ctx, &font, ansi)?;
-                return Ok(Carried::Now(Answered { result: 1, contents: vec![bytes] }, keep));
+                return Ok(Carried::Now(Answered { result: 1, contents: vec![bytes], raster: None }, keep));
+            }
+            Request::Indices { held: font, units } => {
+                let gdi = &ctx.under_mut().gdi;
+                let found: Option<Vec<[u8; 2]>> = units.iter().map(|unit| gdi.held_glyph_index(held(font), *unit).map(|GlyphIndex(glyph)| glyph.to_le_bytes())).collect();
+                let bytes = found.ok_or(state(FontCase::NoGlyph.name()))?.concat();
+                return Ok(Carried::Now(Answered { contents: vec![bytes], ..Answered::default() }, keep));
+            }
+            Request::Raster { held: font, glyph } => {
+                let made = raster(ctx, font, glyph).ok_or(state(FontCase::NoGlyph.name()))?;
+                return Ok(Carried::Now(Answered { raster: Some(made), ..Answered::default() }, keep));
             }
             Request::Close { object, font } => {
-                ctx.under_mut().gdi.drop_held(held(&font));
+                ctx.under_mut().gdi.drop_held(held(font.held()));
                 Method { object: font.device, slot: RELEASE, args: Vec::new(), frees: Some(object) }
             }
         };
@@ -119,6 +147,7 @@ impl Carry<D3dx9> for Request {
     }
 
     fn received(arrived: Arrived<'_>) -> Result<Answered, End> {
-        answered(arrived)
+        let back = answered(arrived)?;
+        Ok(Answered { result: back.result, contents: back.contents, raster: None })
     }
 }
