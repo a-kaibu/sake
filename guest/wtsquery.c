@@ -5,6 +5,9 @@
  */
 #include "out.h"
 
+typedef unsigned char BYTE;
+typedef __UINTPTR_TYPE__ ULONG_PTR;
+
 IMPORT HANDLE WINAPI LoadLibraryA(LPCSTR name);
 IMPORT void *WINAPI GetProcAddress(HANDLE module, LPCSTR name);
 IMPORT DWORD WINAPI WTSGetActiveConsoleSessionId(void);
