@@ -1,0 +1,354 @@
+reloc_overlap_first level 0000
+  c 0080 640698d3
+  c 00f8 236ace2f
+  c 00f0 831002d3
+  = 0 err 00000057 pos 00000013 size 1000
+reloc_overlap_first level 0002
+  c 0080 640698d3
+  c 00f8 929ae094
+  c 00f0 015f6829
+  = 0 err 00000057 pos 00000013 size 1000
+reloc_overlap_two level 0000
+  c 0080 640698d3
+  c 00f8 236ace2f
+  c 00f0 70870c98
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0200 dd6bbeae
+  c 0044 479a33d5
+  c 0134 b44be57f
+  c 0070 2af13af5
+  = 1 err 00000000 pos 00000013 size 1000
+reloc_overlap_two level 0002
+  c 0080 640698d3
+  c 00f8 427a543f
+  c 00f0 9ef578c4
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0200 dd6bbeae
+  c 0044 479a33d5
+  c 0134 b44be57f
+  c 0070 2af13af5
+  = 1 err 00000000 pos 00000013 size 1000
+reloc_at_rsrc level 0000
+  c 0080 640698d3
+  c 00f8 c20ac1ef
+  c 00f0 4ad54702
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0100 83561132
+  c 0044 479a33d5
+  c 0134 b44be57f
+  c 0070 2af13af5
+  = 1 err 00000000 pos 00000013 size 1000
+reloc_at_debug level 0002
+  c 0080 640698d3
+  c 00f8 d3166d24
+  c 00f0 17d4ba74
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0200 dd6bbeae
+  c 0044 479a33d5
+  c 0134 b44be57f
+  c 0070 2af13af5
+  = 1 err 00000000 pos 00000013 size 1000
+reloc_long level 0000
+  c 0080 640698d3
+  c 00f8 6a66d5f4
+  c 00f0 4ad54702
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0100 83561132
+  c 0044 479a33d5
+  c 0134 b44be57f
+  c 0070 2af13af5
+  = 1 err 00000000 pos 00000013 size 1000
+reloc_straddle_end level 0000
+  c 0080 640698d3
+  c 00f8 68cfaefb
+  c 00f0 4ad54702
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0100 83561132
+  c 0044 479a33d5
+  c 0134 b44be57f
+  c 0070 2af13af5
+  = 1 err 00000000 pos 00000013 size 1000
+rsrc_in_debug_big level 0000
+  c 0080 640698d3
+  c 00f8 236ace2f
+  c 00f0 b31ad80e
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0200 dd6bbeae
+  c 0044 479a33d5
+  c 0134 b44be57f
+  c 0070 2af13af5
+  = 1 err 00000000 pos 00000013 size 1000
+rsrc_in_debug_big level 0002
+  c 0080 640698d3
+  c 00f8 ff30d133
+  c 00f0 b31ad80e
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0200 dd6bbeae
+  c 0044 479a33d5
+  c 0134 b44be57f
+  c 0070 2af13af5
+  = 1 err 00000000 pos 00000013 size 1000
+rsrc_in_debug_past_vsize level 0000
+  c 0080 640698d3
+  c 00f8 236ace2f
+  c 00f0 b31ad80e
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0200 dd6bbeae
+  c 0044 479a33d5
+  c 0134 b44be57f
+  c 0070 2af13af5
+  = 1 err 00000000 pos 00000013 size 1000
+rsrc_in_debug_past_vsize level 0002
+  c 0080 640698d3
+  c 00f8 5830edb4
+  c 00f0 b31ad80e
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0200 dd6bbeae
+  c 0044 479a33d5
+  c 0134 b44be57f
+  c 0070 2af13af5
+  = 1 err 00000000 pos 00000013 size 1000
+rsrc_overlap_raw level 0000
+  c 0080 640698d3
+  c 00f8 236ace2f
+  c 00f0 c538bf47
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0100 79bb852d
+  c 0200 dd6bbeae
+  c 0044 479a33d5
+  c 0134 b44be57f
+  c 0070 2af13af5
+  = 1 err 00000000 pos 00000013 size 1000
+debug_holds_reloc level 0000
+  c 0080 640698d3
+  c 00f8 236ace2f
+  c 00f0 8f8dfe81
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0100 83561132
+  = 1 err 00000000 pos 00000013 size 1000
+debug_holds_reloc level 0002
+  c 0080 640698d3
+  c 00f8 929ae094
+  c 00f0 476280db
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0200 dd6bbeae
+  = 1 err 00000000 pos 00000013 size 1000
+second_over_page level 0000
+  c 0080 640698d3
+  c 00f8 236ace2f
+  c 00f0 4b2f1a09
+  c 0200 56ea9461
+  = 0 err 00000057 pos 00000013 size 1000
+imports_over_page level 0000
+  c 0080 640698d3
+  c 00f8 236ace2f
+  c 00f0 e2f41630
+  = 0 err 00000057 pos 00000013 size 1000
+rsrc_over_page level 0000
+  c 0080 640698d3
+  c 00f8 236ace2f
+  c 00f0 62a63600
+  c 0200 56ea9461
+  c 0200 38894303
+  = 0 err 00000057 pos 00000013 size 1000
+debug_over_page level 0000
+  c 0080 640698d3
+  c 00f8 236ace2f
+  c 00f0 62a63600
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0100 83561132
+  c 0044 479a33d5
+  c 0134 b44be57f
+  c 0070 2af13af5
+  = 1 err 00000000 pos 00000013 size 1000
+tiny_file level 0000
+  = 0 err 00000057 pos 00000013 size 0200
+lfanew_far level 0000
+  c 1000 4c64f782
+  c 00f8 236ace2f
+  c 00f0 62a63600
+  c 0200 103ed5c5
+  c 0200 103ed5c5
+  c 0100 fbb5b9c5
+  c 0044 9f3567b5
+  c 0134 9c81f03e
+  c 0070 b6f5c8c5
+  = 1 err 00000000 pos 00000013 size 1400
+ilt_nowhere level 0000
+  c 0080 640698d3
+  c 00f8 61bb22cf
+  c 00f0 62a63600
+  = 0 err 00000057 pos 00000013 size 1000
+ilt_text level 0000
+  c 0080 640698d3
+  c 00f8 61bb22cf
+  c 00f0 62a63600
+  c 00e8 f5d6e781
+  c 0200 38894303
+  c 0100 83561132
+  c 0044 92781e45
+  c 0074 5a9a7e41
+  = 1 err 00000000 pos 00000013 size 1000
+iat_nowhere_thunk level 0000
+  c 0080 640698d3
+  c 00f8 61bb22cf
+  c 00f0 62a63600
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0100 83561132
+  c 0044 479a33d5
+  c 01b4 c5bb03e7
+  = 1 err 00000000 pos 00000013 size 1000
+second_desc level 0000
+  c 0080 640698d3
+  c 00f8 236ace2f
+  c 00f0 62a63600
+  = 0 err 00000057 pos 00000013 size 1000
+imports_past_vsize level 0000
+  c 0080 640698d3
+  c 00f8 02f4ca9a
+  c 00f0 62a63600
+  = 0 err 00000057 pos 00000013 size 1000
+imports_past_small_vsize level 0000
+  c 0080 640698d3
+  c 00f8 6d171aa4
+  c 00f0 6d3e178c
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0100 83561132
+  c 0044 479a33d5
+  c 0134 b44be57f
+  c 0070 2af13af5
+  = 1 err 00000000 pos 00000013 size 1000
+imports_zero_vsize level 0000
+  c 0080 640698d3
+  c 00f8 6d171aa4
+  c 00f0 8c2990ec
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0100 83561132
+  c 0044 479a33d5
+  c 0134 b44be57f
+  c 0070 2af13af5
+  = 1 err 00000000 pos 00000013 size 1000
+imports_size_one level 0000
+  c 0080 640698d3
+  c 00f8 6963232e
+  c 00f0 62a63600
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0100 83561132
+  c 0044 479a33d5
+  c 0134 b44be57f
+  c 0070 2af13af5
+  = 1 err 00000000 pos 00000013 size 1000
+iat_long level 0000
+  c 0080 640698d3
+  c 00f8 ae7181df
+  c 00f0 62a63600
+  c 0200 38894303
+  c 0044 479a33d5
+  c 0134 b44be57f
+  = 1 err 00000000 pos 00000013 size 1000
+iat_past_vsize level 0000
+  c 0080 640698d3
+  c 00f8 25bde9e5
+  c 00f0 62a63600
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0100 83561132
+  c 0044 479a33d5
+  c 0074 5a9a7e41
+  c 0134 8f5e748c
+  = 1 err 00000000 pos 00000013 size 1000
+dirs1 level 0000
+  c 0080 640698d3
+  c 00f8 8422a2e6
+  c 00f0 62a63600
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0100 83561132
+  c 0200 7ff29dc1
+  = 1 err 00000000 pos 00000013 size 1000
+dirs2 level 0000
+  c 0080 640698d3
+  c 00f8 ee9c8485
+  c 00f0 62a63600
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0100 83561132
+  c 0044 479a33d5
+  c 0074 5a9a7e41
+  c 0134 8f5e748c
+  = 1 err 00000000 pos 00000013 size 1000
+dirs12 level 0000
+  c 0080 640698d3
+  c 00f8 185d11b3
+  c 00f0 62a63600
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0100 83561132
+  c 0044 479a33d5
+  c 0074 5a9a7e41
+  c 0134 8f5e748c
+  = 1 err 00000000 pos 00000013 size 1000
+dirs13 level 0000
+  c 0080 640698d3
+  c 00f8 d6bc15ba
+  c 00f0 62a63600
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0100 83561132
+  c 0044 479a33d5
+  c 0134 b44be57f
+  c 0070 2af13af5
+  = 1 err 00000000 pos 00000013 size 1000
+rsrc_rva_zero level 0000
+  c 0080 640698d3
+  c 00f8 236ace2f
+  c 00f0 59dd0563
+  c 0100 8894a949
+  c 0200 38894303
+  c 0200 dd6bbeae
+  c 0044 479a33d5
+  c 0134 b44be57f
+  c 0070 2af13af5
+  = 1 err 00000000 pos 00000013 size 1000
+rsrc_size_wraps level 0000
+  c 0080 640698d3
+  c 00f8 236ace2f
+  c 00f0 62a63600
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0200 dd6bbeae
+  c 0044 479a33d5
+  c 0134 b44be57f
+  c 0070 2af13af5
+  = 1 err 00000000 pos 00000013 size 1000
+nullsink 0 00000057
+closed 0 00000057
+  c 0080 640698d3
+  c 00f8 236ace2f
+  c 00f0 62a63600
+  c 0200 56ea9461
+  c 0200 38894303
+  c 0100 83561132
+  c 0044 479a33d5
+  c 0134 b44be57f
+  c 0070 2af13af5
+readonly 1 00000000
+writeonly 0 00000057
