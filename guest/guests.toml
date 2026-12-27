@@ -11258,6 +11258,12 @@ about = "活性のウィンドウの無いスレッドで、隠れたポップ�
 golden = true
 
 [[guest]]
+name = "setfocuspopup"
+about = "持ち主が活性のとき、持ち主つきのポップアップかその子へ SetFocus する順"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "setfocusowner"
 about = "見える持ち主つきのポップアップが活性のとき、持ち主へ SetFocus するゲスト (`guest/setfocusowner.c`、Castle of the Winds)。"
 golden = true
