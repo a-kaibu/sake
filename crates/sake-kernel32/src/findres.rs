@@ -18,7 +18,7 @@ use sake_num::Clamped as _;
 use sake::pe::Key;
 use sake::win::Reply;
 use sake::end::End;
-use sake::win::kernel32::folders::Chars;
+use crate::folders::Chars;
 use sake_cpu::exec::MemFault;
 use sake::pe::Data;
 use sake::win::ctx::Ctx;
@@ -26,8 +26,8 @@ use sake::win::kernel32::Kernel32;
 
 /// 資源を引いて読む関数。
 pub static APIS: [Api; 8] = [
-    api!(Kernel32, "FindResourceA", find_resource_a),
-    api!(Kernel32, "FindResourceW", find_resource_w),
+    api!(Kernel32, "FindResourceA", portable find_resource_a),
+    api!(Kernel32, "FindResourceW", portable find_resource_w),
     api!(Kernel32, "FindResourceExA", find_resource_ex_a),
     api!(Kernel32, "FindResourceExW", find_resource_ex_w),
     api!(Kernel32, "LoadResource", load_resource),

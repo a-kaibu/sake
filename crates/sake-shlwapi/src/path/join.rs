@@ -12,7 +12,7 @@ use sake::win::api::{Api, FALSE, TRUE, api};
 use crate::cases::ShlwapiCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::kernel32::look::Looked;
+use sake_kernel32::look::Looked;
 
 use super::rules::form;
 use sake_shlwapi_core::path::{self as rules, Buffer, Form};
@@ -22,11 +22,11 @@ use crate::{Shlwapi, needs};
 /// 道筋をつなぐ関数と、道筋の先を調べる関数。
 pub static APIS: [Api; 10] = [
     api!(Shlwapi, "PathCanonicalizeA", path_canonicalize_a),
-    api!(Shlwapi, "PathCanonicalizeW", path_canonicalize_w),
+    api!(Shlwapi, "PathCanonicalizeW", portable path_canonicalize_w),
     api!(Shlwapi, "PathCombineA", path_combine_a),
-    api!(Shlwapi, "PathCombineW", path_combine_w),
+    api!(Shlwapi, "PathCombineW", portable path_combine_w),
     api!(Shlwapi, "PathAppendA", path_append_a),
-    api!(Shlwapi, "PathAppendW", path_append_w),
+    api!(Shlwapi, "PathAppendW", portable path_append_w),
     api!(Shlwapi, "PathIsDirectoryA", path_is_directory_a),
     api!(Shlwapi, "PathIsDirectoryW", path_is_directory_w),
     api!(Shlwapi, "PathFileExistsA", path_file_exists_a),

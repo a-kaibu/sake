@@ -21,7 +21,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 引数の誤りはその errno、他は EPERM。特権のある利用者なら扱わない使い方
     /// - 後: 成功するのは、名前空間を作らない `unshare` だけ @test(processes_behave_like_linux)
-    /// - 変える: self.memory, self.disk
     pub(super) fn privileged(&mut self, wanted: Privileged, request: &super::Request) -> Result<u64, Failure> {
         let [first, second, third, _, fifth, _] = request.arguments;
         if self.thread.identity().user == 0 {

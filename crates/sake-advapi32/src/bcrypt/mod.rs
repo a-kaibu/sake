@@ -55,17 +55,17 @@ sake::win::leaf::leaf!(Bcrypt, Bcrypt);
 static TABLES: &[&[Api]] = &[&APIS];
 
 static APIS: [Api; 15] = [
-    api!(Bcrypt, "BCryptCloseAlgorithmProvider", close_algorithm_provider),
+    api!(Bcrypt, "BCryptCloseAlgorithmProvider", portable close_algorithm_provider),
     api!(Bcrypt, "BCryptCreateHash", hashes::create_hash),
-    api!(Bcrypt, "BCryptDestroyHash", hashes::destroy_hash),
+    api!(Bcrypt, "BCryptDestroyHash", portable hashes::destroy_hash),
     api!(Bcrypt, "BCryptDestroyKey", keys::destroy_key),
     api!(Bcrypt, "BCryptExportKey", keys::export_key),
     api!(Bcrypt, "BCryptFinalizeKeyPair", keys::finalize_key_pair),
-    api!(Bcrypt, "BCryptFinishHash", hashes::finish_hash),
+    api!(Bcrypt, "BCryptFinishHash", portable hashes::finish_hash),
     api!(Bcrypt, "BCryptGenRandom", gen_random),
     api!(Bcrypt, "BCryptGenerateKeyPair", keys::generate_key_pair),
-    api!(Bcrypt, "BCryptGetProperty", hashes::get_property),
-    api!(Bcrypt, "BCryptHashData", hashes::hash_data),
+    api!(Bcrypt, "BCryptGetProperty", portable hashes::get_property),
+    api!(Bcrypt, "BCryptHashData", portable hashes::hash_data),
     api!(Bcrypt, "BCryptImportKeyPair", keys::import_key_pair),
     api!(Bcrypt, "BCryptOpenAlgorithmProvider", open_algorithm_provider),
     api!(Bcrypt, "BCryptSignHash", keys::sign_hash),
@@ -164,3 +164,7 @@ fn close_algorithm_provider(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(hand
     ctx.dll_mut().hashes.closed(handle);
     Ok(Reply::Return(status))
 }
+
+sake::portable_low!(AlgorithmHandle);
+
+sake::portable_low!(HashHandle);

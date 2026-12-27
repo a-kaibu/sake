@@ -12,7 +12,7 @@ use sake::guest::Va;
 use sake::win::args::{Hkey, Index, Reserved};
 use sake::win::api::{Api, api, unsupported};
 use sake::win::ctx::{Capacity, Ctx};
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 use sake::win::{Reply, state};
 
 /// 列挙の関数。

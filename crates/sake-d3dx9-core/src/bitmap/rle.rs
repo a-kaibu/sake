@@ -40,8 +40,6 @@ fn nth(bytes: &[u8], place: usize, four: bool) -> Option<u8> {
 /// # 契約
 /// - 拒む: 画像の外に書くか、途中で切れるか、書かない画素が残れば `None`
 /// - 後: 幅掛ける高さの索引 @test(encoded_rows_decode_back) @test(skipped_pixels_are_refused)
-///
-/// 篩型で絞らない: 流れも大きさもどの値でも (拒む)
 #[must_use]
 pub(super) fn decode(stream: &[u8], four: bool, width: usize, height: usize) -> Option<Vec<u8>> {
     let mut canvas = Canvas { pixels: vec![None; width.checked_mul(height)?], width, height, x: 0, y: 0 };

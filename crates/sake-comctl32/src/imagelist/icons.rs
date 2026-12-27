@@ -39,7 +39,7 @@ use crate::{Comctl32, needs};
 
 /// アイコンの関数。
 pub static APIS: [Api; 1] = [
-    api!(Comctl32, "ImageList_ReplaceIcon", image_list_replace_icon),
+    api!(Comctl32, "ImageList_ReplaceIcon", portable image_list_replace_icon),
 ];
 
 const BLACK: Rgb = Rgb { red: 0, green: 0, blue: 0 };

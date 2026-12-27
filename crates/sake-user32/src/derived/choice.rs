@@ -3,6 +3,7 @@
 //! Windows 実機 (guest/wizrun.ja-golden) で測ったこと: 見えない親の中に作ると、縦の棒と縁の様式を自分で外し、開く一覧のウィンドウを番号 1000 の
 //! 子として作って自分から親へ知らせ (できた一覧に親は無い)、書体の高さに 8 を足した高さになる。
 
+use crate::seq::Words;
 use sake_save::Save;
 use sake::end::End;
 use sake::win::args::{Lparam, MessageNumber, Wparam};
@@ -214,7 +215,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, choice: Choice, [
     match message {
         WM_CREATE => {
             let list = drop_list(ctx, hwnd)?;
-            let mut steps = vec![Step::Send(Send::values(hwnd, WM_PARENTNOTIFY, notify(WM_CREATE, LIST_ID), list.0))];
+            let mut steps = vec![Step::Send(Send::values(hwnd, Words { message: WM_PARENTNOTIFY, wparam: notify(WM_CREATE, LIST_ID), lparam: list.0 }))];
             steps.extend(fit(ctx, hwnd, 0)?);
             seq::run(ctx, thread, steps, Done::Value(list.0))
         }
@@ -222,7 +223,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, choice: Choice, [
             let Some(Family::Child { parent, .. }) = ctx.dll().window(hwnd.0).map(|window| window.family) else {
                 return Err(state("子でない欄"));
             };
-            seq::run(ctx, thread, vec![Step::Send(Send::values(parent, WM_PARENTNOTIFY, wparam, lparam))], Done::Value(TRUE))
+            seq::run(ctx, thread, vec![Step::Send(Send::values(parent, Words { message: WM_PARENTNOTIFY, wparam, lparam }))], Done::Value(TRUE))
         }
         WM_SETFONT => {
             let mut steps = vec![Step::Succeed];

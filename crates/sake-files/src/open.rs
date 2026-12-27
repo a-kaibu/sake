@@ -160,8 +160,6 @@ fn after(from: i64, len: usize) -> Answer<i64> {
 /// # 契約
 /// - 拒む: 位置が表せなければ `Refusal::Overflow`、負になれば `Refusal::Invalid`、探す所に無ければ `Refusal::NothingThere`
 /// - 後: 0 以上の位置 @kani(a_sought_place_is_never_negative)
-///
-/// 篩型で絞らない: 位置はどの値でも (表せなければ断る)
 pub(crate) fn sought(from: i64, size: i64, hole: Option<i64>, offset: i64, whence: Whence) -> Result<i64, Refusal> {
     let found = hole.filter(|hole| (0..*hole).contains(&offset)).ok_or(Refusal::NothingThere);
     let to = match whence {
@@ -183,10 +181,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: `fd` が使えない番号か、開いていれば `Refusal::BadDescriptor`
     /// - 後: `fd` が、OS の層の付けた番号 `outside` を指す @test(every_case_answers_as_macos_did)
-    /// - 変える: self.table
     /// - 失敗: 何も変えない @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (使えなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32, u32, Access) -> Result<(), Failure>)]
     pub fn attach(&mut self, fd: i32, outside: u32, access: Access) -> Answer<()> {
         if !self.table.is_number(fd) || self.table.is_open(fd) {
@@ -200,11 +195,8 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 名前・権限・種類・大きさ・開き方・記述子の数が許さなければ `Refusal`、確かめていない使い方なら `Failure::Unmeasured`
     /// - 後: 空いていた最も小さい記述子が、始まりの位置で開いたものを指す @test(every_case_answers_as_macos_did)
-    /// - 変える: self.store, self.table, self.tree
     /// - 失敗: 変えうる self.store, self.table, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
     /// - 順序: 記述子の空きを名前より先に確かめる @test(every_case_answers_as_macos_did)
-    ///
-    /// 篩型で絞らない: 開き方の値はどれでも (許さなければ断る)
     #[flux_rs::spec(fn(&mut Self, Path, Open) -> Result<i32, Failure>)]
     pub fn open(&mut self, path: Path<'_>, how: Open) -> Answer<i32> {
         let fd = match self.rules.manner {
@@ -301,8 +293,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 無ければ内部の食い違い
     /// - 後: Linux なら set-user-ID は無く、set-group-ID は、グループの実行の権限か別のグループのものなら無い @test(resizing_to_the_same_length_matches_linux)
-    /// - 変える: self.tree
-    /// - 失敗: 何も変えない
     pub(crate) fn disown(&mut self, id: NodeId) -> Answer<()> {
         let node = self.tree.node(id)?;
         let (mode, foreign) = (node.mode, node.owner.group != self.own.identity.group);
@@ -347,10 +337,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
     /// - 後: 番号は空く。名前も使うものも無くなったファイルは消える @test(every_case_answers_as_macos_did)
-    /// - 変える: self.store, self.table, self.tree
     /// - 失敗: 変えうる self.store, self.table, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<(), Failure>)]
     pub fn close(&mut self, fd: i32) -> Answer<()> {
         let Some((description, target)) = self.table.close(fd)? else { return Ok(()) };
@@ -379,10 +366,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 閉じたファイルの内容を捨てられなければ `Refusal::Io`
     /// - 後: 開いている記述子は無い @test(sake-files processes::tests::processes_share_what_was_open)
-    /// - 変える: self.table, self.tree
     /// - 失敗: 変えうる self.table, self.tree — 途中まで閉じて止まる
-    ///
-    /// 篩型で絞らない: 引数を受け取らない
     pub fn close_all(&mut self) -> Answer<()> {
         for fd in self.open_between(0..=i32::MAX) {
             self.close(fd)?;
@@ -394,8 +378,6 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 後: 小さい順の番号 @test(files_match_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いているものだけを返す)
     #[must_use]
     pub fn open_between(&self, numbers: core::ops::RangeInclusive<i32>) -> Vec<i32> {
         self.table.between(*numbers.start(), *numbers.end())
@@ -419,10 +401,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 読めない記述子なら `Refusal::BadDescriptor`、読めない種類か、待つ必要があれば `Refusal`、外の口なら `Failure::Unmeasured`
     /// - 後: 読んだ長さ。0 は終わり @test(every_case_answers_as_macos_did)
-    /// - 変える: self.store, self.table, self.tree, out
     /// - 失敗: 変えうる self.store, self.table, self.tree, out — 置き場所の失敗のときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32, &mut [u8]) -> Result<usize, Failure>)]
     pub fn read(&mut self, fd: i32, out: &mut [u8]) -> Answer<usize> {
         let description = self.table.description(fd)?;
@@ -477,10 +456,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 書けない記述子なら `Refusal::BadDescriptor`、書けない種類か、置けなければ `Refusal`、確かめていない使い方なら `Failure::Unmeasured`
     /// - 後: `data` の全てを書いた @test(every_case_answers_as_macos_did)
-    /// - 変える: self.store, self.table, self.tree
     /// - 失敗: 変えうる self.store, self.table, self.tree — 置き場所の失敗のときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32, &[u8]) -> Result<(), Failure>)]
     pub fn write(&mut self, fd: i32, data: &[u8]) -> Answer<()> {
         self.write_part(fd, data, data.len())
@@ -491,10 +467,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: [`Files::write`] と同じ。パイプに待たずに入り切らなければ `Refusal::WouldBlock`
     /// - 後: `data` の全てを書いた。パイプのページへの分かれ方は `asked` で決まる @test(pipes_match_linux)
-    /// - 変える: self.store, self.table, self.tree
     /// - 失敗: 変えうる self.store, self.table, self.tree — 置き場所の失敗のときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
-    ///
-    /// 篩型で絞らない: 番号と長さはどの値でも (開いていなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32, &[u8], usize) -> Result<(), Failure>)]
     pub fn write_part(&mut self, fd: i32, data: &[u8], asked: usize) -> Answer<()> {
         let description = self.table.description(fd)?;
@@ -552,10 +525,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていないか、書けない記述子なら `Refusal::BadDescriptor`、位置の無いものなら `Refusal::NotSeekable`
     /// - 後: 書いたときと同じに、実行すると持ち主になる印が外れ、変えた時刻が今になる。内容と位置は変わらない @test(writing_from_nowhere_matches_linux)
-    /// - 変える: self.tree
     /// - 失敗: 何も変えない @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<(), Failure>)]
     pub fn write_nothing(&mut self, fd: i32) -> Answer<()> {
         let id = self.writable(fd)?;
@@ -568,8 +538,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`、読む側が無ければ `Refusal::NoReader`
     /// - 後: 待たずに入る長さ。パイプの書く側でなければ `None` @test(pipes_match_linux)
-    ///
-    /// 篩型で絞らない: 番号と長さはどの値でも (開いていなければ断る)
     pub fn vacancy(&self, fd: i32, len: usize) -> Answer<Option<Room>> {
         let description = self.table.description(fd)?;
         match description.target {
@@ -584,10 +552,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: パイプの書く側でなければ `Refusal::BadDescriptor`、読む側が無ければ `Refusal::NoReader`
     /// - 後: 入った長さ。一杯なら 0 @test(pipes_match_linux)
-    /// - 変える: self.table
     /// - 失敗: 何も変えない @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 番号と位置はどの値でも (開いていなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32, &[u8], u64) -> Result<usize, Failure>)]
     pub fn lay(&mut self, fd: i32, data: &[u8], at: u64) -> Answer<usize> {
         let description = self.table.description(fd)?;
@@ -603,10 +568,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: パイプの読む側でなければ `Refusal::BadDescriptor`、待つ必要があれば `Refusal::WouldBlock`
     /// - 後: 写した長さ。書く側の無い空のパイプなら 0 @test(pipes_match_linux)
-    /// - 変える: out
     /// - 失敗: 何も変えない @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     #[flux_rs::spec(fn(&Self, i32, &mut [u8]) -> Result<usize, Failure>)]
     pub fn look(&self, fd: i32, out: &mut [u8]) -> Answer<usize> {
         let description = self.table.description(fd)?;
@@ -624,10 +586,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 読めない記述子なら `Refusal::BadDescriptor`、位置の無いものなら `Refusal::NotSeekable`、負の位置なら `Refusal::Invalid`
     /// - 後: 読んだ長さ @test(every_case_answers_as_macos_did)
-    /// - 変える: self.store, self.tree, out
     /// - 失敗: 変えうる self.store, self.tree, out — 置き場所の失敗のときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
-    ///
-    /// 篩型で絞らない: 番号と位置はどの値でも (合わなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32, &mut [u8], i64) -> Result<usize, Failure>)]
     pub fn read_at(&mut self, fd: i32, out: &mut [u8], offset: i64) -> Answer<usize> {
         let count = self.peek_at(fd, out, offset)?;
@@ -642,10 +601,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: [`Files::read_at`] と同じ
     /// - 後: 読んだ長さ @test(times_match_linux)
-    /// - 変える: self.store, out
     /// - 失敗: 変えうる self.store, out — 置き場所の失敗のときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
-    ///
-    /// 篩型で絞らない: 番号と位置はどの値でも (合わなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32, &mut [u8], i64) -> Result<usize, Failure>)]
     pub fn peek_at(&mut self, fd: i32, out: &mut [u8], offset: i64) -> Answer<usize> {
         self.located(fd, offset)?;
@@ -664,10 +620,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
     /// - 後: 木の中のもので、残さない印が無ければ、読んだ時刻は [`crate::Times`] の決まりの通り @test(times_match_linux)
-    /// - 変える: self.tree
     /// - 失敗: 何も変えない @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<(), Failure>)]
     pub fn notice(&mut self, fd: i32) -> Answer<()> {
         let description = self.table.description(fd)?;
@@ -688,11 +641,8 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 書けない記述子なら `Refusal::BadDescriptor`、位置の無いものなら `Refusal::NotSeekable`、負の位置なら `Refusal::Invalid`
     /// - 後: `data` の全てを書いた @test(every_case_answers_as_macos_did)
-    /// - 変える: self.store, self.table, self.tree
     /// - 失敗: 変えうる self.store, self.table, self.tree — 置き場所の失敗のときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
     /// - 順序: -1 の位置 (Linux は全ての負の位置) を、記述子より先に断る @test(every_case_answers_as_macos_did)
-    ///
-    /// 篩型で絞らない: 番号と位置はどの値でも (合わなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32, &[u8], i64) -> Result<(), Failure>)]
     pub fn write_at(&mut self, fd: i32, data: &[u8], offset: i64) -> Answer<()> {
         if offset == -1 {
@@ -741,10 +691,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`、位置の無いものなら `Refusal::NotSeekable`、行けない所なら `Refusal`
     /// - 後: 新しい位置 @test(every_case_answers_as_macos_did)
-    /// - 変える: self.table
     /// - 失敗: 何も変えない @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 番号と位置はどの値でも (合わなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32, i64, Whence) -> Result<i64, Failure>)]
     pub fn seek(&mut self, fd: i32, offset: i64, whence: Whence) -> Answer<i64> {
         let description = self.table.description(fd)?;
@@ -793,8 +740,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
     /// - 後: 偽なら、開くのを待つ @test(processes_behave_like_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     pub fn partnered(&self, fd: i32) -> Answer<bool> {
         self.table.partnered(fd)
     }
@@ -803,8 +748,6 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 後: 他の記述子 (開いていないものも) は `None` @test(processes_behave_like_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ `None`)
     #[must_use]
     pub fn queued(&self, fd: i32) -> Option<usize> {
         self.table.queued(fd)
@@ -815,11 +758,8 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`、負の長さか、書けないか、ファイルでなければ `Refusal::Invalid`
     /// - 後: 長さは `size` で、伸びた所は 0 @test(every_case_answers_as_macos_did)
-    /// - 変える: self.store, self.tree
     /// - 失敗: 変えうる self.store, self.tree — 置き場所の失敗のときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
     /// - 順序: 負の長さを、記述子より先に断る @test(every_case_answers_as_macos_did)
-    ///
-    /// 篩型で絞らない: 番号と長さはどの値でも (合わなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32, i64) -> Result<(), Failure>)]
     pub fn resize_open(&mut self, fd: i32, size: i64) -> Answer<()> {
         let size = place(size)?;
@@ -840,10 +780,7 @@ impl<S: Store> Files<S> {
     ///   書けなければ `Refusal::BadDescriptor`、パイプなら `Refusal::NotSeekable`、装置なら `Refusal::NoDevice`、
     ///   終わりが表せなければ `Refusal::FileTooLarge`、空きが足りなければ `Refusal::NoSpace`
     /// - 後: 穴を空ければ範囲は 0。そうでなければ範囲の塊を取っておき、長さを保つ旗が無ければ長さは範囲の終わり以上 @test(processes_behave_like_linux)
-    /// - 変える: self.store, self.tree
     /// - 失敗: 変えうる self.store, self.tree — 置き場所の失敗のときだけ @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (合わなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32, u32, Part) -> Result<(), Failure>)]
     pub fn allocate(&mut self, fd: i32, mode: u32, Part { offset, length }: Part) -> Answer<()> {
         if offset < 0 || length <= 0 {
@@ -905,8 +842,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`、位置の無いものなら `Refusal::NotSeekable`
     /// - 後: 次に読み書きする位置 @test(files_match_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     pub fn position(&self, fd: i32) -> Answer<i64> {
         let description = self.table.description(fd)?;
         self.seekable(description.target)?;
@@ -927,8 +862,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
     /// - 後: 外の口なら OS の層の付けた番号、他は `None` @test(files_match_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     pub fn beyond(&self, fd: i32) -> Answer<Option<u32>> {
         match self.table.description(fd)?.target {
             Target::Outside(outside) => Ok(Some(outside)),
@@ -941,8 +874,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`、外の口か、空きの分からないパイプなら `Failure::Unmeasured`
     /// - 後: 木の中のものはいつも読み書きでき、パイプは入っている量と相手の開き方で決まる @test(files_match_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     pub fn ready(&self, fd: i32) -> Answer<Ready> {
         let description = self.table.description(fd)?;
         match description.target {
@@ -980,8 +911,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
     /// - 後: 木の中のものならその `stat`、パイプなら入っている量、外の口ならその番号 @test(every_case_answers_as_macos_did)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     pub fn stat_open(&self, fd: i32) -> Answer<Shown> {
         match self.table.description(fd)?.target {
             Target::Node(id) | Target::Fifo { node: id, .. } => Ok(Shown::Node(self.show(id)?)),
@@ -996,10 +925,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`、`from` が使えない番号なら `Refusal::Invalid`、空きが無ければ `Refusal::TooManyOpen`
     /// - 後: 空いていた最も小さい番号 @test(every_case_answers_as_macos_did)
-    /// - 変える: self.table
     /// - 失敗: 何も変えない @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (使えなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32, core::ops::RangeFrom<i32>, bool) -> Result<i32, Failure>)]
     pub fn duplicate(&mut self, fd: i32, core::ops::RangeFrom { start: from }: core::ops::RangeFrom<i32>, close_on_exec: bool) -> Answer<i32> {
         self.table.description(fd)?;
@@ -1016,10 +942,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていないか、`to` が使えない番号なら `Refusal::BadDescriptor`
     /// - 後: `to` が `fd` と同じ開いたものを指す。同じ番号なら何もしない @test(every_case_answers_as_macos_did)
-    /// - 変える: self.store, self.table, self.tree
     /// - 失敗: 変えうる self.store, self.table, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (使えなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32, Onto) -> Result<(), Failure>)]
     pub fn duplicate_to(&mut self, fd: i32, Onto(to): Onto) -> Answer<()> {
         self.table.description(fd)?;
@@ -1040,8 +963,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
     /// - 後: 閉じるなら真 @test(every_case_answers_as_macos_did)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     pub fn closes_on_exec(&self, fd: i32) -> Answer<bool> {
         self.table.closes_on_exec(fd)
     }
@@ -1051,10 +972,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
     /// - 後: `exec` で閉じるかは `close`。分け合う他の記述子は変わらない @test(every_case_answers_as_macos_did)
-    /// - 変える: self.table
     /// - 失敗: 何も変えない @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32, bool) -> Result<(), Failure>)]
     pub fn set_close_on_exec(&mut self, fd: i32, close: bool) -> Answer<()> {
         self.table.set_close_on_exec(fd, close)
@@ -1065,8 +983,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
     /// - 後: 向きと、状態の旗と、書いたか @test(every_case_answers_as_macos_did)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     pub fn opened(&self, fd: i32) -> Answer<Opened> {
         Ok(self.table.description(fd)?.opened)
     }
@@ -1076,10 +992,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
     /// - 後: 状態の旗は `status`。分け合う全ての記述子から見える @test(every_case_answers_as_macos_did)
-    /// - 変える: self.table
     /// - 失敗: 何も変えない @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32, Status) -> Result<(), Failure>)]
     pub fn set_status(&mut self, fd: i32, status: Status) -> Answer<()> {
         self.table.description_mut(fd)?.opened.status = status;
@@ -1091,10 +1004,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
     /// - 後: 添えた旗は `kept`。分け合う全ての記述子から見える @test(files_match_linux)
-    /// - 変える: self.table
     /// - 失敗: 何も変えない @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 番号と旗はどの値でも (旗の意味は OS の層だけが知る)
     #[flux_rs::spec(fn(&mut Self, i32, u32) -> Result<(), Failure>)]
     pub fn set_kept(&mut self, fd: i32, kept: u32) -> Answer<()> {
         self.table.description_mut(fd)?.opened.kept = kept;
@@ -1105,8 +1015,6 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 後: 作った順 @test(processes_behave_like_linux)
-    ///
-    /// 篩型で絞らない: 数を受け取らない
     #[must_use]
     pub fn sockets(&self) -> Vec<SocketRow> {
         self.table.sockets()
@@ -1117,10 +1025,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 記述子が二つ空いていなければ `Refusal::TooManyOpen`、macOS なら `Failure::Unmeasured`
     /// - 後: 互いに読み書きする二つの記述子 @test(processes_behave_like_linux)
-    /// - 変える: self.table
     /// - 失敗: 変えうる self.table — 内部の食い違いのときだけ @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     #[flux_rs::spec(fn(&mut Self, SocketKind, Status, bool) -> Result<(i32, i32), Failure>)]
     pub fn socket_pair(&mut self, kind: SocketKind, status: Status, close_on_exec: bool) -> Answer<(i32, i32)> {
         match self.rules.manner {
@@ -1134,8 +1039,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 空いていなければ `Refusal::TooManyOpen`
     /// - 後: 空いている小さい方から二つ @test(processes_behave_like_linux)
-    ///
-    /// 篩型で絞らない: 引数を受け取らない
     pub fn free_pair(&self) -> Answer<(i32, i32)> {
         self.table.free_pair()
     }
@@ -1144,8 +1047,6 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 後: 組でなければ `None` @test(processes_behave_like_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     #[must_use]
     pub fn socket_piece(&self, fd: i32) -> Option<usize> {
         self.table.paired(fd).map(|_| local::CHUNK)
@@ -1156,8 +1057,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 相手が読み残している間は、塊の実の大きさで決まるので `Failure::Unmeasured`
     /// - 後: つながっていないか、読み終えていれば 0 @test(processes_behave_like_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub fn unsent(&self, fd: i32) -> Answer<usize> {
         if let Target::Socket(id) = self.table.description(fd)?.target
             && self.table.mail().holds(id)
@@ -1175,10 +1074,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 記述子が空いていなければ `Refusal::TooManyOpen`、macOS なら `Failure::Unmeasured`
     /// - 後: 読み書きできる記述子。旗は `status` と `close_on_exec` @test(processes_behave_like_linux)
-    /// - 変える: self.table
     /// - 失敗: 変えうる self.table — 内部の食い違いのときだけ @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     #[flux_rs::spec(fn(&mut Self, SocketKind, Status, bool) -> Result<i32, Failure>)]
     pub fn socket(&mut self, kind: SocketKind, status: Status, close_on_exec: bool) -> Answer<i32> {
         match self.rules.manner {
@@ -1192,8 +1088,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`、ソケットでなければ `Refusal::NotSocket`
     /// - 後: 作ったときの種類 @test(processes_behave_like_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     pub fn socket_kind(&self, fd: i32) -> Answer<SocketKind> {
         match self.table.description(fd)?.target {
             Target::Socket(id) => Ok(self.table.socket_state(id)?.kind),
@@ -1208,10 +1102,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 記述子が二つ空いていなければ `Refusal::TooManyOpen`
     /// - 後: 読む側と書く側の記述子 @test(every_case_answers_as_macos_did)
-    /// - 変える: self.table
     /// - 失敗: 変えうる self.table — 内部の食い違いのときだけ @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 数を受け取らない
     #[flux_rs::spec(fn(&mut Self) -> Result<(i32, i32), Failure>)]
     pub fn pipe(&mut self) -> Answer<(i32, i32)> {
         self.table.pipe(self.tree.now())

@@ -342,8 +342,6 @@ const fn unit(value: f32) -> f32 {
 /// # 契約
 /// - 拒む: 続きの外の語は `None`
 /// - 後: `word - first` @test(unknown_words_change_nothing)
-///
-/// 篩型で絞らない: ゲストの渡すどの語でも (続きの外は拒む)
 fn index_from(word: u32, first: u32, count: usize) -> Option<usize> {
     usize::try_from(word.checked_sub(first)?).ok().filter(|index| *index < count)
 }
@@ -352,8 +350,6 @@ fn index_from(word: u32, first: u32, count: usize) -> Option<usize> {
 ///
 /// # 契約
 /// - 後: 負なら 0、255 を超えれば 255 @test(values_are_held_to_their_ranges)
-///
-/// 篩型で絞らない: ゲストの渡すどの値でも
 fn held(value: i32) -> u8 {
     let [low, _, _, _] = value.clamp(0, 255).to_le_bytes();
     low
@@ -363,8 +359,6 @@ fn held(value: i32) -> u8 {
 ///
 /// # 契約
 /// - 後: 下の [`STENCIL_BITS`] ビット @test(values_are_held_to_their_ranges)
-///
-/// 篩型で絞らない: どの値でも (受け取って写すだけ)
 const fn stencil(value: u32) -> u8 {
     const { assert!(STENCIL_BITS == 8, "ステンシルの一つの値は 1 バイト") };
     let [low, _, _, _] = value.to_le_bytes();
@@ -385,7 +379,6 @@ impl Context {
     ///
     /// # 契約
     /// - 後: [`Context::apply`] の通り。最初の誤りだけを覚える @test(unknown_words_change_nothing)
-    /// - 変える: self, shared
     pub fn run(&mut self, shared: &mut Shared, command: &Command) {
         if let Err(error) = self.apply(shared, command) {
             self.record(error);
@@ -397,7 +390,6 @@ impl Context {
     /// # 契約
     /// - 拒む: glBegin と glEnd の間で呼べないものは [`GlError::InvalidOperation`]、知らない語は [`GlError::InvalidEnum`]、範囲の外は [`GlError::InvalidValue`]、積み場の端は [`GlError::StackOverflow`] と [`GlError::StackUnderflow`]
     /// - 後: 呼び出しの変える状態だけが変わる @test(values_are_held_to_their_ranges) @test(vector_names_need_a_vector)
-    /// - 変える: self, shared
     /// - 失敗: 変えうる self, shared — [`Context::pop_attributes`] だけが変え、他の呼び出しは何も変えない @test(unknown_words_change_nothing) @test(sake-gl texture::tests::popped_attributes_bind_again)
     pub fn apply(&mut self, shared: &mut Shared, command: &Command) -> Result<(), GlError> {
         if self.drawing.is_some() && !command.inside() {
@@ -531,10 +523,7 @@ impl Context {
     /// # 契約
     /// - 拒む: 知らない語は [`GlError::InvalidEnum`]
     /// - 後: `target` の望みだけが変わる @test(sake::guests glset::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(unknown_words_change_nothing)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<(), GlError>)]
     fn set_hint(&mut self, target: u32, mode: u32) -> Result<(), GlError> {
         let (target, mode) = (known(HintTarget::new(target))?, known(HintMode::new(mode))?);
@@ -547,10 +536,7 @@ impl Context {
     /// # 契約
     /// - 拒む: 知らない名前は [`GlError::InvalidEnum`]、[`crate::pixel::Store::set`] の拒む値は [`GlError::InvalidValue`]
     /// - 後: 渡す画像か受け取る画像の、その値だけが変わる @test(sake::guests glset::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(sake::guests glset::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの値でも (知らない名前は拒む)
     #[flux_rs::spec(fn(&mut Self, u32, Amount) -> Result<(), GlError>)]
     fn set_store(&mut self, name: u32, value: Amount) -> Result<(), GlError> {
         let which = |base: u32| StoreValue::new(name.checked_sub(base)?.checked_add(StoreValue::SwapBytes.word())?);
@@ -566,10 +552,7 @@ impl Context {
     /// # 契約
     /// - 拒む: 面でない語は [`GlError::InvalidEnum`]
     /// - 後: その面の式だけが変わる @test(sake::guests glcalc::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(sake::guests glset::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの値でも (知らない面は拒む)
     #[flux_rs::spec(fn(&mut Self, u32, [f64; 4]) -> Result<(), GlError>)]
     fn set_plane(&mut self, plane: u32, equation: [f64; 4]) -> Result<(), GlError> {
         let index = known(index_from(plane, Cap::ClipPlane0.word(), self.groups.planes.len()))?;
@@ -604,10 +587,7 @@ impl Context {
     /// # 契約
     /// - 拒む: 光か名前でない語と、一つの数で渡した並びの値は [`GlError::InvalidEnum`]、範囲の外の数は [`GlError::InvalidValue`]
     /// - 後: その光のその値だけが変わる。位置と向きは今の行列で目の座標にする @test(vector_names_need_a_vector)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(unknown_words_change_nothing)
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     #[flux_rs::spec(fn(&mut Self, u32, u32, Given) -> Result<(), GlError>)]
     fn set_light(&mut self, light: u32, name: u32, value: Given) -> Result<(), GlError> {
         let (index, mut next) = known(self.groups.lighting.numbered(light))?;
@@ -635,10 +615,7 @@ impl Context {
     /// # 契約
     /// - 拒む: 面か名前でない語と、一つの数で渡した並びの値は [`GlError::InvalidEnum`]、範囲の外の鋭さは [`GlError::InvalidValue`]
     /// - 後: その面のその値だけが変わる。今の色が追う色は変えない @test(vector_names_need_a_vector)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(unknown_words_change_nothing)
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     #[flux_rs::spec(fn(&mut Self, u32, u32, Given) -> Result<(), GlError>)]
     fn set_material(&mut self, face: u32, name: u32, value: Given) -> Result<(), GlError> {
         // 値を面の語より先に確かめる (知らない面でも、範囲の外の鋭さは GL_INVALID_VALUE)。
@@ -660,7 +637,6 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 入っていれば追う色が今の色。切れていれば何も変えない @test(the_current_color_drives_the_material)
-    /// - 変える: self
     fn track_color(&mut self) {
         let Current { color, .. } = self.groups.current;
         if self.groups.enables.has(Cap::ColorMaterial) {

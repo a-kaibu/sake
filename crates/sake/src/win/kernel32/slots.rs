@@ -6,9 +6,8 @@
 //! (guest/slots.golden)。
 
 use crate::win::abi::{self, Guest};
-use crate::win::args::Index;
 
-use crate::win::api::{Api, FALSE, TRUE, api};
+use crate::win::api::{FALSE, TRUE};
 use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows, state};
 use crate::end::End;
@@ -18,12 +17,6 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
 use crate::win::word::Word;
-
-/// スレッドごとの記憶域の関数。
-pub static APIS: [Api; 2] = [
-    api!(Kernel32, "TlsAlloc", tls_alloc),
-    api!(Kernel32, "TlsFree", tls_free),
-];
 
 /// スレッド環境の TlsSlots の位置。
 const TEB_TLS_SLOTS: u32 = 0xE10;
@@ -36,9 +29,6 @@ const TEB64_TLS_EXPANSION: u32 = 0x1780;
 const DIRECT: u32 = 64;
 /// 番号の全体の数 (直接の 64 と追加の 1024)。
 const ALL: u32 = sake_kernel32_core::thread::tls::INDEXES;
-/// `TlsAlloc` の失敗 (TLS_OUT_OF_INDEXES)。
-const OUT_OF_INDEXES: u32 = 0xFFFF_FFFF;
-
 /// 一つの番号の値の置き場。
 enum Cell {
     /// スレッド環境の中。
@@ -65,9 +55,9 @@ const fn cell(word: Word, teb: Va, index: u32) -> Option<Cell> {
         Word::Wide => TEB64_TLS_SLOTS,
     };
     if index < DIRECT {
-        Some(Cell::Direct(teb.wrapping_add(slots.wrapping_add(index.wrapping_mul(word.len())))))
+        Some(Cell::Direct(teb.wrapping_add(slots.wrapping_add(index.wrapping_mul(word.size())))))
     } else if index < ALL {
-        Some(Cell::Expansion(index.wrapping_sub(DIRECT).wrapping_mul(word.len())))
+        Some(Cell::Expansion(index.wrapping_sub(DIRECT).wrapping_mul(word.size())))
     } else {
         None
     }
@@ -135,29 +125,6 @@ impl Windows {
         };
         abi::batch(self.core.process, env, |memory| area.word.write(memory, at, 0))?.map_err(|_| state("TLS の値へ書けない"))
     }
-}
-
-/// 使っていない一番小さい番号を使うことにして返す。無ければ NOT_ENOUGH_MEMORY で OUT_OF_INDEXES。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
-fn tls_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
-    let Some(index) = ctx.dll_mut().slots.take() else {
-        return ctx.fail(WinError::NOT_ENOUGH_MEMORY, OUT_OF_INDEXES);
-    };
-    // 前に同じ番号を使ったスレッドの値は TlsFree が消した。
-    Ok(Reply::Return(index))
-}
-
-/// 使っていない番号なら INVALID_PARAMETER で FALSE。使っていれば放し、全てのスレッドのその番号の値を 0 にして TRUE (追加の欄の無いスレッドには欄を取らない)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Index,)) -> Result<Reply, End>)]
-fn tls_free(ctx: &mut Ctx<'_, '_, Kernel32>, (index,): (Index,)) -> Result<Reply, End> {
-    if !ctx.dll_mut().slots.free(index.0) {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
-    }
-    let threads: Vec<ThreadId> = ctx.core().threads.keys().copied().collect();
-    for thread in threads {
-        needs::clear_slot(ctx, thread, index.0)?;
-    }
-    Ok(Reply::Return(TRUE))
 }
 
 /// `TlsExpand()`: ゲストの TlsSetValue (sake の kernelbase.dll) が、このスレッドで初めて追加の番号 (64 から 1087) へ

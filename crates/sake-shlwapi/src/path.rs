@@ -23,7 +23,7 @@ use sake::win::api::{Api, api, unsupported};
 use crate::cases::ShlwapiCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::kernel32::codepage::{Length, read_bytes, read_units};
+use sake_kernel32::codepage::{Length, read_bytes, read_units};
 
 use super::Shlwapi;
 use self::rules::form;
@@ -32,23 +32,23 @@ use sake_shlwapi_core::path::{MAX_PATH, Answer, Buffer, DOT_EXE, Form, Op, apply
 /// パスの関数。
 pub static APIS: [Api; 50] = [
     api!(Shlwapi, "PathRemoveFileSpecA", path_remove_file_spec_a),
-    api!(Shlwapi, "PathRemoveFileSpecW", path_remove_file_spec_w),
+    api!(Shlwapi, "PathRemoveFileSpecW", portable path_remove_file_spec_w),
     api!(Shlwapi, "PathFindFileNameA", path_find_file_name_a),
-    api!(Shlwapi, "PathFindFileNameW", path_find_file_name_w),
+    api!(Shlwapi, "PathFindFileNameW", portable path_find_file_name_w),
     api!(Shlwapi, "PathFindExtensionA", path_find_extension_a),
-    api!(Shlwapi, "PathFindExtensionW", path_find_extension_w),
+    api!(Shlwapi, "PathFindExtensionW", portable path_find_extension_w),
     api!(Shlwapi, "PathRemoveBackslashA", path_remove_backslash_a),
     api!(Shlwapi, "PathRemoveBackslashW", path_remove_backslash_w),
     api!(Shlwapi, "PathAddBackslashA", path_add_backslash_a),
     api!(Shlwapi, "PathAddBackslashW", path_add_backslash_w),
     api!(Shlwapi, "PathStripPathA", path_strip_path_a),
-    api!(Shlwapi, "PathStripPathW", path_strip_path_w),
+    api!(Shlwapi, "PathStripPathW", portable path_strip_path_w),
     api!(Shlwapi, "PathIsRelativeA", path_is_relative_a),
-    api!(Shlwapi, "PathIsRelativeW", path_is_relative_w),
+    api!(Shlwapi, "PathIsRelativeW", portable path_is_relative_w),
     api!(Shlwapi, "PathIsUNCA", path_is_unc_a),
     api!(Shlwapi, "PathIsUNCW", path_is_unc_w),
-    api!(Shlwapi, "PathIsNetworkPathA", path_is_network_path_a),
-    api!(Shlwapi, "PathIsNetworkPathW", path_is_network_path_w),
+    api!(Shlwapi, "PathIsNetworkPathA", portable path_is_network_path_a),
+    api!(Shlwapi, "PathIsNetworkPathW", portable path_is_network_path_w),
     api!(Shlwapi, "PathIsRootA", path_is_root_a),
     api!(Shlwapi, "PathIsRootW", path_is_root_w),
     api!(Shlwapi, "PathStripToRootA", path_strip_to_root_a),
@@ -58,9 +58,9 @@ pub static APIS: [Api; 50] = [
     api!(Shlwapi, "PathFindNextComponentA", path_find_next_component_a),
     api!(Shlwapi, "PathFindNextComponentW", path_find_next_component_w),
     api!(Shlwapi, "PathGetDriveNumberA", path_get_drive_number_a),
-    api!(Shlwapi, "PathGetDriveNumberW", path_get_drive_number_w),
+    api!(Shlwapi, "PathGetDriveNumberW", portable path_get_drive_number_w),
     api!(Shlwapi, "PathRemoveExtensionA", path_remove_extension_a),
-    api!(Shlwapi, "PathRemoveExtensionW", path_remove_extension_w),
+    api!(Shlwapi, "PathRemoveExtensionW", portable path_remove_extension_w),
     api!(Shlwapi, "PathUnquoteSpacesA", path_unquote_spaces_a),
     api!(Shlwapi, "PathUnquoteSpacesW", path_unquote_spaces_w),
     api!(Shlwapi, "PathRemoveBlanksA", path_remove_blanks_a),

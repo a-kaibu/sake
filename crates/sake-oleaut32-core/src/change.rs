@@ -108,8 +108,6 @@ pub enum Scalar<M> {
 /// # 契約
 /// - 拒む: 変えられない組は DISP_E_TYPEMISMATCH、NULL の文字列から真偽の値は E_INVALIDARG、他の数は DISP_E_TYPEMISMATCH
 /// - 後: 規則はこのファイルの先頭 @test(objects_only_move_between_the_object_kinds) @test(sake::guests varflag::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類はどの値でも (比べるだけ)
 pub fn plan<M>(content: Content<M>, source: u16, asked: Asked) -> Result<Plan<M>, Refused> {
     let target = asked.kind;
     Ok(match (content, target) {
@@ -138,8 +136,6 @@ pub fn plan<M>(content: Content<M>, source: u16, asked: Asked) -> Result<Plan<M>
 /// # 契約
 /// - 拒む: 配列・VT_ERROR・オブジェクトは DISP_E_TYPEMISMATCH、NULL の文字列は [`plan`] の拒むもの
 /// - 後: 規則はこのファイルの先頭 @test(objects_only_move_between_the_object_kinds) @test(sake::guests varnumber::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類はどの値でも (比べるだけ)
 pub fn scalar<M>(content: Content<M>, source: u16, asked: Asked) -> Result<Scalar<M>, Refused> {
     let target = asked.kind;
     Ok(match content {
@@ -173,8 +169,6 @@ pub enum Number {
 /// # 契約
 /// - 拒む: 読めない DECIMAL は E_INVALIDARG、[`Amount::to`] の拒むもの、数でも文字列でもない行き先は DISP_E_TYPEMISMATCH
 /// - 後: 中身の無い値は空の文字列か 0 @test(whole_numbers_of_another_width_overflow_outside_their_range) @test(sake::guests varnumber::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類はどの値でも (決まった表を引くだけ)
 pub fn number<M>(content: Content<M>, kind: u16) -> Result<Number, Refused> {
     let amount = match content {
         Content::Bits(from, bits) => amount(from, bits),
@@ -196,8 +190,6 @@ pub fn number<M>(content: Content<M>, kind: u16) -> Result<Number, Refused> {
 ///
 /// # 契約
 /// - 後: 一語目は種類、三語目と四語目は `bits` の下と上 @test(words_carry_the_kind_and_the_bits)
-///
-/// 篩型で絞らない: ビットはどの値でも (分けて写すだけ)
 #[must_use]
 pub fn words(kind: u16, bits: u64) -> [u32; 4] {
     let [a, b, c, d, e, f, g, h] = bits.to_le_bytes();
@@ -209,8 +201,6 @@ pub fn words(kind: u16, bits: u64) -> [u32; 4] {
 /// # 契約
 /// - 拒む: [`Amount::to`] の拒むもの。数の種類でなければ DISP_E_TYPEMISMATCH
 /// - 後: [`Amount::to`] @test(a_spelled_whole_number_reads_back) @test(sake::guests varnumber::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類はどの値でも (決まった表を引くだけ)
 pub fn number_words(amount: &Amount, kind: u16) -> Result<[u32; 4], Refused> {
     Ok(match amount.to(Kind::of(kind).ok_or(Refused::Mismatch)?)? {
         amount::Stored::Bits(bits) => words(kind, bits),
@@ -222,8 +212,6 @@ pub fn number_words(amount: &Amount, kind: u16) -> Result<[u32; 4], Refused> {
 ///
 /// # 契約
 /// - 後: 種類の幅の外のビットは見ない @test(whole_numbers_of_another_width_overflow_outside_their_range)
-///
-/// 篩型で絞らない: ビットはどの値でも (種類の幅で切るだけ)
 #[must_use]
 pub fn amount(kind: Kind, bits: u64) -> Amount {
     let [a, b, c, d, ..] = bits.to_le_bytes();
@@ -242,8 +230,6 @@ pub fn amount(kind: Kind, bits: u64) -> Amount {
 /// # 契約
 /// - 拒む: 読めない文字列は DISP_E_TYPEMISMATCH、範囲の外は DISP_E_OVERFLOW
 /// - 後: 日時は [`date`]、真偽の値は綴りか数、他は数 @test(a_spelled_whole_number_reads_back) @test(sake::guests vartext::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類はどの値でも (決まった表を引くだけ)
 pub fn from_text(units: &[u16], kind: u16, locale: Locale, year: impl FnOnce() -> u32) -> Result<[u32; 4], Refused> {
     if kind == DATE {
         return date::read(units, locale, year()).map(|value| words(DATE, value.to_bits()));
@@ -259,8 +245,6 @@ pub fn from_text(units: &[u16], kind: u16, locale: Locale, year: impl FnOnce() -
 /// # 契約
 /// - 拒む: 日時は [`date::show`] の拒むもの
 /// - 後: 真偽の値は、旗が在るか日本語なら True か False、他は -1 か 0 @test(a_spelled_whole_number_reads_back) @test(sake::guests varflag::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類と旗はどの値でも (比べるだけ)
 pub fn spelled(amount: &Amount, source: u16, asked: Asked, locale: Locale) -> Result<String, Refused> {
     Ok(match amount {
         Amount::Truth(value) if asked.flags & SPELLED != 0 => (if *value == 0 { "False" } else { "True" }).to_owned(),
@@ -276,8 +260,6 @@ pub fn spelled(amount: &Amount, source: u16, asked: Asked, locale: Locale) -> Re
 ///
 /// # 契約
 /// - 後: VT_DISPATCH は IID_IDispatch、他は IID_IUnknown @test(sake::guests varflag::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類はどの値でも (比べるだけ)
 #[must_use]
 pub const fn interface(kind: u16) -> [u8; 16] {
     let first = if kind == DISPATCH { [0x00, 0x04, 0x02, 0x00] } else { [0; 4] };

@@ -5,8 +5,6 @@
 /// # 契約
 /// - 拒む: 深さが 1・2・4・8 でないか、行が短ければ `None`
 /// - 後: 索引は `width` 個で、どれも深さのビットに収まる @test(unpacked_indices_pack_back)
-///
-/// 篩型で絞らない: 行も幅もどの値でも (拒む)
 #[must_use]
 pub(super) fn unpack(row: &[u8], depth: u8, width: usize) -> Option<Vec<u8>> {
     let (per, mask): (u32, u8) = match depth {

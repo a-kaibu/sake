@@ -23,7 +23,7 @@ use crate::version::cases::VersionCase;
 use sake::win::env::abi::{self, Guest};
 use sake::win::api::{Api, Dll, FALSE, TRUE, api, unsupported};
 use sake::win::error::WinError;
-use sake::win::kernel32::folders::{Chars, Named, read_name};
+use sake_kernel32::folders::{Chars, Named, read_name};
 use sake::win::ctx::Ctx;
 use sake_version_core::places::{Base, Tree};
 use crate::version::{TABLES, Version, VersionRead};
@@ -42,7 +42,7 @@ pub static APIS: [Api; 8] = [
     api!(Version, "VerLanguageNameA", ver_language_name_a),
     api!(Version, "VerLanguageNameW", ver_language_name_w),
     api!(Version, "GetFileVersionInfoSizeA", get_file_version_info_size_a),
-    api!(Version, "GetFileVersionInfoSizeW", get_file_version_info_size_w),
+    api!(Version, "GetFileVersionInfoSizeW", portable get_file_version_info_size_w),
     api!(Version, "GetFileVersionInfoA", get_file_version_info_a),
     api!(Version, "GetFileVersionInfoW", get_file_version_info_w),
     api!(Version, "VerQueryValueA", ver_query_value_a),

@@ -34,8 +34,6 @@ impl Target for Arm64 {
     const SLOTS: u32 = V + 2 * 32;
     const TAGS: bool = true;
 
-    ///
-    /// 篩型で絞らない: 欄の番号の表の値
     fn slot(input: Input) -> u32 {
         match input {
             Input::V(reg) => V.saturating_add(u32::from(reg.number()).saturating_mul(2)),
@@ -117,8 +115,6 @@ impl Arch for Arm64 {
         reach(inst)
     }
 
-    ///
-    /// 篩型で絞らない: 完了の数は 0 か 1 で、統括は足すだけ
     #[flux_rs::spec(fn(&mut Cpu, &mut B, Inst) -> (u64, Option<Exit>))]
     fn step<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, inst: Inst) -> (u64, Option<Exit>) {
         match step_inst(cpu, bus, inst) {
@@ -145,8 +141,6 @@ impl Arch for Arm64 {
     }
 
     /// 命令の数は 0、フラグは遅延していない形にする。
-    ///
-    /// 篩型で絞らない: 記憶の長さは定数 (docs/flux.md)
     #[flux_rs::spec(fn(&Cpu, Bases) -> [u8; _])]
     fn encode(cpu: &Cpu, bases: Bases) -> [u8; STATE_LEN] {
         let mut bytes = Arm64::BLANK;
@@ -161,8 +155,6 @@ impl Arch for Arm64 {
         bytes
     }
 
-    ///
-    /// 篩型で絞らない: 命令の数はどの値でも
     #[flux_rs::spec(fn(&[u8; _], &mut Cpu) -> Option<u64>)]
     fn decode_state(bytes: &[u8; STATE_LEN], cpu: &mut Cpu) -> Option<u64> {
         let steps = word(bytes, abi::STEPS)?;

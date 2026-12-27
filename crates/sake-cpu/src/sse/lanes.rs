@@ -86,8 +86,6 @@ const fn narrower(width: Lane) -> Lane {
 ///
 /// # 契約
 /// - 後: `x` の下位 `width` ビットを 2 の補数として読んだ値 @test(sake-ssa::ssa vectors::vector_nodes_mean_what_the_lane_functions_compute)
-///
-/// 篩型で絞らない: バイト列からの再構成はビット演算で、値の範囲は篩型に載らない
 #[must_use]
 pub fn signed(width: Lane, x: u64) -> i64 {
     let [b0, b1, b2, b3, ..] = x.to_le_bytes();
@@ -108,8 +106,6 @@ const fn unsigned(width: Lane, x: i64) -> u64 {
 ///
 /// # 契約
 /// - 後: 下位から `index` 番目の欄の値 (128 ビットの外なら 0) @test(sse_instructions_match_the_cpu)
-///
-/// 篩型で絞らない: 欄の取り出しはずらしとビットの切り詰め (結果は欄の幅に収まるが、ビット演算の値は篩型に載らない)。`index` は外なら 0 と決めているので全ての値を受け付ける
 #[must_use]
 pub fn lane(value: u128, width: Lane, index: u32) -> u64 {
     let shifted = value.unbounded_shr(width.bits().saturating_mul(index));
@@ -120,8 +116,6 @@ pub fn lane(value: u128, width: Lane, index: u32) -> u64 {
 ///
 /// # 契約
 /// - 後: 欄 `index` だけを `lane` (欄の幅に切り詰める) にした値 (128 ビットの外なら `value` のまま) @test(sse_instructions_match_the_cpu)
-///
-/// 篩型で絞らない: 欄の書き換えはビット演算。`index` は外なら変えないと決めているので全ての値を受け付ける
 #[must_use]
 pub fn with_lane(value: u128, width: Lane, index: u32, lane: u64) -> u128 {
     let shift = width.bits().saturating_mul(index);
@@ -153,8 +147,6 @@ pub const fn width(size: Size) -> (u8, Lane) {
 ///
 /// # 契約
 /// - 後: 欄 i が `each(a の欄 i, b の欄 i)` の値 @test(sse_instructions_match_the_cpu) @test(random_instructions_match_the_cpu)
-///
-/// 篩型で絞らない: 欄ごとのビット演算の組み立てで、入出力のビットは篩型に載らない
 #[must_use]
 pub fn lanewise<F: Fn(u64, u64) -> u64>(width: Lane, a: u128, b: u128, each: F) -> u128 {
     let mut value = 0u128;
@@ -178,8 +170,6 @@ pub(crate) const fn bits(op: Bits, a: u128, b: u128) -> u128 {
 ///
 /// # 契約
 /// - 後: ビット i が欄 i の最上位のビットの値 @test(sse_instructions_match_the_cpu) @test(random_instructions_match_the_cpu)
-///
-/// 篩型で絞らない: ビットを集める演算で、値は篩型に載らない
 #[must_use]
 pub fn move_mask(width: Lane, value: u128) -> u32 {
     let top = mask(width) ^ (mask(width) >> 1);
@@ -196,8 +186,6 @@ pub fn move_mask(width: Lane, value: u128) -> u32 {
 ///
 /// # 契約
 /// - 後: `left` なら上へ、でなければ下へ `count` バイトずらした値 @test(sse_instructions_match_the_cpu) @test(random_instructions_match_the_cpu)
-///
-/// 篩型で絞らない: ずらしはビット演算で、値は篩型に載らない
 #[must_use]
 pub fn shift_bytes(left: bool, a: u128, count: u8) -> u128 {
     let by = u32::from(count).saturating_mul(8);
@@ -208,8 +196,6 @@ pub fn shift_bytes(left: bool, a: u128, count: u8) -> u128 {
 ///
 /// # 契約
 /// - 後: 幅 `width` の欄 `a`・`b` の演算 `op` の値 (欄の幅に切り詰める) @test(sake-ssa::ssa vectors::vector_nodes_mean_what_the_lane_functions_compute)
-///
-/// 篩型で絞らない: 欄の値は生のビットの並びで、切り詰めはビット演算 (結果は欄の幅に収まるが値は篩型に載らない)
 #[must_use]
 pub fn int(op: Int, width: Lane, a: u64, b: u64) -> u64 {
     let m = mask(width);
@@ -242,8 +228,6 @@ pub fn int(op: Int, width: Lane, a: u64, b: u64) -> u64 {
 ///
 /// # 契約
 /// - 後: 幅 `width` の欄 `a` を `count` だけずらした値 (欄の幅以上は、論理なら 0、算術なら符号で埋める) @test(sake-ssa::ssa vectors::vector_nodes_mean_what_the_lane_functions_compute)
-///
-/// 篩型で絞らない: ずらしはビット演算で、値は篩型に載らない
 #[must_use]
 pub fn shift(op: Shift, width: Lane, a: u64, Turns(count): Turns<u64>) -> u64 {
     let m = mask(width);
@@ -298,8 +282,6 @@ fn byte_distance(a: u128, b: u128, first: u32) -> u64 {
 ///
 /// # 契約
 /// - 後: 演算 `op` の、幅 `span` のレジスタの一つ目 `a` と二つ目 `b` からの結果 (MM なら上の 64 ビットは 0) @test(sse_instructions_match_the_cpu) @test(mmx_instructions_match_the_cpu)
-///
-/// 篩型で絞らない: 欄の並べ替え・詰め込みはビット演算で、値は篩型に載らない
 pub(crate) fn mix(op: Mix, span: Span, a: u128, b: u128) -> u128 {
     let value = match op {
         Mix::UnpackLow(width) => unpack(width, span, 0, a, b),
@@ -340,8 +322,6 @@ pub(crate) fn mix(op: Mix, span: Span, a: u128, b: u128) -> u128 {
 ///
 /// # 契約
 /// - 後: XMM なら `value`、MM なら上の 64 ビットを 0 にした値 @test(mmx_instructions_match_the_cpu)
-///
-/// 篩型で絞らない: 値は生のビットの並び
 pub(crate) const fn narrow_to(span: Span, value: u128) -> u128 {
     match span {
         Span::Xmm => value,

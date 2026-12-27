@@ -12,71 +12,53 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
-use sake_kernel32_core::process::{Startup, Width, append_wide, module_path, startup_record};
-use crate::win::leaf::Requests;
-use crate::win::args::{DataLength, ExitNumber, Hinstance};
+use sake_kernel32_core::process::append_wide;
 use crate::win::cases::Kernel32Case;
-use crate::guest::Va;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, api, unsupported};
-use crate::win::kernel32::codepage::{ansi, wide};
-use crate::win::error::WinError;
-use crate::win::{Env, PAGE, Reply, Windows, state};
+use crate::win::api::unsupported;
+use crate::win::kernel32::codepage::ansi;
+use crate::win::{Env, PAGE, Windows, state};
 use crate::end::End;
 use crate::guest::align_up;
 use kome::Resource;
-use crate::win::api::CURRENT_PROCESS;
-use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::needs;
-use crate::win::kernel32::dynamic::{PathSource, TablePath, path_source};
-
-/// プロセスの名前とコマンド行の関数。
-pub static APIS: [Api; 9] = [
-    api!(Kernel32, "GetCommandLineA", get_command_line_a),
-    api!(Kernel32, "GetCommandLineW", get_command_line_w),
-    api!(Kernel32, "GetModuleFileNameA", get_module_file_name_a),
-    api!(Kernel32, "GetModuleFileNameW", get_module_file_name_w),
-    api!(Kernel32, "GetStartupInfoA", get_startup_info_a),
-    api!(Kernel32, "GetStartupInfoW", get_startup_info_w),
-    api!(Kernel32, "SetHandleCount", set_handle_count),
-    api!(Kernel32, "GetCurrentProcess", get_current_process),
-    api!(Kernel32, "ExitProcess", exit_process),
-];
 
 /// 起動の情報のデスクトップの名前。
 const DESKTOP: [u8; 15] = *b"WinSta0\\Default";
 
 /// プロセスの名前とコマンド行。
 #[derive(Debug, Default, Save)]
-pub(in crate::win) struct Process {
+pub struct Process {
     /// 実行ファイルのパス。
     #[save(1)]
-    exe_path: String,
+    pub exe_path: String,
     /// 実行ファイルのパスの、既定の ANSI コードページのバイト (GetModuleFileNameA が書くもの)。
     #[save(2)]
-    pub(in crate::win::kernel32) exe_ansi: Vec<u8>,
+    pub exe_ansi: Vec<u8>,
     /// ゲストのメモリに置いたコマンド行 (0 で終わる)。
     #[save(3)]
-    command_line: u32,
+    pub command_line: u32,
     /// 同じコマンド行の UTF-16 (0 の語で終わる。GetCommandLineW が返す、A 版とは別の場所)。
     #[save(4)]
-    command_line_wide: u32,
+    pub command_line_wide: u32,
     /// ゲストのメモリに置いたデスクトップの名前と題 (どちらも 0 で終わる)。
     #[save(5)]
-    desktop: u32,
+    pub desktop: u32,
+    /// lpTitle (ANSI) の番地。
     #[save(6)]
-    title: u32,
+    pub title: u32,
     /// 同じ名前と題の UTF-16 (どちらも 0 の語で終わる。GetStartupInfoW が渡す、A 版とは別の場所)。
     #[save(7)]
-    desktop_wide: u32,
+    pub desktop_wide: u32,
+    /// lpTitle (UTF-16) の番地。
     #[save(8)]
-    title_wide: u32,
+    pub title_wide: u32,
 }
 
 impl Process {
     /// 実行ファイルのパスの UTF-16 の単位。
-    pub(super) fn exe_units(&self) -> Vec<u16> {
+    #[must_use]
+    pub fn exe_units(&self) -> Vec<u16> {
         self.exe_path.encode_utf16().collect()
     }
 
@@ -199,171 +181,17 @@ impl Windows {
     }
 }
 
-/// 置いたコマンド行の番地を返す。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
-fn get_command_line_a(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(ctx.dll().process_text.command_line))
-}
-
-/// # 契約
-/// - 拒む: なし
-/// - 後: 置いたコマンド行の UTF-16 (A 版とは別の所) の番地を返し、最後のエラーは変えない @test(sake::guests process::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
-fn get_command_line_w(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(ctx.dll().process_text.command_line_wide))
-}
-
-/// GetModuleFileNameA・W の共通の手順。Windows (Vista 以降) と同じく、収まれば 0 で終えて長さを返し、最後のエラーを
-/// 0 にする。収まらなければ `size - 1` 文字と 0 を書き、`size` と ERROR_INSUFFICIENT_BUFFER を返す。W 版は同じ数を
-/// 単位で数え、パスを ANSI コードページから UTF-16 にしたもの (実行ファイルは置いた名前そのもの)。
-///
-/// # 契約
-/// - 拒む: パスやバッファの大きさを表せなければ `End`
-/// - 後: 無いモジュールは MOD_NOT_FOUND で 0。収まれば 0 で終えて書き、長さを返して最後のエラーを 0 にする。収まらなければ `size - 1` 文字と 0 を書き、`size` と INSUFFICIENT_BUFFER。書けなければ例外 @test(sake::guests process::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — バッファへ書いた後、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Width, u32, u32, u32) -> Result<Reply, End>)]
-fn module_file_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, width: Width, module: u32, buffer: u32, size: u32) -> Result<Reply, End> {
-    let image = needs::module_path(ctx, module).map(<[u8]>::to_vec);
-    let table = needs::table_path(ctx, module);
-    let text = match (path_source(image.is_some(), table), image, table) {
-        (PathSource::Image, Some(path), _) => path,
-        (PathSource::Table, _, TablePath::Known(path)) => path.as_bytes().to_vec(),
-        (PathSource::Unmeasured, _, _) => return Err(unsupported(api, Kernel32Case::ImportedTablePathUnmeasured)),
-        (PathSource::Missing | PathSource::Image | PathSource::Table, _, _) => return ctx.fail(WinError::MOD_NOT_FOUND, 0),
-    };
-    let units: Vec<u16> = match width {
-        Width::Ansi => text.iter().map(|byte| u16::from(*byte)).collect(),
-        Width::Wide if module == 0 || module == ctx.core().image_base => ctx.dll().process_text.exe_path.encode_utf16().collect(),
-        Width::Wide => wide(&text, ctx.core().code_page).ok_or(state("ANSI のパスを UTF-16 にできない"))?,
-    };
-    let written = module_path(units, width, size).ok_or(state("パスの長さ"))?;
-    if size != 0
-        && let Err(reply) = ctx.write_or_raise(Va::new(buffer), &written.bytes)?
-    {
-        return Ok(reply);
-    }
-    if let Some(length) = written.length {
-        // 成功は最後のエラーを 0 にする (guest/process.golden の module.error・modulew.error)。
-        ctx.set_last_error(WinError::SUCCESS)?;
-        return Ok(Reply::Return(length));
-    }
-    ctx.fail(WinError::INSUFFICIENT_BUFFER, size)
-}
-
-/// # 契約
-/// - 拒む: パスやバッファの大きさを表せなければ `End`
-/// - 後: [`module_file_name`] の ANSI のバイト @test(sake::guests process::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — バッファへ書いた後、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, DataLength)) -> Result<Reply, End>)]
-fn get_module_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, buffer, size): (Hinstance, Va, DataLength)) -> Result<Reply, End> {
-    module_file_name(ctx, "GetModuleFileNameA", Width::Ansi, module.0, buffer.get(), size.0)
-}
-
-/// # 契約
-/// - 拒む: パスやバッファの大きさを表せなければ `End`
-/// - 後: [`module_file_name`] の UTF-16 の単位 @test(sake::guests process::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — バッファへ書いた後、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, DataLength)) -> Result<Reply, End>)]
-fn get_module_file_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, buffer, size): (Hinstance, Va, DataLength)) -> Result<Reply, End> {
-    module_file_name(ctx, "GetModuleFileNameW", Width::Wide, module.0, buffer.get(), size.0)
-}
-
-/// UTF-16 の列を終わりの 0 と共にバイトの列の後ろへ足し、足した位置を返す。
-///
-/// 起動の情報を書く。
-///
-/// # 契約
-/// - 拒む: 書けなければ例外
-/// - 後: cb は 68、lpDesktop と lpTitle は置いた名前とパス、dwFlags は STARTF_USESTDHANDLES、標準のハンドルは `GetStdHandle` と同じ、他は 0 @test(sake::guests modules::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn get_startup_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<Reply, End> {
-    let names = (Va::new(ctx.dll().process_text.desktop), Va::new(ctx.dll().process_text.title));
-    write_startup_info(ctx, info, names)
-}
-
 /// 起こした側の決めた起動の情報。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(in crate::win) struct Started {
+pub struct Started {
     /// STARTUPINFO の dwFlags。
     #[save(1)]
-    pub(in crate::win) flags: u32,
+    pub flags: u32,
     /// STARTUPINFO の wShowWindow。
     #[save(2)]
-    pub(in crate::win) show: u16,
+    pub show: u16,
 }
 
 /// 標準ハンドルを渡された起動の情報の旗 (STARTF_USESTDHANDLES)。外から起こした最初のプロセスもこれ。
-pub(in crate::win) const USE_STD_HANDLES: u32 = 0x100;
+pub const USE_STD_HANDLES: u32 = 0x100;
 
-/// 起動の情報を UTF-16 の名前で書く。
-///
-/// # 契約
-/// - 拒む: 書けなければ例外
-/// - 後: GetStartupInfoA と同じ欄で、lpDesktop と lpTitle は同じ名前とパスの UTF-16 (A 版と別の場所) @test(sake::guests modules::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-fn get_startup_info_w(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<Reply, End> {
-    let names = (Va::new(ctx.dll().process_text.desktop_wide), Va::new(ctx.dll().process_text.title_wide));
-    write_startup_info(ctx, info, names)
-}
-
-/// STARTUPINFOA と STARTUPINFOW の共通の形 (名前の指し先だけが違う) を書く。
-fn write_startup_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, (desktop, title): (Va, Va)) -> Result<Reply, End> {
-    let [input, output, error] = ctx.dll().std_handles;
-    let Started { flags, show } = ctx.dll().started.absent(Absent::Unset, Started { flags: USE_STD_HANDLES, show: 0 });
-    let bytes = startup_record(Startup { desktop: desktop.get(), title: title.get(), input: input.0, output: output.0, error: error.0, flags, show });
-    write_record(ctx, info, &bytes)
-}
-
-/// 返り値の無い API が受け取った構造体 `bytes` をゲストの `info` に書いて 0 を返す。
-#[flux_rs::sig(fn(&mut Ctx<Kernel32>, Va, &[u8]) -> Result<Reply, End>)]
-pub fn write_record(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, bytes: &[u8]) -> Result<Reply, End> {
-    if let Err(reply) = ctx.write_or_raise(info, bytes)? {
-        return Ok(reply);
-    }
-    Ok(Reply::Return(0))
-}
-
-/// `SetHandleCount`: Win32 ではハンドルの数に上限が無く、渡した数をそのまま返す (guest/process.golden の handles)。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: 渡した数 (最後のエラーは変えない) @test(sake::guests process::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (DataLength,)) -> Result<Reply, End>)]
-const fn set_handle_count(_: &mut Ctx<'_, '_, Kernel32>, (count,): (DataLength,)) -> Result<Reply, End> {
-    Ok(Reply::Return(count.0))
-}
-
-/// # 契約
-/// - 拒む: なし
-/// - 後: 現在のプロセスの疑似ハンドル 0xFFFFFFFF (最後のエラーは変えない) @test(sake::guests procid::the_default_host_matches_windows)
-/// - 変える: なし
-const fn get_current_process(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(CURRENT_PROCESS))
-}
-
-/// プロセスを `code` で終わらせる答え。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, (ExitNumber,)) -> Result<Reply, End>)]
-fn exit_process(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>, (code,): (ExitNumber,)) -> Result<Reply, End> {
-    needs::exit_process(ctx, requests, code.0)
-}

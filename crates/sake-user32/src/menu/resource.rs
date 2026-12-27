@@ -29,7 +29,7 @@ use crate::rescursor::{MenuName, resource_key, table_bytes, wide_resource_key};
 /// 雛形からメニューを作る関数。
 pub static APIS: [Api; 4] = [
     row!(User32, "LoadMenuA", load_menu_a, FirstUse::CALLED),
-    row!(User32, "LoadMenuW", load_menu_w, FirstUse::CALLED),
+    row!(User32, "LoadMenuW", portable load_menu_w, FirstUse::CALLED),
     row!(User32, "LoadMenuIndirectA", load_menu_indirect_a, FirstUse::CALLED),
     row!(User32, "LoadMenuIndirectW", load_menu_indirect_w, FirstUse::CALLED),
 ];

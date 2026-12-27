@@ -9,7 +9,7 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 use sake_shell32_core::mkdir;
 use crate::shell32::cases::Shell32Case;
 use crate::shell32::{Shell32, needs};

@@ -12,7 +12,7 @@ use crate::win::{Env, LoaderResume, Pending, Reply, Windows, state};
 
 /// 錠の状態。
 #[derive(Debug, Default, Save)]
-pub(in crate::win) struct Lock {
+pub struct Lock {
     /// 持つスレッドと、入った深さ。
     #[save(1)]
     owner: Option<Owner>,
@@ -51,7 +51,7 @@ impl Lock {
     /// - 後: 他のスレッドが持っていれば真 @test(sake::guests heaplock::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: スレッドはどれでも
-    pub(in crate::win) fn held_by_other(&self, thread: ThreadId) -> bool {
+    pub fn held_by_other(&self, thread: ThreadId) -> bool {
         self.owner.is_some_and(|owner| owner.thread != thread)
     }
 
@@ -71,7 +71,7 @@ impl Lock {
     /// - 後: 待つ数が 0 でなければ真 @test(sake::guests heaplock::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数は持っている値だけを見る
-    pub(in crate::win) const fn awaited(&self) -> bool {
+    pub const fn awaited(&self) -> bool {
         self.waiting != 0
     }
 
@@ -83,7 +83,7 @@ impl Lock {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 深さは入った数で、u32 のどの値もとりうる
-    pub(in crate::win) fn enter(&mut self, thread: ThreadId) -> Option<()> {
+    pub fn enter(&mut self, thread: ThreadId) -> Option<()> {
         let (depth, mine) = self.owner.map(|owner| (owner.depth, owner.thread == thread)).absent(Absent::Omitted, (0, false));
         let depth = entered(depth, mine)?;
         self.owner = Some(Owner { thread, depth });
@@ -98,7 +98,7 @@ impl Lock {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 深さは入った数で、u32 のどの値もとりうる
-    pub(in crate::win) fn leave(&mut self, thread: ThreadId) -> Option<()> {
+    pub fn leave(&mut self, thread: ThreadId) -> Option<()> {
         let owner = self.owner.filter(|owner| owner.thread == thread)?;
         self.owner = match owner.depth.checked_sub(1) {
             Some(0) | None => None,
@@ -143,7 +143,7 @@ impl Lock {
     /// - 拒む: 合図を送れなければ `End`
     /// - 後: 空いていて待つ数が 0 でなければ合図を一つ送る @test(sake::guests loaderlock::the_default_host_matches_windows) @test(sake::guests heaplock::the_default_host_matches_windows)
     /// - 変える: env
-    pub(in crate::win) fn pass(&self, env: &mut Env<'_>, process: ProcessId) -> Result<(), End> {
+    pub fn pass(&self, env: &mut Env<'_>, process: ProcessId) -> Result<(), End> {
         if self.owner.is_none()
             && self.waiting != 0
             && let Some(wake) = self.wake

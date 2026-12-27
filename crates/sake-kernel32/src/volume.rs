@@ -8,8 +8,9 @@
 
 use sake::win::api::{Api, FALSE, TRUE, api};
 use sake::win::error::WinError;
-use sake::win::kernel32::folders::Chars;
-use sake::win::kernel32::path::{BACKSLASH, COLON, encode_units, terminated};
+use crate::folders::Chars;
+use sake::win::kernel32::path::{BACKSLASH, COLON};
+use crate::path::{encode_units, terminated};
 use sake::win::Reply;
 use sake::end::End;
 use sake::guest::Va;
@@ -27,11 +28,11 @@ use self::place::{Place, Target, look};
 pub static APIS: [Api; 7] = [
     api!(Kernel32, "GetDiskFreeSpaceA", get_disk_free_space_a),
     api!(Kernel32, "GetDiskFreeSpaceExA", get_disk_free_space_ex_a),
-    api!(Kernel32, "GetDiskFreeSpaceExW", get_disk_free_space_ex_w),
-    api!(Kernel32, "GetDiskFreeSpaceW", get_disk_free_space_w),
+    api!(Kernel32, "GetDiskFreeSpaceExW", portable get_disk_free_space_ex_w),
+    api!(Kernel32, "GetDiskFreeSpaceW", portable get_disk_free_space_w),
     api!(Kernel32, "GetLogicalDrives", get_logical_drives),
     api!(Kernel32, "GetLogicalDriveStringsA", get_logical_drive_strings_a),
-    api!(Kernel32, "GetLogicalDriveStringsW", get_logical_drive_strings_w),
+    api!(Kernel32, "GetLogicalDriveStringsW", portable get_logical_drive_strings_w),
 ];
 
 /// sake の機械の C: の形。

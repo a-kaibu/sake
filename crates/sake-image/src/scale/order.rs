@@ -69,8 +69,6 @@ type Slots = Vec<Option<(u32, Origin)>>;
 /// # 契約
 /// - 拒む: その間に行 `row` が無ければ `None` @kani(kept_rows_are_the_same_row)
 /// - 後: その間に置いてある行 `row` の初めの元 @kani(kept_rows_are_the_same_row)
-///
-/// 篩型で絞らない: 場所はどの値でも (外は無い)
 fn kept(slots: &[Option<(u32, Origin)>], at: usize, reach: usize, row: u32) -> Option<Origin> {
     for slot in slots.iter().skip(at).take(reach) {
         if let Some((held, from)) = *slot
@@ -87,8 +85,6 @@ impl Held {
     ///
     /// # 契約
     /// - 後: 線形・面積の平均・高品質の三次は同じ幅の出力だけ、最近傍と面積の平均は前の続きの行だけ。ほかは空 @test(rows_are_read_in_the_order_of_windows)
-    ///
-    /// 篩型で絞らない: 行はどの値でも (比べるだけ)
     fn slots(&self, mode: Interpolation, across: (u32, u32), start: u32) -> Slots {
         let (wide, goes_on) = (self.across == across, self.next == start);
         let useful = match mode {
@@ -110,8 +106,6 @@ impl Held {
     ///
     /// # 契約
     /// - 後: [`Origin::Held`] の番目の行 @test(kept_rows_show_the_old_pixels)
-    ///
-    /// 篩型で絞らない: 行はどれでも
     pub(super) fn rows(&self) -> Vec<Rc<[u8]>> {
         self.lines.iter().map(|line| line.as_ref().map(|(_, line)| Rc::clone(line)).absent_with(Absent::Unset, || Rc::from([]))).collect()
     }
@@ -120,9 +114,6 @@ impl Held {
     ///
     /// # 契約
     /// - 後: 次の写しは `across` の幅の `next` 行目が続き @test(kept_rows_show_the_old_pixels)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 行の数はどれでも (足りない行は残らない)
     #[flux_rs::spec(fn(&mut Self, &Order, (u32, u32), u32, (&[std::rc::Rc<_>], &[std::rc::Rc<_>])))]
     pub(super) fn turned(&mut self, order: &Order, across: (u32, u32), next: u32, (before, read): (&[Rc<[u8]>], &[Rc<[u8]>])) {
         self.lines.clear();
@@ -144,8 +135,6 @@ impl Held {
 ///
 /// # 契約
 /// - 後: 最近傍は行の下の端の下にある一行、線形は二行、三次は四行 (絵の端で止める)、面積の平均は写る行 (偶数に足す)、高品質の三次は窓の全ての行 @test(rows_are_read_in_the_order_of_windows)
-///
-/// 篩型で絞らない: 長さはどの値でも (端で止める)
 fn wanted(mode: Interpolation, down: Side, at: u32) -> Vec<u32> {
     match mode {
         Interpolation::Nearest => super::taps::nearest(Side { start: at, count: 1, ..down }),
@@ -166,8 +155,6 @@ fn wanted(mode: Interpolation, down: Side, at: u32) -> Vec<u32> {
 ///
 /// # 契約
 /// - 後: 読む行と、使う行の元 @test(rows_are_read_in_the_order_of_windows)
-///
-/// 篩型で絞らない: 長さはどの値でも (端で止める)
 pub(super) fn order(mode: Interpolation, across: (u32, u32), down: Side, held: &Held) -> Order {
     let mut slots = held.slots(mode, across, down.start);
     let mut order = Order { reads: Vec::new(), placed: Vec::new(), left: Vec::new() };
@@ -200,8 +187,6 @@ pub(super) fn order(mode: Interpolation, across: (u32, u32), down: Side, held: &
 ///
 /// # 契約
 /// - 後: 場所ごとに、使い回す行の元。線形は同じ場所と次の場所、三次は同じ場所から後だけを見る。ほかは、窓が上へ戻るなら何も使い回さない @test(rows_are_read_in_the_order_of_windows)
-///
-/// 篩型で絞らない: 行はどの値でも (比べるだけ)
 fn moved(mode: Interpolation, slots: &[Option<(u32, Origin)>], rows: &[u32]) -> Slots {
     let back = match (slots.first(), rows.first()) {
         (Some(Some((held, _))), Some(row)) => row < held,
@@ -225,8 +210,6 @@ fn moved(mode: Interpolation, slots: &[Option<(u32, Origin)>], rows: &[u32]) -> 
 ///
 /// # 契約
 /// - 後: 最近傍と三次は全ての幅、線形は初めの画素の左から終わりの画素の右まで、面積の平均は重さのある画素、高品質の三次は窓の画素 @test(rows_are_read_in_the_order_of_windows)
-///
-/// 篩型で絞らない: 長さはどの値でも (端で止める)
 pub(super) fn columns(mode: Interpolation, side: Side) -> (u32, u32) {
     let last = side.start.saturating_add(side.count).saturating_sub(1);
     match mode {

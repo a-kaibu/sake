@@ -42,7 +42,7 @@ use sake::win::handles::key::{KeyId, KeyRights, MAXIMUM_ALLOWED};
 use sake::win::{Reply, state};
 use sake::win::args::{Hkey, AccessMask, Options, Reserved};
 use sake::win::ctx::Ctx;
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 use crate::Advapi32;
 use sake::end::End;
 use sake::guest::Va;
@@ -57,10 +57,10 @@ pub static APIS: [Api; 16] = [
     api!(Advapi32, "RegCreateKeyExW", reg_create_key_ex_w),
     api!(Advapi32, "RegCreateKeyA", reg_create_key_a),
     api!(Advapi32, "RegCreateKeyW", reg_create_key_w),
-    api!(Advapi32, "RegCloseKey", reg_close_key),
+    api!(Advapi32, "RegCloseKey", portable reg_close_key),
     api!(Advapi32, "RegFlushKey", reg_flush_key),
     api!(Advapi32, "RegDeleteKeyA", reg_delete_key_a),
-    api!(Advapi32, "RegDeleteKeyW", reg_delete_key_w),
+    api!(Advapi32, "RegDeleteKeyW", portable reg_delete_key_w),
     api!(Advapi32, "RegDeleteKeyExA", reg_delete_key_ex_a),
     api!(Advapi32, "RegDeleteKeyExW", reg_delete_key_ex_w),
     api!(Advapi32, "RegDeleteTreeA", reg_delete_tree_a),

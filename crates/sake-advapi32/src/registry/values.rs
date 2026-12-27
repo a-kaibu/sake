@@ -12,7 +12,7 @@ use crate::Advapi32;
 use sake::win::api::{Api, api, unsupported};
 use crate::cases::Advapi32Case;
 use sake::win::ctx::{Capacity, Ctx};
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 use sake::win::{Reply, state};
 
 /// レジストリの値の関数。
@@ -20,9 +20,9 @@ pub static APIS: [Api; 6] = [
     api!(Advapi32, "RegQueryValueExA", reg_query_value_ex_a),
     api!(Advapi32, "RegQueryValueExW", reg_query_value_ex_w),
     api!(Advapi32, "RegSetValueExA", reg_set_value_ex_a),
-    api!(Advapi32, "RegSetValueExW", reg_set_value_ex_w),
+    api!(Advapi32, "RegSetValueExW", portable reg_set_value_ex_w),
     api!(Advapi32, "RegDeleteValueA", reg_delete_value_a),
-    api!(Advapi32, "RegDeleteValueW", reg_delete_value_w),
+    api!(Advapi32, "RegDeleteValueW", portable reg_delete_value_w),
 ];
 
 /// REG_SZ

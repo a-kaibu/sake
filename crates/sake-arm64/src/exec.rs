@@ -70,10 +70,7 @@ pub type Ran = sake_isa::Ran<Exit>;
 /// # 契約
 /// - 拒む: `pc` が 4 の倍数でなければ `PcAlignment`、読めなければ `Fault`、この CPU に無い命令なら `Undefined`
 /// - 後: 番地 `pc` の命令 @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm)
-/// - 変える: bus
 /// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない) @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm)
-///
-/// 篩型で絞らない: 番地はどの値でも (揃っていなければ拒む)
 #[flux_rs::spec(fn(&mut B, u64) -> Result<Inst, Exit>)]
 pub fn fetch_decode<B: Bus<Addr64>>(bus: &mut B, pc: u64) -> Result<Inst, Exit> {
     if !pc.is_multiple_of(4) {
@@ -90,7 +87,6 @@ pub fn fetch_decode<B: Bus<Addr64>>(bus: &mut B, pc: u64) -> Result<Inst, Exit> 
 /// # 契約
 /// - 拒む: 止まる理由があればそれ (`Budget` と `Gate` は返さない)
 /// - 後: 命令一つ分の状態の変化 @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm)
-/// - 変える: cpu, bus
 /// - 失敗: 変えうる cpu, bus — `SupervisorCall` と `InvalidateCode` は命令が完了した後の状態で、他は CPU もゲストのメモリも変えない @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm) @test(a_stopped_instruction_changes_nothing)
 #[flux_rs::spec(fn(&mut Cpu, &mut B) -> Result<(), Exit>)]
 pub fn step<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B) -> Result<(), Exit> {
@@ -104,7 +100,6 @@ pub fn step<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B) -> Result<(), Exit> {
 /// - 前: `inst` は今の番地の命令の解読 ([`fetch_decode`]) @caller
 /// - 拒む: 止まる理由があればそれ (`Budget` と `Gate` は返さない)
 /// - 後: 命令一つ分の状態の変化 @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm)
-/// - 変える: cpu, bus
 /// - 失敗: 変えうる cpu, bus — [`step`] と同じ @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm)
 #[flux_rs::spec(fn(&mut Cpu, &mut B, Inst) -> Result<(), Exit>)]
 pub fn step_inst<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, inst: Inst) -> Result<(), Exit> {
@@ -157,8 +152,6 @@ pub const fn completed(exit: Exit) -> u64 {
 /// # 契約
 /// - 拒む: 状態によって違う値を読むレジスタなら `None`
 /// - 後: `CTR_EL0`・`DCZID_EL0`・`CNTFRQ_EL0` の値 @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm)
-///
-/// 篩型で絞らない: レジスタごとの定数
 #[must_use]
 pub const fn fixed(reg: SystemRegister) -> Option<u64> {
     match reg {
@@ -228,10 +221,7 @@ const fn seen(at: Addr64) -> Addr64 {
 /// # 契約
 /// - 拒む: 読めなければ `Fault`
 /// - 後: `out` はメモリの値 @test(tags_reach_neither_memory_nor_the_pc)
-/// - 変える: bus, out
 /// - 失敗: 変えうる bus, out — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
 #[flux_rs::spec(fn(&mut B, Addr64, &mut [u8]) -> Result<(), MemFault<Addr64>>)]
 fn load_data<B: Bus<Addr64>>(bus: &mut B, at: Addr64, out: &mut [u8]) -> Result<(), MemFault<Addr64>> {
     bus.load(seen(at), out)
@@ -242,10 +232,7 @@ fn load_data<B: Bus<Addr64>>(bus: &mut B, at: Addr64, out: &mut [u8]) -> Result<
 /// # 契約
 /// - 拒む: 書けなければ `Fault`
 /// - 後: メモリは `data` の値 @test(tags_reach_neither_memory_nor_the_pc)
-/// - 変える: bus
 /// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
 #[flux_rs::spec(fn(&mut B, Addr64, &[u8]) -> Result<(), MemFault<Addr64>>)]
 fn store_data<B: Bus<Addr64>>(bus: &mut B, at: Addr64, data: &[u8]) -> Result<(), MemFault<Addr64>> {
     bus.store(seen(at), data)
@@ -266,9 +253,6 @@ fn touch<B: Bus<Addr64>>(bus: &mut B, at: u64) -> Result<(), Exit> {
 ///
 /// # 契約
 /// - 後: 止まった理由と、完了した命令の数 (`budget` 以下) @test(runs_stop_at_their_limits)
-/// - 変える: cpu, bus
-///
-/// 篩型で絞らない: 実行量はどの値も受け付ける
 #[flux_rs::spec(fn(&mut Cpu, &mut B, Option<Gate<Addr64>>, u64) -> Ran)]
 pub fn run<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, gate: Option<Gate<Addr64>>, budget: u64) -> Ran {
     let mut steps: u64 = 0;
@@ -290,8 +274,6 @@ pub fn run<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, gate: Option<Gate<Addr64>
 impl Interpreted for Cpu {
     type Exit = Exit;
 
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn(&mut Self, &mut B, u64) -> Ran)]
     fn interpret<B: Bus<Addr64>>(&mut self, bus: &mut B, budget: u64) -> Ran {
         run(self, bus, None, budget)
@@ -303,9 +285,6 @@ impl Cpu {
     ///
     /// # 契約
     /// - 後: `rt` が `count` で、PC が次の命令 @test(runs_stop_at_their_limits)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 時計の値はどの 64 ビットもありうる
     #[flux_rs::spec(fn(&mut Self, Gpr, u64))]
     pub fn answer_counter(&mut self, rt: Gpr, count: u64) {
         self.set(rt, Size::X, count);

@@ -15,13 +15,13 @@ use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::priority::{Aimed, aimed};
-use sake::win::kernel32::whom::{Right, Target, target_of};
+use crate::priority::{Aimed, aimed};
+use crate::whom::{Right, Target, target_of};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "TerminateProcess", terminate_process),
-    api!(Kernel32, "TerminateThread", terminate_thread),
+    api!(Kernel32, "TerminateProcess", portable terminate_process),
+    api!(Kernel32, "TerminateThread", portable terminate_thread),
 ];
 
 /// # 契約

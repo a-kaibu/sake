@@ -157,9 +157,6 @@ impl Tier<'_> {
     ///
     /// # 契約
     /// - 後: |x| が最小の正規化数より大きく無限大より小さければ真を、スカラーは i32 の真偽、パックは欄ごとのマスクで積む命令を足す @test(a_result_rounded_up_to_the_smallest_normal_raises_underflow)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Shape, u32) -> ())]
     fn shape_normal(&mut self, shape: Shape, local: u32) {
         let smallest = compare(shape).min_normal;
@@ -198,9 +195,6 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: 局所変数 `b`・`r` は計算してある @caller
     /// - 後: 広げる変換は `b` が非正規化数か NaN なら、狭める変換は `r` が下に溢れていない正規化数でも 0 からの 0 でもなければ `before` で Interpret で抜ける命令を足す @test(conversions_run_the_same_as_the_reference_on_special_values)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Size, u32, u32, Option<Step>, u32) -> ())]
     pub(super) fn resized_low_guard(&mut self, from: Size, b: u32, r: u32, before: Option<Step>, step: u32) {
         let shape = Shape::Scalar(from);
@@ -221,9 +215,6 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: 局所変数 `b`・`r` は計算してある @caller
     /// - 後: 広げる変換はどちらかの欄が非正規化数・無限大・NaN なら、狭める変換はどちらかの欄が下に溢れていない正規化数でも 0 からの 0 でもなければ `before` で Interpret で抜ける命令を足す @test(conversions_run_the_same_as_the_reference_on_special_values)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Size, u32, u32, Option<Step>, u32) -> ())]
     pub(super) fn resized_guard(&mut self, from: Size, b: u32, r: u32, before: Option<Step>, step: u32) {
         let shape = Shape::Packed(Size::Double);
@@ -252,9 +243,6 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: 局所変数 `r` は丸めた値 @caller
     /// - 後: どれかの欄が -2^31 以上 2^31 未満でなければ (NaN を含む) `before` で Interpret で抜ける命令を足す @test(conversions_run_the_same_as_the_reference_on_special_values)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Size, u32, Option<Step>, u32) -> ())]
     pub(super) fn int_range_guard(&mut self, size: Size, r: u32, before: Option<Step>, step: u32) {
         let shape = Shape::Packed(size);
@@ -299,9 +287,6 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: 局所変数 `operands` の a・b (結果の条件がある演算では r も) は計算してある @caller
     /// - 後: 確かめる条件があれば、成り立たないときに `before` で Interpret で抜ける命令を足す。無ければ何も足さない @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier) @test(packed_sse_runs_the_same_as_the_reference_in_the_optimizing_tier)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Shape, Arith, Operands, Option<Step>, u32) -> ())]
     pub(super) fn guard(&mut self, shape: Shape, op: Arith, operands: Operands, before: Option<Step>, step: u32) {
         let Operands { a, b, r, a_known, b_known, same } = operands;

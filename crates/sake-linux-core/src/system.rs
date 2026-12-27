@@ -38,8 +38,6 @@ impl Load {
     ///
     /// # 契約
     /// - 後: 間隔を過ぎた回の数だけ `calc_load` を行う @test(sake-linux-core system::tests::load_is_taken_every_period)
-    ///
-    /// 篩型で絞らない: 時刻と数はどの値でも
     pub fn advance(&mut self, now: u64, active: u64) {
         while self.due <= now {
             let before = self.levels;
@@ -94,8 +92,6 @@ impl System {
     ///
     /// # 契約
     /// - 後: 起動からの秒は切り上げ。32 ビットの語で主記憶の量が収まらなければ、量はページの数で単位は 4096 @test(sake-linux-core system::tests::records_can_be_read_back)
-    ///
-    /// 篩型で絞らない: 様子はどの値でも (欄に並べるだけ)
     #[must_use]
     pub fn record(&self, words: Words) -> Vec<u8> {
         let seconds = self.uptime.div_ceil(SECOND);
@@ -163,8 +159,6 @@ impl Usage {
     ///
     /// # 契約
     /// - 後: 一行は名前と右に寄せた KiB の数。空きはそのまま使える量 @test(sake-linux-core system::tests::the_texts_can_be_read_back)
-    ///
-    /// 篩型で絞らない: 量はどの値でも (書くだけ)
     #[must_use]
     pub fn meminfo(&self) -> Vec<u8> {
         let resident = self.private.saturating_add(self.mapped);
@@ -217,8 +211,6 @@ fn hundredths(value: u64) -> String {
 ///
 /// # 契約
 /// - 後: どちらも秒と 100 分の 1 秒。空いていた時間は、起動からの時間から `busy` を引いたもの @test(sake-linux-core system::tests::the_texts_can_be_read_back)
-///
-/// 篩型で絞らない: 時間はどの値でも
 #[must_use]
 pub fn uptime(uptime: u64, busy: u64) -> Vec<u8> {
     let centi = |nanos: u64| hundredths(nanos / (SECOND / 100));
@@ -250,8 +242,6 @@ pub struct Counted {
 ///
 /// # 契約
 /// - 後: 時間は 100 分の 1 秒の刻み。`cpu` と `cpu0` は同じで、user と nice の和が使った時間 @test(sake-linux-core system::tests::statistics_add_up)
-///
-/// 篩型で絞らない: 値はどれでも
 #[must_use]
 pub fn statistics(counted: &Counted) -> Vec<u8> {
     let ticks = |nanos: u64| nanos / (SECOND / 100);
@@ -266,8 +256,6 @@ pub fn statistics(counted: &Counted) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: 一行 @test(processes_behave_like_linux) @test(sake-linux-core system::tests::the_version_is_one_line)
-///
-/// 篩型で絞らない: どの並びでも
 #[must_use]
 pub fn version(release: &CStr, build: &CStr) -> Vec<u8> {
     [b"Linux version ", release.to_bytes(), b" (sake@sake) ", build.to_bytes(), b"\n"].concat()
@@ -277,8 +265,6 @@ pub fn version(release: &CStr, build: &CStr) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: 平均は 100 分の 1 へ四捨五入した値 @test(sake-linux-core system::tests::the_texts_can_be_read_back)
-///
-/// 篩型で絞らない: 値はどれでも
 #[must_use]
 pub fn loadavg(loads: [u64; 3], runnable: u64, total: u64, last: u32) -> Vec<u8> {
     let [one, five, fifteen] = loads.map(|level| {

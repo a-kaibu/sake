@@ -13,13 +13,14 @@ use sake::win::records::Lifespan;
 use sake::win::{Reply, state};
 
 use sake::win::kernel32::affinity::PROCESSORS;
-use sake::win::kernel32::clock::{file_time, performance_count};
-use sake::win::kernel32::settings::own_process;
-use sake::win::kernel32::{Kernel32, needs, priority, settings};
+use sake::win::kernel32::clock::file_time;
+use crate::clock::performance_count;
+use crate::settings::own_process;
+use sake::win::kernel32::{Kernel32, needs};
 
 /// 時間の関数。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "GetProcessTimes", get_process_times),
+    api!(Kernel32, "GetProcessTimes", portable get_process_times),
     api!(Kernel32, "GetSystemTimes", get_system_times),
     api!(Kernel32, "GetThreadTimes", get_thread_times),
 ];
@@ -89,7 +90,7 @@ fn write_life(ctx: &mut Ctx<'_, '_, Kernel32>, [created, exited, kernel, user]: 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn get_process_times(ctx: &mut Ctx<'_, '_, Kernel32>, (process, created, exited, kernel, user): (Handle, Va, Va, Va, Va)) -> Result<Reply, End> {
-    if let Err(error) = own_process(ctx, "GetProcessTimes", process, settings::QUERY_ANY)? {
+    if let Err(error) = own_process(ctx, "GetProcessTimes", process, crate::settings::QUERY_ANY)? {
         return ctx.fail(error, FALSE);
     }
     let life = needs::process_life(ctx);
@@ -107,7 +108,7 @@ fn get_process_times(ctx: &mut Ctx<'_, '_, Kernel32>, (process, created, exited,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn get_thread_times(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, created, exited, kernel, user): (Handle, Va, Va, Va, Va)) -> Result<Reply, End> {
-    let id = match priority::thread_id(ctx, "GetThreadTimes", thread, priority::QUERY_ANY)? {
+    let id = match crate::priority::thread_id(ctx, "GetThreadTimes", thread, crate::priority::QUERY_ANY)? {
         Ok(id) => id,
         Err(error) => return ctx.fail(error, FALSE),
     };

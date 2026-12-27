@@ -16,6 +16,7 @@ pub use super::dlls::Dll;
 pub use sake_win64::call::Form;
 use super::{Env, Reply, Windows};
 use crate::end::{End, Unsupported};
+use super::portable::Class;
 use crate::win::cases::Case;
 use crate::win::leaf::Loans;
 use crate::guest::Va;
@@ -82,6 +83,8 @@ pub struct Api {
     pub deeds: Deeds,
     /// どの幅のプログラムの関数か。
     pub widths: Widths,
+    /// x64 の呼び出しの引数を一つずつどう読むか ([`crate::win::portable::Class`])。幅を広げる表を通して呼ぶ行は空。
+    pub classes: fn() -> Vec<Class>,
 }
 
 /// 表の行の関数を、どの幅のプログラムが呼ぶか。
@@ -128,6 +131,7 @@ macro_rules! api {
             call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::portable::dispatch($handler, loans, (win, env), call)),
             deeds: $crate::win::companions::deeds!($($deed)?),
             widths: $crate::win::api::Widths::Both,
+            classes: $crate::win::portable::classes_of(&$handler),
         }
     };
     ($dll:ident, $name:literal, wide $handler:expr $(, loads $deed:ident)?) => {
@@ -141,6 +145,7 @@ macro_rules! api {
             call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::ctx::dispatch($handler, loans, (win, env), call)),
             deeds: $crate::win::companions::deeds!($($deed)?),
             widths: $crate::win::api::Widths::Narrow,
+            classes: ::std::vec::Vec::new,
         }
     };
 }
@@ -169,7 +174,8 @@ pub static ORDINALS: &[(Dll, u16, &str)] = &[
 /// - 後: 表に在ればその名前、無ければ `#番号` @test(sake::guests x64proc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前と番号はどの値でも (比べるだけ)
-pub(in crate::win) fn nameless_or_number(stem: &str, ordinal: u16) -> String {
+#[must_use]
+pub fn nameless_or_number(stem: &str, ordinal: u16) -> String {
     for (dll, number, name) in ORDINALS {
         if Dll::named(stem) == Some(*dll) && *number == ordinal {
             return (*name).to_owned();

@@ -23,8 +23,6 @@ mod vector_memory;
 /// # 契約
 /// - 拒む: この CPU に無い命令なら `None` @test(sake-arm64::arm64 encodings::every_encoding_of_the_architecture_is_accepted_or_refused_as_listed)
 /// - 後: 語が表す命令 @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm)
-///
-/// 篩型で絞らない: 語はビットの並びで、どの 32 ビットも受け取る
 #[must_use]
 pub const fn decode(word: u32) -> Option<Inst> {
     match field(word, 25, 4) {

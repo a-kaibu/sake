@@ -48,8 +48,6 @@ pub struct Packing {
 /// # 契約
 /// - 拒む: Lock できる並びの無い形式 (深度) と無い形式なら `None`
 /// - 後: 実機の行の幅から決まる塊の大きさ @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_packings)
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 #[must_use]
 pub const fn packing(format: u32) -> Option<Packing> {
     let (side, bytes) = match format {
@@ -98,9 +96,6 @@ impl Shape {
     /// # 契約
     /// - 拒む: 並びの無い形式か、32 ビットに収まらなければ `None`
     /// - 後: 塊を単位にした行の幅と行の数 @test(sake::guests d3d8lock::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
     #[must_use]
     pub fn rows(self) -> Option<(u32, u32)> {
         let Packing { side, bytes } = packing(self.format)?;
@@ -113,9 +108,6 @@ impl Shape {
     /// # 契約
     /// - 拒む: [`Self::rows`] の拒むものか、32 ビットに収まらなければ `None`
     /// - 後: 行の幅と行の数と奥行の積 @test(sake::guests d3d8lock::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
     #[must_use]
     pub fn bytes(self) -> Option<u32> {
         let (pitch, rows) = self.rows()?;
@@ -126,8 +118,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 形式、D3DRTYPE_SURFACE (1)、使い道、置き場所、`size`、標本の数、幅、高さ @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_descriptions)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (覚えるだけ)
     #[must_use]
     pub const fn surface_desc(self, size: u32) -> [u32; 8] {
         [self.format, 1, self.usage, self.pool, size, self.samples, self.width, self.height]
@@ -138,9 +128,6 @@ impl Shape {
     /// # 契約
     /// - 拒む: [`Self::bytes`] の拒むもの
     /// - 後: 形式、D3DRTYPE_VOLUME (2)、使い道、置き場所、バイト数、幅、高さ、奥行 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_descriptions)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 語はどの値でも (覚えるだけ)
     #[must_use]
     pub fn volume_desc(self) -> Option<[u32; 8]> {
         Some([self.format, 2, self.usage, self.pool, self.bytes()?, self.width, self.height, self.depth])
@@ -150,8 +137,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 左上が 0 で、右下が幅と高さ @test(sake::guests d3d8lock::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (覚えるだけ)
     #[must_use]
     pub const fn bounds(self) -> Rect<u32> {
         Rect { left: 0, top: 0, right: self.width, bottom: self.height }
@@ -162,8 +147,6 @@ impl Shape {
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `None`
     /// - 後: 幅と高さの積 @test(sake_d3d9_core::d3d8::image) @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
     #[must_use]
     pub const fn pixels(self) -> Option<u32> {
         self.width.checked_mul(self.height)
@@ -173,8 +156,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 全ての矩形の、0 から奥行まで @test(sake::guests d3d8reset::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (覚えるだけ)
     #[must_use]
     pub const fn area(self) -> Area {
         Area { rect: self.bounds(), front: 0, back: self.depth }
@@ -200,8 +181,6 @@ pub struct LockFlags(pub u32);
 ///
 /// # 契約
 /// - 後: 平らか立方体のテクスチャで DEFAULT でなければいつも真。他は知られた旗だけで、DISCARD は動的なテクスチャの読むだけでない Lock、NOOVERWRITE は DISCARD と一緒のときだけ真 @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_lock_flags)
-///
-/// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn takes_flags(manner: Manner, pool: u32, LockFlags(flags): LockFlags) -> bool {
     let common = LOCK_READONLY | LOCK_NOSYSLOCK | LOCK_NO_DIRTY_UPDATE;
@@ -243,8 +222,6 @@ impl Span {
     /// # 契約
     /// - 拒む: 形の中に画素が無ければ `None`
     /// - 後: 端を形の中へ寄せた範囲 @test(sake::guests d3d8lock::the_default_host_matches_windows) @test(sake::guests d3d8reset::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 座標はどの値でも (中へ寄せるだけ)
     #[must_use]
     pub fn within(&self, shape: Shape) -> Option<Area> {
         let clamp = |at: i32, end: u32| at.max(0).cast_unsigned().min(end);
@@ -258,8 +235,6 @@ impl Span {
     ///
     /// # 契約
     /// - 後: 左・上・手前が 0 以上、右・下・奥が形の中で、どの向きにも長さがあり、端は塊の境か形の端なら真 @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_spans)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
     #[must_use]
     pub fn fits(&self, shape: Shape) -> bool {
         let side = packing(shape.format).map(|packing| packing.side).absent(Absent::NotFound, 1);
@@ -276,8 +251,6 @@ impl Span {
     /// # 契約
     /// - 拒む: [`Shape::rows`] の拒むものか、一枚のバイト数が 32 ビットに収まらなければ `None`
     /// - 後: 塊の番号 (0 の方へ切り捨てる) に、奥行・行・塊のバイト数を掛けた和 (32 ビットで回る) @test(sake_d3d9_core::d3d8::image) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
     fn offset(&self, shape: Shape) -> Option<u32> {
         let Packing { side, bytes } = packing(shape.format)?;
         let (pitch, rows) = shape.rows()?;
@@ -293,8 +266,6 @@ impl Span {
     /// # 契約
     /// - 拒む: [`Self::offset`] の拒むもの
     /// - 後: 行の幅、一枚のバイト数、`base` に範囲の始まりを足した番地 (32 ビットで回る) @test(sake_d3d9_core::d3d8::image) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
     #[must_use]
     pub fn placed(&self, shape: Shape, base: u32) -> Option<Placed> {
         let (pitch, rows) = shape.rows()?;
@@ -334,10 +305,7 @@ impl Copying<'_> {
     /// # 契約
     /// - 拒む: 並びの外へ出れば `None`
     /// - 後: `into` の `at` から、`from` の `part` の写し。他のバイトは変えない @test(sake_d3d9_core::d3d8::image) @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-    /// - 変える: into
     /// - 失敗: 変えうる into — 途中の行まで写して止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
     pub fn onto(self, into: &mut [u8]) -> Option<()> {
         let Copying { from, from_pitch, into_pitch, part, at } = self;
         let width = usize::try_from(part.right.checked_sub(part.left)?).ok()?;

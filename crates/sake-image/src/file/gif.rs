@@ -26,10 +26,6 @@ impl<'a> GifBytes<'a> {
     /// # 契約
     /// - 拒む: データが足りなければ `None` @test(animations_match_the_measured_rules)
     /// - 後: 読んだバイト列 @test(animations_match_the_measured_rules)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 数はどの値でも (拒む)
     #[flux_rs::spec(fn(&mut Self, usize) -> Option<&[u8]>)]
     fn take(&mut self, count: usize) -> Option<&'a [u8]> {
         let (part, _) = self.data.get(self.at..)?.split_at_checked(count)?;
@@ -42,10 +38,6 @@ impl<'a> GifBytes<'a> {
     /// # 契約
     /// - 拒む: データが無ければ `None` @test(animations_match_the_measured_rules)
     /// - 後: 読んだバイト @test(animations_match_the_measured_rules)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (拒む)
     #[flux_rs::spec(fn(&mut Self) -> Option<u8>)]
     fn byte(&mut self) -> Option<u8> {
         let byte = *self.data.get(self.at)?;
@@ -58,10 +50,6 @@ impl<'a> GifBytes<'a> {
     /// # 契約
     /// - 拒む: 旗の上のビットが無ければ `Ok(None)`、途中で終われば `cut` @test(animations_match_the_measured_rules)
     /// - 後: 不透明な色の並び @test(animations_match_the_measured_rules)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 旗はどの値でも
     #[flux_rs::spec(fn(&mut Self, u8, Fault) -> Result<Option<Vec<u32>>, Fault>)]
     fn table(&mut self, flags: u8, cut: Fault) -> Result<Option<Vec<u32>>, Fault> {
         if flags & 0x80 == 0 {
@@ -80,9 +68,6 @@ impl<'a> GifBytes<'a> {
     ///
     /// # 契約
     /// - 後: 長さ 0 の塊の後か、ファイルの終わり @test(animations_match_the_measured_rules)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&mut Self))]
     fn skip(&mut self) {
         while let Some(count) = self.byte() {
@@ -155,8 +140,6 @@ const LOOPS: [&[u8]; 2] = [b"NETSCAPE2.0", b"ANIMEXTS1.0"];
 /// # 契約
 /// - 拒む: ほかの拡張は `None` @test(blocks_match_windows)
 /// - 後: 名前の後の小さい塊の並び @test(blocks_match_windows)
-///
-/// 篩型で絞らない: 中身はどのバイト列でも (拒む)
 pub(super) fn loops(label: u8, body: &[u8]) -> Option<&[u8]> {
     let (name, rest) = body.strip_prefix(&[11])?.split_at_checked(11)?;
     if label == 0xff && LOOPS.contains(&name) { Some(rest) } else { None }
@@ -168,8 +151,6 @@ impl<'a> Layout<'a> {
     /// # 契約
     /// - 拒む: 初めの絵より前で終わるか読み進められなければ、その答え @test(broken_animations_answer_as_windows) @test(files_stop_at_broken_sections)
     /// - 後: 絵が一つはある区画の並び。初めの絵より後で読み進められなければ、そこまで @test(files_stop_at_broken_sections)
-    ///
-    /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
     pub(super) fn read(data: &'a [u8]) -> Result<Layout<'a>, Unread> {
         let mut reader = GifBytes { data, at: 0 };
         let head: [u8; 13] = reader.take(13).and_then(|head| head.try_into().ok()).ok_or(Fault::Short)?;
@@ -201,8 +182,6 @@ impl<'a> Layout<'a> {
 /// # 契約
 /// - 拒む: 初めの絵を読めなければ [`Layout::read`] の答え、初めの絵の辺が 0 か大きすぎれば `Overflow` @test(broken_animations_answer_as_windows)
 /// - 後: 絵ごとの索引の絵。パレットは絵の表か全体の表 (どちらも無ければ黒と白) で、透明な番目は透明度 0。それと、全体の表に初めの絵の透明な番目を入れたパレットと、区画の終わり方 @test(animations_match_the_measured_rules) @test(files_tell_their_own_palette)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub(super) fn read(data: &[u8]) -> Result<(Vec<Picture>, Option<Palette>, Close), Unread> {
     let layout = Layout::read(data)?;
     let ground = if layout.colors.is_some() { layout.head[11] } else { 0 };
@@ -231,8 +210,6 @@ pub(super) fn read(data: &[u8]) -> Result<(Vec<Picture>, Option<Palette>, Close)
 /// # 契約
 /// - 拒む: 色が 1 から 256 でなければ `None`
 /// - 後: `clear` の色だけ透明度が 0。番目が色の外なら色のまま @test(animations_match_the_measured_rules) @test(files_tell_their_own_palette)
-///
-/// 篩型で絞らない: 番目はどの値でも
 fn shown(mut colors: Vec<u32>, clear: Option<u8>) -> Option<Palette> {
     if let Some(color) = clear.and_then(|index| colors.get_mut(usize::from(index))) {
         *color &= 0x00ff_ffff;
@@ -246,10 +223,7 @@ impl<'a> GifBytes<'a> {
     /// # 契約
     /// - 拒む: 印の前と絵の見出しの途中で終われば `Short`、絵の色の表から符号の長さまでで終わるか長さが 8 を超えれば `Argument`、拡張の途中は [`GifBytes::extension`] @test(broken_animations_answer_as_windows) @test(files_stop_at_broken_sections)
     /// - 後: 区画。終わりの印か知らない印なら、その終わり方 @test(files_stop_at_broken_sections)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読み進めた後で止まる
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (拒む)
     #[flux_rs::spec(fn(&mut Self) -> Result<Result<Section, Close>, Fault>)]
     fn section(&mut self) -> Result<Result<Section<'a>, Close>, Fault> {
         let mut start = self.at;
@@ -279,10 +253,7 @@ impl<'a> GifBytes<'a> {
     /// # 契約
     /// - 拒む: 種類・小さい塊の長さ・応用の名前・繰り返しの初めの塊の一バイト目で終われば `Short`、絵の扱いの長さで終われば `Range`、ほかの途中で終われば `Argument` @test(files_stop_at_broken_sections)
     /// - 後: 絵の扱いは長さを見ずに 4 バイトを読み、終わりの印は次の区画の前の 0 として残す。ほかは終わりの印まで。回数の塊の無い繰り返しは、その 0 の後の小さい塊の並びの終わりまで @test(animations_match_the_measured_rules) @test(files_stop_at_broken_sections)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読み進めた後で止まる
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (拒む)
     #[flux_rs::spec(fn(&mut Self, usize) -> Result<Extension, Fault>)]
     fn extension(&mut self, start: usize) -> Result<Extension<'a>, Fault> {
         let label = self.byte().ok_or(Fault::Short)?;
@@ -319,8 +290,6 @@ impl<'a> GifBytes<'a> {
 /// # 契約
 /// - 拒む: 初めの絵の辺が 0 か大きすぎれば `Overflow`。透明な番目のある絵の画素を読み進められなければ `Unmeasured` @test(broken_animations_answer_as_windows)
 /// - 後: 一つの絵。画素を読み進められなければ、画素を写すときの答えを持つ @test(broken_animations_answer_as_windows)
-///
-/// 篩型で絞らない: 区画はどれでも (拒む)
 fn picture(shot: &Shot<'_>, global: &[u32], ground: u8, clear: Option<u8>, first: bool) -> Result<Picture, Unread> {
     let [_, _, _, _, w0, w1, h0, h1, flags] = shot.head;
     let size = Size { width: u32::from(u16::from_le_bytes([w0, w1])), height: u32::from(u16::from_le_bytes([h0, h1])) };
@@ -341,8 +310,6 @@ fn picture(shot: &Shot<'_>, global: &[u32], ground: u8, clear: Option<u8>, first
 /// - 拒む: 符号の長さが 8 を超えれば `Memory`、行が揃う前に表に無い符号があれば `Pixels` @test(broken_animations_answer_as_windows) @test(codes_outside_the_table_are_refused)
 /// - 後: 組み込んだ順の絵は上からの順に戻した行。小さい塊が尽きた後の画素は 0。符号の長さが 1 なら全て `ground` @test(animations_match_the_measured_rules)
 /// - 後: 行が揃う前に長さの足りない小さい塊に届けば、読んだ行は組み込む順で一つ後の行に入る @test(sake::guests wicgifcut::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: データはどのバイト列でも (拒む)
 fn rows(data: &[u8], least: u8, size: Size, laced: bool, ground: u8) -> Result<Rows, Fault> {
     let len = usize::from(u16::try_from(size.width).map_err(|_| Fault::Pixels)?);
     if least > 8 {
@@ -396,8 +363,6 @@ impl<'a> Lines<'a> {
     ///
     /// # 契約
     /// - 後: 何も読んでいない読み手 @test(animations_match_the_measured_rules)
-    ///
-    /// 篩型で絞らない: データはどのバイト列でも、長さは呼ぶ側が 8 以下にしている
     fn new(blocks: &'a [u8], least: u8) -> Lines<'a> {
         Lines { blocks, held: &[], lzw: Decoder::new(BitOrder::Lsb, least.max(2)), cut: false }
     }
@@ -406,9 +371,6 @@ impl<'a> Lines<'a> {
     ///
     /// # 契約
     /// - 後: 塊を置けたら `true` @test(broken_animations_answer_as_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: データはどのバイト列でも
     #[flux_rs::spec(fn(&mut Self) -> bool)]
     fn refill(&mut self) -> bool {
         let Some((&count, rest)) = self.blocks.split_first().filter(|(count, _)| **count != 0) else { return false };
@@ -426,10 +388,7 @@ impl<'a> Lines<'a> {
     /// # 契約
     /// - 拒む: 行が揃う前に表に無い符号があれば `Pixels` @test(codes_outside_the_table_are_refused)
     /// - 後: 届かない画素は 0 のまま。後の行も全て 0 と決まれば `false` @test(animations_match_the_measured_rules)
-    /// - 変える: self, row
     /// - 失敗: 変えうる self, row — 途中まで書いた後で止まる
-    ///
-    /// 篩型で絞らない: 行の長さはどの値でも
     #[flux_rs::spec(fn(&mut Self, &mut [u8]) -> Result<bool, Fault>)]
     fn next(&mut self, row: &mut [u8]) -> Result<bool, Fault> {
         let mut done = 0_usize;

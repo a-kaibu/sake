@@ -40,7 +40,7 @@ use crate::Gdi;
 use sake::win::abi::{self, Guest};
 use super::api::dc_ref_of;
 use super::Hgdi;
-use sake::win::kernel32::codepage::drawn_japanese;
+use sake_kernel32::codepage::drawn_japanese;
 
 mod wire;
 mod encoding;
@@ -60,8 +60,8 @@ use sake::win::Reply;
 /// テキストの計測の関数。
 pub static APIS: [Api; 6] = [
     api!(Gdi32, "GetTextMetricsA", get_text_metrics_a),
-    api!(Gdi32, "GetTextMetricsW", get_text_metrics_w),
-    api!(Gdi32, "GetTextExtentExPointA", get_text_extent_ex_point_a),
+    api!(Gdi32, "GetTextMetricsW", portable get_text_metrics_w),
+    api!(Gdi32, "GetTextExtentExPointA", portable get_text_extent_ex_point_a),
     api!(Gdi32, "GetTextFaceA", get_text_face_a),
     api!(Gdi32, "GetGlyphOutlineA", get_glyph_outline_a),
     api!(Gdi32, "GetFontLanguageInfo", get_font_language_info),

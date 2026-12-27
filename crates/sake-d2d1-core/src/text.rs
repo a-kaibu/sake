@@ -32,8 +32,6 @@ impl Grid {
     /// # 契約
     /// - 拒む: 回し・傾け・裏返し・縦横で違う倍率の行列と、有限でない行列は、測っていないので [`Unmeasured::Text`]
     /// - 後: 同じ置き方 @test(sake-d2d1-core text::tests)
-    ///
-    /// 篩型で絞らない: 行列はどの値でも (比べるだけ)
     pub fn of([xx, xy, yx, yy, x, y]: [Real; 6]) -> Result<Grid, Refused> {
         let upright = xy.is_zero() && yx.is_zero() && Real::ZERO.below(xx) && xx.equals(yy);
         if upright && [xx, x, y].iter().all(|value| value.is_finite()) { Ok(Grid { scale: xx, shift: [x, y] }) } else { Err(Refused::Unmeasured(Unmeasured::Text)) }
@@ -45,8 +43,6 @@ impl Grid {
     ///
     /// # 契約
     /// - 後: 画素の座標を 6 倍・5 倍して 0.5 を足して切り下げ、6・5 で割った商と余り @test(sake-d2d1-core text::tests)
-    ///
-    /// 篩型で絞らない: 点はどの値でも (丸めるだけ)
     #[must_use]
     pub fn sample(&self, at: [Real; 2]) -> ([i32; 2], [u8; 2]) {
         self.sampled(at, [6, 5])
@@ -57,8 +53,6 @@ impl Grid {
     /// # 契約
     /// - 前: `parts` は 1 以上 127 以下
     /// - 後: 画素の座標を `parts` 倍して 0.5 を足して切り下げ、`parts` で割った商と余り @test(sake-d2d1-core text::tests)
-    ///
-    /// 篩型で絞らない: 点はどの値でも (丸めるだけ)
     #[must_use]
     pub fn sampled(&self, [x, y]: [Real; 2], [wide, tall]: [i32; 2]) -> ([i32; 2], [u8; 2]) {
         let [across, down] = self.shift;
@@ -75,8 +69,6 @@ impl Grid {
     ///
     /// # 契約
     /// - 後: `em` に倍率を掛けて半分は上へ丸めた数。負と数でない大きさは 0 @test(sake-d2d1-core text::tests)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (丸めるだけ)
     #[must_use]
     pub fn ppem(&self, em: Real) -> u32 {
         (em * self.scale + Real::HALF).floored().max(0).cast_unsigned()
@@ -86,8 +78,6 @@ impl Grid {
     ///
     /// # 契約
     /// - 後: 画素の座標に 0.5 を足して切り下げた数 @test(sake-d2d1-core text::tests)
-    ///
-    /// 篩型で絞らない: 点はどの値でも (丸めるだけ)
     #[must_use]
     pub fn pixel(&self, [x, y]: [Real; 2]) -> [i32; 2] {
         let [across, down] = self.shift;
@@ -99,8 +89,6 @@ impl Grid {
 ///
 /// # 契約
 /// - 後: ビットマップがあり、滑らかにする印が無いときだけ `true` @test(sake-d2d1-core text::tests)
-///
-/// 篩型で絞らない: 印はどの値でも (比べるだけ)
 #[must_use]
 pub const fn bitmapped(behavior: Option<u16>, strike: bool) -> bool {
     matches!(behavior, Some(flags) if flags & SMOOTHED == 0) && strike
@@ -121,8 +109,6 @@ pub struct Advanced {
 ///
 /// # 契約
 /// - 後: `units` × `em` ÷ `per_em` @test(sake-d2d1-core text::tests)
-///
-/// 篩型で絞らない: 数はどの値でも (掛けて割るだけ)
 #[must_use]
 pub fn designed(units: u16, per_em: u16, em: Real) -> Real {
     Real::from_int(i32::from(units)) * em / Real::from_int(i32::from(per_em))
@@ -132,8 +118,6 @@ pub fn designed(units: u16, per_em: u16, em: Real) -> Real {
 ///
 /// # 契約
 /// - 後: 左から右の字は、前の字の送り幅の和だけ右。右から左の字は、その字までの送り幅の和だけ左。ずらしを足してから画素に丸める @test(sake-d2d1-core text::tests)
-///
-/// 篩型で絞らない: 数はどの値でも (足して丸めるだけ)
 #[must_use]
 pub fn pens(grid: Grid, [x, y]: [Real; 2], right_to_left: bool, glyphs: &[Advanced]) -> Vec<[i32; 2]> {
     origins([x, y], right_to_left, glyphs).into_iter().map(|at| grid.pixel(at)).collect()
@@ -143,8 +127,6 @@ pub fn pens(grid: Grid, [x, y]: [Real; 2], right_to_left: bool, glyphs: &[Advanc
 ///
 /// # 契約
 /// - 後: [`pens`] の丸める前の点 @test(sake-d2d1-core text::tests)
-///
-/// 篩型で絞らない: 数はどの値でも (足すだけ)
 #[must_use]
 pub fn origins([x, y]: [Real; 2], right_to_left: bool, glyphs: &[Advanced]) -> Vec<[Real; 2]> {
     let mut run = Real::ZERO;
@@ -168,8 +150,6 @@ pub fn origins([x, y]: [Real; 2], right_to_left: bool, glyphs: &[Advanced]) -> V
 ///
 /// # 契約
 /// - 後: 長方形は重ならず、合わせるとちょうど `lit` の点。画素が 32 ビットに収まらない点は除く @test(sake-d2d1-core text::tests)
-///
-/// 篩型で絞らない: 大きさと置き場所はどの値でも (点を調べるだけ)
 pub fn runs<F: Fn(u8, u8) -> bool>([width, height]: [u8; 2], [x, y]: [i32; 2], lit: F) -> Vec<[i32; 4]> {
     let mut found = Vec::new();
     for row in 0..height {
@@ -194,8 +174,6 @@ pub fn runs<F: Fn(u8, u8) -> bool>([width, height]: [u8; 2], [x, y]: [i32; 2], l
 ///
 /// # 契約
 /// - 後: 最初の NUL より前の、最後の `\` より後の単位。端の 1 バイトは読まない @test(sake-d2d1-core text::tests)
-///
-/// 篩型で絞らない: バイトの並びはどれでも (区切るだけ)
 #[must_use]
 pub fn file_name(bytes: &[u8]) -> Vec<u16> {
     let mut name: Vec<u16> = bytes.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).take_while(|&unit| unit != 0).collect();
@@ -209,8 +187,6 @@ pub fn file_name(bytes: &[u8]) -> Vec<u16> {
 ///
 /// # 契約
 /// - 後: ASCII の字を小文字にした単位の並びが等しいときだけ `true` @test(sake-d2d1-core text::tests)
-///
-/// 篩型で絞らない: 名前はどれでも (比べるだけ)
 #[must_use]
 pub fn same_name(known: &str, asked: &[u16]) -> bool {
     let lower = |unit: u16| match u8::try_from(unit) {
@@ -224,8 +200,6 @@ pub fn same_name(known: &str, asked: &[u16]) -> bool {
 ///
 /// # 契約
 /// - 後: 並びと濃さはそのまま、画素は `corner` だけ移る (64 ビットの端で止まる) @test(sake-d2d1-core text::tests)
-///
-/// 篩型で絞らない: 画素はどの値でも (足すだけ)
 #[must_use]
 pub fn placed(Point { x: column, y: row }: Point<i32>, mut dots: Vec<((i64, i64), [u8; 3])>) -> Vec<((i64, i64), [u8; 3])> {
     for ((across, down), _) in &mut dots {

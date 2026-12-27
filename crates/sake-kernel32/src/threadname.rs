@@ -12,13 +12,13 @@ use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::Handle;
-use sake::win::kernel32::priority::{QUERY_ANY, SET_ANY, thread_id};
+use crate::priority::{QUERY_ANY, SET_ANY, thread_id};
 use sake::win::kernel32::{Kernel32, heap, needs};
 use sake::win::state;
 use sake::win::word::Word;
 
 /// スレッドの説明の関数。
-pub static APIS: [Api; 2] = [api!(Kernel32, "SetThreadDescription", set_thread_description), api!(Kernel32, "GetThreadDescription", get_thread_description)];
+pub static APIS: [Api; 2] = [api!(Kernel32, "SetThreadDescription", portable set_thread_description), api!(Kernel32, "GetThreadDescription", get_thread_description)];
 
 /// HRESULT_FROM_NT の足すビット。
 const FACILITY_NT: u32 = 0x1000_0000;

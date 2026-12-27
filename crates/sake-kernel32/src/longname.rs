@@ -22,15 +22,16 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::folders::{Chars, Out, read_text, write_name};
-use sake::win::kernel32::look::kind_of;
+use crate::folders::{Chars, Out, read_text, write_name};
+use crate::look::kind_of;
 use crate::lookup::ansi;
-use sake::win::kernel32::path::{COLON, DOT, PathError, ending_of, resolve_wide, separator, terminated};
+use sake::win::kernel32::path::{COLON, DOT, PathError, ending_of, separator};
+use crate::path::{resolve_wide, terminated};
 
 /// 名前の長い形と短い形の関数。
 pub static APIS: [Api; 4] = [
     api!(Kernel32, "GetLongPathNameA", get_long_path_name_a),
-    api!(Kernel32, "GetLongPathNameW", get_long_path_name_w),
+    api!(Kernel32, "GetLongPathNameW", portable get_long_path_name_w),
     api!(Kernel32, "GetShortPathNameA", get_short_path_name_a),
     api!(Kernel32, "GetShortPathNameW", get_short_path_name_w),
 ];

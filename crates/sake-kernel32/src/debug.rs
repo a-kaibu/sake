@@ -14,7 +14,8 @@ use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::encoding::Encoding;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::codepage::{Length, ansi, read_units};
+use crate::codepage::{Length, read_units};
+use sake::win::kernel32::codepage::ansi;
 use sake::win::kernel32::heap::alloc_bytes;
 use sake::win::kernel32::lstr::length_of;
 use sake::win::kernel32::seh::Request;
@@ -30,8 +31,8 @@ const WIDE: &str = "OutputDebugStringW";
 
 /// デバッガへの文字列の関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "OutputDebugStringA", output_debug_string_a),
-    api!(Kernel32, "OutputDebugStringW", output_debug_string_w),
+    api!(Kernel32, "OutputDebugStringA", portable output_debug_string_a),
+    api!(Kernel32, "OutputDebugStringW", portable output_debug_string_w),
 ];
 
 /// UTF-16 の文字列 `text` (終わりの 0 を除く。NULL なら `None`) の例外を求める。ANSI の文字列 (NULL なら空の UTF-16 の文字列も) をプロセスのヒープに置く。

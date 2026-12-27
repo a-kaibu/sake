@@ -26,7 +26,7 @@ use sake_cpu::exec::cpuid::leaf;
 
 /// 処理器の機能の関数。
 pub static APIS: [Api; 8] = [
-    api!(Kernel32, "IsProcessorFeaturePresent", is_processor_feature_present),
+    api!(Kernel32, "IsProcessorFeaturePresent", portable is_processor_feature_present),
     api!(Kernel32, "GetSystemInfo", get_system_info),
     api!(Kernel32, "GetNativeSystemInfo", get_native_system_info),
     api!(Kernel32, "IsWow64Process", is_wow64_process),
@@ -287,7 +287,7 @@ fn write_wide_system_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va) -> Result<R
     }
     bytes.extend_from_slice(&level.to_le_bytes());
     bytes.extend_from_slice(&revision.to_le_bytes());
-    sake::win::kernel32::process::write_record(ctx, info, &bytes)
+    crate::process::write_record(ctx, info, &bytes)
 }
 
 /// `GetNativeSystemInfo`: 64 ビットの Windows の 32 ビットのプロセス (WOW64) から、OS そのもののシステムの情報を書く。
@@ -323,7 +323,7 @@ fn write_system_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, view: View) -> R
     }
     bytes.extend_from_slice(&level.to_le_bytes());
     bytes.extend_from_slice(&revision.to_le_bytes());
-    sake::win::kernel32::process::write_record(ctx, info, &bytes)
+    crate::process::write_record(ctx, info, &bytes)
 }
 
 /// PROCESS_QUERY_LIMITED_INFORMATION (Windows 実機 guest/wow64.golden で開いたハンドルの権利)。
@@ -408,6 +408,8 @@ fn is_wow64_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, wow64_out): (Handl
     abi::write_u32(ctx.process(), ctx.env(), wow64_out, wow64_answer(target)).or_unsupported(API, Kernel32Case::UnwritableOut)?;
     Ok(Reply::Return(TRUE))
 }
+
+sake::portable_low!(Feature);
 
 #[cfg(kani)]
 mod proofs;

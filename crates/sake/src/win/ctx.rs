@@ -242,17 +242,17 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     }
 
     /// プロセス `process` を走らせてよい CPU。
-    pub(in crate::win) fn process_affinity(&self, process: kome::ProcessId) -> Result<Mask, End> {
+    pub fn process_affinity(&self, process: kome::ProcessId) -> Result<Mask, End> {
         self.win.process_affinity(process)
     }
 
     /// プロセス `process` を走らせてよい CPU を `mask` にする。
-    pub(in crate::win) fn confine_process(&mut self, process: kome::ProcessId, mask: Mask) -> Result<(), End> {
+    pub fn confine_process(&mut self, process: kome::ProcessId, mask: Mask) -> Result<(), End> {
         self.win.confine_process(process, mask)
     }
 
     /// 子のプロセス `process` の最初のスレッドの終了コード (動いていれば `None`)。
-    pub(crate) fn main_thread_exit_code(&self, process: kome::ProcessId) -> Result<Option<u32>, End> {
+    pub fn main_thread_exit_code(&self, process: kome::ProcessId) -> Result<Option<u32>, End> {
         self.win.main_thread_exit_code(process)
     }
 
@@ -610,8 +610,8 @@ pub trait Handle<M>: Copy {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-fn refuse_recording(core: &super::Core, args: &impl Args, name: &'static str) -> Result<(), End> {
-    if args.any_drawing_dc(&core.recording_dcs) {
+pub(super) fn refuse_recording(recording: bool, name: &'static str) -> Result<(), End> {
+    if recording {
         return Err(super::api::unsupported(name, super::cases::CoreCase::MetafileDc));
     }
     Ok(())
@@ -629,7 +629,7 @@ where
     fn handle(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
         let args = A::from_words(call.args).ok_or(WRONG_COUNT)?;
         let mut ctx = super::leaf::enter(loans, process, At { thread: call.thread, eip: call.eip })?;
-        refuse_recording(ctx.core(), &args, call.name)?;
+        refuse_recording(args.any_drawing_dc(&ctx.core().recording_dcs), call.name)?;
         let reply = self(&mut ctx, args)?;
         match D::SETTLE {
             Some(settle) => settle(&mut ctx, reply),
@@ -649,7 +649,7 @@ where
 
     fn handle(self, loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
         let args = A::from_words(call.args).ok_or(WRONG_COUNT)?;
-        refuse_recording(&win.core, &args, call.name)?;
+        refuse_recording(args.any_drawing_dc(&win.core.recording_dcs), call.name)?;
         self(&mut Ctx::new(win, env, At { thread: call.thread, eip: call.eip }), Requests::new(loans), args)
     }
 }

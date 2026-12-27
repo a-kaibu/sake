@@ -22,10 +22,6 @@ impl<'a> Code<'a> {
     /// # 契約
     /// - 拒む: 語が無ければ [`Stop::Strange`] (Windows は本体の外を読む)
     /// - 後: 次の語 @kani(d3dcompiler_words)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 語はどの値でも
     #[flux_rs::spec(fn(&mut Self) -> Result<u32, Stop>)]
     pub fn next(&mut self) -> Result<u32, Stop> {
         let (&word, rest) = self.rest.split_first().ok_or(Stop::Strange)?;
@@ -44,8 +40,6 @@ impl<'a> Code<'a> {
     /// # 契約
     /// - 拒む: 並びの終わりを越えれば [`Stop::Strange`] @kani(d3dcompiler_words)
     /// - 後: `count` 語を読んだ後の並び
-    ///
-    /// 篩型で絞らない: 数はどの値でも (終わりを越えるのを拒む)
     pub fn after(&self, count: u32) -> Result<Self, Stop> {
         let rest = usize::try_from(count).ok().and_then(|count| self.rest.get(count..)).ok_or(Stop::Strange)?;
         Ok(Self { rest, read: self.read.saturating_add(count) })

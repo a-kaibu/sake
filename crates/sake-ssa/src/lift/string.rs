@@ -12,7 +12,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: rep が None なら、参照実行器と同じ文字列命令 `op` を一回 (読み出し、書き込みか累算器か SUB のフラグ、DF の向きに進めた ESI・EDI) 写して `true`。繰り返すなら何も足さず `false` @test(lifted_string_instructions_match_the_reference)
-    /// - 変える: self.b, self.next, self.store, self.flags
     #[flux_rs::spec(fn(&mut Self, StrOp, Width, Rep, Seg, AddrSize) -> bool)]
     pub(super) fn string(&mut self, op: StrOp, width: Width, rep: Rep, seg: Seg, addr: AddrSize) -> bool {
         if rep != Rep::None {

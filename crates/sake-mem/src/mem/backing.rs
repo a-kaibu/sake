@@ -26,14 +26,10 @@ pub(super) trait Located<A>: PageOf<A> {
 impl Located<u32> for Page {
     type Word = u32;
 
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (幅を広げるだけ)
     fn first(self) -> u64 {
         u64::from(self.start())
     }
 
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (幅を広げるだけ)
     fn long(addr: u32) -> u64 {
         u64::from(addr)
     }
@@ -42,14 +38,10 @@ impl Located<u32> for Page {
 impl Located<Addr64> for WidePage {
     type Word = u64;
 
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (値を取り出すだけ)
     fn first(self) -> u64 {
         self.start().get()
     }
 
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (値を取り出すだけ)
     fn long(addr: Addr64) -> u64 {
         addr.get()
     }
@@ -108,7 +100,6 @@ where
     ///
     /// # 契約
     /// - 後: 頁に見えている実体の頁を見張り、新しく見張った頁があれば見張りの世代を進める (kome がこのプロセスを知らなければ何もしない。そのとき印も `None` なので、統括はつなぎを残さない) @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
-    /// - 変える: self.backings
     fn watch(&mut self, page: P) {
         // 見えている部分を一度別の列へ集めずに、見つけたその場で見張りに足す (ブロックの呼び出しごとに確保しない)。
         let Memory { kernel, process, backings, .. } = self;
@@ -127,7 +118,6 @@ where
 
     /// # 契約
     /// - 後: 全ての見張りを外し、見張っていた頁があれば見張りの世代を進める @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
-    /// - 変える: self.backings
     fn unwatch(&mut self) {
         if !self.backings.watched.is_empty() {
             self.backings.watched.clear();
@@ -137,8 +127,6 @@ where
 
     /// # 契約
     /// - 後: 見張りの世代 (見張った頁への書き込み・見張りの追加・外し・見張った実体の回収で進む) @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     fn watch_epoch(&self) -> u64 {
         self.backings.watch_epoch
     }
@@ -159,7 +147,6 @@ where
     /// # 契約
     /// - 拒む: 表を作れないか、頁を翻訳したコードの頁として守れなければ偽
     /// - 後: 頁の実体の頁を翻訳したコードの頁として守り、同じ実体を見せる他のプロセスの表でも書き込みの側を空けて真。既に守っている頁なら何も変えずに真 (どの表も、守ってからは書き込みの側を載せず、合わせるときに空けている) @test(sake::codeset codeset::a_page_already_holding_code_is_protected_again_without_touching_the_table)
-    /// - 変える: self.backings
     /// - 順序: このプロセスで守ってから、他のプロセスの表の書き込みの側を空ける
     fn protect_code(&mut self, page: P) -> bool {
         let Backings { tlbs, code, .. } = &mut *self.backings;
@@ -183,7 +170,6 @@ where
 
     /// # 契約
     /// - 後: 翻訳したコードの頁を全て忘れる。集まりは作り直さずに空にする (識別と変更の番号は続く) @test(a_table_left_behind_by_another_process_never_writes_to_code_after_a_full_discard)
-    /// - 変える: self.backings
     fn release_code(&mut self) {
         self.backings.code.clear();
     }

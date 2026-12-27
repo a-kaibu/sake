@@ -27,8 +27,6 @@ impl Clashes {
     /// # 契約
     /// - 拒む: 同時に要る成分が無ければ `None`
     /// - 後: 成分 `lane` と同時に要る成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, Lane) -> Option<&BTreeSet<Lane>>)]
     pub(super) fn of(&self, lane: Lane) -> Option<&BTreeSet<Lane>> {
         self.0.get(&lane)
@@ -38,9 +36,6 @@ impl Clashes {
     ///
     /// # 契約
     /// - 後: `lane` と `other` は同時に要る @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Lane, Lane) -> ())]
     fn put(&mut self, lane: Lane, other: Lane) {
         if lane != other {
@@ -53,9 +48,6 @@ impl Clashes {
     ///
     /// # 契約
     /// - 後: 並び `steps` の後ろで `live` が要る時に、前で要る成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Step], BTreeSet<Lane>, &Ahead) -> BTreeSet<Lane>)]
     fn back(&mut self, steps: &[Step], mut live: BTreeSet<Lane>, ahead: &Ahead) -> BTreeSet<Lane> {
         for step in steps.iter().rev() {
@@ -116,9 +108,6 @@ impl Clashes {
     ///
     /// # 契約
     /// - 後: 命令1つ @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self, live
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Inst, &mut BTreeSet<Lane>) -> ())]
     fn crossed(&mut self, own: &Inst, live: &mut BTreeSet<Lane>) {
         let made: Vec<Lane> = own
@@ -144,8 +133,6 @@ impl Clashes {
 ///
 /// # 契約
 /// - 後: 命令 `steps` の、同時に要る成分の組 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step]) -> Clashes)]
 pub(super) fn clashes(steps: &[Step]) -> Clashes {
     let mut made = Clashes::default();

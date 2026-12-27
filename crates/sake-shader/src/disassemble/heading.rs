@@ -71,10 +71,7 @@ impl Members<'_> {
     /// 型 `kind` の宣言の一行を、名前 `label` と位置の注釈 `place` で終える。
     ///
     /// # 契約
-    /// - 変える: self
     /// - 後: `//`・`head`・名前・配列の長さ・`;`・決まった桁までの空白・位置の注釈の一行 @test(sake::guests d3dasmhead::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 長さも名前もどの値でも
     #[flux_rs::spec(fn(&mut Self, &[u8], &[u8], u32, &str))]
     fn finish(&mut self, head: &[u8], label: &[u8], elements: u32, place: &str) {
         let mut line = [b"//", head, label].concat();
@@ -90,12 +87,9 @@ impl Members<'_> {
     /// 番号 `kind` の型の、`depth` 段の変数 `label` を書く。`start` は位置、`note` は変数の位置の注釈 (構造体の中なら `None` で、位置だけを書く)。
     ///
     /// # 契約
-    /// - 変える: self
     /// - 拒む: 無い型の番号なら [`Stop::Strange`]
     /// - 後: 構造体なら持つ変数を一段下げて並べ、他は型の名前と変数の名前。`first` でない構造体と、中括弧を開いたばかりの構造体の次の変数 (空の構造体なら、その構造体の次の変数) の前には空の行 @test(sake::guests d3dasmhead::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 途中まで書く
-    ///
-    /// 篩型で絞らない: 型はどの値でも。構造体の深さは読むときの型の数の上限で限る
     #[flux_rs::spec(fn(&mut Self, usize, &[u8], (usize, bool, u32, Option<&str>)) -> Result<(), Stop>)]
     fn member(&mut self, kind: usize, label: &[u8], (depth, first, start, note): (usize, bool, u32, Option<&str>)) -> Result<(), Stop> {
         let types = self.types;
@@ -137,12 +131,9 @@ impl Members<'_> {
 /// 変数 `variable` の初期値の行を書く。`bytes` は入れ物の全体。
 ///
 /// # 契約
-/// - 変える: notes
 /// - 拒む: 大きさが 4 の倍数でない (Windows は書いていないメモリも書く) か、入れ物の外を指せば [`Stop::Strange`]
 /// - 後: 4 語ずつの (色の文なら色の付いた) 16 進の行。初期値が無いか空なら何も書かない @test(sake::guests d3dasmhead::the_default_host_matches_windows)
 /// - 失敗: 変えうる notes — 途中まで書く
-///
-/// 篩型で絞らない: 位置も大きさもどの値でも
 #[flux_rs::spec(fn(&mut Notes, &[u8], &Variable, Look) -> Result<(), Stop>)]
 fn write_initial(notes: &mut Notes, bytes: &[u8], variable: &Variable, look: Look) -> Result<(), Stop> {
     let Some(Place(at)) = variable.initial else { return Ok(()) };
@@ -166,12 +157,9 @@ fn write_initial(notes: &mut Notes, bytes: &[u8], variable: &Variable, look: Loo
 /// 定数バッファ `buffer` を書く。
 ///
 /// # 契約
-/// - 変える: notes
 /// - 拒む: 読めない型か初期値なら [`Stop::Strange`]
 /// - 後: 種類と名前、変数ごとの宣言・位置・大きさ・使わない印・初期値。変数の無いバッファは書かない。インターフェイスのバッファの使わない変数は、位置と大きさが N/A で、初期値を書かない @test(sake::guests d3dasmhead::the_default_host_matches_windows)
 /// - 失敗: 変えうる notes — 途中まで書く
-///
-/// 篩型で絞らない: バッファはどの値でも
 #[flux_rs::spec(fn(&mut Notes, &[u8], &Resources, &Buffer, Look) -> Result<(), Stop>)]
 fn write_buffer(notes: &mut Notes, bytes: &[u8], resources: &Resources, buffer: &Buffer, look: Look) -> Result<(), Stop> {
     let variables = resources.variables.get(buffer.variables.clone()).ok_or(Stop::Strange)?;
@@ -200,10 +188,7 @@ fn write_buffer(notes: &mut Notes, bytes: &[u8], resources: &Resources, buffer: 
 /// 割り当ての表を書く。
 ///
 /// # 契約
-/// - 変える: notes
 /// - 後: 5.1 の版 (`ranged`) では番号の列と、レジスタの場所が付く @test(sake::guests d3dasmhead::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 割り当てはどの値でも
 #[flux_rs::spec(fn(&mut Notes, &[Binding], bool))]
 fn write_bindings(notes: &mut Notes, bindings: &[Binding], ranged: bool) {
     let (identity, line) = if ranged { ("      ID", " -------") } else { ("", "") };
@@ -221,10 +206,7 @@ fn write_bindings(notes: &mut Notes, bindings: &[Binding], ranged: bool) {
 /// 署名の表を書く。
 ///
 /// # 契約
-/// - 変える: notes
 /// - 後: 名前・番号・要素・レジスタ・決まった意味・型・使う要素。どれかの流れの番号が 0 でなければ、全部の名前の前に流れの番号 @test(sake::guests d3dasmhead::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 署名はどの値でも
 #[flux_rs::spec(fn(&mut Notes, Side, &[Parameter]))]
 fn write_signature(notes: &mut Notes, side: Side, parameters: &[Parameter]) {
     let title = match side {
@@ -254,8 +236,6 @@ fn write_signature(notes: &mut Notes, side: Side, parameters: &[Parameter]) {
 /// # 契約
 /// - 拒む: 読めない型か初期値なら [`Stop::Strange`]
 /// - 後: 作り手・注釈・要る機能・定数バッファ・割り当て・(区画があれば) パッチの定数・入力・出力・標本ごとに走る印・テッセレーションの順 @test(sake::guests d3dasmhead::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 反映はどの値でも
 pub(super) fn heading(shader: &Reflection, container: &Container, comments: &[u8], look: Look) -> Result<Vec<u8>, Stop> {
     let mut notes = Notes::default();
     let creator = match shader.resources.as_ref().and_then(|found| found.creator) {

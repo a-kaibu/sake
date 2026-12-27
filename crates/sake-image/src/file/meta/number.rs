@@ -34,8 +34,6 @@ impl Numeric {
     /// # 契約
     /// - 拒む: 数の型でない名前は `None` @test(names_are_read_as_windows)
     /// - 後: 名前の型 @test(names_are_read_as_windows)
-    ///
-    /// 篩型で絞らない: 名前はどの文字列でも (拒む)
     pub(super) fn named<F: Fn(&str) -> bool>(is: F) -> Option<Numeric> {
         const NAMES: [(&str, Numeric); 10] = [
             ("char", Numeric::Char),
@@ -92,8 +90,6 @@ const SINGLE: f64 = 340_282_356_779_733_661_637_539_395_458_142_568_448.0;
 /// # 契約
 /// - 拒む: 読めない書き方は `Mismatch`、型に収まらなければ `Range`、測っていない長さの指数とビットの並びは `Unmeasured` @test(names_are_read_as_windows)
 /// - 後: 番号と、十進として読んだか (読めなくても)。番号に収まらない数は `None` @test(names_are_read_as_windows)
-///
-/// 篩型で絞らない: 文字列はどの値でも (拒む)
 pub(super) fn key(kind: Numeric, text: &[u16]) -> (Result<Option<u16>, Miss>, bool) {
     let text = trimmed(text);
     match text.split_first() {
@@ -106,8 +102,6 @@ pub(super) fn key(kind: Numeric, text: &[u16]) -> (Result<Option<u16>, Miss>, bo
 ///
 /// # 契約
 /// - 後: Unicode の空白なら真 @test(names_are_read_as_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも
 const fn is_space(unit: u16) -> bool {
     matches!(unit, 0x09..=0x0d | 0x20 | 0x85 | 0xa0 | 0x1680 | 0x2000..=0x200a | 0x2028 | 0x2029 | 0x202f | 0x205f | 0x3000)
 }
@@ -117,8 +111,6 @@ const fn is_space(unit: u16) -> bool {
 /// # 契約
 /// - 拒む: ASCII の桁でなければ `None` @test(names_are_read_as_windows)
 /// - 後: 桁の値 @test(names_are_read_as_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (拒む)
 pub(super) fn digit(unit: u16, radix: u32) -> Option<u8> {
     let byte = u8::try_from(unit).ok()?;
     u8::try_from(char::from(byte).to_digit(radix)?).ok()
@@ -128,8 +120,6 @@ pub(super) fn digit(unit: u16, radix: u32) -> Option<u8> {
 ///
 /// # 契約
 /// - 後: 空白で始まらず終わらない部分 @test(names_are_read_as_windows)
-///
-/// 篩型で絞らない: 文字列はどの値でも
 const fn trimmed(text: &[u16]) -> &[u16] {
     let mut text = text;
     while let Some((&first, rest)) = text.split_first() {
@@ -152,8 +142,6 @@ const fn trimmed(text: &[u16]) -> &[u16] {
 /// # 契約
 /// - 拒む: 桁が無いか、桁でない文字があれば `Mismatch` @test(names_are_read_as_windows)
 /// - 後: 頭の 0 を除いた桁の並びの値と、その桁の数 @test(names_are_read_as_windows)
-///
-/// 篩型で絞らない: 文字列はどの値でも (拒む)
 fn bits(text: &[u16]) -> Result<Written, Miss> {
     let (radix, digits) = match text.split_first() {
         Some((&(0x48 | 0x68), rest)) => (16, rest),
@@ -193,8 +181,6 @@ struct Digits {
 /// # 契約
 /// - 拒む: 書き方の誤りは `Mismatch`、測っていない大きさの指数と通貨の記号は `Unmeasured` @test(names_are_read_as_windows)
 /// - 後: 書かれた値 @test(names_are_read_as_windows)
-///
-/// 篩型で絞らない: 文字列はどの値でも (拒む)
 fn decimal(text: &[u16]) -> Result<Decimal, Miss> {
     // ドルと円の記号。どれが通貨の記号かは、地域の設定で変わる。
     if text.iter().any(|unit| matches!(unit, 0x24 | 0xa5 | 0xffe5)) {
@@ -237,8 +223,6 @@ fn decimal(text: &[u16]) -> Result<Decimal, Miss> {
 /// # 契約
 /// - 拒む: 桁が無いか、32 ビットに収まらなければ `Mismatch`。[`MOST`] を超えれば `Unmeasured` @test(names_are_read_as_windows)
 /// - 後: 指数。`e` も `d` も無ければ 0 @test(names_are_read_as_windows)
-///
-/// 篩型で絞らない: 文字列はどの値でも (拒む)
 fn exponent(text: &[u16]) -> Result<(i32, &[u16]), Miss> {
     let Some((&(0x44 | 0x45 | 0x64 | 0x65), rest)) = text.split_first() else { return Ok((0, text)) };
     let (negative, mut rest) = match rest.split_first() {
@@ -263,8 +247,6 @@ fn exponent(text: &[u16]) -> Result<(i32, &[u16]), Miss> {
 /// # 契約
 /// - 拒む: ほかの文字が残れば `Mismatch` @test(names_are_read_as_windows)
 /// - 後: 負の数か @test(names_are_read_as_windows)
-///
-/// 篩型で絞らない: 文字列はどの値でも (拒む)
 const fn tail(mark: Option<u16>, rest: &[u16]) -> Result<bool, Miss> {
     match (mark, rest) {
         (Some(0x28), [0x29]) | (Some(0x2d), []) | (None, [0x2d]) => Ok(true),
@@ -278,8 +260,6 @@ const fn tail(mark: Option<u16>, rest: &[u16]) -> Result<bool, Miss> {
 /// # 契約
 /// - 拒む: 型に収まらなければ `Range`、[`SHORT`] 桁を超える単精度の数は `Unmeasured` @test(names_are_read_as_windows)
 /// - 後: 番号。short の負の数はビットをそのまま、ほかの番号に収まらない数は `None` @test(names_are_read_as_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (拒む)
 fn coerced(kind: Numeric, written: &Written) -> Result<Option<u16>, Miss> {
     let (low, high) = match kind {
         Numeric::Char => (-0x80, 0x7f),
@@ -312,8 +292,6 @@ fn coerced(kind: Numeric, written: &Written) -> Result<Option<u16>, Miss> {
 /// # 契約
 /// - 拒む: short でない負の数と、16 ビットに収まらない数は `None` @test(names_are_read_as_windows)
 /// - 後: short の負の数はビットをそのまま、ほかは同じ数 @test(names_are_read_as_windows)
-///
-/// 篩型で絞らない: 数はどの値でも
 fn sixteen(kind: Numeric, value: i64) -> Option<u16> {
     if kind == Numeric::Short { i16::try_from(value).ok().map(i16::cast_unsigned) } else { u16::try_from(value).ok() }
 }
@@ -323,8 +301,6 @@ fn sixteen(kind: Numeric, value: i64) -> Option<u16> {
 /// # 契約
 /// - 拒む: 桁が 11 を超えれば `Mismatch`、型に収まらなければ `Range` @test(names_are_read_as_windows)
 /// - 後: 番号。符号の有る 16 ビットまでの型へは、32 ビットか 16 ビットの負の数としても読む @test(names_are_read_as_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (拒む)
 fn bits_as(kind: Numeric, value: u128, count: usize, (low, high): (i64, i64)) -> Result<Option<u16>, Miss> {
     if count > 11 {
         return Err(Miss::Mismatch);
@@ -355,8 +331,6 @@ impl Decimal {
     /// # 契約
     /// - 拒む: 点の前の桁が `most` を超えれば `None` (0 でも) @test(names_are_read_as_windows)
     /// - 後: 一番近い整数。32 ビットを超える数は、超えたままの大きい数 @test(names_are_read_as_windows)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (拒む)
     fn rounded(&self, most: i32) -> Option<Rounded> {
         let count = i32::try_from(self.digits.len().max(1)).ok()?;
         let before = count.saturating_add(self.power);
@@ -390,8 +364,6 @@ impl Decimal {
     /// # 契約
     /// - 拒む: 大きすぎれば `None` @test(names_are_read_as_windows)
     /// - 後: [`EXACT`] 桁に丸めた数に一番近い数 @test(names_are_read_as_windows)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (拒む)
     fn double(&self) -> Option<f64> {
         let mut text = String::new();
         text.push(if self.negative { '-' } else { '+' });
@@ -418,8 +390,6 @@ impl Decimal {
 /// # 契約
 /// - 拒む: 大きすぎる数は `Range`、30 桁からのビットの並びは `Mismatch`、測っていない長さ (21 から 29 桁) は `Unmeasured` @test(names_are_read_as_windows)
 /// - 後: 一番近い数。番号に収まらないビットの並びは、どれも番号に収まらない大きい数 @test(names_are_read_as_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (拒む)
 fn floated(written: &Written) -> Result<f64, Miss> {
     match written {
         Written::Decimal(value) => value.double().ok_or(Miss::Range),
@@ -438,8 +408,6 @@ fn floated(written: &Written) -> Result<f64, Miss> {
 /// # 契約
 /// - 拒む: 単精度に収まらなければ `Range` @test(names_are_read_as_windows)
 /// - 後: 一番近い単精度の数。1e-9 より小さい数と 65536 からの数は、番号に丸めた答えが変わらないのでそのまま @test(names_are_read_as_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (拒む)
 fn singled(value: f64) -> Result<f64, Miss> {
     let size = value.abs();
     if size >= SINGLE {
@@ -454,8 +422,6 @@ fn singled(value: f64) -> Result<f64, Miss> {
 /// # 契約
 /// - 拒む: 16 ビットに収まらなければ `None` @test(names_are_read_as_windows)
 /// - 後: 番号 @test(names_are_read_as_windows)
-///
-/// 篩型で絞らない: 数はどの値でも
 fn numbered(value: f64) -> Option<u16> {
     let near = value.round_ties_even();
     (0..=u16::MAX).find(|&number| f64::from(number) == near)

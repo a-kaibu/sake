@@ -33,7 +33,8 @@ use sake::win::ctx::Ctx;
 use crate::User;
 use sake::win::abi::{self, Guest};
 use sake::win::kernel32::codepage::cp932::{self, Encoded, Invalid};
-use sake::win::kernel32::codepage::{CP932_INFO, Length, encode_into, read_bytes, read_units, western, western_unit};
+use sake::win::kernel32::codepage::{CP932_INFO, encode_into, western, western_unit};
+use sake_kernel32::codepage::{Length, read_bytes, read_units};
 use sake::end::End;
 use sake::guest::Va;
 use sake::run::CodePage;
@@ -52,11 +53,11 @@ pub static APIS: [Api; 12] = [
     row!(User32, "CharLowerA", char_lower_a, crate::frame::FirstUse::CALLED),
     row!(User32, "CharLowerBuffA", char_lower_buff_a),
     row!(User32, "CharLowerBuffW", char_lower_buff_w, crate::frame::FirstUse::CALLED),
-    row!(User32, "CharLowerW", char_lower_w),
+    row!(User32, "CharLowerW", portable char_lower_w),
     row!(User32, "CharUpperA", char_upper_a, crate::frame::FirstUse::CALLED),
     row!(User32, "CharUpperBuffA", char_upper_buff_a),
     row!(User32, "CharUpperBuffW", char_upper_buff_w, crate::frame::FirstUse::CALLED),
-    row!(User32, "CharUpperW", char_upper_w),
+    row!(User32, "CharUpperW", portable char_upper_w),
 ];
 
 include!(concat!(env!("OUT_DIR"), "/oem_table.rs"));

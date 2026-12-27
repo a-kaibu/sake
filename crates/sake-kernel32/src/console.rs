@@ -19,16 +19,16 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::codepage::valid::measured_validity;
+use crate::codepage::valid::measured_validity;
 
 /// コンソールの制御の関数。
 pub static APIS: [Api; 6] = [
     api!(Kernel32, "SetConsoleCtrlHandler", set_console_ctrl_handler),
     api!(Kernel32, "GetConsoleCP", get_console_cp),
-    api!(Kernel32, "GetConsoleOutputCP", get_console_output_cp),
+    api!(Kernel32, "GetConsoleOutputCP", portable get_console_output_cp),
     api!(Kernel32, "SetConsoleCP", set_console_cp),
     api!(Kernel32, "SetConsoleOutputCP", set_console_output_cp),
-    api!(Kernel32, "GetOEMCP", get_oem_cp),
+    api!(Kernel32, "GetOEMCP", portable get_oem_cp),
 ];
 
 /// `IsValidCodePage` の測った番号の他の、コンソールが使えないと測った番号 (guest/conpages.golden)。

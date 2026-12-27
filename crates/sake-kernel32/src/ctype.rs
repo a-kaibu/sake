@@ -19,7 +19,7 @@ use sake::win::cases::Kernel32Case;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, TRUE, api, unsupported};
 use sake::win::error::WinError;
-use sake::win::kernel32::codepage::{Length, read_units};
+use crate::codepage::{Length, read_units};
 use sake::win::Reply;
 use sake::end::End;
 use sake::guest::{Va, overlaps};
@@ -30,11 +30,11 @@ use sake::win::kernel32::Kernel32;
 /// 文字の種類と写しの関数。
 pub static APIS: [Api; 6] = [
     api!(Kernel32, "GetStringTypeA", get_string_type_a),
-    api!(Kernel32, "GetStringTypeExA", get_string_type_a),
-    api!(Kernel32, "GetStringTypeExW", get_string_type_ex_w),
-    api!(Kernel32, "GetStringTypeW", get_string_type_w),
+    api!(Kernel32, "GetStringTypeExA", portable get_string_type_a),
+    api!(Kernel32, "GetStringTypeExW", portable get_string_type_ex_w),
+    api!(Kernel32, "GetStringTypeW", portable get_string_type_w),
     api!(Kernel32, "LCMapStringEx", lc_map_string_ex),
-    api!(Kernel32, "LCMapStringW", lc_map_string_w),
+    api!(Kernel32, "LCMapStringW", portable lc_map_string_w),
 ];
 
 /// 実機で ERROR_INVALID_FLAGS と測った GetStringTypeW の種類。
@@ -268,7 +268,7 @@ fn measured_locale_name(name: &[u8]) -> bool {
 fn lc_map_string_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (name, flags, text, len, dest, room, version, _reserved, sort): (Va, Flags, Va, DataLength, Va, DataLength, Number, Reserved, Number)) -> Result<Reply, End> {
     const API: &str = "LCMapStringEx";
     if name.get() != 0 {
-        let named = match sake::win::kernel32::library::read_wide_name(ctx, API, name)? {
+        let named = match crate::library::read_wide_name(ctx, API, name)? {
             Ok(named) => named,
             Err(reply) => return Ok(reply),
         };

@@ -35,9 +35,6 @@ impl Tier<'_> {
     ///
     /// # 契約
     /// - 後: 呼び出しの命令を足し、不正確の他の例外が起きる答えなら `before` で Interpret で抜ける。状態語は変えない ([`Tier::x87_answered`] が入れる) @test(extended_blocks_run_the_same_as_the_reference)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 局所変数・歩みの番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Op, [Argument; 2], u32, Option<Step>, u32) -> ())]
     pub(super) fn x87_float(&mut self, op: Op, arguments: [Argument; 2], value: u32, before: Option<Step>, step: u32) {
         let l = self.x87.locals;
@@ -148,9 +145,6 @@ impl Tier<'_> {
     ///
     /// # 契約
     /// - 後: 制御語の丸めの方向で 64 ビットの仮数へ丸めた定数 ([`Constant::value`]) を値の組へ置く命令を足す @test(extended_blocks_run_the_same_as_the_reference)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 局所変数の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Constant) -> u32)]
     pub(super) fn x87_extended_constant(&mut self, which: Constant) -> u32 {
         let value = self.x87_fresh();

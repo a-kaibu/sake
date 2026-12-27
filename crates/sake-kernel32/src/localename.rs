@@ -35,8 +35,8 @@ use sake::win::kernel32::Kernel32;
 pub static APIS: [Api; 4] = [
     api!(Kernel32, "GetUserDefaultLocaleName", get_user_default_locale_name),
     api!(Kernel32, "EnumSystemLocalesEx", enum_system_locales_ex),
-    api!(Kernel32, "GetLocaleInfoEx", get_locale_info_ex),
-    api!(Kernel32, "GetLocaleInfoW", get_locale_info_w),
+    api!(Kernel32, "GetLocaleInfoEx", portable get_locale_info_ex),
+    api!(Kernel32, "GetLocaleInfoW", portable get_locale_info_w),
 ];
 
 
@@ -266,7 +266,7 @@ fn get_locale_info_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (name, lctype, data, size
     let text = if name.get() == 0 {
         None
     } else {
-        match sake::win::kernel32::library::read_wide_name(ctx, API, name)? {
+        match crate::library::read_wide_name(ctx, API, name)? {
             Ok(text) => Some(text),
             Err(reply) => return Ok(reply),
         }

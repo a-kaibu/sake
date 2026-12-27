@@ -69,8 +69,6 @@ impl Factor {
     /// # 契約
     /// - 拒む: 元と先の両方を決める番号 (BOTHSRCALPHA・BOTHINVSRCALPHA) と、無い番号なら `None`
     /// - 後: 番号の割合 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     const fn of(code: u32) -> Option<Self> {
         let (term, inverted) = match code {
             1 => (Term::Zero, false),
@@ -98,8 +96,6 @@ impl Mix {
     /// # 契約
     /// - 拒む: 1 から 5 でなければ `None` (x86 の実行系は描くと落ちる: D3D9.BLEND.OPX86)
     /// - 後: 番号の混ぜ方 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     const fn of(code: u32) -> Option<Self> {
         Some(match code {
             1 => Mix::Add,
@@ -163,8 +159,6 @@ fn lanes<T: Copy>(source: Rgba<T>, target: Rgba<T>, invert: fn(T) -> T) -> [Lane
 ///
 /// # 契約
 /// - 後: ONE なら値の 256 倍、他は値 × 割合 × 257 を 256 で割って切り捨てた値 @kani(fixed3d_products)
-///
-/// 篩型で絞らない: 値はどれも 8 ビット
 pub(super) fn product(value: u8, share: u8, exact: bool) -> i32 {
     let value = i32::from(value);
     if exact { value.wrapping_mul(256) } else { value.wrapping_mul(i32::from(share)).wrapping_mul(257) >> 8 }
@@ -187,8 +181,6 @@ impl Blend {
     /// # 契約
     /// - 拒む: 無い割合か混ぜ方なら `None`
     /// - 後: BOTHSRCALPHA と BOTHINVSRCALPHA は、元にあれば元、無ければ先のもので両方の割合が決まる @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn eight(BlendCodes { source, target, mix }: BlendCodes) -> Option<Self> {
         let (source, target) = match (source, target) {
@@ -203,8 +195,6 @@ impl Blend {
     ///
     /// # 契約
     /// - 後: 段ごとの、8 ビットへ丸めた値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどれも 8 ビット
     pub(super) fn whole(self, source: Rgba<u8>, target: Rgba<u8>) -> Rgba<u8> {
         lanes(source, target, |value| !value).map(|lane| {
             let of = |factor: Factor| {
@@ -230,8 +220,6 @@ impl Blend {
     ///
     /// # 契約
     /// - 後: 元を 0 から 1 で止めて単精度で混ぜた値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     pub(super) fn real(self, source: Rgba, target: Rgba) -> Rgba {
         lanes(source.map(|value| value.clamp(0.0, 1.0)), target, |value| 1.0 - value).map(|lane| {
             let of = |factor: Factor| {
@@ -253,8 +241,6 @@ impl Blend {
     ///
     /// # 契約
     /// - 後: X の桁の無い 8 ビットの描く先で、割合に SRCALPHASAT が無ければ [`Self::whole`]、他は [`Self::real`] @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     pub(super) fn mixed(self, source: Rgba, target: Rgba, (whole, padded): (bool, bool)) -> Rgba {
         let is_real = padded || [self.source, self.target].iter().any(|factor| factor.term == Term::Saturated);
         if whole && !is_real { self.whole(source.map(byte), target.map(byte)).map(share) } else { self.real(source, target) }

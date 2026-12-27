@@ -41,8 +41,6 @@ pub fn custom_sections(bytes: &[u8]) -> Result<Vec<String>, String> {
 ///
 /// # 契約
 /// - 後: 当たる記号を出た順に返す。無ければ空 @test(an_array_map_left_in_the_shader_is_found)
-///
-/// 篩型で絞らない: どんなバイト列でも
 pub fn unfolded_maps(bytes: &[u8]) -> Vec<String> {
     bytes
         .split(|byte| !(byte.is_ascii_alphanumeric() || *byte == b'_'))

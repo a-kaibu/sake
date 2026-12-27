@@ -12,8 +12,6 @@ use super::{Definition, Extension, Ivar, Methods};
 ///
 /// # Errors
 /// 上の拒む条件なら取り込みの番号。
-///
-/// 篩型で絞らない: ずらす量はどの値でも (番地は 2^64 で回る)
 pub fn definitions(objc: &Objc<'_>, slide: u64, import: impl Fn(usize) -> Option<u64>) -> Result<(Vec<Definition>, Vec<Extension>), usize> {
     let moved = |at: u64| at.wrapping_add(slide);
     let address = |target: Target| match target {

@@ -8,13 +8,13 @@ use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::folders::Chars;
+use crate::folders::Chars;
 
 use super::place::{Place, Target, look};
 
 /// ドライブの種類の関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetDriveTypeA", get_drive_type_a),
+    api!(Kernel32, "GetDriveTypeA", portable get_drive_type_a),
     api!(Kernel32, "GetDriveTypeW", get_drive_type_w),
 ];
 

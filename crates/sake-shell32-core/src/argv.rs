@@ -17,8 +17,6 @@ const BACKSLASH: u16 = 0x5C;
 ///
 /// # 契約
 /// - 後: 空白かタブなら真 @kani(argv_separators)
-///
-/// 篩型で絞らない: 単位は u16 の全ての値をとる
 const fn blank(unit: u16) -> bool {
     matches!(unit, 0x20 | 0x09)
 }
@@ -27,8 +25,6 @@ const fn blank(unit: u16) -> bool {
 ///
 /// # 契約
 /// - 後: 空白と、それより小さい単位 (制御の字) なら真 @kani(argv_separators)
-///
-/// 篩型で絞らない: 単位は u16 の全ての値をとる
 const fn ends_program(unit: u16) -> bool {
     unit <= 0x20
 }
@@ -37,8 +33,6 @@ const fn ends_program(unit: u16) -> bool {
 ///
 /// # 契約
 /// - 後: 上の規則で分けた引数 (一つ以上) @kani(argv_split_never_grows)
-///
-/// 篩型で絞らない: 行はどの長さでも (分けるだけ)
 #[must_use]
 pub fn split(line: &[u16]) -> Vec<Vec<u16>> {
     let (program, rest) = match line.strip_prefix(&[QUOTE]) {
@@ -59,8 +53,6 @@ pub fn split(line: &[u16]) -> Vec<Vec<u16>> {
 ///
 /// # 契約
 /// - 後: 無ければ全てと空
-///
-/// 篩型で絞らない: 行はどの長さでも (分けるだけ)
 fn cut(line: &[u16], ends: fn(u16) -> bool) -> (&[u16], &[u16]) {
     match line.iter().position(|&unit| ends(unit)) {
         Some(at) => (line.get(..at).absent_default(Absent::PastEnd), line.get(at.saturating_add(1)..).absent_default(Absent::PastEnd)),
@@ -72,8 +64,6 @@ fn cut(line: &[u16], ends: fn(u16) -> bool) -> (&[u16], &[u16]) {
 ///
 /// # 契約
 /// - 後: 空か、空きでない単位で始まる残り
-///
-/// 篩型で絞らない: 行はどの長さでも (除くだけ)
 fn after_blanks(line: &[u16]) -> &[u16] {
     let start = line.iter().position(|&unit| !blank(unit)).absent(Absent::NotFound, line.len());
     line.get(start..).absent_default(Absent::PastEnd)
@@ -83,8 +73,6 @@ fn after_blanks(line: &[u16]) -> &[u16] {
 ///
 /// # 契約
 /// - 後: 引用の外の空きか終わりまでの引数。`\` と `"` は上の規則で畳む
-///
-/// 篩型で絞らない: 行はどの長さでも (分けるだけ)
 fn argument(line: &[u16]) -> (Vec<u16>, &[u16]) {
     let mut out: Vec<u16> = Vec::new();
     let mut backslashes: usize = 0;
@@ -131,8 +119,6 @@ fn argument(line: &[u16]) -> (Vec<u16>, &[u16]) {
 /// # 契約
 /// - 拒む: 大きさが 32 ビットに収まらなければ `None`
 /// - 後: `base` に置く、番地の表 (引数ごとの番地と終わりの NULL) と、0 で終わる引数の並び
-///
-/// 篩型で絞らない: 番地はどの値でも (足すだけ)
 #[must_use]
 pub fn block(base: u32, arguments: &[Vec<u16>]) -> Option<Vec<u8>> {
     let table = u32::try_from(arguments.len()).ok()?.checked_add(1)?.checked_mul(4)?;

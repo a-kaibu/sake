@@ -129,8 +129,6 @@ impl Inst {
     /// # 契約
     /// - 拒む: 2つ目があるか、1つ目が無ければ `None`
     /// - 後: 1つ目の書き先 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どの命令でも
     #[flux_rs::spec(fn(&Self) -> Option<&Out>)]
     pub(super) const fn only(&self) -> Option<&Out> {
         let [first, second] = &self.outs;
@@ -142,9 +140,6 @@ impl Inst {
     /// # 契約
     /// - 拒む: 2つ目があるか、1つ目が無ければ `None`
     /// - 後: 1つ目の書き先 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの命令でも
     #[flux_rs::spec(fn(&mut Self) -> Option<&mut Out>)]
     pub(super) const fn only_mut(&mut self) -> Option<&mut Out> {
         let [first, second] = &mut self.outs;
@@ -196,8 +191,6 @@ impl Cell {
     ///
     /// # 契約
     /// - 後: 値として同じか。決まっていない成分は、出所が違っても同じ @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Self, Self) -> bool)]
     pub(super) fn same(self, other: Self) -> bool {
         self == other || (self.vacant() && other.vacant())
@@ -207,8 +200,6 @@ impl Cell {
     ///
     /// # 契約
     /// - 後: 決まっていないなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn vacant(self) -> bool {
         matches!(self.base, Base::Unset(_))
@@ -218,8 +209,6 @@ impl Cell {
     ///
     /// # 契約
     /// - 後: 元 `base` そのまま @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Base) -> Self)]
     pub(super) const fn new(base: Base) -> Self {
         Self { base, negative: false, absolute: false }
@@ -229,8 +218,6 @@ impl Cell {
     ///
     /// # 契約
     /// - 後: 書かれた値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(u32) -> Self)]
     pub(super) const fn word(value: u32) -> Self {
         Self::new(Base::Word(value))
@@ -240,8 +227,6 @@ impl Cell {
     ///
     /// # 契約
     /// - 後: `lane` 番目の成分。並びの外なら `Lost` @test(sake-hlsl lower::code::tests::a_missing_lane_is_lost)
-    ///
-    /// 篩型で絞らない: 番号はどれでも (外なら失ったと答える)
     #[flux_rs::spec(fn(&[Self], usize) -> Self)]
     pub(super) fn at(cells: &[Self], lane: usize) -> Self {
         match cells.get(lane) {
@@ -254,8 +239,6 @@ impl Cell {
     ///
     /// # 契約
     /// - 後: `lane` 番目の成分。並びの外なら最初の成分、空なら `Lost` @test(sake-hlsl lower::code::tests::a_missing_lane_is_lost)
-    ///
-    /// 篩型で絞らない: 番号はどれでも (外なら最初の成分)
     #[flux_rs::spec(fn(&[Self], usize) -> Self)]
     pub(super) fn spread(cells: &[Self], lane: usize) -> Self {
         Self::at(cells, if lane < cells.len() { lane } else { 0 })
@@ -265,8 +248,6 @@ impl Cell {
     ///
     /// # 契約
     /// - 後: `width` 個の成分。並びの外は `Lost` @test(sake-hlsl lower::code::tests::a_missing_lane_is_lost)
-    ///
-    /// 篩型で絞らない: 範囲はどれでも (外なら失ったと答える)
     #[flux_rs::spec(fn(&[Self], usize, usize) -> Vec<Self>)]
     pub(super) fn part(cells: &[Self], from: usize, width: usize) -> Vec<Self> {
         (from..from.saturating_add(width)).map(|lane| Self::at(cells, lane)).collect()
@@ -276,8 +257,6 @@ impl Cell {
     ///
     /// # 契約
     /// - 後: 書かれた小数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(f32) -> Self)]
     pub(super) const fn real(value: f32) -> Self {
         Self::word(value.to_bits())
@@ -288,8 +267,6 @@ impl Cell {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 書かれた値なら、その値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Self) -> Option<u32>)]
     pub(super) const fn as_word(self) -> Option<u32> {
         match self.base {
@@ -303,8 +280,6 @@ impl Cell {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 書かれた小数なら、その値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Self) -> Option<f32>)]
     pub(super) fn as_real(self) -> Option<f32> {
         self.as_word().map(f32::from_bits)
@@ -314,8 +289,6 @@ impl Cell {
     ///
     /// # 契約
     /// - 後: 小数として符号を変える @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Self) -> Self)]
     pub(super) const fn negate(self) -> Self {
         match self.base {
@@ -328,8 +301,6 @@ impl Cell {
     ///
     /// # 契約
     /// - 後: 小数として絶対値を取る @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Self) -> Self)]
     pub(super) const fn positive(self) -> Self {
         match self.base {
@@ -342,8 +313,6 @@ impl Cell {
     ///
     /// # 契約
     /// - 後: 整数として符号を変える @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Self) -> Self)]
     pub(super) const fn minus(self) -> Self {
         match self.base {
@@ -356,8 +325,6 @@ impl Cell {
     ///
     /// # 契約
     /// - 後: 符号も絶対値も付かないなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn bare(self) -> bool {
         !self.negative && !self.absolute
@@ -368,8 +335,6 @@ impl Cell {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 足す番号に使っている値の成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Self) -> Option<(usize, u8)>)]
     pub(super) const fn index(self) -> Option<(usize, u8)> {
         match self.base {
@@ -383,8 +348,6 @@ impl Cell {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 読む値の成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Self) -> Option<(usize, u8)>)]
     pub(super) const fn lane(self) -> Option<(usize, u8)> {
         if let Base::Lane(value, lane) = self.base { Some((value, lane)) } else { None }
@@ -394,8 +357,6 @@ impl Cell {
     ///
     /// # 契約
     /// - 後: 同じレジスタから、同じ読み方で読めるなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Self, Self) -> bool)]
     pub(super) fn mates(self, other: Self) -> bool {
         let same = match (self.base, other.base) {
@@ -415,8 +376,6 @@ impl Inst {
     ///
     /// # 契約
     /// - 後: 書き先の成分ごとの、命令の成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
     pub(super) fn lanes_from(&self) -> Vec<u8> {
         let mut found = Vec::new();
@@ -434,8 +393,6 @@ impl Op {
     ///
     /// # 契約
     /// - 後: 成分ごとに計算するなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn lanewise(self) -> bool {
         !matches!(
@@ -467,8 +424,6 @@ impl Op {
     ///
     /// # 契約
     /// - 後: 入力を補間し直すなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn evaluates(self) -> bool {
         matches!(self, Self::EVAL_SNAPPED | Self::EVAL_SAMPLE_INDEX | Self::EVAL_CENTROID)
@@ -478,8 +433,6 @@ impl Op {
     ///
     /// # 契約
     /// - 後: 引数に整数の符号を付けられるなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn signs(self) -> bool {
         matches!(
@@ -492,8 +445,6 @@ impl Op {
     ///
     /// # 契約
     /// - 後: ビットをずらすなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn shifts(self) -> bool {
         matches!(self, Self::ISHL | Self::ISHR | Self::USHR)
@@ -503,8 +454,6 @@ impl Op {
     ///
     /// # 契約
     /// - 後: 1つの成分を 4 つの点から集めるなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn gathers(self) -> bool {
         matches!(self, Self::GATHER | Self::GATHER_C | Self::GATHER_PO | Self::GATHER_PO_C)
@@ -514,8 +463,6 @@ impl Op {
     ///
     /// # 契約
     /// - 後: 小数を計算して丸めるか、小数を比べるなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn rounds(self) -> bool {
         matches!(
@@ -528,8 +475,6 @@ impl Op {
     ///
     /// # 契約
     /// - 後: 初めの2つの引数を入れ替えても同じなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn swaps(self) -> bool {
         matches!(
@@ -542,8 +487,6 @@ impl Op {
     ///
     /// # 契約
     /// - 後: 2 個から 4 個の成分の内積の命令なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn dots(self) -> bool {
         matches!(self, Self::DP2 | Self::DP3 | Self::DP4)
