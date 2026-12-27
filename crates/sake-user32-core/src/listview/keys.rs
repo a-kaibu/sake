@@ -203,8 +203,13 @@ fn moved(list: Listing<'_>, focus: Option<u32>, to: u32, held: Held) -> Pressed 
 
 /// `item` の他の選んだ項目の選びを外す手順。
 fn others(states: &[u32], item: u32) -> Vec<Phase> {
-    let selected = (0u32..).zip(states).filter(|&(other, &state)| other != item && state & SELECTED != 0);
-    selected.map(|(other, _)| Phase::Change(Change { item: other, mask: SELECTED, bits: 0 })).collect()
+    let mut phases = Vec::new();
+    for (other, &state) in (0u32..).zip(states) {
+        if other != item && state & SELECTED != 0 {
+            phases.push(Phase::Change(Change { item: other, mask: SELECTED, bits: 0 }));
+        }
+    }
+    phases
 }
 
 /// フォーカスのある項目 `item` で空白を押した手順。
