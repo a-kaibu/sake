@@ -3,7 +3,7 @@
 //! Windows 実機 (guest/listkeys.golden) で測った決まり:
 //! - 端の先へ出る上下は何もしない。Home・End・左右は、移る先がフォーカスのある項目でも選び直す。フォーカスの無い一覧では、下は
 //!   先頭へ、Home と End は端へ移り、上と左右は何もしない。
-//! - 空白の文字 (WM_CHAR) は、Ctrl が無ければフォーカスのある項目を選び、そこを起点にする。
+//! - 空白の文字 (WM_CHAR) は、Ctrl が無ければフォーカスのある項目を選ぶ。起点は変えない。
 //! - 修飾キーの無い移動は、フォーカスのある項目の選びを外し、選んだ項目の選びを全て外し、フォーカスを外してから移る先を
 //!   選ぶ。親がフォーカスを手放すのを拒めば、その後は何もしない。
 //! - 一つしか選べない一覧の移動は修飾キーに依らず、フォーカスを外し、選びを外し、移る先を選ぶ。
@@ -248,6 +248,8 @@ pub fn press(list: Listing<'_>, key: Key, held: Held) -> Pressed {
     if key == Key::Space {
         let at = focus.and_then(|item| Some((item, *list.states.get(usize::try_from(item).ok()?)?)));
         return match at {
+            // 起点の無い一覧の Shift と空白は、フォーカスのある項目へ修飾キー無しで移るのと同じ。
+            Some((item, _)) if held.shift && !held.control && list.mark.is_none() => moved(list, Some(item), item, Held { shift: false, control: false }),
             Some((item, state)) => spaced(list, item, state, held),
             None => still,
         };
@@ -261,14 +263,14 @@ pub fn press(list: Listing<'_>, key: Key, held: Held) -> Pressed {
 /// 空白の文字を受けたときに行うこと。`control` は Ctrl が押されているか。
 ///
 /// # 契約
-/// - 後: Ctrl が無くフォーカスがあれば、その項目を選ぶ手順 (一つしか選べない一覧は他の選びを先に外す) と起点。他は何もしない @test(a_space_character_selects_the_focused_item) @test(sake::guests listkeys::the_default_host_matches_windows)
+/// - 後: Ctrl が無くフォーカスがあれば、その項目を選ぶ手順 (一つしか選べない一覧は他の選びを先に外す)。起点は変えない @test(a_space_character_selects_the_focused_item) @test(sake::guests listkeys::the_default_host_matches_windows)
 #[must_use]
 pub fn typed_space(list: Listing<'_>, control: bool) -> Pressed {
     let still = Pressed { mark: list.mark, phases: Vec::new() };
     let Some(item) = next(list.states, None, FOCUSED).filter(|_| !control) else { return still };
     let mut phases = if list.single { others(list.states, item) } else { Vec::new() };
     phases.push(Phase::Change(Change { item, mask: SELECTED, bits: SELECTED }));
-    Pressed { mark: Some(item), phases }
+    Pressed { mark: list.mark, phases }
 }
 
 /// フォーカスを手放した後の手順。

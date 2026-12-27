@@ -97,10 +97,10 @@ proptest! {
     fn a_space_character_selects_the_focused_item((states, mark, single) in listing(), control in any::<bool>()) {
         let typed = typed_space(Listing { states: &states, mark, single }, control);
         let after = run(&states, single, &typed.phases);
+        prop_assert_eq!(typed.mark, mark);
         match marked(&states, FOCUSED).first() {
             Some(&at) if !control => {
                 prop_assert!(marked(&after, SELECTED).contains(&at));
-                prop_assert_eq!(typed.mark.map(|held| usize::try_from(held).unwrap()), Some(at));
             }
             _ => prop_assert_eq!(after, states),
         }
