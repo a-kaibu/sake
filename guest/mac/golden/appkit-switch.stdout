@@ -1,0 +1,69 @@
+made: state 0 value []
+set 1
+ after: state 1 value [1]
+set 0
+ after: state 0 value [0]
+set -1
+ after: state -1 value [-1]
+set 2
+ after: state 1 value [2]
+set -2
+ after: state 1 value [-2]
+set 0
+ after: state 0 value [0]
+ in the action: state 1 value [1]
+clicked: state 1 value [1]
+ in the action: state 0 value [0]
+clicked: state 0 value [0]
+ in the action: state 1 value [1]
+clicked: state 1 value [1]
+switch: role AXButton subrole AXSwitch value 1
+switch cell: role nil subrole nil value nil
+type 0
+ button: role AXUnknown subrole nil value nil
+ cell: role AXButton subrole nil value nil
+ button: role AXUnknown subrole nil value nil
+ cell: role AXButton subrole nil value nil
+ mixed cell: role AXButton subrole nil value nil
+type 1
+ button: role AXUnknown subrole nil value nil
+ cell: role AXCheckBox subrole AXToggle value 0
+ button: role AXUnknown subrole nil value nil
+ cell: role AXCheckBox subrole AXToggle value 1
+ mixed cell: role AXCheckBox subrole AXToggle value 2
+type 2
+ button: role AXUnknown subrole nil value nil
+ cell: role AXCheckBox subrole AXToggle value 0
+ button: role AXUnknown subrole nil value nil
+ cell: role AXCheckBox subrole AXToggle value 1
+ mixed cell: role AXCheckBox subrole AXToggle value 2
+type 3
+ button: role AXUnknown subrole nil value nil
+ cell: role AXCheckBox subrole nil value 0
+ button: role AXUnknown subrole nil value nil
+ cell: role AXCheckBox subrole nil value 1
+ mixed cell: role AXCheckBox subrole nil value 2
+type 4
+ button: role AXUnknown subrole nil value nil
+ cell: role AXRadioButton subrole nil value 0
+ button: role AXUnknown subrole nil value nil
+ cell: role AXRadioButton subrole nil value 1
+ mixed cell: role AXRadioButton subrole nil value 2
+type 5
+ button: role AXUnknown subrole nil value nil
+ cell: role AXButton subrole nil value nil
+ button: role AXUnknown subrole nil value nil
+ cell: role AXButton subrole nil value nil
+ mixed cell: role AXButton subrole nil value nil
+type 6
+ button: role AXUnknown subrole nil value nil
+ cell: role AXCheckBox subrole AXToggle value 0
+ button: role AXUnknown subrole nil value nil
+ cell: role AXCheckBox subrole AXToggle value 1
+ mixed cell: role AXCheckBox subrole AXToggle value 2
+type 7
+ button: role AXUnknown subrole nil value nil
+ cell: role AXButton subrole nil value nil
+ button: role AXUnknown subrole nil value nil
+ cell: role AXButton subrole nil value nil
+ mixed cell: role AXButton subrole nil value nil

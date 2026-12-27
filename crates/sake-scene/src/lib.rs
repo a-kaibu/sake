@@ -80,6 +80,11 @@ pub enum Kind {
         /// 印の状態。
         check: Check,
     },
+    /// オンオフのスイッチ。
+    Switch {
+        /// 印。
+        check: Check,
+    },
     /// 組の枠。
     Group,
     /// 文字。
@@ -151,6 +156,7 @@ impl Kind {
             Kind::Button { .. } => "button",
             Kind::CheckBox { .. } => "checkbox",
             Kind::RadioButton { .. } => "radio",
+            Kind::Switch { .. } => "switch",
             Kind::Group => "group",
             Kind::Label => "text",
             Kind::Drawn => "drawn",

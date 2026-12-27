@@ -73,6 +73,24 @@ pub(super) mod mask {
     pub(crate) const ALL: EventMask = EventMask(0x01FF_FFFF);
 }
 
+/// ウィンドウに残して `GetWindowAttributes` で返すだけの属性。
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Kept {
+    pub(super) bit_gravity: u8,
+    pub(super) win_gravity: u8,
+    pub(super) backing_store: u8,
+    pub(super) backing_planes: u32,
+    pub(super) backing_pixel: u32,
+    pub(super) save_under: u8,
+}
+
+impl Default for Kept {
+    /// 作った時の値 (NorthWest の win-gravity は 1)。
+    fn default() -> Kept {
+        Kept { bit_gravity: 0, win_gravity: 1, backing_store: 0, backing_planes: u32::MAX, backing_pixel: 0, save_under: 0 }
+    }
+}
+
 #[derive(Debug)]
 pub(super) struct Window {
     /// 根は `None`。
@@ -89,6 +107,7 @@ pub(super) struct Window {
     pub(super) depth: u8,
     pub(super) mapped: bool,
     pub(super) override_redirect: bool,
+    pub(super) kept: Kept,
     /// 接続ごとの、選んだ出来事。
     pub(super) selected: Map<Client, EventMask>,
     pub(super) do_not_propagate: EventMask,
@@ -133,6 +152,7 @@ impl Windows {
                 depth: 24,
                 mapped: true,
                 override_redirect: false,
+                kept: Kept::default(),
                 selected: Map::new(),
                 do_not_propagate: EventMask::default(),
                 properties: Map::new(),

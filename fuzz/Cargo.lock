@@ -680,6 +680,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sha1",
 ]
 
 [[package]]
