@@ -11432,6 +11432,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwgdiline"
+about = "DirectWrite の GDI に合わせたレイアウトの、行の高さと基線のゲスト (`guest/dwgdiline.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwgdiseg"
 about = "DirectWrite の GDI に合わせたレイアウトの、Segoe UI の送り幅のゲスト (`guest/dwgdiseg.c`)。"
 golden = true
