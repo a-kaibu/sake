@@ -5,6 +5,7 @@
 //! 半分の指し先の無い SetFilePointer。失敗は HFILE_ERROR (-1) を返し、読み書きは転送量そのものを返す。長さ 0 の書き込みは
 //! 何も書かずにファイルの長さを今の位置にする (guest/lfile.golden)。
 
+use sake::win::portable::SecurityIn;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -101,7 +102,7 @@ const fn closed(closed: u32) -> u32 {
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags)) -> Result<Reply, End>)]
 fn lopen(ctx: &mut Ctx<'_, '_, Kernel32>, (name, mode): (Va, Flags)) -> Result<Reply, End> {
     let (access, share) = open_mode(mode.0);
-    create_file(ctx, "_lopen", Chars::Ansi, (name, AccessMask(access), Flags(share), Va::new(0), Number(OPEN_EXISTING), Flags(NORMAL), Handle(0)))
+    create_file(ctx, "_lopen", Chars::Ansi, (name, AccessMask(access), Flags(share), SecurityIn::narrow(Va::new(0)), Number(OPEN_EXISTING), Flags(NORMAL), Handle(0)))
 }
 
 /// ファイルを作るか空にして、読み書きに開く。
@@ -117,7 +118,7 @@ fn lopen(ctx: &mut Ctx<'_, '_, Kernel32>, (name, mode): (Va, Flags)) -> Result<R
 fn lcreat(ctx: &mut Ctx<'_, '_, Kernel32>, (name, attributes): (Va, Flags)) -> Result<Reply, End> {
     const API: &str = "_lcreat";
     let attributes = created_attributes(attributes.0).ok_or(unsupported(API, Kernel32Case::OtherFileAttributes))?;
-    create_file(ctx, API, Chars::Ansi, (name, AccessMask(GENERIC_READ | GENERIC_WRITE), Flags(FILE_SHARE_READ | FILE_SHARE_WRITE), Va::new(0), Number(CREATE_ALWAYS), Flags(attributes), Handle(0)))
+    create_file(ctx, API, Chars::Ansi, (name, AccessMask(GENERIC_READ | GENERIC_WRITE), Flags(FILE_SHARE_READ | FILE_SHARE_WRITE), SecurityIn::narrow(Va::new(0)), Number(CREATE_ALWAYS), Flags(attributes), Handle(0)))
 }
 
 /// 開いたファイルを閉じる。
