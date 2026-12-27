@@ -356,27 +356,35 @@ static void picked(DWORD index) {
 
 /* DrawText の読み込んだ字と GetGlyphData の読み込んだ字が同じかと、f と j だけの画素。 */
 static void rasterized(void) {
-    static const WCHAR *const texts[] = {L"f", L"j", L"fi", L"rj", L"fy"};
     DWORD i;
     if (!created_font(-20, L"Verdana")) {
         return;
     }
-    drawn("To", FAKE, L"To", -1, WIDE, 0);
-    picked(55);
+    drawn("o", FAKE, L"o", -1, WIDE, 0);
+    picked(82);
+    drawn("j", FAKE, L"j", -1, WIDE, 0);
+    picked(77);
+    drawn("f", FAKE, L"f", -1, WIDE, 0);
+    picked(73);
+    drawn("f after picking", FAKE, L"f", -1, WIDE, 0);
+    drawn("o f", FAKE, L"o f", -1, WIDE, 0);
+    drawn("of", FAKE, L"of", -1, WIDE, 0);
+    plain_font("Release", 2);
+    if (!created_font(-20, L"Verdana")) {
+        return;
+    }
     picked(73);
     picked(77);
-    drawn("fj after picking", FAKE, L"fj", -1, WIDE, 0);
-    shaped_by_d3dx();
-    plain_font("Release", 2);
+    drawn("f picked first", FAKE, L"f", -1, WIDE, 0);
+    drawn("j picked first", FAKE, L"j", -1, WIDE, 0);
+    drawn("fj picked first", FAKE, L"fj", -1, WIDE, 0);
     for (i = 0; i < 5; i++) {
-        if (!created_font(-20, L"Verdana")) {
-            return;
-        }
-        hidden = 0;
-        drawn("alone", FAKE, texts[i], -1, WIDE, 0);
-        hidden = 1;
-        plain_font("Release", 2);
+        static const WCHAR *const more[] = {L"T", L"V", L"W", L"y", L"x"};
+        static const DWORD ids[] = {55, 57, 58, 92, 91};
+        drawn("letter", FAKE, more[i], -1, WIDE, 0);
+        picked(ids[i]);
     }
+    plain_font("Release", 2);
 }
 
 void entry(void) {
