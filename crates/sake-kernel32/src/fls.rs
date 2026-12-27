@@ -32,7 +32,7 @@ pub static APIS: [Api; 5] = [
     api!(Kernel32, "FlsGetValue", fls_get_value),
     api!(Kernel32, "FlsGetValue2", fls_get_value2),
     api!(Kernel32, "FlsSetValue", fls_set_value),
-    api!(Kernel32, "FlsFree", fls_free),
+    api!(Kernel32, "FlsFree", portable fls_free),
 ];
 
 /// `FlsAlloc` の失敗 (FLS_OUT_OF_INDEXES)。

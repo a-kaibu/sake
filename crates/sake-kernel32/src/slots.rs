@@ -15,8 +15,8 @@ use sake::win::kernel32::{Kernel32, needs};
 
 /// スレッドごとの記憶域の関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "TlsAlloc", tls_alloc),
-    api!(Kernel32, "TlsFree", tls_free),
+    api!(Kernel32, "TlsAlloc", portable tls_alloc),
+    api!(Kernel32, "TlsFree", portable tls_free),
 ];
 
 /// `TlsAlloc` の失敗 (TLS_OUT_OF_INDEXES)。

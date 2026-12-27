@@ -39,13 +39,13 @@ use sake::win::kernel32::heap::{HEAP_NO_SERIALIZE, HEAP_ZERO_MEMORY, Made, PROCE
 
 /// ヒープの関数。
 pub static APIS: [Api; 12] = [
-    api!(Kernel32, "GetProcessHeap", get_process_heap),
+    api!(Kernel32, "GetProcessHeap", portable get_process_heap),
     api!(Kernel32, "HeapAlloc", heap_alloc),
     api!(Kernel32, "HeapReAlloc", heap_re_alloc),
     api!(Kernel32, "HeapSize", heap_size),
-    api!(Kernel32, "HeapFree", heap_free),
+    api!(Kernel32, "HeapFree", portable heap_free),
     api!(Kernel32, "HeapCreate", heap_create),
-    api!(Kernel32, "HeapDestroy", heap_destroy),
+    api!(Kernel32, "HeapDestroy", portable heap_destroy),
     api!(Kernel32, "HeapCompact", heap_compact),
     api!(Kernel32, "HeapValidate", heap_validate),
     api!(Kernel32, "HeapLock", crate::heap::serial::heap_lock),

@@ -14,7 +14,7 @@ use sake::win::kernel32::close::close;
 
 /// CloseHandle。
 pub static APIS: [Api; 1] = [
-    api!(Kernel32, "CloseHandle", close_handle),
+    api!(Kernel32, "CloseHandle", portable close_handle),
 ];
 
 /// 現在のプロセスか現在のスレッドの疑似ハンドル (CloseHandle は何もせずに TRUE)。

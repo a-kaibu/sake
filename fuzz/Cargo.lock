@@ -1637,6 +1637,7 @@ name = "sake-usp10-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
  "sake-raster",
  "sake-tablegen",
 ]

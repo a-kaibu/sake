@@ -14,9 +14,9 @@ use sake::win::kernel32::names::{NameKind, NamePage};
 
 /// 名前のコードページの関数。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "AreFileApisANSI", are_file_apis_ansi),
+    api!(Kernel32, "AreFileApisANSI", portable are_file_apis_ansi),
     api!(Kernel32, "SetFileApisToANSI", set_file_apis_to_ansi),
-    api!(Kernel32, "SetFileApisToOEM", set_file_apis_to_oem),
+    api!(Kernel32, "SetFileApisToOEM", portable set_file_apis_to_oem),
 ];
 
 /// 呼んだプロセスの、受け取る名前のコードページ。

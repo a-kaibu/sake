@@ -35,12 +35,12 @@ use sake::win::kernel32::codepage::{CP932_INFO, Filled, Page, cp932, encode_into
 
 /// コードページの関数。
 pub static APIS: [Api; 6] = [
-    api!(Kernel32, "GetACP", get_acp),
+    api!(Kernel32, "GetACP", portable get_acp),
     api!(Kernel32, "IsDBCSLeadByte", is_dbcs_lead_byte),
-    api!(Kernel32, "MultiByteToWideChar", multi_byte_to_wide_char),
-    api!(Kernel32, "WideCharToMultiByte", wide_char_to_multi_byte),
+    api!(Kernel32, "MultiByteToWideChar", portable multi_byte_to_wide_char),
+    api!(Kernel32, "WideCharToMultiByte", portable wide_char_to_multi_byte),
     api!(Kernel32, "IsDBCSLeadByteEx", is_dbcs_lead_byte_ex),
-    api!(Kernel32, "GetCPInfo", get_cp_info),
+    api!(Kernel32, "GetCPInfo", portable get_cp_info),
 ];
 
 /// CP_UTF8。

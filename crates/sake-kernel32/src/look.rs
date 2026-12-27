@@ -19,8 +19,8 @@ use sake::win::kernel32::look::{Kind, marks_of_name};
 
 /// 名前を調べる関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetFileAttributesA", get_file_attributes_a),
-    api!(Kernel32, "GetFileAttributesW", get_file_attributes_w),
+    api!(Kernel32, "GetFileAttributesA", portable get_file_attributes_a),
+    api!(Kernel32, "GetFileAttributesW", portable get_file_attributes_w),
 ];
 
 /// # 契約

@@ -27,7 +27,7 @@ use sake::win::kernel32::affinity::{MAXIMUM_PROCESSORS, Mask, PROCESSORS};
 
 /// CPU の割り当ての関数。
 pub static APIS: [Api; 5] = [
-    api!(Kernel32, "OpenProcess", open_process),
+    api!(Kernel32, "OpenProcess", portable open_process),
     api!(Kernel32, "GetProcessAffinityMask", get_process_affinity_mask),
     api!(Kernel32, "SetProcessAffinityMask", set_process_affinity_mask),
     api!(Kernel32, "SetThreadAffinityMask", set_thread_affinity_mask),

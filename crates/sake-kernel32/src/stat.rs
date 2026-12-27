@@ -31,11 +31,11 @@ use sake::win::kernel32::stat::{file_time, wish};
 /// ファイルの情報の関数。
 pub static APIS: [Api; 6] = [
     api!(Kernel32, "GetFileAttributesExA", get_file_attributes_ex_a),
-    api!(Kernel32, "GetFileAttributesExW", get_file_attributes_ex_w),
-    api!(Kernel32, "GetFileInformationByHandle", get_file_information_by_handle),
-    api!(Kernel32, "GetFileInformationByHandleEx", get_file_information_by_handle_ex),
+    api!(Kernel32, "GetFileAttributesExW", portable get_file_attributes_ex_w),
+    api!(Kernel32, "GetFileInformationByHandle", portable get_file_information_by_handle),
+    api!(Kernel32, "GetFileInformationByHandleEx", portable get_file_information_by_handle_ex),
     api!(Kernel32, "GetFileTime", get_file_time),
-    api!(Kernel32, "SetFileTime", set_file_time),
+    api!(Kernel32, "SetFileTime", portable set_file_time),
 ];
 
 /// GetFileExInfoStandard。

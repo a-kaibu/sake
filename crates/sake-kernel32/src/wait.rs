@@ -22,8 +22,8 @@ use sake::win::kernel32::wait::{Unwaitable, Waitable, deadline_after, wait_value
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "WaitForSingleObject", wait_for_single_object),
-    api!(Kernel32, "WaitForSingleObjectEx", wait_for_single_object_ex),
+    api!(Kernel32, "WaitForSingleObject", portable wait_for_single_object),
+    api!(Kernel32, "WaitForSingleObjectEx", portable wait_for_single_object_ex),
 ];
 
 /// # 契約

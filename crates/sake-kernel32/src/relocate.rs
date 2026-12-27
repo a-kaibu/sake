@@ -39,13 +39,13 @@ use sake::win::kernel32::relocate::copied;
 /// 関数の表。
 pub static APIS: [Api; 8] = [
     api!(Kernel32, "MoveFileA", move_file_a),
-    api!(Kernel32, "MoveFileW", move_file_w),
+    api!(Kernel32, "MoveFileW", portable move_file_w),
     api!(Kernel32, "MoveFileExA", move_file_ex_a),
-    api!(Kernel32, "MoveFileExW", move_file_ex_w),
+    api!(Kernel32, "MoveFileExW", portable move_file_ex_w),
     api!(Kernel32, "MoveFileWithProgressA", move_file_with_progress_a),
     api!(Kernel32, "MoveFileWithProgressW", move_file_with_progress_w),
     api!(Kernel32, "CopyFileA", copy_file_a),
-    api!(Kernel32, "CopyFileW", copy_file_w),
+    api!(Kernel32, "CopyFileW", portable copy_file_w),
 ];
 
 /// MOVEFILE_REPLACE_EXISTING。

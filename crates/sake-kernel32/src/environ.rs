@@ -25,13 +25,13 @@ use sake::win::kernel32::environ::Text;
 /// 環境変数の関数。
 pub static APIS: [Api; 7] = [
     api!(Kernel32, "GetEnvironmentVariableA", get_environment_variable_a),
-    api!(Kernel32, "SetEnvironmentVariableA", set_environment_variable_a),
+    api!(Kernel32, "SetEnvironmentVariableA", portable set_environment_variable_a),
     api!(Kernel32, "GetEnvironmentStringsA", get_environment_strings_a),
     // kernel32 は接尾辞の無い名前も ANSI の写しとして出す (guest/environ.golden の plain.*)。
     api!(Kernel32, "GetEnvironmentStrings", get_environment_strings_a),
-    api!(Kernel32, "FreeEnvironmentStringsA", free_environment_strings_a),
-    api!(Kernel32, "GetEnvironmentStringsW", get_environment_strings_w),
-    api!(Kernel32, "FreeEnvironmentStringsW", free_environment_strings_w),
+    api!(Kernel32, "FreeEnvironmentStringsA", portable free_environment_strings_a),
+    api!(Kernel32, "GetEnvironmentStringsW", portable get_environment_strings_w),
+    api!(Kernel32, "FreeEnvironmentStringsW", portable free_environment_strings_w),
 ];
 
 /// 名前と値の長さの上限 (Windows の環境変数の上限、0 を含まない)。

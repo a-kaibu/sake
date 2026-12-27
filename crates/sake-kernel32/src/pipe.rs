@@ -38,7 +38,7 @@ use sake::win::kernel32::pipe::{Asker, Asking, EndKey, NO_DATA, Outs, advance, a
 /// 関数の表。
 pub static APIS: [Api; 2] = [
     api!(Kernel32, "CreatePipe", create_pipe),
-    api!(Kernel32, "PeekNamedPipe", peek_named_pipe),
+    api!(Kernel32, "PeekNamedPipe", portable peek_named_pipe),
 ];
 
 /// パイプの端に呼び出しを頼み、すぐ済めば答え、済まなければ待たせる。非同期の端の OVERLAPPED の要求は待たせない。
