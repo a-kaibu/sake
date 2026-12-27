@@ -66,7 +66,7 @@ pub const fn information(band: &Band, at: u32) -> [(u32, u32); 6] {
         (at.wrapping_add(0x20), band.child),
         (at.wrapping_add(0x24), band.width.cast_unsigned()),
         (at.wrapping_add(0x28), band.height.cast_unsigned()),
-        (at.wrapping_add(0x2C), band.width.cast_unsigned()),
+        (at.wrapping_add(0x2C), band.wanted.cast_unsigned()),
         (at.wrapping_add(0x4C), 0),
     ]
 }

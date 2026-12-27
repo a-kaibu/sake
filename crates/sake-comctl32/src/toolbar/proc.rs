@@ -60,7 +60,7 @@ pub(crate) fn toolbar_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wpar
             }
             Ok(Reply::Return(0))
         }
-        WM_NCCREATE | WM_DESTROY | WM_MOVE | WM_GETTEXT | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_STYLECHANGING | WM_STYLECHANGED | WM_UAHDESTROYWINDOW | WM_PARENTNOTIFY => {
+        WM_NCCREATE | WM_DESTROY | WM_MOVE | WM_GETTEXT | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_STYLECHANGING | WM_STYLECHANGED | WM_UAHDESTROYWINDOW | WM_PARENTNOTIFY | NOTIFY_FORMAT => {
             user32(ctx, "DefWindowProcW", vec![window, message.0, value, pointer], Stage::Defaulted)
         }
         WM_SIZE => Ok(Reply::Return(0)),
