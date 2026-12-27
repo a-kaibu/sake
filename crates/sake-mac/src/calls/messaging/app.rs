@@ -17,10 +17,10 @@ use sake_num::len64;
 use sake_ordered::BTreeMap;
 use sake_process::input::Input;
 use sake_scene::Scene;
-use sake_x64::{Cpu, Reg, XmmReg};
+use sake_x64::{Cpu, Reg};
 
 use super::{Messaging, unhandled};
-use crate::calls::{Service, Stop};
+use crate::calls::{Service, Stop, xmm};
 use crate::end;
 
 /// `initWithFrame:` で作ったボタンの題。
@@ -140,20 +140,6 @@ impl App {
         self.colors.remove(&at);
         Ok(())
     }
-}
-
-/// 倍精度の引数。
-fn double(cpu: &Cpu, at: usize) -> Result<f64, Stop> {
-    let register = XmmReg::ALL.get(at).ok_or_else(argument)?;
-    let [a, b, c, d, e, f, g, h, ..] = cpu.xmm(*register).to_le_bytes();
-    Ok(f64::from_le_bytes([a, b, c, d, e, f, g, h]))
-}
-
-/// 倍精度の戻り値を XMM0 に置く。
-fn return_double(cpu: &mut Cpu, bits: u64) -> Result<(), Stop> {
-    let register = XmmReg::ALL.first().ok_or_else(argument)?;
-    cpu.set_xmm(*register, u128::from(bits));
-    Ok(())
 }
 
 /// 送るメッセージ。
@@ -277,11 +263,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             }
             Method::Font(FontMethod::Size) => {
                 let font = Self::font_at(messaging, this)?;
-                return return_double(cpu, font.size.bits());
+                return xmm::set_double(cpu, font.size.bits()).ok_or_else(argument);
             }
             Method::Color(ColorMethod::Component(channel)) => {
                 let color = app(messaging)?.colors.get(&this).copied().ok_or_else(receiver)?.ok_or_else(receiver)?;
-                return return_double(cpu, color.bits(channel));
+                return xmm::set_double(cpu, color.bits(channel)).ok_or_else(argument);
             }
             Method::Font(method) => self.font_call(messaging, cpu, method)?,
             Method::Manager(method) => self.manager(messaging, cpu, method)?,
@@ -573,7 +559,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 let name = self.units(messaging, cpu.reg(Reg::Rdx))?;
                 // (測った名前の他と、0 以下の大きさは測っていない)
                 let face = Face::named(&name).ok_or_else(argument)?;
-                let size = Points::new(double(cpu, 0)?).ok_or_else(argument)?;
+                let size = Points::new(xmm::double(cpu, 0).ok_or_else(argument)?).ok_or_else(argument)?;
                 return self.font_object(messaging, Font { face, size });
             }
             FontMethod::Name => Self::font_at(messaging, this)?.face.name().encode_utf16().collect(),
@@ -608,7 +594,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if cpu.reg(Reg::Rdi) != app(messaging)?.class(Class::Color)? {
             return Err(receiver());
         }
-        let color = Srgb::new([double(cpu, 0)?, double(cpu, 1)?, double(cpu, 2)?, double(cpu, 3)?]).ok_or_else(argument)?;
+        let color = Srgb::new([xmm::double(cpu, 0).ok_or_else(argument)?, xmm::double(cpu, 1).ok_or_else(argument)?, xmm::double(cpu, 2).ok_or_else(argument)?, xmm::double(cpu, 3).ok_or_else(argument)?]).ok_or_else(argument)?;
         let at = self.instance(messaging, Class::Color)?;
         app(messaging)?.colors.insert(at, Some(color));
         Ok(at)
