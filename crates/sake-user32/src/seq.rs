@@ -714,6 +714,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
             Step::FocusActivated(hwnd) => focus(ctx, thread, hwnd)?,
             Step::FocusBeforePaint(hwnd) => focus_if_none(ctx, thread, hwnd)?,
             Step::Repaint(hwnd) => super::control::paint::repaint_steps(ctx.dll(), hwnd)?,
+            Step::Owner { hwnd, action, update } => super::control::owner_steps(ctx, hwnd, (action, update))?,
             Step::Paint(hwnd) => {
                 if needs_paint(ctx.dll(), hwnd) { vec![Step::Send(Send::values(hwnd, Words { message: super::retrieve::WM_PAINT, wparam: 0, lparam: 0 })), Step::Painted(hwnd)] } else { Vec::new() }
             }
@@ -727,10 +728,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
             }
             Step::CarryShown(hwnd) => super::reshape::carry_shown(ctx, hwnd)?,
             Step::Reframe(hwnd) => super::display::fullscreen::reframe_steps(ctx, hwnd),
-            Step::SameClient { hwnd, client } => {
-                super::place::reframe::same_client(ctx.dll(), hwnd, client)?;
-                Vec::new()
-            }
+            Step::SameClient { hwnd, client } => super::place::reframe::same_client(ctx.dll(), hwnd, client).map(|()| Vec::new())?,
             Step::Effect(effect) => {
                 if effect.shows_top() {
                     ctx.mark(sake::win::companions::Deed::Show);

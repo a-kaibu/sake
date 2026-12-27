@@ -1,0 +1,65 @@
+//! 親が描くボタン (BS_OWNERDRAW)。WM_PAINT と押した形・フォーカスの変化で、親へ WM_CTLCOLORBTN を送ってから WM_DRAWITEM を送る。
+//! 二つの知らせは同じ DC を使う (Windows の BeginPaint の DC と同じ)。
+
+use sake::end::End;
+use sake::guest::le_bytes;
+use sake::win::ctx::Ctx;
+use sake::win::state;
+use sake_gdi32::Hgdi;
+use sake_user32_core::owner::{Face, Item, item_words};
+use crate::User;
+use super::Kind;
+use super::super::derived::paint::Stage;
+use super::super::derived::list::Note;
+use super::super::seq::{Check, Param, Send, Step};
+use super::super::{Family, Hwnd, Role};
+
+/// WM_DRAWITEM。
+const WM_DRAWITEM: u32 = 0x002B;
+/// ODA_DRAWENTIRE。
+pub(super) const ENTIRE: u32 = 1;
+/// ODA_SELECT。
+pub(super) const SELECT: u32 = 2;
+/// ODA_FOCUS。
+pub(super) const FOCUS: u32 = 4;
+
+/// ボタン `button` の形が変わった後に描き直す段。
+///
+/// # 契約
+/// - 後: 親が描くボタンは、見えていれば親に描かせる段、他の種類は描き直しの段 @test(sake::guests ownerbutton::the_default_host_matches_windows)
+pub(super) fn repaint(user: &User, button: Hwnd, kind: &Kind, action: u32) -> Vec<Step> {
+    if *kind != Kind::OwnerButton {
+        return vec![Step::Repaint(button)];
+    }
+    if !super::super::family::shown(user, button) {
+        return Vec::new();
+    }
+    vec![Step::Owner { hwnd: button, action, update: false }]
+}
+
+/// ボタン `button` の DC を作り、親へ WM_CTLCOLORBTN と `action` の WM_DRAWITEM を同じ DC で送る段。
+///
+/// # 契約
+/// - 拒む: 子でないボタンは内部の不変条件の違反、DC を作れなければ `End`
+/// - 後: 二つの知らせと、画面へ見せて DC を消す段 @test(sake::guests ownerbutton::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — DC を作った後で止まる
+pub(crate) fn steps(ctx: &mut Ctx<'_, '_, User>, button: Hwnd, (action, update): (u32, bool)) -> Result<Vec<Step>, End> {
+    let Some(Family::Child { parent, id }) = ctx.dll().window(button.0).map(|window| window.family) else { return Err(state("子でない親の描くボタン")) };
+    let dc = super::paint::control_dc(ctx, button, update)?;
+    let asked = Send { hwnd: parent, message: super::super::defproc::WM_CTLCOLORBTN, wparam: Param::Value(dc.0), lparam: Param::Value(button.0), check: Check::Nothing };
+    let drawn = Send { hwnd: parent, message: WM_DRAWITEM, wparam: Param::Value(id), lparam: Param::Item(Note::Button { button, action, dc }), check: Check::Nothing };
+    Ok(vec![Step::Send(asked), Step::Send(drawn), Step::Derived { hwnd: button, dc, stage: Stage::Shown }])
+}
+
+/// ボタン `button` の DRAWITEMSTRUCT のバイト。`dc` は貸した DC。
+///
+/// # 契約
+/// - 拒む: 子のコントロールでないウィンドウは内部の不変条件の違反
+/// - 後: いまの押した形・使えるか・フォーカスを写した構造体 @test(sake::guests ownerbutton::the_default_host_matches_windows)
+pub(crate) fn item_bytes(user: &User, (button, action): (Hwnd, u32), dc: Hgdi) -> Result<Vec<u8>, End> {
+    let window = user.window(button.0).ok_or(state("描くボタンが無い"))?;
+    let (Family::Child { id, .. }, Role::Control(control)) = (window.family, &window.role) else { return Err(state("子のコントロールでないボタン")) };
+    let focused = user.queues.get(&window.thread).is_some_and(|queue| queue.focus.hwnd() == Some(button));
+    let face = Face { pressed: control.pressed, disabled: window.style & super::super::family::WS_DISABLED != 0, focused };
+    Ok(le_bytes(&item_words(Item { id, action, face, window: button.0, dc: dc.0, size: window.client().size() })))
+}

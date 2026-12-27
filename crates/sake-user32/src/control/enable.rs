@@ -21,7 +21,7 @@ use super::{Kind, paint};
 /// - 後: コンボボックスは中の Edit の WS_DISABLED も同じにし (Windows 実機 guest/dxmenu.golden: 止めたコンボボックスの Edit は WM_CTLCOLORSTATIC を送る)、見えればモジュールの説明のとおりに描き直して 0 @test(sake::guests sfxpress::the_default_host_matches_windows) @test(sake::guests ctlinput::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests sheetapply::the_default_host_matches_windows)
 pub(super) fn changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, kind: &Kind, enabled: bool) -> Result<Reply, End> {
     let shown = family::shown(ctx.dll(), hwnd);
-    if shown && !(matches!(kind, Kind::PushButton { .. }) || matches!(kind, Kind::ComboBox { .. }) && !enabled) {
+    if shown && !(matches!(kind, Kind::PushButton { .. } | Kind::OwnerButton) || matches!(kind, Kind::ComboBox { .. }) && !enabled) {
         return Err(unsupported("ControlProc", User32Case::VisibleControlRepaint));
     }
     let mut steps = Vec::new();
