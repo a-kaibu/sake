@@ -2426,6 +2426,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "xformget"
+about = "メモリの DC の写像を置いて読むゲスト (`guest/xformget.c`、x64xform と同じ呼び出しの 32 ビット版)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "dcstate"
 about = "DC の状態と色の縦断シナリオのゲスト (`guest/dcstate.c`)。"
 golden = true
@@ -9828,6 +9834,13 @@ machine = "x64"
 [[guest]]
 name = "x64dc"
 about = "x64 のアプリがメモリの DC の属性を置いて読むゲスト (`guest/x64dc.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64xform"
+about = "x64 のアプリがメモリの DC の写像を置いて読むゲスト (`guest/x64xform.c`)。"
 golden = true
 exit = 42
 machine = "x64"
