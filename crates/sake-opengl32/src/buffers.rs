@@ -156,11 +156,17 @@ pub(super) fn gl_get_buffer_sub_data(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(ta
 
 /// # 契約
 /// - 拒む: 書けない番地は access violation
-/// - 後: いつも 0。束ねたバッファの値を書く。知らない名前は GL_INVALID_ENUM で何も書かない @test(sake::guests gl2buffer::the_default_host_matches_windows)
+/// - 後: いつも 0。束ねたバッファの値を書く。知らない名前は GL_INVALID_ENUM、何も束ねていなければ GL_INVALID_OPERATION で、Windows はどちらも 0 を書く。知らない所と、glBegin と glEnd の間は何も書かない @test(sake::guests gl2buffer::the_default_host_matches_windows)
 pub(super) fn gl_get_buffer_parameter(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlEnum(name), out): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
-    if let Some(value) = bound(ctx, target, |buffer| buffer.parameter(name))
-        && let Err(reply) = ctx.write_or_raise(out, &value.to_le_bytes())?
-    {
+    let known = ask(ctx, |context| {
+        context.outside()?;
+        Target::new(target)
+    });
+    if known.is_none() {
+        return Ok(Reply::Return(0));
+    }
+    let value = bound(ctx, target, |buffer| buffer.parameter(name)).absent(Absent::NotFound, 0);
+    if let Err(reply) = ctx.write_or_raise(out, &value.to_le_bytes())? {
         return Ok(reply);
     }
     Ok(Reply::Return(0))
