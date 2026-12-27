@@ -61,7 +61,7 @@ sake::cases! {
         DecoratedText = "太らせるか傾けて作る字を描くこと",
         UnderlinedHotkey = "アクセス キーの下線を引く文章を描くこと",
         PatternedText = "一色でない筆で文章を描くこと",
-        PrintedFormat = "32 ビットでない色の並びの絵に文章を描くこと",
+        PrintedFormat = "パレットの絵か 64 ビットの絵に文章を描くこと、または 32 ビットでない絵に色ごとの濃さの字か光の強さで混ぜる字を描くこと",
         OversizedText = "32 ビットの整数に入らない大きさの文章",
         NotAnArrow = "矢じりでない線の端への、矢じりの関数 (Windows は別の物の欄を読み書きする)",
     }

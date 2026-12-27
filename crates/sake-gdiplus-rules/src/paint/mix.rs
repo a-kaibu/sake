@@ -185,6 +185,15 @@ impl<'a> Mixer<'a> {
         Mixer { compose, last: None, ..self }
     }
 
+    /// SourceCopy で描くか。
+    ///
+    /// # 契約
+    /// - 後: [`Mixer::composing`] に [`Compose::Copy`] を渡した後だけ真
+    #[must_use]
+    pub fn copies(&self) -> bool {
+        self.compose == Compose::Copy
+    }
+
     /// 不透明度を掛けた色 `source` で置き換えた画素の値。番号の並びは最も近い色の番号。
     ///
     /// # 契約

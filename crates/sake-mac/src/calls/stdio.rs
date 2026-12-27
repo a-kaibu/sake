@@ -10,7 +10,7 @@ use sake_guestmem::region::Region;
 use sake_mac_core::format::{self, Arguments, Formatted, Unformatted};
 use sake_mac_core::heap::Heap;
 use sake_mac_core::number::{self, Number, Value};
-use sake_mac_core::stdio::{BUFFER, Buffer, Function};
+use sake_mac_core::stdio::{Assertion, BUFFER, Buffer, Function};
 use sake_mem::guest::len64;
 use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use sake_process::input::Input;
@@ -255,6 +255,17 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         Ok(())
     }
 
+    /// `__assert_rtn`: 標準エラー出力に書いてから `abort` する。`function` が -1 なら関数の名前を書かない。
+    fn assertion(&mut self, function: u64, file: u64, line: u64, expression: u64) -> Result<Done, Stop> {
+        let (expression, file) = (self.whole(expression)?, self.whole(file)?);
+        let function = if function == u64::MAX { None } else { Some(self.whole(function)?) };
+        let [a, b, c, d, ..] = line.to_le_bytes();
+        let message = sake_mac_core::stdio::assertion(Assertion { expression: &expression, function: function.as_deref(), file: &file, line: i32::from_le_bytes([a, b, c, d]) });
+        self.print(Target::Standard(2), &message)?;
+        self.flush_all()?;
+        Ok(Done::Abort)
+    }
+
     /// ゲストの `errno` へ書く。
     fn set_errno(&mut self, value: u8) -> Result<(), Stop> {
         let at = LIBRARY.saturating_add(len64(sake_mac_core::libsystem::PAGE));
@@ -465,6 +476,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if let Function::Sort | Function::Sorted = function {
             return if function == Function::Sort { self.sort_start(first, second, third, fourth) } else { self.sort_next(first) };
         }
+        if function == Function::Assert {
+            return self.assertion(first, second, third, fourth);
+        }
         let value = match function {
             Function::Printf => self.formatted(cpu, Target::Standard(1), first, &[Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9]),
             Function::Fprintf => {
@@ -558,6 +572,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::Ungetc => self.unget(first, second),
             // (上で返している)
             Function::Sort | Function::Sorted => Err(Stop::End(crate::end::state("qsort の呼び出し"))),
+            Function::Assert => Err(Stop::End(crate::end::state("assert の呼び出し"))),
             Function::NextHandler => Ok(self.libc.handlers.pop().absent(Absent::Empty, 0)),
             Function::Fgetc => self.get(first),
             Function::Fgets => self.line(first, second, third),
@@ -566,6 +581,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::Ftell => self.tell(first),
             Function::Feof => self.indicator(first, |stream| stream.ended),
             Function::Ferror => self.indicator(first, |stream| stream.failed),
+            Function::Clearerr => self.clear_indicators(first),
         }?;
         Ok(Done::Value(value))
     }

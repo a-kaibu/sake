@@ -7,7 +7,7 @@
 use std::collections::VecDeque;
 use std::num::NonZeroUsize;
 
-use kome::{Budget, Effect, Instant, InstanceId, Kernel, RunPermit, Stop, ThreadFate, Timekeeper, WorkerId};
+use kome::{Budget, Effect, Instant, InstanceId, Kernel, RunPermit, SignalOp, Stop, ThreadFate, Timekeeper, WorkerId};
 use sake_cpu::exec::{Exit, Gate};
 use sake_cpu::f80::Exceptions;
 use sake_cpu::fpu::FloatPending;
@@ -24,7 +24,7 @@ use crate::win::error::{
     STATUS_PRIVILEGED_INSTRUCTION, STATUS_SINGLE_STEP,
 };
 use crate::win::gui;
-use crate::win::leaf::{Leaves, Loans};
+use crate::win::leaf::{Bell, Leaves, Loans};
 use crate::win::{Env, GATE_FIRST, GATE_LAST, Executable, Windows};
 use sake_meter::{Frame, KomeOp, Phase};
 
@@ -140,6 +140,48 @@ pub fn run_program<L: Leaves, H: Host, X: Executor>(leaves: L, host: &mut H, exe
             match runtime.pump(&mut win, whole) {
                 Ok(Next::Paused(_)) => {}
                 Ok(Next::Ended(end)) | Err(end) => break runtime.stop(&mut win, end),
+            }
+        },
+        Err(stopped) => stopped,
+    };
+    stopped.outcome
+}
+
+/// 区切りの間に、機械の外との通信を運ぶ呼ぶ側。外から届くものは時刻が決まっていないので、記録と再生には使わない。
+pub trait Courier<L> {
+    /// 運べるものを一回運び、起こすスレッドの鈴を返す。何も運べなければ空。
+    ///
+    /// # Errors
+    /// 通信の表の食い違いなら `End`。
+    fn carry(&mut self, leaves: &mut L) -> Result<Vec<Bell>, End>;
+    /// 外の返事を待てば、実行が進みうるか。
+    fn awaiting(&mut self, leaves: &mut L) -> bool;
+    /// ゲストが終わった後、送り終えていない内容を運び切る。
+    ///
+    /// # Errors
+    /// 通信の表の食い違いなら `End`。
+    fn drain(&mut self, leaves: &mut L) -> Result<(), End>;
+}
+
+/// 通信を運ぶ区切りの命令の数。
+const CARRIED_SLICE: u64 = 1_000_000;
+/// 外の返事を待つ間、次に見るまで眠る長さ (ナノ秒)。
+const CARRIED_NAP: u64 = 1_000_000;
+
+/// [`run_program`] と同じく実行し、区切りごとに `courier` が外との通信を運ぶ。
+pub fn run_carried<L: Leaves, H: Host, X: Executor, C: Courier<L>>(leaves: L, host: &mut H, executor: &mut X, program: Program<'_>, options: Options, courier: &mut C) -> Outcome {
+    let stopped = match Runtime::launch(leaves, host, executor, program, options, Delivery::Host) {
+        Ok((mut runtime, mut win)) => loop {
+            match runtime.carried(&mut win, courier) {
+                Ok(None) => {}
+                Ok(Some(end)) | Err(end) => {
+                    // (送り残しを運べなかったことは、終わり方を変える)
+                    let (mut stopped, mut leaves) = runtime.stop_keeping(&mut win, end);
+                    if let Err(end) = courier.drain(&mut leaves) {
+                        stopped.outcome.end = end;
+                    }
+                    break stopped;
+                }
             }
         },
         Err(stopped) => stopped,
@@ -282,7 +324,12 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// 実行を終える。終わり方に依らず、ホストの資源 (開いたファイル・音の流れ) を返し
     /// ([`Windows::release_hosts`])、ホストへ出している要求は取り消しを求め、渡していない出力は、
     /// 渡し方が [`Delivery::Host`] ならホストへ渡し、そうでなければ返す。
-    pub(crate) fn stop(mut self, win: &mut Windows, end: End) -> Stopped<H> {
+    pub(crate) fn stop(self, win: &mut Windows, end: End) -> Stopped<H> {
+        self.stop_keeping(win, end).0
+    }
+
+    /// [`Runtime::stop`] と同じく終え、葉の DLL の状態も返す。
+    fn stop_keeping(mut self, win: &mut Windows, end: End) -> (Stopped<H>, L) {
         let open = self.enter(Frame::Phase(Phase::Finish));
         let (mut env, mut loans) = self.lent_env();
         win.release_hosts(&mut loans, &mut env);
@@ -291,11 +338,16 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
         if let Some(meter) = self.executor.meter() {
             win.name_images(meter);
         }
-        self.abandon(end)
+        self.parted(end)
     }
 
     /// 互換層を作る前に終える (ホストの資源はまだ渡していない)。
-    fn abandon(mut self, end: End) -> Stopped<H> {
+    fn abandon(self, end: End) -> Stopped<H> {
+        self.parted(end).0
+    }
+
+    /// 出している要求に取消を求め、出力を渡して、終わりと葉の DLL の状態に分ける。
+    fn parted(mut self, end: End) -> (Stopped<H>, L) {
         let now = self.host.now();
         for (io, entry) in &mut self.state.in_flight {
             if !entry.cancel {
@@ -306,7 +358,38 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
         self.note_outputs();
         self.flush();
         let outcome = Outcome { end, steps: self.state.steps, time: self.kernel.now(), peak_guest_bytes: self.backings.peak_bytes() };
-        Stopped { outcome, outputs: self.held.into_iter().collect(), host: self.host }
+        (Stopped { outcome, outputs: self.held.into_iter().collect(), host: self.host }, self.leaves)
+    }
+
+    /// 区切り一つ分を実行して、外との通信を運ぶ。終われば終わり方。
+    ///
+    /// 区切りはいつも待たずに返させる。区切りの途中でゲストが外へつなぎ始めて止まれば、返事は `courier` が
+    /// 運ぶまで来ないので、実行の側で眠ると止まったことになる。待つのはここで行う。
+    fn carried<C: Courier<L>>(&mut self, win: &mut Windows, courier: &mut C) -> Result<Option<End>, End> {
+        let (until, requests) = match self.pump(win, Slice { steps: CARRIED_SLICE, wait: Wait::Return })? {
+            Next::Ended(end) => return Ok(Some(end)),
+            Next::Paused(Pause::Budget | Pause::Backlog) => (None, None),
+            Next::Paused(Pause::Idle { until, host }) => (until, Some(host)),
+        };
+        let bells = courier.carry(&mut self.leaves)?;
+        let rung = !bells.is_empty();
+        for bell in bells {
+            self.kernel.signal(bell.process, bell.object, SignalOp::Set(1))?;
+        }
+        let Some(requests) = requests else { return Ok(None) };
+        if !rung {
+            if courier.awaiting(&mut self.leaves) {
+                let nap = Instant::from_nanos(self.host.now().nanos().saturating_add(CARRIED_NAP));
+                self.host.sleep_until(until.into_iter().fold(nap, Instant::min));
+            } else {
+                match (until, requests) {
+                    (_, Requests::Unannounced) => self.host.await_ready(until),
+                    (Some(until), Requests::Settled) => self.host.sleep_until(until),
+                    (None, Requests::Settled) => return Ok(Some(End::Hung)),
+                }
+            }
+        }
+        Ok(None)
     }
 
     /// 互換層が出した出力を渡し先へ移す。

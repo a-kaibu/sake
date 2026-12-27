@@ -82,6 +82,15 @@ enum Symbol {
     Colon,
 }
 
+/// 演算子の左右の値。
+#[derive(Clone, Copy, Debug)]
+pub struct Sides {
+    /// 左の値。
+    pub left: u32,
+    /// 右の値。
+    pub right: u32,
+}
+
 impl Pair {
     /// 記号 `mark` の演算子。
     ///
@@ -131,14 +140,15 @@ impl Pair {
         }
     }
 
-    /// 値 `left` と `right` の答え。
+    /// 左右の値 `sides` の答え。
     ///
     /// # 契約
     /// - 拒む: 0 で割れば `None`
     /// - 後: 符号の無い 32 ビットの答え @kani(d3dcompiler_preprocess_values)
     ///
     /// 篩型で絞らない: 値はどれでも
-    pub fn apply(self, left: u32, right: u32) -> Option<u32> {
+    pub fn apply(self, sides: Sides) -> Option<u32> {
+        let Sides { left, right } = sides;
         Some(match self {
             Self::Or => u32::from(left != 0 || right != 0),
             Self::And => u32::from(left != 0 && right != 0),
@@ -295,7 +305,7 @@ impl Parser {
             if pair.strength() < strength {
                 return;
             }
-            let value = pair.apply(left, right).absent_with(Absent::DividedByZero, || {
+            let value = pair.apply(Sides { left, right }).absent_with(Absent::DividedByZero, || {
                 if !core::mem::replace(&mut self.divided, true) {
                     state.report(last, "error X1503", &[b"division by zero in preprocessor expression"]);
                 }

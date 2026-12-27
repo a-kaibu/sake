@@ -1,5 +1,6 @@
 //! 用字系の表の試験。
 
+use proptest::prelude::*;
 use super::script_of;
 
 /// 用字系の決まる文字と決まらない文字。
@@ -11,4 +12,9 @@ fn scripts_come_from_the_table() {
     assert_eq!([0x00, 0x20, 0x31, 0xD7, 0x301, 0x3099, 0x30FC, 0xFE00, 0x378, 0x10_FFFF].map(script_of), [None; 10]);
 }
 
-
+proptest! {
+    #[test]
+    fn hiragana_letters_share_one_script(first in 0x3041_u32..=0x3096, second in 0x3041_u32..=0x3096) {
+        prop_assert_eq!(script_of(first), script_of(second));
+    }
+}
