@@ -4,8 +4,11 @@
 
 use sake_save::Save;
 
+pub use store::Scrolls;
+
 #[cfg(kani)]
 mod proofs;
+mod store;
 #[cfg(test)]
 mod tests;
 

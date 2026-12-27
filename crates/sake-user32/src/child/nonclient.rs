@@ -35,7 +35,7 @@ const fn framed_itself(window: &Window) -> bool {
 fn paint_frame(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("枠を描く子が無い"))?;
     let measured = window.style & WS_BORDER != 0 && window.style & WS_HSCROLL != 0 && window.style & WS_VSCROLL == 0;
-    let range = crate::scroll::held_across(window).filter(|_| measured).ok_or(unsupported(api, User32Case::UnmeasuredStyleFrame))?;
+    let range = ctx.dll().scrolls.across(hwnd).filter(|_| measured).ok_or(unsupported(api, User32Case::UnmeasuredStyleFrame))?;
     let (width, height) = window.window.size();
     let at = crate::family::relative(ctx.dll(), window.family, window.window).ok_or(state("枠を描く子の親が無い"))?;
     let whole = Area::at(Point { x: i64::from(at.x), y: i64::from(at.y) }, Size { width: i64::from(width), height: i64::from(height) });
