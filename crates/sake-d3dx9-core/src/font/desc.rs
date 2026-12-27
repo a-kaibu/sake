@@ -21,25 +21,18 @@ const ANTIALIASED_QUALITY: u8 = 4;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Desc {
     /// Height (符号付きの値の語)。
-    #[save(1)]
     pub height: u32,
     /// Width。
-    #[save(2)]
     pub width: u32,
     /// Weight。
-    #[save(3)]
     pub weight: u32,
     /// MipLevels。
-    #[save(4)]
     pub mips: u32,
     /// Italic (BOOL)。
-    #[save(5)]
     pub italic: u32,
     /// CharSet、OutputPrecision、Quality、PitchAndFamily。
-    #[save(6)]
     pub kinds: [u8; 4],
     /// FaceName。名前の後ろは 0。
-    #[save(7)]
     pub face: [u16; FACE_UNITS],
 }
 

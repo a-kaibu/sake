@@ -24,16 +24,12 @@ const DEVICE9EX: [u32; 4] = [0xB18B_10CE, 0x405A_2649, 0xF795_0F87, 0x3A31_D477]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Unit {
     /// IDirect3D9。
-    #[save(1)]
     pub factory: u32,
     /// AdapterOrdinal。
-    #[save(2)]
     pub adapter: u32,
     /// DeviceType。
-    #[save(3)]
     pub kind: u32,
     /// 画面の形式。
-    #[save(4)]
     pub display: u32,
 }
 
@@ -42,76 +38,54 @@ pub struct Unit {
 pub enum Step {
     /// 装置の AddRef。
     #[default]
-    #[save(1)]
     Held,
     /// 9Ex の装置かの問い合わせ。`checks` は残りの確かめの回数。
-    #[save(2)]
     Extended {
         /// 残り。
-        #[save(1)]
         checks: u32,
         /// 要件の中の問い合わせか。
-        #[save(2)]
         inside: bool,
     },
     /// GetDirect3D。
-    #[save(3)]
     Factory {
         /// 残り。
-        #[save(1)]
         checks: u32,
     },
     /// 一度目の GetDeviceCaps。
-    #[save(4)]
     Caps {
         /// 残り。
-        #[save(1)]
         checks: u32,
         /// IDirect3D9。
-        #[save(2)]
         factory: u32,
     },
     /// GetDisplayMode。
-    #[save(5)]
     Mode {
         /// 残り。
-        #[save(1)]
         checks: u32,
         /// 値。
-        #[save(2)]
         unit: Unit,
     },
     /// CheckDeviceFormat。
-    #[save(6)]
     Format {
         /// 残り。
-        #[save(1)]
         checks: u32,
         /// 値。
-        #[save(2)]
         unit: Unit,
         /// 形式の番号。
-        #[save(3)]
         number: u32,
         /// 使える形式の印。
-        #[save(4)]
         supported: u64,
     },
     /// IDirect3D9 の Release。
-    #[save(7)]
     Freed {
         /// 残り。
-        #[save(1)]
         checks: u32,
         /// 使える形式の印。
-        #[save(2)]
         supported: u64,
     },
     /// 二度目の GetDeviceCaps。
-    #[save(8)]
     Limits {
         /// 残り。
-        #[save(1)]
         checks: u32,
     },
 }

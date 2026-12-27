@@ -82,47 +82,34 @@ impl Ask for Request {
 #[derive(Clone, Debug, Save)]
 pub enum Next {
     /// 作る途中の装置の呼び出し。
-    #[save(1)]
     Making {
         /// 装置。
-        #[save(1)]
         device: u32,
         /// 書き戻し先。
-        #[save(2)]
         out: u32,
         /// 記述。
-        #[save(3)]
         desc: Desc,
         /// 段階。
-        #[save(4)]
         step: creation::Step,
     },
     /// オブジェクトを作った。番地を `out` に書く。
-    #[save(2)]
     Publish {
         /// 書き戻し先。
-        #[save(1)]
         out: u32,
     },
     /// 装置の AddRef の後で装置の番地を書く。
-    #[save(3)]
     GiveDevice {
         /// 装置。
-        #[save(1)]
         device: u32,
         /// 書き戻し先。
-        #[save(2)]
         out: u32,
     },
     /// 寸法のバイトを `out` に書いて TRUE。
-    #[save(4)]
     Metrics {
         /// 書き戻し先。
-        #[save(1)]
         out: u32,
     },
     /// 装置の Release の後。
-    #[save(5)]
     Released,
 }
 

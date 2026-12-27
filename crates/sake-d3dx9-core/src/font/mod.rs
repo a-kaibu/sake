@@ -18,19 +18,14 @@ use desc::Desc;
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Font {
     /// 装置。
-    #[save(1)]
     pub device: u32,
     /// 参照の数。
-    #[save(2)]
     pub references: u32,
     /// 作るときの記述。
-    #[save(3)]
     pub desc: Desc,
     /// フォントを選んだメモリ DC (0 はまだ無い)。
-    #[save(4)]
     pub dc: u32,
     /// GDI のフォント (0 はまだ無い)。
-    #[save(5)]
     pub handle: u32,
 }
 
@@ -38,7 +33,6 @@ pub struct Font {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Fonts {
     /// オブジェクトの番地ごとのフォント。
-    #[save(1)]
     pub each: BTreeMap<u32, Font>,
 }
 

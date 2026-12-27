@@ -13,10 +13,8 @@ use crate::{Gdi, Hgdi, Life, Object, Surface};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct HeldFont {
     /// メモリ DC。
-    #[save(1)]
     pub dc: u32,
     /// 選んだ論理フォント。
-    #[save(2)]
     pub font: u32,
 }
 
