@@ -155,6 +155,15 @@ pub fn name_bytes(first: u32, batch: &Batch) -> Vec<u8> {
     batch.range(first).flat_map(u32::to_le_bytes).collect()
 }
 
+/// 名前の並び `names` のバイト。
+///
+/// # 契約
+/// - 後: 名前を 4 バイトずつ、小さい端から @test(sake-gl memory::tests::batches_cover_every_item)
+#[must_use]
+pub fn name_list(names: &[u32]) -> Vec<u8> {
+    names.iter().copied().flat_map(u32::to_le_bytes).collect()
+}
+
 /// 一ビットずつの画像の、一つのバイトへ書く値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Bits {

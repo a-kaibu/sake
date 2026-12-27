@@ -2,6 +2,7 @@
 //!
 //! 乱数の源は `CryptGenRandom` と同じ番号の SHA-1 で、番号の範囲を分けて、二つが同じ並びにならないようにする。
 
+use sake_advapi32_core::random::{Drawn, Stream};
 use sake::end::End;
 use sake::guest::Ptr;
 use sake::win::Reply;
@@ -32,9 +33,6 @@ static APIS: [Api; 1] = [api!(Bcryptprimitives, "ProcessPrng", portable process_
 
 impl sake::win::ctx::SetsLastError for Bcryptprimitives {}
 
-/// `CryptGenRandom` の番号と重ならない番号の始まり。
-const FIRST: u64 = 1 << 63;
-
 /// `ProcessPrng(入れ物, 大きさ)`。
 ///
 /// # 契約
@@ -46,13 +44,13 @@ fn process_prng(ctx: &mut Ctx<'_, '_, Bcryptprimitives>, (buffer, SizeT(length))
     let unwritable = || unsupported(API, BcryptprimitivesCase::UnwritableRandom);
     // 4 GiB 以上の大きさを書ける入れ物は、この番地の空間に無い。
     let length = u32::try_from(length).map_err(|_| unwritable())?;
-    let (bytes, taken) = crate::crypt::random_bytes(sake::guest::host_len(length), FIRST.wrapping_add(ctx.dll().randoms));
+    let Drawn { bytes, used } = Stream::Primitives.draw(ctx.dll().randoms, sake::guest::host_len(length));
     if !bytes.is_empty() {
         let buffer = buffer.near().ok_or_else(unwritable)?;
         if abi::write_bytes(ctx.process(), ctx.env(), buffer, &bytes).or_fault()?.is_err() {
             return Err(unwritable());
         }
     }
-    ctx.dll_mut().randoms = ctx.dll().randoms.wrapping_add(taken);
+    ctx.dll_mut().randoms = used;
     Ok(Reply::Return(TRUE))
 }

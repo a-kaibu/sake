@@ -51,11 +51,12 @@ fn generate(list: &[Guest], guest: &Path) -> Result<String, std::fmt::Error> {
         writeln!(out)?;
         writeln!(
             table,
-            "    Guest {{ name: {}, file: {}, exe: {upper}, golden: {golden}, stderr: {stderr}, exit: {exit}, codepage: {}, undrawn_menus: {}, sake: {}, arguments: &{:?}, stdin: {:?} }},",
+            "    Guest {{ name: {}, file: {}, exe: {upper}, golden: {golden}, stderr: {stderr}, exit: {exit}, codepage: {}, undrawn_menus: {}, compat: {}, sake: {}, arguments: &{:?}, stdin: {:?} }},",
             literal(name),
             literal(&file),
             entry.codepage,
             entry.undrawn_menus,
+            entry.compat,
             !entry.measured_only,
             entry.arguments,
             entry.stdin,

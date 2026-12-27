@@ -2,6 +2,7 @@
 //! `BCryptVerifySignature`・`BCryptExportKey`・`BCryptDestroyKey`。
 //! ゲストから値を読み、[`sake_cng_core`] に答えを出させて書き戻す。
 
+use sake_advapi32_core::random::Stream;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -12,7 +13,7 @@ use sake_advapi32_core::bcrypt::SUCCESS;
 use sake_cng_core::{Held, INVALID_HANDLE, INVALID_PARAMETER, Key, Request, Unfinished, blob_type};
 
 use super::cases::BcryptCase;
-use super::{AlgorithmHandle, Bcrypt, FIRST};
+use super::{AlgorithmHandle, Bcrypt};
 use crate::cng_guest::{Refusal, bytes_at, give, name_at, room, seed, signed_input, write};
 
 sake::word_args! {
@@ -118,7 +119,7 @@ pub(super) fn finalize_key_pair(ctx: &mut Ctx<'_, '_, Bcrypt>, (KeyHandle(handle
         return Ok(Reply::Return(INVALID_PARAMETER));
     }
     let Held::Unfinished(started) = key else { return Ok(Reply::Return(INVALID_HANDLE)) };
-    let seed = seed(refusal(API, BcryptCase::UnwritableRandom), FIRST, &mut ctx.dll_mut().randoms)?;
+    let seed = seed(Stream::Cng, &mut ctx.dll_mut().randoms);
     let made = started.finish(seed).ok_or(unsupported(API, BcryptCase::UnmeasuredGenerate))?;
     ctx.dll_mut().keys.put(handle, Held::Ready(made));
     Ok(Reply::Return(SUCCESS))
@@ -144,7 +145,7 @@ pub(super) fn sign_hash(
     }
     let flags = key.public().pad_flags(flags);
     let (padding, hash) = signed_input(ctx, refusal(API, CASE), flags.info_form(), (padding, hash, hash_length))?;
-    let seed = seed(refusal(API, BcryptCase::UnwritableRandom), FIRST, &mut ctx.dll_mut().randoms)?;
+    let seed = seed(Stream::Cng, &mut ctx.dll_mut().randoms);
     let output = key.sign(padding, flags, &hash, room(out, length), seed).ok_or(unsupported(API, CASE))?;
     give(ctx, refusal(API, CASE), output, (out, result))
 }
