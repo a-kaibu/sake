@@ -177,6 +177,7 @@ pub(crate) fn call(name: &[u8], parts: Vec<Expr>, version: Version) -> Result<Ex
     for takes in lists(form) {
         if let Some((wanted, shared)) = accepted(takes, &given, version) {
             found = Some((*takes, wanted, shared));
+            break;
         }
     }
     let (takes, mut wanted, shared) = found.ok_or(Refused::Invalid)?;
