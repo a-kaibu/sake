@@ -21,7 +21,6 @@ IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
 
 #define SW_SHOW 5
-#define WM_NCPAINT 0x85u
 #define BLACK_BRUSH 4
 
 static const GUID IID_IDirectDraw7 = {0x15e65ec0, 0x3b9c, 0x11d2, {0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b}};
