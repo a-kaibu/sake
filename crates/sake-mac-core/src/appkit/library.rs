@@ -125,6 +125,8 @@ pub enum Window {
     MakeMain,
     /// `-isMainWindow`
     IsMain,
+    /// `-makeFirstResponder:`
+    MakeFirstResponder,
 }
 
 /// `NSView` と下のクラスのメソッド。
@@ -238,7 +240,7 @@ pub enum Factory {
 
 impl Method {
     /// 全ての呼び出し (番号の順)。
-    pub const ALL: [Self; 65] = [
+    pub const ALL: [Self; 66] = [
         Self::Application(Application::Shared),
         Self::Application(Application::SetActivationPolicy),
         Self::Application(Application::SetDelegate),
@@ -259,6 +261,7 @@ impl Method {
         Self::Window(Window::SetIsVisible),
         Self::Window(Window::MakeMain),
         Self::Window(Window::IsMain),
+        Self::Window(Window::MakeFirstResponder),
         Self::View(View::Init),
         Self::View(View::AddSubview),
         Self::View(View::Subviews),
@@ -581,6 +584,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"setIsVisible:", assembly.ask(Method::Window(Window::SetIsVisible))),
         (b"makeMainWindow", assembly.ask(Method::Window(Window::MakeMain))),
         (b"isMainWindow", assembly.ask(Method::Window(Window::IsMain))),
+        (b"makeFirstResponder:", assembly.ask(Method::Window(Window::MakeFirstResponder))),
         (b"performClose:", assembly.closing()),
     ]);
     let view = methods([

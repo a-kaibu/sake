@@ -4,7 +4,7 @@ use proptest::prelude::*;
 
 use sake_scene::{Kind as Role, Text};
 
-use super::{Action, Caret, Child, Click, Kind, Opening, Pressed, Refused, Screen, Sends, Style, Target, Toggle, Look, Wiring, Ink};
+use super::{Action, Caret, Child, Click, Handing, Kind, Opening, Pressed, Refused, Screen, Sends, Style, Target, Toggle, Look, Wiring, Ink};
 use crate::appkit::scene::scene;
 
 proptest! {
@@ -79,6 +79,35 @@ proptest! {
         prop_assert!(!restyled);
         let allowed = screen.allow_mixed(chosen, true);
         prop_assert!(allowed);
+    }
+
+    #[test]
+    fn a_first_responder_selects_the_whole_field(first in prop::collection::vec(any::<u16>(), 0..4), typed in prop::collection::vec(any::<u16>(), 1..4)) {
+        let mut screen = Screen::default();
+        screen.open(Opening { window: 1, content: 2, style: 0 });
+        screen.place(3, Kind::Field { value: first, caret: Caret::End, style: Style::FIELD, ink: Ink::default() });
+        screen.place(4, Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::LABEL, ink: Ink::default() });
+        for child in [3, 4] {
+            let added = screen.add(Child { parent: 2, child });
+            prop_assert!(added);
+        }
+        let responds = screen.respond(Handing { window: 1, target: 3 });
+        prop_assert!(responds);
+        let replaced = screen.type_text(&typed);
+        prop_assert_eq!(replaced, Ok(()));
+        let assigned = screen.assign(3, vec![7]);
+        prop_assert!(assigned);
+        let again = screen.type_text(&typed);
+        prop_assert_eq!(again, Ok(()));
+        let held = matches!(screen.views.get(&3).map(|view| &view.kind), Some(Kind::Field { value, .. }) if *value == typed);
+        prop_assert!(held);
+        for target in [4, 1, 0] {
+            let left = screen.respond(Handing { window: 1, target });
+            prop_assert!(left);
+            prop_assert_eq!(screen.focus, None);
+        }
+        let outside = screen.respond(Handing { window: 1, target: 99 });
+        prop_assert!(!outside);
     }
 
     #[test]
