@@ -1,5 +1,6 @@
 //! IDirect3DDevice9::Present と GetRasterStatus。
 
+use sake_d3d9_core::common::beam::Refresh;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags, Index};
 use sake::win::args::Hwnd;
@@ -120,7 +121,7 @@ fn rotate(d3d: &mut D3d9, api: &'static str, this: u32) -> Result<(), End> {
 /// - 後: 今の時刻の [`raster_status`] で D3D_OK @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9chain::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32) -> Result<Reply, End>)]
 fn put_beam(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, out: u32) -> Result<Reply, End> {
-    let words = raster_status(ctx.now().nanos(), DISPLAY_MODE).ok_or(sake::win::state("画面の更新の速さ"))?;
+    let words = raster_status(ctx.now().nanos(), Refresh(DISPLAY_MODE[2])).ok_or(sake::win::state("画面の更新の速さ"))?;
     put_words(ctx, api, out, &words)?;
     Ok(Reply::Return(D3D_OK))
 }

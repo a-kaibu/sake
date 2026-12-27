@@ -86,7 +86,30 @@ pub struct Paced {
     pub typographic: bool,
 }
 
+/// 寄せてずらす前の始まりと、ずらす画素の長さ。
+#[derive(Clone, Copy, Debug)]
+pub struct Slid {
+    /// ずらす前の画素の位置。
+    pub start: Real,
+    /// ずらす画素の長さ。
+    pub by: Real,
+}
+
+impl Slid {
+    /// ずらした後の画素の位置。
+    #[must_use]
+    pub fn place(self) -> Real {
+        self.start + self.by
+    }
+}
+
 impl Paced {
+    /// 画素の数 `room` に、片側の余白の画素の数を足した数。
+    #[must_use]
+    pub fn padded(self, room: i64) -> i64 {
+        room.saturating_add(self.margin_pixels())
+    }
+
     /// 片側の余白の画素の長さ。
     #[must_use]
     pub fn margin(self) -> Real {

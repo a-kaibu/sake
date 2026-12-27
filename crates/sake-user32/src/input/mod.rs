@@ -14,6 +14,7 @@ pub(crate) mod front;
 pub(crate) mod quiet;
 pub(crate) mod cases;
 pub(crate) mod keyboard;
+mod maximize;
 pub(crate) mod focus;
 pub(crate) mod keynames;
 pub(super) mod late;

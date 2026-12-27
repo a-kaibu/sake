@@ -76,12 +76,23 @@ pub const fn used_interval_one(before: bool, interval: u32) -> bool {
     before || interval == INTERVAL_ONE
 }
 
-/// 通った Reset が、最後のエラーを 0 にするか。`used` は Reset の前の [`used_interval_one`]、`interval` は決めた間隔。
+/// 通った Reset の前後の様子。
+#[derive(Clone, Copy, Debug)]
+pub struct Passed {
+    /// 失われた装置を戻したか。
+    pub was_lost: bool,
+    /// Reset の前の [`used_interval_one`]。
+    pub used: bool,
+    /// 決めた間隔。
+    pub interval: u32,
+}
+
+/// 通った Reset が、最後のエラーを 0 にするか。
 ///
 /// # 契約
 /// - 後: 失われた装置を戻したか、装置が初めて D3DPRESENT_INTERVAL_ONE を使うなら真。他は最後のエラーは変わらない @kani(d3d9_reset_rules) @test(sake::guests d3d9reset::the_default_host_matches_windows)
 #[must_use]
-pub const fn clears_last_error(was_lost: bool, used: bool, interval: u32) -> bool {
+pub const fn clears_last_error(Passed { was_lost, used, interval }: Passed) -> bool {
     was_lost || (!used && interval == INTERVAL_ONE)
 }
 

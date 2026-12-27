@@ -9,7 +9,7 @@ use std::collections::VecDeque;
 
 use sake_mac_core::appkit::library::{AppKit, Application, Array, Class, Factory, Flag, Method, Sending, View, Window};
 use sake_mac_core::appkit::library::{ButtonSetting, FieldSetting, Setting};
-use sake_mac_core::appkit::views::{self, Action, Caret, Child, Kind, Opening, Pressed, Refused, Screen, Sends, Style, Target, Wiring};
+use sake_mac_core::appkit::views::{self, Action, Caret, Child, Click, Kind, Opening, Look, Pressed, Refused, Screen, Sends, Style, Target, Toggle, Wiring};
 use sake_mac_core::objc::Ancestor;
 use sake_mac_core::appkit::{Lifecycle, Notice, scene};
 use sake_num::len64;
@@ -31,9 +31,23 @@ const fn yes(value: u64) -> bool {
     low != 0
 }
 
-/// ボタンの `stringValue` (状態の 0 と 1)。
-const fn state(on: bool) -> &'static [u16] {
-    if on { &[0x31] } else { &[0x30] }
+/// ボタンの `stringValue` (状態の数)。
+const fn written(toggle: Toggle) -> &'static [u16] {
+    match toggle.value() {
+        0 => &[0x30],
+        1 => &[0x31],
+        _ => &[0x2D, 0x31],
+    }
+}
+
+/// `setButtonType:` の見た目。8 以上は押した後の状態を測っていない。
+const fn look(kind: u64) -> Option<Look> {
+    match kind {
+        3 => Some(Look::CheckBox),
+        4 => Some(Look::Radio),
+        0..=2 | 5..=7 => Some(Look::Push),
+        _ => None,
+    }
 }
 
 /// アプリの状態。
@@ -217,11 +231,12 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let answer = match method {
             Method::Application(method) => application(app(messaging)?, this, method, value)?,
             Method::Sending(Sending::PerformClick) => {
-                let message = match app(messaging)?.screen.click(this).ok_or_else(receiver)? {
-                    Sends::To(Target(target), Action(action)) => Some(Message { receiver: target, selector: action, argument: this }),
-                    Sends::Nothing => None,
-                    // (相手の無い動作は応答の連なりを辿る。測っていない)
-                    Sends::Chain => return Err(argument()),
+                let message = match app(messaging)?.screen.click(this) {
+                    Click::Sends(Sends::To(Target(target), Action(action))) => Some(Message { receiver: target, selector: action, argument: this }),
+                    Click::Sends(Sends::Nothing) => None,
+                    // (相手の無い動作が辿る応答の連なりと、ラジオボタンの組は測っていない)
+                    Click::Sends(Sends::Chain) | Click::Grouped => return Err(argument()),
+                    Click::NotButton => return Err(receiver()),
                 };
                 send(cpu, message);
                 return Ok(());
@@ -371,7 +386,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
         let title = self.units(messaging, title)?;
         let at = self.instance(messaging, Class::Button)?;
-        app(messaging)?.screen.place(at, Kind::Button { title, wiring: Wiring { target, action }, bezel: 0, on: false });
+        app(messaging)?.screen.place(at, Kind::Button { title, wiring: Wiring { target, action }, bezel: 0, toggle: Toggle::Two(false), look: Look::Push });
         Ok(at)
     }
 
@@ -385,7 +400,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 } else if isa == app(messaging)?.class(Class::TextField)? {
                     Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::FIELD }
                 } else if isa == app(messaging)?.class(Class::Button)? {
-                    Kind::Button { title: UNTITLED.to_vec(), wiring: Wiring::default(), bezel: 0, on: false }
+                    Kind::Button { title: UNTITLED.to_vec(), wiring: Wiring::default(), bezel: 0, toggle: Toggle::Two(false), look: Look::Push }
                 } else {
                     return Err(receiver());
                 };
@@ -421,7 +436,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             View::StringValue => {
                 let units = match Self::kind(messaging, this)? {
                     Kind::Field { value, .. } => value.clone(),
-                    Kind::Button { on, .. } => state(*on).to_vec(),
+                    Kind::Button { toggle, .. } => written(*toggle).to_vec(),
                     Kind::View => return Err(receiver()),
                 };
                 self.made(messaging, units)
@@ -434,10 +449,20 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 self.made(messaging, units)
             }
             View::Is(flag) => Ok(u64::from(answer(flag, Self::kind(messaging, this)?)?)),
+            View::State => Ok(Self::toggle(messaging, this)?.value().cast_unsigned()),
+            View::AllowsMixed => Ok(u64::from(matches!(Self::toggle(messaging, this)?, Toggle::Three(_)))),
             View::Set(setting) => {
                 self.set_part(messaging, this, setting, value)?;
                 Ok(0)
             }
+        }
+    }
+
+    /// ボタン `at` の状態。
+    fn toggle(messaging: &mut Messaging, at: u64) -> Result<Toggle, Stop> {
+        match Self::kind(messaging, at)? {
+            Kind::Button { toggle, .. } => Ok(*toggle),
+            Kind::View | Kind::Field { .. } => Err(receiver()),
         }
     }
 
@@ -452,8 +477,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 }
             }
             Setting::Button(setting) => match Self::kind(messaging, this)? {
-                Kind::Button { bezel, wiring, .. } => match setting {
+                Kind::Button { bezel, wiring, toggle, look: shown, .. } => match setting {
                     ButtonSetting::Bezel => *bezel = value,
+                    ButtonSetting::State => *toggle = toggle.set(value.cast_signed()),
+                    ButtonSetting::Mixed => *toggle = toggle.with_mixed(yes(value)),
+                    ButtonSetting::Type => *shown = look(value).ok_or_else(argument)?,
                     ButtonSetting::Target => wiring.target = value,
                     ButtonSetting::Action => wiring.action = value,
                 },

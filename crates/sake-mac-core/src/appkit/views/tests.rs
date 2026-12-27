@@ -4,7 +4,7 @@ use proptest::prelude::*;
 
 use sake_scene::{Kind as Role, Text};
 
-use super::{Action, Caret, Child, Kind, Opening, Pressed, Refused, Screen, Sends, Style, Target, Wiring};
+use super::{Action, Caret, Child, Click, Kind, Opening, Pressed, Refused, Screen, Sends, Style, Target, Toggle, Look, Wiring};
 use crate::appkit::scene::scene;
 
 proptest! {
@@ -40,13 +40,50 @@ proptest! {
     }
 
     #[test]
+    fn a_toggle_moves_as_on_macos(value in -3_i64..3, mixed in any::<bool>()) {
+        let toggle = Toggle::Two(false).with_mixed(mixed).set(value);
+        let expected = if mixed { value.signum() } else { i64::from(value != 0) };
+        prop_assert_eq!(toggle.value(), expected);
+        let clicked = toggle.clicked().value();
+        let next = match (mixed, expected) {
+            (false, on) => i64::from(on == 0),
+            (true, 0) => -1,
+            (true, -1) => 1,
+            (true, _) => 0,
+        };
+        prop_assert_eq!(clicked, next);
+        let narrowed = toggle.with_mixed(false).value();
+        prop_assert_eq!(narrowed, i64::from(expected != 0));
+    }
+
+    #[test]
+    fn a_radio_button_stays_on_and_a_group_is_refused(others in 0_u64..3, same in any::<bool>()) {
+        let mut screen = Screen::default();
+        screen.place(1, Kind::View);
+        for at in 2..=others.saturating_add(2) {
+            let action = if same { 8 } else { at };
+            screen.place(at, Kind::Button { title: Vec::new(), wiring: Wiring { target: 9, action }, bezel: 0, toggle: Toggle::Two(false), look: Look::Radio });
+            let added = screen.add(Child { parent: 1, child: at });
+            prop_assert!(added);
+        }
+        let grouped = same && others > 0;
+        for _ in 0..2 {
+            let clicked = screen.click(2);
+            prop_assert_eq!(clicked == Click::Grouped, grouped);
+        }
+        let on = matches!(screen.views.get(&2).map(|view| &view.kind), Some(Kind::Button { toggle: Toggle::Two(true), .. }));
+        prop_assert_eq!(on, !grouped);
+    }
+
+    #[test]
     fn each_click_flips_a_button(clicks in 0_usize..8, action in 0_u64..2) {
         let mut screen = Screen::default();
-        screen.place(3, Kind::Button { title: Vec::new(), wiring: Wiring { target: 9, action }, bezel: 0, on: false });
+        screen.place(3, Kind::Button { title: Vec::new(), wiring: Wiring { target: 9, action }, bezel: 0, toggle: Toggle::Two(false), look: Look::Push });
         for _ in 0..clicks {
-            prop_assert!(screen.click(3).is_some());
+            let clicked = screen.click(3);
+            prop_assert!(matches!(clicked, Click::Sends(_)));
         }
-        let on = matches!(screen.views.get(&3).map(|view| &view.kind), Some(Kind::Button { on: true, .. }));
+        let on = matches!(screen.views.get(&3).map(|view| &view.kind), Some(Kind::Button { toggle: Toggle::Two(true), .. }));
         prop_assert_eq!(on, clicks % 2 == 1);
     }
 
@@ -121,7 +158,7 @@ proptest! {
         let mut screen = Screen::default();
         screen.open(Opening { window: 1, content: 2, style: 0 });
         screen.place(3, Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::FIELD });
-        screen.place(4, Kind::Button { title: Vec::new(), wiring: Wiring { target: 9, action: 8 }, bezel: 0, on: false });
+        screen.place(4, Kind::Button { title: Vec::new(), wiring: Wiring { target: 9, action: 8 }, bezel: 0, toggle: Toggle::Two(false), look: Look::Push });
         for child in [3, 4] {
             let added = screen.add(Child { parent: 2, child });
             prop_assert!(added);

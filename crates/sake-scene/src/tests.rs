@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{BarEntry, Element, Id, Kind, MenuEntry, Miss, Point, Reach, Scene, Selector, Text, Unreadable};
+use super::{BarEntry, Check, Element, Id, Kind, MenuEntry, Miss, Point, Reach, Scene, Selector, Text, Unreadable};
 
 fn part(id: u32, kind: Kind, name: &str, children: Vec<Element>) -> Element {
     Element { id: Id(id), kind, name: name.into(), reach: Reach::Inert, focused: false, menu: Vec::new(), children }
@@ -16,7 +16,8 @@ fn kind() -> impl Strategy<Value = Kind> {
         Just(Kind::Window),
         Just(Kind::Label),
         any::<bool>().prop_map(|default| Kind::Button { default }),
-        any::<bool>().prop_map(|checked| Kind::CheckBox { checked }),
+        prop_oneof![Just(Check::Off), Just(Check::On), Just(Check::Mixed)].prop_map(|check| Kind::CheckBox { check }),
+        prop_oneof![Just(Check::Off), Just(Check::On)].prop_map(|check| Kind::RadioButton { check }),
         proptest::option::of(text()).prop_map(|value| Kind::Edit { value }),
     ]
 }
@@ -161,7 +162,7 @@ fn the_text_form_shows_state_and_menu() {
         "App",
         vec![
             part(2, Kind::Button { default: true }, "OK", Vec::new()),
-            part(3, Kind::CheckBox { checked: true }, "Loud", Vec::new()),
+            part(3, Kind::CheckBox { check: Check::On }, "Loud", Vec::new()),
             part(4, Kind::Edit { value: Some("a\nb".into()) }, "", Vec::new()),
         ],
     );

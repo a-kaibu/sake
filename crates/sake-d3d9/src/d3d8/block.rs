@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d8state.golden): 塊の番号は 1 からの空いている最も小さい数。記録中は据えた値が装置に効かず、記録・適用・取り直し・作成は
 //! D3DERR_INVALIDCALL。記録した塊は触った状態だけを、種類で作った塊は種類の覆う状態だけを戻す。
 
+use sake_d3d9_core::d3d8::block::Series;
 use sake::guest::Va;
 use sake::win::args::{ComObject, StateBlockNumber, ValueType};
 
@@ -42,7 +43,7 @@ fn keep(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, block: Block,
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Block, u32) -> Result<Reply, End>)]
 fn put_block(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, block: Block, out: u32) -> Result<Reply, End> {
     let blocks = &mut ctx.dll_mut().device_mut(api, this)?.blocks;
-    let token = lowest_free(blocks, 1, 1).ok_or(End::Limit(kome::Resource::Objects))?;
+    let token = lowest_free(blocks, Series { first: 1, step: 1 }).ok_or(End::Limit(kome::Resource::Objects))?;
     blocks.insert(token, block);
     put_words(ctx, api, out, &[token])?;
     Ok(Reply::Return(D3D_OK))
