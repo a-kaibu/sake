@@ -1,6 +1,6 @@
-//! EXPLICIT_ACCESS・TRUSTEE・OBJECTS_AND_SID・OBJECTS_AND_NAME の欄の読み方。
+//! EXPLICIT_ACCESS・TRUSTEE・OBJECTS_AND_SID・OBJECTS_AND_NAME の欄の読み方。番地の欄は呼んだ側の番地の幅 (4 か 8 バイト)。
 
-/// EXPLICIT_ACCESS の 1 つ (32 ビット、32 バイト)。
+/// EXPLICIT_ACCESS の 1 つ。
 #[derive(Clone, Copy, Debug)]
 pub struct Explicit {
     /// 権利。
@@ -14,34 +14,46 @@ pub struct Explicit {
     /// TRUSTEE の TrusteeForm。
     pub form: u32,
     /// TRUSTEE の ptstrName の値。
-    pub name: u32,
+    pub name: u64,
 }
 
 impl Explicit {
-    /// 構造体のバイト数。
-    pub const BYTES: u32 = 32;
+    /// 構造体のバイト数 (32 ビットは 32、x64 は 48)。
+    #[must_use]
+    pub const fn bytes(wide: bool) -> u32 {
+        if wide { 48 } else { 32 }
+    }
 
     /// 並びの先頭 `list` の、番号 `index` の構造体の番地。
     #[must_use]
-    pub const fn at(list: u32, Position(index): Position) -> u32 {
-        list.wrapping_add(index.wrapping_mul(Self::BYTES))
+    pub const fn at(list: u32, Position(index): Position, wide: bool) -> u32 {
+        list.wrapping_add(index.wrapping_mul(Self::bytes(wide)))
     }
 
-    /// 構造体のバイトから。
+    /// 32 ビットの 32 バイトか、x64 の 48 バイトから。
     #[must_use]
-    pub fn read(bytes: [u8; 32]) -> Self {
-        let [mask, mode, inheritance, _, operation, form, _, name] = words(&bytes);
-        Self { mask, mode, inheritance, operation, form, name }
+    pub fn read(bytes: &[u8], wide: bool) -> Self {
+        let [operation, form, name] = if wide { [24, 28, 40] } else { [16, 20, 28] };
+        Self {
+            mask: word(bytes, 0),
+            mode: word(bytes, 4),
+            inheritance: word(bytes, 8),
+            operation: word(bytes, operation),
+            form: word(bytes, form),
+            name: pointer(bytes, name, wide),
+        }
     }
 }
 
-/// 構造体のバイトの、little endian の語。
-fn words<const N: usize>(bytes: &[u8]) -> [u32; N] {
-    let mut words = [0; N];
-    for (word, chunk) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
-        *word = u32::from_le_bytes(*chunk);
-    }
-    words
+/// `bytes` の `at` バイト目の little endian の語。外は 0。
+fn word(bytes: &[u8], at: usize) -> u32 {
+    bytes.get(at..).and_then(<[u8]>::first_chunk::<4>).map_or(0, |four| u32::from_le_bytes(*four))
+}
+
+/// `bytes` の `at` バイト目の番地の欄。
+fn pointer(bytes: &[u8], at: usize, wide: bool) -> u64 {
+    let high = if wide { word(bytes, at.saturating_add(4)) } else { 0 };
+    u64::from(word(bytes, at)) | (u64::from(high) << 32)
 }
 
 /// 並びの中の番号。
@@ -60,54 +72,64 @@ fn object_part(present: u32, [object, inherited]: [[u32; 4]; 2]) -> Vec<u8> {
     words.into_iter().flat_map(u32::to_le_bytes).collect()
 }
 
-/// OBJECTS_AND_SID (40 バイト) の語。
+/// OBJECTS_AND_SID の欄。
 #[derive(Clone, Copy, Debug)]
-pub struct ObjectsAndSid(pub [u32; 10]);
+pub struct ObjectsAndSid {
+    /// ObjectsPresent。
+    pub present: u32,
+    /// 型と、引き継ぐ型の GUID の語。
+    pub guids: [[u32; 4]; 2],
+    /// pSid の値。
+    pub sid: u64,
+}
 
 impl ObjectsAndSid {
-    /// 構造体のバイトから。
+    /// 32 ビットの 40 バイトか、x64 の 48 バイトから。
     #[must_use]
-    pub fn read(bytes: [u8; 40]) -> Self {
-        Self(words(&bytes))
+    pub fn read(bytes: &[u8], wide: bool) -> Self {
+        let guid = |start: usize| [0, 4, 8, 12].map(|offset| word(bytes, start.saturating_add(offset)));
+        Self { present: word(bytes, 0), guids: [guid(4), guid(20)], sid: pointer(bytes, if wide { 40 } else { 36 }, wide) }
     }
 
     /// 構造体 `at` の SID の番地の欄。Windows はここを先に読む。
     #[must_use]
-    pub const fn sid_field(at: u32) -> u32 {
-        at.wrapping_add(36)
+    pub const fn sid_field(at: u32, wide: bool) -> u32 {
+        at.wrapping_add(if wide { 40 } else { 36 })
     }
 
     /// 型付きの項目の、権利と SID の間のバイトと、SID の番地。
     #[must_use]
-    pub fn split(&self) -> (Vec<u8>, u32) {
-        let [present, type_one, type_two, type_three, type_four, one, two, three, four, sid] = self.0;
-        (object_part(present, [[type_one, type_two, type_three, type_four], [one, two, three, four]]), sid)
+    pub fn split(&self) -> (Vec<u8>, u64) {
+        (object_part(self.present, self.guids), self.sid)
     }
 }
 
-/// OBJECTS_AND_NAME (20 バイト) の語: ObjectsPresent、物の種類、型の名前、引き継ぐ型の名前、持ち主の名前。
+/// OBJECTS_AND_NAME の欄のうち、読むもの。
 #[derive(Clone, Copy, Debug)]
-pub struct ObjectsAndName(pub [u32; 5]);
+pub struct ObjectsAndName {
+    /// ObjectsPresent。
+    pub present: u32,
+    /// 持ち主の名前の番地。
+    pub name: u64,
+}
 
 impl ObjectsAndName {
-    /// 構造体のバイトから。
+    /// 32 ビットの 20 バイトか、x64 の 32 バイトから。
     #[must_use]
-    pub fn read(bytes: [u8; 20]) -> Self {
-        Self(words(&bytes))
+    pub fn read(bytes: &[u8], wide: bool) -> Self {
+        Self { present: word(bytes, 0), name: pointer(bytes, if wide { 24 } else { 16 }, wide) }
     }
 
     /// 型の名前を引くか (ObjectsPresent のビット 1・2)。ディレクトリのサービスが無いので、引くなら SetEntriesInAcl は断る
     /// (名前の番地が NULL でも)。
     #[must_use]
     pub const fn names_type(&self) -> bool {
-        let [present, ..] = self.0;
-        present & 3 != 0
+        self.present & 3 != 0
     }
 
     /// 型付きの項目の、権利と SID の間のバイトと、持ち主の名前の番地。
     #[must_use]
-    pub fn split(&self) -> (Vec<u8>, u32) {
-        let [present, _, _, _, name] = self.0;
-        (object_part(present, [[0; 4]; 2]), name)
+    pub fn split(&self) -> (Vec<u8>, u64) {
+        (object_part(self.present, [[0; 4]; 2]), self.name)
     }
 }
