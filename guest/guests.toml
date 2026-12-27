@@ -8903,12 +8903,29 @@ tests = "xaudio2"
 measured_only = true
 
 [[guest]]
-name = "xaudiosrc"
-about = "XAudio2 の周波数の変換を通した後の標本を、自作の効果で取り出して書くゲスト (`guest/xaudiosrc.c`)。変換の位置の進み方の実測 (docs/measured/xaudio2.md)。"
+name = "xaudioratefloat"
+about = "XAudio2 の周波数の変換の後の標本を、自作の効果で取り出して書くゲスト: 単精度の声 (`guest/xaudioratefloat.c`、docs/measured/xaudio2.md)。"
 golden = true
-own = true
-tests = "xaudio2"
-measured_only = true
+
+[[guest]]
+name = "xaudioratepcm"
+about = "XAudio2 の周波数の変換の後の標本を、自作の効果で取り出して書くゲスト: 整数の形式と 4 チャンネルの声 (`guest/xaudioratepcm.c`、docs/measured/xaudio2.md)。"
+golden = true
+
+[[guest]]
+name = "xaudiorateratio"
+about = "XAudio2 の周波数の変換の後の標本を、自作の効果で取り出して書くゲスト: 比の端と切り替え (`guest/xaudiorateratio.c`、docs/measured/xaudio2.md)。"
+golden = true
+
+[[guest]]
+name = "xaudioratequeue"
+about = "XAudio2 の周波数の変換の後の標本を、自作の効果で取り出して書くゲスト: 区切れたバッファと、切れた入力と、止めた声 (`guest/xaudioratequeue.c`、docs/measured/xaudio2.md)。"
+golden = true
+
+[[guest]]
+name = "xaudiosrc"
+about = "XAudio2 の周波数の変換を通した後の標本を、自作の効果で取り出して書くゲスト (`guest/xaudiosrc.c`、docs/measured/xaudio2.md)。"
+golden = true
 
 [[guest]]
 name = "x3dscene"
