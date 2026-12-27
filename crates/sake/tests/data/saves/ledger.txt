@@ -6469,6 +6469,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 `sake_xaudio2_core::rack::Job`,
   3 u32,
 };
+`sake_media::xaudio2_9::meter::Held` = {
+  1 `sake_xaudio2_core::meter::Meter`,
+  2 u32,
+};
 `sake_media::xaudio2_9::state::Generation` = <
   1 {},
   2 { 1 bool, },
@@ -6506,6 +6510,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_media::xaudio2_9::state::Service`, },
   5 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_media::xaudio2_9::state::Resting`, },
   6? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_media::xaudio2_9::chain::Build`, },
+  7? list { 1 u32, 2 `sake_media::xaudio2_9::meter::Held`, },
+  8? list { 1 u32, 2 u32, },
 };
 `sake_mem::copies::Copies` = {
   1 list `sake_mem::copies::Image`,
@@ -11066,6 +11072,19 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u16,
   2 u16,
   3 list f32,
+};
+`sake_xaudio2_core::meter::Level` = {
+  1 u32,
+  2 u32,
+};
+`sake_xaudio2_core::meter::Locked` = {
+  1 u16,
+  2 u32,
+};
+`sake_xaudio2_core::meter::Meter` = {
+  1 u32,
+  2 { 1? `sake_xaudio2_core::meter::Locked`, },
+  3 list `sake_xaudio2_core::meter::Level`,
 };
 `sake_xaudio2_core::mix::Bus` = {
   1 u32,
