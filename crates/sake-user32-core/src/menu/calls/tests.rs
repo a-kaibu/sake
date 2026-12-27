@@ -1,5 +1,7 @@
 //! メニューの表だけを見る関数と表の性質。
 
+use core::num::NonZeroU32;
+
 use proptest::prelude::*;
 use sake_winapi::args::{Bool32, Flags, Hbitmap, Hmenu, Hwnd, MenuItem};
 use sake_winapi::error::WinError;
@@ -14,6 +16,16 @@ use crate::menu::system::insert_system_menu;
 use crate::menu::{At, MF_BYPOSITION, Menu, Menus};
 use crate::windowmenu::WindowMenus;
 
+/// 番号 `id` の、名前の無い項目。
+fn plain(id: u32) -> Item {
+    Item { id, ..Item::default() }
+}
+
+/// 番号 `id` の、サブメニュー `sub` の項目。
+fn popup(id: u32, sub: u32) -> Item {
+    Item { sub: Some(sub), ..plain(id) }
+}
+
 /// 項目の数が `count` で、番号が 100 からのメニューと、その後ろにサブメニューの項目一つ。
 struct Sample {
     menus: Menus,
@@ -26,7 +38,6 @@ struct Sample {
 impl Sample {
     fn new(count: u32) -> Option<Self> {
         let mut menus = Menus::default();
-        let plain = |id| Item { id, ..Item::default() };
         let sub = menus.insert(Menu { items: vec![plain(200)], ..Menu::default() })?.get();
         let mut items: Vec<Item> = (0..count).map(|key| plain(100u32.wrapping_add(key))).collect();
         items.push(Item { sub: Some(sub), ..plain(sub) });
