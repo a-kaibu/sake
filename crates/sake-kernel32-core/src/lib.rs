@@ -23,6 +23,7 @@ pub mod dates;
 pub mod encoding;
 pub mod environ;
 pub mod files;
+pub mod interlocked;
 pub mod language;
 pub mod resources;
 pub mod sessions;
@@ -34,6 +35,7 @@ pub mod pipe;
 pub mod processor;
 pub mod process;
 pub mod status;
+pub mod strings;
 pub mod sync;
 #[cfg(test)]
 mod testing;

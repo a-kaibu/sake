@@ -36,6 +36,19 @@ impl Server {
         Scene::new(windows)
     }
 
+    /// 画面の点 `point` に見えている最上位のウィンドウ ([`Server::scene`] の木の根の番号)。どれも無ければ `None`。
+    #[must_use]
+    pub fn top_at(&self, point: sake_scene::Point) -> Option<Id> {
+        let mut id = self.windows.at(Point { x: point.x, y: point.y });
+        while let Some(parent) = self.windows.get(id)?.parent {
+            if parent == ROOT {
+                return Some(Id(id.0));
+            }
+            id = parent;
+        }
+        None
+    }
+
     fn title(&self, window: &Window) -> Text {
         let utf8 = self.atoms.find(b"UTF8_STRING");
         let net = self.atoms.find(b"_NET_WM_NAME").and_then(|atom| window.properties.get(&atom));

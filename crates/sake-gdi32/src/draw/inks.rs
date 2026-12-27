@@ -49,7 +49,7 @@ impl<'a> Inks<'a> {
 pub(super) fn tile_cells(gdi: &Gdi, api: &'static str, tile: &tile::Tile, inks: &Inks<'_>, target: &Target) -> Result<Vec<u32>, End> {
     // 文字の色と背景の色が同じ DC では、2 色の面への模様も網かけにならない (guest/dibdither.golden の inks)。
     let attributes = &target.dc.attributes;
-    let plain = attributes.text == attributes.background;
+    let plain = attributes.text() == attributes.background();
     match &tile.cells {
         Cells::Mono(whites) if inks.mono && plain => return Ok(whites.iter().map(|white| inks.stored(u32::from(*white))).collect()),
         Cells::Color(painting) if inks.mono && plain => return Ok(painting.whites.iter().map(|white| inks.stored(u32::from(*white))).collect()),
@@ -58,8 +58,8 @@ pub(super) fn tile_cells(gdi: &Gdi, api: &'static str, tile: &tile::Tile, inks: 
     let words = match &tile.cells {
         Cells::Color(painting) => painting.words.clone(),
         Cells::Mono(cells) => {
-            let text = target.color(gdi, api, attributes.text)?;
-            let back = target.color(gdi, api, attributes.background)?;
+            let text = target.color(gdi, api, attributes.text())?;
+            let back = target.color(gdi, api, attributes.background())?;
             tile::painted(cells, text, back)
         }
     };

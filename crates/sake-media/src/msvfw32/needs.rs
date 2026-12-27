@@ -24,11 +24,10 @@ pub(super) fn stretch(ctx: &mut Ctx<'_, '_, Msvfw32>, args: (Hdc, Coord, Coord, 
 /// DC `dc` の伸縮のモードを `mode` にする (gdi32 の SetStretchBltMode)。
 ///
 /// # 契約
-/// - 拒む: gdi32 の `set_stretch_blt_mode` の拒むもの (DC でないなど) は `End`
+/// - 拒む: gdi32 の `set_stretch_mode` の拒むもの (DC でないなど) は `End`
 /// - 後: DC の伸縮のモードが `mode` @test(sake::guests drawdib::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `set_stretch_blt_mode` に従う
+/// - 失敗: 変えうる ctx — `set_stretch_mode` に従う
 #[flux_rs::spec(fn(&mut Ctx<Msvfw32>, Hdc, Number) -> Result<(), End>)]
 pub(super) fn set_stretch_mode(ctx: &mut Ctx<'_, '_, Msvfw32>, dc: Hdc, mode: Number) -> Result<(), End> {
-    sake_gdi32::attrs::set_stretch_blt_mode(&mut ctx.on::<Gdi>(), (dc, mode))?;
-    Ok(())
+    sake_gdi32::attrs::set_stretch_mode(&mut ctx.on::<Gdi>(), dc, mode)
 }

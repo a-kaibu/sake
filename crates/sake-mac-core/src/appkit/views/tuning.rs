@@ -20,6 +20,8 @@ pub enum Tuning {
     Indeterminate(bool),
     /// `setLevelIndicatorStyle:`
     Style(LevelStyle),
+    /// 進み具合の棒の `setStyle:` (回る形か)。
+    Spinning(bool),
     /// `incrementBy:`
     Increment(Amount),
     /// `startAnimation:` と `stopAnimation:`
@@ -41,7 +43,7 @@ impl Screen {
                     Tuning::High(high) => slider.with_ends(Ends { high, ..slider.ends() }),
                     Tuning::Ticks(ticks) => slider.with_ticks(ticks),
                     Tuning::OnlyTicks(only) => slider.with_only_ticks(only),
-                    Tuning::Indeterminate(_) | Tuning::Style(_) | Tuning::Increment(_) | Tuning::Animate(_) => None,
+                    Tuning::Indeterminate(_) | Tuning::Style(_) | Tuning::Spinning(_) | Tuning::Increment(_) | Tuning::Animate(_) => None,
                 };
                 next.map(|next| *slider = next).is_some()
             }
@@ -58,6 +60,10 @@ impl Screen {
                 }
                 Tuning::Indeterminate(indeterminate) => {
                     bar.indeterminate = indeterminate;
+                    true
+                }
+                Tuning::Spinning(spinning) => {
+                    bar.spinning = spinning;
                     true
                 }
                 Tuning::Animate(on) => {
@@ -83,7 +89,7 @@ impl Screen {
                     level.style = style;
                     true
                 }
-                Tuning::Ticks(_) | Tuning::OnlyTicks(_) | Tuning::Indeterminate(_) | Tuning::Increment(_) | Tuning::Animate(_) => false,
+                Tuning::Ticks(_) | Tuning::OnlyTicks(_) | Tuning::Indeterminate(_) | Tuning::Spinning(_) | Tuning::Increment(_) | Tuning::Animate(_) => false,
             },
             Some(Kind::View | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. }) | None => false,
         }

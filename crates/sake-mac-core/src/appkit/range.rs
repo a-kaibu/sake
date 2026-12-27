@@ -210,11 +210,13 @@ pub struct Bar {
     value: Amount,
     /// どこまで進んだか分からない形か (初めはそう)。
     pub indeterminate: bool,
+    /// 回る形 (`NSProgressIndicatorStyleSpinning`) か (初めは棒)。
+    pub spinning: bool,
 }
 
 impl Default for Bar {
     fn default() -> Self {
-        Self { ends: Ends { low: Amount::ZERO, high: Amount::HUNDRED }, value: Amount::ZERO, indeterminate: true }
+        Self { ends: Ends { low: Amount::ZERO, high: Amount::HUNDRED }, value: Amount::ZERO, indeterminate: true, spinning: false }
     }
 }
 

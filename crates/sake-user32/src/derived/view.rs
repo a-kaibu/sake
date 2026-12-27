@@ -215,7 +215,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, dc: 
 pub(super) fn frame(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let refuse = || unsupported(API, User32Case::UnmeasuredControlFace);
     let window = ctx.dll().window(hwnd.0).ok_or(state("枠を描く欄が無い"))?;
-    let bar = if window.style & WS_VSCROLL != 0 { Some(scroll::held(window).ok_or_else(refuse)?) } else { None };
+    let bar = if window.style & WS_VSCROLL != 0 { Some(ctx.dll().scrolls.down(hwnd).ok_or_else(refuse)?) } else { None };
     let whole = super::outline(ctx.dll(), hwnd)?;
     let ops = super::bar::frame(whole, bar).ok_or_else(refuse)?;
     let dc = needs::frame_dc(ctx, hwnd, whole)?;
