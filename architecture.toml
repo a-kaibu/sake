@@ -856,6 +856,9 @@ optional = ["proptest", "kome"]
 unsafe = false
 host_io = []
 io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
 
 [component.sake-net-core]
 about = "通信の DLL の計算と、OS に依らないソケットの状態。ゲストのメモリも実行の文脈も知らない"
