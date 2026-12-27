@@ -53,8 +53,6 @@ impl Measured {
 ///
 /// # 契約
 /// - 後: MUST_BREAK は両方真、MAY_NOT_BREAK は両方偽、他は文字のままで必ず折り返さない @kani(dwrite_break_conditions)
-///
-/// 篩型で絞らない: 条件はどの値でも (場合を分けるだけ)
 pub(crate) const fn conditioned(wraps: bool, condition: u32) -> (bool, bool) {
     match condition {
         MUST_BREAK => (true, true),

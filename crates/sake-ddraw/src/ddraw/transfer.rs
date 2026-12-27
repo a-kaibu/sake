@@ -96,8 +96,6 @@ fn read_origin(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, id: u32, transfe
 ///
 /// # 契約
 /// - 後: Lock か DC が残っていれば真 @test(sake::guests dddc::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 状態を見るだけ
 const fn busy(surface: &Surface) -> bool {
     !surface.locks.is_empty() || surface.dc.is_some()
 }
@@ -150,10 +148,7 @@ fn clip_of(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<Clip, End> {
 /// # 契約
 /// - 拒む: 読めない番地なら `End`。[`REFUSED`] の旗、NULL でない違う大きさの DDBLTFX、DDBLTFX の要る旗 ([`needs_fx`]) に NULL は DDERR_INVALIDPARAMS
 /// - 後: 番地の DDBLTFX。NULL なら全ての欄が 0 @test(sake::guests ddmix::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 引数を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32) -> Result<Result<BltFx, u32>, End>)]
 fn read_fx(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, flags: u32, fx: u32) -> Result<Result<BltFx, u32>, End> {
     if flags & REFUSED != 0 {
@@ -173,8 +168,6 @@ fn read_fx(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, flags: u32, fx: u32)
 /// # 契約
 /// - 拒む: NULL でない番地が面でなければ `api` の `End`
 /// - 後: 二つの面 @test(sake::guests ddunique::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn ends<'a>(ddraw: &'a Ddraw, api: &'static str, this: ComObject, source: ComObject) -> Result<(&'a Surface, Option<&'a Surface>), End> {
     let target = surface(ddraw, api, this.0)?;
     Ok((target, if source.0 == 0 { None } else { Some(surface(ddraw, api, source.0)?) }))
@@ -186,10 +179,6 @@ fn ends<'a>(ddraw: &'a Ddraw, api: &'static str, this: ComObject, source: ComObj
 ///   転送先の空か面の外の矩形は DDERR_INVALIDRECT、転送元の無い鏡映は DDERR_EXCEPTION、転送元の空か面の外の矩形は DDERR_INVALIDRECT、
 ///   ほかは [`hand_over`] の答え
 /// - 後: Lock も DC も残らない面なら、断るときも転送先の一意さの数を一つ増やす @test(sake::guests ddunique::the_default_host_matches_windows)。主面ならクリッパのウィンドウへ、オフスクリーンなら面へ、転送元の矩形を [`blit::stretch`] の規則で写すか、値で塗って DD_OK @test(sake::guests ddmix::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数を読むために借りるか、書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, ComObject, Va, Flags, Va)) -> Result<Reply, End>)]
 pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags, fx): (ComObject, Va, ComObject, Va, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::Blt";
@@ -242,10 +231,7 @@ pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags
 /// # 契約
 /// - 拒む: ビデオメモリの写しの面 (DuplicateSurface) は E_FAIL、[`between::painted`] の拒む形式のエラー、`paint` の拒むものなら `End`
 /// - 後: `paint` で塗って DD_OK @test(sake::guests ddpaint::the_default_host_matches_windows) @test(sake::guests ddmix::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `paint` に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, Rect, Paint, &Clip) -> Result<Reply, End>)]
 fn fill(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, to: Rect, value: Paint, clip: &Clip) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::Blt";
@@ -275,8 +261,6 @@ struct Sent {
 /// # 契約
 /// - 拒む: 実機の答えを測れない使い方は `End`
 /// - 後: 実機の返すエラー @test(sake::guests ddblocks::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 理由はどれでも (写すだけ)
 fn refused(api: &'static str, refusal: Refusal) -> Result<Reply, End> {
     match refusal {
         Refusal::Answer(error) => Ok(Reply::Return(error)),
@@ -290,10 +274,6 @@ fn refused(api: &'static str, refusal: Refusal) -> Result<Reply, End> {
 /// - 前: 転送元の矩形は面の中にあり、転送先の矩形は空でない
 /// - 拒む: [`between::way`] の拒むエラーと使い方、ビデオメモリの写しの面 (DuplicateSurface) は E_FAIL、`copy` と `to_primary` の拒むものなら `End`
 /// - 後: Lock も DC も残らない面なら、断るときも転送先の一意さの数を一つ増やす @test(sake::guests ddunique::the_default_host_matches_windows)。主面ならクリッパのウィンドウへ、ほかなら面へ写して DD_OK @test(sake::guests ddcross::the_default_host_matches_windows) @test(sake::guests ddblocks::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 帯を読むために借りるか、書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, (u32, u32), Sent, &Clip) -> Result<Reply, End>)]
 fn hand_over(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, source): (u32, u32), sent: Sent, clip: &Clip) -> Result<Reply, End> {
     let Sent { from, to, mirror, key } = sent;
@@ -352,8 +332,6 @@ fn hand_over(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, source): (u
 ///
 /// # 契約
 /// - 後: 四辺が全て 4 の倍数なら真 @test(sake::guests ddblocks::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 座標はどの値でも (ビットを見るだけ)
 const fn cornered(rect: Rect) -> bool {
     (rect.left | rect.top | rect.right | rect.bottom).trailing_zeros() >= 2
 }
@@ -364,10 +342,6 @@ const fn cornered(rect: Rect) -> bool {
 /// - 前: 二つの面の形式は同じ。二つの矩形はまとまりの角にあり、それぞれの面の中にある
 /// - 拒む: 面でない、主面、読み書きできない画素なら `End`
 /// - 後: まとまりのバイトを写した @test(sake::guests ddblocks::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 帯を読むために借りるか、書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, (u32, u32), Rect, Rect) -> Result<(), End>)]
 fn units(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, source): (u32, u32), from: Rect, to: Rect) -> Result<(), End> {
     let origin = read_surface_band(ctx, api, source, from)?;
@@ -380,8 +354,6 @@ fn units(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, source): (u32, 
 ///
 /// # 契約
 /// - 後: ビデオメモリの写しなら真 @test(sake::guests ddcopies::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 状態を見るだけ
 const fn lent(surface: &Surface) -> bool {
     !surface.owns_backing && surface.is(DDSCAPS_VIDEOMEMORY)
 }
@@ -468,11 +440,7 @@ fn to_window<F: FnOnce(&mut [u8]) -> Option<()>>(ctx: &mut Ctx<'_, '_, Ddraw>, s
 /// # 契約
 /// - 拒む: 主面で [`shown`] の拒むクリッパか、読み書きできない画素なら `End`
 /// - 後: 矩形のうち面とクリッパの矩形に入る画素を塗った。主面ならクリッパのウィンドウの見えるクライアントを塗った @test(sake::guests ddpaint::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 帯を読むために借りるか、書く途中で止まる
 /// - 順序: 帯を読んでから塗り、書き戻す
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, Rect, Paint, &Clip) -> Result<(), End>)]
 fn paint(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, to: Rect, value: Paint, clip: &Clip) -> Result<(), End> {
     const API: &str = "IDirectDrawSurface7::Blt";
@@ -507,10 +475,6 @@ pub(super) fn fast_key(flags: u32, source: Option<u32>) -> Result<Option<u32>, u
 ///   矩形が空か面の外なら DDERR_INVALIDRECT、`fast_key` のエラー、宛先にクリッパがあれば DDERR_BLTFASTCANTCLIP、
 ///   Lock か DC の残る面は DDERR_SURFACEBUSY、ほかは [`hand_over`] の答え
 /// - 後: Lock も DC も残らない面なら、旗のほかで断るときも転送先の一意さの数を一つ増やす @test(sake::guests ddunique::the_default_host_matches_windows)。転送元の矩形を (x, y) へ等倍で、キーを指せば色のキーを除いて写し、DD_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数か帯を読むために借りるか、書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Pixel, Pixel, ComObject, Va, Flags)) -> Result<Reply, End>)]
 pub(super) fn blt_fast(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y, source, from, flags): (ComObject, Pixel, Pixel, ComObject, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::BltFast";

@@ -724,6 +724,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 super::control::paint::quiet(ctx, hwnd)?;
                 Vec::new()
             }
+            Step::ShowAsync { hwnd, command } => super::input::quiet::later(ctx, hwnd, command)?,
             Step::Deferred(entry) => crate::defer::arrange(ctx, entry)?,
             Step::Postpone(commit) => {
                 let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;

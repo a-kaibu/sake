@@ -34,10 +34,7 @@ use sake::win::state;
 /// # 契約
 /// - 拒む: テクスチャでないか、読めない矩形なら `api` の `End`
 /// - 後: NULL なら全体、面に収まる空でない矩形ならその矩形が書き換えた所に加わって D3D_OK、他の矩形と無い面は INVALIDCALL で何も変わらない @test(sake::guests d3d9tex::the_default_host_matches_windows) @test(sake::guests d3d9cube::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。テクスチャは変えない
-///
-/// 篩型で絞らない: 番地と番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Place, Va) -> Result<Reply, End>)]
 pub(super) fn soil_rect(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, place: Place, rect: Va) -> Result<Reply, End> {
     let Some(shape) = ctx.dll().texture(api, this)?.image(place).map(|image| image.shape) else {
@@ -66,10 +63,7 @@ pub(super) fn soil_rect(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u3
 /// # 契約
 /// - 拒む: テクスチャでないか、読めない矩形なら `End`
 /// - 後: [`soil_rect`] @test(sake::guests d3d9tex::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。テクスチャは変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn add_dirty_rect(ctx: &mut Ctx<'_, '_, D3d9>, (this, rect): (ComObject, Va)) -> Result<Reply, End> {
     soil_rect(ctx, "IDirect3DTexture9::AddDirtyRect", this.0, Place::FIRST, rect)
@@ -80,10 +74,6 @@ pub(super) fn add_dirty_rect(ctx: &mut Ctx<'_, '_, D3d9>, (this, rect): (ComObje
 /// # 契約
 /// - 拒む: 装置でない、テクスチャでない、読めない画素なら `End`。書き換えた所が在って、形か段の数か大きさか形式の違う組、段が幾つもあるときの一部だけの矩形、Lock か GetDC をしている組なら `End`
 /// - 後: 元が SYSTEMMEM で先が DEFAULT なら、書き換えた面の全ての段の、書き換えた所の画素を写して記録を空にし D3D_OK。他の置き場所なら INVALIDCALL で何も変わらない @test(sake::guests d3d9tex::the_default_host_matches_windows) @test(sake::guests d3d9cube::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn update_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, to): (ComObject, ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::UpdateTexture";
@@ -134,10 +124,6 @@ pub(super) fn update_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, to): (Com
 /// # 契約
 /// - 拒む: テクスチャでないか、画素がゲストのメモリに無いか、読めない画素なら `End`
 /// - 後: 写しは一番大きい段の画素で、書き換えた所の記録は空 @test(sake::guests d3d9pal::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行を写す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32) -> Result<(), End>)]
 pub(super) fn refresh(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32) -> Result<(), End> {
     let process = ctx.process();

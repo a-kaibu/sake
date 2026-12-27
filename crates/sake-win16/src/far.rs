@@ -17,8 +17,6 @@ impl FarPointer {
     ///
     /// # 契約
     /// - 後: 上の語がセレクター、下の語が位置 @test(a_far_pointer_splits_into_its_words)
-    ///
-    /// 篩型で絞らない: 値はどれでも
     #[must_use]
     pub const fn from_u32(value: u32) -> Self {
         let [low, high, selector_low, selector_high] = value.to_le_bytes();
@@ -29,8 +27,6 @@ impl FarPointer {
     ///
     /// # 契約
     /// - 後: [`FarPointer::from_u32`] の逆 @test(a_far_pointer_splits_into_its_words)
-    ///
-    /// 篩型で絞らない: 値はどれでも
     #[must_use]
     pub const fn to_u32(self) -> u32 {
         let [low, high] = self.offset.to_le_bytes();
@@ -43,8 +39,6 @@ impl FarPointer {
 ///
 /// # 契約
 /// - 後: 下の 16 ビット @test(a_far_pointer_splits_into_its_words)
-///
-/// 篩型で絞らない: 値はどれでも
 #[must_use]
 pub const fn low_word(value: u32) -> u32 {
     value & 0xFFFF
@@ -63,8 +57,6 @@ pub struct LowWord {
 ///
 /// # 契約
 /// - 後: 上の語は `register`、下の語は `word` @test(a_low_word_keeps_the_high_word)
-///
-/// 篩型で絞らない: 値はどれでも
 #[must_use]
 pub fn with_low_word(LowWord { register, word }: LowWord) -> u32 {
     register & 0xFFFF_0000 | u32::from(word)
@@ -83,8 +75,6 @@ pub struct Linear {
 ///
 /// # 契約
 /// - 後: `base + offset` @test(addresses_wrap_at_32_bits)
-///
-/// 篩型で絞らない: 値はどれでも
 #[must_use]
 pub const fn linear(Linear { base, offset }: Linear) -> u32 {
     base.wrapping_add(offset)
@@ -103,8 +93,6 @@ pub struct Moved {
 ///
 /// # 契約
 /// - 後: `sp + bytes` の下の語 @test(a_stack_pointer_moves_back_after_a_push)
-///
-/// 篩型で絞らない: 値はどれでも
 #[must_use]
 pub const fn popped(Moved { sp, bytes }: Moved) -> u32 {
     low_word(sp.wrapping_add(bytes))
@@ -114,8 +102,6 @@ pub const fn popped(Moved { sp, bytes }: Moved) -> u32 {
 ///
 /// # 契約
 /// - 後: `sp - bytes` の下の語 @test(a_stack_pointer_moves_back_after_a_push)
-///
-/// 篩型で絞らない: 値はどれでも
 #[must_use]
 pub const fn pushed(Moved { sp, bytes }: Moved) -> u32 {
     low_word(sp.wrapping_sub(bytes))
@@ -125,8 +111,6 @@ pub const fn pushed(Moved { sp, bytes }: Moved) -> u32 {
 ///
 /// # 契約
 /// - 後: [`pushed`] の最下位のビットを落とした値 @test(a_stack_pointer_moves_back_after_a_push)
-///
-/// 篩型で絞らない: 値はどれでも
 #[must_use]
 pub const fn pushed_even(moved: Moved) -> u32 {
     pushed(moved) & !1

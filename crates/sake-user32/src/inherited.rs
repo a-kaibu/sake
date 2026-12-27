@@ -42,13 +42,15 @@ struct Holder {
     parent: Hwnd,
     /// 様式。
     style: u32,
+    /// 見えるか。
+    visible: bool,
 }
 
 /// 元の手続き `api` を呼んだ、引き継いだクラスの隠れた子のウィンドウ `hwnd`。
 ///
 /// # 契約
-/// - 拒む: ゲストのクラスの子でないか、見えるウィンドウ (Windows で測っていない) なら `End`
-/// - 後: そのウィンドウと親と様式 @test(sake::guests qlieconf::the_default_host_matches_windows)
+/// - 拒む: ゲストのクラスの子でないウィンドウなら `End`
+/// - 後: そのウィンドウと親と様式と、見えるか @test(sake::guests qlieconf::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn holder(user: &User, api: &'static str, hwnd: u32) -> Result<Holder, End> {
@@ -56,10 +58,7 @@ fn holder(user: &User, api: &'static str, hwnd: u32) -> Result<Holder, End> {
     let Family::Child { parent, .. } = window.family else {
         return Err(unsupported(api, User32Case::ControlProcOnOtherWindow));
     };
-    if super::family::shown(user, Hwnd(hwnd)) {
-        return Err(unsupported(api, User32Case::VisibleControlRepaint));
-    }
-    Ok(Holder { hwnd: Hwnd(hwnd), parent, style: window.style })
+    Ok(Holder { hwnd: Hwnd(hwnd), parent, style: window.style, visible: super::family::shown(user, Hwnd(hwnd)) })
 }
 
 /// 元の手続きが読まない、アプリケーションの間の番号 (WM_APP から 0xBFFF) のメッセージか。Delphi の VCL は、親へ来た知らせを

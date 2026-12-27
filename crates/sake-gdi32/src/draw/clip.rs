@@ -1,5 +1,6 @@
 //! 原点と clip: SetViewportOrgEx・SetWindowOrgEx・IntersectClipRect・PtVisible・RectVisible・OffsetClipRgn・ExcludeClipRect・GetClipBox・SelectClipRgn・ExtSelectClipRgn・GetClipRgn・GdiFlush と背景の消去。
 
+use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::Point;
 use sake_num::Clamped;
 use sake::guest::Va;
@@ -14,8 +15,6 @@ use crate::Gdi;
 ///
 /// # 契約
 /// - 後: x と y を下の桁から並べた 8 バイト @kani(gdi_origin_bytes)
-///
-/// 篩型で絞らない: 座標はどの値でも (並べるだけ)
 pub(crate) const fn origin_bytes((x, y): (i32, i32)) -> [u8; 8] {
     let ([a, b, c, d], [e, f, g, h]) = (x.to_le_bytes(), y.to_le_bytes());
     [a, b, c, d, e, f, g, h]
@@ -26,8 +25,6 @@ pub(crate) const fn origin_bytes((x, y): (i32, i32)) -> [u8; 8] {
 /// # 契約
 /// - 拒む: DC でないか番地が NULL なら `None`
 /// - 後: 他はその原点 @kani(gdi_window_origin)
-///
-/// 篩型で絞らない: 番地はどの値でも (NULL かを見るだけ)
 #[must_use]
 #[flux_rs::spec(fn(Option<Point<i32>>, u32) -> Option<Point<i32>>)]
 pub(crate) const fn written_origin(origin: Option<Point<i32>>, out: u32) -> Option<Point<i32>> {
@@ -142,10 +139,6 @@ pub(crate) fn exclude_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, righ
 /// # 契約
 /// - 拒む: DC でない (NULL 以外)、書けない RECT なら `End`
 /// - 後: 重なりが空なら NULLREGION (1) で矩形は 0、1 つの矩形なら SIMPLEREGION (2)、他は COMPLEXREGION (3) で、矩形は論理座標。NULL の DC は 0 @test(sake::guests bufpaint::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — RECT を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va)) -> Result<Reply, End>)]
 pub(crate) fn get_clip_box(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (Hdc, Va)) -> Result<Reply, End> {
     const API: &str = "GetClipBox";
@@ -157,7 +150,7 @@ pub(crate) fn get_clip_box(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (Hdc, Va)) ->
     let code = if region.areas().len() > 1 { complexity(&clip_to_rect(&region, bounds)) } else { complexity(&region) };
     // 答えは論理座標 (ウィンドウの原点が (3, 2) のメモリ DC で測った。Windows 実機 guest/bufpaint.golden の clipbox)。
     let Point { x: dx, y: dy } = ctx.dll().dc_ref(Hgdi(dc.0)).ok_or(state("DC が無い"))?.shift("GetClipBox")?.point(0, 0);
-    let area = region.bounds().map_or(Area { left: 0, top: 0, right: 0, bottom: 0 }, |area| area.shift(Point { x: dx.saturating_neg(), y: dy.saturating_neg() }));
+    let area = region.bounds().map(|area| area.shift(Point { x: dx.saturating_neg(), y: dy.saturating_neg() })).absent(Absent::Empty, Area { left: 0, top: 0, right: 0, bottom: 0 });
     let mut bytes = Vec::new();
     for v in [area.left, area.top, area.right, area.bottom] {
         bytes.extend_from_slice(&i32::clamped(v).to_le_bytes());
@@ -251,10 +244,7 @@ pub enum ClassBrush {
 /// # 契約
 /// - 拒む: DC でない、ブラシでないハンドル、`fill` の拒むものは `End`
 /// - 後: クライアントの全体を装置の座標にし、DC の切り抜きの内をブラシで PATCOPY する @test(sake::guests showframed::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `fill` に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, ClassBrush, i32, i32) -> Result<(), End>)]
 pub fn erase_background(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, brush: ClassBrush, width: i32, height: i32) -> Result<(), End> {
     const API: &str = "DefWindowProcA";

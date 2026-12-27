@@ -1089,6 +1089,7 @@ name = "sake-ci"
 version = "0.1.0"
 dependencies = [
  "sake-guestbuild",
+ "sake-lint",
  "sake-save",
  "serde",
  "serde_json",
@@ -1953,6 +1954,7 @@ dependencies = [
  "sake-gdi32",
  "sake-kernel32-core",
  "sake-media-core",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "sake-xaudio2-core",
@@ -2016,6 +2018,7 @@ dependencies = [
  "sake",
  "sake-kernel32-core",
  "sake-msacm32-core",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "sake-tablegen",
@@ -2214,6 +2217,7 @@ dependencies = [
  "sake",
  "sake-kernel32",
  "sake-mpeg1",
+ "sake-num",
  "sake-ordered",
  "sake-quartz-core",
  "sake-save",
@@ -2227,6 +2231,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-mpeg1",
+ "sake-num",
  "sake-raster",
  "sake-save",
 ]
@@ -2292,6 +2297,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-advapi32-core",
  "sake-cabinet-core",
  "sake-crypt32-core",
  "sake-imagehlp-core",

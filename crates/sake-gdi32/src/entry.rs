@@ -13,9 +13,6 @@ mod proofs;
 /// # 契約
 /// - 拒む: 同じますの色が色表に無ければ `None` (GDI の番号は周りのますから広がる順で決まる)
 /// - 後: 同じますの色表の色のうち、ますの真ん中 (下の 3 ビットが 4) に最も近いものの番号で、同じなら前の番号 @kani(gdi_cell_index) @test(sake::guests dibnear::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 整数を受け取らない
 fn cell_index(color: Rgb, palette: &[Quad]) -> Option<u32> {
     let cell = |rgb: Rgb| [rgb.red & 0xF8, rgb.green & 0xF8, rgb.blue & 0xF8];
     let wanted = cell(color);
@@ -37,9 +34,6 @@ fn cell_index(color: Rgb, palette: &[Quad]) -> Option<u32> {
 /// # 契約
 /// - 拒む: 色表の形式で色表が空か、直の色から 8 ビットの面へ写す色が [`cell_index`] の拒む色なら、その理由
 /// - 後: 直の色から 8 ビットの面へは [`cell_index`] の番号、他は [`to_raw`] の値 @test(sake::guests dibnear::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub(super) fn transferred(color: Rgb, from: Depth, depth: Depth, palette: &[Quad]) -> Result<u32, Gdi32Case> {
     if palette.is_empty() && depth.masks().is_none() {
         return Err(Gdi32Case::DibEmptyColorTable);
@@ -58,9 +52,6 @@ pub(super) fn transferred(color: Rgb, from: Depth, depth: Depth, palette: &[Quad
 /// # 契約
 /// - 拒む: 色表の形式で色表が空なら `None`
 /// - 後: 2 色の面は上の規則の番号で、同じ色が二つあれば前の番号。他は [`to_raw`] の値 @kani(gdi_solid_in_two_colors) @test(sake::guests dibnear::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub(super) fn solid_raw(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u32> {
     if depth != Depth::Indexed1 {
         return to_raw(color, depth, palette);
@@ -80,9 +71,6 @@ pub(super) fn solid_raw(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u3
 /// # 契約
 /// - 拒む: 色表の形式で色表が空なら `None`
 /// - 後: 2 色の面は上の規則の番号、他は [`to_raw`] の値 @kani(gdi_hatch_in_two_colors) @test(sake::guests dibdither::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub(super) fn hatch_raw(fore: Rgb, back: Rgb, depth: Depth, palette: &[Quad]) -> Option<[u32; 2]> {
     let ground = to_raw(back, depth, palette)?;
     if depth != Depth::Indexed1 {

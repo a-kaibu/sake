@@ -4,6 +4,7 @@
 //! 32 ビットで回り込み、標本は 16 ビットに収める。頭が壊れた (表に無い番号の) ブロックは [`None`]。
 //! 圧縮は、復号と同じ状態を進めながら、標本に近い差分を選ぶ。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::pcm::Channels;
 use sake_save::Save;
 
@@ -87,7 +88,7 @@ impl Ima {
     /// - 後: 歩幅の 1/8 と、下の 3 ビットの立つ 1・1/2・1/4 の和を、最上位が立てば引き、他は足して 16 ビットに収めた標本 @kani(acm_ima_steps) @test(sake::guests acmadpcm::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, u8) -> i16)]
     pub fn next(&mut self, nibble: u8) -> i16 {
-        let step = STEPS.get(usize::from(self.index)).copied().unwrap_or(0);
+        let step = STEPS.get(usize::from(self.index)).copied().absent(Absent::PastEnd, 0);
         let mut change = step / 8;
         if nibble & 4 != 0 {
             change = change.saturating_add(step);
@@ -121,7 +122,7 @@ impl Ima {
     fn pack(&mut self, level: i16) -> u8 {
         let change = i32::from(level).saturating_sub(i32::from(self.level));
         let mut left = change.saturating_abs();
-        let mut step = STEPS.get(usize::from(self.index)).copied().unwrap_or(0);
+        let mut step = STEPS.get(usize::from(self.index)).copied().absent(Absent::PastEnd, 0);
         let mut code = if change < 0 { 8 } else { 0 };
         for bit in [4, 2, 1] {
             if left >= step {
@@ -181,7 +182,7 @@ impl Ms {
     #[flux_rs::spec(fn(&mut Self, i16) -> u8)]
     fn pack(&mut self, level: i16) -> u8 {
         let error = i32::from(level).wrapping_sub(self.expected());
-        let code = error.checked_div(self.delta).unwrap_or(0).clamp(-8, 7);
+        let code = error.checked_div(self.delta).absent(Absent::DividedByZero, 0).clamp(-8, 7);
         let [low, ..] = code.to_le_bytes();
         self.next(low % 16);
         low % 16
@@ -217,7 +218,7 @@ impl Ms {
         let level = narrow(self.expected().wrapping_add(signed.wrapping_mul(self.delta)));
         self.before = self.last;
         self.last = level;
-        let adapt = ADAPTS.get(usize::from(code)).copied().unwrap_or(0);
+        let adapt = ADAPTS.get(usize::from(code)).copied().absent(Absent::PastEnd, 0);
         self.delta = (adapt.wrapping_mul(self.delta) >> 8).max(16);
         level
     }

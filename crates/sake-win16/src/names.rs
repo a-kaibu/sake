@@ -36,8 +36,6 @@ pub struct Handles {
 /// # 契約
 /// - 拒む: 0x100 以上で -0x100 より小さい (符号つきで見て) 値なら `None`
 /// - 後: 下位 16 ビット @kani(special_values_survive_both_ways)
-///
-/// 篩型で絞らない: 値はどれでも (比べるだけ)
 fn special(value: u32) -> Option<u16> {
     let small = i16::try_from(value.cast_signed()).ok()?;
     if small.unsigned_abs() < SPECIAL { Some(small.cast_unsigned()) } else { None }
@@ -48,8 +46,6 @@ fn special(value: u32) -> Option<u16> {
 /// # 契約
 /// - 拒む: 0x100 以上 0xFF00 以下なら `None`
 /// - 後: 符号を広げた値 @kani(special_values_survive_both_ways)
-///
-/// 篩型で絞らない: 値はどれでも (比べるだけ)
 fn widened(value: u16) -> Option<u32> {
     let small = value.cast_signed();
     if small.unsigned_abs() < SPECIAL { Some(i32::from(small).cast_unsigned()) } else { None }
@@ -60,9 +56,6 @@ impl Handles {
     ///
     /// # 契約
     /// - 後: 番号は何も指さず、次に付ける番号になれる。付けていない番号なら何もしない @test(a_forgotten_number_is_free_again)
-    /// - 変える: self.wide, self.narrow, self.retired
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u16))]
     pub fn forget(&mut self, value: u16) {
         if let Some(wide) = self.wide.remove(&value) {
@@ -76,9 +69,6 @@ impl Handles {
     ///
     /// # 契約
     /// - 後: 番号の指すハンドルは変わらない。付けていない番号なら何もしない @test(a_retired_number_is_reused_last)
-    /// - 変える: self.retired
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u16))]
     pub fn retire(&mut self, value: u16) {
         if self.wide.contains_key(&value) {
@@ -94,10 +84,7 @@ impl Names for Handles {
     /// # 契約
     /// - 拒む: 付けられる番号が全て使われていれば `None`
     /// - 後: 同じハンドルには同じ番号、違うハンドルには違う番号。渡したハンドルの番号は無くなった番号でなくなる @test(every_handle_has_its_own_number) @test(a_retired_number_is_reused_last)
-    /// - 変える: self.wide, self.narrow, self.retired
     /// - 失敗: 何も変えない @test(numbers_run_out)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<u16>)]
     fn narrow(&mut self, value: u32) -> Option<u16> {
         if let Some(special) = special(value) {
@@ -122,8 +109,6 @@ impl Names for Handles {
     ///
     /// # 契約
     /// - 後: 特別な値は符号を広げた値、付けた番号はそのハンドル @test(every_handle_has_its_own_number)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     fn wide(&self, value: u16) -> u32 {
         widened(value).or_else(|| self.wide.get(&value).copied()).absent(Absent::NotFound, u32::from(value))
     }

@@ -25,10 +25,7 @@ const API: &str = "IWICBitmapSource::CopyPixels";
 /// # 契約
 /// - 拒む: 行を読む所を持たない絵は `UnmeasuredFile`
 /// - 後: 一番上の行への移動 @test(sake::guests wicstreambmp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを呼んだ後で断る
-///
-/// 篩型で絞らない: 写しはどれでも
 pub(super) fn started(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut copying: Copying) -> Result<Reply, Halt> {
     let reads = frame::framed(ctx, API, copying.this)?.0.file.pictures.first().ok_or(state("BMP の絵"))?.reads;
     let Reads::Lines { first, height, upward, stride, row } = reads else {
@@ -45,10 +42,7 @@ pub(super) fn started(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut cop
 /// # 契約
 /// - 拒む: 短い読みは `UnmeasuredFile`
 /// - 後: 流れの呼び出しか、読んだ行を置き場へ書いた答え (失敗なら流れの HRESULT) @test(sake::guests wicstreambmp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを呼んだ後で断る
-///
-/// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut copying: Copying, mut lines: Lines, answer: &Answer) -> Result<Reply, Halt> {
     let result = match lines.step(answer) {
         Scanned::Ask(ask) => {
@@ -68,10 +62,6 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut co
 /// # 契約
 /// - 拒む: 行から絵が作れなければ `End`
 /// - 後: 読んだ行の画素 @test(sake::guests wicstreambmp::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行を書く途中で止まる
-///
-/// 篩型で絞らない: 行はどれでも
 fn written(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: &Copying, rows: &[Vec<u8>]) -> Result<(), Halt> {
     let Ok(count) = u32::try_from(rows.len()) else { return Err(state("読んだ行の数").into()) };
     if count == 0 {

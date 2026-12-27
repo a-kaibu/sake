@@ -287,10 +287,6 @@ pub(super) fn woken(ctx: &mut Ctx<'_, '_, Quartz>, waiting: Waiting, out: Out) -
 /// # 契約
 /// - 拒む: フィルタグラフでないポインタは `End`
 /// - 後: 一番古い出来事の番号を書き、値の二つに 0 を書いて S_OK。出来事が無く待たないか期限が来れば番号も 0 で E_ABORT。他は出来事か期限まで呼んだスレッドを止める @test(sake::guests graphevent::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 取り出した後で書く途中か、待ちを始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Va, Va, Va, Millis)) -> Result<Reply, End>)]
 pub(super) fn get_event(ctx: &mut Ctx<'_, '_, Quartz>, (this, code, first, second, millis): (ComObject, Va, Va, Va, Millis)) -> Result<Reply, End> {
     const API: &str = "IMediaEvent::GetEvent";
@@ -314,10 +310,6 @@ pub(super) fn get_event(ctx: &mut Ctx<'_, '_, Quartz>, (this, code, first, secon
 /// # 契約
 /// - 拒む: フィルタグラフでないポインタ、出来事の残る列がある時の AM_MEDIAEVENT_NONOTIFY は `End`
 /// - 後: 0 か AM_MEDIAEVENT_NONOTIFY を覚えて S_OK、他は E_INVALIDARG @test(sake::guests graphevent::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Number)) -> Result<Reply, End>)]
 pub(super) fn set_notify_flags(ctx: &mut Ctx<'_, '_, Quartz>, (this, flags): (ComObject, Number)) -> Result<Reply, End> {
     const API: &str = "IMediaEventEx::SetNotifyFlags";
@@ -336,10 +328,6 @@ pub(super) fn set_notify_flags(ctx: &mut Ctx<'_, '_, Quartz>, (this, flags): (Co
 /// # 契約
 /// - 拒む: フィルタグラフでないポインタは `End`
 /// - 後: 宛先が NULL なら投函をやめ、他は覚えて、並んだ出来事があれば一つ投函して最後のエラーを 0 にする。以後は並ぶたびに一つ投函する。S_OK @test(sake::guests graphevent::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — スレッドを作る途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Number, Number, Number)) -> Result<Reply, End>)]
 pub(super) fn set_notify_window(ctx: &mut Ctx<'_, '_, Quartz>, (this, hwnd, message, data): (ComObject, Number, Number, Number)) -> Result<Reply, End> {
     const API: &str = "IMediaEventEx::SetNotifyWindow";

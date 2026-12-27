@@ -36,8 +36,6 @@ const ATTACHED_NAME: &[u8] = b"\\\\.\\DISPLAY1\0";
 /// # 契約
 /// - 拒む: 知らない旗があれば `None`
 /// - 後: DDENUM_ATTACHEDSECONDARYDEVICES があれば真。切り離した装置と表示でない装置は参照機に無い @kani(ddraw_enumerate_flags) @test(sake::guests ddenumex::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
 pub(super) const fn lists_attached(flags: u32) -> Option<bool> {
     if flags & !KNOWN != 0 {
         return None;
@@ -48,10 +46,7 @@ pub(super) const fn lists_attached(flags: u32) -> Option<bool> {
 /// 装置の GUID `guid` が、参照機の一つの装置を指すか。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 全て 0 (最初の装置) か、列挙がモニターに付いた装置に渡す GUID なら真 @kani(ddraw_two_guids_name_the_display)
-///
-/// 篩型で絞らない: GUID はどの値でも (比べるだけ)
 pub(super) const fn names_display(guid: &[u8; 16]) -> bool {
     let guid = u128::from_le_bytes(*guid);
     guid == 0 || guid == u128::from_le_bytes(ATTACHED_GUID)
@@ -62,10 +57,7 @@ pub(super) const fn names_display(guid: &[u8; 16]) -> bool {
 /// # 契約
 /// - 拒む: DDCREATE_HARDWAREONLY (1)・DDCREATE_EMULATIONONLY (2)、読めない GUID なら `End`
 /// - 後: NULL か全て 0 の GUID (最初の装置) か、列挙がモニターに付いた装置に渡す GUID なら真 @test(sake::guests ddenumex::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<bool, End>)]
 pub(super) fn is_display(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, driver: u32) -> Result<bool, End> {
     match driver {
@@ -79,12 +71,7 @@ pub(super) fn is_display(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, driver
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 呼び返しが NULL か知らない旗なら DDERR_INVALIDPARAMS。他は GUID とモニターが NULL の最初の装置を、[`lists_attached`] で続ける答えならモニターに付いた装置も渡し、答えに関わらず DD_OK。最後のエラーは変えない @test(sake::guests ddenumex::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (Va, Param, Flags)) -> Result<Reply, End>)]
 fn direct_draw_enumerate_ex_a(ctx: &mut Ctx<'_, '_, Ddraw>, (callback, context, flags): (Va, Param, Flags)) -> Result<Reply, End> {
     let (Some(attached), true) = (lists_attached(flags.0), callback.get() != 0) else {

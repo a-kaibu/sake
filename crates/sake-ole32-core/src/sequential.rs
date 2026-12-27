@@ -32,9 +32,6 @@ impl Ticks {
     ///
     /// # 契約
     /// - 後: 前に渡したどの時刻よりも後の時刻。取り置きが残っていれば前の次、無ければ `now` から取り直す @kani(rpc_ticks_only_grow) @test(ticks_match_the_model)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (64 ビットで回る)
     #[flux_rs::spec(fn(&mut Self, u64) -> u64)]
     pub fn take(&mut self, now: u64) -> u64 {
         if self.next == self.end {
@@ -51,8 +48,6 @@ impl Ticks {
 ///
 /// # 契約
 /// - 後: 時刻の 60 ビットと版 1、`node` の後ろの 8 バイト (変種はそのまま) に番地の組の印を立てたもの @kani(rpc_sequential_uuid) @test(sake::guests uuid::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 時刻とバイトはどの値でも (写すだけ)
 #[must_use]
 pub const fn sequential(ticks: u64, node: Clsid) -> Clsid {
     let [t0, t1, t2, t3, t4, t5, t6, t7] = ticks.to_le_bytes();

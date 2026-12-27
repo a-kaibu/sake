@@ -99,7 +99,6 @@ impl WindowSurfaces {
     ///
     /// # 契約
     /// - 後: ウィンドウがあり `area` が面の中なら覚える。他は何も変えない @test(sake-cli::cli the_agent_reads_the_screen_and_presses_buttons)
-    /// - 変える: self.windows
     pub fn wrote(&mut self, hwnd: Hwnd, area: Rect<i32>, units: Option<Vec<u16>>) {
         let Some(digest) = self.sum(hwnd, area) else { return };
         let Some(surface) = self.windows.get_mut(&hwnd) else { return };
@@ -114,7 +113,6 @@ impl WindowSurfaces {
     ///
     /// # 契約
     /// - 後: 画素の要約が覚えと同じ文字 @test(sake-cli::cli the_agent_reads_the_screen_and_presses_buttons)
-    /// - 変える: self.windows
     pub(crate) fn legible_of(&mut self, hwnd: Hwnd) -> Vec<Written> {
         let mut texts = self.windows.get(&hwnd).map(|surface| surface.written.clone()).into_iter().flatten().collect::<Vec<_>>();
         texts.retain(|text| self.sum(hwnd, text.area) == Some(text.digest));
@@ -125,7 +123,6 @@ impl WindowSurfaces {
     ///
     /// # 契約
     /// - 後: 文字のあるウィンドウだけが載る @test(sake-cli::cli the_agent_reads_the_screen_and_presses_buttons)
-    /// - 変える: self.windows (面を読むときに遅らせた塗りを済ませる)
     pub fn legible(&mut self) -> Vec<(Hwnd, Vec<Written>)> {
         let mut recorded = Vec::new();
         for (hwnd, surface) in &self.windows {

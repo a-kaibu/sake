@@ -103,8 +103,6 @@ pub static IWICPIXELFORMATINFO2: Interface = Interface {
 /// # 契約
 /// - 拒む: WIC に登録された画素の形式でなければ `None`
 /// - 後: その GUID の情報 @test(sake::guests wicinfo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: GUID はどのバイト列でも (比べるだけ)
 pub(super) fn info_of(guid: [u8; 16]) -> Option<&'static Info> {
     INFOS.iter().find(|info| info.guid == guid)
 }
@@ -129,10 +127,7 @@ impl Save for &'static Info {
 /// # 契約
 /// - 拒む: 工場でない物なら `End`。画素の形式でない登録された部品は `UnmeasuredComponent` で止まる。GUID を読めないか書けなければ access violation
 /// - 後: GUID か出力先の NULL は E_INVALIDARG、登録されていない GUID は WINCODEC_ERR_COMPONENTNOTFOUND で出力先は触らない。他は形式ごとに一つの情報を、参照を一つ増やして書く @test(sake::guests wicinfo::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_component_info(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, clsid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     settled(shared_info(ctx, this.0, clsid, out))
@@ -143,10 +138,7 @@ pub(super) fn create_component_info(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,
 /// # 契約
 /// - 拒む: [`create_component_info`] の拒むもの
 /// - 後: 出力先に情報のポインタ @test(sake::guests wicinfo::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, Va, Va) -> Result<(), Halt>)]
 fn shared_info(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, clsid: Va, out: Va) -> Result<(), Halt> {
     const API: &str = "IWICImagingFactory::CreateComponentInfo";
@@ -178,8 +170,6 @@ fn shared_info(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, clsid: Va, out: 
 /// # 契約
 /// - 拒む: 部品の情報のポインタでなければ `NotWicObject` で止まる
 /// - 後: 情報 @test(sake::guests wicinfo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 fn info_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'static Info, End> {
     if let Object::Info(info) = object(ctx, api, this)? { Ok(info) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
 }
@@ -189,10 +179,6 @@ fn info_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Re
 /// # 契約
 /// - 拒む: 部品の情報でない物なら `End`。書けなければ access violation
 /// - 後: 出力先の NULL は E_INVALIDARG。他は `of` の答えを書いて S_OK @test(sake::guests wicinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Va, fn(&Info) -> u32) -> Result<Reply, End>)]
 fn info_told(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, out: Va, of: fn(&Info) -> u32) -> Result<Reply, End> {
     let info = info_at(ctx, api, this)?;
@@ -204,10 +190,6 @@ fn info_told(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32,
 /// # 契約
 /// - 拒む: 書けなければ access violation
 /// - 後: 出力先の NULL は E_INVALIDARG。他は `guid` を書いて S_OK @test(sake::guests wicinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地と GUID はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Va, [u8; 16]) -> Result<Reply, End>)]
 fn info_guid(ctx: &mut Ctx<'_, '_, Windowscodecs>, out: Va, guid: [u8; 16]) -> Result<Reply, End> {
     settled(given(out).and_then(|()| write(ctx, out, &guid)))
@@ -218,10 +200,6 @@ fn info_guid(ctx: &mut Ctx<'_, '_, Windowscodecs>, out: Va, guid: [u8; 16]) -> R
 /// # 契約
 /// - 拒む: 部品の情報でない物なら `End`。書けなければ access violation
 /// - 後: 数の出力先の NULL は E_INVALIDARG。他は終わりの 0 までの長さ (空の文字列は 0) を書く。置き場と大きさの片方だけが 0 なら E_INVALIDARG、大きさが足りなければ WINCODEC_ERR_INSUFFICIENTBUFFER、足りれば写して S_OK @test(sake::guests wicinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, (u32, u32, Va, Va), fn(&Info) -> &str) -> Result<Reply, End>)]
 fn info_text(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, (this, room, buffer, count): (u32, u32, Va, Va), of: fn(&Info) -> &'static str) -> Result<Reply, End> {
     let mut text: Vec<u16> = of(info_at(ctx, api, this)?).encode_utf16().collect();
@@ -250,10 +228,6 @@ fn info_text(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, (this, roo
 /// # 契約
 /// - 拒む: 部品の情報でない物なら `End`。書けなければ access violation
 /// - 後: 出力先の NULL は E_INVALIDARG。他は部品の種類を書いて S_OK @test(sake::guests wicinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_component_type(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     info_told(ctx, "IWICComponentInfo::GetComponentType", this.0, out, |_| PIXEL_FORMAT)
@@ -264,10 +238,6 @@ fn get_component_type(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObj
 /// # 契約
 /// - 拒む: 部品の情報でない物なら `End`。書けなければ access violation
 /// - 後: 形式の GUID を [`info_guid`] で書く @test(sake::guests wicinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_component_clsid(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     let info = info_at(ctx, "IWICComponentInfo::GetCLSID", this.0)?;
@@ -279,10 +249,6 @@ fn get_component_clsid(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComOb
 /// # 契約
 /// - 拒む: 部品の情報でない物なら `End`。書けなければ access violation
 /// - 後: 出力先の NULL は E_INVALIDARG。他は署名の状態を書いて S_OK @test(sake::guests wicinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_signing_status(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     info_told(ctx, "IWICComponentInfo::GetSigningStatus", this.0, out, |_| SIGNED)
@@ -293,10 +259,6 @@ fn get_signing_status(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObj
 /// # 契約
 /// - 拒む: 部品の情報でない物なら `End`。書けなければ access violation
 /// - 後: 作者を [`info_text`] の決まりで写す @test(sake::guests wicinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn get_author(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, buffer, count): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
     info_text(ctx, "IWICComponentInfo::GetAuthor", (this.0, room.0, buffer, count), |_| AUTHOR)
@@ -307,10 +269,6 @@ fn get_author(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, buffer, count):
 /// # 契約
 /// - 拒む: 部品の情報でない物なら `End`。書けなければ access violation
 /// - 後: 作り手の GUID を [`info_guid`] で書く @test(sake::guests wicinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_vendor_guid(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     info_at(ctx, "IWICComponentInfo::GetVendorGUID", this.0)?;
@@ -322,10 +280,6 @@ fn get_vendor_guid(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject
 /// # 契約
 /// - 拒む: 部品の情報でない物なら `End`。書けなければ access violation
 /// - 後: 空の版を [`info_text`] の決まりで写す @test(sake::guests wicinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn get_component_version(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, buffer, count): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
     info_text(ctx, "IWICComponentInfo::GetVersion", (this.0, room.0, buffer, count), |_| "")
@@ -336,10 +290,6 @@ fn get_component_version(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, buff
 /// # 契約
 /// - 拒む: 部品の情報でない物なら `End`。書けなければ access violation
 /// - 後: 空の仕様の版を [`info_text`] の決まりで写す @test(sake::guests wicinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn get_spec_version(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, buffer, count): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
     info_text(ctx, "IWICComponentInfo::GetSpecVersion", (this.0, room.0, buffer, count), |_| "")
@@ -350,10 +300,6 @@ fn get_spec_version(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, buffer, c
 /// # 契約
 /// - 拒む: 部品の情報でない物なら `End`。書けなければ access violation
 /// - 後: 名前を [`info_text`] の決まりで写す @test(sake::guests wicinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn get_friendly_name(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, buffer, count): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
     info_text(ctx, "IWICComponentInfo::GetFriendlyName", (this.0, room.0, buffer, count), |info| info.name)
@@ -364,10 +310,6 @@ fn get_friendly_name(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, buffer, 
 /// # 契約
 /// - 拒む: 部品の情報でない物なら `End`。書けなければ access violation
 /// - 後: 形式の GUID を [`info_guid`] で書く @test(sake::guests wicinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_format_guid(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     let info = info_at(ctx, "IWICPixelFormatInfo::GetFormatGUID", this.0)?;
@@ -379,10 +321,6 @@ fn get_format_guid(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject
 /// # 契約
 /// - 拒む: 部品の情報でない物なら `End`。色の文脈を持つ形式は `ColorProfile` で止まる
 /// - 後: 出力先の NULL は E_INVALIDARG、色の文脈を持たない形式は WINCODEC_ERR_UNSUPPORTEDOPERATION で出力先は触らない @test(sake::guests wicinfo::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_color_context(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICPixelFormatInfo::GetColorContext";
@@ -395,10 +333,6 @@ fn get_color_context(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObje
 /// # 契約
 /// - 拒む: 部品の情報でない物なら `End`。書けなければ access violation
 /// - 後: 出力先の NULL は E_INVALIDARG。他は1 画素のビット数を書いて S_OK @test(sake::guests wicinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_bits_per_pixel(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     info_told(ctx, "IWICPixelFormatInfo::GetBitsPerPixel", this.0, out, |info| info.bits)
@@ -409,10 +343,6 @@ fn get_bits_per_pixel(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObj
 /// # 契約
 /// - 拒む: 部品の情報でない物なら `End`。書けなければ access violation
 /// - 後: 出力先の NULL は E_INVALIDARG。他は色の成分の数を書いて S_OK @test(sake::guests wicinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_channel_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     let info = info_at(ctx, "IWICPixelFormatInfo::GetChannelCount", this.0)?;
@@ -425,10 +355,6 @@ fn get_channel_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObje
 /// # 契約
 /// - 拒む: 部品の情報でない物なら `End`。書けなければ access violation
 /// - 後: 数の出力先の NULL と、無い成分は E_INVALIDARG。他は 1 画素のバイト数を書く。置き場が NULL ならそこで S_OK、足りない大きさは E_INVALIDARG、足りれば成分の覆いを写して S_OK @test(sake::guests wicinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Index, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn get_channel_mask(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, channel, room, buffer, count): (ComObject, Index, DataLength, Va, Va)) -> Result<Reply, End> {
     let info = info_at(ctx, "IWICPixelFormatInfo::GetChannelMask", this.0)?;
@@ -452,10 +378,6 @@ fn get_channel_mask(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, channel, room, 
 /// # 契約
 /// - 拒む: 部品の情報でない物なら `End`。書けなければ access violation
 /// - 後: 出力先の NULL は E_INVALIDARG。他は透明度を持てるかを書いて S_OK @test(sake::guests wicinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn supports_transparency(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     info_told(ctx, "IWICPixelFormatInfo2::SupportsTransparency", this.0, out, |info| u32::from(info.clear))
@@ -466,10 +388,6 @@ fn supports_transparency(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (Com
 /// # 契約
 /// - 拒む: 部品の情報でない物なら `End`。書けなければ access violation
 /// - 後: 出力先の NULL は E_INVALIDARG。他は数の書き方を書いて S_OK @test(sake::guests wicinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_numeric_representation(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     info_told(ctx, "IWICPixelFormatInfo2::GetNumericRepresentation", this.0, out, |info| info.numeric)

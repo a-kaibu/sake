@@ -122,8 +122,6 @@ impl WaveDecks {
     ///
     /// # 契約
     /// - 後: 開いていれば真 @test(sake::guests mciwave::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     pub(super) fn open(&self, id: u32) -> bool {
         self.decks.contains_key(&id)
     }
@@ -132,8 +130,6 @@ impl WaveDecks {
     ///
     /// # 契約
     /// - 後: 小さい順の番号 @test(sake::guests mciwave::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (写すだけ)
     pub(super) fn ids(&self) -> Vec<u32> {
         self.decks.keys().copied().collect()
     }
@@ -143,8 +139,6 @@ impl WaveDecks {
     /// # 契約
     /// - 拒む: 無ければ `None`
     /// - 後: 大文字と小文字を区別せずに名前の合う装置 @test(sake::guests mciwave::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
     pub(super) fn named(&self, name: &str) -> Option<(u32, ThreadId)> {
         self.decks.iter().find(|(_, deck)| deck.name.eq_ignore_ascii_case(name)).map(|(id, deck)| (*id, deck.owner))
     }
@@ -154,8 +148,6 @@ impl WaveDecks {
     /// # 契約
     /// - 拒む: 開いていなければ `None`
     /// - 後: 開いたスレッド @test(sake::guests mciwave::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     pub(super) fn owner(&self, id: u32) -> Option<ThreadId> {
         self.decks.get(&id).map(|deck| deck.owner)
     }
@@ -165,8 +157,6 @@ impl WaveDecks {
     /// # 契約
     /// - 拒む: 開いていないか、ファイルの無い装置なら `None`
     /// - 後: 完全な名前 @test(sake::guests mciwave::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     pub(super) fn file(&self, id: u32) -> Option<String> {
         self.decks.get(&id)?.media.as_ref().map(|media| media.full.clone())
     }
@@ -176,8 +166,6 @@ impl WaveDecks {
     /// # 契約
     /// - 拒む: 開いていなければ `None`
     /// - 後: 時の単位 @test(sake::guests mciwave::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     pub(super) fn unit(&self, id: u32) -> Option<Unit> {
         self.decks.get(&id).map(|deck| deck.unit)
     }
@@ -186,8 +174,6 @@ impl WaveDecks {
     ///
     /// # 契約
     /// - 後: 終わるか止めれば閉じる装置なら真 @test(sake::guests mciwave::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     pub(super) fn auto_opened(&self, id: u32) -> bool {
         self.decks.get(&id).is_some_and(|deck| deck.once)
     }
@@ -204,7 +190,6 @@ impl WaveDecks {
     ///
     /// # 契約
     /// - 後: 要求 `io` を覚えていない @test(sake::guests mciwave::the_default_host_matches_windows)
-    /// - 変える: self.loads
     pub(super) fn forget_read(&mut self, io: IoId) {
         self.loads.remove(&io);
     }
@@ -213,7 +198,6 @@ impl WaveDecks {
     ///
     /// # 契約
     /// - 後: スレッドの待ちが無い @test(sake::guests mciwave::the_default_host_matches_windows)
-    /// - 変える: self.waits
     pub(super) fn forget_wait(&mut self, thread: ThreadId) {
         self.waits.remove(&thread);
     }
@@ -222,7 +206,6 @@ impl WaveDecks {
     ///
     /// # 契約
     /// - 後: 開いている音の流れを一度だけ閉じ、読み込みと待ちの覚えが無い @test(sake::guests mciwave::the_default_host_matches_windows)
-    /// - 変える: env, self
     pub(super) fn release(&mut self, env: &mut Env<'_>) {
         self.loads.clear();
         self.waits.clear();
@@ -236,8 +219,6 @@ impl WaveDecks {
 ///
 /// # 契約
 /// - 後: 番号ごとに違う、16 で割って 2 余る値 @kani(mci_streams)
-///
-/// 篩型で絞らない: 番号はどの値でも (巡回して計算する)
 pub(super) const fn stream(id: u32) -> SoundStream {
     SoundStream(id.wrapping_mul(16).wrapping_sub(14))
 }
@@ -246,9 +227,6 @@ pub(super) const fn stream(id: u32) -> SoundStream {
 ///
 /// # 契約
 /// - 後: 音の流れを開いていない。開いていたなら閉じる知らせを一つ出す @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: deck, env
-///
-/// 篩型で絞らない: 番号はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Deck, &mut Env, u32))]
 fn silence(deck: &mut Deck, env: &mut Env<'_>, id: u32) {
     if std::mem::take(&mut deck.sounding) {
@@ -261,10 +239,7 @@ fn silence(deck: &mut Deck, env: &mut Env<'_>, id: u32) {
 /// # 契約
 /// - 拒む: 無ければ内部の不変条件の違反
 /// - 後: 開いている装置 @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 借りるだけで何も書かない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<&mut Deck, End>)]
 fn deck<'c>(ctx: &'c mut Ctx<'_, '_, Winmm>, id: u32) -> Result<&'c mut Deck, End> {
     ctx.dll_mut().decks.decks.get_mut(&id).ok_or(state("WAVE の装置が無い"))
@@ -275,10 +250,6 @@ fn deck<'c>(ctx: &'c mut Ctx<'_, '_, Winmm>, id: u32) -> Result<&'c mut Deck, En
 /// # 契約
 /// - 拒む: 印を立てられなければ `End`
 /// - 後: 待つ資源があれば立っている @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 印を立てる途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<(), End>)]
 fn finish_waits(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<(), End> {
     let ended = deck(ctx, id)?.ended;
@@ -293,10 +264,6 @@ fn finish_waits(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<(), End> {
 /// # 契約
 /// - 拒む: 知らせを積めなければ `End`
 /// - 後: 鳴っていれば今の時刻まで進めて次に進める時刻。止まっているか、今終わったなら `None` @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 進めた後で、知らせる途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<Option<Instant>, End>)]
 fn advance(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<Option<Instant>, End> {
     let now = ctx.now();
@@ -322,10 +289,7 @@ fn advance(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<Option<Instant>, End
 /// # 契約
 /// - 拒む: 装置が無ければ `End`
 /// - 後: 音の流れを開いていない @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 装置が無ければ何も閉じない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<(), End>)]
 fn quiet(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<(), End> {
     let (winmm, _, env) = ctx.parts();
@@ -339,8 +303,6 @@ fn quiet(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<(), End> {
 /// # 契約
 /// - 拒む: [`advance`] の拒むもの
 /// - 後: 鳴っている装置の、次に進める時刻のうち最も早いもの。一度だけ鳴らすために開いた装置は、止まっていれば閉じる @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 進める途中で止まる
 pub(super) fn advance_all(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Option<Instant>, End> {
     let mut first: Option<Instant> = None;
     for id in ctx.dll().decks.ids() {
@@ -360,10 +322,6 @@ pub(super) fn advance_all(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Option<Instant
 /// # 契約
 /// - 拒む: 積めなければ `End`
 /// - 後: ウィンドウの持ち主の列に、理由と装置の番号を積む @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 積む途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, Hwnd, Notice) -> Result<(), End>)]
 pub(super) fn tell(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, target: Hwnd, notice: Notice) -> Result<(), End> {
     needs::post_to_window(ctx, target, MM_MCINOTIFY, notice.word(), id)
@@ -374,10 +332,6 @@ pub(super) fn tell(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, target: Hwnd, notice: 
 /// # 契約
 /// - 拒む: 知らせを積めなければ `End`
 /// - 後: 装置は `at` で止まり、音の流れも待っている知らせも無い @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 止めた後で、知らせる途中で止まる
-///
-/// 篩型で絞らない: 番号と位置はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<(), End>)]
 fn halt(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, at: u32) -> Result<(), End> {
     let deck = deck(ctx, id)?;
@@ -395,8 +349,6 @@ fn halt(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, at: u32) -> Result<(), End> {
 /// # 契約
 /// - 拒む: 装置が無ければ `End`
 /// - 後: 位置のバイト (ファイルの無い装置は 0) @test(sake::guests mciwave::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn position(ctx: &Ctx<'_, '_, Winmm>, id: u32) -> Result<u32, End> {
     let now = ctx.now();
     let deck = ctx.dll().decks.decks.get(&id).ok_or(state("WAVE の装置が無い"))?;
@@ -408,8 +360,6 @@ fn position(ctx: &Ctx<'_, '_, Winmm>, id: u32) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: 空か開けないファイルは `End`
 /// - 後: 無いファイルは MCIERR_FILE_NOT_FOUND ([`refuse`])。他はファイルの読み込みを出してスレッドを止め、[`resumed`] で続ける @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ファイルを開く途中で止まる
 pub(super) fn open(ctx: &mut Ctx<'_, '_, Winmm>, path: &sake::host::HostPath, request: Request) -> Result<Reply, End> {
     match needs::read_movie(ctx, path)? {
         Ok(Started::Reading(io, file)) => {
@@ -428,8 +378,6 @@ pub(super) fn open(ctx: &mut Ctx<'_, '_, Winmm>, path: &sake::host::HostPath, re
 /// # 契約
 /// - 拒む: 答えを書けなければ `End`
 /// - 後: 命令の形なら使うはずだった番号を書く。文字の形なら空の答えを書く。最後のエラーは、鳴らすために開いたのでなければ 0。`code` を答える @test(sake::guests mciwave::the_default_host_matches_windows) @test(sake::mciwave mciwave::a_machine_without_speakers_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn refuse(ctx: &mut Ctx<'_, '_, Winmm>, request: &Request, code: Code) -> Result<Reply, End> {
     match request.after {
         After::Number { at } => {
@@ -446,10 +394,7 @@ fn refuse(ctx: &mut Ctx<'_, '_, Winmm>, request: &Request, code: Code) -> Result
 /// # 契約
 /// - 拒む: 覚えていない読み込み、表に無いファイルは `End`。失敗か取消の終端、読む途中で変わったファイル、WAVE として読めない中身は `Unsupported`
 /// - 後: 読み取った中身を覚える。答えは待ちが解けた後の [`resumed`] が決める @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 中身を覚えた後で止まる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, Finished) -> Result<Answered, End>)]
 pub(super) fn settled(ctx: &mut Ctx<'_, '_, Winmm>, Finished { io, file, outcome, data }: Finished<'_>) -> Result<Answered, End> {
     let expected = ctx.core().files.length(file).ok_or(state("読んでいる WAVE のファイルが表に無い"))?;
@@ -470,8 +415,6 @@ pub(super) fn settled(ctx: &mut Ctx<'_, '_, Winmm>, Finished { io, file, outcome
 /// # 契約
 /// - 拒む: 覚えていない読み込みか、読み取っていない中身は `End`
 /// - 後: 音の装置が無ければ MCIERR_WAVE_OUTPUTSUNSUITABLE ([`refuse`])。他は最も小さい空いている番号で装置を開き、番号を答えるか、鳴らし始めて終わりを待つ @test(sake::guests mciwave::the_default_host_matches_windows) @test(sake::mciwave mciwave::a_machine_without_speakers_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 装置を開いた後で、答えを書く途中で止まる
 pub(super) fn resumed(ctx: &mut Ctx<'_, '_, Winmm>, io: IoId) -> Result<Reply, End> {
     let Load { request, clip } = ctx.dll_mut().decks.loads.remove(&io).ok_or(state("覚えていない WAVE のファイルの読み込み"))?;
     let clip = clip.ok_or(state("読み取っていない WAVE のファイル"))?;
@@ -510,10 +453,7 @@ pub(super) fn resumed(ctx: &mut Ctx<'_, '_, Winmm>, io: IoId) -> Result<Reply, E
 /// # 契約
 /// - 拒む: play でない命令は内部の不変条件の違反、[`play`] の拒むもの
 /// - 後: 入れ物を空にし、鳴らし始める。範囲の誤りなら装置を閉じてその誤り @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 鳴らし始めた後で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, Talk, u32, &Order) -> Result<Result<(), Code>, End>)]
 fn started(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, id: u32, order: &Order) -> Result<Result<(), Code>, End> {
     let Order::Play(reach) = order else { return Err(state("play でない命令で鳴らした")) };
@@ -529,9 +469,6 @@ fn started(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, id: u32, order: &Order) -> 
 ///
 /// # 契約
 /// - 後: 呼び出し元のスレッドの装置を足した番号 (最も小さい空いている番号) @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 番号はどの値でも (返すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, String, Option<Media>) -> Result<u32, End>)]
 fn install(ctx: &mut Ctx<'_, '_, Winmm>, name: String, media: Option<Media>) -> Result<u32, End> {
     let owner = ctx.thread();
@@ -544,9 +481,6 @@ fn install(ctx: &mut Ctx<'_, '_, Winmm>, name: String, media: Option<Media>) -> 
 ///
 /// # 契約
 /// - 後: 装置を足した番号 @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 番号はどの値でも (返すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, String) -> Result<u32, End>)]
 pub(super) fn open_empty(ctx: &mut Ctx<'_, '_, Winmm>, name: String) -> Result<u32, End> {
     install(ctx, name, None)
@@ -557,10 +491,6 @@ pub(super) fn open_empty(ctx: &mut Ctx<'_, '_, Winmm>, name: String) -> Result<u
 /// # 契約
 /// - 拒む: 知らせを積めないか、資源を手放せなければ `End`
 /// - 後: 待っていた知らせを中断として届け、終わりを待つスレッドを起こし、装置が無い @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 止めた後で、外す途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<(), End>)]
 pub(super) fn drop_deck(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<(), End> {
     advance(ctx, id)?;
@@ -579,10 +509,7 @@ pub(super) fn drop_deck(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<(), End
 /// # 契約
 /// - 拒む: 資源を作れなければ `Limit`、知らせを積めなければ `End`
 /// - 後: 範囲の誤りは [`Deck::range`] の答え。他は前の再生を中断し、範囲の始まりから進み、終わりに `notify` へ知らせる @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の再生を止めた後で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, Reach, Option<Hwnd>) -> Result<Result<(), Code>, End>)]
 pub(super) fn play(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, reach: Reach, notify: Option<Hwnd>) -> Result<Result<(), Code>, End> {
     advance(ctx, id)?;
@@ -612,10 +539,6 @@ pub(super) fn play(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, reach: Reach, notify: 
 /// # 契約
 /// - 拒む: 資源を作れなければ `Limit`、待ちを登録できなければ `End`
 /// - 後: 鳴っていれば、終わるか止まるまでスレッドを止める。鳴っていなければ、直ちに待った後の答え @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 資源を作った後で、待ちを登録する途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, Waited) -> Result<Reply, End>)]
 fn wait(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, then: Waited) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -647,10 +570,7 @@ fn wait(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, then: Waited) -> Result<Reply, En
 /// # 契約
 /// - 拒む: 作れなければ `Limit`
 /// - 後: 立っていない、待っても消えない印を装置に覚える @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で装置が無いと分かる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<ObjectId, End>)]
 fn made(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<ObjectId, End> {
     let process = ctx.process();
@@ -664,8 +584,6 @@ fn made(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<ObjectId, End> {
 /// # 契約
 /// - 拒む: 装置を閉じられなければ `End`
 /// - 後: 鳴らすために開いた装置なら閉じて (最後のエラーは変えない)、他は最後のエラーを 0 にして、0 @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 閉じる途中で止まる
 fn after_wait(ctx: &mut Ctx<'_, '_, Winmm>, then: Waited) -> Result<Reply, End> {
     match then {
         Waited::Answer => mci::succeed(ctx),
@@ -683,7 +601,6 @@ fn after_wait(ctx: &mut Ctx<'_, '_, Winmm>, then: Waited) -> Result<Reply, End> 
 /// # 契約
 /// - 拒む: 覚えていない待ちは `End`
 /// - 後: [`after_wait`] の答え @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`after_wait`] の失敗
 pub(super) fn woken(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -696,10 +613,7 @@ pub(super) fn woken(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: [`wait`] の拒むもの
 /// - 後: 終わるか止まるまでスレッドを止めて、0 @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`wait`] の失敗
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<Reply, End>)]
 pub(super) fn wait_for_end(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<Reply, End> {
     wait(ctx, id, Waited::Answer)
@@ -710,10 +624,6 @@ pub(super) fn wait_for_end(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<Repl
 /// # 契約
 /// - 拒む: 知らせを積めなければ `End`
 /// - 後: 前の再生を中断し、`notify` があれば終わりを知らせる。一度だけ鳴らすために開いた装置は、映像と音のスレッドが閉じる @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 止めた後で、知らせる途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, Option<Hwnd>) -> Result<(), End>)]
 pub(super) fn stop(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, notify: Option<Hwnd>) -> Result<(), End> {
     advance(ctx, id)?;
@@ -730,10 +640,7 @@ pub(super) fn stop(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, notify: Option<Hwnd>) 
 /// # 契約
 /// - 拒む: 装置が無ければ `End`
 /// - 後: 鳴っていれば今の位置で一時停止する。一時停止していれば何も変えない。止まっていれば MCIERR_NONAPPLICABLE_FUNCTION @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 今まで進めた後で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<Result<(), Code>, End>)]
 pub(super) fn pause(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<Result<(), Code>, End> {
     advance(ctx, id)?;
@@ -750,10 +657,7 @@ pub(super) fn pause(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<Result<(), 
 /// # 契約
 /// - 拒む: 印を立てられなければ `End`
 /// - 後: 一時停止していれば続きから鳴る。鳴っていれば何も変えない。止まっていれば MCIERR_NONAPPLICABLE_FUNCTION @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 鳴らし始めた後で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<Result<(), Code>, End>)]
 pub(super) fn resume(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<Result<(), Code>, End> {
     advance(ctx, id)?;
@@ -777,10 +681,6 @@ pub(super) fn resume(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<Result<(),
 /// # 契約
 /// - 拒む: 知らせを積めなければ `End`
 /// - 後: 範囲の誤りは [`Deck::goal`] の答え。他は前の再生を中断し、行き先で止まる @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 止めた後で、知らせる途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, Goal) -> Result<Result<(), Code>, End>)]
 pub(super) fn seek(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, goal: Goal) -> Result<Result<(), Code>, End> {
     advance(ctx, id)?;
@@ -795,10 +695,7 @@ pub(super) fn seek(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, goal: Goal) -> Result<
 /// # 契約
 /// - 拒む: 装置が無ければ `End`
 /// - 後: 時の単位が `unit` @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 装置が無ければ何も書かない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, Unit) -> Result<(), End>)]
 pub(super) fn set_unit(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, unit: Unit) -> Result<(), End> {
     deck(ctx, id)?.unit = unit;
@@ -810,10 +707,7 @@ pub(super) fn set_unit(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, unit: Unit) -> Res
 /// # 契約
 /// - 拒む: ファイルの無い装置の、長さの他の項目と、長さの他のトラックの値 (測っていない) は `Unsupported`
 /// - 後: 項目の値。トラックは 1 だけで、他は MCIERR_OUTOFRANGE。録音の装置の番号は MCIERR_WAVE_INPUTSUNSUITABLE、装置に無い項目は MCIERR_UNSUPPORTED_FUNCTION @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 今まで進めた後で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, u32, Track) -> Result<Result<u32, Code>, End>)]
 pub(super) fn status(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, item: u32, track: Track) -> Result<Result<u32, Code>, End> {
     advance(ctx, id)?;

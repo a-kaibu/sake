@@ -47,8 +47,6 @@ const GWL_EXSTYLE: u32 = (-20i32).cast_unsigned();
 ///
 /// # 契約
 /// - 後: (0,0)-(SM_CXSCREEN,SM_CYSCREEN) (guest/desktopwin.golden の window・client) @test(sake::guests desktopwin::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 画面の種類ごとに決まった値を返すだけ
 #[must_use]
 pub const fn desktop_rect(screen: Screen) -> Rect {
     let (right, bottom) = screen.size();
@@ -60,8 +58,6 @@ pub const fn desktop_rect(screen: Screen) -> Rect {
 /// # 契約
 /// - 拒む: GWL_STYLE・GWL_EXSTYLE の他 (Windows で測っていない) は `None`
 /// - 後: GWL_STYLE は WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN、GWL_EXSTYLE は 0 @kani(user_desktop_longs)
-///
-/// 篩型で絞らない: 番号はどの値でも (表と比べるだけ)
 #[must_use]
 pub const fn desktop_long(index: u32) -> Option<u32> {
     match index {
@@ -74,10 +70,7 @@ pub const fn desktop_long(index: u32) -> Option<u32> {
 /// `GetDesktopWindow()`。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: [`DESKTOP`] を返す。最後のエラーは変えない @test(sake::guests desktopwin::the_default_host_matches_windows) @test(sake::guests x64dpi::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&mut Ctx<User>, ()) -> Result<Reply, End>)]
 const fn get_desktop_window(_ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(DESKTOP))
@@ -88,8 +81,6 @@ const fn get_desktop_window(_ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Repl
 /// # 契約
 /// - 拒む: 32 ビットを超えれば `None`
 /// - 後: 0x0001_0002 から 2 ずつで、デスクトップ ([`DESKTOP`]) は飛ばす。次の覚えは渡すハンドルより大きい @kani(user_desktop_longs)
-///
-/// 篩型で絞らない: 覚えはどの値でも (足すだけ)
 pub(super) const fn next_window_handle(next: u32) -> Option<(u32, u32)> {
     let hwnd = if next == 0 { FIRST_HWND } else { next };
     let hwnd = if hwnd == DESKTOP {
@@ -111,8 +102,6 @@ impl User {
     ///
     /// # 契約
     /// - 後: 画面の大きさのほかは空の状態 @test(the_gui_scenario_matches_windows)
-    ///
-    /// 篩型で絞らない: 画面の種類はどれでも (持つだけ)
     #[must_use]
     pub fn new(screen: sake::run::Screen) -> User {
         User {
@@ -145,6 +134,7 @@ impl User {
             cursors: super::cursor::Cursors::default(),
             touches: BTreeMap::new(),
             long_highs: BTreeMap::new(),
+            shows: BTreeMap::new(),
             accels: super::accel::Accels::default(),
             menus: super::menu::Menus::default(),
             enumerations: BTreeMap::new(),

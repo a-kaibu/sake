@@ -62,8 +62,6 @@ impl StockRaster {
     ///
     /// # 契約
     /// - 後: OEM_FIXED_FONT 10・SYSTEM_FONT 13・SYSTEM_FIXED_FONT 16 @test(sake::guests stockfont::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     const fn index(self) -> u32 {
         match self {
             StockRaster::Oem => 10,
@@ -76,8 +74,6 @@ impl StockRaster {
     ///
     /// # 契約
     /// - 後: 日本語版は vga932・jvgasys・jvgafix、西欧の版は vgaoem・vgasys・vgafix @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     const fn file(self, code_page: CodePage) -> &'static str {
         match (code_page, self) {
             (CodePage::Japanese, StockRaster::Oem) => "vga932.fon",
@@ -147,8 +143,6 @@ const NO_BREAK_SPACE_932: u16 = 0xF8F0;
 /// # 契約
 /// - 拒む: MS ゴシックを添えていないか、その面に像の無い字 (Windows は次につないだフォントから描く) なら `None`
 /// - 後: 16 画素の像の点 @test(sake::guests stockfont_matches_japanese_windows)
-///
-/// 篩型で絞らない: 字と高さはどの値でも (表を引いて足すだけ)
 pub(super) fn linked(files: &[FontFile], code: u16, ascent: i64) -> Option<Vec<(i64, i64)>> {
     let name: Vec<u16> = "MS GOTHIC".encode_utf16().collect();
     let (file, face) = named(files, &name)?;
@@ -178,8 +172,6 @@ impl Fields<'_> {
     /// # 契約
     /// - 拒む: 資源の外なら `None`
     /// - 後: そのバイト @test(the_stock_raster_files_are_read)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (外は `None`)
     fn byte(&self, at: usize) -> Option<u8> {
         self.0.get(at).copied()
     }
@@ -189,8 +181,6 @@ impl Fields<'_> {
     /// # 契約
     /// - 拒む: 資源の外なら `None`
     /// - 後: その値 @test(the_stock_raster_files_are_read)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (外は `None`)
     fn word(&self, at: usize) -> Option<u16> {
         Some(u16::from_le_bytes([self.byte(at)?, self.byte(at.checked_add(1)?)?]))
     }
@@ -200,8 +190,6 @@ impl Fields<'_> {
     /// # 契約
     /// - 拒む: 資源の外なら `None`
     /// - 後: その値 @test(the_stock_raster_files_are_read)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (外は `None`)
     fn place(&self, at: usize) -> Option<usize> {
         let (low, high) = (self.word(at)?, self.word(at.checked_add(2)?)?);
         usize::try_from(u32::from(high) << 16 | u32::from(low)).ok()
@@ -212,8 +200,6 @@ impl Fields<'_> {
     /// # 契約
     /// - 拒む: 表か像が資源の外なら `None`
     /// - 後: 幅と、その幅の中の灯った点 @test(the_stock_raster_files_are_read) @test(sake::guests stockfont::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 行と高さはどの値でも (外は `None`)
     fn letter(&self, row: usize, height: u16) -> Option<Letter> {
         let entry = row.checked_mul(ROW)?.checked_add(TABLE)?;
         let (width, start) = (self.word(entry)?, usize::from(self.word(entry.checked_add(2)?)?));
@@ -237,8 +223,6 @@ impl Raster {
     /// # 契約
     /// - 拒む: NE でないか、RT_FONT の資源が一つでないか、点の文字でないか、版が違うか、切れていれば `None`
     /// - 後: 見出しの寸法と、最初から最後までの字 @test(the_stock_raster_files_are_read) @test(sake::guests stockfont::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ファイルはどの長さでも (切れていれば `None`)
     fn parse(file: &[u8]) -> Option<Raster> {
         let module = parse_module(file).ok()?;
         let mut fonts = module.resources.iter().filter(|resource| resource.kind == Id::Number(FONT));
@@ -267,8 +251,6 @@ impl Raster {
     /// # 契約
     /// - 拒む: 既定の字がフォントに無ければ `None`
     /// - 後: 最初から最後までの字はその字、他は既定の字 @test(sake::guests stockfont::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: バイトはどの値でも (無ければ既定の字)
     fn letter(&self, byte: u8) -> Option<&Letter> {
         let [first, _, default, ..] = self.tail;
         let own = |byte: u8| self.letters.get(usize::from(byte.checked_sub(first)?));
@@ -280,8 +262,6 @@ impl Raster {
     /// # 契約
     /// - 拒む: Windows が測っていない別のフォントから描く字のうち、表に無い制御文字なら `ControlCharacter`
     /// - 後: 表の字。日本語のフォントの、既定の字の 0x80 は [`Cell::Elsewhere`] @test(sake::guests gditext_matches_japanese_windows)。西欧の文字集合の 1252 に文字の無いバイトは幅の無い字 @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: バイトはどの値でも (表を引くだけ)
     fn single(&self, byte: u8) -> Result<Cell<'_>, Gdi32Case> {
         let [first, _, default, .., charset] = self.tail;
         if byte.is_ascii_control() && byte < first && charset != OEM_CHARSET {
@@ -301,8 +281,6 @@ impl Raster {
     /// # 契約
     /// - 拒む: `code_page` で変換できなければ `None`
     /// - 後: TEXTMETRICA の字を UTF-16 にしたもの。最後の字は、日本語の文字集合なら 0xFFFF、他は表の字の中の一番大きいもの @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     pub(super) fn wide_chars(&self, code_page: CodePage) -> Option<[u16; 4]> {
         let [first, last, default, space, ..] = self.tail;
         let unit = |byte: u8| match (self.doubles(), byte) {
@@ -376,8 +354,6 @@ impl Raster {
     /// # 契約
     /// - 拒む: 既定の字がフォントに無ければ `None`
     /// - 後: 表の字の幅。日本語のフォントの表に無い 0 と 0x0D は 0、2 バイトの字は [`LINKED`] @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     pub(super) fn code_step(&self, code: u32) -> Option<u16> {
         let [first, ..] = self.tail;
         match u8::try_from(code) {
@@ -392,8 +368,6 @@ impl Raster {
     /// # 契約
     /// - 拒む: [`single`](Self::single) の拒む字なら、その場合
     /// - 後: 字ごとの (字、バイト数) @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (分けるだけ)
     pub(super) fn cells(&self, text: &[u8]) -> Result<Vec<(Cell<'_>, usize)>, Gdi32Case> {
         if !self.doubles() {
             return text.iter().map(|byte| Ok((self.single(*byte)?, 1))).collect();
@@ -417,8 +391,6 @@ impl Cell<'_> {
     ///
     /// # 契約
     /// - 後: 自分の字は表の幅、つないだフォントの字は [`LINKED`]、0x80 は [`ELSEWHERE`]、他は 0 @test(sake::guests gditext_matches_japanese_windows) @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     pub(super) fn step(self) -> i64 {
         match self {
             Cell::Own(letter) => i64::from(letter.width),
@@ -440,9 +412,6 @@ impl Rasters {
     /// # 契約
     /// - 拒む: 読めない .fon があれば `Unsupported::MachineFont` (ファイルの名前) @test(the_fonts_of_the_code_page_are_loaded)
     /// - 後: [`StockRaster::file`] の名前 (大文字と小文字は区別しない) のファイルのフォント @test(the_fonts_of_the_code_page_are_loaded)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: ファイルはどの長さでも (読むだけ)
     pub(crate) fn load(fonts: &[MachineFont<'_>], code_page: CodePage) -> Result<Rasters, End> {
         let mut found = Rasters::default();
         for font in fonts.iter().filter(|font| is_raster(font)) {
@@ -461,8 +430,6 @@ impl Rasters {
 /// # 契約
 /// - 拒む: DC でないハンドルか、点の文字の標準のフォントを選んでいないか、そのファイルを添えていなければ `None`
 /// - 後: 選んでいる標準のフォントのファイルのフォント @test(sake::guests stockfont::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn raster_of(gdi: &Gdi, dc: super::TextDc) -> Option<&Raster> {
     let font = gdi.dc_ref(Hgdi(dc.handle()))?.font.handle();
     let chosen = StockRaster::ALL.iter().zip(&gdi.rasters.0).find(|(stock, _)| gdi.stock(stock.index()) == Some(font));

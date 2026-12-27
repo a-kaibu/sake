@@ -65,3 +65,5 @@ memory.error=0x000001e7
 counter=0x00000001
 counter.later=0x00000001
 tick.later=0x00000001
+session.found=0x00000001
+session.active=0x00000001

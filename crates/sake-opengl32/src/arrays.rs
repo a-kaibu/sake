@@ -54,8 +54,6 @@ const SELECTION_PLACE: u32 = 0xdf3;
 ///
 /// # 契約
 /// - 後: いつも成功。配列でない語は何も変えない @test(sake::guests glarray::the_default_host_matches_windows)
-/// - 変える: context
-/// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&mut Context, u32, bool) -> Result<(), GlError>)]
 const fn enable(context: &mut Context, array: u32, enabled: bool) -> Result<(), GlError> {
     if let Some(array) = Array::new(array) {
@@ -67,8 +65,6 @@ const fn enable(context: &mut Context, array: u32, enabled: bool) -> Result<(), 
 /// # 契約
 /// - 拒む: 形の表の後の語は [`Opengl32Case::WeavePastTable`]
 /// - 後: いつも 0。まとめた並びを覚える。glBegin と glEnd の間は GL_INVALID_OPERATION、知らない形は GL_INVALID_ENUM、負の間は GL_INVALID_VALUE で何も覚えない @test(sake::guests glarray::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlInt, Va)) -> Result<Reply, End>)]
 fn gl_interleaved_arrays(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(form), GlInt(stride), at): (GlEnum, GlInt, Va)) -> Result<Reply, End> {
     let woven = Woven { form, stride };
@@ -85,8 +81,6 @@ fn gl_interleaved_arrays(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(form), GlInt(s
 /// # 契約
 /// - 拒む: 書けない番地は access violation
 /// - 後: いつも 0。配列の番地を書く。折り返しと選択の置き場は、渡していないので NULL。知らない名前は GL_INVALID_ENUM、glBegin と glEnd の間は GL_INVALID_OPERATION で何も書かない @test(sake::guests glarray::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, Va)) -> Result<Reply, End>)]
 fn gl_get_pointerv(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(name), out): (GlEnum, Va)) -> Result<Reply, End> {
     let place = ask(ctx, |context| {
@@ -107,8 +101,6 @@ fn gl_get_pointerv(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(name), out): (GlEnum
 /// # 契約
 /// - 拒む: kome の失敗なら `End`。今の文脈が無ければ空、読めない要素は access violation の答え
 /// - 後: 要素ごとの、値を渡す呼び出し @test(sake::guests glarray::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn<I>(&mut Ctx<Opengl32>, I) -> Result<Result<Vec<Command>, Reply>, End>)]
 fn elements<I: Iterator<Item = u32> + Clone>(ctx: &mut Ctx<'_, '_, Opengl32>, picks: I) -> Result<Result<Vec<Command>, Reply>, End> {
     let Some(arrays) = ask(ctx, |context| Ok(context.arrays)) else { return Ok(Ok(Vec::new())) };
@@ -125,8 +117,6 @@ fn elements<I: Iterator<Item = u32> + Clone>(ctx: &mut Ctx<'_, '_, Opengl32>, pi
 /// # 契約
 /// - 拒む: 読めない要素は access violation
 /// - 後: いつも 0。使う配列の要素の値を渡す @test(sake::guests glarray::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlInt,)) -> Result<Reply, End>)]
 fn gl_array_element(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(element),): (GlInt,)) -> Result<Reply, End> {
     match elements(ctx, core::iter::once(element.cast_unsigned()))? {
@@ -166,8 +156,6 @@ fn drawn(context: &Context, Drawn { primitive, count }: Drawn) -> Result<u32, Gl
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`。読めない要素は access violation
 /// - 後: いつも 0。`first` から続く要素の頂点の形を描く。数が 0 なら何も行わない。誤りは [`drawn`] @test(sake::guests glarray::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むか、描く先を読み書きする途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, Coord, Extent)) -> Result<Reply, End>)]
 fn gl_draw_arrays(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(primitive), Coord(first), Extent(count)): (GlEnum, Coord, Extent)) -> Result<Reply, End> {
     let Some(count) = taken(ctx, |context| drawn(context, Drawn { primitive, count }))? else { return Ok(Reply::Return(0)) };
@@ -198,8 +186,6 @@ struct Listed {
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`。読めない番号と要素は access violation。範囲の外の番号は [`Opengl32Case::OutsideRange`]
 /// - 後: いつも 0。並びの番号の要素の頂点の形を描く。数が 0 なら何も行わず、番号の型も確かめない。誤りは [`drawn`] の後に、逆向きの範囲の GL_INVALID_VALUE、知らない番号の型の GL_INVALID_ENUM @test(sake::guests glarray::the_default_host_matches_windows) @test(sake::guests wglext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むか、描く先を読み書きする途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, Listed) -> Result<Reply, End>)]
 fn draw_listed(ctx: &mut Ctx<'_, '_, Opengl32>, Listed { primitive, count, kind, from, range }: Listed) -> Result<Reply, End> {
     let done = Ok(Reply::Return(0));
@@ -230,8 +216,6 @@ fn draw_listed(ctx: &mut Ctx<'_, '_, Opengl32>, Listed { primitive, count, kind,
 /// # 契約
 /// - 拒む: [`draw_listed`] の拒むもの
 /// - 後: [`draw_listed`] @test(sake::guests glarray::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むか、描く先を読み書きする途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, Extent, GlEnum, Va)) -> Result<Reply, End>)]
 fn gl_draw_elements(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(primitive), Extent(count), GlEnum(kind), from): (GlEnum, Extent, GlEnum, Va)) -> Result<Reply, End> {
     draw_listed(ctx, Listed { primitive, count, kind, from, range: None })
@@ -240,8 +224,6 @@ fn gl_draw_elements(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(primitive), Extent(
 /// # 契約
 /// - 拒む: [`draw_listed`] の拒むもの
 /// - 後: [`draw_listed`] @test(sake::guests wglext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むか、描く先を読み書きする途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlInt, GlInt, Extent, GlEnum, Va)) -> Result<Reply, End>)]
 pub(super) fn gl_draw_range_elements(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(primitive), GlInt(start), GlInt(end), Extent(count), GlEnum(kind), from): (GlEnum, GlInt, GlInt, Extent, GlEnum, Va)) -> Result<Reply, End> {
     let range = Some(IndexRange { start: start.cast_unsigned(), end: end.cast_unsigned() });

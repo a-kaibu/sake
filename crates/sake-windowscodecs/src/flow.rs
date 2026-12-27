@@ -103,8 +103,6 @@ pub(super) enum Tap {
 /// # 契約
 /// - 拒む: 表に無ければ `End` (内部の不変条件の違反)
 /// - 後: 流れの写し @test(sake::guests wicstream::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (拒む)
 pub(super) fn flow(dll: &Windowscodecs, number: u32) -> Result<Flow, End> {
     dll.flows.counted_value(number).ok_or(state("流れが表に無い"))
 }
@@ -114,10 +112,6 @@ pub(super) fn flow(dll: &Windowscodecs, number: u32) -> Result<Flow, End> {
 /// # 契約
 /// - 拒む: 番号が尽きれば `Limit`
 /// - 後: 番号の流れは `flow` で参照は 1 @test(sake::guests wicstream::the_default_host_matches_windows)
-/// - 変える: dll
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 流れはどれでも (表に載せるだけ)
 #[flux_rs::spec(fn(&mut Windowscodecs, Flow) -> Result<u32, End>)]
 pub(super) fn opened_flow(dll: &mut Windowscodecs, flow: Flow) -> Result<u32, End> {
     let number = dll.next_flow;
@@ -131,10 +125,6 @@ pub(super) fn opened_flow(dll: &mut Windowscodecs, flow: Flow) -> Result<u32, En
 /// # 契約
 /// - 拒む: 表に無ければ `End` (内部の不変条件の違反)
 /// - 後: 番号の流れは `flow` @test(sake::guests wicstream::the_default_host_matches_windows)
-/// - 変える: dll
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Windowscodecs, u32, Flow) -> Result<(), End>)]
 pub(super) fn set_flow(dll: &mut Windowscodecs, number: u32, flow: Flow) -> Result<(), End> {
     dll.flows.counted_put(number, flow)
@@ -145,8 +135,6 @@ pub(super) fn set_flow(dll: &mut Windowscodecs, number: u32, flow: Flow) -> Resu
 /// # 契約
 /// - 拒む: IWICStream でも ole32 の流れでもない番地は `ForeignStream` で止まる
 /// - 後: 番地の流れ @test(sake::guests wicstream::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 pub(super) fn tap(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, addr: u32) -> Result<Tap, End> {
     if let Some(Object::Stream(number)) = ctx.dll().objects.kind_ref(addr) {
         return Ok(Tap::Inner(*number));
@@ -159,10 +147,6 @@ pub(super) fn tap(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, addr: u32
 /// # 契約
 /// - 拒む: 数があふれれば `End`
 /// - 後: 参照が一つ増える @test(sake::guests wicstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 流れはどれでも (数えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, Tap) -> Result<(), End>)]
 pub(super) fn keep(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> Result<(), End> {
     match tap {
@@ -177,10 +161,6 @@ pub(super) fn keep(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap:
 /// # 契約
 /// - 拒む: 表に無ければ `End`
 /// - 後: 最後の参照ならファイルを閉じ、元の IWICStream があれば、呼び出し元が参照を減らすその番地 @test(sake::guests wicstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 流れを忘れた後で元の流れの参照を減らす途中で止まる
-///
-/// 篩型で絞らない: 流れはどれでも (数えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, Tap) -> Result<Option<u32>, End>)]
 pub(super) fn loosen(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> Result<Option<u32>, End> {
     let number = match tap {
@@ -215,8 +195,6 @@ pub(super) fn loosen(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, ta
 /// # 契約
 /// - 拒む: 中身が無ければ `End` (内部の不変条件の違反)
 /// - 後: 開いたときに読んだ中身 @test(sake::guests wicstream::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (拒む)
 pub(super) fn contents(dll: &Windowscodecs, number: u32) -> Result<Rc<[u8]>, End> {
     dll.held.get(&number).map(|held| Rc::clone(&held.bytes)).ok_or(state("流れのファイルの中身が無い"))
 }
@@ -226,8 +204,6 @@ pub(super) fn contents(dll: &Windowscodecs, number: u32) -> Result<Rc<[u8]>, End
 /// # 契約
 /// - 拒む: 初期化の前は `NotInitialized`、終わりより先から始まる一部は `ValueOverflow`。ファイルの流れは時刻も答えるので、呼び出し元が `times` を見て断る
 /// - 後: 大きさと、時刻のある流れか @test(sake::guests wicstream::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 流れはどれでも (拒む)
 pub(super) fn extent(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> Result<(u64, bool), Halt> {
     let number = match tap {
         Tap::Inner(number) => number,
@@ -251,8 +227,6 @@ pub(super) fn extent(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: T
 /// # 契約
 /// - 拒む: 絵の読み手だけが知る位置は `AdriftStream` で止まる
 /// - 後: 先頭からのバイト数 @test(sake::guests wicstream::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (拒む)
 fn placed<T: Copy>(spot: Spot<T>, api: &'static str) -> Result<T, End> {
     spot.known().ok_or(unsupported(api, WindowscodecsCase::AdriftStream))
 }
@@ -262,8 +236,6 @@ fn placed<T: Copy>(spot: Spot<T>, api: &'static str) -> Result<T, End> {
 /// # 契約
 /// - 拒む: 起点が今の位置で、絵の読み手だけが知る位置なら `AdriftStream` で止まる
 /// - 後: 起点が今の位置なら位置、ほかは 0 @test(sake::guests wicstream::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (拒む)
 fn here<T: Copy + Default>(spot: Spot<T>, origin: Origin, api: &'static str) -> Result<T, End> {
     if matches!(origin, Origin::Here) { placed(spot, api) } else { Ok(T::default()) }
 }
@@ -273,10 +245,7 @@ fn here<T: Copy + Default>(spot: Spot<T>, origin: Origin, api: &'static str) -> 
 /// # 契約
 /// - 拒む: 初期化の前は `NotInitialized`。動けない位置は流れごとの答え ([`in_memory`]・[`Part::sought`]・`SeekError`・`NegativeSeek`)
 /// - 後: 動いた後の位置。ファイルの流れだけは、断るときに最後のエラーを ERROR_NEGATIVE_SEEK にする @test(sake::guests wicstream::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。位置は変えない
-///
-/// 篩型で絞らない: 位置はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, Tap, Origin, i64) -> Result<u64, Halt>)]
 pub(super) fn go(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap, origin: Origin, by: i64) -> Result<u64, Halt> {
     let number = match tap {
@@ -322,10 +291,6 @@ pub(super) fn go(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: T
 /// # 契約
 /// - 拒む: [`go`] の拒むもの
 /// - 後: 元の流れの前の位置。位置は `to` @test(sake::guests wicstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 元の流れを動かす途中で止まる
-///
-/// 篩型で絞らない: 位置はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, Tap, u64) -> Result<u64, Halt>)]
 fn borrowed(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap, to: u64) -> Result<u64, Halt> {
     let before = go(ctx, api, tap, Origin::Here, 0)?;
@@ -338,10 +303,6 @@ fn borrowed(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap, t
 /// # 契約
 /// - 拒む: [`go`] の拒むもの
 /// - 後: 位置は `to` @test(sake::guests wicstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 元の流れを動かす途中で止まる
-///
-/// 篩型で絞らない: 位置はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, Tap, u64) -> Result<(), Halt>)]
 pub(super) fn placed_at(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap, to: u64) -> Result<(), Halt> {
     go(ctx, api, tap, Origin::Start, i64::try_from(to).map_err(|_| Refusal::ValueOverflow)?).map(|_| ())
@@ -352,10 +313,7 @@ pub(super) fn placed_at(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str,
 /// # 契約
 /// - 拒む: 初期化の前は `NotInitialized`。メモリの流れの番地を読めなければ access violation の答え
 /// - 後: 位置から終わりまでの、`count` までのバイト。ファイルの流れは最後のエラーを 0 にする @test(sake::guests wicstream::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 元の流れの位置を動かした後で止まる
-///
-/// 篩型で絞らない: 数はどの値でも (終わりまでを読む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, Tap, u32) -> Result<Vec<u8>, Halt>)]
 pub(super) fn pull(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap, count: u32) -> Result<Vec<u8>, Halt> {
     let number = match tap {
@@ -408,10 +366,7 @@ pub(super) fn pull(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap:
 /// # 契約
 /// - 拒む: 初期化の前は `NotInitialized`、メモリの終わりを越えれば何も書かずに `MediumFull`、読むために開いたファイルは最後のエラーを 5 にして `AccessDenied`。番地を読めなければ access violation の答え
 /// - 後: 書いた数。一部の流れは頼まれた大きさまでで、元の流れが足りなければ伸ばす @test(sake::guests wicstream::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 元の流れの位置を動かした後で止まる
-///
-/// 篩型で絞らない: 番地と数はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, Tap, Va, u32) -> Result<u32, Halt>)]
 pub(super) fn push(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap, from: Va, count: u32) -> Result<u32, Halt> {
     let number = match tap {
@@ -464,8 +419,6 @@ pub(super) fn push(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap:
 /// # 契約
 /// - 拒む: 底が ole32 の流れでなければ `None`
 /// - 後: 底の流れの位置 @test(sake::guests wicstream::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 流れはどれでも (たどるだけ)
 pub(super) fn outer_position(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> Result<Option<u64>, End> {
     match tap {
         Tap::Outer(addr) => Ok(Some(u64::from(placed(needs::outer_spot(ctx, api, addr)?, api)?))),
@@ -482,8 +435,6 @@ pub(super) fn outer_position(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str
 /// # 契約
 /// - 拒む: 初期化した後なら `WrongState`
 /// - 後: 流れは初期化の前 @test(sake::guests wicstream::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (拒む)
 pub(super) fn unset(ctx: &Ctx<'_, '_, Windowscodecs>, number: u32) -> Result<(), Halt> {
     match flow(ctx.dll(), number)? {
         Flow::New => Ok(()),
@@ -496,8 +447,6 @@ pub(super) fn unset(ctx: &Ctx<'_, '_, Windowscodecs>, number: u32) -> Result<(),
 /// # 契約
 /// - 拒む: IWICStream でなければ `NotWicObject` で止まる
 /// - 後: 流れの番号 @test(sake::guests wicstream::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 pub(super) fn stream_number(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<u32, End> {
     if let Object::Stream(number) = object(ctx, api, this)? { Ok(*number) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
 }
@@ -507,8 +456,6 @@ pub(super) fn stream_number(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str,
 /// # 契約
 /// - 拒む: 初期化の前は `NotInitialized`
 /// - 後: 位置。絵の読み手だけが知る所なら、その読み手 @test(sake::guests wicframe::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 流れはどれでも (たどるだけ)
 pub(super) fn spot(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> Result<Spot<u64>, Halt> {
     let near = match tap {
         Tap::Outer(addr) => needs::outer_spot(ctx, api, addr)?,
@@ -531,10 +478,6 @@ pub(super) fn spot(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap
 /// # 契約
 /// - 拒む: 初期化の前は `NotInitialized`
 /// - 後: 位置は `reader` の読み終えた所 @test(sake::guests wicframe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 流れを書く途中で止まる
-///
-/// 篩型で絞らない: 流れはどれでも (たどるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, Tap, u32) -> Result<(), Halt>)]
 pub(super) fn cast_off(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap, reader: u32) -> Result<(), Halt> {
     let number = match tap {
@@ -560,8 +503,6 @@ pub(super) fn cast_off(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, 
 /// # 契約
 /// - 拒む: 流れが表に無ければ `End`
 /// - 後: 底がゲストのメモリなら偽、ファイルと ole32 の流れなら真 @test(sake::guests wicframe::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 流れはどれでも (たどるだけ)
 pub(super) fn resets_error(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> Result<bool, End> {
     let number = match tap {
         Tap::Outer(_) => return Ok(true),

@@ -47,8 +47,6 @@ const IDENTITY: [u32; 4] = [0x0001_0000, 0, 0, 0x0001_0000];
 ///
 /// # 契約
 /// - 後: 濃さの形は縦が 7 から 256 で横が 8 から 256 か縦と同じ、GGO_BITMAP は横と縦が同じ 23 から 64 なら真 @kani(gdi_form_sizes)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 fn is_measured(shade: Shade, size: Ppem) -> bool {
     let square = size.wide == size.tall;
     match shade {
@@ -76,8 +74,6 @@ impl Shade {
     /// # 契約
     /// - 拒む: 1・4・5・6 の他は `None`
     /// - 後: 番号の形 @kani(gdi_form_shades)
-    ///
-    /// 篩型で絞らない: 番号は比べるだけ
     const fn of(format: u32) -> Option<Shade> {
         match format {
             1 => Some(Shade::Bit),
@@ -92,8 +88,6 @@ impl Shade {
     ///
     /// # 契約
     /// - 後: 1・2・4・8 @kani(gdi_form_shades)
-    ///
-    /// 篩型で絞らない: 形ごとの数を選ぶだけ
     const fn samples(self) -> i64 {
         match self {
             Shade::Bit => 1,
@@ -107,8 +101,6 @@ impl Shade {
     ///
     /// # 契約
     /// - 後: 標本の数の 2 乗 @kani(gdi_form_shades)
-    ///
-    /// 篩型で絞らない: 形ごとの数を選ぶだけ
     const fn full(self) -> u8 {
         match self {
             Shade::Bit => 1,
@@ -122,8 +114,6 @@ impl Shade {
     ///
     /// # 契約
     /// - 後: 画素を入れる DWORD の数の 4 倍 @kani(gdi_form_stride)
-    ///
-    /// 篩型で絞らない: 幅はどの値でも (溢れは止める)
     pub(super) const fn stride(self, width: usize) -> usize {
         let per_dword = match self {
             Shade::Bit => 32,
@@ -138,8 +128,6 @@ impl Shade {
 /// # 契約
 /// - 前: `low` ≦ `high`
 /// - 後: 真ん中が範囲の中 (両端を含む) にある標本。無ければ、すぐ上の標本一つだけ @kani(gdi_form_covered)
-///
-/// 篩型で絞らない: 座標はどの値でも (溢れは止める)
 fn covered(low: i64, high: i64) -> (i64, i64) {
     let first = floor_div(low.saturating_add(31), 64);
     (first, floor_div(high.saturating_add(32), 64).max(first.saturating_add(1)))
@@ -150,8 +138,6 @@ fn covered(low: i64, high: i64) -> (i64, i64) {
 /// # 契約
 /// - 前: `samples` は 1 以上
 /// - 後: どちらの端も標本の範囲を含む最も狭い画素の範囲 @kani(gdi_form_pixels)
-///
-/// 篩型で絞らない: 番号はどの値でも (割るだけ)
 pub(super) fn pixels(covered: (i64, i64), samples: i64) -> (i64, i64) {
     (floor_div(covered.0, samples), ceil_div(covered.1, samples))
 }
@@ -163,8 +149,6 @@ pub(super) fn pixels(covered: (i64, i64), samples: i64) -> (i64, i64) {
 /// # 契約
 /// - 前: `covered` は空でなく、`span` も空でない
 /// - 後: 範囲の外の標本を最も近い端の標本に替えた範囲 @kani(gdi_form_clamped)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 fn clamped(span: (i64, i64), covered: (i64, i64)) -> (i64, i64) {
     let start = span.0.max(covered.0).min(covered.1.saturating_sub(1));
     (start, span.1.min(covered.1).max(start.saturating_add(1)))
@@ -201,8 +185,6 @@ pub(super) struct Raster {
 /// # 契約
 /// - 拒む: 点の無い輪郭と、走査変換できない輪郭 ([`Scan::contour`]・[`Scan::spans`]) なら `None`
 /// - 後: 黒い箱は点の範囲の標本 ([`covered`])。箱の外に補う標本は、箱の端で灯る @test(the_letters_are_the_measured_ones)
-///
-/// 篩型で絞らない: 輪郭はどの形でも (走査するだけ)
 pub(super) fn raster(contours: &[Vec<Point>], (across, down): (i64, i64), dropout: Dropout) -> Option<Raster> {
     let placed: Vec<Vec<Point>> = contours.iter().map(|contour| contour.iter().map(|point| Point { x: sampled(point.x, across), y: sampled(point.y, down), on: point.on }).collect()).collect();
     let range = |of: fn(&Point) -> i64| {
@@ -227,8 +209,6 @@ pub(super) fn raster(contours: &[Vec<Point>], (across, down): (i64, i64), dropou
 ///
 /// # 契約
 /// - 後: `units` の `samples` 倍。32 ビットの座標なら端数も溢れも無く、元の座標へちょうど戻る @kani(gdi_hinted_units)
-///
-/// 篩型で絞らない: 座標はどの値でも (溢れは止める)
 const fn sampled(units: i64, samples: i64) -> i64 {
     units.saturating_mul(samples)
 }
@@ -239,8 +219,6 @@ const fn sampled(units: i64, samples: i64) -> i64 {
 /// - 前: `lines` は行の箱の (下の縁, 上の縁)
 /// - 拒む: 点の無い輪郭、走査変換できない輪郭、行の箱に掛からない輪郭なら `None`
 /// - 後: 上の規則の形 @test(the_letters_are_the_measured_ones)
-///
-/// 篩型で絞らない: 輪郭はどの形でも (走査するだけ)
 pub(super) fn form(glyph: &Hinted, shade: Shade, bold: bool, lines: (i64, i64)) -> Option<Form> {
     let samples = shade.samples();
     let raster = raster(&glyph.contours, (samples, samples), glyph.dropout)?;
@@ -270,8 +248,6 @@ pub(super) fn form(glyph: &Hinted, shade: Shade, bold: bool, lines: (i64, i64)) 
 ///
 /// # 契約
 /// - 後: どれかの範囲に入る列を一度ずつ小さい順に @test(overlapping_spans_light_a_column_once)
-///
-/// 篩型で絞らない: 範囲はどれでも (並べて重なりを除くだけ)
 fn lit(mut spans: Vec<(i64, i64)>) -> Vec<i64> {
     spans.sort_unstable();
     let mut columns: Vec<i64> = Vec::new();
@@ -286,9 +262,6 @@ fn lit(mut spans: Vec<(i64, i64)>) -> Vec<i64> {
 ///
 /// # 契約
 /// - 後: 画素ごとに、元の濃さと左の画素の元の濃さの和 (`full` で止める) @kani(gdi_form_smear)
-/// - 変える: line
-///
-/// 篩型で絞らない: 濃さはどの値でも (溢れは止める)
 #[flux_rs::spec(fn(&mut [u8], u8))]
 fn smear(line: &mut [u8], full: u8) {
     let mut before = 0u8;
@@ -303,8 +276,6 @@ fn smear(line: &mut [u8], full: u8) {
 ///
 /// # 契約
 /// - 後: GGO_BITMAP は濃さが 0 でない画素を左から上の位のビットに、他は濃さを 1 バイトずつ、残りは 0 @kani(gdi_form_packed)
-///
-/// 篩型で絞らない: 幅はどの値でも (入らない画素は捨てる)
 fn packed(line: &[u8], shade: Shade, stride: usize) -> Vec<u8> {
     let mut bytes = match shade {
         Shade::Bit => line.chunks(8).map(|eight| eight.iter().zip([0x80u8, 0x40, 0x20, 0x10, 8, 4, 2, 1]).fold(0, |byte, (cell, bit)| if *cell == 0 { byte } else { byte | bit })).collect(),
@@ -319,10 +290,7 @@ fn packed(line: &[u8], shade: Shade, stride: usize) -> Vec<u8> {
 /// # 契約
 /// - 拒む: 読めなければ `End`
 /// - 後: 4 つの FIXED が単位行列なら真 @test(sake::guests fonttrial::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — メモリを読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32) -> Result<bool, End>)]
 fn is_identity(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, matrix: u32) -> Result<bool, End> {
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(matrix), 16).or_unsupported(api, Gdi32Case::OtherGlyphMatrix)?;
@@ -335,8 +303,6 @@ fn is_identity(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, matrix: u32) -> Re
 /// - 拒む: [`system::metrics`] の拒むもの、下線か打ち消し線、測っていない大きさは `Unmeasured`、[`system::draws_own_glyph`] でない文字は `Linked`、面に無い文字は `MissingGlyph`、
 ///   読めないか走査変換できない輪郭は `Undrawable`
 /// - 後: 形 (輪郭の無い字は `None`) と進み @test(sake::guests glyphhash::the_default_host_matches_windows) @test(sake::guests glyphforms::the_default_host_matches_windows) @test(sake::guests glyphbits::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 fn drawn(gdi: &Gdi, face: system::SystemFace, logical: &super::font::Font, code: u32, shade: Shade) -> Result<(Option<Form>, i32), SystemError> {
     let metrics = system::metrics(&gdi.system, face, logical)?;
     let found = system::sized(&gdi.system, face, logical)?;
@@ -364,10 +330,6 @@ fn drawn(gdi: &Gdi, face: system::SystemFace, logical: &super::font::Font, code:
 /// # 契約
 /// - 拒む: [`answered`] の拒むもの、メモリのフォントなら `End`
 /// - 後: [`answered`] の答え @test(sake::guests fonttrial::the_default_host_matches_windows) @test(sake::guests glyphhash::the_default_host_matches_windows) @test(sake::guests glyphforms::the_default_host_matches_windows) @test(sake::guests glyphsizes::the_default_host_matches_windows) @test(sake::guests glyphwidths::the_default_host_matches_windows) @test(sake::guests glyphlarge::the_default_host_matches_windows) @test(sake::guests glyphwhole::the_default_host_matches_windows) @test(sake::guests glyphdense::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, Number, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn get_glyph_outline_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, code, format, metrics, size, buffer, matrix): (Hdc, Number, Number, Va, DataLength, Va, Va)) -> Result<Reply, End> {
     answered(ctx, "GetGlyphOutlineW", code.0, Asked { dc: dc.0, format: format.0, metrics: metrics.get(), size: size.0, buffer: buffer.get(), matrix: matrix.get() })
@@ -396,10 +358,6 @@ pub(super) struct Asked {
 /// - 拒む: DC でないハンドル、メモリのフォント、[`Shade::of`] に無い形式、単位行列でない MAT2、[`drawn`] の拒むもの、輪郭の無い字への空でないバッファ、書けない出力先なら `End`
 /// - 後: NULL の DC と既定のフォントと足りないバッファは何も書かずに GDI_ERROR。他は GLYPHMETRICS を書き、バッファがあれば渡した大きさまで形 (後ろは 0) を書き、
 ///   形の大きさを返す。最後のエラーは変えない @test(sake::guests fonttrial::the_default_host_matches_windows) @test(sake::guests glyphhash::the_default_host_matches_windows) @test(sake::guests glyphforms::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, Asked) -> Result<Reply, End>)]
 pub(super) fn answered(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, code: u32, Asked { dc, format, metrics, size, buffer, matrix }: Asked) -> Result<Reply, End> {
     ctx.dll_mut().font_used(dc);

@@ -9,6 +9,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::{Point, Size};
 use crate::cases::Gdi32Case;
 use sake::win::args::{Blend, Color, Coord, Extent, Hdc};
@@ -31,9 +32,6 @@ enum Sizes {
 ///
 /// # 契約
 /// - 後: どれかが負なら `Negative`、負が無くて 0 があれば `Empty`、全て正なら `Full` @kani(gdi_blend_sizes) @test(sake::guests msimg::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 語はどの値でも (証明 gdi_blend_sizes が確かめる)
 const fn sizes([a, b]: [u32; 2], [c, d]: [u32; 2]) -> Sizes {
     if (a | b | c | d).cast_signed() < 0 {
         Sizes::Negative
@@ -48,9 +46,6 @@ const fn sizes([a, b]: [u32; 2], [c, d]: [u32; 2]) -> Sizes {
 ///
 /// # 契約
 /// - 後: 0 から 255 どうしの積を 255 で割った、半分までを切り捨てる値 (255 以下) @kani(gdi_blend_channels)
-/// - 変える: なし
-///
-/// 篩型で絞らない: バイトはどの値でも (証明 gdi_blend_channels が全ての値を確かめる)
 fn scaled(value: u8, scale: u8) -> u32 {
     u32::from(value).wrapping_mul(u32::from(scale)).wrapping_add(127) / 255
 }
@@ -65,9 +60,6 @@ const fn low(value: u32) -> u8 {
 ///
 /// # 契約
 /// - 後: 二つの値の間の値で、0 なら転送先、255 なら転送元 @kani(gdi_blend_channels) @test(sake::guests gdiblend::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: バイトはどの値でも (証明 gdi_blend_channels が全ての値を確かめる)
 fn faded(source: u8, target: u8, constant: u8) -> u8 {
     let mixed = u32::from(source).wrapping_mul(u32::from(constant)).wrapping_add(u32::from(target).wrapping_mul(u32::from(!constant)));
     low(mixed.wrapping_add(127) / 255)
@@ -77,7 +69,6 @@ fn faded(source: u8, target: u8, constant: u8) -> u8 {
 ///
 /// # 契約
 /// - 後: 転送元を定数で縮めてから、チャンネルごとに転送元 + 縮めた転送先 (和の下の 8 ビット)。縮めたアルファが 0 なら転送先のまま @kani(gdi_blend_pixel) @test(sake::guests gdiblend::the_default_host_matches_windows)
-/// - 変える: なし
 fn covered(source: [u8; 4], target: [u8; 4], constant: u8) -> [u8; 4] {
     let [.., alpha] = source;
     let alpha = low(scaled(alpha, constant));
@@ -95,8 +86,6 @@ fn covered(source: [u8; 4], target: [u8; 4], constant: u8) -> [u8; 4] {
 ///
 /// # 契約
 /// - 後: 定数が 255 の [`covered`] @test(sake::guests iconback::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 画素の値はどれでも (重ねるだけ)
 #[must_use]
 pub fn over(source: [u8; 4], target: [u8; 4]) -> [u8; 4] {
     covered(source, target, 0xFF)
@@ -155,12 +144,9 @@ struct Job {
 ///
 /// # 契約
 /// - 後: 画素の真ん中に最も近い番号 `(2 * at + 1) * from / (2 * wide)`。`at < wide` で `wide` と `from` が 0 でなければ `from` より小さい @kani(gdi_blend_nearest) @test(sake::guests gditrans::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 語はどの値でも (0 の幅は 0 番)
 fn nearest_index(at: u32, wide: u32, from: u32) -> u64 {
     let middle = u64::from(at).wrapping_mul(2).wrapping_add(1).wrapping_mul(u64::from(from));
-    middle.checked_div(u64::from(wide).wrapping_mul(2)).unwrap_or(0)
+    middle.checked_div(u64::from(wide).wrapping_mul(2)).absent(Absent::DividedByZero, 0)
 }
 
 /// 転送元の矩形を全て読んで、注文を作る。
@@ -169,10 +155,7 @@ fn nearest_index(at: u32, wide: u32, from: u32) -> u64 {
 /// - 前: 大きさは全て正。`args` は [x, y, 幅, 高さ, 転送元の x, y, 幅, 高さ]
 /// - 拒む: 帯を読めなければ `End`
 /// - 後: 転送元の矩形 (転送元の DC の原点に従う) がビットマップからはみ出れば `None` @test(sake::guests msimg::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 転送元を読むために借りる
-///
-/// 篩型で絞らない: 語はどの値でも (はみ出れば None)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Target, &Target), [u32; 8]) -> Result<Option<Job>, End>)]
 fn job(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (target, source): (Target, &Target), [x, y, width, height, sx, sy, swidth, sheight]: [u32; 8]) -> Result<Option<Job>, End> {
     let area = area(api, &target.dc, x, y, width, height)?;
@@ -207,9 +190,6 @@ impl Formula {
     /// # 契約
     /// - 拒む: なし (`None` は元の値のままの答え)
     /// - 後: 転送先に書く画素。元の値のままなら `None` @test(sake::guests msimg::the_default_host_matches_windows) @test(sake::guests gditrans::the_default_host_matches_windows)
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 画素の値はどれでも (合わせるだけ)
     fn mixed(self, source: [u8; 4], target: [u8; 4]) -> Option<[u8; 4]> {
         match self {
             Self::Covered(constant) => Some(covered(source, target, constant)),
@@ -233,10 +213,7 @@ impl Formula {
 /// # 契約
 /// - 拒む: 帯を読み書きできなければ `End`
 /// - 後: 転送先の画素 (青・緑・赤・上の 8 ビット) を [`Formula::mixed`] の値にする。`None` なら元の値のまま @test(sake::guests msimg::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の矩形を書いた後で止まる
-///
-/// 篩型で絞らない: 画素の値はどれでも (合わせた値をそのまま書く)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &Job, Formula) -> Result<(), End>)]
 fn combine(ctx: &mut Ctx<'_, '_, Gdi>, job: &Job, formula: Formula) -> Result<(), End> {
     let depth = job.target.pixels.layout().depth();
@@ -265,10 +242,7 @@ fn combine(ctx: &mut Ctx<'_, '_, Gdi>, job: &Job, formula: Formula) -> Result<()
 /// # 契約
 /// - 拒む: [`job`] と [`combine`] の拒むもの
 /// - 後: 転送元の矩形が面をはみ出れば何も描かずに ERROR_INVALID_PARAMETER で FALSE。他は `formula` の値を書いて TRUE @test(sake::guests msimg::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる
-///
-/// 篩型で絞らない: 位置と大きさはどの値でも ([`job`] が確かめる)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Target, &Target), [u32; 8], Formula) -> Result<Reply, End>)]
 fn transfer(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, surfaces: (Target, &Target), place: [u32; 8], formula: Formula) -> Result<Reply, End> {
     let Some(job) = job(ctx, api, surfaces, place)? else {
@@ -283,11 +257,8 @@ fn transfer(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, surfaces: (Target, &T
 /// # 契約
 /// - 拒む: NULL でない DC でないハンドル、[`has_top`] の拒む面、ウィンドウの画素ごとのアルファ (Windows で測っていない)、帯を読み書きできなければ `End`
 /// - 後: NULL の転送先は ERROR_INVALID_HANDLE、NULL の転送元は最後のエラーを変えずに FALSE。AC_SRC_OVER でない演算、AC_SRC_ALPHA と 0 でない形式、負の大きさ、はみ出た転送元の矩形、32 ビットでない転送元の画素ごとのアルファは、何も描かずに ERROR_INVALID_PARAMETER で FALSE。0 の大きさは何も描かずに TRUE。他は混ぜて TRUE @test(sake::guests msimg::the_default_host_matches_windows) @test(sake::guests gdiblend::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる
 /// - 順序: 転送元の矩形を全て読んでから転送先を書く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Blend)) -> Result<Reply, End>)]
 pub fn alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, blend): (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Blend)) -> Result<Reply, End> {
     if dc.0 == 0 {
@@ -322,11 +293,8 @@ pub fn alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, wid
 /// # 契約
 /// - 拒む: NULL でない DC でないハンドル、[`has_top`] の拒む面、帯を読み書きできなければ `End`
 /// - 後: NULL の転送先は ERROR_INVALID_HANDLE。NULL の転送元と、0 か負の大きさは最後のエラーを変えずに FALSE。はみ出た転送元の矩形は ERROR_INVALID_PARAMETER で FALSE。他は、赤・緑・青が、キーを転送元の DC のパレットの [`colorref::drawn`] で読んだ色と違う画素だけを、上の 8 ビットを 0 にして写して TRUE @test(sake::guests msimg::the_default_host_matches_windows) @test(sake::guests gditrans::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる
 /// - 順序: 転送元の矩形を全て読んでから転送先を書く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Color)) -> Result<Reply, End>)]
 pub fn transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, key): (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Color)) -> Result<Reply, End> {
     if dc.0 == 0 {
@@ -344,10 +312,7 @@ pub fn transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y,
 /// # 契約
 /// - 拒む: [`alpha_blend`] の拒むもの
 /// - 後: [`alpha_blend`] の答え @test(sake::guests gdiblend::the_default_host_matches_windows) @test(sake::guests msimg::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `alpha_blend` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Blend)) -> Result<Reply, End>)]
 pub(crate) fn gdi_alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Blend)) -> Result<Reply, End> {
     alpha_blend(ctx, "GdiAlphaBlend", args)
@@ -356,10 +321,7 @@ pub(crate) fn gdi_alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Coord, Coo
 /// # 契約
 /// - 拒む: [`transparent_blt`] の拒むもの
 /// - 後: [`transparent_blt`] の答え @test(sake::guests gditrans::the_default_host_matches_windows) @test(sake::guests msimg::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `transparent_blt` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Color)) -> Result<Reply, End>)]
 pub(crate) fn gdi_transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Color)) -> Result<Reply, End> {
     transparent_blt(ctx, "GdiTransparentBlt", args)

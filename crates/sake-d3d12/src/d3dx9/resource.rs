@@ -25,10 +25,6 @@ const KINDS: [Key; 2] = [Key::Id(2), Key::Id(10)];
 /// # 契約
 /// - 拒む: 読めない名前と、[`lookup`] の拒むモジュールと言語なら `End`
 /// - 後: RT_BITMAP か、無ければ RT_RCDATA の資源の中身 @test(sake::guests d3dxtexres::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, &str, (Chars, ResourceName)) -> Result<Result<(Va, u32), Reply>, End>)]
 pub(super) fn picture(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, (chars, named): (Chars, ResourceName)) -> Result<Result<(Va, u32), Reply>, End> {
     let name = readable_key(ctx.process(), ctx.env(), api, (chars, named.name.get()))?;

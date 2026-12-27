@@ -15,10 +15,7 @@ use super::Msvfw32;
 /// # 契約
 /// - 拒む: gdi32 の `stretch_di_bits` の拒むものは `End`
 /// - 後: gdi32 の StretchDIBits の答え @test(sake::guests drawdib::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `stretch_di_bits` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msvfw32>, (Hdc, Coord, Coord, Extent, Extent, Coord, Coord, Extent, Extent, Va, Va, Number, RasterOp)) -> Result<Reply, End>)]
 pub(super) fn stretch(ctx: &mut Ctx<'_, '_, Msvfw32>, args: (Hdc, Coord, Coord, Extent, Extent, Coord, Coord, Extent, Extent, Va, Va, Number, RasterOp)) -> Result<Reply, End> {
     sake_gdi32::draw::stretch_di_bits(&mut ctx.on::<Gdi>(), args)
@@ -29,10 +26,7 @@ pub(super) fn stretch(ctx: &mut Ctx<'_, '_, Msvfw32>, args: (Hdc, Coord, Coord, 
 /// # 契約
 /// - 拒む: gdi32 の `set_stretch_blt_mode` の拒むもの (DC でないなど) は `End`
 /// - 後: DC の伸縮のモードが `mode` @test(sake::guests drawdib::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `set_stretch_blt_mode` に従う
-///
-/// 篩型で絞らない: 番号や語はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msvfw32>, Hdc, Number) -> Result<(), End>)]
 pub(super) fn set_stretch_mode(ctx: &mut Ctx<'_, '_, Msvfw32>, dc: Hdc, mode: Number) -> Result<(), End> {
     sake_gdi32::attrs::set_stretch_blt_mode(&mut ctx.on::<Gdi>(), (dc, mode))?;

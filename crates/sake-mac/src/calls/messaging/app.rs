@@ -25,6 +25,12 @@ use crate::end;
 /// `initWithFrame:` で作ったボタンの題。
 const UNTITLED: &[u16] = &[0x42, 0x75, 0x74, 0x74, 0x6F, 0x6E];
 
+/// レジスタの BOOL の引数 (下の 8 ビット)。
+const fn yes(value: u64) -> bool {
+    let [low, ..] = value.to_le_bytes();
+    low != 0
+}
+
 /// ボタンの `stringValue` (状態の 0 と 1)。
 const fn state(on: bool) -> &'static [u16] {
     if on { &[0x31] } else { &[0x30] }
@@ -137,6 +143,7 @@ const fn send(cpu: &mut Cpu, message: Option<Message>) {
 enum Next {
     Run,
     Terminate,
+    Launch,
 }
 
 /// `NSApplication` のメソッドの答え。
@@ -221,6 +228,15 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             }
             Method::Sending(Sending::Run) => return self.next_message(messaging, cpu, Next::Run),
             Method::Sending(Sending::Terminate) => return self.next_message(messaging, cpu, Next::Terminate),
+            Method::Sending(Sending::FinishLaunching) => return self.next_message(messaging, cpu, Next::Launch),
+            Method::Sending(Sending::PerformClose) => return self.ask_close(messaging, cpu),
+            Method::Sending(Sending::ShouldClose) => {
+                // (BOOL は下の 8 ビット)
+                if yes(value) {
+                    Self::close(messaging, this)?;
+                }
+                0
+            }
             Method::Window(method) => self.window(messaging, this, method, value)?,
             Method::View(method) => self.view(messaging, this, method, value)?,
             Method::Array(method) => {
@@ -261,7 +277,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 // (中身の部品は窓が持つので、自動解放しない)
                 let content = self.instance(messaging, Class::View)?;
                 messaging.objects.retain(content);
-                app(messaging)?.screen.open(Opening { window: this, content });
+                app(messaging)?.screen.open(Opening { window: this, content, style: value });
                 Ok(this)
             }
             Window::ContentView => Ok(Self::shown(messaging, this)?.content),
@@ -281,14 +297,61 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             }
             Window::IsVisible => Ok(u64::from(Self::shown(messaging, this)?.visible)),
             Window::Close => {
+                Self::close(messaging, this)?;
+                Ok(0)
+            }
+            Window::Center => {
+                // (窓の位置を読むメソッドは無く、画面の木にも位置は無いので、中央に置いて変わるものは無い)
                 Self::shown(messaging, this)?;
-                let state = app(messaging)?;
-                if state.screen.close(this) {
-                    state.lifecycle.closed_last_window();
+                Ok(0)
+            }
+            Window::SetIsVisible => {
+                Self::shown(messaging, this)?;
+                // (隠すほうは測っていない)
+                if !yes(value) {
+                    return Err(argument());
+                }
+                app(messaging)?.screen.show(this);
+                Ok(0)
+            }
+            // (測ったのは `run` に入る前のアプリで、主な窓にはならない)
+            Window::MakeMain | Window::IsMain => {
+                Self::shown(messaging, this)?;
+                if app(messaging)?.lifecycle.ran() {
+                    return Err(receiver());
                 }
                 Ok(0)
             }
         }
+    }
+
+    /// 窓 `at` を閉じる。
+    fn close(messaging: &mut Messaging, at: u64) -> Result<(), Stop> {
+        Self::shown(messaging, at)?;
+        let state = app(messaging)?;
+        if state.screen.close(at) {
+            state.lifecycle.closed_last_window();
+        }
+        Ok(())
+    }
+
+    /// `performClose:`: 窓が `windowShouldClose:` を受けるなら送り、受けないなら閉じる。
+    fn ask_close(&mut self, messaging: &mut Messaging, cpu: &mut Cpu) -> Result<(), Stop> {
+        let this = cpu.reg(Reg::Rdi);
+        let window = Self::shown(messaging, this)?;
+        // (出ていない窓と、閉じるボタンの無い窓は測っていない)
+        if !window.visible || !window.closable {
+            return Err(receiver());
+        }
+        let name = b"windowShouldClose:";
+        if self.responds(messaging, this, name)? {
+            let selector = app(messaging)?.page.should_close;
+            send(cpu, Some(Message { receiver: this, selector, argument: this }));
+        } else {
+            Self::close(messaging, this)?;
+            send(cpu, None);
+        }
+        Ok(())
     }
 
     /// 窓 `at`。
@@ -399,7 +462,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Setting::Resizing => app(messaging)?.screen.views.get_mut(&this).ok_or_else(receiver)?.resizing = value,
             Setting::Field(setting) => {
                 // (BOOL は下の 8 ビット)
-                let on = value & 0xFF != 0;
+                let on = yes(value);
                 // (打っている欄の打てる・選べるを変えた後の入力先は測っていない)
                 if matches!(setting, FieldSetting::Editable | FieldSetting::Selectable) && app(messaging)?.screen.focus == Some(this) {
                     return Err(receiver());
@@ -423,19 +486,20 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if cpu.reg(Reg::Rdi) != app(messaging)?.page.shared {
             return Err(receiver());
         }
-        // (直前に送ったものの答え。BOOL は下の 8 ビット)
-        let mut yes = cpu.reg(Reg::Rdx) & 0xFF != 0;
+        // (直前に送ったものの答え)
+        let mut told = yes(cpu.reg(Reg::Rdx));
         loop {
             let state = app(messaging)?;
             let (delegate, shared, note) = (state.delegate, state.page.shared, state.page.note);
             let selectors = state.page.selectors;
             let notice = match next {
                 Next::Terminate => state.lifecycle.terminate(),
-                Next::Run => state.lifecycle.run(yes),
+                Next::Run => state.lifecycle.run(told),
+                Next::Launch => state.lifecycle.launch(),
             };
-            yes = false;
+            told = false;
             let Some(notice) = notice else {
-                if next == Next::Terminate {
+                if next != Next::Run {
                     send(cpu, None);
                     return Ok(());
                 }

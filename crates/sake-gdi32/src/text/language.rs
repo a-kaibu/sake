@@ -29,8 +29,6 @@ const GCP_USEKERNING: u32 = 8;
 /// # 契約
 /// - 拒む: 版 0 でない表と、途中で切れた表は `None`
 /// - 後: 形 0 の最初の副表に組があれば真。形 0 の副表が無いか、最初のものが空なら偽 (向きの印は見ない) @kani(gdi_kerning_listed) @test(sake::guests fontlang::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数は表だけ
 fn listed(kern: &Reader<'_>) -> Option<bool> {
     if kern.u16(0)? != 0 {
         return None;
@@ -51,8 +49,6 @@ fn listed(kern: &Reader<'_>) -> Option<bool> {
 /// # 契約
 /// - 拒む: 932 の SYSTEM_FONT、MS Shell Dlg 2 と名前の結べないフォント、[`listed`] の拒む詰め幅の表なら `End`
 /// - 後: DC でないハンドルは GCP_ERROR、1252 の SYSTEM_FONT は 0、測ったフォントは測った印、他の輪郭のフォントは FLI_GLYPHS と、[`listed`] が真なら GCP_USEKERNING @test(sake::guests fontlang::the_default_host_matches_windows) @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests dxfont_matches_japanese_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 fn language_marks(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<u32, End> {
     if let Some(font) = measured_of(ctx, dc) {
         return Ok(font.language);
@@ -79,10 +75,6 @@ fn language_marks(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<
 /// # 契約
 /// - 拒む: [`language_marks`] の拒むもの
 /// - 後: [`language_marks`] の印。最後のエラーは変えない @test(sake::guests fontlang::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
 pub(super) fn get_font_language_info(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     language_marks(ctx, "GetFontLanguageInfo", dc.0).map(Reply::Return)

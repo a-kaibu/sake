@@ -35,10 +35,7 @@ const VERTEXDATA: u32 = 100;
 /// # 契約
 /// - 拒む: 装置でない、共有のハンドル、測っていない使い道か置き場所、頂点一つより短い長さ、書けない出力先、尽きた資源なら `End`
 /// - 後: 長さ 0 なら INVALIDCALL と NULL、他は参照 1 の、中身の全て 0 の新しい頂点バッファ @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 領域かオブジェクトを作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, DataLength, Flags, Flags, D3dPool, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_vertex_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, length, usage, fvf, pool, out, shared): (ComObject, DataLength, Flags, Flags, D3dPool, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::CreateVertexBuffer";
@@ -66,10 +63,7 @@ pub(super) fn create_vertex_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, length, u
 /// # 契約
 /// - 拒む: 装置でない、共有のハンドル、測っていない使い道か置き場所なら `End`
 /// - 後: 長さ 0・インデックスでない形式・MANAGED の動的なバッファは `out` に NULL を書いて INVALIDCALL、他は `length` バイトのインデックスのバッファを書いて D3D_OK @test(sake::guests d3d9copy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 中身の領域を作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, DataLength, Flags, D3dFormat, D3dPool, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_index_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, length, usage, format, pool, out, shared): (ComObject, DataLength, Flags, D3dFormat, D3dPool, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::CreateIndexBuffer";
@@ -93,10 +87,6 @@ pub(super) fn create_index_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, length, us
 /// # 契約
 /// - 拒む: 頂点かインデックスのバッファでなければ `End`
 /// - 後: 頂点バッファなら 6、インデックスのバッファなら 7 @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9copy::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn buffer_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     let (kind, _) = ctx.dll().buffer("IDirect3DResource9::GetType", this.0)?;
@@ -108,10 +98,6 @@ pub(super) fn buffer_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) ->
 /// # 契約
 /// - 拒む: インデックスのバッファでないか、書けない出力先なら `End`
 /// - 後: 形式、D3DRTYPE_INDEXBUFFER、使い道、置き場所、長さを書いて D3D_OK @test(sake::guests d3d9copy::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `out` に書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn index_buffer_desc(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DIndexBuffer9::GetDesc";
@@ -126,10 +112,6 @@ pub(super) fn index_buffer_desc(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComOb
 /// # 契約
 /// - 拒む: 頂点バッファでないか、書けない出力先なら `End`
 /// - 後: `out` に D3DVERTEXBUFFER_DESC (D3DFMT_VERTEXDATA、種類、使い道、置き場所、長さ、FVF) @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn buffer_desc(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer9::GetDesc";
@@ -144,10 +126,6 @@ pub(super) fn buffer_desc(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, 
 /// # 契約
 /// - 拒む: 頂点バッファでない、測っていない旗、32 ビットに収まらない番地、書けない出力先なら `End`
 /// - 後: `out` に先頭から `offset` バイト先の番地 @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Offset, DataLength, Va, Flags)) -> Result<Reply, End>)]
 pub(super) fn lock_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, offset, _size, out, flags): (ComObject, Offset, DataLength, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer9::Lock";
@@ -165,10 +143,6 @@ pub(super) fn lock_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, offset, _size, out
 /// # 契約
 /// - 拒む: 頂点バッファでなければ `End`
 /// - 後: D3D_OK @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn unlock_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     ctx.dll().buffer("IDirect3DVertexBuffer9::Unlock", this.0)?;

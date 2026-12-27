@@ -44,10 +44,7 @@ const SECTION_READ: u32 = 1;
 /// # 契約
 /// - 拒む: WIC の物でない源と、扱わない変換なら `End`。形式を読めないか書けなければ access violation
 /// - 後: WICCreateImagingFactory_Proxy が工場を作った後なら、いつも最後のエラーを 0 にする。源の NULL は E_INVALIDARG。他は、同じ形式でも新しい変換器を参照 1 で作り、ディザ無しで初期化した答え。索引の形式へは絵の色から選んだパレットを使う。断れば出力先は触らない @test(sake::guests wicflat::the_default_host_matches_windows) @test(sake::guests wicflaterr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 変換器を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (Va, ComObject, Va)) -> Result<Reply, End>)]
 fn convert_bitmap_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, (format, under, out): (Va, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "WICConvertBitmapSource";
@@ -70,10 +67,7 @@ fn convert_bitmap_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, (format, under, o
 /// # 契約
 /// - 拒む: 書けなければ access violation
 /// - 後: 出力先の NULL は E_INVALIDARG、二つの版の番号でなければ WINCODEC_ERR_UNSUPPORTEDVERSION で出力先は触らない。他は参照 1 の新しい工場の IWICImagingFactory を書いて S_OK @test(sake::guests wicflat::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (Revision, Va)) -> Result<Reply, End>)]
 fn create_imaging_factory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (version, out): (Revision, Va)) -> Result<Reply, End> {
     settled(given(out).and_then(|()| {
@@ -90,10 +84,7 @@ fn create_imaging_factory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (version, out): 
 /// # 契約
 /// - 拒む: [`sectioned`] の拒むもの
 /// - 後: 読むアクセスの WICCreateBitmapFromSectionEx と同じ @test(sake::guests wicsection::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (Span, Span, Va, Handle, DataLength, Offset, Va)) -> Result<Reply, End>)]
 fn create_bitmap_from_section(ctx: &mut Ctx<'_, '_, Windowscodecs>, (width, height, format, section, stride, offset, out): (Span, Span, Va, Handle, DataLength, Offset, Va)) -> Result<Reply, End> {
     settled(sectioned(ctx, "WICCreateBitmapFromSection", (width.0, height.0, format), (section.0, stride.0, offset.0), SECTION_READ, out))
@@ -104,10 +95,7 @@ fn create_bitmap_from_section(ctx: &mut Ctx<'_, '_, Windowscodecs>, (width, heig
 /// # 契約
 /// - 拒む: [`sectioned`] の拒むもの
 /// - 後: [`sectioned`] の答え @test(sake::guests wicsection::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (Span, Span, Va, Handle, DataLength, Offset, AccessMask, Va)) -> Result<Reply, End>)]
 fn create_bitmap_from_section_ex(ctx: &mut Ctx<'_, '_, Windowscodecs>, (width, height, format, section, stride, offset, access, out): (Span, Span, Va, Handle, DataLength, Offset, AccessMask, Va)) -> Result<Reply, End> {
     settled(sectioned(ctx, "WICCreateBitmapFromSectionEx", (width.0, height.0, format), (section.0, stride.0, offset.0), access.0, out))
@@ -118,10 +106,7 @@ fn create_bitmap_from_section_ex(ctx: &mut Ctx<'_, '_, Windowscodecs>, (width, h
 /// # 契約
 /// - 拒む: 形式を読めないか書けなければ access violation、見え方を作れない拒みは [`needs::map`]
 /// - 後: 拒みは、出力先の NULL・INVALID_HANDLE_VALUE の共有メモリ・0 の幅か高さ、知らない形式、読むでないアクセス、[`window`] の拒み、見え方を置けない訳 (最後のエラーもその訳) の順で、出力先は触らない。他は最後のエラーを 0 にし、共有メモリの画素をそのまま読む 96 dpi のビットマップを書いて S_OK。行の幅は確かめない @test(sake::guests wicsection::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, (u32, u32, Va), (u32, u32, u32), u32, Va) -> Result<(), Halt>)]
 fn sectioned(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, (width, height, format): (u32, u32, Va), (section, stride, offset): (u32, u32, u32), access: u32, out: Va) -> Result<(), Halt> {
     given(out)?;

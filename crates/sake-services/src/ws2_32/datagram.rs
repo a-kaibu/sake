@@ -71,10 +71,6 @@ pub(super) struct Receiving {
 /// # 契約
 /// - 拒む: AF_INET6 の UDP のソケット、測っていない旗、読めない内容と宛先は `Unsupported`。最後のエラーを書けなければ End
 /// - 後: モジュールの説明の規則で送って長さを返す @test(sake::guests winudp::the_default_host_matches_windows) @test(sake::guests winudprules::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 送った後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, Va, DataLength, Flags, Va, DataLength)) -> Result<Reply, End>)]
 fn sendto(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, data, length, flags, to, to_length): (SocketHandle, Va, DataLength, Flags, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "sendto";
@@ -135,10 +131,6 @@ pub(super) fn send(ctx: &mut Ctx<'_, '_, Ws2_32>, key: SocketKey, sending: Sendi
 /// # 契約
 /// - 拒む: 測っていない旗、書けない引数は `Unsupported`。最後のエラーを書けなければ End
 /// - 後: モジュールの説明の規則で受ける。何も無ければ待ち、待たないソケットは WSAEWOULDBLOCK @test(sake::guests winudp::the_default_host_matches_windows) @test(sake::guests winudprules::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 内容を書いた後で番地か最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, Va, DataLength, Flags, Va, Va)) -> Result<Reply, End>)]
 fn recvfrom(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, data, length, flags, name, name_length): (SocketHandle, Va, DataLength, Flags, Va, Va)) -> Result<Reply, End> {
     const API: &str = "recvfrom";

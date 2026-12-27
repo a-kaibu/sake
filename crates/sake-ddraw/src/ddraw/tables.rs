@@ -47,8 +47,6 @@ pub(super) static HAL_DEVICE_CAPS: [u8; 236] = with_transform(HAL.caps);
 ///
 /// # 契約
 /// - 後: 3 バイト目の最下位のビットだけを立て、他は同じ (足りない長さは 0) @kani(ddraw_hardware_transform) @test(sake::guests d3d7hal::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイト列はどの長さでも (写すだけ)
 pub(super) const fn with_transform(caps: &[u8]) -> [u8; 236] {
     let mut out = [0; 236];
     if let (Some((to, _)), Some((from, _))) = (out.split_at_mut_checked(236), caps.split_at_checked(236)) {

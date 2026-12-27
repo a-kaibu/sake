@@ -25,10 +25,6 @@ use sake::win::state;
 /// # 契約
 /// - 拒む: 資源でもその見え方でもない、番の多い資源か違う形の見え方、書けない出力先なら `End`
 /// - 後: 幅・高さ・形・標本の数と質を書いて S_OK @test(sake::guests dxgisurface::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(crate) fn describe_surface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGISurface::GetDesc";
@@ -52,10 +48,6 @@ pub(crate) fn describe_surface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObj
 /// # 契約
 /// - 拒む: 資源でない、写せる使い方のバッファの面、書けない出力先なら `End`
 /// - 後: 写せれば行の歩幅と番地を書いて S_OK。DXGI が断る旗は最後のエラーを ERROR_MOD_NOT_FOUND にし、Direct3D 11 が断る写し方は変えず、どちらも何も書かずに E_INVALIDARG @test(sake::guests dxgisurface::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Flags)) -> Result<Reply, End>)]
 pub(crate) fn map_surface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out, flags): (ComObject, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IDXGISurface::Map";
@@ -82,10 +74,6 @@ pub(crate) fn map_surface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out, flags): (ComO
 /// # 契約
 /// - 拒む: 資源でなければ `End`
 /// - 後: 何も変えずに S_OK @test(sake::guests dxgisurface::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(crate) fn unmap_surface(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     ctx.dll().resource("IDXGISurface::Unmap", this.0)?;
@@ -97,10 +85,7 @@ pub(crate) fn unmap_surface(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) 
 /// # 契約
 /// - 拒む: 資源でない、測っていない IID、書けない出力先なら `End`
 /// - 後: 答えれば番 0 を書いて S_OK。答えない IID は番を書かず、NULL を書いて E_NOINTERFACE @test(sake::guests dxgisurface::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(crate) fn get_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out, index): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGISurface2::GetResource";

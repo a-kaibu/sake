@@ -25,10 +25,6 @@ pub static APIS: [Api; 1] = [api!(Oleaut32, "VarParseNumFromStr", var_parse_num_
 /// # 契約
 /// - 拒む: NUMPARSE か桁の入れ物が NULL なら E_INVALIDARG。測っていないロケールは `Unsupported`、kome の失敗なら `End`
 /// - 後: [`read`] @test(sake::guests varparse::the_default_host_matches_windows) @test(sake::guests varparseedge::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 欄を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, LocaleNumber, Flags, Va, Va)) -> Result<Reply, End>)]
 fn var_parse_num_from_str(ctx: &mut Ctx<'_, '_, Oleaut32>, (text, lcid, _, numbers, digits): (Va, LocaleNumber, Flags, Va, Va)) -> Result<Reply, End> {
     let done = read(ctx, text.get(), lcid.0, numbers.get(), digits.get());
@@ -40,10 +36,6 @@ fn var_parse_num_from_str(ctx: &mut Ctx<'_, '_, Oleaut32>, (text, lcid, _, numbe
 /// # 契約
 /// - 拒む: 数の書き方でなければ DISP_E_TYPEMISMATCH、指数が大きすぎれば DISP_E_OVERFLOW
 /// - 後: NULL の文字列は欄を 0 にする。十進として読んだ時だけ最後のエラーを 0 にする @test(sake::guests varparsefail::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 欄を書く途中で止まる
-///
-/// 篩型で絞らない: 番地とロケールの番号はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32, u32, u32, u32) -> Result<u32, Stop>)]
 fn read(ctx: &mut Ctx<'_, '_, Oleaut32>, text: u32, lcid: u32, numbers: u32, digits: u32) -> Result<u32, Stop> {
     const API: &str = "VarParseNumFromStr";

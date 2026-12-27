@@ -33,6 +33,8 @@ pub enum Text {
     IsEqualToString,
     /// `+stringWithUTF8String:`
     StringWithUtf8String,
+    /// `+stringWithFormat:`
+    StringWithFormat,
 }
 
 /// インスタンスメソッドの名前と、することの表。
@@ -94,6 +96,11 @@ pub fn framework(base: u64, object: Root) -> Framework {
         methods.push((name.to_vec(), code.ask(Call::Text(text))));
     }
     let made = code.ask(Call::Text(Text::StringWithUtf8String));
+    // mov r10, rcx (可変長引数の一つめ。syscall は RCX を壊す) ; ホストを呼ぶ
+    let formatted = code.begin();
+    code.put(&[0x49, 0x89, 0xCA]);
+    code.host(Call::Text(Text::StringWithFormat));
+    code.put(&[0xC3]);
     let mut data = Vec::new();
     // クラス: isa はメタクラス。上のクラスは表 (`classes`) で決めるので、ここでは 0
     for meta in [place(STRING_META), place(STRING_META), place(CONSTANT_META), place(STRING_META)] {
@@ -110,7 +117,7 @@ pub fn framework(base: u64, object: Root) -> Framework {
         instance_start: 8,
         instance_size: 8,
         methods,
-        class_methods: vec![(b"stringWithUTF8String:".to_vec(), made)],
+        class_methods: vec![(b"stringWithUTF8String:".to_vec(), made), (b"stringWithFormat:".to_vec(), formatted)],
         ivars: Vec::new(),
     };
     let constant = Definition { at: place(CONSTANT), meta: place(CONSTANT_META), superclass: Some(place(STRING)), name: b"__NSCFConstantString".to_vec(), instance_start: 8, instance_size: 32, ..Definition::default() };

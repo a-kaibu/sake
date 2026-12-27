@@ -13,7 +13,7 @@ pub use sake_float::{Floats, Single};
 pub use sake::win::float::thread;
 use sake_d3dx9_core::matrix;
 use sake_d3dx9_core::plane;
-use sake_d3dx9_core::projection::{self, Irreversible, Placed, Viewport};
+use sake_d3dx9_core::projection::{self, Irreversible, Placed, Viewport, ViewportWords};
 use sake_d3dx9_core::rotation;
 use super::super::target::Target;
 use sake_d3dx9_core::vector::{self, Route};
@@ -24,10 +24,6 @@ use super::{answer, compute, guest, transform_each};
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 色の対比を変えた色を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn color_contrast(ctx: &mut Ctx<'_, '_, D3dx9>, (out, color, contrast): (Va, Va, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXColorAdjustContrast", out);
@@ -40,10 +36,6 @@ pub(super) fn color_contrast(ctx: &mut Ctx<'_, '_, D3dx9>, (out, color, contrast
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 色の彩度を変えた色を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn color_saturation(ctx: &mut Ctx<'_, '_, D3dx9>, (out, color, saturation): (Va, Va, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXColorAdjustSaturation", out);
@@ -56,10 +48,6 @@ pub(super) fn color_saturation(ctx: &mut Ctx<'_, '_, D3dx9>, (out, color, satura
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 点を通り法線の向きの平面を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn plane_from_point_normal(ctx: &mut Ctx<'_, '_, D3dx9>, (out, point, normal): (Va, Va, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXPlaneFromPointNormal", out);
@@ -73,10 +61,6 @@ pub(super) fn plane_from_point_normal(ctx: &mut Ctx<'_, '_, D3dx9>, (out, point,
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 三点を通る平面を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn plane_from_points(ctx: &mut Ctx<'_, '_, D3dx9>, (out, first, second, third): (Va, Va, Va, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXPlaneFromPoints", out);
@@ -91,10 +75,6 @@ pub(super) fn plane_from_points(ctx: &mut Ctx<'_, '_, D3dx9>, (out, first, secon
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 平面と直線の交点を答えの場所へ書き、その番地。平行か NaN なら何も書かず 0。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn plane_intersect_line(ctx: &mut Ctx<'_, '_, D3dx9>, (out, plane, from, to): (Va, Va, Va, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXPlaneIntersectLine", out);
@@ -116,10 +96,6 @@ pub(super) fn plane_intersect_line(ctx: &mut Ctx<'_, '_, D3dx9>, (out, plane, fr
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 法線の長さを 1 にした平面を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va)) -> Result<Reply, End>)]
 pub(super) fn plane_normalize(ctx: &mut Ctx<'_, '_, D3dx9>, (out, plane): (Va, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXPlaneNormalize", out);
@@ -132,10 +108,6 @@ pub(super) fn plane_normalize(ctx: &mut Ctx<'_, '_, D3dx9>, (out, plane): (Va, V
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 行列で変換した平面を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn plane_transform(ctx: &mut Ctx<'_, '_, D3dx9>, (out, plane, matrix): (Va, Va, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXPlaneTransform", out);
@@ -150,10 +122,7 @@ pub(super) fn plane_transform(ctx: &mut Ctx<'_, '_, D3dx9>, (out, plane, matrix)
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、並びが答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 入力の幅ごとの平面を一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の要素を書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn plane_transform_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     transform_each::<4, 4>(ctx, "D3DXPlaneTransformArray", args, vector::transform4)
@@ -164,10 +133,6 @@ pub(super) fn plane_transform_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, Dat
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 四元数の逆を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va)) -> Result<Reply, End>)]
 pub(super) fn quaternion_inverse(ctx: &mut Ctx<'_, '_, D3dx9>, (out, quaternion): (Va, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXQuaternionInverse", out);
@@ -180,10 +145,6 @@ pub(super) fn quaternion_inverse(ctx: &mut Ctx<'_, '_, D3dx9>, (out, quaternion)
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 二つの四元数の積を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn quaternion_multiply(ctx: &mut Ctx<'_, '_, D3dx9>, (out, first, second): (Va, Va, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXQuaternionMultiply", out);
@@ -197,10 +158,6 @@ pub(super) fn quaternion_multiply(ctx: &mut Ctx<'_, '_, D3dx9>, (out, first, sec
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 長さを 1 にした四元数を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va)) -> Result<Reply, End>)]
 pub(super) fn quaternion_normalize(ctx: &mut Ctx<'_, '_, D3dx9>, (out, quaternion): (Va, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXQuaternionNormalize", out);
@@ -213,10 +170,6 @@ pub(super) fn quaternion_normalize(ctx: &mut Ctx<'_, '_, D3dx9>, (out, quaternio
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 軸の回りの回転の四元数を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn quaternion_rotation_axis(ctx: &mut Ctx<'_, '_, D3dx9>, (out, axis, angle): (Va, Va, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXQuaternionRotationAxis", out);
@@ -229,10 +182,6 @@ pub(super) fn quaternion_rotation_axis(ctx: &mut Ctx<'_, '_, D3dx9>, (out, axis,
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外なら `End`。答えに書けなければ access violation
 /// - 後: 偏揺れ・縦揺れ・横揺れの回転の四元数を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn quaternion_yaw_pitch_roll(ctx: &mut Ctx<'_, '_, D3dx9>, (out, yaw, pitch, roll): (Va, SingleBits, SingleBits, SingleBits)) -> Result<Reply, End> {
     let out = Target::new("D3DXQuaternionRotationYawPitchRoll", out);
@@ -244,10 +193,6 @@ pub(super) fn quaternion_yaw_pitch_roll(ctx: &mut Ctx<'_, '_, D3dx9>, (out, yaw,
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 長さを 1 にしたベクトルを答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va)) -> Result<Reply, End>)]
 pub(super) fn vec2_normalize(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector): (Va, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXVec2Normalize", out);
@@ -260,10 +205,6 @@ pub(super) fn vec2_normalize(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector): (Va, V
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 行列で変換した点の四成分を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn vec2_transform(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, matrix): (Va, Va, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXVec2Transform", out);
@@ -278,10 +219,7 @@ pub(super) fn vec2_transform(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, matrix)
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、並びが答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 入力の幅ごとの点を一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の要素を書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn vec2_transform_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     transform_each::<2, 4>(ctx, "D3DXVec2TransformArray", args, vector::transform2)
@@ -292,10 +230,6 @@ pub(super) fn vec2_transform_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, Data
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 行列で変換して w で割った点を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn vec2_transform_coord(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, matrix): (Va, Va, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXVec2TransformCoord", out);
@@ -310,10 +244,7 @@ pub(super) fn vec2_transform_coord(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, m
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、並びが答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 入力の幅ごとの点 (w で割る)を一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の要素を書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn vec2_transform_coord_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     transform_each::<2, 2>(ctx, "D3DXVec2TransformCoordArray", args, vector::coord2)
@@ -324,10 +255,6 @@ pub(super) fn vec2_transform_coord_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 行列で変換した向きを答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn vec2_transform_normal(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, matrix): (Va, Va, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXVec2TransformNormal", out);
@@ -342,10 +269,7 @@ pub(super) fn vec2_transform_normal(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, 
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、並びが答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 入力の幅ごとの向きを一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の要素を書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn vec2_transform_normal_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     transform_each::<2, 2>(ctx, "D3DXVec2TransformNormalArray", args, vector::normal2)
@@ -356,10 +280,6 @@ pub(super) fn vec2_transform_normal_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (V
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 長さを 1 にしたベクトルを答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va)) -> Result<Reply, End>)]
 pub(super) fn vec3_normalize(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector): (Va, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXVec3Normalize", out);
@@ -375,10 +295,6 @@ type ThroughScene = fn(Floats, [Single; 3], Option<Viewport>, [Option<Placed>; 3
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、戻せない射影 ([`D3dx9Case::SingularUnproject`]) なら `End`
 /// - 後: `rule` の答えの語を書き、答えは `out`。NULL の画面と行列は無いものとする @test(sake::guests dxnear::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 旗を残した後で、答えを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (触れられなければ access violation)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, &str, (Va, Va, Va, Va, Va, Va), ThroughScene) -> Result<Reply, End>)]
 pub(super) fn through_scene(
     ctx: &mut Ctx<'_, '_, D3dx9>,
@@ -394,7 +310,7 @@ pub(super) fn through_scene(
     let floats = needs::floats(ctx, api)?;
     let matrices = [(world, first), (view, second), (projection, third)]
         .map(|(words, route)| words.map(|words| Placed { matrix: matrix::read(floats, words), route }));
-    match rule(floats, floats.singles(point), viewport.map(|words| Viewport::read(floats, words)), matrices) {
+    match rule(floats, floats.singles(point), viewport.map(|[left, top, width, height, near, far]| Viewport::read(floats, ViewportWords { left, top, width, height, near, far })), matrices) {
         Ok(moved) => answer(ctx, out, moved),
         Err(Irreversible) => Err(unsupported(api, D3dx9Case::SingularUnproject)),
     }
@@ -405,10 +321,6 @@ pub(super) fn through_scene(
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 点を世界・視点・射影の行列で変換し、ビューポートの画面の座標にして書き、答えの番地。NULL の行列とビューポートは無いものとする。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn vec3_project(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, Va, Va, Va, Va, Va)) -> Result<Reply, End> {
     through_scene(ctx, "D3DXVec3Project", args, |floats, point, viewport, matrices| Ok(projection::project(floats, point, viewport, matrices)))
@@ -419,10 +331,6 @@ pub(super) fn vec3_project(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, Va, Va, Va, 
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 行列で変換した点の四成分を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn vec3_transform(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, matrix): (Va, Va, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXVec3Transform", out);
@@ -437,10 +345,7 @@ pub(super) fn vec3_transform(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, matrix)
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、並びが答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 入力の幅ごとの点を一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の要素を書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn vec3_transform_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     transform_each::<3, 4>(ctx, "D3DXVec3TransformArray", args, vector::transform3)
@@ -451,10 +356,6 @@ pub(super) fn vec3_transform_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, Data
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 行列で変換して w で割った点を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn vec3_transform_coord(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, matrix): (Va, Va, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXVec3TransformCoord", out);
@@ -469,10 +370,7 @@ pub(super) fn vec3_transform_coord(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, m
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、並びが答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 入力の幅ごとの点 (w で割る)を一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の要素を書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn vec3_transform_coord_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     transform_each::<3, 3>(ctx, "D3DXVec3TransformCoordArray", args, vector::coord3)
@@ -483,10 +381,6 @@ pub(super) fn vec3_transform_coord_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 行列で変換した向きを答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn vec3_transform_normal(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, matrix): (Va, Va, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXVec3TransformNormal", out);
@@ -501,10 +395,7 @@ pub(super) fn vec3_transform_normal(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, 
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、並びが答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 入力の幅ごとの向きを一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の要素を書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn vec3_transform_normal_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     transform_each::<3, 3>(ctx, "D3DXVec3TransformNormalArray", args, vector::normal3)
@@ -515,10 +406,6 @@ pub(super) fn vec3_transform_normal_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (V
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外と、一つだけの行列が逆にできない使い方 ([`D3dx9Case::SingularUnproject`])、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`]) なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 画面の座標をビューポートと世界・視点・射影の行列で元の座標に戻して書き、答えの番地。NULL の行列とビューポートは無いものとする。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn vec3_unproject(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, Va, Va, Va, Va, Va)) -> Result<Reply, End> {
     through_scene(ctx, "D3DXVec3Unproject", args, projection::unproject)
@@ -529,10 +416,6 @@ pub(super) fn vec3_unproject(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, Va, Va, Va
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 長さを 1 にしたベクトルを答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va)) -> Result<Reply, End>)]
 pub(super) fn vec4_normalize(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector): (Va, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXVec4Normalize", out);
@@ -545,10 +428,6 @@ pub(super) fn vec4_normalize(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector): (Va, V
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、始まりの違う入力が答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 行列で変換したベクトルを答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn vec4_transform(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, matrix): (Va, Va, Va)) -> Result<Reply, End> {
     let out = Target::new("D3DXVec4Transform", out);
@@ -563,10 +442,7 @@ pub(super) fn vec4_transform(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, matrix)
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外か、並びが答えと重なる使い方 ([`D3dx9Case::OverlappedOut`])なら `End`。入力か答えに触れられなければ access violation
 /// - 後: 入力の幅ごとのベクトルを一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の要素を書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn vec4_transform_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, DataLength, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     transform_each::<4, 4>(ctx, "D3DXVec4TransformArray", args, vector::transform4)

@@ -114,8 +114,6 @@ fn entries(ctx: &mut Ctx<'_, '_, Advapi32>, chars: Chars, Capacity(count): Capac
 /// - 後: 新しい一覧をヒープに置いて受け取り先に書き 0 を返す。項目も古い一覧も無ければ受け取り先は NULL。項目が正しくなければ
 ///   ERROR_INVALID_PARAMETER、知らない名前は ERROR_NONE_MAPPED、大きさが 0xFFFF を超えれば ERROR_INVALID_PARAMETER で、
 ///   受け取り先は NULL @test(sake::guests setacl::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
 fn set_entries(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (count, list, old, out): Args) -> Result<Reply, End> {
     if out.get() == 0 {
         return Ok(refused(WinError::INVALID_PARAMETER));

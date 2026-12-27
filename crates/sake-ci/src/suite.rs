@@ -21,7 +21,7 @@ use crate::code::{self, Touched, enclosing, functions, idle, in_name};
 use crate::guests;
 use crate::map::{Map, Test};
 use crate::pick::{Choice, sample};
-use crate::repo::{Repo, Targets, ends, resolved};
+use crate::repo::{PENDING, Repo, Targets, ends, resolved};
 use sake_save::shape::Ledger;
 
 /// 表に無い試験の指し方。
@@ -122,6 +122,27 @@ pub fn tightened(change: &Change) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// この PR が、何も言わない契約の行 (sake_lint::strip が消す行) を足していないこと。`docs/filler-pending.txt` の crate はまだ消していないので
+/// 見ない。変える前から残っていたファイルも見ない: 古い main で緑になった PR の持ち込んだ行で、関係のない PR を落とさない。
+///
+/// # Errors
+///
+/// 変えたファイルに、この PR の足した決まり文句がある。
+pub fn filler(change: &Change, repo: &Repo) -> Result<(), String> {
+    let pending = repo.text(PENDING);
+    let added: Vec<&str> = change
+        .files
+        .iter()
+        .filter(|file| {
+            let Some((name, _)) = file.path.strip_prefix("crates/").and_then(|path| path.split_once('/')) else { return false };
+            let clean = |text: &str| sake_lint::strip(text).is_none();
+            ends(&file.path, &["rs"]) && !pending.lines().any(|line| line == name) && file.old.as_deref().is_none_or(clean) && !file.new.as_deref().is_none_or(clean)
+        })
+        .map(|file| file.path.as_str())
+        .collect();
+    if added.is_empty() { Ok(()) } else { Err(format!("何も言わない契約の行を足している (docs/contracts.md)。`cargo run -q -p sake-lint -- strip {}` で消す", added.join(" "))) }
 }
 
 /// 結合試験のソース `path` の、crate と、その後の道。
@@ -528,6 +549,18 @@ mod tests {
 
     fn menu(from: &str, to: &str) -> File {
         edit(MENU, Some(MENU_TEXT), Some(&MENU_TEXT.replace(from, to)))
+    }
+
+    #[test]
+    fn only_the_contract_filler_this_change_adds_fails() {
+        let filled = "/// # 契約\n/// - 失敗: 何も変えない\nfn f() {}\n";
+        let table = repo(&[("docs/filler-pending.txt", "sake\n")]);
+        let check = |path: &str, old: Option<&str>, new: &str| filler(&Change { files: vec![edit(path, old, Some(new))] }, &table).is_ok();
+        assert!(!check("crates/sake-a/src/a.rs", Some("fn f() {}\n"), filled));
+        assert!(!check("crates/sake-a/src/b.rs", None, filled));
+        assert!(check("crates/sake-a/src/a.rs", Some(filled), filled));
+        assert!(check("crates/sake/src/a.rs", None, filled));
+        assert!(check("crates/sake-a/src/a.rs", None, "fn f() {}\n"));
     }
 
     #[test]

@@ -87,8 +87,6 @@ const fn value_of(attributes: &mut Attributes, which: Value) -> &mut u32 {
 
 /// # 契約
 /// - 後: `which` の API の答える点 @test(sake::guests dcstate::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 欄を写すだけ
 fn point_of(dc: &DcState, which: Point) -> [i32; 2] {
     match which {
         Point::BrushOrigin => dc.attributes.brush_origin.told(),
@@ -101,10 +99,6 @@ fn point_of(dc: &DcState, which: Point) -> [i32; 2] {
 /// # 契約
 /// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で `fail`。他は属性を `value` にして前の値。最後のエラーは変えない @test(sake::guests dcstate::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, [u32; 2], Value, u32) -> Result<Reply, End>)]
 fn set_value(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, value]: [u32; 2], which: Value, fail: u32) -> Result<Reply, End> {
     if dc == 0 {
@@ -121,10 +115,7 @@ fn set_value(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, value]: [u32; 2
 /// # 契約
 /// - 拒む: `set_value` の拒むもの
 /// - 後: 背景の色を (確かめずに) 替えて前の色。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID @test(sake::guests dcstate::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `set_value` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Color)) -> Result<Reply, End>)]
 fn set_bk_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Color)) -> Result<Reply, End> {
     set_value(ctx, "SetBkColor", [dc.0, value.0], Value::Background, CLR_INVALID)
@@ -192,10 +183,7 @@ fn get_poly_fill_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply
 /// # 契約
 /// - 拒む: `set_value` の拒むもの
 /// - 後: 背景の形を (0 や 3 も確かめずに) 替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0 @test(sake::guests dcstate::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `set_value` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
 fn set_bk_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Number)) -> Result<Reply, End> {
     set_value(ctx, "SetBkMode", [dc.0, value.0], Value::Mode, 0)
@@ -204,10 +192,7 @@ fn set_bk_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Number)) -> Result
 /// # 契約
 /// - 拒む: `set_value` の拒むもの
 /// - 後: 伸縮の形を (確かめずに) 替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0 @test(sake::guests gdistr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `set_value` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
 pub fn set_stretch_blt_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Number)) -> Result<Reply, End> {
     set_value(ctx, "SetStretchBltMode", [dc.0, value.0], Value::Stretch, 0)
@@ -216,10 +201,7 @@ pub fn set_stretch_blt_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Numbe
 /// # 契約
 /// - 拒む: `set_value` の拒むもの
 /// - 後: 多角形の塗りの形を (確かめずに) 替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0 @test(sake::guests gdipoly::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `set_value` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
 fn set_poly_fill_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Number)) -> Result<Reply, End> {
     set_value(ctx, "SetPolyFillMode", [dc.0, value.0], Value::Polyfill, 0)
@@ -228,10 +210,7 @@ fn set_poly_fill_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Number)) ->
 /// # 契約
 /// - 拒む: `set_value` の拒むもの
 /// - 後: ペンの混ぜ方を (確かめずに) 替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0 @test(sake::guests gdiline::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `set_value` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
 fn set_rop2(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Number)) -> Result<Reply, End> {
     set_value(ctx, "SetROP2", [dc.0, value.0], Value::Rop2, 0)
@@ -240,10 +219,7 @@ fn set_rop2(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Number)) -> Result<Re
 /// # 契約
 /// - 拒む: `set_value` の拒むもの
 /// - 後: 文字の色を (確かめずに) 替えて前の色。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID @test(sake::guests dcstate::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `set_value` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Color)) -> Result<Reply, End>)]
 fn set_text_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Color)) -> Result<Reply, End> {
     set_value(ctx, "SetTextColor", [dc.0, value.0], Value::Text, CLR_INVALID)
@@ -254,11 +230,7 @@ fn set_text_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Color)) -> Resu
 /// # 契約
 /// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は前の点を `old` へ書いて (書けなければアクセス違反で何も変えない) 点を替えて TRUE。最後のエラーは変えない @test(sake::guests dcstate::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の点か最後のエラーを書く途中で止まる
 /// - 順序: 前の点を書いてから替える
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, [u32; 4], Point) -> Result<Reply, End>)]
 fn set_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, x, y, old]: [u32; 4], which: Point) -> Result<Reply, End> {
     if dc == 0 {
@@ -288,10 +260,6 @@ fn set_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, x, y, old]: [u3
 /// # 契約
 /// - 拒む: DC でないハンドル、NULL の出力先なら `Unsupported`
 /// - 後: 点を `out` へ書いて TRUE (書けなければアクセス違反)。最後のエラーは変えない @test(sake::guests dcstate::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, [u32; 2], Point) -> Result<Reply, End>)]
 fn get_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, out]: [u32; 2], which: Point) -> Result<Reply, End> {
     let point = point_of(dc_ref_of(ctx.dll(), api, dc)?, which);
@@ -311,10 +279,7 @@ pub(super) const fn point_bytes([x, y]: [i32; 2]) -> [u8; 8] {
 /// # 契約
 /// - 拒む: `set_point` の拒むもの
 /// - 後: ブラシの原点を替える (`set_point`) @test(sake::guests dcstate::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `set_point` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Va)) -> Result<Reply, End>)]
 fn set_brush_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (Hdc, Coord, Coord, Va)) -> Result<Reply, End> {
     set_point(ctx, "SetBrushOrgEx", [dc.0, x.0.cast_unsigned(), y.0.cast_unsigned(), old.get()], Point::BrushOrigin)
@@ -323,10 +288,7 @@ fn set_brush_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (Hdc, Coord, Co
 /// # 契約
 /// - 拒む: `get_point` の拒むもの
 /// - 後: ブラシの原点を書く (`get_point`) @test(sake::guests dcstate::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `get_point` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va)) -> Result<Reply, End>)]
 fn get_brush_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Result<Reply, End> {
     get_point(ctx, "GetBrushOrgEx", [dc.0, out.get()], Point::BrushOrigin)
@@ -335,10 +297,7 @@ fn get_brush_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Result<
 /// # 契約
 /// - 拒む: `set_point` の拒むもの
 /// - 後: ペンの位置を替える (`set_point`) @test(sake::guests dcstate::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `set_point` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (RecordableDc, Coord, Coord, Va)) -> Result<Reply, End>)]
 fn move_to_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (RecordableDc, Coord, Coord, Va)) -> Result<Reply, End> {
     if crate::metafile::is_recording(ctx.dll(), dc.0) {
@@ -350,10 +309,7 @@ fn move_to_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (RecordableDc, Coord,
 /// # 契約
 /// - 拒む: `get_point` の拒むもの
 /// - 後: ペンの位置を書く (`get_point`) @test(sake::guests dcstate::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `get_point` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (RecordableDc, Va)) -> Result<Reply, End>)]
 fn get_current_position_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (RecordableDc, Va)) -> Result<Reply, End> {
     if crate::metafile::is_recording(ctx.dll(), dc.0) {
@@ -368,10 +324,7 @@ fn get_current_position_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (RecordableDc,
 /// # 契約
 /// - 拒む: BS_SOLID と BS_NULL 以外の形なら `Unsupported`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: BS_SOLID はその COLORREF (上の 8 ビットも) の単色のブラシ (ハッチは覚えない) を作ってハンドルを返す。BS_NULL は標準の NULL_BRUSH のハンドル。最後のエラーは変えない。LOGBRUSH を読めなければアクセス違反 @test(sake::guests dcstate::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
 fn create_brush_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (brush,): (Va,)) -> Result<Reply, End> {
     const API: &str = "CreateBrushIndirect";
@@ -389,10 +342,7 @@ fn create_brush_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (brush,): (Va,)) -> Result<
 /// # 契約
 /// - 拒む: `set_value` の拒むもの
 /// - 後: 文字の揃えを (確かめずに) 替えて前の揃え。NULL の DC は ERROR_INVALID_HANDLE で 0xFFFFFFFF @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `set_value` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
 fn set_text_align(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Number)) -> Result<Reply, End> {
     set_value(ctx, "SetTextAlign", [dc.0, value.0], Value::Align, 0xFFFF_FFFF)
@@ -401,10 +351,7 @@ fn set_text_align(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Number)) -> Res
 /// # 契約
 /// - 拒む: `get_value` の拒むもの
 /// - 後: 文字の揃え。NULL の DC は ERROR_INVALID_HANDLE で 0xFFFFFFFF @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `get_value` に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
 fn get_text_align(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     get_value(ctx, "GetTextAlign", [dc.0], Value::Align, 0xFFFF_FFFF)
@@ -413,10 +360,7 @@ fn get_text_align(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, En
 /// # 契約
 /// - 拒む: `set_value` の拒むもの
 /// - 後: 文字の間隔を (負も確かめずに) 替えて前の間隔。NULL の DC は ERROR_INVALID_HANDLE で 0x80000000 @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `set_value` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
 fn set_text_character_extra(ctx: &mut Ctx<'_, '_, Gdi>, (dc, extra): (Hdc, Number)) -> Result<Reply, End> {
     const API: &str = "SetTextCharacterExtra";
@@ -433,10 +377,6 @@ fn set_text_character_extra(ctx: &mut Ctx<'_, '_, Gdi>, (dc, extra): (Hdc, Numbe
 /// # 契約
 /// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
 /// - 後: 文字の間隔。NULL の DC は ERROR_INVALID_HANDLE で 0x80000000。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
 fn get_text_character_extra(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     const API: &str = "GetTextCharacterExtra";
@@ -450,10 +390,6 @@ fn get_text_character_extra(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result
 /// # 契約
 /// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
 /// - 後: 1 (反時計回り) か 2 (時計回り) なら向きを替えて前の向き。他の値は 0 で変えない。NULL の DC は 0 と ERROR_INVALID_HANDLE。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
 fn set_arc_direction(ctx: &mut Ctx<'_, '_, Gdi>, (dc, dir): (Hdc, Number)) -> Result<Reply, End> {
     const API: &str = "SetArcDirection";
@@ -473,10 +409,6 @@ fn set_arc_direction(ctx: &mut Ctx<'_, '_, Gdi>, (dc, dir): (Hdc, Number)) -> Re
 /// # 契約
 /// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
 /// - 後: 円弧の向き (1 か 2)。NULL の DC は ERROR_INVALID_HANDLE で 0。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
 fn get_arc_direction(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     const API: &str = "GetArcDirection";
@@ -490,10 +422,6 @@ fn get_arc_direction(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply,
 /// # 契約
 /// - 拒む: NULL でもブラシでもペンでもないハンドルなら `Unsupported`
 /// - 後: ブラシ (標準のものも) は TRUE、NULL とペンは FALSE。どれも最後のエラーは変えない @test(sake::guests dcstate::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hgdi,)) -> Result<Reply, End>)]
 fn unrealize_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<Reply, End> {
     if object.0 == 0 {
@@ -513,10 +441,7 @@ fn unrealize_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<Re
 /// # 契約
 /// - 拒む: NULL でも DC でもないハンドルなら `End`
 /// - 後: DC なら状態を積んで深さを返す。NULL と DeleteDC で消した DC は 0。最後のエラーは変えない @test(sake::guests gdirandom::the_default_host_matches_windows) @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — なし (unsupported は変えない)
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
 fn save_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     const API: &str = "SaveDC";
@@ -539,10 +464,7 @@ fn save_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: NULL でも DC でもないハンドルなら `End`
 /// - 後: DC で戻す先があれば状態を戻して TRUE。NULL と DeleteDC で消した DC、無い深さ、0 なら FALSE。最後のエラーは変えない @test(sake::guests gdirandom::the_default_host_matches_windows) @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — なし (unsupported は変えない)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
 fn restore_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, level): (Hdc, Number)) -> Result<Reply, End> {
     const API: &str = "RestoreDC";

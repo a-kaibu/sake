@@ -118,8 +118,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 種類が同じなら輪、違えば `held` が深度の面かどうか @kani(ddraw_attached_kinds)
-    ///
-    /// 篩型で絞らない: 真偽の全ての組
     pub(super) const fn role(self, held: Self) -> Role {
         match (self.texture == held.texture && self.depth == held.depth, held.depth) {
             (true, _) => Role::Ring,
@@ -132,8 +130,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 大きさが同じか、片方だけがテクスチャ。IDirectDrawSurface7 はさらに、片方だけが深度の面 @kani(ddraw_attached_kinds) @test(sake::guests ddattach::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
     pub(super) const fn takes(self, held: Self, version: SurfaceVersion) -> bool {
         let fits = self.texture != held.texture || (self.size.0 == held.size.0 && self.size.1 == held.size.1);
         match version {
@@ -148,8 +144,6 @@ impl Shape {
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: AddAttachedSurface で付けた面 (新しい順)、その後に、連鎖の次の面か、キューブマップのほかの面とミップマップの次の段 (作ったときの並び) @test(sake::guests ddrandom::the_default_host_matches_windows) @test(sake::guests ddattach::the_default_host_matches_windows) @test(sake::guests ddmips::the_default_host_matches_windows) @test(sake::guests ddowner::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn attachments(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<Vec<u32>, End> {
     let current = surface(ddraw, api, this)?;
     let chain = match &current.chain {
@@ -167,8 +161,6 @@ fn attachments(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<Vec<u32>, 
 /// # 契約
 /// - 拒む: 面でなければ `End`。別の DirectDraw の面の組、輪に入っている面や連鎖・ミップマップの面を付ける輪、深度でない違う種類のビデオメモリとシステムメモリの組、IDirectDrawSurface7 より前の版の二つ目の深度は `End`
 /// - 後: もう付いている面なら DDERR_SURFACEALREADYATTACHED。自分自身、[`Shape::takes`] で付けられない組、IDirectDrawSurface7 の二つ目の深度、システムメモリの面へのビデオメモリの深度は DDERR_CANNOTATTACHSURFACE。ほかは間柄 @test(sake::guests ddattach::the_default_host_matches_windows) @test(sake::guests dddepth::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn joining(ddraw: &Ddraw, api: &'static str, this: u32, held: u32) -> Result<Result<Role, u32>, End> {
     const DDERR_CANNOTATTACHSURFACE: u32 = 0x8876_000A;
     const DDERR_SURFACEALREADYATTACHED: u32 = 0x8876_019A;
@@ -206,11 +198,8 @@ fn joining(ddraw: &Ddraw, api: &'static str, this: u32, held: u32) -> Result<Res
 /// - 拒む: 面でない引数なら `End`。ほかは [`joining`] に従う
 /// - 後: NULL は DDERR_INVALIDPARAMS、付けられない面は [`joining`] のエラー。ほかは渡された版の番地を付けてその参照を一つ増やし DD_OK。
 ///   輪になるなら、付けた面は `this` の次だった面 (無ければ `this`) を次の面にする @test(sake::guests ddattach::the_default_host_matches_windows) @test(sake::guests ddowner::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で止まる
 /// - 順序: 付けられることを確かめてから参照を増やす
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn add_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, attached): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::AddAttachedSurface";
@@ -241,11 +230,8 @@ pub(super) fn add_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, attached
 /// # 契約
 /// - 拒む: 面でなければ `End`。互いに参照を持つ二つの面の輪は `End`
 /// - 後: `link` が無く、外した面の参照が一つ減る。輪の残りの面が `this` でなければ、`this` がその参照を持って付ける @test(sake::guests ddattach::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 外した後で参照を手放せずに止まる
 /// - 順序: つなぎ直してから参照を手放す
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, Link) -> Result<(), End>)]
 pub(super) fn unhook(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, link: Link) -> Result<(), End> {
     let after = match link.role {
@@ -274,11 +260,8 @@ pub(super) fn unhook(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
 /// # 契約
 /// - 拒む: 面でなければ `End`。参照の無いつなぎを名指しで外すか、ほかの付いた面と一緒に外すなら `End`。ほかは [`unhook`] に従う
 /// - 後: 0 でない旗は E_INVALIDARG。NULL なら付けた面を (無くても) 全て外して DD_OK で、輪で付けられただけの面なら DDERR_CANNOTDETACHSURFACE。付けたのと同じ番地 (版も同じ) なら外して DD_OK、違えば何もせず DDERR_SURFACENOTATTACHED。外した面の参照を一つ手放す @test(sake::guests ddattach::the_default_host_matches_windows) @test(sake::guests ddowner::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 外した後で参照を手放せずに止まる
 /// - 順序: 外してから参照を手放す
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, ComObject)) -> Result<Reply, End>)]
 pub(super) fn delete_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, attached): (ComObject, Flags, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::DeleteAttachedSurface";
@@ -311,8 +294,6 @@ pub(super) fn delete_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: [`attachments`] の順で、[`Caps2::answers`] の初めの面。無ければ `None` @test(sake::guests ddrefs::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地や語はどの値でも (照らすだけ)
 fn answering(ddraw: &Ddraw, api: &'static str, this: u32, asked: Caps2) -> Result<Option<u32>, End> {
     for at in attachments(ddraw, api, this)? {
         if surface(ddraw, api, at)?.caps.answers(asked) {
@@ -326,10 +307,6 @@ fn answering(ddraw: &Ddraw, api: &'static str, this: u32, asked: Caps2) -> Resul
 /// - 拒む: 面でない、読み書きできない引数なら `End`
 /// - 後: [`attachments`] のうち、求めた性質の初めの面 ([`Caps2::answers`]) を、呼んだ版の
 ///   [`super::faces::SurfaceVersion::attached`] の番地で、参照を増やして書いて DD_OK。さもなければ 0 を書いて DDERR_NOTFOUND @test(sake::guests ddrefs::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後や書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, caps, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetAttachedSurface";
@@ -351,10 +328,6 @@ pub(super) fn get_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, caps, ou
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 呼び返しが NULL なら E_INVALIDARG。[`attachments`] の面を順に、呼んだ版の [`super::faces::SurfaceVersion::attached`] の番地に参照を一つ足して呼び返す @test(sake::guests ddsurfq::the_default_host_matches_windows) @test(sake::guests ddowner::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やす途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Param, Va)) -> Result<Reply, End>)]
 pub(super) fn enum_attached_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, context, target): (ComObject, Param, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::EnumAttachedSurfaces";

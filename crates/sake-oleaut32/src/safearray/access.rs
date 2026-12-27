@@ -48,10 +48,6 @@ const NO_UPPER: i32 = -1;
 /// # 契約
 /// - 拒む: NULL は E_INVALIDARG、無い次元は DISP_E_BADINDEX の答え。kome の失敗なら `End`
 /// - 後: `upper` でなければ下限、`upper` なら上限を書いて S_OK。上限が 32 ビットに収まらなければ DISP_E_OVERFLOW で、数が 0x7FFFFFFF までなら [`NO_UPPER`] を書く @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地と次元はどの値でも (範囲を確かめる)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32, u32, u32, bool) -> Result<u32, Stop>)]
 fn edge(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32, dim: u32, out: u32, upper: bool) -> Result<u32, Stop> {
     let array = Array::read(ctx, array, E_INVALIDARG)?;
@@ -78,10 +74,6 @@ fn edge(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32, dim: u32, out: u32, upper: 
 /// # 契約
 /// - 拒む: NULL と、型の分からない配列は E_INVALIDARG の答え。kome の失敗なら `End`
 /// - 後: [`vartype`] を書いて S_OK @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32, u32) -> Result<u32, Stop>)]
 fn type_of(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32, out: u32) -> Result<u32, Stop> {
     let array = Array::read(ctx, array, E_INVALIDARG)?;
@@ -99,10 +91,6 @@ fn type_of(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32, out: u32) -> Result<u32,
 /// # 契約
 /// - 拒む: NULL は E_INVALIDARG、[`MOST_LOCKS`] 以上なら E_UNEXPECTED の答え。kome の失敗なら `End`
 /// - 後: 錠の数を一つ増やした配列 @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<Array, Stop>)]
 fn lock(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<Array, Stop> {
     let array = Array::read(ctx, array, E_INVALIDARG)?;
@@ -118,10 +106,6 @@ fn lock(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<Array, Stop> {
 /// # 契約
 /// - 拒む: NULL は E_INVALIDARG、錠が無ければ E_UNEXPECTED の答え。kome の失敗なら `End`
 /// - 後: 錠の数を一つ減らして S_OK @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<u32, Stop>)]
 fn unlock(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<u32, Stop> {
     let array = Array::read(ctx, array, E_INVALIDARG)?;
@@ -134,10 +118,7 @@ fn unlock(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<u32, Stop> {
 /// # 契約
 /// - 拒む: NULL は E_INVALIDARG、[`lock`] の拒むものはその答え (どれも `out` に触れない)。kome の失敗なら `End`
 /// - 後: S_OK @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 錠をかけた後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32, u32) -> Result<u32, Stop>)]
 fn access(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32, out: u32) -> Result<u32, Stop> {
     if out == 0 {
@@ -153,10 +134,7 @@ fn access(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32, out: u32) -> Result<u32, 
 /// # 契約
 /// - 拒む: データが無ければ E_INVALIDARG、範囲の外なら DISP_E_BADINDEX の答え。kome の失敗なら `End`
 /// - 後: データの始めから [`place`] の位置 @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Array, u32) -> Result<Va, Stop>)]
 fn element_at(ctx: &mut Ctx<'_, '_, Oleaut32>, array: Array, indices: u32) -> Result<Va, Stop> {
     if array.data == 0 {
@@ -172,10 +150,6 @@ fn element_at(ctx: &mut Ctx<'_, '_, Oleaut32>, array: Array, indices: u32) -> Re
 /// # 契約
 /// - 拒む: NULL は E_INVALIDARG、他は [`element_at`] の答え (どれも `out` に触れない)。kome の失敗なら `End`
 /// - 後: S_OK @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32, u32, u32) -> Result<u32, Stop>)]
 fn point(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32, indices: u32, out: u32) -> Result<u32, Stop> {
     let array = Array::read(ctx, array, E_INVALIDARG)?;
@@ -192,10 +166,6 @@ fn point(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32, indices: u32, out: u32) ->
 /// # 契約
 /// - 拒む: NULL の配列と添字は E_INVALIDARG、錠の数が上限なら E_UNEXPECTED、他は [`element_at`] の答え。レコードの配列は `Unsupported`、kome の失敗なら `End`
 /// - 後: 数は番地 `value` から写す。`value` そのものが値の BSTR は写しを作り、オブジェクトは前の値を Release してから AddRef する。VARIANT は番地 `value` から写す。間だけ錠をかける @test(sake::guests sause::the_default_host_matches_windows) @test(sake::guests saown::the_default_host_matches_windows)
-/// - 変える: ctx, work
-/// - 失敗: 変えうる ctx, work — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32, u32) -> Result<(), Stop>)]
 fn store(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: u32, indices: u32, value: u32) -> Result<(), Stop> {
     let array = Array::read(ctx, array, E_INVALIDARG)?;
@@ -233,10 +203,6 @@ fn store(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: u32, indices
 /// - 前: 錠の数は [`MOST_LOCKS`] より少ない @caller
 /// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
 /// - 後: 錠の数を一つ増やした。処理が失敗しても外す @test(sake::guests saown::the_default_host_matches_windows)
-/// - 変える: ctx, work
-/// - 失敗: 変えうる ctx, work — 書く途中で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, Array) -> Result<(), Stop>)]
 fn hold(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: Array) -> Result<(), Stop> {
     array.set_locks(ctx, array.locks.saturating_add(1))?;
@@ -249,10 +215,6 @@ fn hold(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: Array) -> Res
 /// # 契約
 /// - 拒む: NULL は E_INVALIDARG、錠の数が上限なら一つ減らして E_UNEXPECTED、他は [`element_at`] の答え。レコードの配列は `Unsupported`、kome の失敗なら `End`
 /// - 後: 数は写し、BSTR は写しを作り (NULL は長さ 0 の BSTR)、オブジェクトは AddRef する。VARIANT は種類を 0 にしてから写す。`value` に前からあるものは放さない。間だけ錠をかける @test(sake::guests sause::the_default_host_matches_windows) @test(sake::guests saown::the_default_host_matches_windows)
-/// - 変える: ctx, work
-/// - 失敗: 変えうる ctx, work — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32, u32) -> Result<(), Stop>)]
 fn load(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: u32, indices: u32, value: u32) -> Result<(), Stop> {
     let array = Array::read(ctx, array, E_INVALIDARG)?;
@@ -290,10 +252,6 @@ fn load(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: u32, indices:
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`access`] @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va)) -> Result<Reply, End>)]
 fn safe_array_access_data(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, out): (Va, Va)) -> Result<Reply, End> {
     settled(access(ctx, array.get(), out.get()))
@@ -304,10 +262,6 @@ fn safe_array_access_data(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, out): (Va, Va
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: 次元の数。NULL は 0 @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
 fn safe_array_get_dim(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (Va,)) -> Result<Reply, End> {
     settled(Array::read(ctx, array.get(), 0).map(|array| u32::from(array.dims)))
@@ -318,10 +272,6 @@ fn safe_array_get_dim(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (Va,)) -> Resul
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`load`] @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn safe_array_get_element(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, indices, value): (Va, Va, Va)) -> Result<Reply, End> {
     let mut work = Errand::new(Called::SafeArrayGetElement);
@@ -334,10 +284,6 @@ fn safe_array_get_element(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, indices, valu
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: 要素の大きさ。NULL は 0 @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
 fn safe_array_get_elemsize(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (Va,)) -> Result<Reply, End> {
     settled(Array::read(ctx, array.get(), 0).map(|array| array.element))
@@ -348,10 +294,6 @@ fn safe_array_get_elemsize(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (Va,)) -> 
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: 下限の [`edge`] @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Number, Va)) -> Result<Reply, End>)]
 fn safe_array_get_lbound(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, dim, out): (Va, Number, Va)) -> Result<Reply, End> {
     settled(edge(ctx, array.get(), dim.0, out.get(), false))
@@ -362,10 +304,6 @@ fn safe_array_get_lbound(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, dim, out): (Va
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: 上限の [`edge`] @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Number, Va)) -> Result<Reply, End>)]
 fn safe_array_get_ubound(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, dim, out): (Va, Number, Va)) -> Result<Reply, End> {
     settled(edge(ctx, array.get(), dim.0, out.get(), true))
@@ -376,10 +314,6 @@ fn safe_array_get_ubound(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, dim, out): (Va
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`type_of`] @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va)) -> Result<Reply, End>)]
 fn safe_array_get_vartype(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, out): (Va, Va)) -> Result<Reply, End> {
     settled(type_of(ctx, array.get(), out.get()))
@@ -390,10 +324,6 @@ fn safe_array_get_vartype(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, out): (Va, Va
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`lock`] して S_OK @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
 fn safe_array_lock(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (Va,)) -> Result<Reply, End> {
     settled(lock(ctx, array.get()).map(|_| S_OK))
@@ -404,10 +334,6 @@ fn safe_array_lock(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (Va,)) -> Result<R
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`point`] @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn safe_array_ptr_of_index(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, indices, out): (Va, Va, Va)) -> Result<Reply, End> {
     settled(point(ctx, array.get(), indices.get(), out.get()))
@@ -418,10 +344,6 @@ fn safe_array_ptr_of_index(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, indices, out
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`store`] @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn safe_array_put_element(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, indices, value): (Va, Va, Va)) -> Result<Reply, End> {
     let mut work = Errand::new(Called::SafeArrayPutElement);
@@ -434,10 +356,6 @@ fn safe_array_put_element(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, indices, valu
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`unlock`] @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
 fn safe_array_unlock(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (Va,)) -> Result<Reply, End> {
     settled(unlock(ctx, array.get()))

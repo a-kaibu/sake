@@ -85,9 +85,6 @@ impl Rooms {
     ///
     /// # 契約
     /// - 後: 今ある数が一つ増え、一番多かった数は今ある数以上 @kani(wic_rooms_grow_only_past_the_most)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 数はどの値でも (あふれれば止まったまま)
     #[flux_rs::spec(fn(&mut Self) -> bool)]
     pub(super) const fn take(&mut self) -> bool {
         self.live = self.live.saturating_add(1);
@@ -102,9 +99,6 @@ impl Rooms {
     ///
     /// # 契約
     /// - 後: 今ある数が一つ減り、一番多かった数は変えない @kani(wic_rooms_grow_only_past_the_most)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 数はどの値でも (0 なら 0 のまま)
     #[flux_rs::spec(fn(&mut Self))]
     pub(super) const fn give(&mut self) {
         self.live = self.live.saturating_sub(1);
@@ -167,8 +161,6 @@ impl Decoding {
     /// # 契約
     /// - 拒む: GIF のデコーダーの絵の IID と、BMP でない絵の塊と変換の IID は `UnmeasuredInterface`
     /// - 後: 答えないと測った IID なら真 @kani(wic_blocks_are_refused) @test(sake::guests wicdecoder::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
     pub(super) fn denies(&self, frame: bool, iid: [u8; 16]) -> Result<bool, WindowscodecsCase> {
         denied(self.file.container, frame, iid)
     }
@@ -186,8 +178,6 @@ const IID_TRANSFORM: [u8; 16] = guid(0x3B16_811B, 0x6A43, 0x4EC9, [0xB7, 0x13, 0
 /// # 契約
 /// - 拒む: GIF のデコーダーの絵・塊・変換の IID と、BMP でない絵の塊と変換の IID は `UnmeasuredInterface`
 /// - 後: 塊と変換の IID で、答えないと測ったものなら真。ほかの IID は偽 @kani(wic_blocks_are_refused) @test(sake::guests wicdecoder::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
 const fn denied(container: Container, frame: bool, iid: [u8; 16]) -> Result<bool, WindowscodecsCase> {
     let other = match iid {
         IID_BLOCKS | IID_TRANSFORM => true,
@@ -202,8 +192,6 @@ const fn denied(container: Container, frame: bool, iid: [u8; 16]) -> Result<bool
 ///
 /// # 契約
 /// - 後: Windows の答え @test(sake::guests wicpng::the_default_host_matches_windows) @kani(wic_faults_are_failures)
-///
-/// 篩型で絞らない: 列挙の値だけ
 pub(super) const fn faulted(fault: Fault) -> Refusal {
     match fault {
         Fault::Unknown => Refusal::ComponentNotFound,
@@ -224,8 +212,6 @@ pub(super) const fn faulted(fault: Fault) -> Refusal {
 /// # 契約
 /// - 拒む: 読めないファイルは [`faulted`]、先頭から始まらない BMP は `UnknownImage`、GIF は `BadHeader`。読み方を測っていない作りは `UnmeasuredFile` で止まる
 /// - 後: 読んだファイル @test(sake::guests wicdecoder::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 fn parsed(api: &'static str, base: u64, data: &[u8]) -> Result<File, Halt> {
     let read = File::read(data);
     if base != 0 && !matches!(read, Err(Unread::Fault(Fault::Unknown))) {
@@ -248,10 +234,6 @@ fn parsed(api: &'static str, base: u64, data: &[u8]) -> Result<File, Halt> {
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 探した跡が残る @test(sake::guests wicdecoder::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 引数は無い
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>) -> Result<(), End>)]
 pub(super) fn searched(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<(), End> {
     if !ctx.dll().sought.any && ctx.dll().listed != Listed::Everything {
@@ -266,10 +248,6 @@ pub(super) fn searched(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<(), End> 
 /// # 契約
 /// - 拒む: 読み手の番号が尽きれば `Limit`
 /// - 後: 画素を持たないデコーダー @test(sake::guests wicincoming::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 流れはどの値でも (番号として持つだけ)
 pub(super) fn of_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32, (base, idat, scan): (u64, Option<Idat>, Option<Stream>), data: Rc<[u8]>, file: File) -> Result<Decoding, End> {
     let reader = ctx.dll().next_reader;
     ctx.dll_mut().next_reader = reader.checked_add(1).ok_or(End::Limit(kome::Resource::Objects))?;
@@ -281,10 +259,7 @@ pub(super) fn of_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32, (base
 /// # 契約
 /// - 拒む: 初期化の前の流れは `NotInitialized`、ほかは [`parsed`] と同じで、流れの位置は元に戻る
 /// - 後: デコーダーの状態。流れの位置は見出しを読み終えた所 @test(sake::guests wicdecoder::the_default_host_matches_windows) @test(sake::guests wicheld::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを読んだ後で断る
-///
-/// 篩型で絞らない: 流れはどれでも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, Tap) -> Result<Decoding, Halt>)]
 fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> Result<Decoding, Halt> {
     let base = flow::spot(ctx, api, tap)?.known().ok_or(unsupported(api, WindowscodecsCase::AdriftStream))?;
@@ -317,10 +292,7 @@ fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> 
 /// # 契約
 /// - 拒む: 流れか出力先の NULL は E_INVALIDARG。ほかは [`opened`] と同じ
 /// - 後: 出力先に、流れの参照を一つ持つ新しいデコーダー。ゲームの流れは方法を呼ぶ @test(sake::guests wicdecoder::the_default_host_matches_windows) @test(sake::guests wicheld::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを読んだ後で断る
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Va, bool) -> Result<Reply, Halt>)]
 pub(super) fn from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32, out: Va, on_load: bool) -> Result<Reply, Halt> {
     given(out)?;
@@ -342,10 +314,6 @@ pub(super) fn from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static st
 ///
 /// # 契約
 /// - 後: [`sake_windowscodecs_core::incoming::sniffing::Sniffing::loaded`] の答え @test(sake::guests wicincoming::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: デコーダーはどれでも
 fn loaded(ctx: &mut Ctx<'_, '_, Windowscodecs>, decoding: &Decoding) {
     let sniffing = ctx.dll().sniffing.loaded(&decoding.data);
     ctx.dll_mut().sniffing = sniffing;
@@ -356,10 +324,7 @@ fn loaded(ctx: &mut Ctx<'_, '_, Windowscodecs>, decoding: &Decoding) {
 /// # 契約
 /// - 拒む: 書けない出力先は `UnwritableOut` で止まる
 /// - 後: 答えの HRESULT。断るときはファイルを閉じ、出力先は触らない @test(sake::guests wicdecoder::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Va, bool) -> Result<u32, End>)]
 pub(super) fn from_file(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, number: u32, out: Va, on_load: bool) -> Result<u32, End> {
     let tap = Tap::Inner(number);
@@ -389,10 +354,6 @@ pub(super) fn from_file(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str,
 /// # 契約
 /// - 拒む: 流れの番号が尽きれば `Limit`
 /// - 後: 先頭に居るファイルの流れの番号 @test(sake::guests wicdecoder::the_default_host_matches_windows)
-/// - 変える: dll
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 中身はどのバイト列でも (持つだけ)
 #[flux_rs::spec(fn(&mut Windowscodecs, flow::Held) -> Result<u32, End>)]
 pub(super) fn file_flow(dll: &mut Windowscodecs, held: flow::Held) -> Result<u32, End> {
     let number = flow::opened_flow(dll, Flow::File(Spot::At(0)))?;
@@ -405,10 +366,6 @@ pub(super) fn file_flow(dll: &mut Windowscodecs, held: flow::Held) -> Result<u32
 /// # 契約
 /// - 拒む: 流れが表に無ければ `End`
 /// - 後: 流れの参照が一つ減る。ほかの物の参照を減らすなら、その番地 @test(sake::guests wicheld::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 置き場を返した後で流れの参照を減らす途中で止まる
-///
-/// 篩型で絞らない: デコーダーはどれでも (返すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, &Decoding) -> Result<Option<u32>, End>)]
 pub(super) fn discard(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, decoding: &Decoding) -> Result<Option<u32>, End> {
     if decoding.roomy {
@@ -422,8 +379,6 @@ pub(super) fn discard(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, d
 /// # 契約
 /// - 拒む: デコーダーのポインタでなければ `NotWicObject` で止まる
 /// - 後: デコーダーの状態を貸す @test(sake::guests wicdecoder::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 pub(super) fn decoding<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c Decoding, End> {
     match (ctx.dll().objects.face_at(this), object(ctx, api, this)?) {
         (Some(Face::Decoder), Object::Decoder(decoding)) => Ok(decoding),
@@ -435,8 +390,6 @@ pub(super) fn decoding<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static st
 ///
 /// # 契約
 /// - 後: 入れ物ごとの違う GUID @kani(wic_containers_have_their_guids) @test(sake::guests wicdecoder::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 列挙の値だけ
 pub(super) const fn container_guid(container: Container) -> [u8; 16] {
     match container {
         Container::Bmp => guid(0x0AF1_D87E, 0xFCFE, 0x4188, [0xBD, 0xEB, 0xA7, 0x90, 0x64, 0x71, 0xCB, 0xE3]),
@@ -451,10 +404,6 @@ pub(super) const fn container_guid(container: Container) -> [u8; 16] {
 /// # 契約
 /// - 拒む: デコーダーでない物なら `End`。書けなければ access violation
 /// - 後: 出力先の NULL は E_INVALIDARG。他は入れ物の形式の GUID を書いて S_OK @test(sake::guests wicdecoder::the_default_host_matches_windows) @kani(wic_containers_have_their_guids)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_container_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     let container = decoding(ctx, "IWICBitmapDecoder::GetContainerFormat", this.0)?.file.container;
@@ -466,10 +415,7 @@ fn get_container_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComO
 /// # 契約
 /// - 拒む: デコーダーでない物と、パレットでないポインタなら `End`
 /// - 後: GIF のほかは引数を見ずに PALETTEUNAVAILABLE。GIF はパレットの NULL が E_INVALIDARG で、他はパレットの中身をファイルのパレットにして S_OK @test(sake::guests wicdecoder::the_default_host_matches_windows) @test(sake::guests wicframe::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — パレットへ書くために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn copy_whole_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapDecoder::CopyPalette";
@@ -483,10 +429,6 @@ fn copy_whole_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObj
 /// # 契約
 /// - 拒む: デコーダーでない物なら `End`
 /// - 後: どの入れ物も持たないので、引数を見ずに UNSUPPORTEDOPERATION @test(sake::guests wicdecoder::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_preview(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _): (ComObject, Va)) -> Result<Reply, End> {
     decoding(ctx, "IWICBitmapDecoder::GetPreview", this.0)?;
@@ -498,10 +440,6 @@ fn get_preview(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _): (ComObject, Va))
 /// # 契約
 /// - 拒む: デコーダーでない物なら `End`
 /// - 後: どの入れ物も持たないので、引数を見ずに UNSUPPORTEDOPERATION @test(sake::guests wicdecoder::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn get_file_contexts(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
     decoding(ctx, "IWICBitmapDecoder::GetColorContexts", this.0)?;
@@ -513,10 +451,6 @@ fn get_file_contexts(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (ComObjec
 /// # 契約
 /// - 拒む: デコーダーでない物なら `End`
 /// - 後: どの入れ物も持たないので、引数を見ずに CODECNOTHUMBNAIL @test(sake::guests wicdecoder::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_file_thumbnail(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _): (ComObject, Va)) -> Result<Reply, End> {
     decoding(ctx, "IWICBitmapDecoder::GetThumbnail", this.0)?;
@@ -528,10 +462,6 @@ fn get_file_thumbnail(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _): (ComObjec
 /// # 契約
 /// - 拒む: デコーダーでない物なら `End`。書けなければ access violation
 /// - 後: 出力先の NULL は E_INVALIDARG。他は絵の数を書いて S_OK。GIF は終わりまで流れを読み進める @test(sake::guests wicdecoder::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_frame_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapDecoder::GetFrameCount";
@@ -547,10 +477,7 @@ fn get_frame_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject
 /// # 契約
 /// - 拒む: デコーダーでない物なら `End`。書けなければ access violation
 /// - 後: 出力先の NULL は E_INVALIDARG、無い番目は FRAMEMISSING (出力先は触らない)。他は番目ごとに決まった一つのポインタを書き、参照を一つ増やして S_OK @test(sake::guests wicdecoder::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 絵の区画を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 fn get_frame(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, number, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapDecoder::GetFrame";
@@ -572,10 +499,7 @@ fn get_frame(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, number, out): (ComObje
 /// # 契約
 /// - 拒む: デコーダーでない物なら `End`。書けなければ access violation
 /// - 後: 出力先の NULL は E_INVALIDARG、GIF のほかは UNSUPPORTEDOPERATION @test(sake::guests wicdecoder::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_file_metadata(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapDecoder::GetMetadataQueryReader";

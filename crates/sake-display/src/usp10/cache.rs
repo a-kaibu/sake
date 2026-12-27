@@ -68,8 +68,6 @@ impl Cache {
     ///
     /// # 契約
     /// - 後: `font` の空の SCRIPT_CACHE @test(sake::guests dxfont::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 論理フォントはどの値でも (覚えるだけ)
     const fn new(font: Font, holders: u32) -> Cache {
         Cache { font, holders, lasting: false, blocks: BTreeMap::new(), sides: BTreeMap::new() }
     }
@@ -89,10 +87,6 @@ pub(super) struct Held {
 /// # 契約
 /// - 拒む: 領域に空きが無ければ `Unsupported`
 /// - 後: 使っていない最初の区画の番地 @test(sake::guests dxfont::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を確保する途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (領域の中を数えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, &str) -> Result<u32, End>)]
 fn free_cell(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str) -> Result<u32, End> {
     let base = tables(ctx)?;
@@ -108,9 +102,6 @@ fn free_cell(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str) -> Result<u32, End
 ///
 /// # 契約
 /// - 後: `cell` は `caches` にあるか、どちらにも無い @test(sake::saves every_saved_type_keeps_its_numbers)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, u32, u32))]
 fn adopt(ctx: &mut Ctx<'_, '_, Usp10>, cell: u32, dc: u32) {
     let chosen = ctx.under().shaping_font(dc);
@@ -130,10 +121,6 @@ fn adopt(ctx: &mut Ctx<'_, '_, Usp10>, cell: u32, dc: u32) {
 /// # 契約
 /// - 拒む: [`free_cell`] の拒むものなら `Unsupported`
 /// - 後: 同じ論理フォントなら同じ番地 @test(sake::guests uspshape::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を確保する途中で止まる
-///
-/// 篩型で絞らない: 論理フォントはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, &Font) -> Result<u32, End>)]
 fn cell_of(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, font: &Font) -> Result<u32, End> {
     if let Some(cell) = ctx.dll().caches.iter().find(|(_, held)| held.font == *font).map(|(cell, _)| *cell) {
@@ -149,10 +136,6 @@ fn cell_of(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, font: &Font) -> Resu
 /// # 契約
 /// - 拒む: [`cell_of`] の拒むものなら `Unsupported`
 /// - 後: その番地は、持ち主が全て手放しても残る @test(sake::guests uspkeep::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を確保する途中で止まる
-///
-/// 篩型で絞らない: 論理フォントはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, &Font) -> Result<u32, End>)]
 pub(super) fn lasting_cell(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, font: &Font) -> Result<u32, End> {
     let cell = cell_of(ctx, api, font)?;
@@ -167,10 +150,6 @@ pub(super) fn lasting_cell(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, font
 /// # 契約
 /// - 拒む: 読めない場所、作っていない SCRIPT_CACHE、フォントの分からない DC、[`cell_of`] の拒むものなら `Unsupported`
 /// - 後: 空で DC が NULL なら `None`。他は区画とそのフォント。作ってあれば DC のフォントを見ない @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests uspshape::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を確保するか書く途中で止まる
-///
-/// 篩型で絞らない: 番地とハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, u32, u32) -> Result<Option<Held>, End>)]
 pub(super) fn cached_font(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, dc: u32, cache: u32) -> Result<Option<Held>, End> {
     let known = read_word(ctx, api, cache)?;
@@ -196,10 +175,6 @@ pub(super) fn cached_font(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, dc: u
 /// # 契約
 /// - 拒む: フォントの分からない DC か、測っていない品質なら `Unsupported`
 /// - 後: 今選んだ書体と今の字の作り方で、DC はフォントを使ったことを覚える @test(sake::guests uspshape::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, u32) -> Result<Measure, End>)]
 fn measure_of(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, dc: u32) -> Result<Measure, End> {
     let unknown = || unsupported(api, Usp10Case::UnknownFont);
@@ -214,9 +189,6 @@ fn measure_of(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, dc: u32) -> Resul
 /// # 契約
 /// - 拒む: グリフを引けない書体なら `End`
 /// - 後: U+F71B、U+200B、空白の順で、書体にある最初の文字のグリフ。どれも無ければ 0 @test(sake::guests uspshape::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 論理フォントはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Usp10>, &str, &Font) -> Result<u16, End>)]
 fn invalid_glyph(ctx: &Ctx<'_, '_, Usp10>, api: &'static str, font: &Font) -> Result<u16, End> {
     for unit in [0xF71B, 0x200B, 0x20] {
@@ -233,10 +205,7 @@ fn invalid_glyph(ctx: &Ctx<'_, '_, Usp10>, api: &'static str, font: &Font) -> Re
 /// # 契約
 /// - 拒む: 作っていない SCRIPT_CACHE、[`measure_of`] と gdi32 の拒むものなら `End`
 /// - 後: 覚えているか測った三つの幅。覚えていない区切りで DC が NULL なら `None` @test(sake::guests uspshape::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 測った後で覚えずに止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, u32, u32, u16) -> Result<Option<[i32; 3]>, End>)]
 pub(super) fn glyph_sides(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, dc: u32, cell: u32, glyph: u16) -> Result<Option<[i32; 3]>, End> {
     let unknown = || unsupported(api, Usp10Case::UnknownCache);
@@ -265,9 +234,6 @@ pub(super) fn glyph_sides(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, dc: u
 /// # 契約
 /// - 拒む: 測っていないフォントで、アラビアの伸ばし (U+0640) を持つ書体か、グリフを引けない書体なら `Unsupported`
 /// - 後: 測ったフォントならその三語、他は空白の番号、無効の番号、伸ばし無し @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests uspshape::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 論理フォントはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Usp10>, &str, &Font) -> Result<[u32; 3], End>)]
 fn properties_of(ctx: &Ctx<'_, '_, Usp10>, api: &'static str, font: &Font) -> Result<[u32; 3], End> {
     if let Some(measured) = ctx.under().script_properties(font, ctx.core().code_page) {
@@ -285,10 +251,6 @@ fn properties_of(ctx: &Ctx<'_, '_, Usp10>, api: &'static str, font: &Font) -> Re
 /// # 契約
 /// - 拒む: NULL か読めない SCRIPT_CACHE の場所と構造、[`cached_font`] と [`properties_of`] の拒むもの、空の SCRIPT_CACHE と NULL の DC、書けない出力先なら `Unsupported`
 /// - 後: 空の SCRIPT_CACHE は DC のフォントで作って書く (作ってあれば DC を見ない)。cBytes が 16 でなければ構造に触れずに E_INVALIDARG、16 なら残りの 12 バイトを書いて S_OK。どちらも最後のエラーを 0 にする @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests uspshape::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むか書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, (Hdc, Va, Va)) -> Result<Reply, End>)]
 fn script_get_font_properties(ctx: &mut Ctx<'_, '_, Usp10>, (dc, cache, out): (Hdc, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ScriptGetFontProperties";
@@ -308,10 +270,6 @@ fn script_get_font_properties(ctx: &mut Ctx<'_, '_, Usp10>, (dc, cache, out): (H
 /// # 契約
 /// - 拒む: 読めない場所、作っていない SCRIPT_CACHE、書けない場所なら `Unsupported`
 /// - 後: NULL の場所は E_INVALIDARG、空の SCRIPT_CACHE は S_OK。他は場所を 0 にして、最後の持ち主が手放せば忘れて最後のエラーを 0 にする @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests uspshape::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, (Va,)) -> Result<Reply, End>)]
 fn script_free_cache(ctx: &mut Ctx<'_, '_, Usp10>, (cache,): (Va,)) -> Result<Reply, End> {
     const API: &str = "ScriptFreeCache";

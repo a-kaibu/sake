@@ -10,7 +10,7 @@
 //! フィルタを使える混ぜる声 ([`Bus`]) は、入力をここで足し合わせてからフィルタを掛け、その声の流れとして渡す
 //! (guest/xaudiosub.golden)。
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 use sake_raster::single::nearest_f32;
 use sake_save::Save;
 
@@ -292,7 +292,7 @@ impl Engine {
                 Kind::Submix { stage } => u64::from(*stage).saturating_add(1),
                 Kind::Source(_) | Kind::Master => u64::MAX,
             };
-            let mut reached = take(waiting, send.to()).unwrap_or(Reached { stage, voice: send.to(), gains: Vec::new() });
+            let mut reached = take(waiting, send.to()).absent(Absent::NotFound, Reached { stage, voice: send.to(), gains: Vec::new() });
             reached.gains.resize(width(target).saturating_mul(columns), 0.0);
             add_product(&mut reached.gains, carried, &gains, columns, width(found));
             waiting.push(reached);

@@ -22,10 +22,6 @@ use sake::win::ole32::com::S_OK;
 /// # 契約
 /// - 拒む: 文脈と資源でない、DO_NOT_WAIT を付けた STAGING の写し、書けない出力先なら `End`
 /// - 後: 出力先が NULL なら、[`openable`] な DEFAULT のテクスチャの番を開いて S_OK、他は E_INVALIDARG。写せれば D3D11_MAPPED_SUBRESOURCE に 16 の倍数の番地・行の歩幅・面の歩幅を書いて S_OK。写せない写し方・旗・番は番地にだけ 0 を書いて E_INVALIDARG @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Index, ValueType, Flags, Va)) -> Result<Reply, End>)]
 pub(super) fn map(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, sub, kind, flags, out): (ComObject, ComObject, Index, ValueType, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::Map";
@@ -56,10 +52,6 @@ pub(super) fn map(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, sub, kind, flags
 /// # 契約
 /// - 拒む: 文脈と資源でなければ `End`
 /// - 後: 番地を渡さずに開いた番を閉じ、他は何も変えない @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11subres::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Index)) -> Result<Reply, End>)]
 pub(super) fn unmap(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, sub): (ComObject, ComObject, Index)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::Unmap";
@@ -77,8 +69,6 @@ pub(super) fn unmap(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, sub): (ComObje
 /// # 契約
 /// - 拒む: DO_NOT_WAIT などの旗を付けた STAGING の写しは `End`
 /// - 後: 写せない写し方・旗・番は `None` @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d10res::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (全ての値を確かめる)
 pub(super) fn located(api: &'static str, found: &Resource, (sub, kind, flags): (u32, u32, u32)) -> Result<Option<[u32; 3]>, End> {
     if flags != 0 && found.usage == Usage::Staging {
         return Err(unsupported(api, D3d11Case::MapFlags));

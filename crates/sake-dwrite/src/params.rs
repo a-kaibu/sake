@@ -100,8 +100,6 @@ impl Params {
     ///
     /// # 契約
     /// - 後: 間引く方法 (7) は 5、他は同じ番号 @kani(dwrite_params_ranges) @test(sake::guests dwparams::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 方法の範囲は [`Params::accepted`] が作るときに確かめる
     pub(super) const fn old_mode(self) -> u32 {
         if self.mode == DOWNSAMPLED { SYMMETRIC } else { self.mode }
     }
@@ -110,8 +108,6 @@ impl Params {
     ///
     /// # 契約
     /// - 後: 小数の四つは作ったときの語を ST(0) で、番号は EAX で返す。古い並びの方法だけは [`Params::old_mode`] @kani(dwrite_params_answers) @test(sake::guests dwparams::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値の範囲は [`Params::accepted`] が作るときに確かめる
     pub(super) const fn shown(self, shown: Shown) -> Reply {
         match shown {
             Shown::Gamma => Reply::ReturnSingle(self.gamma),
@@ -131,9 +127,6 @@ impl Params {
 /// # 契約
 /// - 拒む: 描画の設定のポインタでなければ `End`
 /// - 後: 作ったときの値 @test(sake::guests dwparams::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 pub(super) fn params(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<Params, End> {
     let Kind::Params(params) = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok(*params)
@@ -144,10 +137,6 @@ pub(super) fn params(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) ->
 /// # 契約
 /// - 拒む: 描画の設定でないポインタなら `End`
 /// - 後: ガンマ (小数) @test(sake::guests dwparams::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_gamma(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(params(ctx, "IDWriteRenderingParams::GetGamma", this.0)?.shown(Shown::Gamma))
@@ -158,10 +147,6 @@ pub(super) fn get_gamma(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) ->
 /// # 契約
 /// - 拒む: 描画の設定でないポインタなら `End`
 /// - 後: 強めるコントラスト (小数) @test(sake::guests dwparams::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_enhanced_contrast(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(params(ctx, "IDWriteRenderingParams::GetEnhancedContrast", this.0)?.shown(Shown::Contrast))
@@ -172,10 +157,6 @@ pub(super) fn get_enhanced_contrast(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (Com
 /// # 契約
 /// - 拒む: 描画の設定でないポインタなら `End`
 /// - 後: ClearType の強さ (小数) @test(sake::guests dwparams::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_clear_type_level(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(params(ctx, "IDWriteRenderingParams::GetClearTypeLevel", this.0)?.shown(Shown::Level))
@@ -186,10 +167,6 @@ pub(super) fn get_clear_type_level(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComO
 /// # 契約
 /// - 拒む: 描画の設定でないポインタなら `End`
 /// - 後: 画素の並び @test(sake::guests dwparams::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_pixel_geometry(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(params(ctx, "IDWriteRenderingParams::GetPixelGeometry", this.0)?.shown(Shown::Geometry))
@@ -200,10 +177,6 @@ pub(super) fn get_pixel_geometry(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObj
 /// # 契約
 /// - 拒む: 描画の設定でないポインタなら `End`
 /// - 後: 古い並びの描画の方法 ([`Params::old_mode`]) @test(sake::guests dwparams::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_rendering_mode(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(params(ctx, "IDWriteRenderingParams::GetRenderingMode", this.0)?.shown(Shown::OldMode))
@@ -214,10 +187,6 @@ pub(super) fn get_rendering_mode(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObj
 /// # 契約
 /// - 拒む: 描画の設定でないポインタなら `End`
 /// - 後: 灰色の滑らかさのコントラスト (小数) @test(sake::guests dwparams::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_grayscale_enhanced_contrast(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(params(ctx, "IDWriteRenderingParams::GetGrayscaleEnhancedContrast", this.0)?.shown(Shown::Gray))
@@ -228,10 +197,6 @@ pub(super) fn get_grayscale_enhanced_contrast(ctx: &mut Ctx<'_, '_, Dwrite>, (th
 /// # 契約
 /// - 拒む: 描画の設定でないポインタなら `End`
 /// - 後: 格子への合わせ方 @test(sake::guests dwparams::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_grid_fit_mode(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(params(ctx, "IDWriteRenderingParams::GetGridFitMode", this.0)?.shown(Shown::Fit))
@@ -242,10 +207,6 @@ pub(super) fn get_grid_fit_mode(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObje
 /// # 契約
 /// - 拒む: 描画の設定でないポインタなら `End`
 /// - 後: 新しい並びの描画の方法 @test(sake::guests dwparams::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_rendering_mode_1(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(params(ctx, "IDWriteRenderingParams::GetRenderingMode1", this.0)?.shown(Shown::Mode))

@@ -26,8 +26,6 @@ const NAMESPACE: &str = r"root\cimv2";
 ///
 /// # 契約
 /// - 後: 前置き `\\.\` が有っても無くても、大文字と小文字を区別せずに root\cimv2 なら真 @test(sake::guests wmi::the_default_host_matches_windows) @test(only_the_measured_names_are_answered)
-///
-/// 篩型で絞らない: 文字列はどれでも (比べるだけ)
 pub(crate) fn is_namespace(path: &Wide) -> bool {
     path.ascii().is_some_and(|path| {
         let name = path.strip_prefix(THIS_MACHINE.as_bytes()).absent(Absent::NotFound, &path);
@@ -40,8 +38,6 @@ pub(crate) fn is_namespace(path: &Wide) -> bool {
 /// # 契約
 /// - 拒む: 表に無い名前は `None` (Windows に在るかは分からない)
 /// - 後: 大文字と小文字を区別せずに同じ名前のクラス @test(sake::guests wmi::the_default_host_matches_windows) @test(only_the_measured_names_are_answered)
-///
-/// 篩型で絞らない: 文字列はどれでも (比べるだけ)
 pub(crate) fn named(name: &Wide) -> Option<Class> {
     let name = name.ascii()?;
     for (known, class) in CLASSES {
@@ -71,8 +67,6 @@ const fn properties(class: Class) -> &'static [(&'static str, &'static str)] {
 /// # 契約
 /// - 拒む: 表に無い項目は `None` (クラスに在るかは分からない)
 /// - 後: 大文字と小文字を区別せずに同じ名前の項目の値 @test(sake::guests wmi::the_default_host_matches_windows) @test(only_the_measured_names_are_answered)
-///
-/// 篩型で絞らない: 文字列はどれでも (比べるだけ)
 pub(crate) fn property(class: Class, name: &Wide) -> Option<&'static str> {
     let name = name.ascii()?;
     for (known, value) in properties(class) {

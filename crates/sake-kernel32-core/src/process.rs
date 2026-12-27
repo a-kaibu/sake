@@ -33,8 +33,6 @@ pub struct ModulePath {
 /// # 契約
 /// - 後: `units` が `size` より短ければ全ての文字と 0、そうでなければ先頭の `size - 1` 文字と 0 を、文字の幅のバイトで並べる。`size` が 0 なら収まらず、0 の一文字だけ (呼び手は書かない) @test(module_paths_end_in_one_zero_and_keep_the_front) @kani(module_path_written)
 /// - 拒む: `units` の長さが 32 ビットに収まらないか、`size` が番地の幅に収まらなければ `None`
-///
-/// 篩型で絞らない: パスもバッファの大きさも、どの値でも受ける
 #[must_use]
 pub fn module_path(mut units: Vec<u16>, width: Width, size: u32) -> Option<ModulePath> {
     let length = u32::try_from(units.len()).ok()?;
@@ -55,10 +53,6 @@ pub fn module_path(mut units: Vec<u16>, width: Width, size: u32) -> Option<Modul
 /// # 契約
 /// - 後: 元の列は変えず、各単位を小さいバイトから並べて 0 の単位で終える。返すのは足す前の長さ @test(wide_names_are_appended_after_what_was_there) @kani(wide_append_layout)
 /// - 拒む: 位置が 32 ビットに収まらなければ `None` で何も足さない
-/// - 変える: text
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: UTF-16 の単位は文字の値で、u16 の全ての値をとる
 pub fn append_wide(text: &mut Vec<u8>, units: impl IntoIterator<Item = u16>) -> Option<u32> {
     let at = u32::try_from(text.len()).ok()?;
     for unit in units {
@@ -91,8 +85,6 @@ pub struct Startup {
 ///
 /// # 契約
 /// - 後: cb は 68、lpDesktop・lpTitle・dwFlags・wShowWindow と末尾の 3 語は `startup` の値、他は 0 @test(startup_records_place_each_field) @kani(startup_record_layout)
-///
-/// 篩型で絞らない: 名前の番地とハンドルはゲストに見せる値で、u32 の全ての値をとる
 #[must_use]
 pub fn startup_record(startup: Startup) -> [u8; STARTUP_INFO_LEN] {
     let Startup { desktop, title, input, output, error, flags, show } = startup;
