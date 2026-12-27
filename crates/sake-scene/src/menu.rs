@@ -3,13 +3,15 @@
 //! 開いたメニューが無ければ行の項目をマウスで押し、開いていれば下向きの矢印で項目まで選んで Enter を押す。下の一覧のある項目も
 //! Enter で開くので、マウスで指す時間に依らない。
 
-use super::{Element, Kind, MenuEntry, Point, Reach, Scene, Text};
+use super::{Element, Id, Kind, MenuEntry, Point, Reach, Scene, Text};
 
 /// 名前の項目を選ぶための次の一手。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MenuStep {
     /// 行の項目の点を押す。
     Click(Point),
+    /// 点を持たない行の項目を、番号で名指して押す。
+    Press(Id),
     /// 下向きの矢印を `downs` 回押してから Enter。
     Choose {
         /// 矢印の回数。
@@ -95,20 +97,26 @@ impl Scene {
     pub fn menu_step(&self, name: &Text, opened: bool) -> Result<MenuStep, MenuMiss> {
         // 一番深いメニューは一番前にある。
         if let Some(menu) = self.elements().find(|element| element.kind == Kind::UndrawnMenu) {
-            return choose(menu, name);
+            // (名指しで押す行は、一覧が開いていても押せて、そちらに開き直す)
+            let switches = !opened && self.elements().flat_map(|element| &element.menu).any(|bar| bar.reach == Reach::Press && matches!(&bar.entry, MenuEntry::Item { name: found, .. } if found == name));
+            match choose(menu, name) {
+                Err(MenuMiss::Nothing) if switches => {}
+                chosen => return chosen,
+            }
         }
         if opened {
             return Err(MenuMiss::Closed);
         }
         let bar = self.elements().flat_map(|element| &element.menu);
-        let reach = only(bar.filter_map(|bar| match &bar.entry {
-            MenuEntry::Item { name: found, disabled, .. } if found == name => Some(if *disabled { Reach::Disabled } else { bar.reach }),
+        let (reach, command) = only(bar.filter_map(|bar| match &bar.entry {
+            MenuEntry::Item { name: found, disabled, command, .. } if found == name => Some((if *disabled { Reach::Disabled } else { bar.reach }, *command)),
             MenuEntry::Item { .. } | MenuEntry::Separator => None,
         }))?;
         match reach {
             Reach::At(point) => Ok(MenuStep::Click(point)),
             Reach::Disabled => Err(MenuMiss::Disabled),
-            Reach::Covered | Reach::OffScreen | Reach::Inert | Reach::Press => Err(MenuMiss::Unreachable),
+            Reach::Press => command.map(|command| MenuStep::Press(Id(command))).ok_or(MenuMiss::Unreachable),
+            Reach::Covered | Reach::OffScreen | Reach::Inert => Err(MenuMiss::Unreachable),
         }
     }
 }

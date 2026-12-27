@@ -57,7 +57,7 @@ pub struct Winmm {
     /// 通知のスレッドから HWAVEOUT へ。
     pub services: BTreeMap<ThreadId, u32>,
     /// マルチメディアの時計 ([`timer`])。
-    pub timers: timer::Timers,
+    pub timers: sake_winmm_core::timer::Timers,
     /// MCI ([`mci`])。
     pub mci: mci::Mci,
     /// 動画の装置 ([`mcimovie`])。

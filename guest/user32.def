@@ -60,6 +60,12 @@ CreateWindowExW@48
 DefDlgProcA@16
 DefFrameProcA@20
 DefMDIChildProcA@16
+MessageBeep@4
+IsImmersiveProcess@4
+TranslateMDISysAccel@8
+IsMouseInPointerEnabled@0
+ChangeWindowMessageFilterEx@16
+GetPointerType@8
 DefWindowProcA@16
 DefWindowProcW@16
 DeferWindowPos@32
@@ -72,6 +78,7 @@ DestroyMenu@4
 DestroyWindow@4
 DialogBoxParamA@20
 DialogBoxIndirectParamA@20
+DialogBoxIndirectParamW@20
 CreateDialogParamA@20
 CreateDialogIndirectParamA@20
 DisableProcessWindowsGhosting@0

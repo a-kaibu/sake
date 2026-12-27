@@ -53,6 +53,10 @@ pub enum Class {
     Image,
     /// 部品の層 (`CALayer`)。取り込む名前は無い。
     Layer,
+    /// `NSMenu`
+    Menu,
+    /// `NSMenuItem`
+    MenuItem,
     /// `NSTimer` (Foundation)
     Timer,
     /// `NSRunLoop` (Foundation)
@@ -61,7 +65,7 @@ pub enum Class {
 
 impl Class {
     /// 全てのクラス (データの頁の順)。
-    pub(super) const ALL: [Self; 27] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Array, Self::Font, Self::FontManager, Self::Color, Self::Switch, Self::Slider, Self::ProgressIndicator, Self::Timer, Self::RunLoop, Self::LevelIndicator, Self::Alert, Self::Box, Self::ScrollView, Self::TabView, Self::TabViewItem, Self::ComboBox, Self::ImageView, Self::Image, Self::Layer];
+    pub(super) const ALL: [Self; 29] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Array, Self::Font, Self::FontManager, Self::Color, Self::Switch, Self::Slider, Self::ProgressIndicator, Self::Timer, Self::RunLoop, Self::LevelIndicator, Self::Alert, Self::Box, Self::ScrollView, Self::TabView, Self::TabViewItem, Self::ComboBox, Self::ImageView, Self::Image, Self::Layer, Self::Menu, Self::MenuItem];
 
     pub(super) const fn name(self) -> &'static [u8] {
         match self {
@@ -90,6 +94,8 @@ impl Class {
             Self::ImageView => b"NSImageView",
             Self::Image => b"NSImage",
             Self::Layer => b"CALayer",
+            Self::Menu => b"NSMenu",
+            Self::MenuItem => b"NSMenuItem",
             Self::Timer => b"NSTimer",
             Self::RunLoop => b"NSRunLoop",
         }
@@ -98,7 +104,7 @@ impl Class {
     /// 上のクラス。`None` は `NSObject`。
     pub(super) const fn superclass(self) -> Option<Self> {
         match self {
-            Self::Responder | Self::Notification | Self::Array | Self::Font | Self::FontManager | Self::Color | Self::Timer | Self::RunLoop | Self::Alert | Self::TabViewItem | Self::Image | Self::Layer => None,
+            Self::Responder | Self::Notification | Self::Array | Self::Font | Self::FontManager | Self::Color | Self::Timer | Self::RunLoop | Self::Alert | Self::TabViewItem | Self::Image | Self::Layer | Self::Menu | Self::MenuItem => None,
             Self::Application | Self::Window | Self::View => Some(Self::Responder),
             Self::Control | Self::ProgressIndicator | Self::Box | Self::ScrollView | Self::TabView => Some(Self::View),
             Self::ComboBox => Some(Self::TextField),
@@ -133,6 +139,8 @@ impl Class {
             Self::ComboBox => Some([b"_OBJC_CLASS_$_NSComboBox", b"_OBJC_METACLASS_$_NSComboBox"]),
             Self::ImageView => Some([b"_OBJC_CLASS_$_NSImageView", b"_OBJC_METACLASS_$_NSImageView"]),
             Self::Image => Some([b"_OBJC_CLASS_$_NSImage", b"_OBJC_METACLASS_$_NSImage"]),
+            Self::Menu => Some([b"_OBJC_CLASS_$_NSMenu", b"_OBJC_METACLASS_$_NSMenu"]),
+            Self::MenuItem => Some([b"_OBJC_CLASS_$_NSMenuItem", b"_OBJC_METACLASS_$_NSMenuItem"]),
             Self::Notification | Self::Array | Self::Layer => None,
         }
     }

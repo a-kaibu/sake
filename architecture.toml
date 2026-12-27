@@ -57,7 +57,7 @@ process_globals = []
 
 [component.sake-advapi32-core]
 about = "advapi32 の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "kome", "md-5", "sake-cng-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-winapi", "sha1"]
+dependencies = ["flux-rs", "kome", "md-5", "sake-cng-core", "sake-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-winapi", "sha1"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -711,7 +711,7 @@ process_globals = []
 
 [component.sake-kernel32-core]
 about = "kernel32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "kome", "sake-core", "sake-cpu", "sake-geom", "sake-num", "sake-ordered", "sake-save", "sake-tablegen", "sake-variant", "sake-winapi"]
+dependencies = ["flux-rs", "kome", "sake-core", "sake-cpu", "sake-geom", "sake-mem", "sake-num", "sake-ordered", "sake-save", "sake-tablegen", "sake-variant", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = ["build.rs"]
@@ -1432,8 +1432,8 @@ process_globals = []
 
 [component.sake-wininet-core]
 about = "wininet の URL の分解の計算。ゲストのメモリは sake-winapi の口だけで読み書きする"
-dependencies = ["sake-num", "flux-rs", "sake-text", "sake-winapi"]
-optional = ["proptest", "kome", "sake-ordered"]
+dependencies = ["flux-rs", "sake-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-text", "sake-winapi"]
+optional = ["proptest", "kome"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1452,8 +1452,8 @@ thread_locals = []
 process_globals = []
 
 [component.sake-winmm-core]
-about = "winmm の MCI の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "kome", "sake-mpeg1", "sake-num", "sake-save"]
+about = "winmm の MCI の計算と時計の処理。ホストも持たない"
+dependencies = ["flux-rs", "kome", "sake-core", "sake-kernel32-core", "sake-mpeg1", "sake-num", "sake-ordered", "sake-save", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

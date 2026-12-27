@@ -1,0 +1,224 @@
+mmevent: start
+set.auto
+  id=0x00000001
+  wait=0x00000000
+  again=0x00000102
+  kill=0x00000061
+set.manual
+  id=0x00000001
+  wait=0x00000000
+  again=0x00000000
+  kill=0x00000061
+pulse.auto
+  id=0x00000001
+  wait=0x00000000
+  again=0x00000102
+  kill=0x00000061
+pulse.manual
+  id=0x00000001
+  wait=0x00000000
+  again=0x00000102
+  kill=0x00000061
+waited.set.auto
+  id=0x00000001
+  woken=0x00000001
+  left=0x00000102
+waited.set.manual
+  id=0x00000001
+  woken=0x00000002
+  left=0x00000000
+waited.pulse.auto
+  id=0x00000001
+  woken=0x00000001
+  left=0x00000102
+waited.pulse.manual
+  id=0x00000001
+  woken=0x00000002
+  left=0x00000102
+periodic.set
+  id=0x00000001
+  waits=0x00000003
+  kill=0x00000000
+  after=0x00000102
+periodic.pulse
+  id=0x00000001
+  waits=0x00000003
+  kill=0x00000000
+  after=0x00000102
+periodic.set.synchronous
+  id=0x00000001
+  waits=0x00000003
+  kill=0x00000000
+  after=0x00000102
+flags 0x00000002
+  id=0x00000000
+  signaled=0x00000102
+  kill=0x00000000
+flags 0x00000004
+  id=0x00000000
+  signaled=0x00000102
+  kill=0x00000000
+flags 0x00000008
+  id=0x00000000
+  signaled=0x00000102
+  kill=0x00000000
+flags 0x00000030
+  id=0x00000001
+  signaled=0x00000102
+  kill=0x00000061
+flags 0x00000031
+  id=0x00000001
+  signaled=0x00000102
+  kill=0x00000000
+flags 0x00000040
+  id=0x00000001
+  signaled=0x00000102
+  kill=0x00000061
+flags 0x00000080
+  id=0x00000001
+  signaled=0x00000102
+  kill=0x00000061
+flags 0x00000100
+  id=0x00000001
+  signaled=0x00000102
+  kill=0x00000061
+flags 0x00000101
+  id=0x00000001
+  signaled=0x00000102
+  kill=0x00000000
+flags 0x00000110
+  id=0x00000001
+  signaled=0x00000000
+  kill=0x00000061
+flags 0x00000121
+  id=0x00000001
+  signaled=0x00000102
+  kill=0x00000000
+flags 0x00000200
+  id=0x00000000
+  signaled=0x00000102
+  kill=0x00000000
+called 0x00000040
+  id=0x00000001
+  calls=0x00000000
+  kill=0x00000061
+called 0x00000041
+  id=0x00000001
+  calls=0x00000000
+  kill=0x00000000
+called 0x00000080
+  id=0x00000001
+  calls=0x00000000
+  kill=0x00000061
+called 0x000000c0
+  id=0x00000001
+  calls=0x00000000
+  kill=0x00000061
+called 0x00000140
+  id=0x00000001
+  calls=0x00000000
+  kill=0x00000061
+called 0x00000181
+  id=0x00000001
+  calls=0x00000000
+  kill=0x00000000
+waited.both.auto
+  id=0x00000001
+  woken=0x00000000
+  left=0x00000102
+waited.both.manual
+  id=0x00000001
+  woken=0x00000000
+  left=0x00000102
+both.auto
+  id=0x00000001
+  wait=0x00000102
+  again=0x00000102
+  kill=0x00000061
+both.manual
+  id=0x00000001
+  wait=0x00000102
+  again=0x00000102
+  kill=0x00000061
+periodic.both
+  id=0x00000001
+  waits=0x00000000
+  kill=0x00000000
+  after=0x00000102
+set.wide
+  id=0x00000001
+  wait=0x00000102
+  again=0x00000102
+  kill=0x00000061
+pulse.wide
+  id=0x00000001
+  wait=0x00000102
+  again=0x00000102
+  kill=0x00000061
+flags 0x00000400
+  id=0x00000000
+  signaled=0x00000102
+  kill=0x00000000
+flags 0x00000800
+  id=0x00000000
+  signaled=0x00000102
+  kill=0x00000000
+flags 0x00001000
+  id=0x00000000
+  signaled=0x00000102
+  kill=0x00000000
+flags 0x00010000
+  id=0x00000000
+  signaled=0x00000102
+  kill=0x00000000
+flags 0x80000000
+  id=0x00000000
+  signaled=0x00000102
+  kill=0x00000000
+flags 0x00000012
+  id=0x00000000
+  signaled=0x00000102
+  kill=0x00000000
+flags 0x00000201
+  id=0x00000000
+  signaled=0x00000102
+  kill=0x00000000
+flags 0xffffffff
+  id=0x00000000
+  signaled=0x00000102
+  kill=0x00000000
+null
+  id=0x00000001
+  kill=0x00000061
+bogus
+  id=0x00000001
+  kill=0x00000061
+closed
+  id=0x00000001
+  kill=0x00000061
+process
+  id=0x00000001
+  kill=0x00000061
+during.plain
+  kill=0x00000000
+  finished=0x00000000
+  again=0x00000061
+during.synchronous
+  kill=0x00000000
+  finished=0x00000001
+  again=0x00000061
+during.periodic
+  kill=0x00000000
+  finished=0x00000000
+  again=0x00000061
+during.periodic.synchronous
+  kill=0x00000000
+  finished=0x00000001
+  again=0x00000061
+inside.plain
+  inner=0x00000000
+  outer=0x00000061
+inside.synchronous
+  inner=0x00000000
+  outer=0x00000061
+mmevent: end

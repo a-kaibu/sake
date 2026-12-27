@@ -15,6 +15,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &wininfo::APIS,
     &words::APIS,
     &filter::APIS,
+    &crate::ask::APIS,
     &ghosting::APIS,
     &shutdown::APIS,
     &sent::APIS,

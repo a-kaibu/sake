@@ -12,82 +12,10 @@
 //! 写像は [`backed`] にある。
 
 pub use sake_kernel32_core::handles::SectionRights;
-use sake_save::Save;
-use kome::Prot;
 
 pub use crate::guest::{PAGE, align_up};
 
-pub use sake_kernel32_core::sync::SectionKey;
-
-/// 写像の権限 (CreateFileMappingA の保護の指定の PAGE_*)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum SectionProtect {
-    /// PAGE_READONLY
-    ReadOnly,
-    /// PAGE_READWRITE
-    ReadWrite,
-    /// PAGE_WRITECOPY
-    WriteCopy,
-    /// PAGE_EXECUTE_READ
-    ExecuteRead,
-    /// PAGE_EXECUTE_READWRITE
-    ExecuteReadWrite,
-}
-
-/// 見え方の権限 (MapViewOfFile のアクセスから決まる、VirtualQuery の AllocationProtect)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum ViewKind {
-    /// アクセス 0 (PAGE_NOACCESS)。
-    NoAccess,
-    /// 読むだけ (PAGE_READONLY)。
-    Read,
-    /// 読み書き (PAGE_READWRITE)。
-    Write,
-    /// 読んで実行 (PAGE_EXECUTE_READ)。
-    ExecuteRead,
-    /// 読み書きと実行 (PAGE_EXECUTE_READWRITE)。
-    ExecuteWrite,
-    /// 書くまで共有 (PAGE_WRITECOPY)。
-    Copy,
-    /// 書くまで共有して実行 (PAGE_EXECUTE_WRITECOPY)。
-    ExecuteCopy,
-}
-
-impl ViewKind {
-    /// VirtualQuery の見え方の `PAGE_*`。
-    ///
-    /// # 契約
-    /// - 後: NOACCESS 1、READONLY 2、READWRITE 4、WRITECOPY 8、EXECUTE_READ 0x20、EXECUTE_READWRITE 0x40、EXECUTE_WRITECOPY 0x80 (guest/filemap2.golden の rw.*・xrw.*) @kani(view_accesses_follow_the_measured_table) @test(sake::guests filemap2::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn value(self) -> u32 {
-        match self {
-            ViewKind::NoAccess => 0x01,
-            ViewKind::Read => 0x02,
-            ViewKind::Write => 0x04,
-            ViewKind::Copy => 0x08,
-            ViewKind::ExecuteRead => 0x20,
-            ViewKind::ExecuteWrite => 0x40,
-            ViewKind::ExecuteCopy => 0x80,
-        }
-    }
-
-    /// 見え方を置く kome の権限 (書くまで共有する見え方は書き込み時の複製)。
-    ///
-    /// # 契約
-    /// - 後: NOACCESS は無し、読むだけは読み、読み書きは読み書き、実行はそれに実行を足し、書くまで共有は読み (と実行) の書き込み時の複製 @kani(view_accesses_follow_the_measured_table) @test(sake::guests filemap::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn prot(self) -> Prot {
-        match self {
-            ViewKind::NoAccess => Prot::NONE,
-            ViewKind::Read => Prot::READ,
-            ViewKind::Write => Prot::READ_WRITE,
-            ViewKind::ExecuteRead => Prot::READ_EXECUTE,
-            ViewKind::ExecuteWrite => Prot::READ_WRITE_EXECUTE,
-            ViewKind::Copy => Prot::READ.copy_on_write(),
-            ViewKind::ExecuteCopy => Prot::READ_EXECUTE.copy_on_write(),
-        }
-    }
-}
+pub use sake_kernel32_core::sync::{SectionKey, SectionProtect, ViewKind};
 
 pub mod table;
 pub(in crate::win) use self::table::{Mappings, release};

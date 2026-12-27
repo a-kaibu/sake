@@ -693,6 +693,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiphqe"
+about = "高品質の双一次と双三次を絵の端に接する元の範囲で使う"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiphqp"
 about = "高品質の補間と双三次を絵の一部を元の範囲にして使う"
 golden = true
@@ -701,6 +707,12 @@ codepage = 1252
 [[guest]]
 name = "gdiphqa"
 about = "高品質の補間と双三次を折り返し指定と使う"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipht"
+about = "高品質の補間と双三次を移動と拡大の変換の下で使う"
 golden = true
 codepage = 1252
 
@@ -1439,6 +1451,12 @@ exports = ["/export:dynamic_forward=KERNEL32.GetLastError"]
 [[guest]]
 name = "mmtimer"
 about = "マルチメディアの時計のゲスト (`guest/mmtimer.c`)。"
+golden = true
+timed = true
+
+[[guest]]
+name = "mmevent"
+about = "イベントで知らせる timeSetEvent と、手続きを待つ timeKillEvent のゲスト (`guest/mmevent.c`)。"
 golden = true
 timed = true
 
@@ -2359,6 +2377,11 @@ golden = true
 [[guest]]
 name = "lsapolicy"
 about = "LSA のポリシーを開いて閉じるゲスト (`guest/lsapolicy.c`、7-Zip)。"
+golden = true
+
+[[guest]]
+name = "lsaquery"
+about = "LSA で方針の情報・権利・名前と SID を引くゲスト (`guest/lsaquery.c`)。"
 golden = true
 
 [[guest]]
@@ -4208,6 +4231,25 @@ about = "書体の列挙 EnumFontsA を同じ引数の EnumFontFamiliesA と日�
 exit = 42
 
 [[guest]]
+name = "fontenumw"
+about = "英語版の Windows の W の書体の列挙のゲスト (`guest/fontenumw.c`、Notepad++)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "fontenumwrest"
+about = "英語版の Windows の W の書体の列挙の後の半分 (`guest/fontenumwrest.c`、Notepad++)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64fontenumw"
+about = "x64 の W の書体の列挙のゲスト (`guest/x64fontenumw.c`、Notepad++)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "widefont"
 about = "W の書体の関数 (EnumFontFamiliesExW・CreateFontW・GetOutlineTextMetricsW・TextOutW・GetCharABCWidthsFloatW・GetTextExtentPoint32W) を日本語版 Windows (932) と比べるゲスト (`guest/widefont.c`、体験版 47d8)。"
 exit = 42
@@ -5315,6 +5357,18 @@ codepage = 1252
 [[guest]]
 name = "rebar6"
 about = "コモンコントロール版 6 の ReBarWindow32 の作成と帯のゲスト (`guest/rebar6.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "statusbar"
+about = "コモンコントロール版 5.82 の状態の帯のゲスト (`guest/statusbar.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "statusbar6"
+about = "コモンコントロール版 6 の状態の帯のゲスト (`guest/statusbar6.c`、7-Zip File Manager)。"
 golden = true
 codepage = 1252
 
@@ -6497,6 +6551,13 @@ exit = 42
 [[guest]]
 name = "glyphdense"
 about = "GetGlyphOutlineW の形を高さ 17 と太字の高さ 18 の CP932 の全ての字で確かめるゲスト (`guest/glyphdense.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "fontcell"
+about = "正の lfHeight の機械のフォントの GetTextMetricsW (`guest/fontcell.c`)。引数は固定の高さなので、性質試験は作らない。"
 golden = true
 codepage = 1252
 behaviors = "none"
@@ -8007,6 +8068,13 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "dlglist"
+about = "ダイアログのテンプレートの SysListView32 を作るゲスト (`guest/dlglist.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "listimages"
 about = "SysListView32 の像のリストと拡張の様式と行の寸法を問うゲスト (`guest/listimages.c`)。"
 golden = true
@@ -8700,6 +8768,11 @@ exit = 42
 [[guest]]
 name = "d2dwic"
 about = "WIC の絵の源から Direct2D のビットマップを作る答えと、呼ばれる源の方法と画素のゲスト (`guest/d2dwic.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dwictarget"
+about = "WIC のビットマップへの Direct2D の描画先の答えと、画素がビットマップに現れる時のゲスト (`guest/d2dwictarget.c`)。"
 golden = true
 
 [[guest]]
@@ -10126,6 +10199,12 @@ machine = "x64"
 [[guest]]
 name = "x64lsapolicy"
 about = "x64 の LsaOpenPolicy のゲスト (`guest/x64lsapolicy.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64lsaquery"
+about = "x64 の LSA の問い合わせのゲスト (`guest/x64lsaquery.c`)。"
 golden = true
 machine = "x64"
 
@@ -14085,6 +14164,20 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "userask"
+about = "状態を尋ねる user32 の関数の答えを読むゲスト (`guest/userask.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64userask"
+about = "userask を x64 で動かすゲスト (`guest/x64userask.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "mdiproc"
 about = "MDI の無いウィンドウでの DefFrameProc と DefMDIChildProc を読むゲスト (`guest/mdiproc.c`)。"
 golden = true
@@ -14305,6 +14398,18 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2builtin"
+about = "GLSL の組み込み関数を確かめるゲスト (`guest/gl2builtin.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2define"
+about = "GLSL の前処理の指令を確かめるゲスト (`guest/gl2define.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2blit"
 about = "OpenGL の読むフレームバッファーと描くフレームバッファーの区別と glBlitFramebuffer を確かめるゲスト (`guest/gl2blit.c`)。"
 golden = true
@@ -14462,5 +14567,35 @@ exit = 42
 [[guest]]
 name = "dnsrecords"
 about = "dnsapi: レコードの比較・複写・組の切り離しと名前の確かめのゲスト (`guest/dnsrecords.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wininethandles"
+about = "InternetOpen から HttpQueryInfo・InternetSetOption までの答えとエラー (通信はしない)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wininethandles2"
+about = "HttpAddRequestHeaders の置き換え・つなぎ・区切りと要求の行"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wininethandles3"
+about = "要求の URL、利用者と合言葉、UTF-16 の文字列"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wininethandles4"
+about = "ハンドルの種類の違いの誤り、時間切れの引き継ぎ"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wininethandles5"
+about = "URL の道と相手の名前の 1 バイトごとの形"
 golden = true
 codepage = 1252

@@ -22,6 +22,8 @@ struct Held {
     /// 入力の焦点を得たとき見えていて、入力文脈の状態の窓を開いた (開いていなければ、WM_IME_SETCONTEXT の既定の処理は得たときも
     /// 失ったときも知らせない。ウィンドウが自分で処理して既定の処理に渡さなくても開く、guest/input.golden)。
     ime_status_open: bool,
+    /// WM_SIZE と WM_MOVE をまだ送っていない (Windows 実機: 重なるウィンドウは作成で送らず、見せるときに送る)。
+    size_pending: bool,
     /// WM_ACTIVATE (WA_INACTIVE) が届いた回数。前面に結び付いた資源 (DirectInput の DISCL_FOREGROUND の取得) は、覚えた数と
     /// 比べて前面を失ったことを知る。Windows 実機 guest/dinputfg.golden: 前面が別のスレッドのウィンドウへ移っても、この
     /// メッセージが届くまでは失わない。
@@ -36,6 +38,23 @@ struct Held {
 pub struct WindowMarks(BTreeMap<Hwnd, Held>);
 
 impl WindowMarks {
+    /// WM_SIZE と WM_MOVE をまだ送っていないか。
+    ///
+    /// # 契約
+    /// - 後: 置いた真偽 (置いていなければ偽) @test(the_marks_follow_the_window_records)
+    #[must_use]
+    pub fn size_pending(&self, hwnd: Hwnd) -> bool {
+        self.held(hwnd).size_pending
+    }
+
+    /// WM_SIZE と WM_MOVE をまだ送っていないかを置く。
+    ///
+    /// # 契約
+    /// - 後: `hwnd` のこの印だけが `pending` になる @test(the_marks_follow_the_window_records)
+    pub fn set_size_pending(&mut self, hwnd: Hwnd, pending: bool) {
+        self.change(hwnd, |held| held.size_pending = pending);
+    }
+
     /// `hwnd` の印 (覚えが無ければ既定)。
     ///
     /// # 契約

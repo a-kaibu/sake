@@ -111,6 +111,7 @@ impl User {
             windows: super::seat::WindowTable::default(),
             bars: sake_user32_core::windowmenu::WindowMenus::default(),
             roles: super::roles::Roles::default(),
+            paints: sake_user32_core::paints::Paints::default(),
             props: sake_user32_core::props::WindowProps::default(),
             raw_inputs: BTreeMap::new(),
             queues: super::Queues::default(),

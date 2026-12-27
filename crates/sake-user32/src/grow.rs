@@ -5,6 +5,7 @@
 
 use sake_geom::{Point, Size};
 use super::Window;
+use sake_user32_core::paints::Paint;
 use sake::run::Screen;
 use sake_gdi32::regions::{Mode, combine_scanline};
 use sake_gdi32::surface::{Area, Region};
@@ -21,15 +22,15 @@ fn exposed(update: &Region, before: (u32, u32), now: (u32, u32)) -> Region {
     combine_scanline(all.areas(), &area(now), Mode::And)
 }
 
-/// ウィンドウ `window` のクライアントが、前の大きさ `before` から今の大きさへ広がったことを更新の領域へ写す。
+/// ウィンドウのクライアント `client` が、前の大きさ `before` から今の大きさへ広がったことを描き直しの状態 `paint` へ写す。
 ///
 /// # 契約
 /// - 後: 広がった所を更新の領域に足して消去を求める @test(sake::guests fullwin::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Window, (u32, u32)))]
-pub(crate) fn grown(window: &mut Window, before: (u32, u32)) {
-    let now = window.client().size();
-    window.update.replace(exposed(&window.update, before, now));
-    window.erase = true;
+#[flux_rs::spec(fn(&mut Paint, Rect, (u32, u32)))]
+pub(crate) fn grown(paint: &mut Paint, client: Rect, before: (u32, u32)) {
+    let now = client.size();
+    paint.update.replace(exposed(&paint.update, before, now));
+    paint.erase = true;
 }
 
 /// 長方形の領域の矩形。
@@ -82,9 +83,9 @@ pub(crate) enum Repaint {
 /// # 契約
 /// - 後: 枠の見える点と、クライアントの更新の領域の見える点。ウィンドウの長方形の全体になれば `Whole` (guest/drawbar.golden の bar) @test(sake::guests fullwin::the_default_host_matches_windows) @test(sake::guests drawbar::the_default_host_matches_windows)
 #[must_use]
-pub(crate) fn repaint(window: &Window, screen: Screen) -> Repaint {
+pub(crate) fn repaint(window: &Window, paint: &Paint, screen: Screen) -> Repaint {
     let screen = super::desktop::desktop_rect(screen);
-    let update = window.update.offset(Point { x: i64::from(window.client().left), y: i64::from(window.client().top) });
+    let update = paint.update.offset(Point { x: i64::from(window.client().left), y: i64::from(window.client().top) });
     let shown = combine_scanline(update.areas(), &[area(screen)], Mode::And);
     let region = combine_scanline(shown.areas(), frame_on_screen(window.window, window.client(), screen).areas(), Mode::Or);
     if region.areas() == [area(window.window)] { Repaint::Whole } else { Repaint::Part(region) }
