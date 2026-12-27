@@ -108,7 +108,7 @@ fn deliver(ctx: &mut Ctx<'_, '_, Comctl32>, delivery: Delivery, after: Option<u3
         }
     }
     let record = ctx.dll_mut().subclassed.get_mut(&hwnd).ok_or(sake::win::state("手続きを重ねた記録が無い"))?;
-    let mut args = vec![Arg::Value(hwnd.0), Arg::Value(message), Arg::Value(wparam), last];
+    let mut args = sake_user32::theme::widened(message, vec![Arg::Value(hwnd.0), Arg::Value(message), Arg::Value(wparam), last]);
     let target = if let Some(link) = record.chain.older(after) {
         args.extend([Arg::Value(link.id), Arg::Value(link.data)]);
         record.running.push(link.serial);

@@ -14,6 +14,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::{Hwnd, Role, User};
 
+use crate::queue::KeyboardFocus;
 use super::{API, Done, ISC_SHOWUIALL, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS, run};
 
 /// スレッドのキーボードのフォーカス。
@@ -41,6 +42,16 @@ impl Focus {
     #[flux_rs::spec(fn(&mut Self) -> Option<Hwnd>)]
     pub const fn take(&mut self) -> Option<Hwnd> {
         self.0.take()
+    }
+}
+
+impl KeyboardFocus for Focus {
+    fn hwnd(self) -> Option<Hwnd> {
+        self.0
+    }
+
+    fn leave(&mut self) {
+        self.0 = None;
     }
 }
 

@@ -190,6 +190,6 @@ pub(in crate::shading) fn word(at: usize) -> u32 {
 ///
 /// # 契約
 /// - 後: 位置から幅の分だけ 1 で、32 ビットを超える分は無い @test(a_field_mask_covers_its_bits)
-pub(in crate::shading) fn field_mask(width: u32, offset: u32) -> u32 {
+pub(in crate::shading) const fn field_mask(width: u32, offset: u32) -> u32 {
     1_u32.wrapping_shl(width).wrapping_sub(1).wrapping_shl(offset)
 }

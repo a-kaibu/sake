@@ -178,8 +178,8 @@ proptest! {
 
     #[test]
     fn a_field_mask_covers_its_bits(width: u32, offset: u32) {
-        let (width, offset) = (width % 32, offset % 32);
-        let bits = (0..32).filter(|at| *at >= offset && *at < offset + width).fold(0_u32, |made, at| made | 1 << at);
-        prop_assert_eq!(field_mask(width + 32, offset + 64), bits);
+        let (low, high) = (offset & 31, (offset & 31).saturating_add(width & 31));
+        let bits = (0..32_u32).filter(|at| (low..high).contains(at)).fold(0_u32, |made, at| made | 1_u32.wrapping_shl(at));
+        prop_assert_eq!(field_mask(width | 32, offset | 64), bits);
     }
 }
