@@ -2,6 +2,8 @@
 //!
 //! 答えは Windows 実機 (guest/uspshape.golden、guest/uspmarks.golden) で測った。計算は sake-usp10-core。
 
+use sake_num::{Absent, OrAbsent as _};
+use sake_usp10_core::places::{offsets_len, script_of};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -17,7 +19,7 @@ use sake_usp10_core::shape::{Glyphs, Letter, glyph_of, takes, unshaped_mark, wan
 use super::Usp10;
 use super::cache::{Held, cached_font, glyph_sides};
 use super::justify::GlyphCount;
-use super::memory::{read_units, store_bytes, write_steps, write_units, write_words};
+use super::memory::{read_unit, read_units, store_bytes, write_steps, write_units, write_words};
 use super::script::{E_INVALIDARG, S_OK, SCRIPT_BITS};
 use crate::usp10::cases::Usp10Case;
 
@@ -66,7 +68,7 @@ pub(super) struct Shaped {
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, u32) -> Result<u16, End>)]
 pub(super) fn analysis_of(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, at: u32) -> Result<u16, End> {
-    let word = read_units(ctx, api, at, 1)?.first().copied().unwrap_or(0);
+    let word = read_unit(ctx, api, at)?;
     if word & !(SCRIPT_BITS | NO_GLYPH_INDEX) != 0 {
         return Err(unsupported(api, Usp10Case::OtherAnalysis));
     }
@@ -91,7 +93,7 @@ pub(super) fn shaped(ctx: &Ctx<'_, '_, Usp10>, api: &'static str, font: &Font, u
             }
         }
     }
-    let blank = gdi.shaping_glyph(api, font, 0x20)?.unwrap_or(0);
+    let blank = gdi.shaping_glyph(api, font, 0x20)?.absent(Absent::NotFound, 0);
     let mut found = Shaped::default();
     for &unit in units {
         let kind = kind_of(unit).ok_or(unsupported(api, Usp10Case::UnmeasuredCharacter))?;
@@ -265,12 +267,12 @@ fn script_place(
     } else {
         spaced(ctx, API, &font, &glyphs)?
     };
-    store_bytes(ctx, API, offsets.get(), &vec![0; glyphs.len().saturating_mul(8)])?;
+    store_bytes(ctx, API, offsets.get(), &vec![0; offsets_len(glyphs.len())])?;
     write_steps(ctx, API, out.get(), &found.steps)?;
     let Some(measured) = found.sides else {
         return ctx.fail(WinError::SUCCESS, E_PENDING);
     };
-    if word & NO_GLYPH_INDEX == 0 && !placeable(word & SCRIPT_BITS, &visible) {
+    if word & NO_GLYPH_INDEX == 0 && !placeable(script_of(word), &visible) {
         return ctx.fail(WinError::SUCCESS, E_FAIL);
     }
     if sides.get() != 0 {
