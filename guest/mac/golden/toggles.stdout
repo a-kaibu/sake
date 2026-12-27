@@ -1,0 +1,15 @@
+field selectable off: editable 0 selectable 0 bezeled 1
+then editable on: editable 1 selectable 1 bezeled 1
+then editable off: editable 0 selectable 0 bezeled 1
+then selectable on: editable 0 selectable 1 bezeled 1
+both on, editable off: editable 0 selectable 1 bezeled 1
+label editable on: editable 1 selectable 1 bezeled 0
+label bezeled on: editable 1 selectable 1 bezeled 1
+button without action value [1]
+clicked again value [0]
+in the action value [1]
+after the action value [1]
+in the action value [0]
+after the second action value [0]
+in the action value [1]
+titled button after the action value [1]

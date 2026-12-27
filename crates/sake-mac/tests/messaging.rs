@@ -139,6 +139,12 @@ mod messaging {
         assert_eq!(execute("appkit", false), recorded("appkit"));
     }
 
+    /// 欄の打てる・選べるの切り替えと、ボタンを押すたびに入れ替わる値。
+    #[test]
+    fn setters_and_clicks_answer_as_on_macos() {
+        assert_eq!(execute("toggles", false), recorded("toggles"));
+    }
+
     /// 下の部品を持つ部品の解放は、名前を付けて止まる。
     #[test]
     fn a_view_with_subviews_is_not_deallocated() {
@@ -158,7 +164,7 @@ mod messaging {
         assert!(tree.contains("HELLO") && tree.contains("Upper"), "{tree}");
         agent.press(&button("Quit"));
         assert_eq!(agent.wait(), Progress::Over(End::Exited(0)));
-        assert_eq!(agent.host.stdout(), b"converted [HELLO]\n");
+        assert_eq!(agent.host.stdout(), b"window made 8\nconverted [HELLO]\n");
     }
 
     /// 起動の後に送るものの無い `run` は、名前を付けて止まる。

@@ -10,7 +10,7 @@ use super::needs;
 use sake::end::End;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
-use sake_dwrite_core::gdi::{Cell, Grid, Hinting, Letter, advance, line};
+use sake_dwrite_core::gdi::{Cell, Design, Grid, Hinting, Letter, advance, line};
 use sake_gdi32::text::sysface::{Face, FontFile};
 
 /// 一つの書体と大きさの、GDI に合わせた寸法の元。
@@ -72,7 +72,7 @@ impl<'a> Fit<'a> {
     /// - 後: [`line`] の画素の数を単位の長さにした値 @test(sake::guests dwgdilay::the_default_host_matches_windows)
     pub(super) fn rise(&self, api: &'static str, [ascent, descent]: [u16; 2]) -> Result<Rise, End> {
         let table = self.file.table(self.index, *b"VDMX");
-        let (above, below) = line(table, [ascent, descent], self.face.upm, self.grid).ok_or(unsupported(api, DwriteCase::BrokenFontFile))?;
+        let (above, below) = line(table, Design { ascent, descent, upm: self.face.upm }, self.grid).ok_or(unsupported(api, DwriteCase::BrokenFontFile))?;
         Ok(Rise { ascent: self.grid.dips(above), descent: self.grid.dips(below) })
     }
 }

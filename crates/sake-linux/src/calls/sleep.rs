@@ -43,11 +43,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         // (時刻を指す待ちも、今からの長さにする。続ける呼び出しは、始めに決めた時刻まで)
         let length = if flags & UNTIL == 0 {
             asked
-        } else if clock == 0 || clock == 11 {
-            let wall = since_1970(self.host.wall());
-            asked.saturating_sub(wall.seconds.saturating_mul(SECOND).saturating_add(wall.nanos))
         } else {
-            asked.saturating_sub(self.host.now().nanos())
+            self.ahead(asked, clock == 0 || clock == 11)
         };
         let now = self.host.now().nanos();
         let until = self.deadline(Some(length.min(u64::MAX.saturating_sub(now)))).ok_or(state("待ち終える時刻"))?;
@@ -57,5 +54,16 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Failure::Waits(Waits { case: Case::EndlessPoll, done: 0, until: Some(until), input: false, opened: None }));
         }
         Ok(0)
+    }
+
+    /// 時計が `asked` ナノ秒になるまでの長さ (過ぎていれば 0)。`realtime` なら実時間の時計、偽なら起動からの時計。
+    pub(super) fn ahead(&mut self, asked: u64, realtime: bool) -> u64 {
+        let now = if realtime {
+            let wall = since_1970(self.host.wall());
+            wall.seconds.saturating_mul(SECOND).saturating_add(wall.nanos)
+        } else {
+            self.host.now().nanos()
+        };
+        asked.saturating_sub(now)
     }
 }

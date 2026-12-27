@@ -4,8 +4,9 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_mem::guest::len64;
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
-use sake_linux_core::futex::{self, Operation};
-use sake_linux_core::time::SECOND;
+use sake_linux_core::futex::{self, Deadline, Key, Operation, Order, Scope, Waiter, Waiters, Wake};
+use sake_linux_core::time::span;
+use kome::ProcessId;
 use sake_guestmem::region::Region;
 
 use crate::calls::time::Shape;
@@ -13,8 +14,23 @@ use crate::calls::{Outcome, SIGNAL_QUEUE, Service, TRANSFER_LIMIT, transfer};
 use crate::end::{Case, End, Signal, state};
 use crate::errno::Errno;
 use crate::input::Input;
-use crate::mman::Failure;
+use crate::mman::{Failure, Waits};
 use crate::thread::NAME;
+
+/// 全てのプロセスの futex の待ちの列と、起こす順。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Futexes {
+    pub(crate) waiters: Waiters<ProcessId>,
+    pub(crate) order: Order,
+}
+
+impl Futexes {
+    /// 誰も待っていない列。起こす順は `order`。
+    #[must_use]
+    pub fn new(order: Order) -> Futexes {
+        Futexes { waiters: Waiters::default(), order }
+    }
+}
 
 /// 一度に作る乱数の長さ。
 /// 一番大きい権限の番号 (CAP_CHECKPOINT_RESTORE)。
@@ -101,27 +117,28 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         Ok(len64(done))
     }
 
-    /// futex(2)。一つのプロセスのスレッドは一つで、待ちの列には誰も並ばない。
+    /// futex(2)。待つ呼び出しは列に並び、起こされるか、期限が過ぎるか、シグナルが中断するまで進まない ([`Waits`])。
     ///
     /// # 契約
     /// - 拒む: 無い命令は ENOSYS、印の 0、4 の倍数でない番地、誤った期限は EINVAL、触れられない番地と期限は EFAULT、
-    ///   値が違う待ちは EAGAIN。眠る待ちと、待ちの列の付け替え、優先度を渡す鍵は扱わない使い方
-    /// - 後: 起こす命令は、起こした数の 0 @test(processes_behave_like_linux)
-    /// - 変える: self.memory
-    /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
+    ///   値が違う待ちは EAGAIN、期限が過ぎれば ETIMEDOUT。待ちの列の付け替えと、優先度を渡す鍵は扱わない使い方
+    /// - 後: 待つ命令は起こされれば 0、起こす命令は起こした数 @test(processes_behave_like_linux)
+    /// - 変える: self.memory, self.futexes, self.host
+    /// - 失敗: 変えうる self.memory, self.futexes — スタックを伸ばした後で断る
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64, u32, u32, u64, u32, Shape) -> Result<u64, Failure>)]
     pub(super) fn futex(&mut self, at: u64, op: u32, value: u32, timeout: u64, bitset: u32, shape: Shape) -> Result<u64, Failure> {
         let operation = futex::operation(op, bitset)?;
-        if operation == Operation::Wait
-            && let Some(bytes) = self.given(timeout, shape.size(self.abi))?
-        {
-            let (seconds, nanos) = shape.pair(self.abi, &bytes);
-            if seconds < 0 || nanos >= SECOND {
-                return Err(Errno::Invalid.into());
-            }
+        let who = self.thread.identity().process;
+        // (続きの呼び出しは、列に並んだ後。番地も値も読み直さない)
+        if let Some(waits) = self.resumed {
+            return self.parked(who, waits);
         }
+        let asked = match operation {
+            Operation::Wait { .. } => self.asked_time(timeout, shape)?,
+            Operation::Wake { .. } | Operation::Other => None,
+        };
         if !at.is_multiple_of(4) {
             return Err(Errno::Invalid.into());
         }
@@ -129,20 +146,83 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::BadAddress.into());
         }
         match operation {
-            Operation::Wake { private: true } => Ok(0),
-            Operation::Wake { private: false } | Operation::Wait => {
-                let mut word = [0; 4];
-                if self.memory.copy_in(at, &mut word)? < word.len() {
-                    return Err(Errno::BadAddress.into());
+            Operation::Wake { private: true, bitset } => Ok(self.wake(Key { scope: Scope::Private(self.space), address: at }, Wake { wanted: value, bitset })),
+            Operation::Wake { private: false, bitset } => {
+                self.word(at)?;
+                Ok(self.wake(self.shared_key(at), Wake { wanted: value, bitset }))
+            }
+            Operation::Wait { private, bitset, deadline } => {
+                if self.word(at)? != value {
+                    return Err(Errno::Again.into());
                 }
-                match operation {
-                    Operation::Wake { .. } => Ok(0),
-                    Operation::Wait | Operation::Other if u32::from_le_bytes(word) != value => Err(Errno::Again.into()),
-                    Operation::Wait | Operation::Other => Err(Failure::Unsupported(Case::Futex)),
+                let length = asked.map(|asked| match deadline {
+                    Deadline::Length => asked,
+                    Deadline::Monotonic => self.ahead(asked, false),
+                    Deadline::Realtime => self.ahead(asked, true),
+                });
+                let now = self.host.now().nanos();
+                let until = match length {
+                    Some(length) => self.deadline(Some(length.min(u64::MAX.saturating_sub(now)))),
+                    None => None,
+                };
+                if let Some(until) = until {
+                    if until.nanos() <= now {
+                        return Err(Errno::TimedOut.into());
+                    }
+                    // (起こすプロセスが無ければ、期限まで眠るだけ)
+                    if !self.others {
+                        self.host.sleep_until(until);
+                        return Err(Errno::TimedOut.into());
+                    }
                 }
+                let key = if private { Key { scope: Scope::Private(self.space), address: at } } else { self.shared_key(at) };
+                self.futexes.waiters.wait(key, Waiter { who, bitset });
+                Err(Failure::Waits(Waits { case: Case::EndlessFutex, done: 0, until, input: false, opened: None }))
             }
             Operation::Other => Err(Failure::Unsupported(Case::Futex)),
         }
+    }
+
+    /// 期限の欄 `at` の時間のナノ秒の数。番地が 0 なら `None`。読めなければ EFAULT、正しくない時間なら EINVAL。
+    fn asked_time(&mut self, at: u64, shape: Shape) -> Result<Option<u64>, Failure> {
+        let Some(bytes) = self.given(at, shape.size(self.abi))? else { return Ok(None) };
+        Ok(Some(span(shape.pair(self.abi, &bytes))?))
+    }
+
+    /// 列に並んだ `who` の呼び出しの続き。
+    fn parked(&mut self, who: u32, waits: Waits) -> Result<u64, Failure> {
+        if !self.futexes.waiters.holds(who) {
+            return Ok(0);
+        }
+        if waits.until.is_some_and(|until| self.host.now() >= until) {
+            self.futexes.waiters.leave(who);
+            return Err(Errno::TimedOut.into());
+        }
+        Err(Failure::Waits(waits))
+    }
+
+    /// `at` の 4 バイトの語。
+    fn word(&mut self, at: u64) -> Result<u32, Failure> {
+        let mut word = [0; 4];
+        if self.memory.copy_in(at, &mut word)? < word.len() {
+            return Err(Errno::BadAddress.into());
+        }
+        Ok(u32::from_le_bytes(word))
+    }
+
+    /// 旗の無い命令の `at` の列の鍵。
+    fn shared_key(&self, at: u64) -> Key<ProcessId> {
+        let scope = match self.memory.layout.shared_at(at) {
+            Some(mapping) => Scope::Object { maker: mapping.maker, number: mapping.number },
+            None => Scope::Space(self.space),
+        };
+        Key { scope, address: at }
+    }
+
+    /// `key` の列の待ち手を起こし、起こした数を返す。
+    fn wake(&mut self, key: Key<ProcessId>, wake: Wake) -> u64 {
+        let Futexes { waiters, order } = &mut *self.futexes;
+        waiters.wake(key, wake, order).into()
     }
 
     /// getrlimit(2)。`most` は `long` の欄で表す最大。

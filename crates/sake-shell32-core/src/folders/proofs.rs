@@ -1,8 +1,7 @@
 //! 特別なフォルダーの番号と、尋ねた後の最後のエラーの性質。Windows 実機との照合は guest/folderw.c・guest/oncefolder*.c・guest/oncepairs.c・
 //! guest/oncemarks.c の縦断試験。
 
-use super::{Asked, EVERY, Folder, Lookups, PERSONAL, PROFILE, Shown};
-use sake::win::error::WinError;
+use super::{Asked, EVERY, Folder, Lookups, PERSONAL, PROFILE, Shown, Told};
 
 /// フォルダーのどれか: LocalLow か、番号のあるもの。
 fn any_folder() -> Folder {
@@ -42,14 +41,14 @@ fn shell32_folder_errors() {
         _ => Asked::Default,
     };
     let error = lookups.after(folder, asked);
-    assert!((asked == Asked::Create) == (error == WinError::ALREADY_EXISTS));
+    assert!((asked == Asked::Create) == (error == Told::AlreadyExists));
     assert!(lookups.0 & before.0 == before.0 && lookups.0 & !EVERY == 0);
     let learned = lookups.0 & !before.0;
     assert!(asked != Asked::Default || learned & !PERSONAL == 0);
     assert!(asked != Asked::Current || learned & !(own | PERSONAL) == 0);
     let mut again = lookups;
-    assert!(again.after(folder, Asked::Current) == if asked == Asked::Default && lookups.0 & own == 0 { WinError::SUCCESS } else { WinError::NO_TOKEN });
-    assert!(again.after(folder, Asked::Current) == WinError::NO_TOKEN);
+    assert!(again.after(folder, Asked::Current) == if asked == Asked::Default && lookups.0 & own == 0 { Told::Success } else { Told::NoToken });
+    assert!(again.after(folder, Asked::Current) == Told::NoToken);
     let shown = match kani::any::<u8>() {
         0 => Shown::Icon,
         1 => Shown::EmptyName,
@@ -62,7 +61,7 @@ fn shell32_folder_errors() {
     if folder == Folder::Documents && before == Lookups::default() && asked == Asked::Current {
         let other = any_folder();
         let mut fresh = lookups;
-        let expected = if other.group() == PERSONAL { WinError::NO_TOKEN } else { WinError::SUCCESS };
+        let expected = if other.group() == PERSONAL { Told::NoToken } else { Told::Success };
         assert!(fresh.after(other, Asked::Current) == expected);
     }
 }

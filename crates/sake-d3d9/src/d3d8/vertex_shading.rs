@@ -3,7 +3,7 @@
 //! 入力は宣言の場所から流れを読み、命令の実行と出力の形は `sake_d3d9_core` に任せる。
 
 use super::draw::{Stream, numbered_stream, read};
-use super::shading::{Declaration, Element, Fault, parse_declaration, parse_vertex_code};
+use sake_d3d9_core::d3d8::shading::{Declaration, Element, Fault, parse_declaration, parse_vertex_code};
 use super::state::Key;
 use super::process::{store, words};
 use super::{D3d8, INVALIDCALL};
@@ -41,7 +41,7 @@ struct Feed {
 fn program(d3d: &D3d8, api: &'static str, this: u32, handle: u32) -> Result<(Declaration, Program), End> {
     let refused = || unsupported(api, D3d8Case::DrawShader);
     let shader = d3d.device(api, this)?.vertex_shaders.get(&handle).filter(|shader| !shader.function.is_empty()).ok_or_else(refused)?;
-    let accepted = |fault: Fault| unsupported(api, if let Fault::Unmeasured(case) = fault { case } else { D3d8Case::ShaderToken });
+    let accepted = |_: Fault| unsupported(api, D3d8Case::ShaderToken);
     let declaration = parse_declaration(&shader.declaration).map_err(accepted)?;
     let program = parse_vertex_code(&shader.function, declaration.inputs).map_err(accepted)?;
     Ok((declaration, program))

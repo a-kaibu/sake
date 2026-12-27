@@ -5,6 +5,7 @@
 
 use sake_save::Save;
 
+use super::exif::{self, Plan};
 use super::jpeg::Jpeg;
 use super::scan::chunk;
 use super::{Answer, Ask};
@@ -14,6 +15,14 @@ mod tests;
 
 /// 読み直しの失敗 (WINCODEC_ERR_BADIMAGE)。
 const BAD_IMAGE: u32 = 0x8898_2f60;
+/// APP1 の印。
+const APP1: u8 = 0xe1;
+/// Exif の APP1 の中身の始まり。
+const EXIF: &[u8] = b"Exif\0\0";
+/// XMP の APP1 の中身の始まり。
+const XMP: &[u8] = b"http://ns.adobe.com/";
+/// TIFF の中身の、塊の印からの位置。
+const TIFF: u64 = 10;
 /// COM の印。
 const COMMENT: u8 = 0xfe;
 /// APP0 の印。
@@ -75,6 +84,9 @@ struct Segment {
     /// この塊の読み手がまとめて読む、後の ICC の塊 (ファイルの順)。
     #[save(7, absent = Vec::new())]
     later: Vec<Later>,
+    /// Exif の APP1 の塊なら、TIFF の中身を読む順。
+    #[save(8, absent = None)]
+    exif: Option<Plan>,
 }
 
 impl Segment {
@@ -101,11 +113,11 @@ impl Segment {
     /// COM の塊か。
     ///
     /// # 契約
-    /// - 後: JFIF でも中身を知らない APPn でもなければ真 @test(sake_windowscodecs_core::incoming::markers::tests::a_segment_that_straddles_a_read_is_passed_at_its_length)
+    /// - 後: JFIF でも Exif でも中身を知らない APPn でもなければ真 @test(sake_windowscodecs_core::incoming::markers::tests::a_segment_that_straddles_a_read_is_passed_at_its_length)
     ///
     /// 篩型で絞らない: 塊はどれでも
     const fn commented(&self) -> bool {
-        self.jfif.is_none() && !self.unknown
+        self.jfif.is_none() && !self.unknown && self.exif.is_none()
     }
 
     /// 読み越えた直後の読みの `index` 番目の呼び出し。`saved` は読みの前の流れの位置。尽きれば `None`。
@@ -141,6 +153,9 @@ impl Segment {
         if self.unknown {
             return self.whole_piece(index);
         }
+        if let Some(plan) = &self.exif {
+            return self.exif_piece(plan, index);
+        }
         let head = self.len.saturating_add(2).min(FIRST);
         match (self.jfif, index) {
             (_, 0) | (None, 2) => read(2, 2),
@@ -153,6 +168,27 @@ impl Segment {
             },
             (None, 3) => read(4, self.len.saturating_sub(2)),
             (Some(_) | None, _) => Piece::End,
+        }
+    }
+
+    /// Exif の塊の `index` 番目の項目。長さの語、先頭の 33 バイトまで、`Exif` の印の順に読み、後は TIFF の中身を `plan` の順に読む。
+    /// TIFF の中身が無ければ、四つ目は読まない項目。
+    ///
+    /// # 契約
+    /// - 後: Windows の読む順の項目 @test(sake_windowscodecs_core::incoming::markers::tests::an_exif_segment_is_read_by_its_plan) @test(sake::guests wicjpgexif::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番はどの値でも (尽きれば `End`)
+    fn exif_piece(&self, plan: &Plan, index: u32) -> Piece {
+        let read = |offset, len| Piece::Read(vec![Stretch { at: self.at.saturating_add(offset), len }]);
+        match index {
+            0 => read(2, 2),
+            1 => read(0, self.len.saturating_add(2).min(FIRST)),
+            2 => read(4, 6),
+            3 if plan.reads.is_empty() => Piece::Empty,
+            _ => match usize::try_from(index.saturating_sub(3)).ok().and_then(|at| plan.reads.get(at)) {
+                Some(part) => read(TIFF.saturating_add(u64::from(part.at)), part.len),
+                None => Piece::End,
+            },
         }
     }
 
@@ -220,22 +256,26 @@ enum Piece {
 
 /// APPn の塊の読み手。測っていない読み方なら `None`。APP0 の JFIF は JFIF の読み手、中身を知らない塊は共通の読み手。
 ///
-/// APP2 と APP14 の塊と、Photoshop でない APP13 の塊は、中身を知らない塊と同じ項目を読む。Photoshop の APP13・APP1 の
-/// Exif と XMP の塊は測っていない。二つ以上の ICC の APP2 は [`segments`] が拒む。
+/// APP2 と APP14 の塊と、Photoshop でない APP13 の塊は、中身を知らない塊と同じ項目を読む。APP1 の Exif の塊は TIFF の
+/// 読み手。Photoshop の APP13 と APP1 の XMP の塊は測っていない。二つ以上の ICC の APP2 は [`segments`] が拒む。
 ///
 /// # 契約
 /// - 拒む: 上の塊と、短い JFIF は `None` @test(sake_windowscodecs_core::incoming::markers::tests::other_segments_are_not_measured)
-/// - 後: JFIF か中身を知らない塊 @test(sake_windowscodecs_core::incoming::markers::tests::unknown_segments_are_read_whole) @test(sake::guests wicjpgload::the_default_host_matches_windows)
+/// - 後: JFIF か Exif か中身を知らない塊 @test(sake_windowscodecs_core::incoming::markers::tests::an_exif_segment_is_read_by_its_plan) @test(sake_windowscodecs_core::incoming::markers::tests::unknown_segments_are_read_whole) @test(sake::guests wicjpgload::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 中身はどのバイト列でも (拒む)
 fn application(marker: u8, body: &[u8], at: u64, len: u32) -> Option<Segment> {
-    let unknown = Segment { at, len, jfif: None, unknown: true, probe: None, profile: false, later: Vec::new() };
+    let unknown = Segment { at, len, jfif: None, unknown: true, probe: None, profile: false, later: Vec::new(), exif: None };
     match marker {
         APP0 if body.starts_with(b"JFIF\0") => {
             let &[_, _, _, _, _, _, _, _, _, _, _, _, wide, high] = body.first_chunk()?;
             Some(Segment { jfif: Some((wide, high)), unknown: false, ..unknown })
         }
-        0xe1 if body.starts_with(b"Exif\0") || body.starts_with(b"http://ns.adobe.com/") => None,
+        APP1 if body.starts_with(XMP) || body == b"Exif\0" => None,
+        APP1 if body.starts_with(EXIF) => {
+            let plan = exif::plan(body.get(EXIF.len()..)?)?;
+            Some(Segment { exif: Some(plan), unknown: false, ..unknown })
+        }
         APP2 => Some(Segment { probe: Some(Probe::App2), profile: body.starts_with(PROFILE), ..unknown }),
         APP13 if body.starts_with(b"Photoshop ") => None,
         APP13 => Some(Segment { probe: Some(Probe::App13), ..unknown }),
@@ -297,7 +337,7 @@ fn segments(head: &[u8]) -> Option<Listed> {
         let place = u64::try_from(at).ok()?;
         match marker {
             0xda => return Some(Listed { segments: found, end: u64::try_from(end).ok()?, adobe, grouped: grouped(&profiles)? }),
-            COMMENT if len > 2 => found.push(Segment { at: place, len, jfif: None, unknown: false, probe: None, profile: false, later: Vec::new() }),
+            COMMENT if len > 2 => found.push(Segment { at: place, len, jfif: None, unknown: false, probe: None, profile: false, later: Vec::new(), exif: None }),
             COMMENT => return None,
             0xe0..=0xef => {
                 let body = head.get(at.checked_add(4)?..end)?;
@@ -516,7 +556,10 @@ impl Markers {
                 self.piece = self.piece.saturating_add(1);
                 match self.current() {
                     Some((_, Piece::Read(_) | Piece::Empty)) => self.ask(Step::Placed, Ask::Here),
-                    Some((_, Piece::End)) => self.ask(Step::Left, Ask::Back { at: self.saved }),
+                    Some((_, Piece::End)) => match self.open().and_then(|segment| segment.exif.as_ref()).and_then(|plan| plan.failure) {
+                        Some(result) => self.abandon(result, 1),
+                        None => self.ask(Step::Left, Ask::Back { at: self.saved }),
+                    },
                     None => Marked::Unmeasured,
                 }
             }

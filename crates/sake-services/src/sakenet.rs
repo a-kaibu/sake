@@ -24,8 +24,14 @@ pub struct Sakenet {
 }
 
 impl Sakenet {
-    /// 止まっているスレッドの全ての鈴。
-    pub(crate) fn bells(&self) -> Vec<Bell> {
+    /// 通信の表。機械の外との通信を運ぶ呼ぶ側が使う。
+    pub const fn wire(&mut self) -> &mut Machine<(ProcessId, SocketKey)> {
+        &mut self.machine
+    }
+
+    /// 止まっているスレッドの全ての鈴。表を変えたら鳴らす。
+    #[must_use]
+    pub fn bells(&self) -> Vec<Bell> {
         self.blocked.iter().map(|(&(process, _), &object)| Bell { process, object }).collect()
     }
 

@@ -13,9 +13,11 @@ use sake_linux::input::Input;
 
 mod resolver;
 mod talk;
+mod windows;
 
 pub(crate) use resolver::{Alias, resolver};
 pub(crate) use talk::source_address;
+pub(crate) use windows::Outside;
 
 /// 返事を待つ長さ (Linux の `tcp_syn_retries` の 6 回分)。
 const CONNECTING: Duration = Duration::from_secs(127);

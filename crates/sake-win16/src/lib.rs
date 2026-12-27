@@ -3,6 +3,7 @@
 //! | モジュール | 中身 |
 //! | --- | --- |
 //! | [`api`] | Windows 3.1 のシステムの DLL の API の番号と名前 |
+//! | [`far`] | far ポインターとスタックの計算 |
 //! | [`fixup`] | 再配置の書き込み |
 //! | [`global`] | 大域ヒープの塊の大きさとハンドル |
 //! | [`heap`] | 局所ヒープの塊とハンドル |
@@ -22,6 +23,7 @@ extern crate flux_core;
 pub mod api;
 mod cursor;
 pub mod dialog;
+pub mod far;
 pub mod fixup;
 pub mod global;
 pub mod heap;

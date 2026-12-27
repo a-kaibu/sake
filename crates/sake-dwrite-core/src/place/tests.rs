@@ -1,6 +1,6 @@
 //! 行の位置の試験。期待する値は Windows 実機 (guest/dwlines.golden・dwspacing.golden) の出力から写した。
 
-use super::{Across, Depth, Pitch, Rise, Room, bounds, left_of, parts, rows, top_of};
+use super::{Across, Depth, Pitch, Rise, Room, bounds, left_of, parts, rows, spaced, top_of};
 use proptest::prelude::*;
 
 /// guest/dwspacing.golden の、MS ゴシックの大きさ 16 の行の間隔。
@@ -110,5 +110,16 @@ proptest! {
         let rise = Rise::standing([f32::from(width), f32::from(height), f32::from(baseline), 0.0]);
         prop_assert_eq!(rise.ascent.to_bits(), f32::from(baseline).to_bits());
         prop_assert_eq!((rise.ascent + rise.descent).to_bits(), f32::from(height).to_bits());
+    }
+
+    #[test]
+    fn the_default_spacing_keeps_the_rise_of_the_face(ascent in 0.0_f32..1000.0, descent in 0.0_f32..1000.0, height in 0.0_f32..1000.0) {
+        let row = spaced(Rise { ascent, descent }, Pitch { method: 0, height, baseline: height, leading: 0.5 });
+        prop_assert_eq!([row.height, row.baseline, row.before, row.after].map(f32::to_bits), [ascent + descent, ascent, 0.0, 0.0].map(f32::to_bits));
+    }
+
+    #[test]
+    fn a_near_alignment_is_at_the_top(height in 0.0_f32..1000.0, side in 0.0_f32..1000.0) {
+        prop_assert_eq!(top_of(height, side, 0).to_bits(), 0.0_f32.to_bits());
     }
 }
