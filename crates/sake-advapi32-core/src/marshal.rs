@@ -165,6 +165,49 @@ impl Credential {
     }
 }
 
+/// CERT_CREDENTIAL_INFO の大きさ (cbSize と SHA-1 の値)。
+pub const CERT_SIZE: u32 = 24;
+
+impl Credential {
+    /// 資格情報の構造体 (CERT_CREDENTIAL_INFO など) の先頭の欄の大きさと、後ろに続くバイト。
+    fn parts(&self) -> (usize, Vec<u8>) {
+        let wide = |user: &[u16]| user.iter().copied().chain([0]).flat_map(u16::to_le_bytes).collect();
+        match self {
+            Self::Cert(hash) => (4, hash.to_vec()),
+            Self::UsernameTarget(user) | Self::PackedUsername(user) => (4, wide(user)),
+            Self::BinaryBlob(bytes) | Self::SystemBlob(bytes) => (8, bytes.clone()),
+        }
+    }
+
+    /// 構造体全体の大きさ。
+    ///
+    /// # 契約
+    /// - 後: [`Credential::stored`] の長さ @test(a_stored_credential_points_at_its_own_bytes)
+    #[must_use]
+    pub fn stored_length(&self) -> usize {
+        let (head, body) = self.parts();
+        head.saturating_add(body.len())
+    }
+
+    /// 番地 `at` に置く構造体。欄の後に中身が続き、番地の欄はその中身を指す。
+    ///
+    /// # 契約
+    /// - 拒む: 長さが 32 ビットを超えれば `None`
+    /// - 後: 証明書は大きさと値、利用者の名前は名前の番地と名前、バイトの並びは大きさと番地と中身 @test(a_stored_credential_points_at_its_own_bytes) @test(sake::guests credmarshal::the_default_host_matches_windows)
+    #[must_use]
+    pub fn stored(&self, at: u32) -> Option<Vec<u8>> {
+        let (head, body) = self.parts();
+        let inner = at.wrapping_add(u32::try_from(head).ok()?);
+        let mut bytes = match self {
+            Self::Cert(_) => CERT_SIZE.to_le_bytes().to_vec(),
+            Self::UsernameTarget(_) | Self::PackedUsername(_) => inner.to_le_bytes().to_vec(),
+            Self::BinaryBlob(blob) | Self::SystemBlob(blob) => [u32::try_from(blob.len()).ok()?.to_le_bytes(), inner.to_le_bytes()].concat(),
+        };
+        bytes.extend(body);
+        Some(bytes)
+    }
+}
+
 /// CredGetSessionTypes の答えの項目の数。これより後の項目は 0。
 const TYPES: u32 = 7;
 /// CRED_PERSIST_ENTERPRISE。
@@ -172,10 +215,14 @@ const ENTERPRISE: u8 = 3;
 /// CredGetSessionTypes の答えを一度に書く項目の数。
 const AT_ONCE: u32 = 1024;
 
-/// CredGetSessionTypes の答えの、番号 `first` の項目から書くバイト。
+/// ゲストの配列の先頭の番地。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Array(pub u32);
+
+/// CredGetSessionTypes の答えの、ひと区切りの書くバイト。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Persists {
-    /// 配列の先頭からのバイトの位置。
+    /// 書く番地。
     pub at: u32,
     /// 項目 (32 ビット) の並び。
     pub bytes: Vec<u8>,
@@ -185,12 +232,12 @@ pub struct Persists {
 ///
 /// # 契約
 /// - 後: 種類 0 と 7 以上は 0、1 から 6 は CRED_PERSIST_ENTERPRISE @test(session_types_cover_the_count) @test(sake::guests credmarshal::the_default_host_matches_windows)
-pub fn session_types(count: u32) -> impl Iterator<Item = Persists> {
+pub fn session_types(count: u32, Array(into): Array) -> impl Iterator<Item = Persists> {
     (0..count.div_ceil(AT_ONCE)).map(move |chunk| {
         let first = chunk.saturating_mul(AT_ONCE);
         let end = count.min(first.saturating_add(AT_ONCE));
         let bytes = (first..end).flat_map(|kind| [if kind > 0 && kind < TYPES { ENTERPRISE } else { 0 }, 0, 0, 0]).collect();
-        Persists { at: first.wrapping_mul(4), bytes }
+        Persists { at: into.wrapping_add(first.wrapping_mul(4)), bytes }
     })
 }
 

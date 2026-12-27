@@ -1,5 +1,6 @@
 //! bcrypt と ncrypt が、ゲストの鍵の引数を読み、答えを書くもの。
 
+use sake_advapi32_core::random::Stream;
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::Reply;
@@ -147,10 +148,9 @@ pub(crate) fn room(out: Va, length: Capacity) -> Option<usize> {
     if out.get() == 0 { None } else { Some(host_len(length.0)) }
 }
 
-/// 番号 `first` から `taken` 個使った乱数の列の、次の 32 バイトの種と、使った後の個数。
-pub(crate) fn seed(refusal: Refusal, first: u64, taken: &mut u64) -> Result<[u8; 32], End> {
-    let (bytes, more) = crate::crypt::random_bytes(32, first.wrapping_add(*taken));
-    let Ok(seed) = <[u8; 32]>::try_from(bytes) else { return Err(refusal.end()) };
-    *taken = taken.wrapping_add(more);
-    Ok(seed)
+/// 並び `stream` の次の種を取り、使った数 `used` を進める。
+pub(crate) fn seed(stream: Stream, used: &mut u64) -> [u8; 32] {
+    let seed = stream.seed(*used);
+    *used = seed.used;
+    seed.bytes
 }

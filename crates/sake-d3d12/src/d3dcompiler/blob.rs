@@ -40,7 +40,7 @@ pub(super) struct Blob {
 /// - 後: 新しい ID3DBlob の番地と、中身の先頭 (中身は書いていない) @test(sake::guests d3dparts::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ブロックを取った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, u32) -> Result<Option<(u32, u32)>, End>)]
-pub(super) fn create(ctx: &mut Ctx<'_, '_, D3dcompiler>, size: u32) -> Result<Option<(u32, u32)>, End> {
+pub(crate) fn create(ctx: &mut Ctx<'_, '_, D3dcompiler>, size: u32) -> Result<Option<(u32, u32)>, End> {
     let Some(data) = ctx.heap_alloc(size)? else { return Ok(None) };
     let addr = ctx.com_object(&vtables::ID3DBLOB)?;
     ctx.dll_mut().blobs.counted_insert(addr, Blob { data, size });
