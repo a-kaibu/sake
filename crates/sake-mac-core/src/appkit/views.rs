@@ -18,6 +18,8 @@ pub enum Kind {
         caret: Caret,
         /// 打てるか、選べるかと見た目。
         style: Style,
+        /// 決めたフォントと文字の色。
+        ink: Ink,
     },
     /// 押しボタン。
     Button {
@@ -147,6 +149,15 @@ impl Style {
     pub const fn with_selectable(self, on: bool) -> Self {
         Self { editable: self.editable && on, kept: on, ..self }
     }
+}
+
+/// 欄に決めたフォントと文字の色のオブジェクト。`None` は作ったときのもの。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Ink {
+    /// `setFont:`。
+    pub font: Option<u64>,
+    /// `setTextColor:`。
+    pub color: Option<u64>,
 }
 
 /// ボタンに設定した相手とセレクタ。0 は設定していない。
@@ -449,7 +460,7 @@ impl Screen {
         let found = self.views.keys().copied().find(|at| self.views.get(at).is_some_and(|view| view.serial == serial));
         let view = found.and_then(|at| self.views.get_mut(&at)).ok_or(Refused::NotEditable)?;
         match &mut view.kind {
-            Kind::Field { value, caret, style: Style { editable: true, .. } } => {
+            Kind::Field { value, caret, style: Style { editable: true, .. }, .. } => {
                 (*caret, *value) = (Caret::after_setting(units), units.to_vec());
                 Ok(())
             }
