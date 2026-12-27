@@ -3,9 +3,8 @@
 //! 実機 (guest/d3d8init.golden・d3d8lock.golden): Lock は範囲も旗も重ねた Lock も確かめず、いつも先頭から `offset` バイト先の番地を書く。
 //! Unlock はいつも D3D_OK。
 
-use sake_d3d9_core::d3d8::address::Past;
-use sake_save::Save;
-use sake::win::args::{ComObject, D3dFormat, D3dPool, DataLength, Flags, Offset};
+pub(super) use sake_d3d9_core::d3d8::buffer::Buffer;
+use sake::win::args::{ComObject, D3dFormat, D3dPool, DataLength, Flags};
 use super::image::{POOL_MANAGED, POOL_SYSTEMMEM, put_words};
 use super::object::{Kind, new_object};
 use sake_d3d9_core::d3d8::texture::USAGE_DYNAMIC;
@@ -16,29 +15,12 @@ use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use sake_raster::fixed3d::fvf_stride;
 
-/// D3DFMT_VERTEXDATA。
-const VERTEXDATA: u32 = 100;
 /// D3DFMT_INDEX16。
 const INDEX16: u32 = 101;
 /// D3DFMT_INDEX32。
 const INDEX32: u32 = 102;
 /// バッファの受ける使い道 (D3DUSAGE_WRITEONLY から D3DUSAGE_DYNAMIC まで)。
 const USAGES: u32 = 0x3F8;
-
-/// 頂点か番号のバッファの状態。
-#[derive(Debug, Save)]
-pub(super) struct Buffer {
-    /// 使い道 (D3DUSAGE_*)。
-    pub(super) usage: u32,
-    /// 置き場所 (D3DPOOL)。
-    pub(super) pool: u32,
-    /// バイト数。
-    pub(super) length: u32,
-    /// 頂点の形 (D3DFVF_*) か、番号の形式 (D3DFORMAT)。
-    pub(super) form: u32,
-    /// 中身の先頭。
-    pub(super) base: Va,
-}
 
 /// 使い道 `usage` と置き場所 `pool` のバッファを作れるか。
 ///
@@ -97,57 +79,4 @@ pub(super) fn create_index_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, length, us
     };
     let asked = Buffer { usage: usage.0, pool: pool.0, length: length.0, form: format.0, base: Va::new(0) };
     create(ctx, API, this.0, asked, least, Kind::Indices, out.get())
-}
-
-/// IDirect3DVertexBuffer8::Lock — 番号のバッファも同じ。
-///
-/// # 契約
-/// - 拒む: バッファでないか、書けない出力先なら `End`
-/// - 後: 先頭から `offset` バイト先の番地を書いて D3D_OK @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Offset, DataLength, Va, Flags)) -> Result<Reply, End>)]
-pub(super) fn lock_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, offset, _size, out, _flags): (ComObject, Offset, DataLength, Va, Flags)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DVertexBuffer8::Lock";
-    let base = ctx.dll().buffer(API, this.0)?.base;
-    put_words(ctx, API, out.get(), &[Past { base: base.get(), skip: offset.0 }.wrapped()])?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DVertexBuffer8::Unlock — 番号のバッファも同じ。
-///
-/// # 契約
-/// - 拒む: バッファでなければ `End`
-/// - 後: D3D_OK (Lock していなくても) @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn unlock_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DVertexBuffer8::Unlock";
-    ctx.dll().buffer(API, this.0)?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DVertexBuffer8::GetDesc。
-///
-/// # 契約
-/// - 拒む: バッファでないか、書けない出力先なら `End`
-/// - 後: D3DVERTEXBUFFER_DESC (形式 D3DFMT_VERTEXDATA、種類 6、使い道、置き場所、バイト数、頂点の形) を書いて D3D_OK @test(sake::guests d3d8init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn vertex_buffer_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DVertexBuffer8::GetDesc";
-    let buffer = ctx.dll().buffer(API, this.0)?;
-    let desc = [VERTEXDATA, 6, buffer.usage, buffer.pool, buffer.length, buffer.form];
-    put_words(ctx, API, out.get(), &desc)?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DIndexBuffer8::GetDesc。
-///
-/// # 契約
-/// - 拒む: バッファでないか、書けない出力先なら `End`
-/// - 後: D3DINDEXBUFFER_DESC (形式、種類 7、使い道、置き場所、バイト数) を書いて D3D_OK @test(sake::guests d3d8init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn index_buffer_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DIndexBuffer8::GetDesc";
-    let buffer = ctx.dll().buffer(API, this.0)?;
-    let desc = [buffer.form, 7, buffer.usage, buffer.pool, buffer.length];
-    put_words(ctx, API, out.get(), &desc)?;
-    Ok(Reply::Return(D3D_OK))
 }

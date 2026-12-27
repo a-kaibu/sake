@@ -86,8 +86,8 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         Ok(held) => held,
         Err(status) => return Ok(status.reply()),
     };
-    let (plane, busy, loaded, resized) = match sheet::held_sheet(ctx, api, image)? {
-        Ok(sheet) => (sheet.plane, sheet.loan.map(|_| sheet.busy), sheet.source.is_some(), sheet.resized),
+    let (plane, busy, loaded, resized, colors) = match sheet::held_sheet(ctx, api, image)? {
+        Ok(sheet) => (sheet.plane, sheet.loan.map(|_| sheet.busy), sheet.source.is_some(), sheet.resized, if sheet.plane.format.indexed() { sheet.palette.colors.clone() } else { Vec::new() }),
         Err(status) => return Ok(status.reply()),
     };
     let (width, height) = match size {
@@ -165,9 +165,11 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         HQ_BICUBIC if plain && wrap.and_then(Wrap::outside).is_none() => Sampling::Stretched(Kernel::Cubic),
         _ => return Err(unsupported(api, GdiplusCase::ImageSampling)),
     };
-    if !matches!(plane.format, PixelFormat::Argb32 | PixelFormat::Pargb32 | PixelFormat::Rgb32 | PixelFormat::Rgb24 | PixelFormat::Rgb565 | PixelFormat::Argb1555) {
+    if !matches!(plane.format, PixelFormat::Argb32 | PixelFormat::Pargb32 | PixelFormat::Rgb32 | PixelFormat::Rgb24 | PixelFormat::Rgb565 | PixelFormat::Argb1555 | PixelFormat::Index1 | PixelFormat::Index4 | PixelFormat::Index8) {
         return Err(unsupported(api, GdiplusCase::ImageSource));
     }
+    // 番号の色の絵に色の変え方を指定した形は測っていない。
+    if plane.format.indexed() && adjust.is_some() { return Err(unsupported(api, GdiplusCase::ImageSource)); }
     // 最近傍の折り返しで元の範囲の外の行に出る形は、元の範囲が絵の全体のときだけ測れた規則に合う。
     let folds = adjust.is_some_and(|adjust| adjust.wrap().is_some());
     if folds && sampling == Sampling::Nearest && !whole && spans.is_some_and(|(_, down)| down.strays()) {
@@ -190,7 +192,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         let area = tilted.reach(canvas.size);
         (Laying::Tilted { tilted: Box::new(tilted), width: canvas.size.width }, area)
     };
-    let ink = Ink::Image(Placed { plane, laying, sampling, adjust: adjust.map(Box::new) });
+    let ink = Ink::Image(Placed { plane, colors, laying, sampling, adjust: adjust.map(Box::new) });
     Ok(match cover_ink(ctx, api, &canvas, &ink, area)? {
         Ok(status) => status.reply(),
         Err(raised) => raised,
