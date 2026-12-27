@@ -11862,6 +11862,11 @@ about = "テクスチャを貼った形と画像を、霧・光・座標の作�
 golden = true
 
 [[guest]]
+name = "gltexdrop"
+about = "アルファの無い色で置き換えながら混ぜるかアルファを検査する形を確かめるゲスト (`guest/gltexdrop.c`)。"
+golden = true
+
+[[guest]]
 name = "gltexline"
 about = "テクスチャを貼った線と画像の霧を確かめるゲスト (`guest/gltexline.c`)。"
 golden = true
