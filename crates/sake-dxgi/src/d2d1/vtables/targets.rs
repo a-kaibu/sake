@@ -7,8 +7,8 @@ use crate::d2d1::bitmap::{copy_from_bitmap, copy_from_memory, copy_from_render_t
 use crate::d2d1::brush::{create_gradient_stop_collection, create_linear_gradient_brush, create_solid_color_brush, get_color, get_color_interpolation_gamma, get_end_point, get_extend_mode, get_gradient_stop_collection, get_gradient_stop_count, get_gradient_stops, get_opacity, get_start_point, get_transform as brush_get_transform, set_color, set_end_point, set_opacity, set_start_point, set_transform as brush_set_transform};
 use crate::d2d1::context::{create_device_context, get_device, get_primitive_blend, get_rendering_controls, get_target, get_unit_mode, set_primitive_blend, set_unit_mode};
 use crate::d2d1::device::{clear_resources, get_maximum_texture_memory, set_maximum_texture_memory};
-use crate::d2d1::draw::{clear, draw_bitmap, fill_ellipse, fill_geometry, fill_rectangle, pop_axis_aligned_clip, push_axis_aligned_clip};
-use crate::d2d1::drawn::{draw_ellipse, draw_geometry, draw_rectangle};
+use crate::d2d1::draw::{clear, draw_bitmap, fill_ellipse, fill_geometry, fill_rectangle, fill_rounded_rectangle, pop_axis_aligned_clip, push_axis_aligned_clip};
+use crate::d2d1::drawn::{draw_ellipse, draw_geometry, draw_line, draw_rectangle, draw_rounded_rectangle};
 use crate::d2d1::factory::get_factory;
 use crate::d2d1::object::{add_ref, query_interface, release};
 use crate::d2d1::state::{get_antialias_mode, get_dpi as state_get_dpi, get_maximum_bitmap_size, get_pixel_format as state_get_pixel_format, get_pixel_size as state_get_pixel_size, get_size as state_get_size, get_tags, get_text_antialias_mode, get_text_rendering_params as state_get_text_rendering_params, set_text_rendering_params, get_transform as state_get_transform, is_supported, restore_drawing_state, save_drawing_state, set_antialias_mode, set_dpi, set_tags, set_text_antialias_mode, set_transform as state_set_transform};
@@ -37,11 +37,11 @@ pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateCompatibleRenderTarget", create_compatible_render_target)),
         Slot::Missing("ID2D1HwndRenderTarget::CreateLayer"),
         Slot::Missing("ID2D1HwndRenderTarget::CreateMesh"),
-        Slot::Missing("ID2D1HwndRenderTarget::DrawLine"),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawLine", draw_line)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawRectangle", draw_rectangle)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::FillRectangle", fill_rectangle)),
-        Slot::Missing("ID2D1HwndRenderTarget::DrawRoundedRectangle"),
-        Slot::Missing("ID2D1HwndRenderTarget::FillRoundedRectangle"),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawRoundedRectangle", draw_rounded_rectangle)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::FillRoundedRectangle", fill_rounded_rectangle)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawEllipse", draw_ellipse)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::FillEllipse", fill_ellipse)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawGeometry", draw_geometry)),
@@ -105,11 +105,11 @@ pub static ID2D1BITMAPRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateCompatibleRenderTarget", create_compatible_render_target)),
         Slot::Missing("ID2D1BitmapRenderTarget::CreateLayer"),
         Slot::Missing("ID2D1BitmapRenderTarget::CreateMesh"),
-        Slot::Missing("ID2D1BitmapRenderTarget::DrawLine"),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawLine", draw_line)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawRectangle", draw_rectangle)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::FillRectangle", fill_rectangle)),
-        Slot::Missing("ID2D1BitmapRenderTarget::DrawRoundedRectangle"),
-        Slot::Missing("ID2D1BitmapRenderTarget::FillRoundedRectangle"),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawRoundedRectangle", draw_rounded_rectangle)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::FillRoundedRectangle", fill_rounded_rectangle)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawEllipse", draw_ellipse)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::FillEllipse", fill_ellipse)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawGeometry", draw_geometry)),
@@ -250,11 +250,11 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateCompatibleRenderTarget", create_compatible_render_target)),
         Slot::Missing("ID2D1DeviceContext::CreateLayer"),
         Slot::Missing("ID2D1DeviceContext::CreateMesh"),
-        Slot::Missing("ID2D1DeviceContext::DrawLine"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawLine", draw_line)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawRectangle", draw_rectangle)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::FillRectangle", fill_rectangle)),
-        Slot::Missing("ID2D1DeviceContext::DrawRoundedRectangle"),
-        Slot::Missing("ID2D1DeviceContext::FillRoundedRectangle"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawRoundedRectangle", draw_rounded_rectangle)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::FillRoundedRectangle", fill_rounded_rectangle)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawEllipse", draw_ellipse)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::FillEllipse", fill_ellipse)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawGeometry", draw_geometry)),

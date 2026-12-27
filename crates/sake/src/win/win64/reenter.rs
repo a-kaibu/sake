@@ -2,6 +2,7 @@
 //!
 //! 続き ([`crate::win::callback::Then`]) は 32 ビットの手続きと同じものを使う。手続きは、止まっている x64 のコードのスタックの下で動く。
 
+use sake_kernel32_core::memory::regions::Region;
 use kome::ThreadId;
 use sake_cpu::exec::MemFault;
 use sake_win64::call::{Entry, entry_frame};
@@ -49,7 +50,7 @@ impl Windows {
         }
         match self.target_at(target) {
             Some(gate) => matches!(gate, GateTarget::Wide(_)),
-            None => !self.core.modules.iter().any(|module| !module.wide && target.wrapping_sub(module.base) < module.size),
+            None => !self.core.modules.iter().any(|module| !module.wide && Region { base: module.base, len: module.size }.contains(target)),
         }
     }
 

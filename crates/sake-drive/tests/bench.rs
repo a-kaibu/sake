@@ -1,0 +1,98 @@
+//! ベンチの台本の駆動 (`sake_drive::bench::Driver`): `BENCH-WAIT` の行から、masu のベンチと同じ時刻と位置の
+//! クリックを作る。行はどこで区切って届いても同じクリックになる。
+
+#[cfg(test)]
+mod bench {
+    use kome::Instant;
+    use proptest::prelude::*;
+    use sake_drive::bench::Driver;
+    use sake_host::{Button, Frame, InputEvent, Shown};
+
+    fn frame(left: i32, top: i32) -> Frame {
+        Frame { window: 1, left, top, width: 1280, height: 720, at: Instant::from_nanos(0), shown: Shown::Pixels(Vec::new()) }
+    }
+
+    fn at(ms: u64) -> Instant {
+        Instant::from_nanos(ms.saturating_mul(1_000_000))
+    }
+
+    fn click(x: i32, y: i32, press: u64) -> Vec<(Instant, InputEvent)> {
+        vec![
+            (at(press), InputEvent::Move { x, y }),
+            (at(press), InputEvent::Button { button: Button::Left, down: true }),
+            (at(press.saturating_add(50)), InputEvent::Button { button: Button::Left, down: false }),
+        ]
+    }
+
+    #[test]
+    fn a_wait_line_clicks_after_its_delay_at_the_client_point() {
+        let mut driver = Driver::default();
+        driver.frame(&frame(8, 31));
+        driver.write(at(1000), b"BENCH-STATE title 1\r\nBENCH-WAIT 1 click\r\n");
+        driver.write(at(2000), b"BENCH-WAIT 2 choice\n");
+        driver.write(at(3000), b"BENCH-WAIT 3 idle\n");
+        driver.write(at(4000), b"BENCH-WAIT x click\nBENCH-WAITING 4\nBENCH 5\n");
+        let mut want = click(648, 631, 1100);
+        want.extend(click(648, 461, 2100));
+        want.extend(click(648, 631, 6000));
+        let got: Vec<_> = driver.pending().iter().cloned().collect();
+        assert_eq!(got, want);
+        assert_eq!(driver.next_input(), Some(at(1100)));
+        assert_eq!(driver.input(at(1099)), None);
+        assert_eq!(driver.input(at(1100)), Some(InputEvent::Move { x: 648, y: 631 }));
+    }
+
+    proptest! {
+        #[test]
+        fn any_split_of_the_output_gives_the_same_clicks(cuts in proptest::collection::vec(0usize..200, 0..12), noise in "[ -~]{0,40}") {
+            let text = format!("{noise}\nBENCH-WAIT 7 click\r\n{noise}BENCH-WAIT 8\nBENCH-WAIT 9 choice\n");
+            let mut whole = Driver::default();
+            whole.write(at(10), text.as_bytes());
+            let mut cuts: Vec<usize> = cuts.into_iter().map(|cut| cut.min(text.len())).collect();
+            cuts.sort_unstable();
+            let mut split = Driver::default();
+            let mut from = 0;
+            for cut in cuts.into_iter().chain([text.len()]) {
+                split.write(at(10), &text.as_bytes()[from..cut]);
+                from = cut;
+            }
+            prop_assert_eq!(split.pending(), whole.pending());
+            prop_assert!(whole.pending().len() >= 6);
+        }
+
+        /// どの行が続いても、届いた時刻までのクリックだけを積んだ順に渡し、終わりの行を読むまで終わらない。
+        #[test]
+        fn clicks_come_out_in_their_order(lines in proptest::collection::vec((0u64..5000, any::<bool>()), 0..8), (left, top) in (-500i32..500, -500i32..500), step in 1u64..700) {
+            let mut driver = Driver::default();
+            driver.frame(&frame(left, top));
+            for (ms, idle) in &lines {
+                driver.write(at(*ms), if *idle { b"BENCH-WAIT 1 idle\n" } else { b"BENCH-WAIT 1 click\n" });
+            }
+            prop_assert!(!driver.ended());
+            let due: Vec<_> = driver.pending().iter().cloned().collect();
+            prop_assert_eq!(due.len(), lines.len().saturating_mul(3));
+            prop_assert!(due.is_sorted_by_key(|(at, _)| *at));
+            let (mut now, mut got) = (0u64, Vec::new());
+            while let Some(next) = driver.next_input() {
+                while let Some(event) = driver.input(at(now)) {
+                    got.push(event);
+                }
+                prop_assert!(driver.next_input().is_none_or(|next| next > at(now)));
+                prop_assert!(next.nanos() <= 9_000_000_000);
+                now = now.saturating_add(step);
+            }
+            prop_assert_eq!(got, due.into_iter().map(|(_, event)| event).collect::<Vec<_>>());
+            driver.write(at(now), b"BENCH-END\n");
+            prop_assert!(driver.ended());
+        }
+    }
+
+    #[test]
+    fn only_a_whole_end_line_ends_the_program() {
+        let mut driver = Driver::default();
+        driver.write(at(1), b"BENCH-ENDING\nBENCH-END");
+        assert!(!driver.ended());
+        driver.write(at(2), b"\r\n");
+        assert!(driver.ended());
+    }
+}

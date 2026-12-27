@@ -18,11 +18,15 @@ use sake::win::api::{TRUE, unsupported};
 use sake::win::args::{Hwnd, Lparam, MessageNumber, Wparam};
 use sake::win::ctx::Ctx;
 use sake_user32_core::listview::{self as model, Change, Plan, Target, Wanted};
+use sake_user32_core::listview::keys::{self, Follow, Held, Key, Listing, Phase, Pressed};
+use sake::host::Vk;
 use crate::User;
 use crate::cases::User32Case;
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
 use super::super::child::WM_PARENTNOTIFY;
-use super::super::control::WM_SETFONT;
+use super::super::control::{WM_GETDLGCODE, WM_SETFONT};
+use super::super::input::{WM_KEYDOWN, WM_KEYUP};
+use super::super::input::api::WM_CHAR;
 use super::super::derived::WM_QUERYUISTATE;
 use super::super::defproc::{NF_QUERY, NFR_ANSI, WM_NOTIFY, WM_NOTIFYFORMAT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a, WM_SHOWWINDOW};
 use super::super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
@@ -49,6 +53,8 @@ const LVM_GETITEMSTATE: u32 = 0x102C;
 const LVM_GETITEMTEXTA: u32 = 0x102D;
 const LVM_SETITEMTEXTA: u32 = 0x102E;
 const LVM_GETSELECTEDCOUNT: u32 = 0x1032;
+const LVM_GETSELECTIONMARK: u32 = 0x1042;
+const LVM_SETSELECTIONMARK: u32 = 0x1043;
 
 /// LVN_* (ANSI の知らせの番号)。
 const LVN_ITEMCHANGING: u32 = 0xFFFF_FF9C;
@@ -57,6 +63,18 @@ const LVN_INSERTITEM: u32 = 0xFFFF_FF9A;
 const LVN_DELETEITEM: u32 = 0xFFFF_FF99;
 const LVN_DELETEALLITEMS: u32 = 0xFFFF_FF98;
 const LVN_GETDISPINFOA: u32 = 0xFFFF_FF6A;
+const LVN_KEYDOWN: u32 = 0xFFFF_FF65;
+const LVN_ITEMACTIVATE: u32 = 0xFFFF_FF8E;
+const NM_RETURN: u32 = 0xFFFF_FFFC;
+/// LVKF_*。
+const LVKF_CONTROL: u32 = 0x0002;
+const LVKF_SHIFT: u32 = 0x0004;
+/// DLGC_WANTARROWS と DLGC_WANTCHARS。
+const DLGC_WANTS: u32 = 0x0081;
+/// 仮想キー。
+const VK_RETURN: u32 = 0x0D;
+const VK_PRIOR: u32 = 0x21;
+const VK_NEXT: u32 = 0x22;
 
 /// LVIF_*。
 const LVIF_TEXT: u32 = 0x0001;
@@ -124,6 +142,9 @@ pub struct ListView {
     /// WM_SETFONT で覚えたフォント (0 は既定のフォント)。
     #[save(6)]
     font: u32,
+    /// 選びの起点。
+    #[save(7, absent = None)]
+    mark: Option<u32>,
 }
 
 impl ListView {
@@ -196,6 +217,15 @@ pub enum Note {
     /// LVN_DELETEALLITEMS。
     #[save(6)]
     DeletingAll,
+    /// LVN_KEYDOWN。
+    #[save(7)]
+    Key(#[save(1)] u32),
+    /// NM_RETURN。
+    #[save(8)]
+    Return,
+    /// LVN_ITEMACTIVATE。
+    #[save(9)]
+    Activate(#[save(1)] Held),
 }
 
 /// 親に文字を問う NMLVDISPINFO の中身。
@@ -289,6 +319,36 @@ pub enum Act {
     /// 項目を足した後の LVN_INSERTITEM。
     #[save(11)]
     Inserted(#[save(1)] u32),
+    /// LVN_KEYDOWN の答えを受けた。親が 0 を返せばキーの動きをする。
+    #[save(12)]
+    Pressed {
+        #[save(1)]
+        vk: u32,
+        #[save(2)]
+        held: Held,
+    },
+    /// 選んだ項目の選びを全て外す。
+    #[save(13)]
+    Clear,
+    /// フォーカスを外す CHANGING を送る。
+    #[save(14)]
+    Release {
+        #[save(1)]
+        item: u32,
+        #[save(2)]
+        then: Follow,
+    },
+    /// その答えを受けた。
+    #[save(15)]
+    Unfocus {
+        #[save(1)]
+        change: Change,
+        #[save(2)]
+        then: Follow,
+    },
+    /// フォーカスを手放した後の動き。
+    #[save(16)]
+    Follow(#[save(1)] Follow),
 }
 
 /// CreateWindowExA で作る SysListView32。
@@ -335,6 +395,23 @@ pub(crate) fn note_bytes(user: &User, hwnd: Hwnd, note: Note) -> Result<Vec<u8>,
     let Some(Inherited::List(list)) = user.inherited.get(&hwnd) else {
         return Err(unsupported(API, User32Case::DerivedControlState));
     };
+    match note {
+        Note::Key(vk) => {
+            // NMLVKEYDOWN は詰めた形で、仮想キー (2 バイト) の後の flags は 0。
+            let mut block = le_bytes(&[hwnd.0, list.id, LVN_KEYDOWN]);
+            block.extend(vk.to_le_bytes().into_iter().take(2));
+            block.extend_from_slice(&[0; 4]);
+            return Ok(block);
+        }
+        Note::Return => return Ok(le_bytes(&[hwnd.0, list.id, NM_RETURN])),
+        Note::Activate(held) => {
+            // 実機の uNewState・uOldState・lParam は定まらない値で、ここでは 0。ptAction はキーなら (-1, -1)。
+            let focused = model::next(&list.states(), None, model::FOCUSED).absent(Absent::NotFound, NONE);
+            let flags = if held.control { LVKF_CONTROL } else { 0 } | if held.shift { LVKF_SHIFT } else { 0 };
+            return Ok(le_bytes(&[hwnd.0, list.id, LVN_ITEMACTIVATE, focused, 0, 0, 0, 0, NONE, NONE, 0, flags]));
+        }
+        Note::Changing(_) | Note::Changed { .. } | Note::Edited { .. } | Note::Inserted(_) | Note::Deleting(_) | Note::DeletingAll => {}
+    }
     let param = |item| list.row(item).map(|row| row.param).ok_or(sake::win::state("知らせる項目が無い"));
     let (code, item, new, old, changed, param) = match note {
         Note::Changing(change) => {
@@ -346,6 +423,7 @@ pub(crate) fn note_bytes(user: &User, hwnd: Hwnd, note: Note) -> Result<Vec<u8>,
         Note::Inserted(item) => (LVN_INSERTITEM, item, 0, 0, 0, 0),
         Note::Deleting(item) => (LVN_DELETEITEM, item, 0, 0, 0, param(item)?),
         Note::DeletingAll => (LVN_DELETEALLITEMS, NONE, 0, 0, 0, 0),
+        Note::Key(_) | Note::Return | Note::Activate(_) => return Err(sake::win::state("キーの知らせは NMLISTVIEW でない")),
     };
     Ok(le_bytes(&[hwnd.0, list.id, code, item, 0, new, old, changed, 0, 0, param]))
 }
@@ -375,6 +453,89 @@ pub(crate) fn answered(block: &[u8]) -> Option<u32> {
     const KEEP: u32 = 0x1000;
     let word = |index: usize| block.as_chunks::<4>().0.get(index).map(|&bytes| u32::from_le_bytes(bytes));
     (word(3)? & KEEP == 0).then(|| word(8)).flatten().filter(|&text| text != 0)
+}
+
+/// 親に尋ねながら組を順に行う段。
+fn starts(hwnd: Hwnd, plans: Vec<Plan>) -> Vec<Step> {
+    plans.into_iter().map(|plan| then(hwnd, Act::Start { plan, counts: false })).collect()
+}
+
+/// LVN_KEYDOWN の答えを受けた後の段。親が 0 でない値を返せば何もしない。
+fn pressed_key(list: &mut ListView, hwnd: Hwnd, (vk, held): (u32, Held), answer: u32) -> Vec<Step> {
+    if answer != 0 {
+        Vec::new()
+    } else if vk == VK_RETURN && !list.rows.is_empty() {
+        vec![notify(list, hwnd, Note::Return, Check::Nothing), notify(list, hwnd, Note::Activate(held), Check::Nothing)]
+    } else if let Some(key) = Key::of(vk) {
+        let states = list.states();
+        let pressed = keys::press(Listing { states: &states, mark: list.mark, single: list.single }, key, held);
+        steps_of(list, hwnd, pressed)
+    } else {
+        Vec::new()
+    }
+}
+
+/// フォーカスを外す CHANGING の答えを受けた後の段。親が拒めば移らない。
+fn unfocused(hwnd: Hwnd, change: Change, follow: Follow, answer: u32) -> Vec<Step> {
+    if answer != 0 {
+        return Vec::new();
+    }
+    let mut steps = vec![commit(hwnd, change, change)];
+    for phase in keys::released(follow) {
+        steps.push(step_of(hwnd, phase));
+    }
+    steps
+}
+
+/// 起点を覚えて、キーの手順の段を作る。
+fn steps_of(list: &mut ListView, hwnd: Hwnd, pressed: Pressed) -> Vec<Step> {
+    list.mark = pressed.mark;
+    pressed.phases.into_iter().map(|phase| step_of(hwnd, phase)).collect()
+}
+
+/// 押されている Shift と Ctrl (呼び出したスレッドのキーの状態)。
+fn held(ctx: &Ctx<'_, '_, User>) -> Held {
+    let thread = ctx.at().thread;
+    let down = |vk| ctx.dll().queues.get(&thread).is_some_and(|queue| queue.keys.key_state(Vk(vk)) & 0x8000 != 0);
+    Held { shift: down(0x10), control: down(0x11) }
+}
+
+/// WM_KEYDOWN: 親に LVN_KEYDOWN を送ってから、キーの動きをする。
+fn key_down(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, vk: u32) -> Result<Reply, End> {
+    // ページ送りは一覧の行の高さに依る。
+    if vk == VK_PRIOR || vk == VK_NEXT {
+        return Err(unsupported(API, User32Case::ListItemForm));
+    }
+    let held = held(ctx);
+    let list = state_of(ctx.dll_mut(), hwnd)?;
+    let steps = vec![notify(list, hwnd, Note::Key(vk), Check::Answer), then(hwnd, Act::Pressed { vk, held })];
+    seq::answering(ctx, steps, 0)
+}
+
+/// WM_CHAR: 空白はフォーカスのある項目を選び、他の制御の文字は何もしない。文字で項目を探す入力は測っていない。
+fn typed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, character: u32) -> Result<Reply, End> {
+    if character > u32::from(b' ') {
+        return Err(unsupported(API, User32Case::ListItemForm));
+    }
+    if character != u32::from(b' ') {
+        return Ok(Reply::Return(0));
+    }
+    let control = held(ctx).control;
+    let list = state_of(ctx.dll_mut(), hwnd)?;
+    let states = list.states();
+    let pressed = keys::typed_space(Listing { states: &states, mark: list.mark, single: list.single }, control);
+    let steps = steps_of(list, hwnd, pressed);
+    seq::answering(ctx, steps, 0)
+}
+
+/// キーの手順の段。
+const fn step_of(hwnd: Hwnd, phase: Phase) -> Step {
+    match phase {
+        Phase::Change(target) => then(hwnd, Act::Start { plan: Plan { target, release: None }, counts: false }),
+        Phase::Clear => then(hwnd, Act::Clear),
+        Phase::Release { item, then: follow } => then(hwnd, Act::Release { item, then: follow }),
+        Phase::Follow(follow) => then(hwnd, Act::Follow(follow)),
+    }
 }
 
 /// LVITEMA を読む。
@@ -407,7 +568,7 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
             ctx.dll_mut().inherited.remove(&holder.hwnd);
             Ok(Reply::Return(0))
         }
-        WM_SIZE => Ok(Reply::Return(0)),
+        WM_SIZE | WM_KEYUP => Ok(Reply::Return(0)),
         WM_SETFONT => {
             state_of(ctx.dll_mut(), hwnd)?.font = wparam.0;
             Ok(Reply::Return(0))
@@ -431,6 +592,21 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
             Ok(Reply::Return(list.row(wparam.0).map(|row| model::Mask(lparam.0).of(row.state)).absent(Absent::NotFound, 0)))
         }
         LVM_SETITEMSTATE => set_state(ctx, hwnd, wparam.0, lparam.0),
+        LVM_GETSELECTIONMARK => Ok(Reply::Return(state_of(ctx.dll_mut(), hwnd)?.mark.absent(Absent::NotFound, NONE))),
+        LVM_SETSELECTIONMARK => {
+            let list = state_of(ctx.dll_mut(), hwnd)?;
+            let old = list.mark.absent(Absent::NotFound, NONE);
+            // 範囲の外の番号では起点を替えない。
+            if lparam.0 == NONE {
+                list.mark = None;
+            } else if list.row(lparam.0).is_some() {
+                list.mark = Some(lparam.0);
+            }
+            Ok(Reply::Return(old))
+        }
+        WM_GETDLGCODE => Ok(Reply::Return(DLGC_WANTS)),
+        WM_KEYDOWN => key_down(ctx, hwnd, wparam.0),
+        WM_CHAR => typed(ctx, hwnd, wparam.0),
         LVM_GETCOLUMNWIDTH => {
             let list = state_of(ctx.dll_mut(), hwnd)?;
             let column = list.columns.get(sake::guest::host_len(wparam.0)).or_else(|| list.columns.last()).ok_or(unsupported(API, User32Case::ListItemForm))?;
@@ -544,6 +720,7 @@ fn insert(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, lparam: u32) -> Result<Reply,
     let item = u32::try_from(at).map_err(|_| sake::win::state("項目の番号が 32 ビットを超えた"))?;
     let param = if mask & LVIF_PARAM != 0 { param } else { 0 };
     list.rows.insert(at, Row { cells: vec![cell], state: 0, param });
+    list.mark = model::mark_inserted(list.mark, item);
     let mut steps = Vec::new();
     if mask & LVIF_STATE != 0 && model::Mask(state_mask).of(bits) != 0 {
         let wanted = Wanted { mask: state_mask, bits };
@@ -709,6 +886,10 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
                 Vec::new()
             } else {
                 row.state = now;
+                // 起点の無い一覧では、フォーカスを立てた項目が起点になる。
+                if apply.applied(0) & model::FOCUSED != 0 {
+                    list.mark = list.mark.or(Some(apply.item));
+                }
                 vec![notify(list, hwnd, Note::Changed { change: told, was }, Check::Nothing)]
             }
         }
@@ -747,6 +928,7 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
         Act::Cleared if answer == 0 => vec![then(hwnd, Act::DropLast)],
         Act::Cleared => {
             list.rows.clear();
+            list.mark = None;
             Vec::new()
         }
         Act::DropLast => match list.count()?.checked_sub(1) {
@@ -756,9 +938,26 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
         Act::Remove(item) => {
             if list.row(item).is_some() {
                 list.rows.remove(sake::guest::host_len(item));
+                list.mark = model::mark_deleted(list.mark, model::Removed { at: item, left: list.count()? });
             }
             Vec::new()
         }
         Act::Inserted(item) => vec![notify(list, hwnd, Note::Inserted(item), Check::Nothing)],
+        Act::Pressed { vk, held } => pressed_key(list, hwnd, (vk, held), answer),
+        Act::Clear => {
+            let states = list.states();
+            let plans = model::set_state(&states, Target::All, Wanted { mask: model::SELECTED, bits: 0 }, list.single).ok_or(sake::win::state("一覧の選びを外せない"))?;
+            starts(hwnd, plans)
+        }
+        Act::Release { item, then: follow } => {
+            let change = Change { item, mask: model::FOCUSED, bits: 0 };
+            vec![notify(list, hwnd, Note::Changing(change), Check::Answer), then(hwnd, Act::Unfocus { change, then: follow })]
+        }
+        Act::Unfocus { change, then: follow } => unfocused(hwnd, change, follow, answer),
+        Act::Follow(follow) => {
+            let states = list.states();
+            let plans = keys::follow(&states, follow, list.single).ok_or(sake::win::state("移る先の項目が無い"))?;
+            starts(hwnd, plans)
+        }
     })
 }

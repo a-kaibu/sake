@@ -11,6 +11,8 @@
 //! ([`Windows::show_clock`])。kome の時刻は実行権の切れ目でしか進まないので、実行の間は置いた値がいつも
 //! 今の時刻の値である。時計を読んで回って待つゲーム (47d8 の体験版は 6 億命令で 440 万回) が境界を出ない。
 
+use crate::guest::Va;
+use sake_kernel32_core::memory::regions::At;
 use kome::ThreadId;
 
 use crate::end::End;
@@ -178,7 +180,7 @@ impl Windows {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
         let (tick, _) = return_words_64(tick_count_millis(now));
         for (offset, value) in [(TEB_TICK_COUNT, tick), (TEB_TIME_MILLIS, time_millis(now))] {
-            abi::write_u32(self.core.process, env, teb.wrapping_add(offset), value).or_fault()?.map_err(|_| state("スレッド環境へ書けない"))?;
+            abi::write_u32(self.core.process, env, Va::new(At { base: teb.get(), offset }.address()), value).or_fault()?.map_err(|_| state("スレッド環境へ書けない"))?;
         }
         self.core.clock_shown = shown;
         Ok(())

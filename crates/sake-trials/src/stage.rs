@@ -40,7 +40,7 @@ pub fn timed_out(seconds: u32) -> Reached {
     Reached { stage: Stage::None, stopped: format!("実時間の上限 {seconds} 秒で止めた") }
 }
 
-/// 報告 (`sake::host::scenes::Scenes::report`) から届いた段を決める。台本の状態と実行の終わり方は必ず最後にあるので、無ければ測定の欠落で、
+/// 報告 (`sake_drive::scenes::Scenes::report`) から届いた段を決める。台本の状態と実行の終わり方は必ず最後にあるので、無ければ測定の欠落で、
 /// `None`。
 #[must_use]
 pub fn reached(report: &str) -> Option<Reached> {
