@@ -163,7 +163,7 @@ fn drawn(picture: &Picture, part: Part, (x, y): (u32, u32), old: Rgb) -> Option<
 fn stretched(picture: &Picture, cells: Cells, old: Rgb) -> Option<Rgb> {
     let Picture::Mono(mono) = picture else { return drawn(picture, Part::Normal, (cells.columns.start, cells.lines.start), old) };
     let [and, xor] = &mono.planes;
-    let plane = |plane: &[u8]| folded(cells.clone(), |x, y| plane_bit(plane, mono.size.0, x, y));
+    let plane = |plane: &[u8]| folded(cells.clone(), |x, y| mono_bit(plane, mono.size.0, sake_geom::Point { x, y }));
     Some(mono_pixel(Part::Normal, plane(and)?, plane(xor)?, old))
 }
 
