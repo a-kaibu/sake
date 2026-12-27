@@ -12813,3 +12813,9 @@ name = "flashmore"
 about = "FlashWindowEx の誤った引数、点滅の途中の呼び直し・活性替え・前面の出入り、別のスレッドのウィンドウ"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "flashoff"
+about = "FlashWindow(FALSE) と FlashWindowEx を混ぜた呼び出しと、FLASHW_TIMER の無い FLASHW_TIMERNOFG"
+golden = true
+codepage = 1252

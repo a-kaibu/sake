@@ -8038,7 +8038,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   48? `sake_kernel32_core::codepage::CodePage`,
   49? list { 1 u32, 2 `sake_user32::longs::LongHighs`, },
   50? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 list `sake_user32::seq::step::Step`, },
-  51? list { 1 u32, 2 { 1 `sake_user32_core::flash::Phase`, 2 bool, }, },
+  51 retired,
+  52? list { 1 u32, 2 `sake_user32::flash::Flashing`, },
 };
 `sake_user32::Window` = {
   1 u16,
@@ -8468,6 +8469,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 >;
 `sake_user32::filter::MessageFilter` = {
   1 list { 1 u16, 2 `sake_user32::filter::Entry`, },
+};
+`sake_user32::flash::Flashing` = {
+  1 `sake_user32_core::flash::State`,
+  2 u64,
+  3 u32,
 };
 `sake_user32::frame::once::History` = <
   1 {},
@@ -9242,6 +9248,20 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 {},
   4 {},
 >;
+`sake_user32_core::flash::Run` = {
+  1 { 1? u32, },
+  2 `sake_user32_core::flash::Wants`,
+};
+`sake_user32_core::flash::State` = {
+  1 `sake_user32_core::flash::Phase`,
+  2 { 1? `sake_user32_core::flash::Run`, },
+};
+`sake_user32_core::flash::Wants` = {
+  1 bool,
+  2 bool,
+  3 bool,
+  4 bool,
+};
 `sake_user32_core::hotkey::Chord` = {
   1 u32,
   2 u32,

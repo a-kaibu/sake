@@ -468,6 +468,16 @@ width_shaped! {
     SecurityIn,
     /// HANDLE の並びを指す引数。要素の大きさは番地の幅で違う。
     HandlesIn,
+    /// FLASHWINFO を指す引数。HWND の欄の大きさと場所が番地の幅で違う。
+    FlashInfoIn,
+}
+
+impl FlashInfoIn {
+    /// プログラムの番地の幅。
+    #[must_use]
+    pub const fn width(self) -> Word {
+        self.width
+    }
 }
 
 impl SecurityIn {

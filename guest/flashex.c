@@ -29,6 +29,7 @@ IMPORT HWND WINAPI SetActiveWindow(HWND hwnd);
 
 static int logging;
 static int seen;
+static int SILENT;
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     if (logging && msg == 0x86u) {
@@ -40,6 +41,10 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
 
 static void row(const char *name, DWORD value) {
     DWORD error = GetLastError();
+    if (SILENT) {
+        SetLastError(MARK);
+        return;
+    }
     put(name);
     put("=");
     put_hex(value);
@@ -58,6 +63,7 @@ static void pump(DWORD time) {
         }
         Sleep(5);
     } while (GetTickCount() - start < time);
+    SetLastError(MARK);
 }
 
 /* 知らせが `count` 本になるか `time` が過ぎるまで取り出す (止まらない点滅の本数を時刻によらず決める)。 */
@@ -71,6 +77,7 @@ static void pump_until(int count, DWORD time) {
         }
         Sleep(5);
     } while (seen < count && GetTickCount() - start < time);
+    SetLastError(MARK);
 }
 
 static HWND create(const char *title, int show) {
@@ -118,11 +125,17 @@ static void flags_case(DWORD flags, UINT count, int inactive) {
     line("case.inactive", (DWORD)inactive);
     ex("  call", hwnd, flags, count, 50);
     put("  wait\r\n");
-    pump_until(7, 450);
+    /* 回数の無い止まらない点滅は五打ち、回数のある点滅は終わるまで待つ。 */
+    pump_until(count == 0 ? 5 : 7, count == 0 ? 2000 : 600);
     put("  called\r\n");
+    /* タスクバーだけの止まらない点滅は知らせが無く、呼んだときに点いているかは打った数で決まる。 */
+    if (flags == 6 && count == 0) {
+        SILENT = 1;
+    }
     ex("  again", hwnd, flags, count, 50);
-    pump_until(7, 450);
+    pump_until(count == 0 ? 5 : 7, count == 0 ? 2000 : 600);
     ex("  stop", hwnd, 0, 0, 0);
+    SILENT = 0;
     pump(100);
     row("  flash.after", (DWORD)FlashWindow(hwnd, TRUE));
     done();

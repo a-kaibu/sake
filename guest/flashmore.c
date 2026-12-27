@@ -59,6 +59,7 @@ static void pump(DWORD time) {
         }
         Sleep(5);
     } while (GetTickCount() - start < time);
+    SetLastError(MARK);
 }
 
 /* 知らせが `count` 本になるか `time` が過ぎるまで取り出す (止まらない点滅の本数を時刻によらず決める)。 */
@@ -72,6 +73,7 @@ static void pump_until(int count, DWORD time) {
         }
         Sleep(5);
     } while (seen < count && GetTickCount() - start < time);
+    SetLastError(MARK);
 }
 
 static HWND create(const char *title, int show) {
@@ -94,6 +96,7 @@ static void setup(void) {
 
 static void done(void) {
     logging = 0;
+    SetActiveWindow(a);
     DestroyWindow(b);
     DestroyWindow(a);
     pump(50);
@@ -210,7 +213,7 @@ void entry(void) {
     SetForegroundWindow(GetDesktopWindow());
     pump(100);
     ex("  nofg", a, 13, 0, 50);
-    pump_until(5, 450);
+    pump_until(5, 2000);
     put("  front\r\n");
     take_last_input();
     SetForegroundWindow(a);
@@ -247,7 +250,7 @@ void entry(void) {
     ex("  c.all", other, 3, 0, 0);
     ex("  c.stop", other, 0, 0, 0);
     CloseHandle(thread);
-    done();
+    logging = 0;
     put("flashmore: end\r\n");
     ExitProcess(42);
 }
