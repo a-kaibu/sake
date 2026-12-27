@@ -1,5 +1,6 @@
 //! user32 の座標計算、メッセージの選択と文字変換。ゲストの読み書きとウィンドウの検索は範囲外。
 
+use sake_user32_core::template::Styles;
 use super::{Filter, Hwnd, Point, Rect, Target, desktop, monitors};
 use sake::run::Screen;
 use crate::cases::User32Case;
@@ -351,7 +352,7 @@ fn user_tool_window() {
     let (style, ex_style): (u32, u32) = (kani::any(), kani::any());
     let form = style | 0x1600_0000 == 0x16C8_0000;
     let tool = ex_style == 0x80 || ex_style == 0x180;
-    assert_eq!(crate::frame::tool_window(style, ex_style), form && tool);
+    assert_eq!(crate::frame::tool_window(Styles { style, ex_style }), form && tool);
 }
 
 /// 既定の画面の長方形。

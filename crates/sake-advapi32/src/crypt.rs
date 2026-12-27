@@ -38,7 +38,7 @@ pub(crate) use provider::random_bytes;
 
 /// 暗号のサービスの関数。
 pub static APIS: [Api; 22] = [
-    api!(Advapi32, "SystemFunction036", gen_random),
+    api!(Advapi32, "SystemFunction036", portable gen_random),
     api!(Advapi32, "CryptAcquireContextA", crypt_acquire_context_a, loads CryptProvider),
     api!(Advapi32, "CryptAcquireContextW", crypt_acquire_context_w, loads CryptProvider),
     api!(Advapi32, "CryptGenRandom", crypt_gen_random),

@@ -25,7 +25,7 @@ use sake::win::kernel32::needs;
 /// メモリの状態の関数。
 pub static APIS: [Api; 2] = [
     api!(Kernel32, "GlobalMemoryStatus", global_memory_status),
-    api!(Kernel32, "GlobalMemoryStatusEx", global_memory_status_ex),
+    api!(Kernel32, "GlobalMemoryStatusEx", portable global_memory_status_ex),
 ];
 
 /// 物理のメモリの全体と空き (sake の機械は 8 GiB)。
