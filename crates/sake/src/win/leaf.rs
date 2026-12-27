@@ -434,9 +434,15 @@ impl Shelf {
     }
 
     /// `dll` の関数の表。土台の表と、`dll` の葉の全ての表。実行に入れていない葉の DLL なら葉の表は無い。
-    fn tables(self, dll: Dll) -> impl Iterator<Item = &'static [&'static [Api]]> {
-        let within = dll.within().absent(Absent::Declined, &[]);
-        core::iter::once(within).chain(self.0.iter().filter(move |leaf| leaf.dll == dll).map(|leaf| leaf.tables))
+    fn tables(self, dll: Dll) -> Vec<&'static [&'static [Api]]> {
+        let mut all = Vec::new();
+        all.push(dll.within().absent(Absent::Declined, &[]));
+        for leaf in self.0 {
+            if leaf.dll == dll {
+                all.push(leaf.tables);
+            }
+        }
+        all
     }
 
     /// `dll` の関数の全て。土台の表と、葉の表の両方。実行に入れていない葉の DLL なら空。
