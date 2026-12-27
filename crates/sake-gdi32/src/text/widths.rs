@@ -2,6 +2,7 @@
 //!
 //! 規則は CI の Windows で、メモリのフォントと MS ゴシックの三つの面を測った (guest/textwide.golden、docs/measured/gdi32.md)。
 
+mod outline;
 use sake_gdi32_core::advances::{Advance, Codes, Columns, Inked, Reading, glyph_list_bytes, numbered, unit_of};
 pub(super) use sake_gdi32_core::advances::Shape;
 use crate::text::TextDc;
@@ -318,18 +319,7 @@ fn sides(found: &Sized<'_>, glyph: u16, step: i32, smooth: Smooth) -> Result<[i3
     };
     // 埋め込みのビットマップのある大きさは、ビットマップの無いグリフも白黒で描く。
     let smooth = if strikes.is_some_and(|(_, ppem)| found.face.has_strike(ppem)) { Smooth::Bilevel } else { smooth };
-    let (least, most) = if smooth == Smooth::Clear {
-        if !found.size.square().is_some_and(|ppem| found.face.draws_plain_outlines(ppem)) {
-            return Err(SystemError::Unmeasured);
-        }
-        let contours = found.file.contours(found.face, glyph).ok_or(SystemError::Undrawable)?;
-        let columns = || contours.iter().flatten().map(|point| cleartype::placed(point.x, size.wide, found.face.upm));
-        (columns().min(), columns().max())
-    } else {
-        let fitted = found.file.hinted(found.face, glyph, size).ok_or(SystemError::Undrawable)?;
-        let columns = || fitted.contours.iter().flatten().map(|point| point.x);
-        (columns().min(), columns().max())
-    };
+    let (least, most) = outline::extent(found, glyph, smooth, size)?;
     let (Some(least), Some(most)) = (least, most) else { return spread(Inked { left: 0, width: 1 }) };
     let (left, right) = smooth.columns(least, most).ok_or(SystemError::Unsized)?;
     spread(Columns { left, right }.inked(over).ok_or(SystemError::Unsized)?)

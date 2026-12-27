@@ -6847,6 +6847,11 @@ about = "MCI の mpegvideo の一時停止・再開、状態・位置・長さ�
 golden = true
 
 [[guest]]
+name = "mciset"
+about = "MCI の mpegvideo の時間の単位、状態、大きさ、能力のゲスト (`guest/mciset.c`)。"
+golden = true
+
+[[guest]]
 name = "mcivideo"
 about = "MCI の mpegvideo を見えるウィンドウの隠れた子に映して二度閉じる間に、親と子に届くメッセージ・映すウィンドウ・フォーカスのゲスト (`guest/mcivideo.c`、体験版 7766)。"
 golden = true
@@ -9577,6 +9582,14 @@ safeseh = false
 [[guest]]
 name = "dwoutline"
 about = "DirectWrite の字の並びの輪郭を受け手へ渡す呼び出しと点のゲスト (`guest/dwoutline.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwsimoutline"
+about = "DirectWrite の模した太字と斜体の書体の輪郭と字の寸法のゲスト (`guest/dwsimoutline.c`)。"
 golden = true
 exit = 42
 codepage = 1252
@@ -14943,6 +14956,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2attrib"
+about = "汎用の頂点属性のゲスト (`guest/gl2attrib.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2uniarray"
 about = "配列の一様変数の要素の場所と値のゲスト (`guest/gl2uniarray.c`)。"
 golden = true
@@ -15240,3 +15259,9 @@ name = "gdipnf"
 about = "整数でない位置に色の行列や変換を組み合わせて描く"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "abcwest"
+about = "欧文の書体の字の三つの幅 (`guest/abcwest.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+behaviors = "none"

@@ -5,7 +5,8 @@
 
 use super::first::Work;
 use super::ids::{face_of, factory_face};
-use super::grips::{Grip, guests_released, released_grips};
+use super::grips::guests_released;
+use sake_dwrite_core::layout::grips::{Grip, released_grips};
 use super::held::{dropped, kind_at, referenced};
 use super::object::{Face, Factory, Kind, interface};
 use super::Dwrite;

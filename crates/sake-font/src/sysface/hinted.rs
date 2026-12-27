@@ -16,6 +16,15 @@ pub enum Stroke {
     Emboldened,
 }
 
+/// 命令を実行するときの描画の方式。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Run {
+    /// 白黒の描画。
+    Bilevel,
+    /// ClearType の描画。
+    ClearType,
+}
+
 /// 太字の合成で、大きさを掛けただけの送り幅に足す em の単位の数。
 const EMBOLDENED_UNITS: i64 = 40;
 
@@ -45,6 +54,47 @@ impl FontFile {
         Some(Hinted { contours, dropout: machine.dropout()?, advance: machine.advance()? })
     }
 
+    /// 面 `face` のグリフ `glyph` の、em が `size` 画素の大きさの、描画の方式 `run` の命令を実行した輪郭だけ。
+    /// 送り幅の始まりを横の 0 に置く。画素を塗らない測り方 (字の三つの幅) は、細い所の標本の補い方 ([`FontFile::hinted`] が要る) が
+    /// 何でも測れる。複合のグリフも実行する。
+    ///
+    /// # 契約
+    /// - 拒む: [`FontFile::fitted_glyph`] の拒むグリフ、ClearType で送り幅の決まらないグリフ、座標が溢れるものは `None`
+    /// - 後: 輪郭ごとの点 @test(a_measured_outline_has_the_same_shape_in_both_runs) @test(sake::guests abcwest::the_default_host_matches_windows)
+    #[must_use]
+    pub fn fitted(&self, face: &Face, glyph: u16, size: Ppem, run: Run) -> Option<Vec<Vec<Point>>> {
+        let raster = match run {
+            Run::Bilevel => Raster::Bilevel,
+            Run::ClearType => self.cleartype_run(face, glyph, size, Stroke::Plain)?.1,
+        };
+        let mut machine = self.machine(face, size, Set::Whole, raster)?;
+        self.shifted_to_origin(face, &mut machine, glyph)
+    }
+
+    /// 太さ `stroke` の ClearType の実行の、白黒の描画の送り幅と描画の方式。
+    fn cleartype_run(&self, face: &Face, glyph: u16, size: Ppem, stroke: Stroke) -> Option<(u16, Raster)> {
+        let record = self.record(face, glyph)?;
+        let left = if record.starts_with(&[0xFF, 0xFF]) { composite(record)?.left } else { self.program(face, glyph)?.left };
+        let [start, end] = self.sides(face, glyph, left)?;
+        let (wider, pixels) = match stroke {
+            Stroke::Plain => (0, 0),
+            Stroke::Emboldened => (EMBOLDENED_UNITS, 1),
+        };
+        let advance = self.instructed_advance(face, glyph, size)?.checked_add(pixels)?;
+        let linear = Compatible::linear(end.checked_sub(start)?.checked_add(wider)?, size, face.upm)?;
+        Some((advance, Raster::ClearType(Compatible::of(linear, advance)?)))
+    }
+
+    /// `machine` でグリフ `glyph` の命令を実行し、送り幅の始まりを横の 0 に置いた輪郭。
+    fn shifted_to_origin<'a>(&'a self, face: &Face, machine: &mut Machine<'a>, glyph: u16) -> Option<Vec<Vec<Point>>> {
+        let mut contours = self.fitted_glyph(face, machine, glyph, 0)?;
+        let [origin, _] = machine.ends_of_advance()?;
+        for point in contours.iter_mut().flatten() {
+            point.x = point.x.checked_sub(origin)?;
+        }
+        Some(contours)
+    }
+
     /// 面 `face` のグリフ `glyph` の、em が `size` 画素の大きさの灰色の滑らかさの描画の命令を実行した輪郭と、細い所の標本の補い方。
     /// 送り幅は白黒の描画の幅で、輪郭は送り幅の始まりを横の 0 に置く。
     ///
@@ -67,16 +117,8 @@ impl FontFile {
     /// - 後: ClearType の実行の輪郭と、白黒の描画の送り幅 @test(sake::guests shellglyphs::the_default_host_matches_windows)
     #[must_use]
     pub fn cleartype_hinted(&self, face: &Face, glyph: u16, size: Ppem, stroke: Stroke) -> Option<Hinted> {
-        let record = self.record(face, glyph)?;
-        let left = if record.starts_with(&[0xFF, 0xFF]) { composite(record)?.left } else { self.program(face, glyph)?.left };
-        let [start, end] = self.sides(face, glyph, left)?;
-        let (wider, pixels) = match stroke {
-            Stroke::Plain => (0, 0),
-            Stroke::Emboldened => (EMBOLDENED_UNITS, 1),
-        };
-        let advance = self.instructed_advance(face, glyph, size)?.checked_add(pixels)?;
-        let linear = Compatible::linear(end.checked_sub(start)?.checked_add(wider)?, size, face.upm)?;
-        let mut machine = self.machine(face, size, Set::Whole, Raster::ClearType(Compatible::of(linear, advance)?))?;
+        let (advance, raster) = self.cleartype_run(face, glyph, size, stroke)?;
+        let mut machine = self.machine(face, size, Set::Whole, raster)?;
         self.placed(face, &mut machine, glyph, advance)
     }
 
@@ -86,11 +128,7 @@ impl FontFile {
     /// - 拒む: [`FontFile::fitted_glyph`] の拒むグリフか、座標が溢れれば `None`
     /// - 後: 輪郭と補い方と、渡した送り幅 `advance` @test(sake::guests shellglyphs::the_default_host_matches_windows)
     fn placed<'a>(&'a self, face: &Face, machine: &mut Machine<'a>, glyph: u16, advance: u16) -> Option<Hinted> {
-        let mut contours = self.fitted_glyph(face, machine, glyph, 0)?;
-        let [origin, _] = machine.ends_of_advance()?;
-        for point in contours.iter_mut().flatten() {
-            point.x = point.x.checked_sub(origin)?;
-        }
+        let contours = self.shifted_to_origin(face, machine, glyph)?;
         Some(Hinted { contours, dropout: machine.dropout()?, advance: i32::from(advance) })
     }
 

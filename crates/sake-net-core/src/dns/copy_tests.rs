@@ -31,7 +31,12 @@ proptest! {
             prop_assert_eq!(shaped.pointers, shaped.slots.iter().any(|slot| !matches!(slot, Slot::Bytes { .. })) || matches!(kind, 13 | 16 | 19 | 20));
         } else {
             prop_assert!(matches!(kind, 13 | 16 | 19 | 20));
-            prop_assert!(head.first_chunk::<4>().is_some_and(|count| usize::try_from(u32::from_le_bytes(*count)).is_ok_and(|count| count > MOST_STRINGS)));
+            // 頭が 4 バイトより短ければ、無いバイトは 0 と読む。
+            let mut count = [0; 4];
+            for (to, from) in count.iter_mut().zip(&head) {
+                *to = *from;
+            }
+            prop_assert!(usize::try_from(u32::from_le_bytes(count)).is_ok_and(|count| count > MOST_STRINGS));
         }
     }
 
