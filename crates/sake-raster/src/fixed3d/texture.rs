@@ -5,7 +5,15 @@
 //!
 //! D3D9.TEX.FILTEROTHER。
 
-use sake_num::{Absent, Clamped, OrAbsent as _};
+mod address;
+mod filter;
+mod solid;
+
+pub use self::address::Address;
+pub use self::filter::{Filter, FilterCodes};
+pub use self::solid::Solid;
+
+use sake_num::{Absent, OrAbsent as _};
 use crate::single::low_f32;
 use super::aniso::{Footprint, spread};
 use super::clip::along;
@@ -22,102 +30,6 @@ const STEPS: i32 = 32;
 const FINE: u32 = 128;
 /// 線形の混ぜの、四つの重みの和。
 pub(super) const WHOLE: u32 = 1024;
-
-/// テクスチャの外の座標の扱い (D3DTEXTUREADDRESS)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Address {
-    /// 繰り返す。
-    Wrap,
-    /// 裏返して繰り返す。
-    Mirror,
-    /// 端のテクセルで止める。
-    Clamp,
-    /// 縁の色を読む。
-    Border,
-    /// 一度だけ裏返して、端で止める。
-    MirrorOnce,
-}
-
-impl Address {
-    /// 番号 `code` (D3DTEXTUREADDRESS) の扱い。
-    ///
-    /// # 契約
-    /// - 拒む: 1 から 5 でなければ `None` (x86 の実行系は描くと落ちる: D3D9.TEX.ADDRESSX86)
-    /// - 後: 番号の扱い @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn of(code: u32) -> Option<Self> {
-        Some(match code {
-            1 => Address::Wrap,
-            2 => Address::Mirror,
-            3 => Address::Clamp,
-            4 => Address::Border,
-            5 => Address::MirrorOnce,
-            _ => return None,
-        })
-    }
-
-    /// 長さ `len` の並びの、`index` 番のテクセルの番号。
-    ///
-    /// # 契約
-    /// - 前: `len` は正 @caller
-    /// - 拒む: 縁の色を読む番号なら `None`
-    /// - 後: 0 以上 `len` 未満で、内の番号は変わらない @test(sake::guests d3d8scene::the_default_host_matches_windows) @kani(fixed3d_addresses)
-    pub(super) fn index(self, index: i32, len: i32) -> Option<i32> {
-        if (0..len).contains(&index) {
-            return Some(index);
-        }
-        let last = len.saturating_sub(1).max(0);
-        // 裏返しは -1 を 0 に、-2 を 1 に写す。
-        let folded = if index < 0 { !index } else { index };
-        Some(match self {
-            Address::Wrap => index.checked_rem_euclid(len).absent(Absent::DividedByZero, 0),
-            Address::Mirror => {
-                let at = folded.checked_rem_euclid(len.saturating_mul(2)).absent(Absent::DividedByZero, 0);
-                if at < len { at } else { last.saturating_sub(at.saturating_sub(len)) }
-            }
-            Address::Clamp => index.clamp(0, last),
-            Address::Border => return None,
-            Address::MirrorOnce => folded.min(last),
-        })
-    }
-}
-
-/// 標本の取り方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Filter {
-    /// 一番近いテクセル。
-    Point,
-    /// 隣り合う四つのテクセルの混ぜ。
-    Linear,
-    /// 足跡の長い方に並べた線形の標本の平均。中は D3DTSS_MAXANISOTROPY。
-    Anisotropic(u32),
-}
-
-/// Direct3D 8 の標本の取り方の状態の番号。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FilterCodes {
-    /// D3DTSS_MAGFILTER。
-    pub mag: u32,
-    /// D3DTSS_MINFILTER。
-    pub min: u32,
-    /// D3DTSS_MAXANISOTROPY。
-    pub most: u32,
-}
-
-impl Filter {
-    /// Direct3D 8 の状態の番号の、縮めない画素の取り方。小さい段を読まないなら縮める画素も。
-    ///
-    /// # 契約
-    /// - 後: `min` が異方性なら異方性、点と線形でなければ点。残りは `mag` で決まり、点・線形・異方性でなければ点 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn eight(FilterCodes { mag, min, most }: FilterCodes) -> Self {
-        match (mag, min) {
-            (_, 3) | (3, 1 | 2) => Filter::Anisotropic(most),
-            (2, 1 | 2) => Filter::Linear,
-            _ => Filter::Point,
-        }
-    }
-}
 
 /// テクスチャの一つの段。
 #[derive(Clone, Copy, Debug, Default)]
@@ -139,15 +51,6 @@ pub struct Side<'a> {
     pub level: Level<'a>,
     /// 半分ずつ小さくなる段。
     pub smaller: Vec<Level<'a>>,
-}
-
-/// 体積テクスチャの、奥へ並ぶ面。
-#[derive(Clone, Debug)]
-pub struct Solid<'a> {
-    /// 大きい段からの、段ごとの手前からの面。
-    pub levels: Vec<Vec<Level<'a>>>,
-    /// 奥の外の扱い (D3DTSS_ADDRESSW)。
-    pub address: Address,
 }
 
 /// テクスチャの種類ごとの中身。
@@ -348,71 +251,6 @@ impl Texture<'_> {
             Footprint { across: cube::slope(face, direction, [first, right]), down: cube::slope(face, direction, [first, down]) }
         };
         self.sample_face(face, cube::on_face(face, direction), footprint, sums)
-    }
-
-    /// 体積の座標 (`u`, `v`, `w`) の標本。`footprint` は画素の足跡、`around` は左上・右・下の画素の座標。
-    ///
-    /// # 契約
-    /// - 後: 奥の面を選ぶか、二つの面を混ぜた標本。小さい段は三つの軸の変化の長さで選ぶ @test(sake::guests d3d8volume::the_default_host_matches_windows)
-    pub(super) fn sample_solid<F: Fn() -> Footprint, A: Fn() -> [[f32; 3]; 3]>(&self, solid: &Solid<'_>, [u, v, w]: [f64; 3], (footprint, around): (F, A), sums: Sums) -> Rgba {
-        let deep = f32::from(u16::clamped(solid.levels.first().map(Vec::len).absent_default(Absent::PastEnd)));
-        let longest = || {
-            let [[_, _, first], [_, _, right], [_, _, down]] = around();
-            footprint().longest_deep([self.level.width, self.level.height].map(f32::from), [(right - first) * deep, (down - first) * deep])
-        };
-        // 奥の外の面は、どのテクセルも縁の色。
-        let outside = Level::default();
-        let read = |filter: Filter, at: usize| {
-            let slices = solid.levels.get(at).or_else(|| solid.levels.first()).map(Vec::as_slice).absent_default(Absent::PastEnd);
-            let depth = slices.len();
-            let place = w * f64::from(u32::clamped(depth));
-            let slice = |index: i32| solid.address.index(index, i32::clamped(depth)).and_then(|index| slices.get(host_len(index.unsigned_abs()))).absent(Absent::PastEnd, &outside);
-            match filter {
-                Filter::Point => self.nearest(slice(floor_i32((place * 64.0).round() / 64.0)), [u, v]),
-                Filter::Linear | Filter::Anisotropic(_) => {
-                    let (front, far) = step(place);
-                    let is_real = !self.format.sums_whole() || self.address.contains(&Address::Border) || solid.address == Address::Border;
-                    self.trilinear([slice(front), slice(front.saturating_add(1))], [u, v], (far, is_real))
-                }
-            }
-        };
-        self.mipped(longest, read, sums)
-    }
-
-    /// 手前と奥の面 `slices` の座標 (`u`, `v`) の、隣り合う八つのテクセルの混ぜ。`far` は奥の面の割合 ([`STEPS`] が全て) (D3D8.VOLUME.LINEAR)。
-    ///
-    /// # 契約
-    /// - 後: 奥、縦、横の順に混ぜる。整数で和を作らない形式か縁の色を読むことがあれば単精度、他は 1/128 の刻みの整数で、混ぜるたびに切り捨てる @test(sake::guests d3d8volume::the_default_host_matches_windows)
-    fn trilinear(&self, slices: [&Level<'_>; 2], [u, v]: [f64; 2], (far, is_real): (i32, bool)) -> Weighted {
-        let [front, back] = slices;
-        let ((left, right_part), (top, below_part)) = (step(u * f64::from(front.width.max(back.width))), step(v * f64::from(front.height.max(back.height))));
-        let (right, bottom) = (left.saturating_add(1), top.saturating_add(1));
-        // 手前の四つ、奥の四つの順で、それぞれ左上・右上・左下・右下。
-        let corners = [(front, left, top), (front, right, top), (front, left, bottom), (front, right, bottom), (back, left, top), (back, right, top), (back, left, bottom), (back, right, bottom)];
-        let parts = [right_part, below_part, far].map(i32::unsigned_abs);
-        if is_real {
-            let [x, y, z] = parts.map(|part| low_f32(part) / low_f32(STEPS.unsigned_abs()));
-            let texels = corners.map(|(level, column, row)| self.real(level, column, row));
-            return Weighted::Real(std::array::from_fn(|lane| {
-                let of = |texel: Rgba| {
-                    let [r, g, b, a] = texel;
-                    [r, g, b, a].get(lane).copied().absent_default(Absent::PastEnd)
-                };
-                let [a, b, c, d, e, f, g, h] = texels.map(of);
-                along(along(along(a, e, z), along(c, g, z), y), along(along(b, f, z), along(d, h, z), y), x)
-            }));
-        }
-        let [x, y, z] = parts;
-        let mix = |near: u32, next: u32, part: u32| near.saturating_mul(STEPS.unsigned_abs().saturating_sub(part)).saturating_add(next.saturating_mul(part)) .checked_div(STEPS.unsigned_abs()).absent(Absent::DividedByZero, 0);
-        let texels = corners.map(|(level, column, row)| self.whole(level, column, row));
-        Weighted::Whole(std::array::from_fn(|lane| {
-            let of = |texel: Rgba<u8>| {
-                let [r, g, b, a] = texel;
-                u32::from([r, g, b, a].get(lane).copied().absent_default(Absent::PastEnd)).saturating_mul(FINE)
-            };
-            let [a, b, c, d, e, f, g, h] = texels.map(of);
-            mix(mix(mix(a, e, z), mix(c, g, z), y), mix(mix(b, f, z), mix(d, h, z), y), x).saturating_mul(WHOLE / FINE)
-        }))
     }
 
     /// 面 `face` の座標 `at` の標本。平らなテクスチャは面 0 だけを持つ。
