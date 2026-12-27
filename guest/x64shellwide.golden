@@ -1,0 +1,16 @@
+x64shellwide: start
+special=0x00000001
+special.drive=0x00000001
+location=0x00000000
+listed=0x00000001
+listed.same=0x00000001
+known=0x00000000
+known.same=0x00000001
+class=0x00000001
+window=0x00000001
+accept=0x00000010
+refuse=0x00000000
+icon.missing=0x00000000
+icon.error=0x00000002
+prepare=0x80070003
+x64shellwide: end

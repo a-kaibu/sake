@@ -1,0 +1,5 @@
+--- guest/x64shpaths.golden
++++ windows-2025/x64shpaths
+@@ -2 +2 @@
+-admin=0x00000000
++admin=0x00000001

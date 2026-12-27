@@ -1,5 +1,7 @@
 //! 装置と装置の文脈の仮想関数の表。
 
+use crate::d2d1::brush::stops::create_in_context as context_stop_collection;
+use crate::d2d1::brush::bitmap::create_in_context as context_bitmap_brush;
 use crate::d2d1::brush::bitmap::create_bitmap_brush;
 use crate::d2d1::brush::radial::create_radial_gradient_brush;
 use crate::d2d1::layout::{draw_text, draw_text_layout};
@@ -89,9 +91,9 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Missing("ID2D1DeviceContext::CreateColorContextFromWicColorContext"),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapFromDxgiSurface", create_from_surface)),
         Slot::Missing("ID2D1DeviceContext::CreateEffect"),
-        Slot::Missing("ID2D1DeviceContext::CreateGradientStopCollection"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateGradientStopCollection", context_stop_collection)),
         Slot::Missing("ID2D1DeviceContext::CreateImageBrush"),
-        Slot::Missing("ID2D1DeviceContext::CreateBitmapBrush"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapBrush", context_bitmap_brush)),
         Slot::Missing("ID2D1DeviceContext::CreateCommandList"),
         Slot::Missing("ID2D1DeviceContext::IsDxgiFormatSupported"),
         Slot::Missing("ID2D1DeviceContext::IsBufferPrecisionSupported"),

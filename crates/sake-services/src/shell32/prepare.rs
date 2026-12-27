@@ -23,7 +23,7 @@ use crate::shell32::{Shell32, needs};
 
 /// 道筋の用意の関数。
 pub static APIS: [Api; 1] = [
-    api!(Shell32, "SHPathPrepareForWriteA", sh_path_prepare_for_write_a),
+    api!(Shell32, "SHPathPrepareForWriteA", portable sh_path_prepare_for_write_a),
 ];
 
 const API: &str = "SHPathPrepareForWriteA";

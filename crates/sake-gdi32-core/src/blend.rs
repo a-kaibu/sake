@@ -4,6 +4,10 @@
 //! - 大きさが違えば、転送先の画素の真ん中に最も近い転送元の画素を選ぶ。
 //! - 32 ビットの画素は上の 8 ビットも混ぜる。24 ビットと 16 ビットの画素は 8 ビットへ広げて混ぜ、書くときに切り捨てる。
 
+mod drawing;
+
+pub use drawing::Blended;
+
 use crate::surface::{Depth, from_raw, to_raw};
 use sake_geom::{Point, Size};
 use sake_num::{Absent, OrAbsent};

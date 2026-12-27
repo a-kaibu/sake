@@ -15,6 +15,16 @@ impl BrushOrigin {
     /// 作ったときの原点。
     pub const INITIAL: BrushOrigin = BrushOrigin { told: [0, 0], used: [0, 0] };
 
+    /// 模様を並べる原点だけを装置の座標で `by` ずらした原点。
+    ///
+    /// # 契約
+    /// - 後: GetBrushOrgEx の答えは同じで、並べる原点は `by` だけ進む @test(a_displaced_brush_tiles_from_the_moved_origin)
+    #[must_use]
+    pub const fn displaced(self, by: [i32; 2]) -> BrushOrigin {
+        let ([x, y], [across, down]) = (self.used, by);
+        BrushOrigin { told: self.told, used: [x.wrapping_add(across), y.wrapping_add(down)] }
+    }
+
     /// GetBrushOrgEx の答え。
     ///
     /// # 契約

@@ -17,7 +17,7 @@ impl Kind {
         match self {
             Self::Progress { .. } | Self::ThemedProgress { .. } => Some(WinError::INVALID_HANDLE),
             Self::RichEdit { .. } => Some(WinError::ACCESS_DENIED),
-            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::OwnerButton | Self::CheckBox { .. } | Self::GroupBox | Self::Edit { .. } | Self::ComboBox { .. } | Self::MessageText | Self::ScrollBar { .. } => None,
+            Self::TextStatic | Self::ImageStatic { .. } | Self::IconStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::OwnerButton | Self::CheckBox { .. } | Self::GroupBox | Self::Edit { .. } | Self::ComboBox { .. } | Self::MessageText | Self::ScrollBar { .. } => None,
         }
     }
 
@@ -31,7 +31,7 @@ impl Kind {
         match self {
             Self::Progress { .. } | Self::ThemedProgress { .. } => Prepares::SizeAndDialog,
             Self::Edit { .. } | Self::ComboBox { .. } | Self::RichEdit { .. } => if style & super::WS_VSCROLL != 0 { Prepares::Size } else { Prepares::Nothing },
-            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::OwnerButton | Self::CheckBox { .. } | Self::GroupBox | Self::MessageText | Self::ScrollBar { .. } => Prepares::Nothing,
+            Self::TextStatic | Self::ImageStatic { .. } | Self::IconStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::OwnerButton | Self::CheckBox { .. } | Self::GroupBox | Self::MessageText | Self::ScrollBar { .. } => Prepares::Nothing,
         }
     }
 }

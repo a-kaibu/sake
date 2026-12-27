@@ -8,7 +8,7 @@ use crate::blend::{part, share};
 use crate::form::count;
 use crate::image::Pixel;
 use crate::real::{Real, displayed};
-use super::{Color, LAST_STEP, NEAR, Stop, between_stops, mixed, near};
+use super::{Color, LAST_STEP, Mix, NEAR, Stop, between_stops, mixed, near};
 
 /// 0 から 1 の整った色の並び。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -22,16 +22,20 @@ pub(super) struct Even {
 }
 
 impl Even {
-    /// ブラシの色の並び `stops` を、混ぜ方 `gamma` の 0 から 1 の並びにする。
+    /// ブラシの色の並び `stops` を、混ぜ方 `mix` の 0 から 1 の並びにする。
     ///
     /// # 契約
     /// - 拒む: NaN の位置か、並びが無ければ `GradientPosition`
-    /// - 後: 光の強さで混ぜるなら色を明るさから直してから、[`Even::new`] の並び @test(sake::guests d2dpaint::the_default_host_matches_windows) @test(sake::guests d2dradialfill::the_default_host_matches_windows)
-    pub(super) fn prepared(stops: Vec<Stop>, gamma: u32) -> Result<Even, Refusal> {
+    /// - 後: 光の強さで混ぜるなら色を明るさから直し、透けを掛けて混ぜるなら掛けてから、[`Even::new`] の並び @test(sake::guests d2dpaint::the_default_host_matches_windows) @test(sake::guests d2dradialfill::the_default_host_matches_windows)
+    pub(super) fn prepared(stops: Vec<Stop>, mix: Mix) -> Result<Even, Refusal> {
         if stops.iter().any(|stop| !stop.at.at_most(stop.at)) {
             return Err(Refusal::GradientPosition);
         }
-        let stops = if gamma == 0 { stops } else { stops.into_iter().map(|Stop { at, color }| Stop { at, color: converted(Route::Decode, color.map(share)) }).collect() };
+        let stops = match mix {
+            Mix::Encoded(_) => stops,
+            Mix::Linear => stops.into_iter().map(|Stop { at, color }| Stop { at, color: converted(Route::Decode, color.map(share)) }).collect(),
+            Mix::Premultiplied(_) => stops.into_iter().map(|Stop { at, color }| Stop { at, color: premultiplied(color.map(share)) }).collect(),
+        };
         Even::new(stops).ok_or(Refusal::GradientPosition)
     }
 
@@ -112,8 +116,8 @@ impl Even {
     /// `pieces` 個に等しく分けた一つずつの色。
     ///
     /// # 契約
-    /// - 後: 色の変わる位置を挟まない所は真ん中の色、挟む所は重なる長さで重み付けした平均を、混ぜ方 `gamma` で画素にした並び @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    pub(super) fn pieces(&self, pieces: u32, gamma: u32) -> Vec<Pixel> {
+    /// - 後: 色の変わる位置を挟まない所は真ん中の色、挟む所は重なる長さで重み付けした平均を、混ぜ方 `mix` で画素にした並び @test(sake::guests d2dpaint::the_default_host_matches_windows)
+    pub(super) fn pieces(&self, pieces: u32, mix: Mix) -> Vec<Pixel> {
         let size = Real::ONE / count(pieces);
         let half = size * Real::HALF;
         let mut found = Vec::new();
@@ -122,7 +126,7 @@ impl Even {
         while let [first, second, ..] = rest {
             let end = (second.at * count(pieces)).floored().clamp(0, pieces.cast_signed()).cast_unsigned();
             while piece < end {
-                found.push(pixel(between_stops(first, second, count(piece) * size + half), gamma));
+                found.push(pixel(between_stops(first, second, count(piece) * size + half), mix));
                 piece = piece.saturating_add(1);
             }
             if piece >= pieces {
@@ -130,7 +134,7 @@ impl Even {
             }
             let (low, high) = (count(piece) * size, count(piece.saturating_add(1)) * size);
             let (color, after) = weighed(rest, (low, high), count(pieces));
-            found.push(pixel(color, gamma));
+            found.push(pixel(color, mix));
             rest = after;
             piece = piece.saturating_add(1);
         }
@@ -181,7 +185,13 @@ pub fn half_up(value: Real, most: u16) -> u16 {
 ///
 /// # 契約
 /// - 後: 0 から 1 に収め、sRGB で混ぜた色は透けを掛けてから、光の強さで混ぜた色は明るさのバイトに直してから透けを掛けた画素 @test(sake::guests d2dpaint::the_default_host_matches_windows)
-pub(super) fn pixel(color: Color, gamma: u32) -> Pixel {
+pub(super) fn pixel(color: Color, mix: Mix) -> Pixel {
+    let color = match mix {
+        Mix::Encoded(Route::Decode) => converted(Route::Decode, color.map(share)),
+        Mix::Premultiplied(Route::Decode) => premultiplied(converted(Route::Decode, straightened(color.map(share)))),
+        Mix::Premultiplied(Route::Encode) => straightened(color.map(share)),
+        Mix::Encoded(Route::Same | Route::Encode) | Mix::Premultiplied(Route::Same) | Mix::Linear => color,
+    };
     let [red, green, blue, alpha] = color.map(share);
     let full = Real::of(255.0);
     let whole = |value: Real| {
@@ -189,9 +199,31 @@ pub(super) fn pixel(color: Color, gamma: u32) -> Pixel {
         low
     };
     let level = whole(alpha);
-    if gamma == 0 {
-        return [whole(blue * alpha), whole(green * alpha), whole(red * alpha), level];
+    match mix {
+        Mix::Encoded(Route::Same | Route::Decode) => return [whole(blue * alpha), whole(green * alpha), whole(red * alpha), level],
+        Mix::Premultiplied(Route::Same | Route::Decode) => return [whole(blue), whole(green), whole(red), level],
+        // sRGB へ直す色は、光の強さで混ぜた色と同じ表を通る。
+        Mix::Encoded(Route::Encode) | Mix::Premultiplied(Route::Encode) | Mix::Linear => {}
     }
     let shown = |value: Real| part(displayed(half_up(value * LAST_STEP, 3354)), Level(level));
     [shown(blue), shown(green), shown(red), level]
+}
+
+/// 赤、緑、青に透けを掛けた色。
+///
+/// # 契約
+/// - 後: 透けはそのまま @test(sake::guests d2dstops1::the_default_host_matches_windows)
+fn premultiplied([red, green, blue, alpha]: Color) -> Color {
+    [red * alpha, green * alpha, blue * alpha, alpha]
+}
+
+/// 透けを掛けた色から、掛ける前の色。透けが 0 なら黒。
+///
+/// # 契約
+/// - 後: 透けはそのまま @test(sake::guests d2dstops1::the_default_host_matches_windows)
+fn straightened([red, green, blue, alpha]: Color) -> Color {
+    if alpha.is_zero() {
+        return [Real::ZERO; 4];
+    }
+    [red / alpha, green / alpha, blue / alpha, alpha]
 }

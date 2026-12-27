@@ -6,7 +6,9 @@ use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::text::draw_glyph_run;
 use crate::d2d1::wic::create_from_wic;
 use crate::d2d1::bitmap::{copy_from_bitmap, copy_from_memory, copy_from_render_target, create_bitmap, get_dpi as bitmap_get_dpi, get_pixel_format as bitmap_get_pixel_format, get_pixel_size as bitmap_get_pixel_size, get_size as bitmap_get_size};
-use crate::d2d1::brush::{create_gradient_stop_collection, create_linear_gradient_brush, create_solid_color_brush, get_color, get_color_interpolation_gamma, get_end_point, get_extend_mode, get_gradient_stop_collection, get_gradient_stop_count, get_gradient_stops, get_opacity, get_start_point, get_transform as brush_get_transform, set_color, set_end_point, set_opacity, set_start_point, set_transform as brush_set_transform};
+use sake_d2d1_core::stops as calls;
+use crate::d2d1::brush::stops::{get_extend_mode, get_gradient_stop_count, get_gradient_stops, get_gradient_stops1, stop_collections};
+use crate::d2d1::brush::{create_gradient_stop_collection, create_linear_gradient_brush, create_solid_color_brush, get_color, get_end_point, get_gradient_stop_collection, get_opacity, get_start_point, get_transform as brush_get_transform, set_color, set_end_point, set_opacity, set_start_point, set_transform as brush_set_transform};
 use crate::d2d1::draw::{clear, draw_bitmap, fill_ellipse, fill_geometry, fill_rectangle, fill_rounded_rectangle, pop_axis_aligned_clip, push_axis_aligned_clip};
 use crate::d2d1::drawn::{draw_ellipse, draw_geometry, draw_line, draw_rectangle, draw_rounded_rectangle};
 use crate::d2d1::factory::get_factory;
@@ -227,7 +229,12 @@ pub static ID2D1GRADIENTSTOPCOLLECTION: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1GradientStopCollection::GetFactory", get_factory)),
         Slot::Api(api!(D2d1, "ID2D1GradientStopCollection::GetGradientStopCount", get_gradient_stop_count)),
         Slot::Api(api!(D2d1, "ID2D1GradientStopCollection::GetGradientStops", get_gradient_stops)),
-        Slot::Api(api!(D2d1, "ID2D1GradientStopCollection::GetColorInterpolationGamma", get_color_interpolation_gamma)),
+        Slot::Api(api!(D2d1, "ID2D1GradientStopCollection::GetColorInterpolationGamma", pure(stop_collections) calls::get_color_interpolation_gamma)),
         Slot::Api(api!(D2d1, "ID2D1GradientStopCollection::GetExtendMode", get_extend_mode)),
+        Slot::Api(api!(D2d1, "ID2D1GradientStopCollection1::GetGradientStops1", get_gradient_stops1)),
+        Slot::Api(api!(D2d1, "ID2D1GradientStopCollection1::GetPreInterpolationSpace", pure(stop_collections) calls::get_pre_interpolation_space)),
+        Slot::Api(api!(D2d1, "ID2D1GradientStopCollection1::GetPostInterpolationSpace", pure(stop_collections) calls::get_post_interpolation_space)),
+        Slot::Api(api!(D2d1, "ID2D1GradientStopCollection1::GetBufferPrecision", pure(stop_collections) calls::get_buffer_precision)),
+        Slot::Api(api!(D2d1, "ID2D1GradientStopCollection1::GetColorInterpolationMode", pure(stop_collections) calls::get_color_interpolation_mode)),
     ],
 };
