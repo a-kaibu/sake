@@ -595,14 +595,14 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
 }
 
 /// 子 `hwnd` を押したときの親への知らせ (WM_PARENTNOTIFY) を測った形か: WS_EX_NOPARENTNOTIFY の子と一番上のウィンドウは知らせず、他は
-/// 一番上の親 `root` の直の子のコントロールを左のボタンで押したときを測った (Windows 実機 guest/ctlinput.golden の check.down)。
+/// 一番上の親 `root` の直の子のコントロールかタブを左のボタンで押したときを測った (Windows 実機 guest/ctlinput.golden・tabinput.golden)。
 ///
 /// # 契約
-/// - 後: 知らせないか、測った形なら真 @test(sake::guests ctlinput::the_default_host_matches_windows) @test(sake::guests dxclick::the_default_host_matches_windows)
+/// - 後: 知らせないか、測った形なら真 @test(sake::guests ctlinput::the_default_host_matches_windows) @test(sake::guests dxclick::the_default_host_matches_windows) @test(sake::guests tabinput::the_default_host_matches_windows)
 fn notifies_measured(user: &User, hwnd: Hwnd, root: Hwnd, button: Button) -> bool {
     match user.window(hwnd.0) {
         Some(Window { family: Family::Child { parent, .. }, role, ex_style, .. }) => {
-            ex_style & WS_EX_NOPARENTNOTIFY != 0 || (*parent == root && matches!(role, Role::Control(_)) && button == Button::Left)
+            ex_style & WS_EX_NOPARENTNOTIFY != 0 || (*parent == root && (matches!(role, Role::Control(_)) || matches!(user.inherited.get(&hwnd), Some(crate::inherited::Inherited::Tab(_)))) && button == Button::Left)
         }
         Some(_) | None => true,
     }
