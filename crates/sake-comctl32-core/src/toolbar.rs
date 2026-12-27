@@ -199,6 +199,7 @@ pub const fn packed(size: Size<i32>) -> u32 {
 }
 
 mod words;
+pub mod paint;
 pub use words::{Read, Request, Slot, Styles, added, button_at, framed, read, system_images, words};
 
 #[cfg(test)]

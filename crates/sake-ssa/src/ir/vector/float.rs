@@ -4,6 +4,7 @@
 //! ここでは正の静かな NaN ([`NAN32`]・[`NAN64`]) とするが、持ち上げる側は、結果が NaN になりうる計算の後に必ず
 //! [`Leave`](crate::x64::Effect::Leave) を置き、NaN のビットを誰にも見せない ([`crate::exact`])。
 
+use sake_isa::Operands;
 use core::cmp::Ordering;
 
 use sake_cpu::ieee::{self, Mode, Size};
@@ -134,7 +135,7 @@ fn is_nan(size: Size, x: u64) -> bool {
 
 /// 二つの値の順序。
 fn order(size: Size, a: u64, b: u64) -> Option<Ordering> {
-    ieee::compare(size, a, b, false, false).0
+    ieee::compare(size, Operands { a, b }, false, Mode::NEAREST).0
 }
 
 /// 計算の結果 `bits`。NaN なら、決まった NaN。
@@ -194,7 +195,7 @@ impl Order {
     /// # 契約
     /// - 後: `a` と `b` の間で問いが成り立てば真 @test(vector_nodes_mean_what_the_lane_functions_compute)
     #[must_use]
-    pub fn holds(self, size: Size, a: u64, b: u64) -> bool {
+    pub fn holds(self, size: Size, Operands { a, b }: Operands<u64>) -> bool {
         let order = order(size, a, b);
         match self {
             Order::Equal => order == Some(Ordering::Equal),
@@ -215,13 +216,13 @@ impl FloatBin {
     pub(super) fn apply(self, size: Size, a: u64, b: u64) -> u64 {
         let mode = Mode::NEAREST;
         match self {
-            FloatBin::Add => settled(size, ieee::add(size, a, b, false, mode).bits),
-            FloatBin::Sub => settled(size, ieee::add(size, a, b, true, mode).bits),
-            FloatBin::Mul => settled(size, ieee::mul(size, a, b, mode).bits),
-            FloatBin::Div => settled(size, ieee::div(size, a, b, mode).bits),
-            FloatBin::Least => if Order::Less.holds(size, b, a) { b } else { a },
-            FloatBin::Most => if Order::Less.holds(size, a, b) { b } else { a },
-            FloatBin::Compare(order) => if order.holds(size, a, b) { u64::MAX } else { 0 },
+            FloatBin::Add => settled(size, ieee::add(size, Operands { a, b }, false, mode).bits),
+            FloatBin::Sub => settled(size, ieee::add(size, Operands { a, b }, true, mode).bits),
+            FloatBin::Mul => settled(size, ieee::mul(size, Operands { a, b }, mode).bits),
+            FloatBin::Div => settled(size, ieee::div(size, Operands { a, b }, mode).bits),
+            FloatBin::Least => if Order::Less.holds(size, Operands { a: b, b: a }) { b } else { a },
+            FloatBin::Most => if Order::Less.holds(size, Operands { a, b }) { b } else { a },
+            FloatBin::Compare(order) => if order.holds(size, Operands { a, b }) { u64::MAX } else { 0 },
         }
     }
 }

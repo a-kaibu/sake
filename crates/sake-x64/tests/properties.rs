@@ -6,7 +6,8 @@ mod properties {
     use sake_cpu::Flags;
     use sake_harness::Flat;
     use sake_isa::{Access, Addr64, Cause, Gate, MemFault};
-    use sake_x64::alu::{self, Dividend, DivideError, Operands, Update};
+    use sake_x64::alu::{self, Dividend, DivideError, Update};
+    use sake_isa::Operands;
     use sake_x64::decode::{DecodeError, decode};
     use sake_x64::exec::{Exit, completed, cpuid, fetch_decode, run, step, step_inst};
     use sake_x64::inst::{AddrSize, Trap};

@@ -12,6 +12,8 @@ use sake_ordered::BTreeMap;
 use sake::win::env::abi::Batch;
 use sake_cpu::exec::MemFault;
 use sake_gdiplus_rules::paint::mix::{low_word, recast};
+use sake_gdiplus_rules::paint::wrap::Wrap;
+use sake_num::{Absent, OrAbsent as _};
 use sake_gdiplus_rules::paint::sample::{Blend, Pair, Span};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdiplus_rules::pixel::spot::pixel;
@@ -76,17 +78,30 @@ impl Placed {
     /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
     #[flux_rs::spec(fn(&Self, &mut Batch, Option<i64>) -> Result<Vec<u8>, MemFault>)]
     fn row(&self, memory: &mut Batch<'_, '_>, index: Option<i64>) -> Result<Vec<u8>, MemFault> {
-        let Some(index) = index.and_then(|index| u32::try_from(index).ok()).filter(|index| *index < self.plane.height) else { return Ok(Vec::new()) };
+        let wrap = self.adjust.as_ref().and_then(|adjust| adjust.wrap());
+        let found = index.and_then(|index| match wrap {
+            Some(wrap) => wrap.row(index, self.plane.height),
+            None => u32::try_from(index).ok().filter(|index| *index < self.plane.height),
+        });
+        let Some(index) = found else { return Ok(Vec::new()) };
         let mut bytes = vec![0; self.plane.span(self.plane.width)];
         let (at, _) = self.plane.place(0, index);
         memory.read(at, &mut bytes)?;
         Ok(bytes)
     }
 
-    /// 行のバイト `row` の画素 `column` の、不透明度を掛けた色。色の行列があれば、掛けていない色を変えてから掛ける。絵の外は 0。
+    /// 行のバイト `row` の画素 `column` の、不透明度を掛けた色。色の行列があれば、掛けていない色を変えてから掛ける。
+    /// 絵の外は、折り返しの指定が無ければ 0、一色にする指定ならその色 (不透明度を掛けた値とみなし、色のキーと行列は掛けない)。
     fn color(&self, row: &[u8], column: Option<i64>) -> u32 {
-        let value = column.and_then(|column| u32::try_from(column).ok()).filter(|column| *column < self.plane.width).and_then(|column| pixel(self.plane.format, row, column));
-        let Some(value) = value else { return 0 };
+        let wrap = self.adjust.as_ref().and_then(|adjust| adjust.wrap());
+        let found = column.and_then(|column| match wrap {
+            Some(wrap) => wrap.column(column, self.plane.width),
+            None => u32::try_from(column).ok().filter(|column| *column < self.plane.width),
+        });
+        let Some(value) = found.and_then(|column| pixel(self.plane.format, row, column)) else {
+            // 外の色は、不透明度を掛けた色としてそのまま混ぜる。
+            return wrap.and_then(Wrap::outside).absent(Absent::Omitted, 0);
+        };
         match &self.adjust {
             None => low_word(recast(self.plane.format, PixelFormat::Pargb32, value)),
             Some(adjust) => {
@@ -121,8 +136,9 @@ impl Placed {
     fn straight(&self, memory: &mut Batch<'_, '_>, (across, down): (Span, Span), (y, columns): (u32, Range<u32>)) -> Result<Vec<u32>, MemFault> {
         match self.sampling {
             Sampling::Nearest => {
-                // 縦だけは、元の範囲の外の行を読まない。横は範囲の外の列も読む。
-                let row = self.row(memory, down.nearest_row(y).filter(|row| down.covers(*row)))?;
+                // 折り返しの指定が無ければ、縦だけは元の範囲の外の行を読まない。横はいつも範囲の外の列も読む。
+                let folds = self.adjust.as_ref().is_some_and(|adjust| adjust.wrap().is_some());
+                let row = self.row(memory, down.nearest_row(y).filter(|row| folds || down.covers(*row)))?;
                 Ok(columns.map(|x| self.color(&row, across.nearest(x))).collect())
             }
             // 双三次は Laying::Cubic、高品質は Laying::Stretched だけが使う。

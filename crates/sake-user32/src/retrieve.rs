@@ -494,7 +494,7 @@ fn double_click(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued, hit: 
     let quick = within_double_click(click.time.get(), entry.message.time.get());
     let same = click.button == pressed && click.hwnd.0 == entry.message.hwnd && near(click.pt.x, entry.message.pt.x) && near(click.pt.y, entry.message.pt.y);
     // システムの Button は二度押しを受けるクラス (guest/dlgspy.golden の check.double・ok.double)。
-    let button = matches!(&window.role, super::Role::Control(control) if control.kind.presses());
+    let button = matches!(ctx.dll().roles.of(Hwnd(entry.message.hwnd)), super::Role::Control(control) if control.kind.presses());
     let accepts = match hit {
         // メニューの追跡の輪は、クラスによらず二度押しを受ける (guest/menubar.golden の bar.reclick)。
         Hit::Client | Hit::Transparent => button || style & CS_DBLCLKS != 0 || ctx.dll().tracks_menu(thread),

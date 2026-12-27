@@ -1,6 +1,7 @@
 //! SSE・SSE2 の欄ごとの計算 (状態に触れない関数)。欄の幅は [`Lane`] で表し、幅ごとの定数は表から引く
 //! (幅の数から引き算で作らない。篩型の検査で桁あふれの無いことを確かめられる形)。
 
+use sake_isa::Operands;
 use crate::alu::Turns;
 use sake_num::Clamped;
 use crate::ieee::Size;
@@ -148,7 +149,7 @@ pub const fn width(size: Size) -> (u8, Lane) {
 /// # 契約
 /// - 後: 欄 i が `each(a の欄 i, b の欄 i)` の値 @test(sse_instructions_match_the_cpu) @test(random_instructions_match_the_cpu)
 #[must_use]
-pub fn lanewise<F: Fn(u64, u64) -> u64>(width: Lane, a: u128, b: u128, each: F) -> u128 {
+pub fn lanewise<F: Fn(u64, u64) -> u64>(width: Lane, Operands { a, b }: Operands<u128>, each: F) -> u128 {
     let mut value = 0u128;
     for index in 0..count(width) {
         value = with_lane(value, width, index, each(lane(a, width, index), lane(b, width, index)));
@@ -197,7 +198,7 @@ pub fn shift_bytes(left: bool, a: u128, count: u8) -> u128 {
 /// # 契約
 /// - 後: 幅 `width` の欄 `a`・`b` の演算 `op` の値 (欄の幅に切り詰める) @test(sake-ssa::ssa vectors::vector_nodes_mean_what_the_lane_functions_compute)
 #[must_use]
-pub fn int(op: Int, width: Lane, a: u64, b: u64) -> u64 {
+pub fn int(op: Int, width: Lane, Operands { a, b }: Operands<u64>) -> u64 {
     let m = mask(width);
     let (a, b) = (a & m, b & m);
     let (min, max) = range(width);

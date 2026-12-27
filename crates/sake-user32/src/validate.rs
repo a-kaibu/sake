@@ -176,7 +176,7 @@ fn invalidate_rgn(ctx: &mut Ctx<'_, '_, User>, (hwnd, region, erase): (Hwnd, Hrg
         Ok(hwnd) => hwnd,
         Err(reply) => return Ok(reply),
     };
-    if ctx.dll().window(hwnd.0).is_some_and(|window| window.role == Role::Screen) {
+    if *ctx.dll().roles.of(hwnd) == Role::Screen {
         return Ok(Reply::Return(TRUE));
     }
     if let Some(areas) = shape(ctx, hwnd, region.0)? {

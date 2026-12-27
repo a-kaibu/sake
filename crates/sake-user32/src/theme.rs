@@ -17,7 +17,6 @@ use sake::win::ctx::Ctx;
 
 use crate::User;
 use crate::cases::User32Case;
-use crate::props::Prop;
 
 sake::cases! {
     /// SetWindowTheme の、扱わない使い方。
@@ -112,10 +111,8 @@ pub fn widened(message: u32, mut args: Vec<Arg>) -> Vec<Arg> {
 /// # 契約
 /// - 後: 印は一つだけで、`named` のときだけある @test(sake::guests wintheme::the_default_host_matches_windows)
 fn mark(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, named: bool) {
-    if let Some(window) = ctx.dll_mut().windows.get_mut(hwnd) {
-        window.props.retain(|prop| prop.atom != APP_NAME_PROP || prop.named);
-        if named {
-            window.props.push(Prop { atom: APP_NAME_PROP, data: MARKED, named: false });
-        }
+    let user = ctx.dll_mut();
+    if user.windows.get(&hwnd).is_some() {
+        user.props.mark(hwnd, APP_NAME_PROP, named.then_some(MARKED));
     }
 }

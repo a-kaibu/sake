@@ -1,5 +1,6 @@
 //! 状態の記憶の x87 の部分 ([`X87`] から終わりまで) と参照実行器の x87 の状態の受け渡し。
 
+use sake_isa::Operands;
 use sake_cpu::f80::F80;
 
 use super::{X87, X87_C1, X87_C1_A, X87_C1_B, X87_CONTROL, X87_EMPTY, X87_F64, X87_IP, X87_LEN, X87_STATUS, X87_TOP, long_at, word_at};
@@ -82,7 +83,7 @@ pub fn decode_x87(bytes: &[u8], cpu: &mut sake_cpu::Cpu) -> Option<()> {
     match word(X87_C1)? {
         0 => {}
         code => {
-            let up = sake_cpu::fpu::LazyC1::from_code(code)?.up(long(X87_C1_A)?, long(X87_C1_B)?);
+            let up = sake_cpu::fpu::LazyC1::from_code(code)?.up(Operands { a: long(X87_C1_A)?, b: long(X87_C1_B)? });
             status = if up { status | sake_cpu::fpu::C1 } else { status & !sake_cpu::fpu::C1 };
         }
     }

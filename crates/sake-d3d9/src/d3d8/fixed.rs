@@ -1,270 +1,54 @@
-//! 固定の計算の状態: 変換の行列、材質、光、切り取りの面、ビューポート、パレット。
-//!
-//! 実機 (guest/d3d8state.golden): 変換の番号は D3DTS_VIEW・D3DTS_PROJECTION・D3DTS_TEXTURE0 から 7・D3DTS_WORLDMATRIX(0 から 255)。
-//! MultiplyTransform は渡した行列を今の行列の左から掛ける。点けただけの光は既定の平行光で、点いている印は 0x80。
+//! 固定の計算の状態の方法 ([`sake_d3d9_core::d3d8::fixed`]) の借りる状態。
 
-mod palette;
-
-pub(super) use self::palette::{set_palette_entries, get_palette_entries, set_current_texture_palette, get_current_texture_palette};
-
-use sake::guest::Va;
-use sake::win::args::{Bool32, ComObject, Index};
-use sake_d3d9_core::d3d8::device::{Extent, settled_view};
-use super::image::{get_words, put_words};
-use super::state::{Key, set_value};
-use super::{D3D_OK, D3d8, INVALIDCALL};
-use sake::end::End;
-use sake::win::Reply;
-use sake::win::api::unsupported;
-use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
-use sake_d3d9_core::common::{DEFAULT_LIGHT, LIGHT, LIGHT_ON, is_transform};
-use sake_raster::fixed3d::mat_mul;
+use sake::win::step::Guest;
+use sake_d3d9_core::d3d8::device::Extent;
+use sake_d3d9_core::d3d8::fixed::{Devices, Fixing};
+use sake_d3d9_core::d3d8::state::State;
+use sake_ordered::BTreeMap;
 
-/// 切り取りの面の数 (実機が受けた番号)。
-const PLANES: u32 = 7;
+use super::D3d8;
+use super::object::Kind;
 
-/// IDirect3DDevice8::SetTransform。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でない、変換でない番号、読めない行列なら `End`
-/// - 後: 行列を据えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va)) -> Result<Reply, End>)]
-pub(super) fn set_transform(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, matrix): (ComObject, Index, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::SetTransform";
-    ctx.dll().device(API, this.0)?;
-    if !is_transform(index.0) {
-        return Err(unsupported(API, D3d8Case::StateNumber));
+/// 固定の計算の状態の方法の借りる状態。
+pub(super) fn devices<'a>(ctx: &'a mut Ctx<'_, '_, D3d8>) -> Fixing<'a> {
+    let process = ctx.process();
+    let (d3d, _, _, env) = ctx.layers();
+    Fixing { devices: d3d, guest: Guest::new(env, process) }
+}
+
+impl D3d8 {
+    /// 番地 `at` の IDirect3DDevice8。
+    fn device_at(&self, at: u32) -> Option<&super::device::Device> {
+        if let Some(Kind::Device(device)) = self.objects.get(&at).map(|object| &object.kind) { Some(device) } else { None }
     }
-    let words: [u32; 16] = get_words(ctx, API, matrix.get())?;
-    set_value(ctx, API, this.0, Key::Transform(index.0), words.to_vec())?;
-    Ok(Reply::Return(D3D_OK))
-}
 
-/// IDirect3DDevice8::MultiplyTransform。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でない、変換でない番号、読めない行列なら `End`
-/// - 後: 渡した行列と今の行列の積を据えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va)) -> Result<Reply, End>)]
-pub(super) fn multiply_transform(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, matrix): (ComObject, Index, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::MultiplyTransform";
-    ctx.dll().device(API, this.0)?;
-    if !is_transform(index.0) {
-        return Err(unsupported(API, D3d8Case::StateNumber));
+    /// [`D3d8::device_at`] を書き換えられる形で。
+    fn device_at_mut(&mut self, at: u32) -> Option<&mut super::device::Device> {
+        if let Some(Kind::Device(device)) = self.objects.get_mut(&at).map(|object| &mut object.kind) { Some(device) } else { None }
     }
-    let given = get_words(ctx, API, matrix.get())?;
-    let now = transform(ctx.dll(), API, this.0, index.0)?;
-    set_value(ctx, API, this.0, Key::Transform(index.0), mat_mul(&given, &now).to_vec())?;
-    Ok(Reply::Return(D3D_OK))
 }
 
-/// 装置 `this` の変換 `index` の今の行列。
-///
-/// # 契約
-/// - 拒む: 装置でなければ `api` の `End`
-/// - 後: 据えた行列か単位行列 @test(sake::guests d3d8state::the_default_host_matches_windows)
-fn transform(d3d: &D3d8, api: &'static str, this: u32, index: u32) -> Result<[u32; 16], End> {
-    let state = &d3d.device(api, this)?.state;
-    Ok(std::array::from_fn(|at| state.word(Key::Transform(index), at)))
-}
-
-/// IDirect3DDevice8::GetTransform。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
-/// - 後: 行列を書いて D3D_OK。変換でない番号は何も書かず INVALIDCALL @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va)) -> Result<Reply, End>)]
-pub(super) fn get_transform(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::GetTransform";
-    ctx.dll().device(API, this.0)?;
-    if !is_transform(index.0) {
-        return Ok(Reply::Return(INVALIDCALL));
+impl Devices for D3d8 {
+    fn state(&self, at: u32) -> Option<&State> {
+        self.device_at(at).map(|device| &device.state)
     }
-    let matrix = transform(ctx.dll(), API, this.0, index.0)?;
-    put_words(ctx, API, out.get(), &matrix)?;
-    Ok(Reply::Return(D3D_OK))
-}
 
-/// 状態 `key` の今の値を `out` へ書く。
-///
-/// # 契約
-/// - 拒む: 装置でないか、書けなければ `api` の `End`
-/// - 後: 値を書いて D3D_OK。初めの無い状態を据えていなければ何も書かず INVALIDCALL @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Key, u32) -> Result<Reply, End>)]
-fn give_value(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, key: Key, out: u32) -> Result<Reply, End> {
-    let Some(words) = ctx.dll().device(api, this)?.state.value(key).map(<[u32]>::to_vec) else {
-        return Ok(Reply::Return(INVALIDCALL));
-    };
-    put_words(ctx, api, out, &words)?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice8::SetMaterial。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、読めない材質なら `End`
-/// - 後: 材質を据えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn set_material(ctx: &mut Ctx<'_, '_, D3d8>, (this, material): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::SetMaterial";
-    ctx.dll().device(API, this.0)?;
-    let words: [u32; 17] = get_words(ctx, API, material.get())?;
-    set_value(ctx, API, this.0, Key::Material, words.to_vec())?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice8::GetMaterial。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
-/// - 後: 材質を書いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_material(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::GetMaterial";
-    give_value(ctx, API, this.0, Key::Material, out.get())
-}
-
-/// IDirect3DDevice8::SetLight。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、読めない光なら `End`
-/// - 後: 光を据えて D3D_OK。初めて据えた光は消えている @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va)) -> Result<Reply, End>)]
-pub(super) fn set_light(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, light): (ComObject, Index, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::SetLight";
-    let known = ctx.dll().device(API, this.0)?.state.value(Key::LightOn(index.0)).is_some();
-    let words: [u32; LIGHT] = get_words(ctx, API, light.get())?;
-    set_value(ctx, API, this.0, Key::Light(index.0), words.to_vec())?;
-    if !known {
-        set_value(ctx, API, this.0, Key::LightOn(index.0), vec![0])?;
+    fn state_mut(&mut self, at: u32) -> Option<&mut State> {
+        self.device_at_mut(at).map(|device| &mut device.state)
     }
-    Ok(Reply::Return(D3D_OK))
-}
 
-/// IDirect3DDevice8::GetLight。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
-/// - 後: 光を書いて D3D_OK。据えても点けてもいない番号は何も書かず INVALIDCALL @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va)) -> Result<Reply, End>)]
-pub(super) fn get_light(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::GetLight";
-    give_value(ctx, API, this.0, Key::Light(index.0), out.get())
-}
-
-/// IDirect3DDevice8::LightEnable。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でなければ `End`
-/// - 後: 光を点けるか消して D3D_OK。据えていない光は既定の光になる @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 灯りを作った後で止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Bool32)) -> Result<Reply, End>)]
-pub(super) fn light_enable(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, enable): (ComObject, Index, Bool32)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::LightEnable";
-    if ctx.dll().device(API, this.0)?.state.value(Key::Light(index.0)).is_none() {
-        set_value(ctx, API, this.0, Key::Light(index.0), DEFAULT_LIGHT.to_vec())?;
+    fn clip_status(&mut self, at: u32) -> Option<&mut [u32; 2]> {
+        self.device_at_mut(at).map(|device| &mut device.clip_status)
     }
-    set_value(ctx, API, this.0, Key::LightOn(index.0), vec![if enable.0 == 0 { 0 } else { LIGHT_ON }])?;
-    Ok(Reply::Return(D3D_OK))
-}
 
-/// IDirect3DDevice8::GetLightEnable。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
-/// - 後: 点いていれば 0x80、消えていれば 0 を書いて D3D_OK。据えても点けてもいない番号は何も書かず INVALIDCALL @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va)) -> Result<Reply, End>)]
-pub(super) fn get_light_enable(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::GetLightEnable";
-    give_value(ctx, API, this.0, Key::LightOn(index.0), out.get())
-}
-
-/// IDirect3DDevice8::SetClipPlane。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でない、測っていない番号、読めない面なら `End`
-/// - 後: 切り取りの面を据えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va)) -> Result<Reply, End>)]
-pub(super) fn set_clip_plane(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, plane): (ComObject, Index, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::SetClipPlane";
-    ctx.dll().device(API, this.0)?;
-    if index.0 >= PLANES {
-        return Err(unsupported(API, D3d8Case::PlaneIndex));
+    fn palettes(&mut self, at: u32) -> Option<&mut BTreeMap<u32, Vec<u32>>> {
+        self.device_at_mut(at).map(|device| &mut device.palettes)
     }
-    let words: [u32; 4] = get_words(ctx, API, plane.get())?;
-    set_value(ctx, API, this.0, Key::Plane(index.0), words.to_vec())?;
-    Ok(Reply::Return(D3D_OK))
-}
 
-/// IDirect3DDevice8::GetClipPlane。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でない、測っていない番号、書けない出力先なら `End`
-/// - 後: 切り取りの面を書いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va)) -> Result<Reply, End>)]
-pub(super) fn get_clip_plane(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::GetClipPlane";
-    ctx.dll().device(API, this.0)?;
-    if index.0 >= PLANES {
-        return Err(unsupported(API, D3d8Case::PlaneIndex));
+    fn target_extent(&self, at: u32) -> Option<Extent> {
+        let target = self.device_at(at)?.target;
+        let shape = self.image("IDirect3DDevice8::SetViewport", target).ok()?.shape;
+        Some(Extent { width: shape.width, height: shape.height })
     }
-    give_value(ctx, API, this.0, Key::Plane(index.0), out.get())
-}
-
-/// IDirect3DDevice8::SetClipStatus。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、読めない引数なら `End`
-/// - 後: 二つの語を覚えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn set_clip_status(ctx: &mut Ctx<'_, '_, D3d8>, (this, status): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::SetClipStatus";
-    ctx.dll().device(API, this.0)?;
-    let words = get_words(ctx, API, status.get())?;
-    ctx.dll_mut().device_mut(API, this.0)?.clip_status = words;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice8::GetClipStatus。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
-/// - 後: 覚えた二つの語 (初めは 0 と全ての桁) を書いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_clip_status(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::GetClipStatus";
-    let words = ctx.dll().device(API, this.0)?.clip_status;
-    put_words(ctx, API, out.get(), &words)?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-
-/// IDirect3DDevice8::SetViewport。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、読めないビューポートなら `End`
-/// - 後: ビューポートを据えて D3D_OK。描く先の外へ出れば何も変えず INVALIDCALL @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn set_viewport(ctx: &mut Ctx<'_, '_, D3d8>, (this, view): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::SetViewport";
-    let target = ctx.dll().device(API, this.0)?.target;
-    let shape = ctx.dll().image(API, target)?.shape;
-    let words = get_words(ctx, API, view.get())?;
-    let Some(view) = settled_view(words, Extent { width: shape.width, height: shape.height }) else {
-        return Ok(Reply::Return(INVALIDCALL));
-    };
-    set_value(ctx, API, this.0, Key::Viewport, view.to_vec())?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice8::GetViewport。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
-/// - 後: ビューポートを書いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_viewport(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::GetViewport";
-    give_value(ctx, API, this.0, Key::Viewport, out.get())
 }

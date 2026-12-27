@@ -1,5 +1,6 @@
 //! 浮動小数点の演算の証明: 検証器 (CBMC) が持つ IEEE 754 の演算と、全ての値で等しい。
 
+use sake_isa::Operands;
 use super::{Control, Env, Fixed, Precision, Rounding, Status, add, compare, convert, from_fixed, multiply, round_to_integral};
 use crate::state::Size;
 
@@ -12,7 +13,7 @@ fn float_comparisons_agree_with_ieee() {
     let (a, b): (u64, u64) = (kani::any(), kani::any());
     let mut env = NEAREST;
     let expected = f64::from_bits(a).partial_cmp(&f64::from_bits(b));
-    assert!(compare(Precision::Double, a, b, false, &mut env) == expected);
+    assert!(compare(Precision::Double, Operands { a, b }, false, &mut env) == expected);
 }
 
 /// 範囲: 全ての単精度の値から倍精度へ。
@@ -53,7 +54,7 @@ fn sums_agree(cancels: bool) {
     kani::assume(!(cancels && b.is_infinite()));
     let host = (a + b).to_bits();
     let mut env = NEAREST;
-    let found = add(Precision::Single, u64::from(a.to_bits()), u64::from(b.to_bits()), false, &mut env);
+    let found = add(Precision::Single, Operands { a: u64::from(a.to_bits()), b: u64::from(b.to_bits()) }, false, &mut env);
     assert!(found == u64::from(host));
 }
 
@@ -105,6 +106,6 @@ fn float_products_agree_with_ieee() {
     kani::assume(!(a.is_infinite() || b.is_infinite()) || !(a == 0.0 || b == 0.0));
     let host = (a * b).to_bits();
     let mut env = NEAREST;
-    let found = multiply(Precision::Single, u64::from(a.to_bits()), u64::from(b.to_bits()), &mut env);
+    let found = multiply(Precision::Single, Operands { a: u64::from(a.to_bits()), b: u64::from(b.to_bits()) }, &mut env);
     assert!(found == u64::from(host));
 }

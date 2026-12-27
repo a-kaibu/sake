@@ -88,7 +88,7 @@ enum Boxes {
 /// # 契約
 /// - 後: システムの Button の BS_GROUPBOX なら真 (同じ様式のゲストのクラスは偽) @test(sake::guests dlgpoint::the_default_host_matches_windows) @test(sake::guests winpoint::the_default_host_matches_windows)
 fn group_box(user: &User, hwnd: Hwnd) -> bool {
-    user.windows.get(&hwnd).is_some_and(|window| matches!(&window.role, Role::Control(control) if control.kind == Kind::GroupBox))
+    matches!(user.roles.of(hwnd), Role::Control(control) if control.kind == Kind::GroupBox)
 }
 
 /// 点の下の子の関数の答え。

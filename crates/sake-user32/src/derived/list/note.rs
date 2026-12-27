@@ -120,7 +120,7 @@ pub(crate) fn bytes(user: &User, note: Note) -> Result<Vec<u8>, End> {
 /// - 拒む: 一覧でないウィンドウは内部の不変条件の違反
 /// - 後: その状態 @test(sake::wizard wizlist_matches_japanese_windows)
 pub(super) fn items(user: &User, list: Hwnd) -> Result<&Items, End> {
-    if let Some(Role::Derived(derived)) = user.window(list.0).map(|window| &window.role)
+    if let Some(Role::Derived(derived)) = user.window(list.0).map(|_| user.roles.of(list))
         && let Derived::ListBox(items) = derived.as_ref()
     {
         return Ok(items);

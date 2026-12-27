@@ -145,12 +145,12 @@ pub(super) fn slide(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd) 
 /// # 契約
 /// - 拒む: [`move_window_case`] の拒む形、[`super::child::placed`] の拒む子の位置と大きさなら `End`
 /// - 後: 子は親のクライアントの左上から、他は画面の左上からの長方形。見えない親の中のコントロールは子と同じに受ける @test(sake::guests sheetpage::the_default_host_matches_windows) @test(sake::guests childmove::the_default_host_matches_windows) @test(sake::guests movewin::the_default_host_matches_windows)
-fn target(user: &User, api: &'static str, window: &Window, given: [i32; 4]) -> Result<Rect, End> {
+fn target(user: &User, api: &'static str, (handle, window): (Hwnd, &Window), given: [i32; 4]) -> Result<Rect, End> {
     // 見えない親の中のコントロール (プロパティシートの下のボタンとタブ) は、ゲストの子と同じに置く。
     let unseen = matches!(window.family, Family::Child { parent, .. } if !super::family::shown(user, parent));
     // 押しボタンは大きさを変えずに動かす形だけを測った (guest/movebutton.golden)。
-    let moved_button = window.role.push_button() && window.window.size() == spanned(given).size();
-    move_window_case(window.family, !window.role.guest_class() && !moved_button && !unseen, window.style).map_err(|case| unsupported(api, case))?;
+    let moved_button = user.roles.of(handle).push_button() && window.window.size() == spanned(given).size();
+    move_window_case(window.family, !user.roles.of(handle).guest_class() && !moved_button && !unseen, window.style).map_err(|case| unsupported(api, case))?;
     match window.family {
         Family::Child { .. } => super::child::placed(origin(user, window.family)?, given.map(i32::cast_unsigned)).map_err(|case| unsupported(api, case)),
         Family::Top | Family::Owned { .. } => Ok(spanned(given)),
@@ -206,7 +206,7 @@ const fn stay_case(menu: bool, active: bool) -> Result<(), User32Case> {
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, [i32; 4], u32) -> Result<Reply, End>)]
 pub(super) fn move_hidden(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, given: [i32; 4], flags: u32) -> Result<Reply, End> {
     let window = ctx.dll().window(handle.0).ok_or(unsupported(api, User32Case::MissingWindow))?;
-    let target = target(ctx.dll(), api, window, given)?;
+    let target = target(ctx.dll(), api, (handle, window), given)?;
     ctx.dll_mut().placing.insert(handle, target);
     let thread = ctx.thread();
     seq::run(ctx, thread, vec![asking(handle, given, flags)], Done::Value(TRUE))
@@ -222,7 +222,7 @@ pub(super) fn move_hidden(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, Hwnd, [i32; 4], bool) -> Result<Reply, End>)]
 fn move_child(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, parent: Hwnd, given: [i32; 4], repaint: bool) -> Result<Reply, End> {
     let window = ctx.dll().window(handle.0).ok_or(state("動かす子が無い"))?;
-    let target = target(ctx.dll(), api, window, given)?;
+    let target = target(ctx.dll(), api, (handle, window), given)?;
     let slid = window.window.size() == target.size() || ctx.dll().iconics.minimized(parent);
     let steps = if slid { slide_steps(ctx.dll(), api, (handle, parent), target, given, repaint)? } else { resize_steps(ctx.dll(), api, (handle, parent), target, given, repaint)? };
     ctx.dll_mut().placing.insert(handle, target);
@@ -244,7 +244,7 @@ fn slide_steps(user: &User, api: &'static str, (handle, parent): (Hwnd, Hwnd), t
     let (old, client) = (window.window, window.client());
     // フォーカスのある押しボタンは、他の子と同じに動かし、最後のエラーを 0 にする (guest/movebutton.golden)。
     let held = super::family::holds_focus(user, handle);
-    let plain = window.children.is_empty() && (!held || window.role.push_button());
+    let plain = window.children.is_empty() && (!held || user.roles.of(handle).push_button());
     if old.size() != target.size() || (old.left, old.top) == (target.left, target.top) || !plain || !repaint {
         return Err(refused());
     }
