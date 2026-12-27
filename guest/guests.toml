@@ -6720,6 +6720,12 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "parentdc"
+about = "CS_PARENTDC のクラスの子のウィンドウの DC の切り抜き (`guest/parentdc.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "fontcell"
 about = "正の lfHeight の機械のフォントの GetTextMetricsW (`guest/fontcell.c`)。引数は固定の高さなので、性質試験は作らない。"
 golden = true
