@@ -14,6 +14,7 @@ use crate::d3dcompiler::D3dcompiler;
 mod api;
 mod shader;
 mod image;
+mod from_surface;
 mod load;
 mod file;
 mod fill;
@@ -91,6 +92,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &math::api::stack::APIS,
     &image::APIS,
     &load::APIS,
+    &from_surface::APIS,
     &file::APIS,
     &fill::APIS,
     &save::APIS,
@@ -103,11 +105,12 @@ impl sake::win::leaf::Continues for D3dx9 {
             profile::Asked::File(job) => job.held(),
             profile::Asked::Load(job) => job.held(),
             profile::Asked::Fill(job) => job.held(),
-            profile::Asked::Vertex | profile::Asked::Pixel | profile::Asked::Save(_) => None,
+            profile::Asked::Vertex | profile::Asked::Pixel | profile::Asked::Save(_) | profile::Asked::Surface(_) => None,
         };
         let reply = match next {
             profile::Asked::Texture(job) => texture::returned(ctx, job, result, contents),
             profile::Asked::Load(job) => load::returned(ctx, job, result, contents),
+            profile::Asked::Surface(step) => from_surface::returned(ctx, step, result, contents),
             profile::Asked::Fill(job) => fill::returned(ctx, job, result, contents),
             profile::Asked::Save(job) => save::returned(ctx, job, result, contents),
             profile::Asked::File(job) => file::returned(ctx, job, result, contents),

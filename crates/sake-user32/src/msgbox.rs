@@ -1,9 +1,12 @@
-//! MessageBoxA。
+//! MessageBoxA と MessageBoxW。
 //!
 //! 箱は #32770 のダイアログで、左から並ぶ押しボタンと本文の Static を子に持つ。寸法と旗の読み方は [`sake_user32_core::msgbox`]。
 //! Windows 実機 (guest/msgbox.golden) の欧米版で測った順: 持ち主へ WM_CANCELMODE を送って止め (フォーカスを外してから WM_ENABLE (0))、
 //! 活性を箱へ移して既定の押しボタンにフォーカスを置く。閉じるときは持ち主を動かして (WM_ENABLE (1)) 活性とフォーカスを返し、箱を
 //! 隠して壊す。
+//!
+//! W は文字列を既定の ANSI コードページのバイトにして同じ箱を作る。欧米版で幅を測った字は ASCII だけで、どちらの名前でも他の字は
+//! 拒むので、二つの違いは読み方と箱と子が Unicode のウィンドウかどうか (guest/msgboxw.golden)。
 
 use crate::seq::Words;
 use sake_user32_core::template::Styles;
@@ -30,23 +33,23 @@ use crate::input::{SWP_ZORDER, WM_ACTIVATE, WM_NCACTIVATE, WM_WINDOWPOSCHANGING}
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::syscolor::{Color, system_color};
 use crate::wintext::title;
-use crate::{Family, Hwnd, Message, Rect, Role, User, family, needs};
+use crate::{Encoding, Family, Hwnd, Message, Rect, Role, User, family, needs};
 use crate::input::WM_KEYDOWN;
 use sake_user32_core::keys::VK_SHIFT;
 use kome::ThreadId;
 
 /// 関数の名前 (扱わない使い方の報告)。
-const API: &str = "MessageBoxA";
+const API: &str = "MessageBox";
 /// 本文と題名の読める長さの上限 (バイト)。
 const TEXT_LIMIT: usize = 4096;
 /// 本文の書体の高さ (Segoe UI の 9 ポイントより一段小さい、子の WM_GETFONT の答え)。
 const TEXT_FONT: i32 = -11;
 /// 題名の幅を測る書体の高さ (非クライアントの寸法の lfMessageFont)。
 const CAPTION_FONT: i32 = -12;
-/// 箱の下のボタンの帯の高さ (画素)。
-const STRIP: i32 = 42;
 /// 箱の様式 (WS_VISIBLE を除く。見せるときに付く)。
 const STYLE: u32 = 0x84C8_01C5;
+/// [`STYLE`] のうち枠の幅を決める上位の語。
+const FRAMED_STYLE: u32 = STYLE & 0xFFFF_0000;
 /// 箱の拡張の様式 (WS_EX_DLGMODALFRAME・WS_EX_WINDOWEDGE・WS_EX_CONTROLPARENT)。
 const EX_STYLE: u32 = 0x0001_0101;
 /// 本文の Static の様式 (WS_CHILD・WS_VISIBLE・WS_GROUP・SS_NOPREFIX・SS_EDITCONTROL)。
@@ -61,8 +64,6 @@ const WS_GROUP: u32 = 0x0002_0000;
 const BS_DEFPUSHBUTTON: u32 = 0x0001;
 /// 子の拡張の様式 (WS_EX_NOPARENTNOTIFY)。
 const CHILD_EX_STYLE: u32 = 0x0000_0004;
-/// 作業の領域の高さに足した、縦の余地 (画素。Windows 実機 guest/msgbox.golden の位置)。
-const ROOM_MARGIN: i32 = 15;
 /// WM_WINDOWPOSCHANGING を持ち主へ返すときの旗 (SWP_NOSIZE・SWP_NOMOVE)。
 const SWP_RETURNING: u32 = SWP_ZORDER;
 
@@ -125,16 +126,27 @@ fn lines_of(ctx: &mut Ctx<'_, '_, User>, font: Hgdi, text: &[u8]) -> Result<(Vec
 fn folded(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8]) -> Result<(Vec<Glyph>, Vec<Line>, i32), End> {
     let glyphs = glyphs(ctx, dc, text)?;
     let average = needs::text_cell(ctx, API, dc.0)?.1;
-    let tab = average.checked_mul(8).ok_or(state("タブの幅"))?;
+    let tab = core::tab_width(average).ok_or(state("タブの幅"))?;
     let lines = core::wrap(&glyphs, tab).ok_or(unsupported(API, User32Case::ControlTextLargerThanControl))?;
     Ok((glyphs, lines, tab))
 }
 
-/// ANSI の文字列の引数 `addr` を読む。
-fn read(ctx: &mut Ctx<'_, '_, User>, addr: Va) -> Result<Vec<u8>, End> {
+/// 文字列の引数 `addr` を、既定の ANSI コードページのバイトとして読む。
+///
+/// # 契約
+/// - 拒む: 読めない、長すぎる、既定の ANSI コードページにできない文字列なら `End`
+/// - 後: 終わりの 0 を含めないバイト @test(sake::guests msgbox::the_default_host_matches_windows) @test(sake::guests msgboxw::the_default_host_matches_windows)
+fn read(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, addr: Va) -> Result<Vec<u8>, End> {
+    let unreadable = || unsupported(API, User32Case::UnreadableName);
+    let too_long = || unsupported(API, User32Case::ControlTextTooLong);
     let process = ctx.process();
-    let read = abi::read_c_string(process, ctx.env(), addr, TEXT_LIMIT).map_err(|_| unsupported(API, User32Case::UnreadableName))?;
-    read.ok_or(unsupported(API, User32Case::ControlTextTooLong))
+    match encoding {
+        Encoding::Ansi => abi::read_c_string(process, ctx.env(), addr, TEXT_LIMIT).map_err(|_| unreadable())?.ok_or_else(too_long),
+        Encoding::Wide => {
+            let wide = abi::read_wide(process, ctx.env(), addr, TEXT_LIMIT).map_err(|_| unreadable())?.ok_or_else(too_long)?;
+            crate::wintext::ansi(ctx, API, &wide)
+        }
+    }
 }
 
 /// 持ち主にするウィンドウ (子なら一番上の親)。
@@ -171,14 +183,14 @@ fn child(ctx: &mut Ctx<'_, '_, User>, instance: u32, parent: Hwnd, class: System
     dialog::insert(ctx, instance, shape)
 }
 
-/// MessageBoxA。
+/// MessageBoxA と MessageBoxW。
 ///
 /// # 契約
 /// - 拒む: 測っていない旗、日本語版のコードページ、持ち主 ([`owner_of`])、本文が NULL、読めないか長すぎる文字列、作業の領域より大きい箱なら `End`
 /// - 後: 箱を作って見せ、モーダルの輪に入る。閉じた押しボタンの番号を返す @test(sake::guests msgbox::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — フォントか窓を作った後で止まる
 /// - 順序: 文字列を読む → 寸法を決める → 箱と子を作る → 持ち主を止める → 活性を移す → 描く → 輪
-fn message_box_a(ctx: &mut Ctx<'_, '_, User>, (owner, text, caption, flags): (Handle, Va, Va, Flags)) -> Result<Reply, End> {
+fn message_box(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (owner, text, caption, flags): (Handle, Va, Va, Flags)) -> Result<Reply, End> {
     let flags = flags.0;
     let kind = core::kind(flags).ok_or(unsupported(API, User32Case::MessageBoxFlags))?;
     if ctx.core().code_page != CodePage::Western {
@@ -188,8 +200,8 @@ fn message_box_a(ctx: &mut Ctx<'_, '_, User>, (owner, text, caption, flags): (Ha
     if text.get() == 0 {
         return Err(unsupported(API, User32Case::UnreadableName));
     }
-    let body = read(ctx, text)?;
-    let caption = if caption.get() == 0 { b"Error".to_vec() } else { read(ctx, caption)? };
+    let body = read(ctx, encoding, text)?;
+    let caption = if caption.get() == 0 { b"Error".to_vec() } else { read(ctx, encoding, caption)? };
 
     let code_page = ctx.core().code_page;
     let font = ctx.under_mut().message_font(TEXT_FONT, code_page).ok_or(End::Limit(kome::Resource::Objects))?;
@@ -204,21 +216,20 @@ fn message_box_a(ctx: &mut Ctx<'_, '_, User>, (owner, text, caption, flags): (Ha
     let count = i32::try_from(lines.len()).map_err(|_| state("行の数"))?;
     let layout = core::layout(widest, count, caption_width, kind.count()).ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
 
-    let insets = crate::frame::insets(API, crate::frame::era(API, ctx.core())?, Styles { style: STYLE & 0xFFFF_0000, ex_style: crate::frame::WS_EX_WINDOWEDGE }, false)?;
+    let insets = crate::frame::insets(API, crate::frame::era(API, ctx.core())?, Styles { style: FRAMED_STYLE, ex_style: crate::frame::WS_EX_WINDOWEDGE }, false)?;
     let outer = insets.outer(Size { width: layout.width, height: layout.height });
     let screen = ctx.dll().desktop.screen();
     let work = crate::spi::work_area(screen).ok_or(state("作業の領域"))?;
-    let room = work.bottom.saturating_sub(work.top).saturating_add(ROOM_MARGIN);
+    let room = core::room(work);
     if !fits(outer, work) {
         return Err(unsupported(API, User32Case::DialogLargerThanWorkArea));
     }
-    let across = work.right.saturating_sub(work.left);
-    let (left, top) = core::origin(across, room, layout.units).ok_or(state("箱の左上"))?;
+    let (left, top) = core::origin(room.across, room.down, layout.units).ok_or(state("箱の左上"))?;
     let window = placed(Point { x: left, y: top }, outer);
     let client = insets.inner(window);
     let instance = 0;
     let default = kind.buttons.get(kind.default).ok_or(state("既定のボタン"))?;
-    let modal = Modal { font: font.0, units: (core::BASE_X, core::BASE_Y), def_id: default.answer, focus: None, ended: None, mode: Mode::Modal, wide: false, param: 0, owner, idle_told: false };
+    let modal = Modal { font: font.0, units: (core::BASE_X, core::BASE_Y), def_id: default.answer, focus: None, ended: None, mode: Mode::Modal, wide: encoding == Encoding::Wide, param: 0, owner, idle_told: false };
     let shape = Shape {
         class: SystemClass::Dialog, style: STYLE, ex_style: EX_STYLE, window, client, text: title(ctx, &caption)?,
         family: owner.map(|owner| Family::Owned { owner }).absent(Absent::Omitted, Family::Top), role: Role::Dialog(modal),
@@ -239,6 +250,24 @@ fn message_box_a(ctx: &mut Ctx<'_, '_, User>, (owner, text, caption, flags): (Ha
     let text = child(ctx, instance, hwnd, SystemClass::Static, (TEXT_STYLE, TEXT_ID, place(origin, layout.text)), &body, control)?;
     let focus = buttons.get(kind.default).copied().ok_or(state("既定のボタン"))?;
     open(ctx, hwnd, owner, focus, &buttons, text)
+}
+
+/// MessageBoxA。
+///
+/// # 契約
+/// - 後: [`message_box`] の ANSI 版 @test(sake::guests msgbox::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — [`message_box`] の失敗
+fn message_box_a(ctx: &mut Ctx<'_, '_, User>, args: (Handle, Va, Va, Flags)) -> Result<Reply, End> {
+    message_box(ctx, Encoding::Ansi, args)
+}
+
+/// MessageBoxW。
+///
+/// # 契約
+/// - 後: [`message_box`] の Unicode 版 @test(sake::guests msgboxw::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — [`message_box`] の失敗
+fn message_box_w(ctx: &mut Ctx<'_, '_, User>, args: (Handle, Va, Va, Flags)) -> Result<Reply, End> {
+    message_box(ctx, Encoding::Wide, args)
 }
 
 /// 持ち主を止め、活性とフォーカスを箱へ移して描く列。
@@ -362,7 +391,7 @@ pub(crate) fn key(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, mes
 pub(crate) fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, kind: Kind, message: u32, wparam: u32) -> Result<Option<Reply>, End> {
     match message {
         crate::accel::WM_COMMAND => {
-            let found = kind.buttons.iter().find(|button| button.id == wparam & 0xFFFF && wparam >> 16 == 0);
+            let found = core::clicked(wparam).and_then(|id| kind.buttons.iter().find(|button| button.id == id));
             match found {
                 Some(button) => close(ctx, hwnd, button.answer).map(Some),
                 None => Ok(Some(Reply::Return(0))),
@@ -375,7 +404,7 @@ pub(crate) fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, kind: Kind, messa
         crate::defproc::WM_ERASEBKGND => {
             let (width, height) = ctx.dll().window(hwnd.0).ok_or(state("箱が無い"))?.client().size();
             let (width, height) = (i64::from(width), i64::from(height));
-            let split = height.saturating_sub(i64::from(STRIP)).max(0);
+            let split = core::split(height);
             let ops = [
                 Op::Fill(Area { left: 0, top: 0, right: width, bottom: split }, system_color(Color::Window.index())),
                 Op::Fill(Area { left: 0, top: split, right: width, bottom: height }, system_color(Color::Face3d.index())),
@@ -420,7 +449,7 @@ pub(crate) fn paint_text(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, text
     let mut ops = vec![Op::Brush(Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) }, Hgdi(brush))];
     let color = system_color(Color::WindowText.index());
     for (row, line) in lines.iter().enumerate() {
-        let top = i64::try_from(row).map_err(|_| state("行の番号"))?.saturating_mul(i64::from(core::BASE_Y));
+        let top = core::line_top(i64::try_from(row).map_err(|_| state("行の番号"))?);
         let mut x = 0;
         let mut run = Vec::new();
         let mut start = 0;
@@ -430,14 +459,14 @@ pub(crate) fn paint_text(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, text
                 if !run.is_empty() {
                     ops.push(Op::Text((start, top), std::mem::take(&mut run), color, Smoothing::Font));
                 }
-                x = tab_stop(x, i64::from(tab));
+                x = core::tab_stop(core::Step { x, by: i64::from(tab) });
                 continue;
             }
             if run.is_empty() {
                 start = x;
             }
             run.push(letter);
-            x = x.saturating_add(needs::text_size(ctx, dc, &[letter])?.width);
+            x = core::past(core::Step { x, by: needs::text_size(ctx, dc, &[letter])?.width });
         }
         if !run.is_empty() {
             ops.push(Op::Text((start, top), run, color, Smoothing::Font));
@@ -446,16 +475,11 @@ pub(crate) fn paint_text(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, text
     needs::draw_look(ctx, dc, &ops)
 }
 
-/// 幅 `tab` ごとのタブの位置のうち、`x` の次のもの (`tab` が 0 以下なら `x`)。
-const fn tab_stop(x: i64, tab: i64) -> i64 {
-    match x.checked_div(tab) {
-        Some(passed) if tab > 0 => passed.saturating_add(1).saturating_mul(tab),
-        _ => x,
-    }
-}
-
-/// MessageBoxA の API の表。
-pub static APIS: [sake::win::api::Api; 1] = [row!(User32, "MessageBoxA", message_box_a, crate::frame::FirstUse::BOTH, loads Unmeasured)];
+/// MessageBoxA と MessageBoxW の API の表。
+pub static APIS: [sake::win::api::Api; 2] = [
+    row!(User32, "MessageBoxA", message_box_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "MessageBoxW", message_box_w, crate::frame::FirstUse::BOTH, loads Unmeasured),
+];
 
 /// 本文から CR LF の CR を除いた字の並び。
 ///

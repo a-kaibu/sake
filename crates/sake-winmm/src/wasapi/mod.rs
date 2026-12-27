@@ -10,10 +10,8 @@
 
 mod client;
 mod device;
-mod format;
 #[cfg(kani)]
 mod proofs;
-mod stream;
 pub mod vtables;
 
 use sake_num::{Absent, OrAbsent};
@@ -21,7 +19,7 @@ use sake_save::Save;
 use sake::win::args::ComObject;
 use sake_ordered::BTreeMap;
 
-use self::stream::Stream;
+use sake_winmm_core::wasapi::stream::Stream;
 use super::Winmm;
 use sake::end::End;
 use sake::guest::Va;
@@ -425,7 +423,7 @@ fn forget(ctx: &mut Ctx<'_, '_, Winmm>, main: u32, thing: Thing) -> Result<(), E
         Thing::Client => {
             if let Some(mut stream) = audio.streams.remove(&main) {
                 finish(&mut stream, env, main);
-                lent = Some(stream.base);
+                lent = Some(Va::new(stream.base));
             }
         }
         Thing::Collection(_) | Thing::Device(_) | Thing::Store => {}

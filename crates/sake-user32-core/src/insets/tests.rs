@@ -1,11 +1,11 @@
 //! 枠と置き場の計算の、任意の値で成り立つ性質の試験。
 
-use proptest::prelude::{ProptestConfig, Strategy, prop_assert, prop_assert_eq, proptest};
+use proptest::prelude::{ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, proptest};
 use sake_geom::{Point, Rect, Size};
 
 use crate::corners::rectangles;
 
-use super::{Insets, fits, inset, placed, shifted, trimmed};
+use super::{Insets, Widths, fits, framed, inset, placed, shifted, trimmed};
 
 /// 端で止まらない小さな座標。
 fn small() -> impl Strategy<Value = i32> {
@@ -79,5 +79,21 @@ proptest! {
         prop_assert_eq!(width(within), w.saturating_sub(edge.saturating_mul(2)).max(0));
         prop_assert_eq!(height(within), h.saturating_sub(edge.saturating_mul(2)).max(0));
         prop_assert_eq!(fits(Size { width: w, height: h }, area), w <= width(area) && h <= height(area));
+    }
+}
+
+proptest! {
+    #[test]
+    fn the_frame_width_follows_the_style(style in any::<u32>(), menu in any::<bool>()) {
+        let widths = Widths { border: 1, dialog: 3, captioned: 8, sizing: 9, caption: 23, menu: 20 };
+        let got = framed(style, menu, widths);
+        let thick = style & 0x0004_0000 != 0;
+        let (border, caption) = match style & 0x00C0_0000 {
+            0 => (if thick { 8 } else { 0 }, 0),
+            0x0080_0000 => (if thick { 9 } else { 1 }, 0),
+            0x0040_0000 => (if thick { 9 } else { 3 }, 0),
+            _ => (if thick { 9 } else { 8 }, 23),
+        };
+        prop_assert_eq!(got, Insets { border, top: border.saturating_add(caption).saturating_add(if menu { 20 } else { 0 }), edge: 0 });
     }
 }

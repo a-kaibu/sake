@@ -35,6 +35,13 @@ pub enum Kind {
         /// 見た目。
         look: Look,
     },
+    /// `NSSwitch`。
+    Switch {
+        /// 状態。
+        switch: Switch,
+        /// 押したときに送る相手とセレクタ。
+        wiring: Wiring,
+    },
 }
 
 /// ボタンの状態。混在は、許したボタンだけが持つ。
@@ -103,11 +110,56 @@ impl Toggle {
     }
 }
 
+/// `NSSwitch` の状態。最後に `setState:` した数を覚える (作ったばかりは無い)。
+///
+/// 移り変わりは macOS 26 の記録 (`guest/mac/golden/appkit-switch.stdout`)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Switch(pub Option<i64>);
+
+impl Switch {
+    /// `state`: 0 は 0、-1 は混在の -1、ほかは 1。
+    ///
+    /// # 契約
+    /// - 後: macOS と同じ値 @test(sake-mac-core appkit::views::tests::a_switch_keeps_the_number_it_was_given)
+    #[must_use]
+    pub const fn state(self) -> i64 {
+        match self.0 {
+            None | Some(0) => 0,
+            Some(-1) => -1,
+            Some(_) => 1,
+        }
+    }
+
+    /// `stringValue`: 覚えた数。作ったばかりは空。
+    ///
+    /// # 契約
+    /// - 後: 覚えた数の十進 @test(sake-mac-core appkit::views::tests::a_switch_keeps_the_number_it_was_given)
+    #[must_use]
+    pub fn written(self) -> Vec<u16> {
+        self.0.map(|value| value.to_string().encode_utf16().collect()).absent_default(Absent::Omitted)
+    }
+
+    /// 押した後。混在を押す形は測っていないので `None`。
+    ///
+    /// # 契約
+    /// - 後: 0 と 1 が入れ替わる @test(sake-mac-core appkit::views::tests::a_switch_keeps_the_number_it_was_given)
+    #[must_use]
+    pub const fn clicked(self) -> Option<Self> {
+        match self.state() {
+            0 => Some(Self(Some(1))),
+            1 => Some(Self(Some(0))),
+            _ => None,
+        }
+    }
+}
+
 /// ボタンの見た目。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Look {
     /// 押しボタン。
     Push,
+    /// 状態を持つ押しボタン (`NSButtonTypePushOnPushOff`・`Toggle`・`OnOff`)。アクセシビリティではチェックボックス。
+    Toggle,
     /// チェックボックス (`NSButtonTypeSwitch`)。
     CheckBox,
     /// ラジオボタン (`NSButtonTypeRadio`)。押すと印が付き、もう一度押しても消えない。
@@ -223,6 +275,8 @@ impl Caret {
 pub enum Click {
     /// ボタンでない。
     NotButton,
+    /// 混在のスイッチ。押した後は測っていない。
+    Mixed,
     /// 押せて、これを送る。
     Sends(Sends),
 }
@@ -254,6 +308,8 @@ pub enum Refused {
     NoFocus,
     /// 打った文字の入る所を測っていない。
     Caret,
+    /// 混在のスイッチを押す形は測っていない。
+    Mixed,
     /// 中身を置き換えられる欄でない。
     NotEditable,
     /// 相手の無い動作が応答の連なりを辿る形は測っていない。
@@ -452,7 +508,7 @@ impl Screen {
                 self.focus = None;
                 true
             }
-            Some(Kind::Field { .. } | Kind::Button { .. }) | None => false,
+            Some(Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. }) | None => false,
         }
     }
 
@@ -461,6 +517,11 @@ impl Screen {
     /// # 契約
     /// - 後: ボタンなら送るもの @test(sake-mac-core appkit::views::tests::a_radio_button_turns_off_its_group)
     pub fn click(&mut self, at: u64) -> Click {
+        if let Some(Kind::Switch { switch, wiring }) = self.views.get_mut(&at).map(|view| &mut view.kind) {
+            let Some(next) = switch.clicked() else { return Click::Mixed };
+            *switch = next;
+            return Click::Sends(wiring.sends());
+        }
         let Some((look, toggle, wiring)) = self.button(at) else { return Click::NotButton };
         let next = if look == Look::Radio { toggle.set(1) } else { toggle.clicked() };
         self.turn(at, next);
@@ -472,6 +533,10 @@ impl Screen {
     /// # 契約
     /// - 後: 印の付いたラジオボタンは、同じ組のほかを消す @test(sake-mac-core appkit::views::tests::a_radio_button_turns_off_its_group)
     pub fn set_state(&mut self, at: u64, value: i64) -> bool {
+        if let Some(Kind::Switch { switch, .. }) = self.views.get_mut(&at).map(|view| &mut view.kind) {
+            *switch = Switch(Some(value));
+            return true;
+        }
         let Some((_, toggle, _)) = self.button(at) else { return false };
         self.turn(at, toggle.set(value));
         true
@@ -503,7 +568,7 @@ impl Screen {
                 *look = next;
                 true
             }
-            Some(Kind::Button { .. } | Kind::View | Kind::Field { .. }) | None => false,
+            Some(Kind::Button { .. } | Kind::View | Kind::Field { .. } | Kind::Switch { .. }) | None => false,
         }
     }
 
@@ -511,7 +576,7 @@ impl Screen {
     fn button(&self, at: u64) -> Option<(Look, Toggle, Wiring)> {
         match self.views.get(&at).map(|view| &view.kind) {
             Some(Kind::Button { look, toggle, wiring, .. }) => Some((*look, *toggle, *wiring)),
-            Some(Kind::View | Kind::Field { .. }) | None => None,
+            Some(Kind::View | Kind::Field { .. } | Kind::Switch { .. }) | None => None,
         }
     }
 
@@ -549,6 +614,7 @@ impl Screen {
             Click::Sends(Sends::To(target, action)) => return Ok(Pressed::Send { target, action, sender: at }),
             Click::Sends(Sends::Nothing) => return Ok(Pressed::Nothing),
             Click::Sends(Sends::Chain) => return Err(Refused::Chain),
+            Click::Mixed => return Err(Refused::Mixed),
             Click::NotButton => {}
         }
         match self.views.get(&at).map(|view| &view.kind) {
@@ -559,7 +625,7 @@ impl Screen {
                 }
                 Ok(Pressed::Focused)
             }
-            Some(Kind::View | Kind::Field { .. } | Kind::Button { .. }) | None => Err(Refused::NotPressable),
+            Some(Kind::View | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. }) | None => Err(Refused::NotPressable),
         }
     }
 
@@ -576,7 +642,7 @@ impl Screen {
                 (*caret, *value) = (Caret::after_setting(units), units.to_vec());
                 Ok(())
             }
-            Kind::View | Kind::Field { .. } | Kind::Button { .. } => Err(Refused::NotEditable),
+            Kind::View | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } => Err(Refused::NotEditable),
         }
     }
 
@@ -597,7 +663,7 @@ impl Screen {
                 Ok(())
             }
             Kind::Field { caret: Caret::Unknown, .. } => Err(Refused::Caret),
-            Kind::View | Kind::Button { .. } => Err(Refused::NoFocus),
+            Kind::View | Kind::Button { .. } | Kind::Switch { .. } => Err(Refused::NoFocus),
         }
     }
 
