@@ -72,17 +72,26 @@ fn wave_at(ctx: &mut Ctx<'_, '_, Xaudio2>, at: Va) -> Result<Result<Wave, Reply>
         wave.adpcm = Some(Adpcm { frames: u16::from_le_bytes([f0, f1]), count: u16::from_le_bytes([n0, n1]), pairs: pairs_of(pairs) });
     }
     if wave.tag == EXTENSIBLE {
-        let [v0, v1, m0, m1, m2, m3] = match ctx.read_or_raise::<[u8; 6]>(at.wrapping_add(18))? {
-            Ok(bytes) => bytes,
-            Err(reply) => return Ok(Err(reply)),
-        };
-        let subtype = match ctx.read_or_raise::<[u8; 16]>(at.wrapping_add(24))? {
-            Ok(bytes) => bytes,
+        let ([_, _, v0, v1, m0, m1, m2, m3], subtype) = match extension_at(ctx, at)? {
+            Ok(extension) => extension,
             Err(reply) => return Ok(Err(reply)),
         };
         wave.wide = Some(Wide { valid: u16::from_le_bytes([v0, v1]), mask: u32::from_le_bytes([m0, m1, m2, m3]), kind: tag_of(subtype) });
     }
     Ok(Ok(wave))
+}
+
+/// WAVEFORMATEXTENSIBLE の後ろの欄: cbSize から配置までの 8 バイトと、形式の GUID。
+#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, Va) -> Result<Result<([u8; 8], [u8; 16]), Reply>, End>)]
+pub(super) fn extension_at(ctx: &mut Ctx<'_, '_, Xaudio2>, at: Va) -> Result<Result<([u8; 8], [u8; 16]), Reply>, End> {
+    let head = match ctx.read_or_raise::<[u8; 8]>(at.wrapping_add(16))? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(Err(reply)),
+    };
+    Ok(match ctx.read_or_raise::<[u8; 16]>(at.wrapping_add(24))? {
+        Ok(subtype) => Ok((head, subtype)),
+        Err(reply) => Err(reply),
+    })
 }
 
 /// 並んだ 7 組の係数。

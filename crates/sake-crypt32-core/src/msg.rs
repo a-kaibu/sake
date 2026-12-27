@@ -4,7 +4,8 @@
 //! どれも 8 バイトの境に置く (CMSG_SIGNER_INFO の大きさ 808 がこの置き方と合う)。
 
 use crate::der::OCTET_STRING;
-use crate::layout::{Layout, Null, words};
+use crate::layout::{Field, Layout, Null, array};
+use sake_kernel32_core::word::Word;
 use crate::signed::{Signer, SignedData, signed_data};
 
 #[cfg(test)]
@@ -26,8 +27,13 @@ const CERT_COUNT: u32 = 11;
 const KNOWN_LIMIT: u32 = 0x100;
 /// CMSG_SIGNED。
 const SIGNED_MESSAGE: u32 = 2;
-/// CMSG_SIGNER_INFO の大きさ (32 ビット)。
-const SIGNER_HEADER: usize = 68;
+/// CMSG_SIGNER_INFO の大きさ。
+const fn signer_header(word: Word) -> usize {
+    match word {
+        Word::Narrow => 68,
+        Word::Wide => 136,
+    }
+}
 
 /// 読むもの。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,6 +44,8 @@ pub struct Request {
     pub index: u32,
     /// 値を書く入れ物の番地。
     pub base: u32,
+    /// プログラムの番地の幅。
+    pub word: Word,
 }
 
 /// 返せない理由。
@@ -52,8 +60,8 @@ pub enum Refused {
 }
 
 /// CMSG_SIGNER_INFO。
-fn signer_info(signer: &Signer<'_>, base: u32) -> Option<Vec<u8>> {
-    let mut layout = Layout::new(base, SIGNER_HEADER);
+fn signer_info(signer: &Signer<'_>, word: Word, base: u32) -> Option<Vec<u8>> {
+    let mut layout = Layout::new(word, base, signer_header(word));
     let issuer = layout.blob(signer.issuer)?;
     let serial: Vec<u8> = signer.serial.iter().rev().copied().collect();
     let serial = layout.blob(&serial)?;
@@ -63,12 +71,12 @@ fn signer_info(signer: &Signer<'_>, base: u32) -> Option<Vec<u8>> {
     let signed = layout.attributes(&signer.signed_attributes)?;
     let unsigned = layout.attributes(&signer.unsigned_attributes)?;
     layout.pad()?;
-    let version = u32::from(signer.version);
-    let header = words(std::iter::once(&version).chain(&issuer).chain(&serial).chain(&hash).chain(&encryption).chain(&signature).chain(&signed).chain(&unsigned));
+    let version = Field::Word(u32::from(signer.version));
+    let header = array(word, &[Field::Record(vec![version, issuer, serial, hash, encryption, signature, signed, unsigned])]);
     layout.finish(&header)
 }
 
-fn from_data(data: &SignedData<'_>, Request { kind, index, base }: Request) -> Result<Vec<u8>, Refused> {
+fn from_data(data: &SignedData<'_>, Request { kind, index, base, word }: Request) -> Result<Vec<u8>, Refused> {
     let count = |length: usize| u32::try_from(length).map(u32::to_le_bytes).map(Vec::from).map_err(|_| Refused::Unread);
     match kind {
         TYPE => Ok(SIGNED_MESSAGE.to_le_bytes().to_vec()),
@@ -81,7 +89,7 @@ fn from_data(data: &SignedData<'_>, Request { kind, index, base }: Request) -> R
         SIGNER_COUNT => count(data.signers.len()),
         SIGNER_INFO => {
             let signer = usize::try_from(index).ok().and_then(|at| data.signers.get(at)).ok_or(Refused::Index)?;
-            signer_info(signer, base).ok_or(Refused::Unread)
+            signer_info(signer, word, base).ok_or(Refused::Unread)
         }
         CERT_COUNT => count(data.certificates.len()),
         _ if kind > KNOWN_LIMIT => Err(Refused::Kind),

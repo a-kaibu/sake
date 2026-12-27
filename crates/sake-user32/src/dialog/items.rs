@@ -13,7 +13,7 @@ use sake_num::{Absent, OrAbsent};
 use sake_user32_core::tabbing::{self, Found, Start, Way};
 use sake_user32_core::template::Styles;
 use super::super::{Hwnd, Rect};
-use super::{SYSTEM_BASE_UNITS, child_by_id, modal, to_pixels};
+use super::{SYSTEM_BASE_UNITS, Units, base, child_by_id, modal, to_pixels};
 
 /// ダイアログの項目と単位の関数。
 pub static APIS: [Api; 10] = [
@@ -218,7 +218,7 @@ fn map_dialog_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (Hwnd, Va)) -> Res
         Ok(given) => given,
         Err(reply) => return Ok(reply),
     };
-    let [left, top, right, bottom] = to_pixels([given.left, given.top, given.right, given.bottom], units);
+    let [left, top, right, bottom] = to_pixels(Units { x: given.left, y: given.top, cx: given.right, cy: given.bottom }, base(units));
     let mapped = Rect { left, top, right, bottom };
     if let Err(reply) = ctx.write_or_raise(rect, &mapped.bytes())? {
         return Ok(reply);

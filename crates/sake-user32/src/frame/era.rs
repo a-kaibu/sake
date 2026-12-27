@@ -8,6 +8,7 @@
 //!
 //! 枠の太さの値はここだけが読み、他は [`FrameEra`] を渡さないと枠の幅を得られない。
 
+use sake_user32_core::screen::Metric;
 use super::{SM_CXFIXEDFRAME, SM_CXFRAME, SM_CXPADDEDBORDER};
 use sake::pe::SubsystemVersion;
 use crate::cases::User32Case;
@@ -84,7 +85,7 @@ impl FrameEra {
     /// # 契約
     /// - 後: `Thin` では SM_CXFRAME・SM_CYFRAME に SM_CXPADDEDBORDER を足し、SM_CXPADDEDBORDER は 0。他の番号と `Padded` は `value` のまま @test(sake::guests framever400::the_default_host_matches_windows) @kani(user_frame_era_metrics)
     #[must_use]
-    pub const fn metric(self, index: i32, value: i32) -> i32 {
+    pub const fn metric(self, Metric { index, value }: Metric) -> i32 {
         match (self, index) {
             (Self::Thin, CXFRAME_INDEX | CYFRAME_INDEX) => value.saturating_add(SM_CXPADDEDBORDER),
             (Self::Thin, PADDED_BORDER_INDEX) => 0,

@@ -59,6 +59,15 @@ pub struct ClassIcons {
     pub replaced: bool,
 }
 
+/// 登録で渡されたアイコン。
+#[derive(Clone, Copy, Debug)]
+pub struct Registration {
+    /// hIcon。
+    pub big: u32,
+    /// hIconSm。
+    pub small: u32,
+}
+
 impl ClassIcons {
     /// アイコンの無いクラス。
     pub const NONE: ClassIcons = ClassIcons { big: 0, small: Small::Missing, replaced: false };
@@ -68,8 +77,8 @@ impl ClassIcons {
     /// # 契約
     /// - 後: 0 の `small` は渡されなかったもの @kani(user_class_icons_registered)
     #[must_use]
-    #[flux_rs::spec(fn(u32, u32) -> ClassIcons)]
-    pub const fn registered(big: u32, small: u32) -> ClassIcons {
+    #[flux_rs::spec(fn(Registration) -> ClassIcons)]
+    pub const fn registered(Registration { big, small }: Registration) -> ClassIcons {
         ClassIcons { big, small: if small == 0 { Small::Missing } else { Small::Given(small) }, replaced: false }
     }
 }
