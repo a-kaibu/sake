@@ -1043,6 +1043,17 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-rpcrt4-core]
+about = "rpcrt4 の UUID と文字列の処理。ゲストのメモリは sake-winapi の口だけで読み書きする"
+dependencies = ["flux-rs", "sake-core", "sake-kernel32-core", "sake-num", "sake-ole32-core", "sake-save", "sake-winapi"]
+optional = ["proptest", "kome", "sake-ordered"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-run]
 about = "実行の設定と終わり方、実行の途中で使うゲストに触れない部品"
 dependencies = ["flux-rs", "kome", "sake-core", "sake-cpu", "sake-geom", "sake-guestmem", "sake-host", "sake-kernel32-core", "sake-mem", "sake-meter", "sake-num", "sake-ordered", "sake-pe", "sake-save", "sake-win64", "sha2"]
@@ -1097,7 +1108,7 @@ process_globals = []
 
 [component.sake-services]
 about = "システムの小さな仕事を受け持つ葉の DLL"
-dependencies = ["sake-advapi32-core", "sake-kernel32-core", "sake-kernel32", "sake-ole32", "sake-cabinet-core", "sake-crypt32-core", "sake-imagehlp-core", "sake-shell32-core", "flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save", "sake-user32", "sake-net-core", "sake-ole32-core", "sake-version-core", "sake-ordered", "sake-wininet-core", "sake-winapi"]
+dependencies = ["sake-advapi32-core", "sake-kernel32-core", "sake-kernel32", "sake-ole32", "sake-cabinet-core", "sake-crypt32-core", "sake-imagehlp-core", "sake-shell32-core", "flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save", "sake-user32", "sake-net-core", "sake-ole32-core", "sake-version-core", "sake-ordered", "sake-wininet-core", "sake-winapi", "sake-rpcrt4-core"]
 unsafe = false
 host_io = []
 io_paths = []

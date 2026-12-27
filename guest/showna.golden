@@ -1,0 +1,62 @@
+showna: start
+command=0x00000004
+from=0x00000001
+  result=0x00000018
+  error=0x000004d2
+  visible=0x00000001
+  iconic=0x00000000
+  zoomed=0x00000000
+  active=0x00000001
+  above=0x00000001
+  pumped
+  visible=0x00000001
+  iconic=0x00000000
+  zoomed=0x00000000
+  active=0x00000001
+  above=0x00000001
+command=0x00000004
+from=0x00000002
+  result=0x00000018
+  error=0x000004d2
+  visible=0x00000001
+  iconic=0x00000000
+  zoomed=0x00000000
+  active=0x00000000
+  above=0x00000000
+  pumped
+  visible=0x00000001
+  iconic=0x00000000
+  zoomed=0x00000000
+  active=0x00000000
+  above=0x00000000
+command=0x00000005
+from=0x00000001
+  result=0x00000018
+  error=0x000004d2
+  visible=0x00000001
+  iconic=0x00000000
+  zoomed=0x00000000
+  active=0x00000001
+  above=0x00000001
+  pumped
+  visible=0x00000001
+  iconic=0x00000000
+  zoomed=0x00000000
+  active=0x00000001
+  above=0x00000001
+command=0x00000005
+from=0x00000002
+  result=0x00000018
+  error=0x000004d2
+  visible=0x00000001
+  iconic=0x00000000
+  zoomed=0x00000000
+  active=0x00000000
+  above=0x00000000
+  pumped
+  visible=0x00000001
+  iconic=0x00000000
+  zoomed=0x00000000
+  active=0x00000000
+  above=0x00000000
+showna: end

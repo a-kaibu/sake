@@ -13875,6 +13875,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "showna"
+about = "見えるウィンドウへの SW_SHOWNOACTIVATE・SW_SHOW を読むゲスト (`guest/showna.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "showcmds"
 about = "`guest/showcmds.c`。"
 golden = true
@@ -14151,3 +14157,16 @@ about = "wininet: InternetCrackUrlA のフラグと小さいバッファの続�
 golden = true
 exit = 0
 codepage = 1252
+
+[[guest]]
+name = "x64rgn"
+about = "x64 のアプリが領域を作って調べるゲスト (`guest/x64rgn.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "rgnget"
+about = "領域を作って調べるゲスト (`guest/rgnget.c`、x64rgn と同じ呼び出しの 32 ビット版)。"
+golden = true
+exit = 42

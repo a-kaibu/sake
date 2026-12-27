@@ -2442,6 +2442,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-rpcrt4-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake-core",
+ "sake-kernel32-core",
+ "sake-num",
+ "sake-ole32-core",
+ "sake-ordered",
+ "sake-save",
+ "sake-winapi",
+]
+
+[[package]]
 name = "sake-run"
 version = "0.1.0"
 dependencies = [
@@ -2520,6 +2536,7 @@ dependencies = [
  "sake-ole32",
  "sake-ole32-core",
  "sake-ordered",
+ "sake-rpcrt4-core",
  "sake-save",
  "sake-shell32-core",
  "sake-testkit",
