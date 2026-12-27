@@ -25,8 +25,9 @@ use crate::errno::Errno;
 pub use crate::groups::Wanted;
 use crate::input::Input;
 use crate::mman::{FileMap, Failure, ProcessMemory, Waits};
-use crate::signals::{ProcessSignals, Signals};
-use crate::thread::Thread;
+use crate::signals::Signals;
+use crate::stack::Identity;
+use crate::thread::{ProcessState, Thread};
 
 mod control;
 mod execute;
@@ -574,7 +575,7 @@ pub(crate) struct Service<'a, R, H, I, S> {
     pub thread: &'a mut Thread,
     /// シグナルの設定。
     /// プロセスのシグナルの動作。
-    pub handlers: &'a mut ProcessSignals,
+    pub process: &'a mut ProcessState,
     pub signals: &'a mut Signals,
     /// 待っていた呼び出しを続けるときの、待った理由。始めての呼び出しは `None`。
     pub resumed: Option<Waits>,
@@ -620,7 +621,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let Some(call) = numbers::numbered(self.abi, request.number) else { return Ok(rest) };
         // (待ちの列から抜ける。期限を付けた待ちは、やり直さない)
         if matches!(call, Call::Futex(_)) {
-            self.futexes.waiters.leave(self.thread.identity().process);
+            let who = self.process.number();
+            self.futexes.waiters.leave(who);
             return Ok(if waits.until.is_some() { interrupted } else { rest });
         }
         // (残りの時間は、長さで待つ呼び出しだけが書く。書けない番地でも、答えは同じ)
@@ -662,8 +664,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if !self.abi.reaches(at, size) || self.memory.copy_in(at, &mut text)? < text.len() {
             return Err(Errno::BadAddress.into());
         }
-        let read = clone::arguments(&text, self.thread.identity().user == 0).map_err(unmade)?;
+        let read = clone::arguments(&text, self.identity().user == 0).map_err(unmade)?;
         Ok(spawned(read.cloning, read.stack, read.parent_id_at, read.child_id_at))
+    }
+
+    /// 呼んだスレッドの識別。
+    pub(crate) const fn identity(&self) -> Identity {
+        self.process.identity(self.thread)
     }
 
     /// システムコール `call` を行う。
@@ -722,27 +729,27 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::Unmap => self.memory.unmap(first, second),
             Call::Protect => self.memory.protect(first, second, third),
             Call::Name => self.name(first),
-            Call::Process => Ok(self.thread.identity().process.into()),
+            Call::Process => Ok(self.identity().process.into()),
             // set_tid_address の答えもスレッドの番号。覚えた番地には、このメモリを手放すときに 0 を書く。
             Call::ThreadAddress => {
                 self.thread.clear_at(first);
-                Ok(self.thread.identity().process.into())
+                Ok(self.identity().process.into())
             }
-            Call::Parent => Ok(self.thread.identity().parent.into()),
-            Call::User16 => Ok(narrow(self.thread.identity().user).into()),
-            Call::Group16 => Ok(narrow(self.thread.identity().group).into()),
-            Call::User => Ok(self.thread.identity().user.into()),
-            Call::Group => Ok(self.thread.identity().group.into()),
+            Call::Parent => Ok(self.identity().parent.into()),
+            Call::User16 => Ok(narrow(self.identity().user).into()),
+            Call::Group16 => Ok(narrow(self.identity().group).into()),
+            Call::User => Ok(self.identity().user.into()),
+            Call::Group => Ok(self.identity().group.into()),
             Call::UserTriple16 => {
-                let [low, high, ..] = narrow(self.thread.identity().user).to_le_bytes();
+                let [low, high, ..] = narrow(self.identity().user).to_le_bytes();
                 self.triple([first, second, third], &[low, high])
             }
             Call::GroupTriple16 => {
-                let [low, high, ..] = narrow(self.thread.identity().group).to_le_bytes();
+                let [low, high, ..] = narrow(self.identity().group).to_le_bytes();
                 self.triple([first, second, third], &[low, high])
             }
-            Call::UserTriple => self.triple([first, second, third], &self.thread.identity().user.to_le_bytes()),
-            Call::GroupTriple => self.triple([first, second, third], &self.thread.identity().group.to_le_bytes()),
+            Call::UserTriple => self.triple([first, second, third], &self.identity().user.to_le_bytes()),
+            Call::GroupTriple => self.triple([first, second, third], &self.identity().group.to_le_bytes()),
             // 並び (三つの long の頭) は、プロセスの外と分け合うメモリの鍵を、持ち主が終わったと印すために読まれる (分け合うメモリは無い)。
             Call::RobustList => if second == len64(self.abi.word()).saturating_mul(3) { Ok(0) } else { Err(Errno::Invalid.into()) },
             Call::Control => self.device_control(first32, second32, third),
