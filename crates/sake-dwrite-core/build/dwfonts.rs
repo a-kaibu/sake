@@ -272,7 +272,7 @@ fn collections(machine: &Machine, goldens: &[String; 4], shared: &mut Shared) ->
         read.push(families(machine.package, golden, &mut shared.names, &mut shared.paths)?);
     }
     let mut instances: Vec<Origin> = Vec::new();
-    let mut out = format!("/// {}\npub(super) static {}: Collections = Collections {{", machine.about, machine.name);
+    let mut out = format!("/// {}\npub static {}: Collections = Collections {{", machine.about, machine.name);
     for (families, (field, renewed)) in read.iter().zip(FIELDS) {
         let mut rows = Vec::new();
         for (family, origins) in families.iter().zip(origins(families)?) {
