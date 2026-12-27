@@ -49,7 +49,6 @@ const MOST_RECORDS: usize = 0x1_0000;
 /// # 契約
 /// - 拒む: [`extract`] と同じ
 /// - 後: [`extract`] @test(sake::guests dnsextract::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — レコードを置く途中で止まる
 fn dns_extract_wide(ctx: &mut Ctx<'_, '_, Dnsapi>, (message, length, out): (Va, MessageLength, Va)) -> Result<Reply, End> {
     extract(ctx, "DnsExtractRecordsFromMessage_W", (message, length, out), Charset::Wide)
 }
@@ -59,7 +58,6 @@ fn dns_extract_wide(ctx: &mut Ctx<'_, '_, Dnsapi>, (message, length, out): (Va, 
 /// # 契約
 /// - 拒む: [`extract`] と同じ
 /// - 後: [`extract`] @test(sake::guests dnsextract::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — レコードを置く途中で止まる
 fn dns_extract_utf8(ctx: &mut Ctx<'_, '_, Dnsapi>, (message, length, out): (Va, MessageLength, Va)) -> Result<Reply, End> {
     extract(ctx, "DnsExtractRecordsFromMessage_UTF8", (message, length, out), Charset::Utf8)
 }
@@ -69,7 +67,6 @@ fn dns_extract_utf8(ctx: &mut Ctx<'_, '_, Dnsapi>, (message, length, out): (Va, 
 /// # 契約
 /// - 拒む: NULL の番地、読めない電文、書けない出力先、尽きたヒープ、直せない ANSI の文字列は `api` の `Unsupported`、kome の失敗なら `End`
 /// - 後: [`dns::extract`] の答え @test(sake::guests dnsextract::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — レコードを置く途中で止まる
 fn extract(ctx: &mut Ctx<'_, '_, Dnsapi>, api: &'static str, (message, length, out): (Va, MessageLength, Va), charset: Charset) -> Result<Reply, End> {
     let unreadable = || unsupported(api, DnsapiCase::UnreadableMessage);
     if message.get() == 0 || out.get() == 0 {
