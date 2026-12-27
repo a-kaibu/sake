@@ -3,7 +3,7 @@
 //! 一緒に読み込まれる DLL の初期化が残す値なので、先に読み込まれている DLL で変わる。808 で、35 個の DLL の全ての二つの組を、新しい
 //! プロセスで順に読み込んで測った (guest/loadpairs.golden)。後から足した七つも、その 35 個との組を同じに測った
 //! (guest/loaddx.golden)。d2d1 と dwrite も同じ (guest/loadd2d.golden)。d3dcompiler_47 (guest/loadd3dc.golden)、d3d12 (guest/loadd12set.golden)、x3daudio1_7・xaudio2_8・
-//! xaudio2_9 (guest/loadaudio.golden)、xaudio2_7 (guest/loadx27.golden)、msimg32 (guest/loadimg.golden)、windowscodecs (guest/loadwic.golden)、crypt32・imagehlp・rpcrt4 (guest/loadnet.golden)、dnsapi
+//! xaudio2_9 (guest/loadaudio.golden)、xaudio2_7 (guest/loadx27.golden)、msimg32 (guest/loadimg.golden)、windowscodecs (guest/loadwic.golden)、wintrust (guest/loadtrust.golden)、crypt32・imagehlp・rpcrt4 (guest/loadnet.golden)、dnsapi
 //! (guest/loaddns.golden)、comdlg32 (guest/loadcdlg.golden)、cabinet (guest/loadcab.golden)、opengl32 (guest/loadgl.golden) と glu32 (guest/loadglu.golden)、dwmapi (guest/loaddwm.golden) は CI の Windows で同じに測った。
 //!
 //! 遅れて読み込む関数の「初めての呼び出しだけが変える最後のエラー」も、この値で決まる (guest/delaymods.golden): 要る DLL が先に
@@ -145,6 +145,7 @@ const fn rule(dll: Dll) -> Left {
         | Dll::Quartz
         | Dll::Uxtheme
         | Dll::Windowscodecs
+        | Dll::Wintrust
         | Dll::Winmm
         | Dll::Xaudio2_7
         | Dll::Xaudio2_9
