@@ -64,6 +64,7 @@ fn code(refusal: Refusal) -> WinError {
         Refusal::UserName => WinError::code::<2202>(),
         Refusal::StubData => WinError::code::<1783>(),
         Refusal::Bound => WinError::code::<1734>(),
+        Refusal::NoCertificate => WinError::code::<0x8010_002C>(),
     }
 }
 

@@ -87,6 +87,17 @@ impl Kind {
         }
     }
 
+    /// 同じ名前を置く場所。汎用と domain の見えるパスワードは一つの場所を分け合う (guest/credstore.golden の 14・41 の組)。
+    #[must_use]
+    const fn slot(self) -> u8 {
+        match self {
+            Self::Generic | Self::DomainVisible => 1,
+            Self::DomainPassword => 2,
+            Self::DomainCertificate => 3,
+            Self::GenericCertificate => 5,
+        }
+    }
+
     /// 名前の形を調べ、`分野\名前` を分野で引く種類 (domain のパスワードと証明書)。
     #[must_use]
     const fn is_domain(self) -> bool {
@@ -218,6 +229,8 @@ pub enum Refusal {
     StubData,
     /// RPC_S_INVALID_BOUND (文字列が長すぎる)。
     Bound,
+    /// SCARD_E_NO_SUCH_CERTIFICATE (domain の証明書の PIN を置く、証明書の無い名前)。
+    NoCertificate,
 }
 
 impl Stored {
@@ -385,10 +398,10 @@ pub struct Store {
 }
 
 impl Store {
-    /// `kind` の、名前 `identity` の資格情報の位置。
+    /// `kind` の場所の、名前 `name` の資格情報の位置。
     fn position(&self, kind: Kind, name: &[u16]) -> Option<usize> {
         let wanted = identity(kind, name);
-        self.entries.iter().position(|entry| entry.kind == kind && identity(kind, &entry.target) == wanted)
+        self.entries.iter().position(|entry| entry.kind.slot() == kind.slot() && identity(kind, &entry.target) == wanted)
     }
 
     /// `draft` を `write_flags` で、時刻 `now` に書く。
@@ -416,6 +429,11 @@ impl Store {
         if !user_fits(kind, user.as_deref()) {
             return Err(Refusal::UserName);
         }
+        // 証明書の資格情報の blob はカードの PIN で、書くときに証明書のカードを探す。sake の利用者の証明書の置き場には
+        // カードの鍵を持つ証明書が無い。
+        if kind == Kind::DomainCertificate && !draft.blob.is_empty() {
+            return Err(Refusal::NoCertificate);
+        }
         let previous = self.position(kind, &target);
         let preserve = write_flags & PRESERVE != 0;
         if preserve && !draft.blob.is_empty() {
@@ -440,7 +458,7 @@ impl Store {
         }
         let kind = Kind::from_number(kind).ok_or(Refusal::Parameter)?;
         let target = target_of(kind, target)?;
-        self.position(kind, &target).ok_or(Refusal::NotFound)
+        self.position(kind, &target).filter(|&index| self.entries.get(index).is_some_and(|entry| entry.kind == kind)).ok_or(Refusal::NotFound)
     }
 
     /// CredRead。

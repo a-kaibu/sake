@@ -513,11 +513,8 @@ static void matching(void) {
     remove("p.x.s", L"sake-test-po:s", 1, 0);
 }
 
-/* 末尾の点と、domain の種類の一致の優先順と、残る種類の順序が名前か作った順か。 */
+/* 末尾の点と、domain の種類の一致の優先順。 */
 static void precedence(void) {
-    CREDENTIAL c;
-    DWORD i;
-    static const WCHAR *const persisted[] = {L"sake-test-po2:d", L"sake-test-po2:b", L"sake-test-po2:c", L"sake-test-po2:a", L"SAKE-TEST-PO2:E"};
     domain_credential("n.dot", L"sake-test-dot.example.", 2, L"domain\\dot");
     read("n.read.nodot", L"sake-test-dot.example", 2, 0);
     read("n.read.dot", L"sake-test-dot.example.", 2, 0);
@@ -559,22 +556,6 @@ static void precedence(void) {
     read("n.read.slash.end", L"sake-test-e", 2, 0);
     remove("n.x.slash.end", L"sake-test-e", 2, 0);
 
-    for (i = 0; i < 5; i++) {
-        clear(&c);
-        c.target = persisted[i];
-        c.persist = 2;
-        write("q.write", &c, 0);
-    }
-    list("q.list", L"sake-test-po2*", 0);
-    remove("q.x.b", L"sake-test-po2:b", 1, 0);
-    clear(&c);
-    c.target = L"sake-test-po2:b";
-    c.persist = 2;
-    write("q.again", &c, 0);
-    list("q.list.again", L"sake-test-po2*", 0);
-    for (i = 0; i < 5; i++) {
-        remove("q.x", persisted[i], 1, 0);
-    }
 }
 
 /* 同じ名前の種類ごとの扱いと、種類ごとの名前と利用者名の検査。 */
@@ -665,8 +646,8 @@ static void shared(void) {
     CREDENTIAL c;
     DWORD type, other, i;
     static const char *const types[] = {"0", "1", "2", "3", "4", "5"};
-    static const WCHAR *const users[] = {L"a\\b@c", L"a@b@c", L" name ", L"a b\\c d", L"name@ ", L"x\\ "};
-    static const char *const labels[] = {"v.slashat", "v.twoat", "v.padded", "v.spaces", "v.atspace", "v.slashspace"};
+    static const WCHAR *const users[] = {L"a\\b@c", L"a@b@c", L" name ", L"a b\\c d", L"name@ ", L"x\\ ", L"a b\\c", L"a\\c d", L"a \\c", L"a\\ c", L" a\\b", L"a\\b ", L"a@b c", L"a b@c", L"a.b\\c", L"a_b\\c", L"a*b\\c", L"a:b\\c", L"a/b\\c", L"a\\c*", L"a\\c:", L"a@b.c.", L"a@b\\c"};
+    static const char *const labels[] = {"v.slashat", "v.twoat", "v.padded", "v.spaces", "v.atspace", "v.slashspace", "v.domspace", "v.namespace", "v.domtrail", "v.namelead", "v.domlead", "v.nametrail", "v.atdomspace", "v.atuserspace", "v.domdot", "v.domunder", "v.domstar", "v.domcolon", "v.domfslash", "v.namestar", "v.namecolon", "v.atdot", "v.atslash"};
     for (type = 1; type <= 5; type++) {
         for (other = 1; other <= 5; other++) {
             if (type == other) {

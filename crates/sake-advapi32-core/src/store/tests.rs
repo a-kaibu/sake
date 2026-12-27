@@ -138,4 +138,26 @@ proptest! {
         let listed = store.enumerate(None, 1).map(|found| found.iter().map(|one| one.stored.listed_name(true)).collect::<Vec<_>>());
         prop_assert_eq!(listed, Ok(vec![wide(&format!("LegacyGeneric:target={target}"))]));
     }
+
+    /// 汎用と domain の見えるパスワードは同じ名前を置き換え合い、他の種類の組はそれぞれ残る。
+    #[test]
+    fn kinds_share_a_slot_only_for_visible_passwords(first in 1_u32..=5, second in 1_u32..=5, target in "[a-z]{1,6}") {
+        prop_assume!(first != second);
+        let mut store = Store::default();
+        let user = "@@BAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+        prop_assert_eq!(store.write(draft(&target, first, user), 0, 1), Ok(()));
+        prop_assert_eq!(store.write(draft(&target, second, user), 0, 2), Ok(()));
+        let shared = first.min(second) == 1 && first.max(second) == 4;
+        prop_assert_eq!(store.enumerate(None, 0).map(|found| found.len()), Ok(if shared { 1 } else { 2 }));
+        prop_assert_eq!(store.read(Some(&wide(&target)), first, 0).map(|_| ()), if shared { Err(Refusal::NotFound) } else { Ok(()) });
+    }
+
+    /// domain の証明書は PIN を受けず、何も変えない。
+    #[test]
+    fn a_certificate_pin_needs_a_card(half in 1_usize..8) {
+        let mut store = Store::default();
+        let written = Draft { blob: vec![0; half.saturating_mul(2)], ..draft("host", 3, "@@BAAAAAAAAAAAAAAAAAAAAAAAAAAA") };
+        prop_assert_eq!(store.write(written, 0, 1), Err(Refusal::NoCertificate));
+        prop_assert_eq!(store, Store::default());
+    }
 }
