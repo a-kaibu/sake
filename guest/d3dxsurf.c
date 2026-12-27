@@ -24,6 +24,16 @@ static struct texture *source(DWORD width, DWORD height, DWORD format) {
     return t;
 }
 
+static HRESULT WINAPI surf_device(void *self, void **found) {
+    said("surf.device", level_of(self), NULL, 0);
+    *found = device;
+    return 0;
+}
+static DWORD WINAPI surf_type(void *self) {
+    said("surf.gettype", level_of(self), NULL, 0);
+    return 1;
+}
+
 static void last(HRESULT hr) {
     line("error", GetLastError());
     line("=", (DWORD)hr);
@@ -98,6 +108,8 @@ static void cases(void) {
 void entry(void) {
     setup("d3dxsurf");
     objects();
+    surface_table[3] = (void *)surf_device;
+    surface_table[10] = (void *)surf_type;
     cases();
     put("d3dxsurf: end\r\n");
     ExitProcess(42);
