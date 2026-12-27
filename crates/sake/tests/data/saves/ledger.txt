@@ -2242,6 +2242,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_d3d11_core::context_state::Stored<sake_d3d11_core::lives::Id>` = {
   1 u32,
   2 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`,
+  3? bool,
 };
 `sake_d3d11_core::dxbc::Stage` = <
   1 {},
