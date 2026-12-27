@@ -10,6 +10,7 @@ use sake_winapi::args::{Color, Coord, Hdc, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
+use sake_winapi::word::Word;
 
 use super::super::{Attributes, Dcs, Hgdi, Value};
 use super::*;
@@ -43,7 +44,7 @@ const PAIRS: [(Setter, Getter, u32); 12] = [
     (|d, h, v| set_dc_brush_color(d, (h, Color(v))), |d, h| get_dc_brush_color(d, (h,)), 0x00FF_FFFF),
     (|d, h, v| set_dc_pen_color(d, (h, Color(v))), |d, h| get_dc_pen_color(d, (h,)), 0),
     (|d, h, v| set_layout(d, (h, Number(v))), |d, h| get_layout(d, (h,)), 0),
-    (|d, h, v| set_arc_direction(d, (h, Number(v))), |d, h| get_arc_direction(d, (h,)), 1),
+    (|d, h, v| set_arc_direction(Arcs { dcs: d, width: Word::Narrow }, (h, Number(v))), |d, h| get_arc_direction(d, (h,)), 1),
 ];
 
 proptest! {
@@ -57,7 +58,7 @@ proptest! {
             if puts {
                 let kept = which != 11 || value == 1 || value == 2;
                 let answer = set(&mut table, Hdc(1), value).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
-                prop_assert_eq!(answer, if kept { Answer::new(model[which]) } else { Answer::fail(WinError::INVALID_PARAMETER, 0) });
+                prop_assert_eq!(answer, Answer::new(if kept { model[which] } else { 0 }));
                 if kept {
                     model[which] = value;
                 }
@@ -104,13 +105,18 @@ proptest! {
         }
     }
 
-    /// 円弧の向きは 1 と 2 だけを覚え、他の値は 0 を返して変えない。
+    /// 円弧の向きは 1 と 2 だけを覚え、他の値は 0 を返して変えない。最後のエラーを置くのは x64 だけ。
     #[test]
-    fn arc_direction_keeps_only_turns(direction in 0_u32..5) {
+    fn arc_direction_keeps_only_turns(direction in 0_u32..5, wide in any::<bool>()) {
+        let width = if wide { Word::Wide } else { Word::Narrow };
         let mut table = One(Attributes::new(Hgdi(7)));
         let turns = direction == 1 || direction == 2;
-        let told = if turns { Answer::new(1) } else { Answer::fail(WinError::INVALID_PARAMETER, 0) };
-        prop_assert_eq!(set_arc_direction(&mut table, (Hdc(1), Number(direction))), Ok(told));
+        let told = match (turns, wide) {
+            (true, _) => Answer::new(1),
+            (false, false) => Answer::new(0),
+            (false, true) => Answer::fail(WinError::INVALID_PARAMETER, 0),
+        };
+        prop_assert_eq!(set_arc_direction(Arcs { dcs: &mut table, width }, (Hdc(1), Number(direction))), Ok(told));
         let now = if turns { direction } else { 1 };
         prop_assert_eq!(get_arc_direction(&mut table, (Hdc(1),)), Ok(Answer::new(now)));
         prop_assert_eq!(table.0.set_arc_direction(direction), turns.then_some(now));

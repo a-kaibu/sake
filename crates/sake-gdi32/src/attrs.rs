@@ -9,6 +9,7 @@ use sake::guest::Va;
 use super::api::{dc_ref_of, solid_brush};
 use super::{Hgdi, Object};
 use sake::win::step::Guest;
+use sake_kernel32_core::word::Word;
 use sake_gdi32_core::dc::{Dcs, Value};
 use sake_gdi32_core::dc::calls;
 pub(crate) use sake_gdi32_core::dc::calls::point_bytes;
@@ -44,7 +45,7 @@ pub static APIS: [Api; 26] = [
     api!(Gdi32, "GetTextAlign", pure(dcs) calls::get_text_align),
     api!(Gdi32, "SetTextCharacterExtra", pure(dcs) calls::set_text_character_extra),
     api!(Gdi32, "GetTextCharacterExtra", pure(dcs) calls::get_text_character_extra),
-    api!(Gdi32, "SetArcDirection", pure(dcs) calls::set_arc_direction),
+    api!(Gdi32, "SetArcDirection", pure(arcs) calls::set_arc_direction),
     api!(Gdi32, "SaveDC", portable save_dc),
     api!(Gdi32, "RestoreDC", portable restore_dc),
     api!(Gdi32, "GetArcDirection", pure(dcs) calls::get_arc_direction),
@@ -61,6 +62,12 @@ fn origin<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> calls::Origin<'a> {
     let process = ctx.core().process;
     let (gdi, _, _, env) = ctx.layers();
     calls::Origin { dcs: gdi, guest: Guest::new(env, process) }
+}
+
+/// 円弧の向きを置く関数の借りる状態。
+fn arcs<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> calls::Arcs<'a> {
+    let width = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+    calls::Arcs { dcs: ctx.dll_mut(), width }
 }
 
 /// DC の属性の関数の借りる状態。

@@ -13,7 +13,7 @@ use sake_winapi::args::{Color, Coord, Hdc, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
-use sake_winapi::word::{FALSE, TRUE};
+use sake_winapi::word::{FALSE, TRUE, Word};
 
 use super::{Attributes, Dcs, Value};
 use crate::cases::Gdi32Case;
@@ -205,18 +205,31 @@ pub fn get_text_character_extra(dcs: &mut dyn Dcs, (dc,): (Hdc,)) -> Result<Answ
     Ok(Answer::new(u32::from_le_bytes(attributes(dcs, dc)?.extra().to_le_bytes())))
 }
 
-/// `SetArcDirection`。1 と 2 以外は ERROR_INVALID_PARAMETER で 0 を返して変えない。NULL の DC は最後のエラーを変えずに 0。
+/// 円弧の向きの関数の借りる状態。
+pub struct Arcs<'a> {
+    /// DC の表。
+    pub dcs: &'a mut dyn Dcs,
+    /// 呼んだプログラムの番地の幅。
+    pub width: Word,
+}
+
+/// `SetArcDirection`。1 と 2 以外は 0 を返して変えない。最後のエラーは、x64 のプログラムには ERROR_INVALID_PARAMETER を置き、32 ビットの
+/// プログラムには変えない (guest/x64dc.golden と guest/dcget.golden)。NULL の DC はどちらも変えずに 0。
 ///
 /// # Errors
 ///
 /// DC でも NULL でもないハンドル。
-pub fn set_arc_direction(dcs: &mut dyn Dcs, (dc, direction): (Hdc, Number)) -> Result<Answer, Halt> {
+pub fn set_arc_direction(state: Arcs<'_>, (dc, direction): (Hdc, Number)) -> Result<Answer, Halt> {
+    let Arcs { dcs, width } = state;
     if dc.0 == 0 {
         return Ok(Answer::new(0));
     }
     Ok(match attributes(dcs, dc)?.set_arc_direction(direction.0) {
         Some(previous) => Answer::new(previous),
-        None => Answer::fail(WinError::INVALID_PARAMETER, 0),
+        None => match width {
+            Word::Narrow => Answer::new(0),
+            Word::Wide => Answer::fail(WinError::INVALID_PARAMETER, 0),
+        },
     })
 }
 
