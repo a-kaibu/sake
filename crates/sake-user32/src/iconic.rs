@@ -188,9 +188,9 @@ pub(crate) fn park(user: &mut User, hwnd: Hwnd, order: Order) -> Result<(), End>
     user.iconics.0.insert(hwnd, Parked::Minimized { normal, order });
     user.placing.insert(hwnd, PARKED);
     for target in core::iter::once(hwnd).chain(family::descendants(user, hwnd)) {
-        if let Some(window) = user.windows.get_mut(target) {
-            window.update.take();
-            window.erase = false;
+        if let Some(paint) = user.paints.get_mut(target) {
+            paint.update.take();
+            paint.erase = false;
         }
     }
     Ok(())
@@ -327,7 +327,7 @@ fn measured(user: &User, hwnd: Hwnd) -> bool {
         && window.family == family::Family::Top
         && captioned(window.style)
         && !user.bars.has(hwnd)
-        && !window.size_pending
+        && !user.marks.size_pending(hwnd)
         && alone
         && family::owned(user, hwnd).is_none()
         && !nested

@@ -212,10 +212,11 @@ pub(super) fn carry_shown(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec
     super::moving::slide(user, surfaces, hwnd)?;
     show_again(ctx, hwnd);
     let window = ctx.dll().window(hwnd.0).ok_or(state("移すウィンドウが無い"))?;
-    if window.update.is_empty() {
+    let paint = ctx.dll().paints.get(hwnd).ok_or(state("移すウィンドウが無い"))?;
+    if paint.update.is_empty() {
         return Ok(Vec::new());
     }
-    let frame = moved(old, [window.window, window.client()], &window.update);
+    let frame = moved(old, [window.window, window.client()], &paint.update);
     ctx.dll_mut().exposed.insert(hwnd, frame);
     Ok(repaint(hwnd, false))
 }
@@ -243,10 +244,11 @@ fn on_ancestors(user: &User, hwnd: Hwnd, region: Region) -> Region {
 /// # 契約
 /// - 拒む: 見える子があって、描き直しを待つ領域があるか、新しい更新の領域が見える子に重なるなら、その場合
 /// - 後: 測った形なら `Ok(())` @test(sake::guests formstay::the_default_host_matches_windows)
-fn children_case(user: &User, window: &Window, update: &Region) -> Result<(), User32Case> {
+fn children_case(user: &User, hwnd: Hwnd, update: &Region) -> Result<(), User32Case> {
+    let window = user.window(hwnd.0).ok_or(User32Case::ReshapeWhileDirty)?;
     let on_screen = update.offset(Point { x: i64::from(window.client().left), y: i64::from(window.client().top) });
     for child in window.children.iter().filter_map(|child| user.windows.get(child)).filter(|child| child.visible()) {
-        if !window.update.is_empty() {
+        if user.dirty(hwnd) {
             return Err(User32Case::ReshapeWhileDirty);
         }
         if !on_screen.intersect(area(child.window)).is_empty() {
@@ -296,13 +298,13 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rect: Rect, client
     if [window.window, window.client()] != [rect, client] && ctx.dll().dcs.any_of(hwnd) {
         return Err(unsupported("SetWindowPos", User32Case::ReshapeWithDc));
     }
-    let exposed = resized([window.window, window.client()], [rect, client], &window.update);
-    children_case(ctx.dll(), window, &exposed.update).map_err(|case| unsupported("SetWindowPos", case))?;
+    let paint = ctx.dll().paints.get(hwnd).ok_or(state("移すウィンドウが無い"))?;
+    let exposed = resized([window.window, window.client()], [rect, client], &paint.update);
+    children_case(ctx.dll(), hwnd, &exposed.update).map_err(|case| unsupported("SetWindowPos", case))?;
     let (user, surfaces, _) = super::needs::surfaces(ctx);
     user.place(surfaces, hwnd, rect, client).ok_or(state("移すウィンドウが無い"))?;
-    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("移すウィンドウが無い"))?;
-    window.size_pending = false;
-    window.update.replace(exposed.update);
+    ctx.dll_mut().marks.set_size_pending(hwnd, false);
+    ctx.dll_mut().paints.get_mut(hwnd).ok_or(state("移すウィンドウが無い"))?.update.replace(exposed.update);
     let frame = on_ancestors(ctx.dll(), hwnd, exposed.frame);
     ctx.dll_mut().exposed.insert(hwnd, frame);
     show_again(ctx, hwnd);

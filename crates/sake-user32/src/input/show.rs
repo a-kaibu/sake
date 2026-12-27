@@ -50,13 +50,13 @@ const fn shown_flags(sorted: bool, behind: bool, restyled: bool) -> Result<u32, 
 pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, End> {
     let at = ctx.at();
     let menu = ctx.dll().bars.has(handle);
-    let window = ctx.dll_mut().windows.get_mut(handle).ok_or(state("見せるウィンドウが無い"))?;
+    let pending = ctx.dll().marks.size_pending(handle);
+    let client = ctx.dll().window(handle.0).ok_or(state("見せるウィンドウが無い"))?.client();
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
-    let last = match (menu, window.size_pending) {
+    let last = match (menu, pending) {
         (true, false) => vec![init_step(handle), Step::Effect(Effect::Arranged)],
         (false, true) => {
-            let client = window.client();
-            window.size_pending = false;
+            ctx.dll_mut().marks.set_size_pending(handle, false);
             size_and_move(handle, client).into()
         }
         // 隠れたまま動かして WM_SIZE と WM_MOVE を送ってあれば、何も続けない (guest/fullpop.golden の show)。
@@ -122,10 +122,11 @@ pub(super) fn reveal_family(user: &mut User, surfaces: &mut WindowSurfaces, hwnd
     user.invalidate_family(hwnd).ok_or(state("見せるウィンドウが無い"))?;
     // 縁のある一行の入力欄は、最初の WM_PAINT の始めに枠を描く (Windows 実機 guest/editline.golden の edged)。
     for child in crate::family::descendants(user, hwnd) {
-        if let Some(window) = user.windows.get_mut(child)
+        if let Some(window) = user.windows.get(&child)
             && crate::child::nonclient::edged_field(window, user.roles.of(child))
+            && let Some(paint) = user.paints.get_mut(child)
         {
-            window.border.shown(true);
+            paint.border.shown(true);
         }
     }
     Ok(())
@@ -138,10 +139,11 @@ pub(super) fn reveal_family(user: &mut User, surfaces: &mut WindowSurfaces, hwnd
 /// - 後: WS_VISIBLE を下ろし、更新の領域・消去の求め・枠の描き直しの求めを空にする @test(sake::guests swphide::the_default_host_matches_windows) @test(sake::guests childmove::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut User, &mut WindowSurfaces, Hwnd, Reach) -> Option<()>)]
 pub(super) fn put_out(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd, reach: Reach) -> Option<()> {
-    let window = user.set_visible(surfaces, hwnd, reach)?;
-    window.update.take();
-    window.erase = false;
-    window.border.painted();
+    user.set_visible(surfaces, hwnd, reach)?;
+    let paint = user.paints.get_mut(hwnd)?;
+    paint.update.take();
+    paint.erase = false;
+    paint.border.painted();
     Some(())
 }
 

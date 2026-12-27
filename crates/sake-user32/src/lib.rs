@@ -130,7 +130,6 @@ pub mod screen;
 pub mod child;
 mod form;
 mod group;
-pub(crate) mod border;
 pub(crate) mod caret;
 mod seat;
 mod usage;
@@ -140,9 +139,7 @@ mod richedit;
 pub mod derived;
 pub(crate) mod page;
 mod stacking;
-mod uncover;
 mod validate;
-pub mod update;
 pub mod theme;
 mod dde;
 mod tables;
@@ -203,7 +200,7 @@ pub struct Class {
 pub use self::{destroy::{Destruction, Life}, family::{Family, Role}};
 pub use self::input::pointer::{Moves, Travel};
 
-pub use self::border::Border;
+pub use sake_user32_core::border::Border;
 /// 長方形 (left, top, right, bottom)。
 pub type Rect = sake::win::geom::Rect<i32>;
 
@@ -230,17 +227,6 @@ pub struct Window {
     pub text: Wide,
     /// 寿命の段階。
     pub life: Life,
-    /// 更新の領域 (クライアントの座標)。空でなければ WM_PAINT を作る。
-    pub update: update::Update,
-    /// 次の BeginPaint が WM_ERASEBKGND を送るか (InvalidateRect の bErase、見せたとき)。
-    pub erase: bool,
-    /// 最後の WM_ERASEBKGND が 0 を返したか (BeginPaint の fErase。消せば外れる)。
-    pub unerased: bool,
-    /// WM_SIZE と WM_MOVE をまだ送っていないか (Windows 実機: 重なるウィンドウは作成で送らず、
-    /// 見せるときに送る)。
-    pub size_pending: bool,
-    /// 枠の用意の段階。
-    pub border: Border,
     /// 家族の中の位置 (親と子の番号)。
     pub family: Family,
     /// 子 (Z 順の上から。GetWindow の GW_CHILD・GW_HWNDNEXT の順)。
@@ -400,6 +386,8 @@ pub struct User {
     pub message_boxes: BTreeMap<Hwnd, u32>,
     /// ウィンドウごとの印。
     pub(crate) marks: sake_user32_core::marks::WindowMarks,
+    /// ウィンドウごとの描き直しの状態。
+    pub paints: sake_user32_core::paints::Paints,
     /// ゲストが読み書きするウィンドウの値。
     pub(crate) words: sake_user32_core::windowwords::WindowWords,
     /// ShowWindowAsync の頼んだ、まだ行っていない見せる・隠す (持ち主のスレッドごと、古い順)。持つスレッドは少ないので、
