@@ -480,7 +480,7 @@ pub(crate) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, 
     if swidth.0 != 0 && sheight.0 != 0 && width.0 != 0 && height.0 != 0 && srect.intersect(input.source.pixels.layout().bounds()) != srect {
         return Err(unsupported(API, Gdi32Case::BltOutsideSourceBitmap));
     }
-    let placing = Placing::between((width.0.cast_unsigned(), height.0.cast_unsigned()), (swidth.0.cast_unsigned(), sheight.0.cast_unsigned()));
+    let placing = Placing::of_scaled((width.0, height.0) != (swidth.0, sheight.0));
     let pixels = if width.0 != 0 && height.0 != 0 && swidth.0 != 0 && sheight.0 != 0 { source_pixels(ctx, API, &input.source.pixels, srect, (&input.target.pixels, input.mix, placing))? } else { Vec::new() };
     // 転送先の画素ごとに転送元を選ぶ。縮む方向ではモードに従って畳む。
     let (sw, sh) = (i64::from(swidth.0), i64::from(sheight.0));
