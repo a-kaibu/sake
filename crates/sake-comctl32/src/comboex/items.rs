@@ -6,14 +6,8 @@ use sake::win::api::TRUE;
 /// CBEN_INSERTITEM と CBEN_DELETEITEM。
 const INSERTED: u32 = 0xFFFF_FCDF;
 const DELETED: u32 = 0xFFFF_FCDE;
-/// CBEIF_TEXT・CBEIF_IMAGE・CBEIF_SELECTEDIMAGE・CBEIF_INDENT・CBEIF_LPARAM。
-const TEXT: u32 = 0x01;
-const IMAGE: u32 = 0x02;
-const SELECTED: u32 = 0x04;
-const INDENT: u32 = 0x10;
+/// CBEIF_LPARAM。
 const LPARAM: u32 = 0x20;
-/// 記録した項目の欄の組。
-const MEASURED: u32 = TEXT | IMAGE | SELECTED | INDENT | LPARAM;
 /// 項目の文字の長さの上限。
 const TEXT_LIMIT: usize = 0x7FFF;
 /// WM_SETTEXT。
@@ -53,7 +47,7 @@ pub(super) fn insert(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, at: u32) -> Res
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
-    if mask & !LPARAM != MEASURED & !LPARAM || text == 0 || text == u32::MAX {
+    if !comboex::insertable(mask) || text == 0 || text == u32::MAX {
         return Err(refused());
     }
     let time = ctx.at();
@@ -62,8 +56,9 @@ pub(super) fn insert(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, at: u32) -> Res
         Ok(None) => return Err(refused()),
         Err(reply) => return Ok(reply),
     };
-    let lparam_given = if mask & LPARAM != 0 { lparam } else { 0 };
-    let item = Item { text: found, image: image.cast_signed(), selected_image: selected.cast_signed(), indent: indent.cast_signed(), lparam: lparam_given };
+    // 旗の無い lParam は持たない。
+    let lparam = if mask & LPARAM != 0 { lparam } else { 0 };
+    let item = Item { text: found, image: image.cast_signed(), selected_image: selected.cast_signed(), indent: indent.cast_signed(), lparam };
     let number = held(ctx.dll_mut(), hwnd)?.items.append(index, item).ok_or_else(refused)?;
     let (_, id) = family(ctx, hwnd)?;
     // 知らせの項目の番号は、渡された番号 (-1 も) のまま。
@@ -82,16 +77,11 @@ pub(super) fn get(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, at: u32) -> Result
         Err(reply) => return Ok(reply),
     };
     let item = held(ctx.dll_mut(), hwnd)?.items.items.get(sake::guest::host_len(index)).cloned().ok_or_else(refused)?;
-    if mask & !MEASURED != 0 {
-        return Err(refused());
+    let (fields, texted) = comboex::written(mask, &item).ok_or_else(refused)?;
+    for (offset, value) in fields {
+        write(ctx, at.wrapping_add(offset), &value.to_le_bytes())?;
     }
-    let fields = [(IMAGE, 16, item.image.cast_unsigned()), (SELECTED, 20, item.selected_image.cast_unsigned()), (INDENT, 28, item.indent.cast_unsigned()), (LPARAM, 32, item.lparam)];
-    for (flag, offset, value) in fields {
-        if mask & flag != 0 {
-            write(ctx, at.wrapping_add(offset), &value.to_le_bytes())?;
-        }
-    }
-    if mask & TEXT != 0 {
+    if texted {
         // 場所に収まらない文字の切り方は測っていない。
         if item.text.len() >= sake::guest::host_len(room) {
             return Err(refused());

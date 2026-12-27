@@ -24,8 +24,6 @@ const WM_COMMAND: u32 = 0x0111;
 const WM_PARENTNOTIFY: u32 = 0x0210;
 /// NF_QUERY。
 const NF_QUERY: u32 = 3;
-/// CBN_EDITCHANGE。
-const CBN_EDITCHANGE: u32 = 5;
 const CB_GETCOUNT: u32 = 0x0146;
 const CB_GETCURSEL: u32 = 0x0147;
 const CB_RESETCONTENT: u32 = 0x014B;
@@ -123,9 +121,10 @@ pub(crate) fn comboex_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wpar
             let edit = held(ctx.dll_mut(), window)?.edit;
             user32(ctx, "SendMessageW", vec![edit, message.0, value, pointer], Stage::Defaulted)
         }
-        WM_COMMAND if value >> 16 == CBN_EDITCHANGE && pointer == held(ctx.dll_mut(), window)?.combo => {
+        WM_COMMAND if pointer == held(ctx.dll_mut(), window)?.combo => {
             let (parent, id) = family(ctx, window)?;
-            user32(ctx, "SendMessageW", vec![parent.0, WM_COMMAND, value & 0xFFFF_0000 | id, window], Stage::Defaulted)
+            let told = comboex::edit_change(value, id).ok_or(unsupported(API, Comctl32Case::ComboExMessage))?;
+            user32(ctx, "SendMessageW", vec![parent.0, WM_COMMAND, told, window], Stage::Defaulted)
         }
         CCM_SETUNICODEFORMAT if value == 1 => {
             held(ctx.dll_mut(), window)?;
@@ -144,8 +143,8 @@ pub(crate) fn comboex_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wpar
         CB_GETCURSEL => Ok(Reply::Return(held(ctx.dll_mut(), window)?.items.current())),
         CB_SETCURSEL => items::choose(ctx, window, value),
         CB_GETITEMHEIGHT if value == u32::MAX => {
-            let held = held(ctx.dll_mut(), window)?;
-            Ok(Reply::Return(comboex::item_height(held.version6, held.images != 0).cast_unsigned()))
+            let look = held(ctx.dll_mut(), window)?.look();
+            Ok(Reply::Return(comboex::item_height(look).cast_unsigned()))
         }
         CB_RESETCONTENT => {
             let left = held(ctx.dll_mut(), window)?.items.clear();

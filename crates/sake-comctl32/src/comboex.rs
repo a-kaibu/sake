@@ -13,7 +13,7 @@ use sake::win::api::{Dll, unsupported};
 use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
 use sake::win::leaf;
-use sake_comctl32_core::comboex::{self, Item, Items};
+use sake_comctl32_core::comboex::{self, Item, Items, Look};
 use sake_geom::Rect;
 use sake_save::Save;
 use sake::win::args::Hwnd;
@@ -48,6 +48,13 @@ pub struct Held {
     images: u32,
     /// CBEM_SETEXTENDEDSTYLE の旗。
     extended: u32,
+}
+
+impl Held {
+    /// 置き方を決めるもの。
+    const fn look(&self) -> Look {
+        Look { version6: self.version6, images: self.images != 0 }
+    }
 }
 
 /// 手続きが呼んだ user32 の関数の後ですること。
@@ -109,11 +116,11 @@ fn layout(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32) -> Result<(), End> {
     let width = sake_user32::screen::client_size(&ctx.under().user, Hwnd(hwnd)).ok_or(lost)?.0;
     let width = width.cast_signed();
     let held = held(ctx.dll_mut(), hwnd)?;
-    let (combo, edit, version6, images) = (held.combo, held.edit, held.version6, held.images != 0);
-    let whole = Rect { left: 0, top: 0, right: width, bottom: comboex::height(version6, images) };
+    let (combo, edit, look) = (held.combo, held.edit, held.look());
+    let whole = Rect { left: 0, top: 0, right: width, bottom: comboex::height(look) };
     let user = &mut ctx.on::<User>();
     sake_user32::controls::seat(user, Hwnd(combo), whole)?;
-    sake_user32::controls::seat(user, Hwnd(edit), comboex::edit_rect(width, version6, images))
+    sake_user32::controls::seat(user, Hwnd(edit), comboex::edit_rect(width, look))
 }
 
 /// ウィンドウの高さが決まりの高さでなければ SetWindowPos を呼んで `stage`、合っていれば `None`。
@@ -122,10 +129,9 @@ fn layout(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32) -> Result<(), End> {
 /// - 拒む: 状態の無いウィンドウなら `End`
 /// - 後: 高さだけを変える呼び出し @test(sake::guests comboex::the_default_host_matches_windows)
 fn sized(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, stage: Stage) -> Result<Option<Reply>, End> {
-    let held = held(ctx.dll_mut(), hwnd)?;
-    let (version6, images) = (held.version6, held.images != 0);
+    let look = held(ctx.dll_mut(), hwnd)?.look();
     let window = ctx.under().user.window(hwnd).ok_or(unsupported(API, Comctl32Case::ComboExWindow))?.window;
-    let height = comboex::height(version6, images);
+    let height = comboex::height(look);
     if sake_comctl32_core::rebar::tall(window) == height {
         return Ok(None);
     }
