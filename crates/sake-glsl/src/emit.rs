@@ -80,6 +80,18 @@ fn written(out: &mut String, expr: &Expr) {
             }
             out.push(')');
         }
+        Node::Call(name, parts) => {
+            out.push_str(name);
+            list(out, parts);
+        }
+        Node::Componentwise(parts) => {
+            out.push('(');
+            for (at, part) in parts.iter().enumerate() {
+                out.push_str(if at == 0 { "" } else { " * " });
+                written(out, part);
+            }
+            out.push(')');
+        }
         Node::Pick(value, letters) => {
             written(out, value);
             out.push('.');

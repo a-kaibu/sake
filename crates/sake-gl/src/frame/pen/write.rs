@@ -99,7 +99,7 @@ impl Pen<'_> {
                 match fragment.rounding {
                     Rounding::Scaled => return blended_thick(state.blend, Thick { source: color, held: old, scales: self.scales, bits }, if small { threshold.absent(Absent::Omitted, 0.5) } else { 0.0 }),
                     Rounding::Weighted(weight) => return weighted(state.blend, color, weight, Cell { held: [red, green, blue], bits: [red_bits, green_bits, blue_bits] }),
-                    Rounding::Nearest | Rounding::Half | Rounding::Image | Rounding::Span | Rounding::Floor => {}
+                    Rounding::Nearest | Rounding::Half | Rounding::Image | Rounding::Span | Rounding::Floor | Rounding::Program => {}
                 }
                 let pair = Pair { source: color, held: [red, green, blue], held_alpha };
                 if small { blended_small(state.blend, pair, [red_bits, green_bits, blue_bits], threshold.absent(Absent::Omitted, 0.5)) } else { blended(state.blend, pair, fragment.figure) }

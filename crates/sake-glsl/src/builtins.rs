@@ -1,0 +1,211 @@
+//! 組み込み関数の呼び出し。引数の型を調べて、HLSL の同じ働きの関数の呼び出しにする。
+
+use crate::Refused;
+use crate::kind::{Kind, Operator};
+use crate::tokens::Version;
+use crate::tree::{Expr, Node};
+
+/// 引数の型の決まり。
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Parameter {
+    /// `float` か `vec2`・`vec3`・`vec4`。一つの呼び出しの中では同じ型。
+    Same,
+    /// `float`
+    Float,
+    /// `vec3`
+    Three,
+    /// 行列。一つの呼び出しの中では同じ型。
+    Matrix,
+}
+
+/// 答えの型。
+#[derive(Clone, Copy)]
+enum Answer {
+    /// 引数の型。
+    Same,
+    /// `float`
+    Float,
+}
+
+/// 組み込み関数の受ける引数の並びの組。
+#[derive(Clone, Copy)]
+enum Form {
+    /// (T)
+    One,
+    /// (T, T)
+    Two,
+    /// (T, T, T)
+    Three,
+    /// (T) か (T, T)
+    Arc,
+    /// (T, T) か (T, float)
+    Limit,
+    /// (T, T, T) か (T, float, float)
+    Clamped,
+    /// (T, T, T) か (T, T, float)
+    Mixed,
+    /// (T, T) か (float, T)
+    Stepped,
+    /// (T, T, T) か (float, float, T)
+    Smoothed,
+    /// (T, T, float)
+    Refracted,
+    /// (vec3, vec3)
+    Crossed,
+    /// (M, M)
+    Matrices,
+}
+
+use Parameter::{Float, Matrix, Same, Three};
+
+/// 形の受ける引数の並び。
+const fn lists(form: Form) -> &'static [&'static [Parameter]] {
+    match form {
+        Form::One => &[&[Same]],
+        Form::Two => &[&[Same, Same]],
+        Form::Three => &[&[Same, Same, Same]],
+        Form::Arc => &[&[Same], &[Same, Same]],
+        Form::Limit => &[&[Same, Same], &[Same, Float]],
+        Form::Clamped => &[&[Same, Same, Same], &[Same, Float, Float]],
+        Form::Mixed => &[&[Same, Same, Same], &[Same, Same, Float]],
+        Form::Stepped => &[&[Same, Same], &[Float, Same]],
+        Form::Smoothed => &[&[Same, Same, Same], &[Float, Float, Same]],
+        Form::Refracted => &[&[Same, Same, Float]],
+        Form::Crossed => &[&[Three, Three]],
+        Form::Matrices => &[&[Matrix, Matrix]],
+    }
+}
+
+/// `mod` は HLSL の `fmod` と負の数の丸め方が違うので、式にする。
+const MODULO: &str = "mod";
+
+/// GLSL 1.10 の、値だけから答えの決まる関数の、HLSL の名前と形と答え。
+const fn signature(name: &[u8]) -> Option<(&'static str, Form, Answer)> {
+    let (called, form) = match name {
+        b"radians" => ("radians", Form::One),
+        b"degrees" => ("degrees", Form::One),
+        b"asin" => ("asin", Form::One),
+        b"acos" => ("acos", Form::One),
+        b"atan" => ("atan", Form::Arc),
+        b"pow" => ("pow", Form::Two),
+        b"exp" => ("exp", Form::One),
+        b"log" => ("log", Form::One),
+        b"exp2" => ("exp2", Form::One),
+        b"log2" => ("log2", Form::One),
+        b"sqrt" => ("sqrt", Form::One),
+        b"inversesqrt" => ("rsqrt", Form::One),
+        b"abs" => ("abs", Form::One),
+        b"sign" => ("sign", Form::One),
+        b"floor" => ("floor", Form::One),
+        b"ceil" => ("ceil", Form::One),
+        b"fract" => ("frac", Form::One),
+        b"mod" => (MODULO, Form::Limit),
+        b"min" => ("min", Form::Limit),
+        b"max" => ("max", Form::Limit),
+        b"clamp" => ("clamp", Form::Clamped),
+        b"mix" => ("lerp", Form::Mixed),
+        b"step" => ("step", Form::Stepped),
+        b"smoothstep" => ("smoothstep", Form::Smoothed),
+        b"length" => return Some(("length", Form::One, Answer::Float)),
+        b"distance" => return Some(("distance", Form::Two, Answer::Float)),
+        b"dot" => return Some(("dot", Form::Two, Answer::Float)),
+        b"normalize" => ("normalize", Form::One),
+        b"reflect" => ("reflect", Form::Two),
+        b"faceforward" => ("faceforward", Form::Three),
+        b"refract" => ("refract", Form::Refracted),
+        b"cross" => ("cross", Form::Crossed),
+        b"matrixCompMult" => ("", Form::Matrices),
+        _ => return None,
+    };
+    Some((called, form, Answer::Same))
+}
+
+/// `name` は組み込み関数の名前か。
+pub(crate) const fn is_builtin(name: &[u8]) -> bool {
+    signature(name).is_some()
+}
+
+/// 引数の型の並び `takes` が `given` を受けるなら、引数ごとの型と、同じ型の引数の型。
+fn accepted(takes: &[Parameter], given: &[Kind], version: Version) -> Option<(Vec<Kind>, Kind)> {
+    if takes.len() != given.len() {
+        return None;
+    }
+    let converted = |kind: Kind| if kind == Kind::Int && version == Version::V120 { Kind::Float } else { kind };
+    // 同じ型の引数の型は、その最初のもの。
+    let mut shared = None;
+    for (takes, &kind) in takes.iter().zip(given) {
+        if shared.is_none() && *takes != Float {
+            shared = Some(converted(kind));
+        }
+    }
+    let first = shared?;
+    let mut wanted = Vec::new();
+    for (takes, &kind) in takes.iter().zip(given) {
+        let (target, allowed) = match takes {
+            Same => (first, first == Kind::Float || first.is_vector()),
+            Float => (Kind::Float, true),
+            Three => (Kind::Vec3, true),
+            Matrix => (first, first.order().is_some()),
+        };
+        if !allowed || converted(kind) != target {
+            return None;
+        }
+        wanted.push(target);
+    }
+    Some((wanted, first))
+}
+
+/// 式 `value` を型 `kind` にしたもの。
+fn taken(value: Expr, kind: Kind) -> Expr {
+    if value.kind == kind { value } else { Expr { node: Node::Build(vec![value]), kind } }
+}
+
+fn binary(operator: Operator, left: Expr, right: Expr) -> Expr {
+    let kind = left.kind;
+    Expr { node: Node::Binary(operator, Box::new(left), Box::new(right)), kind }
+}
+
+/// 組み込み関数 `name` の呼び出しの式。
+///
+/// # Errors
+///
+/// 合う形が無ければ [`Refused::Invalid`]。
+pub(crate) fn call(name: &[u8], parts: Vec<Expr>, version: Version) -> Result<Expr, Refused> {
+    let given: Vec<Kind> = parts.iter().map(|part| part.kind).collect();
+    let (called, form, answer) = signature(name).ok_or(Refused::Invalid)?;
+    let mut found = None;
+    for takes in lists(form) {
+        if let Some((wanted, shared)) = accepted(takes, &given, version) {
+            found = Some((*takes, wanted, shared));
+            break;
+        }
+    }
+    let (takes, mut wanted, shared) = found.ok_or(Refused::Invalid)?;
+    let kind = match answer {
+        Answer::Same => shared,
+        Answer::Float => Kind::Float,
+    };
+    // 同じ型の引数と並ぶ `float` の引数は、HLSL では同じ型に広げる。`refract` の比は広げない。
+    if !matches!(form, Form::Refracted) {
+        for (takes, wanted) in takes.iter().zip(&mut wanted) {
+            if *takes == Float {
+                *wanted = shared;
+            }
+        }
+    }
+    let called = if called == "atan" && parts.len() == 2 { "atan2" } else { called };
+    let mut parts: Vec<Expr> = parts.into_iter().zip(wanted).map(|(part, kind)| taken(part, kind)).collect();
+    if called == MODULO {
+        let (Some(divisor), Some(value)) = (parts.pop(), parts.pop()) else { return Err(Refused::Invalid) };
+        let quotient = binary(Operator::Divide, value.clone(), divisor.clone());
+        let whole = Expr { node: Node::Call("floor", vec![quotient]), kind };
+        return Ok(binary(Operator::Subtract, value, binary(Operator::Multiply, divisor, whole)));
+    }
+    if matches!(form, Form::Matrices) {
+        // 成分ごとの積は、HLSL では `*`。線形代数の積にしないように、呼び出しで書く。
+        return Ok(Expr { node: Node::Componentwise(parts), kind });
+    }
+    let node = Node::Call(called, parts);
+    // HLSL の `sign` の答えは整数。
+    Ok(if called == "sign" { Expr { node: Node::Build(vec![Expr { node, kind: Kind::Int }]), kind } } else { Expr { node, kind } })
+}

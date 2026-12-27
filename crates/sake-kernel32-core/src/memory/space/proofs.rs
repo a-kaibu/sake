@@ -1,9 +1,10 @@
-//! 決まった範囲の、全ての 32 ビットの値についての性質。Windows 実機との照合は
-//! guest/guard.c・guest/vquery.c の縦断試験。
+//! 決まった範囲の、全ての 32 ビットの値についての性質。Windows 実機との照合は guest/guard.c・guest/vquery.c の
+//! 縦断試験。
 
 use super::fixed::{Fixed, next_fixed};
-use super::{MEM_COMMIT, USER_LIMIT};
-use crate::guest::PAGE;
+use crate::boundary::USER_LIMIT;
+use crate::memory::alloc::MEM_COMMIT;
+use crate::memory::pages::PAGE;
 
 /// 決まった範囲は、含む番地と先頭・最後が合い、範囲の外からは次の範囲の先頭まで空く。確定の答えだけが権限を持つ。
 #[kani::proof]

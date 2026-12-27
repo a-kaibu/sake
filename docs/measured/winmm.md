@@ -131,3 +131,11 @@
 - 装置が初めに取るのは 3 周期と余分で、後は 10 ミリ秒の分ずつ。余分は、48000 Hz より低ければ 7 (質が良ければ 33) フレームで切り上げ、高ければ
   3 + 4.5 (質が良ければ 30) × 周波数 / 48000 で切り捨て、48000 Hz では無い。Stop・空・Reset の後は余分を取らない。
 - 向き eCapture で終端の無い機械の答え (0x80070490) は guest/wasapinone.golden (CI の Windows Server 2025)。
+
+## timeSetEvent のイベントと timeKillEvent の待ち (guest/mmevent.golden、CI の Windows Server 2025、3 回同じ)
+
+- 旗は TIME_PERIODIC・0x10 (SET)・0x20 (PULSE)・0x40・0x80・0x100 (TIME_KILL_SYNCHRONOUS) だけを受ける。他のビットがあれば 0 を返す。
+- 知らせ方は 0xF0 の値で決まる。0 は手続き、0x10 は SetEvent、0x20 は PulseEvent、他 (SET と PULSE の両方、0x40、0x80) は番号を返すが鳴っても何もしない。
+- イベントが NULL・無いハンドル・閉じたハンドル・プロセスの疑似ハンドルでも番号を返し、鳴っても何も起こらない。一度だけの時計は鳴ると消える (消すと 97)。
+- 手続きを呼んでいる間に消すと 0 を返し、もう一度消すと 97 (一度だけの時計でも)。TIME_KILL_SYNCHRONOUS の時計を別のスレッドから消すと、手続きが戻ってから答える。
+  手続きの中から自分を消しても止まらない。

@@ -52,8 +52,6 @@ const DC_PEN: u32 = 19;
 const COLOR_SPACE: u32 = 20;
 /// 束ねる数の初めの値と上限。
 const BATCH: u32 = 20;
-/// LAYOUT_BITMAPORIENTATIONPRESERVED (LAYOUT_RTL の無いときは何も変えない)。
-const KEEP_BITMAPS: u32 = 8;
 /// ICM_OFF・ICM_ON・ICM_QUERY・ICM_DONE_OUTSIDEDC。
 pub(super) const ICM_OFF: u32 = 1;
 pub(super) const ICM_ON: u32 = 2;
@@ -68,13 +66,9 @@ pub(super) const fn default_color_space() -> Hgdi {
 /// DC の状態が、画素への効き目を測っていない描画の設定か。
 ///
 /// # 契約
-/// - 後: LAYOUT_BITMAPORIENTATIONPRESERVED 以外の向きのビットがあれば `MirroredLayout`、色の管理が ON で標準でない色空間なら `ManagedColors`、他は `None` @kani(gdi_undrawable)
+/// - 後: [`sake_gdi32_core::canvas::undrawable`] の答え @kani(gdi_undrawable)
 pub(super) fn undrawable(dc: &DcState) -> Option<Gdi32Case> {
-    let attributes = &dc.attributes;
-    if attributes.layout() & !KEEP_BITMAPS != 0 {
-        return Some(Gdi32Case::MirroredLayout);
-    }
-    (attributes.icm() == ICM_ON && attributes.color_space().0 != default_color_space().0).then_some(Gdi32Case::ManagedColors)
+    sake_gdi32_core::canvas::undrawable(dc, default_color_space())
 }
 
 impl Gdi {

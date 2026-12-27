@@ -1,5 +1,2 @@
 kernel32	FormatMessageW	-	-
-sake	FlsLoad	-	-
-sake	FlsPeek	-	-
-sake	FlsStore	-	-
 user32	KillTimer	-	-

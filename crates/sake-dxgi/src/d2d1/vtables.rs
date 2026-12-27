@@ -126,7 +126,7 @@ pub(super) const fn interface(class: Class, face: Face) -> &'static Interface {
         (Face::Main, Class::Path) => &ID2D1PATHGEOMETRY1,
         (Face::Main, Class::Sink) => &ID2D1GEOMETRYSINK,
         (Face::Main, Class::Stroke) => &ID2D1STROKESTYLE1,
-        (Face::Context, _) | (Face::Main, Class::Context) => &ID2D1DEVICECONTEXT,
+        (Face::Context, _) | (Face::Main, Class::Context | Class::WicTarget) => &ID2D1DEVICECONTEXT,
         (Face::Interop, _) => &ID2D1GDIINTEROPRENDERTARGET,
         (Face::Main, Class::Block) => &ID2D1DRAWINGSTATEBLOCK1,
         (Face::Main, Class::Device) => &ID2D1DEVICE,

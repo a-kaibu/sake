@@ -57,6 +57,10 @@ pub(crate) enum Node {
         /// 写した先の一辺の長さ。
         to: u8,
     },
+    /// HLSL の組み込み関数の呼び出し。
+    Call(&'static str, Vec<Expr>),
+    /// 同じ大きさの二つの行列の、成分ごとの積。
+    Componentwise(Vec<Expr>),
     /// 成分の取り出し。`xyzw` で書く。
     Pick(Box<Expr>, String),
     /// 単項の `-`。
