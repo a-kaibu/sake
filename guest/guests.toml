@@ -14170,3 +14170,9 @@ name = "rgnget"
 about = "領域を作って調べるゲスト (`guest/rgnget.c`、x64rgn と同じ呼び出しの 32 ビット版)。"
 golden = true
 exit = 42
+
+[[guest]]
+name = "dnsrecords"
+about = "dnsapi: レコードの比較・複写・組の切り離しと名前の確かめのゲスト (`guest/dnsrecords.c`)。"
+golden = true
+codepage = 1252

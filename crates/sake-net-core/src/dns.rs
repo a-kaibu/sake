@@ -9,12 +9,20 @@
 use sake_kernel32_core::codepage::CodePage;
 
 #[cfg(test)]
+mod copy_tests;
+#[cfg(test)]
 mod tests;
 mod rdata;
+mod copy;
 mod record;
+mod shape;
+mod view;
 mod wire;
 
-pub use record::{Charset, Item, Mark, Placement, Record, Section};
+pub use copy::{Converting, Copied};
+pub use record::{Charset, Data, Item, Mark, Placement, Record, Section};
+pub use shape::{Comparing, MOST_STRINGS, Rule, Shape, Slot, head_length, shape};
+pub use view::{Folding, Strings, Text, View, Weighted, decode, leftovers};
 
 /// ERROR_INVALID_DATA。
 pub const INVALID_DATA: u32 = 13;
