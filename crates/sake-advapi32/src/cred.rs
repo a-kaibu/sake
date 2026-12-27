@@ -262,7 +262,6 @@ fn cred_is_marshaled_credential_w(ctx: &mut Ctx<'_, '_, Advapi32>, (name,): (Va,
 /// `CredGetSessionTypes(数, 配列)`。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: NULL の配列は数によらず RPC_X_NULL_REF_POINTER の FALSE。他は [`session_types`] を書いて最後のエラーを 0 にして TRUE @test(sake::guests credmarshal::the_default_host_matches_windows) @test(sake::guests rawptr::the_default_host_matches_windows)
 fn cred_get_session_types(ctx: &mut Ctx<'_, '_, Advapi32>, (count, out): (Number, Va)) -> Result<Reply, End> {
     if out.get() == 0 {
