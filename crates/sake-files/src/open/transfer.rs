@@ -6,7 +6,7 @@ use crate::counter::COUNT_LEN;
 use crate::pipe::Room;
 use crate::shown::SocketKind;
 use crate::store::Store;
-use crate::table::{READABLE_NOW, Status, Target, WRITTEN_OUT};
+use crate::table::{READABLE_NOW, Status, Target};
 use crate::tree::{Body, NodeId};
 
 use super::{after, place, stored};
@@ -66,9 +66,7 @@ impl<S: Store> Files<S> {
             Target::Socket(id) if !out.is_empty() && self.table.mail().holds(id) => Ok(self.receive(fd, out, Reception::default())?.copied),
             Target::Socket(id) if self.table.paired(fd).is_some() => {
                 let taken = self.table.pairs_mut().take(id, out)?;
-                if taken > 0 {
-                    self.table.stir_peer(id, WRITTEN_OUT);
-                }
+                self.table.drained(id, taken);
                 Ok(taken)
             }
             // (何も頼まなければ、繋がっていなくても 0)

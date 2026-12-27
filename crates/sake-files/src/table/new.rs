@@ -12,7 +12,7 @@ use crate::counter::Counter;
 use crate::interest::{Interests, Side, Source};
 use crate::shown::SocketKind;
 
-use super::{BAD, Description, Descriptors, Opened, Table, Target};
+use super::{BAD, Description, Descriptors, Opened, Table, Target, WRITTEN_OUT};
 use super::kinds::Socket;
 use super::status::{Access, Status};
 
@@ -106,6 +106,13 @@ impl Table {
     pub(crate) fn stir_peer(&mut self, id: u64, bits: u32) {
         if let Some(peer) = self.pairs.peer(id) {
             self.stir(peer, bits);
+        }
+    }
+
+    /// `AF_UNIX` の流れのソケット `id` が `taken` バイトを読んだ。読んだのなら、送る側の相手を起こす。
+    pub(crate) fn drained(&mut self, id: u64, taken: usize) {
+        if taken > 0 {
+            self.stir_peer(id, WRITTEN_OUT);
         }
     }
 

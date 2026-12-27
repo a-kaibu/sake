@@ -3,7 +3,7 @@
 //! どの OS の層にも依らない。ゲストは自分の OS の呼び出しでつなぎ、ホストは [`HostListener`] と [`HostSocket`] で答える。
 //! ホストの送りは持てる量に数えない (ゲストから見えるのは、届く内容の順番だけ)。
 
-use crate::table::{READABLE_NOW, WRITTEN_OUT};
+use crate::table::READABLE_NOW;
 use crate::bound::SocketName;
 use crate::shown::SocketKind;
 use crate::store::Store;
@@ -49,9 +49,7 @@ impl<S: Store> Files<S> {
     /// - 後: 読んだ長さ。相手が閉じて何も無ければ 0 @test(sake-files hosted::tests::a_host_answers_a_guest)
     pub fn host_receive(&mut self, socket: &HostSocket, out: &mut [u8]) -> Answer<usize> {
         let taken = self.table.pairs_mut().take(socket.0, out)?;
-        if taken > 0 {
-            self.table.stir_peer(socket.0, WRITTEN_OUT);
-        }
+        self.table.drained(socket.0, taken);
         Ok(taken)
     }
 
