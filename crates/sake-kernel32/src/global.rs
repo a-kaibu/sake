@@ -30,11 +30,11 @@ pub static APIS: [Api; 16] = [
     api!(Kernel32, "GlobalAlloc", global_alloc),
     api!(Kernel32, "GlobalReAlloc", global_re_alloc),
     api!(Kernel32, "GlobalLock", global_lock),
-    api!(Kernel32, "GlobalUnlock", global_unlock),
+    api!(Kernel32, "GlobalUnlock", portable global_unlock),
     api!(Kernel32, "GlobalHandle", global_handle),
     api!(Kernel32, "GlobalSize", global_size),
     api!(Kernel32, "GlobalFlags", global_flags),
-    api!(Kernel32, "GlobalFree", global_free),
+    api!(Kernel32, "GlobalFree", portable global_free),
     api!(Kernel32, "LocalAlloc", local_alloc),
     api!(Kernel32, "LocalReAlloc", local_re_alloc),
     api!(Kernel32, "LocalLock", local_lock),
@@ -42,7 +42,7 @@ pub static APIS: [Api; 16] = [
     api!(Kernel32, "LocalHandle", local_handle),
     api!(Kernel32, "LocalSize", local_size),
     api!(Kernel32, "LocalFlags", local_flags),
-    api!(Kernel32, "LocalFree", local_free),
+    api!(Kernel32, "LocalFree", portable local_free),
 ];
 
 /// ERROR_DISCARDED

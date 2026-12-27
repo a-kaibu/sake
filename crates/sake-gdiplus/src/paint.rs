@@ -32,10 +32,10 @@ use crate::graphics::{Graphics, Target, Settings};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use crate::image::sheet::{self, Plane};
 use crate::objects;
-use sake_gdiplus_rules::paint::area::{Reach, everywhere, reach};
+use sake_gdiplus_rules::paint::area::{Frame, Reach, everywhere, reach};
 use sake_gdiplus_rules::paint::cover::{Cover, Strip};
 use crate::paint::ink::Ink;
-use sake_gdiplus_rules::paint::brush::{Samples, Stretch};
+use sake_gdiplus_rules::paint::brush::Samples;
 use sake_gdiplus_rules::paint::mix::{Compose, Deep, Lay, Mixer, deep, lay_row, replace_row};
 use sake_gdiplus_rules::paint::sixteen::{scatter_copy, scatter_row};
 use sake_gdiplus_rules::stroke::{moved_ends, reached, stroke, turned};
@@ -73,36 +73,11 @@ struct Fill<'a> {
 }
 
 impl Canvas {
-    /// 範囲 `area` を、借りた面の塗ってよい矩形で分けたもの。
-    fn cut(&self, area: [Range<u32>; 2]) -> Vec<[Range<u32>; 2]> {
-        let Some(rects) = &self.within else { return vec![area] };
-        let part = |range: &Range<u32>, from: i32, to: i32| {
-            // 範囲の中に寄せた値は 32 ビットに入る。
-            let edge = |at: i32| match u32::try_from(i64::from(at).clamp(i64::from(range.start), i64::from(range.end))) {
-                Ok(at) => at,
-                Err(std::num::TryFromIntError { .. }) => range.end,
-            };
-            edge(from)..edge(to)
-        };
-        let [columns, lines] = &area;
-        rects.iter().map(|rect| [part(columns, rect.left, rect.right), part(lines, rect.top, rect.bottom)]).collect()
-    }
-
-    /// 描いてよい画素の、重ならない [列, 行] の範囲の並び。切り抜きと `clip` の両方に入り、絵の中のもの。
+    /// 描いてよい画素の、重ならない [列, 行] の範囲の並び。
     fn areas(&self) -> Vec<[Range<u32>; 2]> {
-        let ((width, height), [columns, lines]) = (self.size, self.clip.map(|limit| limit.map(|(from, to)| from..to)));
-        let span = |from: i32, to: i32| (i64::from(from), u64::from(to.max(from).abs_diff(from)));
-        self.held
-            .seen()
-            .blocks()
-            .iter()
-            .map(|block| {
-                let ((left, across), (top, down)) = (span(block.left, block.right), span(block.top, block.bottom));
-                [Stretch { from: left, count: across }.within(columns.clone(), width), Stretch { from: top, count: down }.within(lines.clone(), height)]
-            })
-            .flat_map(|area| self.cut(area))
-            .filter(|area| area.iter().all(|range| !range.is_empty()))
-            .collect()
+        let (width, height) = self.size;
+        let frame = Frame { size: Size { width, height }, limits: self.clip, lent: self.within.as_deref() };
+        frame.paintable(self.held.seen().blocks())
     }
 }
 

@@ -7383,6 +7383,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "listview"
+about = "SysListView32 の列と項目と選びの状態と、親へ送る知らせを問うゲスト (`guest/listview.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "shownormal"
 about = "作ったままの隠れた枠つきのウィンドウを SW_SHOWNORMAL で見せる縦断シナリオのゲスト (`guest/shownormal.c`、体験版 2037)。"
 golden = true
@@ -12346,6 +12352,16 @@ golden = true
 [[guest]]
 name = "sigcert"
 about = "署名者の証明書を探して名前と指紋を読む関数を確かめるゲスト (`guest/sigcert.c`)。"
+golden = true
+
+[[guest]]
+name = "wintrust"
+about = "WinVerifyTrust が署名の無いファイル・信頼されていない根・書き換えたファイルに返す値を確かめるゲスト (`guest/wintrust.c`)。"
+golden = true
+
+[[guest]]
+name = "loadtrust"
+about = "wintrust.dll を読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadtrust.c`)。"
 golden = true
 
 [[guest]]

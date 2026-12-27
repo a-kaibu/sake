@@ -2339,6 +2339,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-num",
+ "sake-save",
 ]
 
 [[package]]
@@ -2485,6 +2486,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
  "sake-raster",
  "sake-tablegen",
 ]
@@ -2628,6 +2630,7 @@ dependencies = [
  "sake-services",
  "sake-shlwapi",
  "sake-user32",
+ "sake-win64",
  "sake-windowscodecs",
  "sake-winmm",
  "sha2",

@@ -57,8 +57,8 @@ fn info_of(api: &'static str, file: &[u8]) -> Result<Result<Vec<u8>, WinError>, 
     let Ok(image) = pe::parse::<u32>(file).or_else(|_| pe::parse_dll(file)) else { return Err(unsupported(api, VersionCase::NotExecutable)) };
     let Some(resources) = image.resources else { return Ok(Err(NO_RESOURCES)) };
     let data = resources.only(RT_VERSION).ok_or(unsupported(api, VersionCase::NotOneLanguage))?;
-    let from = sake::guest::host_len(data.rva);
-    let bytes = image.contents.get(from..from.saturating_add(sake::guest::host_len(data.size))).ok_or(unsupported(api, VersionCase::UnreadableVersionInfo))?;
+    let rest = image.contents.get(sake::guest::host_len(data.rva)..);
+    let bytes = rest.and_then(|rest| rest.get(..sake::guest::host_len(data.size))).ok_or(unsupported(api, VersionCase::UnreadableVersionInfo))?;
     checked(api, bytes.to_vec()).map(Ok)
 }
 

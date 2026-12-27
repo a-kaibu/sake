@@ -28,12 +28,12 @@ use sake::win::kernel32::Kernel32;
 /// 文字列を比べる関数。
 pub static APIS: [Api; 7] = [
     api!(Kernel32, "CompareStringA", compare_string_a),
-    api!(Kernel32, "CompareStringW", compare_string_w),
-    api!(Kernel32, "LCMapStringA", lc_map_string_a),
+    api!(Kernel32, "CompareStringW", portable compare_string_w),
+    api!(Kernel32, "LCMapStringA", portable lc_map_string_a),
     api!(Kernel32, "lstrcmpA", lstrcmp_a),
-    api!(Kernel32, "lstrcmpiA", lstrcmpi_a),
-    api!(Kernel32, "lstrcmpW", lstrcmp_w),
-    api!(Kernel32, "lstrcmpiW", lstrcmpi_w),
+    api!(Kernel32, "lstrcmpiA", portable lstrcmpi_a),
+    api!(Kernel32, "lstrcmpW", portable lstrcmp_w),
+    api!(Kernel32, "lstrcmpiW", portable lstrcmpi_w),
 ];
 
 /// LOCALE_USER_DEFAULT。

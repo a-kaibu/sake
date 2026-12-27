@@ -26,7 +26,7 @@ use sake_cpu::exec::cpuid::leaf;
 
 /// 処理器の機能の関数。
 pub static APIS: [Api; 8] = [
-    api!(Kernel32, "IsProcessorFeaturePresent", is_processor_feature_present),
+    api!(Kernel32, "IsProcessorFeaturePresent", portable is_processor_feature_present),
     api!(Kernel32, "GetSystemInfo", get_system_info),
     api!(Kernel32, "GetNativeSystemInfo", get_native_system_info),
     api!(Kernel32, "IsWow64Process", is_wow64_process),
@@ -408,6 +408,8 @@ fn is_wow64_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, wow64_out): (Handl
     abi::write_u32(ctx.process(), ctx.env(), wow64_out, wow64_answer(target)).or_unsupported(API, Kernel32Case::UnwritableOut)?;
     Ok(Reply::Return(TRUE))
 }
+
+sake::portable_low!(Feature);
 
 #[cfg(kani)]
 mod proofs;

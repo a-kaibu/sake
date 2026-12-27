@@ -19,6 +19,7 @@
 //!   ComboBox は DLGC_WANTCHARS | DLGC_WANTARROWS、msctls_progress32 は 0。
 //! - CB_ADDSTRING は足した位置 (0 から)、CB_GETCOUNT は数。PBM_SETPOS は前の位置、PBM_GETPOS は今の位置。
 
+use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::end::End;
@@ -356,6 +357,15 @@ pub struct Plan {
     pub kind: Kind,
 }
 
+/// 項目のまわりの事情。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Surroundings {
+    /// 文字が空か。
+    pub blank: bool,
+    /// comctl32 を読み込んだか。
+    pub comctl32: bool,
+}
+
 /// テンプレートの項目 (クラス `class`・様式 `style`・拡張の様式 `ex_style`・文字が空か `blank`) から作るコントロールの形。
 /// `comctl32` は comctl32 を読み込んだか (msctls_progress32 のクラスがあるか)。
 ///
@@ -364,7 +374,7 @@ pub struct Plan {
 /// - 後: Windows 実機 (guest/dialog.golden) の様式の変わり方と種類 @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_control_plan_keeps_the_child_bits)
 ///
 /// 篩型で絞らない: 様式はゲストの値で u32 の全ての値をとる
-pub fn plan(class: &ItemClass, style: u32, ex_style: u32, blank: bool, comctl32: bool) -> Result<Plan, User32Case> {
+pub fn plan(class: &ItemClass, Styles { style, ex_style }: Styles, Surroundings { blank, comctl32 }: Surroundings) -> Result<Plan, User32Case> {
     /// 子のウィンドウの様式で測った上位の旗 (WS_CHILD・WS_VISIBLE・WS_DISABLED・WS_BORDER・WS_GROUP・WS_TABSTOP)。
     const COMMON: u32 = 0x4000_0000 | 0x1000_0000 | 0x0800_0000 | WS_BORDER | 0x0002_0000 | 0x0001_0000;
     if style & WS_CHILD == 0 {

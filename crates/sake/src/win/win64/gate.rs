@@ -5,7 +5,7 @@ use kome::{ProcessId, ThreadId};
 use sake_isa::{Addr64, MemFault};
 use sake_win64::message;
 use sake_win64::call::{self, Arg, Copy};
-use sake_win64::types::{Direction, Lost};
+use sake_win64::types::{Direction, Lost, function};
 use sake_x64::exec::Exit;
 use sake_x64::inst::Trap;
 use sake_x64::{Cpu, Reg, XmmReg};
@@ -16,7 +16,7 @@ use super::threads::TEB64_LAST_ERROR;
 use super::WideTask;
 use crate::end::{End, Touch, Unsupported};
 use crate::guest::Va;
-use crate::win::api::Api;
+use crate::win::api::{Api, Widths};
 use crate::pe::{Import, Symbol};
 use crate::win::env::abi::{self, Guest};
 use crate::win::{Env, Frame, GateTarget, TEB_LAST_ERROR, Windows, access_violation, state, violation};
@@ -94,6 +94,28 @@ pub(super) enum After {
     /// 両方の幅の引数を受ける関数が戻った。EDX:EAX を RAX にする。
     #[save(3)]
     Portable,
+    /// 両方の幅の引数を受ける関数の行が戻った ([`portable_answer`] の値を RAX にする)。
+    #[save(4)]
+    PortableRow(#[save(1)] &'static Api),
+}
+
+/// 両方の幅の引数を受ける関数の行 `spec` が `returned` で戻ったときの RAX。32 ビットのプログラムも呼ぶ行は、型情報の表の答えの種類の通りに
+/// 広げる (ハンドルと符号つきの整数は符号を広げる)。x64 だけの行と表に無い関数は、処理の関数が 64 ビットで答えた EDX:EAX。
+///
+/// # 契約
+/// - 拒む: 答えが小数か形の変わる値を指す番地なら `None`
+/// - 後: 上の通り @test(sake::win64 every_listed_function_is_called)
+///
+/// 篩型で絞らない: 値はどれでも (幅を広げるだけ)
+fn portable_answer(spec: &Api, returned: call::Returned) -> Option<u64> {
+    let listed = match spec.widths {
+        Widths::Both => function(spec.module.name(), spec.name).and_then(|function| function.answer),
+        Widths::Narrow | Widths::Wide => None,
+    };
+    match listed {
+        Some(value) => call::answer(Some(value), returned),
+        None => Some(call::joined(returned)),
+    }
 }
 
 /// 関数 `api` の値が写せないときの、止まる理由。
@@ -353,7 +375,7 @@ impl Windows {
         let esp = self.leave_for_flat(env, thread)?;
         let mut words = vec![ret];
         words.extend(call::slot_words(&values));
-        self.task_wide(thread)?.levels.push(Level::Flat { after: After::Portable, esp });
+        self.task_wide(thread)?.levels.push(Level::Flat { after: After::PortableRow(spec), esp });
         self.enter_flat(env, thread, entry, (esp, &words))
     }
 
@@ -378,6 +400,7 @@ impl Windows {
         let (wide, copies) = match after {
             After::Api { wide, copies } => (wide, copies),
             After::Portable => return self.return_to_wide(env, thread, (rip, rsp), Some(call::joined(call::Returned { eax, edx }))),
+            After::PortableRow(spec) => return self.return_to_wide(env, thread, (rip, rsp), portable_answer(spec, call::Returned { eax, edx })),
             After::Start { entry } => {
                 if let Some((start, parameter)) = entry {
                     let cpu = &mut self.task_wide(thread)?.cpu;

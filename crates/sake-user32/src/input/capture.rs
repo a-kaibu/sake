@@ -20,9 +20,9 @@ use sake::win::Reply;
 
 /// マウスの捕まえの関数。
 pub static APIS: [Api; 3] = [
-    row!(User32, "SetCapture", set_capture),
-    row!(User32, "ReleaseCapture", release_capture),
-    row!(User32, "GetCapture", get_capture),
+    row!(User32, "SetCapture", portable set_capture),
+    row!(User32, "ReleaseCapture", portable release_capture),
+    row!(User32, "GetCapture", portable get_capture),
 ];
 
 /// WM_CAPTURECHANGED。

@@ -29,7 +29,7 @@ pub static APIS: [Api; 7] = [
     api!(Kernel32, "CreateSemaphoreExW", create_semaphore_ex_w),
     api!(Kernel32, "OpenSemaphoreA", open_semaphore_a),
     api!(Kernel32, "OpenSemaphoreW", open_semaphore_w),
-    api!(Kernel32, "ReleaseSemaphore", release_semaphore),
+    api!(Kernel32, "ReleaseSemaphore", portable release_semaphore),
 ];
 
 /// `CreateSemaphoreA`。

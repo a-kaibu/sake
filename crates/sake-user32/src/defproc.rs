@@ -6,6 +6,7 @@
 //! WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送り、
 //! WM_RBUTTONUP は WM_CONTEXTMENU を送り、WM_PAINT は描き直しを済ませる。
 
+use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
 use sake::win::args::{Lparam, MessageNumber, Wparam};
 use crate::cases::User32Case;
@@ -524,7 +525,7 @@ fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Re
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 fn nc_activate(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
     let at = ctx.at();
-    if ctx.dll().window(handle.0).is_some_and(|window| window.menu.is_none() && super::frame::tool_window(window.style, window.ex_style)) {
+    if ctx.dll().window(handle.0).is_some_and(|window| window.menu.is_none() && super::frame::tool_window(Styles { style: window.style, ex_style: window.ex_style })) {
         return Ok(Reply::Return(TRUE));
     }
     match ctx.dll().window(handle.0).map(|window| window.menu.is_some()) {

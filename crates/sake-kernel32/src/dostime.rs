@@ -17,9 +17,9 @@ use sake::win::kernel32::Kernel32;
 
 /// DOS の日時の関数。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "FileTimeToDosDateTime", file_time_to_dos_date_time),
-    api!(Kernel32, "DosDateTimeToFileTime", dos_date_time_to_file_time),
-    api!(Kernel32, "SystemTimeToFileTime", system_time_to_file_time),
+    api!(Kernel32, "FileTimeToDosDateTime", portable file_time_to_dos_date_time),
+    api!(Kernel32, "DosDateTimeToFileTime", portable dos_date_time_to_file_time),
+    api!(Kernel32, "SystemTimeToFileTime", portable system_time_to_file_time),
 ];
 
 /// FILETIME を DOS の日付と時刻にする。

@@ -47,6 +47,8 @@ impl FromArg for Raw {
     }
 }
 
+crate::portable_low!(Raw);
+
 /// 番号と、スレッドごとの値。
 pub(in crate::win) type Fls = sake_kernel32_core::thread::fls::Fls<ThreadId>;
 

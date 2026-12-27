@@ -38,7 +38,7 @@ use crate::{Hwnd, Rect, User};
 pub static APIS: [Api; 3] = [
     row!(User32, "OpenIcon", open_icon),
     row!(User32, "CloseWindow", close_window),
-    row!(User32, "GetWindowPlacement", get_window_placement),
+    row!(User32, "GetWindowPlacement", portable get_window_placement),
 ];
 
 /// SW_SHOWNORMAL・SW_SHOWMINIMIZED・SW_SHOW・SW_MINIMIZE・SW_SHOWMINNOACTIVE・SW_RESTORE。

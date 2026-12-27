@@ -20,8 +20,8 @@ use crate::whom::{Right, Target, target_of};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "TerminateProcess", terminate_process),
-    api!(Kernel32, "TerminateThread", terminate_thread),
+    api!(Kernel32, "TerminateProcess", portable terminate_process),
+    api!(Kernel32, "TerminateThread", portable terminate_thread),
 ];
 
 /// # 契約

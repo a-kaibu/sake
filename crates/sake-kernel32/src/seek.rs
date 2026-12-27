@@ -24,11 +24,11 @@ use sake::win::kernel32::pipe::EndKey;
 
 /// ファイルの位置と長さの関数。
 pub static APIS: [Api; 5] = [
-    api!(Kernel32, "SetFilePointer", set_file_pointer),
+    api!(Kernel32, "SetFilePointer", portable set_file_pointer),
     api!(Kernel32, "SetFilePointerEx", set_file_pointer_ex),
-    api!(Kernel32, "GetFileSize", get_file_size),
-    api!(Kernel32, "GetFileSizeEx", get_file_size_ex),
-    api!(Kernel32, "GetFileType", get_file_type),
+    api!(Kernel32, "GetFileSize", portable get_file_size),
+    api!(Kernel32, "GetFileSizeEx", portable get_file_size_ex),
+    api!(Kernel32, "GetFileType", portable get_file_type),
 ];
 
 /// `SetFilePointer` と `GetFileSize` の失敗の値 (INVALID_SET_FILE_POINTER・INVALID_FILE_SIZE)。

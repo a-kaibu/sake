@@ -24,6 +24,7 @@ use sake_d3dx9_core::dxt::{self, Codec};
 use sake_d3dx9_core::image::{self, FileFormat, Info};
 use sake_d3dx9_core::load::{self as rules, Colors, Filter, Format, Image, Refused};
 use sake_geom::Size;
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 use super::image as reading;
@@ -761,7 +762,7 @@ fn start(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Reply, End> {
     }
     // パレットの無い画像は、パレットを白で埋める。
     if ask.palette.get() != 0 {
-        let entries = decoded.indexed.map_or_else(|| vec![0xFF; 1024], |indexed| indexed.entries(ask.key));
+        let entries = decoded.indexed.map(|indexed| indexed.entries(ask.key)).absent(Absent::Windows("d3dxtexfile"), vec![0xFF; 1024]);
         if let Err(raised) = ctx.write_or_raise(ask.palette, &entries)? {
             return Ok(raised);
         }

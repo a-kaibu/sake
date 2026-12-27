@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Cut, FIELD, Header, header, image_sum, summed};
+use super::{Cut, FIELD, Header, header, image_sum, summed, Sums, sums, Mapped};
 
 /// 16 ビットの語の 1 の補数の和の、素直な計算。
 fn model(bytes: &[u8]) -> u32 {
@@ -42,5 +42,13 @@ proptest! {
     fn a_cut_image_is_refused(image in proptest::collection::vec(any::<u8>(), 0..0x58)) {
         prop_assert!(matches!(image_sum(&image, 0), Err(Cut::HeaderCutShort)));
         prop_assert!(matches!(header(&image), Header::Missing | Header::Unknown | Header::Found(_)));
+    }
+}
+
+proptest! {
+    #[test]
+    fn images_without_headers_answer_no_address(image in proptest::collection::vec(any::<u8>(), 0..0x40), base in any::<u32>(), length in any::<u32>()) {
+        let answer = sums(&image, Mapped { base, length }).unwrap();
+        prop_assert_eq!(answer, Sums { stored: 0, computed: summed(0, &image).wrapping_add(length), header: 0 });
     }
 }

@@ -13,7 +13,7 @@ use super::Shlwapi;
 use crate::cases::ShlwapiCase;
 
 /// 照合の関数。
-pub static APIS: [Api; 1] = [api!(Shlwapi, "PathMatchSpecW", path_match_spec_w)];
+pub static APIS: [Api; 1] = [api!(Shlwapi, "PathMatchSpecW", portable path_match_spec_w)];
 
 /// 大文字に揃えた、終わりの 0 の前までの文字列。
 ///
