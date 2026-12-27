@@ -29,8 +29,6 @@ pub enum Class {
 /// # 契約
 /// - 拒む: 折り返しを測っていない文字は UnmeasuredWrapLetter
 /// - 後: 空白は `Blank`、ASCII と半角カナと度の印は `Word` か `WordEnd`、かなと漢字と全角の記号は `Wide` か `WideEnd` @kani(user_wrap_class) @test(sake::wizard wraptext_matches_japanese_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u16) -> Result<Class, Refusal>)]
 pub const fn class_of(letter: u16) -> Result<Class, Refusal> {
     Ok(match letter {
@@ -115,8 +113,6 @@ pub struct Wrapped {
 /// # 契約
 /// - 拒む: [`rows`] の拒むもの、32 ビットに収まらない行の数は TooLong
 /// - 後: 行の数 (空の行も数える) と一番長い行の幅 @test(sake::wizard wraptext_matches_japanese_windows)
-///
-/// 篩型で絞らない: 並びと幅はどの値でも (溢れは断る)
 #[flux_rs::spec(fn(&[Glyph], i32, TabStep) -> Result<Wrapped, Refusal>)]
 pub fn wrapped(glyphs: &[Glyph], width: i32, step: TabStep) -> Result<Wrapped, Refusal> {
     let mut found = Wrapped { lines: 0, width: 0 };
@@ -133,8 +129,6 @@ pub fn wrapped(glyphs: &[Glyph], width: i32, step: TabStep) -> Result<Wrapped, R
 /// # 契約
 /// - 拒む: 32 ビットに収まらない大きさは TooLong、行の頭の空白かタブが使う幅に入らなければ UnmeasuredWrapBlank、`row` の拒むもの
 /// - 後: このファイルの頭の規則の行 (空の行も) を上から順に渡す @test(wrapping_keeps_every_glyph)
-///
-/// 篩型で絞らない: 並びと幅はどの値でも (溢れは断る)
 #[flux_rs::spec(fn(&[Glyph], i32, TabStep, F) -> Result<(), Refusal>)]
 pub fn rows<F: FnMut(usize, usize, i32) -> Result<(), Refusal>>(glyphs: &[Glyph], width: i32, step: TabStep, mut row: F) -> Result<(), Refusal> {
     let mut placed = Vec::with_capacity(glyphs.len());
@@ -185,8 +179,6 @@ pub fn rows<F: FnMut(usize, usize, i32) -> Result<(), Refusal>>(glyphs: &[Glyph]
 /// # 契約
 /// - 拒む: 32 ビットに収まらない大きさは TooLong、空でない `rest` の一つ目の塊が入らなければ UnmeasuredWrapBlank
 /// - 後: 空でなければ一つ分以上 @test(sake::wizard wraptext_matches_japanese_windows)
-///
-/// 篩型で絞らない: 並びと幅はどの値でも (溢れは断る)
 #[flux_rs::spec(fn(&[Option<Placed>], i32, TabStep) -> Result<(usize, i32), Refusal>)]
 fn fitting(rest: &[Option<Placed>], most: i32, step: TabStep) -> Result<(usize, i32), Refusal> {
     let (mut best, mut across) = ((0usize, 0i32), 0i32);
