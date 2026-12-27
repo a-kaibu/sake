@@ -98,6 +98,9 @@ static LRESULT suppress;
 static int veto_only = -1;
 /* 親が LVN_KEYDOWN に返す答え。 */
 static LRESULT keyed;
+/* 親が LVN_INCREMENTALSEARCH の lvfi.lParam に書く値。 */
+static BOOL replying;
+static DWORD reply;
 
 IMPORT LONG WINAPI GetWindowLongA(HWND hwnd, int index);
 
@@ -159,8 +162,15 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
                 const DWORD *words = (const DWORD *)((const Notify *)lparam + 1);
                 field("start", words[0]);
                 field("flags", words[1]);
+                field("lparam", words[3]);
+                field("pt.x", words[4]);
+                field("pt.y", words[5]);
+                field("direction", words[6]);
                 put(" string=");
                 put((const char *)words[2]);
+                if (replying) {
+                    ((DWORD *)((Notify *)lparam + 1))[3] = reply;
+                }
             }
             put("\r\n");
             if (code == 0xFFFFFF65u) {
@@ -439,6 +449,16 @@ static void later(const char *name, HWND parent, DWORD wait) {
     DestroyWindow(list);
 }
 
+static void replied(const char *name, HWND parent, DWORD value) {
+    begin(name, parent, LVS_REPORT);
+    replying = TRUE;
+    reply = value;
+    typed("c", 'c');
+    replying = FALSE;
+    typed("h", 'h');
+    DestroyWindow(list);
+}
+
 static void more(HWND parent) {
     static const WPARAM keys[] = {0x28, 0x26, 0x25, 0x27, 0x24, 0x23, 0x21, 0x22, 0x20, 0x0D, 0x1B, 0x09, 0x08, 0x2E, 0x2D, 0x71, 0x10, 0x11, 0x14, 0x43};
     static char names[] = "keydown.00";
@@ -487,6 +507,11 @@ static void more(HWND parent) {
     typed("h", 'h');
     DestroyWindow(list);
 
+    replied("reply.6", parent, 6);
+    replied("reply.0", parent, 0);
+    replied("reply.minus.1", parent, 0xFFFFFFFFu);
+    replied("reply.minus.2", parent, 0xFFFFFFFEu);
+    replied("reply.past", parent, 100);
     later("wait.700", parent, 700);
     later("wait.900", parent, 900);
     later("wait.1100", parent, 1100);
