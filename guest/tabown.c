@@ -1,0 +1,160 @@
+/*
+ * Common-Controls 6 の manifest のあるプロセスで、CreateWindowExW で作る自分で描くタブ (Notepad++ の様式 0x4600A000) を問うゲスト。
+ *
+ * 親は UNICODE のクラスで、作る間と見出しを足す間に届くメッセージの番号を書く。様式、見出しの長方形 (TCM_GETITEMRECT)、
+ * 中身の長方形 (TCM_ADJUSTRECT) を、TCM_SETITEMSIZE と TCM_SETPADDING の前後で書く。書体は Verdana。
+ *
+ * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
+ */
+#include "out.h"
+
+typedef unsigned short WCHAR;
+typedef void *HWND;
+typedef unsigned int UINT;
+typedef __SIZE_TYPE__ WPARAM;
+typedef __PTRDIFF_TYPE__ LPARAM;
+typedef __PTRDIFF_TYPE__ LRESULT;
+typedef LRESULT(__stdcall *WNDPROC)(HWND, UINT, WPARAM, LPARAM);
+
+typedef struct {
+    UINT style;
+    WNDPROC proc;
+    int class_extra;
+    int window_extra;
+    HANDLE instance;
+    HANDLE icon;
+    HANDLE cursor;
+    HANDLE background;
+    const WCHAR *menu_name;
+    const WCHAR *class_name;
+} WNDCLASSW;
+
+typedef struct {
+    LONG left, top, right, bottom;
+} RECT;
+
+typedef struct {
+    UINT mask;
+    DWORD state;
+    DWORD state_mask;
+    WCHAR *text;
+    int text_max;
+    int image;
+    LPARAM param;
+} TCITEMW;
+
+IMPORT BOOL WINAPI InitCommonControlsEx(const DWORD *init);
+IMPORT unsigned short WINAPI RegisterClassW(const WNDCLASSW *wc);
+IMPORT HWND WINAPI CreateWindowExW(DWORD ex, const WCHAR *cls, const WCHAR *title, DWORD style, int x, int y, int w, int h, HWND parent, HANDLE menu, HANDLE instance, void *param);
+IMPORT LRESULT WINAPI SendMessageW(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
+IMPORT LRESULT WINAPI DefWindowProcW(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
+IMPORT LONG WINAPI GetWindowLongW(HWND hwnd, int index);
+IMPORT BOOL WINAPI IsWindowUnicode(HWND hwnd);
+IMPORT HANDLE WINAPI GetModuleHandleW(const WCHAR *name);
+IMPORT HANDLE WINAPI CreateFontW(int height, int width, int escapement, int orientation, int weight, DWORD italic, DWORD underline, DWORD strikeout, DWORD charset, DWORD out_precision, DWORD clip_precision, DWORD quality, DWORD pitch, const WCHAR *face);
+
+#define WS_CHILD 0x40000000u
+#define WS_POPUP 0x80000000u
+#define GWL_STYLE (-16)
+#define GWL_EXSTYLE (-20)
+#define WM_SETFONT 0x0030u
+#define TCM_GETITEMCOUNT 0x1304u
+#define TCM_GETITEMRECT 0x130Au
+#define TCM_SETCURSEL 0x130Cu
+#define TCM_ADJUSTRECT 0x1328u
+#define TCM_SETITEMSIZE 0x1329u
+#define TCM_SETPADDING 0x132Bu
+#define TCM_GETROWCOUNT 0x132Cu
+#define TCM_INSERTITEMW 0x133Eu
+#define TCIF_TEXT 1u
+#define MARK 1234u
+
+/* 作るときに Notepad++ が渡す様式: WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | TCS_OWNERDRAWFIXED | TCS_FOCUSNEVER。 */
+#define TAB_STYLE 0x4600A000u
+
+static int logging;
+
+static void number(const char *label, DWORD value) {
+    put(label);
+    put_hex(value);
+}
+
+static LRESULT __stdcall parent_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (logging) {
+        number("parent msg=", msg);
+        put("\r\n");
+    }
+    return DefWindowProcW(hwnd, msg, wparam, lparam);
+}
+
+static void rects(const char *label, HWND tab, int count) {
+    RECT r;
+    int i;
+    for (i = 0; i < count; i++) {
+        r.left = r.top = r.right = r.bottom = -1;
+        number(label, (DWORD)SendMessageW(tab, TCM_GETITEMRECT, (WPARAM)i, (LPARAM)&r));
+        number(" ", (DWORD)r.left);
+        number(",", (DWORD)r.top);
+        number(",", (DWORD)r.right);
+        number(",", (DWORD)r.bottom);
+        put("\r\n");
+    }
+    r.left = 0;
+    r.top = 0;
+    r.right = 200;
+    r.bottom = 100;
+    SendMessageW(tab, TCM_ADJUSTRECT, 0, (LPARAM)&r);
+    number("adjust ", (DWORD)r.left);
+    number(",", (DWORD)r.top);
+    number(",", (DWORD)r.right);
+    number(",", (DWORD)r.bottom);
+    put("\r\n");
+}
+
+void entry(void) {
+    static const WCHAR PARENT[] = {'S', 'a', 'k', 'e', 'O', 'w', 'n', 0};
+    static const WCHAR TAB[] = {'S', 'y', 's', 'T', 'a', 'b', 'C', 'o', 'n', 't', 'r', 'o', 'l', '3', '2', 0};
+    static const WCHAR EMPTY[] = {0};
+    static const WCHAR FACE[] = {'V', 'e', 'r', 'd', 'a', 'n', 'a', 0};
+    static WCHAR NAMES[3][12] = {{'n', 'e', 'w', ' ', '1', 0}, {'A', 'b', 0}, {'a', ' ', 'l', 'o', 'n', 'g', 'e', 'r', ' ', 'x', 0}};
+    static const DWORD INIT[2] = {8, 0x8};
+    WNDCLASSW wc = {0};
+    HWND parent, tab;
+    HANDLE font;
+    int i;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("tabown: start\r\n");
+    line("init", (DWORD)InitCommonControlsEx(INIT));
+    font = CreateFontW(-12, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, FACE);
+    wc.proc = parent_proc;
+    wc.instance = GetModuleHandleW(NULL);
+    wc.class_name = PARENT;
+    line("class", (DWORD)(RegisterClassW(&wc) != 0));
+    parent = CreateWindowExW(0, PARENT, EMPTY, WS_POPUP, 0, 0, 200, 100, NULL, NULL, wc.instance, NULL);
+    logging = 1;
+    tab = CreateWindowExW(0, TAB, EMPTY, TAB_STYLE, 0, 0, 200, 100, parent, NULL, wc.instance, NULL);
+    line("tab", (DWORD)(tab != NULL));
+    line("unicode", (DWORD)IsWindowUnicode(tab));
+    line("style", (DWORD)GetWindowLongW(tab, GWL_STYLE));
+    line("exstyle", (DWORD)GetWindowLongW(tab, GWL_EXSTYLE));
+    SendMessageW(tab, WM_SETFONT, (WPARAM)font, 0);
+    for (i = 0; i < 3; i++) {
+        TCITEMW item = {0};
+        item.mask = TCIF_TEXT;
+        item.text = NAMES[i];
+        line("insert", (DWORD)SendMessageW(tab, TCM_INSERTITEMW, (WPARAM)i, (LPARAM)&item));
+    }
+    line("count", (DWORD)SendMessageW(tab, TCM_GETITEMCOUNT, 0, 0));
+    line("rows", (DWORD)SendMessageW(tab, TCM_GETROWCOUNT, 0, 0));
+    rects("item", tab, 3);
+    line("setsize", (DWORD)SendMessageW(tab, TCM_SETITEMSIZE, 0, 25 << 16));
+    rects("sized", tab, 3);
+    line("setpadding", (DWORD)SendMessageW(tab, TCM_SETPADDING, 0, (12 << 16) | 9));
+    line("setsize2", (DWORD)SendMessageW(tab, TCM_SETITEMSIZE, 0, (25 << 16) | 60));
+    rects("padded", tab, 3);
+    line("select", (DWORD)SendMessageW(tab, TCM_SETCURSEL, 2, 0));
+    rects("chosen", tab, 3);
+    logging = 0;
+    put("tabown: end\r\n");
+    ExitProcess(42);
+}
