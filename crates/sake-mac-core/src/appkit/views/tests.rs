@@ -57,22 +57,28 @@ proptest! {
     }
 
     #[test]
-    fn a_radio_button_stays_on_and_a_group_is_refused(others in 0_u64..3, same in any::<bool>()) {
+    fn a_radio_button_turns_off_its_group(others in 0_u64..3, action in 0_u64..2, first in 0_u64..3) {
         let mut screen = Screen::default();
         screen.place(1, Kind::View);
-        for at in 2..=others.saturating_add(2) {
-            let action = if same { 8 } else { at };
+        let last = others.saturating_add(2);
+        for at in 2..=last {
             screen.place(at, Kind::Button { title: Vec::new(), wiring: Wiring { target: 9, action }, bezel: 0, toggle: Toggle::Two(false), look: Look::Radio });
             let added = screen.add(Child { parent: 1, child: at });
             prop_assert!(added);
         }
-        let grouped = same && others > 0;
-        for _ in 0..2 {
-            let clicked = screen.click(2);
-            prop_assert_eq!(clicked == Click::Grouped, grouped);
+        let chosen = first.min(others).saturating_add(2);
+        let done = screen.set_state(2, 1);
+        prop_assert!(done);
+        let clicked = screen.click(chosen);
+        prop_assert!(matches!(clicked, Click::Sends(_)));
+        for at in 2..=last {
+            let on = matches!(screen.views.get(&at).map(|view| &view.kind), Some(Kind::Button { toggle: Toggle::Two(true), .. }));
+            prop_assert_eq!(on, at == chosen || (action == 0 && at == 2));
         }
-        let on = matches!(screen.views.get(&2).map(|view| &view.kind), Some(Kind::Button { toggle: Toggle::Two(true), .. }));
-        prop_assert_eq!(on, !grouped);
+        let restyled = screen.restyle(chosen, Look::Push);
+        prop_assert!(!restyled);
+        let allowed = screen.allow_mixed(chosen, true);
+        prop_assert!(allowed);
     }
 
     #[test]

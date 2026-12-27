@@ -93,6 +93,8 @@ pub enum Shown {
         /// 時刻。
         times: Times,
     },
+    /// どの名前も持たない、番号を共にする節 (Linux の anon_inode)。数を数える口が指す。
+    Anonymous,
     /// 外の口。番号は OS の層が付けたもの。
     Outside(u32),
     /// ソケット。

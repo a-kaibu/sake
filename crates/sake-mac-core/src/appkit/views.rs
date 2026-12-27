@@ -2,6 +2,7 @@
 //!
 //! 作ったばかりの値は macOS 26 の記録 (`guest/mac/golden/appkit.stdout`)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use sake_scene::Check;
 
@@ -219,8 +220,6 @@ impl Caret {
 pub enum Click {
     /// ボタンでない。
     NotButton,
-    /// 組のあるラジオボタン (ほかを消す動きは測っていない)。
-    Grouped,
     /// 押せて、これを送る。
     Sends(Sends),
 }
@@ -256,8 +255,6 @@ pub enum Refused {
     NotEditable,
     /// 相手の無い動作が応答の連なりを辿る形は測っていない。
     Chain,
-    /// 組のあるラジオボタンを押す形は測っていない。
-    Radio,
 }
 
 /// 押したときに送る相手の番地。
@@ -397,31 +394,85 @@ impl Screen {
         }
     }
 
-    /// ボタン `at` を押し、状態を切り替えて、送るものを答える。組のあるラジオボタンは状態を変えない。
+    /// `at` のボタンを押す (`performClick:`)。ラジオボタンは印が付き、同じ組のほかが消える。
     ///
     /// # 契約
-    /// - 後: 状態は押すたびに入れ替わる (`guest/mac/golden/applications.stdout`) @test(sake-mac-core appkit::views::tests::each_click_flips_a_button)
+    /// - 後: ボタンなら送るもの @test(sake-mac-core appkit::views::tests::a_radio_button_turns_off_its_group)
     pub fn click(&mut self, at: u64) -> Click {
-        if self.grouped(at) {
-            return Click::Grouped;
+        let Some((look, toggle, wiring)) = self.button(at) else { return Click::NotButton };
+        let next = if look == Look::Radio { toggle.set(1) } else { toggle.clicked() };
+        self.turn(at, next);
+        Click::Sends(wiring.sends())
+    }
+
+    /// `at` のボタンの `setState:`。ボタンでなければ `false`。
+    ///
+    /// # 契約
+    /// - 後: 印の付いたラジオボタンは、同じ組のほかを消す @test(sake-mac-core appkit::views::tests::a_radio_button_turns_off_its_group)
+    pub fn set_state(&mut self, at: u64, value: i64) -> bool {
+        let Some((_, toggle, _)) = self.button(at) else { return false };
+        self.turn(at, toggle.set(value));
+        true
+    }
+
+    /// `at` のボタンの `setAllowsMixedState:`。組に印の残るラジオボタンが混在をやめて印が付く形は測っていないので `false`。
+    ///
+    /// # 契約
+    /// - 拒む: ボタンでないものと、測っていない形は `false` @test(sake-mac-core appkit::views::tests::a_radio_button_turns_off_its_group)
+    pub fn allow_mixed(&mut self, at: u64, allowed: bool) -> bool {
+        let Some((look, toggle, _)) = self.button(at) else { return false };
+        let next = toggle.with_mixed(allowed);
+        let turned_on = look == Look::Radio && toggle.value() != 1 && next.value() == 1;
+        let others = self.group(at).into_iter().any(|other| self.button(other).is_some_and(|(_, toggle, _)| toggle.value() != 0));
+        if turned_on && others {
+            return false;
         }
+        self.turn(at, next);
+        true
+    }
+
+    /// `at` のボタンの `setButtonType:`。ラジオボタンをほかの種類にした後の組は測っていないので `false`。
+    ///
+    /// # 契約
+    /// - 拒む: ボタンでないものと、ラジオボタンをほかの種類にするのは `false` @test(sake-mac-core appkit::views::tests::a_radio_button_turns_off_its_group)
+    pub fn restyle(&mut self, at: u64, next: Look) -> bool {
         match self.views.get_mut(&at).map(|view| &mut view.kind) {
-            Some(Kind::Button { wiring, toggle, look, .. }) => {
-                *toggle = if *look == Look::Radio { toggle.set(1) } else { toggle.clicked() };
-                Click::Sends(wiring.sends())
+            Some(Kind::Button { look, .. }) if *look != Look::Radio || next == Look::Radio => {
+                *look = next;
+                true
             }
-            Some(Kind::View | Kind::Field { .. }) | None => Click::NotButton,
+            Some(Kind::Button { .. } | Kind::View | Kind::Field { .. }) | None => false,
         }
     }
 
-    /// `at` が、同じ上の部品の下に同じ動作のほかのラジオボタンがあるラジオボタンか。
-    fn grouped(&self, at: u64) -> bool {
-        let radio = |found: u64| match self.views.get(&found).map(|view| &view.kind) {
-            Some(Kind::Button { wiring, look: Look::Radio, .. }) => Some(wiring.action),
-            Some(Kind::Button { .. } | Kind::View | Kind::Field { .. }) | None => None,
-        };
-        let siblings = self.views.get(&at).and_then(|view| view.parent).and_then(|parent| self.views.get(&parent));
-        radio(at).is_some_and(|action| siblings.is_some_and(|parent| parent.subviews.iter().any(|&other| other != at && radio(other) == Some(action))))
+    /// ボタン `at` の見た目と状態と配線。
+    fn button(&self, at: u64) -> Option<(Look, Toggle, Wiring)> {
+        match self.views.get(&at).map(|view| &view.kind) {
+            Some(Kind::Button { look, toggle, wiring, .. }) => Some((*look, *toggle, *wiring)),
+            Some(Kind::View | Kind::Field { .. }) | None => None,
+        }
+    }
+
+    /// `at` の組のほか: 同じ上の部品の下の、同じ動作のラジオボタン。動作の無いボタンは組にならない。
+    fn group(&self, at: u64) -> Vec<u64> {
+        let action = |found: u64| self.button(found).filter(|(look, _, wiring)| *look == Look::Radio && wiring.action != 0).map(|(_, _, wiring)| wiring.action);
+        let Some(own) = action(at) else { return Vec::new() };
+        let parent = self.views.get(&at).and_then(|view| view.parent).and_then(|parent| self.views.get(&parent));
+        parent.map(|parent| parent.subviews.iter().copied().filter(|&other| other != at && action(other) == Some(own)).collect()).absent_default(Absent::NotFound)
+    }
+
+    /// ボタン `at` を `next` にする。ラジオボタンに印が付いたときは、組のほかを消す。
+    fn turn(&mut self, at: u64, next: Toggle) {
+        let Some((look, last, _)) = self.button(at) else { return };
+        let others = if look == Look::Radio && last.value() != 1 && next.value() == 1 { self.group(at) } else { Vec::new() };
+        for (found, value) in others.into_iter().map(|other| (other, Some(0))).chain([(at, None)]) {
+            if let Some(Kind::Button { toggle, .. }) = self.views.get_mut(&found).map(|view| &mut view.kind) {
+                *toggle = match value {
+                    Some(value) => toggle.set(value),
+                    None => next,
+                };
+            }
+        }
     }
 
     /// 番号 `serial` の部品を名指しで押す。
@@ -436,7 +487,6 @@ impl Screen {
             Click::Sends(Sends::To(target, action)) => return Ok(Pressed::Send { target, action, sender: at }),
             Click::Sends(Sends::Nothing) => return Ok(Pressed::Nothing),
             Click::Sends(Sends::Chain) => return Err(Refused::Chain),
-            Click::Grouped => return Err(Refused::Radio),
             Click::NotButton => {}
         }
         match self.views.get(&at).map(|view| &view.kind) {

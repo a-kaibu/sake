@@ -21,13 +21,14 @@ use sake::win::error::WinError;
 use sake::win::Reply;
 
 /// アイコンの関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 7] = [
     row!(User32, "LoadIconA", load_icon_a, crate::frame::FirstUse::BOTH),
     row!(User32, "LoadIconW", portable load_icon_w, crate::frame::FirstUse::CALLED),
     row!(User32, "LoadCursorA", load_cursor_a, crate::frame::FirstUse::BOTH),
     row!(User32, "LoadCursorW", portable load_cursor_w, crate::frame::FirstUse::CALLED),
     row!(User32, "CreateIcon", portable create_icon, crate::frame::FirstUse::CALLED),
     row!(User32, "DestroyIcon", portable destroy_icon, crate::frame::FirstUse::CALLED),
+    row!(User32, "CopyIcon", portable copy_icon, crate::frame::FirstUse::CALLED),
 ];
 
 /// LoadIconA・LoadCursorA(NULL, 番号) の測った結果。
@@ -286,7 +287,7 @@ pub(super) fn copied(user: &User, source: Hcursor) -> Result<Copied, User32Case>
         Standing::Stock => Copied::Made(Some(WinError::INVALID_HANDLE)),
         Standing::Loaded => Copied::Made(Some(WinError::SUCCESS)),
         Standing::Created if matches!(user.cursors.picture(source), Some(super::picture::Picture::Resource(..))) => Copied::Made(Some(WinError::INVALID_HANDLE)),
-        Standing::Created if matches!(user.cursors.picture(source), Some(super::picture::Picture::Indirect(_))) => return Err(User32Case::UnmeasuredIconPicture),
+        Standing::Created if matches!(user.cursors.picture(source), Some(super::picture::Picture::Indirect(_) | super::picture::Picture::Stock(_))) => return Err(User32Case::UnmeasuredIconPicture),
         Standing::Created => Copied::Made(None),
         Standing::Made | Standing::Cursor | Standing::Nothing => Copied::Nothing,
         Standing::Held => return Err(User32Case::DestroyedClassIcon),
@@ -404,6 +405,25 @@ fn destroy_icon(ctx: &mut Ctx<'_, '_, User>, (icon,): (Hicon,)) -> Result<Reply,
         }
         Standing::Made | Standing::Cursor => Err(unsupported(API, User32Case::NotSharedIcon)),
     }
+}
+
+/// `CopyIcon(icon)`。
+///
+/// # 契約
+/// - 拒む: LoadIcon の資源のアイコン・カーソル・クラスが使ううちに壊したアイコン (写しを Windows で測っていない) と、ハンドルが尽きれば `Unsupported`
+/// - 後: CreateIcon と標準のアイコンは、DestroyIcon で壊せる新しいハンドルの写し。アイコンでない値は 0 と ERROR_INVALID_CURSOR_HANDLE @test(sake::guests drawicon::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hicon,)) -> Result<Reply, End>)]
+fn copy_icon(ctx: &mut Ctx<'_, '_, User>, (icon,): (Hicon,)) -> Result<Reply, End> {
+    const API: &str = "CopyIcon";
+    let handle = Hcursor(icon.0);
+    let picture = match standing(ctx.dll(), handle) {
+        Standing::Created => ctx.dll().cursors.picture(handle).cloned().ok_or(sake::win::state("作ったアイコンが表に無い"))?,
+        Standing::Stock => super::picture::Picture::Stock(handle),
+        Standing::Nothing => return ctx.fail(WinError::INVALID_CURSOR_HANDLE, 0),
+        Standing::Loaded | Standing::Held | Standing::Made | Standing::Cursor => return Err(unsupported(API, User32Case::UnmeasuredIconPicture)),
+    };
+    let copy = ctx.dll_mut().cursors.create_icon(picture).ok_or(unsupported(API, User32Case::CursorHandlesExhausted))?;
+    Ok(Reply::Return(copy.0))
 }
 
 /// 始めの今のカーソルは共有のハンドルと重ならない。

@@ -749,7 +749,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             Call::ReadVector => self.read_vector(first32, second, third),
             Call::Write => self.write(first32, &[(second, third)]),
-            Call::WriteVector => self.pieces(first32, second, third).and_then(|pieces| self.write(first32, &pieces)),
+            Call::WriteVector => self.write_vector(first32, second, third),
             Call::Break => self.memory.set_break(first).map_err(Failure::End),
             Call::Map => self.map_memory(FileMap { at: first, len: second, bits: third32, flags: fourth32, descriptor: fifth32, offset: sixth.saturating_mul(u64::from(sake_mem::guest::PAGE)) }),
             Call::MapBytes => {
