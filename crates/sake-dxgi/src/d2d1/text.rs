@@ -9,7 +9,7 @@
 //! 尋ね終えるまでの残りは続き ([`Step`]) に持つので、どこで保存しても続きから動く。
 
 use sake_d2d1_core::places::{Bearing, Cell, Opacity, Pen, Table, in_bytes, pair_words, right_to_left};
-use sake_d2d1_core::cleartype::{Mode, Order, Rendering, Shading, Weights, sampled_level, strengthened};
+use sake_d2d1_core::cleartype::{Counts, Mode, Order, Rendering, Shading, Strength, Weights, sampled_level};
 use sake_num::{Absent, OrAbsent as _};
 use sake_dwrite_core::gdi::{self, Hinting, Letter};
 use sake_d2d1_core::text::{Advanced, Grid, bitmapped, designed, file_name, origins, pens, placed, runs, same_name};
@@ -553,7 +553,7 @@ fn hard(set: &Set<'_>, run: &Run) -> Result<Vec<[i32; 4]>, End> {
 #[derive(Clone, Copy, Debug)]
 enum Smoothing {
     /// 三色ごとの濃さ。中間の ClearType の強さがあれば行ごとに混ぜる。
-    ClearType(Option<Real>),
+    ClearType(Option<Strength>),
     /// 字の色 (赤・緑・青、0 から 1) を持つ、一つの濃さ。
     Gray([Real; 3]),
 }
@@ -579,7 +579,7 @@ fn lit(set: &Set<'_>, run: &Run, smoothing: Smoothing) -> Result<Vec<([i64; 2], 
             let (corner, [right, down]) = grid.sample(at);
             let offset = sake_font::cleartype::Offset { right: i64::from(right), down: i64::from(down) };
             let image = match smoothing {
-                Smoothing::ClearType(Some(strength)) => toned_coverage(&contours, face.upm, Dropout::Off, ppem, offset, |counts| strengthened(counts, strength)),
+                Smoothing::ClearType(Some(strength)) => toned_coverage(&contours, face.upm, Dropout::Off, ppem, offset, |[red, green, blue]| strength.mix(Counts { red, green, blue })),
                 Smoothing::ClearType(None) | Smoothing::Gray(_) => coverage(&contours, face.upm, Dropout::Off, ppem, offset),
             };
             let image = image.ok_or(unmeasured())?;

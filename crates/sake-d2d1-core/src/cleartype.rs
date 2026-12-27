@@ -93,21 +93,39 @@ pub fn sampled_level(count: u8) -> u8 {
     byte((i32::from(count.min(16)).saturating_mul(255).saturating_add(8)) >> 4)
 }
 
-/// 中間の ClearType の強さ `strength` の、一つの行の三色の窓の灯りの数 (0 から 6) の 0 から 255 の濃さ。
-///
-/// 赤と青は、その色の窓の数 a と緑の窓の数 g を a × t + g × (1 - t) に単精度で混ぜ、緑は g のまま、それぞれ 42.5 倍して丸める。
-/// 規則は kikizake の実機の観察 (tests/d2d-cleartype.md) で、CI の Windows の画素 (guest/d2dlevelmid.golden) と合う。
-///
-/// # 契約
-/// - 後: 上の規則の濃さ。緑の数だけが灯る赤と青は緑と同じに近づき、強さ 1 では各色の数の 42.5 倍 @test(sake-d2d1-core cleartype::tests) @test(sake::guests d2dlevelmid::the_default_host_matches_windows)
-#[must_use]
-pub fn strengthened([red, green, blue]: [u32; 3], strength: Real) -> [u32; 3] {
-    let real = |count: u32| Real::from_int(count.min(6).cast_signed());
-    let rest = Real::ONE - strength;
-    let byte = |value: Real| rounded(value * Real::of(42.5)).unsigned_abs();
-    let middle = real(green);
-    let side = |count: u32| byte(real(count) * strength + middle * rest);
-    [side(red), byte(middle), side(blue)]
+/// 一つの行の一つの画素の、三色の窓の灯りの数 (0 から 6)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Counts {
+    /// 赤の窓。
+    pub red: u32,
+    /// 緑の窓。
+    pub green: u32,
+    /// 青の窓。
+    pub blue: u32,
+}
+
+/// 0 と 1 の間の ClearType の強さ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Strength(Real);
+
+impl Strength {
+    /// 一つの行の窓の灯りの数 `counts` の、赤・緑・青の 0 から 255 の濃さ。
+    ///
+    /// 赤と青は、その色の窓の数 a と緑の窓の数 g を a × t + g × (1 - t) に単精度で混ぜ、緑は g のまま、それぞれ 42.5 倍して丸める。
+    /// 規則は kikizake の実機の観察 (tests/d2d-cleartype.md) で、CI の Windows の画素 (guest/d2dlevelmid.golden) と合う。
+    ///
+    /// # 契約
+    /// - 後: 上の規則の濃さ @test(sake-d2d1-core cleartype::tests) @test(sake::guests d2dlevelmid::the_default_host_matches_windows)
+    #[must_use]
+    pub fn mix(self, Counts { red, green, blue }: Counts) -> [u32; 3] {
+        let Strength(strength) = self;
+        let real = |count: u32| Real::from_int(count.min(6).cast_signed());
+        let rest = Real::ONE - strength;
+        let byte = |value: Real| rounded(value * Real::of(42.5)).unsigned_abs();
+        let middle = real(green);
+        let side = |count: u32| byte(real(count) * strength + middle * rest);
+        [side(red), byte(middle), side(blue)]
+    }
 }
 
 /// ちょうど半分は偶数の方へ丸めた数。
@@ -283,8 +301,8 @@ pub struct Rendering {
     pub order: Order,
     /// 描画の方法。
     pub mode: Mode,
-    /// 0 と 1 の間の ClearType の強さ (行ごとの濃さを [`strengthened`] で混ぜる)。
-    pub strength: Option<Real>,
+    /// 0 と 1 の間の ClearType の強さ (行ごとの濃さを [`Strength::mix`] で混ぜる)。
+    pub strength: Option<Strength>,
 }
 
 impl Rendering {
@@ -308,7 +326,7 @@ impl Rendering {
                     2 => Order::Bgr,
                     _ => Order::Rgb,
                 };
-                let strength = (!level.is_zero() && !level.equals(Real::ONE)).then_some(level);
+                let strength = (!level.is_zero() && !level.equals(Real::ONE)).then_some(Strength(level));
                 let mode = match mode {
                     0 => Mode::Default,
                     1..=4 => Mode::Hinted,

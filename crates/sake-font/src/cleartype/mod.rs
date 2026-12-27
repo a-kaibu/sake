@@ -99,7 +99,7 @@ pub struct Offset {
 /// - 後: 上の 1、2 の手順の標本の像の、画素ごとの三色の 0 から 255 の濃さ。灯りの無い輪郭は空の像 @test(the_alphas_match_the_measured_texture)
 #[must_use]
 pub fn coverage(contours: &[Vec<OutlinePoint>], upm: u16, dropout: Dropout, ppem: u32, offset: Offset) -> Option<Image> {
-    Some(sampled(contours, upm, dropout, ppem, offset)?.map_or_default(|samples| samples.alphas()))
+    Some(Samples::of(&spans(contours, upm, dropout, ppem, offset)?, 0).map_or_default(|samples| samples.alphas()))
 }
 
 /// [`coverage`] の、行ごとの三色の窓の数を `tone` で直す版 (中間の ClearType の強さ)。
@@ -109,11 +109,11 @@ pub fn coverage(contours: &[Vec<OutlinePoint>], upm: u16, dropout: Dropout, ppem
 /// - 後: [`bits::Samples::toned`] の濃さ。灯りの無い輪郭は空の像 @test(sake::guests d2dlevelmid::the_default_host_matches_windows)
 #[must_use]
 pub fn toned_coverage<F: Fn([u32; 3]) -> [u32; 3]>(contours: &[Vec<OutlinePoint>], upm: u16, dropout: Dropout, ppem: u32, offset: Offset, tone: F) -> Option<Image> {
-    Some(sampled(contours, upm, dropout, ppem, offset)?.map_or_default(|samples| samples.toned(tone)))
+    Some(Samples::of(&spans(contours, upm, dropout, ppem, offset)?, 0).map_or_default(|samples| samples.toned(tone)))
 }
 
-/// [`coverage`] の標本の像。灯りが無ければ中身が `None`。
-fn sampled(contours: &[Vec<OutlinePoint>], upm: u16, dropout: Dropout, ppem: u32, Offset { right, down }: Offset) -> Option<Option<Samples>> {
+/// [`coverage`] の、行ごとの灯りの範囲。
+fn spans(contours: &[Vec<OutlinePoint>], upm: u16, dropout: Dropout, ppem: u32, Offset { right, down }: Offset) -> Option<Vec<(i64, Vec<scan::Span>)>> {
     let mut scan = Scan::rounding(Midpoint::Downward);
     for contour in contours {
         let place = |point: &OutlinePoint| Point {
@@ -123,7 +123,7 @@ fn sampled(contours: &[Vec<OutlinePoint>], upm: u16, dropout: Dropout, ppem: u32
         };
         scan.contour(&contour.iter().map(place).collect::<Vec<Point>>())?;
     }
-    Some(Samples::of(&scan.spans(dropout)?, 0))
+    scan.spans(dropout)
 }
 
 /// 灰色の滑らかさの一画素の標本の横と縦の数。
