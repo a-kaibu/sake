@@ -34,7 +34,7 @@ fn rgba(level: &Level) -> Vec<u8> {
 
 /// 揃っていないテクスチャと、束ねの無い単位の値 (黒で不透明)。
 fn black() -> Picture {
-    let sampler = Sampler { blends: [false; 3], reach: [Reach::Clamp; 2], bias: 0.0, range: [0.0; 2], border: [0.0; 4] };
+    let sampler = Sampler { blends: [false; 3], reach: [Reach::Clamp; 2], bias: 0.0, range: [0.0; 2], border: [0.0; 4], anisotropy: 1 };
     Picture::new(vec![0, 0, 0, u8::MAX], Size { width: 1, height: 1 }, sampler)
 }
 
@@ -51,7 +51,7 @@ fn sampler(params: &Params) -> Option<Sampler> {
         Wrap::Clamp => (!grow).then_some(Reach::Clamp),
     };
     let [across, up] = params.wrap;
-    Some(Sampler { blends: [grow, grow, false], reach: [reach(across)?, reach(up)?], bias: 0.0, range: [0.0; 2], border: [0.0; 4] })
+    Some(Sampler { blends: [grow, grow, false], reach: [reach(across)?, reach(up)?], bias: 0.0, range: [0.0; 2], border: [0.0; 4], anisotropy: 1 })
 }
 
 impl Context {
