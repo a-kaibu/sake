@@ -4,7 +4,7 @@ use crate::mapping::Mapped as _;
 use sake_raster::geom::{Point, Size};
 use sake::guest::Va;
 use sake::win::args::{Span, Coord, Extent, Hdc, Number, RasterOp};
-use super::blit::{ScaledBlit, paint_scaled};
+use super::blit::paint_scaled;
 use super::pixel::{Mix, Placing};
 use sake_gdi32_core::blt::Conversion;
 use super::rows::replace;
@@ -98,8 +98,8 @@ pub fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, xs,
         return Ok(Reply::Return(success));
     }
     let stretch = Stretch { source: Size { width: sw, height: sh }, target: Size { width: dw, height: dh }, origin: sake_geom::Point { x: dx, y: dy }, mode };
-    let job = ScaledBlit { api: API, target: &target, area, pat: &pat, pixels: &pixels, source: source.layout.depth(), stretch, code };
-    paint_scaled(ctx, &job)?;
+    let job = sake_gdi32_core::blt::Scaled { pixels: &pixels, stretch, source: source.layout.depth(), code };
+    paint_scaled(ctx, API, &target, (area, &pat), job)?;
     Ok(Reply::Return(success))
 }
 

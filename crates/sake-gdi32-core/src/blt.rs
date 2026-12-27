@@ -5,6 +5,8 @@ mod gradient;
 #[cfg(kani)]
 mod proofs;
 mod replace;
+mod scaled;
+mod shaped;
 mod source;
 #[cfg(test)]
 mod tests;
@@ -12,6 +14,8 @@ mod tests;
 pub use conversion::Conversion;
 pub use gradient::{Figures, Gradient};
 pub use replace::{replace, replace_color_device};
+pub use scaled::Scaled;
+pub use shaped::{Masked, parallelogram};
 pub use source::{mix_of, source_pixels};
 
 use sake_core::end::Broken;

@@ -203,3 +203,5 @@ proptest! {
         prop_assert_eq!(after.first().copied(), Some(rgb(0x00FF_0000)));
     }
 }
+
+mod shaped;
