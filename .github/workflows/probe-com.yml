@@ -1,0 +1,47 @@
+name: probe-com
+on:
+  push:
+    branches: [claude/project-thread-7t22ef]
+    paths: ['.github/workflows/probe-com.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: winaddr
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > winaddr.exe
+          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
+          B64
+          set +e
+          timeout 60 ./winaddr.exe < /dev/null > winaddr.txt
+          echo "exit=$?"
+          sha256sum winaddr.txt
+          echo BEGIN-winaddr
+          gzip -9c winaddr.txt | base64 -w 4000
+          echo END-winaddr
