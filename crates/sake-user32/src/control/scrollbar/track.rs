@@ -104,7 +104,7 @@ pub(super) fn down(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, lparam: u32) -> Resu
         return seq::run(ctx, thread, steps, Done::Value(0));
     }
     let due = first_repeat(ctx.now());
-    keep(ctx.dll_mut(), hwnd, Held { press: Some(Press { part, grab, track: pos, over: true, at: pt, due }), ..held })?;
+    keep(ctx.dll_mut(), hwnd, Held { press: Some(Press { part, real: pressed, grab, track: pos, over: true, at: pt, due }), ..held })?;
     ctx.dll_mut().desktop.capture = Some(hwnd);
     // 押している間はキャレットを隠す。フォーカスをこれから得る棒は WM_SETFOCUS で隠す。
     super::super::caret::hide(ctx, hwnd)?;
@@ -155,12 +155,14 @@ fn end_press(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, held: Held) -> Result<(), 
 
 /// ボタンが離れた: 押した形を戻し、知らせを終える。
 fn release(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (shape, held): (Shape, Held), press: Press) -> Result<Reply, End> {
-    end_press(ctx, hwnd, held)?;
+    // 押した形を戻すのは、実際に押したボタンを離したときだけ。
+    let left = if press.over { held.left.released(press.part, press.real) } else { held.left };
+    end_press(ctx, hwnd, Held { left, ..held })?;
     let mut steps = Vec::new();
     if press.part == Part::Thumb {
         steps.push(tell(ctx.dll(), hwnd, shape.vertical, (POSITION, press.track))?);
         steps.extend(paint_steps(ctx, hwnd, false)?);
-    } else if press.over {
+    } else if press.over && press.real {
         redraw_part(ctx, hwnd, (shape, held), (press.part, false))?;
     }
     steps.push(tell(ctx.dll(), hwnd, shape.vertical, (END, held.range.pos))?);

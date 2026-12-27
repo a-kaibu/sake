@@ -117,11 +117,12 @@ fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, brush: u32) -> Result
         Some(_) | None => held.range,
     };
     let mut commands = ops(fills(shape, range, disabled), Hgdi(brush));
-    // 押している間の描き直しは、押した形を重ねる。
-    if let Some(press) = held.press.filter(|press| press.over && press.part != sake_user32_core::scrollctl::Part::Thumb) {
-        match pressed_page(shape, range, press.part) {
+    // 押している間の描き直しと、押した形が残っている部分は、押した形を重ねる。
+    let pressing = held.press.filter(|press| press.over && press.part != sake_user32_core::scrollctl::Part::Thumb).map(|press| press.part);
+    for part in held.left.parts().chain(pressing) {
+        match pressed_page(shape, range, part) {
             Some(Rect { left, top, right, bottom }) => commands.push(Op::Invert(Area { left: i64::from(left), top: i64::from(top), right: i64::from(right), bottom: i64::from(bottom) })),
-            None => commands.extend(ops(pressed_arrow(shape, press.part), Hgdi(brush))),
+            None => commands.extend(ops(pressed_arrow(shape, part), Hgdi(brush))),
         }
     }
     needs::draw_look(ctx, dc, &commands)?;
@@ -148,6 +149,10 @@ fn paint_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool) -> Result<
         return Ok(Vec::new());
     }
     let Some(Family::Child { parent, .. }) = ctx.dll().window(hwnd.0).map(|window| window.family) else { return Err(state("子でない ScrollBar")) };
+    // `update` は WM_PAINT の描き直し。
+    if let Some((_, held)) = bar(ctx.dll(), hwnd) {
+        keep(ctx.dll_mut(), hwnd, Held { left: held.left.redrawn(update), ..held })?;
+    }
     let dc = super::paint::control_dc(ctx, hwnd, update)?;
     let ask = Send { hwnd: parent, message: WM_CTLCOLORSCROLLBAR, wparam: Param::Value(dc.0), lparam: Param::Value(hwnd.0), check: Check::Colored { hwnd, dc } };
     Ok(vec![Step::Send(ask), Step::Derived { hwnd, dc, stage: crate::derived::paint::Stage::Shown }])

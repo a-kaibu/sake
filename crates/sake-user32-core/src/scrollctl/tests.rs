@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 use sake_geom::{Point, Rect, Size};
 
+use super::press::Left;
 use super::glyph::{self, Toward};
 use super::{Part, Shape, Span, dragged, caret, dragged_to, fills, grab, gray, hit, pressed_arrow, pressed_page, resting_arrow, thumb};
 use super::press::{END, POSITION, code, first_repeat, next_repeat, word};
@@ -127,6 +128,15 @@ proptest! {
             prop_assert!(pixel.left >= area.left && pixel.right <= area.right && pixel.top >= area.top && pixel.bottom <= area.bottom);
             prop_assert_eq!((pixel.left ^ pixel.top) & 1, 1);
         }
+    }
+
+    #[test]
+    fn only_a_posted_release_leaves_the_pressed_look(part in parts(), real in any::<bool>(), whole in any::<bool>()) {
+        let left = Left::default().released(part, real);
+        prop_assert_eq!(left.parts().collect::<Vec<_>>(), if real || part == Part::Thumb { Vec::new() } else { vec![part] });
+        prop_assert_eq!(left.redrawn(true), Left::default());
+        let kept = left.redrawn(whole);
+        prop_assert!(whole || kept.less == left.less && kept.more == left.more && kept.page.is_none());
     }
 }
 
