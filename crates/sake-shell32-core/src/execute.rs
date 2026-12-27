@@ -7,6 +7,8 @@
 
 use std::fmt::Write as _;
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// 受ける拡張子。
 const EXE: &str = ".exe";
 
@@ -76,10 +78,7 @@ pub fn verb_of(verb: Option<&[u16]>) -> Option<Verb> {
 #[must_use]
 pub fn program_of(file: &[u16]) -> Option<Program> {
     let quote = unit(b'"');
-    let text = match file {
-        [first, inner @ .., last] if *first == quote && *last == quote => inner,
-        _ => file,
-    };
+    let text = file.strip_prefix(&[quote]).and_then(|inner| inner.strip_suffix(&[quote])).absent(Absent::NotFound, file);
     let slash = unit(b'\\');
     let refused = [quote, unit(b'/'), unit(b'*'), unit(b'?')];
     if text.iter().any(|found| refused.contains(found)) {
