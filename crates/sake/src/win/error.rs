@@ -303,6 +303,8 @@ impl WinError {
 
     /// ERROR_INVALID_USER_BUFFER (カーネルが中身を読めなかったバッファ)
     const INVALID_USER_BUFFER: WinError = WinError(1784);
+    /// wtsapi32 が NULL の出力先を拒む値 (guest/wtsquery.golden。メモリに触れて失敗したのではない)
+    pub const WTS_NULL_OUT: WinError = WinError::INVALID_USER_BUFFER;
     /// CryptStringToBinaryW が CRYPT_STRING_ANY の文字列をバイトのまま写すのを断る値 (メモリに触れて失敗したのではない。
     /// guest/cryptdec.golden)。番地に触れられなかった関数は [`WinError::of_buffer`] を使う
     pub const RAW_WIDE_REFUSED: WinError = WinError::INVALID_USER_BUFFER;
