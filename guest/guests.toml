@@ -12979,6 +12979,48 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "flashex"
+about = "`guest/flashex.c`。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "drawsize"
+about = "`guest/drawsize.c`。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "showcmds"
+about = "`guest/showcmds.c`。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "copyrest"
+about = "`guest/copyrest.c`。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "flashex2"
+about = "FlashWindowEx の旗 7・12〜15・0x10 と回数の組"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "flashmore"
+about = "FlashWindowEx の誤った引数、点滅の途中の呼び直し・活性替え・前面の出入り、別のスレッドのウィンドウ"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "flashoff"
+about = "FlashWindow(FALSE) と FlashWindowEx を混ぜた呼び出しと、FLASHW_TIMER の無い FLASHW_TIMERNOFG"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "drawicon"
 about = "DrawIcon と CopyIcon のゲスト (`guest/drawicon.c`)。"
 golden = true
