@@ -1,4 +1,4 @@
-use super::paint::{Draw, Room};
+use super::paint::{Draw, Room, Shade, ground};
 use super::{LIMIT, Letters, Part, Status, grip, height, measured, placing, seat};
 use sake_geom::{Rect, Size};
 
@@ -126,5 +126,16 @@ proptest::proptest! {
                 }
             }
         }
+    }
+}
+
+proptest::proptest! {
+    /// 地はまず帯の全体を面の色で塗り、版 6 だけが上の端の行に線を足す。
+    #[test]
+    fn the_ground_covers_the_bar(width in 0i32..900, tall in 0i32..100, version6 in proptest::bool::ANY) {
+        let whole = Rect { left: 0, top: 0, right: width, bottom: tall };
+        let draws = ground(Size { width, height: tall }, version6);
+        proptest::prop_assert_eq!(draws.first(), Some(&Draw::Fill(whole, Shade::Face)));
+        proptest::prop_assert_eq!(draws.len(), if version6 { 2 } else { 1 });
     }
 }

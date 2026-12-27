@@ -5477,6 +5477,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "statusshow"
+about = "コモンコントロール版 5.82 の画面に出した状態の帯のゲスト (`guest/statusshow.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "statusshow6"
+about = "コモンコントロール版 6 の画面に出した状態の帯のゲスト (`guest/statusshow6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "statusbar"
 about = "コモンコントロール版 5.82 の状態の帯のゲスト (`guest/statusbar.c`、7-Zip File Manager)。"
 golden = true
