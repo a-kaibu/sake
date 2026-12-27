@@ -12,8 +12,12 @@ use sake_mpeg1::{Audio, Broken, Channels, Elementary, Frame, Rate, Size, Streams
 
 use crate::wave::pcm::{Pcm, WaveFormat};
 
+use self::query::TimeFormat;
+
 /// 一秒のナノ秒。
 const NANOS: u64 = 1_000_000_000;
+/// 一ミリ秒のナノ秒。
+const MILLI: u64 = 1_000_000;
 /// 見せる時刻の一秒の数 (90 kHz)。
 const TICKS: u32 = 90_000;
 /// 一つの標本のビット。
@@ -66,8 +70,15 @@ impl Pictures {
     /// # 契約
     /// - 後: 始まりに、見せた絵の数の間を足した時刻。全ての絵を見せた後なら映像の終わり @test(a_movie_shows_every_picture_and_plays_every_sample)
     fn due(&self) -> u64 {
-        let seconds = u64::from(self.shown).saturating_mul(u64::from(self.rate.seconds));
-        self.start.saturating_add(span(seconds, self.rate.frames))
+        self.start.saturating_add(self.span(self.shown))
+    }
+
+    /// `count` 枚を見せる時間。
+    ///
+    /// # 契約
+    /// - 後: 絵の間の `count` 倍のナノ秒 @test(a_movie_shows_every_picture_and_plays_every_sample)
+    fn span(&self, count: u32) -> u64 {
+        span(u64::from(count).saturating_mul(u64::from(self.rate.seconds)), self.rate.frames)
     }
 
     /// 時刻 `at` までに替わる絵の、最後の一枚。
@@ -200,6 +211,8 @@ pub struct Movie {
     size: Size,
     /// 映像の絵の数。
     frames: u32,
+    /// 最後の絵が出る時刻と音の終わりの、遅い方 (ミリ秒の単位の長さの元)。
+    last: u64,
     pictures: Pictures,
     sounds: Option<Sounds>,
 }
@@ -219,8 +232,11 @@ impl Movie {
         let start = |ticks: Option<u64>| span(ticks.absent(Absent::NotFound, first).saturating_sub(first), TICKS);
         let frames = picture_count(&video.data);
         let pictures = Pictures::open(video, start(starts.0))?;
+        let heard = streams.audio.as_ref().and_then(|audio| audio.sounded);
+        let heard = heard.map(sake_mpeg1::Ticks::count).map(|ticks| span(ticks.saturating_sub(first), TICKS)).absent(Absent::NotFound, 0);
         let sounds = streams.audio.map(|audio| Sounds::open(audio, start(starts.1))).transpose()?;
-        Ok(Movie { size: pictures.video.sequence().size, frames, pictures, sounds })
+        let last = pictures.start.saturating_add(pictures.span(frames.saturating_sub(1))).max(heard);
+        Ok(Movie { size: pictures.video.sequence().size, frames, last, pictures, sounds })
     }
 
     /// 映像の絵の数 (MCI のコマの単位の長さ)。
@@ -232,14 +248,44 @@ impl Movie {
         self.frames
     }
 
+    /// ミリ秒の単位の長さ: 最後の絵が出る時刻と音の終わりの遅い方までのミリ秒の、次の整数 (guest/mciset.golden)。
+    ///
+    /// # 契約
+    /// - 後: 遅い方の時刻を超える最も小さいミリ秒 (u32 の上限で止まる) @test(positions_count_the_pictures)
+    #[must_use]
+    pub fn milliseconds(&self) -> u32 {
+        u32::clamped((self.last / MILLI).saturating_add(1))
+    }
+
+    /// 動画の時刻 `at` のミリ秒の位置。
+    ///
+    /// # 契約
+    /// - 後: 長さを越えない @test(positions_count_the_pictures) @test(frame_numbers_grow_up_to_the_length)
+    #[must_use]
+    pub fn millisecond_at(&self, at: Duration) -> u32 {
+        u32::clamped(at.nanos() / MILLI).min(self.milliseconds())
+    }
+
+    /// 単位 `format` で始めた再生が、終わりまで進んで止まる位置 (guest/mciset.golden)。
+    ///
+    /// # 契約
+    /// - 後: ミリ秒なら長さ、コマならすべての絵の間の後 @test(positions_count_the_pictures)
+    #[must_use]
+    pub fn stop_at(&self, format: TimeFormat) -> Duration {
+        Duration::from_nanos(match format {
+            TimeFormat::Milliseconds => u64::from(self.milliseconds()).saturating_mul(MILLI),
+            TimeFormat::Frames => self.pictures.start.saturating_add(self.pictures.span(self.frames)),
+        })
+    }
+
     /// 動画の時刻 `at` のコマの番号 (MCI の位置)。
     ///
     /// # 契約
-    /// - 後: 始まりからの時間に入る絵の間の数で、絵の数を越えない @test(positions_count_the_pictures)
+    /// - 後: 最初の絵の時刻からの時間に入る絵の間の数で、絵の数を越えない @test(positions_count_the_pictures)
     #[must_use]
     pub fn frame_at(&self, at: Duration) -> u32 {
         let rate = self.pictures.rate;
-        let periods = u64::from(rate.frames).saturating_mul(at.nanos());
+        let periods = u64::from(rate.frames).saturating_mul(at.nanos().saturating_sub(self.pictures.start));
         let per = u64::from(rate.seconds).saturating_mul(NANOS);
         let frame = periods.checked_div(per).absent(Absent::Empty, 0);
         match u32::try_from(frame) {
@@ -294,3 +340,4 @@ impl Movie {
 #[cfg(test)]
 mod tests;
 pub mod motion;
+pub mod query;
