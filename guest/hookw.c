@@ -42,7 +42,7 @@ static LRESULT CALLBACK seen(int code, WPARAM wparam, LPARAM lparam) {
     MSG *msg = (MSG *)lparam;
     if (msg->message == WM_CHAR_ || msg->message >= WM_APP) {
         line(" hook message", msg->message);
-        line(" hook wparam", msg->wParam);
+        line(" hook wparam", msg->wparam);
     }
     return CallNextHookEx(NULL, code, wparam, lparam);
 }
@@ -62,7 +62,7 @@ static void sent(const char *name, BOOL wide_post, BOOL wide_get, UINT message, 
     } else {
         GetMessageA(&msg, NULL, 0, 0);
     }
-    line(" got", msg.wParam);
+    line(" got", msg.wparam);
 }
 #endif
 
