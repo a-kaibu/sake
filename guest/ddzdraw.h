@@ -364,15 +364,3 @@ static void refused(DD *dd, void *d3d, const GUID *guid, DWORD memory) {
     depth->vtbl->release(depth);
     target->vtbl->release(target);
 }
-
-static void kind(const char *name, DD *dd, void *d3d, const GUID *guid, DWORD memory) {
-    DWORD i;
-    put(name);
-    put("\r\n");
-    depth_count = 0;
-    ((ENUM)SLOT(d3d, 6))(d3d, guid, (void *)each_depth, NULL);
-    refused(dd, d3d, guid, memory);
-    for (i = 0; i < depth_count; i++) {
-        with(dd, d3d, guid, memory, &depths[i]);
-    }
-}
