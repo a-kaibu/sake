@@ -6,6 +6,7 @@ use kome::{InstanceId, ProcessId, ThreadId};
 use sake_ordered::BTreeMap;
 use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
 use sake_winapi::args::{Flags, Handle, Hwnd, MessageNumber, Number};
+use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
@@ -41,7 +42,7 @@ fn filtered(filter: &mut MessageFilter, hwnd: Hwnd, message: u32, action: u32, s
     let mut bytes = memory([size, u32::MAX]);
     let view = View { windows: &One(thread), thread, desktop: Hwnd(1), filter, guest: Guest::new(&mut bytes, ProcessId::saved(1, NonZeroU32::MIN, INSTANCE)) };
     let answer = change_window_message_filter_ex(view, (hwnd, MessageNumber(message), Flags(action), Va::new(AT)))?;
-    Ok((answer.value, answer.error.map(|error| error.number()), word(&bytes, AT + 4)))
+    Ok((answer.value, answer.error.map(WinError::number), word(&bytes, AT + 4)))
 }
 
 fn status(value: u32) -> Vec<u8> {
