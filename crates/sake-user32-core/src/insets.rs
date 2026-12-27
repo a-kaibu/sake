@@ -138,6 +138,15 @@ pub const fn placed(corner: Point<i32>, size: Size<i32>) -> Rect<i32> {
     Rect { left: corner.x, top: corner.y, right: corner.x.saturating_add(size.width), bottom: corner.y.saturating_add(size.height) }
 }
 
+/// 左上が `corner`、大きさが `size` の長方形。右と下は 32 ビットで回る (SetWindowPos の座標と DT_CALCRECT の長方形)。
+///
+/// # 契約
+/// - 後: 右と下は左と上に幅と高さを足した値 @test(wrapped_boxes_wrap) @test(sake::guests swpmove::the_default_host_matches_windows) @test(sake::guests drawtext::the_default_host_matches_windows) @kani(user_measured_text_rect)
+#[must_use]
+pub const fn wrapped(corner: Point<i32>, size: Size<i32>) -> Rect<i32> {
+    Rect { left: corner.x, top: corner.y, right: corner.x.wrapping_add(size.width), bottom: corner.y.wrapping_add(size.height) }
+}
+
 /// `rect` の四辺を、`margins` の同じ名前の辺の幅だけ内へ動かした長方形。
 ///
 /// # 契約

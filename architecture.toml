@@ -531,7 +531,7 @@ process_globals = []
 about = "ゲストの C を clang・lld-link・llvm-dlltool で i686 の実行ファイルと DLL にする (build.rs から使う)。CI の Windows のジョブは、確かめるゲストだけを native-guest で作って動かす"
 dependencies = ["serde", "toml"]
 unsafe = false
-host_io = ["src/bin/native-guest.rs", "src/guests.rs", "src/lib.rs", "src/mac.rs", "src/tool.rs"]
+host_io = ["src/apart.rs", "src/bin/native-guest.rs", "src/guests.rs", "src/lib.rs", "src/mac.rs", "src/tool.rs"]
 io_paths = []
 real_time = ["src/bin/native-guest.rs"]
 thread_locals = []
@@ -825,7 +825,7 @@ process_globals = []
 
 [component.sake-net-core]
 about = "通信の DLL の計算と、OS に依らないソケットの状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["sake-num", "flux-rs", "sake-ordered", "sake-save"]
+dependencies = ["sake-kernel32-core", "sake-num", "flux-rs", "sake-ordered", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -1194,7 +1194,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 350
+calculations = 312
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"

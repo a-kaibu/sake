@@ -34,7 +34,7 @@ const INVALIDCALL: u32 = 0x8876_086C;
 const INVALIDDATA: u32 = 0x8876_0B59;
 
 /// 読みの止まり方。
-enum Stop {
+pub(super) enum Stop {
     /// ゲストに返す答え (読めない番地の access violation)。
     Answer(Reply),
     /// 止める。
@@ -52,7 +52,7 @@ impl From<End> for Stop {
 /// # 契約
 /// - 拒む: 読めない語なら access violation の答え
 /// - 後: 版の語から終わりの語までの列 @test(sake::guests d3dxshader::the_default_host_matches_windows)
-fn load(ctx: &mut Ctx<'_, '_, D3dx9>, code: Va) -> Result<Vec<u32>, Stop> {
+pub(super) fn load(ctx: &mut Ctx<'_, '_, D3dx9>, code: Va) -> Result<Vec<u32>, Stop> {
     read::gather(|at| {
         let from = Va::new(Stride { base: code.get(), step: 4 }.at(at));
         ctx.read_or_raise::<u32>(from)?.map_err(Stop::Answer)

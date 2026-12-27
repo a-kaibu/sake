@@ -20,7 +20,7 @@ mod pieces;
 mod preprocessing;
 #[cfg(kani)]
 mod proofs;
-mod reflect;
+pub(crate) mod reflect;
 pub(crate) mod task;
 pub mod vtables;
 

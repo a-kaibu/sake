@@ -1381,6 +1381,7 @@ name = "sake-net-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-save",

@@ -158,6 +158,19 @@ impl Server {
         }
     }
 
+    /// 覆われ方が変わっていれば、選んでいる接続に `VisibilityNotify` を送る。
+    fn notice_visibility(&mut self, id: WindowId) {
+        let now = self.windows.visibility(id);
+        let Some(window) = self.windows.get_mut(id) else { return };
+        if core::mem::replace(&mut window.visibility, now) == now {
+            return;
+        }
+        let Some(now) = now else { return };
+        for client in self.listeners(id, mask::VISIBILITY) {
+            self.event(client, 15, 0, |out| out.u32(id.0).u8(now.number()));
+        }
+    }
+
     /// `change` の前後で見えるようになった所に `Expose` を送る。
     pub(super) fn repaint(&mut self, change: impl FnOnce(&mut Server)) {
         self.repaint_preserving(|server| {
@@ -180,6 +193,10 @@ impl Server {
             })
             .collect();
         let preserved = change(self);
+        // Xorg は、覆われ方を全て知らせてから `Expose` を送る。
+        for id in self.windows.subtree(super::ROOT) {
+            self.notice_visibility(id);
+        }
         for id in self.windows.subtree(super::ROOT) {
             let now = self.windows.visible(id);
             let exposed = if let Some(kept) = preserved.get(&id) {
