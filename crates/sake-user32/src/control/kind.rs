@@ -87,7 +87,7 @@ impl Kind {
     /// - 後: 16 ビットのプログラムの押せるコントロールは 32 ビットの番号、他はそのまま @test(sake_user32_core::wow::tests::buttons)
     #[must_use]
     #[flux_rs::spec(fn(&Self, bool, MessageNumber) -> MessageNumber)]
-    pub(super) fn numbered(&self, sixteen: bool, message: MessageNumber) -> MessageNumber {
+    pub(super) const fn numbered(&self, sixteen: bool, message: MessageNumber) -> MessageNumber {
         if sixteen && self.presses() { MessageNumber(sake_user32_core::wow::button_number(message.0)) } else { message }
     }
 
