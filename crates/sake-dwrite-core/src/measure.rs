@@ -127,7 +127,6 @@ pub enum Unsnapped {
 /// # 契約
 /// - 拒む: 大きさか比が 0 より大きくなければ [`Unsnapped::Sizing`]。読めない VDMX の表 `vdmx` なら [`Unsnapped::Table`]
 /// - 後: em の単位の数はそのまま、VDMX の表にある上がりと下がり ([`listed_line`]) はその画素の数を em の単位へ戻して丸めた値、他は画素の整数へ丸めて em の単位へ戻し、また丸めた値。0 に近い大きさ ([`SMALLEST`]) と無限大の大きさは設計の寸法のまま。32 ビットの整数に収まらない値と NaN は 0 @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
-#[must_use]
 pub fn gdi_metrics(metrics: [u16; 10], sizing: Sizing, stretch: f32, vdmx: Option<&[u8]>) -> Result<[u16; 10], Unsnapped> {
     let Sizing { em, ratio } = sizing;
     if !positive(em) || !positive(ratio) {

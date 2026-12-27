@@ -112,6 +112,12 @@ proptest! {
     }
 
     #[test]
+    fn only_a_size_from_one_pixel_is_looked_up_in_the_table(pixels in -10.0_f32..0.4) {
+        prop_assert_eq!(listed_line(Some(&table()), pixels), Ok(None));
+        prop_assert_eq!(listed_line(None, -pixels), Ok(None));
+    }
+
+    #[test]
     fn a_line_is_never_read_past_the_table(bytes in proptest::collection::vec(any::<u8>(), 0..64), pixels in 1.0_f32..300.0) {
         let _ = std::hint::black_box(line(Some(&bytes), Design { ascent: 220, descent: 36, upm: 256 }, grid(pixels)));
     }
