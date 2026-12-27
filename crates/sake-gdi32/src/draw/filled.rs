@@ -47,7 +47,7 @@ fn drawn<F: FnOnce(&mut Ctx<'_, '_, Gdi>, &Canvas, &Path) -> Result<(), End>>(ct
 
 /// 塗る図形の中の、DC の塗り方の行ごとの区間。
 fn loop_rows(target: &Target, loops: &Loops) -> Rows {
-    loops.rows(target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()))
+    loops.rows(target.dc.attributes.polyfill() == 2, 0..i64::from(target.pixels.layout().height()))
 }
 
 /// 塗る図形の中を選んだブラシで塗る。中空のブラシなら塗らない。
@@ -111,7 +111,7 @@ fn region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc) -> Result<Resu
         Ok(path) => path,
         Err(reply) => return Ok(Err(reply)),
     };
-    let winding = dc_ref_of(ctx.dll(), api, dc.0)?.attributes.polyfill == 2;
+    let winding = dc_ref_of(ctx.dll(), api, dc.0)?.attributes.polyfill() == 2;
     Ok(path.loops().map(|loops| loops.region(winding)).ok_or(Reply::Return(FALSE)))
 }
 

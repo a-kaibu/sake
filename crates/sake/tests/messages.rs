@@ -212,7 +212,7 @@ mod messages {
                             }
                         } else if let (Some(code), true) = (quit, posted.is_empty()) {
                             let got = got.unwrap();
-                            prop_assert_eq!((got.hwnd, got.message, got.wparam), (0, WM_QUIT, code));
+                            prop_assert_eq!((got.hwnd, got.message, got.wparam), (0, WM_QUIT, u64::from(code)));
                             if remove {
                                 quit = None;
                             }
@@ -223,7 +223,7 @@ mod messages {
                             .min_by_key(|timer| interrupt_at_or_after(Instant::from_nanos(timer.due)))
                         {
                             let got = got.unwrap();
-                            prop_assert_eq!((got.hwnd, got.message, got.wparam, got.lparam), (timer.hwnd, WM_TIMER, timer.id, timer.proc_addr));
+                            prop_assert_eq!((got.hwnd, got.message, got.wparam, got.lparam), (timer.hwnd, WM_TIMER, u64::from(timer.id), u64::from(timer.proc_addr)));
                             if remove {
                                 let late = now.nanos().saturating_sub(timer.due);
                                 let periods = late.checked_div(timer.period).unwrap().saturating_add(1);

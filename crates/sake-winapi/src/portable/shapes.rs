@@ -13,9 +13,11 @@ use crate::word::Word;
 macro_rules! width_shaped {
     ($($(#[$doc:meta])* $name:ident),+ $(,)?) => {$(
         $(#[$doc])*
-        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
         pub struct $name {
+            #[save(1)]
             at: Va,
+            #[save(2)]
             width: Word,
         }
 
@@ -76,6 +78,8 @@ width_shaped! {
     OverlappedAt,
     /// プログラムの関数の番地。呼ぶ形は幅で違う。
     CodeAt,
+    /// MSG の番地。長さと欄の位置は幅で違う。
+    MsgAt,
     /// FLASHWINFO を指す引数。HWND の欄の大きさと場所が番地の幅で違う。
     FlashInfoIn,
 }

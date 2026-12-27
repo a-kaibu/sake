@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Shown, append_item, encode, first_located, items, split_csidl, item_at};
+use super::{Shown, append_item, encode, first_located, items, kind_in, kind_of, split_csidl, item_at};
 
 /// ITEMIDLIST のバイトを項目ごとに読んで道筋にする。
 fn read(mut bytes: &[u8]) -> Vec<u8> {
@@ -54,4 +54,23 @@ proptest! {
         prop_assert_eq!(item.next.wrapping_sub(at), u32::from(size));
         prop_assert_eq!(item.len, usize::from(size.checked_sub(2).unwrap()));
     }
+}
+
+proptest! {
+    /// 項目の種類は、印と種類のバイトだけで決まる。
+    #[test]
+    fn a_kind_needs_the_mark(item in prop::collection::vec(prop::sample::select(vec![b's', b'k', 0, 1, 2, 5, 6]), 0..5)) {
+        let expected = if item.starts_with(b"sk") { item.get(2).and_then(|&byte| kind_of(byte)) } else { None };
+        prop_assert_eq!(kind_in(&item), expected);
+    }
+}
+
+#[test]
+fn an_item_names_its_kind() {
+    for shown in [Shown::Whole("C:\\x"), Shown::Computer, Shown::Network] {
+        let bytes = encode(&items(shown)).unwrap();
+        assert_eq!(kind_in(&bytes[2..]), Some(items(shown)[0].0));
+    }
+    assert_eq!(kind_in(b"xx\x01"), None);
+    assert_eq!(kind_in(b"sk"), None);
 }

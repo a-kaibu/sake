@@ -12,7 +12,7 @@ mod proofs;
 
 use sake_save::Save;
 use sake::win::args::{DataLength, Hcolorspace, Hdc};
-use super::dcattr::{Kept, default_color_space};
+use super::dcattr::default_color_space;
 use super::deletion::Deletion;
 use super::{Gdi, Hgdi, Life, Object};
 use sake::end::End;
@@ -231,7 +231,7 @@ fn create_color_space_w(ctx: &mut Ctx<'_, '_, Gdi>, (space,): (Va,)) -> Result<R
 /// - 後: DC の選んでいる色空間のハンドル (最後のエラーは変えない)。DC でなければ ERROR_INVALID_PARAMETER で NULL @test(sake::guests colorsp::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
 fn get_color_space(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
-    match ctx.dll().dc_ref(Hgdi(dc.0)).map(|dc| dc.attributes.kept(Kept::Space)) {
+    match ctx.dll().dc_ref(Hgdi(dc.0)).map(|dc| dc.attributes.color_space().0) {
         Some(space) => Ok(Reply::Return(space)),
         None => ctx.fail(WinError::INVALID_PARAMETER, 0),
     }
@@ -274,7 +274,7 @@ fn set_color_space(ctx: &mut Ctx<'_, '_, Gdi>, (dc, space): (Hdc, Hcolorspace)) 
 pub(super) fn choose(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, space: u32) -> Result<Reply, End> {
     let managed = ctx.dll().managed.contains(&Hgdi(dc));
     let current = ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(unsupported(api, Gdi32Case::NotDc))?;
-    let old = current.attributes.keep(Kept::Space, space);
+    let old = current.attributes.set_color_space(Hgdi(space)).0;
     match selected_error(old == space, managed, space == default_color_space().0) {
         Some(error) => ctx.fail(error, old),
         None => Ok(Reply::Return(old)),
@@ -391,7 +391,7 @@ impl Gdi {
     /// # 契約
     /// - 後: 色空間 `handle` を選んでいる DC があるか (SaveDC で積んだ状態も) @test(sake::guests colorsp::the_default_host_matches_windows)
     pub(super) fn color_space_in_use(&self, handle: Hgdi) -> bool {
-        self.selected(handle, |state| state.attributes.color_space)
+        self.selected(handle, |state| state.attributes.color_space())
     }
 }
 

@@ -8,8 +8,10 @@
 extern crate flux_core;
 
 pub mod blend;
+pub mod cases;
 pub mod colorref;
 pub mod dash;
+pub mod dc;
 pub mod dibits;
 pub mod extpen;
 pub mod fnt;

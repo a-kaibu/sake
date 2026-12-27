@@ -252,7 +252,7 @@ proptest! {
             let other = screen.tune(5, tuning);
             prop_assert!(!other);
         }
-        for tuning in [Tuning::Value(value), Tuning::Low(Amount::ZERO), Tuning::High(Amount::HUNDRED), Tuning::Indeterminate(false), Tuning::Increment(value), Tuning::Animate(true)] {
+        for tuning in [Tuning::Value(value), Tuning::Low(Amount::ZERO), Tuning::High(Amount::HUNDRED), Tuning::Indeterminate(false), Tuning::Spinning(true), Tuning::Increment(value), Tuning::Animate(true)] {
             prop_assert!(screen.tune(4, tuning));
         }
         let (slid, barred) = (screen.tune(3, Tuning::Animate(true)), screen.tune(4, Tuning::Ticks(ticks)));

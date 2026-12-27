@@ -26,7 +26,7 @@ pub(in crate::d2d1) fn is_dc(ctx: &Ctx<'_, '_, D2d1>, dc: u32) -> bool {
 /// - 拒む: DC でないか、平行移動でない座標か、向きを変えた DC は `UnmeasuredTarget`
 /// - 後: 足す量 @test(sake::guests d2ddc::the_default_host_matches_windows)
 pub(in crate::d2d1) fn dc_shift(ctx: &Ctx<'_, '_, D2d1>, api: &'static str, dc: u32) -> Result<Point<i64>, End> {
-    let state = ctx.under().gdi.dc_ref(Hgdi(dc)).filter(|state| state.attributes.layout == 0);
+    let state = ctx.under().gdi.dc_ref(Hgdi(dc)).filter(|state| state.attributes.layout() == 0);
     state.and_then(|state| state.place().map().shift()).ok_or(unsupported(api, D2d1Case::UnmeasuredTarget))
 }
 

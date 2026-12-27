@@ -32,6 +32,14 @@ use super::contexts::Stage;
 use super::orders::submit;
 use super::paint::{Touch, checked, fitted, on_surface};
 
+mod spot;
+
+mod draw;
+
+pub(super) use draw::{draw_bits, draw_pixels};
+use draw::{gl_bitmap, gl_draw_pixels};
+use spot::{Spot, brushed, image_rows};
+
 /// 画像を出し入れする関数。
 pub static APIS: [Api; 3] = [
     api!(Opengl32, "glBitmap", gl_bitmap),
@@ -221,59 +229,6 @@ fn gl_read_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (x, y, width, height, format,
     done
 }
 
-/// 画像を描く所。
-struct Spot {
-    /// ラスタの位置の、窓の座標。
-    window: [f64; 3],
-    /// ラスタの位置の、単精度の窓の座標と切り取りの w。
-    shown: [f32; 4],
-    /// 画素の拡大。
-    zoom: [f32; 2],
-    /// 面の書ける範囲。
-    bounds: Bounds,
-}
-
-/// 今の文脈の、画像を描く所。
-///
-/// # 契約
-/// - 拒む: 今の文脈が無いか、ラスタの位置が使えなければ `None`
-/// - 後: 今の状態の値 @test(sake::guests gldib::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>) -> Option<Spot>)]
-fn brushed(ctx: &mut Ctx<'_, '_, Opengl32>) -> Option<Spot> {
-    let thread = ctx.thread();
-    fitted(ctx)?;
-    let Stage { context, frame, .. } = ctx.dll_mut().stage(thread)?;
-    let raster = context.groups.current.raster;
-    let (_, height) = frame.size();
-    raster.valid.then(|| Spot { window: raster.window(height), shown: raster.shown(height), zoom: context.groups.transfer.zoom, bounds: writable(frame, &context.groups) })
-}
-
-/// 読んだ行: 行の番号、バイト、初めの画素のビット。
-type Row = (u32, Vec<u8>, u8);
-
-/// 画像 `image` の、置き方 `stamp` で描く所のある行と、その行の画素の続きのバイト。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 下の行からの行。触れられなければ、その前の画素までと、access violation の答え @test(sake::guests glfault::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, &Image, &Stamp, &Pixels) -> Result<(Vec<(u32, Vec<u8>, u8)>, Option<Reply>), End>)]
-fn image_rows(ctx: &mut Ctx<'_, '_, Opengl32>, image: &Image, stamp: &Stamp, from: &Pixels<'_>) -> Result<(Vec<Row>, Option<Reply>), End> {
-    let (store, columns) = (from.store(), stamp.across.reach(image.width));
-    let mut rows = Vec::new();
-    if columns.is_empty() {
-        return Ok((rows, None));
-    }
-    for row in stamp.up.reach(image.height).filter(|row| !stamp.up.cells(*row).is_empty()) {
-        let piece = image.piece(&store, row, Span { start: columns.start, len: span_length(&columns) });
-        let (bytes, reply) = bytes_of(ctx, from, &piece, image.unit(true))?;
-        rows.push((row, bytes, piece.bit));
-        if reply.is_some() {
-            return Ok((rows, reply));
-        }
-    }
-    Ok((rows, None))
-}
-
 /// リストを作っている間なら、`image` の答えの画像を番地 `from` から読んで取っておく。
 ///
 /// # 契約
@@ -302,104 +257,4 @@ pub(super) fn drafted<F: FnOnce(&Context) -> Result<Image, GlError>>(ctx: &mut C
 pub(super) fn pixels_at(ctx: &mut Ctx<'_, '_, Opengl32>, from: Va) -> Option<Pixels<'static>> {
     let thread = ctx.thread();
     ctx.dll_mut().current_state(thread).map(|(context, _)| Pixels::Guest(context.unpack, from))
-}
-
-/// 一ビットずつの画像。
-///
-/// # 契約
-/// - 拒む: 負の大きさは [`GlError::InvalidValue`]
-/// - 後: 幅と高さが `size` の画像 @test(sake::guests gldib::the_default_host_matches_windows)
-fn bits_of(size: [i32; 2]) -> Result<Image, GlError> {
-    let [width, height] = size;
-    let (Ok(width), Ok(height)) = (u32::try_from(width), u32::try_from(height)) else { return Err(GlError::InvalidValue) };
-    Ok(Image { width, height, format: PixelFormat::ColorIndex, packing: Packing::Bits })
-}
-
-/// # 契約
-/// - 拒む: 描く先の画素を読み書きできなければ `End`。触れられない画像は access violation
-/// - 後: いつも 0。[`draw_pixels`] を行うか、リストに取っておく @test(sake::guests gldib::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Extent, Extent, GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
-fn gl_draw_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (Extent(width), Extent(height), GlEnum(format), GlEnum(kind), from): (Extent, Extent, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
-    let picture = Picture { size: [width, height], format, kind };
-    match drafted(ctx, from, |context| Image::new(picture.size.into(), Elements { format, kind }, Direction::Draw, context.format.kind))? {
-        Ok(Some(kept)) => submit(ctx, Order::DrawPixels(picture, kept)),
-        Ok(None) => match pixels_at(ctx, from) {
-            Some(from) => draw_pixels(ctx, picture, &from),
-            None => Ok(Reply::Return(0)),
-        },
-        Err(reply) => Ok(reply),
-    }
-}
-
-/// # 契約
-/// - 拒む: 描く先の画素を読み書きできなければ `End`。触れられない画像は access violation
-/// - 後: いつも 0。[`draw_bits`] を行うか、リストに取っておく @test(sake::guests gldib::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Extent, Extent, f32, f32, f32, f32, Va)) -> Result<Reply, End>)]
-fn gl_bitmap(ctx: &mut Ctx<'_, '_, Opengl32>, (Extent(width), Extent(height), left, bottom, right, up, from): (Extent, Extent, f32, f32, f32, f32, Va)) -> Result<Reply, End> {
-    let bitmap = Bitmap { size: [width, height], origin: [left, bottom], step: [right, up] };
-    match drafted(ctx, from, |_| bits_of(bitmap.size))? {
-        Ok(Some(kept)) => submit(ctx, Order::DrawBits(bitmap, kept)),
-        Ok(None) => match pixels_at(ctx, from) {
-            Some(from) => draw_bits(ctx, bitmap, &from),
-            None => Ok(Reply::Return(0)),
-        },
-        Err(reply) => Ok(reply),
-    }
-}
-
-/// 画像 `picture` の画素 `from` を、ラスタの位置に描く (glDrawPixels)。
-///
-/// # 契約
-/// - 拒む: 描く先の画素を読み書きできなければ `End`。触れられない画像は access violation
-/// - 後: いつも 0。引数の誤りは [`Image::new`]、ラスタの位置が使えなければ何もせず、他は画像を位置に描く。触れられない番地があれば、その前の画素までを描く @test(sake::guests gldib::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, Picture, &Pixels) -> Result<Reply, End>)]
-pub(super) fn draw_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, Picture { size, format, kind }: Picture, from: &Pixels<'_>) -> Result<Reply, End> {
-    let done = Ok(Reply::Return(0));
-    let Some(image) = checked(ctx, |context| Image::new(size.into(), Elements { format, kind }, Direction::Draw, context.format.kind)) else { return done };
-    let store = from.store();
-    let Some(Spot { window: [_, y, _], shown: [x, ..], zoom, bounds }) = brushed(ctx) else { return done };
-    let stamp = Stamp::new([f64::from(x), y], zoom, image.format == PixelFormat::DepthComponent, bounds);
-    let (rows, stopped) = image_rows(ctx, &image, &stamp, from)?;
-    on_surface(ctx, "glDrawPixels", Touch::Draw, |Stage { context, shared, frame }| {
-        context.settle(shared);
-        let columns = stamp.across.reach(image.width);
-        let change = context.change();
-        let mut brush = Brush::new(frame, &context.groups, context.cloths(shared));
-        for (row, bytes, bit) in &rows {
-            let paints = change.paints(&image, &store, context.format.kind, bytes, *bit, span_length(&columns));
-            brush.row(&stamp, columns.start, &paints, stamp.up.cells(*row));
-        }
-    })?;
-    Ok(stopped.absent(Absent::NotFound, Reply::Return(0)))
-}
-
-/// 一ビットずつの画像 `bitmap` のビット `from` を、ラスタの色で描く (glBitmap)。
-///
-/// # 契約
-/// - 拒む: 描く先の画素を読み書きできなければ `End`。触れられない画像は access violation
-/// - 後: いつも 0。負の大きさは GL_INVALID_VALUE、ラスタの位置が使えなければ何もせず、他は立っているビットの画素をラスタの色で描いて、位置を動かす。描く所の無い画像は読まずに動かすだけ @test(sake::guests gldib::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, Bitmap, &Pixels) -> Result<Reply, End>)]
-pub(super) fn draw_bits(ctx: &mut Ctx<'_, '_, Opengl32>, bitmap: Bitmap, from: &Pixels<'_>) -> Result<Reply, End> {
-    let Bitmap { size, step, .. } = bitmap;
-    let done = Ok(Reply::Return(0));
-    let Some(image) = checked(ctx, |_| bits_of(size)) else { return done };
-    let store = from.store();
-    let Some(Spot { shown: [x, y, ..], bounds, .. }) = brushed(ctx) else { return done };
-    let stamp = bitmap.stamp([x, y], bounds);
-    let (rows, stopped) = image_rows(ctx, &image, &stamp, from)?;
-    if let Some(reply) = stopped {
-        return Ok(reply);
-    }
-    on_surface(ctx, "glBitmap", Touch::Draw, |Stage { context, shared, frame }| {
-        context.settle(shared);
-        let mut brush = Brush::new(frame, &context.groups, context.cloths(shared));
-        for (row, bytes, bit) in &rows {
-            brush.bits(&stamp, &store, stamp.across.reach(image.width), (bytes, *bit), stamp.up.cells(*row));
-        }
-    })?;
-    let thread = ctx.thread();
-    if let Some((context, _)) = ctx.dll_mut().current_state(thread) {
-        context.groups.current.raster.advance(step);
-    }
-    done
 }

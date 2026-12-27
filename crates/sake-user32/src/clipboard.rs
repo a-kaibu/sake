@@ -229,7 +229,7 @@ fn post_updates(ctx: &mut Ctx<'_, '_, User>, notice: &Notice, after: Announced) 
         let time = TickCount::at(ctx.now());
         let pt = ctx.dll().desktop.cursor;
         let (user, _, env) = ctx.parts();
-        super::msg::post(user, env, thread, super::Message { hwnd: listener.0, message: WM_CLIPBOARDUPDATE, wparam: notice.count, lparam: 0, time, pt })?;
+        super::msg::post(user, env, thread, super::Message { hwnd: listener.0, message: WM_CLIPBOARDUPDATE, wparam: u64::from(notice.count), lparam: 0, time, pt })?;
     }
     match after {
         Announced::Value(value) => Ok(Reply::Return(value)),

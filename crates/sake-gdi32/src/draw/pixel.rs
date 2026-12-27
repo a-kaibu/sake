@@ -81,11 +81,11 @@ pub(super) fn mix_of(gdi: &Gdi, api: &'static str, source: &Target, target: &Tar
         let color = colored.color(gdi, api, color)?;
         to_raw(color, colored.pixels.layout().depth(), colored.pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))
     };
-    let back = value(colored.dc.attributes.background)?;
+    let back = value(colored.dc.attributes.background())?;
     if !from {
         return Ok(Mix::Matched(back));
     }
-    Ok(Mix::Painted { text: value(target.dc.attributes.text)?, back })
+    Ok(Mix::Painted { text: value(target.dc.attributes.text())?, back })
 }
 
 /// 転送元の画素を転送先へ置く置き方。直の色から 8 ビットの面への番号の選び方が違う (guest/dibnear.golden)。

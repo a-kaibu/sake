@@ -1,6 +1,8 @@
 //! ローカルのセキュリティの方針を読み書きする関数 (`LsaOpenPolicy`・`LsaClose`・`LsaAddAccountRights`)。権利の計算とハンドルは
 //! [`sake_advapi32_core::lsa`]。返すのは NTSTATUS で、最後のエラーは LsaOpenPolicy だけが 0 にする。
 
+pub mod names;
+
 use sake::end::End;
 use sake::guest::{Ptr, Va};
 use sake::win::Reply;
@@ -11,7 +13,7 @@ use sake::win::ctx::Ctx;
 use sake::win::handles::Handle;
 use sake::win::error::WinError;
 use sake::win::portable::HandleOut;
-use sake_advapi32_core::lsa::{Asked, asked};
+use sake_advapi32_core::lsa::{Access, Asked, asked};
 
 use crate::Advapi32;
 use crate::cases::Advapi32Case;
@@ -42,7 +44,7 @@ fn open_policy(ctx: &mut Ctx<'_, '_, Advapi32>, (system, _attributes, access, ou
         return Err(unsupported(API, Advapi32Case::OtherSystem));
     }
     let (status, handle) = match asked(access.0, ctx.core().start.elevated) {
-        Asked::Granted => (SUCCESS, ctx.dll_mut().policies.open().ok_or(End::Limit(kome::Resource::Objects))?),
+        Asked::Granted => (SUCCESS, ctx.dll_mut().policies.open(Access(access.0)).ok_or(End::Limit(kome::Resource::Objects))?),
         Asked::Denied => (ACCESS_DENIED, 0),
         Asked::Unmeasured => return Err(unsupported(API, Advapi32Case::UnmeasuredPolicyAccess)),
     };

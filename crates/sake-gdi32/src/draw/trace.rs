@@ -67,7 +67,7 @@ pub(super) fn nib(api: &'static str, target: &Target, pen: &PenDraw) -> Result<O
 /// # 契約
 /// - 拒む: 測っていない線の種類、キャップ、継ぎは `Unsupported`
 pub(crate) fn geometric_nib(api: &'static str, dc: &DcState, stroke: Stroke) -> Result<Nib, End> {
-    sake_gdi32_core::ink::nib(stroke, dc.attributes.miter.value()).map_err(|why| {
+    sake_gdi32_core::ink::nib(stroke, dc.attributes.miter().value()).map_err(|why| {
         unsupported(api, match why {
             Unmeasured::LineStyle => Gdi32Case::UnmeasuredLineStyle,
             Unmeasured::Cap => Gdi32Case::UnmeasuredCap,
@@ -130,7 +130,7 @@ pub(super) fn enclose(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Ca
     };
     let Some(tracer) = tracer else { return fill_fixed_rows_pattern(ctx, target, inside, &pat, Mixing::Alone) };
     if let Some(nib) = &tracer.nib {
-        let trail = if target.dc.attributes.rop2 == 13 { trail(api, nib, target, &figures.iter().map(Figure::flattened).collect::<Vec<_>>())? } else { trail(api, nib, target, figures)? };
+        let trail = if target.dc.attributes.rop2() == 13 { trail(api, nib, target, &figures.iter().map(Figure::flattened).collect::<Vec<_>>())? } else { trail(api, nib, target, figures)? };
         fill_fixed_rows_pattern(ctx, target, &scan::outside(inside, &trail), &pat, Mixing::Together)?;
         return fill_fixed_rows_pattern(ctx, target, &trail, &Pattern::Solid(tracer.pen.color), Mixing::Together);
     }

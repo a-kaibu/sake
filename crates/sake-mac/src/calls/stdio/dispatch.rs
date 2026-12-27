@@ -108,6 +108,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::Vsnprintf => self.listed_into(first, second, third, fourth),
             Function::Setlocale => self.set_locale(first, second),
             Function::Pathconf => self.path_limit(first, second),
+            Function::Realpath => self.real_path(first, second),
             Function::Sprintf => self.formatted_into(cpu, first, u64::MAX, second, &[Reg::Rdx, Reg::R10, Reg::R8, Reg::R9]),
             Function::Strtol => self.converted(first, Some(second), base(third), Number::signed),
             Function::Strtoul => self.converted(first, Some(second), base(third), Number::unsigned),

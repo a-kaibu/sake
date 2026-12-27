@@ -15,7 +15,7 @@ use sake::win::error::WinError;
 use sake::win::state;
 use crate::User;
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
-use super::super::caption::{GWL_EXSTYLE, GWL_STYLE, Icons};
+use super::super::caption::{GWL_EXSTYLE, GWL_STYLE};
 use super::super::child::{WM_PARENTNOTIFY, notify};
 use super::super::control::{COMBO_EXTRA_HEIGHT, WM_SETFONT};
 use super::super::control::combo::{CB_ERR, CB_GETCOUNT, CB_GETCURSEL, CB_SETCURSEL};
@@ -144,7 +144,6 @@ fn drop_list(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hwnd, End> {
         unerased: false,
         size_pending: false,
         border: Border::Raw,
-        icons: Icons::default(),
         ime_status_open: false,
         deactivations: 0,
         left: crate::Moves::default(),
@@ -152,8 +151,6 @@ fn drop_list(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hwnd, End> {
         cues_hidden: combo.cues_hidden,
         props: Vec::new(),
         menu: None,
-        scroll: None,
-        system_menu: None,
         family: Family::Top,
         children: Vec::new(),
         role: Role::Derived(Box::new(Derived::DropList)),

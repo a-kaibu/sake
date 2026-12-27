@@ -11,6 +11,9 @@ description = "shell32 の、ゲストにも実行にも触れない計算"
 [dependencies]
 sake-num.workspace = true
 flux-rs.workspace = true
+sake-comctl32-core.workspace = true
+sake-core.workspace = true
+sake-winapi.workspace = true
 sake-save.workspace = true
 
 [dev-dependencies]

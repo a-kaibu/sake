@@ -1,0 +1,82 @@
+//! ウィンドウごとのスクロールバーの覚えの表。置いていないウィンドウは既定の覚えを持つ。
+
+#[cfg(test)]
+mod tests;
+
+use sake_num::{Absent, OrAbsent as _};
+use sake_ordered::BTreeMap;
+use sake_save::Save;
+use sake_winapi::args::Hwnd;
+
+use super::{Arrows, Memory, Range, Ranges, Trail, Wanted};
+use crate::bar::Extent;
+
+/// ウィンドウのスクロールバーの覚え。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub struct Scroll {
+    /// 置いた範囲の覚え。
+    #[save(1)]
+    pub memory: Memory,
+    /// 前の置き方の跡。
+    #[save(2)]
+    pub trail: Trail,
+    /// 範囲の呼び出しが決めた出し入れ。
+    #[save(3, absent = Wanted::default())]
+    pub wanted: Wanted,
+    /// 使えなくした矢印。
+    #[save(4, absent = Arrows::default())]
+    pub arrows: Arrows,
+    /// ShowScrollBar か EnableScrollBar を呼んだ後か。
+    #[save(5, absent = false)]
+    pub toggled: bool,
+}
+
+/// ウィンドウから、そのスクロールバーの覚えへ。
+#[derive(Debug, Default, Save)]
+#[save(transparent)]
+pub struct Scrolls(BTreeMap<Hwnd, Scroll>);
+
+/// 頭にある棒の範囲。最小か位置が 0 でないか、最大が負なら `None`。
+fn extent(range: Range) -> Option<Extent> {
+    match range {
+        Range { min: 0, max, page, pos: 0 } => u32::try_from(max).ok().map(|max| Extent { max, page }),
+        Range { .. } => None,
+    }
+}
+
+impl Scrolls {
+    /// `window` の覚え。
+    #[must_use]
+    pub fn of(&self, window: Hwnd) -> Scroll {
+        self.0.get(&window).copied().absent_default(Absent::Unset)
+    }
+
+    /// `window` の覚えを `scroll` にする。
+    pub fn keep(&mut self, window: Hwnd, scroll: Scroll) {
+        self.0.insert(window, scroll);
+    }
+
+    /// 手続きが自分で置いた範囲を覚える。次の SetScrollInfo は測っていないので断る跡 ([`Trail::Disabled`]) が残る。
+    pub fn hold(&mut self, window: Hwnd, ranges: Ranges) {
+        self.keep(window, Scroll { memory: Memory::Held(ranges), trail: Trail::Disabled, wanted: Wanted::default(), arrows: Arrows::default(), toggled: false });
+    }
+
+    /// `window` の縦の棒の、頭にある範囲。範囲が無いか、頭に無ければ `None`。
+    #[must_use]
+    pub fn down(&self, window: Hwnd) -> Option<Extent> {
+        let Memory::Held(ranges) = self.of(window).memory else { return None };
+        extent(ranges.vertical)
+    }
+
+    /// `window` の横の棒の、頭にある範囲。範囲が無いか、頭に無ければ `None`。
+    #[must_use]
+    pub fn across(&self, window: Hwnd) -> Option<Extent> {
+        let Memory::Held(ranges) = self.of(window).memory else { return None };
+        extent(ranges.horizontal)
+    }
+
+    /// 壊した `window` の覚えを捨てる。
+    pub fn forget(&mut self, window: Hwnd) {
+        self.0.remove(&window);
+    }
+}

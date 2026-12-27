@@ -28,8 +28,17 @@ pub(super) fn name() -> Result<BusName, Stopped> {
     BusName::new(REGISTRY).map_err(|_| unreadable(REGISTRY))
 }
 
-fn string(text: &str) -> Value {
+pub(super) fn string(text: &str) -> Value {
     Value::Atom(Atom::String(text.to_owned()))
+}
+
+/// 部品の参照 (`(so)`: バスの名と道)。
+pub(super) fn reference(value: &Value) -> Option<(&str, &ObjectPath)> {
+    let Value::Struct(fields) = value else { return None };
+    match fields.as_slice() {
+        [Value::Atom(Atom::String(bus)), Value::Atom(Atom::ObjectPath(path))] => Some((bus, path)),
+        _ => None,
+    }
 }
 
 /// 型の署名 `element` の値の空の配列。
@@ -43,7 +52,7 @@ impl Accessibility {
     /// 名前を手放した接続を知るために、バスの知らせを聞く。
     pub(super) fn watch(&mut self) -> Result<(), Stopped> {
         let rule = format!("type='signal',sender='{DRIVER}',interface='{DRIVER}',member='NameOwnerChanged'");
-        self.call(DRIVER, "/org/freedesktop/DBus", DRIVER, "AddMatch", vec![string(&rule)])
+        self.call(DRIVER, "/org/freedesktop/DBus", DRIVER, "AddMatch", vec![string(&rule)]).map(drop)
     }
 
     /// 登録先に届いた伝文に応える。
@@ -55,8 +64,8 @@ impl Accessibility {
                     self.answer(&message, path.as_str(), interface, member.as_str())?;
                 }
                 Kind::Signal { member, .. } => self.heard(member.as_str(), &message.body),
-                Kind::Return { .. } => {}
-                Kind::Error { name, .. } => return Err(Stopped::Registry(format!("呼び出しの失敗 {}", name.as_str()))),
+                Kind::Return { reply_to } => self.returned(*reply_to, &message.body)?,
+                Kind::Error { name, reply_to } => self.failed(*reply_to, name.as_str())?,
             }
         }
         Ok(())
@@ -74,8 +83,8 @@ impl Accessibility {
     fn answer(&mut self, call: &Message, path: &str, interface: &str, member: &str) -> Result<(), Stopped> {
         let unhandled = || Stopped::Registry(format!("{path} {interface}.{member}"));
         let body = match (path, interface, member, call.body.as_slice()) {
-            (ROOT, "org.a11y.atspi.Socket", "Embed", [Value::Struct(plug)]) => {
-                let [Value::Atom(Atom::String(name)), Value::Atom(Atom::ObjectPath(root))] = plug.as_slice() else { return Err(unhandled()) };
+            (ROOT, "org.a11y.atspi.Socket", "Embed", [plug]) => {
+                let (name, root) = reference(plug).ok_or_else(unhandled)?;
                 let name = BusName::new(name).map_err(|_| unhandled())?;
                 let application = Application { name, root: root.clone() };
                 self.number(&application)?;
@@ -84,8 +93,8 @@ impl Accessibility {
                 let root = ObjectPath::new(ROOT).map_err(|_| unreadable(ROOT))?;
                 vec![Value::Struct(vec![string(registry.as_str()), Value::Atom(Atom::ObjectPath(root))])]
             }
-            (ROOT, "org.a11y.atspi.Socket", "Unembed", [Value::Struct(plug)]) => {
-                let [Value::Atom(Atom::String(name)), Value::Atom(Atom::ObjectPath(root))] = plug.as_slice() else { return Err(unhandled()) };
+            (ROOT, "org.a11y.atspi.Socket", "Unembed", [plug]) => {
+                let (name, root) = reference(plug).ok_or_else(unhandled)?;
                 self.applications.retain(|application| application.name.as_str() != name || application.root != *root);
                 Vec::new()
             }
@@ -105,10 +114,11 @@ impl Accessibility {
         let number = Value::Variant(Box::new(Value::Atom(Atom::Int32(self.numbered))));
         self.numbered = self.numbered.checked_add(1).ok_or_else(|| Stopped::Registry("アプリの番号が尽きた".to_owned()))?;
         let body = vec![string("org.a11y.atspi.Application"), string("Id"), number];
-        self.call(application.name.as_str(), application.root.as_str(), "org.freedesktop.DBus.Properties", "Set", body)
+        self.call(application.name.as_str(), application.root.as_str(), "org.freedesktop.DBus.Properties", "Set", body).map(drop)
     }
 
-    fn call(&mut self, destination: &str, path: &str, interface: &str, member: &str, body: Vec<Value>) -> Result<(), Stopped> {
+    /// 呼び出して、返事を待つための番号を返す。
+    pub(super) fn call(&mut self, destination: &str, path: &str, interface: &str, member: &str, body: Vec<Value>) -> Result<u32, Stopped> {
         let destination = BusName::new(destination).map_err(|_| unreadable(destination))?;
         let kind = Kind::Call {
             path: ObjectPath::new(path).map_err(|_| unreadable(path))?,
@@ -118,9 +128,10 @@ impl Accessibility {
         self.send(kind, 0, Some(destination), body)
     }
 
-    fn send(&mut self, kind: Kind, flags: u8, destination: Option<BusName>, body: Vec<Value>) -> Result<(), Stopped> {
+    fn send(&mut self, kind: Kind, flags: u8, destination: Option<BusName>, body: Vec<Value>) -> Result<u32, Stopped> {
         self.serial = self.serial.checked_add(1).ok_or_else(|| Stopped::Registry("伝文の番号が尽きた".to_owned()))?;
         let message = Message { kind, flags, serial: self.serial, destination, sender: None, body };
-        self.bus.send(self.registry, message)?.map_err(|closed| Stopped::Registry(format!("送れない伝文 {closed:?}")))
+        self.bus.send(self.registry, message)?.map_err(|closed| Stopped::Registry(format!("送れない伝文 {closed:?}")))?;
+        Ok(self.serial)
     }
 }

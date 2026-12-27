@@ -122,7 +122,7 @@ impl Ruler<'_> {
         } else {
             return Ok(None);
         };
-        if dc_ref_of(gdi, api, dc)?.attributes.extra != 0 {
+        if dc_ref_of(gdi, api, dc)?.attributes.extra() != 0 {
             return Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont));
         }
         Ok(Some(ruler))
@@ -252,7 +252,7 @@ pub fn cell(gdi: &Gdi, api: &'static str, dc: u32) -> Result<(i32, i32), End> {
 /// - 後: [`raster_of`] のフォント @test(sake::guests ctlwrap::the_default_host_matches_windows)
 fn dotted<'a>(gdi: &'a Gdi, api: &'static str, dc: u32) -> Result<&'a raster::Raster, End> {
     let font = raster_of(gdi, TextDc::new(gdi, api, dc)?).ok_or_else(|| unsupported(api, Gdi32Case::NonDefaultFont))?;
-    if dc_ref_of(gdi, api, dc)?.attributes.extra != 0 {
+    if dc_ref_of(gdi, api, dc)?.attributes.extra() != 0 {
         return Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont));
     }
     Ok(font)
@@ -333,7 +333,7 @@ pub fn stock(code_page: CodePage, letters: &[u16]) -> Option<(i32, Vec<i32>)> {
 pub fn size(gdi: &Gdi, api: &'static str, dc: u32, bytes: &[u8]) -> Result<(i32, i32), End> {
     let narrow = |value: i64| i32::try_from(value).map_err(|_| unsupported(api, Gdi32Case::TooWide));
     if let Some((ttf, logical)) = memfont_of(gdi, TextDc::new(gdi, api, dc)?) {
-        let extra = i64::from(dc_ref_of(gdi, api, dc)?.attributes.extra);
+        let extra = i64::from(dc_ref_of(gdi, api, dc)?.attributes.extra());
         let width = if bytes.is_empty() { 0 } else {
             metrics::measure_memfont(ttf, logical, bytes, extra, false).map_err(|error| memfont_error(api, error))?.width
         };
@@ -344,7 +344,7 @@ pub fn size(gdi: &Gdi, api: &'static str, dc: u32, bytes: &[u8]) -> Result<(i32,
         let width = if bytes.is_empty() { 0 } else { ruler.width(gdi, api, bytes)? };
         return Ok((width, ruler.height(gdi, api)?));
     }
-    let extra = dc_ref_of(gdi, api, dc)?.attributes.extra;
+    let extra = dc_ref_of(gdi, api, dc)?.attributes.extra();
     if let Some(font) = raster_of(gdi, TextDc::new(gdi, api, dc)?) {
         let ends = raster_ends(font, api, bytes, extra)?;
         let [height, ..] = font.longs;
