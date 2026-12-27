@@ -152,6 +152,21 @@ fn failures_in_photoshop_fields_are_passed_over() {
 }
 
 #[test]
+fn an_xmp_segment_is_read_twice() {
+    let packet = b"<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\"/></rdf:RDF>";
+    let mut data = vec![0xff, 0xd8, 0xff, 0xe1];
+    data.extend_from_slice(&u16::try_from(packet.len().saturating_add(31)).unwrap().to_be_bytes());
+    data.extend_from_slice(b"http://ns.adobe.com/xap/1.0/\0");
+    data.extend_from_slice(packet);
+    data.extend_from_slice(&[0xff, 0xda, 0, 2]);
+    let end = data.len();
+    let (trace, done) = run(&data, None);
+    let items = pieces(end, &[(4, 2), (2, 33), (35, 76), (35, u32::try_from(packet.len()).unwrap())]);
+    assert!(trace.ends_with(&format!("s1:0 {items} s1:0 s0:{end}n s0:{end}n")), "{trace}");
+    assert_eq!(done, Marked::Done);
+}
+
+#[test]
 fn other_segments_are_not_measured() {
     for data in [
         &b"\xff\xd8\xff\xe2\0\x0eICC_PROFILE\0\xff\xe2\0\x0eICC_PROFILE\0\xff\xda\0\x02"[..],
@@ -180,7 +195,7 @@ fn unknown_segments_are_read_whole() {
 
 #[test]
 fn a_segment_that_straddles_a_read_is_passed_at_its_length() {
-    let segment = |unknown| Segment { at: 4088, len: 100, jfif: None, unknown, probe: None, profile: false, later: Vec::new(), exif: None, photoshop: None };
+    let segment = |unknown| Segment { at: 4088, len: 100, jfif: None, unknown, probe: None, profile: false, later: Vec::new(), exif: None, photoshop: None, xmp: None };
     assert_eq!((segment(true).passed(), segment(false).passed()), (4092, 4190));
 }
 
@@ -235,7 +250,7 @@ fn app2_and_app13_are_read_as_they_are_passed() {
             assert_eq!(run(&data, Some(fail)).1, Marked::Unmeasured, "{marker} {fail}");
         }
     }
-    assert_eq!(Segment { at: 2, len: 14, jfif: None, unknown: true, probe: None, profile: false, later: Vec::new(), exif: None, photoshop: None }.probed(0, 0), None);
+    assert_eq!(Segment { at: 2, len: 14, jfif: None, unknown: true, probe: None, profile: false, later: Vec::new(), exif: None, photoshop: None, xmp: None }.probed(0, 0), None);
     let (mut markers, _) = Markers::new(&found(&only(0xed), 0)).unwrap();
     // 10 バイトに満たない先の読みは測っていない。
     let cut = only(0xed);

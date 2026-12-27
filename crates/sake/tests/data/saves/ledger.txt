@@ -10350,6 +10350,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7? list `sake_windowscodecs_core::incoming::markers::Later`,
   8? { 1? `sake_windowscodecs_core::incoming::exif::Plan`, },
   9? { 1? `sake_windowscodecs_core::incoming::exif::Plan`, },
+  10? { 1? u32, },
 };
 `sake_windowscodecs_core::incoming::markers::Step` = <
   1 {},
