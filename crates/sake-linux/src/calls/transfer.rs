@@ -1,5 +1,7 @@
 //! 読み書き: 記述子と、ゲストのメモリの範囲の間で写す。
 
+mod map;
+
 use sake_files::SocketKind;
 use sake_linux_core::socket::Message;
 use std::collections::VecDeque;

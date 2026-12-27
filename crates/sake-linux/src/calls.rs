@@ -40,7 +40,6 @@ mod epoll;
 mod execute;
 mod files;
 mod listing;
-mod map;
 mod netlink;
 pub mod numbers;
 mod poll;

@@ -18,7 +18,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 開いていなければ `None`
     /// - 後: 標準の入出力は向き、他はファイル @test(memory_calls_match_linux)
-    pub(super) fn mappable(&self, descriptor: u32, offset: u64) -> Option<Direction> {
+    pub(in crate::calls) fn mappable(&self, descriptor: u32, offset: u64) -> Option<Direction> {
         let port = self.disk.port(descriptor).ok()?;
         Some(match port {
             Some(Port::Input) => Direction::Read,
@@ -49,7 +49,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 読めるように開いていなければ EACCES、位置がファイルの位置に収まらなければ EOVERFLOW。他は [`ProcessMemory::map_file`] と同じ
     /// - 後: 対応づけた番地 @test(file_mappings_match_linux)
-    pub(super) fn map_regular(&mut self, request: FileMap) -> Result<u64, Failure> {
+    pub(in crate::calls) fn map_regular(&mut self, request: FileMap) -> Result<u64, Failure> {
         let FileMap { len, descriptor, offset, .. } = request;
         let fd = descriptor.cast_signed();
         let mapped = self.disk.files.keep_mapped_open(fd).map_err(failure)?;
