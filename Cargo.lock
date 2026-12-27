@@ -2523,10 +2523,12 @@ name = "sake-shell32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
  "sake-comctl32-core",
  "sake-core",
  "sake-num",
+ "sake-ordered",
  "sake-save",
  "sake-winapi",
 ]

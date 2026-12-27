@@ -4,6 +4,7 @@ use sake_user32::desk::Desk;
 use sake_save::Save;
 
 mod argv;
+mod change;
 pub mod cases;
 pub(super) mod malloc;
 mod needs;
@@ -34,6 +35,9 @@ pub struct Shell32 {
     /// 文書のフォルダーの番号を SHGetFileInfoW で問うたことがあるか。
     #[save(4, absent = false)]
     pub(crate) documents_listed: bool,
+    /// SHChangeNotify を呼んだか。
+    #[save(5)]
+    announced: sake_shell32_core::change::Announced,
 }
 
 sake::win::leaf::leaf!(Shell32, Shell32, over Desk);
@@ -41,6 +45,7 @@ sake::win::leaf::leaf!(Shell32, Shell32, over Desk);
 /// この DLL の関数の表。src/shell32/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
     &argv::APIS,
+    &change::APIS,
     &sysicons::APIS,
     &malloc::APIS,
     &folder::APIS,

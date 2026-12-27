@@ -15,13 +15,18 @@ static void notify(const char *name, LONG event, UINT flags, const void *first) 
 
 void entry(void) {
     static const char PATH[] = "C:\\sake-none";
+    static const unsigned char EMPTY[2] = {0, 0};
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     notify("unknown-type", 0x2, 0x8, PATH);
     notify("assoc", 0x08000000, 0, NULL);
     notify("assoc", 0x08000000, 0, NULL);
     notify("none", 0, 0, NULL);
-    notify("assoc", 0x08000000, 0, NULL);
     notify("create-null", 0x2, 0x1, NULL);
+    notify("dword", 0x2, 0x3, (const void *)1);
+    notify("assoc", 0x08000000, 0, NULL);
+    notify("empty-list", 0x2, 0, EMPTY);
+    notify("assoc", 0x08000000, 0, NULL);
+    notify("assoc-path", 0x08000000, 0x1, PATH);
     notify("assoc", 0x08000000, 0, NULL);
     notify("create-a", 0x2, 0x1, PATH);
     notify("assoc", 0x08000000, 0, NULL);
