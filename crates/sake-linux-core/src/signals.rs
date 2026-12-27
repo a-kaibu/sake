@@ -1,5 +1,10 @@
 //! シグナルの設定: シグナルごとの動作 (rt_sigaction)、止めているシグナル (rt_sigprocmask)、別のスタック (sigaltstack)。
 
+mod cause;
+mod timers;
+
+pub use self::cause::Cause;
+
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::errno::Errno;
@@ -37,47 +42,6 @@ const RESTARTS: u64 = 0x1000_0000;
 const NOT_DEFERRED: u64 = 0x4000_0000;
 /// 配るときに動作を既定へ戻す旗 (SA_RESETHAND)。
 const ONCE: u64 = 0x8000_0000;
-
-/// シグナルの原因 (siginfo に書くもの)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Cause {
-    /// プロセスが送った (SI_USER)。
-    Sent {
-        /// 送ったプロセス。
-        process: u32,
-        /// 送った利用者。
-        user: u32,
-    },
-    /// プロセスがスレッドを指して送った (SI_TKILL)。
-    Directed {
-        /// 送ったプロセス。
-        process: u32,
-        /// 送った利用者。
-        user: u32,
-    },
-    /// カーネルが送った (SI_KERNEL。タイマーの SIGALRM)。
-    Kernel,
-    /// 子が終わった (SIGCHLD)。
-    Child {
-        /// si_code (CLD_EXITED か CLD_KILLED)。
-        code: u32,
-        /// 子のプロセス。
-        process: u32,
-        /// 子の利用者。
-        user: u32,
-        /// 終了コードか、終わらせたシグナルの番号。
-        status: u32,
-        /// 子が利用者の命令に使った時間 (clock_t の刻み)。
-        ticks: u32,
-    },
-    /// 命令の失敗。
-    Fault {
-        /// si_code。
-        code: u32,
-        /// si_addr。
-        address: u64,
-    },
-}
 
 /// ゲストの関数へ配るシグナル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -540,7 +504,8 @@ impl Signals {
             Queue::Thread => self.pending.iter().any(same),
             Queue::Process => process.pending.iter().any(same),
         };
-        if signal < Signal::REALTIME && repeats {
+        // (タイマーのシグナルは、タイマーごとに一つずつ別に残る)
+        if signal < Signal::REALTIME && repeats && !matches!(cause, Cause::Timer { .. }) {
             return Sent::Passed;
         }
         if !(full && present) {

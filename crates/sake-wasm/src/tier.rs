@@ -17,24 +17,19 @@
 //! - 最後の命令がブロックの先頭へ戻る (自分への直接分岐) とき、実行量が残っていれば、返らずに
 //!   module の中で次の周を続ける (持ち上げる命令は TF を変えないので、TF は確かめ直さない)。
 
-use sake_cpu::exec::{BlockLimit, Bus, Gate};
-use sake_meter::{Frame, Meter, Phase};
-use sake_num::{Absent, Clamped, OrAbsent as _};
 use sake_ssa::demand::{FlagsWrite, state_uses};
-use sake_ssa::ir::{Bin, Block, Effect, Input, Node, NodeOf, Step, Un, Unit, Value, X87Step};
-use sake_ssa::isa::{Isa, X86};
+use sake_ssa::ir::{Block, Input, Node, Value};
 use wasm_encoder::Instruction;
 
 use crate::abi::{self, Code};
 use crate::body::Body;
-use crate::compiler::Passes;
 use crate::head::Head;
 use crate::emit::at;
 use crate::plan::DONE;
 use self::layout::Room;
 use self::sketch::{Drawn, Sketch, Style};
 
-pub(crate) use crate::ops::{bin, operands, widen};
+pub(crate) use crate::ops::operands;
 
 mod effect;
 mod entry;
@@ -47,6 +42,11 @@ mod store;
 mod mmx;
 mod x87;
 mod xmm;
+
+mod code;
+mod prepare;
+pub use self::prepare::{Prepared, prepare};
+pub(crate) use self::prepare::{wide, prepare_recycling, optimize};
 
 /// 局所変数: 0 は引数 `budget`、1 は前の周までに実行した命令の数 (i64)、2 から周の入口の
 /// レジスタ 8 つと EFLAGS、その後に値 (値の番号の順)、その後に作業用が二つ (`status`・`entry`)。
@@ -181,268 +181,11 @@ const REG_SLOTS: [(u32, u32); 8] = [
 ];
 
 impl Tier<'_> {
-    /// レジスタの欄 `index` を最後の statepoint が入口の値のまま残すか。
-    fn kept(&self, index: u32) -> bool {
-        usize::try_from(index).ok().and_then(|at| self.kept.get(at)).copied().absent(Absent::PastEnd, false)
-    }
-
-    /// 命令 `instruction` を末尾へ足す。
-    fn op(&mut self, instruction: Instruction<'static>) {
-        self.code.push(instruction);
-    }
-
-    /// 定数 `value` を積む命令を足す。
-    #[flux_rs::spec(fn(&mut Self, u32) -> ())]
-    fn konst(&mut self, value: u32) {
-        self.op(Instruction::I32Const(value.cast_signed()));
-    }
-
-    /// 値 `value` をスタックに積む: 局所変数に置く値はその局所変数を読み、式のまま書く値
-    /// ([`inlined`]) はその式を書く。
-    fn value(&mut self, value: Value) {
-        if self.inline.get(value.index()).copied().absent(Absent::PastEnd, false) {
-            self.expression(value.index());
-        } else {
-            self.op(Instruction::LocalGet(local(self.block, value)));
-        }
-    }
-
-    /// 値 `at` の式をスタックに積む (使う値は計算してある)。読み出しの値は作用が書いた局所変数。
-    #[flux_rs::spec(fn(&mut Self, usize) -> ())]
-    fn expression(&mut self, at: usize) {
-        let Some(node) = self.block.node_at(at) else { return };
-        match node {
-            Node::Const(k) => self.konst(k),
-            Node::Input(input) => match input {
-                Input::Reg(reg) => self.op(Instruction::LocalGet(ENTRY.saturating_add(reg.number()))),
-                Input::Flags => self.op(Instruction::LocalGet(ENTRY_FLAGS)),
-                Input::FsBase | Input::GsBase => {
-                    self.konst(0);
-                    self.op(Instruction::I32Load(at_state(input_offset(input))));
-                }
-            },
-            Node::Load(_) => self.op(Instruction::LocalGet(FIRST_VALUE.saturating_add(u32::clamped(at)))),
-            Node::Bin(op, a, b) => {
-                if op == Bin::Eq && let Some(value) = crate::plan::equal_zero(self.block, a, b) {
-                    self.value(value);
-                    self.op(Instruction::I32Eqz);
-                } else {
-                    for value in [a, b] {
-                        self.value(value);
-                        for instruction in widen(op) {
-                            self.op(instruction.clone());
-                        }
-                    }
-                    for instruction in bin(op) {
-                        self.op(instruction.clone());
-                    }
-                }
-            }
-            Node::Un(op, a) => {
-                self.value(a);
-                self.op(match op {
-                    Un::Ctz => Instruction::I32Ctz,
-                    Un::Clz => Instruction::I32Clz,
-                });
-            }
-            Node::Select(c, a, b) => {
-                self.value(a);
-                self.value(b);
-                self.value(c);
-                self.op(Instruction::Select);
-            }
-            Node::Wide(op, hi, lo, divisor) => crate::divide::wide(self, op, hi, lo, divisor),
-        }
-    }
-
-    /// 値 `at` を局所変数へ計算する (使う値は計算してある)。読み出しの値は作用が書き、式のまま書く値は
-    /// 局所変数に置かない。
-    #[flux_rs::spec(fn(&mut Self, usize) -> ())]
-    fn compute(&mut self, at: usize) {
-        let Some(node) = self.block.node_at(at) else { return };
-        if matches!(node, Node::Load(_) | Node::Input(Input::Reg(_) | Input::Flags)) || self.inline.get(at).copied().absent(Absent::PastEnd, false) {
-            return;
-        }
-        self.expression(at);
-        self.op(Instruction::LocalSet(FIRST_VALUE.saturating_add(u32::clamped(at))));
-    }
-
-    /// 本筋の値のうち、時 `time` までに決まるものを計算する。
-    /// 本筋の値は決まる時の順 ([`Tier::order`]) に一度ずつ見る。
-    #[flux_rs::spec(fn(&mut Self, &[u32], u32) -> ())]
-    fn advance(&mut self, times: &[u32], time: u32) {
-        while let Some(at) = self.order.get(self.next).copied() {
-            if times.get(at).is_none_or(|t| *t > time) {
-                break;
-            }
-            self.next = self.next.saturating_add(1);
-            if !self.done.get(at).copied().absent(Absent::PastEnd, true) {
-                self.compute(at);
-                if let Some(slot) = self.done.get_mut(at) {
-                    *slot = true;
-                }
-            }
-        }
-    }
-
-    /// 命令 `step` の後の状態 (周の入口なら `None`) を記憶へ書き、命令の数 (前の周まで + `steps`) と理由
-    /// `code` で返る。本筋で計算していない値は、ここで計算する。周の入口の EFLAGS は、周を繰り返した後なら
-    /// 局所変数から書く ([`Tier::store_loop_flags`])。
-    #[flux_rs::spec(fn(&mut Self, Option<Step>, u32, Code) -> ())]
-    fn exit(&mut self, step: Option<Step>, steps: u32, code: Code) {
-        self.flush_halves();
-        self.x87_flush(step);
-        self.mmx_flush(step);
-        if let Some(region) = self.region {
-            self.region_leave(region, step, steps, code);
-            return;
-        }
-        if step.is_none() {
-            self.store_entry_registers();
-            self.konst(0);
-            self.konst(self.block.start());
-            self.op(Instruction::I32Store(at_state(abi::EIP)));
-            self.store_loop_flags();
-        }
-        if let Some(step) = step {
-            self.store_state(step, code == Code::Next);
-        }
-        // 繰り返さないなら DONE の局所変数は初期値 0 のまま。実行数 0 の足し込みは共有されない状態の記憶を変えない。
-        let used = [Instruction::LocalGet(DONE), Instruction::I64Const(i64::from(steps)), Instruction::I64Add];
-        let used = if !self.compact_exits { &used[..] } else if !self.loops { &used[1..2] } else if steps == 0 { &used[..1] } else { &used[..] };
-        if !self.compact_exits || self.loops || steps != 0 {
-            crate::emit::add_steps(&mut self.code, crate::emit::Counter::Optimized, used);
-        }
-        if let (Some(step), Code::Next) = (step, code) {
-            // つながらなければ chain が Next を返す。
-            crate::emit::chain(&mut self.code, local(self.block, step.after().eip), used, self.chain);
-        } else {
-            self.return_code(code);
-        }
-    }
-
-    /// Code を積んで関数から返る命令を足す。
-    fn return_code(&mut self, code: Code) {
-        self.op(Instruction::I32Const(code.number()));
-        self.op(Instruction::Return);
-    }
-
-    /// まだ周に入らない TF の抜け道。レジスタ・EFLAGS・XMM と実行数は入口の記憶のまま。
-    ///
-    /// # 契約
-    /// - 前: スタックの上に TF の真偽、周に入る前 (DONE は 0、レジスタ・EFLAGS・XMM の記憶はまだ変えていない) @caller
-    /// - 後: TF が立っていれば EIP をブロック先頭に戻し、それ以外の CPU の状態と実行数を変えず Interpret で返る命令を足す @test(trap_flag_exit_preserves_reused_backing_state)
-    fn trap_flag_exit(&mut self) {
-        if !self.compact_exits {
-            self.exit_if(None, 0, Code::Interpret);
-            return;
-        }
-        self.op(Instruction::If(wasm_encoder::BlockType::Empty));
-        self.konst(0);
-        self.konst(self.block.start());
-        self.op(Instruction::I32Store(at_state(abi::EIP)));
-        self.return_code(Code::Interpret);
-        self.op(Instruction::End);
-    }
-
-    /// スタックの上の i32 が 0 でなければ抜ける。
-    #[flux_rs::spec(fn(&mut Self, Option<Step>, u32, Code) -> ())]
-    fn exit_if(&mut self, step: Option<Step>, steps: u32, code: Code) {
-        if code == Code::Fault
-            && let Some(depth) = self.fault_exit
-        {
-            self.op(Instruction::BrIf(self.code.depth().saturating_sub(depth)));
-            return;
-        }
-        self.op(Instruction::If(wasm_encoder::BlockType::Empty));
-        self.exit(step, steps, code);
-        self.op(Instruction::End);
-    }
-
-    /// スタックの上の i32 が 0 でなければ、周の入口へ戻して返る ([`Code::Short`]、関数の一番外の
-    /// ブロック `$short` へ移る)。
-    fn short_if(&mut self) {
-        self.op(Instruction::BrIf(self.code.depth().saturating_sub(1)));
-    }
 }
 
 /// 状態の記憶の `offset` への 4 バイトの揃えの即値。
 fn at_state(offset: u32) -> wasm_encoder::MemArg {
     at(offset, 2)
-}
-
-/// 最適化の段へ渡す前の Guest SSA のブロック。
-#[derive(Debug)]
-pub struct Prepared<M: Isa = X86> {
-    /// 持ち上げ、簡約し、重複ロードを除いたブロック。
-    pub block: Block<M>,
-    /// 重複ロードの削減が読み出しを除いたか (そのときだけ簡約し直した)。
-    pub deduped: bool,
-}
-
-/// 80 ビットの形でしか計算できない x87 の命令 ([`sake_ssa::ir::Lifted::wide`]) を持つブロックか。
-///
-/// # 契約
-/// - 後: そういう命令の作用が一つでもあれば真 @test(blocks_with_wide_instructions_take_the_extended_form)
-pub(crate) fn wide(block: &Block) -> bool {
-    block.effects.iter().any(|effect| matches!(effect, Effect::X87(X87Step { op: Unit::X87(lifted), .. }) if lifted.wide()))
-}
-
-/// `eip` から持ち上げ、簡約と重複ロードの削減をする (段ごとに計測器の枠に入る)。実行の統括と、生成した
-/// 命令を数える sake-bench が同じ道を通る。
-///
-/// # 契約
-/// - 後: `eip` から持ち上げ、簡約し、重複ロードを除いたブロック。読み出しを除いたときだけ簡約し直し、`deduped` が真になる。段ごとに計測器の枠に入る @test(optimized_blocks_run_the_same_as_the_reference)
-#[flux_rs::spec(fn<B, R>(&mut B, u32, Option<Gate>, BlockLimit, &mut R) -> Prepared)]
-pub fn prepare<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, limit: BlockLimit, meter: &mut R) -> Prepared {
-    prepare_with(bus, eip, gate, Passes::default(), limit, meter)
-}
-
-/// 実行時の命令読み出しで持ち上げ、選んだ最適化を順に行う。各段で計測器の枠に入る。
-#[flux_rs::spec(fn<B, R>(&mut B, u32, Option<Gate>, Passes, BlockLimit, &mut R) -> Prepared)]
-pub(crate) fn prepare_with<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, passes: Passes, limit: BlockLimit, meter: &mut R) -> Prepared {
-    let open = meter.enter(Frame::Phase(Phase::Lift));
-    let lifted = sake_ssa::lift::lift(bus, eip, gate, limit);
-    meter.leave(open);
-    optimize(lifted, passes, meter)
-}
-
-/// 同じ領域内の次の持ち上げに、空の節の領域だけを使い回す。
-#[flux_rs::spec(fn<B, R>(&mut B, u32, Option<Gate>, Passes, BlockLimit, &mut R, &mut Vec<Node>) -> Prepared)]
-pub(crate) fn prepare_recycling<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, passes: Passes, limit: BlockLimit, meter: &mut R, recycle: &mut Vec<Node>) -> Prepared {
-    let open = meter.enter(Frame::Phase(Phase::Lift));
-    let lifted = sake_ssa::lift::lift_recycling(bus, eip, gate, limit, core::mem::take(recycle));
-    meter.leave(open);
-    optimize_recycling(lifted, passes, meter, Some(recycle))
-}
-
-/// 選んだ簡約と重複ロードの除去を順に行う。除いたときだけ deduped を立て、簡約が有効なら再び簡約する。
-pub(crate) fn optimize<M: Isa, R: Meter + ?Sized>(lifted: Block<M>, passes: Passes, meter: &mut R) -> Prepared<M> {
-    optimize_recycling(lifted, passes, meter, None)
-}
-
-fn optimize_recycling<M: Isa, R: Meter + ?Sized>(lifted: Block<M>, passes: Passes, meter: &mut R, recycle: Option<&mut Vec<NodeOf<M>>>) -> Prepared<M> {
-    let simplify = |block: Block<M>, meter: &mut R, recycle: Option<&mut Vec<NodeOf<M>>>| {
-        if !passes.simplify {
-            return block;
-        }
-        let open = meter.enter(Frame::Phase(Phase::Simplify));
-        let simple = sake_ssa::simplify::simplify_owned_recycling(block, recycle);
-        meter.leave(open);
-        simple
-    };
-    let simple = simplify(lifted, meter, recycle);
-    if !passes.dedupe_loads {
-        return Prepared { block: simple, deduped: false };
-    }
-    let open = meter.enter(Frame::Phase(Phase::Dedupe));
-    let deduped = sake_ssa::dedupe::dedupe_loads_changed(&simple);
-    meter.leave(open);
-    // 除いた読み出しが無ければ、簡約し直さず、無変更のブロックも複製しない。
-    match deduped {
-        Some(block) => Prepared { block: simplify(block, meter, None), deduped: true },
-        None => Prepared { block: simple, deduped: false },
-    }
 }
 
 /// ブロック `block` (約束の成り立つもの) の module。命令が一つも無ければ `None`。
