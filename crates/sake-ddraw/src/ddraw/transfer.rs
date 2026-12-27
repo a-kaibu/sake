@@ -8,20 +8,19 @@ use kome::ProcessId;
 use super::api::*;
 use super::between::{self, Fold, Refusal, Shape, Side, Way};
 use sake_raster::surface::blit::{self, Means, Mirror, Source, Transfer, Within};
-use sake_raster::surface::plane::{Format, Plane, Rect};
+use sake_raster::surface::plane::{Plane, Rect};
 use super::desc::{BltFx, Layout};
 use sake_raster::surface::tint::Key;
 use super::surface::{E_FAIL, pixels_of};
+use super::screen::{present, shown, to_window};
 use super::{Clipper, DDSCAPS_PRIMARYSURFACE, DDSCAPS_VIDEOMEMORY, DDSCAPS_ZBUFFER, Kind, Surface};
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
-use crate::ddraw::cases::DdrawCase;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
 use sake_raster::geom::{Point, Size};
-use sake::win::args::Hwnd;
 use sake::win::{Env, Reply, state};
 
 /// 実機がどの組でも DDERR_INVALIDPARAMS で断る旗 (ddflags.golden)。
@@ -31,6 +30,8 @@ const DDERR_EXCEPTION: u32 = 0x8876_0037;
 
 /// 面の矩形の行の帯をゲストのメモリから読む: 帯の先頭の番地、帯の並び、帯の中の矩形、内容。
 pub(super) struct Band {
+    /// 帯を読んだ面。書き戻すと、主面なら画面に見せる。
+    surface: u32,
     addr: u32,
     pub(super) plane: Plane,
     pub(super) rect: Rect,
@@ -38,7 +39,7 @@ pub(super) struct Band {
 }
 
 /// 矩形の行の帯の番地・並び・帯の中へ動かした矩形と、その画素のバイト列。
-pub(super) fn read_band(process: ProcessId, env: &mut Env<'_>, api: &'static str, surface: &Surface, rect: Rect) -> Result<Band, End> {
+pub(super) fn read_band(process: ProcessId, env: &mut Env<'_>, api: &'static str, (id, surface): (u32, &Surface), rect: Rect) -> Result<Band, End> {
     let pixels = pixels_of(surface, api)?;
     let top = u32::try_from(rect.top).map_err(|_| state("帯の上"))?;
     let bottom = u32::try_from(rect.bottom).map_err(|_| state("帯の下"))?;
@@ -46,7 +47,7 @@ pub(super) fn read_band(process: ProcessId, env: &mut Env<'_>, api: &'static str
     let Ok(bytes) = abi::read_vec(process, env, Va::new(addr), host_len(plane.bytes())).or_fault()? else {
         return Err(state("面の画素を読めない"));
     };
-    Ok(Band { addr, plane, rect: rect.moved_back(Point { x: 0, y: rect.top }).ok_or(state("帯の中の矩形"))?, bytes })
+    Ok(Band { surface: id, addr, plane, rect: rect.moved_back(Point { x: 0, y: rect.top }).ok_or(state("帯の中の矩形"))?, bytes })
 }
 
 /// 面 `id` の矩形の行の帯を読む ([`read_band`] を自分の状態とゲストのメモリを同時に借りて呼ぶ)。
@@ -54,15 +55,15 @@ pub(super) fn read_band(process: ProcessId, env: &mut Env<'_>, api: &'static str
 pub(super) fn read_surface_band(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, id: u32, rect: Rect) -> Result<Band, End> {
     let process = ctx.process();
     let (ddraw, _, env) = ctx.parts();
-    read_band(process, env, api, surface(ddraw, api, id)?, rect)
+    read_band(process, env, api, (id, surface(ddraw, api, id)?), rect)
 }
 
-/// 帯のバイト列をその番地へ書いた。
+/// 帯のバイト列をその番地へ書き、排他の協調レベルの主面なら画面に見せる。
 pub(super) fn write_band(ctx: &mut Ctx<'_, '_, Ddraw>, band: &Band) -> Result<(), End> {
     if abi::write_bytes(ctx.process(), ctx.env(), Va::new(band.addr), &band.bytes).or_fault()?.is_err() {
         return Err(state("面の画素へ書けない"));
     }
-    Ok(())
+    present(ctx, band.surface)
 }
 
 /// 転送元の矩形の帯と、そのすぐ前の 3 バイト。
@@ -390,48 +391,6 @@ fn to_primary(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, source: u32, transfer: Tr
     let moved = Transfer { from: origin.band.rect, ..transfer };
     // 転送先の矩形は画面よりどれだけ大きくてもよいので、クライアントに重なる画素だけを計算する。
     to_window(ctx, shown, |pixels| blit::stretch(pixels, shown.face, shown.corner, origin.source(), moved, None))
-}
-
-/// 主面への書き込みが届く、見えているウィンドウの部分。
-#[derive(Clone, Copy)]
-struct Shown {
-    hwnd: Hwnd,
-    /// ウィンドウの面の並び (青・緑・赤・0)。
-    face: Plane,
-    /// クライアントの左上の画面の位置。
-    corner: Point<i32>,
-    /// 書いてよい矩形。左上はクライアントの左上から数える。
-    part: Rect,
-}
-
-/// 主面 `this` に付けたクリッパのウィンドウのうち、画面の矩形 `to` に重なる見える部分。
-fn shown(ctx: &Ctx<'_, '_, Ddraw>, this: u32, to: Rect) -> Result<Option<Shown>, End> {
-    const API: &str = "IDirectDrawSurface7::Blt";
-    let clipper = surface(ctx.dll(), API, this)?.clipper.ok_or(unsupported(API, DdrawCase::PrimaryWithoutClipper))?;
-    let Kind::Clipper(Clipper { hwnd, owner: _, list: _, pending: _ }) = kind(ctx.dll(), API, clipper)? else { return Err(state("主面のクリッパが無い")) };
-    let hwnd = hwnd.ok_or(unsupported(API, DdrawCase::ClipperWithoutWindowToPrimary))?;
-    let window = super::needs::window_of(ctx, hwnd).ok_or(unsupported(API, DdrawCase::ClipperDestroyedWindowToPrimary))?;
-    if !window.visible() {
-        return Ok(None);
-    }
-    let client = window.client();
-    let Some(part) = to.overlap(client) else { return Ok(None) };
-    let (width, height) = client.size();
-    let face = Plane::packed(Size { width, height }, Format::Rgb32).ok_or(state("ウィンドウの面の大きさ"))?;
-    let corner = Point { x: client.left, y: client.top };
-    let part = part.moved_back(corner).ok_or(state("クライアントの中の矩形"))?;
-    Ok(Some(Shown { hwnd, face, corner, part }))
-}
-
-/// ウィンドウの部分 `shown` を `write` で書き換え、ホストへ見せる。`write` は、面の画素を受け取る。
-#[flux_rs::spec(fn<F>(&mut Ctx<Ddraw>, Shown, F) -> Result<(), End>)]
-fn to_window<F: FnOnce(&mut [u8]) -> Option<()>>(ctx: &mut Ctx<'_, '_, Ddraw>, shown: Shown, write: F) -> Result<(), End> {
-    let Shown { hwnd, face, corner: _, part } = shown;
-    super::needs::draw_on_window(ctx, hwnd, |surface| {
-        surface.resize(host_len(face.bytes()), 0);
-        write(surface).ok_or(state("確かめた転送ができない"))?;
-        blit::clear_high_bits(surface, face, part).ok_or(state("ウィンドウの面の画素"))
-    })
 }
 
 /// 転送先の矩形 `to` を `value` の画素に収まるビットで塗る。

@@ -3,6 +3,7 @@
 use sake_ddraw_core::sizes::turned;
 use sake::win::args::{ComObject, Flags};
 use crate::ddraw::cases::DdrawCase;
+use super::screen::present;
 use super::api::*;
 use super::refs::core_of;
 use super::{Chain, DDSCAPS_PRIMARYSURFACE, Kind};
@@ -84,6 +85,7 @@ pub(super) fn flip(ctx: &mut Ctx<'_, '_, Ddraw>, (this, target, flags): (ComObje
             surface.backing = backing;
         }
     }
+    present(ctx, core_of(ctx.dll(), this.0))?;
     Ok(Reply::Return(DD_OK))
 }
 
