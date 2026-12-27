@@ -1,5 +1,7 @@
 //! CPU の状態と状態の記憶の間の写し。
 
+use crate::abi::TrapCode;
+use sake_isa::Operands;
 use sake_num::Clamped;
 use super::{BASELINE_STEPS, Bases, EIP, FLAGS, FS_BASE, GS_BASE, INTEGER_LEN, LAZY_A, LAZY_B, LAZY_OP, OPTIMIZED_STEPS, REGION_BASE, REGS, RUNNING, SIMD_LEN, TLB_BASE, TRAP_KIND, TRAP_VALUE, XMM_RANGE};
 
@@ -71,10 +73,10 @@ pub(super) fn long_at(bytes: &[u8], at: usize) -> Option<u64> {
 /// - 拒む: `op` が 0 でも演算の番号でもなければ `None`
 /// - 後: `op` が 0 なら `flags`、でなければ LazyOp::from_code(op) の apply(a, b, flags) @test(lazy_flags_in_the_state_decode_to_the_reference_flags)
 #[must_use]
-pub fn flags(flags: u32, op: u32, a: u32, b: u32) -> Option<u32> {
+fn flags(flags: u32, op: u32, a: u32, b: u32) -> Option<u32> {
     match op {
         0 => Some(flags),
-        code => Some(sake_ssa::ir::LazyOp::from_code(code)?.apply(a, b, flags)),
+        code => Some(sake_ssa::ir::LazyOp::from_code(code)?.apply(Operands { a, b }, flags)),
     }
 }
 
@@ -86,7 +88,7 @@ pub struct Returned {
     /// そのうち、最適化の段のブロックが実行した命令の数。
     pub optimized_steps: u64,
     /// トラップの種類と値 (理由が [`Code::Trap`] のときだけ意味がある)。
-    pub trap: (i32, i32),
+    pub trap: TrapCode,
     /// 最後に走ったブロックの先頭 ([`RUNNING`])。
     pub running: u32,
 }
@@ -108,7 +110,7 @@ pub fn decode(bytes: &[u8], cpu: &mut sake_cpu::Cpu) -> Option<Returned> {
     let long = |offset: u32| long_at(bytes, usize::try_from(offset).ok()?);
     let (baseline_steps, optimized_steps) = (long(BASELINE_STEPS)?, long(OPTIMIZED_STEPS)?);
     let steps = baseline_steps.checked_add(optimized_steps)?;
-    Some(Returned { steps, optimized_steps, trap: (word(TRAP_KIND)?.cast_signed(), word(TRAP_VALUE)?.cast_signed()), running: word(RUNNING)? })
+    Some(Returned { steps, optimized_steps, trap: TrapCode { kind: word(TRAP_KIND)?.cast_signed(), value: word(TRAP_VALUE)?.cast_signed() }, running: word(RUNNING)? })
 }
 
 /// 状態の記憶の SIMD の部分 ([`MXCSR`] から) の XMM を `cpu` へ戻す (MXCSR はブロックが変えないので戻さない)。

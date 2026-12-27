@@ -1,6 +1,7 @@
 //! 80 ビットの値のままの x87 (sake_wasm::float): 計算の口が参照実行器の x87 の命令と同じ値・PE・条件の符号を返し、不正確の他の例外が
 //! 起きる計算だけを断ることと、その形のブロックが 53 ビットでない精度で module の中に留まり参照実行器と等しいこと。
 
+use sake_wasm::float::Asked;
 use proptest::prelude::*;
 use sake_cpu::f80::F80;
 use sake_wasm::compiler::{Compiler, Shape};
@@ -21,7 +22,7 @@ fn float_numbers_round_trip() {
     }
     let past = u32::try_from(Op::ALL.len()).unwrap();
     assert_eq!((Op::from_number(past), Op::from_number(u32::MAX)), (None, None));
-    assert_eq!(answer([-1, 0x37F], [(0, 0); 2]).meta, REFUSED);
+    assert_eq!(answer(Asked { op: -1, control: 0x37F }, [(0, 0); 2]).meta, REFUSED);
 }
 
 proptest! {

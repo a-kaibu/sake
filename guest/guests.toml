@@ -647,6 +647,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipwm"
+about = "GDI+ の ImageAttributes の折り返し指定"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipck"
 about = "GDI+ の ImageAttributes の色のキー"
 golden = true

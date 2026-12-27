@@ -204,6 +204,28 @@ proc
 send.bare
  result=0x00000064
  error=0x000004d2
+set.wide
+ result=0x00000001
+ error=0x000004d2
+get.wide
+ result=0x00000001
+ error=0x000004d2
+ data=0x00000002
+ data.high=0x00000002
+ id.high=0x00000001
+ data.high=0x00000002
+ wparam.high=0x00000003
+ lparam.high=0x00000004
+proc
+ message=0x00000402
+ id=0x00000003
+ data=0x00000004
+send.wide
+ result=0x00000064
+ error=0x000004d2
+remove.wide
+ result=0x00000001
+ error=0x000004d2
 set.first.last
  result=0x00000001
  error=0x000004d2

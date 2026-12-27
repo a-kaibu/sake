@@ -1,7 +1,7 @@
 //! 即値を使うデータ処理の解読。
 
 use super::{reg, reg_or_sp, size};
-use crate::alu::logical_immediate;
+use crate::alu::{Turned, logical_immediate};
 use crate::bits::{field, flag, sign_extend, wide};
 use crate::inst::{Data, FieldFill, Inst, Logic, MoveWide, Operand, SetFlags};
 use crate::state::Size;
@@ -55,7 +55,7 @@ pub(super) const fn set_flags(write: bool) -> SetFlags {
 /// 即値のビットごとの演算。
 const fn logic(word: u32) -> Option<Data> {
     let size = size(word);
-    let Some(imm) = logical_immediate(size, flag(word, 22), field(word, 16, 6), field(word, 10, 6)) else {
+    let Some(imm) = logical_immediate(size, flag(word, 22), Turned { immr: field(word, 16, 6), imms: field(word, 10, 6) }) else {
         return None;
     };
     let (op, flags) = logic_kind(word);
