@@ -30,6 +30,7 @@ pub(crate) mod extents;
 pub(crate) mod tables;
 pub(crate) mod glyphform;
 pub mod shaping;
+pub mod leading;
 pub mod letter;
 pub mod logfont;
 
