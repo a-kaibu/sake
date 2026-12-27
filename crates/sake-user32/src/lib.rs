@@ -146,7 +146,6 @@ pub use self::class::class_key;
 pub use self::message::{Filter, Message, Target, TickCount};
 pub use sake_user32_core::changes::MessageRange;
 pub use sake::win::encoding::Encoding;
-
 use sake_user32_core::{atoms::{Atoms, FIRST_ATOM}, switches::Switches};
 use sake_gdi32::windowed::WindowSurfaces;
 use sake_save::Save;
