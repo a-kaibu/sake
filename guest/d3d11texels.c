@@ -16,6 +16,7 @@ static const FORMAT FORMATS[] = {
     {"r8g8", 49, 2, BITS},          {"r10g10b10a2", 24, 4, BITS},   {"r16g16b16a16", 11, 8, BITS}, {"r16g16", 35, 4, BITS},
     {"r16_float", 54, 2, HALF_REALS}, {"r16g16_float", 34, 4, HALF_REALS}, {"r16g16b16a16_float", 10, 8, HALF_REALS},
     {"r32g32_float", 16, 8, REALS}, {"r32g32b32a32_float", 2, 16, REALS},
+    {"r8g8b8a8", 28, 4, BITS},       {"b8g8r8a8", 87, 4, BITS},      {"a8", 65, 1, BITS},
 };
 
 static void *sample_pixel;
