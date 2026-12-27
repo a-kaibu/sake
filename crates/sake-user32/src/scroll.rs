@@ -30,15 +30,18 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::User;
 use super::family::WS_CHILD;
-use super::{Hwnd, Window};
-use super::derived::bar::Extent;
+use super::Hwnd;
+mod memory;
 #[cfg(kani)]
 mod proofs;
+
+use memory::{remember, remembered, shown_unchanged};
+pub(super) use memory::{held, held_across, hold};
 
 use super::frame::{WS_HSCROLL, WS_VSCROLL};
 pub use sake_user32_core::scroll::Scroll;
 pub(super) use sake_user32_core::scroll::{Range, Ranges};
-use sake_user32_core::scroll::{Arrows, How, Wanted, LastError, Memory, Refusal, SIF_ALL, SIZE, Settled, Side, Trail};
+use sake_user32_core::scroll::{How, LastError, Memory, Refusal, SIF_ALL, SIZE, Settled, Side};
 use super::seq::{self, Done, Step};
 
 /// スクロールバーの範囲の関数。
@@ -363,86 +366,6 @@ fn get_scroll_range(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, min, max): (Hwnd, S
         ctx.set_last_error(WinError::NO_SCROLLBARS)?;
     }
     Ok(Reply::Return(TRUE))
-}
-
-/// 様式を `before` から `after` にする呼び出しが、見えるウィンドウで測った形 (バーの無いまま) か。
-///
-/// # 契約
-/// - 後: 前にも後にも WS_HSCROLL も WS_VSCROLL も無ければ真 @kani(user_scroll_shown) @test(sake::guests wizbar::the_default_host_matches_windows)
-#[flux_rs::spec(fn(u32, u32) -> bool)]
-const fn shown_unchanged(before: u32, after: u32) -> bool {
-    const BARS: u32 = WS_HSCROLL | WS_VSCROLL;
-    before & BARS == 0 && after & BARS == 0
-}
-
-/// ウィンドウのスクロールバーの覚え。
-///
-/// # 契約
-/// - 後: 範囲を置いていなければ既定の覚え @test(sake::guests scrollbars::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Window) -> Scroll)]
-fn remembered(window: &Window) -> Scroll {
-    window.scroll.as_deref().copied().absent_default(Absent::Unset)
-}
-
-/// 手続きが自分で置いた、欄 `hwnd` の縦と、あれば横の範囲 (0 から最大まで、位置は 0) を覚える。
-///
-/// # 契約
-/// - 拒む: 31 ビットに収まらない範囲は `Unsupported`、無いウィンドウは内部の不変条件の違反
-/// - 後: 縦の範囲が `vertical`、横の範囲が `horizontal` (無ければ既定) で、次の SetScrollInfo は測っていないので断る跡 ([`Trail::Disabled`]) @test(sake::wizard wizlines_matches_japanese_windows) @test(sake::wizard wizmemo_matches_japanese_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Extent, Option<Extent>) -> Result<(), End>)]
-pub(super) fn hold(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, vertical: Extent, horizontal: Option<Extent>) -> Result<(), End> {
-    let range = |Extent { max, page }| match i32::try_from(max) {
-        Ok(max) => Ok(Range { min: 0, max, page, pos: 0 }),
-        Err(_) => Err(unsupported("元の手続きのスクロールバー", User32Case::RichTextOverLimit)),
-    };
-    let mut ranges = Ranges::DEFAULT.with(Side::Vertical, range(vertical)?);
-    if let Some(horizontal) = horizontal {
-        ranges = ranges.with(Side::Horizontal, range(horizontal)?);
-    }
-    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(sake::win::state("範囲を置く欄が無い"))?;
-    window.scroll = Some(Box::new(Scroll { memory: Memory::Held(ranges), trail: Trail::Disabled, wanted: Wanted::default(), arrows: Arrows::default(), toggled: false }));
-    Ok(())
-}
-
-/// [`hold`] で置いた、`window` の縦の範囲。
-///
-/// # 契約
-/// - 拒む: 範囲が無いか、最小か位置が 0 でなければ `None`
-/// - 後: その範囲 @test(sake::wizard wizrich_matches_japanese_windows)
-#[must_use]
-pub(super) fn held(window: &Window) -> Option<Extent> {
-    let Memory::Held(ranges) = remembered(window).memory else { return None };
-    match ranges.vertical {
-        Range { min: 0, max, page, pos: 0 } => u32::try_from(max).ok().map(|max| Extent { max, page }),
-        Range { .. } => None,
-    }
-}
-
-/// `window` の横の棒の範囲。
-///
-/// # 契約
-/// - 拒む: 範囲が無いか、最小か位置が 0 でなければ `None`
-/// - 後: その範囲 @test(sake::guests childframe::the_default_host_matches_windows)
-#[must_use]
-pub(super) fn held_across(window: &Window) -> Option<Extent> {
-    let Memory::Held(ranges) = remembered(window).memory else { return None };
-    match ranges.horizontal {
-        Range { min: 0, max, page, pos: 0 } => u32::try_from(max).ok().map(|max| Extent { max, page }),
-        Range { .. } => None,
-    }
-}
-
-/// ウィンドウ `hwnd` のスクロールバーの覚えと様式を替える。
-///
-/// # 契約
-/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
-/// - 後: 覚えが `scroll`、様式が `style` @test(sake::guests scrollbars::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Scroll, u32) -> Result<(), End>)]
-fn remember(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, scroll: Scroll, style: u32) -> Result<(), End> {
-    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(sake::win::state("範囲を置くウィンドウが無い"))?;
-    window.scroll = Some(Box::new(scroll));
-    window.style = style;
-    Ok(())
 }
 
 /// # 契約

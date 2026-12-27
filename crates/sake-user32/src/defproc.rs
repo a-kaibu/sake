@@ -343,8 +343,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         WM_WINDOWPOSCHANGING => window_pos_changing(ctx, handle, lparam.0),
         super::iconic::WM_QUERYOPEN => Ok(Reply::Return(TRUE)),
         WM_NCACTIVATE => nc_activate(ctx, handle, wparam.0),
-        WM_NCPAINT if ctx.dll().window(hwnd.0).is_some_and(|window| window.visible() && super::menu::init::has_row(ctx.dll(), window)) => nc_paint_menu(ctx, api, handle, wparam.0),
-        WM_NCPAINT if ctx.dll().window(hwnd.0).is_some_and(super::child::framed_itself) => super::child::paint_frame(ctx, api, handle),
+        WM_NCPAINT if super::child::nonclient::paints(ctx.dll(), hwnd.0) => super::child::nonclient::paint(ctx, api, handle, wparam.0),
         WM_ACTIVATE if wparam.0 & 0xFFFF != 0 => {
             if ctx.dll().desktop.activation.active() != Some(handle) {
                 return Err(unsupported(api, User32Case::ActivateInactiveWindow));
@@ -527,7 +526,7 @@ fn nc_activate(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result
 /// - 拒む: wParam が 1 でも領域のハンドルでもない、活性でないウィンドウ、[`super::menu::draw_steps`] の拒むものなら `End`
 /// - 後: 上の答え @test(sake::guests showframed::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32) -> Result<Reply, End>)]
-fn nc_paint_menu(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
+pub(super) fn nc_paint_menu(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
     let at = ctx.at();
     if wparam != 1 && !super::needs::is_region(ctx, wparam) {
         return Err(unsupported(api, User32Case::PartialNcPaintWithMenu));
