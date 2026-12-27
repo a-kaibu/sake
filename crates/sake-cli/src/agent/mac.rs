@@ -72,7 +72,6 @@ const fn reason(refused: Refused) -> &'static str {
         Refused::NotPressable => "押せる部品でない",
         Refused::NoFocus => "文字を打つ欄が選ばれていない (click で欄を選ぶ)",
         Refused::NotEditable => "中身を置き換えられる欄でない",
-        Refused::Radio => "同じ組にほかのラジオボタンがあるボタンは、押したときの動きを macOS で測っていない",
         Refused::Chain => "相手の無いボタンの動作は応答の連なりを辿る (macOS で測っていない)",
         Refused::Caret => "アプリが文字を入れた欄は、打った文字の入る所を macOS で測っていない",
     }

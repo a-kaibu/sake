@@ -1,0 +1,112 @@
+made: r1=0 r2=0 r3=0 other-action=0 other-view=0 other-target=0 check=0 bare1=0 bare2=0 push=0
+set r1 1
+ after: r1=1 r2=0 r3=0 other-action=0 other-view=0 other-target=0 check=0 bare1=0 bare2=0 push=0
+set r2 1
+ after: r1=1 r2=1 r3=0 other-action=0 other-view=0 other-target=0 check=0 bare1=0 bare2=0 push=0
+set r1 1
+ after: r1=1 r2=1 r3=0 other-action=0 other-view=0 other-target=0 check=0 bare1=0 bare2=0 push=0
+added: r1=1 r2=1 r3=0 other-action=0 other-view=0 other-target=0 check=0 bare1=0 bare2=0 push=0
+set other-action 1
+ after: r1=1 r2=1 r3=0 other-action=1 other-view=0 other-target=0 check=0 bare1=0 bare2=0 push=0
+set other-view 1
+ after: r1=1 r2=1 r3=0 other-action=1 other-view=1 other-target=0 check=0 bare1=0 bare2=0 push=0
+set other-target 1
+ after: r1=0 r2=0 r3=0 other-action=1 other-view=1 other-target=1 check=0 bare1=0 bare2=0 push=0
+set check 1
+ after: r1=0 r2=0 r3=0 other-action=1 other-view=1 other-target=1 check=1 bare1=0 bare2=0 push=0
+set bare1 1
+ after: r1=0 r2=0 r3=0 other-action=1 other-view=1 other-target=1 check=1 bare1=1 bare2=0 push=0
+set push 1
+ after: r1=0 r2=0 r3=0 other-action=1 other-view=1 other-target=1 check=1 bare1=1 bare2=0 push=1
+click r2
+ in first:: r1=0 r2=1 r3=0 other-action=1 other-view=1 other-target=0 check=1 bare1=1 bare2=0 push=1
+ after: r1=0 r2=1 r3=0 other-action=1 other-view=1 other-target=0 check=1 bare1=1 bare2=0 push=1
+click r2
+ in first:: r1=0 r2=1 r3=0 other-action=1 other-view=1 other-target=0 check=1 bare1=1 bare2=0 push=1
+ after: r1=0 r2=1 r3=0 other-action=1 other-view=1 other-target=0 check=1 bare1=1 bare2=0 push=1
+click r3
+ in first:: r1=0 r2=0 r3=1 other-action=1 other-view=1 other-target=0 check=1 bare1=1 bare2=0 push=1
+ after: r1=0 r2=0 r3=1 other-action=1 other-view=1 other-target=0 check=1 bare1=1 bare2=0 push=1
+set r1 1
+ after: r1=1 r2=0 r3=0 other-action=1 other-view=1 other-target=0 check=1 bare1=1 bare2=0 push=1
+set r2 1
+ after: r1=0 r2=1 r3=0 other-action=1 other-view=1 other-target=0 check=1 bare1=1 bare2=0 push=1
+set r2 0
+ after: r1=0 r2=0 r3=0 other-action=1 other-view=1 other-target=0 check=1 bare1=1 bare2=0 push=1
+set other-target 1
+ after: r1=0 r2=0 r3=0 other-action=1 other-view=1 other-target=1 check=1 bare1=1 bare2=0 push=1
+click other-action
+ in second:: r1=0 r2=0 r3=0 other-action=1 other-view=1 other-target=1 check=1 bare1=1 bare2=0 push=1
+ after: r1=0 r2=0 r3=0 other-action=1 other-view=1 other-target=1 check=1 bare1=1 bare2=0 push=1
+click other-view
+ in first:: r1=0 r2=0 r3=0 other-action=1 other-view=1 other-target=1 check=1 bare1=1 bare2=0 push=1
+ after: r1=0 r2=0 r3=0 other-action=1 other-view=1 other-target=1 check=1 bare1=1 bare2=0 push=1
+click check
+ in first:: r1=0 r2=0 r3=0 other-action=1 other-view=1 other-target=1 check=0 bare1=1 bare2=0 push=1
+ after: r1=0 r2=0 r3=0 other-action=1 other-view=1 other-target=1 check=0 bare1=1 bare2=0 push=1
+click r1
+ in first:: r1=1 r2=0 r3=0 other-action=1 other-view=1 other-target=0 check=0 bare1=1 bare2=0 push=1
+ after: r1=1 r2=0 r3=0 other-action=1 other-view=1 other-target=0 check=0 bare1=1 bare2=0 push=1
+click push
+ in first:: r1=1 r2=0 r3=0 other-action=1 other-view=1 other-target=0 check=0 bare1=1 bare2=0 push=0
+ after: r1=1 r2=0 r3=0 other-action=1 other-view=1 other-target=0 check=0 bare1=1 bare2=0 push=0
+set bare2 1
+ after: r1=1 r2=0 r3=0 other-action=1 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+click bare1
+ after: r1=1 r2=0 r3=0 other-action=1 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+set bare2 1
+ after: r1=1 r2=0 r3=0 other-action=1 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+set r3 -1
+ after: r1=1 r2=0 r3=-1 other-action=1 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+click r1
+ in first:: r1=1 r2=0 r3=-1 other-action=1 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+ after: r1=1 r2=0 r3=-1 other-action=1 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+set r3 -1
+ after: r1=1 r2=0 r3=-1 other-action=1 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+set r1 -1
+ after: r1=1 r2=0 r3=-1 other-action=1 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+r2 action changed: r1=1 r2=0 r3=-1 other-action=1 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+set other-action 1
+ after: r1=1 r2=0 r3=-1 other-action=1 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+click r2
+ in second:: r1=1 r2=1 r3=-1 other-action=0 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+ after: r1=1 r2=1 r3=-1 other-action=0 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+two on and a mixed one added: r1=1 r2=1 r3=-1 other-action=0 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+set r1 1
+ after: r1=1 r2=1 r3=-1 other-action=0 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+click r1
+ in first:: r1=1 r2=1 r3=-1 other-action=0 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+ after: r1=1 r2=1 r3=-1 other-action=0 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+set r2 0
+ after: r1=1 r2=0 r3=-1 other-action=0 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+set r2 1
+ after: r1=0 r2=1 r3=0 other-action=0 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+set r3 -1
+ after: r1=0 r2=1 r3=-1 other-action=0 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+set r2 0
+ after: r1=0 r2=0 r3=-1 other-action=0 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+click r2
+ in first:: r1=0 r2=1 r3=0 other-action=0 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+ after: r1=0 r2=1 r3=0 other-action=0 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+set r3 -1
+ after: r1=0 r2=1 r3=-1 other-action=0 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+click r3
+ in first:: r1=0 r2=0 r3=1 other-action=0 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+ after: r1=0 r2=0 r3=1 other-action=0 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+set r3 -1
+ after: r1=0 r2=0 r3=-1 other-action=0 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+set r3 1
+ after: r1=0 r2=0 r3=1 other-action=0 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+set r3 -1
+ after: r1=0 r2=0 r3=-1 other-action=0 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+set r3 0
+ after: r1=0 r2=0 r3=0 other-action=0 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+move r1 aside
+ after: r1=0 r2=0 r3=0 other-action=0 other-view=1 other-target=0 check=0 bare1=1 bare2=1 push=0
+set r1 1
+ after: r1=1 r2=0 r3=0 other-action=0 other-view=0 other-target=0 check=0 bare1=1 bare2=1 push=0
+set r2 1
+ after: r1=1 r2=1 r3=0 other-action=0 other-view=0 other-target=0 check=0 bare1=1 bare2=1 push=0
+click r1
+ in first:: r1=1 r2=1 r3=0 other-action=0 other-view=0 other-target=0 check=0 bare1=1 bare2=1 push=0
+ after: r1=1 r2=1 r3=0 other-action=0 other-view=0 other-target=0 check=0 bare1=1 bare2=1 push=0
