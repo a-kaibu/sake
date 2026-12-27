@@ -2504,6 +2504,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wnetname"
+about = "WNetGetUniversalNameA/W を道筋の形・段・入れ物の大きさごとに呼ぶゲスト (`guest/wnetname.c`)。"
+golden = true
+
+[[guest]]
 name = "devbitmap"
 about = "画面と同じ形式のビットマップの画素のゲスト (`guest/devbitmap.c`)。"
 golden = true
@@ -10148,6 +10153,12 @@ machine = "x64"
 [[guest]]
 name = "x64lsaname"
 about = "x64 の LSA で名前を引くゲスト (`guest/x64lsaname.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64wnetname"
+about = "x64 の WNetGetUniversalName のゲスト (`guest/x64wnetname.c`)。"
 golden = true
 machine = "x64"
 

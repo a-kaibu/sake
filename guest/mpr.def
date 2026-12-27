@@ -1,3 +1,4 @@
 LIBRARY mpr.dll
 EXPORTS
 WNetGetUniversalNameA@16
+WNetGetUniversalNameW@16
