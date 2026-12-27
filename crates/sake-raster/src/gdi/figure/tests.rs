@@ -126,9 +126,9 @@ proptest::proptest! {
         let figure = Figure { start: (x, y), segments: vec![Segment::Line((y, x)), Segment::Curve([(x, x), (y, y), (x, y)])], closed };
         let by = Point { x: across, y: down };
         let moved = figure.displaced(by);
-        let (dx, dy) = (i64::from(across) * 16, i64::from(down) * 16);
-        proptest::prop_assert_eq!(moved.start, (x + dx, y + dy));
+        let (dx, dy): (i64, i64) = (i64::from(across).wrapping_mul(16), i64::from(down).wrapping_mul(16));
+        proptest::prop_assert_eq!(moved.start, (x.wrapping_add(dx), y.wrapping_add(dy)));
         proptest::prop_assert_eq!(moved.closed, closed);
-        proptest::prop_assert_eq!(moved.segments, vec![Segment::Line((y + dx, x + dy)), Segment::Curve([(x + dx, x + dy), (y + dx, y + dy), (x + dx, y + dy)])]);
+        proptest::prop_assert_eq!(moved.segments, vec![Segment::Line(shifted(y, x)), Segment::Curve([shifted(x, x), shifted(y, y), shifted(x, y)])]);
     }
 }
