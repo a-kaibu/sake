@@ -14,7 +14,7 @@ proptest! {
     #[test]
     fn only_clockwise_triangles_are_hit(column in -2i32..16, row in -2i32..16) {
         let at = At { column, row };
-        let covered = column >= 2 && row >= 2 && column + row < 16;
+        let covered = column >= 2 && row >= 2 && column.saturating_add(row) < 16;
         let found = hits(&triangle([[2.0, 2.0], [14.0, 2.0], [2.0, 14.0]], 0.5), 36, at);
         let expected = if covered { vec![Hit { offset: 36, depth: 0.5f32.to_bits() }] } else { vec![] };
         prop_assert_eq!(found, Ok(expected));
@@ -33,10 +33,10 @@ proptest! {
 
     #[test]
     fn records_are_written_only_when_all_fit(total in 0u32..6, room in 0u32..8) {
-        let found: Vec<Hit> = (0..total).map(|at| Hit { offset: at * RECORD, depth: 0 }).collect();
+        let found: Vec<Hit> = (0..total).map(|at| Hit { offset: at.saturating_mul(RECORD), depth: 0 }).collect();
         let (count, bytes) = answer(&found, room);
         prop_assert_eq!(count, total);
-        let expected = if room >= total { found.len() * PICK_RECORD } else { 0 };
+        let expected = if room >= total { found.len().saturating_mul(PICK_RECORD) } else { 0 };
         prop_assert_eq!(bytes.len(), expected);
     }
 }
