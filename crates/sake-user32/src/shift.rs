@@ -53,7 +53,7 @@ fn move_pixels(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, by: (
     if window.style & family::WS_CHILD != 0 || child_shown {
         return Err(unsupported(api, User32Case::ScrollWindowFamily));
     }
-    if user.carets.values().any(|caret| caret.owner == Some(hwnd)) {
+    if user.carets.owned_by(hwnd) {
         return Err(unsupported(api, User32Case::ScrollWindowCaret));
     }
     let (screen, client) = (desktop_rect(user.desktop.screen()), window.client());
