@@ -8461,6 +8461,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 {},
   4 {},
+  5 {},
 >;
 `sake_user32::destroy::turn::Destruction` = {
   1 u32,

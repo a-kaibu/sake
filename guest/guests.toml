@@ -6139,6 +6139,12 @@ about = "自分の重なるウィンドウの隠れた子の作成・断られ�
 golden = true
 
 [[guest]]
+name = "childwinw"
+about = "ゲストのクラスの子のウィンドウを CreateWindowExW で作るゲスト (`guest/childwinw.c`、Notepad++ の編集欄)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "childdlg"
 about = "隠れたダイアログの中のゲストのクラスの子を見せて壊すゲスト (`guest/childdlg.c`、体験版 2061)。"
 golden = true
