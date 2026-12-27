@@ -135,3 +135,97 @@ proptest! {
         prop_assert_eq!(ports.datagram_holders(port.wrapping_add(1)), vec![]);
     }
 }
+
+/// 表への一つの操作。
+#[derive(Clone, Copy, Debug)]
+enum Step {
+    Bind(u64, Claim),
+    Listen(u64),
+    Share(u64, bool),
+    Linger(u64, bool),
+    LingerAgain(u64),
+    Forget(u64),
+    Release(u64),
+    Advance(u64),
+}
+
+fn step() -> impl Strategy<Value = Step> {
+    let id = 0u64..6;
+    prop_oneof![
+        (id.clone(), claim()).prop_map(|(id, claim)| Step::Bind(id, claim)),
+        id.clone().prop_map(Step::Listen),
+        (id.clone(), any::<bool>()).prop_map(|(id, reuse)| Step::Share(id, reuse)),
+        (id.clone(), any::<bool>()).prop_map(|(id, both)| Step::Linger(id, both)),
+        id.clone().prop_map(Step::LingerAgain),
+        id.clone().prop_map(Step::Forget),
+        id.prop_map(Step::Release),
+        (0u64..90).prop_map(Step::Advance),
+    ]
+}
+
+/// 操作を表へ施して、答えを文にする。時刻は進むだけ。
+fn apply(ports: &mut Ports, now: &mut u64, step: Step) -> String {
+    match step {
+        Step::Bind(id, claim) => format!("{:?} {:?}", ports.bind(id, claim, Right::Ordinary), ports.endpoint(id)),
+        Step::Listen(id) => format!("{:?}", ports.listening(id)),
+        Step::Share(id, reuse) => {
+            ports.share(id, reuse);
+            String::new()
+        }
+        Step::Linger(id, both) => {
+            let local = ports.endpoint(id);
+            ports.linger(id, local, Endpoint { address: [127, 0, 0, 1], port: 5000 }, both);
+            String::new()
+        }
+        Step::LingerAgain(id) => {
+            ports.linger_again(id);
+            String::new()
+        }
+        Step::Forget(id) => {
+            ports.forget_remnant(id);
+            String::new()
+        }
+        Step::Release(id) => {
+            ports.release(id);
+            String::new()
+        }
+        Step::Advance(seconds) => {
+            *now = now.saturating_add(seconds);
+            ports.advance(*now);
+            String::new()
+        }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// どんな順の操作でも、待ち受けは重ならず、残りは期限を越えない。途中で保存して読み戻しても、続きは同じ。
+    #[test]
+    fn any_history_keeps_the_table_sound(steps in prop::collection::vec(step(), 0..40), saved_at in 0usize..40, windows: bool) {
+        let stack = if windows { Stack::Windows } else { Stack::Linux };
+        let (mut ports, mut now) = (Ports::of(stack), 0);
+        let mut restored: Option<(Ports, u64)> = None;
+        for (index, step) in steps.into_iter().enumerate() {
+            if index == saved_at {
+                let loaded = sake_save::read::<Ports>(&sake_save::write(&ports));
+                prop_assert!(loaded.as_ref().is_ok_and(|loaded| *loaded == ports));
+                restored = loaded.ok().map(|loaded| (loaded, now));
+            }
+            let answer = apply(&mut ports, &mut now, step);
+            if let Some((other, other_now)) = &mut restored {
+                prop_assert_eq!(apply(other, other_now, step), answer);
+                prop_assert!(*other == ports);
+            }
+            let listening: Vec<Claim> = ports.held.values().filter(|held| held.listening).map(|held| held.claim).collect();
+            for (at, first) in listening.iter().enumerate() {
+                for second in listening.iter().skip(at.saturating_add(1)) {
+                    prop_assert!(first.transport != second.transport || !stack.clashes(first.wanted, second.wanted));
+                }
+            }
+            prop_assert!(ports.lingering().iter().all(|one| (1..=LINGERING).contains(&one.seconds)));
+        }
+        ports.advance(now.saturating_add(LINGERING));
+        prop_assert!(ports.lingering().is_empty());
+    }
+}
