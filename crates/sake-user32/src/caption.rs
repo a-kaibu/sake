@@ -9,8 +9,6 @@ mod proofs;
 
 use crate::seq::Words;
 use sake_user32_core::template::Styles;
-use sake_num::{Absent, OrAbsent};
-use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use crate::cases::User32Case;
@@ -21,6 +19,7 @@ use sake::win::{Reply, state};
 use core::num::NonZeroU32;
 
 use super::cursor::Hcursor;
+pub use sake_user32_core::captionicons::{Icons, Kind, Making};
 use super::icons::Copied;
 use super::defproc::{ICON_CAPTION, WM_GETICON, WM_NCUAHDRAWCAPTION, WM_STYLECHANGED, WM_STYLECHANGING};
 use super::seq::{self, Check, Done, Effect, Param, Send, Step};
@@ -51,201 +50,6 @@ pub(super) const fn shown(window: &super::Window) -> bool {
     window.visible() && super::frame::captioned(window.style)
 }
 
-/// ウィンドウの小さいアイコン。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) enum Small {
-    /// 無い。
-    #[default]
-    None,
-    /// WM_SETICON の ICON_SMALL で置いたアイコン。
-    Given(NonZeroU32),
-    /// 大きいアイコンから作ったアイコン (小さいアイコンを置いていないとき)。
-    Made(NonZeroU32),
-}
-
-/// ウィンドウのアイコンの覚え (WM_SETICON・WM_GETICON) と、題名の欄のためにアイコンを尋ねたか。
-///
-/// Windows 実機 (guest/seticon.golden・iconown.golden): WM_SETICON は種類ごとの前のアイコンを返し、尋ねた印を消す。小さいアイコンを
-/// 置いていなければ、大きいアイコンから小さいアイコンを作り、ICON_SMALL2 だけがそれを答える。大きいアイコンが同じなら作り直さない。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub struct Icons {
-    /// WM_SETICON の ICON_BIG のアイコン。
-    #[save(1)]
-    big: Option<NonZeroU32>,
-    /// 小さいアイコン ([`Icons::small`])。
-    #[save(2)]
-    small: Option<NonZeroU32>,
-    /// 小さいアイコンが、大きいアイコンから作ったものか。
-    #[save(3)]
-    made: bool,
-    /// 題名の欄のアイコンを WM_GETICON で尋ねたか。Windows 実機 guest/dragaccept.golden: 枠の変化 (SetMenu・DrawMenuBar・
-    /// SWP_FRAMECHANGED・スクロールバーの範囲・動かす SetWindowPos)・WM_NCACTIVATE の既定の処理・WM_STYLECHANGED の既定の処理のうち
-    /// 最初のものが尋ね、次の WM_SETICON まで尋ねない (guest/ncactcap.golden・menuicon.golden・seticon.golden も)。
-    #[save(4)]
-    asked: bool,
-}
-
-/// アイコンの種類 (WM_SETICON・WM_GETICON の wParam)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Kind {
-    /// ICON_SMALL2 (WM_GETICON だけ)。
-    #[save(1)]
-    SmallOrMade,
-    /// ICON_SMALL。
-    #[save(2)]
-    Small,
-    /// ICON_BIG。
-    #[save(3)]
-    Big,
-}
-
-impl Kind {
-    /// WM_GETICON の wParam の種類。
-    ///
-    /// # 契約
-    /// - 拒む: 0・1・2 の他なら `None`
-    /// - 後: 0 は ICON_SMALL、1 は ICON_BIG、2 は ICON_SMALL2 @kani(user_icon_kind)
-    #[flux_rs::spec(fn(u32) -> Option<Kind>)]
-    pub(super) const fn of(word: u32) -> Option<Kind> {
-        match word {
-            0 => Some(Kind::Small),
-            1 => Some(Kind::Big),
-            2 => Some(Kind::SmallOrMade),
-            _ => None,
-        }
-    }
-
-    /// WM_GETICON の wParam。
-    ///
-    /// # 契約
-    /// - 後: [`Kind::of`] の逆 @kani(user_icon_kind)
-    #[flux_rs::spec(fn(Self) -> u32)]
-    pub(super) const fn word(self) -> u32 {
-        match self {
-            Kind::Small => 0,
-            Kind::Big => 1,
-            Kind::SmallOrMade => 2,
-        }
-    }
-
-    /// 題名の欄のために尋ねる順 (ICON_SMALL2・ICON_SMALL・ICON_BIG) の次の種類。
-    ///
-    /// # 契約
-    /// - 拒む: 最後の ICON_BIG なら `None`
-    /// - 後: 順の次の種類 @kani(user_icon_kind)
-    #[flux_rs::spec(fn(Self) -> Option<Kind>)]
-    pub(super) const fn next(self) -> Option<Kind> {
-        match self {
-            Kind::SmallOrMade => Some(Kind::Small),
-            Kind::Small => Some(Kind::Big),
-            Kind::Big => None,
-        }
-    }
-}
-
-/// 置いた後の小さいアイコンの扱い。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Making {
-    /// 覚えの小さいアイコンのまま。
-    Keep,
-    /// このアイコンから小さいアイコンを作る。
-    From(NonZeroU32),
-}
-
-impl Icons {
-    /// 小さいアイコン。
-    ///
-    /// # 契約
-    /// - 後: [`Icons::with`] で置いたもの @kani(user_icons_set)
-    #[flux_rs::spec(fn(Self) -> Small)]
-    const fn small(self) -> Small {
-        match (self.small, self.made) {
-            (None, _) => Small::None,
-            (Some(icon), false) => Small::Given(icon),
-            (Some(icon), true) => Small::Made(icon),
-        }
-    }
-
-    /// 小さいアイコンを `small` にした覚え。
-    ///
-    /// # 契約
-    /// - 後: 小さいアイコンだけが替わる @kani(user_icons_set)
-    #[flux_rs::spec(fn(Self, Small) -> Icons)]
-    const fn with(self, small: Small) -> Icons {
-        let (small, made) = match small {
-            Small::None => (None, false),
-            Small::Given(icon) => (Some(icon), false),
-            Small::Made(icon) => (Some(icon), true),
-        };
-        Icons { small, made, ..self }
-    }
-
-    /// 今のアイコンで、題名の欄のアイコンをもう尋ねたか。
-    ///
-    /// # 契約
-    /// - 後: 尋ねた印 @test(sake::guests fullwin::the_default_host_matches_windows)
-    #[must_use]
-    #[flux_rs::spec(fn(&Self) -> bool)]
-    pub(super) const fn asked(&self) -> bool {
-        self.asked
-    }
-
-    /// WM_GETICON の答え (無ければ 0)。
-    ///
-    /// # 契約
-    /// - 後: ICON_BIG は大きいアイコン、ICON_SMALL は置いた小さいアイコン、ICON_SMALL2 は置いたか作った小さいアイコン。無ければ 0 @kani(user_icons_set)
-    #[flux_rs::spec(fn(Self, Kind) -> u32)]
-    pub(super) const fn get(self, kind: Kind) -> u32 {
-        let icon = match (kind, self.small()) {
-            (Kind::Big, _) => self.big,
-            (Kind::Small | Kind::SmallOrMade, Small::Given(icon)) | (Kind::SmallOrMade, Small::Made(icon)) => Some(icon),
-            (Kind::Small, Small::Made(_)) | (Kind::Small | Kind::SmallOrMade, Small::None) => None,
-        };
-        match icon {
-            Some(icon) => icon.get(),
-            None => 0,
-        }
-    }
-
-    /// WM_SETICON で大きい (`big`) か小さいアイコンを `icon` にした後の覚えと、小さいアイコンを作るか。
-    ///
-    /// # 契約
-    /// - 後: 置いた種類だけが `icon` になり、尋ねた印は消える。小さいアイコンが無くて大きいアイコンが在るとき、大きいアイコンを同じものに替えただけなら前に作ったもののまま、他は (小さいアイコンを前から無いのに NULL にしたときも) 大きいアイコンから作る (guest/bigicon.golden の small.null.twice)。大きいアイコンが無ければ作ったものは消える @kani(user_icons_set)
-    #[flux_rs::spec(fn(Self, bool, Option<NonZeroU32>) -> (Icons, Making))]
-    pub(super) fn set(self, big: bool, icon: Option<NonZeroU32>) -> (Icons, Making) {
-        let after = if big { icon } else { self.big };
-        let given = match (big, self.small()) {
-            (false, _) => icon,
-            (true, Small::Given(small)) => Some(small),
-            (true, Small::None | Small::Made(_)) => None,
-        };
-        let (small, making) = match (given, after, self.small()) {
-            (Some(small), _, _) => (Small::Given(small), Making::Keep),
-            (None, None, _) => (Small::None, Making::Keep),
-            (None, Some(_), Small::Made(made)) if big && after == self.big => (Small::Made(made), Making::Keep),
-            (None, Some(source), _) => (Small::None, Making::From(source)),
-        };
-        (Icons { big: after, asked: false, ..self }.with(small), making)
-    }
-
-    /// 大きいアイコンから作った小さいアイコンを置いた覚え。
-    ///
-    /// # 契約
-    /// - 後: 小さいアイコンだけが作った `made` になる @kani(user_icons_set)
-    #[flux_rs::spec(fn(Self, NonZeroU32) -> Icons)]
-    pub(super) const fn made(self, made: NonZeroU32) -> Icons {
-        self.with(Small::Made(made))
-    }
-}
-
-/// `handle` が、どれかのウィンドウの大きいアイコンから作った小さいアイコンか。
-///
-/// # 契約
-/// - 後: あるウィンドウが今持つ、作ったアイコンなら真 @test(a_made_icon_is_known_while_its_window_lives)
-pub(super) fn made(user: &User, handle: super::cursor::Hcursor) -> bool {
-    user.windows.values().any(|window| matches!(window.icons.small(), Small::Made(icon) if icon.get() == handle.0))
-}
-
 /// ウィンドウ `handle` の題名の欄のアイコンを尋ねる段 ([`Step::AskIcons`]) の中身。
 ///
 /// # 契約
@@ -253,12 +57,13 @@ pub(super) fn made(user: &User, handle: super::cursor::Hcursor) -> bool {
 #[flux_rs::spec(fn(&mut User, Hwnd) -> Vec<Step>)]
 pub(super) fn ask_icons(user: &mut User, handle: Hwnd) -> Vec<Step> {
     let loaded = user.local.caption_icons_loaded;
-    let Some(window) = user.windows.get_mut(handle).filter(|window| super::frame::captioned(window.style)) else { return Vec::new() };
-    if window.icons.asked || !shows_icon(window.style) || super::frame::tool_window(Styles { style: window.style, ex_style: window.ex_style }) {
+    let Some(window) = user.windows.get(&handle).filter(|window| super::frame::captioned(window.style)) else { return Vec::new() };
+    if user.caption_icons.of(handle).asked() || !shows_icon(window.style) || super::frame::tool_window(Styles { style: window.style, ex_style: window.ex_style }) {
         // 二度目からは何も送らないので、列を始めない。
         return if loaded { Vec::new() } else { vec![Step::LoadCaption] };
     }
-    window.icons.asked = !super::frame::modal_window(Styles { style: window.style, ex_style: window.ex_style });
+    let remembered = !super::frame::modal_window(Styles { style: window.style, ex_style: window.ex_style });
+    user.caption_icons.mark_asked(handle, remembered);
     vec![Step::LoadCaption, ask(handle, Kind::SmallOrMade)]
 }
 
@@ -279,8 +84,8 @@ const fn ask(hwnd: Hwnd, kind: Kind) -> Step {
 #[flux_rs::spec(fn(&mut User, Hwnd, Kind, u32) -> Option<Step>)]
 pub(super) fn answered(user: &mut User, hwnd: Hwnd, kind: Kind, answer: u32) -> Option<Step> {
     if answer != 0 {
-        if let Some(window) = user.windows.get_mut(hwnd) {
-            window.icons.asked = true;
+        if user.windows.contains_key(&hwnd) {
+            user.caption_icons.mark_asked(hwnd, true);
         }
         return None;
     }
@@ -303,7 +108,7 @@ pub(super) const fn load_caption(user: &mut User) -> bool {
 #[flux_rs::spec(fn(&Ctx<User>, &str, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn get_icon(ctx: &Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
     let kind = Kind::of(wparam).ok_or(unsupported(api, User32Case::OtherGetIcon))?;
-    Ok(Reply::Return(ctx.dll().window(handle.0).map(|window| window.icons.get(kind)).absent(Absent::NotFound, 0)))
+    Ok(Reply::Return(ctx.dll().caption_icons.of(handle).get(kind)))
 }
 
 /// WM_SETICON の既定の処理。小さいアイコンを作るときの最後のエラーは、元のアイコンの種類で決まる
@@ -321,7 +126,7 @@ pub(super) fn set_icon(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: H
         Some(Kind::SmallOrMade) | None => return Err(unsupported(api, User32Case::OtherSetIcon)),
     };
     let window = ctx.dll().window(handle.0).ok_or(state("アイコンを置くウィンドウが無い"))?;
-    let (before, visible, captioned) = (window.icons, window.visible(), shown(window));
+    let (before, visible, captioned) = (ctx.dll().caption_icons.of(handle), window.visible(), shown(window));
     let changed = before.get(kind) != lparam;
     if visible && changed {
         match kind {
@@ -341,7 +146,7 @@ pub(super) fn set_icon(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: H
             }
         },
     };
-    ctx.dll_mut().windows.get_mut(handle).ok_or(state("アイコンを置くウィンドウが無い"))?.icons = icons;
+    ctx.dll_mut().caption_icons.keep(handle, icons);
     let mut steps: Vec<Step> = error.map(Step::Error).into_iter().collect();
     if captioned && changed {
         steps.push(Step::Send(Send::values(handle, Words { message: WM_NCUAHDRAWCAPTION, wparam: ICON_CAPTION, lparam: 0 })));
@@ -400,10 +205,10 @@ pub(super) fn style_changed(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hand
         Ok(styles) => styles,
         Err(reply) => return Ok(reply),
     };
-    let Some((style, menu, asked)) = ctx.dll().window(handle.0).map(|window| (window.style, window.menu.is_some(), window.icons.asked)) else {
+    let Some((style, menu)) = ctx.dll().window(handle.0).map(|window| (window.style, window.menu.is_some())) else {
         return Ok(Reply::Return(0));
     };
-    let captioned = super::frame::captioned(style);
+    let (captioned, asked) = (super::frame::captioned(style), ctx.dll().caption_icons.of(handle).asked());
     let steps = match style_change_answer(wparam, styles, captioned, menu, asked).map_err(|case| sake::win::api::unsupported(api, case))? {
         StyleAnswer::Nothing => return Ok(Reply::Return(0)),
         StyleAnswer::AskIcons => vec![Step::AskIcons(handle)],
