@@ -577,6 +577,15 @@ static void context_bitmaps(void) {
     properties[5] = 0;
     source_new(BGR32);
     context_created("context.dots", context, &source, properties, 0);
+    /* 描画先の点の数が 96 でないときの、点の数を頼まないビットマップ。 */
+    SLOT(CALL2, target, TARGET_SET_DPI)(target, DOTS144, DOTS120);
+    source_new(PBGRA);
+    context_created("context.dotted.null", context, &source, NULL, 0);
+    properties[2] = 0;
+    properties[3] = 0;
+    source_new(PBGRA);
+    context_created("context.dotted.zero", context, &source, properties, 0);
+    SLOT(CALL2, target, TARGET_SET_DPI)(target, DOTS96, DOTS96);
     release_line("context.release", context);
 }
 

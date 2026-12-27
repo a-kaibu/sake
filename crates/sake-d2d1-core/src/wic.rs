@@ -19,6 +19,39 @@ const DEEP: u32 = 11;
 /// DXGI_FORMAT_A8_UNORM。
 const COVERAGE: u32 = 65;
 
+/// 装置の文脈の CreateBitmapFromWicBitmap の選択肢と色の文脈への答え。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Options {
+    /// ビットマップを作る。
+    Made,
+    /// E_INVALIDARG。
+    Invalid,
+    /// 測っていない。
+    Unmeasured,
+}
+
+/// 記述の選択肢の二語。
+#[derive(Clone, Copy, Debug)]
+pub struct Asked {
+    /// D2D1_BITMAP_OPTIONS。
+    pub options: u32,
+    /// 色の文脈のポインタ。
+    pub colors: u32,
+}
+
+/// 記述の選択肢の二語への答え。
+///
+/// # 契約
+/// - 後: 色の文脈があれば測っていない。選択肢 0、TARGET、TARGET と CANNOT_DRAW は作り、CANNOT_DRAW、CPU_READ、GDI_COMPATIBLE だけは E_INVALIDARG、他は測っていない @test(sake_d2d1_core::wic::tests::only_drawable_or_target_options_are_made) @test(sake::guests d2dwic::the_default_host_matches_windows)
+#[must_use]
+pub const fn options(asked: Asked) -> Options {
+    match (asked.colors, asked.options) {
+        (0, 0 | 1 | 3) => Options::Made,
+        (0, 2 | 4 | 8) => Options::Invalid,
+        _ => Options::Unmeasured,
+    }
+}
+
 /// ビットマップにできる源の形式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Source {
