@@ -1,9 +1,9 @@
-//! ヒープのブロックを取る頼み ([`Allocate`]) の運び方。その場で済む。
+//! ヒープのブロックを取る頼み ([`Allocate`]) と返す頼み ([`Release`]) の運び方。その場で済む。
 
 use core::fmt::Debug;
 
 use sake_save::Save;
-use sake_winapi::alloc::Allocate;
+use sake_winapi::alloc::{Allocate, Release};
 
 use super::{Arrived, Carried, Carry, Keep};
 use crate::end::End;
@@ -28,6 +28,16 @@ impl<D: DllState> Carry<D> for Allocate {
     }
 
     fn received(_: Arrived<'_>) -> Result<Option<Vec<u32>>, End> {
+        Err(state("その場で済むブロックの頼みに、後からの知らせが届いた"))
+    }
+}
+
+impl<D: DllState> Carry<D> for Release {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D>, keep: Keep<N>) -> Result<Carried<bool, N>, End> {
+        Ok(Carried::Now(self.0.into_iter().all(|block| ctx.heap_free(block)), keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<bool, End> {
         Err(state("その場で済むブロックの頼みに、後からの知らせが届いた"))
     }
 }

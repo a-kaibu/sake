@@ -62,6 +62,8 @@ IMPORT DWORD WINAPI PerfCloseQueryHandle(HANDLE query);
 IMPORT DWORD WINAPI PerfAddCounters(HANDLE query, IDENTIFIER *counters, DWORD size);
 IMPORT DWORD WINAPI PerfQueryCounterData(HANDLE query, DATA_HEADER *data, DWORD size, DWORD *needed);
 
+IMPORT void WINAPI GetSystemTime(unsigned short *time);
+
 static const GUID_BYTES provider_id = {{0x8a1b2c3du, 0x4f5e6071u, 0x82938a4bu, 0x5c6d7e8fu}};
 static const GUID_BYTES set_id = {{0x1f2e3d4cu, 0x5b6a7988u, 0x97a6b5c4u, 0xd3e2f100u}};
 static const GUID_BYTES other_id = {{0x0badf00du, 0x11112222u, 0x33334444u, 0x55556666u}};
@@ -382,7 +384,12 @@ void entry(void) {
     put_text(" stamp", header[0].stamp != 0);
     put_text(" stamp100", header[0].stamp100 != 0);
     put_text(" frequency low", (DWORD)header[0].frequency);
-    put_text(" year", header[0].time[0]);
+    {
+        /* 年は壁時計で変わるので、GetSystemTime と同じかを書く。 */
+        unsigned short now[8];
+        GetSystemTime(now);
+        put_text(" year matches", header[0].time[0] == now[0]);
+    }
     begin("close");
     result(PerfCloseQueryHandle(query));
     begin("close null");
