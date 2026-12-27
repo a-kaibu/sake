@@ -108,7 +108,7 @@ static void privilege_names(void) {
                 line("room over", (DWORD)(name->room - name->length));
                 LsaFreeMemory(name);
             } else {
-                line("out", (DWORD)(UINT_PTR)name);
+                line("out", (DWORD)(__SIZE_TYPE__)name);
             }
         }
         {
