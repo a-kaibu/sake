@@ -32,7 +32,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: ソケットでなければ ENOTTY、IPv4 だけの命令を他のソケットへ出せば ENOTTY、変える命令は特権が無ければ EPERM、
     ///   触れられない番地なら EFAULT、他は [`interface::answer`] の通り
     /// - 後: 尋ねた値を `at` へ書いて 0 @test(processes_behave_like_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.memory — 前の部分を書いた後で断る
     #[flux_rs::spec(fn(&mut Self, i32, Command, u64) -> Result<u64, Failure>)]
     pub(super) fn interface_request(&mut self, fd: i32, command: Command, at: u64) -> Result<u64, Failure> {
