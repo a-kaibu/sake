@@ -109,6 +109,32 @@ static void blending(void) {
     integer("alpha equation", 0x883D);
     separate(0x1234, 0, 0, 1);
     value("separate bad", 0);
+    /* 色の係数は両側で使える */
+    glClear(0x4000);
+    glColor4f(1.0f, 1.0f, 0.0f, 0.5f);
+    equations(0x8006, 0x8006);
+    glBlendFunc(0x0300, 0x0306); /* GL_SRC_COLOR, GL_DST_COLOR */
+    value("both colors", 0);
+    flat();
+    pixel("colored");
+    integer("alpha follows source", 0x80CB);
+    integer("alpha follows destination", 0x80CA);
+    glBlendFunc(0x8001, 0x8004); /* GL_CONSTANT_COLOR, GL_ONE_MINUS_CONSTANT_ALPHA */
+    value("constants", 0);
+    /* 属性を積むと式と定数の色も戻る */
+    equations(0x800A, 0x800B);
+    glPushAttrib(0x4000); /* GL_COLOR_BUFFER_BIT */
+    equations(0x8007, 0x8008);
+    tint(0.0f, 1.0f, 1.0f, 0.0f);
+    glPopAttrib();
+    integer("popped color equation", GL_BLEND_EQUATION);
+    integer("popped alpha equation", 0x883D);
+    {
+        float held[4] = {-1.0f, -1.0f, -1.0f, -1.0f};
+        glGetFloatv(0x8005, held);
+        value("popped red", (DWORD)(int)held[0]);
+        value("popped blue", (DWORD)(int)held[2]);
+    }
     glDisable(GL_BLEND);
 }
 
