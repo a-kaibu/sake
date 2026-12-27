@@ -126,6 +126,8 @@ pub enum Sending {
     PerformClick,
     /// `-[NSMenu performActionForItemAtIndex:]`
     PerformItem,
+    /// `-[NSNotificationCenter postNotificationName:object:]` の次の配り先。
+    Post,
 }
 
 /// `NSWindow` のメソッド。
