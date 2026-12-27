@@ -286,6 +286,11 @@ about = "Direct3D 7 の HAL の装置の DXT テクスチャの描画のゲス�
 golden = true
 
 [[guest]]
+name = "d3d3zfmt"
+about = "IDirect3D3::EnumZBufferFormats の装置の GUID ごとの形式の列を確かめるゲスト (`guest/d3d3zfmt.c`)。"
+golden = true
+
+[[guest]]
 name = "ddrefs"
 about = "DirectDraw の版ごとに作った面・色表・クリッパの参照の数のゲスト (`guest/ddrefs.c`)。"
 golden = true
