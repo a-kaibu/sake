@@ -12943,3 +12943,10 @@ name = "gl2blend"
 about = "OpenGL 2.x の混ぜ方の追加を確かめるゲスト (`guest/gl2blend.c`)。"
 golden = true
 compat = true
+
+[[guest]]
+name = "listfont"
+about = "隠れた SysListView32 の行の高さ、文字の矩形と点の当たりをフォントごとに問うゲスト (`guest/listfont.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
