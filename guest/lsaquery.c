@@ -65,7 +65,7 @@ IMPORT LONG WINAPI LsaEnumerateAccountRights(HANDLE policy, const void *sid, UNI
 IMPORT LONG WINAPI LsaLookupNames(HANDLE policy, DWORD count, const UNICODE *names, DOMAINS **domains, TRANSLATED_SID **sids);
 IMPORT LONG WINAPI LsaLookupNames2(HANDLE policy, DWORD flags, DWORD count, const UNICODE *names, DOMAINS **domains, TRANSLATED_SID2 **sids);
 IMPORT LONG WINAPI LsaLookupSids(HANDLE policy, DWORD count, const void *const *sids, DOMAINS **domains, TRANSLATED_NAME **names);
-IMPORT BOOL WINAPI GetComputerNameA(char *name, DWORD *size);
+IMPORT BOOL WINAPI GetComputerNameExW(int format, WCHAR *name, DWORD *size);
 IMPORT BOOL WINAPI GetUserNameW(WCHAR *name, DWORD *size);
 
 static WCHAR computer[64];
@@ -437,13 +437,9 @@ static void learn_machine(void) {
 }
 
 void entry(void) {
-    static char narrow[64];
-    DWORD size = 64, i;
+    DWORD size = 64;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    GetComputerNameA(narrow, &size);
-    for (i = 0; i < size && i < 63; i++) {
-        computer[i] = (WCHAR)narrow[i];
-    }
+    GetComputerNameExW(0, computer, &size);
     computer_length = units(computer);
     size = 260;
     GetUserNameW(user, &size);
