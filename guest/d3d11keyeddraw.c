@@ -90,9 +90,9 @@ static void deep_and_resolve(void *flat) {
 }
 
 void entry(void) {
-    static const float SEED[4 * 4 * 4] = {5, 5, 5, 5, 6, 6, 6, 6};
-    INITIAL initial = {SEED, 64, 0};
-    TEXTURE2 keyed = {4, 4, 1, 1, FLOATS, 1, 0, USAGE_DEFAULT, BIND_RTV | BIND_SRV, 0, 0x100};
+    static const DWORD SEED[4 * 4] = {0x05050505, 0x06060606};
+    INITIAL initial = {SEED, 16, 0};
+    TEXTURE2 keyed = {4, 4, 1, 1, BYTES, 1, 0, USAGE_DEFAULT, BIND_RTV | BIND_SRV, 0, 0x100};
     void *memory, *mutex = NULL, *read = NULL, *write = NULL, *sampling, *flat, *code, *none = NULL;
     TARGET into;
     TEXTURE2 open_desc;
