@@ -29,9 +29,9 @@ fn word(memory: &BTreeMap<u32, u8>, at: u32) -> u32 {
 proptest! {
     #[test]
     fn a_metric_that_does_not_scale_is_the_screen_value(dpi in 1u32..480) {
-        let system = System { lookup: 1024u32, value: |screen: u32, _| Some(screen) };
-        prop_assert_eq!(system_metric(system, (Index(0), Number(dpi))).expect("測った DPI").value, 1024);
-        prop_assert_eq!(system_metric(system, (Index(97), Number(dpi))).expect("番号の外").value, 0);
+        let system = || System { lookup: 1024u32, value: |screen: u32, _| Some(screen) };
+        prop_assert_eq!(system_metric(system(), (Index(0), Number(dpi))).expect("測った DPI").value, 1024);
+        prop_assert_eq!(system_metric(system(), (Index(97), Number(dpi))).expect("番号の外").value, 0);
     }
 
     #[test]
