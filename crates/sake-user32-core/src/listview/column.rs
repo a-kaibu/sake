@@ -135,10 +135,9 @@ mod tests {
             prop_assert!(content >= widest);
             let content = content.unwrap();
             let fitted = header_width(Fitting { heading, content, rest });
-            match rest {
-                Some(rest) => prop_assert_eq!(fitted, (rest >= content.max(heading + 12)).then_some(rest)),
-                None => prop_assert_eq!(fitted, Some(content.max(heading + 12))),
-            }
+            let wanted = content.max(heading.saturating_add(12));
+            let expected = rest.map_or(Some(wanted), |rest| (rest >= wanted).then_some(rest));
+            prop_assert_eq!(fitted, expected);
         }
     }
 
