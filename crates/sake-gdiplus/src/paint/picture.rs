@@ -16,6 +16,7 @@ use sake_gdiplus_rules::paint::sample::{Boxed, Span, Taken, covered, laid, whole
 use sake_gdiplus_rules::paint::turned::{Setting, Tilted};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_geom::{Point, Size};
+use sake_num::{Absent, OrAbsent as _};
 use sake_vector::real::Real;
 
 mod placed;
@@ -23,7 +24,7 @@ mod smooth;
 
 pub(super) use placed::Placed;
 use placed::{Laying, Sampling};
-use smooth::{Frame, smooth};
+use smooth::{Frame, onto_pixels, smooth};
 
 use crate::Gdiplus;
 use crate::attributes::{Adjust, Attributes};
@@ -147,9 +148,11 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         None if part.is_none() && adjust.is_none() => None,
         None => return Err(unsupported(api, GdiplusCase::TransformedDrawing)),
     };
-    // 双三次と高品質の補間は、恒等の変換で整数の位置に置き、色の行列とキーの無い形を測った。
+    // 双三次と高品質の補間は、変換後の位置と大きさが整数で、色の行列とキーの無い形を測った。
+    let device = straight.and_then(onto_pixels);
     let whole = origin == [0, 0] && extent == [plane.width, plane.height];
-    let plain = held.placing().is_identity() && adjust.is_none_or(|adjust| adjust.only_wraps());
+    // 変換があるときは、絵の全体を指定なしで描く形だけを測った。
+    let plain = device.is_some() && (held.placing().is_identity() || whole && adjust.is_none()) && adjust.is_none_or(|adjust| adjust.only_wraps());
     let wrap = adjust.and_then(|adjust| adjust.wrap());
     // 同じ大きさで整数の位置なら、どの指定でも画素をそのまま写す。
     let sampling = match held.interpolation {
@@ -170,16 +173,11 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
     if folds && sampling == Sampling::Nearest && !whole && spans.is_some_and(|(_, down)| down.strays()) {
         return Err(unsupported(api, GdiplusCase::ImageSampling));
     }
-    let frame = Frame {
-        dest,
-        picture: Size { width: plane.width, height: plane.height },
-        origin: Point { x: origin[0], y: origin[1] },
-        extent: Size { width: extent[0], height: extent[1] },
-        wrap,
-    };
+    let (picture, origin) = (Size { width: plane.width, height: plane.height }, Point { x: origin[0], y: origin[1] });
+    let frame = Frame { dest: device.absent(Absent::Omitted, dest), picture, origin, extent: Size { width: extent[0], height: extent[1] }, wrap };
     let (laying, area) = if matches!(sampling, Sampling::Cubic | Sampling::Stretched(_)) {
         let Some(laying) = smooth(sampling, frame) else { return Err(unsupported(api, GdiplusCase::ImageSampling)) };
-        (laying, reach([dest.x, dest.y, dest.width, dest.height].map(Real::from_int), ROUGH, canvas.size))
+        (laying, reach([frame.dest.x, frame.dest.y, frame.dest.width, frame.dest.height].map(Real::from_int), ROUGH, canvas.size))
     } else if let Some((across, down)) = spans {
         let Some(Boxed { x: left, y: top, width: wide, height: tall }) = covered(across, down) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
         if wide <= 0 || tall <= 0 {

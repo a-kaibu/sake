@@ -3,7 +3,7 @@
 use sake_gdiplus_rules::paint::cubic::Cubic;
 use sake_gdiplus_rules::paint::part::{Cut, Part};
 use sake_gdiplus_rules::paint::wrap::Wrap;
-use sake_gdiplus_rules::paint::sample::Boxed;
+use sake_gdiplus_rules::paint::sample::{Boxed, Laid, whole_rect};
 use sake_gdiplus_rules::paint::stretch::{Kernel, Stretch};
 use sake_geom::{Point, Size};
 
@@ -22,6 +22,12 @@ pub(super) struct Frame {
     pub(super) extent: Size<u32>,
     /// 折り返しの指定。
     pub(super) wrap: Option<Wrap>,
+}
+
+/// 変換した後の描く先が整数の位置と大きさなら、その長方形。
+pub(super) fn onto_pixels([along, upright]: [Laid; 2]) -> Option<Boxed> {
+    let [x, y, width, height] = whole_rect([along.start, upright.start, along.length, upright.length])?;
+    Some(Boxed { x, y, width, height })
 }
 
 /// 双三次か高品質の補間の置き方。測っていない形や伸び縮み、他の拾い方は `None`。

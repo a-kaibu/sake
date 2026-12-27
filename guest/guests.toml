@@ -711,6 +711,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipht"
+about = "高品質の補間と双三次を移動と拡大の変換の下で使う"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiphq"
 about = "高品質の補間の GDI+ の絵"
 golden = true
@@ -5355,6 +5361,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "statusbar"
+about = "コモンコントロール版 5.82 の状態の帯のゲスト (`guest/statusbar.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "statusbar6"
+about = "コモンコントロール版 6 の状態の帯のゲスト (`guest/statusbar6.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "toolbarpaint"
 about = "コモンコントロール版 5.82 の ToolbarWindow32 の描画を問うゲスト (`guest/toolbarpaint.c`)。"
 golden = true
@@ -6533,6 +6551,13 @@ exit = 42
 [[guest]]
 name = "glyphdense"
 about = "GetGlyphOutlineW の形を高さ 17 と太字の高さ 18 の CP932 の全ての字で確かめるゲスト (`guest/glyphdense.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "fontcell"
+about = "正の lfHeight の機械のフォントの GetTextMetricsW (`guest/fontcell.c`)。引数は固定の高さなので、性質試験は作らない。"
 golden = true
 codepage = 1252
 behaviors = "none"
@@ -14360,6 +14385,12 @@ compat = true
 [[guest]]
 name = "gl2builtin"
 about = "GLSL の組み込み関数を確かめるゲスト (`guest/gl2builtin.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2define"
+about = "GLSL の前処理の指令を確かめるゲスト (`guest/gl2define.c`)。"
 golden = true
 compat = true
 
