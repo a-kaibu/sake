@@ -84,6 +84,19 @@ proptest! {
         prop_assert_eq!(listed, if fitting == 0 { Err(Refusal::NotFound) } else { Ok(fitting) });
     }
 
+    /// 残る資格情報は、書いた順によらず LOCAL_MACHINE が ENTERPRISE より先に並ぶ。
+    #[test]
+    fn local_credentials_are_listed_before_roaming_ones(persists in proptest::collection::vec(1_u32..=3, 1..8)) {
+        let mut store = Store::default();
+        for (at, persist) in persists.iter().enumerate() {
+            prop_assert_eq!(store.write(Draft { persist: *persist, ..draft(&format!("n{at}"), 1, "a") }, 0, 1), Ok(()));
+        }
+        let listed = store.enumerate(None, 0).map(|found| found.iter().map(|found| found.stored.persist).collect::<Vec<_>>());
+        let mut wanted: Vec<Persist> = persists.iter().filter_map(|persist| Persist::from_number(*persist)).collect();
+        wanted.sort_by_key(|persist| [Persist::Session, Persist::LocalMachine, Persist::Enterprise].iter().position(|order| order == persist));
+        prop_assert_eq!(listed, Ok(wanted));
+    }
+
     /// domain の名前の問いは、同じ名前、最初の `.` の前、`*.` の形、`*Session` の順に選ぶ。
     #[test]
     fn domain_reads_prefer_the_closest_name(host in "[a-z]{1,6}", zone in "[a-z]{1,6}") {

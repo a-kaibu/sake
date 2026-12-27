@@ -3,14 +3,16 @@
 //! どのメソッドも、作り方を測ったクラスそのもののオブジェクトだけが受ける (下のクラスは名前を付けて止まる)。
 
 use sake_core::host::{Clock, Console};
+use kome::Instant;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use std::collections::VecDeque;
 
 use sake_mac_core::appkit::library::{AppKit, Application, Array, Class, Factory, Flag, Method, Range, Sending, View, Window};
+use sake_mac_core::appkit::timers::Timers;
 use sake_mac_core::appkit::range::{Amount, Bar, Slider};
-use sake_mac_core::appkit::library::{ButtonSetting, ColorMethod, FieldSetting, FontMethod, Manager, Setting};
-use sake_mac_core::appkit::fonts::{Face, Font, Points, Srgb, Trait};
+use sake_mac_core::appkit::library::{ButtonSetting, ColorMethod, FieldSetting, FontMethod, Setting};
+use sake_mac_core::appkit::fonts::{Font, Srgb};
 use sake_mac_core::appkit::views::{self, Action, Caret, Child, Click, Handing, Ink, Kind, Opening, Look, Pressed, Refused, Screen, Sends, Style, Switch, Target, Toggle, Tuning, Wiring};
 use sake_mac_core::objc::Ancestor;
 use sake_mac_core::appkit::{Lifecycle, Notice, scene};
@@ -19,6 +21,9 @@ use sake_ordered::BTreeMap;
 use sake_process::input::Input;
 use sake_scene::Scene;
 use sake_x64::{Cpu, Reg};
+
+mod text_style;
+mod timer;
 
 use super::{Messaging, unhandled};
 use crate::calls::{Service, Stop, xmm};
@@ -73,6 +78,9 @@ pub(super) struct App {
     interactive: bool,
     /// 操作で送ることになった、まだ送っていないメッセージ。
     pressed: VecDeque<Queued>,
+    timers: Timers,
+    /// 動作を送ったタイマー。次に `run` が聞くのは、その動作が戻った後。
+    firing: Option<u64>,
 }
 
 /// 操作で送ることになったもの。
@@ -97,12 +105,17 @@ const fn argument() -> Stop {
 
 impl App {
     pub(super) fn new(page: &AppKit) -> Self {
-        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), fonts: BTreeMap::new(), colors: BTreeMap::new(), text_color: None, interactive: false, pressed: VecDeque::new() }
+        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), fonts: BTreeMap::new(), colors: BTreeMap::new(), text_color: None, interactive: false, pressed: VecDeque::new(), timers: Timers::default(), firing: None }
     }
 
     /// 画面を操作する呼ぶ側がいることにする。
     pub(super) const fn interact(&mut self) {
         self.interactive = true;
+    }
+
+    /// 次に鳴るタイマーの時刻。
+    pub(super) fn deadline(&self) -> Option<u64> {
+        self.timers.deadline()
     }
 
     /// 今の画面の木。
@@ -159,6 +172,7 @@ impl App {
         }
         self.screen.views.remove(&at);
         self.arrays.remove(&at);
+        self.timers.forget(at);
         self.colors.remove(&at);
         Ok(())
     }
@@ -300,6 +314,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 return xmm::set_double(cpu, color.bits(channel)).ok_or_else(argument);
             }
             Method::Font(method) => self.font_call(messaging, cpu, method)?,
+            Method::Timer(method) => return self.timer_call(messaging, cpu, method),
             Method::Range(Range::Value) => return Self::range_number(messaging, cpu, Number::Value),
             Method::Range(Range::Low) => return Self::range_number(messaging, cpu, Number::Low),
             Method::Range(Range::High) => return Self::range_number(messaging, cpu, Number::High),
@@ -605,87 +620,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
     }
 
-    /// `font` のオブジェクト。
-    fn font_object(&mut self, messaging: &mut Messaging, font: Font) -> Result<u64, Stop> {
-        if let Some(at) = app(messaging)?.fonts.get(&font) {
-            return Ok(*at);
-        }
-        let at = self.instance(messaging, Class::Font)?;
-        messaging.objects.retain(at);
-        app(messaging)?.fonts.insert(font, at);
-        Ok(at)
-    }
-
-    /// `at` のフォント。
-    fn font_at(messaging: &mut Messaging, at: u64) -> Result<Font, Stop> {
-        app(messaging)?.fonts.iter().find_map(|(font, known)| (*known == at).then_some(*font)).ok_or_else(argument)
-    }
-
-    /// 欄の初めの文字の色のオブジェクト。
-    fn initial_text_color(&mut self, messaging: &mut Messaging) -> Result<u64, Stop> {
-        if let Some(at) = app(messaging)?.text_color {
-            return Ok(at);
-        }
-        let at = self.instance(messaging, Class::Color)?;
-        messaging.objects.retain(at);
-        let state = app(messaging)?;
-        state.colors.insert(at, None);
-        state.text_color = Some(at);
-        Ok(at)
-    }
-
-    /// `NSFont` のメソッド。
-    fn font_call(&mut self, messaging: &mut Messaging, cpu: &Cpu, method: FontMethod) -> Result<u64, Stop> {
-        let this = cpu.reg(Reg::Rdi);
-        let units: Vec<u16> = match method {
-            FontMethod::Named => {
-                if this != app(messaging)?.class(Class::Font)? {
-                    return Err(receiver());
-                }
-                let name = self.units(messaging, cpu.reg(Reg::Rdx))?;
-                // (測った名前の他と、0 以下の大きさは測っていない)
-                let face = Face::named(&name).ok_or_else(argument)?;
-                let size = Points::new(xmm::double(cpu, 0).ok_or_else(argument)?).ok_or_else(argument)?;
-                return self.font_object(messaging, Font { face, size });
-            }
-            FontMethod::Name => Self::font_at(messaging, this)?.face.name().encode_utf16().collect(),
-            FontMethod::Family => Self::font_at(messaging, this)?.face.family_name().encode_utf16().collect(),
-            // (大きさは倍精度で返すので、呼ぶ側が扱う)
-            FontMethod::Size => return Err(receiver()),
-        };
-        self.made(messaging, units)
-    }
-
-    /// `NSFontManager` のメソッド。
-    fn manager(&mut self, messaging: &mut Messaging, cpu: &Cpu, method: Manager) -> Result<u64, Stop> {
-        let (this, value) = (cpu.reg(Reg::Rdi), cpu.reg(Reg::Rdx));
-        let state = app(messaging)?;
-        let (shared, class) = (state.page.manager, state.class(Class::FontManager)?);
-        if method == Manager::Shared {
-            return if this == class { Ok(shared) } else { Err(receiver()) };
-        }
-        if this != shared {
-            return Err(receiver());
-        }
-        let font = Self::font_at(messaging, value)?;
-        if method == Manager::Traits {
-            return Ok(font.face.traits());
-        }
-        let added = Trait::of(cpu.reg(Reg::R10)).ok_or_else(argument)?;
-        self.font_object(messaging, Font { face: font.face.with(added), ..font })
-    }
-
-    /// `+[NSColor colorWithSRGBRed:green:blue:alpha:]`。
-    fn srgb(&mut self, messaging: &mut Messaging, cpu: &Cpu) -> Result<u64, Stop> {
-        if cpu.reg(Reg::Rdi) != app(messaging)?.class(Class::Color)? {
-            return Err(receiver());
-        }
-        let color = Srgb::new([xmm::double(cpu, 0).ok_or_else(argument)?, xmm::double(cpu, 1).ok_or_else(argument)?, xmm::double(cpu, 2).ok_or_else(argument)?, xmm::double(cpu, 3).ok_or_else(argument)?]).ok_or_else(argument)?;
-        let at = self.instance(messaging, Class::Color)?;
-        app(messaging)?.colors.insert(at, Some(color));
-        Ok(at)
-    }
-
     /// 部品 `this` の持ち物を `value` にする。
     fn set_part(&mut self, messaging: &mut Messaging, this: u64, setting: Setting, value: u64) -> Result<(), Stop> {
         match setting {
@@ -767,7 +701,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         Ok(())
     }
 
-    /// 次に送るメッセージをレジスタに置く。
     /// `queued` を送るメッセージ。相手の無い動作を受けるものが無ければ `None` (何も起きない)。
     ///
     /// 応答の連なりは、窓の入力先から窓まで、`NSApp`、そのデリゲートの順 (macOS の記録 `guest/mac/golden/appkit-chain.stdout`)。
@@ -804,19 +737,33 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 Next::Launch => state.lifecycle.launch(),
             };
             told = false;
+            if let Some(fired) = app(messaging)?.firing.take() {
+                self.rang(messaging, fired)?;
+            }
             let Some(notice) = notice else {
                 if next != Next::Run {
                     send(cpu, None);
                     return Ok(());
                 }
                 // (`run` は起動の後は操作を待つ。操作する呼ぶ側がいなければ、送ってくるものは無い)
-                while let Some(queued) = app(messaging)?.pressed.pop_front() {
-                    if let Some(message) = self.receiving(messaging, queued)? {
-                        send(cpu, Some(message));
+                loop {
+                    while let Some(queued) = app(messaging)?.pressed.pop_front() {
+                        if let Some(message) = self.receiving(messaging, queued)? {
+                            send(cpu, Some(message));
+                            return Ok(());
+                        }
+                    }
+                    if self.ring(messaging, cpu)? {
                         return Ok(());
                     }
-                }
-                return if app(messaging)?.interactive { Err(Stop::Wait) } else { Err(unhandled(end::Messaging::Events)) };
+                    let state = app(messaging)?;
+                    if state.interactive {
+                        return Err(Stop::Wait);
+                    }
+                    // (操作する呼ぶ側がいなければ、次に起きるのはタイマーだけ)
+                    let until = state.timers.deadline().ok_or_else(|| unhandled(end::Messaging::Events))?;
+                    self.host.sleep_until(Instant::from_nanos(until));
+                };
             };
             // (`applicationShouldTerminate:` の答えに従う動きは測っていない)
             if next == Next::Terminate && self.responds(messaging, delegate, b"applicationShouldTerminate:")? {

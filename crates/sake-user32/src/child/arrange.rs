@@ -89,7 +89,7 @@ fn bares(user: &User, hwnd: Hwnd, parent: Hwnd, showing: bool) -> Option<bool> {
 ///
 /// # 契約
 /// - 拒む: コントロール、子のダイアログの HWND_TOP の他の形、[`arrangement`] の拒む形、並びの変わる見える子の並べ替え、並びの変わる活性化つきの HWND_BOTTOM、並びに無い兄弟の後ろ、見えると印のある子を見せること、見える親の中の [`bares`] の拒む出し入れ、隠れた親の中で隠すこと、負の大きさ (Windows で測っていない) なら `End`。親か並びの中の子が無ければ内部の不変条件の違反
-/// - 後: 渡した値の WM_WINDOWPOSCHANGING を送り、SWP_NOACTIVATE の無い並べ替えなら WM_CHILDACTIVATE も送る。もう並びの行き先にいるか同じ置き場所ならそれで終え、他は並びか WS_VISIBLE を替えて (見える親の中で見せるなら、自身と見える子孫の枠と背景も描いて。隠して親が見えるなら、親の更新の領域に足して親へ WM_ERASEBKGND を送って)、親のクライアントの左上からの位置の WM_WINDOWPOSCHANGED を送るか、違う置き場所なら [`super::shift::moving`] を送って TRUE を返す列を始める。最後のエラーは変えない @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests ctltwo::the_default_host_matches_windows) @test(sake::wizard wiznext_matches_japanese_windows) @test(sake::guests sheetapply::the_default_host_matches_windows)
+/// - 後: 渡した値の WM_WINDOWPOSCHANGING を送り、SWP_NOACTIVATE の無い並べ替えなら WM_CHILDACTIVATE も送る。もう並びの行き先にいるか同じ置き場所ならそれで終え、他は並びか WS_VISIBLE を替えて (見える親の中で見せるなら、自身と見える子孫の枠と背景も描いて。隠して親が見えるなら、親の更新の領域に足して親へ WM_ERASEBKGND を送って)、親のクライアントの左上からの位置の WM_WINDOWPOSCHANGED を送るか、違う置き場所なら [`super::shift::moving`] を送って TRUE を返す列を始める。最後のエラーは変えない @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests ctltwo::the_default_host_matches_windows) @test(sake::wizard wiznext_matches_japanese_windows) @test(sake::guests sheetapply::the_default_host_matches_windows) @test(sake::guests sheettabs::the_default_host_matches_windows)
 /// - 順序: 並びか様式を替えてから WM_WINDOWPOSCHANGED を送る
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd, [u32; 6]) -> Result<Reply, End>)]
 pub(crate) fn arrange(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, request: [u32; 6]) -> Result<Reply, End> {
@@ -147,8 +147,8 @@ pub(crate) fn arranged(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, re
         }
         Arrangement::Reveal => Some(Effect::ShowChild(hwnd)),
         Arrangement::Conceal => return Err(refuse(User32Case::ChildWindowPos)),
-        // 見える親の中で活性にして置く形は測っていない。
-        Arrangement::PlaceRaised if inside || !matches!(window.role, Role::Dialog(_)) => return Err(refuse(User32Case::ChildInShownParent)),
+        // 見える親の中で、見える子を活性にして置く形は測っていない。隠れた子ダイアログはプロパティシートのページの切り替えで置く (guest/sheettabs.golden)。
+        Arrangement::PlaceRaised if inside && window.visible() || !matches!(window.role, Role::Dialog(_)) => return Err(refuse(User32Case::ChildInShownParent)),
         Arrangement::PlaceRaised => {
             let target = super::placed((client.left, client.top), [x, y, cx, cy]).map_err(refuse)?;
             steps = super::shift::moving(ctx, hwnd, given, flags, target);
