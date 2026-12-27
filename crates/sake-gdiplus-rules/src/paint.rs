@@ -6,6 +6,7 @@ pub mod cover;
 pub mod lent;
 pub mod mix;
 pub mod row;
+pub mod sample;
 pub mod shape;
 pub mod sixteen;
 pub mod trace;

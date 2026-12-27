@@ -4,6 +4,9 @@
 //! 大きさ欄の合わない構造は E_INVALIDARG (ddcaps.golden)。能力の値は参照機の答えを写す。
 //! GetDisplayMode は参照機の表示 (2560×1440・32bpp) を答える。GetFourCCCodes は DD_OK で個数を変えない。
 
+use sake_ddraw_core::listing::Row;
+use sake_ddraw_core::caps;
+use sake_ddraw_core::listing;
 use sake::guest::Va;
 use sake::win::args::{ComObject, DataLength, Flags, Hdc, Millis, Number};
 use crate::ddraw::cases::DdrawCase;
@@ -92,18 +95,6 @@ const CAPS_HEL: &[(usize, u32)] = &[
     (92, 0x0000_0200),
 ];
 
-/// ひとつの構造に能力を書く。大きさに収まる欄だけ書く。
-#[flux_rs::spec(fn(&mut [u8], u32, &[(usize, u32)]))]
-fn fill_caps(out: &mut [u8], size: u32, table: &[(usize, u32)]) {
-    let size = sake::guest::host_len(size);
-    for &(index, value) in table {
-        let at = index.wrapping_mul(4);
-        if at.wrapping_add(4) <= size && let Some(slot) = out.get_mut(at..at.wrapping_add(4)) {
-            slot.copy_from_slice(&value.to_le_bytes());
-        }
-    }
-}
-
 /// # 契約
 /// - 拒む: DirectDraw 本体でなければ `End`
 /// - 後: 実機の答えを構造に書いて DD_OK。大きさの合わない構造や NULL なら E_INVALIDARG @test(sake::guests ddcaps::the_default_host_matches_windows)
@@ -126,7 +117,7 @@ pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, driver, hel): (ComOb
     }
     for (target, table, size) in sides {
         let mut out = vec![0u8; sake::guest::host_len(size)];
-        fill_caps(&mut out, size, table);
+        caps::fill(&mut out, sake::guest::host_len(size), table);
         write_out(ctx, API_CAPS, target, &out)?;
     }
     Ok(Reply::Return(DD_OK))
@@ -184,7 +175,7 @@ pub(super) const fn mode_words((width, height, bpp): (u32, u32, u32), rate: u32,
         (4, 0x4100e),
         (8, height),
         (12, width),
-        (16, width.wrapping_mul(bpp / 8)),
+        (16, listing::row_bytes(Row { width, bpp })),
         (24, rate),
         (0x48, 0x20),
         (0x4c, 0x40),
@@ -436,7 +427,7 @@ pub(super) fn get_device_identifier(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out, _f
         DrawVersion::Seventh => 0x42c,
     };
     let mut bytes = vec![0u8; sake::guest::host_len(size)];
-    fill_caps(&mut bytes, size, DEVICE_IDENTIFIER);
+    caps::fill(&mut bytes, sake::guest::host_len(size), DEVICE_IDENTIFIER);
     write_out(ctx, API, out.get(), &bytes)?;
     Ok(Reply::Return(DD_OK))
 }
