@@ -37,7 +37,6 @@ sake_core::cases! {
         UnmeasuredRange = "0xFFFF を超える字の番号の ID3DXFont の読み込み",
         UnreadableText = "読めない文字列の ID3DXFont の読み込み",
         UnmeasuredText = "面に無い字か測っていない文字の ID3DXFont の DrawText",
-        JoinedText = "字の並びを一度に描く ID3DXFont の DrawText (詰め幅のある書体か、黒い箱が送り幅をはみ出す字)",
         CrashingText = "改行の並びが字より多い ID3DXFont の DrawText (Windows は例外で落ちる)",
         UnmeasuredCharset = "測っていない文字の集合の ID3DXFont の DrawTextA",
     }
@@ -98,6 +97,8 @@ pub enum Request {
         held: Held,
         /// 文字。
         units: Vec<u16>,
+        /// 詰め幅を足す並びの、文字の始まりと終わり。
+        runs: Vec<[usize; 2]>,
     },
     /// 自分のスプライトを作り、最初の呼び出しをする。
     Sprite {

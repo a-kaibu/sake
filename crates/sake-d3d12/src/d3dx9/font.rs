@@ -14,7 +14,7 @@ use sake_d3dx9_core::font::{Font, Held};
 use sake_d3dx9_core::font::atlas::Raster;
 use sake_d3dx9_core::font::operation::preload::{GetGlyphData, PreloadCharacters, PreloadGlyphs, PreloadTextA, PreloadTextW};
 use sake_d3dx9_core::font::operation::object::{AddRef, GetDc, GetDescA, GetDescW, GetDevice, GetTextMetricsA, GetTextMetricsW, OnLostDevice, OnResetDevice, QueryInterface, Release};
-use sake_d3dx9_core::font::operation::draw::{DrawTextA, DrawTextW, Measures};
+use sake_d3dx9_core::font::operation::draw::{DrawTextA, DrawTextW, Measures, kern};
 use sake_d3dx9_core::font::text::layout::Letter;
 use sake_d3dx9_core::font::operation::create::{CreateA, CreateIndirectA, CreateIndirectW, CreateW};
 use sake_d3dx9_core::font::operation::{Answered, FontCase, Request, Screen, Scripted};
@@ -99,13 +99,19 @@ fn raster(ctx: &mut Ctx<'_, '_, D3dx9>, font: Held, glyph: u16) -> Option<Raster
     })
 }
 
-/// 文字ごとの字の番号と送り幅と、行の寸法。
-fn measures(ctx: &mut Ctx<'_, '_, D3dx9>, font: Held, units: &[u16]) -> Option<Measures> {
+/// 文字ごとの字の番号と送り幅と、行の寸法。詰め幅は `runs` の並びの中で足す。
+fn measures(ctx: &mut Ctx<'_, '_, D3dx9>, font: Held, units: &[u16], runs: &[[usize; 2]]) -> Option<Measures> {
     let gdi = &ctx.under_mut().gdi;
     let line = gdi.held_line(held(font))?;
-    let letters = units.iter().map(|unit| Some(Letter { glyph: gdi.held_glyph_index(held(font), *unit)?.0, advance: gdi.held_advance(held(font), *unit)? })).collect::<Option<Vec<_>>>()?;
-    let separable = gdi.held_separable(held(font), units)?;
-    Some(Measures { letters, height: line.height, average: line.average, separable })
+    let mut letters = units.iter().map(|unit| Some(Letter { glyph: gdi.held_glyph_index(held(font), *unit)?.0, advance: gdi.held_advance(held(font), *unit)? })).collect::<Option<Vec<_>>>()?;
+    let own = letters.iter().map(|letter| letter.advance).collect();
+    for &[start, end] in runs {
+        let run = letters.get_mut(start..end)?;
+        let glyphs: Vec<u16> = run.iter().map(|letter| letter.glyph).collect();
+        kern(run, &gdi.held_kerns(held(font), &glyphs)?);
+    }
+    let overhangs = gdi.held_overhangs(held(font), units)?;
+    Some(Measures { letters, own, overhangs, height: line.height, average: line.average })
 }
 
 /// GDI のフォントを作って、COM のオブジェクトにする。
@@ -146,8 +152,8 @@ impl Carry<D3dx9> for Request {
                 let bytes = found.ok_or(state(FontCase::NoGlyph.name()))?.concat();
                 return Ok(Carried::Now(Answered { contents: vec![bytes], ..Answered::default() }, keep));
             }
-            Request::Shape { held: font, units } => {
-                let read = measures(ctx, font, &units).ok_or(state(FontCase::UnmeasuredText.name()))?;
+            Request::Shape { held: font, units, runs } => {
+                let read = measures(ctx, font, &units, &runs).ok_or(state(FontCase::UnmeasuredText.name()))?;
                 return Ok(Carried::Now(Answered { measures: Some(read), ..Answered::default() }, keep));
             }
             Request::Sprite { this, sprite } => {
