@@ -19,7 +19,7 @@ use crate::{Class, Encoding, User, richedit, sysclass};
 /// # 契約
 /// - 前: class は同じ実行ファイルが登録した、通常の W のクラス。name は照会した名前のポインタ
 /// - 後: i386 の WNDCLASSEXW の 12 語。元の W の手続きと問うたモジュール `asking`、クラスの追加のバイト数 `extra`、照会した名前を返し、メニュー・小アイコンは 0 @test(sake::classexw measured_registration_rows_match_windows)
-const fn wide_info(class: &Class, asking: Hinstance, extra: u32, name: u32) -> [u32; 12] {
+pub(super) const fn wide_info(class: &Class, asking: Hinstance, extra: u32, name: u32) -> [u32; 12] {
     [
         WNDCLASSEX_LEN, class.style, class.proc_addr, extra, class.window_extra, asking.0,
         class.icons.big, class.cursor, class.background, 0, name, 0,
