@@ -5,6 +5,7 @@
 
 mod domain;
 pub mod image;
+pub mod header;
 mod kind;
 mod names;
 mod record;

@@ -7,6 +7,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
+use sake_advapi32_core::store::header::{Header, Row};
 use sake_advapi32_core::store::{Draft, Found, MOST_ATTRIBUTES, MOST_BLOB, MOST_VALUE, Refusal};
 use sake_advapi32_core::store::image::{Attribute, Credential, image};
 
@@ -99,13 +100,45 @@ pub(super) fn bytes(ctx: &mut Ctx<'_, '_, Advapi32>, at: u32, size: u32, most: u
     Ok(Ok(touch!(abi::read_vec(ctx.process(), ctx.env(), Va::new(at), size).or_fault()?)))
 }
 
+/// 番地 `at` の、呼んだ側の番地の幅の番地。4 GiB より先は触れられない。
+pub(super) fn pointer(ctx: &mut Ctx<'_, '_, Advapi32>, at: Va) -> Read<u32> {
+    if ctx.view().is_wide() {
+        let wide = take!(value::<u64>(ctx, at)?);
+        Ok(u32::try_from(wide).map_err(|_| Fault))
+    } else {
+        value::<u32>(ctx, at)
+    }
+}
+
+/// 番地 `at` の欄の並びを、呼んだ側の幅で読む。
+fn header(ctx: &mut Ctx<'_, '_, Advapi32>, at: Va) -> Read<Header> {
+    let wide = ctx.view().is_wide();
+    let header = if wide {
+        Header::read(&take!(value::<[u8; 80]>(ctx, at)?), wide)
+    } else {
+        Header::read(&take!(value::<[u8; 52]>(ctx, at)?), wide)
+    };
+    Ok(header.ok_or(Fault))
+}
+
+/// 番地 `at` の属性の欄を、呼んだ側の幅で読む。
+fn attribute(ctx: &mut Ctx<'_, '_, Advapi32>, at: Va) -> Read<Row> {
+    let wide = ctx.view().is_wide();
+    let row = if wide {
+        Row::read(&take!(value::<[u8; 24]>(ctx, at)?), wide)
+    } else {
+        Row::read(&take!(value::<[u8; 16]>(ctx, at)?), wide)
+    };
+    Ok(row.ok_or(Fault))
+}
+
 /// 番地 `at` の CREDENTIAL。
 ///
 /// # 契約
 /// - 拒む: [`string`] と同じ
 /// - 後: 中身。読めなければ [`Fault`]。上限を超える数と大きさは、超えたまま置き場へ渡す @test(sake::guests credstore::the_default_host_matches_windows) @test(sake::guests rawptr::the_default_host_matches_windows)
 pub(super) fn draft(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, at: Va) -> Read<Draft> {
-    let [flags, kind, target, comment, _, _, size, blob, persist, count, list, alias, user] = take!(value::<[u32; 13]>(ctx, at)?);
+    let Header { flags, kind, target, comment, size, blob, persist, count, list, alias, user } = take!(header(ctx, at)?);
     let target = take!(string(ctx, api, chars, Va::new(target))?);
     let comment = take!(string(ctx, api, chars, Va::new(comment))?);
     let blob = take!(bytes(ctx, blob, size, MOST_BLOB)?);
@@ -116,11 +149,11 @@ pub(super) fn draft(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: C
             attributes.push((None, 0, Vec::new()));
             continue;
         }
-        let [keyword, flags, size, value] = take!(value::<[u32; 4]>(ctx, row)?);
+        let Row { keyword, flags, size, value } = take!(attribute(ctx, row)?);
         let keyword = take!(string(ctx, api, chars, Va::new(keyword))?);
         let value = take!(bytes(ctx, value, size, MOST_VALUE)?);
         attributes.push((keyword, flags, value));
-        row = row.wrapping_add(16);
+        row = if ctx.view().is_wide() { row.wrapping_add(24) } else { row.wrapping_add(16) };
     }
     let alias = take!(string(ctx, api, chars, Va::new(alias))?);
     let user = take!(string(ctx, api, chars, Va::new(user))?);
@@ -165,9 +198,10 @@ pub(super) fn rendered(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, chars: Ch
 /// - 後: ブロックの番地。CredFree で返せる @test(sake::guests credstore::the_default_host_matches_windows)
 pub(super) fn block(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, list: &[Credential], table: bool) -> Result<Result<u32, Reply>, End> {
     let full = || unsupported(api, Advapi32Case::HeapExhausted);
-    let len = image(0, list, table).ok_or_else(full)?.len();
+    let wide = ctx.view().is_wide();
+    let len = image(0, list, table, wide).ok_or_else(full)?.len();
     let size = sake_num::len32(len).ok_or_else(full)?;
     let at = ctx.heap_alloc(size)?.ok_or_else(full)?;
-    let bytes = image(at, list, table).ok_or_else(full)?;
+    let bytes = image(at, list, table, wide).ok_or_else(full)?;
     Ok(ctx.write_or_raise(Va::new(at), &bytes)?.map(|()| at))
 }

@@ -2,7 +2,8 @@
 
 use proptest::prelude::*;
 
-use super::{ATTRIBUTE_SIZE, Attribute, CREDENTIAL_SIZE, Credential, image};
+use super::{Attribute, Credential, Sizes, image};
+use crate::store::header::{Header, Row};
 
 /// ブロックの中の、番地 `at` からの `len` バイト。
 fn at(block: &[u8], base: u32, address: u32, len: usize) -> Option<&[u8]> {
@@ -47,30 +48,36 @@ fn credential() -> impl Strategy<Value = Credential> {
 proptest! {
     /// 全ての番地はブロックの中の、その中身を指す。
     #[test]
-    fn every_pointer_leads_to_its_content(list in proptest::collection::vec(credential(), 0..4), table in any::<bool>(), base in 1_u32..0x1000_0000) {
+    fn every_pointer_leads_to_its_content(list in proptest::collection::vec(credential(), 0..4), table in any::<bool>(), wide in any::<bool>(), base in 1_u32..0x1000_0000) {
         let base = base.saturating_mul(4);
-        let block = image(base, &list, table).unwrap_or_default();
-        let mut index = 0_u32;
-        for one in &list {
-            let size = u32::try_from(CREDENTIAL_SIZE).unwrap_or(0);
-            let skip = if table { u32::try_from(list.len()).unwrap_or(0).saturating_mul(4) } else { 0 };
-            let start = base.saturating_add(skip).saturating_add(index.saturating_mul(size));
+        let block = image(base, &list, table, wide).unwrap_or_default();
+        let sizes = Sizes::of(wide);
+        prop_assert_eq!((sizes.pointer, sizes.credential, sizes.attribute), if wide { (8, 80, 24) } else { (4, 52, 16) });
+        let number = |len: usize| u32::try_from(len).unwrap_or(0);
+        let part = |address: u32| usize::try_from(address.wrapping_sub(base)).ok().and_then(|start| block.get(start..));
+        for (index, one) in list.iter().enumerate() {
+            let skip = if table { number(list.len()).saturating_mul(number(sizes.pointer)) } else { 0 };
+            let start = base.saturating_add(skip).saturating_add(number(index).saturating_mul(number(sizes.credential)));
             if table {
-                prop_assert_eq!(dword(&block, base, base.saturating_add(index.saturating_mul(4))), Some(start));
+                let entry = base.saturating_add(number(index).saturating_mul(number(sizes.pointer)));
+                prop_assert_eq!(dword(&block, base, entry), Some(start));
             }
-            let field = |number: u32| dword(&block, base, start.saturating_add(number.saturating_mul(4)));
-            prop_assert!(leads(&block, base, field(2), &one.target));
-            prop_assert!(leads(&block, base, field(3), one.comment.as_deref().unwrap_or(&[])));
-            prop_assert!(leads(&block, base, field(7), &one.blob));
-            prop_assert!(leads(&block, base, field(12), one.user.as_deref().unwrap_or(&[])));
-            let rows = field(10).unwrap_or(0);
-            let mut row = rows;
+            let head = part(start).and_then(|bytes| Header::read(bytes, wide)).unwrap_or_default();
+            prop_assert_eq!((head.flags, head.kind, head.persist), (one.flags, one.kind, one.persist));
+            prop_assert_eq!((head.size, head.count), (number(one.blob.len()), number(one.attributes.len())));
+            prop_assert!(leads(&block, base, Some(head.target), &one.target));
+            prop_assert!(leads(&block, base, Some(head.comment), one.comment.as_deref().unwrap_or(&[])));
+            prop_assert!(leads(&block, base, Some(head.blob), &one.blob));
+            prop_assert!(leads(&block, base, Some(head.alias), one.alias.as_deref().unwrap_or(&[])));
+            prop_assert!(leads(&block, base, Some(head.user), one.user.as_deref().unwrap_or(&[])));
+            let mut row = head.list;
             for attribute in &one.attributes {
-                prop_assert!(leads(&block, base, dword(&block, base, row), &attribute.keyword));
-                prop_assert!(leads(&block, base, dword(&block, base, row.saturating_add(12)), &attribute.value));
-                row = row.saturating_add(u32::try_from(ATTRIBUTE_SIZE).unwrap_or(0));
+                let read = part(row).and_then(|bytes| Row::read(bytes, wide)).unwrap_or_default();
+                prop_assert_eq!((read.flags, read.size), (attribute.flags, number(attribute.value.len())));
+                prop_assert!(leads(&block, base, Some(read.keyword), &attribute.keyword));
+                prop_assert!(leads(&block, base, Some(read.value), &attribute.value));
+                row = row.saturating_add(number(sizes.attribute));
             }
-            index = index.saturating_add(1);
         }
     }
 }
