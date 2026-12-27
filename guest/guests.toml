@@ -11687,6 +11687,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "ncryptecdh"
+about = "ncrypt の ECDH の鍵の合意と導出のゲスト (`guest/ncryptecdh.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ncryptecdhprop"
+about = "ncrypt の ECDH の鍵のプロパティと署名と使い道のゲスト (`guest/ncryptecdhprop.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ncryptecdhname"
+about = "ncrypt の名前の付いた ECDH の鍵と暗号化の断りのゲスト (`guest/ncryptecdhname.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "ncryptkey"
 about = "ncrypt の名前の無い鍵と署名のゲスト (`guest/ncryptkey.c`)。"
 golden = true
