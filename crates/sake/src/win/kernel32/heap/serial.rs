@@ -6,7 +6,7 @@
 
 
 use crate::win::args::{Flags, HeapHandle};
-use super::HEAP_NO_SERIALIZE;
+use sake_kernel32_core::memory::heaps::HEAP_NO_SERIALIZE;
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
@@ -25,7 +25,7 @@ pub fn serialized(ctx: &mut Ctx<'_, '_, Kernel32>, HeapHandle(heap): HeapHandle,
     let thread = ctx.thread();
     let process = ctx.process();
     let (win, env) = ctx.whole();
-    let Some(lock) = win.own.kernel32.heaps.locks.get_mut(&heap).filter(|lock| lock.held_by_other(thread)) else { return Ok(None) };
+    let Some(lock) = win.own.kernel32.heap_locks.get_mut(&heap).filter(|lock| lock.held_by_other(thread)) else { return Ok(None) };
     lock.block(env, process, thread)?;
     Ok(Some(Reply::Block(Pending::Heap { heap })))
 }
@@ -38,7 +38,7 @@ impl Windows {
     /// - 拒む: そのヒープの錠を待つスレッドが無ければ内部の不変条件の違反、合図を送れなければ `End`
     /// - 後: 待つ数を一つ減らし、空いていて待つスレッドがあれば合図を一つ送る @test(sake::guests heaplock::the_default_host_matches_windows)
     pub(in crate::win) fn heap_waited(&mut self, env: &mut Env<'_>, heap: u32) -> Result<(), End> {
-        let lock = self.own.kernel32.heaps.locks.get_mut(&heap).ok_or(state("待たれていたヒープの錠が無い"))?;
+        let lock = self.own.kernel32.heap_locks.get_mut(&heap).ok_or(state("待たれていたヒープの錠が無い"))?;
         lock.waited()?;
         lock.pass(env, self.core.process)
     }

@@ -19,8 +19,8 @@ use sake_num::{Absent, OrAbsent as _};
 
 /// 値を型を絞って読む関数。
 pub static APIS: [Api; 2] = [
-    api!(Advapi32, "RegGetValueA", reg_get_value_a),
-    api!(Advapi32, "RegGetValueW", reg_get_value_w),
+    api!(Advapi32, "RegGetValueA", portable reg_get_value_a),
+    api!(Advapi32, "RegGetValueW", portable reg_get_value_w),
 ];
 
 /// RRF_NOEXPAND: REG_EXPAND_SZ を展開しない。

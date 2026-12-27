@@ -6,6 +6,7 @@ use sake_net_core::local::Shut;
 
 use crate::internet::unreached;
 use crate::store::Store;
+use crate::table::{READABLE_NOW, WRITTEN_OUT};
 use crate::{Answer, Files, Reception, Refusal};
 
 /// 届いた伝文の、写した長さと元の長さと送り手。
@@ -98,6 +99,8 @@ impl<S: Store> Files<S> {
         if self.table.datagrams().shut(id).write {
             return Err(Refusal::NoReader.into());
         }
+        // (送り終えた分の空きで、受ける側より先に、送った側が起きる)
+        self.table.stir(id, WRITTEN_OUT);
         if !local(to.address) {
             self.table.datagrams_mut().post(Outgoing { id, to, connected: peer == Some(to), data: data.to_vec() });
             return Ok(());
@@ -106,8 +109,14 @@ impl<S: Store> Files<S> {
         let from = if mine.address == ANY { Endpoint { address: LOOPBACK, ..mine } } else { mine };
         let holders = self.table.ports().datagram_holders(to.port);
         match self.table.datagrams().receiver(&holders, to.address, from) {
-            Some(receiver) => self.table.datagrams_mut().deliver(receiver, Datagram { from, data: data.to_vec() }),
-            None if peer == Some(to) || self.table.reports(id) => self.table.datagrams_mut().refuse(id),
+            Some(receiver) => {
+                self.table.datagrams_mut().deliver(receiver, Datagram { from, data: data.to_vec() });
+                self.table.stir(receiver, READABLE_NOW);
+            }
+            None if peer == Some(to) || self.table.reports(id) => {
+                self.table.datagrams_mut().refuse(id);
+                self.table.stir(id, u32::MAX);
+            }
             None => {}
         }
         Ok(())
@@ -149,6 +158,7 @@ impl<S: Store> Files<S> {
     pub fn datagram_shutdown(&mut self, fd: i32, shut: Shut) -> Answer<()> {
         let id = self.internet_number(fd)?;
         self.table.datagrams_mut().shutdown(id, shut);
+        self.table.stir(id, u32::MAX);
         if self.table.datagrams().peer(id).is_some() { Ok(()) } else { Err(Refusal::NotConnected.into()) }
     }
 }

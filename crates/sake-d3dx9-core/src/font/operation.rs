@@ -1,7 +1,9 @@
 //! ID3DXFont の関数の一手ずつ。
 
 pub mod create;
+pub mod load;
 pub mod object;
+pub mod preload;
 
 use core::marker::PhantomData;
 
@@ -13,7 +15,8 @@ use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::creation::{self, Asked, Outcome, Passed, Returned};
 use super::desc::Desc;
-use super::{Font, Fonts};
+use super::atlas::Raster;
+use super::{Font, Fonts, Held};
 use crate::sprite::operation::{Given, Method};
 
 sake_core::cases! {
@@ -25,6 +28,11 @@ sake_core::cases! {
         UnreadableName = "コードページで読めない名前の D3DXCreateFont",
         NoMetrics = "寸法を測っていないフォントの GetTextMetrics",
         NoFont = "GDI のフォントを作れない D3DXCreateFont",
+        NoGlyph = "字の番号か画素を作れないフォントの ID3DXFont",
+        NoTexture = "字のテクスチャを作れないかロックできない装置の ID3DXFont",
+        LargeGlyph = "升目がテクスチャより大きい ID3DXFont の字",
+        UnmeasuredRange = "0xFFFF を超える字の番号の ID3DXFont の読み込み",
+        UnreadableText = "読めない文字列の ID3DXFont の読み込み",
     }
 }
 
@@ -66,10 +74,32 @@ pub enum Request {
         /// ANSI の版か。
         ansi: bool,
     },
+    /// 文字を字の番号にする。答えは番号の列。
+    Indices {
+        /// フォント。
+        held: Held,
+        /// 文字。
+        units: Vec<u16>,
+    },
+    /// 字の画素と寸法を作る。
+    Raster {
+        /// フォント。
+        held: Held,
+        /// 字の番号。
+        glyph: u16,
+    },
 }
 
 /// 呼び出しの戻り。
-pub type Answered = crate::sprite::operation::Answered;
+#[derive(Debug, Default)]
+pub struct Answered {
+    /// 戻り値。
+    pub result: u32,
+    /// スタックに置いた中身か、読んだバイト列。
+    pub contents: Vec<Vec<u8>>,
+    /// 作った字。
+    pub raster: Option<Raster>,
+}
 
 impl Ask for Request {
     type Reply = Answered;
@@ -106,9 +136,22 @@ pub enum Next {
         /// 書き戻し先。
         out: u32,
     },
-    /// 装置の Release の後。
-    Released,
+    /// 装置の Release の後。テクスチャを一つずつ Release する。
+    Released {
+        /// 残りのテクスチャ (後ろから)。
+        textures: Vec<u32>,
+    },
+    /// 字を読み込む途中。
+    Loading {
+        /// 仕事。
+        job: load::Job,
+        /// 段階。
+        stage: load::Stage,
+    },
 }
+
+/// IUnknown の Release の欄。
+const RELEASE: u32 = 2;
 
 /// 一手の結果。
 pub type Stepped = Result<Step<Request, Next>, Halt>;
@@ -146,7 +189,7 @@ fn resume(screen: &mut Screen<'_>, next: Next, reply: &Answered) -> Stepped {
             match creation::next(step, &back) {
                 Outcome::Call(asked, step) => Ok(Step::Ask(Request::Call(call(device, asked)), Next::Making { device, out, desc, step })),
                 Outcome::Done => {
-                    let font = Font { device, references: 1, desc, dc: 0, handle: 0 };
+                    let font = Font { device, references: 1, desc, ..Font::default() };
                     Ok(Step::Ask(Request::Publish(Box::new(font)), Next::Publish { out }))
                 }
                 Outcome::Extended => Err(Halt::Refused(FontCase::ExtendedDevice.into())),
@@ -166,7 +209,14 @@ fn resume(screen: &mut Screen<'_>, next: Next, reply: &Answered) -> Stepped {
             screen.guest.write(Va::new(out), bytes)?;
             done(1)
         }
-        Next::Released => done(0),
+        Next::Released { mut textures } => match textures.pop() {
+            Some(object) => {
+                let method = Method { object, slot: RELEASE, args: Vec::new(), frees: None };
+                Ok(Step::Ask(Request::Call(method), Next::Released { textures }))
+            }
+            None => done(0),
+        },
+        Next::Loading { job, stage } => load::resume(screen, job, stage, reply),
     }
 }
 

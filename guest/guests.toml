@@ -1819,9 +1819,28 @@ about = "Global と Local のメモリのゲスト (`guest/globalmem.c`)。"
 golden = true
 
 [[guest]]
+name = "regaccess"
+about = "HKCU の Software\\Microsoft\\Accessibility の TextScaleFactor を問うゲスト (`guest/regaccess.c`、Notepad++)。"
+golden = true
+
+[[guest]]
+name = "x64regaccess"
+about = "guest/regaccess.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "regget"
 about = "レジストリの値を型を絞って読むゲスト (`guest/regget.c`)。"
 golden = true
+
+[[guest]]
+name = "x64regget"
+about = "guest/regget.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "reginfo"
@@ -8346,6 +8365,18 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "d3dxglyph"
+about = "D3DX 9 (d3dx9_35.dll) の ID3DXFont の GetGlyphData と字のテクスチャのゲスト (`guest/d3dxglyph.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dxpreload"
+about = "D3DX 9 (d3dx9_35.dll) の ID3DXFont の Preload の関数と満ちたテクスチャのゲスト (`guest/d3dxpreload.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "d3dxsprite"
 about = "D3DX 9 (d3dx9_35.dll) の ID3DXSprite が装置に呼ぶ方法のゲスト (`guest/d3dxsprite.c`)。"
 golden = true
@@ -11401,6 +11432,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwgdiline"
+about = "DirectWrite の GDI に合わせたレイアウトの、行の高さと基線のゲスト (`guest/dwgdiline.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwgdiseg"
 about = "DirectWrite の GDI に合わせたレイアウトの、Segoe UI の送り幅のゲスト (`guest/dwgdiseg.c`)。"
 golden = true
@@ -14404,6 +14443,12 @@ compat = true
 [[guest]]
 name = "gl2define"
 about = "GLSL の前処理の指令を確かめるゲスト (`guest/gl2define.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2function"
+about = "GLSL の利用者の関数を確かめるゲスト (`guest/gl2function.c`)。"
 golden = true
 compat = true
 

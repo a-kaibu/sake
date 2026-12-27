@@ -104,6 +104,7 @@ IMPORT BOOL WINAPI GetMessageW(MSG *m, HWND h, UINT first, UINT last);
 IMPORT BOOL WINAPI PostMessageW(HWND h, UINT m, WPARAM w, LPARAM l);
 IMPORT LRESULT WINAPI DispatchMessageW(const MSG *m);
 IMPORT BOOL WINAPI KillTimer(HWND h, void *id);
+IMPORT void *WINAPI SetTimer(HWND h, void *id, UINT elapse, void *proc);
 IMPORT BOOL WINAPI GetCursorPos(POINT *p);
 IMPORT HCURSOR WINAPI SetCursor(HCURSOR c);
 IMPORT int WINAPI ShowCursor(BOOL show);
@@ -164,12 +165,12 @@ IMPORT HINSTANCE WINAPI GetModuleHandleW(const WCHAR *name);
 static const WCHAR CLASS_NAME[] = {'s', 'a', 'k', 'e', 'x', '6', '4', 'u', 's', 'e', 'r', 0};
 static const WCHAR TITLE[] = {'w', 'i', 'n', 0};
 
-/* 0x402 は、届いた値を覚える。 */
+/* 0x402 と WM_TIMER は、届いた値を覚える。 */
 static WPARAM sent_wparam;
 static LPARAM sent_lparam;
 
 static LRESULT WINAPI procedure(HWND h, UINT message, WPARAM wparam, LPARAM lparam) {
-    if (message == 0x402) {
+    if (message == 0x402 || message == 0x113) {
         sent_wparam = wparam;
         sent_lparam = lparam;
         return 5;
@@ -178,6 +179,35 @@ static LRESULT WINAPI procedure(HWND h, UINT message, WPARAM wparam, LPARAM lpar
 }
 
 static HWND window;
+
+static WPARAM timer_number;
+
+static void WINAPI timer_procedure(HWND h, UINT message, WPARAM number, DWORD time) {
+    (void)h;
+    (void)message;
+    (void)time;
+    timer_number = number;
+}
+
+/* タイマの番号は 64 ビットのまま、メッセージ、ウィンドウの手続き、TIMERPROC に届く。 */
+static void timers(void) {
+    MSG message;
+    void *number = (void *)0x100000007ull;
+    line("timer_set", SetTimer(window, number, 10, NULL) == number);
+    line("timer_got", GetMessageW(&message, window, 0x113, 0x113));
+    line("timer_wparam_high", (DWORD)((unsigned long long)message.wparam >> 32));
+    line("timer_wparam_low", (DWORD)message.wparam);
+    DispatchMessageW(&message);
+    line("timer_sent_high", (DWORD)((unsigned long long)sent_wparam >> 32));
+    line("timer_sent_low", (DWORD)sent_wparam);
+    line("timer_killed", KillTimer(window, number));
+    line("timer_proc_set", SetTimer(window, number, 10, (void *)timer_procedure) == number);
+    line("timer_proc_got", GetMessageW(&message, window, 0x113, 0x113));
+    DispatchMessageW(&message);
+    line("timer_proc_high", (DWORD)((unsigned long long)timer_number >> 32));
+    line("timer_proc_low", (DWORD)timer_number);
+    line("timer_proc_killed", KillTimer(window, number));
+}
 
 static void state(void) {
     char text[32];
@@ -333,6 +363,7 @@ static void messages(void) {
     /* 題名は、既定の処理が覚える。 */
     line("default_text", (DWORD)DefWindowProcW(window, 0x000c, 0, (LPARAM)TITLE));
     line("timer_gone", KillTimer(window, (void *)7));
+    timers();
 }
 
 static void pictures(void) {

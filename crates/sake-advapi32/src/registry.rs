@@ -63,7 +63,7 @@ pub static APIS: [Api; 16] = [
     api!(Advapi32, "RegOpenKeyW", reg_open_key_w),
     api!(Advapi32, "RegOpenKeyExA", portable reg_open_key_ex_a),
     api!(Advapi32, "RegOpenKeyExW", portable reg_open_key_ex_w),
-    api!(Advapi32, "RegCreateKeyExA", reg_create_key_ex_a),
+    api!(Advapi32, "RegCreateKeyExA", portable reg_create_key_ex_a),
     api!(Advapi32, "RegCreateKeyExW", portable reg_create_key_ex_w),
     api!(Advapi32, "RegCreateKeyA", reg_create_key_a),
     api!(Advapi32, "RegCreateKeyW", reg_create_key_w),
@@ -73,7 +73,7 @@ pub static APIS: [Api; 16] = [
     api!(Advapi32, "RegDeleteKeyW", portable reg_delete_key_w),
     api!(Advapi32, "RegDeleteKeyExA", reg_delete_key_ex_a),
     api!(Advapi32, "RegDeleteKeyExW", reg_delete_key_ex_w),
-    api!(Advapi32, "RegDeleteTreeA", reg_delete_tree_a),
+    api!(Advapi32, "RegDeleteTreeA", portable reg_delete_tree_a),
     api!(Advapi32, "RegDeleteTreeW", reg_delete_tree_w),
 ];
 
