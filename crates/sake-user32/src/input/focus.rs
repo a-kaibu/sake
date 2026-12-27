@@ -14,7 +14,7 @@ use sake::win::ctx::Ctx;
 use crate::input::api::{OTHER_APP_WINDOW, own_window, take_activation};
 use crate::input::{self, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGING};
 use crate::seq::{self, Done, Effect, Param, Send, Step, Check, WindowPos};
-use crate::group::{order_steps, yield_steps};
+use crate::group::{order_steps, positioning, yield_steps};
 use crate::{Hwnd, User};
 
 /// SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE (持ち主のあるダイアログを活性にするとき持ち主が受ける WM_WINDOWPOSCHANGING の旗)。
@@ -73,42 +73,78 @@ pub(crate) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result
         Way::Kept => Ok(Reply::Return(hwnd.0)),
         Way::Within => seq::refocus(ctx, at.thread, handle),
         Way::Activate if super::front::applies(ctx.dll(), top) => super::front::start(ctx, API, top, super::front::Call::Focus, Done::Value(handle.0)),
-        Way::Activate => match owned_front(ctx.dll(), top) {
-            Some(popup) => take_back(ctx, popup, top, Done::Refocus(handle)),
+        Way::Activate => match pair(ctx.dll(), top) {
+            Some(pair) => take_over(ctx, pair, Done::Refocus(handle)),
             None => activate_hidden(ctx, top, None, Done::Refocus(handle)),
         },
     }
 }
 
-/// `owner` の持つ見えるポップアップが前面の活性で、見える最上位のウィンドウがその二つだけなら、そのポップアップ。
-///
-/// # 契約
-/// - 後: 上の形ならポップアップ、他は `None` @test(sake::guests setfocusowner::the_default_host_matches_windows)
-fn owned_front(user: &User, owner: Hwnd) -> Option<Hwnd> {
-    let activation = &user.desktop.activation;
-    let popup = activation.active().filter(|_| activation.focused() && !activation.behind())?;
-    let held = user.window(popup.0).is_some_and(|window| window.visible() && crate::family::owner(window.family) == Some(owner));
-    let mine = user.window(owner.0).is_some_and(|window| window.visible() && crate::family::owner(window.family).is_none());
-    let alone = user.windows.iter().all(|(hwnd, window)| *hwnd == popup || *hwnd == owner || !window.visible() || !crate::family::listed(window.family));
-    (held && mine && alone).then_some(popup)
+/// 持ち主とその持つポップアップの一方から他方へ、活性を移す組。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Pair {
+    /// 持ち主つきのポップアップ (並びで手前)。
+    popup: Hwnd,
+    /// 持ち主。
+    owner: Hwnd,
+    /// いま活性の方。
+    from: Hwnd,
+    /// 活性にする方。
+    to: Hwnd,
 }
 
-/// 活性のポップアップ `popup` の持ち主 `owner` かその子へ SetFocus する: ポップアップを非活性にし、持たれる方から順の WM_WINDOWPOSCHANGING の後で
-/// 持ち主を活性にする。持ち主の DefWindowProc が WM_ACTIVATE でフォーカスを当てた後で、続き `then` (SetFocus の相手へのフォーカス) へ進む
-/// (Windows 実機 guest/setfocusowner.golden)。
+/// `to` と前面の活性のウィンドウが持ち主と持つポップアップの組で、見える最上位のウィンドウがその二つだけなら、その組。
 ///
 /// # 契約
-/// - 後: 上の列を始め、終われば `then` @test(sake::guests setfocusowner::the_default_host_matches_windows)
-fn take_back(ctx: &mut Ctx<'_, '_, User>, popup: Hwnd, owner: Hwnd, then: Done) -> Result<Reply, End> {
-    let mut steps = yield_steps(popup, owner).to_vec();
-    steps.extend(order_steps(&[popup, owner], Some(owner)));
+/// - 後: 上の形なら組、他は `None` @test(sake::guests setfocusowner::the_default_host_matches_windows) @test(sake::guests setfocuspopup::the_default_host_matches_windows)
+fn pair(user: &User, to: Hwnd) -> Option<Pair> {
+    let activation = &user.desktop.activation;
+    let from = activation.active().filter(|_| activation.focused() && !activation.behind())?;
+    let owner_of = |hwnd: Hwnd| user.window(hwnd.0).filter(|window| window.visible()).map(|window| crate::family::owner(window.family));
+    let (popup, owner) = match (owner_of(from)?, owner_of(to)?) {
+        (Some(owner), None) if owner == to => (from, to),
+        (None, Some(owner)) if owner == from => (to, from),
+        _ => return None,
+    };
+    let alone = user.windows.iter().all(|(hwnd, window)| *hwnd == popup || *hwnd == owner || !window.visible() || !crate::family::listed(window.family));
+    alone.then_some(Pair { popup, owner, from, to })
+}
+
+/// 組の活性の方を非活性にし、持たれる方から順の WM_WINDOWPOSCHANGING の後で相手を活性にする。活性にした方の DefWindowProc が WM_ACTIVATE で
+/// フォーカスを当てた後で、続き `then` (SetFocus の相手へのフォーカス) へ進む (Windows 実機 guest/setfocusowner.golden・setfocuspopup.golden)。
+///
+/// # 契約
+/// - 後: 上の列を始め、終われば `then` @test(sake::guests setfocusowner::the_default_host_matches_windows) @test(sake::guests setfocuspopup::the_default_host_matches_windows)
+fn take_over(ctx: &mut Ctx<'_, '_, User>, Pair { popup, owner, from, to }: Pair, then: Done) -> Result<Reply, End> {
+    let mut steps = yield_steps(from, to).to_vec();
+    if to == popup {
+        steps.extend(raise_popup(popup, owner));
+    } else {
+        steps.extend(order_steps(&[popup, owner], Some(to)));
+    }
     steps.extend([
-        Step::Effect(Effect::Activate(owner)),
-        Step::Send(Send::values(owner, Words { message: WM_NCACTIVATE, wparam: 1, lparam: popup.0 })),
-        Step::Send(Send::values(owner, Words { message: WM_ACTIVATE, wparam: 1, lparam: popup.0 })),
+        Step::Effect(Effect::Activate(to)),
+        Step::Send(Send::values(to, Words { message: WM_NCACTIVATE, wparam: 1, lparam: from.0 })),
+        Step::Send(Send::values(to, Words { message: WM_ACTIVATE, wparam: 1, lparam: from.0 })),
     ]);
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, then)
+}
+
+/// 持ち主つきのポップアップ `popup` を持ち主 `owner` より手前の活性にする並びの段 (guest/setfocuspopup.golden)。
+///
+/// # 契約
+/// - 後: ポップアップの WM_WINDOWPOSCHANGING、最後のエラーを 0 にする段、持ち主の WM_WINDOWPOSCHANGING、ポップアップの今の長方形の WM_WINDOWPOSCHANGED の段 @test(sake::guests setfocuspopup::the_default_host_matches_windows)
+#[must_use]
+#[flux_rs::spec(fn(Hwnd, Hwnd) -> Vec<Step>)]
+fn raise_popup(popup: Hwnd, owner: Hwnd) -> Vec<Step> {
+    let changed = Param::Placed { hwnd: popup, after: OTHER_APP_WINDOW, flags: input::SWP_ZORDER_CHANGED };
+    vec![
+        positioning(popup, OTHER_APP_WINDOW, input::SWP_ZORDER),
+        Step::Succeed,
+        positioning(owner, OTHER_APP_WINDOW, SWP_OWNER_RAISE),
+        Step::Send(Send { hwnd: popup, message: input::WM_WINDOWPOSCHANGED, wparam: Param::Value(0), lparam: changed, check: Check::Nothing }),
+    ]
 }
 
 /// 隠れた活性でないウィンドウ `top` を活性にしてから、続き `then` へ進む (SetFocus と、隠れたモードレスのダイアログの最初のフォーカス)。

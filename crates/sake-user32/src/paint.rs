@@ -546,7 +546,7 @@ pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
         return Ok(Reply::Return(TRUE));
     }
     // 動画を映すウィンドウの描き直しは、動画のスレッドが今の絵を描き直すので、絵は変わらない (Windows 実機 guest/mcivideo.golden)。
-    if ctx.dll().window(hwnd.0).is_some_and(|window| window.role == super::Role::Screen) {
+    if *ctx.dll().roles.of(hwnd) == super::Role::Screen {
         return Ok(Reply::Return(TRUE));
     }
     own(ctx, API, hwnd.0)?;
@@ -603,7 +603,7 @@ pub(super) fn update_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Re
     }
     let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
     let rect = window.window;
-    if own && let super::Family::Child { parent, .. } = window.family && window.role.guest_class() {
+    if own && let super::Family::Child { parent, .. } = window.family && ctx.dll().roles.of(hwnd).guest_class() {
         let under = ctx.dll_mut().windows.get_mut(parent).ok_or(state("子の親が無い"))?;
         if !under.release(rect) {
             return Err(unsupported(API, User32Case::UpdateChildOverParent));

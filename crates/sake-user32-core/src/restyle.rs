@@ -27,6 +27,15 @@ pub const WS_EX_WINDOWEDGE: u32 = 0x0000_0100;
 /// 題名の欄のあるポップアップから、枠を全て除くときに外れる様式。
 const POPUP_FRAME: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
 
+/// 拡張様式 `ex_style` の、最前面にする (`front`) か最前面をやめるときの値。
+///
+/// # 契約
+/// - 後: WS_EX_TOPMOST だけを `front` に合わせる @test(sake_user32_core::restyle::tests::stacking_changes_only_the_topmost_bit)
+#[must_use]
+pub const fn stacked_ex_style(ex_style: u32, front: bool) -> u32 {
+    if front { ex_style | WS_EX_TOPMOST } else { ex_style & !WS_EX_TOPMOST }
+}
+
 /// 重なるウィンドウへの様式 `value` の書き込みの後の様式。重なるウィンドウは WS_CLIPSIBLINGS を外せない (guest/dxutwin.golden の
 /// restyle: 0x00CA0000 を書くと 0x04CA0000 のまま)。
 ///

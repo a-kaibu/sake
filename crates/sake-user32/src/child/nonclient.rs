@@ -23,16 +23,16 @@ pub(crate) const fn insets(style: u32, ex_style: u32) -> Result<Insets, User32Ca
 ///
 /// # 契約
 /// - 後: 上の形なら真 @test(sake::guests childframe::the_default_host_matches_windows)
-const fn framed_itself(window: &Window) -> bool {
-    matches!(window.family, Family::Child { .. }) && matches!(window.role, Role::Guest) && window.visible() && (window.style & WS_BORDER != 0 || window.style & WS_BARS != 0)
+const fn framed_itself(window: &Window, role: &Role) -> bool {
+    matches!(window.family, Family::Child { .. }) && matches!(role, Role::Guest) && window.visible() && (window.style & WS_BORDER != 0 || window.style & WS_BARS != 0)
 }
 
 /// 見える、縁 (WS_EX_CLIENTEDGE) のある一行の入力欄か。
 ///
 /// # 契約
 /// - 後: 上の形なら真 @test(sake::guests editline::the_default_host_matches_windows)
-pub(crate) const fn edged_field(window: &Window) -> bool {
-    matches!(&window.role, Role::Control(control) if matches!(control.kind, crate::control::Kind::Edit { multiline: false, in_combo: false, .. }))
+pub(crate) const fn edged_field(window: &Window, role: &Role) -> bool {
+    matches!(role, Role::Control(control) if matches!(control.kind, crate::control::Kind::Edit { multiline: false, in_combo: false, .. }))
         && window.ex_style == WS_EX_CLIENTEDGE && window.visible()
 }
 
@@ -46,7 +46,7 @@ fn paint_frame(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Re
     let (width, height) = window.window.size();
     let at = crate::family::relative(ctx.dll(), window.family, window.window).ok_or(state("枠を描く子の親が無い"))?;
     let whole = Area::at(Point { x: i64::from(at.x), y: i64::from(at.y) }, Size { width: i64::from(width), height: i64::from(height) });
-    let ops: Vec<Op> = if edged_field(window) {
+    let ops: Vec<Op> = if edged_field(window, ctx.dll().roles.of(hwnd)) {
         let mut ops = Vec::new();
         crate::control::look::sunken(&mut ops, whole);
         ops
@@ -67,7 +67,7 @@ fn paint_frame(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Re
 /// # 契約
 /// - 後: どちらかがあれば真 @test(sake::guests childframe::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows)
 pub(crate) fn paints(user: &User, hwnd: u32) -> bool {
-    user.window(hwnd).is_some_and(|window| window.visible() && crate::menu::init::has_row(user, Hwnd(hwnd)) || framed_itself(window) || edged_field(window))
+    user.window(hwnd).is_some_and(|window| window.visible() && crate::menu::init::has_row(user, Hwnd(hwnd)) || framed_itself(window, user.roles.of(Hwnd(hwnd))) || edged_field(window, user.roles.of(Hwnd(hwnd))))
 }
 
 /// [`paints`] の窓の WM_NCPAINT の既定の処理: 子は自分の縁と棒、ほかはメニューの行。
@@ -76,7 +76,8 @@ pub(crate) fn paints(user: &User, hwnd: u32) -> bool {
 /// - 拒む: [`paint_frame`] と [`crate::defproc::nc_paint_menu`] の拒むもの
 /// - 後: 描いて 0 @test(sake::guests childframe::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows)
 pub(crate) fn paint(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, region: u32) -> Result<Reply, End> {
-    if ctx.dll().window(hwnd.0).is_some_and(|window| framed_itself(window) || edged_field(window)) { paint_frame(ctx, api, hwnd) } else { crate::defproc::nc_paint_menu(ctx, api, hwnd, region) }
+    let frames = |window| framed_itself(window, ctx.dll().roles.of(hwnd)) || edged_field(window, ctx.dll().roles.of(hwnd));
+    if ctx.dll().window(hwnd.0).is_some_and(frames) { paint_frame(ctx, api, hwnd) } else { crate::defproc::nc_paint_menu(ctx, api, hwnd, region) }
 }
 
 /// `window` の枠が、子なら [`insets`]、ほかは [`crate::frame::window_insets`] の測った形か。
@@ -84,11 +85,11 @@ pub(crate) fn paint(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, 
 /// # 契約
 /// - 拒む: 測っていない枠なら `End`
 /// - 後: 測った形 @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests childframe::the_default_host_matches_windows)
-pub(crate) fn measured(ctx: &Ctx<'_, '_, User>, api: &'static str, window: &Window) -> Result<(), End> {
+pub(crate) fn measured(ctx: &Ctx<'_, '_, User>, api: &'static str, (hwnd, window): (Hwnd, &Window)) -> Result<(), End> {
     if matches!(window.family, Family::Child { .. }) {
         insets(window.style, window.ex_style).map_err(|case| unsupported(api, case))?;
     } else {
-        crate::frame::window_insets(api, crate::frame::era(api, ctx.core())?, window)?;
+        crate::frame::window_insets(api, crate::frame::era(api, ctx.core())?, window, ctx.dll().roles.of(hwnd))?;
     }
     Ok(())
 }

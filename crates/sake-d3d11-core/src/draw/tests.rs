@@ -15,7 +15,7 @@ use sake_raster::shading::indices::Width;
 use sake_raster::shading::mesh::{Cull, Viewport};
 use sake_raster::shading::output::{Compare, Depths, Join, Keep, Mix, Side, Stencil, Weight};
 use sake_raster::shading::paint::{Field, Pixels, Slab};
-use sake_raster::shading::texture::{Reach, Sampler, Texels};
+use sake_raster::shading::texture::{Reach, Sampler, Octets, Texels, Wide};
 
 /// 面の近くと、整数の端の座標。
 fn place() -> impl Strategy<Value = i32> {
@@ -134,7 +134,7 @@ fn every_known_format_serves_its_use() {
     }
     assert_eq!([0x1C, 0x57, 0x02, 0x29, 0x0A].map(pixels), [Pixels::Rgba, Pixels::Bgra, Pixels::Singles, Pixels::Single, Pixels::Halves].map(Some));
     let blocks = [(0x47, Block::Cut), (0x4A, Block::Listed), (0x4D, Block::Mixed)].map(|(format, block)| (format, Texels::Packed(block)));
-    for (format, expected) in blocks.into_iter().chain([(0x1C, Texels::Rgba), (0x29, Texels::Single), (0x38, Texels::Word), (0x41, Texels::Alpha), (0x57, Texels::Bgra)]) {
+    for (format, expected) in blocks.into_iter().chain([(0x1C, Texels::Octets(Octets::Rgba)), (0x29, Texels::Wide(Wide::Single1)), (0x38, Texels::Wide(Wide::Word1)), (0x41, Texels::Octets(Octets::Alpha)), (0x57, Texels::Octets(Octets::Bgra))]) {
         assert_eq!(texels(format), Some(expected), "{format:#x}");
     }
     assert_eq!([0x14, 0x37, 0x28].map(depths), [Some(Depths::Single), Some(Depths::Short), None]);

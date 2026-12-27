@@ -76,12 +76,11 @@ fn create_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd, bitmap, cx, cy): (Hwnd, Hbit
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 fn get_caret_pos(ctx: &mut Ctx<'_, '_, User>, (out,): (Va,)) -> Result<Reply, End> {
     const API: &str = "GetCaretPos";
-    let words = match crate::control::caret::position(ctx)? {
-        Some((x, y)) => [x, y].map(|side| u32::try_from(side).map_err(|_| unsupported(API, User32Case::ControlCaret))),
-        None => {
-            let at = own(ctx.dll(), ctx.thread(), API)?.at().ok_or(unsupported(API, User32Case::ControlCaret))?;
-            [Ok(at.x.cast_unsigned()), Ok(at.y.cast_unsigned())]
-        }
+    let words = if let Some((x, y)) = crate::control::caret::position(ctx)? {
+        [x, y].map(|side| u32::try_from(side).map_err(|_| unsupported(API, User32Case::ControlCaret)))
+    } else {
+        let at = own(ctx.dll(), ctx.thread(), API)?.at().ok_or(unsupported(API, User32Case::ControlCaret))?;
+        [Ok(at.x.cast_unsigned()), Ok(at.y.cast_unsigned())]
     };
     let [x, y] = words;
     match ctx.write_or_raise(out, &sake::guest::le_bytes(&[x?, y?]))? {

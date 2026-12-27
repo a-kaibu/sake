@@ -360,7 +360,7 @@ const TEXT_LIMIT: usize = 0x7FFF;
 pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     const API: &str = "ControlProc";
     let handle = hwnd;
-    let Some(Role::Control(control)) = ctx.dll().window(hwnd.0).map(|window| &window.role) else {
+    let Role::Control(control) = ctx.dll().roles.of(hwnd) else {
         return Err(unsupported(API, User32Case::ControlProcOnOtherWindow));
     };
     let kind = control.kind.clone();
@@ -369,7 +369,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
     if message.0 == hide::WM_SHOWWINDOW {
         return Ok(Reply::Return(0));
     }
-    let is_button = kind.presses();
+    let (is_button, message) = (kind.presses(), kind.numbered(ctx.view().sixteen_bit(), message));
     let style = ctx.dll().window(hwnd.0).map(|window| window.style).absent(Absent::NotFound, 0);
     if let Kind::RichEdit { .. } = kind {
         return super::richedit::message(ctx, handle, message.0, wparam.0, lparam.0);

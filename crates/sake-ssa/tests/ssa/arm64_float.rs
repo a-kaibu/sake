@@ -1,5 +1,6 @@
 //! Arm64 の浮動小数点の命令一つずつのブロックが、値も FPSR の印も参照実行器 (sake-arm64) と同じで、普通の値なら抜けずに終わる。
 
+use sake_isa::Operands;
 use sake_ordered::BTreeMap;
 
 use sake_arm64::exec::{fetch_decode, step};
@@ -195,7 +196,7 @@ fn arm64_fused_sums_round_once() {
                 };
                 let (a, b) = (value(&mut rng, 0), value(&mut rng, 0));
                 let mut env = Env { control: Control::START, status: Status::from_register(0) };
-                let product = multiply_add(*precision, 0, a, b, &mut env);
+                let product = multiply_add(*precision, 0, Operands { a, b }, &mut env);
                 let shift = u64::from(rng.byte());
                 let c = match round % 4 {
                     // 積をほぼ打ち消す値と、その隣。

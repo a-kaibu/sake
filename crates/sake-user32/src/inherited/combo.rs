@@ -148,7 +148,7 @@ fn count(combo: &Combo) -> Result<u32, End> {
 /// - 後: 作成・枠・位置のメッセージは DefWindowProcA と同じ (WM_NCCREATE は先に WS_VSCROLL を外し、WM_CREATE は [`create`])、他は上の決まりの答え @test(sake::guests qlieconf::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn combo_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
-    if ctx.dll().window(hwnd.0).is_some_and(|window| matches!(window.role, Role::Control(_))) {
+    if matches!(ctx.dll().roles.of(hwnd), Role::Control(_)) {
         return control_proc(ctx, (hwnd, message, wparam, lparam));
     }
     let holder = holder(ctx.dll(), API, hwnd.0)?;

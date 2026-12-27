@@ -24,6 +24,7 @@ pub mod api;
 pub mod controls;
 mod class;
 mod dpi;
+mod roles;
 mod classlong;
 mod defproc;
 pub(crate) mod defer;
@@ -264,8 +265,6 @@ pub struct Window {
     pub family: Family,
     /// 子 (Z 順の上から。GetWindow の GW_CHILD・GW_HWNDNEXT の順)。
     pub children: Vec<Hwnd>,
-    /// 手続きの持ち主。
-    pub role: Role,
 }
 
 // どのウィンドウもこの大きさを持ち、ウィンドウの表の節は十一個分をまとめて取るので、欄を足して大きくすると、ウィンドウを作る全ての実行の
@@ -386,6 +385,8 @@ pub struct User {
     pub caption_icons: sake_user32_core::captionicons::CaptionIcons,
     /// ウィンドウごとのメニューの行。
     pub bars: sake_user32_core::windowmenu::WindowMenus,
+    /// ウィンドウの役割 (ゲストのクラスでないもの)。
+    pub roles: roles::Roles,
     /// スレッドごとの IME の状態。
     pub ime: Switches,
     /// ImmAssociateContext で付け替えたウィンドウの入力文脈 (0 は外した)。無いウィンドウはスレッドの既定。
@@ -483,32 +484,6 @@ impl User {
         self.windows.get(&Hwnd(hwnd))
     }
 
-    /// ウィンドウ `hwnd` の手続きの文字種 (クラスを登録した関数の文字種)。
-    ///
-    /// # 契約
-    /// - 拒む: 無いウィンドウなら `None`
-    /// - 後: W 版の関数で作ったダイアログとそのテンプレートの子は W、他はウィンドウのクラスの文字種 @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests dlgwide::the_default_host_matches_windows)
-    #[must_use]
-    pub fn encoding(&self, hwnd: Hwnd) -> Option<Encoding> {
-        let window = self.windows.get(&hwnd)?;
-        if self.in_wide_dialog(window) || self.inherited.get(&hwnd).is_some_and(inherited::Inherited::made_wide) {
-            return Some(Encoding::Wide);
-        }
-        self.local.classes.get(&window.atom).map(|class| class.encoding)
-    }
-
-    /// `window` が W 版の関数で作ったダイアログか、その中のシステムのコントロールか。
-    ///
-    /// # 契約
-    /// - 後: ダイアログなら W 版で作ったか。コントロールは親をたどって答える。他の窓は false @test(sake::guests dlgwide::the_default_host_matches_windows)
-    fn in_wide_dialog(&self, window: &Window) -> bool {
-        match (&window.role, window.family) {
-            (Role::Dialog(modal), _) => modal.wide,
-            (Role::Control(_), Family::Child { parent, .. }) => self.windows.get(&parent).is_some_and(|parent| self.in_wide_dialog(parent)),
-            _ => false,
-        }
-    }
-
     /// `thread` の列から、投函したメッセージか WM_QUIT を一つ選ぶ (`remove` なら取り出す)。
     ///
     /// # 契約
@@ -579,6 +554,7 @@ impl User {
             self.menus.release(menu);
         }
         self.carets.forget_window(hwnd);
+        self.roles.put(hwnd, Role::Guest);
         self.menus.destroy_system(hwnd);
         self.scrolls.forget(hwnd);
         self.caption_icons.forget(hwnd);

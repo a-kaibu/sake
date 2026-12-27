@@ -15,6 +15,7 @@ pub(super) use reading::Reading;
 pub(crate) use reading::read_returned;
 use reading::{Gather, image_list_read};
 pub(super) mod drawing;
+pub(crate) mod shaping;
 pub(super) mod icons;
 pub(super) mod making;
 pub(super) mod system;

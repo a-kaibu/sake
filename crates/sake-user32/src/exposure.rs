@@ -45,7 +45,7 @@ fn renew_tree(user: &mut User, hwnd: Hwnd, region: &Region) -> Result<(), End> {
     let inner = super::family::visible_descendants(user, hwnd);
     for hwnd in core::iter::once(hwnd).chain(inner) {
         if renew(user, hwnd, region)? && let Some(window) = user.windows.get_mut(hwnd) {
-            let frames = framed(window);
+            let frames = framed(window, user.roles.of(hwnd));
             window.border.shown(frames);
         }
     }
@@ -68,10 +68,10 @@ fn place(user: &User, hwnd: Hwnd) -> Result<(Area, Hwnd), End> {
 ///
 /// # 契約
 /// - 後: ゲストのクラスとダイアログと押しボタンと縁のある一行の入力欄なら真 @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests dlgpage::the_default_host_matches_windows) @test(sake::guests editline::the_default_host_matches_windows)
-const fn framed(window: &Window) -> bool {
-    match &window.role {
+const fn framed(window: &Window, role: &Role) -> bool {
+    match role {
         Role::Guest | Role::Dialog(_) => true,
-        Role::Control(control) => matches!(control.kind, Kind::PushButton { .. }) || crate::child::nonclient::edged_field(window),
+        Role::Control(control) => matches!(control.kind, Kind::PushButton { .. }) || crate::child::nonclient::edged_field(window, role),
         Role::Derived(_) | Role::Screen => false,
     }
 }
@@ -106,7 +106,7 @@ pub(super) fn appeared(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     let inner = super::family::visible_descendants(user, hwnd);
     for hwnd in core::iter::once(hwnd).chain(inner) {
         if let Some(window) = user.windows.get_mut(hwnd) {
-            let frames = framed(window) && !window.update.is_empty();
+            let frames = framed(window, user.roles.of(hwnd)) && !window.update.is_empty();
             window.border.shown(frames);
         }
     }

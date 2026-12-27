@@ -1,5 +1,6 @@
 //! ベクトルの演算を持つ命令系の値 Packed と、その定数畳み込み。
 
+use sake_isa::Operands;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt::Debug;
@@ -214,12 +215,12 @@ impl Lanes for Packed {
                 let value = word(value)?;
                 Datum::Vector(build(width, |_| value))
             }
-            Packed::Bin(op, [a, b]) => Datum::Vector(op.apply(vector(a)?, vector(b)?)),
+            Packed::Bin(op, [a, b]) => Datum::Vector(op.apply(Operands { a: vector(a)?, b: vector(b)? })),
             Packed::Un(op, a) => Datum::Vector(op.apply(vector(a)?)),
             Packed::Shift(op, width, a, by) => {
                 let by = word(by)? & u64::from(width.bits().wrapping_sub(1));
                 let a = vector(a)?;
-                Datum::Vector(lanewise(width, a, 0, |x, _| shift(op, width, x, sake_cpu::alu::Turns(by))))
+                Datum::Vector(lanewise(width, Operands { a, b: 0 }, |x, _| shift(op, width, x, sake_cpu::alu::Turns(by))))
             }
             Packed::Pick(mask, [a, b]) => {
                 let mask = vector(mask)?;
@@ -241,7 +242,7 @@ impl Lanes for Packed {
             Packed::ToWord(sign, size, a) => Datum::Word(to_word(sign, size, IntWidth::Qword, lane(vector(a)?, lane_of(size), 0))),
             Packed::Test(order, size, [a, b]) => {
                 let low = |value: u128| lane(value, lane_of(size), 0);
-                Datum::Word(u64::from(order.holds(size, low(vector(a)?), low(vector(b)?))))
+                Datum::Word(u64::from(order.holds(size, Operands { a: low(vector(a)?), b: low(vector(b)?) })))
             }
         })
     }

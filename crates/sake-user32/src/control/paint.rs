@@ -55,7 +55,7 @@ pub enum Part {
 /// コントロール `hwnd` と、その状態。
 pub(crate) fn control(user: &User, hwnd: Hwnd) -> Result<(&Window, &Control), End> {
     let window = user.window(hwnd.0).ok_or(state("描くコントロールが無い"))?;
-    match &window.role {
+    match user.roles.of(hwnd) {
         Role::Control(control) => Ok((window, control)),
         Role::Guest | Role::Derived(_) | Role::Dialog(_) | Role::Screen => Err(state("描くウィンドウがコントロールでない")),
     }

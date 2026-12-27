@@ -1,5 +1,6 @@
 extern crate std;
 
+use sake_isa::Operands;
 use core::cmp::Ordering;
 use std::format;
 use std::vec::Vec;
@@ -7,6 +8,8 @@ use std::vec::Vec;
 use super::*;
 use crate::Size;
 use proptest::prelude::*;
+
+mod matching;
 
 const ALL: [Precision; 3] = [Precision::Half, Precision::Single, Precision::Double];
 const NEAREST: Env = Env { control: Control::START, status: Status::CLEAR };
@@ -75,21 +78,21 @@ fn special_values_follow_the_rules_of_arm() {
     assert!(kind(bits(-0.0)).is_zero() && !kind(1).is_zero());
     // 信号を出す NaN は、後ろにあっても先に選ばれ、静かになる。
     let mut now = NEAREST;
-    assert_eq!(add(single, quiet, signaling, false, &mut now), 0x7FC0_0056);
+    assert_eq!(add(single, Operands { a: quiet, b: signaling }, false, &mut now), 0x7FC0_0056);
     assert_eq!(now.status, Status::INVALID);
     // 静かな NaN どうしなら最初のもので、例外は無い。
     let mut now = NEAREST;
-    assert_eq!(add(single, quiet, 0x7FC0_0001, false, &mut now), quiet);
+    assert_eq!(add(single, Operands { a: quiet, b: 0x7FC0_0001 }, false, &mut now), quiet);
     assert_eq!(now.status, Status::CLEAR);
     let mut now = env(Control { default_nan: true, ..Control::START });
-    assert_eq!(multiply(single, bits(1.0), quiet, &mut now), 0x7FC0_0000);
+    assert_eq!(multiply(single, Operands { a: bits(1.0), b: quiet }, &mut now), 0x7FC0_0000);
     // 無効な演算。
     let infinity = bits(f32::INFINITY);
     for run in [
-        |now: &mut Env| add(Precision::Single, 0x7F80_0000, 0xFF80_0000, false, now),
-        |now: &mut Env| multiply(Precision::Single, 0x7F80_0000, 0, now),
-        |now: &mut Env| divide(Precision::Single, 0, 0, now),
-        |now: &mut Env| divide(Precision::Single, 0x7F80_0000, 0x7F80_0000, now),
+        |now: &mut Env| add(Precision::Single, Operands { a: 0x7F80_0000, b: 0xFF80_0000 }, false, now),
+        |now: &mut Env| multiply(Precision::Single, Operands { a: 0x7F80_0000, b: 0 }, now),
+        |now: &mut Env| divide(Precision::Single, Operands { a: 0, b: 0 }, now),
+        |now: &mut Env| divide(Precision::Single, Operands { a: 0x7F80_0000, b: 0x7F80_0000 }, now),
         |now: &mut Env| root(Precision::Single, 0xBF80_0000, now),
     ] {
         let mut now = NEAREST;
@@ -97,15 +100,15 @@ fn special_values_follow_the_rules_of_arm() {
     }
     // FMULX の 0 と無限大の積は 2。
     let mut now = NEAREST;
-    assert_eq!(multiply_extended(single, infinity, bits(-0.0), &mut now), bits(-2.0));
-    assert_eq!(multiply_extended(single, bits(3.0), bits(0.5), &mut now), bits(1.5));
+    assert_eq!(multiply_extended(single, Operands { a: infinity, b: bits(-0.0) }, &mut now), bits(-2.0));
+    assert_eq!(multiply_extended(single, Operands { a: bits(3.0), b: bits(0.5) }, &mut now), bits(1.5));
     assert_eq!(now.status, Status::CLEAR);
     // FZ は、読んだ非正規化数を 0 にして IDC を、小さすぎる答えを 0 にして UFC を積む。
     let flush = Control { flush: true, ..Control::START };
     let mut now = env(flush);
-    assert_eq!((add(single, 1, bits(1.0), false, &mut now), now.status), (bits(1.0), Status::DENORMAL));
+    assert_eq!((add(single, Operands { a: 1, b: bits(1.0) }, false, &mut now), now.status), (bits(1.0), Status::DENORMAL));
     let mut now = env(flush);
-    assert_eq!((multiply(single, 0x0080_0000, bits(-0.5), &mut now), now.status), (bits(-0.0), Status::UNDERFLOW));
+    assert_eq!((multiply(single, Operands { a: 0x0080_0000, b: bits(-0.5) }, &mut now), now.status), (bits(-0.0), Status::UNDERFLOW));
     // 半精度は、二つ目の形式なら、無限大も NaN も無い。
     let mut now = env(Control { alternative_half: true, ..Control::START });
     assert_eq!((convert(single, Precision::Half, infinity, Rounding::Nearest, &mut now), now.status), (0x7FFF, Status::INVALID));
@@ -180,135 +183,9 @@ fn overflow_follows_the_direction() {
     ] {
         for (sign, expected) in [(0, positive), (sign, negative)] {
             let mut now = env(Control { rounding, ..Control::START });
-            assert_eq!(add(Precision::Single, most | sign, most | sign, false, &mut now), expected | sign, "{rounding:?}");
+            assert_eq!(add(Precision::Single, Operands { a: most | sign, b: most | sign }, false, &mut now), expected | sign, "{rounding:?}");
             assert_eq!(now.status.register(), Status::OVERFLOW.register() | Status::INEXACT.register());
         }
-    }
-}
-
-proptest! {
-    #[test]
-    fn arithmetic_matches_the_host(a in single(), b in single(), c in single(), x in double(), y in double(), z in double()) {
-        let mut now = NEAREST;
-        {
-            let p = Precision::Single;
-            let [p1, p2, p3] = [a, b, c].map(u64::from);
-            let [h1, h2, h3] = [a, b, c].map(f32::from_bits);
-            prop_assert!(same_single(add(p, p1, p2, false, &mut now), h1 + h2));
-            prop_assert!(same_single(add(p, p1, p2, true, &mut now), h1 - h2));
-            prop_assert!(same_single(multiply(p, p1, p2, &mut now), h1 * h2));
-            prop_assert!(same_single(divide(p, p1, p2, &mut now), h1 / h2));
-            prop_assert!(same_single(root(p, p1, &mut now), h1.sqrt()));
-            prop_assert!(same_single(multiply_add(p, p3, p1, p2, &mut now), h1.mul_add(h2, h3)));
-        }
-        let p = Precision::Double;
-        let [h1, h2, h3] = [x, y, z].map(f64::from_bits);
-        prop_assert!(same_double(add(p, x, y, false, &mut now), h1 + h2));
-        prop_assert!(same_double(add(p, x, y, true, &mut now), h1 - h2));
-        prop_assert!(same_double(multiply(p, x, y, &mut now), h1 * h2));
-        prop_assert!(same_double(divide(p, x, y, &mut now), h1 / h2));
-        prop_assert!(same_double(root(p, x, &mut now), h1.sqrt()));
-        prop_assert!(same_double(multiply_add(p, z, x, y, &mut now), h1.mul_add(h2, h3)));
-    }
-
-    #[test]
-    fn conversions_match_the_host(a in single(), x in double(), whole in any::<u64>()) {
-        let mut now = NEAREST;
-        let (narrow, wide) = (Precision::Single, Precision::Double);
-        let (h, d) = (f32::from_bits(a), f64::from_bits(x));
-        prop_assert!(same_double(convert(narrow, wide, u64::from(a), Rounding::Nearest, &mut now), f64::from(h)));
-        // 正確な十進の文字列を読ませて、一度だけ丸めた値を得る。
-        let host: f32 = if d.is_finite() { format!("{d:.1074}").parse().unwrap() } else { format!("{d}").parse().unwrap() };
-        prop_assert!(same_single(convert(wide, narrow, x, Rounding::Nearest, &mut now), host));
-        for (rounding, host) in [
-            (Rounding::Nearest, d.round_ties_even()),
-            (Rounding::Away, d.round()),
-            (Rounding::Up, d.ceil()),
-            (Rounding::Down, d.floor()),
-            (Rounding::Zero, d.trunc()),
-        ] {
-            prop_assert!(same_double(round_to_integral(wide, x, rounding, false, &mut now), host));
-        }
-        // 範囲の外は端の値、NaN は 0。
-        let near = match d {
-            _ if d.is_nan() => 0,
-            _ if d.abs() < 1e30 => format!("{:.0}", d.trunc()).parse::<i128>().unwrap(),
-            _ if d < 0.0 => i128::MIN,
-            _ => i128::MAX,
-        };
-        let signed = i64::try_from(near.clamp(i64::MIN.into(), i64::MAX.into())).unwrap().cast_unsigned();
-        let unsigned = u64::try_from(near.clamp(0, u64::MAX.into())).unwrap();
-        let word = u64::from(i32::try_from(near.clamp(i32::MIN.into(), i32::MAX.into())).unwrap().cast_unsigned());
-        let fixed = |size, signed| Fixed { size, signed, fraction: 0 };
-        prop_assert_eq!(to_fixed(wide, x, fixed(Size::X, true), Rounding::Zero, &mut now), signed);
-        prop_assert_eq!(to_fixed(wide, x, fixed(Size::X, false), Rounding::Zero, &mut now), unsigned);
-        prop_assert_eq!(to_fixed(wide, x, fixed(Size::W, true), Rounding::Zero, &mut now), word);
-        let text = format!("{whole}");
-        let from_signed: f64 = format!("{}", whole.cast_signed()).parse().unwrap();
-        let (from_unsigned, low): (f64, f32) = (text.parse().unwrap(), text.parse().unwrap());
-        prop_assert!(same_double(from_fixed(wide, whole, fixed(Size::X, true), &mut now), from_signed));
-        prop_assert!(same_double(from_fixed(wide, whole, fixed(Size::X, false), &mut now), from_unsigned));
-        prop_assert!(same_single(from_fixed(narrow, whole, fixed(Size::X, false), &mut now), low));
-        // 小数部のビットは、2 の冪で割るのと同じ。
-        let halves = Fixed { size: Size::X, signed: false, fraction: 1 };
-        prop_assert!(same_double(from_fixed(wide, whole, halves, &mut now), from_unsigned / 2.0));
-    }
-
-    #[test]
-    fn comparisons_match_the_host(a in single(), b in single(), x in double(), y in double()) {
-        let mut now = NEAREST;
-        let (h1, h2) = (f32::from_bits(a), f32::from_bits(b));
-        prop_assert_eq!(compare(Precision::Single, u64::from(a), u64::from(b), false, &mut now), h1.partial_cmp(&h2));
-        prop_assert_eq!(compare(Precision::Single, u64::from(a), u64::from(a), false, &mut now), (!h1.is_nan()).then_some(Ordering::Equal));
-        let (d1, d2) = (f64::from_bits(x), f64::from_bits(y));
-        prop_assert_eq!(compare(Precision::Double, x, y, false, &mut now), d1.partial_cmp(&d2));
-        let mut now = NEAREST;
-        prop_assert_eq!(compare(Precision::Double, x, y, true, &mut now).is_none(), now.status == Status::INVALID);
-        if d1.is_nan() || d2.is_nan() {
-            return Ok(());
-        }
-        // 正の 0 は負の 0 より大きい。
-        let larger = if d1 > d2 || (d1 == d2 && !d1.is_sign_negative()) { x } else { y };
-        for number in [false, true] {
-            prop_assert_eq!(extreme(Precision::Double, Extreme { largest: true, number }, x, y, &mut now), larger);
-            let smaller = extreme(Precision::Double, Extreme { largest: false, number }, x, y, &mut now);
-            prop_assert_eq!(smaller, if larger == x { y } else { x });
-        }
-    }
-
-    #[test]
-    fn steps_and_estimates_follow_their_definitions(a in single(), b in single(), word in any::<u32>()) {
-        let p = Precision::Single;
-        let mut now = NEAREST;
-        let (x, y) = (f32::from_bits(a), f32::from_bits(b));
-        if x.is_finite() && y.is_finite() {
-            // 積と和を一度だけ丸める。
-            let step = step_reciprocal(p, u64::from(a), u64::from(b), &mut now);
-            prop_assert!(same_single(step, (-x).mul_add(y, 2.0)));
-            let halved = f64::from(-x).mul_add(f64::from(y), 3.0) / 2.0;
-            let step = f64::from(f32::from_bits(u32::try_from(step_root(p, u64::from(a), u64::from(b), &mut now)).unwrap()));
-            prop_assert!(step.is_infinite() || (step - halved).abs() <= halved.abs() * 1.3e-7 + f64::from(f32::from_bits(1)));
-        }
-        // 見積もりの誤差は 2^-8 より小さい。
-        let near = |found: u64, exact: f64| {
-            let found = f64::from(f32::from_bits(u32::try_from(found).unwrap()));
-            (found / exact - 1.0).abs() < 1.0 / 256.0
-        };
-        if x.is_normal() && (1.0 / x).is_normal() {
-            prop_assert!(near(estimate_reciprocal(p, u64::from(a), &mut now), 1.0 / f64::from(x)));
-            let root = u64::from(a & 0x7FFF_FFFF);
-            prop_assert!(near(estimate_root(p, root, &mut now), 1.0 / f64::from(x.abs()).sqrt()));
-            let flipped = f32::from_bits(u32::try_from(exponent_reciprocal(p, u64::from(a), &mut now)).unwrap());
-            prop_assert_eq!(flipped.to_bits(), (a ^ 0x7F80_0000) & 0xFF80_0000);
-        }
-        // 整数は、最上位の上に小数点がある数の逆数で、答えの小数点は最上位の下。
-        let value = f64::from(word) / 4_294_967_296.0;
-        let read = |found: u64| f64::from(u32::try_from(found).unwrap()) / 2_147_483_648.0;
-        let (reciprocal, root) = (read(integer_reciprocal(u64::from(word))), read(integer_root(u64::from(word))));
-        let close = if value < 0.5 { reciprocal > 1.999 } else { (reciprocal * value - 1.0).abs() < 1.0 / 256.0 };
-        prop_assert!(close, "{} の逆数が {}", value, reciprocal);
-        let close = if value < 0.25 { root > 1.999 } else { (root * value.sqrt() - 1.0).abs() < 1.0 / 256.0 };
-        prop_assert!(close, "{} の平方根の逆数が {}", value, root);
     }
 }
 
@@ -329,8 +206,8 @@ fn estimates_of_special_values_raise_their_exceptions() {
     assert_eq!(run(exponent_reciprocal, 0), (0x7F00_0000, Status::CLEAR));
     // 無限大と 0 は、2 と 1.5 が答え。
     let mut now = NEAREST;
-    assert_eq!(step_reciprocal(p, bits(f32::INFINITY), 0, &mut now), bits(2.0));
-    assert_eq!(step_root(p, bits(f32::INFINITY), 0, &mut now), bits(1.5));
+    assert_eq!(step_reciprocal(p, Operands { a: bits(f32::INFINITY), b: 0 }, &mut now), bits(2.0));
+    assert_eq!(step_root(p, Operands { a: bits(f32::INFINITY), b: 0 }, &mut now), bits(1.5));
 }
 
 proptest! {
