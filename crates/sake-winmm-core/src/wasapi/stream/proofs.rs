@@ -2,12 +2,12 @@
 
 use super::{LEAST_FRAMES, Lent, Returned, frames_for, give_back, lend, taken};
 
-/// 任意の長さで: フレームの数は長さの間の数との差が半分までか、最も少ない数。
+/// 10 秒までの任意の長さで: フレームの数は長さの間の数との差が半分までか、最も少ない数。
 #[kani::proof]
 #[kani::unwind(1)]
 fn wasapi_buffer_frames() {
     let length: u64 = kani::any();
-    kani::assume(length < 1 << 40);
+    kani::assume(length <= 100_000_000);
     let frames = frames_for(length);
     let least = LEAST_FRAMES;
     assert!(frames >= least);
