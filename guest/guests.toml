@@ -13881,6 +13881,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2glsl"
+about = "どの GLSL がコンパイルできるかを確かめるゲスト (`guest/gl2glsl.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2shader"
 about = "OpenGL のシェーダーとプログラムの呼び出しを確かめるゲスト (`guest/gl2shader.c`)。"
 golden = true
