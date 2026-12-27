@@ -33,8 +33,6 @@ impl PageProtect {
     /// # 契約
     /// - 後: `PAGE_*` の値 ([`protect`] の逆) @test(every_protect_value_has_one_meaning)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     pub const fn value(self) -> u32 {
         match self {
             PageProtect::NoAccess => 0x01,
@@ -115,8 +113,6 @@ impl Protection {
     ///
     /// # 契約
     /// - 後: 権限の `PAGE_*` に、見張りがあれば PAGE_GUARD を足した値 ([`protect`] の逆) @test(every_protect_value_has_one_meaning)
-    ///
-    /// 篩型で絞らない: `PAGE_*` は値の集まりで、範囲で述べる数ではない
     #[must_use]
     pub const fn value(self) -> u32 {
         self.page.value() | if self.guard { PAGE_GUARD } else { 0 }
@@ -163,8 +159,6 @@ pub enum Protect {
 /// # 契約
 /// - 後: `PAGE_*` の値の解釈。六つの権限はそのまま、PAGE_NOACCESS の他の五つには PAGE_GUARD を付けられる。PAGE_GUARD だけ・PAGE_NOACCESS|PAGE_GUARD・PAGE_GUARD|PAGE_NOCACHE は無効 (guest/guard.golden の alloc.* と protect.*)。書くまでの写しは書いた後の権限の [`Protect::WriteCopy`]。他の修飾は扱わない。他は無効 @kani(protect_values_round_trip) @test(every_protect_value_has_one_meaning) @test(sake::guests guard::the_default_host_matches_windows)
 #[must_use]
-///
-/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
 pub const fn protect(value: u32) -> Protect {
     let guard = value & PAGE_GUARD != 0;
     if guard && value & PAGE_NOCACHE != 0 {
