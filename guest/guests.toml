@@ -291,6 +291,11 @@ about = "IDirect3D3::EnumZBufferFormats の装置の GUID ごとの形式の列�
 golden = true
 
 [[guest]]
+name = "d3d1old"
+about = "IDirect3D の最初の版のライト・マテリアル・装置の問い合わせ・テクスチャのハンドルを確かめるゲスト (`guest/d3d1old.c`)。"
+golden = true
+
+[[guest]]
 name = "ddrefs"
 about = "DirectDraw の版ごとに作った面・色表・クリッパの参照の数のゲスト (`guest/ddrefs.c`)。"
 golden = true
