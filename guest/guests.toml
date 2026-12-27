@@ -8057,6 +8057,12 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxsprite"
+about = "D3DX 9 (d3dx9_35.dll) の ID3DXSprite が装置に呼ぶ方法のゲスト (`guest/d3dxsprite.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "d3dxstack"
 about = "D3DX 9 (d3dx9_35.dll) の ID3DXMatrixStack の返す値・GetTop の番地・操作の行列のゲスト (`guest/d3dxstack.c`)。"
 golden = true
