@@ -274,14 +274,35 @@ static void open(HWND parent, DWORD style) {
     logging = TRUE;
 }
 
+/* 先頭の項目にフォーカスを置いて始める (フォーカスの無い一覧は文字で何もしない)。 */
 static void begin(const char *name, HWND parent, DWORD style) {
     put("== ");
     put(name);
     put("\r\n");
     open(parent, style);
+    quiet_state(0, LVIS_FOCUSED, LVIS_FOCUSED);
 }
 
 static void words(HWND parent, DWORD style) {
+    put("== no.focus\r\n");
+    open(parent, style);
+    typed("b", 'b');
+    DestroyWindow(list);
+
+    begin("selected.others", parent, style);
+    quiet_state(5, LVIS_SELECTED, LVIS_SELECTED);
+    quiet_state(7, LVIS_SELECTED, LVIS_SELECTED);
+    typed("c", 'c');
+    typed("cz", 'z');
+    DestroyWindow(list);
+
+    begin("veto.old", parent, style);
+    veto_only = 0;
+    typed("b", 'b');
+    veto_only = -1;
+    typed("br", 'r');
+    DestroyWindow(list);
+
     begin("prefix", parent, style);
     searching();
     typed("b", 'b');
@@ -439,6 +460,7 @@ void entry(void) {
         logging = FALSE;
         SendMessageA(list, LVM_INSERTITEMA, 0, (LPARAM)&item);
         logging = TRUE;
+        quiet_state(0, LVIS_FOCUSED, LVIS_FOCUSED);
     }
     typed("a", 'a');
     typed("as", 's');
