@@ -210,7 +210,7 @@ impl Stretch {
     /// 双三次の内側の列は、重みを 14 ビットにして混ぜる。
     ///
     /// # 契約
-    /// - 後: 描く先の中の列は `Some` で、重みの和は 1 @proptest(sake_gdiplus_rules::paint::stretch::tests::the_weights_sum_to_one)
+    /// - 後: 描く先の中の列は `Some` で、重みの和はほぼ 1 @proptest(sake_gdiplus_rules::paint::stretch::tests::the_weights_sum_to_one)
     #[must_use]
     pub fn column(&self, x: u32) -> Option<Column> {
         let (across, _) = self.axes()?;

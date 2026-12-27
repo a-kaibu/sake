@@ -20,14 +20,14 @@ proptest! {
         }
     }
 
-    /// 重みは、どの列でも全体で 1。
+    /// 重みは、どの列でも全体でほぼ 1。掛ける値を丸めるので、右端の画素が 1 にわずかに届かないことがある (Windows も同じ)。
     #[test]
-    fn the_weights_sum_to_one(stretch in stretches(), at in 0u32..40) {
-        prop_assume!(at < stretch.dest.width.unsigned_abs());
+    fn the_weights_sum_to_one(stretch in stretches(), column: prop::sample::Index) {
+        let at = u32::try_from(column.index(usize::try_from(stretch.dest.width)?))?;
         let column = stretch.column(at);
         prop_assert!(column.is_some());
         let sum = column.map(|column| (column.taps.iter().map(|tap| i64::from(tap.weight)).sum::<i64>(), column.bits));
-        prop_assert!(matches!(sum, Some((65536, 16) | (16384, 14))), "{:?}", sum);
+        prop_assert!(matches!(sum, Some((65534..=65536, 16) | (16383..=16384, 14))), "{:?}", sum);
     }
 
     #[test]
@@ -37,8 +37,8 @@ proptest! {
 
     /// どこも同じ色の画素は、その色のまま (縦の重みが全て絵の中にある時)。
     #[test]
-    fn one_color_stays_the_same(stretch in stretches(), at in 0u32..40, value: u8, alpha: u8) {
-        prop_assume!(at < stretch.dest.width.unsigned_abs());
+    fn one_color_stays_the_same(stretch in stretches(), column: prop::sample::Index, value: u8, alpha: u8) {
+        let at = u32::try_from(column.index(usize::try_from(stretch.dest.width)?))?;
         let shade = value.min(alpha);
         let color = u32::from_le_bytes([shade, shade, shade, alpha]);
         let column = stretch.column(at);
