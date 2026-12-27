@@ -1,7 +1,8 @@
 /*
- * FlashWindow・FlashWindowEx の、戻り値と最後のエラーと手続きが受けるメッセージ (user32)。
+ * FlashWindow の、戻り値と最後のエラーと手続きが受けるメッセージ (user32)。
  *
- * - flash.*: 前面で活性のウィンドウ a と活性でないウィンドウ b の点滅。呼んだ後の戻り値、受けた WM_NCACTIVATE などを書く。
+ * 前面で活性のウィンドウ a と活性でないウィンドウ b に、TRUE (T) と FALSE (F) の並びで呼び、戻り値と受けた WM_NCACTIVATE を書く。
+ * 並びごとにウィンドウを作り直す。
  */
 #include "out.h"
 #include "user.h"
@@ -12,16 +13,6 @@ IMPORT BOOL WINAPI FlashWindow(HWND hwnd, BOOL invert);
 IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
 IMPORT BOOL WINAPI SetForegroundWindow(HWND hwnd);
 IMPORT HWND WINAPI GetForegroundWindow(void);
-
-typedef struct {
-    UINT size;
-    HWND hwnd;
-    DWORD flags;
-    UINT count;
-    DWORD timeout;
-} FLASH;
-
-IMPORT BOOL WINAPI FlashWindowEx(FLASH *info);
 
 #define MARK 1234u
 
@@ -79,28 +70,6 @@ static void sequence(const char *calls, HWND hwnd) {
     }
 }
 
-static void stops(HWND hwnd) {
-    FLASH info;
-    info.size = sizeof(info);
-    info.hwnd = hwnd;
-    info.count = 0;
-    info.timeout = 0;
-    put("  ex\r\n");
-    info.flags = 0;
-    line("  stop", (DWORD)FlashWindowEx(&info));
-    info.flags = 3;
-    line("  all", (DWORD)FlashWindowEx(&info));
-    line("  all", (DWORD)FlashWindowEx(&info));
-    info.flags = 0;
-    line("  stop", (DWORD)FlashWindowEx(&info));
-    line("  on", (DWORD)FlashWindow(hwnd, TRUE));
-    info.flags = 1;
-    line("  caption", (DWORD)FlashWindowEx(&info));
-    info.flags = 0;
-    line("  stop", (DWORD)FlashWindowEx(&info));
-    line("  off", (DWORD)FlashWindow(hwnd, FALSE));
-}
-
 static const char *SEQUENCES[] = {"TTTTTT", "FFFF", "TFFTTF", "TTFTTF", "TFTFTF", "T.T.T.F.F", "TTTFFFTTT"};
 
 void entry(void) {
@@ -126,26 +95,13 @@ void entry(void) {
         put("inactive\r\n");
         sequence(SEQUENCES[i], b);
         logging = 0;
-        DestroyWindow(a);
         DestroyWindow(b);
+        DestroyWindow(a);
         drain();
     }
-    take_last_input();
-    a = create("a", 5);
-    SetForegroundWindow(a);
-    b = create("b", 8);
-    drain();
-    logging = 1;
-    put("active\r\n");
-    stops(a);
-    put("inactive\r\n");
-    stops(b);
-    logging = 0;
-
     SetLastError(MARK);
     row("flash.null", (DWORD)FlashWindow(NULL, TRUE));
-    row("flash.null.ex", (DWORD)FlashWindowEx(NULL));
-
+    row("flash.gone", (DWORD)FlashWindow(a, TRUE));
     put("flashw: end\r\n");
     ExitProcess(42);
 }

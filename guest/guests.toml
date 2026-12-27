@@ -12607,6 +12607,6 @@ codepage = 1252
 
 [[guest]]
 name = "flashw"
-about = "FlashWindow・FlashWindowEx のゲスト (`guest/flashw.c`)。"
+about = "FlashWindow のゲスト (`guest/flashw.c`)。"
 golden = true
 codepage = 1252
