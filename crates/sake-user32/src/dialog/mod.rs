@@ -504,11 +504,7 @@ fn open(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (mode, encoding): (Mode,
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, Hinstance, Va, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
 fn template_resource(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, instance: Hinstance, name: Va, missing: u32) -> Result<Result<Vec<u8>, Reply>, End> {
-    let read = match encoding {
-        Encoding::Ansi => super::rescursor::resource_key(ctx, api, (instance, name))?,
-        Encoding::Wide => super::rescursor::wide_resource_key(ctx, api, (instance, name))?,
-    };
-    let (module, key) = match read {
+    let (module, key) = match super::rescursor::encoded_resource_key(ctx, api, encoding, (instance, name))? {
         Ok(found) => found,
         Err(reply) => return Ok(Err(reply)),
     };
