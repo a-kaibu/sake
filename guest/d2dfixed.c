@@ -115,6 +115,16 @@ void entry(void) {
         SLOT(LINEFN, target, TARGET_DRAW_LINE)(target, bits(ends[i][0]), bits(ends[i][1]), bits(ends[i][2]), bits(ends[i][3]), half, bits(ends[i][4]), NULL);
         show("line", end(target));
     }
+    /* 角の張り出す端の、普通の書式の斜めの線 (固定と毛の線の 1 本目と同じ画素の座標)。 */
+    {
+        void *square = styled(1, 1, 0, 0);
+        for (i = 0; i < 2; i++) {
+            start();
+            SLOT(LINEFN, target, TARGET_DRAW_LINE)(target, bits(2.0f), bits(1.0f), bits(20.0f), bits(13.0f), half, bits(i == 0 ? 3.0f : 1.0f), square);
+            show("line", end(target));
+        }
+        release(square);
+    }
     /* DPI を 2 倍にした描画先。 */
     SLOT(CALL2, target, TARGET_SET_DPI)(target, bits(192.0f), bits(192.0f));
     for (type = 0; type < 3; type++) {
