@@ -15,7 +15,7 @@ proptest! {
         let tail = format!(" app[{process}:{thread}] {}\n", message.trim_end_matches('\n'));
         prop_assert!(line.ends_with(tail.as_bytes()));
         // 日時は 23 文字
-        prop_assert_eq!(line.len(), tail.len() + 23);
+        prop_assert_eq!(line.len().checked_sub(tail.len()), Some(23));
     }
 }
 
