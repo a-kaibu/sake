@@ -223,7 +223,7 @@ impl Walk {
         self.window.clone_from(&answer.bytes);
         self.advance(answer);
         if self.byte(self.from).is_none() {
-            return self.ran_out().absent(Absent::Declined, Step::Unmeasured);
+            return self.ran_out(want).absent(Absent::Declined, Step::Unmeasured);
         }
         self.look(want)
     }
@@ -237,7 +237,7 @@ impl Walk {
         self.window.extend_from_slice(&answer.bytes);
         self.advance(answer);
         if self.from.saturating_add(self.held()) < self.wanted_end(want) {
-            return self.ran_out().absent(Absent::Declined, Step::Unmeasured);
+            return self.ran_out(want).absent(Absent::Declined, Step::Unmeasured);
         }
         self.look(want)
     }

@@ -8,9 +8,8 @@ use sake_save::Save;
 use kome::Instant;
 
 use super::WindowSurfaces;
-use sake::win::Env;
-
-use sake::win::args::Hwnd;
+use sake_host::screen::Viewer;
+use sake_winapi::args::Hwnd;
 
 /// 画面の書き換えの周波数 (Hz)。
 pub const FREQUENCY: u32 = 64;
@@ -54,13 +53,13 @@ impl WindowSurfaces {
     ///
     /// # 契約
     /// - 後: 前に呼んでから書き換えの時刻が来ていれば、DC を返していないウィンドウの面も、描いたものは全てホストへの出力に足した。来ていなければ何もしない @test(a_window_drawn_through_a_kept_dc_reaches_the_host)
-    pub fn refreshed(&mut self, env: &mut Env<'_>) {
-        if !self.refresh.pass(env.kernel.now().nanos()) {
+    pub fn refreshed(&mut self, viewer: &mut Viewer<'_>) {
+        if !self.refresh.pass(viewer.now.nanos()) {
             return;
         }
         let drawn: Vec<Hwnd> = self.unshown().collect();
         for hwnd in drawn {
-            self.present(env, hwnd);
+            self.present(viewer, hwnd);
         }
     }
 

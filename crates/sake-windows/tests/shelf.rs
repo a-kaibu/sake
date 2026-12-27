@@ -6,7 +6,7 @@ use sake::win::portable::Class;
 use sake_win64::types::{Kind, Value};
 use sake::win::api::{Api, Dll, MAX_ARGS, ORDINALS, Widths};
 use sake::win::leaf::Shelf;
-use sake::win::ole32::com::Interface;
+use sake::win::ole32::com::{Interface, Slot};
 use sake_save::{LoadError, read_with, write};
 use sake_windows::SHELF;
 
@@ -76,6 +76,12 @@ fn every_api_and_interface_comes_back_from_a_save() {
         }
         for &interface in SHELF.interfaces(dll) {
             assert_eq!(read_with::<&'static Interface>(&write(&interface), &[&SHELF]), Ok(interface), "{}", interface.name);
+            // 途中で止まる方法の続きは方法の行の名前で書くので、全ての方法の行が読み戻せる。
+            for slot in interface.slots {
+                if let Slot::Api(api) = slot {
+                    assert!(read_with::<&'static Api>(&write(&api), &[&SHELF]).is_ok_and(|back| back.name == api.name && back.module == dll), "{}", api.name);
+                }
+            }
         }
     }
 }

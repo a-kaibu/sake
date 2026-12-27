@@ -58,7 +58,7 @@ pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, D2d1>, hwnd: u32, pixels: Vec
         return Ok(());
     }
     let (_, desk, _, env) = ctx.layers();
-    desk.gdi.windows.hang_over(env, Hwnd(hwnd), Shown::Pixels(pixels))
+    desk.show_face(env, Hwnd(hwnd), Shown::Pixels(pixels))
 }
 
 /// Direct2D と分け合える Direct3D 11 の装置 `device` の番号 (dxgi のオブジェクトの表)。

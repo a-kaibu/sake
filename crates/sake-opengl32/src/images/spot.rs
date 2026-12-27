@@ -1,5 +1,6 @@
 //! 画像を描く位置と、描く行。
 
+use sake_gl::framebuffer;
 use super::*;
 
 /// 画像を描く所。
@@ -23,7 +24,9 @@ pub(super) struct Spot {
 pub(super) fn brushed(ctx: &mut Ctx<'_, '_, Opengl32>) -> Option<Spot> {
     let thread = ctx.thread();
     fitted(ctx)?;
-    let Stage { context, frame, .. } = ctx.dll_mut().stage(thread)?;
+    let Stage { context, shared, frame } = ctx.dll_mut().stage(thread)?;
+    let offscreen = framebuffer::blank(context, shared);
+    let frame = offscreen.as_ref().absent(Absent::Unset, frame);
     let raster = context.groups.current.raster;
     let (_, height) = frame.size();
     raster.valid.then(|| Spot { window: raster.window(height), shown: raster.shown(height), zoom: context.groups.transfer.zoom, bounds: writable(frame, &context.groups) })

@@ -643,6 +643,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipbc"
+about = "双三次の補間の GDI+ の絵"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiprt"
 about = "回転と傾きと裏返しの変換の下の GDI+ の絵"
 golden = true
@@ -2445,6 +2451,12 @@ codepage = 1252
 [[guest]]
 name = "dcget"
 about = "メモリの DC の属性を置いて読むゲスト (`guest/dcget.c`、x64dc と同じ呼び出しの 32 ビット版)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "toolsget"
+about = "ペンとブラシを作って描くゲスト (`guest/toolsget.c`、x64tools と同じ呼び出しの 32 ビット版)。"
 golden = true
 exit = 42
 
@@ -7807,6 +7819,13 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "listwide"
+about = "CreateWindowExW の SysListView32 の W と A の文字と、知らせの形式を問うゲスト (`guest/listwide.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "shownormal"
 about = "作ったままの隠れた枠つきのウィンドウを SW_SHOWNORMAL で見せる縦断シナリオのゲスト (`guest/shownormal.c`、体験版 2037)。"
 golden = true
@@ -8048,6 +8067,12 @@ name = "d3dxshader"
 about = "D3DX 9 (d3dx9_35.dll) のシェーダーのコードを読む関数の、版ごとの答えのゲスト (`guest/d3dxshader.c`)。"
 golden = true
 codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxsprite"
+about = "D3DX 9 (d3dx9_35.dll) の ID3DXSprite が装置に呼ぶ方法のゲスト (`guest/d3dxsprite.c`)。"
+golden = true
 safeseh = false
 
 [[guest]]
@@ -9932,6 +9957,13 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "x64tools"
+about = "x64 のアプリがペンとブラシを作って描くゲスト (`guest/x64tools.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64draw"
 about = "x64 のアプリがメモリの DC へ呼ぶ GDI の描画と文字のゲスト (`guest/x64draw.c`)。"
 golden = true
@@ -11523,6 +11555,12 @@ codepage = 1252
 [[guest]]
 name = "wicstreamgifl"
 about = "ゲストの作った流れの GIF の OnLoad: 塊の中身の読みの順、透明色、失敗、絵の数と写し"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstreamgifx"
+about = "ゲストの作った流れの XMP を持つ GIF: まとめて読む XMP、壊れた XMP、切れた流れの数え直し"
 golden = true
 codepage = 1252
 
@@ -13789,6 +13827,12 @@ name = "sysicons"
 about = "システムのイメージ一覧を使う SHGetFileInfoW と、ネットワークのフォルダーの ITEMIDLIST を確かめるゲスト (`guest/sysicons.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "gl2frame"
+about = "OpenGL のフレームバッファーオブジェクトを確かめるゲスト (`guest/gl2frame.c`)。"
+golden = true
+compat = true
 
 [[guest]]
 name = "movedelay"

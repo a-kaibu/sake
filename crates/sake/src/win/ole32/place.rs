@@ -8,8 +8,7 @@ use super::com::{Interface, Slot};
 use crate::end::End;
 use crate::guest::{GRANULE, PageLen, Va};
 use crate::win::abi::{self, Guest as _};
-use crate::win::api::{Api, Dll, Widths};
-use crate::win::leaf::Shelf;
+use crate::win::api::Widths;
 use crate::win::word::Word;
 use crate::win::{Env, GateTarget, Windows, state};
 
@@ -122,23 +121,6 @@ impl Windows {
         }
         self.own.ole32.com.free.push(addr);
         Ok(())
-    }
-}
-
-impl Shelf {
-    /// `dll` の COM のインターフェイスの方法のうち、名前 `name` (`インターフェイス::方法`) の行 (保存した入口を読み戻すのに使う)。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ `None`
-    /// - 後: その名前の方法の行 @test(sake::guests x64d2dbasic::the_default_host_matches_windows)
-    #[must_use]
-    pub fn method_row(self, dll: Dll, name: &str) -> Option<&'static Api> {
-        self.interfaces(dll).iter().find_map(|interface| {
-            interface.slots.iter().find_map(|slot| match slot {
-                Slot::Api(api) if api.name == name => Some(api),
-                Slot::Api(_) | Slot::Missing(_) => None,
-            })
-        })
     }
 }
 

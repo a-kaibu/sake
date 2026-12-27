@@ -92,7 +92,8 @@ impl Fill<'_> {
         if strip.counts.is_empty() {
             return Ok(Vec::new());
         }
-        let mut colors = self.ink.row(memory, y, strip.columns())?;
+        let [across, _] = &self.clip;
+        let mut colors = strip.over(across, |shown| self.ink.row(memory, y, shown))?;
         for (color, count) in colors.iter_mut().zip(&strip.counts) {
             *color = Samples { count: *count, full }.share(*color);
         }
