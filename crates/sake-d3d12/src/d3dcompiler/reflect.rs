@@ -217,7 +217,7 @@ pub(super) fn reflection_release(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (C
 /// - 拒む: 止める失敗なら `End`
 /// - 後: 小さい桁からの語と S_OK。書けなければ access violation の答え @test(sake::guests d3dreflect::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, Va, &[u32]) -> Result<Reply, End>)]
-pub(super) fn describe(ctx: &mut Ctx<'_, '_, D3dcompiler>, out: Va, words: &[u32]) -> Result<Reply, End> {
+pub(crate) fn describe(ctx: &mut Ctx<'_, '_, D3dcompiler>, out: Va, words: &[u32]) -> Result<Reply, End> {
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
     Ok(match ctx.write_or_raise(out, &bytes)? {
         Ok(()) => Reply::Return(S_OK),
