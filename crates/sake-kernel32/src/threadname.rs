@@ -4,6 +4,7 @@
 //! 答えは HRESULT で、NTSTATUS に FACILITY_NT_BIT を足した値 (成功は 0x10000000)。最後のエラーは変えない
 //! (guest/threadname.golden)。
 
+use sake::win::portable::WordOut;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -18,7 +19,7 @@ use sake::win::state;
 use sake::win::word::Word;
 
 /// スレッドの説明の関数。
-pub static APIS: [Api; 2] = [api!(Kernel32, "SetThreadDescription", portable set_thread_description), api!(Kernel32, "GetThreadDescription", get_thread_description)];
+pub static APIS: [Api; 2] = [api!(Kernel32, "SetThreadDescription", portable set_thread_description), api!(Kernel32, "GetThreadDescription", portable get_thread_description)];
 
 /// HRESULT_FROM_NT の足すビット。
 const FACILITY_NT: u32 = 0x1000_0000;
@@ -105,9 +106,9 @@ fn set_thread_description(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (Hand
 /// - 後: 説明と 0 を初めに入れた LocalAlloc のブロック (大きさは [`block_size`]) を作り、指し先を書いて成功の HRESULT。使えないハンドルと取れないブロックは失敗の HRESULT、書けない出力先はアクセス違反の返事 @test(sake::guests threadname::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを取った後で止まる
-fn get_thread_description(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (Handle, Va)) -> Result<Reply, End> {
+fn get_thread_description(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (Handle, WordOut)) -> Result<Reply, End> {
     // 失敗のときも出力先は NULL になる。
-    if let Err(reply) = ctx.write_or_raise(out, &0u32.to_le_bytes())? {
+    if let Err(reply) = ctx.write_or_raise(out.at(), &out.encoded(0))? {
         return Ok(reply);
     }
     let id = match thread_id(ctx, "GetThreadDescription", handle, QUERY_ANY)? {
@@ -119,7 +120,7 @@ fn get_thread_description(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (Handl
     bytes.extend([0, 0]);
     let Some(block) = heap::alloc_bytes(ctx, len, false)? else { return Ok(Reply::Return(result(STATUS_NO_MEMORY))) };
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), &bytes).or_fault()?.map_err(|_| state("取ったブロックへ書けない"))?;
-    if let Err(reply) = ctx.write_or_raise(out, &block.to_le_bytes())? {
+    if let Err(reply) = ctx.write_or_raise(out.at(), &out.encoded(block))? {
         return Ok(reply);
     }
     Ok(Reply::Return(result(0)))

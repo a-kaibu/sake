@@ -26,19 +26,15 @@ IMPORT BOOL WINAPI CloseHandle(HANDLE handle);
 IMPORT DWORD WINAPI GetLastError(void);
 IMPORT void WINAPI SetLastError(DWORD code);
 
-/* 書き戻し先の 8 バイトの形: 目印のまま、0、下だけ書いて上は目印、下だけ書いて上は 0、それ以外。 */
+/* 書き戻し先の 8 バイトの形: 目印のまま、0、下の 4 バイトだけを書いた、8 バイトを書いた。 */
 static void seen(const char *name, QWORD value) {
-    const char *what = "other";
+    const char *what = "written";
     if (value == MARK) {
         what = "kept";
     } else if (value == 0) {
         what = "zero";
     } else if ((value >> 32) == (MARK >> 32)) {
-        what = (DWORD)value == 0 ? "low-zero" : "low";
-    } else if ((value >> 32) == 0) {
-        what = "high-zero";
-    } else if ((value >> 32) == 0xffffffffu) {
-        what = "high-ones";
+        what = "low";
     }
     put(name);
     put("=");

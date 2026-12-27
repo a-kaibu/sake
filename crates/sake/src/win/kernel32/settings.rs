@@ -9,6 +9,7 @@
 //!
 //! sake のスレッドの進め方と画面はこれらで変わらないので、設定は覚えて答えるだけ。
 
+use crate::win::portable::WordOut;
 use sake_save::Save;
 use crate::end::End;
 use crate::guest::Va;
@@ -38,7 +39,7 @@ pub static APIS: [Api; 11] = [
     api!(Kernel32, "GetThreadPriorityBoost", get_thread_priority_boost),
     api!(Kernel32, "SetThreadExecutionState", set_thread_execution_state),
     api!(Kernel32, "SetThreadStackGuarantee", portable set_thread_stack_guarantee),
-    api!(Kernel32, "GetCurrentThreadStackLimits", get_current_thread_stack_limits),
+    api!(Kernel32, "GetCurrentThreadStackLimits", portable get_current_thread_stack_limits),
 ];
 
 /// SEM_NOALIGNMENTFAULTEXCEPT (一度立てると降りない)。
@@ -414,13 +415,13 @@ fn set_thread_stack_guarantee(ctx: &mut Ctx<'_, '_, Kernel32>, (at,): (Va,)) -> 
 /// - 失敗: 変えうる ctx — 底を書いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
-fn get_current_thread_stack_limits(ctx: &mut Ctx<'_, '_, Kernel32>, (low_out, high_out): (Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (WordOut, WordOut)) -> Result<Reply, End>)]
+fn get_current_thread_stack_limits(ctx: &mut Ctx<'_, '_, Kernel32>, (low_out, high_out): (WordOut, WordOut)) -> Result<Reply, End> {
     let (low, high) = needs::stack_span(ctx)?;
-    if let Err(reply) = ctx.write_or_raise(low_out, &low.to_le_bytes())? {
+    if let Err(reply) = ctx.write_or_raise(low_out.at(), &low_out.encoded(low))? {
         return Ok(reply);
     }
-    Ok(Reply::after(ctx.write_or_raise(high_out, &high.to_le_bytes())?, Reply::Return(0)))
+    Ok(Reply::after(ctx.write_or_raise(high_out.at(), &high_out.encoded(high))?, Reply::Return(0)))
 }
 
 #[cfg(kani)]

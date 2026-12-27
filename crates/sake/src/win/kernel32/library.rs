@@ -5,6 +5,7 @@
 //! 外す。見つからなければ NULL と ERROR_MOD_NOT_FOUND。互換層が関数の表で作る DLL (kernel32 など) は
 //! ゲストのメモリに像が無いので、その名前は扱わない (guest/modules.golden)。
 
+use crate::win::portable::HandleOut;
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::win::args::Flags;
@@ -25,7 +26,7 @@ use crate::win::kernel32::needs;
 pub static APIS: [Api; 3] = [
     api!(Kernel32, "GetModuleHandleA", portable get_module_handle_a),
     api!(Kernel32, "GetModuleHandleW", portable get_module_handle_w),
-    api!(Kernel32, "GetModuleHandleExW", get_module_handle_ex_w),
+    api!(Kernel32, "GetModuleHandleExW", portable get_module_handle_ex_w),
 ];
 
 /// 名前の長さの上限 (MAX_PATH、0 を含まない)。
@@ -363,8 +364,8 @@ const fn ex_request(flags: u32, name: u32) -> ExRequest {
 /// - 順序: 出力先を書いてから数え、最後のエラーを書く
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, Va, Va)) -> Result<Reply, End>)]
-fn get_module_handle_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, name, output): (Flags, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, Va, HandleOut)) -> Result<Reply, End>)]
+fn get_module_handle_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, name, output): (Flags, Va, HandleOut)) -> Result<Reply, End> {
     const API: &str = "GetModuleHandleExW";
     let found = match ex_request(flags.0, name.get()) {
         ExRequest::Unmeasured => return Err(unsupported(API, Kernel32Case::UnmeasuredModuleFlags)),
@@ -394,7 +395,7 @@ fn get_module_handle_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, name, output)
         Ok((base, _)) => *base,
         Err(WinError { .. }) => 0,
     };
-    if let Err(reply) = ctx.write_or_raise(output, &value.to_le_bytes())? {
+    if let Err(reply) = ctx.write_or_raise(output.at(), &output.encoded(value))? {
         return Ok(reply);
     }
     match found {
