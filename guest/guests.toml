@@ -14858,3 +14858,10 @@ about = "wininet の HttpSendRequest・InternetReadFile と、127.0.0.1 の待�
 golden = true
 codepage = 1252
 exit = 42
+
+[[guest]]
+name = "httpredirect"
+about = "wininet の HttpSendRequest のリダイレクト: 方法・ヘッダー・行き先の移り方と失敗 (`guest/httpredirect.c`)。"
+golden = true
+codepage = 1252
+exit = 42
