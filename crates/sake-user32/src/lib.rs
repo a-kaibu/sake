@@ -298,9 +298,6 @@ pub struct Window {
     /// 作成に渡したメニューと、並べた最上段の項目。
     #[save(26)]
     pub menu: Option<menu::WindowMenu>,
-    /// WM_SETICON で替えたアイコンと、題名の欄のために尋ねたか。
-    #[save(27)]
-    pub icons: caption::Icons,
     /// 家族の中の位置 (親と子の番号)。
     #[save(30)]
     pub family: Family,
@@ -473,6 +470,9 @@ pub struct User {
     /// ウィンドウごとのスクロールバーの覚え。
     #[save(53, absent = sake_user32_core::scroll::Scrolls::default())]
     pub scrolls: sake_user32_core::scroll::Scrolls,
+    /// ウィンドウごとのアイコンの覚え。
+    #[save(54, absent = sake_user32_core::captionicons::CaptionIcons::default())]
+    pub caption_icons: sake_user32_core::captionicons::CaptionIcons,
     /// スレッドごとの IME の状態。
     #[save(26)]
     pub ime: Switches,
@@ -683,6 +683,7 @@ impl User {
         self.carets.forget_window(hwnd);
         self.menus.destroy_system(hwnd);
         self.scrolls.forget(hwnd);
+        self.caption_icons.forget(hwnd);
         if let Some(class) = self.local.classes.get_mut(&window.atom) {
             class.windows = class.windows.closed();
         }

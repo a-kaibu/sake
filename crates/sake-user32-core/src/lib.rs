@@ -12,6 +12,7 @@ mod testing;
 pub mod accesskeys;
 pub mod atoms;
 pub mod bar;
+pub mod captionicons;
 pub mod caret;
 pub mod cases;
 pub mod batch;
