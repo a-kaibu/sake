@@ -34,16 +34,6 @@ mod same {
         Value::Atom(Atom::String(value.to_owned()))
     }
 
-    fn decoded(mut bytes: &[u8]) -> Vec<Message> {
-        let mut found = Vec::new();
-        while !bytes.is_empty() {
-            let (head, rest) = bytes.split_at(message::length(bytes).unwrap().unwrap());
-            found.push(message::decode(head).unwrap().unwrap());
-            bytes = rest;
-        }
-        found
-    }
-
     fn write(bus: &mut Bus, peer: Peer, message: &Message) {
         bus.receive(peer, &message.encode(Endian::Little).unwrap()).unwrap().unwrap();
     }
@@ -127,9 +117,9 @@ mod same {
                         self.service_saw.push(message);
                     }
                 }
-                Way::Bytes => self.service_saw.extend(decoded(&self.bus.take(self.service))),
+                Way::Bytes => self.service_saw.extend(message::decode_all(&self.bus.take(self.service)).unwrap()),
             }
-            self.client_saw.extend(decoded(&self.bus.take(self.client)));
+            self.client_saw.extend(message::decode_all(&self.bus.take(self.client)).unwrap());
         }
 
         fn serve(&mut self, message: Message) {

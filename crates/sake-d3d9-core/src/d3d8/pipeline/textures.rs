@@ -5,7 +5,7 @@ use super::super::draw::Held;
 use super::super::state::{Key, State};
 use super::super::update::Layout as Kind;
 use sake_num::host_len;
-use sake_raster::fixed3d::{Address, Body, Filter, FilterCodes, Format, Level, Mips, Side, Solid, Texture};
+use sake_raster::fixed3d::{Address, Body, Filter, FilterCodes, Format, Generation, Level, Mips, Side, Solid, Texture};
 
 /// 段 `stage` に据えたテクスチャ `held` の標本の元。`colors` は今のパレット。
 ///
@@ -58,7 +58,7 @@ pub(super) fn sampled<'a>(state: &State, stage: u32, held: &Held<'a>, colors: &'
         border: word(15),
         filter,
         mips: mips.map(|mips| if matches!(filter, Filter::Anisotropic(_)) { Mips { filter, ..mips } } else { mips }),
-        body,
+        body, subtexel: Generation::Eight,
     })
 }
 
