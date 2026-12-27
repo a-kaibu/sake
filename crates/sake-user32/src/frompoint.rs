@@ -27,6 +27,7 @@ use crate::input::point_lparam;
 use crate::retrieve::WM_NCHITTEST;
 use crate::frame::{FrameEra, Insets};
 use crate::{Family, Hwnd, Point, User, Window, desktop, family, frame};
+use sake_geom::Size;
 use sake_user32_core::hit::{Bounds, Frame, asks, frame_hit, measured_frame};
 
 /// 点のウィンドウの関数。
@@ -63,9 +64,9 @@ const fn bounds(frame: Insets) -> Bounds {
 ///
 /// # 契約
 /// - 後: 左上からの x・y と、幅・高さ (回る) @test(sake::guests formmove::the_default_host_matches_windows)
-const fn inside(window: &Window, pt: Point) -> ((i32, i32), i32, i32) {
+const fn inside(window: &Window, pt: Point) -> (Size<i32>, Point) {
     let rect = window.window;
-    ((rect.right.wrapping_sub(rect.left), rect.bottom.wrapping_sub(rect.top)), pt.x.wrapping_sub(rect.left), pt.y.wrapping_sub(rect.top))
+    (Size { width: rect.right.wrapping_sub(rect.left), height: rect.bottom.wrapping_sub(rect.top) }, Point { x: pt.x.wrapping_sub(rect.left), y: pt.y.wrapping_sub(rect.top) })
 }
 
 /// 枠 (クライアントの外) の点 `pt` の WM_NCHITTEST の既定の答え。
@@ -77,8 +78,8 @@ pub(super) const fn default_hit(window: &Window, era: FrameEra, pt: Point) -> Op
     if window.menu.is_some() || !matches!(measured_frame(window.style), Some(Frame::Fixed)) {
         return None;
     }
-    let (size, x, y) = inside(window, pt);
-    frame_hit(bounds(insets(Frame::Fixed, era)), size, x, y)
+    let (size, at) = inside(window, pt);
+    frame_hit(bounds(insets(Frame::Fixed, era)), size, at)
 }
 
 /// 点 `pt` の下のウィンドウ `window` の手続きに WM_NCHITTEST を尋ねるか。
@@ -90,9 +91,9 @@ fn window_asks(ctx: &Ctx<'_, '_, User>, window: &Window, pt: Point) -> Result<bo
     if window.client().contains(pt) || matches!(window.family, Family::Child { .. }) {
         return Ok(true);
     }
-    let ((width, _), x, y) = inside(window, pt);
+    let (size, at) = inside(window, pt);
     let era = frame::era(API, ctx.core())?;
-    measured_frame(window.style).and_then(|kind| asks(kind, bounds(insets(kind, era)), width, x, y)).ok_or(unsupported(API, User32Case::NcHitTestOnFrame))
+    measured_frame(window.style).and_then(|kind| asks(kind, bounds(insets(kind, era)), size.width, at)).ok_or(unsupported(API, User32Case::NcHitTestOnFrame))
 }
 
 /// 点 `pt` を含む `hwnd` とその子孫の、見えて使えるものを、当たりを確かめる順に `found` へ足す。

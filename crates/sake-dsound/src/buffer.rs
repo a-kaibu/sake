@@ -425,7 +425,7 @@ pub(super) fn lock_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, offset, bytes, p
     let Some(mode) = lock::mode(flags.0).filter(|_| outs.complete) else { return Ok(Reply::Return(E_INVALIDARG)) };
     let start = if mode.from_cursor { cursor } else { offset.0 };
     let length = if mode.entire { size } else { bytes.0 };
-    let Some((first_len, second_len)) = lock::split(size, start, length) else { return refuse_lock(ctx, mode) };
+    let Some((first_len, second_len)) = lock::split(size, lock::Held { at: start, len: length }) else { return refuse_lock(ctx, mode) };
     let (base, _len) = memory.ok_or(state("二次バッファのデータが無い"))?;
     // 複製元・複製先のどちらで書き換えても、既に消費した音は変えない。
     let pending: Vec<_> = ctx.dll().objects.iter().filter_map(|(&addr, object)| {
@@ -523,7 +523,7 @@ pub(super) fn play(ctx: &mut Ctx<'_, '_, Dsound>, (this, reserved, priority, fla
     } else {
         play::Buffer::Plain
     };
-    let looping = match play::looping(kind, reserved.0, priority.0, flags.0) {
+    let looping = match play::looping(kind, play::Asked { reserved: reserved.0, priority: priority.0, flags: flags.0 }) {
         Ok(looping) => looping,
         Err(play::Refusal::InvalidArgument) => return Ok(Reply::Return(E_INVALIDARG)),
         Err(play::Refusal::InvalidCall) => return Ok(Reply::Return(DSERR_INVALIDCALL)),

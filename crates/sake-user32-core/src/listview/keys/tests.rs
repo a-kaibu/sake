@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 
 use super::*;
+use crate::listview::scroll::View;
 
 /// 親が何も拒まないときの、手順を行った後の状態。
 fn apply(states: &mut [u32], plans: Vec<super::super::Plan>) {
@@ -62,19 +63,29 @@ fn held() -> impl Strategy<Value = Held> {
 }
 
 fn key() -> impl Strategy<Value = Key> {
-    prop_oneof![Just(Key::Up), Just(Key::Down), Just(Key::Home), Just(Key::End), Just(Key::Side), Just(Key::Space)]
+    prop_oneof![Just(Key::Up), Just(Key::Down), Just(Key::Home), Just(Key::End), Just(Key::Side), Just(Key::Space), Just(Key::PageUp), Just(Key::PageDown)]
 }
 
 proptest! {
     #[test]
+    fn each_control_space_swallows_one_character(presses in proptest::collection::vec((0u32..48, held()), 0..12)) {
+        let mut swallow = Swallow::default();
+        for &(vk, held) in &presses {
+            swallow = swallow.pressed(vk, held);
+        }
+        let taken = core::iter::successors(swallow.taken(), |left| left.taken()).count();
+        prop_assert_eq!(taken, presses.iter().filter(|&&(vk, held)| vk == 0x20 && held.control).count());
+    }
+
+    #[test]
     fn only_the_moving_keys_and_space_change_states(vk in 0u32..256) {
-        let moving = [0x20, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28].contains(&vk);
+        let moving = [0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28].contains(&vk);
         prop_assert_eq!(Key::of(vk).is_some(), moving);
     }
 
     #[test]
     fn a_key_keeps_one_focus_and_single_selection((states, mark, single) in listing(), key in key(), held in held()) {
-        let pressed = press(Listing { states: &states, mark, single }, key, held);
+        let pressed = press(Listing { states: &states, mark, single, view: View::default() }, key, held);
         let after = run(&states, single, &pressed.phases);
         prop_assert!(marked(&after, FOCUSED).len() <= 1);
         if single {
@@ -84,7 +95,7 @@ proptest! {
 
     #[test]
     fn a_plain_move_selects_only_the_destination((states, mark, single) in listing(), key in key()) {
-        let pressed = press(Listing { states: &states, mark, single }, key, Held { shift: false, control: false });
+        let pressed = press(Listing { states: &states, mark, single, view: View::default() }, key, Held { shift: false, control: false });
         if key != Key::Space && !pressed.phases.is_empty() {
             let after = run(&states, single, &pressed.phases);
             let at = usize::try_from(pressed.mark.unwrap()).unwrap();
@@ -95,7 +106,7 @@ proptest! {
 
     #[test]
     fn a_space_character_selects_the_focused_item((states, mark, single) in listing(), control in any::<bool>()) {
-        let typed = typed_space(Listing { states: &states, mark, single }, control);
+        let typed = typed_space(Listing { states: &states, mark, single, view: View::default() }, control);
         let after = run(&states, single, &typed.phases);
         prop_assert_eq!(typed.mark, mark);
         match marked(&states, FOCUSED).first() {
@@ -108,7 +119,7 @@ proptest! {
 
     #[test]
     fn a_shift_move_selects_the_range_from_the_mark((states, mark, _) in listing(), key in key()) {
-        let pressed = press(Listing { states: &states, mark, single: false }, key, Held { shift: true, control: false });
+        let pressed = press(Listing { states: &states, mark, single: false, view: View::default() }, key, Held { shift: true, control: false });
         if let Some(anchor) = mark
             && key != Key::Space
             && !pressed.phases.is_empty()

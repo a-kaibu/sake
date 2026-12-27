@@ -42,17 +42,18 @@ pub enum Stage {
 }
 
 impl Stage {
-    /// 三角形を塗るときに動かす段。
+    /// シェーダの実行器が命令を読む段。
     ///
     /// # 契約
-    /// - 拒む: 頂点と画素の他の段は `None`
-    /// - 後: 同じ段 @test(sake::guests d3d11draw::the_default_host_matches_windows)
+    /// - 拒む: 頂点・画素・計算の他の段は `None`
+    /// - 後: 同じ段 @test(sake::guests d3d11draw::the_default_host_matches_windows) @test(sake::guests d3d11compute::the_default_host_matches_windows)
     #[must_use]
-    pub const fn drawn(self) -> Option<sake_raster::shading::program::Stage> {
+    pub const fn runs(self) -> Option<sake_raster::shading::program::Stage> {
         match self {
             Stage::Vertex => Some(sake_raster::shading::program::Stage::Vertex),
             Stage::Pixel => Some(sake_raster::shading::program::Stage::Pixel),
-            Stage::Hull | Stage::Domain | Stage::Geometry | Stage::Compute => None,
+            Stage::Compute => Some(sake_raster::shading::program::Stage::Compute),
+            Stage::Hull | Stage::Domain | Stage::Geometry => None,
         }
     }
 }

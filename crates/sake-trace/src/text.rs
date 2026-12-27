@@ -58,7 +58,7 @@ use kome::{HostError, Instant, IoOutcome};
 
 use super::{Event, FORMAT, Header, IoKey, Polled, ReplayError, TicketKey, Trace};
 use sake::host::{FileIdentity, Button, Change, Create, WallClock, Work, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Ready, Scan, StorageError, Stream, Written, Transfer, Vk};
-use sake::run::{CodePage, PopupMenus, Screen, Speakers};
+use sake::run::{CodePage, OpenGl, PopupMenus, Screen, Speakers};
 use sake::text::Wtf8;
 
 /// 記録をテキストにする。
@@ -81,6 +81,11 @@ pub fn write(trace: &Trace) -> String {
     // 開かないのが既定で、行が無い。
     if header.popup_menus == PopupMenus::Undrawn {
         out.push_str(UNDRAWN_MENUS);
+        out.push('\n');
+    }
+    // GDI Generic が既定で、行が無い。
+    if header.opengl == OpenGl::Driver {
+        out.push_str(OPENGL_DRIVER);
         out.push('\n');
     }
     for event in &trace.events {
@@ -612,6 +617,8 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
 
 /// ポップアップメニューを絵を描かずに開く実行の見出しの行。
 const UNDRAWN_MENUS: &str = "popup-menus undrawn";
+/// ドライバーのある OpenGL の実行の行。
+const OPENGL_DRIVER: &str = "opengl driver";
 
 /// `key` で始まる行の残り。
 #[flux_rs::spec(fn<I>(&mut I, &str) -> Result<(usize, &str), ReplayError>)]
@@ -652,6 +659,10 @@ pub fn parse(text: &str) -> Result<Trace, ReplayError> {
         Some(_) => PopupMenus::Undrawn,
         None => PopupMenus::Unsupported,
     };
+    let opengl = match lines.next_if(|(_, text)| *text == OPENGL_DRIVER) {
+        Some(_) => OpenGl::Driver,
+        None => OpenGl::Generic,
+    };
     let mut events = Vec::new();
     let end = loop {
         let (at, text) = lines.next().ok_or(ReplayError::Format { line: 0, reason: "終わり方の行が無い" })?;
@@ -665,5 +676,5 @@ pub fn parse(text: &str) -> Result<Trace, ReplayError> {
     if let Some((at, _)) = lines.next() {
         return Err(ReplayError::Format { line: at.saturating_add(1), reason: "命令の数の後に行がある" });
     }
-    Ok(Trace { header: Header { runtime, image, executor, step_limit, limits, speakers, code_page, screen, popup_menus }, events, end, steps })
+    Ok(Trace { header: Header { runtime, image, executor, step_limit, limits, speakers, code_page, screen, popup_menus, opengl }, events, end, steps })
 }

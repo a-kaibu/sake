@@ -1,7 +1,6 @@
 //! 途中ごとディレクトリを作る (shell32 の `SHCreateDirectory`・`SHCreateDirectoryExA`・`SHCreateDirectoryExW`)。
 //! 規則は guest/shmkdir.golden。
 
-use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -82,8 +81,7 @@ fn create(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, owner: Hwnd, path: 
             Err(reply) => return Ok(reply),
         }
     };
-    let head = |at| name.get(at).copied().absent(Absent::PastEnd, 0);
-    let error = if mkdir::relative(head(0), head(1)) {
+    let error = if mkdir::relative(&name) {
         WinError::BAD_PATHNAME
     } else {
         needs::check_security(ctx, api, security.get())?;

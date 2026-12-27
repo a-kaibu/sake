@@ -98,12 +98,24 @@ pub enum Choice {
     Unmeasured,
 }
 
-/// 家族 `family`・種類 `kind`・手順 `protocol` のソケット。
+/// `socket` の引数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Asked {
+    /// アドレスの家族。
+    pub family: u32,
+    /// 種類。
+    pub kind: u32,
+    /// 手順。
+    pub protocol: u32,
+}
+
+/// `asked` のソケット。
 ///
 /// # 契約
 /// - 後: AF_INET と AF_INET6 の、SOCK_STREAM と手順 0・TCP、SOCK_DGRAM と手順 0・UDP は作る。測った誤り (guest/sockopen.golden の bad.*・unspecified*) はその理由、他は測っていない @kani(socket_choices) @test(sake::guests sockopen::the_default_host_matches_windows)
 #[must_use]
-pub const fn choose(family: u32, kind: u32, protocol: u32) -> Choice {
+pub const fn choose(asked: Asked) -> Choice {
+    let Asked { family, kind, protocol } = asked;
     match family {
         AF_INET | AF_INET6 => {}
         0 if protocol == 0 && kind <= SOCK_STREAM => return Choice::Refuse(Refusal::Invalid),
@@ -130,14 +142,23 @@ pub enum SocketOption {
     Error,
 }
 
-/// 段 `level` の番号 `name` の設定。
+/// 設定の名前。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Named {
+    /// 段。
+    pub level: u32,
+    /// 段の中の番号。
+    pub name: u32,
+}
+
+/// 名前 `named` の設定。
 ///
 /// # 契約
 /// - 拒む: 測っていない設定は `None`
 /// - 後: 段と番号の組の設定 @kani(option_answers)
 #[must_use]
-pub const fn option_of(level: u32, name: u32) -> Option<SocketOption> {
-    match (level, name) {
+pub const fn option_of(named: Named) -> Option<SocketOption> {
+    match (named.level, named.name) {
         (IPPROTO_TCP, TCP_NODELAY) => Some(SocketOption::NoDelay),
         (SOL_SOCKET, SO_TYPE) => Some(SocketOption::Type),
         (SOL_SOCKET, SO_ERROR) => Some(SocketOption::Error),

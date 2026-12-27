@@ -107,7 +107,7 @@ fn model(segments: &[Fields], slice: &Slice, slide: u64, entry: u64) -> Result<M
             let size = after.checked_sub(first).ok_or(Fault::Space)?;
             if size != 0 {
                 let filled = up(at.saturating_add(segment.bytes)).saturating_sub(at);
-                let rights = Rights::of(segment.now, segment.most);
+                let rights = Rights::of(crate::Masks { now: segment.now, most: segment.most });
                 if filled != 0 {
                     put(&mut memory, first, filled / PAGE, |number| (rights, Some(step(at, number))))?;
                 }

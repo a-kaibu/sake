@@ -4,7 +4,7 @@ use crate::errno::Errno;
 use crate::ioctl::for_a_device;
 use crate::privileged::{Unshared, swap_flags, unmount_follows, unshared};
 use crate::signal::Signal;
-use crate::signals::{Action, AltStack, Cause, Change, Fate, ProcessSignals, Queue, Signals};
+use crate::signals::{Action, AltStack, Cause, Change, Fate, ProcessSignals, Queue, Signals, Standing};
 use crate::socket::{Asked, Kind, Name, Peer, accepting, binding, known_flags, made, message, peer};
 
 /// SOCK_NONBLOCK と SOCK_CLOEXEC。
@@ -183,11 +183,11 @@ fn alternate_stack_changes() {
     let mut signals = Signals::default();
     let (first, second) = (stack(), stack());
     let (pointer, smallest, seen): (u64, u64, u64) = (kani::any(), kani::any(), kani::any());
-    let installed = signals.set_stack(0, first, 0).is_ok();
+    let installed = signals.set_stack(first, Standing { pointer: 0, smallest: 0 }).is_ok();
     let running = installed && signals.stack(pointer).flags & 1 != 0;
     let before = signals.stack(seen);
     let mode = second.flags & 0x7FFF_FFFF;
-    match signals.set_stack(pointer, second, smallest) {
+    match signals.set_stack(second, Standing { pointer, smallest }) {
         Ok(()) => assert!(!running && matches!(mode, 0..=2)),
         Err(error) => {
             assert_eq!(signals.stack(seen), before);

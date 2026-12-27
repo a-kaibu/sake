@@ -5,8 +5,8 @@ use proptest::prelude::*;
 use super::{Look, short, stations, tangents, tiny, widened};
 use crate::figure::Outline;
 use crate::matrix::IDENTITY;
-use crate::pen::Way;
-use crate::rail::Join;
+use crate::pen::{Pen, Way};
+use crate::rail::{Join, Rails};
 use crate::real::{Double, Real};
 
 /// 整数の点。
@@ -15,6 +15,21 @@ fn point() -> impl Strategy<Value = Way> {
 }
 
 proptest! {
+    #[test]
+    fn only_drawn_rails_stretch_their_ends(from in point(), to in point(), by in point()) {
+        prop_assume!(from != to);
+        let Ok(Some(pen)) = Pen::new(IDENTITY, Real::from_int(3)) else { return Err(TestCaseError::fail("pen")) };
+        let mut rails = Rails::new(&pen, from, pen.aim(to - from));
+        let still = [rails.square_start(by), rails.square_end(by)];
+        prop_assert_eq!(still, [false, false]);
+        rails.straight(&pen, to);
+        let (starts, ends) = (rails.starts(), rails.ends());
+        let moved = [rails.square_start(by), rails.square_end(by)];
+        prop_assert_eq!(moved, [true, true]);
+        prop_assert_eq!(rails.starts(), starts.map(|way| way + by));
+        prop_assert_eq!(rails.ends(), ends.map(|way| way + by));
+    }
+
     #[test]
     fn a_point_is_short_and_tiny_only_at_the_start(from in point(), to in point()) {
         prop_assert_eq!(short(from, to), from == to);

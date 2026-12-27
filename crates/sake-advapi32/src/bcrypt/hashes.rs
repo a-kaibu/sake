@@ -1,5 +1,6 @@
 //! bcrypt のハッシュの関数。ハンドルの表と計算は [`sake_cng_core::hashing`]。
 
+use sake_advapi32_core::pieces::Data;
 use sake::win::portable::HandleOut;
 use sake::end::End;
 use sake::guest::{Va, host_len};
@@ -14,9 +15,6 @@ use sake_cng_core::SUCCESS;
 use super::cases::BcryptCase;
 use super::{AlgorithmHandle, Bcrypt, HashHandle};
 use crate::cng_guest::{Refusal, bytes_at, name_at};
-
-/// 一度に読むバイト数。
-const PIECE: u32 = 1 << 16;
 
 fn refusal(api: &'static str) -> Refusal {
     Refusal { api, case: BcryptCase::UnmeasuredHashUse.into() }
@@ -78,19 +76,16 @@ pub(super) fn hash_data(ctx: &mut Ctx<'_, '_, Bcrypt>, (HashHandle(handle), data
     if flags != 0 || (data.get() == 0 && length.0 != 0) {
         return Err(refusal(API).end());
     }
-    // 大きさに決まりは無いので、[`PIECE`] ずつ読んで足す (0 バイトでもハンドルは確かめる)。
-    let mut at = data;
-    let mut left = length.0;
-    loop {
-        let piece = left.min(PIECE);
-        let bytes = bytes_at(ctx, refusal(API), at, Capacity(piece))?;
-        let status = ctx.dll_mut().hashes.add(handle, &bytes).ok_or(unsupported(API, BcryptCase::UnmeasuredHashUse))?;
-        left = left.saturating_sub(piece);
-        if left == 0 || status != SUCCESS {
-            return Ok(Reply::Return(status));
+    // 大きさに決まりは無いので区切って読んで足す (0 バイトでもハンドルは確かめる)。
+    let mut status = SUCCESS;
+    for piece in (Data { at: data.get(), length: length.0 }).pieces() {
+        let bytes = bytes_at(ctx, refusal(API), Va::new(piece.at), Capacity(piece.length))?;
+        status = ctx.dll_mut().hashes.add(handle, &bytes).ok_or(unsupported(API, BcryptCase::UnmeasuredHashUse))?;
+        if status != SUCCESS {
+            break;
         }
-        at = Va::new(at.get().wrapping_add(PIECE));
     }
+    Ok(Reply::Return(status))
 }
 
 /// `BCryptFinishHash(ハッシュ, 出力先, 大きさ, 旗)`。

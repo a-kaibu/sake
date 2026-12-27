@@ -50,7 +50,7 @@ fn gl_array_places() {
     // 掛け算の回路が大きくならないように、間と要素の番号は小さい値を調べる。番地はどの値も調べる。
     kani::assume(1 <= size && size <= 4 && 0 <= stride && stride < 64 && element < 64);
     let Some(kind) = Kind::new(word) else { return };
-    let track = Track { size, kind, stride, at, enabled: true };
+    let track = Track { size, kind, stride, at, enabled: true, buffer: kani::any() };
     let gap = track.place(element.wrapping_add(1)).wrapping_sub(track.place(element));
     assert!(track.place(0) == at && gap == if stride == 0 { track.len() } else { stride.unsigned_abs() });
     assert!(1 <= track.len() && track.len() <= 32);

@@ -370,15 +370,17 @@ mod compared {
                     let mut packet = packet.clone();
                     // (欄の位置, 使う長さ)
                     let (ids, used): (&[usize], usize) = match packet[0] {
-                        0 => (&[4], 11),
+                        0 | 14 => (&[4], 11),
                         1 => (&[8, 12, 32, 36, 40], packet.len()),
                         2..=6 => (&[8, 12, 16], 31),
                     7 | 8 => (&[8, 12, 16], 32),
                         12 => (&[4], 18),
+                        13 => (&[4], 21),
                         16 => (&[4, 8], 23),
                         17 => (&[4, 8], 12),
                         18 | 19 => (&[4, 8], 13),
                         28 => (&[4], 17),
+                        29 => (&[8], 16),
                         other => panic!("知らない出来事 {other}: {packet:?}"),
                     };
                     for &at in ids {
@@ -389,7 +391,7 @@ mod compared {
                         packet[4..8].fill(0);
                     }
                     // 出来事の 2 バイト目を使わないもの。
-                    if [12, 16, 17, 18, 19, 28].contains(&packet[0]) {
+                    if [12, 13, 14, 16, 17, 18, 19, 28, 29].contains(&packet[0]) {
                         packet[1] = 0;
                     }
                     if packet[0] == 1 && self.fonts.contains(&self.order.u16(&packet[2..4])) {
@@ -414,7 +416,7 @@ mod compared {
                     }
                     packet[used..].fill(0);
                     match packet[0] {
-                        2..=8 => packet[4..8].fill(0),
+                        2..=8 | 29 => packet[4..8].fill(0),
                         28 => packet[12..16].fill(0),
                         _ => {}
                     }
@@ -912,6 +914,204 @@ mod compared {
             let number = dice.below(8).wrapping_add(1);
             on(talk, if dice.below(3) == 0 { 10 } else { 8 }, number);
         }
+    }
+
+    /// 選択の持ち主を移し、古い持ち主のウィンドウを捨てる。二つ目の接続は無いので、知らせは持ち主を外す時に届く。
+    fn selections(talk: &mut Talk<'_>) {
+        create(talk, (1, 0, 10, 10, 50, 50, 0, 0));
+        create(talk, (2, 0, 70, 10, 50, 50, 0, 0));
+        let (first, second) = (talk.id(1), talk.id(2));
+        // PRIMARY (1) と SECONDARY (2)。
+        for (window, atom, time) in [
+            (0, 1, 0),
+            (first, 1, 0),
+            (second, 1, 0),
+            (first, 1, 1),
+            (first, 2, 0),
+            (0, 1, 0),
+            (first, 1, 0),
+            (first, 9999, 0),
+            (5, 1, 0),
+        ] {
+            let request = talk.request(22, 0).u32(window).u32(atom).u32(time);
+            talk.send(request);
+            ask_owner(talk, 1);
+            ask_owner(talk, 2);
+        }
+        ask_owner(talk, 0);
+        ask_owner(talk, 9999);
+        on(talk, 4, 1);
+        ask_owner(talk, 1);
+        ask_owner(talk, 2);
+    }
+
+    fn ask_owner(talk: &mut Talk<'_>, atom: u32) {
+        let request = talk.request(23, 0).u32(atom);
+        talk.send(request);
+    }
+
+    /// 重なる子と孫の上の点を、ポインタと座標の変換で聞く。
+    fn positions(talk: &mut Talk<'_>) {
+        create(talk, (1, 0, 100, 100, 300, 200, 2, 0));
+        create(talk, (2, 1, 20, 20, 120, 100, 3, 0));
+        create(talk, (3, 1, 60, 40, 120, 100, 0, 0));
+        create(talk, (4, 2, 5, 5, 40, 30, 1, 0));
+        create(talk, (5, 1, 0, 0, 300, 200, 0, 0));
+        for number in [1, 2, 3, 4] {
+            on(talk, 8, number);
+        }
+        let windows = [talk.root, talk.id(1), talk.id(2), talk.id(3), talk.id(4), talk.id(5)];
+        for (x, y) in [(5, 5), (125, 125), (131, 131), (170, 150), (250, 250), (399, 299)] {
+            talk.click(x, y);
+            for window in windows {
+                let request = talk.request(38, 0).u32(window);
+                talk.send(request);
+                for destination in [talk.root, talk.id(1), talk.id(2)] {
+                    let request = talk.request(40, 0).u32(window).u32(destination).i16(x.wrapping_sub(100)).i16(y.wrapping_sub(100));
+                    talk.send(request);
+                }
+            }
+            // 次の入力は別の接続から届くので、ここまでの要求が済むのを待つ。
+            talk.sync();
+        }
+        for window in [0, 5] {
+            let request = talk.request(38, 0).u32(window);
+            talk.send(request);
+            let request = talk.request(40, 0).u32(talk.root).u32(window).i16(0).i16(0);
+            talk.send(request);
+        }
+    }
+
+    /// 属性を指定して作り、変え、見せた状態と一緒に聞く。
+    fn window_attributes(talk: &mut Talk<'_>) {
+        create(talk, (1, 0, 10, 10, 100, 100, 0, EXPOSURE));
+        create(talk, (2, 1, 10, 10, 20, 20, 0, 0));
+        // InputOnly。
+        let request = talk.request(1, 0).u32(talk.id(3)).u32(talk.id(1)).i16(0).i16(0).u16(5).u16(5).u16(0).u16(2).u32(0).u32(0x200).u32(1);
+        talk.send(request);
+        // bit-gravity・win-gravity・backing-store・planes・pixel・save-under・do-not-propagate。
+        let request = talk.request(2, 0).u32(talk.id(2)).u32(0x15F0).u32(3).u32(9).u32(2).u32(0x1234).u32(0x56).u32(1).u32(0x4F);
+        talk.send(request);
+        let windows = [talk.root, talk.id(1), talk.id(2), talk.id(3), 0];
+        for number in [0, 2, 1] {
+            if number != 0 {
+                on(talk, 8, number);
+            }
+            for window in windows {
+                let request = talk.request(3, 0).u32(window);
+                talk.send(request);
+            }
+        }
+    }
+
+    /// pixmap の形のカーソルを、誤る組と合わせて作る。
+    fn shaped_cursors(talk: &mut Talk<'_>) {
+        let root = talk.root;
+        pixmap(talk, 1, 1, root, (16, 8));
+        pixmap(talk, 2, 1, root, (16, 8));
+        pixmap(talk, 3, 1, root, (8, 8));
+        pixmap(talk, 4, 24, root, (16, 8));
+        let [plain, same, narrow, deep] = [1, 2, 3, 4].map(|number| talk.id(number));
+        for (number, source, mask, x, y) in [
+            (10, plain, 0, 0, 0),
+            (11, plain, same, 16, 8),
+            (12, plain, same, 17, 0),
+            (13, plain, same, 0, 9),
+            (14, deep, 0, 0, 0),
+            (15, plain, deep, 0, 0),
+            (16, plain, narrow, 0, 0),
+            (17, 0, 0, 0, 0),
+            (18, plain, 5, 0, 0),
+            (1, plain, 0, 0, 0),
+        ] {
+            let request = talk.request(93, 0).u32(talk.id(number)).u32(source).u32(mask).u16(0).u16(0).u16(0).u16(u16::MAX).u16(u16::MAX).u16(u16::MAX).u16(x).u16(y);
+            talk.send(request);
+        }
+        // 作れたものは捨てられる。
+        for number in [10, 11, 12] {
+            on(talk, 95, number);
+        }
+    }
+
+    #[test]
+    fn shaped_cursors_match_xvfb() {
+        compare(Order::Little, shaped_cursors);
+        compare(Order::Big, shaped_cursors);
+    }
+
+    /// pixmap の画素を書き、写し、読み戻す。
+    fn pictures(talk: &mut Talk<'_>) {
+        let root = talk.root;
+        for number in [1, 2] {
+            pixmap(talk, number, 24, root, (16, 8));
+        }
+        let (first, second) = (talk.id(1), talk.id(2));
+        // 前景 0x00336699 の GC と、xor の GC。
+        let request = talk.request(55, 0).u32(talk.id(3)).u32(first).u32(0x4).u32(0x0033_6699);
+        talk.send(request);
+        let request = talk.request(55, 0).u32(talk.id(4)).u32(first).u32(0x5).u32(6).u32(0x00FF_00FF);
+        talk.send(request);
+        let [plain, xor] = [3, 4].map(|number| talk.id(number));
+        for drawable in [first, second] {
+            let request = talk.request(70, 0).u32(drawable).u32(plain).i16(0).i16(0).u16(16).u16(8);
+            talk.send(request);
+        }
+        let request = talk.request(70, 0).u32(first).u32(xor).i16(2).i16(1).u16(5).u16(3).i16(4).i16(2).u16(30).u16(30);
+        talk.send(request);
+        ask_image(talk, first, (0, 0), (16, 8), u32::MAX);
+        ask_image(talk, first, (3, 2), (4, 4), 0x0000_FF00);
+        // 端をはみ出る画像。
+        for (context, x, y) in [(plain, 13, 6), (xor, -1, -1)] {
+            let request = talk.request(72, 2).u32(first).u32(context).u16(4).u16(3).i16(x).i16(y).u8(0).u8(24).u16(0);
+            let request = (1..=12_u32).fold(request, |request, pixel| request.u32(pixel.wrapping_mul(0x0001_0305)));
+            talk.send(request);
+        }
+        ask_image(talk, first, (0, 0), (16, 8), u32::MAX);
+        // 写し元をはみ出る写し、写し先をはみ出る写し、同じ pixmap の中の重なる写し。
+        for (from, to, fx, fy, tx, ty, width, height) in
+            [(first, second, 12, 4, 1, 1, 8, 8), (first, second, 0, 0, 12, 5, 8, 8), (first, first, 0, 0, 3, 2, 10, 5), (second, second, -2, -1, 0, 0, 6, 4)]
+        {
+            let request = talk.request(62, 0).u32(from).u32(to).u32(plain).i16(fx).i16(fy).i16(tx).i16(ty).u16(width).u16(height);
+            talk.send(request);
+        }
+        ask_image(talk, first, (0, 0), (16, 8), u32::MAX);
+        ask_image(talk, second, (0, 0), (16, 8), u32::MAX);
+        // 誤り: 外を読む、無い drawable、知らない形式。
+        ask_image(talk, first, (10, 0), (7, 1), u32::MAX);
+        ask_image(talk, 5, (0, 0), (1, 1), u32::MAX);
+        let request = talk.request(73, 3).u32(first).i16(0).i16(0).u16(1).u16(1).u32(u32::MAX);
+        talk.send(request);
+        let request = talk.request(62, 0).u32(first).u32(5).u32(plain).i16(0).i16(0).i16(0).i16(0).u16(1).u16(1);
+        talk.send(request);
+    }
+
+    fn ask_image(talk: &mut Talk<'_>, drawable: u32, (x, y): (i16, i16), (width, height): (u16, u16), planes: u32) {
+        let request = talk.request(73, 2).u32(drawable).i16(x).i16(y).u16(width).u16(height).u32(planes);
+        talk.send(request);
+    }
+
+    #[test]
+    fn pixmap_contents_match_xvfb() {
+        compare(Order::Little, pictures);
+        compare(Order::Big, pictures);
+    }
+
+    #[test]
+    fn window_attributes_match_xvfb() {
+        compare(Order::Little, window_attributes);
+        compare(Order::Big, window_attributes);
+    }
+
+    #[test]
+    fn selection_owners_match_xvfb() {
+        compare(Order::Little, selections);
+        compare(Order::Big, selections);
+    }
+
+    #[test]
+    fn pointer_and_coordinates_match_xvfb() {
+        compare(Order::Little, positions);
+        compare(Order::Big, positions);
     }
 
     #[test]

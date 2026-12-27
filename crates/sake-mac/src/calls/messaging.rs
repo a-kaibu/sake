@@ -9,7 +9,7 @@ use sake_mac_core::objc::{Runtime, Unrecognized};
 use sake_mac_core::appkit::library::AppKit;
 use sake_mac_core::foundation::library::Framework;
 use sake_mac_core::objc::library::{Call, Library, Named};
-use sake_mac_core::objc::objects::Objects;
+use sake_mac_core::objc::objects::{Objects, Receiver};
 use sake_mac_core::objc::returns;
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
@@ -273,7 +273,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             }
             Call::Release => {
                 let isa = self.pointer(first)?;
-                let next = if messaging.objects.release(first, isa) {
+                let next = if messaging.objects.release(Receiver { at: first, class: isa }) {
                     let dealloc = Named::Dealloc;
                     let imp = self.found(messaging, messaging.runtime.lookup(isa, dealloc.name()), &self.sent(isa, first, dealloc.name()))?;
                     let selector = self.selector(messaging, dealloc)?;

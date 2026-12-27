@@ -27,6 +27,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod advice;
 pub mod affinity;
 pub mod clone;
 pub mod cmdline;
@@ -48,6 +49,7 @@ pub mod priority;
 pub mod privileged;
 #[cfg(kani)]
 mod proofs;
+pub mod remap;
 pub mod robust;
 pub mod schedule;
 pub mod signal;

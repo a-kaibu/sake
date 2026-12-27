@@ -8,6 +8,7 @@ extern crate flux_core;
 
 pub mod appkit;
 pub mod bind;
+pub mod calendar;
 pub mod ctype;
 pub mod foundation;
 pub mod format;
@@ -19,6 +20,7 @@ pub mod poll;
 pub mod random;
 pub mod number;
 pub mod objc;
+pub mod path;
 pub mod reader;
 pub mod socket;
 pub mod sort;

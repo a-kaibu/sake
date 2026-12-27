@@ -7,7 +7,7 @@ use sake_files::store::Store;
 use sake_files::{Path, Refusal, Whence};
 use sake_guestmem::region::Region;
 use sake_mac_core::mode::{self, Kind, Mode, Parsed};
-use sake_mac_core::reader::{Plan, Reader};
+use sake_mac_core::reader::{Plan, Reader, Seek};
 use sake_mac_core::stdio::{BLOCK, Buffer};
 use sake_mem::guest::len64;
 use sake_num::{Absent, OrAbsent as _};
@@ -409,7 +409,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if writes {
             self.opened_at(slot)?.reader.clear();
         }
-        let plan = if writes { Plan::Move(target) } else { self.opened_at(slot)?.reader.seek(target, current.cast_unsigned()) };
+        let plan = if writes { Plan::Move(target) } else { self.opened_at(slot)?.reader.seek(Seek { target, offset: current.cast_unsigned() }) };
         match plan {
             Plan::Within => {}
             Plan::Move(position) => {

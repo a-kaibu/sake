@@ -95,7 +95,7 @@ fn interlocked_increment(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (Va,)) -> R
 /// - 失敗: 変えうる ctx — [`exchange`] と同じ
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn interlocked_decrement(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (Va,)) -> Result<Reply, End> {
-    exchange(ctx, target.get(), Change::Add(1u32.wrapping_neg()), Answer::New)
+    exchange(ctx, target.get(), Change::Add(u32::MAX), Answer::New)
 }
 
 /// # 契約

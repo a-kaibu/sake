@@ -73,6 +73,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   33 {},
   34? packed u32,
   35? bool,
+  36? `sake_run::options::OpenGl`,
 };
 `sake::win::Frame` = {
   1 u32,
@@ -4057,6 +4058,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 { 1 u32, },
   8 { 1 u32, },
   9 { 1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`, 2 u32, 3 u32, 4 bool, },
+  10 { 1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`, 2 array 3 packed u32, },
 >;
 `sake_dxgi::d3d11::command::Deferred` = {
   1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`,
@@ -4380,15 +4382,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 array 160 packed u16,
   2 u32,
 };
-`sake_gdi32::text::raster::Letter` = {
-  1 u16,
-  2 list { 1 i64, 2 i64, },
-};
 `sake_gdi32::text::raster::Raster` = {
   1 packed u8,
   2 array 11 packed i64,
   3 array 9 packed u8,
-  4 list `sake_gdi32::text::raster::Letter`,
+  4 list `sake_gdi32_core::fnt::Letter`,
 };
 `sake_gdi32::text::smooth::ChosenFont` = {
   1 u32,
@@ -4471,6 +4469,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 u32,
   4 bool,
+};
+`sake_gdi32_core::fnt::Letter` = {
+  1 u16,
+  2 list { 1 i64, 2 i64, },
 };
 `sake_gdi32_core::metafile::Device` = {
   1 `sake_geom::Size<i32>`,
@@ -4896,6 +4898,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 `sake_gl::array::Track`,
   5 `sake_gl::array::Track`,
   6 `sake_gl::array::Track`,
+  7? `sake_gl::buffer::Bindings`,
 };
 `sake_gl::array::Saved` = {
   1 u32,
@@ -4909,6 +4912,25 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 i32,
   4 u32,
   5 bool,
+  6? u32,
+};
+`sake_gl::buffer::Access` = <
+  1 {},
+  2 {},
+  3 {},
+>;
+`sake_gl::buffer::Bindings` = {
+  1 u32,
+  2 u32,
+};
+`sake_gl::buffer::Buffer` = {
+  1 packed u8,
+  2 u32,
+  3 `sake_gl::buffer::Access`,
+  4 { 1? u32, },
+};
+`sake_gl::buffer::Buffers` = {
+  1 list { 1 u32, 2 { 1? `sake_gl::buffer::Buffer`, }, },
 };
 `sake_gl::command::Command` = <
   1 { 1 u32, },
@@ -5018,6 +5040,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 {},
   4 {},
   5 {},
+  6 {},
 >;
 `sake_gl::fog::Fog` = {
   1 u32,
@@ -5283,6 +5306,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gl::shared::Shared` = {
   1 `sake_gl::texture::library::Library`,
   2? `sake_gl::list::Lists`,
+  3? `sake_gl::buffer::Buffers`,
 };
 `sake_gl::stack::Held` = {
   1 array 4 list array 4 list f32,
@@ -7538,6 +7562,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   14 bool,
   15 bool,
   16? list { 1 usize, 2 usize, },
+  17? array 3 packed u32,
+  18? packed u32,
 };
 `sake_raster::shading::program::Sample` = {
   1 `sake_raster::shading::program::Write`,
@@ -7550,6 +7576,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_raster::shading::program::Stage` = <
   1 {},
   2 {},
+  3 {},
 >;
 `sake_raster::shading::program::Step` = <
   1 { 1 `sake_raster::shading::program::Unary`, 2 `sake_raster::shading::program::Write`, 3 `sake_raster::shading::program::Read`, },
@@ -7569,11 +7596,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   15 { 1 `sake_raster::shading::program::Write`, 2 `sake_raster::shading::program::Read`, 3 `sake_raster::shading::program::Read`, 4 `sake_raster::shading::program::Read`, },
   16 { 1 bool, 2 `sake_raster::shading::program::Write`, 3 `sake_raster::shading::program::Write`, 4 `sake_raster::shading::program::Read`, 5 `sake_raster::shading::program::Read`, },
   17 { 1 `sake_raster::shading::program::Write`, 2 `sake_raster::shading::program::Write`, 3 `sake_raster::shading::program::Read`, 4 `sake_raster::shading::program::Read`, },
+  18 { 1 usize, 2 `sake_raster::shading::program::Read`, 3 `sake_raster::shading::program::Read`, },
 >;
 `sake_raster::shading::program::System` = <
   1 {},
   2 {},
   3 {},
+  4 {},
+  5 {},
+  6 {},
+  7 {},
 >;
 `sake_raster::shading::program::Unary` = <
   1 {},
@@ -7700,6 +7732,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 bool,
 };
 `sake_run::options::FontList` = <
+  1 {},
+  2 {},
+>;
+`sake_run::options::OpenGl` = <
   1 {},
   2 {},
 >;
@@ -8669,6 +8705,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   14 { 1 u32, 2 `sake_user32_core::listview::keys::Follow`, },
   15 { 1 `sake_user32_core::listview::Change`, 2 `sake_user32_core::listview::keys::Follow`, },
   16 { 1 `sake_user32_core::listview::keys::Follow`, },
+  17 { 1 u32, },
 >;
 `sake_user32::inherited::listview::Ask` = {
   1 u32,
@@ -8689,6 +8726,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 u32,
   6 u32,
   7? { 1? u32, },
+  8? { 1? u32, },
+  9? `sake_user32_core::listview::keys::Swallow`,
 };
 `sake_user32::inherited::listview::Note` = <
   1 { 1 `sake_user32_core::listview::Change`, },
@@ -9380,6 +9419,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 bool,
   2 bool,
 };
+`sake_user32_core::listview::keys::Swallow` = {
+  1 u32,
+};
 `sake_user32_core::order::Slot<sake::win::args::Hwnd>` = <
   1 {},
   2 {},
@@ -9567,6 +9609,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 { 1 array 4 list u32, },
   3 { 1 array 4 list u32, 2 array 2 list u32, },
+  4 {},
 >;
 `sake_vector::figure::Outline` = {
   1 bool,
@@ -9720,7 +9763,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 u32,
   7 u32,
   8 packed u32,
+  9? `sake_vector::stroke::Transformed`,
 };
+`sake_vector::stroke::Transformed` = <
+  1 {},
+  2 {},
+  3 {},
+>;
 `sake_win16::heap::Local` = {
   1 u32,
   2 u32,

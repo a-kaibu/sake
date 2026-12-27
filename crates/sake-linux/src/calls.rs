@@ -14,6 +14,7 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_process::space::page_down;
 
+use sake_linux_core::remap::{Asked, Stretch};
 use sake_linux_core::robust;
 use sake_linux_core::clone::{self, Cloning, Refused};
 pub use sake_linux_core::clone::Kind;
@@ -33,6 +34,7 @@ use crate::thread::{ProcessState, Thread};
 
 mod attributes;
 mod control;
+mod copy;
 mod execute;
 mod files;
 mod listing;
@@ -235,6 +237,20 @@ pub enum Call {
     SendFile,
     /// sendfile64。
     SendFile64,
+    /// sched_yield。
+    Yield,
+    /// fadvise64。
+    Advise,
+    /// fadvise64_64。
+    AdviseWide,
+    /// copy_file_range。
+    CopyRange,
+    /// madvise。
+    MemoryAdvise,
+    /// msync。
+    MemorySync,
+    /// mremap。
+    Remap,
     /// time。
     Seconds,
     /// gettimeofday。
@@ -315,6 +331,8 @@ pub enum SchedulerCall {
         /// nice 値。
         value: i32,
     },
+    /// sched_yield。
+    Yield,
     /// sched_getaffinity。
     Affinity {
         /// プロセスの番号 (0 は自分)。
@@ -734,7 +752,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     fn perform(&mut self, call: Call, request: &Request) -> Result<Outcome, Failure> {
         // 番地・長さ・位置は 64 ビットのまま、C の int・unsigned int の引数は下の 32 ビットだけを見る。
         let [first, second, third, fourth, fifth, sixth] = request.arguments;
-        let [first32, second32, third32, fourth32, fifth32, _] = request.arguments.map(low32);
+        let [first32, second32, third32, fourth32, fifth32, sixth32] = request.arguments.map(low32);
         // (内容を減らしうる呼び出しの前に、置いてある量を最大に数える)
         if matches!(call, Call::Break | Call::Map | Call::MapBytes | Call::Unmap | Call::Execute | Call::ExecuteAt) {
             self.observe()?;
@@ -753,6 +771,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::SetPriority => return Ok(Outcome::Schedule(SchedulerCall::SetPriority { which: first32, who: second32, value: third32.cast_signed() })),
             Call::Affinity => return Ok(Outcome::Schedule(SchedulerCall::Affinity { process: first32, length: second32, at: third })),
             Call::SetAffinity => return Ok(Outcome::Schedule(SchedulerCall::SetAffinity { process: first32, length: second32, at: third })),
+            Call::Yield => return Ok(Outcome::Schedule(SchedulerCall::Yield)),
             Call::Fork => return Ok(Outcome::Spawn(Spawn::forking(Sharing::Copy))),
             Call::VirtualFork => return Ok(Outcome::Spawn(Spawn::forking(Sharing::Borrow))),
             Call::Clone => return clone::combined(first32).map(|cloning| Outcome::Spawn(spawned(cloning, second, third, fifth, fourth))).map_err(unmade),
@@ -760,7 +779,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::WaitPid => return await_child(first32, second, third32, 0).map(Outcome::Await),
             Call::Wait => return await_child(first32, second, third32, fourth).map(Outcome::Await),
             Call::WaitId => {
-                let wanted = waiting::wanting(first32, second32, fourth32);
+                let wanted = waiting::wanting(waiting::Asked { kind: first32, id: second32, options: fourth32 });
                 return Ok(match wanted {
                     Ok(Wanting { child, at_once, exited, stops, continues, kept, cloned_only }) => {
                         let information = Some(Information { at: third, exited, kept });
@@ -785,8 +804,16 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             Call::Unmap => self.memory.unmap(first, second),
             Call::Protect => self.memory.protect(first, second, third),
+            Call::MemoryAdvise => self.memory.advise_memory(first, second, third32),
+            Call::MemorySync => self.memory.sync_memory(first, second, third32),
+            Call::Remap => self.memory.remap(Asked { old: Stretch { at: first, length: second }, length: third, flags: fourth, to: fifth }),
             Call::Name => self.name(first),
             Call::Personality => self.personality(first32),
+            // (64 ビットでは、長さは三つ目の引数そのもの)
+            Call::Advise if self.abi.word() == 8 => self.advise(first32.cast_signed(), third.cast_signed(), fourth32),
+            Call::Advise => self.advise(first32.cast_signed(), fourth.cast_signed(), fifth32),
+            Call::AdviseWide => self.advise(first32.cast_signed(), self.abi.position([fourth, fifth]), sixth32),
+            Call::CopyRange => self.copy_range([first, second, third, fourth], fifth, sixth32),
             Call::SetAttribute => self.attributes(Extended::Set, Subject::Followed(first), [second, third, fourth, fifth]),
             Call::SetLinkAttribute => self.attributes(Extended::Set, Subject::Link(first), [second, third, fourth, fifth]),
             Call::SetOpenAttribute => self.attributes(Extended::Set, Subject::Open(first32.cast_signed()), [second, third, fourth, fifth]),

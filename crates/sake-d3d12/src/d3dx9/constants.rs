@@ -36,7 +36,7 @@ const E_NOINTERFACE: u32 = 0x8000_4002;
 /// GetSamplerIndex がサンプラーでない定数に返す値。
 const NO_SAMPLER: u32 = u32::MAX;
 /// IID_ID3DXConstantTable。
-const IID_TABLE: [u8; 16] = guid(0xAB3C_758F, 0x093E, 0x4356, [0xB7, 0x62, 0x4D, 0xB1, 0x8F, 0x1B, 0x3A, 0x01]);
+const IID_TABLE: [u8; 16] = guid(0xAB3C758F_093E_4356_B762_4DB18F1B3A01);
 /// 名前の長さの上限。
 const LONGEST: usize = 1 << 16;
 
