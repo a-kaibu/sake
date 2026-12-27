@@ -79,18 +79,6 @@ pub(super) fn exe_path<'a>(ctx: &'a Ctx<'_, '_, Shell32>) -> Option<&'a [u8]> {
     ctx.view().module_path(0)
 }
 
-/// kernel32 に、ドライブから書いた実行ファイル `file` をコマンド行 `command` (引数の無い呼び出しは `None`) で起こす読み込みを出させる (ShellExecuteExA。`elevated` は
-/// 管理者に上げるか)。
-///
-/// # 契約
-/// - 拒む: [`sake_kernel32::child::shell_launch`] の拒むもの
-/// - 後: 無ければ `None`。有ればスレッドを止める答え (起こし終えたら SHELLEXECUTEINFOA `info` に答える) @test(sake::guests runas::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, &[u8], Option<&[u8]>, sake::guest::Va, bool) -> Result<Option<sake::win::Reply>, End>)]
-pub(super) fn launch(ctx: &mut Ctx<'_, '_, Shell32>, file: &[u8], command: Option<&[u8]>, info: sake::guest::Va, elevated: bool) -> Result<Option<sake::win::Reply>, End> {
-    sake_kernel32::child::shell_launch(&mut ctx.base(), file, command, info, elevated)
-}
-
 /// kernel32 に、ANSI の名前 `name` のものの種類を見させる (SHPathPrepareForWriteA)。
 ///
 /// # 契約

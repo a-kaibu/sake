@@ -2631,6 +2631,11 @@ about = "性能カウンターの提供側と利用側のゲスト (`guest/perfc
 golden = true
 
 [[guest]]
+name = "shellrun"
+about = "実行ファイルを起こす ShellExecuteA/W/ExW のゲスト (`guest/shellrun.c`)。"
+golden = true
+
+[[guest]]
 name = "devbitmap"
 about = "画面と同じ形式のビットマップの画素のゲスト (`guest/devbitmap.c`)。"
 golden = true
