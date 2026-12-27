@@ -10,7 +10,7 @@
 
 use sake::win::ole32::classobj::{After, Instance, Revocation, Step};
 use sake_num::{Absent, OrAbsent as _};
-use sake_ole32_core::classes::{Check, Clsid, check};
+use sake_ole32_core::classes::{Check, Clsid, Terms, check};
 
 use sake::end::End;
 use sake::guest::Va;
@@ -234,7 +234,8 @@ fn co_register_class_object(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, object, contex
     if missing {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    match check(context.0, flags.0) {
+    let terms = Terms { context: context.0, flags: flags.0 };
+    match check(terms) {
         Check::Refuse => Ok(Reply::Return(E_INVALIDARG)),
         Check::Unmeasured => Err(unsupported(API, Ole32Case::ClassArguments)),
         Check::Agile => probe(ctx, object.get(), IID_AGILE, Step::Agile { object: object.get(), marshal: false }),
@@ -245,7 +246,7 @@ fn co_register_class_object(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, object, contex
             }
             let classes = &mut ctx.dll_mut().classes;
             classes.owner = Some(thread);
-            let issued = classes.table.register(class, object.get(), context.0, flags.0).ok_or(unsupported(API, Ole32Case::InitCountExhausted))?;
+            let issued = classes.table.register(class, object.get(), terms).ok_or(unsupported(API, Ole32Case::InitCountExhausted))?;
             com_out(ctx.process(), ctx.env(), API, cookie.get(), &issued.to_le_bytes())?;
             call(ctx, object.get(), Method::Keep, Vec::new(), Then::Value(S_OK))
         }

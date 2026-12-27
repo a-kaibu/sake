@@ -6,11 +6,14 @@
 use sake_num::{Absent, OrAbsent as _};
 mod draw;
 mod id;
+mod image;
 mod input;
 mod property;
+mod query;
 mod request;
 mod resource;
 mod scene;
+mod selection;
 mod setup;
 mod window;
 
@@ -141,6 +144,7 @@ pub struct Server {
     windows: Windows,
     resources: Resources,
     pointer: input::Pointer,
+    selections: selection::Selections,
     /// 出来事の時刻 (ミリ秒)。
     time: u32,
 }
@@ -149,7 +153,7 @@ impl Server {
     /// 画面の大きさ `screen` のサーバー。
     #[must_use]
     pub fn new(screen: Size<u16>) -> Server {
-        Server { screen, atoms: Atoms::new(), clients: Map::new(), windows: Windows::new(screen), resources: Resources::default(), pointer: input::Pointer::centre(screen), time: 0 }
+        Server { screen, atoms: Atoms::new(), clients: Map::new(), windows: Windows::new(screen), resources: Resources::default(), pointer: input::Pointer::centre(screen), selections: selection::Selections::default(), time: 0 }
     }
 
     /// 新しい接続。接続の数が上限なら `None`。
@@ -164,6 +168,7 @@ impl Server {
         if self.clients.remove(&client).is_none() {
             return;
         }
+        self.selections.drop_client(client);
         self.resources.forget(client);
         self.windows.forget(client);
         for id in self.windows.made_by(client) {

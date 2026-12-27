@@ -6,10 +6,11 @@ use sake_geom::{Point, Rect, Size};
 use sake_ordered::BTreeMap as Map;
 
 use super::draw::{Drawable, clipped};
+use super::image::{Paint, Picture};
 use super::id::{ContextId, FontId, PixmapId, WindowId};
 use super::property::{Format, Property};
 use super::resource::{Context, Function, Pixmap, Resource, Resources};
-use super::window::{EventMask, Window, mask};
+use super::window::{EventMask, Kept, Window, mask};
 use super::{COLORMAP, Client, Code, Fail, ROOT, Server, Unsupported, VISUAL};
 use crate::atom::Atom;
 use crate::font::{self, Face};
@@ -64,11 +65,38 @@ const INPUT_ONLY_ATTRIBUTES: u32 = 0x5A20;
 const COMPONENTS: u32 = 0x007F_FFFF;
 
 /// 属性の値を確かめて、ウィンドウに残すもの。
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 struct Attributes {
     events: Option<EventMask>,
     do_not_propagate: Option<EventMask>,
     override_redirect: Option<bool>,
+    /// 指定された属性のうち、残して返すもの。
+    kept: Vec<Keep>,
+}
+
+/// `Kept` の欄の一つを書き換える値。
+#[derive(Clone, Copy, Debug)]
+enum Keep {
+    BitGravity(u8),
+    WinGravity(u8),
+    BackingStore(u8),
+    BackingPlanes(u32),
+    BackingPixel(u32),
+    SaveUnder(u8),
+}
+
+impl Keep {
+    const fn apply(self, mut kept: Kept) -> Kept {
+        match self {
+            Keep::BitGravity(value) => kept.bit_gravity = value,
+            Keep::WinGravity(value) => kept.win_gravity = value,
+            Keep::BackingStore(value) => kept.backing_store = value,
+            Keep::BackingPlanes(value) => kept.backing_planes = value,
+            Keep::BackingPixel(value) => kept.backing_pixel = value,
+            Keep::SaveUnder(value) => kept.save_under = value,
+        }
+        kept
+    }
 }
 
 /// 属性の pixmap。ウィンドウと同じ深さ 24 のものだけ使える。
@@ -84,13 +112,25 @@ fn attributes(resources: &Resources, list: &[(u32, u32)], opcode: u8) -> Result<
             // background-pixmap: None (0)・ParentRelative (1) か pixmap。border-pixmap: CopyFromParent (0) か pixmap。
             0 if value > 1 => backdrop(resources, value)?,
             2 if value != 0 => backdrop(resources, value)?,
-            4 | 5 => at_most(value, 10)?,
-            6 => at_most(value, 2)?,
+            4 | 5 => {
+                at_most(value, 10)?;
+                let gravity = u8::clamped(value);
+                found.kept.push(if bit == 4 { Keep::BitGravity(gravity) } else { Keep::WinGravity(gravity) });
+            }
+            6 => {
+                at_most(value, 2)?;
+                found.kept.push(Keep::BackingStore(u8::clamped(value)));
+            }
+            7 => found.kept.push(Keep::BackingPlanes(value)),
+            8 => found.kept.push(Keep::BackingPixel(value)),
             9 => {
                 at_most(value, 1)?;
                 found.override_redirect = Some(value == 1);
             }
-            10 => at_most(value, 1)?,
+            10 => {
+                at_most(value, 1)?;
+                found.kept.push(Keep::SaveUnder(u8::clamped(value)));
+            }
             11 => {
                 let events = EventMask(value);
                 if !events.within(mask::ALL) {
@@ -122,6 +162,7 @@ impl Server {
         match head.opcode {
             1 => self.create_window(client, head.data, fields),
             2 => self.change_window_attributes(client, fields),
+            3 => self.get_window_attributes(client, fields),
             4 => self.destroy_window(fields),
             8 => self.map_window(fields),
             9 => self.map_subwindows(fields),
@@ -133,6 +174,10 @@ impl Server {
             18 => self.change_property(head.data, fields),
             19 => self.delete_property(fields),
             20 => self.get_property(client, head.data, fields),
+            22 => self.set_selection_owner(client, fields),
+            23 => self.get_selection_owner(client, fields),
+            38 => self.query_pointer(client, fields),
+            40 => self.translate_coordinates(client, fields),
             43 => {
                 fields.done()?;
                 // Xorg の始めの入力の焦点は PointerRoot (1) で、戻し先は None (0)。
@@ -154,10 +199,13 @@ impl Server {
             }
             59 => self.set_clip_rectangles(head.data, fields),
             61 => self.clear_area(head.data, fields),
+            62 => self.copy_area(client, fields),
             70 => self.fill_rectangles(fields),
             72 => self.put_image(head.data, fields),
+            73 => self.get_image(client, head.data, fields),
             74 => self.poly_text(fields),
             76 => self.image_text(head.data, fields),
+            93 => self.create_cursor(client, fields),
             94 => self.create_glyph_cursor(client, fields),
             95 => self.free(fields, |resource| matches!(resource, Resource::Cursor), Code::Cursor),
             98 => {
@@ -177,7 +225,7 @@ impl Server {
             }
             127 => Ok(()),
             // 中核の要求の番号は 1 から 119 と 127。
-            3 | 5..=7 | 11..=13 | 21..=42 | 44 | 48 | 50..=52 | 57..=58 | 62..=69 | 71 | 73 | 75 | 77..=93 | 96..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
+            5..=7 | 11..=13 | 21 | 24..=37 | 39 | 41..=42 | 44 | 48 | 50..=52 | 57..=58 | 63..=69 | 71 | 75 | 77..=92 | 96..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
             0 | 120..=126 | 128..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
         }
     }
@@ -254,6 +302,7 @@ impl Server {
             depth: if input_only { 0 } else { 24 },
             mapped: false,
             override_redirect: found.override_redirect == Some(true),
+            kept: found.kept.iter().fold(Kept::default(), |kept, keep| keep.apply(kept)),
             selected,
             do_not_propagate: found.do_not_propagate.absent(Absent::Omitted, EventMask::default()),
             properties: Map::new(),
@@ -315,6 +364,7 @@ impl Server {
         if let Some(redirect) = found.override_redirect {
             window.override_redirect = redirect;
         }
+        window.kept = found.kept.iter().fold(window.kept, |kept, keep| keep.apply(kept));
         Ok(())
     }
 
@@ -386,6 +436,7 @@ impl Server {
         self.unmap(id);
         for gone in self.windows.leaves_first(id) {
             self.structure(gone, 17, &[]);
+            self.selections.drop_window(gone);
         }
         self.windows.remove(id);
     }
@@ -437,7 +488,7 @@ impl Server {
         Ok(())
     }
 
-    fn atom(&self, atom: Atom) -> Result<&[u8], Fail> {
+    pub(super) fn atom(&self, atom: Atom) -> Result<&[u8], Fail> {
         self.atoms.name(atom).ok_or(Fail::Error(Code::Atom, atom.0))
     }
 
@@ -631,12 +682,23 @@ impl Server {
                 0 => {
                     at_most(value, 15)?;
                     context.function = Function::of(value);
+                    context.paint.raster = value;
+                }
+                1 => context.paint.planes = value,
+                2 => context.paint.foreground = value,
+                8 => {
+                    at_most(value, 3)?;
+                    context.paint.solid = value == 0;
                 }
                 // line-style と join-style は 0 から 2、cap-style と fill-style は 0 から 3。
                 5 | 7 => at_most(value, 2)?,
-                6 | 8 => at_most(value, 3)?,
+                6 => at_most(value, 3)?,
                 // fill-rule・graphics-exposures・arc-mode は二つに一つ。
-                9 | 16 | 22 => at_most(value, 1)?,
+                9 | 22 => at_most(value, 1)?,
+                16 => {
+                    at_most(value, 1)?;
+                    context.paint.exposures = value == 1;
+                }
                 // tile は GC と同じ深さ、stipple は深さ 1 の pixmap。塗り方は画面の木に出ないので、確かめるだけ。
                 10 | 11 => {
                     // (Xorg はこの誤りの値の欄を 0 にする)
@@ -685,7 +747,7 @@ impl Server {
         let list = values(fields, chosen, COMPONENTS)?;
         self.fresh(client, id)?;
         let (_, depth) = self.paintable(drawable)?;
-        let context = self.components(Context { depth, function: Function::Copy, font: None, clip_origin: Point { x: 0, y: 0 }, clip: None }, &list, 55)?;
+        let context = self.components(Context { depth, function: Function::Copy, font: None, clip_origin: Point { x: 0, y: 0 }, clip: None, paint: Paint::default() }, &list, 55)?;
         self.resources.insert(id, Resource::Context(context));
         Ok(())
     }
@@ -741,41 +803,29 @@ impl Server {
         if depth != 1 && depth != 24 {
             return Err(Fail::Error(Code::Value, u32::from(depth)));
         }
-        self.resources.insert(id, Resource::Pixmap(Pixmap { depth, size: Size { width, height } }));
+        let size = Size { width, height };
+        self.resources.insert(id, Resource::Pixmap(Pixmap { depth, size, picture: Picture::new(size, depth) }));
         Ok(())
     }
 
-    /// pixmap の画素は読む要求が無いので、要求の形を確かめるだけ。ウィンドウに置く画像は扱わない。
-    fn put_image(&self, format: u8, fields: &mut Fields<'_>) -> Result<(), Fail> {
-        let drawable = fields.u32()?;
-        let context = ContextId(fields.u32()?);
-        let width = fields.u16()?;
-        let height = fields.u16()?;
-        fields.point()?;
-        let left_pad = fields.u8()?;
-        let depth = fields.u8()?;
-        fields.skip(2)?;
-        let (target, _) = self.drawing(drawable, context)?;
-        let Drawable::Pixmap = target else { return Err(Fail::Unsupported(Unsupported::Argument(72))) };
-        let pixmap = self.resources.pixmap(PixmapId(drawable)).ok_or(Fail::Error(Code::Drawable, drawable))?;
-        let mismatch = Fail::Error(Code::Match, 0);
-        // Bitmap 0、XYPixmap 1、ZPixmap 2。
-        let (planes, bits) = match format {
-            0 if depth == 1 => (1, 1),
-            1 if depth == pixmap.depth => (usize::from(depth), 1),
-            2 if depth == pixmap.depth && left_pad == 0 => (1, if depth == 1 { 1 } else { 32 }),
-            0..=2 => return Err(mismatch),
-            _ => return Err(Fail::Error(Code::Value, u32::from(format))),
-        };
-        if left_pad >= 32 {
-            return Err(mismatch);
+    /// 深さ 1 の pixmap の形のカーソル。カーソルは画面の木に出ないので、誤りの確かめだけが見える。
+    fn create_cursor(&mut self, client: Client, fields: &mut Fields<'_>) -> Result<(), Fail> {
+        let id = fields.u32()?;
+        let source = fields.u32()?;
+        let mask = fields.u32()?;
+        // 前景と背景の色 (赤・緑・青)。
+        fields.skip(12)?;
+        let spot = (fields.u16()?, fields.u16()?);
+        fields.done()?;
+        self.fresh(client, id)?;
+        let pixmap = |pixmap: u32| self.resources.pixmap(PixmapId(pixmap)).ok_or(Fail::Error(Code::Pixmap, pixmap));
+        let source = pixmap(source)?;
+        let mask = (mask != 0).then(|| pixmap(mask)).transpose()?;
+        let shape = |other: &Pixmap| other.depth == 1 && other.size == source.size;
+        if source.depth != 1 || mask.is_some_and(|mask| !shape(mask)) || spot.0 > source.size.width || spot.1 > source.size.height {
+            return Err(Fail::Error(Code::Match, 0));
         }
-        // 一行は 32 ビットの倍数。
-        let row = usize::from(width).saturating_add(usize::from(left_pad)).saturating_mul(bits).div_ceil(32).saturating_mul(4);
-        let length = row.saturating_mul(usize::from(height)).saturating_mul(planes);
-        if fields.remaining() != length {
-            return Err(Fail::Error(Code::Length, 0));
-        }
+        self.resources.insert(id, Resource::Cursor);
         Ok(())
     }
 
@@ -832,6 +882,9 @@ impl Server {
         let context = ContextId(fields.u32()?);
         let areas = rectangles(fields)?;
         let (target, context) = self.drawing(drawable, context)?;
+        if target == Drawable::Pixmap {
+            return self.fill_picture(PixmapId(drawable), &context, &areas);
+        }
         if let Drawable::Window(window) = target {
             match context.function {
                 Function::Copy | Function::Replace => {

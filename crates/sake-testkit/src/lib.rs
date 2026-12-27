@@ -210,6 +210,8 @@ pub struct Guest {
     pub codepage: u16,
     /// sake を、ポップアップメニューを絵を描かずに開く設定で動かすか。
     pub undrawn_menus: bool,
+    /// sake を、ドライバーのある機械の OpenGL を見せる設定で動かすか (guests.toml の compat)。
+    pub compat: bool,
     /// CI の Windows のジョブで sake (実ホスト) も動かして golden と比べるか (false は実機で測った表だけのゲスト)。
     pub sake: bool,
     /// コマンド行の引数 (実行ファイルの名前の後)。

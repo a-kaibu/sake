@@ -14,7 +14,7 @@ use kome::Resource;
 use super::family::Family;
 use sake_gdi32_core::making::whitest;
 use sake_gdi32_core::tile::{color_entries, table_len};
-pub(super) use sake_gdi32_core::tile::{Axis, Reading, Run, Step, lead, pixel, wrap};
+pub(super) use sake_gdi32_core::tile::{Axis, Reading, Run, Step, lead, pixel};
 use super::api::{BI_RGB, DIB_RGB_COLORS, HEADER_LEN, header_extent, header_word};
 use super::surface::{Depth, Layout, Quad, Rgb, from_raw, to_raw};
 use super::{Bitmap, Brush, Device, Dib, Format, Gdi, Hgdi, Object, device};

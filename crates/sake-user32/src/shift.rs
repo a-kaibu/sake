@@ -62,7 +62,7 @@ fn move_pixels(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, by: (
     }
     let (width, height) = client.size();
     let bounds = Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) };
-    let done = scrolled(bounds, part, clip, by, &window.update);
+    let done = scrolled(bounds, part, clip, sake_geom::Point { x: by.0, y: by.1 }, &window.update);
     if !done.copy.is_empty() {
         let (_, surfaces, _) = needs::surfaces(ctx);
         let drawn: Option<Result<(), End>> = surfaces.draw(hwnd, |canvas| {

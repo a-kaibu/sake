@@ -82,9 +82,9 @@ impl Text {
     /// 最初のタブの前と、タブがあればその後 (メニューの項目の名前とキー)。
     #[must_use]
     pub fn split_tab(&self) -> (Text, Option<Text>) {
-        let mut parts = self.0.splitn(2, |letter| *letter == unit(b'\t'));
-        let before = parts.next().map_or_else(Text::default, Text::new);
-        (before, parts.next().map(Text::new))
+        let before: Vec<_> = self.0.iter().copied().take_while(|letter| *letter != unit(b'\t')).collect();
+        let after = self.0.get(before.len().saturating_add(1)..).map(Text::new);
+        (Text::new(&before), after)
     }
 
     /// `Display` の形を読む。引用符で始まって終わり、中の形が正しくなければ `None`。

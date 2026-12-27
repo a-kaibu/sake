@@ -3,6 +3,7 @@
 
 use sake_num::{Absent, OrAbsent};
 
+use crate::buffer::Target;
 use crate::array::{Array, CLIENT_DEPTH};
 use crate::list::{Draft, NESTING};
 use crate::command::LightVector;
@@ -238,6 +239,16 @@ impl Context {
             0x8089 => kind(Array::Coord),
             0x808a => stride(Array::Coord),
             0x808c => stride(Array::Edge),
+            // GL_ARRAY_BUFFER_BINDING と GL_ELEMENT_ARRAY_BUFFER_BINDING
+            0x8894 => word(self.arrays.bound.get(Target::Array)),
+            0x8895 => word(self.arrays.bound.get(Target::Element)),
+            // 並びごとのバッファ (GL_VERTEX_ARRAY_BUFFER_BINDING から GL_EDGE_FLAG_ARRAY_BUFFER_BINDING)
+            0x8896 => word(self.arrays.get(Array::Vertex).buffer),
+            0x8897 => word(self.arrays.get(Array::Normal).buffer),
+            0x8898 => word(self.arrays.get(Array::Color).buffer),
+            0x8899 => word(self.arrays.get(Array::Index).buffer),
+            0x889a => word(self.arrays.get(Array::Coord).buffer),
+            0x889b => word(self.arrays.get(Array::Edge).buffer),
             _ => return None,
         }])
     }

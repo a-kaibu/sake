@@ -1,7 +1,7 @@
 //! 枠の当たりの性質の試験。点を長方形に入れて素直に分けた答えと比べる。
 
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert_eq, prop_oneof, proptest};
-use sake_raster::geom::{Point, Rect};
+use sake_raster::geom::{Point, Rect, Size};
 
 use super::{Bounds, Frame, HTBORDER, HTCAPTION, asks, frame_hit};
 
@@ -23,7 +23,7 @@ proptest! {
     fn asking_skips_only_the_caption(kind in kind(), bounds in bounds(), width in 0i32..80, x in -5i32..90, y in -5i32..60) {
         let wider = i32::from(kind == Frame::Sizing);
         let caption = Rect { left: bounds.border, top: bounds.border, right: width.saturating_sub(bounds.border).saturating_add(wider), bottom: bounds.top };
-        let got = asks(kind, bounds, width, x, y);
+        let got = asks(kind, bounds, width, Point { x, y });
         prop_assert_eq!(got == Some(false), caption.contains(Point { x, y }));
         if y >= bounds.top {
             prop_assert_eq!(got, Some(true));
@@ -42,6 +42,6 @@ proptest! {
         } else {
             None
         };
-        prop_assert_eq!(frame_hit(bounds, (width, height), x, y), expected);
+        prop_assert_eq!(frame_hit(bounds, Size { width, height }, Point { x, y }), expected);
     }
 }
