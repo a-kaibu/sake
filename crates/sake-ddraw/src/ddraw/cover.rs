@@ -34,16 +34,12 @@ const HWND_NOTOPMOST: u32 = 0xFFFF_FFFE;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Covering {
     /// 協調レベルのウィンドウ。無ければ画面の手だけを行う。
-    #[save(1)]
     pub(super) window: Option<u32>,
     /// 残りの手。
-    #[save(2)]
     pub(super) rest: Vec<Move>,
     /// 全て終えたときの答え。
-    #[save(3)]
     pub(super) result: u32,
     /// 手を一つでも行ったか。
-    #[save(4)]
     pub(super) moved: bool,
 }
 
@@ -51,11 +47,9 @@ pub struct Covering {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Next {
     /// 面の列挙。
-    #[save(1)]
-    Walk(#[save(1)] search::Walk),
+    Walk(search::Walk),
     /// 画面とウィンドウの切り替え。
-    #[save(2)]
-    Cover(#[save(1)] Covering),
+    Cover(Covering),
 }
 
 impl Continues for Ddraw {

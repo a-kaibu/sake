@@ -6,10 +6,8 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Extent {
     /// 幅。
-    #[save(1)]
     pub width: u32,
     /// 高さ。
-    #[save(2)]
     pub height: u32,
 }
 
@@ -17,20 +15,15 @@ pub struct Extent {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Move {
     /// 画面の大きさを替える (知らせは送らない)。
-    #[save(1)]
-    Switch(#[save(1)] Extent),
+    Switch(Extent),
     /// ウィンドウを左上 (0,0) のこの大きさにする (SetWindowPos、重なりと活性は替えない)。
-    #[save(2)]
-    Cover(#[save(1)] Extent),
+    Cover(Extent),
     /// ウィンドウを最前面にする。
-    #[save(3)]
     Front,
     /// ウィンドウの最前面をやめる。
-    #[save(4)]
     Back,
     /// 親の無いウィンドウに、大きさと深さの WM_DISPLAYCHANGE を送る。
-    #[save(5)]
-    Announce(#[save(1)] Extent, #[save(2)] u32),
+    Announce(Extent, u32),
 }
 
 /// 切り替え。
