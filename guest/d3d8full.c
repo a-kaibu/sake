@@ -13,6 +13,7 @@
 /* clang が浮動小数点を使う翻訳単位に付ける印。 */
 int _fltused = 0;
 
+IMPORT void WINAPI Sleep(DWORD ms);
 IMPORT HWND WINAPI GetForegroundWindow(void);
 IMPORT HWND WINAPI GetActiveWindow(void);
 IMPORT HWND WINAPI GetFocus(void);
@@ -33,14 +34,22 @@ static LRESULT __stdcall heard(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam
     return quiet ? DefWindowProcA(hwnd, msg, wparam, lparam) : proc(hwnd, msg, wparam, lparam);
 }
 
-/* 溜まったメッセージを、何も書かずに処理する。 */
+/* 画面の大きさが変わった後の窓の枠の直し (SWP_FRAMECHANGED) は、後から届く回がある。QUIET 回続けて何も来なくなるまで、何も書かずに処理する。 */
+#define QUIET 10
+#define ROUNDS 100
+
 static void drain(void) {
     MSG msg;
-    int i;
+    int i, round, idle = 0;
     quiet = 1;
     SetLastError(0);
-    for (i = 0; i < 40 && PeekMessageA(&msg, NULL, 0, 0, 1); i++) {
-        DispatchMessageA(&msg);
+    for (round = 0; round < ROUNDS && idle < QUIET; round++) {
+        idle++;
+        for (i = 0; i < 40 && PeekMessageA(&msg, NULL, 0, 0, 1); i++) {
+            DispatchMessageA(&msg);
+            idle = 0;
+        }
+        Sleep(20);
     }
     quiet = 0;
 }
