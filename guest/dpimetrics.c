@@ -13,24 +13,24 @@ typedef unsigned char BYTE;
 typedef struct {
     LONG height, width, escapement, orientation, weight;
     BYTE italic, underline, strikeout, charset, out_precision, clip_precision, quality, pitch;
-    char face[32];
-} LOGFONTA_;
+    unsigned short face[32];
+} LOGFONTW_;
 
 typedef struct {
     UINT size;
     int border, scroll_width, scroll_height, caption_width, caption_height;
-    LOGFONTA_ caption;
+    LOGFONTW_ caption;
     int small_width, small_height;
-    LOGFONTA_ small;
+    LOGFONTW_ small;
     int menu_width, menu_height;
-    LOGFONTA_ menu, status, message;
+    LOGFONTW_ menu, status, message;
     int padded;
 } METRICS_;
 
 typedef struct {
     UINT size;
     int horizontal, vertical, wrap;
-    LOGFONTA_ font;
+    LOGFONTW_ font;
 } ICONS_;
 
 static const UINT dpis[6] = {96, 120, 144, 192, 50, 0};
@@ -81,7 +81,17 @@ static void rects(void) {
     }
 }
 
-static void font(const char *name, const LOGFONTA_ *f) {
+static void wide(const unsigned short *text) {
+    char narrow[33];
+    int i;
+    for (i = 0; i < 32 && text[i] != 0; i++) {
+        narrow[i] = text[i] < 0x80 ? (char)text[i] : '?';
+    }
+    narrow[i] = 0;
+    put(narrow);
+}
+
+static void font(const char *name, const LOGFONTW_ *f) {
     put(name);
     number(f->height);
     number(f->width);
@@ -90,7 +100,7 @@ static void font(const char *name, const LOGFONTA_ *f) {
     number(f->quality);
     number(f->pitch);
     put(" ");
-    put(f->face);
+    wide(f->face);
     put("\r\n");
 }
 
@@ -99,7 +109,7 @@ static void parameters(void) {
     for (i = 0; i < 6; i++) {
         METRICS_ m;
         ICONS_ icons;
-        LOGFONTA_ title;
+        LOGFONTW_ title;
         BYTE *bytes = (BYTE *)&m;
         unsigned at;
         for (at = 0; at < sizeof(m); at++) {
@@ -158,11 +168,90 @@ static void parameters(void) {
     }
 }
 
+/* 十進の短い書き方で、一行を溜めて書く。 */
+static char row[1024];
+static int used;
+
+static void cell(int value) {
+    char digits[12];
+    int n = 0;
+    unsigned rest = value < 0 ? (unsigned)-value : (unsigned)value;
+    row[used++] = ' ';
+    if (value < 0) {
+        row[used++] = '-';
+    }
+    do {
+        digits[n++] = (char)('0' + rest % 10u);
+        rest /= 10u;
+    } while (rest != 0);
+    while (n > 0) {
+        row[used++] = digits[--n];
+    }
+}
+
+static void flush(void) {
+    row[used] = 0;
+    put(row);
+    put("\r\n");
+    used = 0;
+}
+
+/* DPI で値の変わる寸法と設定を、DPI を一つずつ替えて書く (倍率の式を確かめる)。 */
+static void sweep(UINT dpi) {
+    static const unsigned char scaled[] = {2, 3, 4, 9, 10, 11, 12, 13, 14, 15, 20, 21, 28, 29, 30, 31, 32, 33, 34, 35, 38, 39, 49, 50, 51, 52, 53, 54, 55, 71, 72, 92};
+    METRICS_ m;
+    ICONS_ icons;
+    unsigned i;
+    cell((int)dpi);
+    for (i = 0; i < sizeof(scaled); i++) {
+        cell(GetSystemMetricsForDpi(scaled[i], dpi));
+    }
+    flush();
+    m.size = sizeof(m);
+    if (SystemParametersInfoForDpi(0x29, sizeof(m), &m, 0, dpi)) {
+        const LOGFONTW_ *fonts[5] = {&m.caption, &m.small, &m.menu, &m.status, &m.message};
+        cell(m.border);
+        cell(m.scroll_width);
+        cell(m.scroll_height);
+        cell(m.caption_width);
+        cell(m.caption_height);
+        cell(m.small_width);
+        cell(m.small_height);
+        cell(m.menu_width);
+        cell(m.menu_height);
+        cell(m.padded);
+        for (i = 0; i < 5; i++) {
+            cell(fonts[i]->height);
+            cell(fonts[i]->width);
+        }
+    }
+    flush();
+    icons.size = sizeof(icons);
+    if (SystemParametersInfoForDpi(0x2D, sizeof(icons), &icons, 0, dpi)) {
+        cell(icons.horizontal);
+        cell(icons.vertical);
+        cell(icons.wrap);
+        cell(icons.font.height);
+    }
+    flush();
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("dpimetrics: start\r\n");
     metrics();
     rects();
     parameters();
+    {
+        static const UINT large[5] = {640, 768, 960, 1536, 9600};
+        UINT dpi;
+        int i;
+        for (dpi = 1; dpi <= 480; dpi++) {
+            sweep(dpi);
+        }
+        for (i = 0; i < 5; i++) {
+            sweep(large[i]);
+        }
+    }
     ExitProcess(42);
 }
