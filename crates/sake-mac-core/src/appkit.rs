@@ -53,8 +53,6 @@ pub struct Lifecycle {
 
 impl Lifecycle {
     /// まだ何も知らせていない状態。
-    ///
-    /// 篩型で絞らない: 値を取らない
     #[must_use]
     pub const fn new() -> Self {
         Self { stage: Stage::Fresh, closing: Closing::Open, ran: false }
@@ -64,14 +62,11 @@ impl Lifecycle {
     ///
     /// # 契約
     /// - 後: 起動し終えた `run` が一度聞く @test(sake-mac-core appkit::tests::closing_the_last_window_is_asked_once)
-    /// - 変える: self
     pub const fn closed_last_window(&mut self) {
         self.closing = Closing::Closed;
     }
 
     /// `run` に入ったことがあるか。
-    ///
-    /// 篩型で絞らない: どの状態でも
     #[must_use]
     pub const fn ran(self) -> bool {
         self.ran
@@ -81,7 +76,6 @@ impl Lifecycle {
     ///
     /// # 契約
     /// - 後: 起動の知らせは、`run` と合わせて一度ずつ @test(sake-mac-core appkit::tests::each_notice_comes_once)
-    /// - 変える: self
     pub const fn launch(&mut self) -> Option<Notice> {
         let (next, notice) = match self.stage {
             Stage::Fresh => (Stage::Launching, Some(Notice::WillFinishLaunching)),
@@ -98,7 +92,6 @@ impl Lifecycle {
     /// # 契約
     /// - 後: `WillFinishLaunching`、`DidFinishLaunching` の順に一度ずつ @test(sake-mac-core appkit::tests::each_notice_comes_once)
     /// - 後: 閉じたら一度だけ聞き、答えが真なら `Terminate` @test(sake-mac-core appkit::tests::closing_the_last_window_is_asked_once)
-    /// - 変える: self
     pub const fn run(&mut self, yes: bool) -> Option<Notice> {
         self.ran = true;
         if matches!(self.closing, Closing::Asked) {
@@ -125,7 +118,6 @@ impl Lifecycle {
     ///
     /// # 契約
     /// - 後: `WillTerminate` を一度だけ。その後は起動の知らせも無い @test(sake-mac-core appkit::tests::each_notice_comes_once)
-    /// - 変える: self
     pub const fn terminate(&mut self) -> Option<Notice> {
         let notice = match self.stage {
             Stage::Fresh | Stage::Launching | Stage::Launched => Some(Notice::WillTerminate),

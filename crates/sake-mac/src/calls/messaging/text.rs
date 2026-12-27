@@ -94,8 +94,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     /// # 契約
     /// - 拒む: 文字列でない受け手と引数、範囲の外の番号は `Unsupported` @test(sake-mac::messaging text_outside_a_string_stops)
     /// - 後: macOS と同じ答え @test(sake-mac::messaging strings_answer_as_on_macos)
-    /// - 変える: cpu, messaging, self
-    /// - 失敗: 変えうる cpu, messaging, self — 処理の途中で止まる
     pub(super) fn text_call(&mut self, messaging: &mut Messaging, cpu: &mut Cpu, method: Text) -> Result<(), Stop> {
         let (receiver, value) = (cpu.reg(Reg::Rdi), cpu.reg(Reg::Rdx));
         let answer = match method {

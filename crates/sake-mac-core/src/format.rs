@@ -6,6 +6,7 @@
 use sake_num::{Absent, OrAbsent as _};
 
 mod float;
+mod mac_roman;
 
 /// 書く長さの上限。これより長い欄は扱わない。
 pub const LIMIT: usize = 1 << 20;
@@ -114,6 +115,8 @@ struct Spec {
     length: Length,
     /// `%` と変換の文字の間に何も無い。
     bare: bool,
+    /// 幅か精度を引数から取る (`*`)。
+    starred: bool,
 }
 
 /// 書式の文字の読み口。
@@ -208,7 +211,9 @@ fn spec<A: Arguments>(reader: &mut Reader<'_>, arguments: &mut A) -> Result<Spec
     } else {
         Length::Int
     };
-    Ok(Spec { flags, width, precision, length, bare: reader.at == start })
+    let bare = reader.at == start;
+    let starred = reader.format.get(start..reader.at).is_some_and(|written| written.contains(&b'*'));
+    Ok(Spec { flags, width, precision, length, bare, starred })
 }
 
 /// 欄一つ: 符号などの前置きと本体を、幅まで詰めて足す。`zeros` なら前置きと本体の間を 0 で詰める。
@@ -325,12 +330,6 @@ fn convert<A: Arguments>(out: &mut Vec<u8>, strings: &mut Vec<(usize, usize)>, s
                 field(out, spec, prefix, body, false)
             }
         }
-        // (旗と幅と精度と長さの指定を付けた `%@` は測っていない)
-        b'@' if spec.bare => {
-            let at = next(arguments)?;
-            let text = if at == 0 { b"(null)".to_vec() } else { arguments.object(at).ok_or(Unformatted::Argument)? };
-            field(out, spec, b"", &text, false)
-        }
         _ => Err(Unformatted::Directive),
     }
 }
@@ -344,6 +343,58 @@ fn convert<A: Arguments>(out: &mut Vec<u8>, strings: &mut Vec<(usize, usize)>, s
 /// # Errors
 /// 上の拒む条件なら [`Unformatted`]。
 pub fn format<A: Arguments>(format: &[u8], arguments: &mut A) -> Result<Formatted, Unformatted> {
+    run(format, arguments, Dialect::C)
+}
+
+/// `+[NSString stringWithFormat:]` の結果 (UTF-8)。`format` も UTF-8。
+///
+/// C の指定と違う所は macOS 26 の記録 (`guest/mac/golden/format.stdout`): `%@` はオブジェクトの説明で、幅と精度を
+/// 無視する。`%s` のバイトは Mac Roman で読む。指定の無い `%c` はバイトをそのまま文字の番号にし、指定があれば
+/// Mac Roman で読む。0 の `%c` は何も足さない。
+///
+/// # 契約
+/// - 拒む: C の書式で拒むもの、`*` や長さを付けた `%@`、指定を付けた 0 の `%c` @test(what_foundation_was_not_seen_to_do_is_refused)
+/// - 後: macOS と同じ文字 @test(foundation_reads_bytes_as_mac_roman)
+///
+/// # Errors
+/// 上の拒む条件なら [`Unformatted`]。
+pub fn foundation<A: Arguments>(format: &[u8], arguments: &mut A) -> Result<Vec<u8>, Unformatted> {
+    run(format, arguments, Dialect::Foundation).map(|formatted| formatted.bytes)
+}
+
+/// 書式の読み方。
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Dialect {
+    C,
+    Foundation,
+}
+
+/// `%@` を足す。
+fn object<A: Arguments>(out: &mut Vec<u8>, spec: &Spec, arguments: &mut A) -> Result<(), Unformatted> {
+    if spec.starred || !matches!(spec.length, Length::Int) {
+        return Err(Unformatted::Directive);
+    }
+    let at = arguments.integer().ok_or(Unformatted::Argument)?;
+    let text = if at == 0 { b"(null)".to_vec() } else { arguments.object(at).ok_or(Unformatted::Argument)? };
+    out.extend_from_slice(&text);
+    Ok(())
+}
+
+/// 変換の足した `out` の `from` からを、Foundation の読む文字の UTF-8 にする。
+fn decode(out: &mut Vec<u8>, from: usize, spec: &Spec, conversion: u8) -> Result<(), Unformatted> {
+    let bytes = out.split_off(from);
+    let text: String = if conversion == b'c' && spec.bare {
+        bytes.into_iter().filter(|byte| *byte != 0).map(char::from).collect()
+    } else if conversion == b'c' && bytes.contains(&0) {
+        return Err(Unformatted::Directive);
+    } else {
+        bytes.into_iter().map(mac_roman::decode).collect()
+    };
+    out.extend_from_slice(text.as_bytes());
+    Ok(())
+}
+
+fn run<A: Arguments>(format: &[u8], arguments: &mut A, dialect: Dialect) -> Result<Formatted, Unformatted> {
     let mut out = Vec::new();
     let mut strings = Vec::new();
     let mut reader = Reader { format, at: 0 };
@@ -355,7 +406,15 @@ pub fn format<A: Arguments>(format: &[u8], arguments: &mut A) -> Result<Formatte
         } else {
             let spec = spec(&mut reader, arguments)?;
             let conversion = reader.take().ok_or(Unformatted::Directive)?;
-            convert(&mut out, &mut strings, &spec, conversion, arguments)?;
+            match dialect {
+                Dialect::C => convert(&mut out, &mut strings, &spec, conversion, arguments)?,
+                Dialect::Foundation if conversion == b'@' => object(&mut out, &spec, arguments)?,
+                Dialect::Foundation => {
+                    let from = out.len();
+                    convert(&mut out, &mut strings, &spec, conversion, arguments)?;
+                    decode(&mut out, from, &spec, conversion)?;
+                }
+            }
         }
         if out.len() > LIMIT {
             return Err(Unformatted::Long);

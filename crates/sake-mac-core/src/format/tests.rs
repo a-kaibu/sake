@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 
 use proptest::prelude::*;
 
-use super::{Arguments, Unformatted, format};
+use super::{Arguments, Unformatted, format, foundation, mac_roman};
 
 #[derive(Default)]
 struct Given {
@@ -37,12 +37,44 @@ fn one(spec: &str, integers: &[u64], doubles: &[f64]) -> Result<String, Unformat
     format(spec.as_bytes(), &mut given).map(|out| String::from_utf8(out.bytes).unwrap())
 }
 
+fn made(spec: &str, integers: &[u64], text: &[u8]) -> Result<String, Unformatted> {
+    let mut given = Given { integers: integers.iter().copied().collect(), doubles: VecDeque::new(), text: text.to_vec() };
+    foundation(spec.as_bytes(), &mut given).map(|out| String::from_utf8(out).unwrap())
+}
+
 #[test]
-fn only_a_bare_object_is_written() {
-    assert_eq!(one("[%@][%@]", &[1, 0], &[]).as_deref(), Ok("[hello][(null)]"));
-    for spec in ["%5@", "%-@", "%.1@", "%l@"] {
-        assert_eq!(one(spec, &[1], &[]), Err(Unformatted::Directive), "{spec}");
+fn foundation_reads_bytes_as_mac_roman() {
+    let text = b"\x80\x81";
+    assert_eq!(made("é[%3s][%-3s][%.1s]", &[1, 1, 1], text).as_deref(), Ok("é[ ÄÅ][ÄÅ ][Ä]"));
+    assert_eq!(made("[%c][%3c][%-3c]", &[0xE9, 0xE9, 0xE9], b"").as_deref(), Ok("[é][  È][È  ]"));
+    assert_eq!(made("a%cb", &[0], b"").as_deref(), Ok("ab"));
+    assert_eq!(made("[%5@][%.1@][%@]", &[1, 1, 0], b"ab").as_deref(), Ok("[ab][ab][(null)]"));
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn a_c_string_is_decoded_byte_by_byte(bytes in prop::collection::vec(1_u8.., 0..32)) {
+        let mut given = Given { integers: std::iter::once(1).collect(), doubles: VecDeque::new(), text: bytes.clone() };
+        let out = foundation(b"%s", &mut given).map(|out| String::from_utf8(out).unwrap());
+        let expected: String = bytes.iter().copied().map(mac_roman::decode).collect();
+        prop_assert_eq!(out, Ok(expected));
     }
+
+    #[test]
+    fn ascii_is_its_own_mac_roman(byte in any::<u8>()) {
+        let decoded = mac_roman::decode(byte);
+        prop_assert_eq!(decoded.is_ascii(), byte.is_ascii());
+    }
+}
+
+#[test]
+fn what_foundation_was_not_seen_to_do_is_refused() {
+    for spec in ["%*@", "%l@", "%3c"] {
+        assert_eq!(made(spec, &[0, 0], b""), Err(Unformatted::Directive), "{spec}");
+    }
+    assert_eq!(one("%@", &[1], &[]), Err(Unformatted::Directive));
 }
 
 #[test]

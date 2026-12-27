@@ -80,8 +80,6 @@ impl App {
     /// # 契約
     /// - 拒む: 押せない部品は、その理由
     /// - 後: ボタンなら動作を一つ溜める @test(sake-mac::messaging an_agent_types_and_presses)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub(super) fn press(&mut self, serial: u32) -> Result<(), Refused> {
         match self.screen.press(serial)? {
             Pressed::Send { target: Target(receiver), action: Action(selector), sender } => self.pressed.push_back(Message { receiver, selector, argument: sender }),
@@ -111,8 +109,6 @@ impl App {
     /// # 契約
     /// - 拒む: 窓と、下の部品を持つ部品の解放は `Unsupported` @test(sake-mac::messaging a_view_with_subviews_is_not_deallocated)
     /// - 後: `at` の状態は無い
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub(super) fn forget(&mut self, at: u64) -> Result<(), Stop> {
         if self.screen.windows.contains_key(&at) || self.screen.views.get(&at).is_some_and(|view| !view.subviews.is_empty()) {
             return Err(receiver());
@@ -216,8 +212,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     /// # 契約
     /// - 拒む: 測っていない使い方と、来ることの無いイベントを待つ `run` は `Unsupported` @test(sake-mac::messaging an_application_waiting_for_events_stops)
     /// - 後: macOS と同じ答えと知らせの順 @test(sake-mac::messaging a_window_with_a_button_answers_as_on_macos)
-    /// - 変える: cpu, messaging, self
-    /// - 失敗: 変えうる cpu, messaging, self — 処理の途中で止まる
     pub(super) fn app_call(&mut self, messaging: &mut Messaging, cpu: &mut Cpu, method: Method) -> Result<(), Stop> {
         let (this, value) = (cpu.reg(Reg::Rdi), cpu.reg(Reg::Rdx));
         let answer = match method {

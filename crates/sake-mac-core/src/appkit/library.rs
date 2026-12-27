@@ -360,8 +360,6 @@ impl AppKit {
     ///
     /// # 契約
     /// - 後: この頁にある名前なら番地 @test(sake-mac-core appkit::library::tests::every_name_has_its_place)
-    ///
-    /// 篩型で絞らない: どの名前でも (無ければ None)
     #[must_use]
     pub fn find(&self, name: &[u8]) -> Option<u64> {
         named(&self.symbols, name)
@@ -371,8 +369,6 @@ impl AppKit {
     ///
     /// # 契約
     /// - 後: 登録するクラスの番地 @test(sake-mac-core appkit::library::tests::every_name_has_its_place)
-    ///
-    /// 篩型で絞らない: どのクラスでも
     #[must_use]
     pub fn class(&self, class: Class) -> Option<[u64; 2]> {
         self.classes.iter().find(|definition| definition.name == class.name()).map(|definition| [definition.at, definition.meta])
@@ -448,8 +444,6 @@ fn methods<const N: usize>(list: [(&[u8], u64); N]) -> Methods {
 ///
 /// # 契約
 /// - 後: 取り込める名前と、`NSObject` の下のクラス @test(sake-mac-core appkit::library::tests::every_name_has_its_place)
-///
-/// 篩型で絞らない: どの番地でも (番地は 2^64 で回る)
 #[must_use]
 pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let mut assembly = Assembly { code: Code { bytes: Vec::new(), base }, send: imports.send };

@@ -110,6 +110,13 @@ enum Done {
     },
 }
 
+/// 可変長引数の読み始め。
+struct Call<'s> {
+    cpu: &'s Cpu,
+    registers: &'static [Reg],
+    objects: Option<&'s Messaging>,
+}
+
 /// 呼び出しの引数。整数はレジスタの残りの次にスタック、小数は XMM の次にスタック (System V)。
 struct Variadic<'c, 'a, 's, R, S, H, I> {
     service: &'c mut Service<'a, R, S, H, I>,
@@ -187,8 +194,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     /// - 拒む: 知らない番号と、確かめていない形は `Unsupported` @test(sake-mac::stdio what_was_not_measured_stops)
     /// - 後: 溜めて書くバイト列・戻り値・errno は macOS と同じ @test(sake-mac::stdio printing_matches_the_model)
     /// - 後: 確保の失敗と `abort` は macOS と同じ @test(sake-mac::dynamic every_dynamic_file_ends_as_on_macos)
-    /// - 変える: cpu, self
-    /// - 失敗: 変えうる cpu, self — 処理の途中で止まる
     pub(super) fn library_call(&mut self, cpu: &mut Cpu, number: u32) -> Result<Outcome, End> {
         let function = Function::from_number(number).ok_or(End::Unsupported(Unsupported::Call(number)))?;
         self.files.set_now(stamp(self.host.wall()));
@@ -330,23 +335,24 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if text.len() >= BUFFER {
             return Err(Stop::Unmeasured(Case::Buffering));
         }
-        // (呼んだ直後の RSP は戻り先で、その上がスタックの引数)
-        let stack = cpu.reg(Reg::Rsp).wrapping_add(8);
-        let mut arguments = Variadic { service: self, cpu, registers, vectors: 0, stack, objects: None, failed: None };
-        let rendered = format::format(&text, &mut arguments);
-        rendered.map_err(|refused| match (arguments.failed, refused) {
-            (Some(stop), _) => stop,
-            (None, Unformatted::Argument) => Stop::Unmeasured(Case::Address),
-            (None, Unformatted::Directive | Unformatted::Long) => Stop::Unmeasured(Case::Format),
-        })
+        let call = Call { cpu, registers, objects: None };
+        self.variadic(call, |arguments| format::format(&text, arguments))
     }
 
     /// `+[NSString stringWithFormat:]` の結果。可変長引数は R10・R8・R9 の次がスタック。
     pub(super) fn format_string<'s>(&mut self, cpu: &'s Cpu, text: &[u8], messaging: &'s Messaging) -> Result<Vec<u8>, Stop> {
+        let call = Call { cpu, registers: &[Reg::R10, Reg::R8, Reg::R9], objects: Some(messaging) };
+        self.variadic(call, |arguments| format::foundation(text, arguments))
+    }
+
+    /// `call` の可変長引数を読み口にして `write` で書く。
+    fn variadic<'s, T>(&mut self, call: Call<'s>, write: impl for<'c, 'a> FnOnce(&mut Variadic<'c, 'a, 's, R, S, H, I>) -> Result<T, Unformatted>) -> Result<T, Stop> {
+        let Call { cpu, registers, objects } = call;
+        // (呼んだ直後の RSP は戻り先で、その上がスタックの引数)
         let stack = cpu.reg(Reg::Rsp).wrapping_add(8);
-        let mut arguments = Variadic { service: self, cpu, registers: &[Reg::R10, Reg::R8, Reg::R9], vectors: 0, stack, objects: Some(messaging), failed: None };
-        let rendered = format::format(text, &mut arguments);
-        rendered.map(|out| out.bytes).map_err(|refused| match (arguments.failed, refused) {
+        let mut arguments = Variadic { service: self, cpu, registers, vectors: 0, stack, objects, failed: None };
+        let written = write(&mut arguments);
+        written.map_err(|refused| match (arguments.failed, refused) {
             (Some(stop), _) => stop,
             (None, Unformatted::Argument) => Stop::Unmeasured(Case::Address),
             (None, Unformatted::Directive | Unformatted::Long) => Stop::Unmeasured(Case::Format),

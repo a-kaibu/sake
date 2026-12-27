@@ -149,8 +149,6 @@ impl Call {
     ///
     /// # 契約
     /// - 後: この表の番号なら呼び出し @test(sake-mac-core objc::library::tests::numbers_read_back)
-    ///
-    /// 篩型で絞らない: どの番号でも (無ければ None)
     #[must_use]
     pub fn from_number(number: u32) -> Option<Self> {
         (number & 0xFF00_0000 == CLASS).then(|| usize::try_from(number & 0x00FF_FFFF).ok().and_then(|index| every().nth(index)))?
@@ -200,8 +198,6 @@ impl Library {
     ///
     /// # 契約
     /// - 後: この libobjc にある名前なら番地 @test(sake-mac-core objc::library::tests::every_name_has_its_place)
-    ///
-    /// 篩型で絞らない: どの名前でも (無ければ None)
     #[must_use]
     pub fn find(&self, name: &[u8]) -> Option<u64> {
         named(&self.symbols, name)
