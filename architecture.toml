@@ -278,7 +278,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 103
+calculations = 71
 
 [component.sake-d3d9-core]
 about = "Direct3D 8 と 9 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -334,13 +334,11 @@ swappable = 8
 about = "画面・描画・文字の小さい葉の DLL"
 dependencies = ["flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32", "sake-gdi32", "sake-comdlg32-core", "sake-uxtheme-core", "sake-ordered", "sake-usp10-core", "sake-num"]
 unsafe = false
-unexplained = 10
 host_io = []
 io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 24
 
 [component.sake-dsound]
 about = "葉の DLL の dsound (DirectSound)"
@@ -473,7 +471,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 18
-calculations = 759
+calculations = 708
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1053,7 +1051,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 30
+calculations = 4
 
 [component.sake-shader]
 about = "シェーダーのバイトコードの解析と HLSL の前処理。バイト列だけを見る"
@@ -1078,7 +1076,7 @@ process_globals = []
 
 [component.sake-shell32-core]
 about = "shell32 の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["sake-num", "flux-rs"]
+dependencies = ["sake-num", "flux-rs", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -1195,7 +1193,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 36
+swappable = 25
 calculations = 526
 
 [component.sake-user32-core]
@@ -1213,16 +1211,14 @@ swappable = 8
 
 [component.sake-usp10-core]
 about = "usp10 の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-raster", "sake-tablegen"]
+dependencies = ["flux-rs", "sake-num", "sake-raster", "sake-tablegen"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 9
 host_io = []
 io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 9
 
 [component.sake-uxtheme-core]
 about = "uxtheme の計算。ゲストのメモリも実行の文脈も知らない"

@@ -3,6 +3,7 @@
 //! 答えと画素は Windows 実機 (guest/uspdraw.golden と guest/uspdrawp.golden) で測った。部分のまとめ方と、選んだ文字の範囲は
 //! `sake-usp10-core` にある。
 
+use sake_usp10_core::places::{Selection as Columns, advanced, coordinates, total};
 use super::Usp10;
 use super::cache::cached_font;
 use super::cases::Usp10Case;
@@ -108,7 +109,7 @@ fn script_text_out(
     let glyphs = read_units(ctx, API, glyphs.get(), count)?;
     let steps = read_steps(ctx, API, if justified.get() == 0 { steps.get() } else { justified.get() }, count)?;
     if offsets.get() != 0 {
-        let pairs = count.checked_mul(2).ok_or(unsupported(API, Usp10Case::TooWide))?;
+        let pairs = coordinates(count).ok_or(unsupported(API, Usp10Case::TooWide))?;
         if read_steps(ctx, API, offsets.get(), pairs)?.iter().any(|step| *step != 0) {
             return Err(unsupported(API, Usp10Case::MovedGlyphs));
         }
@@ -129,9 +130,8 @@ fn script_text_out(
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, &Run, (i32, i32), Frame) -> Result<(), End>)]
 fn parts_drawn(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, run: &Run, (x, y): (i32, i32), mut frame: Frame) -> Result<(), End> {
     let too_wide = || unsupported(api, Usp10Case::TooWide);
-    let summed = |steps: &[i32]| steps.iter().try_fold(0i32, |sum, step| sum.checked_add(*step));
     let reshaped = if run.parts.len() > 1 {
-        frame.behind = Behind::Row(summed(&run.widths).ok_or_else(too_wide)?);
+        frame.behind = Behind::Row(total(&run.widths).ok_or_else(too_wide)?);
         ctx.under().reshaped(api, Hdc(run.dc))?
     } else {
         Reshaped::Every
@@ -145,7 +145,7 @@ fn parts_drawn(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, run: &Run, (x, y
     for glyphs in lines_of(run.parts.iter().map(|part| (part.script, part.glyphs.as_slice())), tags) {
         let (steps, after) = rest.split_at_checked(glyphs.len()).ok_or_else(too_wide)?;
         glyph_run(&mut ctx.on::<Gdi>(), api, Hdc(run.dc), (Coord(left), Coord(y)), (glyphs, steps.to_vec()), frame)?;
-        left = summed(steps).and_then(|wide| left.checked_add(wide)).ok_or_else(too_wide)?;
+        left = advanced(left, steps).ok_or_else(too_wide)?;
         frame = Frame { opaque: None, behind: Behind::Nothing, ..frame };
         rest = after;
     }
@@ -161,12 +161,12 @@ fn parts_drawn(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, run: &Run, (x, y
 /// 篩型で絞らない: 番号と座標はどの値でも (外なら断る)
 #[flux_rs::spec(fn(&str, &Run, (i32, i32), (i32, i32), Option<Area>) -> Result<Option<Area>, End>)]
 fn chosen_area(api: &'static str, run: &Run, (x, y): (i32, i32), (first, last): (i32, i32), given: Option<Area>) -> Result<Option<Area>, End> {
-    let columns = chosen(&run.spans(), &run.widths, first, last).ok_or(unsupported(api, Usp10Case::TooWide))?;
+    let columns = chosen(&run.spans(), &run.widths, first..last).ok_or(unsupported(api, Usp10Case::TooWide))?;
     let Some((start, end)) = columns else {
         return Ok(None);
     };
-    let (left, top) = (i64::from(x), i64::from(y));
-    let mut area = Area { left: left.saturating_add(start), top, right: left.saturating_add(end), bottom: top.saturating_add(i64::from(run.height)) };
+    let [left, top, right, bottom] = Columns { origin: [x, y], height: run.height, columns: [start, end] }.edges();
+    let mut area = Area { left, top, right, bottom };
     if let Some(given) = given {
         (area.top, area.bottom) = (given.top, given.bottom);
         (area.left, area.right) = (area.left.max(given.left), area.right.min(given.right));

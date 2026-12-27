@@ -31,7 +31,7 @@ use super::super::retrieve::WM_NCHITTEST;
 use super::super::defproc::{WM_ERASEBKGND, WM_NCPAINT, WM_SHOWWINDOW, def_window_proc_a};
 use super::super::input::{WM_KEYUP, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::super::retrieve::WM_PAINT;
-use super::super::seq::{self, Done, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
+use super::super::seq::{self, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
 use super::super::wintext::{WM_GETTEXT, WM_GETTEXTLENGTH};
 use super::super::{Hwnd, Role};
 use super::uistate::WM_QUERYUISTATE;
@@ -272,7 +272,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, [message, wparam,
                 return if fits(ctx.dll(), hwnd)? { Ok(Reply::Return(0)) } else { Err(unmeasured()) };
             };
             let steps = super::edges::restyle_steps(ctx, hwnd, style)?;
-            run(ctx, steps, 0)
+            seq::answering(ctx, steps, 0)
         }
         WM_GETFONT => Ok(Reply::Return(list.font)),
         WM_SETFONT => {
@@ -298,28 +298,13 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, [message, wparam,
         WM_PAINT => draw::paint(ctx, hwnd),
         WM_NCDESTROY => {
             let steps = deletions(ctx.dll(), hwnd)?;
-            run(ctx, steps, 0)
+            seq::answering(ctx, steps, 0)
         }
         WM_GETTEXT | WM_GETTEXTLENGTH | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_UPDATEUISTATE | WM_QUERYUISTATE | WM_NCPAINT | WM_ERASEBKGND | WM_SHOWWINDOW | WM_IME_SETCONTEXT | WM_KEYUP | WM_NCHITTEST => {
             def_window_proc_a(ctx, (hwnd, MessageNumber(message), Wparam(wparam), Lparam(lparam)))
         }
         _ => Err(unmeasured()),
     }
-}
-
-/// 段 `steps` を送り、終われば `value` を返す。
-///
-/// # 契約
-/// - 拒む: [`seq::run`] の拒むもの
-/// - 後: 段の列を始める @test(sake::wizard wizlist_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始めた後で止まる
-///
-/// 篩型で絞らない: 答えはどの値でも (返すだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Vec<Step>, u32) -> Result<Reply, End>)]
-fn run(ctx: &mut Ctx<'_, '_, User>, steps: Vec<Step>, value: u32) -> Result<Reply, End> {
-    let thread = ctx.thread();
-    seq::run(ctx, thread, steps, Done::Value(value))
 }
 
 /// 答えの中身 `bytes` をゲストの番地 `to` に書いて `value` を返す。
@@ -370,7 +355,7 @@ fn add(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, text: u32) -> Result<Reply, End>
     };
     change(ctx.dll_mut(), hwnd, |items| items.entries.push(entry))?;
     let steps = vec![Step::Succeed, note::step(ctx.dll(), Note::Measure { list: hwnd, item: u32::from(index), data: text })?];
-    run(ctx, steps, u32::from(index))
+    seq::answering(ctx, steps, u32::from(index))
 }
 
 /// 項目を後ろから消すと親に知らせる段。
@@ -403,7 +388,7 @@ fn reset(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
         items.entries = Vec::new();
         items.selected = None;
     })?;
-    run(ctx, steps, 0)
+    seq::answering(ctx, steps, 0)
 }
 
 #[cfg(kani)]

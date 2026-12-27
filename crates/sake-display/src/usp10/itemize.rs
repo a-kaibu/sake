@@ -8,11 +8,11 @@ use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake_usp10_core::itemize::{CONTEXTUAL, CONTROL, Mode, Room, SUBSTITUTE, divided, mode_of, room_for};
+use sake_usp10_core::itemize::{CONTEXTUAL, CONTROL, Mode, Pieces, Room, SUBSTITUTE, divided, mode_of, room_for};
 use sake_usp10_core::kinds::breaks;
 
 use super::Usp10;
-use super::memory::{read_units, read_word, store_bytes, write_words};
+use super::memory::{read_unit, read_units, read_word, store_bytes, write_words};
 use super::script::{E_INVALIDARG, S_OK};
 use crate::usp10::cases::Usp10Case;
 
@@ -50,7 +50,7 @@ pub(super) fn settings(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, control:
         return Ok(None);
     }
     let control = read_word(ctx, api, control.get())?;
-    let state = read_units(ctx, api, state.get(), 1)?.first().copied().unwrap_or(0);
+    let state = read_unit(ctx, api, state.get())?;
     if control & !(CONTEXTUAL | 0xFFFF) != 0 || state & !SUBSTITUTE != 0 {
         return Err(unsupported(api, Usp10Case::OtherItemSettings));
     }
@@ -96,12 +96,12 @@ fn script_itemize(ctx: &mut Ctx<'_, '_, Usp10>, (text, units_count, room, contro
     };
     let Some(items) = divided(&units, mode) else { return Err(unsupported(API, Usp10Case::UnmeasuredCharacter)) };
     let count_items = u32::try_from(items.len()).map_err(|_| unsupported(API, Usp10Case::UnreadableArgs))?;
-    match room_for(count_items, count, room.cast_unsigned()) {
+    match room_for(Pieces { items: count_items, chars: count }, room.cast_unsigned()) {
         Room::Short => return Ok(Reply::Return(E_OUTOFMEMORY)),
         Room::Undecided => return Err(unsupported(API, Usp10Case::UndecidedItemRoom)),
         Room::Enough => {}
     }
-    let mut bytes = Vec::with_capacity(items.len().saturating_add(1).saturating_mul(8));
+    let mut bytes = Vec::new();
     for item in &items {
         let at = u32::try_from(item.at).map_err(|_| unsupported(API, Usp10Case::UnreadableArgs))?;
         bytes.extend(at.to_le_bytes());

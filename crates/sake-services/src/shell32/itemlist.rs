@@ -3,7 +3,7 @@
 //! Windows 実機 (guest/shfolder.golden・guest/shpaths.golden・guest/shlocs.golden) で測った:
 //! - ITEMIDLIST を求めると IMalloc で返せるブロックに置いて S_OK。最後のエラーはフォルダーごとの初めての問い合わせが 0、以後は
 //!   ERROR_NO_TOKEN で、CSIDL_FLAG_CREATE なら ERROR_ALREADY_EXISTS。二つの関数は同じ覚えを使う。道筋の関数の組
-//!   ([`super::folder::Lookups`]) も覚えさせる。知らない番号は出力を NULL にして E_INVALIDARG、最後のエラーは変えない。
+//!   ([`sake_shell32_core::folders::Lookups`]) も覚えさせる。知らない番号は出力を NULL にして E_INVALIDARG、最後のエラーは変えない。
 //! - SHGetPathFromIDList は道筋を書いて TRUE、最後のエラーを 0 にする。道筋の無い一覧 (ドライブ) は空の文字列を書いて FALSE。
 //!   NULL の ITEMIDLIST は入れ物の先頭を 0 にして FALSE、最後のエラーは変えない。
 //!
@@ -20,9 +20,10 @@ use sake::win::Reply;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::ctx::Ctx;
-use sake_shell32_core::itemlist::{Shown, append_item, encode, first_located, items, split_csidl};
+use sake_shell32_core::itemlist::{item_at, Shown, append_item, encode, first_located, items, split_csidl};
 use crate::shell32::{Shell32, needs};
-use crate::shell32::folder::{Asked, CREATE, DRIVES, Folder, UNKNOWN_NUMBERS};
+use crate::shell32::folder::{CREATE, DRIVES, UNKNOWN_NUMBERS};
+use sake_shell32_core::folders::{Asked, Folder};
 
 /// ITEMIDLIST の関数。
 pub static APIS: [Api; 5] = [
@@ -146,9 +147,10 @@ fn path_of(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, list: Va) -> Resul
         if size == 0 {
             return Ok(path);
         }
-        let body = abi::read_vec(ctx.process(), ctx.env(), at.wrapping_add(2), usize::from(size).saturating_sub(2)).or_unsupported(api, Shell32Case::UnreadableItemList)?;
+        let item = item_at(at.get(), size);
+        let body = abi::read_vec(ctx.process(), ctx.env(), Va::new(item.body), item.len).or_unsupported(api, Shell32Case::UnreadableItemList)?;
         append_item(&mut path, &body).ok_or(unsupported(api, Shell32Case::ForeignItemList))?;
-        at = at.wrapping_add(u32::from(size));
+        at = Va::new(item.next);
     }
     Err(unsupported(api, Shell32Case::ForeignItemList))
 }

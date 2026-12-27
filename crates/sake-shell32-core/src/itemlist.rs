@@ -6,6 +6,28 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
+/// ゲストのメモリの上の ITEMIDLIST の、番地 `at` にある長さ `size` の項目。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Item {
+    /// 中身の番地。
+    pub body: u32,
+    /// 中身のバイト数。
+    pub len: usize,
+    /// 次の項目の番地。
+    pub next: u32,
+}
+
+/// 番地 `at` の、長さの欄が `size` の項目の中身と次の項目。番地は CPU と同じく回る。
+///
+/// # 契約
+/// - 後: 中身は長さの欄の 2 バイト後で、次の項目は `size` バイト後 @test(sake::guests shpaths::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地と長さはどの値でも (足すだけ)
+#[must_use]
+pub fn item_at(at: u32, size: u16) -> Item {
+    Item { body: at.wrapping_add(2), len: usize::from(size).saturating_sub(2), next: at.wrapping_add(u32::from(size)) }
+}
+
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

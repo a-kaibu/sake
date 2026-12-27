@@ -432,6 +432,18 @@ pub struct Band {
 }
 
 impl Band {
+    /// 画素の先頭が番地 `bits` の DIB の中の、帯の先頭の番地。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットを越えれば `None`
+    /// - 後: `bits` に [`Band::offset`] を足した番地 @test(a_band_starts_at_its_offset)
+    ///
+    /// 篩型で絞らない: どの番地でも (越えれば None)
+    #[must_use]
+    pub const fn address(&self, bits: u32) -> Option<u32> {
+        bits.checked_add(self.offset)
+    }
+
     /// 帯の中の画素 (x, y) の位置 (y は画面の行)。帯の外なら `None`。
     fn at(self, x: u32, y: u32) -> Option<usize> {
         if !self.rect.contains(Point { x, y }) {

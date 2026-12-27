@@ -7,6 +7,7 @@ pub mod justify;
 pub mod kinds;
 pub mod level;
 pub mod place;
+pub mod places;
 pub mod position;
 pub mod shape;
 pub mod string;

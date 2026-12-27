@@ -307,6 +307,21 @@ impl Rect<i32> {
         Some(Rect { left, top, right: left.checked_add(i32::try_from(size.width).ok()?)?, bottom: top.checked_add(i32::try_from(size.height).ok()?)? })
     }
 
+    /// 角 `origin` を原点とした座標の長方形。
+    ///
+    /// # 契約
+    /// - 拒む: 左か上が `origin` より前か、32 ビットに収まらなければ `None`
+    /// - 後: 大きさは同じで、左上は `origin` からの差 @test(tests::a_relative_rect_keeps_its_size)
+    ///
+    /// 篩型で絞らない: どの値でも (収まらなければ None)
+    #[must_use]
+    pub fn relative_to(self, origin: Point<i32>) -> Option<Rect<u32>> {
+        let left = u32::try_from(self.left.checked_sub(origin.x)?).ok()?;
+        let top = u32::try_from(self.top.checked_sub(origin.y)?).ok()?;
+        let (width, height) = self.size();
+        Some(Rect { left, top, right: left.checked_add(width)?, bottom: top.checked_add(height)? })
+    }
+
     /// 平行に動かす (32 ビットで回る)。
     ///
     /// # 契約
