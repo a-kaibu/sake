@@ -1,5 +1,5 @@
 /*
- * kernel32 の lstrcpyW の縦断シナリオ:
+ * kernel32 の lstrcpyW と lstrcatW の縦断シナリオ:
  *
  * - 写す普通の使い方と空の文字列。
  * - NULL や読めない・書けないアドレス (例外を関数の中で捕まえて 0 を返すか)。
@@ -16,6 +16,7 @@ typedef WCHAR *LPWSTR;
 typedef const WCHAR *LPCWSTR;
 
 IMPORT LPWSTR WINAPI lstrcpyW(LPWSTR to, LPCWSTR from);
+IMPORT LPWSTR WINAPI lstrcatW(LPWSTR to, LPCWSTR from);
 
 #define MARK 1234u
 #define MEM_COMMIT 0x1000u
@@ -55,6 +56,75 @@ static void fill(void *at, DWORD count) {
     for (i = 0; i < count; i++) {
         ((unsigned char *)at)[i] = 'Z';
     }
+}
+
+/* lstrcatW の行。`even` と `odd` は確保したページの終わりから 4 バイトと 5 バイト手前。 */
+static void cat(char *even, char *odd) {
+    static const WCHAR tail[] = { 'c', 'd', 0x3053, 0 };
+    static const WCHAR two[] = { 'x', 'y', 0 };
+    WCHAR buf[16];
+    WCHAR *at = (WCHAR *)even;
+
+    fill(buf, sizeof buf);
+    buf[0] = 'a'; buf[1] = 'b'; buf[2] = 0;
+    SetLastError(MARK);
+    copied("cat.ok", lstrcatW(buf, tail), buf);
+    bytes("cat.ok", buf, 14);
+    fill(buf, sizeof buf);
+    buf[0] = 0;
+    SetLastError(MARK);
+    copied("cat.into_empty", lstrcatW(buf, two), buf);
+    bytes("cat.into_empty", buf, 8);
+    fill(buf, sizeof buf);
+    buf[0] = 'q'; buf[1] = 0;
+    SetLastError(MARK);
+    copied("cat.empty_from", lstrcatW(buf, empty), buf);
+    bytes("cat.empty_from", buf, 6);
+    SetLastError(MARK);
+    copied("cat.null_to", lstrcatW(NULL, one), NULL);
+    fill(buf, sizeof buf);
+    buf[0] = 'q'; buf[1] = 0;
+    SetLastError(MARK);
+    copied("cat.null_from", lstrcatW(buf, NULL), buf);
+    bytes("cat.null_from", buf, 6);
+    fill(buf, sizeof buf);
+    buf[0] = 'q'; buf[1] = 0;
+    SetLastError(MARK);
+    copied("cat.bad_from", lstrcatW(buf, (LPCWSTR)0x10), buf);
+    bytes("cat.bad_from", buf, 6);
+    SetLastError(MARK);
+    copied("cat.readonly", lstrcatW((LPWSTR)constant, one), constant);
+    bytes("cat.readonly", constant, 8);
+    at[0] = 'a'; at[1] = 0;
+    SetLastError(MARK);
+    copied("cat.edge", lstrcatW(at, six), at);
+    bytes("cat.edge", at, 4);
+    at[0] = 'a'; at[1] = 0;
+    SetLastError(MARK);
+    copied("cat.edge_fits", lstrcatW(at, empty), at);
+    bytes("cat.edge_fits", at, 4);
+    at[0] = 'a'; at[1] = 'b';
+    SetLastError(MARK);
+    copied("cat.edge_unterminated", lstrcatW(at, one), at);
+    bytes("cat.edge_unterminated", at, 4);
+    at[0] = 'a'; at[1] = 'b';
+    fill(buf, sizeof buf);
+    buf[0] = 'q'; buf[1] = 0;
+    SetLastError(MARK);
+    copied("cat.edge_from", lstrcatW(buf, at), buf);
+    bytes("cat.edge_from", buf, 10);
+    /* 書き先が 2 バイトに揃わない。 */
+    fill(odd, 5);
+    odd[0] = 'a'; odd[1] = 0; odd[2] = 0; odd[3] = 0;
+    SetLastError(MARK);
+    copied("cat.odd", lstrcatW((LPWSTR)odd, six), odd);
+    bytes("cat.odd", odd, 5);
+    odd[0] = 'a'; odd[1] = 0; odd[2] = 'b'; odd[3] = 0; odd[4] = 'c';
+    fill(buf, sizeof buf);
+    buf[0] = 'q'; buf[1] = 0;
+    SetLastError(MARK);
+    copied("cat.odd_from", lstrcatW(buf, (LPCWSTR)odd), buf);
+    bytes("cat.odd_from", buf, 10);
 }
 
 void entry(void) {
@@ -112,6 +182,7 @@ void entry(void) {
     SetLastError(MARK);
     copied("cpy.odd_from", lstrcpyW(buf, (LPCWSTR)odd), buf);
     bytes("cpy.odd_from", buf, 8);
+    cat(even, odd);
     put("lstrw: end\r\n");
     ExitProcess(42);
 }

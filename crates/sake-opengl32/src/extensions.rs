@@ -29,7 +29,7 @@ use super::{Opengl32, arrays, borrowed, buffers, multi, palette};
 pub static APIS: [Api; 2] = [api!(Opengl32, "wglGetDefaultProcAddress", wgl_get_default_proc_address), api!(Opengl32, "wglGetProcAddress", wgl_get_proc_address)];
 
 /// export しない入口: gdi32 が呼ぶ画素の形式の関数と、拡張の関数、[`MODERN`] からは 2.x の関数 (コアの名前と ARB の名前は同じ関数)。
-pub static ENTRIES: [Api; 167] = [
+pub static ENTRIES: [Api; 169] = [
     api!(Opengl32, "ChoosePixelFormat", borrowed::choose_pixel_format),
     api!(Opengl32, "DescribePixelFormat", borrowed::describe_pixel_format),
     api!(Opengl32, "GetPixelFormat", borrowed::get_pixel_format),
@@ -195,7 +195,9 @@ pub static ENTRIES: [Api; 167] = [
     api!(Opengl32, "glUniform4fv", uniforms::behind::<4>),
     api!(Opengl32, "glUniform1i", uniforms::integer),
     api!(Opengl32, "glUniform1iv", uniforms::integers_behind),
-    api!(Opengl32, "glUniformMatrix4fv", uniforms::matrix4),
+    api!(Opengl32, "glUniformMatrix2fv", uniforms::matrix::<2, 4>),
+    api!(Opengl32, "glUniformMatrix3fv", uniforms::matrix::<3, 9>),
+    api!(Opengl32, "glUniformMatrix4fv", uniforms::matrix::<4, 16>),
     api!(Opengl32, "glCompileShader", gl_compile_shader),
 ];
 
