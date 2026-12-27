@@ -15,23 +15,17 @@ const TAIL: u64 = 40;
 pub enum Beat {
     /// 知らせない。
     #[default]
-    #[save(1)]
     Still,
     /// 鳴っている。`seen` は知らせ終えた格子の境の数。
-    #[save(2)]
     Running {
         /// 境の数。
-        #[save(1)]
         seen: u64,
     },
     /// 止めた後、あと `left` 回の境まで知らせる。
-    #[save(3)]
     Trailing {
         /// 境の数。
-        #[save(1)]
         seen: u64,
         /// 残りの回数。
-        #[save(2)]
         left: u64,
     },
 }

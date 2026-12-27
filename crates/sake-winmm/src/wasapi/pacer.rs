@@ -35,16 +35,12 @@ const RETRIES: u32 = 64;
 #[derive(Debug, Save)]
 pub struct Pacer {
     /// クライアントの主なポインタ。手放した後は `None`。
-    #[save(1)]
     client: Option<u32>,
     /// アプリのイベント (参照を持つ)。
-    #[save(2)]
     event: ObjectId,
     /// スレッドを起こす印。
-    #[save(3)]
     wake: ObjectId,
     /// 知らせる時刻。
-    #[save(4)]
     beat: Beat,
 }
 
