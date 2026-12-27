@@ -6,7 +6,6 @@
 
 #define CALLBACK_THREAD 0x00020000u
 
-IMPORT BOOL WINAPI ResetEvent(HANDLE event);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
 IMPORT HANDLE WINAPI CreateMutexA(void *attributes, BOOL owned, LPCSTR name);
 
@@ -31,7 +30,7 @@ static void drain(const char *name) {
 }
 
 /* 開いて、区画を一つ鳴らし、閉じる。知らせは呼んだスレッドの列に届くものを読む。 */
-static __attribute__((unused)) void play(const char *name, DWORD callback, DWORD flags) {
+static void play(const char *name, DWORD callback, DWORD flags) {
     MMRESULT opened;
     put(name);
     put("\r\n");
@@ -77,14 +76,11 @@ static DWORD WINAPI later(void *unused) {
     return 0;
 }
 
-static __attribute__((unused)) void foreign(const char *name, int queued) {
+static void foreign(const char *name) {
     DWORD id = 0;
     HANDLE thread;
-    MSG msg;
     put(name);
     put("\r\n");
-    (void)queued;
-    (void)msg;
     other_count = 0;
     other_first = 0;
     ready = CreateEventA(NULL, FALSE, FALSE, NULL);
@@ -104,6 +100,20 @@ static __attribute__((unused)) void foreign(const char *name, int queued) {
     CloseHandle(thread);
     CloseHandle(ready);
     CloseHandle(go);
+}
+
+/* メッセージの関数を一度も呼んでいないスレッドが、自分の番号を渡して開く。 */
+static DWORD WINAPI fresh(void *unused) {
+    MSG msg;
+    (void)unused;
+    line("  open", waveOutOpen(&wave, 0xFFFFFFFFu, &format, GetCurrentThreadId(), 0, CALLBACK_THREAD));
+    other_count = 0;
+    while (other_count < 8 && PeekMessageA(&msg, 0, 0, 0, 1)) {
+        other_count++;
+    }
+    line("  count", other_count);
+    waveOutClose(wave);
+    return 0;
 }
 
 static volatile DWORD called;
@@ -161,27 +171,70 @@ static void typed(const char *name, DWORD kind, DWORD callback, HANDLE event) {
 }
 
 void entry(void) {
-    HWND window;
-    HANDLE event;
-    DWORD kind;
     MSG msg;
+    HWND window;
+    HANDLE mutex, closed, event, thread;
+    DWORD i, kind, id;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("waveopen: start\r\n");
+    foreign("thread.noqueue");
+    put("thread.fresh\r\n");
+    thread = CreateThread(NULL, 0, fresh, NULL, 0, &id);
+    WaitForSingleObject(thread, 3000);
+    CloseHandle(thread);
     PeekMessageA(&msg, 0, 0, 0, 0);
+    play("thread.self", GetCurrentThreadId(), CALLBACK_THREAD);
+    play("thread.zero", 0, CALLBACK_THREAD);
+    play("thread.bogus", 0x12345678u, CALLBACK_THREAD);
+    play("window.null", 0, CALLBACK_WINDOW);
+    play("window.bogus", 0x12345678u, CALLBACK_WINDOW);
+    play("event.null", 0, CALLBACK_EVENT);
+    play("event.bogus", 0x1234u, CALLBACK_EVENT);
+    mutex = CreateMutexA(NULL, FALSE, NULL);
+    play("event.mutex", (DWORD)mutex, CALLBACK_EVENT);
+    closed = CreateEventA(NULL, FALSE, FALSE, NULL);
+    CloseHandle(closed);
+    play("event.closed", (DWORD)closed, CALLBACK_EVENT);
+    play("function.null", 0, CALLBACK_FUNCTION);
     window = CreateWindowExA(0, "STATIC", "w", 0, 0, 0, 10, 10, 0, 0, 0, 0);
     line("window", window != 0);
     event = CreateEventA(NULL, TRUE, FALSE, NULL);
     for (kind = 0; kind < 8; kind++) {
         typed("function", kind, (DWORD)heard, 0);
         /* 手続きの知らせ方に番地でない値を渡すと、そこを呼んで落ちる。 */
-        if (kind != 3) {
+        if (kind == 3) {
+            continue;
+        }
+        /* 窓の知らせ方は IsWindow で見るので、番号の小さい値は他のプロセスの窓に当たることがある。 */
+        if (kind != 1) {
             typed("thread", kind, GetCurrentThreadId(), 0);
-            typed("window", kind, (DWORD)window, 0);
+        }
+        typed("window", kind, (DWORD)window, 0);
+        if (kind != 1) {
             typed("event", kind, (DWORD)event, event);
         }
     }
+    for (i = 1; i < 32; i++) {
+        if (i >= 16 && i <= 18) {
+            continue;
+        }
+        put("flags ");
+        put_hex(1u << i);
+        put("\r\n");
+        wave = 0;
+        line("  open", waveOutOpen(&wave, 0xFFFFFFFFu, &format, 0, 0, 1u << i));
+        line("  handle", wave != 0);
+        if (wave != 0) {
+            waveOutClose(wave);
+        }
+        line("  query", waveOutOpen(NULL, 0xFFFFFFFFu, &format, 0, 0, (1u << i) | 1));
+    }
     put("mapped\r\n");
+    wave = 0;
     line("  device0", waveOutOpen(&wave, 0, &format, 0, 0, 0x4u));
+    if (wave != 0) {
+        waveOutClose(wave);
+    }
     line("  device0.query", waveOutOpen(NULL, 0, &format, 0, 0, 0x5u));
     line("  device5", waveOutOpen(&wave, 5, &format, 0, 0, 0x4u));
     put("waveopen: end\r\n");
