@@ -8,28 +8,28 @@
 //! - 終端の IMMEndpoint と、クライアント・出力の面の IUnknown は、参照の数を分け合う別のポインタ。
 //! - 集まりは終端の、終端は開いた名前の項目の、出力の面はクライアントの参照を一つ持つ。
 
+mod objects;
+use self::objects::{thing, make, put, refuse, wanted, second, second_of};
+mod unknown;
+use self::unknown::{query_interface, add_ref, release};
 mod client;
 mod device;
 #[cfg(kani)]
 mod proofs;
 pub mod vtables;
 
-use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
-use sake::win::args::ComObject;
 use sake_ordered::BTreeMap;
 
 use sake_winmm_core::wasapi::stream::Stream;
 use super::Winmm;
 use sake::end::End;
-use sake::guest::Va;
 use sake::host::{Output, Sound, SoundStream};
-use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
-use sake::win::ole32::com::{Counted, IID_IUNKNOWN, Interface, S_OK, guid};
-use sake::win::{Env, Reply, state};
+use sake::win::ole32::com::{Counted, IID_IUNKNOWN, Interface, guid};
+use sake::win::{Env, state};
 
 /// E_POINTER。
 const E_POINTER: u32 = 0x8000_4003;
@@ -254,87 +254,6 @@ fn finish(stream: &mut Stream, env: &mut Env<'_>, client: u32) {
     env.outputs.push(Output::Sound(Sound::Close { stream: SoundStream(client) }));
 }
 
-/// `this` のオブジェクトの主なポインタと種類。
-///
-/// # 契約
-/// - 拒む: 音の終端のオブジェクトでないポインタなら `api` の `End`
-/// - 後: 主なポインタと種類 @test(sake::guests wasapidev::the_default_host_matches_windows)
-fn thing(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<(u32, Thing), End> {
-    let audio = &ctx.dll().audio;
-    let main = audio.seconds.get(&this).copied().absent(Absent::NotFound, this);
-    audio.things.counted_value(main).map(|thing| (main, thing)).ok_or(unsupported(api, WinmmCase::AudioNotObject))
-}
-
-/// 参照 1 の新しいオブジェクト。
-///
-/// # 契約
-/// - 拒む: 区画を作れなければ `End`
-/// - 後: 新しい区画のポインタ @test(sake::guests wasapidev::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, Thing) -> Result<u32, End>)]
-fn make(ctx: &mut Ctx<'_, '_, Winmm>, thing: Thing) -> Result<u32, End> {
-    let addr = ctx.com_object(thing.interface())?;
-    ctx.dll_mut().audio.things.counted_insert(addr, thing);
-    Ok(addr)
-}
-
-/// `api` の出力先 `out` へ `bytes` を書く。
-///
-/// # 契約
-/// - 拒む: 書けなければ `End` (Windows で測っていない)
-/// - 後: `out` へ `bytes` を書いた @test(sake::guests wasapidev::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, &[u8]) -> Result<(), End>)]
-fn put(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, out: u32, bytes: &[u8]) -> Result<(), End> {
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), bytes).or_unsupported(api, WinmmCase::UnwritableAudioOut)
-}
-
-/// ポインタの出力先 `out` へ NULL を書いて、失敗 `answer` を答える。
-///
-/// # 契約
-/// - 拒む: 書けなければ `End`
-/// - 後: `out` は NULL で、答えは `answer` @test(sake::guests wasapidev::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, u32) -> Result<Reply, End>)]
-fn refuse(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, out: u32, answer: u32) -> Result<Reply, End> {
-    put(ctx, api, out, &0u32.to_le_bytes())?;
-    Ok(Reply::Return(answer))
-}
-
-/// ゲストのメモリの GUID の 16 バイト。
-///
-/// # 契約
-/// - 拒む: 読めない番地は `End`
-/// - 後: `addr` からの 16 バイト @test(sake::guests wasapidev::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32) -> Result<Wanted, End>)]
-fn wanted(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, addr: u32) -> Result<Wanted, End> {
-    let mut iid = [0u8; 16];
-    abi::read_into(ctx.process(), ctx.env(), Va::new(addr), &mut iid).or_unsupported(api, WinmmCase::UnreadableAudioArgument)?;
-    Wanted::of(&iid).ok_or(unsupported(api, WinmmCase::AudioInterface))
-}
-
-/// `main` のオブジェクト `thing` の、もう一つのポインタ (無ければ作る)。
-///
-/// # 契約
-/// - 拒む: 区画を作れなければ `End`
-/// - 後: オブジェクトが生きている間は同じポインタ @test(sake::guests wasapiface::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, Thing) -> Result<u32, End>)]
-fn second(ctx: &mut Ctx<'_, '_, Winmm>, main: u32, thing: Thing) -> Result<u32, End> {
-    if let Some(second) = second_of(&ctx.dll().audio.seconds, main) {
-        return Ok(second);
-    }
-    let second = ctx.com_object(thing.second_interface())?;
-    ctx.dll_mut().audio.seconds.insert(second, main);
-    Ok(second)
-}
-
-/// 主なポインタ `main` の、もう一つのポインタ。
-///
-/// # 契約
-/// - 拒む: 作っていなければ `None`
-/// - 後: 作ったポインタ @test(sake::guests wasapiface::the_default_host_matches_windows)
-fn second_of(seconds: &BTreeMap<u32, u32>, main: u32) -> Option<u32> {
-    seconds.iter().find(|(_, held)| **held == main).map(|(second, _)| *second)
-}
-
 /// 終端を列挙する物の `iid` のポインタを引く (CoCreateInstance の作り手)。
 ///
 /// # 契約
@@ -354,87 +273,4 @@ pub(crate) fn activate(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, iid: [u8
     let enumerator = ctx.dll().audio.enumerator.ok_or(state("作ったばかりの装置の列挙の物が無い"))?;
     ctx.dll_mut().audio.things.counted_add(enumerator)?;
     Ok(Some(enumerator))
-}
-
-/// IUnknown::QueryInterface。
-///
-/// # 契約
-/// - 拒む: 音の終端のオブジェクトでないポインタ、読めないか測っていない IID、書けない出力先なら `End`
-/// - 後: 答える IID なら [`Thing::face`] のポインタを書いて参照を増やし S_OK。答えなければ NULL を書いて E_NOINTERFACE。最後のエラーは変えない @test(sake::guests wasapidev::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-fn query_interface(ctx: &mut Ctx<'_, '_, Winmm>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IMMDeviceEnumerator::QueryInterface";
-    let (main, thing) = thing(ctx, API, this.0)?;
-    let wanted = wanted(ctx, API, iid.get())?;
-    let found = match thing.face(wanted) {
-        Face::Main => main,
-        Face::Second => second(ctx, main, thing)?,
-        Face::Refused => return refuse(ctx, API, out.get(), E_NOINTERFACE),
-    };
-    ctx.dll_mut().audio.things.counted_add(main)?;
-    put(ctx, API, out.get(), &found.to_le_bytes())?;
-    Ok(Reply::Return(S_OK))
-}
-
-/// IUnknown::AddRef。
-///
-/// # 契約
-/// - 拒む: 音の終端のオブジェクトでないポインタなら `End`
-/// - 後: 参照を一つ増やし、増やした後の数。最後のエラーは変えない @test(sake::guests wasapidev::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject,)) -> Result<Reply, End>)]
-fn add_ref(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let (main, _) = thing(ctx, "IMMDeviceEnumerator::AddRef", this.0)?;
-    Ok(Reply::Return(ctx.dll_mut().audio.things.counted_add(main)?))
-}
-
-/// IUnknown::Release。
-///
-/// # 契約
-/// - 拒む: 音の終端のオブジェクトでないポインタなら `End`
-/// - 後: 参照を一つ減らして残りの数。0 になれば消し、持っていた参照も減らす。最後のエラーは変えない @test(sake::guests wasapidev::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject,)) -> Result<Reply, End>)]
-fn release(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let (main, _) = thing(ctx, "IMMDeviceEnumerator::Release", this.0)?;
-    let (refs, removed) = ctx.dll_mut().audio.things.counted_release(main)?;
-    let mut gone: Vec<(u32, Thing)> = removed.map(|thing| (main, thing)).into_iter().collect();
-    while let Some((addr, thing)) = gone.pop() {
-        forget(ctx, addr, thing)?;
-        for held in thing.holds().into_iter().flatten() {
-            gone.extend(ctx.dll_mut().audio.things.counted_release(held)?.1.map(|thing| (held, thing)));
-        }
-    }
-    Ok(Reply::Return(refs))
-}
-
-/// 参照の無くなったオブジェクト `thing` の、流れともう一つのポインタと区画を片付ける。
-///
-/// # 契約
-/// - 前: `main` は表から外したばかりのオブジェクトの主なポインタ @caller
-/// - 拒む: 区画を空けられなければ `End`
-/// - 後: 区画が空きに戻る。クライアントなら流れを閉じ、出力の面ならクライアントがそれを忘れる @test(sake::guests wasapirender::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, Thing) -> Result<(), End>)]
-fn forget(ctx: &mut Ctx<'_, '_, Winmm>, main: u32, thing: Thing) -> Result<(), End> {
-    let (winmm, _, env) = ctx.parts();
-    let audio = &mut winmm.audio;
-    let mut lent = None;
-    match thing {
-        Thing::Enumerator => audio.enumerator = None,
-        Thing::Render(client) => audio.streams.get_mut(&client).ok_or(state("出力の面のクライアントの流れが無い"))?.render = None,
-        Thing::Client => {
-            if let Some(mut stream) = audio.streams.remove(&main) {
-                finish(&mut stream, env, main);
-                lent = Some(Va::new(stream.base));
-            }
-        }
-        Thing::Collection(_) | Thing::Device(_) | Thing::Store => {}
-    }
-    let second = second_of(&audio.seconds, main);
-    if let Some(second) = second {
-        audio.seconds.remove(&second);
-        ctx.free_com_object(second)?;
-    }
-    if let Some(base) = lent {
-        ctx.free_pages(base)?;
-    }
-    ctx.free_com_object(main)
 }

@@ -35,8 +35,8 @@ mod memory;
 #[cfg(kani)]
 mod proofs;
 
-use memory::{remember, remembered, shown_unchanged};
-pub(super) use memory::{held, held_across, hold};
+use memory::{remember, shown_unchanged};
+pub(super) use memory::{held, hold, remembered};
 
 use super::frame::{WS_HSCROLL, WS_VSCROLL};
 pub use sake_user32_core::scroll::Scroll;
@@ -320,15 +320,14 @@ fn set_scroll_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, pos, _): (Hwnd, Scrol
     const API: &str = "SetScrollPos";
     let Some(side) = Side::of(bar.0) else { return Err(unsupported(API, User32Case::ScrollOtherBar)) };
     let Some((scroll, style)) = placing(ctx, API, hwnd)? else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0)) };
-    if style & WS_CHILD != 0 {
-        return Err(unsupported(API, User32Case::ScrollOtherWindow));
-    }
     if scroll.memory == Memory::Absent {
         return ctx.fail(WinError::NO_SCROLLBARS, 0);
     }
     let old = scroll.memory.shown().absent(Absent::Unset, Ranges::DEFAULT).get(side);
     let range = (Range { pos: pos.0.cast_signed(), ..old }).fitted().ok_or(sake::win::state("覚えた範囲が収まらない"))?;
     let settled = scroll.settle(How::Position, side, range, style).map_err(|case| unsupported(API, refused(case)))?;
+    // 子には題名の欄が無いので描き直さない (guest/childframe.golden)。
+    let settled = if style & WS_CHILD != 0 { Settled { draws: 0, ..settled } } else { settled };
     put(ctx, API, hwnd, &settled, false, Done::Value(old.pos.cast_unsigned()))
 }
 

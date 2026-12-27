@@ -104,6 +104,12 @@ impl Screen {
     pub fn press(&mut self, serial: u32) -> Result<Pressed, Refused> {
         let found = self.views.keys().copied().find(|at| self.views.get(at).is_some_and(|view| view.serial == serial));
         let at = found.ok_or(Refused::NotPressable)?;
+        if self.behind_sheet(at) {
+            return Err(Refused::BehindSheet);
+        }
+        if let Some((window, code)) = self.answering(at) {
+            return Ok(Pressed::Answer { window, code });
+        }
         match self.click(at) {
             Click::Sends(sends) => return Ok(Pressed::from_sends(sends, self.wiring(at), at)),
             Click::Mixed => return Err(Refused::Mixed),
@@ -158,6 +164,9 @@ impl Screen {
     pub fn put(&mut self, serial: u32, units: &[u16]) -> Result<Pressed, Refused> {
         let found = self.views.keys().copied().find(|at| self.views.get(at).is_some_and(|view| view.serial == serial));
         let at = found.ok_or(Refused::NotEditable)?;
+        if self.behind_sheet(at) {
+            return Err(Refused::BehindSheet);
+        }
         let view = self.views.get_mut(&at).ok_or(Refused::NotEditable)?;
         match &mut view.kind {
             Kind::Field { value, caret, style: Style { editable: true, .. }, .. } => {
@@ -182,6 +191,9 @@ impl Screen {
     /// - 拒む: 入力先が無ければ `NoFocus`、打った文字の入る所が分からなければ `Caret`
     /// - 後: 中身の後ろに足す @test(sake-mac-core appkit::views::tests::typing_goes_to_the_only_field)
     pub fn type_text(&mut self, units: &[u16]) -> Result<(), Refused> {
+        if self.focus.is_some_and(|focus| self.behind_sheet(focus)) {
+            return Err(Refused::BehindSheet);
+        }
         let view = self.focus.and_then(|at| self.views.get_mut(&at)).ok_or(Refused::NoFocus)?;
         match &mut view.kind {
             Kind::Field { value, caret: Caret::End, .. } => {

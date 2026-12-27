@@ -1,6 +1,10 @@
 //! 終端の列挙 (IMMDeviceEnumerator)・集まり (IMMDeviceCollection)・終端 (IMMDevice・IMMEndpoint)・名前の項目 (IPropertyStore)。
 
-use sake::win::args::{AccessMask, ComObject, Flags, Index, ValueType};
+mod collections;
+pub(super) use self::collections::{get_count, item};
+mod properties;
+pub(super) use self::properties::{open_property_store, get_id, get_state, get_data_flow, get_value};
+use sake::win::args::{ComObject, Flags, ValueType};
 use super::{E_INVALIDARG, E_NOINTERFACE, E_POINTER, Thing, Wanted, make, put, refuse, thing, wanted};
 use sake::end::End;
 use sake::guest::Va;
@@ -12,7 +16,7 @@ use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::ole32::com::{S_OK, guid};
-use crate::{Winmm, needs};
+use crate::Winmm;
 
 /// ERROR_NOT_FOUND の HRESULT (その向きの終端か、その番号の終端が無い)。
 const E_NOTFOUND: u32 = 0x8007_0490;
@@ -226,56 +230,6 @@ pub(super) fn get_device(ctx: &mut Ctx<'_, '_, Winmm>, (this, id, out): (ComObje
     }
 }
 
-/// 終端の集まり `this` の終端。
-///
-/// # 契約
-/// - 拒む: 集まりでなければ `api` の `End`
-/// - 後: 集まりの持つ終端 @test(sake::guests wasapidev::the_default_host_matches_windows)
-fn collection(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<Option<u32>, End> {
-    match thing(ctx, api, this)? {
-        (_, Thing::Collection(device)) => Ok(device),
-        _ => Err(unsupported(api, WinmmCase::AudioNotObject)),
-    }
-}
-
-/// IMMDeviceCollection::GetCount。
-///
-/// # 契約
-/// - 拒む: 集まりでないポインタ、書けない出力先なら `End`
-/// - 後: 出力先が NULL なら E_POINTER。他は終端の数を書いて S_OK @test(sake::guests wasapidev::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_count(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IMMDeviceCollection::GetCount";
-    let count = u32::from(collection(ctx, API, this.0)?.is_some());
-    if out.get() == 0 {
-        return Ok(Reply::Return(E_POINTER));
-    }
-    put(ctx, API, out.get(), &count.to_le_bytes())?;
-    Ok(Reply::Return(S_OK))
-}
-
-/// IMMDeviceCollection::Item。
-///
-/// # 契約
-/// - 拒む: 集まりでないポインタ、書けない出力先なら `End`
-/// - 後: 出力先が NULL なら E_POINTER。番号が数以上なら NULL を書いて E_INVALIDARG。他は集まりの持つ終端を書いて参照を増やし S_OK @test(sake::guests wasapidev::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Index, Va)) -> Result<Reply, End>)]
-pub(super) fn item(ctx: &mut Ctx<'_, '_, Winmm>, (this, number, out): (ComObject, Index, Va)) -> Result<Reply, End> {
-    const API: &str = "IMMDeviceCollection::Item";
-    let held = collection(ctx, API, this.0)?;
-    if out.get() == 0 {
-        return Ok(Reply::Return(E_POINTER));
-    }
-    match held {
-        Some(device) if number.0 == 0 => {
-            ctx.dll_mut().audio.things.counted_add(device)?;
-            put(ctx, API, out.get(), &device.to_le_bytes())?;
-            Ok(Reply::Return(S_OK))
-        }
-        _ => refuse(ctx, API, out.get(), E_INVALIDARG),
-    }
-}
-
 /// 終端 `this` の主なポインタと、使い方ごとに開いた名前の項目。
 ///
 /// # 契約
@@ -316,147 +270,8 @@ pub(super) fn activate(ctx: &mut Ctx<'_, '_, Winmm>, (this, iid, context, parame
     Ok(Reply::Return(S_OK))
 }
 
-/// IMMDevice::OpenPropertyStore。
-///
-/// # 契約
-/// - 拒む: 終端でないポインタ、書けない出力先なら `End`
-/// - 後: 出力先が NULL なら E_POINTER。使い方が 3 以上なら NULL を書いて E_INVALIDARG。他は、終端が使い方ごとに一つずつ持ち続ける名前の項目を書いて参照を増やし S_OK @test(sake::guests wasapidev::the_default_host_matches_windows) @test(sake::guests wasapiface::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, AccessMask, Va)) -> Result<Reply, End>)]
-pub(super) fn open_property_store(ctx: &mut Ctx<'_, '_, Winmm>, (this, access, out): (ComObject, AccessMask, Va)) -> Result<Reply, End> {
-    const API: &str = "IMMDevice::OpenPropertyStore";
-    let (main, mut held) = device(ctx, API, this.0)?;
-    if out.get() == 0 {
-        return Ok(Reply::Return(E_POINTER));
-    }
-    let Some(kept) = usize::try_from(access.0).ok().and_then(|access| held.get_mut(access)) else {
-        return refuse(ctx, API, out.get(), E_INVALIDARG);
-    };
-    let known = *kept;
-    let store = if let Some(store) = known { store } else { make(ctx, Thing::Store)? };
-    if known.is_none() {
-        *kept = Some(store);
-        ctx.dll_mut().audio.things.counted_put(main, Thing::Device(held))?;
-    }
-    ctx.dll_mut().audio.things.counted_add(store)?;
-    put(ctx, API, out.get(), &store.to_le_bytes())?;
-    Ok(Reply::Return(S_OK))
-}
-
-/// `text` の、CoTaskMemAlloc の新しい UTF-16 の文字列。
-///
-/// # 契約
-/// - 拒む: ヒープから取れなければ `End`
-/// - 後: 終わりの 0 の付いた文字列の番地 @test(sake::guests wasapidev::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, &str) -> Result<u32, End>)]
-fn string(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, text: &str) -> Result<u32, End> {
-    let bytes: Vec<u8> = text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
-    needs::task_block(ctx, api, &bytes)
-}
-
-/// IMMDevice::GetId。
-///
-/// # 契約
-/// - 拒む: 終端でないポインタ、書けない出力先なら `End`
-/// - 後: 出力先が NULL なら E_POINTER。他は番号の新しい文字列を書いて S_OK @test(sake::guests wasapidev::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_id(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IMMDevice::GetId";
-    device(ctx, API, this.0)?;
-    if out.get() == 0 {
-        return Ok(Reply::Return(E_POINTER));
-    }
-    let text = string(ctx, API, ID)?;
-    put(ctx, API, out.get(), &text.to_le_bytes())?;
-    Ok(Reply::Return(S_OK))
-}
-
-/// IMMDevice::GetState。
-///
-/// # 契約
-/// - 拒む: 終端でないポインタ、書けない出力先なら `End`
-/// - 後: 出力先が NULL なら E_POINTER。他は DEVICE_STATE_ACTIVE を書いて S_OK @test(sake::guests wasapidev::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_state(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    told(ctx, "IMMDevice::GetState", (this, out), ACTIVE)
-}
-
-/// IMMEndpoint::GetDataFlow。
-///
-/// # 契約
-/// - 拒む: 終端でないポインタ、書けない出力先なら `End`
-/// - 後: 出力先が NULL なら E_POINTER。他は eRender を書いて S_OK @test(sake::guests wasapidev::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_data_flow(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    told(ctx, "IMMEndpoint::GetDataFlow", (this, out), RENDER)
-}
-
-/// 終端 `this` の変わらない語 `word` を `out` へ書く。
-///
-/// # 契約
-/// - 拒む: 終端でないポインタ、書けない出力先なら `End`
-/// - 後: 出力先が NULL なら E_POINTER。他は `word` を書いて S_OK @test(sake::guests wasapidev::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, (ComObject, Va), u32) -> Result<Reply, End>)]
-fn told(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, (this, out): (ComObject, Va), word: u32) -> Result<Reply, End> {
-    device(ctx, api, this.0)?;
-    if out.get() == 0 {
-        return Ok(Reply::Return(E_POINTER));
-    }
-    put(ctx, api, out.get(), &word.to_le_bytes())?;
-    Ok(Reply::Return(S_OK))
-}
-
-/// IPropertyStore::GetValue。
-///
-/// # 契約
-/// - 拒む: 名前の項目でないポインタ、読めないか測っていない項目 ([`Property::of`])、書けない出力先なら `End`
-/// - 後: 名前の新しい文字列を VT_LPWSTR の PROPVARIANT に書いて (他の欄は 0) S_OK。最後のエラーは [`Property::error`] @test(sake::guests wasapidev::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_value(ctx: &mut Ctx<'_, '_, Winmm>, (this, key, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IPropertyStore::GetValue";
-    if !matches!(thing(ctx, API, this.0)?, (_, Thing::Store)) {
-        return Err(unsupported(API, WinmmCase::AudioNotObject));
-    }
-    let mut set = [0u8; 16];
-    let mut number = [0u8; 4];
-    for (at, bytes) in [(key, &mut set[..]), (key.wrapping_add(16), &mut number[..])] {
-        abi::read_into(ctx.process(), ctx.env(), at, bytes).or_unsupported(API, WinmmCase::UnreadableAudioArgument)?;
-    }
-    let property = Property::of(&set, u32::from_le_bytes(number)).ok_or(unsupported(API, WinmmCase::AudioProperty))?;
-    let text = string(ctx, API, property.text())?;
-    let value: Vec<u8> = [VT_LPWSTR, 0, text, 0].into_iter().flat_map(u32::to_le_bytes).collect();
-    put(ctx, API, out.get(), &value)?;
-    if let Some(error) = property.error() {
-        ctx.set_last_error(error)?;
-    }
-    Ok(Reply::Return(S_OK))
-}
-
 #[cfg(kani)]
 mod proofs;
 
 #[cfg(test)]
-mod tests {
-    use super::{E_INVALIDARG, E_NOTFOUND, ID, Property, named};
-    use crate::cases::WinmmCase;
-
-    fn units(text: &str) -> Vec<u16> {
-        text.encode_utf16().collect()
-    }
-
-    /// 番号の文字列は、自分のものだけが終端を指す。
-    #[test]
-    fn only_the_own_id_names_an_endpoint() {
-        assert_eq!(named(&units(ID), true), Ok(0));
-        assert_eq!(named(&units(ID), false), Ok(E_NOTFOUND));
-        assert_eq!(named(&units(&ID.replace("73616b65", "73616b66")), true), Ok(E_NOTFOUND));
-        assert_eq!(named(&units("nobody"), true), Ok(E_INVALIDARG));
-        assert_eq!(named(&units("{0.0.0}"), true), Err(WinmmCase::AudioEndpointName));
-        assert_eq!(ID.len(), 0x37);
-    }
-
-    /// 全体の名前は、終端の説明の後に括弧の中の装置の名前。
-    #[test]
-    fn the_full_name_joins_the_description_and_the_adapter() {
-        assert_eq!(Property::FullName.text(), format!("{} ({})", Property::Description.text(), Property::Adapter.text()));
-    }
-}
+mod tests;

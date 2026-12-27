@@ -28,7 +28,7 @@ pub(super) const fn shown_unchanged(before: u32, after: u32) -> bool {
 /// # 契約
 /// - 後: 範囲を置いていなければ既定の覚え @test(sake::guests scrollbars::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&Window) -> Scroll)]
-pub(super) fn remembered(window: &Window) -> Scroll {
+pub(crate) fn remembered(window: &Window) -> Scroll {
     window.scroll.as_deref().copied().absent_default(Absent::Unset)
 }
 
@@ -61,20 +61,6 @@ pub(crate) fn hold(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, vertical: Extent, ho
 pub(crate) fn held(window: &Window) -> Option<Extent> {
     let Memory::Held(ranges) = remembered(window).memory else { return None };
     match ranges.vertical {
-        Range { min: 0, max, page, pos: 0 } => u32::try_from(max).ok().map(|max| Extent { max, page }),
-        Range { .. } => None,
-    }
-}
-
-/// `window` の横の棒の範囲。
-///
-/// # 契約
-/// - 拒む: 範囲が無いか、最小か位置が 0 でなければ `None`
-/// - 後: その範囲 @test(sake::guests childframe::the_default_host_matches_windows)
-#[must_use]
-pub(crate) fn held_across(window: &Window) -> Option<Extent> {
-    let Memory::Held(ranges) = remembered(window).memory else { return None };
-    match ranges.horizontal {
         Range { min: 0, max, page, pos: 0 } => u32::try_from(max).ok().map(|max| Extent { max, page }),
         Range { .. } => None,
     }
