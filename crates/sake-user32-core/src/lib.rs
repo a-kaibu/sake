@@ -11,6 +11,7 @@ pub mod bar;
 pub mod batch;
 pub mod cascade;
 pub mod changes;
+pub mod classscope;
 pub mod clipboard;
 pub mod color;
 #[cfg(test)]

@@ -28,10 +28,12 @@ pub fn class_key(mut name: Vec<u8>) -> Vec<u8> {
 }
 use sake::win::{Reply, access_violation};
 
-/// CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_CLASSDC・CS_SAVEBITS・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW。二つのバイトの境に
+/// CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_CLASSDC・CS_SAVEBITS・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW・CS_GLOBALCLASS。二つのバイトの境に
 /// 揃える様式は、Windows 実機 (guest/bytealign.golden) でポップアップと題名の欄のあるウィンドウの長方形を変えない。CS_SAVEBITS は、
 /// Windows 実機 (guest/savebits.golden) で作る間と壊す間のメッセージと長方形を変えない。
-const CS_KNOWN: u32 = STYLES_WITHOUT_DC | super::paint::CS_OWNDC | super::paint::CS_CLASSDC;
+const CS_KNOWN: u32 = STYLES_WITHOUT_DC | super::paint::CS_OWNDC | super::paint::CS_CLASSDC | CS_GLOBALCLASS;
+/// CS_GLOBALCLASS。どのモジュールからも引けるクラス (guest/globalclass.golden)。登録した後に SetClassLong で替える値は測っていない。
+const CS_GLOBALCLASS: u32 = 0x4000;
 /// [`CS_KNOWN`] から DC の持ち方を決める CS_OWNDC・CS_CLASSDC を除いた様式。登録した後も SetClassLong で替えられる (guest/classlong.golden)。
 pub(super) const STYLES_WITHOUT_DC: u32 = 0x0001 | 0x0002 | 0x0008 | CS_SAVEBITS | CS_BYTEALIGNCLIENT | CS_BYTEALIGNWINDOW;
 /// CS_SAVEBITS。
@@ -258,12 +260,12 @@ pub(super) fn register_class_ex_w(ctx: &mut Ctx<'_, '_, User>, (wc,): (Va,)) -> 
 
 /// # 契約
 /// - 前: class は同じ実行ファイルが登録した、通常の W のクラス。name は照会した名前のポインタ
-/// - 後: i386 の WNDCLASSEXW の 12 語。元の W の手続きと所有者、クラスの追加のバイト数 `extra`、照会した名前を返し、メニュー・小アイコンは 0 @test(sake::classexw measured_registration_rows_match_windows)
+/// - 後: i386 の WNDCLASSEXW の 12 語。元の W の手続きと問うたモジュール `asking`、クラスの追加のバイト数 `extra`、照会した名前を返し、メニュー・小アイコンは 0 @test(sake::classexw measured_registration_rows_match_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-const fn wide_info(class: &Class, extra: u32, name: u32) -> [u32; 12] {
+const fn wide_info(class: &Class, asking: Hinstance, extra: u32, name: u32) -> [u32; 12] {
     [
-        WNDCLASSEX_LEN, class.style, class.proc_addr, extra, class.window_extra, class.instance,
+        WNDCLASSEX_LEN, class.style, class.proc_addr, extra, class.window_extra, asking.0,
         class.icons.big, class.cursor, class.background, 0, name, 0,
     ]
 }
@@ -301,7 +303,7 @@ fn wide_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, instance: Hinstanc
     let atom = ctx.dll().find_class(&key, instance.0).ok_or(unsupported(api, User32Case::OtherClassForm))?;
     let class = ctx.dll().local.classes.get(&atom).filter(|class| wide_info_measured(class))
         .ok_or(unsupported(api, User32Case::OtherClassForm))?;
-    Ok(Ok((atom, wide_info(class, ctx.dll().local.class_extra(atom), class_name.get()))))
+    Ok(Ok((atom, wide_info(class, instance, ctx.dll().local.class_extra(atom), class_name.get()))))
 }
 
 /// # 契約
@@ -369,7 +371,8 @@ fn install(user: &mut User, api: &'static str, mut class: Class) -> Result<Optio
     if user.messages.contains_key(&*class.key) {
         return Err(unsupported(api, User32Case::NameOfRegisteredMessage));
     }
-    if user.find_class(&class.key, class.instance).is_some() {
+    let new = class.registration();
+    if user.local.classes.values().any(|old| *old.key == *class.key && old.registration().blocks(new)) {
         return Ok(None);
     }
     let atom = user.take_atom().ok_or(End::Limit(kome::Resource::HostMemory))?;
@@ -510,8 +513,21 @@ impl super::Local {
     }
 }
 
+impl Class {
+    /// 名前の見える範囲を決める登録。互換層のシステムのクラス (モジュールが 0) は全体の登録にしない。
+    const fn registration(&self) -> sake_user32_core::classscope::Registration {
+        sake_user32_core::classscope::Registration { instance: self.instance, global: self.instance != 0 && self.style & CS_GLOBALCLASS != 0 }
+    }
+}
+
 impl User {
-    /// 名前とモジュールでクラスを探す。
+    /// アトム `atom` のクラスがモジュール `instance` から引けるならそのアトム (全体のクラスはどのモジュールからも。guest/globalclass.golden)。
+    #[must_use]
+    pub fn atom_class(&self, atom: u16, instance: u32) -> Option<u16> {
+        self.local.classes.get(&atom).filter(|class| class.registration().rank(instance).is_some()).map(|class| class.atom)
+    }
+
+    /// 名前とモジュールでクラスを探す。そのモジュールの全体でないクラスが先で、無ければ全体のクラス (guest/globalclass.golden)。
     ///
     /// # 契約
     /// - 拒む: その名前とモジュールのクラスが無ければ `None`
@@ -520,7 +536,8 @@ impl User {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     pub fn find_class(&self, key: &[u8], instance: u32) -> Option<u16> {
-        self.local.classes.values().find(|class| *class.key == *key && class.instance == instance).map(|class| class.atom)
+        let named = self.local.classes.values().filter(|class| *class.key == *key);
+        sake_user32_core::classscope::found(named.map(|class| (class.registration(), class.atom)), instance)
     }
 }
 

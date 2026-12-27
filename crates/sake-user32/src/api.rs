@@ -216,7 +216,7 @@ fn unregister_class_w(ctx: &mut Ctx<'_, '_, User>, args: (Va, Hinstance)) -> Res
 fn unregister_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (asked, instance): (Va, Hinstance)) -> Result<Reply, End> {
     let (found, missing) = match class_name(ctx, api, encoding, asked.get())? {
         Ok(Ok(text)) => (ctx.dll().find_class(&class_key(text), instance.0), WinError::CLASS_DOES_NOT_EXIST),
-        Ok(Err(atom)) => (ctx.dll().local.classes.get(&atom).filter(|class| class.instance == instance.0).map(|class| class.atom), WinError::INVALID_HANDLE),
+        Ok(Err(atom)) => (ctx.dll().atom_class(atom, instance.0), WinError::INVALID_HANDLE),
         Err(reply) => return Ok(reply),
     };
     let Some(atom) = found else { return ctx.fail(missing, FALSE) };
@@ -266,7 +266,7 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hi
     let found = match &asked {
         Ok(key) => ctx.dll().find_class(key, instance),
         Err(_) if instance == 0 => return Err(unsupported(API, User32Case::NullModuleSystemClass)),
-        Err(atom) => ctx.dll().local.classes.get(atom).filter(|class| class.instance == instance).map(|class| class.atom),
+        Err(atom) => ctx.dll().atom_class(*atom, instance),
     };
     let guest = found.and_then(|atom| ctx.dll().local.classes.get(&atom)).filter(|class| class.instance != 0);
     let (fields, atom) = match (guest, asked) {
@@ -278,7 +278,7 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hi
             if class.menu_name.is_some() {
                 return Err(unsupported(API, User32Case::ClassMenuNameInfo));
             }
-            ([class.style, class.proc_addr, ctx.dll().local.class_extra(class.atom), class.window_extra, class.instance, class.icons.big, class.cursor, class.background, 0, class_name], class.atom)
+            ([class.style, class.proc_addr, ctx.dll().local.class_extra(class.atom), class.window_extra, instance, class.icons.big, class.cursor, class.background, 0, class_name], class.atom)
         }
         (None, Err(_)) => return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, 0),
         (None, Ok(key)) => {
