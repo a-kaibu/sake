@@ -1,0 +1,122 @@
+/*
+ * ウィンドウの視覚スタイルの指定 (uxtheme の SetWindowTheme、Notepad++)。
+ *
+ * 各呼び出しは、呼び出しの中でウィンドウの手続きに届いたメッセージ (番号、wParam、lParam)、答え、最後のエラーを書き、
+ * 指定の後に "Button" のテーマが開けるかを見る。
+ */
+#include "answer.h"
+
+typedef unsigned short WCHAR;
+typedef void *HWND;
+typedef void *HTHEME;
+
+#ifdef _WIN64
+typedef unsigned long long WPARAM;
+typedef long long LPARAM, LRESULT;
+#else
+typedef unsigned long WPARAM;
+typedef long LPARAM, LRESULT;
+#endif
+
+typedef struct {
+    unsigned int style;
+    void *proc;
+    int class_extra, window_extra;
+    void *instance, *icon, *cursor, *background;
+    const WCHAR *menu_name, *class_name;
+} WNDCLASSW;
+
+IMPORT LRESULT WINAPI DefWindowProcW(HWND window, unsigned int message, WPARAM wparam, LPARAM lparam);
+IMPORT unsigned short WINAPI RegisterClassW(const WNDCLASSW *wanted);
+IMPORT HWND WINAPI CreateWindowExW(DWORD ex, const WCHAR *cls, const WCHAR *title, DWORD style, int x, int y, int w, int h, HWND parent, void *menu, void *instance, void *param);
+IMPORT BOOL WINAPI DestroyWindow(HWND window);
+IMPORT long WINAPI SetWindowTheme(HWND window, const WCHAR *app, const WCHAR *ids);
+IMPORT HTHEME WINAPI OpenThemeData(HWND window, const WCHAR *classes);
+IMPORT long WINAPI CloseThemeData(HTHEME theme);
+#ifndef _WIN64
+typedef BOOL(WINAPI *PROPENUMPROCW)(HWND, const WCHAR *, void *);
+IMPORT int WINAPI EnumPropsW(HWND window, PROPENUMPROCW proc);
+
+/* 名前の付いたプロパティは名前、整数のアトムのプロパティは '#'。データは 0 かどうか。 */
+static BOOL WINAPI each(HWND window, const WCHAR *name, void *data) {
+    char text[64];
+    int i = 0;
+    (void)window;
+    if (((DWORD)name >> 16) == 0) {
+        text[i++] = '#';
+    } else {
+        while (i < 62 && name[i] != 0) {
+            text[i] = (char)name[i];
+            i++;
+        }
+    }
+    text[i] = 0;
+    put("  prop ");
+    put(text);
+    line(" data", data != NULL);
+    return TRUE;
+}
+#endif
+
+static const WCHAR CLASS[] = {'s', 'a', 'k', 'e', 'T', 'h', 'e', 'm', 'e', 0};
+static const WCHAR EMPTY[] = {0};
+static const WCHAR EXPLORER[] = {'E', 'x', 'p', 'l', 'o', 'r', 'e', 'r', 0};
+static const WCHAR BUTTON[] = {'B', 'u', 't', 't', 'o', 'n', 0};
+
+static int listening;
+
+static LRESULT WINAPI proc(HWND window, unsigned int message, WPARAM wparam, LPARAM lparam) {
+    if (listening) {
+        line("  message", message);
+        line("  wparam", (DWORD)wparam);
+        line("  lparam", (DWORD)lparam);
+    }
+    return DefWindowProcW(window, message, wparam, lparam);
+}
+
+static void themed(HWND window) {
+    HTHEME theme;
+    SetLastError(MARK);
+    theme = OpenThemeData(window, BUTTON);
+    line("  open", theme != NULL);
+    line("  open.error", GetLastError());
+    if (theme != NULL) CloseThemeData(theme);
+}
+
+static void set(const char *name, HWND window, const WCHAR *app, const WCHAR *ids) {
+    put("# ");
+    put(name);
+    put("\r\n");
+    listening = 1;
+    ANSWER("set", SetWindowTheme(window, app, ids));
+    listening = 0;
+    themed(window);
+#ifndef _WIN64
+    EnumPropsW(window, each);
+#endif
+}
+
+void entry(void) {
+    WNDCLASSW wanted = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    HWND window, child;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    wanted.proc = (void *)proc;
+    wanted.class_name = CLASS;
+    RegisterClassW(&wanted);
+    window = CreateWindowExW(0, CLASS, EMPTY, 0x00CF0000u, 0, 0, 100, 100, NULL, NULL, NULL, NULL);
+    child = CreateWindowExW(0, CLASS, EMPTY, 0x40000000u, 0, 0, 10, 10, window, NULL, NULL, NULL);
+    put("# before\r\n");
+    themed(window);
+    set("null.null", window, NULL, NULL);
+    set("explorer", window, EXPLORER, NULL);
+    set("explorer.again", window, EXPLORER, NULL);
+    set("empty", window, EMPTY, EMPTY);
+    set("empty.ids.only", window, NULL, EMPTY);
+    set("null.again", window, NULL, NULL);
+    set("child", child, EXPLORER, NULL);
+    set("none", NULL, EXPLORER, NULL);
+    DestroyWindow(child);
+    set("destroyed", child, EXPLORER, NULL);
+    DestroyWindow(window);
+    ExitProcess(42);
+}

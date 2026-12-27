@@ -141,6 +141,7 @@ mod stacking;
 mod uncover;
 mod validate;
 pub mod update;
+pub mod theme;
 pub use self::class::class_key;
 pub use self::message::{Filter, Message, Target, TickCount};
 pub use sake_user32_core::changes::MessageRange;
