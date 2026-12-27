@@ -6,7 +6,7 @@ use sake_ci::flux;
 use sake_ci::guests::{Compared, compared};
 use sake_ci::jobs::{BUSY, CI, Selected, plan};
 use sake_ci::pick::Choice;
-use sake_ci::{proof, suite};
+use sake_ci::{length, proof, suite};
 use sake_guestbuild::tool::{output, read, tell};
 
 use crate::{git, run};
@@ -99,6 +99,7 @@ pub fn write() -> Result<bool, String> {
     let light = light && !(event == HOURLY && change.as_ref().is_some_and(|change| change.files.is_empty()));
     if let Some(change) = change.as_ref().filter(|_| event == "pull_request") {
         suite::tightened(change)?;
+        length::within(change)?;
     }
     let repo = git::repo()?;
     if let Some(change) = change.as_ref().filter(|_| event == "pull_request") {
