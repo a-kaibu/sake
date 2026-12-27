@@ -102,7 +102,6 @@ fn put(ctx: &mut Ctx<'_, '_, D3dx9>, out: Va, word: u32) -> Result<Result<(), Re
 /// # 契約
 /// - 拒む: 読めないコードと書けない出力先は access violation。読む数の上限を超える表なら `End`
 /// - 後: NULL の出力先は D3DERR_INVALIDCALL。他は出力先に NULL を書き、NULL のコードは D3DERR_INVALIDCALL、シェーダーでない版は S_OK、表の無いコードと壊れた表は D3DXERR_INVALIDDATA。読めた表は新しい ID3DXConstantTable を書いて S_OK @test(sake::guests d3dxconst::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 表を作る途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va)) -> Result<Reply, End>)]
 fn get_table(ctx: &mut Ctx<'_, '_, D3dx9>, (code, out): (Va, Va)) -> Result<Reply, End> {
     if out.get() == 0 {
