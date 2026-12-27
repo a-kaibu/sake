@@ -32,13 +32,13 @@ pub fn moved_points(bytes: &[u8], by: Point<i32>) -> Vec<u8> {
     out
 }
 
-/// MapWindowPoints の戻り値。
+/// 点を一つの語に詰めたもの (点の lParam と MapWindowPoints の戻り値)。
 ///
 /// # 契約
-/// - 後: 差の x の下位 16 ビットを下位に、y の下位 16 ビットを上位に並べた値 @test(the_answer_packs_both_differences)
+/// - 後: x の下位 16 ビットを下位に、y の下位 16 ビットを上位に並べた値 @test(the_answer_packs_both_differences)
 #[must_use]
-pub const fn moved_answer(by: Point<i32>) -> u32 {
-    let ([x0, x1, ..], [y0, y1, ..]) = (by.x.to_le_bytes(), by.y.to_le_bytes());
+pub const fn point_word(point: Point<i32>) -> u32 {
+    let ([x0, x1, ..], [y0, y1, ..]) = (point.x.to_le_bytes(), point.y.to_le_bytes());
     u32::from_le_bytes([x0, x1, y0, y1])
 }
 
@@ -49,4 +49,13 @@ pub const fn moved_answer(by: Point<i32>) -> u32 {
 #[must_use]
 pub const fn points_bytes(count: u32) -> u32 {
     count.saturating_mul(8)
+}
+
+/// 二つの点の 64 ビットの差 `corner - origin`。
+///
+/// # 契約
+/// - 後: 成分ごとの差 (桁あふれしない) @test(wide_differences_are_exact)
+#[must_use]
+pub fn wide_difference(corner: Point<i32>, origin: Point<i32>) -> Point<i64> {
+    Point { x: i64::from(corner.x).saturating_sub(i64::from(origin.x)), y: i64::from(corner.y).saturating_sub(i64::from(origin.y)) }
 }

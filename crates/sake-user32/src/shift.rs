@@ -15,8 +15,8 @@ use sake::win::ctx::Ctx;
 use sake::win::{Reply, access_violation, state};
 use sake_gdi32::Hgdi;
 use sake_gdi32::regions::complexity;
-use sake_gdi32::surface::{Area, Region};
-use sake_user32_core::shift::{Scrolled, scrolled};
+use sake_gdi32::surface::Area;
+use sake_user32_core::shift::{Scrolled, scrolled, Stride, copy_within};
 
 use crate::cases::User32Case;
 use crate::desktop::desktop_rect;
@@ -66,33 +66,13 @@ fn move_pixels(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, by: (
     if !done.copy.is_empty() {
         let (_, surfaces, _) = needs::surfaces(ctx);
         let drawn: Option<Result<(), End>> = surfaces.draw(hwnd, |canvas| {
-            copy_within(canvas, width, &done.copy, by);
+            copy_within(canvas, Stride(width), &done.copy, sake_geom::Point { x: by.0, y: by.1 });
             Ok(())
         });
         drawn.ok_or(state("ウィンドウの面が無い"))??;
         needs::present(ctx, hwnd);
     }
     Ok(done)
-}
-
-/// 幅 `width` の 32 ビットの画素の面 `canvas` で、`copy` の各点へ、そこから `by` を引いた点の画素を写す。面の外の点は写さない。
-///
-/// # 契約
-/// - 後: `copy` の点は写す前の面の画素、他は変わらない @test(sake::guests scrollwin::the_default_host_matches_windows)
-fn copy_within(canvas: &mut [u8], width: u32, copy: &Region, (dx, dy): (i64, i64)) {
-    let before = canvas.to_vec();
-    let stride = i64::from(width).saturating_mul(4);
-    let offset = |x: i64, y: i64| usize::try_from(y.saturating_mul(stride).saturating_add(x.saturating_mul(4))).ok();
-    for area in copy.areas() {
-        let Ok(length) = usize::try_from(area.right.saturating_sub(area.left).saturating_mul(4)) else { continue };
-        for y in area.top..area.bottom {
-            let from = offset(area.left.saturating_sub(dx), y.saturating_sub(dy)).and_then(|start| before.get(start..start.checked_add(length)?));
-            let to = offset(area.left, y).and_then(|start| canvas.get_mut(start..start.checked_add(length)?));
-            if let (Some(from), Some(to)) = (from, to) {
-                to.copy_from_slice(from);
-            }
-        }
-    }
 }
 
 /// 呼んだスレッドのウィンドウ `hwnd` と、部分と切り抜きの RECT (NULL は `None`)。
