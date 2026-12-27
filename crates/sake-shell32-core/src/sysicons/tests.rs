@@ -29,7 +29,8 @@ proptest! {
         let name = wide(&format!("{dir}\\{stem}.{extension}"));
         prop_assert_eq!(art_of_name(&name, attributes & !0x10), art);
         prop_assert_eq!(art_of_name(&name, attributes | 0x10), Art::Folder);
-        prop_assert_eq!(art_of_name(&wide(&format!("{dir}.{extension}\\{stem}")), 0x80), Art::File);
+        let plain = stem.replace('.', "");
+        prop_assert_eq!(art_of_name(&wide(&format!("{dir}.{extension}\\{plain}")), 0x80), Art::File);
     }
 
     /// 旗の下のビットは大きさだけを選ぶ。
