@@ -3,7 +3,9 @@
 
 use crate::text::TextDc;
 use super::laid::Pace;
-use super::{Smoothing, Text, advance, aligned, laid};
+use super::{Smoothing, Text, advance, laid};
+use sake_gdi32_core::textout;
+use sake_geom::{Point, Size};
 use sake::end::End;
 use sake::run::CodePage;
 use sake::win::api::unsupported;
@@ -22,15 +24,15 @@ use crate::Gdi;
 pub(super) fn pass(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: &Text, pace: &Pace) -> Result<(), End> {
     let state = dc_ref_of(ctx.dll(), api, dc)?;
     let (attributes, position) = (state.attributes, state.place().logical());
-    let moves = attributes.align() & 1 != 0;
+    let moves = textout::updates_position(attributes.align());
     let end = if moves { end_of(ctx.dll(), api, dc, text, (attributes.extra(), pace), ctx.core().code_page)? } else { (0, 0) };
     if !text.is_empty() {
         ctx.dll_mut().text_used(dc, text.trace());
     }
     if moves {
         let [x, line] = position.map(i64::from);
-        let (x, _) = aligned(attributes.align(), x, line, end.0, 0, 0);
-        advance(ctx.dll_mut(), api, dc, (x, line), end)?;
+        let start = textout::aligned(attributes.align(), Point { x, y: line }, Size { width: end.0, height: 0 }, 0);
+        advance(ctx.dll_mut(), api, dc, Point { x: start.x, y: line }, end)?;
     }
     Ok(())
 }

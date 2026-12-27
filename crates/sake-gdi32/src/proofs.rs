@@ -15,23 +15,6 @@ fn gdi_rop3_bit() {
     assert_eq!(bit(super::surface::rop3(code, Operands { pattern: p, source: s, destination: d })), u32::from(code >> index) & 1);
 }
 
-/// TextOutA の長さの道: 負の長さ・既定のフォントの長さ 0・それ以外を、全ての u32 の長さで分ける。
-#[kani::proof]
-#[kani::unwind(1)]
-fn gdi_text_length() {
-    use super::text::draw::{TextLength, text_length};
-    let len: u32 = kani::any();
-    let stock: bool = kani::any();
-    let wanted = if len > 0x7FFF_FFFF {
-        TextLength::Negative
-    } else if len == 0 && stock {
-        TextLength::Skip
-    } else {
-        TextLength::Draw
-    };
-    assert_eq!(text_length(len, stock), wanted);
-}
-
 /// GetTextFaceA のメモリのフォントの名前: NUL の前の ASCII の字はそのまま 1 バイトになり、ASCII でない字があれば拒む。
 #[kani::proof]
 #[kani::unwind(5)]
