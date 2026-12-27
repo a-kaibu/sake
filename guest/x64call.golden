@@ -67,3 +67,7 @@ counter.later=0x00000001
 tick.later=0x00000001
 session.found=0x00000001
 session.active=0x00000001
+cred.isa=0x00000001
+cred.isw=0x00000001
+cred.types=0x00000001
+cred.types.last=0x00000003

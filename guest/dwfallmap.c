@@ -8,12 +8,15 @@
  * - odd: 次の規則に合わない文字と相手の文字と、続けて覆われたか。always でない結合する文字は、前の組の書体が持つか、前の組に書体が無くて後に
  *   続く組と同じときだけ続く (before)。glue の後には、その書体が持つ文字だけが続く (after)。結合しない文字は、同じ組の文字にだけ続く (split)。
  * - <地域> as: 組も書体も全ての文字で同じ、先に調べた地域。初めてなら自分で、組を並べる。
- * - class: Windows の全ての地域のうち、分ける文字と 256 おきの文字に選ばれる書体が、初めの地域と違うものと、同じになる先に調べた地域 (無ければ 9)。
+ * - class: Windows の全ての地域のうち、分ける文字と 256 おきの文字に選ばれる書体が、初めの地域と違うものと、同じになる先に調べた地域 (無ければ地域の数)。
  * - lacks: 選ばれた家族ごとに、模倣していない書体と、その家族の選ばれたどれかの文字と結合する文字のうち、その書体に無い文字の範囲。
  *   glue の文字を持つ書体では、どれかの書体が選ばれた全ての文字のうち (glue の後に他の家族の文字が続きうる)。
  * - scales: 倍率が 1 でなかった文字の数。wrong: 失敗を答えたか、一文字を覆わなかった数。
  *
  * 調べる呼び出しは千万を超えるので、スレッドで分ける。どの答えも前の呼び出しに依らず、並びは番号で決めるので、出力は分け方に依らない。
+ *
+ * 表を作る地域は六つ。残りの三つの地域 (ja・fr-FR・空の名前) がどれも六つのうちの一つと同じ表になること (`as` の行) は、一つの guest が
+ * 時間の上限に収まるように guest/dwfallsame.c (この源を SAME_TABLES を決めて作る) が調べる。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -36,7 +39,14 @@ typedef struct {
     DWORD first, last;
 } Group;
 static void *fallback;
-#define LOCALE_COUNT 9u
+#ifdef SAME_TABLES
+#define NAME "dwfallsame"
+/* 初めの二つが表を作る地域で、後の三つを照らす。 */
+#define LOCALE_COUNT 5u
+#else
+#define NAME "dwfallmap"
+#define LOCALE_COUNT 6u
+#endif
 static unsigned char chosen[END];
 /* 一度に確かめる文字の数の上限。 */
 #define RUN_ROOM 1024u
@@ -664,17 +674,24 @@ static const char *const OTHERS[] = {"ja-jp", "JA", "ja-us", "jav", "ko-kr", "ko
 void entry(void) {
     static const WCHAR ENGLISH[] = {'e', 'n', '-', 'u', 's', 0};
     static const WCHAR JAPANESE[] = {'j', 'a', '-', 'J', 'P', 0};
+#ifdef SAME_TABLES
     static const WCHAR NEUTRAL[] = {'j', 'a', 0};
     static const WCHAR FRENCH[] = {'f', 'r', '-', 'F', 'R', 0};
     static const WCHAR EMPTY[] = {0};
+#else
     static const WCHAR SIMPLIFIED[] = {'z', 'h', '-', 'C', 'N', 0};
     static const WCHAR TRADITIONAL[] = {'z', 'h', '-', 'T', 'W', 0};
     static const WCHAR KOREAN[] = {'k', 'o', '-', 'K', 'R', 0};
     static const WCHAR HONG_KONG[] = {'z', 'h', '-', 'H', 'K', 0};
-    static const WCHAR *const LOCALES[LOCALE_COUNT] = {ENGLISH, JAPANESE, NEUTRAL, FRENCH, EMPTY, SIMPLIFIED, TRADITIONAL, KOREAN, HONG_KONG};
-    DWORD i, k, scales = 0, wrong = 0, system;
+#endif
+#ifdef SAME_TABLES
+    static const WCHAR *const LOCALES[LOCALE_COUNT] = {ENGLISH, JAPANESE, NEUTRAL, FRENCH, EMPTY};
+#else
+    static const WCHAR *const LOCALES[LOCALE_COUNT] = {ENGLISH, JAPANESE, SIMPLIFIED, TRADITIONAL, KOREAN, HONG_KONG};
+#endif
+    DWORD i, k, scales = 0, wrong = 0;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    begin_fonts("dwfallmap");
+    begin_fonts(NAME);
     SLOT(factory, 26, OUTFN)(factory, &fallback);
     for (i = 0; i < COUNT(MARKS); i++) {
         for (k = MARKS[i][0]; k <= MARKS[i][1]; k++) {
@@ -689,6 +706,13 @@ void entry(void) {
     shared_out(led, LOCALE_COUNT * mark_count);
     shared_out(split, SPLIT_END / SPLIT_ROWS);
     shown_odds();
+#ifdef SAME_TABLES
+    for (i = 2; i < LOCALE_COUNT; i++) {
+        add_wide(locales[i].name);
+        add_field(" as ", same_as(i));
+        flush();
+    }
+#else
     for (i = 0; i < LOCALE_COUNT; i++) {
         DWORD as = same_as(i);
         now = &locales[i];
@@ -702,7 +726,7 @@ void entry(void) {
     }
     sampled();
     EnumSystemLocalesEx((void *)listed, 0, 0, NULL);
-    system = asked_count;
+    DWORD system = asked_count;
     for (i = 0; i < COUNT(OTHERS); i++) {
         for (k = 0; OTHERS[i][k] != 0; k++) {
             asked[asked_count][k] = (WCHAR)OTHERS[i][k];
@@ -714,6 +738,7 @@ void entry(void) {
     line("locales", system);
     lacking();
     shown_classes(system, asked_count);
+#endif
     for (i = 0; i < THREADS; i++) {
         scales += seekers[i].scales;
         wrong += seekers[i].wrong;
@@ -721,6 +746,6 @@ void entry(void) {
     line("scales", scales);
     line("wrong", wrong);
     line("odds", (DWORD)odds);
-    put("dwfallmap: done\r\n");
+    put(NAME ": done\r\n");
     ExitProcess(42);
 }
