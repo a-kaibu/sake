@@ -102,7 +102,7 @@ proptest! {
     /// 複雑さは矩形の数で決まる。
     #[test]
     fn the_complexity_counts_the_rectangles(count in 0i64..5) {
-        let areas: Vec<Area> = (0..count).map(|at| Area { left: at * 10, top: at * 10, right: at * 10 + 5, bottom: at * 10 + 5 }).collect();
+        let areas: Vec<Area> = (0..count).map(|at| Area { left: at.saturating_mul(10), top: at.saturating_mul(10), right: at.saturating_mul(10).saturating_add(5), bottom: at.saturating_mul(10).saturating_add(5) }).collect();
         let region = combine_scanline(&areas, &[], Mode::Or);
         let expected = match count { 0 => 1, 1 => 2, _ => 3 };
         prop_assert_eq!(super::complexity(&region), expected);

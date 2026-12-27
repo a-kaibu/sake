@@ -43,7 +43,7 @@ const OUT: Va = Va::new(0x2000);
 /// `words` を [`AT`] に置き、[`OUT`] に書けるメモリ。
 fn memory(words: &[i32]) -> BTreeMap<u32, u8> {
     let mut memory: BTreeMap<u32, u8> = (AT.get()..).zip(words.iter().flat_map(|word| word.to_le_bytes())).collect();
-    memory.extend((OUT.get()..OUT.get() + 256).map(|at| (at, 0)));
+    memory.extend((OUT.get()..OUT.get().wrapping_add(256)).map(|at| (at, 0)));
     memory
 }
 
@@ -101,8 +101,8 @@ proptest! {
         let mut kept = boxes(&[area]);
         let before = pt_in_region(&mut kept, (Hrgn(1), Coord(x), Coord(y)));
         prop_assert!(offset_rgn(&mut kept, (Hrgn(1), Coord(dx), Coord(dy))).is_ok());
-        prop_assert_eq!(pt_in_region(&mut kept, (Hrgn(1), Coord(x + dx), Coord(y + dy))), before.clone());
-        let hit = with(&mut kept, &[x + dx, y + dy, x + dx + 1, y + dy + 1], |state| rect_in_region(state, (Hrgn(1), AT)));
+        prop_assert_eq!(pt_in_region(&mut kept, (Hrgn(1), Coord(x.wrapping_add(dx)), Coord(y.wrapping_add(dy)))), before);
+        let hit = with(&mut kept, &[x.wrapping_add(dx), y.wrapping_add(dy), x.wrapping_add(dx).wrapping_add(1), y.wrapping_add(dy).wrapping_add(1)], |state| rect_in_region(state, (Hrgn(1), AT)));
         prop_assert_eq!(hit, before);
     }
 
@@ -115,7 +115,7 @@ proptest! {
         let mut memory = memory(&[]);
         let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
         let written = get_region_data(Shaping { regions: &mut kept, guest: Guest::new(&mut memory, process) }, (Hrgn(3), DataLength(256), OUT));
-        prop_assert_eq!(written, Ok(needed.clone()));
+        prop_assert_eq!(written, Ok(needed));
         let again = ext_create_region(Shaping { regions: &mut kept, guest: Guest::new(&mut memory, process) }, (Va::new(0), DataLength(256), OUT));
         prop_assert_eq!(again, Ok(Answer::new(4)));
         prop_assert_eq!(equal_rgn(&mut kept, (Hrgn(3), Hrgn(4))), Ok(Answer::new(1)));

@@ -142,9 +142,10 @@ pub fn create_poly_polygon_rgn(mut state: Shaping<'_>, (points, counts, polygons
     added(state.regions, polygon::regions(&loops, winding))
 }
 
-/// `ExtCreateRegion`。RGNDATA の見出し (32 バイト) と矩形の並びを読む。数が足りないか NULL なら ERROR_INVALID_PARAMETER。XFORM は
-/// 単位行列なら通る (guest/gdiclip.golden)。読めないデータは access violation で、見出しは +8 の語から読む (guest/gdibadptr.golden の
-/// extrgn)。
+/// `ExtCreateRegion`
+///
+/// RGNDATA の見出し (32 バイト) と矩形の並びを読む。数が足りないか NULL なら ERROR_INVALID_PARAMETER。XFORM は単位行列なら通る
+/// (guest/gdiclip.golden)。読めないデータは access violation で、見出しは +8 の語から読む (guest/gdibadptr.golden の extrgn)。
 ///
 /// # Errors
 ///

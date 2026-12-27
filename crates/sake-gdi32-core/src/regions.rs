@@ -52,7 +52,7 @@ pub fn complexity(region: &Region) -> u32 {
 /// 対角の二点 (左・上・右・下) の矩形。二点はどの順でもよい (kikizake region の combine 系列)。
 ///
 /// # 契約
-/// - 後: 左上が小さい方、右下が大きい方の矩形 @test(either_diagonal_makes_the_same_box) @kani(gdi_ordered_box)
+/// - 後: 左上が小さい方、右下が大きい方の矩形 @test(either_diagonal_makes_the_same_box) @kani(gdi_rect_membership)
 #[must_use]
 pub fn ordered_box(points: [i32; 4]) -> Area {
     let [x, y, u, v] = points.map(i64::from);
