@@ -216,21 +216,23 @@ mod tests {
     /// `workflow` の組に分けるジョブ (`matrix.share`) のうち、main の毎時の run で二つずつに絞っていないもの。
     fn crowding(workflow: &str) -> usize {
         workflow.split("      matrix:\n        share: ").collect::<Vec<_>>().split_last().map_or(0, |(_, heads)| {
-            heads.iter().filter(|head| !head.lines().last().is_some_and(|line| line.trim_start().starts_with("max-parallel: ${{ github.event.schedule == '7 * * * *' && 2 || "))).count()
+            heads.iter().filter(|head| !head.lines().last().is_some_and(|line| line.trim_start().starts_with("max-parallel: ${{ (github.event_name == 'push' || github.event.schedule == '7 * * * *') && 2 || "))).count()
         })
     }
 
     #[test]
     fn a_run_on_main_leaves_runners_for_pull_requests() {
         let ci = include_str!("../../../.github/workflows/ci.yml");
-        assert!(ci.contains("\non:\n") && !ci.contains("\n  push:"), "main の CI は push のたびでなく毎時走らせる");
+        assert!(ci.contains("\n  push:\n    branches: [main]\n"), "予定の実行は数時間遅れるので、合流もきっかけにする");
         // 毎時の run を見分ける式は、予定の時刻と同じ書き方でないと、毎時の run が全件になる。
         let hourly = ci.split_once("- cron: '").and_then(|(_, rest)| rest.split_once('\'')).map(|(cron, _)| format!("github.event.schedule == '{cron}'"));
-        assert!(hourly.is_some_and(|hourly| ci.contains(&format!("SAKE_HOURLY: ${{{{ {hourly} }}}}"))));
+        assert!(hourly.is_some_and(|hourly| ci.contains(&format!("SAKE_HOURLY: ${{{{ github.event_name == 'push' || {hourly} }}}}"))));
+        // 呼ぶ側が許さない権限を呼ばれる側が求めると、毎朝の run が始まらない。
+        assert!(ci.contains("actions: write") && include_str!("../../../.github/workflows/nightly.yml").contains("actions: write"));
         assert!(!ci.contains("event_name == 'schedule'"), "毎朝の run も schedule で知らされる");
         assert_eq!(crowding(include_str!("../../../.github/workflows/ci.yml")), 0);
         let free = "    strategy:\n      fail-fast: false\n      matrix:\n        share: x\n";
-        let capped = "    strategy:\n      max-parallel: ${{ github.event.schedule == '7 * * * *' && 2 || 6 }}\n      matrix:\n        share: x\n";
+        let capped = "    strategy:\n      max-parallel: ${{ (github.event_name == 'push' || github.event.schedule == '7 * * * *') && 2 || 6 }}\n      matrix:\n        share: x\n";
         assert_eq!(crowding(&format!("{capped}{free}")), 1);
     }
 
