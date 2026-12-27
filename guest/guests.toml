@@ -6272,6 +6272,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dlgplain"
+about = "持ち主の無い隠れたテンプレートのモーダルのダイアログを見せる形を問うゲスト (`guest/dlgplain.c`、7-Zip の 7zG.exe の展開の窓)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dlgowner"
 about = "隠れたダイアログを持ち主にするモーダルのダイアログ (DialogBoxParamA の hWndParent) が送るメッセージの順を問うゲスト (`guest/dlgowner.c`、体験版 206195984562 の LICENSEDLG)。"
 golden = true
