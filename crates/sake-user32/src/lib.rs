@@ -21,6 +21,8 @@ mod iconic;
 mod flash;
 mod across;
 pub mod api;
+pub mod barfont;
+pub mod createstyle;
 mod class;
 mod dpi;
 mod classlong;

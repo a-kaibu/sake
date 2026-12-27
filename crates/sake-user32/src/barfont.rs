@@ -1,0 +1,40 @@
+//! comctl32 の帯が使う画面の書体 (Segoe UI の 9 ポイント) と、その文字の寸法。
+
+use sake::end::End;
+use sake::win::ctx::Ctx;
+use sake_gdi32::Hgdi;
+
+use crate::User;
+use crate::needs;
+
+/// 帯の書体の lfHeight。
+const HEIGHT: i32 = -12;
+
+/// 帯の書体を一つ作る。
+///
+/// # 契約
+/// - 拒む: オブジェクトが尽きれば `Limit(Objects)`
+/// - 後: 新しいフォントのハンドル @test(sake::guests toolbar::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — フォントを作る
+pub fn create(ctx: &mut Ctx<'_, '_, User>) -> Result<Hgdi, End> {
+    let code_page = ctx.core().code_page;
+    ctx.under_mut().message_font(HEIGHT, code_page).ok_or(End::Limit(kome::Resource::Objects))
+}
+
+/// [`create`] した書体を消す。
+///
+/// # 契約
+/// - 後: 書体は無い @test(sake::guests toolbar::the_default_host_matches_windows)
+pub fn delete(ctx: &mut Ctx<'_, '_, User>, font: Hgdi) {
+    needs::delete_font(ctx, font);
+}
+
+/// 書体 `font` で `bytes` を書くときの幅と高さ。
+///
+/// # 契約
+/// - 拒む: DC を作れなければ `Limit(Objects)`、gdi32 の拒むものなら `End`
+/// - 後: 幅と tmHeight。DC は残さない @test(sake::guests toolbar::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 測る DC を作った後で止まる
+pub fn size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, font: Hgdi, bytes: &[u8]) -> Result<(i32, i32), End> {
+    crate::msgbox::measured(ctx, font, |ctx, dc| needs::text_extent(ctx, api, dc.0, bytes))
+}

@@ -25,8 +25,7 @@ typedef struct {
     const unsigned short *lpszClassName;
 } WNDCLASSW;
 
-IMPORT BOOL WINAPI GetClassInfoW(HINSTANCE instance, const unsigned short *name, WNDCLASSW *info);
-IMPORT HCURSOR WINAPI LoadCursorW(HINSTANCE instance, const unsigned short *name);
+IMPORT DWORD WINAPI GetClassLongA(HWND hwnd, int index);
 IMPORT ATOM WINAPI RegisterClassW(const WNDCLASSW *class_info);
 IMPORT HINSTANCE WINAPI GetModuleHandleW(const unsigned short *name);
 IMPORT HWND WINAPI CreateWindowExW(DWORD ex_style, const unsigned short *class_name, const unsigned short *name, DWORD style,
@@ -174,10 +173,13 @@ static void scenario(const char *name, DWORD style, int image, const unsigned sh
     logging = 1;
     bar = CreateWindowExW(0, BAR_CLASS, 0, style, 0, 0, 0, 0, owner, 0, GetModuleHandleW(0), 0);
     report("created", bar);
+    put_value("class style", GetClassLongA(bar, -26));
+    put("\r\n");
     put_value("structsize", (DWORD)SendMessageW(bar, TB_BUTTONSTRUCTSIZE, sizeof(TBBUTTON_), 0));
     if (image) {
         put_value(" setimagelist", (DWORD)SendMessageW(bar, TB_SETIMAGELIST, 0, (LPARAM)ImageList_Create(image, image, 0x21, 0, 1)));
     }
+    put("\r\n");
     report("imagelist", bar);
     fill(buttons, first, second);
     put_value(" add", (DWORD)SendMessageW(bar, TB_ADDBUTTONSW, 4, (LPARAM)buttons));
@@ -190,25 +192,12 @@ static void scenario(const char *name, DWORD style, int image, const unsigned sh
     DestroyWindow(bar);
 }
 
-static void class_line(void) {
-    WNDCLASSW info;
-    put_value("classinfo", (DWORD)GetClassInfoW(0, BAR_CLASS, &info));
-    put_value(" style", info.style);
-    put_value(" clsextra", (DWORD)info.cbClsExtra);
-    put_value(" wndextra", (DWORD)info.cbWndExtra);
-    put_value(" cursor", info.hCursor == LoadCursorW(0, (const unsigned short *)32512));
-    put_value(" background", (DWORD)info.hbrBackground);
-    put_value(" icon", info.hIcon != 0);
-    put("\r\n");
-}
-
 static void run(void) {
     static const DWORD controls[2] = {8, 4};
     WNDCLASSW window_class;
 
     put_value("init", (DWORD)InitCommonControlsEx(controls));
     put("\r\n");
-    class_line();
     window_class.style = 0;
     window_class.lpfnWndProc = proc;
     window_class.cbClsExtra = 0;

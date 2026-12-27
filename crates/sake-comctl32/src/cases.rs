@@ -3,6 +3,10 @@
 sake::cases! {
     /// comctl32 の、扱わない使い方。
     Comctl32Case {
+        ToolbarStyle = "記録していない様式の ToolbarWindow32",
+        ToolbarWindow = "状態の無いか親の無い ToolbarWindow32",
+        ToolbarMessage = "ToolbarWindow32 への、記録していないメッセージと引数",
+        ToolbarImages = "無い画像の並びの TB_SETIMAGELIST",
         FlatOtherProperty = "版 5.82 の FlatSB_SetScrollProp の、様式 (WSB_PROP_VSTYLE・WSB_PROP_HSTYLE) と背景の色 (WSB_PROP_VBKGCOLOR・WSB_PROP_HBKGCOLOR) の他の番号",
         FlatPositionBar = "FlatSB_GetScrollPos の SB_HORZ・SB_VERT の他",
         FlatScrollStyles = "版 5.82 のスクロールバーの様式のあるウィンドウの InitializeFlatSB",
