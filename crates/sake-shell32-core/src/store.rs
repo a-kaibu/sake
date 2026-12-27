@@ -94,6 +94,33 @@ const fn set_error(result: u32, error: WinError) -> Answered {
     Answered { result, error: Some(error) }
 }
 
+/// 新しい保管所のオブジェクトの番地と、そのウィンドウ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Opened {
+    /// オブジェクトの番地。
+    pub object: u32,
+    /// ウィンドウ。
+    pub window: u32,
+}
+
+/// 保管所の IUnknown のポインタ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Alias {
+    /// 保管所のオブジェクト。
+    pub object: u32,
+    /// IUnknown のポインタ。
+    pub pointer: u32,
+}
+
+/// 呼ばれた保管所と、そのウィンドウが在るか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Target {
+    /// 保管所のオブジェクト。
+    pub object: u32,
+    /// ウィンドウが在るか。
+    pub alive: bool,
+}
+
 /// 保管所のオブジェクト。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 struct Store {
@@ -116,7 +143,7 @@ pub struct Stores {
 
 impl Stores {
     /// 番地 `object` の、ウィンドウ `window` の新しい保管所 (参照 1)。
-    pub fn open(&mut self, object: u32, window: u32) {
+    pub fn open(&mut self, Opened { object, window }: Opened) {
         self.objects.insert(object, Store { references: 1, window, unknown: None, seen: Vec::new() });
     }
 
@@ -133,8 +160,8 @@ impl Stores {
         self.objects.get(&object)?.unknown
     }
 
-    /// 保管所 `object` の IUnknown のポインタを `pointer` にする。
-    pub fn name_unknown(&mut self, object: u32, pointer: u32) -> Option<()> {
+    /// 保管所の IUnknown のポインタを覚える。
+    pub fn name_unknown(&mut self, Alias { object, pointer }: Alias) -> Option<()> {
         self.objects.get_mut(&object)?.unknown = Some(pointer);
         self.unknowns.insert(pointer, object);
         Some(())
@@ -171,11 +198,11 @@ impl Stores {
 
     /// 在るウィンドウの鍵の並び。
     fn keys(&self, window: u32) -> Vec<Key> {
-        self.windows.get(&window).map_or_else(Vec::new, |properties| properties.iter().map(|(key, _)| *key).collect())
+        self.windows.get(&window).into_iter().flatten().map(|(key, _)| *key).collect()
     }
 
-    /// `GetCount`: 答えと数。`alive` はウィンドウが在るか。
-    pub fn count(&mut self, object: u32, alive: bool) -> Option<(Answered, u32)> {
+    /// `GetCount`: 答えと数。
+    pub fn count(&mut self, Target { object, alive }: Target) -> Option<(Answered, u32)> {
         let window = self.window_of(object)?;
         let keys = alive.then(|| self.keys(window));
         let store = self.objects.get_mut(&object)?;
@@ -193,7 +220,7 @@ impl Stores {
     }
 
     /// `GetAt`: 答えと、在れば `index` 番目の鍵。
-    pub fn at(&mut self, object: u32, alive: bool, index: u32) -> Option<(Answered, Option<Key>)> {
+    pub fn at(&mut self, Target { object, alive }: Target, index: u32) -> Option<(Answered, Option<Key>)> {
         let window = self.window_of(object)?;
         let keys = alive.then(|| self.keys(window));
         let store = self.objects.get_mut(&object)?;
@@ -214,7 +241,7 @@ impl Stores {
 
     /// `GetValue`: 答えと値 (`None` は `VT_EMPTY`)。
     #[must_use]
-    pub fn get(&self, object: u32, alive: bool, key: Key) -> Option<(Answered, Option<Value>)> {
+    pub fn get(&self, Target { object, alive }: Target, key: Key) -> Option<(Answered, Option<Value>)> {
         let window = self.window_of(object)?;
         if !alive {
             return Some((set_error(S_OK, WinError::INVALID_WINDOW_HANDLE), None));
@@ -225,7 +252,7 @@ impl Stores {
     }
 
     /// `SetValue`: `value` が `None` (`VT_EMPTY`) なら消す。
-    pub fn set(&mut self, object: u32, alive: bool, key: Key, value: Option<Value>) -> Option<Answered> {
+    pub fn set(&mut self, Target { object, alive }: Target, key: Key, value: Option<Value>) -> Option<Answered> {
         let window = self.window_of(object)?;
         let Some(value) = value else {
             let properties = self.windows.get_mut(&window).filter(|_| alive);
