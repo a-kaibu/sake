@@ -4,7 +4,11 @@
 //! 呼び出しを待つ間の状態は番号で DLL の状態に持つので、どこで保存しても続きから動く。展開した数と絵は保存せず、読んだ中身から
 //! 作り直す。
 
+mod write;
+
 use sake_windowscodecs_core::grid::lines;
+use write::written;
+pub(super) use write::placed;
 use std::rc::Rc;
 
 use sake::guest::Va;
@@ -22,6 +26,7 @@ use sake_windowscodecs_core::incoming::lines::Lines;
 use sake_windowscodecs_core::incoming::pixels::{First, Fetched, Fetching};
 
 use super::pulled::{self, Pull};
+use super::gif::Goal;
 use super::{Waiting, answered, bmp, gif, jpg, prepared};
 use crate::Windowscodecs;
 use crate::cases::WindowscodecsCase;
@@ -113,6 +118,9 @@ pub(crate) struct Copying {
     /// 上に重ねた大きさの変換か向きの変換の写しなら、集めている源の行。`this` は源の絵。
     #[save(11, absent = None)]
     pub(super) pull: Option<Pull>,
+    /// 画素を写すのでなく、GIF の絵の数か後ろの絵を尋ねているなら、その中身。
+    #[save(12, absent = None)]
+    pub(super) goal: Option<Goal>,
 }
 
 impl Copying {
@@ -154,7 +162,7 @@ pub(crate) fn started(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va,
     if !roomy && ctx.dll_mut().rooms.take() {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
-    let copying = Copying { this, stream, x: rect.x, y: rect.y, width: rect.size.width, height: rect.size.height, stride: buffer.stride, out, waiting: Waiting::Plain, lines: None, pull: None };
+    let copying = Copying { this, stream, x: rect.x, y: rect.y, width: rect.size.width, height: rect.size.height, stride: buffer.stride, out, waiting: Waiting::Plain, lines: None, pull: None, goal: None };
     let ticket = ticketed(ctx)?;
     if bitmap {
         return bmp::started(ctx, ticket, copying).map(Some);
@@ -188,6 +196,9 @@ pub(super) fn ticketed(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<u32, Halt
 pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
     let mut copying = ctx.dll_mut().copies.remove(&ticket).ok_or(state("画素を写す途中"))?;
     let answer = answered(ctx, copying.waiting, result, contents)?;
+    if copying.goal.is_some() {
+        return gif::returned(ctx, ticket, copying, &answer);
+    }
     if let Some(lines) = copying.lines.take() {
         return bmp::returned(ctx, ticket, copying, lines, &answer);
     }
@@ -286,46 +297,4 @@ pub(super) fn asked(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut copyi
     copying.waiting = waiting;
     ctx.dll_mut().copies.insert(ticket, copying);
     Ok(sake::win::leaf::call(ctx, target, args, &crate::Next::Copying(ticket)))
-}
-
-/// 読んだ中身の絵から、写しの矩形を置き場へ書いて S_OK。`whole` でなければ流れの失敗で止まった写しで、次は初めから読む。
-///
-/// # 契約
-/// - 拒む: 画素の壊れた絵は `UnmeasuredFile`、失敗で止まった組み込んだ絵も同じ
-/// - 後: 流れが届く行は絵の画素、届かない行は 0 @test(sake::guests wicpixels::the_default_host_matches_windows)
-fn written(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: &Copying, whole: bool) -> Result<Reply, Halt> {
-    let (head, idat) = headed(ctx, copying.this)?;
-    let pixels = fetched(idat.fetching.as_ref());
-    let read = Partial { head: &head, pixels };
-    if !whole && read.needed(0).map_err(|_| state("一度読めた PNG の見出し"))?.woven {
-        return Err(unsupported(API, WindowscodecsCase::UnmeasuredFile).into());
-    }
-    let length = pixels.len();
-    let picture = match &idat.picture {
-        Some((made, picture)) if *made == length => Rc::clone(picture),
-        Some(_) | None => {
-            let picture = Rc::new(read.picture().map_err(|_| state("一度読めた PNG の見出し"))?);
-            idat.picture = Some((length, Rc::clone(&picture)));
-            picture
-        }
-    };
-    if whole {
-        idat.next = lines(copying.rect()).end;
-    } else {
-        idat.restart();
-    }
-    placed(ctx, copying, &picture, copying.rect())?;
-    Ok(Reply::Return(S_OK))
-}
-
-/// 絵 `picture` の矩形 `rect` の行を置き場へ書く。
-///
-/// # 契約
-/// - 拒む: 絵の外の矩形と書けない置き場は [`frame::drawn`] と [`source::laid`] の答え
-/// - 後: 矩形の行の画素 @test(sake::guests wicpixels::the_default_host_matches_windows) @test(sake::guests wicstreambmp::the_default_host_matches_windows) @test(sake::guests wicstreamjpg::the_default_host_matches_windows)
-pub(super) fn placed(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: &Copying, picture: &Picture, rect: Rect) -> Result<(), Halt> {
-    let seen: Vec<u32> = lines(rect).collect();
-    let rows = frame::drawn(picture, rect, &seen)?;
-    source::laid(ctx, &rows, (picture.format, rect.size.width), (copying.out, copying.stride))?;
-    Ok(())
 }

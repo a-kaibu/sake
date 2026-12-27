@@ -528,7 +528,7 @@ impl Opening {
             gif::Step::Ask(ask) => self.ask(Stage::Gif, ask),
             gif::Step::Found(found) => Next::Gif { base: self.base, found },
             gif::Step::Failed(result) => self.leave(result),
-            gif::Step::Unmeasured => Next::Unmeasured,
+            gif::Step::Ended | gif::Step::Unmeasured => Next::Unmeasured,
         }
     }
 

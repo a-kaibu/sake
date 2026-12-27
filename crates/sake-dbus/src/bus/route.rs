@@ -118,11 +118,16 @@ impl Bus {
 
     pub(super) fn deliver(&mut self, peer: Peer, message: &Message) {
         let Some(connection) = self.peers.get_mut(&peer) else { return };
-        // 認証を終える前の接続には届けない。書けない長さの伝文は `route` が断っていて、バスの作る伝文は短い。
-        if matches!(connection.link, Link::Messages)
-            && let Ok(bytes) = message.encode(Endian::Little)
-        {
-            connection.outgoing.extend(bytes);
+        match &mut connection.link {
+            // 認証を終える前の接続には届けない。
+            Link::Auth(_) => {}
+            // 書けない長さの伝文は `route` が断っていて、バスの作る伝文は短い。
+            Link::Messages => {
+                if let Ok(bytes) = message.encode(Endian::Little) {
+                    connection.outgoing.extend(bytes);
+                }
+            }
+            Link::Local(queue) => queue.push_back(message.clone()),
         }
     }
 

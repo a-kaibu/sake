@@ -556,7 +556,8 @@ jobs:
       contents: read
       actions: read
     runs-on: windows-2025
-    timeout-minutes: 30
+    # 全ての記録 (約 2200) を比べると 30 分ほどかかる。時間切れの run は通らないので変更の起点が進まず、次の run もまた全てになる。
+    timeout-minutes: 50
     env:
       SAKE_LLVM_BIN: C:\Program Files\LLVM\bin
     defaults:

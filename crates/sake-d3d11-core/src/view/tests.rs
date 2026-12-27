@@ -247,7 +247,7 @@ fn direct3d_10_descriptions_become_direct3d_11_ones() {
 /// D3D10 の面に答えるのは、D3D10 にある種類と次元の見え方だけ (guest/d3d10view.golden)。
 #[test]
 fn only_direct3d_10_views_answer_direct3d_10() {
-    let depth = |flags| View { role: Role::Depth, resource: 0_u32, format: 45, dimension: Dimension::Plane, range: Range { mips: (0, 1), slices: (0, 1) }, flags };
+    let depth = |flags| View { role: Role::Depth, resource: 0_u32, format: 45, dimension: Dimension::Plane, range: Range { mips: (0, 1), slices: (0, 1) }, flags, count: 0 };
     assert!(depth(0).legacy(false) && !depth(3).legacy(false) && !depth(0).legacy(true));
     assert!(!View { role: Role::Unordered, flags: 0, ..depth(0) }.legacy(false));
     assert!(!View { role: Role::Shader, dimension: Dimension::Extended, ..depth(0) }.legacy(false));
@@ -255,7 +255,7 @@ fn only_direct3d_10_views_answer_direct3d_10() {
 
 #[test]
 fn the_direct3d_10_depth_description_has_no_flags() {
-    let view = View { role: Role::Depth, resource: 0_u32, format: 45, dimension: Dimension::Plane, range: Range { mips: (1, 1), slices: (0, 1) }, flags: 0 };
+    let view = View { role: Role::Depth, resource: 0_u32, format: 45, dimension: Dimension::Plane, range: Range { mips: (1, 1), slices: (0, 1) }, flags: 0, count: 0 };
     assert_eq!(view.described_ten(), Some(vec![45, 3, 1]));
 }
 

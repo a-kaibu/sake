@@ -15,6 +15,8 @@ pub struct Window {
     pub slot: u32,
     /// 見せる範囲の中身。
     pub bytes: Vec<u8>,
+    /// 順番の無い見え方の隠れた数え。
+    pub count: u32,
 }
 
 /// 計算の段の読み書きするバッファの全て。結び付いていない口は無い。
@@ -52,6 +54,17 @@ impl Bank {
     /// - 後: 結び付いていない口と範囲の外は 0 @test(a_compute_shader_is_read)
     pub(super) fn load(&self, source: &Source, at: u32) -> u32 {
         self.word(source, at).absent(Absent::PastEnd, 0)
+    }
+
+    /// 順番の無い見え方の口 `slot` の数えを進める。`taking` は一つ引く。
+    ///
+    /// # 契約
+    /// - 後: 足すときは前の値、引くときは後の値。結び付いていない口は 0 @test(a_compute_shader_is_read)
+    pub(super) fn count(&mut self, slot: u32, taking: bool) -> u32 {
+        let Some(window) = self.written.iter_mut().find(|window| window.slot == slot) else { return 0 };
+        let before = window.count;
+        window.count = if taking { before.wrapping_sub(1) } else { before.wrapping_add(1) };
+        if taking { window.count } else { before }
     }
 
     /// 順番の無い見え方の口 `slot` の、位置 `at` に語を書く。
