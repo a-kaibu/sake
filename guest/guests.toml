@@ -12611,3 +12611,9 @@ name = "dlgmsgw"
 about = "IsDialogMessageA・W の宛先と無いダイアログのゲスト (`guest/dlgmsgw.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "xaudiometer"
+about = "XAudio2 の音量メーター (CreateAudioVolumeMeter) の値と形式のゲスト (`guest/xaudiometer.c`)。声に付けた列の値は回った拍で変わるので、振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
