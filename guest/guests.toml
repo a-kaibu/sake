@@ -12878,6 +12878,13 @@ codepage = 1252
 undrawn_menus = true
 
 [[guest]]
+name = "tabclick"
+about = "SysTabControl32 のマウスのボタンとキーが送る知らせと選びを問うゲスト (`guest/tabclick.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
+
+[[guest]]
 name = "tabpaint"
 about = "CreateWindowExA で作る SysTabControl32 (テーマ無し) の描画と見出しの位置を問うゲスト (`guest/tabpaint.c`)。"
 golden = true
