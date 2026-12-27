@@ -349,7 +349,7 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
             let outcome = match record {
                 None => {
                     let mut host = host;
-                    let mut outside = net::Outside::new(net::operating_system);
+                    let mut outside = net::Outside::new(net::operating_system, net::operating_system_names);
                     run_networked(&mut host, &mut Reference, program, options, (net::source_address(), &mut outside))
                 }
                 Some(path) => {
