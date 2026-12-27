@@ -94,7 +94,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs) -> Result<Re
                 return Err(refused());
             }
             let described = source.described;
-            let format = texture_format(PixelMasks { flags: described.flags, bits: described.bits, masks: described.masks }).ok_or_else(refused)?;
+            let format = texture_format(PixelMasks { flags: described.flags, four_cc: described.four_cc, bits: described.bits, masks: described.masks }).ok_or_else(refused)?;
             let size = (u16::try_from(source.plane.width()).map_err(|_| refused())?, u16::try_from(source.plane.height()).map_err(|_| refused())?);
             Some((whole_band(ctx, api, texture)?, size, format, mipped))
         }

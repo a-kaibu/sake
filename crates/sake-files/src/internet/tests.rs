@@ -183,7 +183,7 @@ proptest! {
         while files.internet_send(client, &data).is_ok() {}
 
         // EPOLLOUT を EPOLLET で見張る。書ければ 4。
-        let writable = |happening: crate::Happening| if happening.ready.write { 4 } else { 0 };
+        let writable = |happening: crate::Happening| if matches!(happening, crate::Happening::Held { ready, .. } if ready.write) { 4 } else { 0 };
         let poll = files.epoll_open(false).unwrap();
         files.epoll_set(crate::Watch { epoll: poll, fd: client }, crate::Interest { events: 0x8000_0004, data: 7 }, writable).unwrap();
         prop_assert_eq!(files.epoll_harvest(poll, 1, writable).unwrap().len(), 0);

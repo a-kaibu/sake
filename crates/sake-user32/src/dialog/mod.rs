@@ -613,7 +613,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     if wide {
         adopt_wide_proc(ctx, hwnd)?;
     }
-    ctx.dll_mut().dialogs.insert(hwnd, (template.clone(), None));
+    modal::register(ctx, hwnd, template.clone())?;
     send_font(ctx, hwnd)
 }
 

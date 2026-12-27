@@ -183,4 +183,38 @@ mod tests {
             prop_assert_eq!(found.to_narrow(&wide), Ok(narrow));
         }
     }
+
+    proptest! {
+        /// ハンドルと構造体は、狭めて広げると元に戻り、構造体の欄の間は変わらない。
+        #[test]
+        fn values_come_back(handle: i32, words in prop::collection::vec(any::<u32>(), 18)) {
+            let wide = i64::from(handle).to_le_bytes();
+            let narrow = handle.to_le_bytes().to_vec();
+            prop_assert_eq!(Kind::Handle.narrowed(&wide), Ok(narrow.clone()));
+            let mut back = [0xCC; 8];
+            prop_assert_eq!(Kind::Handle.widened(&narrow, &mut back), Ok(()));
+            prop_assert_eq!(back, wide);
+
+            let info = Kind::Struct("STARTUPINFOW");
+            let (narrow_len, wide_len) = info.sizes().unwrap();
+            let narrow: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).take(narrow_len).collect();
+            let mut wide = vec![0xCC; wide_len];
+            prop_assert_eq!(info.widened(&narrow, &mut wide), Ok(()));
+            prop_assert_eq!(info.narrowed(&wide), Ok(narrow));
+            // cb の後ろの 4 バイトのすき間。
+            prop_assert_eq!(&wide[4..8], &[0xCC; 4]);
+        }
+    }
+
+    #[test]
+    fn what_cannot_be_converted_is_named() {
+        let info = Kind::Struct("STARTUPINFOW");
+        let (narrow, wide) = info.sizes().unwrap();
+        assert_eq!(info.narrowed(&vec![0xFF; wide]), Err(Lost::Large(u64::MAX)));
+        assert_eq!(info.narrowed(&vec![0; wide - 1]), Err(Lost::Length));
+        assert_eq!(info.widened(&vec![0; narrow], &mut vec![0; wide - 1]), Err(Lost::Length));
+        assert_eq!(info.widened(&vec![0; narrow - 1], &mut vec![0; wide]), Err(Lost::Length));
+        assert_eq!(Kind::Function.widened(&[1, 0, 0, 0], &mut [0; 8]), Err(Lost::Function));
+        assert_eq!(Kind::Struct("NO_SUCH_STRUCT").narrowed(&[]), Err(Lost::Length));
+    }
 }

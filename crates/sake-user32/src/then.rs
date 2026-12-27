@@ -168,7 +168,7 @@ impl Continues for User {
             UserThen::DefDlg { hwnd, message, wparam, lparam, wide } => super::dialog::def_dlg_returned(ctx, wide, hwnd, message, wparam, lparam, result),
             UserThen::Hook(after) => super::hook::returned(ctx, thread, after, result),
             UserThen::MenuLoop => super::menu::tracking::advance(ctx, thread),
-            UserThen::PressLoop(hwnd) => super::inherited::listview::awaiting(ctx, thread, hwnd),
+            UserThen::PressLoop(hwnd) => super::control::pressing::awaiting(ctx, thread, hwnd),
             UserThen::ListImages(then) => super::inherited::listview::images_returned(ctx, then, result),
             UserThen::Destroy(it) => super::destroy::resume(ctx, it),
             UserThen::Props(walk) => super::props::returned(ctx, walk, result),

@@ -188,7 +188,7 @@ fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, me
             return super::dialog::modal::deliver(ctx, thread, hwnd, message);
         }
         Out::Menu => return super::menu::tracking::deliver(ctx, thread, message),
-        Out::Press(hwnd) => return super::inherited::listview::deliver(ctx, thread, hwnd, message),
+        Out::Press(hwnd) => return super::control::pressing::deliver(ctx, thread, hwnd, message),
     };
     let eip = ctx.at().eip;
     if let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), msg.at(), &message.to_bytes(msg.width())).or_fault()? {
@@ -274,7 +274,7 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
                 None => continue,
             }
         }
-        if let Some(message) = super::control::caret::take_blink(ctx.dll_mut(), thread, fresh.filter, fresh.removes(), now) {
+        if let Some(message) = super::control::pressing::take_system(ctx.dll_mut(), thread, fresh.filter, fresh.removes(), now) {
             return deliver(ctx, thread, fresh, message, PLAIN);
         }
         if let Some(message) = ctx.dll_mut().take_timer(thread, fresh.filter, fresh.removes(), now) {

@@ -96,11 +96,34 @@ pub enum Freed<Memory> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Cleanup<Memory>(Vec<Freed<Memory>>);
 
+impl<Memory> Default for Cleanup<Memory> {
+    fn default() -> Self {
+        Cleanup(Vec::new())
+    }
+}
+
 impl<Memory> Cleanup<Memory> {
     /// 返す順の並び。
     #[must_use]
     pub fn into_order(self) -> Vec<Freed<Memory>> {
         self.0
+    }
+
+    /// 返すものが無いか。
+    ///
+    /// # 契約
+    /// - 後: 並びが空なら真 @test(crate::d3d8::bound::tests::a_dropped_object_is_handed_back)
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// `later` の並びを後ろに続ける。
+    ///
+    /// # 契約
+    /// - 後: 自分の並びの後に `later` の並び @test(crate::d3d8::blocks::tests::a_block_holds_what_it_recorded)
+    pub fn append(&mut self, later: Self) {
+        self.0.extend(later.0);
     }
 }
 

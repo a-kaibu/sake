@@ -523,7 +523,7 @@ fn get_class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enco
             return Err(unsupported(api, User32Case::ComboListWindow));
         }
         let class = ctx.dll().local.classes.get(&atom).ok_or(state("ウィンドウのクラスが無い"))?;
-        if class.encoding != encoding {
+        if class.encoding != encoding && ctx.dll().encoding(hwnd) != Some(encoding) {
             return Err(unsupported(api, User32Case::WideClassName));
         }
         &class.name
@@ -588,7 +588,6 @@ fn is_window_enabled(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Re
 /// - 順序: (止めるなら WM_CANCELMODE →) 様式を替える → WM_ENABLE
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Bool32)) -> Result<Reply, End>)]
 fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (Hwnd, Bool32)) -> Result<Reply, End> {
-    const API: &str = "EnableWindow";
     let at = ctx.at();
     let window = match super::api::window_or_fail(ctx, hwnd.0, FALSE)? {
         Ok(window) => window,
@@ -604,15 +603,7 @@ fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (Hwnd, Bool32)) ->
         }
         vec![Step::Effect(Effect::Disabled { hwnd: handle, disabled: false }), send_either(WM_ENABLE, TRUE)]
     } else {
-        if !was_disabled && ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus.hwnd()) == Some(handle) {
-            return Err(unsupported(API, User32Case::DisableFocusedControl));
-        }
-        // WM_CANCELMODE は止まっているウィンドウにも、様式を替える前に送る (Windows 実機 guest/enabletop.golden)。
-        let mut steps = vec![send_either(WM_CANCELMODE, 0)];
-        if !was_disabled {
-            steps.extend([Step::Effect(Effect::Disabled { hwnd: handle, disabled: true }), send_either(WM_ENABLE, FALSE)]);
-        }
-        steps
+        super::control::enable::disable_steps(ctx, handle, was_disabled)?
     };
     super::seq::run(ctx, at.thread, steps, Done::Value(u32::from(was_disabled)))
 }

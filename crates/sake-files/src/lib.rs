@@ -64,7 +64,7 @@ mod tree;
 mod volume;
 mod watched;
 
-pub use crate::epoll::{Happening, Watch, Watchable};
+pub use crate::epoll::{Happening, Stirred, Watch, Watchable};
 pub use crate::refusal::{Answer, Case, Failure, Refusal};
 pub use crate::rules::{DirectoryLinks, DirectorySize, Identity, Manner, NewGroup, Reading, Rules, Start};
 pub use crate::interest::Interest;

@@ -50,7 +50,7 @@ impl Windows {
             return false;
         }
         match self.target_at(target) {
-            Some(gate) => matches!(gate, GateTarget::Wide(_) | GateTarget::PortableImport(_)),
+            Some(gate) => matches!(gate, GateTarget::PortableImport(_)),
             None => !self.core.modules.iter().any(|module| !module.wide && Region { base: module.base, len: module.size }.contains(target)),
         }
     }

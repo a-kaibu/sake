@@ -7,7 +7,9 @@ use sake_raster::gdi::path::Bracket;
 use sake_raster::gdi::wide::{Cap, Join, Nib};
 
 use super::api::dc_ref_of;
-use super::draw::{Stroke, fill_path, geometric_nib, path_to_region, select_clip_path, stroke_and_fill_path, stroke_path, uncut_case};
+use super::draw::{fill_path, path_to_region, select_clip_path, stopped, stroke_and_fill_path, stroke_path};
+use sake_gdi32_core::ink::Stroke;
+use sake_gdi32_core::stroke::{geometric_nib, uncut_case};
 use super::pen::{PS_GEOMETRIC, PS_NULL};
 use super::{Gdi, Hgdi};
 use sake_gdi32_core::paths::Paths;
@@ -83,7 +85,7 @@ fn widen_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
             if current.place().map().shift().is_none() {
                 return Err(unsupported(API, Gdi32Case::MappedDrawing));
             }
-            geometric_nib(API, current, Stroke { style: pen.style, width: pen.width, user: pen.user })?
+            geometric_nib(current, Stroke { style: pen.style, width: pen.width, user: pen.user }).map_err(|halt| stopped(API, halt))?
         }
         Some(pen) if pen.ext => return Ok(Reply::Return(FALSE)),
         _ => Nib::new(1, Cap::Round, Join::Round),
