@@ -42,7 +42,6 @@ static void last(HRESULT hr) {
 
 /* 呼ばれると思っていない装置の手は、番号を言って終わる。 */
 #define SLOT(n) static void WINAPI slot##n(void) { line("slot", n); ExitProcess(42); }
-SLOT(3)
 SLOT(4)
 SLOT(5)
 SLOT(10)
@@ -149,8 +148,13 @@ SLOT(115)
 SLOT(116)
 SLOT(117)
 SLOT(118)
+static HRESULT WINAPI cooperative(void *self) {
+    (void)self;
+    put("TestCooperativeLevel\r\n");
+    return 0;
+}
 static void fill_slots(void) {
-    table[3] = (void *)slot3;
+    table[3] = (void *)cooperative;
     table[4] = (void *)slot4;
     table[5] = (void *)slot5;
     table[10] = (void *)slot10;
