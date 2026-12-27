@@ -1,7 +1,7 @@
 /*
  * IDirectDrawGammaControl で表を決めた後の読み直しと、面や DirectDraw を作り直した後の表。
  *
- * 画面の色が目に見えて変わらないように、決める表は初めの表の各語を 1 段 (0x101) より小さくずらしたものだけにし、終わりに初めの表へ戻す。値は書かず、どの表と同じかだけを書く。
+ * 画面の色が目に見えて変わらないように、決める表は初めの表の各語を 1 段 (0x101) より小さくずらしたものだけにし、終わりに IDirectDrawGammaControl で初めの表へ戻す。値は書かず、どの表と同じかだけを書く。
  */
 #include "out.h"
 #include "ddraw.h"
@@ -12,7 +12,6 @@ static const GUID IID_IDirectDraw7 = {0x15e65ec0, 0x3b9c, 0x11d2, {0xb9, 0x2f, 0
 static const GUID IID_IDirectDrawGammaControl = {0x69c11c3e, 0xb46b, 0x11d1, {0xad, 0x7a, 0x00, 0xc0, 0x4f, 0xc2, 0x9b, 0x4e}};
 
 IMPORT BOOL WINAPI GetDeviceGammaRamp(HDC dc, void *ramp);
-IMPORT BOOL WINAPI SetDeviceGammaRamp(HDC dc, void *ramp);
 
 typedef struct GAMMA GAMMA;
 typedef struct {
@@ -187,7 +186,6 @@ void entry(void) {
     drop(primary, gamma);
     line("dd.release", dd->vtbl->release(dd));
     exclusive();
-    line("restore", (DWORD)SetDeviceGammaRamp(screen, first));
     device("end");
     ReleaseDC(NULL, screen);
     put("ddramp: exit\r\n");

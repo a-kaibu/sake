@@ -133,7 +133,6 @@ GetDIBColorTable@16
 GetDIBits@28
 GetDeviceCaps@8
 GetDeviceGammaRamp@8
-SetDeviceGammaRamp@8
 GetFontData@20
 GetFontLanguageInfo@4
 GetFontUnicodeRanges@8
