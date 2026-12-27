@@ -129,6 +129,49 @@ static void write(void *context, void *resource, DWORD value) {
     SLOT(FLUSH, context, CONTEXT2_FLUSH)(context);
 }
 
+/* 共有の旗を持つ説明ごとに、作る答えだけを出す。 */
+static void shapes(void) {
+    static const DWORD planes[][11] = {
+        {SIDE, SIDE, 2, 1, BGRA, 1, 0, 0, 0x8, 0, 2},
+        {SIDE, SIDE, 0, 1, BGRA, 1, 0, 0, 0x28, 0, 2},
+        {SIDE, SIDE, 1, 2, BGRA, 1, 0, 0, 0x8, 0, 2},
+        {SIDE, SIDE, 1, 6, BGRA, 1, 0, 0, 0x8, 0, 6},
+        {SIDE, SIDE, 1, 1, BGRA, 4, 0, 0, 0x20, 0, 2},
+        {SIDE, SIDE, 1, 1, 45, 1, 0, 0, 0x40, 0, 2},
+        {SIDE, SIDE, 1, 1, BGRA, 1, 0, 1, 0x8, 0, 2},
+        {SIDE, SIDE, 1, 1, BGRA, 1, 0, 3, 0, 0x10000, 2},
+        {SIDE, SIDE, 1, 1, 71, 1, 0, 0, 0x8, 0, 2},
+        {SIDE, SIDE, 0, 1, BGRA, 1, 0, 0, 0x28, 0, 3},
+    };
+    static const DWORD lines[][8] = {{SIDE, 1, 1, BGRA, 0, 0x8, 0, 2}};
+    static const DWORD volumes[][9] = {{SIDE, SIDE, SIDE, 1, BGRA, 0, 0x8, 0, 2}};
+    static const DWORD buffers[][6] = {
+        {64, 0, 0x1, 0, 2, 0},
+        {64, 2, 0x8, 0x10000, 2, 0},
+        {64, 3, 0, 0x20000, 2, 0},
+        {64, 0, 0x88, 0, 0x42, 4},
+        {64, 0, 0x80, 0, 0x22, 0},
+    };
+    DWORD i;
+    void *made;
+    for (i = 0; i < sizeof planes / sizeof planes[0]; i++) {
+        made = NULL;
+        line("plane", SLOT(MAKE_DATA, first, DEVICE3_CREATE_TEXTURE_2D)(first, planes[i], NULL, &made));
+        drop(made);
+    }
+    made = NULL;
+    line("line", SLOT(MAKE_DATA, first, DEVICE3_CREATE_TEXTURE_1D)(first, lines[0], NULL, &made));
+    drop(made);
+    made = NULL;
+    line("volume", SLOT(MAKE_DATA, first, DEVICE3_CREATE_TEXTURE_3D)(first, volumes[0], NULL, &made));
+    drop(made);
+    for (i = 0; i < sizeof buffers / sizeof buffers[0]; i++) {
+        made = NULL;
+        line("small", SLOT(MAKE_DATA, first, DEVICE3_CREATE_BUFFER)(first, buffers[i], NULL, &made));
+        drop(made);
+    }
+}
+
 void entry(void) {
     void *shared, *plain, *opened, *twice, *same, *buffer = NULL;
     HANDLE handle, buffered;
@@ -194,6 +237,7 @@ void entry(void) {
         buffered = handle_of("buffer.handle", buffer);
         open("buffer.open", second, buffered, &IID_BUFFER);
     }
+    shapes();
     put("d3d11handle: end\r\n");
     ExitProcess(42);
 }
