@@ -45,8 +45,6 @@ pub struct Shape(Word);
 
 impl Shape {
     /// 番地の幅が `word` のプログラムの並び。
-    ///
-    /// 篩型で絞らない: 幅はどちらでも (並びを選ぶだけ)
     #[must_use]
     pub const fn of(word: Word) -> Self {
         Self(word)
@@ -155,8 +153,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: この幅の列の頭と記録の長さ @kani(section_shape)
-    ///
-    /// 篩型で絞らない: 二つの幅のどちらか
     #[must_use]
     pub const fn pool(self) -> Pool {
         Pool { links: self.links(), record_len: self.record_len() }
@@ -166,8 +162,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 語は番地の幅、欄は 4 バイトで、小さい端から @kani(section_images)
-    ///
-    /// 篩型で絞らない: 値はどれでも (並べるだけ)
     fn image(self, words: &[u64], fields: &[u32], rest: &[u64]) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(48);
         self.push_words(&mut bytes, words);
@@ -182,9 +176,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 一つの語は小さい端から 4 バイトか 8 バイト @kani(section_images)
-    /// - 変える: bytes
-    ///
-    /// 篩型で絞らない: 値はどれでも (狭い語は下の 4 バイト)
     #[flux_rs::spec(fn(Self, &mut Vec<u8>, &[u64]))]
     fn push_words(self, bytes: &mut Vec<u8>, words: &[u64]) {
         for word in words {
@@ -200,8 +191,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 構造の全てのバイト (24 か 40) @kani(section_images)
-    ///
-    /// 篩型で絞らない: 回る回数の欄はどの値でも (写すだけ)
     #[must_use]
     pub fn section(self, spin: u32) -> Vec<u8> {
         self.image(&[self.0.ones()], &[u32::MAX, 0], &[0, 0, u64::from(spin)])
@@ -211,8 +200,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 構造の長さの 0 @kani(section_images)
-    ///
-    /// 篩型で絞らない: 長さは幅ごとの定数で、証明が値を確かめる
     #[must_use]
     pub fn deleted(self) -> Vec<u8> {
         self.image(&[0], &[0, 0], &[0, 0, 0])
@@ -223,8 +210,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 記録の全てのバイト (32 か 48) @kani(section_images)
-    ///
-    /// 篩型で絞らない: アドレスはどの値でも (書くだけ)
     #[must_use]
     pub fn record(self, cs: u32, Links { flink, blink }: Links) -> Vec<u8> {
         self.image(&[0, u64::from(cs), u64::from(flink), u64::from(blink)], &[0, 1, 0, 0], &[])
@@ -234,8 +219,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 記録の長さの 0 @kani(section_images)
-    ///
-    /// 篩型で絞らない: 長さは幅ごとの定数で、証明が値を確かめる
     #[must_use]
     pub fn cleared(self) -> Vec<u8> {
         self.image(&[0; 4], &[0; 4], &[])
