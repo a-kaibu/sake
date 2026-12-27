@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use proptest::prelude::*;
 
-use super::compute::group;
+use super::compute::{Bank, Window, group};
 use super::contents::Contents;
 use super::mesh::{Cull, Viewport};
 use super::output::{Compare, Depths, Merge, Test};
@@ -199,8 +199,10 @@ fn a_compute_shader_is_read() {
     let code = parse(Stage::Compute, &TRIPLE).unwrap();
     assert_eq!(code.stores(), [0]);
     let program = Program::new(Rc::new(code), Vec::new());
-    let written: Vec<(usize, u32, u32)> = group(&program, [2, 0, 0]).iter().map(|write| (write.slot, write.element, write.value[0])).collect();
-    assert_eq!(written, [(0, 8, 25), (0, 9, 28), (0, 10, 31), (0, 11, 34)]);
+    let mut bank = Bank { read: Vec::new(), written: vec![Window { slot: 0, bytes: vec![0; 48] }] };
+    group(&program, [2, 0, 0], &mut bank);
+    let words: Vec<u32> = bank.written[0].bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
+    assert_eq!(words, [0, 0, 0, 0, 0, 0, 0, 0, 25, 28, 31, 34]);
     // 版は 5.0、組の糸の数は 1 から 1024 個。
     let mut version = TRIPLE;
     version[0] = 0x40;

@@ -24,7 +24,7 @@ fn extents((_, bits): Status) -> [f32; 4] {
 
 #[test]
 fn placed_vertices_keep_their_own_positions() {
-    let status = after_screen(UNDRAWN, &[[20.0, 2.0], [28.0, 2.0], [20.0, 9.0]], WHOLE, (true, true));
+    let status = after_screen(UNDRAWN, &[[20.0, 2.0], [28.0, 2.0], [20.0, 9.0]], WHOLE, Tracked { codes: true, extents: true });
     assert_eq!(status.0, 0x0100_2002);
     assert_eq!(extents(status), [20.0, 28.0, 2.0, 9.0]);
 }
@@ -89,8 +89,8 @@ proptest! {
 
     #[test]
     fn the_box_holds_every_placed_point(first in proptest::collection::vec(any_point(), 1..6), second in proptest::collection::vec(any_point(), 1..6)) {
-        let once = after_screen(UNDRAWN, &first, WHOLE, (true, true));
-        let twice = after_screen(once, &second, WHOLE, (true, true));
+        let once = after_screen(UNDRAWN, &first, WHOLE, Tracked { codes: true, extents: true });
+        let twice = after_screen(once, &second, WHOLE, Tracked { codes: true, extents: true });
         let [left, right, top, bottom] = extents(twice);
         for [x, y] in first.iter().chain(&second) {
             prop_assert!(left <= *x && *x <= right && top <= *y && *y <= bottom);
@@ -119,7 +119,7 @@ proptest! {
 
     #[test]
     fn turning_both_off_changes_nothing(points in proptest::collection::vec(any_point(), 0..6)) {
-        prop_assert_eq!(after_screen(UNDRAWN, &points, WHOLE, (false, false)), UNDRAWN);
+        prop_assert_eq!(after_screen(UNDRAWN, &points, WHOLE, Tracked { codes: false, extents: false }), UNDRAWN);
     }
 
     /// 符号の無い点は箱の中。左右・上下・前後は、w が負でなければ同時に外にならない。

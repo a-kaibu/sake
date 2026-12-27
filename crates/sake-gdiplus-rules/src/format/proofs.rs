@@ -1,6 +1,6 @@
 //! 文字の並べ方の番号とタブの位置の、全ての値についての性質。
 
-use super::{Format, numbered};
+use super::{Format, Last, numbered};
 use sake_vector::real::Real;
 use crate::status::Status;
 
@@ -9,7 +9,7 @@ use crate::status::Status;
 #[kani::unwind(1)]
 fn gdiplus_format_numbers() {
     let (value, last): (u32, u32) = (kani::any(), kani::any());
-    match numbered(value, last) {
+    match numbered(value, Last(last)) {
         Ok(kept) => assert!(kept == value && value <= last),
         Err(status) => assert!(status == Status::InvalidParameter && value > last),
     }

@@ -389,7 +389,7 @@ pub(super) const fn destroyed(usage: Usage, held: Option<bool>) -> Result<(bool,
 }
 
 /// # 契約
-/// - 拒む: 共有のカーソルか今のカーソルと、大きいアイコンから作った小さいアイコンのハンドル、[`super::class::icon::icon_usage`] の拒むもの、クラスが使ううちに壊してからウィンドウを作っていないアイコンなら `End`
+/// - 拒む: 始めの今のカーソルか選んでいる今のカーソルと、大きいアイコンから作った小さいアイコンのハンドル、[`super::class::icon::icon_usage`] の拒むもの、クラスが使ううちに壊してからウィンドウを作っていないアイコンなら `End`
 /// - 後: 共有のアイコン (システムと資源の) は消さずに TRUE、CreateIcon のアイコンは消して TRUE (どちらも最後のエラーは変えない)。クラスの大きいアイコンなら、消して FALSE (最後のエラーは変えない)。ただしクラスが小さいアイコンを作った後なら、次のウィンドウを作った後の DestroyIcon がもう一度 TRUE @test(sake::guests iconclass::the_default_host_matches_windows)。作ったカーソルは消して TRUE @test(sake::guests iconmade::the_default_host_matches_windows)。NULL とハンドルでない値は FALSE と ERROR_INVALID_CURSOR_HANDLE @test(sake::guests iconown::the_default_host_matches_windows) @test(the_icons_scenario_translated_matches_windows) @test(the_resicon_scenario_translated_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hicon,)) -> Result<Reply, End>)]
 fn destroy_icon(ctx: &mut Ctx<'_, '_, User>, (icon,): (Hicon,)) -> Result<Reply, End> {
@@ -403,6 +403,8 @@ fn destroy_icon(ctx: &mut Ctx<'_, '_, User>, (icon,): (Hicon,)) -> Result<Reply,
             ctx.dll_mut().cursors.destroy(handle);
             Ok(Reply::Return(TRUE))
         }
+        // 共有のカーソル (システムと資源の) は消さずに TRUE (guest/copyrest.golden の arrow)。
+        Standing::Cursor if is_shared_cursor(handle) || super::rescursor::is_loaded(ctx.dll(), handle) => Ok(Reply::Return(TRUE)),
         Standing::Made | Standing::Cursor => Err(unsupported(API, User32Case::NotSharedIcon)),
     }
 }
@@ -410,19 +412,31 @@ fn destroy_icon(ctx: &mut Ctx<'_, '_, User>, (icon,): (Hicon,)) -> Result<Reply,
 /// `CopyIcon(icon)`。
 ///
 /// # 契約
-/// - 拒む: LoadIcon の資源のアイコン・カーソル・クラスが使ううちに壊したアイコン (写しを Windows で測っていない) と、ハンドルが尽きれば `Unsupported`
-/// - 後: CreateIcon と標準のアイコンは、DestroyIcon で壊せる新しいハンドルの写し。アイコンでない値は 0 と ERROR_INVALID_CURSOR_HANDLE @test(sake::guests drawicon::the_default_host_matches_windows)
+/// - 拒む: 大きいアイコンから作った小さいアイコンとクラスが使ううちに壊したアイコン (写しを Windows で測っていない) と、ハンドルが尽きれば `Unsupported`
+/// - 後: 作ったカーソルはカーソルの写し、他のアイコンとカーソルは DestroyIcon で壊せる新しいハンドルの写し @test(sake::guests copyrest::the_default_host_matches_windows)。アイコンでない値は 0 と ERROR_INVALID_CURSOR_HANDLE @test(sake::guests drawicon::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hicon,)) -> Result<Reply, End>)]
 fn copy_icon(ctx: &mut Ctx<'_, '_, User>, (icon,): (Hicon,)) -> Result<Reply, End> {
     const API: &str = "CopyIcon";
     let handle = Hcursor(icon.0);
-    let picture = match standing(ctx.dll(), handle) {
-        Standing::Created => ctx.dll().cursors.picture(handle).cloned().ok_or(sake::win::state("作ったアイコンが表に無い"))?,
-        Standing::Stock => super::picture::Picture::Stock(handle),
-        Standing::Nothing => return ctx.fail(WinError::INVALID_CURSOR_HANDLE, 0),
-        Standing::Loaded | Standing::Held | Standing::Made | Standing::Cursor => return Err(unsupported(API, User32Case::UnmeasuredIconPicture)),
+    let kind = standing(ctx.dll(), handle);
+    if kind == Standing::Nothing {
+        return ctx.fail(WinError::INVALID_CURSOR_HANDLE, 0);
+    }
+    let cursors = &ctx.dll().cursors;
+    let copy = match (kind, cursors.drawn(handle).cloned()) {
+        // カーソルの写しはカーソル (guest/copyrest.golden の created.cursor)。
+        (_, Some(cursor)) => ctx.dll_mut().cursors.insert(cursor),
+        (kind, None) => {
+            let picture = match kind {
+                Standing::Created => cursors.picture(handle).cloned().ok_or(sake::win::state("作ったアイコンが表に無い"))?,
+                Standing::Stock | Standing::Cursor => super::picture::Picture::Stock(handle),
+                Standing::Loaded => cursors.icon_group(handle).map(|(module, name)| super::picture::Picture::Resource(module, name)).ok_or(sake::win::state("資源のアイコンの組が無い"))?,
+                Standing::Held | Standing::Made | Standing::Nothing => return Err(unsupported(API, User32Case::UnmeasuredIconPicture)),
+            };
+            ctx.dll_mut().cursors.create_icon(picture)
+        }
     };
-    let copy = ctx.dll_mut().cursors.create_icon(picture).ok_or(unsupported(API, User32Case::CursorHandlesExhausted))?;
+    let copy = copy.ok_or(unsupported(API, User32Case::CursorHandlesExhausted))?;
     Ok(Reply::Return(copy.0))
 }
 

@@ -18,6 +18,8 @@ pub enum Unnamed {
     Socket(u64),
     /// 数を数える口。
     Counter,
+    /// epoll。
+    Watcher,
     /// 端末などの外の口。
     Outside {
         /// OS の層が付けた番号。
@@ -81,7 +83,8 @@ impl<S: Store> Files<S> {
             // (ソケットは `/proc` からは開けない)
             Unnamed::Socket(_) => return Err(Refusal::NothingThere.into()),
             // (Linux の数を数える口の節は root の持ち物で、他の利用者は開く権限が無い)
-            Unnamed::Counter => {
+            // (どちらも Linux の anon_inode)
+            Unnamed::Counter | Unnamed::Watcher => {
                 self.permit_unnamed(what, OWNER_READ)?;
                 return Err(Refusal::Denied.into());
             }
@@ -108,7 +111,7 @@ impl<S: Store> Files<S> {
             Unnamed::Pipe(id) => self.table.pipe_mode(id)?,
             Unnamed::Outside { .. } => OWNER_READ | OWNER_WRITE,
             Unnamed::Socket(_) => EVERY_RIGHT,
-            Unnamed::Counter => 0,
+            Unnamed::Counter | Unnamed::Watcher => 0,
         };
         if mode & want == want { Ok(()) } else { Err(Refusal::Denied.into()) }
     }

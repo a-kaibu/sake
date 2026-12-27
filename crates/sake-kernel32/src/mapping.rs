@@ -51,7 +51,7 @@ pub static APIS: [Api; 8] = [
     api!(Kernel32, "OpenFileMappingW", portable open_file_mapping_w),
     api!(Kernel32, "MapViewOfFile", portable map_view_of_file),
     api!(Kernel32, "MapViewOfFileEx", map_view_of_file_ex),
-    api!(Kernel32, "UnmapViewOfFile", unmap_view_of_file),
+    api!(Kernel32, "UnmapViewOfFile", portable unmap_view_of_file),
     api!(Kernel32, "FlushViewOfFile", flush_view_of_file),
 ];
 
