@@ -1,6 +1,20 @@
 //! バッファとテクスチャの説明を確かめる。
 use super::*;
 
+/// 使い方 `usage` の資源が共有の旗を持てるか。
+///
+/// # 契約
+/// - 拒む: 動的な資源の共有は `Bad`、書き換えない資源の共有は測っていない組 `flags`
+/// - 後: 旗が無いか、既定か読み返しの使い方なら受ける @test(sake::guests d3d11handle::the_default_host_matches_windows)
+fn shared(usage: Usage, misc: u32, flags: Unmeasured) -> Result<(), Refused> {
+    match usage {
+        _ if misc & MISC_SHARED == 0 => Ok(()),
+        Usage::Default | Usage::Staging => Ok(()),
+        Usage::Dynamic => Err(Refused::Bad),
+        Usage::Immutable => Err(Refused::Unmeasured(flags)),
+    }
+}
+
 /// D3D11_BUFFER_DESC から資源を組む。
 ///
 /// # 契約
@@ -12,9 +26,10 @@ use super::*;
 pub fn buffer(desc: [u32; 6]) -> Result<Resource<()>, Refused> {
     let [size, usage, bind, cpu, misc, stride] = desc;
     let usage = Access { usage, bind, cpu }.usage().ok_or(Refused::Bad)?;
-    if bind & !(0x4FF) != 0 || misc & !(MISC_INDIRECT | MISC_RAW | MISC_STRUCTURED) != 0 {
+    if bind & !(0x4FF) != 0 || misc & !(MISC_INDIRECT | MISC_RAW | MISC_STRUCTURED | MISC_SHARED) != 0 {
         return Err(Refused::Unmeasured(Unmeasured::BufferFlags));
     }
+    shared(usage, misc, Unmeasured::BufferFlags)?;
     let structured = misc & MISC_STRUCTURED != 0;
     let views = bind & (BIND_SHADER | BIND_UNORDERED) != 0;
     let odd = size == 0
@@ -116,9 +131,10 @@ pub(super) fn texture(shape: Shape, texels: Texels, room: u32) -> Result<Resourc
     if odd {
         return Err(Refused::Bad);
     }
-    if bind & !known != 0 || cpu & !(CPU_WRITE | CPU_READ) != 0 || misc & !(MISC_MIPS | MISC_CUBE | MISC_CLAMP) != 0 {
+    if bind & !known != 0 || cpu & !(CPU_WRITE | CPU_READ) != 0 || misc & !(MISC_MIPS | MISC_CUBE | MISC_CLAMP | MISC_SHARED) != 0 {
         return Err(Refused::Unmeasured(Unmeasured::TextureFlags));
     }
+    shared(usage, misc, Unmeasured::TextureFlags)?;
     if misc & MISC_MIPS != 0 && (bind & (BIND_TARGET | BIND_SHADER) != BIND_TARGET | BIND_SHADER || !serves(format, Uses(TARGET))) {
         return Err(Refused::Bad);
     }

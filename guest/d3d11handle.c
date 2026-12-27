@@ -138,7 +138,6 @@ static void shapes(void) {
         {SIDE, SIDE, 1, 6, BGRA, 1, 0, 0, 0x8, 0, 6},
         {SIDE, SIDE, 1, 1, BGRA, 4, 0, 0, 0x20, 0, 2},
         {SIDE, SIDE, 1, 1, 45, 1, 0, 0, 0x40, 0, 2},
-        {SIDE, SIDE, 1, 1, BGRA, 1, 0, 1, 0x8, 0, 2},
         {SIDE, SIDE, 1, 1, BGRA, 1, 0, 3, 0, 0x10000, 2},
         {SIDE, SIDE, 1, 1, 71, 1, 0, 0, 0x8, 0, 2},
         {SIDE, SIDE, 0, 1, BGRA, 1, 0, 0, 0x28, 0, 3},
@@ -157,6 +156,14 @@ static void shapes(void) {
     for (i = 0; i < sizeof planes / sizeof planes[0]; i++) {
         made = NULL;
         line("plane", SLOT(MAKE_DATA, first, DEVICE3_CREATE_TEXTURE_2D)(first, planes[i], NULL, &made));
+        drop(made);
+    }
+    {
+        static const DWORD IMMUTABLE[11] = {SIDE, SIDE, 1, 1, BGRA, 1, 0, 1, 0x8, 0, 2};
+        static const DWORD WORDS[SIDE * SIDE] = {0};
+        INITIAL initial = {(void *)WORDS, SIDE * 4, 0};
+        made = NULL;
+        line("immutable", SLOT(MAKE_DATA, first, DEVICE3_CREATE_TEXTURE_2D)(first, IMMUTABLE, &initial, &made));
         drop(made);
     }
     made = NULL;
