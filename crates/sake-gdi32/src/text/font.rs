@@ -69,6 +69,21 @@ pub struct Font {
     /// W の関数が書いた名前の欄と DESIGNVECTOR の印。`None` は A の関数で作ったフォントで、欄は `face` を UTF-16 にしたもの。
     #[save(4, absent = None)]
     written: Option<Written>,
+    /// 字の画素が Windows と違っても描くか。
+    #[save(5, absent = Glyphs::Measured)]
+    pub(crate) glyphs: Glyphs,
+}
+
+/// フォントの字の画素を Windows に合わせる決まり。こた が認めた例外は MessageBox の書体の Segoe UI だけ (docs/measured/user32.md の
+/// MessageBoxA)。例外を付けるのは [`Gdi::message_font`] だけで、LOGFONT から作り直したフォントには付かない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub(crate) enum Glyphs {
+    /// Windows と同じ画素にできる字だけを描き、他は断る。
+    #[save(1)]
+    Measured,
+    /// 命令を実行できない字も、命令を使わない輪郭で描く。
+    #[save(2)]
+    MessageBox,
 }
 
 /// 論理フォントが名前で対応づいた実体。
@@ -99,7 +114,7 @@ impl Font {
         for (to, from) in face.iter_mut().zip(row.face()) {
             *to = *from;
         }
-        Font { header: *row.header(), face, bound: Bound::Nothing, written: None }
+        Font { header: *row.header(), face, bound: Bound::Nothing, written: None, glyphs: Glyphs::Measured }
     }
 
     /// 対応づきを持たない論理フォントが、`other` と同じ頼みか。
@@ -118,7 +133,7 @@ impl Font {
     /// - 後: その 7 語と名前で、メモリのフォントに対応づかない @test(sake::guests stock::the_default_host_matches_windows)
     #[must_use]
     pub(crate) const fn stock_font(header: [u32; 7], face: [u8; FACE_LEN]) -> Font {
-        Font { header, face, bound: Bound::Nothing, written: None }
+        Font { header, face, bound: Bound::Nothing, written: None, glyphs: Glyphs::Measured }
     }
 
     /// 名前の前の 7 語。
@@ -268,7 +283,7 @@ impl Font {
             }
             *slot = byte;
         }
-        Font { header, face: kept, bound: Bound::Nothing, written: None }
+        Font { header, face: kept, bound: Bound::Nothing, written: None, glyphs: Glyphs::Measured }
     }
 
     /// 名前の NUL までのバイトの数 (NUL を含む)。
@@ -394,7 +409,7 @@ fn add_wide(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bytes: &[u8], stamp: 
     let (head, names) = bytes.split_at_checked(HEADER_LEN).ok_or(unsupported(api, Gdi32Case::UnreadableLogFont))?;
     let units: Vec<u16> = names.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).take(NAME_UNITS).collect();
     let face = wide_face(units.get(..FACE_LEN).absent(Absent::PastEnd, &units), ctx.core().code_page).map_err(|case| unsupported(api, case))?;
-    add_font(ctx, Font { header: header_words(head), face, bound: Bound::Nothing, written: Some(Written::new(units, stamp)) })
+    add_font(ctx, Font { header: header_words(head), face, bound: Bound::Nothing, written: Some(Written::new(units, stamp)), glyphs: Glyphs::Measured })
 }
 
 /// 軸の数 `axes` のフォントを作れるか。
@@ -488,7 +503,7 @@ fn create_font_a(ctx: &mut Ctx<'_, '_, Gdi>, arguments: Arguments) -> Result<Rep
     if ctx.core().code_page == CodePage::Japanese && cp932::decode(before_nul(&face), Invalid::Fail).is_err() {
         return Err(unsupported(API, Gdi32Case::NameInvalidCp932));
     }
-    add_font(ctx, Font { header: header_of(arguments), face, bound: Bound::Nothing, written: None })
+    add_font(ctx, Font { header: header_of(arguments), face, bound: Bound::Nothing, written: None, glyphs: Glyphs::Measured })
 }
 
 /// CreateFont の引数の LOGFONT の名前の前の 7 語。
@@ -517,7 +532,7 @@ fn create_font_w(ctx: &mut Ctx<'_, '_, Gdi>, arguments: Arguments) -> Result<Rep
         name.ok_or(unsupported(API, Gdi32Case::NameWithoutNul))?.units().iter().copied().take_while(|&unit| unit != 0).collect()
     };
     let face = wide_face(&units, ctx.core().code_page).map_err(|case| unsupported(API, case))?;
-    add_font(ctx, Font { header: header_of(arguments), face, bound: Bound::Nothing, written: Some(Written::new(units, DESIGN_STAMP)) })
+    add_font(ctx, Font { header: header_of(arguments), face, bound: Bound::Nothing, written: Some(Written::new(units, DESIGN_STAMP)), glyphs: Glyphs::Measured })
 }
 
 /// GetObjectA・GetObjectW のフォント ([`logfont`])。
@@ -629,7 +644,11 @@ impl Gdi {
     pub fn message_font(&mut self, height: i32, code_page: CodePage) -> Option<Hgdi> {
         const DEFAULT_CHARSET: u8 = 1;
         const CLEARTYPE_QUALITY: u8 = 5;
-        self.named_font(height, Some(400), b"Segoe UI", code_page, (DEFAULT_CHARSET, CLEARTYPE_QUALITY))
+        let handle = self.named_font(height, Some(400), b"Segoe UI", code_page, (DEFAULT_CHARSET, CLEARTYPE_QUALITY))?;
+        if let Some(Object::Font(font, _)) = self.get_mut(handle) {
+            font.glyphs = Glyphs::MessageBox;
+        }
+        Some(handle)
     }
 
     /// 名前 `face` の、文字集合と画質が `(charset, quality)` のフォント ([`Gdi::dialog_font`] と [`Gdi::message_font`])。
@@ -642,7 +661,7 @@ impl Gdi {
         for (slot, &byte) in kept.iter_mut().take(FACE_LEN - 1).zip(face) {
             *slot = byte;
         }
-        let mut font = Font { header: [height.cast_unsigned(), 0, 0, 0, u32::from(weight.absent(Absent::Omitted, 400)), u32::from_le_bytes([0, 0, 0, charset]), u32::from_le_bytes([0, 0, quality, 0])], face: kept, bound: Bound::Nothing, written: None };
+        let mut font = Font { header: [height.cast_unsigned(), 0, 0, 0, u32::from(weight.absent(Absent::Omitted, 400)), u32::from_le_bytes([0, 0, 0, charset]), u32::from_le_bytes([0, 0, quality, 0])], face: kept, bound: Bound::Nothing, written: None, glyphs: Glyphs::Measured };
         font.bound = match bind(self, &font, code_page) {
             // 名前の無い書体のダイアログは、選んだ面ではなく System を使う (Windows 実機 guest/fontsubst.c の無い書体のダイアログ)。
             Bound::System(face) if face.choice == Choice::Mapped => Bound::Nothing,

@@ -6,15 +6,15 @@ use sake_raster::surface::proofs::any_color;
 #[kani::proof]
 #[kani::unwind(1)]
 fn ddraw_lists_read_whole_triangles() {
-    use crate::figures::Reading;
+    use crate::figures::{Asked, Reading};
     let (kind, count, picks, at): (u32, u32, u32, u32) = (kani::any(), kani::any(), kani::any(), kani::any());
     kani::assume(count < u32::MAX && picks < u32::MAX);
     let used = |given: u32| if kind == 4 { if given % 3 == 2 { given + 1 } else { given - given % 3 } } else { given };
-    match Reading::of(kind, count, None) {
+    match Reading::of(Asked { kind, count }, None) {
         Some(reading) => assert!((1..=6).contains(&kind) && (reading.count, reading.used, reading.indices) == (count, used(count), None)),
         None => assert!(!(1..=6).contains(&kind)),
     }
-    match Reading::of(kind, count, Some((at, picks))) {
+    match Reading::of(Asked { kind, count }, Some((at, picks))) {
         Some(reading) => assert!((2..=6).contains(&kind) && (reading.count, reading.used, reading.indices) == (count, count, Some((at, used(picks))))),
         None => assert!(!(2..=6).contains(&kind)),
     }

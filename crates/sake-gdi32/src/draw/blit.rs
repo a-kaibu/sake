@@ -17,6 +17,7 @@ use sake_gdi32_core::stencil::Stencil;
 use sake_gdi32_core::stretch::Stretch;
 use sake_raster::gdi::halftone;
 use super::*;
+use sake_gdi32_core::transfer::{Elements, Move, Reach, halftone_fits, row_len, sized_area, vertex_bytes};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Gdi;
@@ -57,24 +58,14 @@ pub(super) fn blit_input(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, args: [u32; 
     // 負の幅・高さは転送元の矩形も同じだけ動かすので、画素のずれは二つの点の差のまま (guest/patworld.golden)。
     let Point { x: left, y: top } = target.dc.shift(api)?.point(x.cast_signed(), y.cast_signed());
     let Point { x: sx, y: sy } = source.dc.shift(api)?.point(source_x.cast_signed(), source_y.cast_signed());
-    let shift = (sx.saturating_sub(left), sy.saturating_sub(top));
+    let shift = Move { to: Point { x: left, y: top }, from: Point { x: sx, y: sy } }.shift();
     let pat = if use_pattern { pattern(ctx.dll(), api, brush, &target)? } else { Some(Pattern::Solid(0)) };
     Ok(BlitInput { target, area, source, shift, mix, pat })
 }
 
-/// 転送先の矩形 `area` のうち、`shift` だけずらした画素が転送元の範囲 `bounds` の中にある部分 (Windows 実機
-/// guest/bltedge.golden: 転送元のビットマップの外に当たる転送先の画素は、ROP によらず変わらない)。
-///
-/// # 契約
-/// - 後: `area` の点で、`shift` だけずらした点が `bounds` にある点の矩形。無ければ空 @kani(gdi_blit_within_source) @test(sake::guests bltedge::the_default_host_matches_windows)
-#[must_use]
-pub(super) fn within_source(area: Area, bounds: Area, (dx, dy): (i64, i64)) -> Area {
-    area.intersect(bounds.shift(Point { x: dx.saturating_neg(), y: dy.saturating_neg() }))
-}
-
 /// # 契約
 /// - 拒む: DC でない、負の大きさ、転送元を使う ROP で NULL か DC でない転送元、`source_pixels`・`pattern` の拒むもの、帯を読み書きできなければ `End`
-/// - 後: 転送元を使わない ROP なら `fill` と同じ。使うなら、clip と重なる矩形ごとに転送元の画素を転送先の形式にして全て読み、ROP (パターン、転送元、転送先) の値で書いて TRUE。転送元のビットマップの外に写る画素は描かない ([`within_source`])。転送元の DC が既定の 1x1 のビットマップのままなら何も描かずに TRUE @test(sake::guests bmpmake::the_default_host_matches_windows)
+/// - 後: 転送元を使わない ROP なら `fill` と同じ。使うなら、clip と重なる矩形ごとに転送元の画素を転送先の形式にして全て読み、ROP (パターン、転送元、転送先) の値で書いて TRUE。転送元のビットマップの外に写る画素は描かない ([`Reach::within`])。転送元の DC が既定の 1x1 のビットマップのままなら何も描かずに TRUE @test(sake::guests bmpmake::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる
 /// - 順序: 転送元の全ての部分を読んでから、転送先の各部分を書く (同じ面で重なっても読んだ値を使う)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, RasterOp)) -> Result<Reply, End>)]
@@ -131,11 +122,11 @@ pub(super) fn read_blit_parts(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, tar
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, Area, (&Pixels, Mix, (i64, i64)), (u8, &Pattern)) -> Result<(), End>)]
 pub(super) fn blit(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, (source, mix, (dx, dy)): (&Pixels, Mix, (i64, i64)), (code, pat): (u8, &Pattern)) -> Result<(), End> {
     // 転送元のビットマップの外に写る画素は描かない (guest/bmpmake.golden の copied)。
-    let within = within_source(area, source.layout().bounds(), (dx, dy));
+    let within = Reach { area, bounds: source.layout().bounds() }.within(sake_geom::Point { x: dx, y: dy });
     let parts = read_blit_parts(ctx, api, target, within, (source, mix, (dx, dy)))?;
     for (part, pixels) in parts {
         if code == SRCCOPY {
-            let width = usize::try_from(part.right.saturating_sub(part.left)).map_err(|_| state("転送元の画素の数"))?;
+            let width = row_len(part).ok_or(state("転送元の画素の数"))?;
             replace(ctx, &target.pixels, part, &Rows::packed(&pixels, width))?;
             continue;
         }
@@ -320,10 +311,10 @@ pub fn fill_gradient(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, vertice
     if dc.0 == 0 || vertices.get() == 0 || elements.get() == 0 || nvertices.0 == 0 || nelements.0 == 0 || mode.0 > TRIANGLES {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), vertices, host_len(nvertices.0.saturating_mul(16))).or_unsupported(api, Gdi32Case::UnreadableVertex)?;
+    let bytes = abi::read_vec(ctx.core().process, ctx.env(), vertices, vertex_bytes(nvertices.0)).or_unsupported(api, Gdi32Case::UnreadableVertex)?;
     let corners: Vec<Vertex> = bytes.as_chunks::<16>().0.iter().map(Vertex::read).collect();
     let width: u32 = if mode.0 == TRIANGLES { 3 } else { 2 };
-    let length = host_len(nelements.0.saturating_mul(width.saturating_mul(4)));
+    let length = Elements { count: nelements.0, corners: width }.bytes();
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), elements, length).or_unsupported(api, Gdi32Case::UnreadableElement)?;
     let indices: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
     let limit = if mode.0 == TRIANGLES { nvertices.0 } else { nvertices.0.saturating_add(1) };
@@ -453,9 +444,6 @@ const COLORONCOLOR: u32 = 3;
 /// HALFTONE。
 const HALFTONE: u32 = 4;
 
-/// HALFTONE で一度に作る画素の数の上限。
-const HALFTONE_PIXELS: usize = 1 << 24;
-
 /// 転送元の矩形の画素 `job.pixels` を HALFTONE で `job.dw`×`job.dh` に伸縮した画素。規則は [`halftone`]。
 ///
 /// # 契約
@@ -468,7 +456,7 @@ fn halftoned(job: &ScaledBlit<'_>) -> Result<Vec<u32>, End> {
     }
     let size = |n: i64| usize::try_from(n).map_err(|_| state("伸縮の大きさ"));
     let (dw, dh) = (size(job.stretch.target.width)?, size(job.stretch.target.height)?);
-    if dw.checked_mul(dh).is_none_or(|count| count > HALFTONE_PIXELS) {
+    if !halftone_fits(Size { width: dw, height: dh }) {
         return Err(unsupported(job.api, Gdi32Case::HalftoneTooLarge));
     }
     if job.pixels.is_empty() || dw == 0 || dh == 0 {
@@ -508,7 +496,7 @@ pub(crate) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, 
         return Err(unsupported(API, Gdi32Case::MonoColorBlt));
     }
     let Point { x: sx, y: sy } = input.source.dc.shift(API)?.point(source_x.0, source_y.0);
-    let srect = Area { left: sx, top: sy, right: sx.checked_add(i64::from(swidth.0)).ok_or(state("転送元の矩形"))?, bottom: sy.checked_add(i64::from(sheight.0)).ok_or(state("転送元の矩形"))? };
+    let srect = sized_area(Point { x: sx, y: sy }, Size { width: i64::from(swidth.0), height: i64::from(sheight.0) }).ok_or(state("転送元の矩形"))?;
     if swidth.0 != 0 && sheight.0 != 0 && width.0 != 0 && height.0 != 0 && srect.intersect(input.source.pixels.layout().bounds()) != srect {
         return Err(unsupported(API, Gdi32Case::BltOutsideSourceBitmap));
     }
@@ -521,7 +509,7 @@ pub(crate) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, 
     let job = ScaledBlit { api: API, target: &input.target, area: input.area, pat: input.pat.as_ref().ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?, pixels: &pixels, source: input.source.pixels.layout().depth(), stretch, code };
     // 等倍の SRCCOPY は BitBlt と同じに文字の覚えも写す。
     let moved = if code == SRCCOPY && (sw, sh) == (dw, dh) && dw > 0 && dh > 0 {
-        texts::carried(ctx, API, &input.source, (&input.target, input.area), (srect.left.saturating_sub(input.area.left), srect.top.saturating_sub(input.area.top)))?
+        texts::carried(ctx, API, &input.source, (&input.target, input.area), Move { to: Point { x: input.area.left, y: input.area.top }, from: Point { x: srect.left, y: srect.top } }.shift())?
     } else {
         Vec::new()
     };

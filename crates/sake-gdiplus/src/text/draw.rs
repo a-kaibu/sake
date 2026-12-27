@@ -29,7 +29,7 @@ use sake_gdiplus_rules::text::place::{Across, Along, Column, Indent, Snapped, St
 use sake_gdiplus_rules::text::layout::Role;
 use sake_gdiplus_rules::text::measure::{Advanced, Size, Widths, whole};
 use sake_gdiplus_rules::text::scripts::{Kind, script_of};
-use sake_gdiplus_rules::text::spread::{Cell, Fit, Fitted, LEAST, Scale, Slack, fit_summed, inner, leading, settled};
+use sake_gdiplus_rules::text::spread::{Cell, Fit, Fitted, LEAST, Placed, Scale, Slack, fit_summed, inner, leading, settled};
 use crate::text::{Hint, Laid, NO_CLIP, NO_WRAP, Order, Setting, Sign, TRAILING, MARK, Text, order_of, set_text};
 use sake_vector::real::Real;
 use sake_gdiplus_rules::bounds::PerUnit;
@@ -626,7 +626,7 @@ impl Text<'_> {
         let letters = inner(&cells).len();
         let tail = sampled(Self::tail(run, &cells, molds)?).ok_or(GdiplusCase::OversizedText)?;
         let slack = Slack { tail: scale.units(tail), margin: if self.ruler.typographic { 0 } else { LEAST }, lead: leading(&cells) };
-        let (change, shift) = settled(scale.missing(&cells), slack, (self.place.align, run.first && letters > 1, run.last));
+        let (change, shift) = settled(scale.missing(&cells), slack, Placed { align: self.place.align, first: run.first && letters > 1, last: run.last });
         let shift = i32::try_from(shift).map_err(|_| GdiplusCase::OversizedText)?;
         let paced = Paced { em, typographic: self.ruler.typographic };
         let slid = paced.length(i64::from(shift)).ok_or(GdiplusCase::OversizedText)?;

@@ -27,7 +27,7 @@ use crate::Comctl32;
 use sake::win::ctx::Ctx;
 use sake::win::callback::{Arg, Callback, Then};
 use crate::Next;
-use sake_comctl32_core::flat::{Forward, WM_NCCALCSIZE, forward, prop_answer};
+use sake_comctl32_core::flat::{Forward, Sent, WM_NCCALCSIZE, Window, forward, prop_answer};
 use sake::win::leaf;
 use sake::win::args::Hwnd;
 use sake::win::{Reply, abi::{self, Guest}};
@@ -102,7 +102,7 @@ pub(crate) fn flat_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wparam,
     super::needs::procedure_called(ctx);
     let Flat { old, adjusted } = ctx.dll().flat.get(&hwnd).copied().ok_or(sake::win::state("平らなスクロールバーの元の手続きが無い"))?;
     let args = vec![Arg::Value(hwnd.0), Arg::Value(message.0), Arg::Value(wparam.0), Arg::Value(lparam.0)];
-    let then = match forward(message.0, wparam.0, adjusted).ok_or(unsupported("FlatProc", Comctl32Case::FlatMessage))? {
+    let then = match forward(Sent { message: message.0, wparam: wparam.0 }, adjusted).ok_or(unsupported("FlatProc", Comctl32Case::FlatMessage))? {
         Forward::Twice => match ctx.read_or_raise::<[u32; 4]>(Va::new(lparam.0))? {
             Ok(proposed) => leaf::then::<Comctl32>(&Next::Sized(Sizing { hwnd, old, params: lparam.0, proposed: Some(proposed) })),
             Err(raise) => return Ok(raise),
@@ -140,8 +140,8 @@ pub(crate) fn size_returned(ctx: &mut Ctx<'_, '_, Comctl32>, sizing: Sizing, res
 /// - 失敗: 変えうる ctx — manifest を調べた答えを覚えて止まる
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, Index, Va, Bool32)) -> Result<Reply, End>)]
 fn flat_set_scroll_prop(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, index, _value, _redraw): (Hwnd, Index, Va, Bool32)) -> Result<Reply, End> {
-    let version6 = super::needs::is_version6(ctx)?;
-    let answer = prop_answer(version6, index.0, ctx.dll().flat.contains_key(&hwnd)).ok_or(unsupported("FlatSB_SetScrollProp", Comctl32Case::FlatOtherProperty))?;
+    let window = Window { version6: super::needs::is_version6(ctx)?, initialized: ctx.dll().flat.contains_key(&hwnd) };
+    let answer = prop_answer(window, index.0).ok_or(unsupported("FlatSB_SetScrollProp", Comctl32Case::FlatOtherProperty))?;
     if let Some(flat) = ctx.dll_mut().flat.get_mut(&hwnd) {
         flat.adjusted = true;
     }

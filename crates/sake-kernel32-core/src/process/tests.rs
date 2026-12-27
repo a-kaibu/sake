@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Startup, Width, append_wide, module_path, startup_record};
+use super::{Startup, Width, append_wide, module_path, startup_record, wide_startup_record};
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
@@ -46,5 +46,13 @@ proptest! {
         for (index, word) in words.iter().enumerate() {
             prop_assert_eq!(*word, expected.iter().find(|(at, _)| *at == index).map_or(0, |(_, value)| *value), "欄 {}", index);
         }
+        let wide: Vec<u8> = wide_startup_record(Startup { desktop, title, input, output, error, flags, show }).into_iter().flat_map(u64::to_le_bytes).collect();
+        let at = |offset: usize, size: usize| wide.get(offset..offset.saturating_add(size)).map(|field| field.iter().rev().fold(0, |value: u64, byte| (value << 8) | u64::from(*byte)));
+        let handle = |value: u32| i64::from(value.cast_signed()).cast_unsigned();
+        let fields = [(0, 4, 104), (16, 8, u64::from(desktop)), (24, 8, u64::from(title)), (60, 4, u64::from(flags)), (64, 2, u64::from(show)), (80, 8, handle(input)), (88, 8, handle(output)), (96, 8, handle(error))];
+        for (offset, size, value) in fields {
+            prop_assert_eq!(at(offset, size), Some(value), "番地 {}", offset);
+        }
+        prop_assert_eq!(wide.len(), 104);
     }
 }

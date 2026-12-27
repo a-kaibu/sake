@@ -3438,6 +3438,30 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "shellglyphs"
+about = "MS Shell Dlg の 11 と 13 画素の ASCII の字の送り幅と ClearType の画素のゲスト (`guest/shellglyphs.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellglyphlines"
+about = "MS Shell Dlg と Microsoft Sans Serif の字を品質ごとに並べた、命令を使う大きさの ClearType の画素のゲスト (`guest/shellglyphlines.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellglyphslarge"
+about = "MS Shell Dlg の 16 と 19 画素の ASCII の字の送り幅と ClearType の画素のゲスト (`guest/shellglyphslarge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellsnap"
+about = "MS Shell Dlg と Microsoft Sans Serif の高さごとの寸法と画素のゲスト (`guest/shellsnap.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "textsys"
 about = "システムのフォント (MS ゴシック) の TextOutA の画素を測るゲスト (`guest/textsys.c`)。"
 golden = true
@@ -8102,6 +8126,12 @@ about = "Direct2D のビットマップの作り方、値を読む方法、写�
 golden = true
 
 [[guest]]
+name = "d2dbitmap1"
+about = "Direct2D の装置の文脈の DrawBitmap (1.1) の混ぜ方ごとの画素のゲスト (`guest/d2dbitmap1.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dbrush"
 about = "Direct2D の単色と線形グラデーションのブラシと色の並びの作り方、照会、参照の数、値の変え方のゲスト (`guest/d2dbrush.c`)。"
 golden = true
@@ -10058,6 +10088,20 @@ name = "errinfo"
 about = "oleaut32: スレッドのエラーの情報の持ち方のゲスト (`guest/errinfo.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "dragdrop"
+about = "ole32: ドラッグして落とす先の登録と取り消し (`guest/dragdrop.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dragdrop"
+about = "x64 の RegisterDragDrop と RevokeDragDrop のゲスト (`guest/x64dragdrop.c`)。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "errgive"
@@ -12935,6 +12979,48 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "flashex"
+about = "`guest/flashex.c`。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "drawsize"
+about = "`guest/drawsize.c`。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "showcmds"
+about = "`guest/showcmds.c`。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "copyrest"
+about = "`guest/copyrest.c`。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "flashex2"
+about = "FlashWindowEx の旗 7・12〜15・0x10 と回数の組"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "flashmore"
+about = "FlashWindowEx の誤った引数、点滅の途中の呼び直し・活性替え・前面の出入り、別のスレッドのウィンドウ"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "flashoff"
+about = "FlashWindow(FALSE) と FlashWindowEx を混ぜた呼び出しと、FLASHW_TIMER の無い FLASHW_TIMERNOFG"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "drawicon"
 about = "DrawIcon と CopyIcon のゲスト (`guest/drawicon.c`)。"
 golden = true
@@ -12948,6 +13034,11 @@ golden = true
 [[guest]]
 name = "d3d11compute"
 about = "Direct3D 11 の計算の段の Dispatch のゲスト (`guest/d3d11compute.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11structured"
+about = "Direct3D 11 の計算の段の、構造の並びと生の並びのバッファのゲスト (`guest/d3d11structured.c`)。"
 golden = true
 
 [[guest]]

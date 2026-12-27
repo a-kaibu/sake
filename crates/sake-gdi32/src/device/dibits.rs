@@ -16,16 +16,9 @@ use crate::surface::{Depth, Layout, Quad, from_raw};
 use sake_geom::{Point, Size};
 use sake::win::pixels::Masks;
 use sake::win::{Env, Reply, state};
+use sake_gdi32_core::dibits::{Asked, Scanlines, cube_quad, piece, quad_bytes, transfer_rows};
+pub(super) use sake_gdi32_core::dibits::Direction;
 use kome::ProcessId;
-
-/// 転送の向き。
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Direction {
-    /// GetDIBits。
-    Read,
-    /// SetDIBits。
-    Write,
-}
 
 /// 転送するビットマップの画素の在りか。
 pub(super) enum Store {
@@ -51,25 +44,6 @@ impl<'a> From<&'a Dib> for Image<'a> {
     }
 }
 
-/// # 契約
-/// - 後: 実際に写す行数とバッファ内の行数。上から下の SetDIBits は、指定行数が残りの高さを超えてもバッファの最後の行から数える @test(all_scanline_orders_and_offsets) @kani(gdi_dibits_rows)
-pub(super) fn transfer_rows(direction: Direction, buffer: Layout, height: u32, start: u32, lines: u32) -> (u32, u32) {
-    let count = lines.min(height.saturating_sub(start));
-    let rows = if direction == Direction::Write && buffer.top_down() { lines } else { count };
-    (count, rows)
-}
-
-/// 走査線 j のバイト位置。行の末尾の余白は位置の計算にだけ含める。
-///
-/// # 契約
-/// - 拒む: 行の範囲外か、位置が収まらなければ None
-/// - 後: 上向きの並びなら j 行目、上から下の並びなら rows-1-j 行目の先頭 @test(all_scanline_orders_and_offsets)
-fn row_offset(layout: Layout, rows: u32, j: u32) -> Option<u32> {
-    let reversed = rows.checked_sub(j.checked_add(1)?)?;
-    let index = if layout.top_down() { reversed } else { j };
-    index.checked_mul(layout.stride())
-}
-
 /// GetDIBits の色表。元が同じビット数なら元の表、異なる場合は Windows の標準色
 /// (kikizake pixel-32)。8 ビットの中央 236 色は赤 3、緑 3、青 2 ビットの格子。
 fn default_table(count: usize) -> Vec<Quad> {
@@ -84,7 +58,7 @@ fn default_table(count: usize) -> Vec<Quad> {
         256 => (0u8..=255).filter_map(|i| match i {
             0..=9 => system(usize::from(i)),
             246..=255 => system(usize::from(i.saturating_sub(236))),
-            _ => Some(Quad { red: i << 5, green: (i & 0x38) << 2, blue: i & 0xc0, reserved: 0 }),
+            _ => Some(cube_quad(i)),
         }).collect(),
         _ => Vec::new(),
     }
@@ -164,7 +138,7 @@ fn buffer(process: ProcessId, env: &mut Env<'_>, api: &'static str, image: &Imag
             return Err(unsupported(api, Gdi32Case::ColorsBeyondBitCount));
         }
         if direction == Direction::Write {
-            let bytes = abi::read_vec(process, env, Va::new(table), host_len(count.saturating_mul(4))).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
+            let bytes = abi::read_vec(process, env, Va::new(table), quad_bytes(count)).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
             bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect()
         } else {
             let mut colors = if depth == image.layout.depth() { image.palette.to_vec() } else { default_table(host_len(cap)) };
@@ -180,26 +154,6 @@ fn buffer(process: ProcessId, env: &mut Env<'_>, api: &'static str, image: &Imag
     Ok((layout, palette))
 }
 
-/// DIB の走査線の片側。
-struct Plane {
-    /// 画素の先頭。
-    bits: u32,
-    /// 行の幅、形式と向き。
-    layout: Layout,
-    /// メモリに並ぶ行数。
-    rows: u32,
-    /// 最初に写す走査線の番号。
-    start: u32,
-}
-
-impl Plane {
-    /// 転送中の j 行目の番地。
-    fn address(&self, j: u32) -> Result<u32, End> {
-        self.start.checked_add(j).and_then(|line| row_offset(self.layout, self.rows, line))
-            .and_then(|offset| self.bits.checked_add(offset)).ok_or(state("画素の場所"))
-    }
-}
-
 /// # 契約
 /// - 拒む: DIB_PAL_COLORS、無効な形式、読めないか書けないメモリ、色表にない番号、直の色から 8 ビットの色表へ読む GetDIBits、`transferred` の拒む色は End
 /// - 後: 両側の形式と行の向きに従って画素を写す。Get は 0 行でも 1、上から下の Set は指定行数を返す。行末の余白と最後のバイトの未使用ビットは、Get なら 0 にし、Set なら保つ @test(sake::guests dibpad::the_default_host_matches_windows) @test(sake::guests ddbbits::the_default_host_matches_windows)
@@ -211,7 +165,7 @@ pub(super) fn copy(process: ProcessId, env: &mut Env<'_>, image: &Image<'_>, dir
         return Err(unsupported(api, Gdi32Case::DibPalColors));
     }
     let (layout, colors) = buffer(process, env, api, image, direction, info)?;
-    let (count, rows) = transfer_rows(direction, layout, image.layout.height(), start, lines);
+    let (count, rows) = transfer_rows(direction, layout, Asked { height: image.layout.height(), start, lines });
     let (base, host) = match &image.store {
         Store::Guest(bits) => (bits.get(), None),
         Store::Host(bytes) => (0, Some(bytes)),
@@ -219,8 +173,8 @@ pub(super) fn copy(process: ProcessId, env: &mut Env<'_>, image: &Image<'_>, dir
     if host.is_some() && direction == Direction::Write {
         return Err(state("装置のビットマップへ写す走査線"));
     }
-    let section = Plane { bits: base, layout: image.layout, rows: image.layout.height(), start };
-    let memory = Plane { bits, layout, rows, start: 0 };
+    let section = Scanlines { bits: base, layout: image.layout, rows: image.layout.height(), start };
+    let memory = Scanlines { bits, layout, rows, start: 0 };
     let ((src, source), (dst, target)) = match direction {
         Direction::Read => ((section, image.palette), (memory, colors.as_slice())),
         Direction::Write => ((memory, colors.as_slice()), (section, image.palette)),
@@ -231,15 +185,14 @@ pub(super) fn copy(process: ProcessId, env: &mut Env<'_>, image: &Image<'_>, dir
     let (from, to) = (src.layout.depth(), dst.layout.depth());
     let same = from == to && source == target;
     for j in 0..count {
-        let from_at = src.address(j)?;
+        let from_at = src.address(j).ok_or(state("画素の場所"))?;
         let bytes = match host {
             Some(rows) => {
-                let first = host_len(from_at);
-                rows.get(first..first.saturating_add(host_len(input.len))).ok_or(state("装置のビットマップの行"))?.to_vec()
+                rows.get(piece(from_at, host_len(input.len))).ok_or(state("装置のビットマップの行"))?.to_vec()
             }
             None => abi::read_vec(process, env, Va::new(from_at), host_len(input.len)).or_unsupported(api, Gdi32Case::UnreadablePixelMemory)?,
         };
-        let address = dst.address(j)?;
+        let address = dst.address(j).ok_or(state("画素の場所"))?;
         let result = if same && !to.packed() {
             let mut row = bytes;
             if direction == Direction::Read {
@@ -267,53 +220,4 @@ pub(super) fn copy(process: ProcessId, env: &mut Env<'_>, image: &Image<'_>, dir
         abi::write_bytes(process, env, Va::new(address), &result).or_unsupported(api, Gdi32Case::UnwritablePixelMemory)?;
     }
     Ok(Reply::Return(if direction == Direction::Read { count.max(1) } else { rows }))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Depth, Direction, Layout, Plane, Size, row_offset, transfer_rows};
-
-    // 画像の各行の下からの番号を、メモリに現れる順で列挙する。
-    fn memory_rows(height: u32, top_down: bool) -> Vec<u32> {
-        let mut rows: Vec<_> = (0..height).collect();
-        if top_down {
-            rows.reverse();
-        }
-        rows
-    }
-
-    fn expected(rows: &[u32], line: u32, layout: Layout) -> u32 {
-        let index = rows.iter().position(|&n| n == line).unwrap();
-        let stride = 7u32.saturating_mul(u32::from(layout.depth().bits())).div_ceil(32).saturating_mul(4);
-        u32::try_from(index).unwrap().saturating_mul(stride)
-    }
-
-    #[test]
-    fn all_scanline_orders_and_offsets() {
-        let depths = [Depth::Indexed1, Depth::Indexed4, Depth::Indexed8, Depth::Rgb555, Depth::Rgb565, Depth::Rgb24, Depth::Rgb32];
-        for h in 1i32..=4 {
-            let height = h.unsigned_abs();
-            let layouts: Vec<_> = depths.iter().flat_map(|&depth| [h, -h].map(|signed| Layout::new(Size { width: 7, height: signed }, depth).unwrap())).collect();
-            for start in 0..=height {
-                for lines in 0..=height.saturating_add(1) {
-                    let wanted = (start..height).take(usize::try_from(lines).unwrap()).collect::<Vec<_>>();
-                    for &section in &layouts {
-                        let original = memory_rows(height, section.top_down());
-                        let image = Plane { bits: 0, rows: height, start, layout: section };
-                        for (buffer, dir) in layouts.iter().flat_map(|&b| [(b, Direction::Read), (b, Direction::Write)]) {
-                            let (count, rows) = transfer_rows(dir, buffer, height, start, lines);
-                            assert_eq!(usize::try_from(count).unwrap(), wanted.len());
-                            let packed = memory_rows(if dir == Direction::Write { lines } else { count }, buffer.top_down());
-                            let memory = Plane { bits: 0, rows, start: 0, layout: buffer };
-                            for (j, &scan) in (0u32..).zip(&wanted) {
-                                assert_eq!(image.address(j).unwrap(), expected(&original, scan, section));
-                                assert_eq!(memory.address(j).unwrap(), expected(&packed, j, buffer));
-                            }
-                            assert_eq!(row_offset(buffer, rows, rows), None);
-                        }
-                    }
-                }
-            }
-        }
-    }
 }

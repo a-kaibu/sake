@@ -23,7 +23,8 @@ use sake_gdi32::Hgdi;
 use sake_gdi32::draw::{Grain, Place, Share, Side, Stamp};
 use sake_gdi32::surface::{Depth, Rgb};
 
-use sake_comctl32_core::layout::{bench_grown, frame, inside};
+use sake_comctl32_core::layout::{Bench, frame, inside};
+use sake_raster::geom::{Point, Size};
 use sake_comctl32_core::pixels::{CLR_NONE, TOP, speckled, under};
 use super::making::{solid_width, tint, touch_corner};
 use super::{Blend, List, list_of};
@@ -135,15 +136,31 @@ pub(super) const fn share_of(style: u32) -> Share {
     if style & BLEND == BLEND50 { Share::Half } else { Share::Quarter }
 }
 
+/// 幅と高さの大きさ。
+const fn sized((width, height): (i32, i32)) -> Size<i32> {
+    Size { width, height }
+}
+
+/// 帯 `bitmap` の位置 `from` から始まる大きさ `size` の矩形の、帯に入る部分の大きさ。
+///
+/// # 契約
+/// - 拒む: ビットマップでないハンドルは `End`
+/// - 後: [`inside`] の大きさ @test(sake::guests imageramp::the_default_host_matches_windows)
+fn kept(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bitmap: Hgdi, from: (i32, i32), size: Size<i32>) -> Result<(i32, i32), End> {
+    let (width, height) = needs::strip_size(ctx, api, bitmap)?;
+    let Size { width, height } = inside(Point { x: from.0, y: from.1 }, size, Size { width, height });
+    Ok((width, height))
+}
+
 /// 作業用のビットマップに大きさ `size` を入れ、作り直したかを返す。
 ///
 /// # 契約
-/// - 後: [`bench_grown`] なら大きさを覚えて真 @test(sake::guests imagework::the_default_host_matches_windows)
+/// - 後: [`Bench::grown`] なら大きさを覚えて真 @test(sake::guests imagework::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (i32, i32)) -> bool)]
 fn benched(ctx: &mut Ctx<'_, '_, Comctl32>, size: (i32, i32)) -> bool {
-    let grown = bench_grown(ctx.dll().bench, size);
-    if let Some(size) = grown {
-        ctx.dll_mut().bench = size;
+    let grown = Bench(sized(ctx.dll().bench)).grown(sized(size));
+    if let Some(Size { width, height }) = grown {
+        ctx.dll_mut().bench = (width, height);
     }
     grown.is_some()
 }
@@ -203,7 +220,7 @@ fn tabled(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (handle, list): (u
     let side = |value: i32| value.max(0).cast_unsigned();
     let bitmap = needs::make_strip(ctx, api, Grain::Screen, (side(size.0), side(size.1)))?;
     if let Some(Blend { fore, share }) = blend {
-        let part = Place { to: (0, 0), size: inside(from, size, needs::strip_size(ctx, api, list.image)?), from };
+        let part = Place { to: (0, 0), size: kept(ctx, api, list.image, from, sized(size))?, from };
         let color = if fore == CLR_NONE { WHITE } else { under(fore) };
         needs::stamp_strip(ctx, api, Side::Bitmap(bitmap), Side::Bitmap(list.image), part, Stamp::Copy)?;
         needs::mix_strip(ctx, api, bitmap, Place { from: (0, 0), ..part }, Some(color), share)?;
@@ -239,7 +256,7 @@ fn blended(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (handle, list, fr
     let mut pixels = image.into_iter();
     needs::edit_strip(ctx, api, bitmap, [0, 0, size.0, size.1], |x, y, _| {
         let covers = masks.next().flatten().is_some_and(|mask| mask & !TOP != 0);
-        speckled((x, y), pixels.next().flatten(), covers, color)
+        speckled(Point { x, y }, pixels.next().flatten(), covers, color)
     })?;
     Ok(Picture { bitmap, at: (0, 0), made: Made::Speckled })
 }
@@ -253,7 +270,7 @@ fn blended(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (handle, list, fr
 fn screened(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, list: &List, mask: Hgdi, index: u32, size: (i32, i32)) -> Result<(i32, i32), End> {
     let (from, _) = frame(index, list.size);
     let (to, _) = frame(list.count, list.size);
-    let size = inside(from, size, needs::strip_size(ctx, api, mask)?);
+    let size = kept(ctx, api, mask, from, sized(size))?;
     needs::stamp_strip(ctx, api, Side::Bitmap(mask), Side::Bitmap(mask), Place { to, size, from }, Stamp::Copy)?;
     needs::edit_strip(ctx, api, mask, [to.0, to.1, size.0, size.1], |x, y, old| if (x ^ y) & 1 == 0 { old } else { !TOP })?;
     Ok(to)

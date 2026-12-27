@@ -5,6 +5,7 @@
 //! 隠した子はその後で見せ直す。返り値は前の親で、最後のエラーは変えない。自分自身か子孫を親にすると、ERROR_INVALID_PARAMETER で
 //! NULL を返す。
 
+use sake_user32_core::mapping::translated;
 use crate::seq::Words;
 use sake::end::End;
 use sake::win::api::unsupported;
@@ -63,7 +64,7 @@ pub(crate) fn moved(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd, 
     let (rect, client) = (window.window, window.client());
     let corner = family::relative(user, window.family, rect).ok_or(state("子の親が無い"))?;
     let Some(origin) = family::origin(user, Family::Child { parent, id }) else { return Ok(()) };
-    let (dx, dy) = (origin.x.wrapping_add(corner.x).wrapping_sub(rect.left), origin.y.wrapping_add(corner.y).wrapping_sub(rect.top));
+    let Point { x: dx, y: dy } = rect.to_client(translated(origin, corner));
     if let Some(former) = user.windows.get_mut(old) {
         former.children.retain(|child| *child != hwnd);
     }
@@ -117,7 +118,7 @@ pub(crate) fn set_parent(ctx: &mut Ctx<'_, '_, User>, (child, parent): (Hwnd, Hw
     let mut after = before;
     if parent != old {
         let origin = family::origin(user, Family::Child { parent, id }).ok_or(state("次の親が無い"))?;
-        after.rect = offset(before.rect, delta(before.rect, Point { x: origin.x.wrapping_add(x), y: origin.y.wrapping_add(y) }));
+        after.rect = offset(before.rect, delta(before.rect, translated(origin, Point { x, y })));
         steps.extend([Step::Effect(Effect::Reparent { hwnd: child, parent }), place(WM_WINDOWPOSCHANGED, [x, y, width, height], MOVED_FLAGS)]);
     }
     if visible {

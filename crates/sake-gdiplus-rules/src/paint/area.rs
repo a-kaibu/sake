@@ -80,7 +80,7 @@ impl Samples {
 /// # 契約
 /// - 後: 一画素に一つなら `at` のまま。他は、画素の前の半分だけずらした位置の `per` 倍 @test(sake::guests gdipdraw::the_default_host_matches_windows)
 #[must_use]
-pub const fn sample_place(at: i32, per: i32) -> i32 {
+pub(crate) const fn sample_place(at: i32, per: i32) -> i32 {
     if per == 1 { at } else { at.saturating_add(8).saturating_mul(per) }
 }
 
@@ -147,9 +147,9 @@ pub const fn too_large(value: Real) -> bool {
 /// # 契約
 /// - 後: 左上が絵の右下より前にあり、右下が -1 より大きければ真 @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdipdraw::the_default_host_matches_windows)
 #[must_use]
-pub fn sighted([x, y, width, height]: [Real; 4], size: (u32, u32)) -> bool {
+pub(crate) fn sighted([x, y, width, height]: [Real; 4], size: Size<u32>) -> bool {
     let before = |at: Real, side: u32| at.below(Real::from_int(side.cast_signed()));
-    before(x, size.0) && before(y, size.1) && HIDDEN.below(x + width) && HIDDEN.below(y + height)
+    before(x, size.width) && before(y, size.height) && HIDDEN.below(x + width) && HIDDEN.below(y + height)
 }
 
 /// 大きさ `size` の面の全ての画素を塗る所。
@@ -159,7 +159,7 @@ pub fn sighted([x, y, width, height]: [Real; 4], size: (u32, u32)) -> bool {
 #[must_use]
 pub fn everywhere(size: Size<u32>) -> Reach {
     let side = |length: u32| Real::from_int(length.cast_signed());
-    reach([Real::ZERO, Real::ZERO, side(size.width), side(size.height)], 3, (size.width, size.height))
+    reach([Real::ZERO, Real::ZERO, side(size.width), side(size.height)], 3, size)
 }
 
 /// 装置の画素で表した長方形 (x, y, 幅, 高さ) を、縁の滑らかさ `smoothing` で大きさ `size` の絵に塗ると届く所。
@@ -168,7 +168,7 @@ pub fn everywhere(size: Size<u32>) -> Reach {
 /// - 前: 絵の幅と高さは 2^31 より小さい (絵を作る関数が負の大きさを拒む) @caller
 /// - 後: 幅と高さが正なら、縁を滑らかにするときは幅か高さが、しないときは四つの値のどれかの絶対値が [`MOST`] を超えれば `TooLarge`。左上が絵の右下より前にあり、右下が -1 より大きければ `Touches`、他は `Outside`。幅か高さが 0 なら、縁を滑らかにしないときだけ、塗る画素の無い `Touches` になりうる。負か NaN なら `Outside` @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdiptile::the_default_host_matches_windows)
 #[must_use]
-pub fn reach([x, y, width, height]: [Real; 4], smoothing: u32, size: (u32, u32)) -> Reach {
+pub fn reach([x, y, width, height]: [Real; 4], smoothing: u32, size: Size<u32>) -> Reach {
     let rough = smoothing == ROUGH;
     let filled = Real::ZERO.below(width) && Real::ZERO.below(height);
     let measured = if rough { [x, y, width, height] } else { [Real::ZERO, Real::ZERO, width, height] };

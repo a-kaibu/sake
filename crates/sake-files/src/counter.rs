@@ -2,6 +2,7 @@
 
 use sake_net_core::local::Ready;
 
+use crate::interest::Side;
 use crate::store::Store;
 use crate::table::{Status, Target};
 use crate::{Answer, Files, Refusal};
@@ -90,7 +91,9 @@ impl<S: Store> Files<S> {
     /// - 後: 取り出した数。1 ずつの口なら 1 @test(event_counters_match_linux)
     pub fn take_count(&mut self, fd: i32) -> Answer<u64> {
         let id = self.counter_number(fd)?;
-        Ok(self.table.counter_mut(id)?.take()?)
+        let taken = self.table.counter_mut(id)?.take()?;
+        self.table.wake(id, Side::Both, 0x4);
+        Ok(taken)
     }
 
     /// 数を足す。
@@ -100,13 +103,15 @@ impl<S: Store> Files<S> {
     /// - 後: 持っている数が `value` だけ増える @test(event_counters_match_linux)
     pub fn add_count(&mut self, fd: i32, value: u64) -> Answer<()> {
         let id = self.counter_number(fd)?;
-        Ok(self.table.counter_mut(id)?.add(value)?)
+        self.table.counter_mut(id)?.add(value)?;
+        self.table.wake(id, Side::Both, 0x1);
+        Ok(())
     }
 
     fn counter_number(&self, fd: i32) -> Answer<u64> {
         match self.table.description(fd)?.target {
             Target::Counter(id) => Ok(id),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Outside(_) => Err(Refusal::Invalid.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Outside(_) | Target::Watcher(_) => Err(Refusal::Invalid.into()),
         }
     }
 }

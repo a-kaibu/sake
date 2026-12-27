@@ -2,6 +2,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_num::{Clamped, guid};
+use sake_raster::geom::{Rect, Size};
 use sake_save::Save;
 
 /// ビューポートの視野。
@@ -73,18 +74,27 @@ impl Window {
     }
 }
 
-/// 範囲 `area` (左・上・幅・高さ) が、幅 `width`・高さ `height` の描画先に収まるか。
+/// 範囲 `area` (左・上・幅・高さ) が、大きさ `target` の描画先に収まるか。
 #[must_use]
-pub fn fits(area: [u32; 4], width: u32, height: u32) -> bool {
+pub fn fits(area: [u32; 4], target: Size<u32>) -> bool {
     let [x, y, wide, high] = area;
     let within = |from: u32, size: u32, whole: u32| from.checked_add(size).is_some_and(|end| end <= whole);
-    within(x, wide, width) && within(y, high, height)
+    within(x, wide, target.width) && within(y, high, target.height)
 }
 
-/// 並び `listed` を、`flag` の求める方へたどった先 (NextViewport と NextLight)。尽きれば 0。旗が NEXT (1)・HEAD (2)・TAIL (4) の一つでないか、
+/// 並びのたどり方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Walk {
+    /// 元。
+    pub from: u32,
+    /// 旗。
+    pub flag: u32,
+}
+
+/// 並び `listed` をたどった先 (NextViewport と NextLight)。尽きれば 0。旗が NEXT (1)・HEAD (2)・TAIL (4) の一つでないか、
 /// NEXT の元が並びに無ければ `None`。
 #[must_use]
-pub fn walked(listed: &[u32], from: u32, flag: u32) -> Option<u32> {
+pub fn walked(listed: &[u32], Walk { from, flag }: Walk) -> Option<u32> {
     match flag {
         2 => Some(listed.first().copied().absent(Absent::Empty, 0)),
         4 => Some(listed.last().copied().absent(Absent::Empty, 0)),
@@ -227,9 +237,9 @@ impl Part {
 /// # 契約
 /// - 後: 左と上はそのままの語、右と下は幅と高さを飽和して足した語 @test(sake_ddraw_core::view::tests::the_edges_of_a_view)
 #[must_use]
-pub const fn edges(area: [u32; 4]) -> (i32, i32, i32, i32) {
+pub const fn edges(area: [u32; 4]) -> Rect<i32> {
     let [x, y, width, height] = area;
-    (x.cast_signed(), y.cast_signed(), x.saturating_add(width).cast_signed(), y.saturating_add(height).cast_signed())
+    Rect { left: x.cast_signed(), top: y.cast_signed(), right: x.saturating_add(width).cast_signed(), bottom: y.saturating_add(height).cast_signed() }
 }
 /// IDirect3DViewport の Clear の旗 `flags` (描画先 1、深度 2) のうち、塗るもの。`zbuffer` は描画先に深度の面があるか。
 ///
