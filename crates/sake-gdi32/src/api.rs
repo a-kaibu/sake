@@ -2,18 +2,19 @@
 //! 描画の関数は [`super::draw`]。
 
 use sake_num::{Absent, OrAbsent};
-use sake::win::args::{Color, DataLength, Flags, Hdc, Number, Offset, RecordableDc};
-use crate::colorref::ColorRef;
+use sake::win::args::{DataLength, Hdc, Number, Offset, RecordableDc};
 use crate::cases::Gdi32Case;
 use sake::win::handles::Handle as KernelHandle;
 use kome::Resource;
 
 use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, get_pixel, get_clip_box, poly_polyline, set_pixel_v, get_clip_rgn, ext_select_clip_rgn, fill_rgn, pt_visible, rect_visible, offset_clip_rgn, exclude_clip_rect, paint_rgn, invert_rgn, frame_rgn, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel};
 use super::deletion::Deletion;
+use super::pen;
+use sake_gdi32_core::tools::calls;
 use sake_geom::Size;
 use super::surface::{Depth, Layout, Quad};
 use sake::win::pixels::Masks;
-use super::{Bitmap, Brush, DcState, Dib, Hgdi, Life, Object, Surface};
+use super::{Bitmap, DcState, Dib, Hgdi, Life, Object, Surface};
 use sake::end::End;
 use sake::win::error::WinError;
 use sake::guest::{PageLen, Va, host_len};
@@ -30,8 +31,8 @@ pub static APIS: [Api; 52] = [
     api!(Gdi32, "CreateDIBSection", create_dib_section),
     api!(Gdi32, "SelectObject", portable select_object),
     api!(Gdi32, "DeleteObject", portable delete_object),
-    api!(Gdi32, "CreateSolidBrush", portable create_solid_brush),
-    api!(Gdi32, "CreateHatchBrush", portable create_hatch_brush),
+    api!(Gdi32, "CreateSolidBrush", pure(pen::tools) calls::create_solid_brush),
+    api!(Gdi32, "CreateHatchBrush", pure(pen::tools) calls::create_hatch_brush),
     api!(Gdi32, "PatBlt", portable pat_blt),
     api!(Gdi32, "PolyPolyline", poly_polyline),
     api!(Gdi32, "SetPixelV", set_pixel_v),
@@ -443,33 +444,6 @@ pub fn delete_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<R
         ctx.free_pages(dib.bits)?;
     }
     Ok(Reply::Return(TRUE))
-}
-
-/// その色の単色のブラシを作り、ハンドルを返す。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Color,)) -> Result<Reply, End>)]
-fn create_solid_brush(ctx: &mut Ctx<'_, '_, Gdi>, (color,): (Color,)) -> Result<Reply, End> {
-    solid_brush(ctx, color.0)
-}
-
-/// 網かけのブラシを作りハンドルを返す。負の形は NULL、6 も作れる (guest/gdihatch.golden)。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Flags, Color)) -> Result<Reply, End>)]
-fn create_hatch_brush(ctx: &mut Ctx<'_, '_, Gdi>, (style, color): (Flags, Color)) -> Result<Reply, End> {
-    if style.0.cast_signed() < 0 {
-        return Ok(Reply::Return(0));
-    }
-    let handle = ctx.dll_mut().insert(Object::Brush(Brush::Hatch(ColorRef::new(color.0), style.0))).ok_or(End::Limit(Resource::Objects))?;
-    Ok(Reply::Return(handle.0))
-}
-
-/// COLORREF の色の単色のブラシを作る。
-///
-/// # 契約
-/// - 拒む: オブジェクトが尽きれば `Limit(Objects)`
-/// - 後: その色の単色のブラシを作り、ハンドルを返す @test(sake::guests dcstate::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, u32) -> Result<Reply, End>)]
-pub(super) fn solid_brush(ctx: &mut Ctx<'_, '_, Gdi>, color: u32) -> Result<Reply, End> {
-    let handle = ctx.dll_mut().insert(Object::Brush(Brush::Solid(ColorRef::new(color)))).ok_or(End::Limit(Resource::Objects))?;
-    Ok(Reply::Return(handle.0))
 }
 
 /// `len` 個の色表の、`start` から `count` 個の範囲。

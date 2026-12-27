@@ -2431,6 +2431,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "toolsget"
+about = "ペンとブラシを作って描くゲスト (`guest/toolsget.c`、x64tools と同じ呼び出しの 32 ビット版)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "xformget"
 about = "メモリの DC の写像を置いて読むゲスト (`guest/xformget.c`、x64xform と同じ呼び出しの 32 ビット版)。"
 golden = true
@@ -9858,6 +9864,13 @@ machine = "x64"
 [[guest]]
 name = "x64xform"
 about = "x64 のアプリがメモリの DC の写像を置いて読むゲスト (`guest/x64xform.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64tools"
+about = "x64 のアプリがペンとブラシを作って描くゲスト (`guest/x64tools.c`)。"
 golden = true
 exit = 42
 machine = "x64"
