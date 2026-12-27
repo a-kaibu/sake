@@ -16,9 +16,9 @@ pub static IDWRITETEXTLAYOUT4: Interface = Interface {
     module: Dll::Dwrite,
     name: "IDWriteTextLayout4",
     slots: &[
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::QueryInterface", query_interface)),
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::AddRef", add_ref)),
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::Release", release)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::QueryInterface", portable query_interface)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::AddRef", portable add_ref)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::Release", portable release)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetTextAlignment", set_text_alignment)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetParagraphAlignment", set_paragraph_alignment)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetWordWrapping", set_word_wrapping)),
@@ -113,8 +113,8 @@ pub static IDWRITETEXTLAYOUT_UNKNOWN: Interface = Interface {
     module: Dll::Dwrite,
     name: "IDWriteTextLayoutUnknown",
     slots: &[
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::QueryInterface", query_interface)),
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::AddRef", add_ref)),
-        Slot::Api(api!(Dwrite, "IDWriteTextFormat::Release", release)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::QueryInterface", portable query_interface)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::AddRef", portable add_ref)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::Release", portable release)),
     ],
 };
