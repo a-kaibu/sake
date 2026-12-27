@@ -21,7 +21,7 @@ mod place;
 mod step;
 
 pub(super) use self::coords::{needs_paint, window_bounds};
-pub(super) use self::focus::refocus;
+pub(super) use self::focus::{refocus, release};
 pub use self::effect::{Effect, Hold};
 pub use self::place::{SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, WindowPos};
 pub use self::focus::Focus;

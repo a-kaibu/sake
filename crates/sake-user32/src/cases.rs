@@ -319,7 +319,7 @@ sake::cases! {
         NotWindowMenuBar = "ウィンドウのメニューの行でないメニュー",
         NullBuffer = "NULL の入れ物",
         NullBufferNonzeroSize = "NULL の入れ物と 0 でない大きさ",
-        NullFocus = "NULL (フォーカスを外す)",
+        UnfocusBehind = "他のアプリの後ろにいるアプリの SetFocus(NULL)",
         NullInstanceSystemImage = "hinst が NULL の系の像",
         NullModuleSystemClass = "NULL のモジュール (システムのクラスを問う)",
         NullWindowProc = "NULL の手続きの CallWindowProcA",
