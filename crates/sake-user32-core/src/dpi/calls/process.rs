@@ -36,7 +36,7 @@ pub fn set_process(mut view: View<'_>, (raw,): (Handle,)) -> Result<Answer, Halt
 /// # Errors
 ///
 /// 止まらない。
-pub fn set_aware(mut view: View<'_>, (): ()) -> Result<Answer, Halt> {
+pub const fn set_aware(mut view: View<'_>, (): ()) -> Result<Answer, Halt> {
     if view.process().is_none() {
         view.choose(Context::SYSTEM);
     }
@@ -64,7 +64,7 @@ pub struct Handles {
 /// # Errors
 ///
 /// 止まらない。
-pub fn system_dpi_for_process(handles: Handles, (process,): (Handle,)) -> Result<Answer, Halt> {
+pub const fn system_dpi_for_process(handles: Handles, (process,): (Handle,)) -> Result<Answer, Halt> {
     let known = handles.process || matches!(process.0, 0 | CURRENT_PROCESS);
     Ok(if known { Answer::new(SCREEN_DPI) } else { invalid(0) })
 }
@@ -75,5 +75,8 @@ pub fn system_dpi_for_process(handles: Handles, (process,): (Handle,)) -> Result
 ///
 /// 止まらない。
 pub fn enable_scaling(view: View<'_>, (hwnd,): (Hwnd,)) -> Result<Answer, Halt> {
-    Ok(view.window_context(hwnd).map_or(Answer::fail(WinError::INVALID_WINDOW_HANDLE, FALSE), |_| Answer::new(FALSE)))
+    let Some(_) = view.window_context(hwnd) else {
+        return Ok(Answer::fail(WinError::INVALID_WINDOW_HANDLE, FALSE));
+    };
+    Ok(Answer::new(FALSE))
 }

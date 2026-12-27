@@ -75,8 +75,7 @@ impl Context {
         let known = raw & RESERVED == 0
             && match (raw & 0xFF, dpi) {
                 (0x10, SCREEN_DPI) => true,
-                (0x11, 1..) => !gdi,
-                (0x12 | 0x22, 0) => !gdi,
+                (0x11, 1..) | (0x12 | 0x22, 0) => !gdi,
                 _ => false,
             };
         if known { Some(Self(raw)) } else { None }

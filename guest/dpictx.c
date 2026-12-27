@@ -23,7 +23,7 @@ static void describe(const char *name, HANDLE context) {
     put(name);
     put("\r\n");
     SetLastError(MARK);
-    answer(" value", (DWORD)context);
+    answer(" value", WORD_OF(context));
     answer(" valid", (DWORD)IsValidDpiAwarenessContext(context));
     answer(" awareness", (DWORD)GetAwarenessFromDpiAwarenessContext(context));
     answer(" dpi", GetDpiFromDpiAwarenessContext(context));
@@ -64,9 +64,9 @@ static void equality(void) {
     for (a = -5; a <= 0; a++) {
         put("equal");
         for (b = -5; b <= 0; b++) {
-            put(AreDpiAwarenessContextsEqual((HANDLE)a, (HANDLE)b) ? " 1" : " 0");
+            put(AreDpiAwarenessContextsEqual(HANDLE_OF(a), HANDLE_OF(b)) ? " 1" : " 0");
         }
-        put(AreDpiAwarenessContextsEqual((HANDLE)a, current) ? " current=1\r\n" : " current=0\r\n");
+        put(AreDpiAwarenessContextsEqual(HANDLE_OF(a), current) ? " current=1\r\n" : " current=0\r\n");
     }
 }
 
@@ -78,7 +78,7 @@ void entry(void) {
     state();
     for (i = -6; i <= 1; i++) {
         line("pseudo", (DWORD)i);
-        describe("", (HANDLE)i);
+        describe("", HANDLE_OF(i));
     }
     equality();
     window_context("before");
@@ -93,23 +93,23 @@ void entry(void) {
     for (i = -5; i <= 1; i++) {
         line("set.thread", (DWORD)i);
         SetLastError(MARK);
-        kept = SetThreadDpiAwarenessContext((HANDLE)i);
-        answer(" previous", (DWORD)kept);
+        kept = SetThreadDpiAwarenessContext(HANDLE_OF(i));
+        answer(" previous", WORD_OF(kept));
         state();
         window_context("after");
         if (kept != NULL) {
             SetLastError(MARK);
-            answer(" restore", (DWORD)SetThreadDpiAwarenessContext(kept));
+            answer(" restore", WORD_OF(SetThreadDpiAwarenessContext(kept)));
         }
     }
     SetLastError(MARK);
     answer("set.process.zero", (DWORD)SetProcessDpiAwarenessContext(NULL));
-    answer("set.process.bad", (DWORD)SetProcessDpiAwarenessContext((HANDLE)7));
-    answer("set.process.v2", (DWORD)SetProcessDpiAwarenessContext((HANDLE)-4));
+    answer("set.process.bad", (DWORD)SetProcessDpiAwarenessContext(HANDLE_OF(7)));
+    answer("set.process.v2", (DWORD)SetProcessDpiAwarenessContext(HANDLE_OF(-4)));
     state();
     window_context("process.v2");
     SetLastError(MARK);
-    answer("set.process.again", (DWORD)SetProcessDpiAwarenessContext((HANDLE)-2));
+    answer("set.process.again", (DWORD)SetProcessDpiAwarenessContext(HANDLE_OF(-2)));
     state();
     ExitProcess(42);
 }

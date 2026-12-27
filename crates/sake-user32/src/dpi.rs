@@ -7,6 +7,7 @@
 use sake::end::End;
 use sake::win::api::Api;
 use sake::guest::Va;
+
 use sake::win::args::{Bool32, Flags, Handle, Hwnd, Index, Number};
 use sake::win::ctx::Ctx;
 use sake::win::step::{Answer, Guest, Halt, concluded};
@@ -16,7 +17,7 @@ use sake_user32_core::dpi::calls::{self, Handles, View};
 use sake_user32_core::dpi::sizes::{self, Framing, System, Templates};
 use sake_user32_core::dpi::{manifest, metrics};
 
-use crate::User;
+use crate::{Encoding, User};
 
 /// 関数の表。
 pub static APIS: [Api; 17] = [
@@ -173,7 +174,8 @@ fn parameters_for_dpi(ctx: &mut Ctx<'_, '_, User>, (action, param, out, flags, d
     prepare(ctx, API)?;
     let process = ctx.process();
     let (_, _, _, env) = ctx.layers();
-    let templates: Templates<'static> = crate::spi::wide_templates();
+    let wide = crate::spi::structures(Encoding::Wide);
+    let templates = Templates { nonclient: wide.nonclient, icon_title: wide.icon_title_font, icon: wide.icon_metrics };
     let outcome = sizes::parameters(templates, Guest::new(env, process), (action, param, out, dpi));
     concluded(ctx, API, outcome)
 }

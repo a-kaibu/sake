@@ -13083,6 +13083,30 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "x64dpictx"
+about = "dpictx を x64 で動かすゲスト (`guest/x64dpictx.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64dpiorder"
+about = "dpiorder を x64 で動かすゲスト (`guest/x64dpiorder.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64dpiafter2"
+about = "dpiafter2 を x64 で動かすゲスト (`guest/x64dpiafter2.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "d3d11flat"
 about = "nointerpolation の画素の入力に三角形の初めの頂点の語が届くことを確かめるゲスト (`guest/d3d11flat.c`)。"
 golden = true

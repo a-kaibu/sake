@@ -23,7 +23,6 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake_user32_core::dpi::sizes::Templates;
 use sake_num::{Absent, OrAbsent};
 use sake_num::Clamped;
 use sake::win::args::{Flags, Number};
@@ -361,32 +360,26 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, request: Request) -> Result<Answer, End> 
 }
 
 /// NONCLIENTMETRICS と、A 版と W 版で違う大きさの構造。
-struct Structures {
+pub(crate) struct Structures {
     /// 今の NONCLIENTMETRICS の中身 (cbSize を含む)。
-    nonclient: &'static [u32],
+    pub(crate) nonclient: &'static [u32],
     /// LOGFONT の大きさ (バイト)。
-    font_size: u32,
+    pub(crate) font_size: u32,
     /// SPI_GETICONTITLELOGFONT の中身。
-    icon_title_font: &'static [u32],
+    pub(crate) icon_title_font: &'static [u32],
     /// ICONMETRICS の中身 (cbSize を含む)。
-    icon_metrics: &'static [u32],
+    pub(crate) icon_metrics: &'static [u32],
 }
 
 /// 版ごとの構造。
 ///
 /// # 契約
 /// - 後: A 版は guest/spi.golden、W 版は guest/spiw.golden の構造 @test(sake::guests spiw::the_default_host_matches_windows)
-const fn structures(encoding: Encoding) -> Structures {
+pub(crate) const fn structures(encoding: Encoding) -> Structures {
     match encoding {
         Encoding::Ansi => Structures { nonclient: &NONCLIENT_METRICS, font_size: 60, icon_title_font: &ICON_TITLE_FONT, icon_metrics: &ICON_METRICS },
         Encoding::Wide => Structures { nonclient: &NONCLIENT_METRICS_W, font_size: 92, icon_title_font: &ICON_TITLE_FONT_W, icon_metrics: &ICON_METRICS_W },
     }
-}
-
-/// SystemParametersInfoForDpi が DPI の欄を替えて書く、W 版の構造。
-pub(crate) fn wide_templates() -> Templates<'static> {
-    let wide = structures(Encoding::Wide);
-    Templates { nonclient: wide.nonclient, icon_title: wide.icon_title_font, icon: wide.icon_metrics }
 }
 
 /// SPI_GETNONCLIENTMETRICS の答え。

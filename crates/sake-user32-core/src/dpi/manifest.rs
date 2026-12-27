@@ -21,8 +21,7 @@ fn element<'a>(text: &'a str, name: &str) -> Option<&'a str> {
     text.split('<').skip(1).find_map(|tag| {
         let (head, body) = tag.split_once('>')?;
         let written = head.split_whitespace().next()?;
-        let local = written.rsplit_once(':').map_or(written, |(_, local)| local);
-        (local == name).then_some(body)
+        (written.rsplit(':').next() == Some(name)).then_some(body)
     })
 }
 

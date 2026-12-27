@@ -31,19 +31,19 @@ impl Dpi {
 
     /// 96 DPI の寸法 `value` をこの DPI に直した値 (MulDiv の丸め)。
     #[must_use]
-    pub fn scale(self, value: u32) -> u32 {
+    pub const fn scale(self, value: u32) -> u32 {
         value.saturating_mul(self.0).saturating_add(SCREEN_DPI / 2) / SCREEN_DPI
     }
 
     /// 倍率の段 (125% から 500% の 25% 刻み) の DPI か。段の外の DPI では、いくつかの寸法は 96 DPI の値のまま。
     #[must_use]
     pub const fn stepped(self) -> bool {
-        self.0 >= 120 && self.0 <= 480 && self.0 % 24 == 0
+        self.0 >= 120 && self.0 <= 480 && self.0.is_multiple_of(24)
     }
 
     /// 段の DPI なら直した値、他は `value`。
     #[must_use]
-    pub fn scale_stepped(self, value: u32) -> u32 {
+    pub const fn scale_stepped(self, value: u32) -> u32 {
         if self.stepped() { self.scale(value) } else { value }
     }
 
@@ -71,7 +71,7 @@ impl Dpi {
     }
 
     /// SM_CXSIZEFRAME。
-    fn frame(self) -> u32 {
+    const fn frame(self) -> u32 {
         self.scale(1).saturating_add(3)
     }
 
@@ -82,7 +82,7 @@ impl Dpi {
     }
 
     /// カーソルの大きさ (SM_CXCURSOR)。
-    fn cursor(self) -> u32 {
+    const fn cursor(self) -> u32 {
         match self.0 {
             0..144 => 32,
             144..192 => 48,
@@ -93,7 +93,7 @@ impl Dpi {
     }
 
     /// 71 番と 72 番の値 (段の DPI だけで変わる)。
-    fn menu_check(self) -> u32 {
+    const fn menu_check(self) -> u32 {
         match self.0 {
             120 => 19,
             144 => 25,

@@ -1,3 +1,7 @@
+/* 32 ビットと x64 のどちらでも、語とハンドルを行き来する (ハンドルは符号を広げる)。 */
+#define HANDLE_OF(value) ((HANDLE)(__INTPTR_TYPE__)(int)(value))
+#define WORD_OF(handle) ((DWORD)(__UINTPTR_TYPE__)(handle))
+
 /* DPI の関数の宣言 (guest/dpictx.c・guest/dpimetrics.c)。 */
 #ifndef SAKE_GUEST_DPIIMPORTS_H
 #define SAKE_GUEST_DPIIMPORTS_H

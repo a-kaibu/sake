@@ -16,7 +16,7 @@ static __attribute__((unused)) void describe(const char *name, HANDLE context) {
     put(name);
     put("\r\n");
     SetLastError(MARK);
-    answer(" value", (DWORD)context);
+    answer(" value", WORD_OF(context));
     answer(" valid", (DWORD)IsValidDpiAwarenessContext(context));
     answer(" awareness", (DWORD)GetAwarenessFromDpiAwarenessContext(context));
     answer(" dpi", GetDpiFromDpiAwarenessContext(context));
@@ -54,12 +54,12 @@ static __attribute__((unused)) void set_thread(DWORD value) {
     put_hex(value);
     put("\r\n");
     SetLastError(MARK);
-    kept = SetThreadDpiAwarenessContext((HANDLE)value);
-    answer(" previous", (DWORD)kept);
+    kept = SetThreadDpiAwarenessContext(HANDLE_OF(value));
+    answer(" previous", WORD_OF(kept));
     describe("thread", GetThreadDpiAwarenessContext());
     if (kept != NULL) {
         SetLastError(MARK);
-        answer(" restore", (DWORD)SetThreadDpiAwarenessContext(kept));
+        answer(" restore", WORD_OF(SetThreadDpiAwarenessContext(kept)));
     }
 }
 
@@ -68,5 +68,5 @@ static __attribute__((unused)) void set_process(DWORD value) {
     put_hex(value);
     put("\r\n");
     SetLastError(MARK);
-    answer(" result", (DWORD)SetProcessDpiAwarenessContext((HANDLE)value));
+    answer(" result", (DWORD)SetProcessDpiAwarenessContext(HANDLE_OF(value)));
 }

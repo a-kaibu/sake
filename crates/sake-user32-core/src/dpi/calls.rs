@@ -10,6 +10,7 @@ mod tests;
 
 use kome::ThreadId;
 use sake_core::end::Case;
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 use sake_winapi::args::{Handle, Hwnd};
@@ -71,6 +72,18 @@ struct Switch {
     own: Option<Context>,
 }
 
+/// manifest の決めた意識。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+enum Declared {
+    /// まだ読んでいない。
+    #[default]
+    #[save(1)]
+    Unread,
+    /// 読んだ答え。
+    #[save(2)]
+    Read(#[save(1)] Option<Process>),
+}
+
 /// 意識の状態。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Awareness {
@@ -80,21 +93,21 @@ pub struct Awareness {
     /// スレッドの文脈の切り替えの列。
     #[save(2)]
     switches: BTreeMap<ThreadId, Vec<Switch>>,
-    /// manifest の決めた意識を読んだ後の、その答え。
+    /// manifest の決めた意識。
     #[save(3)]
-    declared: Option<Option<Process>>,
+    declared: Declared,
 }
 
 impl Awareness {
     /// manifest をまだ読んでいないか。
     #[must_use]
     pub const fn unread(&self) -> bool {
-        self.declared.is_none()
+        matches!(self.declared, Declared::Unread)
     }
 
     /// manifest の決めた意識を覚える。
-    pub fn declare(&mut self, declared: Option<Process>) {
-        self.declared = Some(declared);
+    pub const fn declare(&mut self, declared: Option<Process>) {
+        self.declared = Declared::Read(declared);
     }
 }
 
@@ -116,13 +129,20 @@ pub struct View<'a> {
 
 impl View<'_> {
     /// 決まっているプロセスの意識。
-    fn process(&self) -> Option<Process> {
-        self.awareness.chosen.map(|chosen| chosen.process).or(self.awareness.declared.flatten())
+    const fn process(&self) -> Option<Process> {
+        match (self.awareness.chosen, self.awareness.declared) {
+            (Some(chosen), _) => Some(chosen.process),
+            (None, Declared::Read(declared)) => declared,
+            (None, Declared::Unread) => None,
+        }
     }
 
     /// 引き継いでいるスレッドの文脈。
-    fn default_context(&self) -> Context {
-        self.process().map_or(Context::UNAWARE, |process| process.thread)
+    const fn default_context(&self) -> Context {
+        match self.process() {
+            Some(process) => process.thread,
+            None => Context::UNAWARE,
+        }
     }
 
     /// 呼んだスレッドの自分の文脈。
@@ -132,7 +152,7 @@ impl View<'_> {
 
     /// 呼んだスレッドの文脈。
     fn current(&self) -> Context {
-        self.own().unwrap_or_else(|| self.default_context())
+        self.own().absent(Absent::Omitted, self.default_context())
     }
 
     /// 呼んだスレッドの意識の段。
@@ -150,9 +170,13 @@ impl View<'_> {
         if let Some(chosen) = self.awareness.chosen.filter(|chosen| hwnd.0 < chosen.before) {
             return Some(chosen.process.window);
         }
-        let switches = self.awareness.switches.get(&thread).map(Vec::as_slice).unwrap_or_default();
-        let own = switches.iter().rev().find(|switch| switch.from <= hwnd.0).and_then(|switch| switch.own);
-        Some(own.unwrap_or_else(|| self.process().map_or(Context::UNAWARE, |process| process.window)))
+        let switches = self.awareness.switches.get(&thread).into_iter().flatten();
+        let own = switches.rev().find(|switch| switch.from <= hwnd.0).and_then(|switch| switch.own);
+        Some(match (own, self.process()) {
+            (Some(context), _) => context,
+            (None, Some(process)) => process.window,
+            (None, None) => Context::UNAWARE,
+        })
     }
 
     /// 呼んだスレッドの自分の文脈を `own` にする。
@@ -166,13 +190,13 @@ impl View<'_> {
     }
 
     /// プロセスの意識を決める。
-    fn choose(&mut self, context: Context) {
+    const fn choose(&mut self, context: Context) {
         self.awareness.chosen = Some(Chosen { process: Process::of(context), before: self.next_window });
     }
 }
 
 /// 扱わない使い方。
-fn refused(case: Case) -> Halt {
+const fn refused(case: Case) -> Halt {
     Halt::Refused(case)
 }
 
@@ -199,7 +223,10 @@ pub fn set_thread(mut view: View<'_>, (raw,): (Handle,)) -> Result<Answer, Halt>
     let Some(context) = Context::of(raw.0).filter(|context| matches!(context.dpi(), 0 | SCREEN_DPI)) else {
         return Ok(invalid(0));
     };
-    let previous = view.own().map_or_else(|| view.default_context().inherited(), Context::raw);
+    let previous = match view.own() {
+        Some(own) => own.raw(),
+        None => view.default_context().inherited(),
+    };
     view.switch((!context.is_inherited()).then_some(context));
     Ok(Answer::new(previous))
 }
@@ -210,7 +237,10 @@ pub fn set_thread(mut view: View<'_>, (raw,): (Handle,)) -> Result<Answer, Halt>
 ///
 /// 止まらない。
 pub fn get_window(view: View<'_>, (hwnd,): (Hwnd,)) -> Result<Answer, Halt> {
-    Ok(view.window_context(hwnd).map_or(Answer::fail(WinError::INVALID_WINDOW_HANDLE, 0), |context| Answer::new(context.raw())))
+    let Some(context) = view.window_context(hwnd) else {
+        return Ok(Answer::fail(WinError::INVALID_WINDOW_HANDLE, 0));
+    };
+    Ok(Answer::new(context.raw()))
 }
 
 /// `GetAwarenessFromDpiAwarenessContext(文脈)`。無効な値は -1。
@@ -218,8 +248,11 @@ pub fn get_window(view: View<'_>, (hwnd,): (Hwnd,)) -> Result<Answer, Halt> {
 /// # Errors
 ///
 /// 止まらない。
-pub fn awareness_of(_view: View<'_>, (raw,): (Handle,)) -> Result<Answer, Halt> {
-    Ok(Context::of(raw.0).map_or(invalid(u32::MAX), |context| Answer::new(context.level().value())))
+pub const fn awareness_of(_view: View<'_>, (raw,): (Handle,)) -> Result<Answer, Halt> {
+    let Some(context) = Context::of(raw.0) else {
+        return Ok(invalid(u32::MAX));
+    };
+    Ok(Answer::new(context.level().value()))
 }
 
 /// `GetDpiFromDpiAwarenessContext(文脈)`。
@@ -227,8 +260,11 @@ pub fn awareness_of(_view: View<'_>, (raw,): (Handle,)) -> Result<Answer, Halt> 
 /// # Errors
 ///
 /// 止まらない。
-pub fn dpi_of(_view: View<'_>, (raw,): (Handle,)) -> Result<Answer, Halt> {
-    Ok(Context::of(raw.0).map_or(invalid(0), |context| Answer::new(context.dpi())))
+pub const fn dpi_of(_view: View<'_>, (raw,): (Handle,)) -> Result<Answer, Halt> {
+    let Some(context) = Context::of(raw.0) else {
+        return Ok(invalid(0));
+    };
+    Ok(Answer::new(context.dpi()))
 }
 
 /// `AreDpiAwarenessContextsEqual(文脈, 文脈)`。
@@ -248,6 +284,9 @@ pub fn equal(_view: View<'_>, (left, right): (Handle, Handle)) -> Result<Answer,
 /// # Errors
 ///
 /// 止まらない。
-pub fn valid(_view: View<'_>, (raw,): (Handle,)) -> Result<Answer, Halt> {
-    Ok(Context::of(raw.0).map_or(invalid(FALSE), |_| Answer::new(TRUE)))
+pub const fn valid(_view: View<'_>, (raw,): (Handle,)) -> Result<Answer, Halt> {
+    let Some(_) = Context::of(raw.0) else {
+        return Ok(invalid(FALSE));
+    };
+    Ok(Answer::new(TRUE))
 }

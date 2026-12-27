@@ -14,9 +14,9 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("dpiorder: start\r\n");
     SetLastError(MARK);
-    SetThreadDpiAwarenessContext((HANDLE)-4);
+    SetThreadDpiAwarenessContext(HANDLE_OF(-4));
     kept = window();
-    SetThreadDpiAwarenessContext((HANDLE)0x80006010u);
+    SetThreadDpiAwarenessContext(HANDLE_OF(0x80006010u));
     early = window();
     SetLastError(MARK);
     answer("set.aware", (DWORD)SetProcessDPIAware());
@@ -29,9 +29,9 @@ void entry(void) {
     set_thread(0x80006010u);
     set_thread(0x80006011u);
     SetLastError(MARK);
-    answer("set.thread.stay", (DWORD)SetThreadDpiAwarenessContext((HANDLE)-1));
+    answer("set.thread.stay", WORD_OF(SetThreadDpiAwarenessContext(HANDLE_OF(-1))));
     late = window();
-    answer("set.thread.back", (DWORD)SetThreadDpiAwarenessContext((HANDLE)0x80006011u));
+    answer("set.thread.back", WORD_OF(SetThreadDpiAwarenessContext(HANDLE_OF(0x80006011u))));
     state();
     window_context("late", late);
     ExitProcess(42);

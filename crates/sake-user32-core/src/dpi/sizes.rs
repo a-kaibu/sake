@@ -71,7 +71,7 @@ pub struct System<L> {
     pub value: fn(L, u32) -> Option<u32>,
 }
 
-fn refused(case: Case) -> Halt {
+const fn refused(case: Case) -> Halt {
     Halt::Refused(case)
 }
 
@@ -159,8 +159,9 @@ pub fn adjust(mut framing: Framing<'_>, (rect, style, menu, ex_style, dpi): (Va,
     }
     let insets = frame(measured(dpi.0)?, framing.subsystem_major, (style, ex_style), menu.0 != 0)?;
     let bytes: [u8; 16] = framing.guest.read(rect)?;
-    let word = |at: usize| bytes.get(at..).and_then(|rest| rest.first_chunk()).map_or(0, |word| i32::from_le_bytes(*word));
-    let grown = insets.window(Rect { left: word(0), top: word(4), right: word(8), bottom: word(12) });
+    let (words, _) = bytes.as_chunks::<4>();
+    let &[left, top, right, bottom] = words else { return Err(refused(DpiSizeCase::Size.into())) };
+    let grown = insets.window(Rect { left: i32::from_le_bytes(left), top: i32::from_le_bytes(top), right: i32::from_le_bytes(right), bottom: i32::from_le_bytes(bottom) });
     let out: Vec<u8> = [grown.left, grown.top, grown.right, grown.bottom].iter().flat_map(|value| value.to_le_bytes()).collect();
     framing.guest.write(rect, &out)?;
     Ok(Answer::new(TRUE))
@@ -189,7 +190,7 @@ fn patched(template: &[u32], changes: &[(usize, u32)]) -> Vec<u8> {
 }
 
 /// 字の高さ (lfHeight) の -12 ポイントをこの DPI にした値の語。
-fn font_height(pixels: u32) -> u32 {
+const fn font_height(pixels: u32) -> u32 {
     0u32.wrapping_sub(pixels)
 }
 
