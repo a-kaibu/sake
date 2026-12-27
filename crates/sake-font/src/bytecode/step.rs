@@ -114,7 +114,7 @@ impl Machine<'_> {
                 0
             } else {
                 let moved = muldiv(distance, across, dot)?;
-                if (distance < 0) != (across < 0) { moved.checked_sub(moved.signum())? } else { moved }
+                if (distance < 0) == (across < 0) { moved } else { moved.checked_sub(moved.signum())? }
             };
             let tall = if free.y == 0 { 0 } else { muldiv(distance, free.y, dot)? };
             return Some(Pair { wide, tall });

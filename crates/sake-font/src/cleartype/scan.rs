@@ -95,8 +95,8 @@ impl Lines {
         let rising = to.0 > from.0;
         for line in floor_div(low.wrapping_add(32), 64)..floor_div(high.wrapping_sub(33), 64).wrapping_add(1) {
             let target = i128::from(center(line).0);
-            let (mut before, mut after) = (0, WHOLE);
-            while before + 1 < after {
+            let (mut before, mut after) = (0_i128, WHOLE);
+            while before.saturating_add(1) < after {
                 let middle = i128::midpoint(before, after);
                 if (at(middle, [from.0, control.0, to.0]) < target) == rising {
                     before = middle;
