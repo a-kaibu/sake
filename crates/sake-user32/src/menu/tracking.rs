@@ -454,7 +454,8 @@ fn show(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, menu: MenuId) -> Result<(
 fn hide(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<(), End> {
     let Popup { hwnd, .. } = tracking_mut(ctx.dll_mut(), thread)?.popups.pop().ok_or(state("消すポップアップが無い"))?;
     let (user, surfaces, _) = crate::needs::surfaces(ctx);
-    user.forget(surfaces, hwnd).ok_or(state("ポップアップのウィンドウが無い"))?;
+    let released = user.forget(surfaces, hwnd).ok_or(state("ポップアップのウィンドウが無い"))?;
+    crate::needs::release_props(ctx, &released);
     Ok(())
 }
 

@@ -25,6 +25,7 @@ use sake::win::error::WinError;
 use sake::win::handles::Handle as KernelHandle;
 use sake_kernel32::atoms::read_atom_name;
 use sake_kernel32_core::atoms::{Atoms, FIRST_STRING_ATOM, Named};
+use sake_user32_core::props::Prop;
 use sake::win::kernel32::codepage;
 use sake_kernel32::folders::Chars;
 use sake::win::Reply;
@@ -35,9 +36,6 @@ use super::{Encoding, Hwnd};
 use crate::User;
 use crate::cases::User32Case;
 use crate::then::UserThen;
-
-#[cfg(kani)]
-mod proofs;
 
 /// プロパティの関数。
 pub static APIS: [Api; 10] = [
@@ -55,17 +53,6 @@ pub static APIS: [Api; 10] = [
 
 /// 列挙が一度も呼び返さなかったときの答え (-1)。
 const NONE_CALLED: u32 = u32::MAX;
-
-/// ウィンドウの一つのプロパティ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Prop {
-    /// 区別するアトム。
-    pub atom: u16,
-    /// データ。
-    pub data: u32,
-    /// 名前で付けたことがある (壊すときにグローバルのアトムの参照の数を一つ減らす)。
-    pub named: bool,
-}
 
 /// プロパティの名前の引数の読み方。
 enum Key {
@@ -110,24 +97,13 @@ fn key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, name:
     }))
 }
 
-/// `props` のアトム `atom` のプロパティを外す。空いた所には最後のプロパティが入る。
-///
-/// # 契約
-/// - 拒む: 無ければ `None`
-/// - 後: 外したプロパティ。残りは、外した所に最後のものが入り、他は動かない @kani(user_prop_taken) @test(sake::guests propwide::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Vec<Prop>, u16) -> Option<Prop>)]
-fn taken(props: &mut Vec<Prop>, atom: u16) -> Option<Prop> {
-    let index = props.iter().position(|prop| prop.atom == atom)?;
-    Some(props.swap_remove(index))
-}
-
 /// ウィンドウ `hwnd` の、名前 `name` のプロパティのデータ。
 ///
 /// # 契約
 /// - 後: ウィンドウかプロパティが無ければ `None` @test(sake::guests dragdrop::the_default_host_matches_windows)
 pub(crate) fn named(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, name: &str) -> Option<u32> {
     let atom = super::needs::find_atom(ctx, &name.encode_utf16().collect::<Vec<u16>>())?;
-    ctx.dll().windows.get(&hwnd)?.props.iter().find(|prop| prop.atom == atom).map(|prop| prop.data)
+    ctx.dll().props.find(hwnd, atom).map(|prop| prop.data)
 }
 
 /// ウィンドウ `hwnd` に、名前 `name` のプロパティ `data` を足す。
@@ -137,8 +113,9 @@ pub(crate) fn named(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, name: &str) -> Option<u
 /// - 後: グローバルのアトムを足し、そのアトムのプロパティを置く @test(sake::guests dragdrop::the_default_host_matches_windows)
 pub(crate) fn attach(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, name: &str, data: u32) -> Result<(), End> {
     let atom = super::needs::add_atom(ctx, &name.encode_utf16().collect::<Vec<u16>>()).ok_or(unsupported("RegisterDragDrop", User32Case::AtomsExhausted))?;
-    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(unsupported("RegisterDragDrop", User32Case::MissingWindow))?;
-    window.props.push(Prop { atom, data, named: true });
+    let user = ctx.dll_mut();
+    user.windows.get(&hwnd).ok_or(unsupported("RegisterDragDrop", User32Case::MissingWindow))?;
+    user.props.set(hwnd, Prop { atom, data, named: true });
     Ok(())
 }
 
@@ -148,8 +125,7 @@ pub(crate) fn attach(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, name: &str, data: 
 /// - 後: ウィンドウかプロパティが無ければ `None` @test(sake::guests dragdrop::the_default_host_matches_windows)
 pub(crate) fn detach(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, name: &str) -> Option<u32> {
     let atom = super::needs::find_atom(ctx, &name.encode_utf16().collect::<Vec<u16>>())?;
-    let window = ctx.dll_mut().windows.get_mut(hwnd)?;
-    let removed = taken(&mut window.props, atom)?;
+    let removed = ctx.dll_mut().props.remove(hwnd, atom)?;
     super::needs::delete_atom(ctx, atom);
     Some(removed.data)
 }
@@ -172,14 +148,9 @@ fn set_prop(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, name, data):
         Ok(Key::Wrong(error)) => return ctx.fail(error, 0),
         Err(reply) => return Ok(reply),
     };
-    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(unsupported(api, User32Case::MissingWindow))?;
-    match window.props.iter_mut().find(|prop| prop.atom == atom) {
-        Some(prop) => {
-            prop.data = data.0;
-            prop.named |= named;
-        }
-        None => window.props.push(Prop { atom, data: data.0, named }),
-    }
+    let user = ctx.dll_mut();
+    user.windows.get(&hwnd).ok_or(unsupported(api, User32Case::MissingWindow))?;
+    user.props.set(hwnd, Prop { atom, data: data.0, named });
     Ok(Reply::Return(TRUE))
 }
 
@@ -191,17 +162,14 @@ fn set_prop(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, name, data):
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, (Hwnd, Va)) -> Result<Reply, End>)]
 fn get_prop(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, name): (Hwnd, Va)) -> Result<Reply, End> {
     // コンボボックスの開く一覧は本当のウィンドウで、ゲストの付けたプロパティを持たない。
-    let props = if super::inherited::is_list(ctx.dll(), hwnd) { Vec::new() } else {
-        match window_or_fail(ctx, hwnd.0, 0)? {
-            Ok(window) => window.props.clone(),
-            Err(reply) => return Ok(reply),
-        }
-    };
+    if !super::inherited::is_list(ctx.dll(), hwnd) && let Err(reply) = window_or_fail(ctx, hwnd.0, 0)?.map(|_| ()) {
+        return Ok(reply);
+    }
     let atom = match found(ctx, encoding.pick("GetPropA", "GetPropW"), encoding, name)? {
         Ok((atom, _)) => atom,
         Err(reply) => return Ok(reply),
     };
-    let data = props.iter().find(|prop| prop.atom == atom).map(|prop| prop.data).absent(Absent::NotFound, 0);
+    let data = ctx.dll().props.find(hwnd, atom).map(|prop| prop.data).absent(Absent::NotFound, 0);
     Ok(Reply::Return(data))
 }
 
@@ -240,8 +208,9 @@ fn remove_prop(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, name): (H
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
-    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(unsupported(api, User32Case::MissingWindow))?;
-    let Some(removed) = taken(&mut window.props, atom) else {
+    let user = ctx.dll_mut();
+    user.windows.get(&hwnd).ok_or(unsupported(api, User32Case::MissingWindow))?;
+    let Some(removed) = user.props.remove(hwnd, atom) else {
         return Ok(Reply::Return(0));
     };
     if by_name || removed.named {
@@ -344,10 +313,10 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, walk: PropWalk, result: u32)
 /// - 後: 今の並びの順に呼び返す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で -1、渡すものが無ければ -1 @test(sake::guests propwide::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, (Hwnd, Va), Option<Param>) -> Result<Reply, End>)]
 fn enum_props(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, proc_addr): (Hwnd, Va), data: Option<Param>) -> Result<Reply, End> {
-    let rest = match window_or_fail(ctx, hwnd.0, NONE_CALLED)? {
-        Ok(window) => window.props.iter().rev().copied().collect(),
-        Err(reply) => return Ok(reply),
-    };
+    if let Err(reply) = window_or_fail(ctx, hwnd.0, NONE_CALLED)?.map(|_| ()) {
+        return Ok(reply);
+    }
+    let rest = ctx.dll().props.of(hwnd).iter().rev().copied().collect();
     PropWalk { hwnd, proc_addr: proc_addr.get(), encoding, data: data.map(|data| data.0), rest }.next(ctx, NONE_CALLED)
 }
 
