@@ -64,8 +64,6 @@ impl Com {
     ///
     /// # 契約
     /// - 後: 初期化していなければ 0、他はその回数 @test(sake::guests oleinit::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 回数は u32 の全ての値をとる
     #[must_use]
     pub fn count(&self, thread: ThreadId) -> u32 {
         self.entered.get(&thread).map(|entered| entered.count.get()).absent(Absent::NotFound, 0)
@@ -75,9 +73,6 @@ impl Com {
     ///
     /// # 契約
     /// - 後: 通し番号の GUID (`sake_ole32_core::serial::guid`) を返し、番号を一つ進める @test(sake::guests krkrmisc::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (回る)
     #[flux_rs::spec(fn(&mut Self) -> [u8; 16])]
     pub fn next_guid(&mut self) -> [u8; 16] {
         let bytes = guid(self.guids);
@@ -89,7 +84,6 @@ impl Com {
     ///
     /// # 契約
     /// - 後: 最初の呼び出しだけ真 @test(sake::guests comdsound::the_default_host_matches_windows)
-    /// - 変える: self
     pub const fn first_activation(&mut self) -> bool {
         !core::mem::replace(&mut self.activated, true)
     }
@@ -98,7 +92,6 @@ impl Com {
     ///
     /// # 契約
     /// - 後: 一度でも `present` で呼ばれていれば 0、いなければ ERROR_MOD_NOT_FOUND @test(sake::guests comlast::the_default_host_matches_windows) @test(sake::guests coinit::the_default_host_matches_windows)
-    /// - 変える: self
     pub const fn uninitialized_error(&mut self, present: bool) -> WinError {
         self.automated |= present;
         if self.automated { WinError::SUCCESS } else { WinError::MOD_NOT_FOUND }
@@ -120,9 +113,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: まだ渡していない GUID @test(sake::guests uuid::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (回る)
     #[flux_rs::spec(fn(&mut Self) -> [u8; 16])]
     pub fn next_guid(&mut self) -> [u8; 16] {
         self.own.ole32.co_init.next_guid()

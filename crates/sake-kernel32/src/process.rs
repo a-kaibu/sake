@@ -47,11 +47,7 @@ fn get_command_line_a(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, 
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 置いたコマンド行の UTF-16 (A 版とは別の所) の番地を返し、最後のエラーは変えない @test(sake::guests process::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 fn get_command_line_w(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.dll().process_text.command_line_wide))
@@ -64,10 +60,6 @@ fn get_command_line_w(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, 
 /// # 契約
 /// - 拒む: パスやバッファの大きさを表せなければ `End`
 /// - 後: 無いモジュールは MOD_NOT_FOUND で 0。収まれば 0 で終えて書き、長さを返して最後のエラーを 0 にする。収まらなければ `size - 1` 文字と 0 を書き、`size` と INSUFFICIENT_BUFFER。書けなければ例外 @test(sake::guests process::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — バッファへ書いた後、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Width, u32, u32, u32) -> Result<Reply, End>)]
 fn module_file_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, width: Width, module: u32, buffer: u32, size: u32) -> Result<Reply, End> {
     let image = needs::module_path(ctx, module).map(<[u8]>::to_vec);
@@ -100,10 +92,6 @@ fn module_file_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, width: W
 /// # 契約
 /// - 拒む: パスやバッファの大きさを表せなければ `End`
 /// - 後: [`module_file_name`] の ANSI のバイト @test(sake::guests process::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — バッファへ書いた後、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, DataLength)) -> Result<Reply, End>)]
 fn get_module_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, buffer, size): (Hinstance, Va, DataLength)) -> Result<Reply, End> {
     module_file_name(ctx, "GetModuleFileNameA", Width::Ansi, module.0, buffer.get(), size.0)
@@ -112,10 +100,6 @@ fn get_module_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, buffer, size
 /// # 契約
 /// - 拒む: パスやバッファの大きさを表せなければ `End`
 /// - 後: [`module_file_name`] の UTF-16 の単位 @test(sake::guests process::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — バッファへ書いた後、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, DataLength)) -> Result<Reply, End>)]
 fn get_module_file_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, buffer, size): (Hinstance, Va, DataLength)) -> Result<Reply, End> {
     module_file_name(ctx, "GetModuleFileNameW", Width::Wide, module.0, buffer.get(), size.0)
@@ -128,10 +112,6 @@ fn get_module_file_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, buffer, size
 /// # 契約
 /// - 拒む: 書けなければ例外
 /// - 後: cb は 68、lpDesktop と lpTitle は置いた名前とパス、dwFlags は STARTF_USESTDHANDLES、標準のハンドルは `GetStdHandle` と同じ、他は 0 @test(sake::guests modules::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn get_startup_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<Reply, End> {
     let names = (Va::new(ctx.dll().process_text.desktop), Va::new(ctx.dll().process_text.title));
@@ -143,8 +123,6 @@ fn get_startup_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result
 /// # 契約
 /// - 拒む: 書けなければ例外
 /// - 後: GetStartupInfoA と同じ欄で、lpDesktop と lpTitle は同じ名前とパスの UTF-16 (A 版と別の場所) @test(sake::guests modules::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_startup_info_w(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<Reply, End> {
     let names = (Va::new(ctx.dll().process_text.desktop_wide), Va::new(ctx.dll().process_text.title_wide));
     write_startup_info(ctx, info, names)
@@ -170,21 +148,14 @@ pub fn write_record(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, bytes: &[u8]) -> 
 /// `SetHandleCount`: Win32 ではハンドルの数に上限が無く、渡した数をそのまま返す (guest/process.golden の handles)。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 渡した数 (最後のエラーは変えない) @test(sake::guests process::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (DataLength,)) -> Result<Reply, End>)]
 const fn set_handle_count(_: &mut Ctx<'_, '_, Kernel32>, (count,): (DataLength,)) -> Result<Reply, End> {
     Ok(Reply::Return(count.0))
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 現在のプロセスの疑似ハンドル 0xFFFFFFFF (最後のエラーは変えない) @test(sake::guests procid::the_default_host_matches_windows)
-/// - 変える: なし
 const fn get_current_process(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(CURRENT_PROCESS))
 }

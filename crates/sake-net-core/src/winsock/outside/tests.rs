@@ -6,6 +6,7 @@ use proptest::prelude::*;
 use crate::inet::attempts::Unreached;
 use crate::inet::outbound::{Outbound, Stalled};
 use crate::winsock::outside::Resolver as _;
+use crate::winsock::resolve::Found;
 use crate::inet::Endpoint;
 use crate::winsock::datagram::Front;
 use crate::winsock::stream::{Connected, Dial, Failure, How};
@@ -186,10 +187,11 @@ fn a_lookup_waits_for_its_answer() {
     assert!(machine.lookups().is_empty());
     assert_eq!(machine.answer_of(kept), None);
     machine.forget_lookup(dropped);
-    machine.resolved(dropped, vec![[1, 2, 3, 4]]);
-    machine.resolved(kept, vec![[5, 6, 7, 8]]);
+    machine.resolved(dropped, Found { four: vec![[1, 2, 3, 4]], ..Found::default() });
+    let found = Found { four: vec![[5, 6, 7, 8]], six: true, canonical: Some(b"c.test".to_vec()) };
+    machine.resolved(kept, found.clone());
     assert_eq!(machine.answer_of(dropped), None);
-    assert_eq!(machine.answer_of(kept), Some(vec![[5, 6, 7, 8]]));
+    assert_eq!(machine.answer_of(kept), Some(found));
     assert_eq!(machine.answer_of(kept), None);
     assert!(!machine.networking());
 }

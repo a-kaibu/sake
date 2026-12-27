@@ -66,8 +66,6 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     /// # 契約
     /// - 拒む: オブジェクトのポインタでなければ `None`
     /// - 後: そのオブジェクトの種類と状態を貸す @test(faces_share_one_reference_count)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[must_use]
     pub fn kind_ref(&self, addr: u32) -> Option<&K> {
         Some(&self.bodies.get(self.owners.get(&addr)?)?.kind)
@@ -78,9 +76,6 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     /// # 契約
     /// - 前: `addr` は作ったばかりの区画 @caller
     /// - 後: `addr` は参照 1 の `kind` のオブジェクト @test(faces_share_one_reference_count)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表に載せるだけ)
     #[flux_rs::spec(fn(&mut Self, F, u32, K))]
     pub fn insert(&mut self, face: F, addr: u32, kind: K) {
         let id = BodyId(self.next);
@@ -94,8 +89,6 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     /// # 契約
     /// - 拒む: オブジェクトのポインタでなければ `None`
     /// - 後: そのオブジェクトの種類と状態 @test(faces_share_one_reference_count)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[must_use]
     pub fn kind(&self, addr: u32) -> Option<K>
     where
@@ -108,8 +101,6 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     ///
     /// # 契約
     /// - 後: 生きているオブジェクトごとに一つ @test(faces_share_one_reference_count)
-    ///
-    /// 篩型で絞らない: オブジェクトはいくつでも (写すだけ)
     #[must_use]
     pub fn kinds(&self) -> Vec<K>
     where
@@ -122,8 +113,6 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     ///
     /// # 契約
     /// - 後: 一つでも満たせば `true` @test(faces_share_one_reference_count)
-    ///
-    /// 篩型で絞らない: オブジェクトはいくつでも (尋ねるだけ)
     pub fn any(&self, wanted: impl Fn(&K) -> bool) -> bool {
         self.bodies.values().any(|body| wanted(&body.kind))
     }
@@ -133,8 +122,6 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     /// # 契約
     /// - 拒む: まだ作っていないか、オブジェクトのポインタでなければ `None`
     /// - 後: `face` のポインタ @test(faces_share_one_reference_count)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub fn face(&self, addr: u32, face: F) -> Option<u32> {
         self.bodies.get(self.owners.get(&addr)?)?.faces.get(&face).copied()
     }
@@ -144,8 +131,6 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     /// # 契約
     /// - 拒む: オブジェクトのポインタでなければ `None`
     /// - 後: そのオブジェクトの番号 @test(faces_share_one_reference_count)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[must_use]
     pub fn identity(&self, addr: u32) -> Option<BodyId> {
         self.owners.get(&addr).copied()
@@ -156,8 +141,6 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     /// # 契約
     /// - 拒む: オブジェクトのポインタでなければ `None`
     /// - 後: `addr` を作ったときの種類 @test(faces_share_one_reference_count)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[must_use]
     pub fn face_at(&self, addr: u32) -> Option<F> {
         let body = self.bodies.get(self.owners.get(&addr)?)?;
@@ -170,10 +153,6 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     /// - 前: `made` は作ったばかりの区画で、`face` のポインタはまだ無い @caller
     /// - 拒む: `addr` がオブジェクトのポインタでなければ内部の不変条件の違反
     /// - 後: `made` は `addr` と同じオブジェクトのポインタ。参照の数は変えない @test(faces_share_one_reference_count)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表に載せるだけ)
     #[flux_rs::spec(fn(&mut Self, ComObject, F, u32) -> Result<(), End>)]
     pub fn add_face(&mut self, ComObject(addr): ComObject, face: F, made: u32) -> Result<(), End> {
         let id = *self.owners.get(&addr).ok_or(state("面を足す COM のオブジェクトが無い"))?;
@@ -188,10 +167,6 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     /// # 契約
     /// - 拒む: オブジェクトのポインタでなければ `missing`。数があふれれば `Limit(Objects)`
     /// - 後: どのポインタからも同じ一つの数を増やし、増やした後の数 @test(faces_share_one_reference_count)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, End) -> Result<u32, End>)]
     pub fn add_ref(&mut self, addr: u32, missing: End) -> Result<u32, End> {
         let Some(id) = self.owners.get(&addr) else { return Err(missing) };
@@ -205,9 +180,6 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     /// # 契約
     /// - 拒む: オブジェクトのポインタでないか参照が 0 なら `None`
     /// - 後: 残りの数か、最後だったなら空ける全てのポインタの区画 @test(faces_share_one_reference_count)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<Dropped>)]
     pub fn release(&mut self, addr: u32) -> Option<Dropped> {
         self.release_kind(addr).map(|(dropped, _)| dropped)
@@ -218,9 +190,6 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     /// # 契約
     /// - 拒む: オブジェクトのポインタでないか参照が 0 なら `None`
     /// - 後: [`SharedObjects::release`] の答えと、最後だったなら種類と状態 @test(faces_share_one_reference_count)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<(Dropped, Option<K>)>)]
     pub fn release_kind(&mut self, addr: u32) -> Option<(Dropped, Option<K>)> {
         let id = *self.owners.get(&addr)?;
@@ -246,9 +215,6 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     /// # 契約
     /// - 拒む: オブジェクトのポインタでなければ `None`
     /// - 後: そのオブジェクトの種類と状態を貸す @test(faces_share_one_reference_count)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<&mut K>)]
     pub fn kind_mut(&mut self, addr: u32) -> Option<&mut K> {
         Some(&mut self.bodies.get_mut(self.owners.get(&addr)?)?.kind)

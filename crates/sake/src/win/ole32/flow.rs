@@ -48,8 +48,6 @@ impl<T: Copy> Spot<T> {
     /// # 契約
     /// - 拒む: 読み手だけが知る位置は `None`
     /// - 後: 先頭からのバイト数 @test(sake::guests wicframe::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (拒む)
     pub const fn known(self) -> Option<T> {
         match self {
             Spot::At(at) => Some(at),
@@ -64,8 +62,6 @@ impl View {
     /// # 契約
     /// - 拒む: 読み手だけが知る位置は `AdriftStream` で止まる
     /// - 後: 先頭からのバイト数 @test(sake::guests olestream::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (拒む)
     pub fn at(self, api: &'static str) -> Result<u32, End> {
         self.at.known().ok_or(unsupported(api, Ole32Case::AdriftStream))
     }

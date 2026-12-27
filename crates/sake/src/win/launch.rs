@@ -40,8 +40,6 @@ impl Core {
     /// # 契約
     /// - 後: kome のプロセス `process`、ゲストに見せるプロセス ID `pid` と親の `parent_pid` の、スレッドもハンドルも
     ///   モジュールも無い核 (起こされ方の権利は `start`)。スレッドのスタックの大きさはイメージの `stack` で決まる @test(sake::guests childproc::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号と大きさはどの値でも (覚えるだけ)
     pub(super) fn fresh(process: ProcessId, [pid, parent_pid]: [u32; 2], stack: crate::pe::StackSizes, (code_page, speakers): (crate::run::CodePage, crate::run::Speakers), (libraries, leaves): (modules::Libraries, super::leaf::Shelf), start: super::Rights) -> Core {
         Core {
             process,
@@ -113,7 +111,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 無ければ NUL、中身があればそれを書き終えて書く端を閉じたパイプの読む端 @test(sake::guests stdinnul::the_default_host_matches_windows) @test(sake::guests stdinpipe::the_default_host_matches_windows)
-    /// - 変える: self
     pub(super) fn standard_input(&mut self, stdin: crate::run::Stdin<'_>) -> Object {
         match stdin {
             crate::run::Stdin::Nul => Object::Null,
@@ -127,10 +124,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: [`Windows::load_process`] と [`Windows::load_task`] の拒むものなら `End`
     /// - 後: 最初のスレッドを実行待ちにする @test(sake::guests image::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 途中まで置いて止まる (後片付けは実行統括がプロセスごと行う)
-    ///
-    /// 篩型で絞らない: コマンド行はどの長さでも (ゲストへ写すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, Executable, String, &[u16], Object) -> Result<(), End>)]
     pub(super) fn load(&mut self, env: &mut Env<'_>, image: Executable, exe_path: String, command: &[u16], input: Object) -> Result<(), End> {
         match image {
@@ -145,10 +139,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 資源が尽きるか kome の失敗なら `End`
     /// - 後: 埋めた PEB の番地。ウィンドウの枠と寸法は `version` で決まる @test(sake::guests image::the_default_host_matches_windows) @test(sake::guests framever400::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 途中まで置いて止まる
-    ///
-    /// 篩型で絞らない: コマンド行はどの長さでも (ゲストへ写すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, crate::pe::SubsystemVersion, Va, String, &[u16], Streams) -> Result<Va, End>)]
     pub(super) fn place_environment(&mut self, env: &mut Env<'_>, version: crate::pe::SubsystemVersion, base: Va, exe_path: String, command: &[u16], streams: Streams) -> Result<Va, End> {
         self.core.subsystem_version = version;
@@ -180,10 +171,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 読めない DLL、`bind` の拒む import、資源が尽きるか kome の失敗なら `End`
     /// - 後: ユーザーモードの kernel32 と `needed` を先に置き、イメージの資源・大きさ・export・サブシステムを覚え、TLS の番号 0 を書く @test(sake::guests image::the_default_host_matches_windows) @test(sake::guests x64call::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 途中まで置いて止まる (後片付けは実行統括がプロセスごと行う)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (置いた所のまま)
     #[flux_rs::spec(fn(&mut Self, &mut Env, Image<A>, &[String], fn(&mut Windows, &Import) -> Result<u32, End>) -> Result<(Va, Option<Tls>), End>)]
     pub(super) fn place_executable<A: Width>(&mut self, env: &mut Env<'_>, mut image: Image<A>, needed: &[String], bind: fn(&mut Windows, &Import) -> Result<u32, End>) -> Result<(Va, Option<Tls>), End> {
         let (preferred, tls) = (image.preferred_base.wide(), image.tls);
@@ -219,11 +207,8 @@ impl Windows {
     /// - 拒む: 入口の無いイメージ、読めない DLL、扱わない import、資源が尽きるか kome の失敗なら `End`
     /// - 後: イメージと DLL を置いて import を結び、PEB・実行ファイルのパス `exe_path`・コマンド行 `command`・標準のハンドル (標準入力は `input` を指す) を
     ///   置いて、最初のスレッドを実行待ちにする @test(sake::guests image::the_default_host_matches_windows) @test(sake::guests childproc::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 途中まで置いて止まる (後片付けは実行統括がプロセスごと行う)
     /// - 順序: DLL と import を結んでから最初のスレッドを作る @test(sake::dll dll::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: コマンド行はどの長さでも (ゲストへ写すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, Image, String, &[u16], Streams) -> Result<(), End>)]
     pub(super) fn load_process(&mut self, env: &mut Env<'_>, mut image: Image, exe_path: String, command: &[u16], streams: Streams) -> Result<(), End> {
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
@@ -245,10 +230,7 @@ impl Windows {
     /// - 前: `environment` は置いたプロセス環境 @caller
     /// - 拒む: 資源が尽きるか kome の失敗なら `End`
     /// - 後: 実行待ちのスレッドの番号と、既定の大きさのスタックの長さ @test(sake::guests image::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックを取った後で止まる (後片付けは実行統括がプロセスごと行う)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, Va, Va) -> Result<(u32, PageLen), End>)]
     pub(super) fn first_thread(&mut self, env: &mut Env<'_>, start: Va, environment: Va) -> Result<(u32, PageLen), End> {
         let stack = super::stack::reservation(self.core.stack, super::stack::Asked::Commit(0)).map_err(|_| End::Limit(kome::Resource::BackingBytes))?;
@@ -266,9 +248,6 @@ impl Windows {
     /// - 後: 継承も標準ハンドルの指定も無ければ空の表と新しい標準ハンドル。継承を求めれば、印のあるハンドルを同じ数値で持つ表と、
     ///   指定の (無ければ親の) 標準ハンドル。コンソールと NUL の標準ハンドルは印が無くても持つ
     ///   @test(sake::guests childpipe::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 標準ハンドルの値はどれでも (表を引くだけ)
     fn handed(&mut self, handover: &super::kernel32::child::Handover, api: &'static str) -> Result<(Handles, Streams), End> {
         if !handover.inherit {
             return Ok((Handles::default(), Streams::Fresh(Object::Null)));
@@ -301,11 +280,8 @@ impl Windows {
     ///   二つの ID を PROCESS_INFORMATION へ書いて、TRUE と最後のエラー 0 (guest/childproc.golden の create.*)。ShellExecuteExA は
     ///   プロセスのハンドルと hInstApp 0x2A を SHELLEXECUTEINFOA へ書いて TRUE と最後のエラー 0 (guest/runas.golden の plain)。
     ///   管理者に上げる起動 (runas) の子は昇格したプロセス @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests runas::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 子を作った後で止まる (後片付けは実行統括がプロセスごと行う)
     /// - 順序: 子のイメージを置き終えてから親のハンドルを作る
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, kome::IoId, crate::svc::files::FileKey, kome::IoOutcome, &[u8]) -> Result<super::Answered, End>)]
     pub(super) fn launch_settled(&mut self, env: &mut Env<'_>, io: kome::IoId, file: crate::svc::files::FileKey, outcome: kome::IoOutcome, data: &[u8]) -> Result<super::Answered, End> {
         let launch = super::kernel32::child::take_launch(&mut self.own.kernel32, io)?;

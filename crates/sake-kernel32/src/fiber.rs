@@ -63,8 +63,6 @@ const fn deleting(standing: Standing) -> Act {
 /// # 契約
 /// - 拒む: 決まりの無いビットがあれば `None`
 /// - 後: FIBER_FLAG_FLOAT_SWITCH なら真、0 なら偽 @kani(fiber_flags)
-///
-/// 篩型で絞らない: フラグはゲストの値で、u32 の全ての値をとる
 const fn keeps_floats(flags: u32) -> Option<bool> {
     match flags {
         0 => Some(false),
@@ -78,8 +76,6 @@ const fn keeps_floats(flags: u32) -> Option<bool> {
 /// # 契約
 /// - 拒む: 知らないフラグなら INVALID_PARAMETER、もうファイバーなら ALREADY_FIBER (フラグが先)
 /// - 後: フラグの通り @kani(fiber_conversion)
-///
-/// 篩型で絞らない: フラグはゲストの値で、u32 の全ての値をとる
 const fn converts(current: Option<u32>, flags: u32) -> Result<bool, WinError> {
     match (keeps_floats(flags), current) {
         (None, _) => Err(WinError::INVALID_PARAMETER),
@@ -93,8 +89,6 @@ const fn converts(current: Option<u32>, flags: u32) -> Result<bool, WinError> {
 /// # 契約
 /// - 拒む: ファイバーでなければ ALREADY_THREAD
 /// - 後: 今のファイバーの記録 @kani(fiber_conversion)
-///
-/// 篩型で絞らない: 番地はどの値でも
 const fn reverts(current: Option<u32>) -> Result<u32, WinError> {
     match current {
         Some(record) => Ok(record),
@@ -106,8 +100,6 @@ const fn reverts(current: Option<u32>) -> Result<u32, WinError> {
 ///
 /// # 契約
 /// - 後: ファイバーなら TRUE、他は FALSE @kani(fiber_conversion)
-///
-/// 篩型で絞らない: 番地はどの値でも
 const fn is_fiber(current: Option<u32>) -> u32 {
     match current {
         Some(_) => TRUE,
@@ -119,8 +111,6 @@ const fn is_fiber(current: Option<u32>) -> u32 {
 ///
 /// # 契約
 /// - 後: 0 でない大きさはそのまま、0 はヘッダの値 @kani(fiber_stack_sizes)
-///
-/// 篩型で絞らない: 大きさはゲストの値で、u32 の全ての値をとる
 const fn sizes(image: StackSizes, commit: u32, reserve: u32) -> StackSizes {
     StackSizes { reserve: if reserve == 0 { image.reserve } else { reserve }, commit: if commit == 0 { image.commit } else { commit } }
 }
@@ -130,10 +120,7 @@ const fn sizes(image: StackSizes, commit: u32, reserve: u32) -> StackSizes {
 /// # 契約
 /// - 拒む: ヒープに書けなければ内部の不変条件の違反。取れなければ `None`
 /// - 後: 先頭が `parameter` の、新しいブロックの番地 @test(sake::guests fiber::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを取った後で止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Option<u32>, End>)]
 fn record(ctx: &mut Ctx<'_, '_, Kernel32>, parameter: u32) -> Result<Option<u32>, End> {
     let Some(record) = heap::alloc_bytes(ctx, RECORD, true)? else { return Ok(None) };
@@ -147,10 +134,7 @@ fn record(ctx: &mut Ctx<'_, '_, Kernel32>, parameter: u32) -> Result<Option<u32>
 /// # 契約
 /// - 拒む: スレッドの状態が無いか、書けなければ内部の不変条件の違反
 /// - 後: 欄は `value` @test(sake::guests fiber::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書くために借りる。書けなければ欄は前のまま
-///
-/// 篩型で絞らない: 値はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<(), End>)]
 fn show_current(ctx: &mut Ctx<'_, '_, Kernel32>, value: u32) -> Result<(), End> {
     let teb = needs::teb(ctx)?;
@@ -161,10 +145,7 @@ fn show_current(ctx: &mut Ctx<'_, '_, Kernel32>, value: u32) -> Result<(), End> 
 /// # 契約
 /// - 拒む: 下の `ConvertThreadToFiberEx` と同じ
 /// - 後: フラグ 0 の `ConvertThreadToFiberEx` と同じ @test(sake::guests fiber::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記録を取った後で止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn convert_thread_to_fiber(ctx: &mut Ctx<'_, '_, Kernel32>, (parameter,): (Va,)) -> Result<Reply, End> {
     convert_thread_to_fiber_ex(ctx, (parameter, Flags(0)))
@@ -173,10 +154,7 @@ fn convert_thread_to_fiber(ctx: &mut Ctx<'_, '_, Kernel32>, (parameter,): (Va,))
 /// # 契約
 /// - 拒む: スレッド環境か記録に書けなければ内部の不変条件の違反
 /// - 後: 今のスレッドをファイバーにして記録の番地を返す (最後のエラーは変えない)。知らないフラグなら INVALID_PARAMETER、もうファイバーなら ALREADY_FIBER、記録を取れなければ NOT_ENOUGH_MEMORY で 0 @test(sake::guests fiber::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記録を取った後で止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags)) -> Result<Reply, End>)]
 fn convert_thread_to_fiber_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (parameter, flags): (Va, Flags)) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -195,7 +173,6 @@ fn convert_thread_to_fiber_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (parameter, flags
 /// # 契約
 /// - 拒む: スレッド環境に書けないか、記録のブロックが無ければ内部の不変条件の違反
 /// - 後: 今のファイバーの記録を放して普通のスレッドに戻し TRUE (スタックと FLS の欄はスレッドに残る)。ファイバーでなければ ALREADY_THREAD で FALSE @test(sake::guests fiber::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — スレッド環境に書いた後で止まる
 fn convert_fiber_to_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -214,10 +191,7 @@ fn convert_fiber_to_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Re
 /// # 契約
 /// - 拒む: 下の `CreateFiberEx` と同じ
 /// - 後: 確定する大きさだけを頼む `CreateFiberEx` と同じ @test(sake::guests fiber::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — スタックを取った後で止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (大きさは中で確かめる)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (DataLength, Va, Va)) -> Result<Reply, End>)]
 fn create_fiber(ctx: &mut Ctx<'_, '_, Kernel32>, (stack, start, parameter): (DataLength, Va, Va)) -> Result<Reply, End> {
     create_fiber_ex(ctx, (stack, DataLength(0), Flags(0), start, parameter))
@@ -226,10 +200,7 @@ fn create_fiber(ctx: &mut Ctx<'_, '_, Kernel32>, (stack, start, parameter): (Dat
 /// # 契約
 /// - 拒む: スタックか記録に書けなければ内部の不変条件の違反
 /// - 後: スタックを取り、最初の切り替えで `start` から始まるファイバーを作って記録の番地を返す。知らないフラグなら INVALID_PARAMETER、スタックが入らない大きさなら [`reservation`] のエラー、取れなければ NOT_ENOUGH_MEMORY で 0 @test(sake::guests fiber::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — スタックを取った後で止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (大きさは中で確かめる)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (DataLength, DataLength, Flags, Va, Va)) -> Result<Reply, End>)]
 fn create_fiber_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (commit, reserve, flags, start, parameter): (DataLength, DataLength, Flags, Va, Va)) -> Result<Reply, End> {
     let Some(keeps) = keeps_floats(flags.0) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
@@ -250,10 +221,6 @@ fn create_fiber_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (commit, reserve, flags, sta
 /// # 契約
 /// - 拒む: 知らない番地と、他のスレッドの上で動いているファイバーは `End`
 /// - 後: 今のファイバーならスレッドを終了コード 1 で終える。他は FLS の後始末を呼んでから、スタックと記録を放す @test(sake::guests fiber::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 放す途中で止まる
-///
-/// 篩型で絞らない: 番地はゲストの値で、表に無ければ止める
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, (Va,)) -> Result<Reply, End>)]
 fn delete_fiber(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>, (record,): (Va,)) -> Result<Reply, End> {
     const API: &str = "DeleteFiber";
@@ -278,10 +245,7 @@ const fn switch_to_fiber(_: &mut Ctx<'_, '_, Kernel32>, (record,): (Va,)) -> Res
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 今のスレッドがファイバーなら TRUE、他は FALSE。最後のエラーは変えない @test(sake::guests fiber::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
 fn is_thread_a_fiber(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(is_fiber(ctx.dll().fibers.current(ctx.thread()))))
 }

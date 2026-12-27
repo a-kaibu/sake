@@ -261,8 +261,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: [`Windows::left_by_load`] の拒むもの
     /// - 後: `stem` が先に読み込まれていれば `None`、他は [`Windows::left_by_load`] の値。`deed` をしたことになり、次からは `None` @test(sake::guests delaymods::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     #[flux_rs::spec(fn(&mut Self, &str, &str, Deed) -> Result<Option<WinError>, End>)]
     pub fn load_late(&mut self, api: &'static str, stem: &str, deed: Deed) -> Result<Option<WinError>, End> {
         let left = self.left_by_load(api, stem)?;

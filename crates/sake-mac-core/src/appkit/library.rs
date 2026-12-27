@@ -8,6 +8,7 @@
 use sake_num::len64;
 
 use crate::appkit::Notice;
+use crate::appkit::fonts::Channel;
 use crate::libsystem::PAGE;
 use crate::objc::Definition;
 use crate::objc::library::{Call, Code, Root, named};
@@ -30,6 +31,45 @@ pub enum Method {
     Array(Array),
     /// 部品を作るクラスのメソッド。
     Factory(Factory),
+    /// `NSFont` のメソッド。
+    Font(FontMethod),
+    /// `NSFontManager` のメソッド。
+    Manager(Manager),
+    /// `NSColor` のメソッド。
+    Color(ColorMethod),
+}
+
+/// `NSFont` のメソッド。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FontMethod {
+    /// `+fontWithName:size:`
+    Named,
+    /// `-fontName`
+    Name,
+    /// `-familyName`
+    Family,
+    /// `-pointSize`
+    Size,
+}
+
+/// `NSFontManager` のメソッド。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Manager {
+    /// `+sharedFontManager`
+    Shared,
+    /// `-convertFont:toHaveTrait:`
+    Convert,
+    /// `-traitsOfFont:`
+    Traits,
+}
+
+/// `NSColor` のメソッド。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ColorMethod {
+    /// `+colorWithSRGBRed:green:blue:alpha:`
+    Srgb,
+    /// `-redComponent` などの成分。
+    Component(Channel),
 }
 
 /// `NSApplication` のメソッド。
@@ -110,6 +150,10 @@ pub enum View {
     State,
     /// `-[NSButton allowsMixedState]`
     AllowsMixed,
+    /// `-[NSControl font]`
+    Font,
+    /// `-[NSTextField textColor]`
+    TextColor,
 }
 
 /// 部品の持ち物を決めるメソッド。
@@ -153,6 +197,10 @@ pub enum FieldSetting {
     Editable,
     /// `-setSelectable:`
     Selectable,
+    /// `-[NSControl setFont:]` (欄)
+    Font,
+    /// `-setTextColor:`
+    TextColor,
 }
 
 /// 部品の真偽。
@@ -190,7 +238,7 @@ pub enum Factory {
 
 impl Method {
     /// 全ての呼び出し (番号の順)。
-    pub const ALL: [Self; 49] = [
+    pub const ALL: [Self; 65] = [
         Self::Application(Application::Shared),
         Self::Application(Application::SetActivationPolicy),
         Self::Application(Application::SetDelegate),
@@ -240,6 +288,22 @@ impl Method {
         Self::Array(Array::ObjectAt),
         Self::Factory(Factory::Label),
         Self::Factory(Factory::Button),
+        Self::View(View::Font),
+        Self::View(View::TextColor),
+        Self::View(View::Set(Setting::Field(FieldSetting::Font))),
+        Self::View(View::Set(Setting::Field(FieldSetting::TextColor))),
+        Self::Font(FontMethod::Named),
+        Self::Font(FontMethod::Name),
+        Self::Font(FontMethod::Family),
+        Self::Font(FontMethod::Size),
+        Self::Manager(Manager::Shared),
+        Self::Manager(Manager::Convert),
+        Self::Manager(Manager::Traits),
+        Self::Color(ColorMethod::Srgb),
+        Self::Color(ColorMethod::Component(Channel::Red)),
+        Self::Color(ColorMethod::Component(Channel::Green)),
+        Self::Color(ColorMethod::Component(Channel::Blue)),
+        Self::Color(ColorMethod::Component(Channel::Alpha)),
     ];
 }
 
@@ -283,11 +347,17 @@ pub enum Class {
     Button,
     /// `NSArray`
     Array,
+    /// `NSFont`
+    Font,
+    /// `NSFontManager`
+    FontManager,
+    /// `NSColor`
+    Color,
 }
 
 impl Class {
     /// 全てのクラス (データの頁の順)。
-    const ALL: [Self; 9] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Array];
+    const ALL: [Self; 12] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Array, Self::Font, Self::FontManager, Self::Color];
 
     const fn name(self) -> &'static [u8] {
         match self {
@@ -300,13 +370,16 @@ impl Class {
             Self::TextField => b"NSTextField",
             Self::Button => b"NSButton",
             Self::Array => b"NSArray",
+            Self::Font => b"NSFont",
+            Self::FontManager => b"NSFontManager",
+            Self::Color => b"NSColor",
         }
     }
 
     /// 上のクラス。`None` は `NSObject`。
     const fn superclass(self) -> Option<Self> {
         match self {
-            Self::Responder | Self::Notification | Self::Array => None,
+            Self::Responder | Self::Notification | Self::Array | Self::Font | Self::FontManager | Self::Color => None,
             Self::Application | Self::Window | Self::View => Some(Self::Responder),
             Self::Control => Some(Self::View),
             Self::TextField | Self::Button => Some(Self::Control),
@@ -323,6 +396,9 @@ impl Class {
             Self::Control => Some([b"_OBJC_CLASS_$_NSControl", b"_OBJC_METACLASS_$_NSControl"]),
             Self::TextField => Some([b"_OBJC_CLASS_$_NSTextField", b"_OBJC_METACLASS_$_NSTextField"]),
             Self::Button => Some([b"_OBJC_CLASS_$_NSButton", b"_OBJC_METACLASS_$_NSButton"]),
+            Self::Font => Some([b"_OBJC_CLASS_$_NSFont", b"_OBJC_METACLASS_$_NSFont"]),
+            Self::FontManager => Some([b"_OBJC_CLASS_$_NSFontManager", b"_OBJC_METACLASS_$_NSFontManager"]),
+            Self::Color => Some([b"_OBJC_CLASS_$_NSColor", b"_OBJC_METACLASS_$_NSColor"]),
             Self::Notification | Self::Array => None,
         }
     }
@@ -335,7 +411,8 @@ const CACHE: usize = Class::ALL.len() * 2 * STRUCT;
 const SHARED: usize = CACHE + 16;
 const NOTE: usize = SHARED + 8;
 const APP: usize = NOTE + 8;
-const NAMES: usize = APP + 8;
+const MANAGER: usize = APP + 8;
+const NAMES: usize = MANAGER + 8;
 
 /// `performClose:` が送るセレクタ。
 const SHOULD_CLOSE: &[u8] = b"windowShouldClose:";
@@ -364,6 +441,8 @@ pub struct AppKit {
     pub shared: u64,
     /// デリゲートに渡す知らせのオブジェクト。
     pub note: u64,
+    /// 一つだけの `NSFontManager`。
+    pub manager: u64,
     /// 送るセレクタと、その番地。
     pub selectors: [(Notice, &'static [u8], u64); 5],
     /// `windowShouldClose:` のセレクタの番地。
@@ -397,6 +476,16 @@ struct Assembly {
 }
 
 impl Assembly {
+    /// 4 番目の引数 (RCX は syscall が壊す) を R10 に移してから、ホストを呼んで戻る関数。
+    fn ask_with_fourth(&mut self, method: Method) -> u64 {
+        let at = self.code.begin();
+        // mov r10, rcx
+        self.code.put(&[0x49, 0x89, 0xCA]);
+        self.code.host(Call::App(method));
+        self.code.put(&[0xC3]);
+        at
+    }
+
     /// ホストを呼んで戻る関数。
     fn ask(&mut self, method: Method) -> u64 {
         self.code.ask(Call::App(method))
@@ -506,6 +595,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"stringValue", assembly.ask(Method::View(View::StringValue))),
         (b"setStringValue:", assembly.ask(Method::View(View::SetStringValue))),
         (b"isEnabled", assembly.ask(Method::View(View::Is(Flag::Enabled)))),
+        (b"font", assembly.ask(Method::View(View::Font))),
     ]);
     let field = methods([
         (b"isEditable", assembly.ask(Method::View(View::Is(Flag::Editable)))),
@@ -515,6 +605,9 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"setDrawsBackground:", assembly.ask(Method::View(View::Set(Setting::Field(FieldSetting::Background))))),
         (b"setEditable:", assembly.ask(Method::View(View::Set(Setting::Field(FieldSetting::Editable))))),
         (b"setSelectable:", assembly.ask(Method::View(View::Set(Setting::Field(FieldSetting::Selectable))))),
+        (b"setFont:", assembly.ask(Method::View(View::Set(Setting::Field(FieldSetting::Font))))),
+        (b"setTextColor:", assembly.ask(Method::View(View::Set(Setting::Field(FieldSetting::TextColor))))),
+        (b"textColor", assembly.ask(Method::View(View::TextColor))),
     ]);
     let title = assembly.ask(Method::View(View::ButtonTitle));
     let click = assembly.once(Sending::PerformClick);
@@ -532,12 +625,27 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"allowsMixedState", assembly.ask(Method::View(View::AllowsMixed))),
     ]);
     let label = methods([(b"labelWithString:", assembly.ask(Method::Factory(Factory::Label)))]);
-    // mov r10, rcx (4 番目の引数は syscall が壊す) ; ホストを呼ぶ
-    let made = assembly.code.begin();
-    assembly.code.put(&[0x49, 0x89, 0xCA]);
-    assembly.code.host(Call::App(Method::Factory(Factory::Button)));
-    assembly.code.put(&[0xC3]);
+    let made = assembly.ask_with_fourth(Method::Factory(Factory::Button));
     let pushed = methods([(b"buttonWithTitle:target:action:", made)]);
+
+    let font = methods([
+        (b"fontName", assembly.ask(Method::Font(FontMethod::Name))),
+        (b"familyName", assembly.ask(Method::Font(FontMethod::Family))),
+        (b"pointSize", assembly.ask(Method::Font(FontMethod::Size))),
+    ]);
+    let font_class = methods([(b"fontWithName:size:", assembly.ask(Method::Font(FontMethod::Named)))]);
+    let manager = methods([
+        (b"convertFont:toHaveTrait:", assembly.ask_with_fourth(Method::Manager(Manager::Convert))),
+        (b"traitsOfFont:", assembly.ask(Method::Manager(Manager::Traits))),
+    ]);
+    let manager_class = methods([(b"sharedFontManager", assembly.ask(Method::Manager(Manager::Shared)))]);
+    let color = methods([
+        (b"redComponent", assembly.ask(Method::Color(ColorMethod::Component(Channel::Red)))),
+        (b"greenComponent", assembly.ask(Method::Color(ColorMethod::Component(Channel::Green)))),
+        (b"blueComponent", assembly.ask(Method::Color(ColorMethod::Component(Channel::Blue)))),
+        (b"alphaComponent", assembly.ask(Method::Color(ColorMethod::Component(Channel::Alpha)))),
+    ]);
+    let color_class = methods([(b"colorWithSRGBRed:green:blue:alpha:", assembly.ask(Method::Color(ColorMethod::Srgb)))]);
 
     let at = |class: Class| {
         let before = Class::ALL.iter().take_while(|known| **known != class).count();
@@ -564,6 +672,9 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             Class::Control => (&control, &[]),
             Class::TextField => (&field, &[&label]),
             Class::Button => (&button, &[&pushed]),
+            Class::Font => (&font, &[&font_class]),
+            Class::FontManager => (&manager, &[&manager_class]),
+            Class::Color => (&color, &[&color_class]),
             Class::Responder | Class::Notification => (const { &Vec::new() }, &[]),
         };
         let mut class_methods: Methods = meta_methods.iter().flat_map(|list| list.iter().cloned()).collect();
@@ -589,6 +700,9 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         data.extend_from_slice(&isa.to_le_bytes());
     }
     // (`NSApp` は `sharedApplication` までは nil)
+    data.resize(MANAGER, 0);
+    let [manager_isa, _] = at(Class::FontManager);
+    data.extend_from_slice(&manager_isa.to_le_bytes());
     data.resize(NAMES, 0);
     symbols.push((b"_NSApp".as_slice(), place(APP)));
     let selectors = NOTICES.map(|(notice, name)| {
@@ -600,7 +714,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let should_close = place(data.len());
     data.extend_from_slice(SHOULD_CLOSE);
     data.push(0);
-    AppKit { code: assembly.code.bytes, data, symbols, classes, shared: place(SHARED), note: place(NOTE), selectors, should_close }
+    AppKit { code: assembly.code.bytes, data, symbols, classes, shared: place(SHARED), note: place(NOTE), manager: place(MANAGER), selectors, should_close }
 }
 
 #[cfg(test)]

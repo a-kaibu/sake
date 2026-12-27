@@ -94,8 +94,6 @@ enum Conversion {
 /// # 契約
 /// - 拒む: `conversion` の拒むもの
 /// - 後: 変換できるならその変換、ERROR_INVALID_PARAMETER なら `None` @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests utf8conv::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
 fn usable(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, code_page: u32, (source, source_len, out, out_len): (Va, DataLength, Va, DataLength)) -> Result<Option<Conversion>, End> {
     let room = out_len.0.cast_signed();
     let invalid_parameter = source.get() == 0 || source_len.0 == 0 || room < 0 || (out.get() == 0 && room > 0);
@@ -117,8 +115,6 @@ fn named(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, code_page: u32) -> Resu
 /// # 契約
 /// - 拒む: `page` の拒むものと、測った 932・1252・65001 以外のコードページは `Unsupported`
 /// - 後: 932、1252、65001、実機に無いと測った番号のどれか @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests western::the_default_host_matches_windows) @test(sake::guests utf8conv::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
 fn conversion(api: &'static str, code_page: u32, run: CodePage) -> Result<Conversion, End> {
     let number = resolved(code_page, run);
     match page(api, code_page, run)? {
@@ -134,12 +130,7 @@ fn conversion(api: &'static str, code_page: u32, run: CodePage) -> Result<Conver
 /// 既定の ANSI コードページ。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 実行の設定の既定の ANSI コードページ (932 か 1252) @test(sake::guests acp::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 const fn get_acp(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.core().code_page.number()))
@@ -160,8 +151,6 @@ pub enum Length {
 /// - 前: `value` は 0 でない @caller
 /// - 拒む: -1 より小さい長さは `Unsupported`
 /// - 後: -1 は終わりの 0 まで、正の数はその数 @test(sake::guests cp932::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
 pub fn length(api: &'static str, value: u32) -> Result<Length, End> {
     match value.cast_signed() {
         -1 => Ok(Length::Terminated),
@@ -199,8 +188,6 @@ pub(crate) struct Decoding {
 /// # 契約
 /// - 拒む: MB_COMPOSITE で分けた 932 の文字が、列の途中で入れ物の境目にかかるなら `None`
 /// - 後: 実機と同じ順 (入れ物が埋まって列が残れば次の文字を読む前に足りない、変換できない列で止まる) で書いた文字と止まった理由 @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests western::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub(crate) fn decode_into(bytes: &[u8], page: CodePage, how: Decoding, capacity: Option<usize>) -> Option<Written> {
     let mut out = Vec::new();
     let mut rest = bytes;
@@ -243,10 +230,7 @@ pub(crate) fn decode_into(bytes: &[u8], page: CodePage, how: Decoding, capacity:
 /// # 契約
 /// - 拒む: 読めない番地と、932 の先頭のバイトで始まる既定の文字は `Unsupported`
 /// - 後: `at` が 0 なら CPINFO の既定の文字、それ以外なら `at` の最初のバイト @test(sake::guests cp932::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&str, &mut Ctx<Kernel32>, CodePage, u32) -> Result<u8, End>)]
 fn default_byte(api: &'static str, ctx: &mut Ctx<'_, '_, Kernel32>, page: CodePage, at: u32) -> Result<u8, End> {
     let [byte, _] = CP932_INFO.default_char;
@@ -269,8 +253,6 @@ fn default_byte(api: &'static str, ctx: &mut Ctx<'_, '_, Kernel32>, page: CodePa
 /// # 契約
 /// - 拒む: u32 に入らない数は `Unsupported`
 /// - 後: `written` を u32 にした値 @test(sake::guests cp932::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 個数はどの値でも (数えを写すだけ)
 fn count(api: &'static str, written: usize) -> Result<u32, End> {
     u32::try_from(written).map_err(|_| unsupported(api, Kernel32Case::ConversionOver4GiB))
 }
@@ -278,10 +260,7 @@ fn count(api: &'static str, written: usize) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の MultiByteToWideChar (932・1252・65001) と同じ値・最後のエラーコード・出力先の内容 @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests western::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 出力先へ書いた後に書けないメモリに出会えば、書いた分を残して止める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (CodePageNumber, Flags, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
 fn multi_byte_to_wide_char(
     ctx: &mut Ctx<'_, '_, Kernel32>,
@@ -326,10 +305,7 @@ fn multi_byte_to_wide_char(
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の WideCharToMultiByte (932・1252・65001) と同じ値・最後のエラーコード・出力先と used の内容 @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests western::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 出力先へ書いた後に used を書けなければ、書いた分を残して止める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (CodePageNumber, Flags, Va, DataLength, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn wide_char_to_multi_byte(
     ctx: &mut Ctx<'_, '_, Kernel32>,
@@ -369,10 +345,7 @@ fn wide_char_to_multi_byte(
 /// # 契約
 /// - 拒む: MB_PRECOMPOSED の他の旗、読めない・書けないメモリは `Unsupported`
 /// - 後: バイトごとの文字を書く。入れ物が足りなければ入るだけ書いて ERROR_INSUFFICIENT_BUFFER で 0。他は書いた (問われた) 単位の数 @test(sake::guests x64shell::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 出力先を書けなければ止める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn oem437_to_wide(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, text, text_len, wide, wide_len): (Flags, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "MultiByteToWideChar";
     if flags.0 != 0 && flags.0 != MB_PRECOMPOSED {
@@ -396,10 +369,7 @@ fn oem437_to_wide(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, text, text_len, wide,
 /// # 契約
 /// - 拒む: 旗があるか、437 に無い文字 (Windows は近い字にする) があるか、読めない・書けないメモリは `Unsupported`
 /// - 後: 文字ごとのバイトを書き、used には FALSE。入れ物が足りなければ入るだけ書いて ERROR_INSUFFICIENT_BUFFER で 0。他は書いた (問われた) バイトの数 @test(sake::guests x64shell::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 出力先へ書いた後に used を書けなければ止める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn wide_to_oem437(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, wide, wide_len, text, text_len, default_char, used_default): (Flags, Va, DataLength, Va, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "WideCharToMultiByte";
     if flags.0 != 0 {
@@ -428,10 +398,7 @@ fn wide_to_oem437(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, wide, wide_len, text,
 /// # 契約
 /// - 拒む: 扱わない使い方 (読めない・書けないメモリ、重なる入れ物) は `Unsupported`
 /// - 後: 旗が UTF8_MB_FLAGS の外なら ERROR_INVALID_FLAGS で 0。MB_ERR_INVALID_CHARS で変換できない列があれば何も書かずに ERROR_NO_UNICODE_TRANSLATION で 0。入れ物が足りなければ入るだけの単位を書いて ERROR_INSUFFICIENT_BUFFER で 0。他は書いた (問われた) 単位の数 (最後のエラーは変えない) @test(sake::guests utf8conv::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 出力先を書けなければ止める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
 fn utf8_to_wide(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, text, text_len, wide, wide_room): (Flags, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "MultiByteToWideChar";
@@ -458,10 +425,7 @@ fn utf8_to_wide(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, text, text_len, wide, w
 /// # 契約
 /// - 拒む: 扱わない使い方 (読めない・書けないメモリ、重なる入れ物) は `Unsupported`
 /// - 後: 旗が UTF8_WC_FLAGS の外なら ERROR_INVALID_FLAGS で 0。`used` が NULL でなければ列に組にならない代用があったかを書く。WC_ERR_INVALID_CHARS で組にならない代用があれば ERROR_NO_UNICODE_TRANSLATION で 0。入れ物が足りなければ入るだけの文字を書いて ERROR_INSUFFICIENT_BUFFER で 0。他は書いた (問われた) バイトの数 (最後のエラーは変えない) @test(sake::guests utf8conv::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 出力先か `used` を書けなければ止める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, Va, DataLength, Va, DataLength, Va)) -> Result<Reply, End>)]
 fn wide_to_utf8(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, wide, wide_len, text, text_room, used): (Flags, Va, DataLength, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "WideCharToMultiByte";
@@ -490,10 +454,7 @@ fn wide_to_utf8(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, wide, wide_len, text, t
 /// # 契約
 /// - 拒む: `length`・`room` の拒むもの、読めない入力は `Unsupported`
 /// - 後: 入力のバイト (-1 なら終わりの 0 を含む) と入れ物の単位の数 @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests utf8conv::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (Va, DataLength, DataLength)) -> Result<(Vec<u8>, Option<usize>), End>)]
 fn multi_byte_input(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (text, text_len, wide_len): (Va, DataLength, DataLength)) -> Result<(Vec<u8>, Option<usize>), End> {
     let Some(bytes) = read_bytes(ctx.process(), ctx.env(), text.get(), length(api, text_len.0)?)? else { return Err(unsupported(api, Kernel32Case::UnreadableWritableMemory)) };
@@ -505,10 +466,7 @@ fn multi_byte_input(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (text, t
 /// # 契約
 /// - 拒む: `length`・`room` の拒むもの、読めない入力は `Unsupported`
 /// - 後: 入力の単位 (-1 なら終わりの 0 を含む) と入れ物のバイトの数 @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests utf8conv::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (Va, DataLength, DataLength)) -> Result<(Vec<u16>, Option<usize>), End>)]
 fn wide_input(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (wide, wide_len, text_len): (Va, DataLength, DataLength)) -> Result<(Vec<u16>, Option<usize>), End> {
     let Some(units) = read_units(ctx.process(), ctx.env(), wide.get(), length(api, wide_len.0)?)? else { return Err(unsupported(api, Kernel32Case::UnreadableWritableMemory)) };
@@ -522,10 +480,7 @@ fn wide_input(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (wide, wide_le
 /// # 契約
 /// - 拒む: 書くバイトが入力と重なるか、書けないメモリは `Unsupported`
 /// - 後: `at` から `data` を書いた @test(sake::guests sfxfile::the_default_host_matches_windows) @test(sake::guests cp932::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書けるところまで書いて止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (u32, usize), u32, &[u8]) -> Result<(), End>)]
 fn write_text(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (input, input_len): (u32, usize), at: u32, data: &[u8]) -> Result<(), End> {
     overlap(api, input, input_len, at, data.len())?;
@@ -537,10 +492,7 @@ fn write_text(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (input, input_
 /// # 契約
 /// - 拒む: 書けないメモリは `Unsupported`
 /// - 後: `at` から `data` を書いた @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests utf8conv::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書けるところまで書いて止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, &[u8]) -> Result<(), End>)]
 fn write_out(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, at: u32, data: &[u8]) -> Result<(), End> {
     if abi::write_bytes(ctx.process(), ctx.env(), Va::new(at), data).or_fault()?.is_err() {
@@ -554,8 +506,6 @@ fn write_out(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, at: u32, data: 
 /// # 契約
 /// - 拒む: 二つの範囲が重なれば `Unsupported`
 /// - 後: 重ならない @test(sake::guests cp932::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 fn overlap(api: &'static str, input: u32, input_len: usize, output: u32, output_len: usize) -> Result<(), End> {
     let span = |start: u32, len: usize| (u64::from(start), u64::from(start).saturating_add(u64::clamped(len)));
     let ((a, b), (c, d)) = (span(input, input_len), span(output, output_len));
@@ -570,10 +520,7 @@ fn overlap(api: &'static str, input: u32, input_len: usize, output: u32, output_
 /// # 契約
 /// - 拒む: 読めなければ `Ok(None)`。kome の失敗は `End`
 /// - 後: `len` のバイト (-1 なら終わりの 0 を含む) @test(sake::guests cp932::the_default_host_matches_windows)
-/// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(ProcessId, &mut Env, u32, Length) -> Result<Option<Vec<u8>>, End>)]
 pub fn read_bytes(process: ProcessId, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u8>>, End> {
     match len {
@@ -590,10 +537,7 @@ pub fn read_bytes(process: ProcessId, env: &mut Env<'_>, at: u32, len: Length) -
 /// # 契約
 /// - 拒む: 読めなければ `Ok(None)`。kome の失敗は `End`
 /// - 後: `len` の UTF-16 (-1 なら終わりの 0 を含む) @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests ctype::the_default_host_matches_windows)
-/// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(ProcessId, &mut Env, u32, Length) -> Result<Option<Vec<u16>>, End>)]
 pub fn read_units(process: ProcessId, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u16>>, End> {
     let mut units = Vec::new();
@@ -631,10 +575,7 @@ fn in_lead_ranges(ranges: &[u8; 12], byte: u8) -> bool {
 /// # 契約
 /// - 拒む: IsDBCSLeadByteEx の扱わない使い方は `Unsupported`
 /// - 後: IsDBCSLeadByteEx(CP_ACP, byte) と同じ値で、最後のエラーを変えない (guest/krkrboot.golden の lead.differ) @test(the_krkrboot_scenario_translated_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — IsDBCSLeadByteEx と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (CharByte,)) -> Result<Reply, End>)]
 fn is_dbcs_lead_byte(ctx: &mut Ctx<'_, '_, Kernel32>, (byte,): (CharByte,)) -> Result<Reply, End> {
     is_dbcs_lead_byte_ex(ctx, (CodePageNumber(ANSI_PAGES[0]), byte))
@@ -643,10 +584,7 @@ fn is_dbcs_lead_byte(ctx: &mut Ctx<'_, '_, Kernel32>, (byte,): (CharByte,)) -> R
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の IsDBCSLeadByteEx と同じ値と最後のエラーコード @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests acp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーコードを書いた後の kome の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (CodePageNumber, CharByte)) -> Result<Reply, End>)]
 fn is_dbcs_lead_byte_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (code_page, byte): (CodePageNumber, CharByte)) -> Result<Reply, End> {
     const API: &str = "IsDBCSLeadByteEx";
@@ -664,10 +602,7 @@ fn is_dbcs_lead_byte_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (code_page, byte): (Cod
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の GetCPInfo と同じ値・最後のエラーコード・CPINFO @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests acp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — CPINFO を書けなければ止める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (CodePageNumber, Va)) -> Result<Reply, End>)]
 fn get_cp_info(ctx: &mut Ctx<'_, '_, Kernel32>, (code_page, info): (CodePageNumber, Va)) -> Result<Reply, End> {
     const API: &str = "GetCPInfo";
@@ -691,8 +626,6 @@ fn get_cp_info(ctx: &mut Ctx<'_, '_, Kernel32>, (code_page, info): (CodePageNumb
 /// # 契約
 /// - 拒む: なし (置き換える変換は全ての列に文字を返す)。変換が失敗したと答えれば `None`
 /// - 後: 932 の旗の無い MultiByteToWideChar と同じ文字 (文字の無い組は U+30FB) @test(sake::guests strikes::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[must_use]
 pub fn drawn_japanese(bytes: &[u8]) -> Option<Vec<u16>> {
     cp932::decode(bytes, Invalid::Replace).ok()

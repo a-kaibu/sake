@@ -213,10 +213,7 @@ fn fetching<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result<
 /// - 拒む: 読んでいない要求、失敗か取消の終端、読む途中で変わったファイル、扱わない形のイメージは `End`
 /// - 後: イメージなら読んだものとして覚え、イメージでなければ断る理由 (ERROR_BAD_EXE_FORMAT) を覚える。ファイルを閉じる。答えは
 ///   待ちが解けた後の [`resumed`] が決める @test(sake::guests loadplug::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読んだものを覚えた後で止まる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, IoId, FileKey, IoOutcome, &[u8]) -> Result<Answered, End>)]
 pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, _io: IoId, file: FileKey, outcome: IoOutcome, data: &[u8]) -> Result<Answered, End> {
     let thread = ctx.thread();
@@ -306,8 +303,6 @@ fn place(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, name: &str, search: &Se
 /// - 拒む: [`place`]・[`open`]・[`crate::win::Windows::place_plugs`] の拒むものなら `End`
 /// - 後: 読むファイルがあればスレッドを止める答え。無い DLL があれば NULL と ERROR_MOD_NOT_FOUND、イメージでないファイルは NULL と
 ///   ERROR_BAD_EXE_FORMAT。揃えば置いて [`attach`] の答え @test(sake::guests loadplug::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 置く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>) -> Result<Reply, End>)]
 pub fn advance(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -375,7 +370,6 @@ fn call(entry: u32, base: u32, reason: TlsReason) -> Reply {
 /// # 契約
 /// - 拒む: 知らせる段でないか、読み込んだ DLL が無ければ内部の不変条件の違反
 /// - 後: 次の DLL の DllMain を呼ぶ答え。無ければ仕事を外して基底 @test(sake::guests loadplug::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 仕事を外した後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>) -> Result<Reply, End>)]
 fn attach(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Reply, End> {
@@ -397,8 +391,6 @@ fn attach(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 外す段でなければ内部の不変条件の違反。外せなければ `End`
 /// - 後: 次の DLL の DllMain を呼ぶ答え。無ければ DLL を全て外し、仕事を外して決めた答え @test(sake::guests loadplug::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 外す途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>) -> Result<Reply, End>)]
 pub fn detach(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -424,10 +416,6 @@ pub fn detach(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: DllMain を呼ぶ段でなければ内部の不変条件の違反。[`attach`]・[`detach`] の拒むもの
 /// - 後: 初めの知らせに FALSE を返したら、読み込みで増やした数を戻し、着かなくなった DLL のうち知らせたものに [`leaving`] の順に終わりを知らせ、全て外して NULL と ERROR_DLL_INIT_FAILED。他は次の知らせ @test(sake::guests loadplug::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 知らせる途中で止まる
-///
-/// 篩型で絞らない: 語はどの値でも (0 かどうかだけを見る)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Reply, End>)]
 pub(in crate::win) fn returned(ctx: &mut Ctx<'_, '_, Kernel32>, result: u32) -> Result<Reply, End> {
     let thread = ctx.thread();

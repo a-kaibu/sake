@@ -33,8 +33,6 @@ pub(crate) const fn code_page(page: Page) -> CodePage {
 /// # 契約
 /// - 拒む: 並びの順を測っていないバイトがあれば `None`
 /// - 後: 同じバイトなら等しい、他は [`compare_keys`] の順 @test(sake::guests dxmenu::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 #[must_use]
 pub fn text_order(first: &[u8], second: &[u8], code_page: CodePage) -> Option<Ordering> {
     if first == second {

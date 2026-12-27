@@ -26,10 +26,6 @@ pub static APIS: [Api; 1] = [api!(Kernel32, "K32GetProcessMemoryInfo", k32_get_p
 /// # 契約
 /// - 拒む: [`Windows::process_memory`] の拒むもの、書けない受け取り先
 /// - 後: 量を書いて TRUE。失敗は最後のエラーを置いて FALSE @test(sake::guests procmem::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (KernelHandle, Va, Capacity)) -> Result<Reply, End>)]
 fn k32_get_process_memory_info(ctx: &mut Ctx<'_, '_, Kernel32>, (process, out, cb): (KernelHandle, Va, Capacity)) -> Result<Reply, End> {
     const API: &str = "K32GetProcessMemoryInfo";

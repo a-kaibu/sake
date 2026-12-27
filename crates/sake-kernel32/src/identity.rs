@@ -30,10 +30,6 @@ pub static APIS: [Api; 3] = [
 /// # 契約
 /// - 拒む: 子のプロセスのハンドルは `Unsupported`
 /// - 後: 自分のプロセスの番号で、最後のエラーは変えない。使えないハンドルは [`own_process`] のエラーで 0 @test(sake::guests procthr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
 fn get_process_id(ctx: &mut Ctx<'_, '_, Kernel32>, (process,): (Handle,)) -> Result<Reply, End> {
     match own_process(ctx, "GetProcessId", process, crate::settings::QUERY_ANY)? {
@@ -47,10 +43,6 @@ fn get_process_id(ctx: &mut Ctx<'_, '_, Kernel32>, (process,): (Handle,)) -> Res
 /// # 契約
 /// - 拒む: 子のプロセスのスレッドのハンドルは `Unsupported`
 /// - 後: スレッドの番号 (終わっていても) で、最後のエラーは変えない。使えないハンドルは [`priority::thread_id`] のエラーで 0 @test(sake::guests procthr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
 fn get_thread_id(ctx: &mut Ctx<'_, '_, Kernel32>, (thread,): (Handle,)) -> Result<Reply, End> {
     match crate::priority::thread_id(ctx, "GetThreadId", thread, crate::priority::QUERY_ANY)? {
@@ -63,8 +55,6 @@ fn get_thread_id(ctx: &mut Ctx<'_, '_, Kernel32>, (thread,): (Handle,)) -> Resul
 ///
 /// # 契約
 /// - 後: `id` の下位 2 ビットを 0 にした 4 の倍数 @kani(ids_are_multiples_of_four) @test(sake::guests procthr::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) const fn numbered(id: u32) -> u32 {
     id & !3
 }
@@ -74,10 +64,6 @@ pub(super) const fn numbered(id: u32) -> u32 {
 /// # 契約
 /// - 拒む: THREAD_ALL_ACCESS の外の権利と、他のプロセスのスレッドの番号は `Unsupported`。ハンドルが尽きれば `Limit`
 /// - 後: 自分のプロセスの記録のあるスレッドの番号 (下位 2 ビットは見ない) なら、求めた権利のハンドルを返し、最後のエラーを変えない。権利が 0 なら ERROR_ACCESS_DENIED、他の番号は ERROR_INVALID_PARAMETER で NULL @test(sake::guests procthr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ハンドルを作る途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, ThreadNumber)) -> Result<Reply, End>)]
 fn open_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (access, _inherit, id): (AccessMask, Bool32, ThreadNumber)) -> Result<Reply, End> {
     const API: &str = "OpenThread";
