@@ -75,8 +75,6 @@ impl Attributes {
     /// # Errors
     ///
     /// 収まらなければ [`Errno::Overflow`]。
-    ///
-    /// 篩型で絞らない: 状態はどの値でも (欄に並べるだけ)
     pub fn fields(&self, layout: Layout) -> Result<Vec<Field>, Errno> {
         let times = [self.accessed, self.modified, self.changed];
         let halves = times.map(|time| [low(time.seconds.cast_unsigned()), time.nanos.to_le_bytes()].concat()).concat();
@@ -112,8 +110,6 @@ impl Attributes {
     ///
     /// # 契約
     /// - 後: 作った時刻は、頼まれた (`mask`) ときだけ、持つものだけが答える @test(sake-linux files_match_linux) @test(sake-linux-core inode::tests::statx_can_be_read_back)
-    ///
-    /// 篩型で絞らない: 状態と欄の指定はどの値でも
     #[must_use]
     pub fn extended(&self, mask: u32) -> Vec<u8> {
         let (known, born) = match self.born {

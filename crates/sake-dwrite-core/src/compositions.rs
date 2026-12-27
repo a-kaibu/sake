@@ -22,8 +22,6 @@ pub struct Pair {
 /// # 契約
 /// - 拒む: 組が並びに無ければ `None`
 /// - 後: 字と記号の同じ組の、合成した字 @kani(dwrite_compositions)
-///
-/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 #[must_use]
 pub fn made_of(rows: &[[u8; 6]], Pair { base, mark }: Pair) -> Option<u32> {
     let halves = |[a, b, c, d, e, f]: [u8; 6]| (u32::from(u16::from_le_bytes([a, b])), u32::from(u16::from_le_bytes([c, d])), u32::from(u16::from_le_bytes([e, f])));
@@ -40,8 +38,6 @@ pub fn made_of(rows: &[[u8; 6]], Pair { base, mark }: Pair) -> Option<u32> {
 /// # 契約
 /// - 拒む: 記号が無いか、合成できない記号が一つでも在れば `None`
 /// - 後: 記号を書いた順に全て合成した字 @test(marks_are_composed_in_order) @test(sake::guests dwcluster::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字はどの並びでも (合成できなければ `None`)
 #[must_use]
 pub fn composed(points: &[u32]) -> Option<u32> {
     let (first, marks) = points.split_first()?;

@@ -59,8 +59,6 @@ pub struct Path {
 ///
 /// # 契約
 /// - 後: 一点だけの道か、全体が図形の並びなら真 @test(the_types_match_the_windows_grid) @kani(gdiplus_path_types)
-///
-/// 篩型で絞らない: 種類のバイトはゲストの値でどの値でも
 #[must_use]
 pub fn admits(types: &[u8]) -> bool {
     if types.len() == 1 {
@@ -117,8 +115,6 @@ impl Path {
     ///
     /// # 契約
     /// - 後: 種類の並びが図形の並び ([`admits`]) なら、始めの種類を 0 に直した点を持つ道、他は点の無い道 @test(sake::guests gdippath::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号と種類はゲストの値でどの値でも
     #[must_use]
     pub fn of(fill: u32, points: &[Point], types: &[u8]) -> Path {
         let mut path = Path::new(fill);
@@ -149,7 +145,6 @@ impl Path {
     ///
     /// # 契約
     /// - 後: `points` の点が増え、始めの点は図形を始め、終わりの点は閉じる印を持つ @test(the_shapes_match_the_windows_grid)
-    /// - 変える: self
     #[flux_rs::spec(fn(&mut Self, &[Point], u8))]
     fn add_figure(&mut self, points: &[Point], kind: u8) {
         let mut next = START;
@@ -166,7 +161,6 @@ impl Path {
     ///
     /// # 契約
     /// - 後: 三点より少なければ InvalidParameter で変わらない。他は、四点以上で終わりの点が始めの点と数として等しければ終わりを一つ落とした多角形を足して Ok @test(sake::guests gdippath::the_default_host_matches_windows)
-    /// - 変える: self
     #[flux_rs::spec(fn(&mut Self, &[Point]) -> Status)]
     #[must_use]
     pub fn add_polygon(&mut self, points: &[Point]) -> Status {
@@ -184,9 +178,6 @@ impl Path {
     ///
     /// # 契約
     /// - 後: 幅か高さが [`THIN`] 以下なら変わらない (NaN は足す)。他は左上・右上・右下・左下の多角形 ([`Path::add_polygon`]) を足す @test(the_shapes_match_the_windows_grid)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 数はゲストの値でどの値でも
     #[flux_rs::spec(fn(&mut Self, [Real; 4]) -> Status)]
     #[must_use]
     pub fn add_rectangle(&mut self, [x, y, width, height]: [Real; 4]) -> Status {
@@ -201,9 +192,6 @@ impl Path {
     ///
     /// # 契約
     /// - 後: 右の端から下へ回る四つのベジエの 13 点を足して Ok。幅と高さは 0 でも負でも NaN でも足す @test(the_shapes_match_the_windows_grid)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 数はゲストの値でどの値でも
     #[flux_rs::spec(fn(&mut Self, [Real; 4]) -> Status)]
     #[must_use]
     pub fn add_ellipse(&mut self, [x, y, width, height]: [Real; 4]) -> Status {

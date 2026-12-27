@@ -25,8 +25,6 @@ struct Spot {
 /// # 契約
 /// - 拒む: 画素の大きさが無いか、位置が 32 ビットに収まらなければ `None`
 /// - 後: 8 ビットより小さい画素はバイトの上のビットから並び、他はバイトの境から始まる @kani(gdiplus_pixels_stay_apart)
-///
-/// 篩型で絞らない: 位置はどの値でも
 fn spot(format: PixelFormat, index: u32) -> Option<Spot> {
     match format.bits() {
         0 => None,
@@ -44,8 +42,6 @@ fn spot(format: PixelFormat, index: u32) -> Option<Spot> {
 /// # 契約
 /// - 拒む: 行の外なら `None`
 /// - 後: 小さい端のバイトから並べた値 @kani(gdiplus_pixels_stay_apart)
-///
-/// 篩型で絞らない: 位置はどの値でも
 #[must_use]
 pub fn pixel(format: PixelFormat, row: &[u8], index: u32) -> Option<u64> {
     let Spot { at, bytes, shift, mask } = spot(format, index)?;
@@ -61,10 +57,7 @@ pub fn pixel(format: PixelFormat, row: &[u8], index: u32) -> Option<u64> {
 /// # 契約
 /// - 拒む: 行の外なら `None`
 /// - 後: その画素は `value` の、画素のビット数の下の方のビット。他の画素は変えない @kani(gdiplus_pixels_stay_apart)
-/// - 変える: row
 /// - 失敗: 変えうる row — 場所を求めてから書くので、実際には何も変えない
-///
-/// 篩型で絞らない: 位置と値はどの値でも
 #[flux_rs::spec(fn(PixelFormat, &mut [u8], u32, u64) -> Option<()>)]
 pub fn set_pixel(format: PixelFormat, row: &mut [u8], index: u32, value: u64) -> Option<()> {
     let Spot { at, bytes, shift, mask } = spot(format, index)?;

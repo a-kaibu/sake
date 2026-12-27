@@ -80,8 +80,6 @@ const fn outside(linkage: Linkage) -> End {
 /// # 契約
 /// - 拒む: `LC_MAIN` でない実行ファイル、決めたスタックの大きさ、読めない表、無いライブラリや名前は対応範囲の外 @test(a_missing_name_is_reported)
 /// - 後: 書く番地と、置く libSystem @test(a_dynamic_command_calls_libsystem)
-///
-/// 篩型で絞らない: どのファイルでも (扱えなければ拒む)
 pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
     let main = image.main.ok_or(End::Unsupported(Unsupported::Linker))?;
     if main.stack_size != 0 {
@@ -170,10 +168,7 @@ impl Linked {
     /// # 契約
     /// - 拒む: 書けない番地と重なる置き場所は対応範囲の外、書いた後で戻り先を置けなければ SIGKILL
     /// - 後: `main(argc, argv, envp, apple)` を、戻り値で終わる戻り先を積んで呼ぶ形。`__DATA_CONST` は読むだけ @test(a_dynamic_command_calls_libsystem)
-    /// - 変える: memory, files
     /// - 失敗: 変えうる memory, files — 始める前なので、実行は終わる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (書けなければ拒む)
     pub(crate) fn apply<R: Region, S: Store>(&self, memory: &mut ProcessMemory<'_, R>, files: &mut Files<S>, image: &Image<'_>, contents: &Contents<'_>, arguments: u64) -> Result<(Registers, u64), End> {
         memory.library(LIBRARY, &self.library.code)?;
         if memory.copy_out(files, LIBRARY.saturating_add(len64(libsystem::PAGE)), &self.library.data)? < self.library.data.len() {

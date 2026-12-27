@@ -36,8 +36,6 @@ impl Version {
     /// # 契約
     /// - 拒む: 1〜3 でなければ `None`
     /// - 後: [`Version::number`] の逆 @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_versions_round_trip)
-    ///
-    /// 篩型で絞らない: ゲストの渡す番号はどの値でも
     #[must_use]
     pub const fn of(number: u32) -> Option<Version> {
         match number {
@@ -52,8 +50,6 @@ impl Version {
     ///
     /// # 契約
     /// - 後: 1.0 は 1、1.1 は 2、1.2 は 3 @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_versions_round_trip)
-    ///
-    /// 篩型で絞らない: 列挙子を写すだけ
     #[must_use]
     pub const fn number(self) -> u32 {
         match self {
@@ -67,8 +63,6 @@ impl Version {
     ///
     /// # 契約
     /// - 後: 1.1 と 1.2 なら真 @test(sake::guests d3d12root::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 列挙子を写すだけ
     #[must_use]
     pub const fn flagged(self) -> bool {
         matches!(self, Version::V11 | Version::V12)
@@ -78,8 +72,6 @@ impl Version {
     ///
     /// # 契約
     /// - 後: 1.2 なら真 @test(sake::guests d3d12root::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 列挙子を写すだけ
     #[must_use]
     pub const fn sampler_flagged(self) -> bool {
         matches!(self, Version::V12)
@@ -116,8 +108,6 @@ impl Descriptor {
     /// # 契約
     /// - 拒む: 2〜4 でなければ `None`
     /// - 後: [`Descriptor::number`] の逆 @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_descriptors_round_trip)
-    ///
-    /// 篩型で絞らない: ゲストの渡す番号はどの値でも
     #[must_use]
     pub const fn of(number: u32) -> Option<Descriptor> {
         match number {
@@ -132,8 +122,6 @@ impl Descriptor {
     ///
     /// # 契約
     /// - 後: CBV は 2、SRV は 3、UAV は 4 @test(sake::guests d3d12root::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 列挙子を写すだけ
     #[must_use]
     pub const fn number(self) -> u32 {
         match self {
@@ -147,8 +135,6 @@ impl Descriptor {
     ///
     /// # 契約
     /// - 後: 同じ名前の族 @test(sake::guests d3d12root::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 列挙子を写すだけ
     const fn class(self) -> Class {
         match self {
             Descriptor::Cbv => Class::Cbv,
@@ -191,8 +177,6 @@ impl Range {
     ///
     /// # 契約
     /// - 後: サンプラーの範囲は DESCRIPTORS_VOLATILE、他は DATA_VOLATILE も @test(sake::guests d3d12back::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの渡す種類はどの値でも
     #[must_use]
     pub const fn unflagged(kind: u32) -> u32 {
         if kind == RANGE_SAMPLER { DESCRIPTORS_VOLATILE } else { DESCRIPTORS_VOLATILE | DATA_VOLATILE }
@@ -275,8 +259,6 @@ impl Sampler {
     ///
     /// # 契約
     /// - 後: [`Sampler::words`] の逆 @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_sampler_words_round_trip)
-    ///
-    /// 篩型で絞らない: 欄はどの値でも (検査の前)
     #[must_use]
     pub const fn of(words: [u32; 13], flags: u32) -> Sampler {
         let [filter, u, v, w, bias, anisotropy, comparison, border, min_lod, max_lod, reg, space, visibility] = words;
@@ -287,8 +269,6 @@ impl Sampler {
     ///
     /// # 契約
     /// - 後: d3d12.h の宣言の順の欄 @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_sampler_words_round_trip)
-    ///
-    /// 篩型で絞らない: 欄を写すだけ
     #[must_use]
     pub const fn words(&self) -> [u32; 13] {
         let [u, v, w] = self.address;
@@ -322,8 +302,6 @@ impl Layout {
     /// # 契約
     /// - 拒む: 合わせた大きさが 32 ビットに収まらなければ None
     /// - 後: 位置は前の記述の終わりで、大きさは和 @test(three_descriptions_are_laid_end_to_end)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも
     #[must_use]
     pub fn of(sizes: [usize; 3]) -> Option<Layout> {
         let mut offsets = [0u32; 3];
@@ -340,8 +318,6 @@ impl Layout {
     /// # 契約
     /// - 拒む: 番地が 32 ビットを超えるなら None
     /// - 後: `block` と位置の和 @test(three_descriptions_are_laid_end_to_end)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[must_use]
     pub fn placed(self, block: u32) -> Option<[u32; 3]> {
         let mut at = [0u32; 3];
@@ -367,8 +343,6 @@ impl Elements {
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ None
     /// - 後: 数と大きさの積 @test(an_array_is_as_long_as_its_elements)
-    ///
-    /// 篩型で絞らない: 数と大きさはどの値でも
     #[must_use]
     pub const fn bytes(self) -> Option<u32> {
         self.count.checked_mul(self.each)

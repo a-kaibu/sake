@@ -12,8 +12,6 @@ mod tests;
 /// # 契約
 /// - 拒む: 32 ビットに収まらなければ `ValueOverflow` @kani(wic_buffers_hold_the_rows)
 /// - 後: `row` 以上の最小の 4 の倍数 @kani(wic_buffers_hold_the_rows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (拒む)
 pub fn aligned(row: u64) -> Result<u32, Refusal> {
     row.checked_next_multiple_of(4).and_then(|stride| u32::try_from(stride).ok()).ok_or(Refusal::ValueOverflow)
 }
@@ -23,8 +21,6 @@ pub fn aligned(row: u64) -> Result<u32, Refusal> {
 /// # 契約
 /// - 拒む: 足りなければ `InvalidArgument`
 /// - 後: 隣の行と重ならない @kani(wic_buffers_hold_the_rows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (拒む)
 pub const fn wide_enough(row: u64, stride: u32) -> Result<(), Refusal> {
     let [a, b, c, d] = stride.to_le_bytes();
     if u64::from_le_bytes([a, b, c, d, 0, 0, 0, 0]) < row { Err(Refusal::InvalidArgument) } else { Ok(()) }
@@ -46,8 +42,6 @@ impl Lines {
     ///
     /// # 契約
     /// - 後: 行が無ければ 0 @kani(wic_buffers_hold_the_rows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも
     #[must_use]
     pub fn span(self) -> u64 {
         match self.height.checked_sub(1) {
@@ -61,8 +55,6 @@ impl Lines {
     /// # 契約
     /// - 拒む: 入らなければ `InsufficientBuffer`
     /// - 後: 全ての行の終わりが `size` までにある @kani(wic_buffers_hold_the_rows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (拒む)
     pub fn long_enough(self, size: u32) -> Result<(), Refusal> {
         if u64::from(size) < self.span() { Err(Refusal::InsufficientBuffer) } else { Ok(()) }
     }
@@ -73,8 +65,6 @@ impl Lines {
 /// # 契約
 /// - 拒む: 一行のビット数に 7 を足して 0x7fffffff を超えるか、4 の倍数の行の幅と高さの積が 0xffffffff を超えれば `ValueOverflow` @kani(wic_scaled_sizes)
 /// - 後: 積は 32 ビットに収まる @kani(wic_scaled_sizes) @test(sake::guests wicscaler::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (拒む)
 pub fn scaled(bits: u8, size: Size) -> Result<(), Refusal> {
     let row = u64::from(size.width).wrapping_mul(u64::from(bits)).wrapping_add(7);
     if row > 0x7FFF_FFFF {
@@ -89,8 +79,6 @@ pub fn scaled(bits: u8, size: Size) -> Result<(), Refusal> {
 /// # 契約
 /// - 拒む: 0 (WICBitmapNoCache) は `InvalidArgument`、3 以上は `OutOfMemory` @kani(wic_cache_options)
 /// - 後: 1 (使うときに置く) は偽、2 (今置く) は真 @kani(wic_cache_options)
-///
-/// 篩型で絞らない: 語はどの値でも (拒む)
 pub const fn cached(option: u32) -> Result<bool, Refusal> {
     match option & 0x0FFF_FFFF {
         0 => Err(Refusal::InvalidArgument),

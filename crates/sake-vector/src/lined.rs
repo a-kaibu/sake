@@ -18,8 +18,6 @@ impl Canvas {
     /// # 契約
     /// - 拒む: [`Canvas::shape`] の断る遠い長方形は `WideDrawing`
     /// - 後: 縦と横の向きの一つの長方形なら長方形を塗る置き方、画素ごとに塗る斜めの線は [`Canvas::tiled`] の置き方、他は並べた長方形の置き方。`winding` は塗り方 @test(sake::guests d2dstroke::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     pub fn framed(&self, rect: [Real; 4], width: Real, winding: bool) -> Result<Vec<Placed>, Refusal> {
         let tiles = tiles(rect, width);
         match tiles.as_slice() {

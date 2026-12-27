@@ -36,10 +36,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 開いていなければ EBADF、ディレクトリでなければ ENOTDIR、消されていれば ENOENT、初めの名前が `count` に収まらなければ EINVAL、書けなければ EFAULT
     /// - 後: 書いた並びの長さの和。残りが無ければ 0 @test(listing_matches_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — 読んだ時刻と、書けない名前の前の部分
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, Address, u32, Layout) -> Result<u64, Failure>)]
     pub(super) fn list(&mut self, fd: i32, at: Address, count: u32, layout: Layout) -> Result<u64, Failure> {
         let (count, mut done) = (u64::from(count), 0u64);
@@ -76,10 +73,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 開いていなければ EBADF、ディレクトリでなければ ENOTDIR、消されていれば ENOENT、書けなければ EFAULT
     /// - 後: 名前があれば 1、残りが無ければ 0 @test(listing_matches_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — 読んだ時刻と、書けない名前の前の部分
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, Address) -> Result<u64, Failure>)]
     pub(super) fn list_one(&mut self, fd: i32, at: Address) -> Result<u64, Failure> {
         let listed = self.disk.files.listed(fd).map_err(failure)?;
@@ -95,10 +89,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 欄の一つでも書けなければ EFAULT
     /// - 後: 全ての欄が書かれ、欄の間は変わらない @test(listing_matches_linux)
-    /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — 書けない欄より前の欄だけ
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Address, &Record) -> Result<(), Failure>)]
     fn lay(&mut self, at: Address, record: &Record) -> Result<(), Failure> {
         let mut old = vec![0; record.len()];

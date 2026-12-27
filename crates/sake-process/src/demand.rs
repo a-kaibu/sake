@@ -18,9 +18,6 @@ pub trait Growth {
     /// # 契約
     /// - 前: `to` はページの境で、`to` から `area` までは空いている @caller
     /// - 後: 広げたなら `to` は範囲の中で真、広げないなら何も変えずに偽 @test(copies_touch_what_is_used)
-    /// - 変える: areas
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (OS が範囲を確かめる)
     #[flux_rs::spec(fn(&Self, &mut Areas, Area, u64) -> bool)]
     fn grow(&self, areas: &mut Areas, area: Area, to: u64) -> bool;
 
@@ -49,10 +46,7 @@ impl<R: Region, G: Growth> Demand<'_, R, G> {
     /// - 前: `at` への `access` は今失敗した @caller
     /// - 拒む: kome の失敗と資源の上限なら `Abort`
     /// - 後: 使われていて権限があり、内容を持てる番地なら、そのページに内容を置いて真。他は偽 @test(copies_touch_what_is_used)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 広げた後で資源が尽きる @test(a_copy_out_of_resources_stops)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (範囲を確かめる)
     #[flux_rs::spec(fn(&mut Self, u64, Access) -> Result<bool, Abort>)]
     pub fn touch(&mut self, at: u64, access: Access) -> Result<bool, Abort> {
         let page = page_down(at);
@@ -78,10 +72,7 @@ impl<R: Region, G: Growth> Demand<'_, R, G> {
     /// # 契約
     /// - 拒む: メモリの経路の障害か kome の失敗なら `Abort`
     /// - 後: 先頭から読めた長さ @test(copies_touch_what_is_used)
-    /// - 変える: out, self
     /// - 失敗: 変えうる out, self — 前の部分を読んだ後で止まる @test(a_copy_out_of_resources_stops)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, u64, &mut [u8]) -> Result<usize, Abort>)]
     pub fn copy_in(&mut self, at: u64, out: &mut [u8]) -> Result<usize, Abort> {
         let mut done = 0usize;
@@ -103,10 +94,7 @@ impl<R: Region, G: Growth> Demand<'_, R, G> {
     /// # 契約
     /// - 拒む: メモリの経路の障害か kome の失敗なら `Abort`
     /// - 後: 先頭から書けた長さ @test(copies_touch_what_is_used)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 前の部分を書いた後で止まる @test(a_copy_out_of_resources_stops)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, u64, &[u8]) -> Result<usize, Abort>)]
     pub fn copy_out(&mut self, at: u64, data: &[u8]) -> Result<usize, Abort> {
         let mut done = 0usize;

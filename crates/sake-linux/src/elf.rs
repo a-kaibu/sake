@@ -167,8 +167,6 @@ fn word(bytes: &[u8], at: usize) -> Option<u32> {
 /// # 契約
 /// - 拒む: `bytes` の外へ出れば `None`
 /// - 後: `at` からの 32 ビットか 64 ビット (リトルエンディアン) @test(sake-linux elf::tests::a_segment_shows_whole_file_pages)
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら None)
 fn wide(bytes: &[u8], at: usize, width: AddrWidth) -> Option<u64> {
     match width {
         AddrWidth::Bits32 => word(bytes, at).map(u64::from),
@@ -205,8 +203,6 @@ struct Header {
 /// # 契約
 /// - 拒む: `exe` がヘッダより短ければ `None`
 /// - 後: 入口、プログラムヘッダの表の位置・一つの長さ・数 @test(sake-linux elf::tests::other_files_are_refused_with_their_reason)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (足りるかを確かめる)
 fn header(exe: &[u8], width: AddrWidth) -> Option<Header> {
     let (table, size, count, len) = match width {
         AddrWidth::Bits32 => (28, 42, 44, 52),
@@ -242,8 +238,6 @@ fn program_header(bytes: &[u8], at: usize, width: AddrWidth) -> Option<ProgramHe
 ///
 /// # 契約
 /// - 後: 読み・書き・実行の旗の権限。どちらの CPU のページも、書けるか実行できれば読める @test(sake-linux elf::tests::protections_follow_the_flags)
-///
-/// 篩型で絞らない: 旗はどのビットの組でも (知らないビットは見ない)
 const fn protection(flags: u32) -> Prot {
     let (read, write, execute) = (flags & PF_R != 0, flags & PF_W != 0, flags & PF_X != 0);
     Prot::NONE.with_if(Access::Read, read || write || execute).with_if(Access::Write, write).with_if(Access::Execute, execute)
@@ -254,8 +248,6 @@ const fn protection(flags: u32) -> Prot {
 /// # 契約
 /// - 拒む: ファイルの部分がメモリの部分より長い、番地と位置のページの中の位置が違う、番地の上限を超えるなら `Malformed::Segment`。ファイルの終わりより後のページを見せるなら `Feature::PastEndOfFile`
 /// - 後: ファイルのページをそのまま写した内容と、その後の 0 のページ @test(sake-linux elf::tests::a_segment_shows_whole_file_pages) @test(sake-linux elf::tests::the_rest_of_the_last_page_is_zero_only_past_the_file_part)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn segment(exe: &[u8], header: ProgramHeader, limit: u64) -> Result<Segment, ElfError> {
     let ProgramHeader { offset, address, file_len, memory_len, .. } = header;
     let start = page_down(address);
@@ -306,8 +298,6 @@ const fn identity(abi: Abi) -> (u8, u16) {
 /// # 契約
 /// - 拒む: ELF でないか、動かせる CPU のものでなければ `None` @test(sake-linux elf::tests::the_machine_is_read_from_the_header)
 /// - 後: ヘッダの名乗る種類 @test(sake-linux elf::tests::the_machine_is_read_from_the_header)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (先頭だけ読む)
 #[must_use]
 pub fn machine(exe: &[u8]) -> Option<Abi> {
     if exe.get(..4) != Some(b"\x7FELF") || exe.get(5) != Some(&DATA_LITTLE) {
@@ -333,8 +323,6 @@ pub struct Program {
 /// # 契約
 /// - 拒む: 長さが 2 未満か PATH_MAX を超える、ファイルの外へ出る、最後が 0 でないなら `Malformed::Interpreter`
 /// - 後: 名前 @test(sake-linux elf::tests::the_interpreter_is_named)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn interpreter(exe: &[u8], header: ProgramHeader) -> Result<Vec<u8>, Malformed> {
     if !(2..=PATH_MAX).contains(&header.file_len) {
         return Err(Malformed::Interpreter);
@@ -354,8 +342,6 @@ impl Image {
     /// # 契約
     /// - 拒む: 区画が `abi` の利用者の番地の終わりを超えるなら `None`
     /// - 後: 入口、プログラムヘッダ、区画、終わり、命令とデータの所の番地が `bias` だけ増える。番地は決まったもの (`Fixed`) になる @test(sake-linux elf::tests::a_moved_image_keeps_its_shape)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (超えれば断る)
     #[must_use]
     pub(crate) fn moved(mut self, bias: u64, abi: Abi) -> Option<Image> {
         let limit = abi.task_end();
@@ -377,8 +363,6 @@ impl Image {
     ///
     /// # 契約
     /// - 後: 区画が無ければ両方 0 @test(sake-linux elf::tests::a_moved_image_keeps_its_shape)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub(crate) fn extent(&self) -> Span {
         let start = self.segments.first().map(|segment| segment.start).absent(Absent::Empty, 0);
@@ -392,8 +376,6 @@ impl Image {
 /// # 契約
 /// - 拒む: ELF でない・`abi` の CPU でない・表や区画や PT_INTERP が正しくないなら `Malformed`、x86-64 とファイルの後ろを見せる区画なら `Unsupported` @test(sake-linux elf::tests::other_files_are_refused_with_their_reason) @test(sake-linux elf::tests::any_bytes_parse_without_panicking)
 /// - 後: 番地の決め方、入口、メモリの中のプログラムヘッダ、番地の昇順で重ならない区画、メモリの部分の終わり、スタックの印、動的リンカの名前 @test(sake-linux elf::tests::a_segment_shows_whole_file_pages)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub fn parse(exe: &[u8], abi: Abi) -> Result<Image, ElfError> {
     let head = exe.get(..IDENTITY).ok_or(Malformed::Magic)?;
     if head.get(..4) != Some(b"\x7FELF") {

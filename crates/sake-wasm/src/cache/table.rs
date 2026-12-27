@@ -42,8 +42,6 @@ impl<A: Linked, V> Table<A, V> {
 
     /// # 契約
     /// - 後: 置いている値の数 @test(a_table_answers_like_an_ordered_map)
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub(super) fn len(&self) -> usize {
         self.places.len()
     }
@@ -81,7 +79,6 @@ impl<A: Linked, V> Table<A, V> {
     /// # 契約
     /// - 拒む: `key` が無ければ `None`
     /// - 後: `key` の値 (変えられる)。引いた番地を覚える @test(a_table_answers_like_an_ordered_map)
-    /// - 変える: self.recent
     pub(super) fn get_mut(&mut self, key: A) -> Option<&mut V> {
         let place = if let Some(place) = self.recalled(key) {
             place
@@ -101,7 +98,6 @@ impl<A: Linked, V> Table<A, V> {
     /// # 契約
     /// - 前: `key` は置いていない @caller
     /// - 後: `key` に `value` を置く @test(a_table_answers_like_an_ordered_map)
-    /// - 変える: self
     pub(super) fn insert(&mut self, key: A, value: V) {
         let place = self.free.pop();
         let place = if let Some((place, cell)) = place.and_then(|place| self.values.get_mut(place).map(|cell| (place, cell))) {
@@ -117,7 +113,6 @@ impl<A: Linked, V> Table<A, V> {
     /// # 契約
     /// - 拒む: `key` が無ければ `None`
     /// - 後: `key` を外してその値。覚えも忘れる @test(a_table_answers_like_an_ordered_map)
-    /// - 変える: self
     pub(super) fn remove(&mut self, key: A) -> Option<V> {
         let place = self.places.remove(&key)?;
         if self.recalled(key).is_some()
@@ -131,7 +126,6 @@ impl<A: Linked, V> Table<A, V> {
 
     /// # 契約
     /// - 後: 表を空にして、置いていた値を番地の順に返す @test(a_table_answers_like_an_ordered_map)
-    /// - 変える: self
     pub(super) fn drain(&mut self) -> impl Iterator<Item = V> {
         let mut values = core::mem::take(&mut self.values);
         self.free.clear();
@@ -147,7 +141,6 @@ impl<A: Linked, V> Table<A, V> {
 
     /// # 契約
     /// - 後: 置いている全ての値に `act` を一度ずつ @test(a_table_answers_like_an_ordered_map)
-    /// - 変える: self.values
     pub(super) fn for_each<F: FnMut(A, &mut V)>(&mut self, mut act: F) {
         for (key, place) in &self.places {
             if let Some(value) = self.values.get_mut(*place).and_then(Option::as_mut) {

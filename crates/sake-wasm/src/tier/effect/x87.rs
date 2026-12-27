@@ -85,8 +85,6 @@ const _: () = assert!(CF_ZF == sake_cpu::Flags::CF | sake_cpu::Flags::ZF);
 
 /// # 契約
 /// - 後: 演算 `op` (a が ST(0) か行き先) の計算と、施す順の二つの局所変数 (逆の形は入れ替える) @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-///
-/// 篩型で絞らない: 局所変数の番号はどの値でも (並べ替えて返すだけ)
 const fn ordered(op: Arith, a: u32, b: u32) -> (Calc, u32, u32) {
     match op {
         Arith::Add => (Calc::Add, a, b),
@@ -165,9 +163,6 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: 読む値 (x.src) と書く番地は計算してある @caller
     /// - 後: 速い経路の条件が成り立てば f64 で計算して翻訳の途中の状態を命令の後にし (メモリへ書く命令は書き、FCOMI の形と FNSTSW AX は値を作用の値にする)、成り立たなければ `before` で Interpret で抜ける。スタックの誤りなら必ず抜け、後の x87 の命令を作らない @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, Lifted, X87Step, Option<Step>, u32, Step) -> ())]
     pub(in crate::tier) fn x87(&mut self, k: u32, lifted: Lifted, x: X87Step, before: Option<Step>, step: u32, after: Step) {
         if self.x87.track.dead {
@@ -414,9 +409,6 @@ impl Tier<'_> {
     ///
     /// # 契約
     /// - 後: 計算して、PE と `changed` のビットを状態語へ入れる命令を足し、`next` の C1 を状態語のビットにし、値の組を返す @test(wide_instructions_stay_in_the_module_at_every_precision_and_rounding)
-    /// - 変える: self, next
-    ///
-    /// 篩型で絞らない: 局所変数・歩みの番号と状態語のビットはどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, (Op, bool, u16), &Track, &mut Track, Option<Step>, u32) -> u32)]
     fn x87_calculated(&mut self, (op, second, changed): (Op, bool, u16), old: &Track, next: &mut Track, before: Option<Step>, step: u32) -> u32 {
         let a = self.x87_st(old, 0);
@@ -476,9 +468,6 @@ impl Tier<'_> {
     ///
     /// # 契約
     /// - 後: 80 ビットの形の m80 は値の組のまま。倍精度の形の m64 は値のビット (C1 = 0)。m32 は single_ok を確かめ、単精度へ丸めた値が最小の正規化数より大きい正規化数か 0 からの 0 でなければ抜け、C1 は単精度への丸め。整数は pe を確かめて RC (FISTTP は 0 への切り捨て) で丸め、範囲の外なら抜け、C1 は整数への変換。書く値を返す @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-    /// - 変える: self, next.c1
-    ///
-    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Operand, bool, u32, &mut Track, Option<Step>, u32) -> Bytes)]
     fn x87_stored(&mut self, dst: Operand, truncate: bool, value: u32, next: &mut Track, before: Option<Step>, step: u32) -> Bytes {
         if self.x87.plan.form.extended() {

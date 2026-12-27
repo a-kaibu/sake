@@ -56,9 +56,6 @@ impl<T> Stack<T> {
     ///
     /// # 契約
     /// - 後: 同じ `id` と `kind` の [`Stack::pop`] が `held` を返す @test(sake_gdiplus_rules::states::tests::a_pop_returns_what_was_pushed)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (比べるだけ)
     pub fn push(&mut self, id: u32, kind: Kind, held: T) {
         self.entries.push(Entry { id, kind, held });
     }
@@ -67,9 +64,6 @@ impl<T> Stack<T> {
     ///
     /// # 契約
     /// - 後: 当てはまる積みが無ければ `None` で何も変えない。あれば一番上の当てはまるものの下だけが残る @test(sake_gdiplus_rules::states::tests::a_pop_keeps_only_what_lies_below)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はゲストの値でどの値でも
     pub fn pop(&mut self, id: u32, kind: Kind) -> Option<T> {
         let at = self.entries.iter().rposition(|entry| entry.id == id && entry.kind == kind)?;
         self.entries.drain(at..).next().map(|entry| entry.held)

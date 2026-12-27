@@ -52,8 +52,6 @@ impl Signal {
     /// # 契約
     /// - 拒む: 1 から 64 の他なら `None`
     /// - 後: 番号が `number` のシグナル @test(sake-linux-core signal::tests::numbers_are_from_1_to_64)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
     #[must_use]
     pub const fn numbered(number: u32) -> Option<Signal> {
         let [low, ..] = number.to_le_bytes();

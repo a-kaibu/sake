@@ -19,10 +19,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 頭 `head` と名前 `token` の後ろの、引数の並びから終わりまで @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Head, Token, Vec<Attribute>) -> Result<(), Halt>)]
     pub(super) fn function(&mut self, head: &Head, token: Token, attributes: Vec<Attribute>) -> Result<(), Halt> {
         let name = self.read.text(&token).to_vec();
@@ -52,10 +49,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 引数の範囲を開いたままにして、頭 `head` の型を答えにした関数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Head, Token, &[u8], Vec<u8>) -> Result<(Function, Place), Halt>)]
     pub(super) fn heading(&mut self, head: &Head, token: Token, name: &[u8], full: Vec<u8>) -> Result<(Function, Place), Halt> {
         self.expect(b"(")?;
@@ -88,10 +82,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 文の並びが関数の中身になり、引数の範囲が閉じる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, usize) -> Result<(), Halt>)]
     pub(super) fn braced(&mut self, number: usize) -> Result<(), Halt> {
         let outer = self.within.replace(number);
@@ -110,10 +101,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 引数の並びの後ろの、意味の名前と注釈 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Result<Option<Semantic>, Halt>)]
     pub(super) fn trailer(&mut self) -> Result<Option<Semantic>, Halt> {
         let marks = self.marks()?;
@@ -129,9 +117,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 関数に付けられない指定を確かめる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &[u8], &Head, Token) -> ())]
     pub(super) fn fits_function(&mut self, name: &[u8], head: &Head, token: Token) {
         for (word, code, text) in [(Word::Uniform, "X3047", "uniform"), (Word::Extern, "X3006", "extern")] {
@@ -148,9 +133,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 関数を名前の表に置く。同じ引数の宣言があれば、それを使う @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &[u8], Function, crate::Place, bool) -> usize)]
     fn registered(&mut self, name: &[u8], function: Function, place: crate::Place, bodied: bool) -> usize {
         let known = match self.scopes.global(name) {
@@ -177,9 +159,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 関数を足し、その番号を返す。`known` に同じ引数の宣言があれば、それを使う @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &[usize], Function, crate::Place, bool) -> usize)]
     pub(super) fn placed(&mut self, known: &[usize], function: Function, place: crate::Place, bodied: bool) -> usize {
         let name = function.name.clone();
@@ -207,8 +186,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 重ねた関数を見分ける、引数の型と向き @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &[usize]) -> Vec<(Type, bool)>)]
     pub(super) fn signature(&self, parameters: &[usize]) -> Vec<(Type, bool)> {
         let own = |&number: &usize| self.program.variables.get(number).map(|one| (one.kind.clone(), one.usage.has(Word::Out)));
@@ -220,10 +197,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 引数の並び @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &[u8]) -> Result<Vec<usize>, Halt>)]
     pub(super) fn parameters(&mut self, function: &[u8]) -> Result<Vec<usize>, Halt> {
         let mut all = Vec::new();
@@ -288,9 +262,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 引数に付けられない指定と型を確かめる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &[u8], crate::usage::Usage, &Type, crate::Place, crate::Place) -> ())]
     fn fits_parameter(&mut self, name: &[u8], usage: crate::usage::Usage, kind: &Type, place: crate::Place, shaped: crate::Place) {
         let quoted = [b"'", name, b"': "].concat();
@@ -313,10 +284,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 次の字句が、場所 `spot` の宣言の頭になるか確かめる。知らない名前なら翻訳を終える @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Spot) -> Result<(), Halt>)]
     pub(super) fn ready_type(&mut self, spot: Spot) -> Result<(), Halt> {
         let token = self.read.glance(0)?;

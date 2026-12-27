@@ -10,7 +10,6 @@ use super::Raised;
 impl<B: Bus> Ctx<'_, B> {
     /// # 契約
     /// - 後: FSCALE: ST(0) を `F80::scale` の結果にする。ST(0) か ST(1) が空きなら下位桁あふれで不定値 @test(x87_instructions_match_the_real_cpu)
-    /// - 変える: raised.c1, raised.flags, self.fpu
     pub(super) fn scale(&mut self, rounding: Rounding, raised: &mut Raised) -> Done {
         let (a, b) = (raised.st(&self.old.fpu, 0), raised.st(&self.old.fpu, 1));
         let value = match (a, b) {
@@ -23,7 +22,6 @@ impl<B: Bus> Ctx<'_, B> {
 
     /// # 契約
     /// - 後: FXTRACT: ST(0) を指数にして仮数を積む。ST(0) が空きなら下位桁あふれで二つとも不定値、積む先が空きでなければ上位桁あふれで二つとも不定値 @test(x87_instructions_match_the_real_cpu)
-    /// - 変える: raised.c1, raised.flags, self.fpu
     pub(super) fn extract(&mut self, raised: &mut Raised) -> Done {
         let Some(value) = raised.st(&self.old.fpu, 0) else {
             self.fpu().set_st(0, F80::INDEFINITE);
@@ -45,7 +43,6 @@ impl<B: Bus> Ctx<'_, B> {
 
     /// # 契約
     /// - 後: FPREM・FPREM1: ST(0) を `F80::remainder` の余りにし、C2 を簡約が終わっていないかに、商があればその下位 3 ビットを C0・C3・C1 にする。ST(0) か ST(1) が空きなら下位桁あふれで不定値 (C2 = 0) @test(x87_instructions_match_the_real_cpu)
-    /// - 変える: raised.c1, raised.flags, self.fpu
     pub(super) fn remainder(&mut self, nearest: bool, raised: &mut Raised) -> Done {
         let (a, b) = (raised.st(&self.old.fpu, 0), raised.st(&self.old.fpu, 1));
         let (Some(a), Some(b)) = (a, b) else {
@@ -71,7 +68,6 @@ impl<B: Bus> Ctx<'_, B> {
 
     /// # 契約
     /// - 後: F2XM1 は ST(0) を `F80::exp2_minus_1` の結果に、FYL2X・FYL2XP1・FPATAN は ST(1) を `F80::log2_times`・`F80::atan2` の結果にして下ろす。読む値が空きなら下位桁あふれで不定値 @test(x87_instructions_match_the_real_cpu)
-    /// - 変える: raised.c1, raised.flags, self.fpu
     pub(super) fn math(&mut self, math: Math, rounding: Rounding, raised: &mut Raised) -> Done {
         let x = raised.st(&self.old.fpu, 0);
         if math == Math::Exp2Minus1 {

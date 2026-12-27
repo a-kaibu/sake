@@ -111,8 +111,6 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: 種類ごとに違う名前 @test(kinds_have_their_own_names)
-    ///
-    /// 篩型で絞らない: 列挙の値だけ
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -143,8 +141,6 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: Windows の塊の GUID (guest/wickinds.golden) @test(kinds_have_the_guids_of_windows)
-    ///
-    /// 篩型で絞らない: 列挙の値だけ
     #[must_use]
     pub const fn guid(self) -> [u8; 16] {
         match self {
@@ -287,8 +283,6 @@ impl Meta {
     /// - 前: `data` は `container` の、読めたファイル @caller
     /// - 拒む: 塊の並びを持たない入れ物 (BMP と、GIF でないファイルの全体) は `None` @test(files_without_blocks_have_no_reader)
     /// - 後: Windows の並べる順の塊 @test(blocks_match_windows)
-    ///
-    /// 篩型で絞らない: ファイルはどのバイト列でも
     #[must_use]
     pub fn read(data: &[u8], container: Container, picture: Option<u32>) -> Option<Meta> {
         match (container, picture) {
@@ -307,8 +301,6 @@ impl Meta {
 ///
 /// # 契約
 /// - 後: 名前と値の順をそのまま持つ、壊れていない塊 @test(blocks_match_windows)
-///
-/// 篩型で絞らない: 名前と値はどれでも (持つだけ)
 fn block(kind: Kind, items: Vec<(&'static str, Value)>) -> Entry {
     let items = items.into_iter().map(|(name, value)| Item { name: Name::Word(name.to_owned()), value }).collect();
     Entry::Block(Rc::new(Block { kind, items, broken: false }))
@@ -318,8 +310,6 @@ fn block(kind: Kind, items: Vec<(&'static str, Value)>) -> Entry {
 ///
 /// # 契約
 /// - 後: 名前の無い一つの値に `raw` を持つ塊 @test(blocks_match_windows)
-///
-/// 篩型で絞らない: 中身はどのバイト列でも (持つだけ)
 fn unknown(raw: &[u8]) -> Entry {
     Entry::Block(Rc::new(Block { kind: Kind::Unknown, items: vec![Item { name: Name::Nothing, value: Value::Blob(raw.to_vec()) }], broken: false }))
 }
@@ -328,8 +318,6 @@ fn unknown(raw: &[u8]) -> Entry {
 ///
 /// # 契約
 /// - 後: NUL より前。無ければ全て @test(blocks_match_windows)
-///
-/// 篩型で絞らない: 中身はどのバイト列でも
 fn text(bytes: &[u8]) -> Vec<u8> {
     bytes.iter().copied().take_while(|&byte| byte != 0).collect()
 }

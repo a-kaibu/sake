@@ -44,10 +44,7 @@ impl Text {
     /// 色 `color` を始める。
     ///
     /// # 契約
-    /// - 変える: self
     /// - 後: 色の印を付ける文だけ、始まりの印が付く @test(sake::guests d3dasmflags::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 色はどの値でも
     #[flux_rs::spec(fn(&mut Self, &str))]
     pub(super) fn open(&mut self, color: &str) {
         if self.colored {
@@ -60,10 +57,7 @@ impl Text {
     /// 色を終える。
     ///
     /// # 契約
-    /// - 変える: self
     /// - 後: 色の印を付ける文だけ、終わりの印が付く @test(sake::guests d3dasmflags::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     #[flux_rs::spec(fn(&mut Self))]
     pub(super) fn close(&mut self) {
         if self.colored {
@@ -74,10 +68,7 @@ impl Text {
     /// `text` を色 `color` で書く。
     ///
     /// # 契約
-    /// - 変える: self
     /// - 後: 色の印を付けない文なら `text` だけが付く @test(sake::guests d3dasmflags::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 文も色もどの値でも
     #[flux_rs::spec(fn(&mut Self, &str, &str))]
     pub fn mark(&mut self, color: &str, text: &str) {
         self.open(color);

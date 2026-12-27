@@ -127,8 +127,6 @@ impl Assignment {
     ///
     /// # 契約
     /// - 後: flags が 0・1・2 で大きさが 4 の倍数なら `Some`。2 の他は絶対の軸 @test(assigns_in_order)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (比べるだけ)
     #[must_use]
     pub const fn new(gear: Kind, flags: u32, size: u32) -> Option<Self> {
         if (flags != 0 && flags != ABSOLUTE && flags != RELATIVE) || !size.is_multiple_of(4) {
@@ -142,8 +140,6 @@ impl Assignment {
     /// # 契約
     /// - 後: 置き場がデータの外、合うオブジェクトが無い必須の指定、4 の倍数でないかはみ出す軸の置き場なら `None`。
     ///   合うオブジェクトが無ければ、無くてもよい指定は何も置かない @test(assigns_in_order)
-    ///
-    /// 篩型で絞らない: 指定はどの値でも (比べるだけ)
     #[must_use]
     pub fn take(mut self, part: Part) -> Option<Self> {
         if part.offset >= self.custom.size {
@@ -191,8 +187,6 @@ impl Custom {
     ///
     /// # 契約
     /// - 後: 割り当てた置き場 @test(sake::guests dinputdata::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn offset_of(&self, instance: usize) -> Option<u32> {
         self.offsets.get(instance).copied().filter(|&offset| offset != UNUSED)
@@ -202,9 +196,6 @@ impl Custom {
     ///
     /// # 契約
     /// - 後: 置き場のあるオブジェクトの値を番号の大きい順に書き、他のバイトは変えない @test(writes_stay_inside_the_state)
-    /// - 変える: state
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (はみ出す分は書かない)
     pub fn write(&self, state: &mut [u8], value: impl Fn(usize) -> Value) {
         for (instance, &offset) in self.offsets.iter().enumerate().rev() {
             if offset == UNUSED {

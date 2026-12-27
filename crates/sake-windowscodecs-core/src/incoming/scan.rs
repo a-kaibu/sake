@@ -25,8 +25,6 @@ const BAD_IMAGE: u32 = 0x8898_2f60;
 ///
 /// # 契約
 /// - 後: 4096 と流れの大きさの小さい方 @test(sake_windowscodecs_core::incoming::scan::tests::rows_are_read_as_they_are_needed)
-///
-/// 篩型で絞らない: 大きさはどの値でも
 pub(super) fn chunk(size: u64) -> u32 {
     match u32::try_from(size) {
         Ok(size) => size.min(CHUNK),
@@ -48,8 +46,6 @@ impl Band {
     ///
     /// # 契約
     /// - 後: 上の端と下の端は [`lines`] と同じ @test(a_band_covers_the_rows_of_its_rectangle)
-    ///
-    /// 篩型で絞らない: 矩形はどれでも
     #[must_use]
     pub const fn of(rect: Rect) -> Band {
         let rows = lines(rect);
@@ -60,8 +56,6 @@ impl Band {
     ///
     /// # 契約
     /// - 後: 下の端が上の端より前なら 0 @test(a_band_covers_the_rows_of_its_rectangle)
-    ///
-    /// 篩型で絞らない: 端はどの値でも
     #[must_use]
     pub const fn height(self) -> u32 {
         self.bottom.saturating_sub(self.top)
@@ -126,8 +120,6 @@ impl Stream {
     ///
     /// # 契約
     /// - 後: まだ一行も写していない @test(sake_windowscodecs_core::incoming::scan::tests::rows_are_read_as_they_are_needed)
-    ///
-    /// 篩型で絞らない: 中身はどのバイト列でも
     #[must_use]
     pub fn new(bytes: Vec<u8>, size: u64) -> Self {
         Self { bytes, consumed: Consumed::default(), rows: 0, ended: false, lost: false, moving: false, size, bottom: 0, shrink: Shrink::Whole, picture: None }
@@ -137,8 +129,6 @@ impl Stream {
     ///
     /// # 契約
     /// - 後: 流れの先頭からの中身 @test(sake_windowscodecs_core::incoming::scan::tests::rows_are_read_as_they_are_needed)
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     #[must_use]
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
@@ -148,9 +138,6 @@ impl Stream {
     ///
     /// # 契約
     /// - 後: 次の [`Stream::begin`] は先頭への移動から @test(sake_windowscodecs_core::incoming::scan::tests::going_back_reads_from_the_start)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     pub const fn rewind(&mut self) {
         self.lost = true;
     }
@@ -159,9 +146,6 @@ impl Stream {
     ///
     /// # 契約
     /// - 後: 割合を変えた次の [`Stream::begin`] は先頭への移動から、同じ割合なら何も変えない @test(sake_windowscodecs_core::incoming::scan::tests::another_scale_reads_from_the_start)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 列挙の値だけ
     pub fn scaled(&mut self, shrink: Shrink) {
         if self.shrink != shrink {
             self.shrink = shrink;
@@ -174,9 +158,6 @@ impl Stream {
     ///
     /// # 契約
     /// - 後: 写し終えた行より上からの写しと失敗の後の写しは、先頭への移動から @test(sake_windowscodecs_core::incoming::scan::tests::going_back_reads_from_the_start)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 行はどの値でも
     pub fn begin(&mut self, band: Band) -> Pulled {
         self.bottom = band.bottom;
         if self.lost || band.top < self.rows {
@@ -195,9 +176,6 @@ impl Stream {
     /// - 拒む: 先頭への移動の失敗は `Unmeasured` @test(sake_windowscodecs_core::incoming::scan::tests::going_back_reads_from_the_start)
     /// - 後: 読みの失敗は、見出しが届く前と後で HRESULT が違う @test(sake_windowscodecs_core::incoming::scan::tests::a_failed_read_keeps_the_rows_above)
     /// - 後: 読み直した先頭が JPEG でなければ BADHEADER @test(sake_windowscodecs_core::incoming::scan::tests::a_restart_that_finds_no_jpeg_fails_the_copy)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
     pub fn step(&mut self, answer: &Answer) -> Pulled {
         let failed = answer.result & 0x8000_0000 != 0;
         if self.moving {
@@ -228,9 +206,6 @@ impl Stream {
     ///
     /// # 契約
     /// - 後: 流れが終われば読み足さない @test(sake_windowscodecs_core::incoming::scan::tests::a_file_that_ends_early_is_read_once_more)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     fn pump(&mut self) -> Pulled {
         match self.consumed.advance(&self.bytes, self.ended, self.bottom, self.shrink) {
             Reached::Ready => {

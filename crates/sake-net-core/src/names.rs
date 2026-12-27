@@ -50,8 +50,6 @@ impl Status {
     ///
     /// # 契約
     /// - 後: 列挙子の番号 @test(names_match_the_windows_grid)
-    ///
-    /// 篩型で絞らない: 答えはゲストへ返す語
     #[must_use]
     pub const fn code(self) -> u32 {
         match self {
@@ -68,8 +66,6 @@ impl Status {
 ///
 /// # 契約
 /// - 後: 英数字と `-` と 0x80 以上の字は `Valid`、`_` は `NonRfc`、他は `BadUnit` @kani(dns_unit_rules) @test(names_match_the_windows_grid)
-///
-/// 篩型で絞らない: 単位は 16 ビットの全ての値をとる
 const fn unit_status(unit: u16) -> Status {
     match unit {
         0x30..=0x39 | 0x41..=0x5A | 0x61..=0x7A | HYPHEN | 0x80.. => Status::Valid,
@@ -82,8 +78,6 @@ const fn unit_status(unit: u16) -> Status {
 ///
 /// # 契約
 /// - 後: 最も強い [`unit_status`]。空なら `Valid` @test(names_match_the_windows_grid)
-///
-/// 篩型で絞らない: 単位はどの値でも (種類に分けるだけ)
 fn label_status(label: &[u16]) -> Status {
     let mut worst = Status::Valid;
     for unit in label {
@@ -96,8 +90,6 @@ fn label_status(label: &[u16]) -> Status {
 ///
 /// # 契約
 /// - 後: 組にならないサロゲートを 3 バイトと数えた長さ @test(names_match_the_windows_grid)
-///
-/// 篩型で絞らない: 単位はどの値でも (数えるだけ)
 fn utf8_len(units: &[u16]) -> usize {
     let mut total = 0usize;
     let mut high = false;
@@ -118,8 +110,6 @@ fn utf8_len(units: &[u16]) -> usize {
 ///
 /// # 契約
 /// - 後: `.` で終わればその前、他はそのまま @kani(dns_compare_rules)
-///
-/// 篩型で絞らない: 単位はどの値でも (最後を見るだけ)
 fn without_dot(name: &[u16]) -> &[u16] {
     name.strip_suffix(&[DOT]).absent(Absent::NotFound, name)
 }
@@ -129,8 +119,6 @@ fn without_dot(name: &[u16]) -> &[u16] {
 /// # 契約
 /// - 拒む: 0 から 6 の他の書式は `None`
 /// - 後: 名前 (0・2) は全ての字、名札 (1・3) は `.` の無い名前、ワイルドカード (4) は最初の名札が `*` の名前、SRV (5) は `_` で始まり、名札ごとに先頭の `_` を一つ許す名前、最上位の名札 (6) は最後の名札が数字だけでない名前 @test(names_match_the_windows_grid)
-///
-/// 篩型で絞らない: 単位と書式はどの値でも (種類に分けるだけ)
 #[must_use]
 pub fn validated(name: &[u16], format: u32) -> Option<Status> {
     let inner = without_dot(name);
@@ -160,8 +148,6 @@ pub fn validated(name: &[u16], format: u32) -> Option<Status> {
 ///
 /// # 契約
 /// - 後: 後に字の続く先頭の `_` を一つ除いたもの @test(names_match_the_windows_grid)
-///
-/// 篩型で絞らない: 単位はどの値でも (先頭を見るだけ)
 fn service_label(label: &[u16]) -> &[u16] {
     match label.strip_prefix(&[UNDERSCORE]) {
         Some(rest) if !rest.is_empty() => rest,
@@ -173,8 +159,6 @@ fn service_label(label: &[u16]) -> &[u16] {
 ///
 /// # 契約
 /// - 後: 空でなく、253 バイトまでで、名札が全て 1 から 63 バイトなら真。`.` だけの名前 (根) も真 @test(names_match_the_windows_grid)
-///
-/// 篩型で絞らない: 単位はどの値でも (数えるだけ)
 fn well_formed(name: &[u16], inner: &[u16]) -> bool {
     if name == [DOT] {
         return true;
@@ -194,8 +178,6 @@ fn well_formed(name: &[u16], inner: &[u16]) -> bool {
 ///
 /// # 契約
 /// - 後: `.` の後の最後の名札が一つ以上の数字だけなら `Numeric`、他は `Valid` (形は確かめない) @test(names_match_the_windows_grid)
-///
-/// 篩型で絞らない: 単位はどの値でも (種類に分けるだけ)
 fn top_status(inner: &[u16]) -> Status {
     let mut digits = 0usize;
     for unit in inner.iter().rev() {
@@ -213,8 +195,6 @@ fn top_status(inner: &[u16]) -> Status {
 /// # 契約
 /// - 拒む: 写しで同じにならず、ASCII でない字を持つ名前は `None` (並べ方の重みで比べる)
 /// - 後: 大文字の写し `upper` が同じなら真。長さが一つ違えば、長い方の終わりの `.` を除いて比べる @kani(dns_compare_rules) @test(comparing_agrees_with_a_model)
-///
-/// 篩型で絞らない: 単位はどの値でも (表を引いて比べるだけ)
 #[must_use]
 pub fn same_name(left: &[u16], right: &[u16], upper: impl Fn(u16) -> u16) -> Option<bool> {
     let (long, short) = if left.len() > right.len() { (left, right) } else { (right, left) };

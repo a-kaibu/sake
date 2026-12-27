@@ -127,8 +127,6 @@ const ELSEWHERE: [&str; 25] = [
 /// # 契約
 /// - 拒む: 知らない名前は `Word` @test(names_are_read_as_windows)
 /// - 後: 大文字と小文字を区別しない種類。塊の並びに現れない種類は `None` @test(names_are_read_as_windows)
-///
-/// 篩型で絞らない: 名前はどの値でも (拒む)
 fn handler(word: &[u16]) -> Result<Option<Kind>, Miss> {
     for kind in Kind::ALL {
         if same(kind.name(), word) {
@@ -142,8 +140,6 @@ fn handler(word: &[u16]) -> Result<Option<Kind>, Miss> {
 ///
 /// # 契約
 /// - 後: ASCII の大文字と小文字だけを同じと見る @test(names_are_read_as_windows)
-///
-/// 篩型で絞らない: 名前はどの値でも (比べるだけ)
 fn same(name: &str, word: &[u16]) -> bool {
     name.len() == word.len() && name.bytes().zip(word).all(|(ours, theirs)| u8::try_from(*theirs).is_ok_and(|theirs| ours.eq_ignore_ascii_case(&theirs)))
 }
@@ -154,8 +150,6 @@ impl Meta {
     /// # 契約
     /// - 拒む: 全体と、読めた塊でない所は `None` @test(names_are_read_as_windows)
     /// - 後: 塊 @test(names_are_read_as_windows)
-    ///
-    /// 篩型で絞らない: 所はどれでも (拒む)
     #[must_use]
     pub fn block(&self, place: Place) -> Option<&Rc<Block>> {
         let (at, inner) = match place {
@@ -175,8 +169,6 @@ impl Meta {
     /// # 契約
     /// - 前: `place` は全体か、読めた塊 @caller
     /// - 後: Windows の答え @test(names_are_read_as_windows)
-    ///
-    /// 篩型で絞らない: 名前はどの文字列でも
     #[must_use]
     pub fn find(&self, place: Place, path: &[u16], opened: &BTreeSet<Place>, ansi: Ansi) -> Answer {
         let mut answer = Answer { result: Err(Miss::Slash), cleared: false, named: false, reached: None, opened: Vec::new() };
@@ -192,10 +184,7 @@ impl Meta {
     /// # 契約
     /// - 拒む: 見つからなければその訳 @test(names_are_read_as_windows)
     /// - 後: 名前の指すもの @test(names_are_read_as_windows)
-    /// - 変える: answer
     /// - 失敗: 変えうる answer — 見つからない所までにしたこと
-    ///
-    /// 篩型で絞らない: 名前はどの文字列でも (拒む)
     #[flux_rs::spec(fn(&Self, Place, &[u16], (&BTreeSet<Place>, fn(&[u16]) -> Option<Vec<u8>>), &mut Answer) -> Result<Found, Miss>)]
     fn found(&self, place: Place, path: &[u16], (opened, ansi): (&BTreeSet<Place>, Ansi), answer: &mut Answer) -> Result<Found, Miss> {
         let mut place = place;
@@ -241,10 +230,7 @@ impl Meta {
     /// # 契約
     /// - 拒む: 塊が無ければ `Absent`、どの塊からも見つからなければその訳 (塊ごとに違えば `Unmeasured`) @test(stars_ask_every_block)
     /// - 後: 名前の指すもの @test(stars_ask_every_block)
-    /// - 変える: answer
     /// - 失敗: 変えうる answer — 見つからない所までにしたこと
-    ///
-    /// 篩型で絞らない: 名前はどの文字列でも (拒む)
     #[flux_rs::spec(fn(&Self, &Step, (&BTreeSet<Place>, fn(&[u16]) -> Option<Vec<u8>>), &mut Answer) -> Result<Found, Miss>)]
     fn starred(&self, step: &Step<'_>, (opened, ansi): (&BTreeSet<Place>, Ansi), answer: &mut Answer) -> Result<Found, Miss> {
         if step.junk {
@@ -281,8 +267,6 @@ impl Meta {
     ///
     /// # 契約
     /// - 後: PNG と JPEG の全体に尋ねる `System.` で始まる名前 (写真の情報の決まった名前) は `Unmeasured`、ほかは `Slash` @test(names_are_read_as_windows) @test(policies_are_unmeasured)
-    ///
-    /// 篩型で絞らない: 名前はどの文字列でも
     fn unslashed(&self, place: Place, path: &[u16]) -> Miss {
         let policy = path.get(..7).is_some_and(|head| same("System.", head));
         if policy && place == Place::Whole && self.container != Container::Gif { Miss::Unmeasured } else { Miss::Slash }
@@ -293,8 +277,6 @@ impl Meta {
     /// # 契約
     /// - 拒む: 塊の名前でなければ `Word`、無ければ `Absent`。読めない塊に当たればその答え @test(names_are_read_as_windows)
     /// - 後: 塊の番目と、探したなら読んだ塊の数 @test(names_are_read_as_windows)
-    ///
-    /// 篩型で絞らない: 名前はどれでも (拒む)
     fn entry(&self, step: &Step<'_>, index: u16) -> (Result<usize, Miss>, Option<usize>) {
         let wanted = match &step.word {
             Word::Wide(word) => match handler(word) {
@@ -326,10 +308,7 @@ impl Meta {
 /// # 契約
 /// - 拒む: 初めて開く、終わりの 0 の無い tEXt は `Argument` @test(names_are_read_as_windows)
 /// - 後: 初めてなら `answer` に残す @test(names_are_read_as_windows)
-/// - 変える: answer
 /// - 失敗: 変えうる answer — 拒んでも開いた
-///
-/// 篩型で絞らない: 塊はどれでも
 #[flux_rs::spec(fn(Place, &Block, &BTreeSet<Place>, &mut Answer) -> Result<(), Miss>)]
 fn opening(place: Place, block: &Block, opened: &BTreeSet<Place>, answer: &mut Answer) -> Result<(), Miss> {
     if opened.contains(&place) || answer.opened.contains(&place) {
@@ -361,8 +340,6 @@ const EQUAL: u16 = 0x3d;
 /// # 契約
 /// - 拒む: 書き方の誤り @test(names_are_read_as_windows)
 /// - 後: 区切りと、数を十進として読んだか (誤りでも) @test(names_are_read_as_windows)
-///
-/// 篩型で絞らない: 名前はどの文字列でも (拒む)
 fn step(path: &[u16], whole: bool) -> (Result<Step<'_>, Miss>, bool) {
     let mut cleared = false;
     (step_of(path, whole, &mut cleared), cleared)
@@ -373,10 +350,7 @@ fn step(path: &[u16], whole: bool) -> (Result<Step<'_>, Miss>, bool) {
 /// # 契約
 /// - 拒む: 書き方の誤り。名前が二つある区切りは `Unmeasured` @test(names_are_read_as_windows)
 /// - 後: 区切り @test(names_are_read_as_windows)
-/// - 変える: cleared
 /// - 失敗: 変えうる cleared — 誤りより前の数を読んだ
-///
-/// 篩型で絞らない: 名前はどの文字列でも (拒む)
 #[flux_rs::spec(fn(&[u16], bool, &mut bool) -> Result<Step, Miss>)]
 fn step_of<'p>(path: &'p [u16], whole: bool, cleared: &mut bool) -> Result<Step<'p>, Miss> {
     let mut read = Step { index: None, star: false, word: Word::Nothing, junk: false, next: None };
@@ -441,8 +415,6 @@ fn step_of<'p>(path: &'p [u16], whole: bool, cleared: &mut bool) -> Result<Step<
 /// # 契約
 /// - 拒む: 数字だけでないか終わらなければ `Index`、16 ビットに収まらなければ `Far` @test(names_are_read_as_windows)
 /// - 後: 番目と、`]` の後 @test(names_are_read_as_windows)
-///
-/// 篩型で絞らない: 名前はどの文字列でも (拒む)
 fn index(path: &[u16]) -> Result<(u16, &[u16]), Miss> {
     let mut value = None;
     let mut path = path;
@@ -462,8 +434,6 @@ fn index(path: &[u16]) -> Result<(u16, &[u16]), Miss> {
 /// # 契約
 /// - 拒む: `\` で終われば `Word` @test(names_are_read_as_windows)
 /// - 後: 次の `/` か `[` か `{` までの言葉と、その後 @test(names_are_read_as_windows)
-///
-/// 篩型で絞らない: 名前はどの文字列でも (拒む)
 fn bare(path: &[u16]) -> Result<(Vec<u16>, &[u16]), Miss> {
     let mut word = Vec::new();
     let mut path = path;
@@ -503,8 +473,6 @@ impl Typed {
     /// # 契約
     /// - 拒む: 知らない名前は `Kind` @test(names_are_read_as_windows)
     /// - 後: 大文字と小文字を区別しない型 @test(names_are_read_as_windows)
-    ///
-    /// 篩型で絞らない: 名前はどの文字列でも (拒む)
     fn named(name: &[u16]) -> Result<Typed, Miss> {
         if same("str", name) {
             Ok(Typed::Ansi)
@@ -522,8 +490,6 @@ impl Typed {
     /// # 契約
     /// - 拒む: 読めない GUID は `Argument`、読めない数はその訳 @test(names_are_read_as_windows)
     /// - 後: 名前と、十進として読んだか (読めなくても) @test(names_are_read_as_windows)
-    ///
-    /// 篩型で絞らない: 値はどの文字列でも (拒む)
     fn word(self, value: &[u16]) -> (Result<Word, Miss>, bool) {
         match self {
             Typed::Ansi => (Ok(Word::Ansi(value.to_vec())), false),
@@ -542,8 +508,6 @@ impl Typed {
 /// # 契約
 /// - 拒む: 知らない型か `=` が無ければ `Kind`、値が終わらなければ `Word` @test(names_are_read_as_windows)
 /// - 後: 型と値と、`}` の後。`{}` は `None` @test(names_are_read_as_windows)
-///
-/// 篩型で絞らない: 名前はどの文字列でも (拒む)
 fn typed(path: &[u16]) -> Result<(Option<(Typed, Vec<u16>)>, &[u16]), Miss> {
     if let Some((&RIGHT, rest)) = path.split_first() {
         return Ok((None, rest));
@@ -580,8 +544,6 @@ fn typed(path: &[u16]) -> Result<(Option<(Typed, Vec<u16>)>, &[u16]), Miss> {
 /// # 契約
 /// - 拒む: 桁の数か区切りが違えば `None` @test(names_are_read_as_windows)
 /// - 後: 初めの三つの数は小さい桁から並ぶ 16 バイト @test(names_are_read_as_windows)
-///
-/// 篩型で絞らない: 文字列はどの値でも (拒む)
 fn guid(text: &[u16]) -> Option<[u8; 16]> {
     if text.len() != 36 {
         return None;
@@ -610,8 +572,6 @@ impl Step<'_> {
     ///
     /// # 契約
     /// - 後: 言葉の名前を持つ塊と XMP への `{str=…}`、tEXt への無い名前なら真 @test(names_are_read_as_windows)
-    ///
-    /// 篩型で絞らない: 名前はどれでも
     const fn converts(&self, kind: Kind) -> bool {
         if self.index.is_some() {
             return false;
@@ -630,8 +590,6 @@ impl Block {
     /// # 契約
     /// - 拒む: 無い名前は、種類ごとに `Absent` か `Argument` @test(names_are_read_as_windows)
     /// - 後: iTXt の中の XMP か、値 @test(names_are_read_as_windows)
-    ///
-    /// 篩型で絞らない: 名前はどれでも (拒む)
     fn item(&self, step: &Step<'_>, place: Place, ansi: Ansi) -> Result<Found, Miss> {
         let inner = match &step.word {
             Word::Wide(word) => handler(word).ok(),
@@ -660,8 +618,6 @@ impl Block {
     /// # 契約
     /// - 拒む: 無い名前は、種類ごとに `Absent` か `Argument`。tEXt の名前と比べる、ANSI への変換を測っていない名前は `Unmeasured` @test(names_are_read_as_windows)
     /// - 後: 値 @test(names_are_read_as_windows)
-    ///
-    /// 篩型で絞らない: 名前はどれでも (拒む)
     fn value(&self, word: &Word, ansi: Ansi) -> Result<&Value, Miss> {
         let text = match word {
             Word::Nothing => {
@@ -702,8 +658,6 @@ impl Block {
     /// # 契約
     /// - 拒む: 無い番号は `Argument` @test(names_are_read_as_windows)
     /// - 後: 値 @test(names_are_read_as_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (拒む)
     fn numbered(&self, key: u16) -> Result<&Value, Miss> {
         self.items.iter().find(|item| item.name == Name::Number(key)).map(|item| &item.value).ok_or(Miss::Argument)
     }

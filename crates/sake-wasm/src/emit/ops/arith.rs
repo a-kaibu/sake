@@ -10,9 +10,6 @@ use crate::emit::{Emit, Local};
 
 /// # 契約
 /// - 後: 二項演算 `op` (ADD から CMP) の作用を書く: 演算の import で結果とフラグを計算し、CMP 以外は `dst` へ書く @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-/// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Emit, u32, Alu, Width, Place, Value) -> ())]
 pub(super) fn alu(e: &mut Emit, eip: u32, op: Alu, width: Width, dst: Place, src: Value) {
     let a = e.read(width, dst, eip);
@@ -49,9 +46,6 @@ pub(super) fn alu(e: &mut Emit, eip: u32, op: Alu, width: Width, dst: Place, src
 
 /// # 契約
 /// - 後: TEST の作用を書く: ビットごとの積のフラグだけを入れる @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-/// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Emit, u32, Width, Place, Value) -> ())]
 pub(super) fn test(e: &mut Emit, eip: u32, width: Width, a: Place, b: Value) {
     let a = e.read(width, a, eip);
@@ -67,9 +61,6 @@ pub(super) fn test(e: &mut Emit, eip: u32, width: Width, a: Place, b: Value) {
 
 /// # 契約
 /// - 後: MOV の作用を書く: `src` の値を `dst` へ書く (フラグは変えない) @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-/// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Emit, u32, Width, Place, Value) -> ())]
 pub(super) fn mov(e: &mut Emit, eip: u32, width: Width, dst: Place, src: Value) {
     let value = e.value(width, src, eip);
@@ -79,9 +70,6 @@ pub(super) fn mov(e: &mut Emit, eip: u32, width: Width, dst: Place, src: Value) 
 
 /// # 契約
 /// - 後: MOVZX・MOVSX の作用を書く: 幅 `from` の `src` を 0 か符号で広げて `dst` へ書く @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-/// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Emit, u32, bool, Width, RegRef, Place) -> ())]
 pub(super) fn mov_extend(e: &mut Emit, eip: u32, signed: bool, from: Width, dst: RegRef, src: Place) {
     let value = e.read(from, src, eip);
@@ -100,7 +88,6 @@ pub(super) fn mov_extend(e: &mut Emit, eip: u32, signed: bool, from: Width, dst:
 
 /// # 契約
 /// - 後: LEA の作用を書く: `mem` の実効アドレス (セグメントの基底を足す前) を `dst` へ書く @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-/// - 変える: e.code, e.max_temp, e.next_temp, e.shadow
 pub(super) fn lea(e: &mut Emit, dst: RegRef, mem: MemRef) {
     e.offset(mem, false);
     let value = e.keep();
@@ -110,9 +97,6 @@ pub(super) fn lea(e: &mut Emit, dst: RegRef, mem: MemRef) {
 
 /// # 契約
 /// - 後: XCHG の作用を書く: `a` と `b` の値を入れ替える @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-/// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Emit, u32, Width, Place, RegRef) -> ())]
 pub(super) fn xchg(e: &mut Emit, eip: u32, width: Width, a: Place, b: RegRef) {
     let value = e.read(width, a, eip);
@@ -125,9 +109,6 @@ pub(super) fn xchg(e: &mut Emit, eip: u32, width: Width, a: Place, b: RegRef) {
 
 /// # 契約
 /// - 後: 単項演算 `op` (INC・DEC・NOT・NEG) の作用を書く (INC・DEC は CF を変えない、NOT はフラグを変えない) @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-/// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Emit, u32, Unary, Width, Place) -> ())]
 pub(super) fn unary(e: &mut Emit, eip: u32, op: Unary, width: Width, dst: Place) {
     let a = e.read(width, dst, eip);
@@ -158,9 +139,6 @@ pub(super) fn unary(e: &mut Emit, eip: u32, op: Unary, width: Width, dst: Place)
 
 /// # 契約
 /// - 後: MUL・IMUL・DIV・IDIV (一つの相手) の作用を書く: 割り算の誤りは #DE のトラップで抜ける @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-/// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Emit, u32, MulDiv, Width, Place) -> ())]
 pub(super) fn mul_div(e: &mut Emit, eip: u32, op: MulDiv, width: Width, src: Place) {
     let value = e.read(width, src, eip);
@@ -194,9 +172,6 @@ pub(super) fn mul_div(e: &mut Emit, eip: u32, op: MulDiv, width: Width, src: Pla
 
 /// # 契約
 /// - 後: 二つか三つの相手の IMUL の作用を書く (結果は幅に切る) @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-/// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Emit, u32, Width, RegRef, Place, Option<u32>) -> ())]
 pub(super) fn imul(e: &mut Emit, eip: u32, width: Width, dst: RegRef, a: Place, b: Option<u32>) {
     let a = e.read(width, a, eip);
@@ -214,9 +189,6 @@ pub(super) fn imul(e: &mut Emit, eip: u32, width: Width, dst: RegRef, a: Place, 
 
 /// # 契約
 /// - 後: シフト・回転 `op` の作用を書く: 回数 0 ならフラグも値も変えない @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-/// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Emit, u32, Shift, Width, Place, Count) -> ())]
 pub(super) fn shift(e: &mut Emit, eip: u32, op: Shift, width: Width, dst: Place, count: Count) {
     let a = e.read(width, dst, eip);
@@ -234,9 +206,6 @@ pub(super) fn shift(e: &mut Emit, eip: u32, op: Shift, width: Width, dst: Place,
 
 /// # 契約
 /// - 後: SHLD・SHRD の作用を書く @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-/// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Emit, u32, bool, Width, Place, RegRef, Count) -> ())]
 pub(super) fn double_shift(e: &mut Emit, eip: u32, left: bool, width: Width, dst: Place, src: RegRef, count: Count) {
     let a = e.read(width, dst, eip);
@@ -254,9 +223,6 @@ pub(super) fn double_shift(e: &mut Emit, eip: u32, left: bool, width: Width, dst
 
 /// # 契約
 /// - 後: BSF・BSR の作用を書く: 見つかったときだけ `dst` を書き、ZF を入れる @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-/// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Emit, u32, bool, Width, RegRef, Place) -> ())]
 pub(super) fn bit_scan(e: &mut Emit, eip: u32, reverse: bool, width: Width, dst: RegRef, src: Place) {
     let value = e.read(width, src, eip);
@@ -272,7 +238,6 @@ pub(super) fn bit_scan(e: &mut Emit, eip: u32, reverse: bool, width: Width, dst:
 
 /// # 契約
 /// - 後: BSWAP の作用を書く: レジスタ `reg` のバイトの順を逆にする @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-/// - 変える: e.code, e.max_temp, e.next_temp, e.shadow
 pub(super) fn bswap(e: &mut Emit, reg: Reg) {
     // バイトの順を逆にする: 各バイトを取り出して置き直す。
     e.old_reg(reg);
@@ -295,9 +260,6 @@ pub(super) fn bswap(e: &mut Emit, reg: Reg) {
 
 /// # 契約
 /// - 後: XADD の作用を書く: 和を `dst` へ、`dst` の元の値を `src` へ書く @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-/// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Emit, u32, Width, Place, RegRef) -> ())]
 pub(super) fn xadd(e: &mut Emit, eip: u32, width: Width, dst: Place, src: RegRef) {
     let a = e.read(width, dst, eip);
@@ -314,9 +276,6 @@ pub(super) fn xadd(e: &mut Emit, eip: u32, width: Width, dst: Place, src: RegRef
 
 /// # 契約
 /// - 後: CMPXCHG の作用を書く: 累算器と `dst` が等しければ `src` を `dst` へ、違えば `dst` を累算器へ書き、比較のフラグを入れる @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-/// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Emit, u32, Width, Place, RegRef) -> ())]
 pub(super) fn cmpxchg(e: &mut Emit, eip: u32, width: Width, dst: Place, src: RegRef) {
     let acc = RegRef::accumulator(width);
@@ -348,9 +307,6 @@ pub(super) fn cmpxchg(e: &mut Emit, eip: u32, width: Width, dst: Place, src: Reg
 
 /// # 契約
 /// - 後: SETcc の作用を書く: 条件が成り立てば 1、でなければ 0 を `dst` へ書く @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-/// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Emit, u32, Cond, Place) -> ())]
 pub(super) fn setcc(e: &mut Emit, eip: u32, cond: Cond, dst: Place) {
     let holds = e.cond(cond);
@@ -360,9 +316,6 @@ pub(super) fn setcc(e: &mut Emit, eip: u32, cond: Cond, dst: Place) {
 
 /// # 契約
 /// - 後: CMOVcc の作用を書く: 相手を読み、条件が成り立つときだけ `dst` へ書く @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-/// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Emit, u32, Cond, Width, RegRef, Place) -> ())]
 pub(super) fn cmov(e: &mut Emit, eip: u32, cond: Cond, width: Width, dst: RegRef, src: Place) {
     let value = e.read(width, src, eip);
@@ -373,9 +326,6 @@ pub(super) fn cmov(e: &mut Emit, eip: u32, cond: Cond, width: Width, dst: RegRef
 
 /// # 契約
 /// - 後: BT・BTS・BTR・BTC の作用を書く: CF に選んだビットを入れ、書き換える形なら書き換えた値を書く。メモリが相手でレジスタのビット番号なら、符号つきの番号が指す語を読む @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-/// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Emit, u32, BitOp, Width, Place, BitIndex) -> ())]
 pub(super) fn bit(e: &mut Emit, eip: u32, op: BitOp, width: Width, base: Place, index: BitIndex) {
     let bits = width.bits();
@@ -445,9 +395,6 @@ enum Target2 {
 
 /// # 契約
 /// - 後: ビット命令の後半を書く: CF を入れ、書き換える形なら `target` へ書く @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-/// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Emit, u32, BitOp, Width, Target2, Local, Local) -> ())]
 fn bit_finish(e: &mut Emit, eip: u32, op: BitOp, width: Width, target: Target2, value: Local, number: Local) {
     e.konst(1);

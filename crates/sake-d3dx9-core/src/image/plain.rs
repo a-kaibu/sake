@@ -50,8 +50,6 @@ fn number(word: &[u8]) -> Option<u32> {
 /// # 契約
 /// - 拒む: 見出しの数が読めない、幅か高さが 0、最大の値が 255 を超える、画素が足りなければ `None`
 /// - 後: X8R8G8B8 @test(sake::guests d3dximage::the_default_host_matches_windows) @test(ppm_stops_only_between_pixels)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub(super) fn ppm(data: &[u8]) -> Option<Info> {
     let mut words = Words { rest: data };
     let text = words.next()? == b"P3";
@@ -101,8 +99,6 @@ fn pair(text: &[u8]) -> Option<(u32, u32)> {
 /// # 契約
 /// - 拒む: 3 行の見出しが読めないか、画素が足りなければ `None`
 /// - 後: A32B32G32R32F @test(sake::guests d3dximage::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub(super) fn pfm(data: &[u8]) -> Option<Info> {
     let (kind, rest) = line(data)?;
     let channels = match kind {
@@ -157,8 +153,6 @@ fn packed_row(data: &[u8], width: u32) -> Option<&[u8]> {
 /// # 契約
 /// - 拒む: FORMAT の行が無い、大きさの行が読めない、幅か高さが 0、画素が足りなければ `None`
 /// - 後: A32B32G32R32F @test(sake::guests d3dximage::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub(super) fn hdr(data: &[u8]) -> Option<Info> {
     let (_, mut rest) = line(data)?;
     let mut known = false;
@@ -190,8 +184,6 @@ pub(super) fn hdr(data: &[u8]) -> Option<Info> {
 /// # 契約
 /// - 拒む: 色の表の種類・画像の種類・深さ・大きさがおかしいか、色の表が欠けていれば `None`
 /// - 後: 種類と深さで決まる形式 @test(sake::guests d3dximage::the_default_host_matches_windows) @test(tga_needs_only_the_palette)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub(super) fn tga(data: &[u8]) -> Option<Info> {
     let [identifier, mapped, kind, _, _, low, high, entry, _, _, _, _, w0, w1, h0, h1, depth, _] = array(data, 0)?;
     let entries = u16::from_le_bytes([low, high]);

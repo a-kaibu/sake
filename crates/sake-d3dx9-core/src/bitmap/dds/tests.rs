@@ -1,6 +1,6 @@
 //! DDS の段の試験。
 
-use super::{MipFilter, below, level};
+use super::{MipFilter, Place, below, level, place};
 use crate::bitmap::Unread;
 use crate::image::{FileFormat, Info, Resource};
 use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
@@ -49,6 +49,27 @@ proptest! {
         prop_assert_eq!(level(&data, info, mips).map(|_| ()), Err(Unread::Broken));
         let short = data.get(..128).unwrap_or_default();
         prop_assert_eq!(level(short, info, 0).map(|_| ()), Err(Unread::Broken));
+    }
+}
+
+proptest! {
+    #[test]
+    fn faces_follow_each_other(edge in 1u32..6, mips in 1u32..4) {
+        let info = Info { resource: Resource::Cube, ..dds(edge, edge, mips) };
+        let sizes: Vec<usize> = (0..mips).map(|at| below(info, at).map_or(0, |found| usize::try_from(found.width.saturating_mul(found.height)).unwrap_or(0).saturating_mul(4))).collect();
+        let chain: usize = sizes.iter().sum();
+        let data: Vec<u8> = (0u8..=250).cycle().take(chain.saturating_mul(6).saturating_add(128)).collect();
+        for face in 0..6u32 {
+            let mut from = chain.saturating_mul(usize::try_from(face).unwrap_or(0)).saturating_add(128);
+            for (at, size) in (0u32..).zip(&sizes) {
+                let to = from.saturating_add(*size);
+                let read = place(&data, info, Place { face, level: at }).map(|bitmap| bitmap.bytes).ok();
+                prop_assert_eq!(read.as_deref(), data.get(from..to));
+                from = to;
+            }
+        }
+        prop_assert_eq!(place(&data, info, Place { face: 6, level: 0 }).map(|_| ()), Err(Unread::Broken));
+        prop_assert_eq!(place(&data, dds(edge, edge, mips), Place { face: 1, level: 0 }).map(|_| ()), Err(Unread::Broken));
     }
 }
 

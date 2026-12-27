@@ -46,8 +46,6 @@ impl Corner<[f32; 4]> {
     ///
     /// # 契約
     /// - 後: 横と縦の大きさは同次の座標を越えない (D3D8.CLIP.MADE) @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     pub(super) fn held(self) -> Self {
         let [x, y, z, w] = self.place;
         Corner { place: [x.max(-w).min(w), y.max(-w).min(w), z, w], ..self }
@@ -62,8 +60,6 @@ impl Side {
     ///
     /// # 契約
     /// - 後: 内なら 0 以上 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     pub(super) fn beyond(self, [x, y, z, w]: [f32; 4]) -> f32 {
         match self {
             Side::Left => w + x,
@@ -81,8 +77,6 @@ impl Side {
 ///
 /// # 契約
 /// - 後: 差に割合を掛けて足した単精度の値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも
 pub(super) fn along(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
@@ -91,8 +85,6 @@ pub(super) fn along(a: f32, b: f32, t: f32) -> f32 {
 ///
 /// # 契約
 /// - 後: 位置と値の [`along`]。次への辺は `a` のもの @test(sake::guests d3d8scene::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも
 pub(super) fn between(a: &Corner<[f32; 4]>, b: &Corner<[f32; 4]>, t: f32) -> Corner<[f32; 4]> {
     let ([ax, ay, az, aw], [bx, by, bz, bw]) = (a.place, b.place);
     Corner { place: [along(ax, bx, t), along(ay, by, t), along(az, bz, t), along(aw, bw, t)], values: a.values.joined(&b.values, |a, b| along(a, b, t)), edge: a.edge }
@@ -102,8 +94,6 @@ pub(super) fn between(a: &Corner<[f32; 4]>, b: &Corner<[f32; 4]>, t: f32) -> Cor
 ///
 /// # 契約
 /// - 後: 右と下へ半画素だけ動いた位置 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも
 pub(super) fn shifted(Corner { place: [x, y, z, w], values, edge }: Corner<[f32; 4]>, view: &View) -> Corner<[f32; 4]> {
     Corner { place: [x + w / f32::from(view.width), y - w / f32::from(view.height), z, w], values, edge }
 }
@@ -130,8 +120,6 @@ fn cut<C: Copy, B: Fn(&C, &C, f32, bool) -> C>(polygon: &[(C, f32)], between: B)
 ///
 /// # 契約
 /// - 後: 辺の内の部分。印のある頂点と作った頂点の横と縦は、同次の座標の外へ出ない (D3D8.CLIP.MADE) @test(sake::guests d3d8scene::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも
 fn within(corners: [Marked; 3], sides: &[Side]) -> Vec<Corner<[f32; 4]>> {
     let mut polygon = corners.to_vec();
     for side in sides {
@@ -148,8 +136,6 @@ fn within(corners: [Marked; 3], sides: &[Side]) -> Vec<Corner<[f32; 4]>> {
 ///
 /// # 契約
 /// - 後: 初めの多角形のどれかの頂点が外にある面ごとに、最後の頂点から始めて切った多角形。前の面が外の頂点を落としていて切る所が無くても、始まりは一つ戻る (D3D8.CLIP.TURN)。作った頂点の色と反射の色は 8 ビットへ丸める @test(sake::guests d3d8light::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも
 fn within_bounds(corners: &[Corner<[f32; 4]>], bounds: &[Side]) -> Vec<Corner<[f32; 4]>> {
     let mut polygon = corners.to_vec();
     for side in bounds {
@@ -170,8 +156,6 @@ fn within_bounds(corners: &[Corner<[f32; 4]>], bounds: &[Side]) -> Vec<Corner<[f
 ///
 /// # 契約
 /// - 後: 手前の面で切った多角形を、残りの面で切った多角形 @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d8light::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも
 pub(super) fn in_bounds(corners: &[Corner<[f32; 4]>; 3], bounds: &[Side]) -> Vec<Corner<[f32; 4]>> {
     let (near, others) = bounds.split_at(bounds.len().min(1));
     within_bounds(&within_bounds(corners, near), others)
@@ -182,8 +166,6 @@ pub(super) fn in_bounds(corners: &[Corner<[f32; 4]>; 3], bounds: &[Side]) -> Vec
 /// # 契約
 /// - 拒む: どの頂点も左右と上下の端の内にあり、切らなければ `None`
 /// - 後: 外に頂点のある辺だけを、[`shifted`] の位置で切った多角形。座標を巻く (`wound`) なら元の頂点も同次の座標の外へ出ない @test(sake::guests d3d8scene::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも
 pub(super) fn in_space(corners: &[Corner<[f32; 4]>; 3], view: &View, wound: bool) -> Option<Vec<Corner<[f32; 4]>>> {
     let sides: Vec<Side> = SIDES.into_iter().filter(|side| corners.iter().any(|corner| side.beyond(corner.place) < 0.0)).collect();
     (!sides.is_empty()).then(|| within(corners.map(|corner| (shifted(corner, view), wound)), &sides))
@@ -193,8 +175,6 @@ pub(super) fn in_space(corners: &[Corner<[f32; 4]>; 3], view: &View, wound: bool
 ///
 /// # 契約
 /// - 後: どの頂点も -0.5 から大きさまでなら真 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも
 pub(super) fn fits(places: &[[f32; 2]; 3], [width, height]: [f32; 2]) -> bool {
     places.iter().all(|[x, y]| (-0.5..=width).contains(x) && (-0.5..=height).contains(y))
 }
@@ -203,8 +183,6 @@ pub(super) fn fits(places: &[[f32; 2]; 3], [width, height]: [f32; 2]) -> bool {
 ///
 /// # 契約
 /// - 後: 外 (負か、大きさを超える) に頂点のある辺だけを、左、右、上、下の順に、画素の端で切った多角形 (D3D8.CLIP.NDC) @test(sake::guests d3d8scene::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも
 pub(super) fn on_screen(corners: &[Corner<[f32; 2]>; 3], view: &View) -> Vec<Corner<[f32; 4]>> {
     let [width, height] = [view.width, view.height].map(f32::from);
     let leaves = |side: Side, [x, y]: [f32; 2]| match side {
