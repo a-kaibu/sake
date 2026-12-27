@@ -728,11 +728,11 @@ fn is_window_visible(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Re
     Ok(Reply::Return(u32::from(super::family::shown(ctx.dll(), hwnd))))
 }
 
-/// ウィンドウは最大化できない (WS_MAXIMIZE を持たない) ので FALSE。
+/// 様式に WS_MAXIMIZE があれば TRUE。
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn is_zoomed(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    ctx.dll().window(hwnd.0).ok_or(unsupported("IsZoomed", User32Case::MissingWindow))?;
-    Ok(Reply::Return(FALSE))
+    let window = ctx.dll().window(hwnd.0).ok_or(unsupported("IsZoomed", User32Case::MissingWindow))?;
+    Ok(Reply::Return(u32::from(window.style & super::frame::WS_MAXIMIZE != 0)))
 }
 
 /// # 契約

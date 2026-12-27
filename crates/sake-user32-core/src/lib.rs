@@ -49,3 +49,4 @@ pub mod typing;
 pub mod tab;
 pub mod tabbing;
 pub mod track;
+pub mod zoomed;

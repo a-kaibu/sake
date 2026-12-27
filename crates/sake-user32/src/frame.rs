@@ -50,6 +50,8 @@ const WS_DLGFRAME: u32 = 0x0040_0000;
 pub(super) const WS_CAPTION: u32 = WS_BORDER | WS_DLGFRAME;
 /// WS_SYSMENU。
 pub(super) const WS_SYSMENU: u32 = 0x0008_0000;
+/// WS_MAXIMIZE。
+pub(super) const WS_MAXIMIZE: u32 = 0x0100_0000;
 /// WS_THICKFRAME。
 pub(super) const WS_THICKFRAME: u32 = 0x0004_0000;
 /// WS_MINIMIZEBOX。

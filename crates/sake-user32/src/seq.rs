@@ -278,6 +278,9 @@ pub enum Check {
     /// NMLVDISPINFO の戻った pszText を、次の [`Step::List`] へ渡す。
     #[save(23)]
     ListText,
+    /// WM_GETMINMAXINFO の答えが、送った既定のままであることを確かめる (最大化の長さと位置を替える手続きは測っていない)。
+    #[save(24)]
+    DefaultMinMax(#[save(1)] Hwnd),
     /// WM_CTLCOLORDLG の答えのブラシで、ウィンドウのクライアントの全体を DC `dc` に塗る (自分のクラスのダイアログの WM_ERASEBKGND)。
     #[save(13)]
     Fill {
@@ -507,6 +510,14 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
             let text = first.and_then(super::inherited::listview::answered).ok_or(unsupported(API, User32Case::NonDefaultAnswer))?;
             if let Some(Step::List { answer, .. }) = sequence.steps.front_mut() {
                 *answer = text;
+            }
+        }
+        Check::DefaultMinMax(hwnd) => {
+            let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
+            let era = crate::frame::era(API, ctx.core())?;
+            let sent = crate::frame::min_max(ctx.dll().desktop.screen(), crate::frame::window_insets(API, era, window)?);
+            if first != Some(sent.as_slice()) {
+                return Err(unsupported(API, User32Case::MaximizeSizeChanged));
             }
         }
         Check::FramePainted(hwnd) => {
@@ -762,7 +773,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
 fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId, send: Send) -> Result<Reply, End> {
     match send.check {
         Check::Nothing | Check::Succeed | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported | Check::Opens | Check::Equals(_) | Check::Answer | Check::ListText | Check::Icon { .. } | Check::MenuInit(_) => {}
-        Check::Requested(_) | Check::Batched(_) | Check::BatchCalc(_) | Check::Track(_) | Check::CalcSize(_) | Check::Resize(_) | Check::Reply(_) | Check::Notify | Check::Control { .. } | Check::Colored { .. } | Check::Fill { .. } | Check::Measured(_) => {
+        Check::Requested(_) | Check::Batched(_) | Check::BatchCalc(_) | Check::Track(_) | Check::DefaultMinMax(_) | Check::CalcSize(_) | Check::Resize(_) | Check::Reply(_) | Check::Notify | Check::Control { .. } | Check::Colored { .. } | Check::Fill { .. } | Check::Measured(_) => {
             return Err(state("自分のウィンドウだけに送る段の宛先が別のスレッドのウィンドウ"));
         }
     }
