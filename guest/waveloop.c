@@ -191,7 +191,7 @@ void entry(void) {
     scene("pair.begin", 2, SPLIT, SPLIT_LOOPS, 2000, 0);
     scene("pair.endloops", 2, SPLIT, END_LOOPS, 2000, 0);
     scene("four.middle", 4, MIDDLE, MIDDLE_LOOPS, 2000, 0);
-    scene("endless", 2, PAIR, ENDLESS, 900, 0);
+    scene("endless", 2, PAIR, ENDLESS, 950, 0); /* 位置が区画の境に当たらない時刻に読む */
     scene("break.one", 2, PAIR, LONG, 1500, 250);
     scene("break.pair", 3, SPLIT, LONG, 1500, 250);
     scene("break.early", 3, MIDDLE, LONG, 1000, 50);
