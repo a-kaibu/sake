@@ -14,6 +14,7 @@ use std::rc::Rc;
 use sake_image::{Container, Entry, Found, Kind, Meta, Miss, Place, Value};
 
 use super::Windowscodecs;
+pub(super) use sake_windowscodecs_core::metadata::state::{Asked, MetaReader, Source};
 use sake::win::step::Guest;
 use sake_windowscodecs_core::metadata::calls;
 use super::cases::WindowscodecsCase;
@@ -65,41 +66,6 @@ pub static IWICMETADATAQUERYREADER: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetEnumerator", get_enumerator)),
     ],
 };
-
-/// 塊の並びの出どころ。
-#[derive(Clone, Debug, Save)]
-pub(super) struct Source {
-    /// デコーダーか、その絵のポインタ。参照を一つ持つ。
-    pub(super) owner: u32,
-    /// 絵の番目。ファイルの全体なら `None`。
-    pub(super) picture: Option<u32>,
-    /// 塊の並び。
-    pub(super) meta: Rc<Meta>,
-    /// 並びの全体か、その中の塊。
-    pub(super) place: Place,
-}
-
-/// メタデータの読み手。
-#[derive(Clone, Debug, Save)]
-pub(crate) struct MetaReader {
-    /// 出どころ。
-    pub(super) source: Source,
-    /// 居場所。全体なら空。
-    path: Vec<u16>,
-}
-
-/// 一つの塊の並びから、これまでに読んだところ。
-#[derive(Clone, Debug, Save)]
-pub(super) struct Asked {
-    /// 塊の並び。
-    meta: Rc<Meta>,
-    /// 中を開いた塊。
-    pub(super) opened: BTreeSet<Place>,
-    /// 初めから読んだ塊の数。
-    pub(super) reached: usize,
-    /// 塊を探して、流れを読み進めたか。
-    sought: bool,
-}
 
 /// 一つの問い合わせの間にしたこと。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
