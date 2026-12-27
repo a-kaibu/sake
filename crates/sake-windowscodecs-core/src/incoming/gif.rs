@@ -99,10 +99,7 @@ impl Held {
     /// - 後: 使い終えた所より後で、窓の中か窓の終わり @test(sake_windowscodecs_core::incoming::gif::animation::tests::the_order_matches_windows)
     #[must_use]
     pub fn reaches(&self, at: u64) -> bool {
-        let end = match u64::try_from(self.window.len()) {
-            Ok(len) => self.from.saturating_add(len),
-            Err(core::num::TryFromIntError { .. }) => u64::MAX,
-        };
+        let end = self.from.saturating_add(wide(self.window.len()));
         self.used <= at && self.from <= at && at <= end
     }
 }
@@ -314,6 +311,17 @@ const fn failed(result: u32) -> bool {
 /// - 後: 旗が無ければ 0、あれば 2 の (下 3 ビット + 1) 乗の色の 3 バイトずつ @test(sake_windowscodecs_core::incoming::gif::tests::the_palette_size_follows_the_flags)
 const fn palette(flags: u8) -> u32 {
     if flags & 0x80 == 0 { 0 } else { 6_u32 << (flags & 7) }
+}
+
+/// 長さを位置の長さにする。
+///
+/// # 契約
+/// - 後: 同じ値 @test(sake_windowscodecs_core::incoming::gif::animation::tests::the_order_matches_windows)
+fn wide(len: usize) -> u64 {
+    match u64::try_from(len) {
+        Ok(len) => len,
+        Err(core::num::TryFromIntError { .. }) => u64::MAX,
+    }
 }
 
 /// 位置 `from` から始まる窓 `window` の、位置の範囲 `range`。

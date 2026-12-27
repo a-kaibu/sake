@@ -203,7 +203,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, result
     let mut copying = ctx.dll_mut().copies.remove(&ticket).ok_or(state("画素を写す途中"))?;
     let answer = answered(ctx, copying.waiting, result, contents)?;
     if copying.goal.is_some() {
-        return gif::sought(ctx, ticket, copying, &answer);
+        return gif::returned(ctx, ticket, copying, &answer);
     }
     if let Some(lines) = copying.lines.take() {
         return bmp::returned(ctx, ticket, copying, lines, &answer);

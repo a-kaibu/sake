@@ -14,7 +14,7 @@ use sake::win::state;
 use sake_image::File;
 use sake_windowscodecs_core::grid::lines;
 use sake_windowscodecs_core::incoming::Answer;
-use sake_windowscodecs_core::incoming::gif::animation::{Animation, Rows, Step};
+use sake_windowscodecs_core::incoming::gif::animation::{Animation, Rows, Step, Target};
 
 use super::Waiting;
 use super::copy::{Copying, Goal, asked, placed, ticketed};
@@ -89,17 +89,6 @@ fn looked(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, goal: Goal, out: Va) 
     }
 }
 
-/// 調べている間の、流れの方法の答え `answer` の後。
-///
-/// # 契約
-/// - 拒む: 呼び順を測っていない答えは `UnmeasuredFile`
-/// - 後: 次の呼び出しか、結果 @test(sake::guests wicstreamgif::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 流れを呼んだ後で断る
-pub(super) fn sought(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, copying: Copying, answer: &Answer) -> Result<Reply, Halt> {
-    let step = animation_of(ctx, copying.this)?.answered(answer);
-    pursued(ctx, ticket, copying, step)
-}
-
 /// 調べ終えた答えを書く。知った絵はデコーダーのファイルへ足す。
 ///
 /// # 契約
@@ -140,11 +129,11 @@ pub(super) fn started(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, copying
     let number = frame::framed(ctx, API, copying.this)?.1;
     let below = lines(copying.rect());
     let decoder = copying.this;
-    let step = animation_of(ctx, decoder)?.copy(number, Rows { top: below.start, bottom: below.end }, height);
+    let step = animation_of(ctx, decoder)?.copy(Target { index: number, height }, Rows { top: below.start, bottom: below.end });
     pursued(ctx, ticket, copying, step)
 }
 
-/// 流れの方法の答え `answer` の後。
+/// 流れの方法の答え `answer` の後。画素を写す間と、絵を調べる間で同じ。
 ///
 /// # 契約
 /// - 拒む: 呼び順を測っていない答えは `UnmeasuredFile`

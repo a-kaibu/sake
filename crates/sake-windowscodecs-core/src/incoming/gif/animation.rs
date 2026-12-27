@@ -8,7 +8,7 @@ use sake_save::Save;
 
 use super::super::{Answer, Ask};
 use super::pixels::{Blocks, Start, Step as Pulled};
-use super::{Found, Held, Step as Walked, Walk};
+use super::{Found, Held, Step as Walked, Walk, wide};
 
 #[cfg(test)]
 mod tests;
@@ -22,6 +22,15 @@ pub struct Rows {
     /// 下の端の次の行。
     #[save(2)]
     pub bottom: u32,
+}
+
+/// 写す絵。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Target {
+    /// 絵の番号。
+    pub index: u32,
+    /// 絵の高さ。
+    pub height: u32,
 }
 
 /// 次にすること。
@@ -103,17 +112,6 @@ pub struct Animation {
     /// 塊をたどる途中。
     #[save(12, absent = None)]
     walking: Option<Walking>,
-}
-
-/// 長さを位置の長さにする。
-///
-/// # 契約
-/// - 後: 同じ値 @test(sake_windowscodecs_core::incoming::gif::animation::tests::the_order_matches_windows)
-fn wide(len: usize) -> u64 {
-    match u64::try_from(len) {
-        Ok(len) => len,
-        Err(core::num::TryFromIntError { .. }) => u64::MAX,
-    }
 }
 
 /// 絵の番号にする。
@@ -291,12 +289,13 @@ impl Animation {
         }
     }
 
-    /// `index` 番の、高さ `height` の絵の行 `rows` の写しを始める。
+    /// `target` の絵の行 `rows` の写しを始める。
     ///
     /// # 契約
     /// - 拒む: 知らない番号と、窓に収まらない絵の下の端まででない写しは `Unmeasured` @test(sake_windowscodecs_core::incoming::gif::animation::tests::partial_copies_of_a_large_picture_stop)
     /// - 後: 読み直さない写しは `Ready`、ほかは流れの呼び出し @test(sake_windowscodecs_core::incoming::gif::animation::tests::the_order_matches_windows)
-    pub fn copy(&mut self, index: u32, rows: Rows, height: u32) -> Step {
+    pub fn copy(&mut self, target: Target, rows: Rows) -> Step {
+        let Target { index, height } = target;
         self.rows = rows;
         let whole = rows.bottom >= height;
         let cached = self.target == index;
@@ -317,7 +316,7 @@ impl Animation {
             Blocks::new(Start { data, from: data, window: Vec::new(), position: u64::MAX })
         };
         let immediate = matches!(step, Pulled::Done(_));
-        if !whole && !immediate && !(cached && self.small) {
+        if !(whole || immediate || cached && self.small) {
             return Step::Unmeasured;
         }
         self.small = immediate || (cached && self.small);

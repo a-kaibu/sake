@@ -3,7 +3,8 @@ use proptest::prelude::*;
 use super::super::super::fake::Fake;
 use super::super::tests::{PALETTE, application, comment, control, file, image};
 use super::super::{Found, Step as Walked, Walk};
-use super::{Animation, Rows, Step};
+use super::{Animation, Rows, Step, Target};
+use crate::incoming::gif::Held;
 
 /// 流れを `fake` に読ませて、作成の呼び順をたどる。
 fn created(fake: &mut Fake<'_>) -> Found {
@@ -58,7 +59,7 @@ fn the_order_matches_windows() {
                 "g" | "m" => animation.seek(index),
                 _ => {
                     let height = sizes[usize::try_from(index).unwrap()].1;
-                    animation.copy(index, Rows { top: 0, bottom: height }, height)
+                    animation.copy(Target { index, height }, Rows { top: 0, bottom: height })
                 }
             };
             let (trace, end) = answered(&mut fake, &mut animation, step);
@@ -82,7 +83,7 @@ fn the_first_picture_makes_a_file() {
     let two = file((5, 4), &PALETTE, &[control(), image(5, 4, 0, &PALETTE), image(5, 4, 0, &[])]);
     let mut fake = Fake::new(&two);
     let mut animation = Animation::new(created(&mut fake));
-    let step = animation.copy(0, Rows { top: 0, bottom: 4 }, 4);
+    let step = animation.copy(Target { index: 0, height: 4 }, Rows { top: 0, bottom: 4 });
     let (_, Step::Ready(made)) = answered(&mut fake, &mut animation, step) else { panic!("写せない") };
     assert_eq!(made, file((5, 4), &PALETTE, &[control(), image(5, 4, 0, &PALETTE)]));
     let step = animation.count();
@@ -98,10 +99,10 @@ fn partial_copies_of_a_large_picture_stop() {
     let large = file((100, 200), &PALETTE, &[image(100, 200, 0, &[])]);
     let mut fake = Fake::new(&large);
     let mut animation = Animation::new(created(&mut fake));
-    assert_eq!(animation.copy(0, Rows { top: 0, bottom: 1 }, 200), Step::Unmeasured);
-    let step = animation.copy(0, Rows { top: 100, bottom: 200 }, 200);
+    assert_eq!(animation.copy(Target { index: 0, height: 200 }, Rows { top: 0, bottom: 1 }), Step::Unmeasured);
+    let step = animation.copy(Target { index: 0, height: 200 }, Rows { top: 100, bottom: 200 });
     assert!(matches!(answered(&mut fake, &mut animation, step).1, Step::Ready(_)));
-    assert_eq!(animation.copy(0, Rows { top: 0, bottom: 1 }, 200), Step::Unmeasured);
+    assert_eq!(animation.copy(Target { index: 0, height: 200 }, Rows { top: 0, bottom: 1 }), Step::Unmeasured);
     assert_eq!(animation.answered(&crate::incoming::Answer::default()), Step::Unmeasured);
 }
 
@@ -119,7 +120,7 @@ proptest! {
                 1 => animation.seek(index),
                 _ if index < animation.frames() => {
                     let height = sizes[usize::try_from(index).unwrap()].1;
-                    animation.copy(index, Rows { top: 0, bottom: height }, height)
+                    animation.copy(Target { index, height }, Rows { top: 0, bottom: height })
                 }
                 _ => continue,
             };
@@ -133,5 +134,29 @@ proptest! {
             }
             prop_assert!(animation.frames() <= 3);
         }
+    }
+
+    /// 窓の続きから読めるのは、使い終えた所より後で、窓の中か終わりの位置だけ。
+    #[test]
+    fn the_window_reaches_only_unread_bytes(from in 0_u64..100, len in 0_usize..100, used in 0_u64..300, at in 0_u64..300) {
+        let held = Held { from, window: vec![0; len], position: 0, used };
+        let end = from.saturating_add(u64::try_from(len).unwrap());
+        prop_assert_eq!(held.reaches(at), used <= at && from <= at && at <= end);
+    }
+
+    /// 画素の無いファイルは、読める GIF で、知っている数の絵を持つ。
+    #[test]
+    fn the_outline_holds_every_known_picture(walked in 0_u32..3) {
+        let (data, _) = named("three");
+        let mut fake = Fake::new(&data);
+        let mut animation = Animation::new(created(&mut fake));
+        let step = animation.seek(walked);
+        answered(&mut fake, &mut animation, step);
+        let outline = animation.outline();
+        let mut again = Fake::new(&outline);
+        let mut read = Animation::new(created(&mut again));
+        let step = read.count();
+        answered(&mut again, &mut read, step);
+        prop_assert_eq!(read.frames(), animation.frames());
     }
 }

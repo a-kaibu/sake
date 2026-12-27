@@ -6,7 +6,7 @@
 use sake_save::Save;
 
 use super::super::{Answer, Ask};
-use super::{Held, WINDOW};
+use super::{Held, WINDOW, wide};
 
 #[cfg(test)]
 mod tests;
@@ -57,17 +57,6 @@ pub struct Blocks {
     /// 長さを読んで、中身を `next` から読み足している小塊の長さ。
     #[save(7)]
     pending: Option<u8>,
-}
-
-/// `len` を位置の長さにする。
-///
-/// # 契約
-/// - 後: 同じ値 @test(sake_windowscodecs_core::incoming::gif::pixels::tests::the_order_matches_windows)
-fn wide(len: usize) -> u64 {
-    match u64::try_from(len) {
-        Ok(len) => len,
-        Err(core::num::TryFromIntError { .. }) => u64::MAX,
-    }
 }
 
 /// 読み始める所。
