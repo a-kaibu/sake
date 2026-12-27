@@ -15069,3 +15069,9 @@ about = "wininet の HttpSendRequest のリダイレクト: 方法・ヘッダ�
 golden = true
 codepage = 1252
 exit = 42
+
+[[guest]]
+name = "gdipnt"
+about = "反転や回転の変換の下で切り出し指定をして描く"
+golden = true
+codepage = 1252
