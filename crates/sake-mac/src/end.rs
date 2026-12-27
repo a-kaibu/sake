@@ -2,51 +2,10 @@
 
 use sake_core::end::Broken;
 use sake_core::host::StorageError;
+pub use sake_mac_core::signal::Signal;
 use sake_macho::Refusal;
 use sake_num::{Absent, OrAbsent as _};
 use sake_process::abort::Abort;
-
-/// プロセスを終わらせるシグナル。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Signal {
-    /// 不正な命令 (SIGILL)。
-    IllegalInstruction,
-    /// ブレークポイントか単一ステップ (SIGTRAP)。
-    Trap,
-    /// プロセスが自分を終わらせた (SIGABRT)。
-    Abort,
-    /// 計算の例外 (SIGFPE)。
-    FloatingPoint,
-    /// 始められなかった (SIGKILL)。
-    Kill,
-    /// 番地はあるが、許されていない (SIGBUS)。
-    Bus,
-    /// 何も無い番地か、許されない命令 (SIGSEGV)。
-    Segmentation,
-    /// 読み手の閉じた出力へ書いた (SIGPIPE)。動作を替える呼び出し (sigaction など) は扱わずに止めるので、既定の「終わる」になる。
-    Pipe,
-}
-
-impl Signal {
-    /// macOS での番号。
-    ///
-    /// # 契約
-    /// - 後: 番号 @test(every_file_ends_as_on_macos)
-    #[must_use]
-    #[flux_rs::spec(fn(Self) -> u8{v: 0 < v && v < 32})]
-    pub const fn number(self) -> u8 {
-        match self {
-            Signal::IllegalInstruction => 4,
-            Signal::Trap => 5,
-            Signal::Abort => 6,
-            Signal::FloatingPoint => 8,
-            Signal::Kill => 9,
-            Signal::Bus => 10,
-            Signal::Pipe => 13,
-            Signal::Segmentation => 11,
-        }
-    }
-}
 
 /// 答えを本物で確かめていない、システムコールの使い方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -59,7 +18,7 @@ pub enum Case {
     Flags,
     /// 知らない命令 (fcntl)。
     Command,
-    /// 自分へ SIGABRT を送る他の kill。
+    /// 自分でないプロセスへの kill と、止めるシグナル。
     Signal,
     /// 引数で番号を渡す形 (syscall) の、レジスタに入らない六つめの引数。
     SixthArgument,

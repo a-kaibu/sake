@@ -146,6 +146,14 @@ pub(super) fn abort(code: &mut Vec<u8>) {
     code.extend_from_slice(&[0xB8, 37, 0, 0, 2, 0x0F, 0x05, 0x0F, 0x0B]);
 }
 
+/// `raise(signal)`: `kill(getpid(), signal)`。
+#[flux_rs::spec(fn(&mut Vec<u8>))]
+pub(super) fn raise(code: &mut Vec<u8>) {
+    // mov esi, edi ; mov eax, getpid ; syscall ; mov edi, eax ; mov edx, 1 (POSIX の kill)
+    code.extend_from_slice(&[0x89, 0xFE, 0xB8, 20, 0, 0, 2, 0x0F, 0x05, 0x89, 0xC7, 0xBA, 1, 0, 0, 0]);
+    wrapper(code, 37);
+}
+
 /// 三つめの引数 (長さ) が四つめの引数 (行き先の大きさ) を超えなければ `target` へ、超えれば `abort` へ飛ぶ。
 #[flux_rs::spec(fn(&mut Vec<u8>, usize, usize))]
 pub(super) fn checked(code: &mut Vec<u8>, target: usize, abort: usize) {

@@ -6,7 +6,6 @@ pub mod clear;
 pub mod copy;
 pub mod cursor;
 pub mod declared;
-pub mod depth;
 pub mod device;
 pub mod feed;
 pub mod draw;
