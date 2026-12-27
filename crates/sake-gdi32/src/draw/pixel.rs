@@ -7,6 +7,7 @@ use sake::win::args::{Color, Coord, Hdc};
 use crate::colorref::ColorRef;
 use crate::cases::Gdi32Case;
 use super::*;
+use sake_gdi32_core::transfer::{Grid, Move, cells, sized_area, slot_of};
 use crate::mapping::{Lay, bits};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
@@ -36,7 +37,7 @@ pub fn draw_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, (x, y
     if matches!(&target.pixels, Pixels::Device { format: Format::Mono, .. }) {
         return Err(unsupported(api, Gdi32Case::MixedMonoAndColorBlt));
     }
-    blit(ctx, api, &target, area, (&source, Mix::Same, (area.left.wrapping_neg(), area.top.wrapping_neg())), (SRCCOPY, &Pattern::Solid(0)))
+    blit(ctx, api, &target, area, (&source, Mix::Same, Move { to: Point { x: area.left, y: area.top }, from: Point { x: 0, y: 0 } }.shift()), (SRCCOPY, &Pattern::Solid(0)))
 }
 
 /// 転送元と転送先の面の、白黒と色の組。
@@ -126,8 +127,8 @@ pub(crate) fn copy_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32
         return Err(unsupported(api, Gdi32Case::MixedMonoAndColorBlt));
     }
     let Area { right: width, bottom: height, .. } = source.layout().bounds();
-    let area = Area { left: x, top: y, right: x.saturating_add(width), bottom: y.saturating_add(height) };
-    blit(ctx, api, &target, area, (&source, Mix::Same, (x.saturating_neg(), y.saturating_neg())), (SRCCOPY, &Pattern::Solid(0)))
+    let area = sized_area(Point { x, y }, Size { width, height }).ok_or(state("矩形"))?;
+    blit(ctx, api, &target, area, (&source, Mix::Same, Move { to: Point { x, y }, from: Point { x: 0, y: 0 } }.shift()), (SRCCOPY, &Pattern::Solid(0)))
 }
 
 /// 転送元の矩形 `from` の画素を、行の順に転送先の形式の生の値にする。
@@ -138,22 +139,21 @@ pub(super) fn source_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, sourc
     let (left, right) = (coord(from.left)?, coord(from.right)?);
     let mut conversion = Conversion::new(api, source, dest, placing);
     let mut row = Vec::new();
-    let count = sake::guest::host_len(right.saturating_sub(left)).saturating_mul(sake::guest::host_len(coord(from.bottom)?.saturating_sub(coord(from.top)?)));
+    let count = usize::try_from(cells(from)).map_err(|_| state("面の外の画素"))?;
     let mut pixels = Vec::with_capacity(count);
     if let Pixels::Device { bitmap, layout, .. } = source {
         // 装置のビットマップは画素の色の並びなので、帯のバイトにせずに直に読む。
         let Some(Bitmap::Device(device)) = ctx.dll().bitmap(*bitmap) else { return Err(state("装置のビットマップが無い")) };
         let width = sake::guest::host_len(layout.width());
         for y in coord(from.top)?..coord(from.bottom)? {
-            let start = sake::guest::host_len(y).saturating_mul(width);
-            let cells = start.saturating_add(sake::guest::host_len(left))..start.saturating_add(sake::guest::host_len(right));
+            let run = Grid(width).cells(sake::guest::host_len(y), sake::guest::host_len(left)..sake::guest::host_len(right));
             let outside = || state("装置のビットマップの外の帯");
             if conversion.keeps(mix) {
-                device.raws(cells, &mut pixels).ok_or(outside())?;
+                device.raws(run, &mut pixels).ok_or(outside())?;
                 continue;
             }
             row.clear();
-            device.raws(cells, &mut row).ok_or(outside())?;
+            device.raws(run, &mut row).ok_or(outside())?;
             conversion.mixed(mix, &row, &mut pixels)?;
         }
         return Ok(pixels);
@@ -232,8 +232,7 @@ impl<'a> Conversion<'a> {
             return Ok(());
         }
         for raw in raws {
-            let [a, b, c, d] = raw.to_le_bytes();
-            let slot = self.seen.get_mut(usize::from(a ^ b ^ c ^ d)).ok_or(state("覚えた画素の場所"))?;
+            let slot = self.seen.get_mut(slot_of(*raw)).ok_or(state("覚えた画素の場所"))?;
             let kept = slot.absent(Absent::Unset, (!*raw, 0));
             let (_, value) = if kept.0 == *raw { kept } else { convert(self.api, *raw, self.from, self.to, (self.outside, self.placing))? };
             *slot = Some((*raw, value));
