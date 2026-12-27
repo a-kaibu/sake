@@ -5460,6 +5460,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "statuspaint"
+about = "コモンコントロール版 5.82 の msctls_statusbar32 の描画を問うゲスト (`guest/statuspaint.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "statuspaint6"
+about = "コモンコントロール版 6 の msctls_statusbar32 の描画を問うゲスト (`guest/statuspaint6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "toolbarpaint"
 about = "コモンコントロール版 5.82 の ToolbarWindow32 の描画を問うゲスト (`guest/toolbarpaint.c`)。"
 golden = true
@@ -8429,6 +8441,12 @@ safeseh = false
 [[guest]]
 name = "d3dxfont"
 about = "D3DX 9 (d3dx9_35.dll) の ID3DXFont が装置とテクスチャに呼ぶ方法のゲスト (`guest/d3dxfont.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dxdraw"
+about = "D3DX 9 (d3dx9_35.dll) の ID3DXFont の DrawTextA・DrawTextW のゲスト (`guest/d3dxdraw.c`)。"
 golden = true
 safeseh = false
 
@@ -14612,6 +14630,12 @@ compat = true
 [[guest]]
 name = "gl2loop"
 about = "GLSL の繰り返しを確かめるゲスト (`guest/gl2loop.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2glsl"
+about = "GLSL のどの書き方がコンパイルできるかを確かめるゲスト (`guest/gl2glsl.c`)。"
 golden = true
 compat = true
 

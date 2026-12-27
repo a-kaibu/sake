@@ -1,10 +1,20 @@
 //! COM の面と、物の種類。
 
-use super::*;
+use sake_image::{Container, Palette};
+use sake_save::Save;
+
+use crate::bitmap::{Bitmap, Lock};
+use crate::converting::Converter;
+use crate::decoder::state::Decoding;
+use crate::foreign::{self, Direct, Lazy, Scaled};
+use crate::holds::Kind;
+use crate::metadata::state::{Listing, MetaReader};
+use crate::scaling::State;
+use crate::turning::{Clipper, Turning};
 
 /// WIC の物のポインタの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-pub(crate) enum Face {
+pub enum Face {
     /// IWICImagingFactory。
     Factory,
     /// IWICImagingFactory2。
@@ -45,7 +55,7 @@ pub(crate) enum Face {
 
 /// WIC の物の種類と状態。
 #[derive(Debug, Save)]
-pub(crate) enum Object {
+pub enum Object {
     /// 工場。
     Factory,
     /// パレット。
@@ -77,13 +87,13 @@ pub(crate) enum Object {
     /// ゲストの作った源の上の向きの変換。
     GuestTurner(foreign::Turner),
     /// ゲストの作った源の上の大きさの変換。
-    GuestScaler(foreign::scale::Scaled),
+    GuestScaler(Scaled),
     /// ゲストの作った源の上の、まだ写していないビットマップ。
-    GuestBitmap(foreign::lazy::Lazy),
+    GuestBitmap(Lazy),
     /// ゲストの作った源の、向きを変えた写しの上の向きの変換。
-    GuestDirect(foreign::direct::Direct),
+    GuestDirect(Direct),
     /// ゲストの作った源の写しのインターフェイスに任せた大きさの変換。
-    GuestDirectScaler(foreign::direct::Direct),
+    GuestDirectScaler(Direct),
 }
 
 impl Object {
@@ -91,7 +101,8 @@ impl Object {
     ///
     /// # 契約
     /// - 後: 物の種類ごとの面 @kani(wic_faces_answer_themselves)
-    pub(crate) const fn face(&self) -> Face {
+    #[must_use]
+    pub const fn face(&self) -> Face {
         match self {
             Object::Factory => Face::Factory,
             Object::Palette(_) => Face::Palette,
@@ -113,7 +124,8 @@ impl Object {
     ///
     /// # 契約
     /// - 後: ビットマップ、切り抜きと JPEG でない絵の他は `Filter` (絵の源でない物は源にならない) @test(sake::guests wicscaler::the_default_host_matches_windows)
-    pub(crate) fn kind(&self) -> Kind {
+    #[must_use]
+    pub fn kind(&self) -> Kind {
         match self {
             Object::Bitmap(_) | Object::GuestBitmap(_) => Kind::Bitmap,
             Object::Clipper(_) => Kind::Clipper,
@@ -132,9 +144,10 @@ impl Object {
     ///
     /// # 契約
     /// - 後: 物を消すときに減らすポインタ @test(sake::guests wicedge::the_default_host_matches_windows)
-    pub(super) fn holds(&self) -> Vec<u32> {
+    #[must_use]
+    pub fn holds(&self) -> Vec<u32> {
         match self {
-            // ゲストの作った源への参照は、Release がゲストを呼んで返す ([`release`])。
+            // ゲストの作った源への参照は、Release がゲストを呼んで返す (DLL の Release)。
             Object::Factory | Object::Palette(_) | Object::Stream(_) | Object::Decoder(_) | Object::Info(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => Vec::new(),
             Object::Bitmap(bitmap) => bitmap.holds(),
             Object::Lock(lock) => vec![lock.bitmap()],
@@ -144,6 +157,22 @@ impl Object {
             Object::Scaler(State::Ready(scaling)) => scaling.holds(),
             Object::Reader(reader) => vec![reader.source.owner],
             Object::Names(listing) => if listing.copied { Vec::new() } else { vec![listing.source.owner] },
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    use super::{Face, Object};
+
+    proptest! {
+        #[test]
+        fn an_object_shows_the_face_of_its_kind(iid in any::<[u8; 16]>(), number in any::<u32>()) {
+            prop_assert_eq!(Object::Info(iid).face(), Face::Info);
+            prop_assert_eq!(Object::Stream(number).face(), Face::Stream);
+            prop_assert_eq!(Object::Factory.face(), Face::Factory);
         }
     }
 }

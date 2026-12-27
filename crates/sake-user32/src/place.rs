@@ -650,7 +650,7 @@ pub(crate) const fn quiet_show_case(style: u32, menu: bool, empty: bool, alone: 
 fn show_quiet(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, given: [i32; 4]) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";
     let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    let alone = ctx.dll().windows.keys().all(|other| *other == handle || !super::family::shown(ctx.dll(), *other));
+    let alone = ctx.dll().windows.keys().all(|other| *other == handle || !ctx.dll().windows.shown(*other));
     quiet_show_case(window.style, ctx.dll().bars.has(handle), window.window.size() == (0, 0), alone).map_err(|case| unsupported(API, case))?;
     let visible = window.visible();
     let mut steps = vec![positioning(handle, HWND_TOP, given, SHOW_QUIET)];
@@ -672,7 +672,7 @@ fn is_window_visible(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Re
         return Ok(Reply::Return(FALSE));
     }
     ctx.dll().window(hwnd.0).ok_or(unsupported("IsWindowVisible", User32Case::MissingWindow))?;
-    Ok(Reply::Return(u32::from(super::family::shown(ctx.dll(), hwnd))))
+    Ok(Reply::Return(u32::from(ctx.dll().windows.shown(hwnd))))
 }
 
 /// 様式に WS_MAXIMIZE があれば TRUE。

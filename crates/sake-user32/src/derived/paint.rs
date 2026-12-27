@@ -296,7 +296,7 @@ fn write_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32, area: Region)
 /// - 後: 見えていれば更新の領域がクライアントの全体で、消去の求めは変えない @test(sake::wizard wizpaint_matches_japanese_windows)
 pub(super) fn focus_moved(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
-    if super::super::family::shown(ctx.dll(), hwnd) {
+    if ctx.dll().windows.shown(hwnd) {
         ctx.dll_mut().paints.get_mut(hwnd).ok_or(state("フォーカスの移ったボタンが無い"))?.update.replace(whole);
     }
     Ok(())

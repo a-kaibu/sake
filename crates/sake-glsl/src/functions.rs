@@ -71,8 +71,7 @@ impl Parser {
     fn assignable(&self, value: &Expr) -> bool {
         match &value.node {
             Node::Name(text) => {
-                let constant = self.locals.iter().any(|local| local.constant && *text == local.text);
-                !constant && ["l", "o.", "o_color"].iter().any(|writable| text.starts_with(writable))
+                !self.constant(text) && ["l", "g_", "o.", "o_color"].iter().any(|writable| text.starts_with(writable))
             }
             Node::Pick(whole, letters) => {
                 let twice = letters.chars().enumerate().any(|(at, one)| letters.chars().skip(at.saturating_add(1)).any(|other| other == one));

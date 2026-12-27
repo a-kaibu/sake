@@ -20,6 +20,10 @@ pub(crate) enum Storage {
     Attribute,
     /// `varying`
     Varying,
+    /// 修飾子の無い大域の変数。
+    Private,
+    /// `const`
+    Constant,
 }
 
 /// 変数。
@@ -34,6 +38,8 @@ pub(crate) struct Variable {
 pub(crate) struct Global {
     pub(crate) storage: Storage,
     pub(crate) variable: Variable,
+    /// 修飾子の無い変数と `const` の初めの値 (定数式)。
+    pub(crate) value: Option<Expr>,
 }
 
 /// 式の中身。

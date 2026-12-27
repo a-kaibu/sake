@@ -67,7 +67,7 @@ use self::end::end_dialog;
 use self::owner::Opening;
 mod child;
 pub(super) mod children;
-use super::{Family, Hwnd, Life, Rect, Role, Window};
+use super::{Family, Hwnd, Life, Rect, Role};
 use sake_user32_core::placing::Placing;
 use sake_user32_core::template::{self, Template};
 use sake_geom::{Point, Size};
@@ -301,7 +301,7 @@ pub(crate) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32, shape: Shape) -
     if let Some(class) = ctx.dll_mut().local.classes.get_mut(&atom) {
         class.windows = class.windows.created();
     }
-    let window = Window {
+    let window = sake_user32_core::window::NewWindow {
         atom,
         thread,
         proc_addr,
@@ -309,7 +309,7 @@ pub(crate) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32, shape: Shape) -
         ex_style: shape.ex_style,
         instance,
         window: shape.window,
-        seat: super::seat::Seat::new(shape.client, shape.style & WS_VISIBLE != 0 && !super::family::listed(shape.family)),
+        client: shape.client, visible: shape.style & WS_VISIBLE != 0 && !super::family::listed(shape.family),
         text: shape.text,
         life: Life::Alive,
         family: shape.family,

@@ -126,7 +126,7 @@ pub(super) fn append(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, undo: u32, addr: u
     let wide = title(ctx, &added)?;
     let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("RICHEDIT が無い"))?;
     window.text = Wide::new([window.text.units(), wide.units()].concat());
-    let shown = super::super::family::shown(ctx.dll(), hwnd);
+    let shown = ctx.dll().windows.shown(hwnd);
     let steps = if shown && !added.is_empty() { vec![Step::Effect(Effect::Invalidate(hwnd))] } else { Vec::new() };
     ctx.set_last_error(WinError::INVALID_HANDLE)?;
     let count = u32::try_from(added.len()).map_err(|_| state("足した文字の長さが 32 ビットを超えた"))?;

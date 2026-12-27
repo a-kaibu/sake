@@ -20,8 +20,8 @@ use crate::cases::User32Case;
 pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, effect: Effect) -> Result<(), End> {
     match effect {
         Effect::ShowChild(hwnd) => {
-            user.set_visible(surfaces, hwnd, Reach::Shown).ok_or(state("見せる子が無い"))?;
-            if family::shown(user, hwnd) {
+            user.windows.set_visible(surfaces, hwnd, Reach::Shown).ok_or(state("見せる子が無い"))?;
+            if user.windows.shown(hwnd) {
                 exposure::appeared(user, hwnd)?;
             }
         }
@@ -116,7 +116,7 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
         Effect::Arranged => mouse_move(user, env, 0)?,
         Effect::Invalidate(hwnd) => user.invalidate_family(hwnd).ok_or(state("描き直すウィンドウが無い"))?,
         Effect::Redraw { hwnd, erase } => {
-            let area = user.child_area(hwnd).filter(|area| !area.is_empty());
+            let area = user.windows.child_area(hwnd).filter(|area| !area.is_empty());
             if let (Some(area), Some(paint)) = (area, user.paints.get_mut(hwnd)) {
                 paint.update.replace(Region::rect(area));
                 paint.erase = paint.erase || erase;
