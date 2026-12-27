@@ -143,10 +143,12 @@ void entry(void) {
     INITIAL initial = {HUNDRED, 0, 0};
     TARGET whole, part, places, added, later, unbound;
     void *triple, *arranged, *adding, *constant = NULL, *deferred = NULL, *list = NULL, *bound = (void *)0x11;
-    DWORD many = 0;
+    DWORD many = 0, level = 0;
+    static const DWORD levels[] = {0xB000};
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d3d11compute: start\r\n");
-    open_device();
+    /* 遅延コンテキストを作るので、SINGLETHREADED を付けない WARP の装置を使う。 */
+    line("device", D3D11CreateDevice(NULL, 5, NULL, 0, levels, 1, 7, &device, &level, &context));
     triple = shader("triple", TRIPLE, sizeof TRIPLE);
     arranged = shader("places", PLACES, sizeof PLACES);
     adding = shader("added", ADDED, sizeof ADDED);
