@@ -50,6 +50,9 @@ IMPORT BOOL WINAPI CryptCreateHash(QWORD provider, DWORD algorithm, QWORD key, D
 IMPORT BOOL WINAPI CryptDestroyHash(QWORD hash);
 IMPORT BOOL WINAPI CryptReleaseContext(QWORD provider, DWORD flags);
 IMPORT LONG WINAPI BCryptCreateHash(HANDLE algorithm, HANDLE *hash, void *object, DWORD object_length, void *secret, DWORD secret_length, DWORD flags);
+IMPORT DWORD WINAPI GetFullPathNameW(const WCHAR16 *name, DWORD size, WCHAR16 *buffer, WCHAR16 **file_part);
+IMPORT DWORD WINAPI GetFullPathNameA(const char *name, DWORD size, char *buffer, char **file_part);
+IMPORT DWORD WINAPI WaitForMultipleObjects(DWORD count, const HANDLE *handles, BOOL all, DWORD millis);
 IMPORT DWORD WINAPI GetLastError(void);
 IMPORT void WINAPI SetLastError(DWORD code);
 
@@ -218,6 +221,36 @@ static void sizes(void) {
     line("process.high.error", GetLastError());
 }
 
+/* LPWSTR* の書き戻し先と、幅で要素の大きさが違う HANDLE の並び。 */
+static void names_and_waits(void) {
+    static const WCHAR16 file[] = {'C', ':', '\\', 'a', '\\', 'b', '.', 't', 'x', 't', 0};
+    static const WCHAR16 folder[] = {'C', ':', '\\', 'a', '\\', 0};
+    WCHAR16 wide[64];
+    char bytes[64];
+    QWORD part = MARK;
+    line("fullpath.w.result", GetFullPathNameW(file, 64, wide, (WCHAR16 **)&part));
+    line("fullpath.w.offset", (DWORD)((WCHAR16 *)part - wide));
+    part = MARK;
+    line("fullpath.w.folder", GetFullPathNameW(folder, 64, wide, (WCHAR16 **)&part));
+    seen("fullpath.w.folder.part", part);
+    part = MARK;
+    line("fullpath.w.small", GetFullPathNameW(file, 2, wide, (WCHAR16 **)&part));
+    seen("fullpath.w.small.part", part);
+    part = MARK;
+    line("fullpath.a.result", GetFullPathNameA("C:\\a\\b.txt", 64, bytes, (char **)&part));
+    line("fullpath.a.offset", (DWORD)((char *)part - bytes));
+    part = MARK;
+    line("fullpath.a.small", GetFullPathNameA("C:\\a\\b.txt", 2, bytes, (char **)&part));
+    seen("fullpath.a.small.part", part);
+    HANDLE events[2] = {CreateEventW(0, TRUE, 0, 0), CreateEventW(0, TRUE, TRUE, 0)};
+    line("wait.any", WaitForMultipleObjects(2, events, 0, 0));
+    line("wait.all", WaitForMultipleObjects(2, events, TRUE, 0));
+    events[1] = (HANDLE)0x1234;
+    SetLastError(0);
+    line("wait.invalid", WaitForMultipleObjects(2, events, 0, 0));
+    line("wait.invalid.error", GetLastError());
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     registry();
@@ -230,5 +263,6 @@ void entry(void) {
     description();
     security();
     sizes();
+    names_and_waits();
     ExitProcess(42);
 }

@@ -225,6 +225,59 @@ impl Portable for Hcrypt {
     }
 }
 
+/// HANDLE の並びを指す引数。要素の大きさは番地の幅で違う。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HandlesIn {
+    at: Va,
+    width: Word,
+}
+
+impl HandlesIn {
+    /// 4 バイトの要素の並び。
+    #[must_use]
+    pub const fn narrow(at: Va) -> Self {
+        Self { at, width: Word::Narrow }
+    }
+
+    /// 並びの番地。
+    #[must_use]
+    pub const fn at(self) -> Va {
+        self.at
+    }
+
+    /// 一つの要素のバイト数。
+    #[must_use]
+    pub const fn stride(self) -> usize {
+        match self.width {
+            Word::Narrow => 4,
+            Word::Wide => 8,
+        }
+    }
+
+    /// 読んだバイト `bytes` のハンドルの並び。32 ビットのハンドルの符号を広げた形でない要素があれば `None`。
+    #[must_use]
+    pub fn handles(self, bytes: &[u8]) -> Option<Vec<u32>> {
+        match self.width {
+            Word::Narrow => Some(bytes.as_chunks().0.iter().copied().map(u32::from_le_bytes).collect()),
+            Word::Wide => bytes.as_chunks().0.iter().map(|element| narrow_word(Kind::Handle, u64::from_le_bytes(*element)).ok()).collect(),
+        }
+    }
+}
+
+impl FromArg for HandlesIn {
+    fn from_arg(word: u32) -> Self {
+        Self::narrow(Va::new(word))
+    }
+}
+
+impl Portable for HandlesIn {
+    const CLASS: Class = Class::Full;
+
+    fn from_slot(slot: u64, width: Word) -> Result<Self, Lost> {
+        Class::Address.word(slot).map(|at| Self { at: Va::new(at), width })
+    }
+}
+
 /// LONG_PTR。ポインタの幅の値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LongPtr(pub u64);
