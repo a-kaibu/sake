@@ -5,7 +5,6 @@
 
 #define DEVICE_GET_RENDERING_PRIORITY 9
 #define DEVICE_SET_RENDERING_PRIORITY 10
-#define DEVICE_FLUSH_DEVICE_CONTEXTS 13
 #define DEVICE_GET_DXGI_DEVICE 14
 #define DEVICE_SET_GLYPH_MEMORY 17
 #define DEVICE_GET_GLYPH_MEMORY 18
@@ -91,8 +90,6 @@ void entry(void) {
     rendering();
     priorities();
     memory();
-    SLOT(CALL0, device, DEVICE_FLUSH_DEVICE_CONTEXTS)(device);
-    put("flushed\r\n");
     part("dxgi device", device, DEVICE_GET_DXGI_DEVICE, dxgi);
     release_line("context.release", context);
     release_line("device.release", device);
