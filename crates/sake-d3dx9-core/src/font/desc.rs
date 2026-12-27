@@ -14,7 +14,7 @@ pub const ANSI_BYTES: usize = 56;
 pub const LOGFONT_BYTES: usize = 92;
 /// DEFAULT_QUALITY。
 const DEFAULT_QUALITY: u8 = 0;
-/// CLEARTYPE_NATURAL_QUALITY ではなく、d3dx が DEFAULT_QUALITY の代わりに覚える ANTIALIASED_QUALITY。
+/// ANTIALIASED_QUALITY (d3dx が DEFAULT_QUALITY の代わりに覚える)。
 const ANTIALIASED_QUALITY: u8 = 4;
 
 /// 一つの記述。
@@ -80,7 +80,7 @@ impl Desc {
 
     /// d3dx が覚える形。DEFAULT_QUALITY は ANTIALIASED_QUALITY にする。
     #[must_use]
-    pub fn kept(mut self) -> Desc {
+    pub const fn kept(mut self) -> Desc {
         let [_, _, quality, _] = &mut self.kinds;
         if *quality == DEFAULT_QUALITY {
             *quality = ANTIALIASED_QUALITY;

@@ -144,7 +144,7 @@ pub struct Returned<'a> {
 }
 
 impl Returned<'_> {
-    fn succeeded(&self) -> bool {
+    const fn succeeded(&self) -> bool {
         self.result.cast_signed() >= 0
     }
 
@@ -168,7 +168,7 @@ const GET_DISPLAY_MODE: u32 = 8;
 /// IDirect3D9 の表の CheckDeviceFormat の欄。
 const CHECK_DEVICE_FORMAT: u32 = 10;
 
-fn device(slot: u32, args: Vec<Passed>) -> Asked {
+const fn device(slot: u32, args: Vec<Passed>) -> Asked {
     Asked::Device { slot, args }
 }
 
@@ -186,7 +186,7 @@ fn format_question(unit: Unit, checks: u32, number: u32, supported: u64) -> Outc
 
 /// 初めの呼び出し (装置の AddRef)。
 #[must_use]
-pub fn first() -> (Asked, Step) {
+pub const fn first() -> (Asked, Step) {
     (device(ADD_REF, Vec::new()), Step::Held)
 }
 

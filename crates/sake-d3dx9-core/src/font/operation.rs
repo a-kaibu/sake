@@ -116,7 +116,7 @@ pub enum Next {
 /// 一手の結果。
 pub type Stepped = Result<Step<Request, Next>, Halt>;
 
-fn done(value: u32) -> Stepped {
+const fn done(value: u32) -> Stepped {
     Ok(Step::Done(Answer::new(value)))
 }
 
@@ -185,7 +185,7 @@ type Numbers = (Number, Number, Number, Number, Bool32, Number, Number, Number, 
 /// D3DXCreateFont の引数の記述。名前は後で入れる。
 fn described((height, width, weight, mips, italic, charset, precision, quality, pitch): Numbers) -> Desc {
     let low = |value: Number| value.0.to_le_bytes()[0];
-    Desc { height: height.0, width: width.0, weight: weight.0, mips: mips.0, italic: u32::from(italic.0), kinds: [low(charset), low(precision), low(quality), low(pitch)], face: [0; desc::FACE_UNITS] }
+    Desc { height: height.0, width: width.0, weight: weight.0, mips: mips.0, italic: italic.0, kinds: [low(charset), low(precision), low(quality), low(pitch)], face: [0; desc::FACE_UNITS] }
 }
 
 /// 一つの関数。
