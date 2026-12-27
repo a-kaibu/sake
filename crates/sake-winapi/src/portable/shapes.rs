@@ -83,6 +83,10 @@ width_shaped! {
     WndClassIn,
     /// FLASHWINFO を指す引数。HWND の欄の大きさと場所が番地の幅で違う。
     FlashInfoIn,
+    /// ICONINFO の番地。二つのビットマップの欄は幅で違う。
+    IconInfoIn,
+    /// PAINTSTRUCT の番地。HDC の欄が幅で違うので、後の欄の場所もずれる。
+    PaintStructAt,
 }
 
 impl WndClassIn {
@@ -107,6 +111,53 @@ impl WndClassIn {
         match self.width {
             Word::Narrow => Ok(bytes),
             Word::Wide => structure(name).ok_or(Lost::Length)?.to_narrow(&bytes),
+        }
+    }
+}
+
+impl IconInfoIn {
+    /// 呼んだ幅の ICONINFO の大きさ。型情報の表に無ければ `None`。
+    ///
+    /// # 契約
+    /// - 後: 32 ビットは 20、64 ビットは 32 @test(icon_info_is_read_at_its_width)
+    #[must_use]
+    pub fn size(self) -> Option<usize> {
+        structure("ICONINFO").map(|layout| match self.width {
+            Word::Narrow => layout.narrow,
+            Word::Wide => layout.wide,
+        })
+    }
+
+    /// 読んだ `bytes` を 32 ビットの ICONINFO の並びにする。
+    ///
+    /// # 契約
+    /// - 拒む: 長さが違うか、32 ビットに収まらないハンドルなら [`Lost`] @test(icon_info_is_read_at_its_width)
+    /// - 後: 32 ビットの呼び出しのものはそのまま @test(icon_info_is_read_at_its_width)
+    pub fn narrowed(self, bytes: Vec<u8>) -> Result<Vec<u8>, Lost> {
+        match self.width {
+            Word::Narrow => Ok(bytes),
+            Word::Wide => structure("ICONINFO").ok_or(Lost::Length)?.to_narrow(&bytes),
+        }
+    }
+}
+
+impl PaintStructAt {
+    /// 32 ビットの PAINTSTRUCT の先頭 `head` (rgbReserved の前まで) を、呼んだ幅で書くバイトにする。
+    ///
+    /// # 契約
+    /// - 拒む: `head` が構造体より長ければ [`Lost::Length`] @test(a_paint_struct_is_written_at_its_width)
+    /// - 後: 32 ビットの呼び出しには `head` のまま (rgbReserved は書かない)。64 ビットには残りを 0 にした構造体の全体 @test(a_paint_struct_is_written_at_its_width)
+    pub fn encoded(self, head: &[u8]) -> Result<Vec<u8>, Lost> {
+        match self.width {
+            Word::Narrow => Ok(head.to_vec()),
+            Word::Wide => {
+                let layout = structure("PAINTSTRUCT").ok_or(Lost::Length)?;
+                let mut narrow = vec![0; layout.narrow];
+                narrow.get_mut(..head.len()).ok_or(Lost::Length)?.copy_from_slice(head);
+                let mut wide = vec![0; layout.wide];
+                layout.to_wide(&narrow, &mut wide)?;
+                Ok(wide)
+            }
         }
     }
 }
