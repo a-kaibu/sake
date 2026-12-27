@@ -11,7 +11,7 @@ fn at(x: i64, y: i64) -> At {
 
 /// 交わりの (番号, 交わる番号) の並び (灯り始めと灯り終えを分けない)。
 fn crossed(lines: &Lines) -> Vec<(i64, i64)> {
-    lines.0.iter().flat_map(|(line, crossings)| crossings.on.iter().chain(&crossings.off).map(|found| (*line, *found))).collect()
+    lines.found.iter().flat_map(|(line, crossings)| crossings.on.iter().chain(&crossings.off).map(|found| (*line, *found))).collect()
 }
 
 /// 単調な片の (行の交わり, 列の交わり)。
@@ -70,6 +70,18 @@ fn a_thin_stroke_keeps_a_sample() {
     let mut thick = Scan::default();
     thick.contour(&corners(&[(20, 0), (20, 640), (60, 640), (60, 0)])).unwrap();
     assert_eq!(lit(&thick, Dropout::WithoutStubs), lit(&thick, Dropout::Off));
+}
+
+#[test]
+fn the_smart_dropout_lights_the_nearer_sample() {
+    // 列 0 と 1 の真ん中の間の細い縦の線。二つの交わりの真ん中が 64 より右なら列 1、以下なら列 0。
+    for (left, right, column) in [(40, 60, 0), (62, 66, 0), (66, 90, 1)] {
+        let mut scan = Scan::filling(Dropout::SmartWithStubs);
+        scan.contour(&corners(&[(left, 0), (left, 640), (right, 640), (right, 0)])).unwrap();
+        assert_eq!(lit(&scan, Dropout::SmartWithStubs), (0..=9).map(|row| (row, column)).collect::<Vec<_>>());
+    }
+    // 位置を覚えない走査は答えない。
+    assert_eq!(Scan::default().spans(Dropout::SmartWithStubs), None);
 }
 
 /// 同じ列で縦に隣り合う二つの細い横の線は、上の線だけが標本を持つ (上から順に見て、足した標本も灯りに数える)。
@@ -140,7 +152,7 @@ proptest! {
             }
             let mut exact: Vec<f64> = [(-b + spread.sqrt()) / a, (-b - spread.sqrt()) / a].into_iter().filter(|t| (0.0..=1.0).contains(t)).map(across).collect();
             exact.sort_by(f64::total_cmp);
-            let mut found: Vec<i64> = scan.rows.0.get(&i64::from(row)).map_or(Vec::new(), |crossings| crossings.on.iter().chain(&crossings.off).copied().collect());
+            let mut found: Vec<i64> = scan.rows.found.get(&i64::from(row)).map_or(Vec::new(), |crossings| crossings.on.iter().chain(&crossings.off).copied().collect());
             found.sort_unstable();
             prop_assert_eq!(found.len(), exact.len());
             for (column, x) in found.iter().zip(exact) {

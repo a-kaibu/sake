@@ -1457,7 +1457,7 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - SS_LEFT・SS_CENTER・SS_RIGHT の STATIC は、文字が幅に入らなければ DrawText の DT_WORDBREAK の行に分けて、上から tmHeight ずつ下げて書く。コントロールの高さより下の行は切り取る。
 - 右寄せと中央の行の幅は、折り返した所の空白を一つだけ除いて数える。続く空白の残りは幅に入る。
 - フォントを選ばないコントロール (既定の SYSTEM_FONT) も同じに折り返し、tmHeight は 16 (1252)。
-- 字の画素は MS Gothic と SYSTEM_FONT で照合した。"MS Shell Dlg" (Microsoft Sans Serif、高さ -11) の字の画素は Windows と一致しない (sake はその字の命令を実行できず、命令を使わない輪郭で描く)。
+- 字の画素は MS Gothic と SYSTEM_FONT と "MS Shell Dlg" (Microsoft Sans Serif、高さ -11、docs/measured/gdi32.md) で照合した。
 
 ## 矩形と枠の固定文 (guest/ctlframe.golden、CI の Windows)
 

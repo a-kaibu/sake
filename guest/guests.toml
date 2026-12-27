@@ -12576,3 +12576,21 @@ name = "showasync"
 about = "ShowWindowAsync のゲスト (`guest/showasync.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "shellglyphs"
+about = "MS Shell Dlg の 11 と 13 画素の ASCII の字の送り幅と ClearType の画素のゲスト (`guest/shellglyphs.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellglyphlines"
+about = "MS Shell Dlg と Microsoft Sans Serif の字を品質ごとに並べた、命令を使う大きさの ClearType の画素のゲスト (`guest/shellglyphlines.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellglyphslarge"
+about = "MS Shell Dlg の 16 と 19 画素の ASCII の字の送り幅と ClearType の画素のゲスト (`guest/shellglyphslarge.c`)。"
+golden = true
+codepage = 1252

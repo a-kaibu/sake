@@ -11,7 +11,7 @@ pub(super) use self::letter::Letter;
 use self::shell::ShellFont;
 use super::cleartype::{self, Image};
 use sake_font::cleartype::Dropout;
-use super::font::Font;
+use super::font::{Font, Glyphs};
 use super::strike::{Dots, StrikeError};
 use super::sysface::{Face, FontFile, Panose};
 use sake::run::CodePage;
@@ -681,14 +681,20 @@ pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, letters
     let (mut steps, mut images) = (Vec::with_capacity(letters.len()), Vec::with_capacity(letters.len()));
     for &letter in letters {
         let (glyph, step) = found.lettered(letter)?;
-        let contours = found.file.contours(found.face, glyph).ok_or(SystemError::Undrawable)?;
-        // 命令を実行できない字 (Segoe UI) は、命令を使わない輪郭で描く。字の画素は Windows と一致しない (docs/measured/user32.md の MessageBoxA)。
-        let unhintable = !found.face.draws_plain_outlines(ppem) && found.file.hinted(found.face, glyph, found.size).is_none();
-        if !found.face.draws_plain_outlines(ppem) && !unhintable {
-            return Err(SystemError::Unmeasured);
-        }
-        let dropout = |size| found.face.dropout(size).or(unhintable.then_some(Dropout::Off));
-        let image = cleartype::image(&contours, found.face.upm, dropout, ppem, found.bold).ok_or(SystemError::Undrawable)?;
+        let plain = found.face.draws_plain_outlines(ppem);
+        let fitted = !plain && fitted::is_measured(&fitted::Drawn { face: found.face, ppem, quality: logical.quality(), bold: found.bold, glyph });
+        let image = if fitted {
+            let hinted = found.file.cleartype_hinted(found.face, glyph, found.size); if hinted.is_none() { } let hinted = hinted.ok_or(SystemError::Undrawable)?;
+            sake_font::cleartype::fitted_image(&hinted.contours, hinted.dropout).ok_or(SystemError::Undrawable)?
+        } else {
+            // 命令を使う大きさの、測っていない字は Windows の画素を作れないので断る。例外は MessageBox の書体の、命令を実行できない字だけ ([`Glyphs::MessageBox`])。
+            if !plain && (logical.glyphs != Glyphs::MessageBox || found.file.hinted(found.face, glyph, found.size).is_some()) {
+                return Err(SystemError::Unmeasured);
+            }
+            let contours = found.file.contours(found.face, glyph).ok_or(SystemError::Undrawable)?;
+            let dropout = |size| found.face.dropout(size).or((!plain).then_some(Dropout::Off));
+            cleartype::image(&contours, found.face.upm, dropout, ppem, found.bold).ok_or(SystemError::Undrawable)?
+        };
         steps.push(step);
         images.push(image);
     }
@@ -836,6 +842,7 @@ pub(super) const fn dialog_pitch(choice: Choice, code_page: CodePage, extended: 
 }
 
 pub(super) mod bilevel;
+mod fitted;
 mod chars;
 pub(super) mod japanese;
 mod letter;

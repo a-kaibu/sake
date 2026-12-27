@@ -1,5 +1,6 @@
 //! 機械のフォント (msgothic.ttc) の面の読み出しを、別の読み手 (fontTools 4.69) で読んだ値と比べる。
 
+use crate::bytecode::Raster;
 use super::{family_names, spellings, CharRange, FontFile, MachineFonts, OutlineUnits, Panose, ScanControl};
 use crate::bytecode::{Ppem, Set};
 use crate::cleartype::Dropout;
@@ -229,7 +230,7 @@ fn the_instructed_advances_agree_with_the_device_table() {
     let face = &file.faces[0];
     for ppem in [11_u16, 16, 24, 50] {
         let size = Ppem { wide: u32::from(ppem), tall: u32::from(ppem) };
-        let mut machine = file.machine(face, size, Set::Whole).unwrap();
+        let mut machine = file.machine(face, size, Set::Whole, Raster::Bilevel).unwrap();
         for glyph in 0..600 {
             let recorded = file.device_advance(face, glyph, u32::from(ppem)).unwrap();
             // 比例する大きさのグリフは、記録も命令の値でなく比例の値を持つことがある。
@@ -343,7 +344,7 @@ proptest! {
         let face = &file.faces[0];
         prop_assert_eq!(file.inhibits_instructions(face, ppem), Some(false));
         if file.is_plain_glyph(face, glyph) == Some(true) {
-            let mut machine = file.machine(face, Ppem { wide: u32::from(ppem), tall: u32::from(ppem) }, Set::Whole).unwrap();
+            let mut machine = file.machine(face, Ppem { wide: u32::from(ppem), tall: u32::from(ppem) }, Set::Whole, Raster::Bilevel).unwrap();
             file.fitted_glyph(face, &mut machine, glyph, 0).unwrap();
             let units = u64::from(face.advances[usize::from(glyph)]);
             let twice = units.strict_mul(u64::from(ppem)).strict_mul(2).strict_add(u64::from(face.upm));
