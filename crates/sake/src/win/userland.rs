@@ -36,7 +36,9 @@ const TEB_TICK_COUNT: u32 = 0xB4;
 const TEB_TIME_MILLIS: u32 = 0xB8;
 
 /// kernelbase.dll の同じ名前の export に結びつける関数 (DLL と名前)。
-pub const IN_GUEST: [(Dll, &str); 84] = [
+pub const IN_GUEST: [(Dll, &str); 86] = [
+    (Dll::Imagehlp, "ImageLoad"),
+    (Dll::Imagehlp, "ImageUnload"),
     (Dll::Kernel32, "CallNamedPipeA"),
     (Dll::Kernel32, "CallNamedPipeW"),
     (Dll::Kernel32, "EnterCriticalSection"),

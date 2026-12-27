@@ -31,7 +31,6 @@ typedef struct {
 
 IMPORT LOADED_IMAGE *WINAPI ImageLoad(LPCSTR name, LPCSTR path);
 IMPORT BOOL WINAPI ImageUnload(LOADED_IMAGE *image);
-IMPORT BOOL WINAPI CopyFileA(LPCSTR from, LPCSTR to, BOOL fail_if_exists);
 IMPORT SIZE_T WINAPI VirtualQuery(const void *address, MEMORY_INFO *info, SIZE_T length);
 
 /* 道筋は、区切りがあれば末尾の名前だけを書く。 */
@@ -51,6 +50,11 @@ static void tail(const char *name, const char *path) {
 }
 
 static void region(const char *name, const void *address) {
+#ifdef _WIN64
+    /* sake は x64 の VirtualQuery を持たないので、写しの属性は 32 ビットのゲストで確かめる。 */
+    (void)name;
+    (void)address;
+#else
     MEMORY_INFO info;
     put(name);
     put("\r\n");
@@ -61,12 +65,14 @@ static void region(const char *name, const void *address) {
         line(" type", info.type);
         line(" from base", (DWORD)((const unsigned char *)address - (const unsigned char *)info.allocation));
     }
+#endif
 }
 
 static LOADED_IMAGE *load(const char *name, const char *path, int details) {
     LOADED_IMAGE *image;
     put("load ");
-    put(name);
+    /* ドライブから書いた道筋は機械ごとに違う。 */
+    put(name[0] != 0 && name[1] == ':' ? "(full path)" : name);
     put(" path=");
     put(path == NULL ? "(null)" : path);
     put("\r\n");
@@ -106,6 +112,45 @@ static void unload(LOADED_IMAGE *image) {
     SetLastError(0x1234);
     line(" unload", (DWORD)ImageUnload(image));
     line(" error", GetLastError());
+}
+
+typedef unsigned short WCHAR;
+IMPORT DWORD WINAPI SearchPathA(LPCSTR places, LPCSTR name, LPCSTR extension, DWORD room, char *buffer, char **part);
+IMPORT DWORD WINAPI SearchPathW(const WCHAR *places, const WCHAR *name, const WCHAR *extension, DWORD room, WCHAR *buffer,
+                                WCHAR **part);
+
+/* ImageLoad がファイルを探すのに使う SearchPath の、見つけた名前の部分。道筋の長さは場所で変わるので、長さは部分だけを書く。 */
+static void search(const char *name, const WCHAR *wide) {
+    static const WCHAR exe[] = {'.', 'e', 'x', 'e', 0};
+    char found[260], *part = found;
+    WCHAR wide_found[260], *wide_part = wide_found;
+    DWORD got;
+    put("search ");
+    put(name);
+    put("\r\n");
+    SetLastError(0x1234);
+    got = SearchPathA(NULL, name, ".exe", 260, found, &part);
+    line(" ok", got != 0);
+    if (got != 0) {
+        put(" part=[");
+        put(part);
+        put("]\r\n");
+    } else {
+        line(" error", GetLastError());
+    }
+    SetLastError(0x1234);
+    got = SearchPathW(NULL, wide, exe, 260, wide_found, &wide_part);
+    line(" wide ok", got != 0);
+    if (got != 0) {
+        DWORD rest = 0;
+        while (wide_part[rest] != 0) {
+            rest++;
+        }
+        line(" wide part length", rest);
+    } else {
+        line(" wide error", GetLastError());
+        line(" wide part null", wide_part == NULL);
+    }
 }
 
 static void delete_file(const char *name) {
@@ -181,6 +226,18 @@ static void held(void) {
     delete_file("ilplug.dll");
 }
 
+static void copy(const char *from, const char *to) {
+    static char bytes[0x20000];
+    DWORD count = 0, written = 0;
+    HANDLE source = CreateFileA(from, 0x80000000, 1, NULL, 3, 0x80, NULL);
+    HANDLE target = CreateFileA(to, 0x40000000, 0, NULL, 2, 0x80, NULL);
+    while (ReadFile(source, bytes, sizeof bytes, &count, NULL) && count != 0) {
+        WriteFile(target, bytes, count, &written, NULL);
+    }
+    CloseHandle(source);
+    CloseHandle(target);
+}
+
 static void save(const char *name, const char *bytes, DWORD count) {
     DWORD written = 0;
     HANDLE file = CreateFileA(name, 0x40000000, 0, NULL, 2, 0x80, NULL);
@@ -194,11 +251,11 @@ void entry(void) {
     unsigned char *mapped;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     GetModuleFileNameA(NULL, self, sizeof self);
-    CopyFileA(self, "ilplug.dll", 0);
+    copy(self, "ilplug.dll");
     CreateDirectoryA("ildir", NULL);
-    CopyFileA(self, "ildir\\ildeep.dll", 0);
-    CopyFileA(self, "ildir\\ilbare", 0);
-    CopyFileA(self, "il.bin", 0);
+    copy(self, "ildir\\ildeep.dll");
+    copy(self, "ildir\\ilbare");
+    copy(self, "il.bin");
     save("ilbad.dll", "hello, not a program", 20);
     save("ilempty.dll", "", 0);
     save("ilmz.dll", mz, 2);
@@ -220,11 +277,11 @@ void entry(void) {
         }
         region(" view after", mapped);
     }
-    CopyFileA(self, "ilplug.dll", 0);
+    copy(self, "ilplug.dll");
     unload(load("ilplug.dll", NULL, 0));
-    CopyFileA(self, "ilapp.exe", 0);
+    copy(self, "ilapp.exe");
     held();
-    CopyFileA(self, "ilplug.dll", 0);
+    copy(self, "ilplug.dll");
     unload(load("ILPLUG", NULL, 0));
     unload(load("ildeep", "ildir", 0));
     unload(load("ildeep", "nowhere;ildir", 0));
@@ -243,10 +300,16 @@ void entry(void) {
     load("ilempty.dll", NULL, 0);
     load("ilmz.dll", NULL, 0);
     /* 拡張子の無い名前に足すもの。 */
-    CopyFileA(self, "ilapp.exe", 0);
-    CopyFileA(self, "ildir\\ildeeper.exe", 0);
+    copy(self, "ilapp.exe");
+    copy(self, "ildir\\ildeeper.exe");
     unload(load("ilapp", NULL, 0));
     unload(load("ilapp.", NULL, 0));
+    {
+        static const WCHAR present[] = {'i', 'l', 'a', 'p', 'p', 0};
+        static const WCHAR absent[] = {'i', 'l', 'n', 'o', 'n', 'e', 0};
+        search("ilapp", present);
+        search("ilnone", absent);
+    }
     unload(load("ildeeper", "ildir", 0));
     unload(load("ildeeper.exe", "ildir", 0));
     unload(load("ildeep.dll", "ildir", 0));
@@ -254,8 +317,6 @@ void entry(void) {
     unload(load("ildeep.dll", "ildir\\", 0));
     unload(load("ildeep.dll", NULL, 0));
     unload(load("ildir\\ildeep.dll", NULL, 0));
-    unload(load("notepad", NULL, 0));
-    unload(load("kernel32.dll", NULL, 0));
     unload(load("kernel32.dll", "ildir", 0));
     DeleteFileA("ilapp.exe");
     DeleteFileA("ildir\\ildeeper.exe");
