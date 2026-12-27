@@ -154,3 +154,13 @@ WM_PAINT の wParam にメモリの DC を渡して描いた画素。16x16 の�
 - 帯を足すときと WM_SIZE で、帯の順に RBN_CHILDSIZE を送り、親が返した rcChild に子を置く。版 6 は二行目より後の行を始める帯の RBN_AUTOBREAK を先に送る。
 - 窓の高さが行の高さと枠に合わなければ直し、行の高さが変われば RBN_HEIGHTCHANGE を送って、もう一度 RBN_CHILDSIZE を送る。版 5.82 では MoveWindow にクライアントの高さを渡すと 4 足りないので、幅を替えるたびに直す。
 - RB_GETBANDINFOW の cx は渡した値のままで、帯を広げても変わらない。
+
+## 状態の帯 (guest/statusbar.golden・statusbar6.golden、CI の Windows Server 2025、2026-12-27)
+
+7-Zip File Manager の使い方 (CreateStatusWindowW、SB_SETPARTS、SB_SETTEXTW、親の大きさが変わった後の WM_SIZE) を、版 5.82 と版 6 の manifest のプロセスで測った。
+
+- 作成は親に WM_NOTIFYFORMAT (NF_QUERY) と WM_PARENTNOTIFY を送る。クラスの様式は 0x4009。
+- 帯は親のクライアントの下の端に親の幅で置き、高さは版 5.82 が 22、版 6 が 23 (Segoe UI 9pt の高さ 15 + 7 か 8)。WM_SIZE を受けると置き直し、MoveWindow で動かしても元の所へ戻る。
+- 枠は左右 0、上 2、区画の間 2。-1 の区画は帯の右まで。
+- 親に WS_THICKFRAME があるときは、右につまみの幅 (版 5.82 は 18、版 6 は 16) を残し、区画の左右の端はその左で止まる。WS_THICKFRAME の無い親 (子のパネル、固定の大きさの窓) では残さない。
+- SB_SETTEXTW は無い区画に FALSE を返す。SB_SETPARTS は残る区画の文字を保つ。

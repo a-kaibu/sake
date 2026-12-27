@@ -54,6 +54,8 @@ pub struct ListView {
     pub(super) images: Images,
     /// 拡張の様式。
     pub(super) extended: Extended,
+    /// 見出しを置かないか (LVS_NOCOLUMNHEADER)。
+    pub(super) headless: bool,
     /// 行の上の見出しの高さ (画素、置いていなければ 0)。
     pub(super) header: u32,
 }
