@@ -3,8 +3,9 @@
 //! 版の違うインターフェイスは同じポインタで答える (Windows 実機 guest/dwobj.golden の query) ので、表は最も新しい版の一つだけを置く。
 
 use super::api::{add_ref, query_interface, release};
-use super::collection::collections;
-use super::face::{get_design_glyph_metrics, get_face_metrics, get_face_simulations, get_gdi_compatible_metrics, get_glyph_count, get_glyph_indices, get_index, get_recommended_rendering_mode, get_type, is_symbol_face, release_font_table, try_get_font_table};
+use super::collection::{collections, faces};
+use super::face::{get_design_glyph_metrics, get_gdi_compatible_metrics, get_glyph_indices, get_recommended_rendering_mode, try_get_font_table};
+use sake_dwrite_core::faces::{get_glyph_count, get_index, get_type, release_font_table};
 use super::family::givers;
 use sake_dwrite_core::giving::Give;
 use sake_dwrite_core::giving::calls::{AllMatches, CollectionOfList, FamilyOfCollection, FamilyOfFont, FirstMatch, FontOfFace, FontOfList, NamesOfFamily, NamesOfFont, get_font_count};
@@ -120,17 +121,17 @@ pub static IDWRITEFONTFACE7: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteFontFace::QueryInterface", portable query_interface)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::AddRef", portable add_ref)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::Release", portable release)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetType", get_type)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetType", pure(faces) get_type)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::GetFiles", get_files)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetIndex", get_index)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetSimulations", get_face_simulations)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFace::IsSymbolFont", is_symbol_face)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetMetrics", get_face_metrics)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetGlyphCount", get_glyph_count)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetIndex", pure(faces) get_index)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetSimulations", pure(faces) get_simulations)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace::IsSymbolFont", pure(faces) is_symbol_font)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetMetrics", pure(faces) get_metrics)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace::GetGlyphCount", pure(faces) get_glyph_count)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::GetDesignGlyphMetrics", get_design_glyph_metrics)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::GetGlyphIndices", get_glyph_indices)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::TryGetFontTable", try_get_font_table)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFace::ReleaseFontTable", release_font_table)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace::ReleaseFontTable", pure(faces) release_font_table)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::GetGlyphRunOutline", get_glyph_run_outline)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::GetRecommendedRenderingMode", get_recommended_rendering_mode)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace::GetGdiCompatibleMetrics", get_gdi_compatible_metrics)),
