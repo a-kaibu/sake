@@ -248,6 +248,16 @@ void entry(void) {
     plain("pause5", device, 0x809, 2);
     play("play.quiet", device, 0, 0);
     drain("play.quiet", 3000);
+    play("play6", device, 5, 0);
+    drain("play6", 300);
+    plain("pause6", device, 0x809, 2);
+    play("play.from.notify", device, 5, 0);
+    drain("play.from.notify", 3000);
+    play("play7", device, 5, 0);
+    drain("play7", 300);
+    plain("pause7", device, 0x809, 2);
+    play("play.from.quiet", device, 4, 0);
+    drain("play.from.quiet", 3000);
     play("play4", device, 5, 0);
     drain("play4", 300);
     plain("pause4", device, 0x809, 2);
