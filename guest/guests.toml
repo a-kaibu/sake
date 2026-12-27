@@ -12778,3 +12778,9 @@ name = "shellglyphslarge"
 about = "MS Shell Dlg の 16 と 19 画素の ASCII の字の送り幅と ClearType の画素のゲスト (`guest/shellglyphslarge.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "shellsnap"
+about = "MS Shell Dlg の高さの置き換えのゲスト (`guest/shellsnap.c`)。"
+golden = true
+codepage = 1252
