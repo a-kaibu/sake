@@ -8,19 +8,18 @@ use sake_mem::guest::len64;
 use sake_files::store::Store;
 use sake_files::{FileId, Files, Refusal};
 use sake_guestmem::region::Region;
-use sake_macho::{END as USER_END, Image, Rights};
-use sake_geom::Span;
+use sake_macho::{Image, Rights};
 use sake_num::{Absent, OrAbsent as _};
 use sake_process::abort::Abort;
-use sake_process::areas::{Wanted, Area, Areas, Kind, lowest_gap};
+use sake_process::areas::{Area, Areas, Kind};
 use sake_process::demand::Demand;
 use sake_process::space::{PAGE_BYTES, Space, Allowed, granting, page_down};
 
 use crate::end::{Case, End, Linkage, Signal, Unsupported};
-use self::request::SEARCH_LOWEST;
-use crate::shares::{Shares, Touching, unused};
+use crate::shares::{Shares, Touching};
 use crate::stack::Taken;
 
+mod change;
 #[cfg(kani)]
 mod proofs;
 mod request;
@@ -257,211 +256,6 @@ impl<R: Region> ProcessMemory<'_, R> {
     pub fn copy_out<S: Store>(&mut self, files: &mut Files<S>, at: u64, data: &[u8]) -> Result<usize, Abort> {
         self.demand(files).copy_out(at, data)
     }
-
-    /// page zero の番地を求める使い方は、本物で確かめていない。
-    const fn above_page_zero(&self, at: u64) -> Result<(), Failure> {
-        if at < self.layout.lowest { Err(Failure::Unmeasured(Case::PageZero)) } else { Ok(()) }
-    }
-
-    /// `start` から `end` までの使われている所を、隙間なく並んでいれば番地の昇順に。
-    ///
-    /// # 契約
-    /// - 拒む: 使われていない所があれば ENOMEM
-    /// - 後: 範囲に掛かる全ての範囲 @test(memory_answers_as_macos_did)
-    fn mapped(&self, start: u64, end: u64) -> Result<Vec<Area>, Failure> {
-        let mut at = start;
-        let mut found = Vec::new();
-        while at < end {
-            let area = self.layout.areas.at_or_above(at).filter(|area| area.start <= at).ok_or(Failure::NoMemory)?;
-            at = area.end;
-            found.push(area);
-        }
-        Ok(found)
-    }
-
-    /// `start` から `end` までを空ける。
-    #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<(), Failure>)]
-    fn clear(&mut self, start: u64, end: u64) -> Result<(), Failure> {
-        let end = end.min(USER_END);
-        if self.layout.areas.overlaps(&(start..end)) {
-            self.space.unmap(&(start..end))?.map_err(Abort::Limit)?;
-            self.layout.areas.remove(&(start..end));
-            let areas = self.layout.areas.as_slice();
-            self.layout.sources.retain(|source| areas.iter().any(|area| area.kind == Kind::Absent(source.number)));
-        }
-        Ok(())
-    }
-
-    /// munmap(2)。
-    ///
-    /// # 契約
-    /// - 拒む: `at` がページの境でない、長さが 0、終わりが 64 ビットに収まらないなら EINVAL、page zero なら確かめていない使い方
-    /// - 後: 範囲には何も対応していない。初めから何も無くてもよい @test(memory_answers_as_macos_did)
-    /// - 失敗: 変えうる self — 資源の上限なら何も変えない @test(memory_out_of_resources_stops)
-    #[flux_rs::spec(fn(&mut Self, Span<u64>) -> Result<(), Failure>)]
-    pub fn unmap(&mut self, Span { start: at, len: size }: Span<u64>) -> Result<(), Failure> {
-        let end = range_end(at, size).filter(|end| *end > at).ok_or(Refusal::Invalid)?;
-        self.above_page_zero(at)?;
-        self.clear(at, end)
-    }
-
-    /// mprotect(2)。
-    ///
-    /// # 契約
-    /// - 拒む: `at` がページの境でないか断る旗なら EINVAL、対応の無い所があれば ENOMEM、書けない記述子で共有したファイルに書く権限を足すなら EACCES。page zero、署名の旗、権限の上限を知らない範囲 (実行ファイルとスタック) に権限を足すのは確かめていない使い方
-    /// - 後: 範囲の権限は `bits` のもの @test(memory_answers_as_macos_did)
-    /// - 失敗: 変えうる self — 断れば何も変えない @test(memory_answers_as_macos_did)
-    #[flux_rs::spec(fn(&mut Self, Span<u64>, u32) -> Result<(), Failure>)]
-    pub fn protect(&mut self, Span { start: at, len: size }: Span<u64>, bits: u32) -> Result<(), Failure> {
-        let end = range_end(at, size).ok_or(Refusal::Invalid)?;
-        if end == at {
-            return Ok(());
-        }
-        self.above_page_zero(at)?;
-        // (先頭のページだけは、旗より先に見る)
-        self.mapped(at, at.saturating_add(1))?;
-        if bits & PROT_REFUSED != 0 {
-            return Err(Refusal::Invalid.into());
-        }
-        if bits & PROT_SIGNS != 0 {
-            return Err(Failure::Unmeasured(Case::Signing));
-        }
-        let prot = protection(bits);
-        let raises = |area: &Area| [Access::Read, Access::Write, Access::Execute].into_iter().any(|access| prot.allows(access) && !area.prot.allows(access));
-        let areas = self.mapped(at, end)?;
-        if bits & PROT_WRITE != 0 && areas.iter().any(|area| self.layout.shares.is_read_only(area)) {
-            return Err(Refusal::Denied.into());
-        }
-        if areas.iter().any(|area| area.kind == Kind::Object(0) && raises(area)) {
-            return Err(Failure::Unmeasured(Case::MaximumProtection));
-        }
-        self.space.protect(&(at..end), prot)?.map_err(Abort::Limit)?;
-        // (共有する写しは、書かれた印を付けられるように、次に触れたときに置き直す)
-        for area in areas.iter().filter(|area| matches!(area.kind, Kind::Shown(_))) {
-            self.space.unmap(&(area.start.max(at)..area.end.min(end)))?.map_err(Abort::Limit)?;
-        }
-        self.layout.areas.protect(&(at..end), prot);
-        Ok(())
-    }
-
-    /// msync(2)。共有する対応づけの書いたものは、どのシステムコールの前にも [`ProcessMemory::settle`] がファイルへ戻してある。
-    ///
-    /// # 契約
-    /// - 拒む: `at` がページの境でない、長さが 0、相いれない旗なら EINVAL、対応の無い所があれば ENOMEM、page zero なら確かめていない使い方
-    /// - 後: 範囲の全てが対応している @test(memory_answers_as_macos_did)
-    pub fn sync(&self, Span { start: at, len: size }: Span<u64>, flags: u32) -> Result<(), Failure> {
-        let end = range_end(at, size).filter(|end| *end > at).ok_or(Refusal::Invalid)?;
-        if flags & MS_ASYNC != 0 && flags & MS_SYNC != 0 {
-            return Err(Refusal::Invalid.into());
-        }
-        self.above_page_zero(at)?;
-        self.mapped(at, end).map(|_| ())
-    }
-
-    /// mmap(2)。
-    ///
-    /// # 契約
-    /// - 拒む: macOS と同じ順に、正しくない長さ・旗・番地・印なら EINVAL、開いていない記述子なら EBADF、開き方の許さない権限なら EACCES、置く所が無ければ ENOMEM。4 GiB より下と page zero は確かめていない使い方
-    /// - 後: 置いた番地 (ファイルなら、ページの中の位置を足す)。長さが 0 なら何も置かずに 0。ファイルの内容は、共有するなら常に同じもの、しないなら今のもので後の書き込みは見えない @test(memory_answers_as_macos_did)
-    /// - 失敗: 変えうる self, files — 決まった番地へ置くとき、前の対応を外した後で資源が尽きる @test(memory_out_of_resources_stops)
-    #[flux_rs::spec(fn<S>(&mut Self, &mut Files<S>, Request) -> Result<u64, Failure>)]
-    pub fn map<S: Store>(&mut self, files: &mut Files<S>, request: Request) -> Result<u64, Failure> {
-        let shape = request::shape(&request).ok_or(Refusal::Invalid)?;
-        let request::Shape { within, from, bytes, anonymous, .. } = shape;
-        let Request { protection: bits, flags, fd, .. } = request;
-        let file = if anonymous {
-            None
-        } else {
-            let file = files.file(fd)?.ok_or(Refusal::Invalid)?;
-            let (access, shared) = (files.opened(fd)?.access, flags & MAP_SHARED != 0);
-            let bits = bits & PROT_ANY;
-            if shared && !access.writes() && bits & PROT_WRITE != 0 || bits != 0 && !access.reads() {
-                return Err(Refusal::Denied.into());
-            }
-            Some((file, shared.then_some(access.writes())))
-        };
-        let placement = request::placement(&request, &shape, self.layout.lowest).map_err(|unplaceable| match unplaceable {
-            request::Unplaceable::NoMemory => Failure::NoMemory,
-            request::Unplaceable::LowAddress => Failure::Unmeasured(Case::LowAddress),
-            request::Unplaceable::PageZero => Failure::Unmeasured(Case::PageZero),
-        })?;
-        let start = match placement {
-            request::Placement::Nothing => return Ok(0),
-            request::Placement::Fixed(start) => start,
-            request::Placement::Above(wish) => self.room(wish, bytes).ok_or(Failure::NoMemory)?,
-        };
-        let end = start.checked_add(bytes).filter(|end| *end <= USER_END).ok_or(Failure::NoMemory)?;
-        self.clear(start, end)?;
-        let prot = protection(if flags & MAP_TPRO != 0 { bits & !PROT_WRITE } else { bits });
-        let origin = start.wrapping_sub(from);
-        let kind = match file {
-            None => Kind::Private,
-            Some((file, Some(writable))) => Kind::Shown(self.layout.shares.add(files, file, origin, writable)?),
-            Some((file, None)) => {
-                let number = unused(self.layout.sources.iter().map(|source| source.number))?;
-                self.layout.sources.push(Source { number, file, origin });
-                Kind::Absent(number)
-            }
-        };
-        self.layout.areas.insert(Area { start, end, prot, kind });
-        self.follow(files)?;
-        Ok(if anonymous { start } else { start.saturating_add(within) })
-    }
-
-    /// 番地 `wish` から上の、`bytes` バイトが入る最初の空き。`wish` が 0 なら、置ける最も低い番地から。
-    ///
-    /// # 契約
-    /// - 拒む: 入る空きが無ければ `None`
-    /// - 後: `wish` 以上のページの境で、どの使われている範囲とも重ならない @test(memory_answers_as_macos_did)
-    fn room(&self, wish: u64, bytes: u64) -> Option<u64> {
-        let low = wish.checked_next_multiple_of(PAGE_BYTES)?.max(SEARCH_LOWEST).max(self.layout.lowest);
-        lowest_gap(self.layout.areas.as_slice(), &(low..USER_END), Wanted { len: bytes, gap: 0 })
-    }
-
-    /// 共有する対応づけに書かれたものを、ファイルへ戻す。ファイルの層を使う前に必ず呼ぶ。
-    ///
-    /// # 契約
-    /// - 後: ファイルの内容は、対応づけが見せるものと同じ @test(memory_answers_as_macos_did)
-    /// - 失敗: 変えうる self, files — 途中まで戻すことがある @test(memory_out_of_resources_stops)
-    pub fn settle<S: Store>(&mut self, files: &mut Files<S>) -> Result<(), Abort> {
-        self.layout.shares.settle(&mut self.space, &self.layout.areas, files)
-    }
-
-    /// 終わるプロセスの対応づけを全て外し、使っていたファイルを手放す。
-    ///
-    /// # 契約
-    /// - 後: どの番地も使われておらず、対応づけに書かれたものはファイルにある @test(shared_mappings_follow_the_file)
-    /// - 失敗: 変えうる self, files — 途中まで戻すことがある @test(memory_out_of_resources_stops)
-    pub fn leave<S: Store>(&mut self, files: &mut Files<S>) -> Result<(), Abort> {
-        self.space.unmap(&(0..USER_END))?.map_err(Abort::Limit)?;
-        self.layout.areas.remove(&(0..USER_END));
-        self.layout.sources.clear();
-        self.layout.shares.follow(&mut self.space, &self.layout.areas, files)
-    }
-
-    /// 対応づけを、変わったファイルに合わせる: 共有する写しを読み直し、新しく内容のできたページをその内容で置く。ファイルの内容を変えた後に必ず呼ぶ。
-    ///
-    /// # 契約
-    /// - 拒む: ファイルの層の失敗、kome の失敗と資源の上限なら `Failure`
-    /// - 後: ファイルの終わりを含むページまでは、今の内容か、前に置いた内容がある @test(memory_answers_as_macos_did)
-    /// - 失敗: 変えうる self, files — 前のページを置いた後で止まる @test(memory_out_of_resources_stops)
-    pub fn follow<S: Store>(&mut self, files: &mut Files<S>) -> Result<(), Failure> {
-        self.layout.shares.follow(&mut self.space, &self.layout.areas, files)?;
-        let absent: Vec<(Area, Source)> = self.layout.areas.as_slice().iter().filter_map(|area| Some((*area, *self.layout.sources.iter().find(|source| area.kind == Kind::Absent(source.number))?))).collect();
-        for (area, source) in absent {
-            let from = area.start.wrapping_sub(source.origin);
-            let left = files.length(source.file)?.saturating_sub(from).min(area.end.saturating_sub(area.start));
-            let Some(left) = left.checked_next_multiple_of(PAGE_BYTES).filter(|left| *left > 0) else { continue };
-            let mut contents = Vec::new();
-            room(&mut contents, usize::try_from(left).map_err(|_| Abort::Limit(kome::Resource::HostMemory))?)?;
-            files.contents(source.file, from, &mut contents)?;
-            let end = area.start.saturating_add(left);
-            self.space.place(&(area.start..end), area.prot, &contents)?.map_err(Abort::Limit)?;
-            self.layout.areas.remove(&(area.start..end));
-            self.layout.areas.insert(Area { end, kind: Kind::Private, ..area });
-        }
-        Ok(())
-    }
 }
 
 /// `data` を、後ろに 0 を足して `size` バイトまで伸ばす。
@@ -473,37 +267,4 @@ pub(crate) fn room(data: &mut Vec<u8>, size: usize) -> Result<(), Abort> {
 }
 
 #[cfg(test)]
-mod tests {
-    use kome::{AddrWidth, InstanceId, Kernel, Limits};
-    use sake_files::store::InMemory;
-    use sake_files::{Access, Create, Identity, LastLink, Open, Path, Process, Rules, Start, Status, Time};
-    use sake_guestmem::region::VecRegion;
-    use sake_process::space::Spaces;
-
-    use super::*;
-
-    /// 内容を待つページが全て無くなった対応づけの出どころは、残らない。
-    #[test]
-    fn sources_last_as_long_as_their_pages() {
-        let identity = Identity { user: 501, group: 20 };
-        let mut files = Files::new(Rules::MACOS, Start { process: Process(2), identity, root: identity, mode: 0o700, mask: 0, descriptors: 8, now: Time::default() }, InMemory::new(1 << 20));
-        let how = Open { access: Access::ReadWrite, status: Status::NONE, create: Create::New(0o600), link: LastLink::Follow, truncate: false, directory: false, largest: None, close_on_exec: false, kept: 0 };
-        let fd = files.open(Path::here(b"f"), how).unwrap();
-        let (mut spaces, process) = Spaces::alone(Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap().0, VecRegion::default(), AddrWidth::Bits64).unwrap();
-        let mut memory = ProcessMemory { space: spaces.of(process), layout: &mut Layout::new(SEARCH_LOWEST) };
-        let request = Request { at: 0, size: 2 * PAGE_BYTES, protection: PROT_READ, flags: 2, fd, offset: 0 };
-        let (first, second) = (memory.map(&mut files, request).unwrap(), memory.map(&mut files, request).unwrap());
-        let numbers = |memory: &ProcessMemory<'_, VecRegion>| memory.layout.sources.iter().map(|source| source.number).collect::<Vec<_>>();
-        assert_eq!(numbers(&memory), [0, 1]);
-        // 半分だけ外しても、残りのページが内容を待つ
-        memory.unmap(Span { start: first, len: PAGE_BYTES }).unwrap();
-        assert_eq!(numbers(&memory), [0, 1]);
-        memory.unmap(Span { start: first + PAGE_BYTES, len: PAGE_BYTES }).unwrap();
-        assert_eq!(numbers(&memory), [1]);
-        // 空いた番号から使う
-        assert_eq!(memory.map(&mut files, request), Ok(first));
-        assert_eq!(numbers(&memory), [1, 0]);
-        memory.unmap(Span { start: first, len: second + 2 * PAGE_BYTES - first }).unwrap();
-        assert_eq!(numbers(&memory), []);
-    }
-}
+mod tests;

@@ -9,3 +9,5 @@ ImageEnumerateCertificates@20
 ImageAddCertificate@12
 ImageRemoveCertificate@8
 ImageGetDigestStream@16
+ImageLoad@8
+ImageUnload@4

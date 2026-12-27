@@ -1,6 +1,7 @@
 //! HGLOBAL の上の流れの状態。動きは `sake-ole32` の `flow`。
 
 use sake_save::Save;
+pub use sake_ole32_core::flow::Spot;
 use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::cases::Ole32Case;
@@ -24,29 +25,6 @@ pub struct View {
     pub shared: u32,
     /// 位置。
     pub at: Spot<u32>,
-}
-
-/// 流れの位置。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Spot<T> {
-    /// 先頭からのバイト数。
-    At(T),
-    /// 番号の読み手が Windows で読み終えた所。どこまで読んだかは測っていない。先頭か終わりからの Seek で決まる。
-    Adrift(u32),
-}
-
-impl<T: Copy> Spot<T> {
-    /// 決まっている位置。
-    ///
-    /// # 契約
-    /// - 拒む: 読み手だけが知る位置は `None`
-    /// - 後: 先頭からのバイト数 @test(sake::guests wicframe::the_default_host_matches_windows)
-    pub const fn known(self) -> Option<T> {
-        match self {
-            Spot::At(at) => Some(at),
-            Spot::Adrift(_) => None,
-        }
-    }
 }
 
 impl View {
