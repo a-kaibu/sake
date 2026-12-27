@@ -5,6 +5,10 @@
 //! EMF の見出しの枠は、記録の外接の四角を装置の画素から 0.01 mm へ直したもの (四捨五入、半分は 0 から遠い方)。線の無い記録の四角は
 //! (0, 0, -1, -1)。CreateEnhMetaFile に枠を渡せば、枠はそれ。
 
+pub mod format;
+
+pub use format::Format;
+
 use sake_geom::{Point, Rect, Size};
 use sake_num::{Absent, Clamped, OrAbsent as _};
 use sake_save::Save;
@@ -291,15 +295,4 @@ pub fn header_copy(bytes: &[u8], size: u32) -> Option<Vec<u8>> {
 #[must_use]
 pub fn header_size(bytes: &[u8]) -> Option<u32> {
     bytes.get(4..8).and_then(|part| part.try_into().ok()).map(u32::from_le_bytes)
-}
-
-/// メタファイルの形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Format {
-    /// WMF (Windows のメタファイル)。
-    #[save(1)]
-    Windows,
-    /// EMF (拡張メタファイル)。
-    #[save(2)]
-    Enhanced,
 }
