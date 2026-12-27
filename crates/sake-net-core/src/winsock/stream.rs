@@ -13,10 +13,14 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use std::collections::VecDeque;
 
-use super::select::Interest;
 use super::{Denied, Machine};
 use crate::inet::{ANY, Claim, Endpoint, Transport};
-use crate::local::{Ends, Shut, Trouble};
+use crate::local::{Ends, Trouble};
+
+mod io;
+
+mod parts;
+pub use parts::{Filling, Dial, Connected, Failure, outside, How, Accepted};
 
 #[cfg(test)]
 mod tests;
@@ -29,56 +33,6 @@ pub const REFUSAL: u64 = 2_000_000_000;
 
 /// 一度の send と recv で扱う長さの上限。
 pub const LARGEST: u32 = 1 << 24;
-
-/// 受けている途中の recv の入れ物: 長さと、書いた長さと、長さの分を揃えるまで待つか (MSG_WAITALL)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Filling {
-    #[save(1)]
-    len: u32,
-    #[save(2)]
-    got: u32,
-    #[save(3)]
-    all: bool,
-}
-
-impl Filling {
-    /// 長さ `len` の空の入れ物。
-    #[must_use]
-    pub const fn new(len: u32, all: bool) -> Filling {
-        Filling { len, got: 0, all }
-    }
-
-    /// 書いた長さ。
-    #[must_use]
-    pub const fn got(self) -> u32 {
-        self.got
-    }
-
-    /// 次に受け取る長さ ([`LARGEST`] まで)。
-    #[must_use]
-    pub const fn room(self) -> u32 {
-        let left = self.len.saturating_sub(self.got);
-        if left < LARGEST { left } else { LARGEST }
-    }
-
-    /// 入れ物の番地 `base` のうち、次に書く番地。
-    #[must_use]
-    pub const fn at(self, base: u32) -> u32 {
-        base.wrapping_add(self.got)
-    }
-
-    /// `count` 書いた後の入れ物。
-    #[must_use]
-    pub const fn took(self, count: u32) -> Filling {
-        Filling { got: self.got.saturating_add(count), ..self }
-    }
-
-    /// `count` 受けた後も待つか: 揃えるまで待つ入れ物で、何か届いたがまだ足りない。
-    #[must_use]
-    pub const fn wants_more(self, count: u32) -> bool {
-        self.all && count != 0 && self.got < self.len
-    }
-}
 
 /// 接続が切れたわけ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -140,94 +94,6 @@ impl Queue {
     fn full(&self) -> bool {
         u32::try_from(self.waiting.len()).is_ok_and(|waiting| waiting >= self.room)
     }
-}
-
-/// `connect` の行き先と時刻。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Dial {
-    /// つなぐ番地と port。
-    pub to: Endpoint,
-    /// 今の時刻 (ナノ秒)。
-    pub now: u64,
-}
-
-/// `connect` の答え。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Connected {
-    /// つながった。
-    Joined,
-    /// 外へ頼んだ。成り行きは後で分かる ([`Machine::dialing`])。
-    Dialing,
-    /// この時刻に、この理由で失敗する。
-    FailedAt {
-        /// 失敗する時刻 (ナノ秒)。
-        at: u64,
-        /// 理由。
-        failure: Failure,
-    },
-}
-
-/// つながらなかった理由。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub enum Failure {
-    /// 相手が待ち受けていない (WSAECONNREFUSED)。
-    #[default]
-    #[save(1)]
-    Refused,
-    /// 行き先への道が無い (WSAENETUNREACH)。
-    #[save(2)]
-    Unreachable,
-    /// 行き先にできない番地 (WSAEADDRNOTAVAIL)。
-    #[save(3)]
-    NoAddress,
-    /// 返事が無い (WSAETIMEDOUT)。
-    #[save(4)]
-    TimedOut,
-}
-
-/// 外への網の無い機械が番地 `address` へつないだときの失敗。127.0.0.0/8 は機械の中で、`None`。
-///
-/// # 契約
-/// - 後: 多重の宛先と 255.255.255.255 は `NoAddress`、ほかの機械の外は `Unreachable` @test(sake-net-core winsock::stream::tests::outside_addresses_never_join)
-#[must_use]
-pub const fn outside(address: [u8; 4]) -> Option<Failure> {
-    match address {
-        [127, ..] => None,
-        [224..=239, ..] | [255, 255, 255, 255] => Some(Failure::NoAddress),
-        _ => Some(Failure::Unreachable),
-    }
-}
-
-/// `shutdown` の閉じる向き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum How {
-    /// SD_RECEIVE。
-    Receive,
-    /// SD_SEND。
-    Send,
-    /// SD_BOTH。
-    Both,
-}
-
-impl How {
-    /// `shutdown` の引数の向き。
-    #[must_use]
-    pub const fn of(how: u32) -> Option<How> {
-        match how {
-            0 => Some(How::Receive),
-            1 => Some(How::Send),
-            2 => Some(How::Both),
-            _ => None,
-        }
-    }
-}
-
-/// 受け付けた接続。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Accepted {
-    end: u64,
-    /// 相手の番地。
-    pub remote: Endpoint,
 }
 
 impl<O: Copy + Ord> Machine<O> {
@@ -382,110 +248,6 @@ impl<O: Copy + Ord> Machine<O> {
             Some(broken) => Err(broken.denied()),
             None => Ok(number),
         }
-    }
-
-    /// つながった相手へ送り、受け付けた長さを返す (`send`)。
-    ///
-    /// # 契約
-    /// - 拒む: つながっていなければ `NotConnected`、切れていれば `Aborted` か `Reset`、送る向きを閉じていれば `Shutdown`、
-    ///   相手の読み残しが [`BUFFERED`] 以上なら `WouldBlock`
-    /// - 後: 相手が読める @test(sake-net-core winsock::stream::tests::a_connection_is_accepted_and_carries_bytes)
-    ///
-    /// # Errors
-    /// [`Denied`] の理由。
-    pub fn send(&mut self, owner: O, data: &[u8]) -> Result<usize, Denied> {
-        let number = self.joined(owner)?;
-        if self.sides.get(&number).is_some_and(|side| side.mute) {
-            return Err(Denied::Shutdown);
-        }
-        if !data.is_empty() && self.streams.peer(number).is_some_and(|peer| self.streams.waiting(peer) >= BUFFERED) {
-            return Err(Denied::WouldBlock);
-        }
-        self.streams.send(number, data).map_err(trouble)
-    }
-
-    /// 届いた内容を `out` に写し、長さを返す (`recv`)。`keep` なら読んだことにしない (MSG_PEEK)。
-    ///
-    /// # 契約
-    /// - 拒む: つながっていなければ `NotConnected`、切れていれば `Aborted` か `Reset`、受ける向きを閉じていれば `Shutdown`、
-    ///   何も無くて相手が開いていれば `WouldBlock` (長さ 0 の `out` でも)
-    /// - 後: 送った順。相手が終えて読み切れば 0 @test(sake-net-core winsock::stream::tests::a_connection_is_accepted_and_carries_bytes)
-    ///
-    /// # Errors
-    /// [`Denied`] の理由。
-    pub fn receive(&mut self, owner: O, out: &mut [u8], keep: bool) -> Result<usize, Denied> {
-        let number = self.joined(owner)?;
-        if self.sides.get(&number).is_some_and(|side| side.deaf) {
-            return Err(Denied::Shutdown);
-        }
-        if out.is_empty() && self.streams.waiting(number) == 0 && !self.streams.over(number) {
-            return Err(Denied::WouldBlock);
-        }
-        let got = if keep { self.streams.peek(number, out) } else { self.streams.take(number, out) };
-        got.map_err(trouble)
-    }
-
-    /// 向きを閉じる (`shutdown`)。
-    ///
-    /// # 契約
-    /// - 拒む: つながっていなければ `NotConnected`
-    /// - 後: 送る向きを閉じると、相手は読み切って終わりを読む @test(sake-net-core winsock::stream::tests::a_connection_is_accepted_and_carries_bytes)
-    ///
-    /// # Errors
-    /// [`Denied`] の理由。
-    pub fn shutdown(&mut self, owner: O, how: How) -> Result<(), Denied> {
-        let number = *self.numbers.get(&owner).ok_or(Denied::NotConnected)?;
-        let side = self.sides.get_mut(&number).ok_or(Denied::NotConnected)?;
-        side.deaf |= how != How::Send;
-        side.mute |= how != How::Receive;
-        if how != How::Receive {
-            self.streams.shutdown(number, Shut { read: false, write: true }).map_err(trouble)?;
-        }
-        Ok(())
-    }
-
-    /// ソケット `owner` が時刻 `now` に読める・書ける・例外があるか (`select`)。
-    ///
-    /// # 契約
-    /// - 後: 待ち受けは接続を待たせていれば読める。つながった端は、読むものがあるか終わりか切れていれば読め、相手の読み残しが
-    ///   [`BUFFERED`] より少ないか切れていれば書ける。UDP は書けて、並ぶものがあれば読め、`connect` が失敗していれば例外。断られた待たない接続は例外
-    ///   @test(sake-net-core winsock::select::tests::the_machine_tells_what_is_ready)
-    #[must_use]
-    pub fn readiness(&self, owner: O, transport: Transport, now: u64) -> Interest {
-        if transport == Transport::Datagram {
-            let (read, except) = self.datagram_marks(owner);
-            return Interest { read, write: true, except };
-        }
-        let Some(&number) = self.numbers.get(&owner) else { return Interest::default() };
-        if let Some(queue) = self.queues.get(&number) {
-            return Interest { read: !queue.waiting.is_empty(), write: false, except: false };
-        }
-        if self.sides.contains_key(&number) {
-            let cut = self.failed(owner);
-            let full = self.streams.peer(number).is_some_and(|peer| self.streams.waiting(peer) >= BUFFERED);
-            let read = cut || self.streams.waiting(number) != 0 || self.streams.over(number);
-            return Interest { read, write: cut || !full, except: false };
-        }
-        Interest { read: false, write: false, except: self.failure_by_now(owner, now).is_some() }
-    }
-
-    /// 待たない接続がまだ断られていなければ、断られる時刻 (ナノ秒)。
-    #[must_use]
-    pub fn refusal_after(&self, owner: O, now: u64) -> Option<u64> {
-        let at = *self.refusals.get(self.numbers.get(&owner)?)?;
-        (now < at).then_some(at)
-    }
-
-    /// 読んでいない長さ (`FIONREAD`)。
-    #[must_use]
-    pub fn available(&self, owner: O) -> usize {
-        self.numbers.get(&owner).map(|&number| self.streams.waiting(number)).absent(Absent::NotFound, 0)
-    }
-
-    /// 相手の番地 (`getpeername`)。
-    #[must_use]
-    pub fn remote(&self, owner: O) -> Option<Endpoint> {
-        self.numbers.get(&owner).and_then(|number| self.sides.get(number)).map(|side| side.remote).or_else(|| self.datagram_peer(owner))
     }
 }
 

@@ -13,6 +13,7 @@ pub use self::address::Address;
 pub use self::filter::{Filter, FilterCodes};
 pub use self::solid::Solid;
 
+use super::generation::{Generation, STEPS, step};
 use sake_num::{Absent, OrAbsent as _};
 use crate::single::low_f32;
 use super::aniso::{Footprint, spread};
@@ -24,8 +25,6 @@ use super::mip::{Mips, PARTS, Seat};
 use sake_mem::guest::host_len;
 use crate::single::floor_i32;
 
-/// 線形の混ぜの、1 テクセルの分け方。
-const STEPS: i32 = 32;
 /// 体積の線形の混ぜの、途中の値の刻み (1 テクセルの値を何倍にして持つか)。
 const FINE: u32 = 128;
 /// 線形の混ぜの、四つの重みの和。
@@ -85,6 +84,8 @@ pub struct Texture<'a> {
     pub mips: Option<Mips>,
     /// 種類ごとの中身。
     pub body: Body<'a>,
+    /// 線形の標本の座標の丸め方の世代。
+    pub subtexel: Generation,
 }
 
 /// 線形の混ぜの重みの和。
@@ -117,16 +118,6 @@ impl Sums {
             Sums::Kept => over(sum.saturating_mul(128).checked_div(whole).absent(Absent::DividedByZero, 0)) / 128.0 / 255.0,
         }
     }
-}
-
-/// 線形の標本の座標 `at` (テクセルの単位) の、前のテクセルの番号と、次のテクセルの重み ([`STEPS`] が全て)。
-///
-/// # 契約
-/// - 後: 単精度で 0.5 を引いて切り捨てた番号と、その端数を 1/[`STEPS`] へ切り捨てた値 @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d8volume::the_default_host_matches_windows)
-fn step(at: f64) -> (i32, i32) {
-    let at = f64::from(crate::single::narrow(at) - 0.5);
-    let whole = at.floor();
-    (floor_i32(whole), floor_i32((at - whole) * f64::from(STEPS)))
 }
 
 impl Weighted {
@@ -191,7 +182,7 @@ impl Texture<'_> {
     /// # 契約
     /// - 後: 重みを掛けて足した値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     pub(super) fn weighted(&self, level: &Level<'_>, [u, v]: [f64; 2]) -> Weighted {
-        let ((left, far), (top, below)) = (step(u * f64::from(level.width)), step(v * f64::from(level.height)));
+        let ((left, far), (top, below)) = (step(u * f64::from(level.width), self.subtexel), step(v * f64::from(level.height), self.subtexel));
         let (right, bottom) = (left.saturating_add(1), top.saturating_add(1));
         let [near, far, above, below] = [STEPS.saturating_sub(far), far, STEPS.saturating_sub(below), below].map(i32::unsigned_abs);
         let parts = [

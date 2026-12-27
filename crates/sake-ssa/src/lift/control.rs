@@ -1,7 +1,7 @@
 //! 分岐と、フラグ・累算器・バイトの並びの命令の持ち上げ。
 
 use sake_cpu::alu::DivideError;
-use sake_cpu::inst::{AddrSize, LoopKind, MulDiv, Op, Place, Target, Trap};
+use sake_cpu::inst::{AddrSize, LoopKind, MulDiv, Op, Place, Target, Trap, SelectorMove, StackOp};
 use sake_cpu::{Flags, Reg, RegRef, Width};
 
 use super::Exec;
@@ -83,18 +83,20 @@ impl Exec<'_> {
             | Op::Shift { .. }
             | Op::Setcc { .. }
             | Op::Cmov { .. }
-            | Op::Push { .. }
-            | Op::Pop { .. }
+            | Op::Stack(
+                StackOp::Push { .. }
+                | StackOp::Pop { .. }
+                | StackOp::Pushad { .. }
+                | StackOp::Popad { .. }
+                | StackOp::Pushf { .. }
+                | StackOp::Popf { .. },
+            )
             | Op::Leave
             | Op::DoubleShift { .. }
             | Op::Bit { .. }
             | Op::Xadd { .. }
             | Op::Cmpxchg { .. }
             | Op::Cmpxchg8b { .. }
-            | Op::Pushad { .. }
-            | Op::Popad { .. }
-            | Op::Pushf { .. }
-            | Op::Popf { .. }
             | Op::Str { .. }
             | Op::Trap(_)
             | Op::Into
@@ -102,7 +104,8 @@ impl Exec<'_> {
             | Op::Sse(_)
             | Op::Mmx(_)
             | Op::Cpuid
-            | Op::Rdtsc | Op::StoreSegment { .. } | Op::LoadSegment { .. }
+            | Op::Rdtsc
+            | Op::Selector(SelectorMove::Store { .. } | SelectorMove::Load { .. })
             | Op::Call { .. }
             | Op::Jmp { .. }
             | Op::Jcc { .. }
@@ -224,12 +227,14 @@ impl Exec<'_> {
             | Op::Cmpxchg8b { .. }
             | Op::Setcc { .. }
             | Op::Cmov { .. }
-            | Op::Push { .. }
-            | Op::Pop { .. }
-            | Op::Pushad { .. }
-            | Op::Popad { .. }
-            | Op::Pushf { .. }
-            | Op::Popf { .. }
+            | Op::Stack(
+                StackOp::Push { .. }
+                | StackOp::Pop { .. }
+                | StackOp::Pushad { .. }
+                | StackOp::Popad { .. }
+                | StackOp::Pushf { .. }
+                | StackOp::Popf { .. },
+            )
             | Op::Lahf
             | Op::Sahf
             | Op::Flag(_)
@@ -246,8 +251,7 @@ impl Exec<'_> {
             | Op::Mmx(_)
             | Op::Cpuid
             | Op::Rdtsc
-            | Op::StoreSegment { .. }
-            | Op::LoadSegment { .. } => return None,
+            | Op::Selector(SelectorMove::Store { .. } | SelectorMove::Load { .. }) => return None,
         })
     }
 

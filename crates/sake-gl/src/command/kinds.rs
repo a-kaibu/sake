@@ -1,0 +1,61 @@
+//! 呼び出しの作り方と分け方。
+
+use super::*;
+
+impl Command {
+    /// 単位の語 `unit` の座標を `values` (横から順。足りない成分は (0, 0, 0, 1) のもの) にする呼び出し。
+    ///
+    /// # 契約
+    /// - 後: [`Command::MultiTexCoord`] @test(sake-gl command::tests::missing_coords_are_filled)
+    #[must_use]
+    pub fn multi_tex_coord(unit: u32, values: &[f32]) -> Command {
+        let mut coords = FIRST_COORDS;
+        for (to, from) in coords.iter_mut().zip(values) {
+            *to = *from;
+        }
+        Command::MultiTexCoord(unit, coords)
+    }
+
+    /// 2.x で足された呼び出し (GL_ADD の合わせ方) か。
+    ///
+    /// # 契約
+    /// - 後: glTexEnv の合わせ方を GL_ADD にするものだけ真 @test(sake-gl command::tests::missing_coords_are_filled)
+    #[must_use]
+    pub const fn is_modern(&self) -> bool {
+        matches!(self, Command::TexEnv(_, name, value) if adds(*name, value))
+    }
+
+    /// 値の数を決めるときに分かる誤り。リストは、この呼び出しの代わりに、いつでも同じ誤りになる呼び出しを取っておく。
+    #[must_use]
+    pub(crate) fn sizing_error(&self) -> Option<GlError> {
+        if let Command::Begin(primitive) = *self {
+            return Primitive::new(primitive).is_none().then_some(GlError::InvalidEnum);
+        }
+        let (shape, given) = if let Command::Light(_, name, value) = *self {
+            (Shape::of_light(name), value)
+        } else if let Command::LightModel(name, value) = *self {
+            (Shape::of_scene(name), value)
+        } else if let Command::Fog(name, value) = *self {
+            (Shape::of_fog(name), value)
+        } else if let Command::TexParameter(_, name, value) = *self {
+            (Shape::of_texture(name), value)
+        } else if let Command::TexEnv(_, name, value) = *self {
+            (Shape::of_env(name), value)
+        } else if let Command::TexGen(_, name, value) = *self {
+            (Shape::of_gen(name), value)
+        } else {
+            return None;
+        };
+        let many = matches!(shape, Shape::Color | Shape::Three | Shape::Four);
+        (shape == Shape::Unknown || many && matches!(given, Given::One(_))).then_some(GlError::InvalidEnum)
+    }
+
+    /// glBegin と glEnd の間で呼べるか。
+    ///
+    /// # 契約
+    /// - 後: 頂点を渡すもの、今の値と材質を変えるもの、glFlush、glFinish だけが真 @test(only_vertex_values_change_between_begin_and_end)
+    #[must_use]
+    pub const fn inside(&self) -> bool {
+        matches!(self, Command::Vertex(_) | Command::Flush | Command::Color(_) | Command::TexCoord(_) | Command::MultiTexCoord(..) | Command::Normal(_) | Command::Index(_) | Command::Edge(_) | Command::Material(..))
+    }
+}

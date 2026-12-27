@@ -1,7 +1,6 @@
 //! 深度の画素の写しの性質。行を一つずつ組み立てる素直な写しと比べる。
 
-use crate::d3d8::depth::Lines;
-use super::{narrow, widened};
+use super::{Lines, narrow, widened};
 use proptest::collection::vec;
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert_eq, proptest};
 
