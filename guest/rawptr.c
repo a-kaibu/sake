@@ -55,6 +55,16 @@ IMPORT DWORD WINAPI CredIsMarshaledCredentialA(DWORD);
 IMPORT DWORD WINAPI CredIsMarshaledCredentialW(DWORD);
 IMPORT DWORD WINAPI CredGetSessionTypes(DWORD, DWORD);
 IMPORT DWORD WINAPI CredFree(DWORD);
+IMPORT DWORD WINAPI CredWriteA(DWORD, DWORD);
+IMPORT DWORD WINAPI CredWriteW(DWORD, DWORD);
+IMPORT DWORD WINAPI CredReadA(DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI CredReadW(DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI CredDeleteA(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI CredDeleteW(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI CredEnumerateA(DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI CredEnumerateW(DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI CredReadDomainCredentialsA(DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI CredReadDomainCredentialsW(DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI AddAtomA(DWORD);
 IMPORT DWORD WINAPI VerLanguageNameA(DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI VerLanguageNameW(DWORD, DWORD, DWORD);
@@ -102,6 +112,15 @@ typedef struct {
 /* 利用者の名前を直した資格情報の名前 (ANSI と UTF-16)。 */
 #define MARSHALED (PLACE + 10)
 #define MARSHALEDW (PLACE + 11)
+/* 資格情報の構造体 (正しいものと、中の番地の一つが触れないもの) と、その名前と、TARGET_INFORMATION。 */
+#define CRED (PLACE + 12)
+#define CRED_TARGET (PLACE + 13)
+#define CRED_BLOB (PLACE + 14)
+#define CRED_ATTRIBUTES (PLACE + 15)
+#define CRED_COMMENT (PLACE + 16)
+#define CRED_NAME (PLACE + 17)
+#define CRED_NAMEA (PLACE + 18)
+#define INFO_TARGET (PLACE + 19)
 
 static DWORD users[4] = {0x0201u, 0x05000000u, 32, 545};
 static DWORD authority[2];
@@ -110,7 +129,14 @@ static DWORD descriptor[5];
 static DWORD room[32];
 static DWORD list[6] = {0x00180000u, 1, 0x0201u, 0x05000000u, 32, 545};
 static DWORD size;
-static DWORD *PLACES[] = {users, authority, acl, descriptor, room, list, &size, (DWORD *)0xFFFF0000u, NULL, (DWORD *)"tfnowhere", (DWORD *)"@@CCAAAAA0BA", (DWORD *)L"@@CCAAAAA0BA"};
+static DWORD credential[13];
+static DWORD credential_target[13];
+static DWORD credential_blob[13];
+static DWORD credential_attributes[13];
+static DWORD credential_comment[13];
+static DWORD info_target[10] = {BAD};
+static DWORD *PLACES[] = {users, authority, acl, descriptor, room, list, &size, (DWORD *)0xFFFF0000u, NULL, (DWORD *)"tfnowhere", (DWORD *)"@@CCAAAAA0BA", (DWORD *)L"@@CCAAAAA0BA", credential, credential_target, credential_blob, credential_attributes, credential_comment,
+    (DWORD *)L"sake-test:rawptr", (DWORD *)"sake-test:rawptr", info_target};
 
 static const Case CASES[] = {
     {"InitializeSid.sid", InitializeSid, 3, {BAD, AUTHORITY, 1}},
@@ -240,6 +266,35 @@ static const Case CASES[] = {
     {"CredIsMarshaledCredentialA.text", CredIsMarshaledCredentialA, 1, {BAD}},
     {"CredGetSessionTypes.persists", CredGetSessionTypes, 2, {7, BAD}},
     {"CredFree.buffer", CredFree, 1, {BAD}},
+    {"CredWriteW.credential", CredWriteW, 2, {BAD, 0}},
+    {"CredWriteW.null", CredWriteW, 2, {0, 0}},
+    {"CredWriteW.target", CredWriteW, 2, {CRED_TARGET, 0}},
+    {"CredWriteW.blob", CredWriteW, 2, {CRED_BLOB, 0}},
+    {"CredWriteW.attributes", CredWriteW, 2, {CRED_ATTRIBUTES, 0}},
+    {"CredWriteW.comment", CredWriteW, 2, {CRED_COMMENT, 0}},
+    {"CredWriteA.credential", CredWriteA, 2, {BAD, 0}},
+    {"CredWriteA.target", CredWriteA, 2, {CRED_TARGET, 0}},
+    {"CredWriteW.ok", CredWriteW, 2, {CRED, 0}},
+    {"CredReadW.target", CredReadW, 4, {BAD, 1, 0, ROOM}},
+    {"CredReadW.out", CredReadW, 4, {CRED_NAME, 1, 0, BAD}},
+    {"CredReadW.noout", CredReadW, 4, {CRED_NAME, 1, 0, 0}},
+    {"CredReadA.target", CredReadA, 4, {BAD, 1, 0, ROOM}},
+    {"CredReadA.out", CredReadA, 4, {CRED_NAMEA, 1, 0, BAD}},
+    {"CredEnumerateW.filter", CredEnumerateW, 4, {BAD, 0, ROOM, ROOM}},
+    {"CredEnumerateW.count", CredEnumerateW, 4, {CRED_NAME, 0, BAD, ROOM}},
+    {"CredEnumerateW.out", CredEnumerateW, 4, {CRED_NAME, 0, ROOM, BAD}},
+    {"CredEnumerateW.nocount", CredEnumerateW, 4, {CRED_NAME, 0, 0, ROOM}},
+    {"CredEnumerateW.noout", CredEnumerateW, 4, {CRED_NAME, 0, ROOM, 0}},
+    {"CredEnumerateA.filter", CredEnumerateA, 4, {BAD, 0, ROOM, ROOM}},
+    {"CredReadDomainCredentialsW.info", CredReadDomainCredentialsW, 4, {BAD, 0, ROOM, ROOM}},
+    {"CredReadDomainCredentialsW.noinfo", CredReadDomainCredentialsW, 4, {0, 0, ROOM, ROOM}},
+    {"CredReadDomainCredentialsW.name", CredReadDomainCredentialsW, 4, {INFO_TARGET, 0, ROOM, ROOM}},
+    {"CredReadDomainCredentialsW.count", CredReadDomainCredentialsW, 4, {INFO_TARGET, 2, BAD, ROOM}},
+    {"CredReadDomainCredentialsW.out", CredReadDomainCredentialsW, 4, {INFO_TARGET, 2, ROOM, BAD}},
+    {"CredReadDomainCredentialsA.info", CredReadDomainCredentialsA, 4, {BAD, 0, ROOM, ROOM}},
+    {"CredDeleteW.target", CredDeleteW, 3, {BAD, 1, 0}},
+    {"CredDeleteA.target", CredDeleteA, 3, {BAD, 1, 0}},
+    {"CredDeleteW.ok", CredDeleteW, 3, {CRED_NAME, 1, 0}},
 };
 
 static const Case *now;
@@ -290,6 +345,18 @@ void entry(void) {
     put("rawptr: start\r\n");
     LoadLibraryA("user32.dll");
     PLACES[GUARDED - PLACE] = VirtualAlloc(NULL, 4096, 0x3000u, 4);
+    for (j = 0; j < 5; j++) {
+        DWORD *fields = PLACES[CRED - PLACE + j];
+        fields[1] = 1;
+        fields[2] = (DWORD)L"sake-test:rawptr";
+        fields[8] = 1;
+    }
+    credential_target[2] = BAD;
+    credential_blob[6] = 4;
+    credential_blob[7] = BAD;
+    credential_attributes[9] = 1;
+    credential_attributes[10] = BAD;
+    credential_comment[3] = BAD;
     for (i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
         Registration frame;
         DWORD error;

@@ -8,6 +8,8 @@
 pub(crate) mod numa;
 pub(crate) mod topology;
 
+use sake_kernel32_core::counts::Word as Halves;
+use sake::win::portable::SystemInfoOut;
 use sake::win::kernel32::needs;
 use sake::win::word::Word;
 use sake::end::End;
@@ -25,16 +27,28 @@ use sake::win::kernel32::Kernel32;
 use sake_cpu::exec::cpuid::leaf;
 
 /// 処理器の機能の関数。
-pub static APIS: [Api; 8] = [
+pub static APIS: [Api; 9] = [
+    api!(Kernel32, "GetLargePageMinimum", portable large_page_minimum),
     api!(Kernel32, "IsProcessorFeaturePresent", portable is_processor_feature_present),
-    api!(Kernel32, "GetSystemInfo", get_system_info),
-    api!(Kernel32, "GetNativeSystemInfo", get_native_system_info),
+    api!(Kernel32, "GetSystemInfo", portable get_system_info),
+    api!(Kernel32, "GetNativeSystemInfo", portable get_native_system_info),
     api!(Kernel32, "IsWow64Process", is_wow64_process),
     api!(Kernel32, "GetActiveProcessorGroupCount", processor_group_count),
     api!(Kernel32, "GetMaximumProcessorGroupCount", processor_group_count),
     api!(Kernel32, "GetActiveProcessorCount", processors_in_group),
     api!(Kernel32, "GetMaximumProcessorCount", processors_in_group),
 ];
+
+/// 大きいページの最小の大きさ (x86 の PAE の 2MB。guest/largepage.golden)。
+const LARGE_PAGE: u32 = 0x20_0000;
+
+/// `GetLargePageMinimum`。
+///
+/// # 契約
+/// - 後: 最後のエラーを変えずに [`LARGE_PAGE`] を返す @test(sake::guests largepage::the_default_host_matches_windows)
+const fn large_page_minimum(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+    Ok(Reply::Return(LARGE_PAGE))
+}
 
 /// 見せる処理器の組の数 (4 つの CPU は 1 つの組に収まる)。
 const GROUPS: u32 = 1;
@@ -46,7 +60,7 @@ const ALL_GROUPS: u32 = 0xFFFF;
 /// # 契約
 /// - 後: 組 0 と全ての組 (下位 16 ビットで見る) は [`sake::win::kernel32::affinity::PROCESSORS`] のビットの数、他は `None` @test(sake::guests procgroups::the_default_host_matches_windows) @kani(processor_group_count_of)
 const fn count_in(group: u32) -> Option<u32> {
-    match group & 0xFFFF {
+    match Halves(group).low() {
         0 | ALL_GROUPS => Some(sake::win::kernel32::affinity::PROCESSORS.count_ones()),
         _ => None,
     }
@@ -246,7 +260,8 @@ pub(crate) const fn view_fields(view: View) -> (u16, u32, u32) {
 /// # 契約
 /// - 拒む: 書けなければアクセス違反の例外
 /// - 後: [`write_system_info`] の [`View::Wow`] の欄 @test(sake::guests sysmisc::the_default_host_matches_windows)
-fn get_system_info(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<Reply, End> {
+fn get_system_info(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (SystemInfoOut,)) -> Result<Reply, End> {
+    let info = info.at();
     match needs::word(ctx) {
         Word::Narrow => write_system_info(ctx, info, View::Wow),
         Word::Wide => write_wide_system_info(ctx, info),
@@ -280,7 +295,8 @@ fn write_wide_system_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va) -> Result<R
 /// # 契約
 /// - 拒む: 書けなければアクセス違反の例外
 /// - 後: 32 ビットのプログラムには [`write_system_info`] の [`View::Native`] の欄 (他の欄は GetSystemInfo と同じ。最後のエラーは変えない)、x64 のプログラムには GetSystemInfo と同じ [`write_wide_system_info`] @test(sake::guests nativeinfo::the_default_host_matches_windows) @test(sake::guests x64gui::the_default_host_matches_windows)
-fn get_native_system_info(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<Reply, End> {
+fn get_native_system_info(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (SystemInfoOut,)) -> Result<Reply, End> {
+    let info = info.at();
     match needs::word(ctx) {
         Word::Narrow => write_system_info(ctx, info, View::Native),
         Word::Wide => write_wide_system_info(ctx, info),

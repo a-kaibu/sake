@@ -236,5 +236,164 @@ impl Without {
     }
 }
 
+/// PCM の音の形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pcm {
+    /// 一秒の標本の数。
+    pub rate: u32,
+    /// チャンネルの数。
+    pub channels: u16,
+    /// 一標本のバイト数。
+    pub sample_bytes: u16,
+}
+
+impl Pcm {
+    /// 一秒のバイト数。
+    ///
+    /// # 契約
+    /// - 後: `rate * channels * sample_bytes` (32 ビットの最大で止める) @test(tests::a_second_of_sound_has_every_sample)
+    #[must_use]
+    pub fn bytes_per_second(self) -> u32 {
+        self.rate.saturating_mul(u32::from(self.channels)).saturating_mul(u32::from(self.sample_bytes))
+    }
+}
+
+/// 番地に結び付けた印。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stamp {
+    /// 印の元。
+    pub magic: u32,
+    /// 置いた番地。
+    pub at: u32,
+}
+
+impl Stamp {
+    /// 印の値。
+    ///
+    /// # 契約
+    /// - 後: `magic` と `at` の排他的論理和で、番地が違えば値も違う @test(tests::stamps_differ_by_address)
+    #[must_use]
+    pub const fn value(self) -> u32 {
+        self.magic ^ self.at
+    }
+}
+
+/// 二つ並べた領域の大きさ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Twice(pub u32);
+
+impl Twice {
+    /// 二つぶん。
+    ///
+    /// # 契約
+    /// - 後: 2 倍 (32 ビットの最大で止める) @test(tests::twice_is_the_sum_with_itself)
+    #[must_use]
+    pub const fn total(self) -> u32 {
+        self.0.saturating_mul(2)
+    }
+}
+
+/// 幅の揃った要素の並び。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cells {
+    /// 要素の数。
+    pub count: usize,
+    /// 一つのバイト数。
+    pub width: usize,
+}
+
+impl Cells {
+    /// 全体のバイト数。
+    ///
+    /// # 契約
+    /// - 後: `count * width` (`usize` の最大で止める) @test(tests::cells_take_their_width_each)
+    #[must_use]
+    pub const fn bytes(self) -> usize {
+        self.count.saturating_mul(self.width)
+    }
+
+    /// 終わりの要素を一つ足した全体のバイト数。
+    ///
+    /// # 契約
+    /// - 後: `(count + 1) * width` (`usize` の最大で止める) @test(tests::cells_take_their_width_each)
+    #[must_use]
+    pub const fn terminated_bytes(self) -> usize {
+        self.count.saturating_add(1).saturating_mul(self.width)
+    }
+}
+
+/// 容量と、使った分。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Room {
+    /// 容量。
+    pub capacity: usize,
+    /// 使った分。
+    pub used: usize,
+}
+
+impl Room {
+    /// 残り。
+    ///
+    /// # 契約
+    /// - 後: `capacity - used` (使い過ぎなら 0) @test(tests::room_left_is_what_is_not_used)
+    #[must_use]
+    pub const fn left(self) -> usize {
+        self.capacity.saturating_sub(self.used)
+    }
+}
+
+/// 全体と、済んだ分。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Remaining {
+    /// 全体。
+    pub total: u32,
+    /// 済んだ分。
+    pub done: u32,
+}
+
+impl Remaining {
+    /// 残り。
+    ///
+    /// # 契約
+    /// - 後: `total - done` (超えていれば 0) @test(tests::the_remainder_is_what_is_not_done)
+    #[must_use]
+    pub const fn left(self) -> u32 {
+        self.total.saturating_sub(self.done)
+    }
+}
+
+/// 32 ビットの語の下位と上位の 16 ビット。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Word(pub u32);
+
+impl Word {
+    /// 下位 16 ビット。
+    ///
+    /// # 契約
+    /// - 後: 65536 で割った余り @test(tests::a_word_splits_into_its_halves)
+    #[must_use]
+    pub const fn low(self) -> u32 {
+        self.0 & 0xFFFF
+    }
+
+    /// 上位 16 ビット。
+    ///
+    /// # 契約
+    /// - 後: 65536 で割った商 @test(tests::a_word_splits_into_its_halves)
+    #[must_use]
+    pub const fn high(self) -> u32 {
+        self.0 >> 16
+    }
+
+    /// 下位 8 ビット。
+    ///
+    /// # 契約
+    /// - 後: 256 で割った余り @test(tests::a_word_splits_into_its_halves)
+    #[must_use]
+    pub const fn low_byte(self) -> u32 {
+        self.0 & 0xFF
+    }
+}
+
 #[cfg(test)]
 mod tests;

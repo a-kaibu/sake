@@ -16,7 +16,7 @@ use sake_d3dx9_core::address::Stride;
 use sake_d3dx9_core::profile::{self as rules, CAPS_WORDS, Kind, Profile};
 use sake_save::Save;
 
-use super::{D3dx9, load, file, texture, fill};
+use super::{D3dx9, load, file, texture, fill, from_surface, save};
 
 /// D3DCAPS9 のバイト数。
 const CAPS_BYTES: usize = CAPS_WORDS * 4;
@@ -34,7 +34,7 @@ const GET_DEVICE_CAPS: u32 = 7;
 const NAME_STRIDE: u32 = 8;
 
 /// 装置の方法を呼んだ後の続き: どの頼みの途中か。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Asked {
     /// 頂点シェーダー。
     #[save(1)]
@@ -54,6 +54,12 @@ pub enum Asked {
     /// テクスチャを関数で塗る頼み。
     #[save(6)]
     Fill(#[save(1)] fill::Job),
+    /// 画素を画像ファイルにする頼み。
+    #[save(7)]
+    Save(#[save(1)] save::Job),
+    /// 面から面へ読み込む頼み。
+    #[save(8)]
+    Surface(#[save(1)] from_surface::Step),
 }
 
 /// D3DXCheckVersion。
@@ -125,9 +131,11 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, asked: Asked, result: u32, 
         Asked::Vertex => Kind::Vertex,
         Asked::Pixel => Kind::Pixel,
         Asked::Texture(_) => return Err(state("テクスチャの続きが名前の続きに来た")),
+        Asked::Surface(_) => return Err(state("面から面への読み込みの続きが名前の続きに来た")),
         Asked::Load(_) => return Err(state("画素の読み込みの続きが名前の続きに来た")),
         Asked::File(_) => return Err(state("ファイルのテクスチャの続きが名前の続きに来た")),
         Asked::Fill(_) => return Err(state("関数で塗る続きが名前の続きに来た")),
+        Asked::Save(_) => return Err(state("画像ファイルにする続きが名前の続きに来た")),
     };
     match rules::profile(&words, kind) {
         Some(name) => Ok(Reply::Return(name_address(ctx, name)?.get())),

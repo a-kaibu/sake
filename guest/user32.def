@@ -42,6 +42,7 @@ CloseClipboard@0
 CloseWindow@4
 CopyAcceleratorTableA@12
 CopyAcceleratorTableW@12
+CopyIcon@4
 CopyRect@8
 CountClipboardFormats@0
 CreateAcceleratorTableA@8
@@ -74,6 +75,7 @@ DispatchMessageA@4
 DispatchMessageW@4
 DrawEdge@16
 DrawFocusRect@8
+DrawIcon@16
 DrawIconEx@36
 DrawMenuBar@4
 DrawTextA@20
@@ -136,6 +138,7 @@ GetDlgItem@8
 GetDlgItemInt@16
 GetDlgItemTextA@16
 GetDlgItemTextW@16
+GetCaretBlinkTime@0
 GetDoubleClickTime@0
 GetFocus@0
 GetForegroundWindow@0
@@ -263,6 +266,7 @@ LoadCursorW@8
 LoadIconA@8
 LoadIconW@8
 LoadImageA@24
+LoadImageW@24
 LoadKeyboardLayoutA@8
 LoadMenuA@8
 LoadMenuIndirectA@4
@@ -282,6 +286,7 @@ MonitorFromPoint@12
 MonitorFromRect@8
 MonitorFromWindow@8
 MessageBoxA@16
+MessageBoxW@16
 MoveWindow@24
 MsgWaitForMultipleObjects@20
 MsgWaitForMultipleObjectsEx@20

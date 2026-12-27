@@ -1254,19 +1254,23 @@ fn paint_blocks(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, (codec, filter): (Codec,
     if (surface.width, surface.height) != (size.width, size.height) || job.ask.key != 0 {
         return Err(unsupported(NAME, D3dx9Case::UnmeasuredBlockLoad));
     }
-    let made = if dxt::copied(picture.blocks, codec, size) {
-        picture.bytes.clone()
-    } else {
-        let control = needs::x87_control(ctx)?;
-        let colors = match picture.blocks {
-            Some(source) => dxt::decode(source, &picture.bytes, size, control),
-            None if picture.format == Format::A8R8G8B8 => picture.bytes.as_chunks::<4>().0.iter().map(|pixel| Some(picture.format.decode(pixel))).collect(),
-            None => return Err(unsupported(NAME, D3dx9Case::UnmeasuredBlockLoad)),
-        };
-        let colors = colors.ok_or(state("読む画素が足りない"))?;
-        dxt::encode(codec, &colors, size, filter.dither, control).ok_or(unsupported(NAME, D3dx9Case::UnmeasuredBlockLoad))?
-    };
+    let made = blocks_made(ctx, (codec, filter.dither), size, (picture.blocks, picture.format, &picture.bytes))?;
     write_rows(ctx, &made, host_len(codec.row_bytes(size.width)), (surface.bits, surface.pitch))
+}
+
+/// `size` の段の画素 (塊の形式 `source` の塊か、`format` の画素) を、塊の形式 `codec` の中身にする。
+pub(super) fn blocks_made(ctx: &mut Ctx<'_, '_, D3dx9>, (codec, dither): (Codec, bool), size: Size<u32>, (source, format, bytes): (Option<Codec>, Format, &[u8])) -> Result<Vec<u8>, End> {
+    if dxt::copied(source, codec, size) {
+        return Ok(bytes.to_vec());
+    }
+    let control = needs::x87_control(ctx)?;
+    let colors = match source {
+        Some(source) => dxt::decode(source, bytes, size, control),
+        None if format == Format::A8R8G8B8 => bytes.as_chunks::<4>().0.iter().map(|pixel| Some(format.decode(pixel))).collect(),
+        None => return Err(unsupported(NAME, D3dx9Case::UnmeasuredBlockLoad)),
+    };
+    let colors = colors.ok_or(state("読む画素が足りない"))?;
+    dxt::encode(codec, &colors, size, dither, control).ok_or(unsupported(NAME, D3dx9Case::UnmeasuredBlockLoad))
 }
 
 /// 索引を持つ面に、大きさを変えずにパレットの画像を書く。

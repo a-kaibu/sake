@@ -13,6 +13,7 @@ use sake_save::Save;
 use self::frame::FrameLayer;
 use self::refresh::Refresh;
 use sake_gdi32_core::shared::{Nested, PIXEL, Shared};
+use sake_gdi32_core::window::{overlay_client, screen_from};
 use super::surface::{Area, Depth, Layout, Region};
 use sake::end::End;
 use sake_num::{Absent, OrAbsent};
@@ -345,7 +346,7 @@ impl WindowSurfaces {
     fn screen_area(&self, pane: Pane) -> Option<Area> {
         let (left, top) = self.origin(pane)?;
         let (width, height) = self.screen.size();
-        Some(Area::at(Point { x: 0i64.saturating_sub(i64::from(left)), y: 0i64.saturating_sub(i64::from(top)) }, Size { width: i64::from(width), height: i64::from(height) }))
+        Some(screen_from(Point { x: left, y: top }, Size { width, height }))
     }
 
     /// 領域 `region` (ウィンドウ `hwnd` のクライアントの座標) の、画面に入る所。ウィンドウの DC も BeginPaint の更新の矩形も画面から
@@ -414,24 +415,12 @@ impl WindowSurfaces {
     /// - 後: 見えるウィンドウのクライアントを Z 順の奥から重ねた画素。他は 0 @test(sake::guests d3d8cursor::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, (u32, u32), &[Hwnd]) -> Vec<u8>)]
     pub fn screen_pixels(&mut self, (width, height): (u32, u32), front_first: &[Hwnd]) -> Vec<u8> {
-        let mut screen = vec![0; Shared::len(Size { width, height })];
-        let whole = Rect { left: 0, top: 0, right: width.cast_signed(), bottom: height.cast_signed() };
+        let size = Size { width, height };
+        let mut screen = vec![0; Shared::len(size)];
         for hwnd in front_first.iter().rev() {
             let Some(window) = self.windows.get_mut(hwnd).filter(|window| window.reach == Reach::Shown) else { continue };
             let client = window.client;
-            let Some(seen) = whole.overlap(client) else { continue };
-            let row = |across: i32, y: i32, x: i32| sake::guest::host_len(y.unsigned_abs().saturating_mul(across.unsigned_abs()).saturating_add(x.unsigned_abs()).saturating_mul(4));
-            let len = row(0, 0, seen.right.saturating_sub(seen.left));
-            let across = client.right.saturating_sub(client.left);
-            window.canvas.lend(|pixels| {
-                for y in seen.top..seen.bottom {
-                    let from = row(across, y.saturating_sub(client.top), seen.left.saturating_sub(client.left));
-                    let to = row(whole.right, y, seen.left);
-                    if let (Some(to), Some(line)) = (screen.get_mut(to..to.saturating_add(len)), pixels.get(from..from.saturating_add(len))) {
-                        to.copy_from_slice(line);
-                    }
-                }
-            });
+            window.canvas.lend(|pixels| overlay_client(&mut screen, size, client, pixels));
         }
         screen
     }

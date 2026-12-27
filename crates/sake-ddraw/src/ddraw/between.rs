@@ -4,6 +4,7 @@
 //! CPU は形式を変えず、表示装置は変える。二つの置き場所の間は、同じ形式なら CPU、違えば表示装置への転送路 (同じ大きさだけ) が写す。
 
 use super::api::{E_NOTIMPL, E_OUTOFMEMORY};
+use sake_ddraw_core::blt::without_unused_byte;
 use sake_raster::surface::blit::Means;
 use sake_raster::surface::plane::{Cell, Format};
 use super::desc::PixelFormat;
@@ -301,7 +302,7 @@ fn crossing(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result<Way, R
 pub(super) const fn painted(side: &Side, raw: u32) -> Result<u32, Refusal> {
     match (side.cloth(), side.video) {
         (Cloth::Color, true) => match side.format {
-            Format::Rgb32 => Ok(raw & 0x00ff_ffff),
+            Format::Rgb32 => Ok(without_unused_byte(raw)),
             Format::Rgb555 if raw & 0x8000 != 0 => Err(Refusal::Unmeasured(DdrawCase::DeviceTransfer)),
             Format::Rgb555 | Format::Rgb24 | Format::Argb32 | Format::Rgb565 | Format::Argb1555 | Format::Argb4444 | Format::Indexed8 | Format::Raw(_) => Ok(raw),
         },
@@ -324,8 +325,9 @@ impl Side {
             3 => (0x4, Format::Raw(Cell::Planar)),
             4 => (0x4, Format::Raw(Cell::Block8)),
             _ => {
-                kani::assume(which - 5 < Format::COLORS.len());
-                (DDPF_RGB, Format::COLORS[which - 5])
+                let color: usize = kani::any();
+                kani::assume(color < Format::COLORS.len());
+                (DDPF_RGB, Format::COLORS[color])
             }
         };
         Side { described: PixelFormat { flags, bits: if which == 1 { 8 } else { 0 }, ..plain }, format, video: kani::any(), texture: kani::any() }

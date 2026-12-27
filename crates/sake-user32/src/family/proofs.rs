@@ -1,7 +1,7 @@
-//! 家族の規則の証明: 兄弟の辿り方と点の動かし方。
+//! 家族の規則の証明: 兄弟の辿り方。
 
 use super::super::Hwnd;
-use super::{moved_points, sibling};
+use super::sibling;
 
 /// 三つの子のどれからでも、次と前は並びの隣で、端の先は無い。
 #[kani::proof]
@@ -20,25 +20,6 @@ fn user_family_sibling_step() {
         3 => assert_eq!(got, Ok(if at > 0 { Some(children[at - 1]) } else { None })),
         _ => assert_eq!(got, Err(super::NotSibling)),
     }
-}
-
-/// 一つの点の x と y は差だけ (折り返して) 動く。
-#[kani::proof]
-#[kani::unwind(3)]
-fn user_family_points_moved() {
-    let x: i32 = kani::any();
-    let y: i32 = kani::any();
-    let dx: i32 = kani::any();
-    let dy: i32 = kani::any();
-    let mut bytes = [0u8; 8];
-    bytes[..4].copy_from_slice(&x.to_le_bytes());
-    bytes[4..].copy_from_slice(&y.to_le_bytes());
-    let moved = moved_points(&bytes, dx, dy);
-    assert_eq!(moved.len(), 8);
-    let got_x = i32::from_le_bytes([moved[0], moved[1], moved[2], moved[3]]);
-    let got_y = i32::from_le_bytes([moved[4], moved[5], moved[6], moved[7]]);
-    assert_eq!(got_x, x.wrapping_add(dx));
-    assert_eq!(got_y, y.wrapping_add(dy));
 }
 
 /// 親と番号の語: 子は親の番号と子の番号、親の無いウィンドウは 0 と 0。持ち主のあるウィンドウは GWL_HWNDPARENT が持ち主。列挙に現れるのは親の無いウィンドウだけ。
@@ -76,18 +57,6 @@ fn user_family_get_parent() {
     let owned = Family::Owned { owner: other };
     assert_eq!(parent_answer(owned, style), if style & 0x8000_0000 != 0 { other.0 } else { 0 });
     assert_eq!(owner(owned), Some(other));
-}
-
-/// WS_DISABLED: 止めると足し、動かすと外し、他のビットは変えない。IsWindowEnabled はその逆。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_window_disabled_style() {
-    let style: u32 = kani::any();
-    let disabled: bool = kani::any();
-    let got = super::disabled_style(style, disabled);
-    assert_eq!(got & !super::WS_DISABLED, style & !super::WS_DISABLED);
-    assert_eq!(got & super::WS_DISABLED != 0, disabled);
-    assert_eq!(super::enabled_answer(got), u32::from(!disabled));
 }
 
 /// GetClassNameA が書くバイト: 名前の先頭の min(長さ, 余地) バイトと NUL。

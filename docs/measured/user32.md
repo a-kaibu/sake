@@ -1502,3 +1502,12 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 16 ビットの Get/SetWindowLong と Get/SetWindowWord の番号は Windows 3.1 の windows.h の値。16 ビットだけの振る舞いは実機未確認。
 - GWL_WNDPROC の値は far の番地。プログラムの手続きはその番地、システムのコントロールの手続きはゲートのセグメントの中の入口になり、CallWindowProc でも直の呼び出しでも呼べる。
 - 投函するメッセージのうち、引数の先の写しが要るものは拒む。
+
+## 親が既定でないブラシを答える押しボタン (guest/ctlbrush)
+
+- WM_CTLCOLORBTN の答えが LTGRAY_BRUSH でも、DC の文字と背景の色を替えても、押しボタンの画素は既定のブラシのときと同じ (面は COLOR_3DFACE、文字は黒)。
+
+## 見えるポップアップの最大化 (guest/showpopmax)
+
+- 持ち主のある枠の無いポップアップへの SW_SHOWMAXIMIZED は、作業の領域でなく画面の全体に縁を足した長方形にする。
+- メッセージは WM_GETMINMAXINFO、WM_WINDOWPOSCHANGING (0x8020)、WM_NCCALCSIZE、持ち主の WM_WINDOWPOSCHANGING、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x8024)。WM_SHOWWINDOW と活性化は送らない。

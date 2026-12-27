@@ -217,3 +217,22 @@ proptest! {
         prop_assert!(effects.iter().all(|effect| effect.refs == 1));
     }
 }
+
+proptest! {
+    #[test]
+    fn dissolving_resets_everything_before_it_unlocks(numbers in proptest::collection::vec((1_u32..64, any::<bool>()), 0..6)) {
+        let opened: Vec<Opened> = numbers.iter().map(|&(number, plain)| Opened { xapo: face(number << 4), parameters: (!plain).then(|| face((number << 4) | 1)) }).collect();
+        let mut change = Change::dissolving(&opened, opened.clone());
+        let mut calls = Vec::new();
+        while let Step::Call(call) = change.step() {
+            calls.push(call);
+            prop_assert_eq!(change.answer(Answer::Status(0)), Ok(()));
+        }
+        let resets: Vec<Call> = opened.iter().map(|one| Call::Reset { on: one.xapo }).collect();
+        prop_assert!(calls.starts_with(&resets));
+        let late = calls.iter().skip(resets.len()).any(|call| matches!(call, Call::Reset { .. }));
+        prop_assert!(!late);
+        prop_assert_eq!(calls.iter().filter(|call| matches!(call, Call::Unlock { .. })).count(), opened.len());
+        prop_assert_eq!(change.step(), Step::Done(Done::Built(Vec::new())));
+    }
+}

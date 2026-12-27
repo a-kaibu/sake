@@ -1,97 +1,19 @@
-//! 作品ごとの互換設定 (sake::compat)。
-//!
-//! - 形の性質試験: 任意の互換設定は書いて読むと同じ値に戻る。
-//! - 断る形: 欄が足りない・重なる・知らない・空、知らない設定、同じ設定の二つの回避策、形の違う
-//!   SHA-256、[target] より前の回避策は、その理由で断る。
-//! - 当て方: 対象の実行ファイルにだけ当て、違う実行ファイル (任意のバイト列) には当てない。当てた
-//!   実行は、同じ設定を直に渡した実行と同じ出力になる (偽ホスト。`sake` コマンドは sake-cli の試験が確かめる)。
+//! 作品ごとの互換設定 (sake::compat): 当てた実行は、同じ設定を直に渡した実行と同じ出力になる (偽ホスト。`sake` コマンドは
+//! sake-cli の試験が確かめる)。形と当て方の性質は sake-run の compat の試験にある。
 
 #[cfg(test)]
 mod compat {
-    use proptest::prelude::*;
-    use sake::compat::{CompatError, NotTarget, Profile, Setting, Workaround};
-    use sake_host_fake::{Behavior, FakeHost};
+    use sake::compat::{Profile, Setting, Workaround};
     use sake::run::{Options, Speakers};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake_testkit::{AUDIO, AUDIO_EXIT};
     use sake_windows::Run;
     use sha2::{Digest, Sha256};
 
-    /// 欄の文字列 (引用符・バックスラッシュ・日本語を含み、改行を含まず、空白だけではない)。
-    fn field() -> impl Strategy<Value = String> {
-        "[a-zA-Z0-9 \"\\\\ぁ-んア-ン漢字・、。()=#\\[\\]]{0,24}[a-z\"\\\\あ]".prop_map(|text| text)
-    }
-
-    fn setting() -> impl Strategy<Value = Setting> {
-        prop_oneof![Just(Setting::Speakers(Speakers::Virtual)), Just(Setting::Speakers(Speakers::None))]
-    }
-
-    fn profile() -> impl Strategy<Value = Profile> {
-        let workaround = (setting(), field(), field(), field()).prop_map(|(setting, reason, condition, verified)| Workaround { setting, reason, condition, verified });
-        (field(), any::<[u8; 32]>(), prop::option::of(workaround)).prop_map(|(title, sha256, workaround)| Profile { title, sha256, workarounds: workaround.into_iter().collect() })
-    }
-
-    proptest! {
-        #![proptest_config(ProptestConfig { cases: 256, ..ProptestConfig::default() })]
-
-        #[test]
-        fn profiles_survive_writing_and_reading(profile in profile()) {
-            prop_assert_eq!(Profile::parse(&profile.render()), Ok(profile));
-        }
-
-        #[test]
-        fn other_executables_are_not_targets(profile in profile(), exe in prop::collection::vec(any::<u8>(), 0..64)) {
-            prop_assume!(Sha256::digest(&exe).as_slice() != profile.sha256);
-            prop_assert_eq!(profile.apply(&exe, Options::default()), Err(NotTarget));
-        }
-    }
-
-    const SHA: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-
-    fn document(target: &str, workarounds: &[&str]) -> String {
-        let mut text = format!("# 試験\n[target]\n{target}\n");
-        for workaround in workarounds {
-            text.push_str("\n[[workaround]]\n");
-            text.push_str(workaround);
-        }
-        text
-    }
-
-    const FULL: &str = "setting = \"speakers\"\nvalue = \"none\"\nreason = \"r\"\ncondition = \"c\"\nverified = \"v\"\n";
-
-    #[test]
-    fn broken_documents_are_refused_with_the_reason() {
-        let target = format!("title = \"t\"\nsha256 = \"{SHA}\"");
-        let cases: [(String, &str); 10] = [
-            (document(&target, &["setting = \"speakers\"\nvalue = \"none\"\nreason = \"r\"\ncondition = \"c\"\n"]), "回避策に setting・value・reason・condition・verified の全てが要る"),
-            (document(&target, &[&FULL.replace("value = \"none\"", "value = \"loud\"")]), "知らない設定か値"),
-            (document(&target, &[&FULL.replace("setting = \"speakers\"", "setting = \"screen\"")]), "知らない設定か値"),
-            (document(&target, &[&format!("{FULL}note = \"n\"\n")]), "知らないキー"),
-            (document(&target, &[&format!("{FULL}reason = \"again\"\n")]), "同じキーが二つある"),
-            (document(&target, &[&FULL.replace("reason = \"r\"", "reason = \"  \"")]), "空の値"),
-            (document(&target, &[FULL, FULL]), "同じ設定の回避策が二つある"),
-            (document(&format!("title = \"t\"\nsha256 = \"{}\"", SHA.to_ascii_uppercase()), &[]), "sha256 が小文字の 16 進 64 桁でない"),
-            (document("title = \"t\"", &[]), "[target] に title と sha256 が要る"),
-            (format!("[[workaround]]\n{FULL}"), "[target] より前の回避策"),
-        ];
-        for (text, reason) in cases {
-            let parsed = Profile::parse(&text);
-            assert!(matches!(parsed, Err(CompatError { reason: found, .. }) if found == reason), "{text}\n=> {parsed:?}");
-        }
-        assert!(Profile::parse(&document(&target, &[FULL])).is_ok());
-    }
-
-    fn sha_of(bytes: &[u8]) -> String {
-        Sha256::digest(bytes).iter().fold(String::new(), |mut text, byte| { text.push_str(&format!("{byte:02x}")); text })
-    }
-
-    fn audio_profile() -> String {
-        document(&format!("title = \"音声のゲスト\"\nsha256 = \"{}\"", sha_of(AUDIO)), &[FULL])
-    }
-
-    /// 当てた実行は、同じ設定を直に渡した実行と同じ。
     #[test]
     fn an_applied_profile_runs_like_the_setting_itself() {
-        let profile = Profile::parse(&audio_profile()).unwrap();
+        let none = Workaround { setting: Setting::Speakers(Speakers::None), reason: "r".into(), condition: "c".into(), verified: "v".into() };
+        let profile = Profile { title: "音声のゲスト".into(), sha256: Sha256::digest(AUDIO).into(), workarounds: vec![none] };
         let options = profile.apply(AUDIO, Options::default()).unwrap();
         assert_eq!(options, Options { speakers: Speakers::None, ..Options::default() });
         let mut applied = FakeHost::new(Behavior::default());

@@ -5,7 +5,7 @@ use sake::guest::Va;
 use sake::win::args::ComObject;
 use super::api::{CO_E_NOTINITIALIZED, not_initialized, DD_OK, DDERR_NOCOOPERATIVELEVELSET, DDERR_PRIMARYSURFACEALREADYEXISTS, E_INVALIDARG, device, device_mut, read_in, read_word, surface_mut, write_out};
 use sake_raster::surface::plane::{Cell, Format, Plane};
-use sake_ddraw_core::creation::{DDSCAPS2_MIPMAPSUBLEVEL, Link, Member, faces_below, first_face};
+use sake_ddraw_core::creation::{DDSCAPS2_MIPMAPSUBLEVEL, Level, Link, Member, faces_below, first_face};
 
 use super::create::{Body, Group, Pixels, Plan, plan};
 use super::desc::{Caps2, DESC_LEN, Layout, SurfaceDesc};
@@ -264,7 +264,7 @@ fn part(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, (face, level): (u3
     let sublevel = if level > 0 { DDSCAPS2_MIPMAPSUBLEVEL } else { 0 };
     let caps2 = Member { caps2: plan.caps.caps2, face }.face_caps2();
     let caps = Caps2 { caps2: caps2 | sublevel, ..plan.caps };
-    let mipmaps = plan.mipmaps.and(levels.checked_sub(level));
+    let mipmaps = plan.mipmaps.and(Level { levels, level }.left());
     let pixels = backing(ctx, plane)?;
     let surface = Surface::new(Owner::borrowed(this), plan, plane, Some(pixels), version);
     insert(ctx, Surface { caps, mipmaps, key: None, chain: Chain::Part { parts: below.into_iter().collect() }, ..surface })

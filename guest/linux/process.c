@@ -2,9 +2,9 @@
 #include "linux.h"
 
 #ifdef __aarch64__
-enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_WRITE = 64, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_UNAME = 160, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167, CALL_SIGPROCMASK = 135, CALL_MUNMAP = 215, CALL_DUP3 = 24 };
+enum { CALL_CLONE = 220, CALL_PERSONALITY = 92, CALL_SYMLINKAT = 36, CALL_LINKAT = 37, CALL_SETXATTR = 5, CALL_LSETXATTR = 6, CALL_FSETXATTR = 7, CALL_GETXATTR = 8, CALL_LGETXATTR = 9, CALL_FGETXATTR = 10, CALL_LISTXATTR = 11, CALL_LLISTXATTR = 12, CALL_FLISTXATTR = 13, CALL_REMOVEXATTR = 14, CALL_LREMOVEXATTR = 15, CALL_FREMOVEXATTR = 16, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_WRITE = 64, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_UNAME = 160, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167, CALL_SIGPROCMASK = 135, CALL_MUNMAP = 215, CALL_DUP3 = 24 };
 #else
-enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_WRITE = 4, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_UNAME = 122, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172, CALL_SIGPROCMASK = 175, CALL_MUNMAP = 91, CALL_DUP3 = 330 };
+enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_WRITE = 4, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_UNAME = 122, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172, CALL_SIGPROCMASK = 175, CALL_MUNMAP = 91, CALL_DUP3 = 330, CALL_PERSONALITY = 136, CALL_SYMLINKAT = 304, CALL_LINKAT = 303, CALL_SETXATTR = 226, CALL_LSETXATTR = 227, CALL_FSETXATTR = 228, CALL_GETXATTR = 229, CALL_LGETXATTR = 230, CALL_FGETXATTR = 231, CALL_LISTXATTR = 232, CALL_LLISTXATTR = 233, CALL_FLISTXATTR = 234, CALL_REMOVEXATTR = 235, CALL_LREMOVEXATTR = 236, CALL_FREMOVEXATTR = 237 };
 #endif
 
 enum { SIGCHLD = 17, CHILD_CLEARTID = 0x200000, CHILD_SETTID = 0x1000000, PARENT_SETTID = 0x100000, WNOHANG = 1, PAGE = 4096, SAME_MEMORY = 0x100, PARENT_WAITS = 0x4000 };
@@ -877,6 +877,21 @@ static void owners(void) {
 }
 
 // nice 値と、動ける CPU の集まり。
+// 始めの旗は起こし方で違うので、置いた後の値だけを出す。
+static void personas(void) {
+    call3(CALL_PERSONALITY, 0x40008, 0, 0);
+    number("asked", call3(CALL_PERSONALITY, -1, 0, 0));
+    number("changed", call3(CALL_PERSONALITY, 0x40000, 0, 0));
+    number("back", call3(CALL_PERSONALITY, 0x40008, 0, 0));
+    sword child = call5(CALL_CLONE, 17, 0, 0, 0, 0);
+    if (child == 0) {
+        number("child", call3(CALL_PERSONALITY, 8, 0, 0));
+        leave(0);
+    }
+    call4(CALL_WAIT4, (word)child, 0, 0, 0);
+    number("kept", call3(CALL_PERSONALITY, -1, 0, 0));
+}
+
 static void priorities(void) {
     // (試験を動かすプロセスを含まないグループにする)
     number("group", call3(CALL_SETPGID, 0, 0, 0));
@@ -2258,7 +2273,7 @@ static void internet_asked(const char *name, int call, sword fd, int room) {
     number("rest", at.rest[0]);
     word port = swapped(at.port);
     number("chosen", port >= 32768 && port <= 60999);
-    number("fixed", port == 47911 ? 1 : port == 0 ? 0 : 2);
+    number("fixed", port == 27911 ? 1 : port == 0 ? 0 : 2);
 }
 
 // `AF_INET` の流れのソケットの、番地と port。
@@ -2286,29 +2301,29 @@ static void internet(void) {
     }
     internet_asked("unbound", CALL_GETSOCKNAME, fd, 16);
     internet_asked("peer", CALL_GETPEERNAME, fd, 16);
-    internet_bound("short", fd, 2, 0x7F000001, 47911, 15);
-    internet_bound("too long", fd, 2, 0x7F000001, 47911, 129);
-    internet_bound("unix", fd, 1, 0x7F000001, 47911, 16);
-    internet_bound("unspecified", fd, 0, 0x7F000001, 47911, 16);
+    internet_bound("short", fd, 2, 0x7F000001, 27911, 15);
+    internet_bound("too long", fd, 2, 0x7F000001, 27911, 129);
+    internet_bound("unix", fd, 1, 0x7F000001, 27911, 16);
+    internet_bound("unspecified", fd, 0, 0x7F000001, 27911, 16);
     internet_bound("foreign", fd, 2, 0x0A636363, 0, 16);
     internet_bound("privileged", fd, 2, 0x7F000001, 80, 16);
-    internet_bound("bound", fd, 2, 0x7F000001, 47911, 16);
-    internet_bound("again", fd, 2, 0x7F000001, 47911, 16);
+    internet_bound("bound", fd, 2, 0x7F000001, 27911, 16);
+    internet_bound("again", fd, 2, 0x7F000001, 27911, 16);
     internet_bound("privileged again", fd, 2, 0x7F000001, 80, 16);
     internet_asked("named", CALL_GETSOCKNAME, fd, 16);
     internet_asked("cut", CALL_GETSOCKNAME, fd, 8);
-    internet_bound("same", other, 2, 0x7F000001, 47911, 16);
-    internet_bound("any", other, 2, 0, 47911, 16);
-    internet_bound("other address", other, 2, 0x7F000002, 47911, 20);
+    internet_bound("same", other, 2, 0x7F000001, 27911, 16);
+    internet_bound("any", other, 2, 0, 27911, 16);
+    internet_bound("other address", other, 2, 0x7F000002, 27911, 20);
     sword third = call3(CALL_SOCKET, 2, 1, 0);
     internet_bound("chosen", third, 0, 0, 0, 16);
     internet_asked("named", CALL_GETSOCKNAME, third, 16);
     sword copy = call3(CALL_DUP, (word)fd, 0, 0);
     call3(CALL_CLOSE, (word)fd, 0, 0);
     sword fourth = call3(CALL_SOCKET, 2, 1, 0);
-    internet_bound("held", fourth, 2, 0x7F000001, 47911, 16);
+    internet_bound("held", fourth, 2, 0x7F000001, 27911, 16);
     call3(CALL_CLOSE, (word)copy, 0, 0);
-    internet_bound("released", fourth, 2, 0x7F000001, 47911, 16);
+    internet_bound("released", fourth, 2, 0x7F000001, 27911, 16);
 }
 
 static sword six(word number, word a, word b, word c, word d, word e, word f);
@@ -2343,7 +2358,7 @@ static void heard(const char *name, sword fd, word length, int flags) {
 // つながった組を一つ作る。
 static void couple(sword server, int *client, int *end) {
     *client = (int)call3(CALL_SOCKET, 2, 1, 0);
-    number("connect", dialled(*client, 0x7F000001, 47912));
+    number("connect", dialled(*client, 0x7F000001, 27912));
     *end = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
     number("accepted", *end > 0);
 }
@@ -2352,7 +2367,7 @@ static void couple(sword server, int *client, int *end) {
 static void internet_talk(void) {
     for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
     int server = (int)call3(CALL_SOCKET, 2, 1 | 04000, 0);
-    internet_bound("bound", server, 2, 0x7F000001, 47912, 16);
+    internet_bound("bound", server, 2, 0x7F000001, 27912, 16);
     number("accept early", call4(CALL_ACCEPT, (word)server, 0, 0, 0));
     number("listen", call3(CALL_LISTEN, (word)server, 8, 0));
     number("listen again", call3(CALL_LISTEN, (word)server, 8, 0));
@@ -2360,10 +2375,10 @@ static void internet_talk(void) {
     number("accept nothing", call4(CALL_ACCEPT, (word)server, 0, 0, 0));
     internet_asked("listening peer", CALL_GETPEERNAME, server, 16);
     int client = (int)call3(CALL_SOCKET, 2, 1, 0);
-    number("connect", dialled(client, 0, 47912));
+    number("connect", dialled(client, 0, 27912));
     state("pending server", server);
     state("pending client", client);
-    number("connect again", dialled(client, 0x7F000001, 47912));
+    number("connect again", dialled(client, 0x7F000001, 27912));
     number("listen connected", call3(CALL_LISTEN, (word)client, 8, 0));
     static struct internet_name from, mine;
     static int length, own;
@@ -2449,11 +2464,11 @@ static void internet_talk(void) {
     // 列が一杯の間の接続は、受け付けで空くまで待つ。
     number("narrow", call3(CALL_LISTEN, (word)server, 0, 0));
     int first = (int)call3(CALL_SOCKET, 2, 1, 0);
-    number("first", dialled(first, 0x7F000001, 47912));
+    number("first", dialled(first, 0x7F000001, 27912));
     child = fork_process();
     if (child == 0) {
         int second = (int)call3(CALL_SOCKET, 2, 1, 0);
-        leave(dialled(second, 0x7F000001, 47912) == 0 && said(second, "late", 4) == 4 ? 0 : 1);
+        leave(dialled(second, 0x7F000001, 27912) == 0 && said(second, "late", 4) == 4 ? 0 : 1);
     }
     pause_for(100);
     end = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
@@ -2461,7 +2476,7 @@ static void internet_talk(void) {
     number("blocking", call3(CALL_FCNTL, (word)server, 4, 0));
     int second = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
     number("accepted second", second > 0);
-    number("connect listening", dialled(server, 0x7F000001, 47912));
+    number("connect listening", dialled(server, 0x7F000001, 27912));
     heard("late", second, 9, 0);
     wait_for(child, &status, 0);
     number("child", status);
@@ -2485,7 +2500,7 @@ static void internet_talk(void) {
 
     number("listen", call3(CALL_LISTEN, (word)server, 8, 0));
     client = (int)call3(CALL_SOCKET, 2, 1, 0);
-    number("connect", dialled(client, 0x7F000001, 47912));
+    number("connect", dialled(client, 0x7F000001, 27912));
     call3(CALL_CLOSE, (word)server, 0, 0);
     state("abandoned", client);
     heard("abandoned read", client, 9, 0);
@@ -2493,7 +2508,7 @@ static void internet_talk(void) {
     call3(CALL_CLOSE, (word)client, 0, 0);
 
     client = (int)call3(CALL_SOCKET, 2, 1, 0);
-    number("refused", dialled(client, 0x7F000001, 47913));
+    number("refused", dialled(client, 0x7F000001, 27913));
     internet_asked("refused name", CALL_GETSOCKNAME, client, 16);
     internet_asked("refused peer", CALL_GETPEERNAME, client, 16);
     number("refused send", said(client, "a", 1));
@@ -2520,12 +2535,12 @@ static void internet_waiting(void) {
     setting("domain", server, 39);
     setting("protocol", server, 38);
     setting("not listening", server, 30);
-    internet_bound("bound", server, 2, 0x7F000001, 47914, 16);
+    internet_bound("bound", server, 2, 0x7F000001, 27914, 16);
     number("listen", call3(CALL_LISTEN, (word)server, 8, 0));
     setting("listening", server, 30);
     setting("error", server, 4);
     for (int refused = 0; refused < 2; refused++) {
-        unsigned short port = refused ? 47915 : 47914;
+        unsigned short port = refused ? 27915 : 27914;
         int client = (int)call3(CALL_SOCKET, 2, 1 | 04000, 0);
         number("first", dialled(client, 0x7F000001, port));
         state("asked", client);
@@ -2568,15 +2583,15 @@ static void internet_waiting(void) {
 
     // 列が一杯の間は途中のままで、受け付けると届く。
     server = (int)call3(CALL_SOCKET, 2, 1, 0);
-    internet_bound("bound", server, 2, 0x7F000001, 47916, 16);
+    internet_bound("bound", server, 2, 0x7F000001, 27916, 16);
     number("listen", call3(CALL_LISTEN, (word)server, 0, 0));
     int first = (int)call3(CALL_SOCKET, 2, 1, 0);
-    number("first", dialled(first, 0x7F000001, 47916));
+    number("first", dialled(first, 0x7F000001, 27916));
     int second = (int)call3(CALL_SOCKET, 2, 1 | 04000, 0);
-    number("second", dialled(second, 0x7F000001, 47916));
+    number("second", dialled(second, 0x7F000001, 27916));
     pause_for(50);
     state("waiting", second);
-    number("already", dialled(second, 0x7F000001, 47916));
+    number("already", dialled(second, 0x7F000001, 27916));
     setting("error", second, 4);
     number("send", said(second, "a", 1));
     heard("recv", second, 9, 0);
@@ -2585,15 +2600,15 @@ static void internet_waiting(void) {
     number("accepted", end > 0);
     pause_for(3000);
     state("arrived", second);
-    number("done", dialled(second, 0x7F000001, 47916));
-    number("again", dialled(second, 0x7F000001, 47916));
+    number("done", dialled(second, 0x7F000001, 27916));
+    number("again", dialled(second, 0x7F000001, 27916));
     int third = (int)call3(CALL_SOCKET, 2, 1 | 04000, 0);
-    number("third", dialled(third, 0x7F000001, 47916));
+    number("third", dialled(third, 0x7F000001, 27916));
     call3(CALL_CLOSE, (word)server, 0, 0);
     pause_for(3000);
     state("closed", third);
     setting("error", third, 4);
-    number("aborted", dialled(third, 0x7F000001, 47916));
+    number("aborted", dialled(third, 0x7F000001, 27916));
     call3(CALL_CLOSE, (word)first, 0, 0);
     call3(CALL_CLOSE, (word)end, 0, 0);
     call3(CALL_CLOSE, (word)second, 0, 0);
@@ -2601,11 +2616,11 @@ static void internet_waiting(void) {
 
     // 相手が閉じた後の失敗は、`SO_ERROR` で一度だけ聞ける。
     server = (int)call3(CALL_SOCKET, 2, 1, 0);
-    internet_bound("bound", server, 2, 0x7F000001, 47917, 16);
+    internet_bound("bound", server, 2, 0x7F000001, 27917, 16);
     number("listen", call3(CALL_LISTEN, (word)server, 8, 0));
     for (int unread = 0; unread < 2; unread++) {
         int client = (int)call3(CALL_SOCKET, 2, 1, 0);
-        number("connect", dialled(client, 0x7F000001, 47917));
+        number("connect", dialled(client, 0x7F000001, 27917));
         end = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
         number("send", said(client, "x", unread));
         call3(CALL_CLOSE, (word)end, 0, 0);
@@ -2641,12 +2656,91 @@ static void asking(const char *name, sword fd, int option, int asked, int length
     number(name, six(CALL_SETSOCKOPT, (word)fd, 1, (word)option, (word)&value, (word)length, 0));
 }
 
-// port 47920 からの番地を持つソケット。`reuse` なら使い回しを頼む。
+// port 27920 からの番地を持つソケット。固定の port は、kernel が選ぶ範囲 (32768 から) の外に置く。`reuse` なら使い回しを頼む。
 static void rebound(const char *name, unsigned short port, int reuse) {
     sword fd = call3(CALL_SOCKET, 2, 1, 0);
     if (reuse) asking("reuse", fd, 2, 1, 4);
     internet_bound(name, fd, 2, 0x7F000001, port, 16);
     call3(CALL_CLOSE, (word)fd, 0, 0);
+}
+
+// 値か名前の並びの呼び出しの答えと、書かれたバイト。
+static void replied(const char *name, sword length, const char *bytes) {
+    number(name, length);
+    if (length > 0 && bytes) put(bytes, (word)length), put("\n", 1);
+}
+
+static void attributes(void) {
+    static char room[512], long_name[300];
+    static const char file[] = "attributed", link[] = "attributed-link", other[] = "attributed-twin", directory[] = "attributed-dir";
+    for (word i = 0; i < 260; i++) long_name[i] = 'a';
+    long_name[0] = 'u', long_name[1] = 's', long_name[2] = 'e', long_name[3] = 'r', long_name[4] = '.';
+    call3(CALL_UNLINKAT, (word)-100, (word)file, 0);
+    call3(CALL_UNLINKAT, (word)-100, (word)link, 0);
+    call3(CALL_UNLINKAT, (word)-100, (word)other, 0);
+    call3(CALL_UNLINKAT, (word)-100, (word)directory, 0x200);
+    sword fd = call4(CALL_OPENAT, (word)-100, (word)file, 0100 | 2, 0600);
+    number("made", fd >= 0);
+    number("linked", call3(CALL_SYMLINKAT, (word)file, (word)-100, (word)link));
+    replied("empty list", call3(CALL_LISTXATTR, (word)file, (word)room, sizeof room), 0);
+    replied("missing", call4(CALL_GETXATTR, (word)file, (word) "user.a", (word)room, sizeof room), 0);
+    number("set", call5(CALL_SETXATTR, (word)file, (word) "user.a", (word) "hello", 5, 0));
+    replied("length", call4(CALL_GETXATTR, (word)file, (word) "user.a", 0, 0), 0);
+    replied("short", call4(CALL_GETXATTR, (word)file, (word) "user.a", (word)room, 3), 0);
+    replied("value", call4(CALL_GETXATTR, (word)file, (word) "user.a", (word)room, sizeof room), room);
+    number("bad place", call4(CALL_GETXATTR, (word)file, (word) "user.a", 1, 16));
+    replied("list length", call3(CALL_LISTXATTR, (word)file, 0, 0), 0);
+    replied("short list", call3(CALL_LISTXATTR, (word)file, (word)room, 3), 0);
+    replied("list", call3(CALL_LISTXATTR, (word)file, (word)room, sizeof room), room);
+    number("create again", call5(CALL_SETXATTR, (word)file, (word) "user.a", (word) "x", 1, 1));
+    number("replace missing", call5(CALL_SETXATTR, (word)file, (word) "user.b", (word) "x", 1, 2));
+    number("replace", call5(CALL_SETXATTR, (word)file, (word) "user.a", (word) "again", 5, 2));
+    number("unknown flag", call5(CALL_SETXATTR, (word)file, (word) "user.a", (word) "x", 1, 4));
+    number("no name", call5(CALL_SETXATTR, (word)file, (word) "", (word) "x", 1, 0));
+    number("long name", call5(CALL_SETXATTR, (word)file, (word)long_name, (word) "x", 1, 0));
+    number("too big", call5(CALL_SETXATTR, (word)file, (word) "user.a", (word) "x", 65537, 0));
+    number("bad value", call5(CALL_SETXATTR, (word)file, (word) "user.a", 1, 4, 0));
+    number("bare", call5(CALL_SETXATTR, (word)file, (word) "user.", (word) "x", 1, 0));
+    replied("bare value", call4(CALL_GETXATTR, (word)file, (word) "user.", (word)room, sizeof room), 0);
+    static const char *const others[] = {"other.a", "trusted.a", "security.a"};
+    for (word i = 0; i < 3; i++) {
+        number("set other", call5(CALL_SETXATTR, (word)file, (word)others[i], (word) "x", 1, 0));
+        replied("get other", call4(CALL_GETXATTR, (word)file, (word)others[i], (word)room, sizeof room), 0);
+    }
+    replied("no list", call4(CALL_GETXATTR, (word)file, (word) "system.posix_acl_access", (word)room, sizeof room), 0);
+    number("drop no list", call3(CALL_REMOVEXATTR, (word)file, (word) "system.posix_acl_access", 0));
+    replied("through link", call4(CALL_GETXATTR, (word)link, (word) "user.a", (word)room, sizeof room), room);
+    replied("of link", call4(CALL_LGETXATTR, (word)link, (word) "user.a", (word)room, sizeof room), 0);
+    number("set link", call5(CALL_LSETXATTR, (word)link, (word) "user.a", (word) "x", 1, 0));
+    replied("link list", call3(CALL_LLISTXATTR, (word)link, (word)room, sizeof room), 0);
+    number("twin", call5(CALL_LINKAT, (word)-100, (word)file, (word)-100, (word)other, 0));
+    replied("twin value", call4(CALL_GETXATTR, (word)other, (word) "user.a", (word)room, sizeof room), room);
+    number("read only", call3(CALL_FCHMOD, (word)fd, 0400, 0));
+    number("set read only", call5(CALL_SETXATTR, (word)file, (word) "user.a", (word) "x", 1, 0));
+    number("remove read only", call3(CALL_REMOVEXATTR, (word)file, (word) "user.a", 0));
+    number("write only", call3(CALL_FCHMOD, (word)fd, 0200, 0));
+    replied("get write only", call4(CALL_GETXATTR, (word)file, (word) "user.a", (word)room, sizeof room), 0);
+    replied("list write only", call3(CALL_LISTXATTR, (word)file, (word)room, sizeof room), room);
+    number("usual", call3(CALL_FCHMOD, (word)fd, 0600, 0));
+    number("fset", call5(CALL_FSETXATTR, (word)fd, (word) "user.a", (word) "by fd", 5, 0));
+    replied("fget", call4(CALL_FGETXATTR, (word)fd, (word) "user.a", (word)room, sizeof room), room);
+    replied("flist", call3(CALL_FLISTXATTR, (word)fd, (word)room, sizeof room), room);
+    number("fremove", call3(CALL_FREMOVEXATTR, (word)fd, (word) "user.a", 0));
+    number("fremove again", call3(CALL_FREMOVEXATTR, (word)fd, (word) "user.a", 0));
+    number("closed", call4(CALL_FGETXATTR, 1000, (word) "user.a", (word)room, sizeof room));
+    number("no file", call4(CALL_GETXATTR, (word) "attributed-none", (word) "user.a", (word)room, sizeof room));
+    number("directory", call3(CALL_MKDIRAT, (word)-100, (word)directory, 0700));
+    number("set directory", call5(CALL_SETXATTR, (word)directory, (word) "user.d", (word) "d", 1, 0));
+    replied("directory list", call3(CALL_LISTXATTR, (word)directory, (word)room, sizeof room), room);
+    replied("process", call4(CALL_GETXATTR, (word) "/proc/self/stat", (word) "user.a", (word)room, sizeof room), 0);
+    replied("process list", call3(CALL_LISTXATTR, (word) "/proc/self/stat", (word)room, sizeof room), 0);
+    number("set process", call5(CALL_SETXATTR, (word) "/proc/self/stat", (word) "user.a", (word) "x", 1, 0));
+    replied("device", call4(CALL_GETXATTR, (word) "/dev/null", (word) "user.a", (word)room, sizeof room), 0);
+    number("set device", call5(CALL_SETXATTR, (word) "/dev/null", (word) "user.a", (word) "x", 1, 0));
+    call3(CALL_UNLINKAT, (word)-100, (word)file, 0);
+    call3(CALL_UNLINKAT, (word)-100, (word)link, 0);
+    call3(CALL_UNLINKAT, (word)-100, (word)other, 0);
+    call3(CALL_UNLINKAT, (word)-100, (word)directory, 0x200);
 }
 
 // 番地の使い回しと、先に閉じた側に残る port。
@@ -2671,18 +2765,18 @@ static void internet_reuse(void) {
     asking("keep zero", first, 9, 0, 4);
     setting("keep cleared", first, 9);
     asking("set", first, 2, 1, 4);
-    internet_bound("bound", first, 2, 0x7F000001, 47920, 16);
-    internet_bound("without", second, 2, 0x7F000001, 47920, 16);
+    internet_bound("bound", first, 2, 0x7F000001, 27920, 16);
+    internet_bound("without", second, 2, 0x7F000001, 27920, 16);
     asking("set", second, 2, 1, 4);
-    internet_bound("shared", second, 2, 0x7F000001, 47920, 16);
+    internet_bound("shared", second, 2, 0x7F000001, 27920, 16);
     number("listen", call3(CALL_LISTEN, (word)first, 8, 0));
     number("second listen", call3(CALL_LISTEN, (word)second, 8, 0));
-    rebound("while listening", 47920, 1);
+    rebound("while listening", 27920, 1);
     call3(CALL_CLOSE, (word)first, 0, 0);
     call3(CALL_CLOSE, (word)second, 0, 0);
     // (閉じる順番と読み残しで、番地と port が残るかが決まる)
     for (int how = 0; how < 8; how++) {
-        unsigned short port = (unsigned short)(47921 + how);
+        unsigned short port = (unsigned short)(27921 + how);
         int reuse = how == 2 || how == 3;
         int server = (int)call3(CALL_SOCKET, 2, 1, 0);
         if (reuse) asking("reuse", server, 2, 1, 4);
@@ -2690,6 +2784,8 @@ static void internet_reuse(void) {
         internet_bound("server", server, 2, 0x7F000001, port, 16);
         number("listen", call3(CALL_LISTEN, (word)server, 1, 0));
         int client = (int)call3(CALL_SOCKET, 2, 1, 0);
+        // client の port も決める。kernel の選ぶ port は、他の接続の TIME_WAIT と重なり、後で取り直せないことがある。
+        internet_bound("client bound", client, 2, 0x7F000001, (unsigned short)(27940 + how), 16);
         number("connect", dialled(client, 0x7F000001, port));
         int end = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
         setting("inherited", end, 2);
@@ -3412,6 +3508,15 @@ static void sockets(void) {
     number("unknown flag", call3(CALL_SOCKET, 1, 1 | 0x10, 0));
     number("unknown protocol", call3(CALL_SOCKET, 1, 1, 2));
     number("unknown family", call3(CALL_SOCKET, 46, 1, 0));
+    // AF_UNIX のソケットの設定は SOL_SOCKET だけ。他の階層は EOPNOTSUPP (IPPROTO_TCP の TCP_NODELAY、IPPROTO_IP、IPPROTO_IPV6)。
+    static const int levels[] = {6, 0, 41};
+    for (int i = 0; i < 3; i++) {
+        int value = 1;
+        u32 length = sizeof value;
+        number("other level set", six(CALL_SETSOCKOPT, (word)flagged, (word)levels[i], 1, (word)&value, sizeof value, 0));
+        number("other level get", six(CALL_GETSOCKOPT, (word)flagged, (word)levels[i], 1, (word)&value, (word)&length, 0));
+    }
+    number("other level, not a socket", six(CALL_SETSOCKOPT, 1, 6, 1, (word)"", 4, 0));
     joined("nothing open", 90, 1, "/tmp/sake_none", 110);
     joined("not a socket", 1, 1, "/tmp/sake_none", 110);
     number("not a socket, too long", call3(CALL_CONNECT, 1, (word) "", 129));
@@ -3924,6 +4029,8 @@ int start(word *stack) {
     else if (same(scene, "machine")) machine();
     else if (same(scene, "reports")) reports();
     else if (same(scene, "priorities")) priorities();
+    else if (same(scene, "personas")) personas();
+    else if (same(scene, "attributes")) attributes();
     else if (same(scene, "clones")) clones();
     else if (same(scene, "waits")) waits();
     else if (same(scene, "absent")) absent();

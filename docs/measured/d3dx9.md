@@ -252,3 +252,32 @@
 - 色は成分ごとに 0 から 1 に止め (NaN は 1)、順序ディザで丸める。
 - テクスチャか関数が NULL なら D3DERR_INVALIDCALL。面をロックできると最後のエラーは ERROR_MOD_NOT_FOUND。
 - 測っていない: ロックできない面、上の 10 の他の形式。
+
+## D3DXSaveSurfaceToFileInMemory と D3DXSaveTextureToFileInMemory (guest/d3dxsave.golden)
+
+- 面: GetDesc、LockRect(矩形か全体なら NULL、D3DLOCK_READONLY | D3DLOCK_NOSYSLOCK)、AddRef、GetDesc、UnlockRect、Release。ファイルの形式が 8 より大きければ二度目の GetDesc を呼ばずに解いて D3DERR_INVALIDCALL。面の外の矩形はロックせずに D3DERR_INVALIDCALL。空の矩形は大きさ 0 のファイル。
+- テクスチャ: GetType、GetLevelDesc(0)、(DDS は GetLevelCount、) 段ごとに GetSurfaceLevel、GetDesc、LockRect、AddRef。下の段から UnlockRect と Release、その後に段 0 から Release。BMP と TGA は段 0 だけ。
+- BMP と DIB は同じファイル (BITMAPFILEHEADER も付く)。下の行から並び、終わりに 0 が二つ付いて大きさの欄もそれを含む。面の形式のまま置き、R5G6B5 は 52 バイトのヘッダと三つのマスク、A1R5G5B5・A4R4G4B4・A8・A8L8・A2B10G10R10 は 56 バイトと四つ。A8 は A8R3G3B2 の 16 ビット (色は 0)、L8 は灰色の 256 色のパレット、DXT は A8R8G8B8 に戻す。
+- TGA は上の行から並び、ID は "Saved by D3DX"。アルファを持つ形式は 32 ビット、他は 24 ビットで、順序ディザで直す。
+- DDS は面の形式の画素か塊をそのまま置く。アルファのマスクがあれば caps に DDSCAPS_ALPHA、段が二つ以上なら旗 0x20000 と段の数と caps 0x401008。
+- 面をロックできると最後のエラーは ERROR_MOD_NOT_FOUND。出力先か面かテクスチャが NULL なら何も呼ばずに D3DERR_INVALIDCALL。
+- 実機は JPG・PNG・PPM・HDR・PFM も作る (HDR は作った時刻を書く)。この五つは書き方を移していないので止まる。
+
+## D3DXLoadSurfaceFromSurface (guest/d3dxsurf.golden)
+
+- どちらかの面が NULL なら何も呼ばず D3DERR_INVALIDCALL。
+- 書く面の GetDesc、読む面の GetDesc の順に聞く。
+- 二つの矩形の大きさが同じで色抜きが無ければ、読む面の GetDevice を呼び、終わりに装置を Release する。
+  - 両方が D3DPOOL_DEFAULT なら StretchRect (D3DTEXF_NONE)。形式が違っても同じ。面はロックしない。
+  - 読む面が SYSTEMMEM で書く面が DEFAULT なら UpdateSurface。
+  - どちらも、矩形が NULL でも面の全体の矩形を渡す。
+- それ以外は、読む面の GetDesc をもう一度呼び、読む矩形を確かめてから LockRect (D3DLOCK_READONLY | D3DLOCK_NOSYSLOCK)、AddRef し、D3DXLoadSurfaceFromMemory と同じ順で書く面に書いて、UnlockRect と Release で解く。書く矩形が面の外なら、書く面はロックせずに読む面を解いて D3DERR_INVALIDCALL。
+- 読む面が DEFAULT で書く面が SYSTEMMEM のときは、書いた後、読む面を解く前に GetDevice、TestCooperativeLevel、装置の Release が入る。
+- 呼び出しの後の最後のエラーは、面を写すところまで進むと ERROR_MOD_NOT_FOUND。
+- 次の組み合わせは測っていないので止まる: 読む面が DEFAULT で書く面が MANAGED か SCRATCH、読む面が DEFAULT で書く面が DEFAULT でなく大きさか色抜きがあるもの、読む面が SCRATCH で書く面が DEFAULT、SYSTEMMEM から DEFAULT への形式の違う写し。
+
+## D3DXCreateBuffer (guest/d3dxsurf.golden)
+
+- 大きさ 0 でも中身の番地が NULL でないバッファを作り S_OK。
+- 出力先が NULL なら D3DERR_INVALIDCALL。
+- 取れない大きさ (0x7FFFFFF0) は E_OUTOFMEMORY で、出力先は変えず、最後のエラーは ERROR_NOT_ENOUGH_MEMORY。

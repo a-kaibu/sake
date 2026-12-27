@@ -14,6 +14,7 @@ use std::num::NonZeroU32;
 use sake_save::Save;
 
 use crate::blend::Blend;
+use crate::effects::Opened;
 use crate::levels::Matrix;
 use crate::pass::{Notice, Pass, Tell};
 use crate::quantum::{Elapsed, PassNumber, Quantum};
@@ -232,6 +233,15 @@ pub struct Target {
     pub filtering: SendFiltering,
 }
 
+/// エンジンを解放する時の、効果の順。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Departing {
+    /// Reset を呼ぶ順。
+    pub resets: Vec<Opened>,
+    /// 外す順。
+    pub unlocks: Vec<Opened>,
+}
+
 /// 段 `stage` (ソース声なら `None`) の声から、段 `target` (主の声なら `None`) の声へ送れるか。
 ///
 /// # 契約
@@ -372,6 +382,28 @@ impl Engine {
         &self.made
     }
 
+    /// エンジンを解放する時の、声の効果の列の順。効果は声の中では列の順。
+    ///
+    /// # 契約
+    /// - 後: Reset はソース声 (作った順の逆)、混ぜる声 (段の小さい順、同じ段は作った順の逆)、主の声 @test(effects_leave_in_the_measured_order)
+    /// - 後: 外すのはソース声 (作った順)、混ぜる声 (段の小さい順、同じ段は作った順)、主の声 @test(effects_leave_in_the_measured_order)
+    #[must_use]
+    pub fn leaving(&self) -> Departing {
+        let ordered = |newest_first: bool| {
+            let mut voices: Vec<&Voice> = self.made.iter().filter_map(|voice| self.voices.get(voice)).collect();
+            if newest_first {
+                voices.reverse();
+            }
+            voices.sort_by_key(|voice| match voice.kind {
+                Kind::Source(_) => (0, 0),
+                Kind::Submix { stage } => (1, stage),
+                Kind::Master => (2, 0),
+            });
+            voices.into_iter().flat_map(|voice| voice.rack.opened()).collect()
+        };
+        Departing { resets: ordered(true), unlocks: ordered(false) }
+    }
+
     /// この声へ送る声があるか (あれば DestroyVoice は何もしない)。
     #[must_use]
     pub fn feeds(&self, voice: VoiceId) -> bool {
@@ -451,6 +483,13 @@ impl Engine {
     pub fn seat(&mut self, voice: VoiceId, rack: Rack) {
         if let Some(found) = self.voices.get_mut(&voice) {
             found.rack = rack;
+        }
+    }
+
+    /// 全ての声から効果の列を外す。
+    pub fn unseat(&mut self) {
+        for voice in self.voices.values_mut() {
+            voice.rack = Rack::default();
         }
     }
 

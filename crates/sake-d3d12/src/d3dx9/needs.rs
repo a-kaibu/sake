@@ -31,6 +31,11 @@ pub(super) fn put_buffer(ctx: &mut Ctx<'_, '_, D3dx9>, out: Va, bytes: &[u8]) ->
     blob::put(&mut ctx.beside(), out, bytes)
 }
 
+/// 中身を書いていない `size` バイトの ID3DXBuffer を作り、その番地を返す。ヒープに入らなければ `None`。
+pub(super) fn new_buffer(ctx: &mut Ctx<'_, '_, D3dx9>, size: u32) -> Result<Option<u32>, End> {
+    Ok(blob::create(&mut ctx.beside(), size)?.map(|(buffer, _)| buffer))
+}
+
 /// 呼んだスレッドの浮動小数点の計算の環境 (MXCSR の丸め方と x87 の制御語)。
 ///
 /// # 契約

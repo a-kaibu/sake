@@ -24,6 +24,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::counts::Cells;
 use sake::win::kernel32::look::marks_of_name;
 use sake_num::{Absent, Clamped, OrAbsent as _};
 use sake::win::args::{Flags, Number};
@@ -107,7 +108,7 @@ fn name_fields(name: &Wtf8, chars: Chars, code_page: CodePage) -> Result<(Vec<u8
         Chars::Ansi => (encode_name(name, code_page).map_err(|_| Kernel32Case::NameNotAnsi)?, &[0]),
         Chars::Wide => (sake::guest::le_bytes(&name.to_units()), &[0, 0]),
     };
-    if bytes.len() >= NAME_LEN.saturating_mul(end.len()) {
+    if bytes.len() >= (Cells { count: NAME_LEN, width: end.len() }).bytes() {
         return Err(Kernel32Case::NameTooLong);
     }
     bytes.extend_from_slice(end);

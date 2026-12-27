@@ -106,9 +106,8 @@ pub(super) fn drop_engine(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32) -> Result
     if let Some(reply) = service::wait_rest(ctx, engine, Resting::Release { engine })? {
         return Ok(reply);
     }
-    let audio = &ctx.dll().instance(engine)?.engine;
-    if audio.made().iter().filter_map(|voice| audio.voice(*voice)).any(|voice| !voice.rack().is_empty()) {
-        return Err(unsupported("IXAudio2::Release", Xaudio2Case::EffectEngineRelease));
+    if !ctx.dll().instance(engine)?.engine.leaving().unlocks.is_empty() {
+        return super::chain::dissolve(ctx, engine);
     }
     let mut gone = ctx.dll_mut().engines.remove(&engine).ok_or(state("XAudio2 のエンジンが無い"))?;
     if gone.engine.master().is_some() {
