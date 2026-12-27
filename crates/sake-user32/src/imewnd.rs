@@ -240,7 +240,7 @@ mod tests {
         user.open(&mut WindowSurfaces::new(sake::run::Screen::Xga), Hwnd(2), own, crate::Role::Guest);
         let ime = default_window(&mut user, thread).ok().flatten().map_or(0, |hwnd| hwnd.0);
         assert!(ime != 0 && !missing(&user, ime) && missing(&user, 4));
-        user.forget(&mut WindowSurfaces::new(sake::run::Screen::Xga), Hwnd(2));
+        assert_eq!(user.forget(&mut WindowSurfaces::new(sake::run::Screen::Xga), Hwnd(2)), Some(Vec::new()));
         assert!(missing(&user, ime));
         assert_eq!(default_window(&mut user, thread).ok(), Some(None));
     }

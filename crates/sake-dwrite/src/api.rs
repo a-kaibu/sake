@@ -76,8 +76,8 @@ pub(super) fn created(ctx: &mut Ctx<'_, '_, Dwrite>, face: Face, kind: Kind) -> 
 /// # 契約
 /// - 拒む: COM の区画を作れなければ `End` (尽きれば `Limit`)。出力先に書けなければ access violation
 /// - 後: 参照 1 の新しいオブジェクトのポインタを `out` に書いて S_OK @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Va, Kind) -> Result<Reply, End>)]
-pub(super) fn made(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, kind: Kind) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, WordOut, Kind) -> Result<Reply, End>)]
+pub(super) fn made(ctx: &mut Ctx<'_, '_, Dwrite>, out: WordOut, kind: Kind) -> Result<Reply, End> {
     let addr = created(ctx, Face::Main, kind)?;
     answered(ctx, out, addr)
 }
@@ -87,9 +87,9 @@ pub(super) fn made(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, kind: Kind) -> Result
 /// # 契約
 /// - 拒む: 出力先に書けなければ access violation
 /// - 後: `out` に `addr` を書いて S_OK。最後のエラーは変えない @test(sake::guests dwfactory::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Va, u32) -> Result<Reply, End>)]
-pub(super) fn answered(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, addr: u32) -> Result<Reply, End> {
-    Ok(match ctx.write_or_raise(out, &addr.to_le_bytes())? {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, WordOut, u32) -> Result<Reply, End>)]
+pub(super) fn answered(ctx: &mut Ctx<'_, '_, Dwrite>, out: WordOut, addr: u32) -> Result<Reply, End> {
+    Ok(match ctx.write_or_raise(out.at(), &out.encoded(addr))? {
         Ok(()) => Reply::Return(S_OK),
         Err(reply) => reply,
     })

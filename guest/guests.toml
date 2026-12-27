@@ -8792,6 +8792,19 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwmonitor"
+about = "DirectWrite の機械の描画の設定を作る方法のゲスト (`guest/dwmonitor.c`、Notepad++)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64dwmonitor"
+about = "x64 の機械の描画の設定を作る方法のゲスト (`guest/x64dwmonitor.c`、Notepad++)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "dwparams"
 about = "DirectWrite の描画の設定と数字の置き換えの答えの行列のゲスト (`guest/dwparams.c`)。"
 golden = true
@@ -14027,6 +14040,11 @@ about = "Direct3D 11 の錠付きの資源を結ぶゲスト (`guest/d3d11keyedb
 golden = true
 
 [[guest]]
+name = "d3d11texels"
+about = "Direct3D 11 の形ごとの標本のゲスト (`guest/d3d11texels.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11append"
 about = "Direct3D 11 の追記・取り出しと CopyStructureCount のゲスト (`guest/d3d11append.c`)。"
 golden = true
@@ -14239,5 +14257,18 @@ machine = "x64"
 [[guest]]
 name = "rgnget"
 about = "領域を作って調べるゲスト (`guest/rgnget.c`、x64rgn と同じ呼び出しの 32 ビット版)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64path"
+about = "x64 のアプリがパスを記録して読み出すゲスト (`guest/x64path.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "pathget"
+about = "パスを記録して読み出すゲスト (`guest/pathget.c`、x64path と同じ呼び出しの 32 ビット版)。"
 golden = true
 exit = 42

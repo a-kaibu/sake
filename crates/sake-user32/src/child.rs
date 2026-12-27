@@ -215,7 +215,6 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, 
         left: crate::Moves::default(),
         shutdown_reason: false,
         cues_hidden: hidden_cues,
-        props: Vec::new(),
         family: Family::Child { parent, id },
         children: Vec::new(),
     };
