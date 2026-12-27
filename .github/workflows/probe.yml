@@ -15,9 +15,9 @@ jobs:
       - uses: ./.github/actions/windows-machine
       - run: |
           export PATH="/c/Program Files/LLVM/bin:$PATH"
-          bash probe.sh . out wasapiflags
+          bash probe.sh . out wasapiconvert
           cat > one.sh <<'X'
           cd out; code=0; timeout 200 ./$1.exe > $2.txt || code=$?
           echo "@@BEGIN $2 exit=$code"; gzip -9 -c $2.txt | base64 -w 1000; echo "@@END $2 $(sha256sum < $2.txt)"
           X
-          for i in 1 2 3; do bash one.sh wasapiflags wasapiflags.$i; done
+          for i in 1 2 3; do bash one.sh wasapiconvert wasapiconvert.$i; done
