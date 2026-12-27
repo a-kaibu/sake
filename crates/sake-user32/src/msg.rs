@@ -359,7 +359,7 @@ pub(super) fn post_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encodi
         Posting::Failed(error) => return ctx.fail(error, FALSE),
     };
     let time = TickCount::at(ctx.now());
-    let pt = ctx.dll().desktop.cursor;
+    let pt = sake_user32_core::posted::point(sake_user32_core::posted::Posted { message: message.0, lparam: lparam.0 }, ctx.dll().desktop.cursor);
     let (user, _, env) = ctx.parts();
     post(user, env, owner, Message { hwnd: hwnd.0, message: message.0, wparam, lparam: lparam.0, time, pt })?;
     Ok(Reply::Return(TRUE))
@@ -400,7 +400,7 @@ pub(super) fn post_thread_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): 
         Posting::Dropped => return Err(state("捨てる投函は先に答えた")),
     };
     let time = TickCount::at(ctx.now());
-    let pt = ctx.dll().desktop.cursor;
+    let pt = sake_user32_core::posted::point(sake_user32_core::posted::Posted { message: message.0, lparam: lparam.0 }, ctx.dll().desktop.cursor);
     let (user, _, env) = ctx.parts();
     post(user, env, thread, Message { hwnd: 0, message: message.0, wparam, lparam: lparam.0, time, pt })?;
     Ok(Reply::Return(TRUE))

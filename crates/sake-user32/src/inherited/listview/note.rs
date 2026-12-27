@@ -104,6 +104,22 @@ pub enum Note {
         #[save(6)]
         flags: u32,
     },
+    /// LVN_BEGINDRAG か LVN_BEGINRDRAG (NMLISTVIEW)。
+    #[save(12)]
+    Dragging {
+        /// 知らせの番号。
+        #[save(1)]
+        code: u32,
+        /// 項目。
+        #[save(2)]
+        item: u32,
+        /// 押した所。
+        #[save(3)]
+        x: i16,
+        /// 押した所。
+        #[save(4)]
+        y: i16,
+    },
 }
 
 /// 親に文字を問う NMLVDISPINFO の中身。
@@ -147,6 +163,11 @@ pub(crate) fn note_bytes(user: &User, hwnd: Hwnd, note: Note) -> Result<Vec<u8>,
             let [subitem, x, y] = [subitem, x, y].map(|value| i32::from(value).cast_unsigned());
             return Ok(le_bytes(&[hwnd.0, list.id, code, item, subitem, 0, 0, 0, x, y, 0, flags]));
         }
+        // 実機の uNewState・uOldState・uChanged・lParam は定まらない値で、ここでは 0。
+        Note::Dragging { code, item, x, y } => {
+            let [x, y] = [x, y].map(|value| i32::from(value).cast_unsigned());
+            return Ok(le_bytes(&[hwnd.0, list.id, code, item, 0, 0, 0, 0, x, y, 0]));
+        }
         Note::Activate(held) => {
             // 実機の uNewState・uOldState・lParam は定まらない値で、ここでは 0。ptAction はキーなら (-1, -1)。
             let focused = model::next(&list.states(), None, model::FOCUSED).absent(Absent::NotFound, NONE);
@@ -166,7 +187,7 @@ pub(crate) fn note_bytes(user: &User, hwnd: Hwnd, note: Note) -> Result<Vec<u8>,
         Note::Inserted(item) => (LVN_INSERTITEM, item, 0, 0, 0, 0),
         Note::Deleting(item) => (LVN_DELETEITEM, item, 0, 0, 0, param(item)?),
         Note::DeletingAll => (LVN_DELETEALLITEMS, NONE, 0, 0, 0, 0),
-        Note::Key(_) | Note::Return | Note::Activate(_) | Note::Plain(_) | Note::Clicked { .. } => return Err(sake::win::state("キーの知らせは NMLISTVIEW でない")),
+        Note::Key(_) | Note::Return | Note::Activate(_) | Note::Plain(_) | Note::Clicked { .. } | Note::Dragging { .. } => return Err(sake::win::state("キーの知らせは NMLISTVIEW でない")),
     };
     Ok(le_bytes(&[hwnd.0, list.id, code, item, 0, new, old, changed, 0, 0, param]))
 }

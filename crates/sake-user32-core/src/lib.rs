@@ -40,6 +40,7 @@ pub mod order;
 pub mod placing;
 pub mod pointer;
 pub mod popup;
+pub mod posted;
 pub mod printf;
 pub mod rawwords;
 pub mod progress;

@@ -18,6 +18,8 @@ use crate::User;
 use crate::cases::User32Case;
 use crate::seq::{self, Check, Done, Send, Step, Words};
 
+const LVN_BEGINDRAG: u32 = 0xFFFF_FF93;
+const LVN_BEGINRDRAG: u32 = 0xFFFF_FF91;
 const NM_CLICK: u32 = 0xFFFF_FFFE;
 const NM_DBLCLK: u32 = 0xFFFF_FFFD;
 const NM_RCLICK: u32 = 0xFFFF_FFFB;
@@ -36,6 +38,12 @@ pub(super) struct Pressing {
     /// 離れた後の段。
     #[save(4)]
     pub(super) rest: Vec<Step>,
+    /// 右のボタンか。
+    #[save(5)]
+    pub(super) right: bool,
+    /// ドラッグになったときの段。ドラッグを測っていない押し方は `None`。
+    #[save(6)]
+    pub(super) drag: Option<Vec<Step>>,
 }
 
 /// 押されたボタン。
@@ -210,6 +218,15 @@ fn clicked(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, mouse: Mouse) -> Result<Vec<
             tail.push(notify(list, hwnd, Note::Clicked { code: LVN_ITEMACTIVATE, item: index, subitem, x: at_x, y: at_y, flags }, Check::Nothing));
         }
     }
+    let drag = found.drag.map(|phases| {
+        let mut steps = Vec::new();
+        for phase in phases {
+            steps.push(step_of(hwnd, phase));
+        }
+        let code = if right { LVN_BEGINRDRAG } else { LVN_BEGINDRAG };
+        steps.push(notify(list, hwnd, Note::Dragging { code, item: index, x: at_x, y: at_y }, Check::Nothing));
+        steps
+    });
     let mut steps = Vec::new();
     if found.focus == Focusing::Before {
         steps.push(then(hwnd, Act::Press(Press::TakeFocus)));
@@ -218,7 +235,7 @@ fn clicked(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, mouse: Mouse) -> Result<Vec<
         steps.push(step_of(hwnd, phase));
     }
     if found.waits {
-        list.pressing = Some(Pressing { x: screen.x, y: screen.y, rest: tail });
+        list.pressing = Some(Pressing { x: screen.x, y: screen.y, rest: tail, right, drag });
         steps.push(then(hwnd, Act::Press(Press::Capture)));
     } else {
         steps.append(&mut tail);

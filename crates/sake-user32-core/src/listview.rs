@@ -15,6 +15,7 @@
 
 use sake_save::Save;
 
+pub mod drag;
 pub mod keys;
 pub mod label;
 mod mark;

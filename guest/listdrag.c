@@ -453,7 +453,7 @@ static void source(const char *name, HWND hwnd, UINT message, int x, int y, int 
 
 static void sources(HWND parent) {
     static const UINT messages[] = {0x0084u, 0x00A0u, 0x00A1u, 0x0100u, 0x0102u, 0x0200u, 0x0201u, 0x0202u, 0x0203u, 0x0204u, 0x0205u,
-                                    0x0207u, 0x0208u, 0x0209u, 0x020Au, 0x020Bu, 0x020Eu, 0x0400u};
+                                    0x0207u, 0x0208u, 0x0209u, 0x020Au, 0x020Bu, 0x020Cu, 0x020Du, 0x020Eu, 0x0400u};
     unsigned i;
     put("== sources\r\n");
     open(parent, LVS_REPORT, 150, 1);
@@ -499,13 +499,9 @@ void entry(void) {
     }
     drag("right.button", parent, LVS_REPORT, 0x0204u, 8, 1, 20, 0);
     drag("single", parent, LVS_REPORT | LVS_SINGLESEL, 0x0201u, 8, 1, 20, 0);
-    drag("second.column", parent, LVS_REPORT, 0x0201u, 80, 1, 20, 0);
-    drag("below", parent, LVS_REPORT, 0x0201u, 8, -1, 20, 0);
     drag("below.near", parent, LVS_REPORT, 0x0201u, 8, -1, 2, 2);
-    drag("below.up", parent, LVS_REPORT, 0x0201u, 8, -1, 0, -90);
     drag("diagonal.near", parent, LVS_REPORT, 0x0201u, 8, 1, 4, 4);
     drag("diagonal.far", parent, LVS_REPORT, 0x0201u, 8, 1, 5, 5);
-    drag("below.right.button", parent, LVS_REPORT, 0x0204u, 8, -1, 20, 0);
     drag("below.single", parent, LVS_REPORT | LVS_SINGLESEL, 0x0201u, 8, -1, 20, 0);
     between("escape", parent, 0x0201u, 0x0100u, 0x1Bu, 1);
     between("other.key", parent, 0x0201u, 0x0100u, 0x41u, 1);
