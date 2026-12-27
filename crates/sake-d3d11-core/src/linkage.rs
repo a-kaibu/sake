@@ -47,8 +47,6 @@ impl Offsets {
     ///
     /// # 契約
     /// - 後: 定数バッファは 14、定数は 4096、テクスチャは 128、取り方は 16 より小さければ真 @test(offsets_stop_at_the_slot_counts)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
     #[must_use]
     pub const fn fits(self) -> bool {
         self.buffer < 14 && self.vector < 4096 && self.texture < 128 && self.sampler < 16
@@ -75,8 +73,6 @@ impl Names {
     /// # 契約
     /// - 拒む: 口の外のずれは名前を覚えず `None`
     /// - 後: 説明は、型の番号とずれと、作った旗の 1 @test(a_name_keeps_its_first_number)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (口の外は拒む)
     #[must_use]
     pub fn created(&mut self, kind: &[u8], offsets: Offsets) -> Option<Instance> {
         if !offsets.fits() {
@@ -92,8 +88,6 @@ impl Names {
     /// # 契約
     /// - 拒む: [`INDICES`] 以上の番号は名前を覚えず `None`
     /// - 後: 説明は、名前の番号と `index` で、他は 0 @test(a_name_keeps_its_first_number)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (大きい番号は拒む)
     #[must_use]
     pub fn looked(&mut self, name: &[u8], index: u32) -> Option<Instance> {
         if index >= INDICES {
@@ -108,8 +102,6 @@ impl Names {
 ///
 /// # 契約
 /// - 後: `room` が 0 なら何も書かず、他は名前の初めの `room - 1` バイトまでと 0 @test(a_copy_ends_with_zero_and_stays_in_the_room)
-///
-/// 篩型で絞らない: 大きさはどの値でも
 #[must_use]
 pub fn copied(name: &[u8], room: u32) -> Vec<u8> {
     let Some(most) = room.checked_sub(1) else { return Vec::new() };

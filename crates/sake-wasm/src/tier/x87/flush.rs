@@ -89,7 +89,6 @@ impl Tier<'_> {
     ///
     /// # 契約
     /// - 後: x87 の作用があれば、TOP・状態語・制御語・C1・FIP を局所変数へ読み、ok を「PM を隠し、待っている例外が無く、入口の形が前提どおりで、読む欄が倍精度で置いてある ([`abi::X87_F64`])」にし、arith_ok・single_ok・pe を置き、読む欄の値を home へ読む命令を足す @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-    /// - 変える: self.code
     pub(in crate::tier) fn x87_entry(&mut self) {
         if !self.x87.plan.any {
             return;
@@ -181,9 +180,6 @@ impl Tier<'_> {
     ///
     /// # 契約
     /// - 後: kind が 0 でなければ、演算の番号と二つの値のビットから作った C1 を sw へ入れ、kind を 0 (知らない番号なら 1) にする命令を足す @test(a_deferred_c1_is_settled_at_the_entry_of_an_extended_block)
-    /// - 変える: self.code
-    ///
-    /// 篩型で絞らない: 関数の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     fn x87_settle_c1(&mut self, float: u32) {
         let l = self.x87.locals;
@@ -268,9 +264,6 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: 相対の欄 `slot` のレジスタの位置を積んである @caller
     /// - 後: 仮数を home へ、符号と指数を home の組の i32 へ置く命令を足す。[`abi::X87_F64`] のビットが立つ欄 (0 か倍精度の正規化数) は、同じ値の 80 ビットの形 ([`abi::exact_f64`] の逆) @test(extended_blocks_run_the_same_as_the_reference)
-    /// - 変える: self.code
-    ///
-    /// 篩型で絞らない: 局所変数・欄の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> ())]
     fn x87_load_extended(&mut self, slot: u32, home: u32) {
         let l = self.x87.locals;
@@ -350,7 +343,6 @@ impl Tier<'_> {
     ///
     /// # 契約
     /// - 後: x87 の作用があれば、今の位置 (周の入口なら前の周の終わり) の x87 の状態 (周の中で書いた欄、空きの印、TOP、状態語、C1、FIP、制御語) を記憶へ書く命令を足す @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-    /// - 変える: self.code
     pub(in crate::tier) fn x87_flush(&mut self, step: Option<Step>) {
         if !self.x87.plan.any {
             return;

@@ -87,8 +87,6 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 今の色か番号 @test(vertices_take_the_current_values)
-    ///
-    /// 篩型で絞らない: どの値でも
     #[must_use]
     pub const fn color(&self) -> [f32; 4] {
         if indexed(self.format) { [self.groups.current.index, 0.0, 0.0, 0.0] } else { self.groups.current.color }
@@ -108,8 +106,6 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 光の計算が切れていれば今の色。入っていれば、裏は法線を逆にした光の色。番号は面の番号のビットにする @test(vertices_take_the_current_values) @test(sake::guests glindex::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どの座標でも
     fn lit(&self, camera: &Camera, eye: [f32; 4], back: bool) -> [f32; 4] {
         let groups = &self.groups;
         if !groups.enables.has(Cap::Lighting) {
@@ -126,8 +122,6 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 今の色・法線・辺の印・光の頂点。辺の印は、離れた三角形・四角形と多角形だけが見る @test(vertices_take_the_current_values)
-    ///
-    /// 篩型で絞らない: どの座標でも
     #[must_use]
     pub fn vertex(&self, camera: &Camera, place: [f32; 4], drawing: Primitive) -> Vertex {
         let groups = &self.groups;
@@ -145,7 +139,6 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 色の形式では、成分の倍率を往復させた色。番号の形式では変わらない @test(drawing_rounds_the_current_color)
-    /// - 変える: self
     pub(crate) fn settle_color(&mut self) {
         if !indexed(self.format) {
             self.groups.current.color = Scales::drawn(self.format).round_trip(self.groups.current.color);

@@ -73,8 +73,6 @@ static ROUNDS: [Round; 4] = [
 ///
 /// # 契約
 /// - 後: MD5 の一塊の圧縮 @test(sake::guests d3dstrip::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 状態と語はどの値でも
 fn mixed(state: [u32; 4], words: &[u32; 16]) -> [u32; 4] {
     let [mut a, mut b, mut c, mut d] = state;
     for round in &ROUNDS {
@@ -101,8 +99,6 @@ fn mixed(state: [u32; 4], words: &[u32; 16]) -> [u32; 4] {
 ///
 /// # 契約
 /// - 後: `bytes` の後を 0 で埋めた 64 バイトの語 @test(sake::guests d3dstrip::the_default_host_matches_windows) @kani(dxbc_words_keep_the_bytes)
-///
-/// 篩型で絞らない: バイトはどの値でも
 fn words_of(bytes: &[u8]) -> [u32; 16] {
     let mut words = [0u32; 16];
     for (word, chunk) in words.iter_mut().zip(bytes.chunks(4)) {
@@ -119,8 +115,6 @@ fn words_of(bytes: &[u8]) -> [u32; 16] {
 ///
 /// # 契約
 /// - 後: 計算値の後ろのバイトの MD5 で、終わりの埋め方だけが違う: ビットの数を終わりの塊の先頭の語に、その 4 分の 1 に 1 を立てた数を最後の語に置く @test(sake::guests d3dstrip::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイトはどの値でも
 fn checksum(container: &[u8]) -> [u8; 16] {
     let data = container.get(COVERED..).absent(Absent::PastEnd, &[]);
     let mut state = [0x6745_2301, 0xEFCD_AB89, 0x98BA_DCFE, 0x1032_5476];
@@ -158,8 +152,6 @@ fn checksum(container: &[u8]) -> [u8; 16] {
 ///
 /// # 契約
 /// - 後: 名前の後ろの 16 バイトが [`checksum`] と同じか。欄まで届かない入れ物なら偽 @test(sake::guests d3dparts::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイトはどの値でも
 #[must_use]
 pub fn intact(container: &[u8]) -> bool {
     container.get(SUM..COVERED) == Some(checksum(container).as_slice())
@@ -170,8 +162,6 @@ pub fn intact(container: &[u8]) -> bool {
 /// # 契約
 /// - 拒む: 大きさが 32 ビットに収まらなければ `None`
 /// - 後: 前書き、部分の番地の並び、隙間の無い部分の並び。計算値は [`checksum`] @test(sake::guests d3dstrip::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 部分はどれでも
 #[must_use]
 pub fn assemble(parts: &[([u8; 4], &[u8])]) -> Option<Vec<u8>> {
     let mut container = packed(parts)?;
@@ -187,8 +177,6 @@ pub fn assemble(parts: &[([u8; 4], &[u8])]) -> Option<Vec<u8>> {
 /// # 契約
 /// - 拒む: 大きさが 32 ビットに収まらなければ `None`
 /// - 後: 前書き、部分の番地の並び、隙間の無い部分の並び @test(sake::guests d3dstrip::the_default_host_matches_windows) @kani(dxbc_parts_stand_where_the_header_says)
-///
-/// 篩型で絞らない: 部分はどれでも
 fn packed(parts: &[([u8; 4], &[u8])]) -> Option<Vec<u8>> {
     let count = u32::try_from(parts.len()).ok()?;
     let mut end = count.checked_mul(4)?.checked_add(HEADER)?;

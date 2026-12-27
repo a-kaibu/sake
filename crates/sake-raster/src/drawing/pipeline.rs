@@ -82,8 +82,6 @@ impl Pipeline {
     /// # 契約
     /// - 拒む: 画素を測っていない組なら `None`
     /// - 後: 語の値の描き方 @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9alpha::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (測っていない組は拒む)
     #[must_use]
     pub fn of(words: &DrawWords) -> Option<Self> {
         let back = match words.cull {

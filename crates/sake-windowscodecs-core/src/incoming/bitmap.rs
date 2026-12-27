@@ -45,8 +45,6 @@ pub struct Bitmap {
 /// # 契約
 /// - 拒む: バイト列の外なら `None` @test(sake_windowscodecs_core::incoming::bitmap::tests::the_palette_size_follows_the_header)
 /// - 後: 小さい桁からの値 @test(sake_windowscodecs_core::incoming::bitmap::tests::the_palette_size_follows_the_header)
-///
-/// 篩型で絞らない: 位置はどの値でも (拒む)
 fn word(bytes: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_le_bytes(*bytes.get(at..)?.first_chunk()?))
 }
@@ -56,8 +54,6 @@ fn word(bytes: &[u8], at: usize) -> Option<u32> {
 /// # 契約
 /// - 拒む: バイト列の外なら `None` @test(sake_windowscodecs_core::incoming::bitmap::tests::the_palette_size_follows_the_header)
 /// - 後: 小さい桁からの値 @test(sake_windowscodecs_core::incoming::bitmap::tests::the_palette_size_follows_the_header)
-///
-/// 篩型で絞らない: 位置はどの値でも (拒む)
 fn half(bytes: &[u8], at: usize) -> Option<u16> {
     Some(u16::from_le_bytes(*bytes.get(at..)?.first_chunk()?))
 }
@@ -67,8 +63,6 @@ fn half(bytes: &[u8], at: usize) -> Option<u16> {
 /// # 契約
 /// - 拒む: 圧縮した絵、8 ビットより深い絵の色の数、画素との間に隙間のあるパレットと欄は `None` @test(sake_windowscodecs_core::incoming::bitmap::tests::the_palette_size_follows_the_header)
 /// - 後: 色の数かビットの欄の大きさ @test(sake_windowscodecs_core::incoming::bitmap::tests::the_palette_size_follows_the_header)
-///
-/// 篩型で絞らない: 見出しはどのバイト列でも (拒む)
 fn rest(bytes: &[u8]) -> Option<u32> {
     let pixels = word(bytes, 10)?;
     let len = word(bytes, 14)?;
@@ -98,9 +92,6 @@ impl Opening {
     ///
     /// # 契約
     /// - 後: 次の呼び出し、読み終えた見出し、断りのどれか @test(sake_windowscodecs_core::incoming::bitmap::tests::a_bitmap_is_read_in_the_order_of_windows) @test(sake_windowscodecs_core::incoming::bitmap::tests::failures_and_short_reads_follow_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
     pub(super) fn bitmap(&mut self, answer: &Answer) -> Next {
         if answer.result & 0x8000_0000 != 0 {
             return self.bitmap_failed(answer.result);
@@ -156,9 +147,6 @@ impl Opening {
     ///
     /// # 契約
     /// - 後: ファイルの見出しが読めなくても、長さは読んでから断る。ほかはすぐに断る @test(sake_windowscodecs_core::incoming::bitmap::tests::failures_and_short_reads_follow_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: HRESULT はどの値でも
     fn bitmap_failed(&mut self, result: u32) -> Next {
         if self.stage == Stage::BitmapFile {
             self.head.broken = true;
@@ -172,9 +160,6 @@ impl Opening {
     ///
     /// # 契約
     /// - 後: 読めた分を足す @test(sake_windowscodecs_core::incoming::bitmap::tests::failures_and_short_reads_follow_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: バイト列はどれでも
     fn taken(&mut self, answer: &Answer, len: u32) -> bool {
         self.head.bytes.extend_from_slice(&answer.bytes);
         u32::try_from(answer.bytes.len()) == Ok(len)
@@ -184,9 +169,6 @@ impl Opening {
     ///
     /// # 契約
     /// - 後: 読んだバイトと流れの大きさ @test(sake_windowscodecs_core::incoming::bitmap::tests::a_bitmap_is_read_in_the_order_of_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     fn bitmap_opened(&mut self) -> Next {
         Next::Bitmap(Bitmap { base: self.base, size: self.size, bytes: core::mem::take(&mut self.head.bytes) })
     }

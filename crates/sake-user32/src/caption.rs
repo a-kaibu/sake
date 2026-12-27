@@ -7,6 +7,8 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::seq::Words;
+use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::end::End;
@@ -287,11 +289,11 @@ pub(super) fn made(user: &User, handle: super::cursor::Hcursor) -> bool {
 pub(super) fn ask_icons(user: &mut User, handle: Hwnd) -> Vec<Step> {
     let loaded = user.local.caption_icons_loaded;
     let Some(window) = user.windows.get_mut(handle).filter(|window| super::frame::captioned(window.style)) else { return Vec::new() };
-    if window.icons.asked || !shows_icon(window.style) || super::frame::tool_window(window.style, window.ex_style) {
+    if window.icons.asked || !shows_icon(window.style) || super::frame::tool_window(Styles { style: window.style, ex_style: window.ex_style }) {
         // 二度目からは何も送らないので、列を始めない。
         return if loaded { Vec::new() } else { vec![Step::LoadCaption] };
     }
-    window.icons.asked = !super::frame::modal_window(window.style, window.ex_style);
+    window.icons.asked = !super::frame::modal_window(Styles { style: window.style, ex_style: window.ex_style });
     vec![Step::LoadCaption, ask(handle, Kind::SmallOrMade)]
 }
 
@@ -393,7 +395,7 @@ pub(super) fn set_icon(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: H
     ctx.dll_mut().windows.get_mut(handle).ok_or(state("アイコンを置くウィンドウが無い"))?.icons = icons;
     let mut steps: Vec<Step> = error.map(Step::Error).into_iter().collect();
     if captioned && changed {
-        steps.push(Step::Send(Send::values(handle, WM_NCUAHDRAWCAPTION, ICON_CAPTION, 0)));
+        steps.push(Step::Send(Send::values(handle, Words { message: WM_NCUAHDRAWCAPTION, wparam: ICON_CAPTION, lparam: 0 })));
     }
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, Done::Value(before.get(kind)))

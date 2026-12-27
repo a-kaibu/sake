@@ -12,8 +12,6 @@ const FRACTION: u32 = 0x7F_FFFF;
 ///
 /// # 契約
 /// - 後: 初めの成分から順に足した単精度の和 @test(sake::guests d3d8light::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも
 pub(super) fn dot([ax, ay, az]: [f32; 3], [bx, by, bz]: [f32; 3]) -> f32 {
     ax * bx + ay * by + az * bz
 }
@@ -22,8 +20,6 @@ pub(super) fn dot([ax, ay, az]: [f32; 3], [bx, by, bz]: [f32; 3]) -> f32 {
 ///
 /// # 契約
 /// - 後: 値を 4 の累乗で割って 1 以上 4 未満にし、区切りの両端の正しい値を通る直線 (傾きと切片を単精度へ丸める) で求めて、戻した値 @test(sake::guests d3d8process::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも (ビットのまま読む)
 fn rooted(square: f32) -> f32 {
     let bits = square.to_bits();
     let power = bits >> 23 & 0xFF;
@@ -41,8 +37,6 @@ fn rooted(square: f32) -> f32 {
 ///
 /// # 契約
 /// - 後: 成分ごとに長さの逆数を掛けた向きと、長さの二乗に逆数を掛けた長さ @test(sake::guests d3d8process::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも
 pub(super) fn unit(way: [f32; 3]) -> ([f32; 3], f32) {
     let square = dot(way, way);
     let share = rooted(square);

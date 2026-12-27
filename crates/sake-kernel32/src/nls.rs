@@ -29,11 +29,11 @@ mod installed;
 
 /// 地域の情報の関数。
 pub static APIS: [Api; 10] = [
-    api!(Kernel32, "GetLocaleInfoA", get_locale_info_a),
+    api!(Kernel32, "GetLocaleInfoA", portable get_locale_info_a),
     api!(Kernel32, "EnumSystemLocalesA", enum_system_locales_a),
     api!(Kernel32, "GetThreadLocale", get_thread_locale),
     api!(Kernel32, "SetThreadLocale", set_thread_locale),
-    api!(Kernel32, "GetUserDefaultLCID", default_lcid),
+    api!(Kernel32, "GetUserDefaultLCID", portable default_lcid),
     api!(Kernel32, "GetSystemDefaultLCID", default_lcid),
     api!(Kernel32, "GetSystemDefaultLangID", get_system_default_lang_id),
     api!(Kernel32, "GetUserDefaultLangID", get_system_default_lang_id),

@@ -110,8 +110,6 @@ impl Rows {
     ///
     /// # 契約
     /// - 後: どの行も `blank` @test(rows_without_data_are_blank)
-    ///
-    /// 篩型で絞らない: 行はどのバイト列でも
     const fn new(blank: Vec<u8>) -> Rows {
         Rows { held: BTreeMap::new(), blank }
     }
@@ -120,9 +118,6 @@ impl Rows {
     ///
     /// # 契約
     /// - 後: `y` 行目は `row`、ほかの行は前のまま @test(rows_without_data_are_blank)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 行はどのバイト列でも
     #[flux_rs::spec(fn(&mut Self, u32, Vec<u8>))]
     fn put(&mut self, y: u32, row: Vec<u8>) {
         self.held.insert(y, row);
@@ -132,9 +127,6 @@ impl Rows {
     ///
     /// # 契約
     /// - 後: `y` 行目。無ければ `blank` の写し @test(rows_without_data_are_blank)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番目はどの値でも
     #[flux_rs::spec(fn(&mut Self, u32) -> Vec<u8>)]
     fn take(&mut self, y: u32) -> Vec<u8> {
         self.held.remove(&y).absent_with(Absent::NotFound, || self.blank.clone())
@@ -144,8 +136,6 @@ impl Rows {
     ///
     /// # 契約
     /// - 後: ファイルに画素があればその行、無ければほかの行と同じ一行 @test(rows_without_data_are_blank)
-    ///
-    /// 篩型で絞らない: 番目はどの値でも
     #[must_use]
     pub fn row(&self, y: u32) -> &[u8] {
         self.held.get(&y).absent(Absent::NotFound, &self.blank)
@@ -204,8 +194,6 @@ impl File {
     /// # 契約
     /// - 拒む: [`File::read`] の PNG の拒むもの @test(a_head_tells_what_the_whole_file_tells)
     /// - 後: 画素のほかは [`File::read`] と同じ @test(a_head_tells_what_the_whole_file_tells)
-    ///
-    /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
     pub fn head_of_png(data: &[u8]) -> Result<File, Unread> {
         let picture = png::head(data)?;
         Ok(File { container: Container::Png, pictures: vec![picture], palette: None, rest: None, scan: None, extras: Extras::of_png(data) })
@@ -218,8 +206,6 @@ impl File {
     /// # 契約
     /// - 拒む: [`File::read`] の BMP の拒むもの。画素が `length` に収まらなければ `Pixels` @test(a_bitmap_head_tells_what_the_whole_file_tells)
     /// - 後: 画素のほかは [`File::read`] と同じ @test(a_bitmap_head_tells_what_the_whole_file_tells)
-    ///
-    /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
     pub fn head_of_bmp(data: &[u8], length: u64) -> Result<File, Unread> {
         let picture = bmp::head(data, length)?;
         Ok(File { container: Container::Bmp, pictures: vec![picture], palette: None, rest: None, scan: None, extras: Extras::default() })
@@ -231,8 +217,6 @@ impl File {
 /// # 契約
 /// - 拒む: [`File::read`] と同じ @test(rows_of_a_bitmap_make_a_picture_of_those_rows)
 /// - 後: 高さが行の数の絵 @test(rows_of_a_bitmap_make_a_picture_of_those_rows)
-///
-/// 篩型で絞らない: バイト列はどれでも (拒む)
 pub fn cut_bmp(data: &[u8], rows: &[&[u8]]) -> Result<Picture, Unread> {
     bmp::cut(data, rows)
 }
@@ -243,8 +227,6 @@ impl Partial<'_> {
     /// # 契約
     /// - 拒む: [`File::head_of_png`] の拒むもの @test(a_partial_stream_gives_the_rows_it_reaches)
     /// - 後: 流れが届く行は [`File::read`] と同じ @test(a_partial_stream_gives_the_rows_it_reaches)
-    ///
-    /// 篩型で絞らない: データはどのバイト列でも (拒む)
     pub fn picture(self) -> Result<Picture, Unread> {
         png::partial(self)
     }
@@ -254,8 +236,6 @@ impl Partial<'_> {
     /// # 契約
     /// - 拒む: [`File::head_of_png`] の拒むもの @test(a_partial_stream_gives_the_rows_it_reaches)
     /// - 後: 上から順の絵は行の数だけ、組み込んだ絵はその行より上で使う段の行まで @test(a_partial_stream_gives_the_rows_it_reaches)
-    ///
-    /// 篩型で絞らない: 行はどの値でも
     pub fn needed(self, rows: u32) -> Result<Needed, Unread> {
         png::needed(self.head, rows)
     }
@@ -266,8 +246,6 @@ impl Partial<'_> {
 /// # 契約
 /// - 拒む: PNG として読めない物は `Unread`
 /// - 後: 流れの様子 @test(a_stream_is_told_apart)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub fn png_stream(data: &[u8]) -> Result<Stream, Unread> {
     png::stream(data)
 }
@@ -277,8 +255,6 @@ pub fn png_stream(data: &[u8]) -> Result<Stream, Unread> {
 /// # 契約
 /// - 拒む: [`File::read`] と同じ @test(broken_jpegs_answer_as_windows)
 /// - 後: `shrink` に縮めた絵 @test(shrunk_jpegs_match_windows)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub fn shrunk(data: &[u8], shrink: Shrink) -> Result<Picture, Unread> {
     jpeg::read(data, shrink)
 }
@@ -289,8 +265,6 @@ impl File {
     /// # 契約
     /// - 拒む: 見出しの違うファイルは Windows の答え、測っていない作りは `Unmeasured` @test(files_are_known_by_their_first_bytes)
     /// - 後: 入れ物と、その中の絵 @test(files_are_known_by_their_first_bytes)
-    ///
-    /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
     pub fn read(data: &[u8]) -> Result<File, Unread> {
         if data.starts_with(b"BM") {
             let (picture, rest) = bmp::read(data)?;
@@ -319,8 +293,6 @@ impl File {
 /// # 契約
 /// - 拒む: データの外なら `None` @test(files_are_known_by_their_first_bytes)
 /// - 後: 2 バイトの値 @test(bitmaps_match_the_measured_rules)
-///
-/// 篩型で絞らない: 位置はどの値でも (拒む)
 fn word(data: &[u8], at: usize) -> Option<u16> {
     Some(u16::from_le_bytes(*data.get(at..)?.first_chunk()?))
 }
@@ -330,8 +302,6 @@ fn word(data: &[u8], at: usize) -> Option<u16> {
 /// # 契約
 /// - 拒む: データの外なら `None` @test(files_are_known_by_their_first_bytes)
 /// - 後: 4 バイトの値 @test(bitmaps_match_the_measured_rules)
-///
-/// 篩型で絞らない: 位置はどの値でも (拒む)
 fn dword(data: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_le_bytes(*data.get(at..)?.first_chunk()?))
 }
@@ -340,8 +310,6 @@ fn dword(data: &[u8], at: usize) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: TIFF・JPEG XR・ICO・CUR・DDS・WebP・HEIF の始まりなら真。名乗りの途中で終わるファイルは偽 @test(files_are_known_by_their_first_bytes)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも
 fn other_container(data: &[u8]) -> bool {
     let known: [&[u8]; 7] = [b"II*\0", b"MM\0*", b"II\xbc", &[0, 0, 1, 0], &[0, 0, 2, 0], b"DDS ", b"RIFF"];
     known.iter().any(|start| data.starts_with(start)) || data.get(4..8) == Some(b"ftyp")

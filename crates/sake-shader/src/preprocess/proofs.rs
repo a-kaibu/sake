@@ -1,6 +1,6 @@
 //! 前処理の字句の切れ目と、`#if` の計算の性質。文の全体は Windows 実機の答え (guest/d3dpre*.golden) と照合する。
 
-use super::condition::Pair;
+use super::condition::{Pair, Sides};
 use super::scan::{Radix, escape, token, value};
 use super::token::{Kind, sealed};
 
@@ -44,7 +44,7 @@ fn d3dcompiler_preprocess_values() {
     assert!(!found.over);
     let (left, right): (u32, u32) = (kani::any(), kani::any());
     for (mark, compares) in [(&b"/"[..], false), (b"-", false), (b"&&", true), (b"||", true), (b"<", true), (b">=", true)] {
-        let answer = Pair::new(mark).unwrap().apply(left, right);
+        let answer = Pair::new(mark).unwrap().apply(Sides { left, right });
         assert_eq!(answer.is_none(), mark == b"/" && right == 0);
         assert!(!compares || answer.unwrap() <= 1);
     }

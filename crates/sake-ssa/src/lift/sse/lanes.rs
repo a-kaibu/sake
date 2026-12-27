@@ -57,7 +57,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 読む形は `xmm` の下か上の半分だけを、メモリの 8 バイト (MOVHLPS は `other` の上、MOVLHPS は下) にし、書く形は `xmm` の下か上の半分の 8 バイトの書き込みを控えて `true` @test(sse_blocks_match_the_reference)
-    /// - 変える: self.b, self.store
     pub(super) fn move_half(&mut self, half: Half, xmm: RegBits, other: Xmm) -> bool {
         match half {
             Half::LoadLow | Half::LoadHigh => {
@@ -84,9 +83,6 @@ impl Exec<'_> {
     /// # 契約
     /// - 前: `first` は 0 か 2 @caller
     /// - 後: `dst` を交互に並べた値にする (64 ビットの下半分では、変わらない `dst` の下位の半分を書かない) @test(sse_blocks_match_the_reference)
-    /// - 変える: self.b
-    ///
-    /// 篩型で絞らない: 欄は下位 2 ビットだけを読むのでどの値でも
     #[flux_rs::spec(fn(&mut Self, bool, u8, RegBits, Xmm))]
     pub(super) fn unpack(&mut self, quads: bool, first: u8, dst: RegBits, src: Xmm) {
         let source = self.sse_source(src, Span::Sixteen, true);
@@ -106,9 +102,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: `dst` を sake-cpu の `shuffle` と同じ欄の並びにする (PSHUFLW・PSHUFHW の変えない半分は `src` のまま写す) @test(sse_blocks_match_the_reference)
-    /// - 変える: self.b
-    ///
-    /// 篩型で絞らない: 即値は全ての値を受け付ける
     #[flux_rs::spec(fn(&mut Self, Shuffle, u8, RegBits, Xmm))]
     pub(super) fn shuffle(&mut self, kind: Shuffle, order: u8, dst: RegBits, src: Xmm) {
         let source = self.sse_source(src, Span::Sixteen, true);
@@ -160,9 +153,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: `dst` を `count` バイトずらした値 (16 以上は全て 0) にする @test(sse_blocks_match_the_reference)
-    /// - 変える: self.b
-    ///
-    /// 篩型で絞らない: 即値は全ての値を受け付ける (16 以上は 0)
     #[flux_rs::spec(fn(&mut Self, bool, RegBits, u8))]
     pub(super) fn shift_bytes(&mut self, left: bool, dst: RegBits, count: u8) {
         let lanes = self.whole(dst);
@@ -201,7 +191,6 @@ impl Exec<'_> {
     /// # 契約
     /// - 前: `lane` は W でない (16 ビットの欄の形の命令は無く、lifted が拒む) @caller
     /// - 後: ビット i が XMM `src` の欄 i の最上位のビット、他は 0 @test(sse_blocks_match_the_reference)
-    /// - 変える: self.b
     pub(super) fn move_mask(&mut self, lane: Lane, src: RegBits) -> Value {
         // (読む 32 ビットの欄, 結果の中のビットの位置)
         let parts: &[(u8, u32)] = match lane {
@@ -232,9 +221,6 @@ impl Exec<'_> {
     /// # 契約
     /// - 前: `index` は 0 から 7 @caller
     /// - 後: 欄 `index` を含む 32 ビットの欄だけを書く @test(sse_blocks_match_the_reference)
-    /// - 変える: self.b
-    ///
-    /// 篩型で絞らない: 欄は 32 ビットの欄の番号の下位 2 ビットと偶奇だけを読むのでどの値でも
     #[flux_rs::spec(fn(&mut Self, RegBits, u8, Value))]
     pub(super) fn insert_word(&mut self, dst: RegBits, index: u8, word: Value) {
         let at = (index >> 1) & 3;

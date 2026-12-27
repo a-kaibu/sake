@@ -66,8 +66,6 @@ pub struct Format {
 ///
 /// # 契約
 /// - 後: 欄をそのまま持つ段 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数は表の定数
 const fn lane(lane: Lane, shift: u32, bits: u32) -> Channel {
     Channel { lane, shift, bits, signed: false }
 }
@@ -76,8 +74,6 @@ const fn lane(lane: Lane, shift: u32, bits: u32) -> Channel {
 ///
 /// # 契約
 /// - 後: 欄をそのまま持つ段 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数は表の定数
 const fn signed(lane: Lane, shift: u32, bits: u32) -> Channel {
     Channel { lane, shift, bits, signed: true }
 }
@@ -108,8 +104,6 @@ impl Format {
     /// # 契約
     /// - 拒む: 色として読む方法を測っていない番号なら `None`
     /// - 後: 段の並び @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub const fn of(code: u32) -> Option<Self> {
         let (shape, bytes, unused) = match code {
@@ -153,8 +147,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: 1 から 16 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 表の数を返すだけ
     pub(super) const fn bytes(self) -> usize {
         self.bytes
     }
@@ -214,8 +206,6 @@ impl Format {
     /// # 契約
     /// - 前: [`Self::is_whole`] の形式 @caller
     /// - 後: 段の値。無い段は [`filled`] の値。パレットの形式は番号の色で、アルファは P8 なら色の、A8P8 なら自分のもの @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 画素はどの値でも (桁を取り出すだけ)
     pub(super) fn whole(self, raw: &[u8], palette: &[Rgba<u8>]) -> Rgba<u8> {
         match self.shape {
             Shape::Bytes(channels) => {
@@ -238,8 +228,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: 段の値。無い段は [`filled`] の値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 画素はどの値でも (桁を取り出すだけ)
     pub(super) fn real(self, raw: &[u8], at: u32, palette: &[Rgba<u8>]) -> Rgba {
         match self.shape {
             Shape::Bytes(_) | Shape::Palette(_) => self.whole(raw, palette).map(share),
@@ -260,9 +248,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: 矩形の中で両方の領域に収まる画素は、段を 8 ビットに丸めた値で、無い段は [`filled`] の値。他のバイトは変わらない @test(blocks_unpack_to_their_texels) @test(sake::guests d3d9format::the_default_host_matches_windows)
-    /// - 変える: into
-    ///
-    /// 篩型で絞らない: 矩形はどの値でも (収まらない画素は書かない)
     #[flux_rs::spec(fn(Self, Rows<&[u8]>, Rect<u32>, Rows<&mut [u8]>))]
     pub fn unpack_into(self, raw: Rows<&[u8]>, part: Rect<u32>, into: Rows<&mut [u8]>) {
         let side: u32 = if self.side() == 1 { 1 } else { 4 };
@@ -283,8 +268,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: [`Self::write`] の画素で、使わない桁はアルファを丸めた値 (D3D9.CLEAR.X) @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 色はどの値でも (桁を詰めるだけ)
     #[must_use]
     pub fn cleared(self, code: u32) -> Vec<u8> {
         let mut raw = vec![0; self.bytes];
@@ -296,9 +279,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: 段ごとに丸めた値で、使わない桁は 0 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    /// - 変える: raw
-    ///
-    /// 篩型で絞らない: 色はどの値でも (範囲で止める)
     #[flux_rs::spec(fn(Self, [f32; _], &mut [u8]))]
     pub(super) fn write(self, color: Rgba, raw: &mut [u8]) {
         self.pack(color, None, raw);
@@ -308,9 +288,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: 段ごとに丸めた値で、他の桁は 0。塊とパレットの形式は変えない @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    /// - 変える: raw
-    ///
-    /// 篩型で絞らない: 色はどの値でも (範囲で止める)
     #[flux_rs::spec(fn(Self, [f32; _], Option<Channel>, &mut [u8]))]
     fn pack(self, [red, green, blue, alpha]: Rgba, unused: Option<Channel>, raw: &mut [u8]) {
         let (Shape::Bytes(channels) | Shape::Packed(channels)) = self.shape else { return };
@@ -334,8 +311,6 @@ impl Format {
 ///
 /// # 契約
 /// - 後: 八つまでのバイトを下から並べた語 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイトはどの値でも (並べるだけ)
 fn little(raw: &[u8]) -> u64 {
     let mut bytes = [0; 8];
     for (byte, value) in bytes.iter_mut().zip(raw) {
@@ -349,8 +324,6 @@ impl Channel {
     ///
     /// # 契約
     /// - 後: 符号の無い段は一番大きい値で割った割合、符号のある段は一番大きい値の逆数を掛けて -1 で止めた値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (桁を取り出すだけ)
     fn read(self, word: u64) -> f32 {
         let unused = u64::BITS.saturating_sub(self.bits);
         let top = word.unbounded_shl(unused.saturating_sub(self.shift));
@@ -370,8 +343,6 @@ impl Channel {
     ///
     /// # 契約
     /// - 後: 符号の無い段は 0 から 1、符号のある段は -1 から 1 で止め、一番大きい値を掛けて最も近い整数 (半分は偶数) へ丸めた値の下の桁 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (範囲で止める)
     fn raw(self, value: f32) -> u32 {
         if !self.signed {
             return quantized(value, self.bits);
@@ -402,7 +373,6 @@ impl<T> Lanes<T> {
     ///
     /// # 契約
     /// - 後: 段の値が `value` @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    /// - 変える: self
     #[flux_rs::spec(fn(&mut Self, Lane, T))]
     fn put(&mut self, lane: Lane, value: T) {
         let place = match lane {

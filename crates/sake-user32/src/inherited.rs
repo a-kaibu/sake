@@ -5,6 +5,7 @@
 //! (guest/qlieconf.golden・sysclass.golden) だけ。
 
 pub(crate) mod combo;
+pub(crate) mod listview;
 pub(crate) mod tab;
 
 use sake_save::Save;
@@ -27,6 +28,9 @@ pub enum Inherited {
     /// ComboBox。
     #[save(2)]
     Combo(#[save(1)] combo::Combo),
+    /// SysListView32。
+    #[save(3)]
+    List(#[save(1)] listview::ListView),
 }
 
 /// 元の手続きを呼んだウィンドウ。

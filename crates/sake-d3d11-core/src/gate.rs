@@ -56,8 +56,6 @@ impl<T: Copy + PartialEq> Gate<T> {
     /// # 契約
     /// - 拒む: 重ねた回数が 2^32 に届けば [`Refused::TooDeep`]
     /// - 後: 空いているか `who` が持ち主なら `Taken`、他の持ち主がいれば末尾に並んで `Queued` @test(tests::the_holder_nests_and_others_queue)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub fn enter(&mut self, who: T) -> Result<Entered, Refused> {
         match &mut self.held {
             None => {
@@ -80,8 +78,6 @@ impl<T: Copy + PartialEq> Gate<T> {
     /// # 契約
     /// - 拒む: `who` が持ち主でなければ [`Refused::NotHeld`]
     /// - 後: 回数が一つ減り、0 になれば先頭の待つ者が回数 1 の持ち主になる (いなければ空く) @test(tests::the_holder_nests_and_others_queue)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub fn leave(&mut self, who: T) -> Result<Option<T>, Refused> {
         let held = self.held.as_mut().filter(|held| held.by == who).ok_or(Refused::NotHeld)?;
         if let Some(depth) = held.depth.checked_sub(1).filter(|depth| *depth > 0) {
@@ -97,7 +93,6 @@ impl<T: Copy + PartialEq> Gate<T> {
     ///
     /// # 契約
     /// - 後: `who` は待つ者にいない @test(tests::the_holder_nests_and_others_queue)
-    /// - 変える: self
     pub fn forget(&mut self, who: T) {
         self.queue.retain(|waiting| *waiting != who);
     }

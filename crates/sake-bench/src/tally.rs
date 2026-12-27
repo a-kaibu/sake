@@ -123,7 +123,6 @@ impl Crossings {
 ///
 /// # 契約
 /// - 後: `count` を一つ増やす (上限で止まる) @test(a_tallied_host_runs_the_same_as_the_bare_host)
-/// - 変える: count
 const fn bump(count: &mut u64) {
     *count = count.saturating_add(1);
 }
@@ -132,7 +131,6 @@ const fn bump(count: &mut u64) {
 ///
 /// # 契約
 /// - 後: `count` を `bytes` だけ増やす (上限で止まる) @test(a_tallied_host_runs_the_same_as_the_bare_host)
-/// - 変える: count
 fn add(count: &mut u64, bytes: usize) {
     *count = count.saturating_add(u64::clamped(bytes));
 }

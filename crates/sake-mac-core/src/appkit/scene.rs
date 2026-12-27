@@ -4,7 +4,7 @@
 
 use sake_scene::{Element, Id, Kind as Role, Reach, Scene, Text};
 
-use super::views::{Kind, Screen};
+use super::views::{Kind, Screen, Style};
 
 /// 部品の木の深さの上限。
 const DEPTH: u32 = 64;
@@ -14,8 +14,8 @@ fn element(screen: &Screen, at: u64, depth: u32) -> Option<Element> {
     let view = screen.views.get(&at)?;
     let (kind, name, reach) = match &view.kind {
         Kind::View => (Role::Pane, Text::new(&[]), Reach::Inert),
-        Kind::Field { value, .. } => (Role::Edit { value: Some(Text::new(value)) }, Text::new(&[]), Reach::Press),
-        Kind::Label { value } => (Role::Label, Text::new(value), Reach::Inert),
+        Kind::Field { value, style: Style { editable: true, .. }, .. } => (Role::Edit { value: Some(Text::new(value)) }, Text::new(&[]), Reach::Press),
+        Kind::Field { value, .. } => (Role::Label, Text::new(value), Reach::Inert),
         Kind::Button { title, .. } => (Role::Button { default: false }, Text::new(title), Reach::Press),
     };
     let children = if depth < DEPTH { view.subviews.iter().filter_map(|below| element(screen, *below, depth.wrapping_add(1))).collect() } else { Vec::new() };
@@ -26,8 +26,6 @@ fn element(screen: &Screen, at: u64, depth: u32) -> Option<Element> {
 ///
 /// # 契約
 /// - 後: 出ている窓ごとに、中身の部品の下の部品を足した順に並べる @test(sake-mac-core appkit::views::tests::typing_goes_to_the_only_field)
-///
-/// 篩型で絞らない: どの状態でも
 #[must_use]
 pub fn scene(screen: &Screen) -> Scene {
     let mut shown: Vec<_> = screen.windows.values().filter(|window| window.visible).collect();

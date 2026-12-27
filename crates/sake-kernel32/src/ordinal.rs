@@ -24,7 +24,7 @@ use crate::compare::cstr;
 use sake_kernel32_core::ctype::upper;
 
 /// 番号の順に比べる関数。
-pub static APIS: [Api; 1] = [api!(Kernel32, "CompareStringOrdinal", compare_string_ordinal)];
+pub static APIS: [Api; 1] = [api!(Kernel32, "CompareStringOrdinal", portable compare_string_ordinal)];
 
 /// 終わりの 0 まで読む文字列の長さの上限 (Windows の UNICODE_STRING に収まる単位の数)。
 const MAX_TEXT: usize = 0x7FFF;

@@ -48,8 +48,6 @@ impl<const DEPTH: usize> Stack<DEPTH> {
     ///
     /// # 契約
     /// - 後: 1 から `DEPTH` @test(stacks_hold_their_depth)
-    ///
-    /// 篩型で絞らない: 深さの上限は [`Stack::push`] が守る
     #[must_use]
     pub const fn depth(&self) -> usize {
         self.below.len().saturating_add(1)
@@ -68,7 +66,6 @@ impl<const DEPTH: usize> Stack<DEPTH> {
     ///
     /// # 契約
     /// - 後: 今の行列だけが変わる。覚えた逆行列は、次に要るときに作り直す @test(singular_matrices_keep_the_last_inverse)
-    /// - 変える: self
     pub const fn load(&mut self, matrix: Matrix) {
         self.top.matrix = matrix;
         self.top.changed = true;
@@ -78,7 +75,6 @@ impl<const DEPTH: usize> Stack<DEPTH> {
     ///
     /// # 契約
     /// - 後: 今の行列も覚えた逆行列も単位行列 @test(singular_matrices_keep_the_last_inverse)
-    /// - 変える: self
     pub const fn reset(&mut self) {
         self.top = Held::IDENTITY;
     }
@@ -87,7 +83,6 @@ impl<const DEPTH: usize> Stack<DEPTH> {
     ///
     /// # 契約
     /// - 後: [`Matrix::inverse_transposed`]。逆の無い行列なら、積み場のこの場所で最後に作った値 @test(singular_matrices_keep_the_last_inverse) @test(sake::guests glcalc::the_default_host_matches_windows)
-    /// - 変える: self
     pub fn inverse_transposed(&mut self) -> Matrix {
         if self.top.changed {
             self.top.inverse = self.top.matrix.inverse_transposed().absent(Absent::DividedByZero, self.top.inverse);
@@ -101,7 +96,6 @@ impl<const DEPTH: usize> Stack<DEPTH> {
     /// # 契約
     /// - 拒む: 深さが `DEPTH` なら [`GlError::StackOverflow`] で何も変えない
     /// - 後: 深さが一つ増え、今の行列と覚えた逆行列は同じ @test(stacks_hold_their_depth)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(stacks_hold_their_depth)
     pub fn push(&mut self) -> Result<(), GlError> {
         if self.depth() >= DEPTH {
@@ -116,7 +110,6 @@ impl<const DEPTH: usize> Stack<DEPTH> {
     /// # 契約
     /// - 拒む: 深さが 1 なら [`GlError::StackUnderflow`] で何も変えない
     /// - 後: 深さが一つ減り、積んだときの行列と逆行列が今のもの @test(stacks_hold_their_depth)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(stacks_hold_their_depth)
     pub fn pop(&mut self) -> Result<(), GlError> {
         self.top = self.below.pop().ok_or(GlError::StackUnderflow)?;

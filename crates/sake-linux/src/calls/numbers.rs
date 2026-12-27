@@ -3,6 +3,7 @@
 use crate::calls::time::Shape;
 use crate::abi::Abi;
 use crate::calls::Call;
+use sake_linux_core::privileged::Privileged;
 
 /// 名前と記述子へのシステムコール。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -201,8 +202,6 @@ impl FileCall {
     /// # 契約
     /// - 拒む: ファイルのシステムコールの番号でなければ `None`
     /// - 後: i386 の番号 `number` のシステムコール @test(files_match_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
     pub(super) const fn i386(number: u32) -> Option<FileCall> {
         Some(match number {
             5 => FileCall::Open,
@@ -306,8 +305,6 @@ impl FileCall {
     /// # 契約
     /// - 拒む: ファイルのシステムコールの番号でなければ `None`
     /// - 後: Arm64 の番号 `number` のシステムコール @test(sake-linux::arm64 arm64::programs_end_like_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
     pub(super) const fn arm64(number: u32) -> Option<FileCall> {
         Some(match number {
             17 => FileCall::Current,
@@ -392,8 +389,6 @@ impl FileCall {
 /// # 契約
 /// - 拒む: 実装していない番号なら `None`
 /// - 後: その番号のシステムコール @test(sort_orders_like_linux) @test(sake-linux::arm64 arm64::programs_end_like_linux)
-///
-/// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
 #[must_use]
 pub const fn numbered(abi: Abi, number: u32) -> Option<Call> {
     match abi {
@@ -407,8 +402,6 @@ pub const fn numbered(abi: Abi, number: u32) -> Option<Call> {
 /// # 契約
 /// - 拒む: 実装していない番号なら `None`
 /// - 後: i386 の番号 `number` のシステムコール @test(sort_orders_like_linux)
-///
-/// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
 const fn i386(number: u32) -> Option<Call> {
     Some(match number {
         1 | 252 => Call::Exit,
@@ -467,6 +460,19 @@ const fn i386(number: u32) -> Option<Call> {
         241 => Call::SetAffinity,
         242 => Call::Affinity,
         43 => Call::Times,
+        21 => Call::Privileged(Privileged::Mount),
+        22 => Call::Privileged(Privileged::Unmount),
+        52 => Call::Privileged(Privileged::UnmountWith),
+        61 => Call::Privileged(Privileged::ChangeRoot),
+        74 => Call::Privileged(Privileged::HostName),
+        87 => Call::Privileged(Privileged::SwapOn),
+        88 => Call::Privileged(Privileged::Reboot),
+        115 => Call::Privileged(Privileged::SwapOff),
+        121 => Call::Privileged(Privileged::DomainName),
+        128 => Call::Privileged(Privileged::InitModule),
+        129 => Call::Privileged(Privileged::DeleteModule),
+        217 => Call::Privileged(Privileged::PivotRoot),
+        310 => Call::Privileged(Privileged::Unshare),
         77 => Call::Usage,
         72 => Call::OldSignalSuspend,
         176 => Call::SignalPending,
@@ -505,8 +511,6 @@ const fn i386(number: u32) -> Option<Call> {
 /// # 契約
 /// - 拒む: 実装していない番号なら `None`
 /// - 後: Arm64 の番号 `number` のシステムコール @test(sake-linux::arm64 arm64::programs_end_like_linux)
-///
-/// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
 const fn arm64(number: u32) -> Option<Call> {
     Some(match number {
         29 => Call::Control,
@@ -541,6 +545,18 @@ const fn arm64(number: u32) -> Option<Call> {
         131 => Call::ThreadGroupKill,
         133 => Call::SignalSuspend,
         153 => Call::Times,
+        39 => Call::Privileged(Privileged::UnmountWith),
+        40 => Call::Privileged(Privileged::Mount),
+        41 => Call::Privileged(Privileged::PivotRoot),
+        51 => Call::Privileged(Privileged::ChangeRoot),
+        97 => Call::Privileged(Privileged::Unshare),
+        105 => Call::Privileged(Privileged::InitModule),
+        106 => Call::Privileged(Privileged::DeleteModule),
+        142 => Call::Privileged(Privileged::Reboot),
+        161 => Call::Privileged(Privileged::HostName),
+        162 => Call::Privileged(Privileged::DomainName),
+        224 => Call::Privileged(Privileged::SwapOn),
+        225 => Call::Privileged(Privileged::SwapOff),
         179 => Call::System,
         122 => Call::SetAffinity,
         123 => Call::Affinity,

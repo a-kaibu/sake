@@ -57,10 +57,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 宣言する名前を取る。使えない語なら文法の誤り @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Result<Token, Halt>)]
     pub(super) fn declarator(&mut self) -> Result<Token, Halt> {
         let token = self.read.glance(0)?;
@@ -74,9 +71,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 名前 `name` がもう使われていれば誤りを書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &[u8], Place) -> bool)]
     pub(super) fn fresh(&mut self, name: &[u8], place: Place) -> bool {
         let taken = self.scopes.own(name).is_some() || (self.scopes.outermost() && words::number(name).is_some() && self.scopes.find(name).is_none());
@@ -91,10 +85,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 頭 `head` の後ろの、変数の並びを `;` まで読む。初めの名前は `first` @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Head, Token) -> Result<Vec<usize>, Halt>)]
     pub(super) fn variables(&mut self, head: &Head, first: Token) -> Result<Vec<usize>, Halt> {
         let (mut made, mut token) = (Vec::new(), first);
@@ -116,10 +107,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 1つの変数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Head, Token) -> Result<Option<usize>, Halt>)]
     fn variable_of(&mut self, head: &Head, token: Token) -> Result<Option<usize>, Halt> {
         let name = self.read.text(&token).to_vec();
@@ -237,8 +225,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 今の名前空間での名前 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &[u8]) -> Vec<u8>)]
     pub(super) fn qualified(&self, name: &[u8]) -> Vec<u8> {
         [self.prefix.as_slice(), name].concat()
@@ -248,9 +234,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 変数を足し、その番号を返す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Variable) -> usize)]
     pub(super) fn keep(&mut self, variable: Variable) -> usize {
         self.program.variables.push(variable);
@@ -261,9 +244,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: `packoffset` の成分が型 `kind` に合うかを確かめ、4 バイトの単位の位置を返す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Offset, &Type) -> u32)]
     pub(super) fn packed(&mut self, own: &Offset, kind: &Type) -> u32 {
         let fits = own.part.is_some_and(|part| {
@@ -285,9 +265,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 場所に合わない指定と型を確かめる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &[u8], &Head, &Type, Place) -> bool)]
     fn fits_place(&mut self, name: &[u8], head: &Head, kind: &Type, place: Place) -> bool {
         let usage = head.usage;
@@ -346,10 +323,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 名前の後ろの `: 意味` を全部読む @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Result<Marks, Halt>)]
     pub(super) fn marks(&mut self) -> Result<Marks, Halt> {
         let mut marks = Marks::default();
@@ -375,10 +349,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 書かれた初めの値を、変数の型に変えたもの。型の並びの長さが書かれていなければ、値の数で決める @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self, kind
     /// - 失敗: 変えうる self, kind — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &[u8], &mut Type, Place, &Shaped) -> Result<Option<Initial>, Halt>)]
     fn initial(&mut self, name: &[u8], kind: &mut Type, from: Place, shape: &Shaped) -> Result<Option<Initial>, Halt> {
         if self.read.at(b"{")? {
@@ -415,9 +386,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 大域の変数の初めの値が、書かれた値だけで決まるか @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &[u8], &Type, Option<&Expr>, Place) -> ())]
     fn literal(&mut self, name: &[u8], kind: &Type, value: Option<&Expr>, place: Place) {
         let Some(value) = value else { return };
@@ -431,9 +399,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 外から値を決める `const` の変数に、初めの値を書いた警告 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Type, Place) -> ())]
     fn fixed(&mut self, kind: &Type, place: Place) {
         if kind.uniform && kind.constant && !self.old {
@@ -448,10 +413,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 波括弧の値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self, kind
     /// - 失敗: 変えうる self, kind — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &[u8], &mut Type, Place, Place) -> Result<Option<Initial>, Halt>)]
     fn listed(&mut self, name: &[u8], kind: &mut Type, from: Place, open: Place) -> Result<Option<Initial>, Halt> {
         let Some(pieces) = self.list()? else { return Ok(None) };
@@ -482,10 +444,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`。値の決まらないものがあれば `Ok(None)`
     /// - 後: `{ 値, … }` を平らにする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Result<Option<Pieces>, Halt>)]
     fn list(&mut self) -> Result<Option<Pieces>, Halt> {
         self.expect(b"{")?;
@@ -513,8 +472,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 型の持つ、数と物の個数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Type) -> usize)]
     pub(super) fn units(kind: &Type) -> usize {
         match &kind.kind {
@@ -530,10 +487,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 注釈があったかの真偽 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Result<bool, Halt>)]
     pub(super) fn annotations(&mut self) -> Result<bool, Halt> {
         if !self.read.eat(b"<")? {

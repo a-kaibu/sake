@@ -51,8 +51,6 @@ impl Order {
     /// # 契約
     /// - 拒む: 0 と 1 の他は `None` @kani(gdiplus_matrix_order)
     /// - 後: 0 は前、1 は後
-    ///
-    /// 篩型で絞らない: 番号はゲストの値でどの値でも
     #[must_use]
     pub const fn of(raw: u32) -> Option<Order> {
         match raw {
@@ -111,8 +109,6 @@ impl Matrix {
     ///
     /// # 契約
     /// - 後: [`Matrix::of`] に渡せば同じ行列になる並び @kani(gdiplus_matrix_elements)
-    ///
-    /// 篩型で絞らない: 要素は Real のどの値でも (並べるだけ)
     #[must_use]
     pub const fn elements(&self) -> [Real; 6] {
         [self.m11, self.m12, self.m21, self.m22, self.dx, self.dy]
@@ -229,8 +225,6 @@ impl Matrix {
     ///
     /// # 契約
     /// - 後: `src` の画素の角が `dst` の角に移る @proptest(sake_gdiplus_rules::matrix::tests::a_mapping_sends_corners_to_corners)
-    ///
-    /// 篩型で絞らない: 長方形はゲストの値でどの値でも
     #[must_use]
     pub fn mapping(dst: [Real; 4], [x, y, width, height]: [Real; 4], src_dots: Real) -> Option<Matrix> {
         if width.equals(Real::ZERO) || height.equals(Real::ZERO) {
@@ -396,8 +390,6 @@ impl Matrix {
     /// # 契約
     /// - 拒む: 回転か傾きのある変換は `None`
     /// - 後: 向きを返す拡大では左上と幅か高さの符号を入れ替える。元の幅と高さが正なら結果も負にならない @test(sake_gdiplus_rules::matrix::tests::a_mirrored_rectangle_keeps_its_size_positive)
-    ///
-    /// 篩型で絞らない: 要素は Real のどの値でも (計算するだけ)
     #[must_use]
     pub fn placed([x, y, width, height]: [Real; 4], by: &Matrix) -> Option<[Real; 4]> {
         let side = |at: Real, size: Real, scale: Real, moved: Real| {
@@ -415,8 +407,6 @@ impl Matrix {
     /// # 契約
     /// - 拒む: 行列式の大きさが [`FLAT`] より小さければ (潰れた長方形) `None`
     /// - 後: 三点を通る変換。位置が大きさよりずっと大きい長方形では、行列式の丸めの誤差がそのまま残る。掛ける順は NaN の内容を決める @test(the_rules_match_the_windows_grid) @test(the_line_shapes_match_the_windows_grid)
-    ///
-    /// 篩型で絞らない: 要素は Real のどの値でも (計算するだけ)
     #[must_use]
     pub fn onto([x, y, width, height]: [Real; 4], [origin, right, below]: [Point; 3]) -> Option<Matrix> {
         let corner = cross(x + width, y + height, x, y);

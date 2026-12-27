@@ -190,8 +190,6 @@ impl Order {
     ///
     /// # 契約
     /// - 後: `a` と `b` の間で問いが成り立てば真 @test(vector_nodes_mean_what_the_lane_functions_compute)
-    ///
-    /// 篩型で絞らない: ビットの並びはどの値でも
     #[must_use]
     pub fn holds(self, size: Size, a: u64, b: u64) -> bool {
         let order = order(size, a, b);
@@ -246,8 +244,6 @@ impl FloatUn {
 ///
 /// # 契約
 /// - 後: 最も近い値 (同じ近さなら偶数) へ丸めたビット @test(vector_nodes_mean_what_the_lane_functions_compute)
-///
-/// 篩型で絞らない: ビットの並びはどの値でも
 #[must_use]
 pub fn from_word(sign: Sign, size: Size, value: u64) -> u64 {
     let near = |value: u64| ieee::from_int(size, value.cast_signed(), Mode::NEAREST).bits;
@@ -264,8 +260,6 @@ pub fn from_word(sign: Sign, size: Size, value: u64) -> u64 {
 /// # 契約
 /// - 前: `bits` は 32 か 64 @caller
 /// - 後: 範囲の外は近い方の端、NaN は 0 の整数 (上は 0) @test(vector_nodes_mean_what_the_lane_functions_compute)
-///
-/// 篩型で絞らない: ビットの並びはどの値でも
 #[must_use]
 pub fn to_word(sign: Sign, size: Size, width: IntWidth, x: u64) -> u64 {
     if is_nan(size, x) {

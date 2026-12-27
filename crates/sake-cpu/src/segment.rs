@@ -31,8 +31,6 @@ impl Selectors {
     ///
     /// # 契約
     /// - 後: `sreg` に最後に書いたセレクタ @test(segment_registers_follow_their_encoding)
-    ///
-    /// 篩型で絞らない: セレクタはどの 16 ビットの値もありうる
     #[must_use]
     pub const fn get(self, sreg: SegReg) -> u16 {
         match sreg {
@@ -49,9 +47,6 @@ impl Selectors {
     ///
     /// # 契約
     /// - 後: `sreg` のセレクタが `selector` @test(segment_registers_follow_their_encoding)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: セレクタはどの 16 ビットの値もありうる
     #[flux_rs::spec(fn(&mut Self, SegReg, u16) -> ())]
     pub const fn set(&mut self, sreg: SegReg, selector: u16) {
         let slot = match sreg {
@@ -89,8 +84,6 @@ impl Selectors {
 ///
 /// # 契約
 /// - 後: 表の番号と表の種類が 0 なら `true` @test(segment_registers_follow_their_encoding)
-///
-/// 篩型で絞らない: セレクタはどの 16 ビットの値もありうる
 #[must_use]
 pub const fn is_empty(selector: u16) -> bool {
     selector <= 3
@@ -100,8 +93,6 @@ pub const fn is_empty(selector: u16) -> bool {
 ///
 /// # 契約
 /// - 後: 空なら 0、他は `selector` @test(returning_from_the_kernel_clears_empty_selectors)
-///
-/// 篩型で絞らない: セレクタはどの 16 ビットの値もありうる
 const fn returned(selector: u16) -> u16 {
     if is_empty(selector) { 0 } else { selector }
 }
@@ -162,8 +153,6 @@ impl SegmentLoad {
     ///
     /// # 契約
     /// - 後: 読んだセレクタ @test(a_segment_load_stops_before_the_instruction_and_is_finished_outside)
-    ///
-    /// 篩型で絞らない: セレクタはどの 16 ビットの値もありうる
     #[must_use]
     pub const fn selector(self) -> u16 {
         self.selector
@@ -178,9 +167,6 @@ impl Cpu {
     /// - 前: `load` はこの状態の今の EIP で止まった MOV で、`base` はそのセレクタの記述子の基底 @caller
     /// - 拒む: 命令の後のトラップが無ければ `None`
     /// - 後: セレクタを書き、FS・GS なら基底を `base` にし、EIP を次の命令へ進める。TF が立っていれば一命令ごとのトラップ (SS への MOV の直後には起きない) @test(a_segment_load_stops_before_the_instruction_and_is_finished_outside)
-    /// - 変える: self.regs, self.selectors
-    ///
-    /// 篩型で絞らない: 基底は全ての 32 ビットの値がありうる
     #[flux_rs::spec(fn(&mut Self, SegmentLoad, u32) -> Option<Trap>)]
     pub fn load_segment(&mut self, load: SegmentLoad, base: u32) -> Option<Trap> {
         self.set_segment(load.dst, load.selector, base);
@@ -192,9 +178,6 @@ impl Cpu {
     ///
     /// # 契約
     /// - 後: `sreg` のセレクタが `selector`、FS・GS ならその基底が `base` @test(a_segment_load_stops_before_the_instruction_and_is_finished_outside)
-    /// - 変える: self.regs, self.selectors
-    ///
-    /// 篩型で絞らない: セレクタと基底はどの値もありうる
     #[flux_rs::spec(fn(&mut Self, SegReg, u16, u32) -> ())]
     pub const fn set_segment(&mut self, sreg: SegReg, selector: u16, base: u32) {
         self.selectors.set(sreg, selector);

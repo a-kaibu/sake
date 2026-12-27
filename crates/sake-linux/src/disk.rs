@@ -129,8 +129,6 @@ fn groups(identity: Identity) -> String {
 /// # 契約
 /// - 拒む: 標準の入出力を開けないか、実行ファイルを置けなければ、その理由
 /// - 後: 標準の入出力だけが開いている @test(sake-linux disk::tests::a_program_starts_in_an_empty_directory)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 pub fn home(identity: Identity, wall: WallClock, program: Executable<'_>) -> Answer<Disk<InMemory>> {
     Disk::new(identity, HOME_MODE, Reading::Relative, InMemory::new(FILES_MAX), wall, program)
 }
@@ -142,9 +140,6 @@ impl<S: Store> Disk<S> {
     /// # 契約
     /// - 拒む: [`Files::furnish`] と同じ
     /// - 後: `path` は権限 01777 の空のディレクトリ @test(sake-linux disk::tests::a_directory_for_sockets_is_shared)
-    /// - 変える: self.files
-    ///
-    /// 篩型で絞らない: 名前はどのバイト列でも
     pub fn host_directory(&mut self, path: &[u8]) -> Answer<()> {
         self.files.furnish(path, SYSTEM, TEMPORARY_MODE)
     }
@@ -154,10 +149,7 @@ impl<S: Store> Disk<S> {
     /// # 契約
     /// - 拒む: もう在れば (ディレクトリの上のディレクトリを除く) その理由
     /// - 後: `path` は `what` のもの。ファイルとディレクトリは誰でも読めて実行できる @test(sake-linux disk::tests::the_host_puts_folders_programs_and_links)
-    /// - 変える: self.files
     /// - 失敗: 変えうる self.files — 途中のディレクトリを作った後で断る
-    ///
-    /// 篩型で絞らない: 名前と内容はどのバイト列でも
     pub fn host_put(&mut self, path: &[u8], what: Hosted<'_>) -> Answer<()> {
         match what {
             Hosted::Folder => {
@@ -181,9 +173,6 @@ impl<S: Store> Disk<S> {
     /// # 契約
     /// - 拒む: [`Files::host_listen`] と同じ
     /// - 後: ゲストの `connect` はこの名前の列に入る @test(sake-linux::run a_host_peer_is_served_between_the_turns)
-    /// - 変える: self.files
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     pub fn host_listen(&mut self, name: SocketName<'_>) -> Answer<HostListener> {
         self.files.host_listen(name)
     }
@@ -193,9 +182,6 @@ impl<S: Store> Disk<S> {
     /// # 契約
     /// - 拒む: [`Files::host_accept`] と同じ
     /// - 後: 受け付けた接続 @test(sake-linux::run a_host_peer_is_served_between_the_turns)
-    /// - 変える: self.files
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     pub fn host_accept(&mut self, listener: &HostListener) -> Answer<Option<HostSocket>> {
         self.files.host_accept(listener)
     }
@@ -205,9 +191,6 @@ impl<S: Store> Disk<S> {
     /// # 契約
     /// - 拒む: [`Files::host_receive`] と同じ
     /// - 後: 読んだ長さ @test(sake-linux::run a_host_peer_is_served_between_the_turns)
-    /// - 変える: self.files
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     pub fn host_receive(&mut self, socket: &HostSocket, out: &mut [u8]) -> Answer<usize> {
         self.files.host_receive(socket, out)
     }
@@ -217,9 +200,6 @@ impl<S: Store> Disk<S> {
     /// # 契約
     /// - 拒む: [`Files::host_send`] と同じ
     /// - 後: 相手の列の後ろに入る @test(sake-linux::run a_host_peer_is_served_between_the_turns)
-    /// - 変える: self.files
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     pub fn host_send(&mut self, socket: &HostSocket, data: &[u8]) -> Answer<()> {
         self.files.host_send(socket, data)
     }
@@ -229,9 +209,6 @@ impl<S: Store> Disk<S> {
     /// # 契約
     /// - 拒む: [`Files::host_close`] と同じ
     /// - 後: ゲストは届いた内容の後に終わりを読む @test(sake-linux::run a_host_peer_is_served_between_the_turns)
-    /// - 変える: self.files
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     pub fn host_close(&mut self, socket: HostSocket) -> Answer<()> {
         self.files.host_close(socket)
     }
@@ -241,9 +218,6 @@ impl<S: Store> Disk<S> {
     /// # 契約
     /// - 拒む: [`Files::host_unlisten`] と同じ
     /// - 後: 名前への `connect` は断られる @test(sake-linux::run a_host_peer_is_served_between_the_turns)
-    /// - 変える: self.files
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     pub fn host_unlisten(&mut self, listener: HostListener) -> Answer<()> {
         self.files.host_unlisten(listener)
     }
@@ -254,8 +228,6 @@ impl<S: Store> Disk<S> {
     /// # 契約
     /// - 拒む: 標準の入出力を開けないか、実行ファイルを置けなければ、その理由
     /// - 後: 記述子 0 は読む端、1 と 2 は書く端。動いているプログラムは、根からの名前なら `program` の名前に、他は `/bin` にある @test(files_match_linux)
-    ///
-    /// 篩型で絞らない: 権限はどの値でも
     pub fn new(identity: Identity, mode: u16, reading: Reading, store: S, wall: WallClock, program: Executable<'_>) -> Answer<Disk<S>> {
         let now = stamp(wall);
         let own = sake_files::Identity { user: identity.user, group: identity.group };
@@ -295,7 +267,6 @@ impl<S: Store> Disk<S> {
     /// # 契約
     /// - 拒む: もう居る番号なら内部の食い違い
     /// - 後: 子は親と同じ開いたものを分け合い、`/proc/<番号>` がある @test(processes_behave_like_linux)
-    /// - 変える: self
     pub(crate) fn fork(&mut self, child: Process) -> Answer<()> {
         self.files.fork(child)?;
         self.files.reveal(child, SYSTEM)
@@ -306,8 +277,6 @@ impl<S: Store> Disk<S> {
     /// # 契約
     /// - 拒む: 開いていなければその理由
     /// - 後: 標準の入出力か、その写しなら口、他は `None` @test(files_match_linux)
-    ///
-    /// 篩型で絞らない: 記述子はどの値でも (ゲストが決める)
     pub(crate) fn port(&self, fd: u32) -> Answer<Option<Port>> {
         Ok(self.files.beyond(fd.cast_signed())?.map(|outside| match outside {
             INPUT => Port::Input,

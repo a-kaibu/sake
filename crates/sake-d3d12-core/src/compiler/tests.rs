@@ -3,7 +3,7 @@
 use proptest::collection::vec;
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 
-use super::{BLOB_HEAD, Group, HEAD, INVALID_CALL, Placed, blob_refused, chunk_end, head, head_fits, old_program};
+use super::{BlobAsk, Span, Total, BLOB_HEAD, Group, HEAD, INVALID_CALL, Placed, blob_refused, chunk_end, head, head_fits, old_program};
 
 /// 位置と大きさ。小さい値と、32 ビットの端の近くと、どの値も。
 fn number() -> impl Strategy<Value = u32> {
@@ -42,8 +42,8 @@ proptest! {
         let Some((chunks, mut at)) = head(&words, total) else { return Err(proptest::test_runner::TestCaseError::fail("頭を断った")) };
         prop_assert_eq!((chunks, at), (count, first));
         for size in sizes {
-            prop_assert!(head_fits(at, total));
-            let Some(end) = chunk_end(at, size, total) else { return Err(proptest::test_runner::TestCaseError::fail("区画を断った")) };
+            prop_assert!(head_fits(at, Total(total)));
+            let Some(end) = chunk_end(Span { at, size }, Total(total)) else { return Err(proptest::test_runner::TestCaseError::fail("区画を断った")) };
             at = end;
         }
         prop_assert_eq!(at, total);
@@ -54,7 +54,7 @@ proptest! {
         let wide = u64::from(at).checked_add(8).and_then(|head| head.checked_add(u64::from(size))).unwrap();
         let wrapped = u32::try_from(wide.checked_rem(1 << 32).unwrap()).unwrap();
         let accepted = wrapped >= at && u64::from(wrapped) <= u64::from(total).checked_add(1).unwrap();
-        prop_assert_eq!(chunk_end(at, size, total), accepted.then_some(wrapped));
+        prop_assert_eq!(chunk_end(Span { at, size }, Total(total)), accepted.then_some(wrapped));
     }
 
     #[test]
@@ -68,7 +68,7 @@ proptest! {
 
     #[test]
     fn a_blob_is_refused_for_no_output_or_an_overflowing_size(size in number(), out in number()) {
-        let refused = blob_refused(size, out);
+        let refused = blob_refused(BlobAsk { size, out });
         let overflows = u64::from(size).checked_add(u64::from(BLOB_HEAD)).unwrap() > u64::from(u32::MAX);
         prop_assert_eq!(refused.is_some(), out == 0 || overflows);
         if out == 0 {

@@ -72,10 +72,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 文の並び @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Statement]) -> Result<(), Stuck>)]
     pub(super) fn list(&mut self, all: &'a [Statement]) -> Result<(), Stuck> {
         let Some((first, rest)) = all.split_first() else { return Ok(()) };
@@ -88,10 +85,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 印が立っていない時だけ `rest` を続ける @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self, rest
     /// - 失敗: 変えうる self, rest — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &mut F) -> Result<(), Stuck>)]
     pub(super) fn guarded<F: FnMut(&mut Self) -> Result<(), Stuck>>(&mut self, rest: &mut F) -> Result<(), Stuck> {
         if self.path != Path::Alive {
@@ -141,9 +135,6 @@ impl<'a> Lower<'a> {
     ///
     /// # 契約
     /// - 後: 印を下ろす。`real` があれば、その番号の範囲より外へ抜ける印だけ @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Option<usize>) -> ())]
     fn lowered(&mut self, real: Option<usize>) {
         for (flag, depth) in &self.flags {
@@ -158,10 +149,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 一番内側の命令の繰り返しか `switch` を抜ける @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Stuck>)]
     pub(super) fn escape(&mut self) -> Result<(), Stuck> {
         let hole = self.hole();
@@ -181,9 +169,6 @@ impl<'a> Lower<'a> {
     ///
     /// # 契約
     /// - 後: 後で写しを入れる穴 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self) -> usize)]
     pub(super) fn hole(&mut self) -> usize {
         let hole = self.holes.len();
@@ -197,10 +182,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 分かれ道。`test` が 0 でない (`nonzero` でなければ 0 の) 時に `then`、他は `other` @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Cell, bool, Hint, &mut A, &mut B) -> Result<(), Stuck>)]
     pub(super) fn fork<A: FnMut(&mut Self) -> Result<(), Stuck>, B: FnMut(&mut Self) -> Result<(), Stuck>>(
         &mut self,
@@ -263,9 +245,6 @@ impl<'a> Lower<'a> {
     ///
     /// # 契約
     /// - 後: まとめた枝の命令を積む @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Vec<Step>, Cell, bool) -> ())]
     fn inlined(&mut self, steps: Vec<Step>, test: Cell, nonzero: bool) {
         for step in steps {
@@ -285,9 +264,6 @@ impl<'a> Lower<'a> {
     ///
     /// # 契約
     /// - 後: 0 か全部 1 のどちらかにした条件 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Cell, bool) -> Cell)]
     fn truth(&mut self, cell: Cell, nonzero: bool) -> Cell {
         let own = self.logic(&[cell]);
@@ -299,9 +275,6 @@ impl<'a> Lower<'a> {
     ///
     /// # 契約
     /// - 後: `movc` で合わせた値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Cell, &Env, &Env) -> Env)]
     fn merged(&mut self, test: Cell, own: &Env, rest: &Env) -> Env {
         let mut made = Env::new();
@@ -339,8 +312,6 @@ impl<'a> Lower<'a> {
     ///
     /// # 契約
     /// - 後: 変数 `number` の `width` 個の成分を、レジスタに置く単位で分けたもの @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, usize, usize) -> Vec<Vec<usize>>)]
     pub(super) fn rows(&self, number: usize, width: usize) -> Vec<Vec<usize>> {
         let map = match self.program.variables.get(number) {
@@ -363,9 +334,6 @@ impl<'a> Lower<'a> {
     ///
     /// # 契約
     /// - 後: いくつもの道 `exits` の合わさる所の値。違う値は、それぞれの穴で新しい値に写す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Exit]) -> Env)]
     pub(super) fn met(&mut self, exits: &[Exit]) -> Env {
         let Some(((first, _), _)) = exits.split_first() else { return Env::new() };
@@ -407,10 +375,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 文の命令と、書き換えた値が今の道に加わる。もう抜けた道の文は何も加えない @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Statement) -> Result<(), Stuck>)]
     fn statement(&mut self, own: &'a Statement) -> Result<(), Stuck> {
         self.current = own.place;
@@ -481,10 +446,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 条件の値と、0 でない時に入るか @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Expr) -> Result<(Cell, bool), Stuck>)]
     pub(super) fn condition(&mut self, test: &Expr) -> Result<(Cell, bool), Stuck> {
         let place = test.place;
@@ -501,10 +463,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 関数の中の変数の宣言 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, usize) -> Result<(), Stuck>)]
     fn declare(&mut self, number: usize) -> Result<(), Stuck> {
         use crate::usage::Word;
@@ -529,10 +488,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 変数 `number` に、新しい値 `cells` を置く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, usize, Vec<Cell>) -> Result<(), Stuck>)]
     pub(super) fn place(&mut self, number: usize, cells: Vec<Cell>) -> Result<(), Stuck> {
         if self.arrays.contains_key(&number) {
@@ -548,10 +504,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 今の値を持って、一番内側の繰り返しか `switch` の出口へ続く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Statement) -> Result<(), Stuck>)]
     fn quit(&mut self, own: &Statement) -> Result<(), Stuck> {
         match self.frames.last() {
@@ -568,9 +521,6 @@ impl<'a> Lower<'a> {
     ///
     /// # 契約
     /// - 後: 印を立てる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, usize) -> ())]
     pub(super) fn raise(&mut self, flag: usize) {
         self.env.insert(flag, vec![Cell::word(u32::MAX)]);
@@ -582,10 +532,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 今の値を持って、一番内側の繰り返しの次の一周へ続く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Statement) -> Result<(), Stuck>)]
     fn again(&mut self, own: &Statement) -> Result<(), Stuck> {
         let at = self.frames.iter().rposition(|frame| matches!(frame, Frame::Round { .. } | Frame::Open(..)));
@@ -605,9 +552,6 @@ impl<'a> Lower<'a> {
     ///
     /// # 契約
     /// - 後: 命令の繰り返しか `switch` を抜けた後、どの道でも立った印があれば飛ばし続ける @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self) -> ())]
     pub(super) fn resumed(&mut self) {
         if self.path == Path::Alive {
@@ -620,9 +564,6 @@ impl<'a> Lower<'a> {
     ///
     /// # 契約
     /// - 後: 印の範囲を抜けた後、まだ飛ばす印があれば飛ばし続ける @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self) -> ())]
     pub(super) fn woken(&mut self) {
         if self.path == Path::Skipped {

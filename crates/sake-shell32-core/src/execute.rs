@@ -15,8 +15,6 @@ pub struct Command<'a> {
 ///
 /// # 契約
 /// - 後: 長さが 7 以上で、0 番目が英字、1 番目が `:`、2 番目が `\`、最後の 4 バイトが大文字小文字を区別せず `.exe` なら真 @kani(shell_execute_file)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 #[must_use]
 pub fn measured_file(file: &[u8]) -> bool {
     let [drive, b':', b'\\', ..] = file else {
@@ -32,8 +30,6 @@ pub fn measured_file(file: &[u8]) -> bool {
 ///
 /// # 契約
 /// - 後: `"` + `file` + `"` + ` ` + `parameters` @kani(shell_execute_command)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
 #[must_use]
 pub fn command_line(&Command { file, parameters }: &Command<'_>) -> Vec<u8> {
     let mut line = Vec::with_capacity(file.len().saturating_add(parameters.len()).saturating_add(3));

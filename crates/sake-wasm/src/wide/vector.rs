@@ -235,7 +235,6 @@ impl<M: Target> Writer<'_, M> {
     /// # 契約
     /// - 前: `op` が使う値は計算してある @caller
     /// - 後: 演算の値 (一語なら i64、他は v128) を積む命令を足す @test(every_vector_operation_runs_the_same_in_wasm)
-    /// - 変える: self
     pub(super) fn packed(&mut self, op: Packed) {
         use Instruction as I;
         match op {
@@ -341,7 +340,6 @@ impl<M: Target> Writer<'_, M> {
     /// # 契約
     /// - 前: 値は計算してある @caller
     /// - 後: v128 を積む命令を足す @test(every_vector_operation_runs_the_same_in_wasm)
-    /// - 変える: self
     fn splat(&mut self, width: Lane, value: Value) {
         self.value(value);
         if width != Lane::Q {

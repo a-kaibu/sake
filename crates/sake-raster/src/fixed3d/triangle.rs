@@ -80,7 +80,6 @@ impl Brush<'_> {
     ///
     /// # 契約
     /// - 後: 覆う画素が、補間した値の色。平らな塗りなら一つ目の頂点の色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    /// - 変える: target
     #[flux_rs::spec(fn(&Self, &mut Target, &[Vertex; _]))]
     pub(super) fn triangle(&self, target: &mut Target<'_>, corners: &[Vertex; 3]) {
         if !self.pipeline.cull.keeps(area(corners)) {
@@ -115,7 +114,6 @@ impl Brush<'_> {
     ///
     /// # 契約
     /// - 後: 画面の外へ出ていれば切った部分を描いた @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    /// - 変える: target
     #[flux_rs::spec(fn(&Self, &mut Target, [Vertex; _], Lead, Option<[f32; _]>))]
     fn spatial(&self, target: &mut Target<'_>, corners: [Vertex; 3], lead: Lead, flat: Option<Rgba>) {
         let view = &self.pipeline.view;
@@ -136,7 +134,6 @@ impl Brush<'_> {
     ///
     /// # 契約
     /// - 後: 切り取りの空間で一番左の頂点から始めた、1/256 画素へ置いた頂点の平面の値で描いた @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    /// - 変える: target
     #[flux_rs::spec(fn(&Self, &mut Target, [Vertex; _], Near, Option<[f32; _]>))]
     fn perspective(&self, target: &mut Target<'_>, corners: [Vertex; 3], near: Near, flat: Option<Rgba>) {
         let corners = turned(corners, |vertex| vertex.clip.map(|[x, _, _, _]| x).absent(Absent::Omitted, 0.0));
@@ -147,7 +144,6 @@ impl Brush<'_> {
     ///
     /// # 契約
     /// - 後: 描く先の外へ出ていれば切った部分を描いた @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    /// - 変える: target
     #[flux_rs::spec(fn(&Self, &mut Target, &[Vertex; _], Option<[f32; _]>))]
     fn placed(&self, target: &mut Target<'_>, corners: &[Vertex; 3], flat: Option<Rgba>) {
         // 変換した頂点の位置は、ビューポートの左上から測ってあり、奥行はそのまま画面の値。
@@ -169,7 +165,6 @@ impl Brush<'_> {
     ///
     /// # 契約
     /// - 後: 覆う画素が平面の値の色。辺だけの塗りなら、切る前の辺の線 @test(sake::guests d3d8fill::the_default_host_matches_windows)
-    /// - 変える: target
     #[flux_rs::spec(fn(&Self, &mut Target, &[Vertex; _], Near, Option<[f32; _]>))]
     fn surface(&self, target: &mut Target<'_>, corners: &[Vertex; 3], near: Near, flat: Option<Rgba>) {
         if self.pipeline.fill == Fill::Wires {
@@ -190,7 +185,6 @@ impl Brush<'_> {
     ///
     /// # 契約
     /// - 後: 覆う画素が値の元 `surface` の色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    /// - 変える: target
     #[flux_rs::spec(fn(&Self, &mut Target, [Point<i32>; _], &Slopes))]
     fn fill(&self, target: &mut Target<'_>, corners: [Point<i32>; 3], surface: &Slopes) {
         let Some(cover) = Cover::new(corners) else { return };

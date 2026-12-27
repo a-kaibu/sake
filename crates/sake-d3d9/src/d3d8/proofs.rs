@@ -7,14 +7,12 @@ use super::buffer::placeable;
 use super::cursor::scaled;
 use super::factory::accepts;
 use super::fixed::settled_view;
-use super::image::{Area, Shape};
+use super::image::Shape;
 use super::render::stage_key;
 use super::settle::{Behavior, behavior, settled_count};
 use super::state::Key;
 use super::texture::{Form, Layout};
-use super::update::level_part;
 use sake_d3d9_core::common::{Answer, is_transform};
-use sake_raster::geom::Rect;
 
 /// A8R8G8B8・R5G6B5・DXT1 のどれか。塊の一辺が 1 と 4、塊のバイト数が 2・4・8 の形式を含む。
 fn any_format() -> u32 {
@@ -101,27 +99,6 @@ fn d3d8_transforms() {
     let world = state.checked_sub(256).is_some_and(|index| index < 256);
     let texture = state.checked_sub(16).is_some_and(|stage| stage < 8);
     assert_eq!(is_transform(state), state == 2 || state == 3 || world || texture);
-}
-
-/// 書き換えた所の段の矩形は段の中にあり、元の矩形の全ての画素の行き先を含む。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d8_dirty_levels() {
-    let (width, height): (u16, u16) = (kani::any(), kani::any());
-    let level = u32::from(kani::any::<u8>() % 16);
-    let (left, right, x): (u16, u16, u16) = (kani::any(), kani::any(), kani::any());
-    kani::assume(left <= x && x < right && right <= width && height > 0);
-    // 段の幅が半分の切り捨てなので、端の画素の行き先は段の外にもなる。
-    let at = u32::from(x) >> level;
-    let shape = Shape { width: (u32::from(width) >> level).max(1), height: (u32::from(height) >> level).max(1), depth: 1, ..any_shape(21) };
-    let rect = Rect { left: u32::from(left), top: 0, right: u32::from(right), bottom: u32::from(height) };
-    let part = Area { rect, front: 0, back: 1 };
-    let Some(made) = level_part(part, level, shape) else { panic!("16 ビットの座標は収まる") };
-    assert!((made.front, made.back) == (0, 1));
-    let made = made.rect;
-    assert!(made.right <= shape.width * 4 && made.bottom <= shape.height);
-    assert!(made.left <= made.right);
-    assert!(at >= shape.width || (made.left <= at * 4 && at * 4 < made.right));
 }
 
 /// 段と流れの番号は数より小さいものだけ、段の状態は 8 段の 30 個だけを受ける。

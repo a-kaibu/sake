@@ -24,8 +24,6 @@ struct Packer {
 ///
 /// # 契約
 /// - 後: 命令の書く成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Inst) -> Vec<Lane>)]
 fn written(own: &Inst) -> Vec<Lane> {
     let mut all = Vec::new();
@@ -41,8 +39,6 @@ fn written(own: &Inst) -> Vec<Lane> {
 ///
 /// # 契約
 /// - 後: 命令 `own` は、別の命令とまとめられる種類なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Inst) -> bool)]
 fn free(own: &Inst) -> bool {
     let plain = own.only().is_some() && own.fetch.is_none() && own.array.is_none();
@@ -53,8 +49,6 @@ fn free(own: &Inst) -> bool {
 ///
 /// # 契約
 /// - 後: 2つの命令の読む所が、成分だけ違うなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Inst, &Inst) -> bool)]
 fn alike(own: &Inst, other: &Inst) -> bool {
     let mates = |(left, right): (&Vec<_>, &Vec<crate::lower::code::Cell>)| {
@@ -68,9 +62,6 @@ impl Packer {
     ///
     /// # 契約
     /// - 後: 命令 `later` の書き先を、命令 `first` の書き先と同じ値にする。できなければ偽 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self, later
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Inst, &mut Inst) -> bool)]
     fn joined(&mut self, first: &Inst, later: &mut Inst) -> bool {
         let (Some(own), Some(other)) = (first.only(), later.only()) else { return false };
@@ -103,9 +94,6 @@ impl Packer {
     ///
     /// # 契約
     /// - 後: 命令 `own` が命令 `first` と同じ計算なら、答えを `first` の答えと同じ名前にする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Inst, &Inst) -> bool)]
     fn again(&mut self, first: &Inst, own: &Inst) -> bool {
         let (Some(made), Some(out)) = (first.only(), own.only()) else { return false };
@@ -124,9 +112,6 @@ impl Packer {
     ///
     /// # 契約
     /// - 後: 分かれ道の無い並びをまとめる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Vec<Inst>) -> Vec<Inst>)]
     fn straight(&mut self, all: Vec<Inst>) -> Vec<Inst> {
         let mut slots: Vec<Option<Inst>> = Vec::new();
@@ -183,9 +168,6 @@ impl Packer {
     ///
     /// # 契約
     /// - 後: 入れ子の並びをまとめる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self, steps
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &mut Vec<Step>) -> ())]
     fn list(&mut self, steps: &mut Vec<Step>) {
         let mut made = Vec::new();
@@ -219,8 +201,6 @@ impl Packer {
 ///
 /// # 契約
 /// - 後: 命令 `first` の成分の後ろに、命令 `later` の成分を足す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Inst, Inst) -> Inst)]
 fn merged(mut first: Inst, later: Inst) -> Inst {
     let other = later.only().cloned();
@@ -239,9 +219,6 @@ fn merged(mut first: Inst, later: Inst) -> Inst {
 ///
 /// # 契約
 /// - 後: 命令 `steps` をまとめる。`modern` は 5 以上の対象 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: steps
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&mut Vec<Step>, bool) -> ())]
 pub(super) fn pack(steps: &mut Vec<Step>, modern: bool) {
     let mut own = Packer { modern, makers: makers(steps), names: BTreeMap::new() };

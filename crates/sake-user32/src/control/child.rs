@@ -4,6 +4,9 @@
 //! できる。プロセスでそのクラスの最初のウィンドウを作ると最後のエラーが 0 になり、他は変わらない。できた後で親へ
 //! WM_PARENTNOTIFY (下位 WM_CREATE、上位は番号) を送り、答えを使わずに子を返す。
 
+use crate::seq::Words;
+use sake_user32_core::template::Styles;
+use crate::control::Surroundings;
 use sake::end::End;
 use sake::win::api::unsupported;
 use sake::win::callback::{Arg, Then};
@@ -78,7 +81,7 @@ pub(crate) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
-    let plan = super::plan(class, style, ex_style, text.is_empty(), false).map_err(|case| unsupported(API, case))?;
+    let plan = super::plan(class, Styles { style, ex_style }, Surroundings { blank: text.is_empty(), comctl32: false }).map_err(|case| unsupported(API, case))?;
     if plan.ex_style != 0 || !matches!(plan.kind, Kind::TextStatic | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::Edit { multiline: false, .. }) {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }
@@ -102,7 +105,7 @@ pub(crate) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
         return Err(state("子の親が無い"));
     }
     if shown && style & super::WS_VISIBLE != 0 {
-        let mut steps = vec![Step::Send(Send::values(Hwnd(parent), WM_PARENTNOTIFY, notify(WM_CREATE, id), child.0))];
+        let mut steps = vec![Step::Send(Send::values(Hwnd(parent), Words { message: WM_PARENTNOTIFY, wparam: notify(WM_CREATE, id), lparam: child.0 }))];
         steps.extend(super::hide::repaint_under(child, Hwnd(parent), window, true));
         let thread = ctx.at().thread;
         return seq::run(ctx, thread, steps, Done::Value(child.0));

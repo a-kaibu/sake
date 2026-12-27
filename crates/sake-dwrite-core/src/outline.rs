@@ -44,8 +44,6 @@ impl Spot {
     ///
     /// # 契約
     /// - 後: 倍率を掛け、原点を足した点 @test(sake::guests dwoutline::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
     fn place(self, [x, y]: [f32; 2]) -> [f32; 2] {
         let [across, down] = match self.turned {
             Some([origin, half]) => [(origin - y) * self.scale, (half - x) * self.scale],
@@ -60,8 +58,6 @@ impl Spot {
 ///
 /// # 契約
 /// - 後: 成分ごとの 端 * ⅓ + 制御点 * ⅔ (⅔ は最も近い単精度より一つ小さい) @test(sake::guests dwoutline::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 小数はどの値でも (計算するだけ)
 fn raised([a, b]: [f32; 2], [c, d]: [f32; 2]) -> [f32; 2] {
     /// ⅓ (最も近い単精度)。
     const THIRD: f32 = f32::from_bits(0x3EAA_AAAB);
@@ -75,9 +71,6 @@ fn raised([a, b]: [f32; 2], [c, d]: [f32; 2]) -> [f32; 2] {
 /// # 契約
 /// - 拒む: 初めの点も終わりの点も制御点の輪郭なら `None`
 /// - 後: 初めの点、直線と三次の曲線、閉じる呼び出し。点の無い輪郭は何も足さない @test(a_contour_becomes_lines_and_curves) @test(sake::guests dwoutline::the_default_host_matches_windows)
-/// - 変える: strokes
-///
-/// 篩型で絞らない: 点はどの並びでも (順に写すだけ)
 #[flux_rs::spec(fn(&[OutlinePoint], Spot, &mut Vec<Stroke>) -> Option<()>)]
 pub fn figure(contour: &[OutlinePoint], spot: Spot, strokes: &mut Vec<Stroke>) -> Option<()> {
     let bits = |point: [f32; 2]| point.map(f32::to_bits);
@@ -150,8 +143,6 @@ impl Pen {
     ///
     /// # 契約
     /// - 後: 倍率は大きさを em の単位で割ったもの、位置は 0 @test(a_new_pen_scales_units_to_the_size)
-    ///
-    /// 篩型で絞らない: 小数はどの値でも (割るだけ)
     #[must_use]
     pub fn new(size: f32, unit: u16, Facing { sideways, leftward }: Facing) -> Self {
         Self { scale: size / f32::from(unit), at: 0.0, sideways, leftward }
@@ -161,9 +152,6 @@ impl Pen {
     ///
     /// # 契約
     /// - 後: 左から右なら今の位置に横のずれを足した所、右から左なら字の送りと横のずれを引いた所。縦のずれは上向き @test(sake::guests dwoutline::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
     #[flux_rs::spec(fn(&mut Self, Extent, Option<f32>, [f32; 2]) -> Spot)]
     pub fn spot(&mut self, extent: Extent, advance: Option<f32>, [along, up]: [f32; 2]) -> Spot {
         let natural = f32::from(if self.sideways { extent.height } else { extent.width }) * self.scale;

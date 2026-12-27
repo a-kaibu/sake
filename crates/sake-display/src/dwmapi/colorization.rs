@@ -13,7 +13,7 @@ use super::cases::DwmapiCase;
 
 /// 色の関数。
 pub static APIS: [Api; 1] = [
-    api!(Dwmapi, "DwmGetColorizationColor", get_colorization_color),
+    api!(Dwmapi, "DwmGetColorizationColor", portable get_colorization_color),
 ];
 
 /// 既定の設定の窓の色 (0xAARRGGBB)。

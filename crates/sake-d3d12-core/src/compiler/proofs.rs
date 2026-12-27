@@ -1,6 +1,6 @@
 //! 入れ物の確かめと HRESULT の Kani の証明。
 
-use super::{blob_refused, chunk_end, failure, head, head_fits};
+use super::{BlobAsk, Span, Total, blob_refused, chunk_end, failure, head, head_fits};
 
 /// 全ての頭: 受ける頭は DXBC・版 1・言われた大きさのもので、位置の表は (32 ビットの計算のまま) 入れ物に収まる。
 #[kani::proof]
@@ -25,10 +25,10 @@ fn d3dcompiler_heads() {
 fn d3dcompiler_chunk_ends() {
     let (at, size, total): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
     kani::assume(at >= 32 && total < 0xFFFF_FFF0);
-    assert_eq!(head_fits(at, total), u64::from(at) + 8 <= u64::from(total));
-    if head_fits(at, total) {
+    assert_eq!(head_fits(at, Total(total)), u64::from(at) + 8 <= u64::from(total));
+    if head_fits(at, Total(total)) {
         let whole = u64::from(at) + 8 + u64::from(size);
-        match chunk_end(at, size, total) {
+        match chunk_end(Span { at, size }, Total(total)) {
             Some(end) if whole <= u64::from(u32::MAX) => assert!(u64::from(end) == whole && whole <= u64::from(total) + 1),
             Some(end) => assert!(end >= at && end < at + 8 && size > total),
             None => assert!(whole > u64::from(total) + 1),
@@ -41,7 +41,7 @@ fn d3dcompiler_chunk_ends() {
 #[kani::unwind(1)]
 fn d3dcompiler_blob_refusals() {
     let (size, out): (u32, u32) = (kani::any(), kani::any());
-    match blob_refused(size, out) {
+    match blob_refused(BlobAsk { size, out }) {
         Some(0x8876_086C) => assert!(out == 0),
         Some(answer) => assert!(answer == 0x8007_000E && out != 0 && size >= 0xFFFF_FFE1),
         None => assert!(out != 0 && size < 0xFFFF_FFE1),

@@ -54,8 +54,6 @@ const fn word(bytes: [u8; 2]) -> u16 {
 /// # 契約
 /// - 後: 36 バイトでないか "MSCF" で始まらなければ `Foreign`、版が 1.3 でなければ `Version`、他は欄の値
 ///   @test(probe_reads_what_was_written) @test(sake::guests fdiopen::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (届かなければ書庫でない)
 #[must_use]
 pub fn probe(bytes: &[u8]) -> Probe {
     let Ok(&[m, s, c, f, _, _, _, _, s0, s1, s2, s3, _, _, _, _, _, _, _, _, _, _, _, _, minor, major, d0, d1, n0, n1, g0, g1, t0, t1, i0, i1]) = <&[u8; HEADER]>::try_from(bytes) else {
@@ -76,8 +74,6 @@ impl Header {
     ///
     /// # 契約
     /// - 後: 予備の場所は 0 か 1、前は旗の 1 の桁、次は旗の 2 の桁の値 @test(info_lays_out_the_fields) @test(sake::guests fdiopen::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 見出しはどの値でも (写すだけ)
     #[must_use]
     pub fn info(self) -> [u8; 24] {
         let [s0, s1, s2, s3] = self.size.to_le_bytes();

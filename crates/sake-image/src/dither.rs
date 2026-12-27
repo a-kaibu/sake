@@ -40,8 +40,6 @@ impl Dither {
     /// # 契約
     /// - 拒む: 9 以上は `None`
     /// - 後: 0 は無し、1〜7 は並べる模様、8 は誤差を散らす @kani(dither_types_are_numbered)
-    ///
-    /// 篩型で絞らない: 値はどれでも (拒む)
     #[must_use]
     pub const fn of(value: u32) -> Option<Dither> {
         Some(match value {
@@ -64,8 +62,6 @@ impl Dither {
 /// # 契約
 /// - 拒む: 0 から 100 の外と、数でない値は `None`
 /// - 後: 255 倍の百分の一を四捨五入した値 @kani(thresholds_round_to_bytes)
-///
-/// 篩型で絞らない: 浮動小数の範囲は篩型で書けない
 #[must_use]
 pub fn clear_below(threshold: f64) -> Option<u8> {
     if !(0.0..=100.0).contains(&threshold) {
@@ -183,8 +179,6 @@ pub struct Converting {
 ///
 /// # 契約
 /// - 後: 四つの成分の二乗の和が最も小さい最初の番目。色が無ければ 0 @test(clear_pixels_take_the_entry_nearest_to_nothing)
-///
-/// 篩型で絞らない: パレットはどれでも
 fn clearest(palette: &Palette, depth: Depth) -> u8 {
     let (mut best, mut least) = (0, u32::MAX);
     for (at, color) in (0..=depth.mask()).zip(palette.colors()) {
@@ -202,8 +196,6 @@ fn clearest(palette: &Palette, depth: Depth) -> u8 {
 /// # 契約
 /// - 前: 誤差は -255 から 255
 /// - 後: 和は誤差の 16 倍 @kani(errors_are_handed_on_whole)
-///
-/// 篩型で絞らない: 誤差はどの値でも (桁あふれは回る)
 fn shares(error: [i32; 3]) -> [[i32; 3]; 4] {
     [error.map(|e| e.wrapping_mul(7)), error.map(|e| e.wrapping_mul(3)), error.map(|e| e.wrapping_mul(5)), error]
 }
@@ -212,8 +204,6 @@ fn shares(error: [i32; 3]) -> [[i32; 3]; 4] {
 ///
 /// # 契約
 /// - 後: 成分ごとの和 @kani(errors_are_handed_on_whole)
-///
-/// 篩型で絞らない: 値はどれでも (桁あふれは回る)
 const fn sum([a, b, c]: [i32; 3], [d, e, f]: [i32; 3]) -> [i32; 3] {
     [a.wrapping_add(d), b.wrapping_add(e), c.wrapping_add(f)]
 }
@@ -222,8 +212,6 @@ const fn sum([a, b, c]: [i32; 3], [d, e, f]: [i32; 3]) -> [i32; 3] {
 ///
 /// # 契約
 /// - 後: 16 倍の誤差を 16 で割って切り捨てて足し、0〜255 に切り詰めた値 @kani(corrected_values_stay_bytes)
-///
-/// 篩型で絞らない: 値はどれでも (切り詰める)
 fn corrected(value: u8, error: i32) -> u8 {
     let [byte, ..] = i32::from(value).wrapping_add(error >> 4).clamp(0, 255).to_le_bytes();
     byte
@@ -233,8 +221,6 @@ fn corrected(value: u8, error: i32) -> u8 {
 ///
 /// # 契約
 /// - 後: -255 から 255 の差 @kani(corrected_values_stay_bytes)
-///
-/// 篩型で絞らない: 全ての値を受ける
 fn apart(shown: u8, chosen: u8) -> i32 {
     i32::from(shown).wrapping_sub(i32::from(chosen))
 }
@@ -246,9 +232,6 @@ impl Spreading {
     ///
     /// # 契約
     /// - 後: 画素ごとの番目 @test(errors_spread_as_measured) @test(sake::guests wicspread::the_default_host_matches_windows)
-    /// - 変える: cells
-    ///
-    /// 篩型で絞らない: 全ての画素を受ける
     #[flux_rs::spec(fn(&Self, &mut Vec<[i32; _]>, &[[u8; _]], bool) -> Vec<u8>)]
     fn row(&self, cells: &mut Vec<[i32; 3]>, pixels: &[Pixel], backward: bool) -> Vec<u8> {
         let edge = pixels.len().saturating_add(1);
@@ -352,9 +335,6 @@ impl Placed {
     ///
     /// # 契約
     /// - 後: 先の形式で詰めた画素。最後のバイトの端数のビットは変えない @test(errors_spread_as_measured) @test(patterns_follow_the_place)
-    /// - 変える: errors、target
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (模様は繰り返す)
     #[flux_rs::spec(fn(&Self, &mut Errors, Run, &[u8], &mut [u8]))]
     fn row(&self, errors: &mut Errors, run: Run, source: &[u8], target: &mut [u8]) {
         let Run { x, y, width } = run;
@@ -457,8 +437,6 @@ impl Converting {
     /// # 契約
     /// - 拒む: 前の行を要らない変換と、前の写しの続きと、始めの行は `None`
     /// - 後: 誤差を散らす変換で、続きでない行からなら 0 行目から @test(skipped_rows_are_walked_again)
-    ///
-    /// 篩型で絞らない: 行はどの値でも
     #[must_use]
     pub fn lead(&self, errors: &Errors, y: u32) -> Option<u32> {
         let Route::Placed(placed) = &self.route else { return None };
@@ -479,9 +457,6 @@ impl Converting {
     ///
     /// # 契約
     /// - 後: 先の形式で詰めた画素。足りない所は書かない @test(errors_spread_as_measured) @test(patterns_follow_the_place) @test(clear_pixels_take_the_entry_nearest_to_nothing)
-    /// - 変える: errors、target
-    ///
-    /// 篩型で絞らない: 位置と幅はどの値でも
     #[flux_rs::spec(fn(&Self, &mut Errors, Run, &[u8], &mut [u8]))]
     pub fn row(&self, errors: &mut Errors, run: Run, source: &[u8], target: &mut [u8]) {
         match &self.route {

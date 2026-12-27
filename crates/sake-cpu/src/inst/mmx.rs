@@ -27,8 +27,6 @@ impl Mm {
     ///
     /// # 契約
     /// - 後: メモリの相手なら番地が `addr` の相手、MM レジスタならそのまま @test(mmx_blocks_match_the_reference)
-    ///
-    /// 篩型で絞らない: 番地は 32 ビットの全ての値をとる
     #[must_use]
     const fn at_address(self, addr: u32) -> Mm {
         match self {
@@ -231,8 +229,6 @@ impl Mmx {
     ///
     /// # 契約
     /// - 後: メモリの相手と 32 ビットのレジスタから読む相手だけを番地 `addr` のメモリにした同じ命令 (どちらも無ければそのまま) @test(mmx_blocks_match_the_reference)
-    ///
-    /// 篩型で絞らない: 番地は 32 ビットの全ての値をとる
     #[must_use]
     pub const fn at_address(self, addr: u32) -> Mmx {
         let mem = MemRef::absolute(addr);

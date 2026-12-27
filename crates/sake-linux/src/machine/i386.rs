@@ -87,7 +87,6 @@ impl<X: Executor> I386<'_, X> {
     ///
     /// # 契約
     /// - 後: `executor` は動かすまで変わらない @test(thread_areas_match_linux)
-    /// - 変える: executor
     pub const fn new(executor: &mut X) -> I386<'_, X> {
         I386 { executor }
     }
@@ -284,23 +283,17 @@ impl<X: Executor> Machine for I386<'_, X> {
         self.executor.begin()
     }
 
-    ///
-    /// 篩型で絞らない: 旗の組だけを返す
     fn features(&self) -> u64 {
         let [.., features] = cpuid::leaf(FEATURE_LEAF);
         features.into()
     }
 
-    ///
-    /// 篩型で絞らない: 決まった表を返すだけ
     fn processor(&self) -> Processor {
         // (ECX の機能を名乗るようになったら、`cpuinfo` の呼び名も要る)
         const _: () = assert!(cpuid::leaf(FEATURE_LEAF)[2] == 0);
         Processor::X86 { maker: cpuid::leaf(0), version: cpuid::leaf(FEATURE_LEAF), name: cpuid::NAME }
     }
 
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn(u64, u64) -> Result<State, End>)]
     fn start(entry: u64, pointer: u64) -> Result<State, End> {
         let mut cpu = Cpu::new(narrow(entry)?);
@@ -309,22 +302,16 @@ impl<X: Executor> Machine for I386<'_, X> {
         Ok(State { cpu, segments: Segments::default(), exception: Exception::default() })
     }
 
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn(&mut State, u64) -> Result<(), End>)]
     fn set_pointer(registers: &mut State, pointer: u64) -> Result<(), End> {
         registers.cpu.set_reg(Reg::Esp, narrow(pointer)?);
         Ok(())
     }
 
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     fn pc(registers: &State) -> u64 {
         registers.cpu.eip.into()
     }
 
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (そのまま渡すだけ)
     #[flux_rs::spec(fn<H>(&mut Self, &mut State, &mut ProcessMemory<X::Region>, ThreadId, &mut H, u64) -> Result<(Stop, u64), End>)]
     fn turn<H: Clock>(&mut self, registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, thread: ThreadId, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
         let (executor, State { cpu, segments, exception }) = (&mut *self.executor, registers);
@@ -380,8 +367,6 @@ impl<X: Executor> Machine for I386<'_, X> {
         Ok((stop, ran.steps))
     }
 
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut State, &mut ProcessMemory<X::Region>, &Request) -> Result<Option<u64>, Failure>)]
     fn own_call(registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, request: &Request) -> Result<Option<u64>, Failure> {
         let [at, ..] = request.arguments;
@@ -392,8 +377,6 @@ impl<X: Executor> Machine for I386<'_, X> {
         }
     }
 
-    ///
-    /// 篩型で絞らない: 答えはどの値でも
     #[flux_rs::spec(fn(&mut State, u64))]
     fn answer(registers: &mut State, value: u64) {
         registers.cpu.set_reg(Reg::Eax, low32(value));
@@ -489,10 +472,7 @@ impl<X: Executor> Machine for I386<'_, X> {
 /// # 契約
 /// - 拒む: 読めない番地か、選んだ番号を書けない番地なら EFAULT。記述子が正しくないか番号が範囲の外なら EINVAL、空きが無ければ ESRCH。読み直したセグメントが番地の全てを同じに読み書きできなければ扱わない使い方
 /// - 後: `at` の user_desc の記述子を書く。番号が -1 なら空きを選んで `at` へ書く @test(thread_areas_match_linux)
-/// - 変える: cpu, memory, segments
 /// - 失敗: 変えうる cpu, memory, segments — スタックを伸ばすか番号を書いた後で断り、記述子を書いた後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
 #[flux_rs::spec(fn<R>(&mut Cpu, &mut Segments, &mut ProcessMemory<R>, u64) -> Result<u64, Failure>)]
 fn set_thread_area<R: Region>(cpu: &mut Cpu, segments: &mut Segments, memory: &mut ProcessMemory<'_, R>, at: u64) -> Result<u64, Failure> {
     let mut bytes = [0; RECORD];
@@ -515,10 +495,7 @@ fn set_thread_area<R: Region>(cpu: &mut Cpu, segments: &mut Segments, memory: &m
 /// # 契約
 /// - 拒む: 番号を読めないか答えを書けない番地なら EFAULT、番号が範囲の外なら EINVAL
 /// - 後: `at` の番号の記述子を `at` へ書く @test(thread_areas_match_linux)
-/// - 変える: memory
 /// - 失敗: 変えうる memory — 前の部分を書いた後で断る
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
 #[flux_rs::spec(fn<R>(&Segments, &mut ProcessMemory<R>, u64) -> Result<u64, Failure>)]
 fn get_thread_area<R: Region>(segments: &Segments, memory: &mut ProcessMemory<'_, R>, at: u64) -> Result<u64, Failure> {
     let mut entry = [0; 4];

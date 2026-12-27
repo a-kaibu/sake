@@ -77,7 +77,6 @@ impl Drawing {
     ///
     /// # 契約
     /// - 後: 覚えた誤りが無ければ `fault` を覚え、あれば変えない @kani(d2d_first_fault_stays)
-    /// - 変える: self
     const fn fail(&mut self, fault: Fault) {
         if self.fault.is_none() {
             self.fault = Some(fault);
@@ -88,7 +87,6 @@ impl Drawing {
     ///
     /// # 契約
     /// - 後: 誤りを覚えた口は何も変えない。図形の途中の始まり、図形の外の線と終わりは `State`、知らない値と描けない弧は `Argument` の誤り。誤りが無ければ `true` @kani(d2d_first_fault_stays) @test(sake::guests d2dfact::the_default_host_matches_windows)
-    /// - 変える: self
     fn take(&mut self, step: Step) -> bool {
         if self.fault.is_some() {
             return false;
@@ -134,8 +132,6 @@ impl Path {
     /// # 契約
     /// - 拒む: 一度でも開いていれば `State`
     /// - 後: 空の口が開いている @kani(d2d_paths_open_once) @test(sake::guests d2dfact::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub fn open(&mut self) -> Result<(), Fault> {
         match self {
             Path::New => {
@@ -150,7 +146,6 @@ impl Path {
     ///
     /// # 契約
     /// - 後: 開いた口は [`Drawing::take`] の後の口で、受ければ `true`。閉じた後は何も変えず `false` @kani(d2d_paths_open_once) @test(sake-vector path::tests) @test(sake::guests d2dfact::the_default_host_matches_windows)
-    /// - 変える: self
     pub fn take(&mut self, step: Step) -> bool {
         match self {
             Path::Open(drawing) => drawing.take(step),
@@ -163,7 +158,6 @@ impl Path {
     /// # 契約
     /// - 拒む: 覚えた誤り、図形の途中か、開いていないなら `State`
     /// - 後: 口が受けた図形と線の数 @kani(d2d_first_fault_stays) @kani(d2d_paths_open_once) @test(sake::guests d2dfact::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 開いていた口は、図形の無い閉じた道になる
     pub fn close(&mut self) -> Result<(), Fault> {
         let Path::Open(drawing) = *self else { return Err(Fault::State) };
@@ -180,7 +174,6 @@ impl Path {
     /// # 契約
     /// - 拒む: 誤り無く閉じていなければ `State`
     /// - 後: 閉じたときの数 @kani(d2d_paths_open_once) @test(sake::guests d2dfact::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
     pub const fn counts(&self) -> Result<Counts, Fault> {
         match self {
             Path::Closed(Some(counts)) => Ok(*counts),

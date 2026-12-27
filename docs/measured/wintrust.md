@@ -1,5 +1,19 @@
 # wintrust
 
+## 信頼できる署名 (2026-12-26、CI の Windows Server 2025)
+
+32 ビットのゲストから WINTRUST_ACTION_GENERIC_VERIFY_V2 (WTD_UI_NONE・WTD_REVOKE_NONE・WTD_CHOICE_FILE・WTD_CACHE_ONLY_URL_RETRIEVAL) で、ランナーの pwsh.exe・git.exe・node.exe・dotnet.exe・explorer.exe を確かめた。実行ファイルはリポジトリに置かないので、記録はこの表に残す。
+
+| 項目 | 値 |
+| --- | --- |
+| 戻り値 | 0 |
+| 直後の最後のエラー (呼ぶ前は 0x55) | 0 |
+| 状態のハンドル | WTD_STATEACTION_VERIFY のときだけ 0 でない |
+| WTD_STATEACTION_CLOSE の戻り値 | 0 |
+| CLOSE の直後の最後のエラー (呼ぶ前は 0x55) | 0x55 (変えない) |
+| CLOSE の後の状態のハンドル | 0 |
+| 後から読み込まれている DLL | advapi32 bcrypt bcryptprimitives cryptbase cryptnet cryptsp imagehlp rsaenh sechost (呼ぶ前の crypt32 msasn1 msvcrt rpcrt4 ucrtbase wintrust に加えて) |
+
 ## 信頼するルート証明書の一覧
 
 `crates/sake-crypt32-core/src/roots.bin` は、Microsoft が署名用 (Code Signing) に信頼するルート証明書の、持ち主の名前と公開鍵だけを並べたもの (143 件、67,843 バイト)。

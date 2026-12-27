@@ -34,10 +34,10 @@ use sake::win::Reply;
 pub static APIS: [Api; 6] = [
     row!(User32, "EnumDisplayMonitors", enum_display_monitors, crate::frame::FirstUse::BOTH),
     row!(User32, "GetMonitorInfoA", get_monitor_info_a),
-    row!(User32, "GetMonitorInfoW", get_monitor_info_w),
+    row!(User32, "GetMonitorInfoW", portable get_monitor_info_w),
     row!(User32, "MonitorFromPoint", monitor_from_point),
-    row!(User32, "MonitorFromRect", monitor_from_rect),
-    row!(User32, "MonitorFromWindow", monitor_from_window),
+    row!(User32, "MonitorFromRect", portable monitor_from_rect),
+    row!(User32, "MonitorFromWindow", portable monitor_from_window),
 ];
 
 /// 唯一の画面の値 (Windows 実機の HMONITOR)。

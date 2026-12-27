@@ -13,6 +13,7 @@
 //! - WM_NCCREATE は様式の知らせを、同じ様式、WS_VSCROLL を外した様式の順に送る。開く一覧の知らせは親へも送って TRUE、WM_WINDOWPOSCHANGING は TRUE、高さの変化は SWP_NOCOPYBITS を付ける。
 //! - CB_ADDSTRING と選びの替わる CB_SETCURSEL は最後のエラーを 0 にし、WM_SETTEXT と CB_LIMITTEXT は書かず、WM_SETREDRAW は変えない。
 
+use crate::seq::Words;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::end::End;
@@ -132,7 +133,7 @@ pub(super) const fn choose(count: u32, selected: Option<u32>, index: u32) -> (u3
 fn state_of(user: &mut User, holder: Holder) -> Result<&mut Combo, End> {
     match user.inherited.get_mut(&holder.hwnd) {
         Some(Inherited::Combo(combo)) => Ok(combo),
-        Some(Inherited::Tab(_)) | None => Err(unsupported(API, User32Case::DerivedControlState)),
+        Some(Inherited::Tab(_) | Inherited::List(_)) | None => Err(unsupported(API, User32Case::DerivedControlState)),
     }
 }
 
@@ -168,7 +169,7 @@ pub(crate) fn combo_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lp
         WM_STYLECHANGED => Ok(Reply::Return(u32::MAX)),
         WM_PARENTNOTIFY if new_look => {
             let thread = ctx.thread();
-            seq::run(ctx, thread, vec![Step::Send(Send::values(holder.parent, WM_PARENTNOTIFY, wparam.0, lparam.0))], Done::Value(TRUE))
+            seq::run(ctx, thread, vec![Step::Send(Send::values(holder.parent, Words { message: WM_PARENTNOTIFY, wparam: wparam.0, lparam: lparam.0 }))], Done::Value(TRUE))
         }
         WM_WINDOWPOSCHANGING if new_look => Ok(Reply::Return(TRUE)),
         WM_NCCALCSIZE | WM_MOVE | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_PARENTNOTIFY => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
@@ -251,7 +252,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     let themed = super::super::derived::class::common_controls_6(ctx, API)?;
     ctx.dll_mut().inherited.insert(hwnd, Inherited::Combo(Combo { items: Vec::new(), selected: None, font: 0, list, themed }));
     let height = super::super::needs::font_height(ctx, API, 0)?;
-    let mut steps = vec![Step::Succeed, Step::Send(Send::values(hwnd, WM_PARENTNOTIFY, notify(WM_CREATE, LIST_ID), list.0))];
+    let mut steps = vec![Step::Succeed, Step::Send(Send::values(hwnd, Words { message: WM_PARENTNOTIFY, wparam: notify(WM_CREATE, LIST_ID), lparam: list.0 }))];
     steps.extend(shift::heighten(ctx, hwnd, height.saturating_add(COMBO_EXTRA_HEIGHT))?);
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, Done::Value(1))

@@ -118,8 +118,6 @@ fn masked(flags: u32, bits: u32, [r, g, b, a]: [u32; 4]) -> Option<(u32, Layout)
 /// # 契約
 /// - 拒む: 画素の形式の欄の大きさが 32 でない、表に無い形式、面の揃わないキューブ、画素が足りなければ `None`
 /// - 後: 見出しの大きさと段の数 (0 は 1) @test(sake::guests d3dximage::the_default_host_matches_windows) @test(dds_needs_every_level)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub(super) fn read(data: &[u8]) -> Option<Info> {
     let word = |at| Some(u32::from_le_bytes(array(data, at)?));
     let (flags, height, width, depth, mips) = (word(8)?, word(12)?, word(16)?, word(24)?, word(28)?);

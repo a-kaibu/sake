@@ -33,8 +33,6 @@ const MOST_SAMPLES: u32 = 32;
 /// # 契約
 /// - 拒む: 規則を持たない命令なら `None`
 /// - 後: 命令の形 @test(sake::guests d3d9rule::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 命令の番号はどの値でも (分けるだけ)
 const fn shape(opcode: u32) -> Option<Shape> {
     let (sources, reads, slots) = match opcode {
         MOV | 0x13 | 0x23 => (1, Reads::Same, 1),
@@ -58,8 +56,6 @@ const fn shape(opcode: u32) -> Option<Shape> {
 /// # 契約
 /// - 拒む: 測っていない位置なら `None`
 /// - 後: 元が一つなら "(Source param)"、二つ以上なら一つ目と二つ目の書き方 @test(sake::guests d3d9rule::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (分けるだけ)
 const fn position(count: usize, at: usize) -> Option<&'static str> {
     match (count, at) {
         (1, 0) => Some("(Source param)"),
@@ -120,9 +116,6 @@ impl Pixel20 {
     ///
     /// # 契約
     /// - 後: [`super::Program::instruction`] の答え @test(sake::guests d3d9rule::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
     #[flux_rs::spec(fn(&mut Self, u32, &[u32]) -> Step)]
     pub(super) fn instruction(&mut self, opcode: u32, operands: &[u32]) -> Step {
         match (opcode, operands) {
@@ -157,9 +150,6 @@ impl Pixel20 {
     ///
     /// # 契約
     /// - 後: 座標なら 8 個、色なら 2 個、標本化なら 16 個 @test(every_broken_rule_is_not_valid)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数を受け取らない (種類だけ)
     #[flux_rs::spec(fn(&mut Self, File) -> &mut [u32])]
     const fn declared(&mut self, file: File) -> &mut [u32] {
         match file {
@@ -174,9 +164,6 @@ impl Pixel20 {
     ///
     /// # 契約
     /// - 後: 座標 t・色 v・標本化 s の宣言を覚える。無い番号の t と、二度目の宣言はその誤り @test(sake::guests d3d9rule::the_default_host_matches_windows) @test(every_broken_rule_is_not_valid)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> Step)]
     fn declare(&mut self, usage: u32, word: u32) -> Step {
         let Some(Target { register, mask, saturate: false }) = Target::from_word(word) else {
@@ -211,9 +198,6 @@ impl Pixel20 {
     ///
     /// # 契約
     /// - 後: 二度目の番号ならその誤り、c0 から c31 の外は `Unmeasured` @test(sake::guests d3d9rule::the_default_host_matches_windows) @test(every_broken_rule_is_not_valid)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Step)]
     fn define(&mut self, word: u32) -> Step {
         let index = word & 0x1F;
@@ -232,10 +216,7 @@ impl Pixel20 {
     /// # 契約
     /// - 拒む: 規則を持たない命令か書き方なら `None`
     /// - 後: 使った枠と書いた成分と標本の深さを覚え、破った決まりの誤り @test(sake::guests d3d9rule::the_default_host_matches_windows) @test(every_broken_rule_is_not_valid)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中まで覚える (呼び出し元は止まる)
-    ///
-    /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
     #[flux_rs::spec(fn(&mut Self, u32, &[u32]) -> Option<Step>)]
     fn compute(&mut self, opcode: u32, operands: &[u32]) -> Option<Step> {
         let shape = shape(opcode)?;
@@ -262,10 +243,7 @@ impl Pixel20 {
     /// # 契約
     /// - 拒む: 規則を持たない書き方なら `None`
     /// - 後: 標本の数と書いた成分と深さを覚え、破った決まりの誤り @test(sake::guests d3d9rule::the_default_host_matches_windows) @test(every_broken_rule_is_not_valid)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中まで覚える (呼び出し元は止まる)
-    ///
-    /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
     #[flux_rs::spec(fn(&mut Self, &[u32]) -> Option<Step>)]
     fn sample(&mut self, operands: &[u32]) -> Option<Step> {
         let (target, sources) = parts(operands, 2, false)?;
@@ -303,8 +281,6 @@ impl Pixel20 {
     ///
     /// # 契約
     /// - 後: 覚えた深さ。無い番号は 0 @test(sake::guests d3d9rule::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     fn depth_of(&self, index: u32) -> u32 {
         usize::try_from(index).ok().and_then(|at| self.temps.get(at)).map(|temp| temp.depth).absent(Absent::PastEnd, 0)
     }
@@ -313,8 +289,6 @@ impl Pixel20 {
     ///
     /// # 契約
     /// - 後: 一時レジスタなら覚えた深さ、他は 0 @test(sake::guests d3d9rule::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 深さはどの値でも (表を引くだけ)
     fn depth(&self, source: &Source) -> u32 {
         if source.register.file == File::Temp { self.depth_of(source.register.index) } else { 0 }
     }
@@ -324,8 +298,6 @@ impl Pixel20 {
     /// # 契約
     /// - 拒む: 規則を持たない種類か、報告の書き方を測っていなければ `None`
     /// - 後: 番号が範囲の外か、読めない成分か、読めない種類ならその誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
     fn reads(&self, source: &Source, reads: Reads, mask: u32, position: Option<&'static str>) -> Option<Vec<Fault>> {
         let index = source.register.index;
         let at = usize::try_from(index).ok()?;
@@ -362,10 +334,6 @@ impl Pixel20 {
     /// # 契約
     /// - 拒む: 一時レジスタでなければ `None`
     /// - 後: 書いた成分と深さを覚え、番号が範囲の外ならその誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
     #[flux_rs::spec(fn(&mut Self, Target, u32) -> Option<Vec<Fault>>)]
     fn write(&mut self, target: Target, depth: u32) -> Option<Vec<Fault>> {
         let index = target.register.index;
@@ -384,10 +352,6 @@ impl Pixel20 {
     /// # 契約
     /// - 拒む: oC0 でないか、測っていない書き方なら `None`
     /// - 後: mov でなければ書いたことにしない誤り。一部の成分・飽和・入れ替えた元はその誤りで、書いたことになる @test(sake::guests d3d9rule::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
     #[flux_rs::spec(fn(&mut Self, u32, Target, &[Source]) -> Option<Vec<Fault>>)]
     fn write_color(&mut self, opcode: u32, target: Target, sources: &[Source]) -> Option<Vec<Fault>> {
         if target.register.index != 0 || sources.iter().any(|source| source.negated) {
@@ -416,8 +380,6 @@ impl Pixel20 {
     ///
     /// # 契約
     /// - 後: 色を書いていないか、枠の数の限りを超えればその誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない (覚えたことを見るだけ)
     pub(super) fn finish(&self) -> Step {
         let (arithmetic, samples) = (self.arithmetic, self.samples);
         let rule = |broken: bool, fault: Fault| if broken { vec![fault] } else { Vec::new() };
@@ -433,8 +395,6 @@ impl Pixel20 {
 ///
 /// # 契約
 /// - 後: 二つ以上の違う入力か、二つ以上の違う定数か、三つ以上の定数の元があればその誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
 fn ports(sources: &[Source]) -> Vec<Fault> {
     let inputs = distinct(sources, |file| matches!(file, File::Address | File::Input));
     let constants = distinct(sources, |file| file == File::Constant);
@@ -457,8 +417,6 @@ fn ports(sources: &[Source]) -> Vec<Fault> {
 /// # 契約
 /// - 拒む: 報告の書き方を測っていなければ `None`
 /// - 後: 一つの成分を並べたのでない元ごとの誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
 fn scalars(opcode: u32, sources: &[Source]) -> Option<Vec<Fault>> {
     if opcode == 0x5A {
         // dp2add の三つ目の元も一つの成分を並べたもの。破ったときの報告は測っていない。
@@ -481,8 +439,6 @@ fn scalars(opcode: u32, sources: &[Source]) -> Option<Vec<Fault>> {
 /// # 契約
 /// - 拒む: 報告の書き方を測っていなければ `None`
 /// - 後: ps_2_0 の持つ八つの入れ替えの外ならその誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
 fn swizzle(source: &Source, position: Option<&'static str>) -> Option<Vec<Fault>> {
     // .xyzw・一つの成分・.yzxw・.zxyw・.wzyx。
     if source.straight() || source.replicated() || matches!(source.swizzle, 0xC9 | 0xD2 | 0x1B) {

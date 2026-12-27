@@ -38,8 +38,6 @@ impl Floats for ArmExec<'_> {
         self.b.packed(value.0)
     }
 
-    ///
-    /// 篩型で絞らない: 覆いはどの値でも
     #[flux_rs::spec(fn(&mut Self, Value, u64) -> ())]
     fn leave_unless(&mut self, mask: Value, cover: u64) {
         self.b.leave_unless(mask, cover, |when| Effect::Leave { when });
@@ -169,9 +167,6 @@ impl ArmExec<'_> {
     ///
     /// # 契約
     /// - 後: `form` の欄が、参照実行器の binary と同じ値 @test(arm64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, FloatOp, Form, [V128; 3]) -> V128)]
     fn float_binary(&mut self, op: FloatOp, form: Form, values: [V128; 3]) -> V128 {
         let Form { size, extent, .. } = form;
@@ -314,7 +309,6 @@ impl ArmExec<'_> {
     /// # 契約
     /// - 拒む: 持ち上げない演算なら `None`
     /// - 後: `form` の欄が、参照実行器の unary と同じ値 @test(arm64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
     fn float_unary(&mut self, op: FloatUnary, form: Form, n: V128) -> Option<V128> {
         let Form { size, extent, .. } = form;
         Some(match op {
@@ -402,7 +396,6 @@ impl ArmExec<'_> {
     /// # 契約
     /// - 拒む: 持ち上げない命令 ([`lifted`] が偽) なら `None`
     /// - 後: 参照実行器の float::execute と同じ。FPSR の印を変えうるか NaN が関わるなら、命令の前で抜ける作用を足す @test(arm64_blocks_and_their_rewrites_match_the_reference) @test(arm64_floats_match_the_reference_at_the_edges)
-    /// - 変える: self
     pub(super) fn float(&mut self, inst: Float) -> Option<()> {
         match inst {
             Float::Lanes { op, precision, count, rd, rn, rm } => {

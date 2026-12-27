@@ -19,8 +19,6 @@ pub struct Width {
 ///
 /// # 契約
 /// - 後: 0 から始まり、隣との差が長さ。数は項目より一つ多い @test(the_starts_step_by_the_lengths)
-///
-/// 篩型で絞らない: 長さはどの値でも (飽和して足すだけ)
 #[must_use]
 pub fn starts(lengths: impl IntoIterator<Item = u16>) -> Vec<usize> {
     let mut first = 0_usize;
@@ -35,8 +33,6 @@ pub fn starts(lengths: impl IntoIterator<Item = u16>) -> Vec<usize> {
 ///
 /// # 契約
 /// - 後: 初めは `top`、次は前の行の上の端に前の高さを足した所 @test(the_tops_step_by_the_heights)
-///
-/// 篩型で絞らない: 小数はどの値でも (足すだけ)
 #[must_use]
 pub fn tops(top: f32, heights: impl IntoIterator<Item = f32>) -> Vec<f32> {
     let mut next = top;
@@ -64,8 +60,6 @@ impl Under {
     ///
     /// # 契約
     /// - 後: 横は左の位置を、縦は上の端と基線を順に足した所 @test(a_baseline_point_adds_the_line_place_to_the_origin) @test(sake::guests dwdraw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 小数はどの値でも (足すだけ)
     #[must_use]
     pub fn from(self, [x, y]: [f32; 2]) -> [f32; 2] {
         [x + self.left, y + self.top + self.baseline]
@@ -76,8 +70,6 @@ impl Under {
 ///
 /// # 契約
 /// - 後: 縦は変わらない @test(a_baseline_point_adds_the_line_place_to_the_origin) @test(sake::guests dwinline::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 小数はどの値でも (足すだけ)
 #[must_use]
 pub fn slid([x, y]: [f32; 2], across: f32) -> [f32; 2] {
     [x + across, y]
@@ -87,8 +79,6 @@ pub fn slid([x, y]: [f32; 2], across: f32) -> [f32; 2] {
 ///
 /// # 契約
 /// - 後: 右から並ぶなら点から幅だけ左、他は点 @test(a_baseline_point_adds_the_line_place_to_the_origin) @test(sake::guests dwunder::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 小数はどの値でも (引くだけ)
 #[must_use]
 pub fn leftmost([x, _]: [f32; 2], width: f32, turned: bool) -> f32 {
     if turned { x - width } else { x }
@@ -98,8 +88,6 @@ pub fn leftmost([x, _]: [f32; 2], width: f32, turned: bool) -> f32 {
 ///
 /// # 契約
 /// - 後: 縦の位置から引く @test(a_baseline_point_adds_the_line_place_to_the_origin) @test(sake::guests dwinline::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 小数はどの値でも (引くだけ)
 #[must_use]
 pub fn lifted([_, y]: [f32; 2], rise: f32) -> f32 {
     y - rise
@@ -110,8 +98,6 @@ pub fn lifted([_, y]: [f32; 2], rise: f32) -> f32 {
 /// # 契約
 /// - 後: まとまりの順の位置。右から読む行の右から並ぶまとまりは右の端、他は左の端で、まとまりは重ならず `left` から幅の和を隙間なく埋める
 ///   @test(the_clusters_tile_the_line)
-///
-/// 篩型で絞らない: 幅はどの値でも (足し引きするだけ)
 #[must_use]
 pub fn spots(widths: &[Width], left: f32, backward: bool) -> Vec<f32> {
     let mut spots = Vec::with_capacity(widths.len());
@@ -159,8 +145,6 @@ pub struct Start {
 ///
 /// # 契約
 /// - 後: まとまりごとの位置 @test(runs_are_summed_one_by_one) @test(sake::guests dwgdidraw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 幅はどの値でも (足すだけ)
 #[must_use]
 pub fn stepped(steps: &[Step], Start { origin, left }: Start) -> Vec<f32> {
     let (mut before, mut within) = (0.0_f32, 0.0_f32);
@@ -180,8 +164,6 @@ pub fn stepped(steps: &[Step], Start { origin, left }: Start) -> Vec<f32> {
 ///
 /// # 契約
 /// - 後: 改行・タブ・折り返せるハイフン・幅の無い空白なら真 @test(bare_characters_are_blank) @test(sake::guests dwlines::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (比べるだけ)
 #[must_use]
 pub const fn is_bare(point: u32) -> bool {
     matches!(point, 0x09..=0x0D | 0x85 | 0xAD | 0x200B | 0x2028 | 0x2029)
@@ -197,8 +179,6 @@ const fn is_control(point: u32) -> bool {
 ///
 /// # 契約
 /// - 後: 長さは `points` と同じ @test(neutrals_do_not_reach_across_controls) @test(controls_start_the_scripts_again)
-///
-/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 #[must_use]
 pub fn settled_scripts(points: &[u32]) -> Vec<Option<Script>> {
     let mut scripts = Vec::with_capacity(points.len());
@@ -250,8 +230,6 @@ fn scaled(metrics: &Metrics, units: u16, size: f32) -> f32 {
 ///
 /// # 契約
 /// - 後: 設計の寸法に比例した値 @test(the_rules_follow_the_size) @test(the_rules_grow_with_the_size)
-///
-/// 篩型で絞らない: 寸法はどの値でも (計算するだけ)
 #[must_use]
 pub fn underline(metrics: &Metrics, size: f32) -> (Rule, f32) {
     let [_, _, _, _, tall, _, place, thick, _, _] = *metrics;
@@ -262,8 +240,6 @@ pub fn underline(metrics: &Metrics, size: f32) -> (Rule, f32) {
 ///
 /// # 契約
 /// - 後: 設計の寸法に比例した値 @test(the_rules_follow_the_size) @test(the_rules_grow_with_the_size)
-///
-/// 篩型で絞らない: 寸法はどの値でも (計算するだけ)
 #[must_use]
 pub fn strikethrough(metrics: &Metrics, size: f32) -> Rule {
     let [_, _, _, _, _, _, _, _, place, thick] = *metrics;
@@ -285,8 +261,6 @@ pub struct Part {
 ///
 /// # 契約
 /// - 後: 太さと位置はそれぞれの部分の最小と最大の間 @test(the_joined_rule_stays_between_its_parts)
-///
-/// 篩型で絞らない: 寸法はどの値でも (計算するだけ)
 #[must_use]
 pub fn averaged(parts: &[Part]) -> (Rule, f32) {
     let (mut width, mut thickness, mut offset, mut tallest) = (0.0, 0.0, 0.0, 0.0_f32);
@@ -330,8 +304,6 @@ pub struct Run {
 /// # 契約
 /// - 拒む: 番号が 16 ビットに収まらなければ `None`
 /// - 後: まとまりの幅と送り幅の和の差は初めのグリフの送りに足し、初めのグリフは `shift`、他はその差を引いたずれ @test(the_advances_of_a_cell_sum_to_its_width)
-///
-/// 篩型で絞らない: まとまりはどの並びでも (順に足すだけ)
 #[must_use]
 pub fn glyph_run(cells: &[Cell<'_>], bare: bool) -> Option<Run> {
     let mut run = Run::default();

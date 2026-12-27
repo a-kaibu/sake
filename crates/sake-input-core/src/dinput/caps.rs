@@ -16,8 +16,6 @@ const FLAGS: u32 = 5;
 /// # 契約
 /// - 拒む: [`FULL`] と [`SHORT`] の他の大きさは `None`
 /// - 後: 語の数は `size / 4 - 1` @test(every_caps_fills_its_size)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[must_use]
 pub const fn words(kind: Kind, classic: bool, size: u32) -> Option<[u32; 10]> {
     if size != FULL && size != SHORT {
@@ -35,8 +33,6 @@ pub const fn words(kind: Kind, classic: bool, size: u32) -> Option<[u32; 10]> {
 ///
 /// # 契約
 /// - 後: キーボードは 0x413 (dinput.dll は 0x403)、マウスは 0x112 (0x102) @test(sake::guests dinputobjects::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 列挙だけ
 #[must_use]
 pub(super) const fn device_type(kind: Kind, classic: bool) -> u32 {
     match (kind, classic) {
@@ -51,8 +47,6 @@ pub(super) const fn device_type(kind: Kind, classic: bool) -> u32 {
 ///
 /// # 契約
 /// - 後: `size / 4 - 1` @test(every_caps_fills_its_size)
-///
-/// 篩型で絞らない: 大きさはどの値でも (割るだけ)
 #[must_use]
 pub const fn count(size: u32) -> usize {
     if size == FULL { 10 } else { 5 }

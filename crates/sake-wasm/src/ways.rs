@@ -116,8 +116,6 @@ pub(crate) fn inside<M: Isa>(blocks: &[Block<M>], from: usize, target: M::Word) 
 ///
 /// # 契約
 /// - 後: 領域の中のどの道でも、要るビットを入口の局所変数が持つ組: フラグを書かないブロックは次のブロックの要るビットも要り、書くブロックは次が状態フラグを読むなら値そのものを作る @test(joined_programs_match_the_reference) @test(guarded_call_continuations_keep_actual_stack_faults_flags_and_budget)
-///
-/// 篩型で絞らない: ビットの集まりはどの値でも (増えるだけなので止まる)
 pub(crate) fn flags_through<M: Isa, N: Fn(&Block<M>, bool) -> u32, G: Fn(&Block<M>) -> Option<usize>>(blocks: &[Block<M>], ways: &[Way<M::Word>], status: u32, need: N, guarded: G) -> Vec<(u32, bool)> {
     let mut through: Vec<(u32, bool)> = blocks.iter().map(|block| (need(block, false), false)).collect();
     loop {
@@ -156,8 +154,6 @@ pub(crate) fn open<S: Stack>(stack: &mut S, blocks: usize) {
 /// # 契約
 /// - 前: `level` は開いている構造の数以下 @caller
 /// - 後: 今の深さから `level` への相対の番号
-///
-/// 篩型で絞らない: 深さは書いた命令で決まる
 pub(crate) fn label<S: Stack>(stack: &S, level: u32) -> u32 {
     stack.depth().saturating_sub(level)
 }
@@ -243,9 +239,6 @@ fn constant<W: Word>(word: W) -> Instruction<'static> {
 /// # 契約
 /// - 前: ブロックの後の状態は局所変数にあり、`branches` は同じブロックと `way` の [`Branches::of`] @caller
 /// - 後: 行き先が領域の中のブロックならそこへの br、確かめた継続先と同じ番地ならそこへ、他は次の番地を `exit.next` に置いて外への br を足す @test(joined_programs_match_the_reference) @test(guarded_call_continuations_keep_actual_stack_faults_flags_and_budget)
-/// - 変える: stack
-///
-/// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
 pub(crate) fn go<W: Word, S: Stack>(stack: &mut S, way: Way<W>, branches: Branches, exit: Exit<W>) {
     let to = |stack: &mut S, target: W, level: Option<u32>| {
         let level = level.absent_with(Absent::Omitted, || {

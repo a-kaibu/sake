@@ -64,8 +64,6 @@ impl Stage {
     /// # 契約
     /// - 拒む: 0〜7 でなければ `None`
     /// - 後: d3d12.h の番号の段 @test(sake::guests d3d12root::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの渡す番号はどの値でも
     pub(super) const fn of(number: u32) -> Option<Stage> {
         Some(match number {
             0 => Stage::All,
@@ -84,8 +82,6 @@ impl Stage {
     ///
     /// # 契約
     /// - 後: D3D12_SHADER_VISIBILITY_ の後の名前 @test(sake::guests d3d12root::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 列挙子を写すだけ
     pub(super) const fn name(self) -> &'static str {
         match self {
             Stage::All => "ALL",
@@ -230,8 +226,6 @@ impl Warning {
     ///
     /// # 契約
     /// - 後: Windows の文 @test(sake::guests d3d12root::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 列挙子を写すだけ
     #[must_use]
     pub const fn text(self) -> &'static str {
         match self {
@@ -259,8 +253,6 @@ impl Verified {
     /// # 契約
     /// - 拒む: 知らせることが無ければ `None`
     /// - 後: 検査が残した知らせ @test(sake::guests d3d12root::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 欄を写すだけ
     #[must_use]
     pub const fn warning(&self) -> Option<Warning> {
         self.warning
@@ -272,8 +264,6 @@ impl Verified {
 /// # 契約
 /// - 拒む: 根の旗、パラメーター、サンプラーの順の初めの誤り
 /// - 後: 検査を通った記述と、語の数が 0 の定数の知らせ @test(sake::guests d3d12root::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 記述はどの値でも (拒むのが仕事)
 pub fn verify(root: Root<Asked>) -> Result<Verified, Fault> {
     let local = root_flags(root.flags)?;
     let mut bound = Vec::new();
@@ -301,8 +291,6 @@ pub fn verify(root: Root<Asked>) -> Result<Verified, Fault> {
 /// # 契約
 /// - 拒む: 知らない旗。局所の署名の旗と他の旗
 /// - 後: 局所の署名か @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_root_flags_follow_the_masks)
-///
-/// 篩型で絞らない: 旗はどの値でも
 pub(super) const fn root_flags(flags: u32) -> Result<bool, Fault> {
     if flags & ROOT_FLAGS_REFUSED != 0 {
         return Err(Fault::RootFlags(flags));
@@ -318,8 +306,6 @@ pub(super) const fn root_flags(flags: u32) -> Result<bool, Fault> {
 /// # 契約
 /// - 拒む: 7 (MESH) より大きい段。局所の署名の ALL でない段
 /// - 後: 番号の段 @test(sake::guests d3d12root::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 段はどの値でも
 const fn visible(visibility: u32, local: bool, place: Place) -> Result<Stage, Fault> {
     match Stage::of(visibility) {
         None => Err(Fault::Visibility(visibility, place)),
@@ -334,10 +320,7 @@ const fn visible(visibility: u32, local: bool, place: Place) -> Result<Stage, Fa
 /// # 契約
 /// - 拒む: 旗の誤り、表の誤り、登録の重なり
 /// - 後: 結びつける登録を `bound` に足した。語の数が 0 の定数は知らせ @test(sake::guests d3d12root::the_default_host_matches_windows)
-/// - 変える: bound
 /// - 失敗: 変えうる bound — 表の途中の範囲まで足している
-///
-/// 篩型で絞らない: 欄はどの値でも (拒むのが仕事)
 #[flux_rs::spec(fn(&Body, Stage, u32, &mut Vec<Binding>) -> Result<Option<Warning>, Fault>)]
 fn parameter_binds(body: &Body, stage: Stage, number: u32, bound: &mut Vec<Binding>) -> Result<Option<Warning>, Fault> {
     match body {
@@ -369,8 +352,6 @@ fn parameter_binds(body: &Body, stage: Stage, number: u32, bound: &mut Vec<Bindi
 /// # 契約
 /// - 拒む: DATA_* の他の旗。二つ以上の DATA_*
 /// - 後: 旗は 0 か DATA_* の一つ @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_descriptor_flags_take_one_data_flag)
-///
-/// 篩型で絞らない: 旗はどの値でも
 pub(super) const fn descriptor_flags(flags: u32) -> Result<(), Fault> {
     if flags & !DATA != 0 {
         return Err(Fault::DescriptorFlags(flags));
@@ -386,8 +367,6 @@ pub(super) const fn descriptor_flags(flags: u32) -> Result<(), Fault> {
 /// # 契約
 /// - 拒む: 知らない旗、DESCRIPTORS_* の二つ。サンプラーの範囲は DATA_* と境の検査の旗。他の範囲は二つ以上の DATA_* と、DESCRIPTORS_VOLATILE に DATA_STATIC を足した旗
 /// - 後: サンプラーの範囲の旗は 0 か DESCRIPTORS_VOLATILE @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_range_flags_follow_the_kind)
-///
-/// 篩型で絞らない: 旗と種類はどの値でも
 pub(super) const fn range_flags(kind: u32, flags: u32) -> Result<(), Fault> {
     if flags & !(DESCRIPTORS_VOLATILE | DATA | BOUNDS_CHECKS) != 0 {
         return Err(Fault::RangeFlags(flags));
@@ -418,8 +397,6 @@ pub(super) const fn range_flags(kind: u32, flags: u32) -> Result<(), Fault> {
 /// # 契約
 /// - 拒む: SRV・UAV・CBV・SAMPLER (0〜3) でなければ `None`
 /// - 後: 種類の族 @test(sake::guests d3d12root::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類はどの値でも
 const fn range_class(kind: u32) -> Option<Class> {
     match kind {
         0 => Some(Class::Srv),
@@ -444,8 +421,6 @@ pub(super) enum Next {
 /// # 契約
 /// - 拒む: 範囲の順に、知らない種類、サンプラーと他の混ざり、0 個、数の無い範囲の後に続ける範囲、登録と位置の溢れ
 /// - 後: どの範囲の登録も 32 ビットに収まる @test(sake::guests d3d12root::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 欄はどの値でも (拒むのが仕事)
 fn table(ranges: &[Range], parameter: u32) -> Result<(), Fault> {
     let (mut samplers, mut others) = (false, false);
     let mut next = Next::At(0);
@@ -469,8 +444,6 @@ fn table(ranges: &[Range], parameter: u32) -> Result<(), Fault> {
 /// # 契約
 /// - 拒む: 0 個、数の無い範囲の後に続ける範囲、数のある範囲の登録か位置の溢れ
 /// - 後: 数のある範囲は自分の位置に数を足した次。数の無い範囲の後は続けられない @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_ranges_stay_in_the_registers)
-///
-/// 篩型で絞らない: 欄はどの値でも (拒むのが仕事)
 pub(super) fn placed(range: &Range, next: Next, place: Place) -> Result<Next, Fault> {
     if range.count == 0 {
         return Err(Fault::NoDescriptors(place));
@@ -498,8 +471,6 @@ pub(super) fn placed(range: &Range, next: Next, place: Place) -> Result<Next, Fa
 /// # 契約
 /// - 拒む: フィルター、番地の付け方 (U・V・W)、MipLODBias、MaxAnisotropy、比べ方、MinLOD、MaxLOD、旗の順の初めの誤り
 /// - 後: 旗が 0 なら枠の色はどの値でもよい @test(sake::guests d3d12root::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 欄はどの値でも (拒むのが仕事)
 fn sampler_fields(sampler: &Sampler) -> Result<(), Fault> {
     if !filter_known(sampler.filter) {
         return Err(Fault::Filter);
@@ -533,8 +504,6 @@ fn sampler_fields(sampler: &Sampler) -> Result<(), Fault> {
 /// # 契約
 /// - 拒む: 旗があれば、知らない旗、知らない枠の色、整数の枠の色の旗と小数の色。正規化しない座標なら、フィルター、LOD、番地の付け方の順の初めの誤り
 /// - 後: 旗が 0 なら何も見ない @test(sake::guests d3d12root::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 欄はどの値でも (拒むのが仕事)
 fn sampler_flags(sampler: &Sampler) -> Result<(), Fault> {
     let flags = sampler.flags;
     if flags == 0 {
@@ -573,8 +542,6 @@ fn sampler_flags(sampler: &Sampler) -> Result<(), Fault> {
 ///
 /// # 契約
 /// - 後: 縮小・拡大・ミップの点と線形の八つか ANISOTROPIC に、還元の種類を足した 36 の値なら真 @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_filters_are_the_thirty_six)
-///
-/// 篩型で絞らない: フィルターはどの値でも
 pub(super) const fn filter_known(filter: u32) -> bool {
     let base = filter & !FILTER_REDUCTION;
     base & !FILTER_LINEAR == 0 || base == FILTER_ANISOTROPIC
@@ -584,8 +551,6 @@ pub(super) const fn filter_known(filter: u32) -> bool {
 ///
 /// # 契約
 /// - 後: 0・0x14 と、それに最小・最大の還元を足した六つなら真 @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_filters_are_the_thirty_six)
-///
-/// 篩型で絞らない: フィルターはどの値でも
 pub(super) const fn filter_unnormalized(filter: u32) -> bool {
     matches!(filter & !FILTER_REDUCTION, 0 | FILTER_MIN_MAG) && filter & FILTER_REDUCTION != FILTER_COMPARISON
 }
@@ -604,10 +569,6 @@ pub(super) enum Turn {
 /// # 契約
 /// - 拒む: 前の登録とぶつかれば [`Fault::Overlap`]。ぶつかる相手がいくつもあれば、段の順 ([`meets`]) で初め、同じ段では小さい登録の方
 /// - 後: `bound` のどの二つもぶつからないまま `new` を足した @test(sake::guests d3d12root::the_default_host_matches_windows)
-/// - 変える: bound
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 登録はどの値でも (拒むのが仕事)
 #[flux_rs::spec(fn(&mut Vec<Binding>, Binding) -> Result<(), Fault>)]
 fn bind(bound: &mut Vec<Binding>, new: Binding) -> Result<(), Fault> {
     let mut hit: Option<(Turn, Binding)> = None;
@@ -633,8 +594,6 @@ fn bind(bound: &mut Vec<Binding>, new: Binding) -> Result<(), Fault> {
 /// # 契約
 /// - 拒む: 族か空間が違う、区間が離れている、どちらも ALL でない違う段なら `None`
 /// - 後: 新しい方が ALL なら ALL から段の番号の順。他は自分の段、ALL の順 @test(sake::guests d3d12root::the_default_host_matches_windows) @kani(d3d12_overlap_is_symmetric)
-///
-/// 篩型で絞らない: 登録はどの値でも
 pub(super) fn meets(new: &Binding, old: &Binding) -> Option<Turn> {
     if new.class != old.class || new.space != old.space || new.first > old.last || old.first > new.last {
         return None;
