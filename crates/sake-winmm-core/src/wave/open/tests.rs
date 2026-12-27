@@ -26,12 +26,11 @@ fn run(call: Call) -> Result<u32, (Route, Notify)> {
     loop {
         match step {
             Step::Done(Answer { value, .. }) => return Ok(value),
-            Step::Ask(Asked::Install(install), Waiting::Installed) => return Err((install.route, install.notify)),
             Step::Ask(ask, next) => {
                 let told = match ask {
                     Asked::Window(_) => Told::Window(call.window),
                     Asked::Format(_) => Told::Format(call.format),
-                    Asked::Install(_) => unreachable!("開く頼みの続きは Installed"),
+                    Asked::Install(install) => return Err((install.route, install.notify)),
                 };
                 step = WaveOutOpen::resume(state, next, told).expect("resume");
             }
@@ -43,7 +42,7 @@ fn run(call: Call) -> Result<u32, (Route, Notify)> {
 fn expected(call: Call) -> Result<u32, (Route, Notify)> {
     let kind = (call.flags >> 16) & 7;
     let notify = match (kind, call.callback) {
-        (1, 0) | (3, 0) | (0 | 4 | 6 | 7, _) => Notify::Nothing,
+        (1 | 3, 0) | (0 | 4 | 6 | 7, _) => Notify::Nothing,
         (1, hwnd) => Notify::Window(sake_winapi::args::Hwnd(hwnd)),
         (2, thread) => Notify::Thread(thread),
         (3, proc_addr) => Notify::Function { proc_addr, instance: 7 },
