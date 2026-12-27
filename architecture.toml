@@ -500,8 +500,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 17
-unproven = 47
 
 [component.sake-geom]
 about = "長方形・点・大きさ・範囲の型。並べた数の意味を、呼ぶ側が名前で書く"
