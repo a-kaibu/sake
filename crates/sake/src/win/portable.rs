@@ -225,26 +225,7 @@ impl Portable for Hcrypt {
     }
 }
 
-/// HANDLE の並びを指す引数。要素の大きさは番地の幅で違う。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct HandlesIn {
-    at: Va,
-    width: Word,
-}
-
 impl HandlesIn {
-    /// 4 バイトの要素の並び。
-    #[must_use]
-    pub const fn narrow(at: Va) -> Self {
-        Self { at, width: Word::Narrow }
-    }
-
-    /// 並びの番地。
-    #[must_use]
-    pub const fn at(self) -> Va {
-        self.at
-    }
-
     /// 一つの要素のバイト数。
     #[must_use]
     pub const fn stride(self) -> usize {
@@ -261,20 +242,6 @@ impl HandlesIn {
             Word::Narrow => Some(bytes.as_chunks().0.iter().copied().map(u32::from_le_bytes).collect()),
             Word::Wide => bytes.as_chunks().0.iter().map(|element| narrow_word(Kind::Handle, u64::from_le_bytes(*element)).ok()).collect(),
         }
-    }
-}
-
-impl FromArg for HandlesIn {
-    fn from_arg(word: u32) -> Self {
-        Self::narrow(Va::new(word))
-    }
-}
-
-impl Portable for HandlesIn {
-    const CLASS: Class = Class::Full;
-
-    fn from_slot(slot: u64, width: Word) -> Result<Self, Lost> {
-        Class::Address.word(slot).map(|at| Self { at: Va::new(at), width })
     }
 }
 
@@ -456,50 +423,64 @@ out_types! {
     WordOut: Unsigned,
 }
 
-/// SECURITY_ATTRIBUTES を指す引数。構造体の形は番地の幅で違う (記述子の欄が 4 バイトか 8 バイト) ので、欄の場所はこの型が持つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SecurityIn {
-    at: Va,
-    width: Word,
+/// 指す先の形が番地の幅で違う引数の型を作る。番地と幅を持ち、32 ビットの呼び出しは `narrow` で作る。
+macro_rules! width_shaped {
+    ($($(#[$doc:meta])* $name:ident),+ $(,)?) => {$(
+        $(#[$doc])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub struct $name {
+            at: Va,
+            width: Word,
+        }
+
+        impl $name {
+            /// 32 ビットの形のもの。
+            #[must_use]
+            pub const fn narrow(at: Va) -> Self {
+                Self { at, width: Word::Narrow }
+            }
+
+            /// 指す先の番地。
+            #[must_use]
+            pub const fn at(self) -> Va {
+                self.at
+            }
+        }
+
+        impl FromArg for $name {
+            fn from_arg(word: u32) -> Self {
+                Self::narrow(Va::new(word))
+            }
+        }
+
+        impl Portable for $name {
+            const CLASS: Class = Class::Full;
+
+            fn from_slot(slot: u64, width: Word) -> Result<Self, Lost> {
+                Class::Address.word(slot).map(|at| Self { at: Va::new(at), width })
+            }
+        }
+    )+};
+}
+
+width_shaped! {
+    /// SECURITY_ATTRIBUTES を指す引数。構造体の形は番地の幅で違う (記述子の欄が 4 バイトか 8 バイト) ので、欄の場所はこの型が持つ。
+    SecurityIn,
+    /// HANDLE の並びを指す引数。要素の大きさは番地の幅で違う。
+    HandlesIn,
 }
 
 impl SecurityIn {
-    /// 32 ビットの形の構造体。
-    #[must_use]
-    pub const fn narrow(at: Va) -> Self {
-        Self { at, width: Word::Narrow }
-    }
-
     /// NULL か。
     #[must_use]
     pub const fn is_null(self) -> bool {
         self.at.get() == 0
     }
 
-    /// 構造体の番地。
-    #[must_use]
-    pub const fn at(self) -> Va {
-        self.at
-    }
-
     /// プログラムの番地の幅。
     #[must_use]
     pub const fn width(self) -> Word {
         self.width
-    }
-}
-
-impl FromArg for SecurityIn {
-    fn from_arg(word: u32) -> Self {
-        Self::narrow(Va::new(word))
-    }
-}
-
-impl Portable for SecurityIn {
-    const CLASS: Class = Class::Full;
-
-    fn from_slot(slot: u64, width: Word) -> Result<Self, Lost> {
-        Class::Address.word(slot).map(|at| Self { at: Va::new(at), width })
     }
 }
 
