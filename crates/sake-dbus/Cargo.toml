@@ -7,6 +7,10 @@ rust-version.workspace = true
 repository.workspace = true
 description = "D-Bus の伝文の並び (型の署名・値・見出し) を読み書きする"
 
+[dependencies]
+sake-num.workspace = true
+sake-ordered.workspace = true
+
 [dev-dependencies]
 proptest.workspace = true
 
