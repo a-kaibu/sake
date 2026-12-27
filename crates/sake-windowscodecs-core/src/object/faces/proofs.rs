@@ -1,9 +1,8 @@
 //! 面と IID の対応の性質。Windows 実機との照合は guest/wicfactory.c と guest/wicwrap.c。
 
-use super::{Face, IID_BITMAP, IID_CLIPPER, IID_COMPONENTS, IID_CODEC_INFO, IID_COMPONENT_INFO, IID_CONVERTER, IID_DECODER, IID_FACTORY, IID_FACTORY2, IID_FORMAT_INFO, IID_FORMAT_INFO2, IID_FRAME, IID_LOCK, IID_PALETTE, IID_READER, IID_SCALER, IID_SOURCE, IID_STRINGS, IID_TURNER, Object, wanted};
-use sake::win::ole32::com::IID_IUNKNOWN;
-use crate::scaler::State;
-use crate::transform::Turning;
+use super::*;
+use crate::scaling::State;
+use crate::turning::Turning;
 
 /// 作ったときの面と、その IID。
 const MAIN: [(Face, [u8; 16]); 12] = [

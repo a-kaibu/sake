@@ -11,3 +11,13 @@ fn user_timer_fires_again() {
     assert!(next > looked && next - looked <= period.get());
     assert_eq!((next - due) % period.get(), 0);
 }
+
+/// SetTimer の返す値は、ウィンドウのタイマの番号 0 のときだけ 1 になる。任意の番号。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_timer_reply() {
+    use super::calls::timer_reply;
+    let (hwnd, id): (u32, u64) = (kani::any(), kani::any());
+    let got = timer_reply(sake_winapi::args::Hwnd(hwnd), id);
+    assert_eq!(got, if hwnd != 0 && id == 0 { 1 } else { id });
+}

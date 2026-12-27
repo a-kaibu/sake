@@ -78,7 +78,7 @@ struct Place {
 ///
 /// # 契約
 /// - 拒む: 整数でないか負の大きさや、整数でない位置と元の範囲や、大きさの無い元の範囲なら `ImageShape`、大きさの無い指定で、絵か描く先の解像度が画面と違うか、ファイルの絵を変換して描くなら `ImageDpi`、描く先が [`canvas_of`] の拒む DC かウィンドウなら `PaintedDevice`、
-///   光の強さで混ぜるなら `DrawnGamma`、回転や傾きや反転の変換で元の範囲や色の変え方を指定するか、長さの単位で画素が 1 でなければ `TransformedDrawing`、双三次や高品質の拡大縮小なら `ImageSampling`、
+///   光の強さで混ぜるなら `DrawnGamma`、回転や傾きや反転の変換で色の変え方を指定するか、恒等でない時に裏返しや回転へ元の範囲を指定するか、長さの単位で画素が 1 でなければ `TransformedDrawing`、双三次や高品質の拡大縮小なら `ImageSampling`、
 ///   灰色など描けない色の絵か、色の変え方を指定した番号・555・48・64 ビットの絵か、描く先と同じ絵なら `ImageSource`
 /// - 後: 描く先か絵が NULL なら InvalidParameter、絵を貸し出していれば ObjectBusy。大きさが 0 なら何も描かず Ok @test(sake::guests gdipdi::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, u32), Place) -> Result<Reply, End>)]
@@ -101,14 +101,16 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
     let real = [x, y, width, height];
     let measured = |target: Aim| target.boxed().is_some() || held.placing().is_identity() && adjust.is_none();
     let Some(target) = Aim::of(real).filter(|target| measured(*target)) else { return Err(unsupported(api, GdiplusCase::ImageShape)) };
-    let (origin, extent) = match part {
+    // 元の範囲の幅や高さが負なら、その向きに裏返して描く。
+    let taken = match part {
         Some(part) => {
-            let Some([left, top, width, height]) = whole_rect(part) else { return Err(unsupported(api, GdiplusCase::ImageShape)) };
-            let (Ok(width @ 1..), Ok(height @ 1..)) = (u32::try_from(width), u32::try_from(height)) else { return Err(unsupported(api, GdiplusCase::ImageShape)) };
-            ([left, top], [width, height])
+            let Some([x, y, width @ (..=-1 | 1..), height @ (..=-1 | 1..)]) = whole_rect(part) else { return Err(unsupported(api, GdiplusCase::ImageShape)) };
+            Boxed { x, y, width, height }
         }
-        None => ([0, 0], [plane.width, plane.height]),
+        None => Boxed { x: 0, y: 0, width: plane.width.cast_signed(), height: plane.height.cast_signed() },
     };
+    let (origin, extent) = ([taken.x, taken.y], [taken.width.unsigned_abs(), taken.height.unsigned_abs()]);
+    let backward = taken.width < 0 || taken.height < 0;
     if target.boxed().is_some_and(|boxed| boxed.width == 0 || boxed.height == 0) {
         return Ok(Status::Ok.reply());
     }
@@ -136,7 +138,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
     if !held.page.dots().equals(Real::ONE) {
         return Err(unsupported(api, GdiplusCase::TransformedDrawing));
     }
-    let straight = target.straight(&held.placing());
+    let straight = target.straight(&held.placing()).filter(|_| !backward);
     let spans = match straight {
         Some([along, upright]) => {
             let across = Span::new(along, Taken { origin: origin[0], length: extent[0] });
@@ -144,13 +146,13 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
             let (Some(across), Some(down)) = (across, down) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
             Some((across, down))
         }
-        // 回転や傾きや反転は、元の範囲の指定と色の変え方の無いものだけを描く。
-        None if part.is_none() && adjust.is_none() => None,
+        // 回転や傾きや反転は、色の変え方の無いものだけを描く。元の範囲の指定は、恒等の変換の裏返しで測った。
+        None if adjust.is_none() && (part.is_none() || held.placing().is_identity()) => None,
         None => return Err(unsupported(api, GdiplusCase::TransformedDrawing)),
     };
     // 双三次と高品質の補間は、変換後の位置と大きさが整数で、色の行列とキーの無い形を測った。
     let device = straight.and_then(onto_pixels);
-    let whole = origin == [0, 0] && extent == [plane.width, plane.height];
+    let whole = !backward && origin == [0, 0] && extent == [plane.width, plane.height];
     // 変換があるときは、絵の全体を指定なしで描く形だけを測った。
     let plain = device.is_some() && (held.placing().is_identity() || whole && adjust.is_none()) && adjust.is_none_or(|adjust| adjust.only_wraps());
     let wrap = adjust.and_then(|adjust| adjust.wrap());
@@ -181,7 +183,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         (Laying::Straight { across, down }, reach([left, top, wide, tall].map(Real::from_int), ROUGH, canvas.size))
     } else {
         let source = Size { width: plane.width, height: plane.height };
-        let Some(tilted) = target.boxed().and_then(|dest| Tilted::new(&held.placing(), Setting { dest, source })) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
+        let Some(tilted) = target.boxed().and_then(|dest| Tilted::new(&held.placing(), Setting { dest, source, taken })) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
         let area = tilted.reach(canvas.size);
         (Laying::Tilted { tilted: Box::new(tilted), width: canvas.size.width }, area)
     };

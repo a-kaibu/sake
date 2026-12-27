@@ -612,7 +612,6 @@ sake_core::cases! {
         VisibleWindow = "見えるウィンドウ",
         WideClass = "W で登録したクラス",
         WideClassName = "関数と文字種の違うクラスの GetClassNameA・GetClassNameW",
-        WideParentOrOwner = "親か持ち主のある CreateWindowExW",
         WindowExtraOver1024 = "1024 バイトを超えるウィンドウの追加のバイト",
         WindowPosRewritten = "手続きが書き換えた WINDOWPOS",
         WindowPosSizeOtherStyle = "大きさの変わりうる、WS_POPUP と WS_CHILD の両方を持つウィンドウの WM_WINDOWPOSCHANGING の既定の処理",

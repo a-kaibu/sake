@@ -1,135 +1,93 @@
-//! 書体の家族と一覧 (IDWriteFontFamily・IDWriteFontList とその後の版) の方法。
+//! 書体の家族と一覧と、オブジェクトを渡す頼みの運び方。
 
-use sake::win::portable::WordOut;
-use super::api::{answered, made};
-use super::cases::DwriteCase;
-use super::collection::{E_FAIL, at, font_made};
-use super::fonts::{Look, texts};
-use super::held::{family_at, kind_at, referenced};
-use super::matching::{Shape, first_match, ranked};
-use super::object::{Home, Kind};
-use super::fonts::FamilyRow;
-use super::text::measured;
-use super::Dwrite;
+use core::fmt::Debug;
+
 use sake::end::End;
-use sake::win::Reply;
-use sake::win::api::unsupported;
-use sake::win::args::{ComObject, EnumNumber, Index};
 use sake::win::ctx::Ctx;
+use sake::win::state;
+use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
+use sake_dwrite_core::giving::{Givers, Home, Table, Wanted};
+use sake_save::Save;
 
-/// 家族か一覧 `this` の置き場所と書体の並び。
-///
-/// # 契約
-/// - 拒む: 家族でも一覧でもないポインタなら `End`
-/// - 後: 家族なら自分と表の全ての書体、一覧なら作った家族と一覧の書体 @test(sake::guests dwobj::the_default_host_matches_windows)
-fn listed(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<(Home, Vec<Look>), End> {
-    if let Kind::List { home, fonts } = kind_at(ctx, api, this)? {
-        return Ok((*home, fonts.clone()));
+use super::Dwrite;
+use super::api::created;
+use super::collection::{family_made, machine};
+use super::fonts::{FaceKey, FamilyRow, Look};
+use super::held::{dropped, referenced};
+use super::object::{Face, Kind};
+use sake::win::args::ComObject;
+
+/// 参照の失敗に書く名前。
+const API: &str = "IDWriteFontCollection";
+
+impl Table for Dwrite {
+    fn family(&self, this: ComObject) -> Option<(&'static FamilyRow, Home)> {
+        match self.objects.kind_ref(this.0)? {
+            Kind::Family { collection, row } => Some((row, Home { collection: *collection, family: this.0 })),
+            Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Params(_) | Kind::Substitution | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
+        }
     }
-    let (row, home) = family_at(ctx, api, this)?;
-    Ok((home, row.fonts.iter().map(|row| Look { row, added: 0 }).collect()))
+
+    fn listed(&self, this: ComObject) -> Option<(Home, Vec<Look>)> {
+        if let Some(Kind::List { home, fonts }) = self.objects.kind_ref(this.0) {
+            return Some((*home, fonts.clone()));
+        }
+        let (row, home) = Table::family(self, this)?;
+        Some((home, row.fonts.iter().map(|row| Look { row, added: 0 }).collect()))
+    }
+
+    fn font_in(&self, this: ComObject) -> Option<(Look, Home)> {
+        match self.objects.kind_ref(this.0)? {
+            Kind::Font { home, look } => Some((*look, *home)),
+            Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Params(_) | Kind::Substitution | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
+        }
+    }
+
+    fn face_key(&self, face: u32) -> Option<FaceKey> {
+        match self.objects.kind_ref(face)? {
+            Kind::FontFace { face, .. } => Some(face.look.key()),
+            Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Params(_) | Kind::Substitution | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
+        }
+    }
 }
 
-/// IDWriteFontList::GetFontCollection。
-///
-/// # 契約
-/// - 拒む: 家族でも一覧でもないポインタなら `End`。書けない出力先なら access violation
-/// - 後: 持っている集まりの参照を一つ増やして、そのポインタを書いて S_OK @test(sake::guests dwobj::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, WordOut)) -> Result<Reply, End>)]
-pub(super) fn get_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, WordOut)) -> Result<Reply, End> {
-    const API: &str = "IDWriteFontList::GetFontCollection";
-    let (home, _) = listed(ctx, API, this.0)?;
-    if let Err(reply) = ctx.write_or_raise(out.at(), &out.encoded(0))? {
-        return Ok(reply);
-    }
+/// 方法に貸すオブジェクトの表と呼び出し元のメモリと機械の書体。
+pub(super) fn givers<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>) -> Givers<'a> {
+    let (process, machine) = (ctx.process(), machine(ctx.core().code_page));
+    let (dwrite, _, _, env) = ctx.layers();
+    Givers { table: dwrite, guest: Guest::new(env, process), machine }
+}
+
+/// 集まりと家族の参照を一つずつ足して、`kind` の書体か一覧を作る。
+fn homed(ctx: &mut Ctx<'_, '_, Dwrite>, home: Home, kind: Kind) -> Result<u32, End> {
     referenced(ctx, API, home.collection)?;
-    answered(ctx, out, home.collection)
+    referenced(ctx, API, home.family)?;
+    created(ctx, Face::Main, kind)
 }
 
-/// IDWriteFontList::GetFontCount。
-///
-/// # 契約
-/// - 拒む: 家族でも一覧でもないポインタなら `End`
-/// - 後: 書体の数 @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn get_font_count(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
-    measured(listed(ctx, "IDWriteFontList::GetFontCount", this.0)?.1.len()).map(Reply::Return)
-}
-
-/// IDWriteFontList::GetFont。
-///
-/// # 契約
-/// - 拒む: 家族でも一覧でもないポインタなら `End`。書けない出力先なら access violation
-/// - 後: まず出力先を NULL にする。並びの中の番号なら新しい書体を書いて S_OK、外なら E_FAIL。最後のエラーは変えない @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, WordOut)) -> Result<Reply, End>)]
-pub(super) fn get_font(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out): (ComObject, Index, WordOut)) -> Result<Reply, End> {
-    const API: &str = "IDWriteFontList::GetFont";
-    let (home, fonts) = listed(ctx, API, this.0)?;
-    if let Err(reply) = ctx.write_or_raise(out.at(), &out.encoded(0))? {
-        return Ok(reply);
+impl Carry<Dwrite> for Wanted {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Dwrite>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        let address = match self {
+            Self::Held(object) => {
+                referenced(ctx, API, object)?;
+                object
+            }
+            Self::Strings(texts) => created(ctx, Face::Main, Kind::Strings(texts))?,
+            Self::Family { collection, row } => family_made(ctx, API, collection, row)?,
+            Self::Font { home, look } => homed(ctx, home, Kind::Font { home, look })?,
+            Self::List { home, fonts } => homed(ctx, home, Kind::List { home, fonts })?,
+            Self::Found { collection, row, look } => {
+                let family = family_made(ctx, API, collection, row)?;
+                let home = Home { collection, family };
+                let font = homed(ctx, home, Kind::Font { home, look })?;
+                dropped(ctx, API, family)?;
+                font
+            }
+        };
+        Ok(Carried::Now(address, keep))
     }
-    let Some(look) = at(&fonts, index.0) else { return Ok(Reply::Return(E_FAIL)) };
-    font_made(ctx, API, out, (home, *look))
-}
 
-/// IDWriteFontFamily::GetFamilyNames。
-///
-/// # 契約
-/// - 拒む: 家族でないポインタなら `End`。書けない出力先なら access violation
-/// - 後: 地域ごとの名前の新しい文字列を書いて S_OK。最後のエラーは変えない @test(sake::guests dwfonts::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, WordOut)) -> Result<Reply, End>)]
-pub(super) fn get_family_names(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, WordOut)) -> Result<Reply, End> {
-    let (row, _) = family_at(ctx, "IDWriteFontFamily::GetFamilyNames", this.0)?;
-    if let Err(reply) = ctx.write_or_raise(out.at(), &out.encoded(0))? {
-        return Ok(reply);
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        Err(state("オブジェクトを渡す頼みは後から届かない"))
     }
-    made(ctx, out, Kind::Strings(texts(row.names)))
-}
-
-/// 合う書体を選ぶ方法。家族を確かめて出力先を NULL にし、家族の表の行と持ち主と頼まれた形を `then` に渡す。
-///
-/// # 契約
-/// - 拒む: 家族でないポインタなら `End`
-/// - 後: 出力先が NULL になってから `then` の答え。書けなければ access violation の答え @test(sake::guests dwmatch::the_default_host_matches_windows)
-fn matching(
-    ctx: &mut Ctx<'_, '_, Dwrite>,
-    api: &'static str,
-    (this, weight, stretch, style, out): (ComObject, EnumNumber, EnumNumber, EnumNumber, WordOut),
-    then: impl FnOnce(&mut Ctx<'_, '_, Dwrite>, (&'static FamilyRow, Home, Shape)) -> Result<Reply, End>,
-) -> Result<Reply, End> {
-    let (row, home) = family_at(ctx, api, this.0)?;
-    let wanted = Shape { weight: weight.0.cast_signed(), stretch: stretch.0.cast_signed(), style: style.0.cast_signed() };
-    match ctx.write_or_raise(out.at(), &out.encoded(0))? {
-        Ok(()) => then(ctx, (row, home, wanted)),
-        Err(reply) => Ok(reply),
-    }
-}
-
-/// IDWriteFontFamily::GetFirstMatchingFont。
-///
-/// # 契約
-/// - 拒む: 家族でないポインタか、書体の無い家族なら `End`。書けない出力先なら access violation
-/// - 後: 頼まれた形に最も合う書体 ([`first_match`]) を書いて S_OK。最後のエラーは変えない @test(sake::guests dwfont::the_default_host_matches_windows) @test(sake::guests dwmatch::the_default_host_matches_windows) @test(sake::guests dwbold::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber, EnumNumber, EnumNumber, WordOut)) -> Result<Reply, End>)]
-pub(super) fn get_first_matching_font(ctx: &mut Ctx<'_, '_, Dwrite>, (this, weight, stretch, style, out): (ComObject, EnumNumber, EnumNumber, EnumNumber, WordOut)) -> Result<Reply, End> {
-    const API: &str = "IDWriteFontFamily::GetFirstMatchingFont";
-    matching(ctx, API, (this, weight, stretch, style, out), |ctx, (row, home, wanted)| {
-        let look = first_match(row, wanted).ok_or(unsupported(API, DwriteCase::EmptyFamily))?;
-        font_made(ctx, API, out, (home, look))
-    })
-}
-
-/// IDWriteFontFamily::GetMatchingFonts。
-///
-/// # 契約
-/// - 拒む: 家族でないポインタなら `End`。書けない出力先なら access violation
-/// - 後: 頼まれた形に合う順 ([`ranked`]) の書体の、新しい一覧を書いて S_OK。最後のエラーは変えない @test(sake::guests dwfont::the_default_host_matches_windows) @test(sake::guests dwmatch::the_default_host_matches_windows) @test(sake::guests dwbold::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber, EnumNumber, EnumNumber, WordOut)) -> Result<Reply, End>)]
-pub(super) fn get_matching_fonts(ctx: &mut Ctx<'_, '_, Dwrite>, (this, weight, stretch, style, out): (ComObject, EnumNumber, EnumNumber, EnumNumber, WordOut)) -> Result<Reply, End> {
-    const API: &str = "IDWriteFontFamily::GetMatchingFonts";
-    matching(ctx, API, (this, weight, stretch, style, out), |ctx, (row, home, wanted)| {
-        referenced(ctx, API, home.collection)?;
-        referenced(ctx, API, home.family)?;
-        made(ctx, out, Kind::List { home, fonts: ranked(row.real, wanted) })
-    })
 }

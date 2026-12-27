@@ -147,7 +147,11 @@ impl Latching for Kind {
             (Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Surface(_) | Kind::Texture(_) | Kind::Level(_) | Kind::Volume(_) | Kind::Vertices(_) | Kind::Indices(_), _) => return None,
         };
         let base = image.base();
-        Some(Latch { shape: image.shape, base, locked: &mut image.locked, seen: &mut image.seen })
+        let host = match &mut image.place {
+            Place::Host(pixels) => Some(pixels),
+            Place::Guest(_) | Place::Depth(_) => None,
+        };
+        Some(Latch { shape: image.shape, base, locked: &mut image.locked, seen: &mut image.seen, host })
     }
 
     fn marks(&mut self) -> Option<&mut Vec<Dirty<Area>>> {

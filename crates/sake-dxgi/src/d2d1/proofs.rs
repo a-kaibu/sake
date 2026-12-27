@@ -1,5 +1,6 @@
 //! Direct2D の行列・色の規則の証明。曲線と三角関数の値は範囲外 (guest/d2dmath.golden の全てのビットの照合)。
 
+use sake_d2d1_core::stops::Made;
 use sake_vector::color::Spaces;
 use super::brush::{Linear, Look, Stops};
 use super::brush::radial::RadialBrush;
@@ -229,7 +230,7 @@ fn d2d_device_objects_hold_their_parts() {
     let [factory, source]: [u32; 2] = kani::any();
     assert!(held(Object::Device(Device::new(factory, None))) == [factory]);
     assert!(core::mem::ManuallyDrop::new(Object::Device(Device::new(factory, None))).outside().is_none());
-    assert!(held(Object::Owned(source, Thing::Stops(Stops { stops: Vec::new(), gamma: 0, extend: 0 }))) == [source]);
+    assert!(held(Object::Owned(source, Thing::Stops(Stops { stops: Vec::new(), made: Made::Legacy { linear: false }, extend: 0 }))) == [source]);
 }
 
 /// 全ての番地: 線形グラデーションのブラシは装置と色の並びを持つ。

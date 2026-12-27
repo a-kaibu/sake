@@ -18,16 +18,8 @@ use sake::win::api::{Dll, api, unsupported};
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
-use sake::win::ole32::com::{Interface, Slot, guid};
+use sake::win::ole32::com::{Interface, Slot};
 
-/// IID_IWICComponentInfo。
-pub(super) const IID_COMPONENT_INFO: [u8; 16] = guid(0x23BC3F0A_698B_4357_886B_F24D50671334);
-/// IID_IWICPixelFormatInfo。
-pub(super) const IID_FORMAT_INFO: [u8; 16] = guid(0xE8EDA601_3D48_431A_AB44_69059BE88BBE);
-/// IID_IWICPixelFormatInfo2。
-pub(super) const IID_FORMAT_INFO2: [u8; 16] = guid(0xA9DB33A2_AF5F_43C7_B679_74F5984B5AA4);
-/// IID_IWICBitmapCodecInfo。
-pub(super) const IID_CODEC_INFO: [u8; 16] = guid(0xE87A44C4_B76E_4C47_8B09_298EB12A2714);
 
 include!(concat!(env!("OUT_DIR"), "/wic_table.rs"));
 

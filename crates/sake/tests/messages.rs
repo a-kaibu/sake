@@ -24,7 +24,7 @@ mod messages {
     use proptest::prelude::*;
     use sake::win::ticks::interrupt_at_or_after;
     use sake::win::args::Hwnd;
-    use sake_user32::{Filter, Message, MessageRange, Point, Queue, Queues, Setting, Target, TickCount, User, TIMER_MAXIMUM, TIMER_MINIMUM, WM_QUIT, WM_TIMER};
+    use sake_user32::{Filter, Key, Message, MessageRange, Point, Queue, Queues, Setting, Target, TickCount, User, TIMER_MAXIMUM, TIMER_MINIMUM, WM_QUIT, WM_TIMER};
 
     const WINDOWS: [u32; 2] = [0x0001_0002, 0x0001_0004];
 
@@ -186,7 +186,7 @@ mod messages {
                         quit = Some(code);
                     }
                     Op::SetTimer { hwnd, id, millis, proc_addr } => {
-                        let id = user.set_timer(thread, Hwnd(hwnd), id, Setting { millis, proc_addr }, now).unwrap();
+                        let id = user.timers.set(Key { thread, hwnd, id }, Setting { millis, proc_addr }, now).unwrap();
                         let period = u64::from(millis.clamp(TIMER_MINIMUM, TIMER_MAXIMUM)).saturating_mul(1_000_000);
                         let due = now.nanos().saturating_add(period);
                         match timers.iter_mut().find(|timer| timer.hwnd == hwnd && timer.id == id) {
@@ -200,7 +200,7 @@ mod messages {
                     }
                     Op::Kill { hwnd, id } => {
                         let had = timers.iter().any(|timer| timer.hwnd == hwnd && timer.id == id);
-                        prop_assert_eq!(user.kill_timer(thread, Hwnd(hwnd), id), had);
+                        prop_assert_eq!(user.timers.kill(Key { thread, hwnd, id }), had);
                         timers.retain(|timer| !(timer.hwnd == hwnd && timer.id == id));
                     }
                     Op::Advance(nanos) => now = Instant::from_nanos(now.nanos().saturating_add(nanos)),

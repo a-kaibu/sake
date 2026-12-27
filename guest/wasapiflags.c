@@ -155,6 +155,29 @@ void entry(void) {
     line("closed.padding", SLOT(WORD_OUT, client, CLIENT_GET_CURRENT_PADDING)(client, &size));
     line("closed.stop", SLOT(PLAIN, client, CLIENT_STOP)(client));
     release(client);
+    /* 断る旗の組の順と、10 秒より長い区画と 1 秒より長い周期。 */
+    {
+        static const DWORD COMBINED[] = {8, 0x20, 0x200, 0x4000, 0x10001, 0x10002, 0x410000, 0x810000, 0x400008, 0x800200,
+            0x9, 0x1001, 0x1020000, 0x8000001, 0x8000008, 0x88000001u, 0x88010000u, 0x410001, 0x10009, 0x1020001, 0xFFFFFFFFu, 0x7FFFFFFF};
+        static const long long LONG[] = {100000001, 200000000, 3000000000ll, 10000000000ll, 112000000000ll, 8949000000000ll, 0x4000000000000000ll};
+        static const long long WAITS[] = {10000001, 1000000000, 0x7FFFFFFFFFFFFFFFll, -1};
+        for (i = 0; i < sizeof COMBINED / sizeof COMBINED[0]; i++) {
+            prepare("combined", COMBINED[i], 400000, 0, NULL);
+        }
+        for (i = 0; i < sizeof LONG / sizeof LONG[0]; i++) {
+            line("length.high", (DWORD)(LONG[i] >> 32));
+            line("length.low", (DWORD)LONG[i]);
+            prepare("longer", 0, LONG[i], 0, NULL);
+        }
+        line("convert.short", 0);
+        prepare("converted", 0x80000000u, 200000000, 0, NULL);
+        prepare("converted", 0x80000000u, 8949000000000ll, 0, NULL);
+        for (i = 0; i < sizeof WAITS / sizeof WAITS[0]; i++) {
+            line("wait.high", (DWORD)(WAITS[i] >> 32));
+            prepare("longperiod", 0, 400000, WAITS[i], NULL);
+            prepare("longperiod", 0x40000, 400000, WAITS[i], NULL);
+        }
+    }
     CoTaskMemFree(mix);
     CoUninitialize();
     put("wasapiflags: end\r\n");

@@ -2,6 +2,7 @@
 //!
 //! 読み方とレコードの並びは `sake-net-core` の dns。レコードごとにプロセスのヒープのブロックを作ってつなぐ。
 
+use sake_winapi::step::refuse_fault;
 use core::marker::PhantomData;
 
 use sake_net_core::dns::{self, Charset, Extraction, LastError, Outcome, Placement};
@@ -13,7 +14,6 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
-use crate::memory::reach;
 use crate::{Dns, DnsapiCase, case};
 
 /// 引数の語の下の 16 ビット (WORD)。
@@ -68,7 +68,7 @@ impl<const WIDE: bool> Operation for Extract<WIDE> {
             return Err(case(DnsapiCase::UnreadableMessage));
         }
         let mut bytes = vec![0; usize::from(length.0)];
-        reach(state.guest.read_into(message, &mut bytes), DnsapiCase::UnreadableMessage)?;
+        refuse_fault(state.guest.read_into(message, &mut bytes), DnsapiCase::UnreadableMessage)?;
         let Some(extraction) = extraction(&bytes, WIDE, &state)? else { return Ok(Step::Done(Answer::new(dns::INVALID_PARAMETER))) };
         let mut sizes = Vec::with_capacity(extraction.records.len());
         for record in &extraction.records {
@@ -84,10 +84,10 @@ impl<const WIDE: bool> Operation for Extract<WIDE> {
         };
         for (index, (record, &at)) in records.iter().zip(&blocks).enumerate() {
             let after = blocks.get(index.saturating_add(1)).copied().absent(Absent::PastEnd, 0);
-            reach(state.guest.write(Va::new(at), &record.block(Placement { at, next: after })), DnsapiCase::UnwritableReceiver)?;
+            refuse_fault(state.guest.write(Va::new(at), &record.block(Placement { at, next: after })), DnsapiCase::UnwritableReceiver)?;
         }
         let first = blocks.first().copied().absent(Absent::PastEnd, 0);
-        reach(state.guest.write(Va::new(next.out), &first.to_le_bytes()), DnsapiCase::UnwritableReceiver)?;
+        refuse_fault(state.guest.write(Va::new(next.out), &first.to_le_bytes()), DnsapiCase::UnwritableReceiver)?;
         let error = last_error.map(|error| match error {
             LastError::EmptyText => WinError::INVALID_PARAMETER,
             LastError::NoTranslation => WinError::code::<1113>(),
@@ -118,7 +118,7 @@ fn release_list(state: &mut Dns<'_>, at: u32, left: u32) -> Result<Step<Release,
     }
     let Some(left) = left.checked_sub(1) else { return Err(case(DnsapiCase::UnknownBlock)) };
     let mut next = [0; 4];
-    reach(state.guest.read_into(Va::new(at), &mut next), DnsapiCase::UnknownBlock)?;
+    refuse_fault(state.guest.read_into(Va::new(at), &mut next), DnsapiCase::UnknownBlock)?;
     Ok(Step::Ask(Release { block: at }, Freeing::List { next: u32::from_le_bytes(next), left }))
 }
 

@@ -5,6 +5,8 @@ mod lookups;
 pub use self::lookups::{Asked, Lookups, Shown};
 
 
+use sake_winapi::word::Word;
+
 /// 尋ねた後の最後のエラー。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Told {
@@ -118,12 +120,12 @@ impl Folder {
         }
     }
 
-    /// C: の根からの部分。
+    /// C: の根からの部分。このプロセスのビット数の Program Files と Common Files は `word` で決まる (guest/x64shpaths.golden)。
     ///
     /// # 契約
-    /// - 後: 根からの部分 @test(sake::guests folderw::the_default_host_matches_windows)
+    /// - 後: 根からの部分 @test(sake::guests folderw::the_default_host_matches_windows) @test(sake::guests x64shpaths::the_default_host_matches_windows)
     #[must_use]
-    pub const fn parts(self) -> &'static [&'static str] {
+    pub const fn parts(self, word: Word) -> &'static [&'static str] {
         match self {
             Folder::Documents => &["Users", "sake", "Documents"],
             Folder::Roaming => &["Users", "sake", "AppData", "Roaming"],
@@ -144,8 +146,16 @@ impl Folder {
             Folder::CommonDesktop => &["Users", "Public", "Desktop"],
             Folder::CommonTemplates => &["ProgramData", "Microsoft", "Windows", "Templates"],
             Folder::CommonDocuments => &["Users", "Public", "Documents"],
-            Folder::ProgramFiles | Folder::ProgramFilesX86 => &["Program Files (x86)"],
-            Folder::CommonFiles | Folder::CommonFilesX86 => &["Program Files (x86)", "Common Files"],
+            Folder::ProgramFiles => match word {
+                Word::Narrow => &["Program Files (x86)"],
+                Word::Wide => &["Program Files"],
+            },
+            Folder::CommonFiles => match word {
+                Word::Narrow => &["Program Files (x86)", "Common Files"],
+                Word::Wide => &["Program Files", "Common Files"],
+            },
+            Folder::ProgramFilesX86 => &["Program Files (x86)"],
+            Folder::CommonFilesX86 => &["Program Files (x86)", "Common Files"],
         }
     }
 
@@ -155,13 +165,13 @@ impl Folder {
     /// # 契約
     /// - 後: [`Folder::parts`] か、システムのフォルダーの名前空間の名前 @test(sake::guests shpaths::the_default_host_matches_windows)
     #[must_use]
-    pub const fn listed(self) -> &'static [&'static str] {
+    pub const fn listed(self, word: Word) -> &'static [&'static str] {
         match self {
             Folder::System => &["Windows", "System32"],
             Folder::Documents | Folder::Roaming | Folder::Local | Folder::LocalLow | Folder::Profile | Folder::ProgramData | Folder::Windows
             | Folder::SystemX86 | Folder::Fonts | Folder::StartMenu | Folder::Programs | Folder::Desktop | Folder::CommonStartMenu
             | Folder::CommonPrograms | Folder::CommonStartup | Folder::CommonDesktop | Folder::CommonTemplates | Folder::CommonDocuments
-            | Folder::ProgramFiles | Folder::ProgramFilesX86 | Folder::CommonFiles | Folder::CommonFilesX86 => self.parts(),
+            | Folder::ProgramFiles | Folder::ProgramFilesX86 | Folder::CommonFiles | Folder::CommonFilesX86 => self.parts(word),
         }
     }
 
@@ -170,9 +180,9 @@ impl Folder {
     /// # 契約
     /// - 後: `C:` に [`Folder::parts`] を `\` で足した道筋 @test(sake::guests krkrpaths::the_default_host_matches_windows)
     #[must_use]
-    pub fn path(self) -> String {
+    pub fn path(self, word: Word) -> String {
         let mut path = String::from("C:");
-        for part in self.parts() {
+        for part in self.parts(word) {
             path.push('\\');
             path.push_str(part);
         }
