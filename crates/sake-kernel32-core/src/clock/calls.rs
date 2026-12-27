@@ -109,7 +109,7 @@ pub fn get_time_zone_information(mut state: Clocked<'_>, (out,): (Va,)) -> Resul
     let [i0, i1, i2, i3, ..] = &mut info;
     (*i0, *i1, *i2, *i3) = (b0, b1, b2, b3);
     state.guest.write(out, &info)?;
-    Ok(Answer { value: TIME_ZONE_ID_UNKNOWN, error: Some(WinError::SUCCESS) })
+    Ok(Answer::fail(WinError::SUCCESS, TIME_ZONE_ID_UNKNOWN))
 }
 
 /// `FileTimeToLocalFileTime`: `input` からずれを引いた値を書いて TRUE (64 ビットで回る)。

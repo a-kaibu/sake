@@ -80,10 +80,8 @@ const MMIO_TOUPPER: u32 = 0x10;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Opened {
     /// 状態。
-    #[save(1)]
     file: File,
     /// 中身を持つもの。
-    #[save(2)]
     device: Device,
 }
 
@@ -91,21 +89,16 @@ struct Opened {
 #[derive(Debug, Default, Save)]
 pub struct Mmio {
     /// 開いたファイル。
-    #[save(1)]
     open: BTreeMap<u32, Opened>,
     /// 据えた手続き。
-    #[save(2)]
     procedures: Procedures,
     /// 次の HMMIO (0 なら [`FIRST_MMIO`])。
-    #[save(3)]
     next: u32,
     /// mmio の関数を一度でも呼んだ (初めての呼び出しは最後のエラーを 0 にする。guest/mmiomem.golden の open、
     /// guest/mmiofirst.golden の plain)。
-    #[save(4)]
     used: bool,
     /// 空でない名前を一度でも大文字にした (初めては最後のエラーを ERROR_SXS_KEY_NOT_FOUND にする。
     /// guest/mmiofirst.golden の upper、guest/mmioname.golden の ext.plus)。
-    #[save(5)]
     raised: bool,
 }
 

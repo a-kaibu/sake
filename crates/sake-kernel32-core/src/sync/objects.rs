@@ -20,20 +20,15 @@ mod tests;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub enum Shared {
     /// イベント (kome の合図)。
-    #[save(1)]
-    Event(#[save(1)] kome::ObjectId),
+    Event(kome::ObjectId),
     /// mutex。
-    #[save(2)]
-    Mutex(#[save(1)] MutexKey),
+    Mutex(MutexKey),
     /// セマフォ (kome の合図)。
-    #[save(3)]
-    Semaphore(#[save(1)] kome::ObjectId),
+    Semaphore(kome::ObjectId),
     /// 待機可能タイマ (待つ kome の合図)。
-    #[save(4)]
-    Timer(#[save(1)] kome::ObjectId),
+    Timer(kome::ObjectId),
     /// 写像 (CreateFileMappingA)。
-    #[save(5)]
-    Section(#[save(1)] SectionKey),
+    Section(SectionKey),
 }
 
 /// 名前空間の名前 (UTF-16 の単位、終わりの 0 を含めない、空でない)。A 版の名前は既定の ANSI コードページで
@@ -42,10 +37,8 @@ pub enum Shared {
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub struct ObjectName {
     /// 全体の名前空間 (`Global\\`) の名前か。偽ならセッションの名前空間。
-    #[save(1)]
     pub global: bool,
     /// 印を外した名前。
-    #[save(2)]
     pub text: Vec<u16>,
 }
 
@@ -53,10 +46,8 @@ pub struct ObjectName {
 #[derive(Debug, Save)]
 pub struct Entry {
     /// 名前 (名前の無いオブジェクトは None)。
-    #[save(1)]
     name: Option<ObjectName>,
     /// 開いているハンドルの数。
-    #[save(2)]
     handles: u32,
 }
 
@@ -74,10 +65,8 @@ pub enum Closed {
 #[derive(Debug, Default, Save)]
 pub struct Objects {
     /// オブジェクトから名前とハンドルの数へ。
-    #[save(1)]
     entries: BTreeMap<Shared, Entry>,
     /// 名前からオブジェクトへ。
-    #[save(2)]
     names: BTreeMap<ObjectName, Shared>,
 }
 

@@ -29,13 +29,10 @@ pub(super) const SAMPLES_AT: u32 = 24;
 #[derive(Debug, Save)]
 pub struct Processing {
     /// エンジン。
-    #[save(1)]
     pub(crate) engine: u32,
     /// 頼み。
-    #[save(2)]
     pub(super) job: Job,
     /// 作業場。
-    #[save(3)]
     pub(super) block: Block,
 }
 

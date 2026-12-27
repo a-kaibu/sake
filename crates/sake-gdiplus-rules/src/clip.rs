@@ -22,16 +22,12 @@ const EDGE: i32 = 0x0040_0000;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Block {
     /// 左の列。
-    #[save(1)]
     pub left: i32,
     /// 上の行。
-    #[save(2)]
     pub top: i32,
     /// 右の次の列。
-    #[save(3)]
     pub right: i32,
     /// 下の次の行。
-    #[save(4)]
     pub bottom: i32,
 }
 
@@ -178,7 +174,6 @@ impl Combine {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Area {
     /// 長方形。
-    #[save(1)]
     blocks: Vec<Block>,
 }
 

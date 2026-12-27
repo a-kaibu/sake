@@ -12,10 +12,8 @@ use crate::common::Scope;
 #[derive(Debug, Save)]
 pub struct Block {
     /// 覆う状態。
-    #[save(1)]
     scope: Scope,
     /// 覚えた値。
-    #[save(2)]
     pub values: Values,
 }
 

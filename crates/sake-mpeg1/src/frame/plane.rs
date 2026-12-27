@@ -8,10 +8,8 @@ use crate::motion::Halves;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Plane {
     /// 一行のバイト数 (マクロブロックの数の倍数)。
-    #[save(1)]
     pub(super) stride: usize,
     /// 上の行から。
-    #[save(2)]
     pub(super) pixels: Vec<u8>,
 }
 

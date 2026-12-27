@@ -120,19 +120,14 @@ struct Laid {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Hint {
     /// SingleBitPerPixelGridFit。
-    #[save(1)]
     Solid,
     /// SingleBitPerPixel。
-    #[save(2)]
     Bare,
     /// AntiAliasGridFit。
-    #[save(3)]
     Fitted,
     /// AntiAlias。
-    #[save(4)]
     Fine,
     /// ClearTypeGridFit。
-    #[save(5)]
     Color,
 }
 

@@ -17,10 +17,8 @@ const PIXEL: usize = 4;
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Order {
     /// 赤・緑・青・透け。
-    #[save(1)]
     Rgba,
     /// 青・緑・赤・透け。
-    #[save(2)]
     Bgra,
 }
 
@@ -42,10 +40,8 @@ impl Order {
 #[derive(Clone, Debug, Save)]
 pub struct Shaded {
     /// 見せた時の中身。後で描いても変わらない。
-    #[save(1)]
     contents: Contents,
     /// 画素の並び。
-    #[save(2)]
     order: Order,
 }
 
@@ -82,14 +78,11 @@ impl Eq for Shaded {}
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Shown {
     /// 塗った画素。
-    #[save(1)]
-    Pixels(#[save(1)] Vec<u8>),
+    Pixels(Vec<u8>),
     /// Direct3D 9 までの描く命令の列。GPU を持つホストは自分で描き、画素の要るホストは [`Shown::pixels`] で塗る。
-    #[save(2)]
-    Drawing(#[save(1)] Box<Drawing>),
+    Drawing(Box<Drawing>),
     /// Direct3D 11 の裏の面。
-    #[save(3)]
-    Shaded(#[save(1)] Box<Shaded>),
+    Shaded(Box<Shaded>),
 }
 
 impl Default for Shown {

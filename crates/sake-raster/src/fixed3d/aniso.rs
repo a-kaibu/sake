@@ -6,7 +6,7 @@
 use sake_num::{Absent, OrAbsent as _};
 
 use super::color::Rgba;
-use super::texture::{Level, Texture, WHOLE, Weighted};
+use super::texture::{FINE, Level, Texture, WHOLE, Weighted};
 use crate::single::narrow;
 
 /// 画素の足跡: 右と下へ 1 画素の、座標 (1 が幅と高さ) の変化。
@@ -134,8 +134,22 @@ pub(super) fn spread(texture: &Texture<'_>, level: &Level<'_>, at: [f64; 2], axi
             Weighted::Real(sums) => reals.push(sums),
         }
     }
-    let whole = averaged(wholes, |a: u32, b: u32| a.midpoint(b)).map(|parts| Weighted::Whole(parts.map(|sum| sum.saturating_mul(WHOLE / 64))));
+    let whole = halves(wholes).map(|parts| Weighted::Whole(parts.map(|sum| sum.saturating_mul(WHOLE / FINE))));
     whole.or_else(|| averaged(reals, f32::midpoint).map(Weighted::Real)).absent_with(Absent::Declined, || texture.weighted(level, at))
+}
+
+/// 1/64 の刻みの標本の並び `values` の平均を、1/128 の刻みで返す。前の半分と後の半分をそれぞれ 1/64 の刻みへ切り捨てる平均の組で一つにし、最後の二つの平均だけ
+/// 半分の刻みまで残す (D3D8.TEX.STEPS)。
+///
+/// # 契約
+/// - 前: 長さは 0 か、2 以上の 2 の冪 @caller
+/// - 拒む: 空なら `None`
+/// - 後: 二つの半分の平均の和 @test(sake::guests d3d8mip::the_default_host_matches_windows)
+fn halves(mut values: Vec<Rgba<u32>>) -> Option<Rgba<u32>> {
+    let back = values.split_off(values.len() / 2);
+    let mean = |a: u32, b: u32| a.midpoint(b);
+    let ([r, g, b, a], [s, h, c, z]) = (averaged(values, mean)?, averaged(back, mean)?);
+    Some([r.saturating_add(s), g.saturating_add(h), b.saturating_add(c), a.saturating_add(z)])
 }
 
 /// 並び `values` を、隣どうしの `mean` で一つになるまで縮めた値。

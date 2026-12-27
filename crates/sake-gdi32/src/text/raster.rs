@@ -84,16 +84,12 @@ impl StockRaster {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Raster {
     /// 書体の名前。
-    #[save(1)]
     pub(super) face: Vec<u8>,
     /// TEXTMETRICA の 11 個の LONG。
-    #[save(2)]
     pub(super) longs: [i64; 11],
     /// TEXTMETRICA の後ろの 9 バイト (最初・最後・既定・区切りの字、斜体、下線、打ち消し線、ピッチと族、文字集合)。
-    #[save(3)]
     pub(super) tail: [u8; 9],
     /// 最初の字から最後の字まで。
-    #[save(4)]
     letters: Vec<Letter>,
 }
 
@@ -317,7 +313,6 @@ impl Cell<'_> {
 
 /// 標準のフォントごとの、点の文字のフォント (添えたファイルに無ければ `None`)。
 #[derive(Debug, Default, Save)]
-#[save(transparent)]
 pub(crate) struct Rasters([Option<Raster>; 3]);
 
 impl Rasters {

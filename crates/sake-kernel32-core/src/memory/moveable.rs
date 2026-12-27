@@ -207,19 +207,14 @@ pub enum ResizeRefused {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Moveable {
     /// 中身のヒープのブロック。捨てたなら `None`。
-    #[save(1)]
     pub data: Option<u32>,
     /// 頼まれた大きさ (捨てたなら 0)。
-    #[save(2)]
     pub size: u32,
     /// 鍵の数 (上限 255)。
-    #[save(3)]
     pub locks: u8,
     /// 捨てられる印。
-    #[save(4)]
     pub discardable: bool,
     /// DDE の共有の印。
-    #[save(5)]
     pub shared: bool,
 }
 

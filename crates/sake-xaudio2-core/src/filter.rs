@@ -12,10 +12,8 @@ use crate::voice::Filter;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Save)]
 pub struct Memory {
     /// 低域の出力。
-    #[save(1)]
     low: f32,
     /// 帯域の出力。
-    #[save(2)]
     band: f32,
 }
 

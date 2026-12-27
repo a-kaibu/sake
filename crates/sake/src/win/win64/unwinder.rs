@@ -46,24 +46,16 @@ const STACK_ARGS: u64 = 40;
 /// 巻き戻しの口の関数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::win) enum Primitive {
-    #[save(1)]
     Capture,
-    #[save(2)]
     Restore,
-    #[save(3)]
     Lookup,
-    #[save(4)]
     Unwind,
-    #[save(5)]
     FileHeader,
     /// RaiseException。
-    #[save(6)]
     Raise,
     /// 未処理の例外の関数 (guest/crt/seh64.c の口)。
-    #[save(7)]
     TopFilter,
     /// 未処理の例外でプロセスを終える (guest/crt/seh64.c の口)。
-    #[save(8)]
     Unhandled,
 }
 

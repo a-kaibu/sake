@@ -45,16 +45,12 @@ const LONGEST: usize = 1 << 16;
 #[derive(Clone, Copy, Debug, Save)]
 pub struct ConstantTable {
     /// 本体の写しを置いたブロック。
-    #[save(1)]
     buffer: u32,
     /// 本体のバイト数。
-    #[save(2)]
     size: u32,
     /// ハンドルの番地を取るブロック。
-    #[save(3)]
     handles: u32,
     /// ハンドルを持つ定数の数。
-    #[save(4)]
     count: u32,
 }
 

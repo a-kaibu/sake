@@ -43,14 +43,10 @@ type Subbands = Pair<Vec<[f32; BANDS]>>;
 /// 音の復号器。
 #[derive(Clone, Debug, Save)]
 pub struct Audio {
-    #[save(1)]
     stream: Vec<u8>,
     /// 次のフレームの位置。
-    #[save(2)]
     at: usize,
-    #[save(3)]
     header: Header,
-    #[save(4)]
     synthesis: Pair<Synthesis>,
     #[save(skip = Kernel::new())]
     kernel: Kernel,

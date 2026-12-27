@@ -29,7 +29,6 @@ pub struct ReservedMxcsr(pub u32);
 
 /// MXCSR の値 (予約のビット 16 から 31 は型で持てない)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
-#[save(transparent)]
 pub struct Mxcsr(u16);
 
 impl Mxcsr {

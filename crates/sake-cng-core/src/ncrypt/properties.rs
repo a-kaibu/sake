@@ -59,23 +59,17 @@ const MODIFIED_SIZE: usize = 8;
 /// 鍵ごとに覚えるプロパティ。
 #[derive(Debug, Clone, PartialEq, Eq, Save)]
 pub struct Settings {
-    /// 開いた提供者 (古い保存の鍵には無い)。
-    #[save(1)]
+    /// 開いた提供者 (鍵の置き場に残すものには無い)。
     pub(super) provider: Option<u32>,
     /// "Length" に書いた値。
-    #[save(2)]
     length: Option<u32>,
     /// "Key Usage"。
-    #[save(3)]
     usage: u32,
     /// "Export Policy"。
-    #[save(4)]
     policy: u32,
     /// "HWND Handle" に書いたバイト。
-    #[save(5)]
     window: Option<Vec<u8>>,
     /// "Use Context" に書いたバイト。
-    #[save(6)]
     context: Option<Vec<u8>>,
 }
 

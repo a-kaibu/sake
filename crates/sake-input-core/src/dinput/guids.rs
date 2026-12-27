@@ -32,13 +32,10 @@ const EMULATED_KEYBOARD_2: u32 = 0x6F1D_2B83;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Instance {
     /// システムの装置。
-    #[save(1)]
     System,
     /// エミュレーションの別名の一つ目。
-    #[save(2)]
     Emulated,
     /// エミュレーションの別名の二つ目。
-    #[save(3)]
     Emulated2,
 }
 

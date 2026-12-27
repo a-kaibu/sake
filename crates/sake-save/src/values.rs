@@ -1,19 +1,15 @@
-//! 標準の型の保存。
+//! 数と文字列の保存。
 //!
 //! `usize` は、並びの中の位置と数に使うものとして、64 ビットの数で書く。読むホストの幅に入らなければ拒む。
 
-use alloc::boxed::Box;
-use alloc::collections::VecDeque;
-use alloc::rc::Rc;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::num::{NonZeroU8, NonZeroU16, NonZeroU32, NonZeroU64};
-use crate::{Input, LoadError, Save, Writer, fields, number, variant};
+use crate::{Input, LoadError, Save, Writer, number};
 
 /// 数の並び。その幅のリトルエンディアンで詰めて書く。
 macro_rules! packed {
-    ($type:ty, $number:expr) => {
-
+    ($type:ty) => {
         fn save_all<'a>(items: impl Iterator<Item = &'a $type>, out: &mut Writer) {
             for item in items {
                 out.raw(&item.to_le_bytes());
@@ -37,12 +33,12 @@ impl Save for u64 {
         if rest.is_empty() { Ok(value) } else { Err(LoadError::Malformed) }
     }
 
-    packed!(u64, Number::Unsigned(64));
+    packed!(u64);
 }
 
-/// 他の幅の数。一つなら `$wide` と同じ形で書くので、欄の幅は後で広げられる。
+/// 他の幅の数。一つなら `$wide` と同じ形で書く。
 macro_rules! numbers {
-    ($($type:ty as $wide:ty: $sign:ident),* $(,)?) => {$(
+    ($($type:ty as $wide:ty),* $(,)?) => {$(
         impl Save for $type {
             fn save(&self, out: &mut Writer) {
                 <$wide>::from(*self).save(out);
@@ -52,7 +48,7 @@ macro_rules! numbers {
                 <$type>::try_from(<$wide>::load(input)?).map_err(|_| LoadError::Malformed)
             }
 
-            packed!($type, Number::$sign(<$type>::BITS));
+            packed!($type);
         }
     )*};
 }
@@ -82,7 +78,7 @@ impl Save for u8 {
     }
 }
 
-numbers!(u16 as u64: Unsigned, u32 as u64: Unsigned, i8 as i64: Signed, i16 as i64: Signed, i32 as i64: Signed);
+numbers!(u16 as u64, u32 as u64, i8 as i64, i16 as i64, i32 as i64);
 
 /// 符号のある数は、0 に近いほど短くなるように符号を最下位に置く。
 impl Save for i64 {
@@ -95,7 +91,7 @@ impl Save for i64 {
         Ok((folded >> 1).cast_signed() ^ (folded & 1).cast_signed().wrapping_neg())
     }
 
-    packed!(i64, Number::Signed(64));
+    packed!(i64);
 }
 
 /// 可変長の数は 64 ビットまでなので、いつも 16 バイトで書く (XMM のレジスタなど、ビットの並びとして使う値)。
@@ -108,7 +104,7 @@ impl Save for u128 {
         input.bytes().try_into().map(u128::from_le_bytes).map_err(|_| LoadError::Malformed)
     }
 
-    packed!(u128, Number::Unsigned(128));
+    packed!(u128);
 }
 
 /// ビットの並びをそのまま書く浮動小数点の数。NaN の中身も変わらない。
@@ -186,166 +182,4 @@ impl Save for String {
     fn load(input: Input<'_>) -> Result<String, LoadError> {
         core::str::from_utf8(input.bytes()).map(String::from).map_err(|_| LoadError::Malformed)
     }
-}
-
-impl<T: Save> Save for Option<T> {
-    fn save(&self, out: &mut Writer) {
-        if let Some(value) = self {
-            out.field(1, value);
-        }
-    }
-
-    fn load(input: Input<'_>) -> Result<Option<T>, LoadError> {
-        let [value] = fields(input, [1], &[])?;
-        value.map(T::load).transpose()
-    }
-}
-
-/// `Ok` を 1 番、`Err` を 2 番の種類にする。
-impl<T: Save, E: Save> Save for Result<T, E> {
-    fn save(&self, out: &mut Writer) {
-        match self {
-            Ok(value) => out.variant(1, |out| out.field(1, value)),
-            Err(error) => out.variant(2, |out| out.field(1, error)),
-        }
-    }
-
-    fn load(input: Input<'_>) -> Result<Result<T, E>, LoadError> {
-        let (tag, body) = variant(input)?;
-        let [value] = fields(body, [1], &[])?;
-        let value = value.ok_or(LoadError::Malformed)?;
-        match tag {
-            1 => T::load(value).map(Ok),
-            2 => E::load(value).map(Err),
-            0 | 3..=u64::MAX => Err(LoadError::Newer),
-        }
-    }
-}
-
-/// 中身をそのまま書く入れ物。`Rc` は中身を書くので、同じ中身を分け合っていたことは残らない。
-macro_rules! holders {
-    ($($holder:ident),*) => {$(
-        impl<T: Save> Save for $holder<T> {
-            fn save(&self, out: &mut Writer) {
-                T::save(self, out);
-            }
-
-            fn load(input: Input<'_>) -> Result<$holder<T>, LoadError> {
-                T::load(input).map($holder::new)
-            }
-        }
-    )*};
-}
-
-holders!(Box, Rc);
-
-impl<T: Save, const N: usize> Save for [T; N] {
-    fn save(&self, out: &mut Writer) {
-        T::save_slice(self, out);
-    }
-
-    fn load(input: Input<'_>) -> Result<[T; N], LoadError> {
-        T::load_all(input)?.try_into().map_err(|_| LoadError::Malformed)
-    }
-}
-
-/// 順のある入れ物。`Rc` は中身を書くので、同じ中身を分け合っていたことは残らない。`$write` は並びを書く手順。
-macro_rules! lists {
-    ($write:expr => $($type:ty),* $(,)?) => {$(
-        impl<T: Save> Save for $type {
-            fn save(&self, out: &mut Writer) {
-                let write: fn(&Self, &mut Writer) = $write;
-                write(self, out);
-            }
-
-            fn load(input: Input<'_>) -> Result<$type, LoadError> {
-                T::load_all(input).map(<$type>::from)
-            }
-        }
-    )*};
-}
-
-lists!(|items, out| T::save_slice(items, out) => Vec<T>, Box<[T]>, Rc<[T]>);
-lists!(|items, out| T::save_all(items.iter(), out) => VecDeque<T>);
-
-/// 前から厳密に大きくなる並びか。
-fn ascending<'a, T: Ord + 'a>(mut items: impl Iterator<Item = &'a T>) -> bool {
-    let Some(mut last) = items.next() else { return true };
-    for item in items {
-        if *item <= *last {
-            return false;
-        }
-        last = item;
-    }
-    true
-}
-
-/// `sake_ordered` の対応表と集合を、鍵の順に並べたバイト列にする (標準の型と同じ形)。
-macro_rules! tables {
-    ($($set:ident)::+, $($map:ident)::+) => {
-        impl<T: Save + Ord> Save for $($set)::+<T> {
-            fn save(&self, out: &mut Writer) {
-                T::save_all(self.iter(), out);
-            }
-
-            fn load(input: Input<'_>) -> Result<Self, LoadError> {
-                let items = T::load_all(input)?;
-                if ascending(items.iter()) { Ok(items.into_iter().collect()) } else { Err(LoadError::Malformed) }
-            }
-        }
-
-        impl<K: Save + Ord, V: Save> Save for $($map)::+<K, V> {
-            fn save(&self, out: &mut Writer) {
-                for (key, value) in self {
-                    out.chunk(|out| {
-                        out.field(1, key);
-                        out.field(2, value);
-                    });
-                }
-            }
-
-            fn load(input: Input<'_>) -> Result<Self, LoadError> {
-                let entries = <(K, V)>::load_all(input)?;
-                if ascending(entries.iter().map(|(key, _)| key)) { Ok(entries.into_iter().collect()) } else { Err(LoadError::Malformed) }
-            }
-        }
-    };
-}
-
-tables!(sake_ordered::BTreeSet, sake_ordered::BTreeMap);
-
-/// 範囲は、初めと終わりの二つ組で書く。
-impl<T: Save> Save for core::ops::Range<T> {
-    fn save(&self, out: &mut Writer) {
-        out.field(1, &self.start);
-        out.field(2, &self.end);
-    }
-
-    fn load(input: Input<'_>) -> Result<core::ops::Range<T>, LoadError> {
-        let (start, end) = <(T, T)>::load(input)?;
-        Ok(start..end)
-    }
-}
-
-/// 組。前から 1 番、2 番の欄にする。
-macro_rules! tuples {
-    ($(($($type:ident $bind:ident $number:literal),+);)*) => {$(
-        impl<$($type: Save),+> Save for ($($type,)+) {
-            fn save(&self, out: &mut Writer) {
-                let ($($bind,)+) = self;
-                $(out.field($number, $bind);)+
-            }
-
-            fn load(input: Input<'_>) -> Result<Self, LoadError> {
-                let [$($bind),+] = fields(input, [$($number),+], &[])?;
-                Ok(($($type::load($bind.ok_or(LoadError::Malformed)?)?,)+))
-            }
-        }
-    )*};
-}
-
-tuples! {
-    (A a 1, B b 2);
-    (A a 1, B b 2, C c 3);
-    (A a 1, B b 2, C c 3, D d 4);
 }

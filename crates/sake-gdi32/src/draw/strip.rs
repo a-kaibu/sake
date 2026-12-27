@@ -35,14 +35,11 @@ const VGA: [[u8; 3]; 16] = [
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Grain {
     /// 画面と同じ 32 ビットの装置のビットマップ。
-    #[save(1)]
     Screen,
     /// 白黒の装置のビットマップ。
-    #[save(2)]
     Mono,
     /// DIB セクション (上の行が後)。
-    #[save(3)]
-    Section(#[save(1)] Depth),
+    Section(Depth),
 }
 
 /// 写す先か写す元。

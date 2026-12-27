@@ -44,16 +44,12 @@ const TCP_NODELAY: u32 = 1;
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Socket<H> {
     /// 作ったときのハンドルの番号。
-    #[save(1)]
     handle: H,
     /// 種類。
-    #[save(2)]
     pub kind: Kind,
     /// 待たない (FIONBIO)。
-    #[save(3)]
     pub nonblocking: bool,
     /// 番地の家族。
-    #[save(4, absent = Family::default())]
     pub family: Family,
 }
 
@@ -100,9 +96,7 @@ pub enum Close {
 /// 開いているソケットの覚え。`K` は通し番号 (ハンドルの番号は使い回すので、別の番号で引く)。
 #[derive(Debug, Save)]
 pub struct Sockets<H, K: Ord> {
-    #[save(1)]
     entries: BTreeMap<K, Socket<H>>,
-    #[save(2)]
     next: u32,
 }
 

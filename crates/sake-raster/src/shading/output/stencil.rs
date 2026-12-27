@@ -7,28 +7,20 @@ use super::*;
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Compare {
     /// 常に偽。
-    #[save(1)]
     Never,
     /// 小さい。
-    #[save(2)]
     Less,
     /// 等しい。
-    #[save(3)]
     Equal,
     /// 大きくない。
-    #[save(4)]
     AtMost,
     /// 大きい。
-    #[save(5)]
     Greater,
     /// 等しくない。
-    #[save(6)]
     Unequal,
     /// 小さくない。
-    #[save(7)]
     AtLeast,
     /// 常に真。
-    #[save(8)]
     Always,
 }
 
@@ -76,28 +68,20 @@ impl Compare {
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Keep {
     /// そのまま。
-    #[save(1)]
     Stay,
     /// 0。
-    #[save(2)]
     Zero,
     /// 基準の値。
-    #[save(3)]
     Replace,
     /// 1 を足し、255 で止める。
-    #[save(4)]
     Raise,
     /// 1 を引き、0 で止める。
-    #[save(5)]
     Lower,
     /// 全てのビットの逆。
-    #[save(6)]
     Invert,
     /// 1 を足し、255 の次は 0。
-    #[save(7)]
     Next,
     /// 1 を引き、0 の前は 255。
-    #[save(8)]
     Before,
 }
 
@@ -144,16 +128,12 @@ impl Keep {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Side {
     /// 試しに落ちたとき。
-    #[save(1)]
     pub fail: Keep,
     /// 深さの試しに落ちたとき。
-    #[save(2)]
     pub behind: Keep,
     /// 両方通ったとき。
-    #[save(3)]
     pub pass: Keep,
     /// 比べ方。
-    #[save(4)]
     pub compare: Compare,
 }
 
@@ -161,13 +141,10 @@ pub struct Side {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Stencil {
     /// 読むビットと書くビット。
-    #[save(1)]
     pub masks: [u8; 2],
     /// 基準の値。
-    #[save(2)]
     pub reference: u8,
     /// 表と裏。
-    #[save(3)]
     pub sides: [Side; 2],
 }
 
@@ -175,13 +152,10 @@ pub struct Stencil {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Test {
     /// 深さの比べ方と、書くか。試さなければ `None`。
-    #[save(1)]
     pub depth: Option<(Compare, bool)>,
     /// ステンシル。試さなければ `None`。
-    #[save(2)]
     pub stencil: Option<Stencil>,
     /// 試す面の並び。
-    #[save(3, absent = Depths::Single)]
     pub depths: Depths,
 }
 
@@ -189,10 +163,8 @@ pub struct Test {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Depths {
     /// 単精度の深さと、8 ビットのステンシル (D32_FLOAT_S8X24_UINT)。
-    #[save(1)]
     Single,
     /// 0 から 1 の 16 ビットの深さだけ (D16_UNORM)。
-    #[save(2)]
     Short,
 }
 

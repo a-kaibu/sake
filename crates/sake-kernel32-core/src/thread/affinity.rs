@@ -19,7 +19,7 @@ pub const MAXIMUM_PROCESSORS: u32 = 64;
 
 /// 走らせてよい CPU の、0 でないマスク ([`Mask::of`] と [`Mask::shared`] だけが作る)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent, valid = |mask: &Mask| Mask::of(mask.value()).is_some())]
+#[save(valid = |mask: &Mask| Mask::of(mask.value()).is_some())]
 pub struct Mask(u8);
 
 impl Mask {
@@ -82,10 +82,8 @@ const _: () = assert!(Mask::ALL.value() == PROCESSORS);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Placement {
     /// 走らせてよい CPU。
-    #[save(1)]
     mask: Mask,
     /// 望みの CPU の番号。
-    #[save(2)]
     ideal: u8,
 }
 

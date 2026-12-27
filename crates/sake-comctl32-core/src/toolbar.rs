@@ -18,6 +18,8 @@ pub const DIVIDER: i32 = 2;
 pub const BUTTON_BYTES: u32 = 20;
 /// WS_VISIBLE。
 const WS_VISIBLE: u32 = 0x1000_0000;
+/// CreateToolbarEx の hBMInst が Windows の画像を指す値。
+const HINST_COMMCTRL: u32 = u32::MAX;
 /// BTNS_SEP。
 const BTNS_SEP: u8 = 1;
 /// TBSTYLE_FLAT。
@@ -51,10 +53,8 @@ pub fn style(style: u32) -> Option<u32> {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Label {
     /// 文字 (既定の ANSI コードページのバイト)。
-    #[save(1)]
     pub text: Vec<u8>,
     /// 画面の書体で測った幅と高さ。
-    #[save(2)]
     pub size: Size<i32>,
 }
 
@@ -62,22 +62,16 @@ pub struct Label {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Button {
     /// iBitmap。
-    #[save(1)]
     pub bitmap: i32,
     /// idCommand。
-    #[save(2)]
     pub command: u32,
     /// fsState。
-    #[save(3)]
     pub state: u8,
     /// fsStyle。
-    #[save(4)]
     pub style: u8,
     /// dwData。
-    #[save(5)]
     pub data: u32,
     /// iString の指す文字。
-    #[save(6)]
     pub label: Option<Label>,
 }
 
@@ -85,10 +79,8 @@ pub struct Button {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Counted {
     /// 画像だけ (作成と TB_ADDBUTTONSW の後。文字の高さは数えない)。
-    #[save(1)]
     Images,
     /// 画像と文字 (TB_AUTOSIZE の後)。
-    #[save(2)]
     Labels,
 }
 
@@ -96,20 +88,17 @@ pub enum Counted {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Toolbar {
     /// ボタン (並びの順)。
-    #[save(1)]
     pub buttons: Vec<Button>,
     /// TB_SETIMAGELIST の並び (0 は無し)。
-    #[save(2)]
     pub images: u32,
     /// その並びの画像の大きさ。
-    #[save(3)]
     pub image: Option<Size<i32>>,
     /// TB_BUTTONSTRUCTSIZE を受けたか。
-    #[save(4)]
     pub sized: bool,
     /// Common-Controls 6 の manifest のあるプロセスの帯か。
-    #[save(5)]
     pub version6: bool,
+    /// CreateToolbarEx で渡された Windows の画像の番号 (IDB_STD_SMALL_COLOR か IDB_VIEW_SMALL_COLOR)。大きさは 16x16。
+    pub system: Option<u32>,
 }
 
 impl Toolbar {
@@ -209,73 +198,8 @@ pub const fn packed(size: Size<i32>) -> u32 {
     u32::from_le_bytes([low_a, low_b, high_a, high_b])
 }
 
-/// 作成で帯の様式を足すときの三つの様式。
-#[derive(Clone, Copy, Debug)]
-pub struct Styles {
-    /// 窓の今の様式。
-    pub window: u32,
-    /// 帯の様式 ([`style`] の答え)。
-    pub own: u32,
-    /// CREATESTRUCT の様式。
-    pub created: u32,
-}
-
-/// 窓の様式に、帯の様式の足すビットを足した様式。WS_VISIBLE は足さない。
-///
-/// # 契約
-/// - 後: `window` と、`own` のうち `created` に無いビット (WS_VISIBLE を除く) の和 @test(sake::guests toolbar::the_default_host_matches_windows)
-#[must_use]
-pub const fn added(styles: Styles) -> u32 {
-    styles.window | styles.own & !(styles.created | WS_VISIBLE)
-}
-
-/// TB_ADDBUTTONSW の配列の一つの場所。
-#[derive(Clone, Copy, Debug)]
-pub struct Slot {
-    /// 配列の番地。
-    pub list: u32,
-    /// 何番目か。
-    pub index: u32,
-}
-
-/// その TBBUTTON の番地 (32 ビットで回る)。
-///
-/// # 契約
-/// - 後: `list` + `index` × 20 @test(sake::guests toolbar::the_default_host_matches_windows)
-#[must_use]
-pub const fn button_at(slot: Slot) -> u32 {
-    slot.index.wrapping_mul(BUTTON_BYTES).wrapping_add(slot.list)
-}
-
-/// TBBUTTON の 5 語を [`Button`] の欄にしたもの (iString は文字の番地のまま)。
-#[derive(Clone, Debug)]
-pub struct Read {
-    /// 文字の無いボタン。
-    pub button: Button,
-    /// iString。
-    pub string: u32,
-}
-
-/// TBBUTTON の 5 語を読む。
-///
-/// # 契約
-/// - 後: 欄の順の値 @test(sake::guests toolbar::the_default_host_matches_windows)
-#[must_use]
-pub const fn read(words: &[u32; 5]) -> Read {
-    let [bitmap, command, flags, data, string] = *words;
-    let [state, style, ..] = flags.to_le_bytes();
-    Read { button: Button { bitmap: bitmap.cast_signed(), command, state, style, data, label: None }, string }
-}
-
-/// WM_NCCALCSIZE の長方形の上を仕切り線の分だけ下げた長方形 (32 ビットで回る)。
-///
-/// # 契約
-/// - 後: 上に [`DIVIDER`] を足した長方形 @test(sake::guests toolbar::the_default_host_matches_windows)
-#[must_use]
-pub const fn framed(mut rect: Rect<u32>) -> Rect<u32> {
-    rect.top = rect.top.wrapping_add(DIVIDER.cast_unsigned());
-    rect
-}
+mod words;
+pub use words::{Read, Request, Slot, Styles, added, button_at, framed, read, system_images, words};
 
 #[cfg(test)]
 mod tests;

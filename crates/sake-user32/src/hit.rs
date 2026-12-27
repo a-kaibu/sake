@@ -41,14 +41,11 @@ pub enum Fate {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Hit {
     /// クライアント (HTCLIENT)。
-    #[save(1)]
     Client,
     /// 下のウィンドウへ通す (HTTRANSPARENT)。
-    #[save(2)]
     Transparent,
     /// クライアントの外。値は当たりの番号 (HTCAPTION など。HTNOWHERE・HTERROR も含む)。
-    #[save(3)]
-    Outside(#[save(1)] u32),
+    Outside(u32),
 }
 
 impl Hit {

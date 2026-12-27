@@ -15,7 +15,7 @@ const LIMIT: u32 = 4080;
 
 /// 確保した形の番号 (1 から 4079)。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent, valid = |index: &Index| (1..LIMIT).contains(&index.0))]
+#[save(valid = |index: &Index| (1..LIMIT).contains(&index.0))]
 pub struct Index(u32);
 
 /// ゲストの渡した番号。
@@ -81,10 +81,8 @@ pub type Cleanup = (u32, u64);
 #[derive(Debug, Save)]
 struct Slots {
     /// 欄を作った順 (FlsFree の後始末の順)。
-    #[save(1)]
     born: u64,
     /// 0 でない値。
-    #[save(2)]
     values: BTreeMap<Index, u64>,
 }
 
@@ -92,16 +90,12 @@ struct Slots {
 #[derive(Debug, Save)]
 pub struct Fls<T: Ord> {
     /// 使っている番号と後始末の関数 (0 は無し)。
-    #[save(1)]
     used: BTreeMap<Index, u32>,
     /// 欄のあるスレッドと、その欄 (ファイバーなら今のファイバーのもの)。
-    #[save(2)]
     values: BTreeMap<T, Slots>,
     /// 眠っているファイバー (記録の番地) の欄。
-    #[save(3)]
     asleep: BTreeMap<u32, Slots>,
     /// 次に作る欄の順。
-    #[save(4)]
     next: u64,
 }
 

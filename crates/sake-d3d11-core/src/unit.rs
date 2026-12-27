@@ -10,13 +10,10 @@ use super::formats::support;
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Block {
     /// 1 画素。
-    #[save(1)]
     Texel,
     /// 横に並ぶ 2 画素 (緑だけを画素ごとに持つ形)。
-    #[save(2)]
     Pair,
     /// 4x4 画素 (圧縮した形)。
-    #[save(3)]
     Square,
 }
 
@@ -40,10 +37,8 @@ impl Block {
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub struct Unit {
     /// 単位のバイト数。
-    #[save(1)]
     pub bytes: u32,
     /// 単位の覆う画素。
-    #[save(2)]
     pub block: Block,
 }
 

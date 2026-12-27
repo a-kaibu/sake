@@ -30,10 +30,8 @@ impl Target {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Bindings {
     /// GL_ARRAY_BUFFER の名前。
-    #[save(1)]
     pub array: u32,
     /// GL_ELEMENT_ARRAY_BUFFER の名前。
-    #[save(2)]
     pub element: u32,
 }
 

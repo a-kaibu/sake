@@ -26,10 +26,8 @@ const IID_ID3DBLOB: [u8; 16] = guid(0x8BA5FB08_5195_40E2_AC58_0D989C3A0102);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Blob {
     /// ブロックの先頭。
-    #[save(1)]
     pub(super) data: u32,
     /// バイト数。
-    #[save(2)]
     pub(super) size: u32,
 }
 
