@@ -8184,6 +8184,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   48? `sake::run::options::CodePage`,
   49? list { 1 u32, 2 `sake_user32::longs::LongHighs`, },
   50? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 list `sake_user32::seq::step::Step`, },
+  51? list { 1 u32, 2 { 1 `sake_user32_core::flash::Phase`, 2 bool, }, },
 };
 `sake_user32::Window` = {
   1 u16,
@@ -9370,6 +9371,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 u32,
 };
+`sake_user32_core::flash::Phase` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+>;
 `sake_user32_core::hotkey::Chord` = {
   1 u32,
   2 u32,
