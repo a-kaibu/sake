@@ -7,6 +7,17 @@ use crate::prelude;
 use crate::tokens::Version;
 use crate::tree::{Expr, Node};
 
+/// 成分の余る引数の並びを、最後の引数の初めの成分で `wanted` 個にする。丸ごと使わない引数があれば誤り。
+fn cut(mut parts: Vec<Expr>, total: usize, wanted: usize) -> Result<Vec<Expr>, Refused> {
+    let last = parts.pop().ok_or(Refused::Invalid)?;
+    let before = total.saturating_sub(usize::from(last.kind.components()));
+    let used = wanted.checked_sub(before).filter(|&used| used > 0).ok_or(Refused::Invalid)?;
+    let kind = Kind::of_components(used).ok_or(Refused::Invalid)?;
+    let letters = "xyzw".chars().take(used).collect();
+    parts.push(Expr { node: Node::Pick(Box::new(last), letters), kind });
+    Ok(parts)
+}
+
 impl Parser {
     /// 型の組み立て。`(` の前まで読んである。
     pub(crate) fn build(&mut self, kind: Kind, depth: u8) -> Result<Expr, Refused> {
@@ -19,14 +30,17 @@ impl Parser {
         }
         let total = parts.iter().fold(0_usize, |sum, part| sum.saturating_add(usize::from(part.kind.components())));
         let plain = parts.iter().all(|part| part.kind.order().is_none());
-        // 一つの値はベクトルの全ての成分になる。他は、成分の数がちょうど合うものだけを読む。
+        // 一つの値はベクトルの全ての成分になる。
         let spread = parts.len() == 1 && total == 1;
-        if plain && (spread || total == usize::from(kind.components())) {
+        let wanted = usize::from(kind.components());
+        if !plain {
+            Err(Refused::Type)
+        } else if spread || total == wanted {
             Ok(Expr { node: Node::Build(parts), kind })
-        } else if plain && !spread && total < usize::from(kind.components()) {
+        } else if total < wanted {
             Err(Refused::Invalid)
         } else {
-            Err(Refused::Type)
+            cut(parts, total, wanted).map(|parts| Expr { node: Node::Build(parts), kind })
         }
     }
 
