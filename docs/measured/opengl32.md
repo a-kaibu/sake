@@ -233,3 +233,9 @@ Windows の glu32 が opengl32 に出す呼び出しを引数のビットまで�
 - 描く面の選び方はフレームバッファーごとに持つ。
 - 色の無い (奥行きだけの) フレームバッファーは、描く面が GL_COLOR_ATTACHMENT0 のままでも GL_FRAMEBUFFER_COMPLETE。
 - 完全でないフレームバッファーへの glClear、glReadPixels、描画は GL_INVALID_FRAMEBUFFER_OPERATION (0x0506) で、画素は変わらない。
+
+## 読み書きのフレームバッファーと glBlitFramebuffer (guest/gl2blit.golden、互換パック)
+
+- GL_FRAMEBUFFER は両方に結ぶ。描くことと描く面の問い合わせは描く側、読むことと読む面の問い合わせは読む側を使う。状態の確認も側ごとで、片方が完全でなくても他方は使える。
+- glBlitFramebuffer は、色の書いてよい指定 (glColorMask) を無視し、はさみの検査は掛かる。片側に無い奥行きとステンシルは黙って写さない。
+- mask の知らないビットと GL_ACCUM_BUFFER_BIT は GL_INVALID_VALUE、知らない filter は GL_INVALID_ENUM。奥行きかステンシルを含む GL_LINEAR は、画像が無くても GL_INVALID_OPERATION。
