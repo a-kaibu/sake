@@ -1195,7 +1195,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 36
+swappable = 25
 calculations = 526
 
 [component.sake-user32-core]

@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_user32_core::template::Styles;
 use super::{CAPTIONED_POPUP, CAPTIONED_POPUP_BODY, OVERLAPPED_STYLES, WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_DLGFRAME, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_WINDOWEDGE, WS_MAXIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME, modal_window};
 use crate::cases::User32Case;
 
@@ -63,7 +64,7 @@ pub(crate) const fn popup_frame(style: u32, ex_style: u32) -> Result<(u32, bool)
         return Err(User32Case::OtherThanHiddenPopup);
     }
     let on_taskbar = body == CAPTIONED_POPUP_BODY && ex_style == WS_EX_APPWINDOW;
-    if ex_style & !WS_EX_WINDOWEDGE != 0 && !on_taskbar && !modal_window(style, ex_style) {
+    if ex_style & !WS_EX_WINDOWEDGE != 0 && !on_taskbar && !modal_window(Styles { style, ex_style }) {
         return Err(User32Case::ExtendedStyle);
     }
     Ok((ex_style | WS_EX_WINDOWEDGE, body & WS_THICKFRAME != 0))
