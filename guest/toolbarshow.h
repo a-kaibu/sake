@@ -23,6 +23,8 @@ IMPORT int WINAPI GetClipBox(HDC dc, RECT *rect);
 static HDC canvas_dc;
 static HWND watched;
 static HBRUSH painted_by_parent;
+/* 親が地を塗らずに 0 を返す。 */
+static int declines;
 
 /* NMTBCUSTOMDRAW の欄を、書かれない終わりの iListGap を除いて書く。0、4、12、13、14 番はハンドルなので、0 かどうかだけを書く。 */
 static void custom_draw(const DWORD *fields) {
@@ -65,6 +67,9 @@ static LRESULT WINAPI parent_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpa
             custom_draw((const DWORD *)lparam);
         }
         put("\r\n");
+        if (msg == 0x0014u && declines) {
+            return 0;
+        }
         if (msg == 0x0014u) {
             RECT all;
             all.left = -2000;
@@ -226,4 +231,6 @@ static void run(void) {
     on_screen("plain", 0x50000000u, 0, font);
     /* CCS_BOTTOM: 親の上端に無い帯で、親の地の DC の原点が分かる。 */
     on_screen("bottom", 0x50000B03u, 0, font);
+    declines = 1;
+    on_screen("declined", 0x50000B00u, 0, font);
 }
