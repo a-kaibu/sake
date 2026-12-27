@@ -15,9 +15,11 @@ mod scan;
 pub use self::bits::{folded, FULL, Image, Levels};
 pub use self::blend::mix;
 
+use sake_num::{Absent, OrAbsent as _};
 use super::ttf::OutlinePoint;
 use sake_raster::division::{ceil_div, floor_div};
 use self::bits::{ACROSS, DOWN, Samples};
+pub use self::bits::Smear;
 pub use self::scan::{Dropout, Midpoint, Over, Point, Scan, nearest};
 
 /// 太字の合成の大きさ (画素): em の画素の数 `ppem` の (右へ重ねる画素, 縮めて上へ重ねる標本の行)。
@@ -78,16 +80,20 @@ pub fn image<D: Fn(u32) -> Option<Dropout>>(contours: &[Vec<OutlinePoint>], upm:
 /// - 拒む: 走査変換できない輪郭 ([`Scan::contour`]・[`Scan::spans`]) なら `None`
 /// - 後: [`image`] と同じ標本と列の数え方の濃さの像。灯りの無い輪郭は空の像 @test(sake::guests shellglyphs::the_default_host_matches_windows)
 #[must_use]
-pub fn fitted_image(contours: &[Vec<Point>], dropout: Dropout) -> Option<Image> {
+pub fn fitted_image(contours: &[Vec<Point>], dropout: Dropout, smear: Option<Smear>) -> Option<Image> {
+    let right = i64::try_from(smear.map(|smear| smear.right).absent(Absent::Omitted, 0)).ok()?;
     let mut scan = Scan::filling(dropout);
     let across = contours.iter().flatten().map(|point| point.x);
-    let edges = across.clone().min().zip(across.max()).map(|(least, most)| (floor_div(least, 64).saturating_sub(1), ceil_div(most, 64).saturating_add(1)));
+    let edges = across.clone().min().zip(across.max()).map(|(least, most)| (floor_div(least, 64).saturating_sub(1), ceil_div(most, 64).saturating_add(1).saturating_add(right)));
     for contour in contours {
         let place = |point: &Point| Point { x: point.x.saturating_mul(ACROSS), y: point.y.saturating_mul(DOWN), on: point.on };
         scan.contour(&contour.iter().map(place).collect::<Vec<Point>>())?;
     }
-    let Some(samples) = Samples::of(&scan.spans(dropout)?, 0) else { return Some(Image::default()) };
-    let image = samples.levels();
+    let Some(samples) = Samples::of(&scan.spans(dropout)?, right) else { return Some(Image::default()) };
+    let image = match smear {
+        Some(smear) => samples.bold(smear).levels(),
+        None => samples.levels(),
+    };
     Some(match edges {
         Some((start, end)) => image.spanning(start..end),
         None => image,

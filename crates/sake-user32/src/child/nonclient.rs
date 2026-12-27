@@ -30,17 +30,15 @@ const fn framed_itself(window: &Window) -> bool {
 /// [`framed_itself`] の子の WM_NCPAINT の既定の処理: 親の面に縁と横の棒を描く。
 ///
 /// # 契約
-/// - 拒む: WS_BORDER と WS_HSCROLL の両方だけでない様式、横の範囲を置いていないか最小か位置が 0 でない棒なら `End`
+/// - 拒む: [`child_fills`] の拒む様式と棒なら `End`
 /// - 後: ウィンドウの長方形のうちクライアントの外を描き、0 @test(sake::guests childframe::the_default_host_matches_windows)
 fn paint_frame(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("枠を描く子が無い"))?;
-    let measured = window.style & WS_BORDER != 0 && window.style & WS_HSCROLL != 0 && window.style & WS_VSCROLL == 0;
-    let range = ctx.dll().scrolls.across(hwnd).filter(|_| measured).ok_or(unsupported(api, User32Case::UnmeasuredStyleFrame))?;
     let (width, height) = window.window.size();
     let at = crate::family::relative(ctx.dll(), window.family, window.window).ok_or(state("枠を描く子の親が無い"))?;
     let whole = Area::at(Point { x: i64::from(at.x), y: i64::from(at.y) }, Size { width: i64::from(width), height: i64::from(height) });
     let inks = Inks { frame: rgb(Color::WindowFrame), window: rgb(Color::Window) };
-    let fills = bordered_fills(whole, range, inks).ok_or(unsupported(api, User32Case::UnmeasuredStyleFrame))?;
+    let fills = child_fills(window.style, ctx.dll().scrolls.of(hwnd).memory, whole, inks).ok_or(unsupported(api, User32Case::UnmeasuredStyleFrame))?;
     let ops: Vec<Op> = fills.into_iter().map(|(area, color)| Op::Fill(area, color)).collect();
     let dc = crate::needs::frame_dc(ctx, hwnd, whole)?;
     crate::needs::draw_look(ctx, dc, &ops)?;

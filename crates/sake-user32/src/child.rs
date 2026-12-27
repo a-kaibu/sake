@@ -19,7 +19,7 @@ use sake_user32_core::styles as style_bits;
 use sake_geom::{Point, Size};
 use sake_gdi32::look::Op;
 use sake_gdi32::surface::Area;
-use sake_user32_core::bar::{Inks, bordered_fills};
+use sake_user32_core::bar::{Inks, child_fills};
 use super::syscolor::{Color, rgb};
 use crate::seq::Words;
 use sake::end::End;
