@@ -151,8 +151,6 @@ impl WinError {
     pub const SIGNAL_REFUSED: WinError = WinError(156);
     /// ERROR_INSUFFICIENT_BUFFER
     pub const INSUFFICIENT_BUFFER: WinError = WinError(122);
-    /// ERROR_NOT_GUI_PROCESS
-    pub const NOT_GUI_PROCESS: WinError = WinError(1471);
     /// ERROR_CALL_NOT_IMPLEMENTED
     pub const CALL_NOT_IMPLEMENTED: WinError = WinError(120);
     /// ERROR_BAD_PATHNAME

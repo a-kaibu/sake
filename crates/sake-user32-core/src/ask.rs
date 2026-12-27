@@ -6,7 +6,7 @@ mod tests;
 
 use sake_core::end::Case;
 use sake_winapi::args::{Handle, Hwnd, Number};
-use sake_winapi::error::WinError;
+use sake_winapi::error::{WAIT_FAILED, WinError};
 use sake_winapi::guest::{Guest, Ptr, Va};
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::{FALSE, TRUE};
@@ -31,8 +31,8 @@ fn refused(case: AskCase) -> Halt {
 /// 呼んだプロセスを表す擬似ハンドル (GetCurrentProcess)。
 const CURRENT_PROCESS: u32 = u32::MAX;
 
-/// WAIT_FAILED。
-const WAIT_FAILED: u32 = u32::MAX;
+/// ERROR_NOT_GUI_PROCESS。
+const NOT_GUI_PROCESS: WinError = WinError::code::<1471>();
 
 /// PT_MOUSE。
 const MOUSE: u32 = 4;
@@ -53,7 +53,7 @@ pub const fn message_beep((): (), (_kind,): (Number,)) -> Result<Answer, Halt> {
 pub fn wait_for_input_idle((): (), (process, _timeout): (Handle, Number)) -> Result<Answer, Halt> {
     match process.0 {
         0 => Ok(Answer::fail(WinError::INVALID_HANDLE, WAIT_FAILED)),
-        CURRENT_PROCESS => Ok(Answer::fail(WinError::NOT_GUI_PROCESS, WAIT_FAILED)),
+        CURRENT_PROCESS => Ok(Answer::fail(NOT_GUI_PROCESS, WAIT_FAILED)),
         _ => Err(refused(AskCase::IdleOfAnother)),
     }
 }
