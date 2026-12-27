@@ -209,8 +209,7 @@ pub struct Class {
     pub windows: usage::Usage,
 }
 
-pub use self::family::{Family, Role};
-pub use self::destroy::{Destruction, Life};
+pub use self::{destroy::{Destruction, Life}, family::{Family, Role}};
 pub use self::input::pointer::{Moves, Travel};
 
 pub use self::border::Border;
