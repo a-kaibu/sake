@@ -4,7 +4,8 @@
  * SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE) を呼ぶ。
  *
  * もう下の端にいる子と、上にいる子、上の端へ動かす子について、呼んだ側の答えと最後のエラー、後の兄弟の並び、窓のスレッドの手続きへ届いた
- * メッセージ (呼んだ側を待たせる送信かを InSendMessage で) を書く。窓のスレッドは GetMessageA で待つ。
+ * メッセージ (呼んだ側を待たせる送信かを InSendMessage で) を書く。窓のスレッドは GetMessageA で待つ。WM_DWMNCRENDERINGCHANGED (0x31F)
+ * は書かない: DWM の設定が変わると呼び出しと関係なく届き、CI の Windows では届く回と届かない回がある。
  */
 #include "out.h"
 #include "user.h"
@@ -42,7 +43,7 @@ static void put_child(HWND hwnd) {
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     LRESULT result;
-    if (!logging || msg >= 0xC000u || msg == 0x003Du || msg == 0x007Fu) {
+    if (!logging || msg >= 0xC000u || msg == 0x003Du || msg == 0x007Fu || msg == 0x031Fu) {
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
     put("  ");

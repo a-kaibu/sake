@@ -139,7 +139,8 @@ static void run(const char *name, void (*body)(void), BYTE *where) {
     seen.info[1] = 0;
     wash(base + PAGE - 48, 48);
     glClearColor(0.25f, 0.5f, 0.75f, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT);
+    /* ステンシルも消す: 消さないと、ステンシルを読む場合 (read.bits) の書く値が実行ごとに違う。 */
+    glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
     glFinish();
     escaped = attempt(&frame, on_fault, body);
     put(name);
