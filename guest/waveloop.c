@@ -102,6 +102,77 @@ static void scene(const char *name, int count, const DWORD *flags, const DWORD *
     run(count, limit, breaking);
 }
 
+/* 一時停止の間に送って抜ける。 */
+static void paused(void) {
+    static const DWORD PAIR[] = {BEGIN | END, 0}, LOOPS[] = {3, 0};
+    int i;
+    put("paused.break\r\n");
+    open_wave();
+    waveOutPause(wave);
+    for (i = 0; i < 2; i++) {
+        prepare(i, PAIR[i], LOOPS[i]);
+        waveOutWrite(wave, &headers[i], sizeof headers[i]);
+    }
+    line("  break", waveOutBreakLoop(wave));
+    waveOutRestart(wave);
+    Sleep(1000);
+    line("  position", position() / BYTES);
+    waveOutReset(wave);
+    for (i = 0; i < 2; i++) {
+        waveOutUnprepareHeader(wave, &headers[i], sizeof headers[i]);
+    }
+    waveOutClose(wave);
+}
+
+/* 繰り返しの終わりを後から送る。 */
+static void late(void) {
+    DWORD start, now;
+    int i, seen[2] = {0, 0};
+    put("late.end\r\n");
+    open_wave();
+    prepare(0, BEGIN, 3);
+    prepare(1, END, 0);
+    start = timeGetTime();
+    waveOutWrite(wave, &headers[0], sizeof headers[0]);
+    Sleep(300);
+    line("  position", position() / BYTES);
+    line("  done0", headers[0].flags & 1);
+    waveOutWrite(wave, &headers[1], sizeof headers[1]);
+    for (;;) {
+        now = timeGetTime() - start;
+        for (i = 0; i < 2; i++) {
+            if (!seen[i] && (headers[i].flags & 1) != 0) {
+                seen[i] = 1;
+                line("  done", (DWORD)i);
+                line("    at", (now + 50) / 100);
+            }
+        }
+        if ((seen[0] && seen[1]) || now >= 2000) {
+            break;
+        }
+        Sleep(5);
+    }
+    line("  position", position() / BYTES);
+    waveOutReset(wave);
+    for (i = 0; i < 2; i++) {
+        waveOutUnprepareHeader(wave, &headers[i], sizeof headers[i]);
+    }
+    waveOutClose(wave);
+}
+
+/* 長さの無いバッファの、回数の多い繰り返し。 */
+static void empty(void) {
+    static const DWORD NONE[] = {BEGIN | END, 0};
+    int i;
+    put("empty.endless\r\n");
+    open_wave();
+    for (i = 0; i < 2; i++) {
+        prepare(i, NONE[i], 0xFFFFFFFFu);
+    }
+    headers[0].buffer_length = 0;
+    run(2, 500, 0);
+}
+
 void entry(void) {
     static const DWORD PAIR[] = {BEGIN | END, 0, 0, 0}, THREE[] = {3, 0, 0, 0}, ZERO[] = {0, 0, 0, 0}, ONE[] = {1, 0, 0, 0};
     static const DWORD SPLIT[] = {BEGIN, END, 0, 0}, SPLIT_LOOPS[] = {3, 0, 0, 0}, END_LOOPS[] = {0, 3, 0, 0};
@@ -131,6 +202,9 @@ void entry(void) {
     scene("twice", 3, TWICE, TWICE_LOOPS, 2000, 0);
     scene("noloop.break", 2, NONE, ZERO, 1000, 50);
 
+    paused();
+    late();
+    empty();
     put("break.closed\r\n");
     open_wave();
     line("  idle", waveOutBreakLoop(wave));
