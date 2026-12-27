@@ -73,6 +73,8 @@ pub struct Libc {
     random: u32,
     /// `strerror` が文を返す入れ物の番地。まだ呼んでいなければ 0。
     described: u64,
+    /// `syslog` を呼んだ。
+    logged: bool,
     /// `gmtime_r` が `tm_zone` に指させる地域の名前の番地。まだ呼んでいなければ 0。
     zone: u64,
     /// `dirname` が親の名前を返す入れ物の番地。まだ呼んでいなければ 0。

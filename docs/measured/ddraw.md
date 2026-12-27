@@ -84,6 +84,13 @@
   sake は 0)。右へ深度が増える三角形の 24 ビットの深度は、補間の丸めで実機と最後の 1 が違うことがある。
 - Lock すると 16 ビットになる 24 ビットの形式 (flags 0x400、24) は列挙するが、描画は断る (深度は 24 ビットで持つ形で、面のメモリに入らない)。
 
+## Direct3D 6 — IDirect3D3::EnumZBufferFormats (guest/d3d3zfmt.golden、808 と CI の Windows、2026-12-27)
+
+- RGB Emulation は 16 ビットとステンシル付き、HAL は IDirect3D7 と同じ 6 つ、Ramp は 16 ビット。
+- MMX Emulation は E_INVALIDARG (IDirect3D7 は形式を並べる)。T&L HAL と知らない GUID も E_INVALIDARG。
+- Reference と NULL の装置は、何も並べずに DD_OK。呼び返しが NULL なら E_INVALIDARG。
+- CI の Windows の HAL は 4 つで順も違う (guest/windows-2025/d3d3zfmt.diff)。sake は 808 に合わせる。
+
 ## Direct3D 7 — HAL の DXT テクスチャと形式の列挙 (guest/ddzdxt.golden、CI の Windows、2026-12-27)
 
 - HAL の装置の EnumTextureFormats は 19 個で、RGB Emulation の 10 個と違う。DXT1 から DXT5 を含む。808 は 24 個で、NVIDIA の FourCC

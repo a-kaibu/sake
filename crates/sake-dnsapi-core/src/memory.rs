@@ -1,5 +1,6 @@
 //! ゲストの DNS_RECORD と名前の読み書き。
 
+use sake_winapi::step::refuse_fault;
 use sake_net_core::dns::{Comparing, Shape, Slot, Strings, Typed, View, head_length, shape};
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::guest::{Guest, Va};
@@ -26,18 +27,10 @@ pub(crate) struct Header {
     pub(crate) reserved: u32,
 }
 
-/// 触れられない番地を、扱わない使い方 `reason` にする。
-pub(crate) fn reach<T>(result: Result<T, Halt>, reason: DnsapiCase) -> Result<T, Halt> {
-    match result {
-        Err(Halt::Fault(_)) => Err(case(reason)),
-        other @ (Ok(_) | Err(Halt::Refused(_) | Halt::Exhausted(_) | Halt::Broken(_))) => other,
-    }
-}
-
 /// 番地 `at` の `length` バイト。
 pub(crate) fn bytes(guest: &mut Guest<'_>, at: u32, length: usize) -> Result<Vec<u8>, Halt> {
     let mut bytes = vec![0; length];
-    reach(guest.read_into(Va::new(at), &mut bytes), DnsapiCase::UnknownBlock)?;
+    refuse_fault(guest.read_into(Va::new(at), &mut bytes), DnsapiCase::UnknownBlock)?;
     Ok(bytes)
 }
 
@@ -78,10 +71,10 @@ pub(crate) fn text(guest: &mut Guest<'_>, at: u32, strings: Strings) -> Result<O
         return Ok(None);
     }
     let read = if strings == Strings::Wide {
-        let wide = reach(guest.wide_string(Va::new(at), LIMIT), DnsapiCase::UnknownBlock)?;
+        let wide = refuse_fault(guest.wide_string(Va::new(at), LIMIT), DnsapiCase::UnknownBlock)?;
         wide.map(|units| units.iter().flat_map(|unit| unit.to_le_bytes()).collect())
     } else {
-        reach(guest.c_string(Va::new(at), LIMIT), DnsapiCase::UnknownBlock)?
+        refuse_fault(guest.c_string(Va::new(at), LIMIT), DnsapiCase::UnknownBlock)?
     };
     Ok(Some(read.ok_or(case(DnsapiCase::LongName))?))
 }

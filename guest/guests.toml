@@ -286,6 +286,11 @@ about = "Direct3D 7 の HAL の装置の DXT テクスチャの描画のゲス�
 golden = true
 
 [[guest]]
+name = "d3d3zfmt"
+about = "IDirect3D3::EnumZBufferFormats の装置の GUID ごとの形式の列を確かめるゲスト (`guest/d3d3zfmt.c`)。"
+golden = true
+
+[[guest]]
 name = "ddrefs"
 about = "DirectDraw の版ごとに作った面・色表・クリッパの参照の数のゲスト (`guest/ddrefs.c`)。"
 golden = true
@@ -8933,6 +8938,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dstops1"
+about = "Direct2D の装置の文脈の CreateGradientStopCollection と、その並びで塗る画素のゲスト (`guest/d2dstops1.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dlayer"
 about = "Direct2D のレイヤー (CreateLayer・PushLayer・PopLayer) の画素と誤りのゲスト (`guest/d2dlayer.c`)。"
 golden = true
@@ -10606,6 +10617,43 @@ golden = true
 exit = 42
 machine = "x64"
 codepage = 1252
+
+[[guest]]
+name = "x64cmdargv"
+about = "guest/cmdargv.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64shpaths"
+about = "guest/shpaths.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64shlocs"
+about = "guest/shlocs.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64shmkdir"
+about = "guest/shmkdir.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64shellwide"
+about = "x64 から呼ぶ shell32 の、ポインタの幅で変わる引数と答えを持つ関数のゲスト (`guest/x64shellwide.c`)。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "x64guid"
