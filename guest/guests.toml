@@ -612,6 +612,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipdpi"
+about = "画面と同じ解像度の読み込んだ絵を大きさを指定せずに描く"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipdi"
 about = "GDI+ の GdipDrawImage の画素"
 golden = true
