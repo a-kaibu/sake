@@ -42,6 +42,9 @@ macro_rules! row {
             resume: ::sake::win::step::Resumer::NONE,
         }
     };
+    ($dll:ident, $name:literal, address_answer pure($view:expr) $handler:expr) => {
+        ::sake::win::api::Api { widths: ::sake::win::api::Widths::BothAddressAnswer, ..row!($dll, $name, pure($view) $handler) }
+    };
     ($dll:ident, $name:literal, address_answer $handler:expr) => {
         ::sake::win::api::Api { widths: ::sake::win::api::Widths::BothAddressAnswer, ..row!($dll, $name, portable $handler) }
     };

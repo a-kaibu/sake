@@ -164,7 +164,12 @@ fn text_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<
 /// - 後: 一覧の番号なら真 @test(sake::guests qlieconf::the_default_host_matches_windows)
 #[must_use]
 pub(super) fn is_list(user: &User, hwnd: Hwnd) -> bool {
-    user.inherited.values().any(|state| matches!(state, Inherited::Combo(combo) if combo.list == hwnd))
+    lists(&user.inherited, hwnd)
+}
+
+/// 引き継いだ部品 `inherited` のコンボボックスの開く一覧の番号か。
+pub(super) fn lists(inherited: &sake_ordered::BTreeMap<Hwnd, Inherited>, hwnd: Hwnd) -> bool {
+    inherited.values().any(|state| matches!(state, Inherited::Combo(combo) if combo.list == hwnd))
 }
 
 /// ウィンドウの番号 `hwnd` が、コンボボックスの開く一覧なら止める。一覧は Windows では本当のウィンドウだが、中身を測っていない。

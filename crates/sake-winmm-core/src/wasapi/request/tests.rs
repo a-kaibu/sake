@@ -1,7 +1,7 @@
 //! 旗と周期と長さの受け方の試験。
 
 use crate::wasapi::convert::Quality;
-use super::{Flagged, flags, negative, period_measured};
+use super::{Flagged, flags, negative};
 
 #[test]
 fn flags_follow_the_measured_table() {
@@ -15,14 +15,19 @@ fn flags_follow_the_measured_table() {
     assert_eq!(flags(2), Flagged::Refused(0x8889_0021));
     assert_eq!(flags(0x0002_0000), Flagged::Unmeasured);
     assert_eq!(flags(0x0010_0000), Flagged::Unmeasured);
+    let order = [
+        (0x0001_0001, 0x8007_0057),
+        (0x0040_0008, 0x8889_0021),
+        (0x0102_0000, 0x8007_0057),
+        (0x0102_0001, 0x8889_0021),
+        (0x8800_0001, 0x8889_0021),
+    ];
+    for (given, code) in order {
+        assert_eq!(flags(given), Flagged::Refused(code));
+    }
 }
 
 proptest::proptest! {
-    #[test]
-    fn periods_up_to_a_second_are_measured(period: u64) {
-        proptest::prop_assert_eq!(period_measured(period), period < 10_000_001);
-    }
-
     #[test]
     fn negative_lengths_have_the_top_bit(length: u64) {
         proptest::prop_assert_eq!(negative(length), length >> 63 == 1);

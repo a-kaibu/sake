@@ -38,6 +38,28 @@ impl<N> Pipes<N> {
         Asking::Asked(key, ticket)
     }
 
+    /// 標準入力に `bytes` を足して、そのつながりを返す。
+    ///
+    /// # 契約
+    /// - 拒む: 書く側を持つ標準入力が無ければ `None`
+    /// - 後: 足した分が読み手を待つ @test(the_input_reaches_its_reader)
+    pub fn fed(&mut self, bytes: &[u8]) -> Option<LinkKey> {
+        let key = self.input?;
+        self.links.get_mut(&key)?.link.feed(bytes);
+        Some(key)
+    }
+
+    /// 標準入力の書く側を閉じて、そのつながりを返す。
+    ///
+    /// # 契約
+    /// - 拒む: 書く側を持つ標準入力が無ければ `None`
+    /// - 後: もう一度呼ぶと `None` @test(the_input_reaches_its_reader)
+    pub fn input_closed(&mut self) -> Option<LinkKey> {
+        let key = self.input.take()?;
+        self.links.get_mut(&key)?.link.close(Side::Client);
+        Some(key)
+    }
+
     /// 端 `end` のハンドルを一つ閉じる。最後のハンドルなら端を閉じ、答えを配るつながりを返す。
     ///
     /// # 契約

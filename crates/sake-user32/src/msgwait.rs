@@ -371,7 +371,7 @@ const fn wakes(fresh: u32, mask: u32) -> bool {
 /// - 後: `now` より後に印の立つ時刻のうち最も早いもの @test(sake::guests msgwait::the_default_host_matches_windows)
 fn next_timer(user: &User, thread: ThreadId, now: Instant) -> Option<Instant> {
     let mut first: Option<Instant> = None;
-    for timer in &user.timers {
+    for timer in user.timers.iter() {
         let fires = timer.fires();
         if timer.thread == thread && fires > now {
             first = Some(first.map(|best| best.min(fires)).absent(Absent::Unset, fires));

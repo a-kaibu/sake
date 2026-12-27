@@ -87,6 +87,18 @@ impl From<kome::Error> for Halt {
     }
 }
 
+/// 触れられない番地を、扱わない使い方 `reason` にする。例外にならず答えも測っていない番地の失敗に使う。他の結果は変えない。
+///
+/// # Errors
+///
+/// `result` の失敗。`Fault` は `Refused(reason)` になる。
+pub fn refuse_fault<T>(result: Result<T, Halt>, reason: impl Into<Case>) -> Result<T, Halt> {
+    match result {
+        Err(Halt::Fault(_)) => Err(Halt::Refused(reason.into())),
+        other @ (Ok(_) | Err(Halt::Refused(_) | Halt::Exhausted(_) | Halt::Broken(_))) => other,
+    }
+}
+
 /// 関数の外へ頼むこと。答えの型は頼みごとに決まるので、続きが別の頼みの答えを受け取ることは無い。
 pub trait Ask {
     /// 済んだときに受け取るもの。

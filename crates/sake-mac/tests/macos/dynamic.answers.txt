@@ -187,6 +187,33 @@ end
 case strftime_5
 run exit 0 5b30302035332020312d4a616e2d3030303520362030302030312f30312f30352031333a30303a30305d34303b5b30352030303035202b3030303020555443202520536174204a616e2020312031333a30303a30302055544320303030355d34383b5b2d3120303520303120715d31303b5b706c61696e20255d373b5b5d303b
 end
+case syslog
+run exit 10 6f75740a
+end
+case syslog_format
+run exit 10 6f75740a
+end
+case syslog_errno
+run exit 22
+end
+case syslog_errno_extended
+run exit 22
+end
+case syslog_errno_emergency
+run exit 22
+end
+case syslog_errno_kept
+run exit 22
+end
+case syslog_errno_again
+run exit 9
+end
+case syslog_errno_masked
+run exit 22
+end
+case syslog_closed
+run exit 32 6f75740a
+end
 case strftime_zoneless
 run exit 0 5b5554437c2b303030305d393b5b2020207c2b303030305d393b5b7c5d313b5b2020207c2b303030305d393b
 end

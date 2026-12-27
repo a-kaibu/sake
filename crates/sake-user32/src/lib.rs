@@ -91,7 +91,7 @@ pub(crate) mod props;
 pub mod retrieve;
 pub mod seq;
 mod timers;
-pub use sake_user32_core::timers::{Setting, TIMER_MAXIMUM, TIMER_MINIMUM, Timer};
+pub use sake_user32_core::timers::{Key, Setting, TIMER_MAXIMUM, TIMER_MINIMUM, Timer, TimerTable};
 mod queue;
 mod msgstate;
 pub(crate) mod msgbox;
@@ -270,7 +270,7 @@ pub struct User {
     /// スレッドごとの既定の IME のウィンドウ。
     pub ime_windows: imewnd::ImeWindows,
     /// タイマ。
-    pub timers: Vec<Timer>,
+    pub timers: TimerTable,
     /// 作成の途中のウィンドウの CreateWindowExA の引数 (WM_CREATE にも同じ CREATESTRUCTA を渡す)。
     pub creating: BTreeMap<Hwnd, [u32; 12]>,
     /// 子を作る前のダイアログのテンプレート (DialogBoxParamA の WM_SETFONT の後で子を作る)。
@@ -333,8 +333,6 @@ pub struct User {
     /// 最小化したことのあるウィンドウ。
     pub(crate) iconics: iconic::Iconics,
     next_hwnd: u32,
-    next_thread_timer: u32,
-    next_order: u64,
     /// BeginDeferWindowPos の、まだ終えていない束。
     pub(crate) batches: defer::Batches,
     /// ShowScrollBar がバーを出したことがあるか (プロセスで初めての呼び出しは最後のエラーが 0)。
@@ -465,7 +463,7 @@ impl User {
         if !self.windows.values().any(|other| other.thread == window.thread) {
             self.ime_windows.windowless(window.thread);
         }
-        self.timers.retain(|timer| timer.hwnd != hwnd.0);
+        self.timers.forget_window(hwnd.0);
         // 壊したウィンドウのホットキーは消える。
         self.desktop.hot_keys.forget(|target| target.window == Some(hwnd));
         self.queues.forget_window(hwnd);
@@ -520,7 +518,7 @@ impl User {
         self.openings.remove(&thread);
         self.ime.exited(thread);
         self.local.hooks.exited(thread);
-        self.timers.retain(|timer| timer.thread != thread);
+        self.timers.forget_thread(thread);
         self.documents.retain(|_, (reader, _)| *reader != thread);
         self.carets.exited(thread);
         self.blinks.remove(&thread);
