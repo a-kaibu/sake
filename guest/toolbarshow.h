@@ -16,22 +16,40 @@ IMPORT HDC WINAPI GetWindowDC(HWND hwnd);
 
 IMPORT HWND WINAPI WindowFromDC(HDC dc);
 IMPORT BOOL WINAPI GetViewportOrgEx(HDC dc, int *point);
+IMPORT DWORD WINAPI GetObjectType(void *object);
 
 static HDC canvas_dc;
 static HWND watched;
 static HBRUSH painted_by_parent;
 
+/* NMTBCUSTOMDRAW の欄を書く。0、4、12、13、14 番はハンドルなので、0 かどうかだけを書く。 */
+static void custom_draw(const DWORD *fields) {
+    int index;
+    for (index = 1; index < 28; index++) {
+        if (index == 4 || index == 12 || index == 13 || index == 14) {
+            number(" set=", fields[index] != 0);
+        } else {
+            number(" ", (int)fields[index]);
+        }
+    }
+    number(" from=", fields[0] == (DWORD)watched);
+}
+
 /* 帯を描き直す間に親が受けるメッセージを書き、帯の DC の地の塗りは青にして誰が塗ったかを絵に残す。 */
 static LRESULT WINAPI parent_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    if (watched && (msg == 0x0014u || msg == 0x0318u || msg == 0x004Eu)) {
+    if (watched) {
         int origin[2] = {0, 0};
         put(" parent message=");
         put_hex(msg);
-        if (msg != 0x004Eu) {
+        if (msg == 0x0014u || msg == 0x0318u) {
             GetViewportOrgEx((HDC)wparam, origin);
             number(" own=", WindowFromDC((HDC)wparam) == watched);
+            number(" type=", (int)GetObjectType((void *)wparam));
             number(" org.x=", origin[0]);
             number(" org.y=", origin[1]);
+        }
+        if (msg == 0x004Eu) {
+            custom_draw((const DWORD *)lparam);
         }
         put("\r\n");
         if (msg == 0x0014u) {
@@ -133,6 +151,9 @@ static void on_screen(const char *name, DWORD style, int labels, HGDIOBJ font) {
     watched = bar;
     InvalidateRect(bar, NULL, 1);
     shown(name, bar);
+    put(name);
+    put(" sent:\r\n");
+    SendMessageW(bar, WM_PAINT_, (WPARAM)canvas_dc, 0);
     watched = NULL;
     DestroyWindow(parent);
     DeleteObject(images);
