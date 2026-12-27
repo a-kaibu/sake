@@ -5,6 +5,7 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_mac_core::appkit::library::{Class, TabMethod};
 use sake_mac_core::appkit::views::{Kind, Placing};
+use sake_num::{Absent, OrAbsent as _};
 use sake_process::input::Input;
 use sake_x64::{Cpu, Reg};
 
@@ -28,17 +29,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             }
             TabMethod::Count => sake_num::len64(app(messaging)?.screen.tabs(this).ok_or_else(receiver)?.0.len()),
             // (選ぶ項目が無いと nil)
-            TabMethod::Selected => match app(messaging)?.screen.tabs(this).ok_or_else(receiver)?.1 {
-                Some(item) => item,
-                None => 0,
-            },
+            TabMethod::Selected => app(messaging)?.screen.tabs(this).ok_or_else(receiver)?.1.absent(Absent::NotFound, 0),
             TabMethod::IndexOf => {
                 let items = app(messaging)?.screen.tabs(this).ok_or_else(receiver)?.0;
                 // (入っていない項目の番号は `NSNotFound`)
-                match items.iter().position(|&item| item == value) {
-                    Some(index) => sake_num::len64(index),
-                    None => i64::MAX.cast_unsigned(),
-                }
+                items.iter().position(|&item| item == value).map(sake_num::len64).absent(Absent::NotFound, i64::MAX.cast_unsigned())
             }
             TabMethod::Select => {
                 let index = usize::try_from(value).map_err(|_| argument())?;

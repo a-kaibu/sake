@@ -15,6 +15,7 @@ mod method;
 mod methods;
 mod ranges;
 mod tabs;
+mod timers;
 
 pub use class::Class;
 pub use method::Method;
@@ -300,19 +301,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"traitsOfFont:", assembly.ask(Method::Manager(Manager::Traits))),
     ]);
     let [slider, level, indicator] = ranges::tables(&mut assembly);
-    let timer = methods([
-        (b"isValid", assembly.ask(Method::Timer(TimerMethod::IsValid))),
-        (b"timeInterval", assembly.ask(Method::Timer(TimerMethod::Interval))),
-        (b"userInfo", assembly.ask(Method::Timer(TimerMethod::UserInfo))),
-        (b"invalidate", assembly.ask(Method::Timer(TimerMethod::Invalidate))),
-    ]);
-    let timer_class = methods([
-        (b"timerWithTimeInterval:target:selector:userInfo:repeats:", assembly.ask_with_fourth(Method::Timer(TimerMethod::Make))),
-        (b"scheduledTimerWithTimeInterval:target:selector:userInfo:repeats:", assembly.ask_with_fourth(Method::Timer(TimerMethod::Schedule))),
-    ]);
-    let run_loop = methods([(b"addTimer:forMode:", assembly.ask_with_fourth(Method::Timer(TimerMethod::Add)))]);
-    let main_loop = assembly.ask(Method::Timer(TimerMethod::MainLoop));
-    let run_loop_class = methods([(b"mainRunLoop", main_loop), (b"currentRunLoop", main_loop)]);
+    let [timer, timer_class, run_loop, run_loop_class] = timers::tables(&mut assembly);
     let manager_class = methods([(b"sharedFontManager", assembly.ask(Method::Manager(Manager::Shared)))]);
     let color = methods([
         (b"redComponent", assembly.ask(Method::Color(ColorMethod::Component(Channel::Red)))),
