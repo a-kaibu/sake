@@ -68,7 +68,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if at == 0 {
             return Err(Errno::BadAddress.into());
         }
-        let setting = self.thread.timer.get(self.host.now().nanos());
+        let setting = self.process.timer.get(self.host.now().nanos());
         self.put_timer(at, setting)?;
         Ok(0)
     }
@@ -88,7 +88,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
         };
         Self::real(which)?;
-        let before = self.thread.timer.set(self.host.now().nanos(), setting);
+        let before = self.process.timer.set(self.host.now().nanos(), setting);
         self.put_timer(old, before)?;
         Ok(0)
     }
@@ -99,6 +99,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: `seconds` 秒の後に SIGALRM が届く。0 なら止める。戻り値は前の残りの秒 @test(timers_ring_like_linux)
     pub(super) fn alarm(&mut self, seconds: u32) -> u64 {
         let now = self.host.now().nanos();
-        self.thread.timer.alarm(now, seconds)
+        self.process.timer.alarm(now, seconds)
     }
 }
