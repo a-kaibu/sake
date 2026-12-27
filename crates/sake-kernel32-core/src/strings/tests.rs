@@ -3,7 +3,7 @@ use sake_ordered::BTreeMap;
 use sake_winapi::args::{Ansi, Capacity, FromArg, TextIn, TextOut, Wide};
 use sake_winapi::guest::Guest;
 
-use super::{lstrcat_a, lstrcpy_a, lstrcpy_w, lstrcpyn_a, lstrcpyn_w, lstrlen_a, lstrlen_w};
+use super::{lstrcat_a, lstrcat_w, lstrcpy_a, lstrcpy_w, lstrcpyn_a, lstrcpyn_w, lstrlen_a, lstrlen_w};
 use crate::testing::process;
 
 /// 読み元の番地と、書き先の番地と、書き先の先の書けない番地。
@@ -80,6 +80,20 @@ proptest! {
         let answer = lstrcpy_w(Guest::new(&mut bytes, id), (TextOut::from_arg(TO), TextIn::from_arg(FROM))).unwrap();
         prop_assert_eq!(answer.value, TO);
         prop_assert_eq!(read(&bytes, TO, source.len()), source);
+    }
+
+    #[test]
+    fn a_wide_append_keeps_the_units(head in proptest::collection::vec(1u16.., 0..16), tail in proptest::collection::vec(1u16.., 0..16)) {
+        let (_kernel, id) = process();
+        let wide = |units: &[u16]| -> Vec<u8> { units.iter().copied().chain([0]).flat_map(u16::to_le_bytes).collect() };
+        let mut bytes = memory(&wide(&tail), 0xEE);
+        for (at, byte) in (TO..).zip(wide(&head)) {
+            bytes.insert(at, byte);
+        }
+        let answer = lstrcat_w(Guest::new(&mut bytes, id), (TextOut::from_arg(TO), TextIn::from_arg(FROM))).unwrap();
+        prop_assert_eq!(answer.value, TO);
+        let joined = wide(&[head, tail].concat());
+        prop_assert_eq!(read(&bytes, TO, joined.len()), joined);
     }
 
     #[test]

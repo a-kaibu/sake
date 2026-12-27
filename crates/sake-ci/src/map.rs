@@ -226,6 +226,8 @@ mod tests {
         let kept = format!("name: {ARTIFACT}\n          path: target/maps\n");
         let maps = include_str!("../../../.github/workflows/maps.yml");
         assert!(maps.contains(&kept) && !maps.contains("actions/cache/save"));
+        // 打ち切られた組の記録は残らず、表ができない。
+        assert!(maps.contains("    timeout-minutes: 180\n"));
         // 週のどの日も表を作り直す。日曜の抜けた表は、足したゲストを知らないまま PR に使われた。
         for workflow in [include_str!("../../../.github/workflows/nightly.yml"), include_str!("../../../.github/workflows/weekly.yml")] {
             assert!(workflow.contains("uses: ./.github/workflows/maps.yml"));

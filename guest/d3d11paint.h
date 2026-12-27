@@ -124,7 +124,18 @@ static inline void drop(TARGET *gone) {
     release(gone->deep);
 }
 
-static DWORD pixel_size(DWORD format) { return format == FLOATS ? 16 : format == DEEP || format == FOUR_HALVES ? 8 : format == DEEP_SHORT ? 2 : 4; }
+static DWORD pixel_size(DWORD format) {
+    if (format == FLOATS) {
+        return 16;
+    }
+    if (format == DEEP || format == FOUR_HALVES || format == 11 || format == 16) {
+        return 8;
+    }
+    if (format == 61 || format == 65) {
+        return 1;
+    }
+    return format == DEEP_SHORT || format == 49 || format == 54 || format == HALVES || format == 85 || format == 86 || format == 115 ? 2 : 4;
+}
 
 /* 中身を読む。`raw` なら語を行ごとに、そうでなければ畳んだ値を書く。 */
 static void show_memory(const char *name, void *memory, const TEXTURE2 *desc, DWORD raw) {

@@ -6,8 +6,9 @@
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::appkit::library::Method;
-use crate::foundation::library::Text;
+use crate::foundation::library::{Info, Text};
 use crate::libsystem::PAGE;
+use numbers::every;
 
 /// ホストの呼び出しの種類の印 (RAX の上の 8 ビット)。
 pub const CLASS: u32 = 0x7E00_0000;
@@ -88,6 +89,8 @@ pub enum Call {
     ClaimReturned,
     /// `NSString` のメソッド。レジスタはメソッドの呼び出しのまま (RDI が受け手、RDX が引数)、答えは RAX。
     Text(Text),
+    /// `NSLog` と Foundation の情報のメソッド。レジスタはメソッドの呼び出しのままで、RCX は R10 に移す。
+    Info(Info),
     /// AppKit のメソッド。
     App(Method),
 }
@@ -95,44 +98,6 @@ pub enum Call {
 /// libobjc の `NSObject` のクラスの番地。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Root(pub u64);
-
-/// 番号の順。
-const CALLS: [Call; 29] = [
-    Call::Send,
-    Call::SendSuper,
-    Call::SendNamed(Named::Alloc),
-    Call::SendNamed(Named::Init),
-    Call::SendNamed(Named::New),
-    Call::SendNamed(Named::Retain),
-    Call::SendNamed(Named::Release),
-    Call::SendNamed(Named::Autorelease),
-    Call::Allocate,
-    Call::ClassOf,
-    Call::Retain,
-    Call::Release,
-    Call::Autorelease,
-    Call::NextDestructor,
-    Call::Free,
-    Call::PoolPush,
-    Call::PoolNext,
-    Call::ReturnAutoreleased,
-    Call::RetainReturned,
-    Call::ClaimReturned,
-    Call::Text(Text::Length),
-    Call::Text(Text::CharacterAtIndex),
-    Call::Text(Text::Utf8String),
-    Call::Text(Text::UppercaseString),
-    Call::Text(Text::LowercaseString),
-    Call::Text(Text::StringByAppendingString),
-    Call::Text(Text::IsEqualToString),
-    Call::Text(Text::StringWithUtf8String),
-    Call::Text(Text::StringWithFormat),
-];
-
-/// 全ての呼び出し (番号の順): libobjc と Foundation の後に AppKit。
-fn every() -> impl Iterator<Item = Call> {
-    CALLS.into_iter().chain(Method::ALL.into_iter().map(Call::App))
-}
 
 impl Call {
     /// システムコールの番号。
@@ -441,3 +406,4 @@ pub fn library(base: u64) -> Library {
 
 #[cfg(test)]
 mod tests;
+mod numbers;

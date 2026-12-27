@@ -576,6 +576,7 @@ _lopen@8
 _lread@12
 _lwrite@12
 lstrcatA@8
+lstrcatW@8
 lstrcmpA@8
 lstrcmpW@8
 lstrcmpiA@8

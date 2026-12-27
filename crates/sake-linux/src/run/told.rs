@@ -1,0 +1,200 @@
+//! `/proc` の内容を作る。
+
+use super::table;
+use sake_mem::guest::len64;
+use sake_files::{SocketLink, Fixed, Told, Transport};
+use sake_files::store::Store;
+use sake_linux_core::{netlink, limits, net, cmdline, cpuinfo, volume};
+use crate::calls::{self, ToldRead};
+use crate::disk::Disk;
+use sake_linux_core::system::{self, Counted};
+use sake_linux_core::stat::{Activity, Life};
+use sake_linux_core::status::self;
+use sake_linux_core::schedule::Exit;
+use crate::end::{End, state};
+use crate::machine::Machine;
+use crate::errno::Errno;
+use crate::signals::Signals;
+use crate::thread::{ProcessState, Thread};
+use super::options::{Clocks, Memories};
+use super::report::{report, describe, told_activity};
+use crate::run::table::{Placed, Run, Slot, Task, View};
+use super::{Processes, exit, failure, broken};
+
+impl<M: Machine> Processes<M> {
+    /// `task` の読む `/proc/<番号>` のファイルの内容を写して、戻す答えを返す。引数の並びは読むたびに今のメモリから作り、様子の一行は
+    /// 先頭から読むときに作って、続きはその写しを読む。
+    ///
+    /// # 契約
+    /// - 拒む: 持ち主がもう居なければ ESRCH、書く先に触れられなければ EFAULT
+    /// - 後: 写した長さ。終わって受け取られていないプロセスの引数の並びは 0 @test(processes_behave_like_linux)
+    /// - 失敗: 変えうる self, disk, task — 写した後で止まる
+    pub(super) fn tell<S: Store>(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &mut Disk<S>, read: ToldRead, clocks: Clocks) -> Result<u64, End> {
+        let ToldRead { fd, told, from, at, count } = read;
+        if !M::ABI.reaches(at, count) {
+            return Ok(failure(Errno::BadAddress));
+        }
+        let asked = cmdline::Part { at: from, count };
+        let piece = match told {
+            Told::Arguments(process) => {
+                let Some((area, arguments)) = self.arguments(memories, task, process.0)? else { return Ok(failure(Errno::NoProcess)) };
+                cmdline::piece(&area, arguments, asked).to_vec()
+            }
+            Told::Environment(process) => {
+                let Some((area, arguments)) = self.arguments(memories, task, process.0)? else { return Ok(failure(Errno::NoProcess)) };
+                cmdline::environment(&area, arguments, asked).to_vec()
+            }
+            Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(..) | Told::Maps(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_) => {
+                if from == 0 || disk.files.kept(fd).is_none() {
+                    let Some(line) = self.text(memories, task, disk, told, clocks)? else { return Ok(failure(Errno::NoProcess)) };
+                    disk.files.keep(fd, line).map_err(broken)?;
+                }
+                let Some(text) = disk.files.kept(fd) else { return Err(state("写したはずの内容が無い")) };
+                cmdline::part(text, asked).to_vec()
+            }
+        };
+        let written = memories.of(task.placed.process)?.copy_out(at, &piece)?;
+        if written == 0 && !piece.is_empty() {
+            return Ok(failure(Errno::BadAddress));
+        }
+        let written = len64(written);
+        disk.files.told_passed(fd, written).map_err(broken)?;
+        Ok(written)
+    }
+
+    /// 読むときに内容の全体を作るファイルの内容。居ないプロセスのものは `None`。
+    pub(super) fn text<S: Store>(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &mut Disk<S>, told: Told, clocks: Clocks) -> Result<Option<Vec<u8>>, End> {
+        Ok(match told {
+            Told::Arguments(_) | Told::Environment(_) => return Err(state("引数と環境の並びは全体を作らない")),
+            Told::Name(process) => self.name(task, process.0),
+            Told::Status(process) => self.line(memories, task, process.0)?,
+            Told::Report(process) => self.report_on(memories, task, disk, process.0)?,
+            Told::Maps(process) => self.maps(memories, task, disk, process.0)?,
+            Told::Mounts(_, list) => {
+                let root = disk.files.volume(sake_files::Path::here(b"/")).map_err(broken)?;
+                Some(calls::volume::listed(list, root))
+            }
+            Told::Processors => Some(cpuinfo::cpuinfo(&self.machine.processor())),
+            Told::Memory => Some(self.usage(memories, task, disk)?.meminfo()),
+            Told::Uptime => Some(system::uptime(system::Ran { uptime: clocks.uptime, busy: self.busy })),
+            Told::Statistics => {
+                let waiting = self.tasks.count(|run, _| run == Run::Suspended);
+                let counted = Counted {
+                    uptime: clocks.uptime,
+                    busy: self.busy,
+                    niced: self.niced,
+                    booted: clocks.booted,
+                    switches: self.switches,
+                    started: self.spawned,
+                    running: self.active().saturating_add(1).saturating_sub(waiting),
+                    blocked: waiting,
+                };
+                Some(system::statistics(&counted))
+            }
+            Told::LocalSockets => {
+                let open = disk.files.sockets();
+                let mut sockets = Vec::with_capacity(open.len());
+                for row in &open {
+                    let link = match row.link {
+                        SocketLink::Alone => net::Link::Alone,
+                        SocketLink::Joined => net::Link::Joined,
+                        SocketLink::Cut => net::Link::Cut,
+                        SocketLink::Message { referrers, established } => net::Link::Message { referrers, established },
+                    };
+                    sockets.push(net::Row { kind: calls::socket_kind(row.kind), inode: row.inode, link, listening: row.listening, name: &row.name });
+                }
+                Some(net::local(&sockets))
+            }
+            Told::Fixed(Fixed::Tcp) => Some(net::tcp(&disk.files.internet_rows(Transport::Stream))),
+            Told::Fixed(Fixed::Udp) => Some(net::udp(&disk.files.internet_rows(Transport::Datagram))),
+            Told::Fixed(Fixed::Raw) => Some(net::RAW.to_vec()),
+            // (ブロック装置が一つも無ければ、本物の Linux は `partitions` の見出しも書かない)
+            Told::Fixed(Fixed::Modules | Fixed::Partitions) => Some(Vec::new()),
+            Told::Fixed(Fixed::Version) => Some(system::version(calls::RELEASE, calls::BUILD)),
+            Told::Fixed(Fixed::Filesystems) => Some(volume::filesystems()),
+            Told::Fixed(Fixed::Tainted) => Some(b"0\n".to_vec()),
+            Told::Fixed(Fixed::LogRestriction) => Some(b"1\n".to_vec()),
+            Told::Fixed(Fixed::NodeName) => Some(system::setting(calls::NODE_NAME)),
+            Told::Fixed(Fixed::DomainName) => Some(system::setting(calls::DOMAIN_NAME)),
+            Told::Fixed(Fixed::SystemName) => Some(system::setting(calls::SYSTEM_NAME)),
+            Told::Fixed(Fixed::Release) => Some(system::setting(calls::RELEASE)),
+            Told::Fixed(Fixed::Build) => Some(system::setting(calls::BUILD)),
+            Told::Fixed(Fixed::GroupLimit) => Some(format!("{}\n", limits::SUPPLEMENTARY_GROUPS_MAX).into_bytes()),
+            Told::Fixed(Fixed::Routes) => Some(net::ROUTES.to_vec()),
+            Told::Fixed(Fixed::Devices) => Some(net::devices(netlink::interfaces(disk.files.network_source()).iter().map(|interface| interface.name))),
+            Told::Load => {
+                let total = len64(self.tasks.len()).saturating_add(1);
+                Some(system::loadavg(self.load.levels(), system::Tasks { runnable: self.active().saturating_add(1), total, last: self.next.saturating_sub(1) }))
+            }
+        })
+    }
+
+    /// プロセス `process` の `/proc/<番号>/stat` の一行。居なければ `None`。
+    pub(super) fn line(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, process: u32) -> Result<Option<Vec<u8>>, End> {
+        // (先に終わった長の終了コードは、プロセスが終わるまで親に伝わらない)
+        let ended = |departed: Thread, held: &ProcessState, threads: u64| report(&departed, held, &Signals::default(), Life::Ended(Exit::Code(0)), threads);
+        if process == task.process.number() {
+            return match self.leading(task) {
+                Some((view, activity)) => Self::living(memories, &view, activity).map(Some),
+                None => Ok(task.process.departed.map(|departed| ended(departed, &task.process, self.tasks.population(process).saturating_add(2)))),
+            };
+        }
+        match self.tasks.get(process) {
+            None => Ok(None),
+            Some(Slot::Zombie(zombie)) => Ok(Some(report(&zombie.own, &zombie.process, &zombie.signals, Life::Ended(exit(&zombie.end)?), 1))),
+            Some(Slot::Live(table::Process { state: held @ ProcessState { departed: Some(departed), .. }, .. })) => Ok(Some(ended(*departed, held, self.tasks.population(process)))),
+            Some(Slot::Live(_) | Slot::Lent(_)) => {
+                let leader = self.tasks.leader(process).ok_or(state("スレッドの無いプロセス"))?;
+                let (state, entry) = self.tasks.thread(leader).ok_or(crate::end::state("スレッドの無いプロセス"))?;
+                Self::living(memories, &entry.view(state, self.tasks.population(process)), entry.activity()).map(Some)
+            }
+        }
+    }
+
+    /// 番号 `process` の `status` の内容。居なければ `None`。
+    pub(super) fn report_on<S: Store>(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &Disk<S>, process: u32) -> Result<Option<Vec<u8>>, End> {
+        // (残っているシグナルの数は、利用者ごとに数える)
+        let user = task.own.user();
+        let mut queued = len64(task.signals.queued(&task.process.handlers));
+        queued = queued.saturating_add(self.tasks.queued_by(user));
+        let ended = |departed: Thread, held: &ProcessState, threads: u64| describe(&departed, held, &Signals::default(), status::Life::Ended, (queued, threads));
+        if process == task.process.number() {
+            return match self.leading(task) {
+                Some((view, activity)) => Self::reported(memories, &view, disk, told_activity(activity), queued).map(Some),
+                None => Ok(task.process.departed.map(|departed| ended(departed, &task.process, self.tasks.population(process).saturating_add(2)))),
+            };
+        }
+        match self.tasks.get(process) {
+            None => Ok(None),
+            Some(Slot::Zombie(zombie)) => Ok(Some(describe(&zombie.own, &zombie.process, &zombie.signals, status::Life::Ended, (queued, 1)))),
+            Some(Slot::Live(table::Process { state: held @ ProcessState { departed: Some(departed), .. }, .. })) => Ok(Some(ended(*departed, held, self.tasks.population(process)))),
+            Some(Slot::Live(_) | Slot::Lent(_)) => {
+                let leader = self.tasks.leader(process).ok_or(state("スレッドの無いプロセス"))?;
+                let (held, entry) = self.tasks.thread(leader).ok_or(state("スレッドの無いプロセス"))?;
+                Self::reported(memories, &entry.view(held, self.tasks.population(process)), disk, told_activity(entry.activity()), queued).map(Some)
+            }
+        }
+    }
+
+    /// 終わっていないプロセス `task` の `status` の内容。
+    pub(super) fn reported<S: Store>(memories: &mut Memories<'_, M::Region>, task: &View<'_, M::Cpu>, disk: &Disk<S>, activity: status::Activity, queued: u64) -> Result<Vec<u8>, End> {
+        let process = task.process.number();
+        let Some((umask, descriptors)) = disk.files.holdings(sake_files::Process(process)) else { return Err(state("生きているプロセスの記述子の表が無い")) };
+        let (sizes, text) = memories.of(task.placed.process)?.sizes()?;
+        let activity = if task.process.job.halted().is_some() { status::Activity::Stopped } else { activity };
+        let life = status::Life::Alive { activity, umask, descriptors, sizes, text };
+        Ok(describe(task.own, task.process, task.signals, life, (queued, task.threads)))
+    }
+
+    /// 終わっていないプロセス `task` の一行。
+    pub(super) fn living(memories: &mut Memories<'_, M::Region>, task: &View<'_, M::Cpu>, activity: Activity) -> Result<Vec<u8>, End> {
+        let memory = memories.of(task.placed.process)?.measures()?;
+        let activity = if task.process.job.halted().is_some() { Activity::Stopped } else { activity };
+        Ok(report(task.own, task.process, task.signals, Life::Alive(activity, memory), task.threads))
+    }
+
+    /// `placed` の引数の文字列のあった所 ([`ProcessMemory::argument_strings`])。
+    pub(super) fn argument_strings(memories: &mut Memories<'_, M::Region>, placed: &Placed<M::Cpu>) -> Result<(Vec<u8>, usize), End> {
+        memories.of(placed.process)?.argument_strings()
+    }
+}
