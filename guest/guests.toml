@@ -5344,6 +5344,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wasapiflags"
+about = "IAudioClient::Initialize の旗・周期・長さ・セッションの受け方と、知らせのイベントのゲスト (`guest/wasapiflags.c`)。"
+golden = true
+
+[[guest]]
 name = "concode"
 about = "コンソールのプログラムの、コンソールのコードページのゲスト (`guest/concode.c`、体験版 35b2 の mono)。"
 golden = true
