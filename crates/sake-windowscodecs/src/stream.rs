@@ -1,11 +1,12 @@
 //! IWICStream。
 //!
 //! 全て Windows 実機 (guest/wicstream.golden) で測った。流れの状態と読み書きの決まりは [`super::flow`]。
-//! - Revert・LockRegion・UnlockRegion・Clone・CopyTo・SetSize は、初期化の前でも引数が NULL でも E_NOTIMPL。
-//! - Commit は旗によらず S_OK。Stat は旗を見ず、名前はいつも NULL。
+//! - 流れの状態だけで答える方法は [`sake_windowscodecs_core::stream`]。Stat は旗を見ず、名前はいつも NULL。
 //! - 初期化は一度だけ。断られた初期化は数えない。
 
 use super::Windowscodecs;
+use super::objects::Object;
+use sake_windowscodecs_core::stream::calls;
 use super::cases::WindowscodecsCase;
 use super::file::{Purpose, opened};
 use super::flow::{self, Flow, Tap};
@@ -20,7 +21,7 @@ use sake::win::api::{Dll, api, unsupported};
 use sake::win::args::{AccessMask, ComObject, DataLength, Flags, Offset, SeekOrigin};
 use sake::win::ctx::Ctx;
 use sake::win::ole32::flow::Spot;
-use sake::win::ole32::com::{Interface, S_OK, Slot};
+use sake::win::ole32::com::{Interface, Slot};
 use sake::win::{Reply, state};
 
 mod opening;
@@ -38,14 +39,14 @@ pub static IWICSTREAM: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICStream::Read", stream_read)),
         Slot::Api(api!(Windowscodecs, "IWICStream::Write", stream_write)),
         Slot::Api(api!(Windowscodecs, "IWICStream::Seek", stream_seek)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::SetSize", stream_set_size)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::CopyTo", stream_copy_to)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::Commit", stream_commit)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::Revert", stream_revert)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::LockRegion", stream_lock_region)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::UnlockRegion", stream_unlock_region)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::SetSize", pure(streams) calls::set_size)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::CopyTo", pure(streams) calls::copy_to)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::Commit", pure(streams) calls::commit)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::Revert", pure(streams) calls::revert)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::LockRegion", pure(streams) calls::lock_region)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::UnlockRegion", pure(streams) calls::lock_region)),
         Slot::Api(api!(Windowscodecs, "IWICStream::Stat", stream_stat)),
-        Slot::Api(api!(Windowscodecs, "IWICStream::Clone", stream_clone)),
+        Slot::Api(api!(Windowscodecs, "IWICStream::Clone", pure(streams) calls::clone_stream)),
         Slot::Api(api!(Windowscodecs, "IWICStream::InitializeFromIStream", from_stream)),
         Slot::Api(api!(Windowscodecs, "IWICStream::InitializeFromFilename", from_filename)),
         Slot::Api(api!(Windowscodecs, "IWICStream::InitializeFromMemory", from_memory)),
@@ -138,86 +139,16 @@ pub(super) const fn joined(low: u32, high: u32) -> u64 {
     u64::from_le_bytes([a, b, c, d, e, f, g, h])
 }
 
-/// 流れの状態に触れず、いつも E_NOTIMPL を返す方法。
-///
-/// # 契約
-/// - 拒む: IWICStream でない物なら `End`
-/// - 後: E_NOTIMPL @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)
-fn never(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Reply, End> {
-    flow::stream_number(ctx, api, this)?;
-    Ok(Reply::Return(code(Refusal::NotImplemented)))
+fn streams<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::State<'a> {
+    let (windowscodecs, ..) = ctx.layers();
+    calls::State { streams: windowscodecs }
 }
 
-/// IStream::SetSize。
-///
-/// # 契約
-/// - 拒む: IWICStream でない物なら `End`
-/// - 後: 大きさによらず E_NOTIMPL。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Offset, Offset)) -> Result<Reply, End>)]
-fn stream_set_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (ComObject, Offset, Offset)) -> Result<Reply, End> {
-    never(ctx, "IWICStream::SetSize", this.0)
-}
-
-/// IStream::CopyTo。
-///
-/// # 契約
-/// - 拒む: IWICStream でない物なら `End`
-/// - 後: 引数によらず E_NOTIMPL。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Offset, Offset, Va, Va)) -> Result<Reply, End>)]
-fn stream_copy_to(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (ComObject, ComObject, Offset, Offset, Va, Va)) -> Result<Reply, End> {
-    never(ctx, "IWICStream::CopyTo", this.0)
-}
-
-/// IStream::Commit。
-///
-/// # 契約
-/// - 拒む: IWICStream でない物なら `End`
-/// - 後: 初期化の前は WINCODEC_ERR_NOTINITIALIZED、他は旗によらず S_OK。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Flags)) -> Result<Reply, End>)]
-fn stream_commit(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _flags): (ComObject, Flags)) -> Result<Reply, End> {
-    let number = flow::stream_number(ctx, "IWICStream::Commit", this.0)?;
-    let unset = flow::flow(ctx.dll(), number)? == Flow::New;
-    Ok(Reply::Return(if unset { code(Refusal::NotInitialized) } else { S_OK }))
-}
-
-/// IStream::Revert。
-///
-/// # 契約
-/// - 拒む: IWICStream でない物なら `End`
-/// - 後: E_NOTIMPL。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject,)) -> Result<Reply, End>)]
-fn stream_revert(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,)) -> Result<Reply, End> {
-    never(ctx, "IWICStream::Revert", this.0)
-}
-
-/// IStream::LockRegion。
-///
-/// # 契約
-/// - 拒む: IWICStream でない物なら `End`
-/// - 後: 引数によらず E_NOTIMPL。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Offset, Offset, Offset, Offset, Flags)) -> Result<Reply, End>)]
-fn stream_lock_region(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (ComObject, Offset, Offset, Offset, Offset, Flags)) -> Result<Reply, End> {
-    never(ctx, "IWICStream::LockRegion", this.0)
-}
-
-/// IStream::UnlockRegion。
-///
-/// # 契約
-/// - 拒む: IWICStream でない物なら `End`
-/// - 後: 引数によらず E_NOTIMPL。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Offset, Offset, Offset, Offset, Flags)) -> Result<Reply, End>)]
-fn stream_unlock_region(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (ComObject, Offset, Offset, Offset, Offset, Flags)) -> Result<Reply, End> {
-    never(ctx, "IWICStream::UnlockRegion", this.0)
-}
-
-/// IStream::Clone。
-///
-/// # 契約
-/// - 拒む: IWICStream でない物なら `End`
-/// - 後: 出力先によらず E_NOTIMPL。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-fn stream_clone(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _out): (ComObject, Va)) -> Result<Reply, End> {
-    never(ctx, "IWICStream::Clone", this.0)
+impl calls::Streams for Windowscodecs {
+    fn initialized(&self, at: u32) -> Option<bool> {
+        let Some(Object::Stream(number)) = self.objects.kind_ref(at) else { return None };
+        self.flows.counted_value(*number).map(|flow: Flow| flow != Flow::New)
+    }
 }
 
 /// IStream::Stat。
