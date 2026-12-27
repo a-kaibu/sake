@@ -6,10 +6,10 @@
 //! 書けない。
 
 pub mod abi;
+mod viewer;
 
 use sake_kernel32_core::memory::regions::page_of;
 use sake_ordered::BTreeMap;
-
 use kome::{BackingId, BackingOffset, GuestRange, IoId, Kernel, MapGen, MapSource, ProcessId, Prot, Resource};
 use sake_guestmem::region::Region;
 
@@ -86,11 +86,6 @@ impl<'a> Env<'a> {
         outputs: &'a mut Vec<crate::host::Output>,
     ) -> Env<'a> {
         Env { kernel, backings, region, host, outgoing, drawn, outputs }
-    }
-
-    /// 描いた面を見せる先。
-    pub const fn viewer(&mut self) -> crate::host::screen::Viewer<'_> {
-        crate::host::screen::Viewer { now: self.kernel.now(), outputs: self.outputs }
     }
 
     /// ゲストの代わりに画素 `pixels` 個を写したことを、次に命令の数と一緒にホストへ知らせる。
