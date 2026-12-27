@@ -9,8 +9,10 @@
 mod op;
 mod round;
 mod step;
+mod subpixel;
 mod vector;
 
+pub use subpixel::{Compatible, Raster};
 pub use self::op::Set;
 use self::op::{Flow, Op};
 use self::round::Round;
@@ -228,6 +230,10 @@ pub struct Machine<'a> {
     left: u32,
     /// 複合のグリフの全体の命令の実行中か (元の座標は大きさを掛けた後の値)。
     composite: bool,
+    /// 向ける描き方。
+    raster: Raster,
+    /// ClearType の字の命令の実行中だけの状態。
+    glyph: Option<subpixel::Glyph>,
 }
 
 /// 字の区域の、輪郭の点の後の点の数 (OpenType の仕様の phantom points)。
@@ -348,7 +354,7 @@ impl<'a> Machine<'a> {
     /// - 拒む: 大きさか em の単位が 0 か、集まりに無い命令か、値の足りない命令か、溢れがあれば `None`
     /// - 後: prep の終わりの CVT・記憶域・影の区域・描き方の状態。向きと基準の点と区域は始まりの値 @test(the_programs_of_the_gothic_run_at_every_size)
     #[must_use]
-    pub fn prepared(program: Program<'a>, upm: u16, size: Ppem) -> Option<Machine<'a>> {
+    pub fn prepared(program: Program<'a>, upm: u16, size: Ppem, raster: Raster) -> Option<Machine<'a>> {
         let ppem = Pair { wide: i64::from(size.wide), tall: i64::from(size.tall) };
         let (largest, upm) = (ppem.wide.max(ppem.tall), i64::from(upm));
         let ratio = Pair { wide: scaled(ppem.wide, ONE, largest)?, tall: scaled(ppem.tall, ONE, largest)? };
@@ -373,6 +379,8 @@ impl<'a> Machine<'a> {
             ends: Vec::new(),
             left: LONGEST,
             composite: false,
+            raster,
+            glyph: None,
         };
         machine.start(State::START);
         machine.run(program.functions, 0)?;
@@ -394,7 +402,7 @@ impl<'a> Machine<'a> {
     ///
     /// # 契約
     /// - 拒む: 大きさの他の条件 (SCANCTRL のビット 9 から 13) か、0 と 1 の他の SCANTYPE なら `None`
-    /// - 後: SCANCTRL の条件に合えば SCANTYPE の補い方、合わなければ [`Dropout::Off`] @test(the_scan_control_follows_the_size)
+    /// - 後: SCANCTRL の条件に合えば SCANTYPE の補い方 (4 は ClearType の実行だけ)、合わなければ [`Dropout::Off`] @test(the_scan_control_follows_the_size)
     #[must_use]
     pub const fn dropout(&self) -> Option<Dropout> {
         let (most, conditions) = (self.scan_control & 0xFF, self.scan_control >> 8);
@@ -407,6 +415,7 @@ impl<'a> Machine<'a> {
             _ if !on => Some(Dropout::Off),
             0 => Some(Dropout::WithStubs),
             1 => Some(Dropout::WithoutStubs),
+            4 if matches!(self.raster, Raster::ClearType(_)) => Some(Dropout::SmartWithStubs),
             _ => None,
         }
     }
@@ -434,7 +443,10 @@ impl<'a> Machine<'a> {
         }
         for units in sides {
             let first = scaled(units, per_pixel.wide, self.upm)?;
-            let now = scaled(first, 1, PIXEL)?.checked_mul(PIXEL)?;
+            let now = match self.raster {
+                Raster::Bilevel => scaled(first, 1, PIXEL)?.checked_mul(PIXEL)?,
+                Raster::ClearType(_) => Machine::fine_side(first)?,
+            };
             let along = |wide: i64| Pair { wide, tall: 0 };
             self.knots.push(Knot { units: along(units), first: along(first), now: along(now), touched: Pair::default(), on: true });
         }
@@ -448,7 +460,11 @@ impl<'a> Machine<'a> {
         if self.control & 1 == 0 {
             let (controls, storage, twilight) = (self.controls.clone(), self.storage.clone(), self.twilight.clone());
             self.start(self.prepared);
-            let ran = self.run(code, 0);
+            if let Raster::ClearType(_) = self.raster {
+                self.glyph = Some(subpixel::Glyph::starting(self.knots.len(), !self.composite));
+            }
+            let ran = self.run(code, 0).and_then(|()| self.adjust_across());
+            self.glyph = None;
             self.controls = controls;
             self.storage = storage;
             self.twilight = twilight;
@@ -483,7 +499,11 @@ impl<'a> Machine<'a> {
             let length = scaled(i64::from(offset), ppem.checked_mul(PIXEL)?, upm)?;
             if round { scaled(length, 1, PIXEL)?.checked_mul(PIXEL) } else { Some(length) }
         };
-        let (dx, dy) = (place(wide, size.wide)?, place(tall, size.tall)?);
+        let dx = match self.raster {
+            Raster::ClearType(_) if round => Machine::fine_side(scaled(i64::from(wide), size.wide.checked_mul(PIXEL)?, upm)?)?,
+            Raster::ClearType(_) | Raster::Bilevel => place(wide, size.wide)?,
+        };
+        let dy = place(tall, size.tall)?;
         let by = |value: i64, scale: i16| muldiv(value, i64::from(scale), UNIT);
         contours
             .into_iter()
@@ -544,6 +564,19 @@ impl<'a> Machine<'a> {
         i32::try_from(scaled(end.now.wide.checked_sub(start.now.wide)?, 1, PIXEL)?).ok()
     }
 
+    /// 関数の本体を実行する。ClearType の字では、大きさごとに点をずらす関数の深さを数える。
+    fn call(&mut self, body: &'a [u8], depth: usize) -> Option<()> {
+        let deltas = u32::from(self.glyph.is_some() && subpixel::shifts_by_size(body));
+        if let Some(glyph) = self.glyph.as_mut() {
+            glyph.deltas = glyph.deltas.checked_add(deltas)?;
+        }
+        self.run(body, depth)?;
+        if let Some(glyph) = self.glyph.as_mut() {
+            glyph.deltas = glyph.deltas.checked_sub(deltas)?;
+        }
+        Some(())
+    }
+
     /// 命令の列を終わりまで実行する。
     ///
     /// # 契約
@@ -563,13 +596,13 @@ impl<'a> Machine<'a> {
                     let body = *self.functions.get(&function)?;
                     for _ in 0..times {
                         self.left = self.left.checked_sub(1)?;
-                        self.run(body, depth.checked_add(1)?)?;
+                        self.call(body, depth.checked_add(1)?)?;
                     }
                 }
                 Op::Flow(Flow::Call) => {
                     let function = self.pop()?;
                     let body = *self.functions.get(&function)?;
-                    self.run(body, depth.checked_add(1)?)?;
+                    self.call(body, depth.checked_add(1)?)?;
                 }
                 Op::Flow(Flow::Define) => {
                     let function = self.pop()?;

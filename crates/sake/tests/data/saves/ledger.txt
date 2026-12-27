@@ -4359,7 +4359,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 array 32 packed u8,
   3 `sake_gdi32::text::font::Bound`,
   4? { 1? `sake_gdi32::text::logfont::Written`, },
+  5? `sake_gdi32::text::font::Glyphs`,
 };
+`sake_gdi32::text::font::Glyphs` = <
+  1 {},
+  2 {},
+>;
 `sake_gdi32::text::font::Registered` = {
   1 u32,
   2 `sake_gdi32::text::font::Source`,

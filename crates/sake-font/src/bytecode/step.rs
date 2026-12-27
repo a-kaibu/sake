@@ -6,7 +6,7 @@ use sake_raster::division::floor_div;
 use super::op::{Adjust, Carry, Device, Direct, Op, Put, Setting, Side, Stack, Stacked, Which};
 use super::round::Round;
 use super::vector::{UNIT, Vector, muldiv};
-use super::{Axis, Knot, Machine, ONE, PIXEL, Pair, State, Zone, between, scaled};
+use super::{Axis, Knot, Machine, ONE, PIXEL, Pair, Raster, State, Zone, between, scaled};
 use crate::cleartype::{Over, nearest};
 
 /// DELTA 命令が動かすもの: 点 (DELTAP) か CVT の値 (DELTAC)。
@@ -18,6 +18,12 @@ enum Delta {
 
 /// GETINFO の版: Windows の白黒の描画の版。
 const RASTERIZER: i64 = 35;
+/// GETINFO の版: Windows の ClearType の描画の版。
+const CLEARTYPE_RASTERIZER: i64 = 40;
+/// GETINFO の答えの、ClearType が働くビット。
+const CLEARTYPE_ENABLED: i64 = 1 << 13;
+/// GETINFO の答えの、白黒の描画の送り幅に合わせるビット。
+const COMPATIBLE_WIDTHS: i64 = 1 << 14;
 /// [`Machine::fdot`] の下限。これより小さい内積は 1 とする (FreeType)。
 const SHALLOWEST: i64 = 0x400;
 
@@ -60,7 +66,7 @@ impl Machine<'_> {
     }
 
     /// 区域 zp`side` の点 `point`。
-    fn knot(&self, side: usize, point: usize) -> Option<Knot> {
+    pub(super) fn knot(&self, side: usize, point: usize) -> Option<Knot> {
         self.points(*self.state.zones.get(side)?).get(point).copied()
     }
 
@@ -82,9 +88,37 @@ impl Machine<'_> {
         Some(if dot.checked_abs()? < SHALLOWEST { UNIT } else { dot })
     }
 
+    /// 差 (`dx`, `dy`) の向き `onto` への射影。
+    fn project(&self, onto: Vector, dx: i64, dy: i64) -> Option<i64> {
+        match self.raster {
+            Raster::Bilevel => onto.project(dx, dy),
+            Raster::ClearType(_) => onto.project_by_parts(dx, dy),
+        }
+    }
+
+    /// 差 (`dx`, `dy`) の向きの単位の向き。
+    fn unit(&self, dx: i64, dy: i64) -> Option<Vector> {
+        match self.raster {
+            Raster::Bilevel => Vector::normalized(dx, dy),
+            Raster::ClearType(_) => Vector::nearest_unit(dx, dy),
+        }
+    }
+
     /// 射影の向きの距離 `distance` だけ動くための、自由の向きの動き。
     fn displacement(&self, distance: i64) -> Option<Pair<i64>> {
         let dot = self.fdot()?;
+        let (free, across) = (self.state.freedom, self.state.freedom.x);
+        // ClearType の字で、自由の向きが射影の向きと違う斜めの動きは、横の大きさを 1 小さくするのが逆向きのときになる。
+        if self.glyph.is_some() && distance != 0 && across != dot && free != self.state.projection {
+            let wide = if across == 0 {
+                0
+            } else {
+                let moved = muldiv(distance, across, dot)?;
+                if (distance < 0) == (across < 0) { moved } else { moved.checked_sub(moved.signum())? }
+            };
+            let tall = if free.y == 0 { 0 } else { muldiv(distance, free.y, dot)? };
+            return Some(Pair { wide, tall });
+        }
         let along = |part: i64| if part == 0 { Some(0) } else { muldiv(distance, part, dot) };
         Some(Pair { wide: along(self.state.freedom.x)?, tall: along(self.state.freedom.y)? })
     }
@@ -118,27 +152,27 @@ impl Machine<'_> {
     }
 
     /// `to` - `from` の射影。
-    fn apart(onto: Vector, to: Pair<i64>, from: Pair<i64>) -> Option<i64> {
-        onto.project(to.wide.checked_sub(from.wide)?, to.tall.checked_sub(from.tall)?)
+    fn apart(&self, onto: Vector, to: Pair<i64>, from: Pair<i64>) -> Option<i64> {
+        self.project(onto, to.wide.checked_sub(from.wide)?, to.tall.checked_sub(from.tall)?)
     }
 
     /// 二点の今の座標の、射影の向きの距離。
     fn now_apart(&self, to: Knot, from: Knot) -> Option<i64> {
-        Self::apart(self.state.projection, to.now, from.now)
+        self.apart(self.state.projection, to.now, from.now)
     }
 
     /// 二点の元の輪郭の、dual の向きの距離。字の区域の点は em の単位の差に大きさを掛けて測る。
     fn original_apart(&self, to: Knot, from: Knot, twilight: bool) -> Option<i64> {
         let dual = self.state.dual;
         if twilight || self.composite {
-            return Self::apart(dual, to.first, from.first);
+            return self.apart(dual, to.first, from.first);
         }
         let (dx, dy) = (to.units.wide.checked_sub(from.units.wide)?, to.units.tall.checked_sub(from.units.tall)?);
         if self.ppem.wide == self.ppem.tall {
-            return scaled(dual.project(dx, dy)?, self.ppem.wide.checked_mul(PIXEL)?, self.upm);
+            return scaled(self.project(dual, dx, dy)?, self.ppem.wide.checked_mul(PIXEL)?, self.upm);
         }
         let by = |units: i64, ppem: i64| scaled(units, ppem.checked_mul(PIXEL)?, self.upm);
-        dual.project(by(dx, self.ppem.wide)?, by(dy, self.ppem.tall)?)
+        self.project(dual, by(dx, self.ppem.wide)?, by(dy, self.ppem.tall)?)
     }
 
     /// zp`one` か zp`two` が影の区域か。
@@ -204,7 +238,7 @@ impl Machine<'_> {
         let (side, which) = if first { (0, 1) } else { (1, 2) };
         let point = self.reference(which)?;
         let knot = self.knot(side, point)?;
-        let moved = Self::apart(self.state.projection, knot.now, knot.first)?;
+        let moved = self.apart(self.state.projection, knot.now, knot.first)?;
         Some((*self.state.zones.get(side)?, point, self.displacement(moved)?))
     }
 
@@ -232,27 +266,32 @@ impl Machine<'_> {
     #[flux_rs::spec(fn(&mut Self, Direct) -> Option<()>)]
     fn direct(&mut self, op: Direct) -> Option<()> {
         match op {
-            Direct::Axes(which, axis) => self.turn(
-                which,
-                match axis {
-                    Axis::X => Vector::X,
-                    Axis::Y => Vector::Y,
-                },
-            ),
+            Direct::Axes(which, axis) => {
+                if let Some(glyph) = self.glyph.as_mut() {
+                    glyph.line = None;
+                }
+                self.turn(
+                    which,
+                    match axis {
+                        Axis::X => Vector::X,
+                        Axis::Y => Vector::Y,
+                    },
+                );
+            }
             Direct::Line { which, turned } => {
                 let (one, two) = self.line_ends()?;
-                let vector = line(one.now, two.now, turned)?;
+                let vector = self.line(one.now, two.now, turned)?;
                 self.turn(which, vector);
             }
             Direct::DualLine { turned } => {
                 let (one, two) = self.line_ends()?;
-                self.state.dual = line(one.first, two.first, turned)?;
-                self.state.projection = line(one.now, two.now, turned)?;
+                self.state.dual = self.line(one.first, two.first, turned)?;
+                self.state.projection = self.line(one.now, two.now, turned)?;
             }
             Direct::FromStack(which) => {
                 let (tall, wide) = (self.pop()?, self.pop()?);
                 let short = |value: i64| i64::from(i16::from_be_bytes([value.to_le_bytes()[1], value.to_le_bytes()[0]]));
-                if let Some(vector) = Vector::normalized(short(wide), short(tall)) {
+                if let Some(vector) = self.unit(short(wide), short(tall)) {
                     self.turn(which, vector);
                 }
             }
@@ -268,6 +307,9 @@ impl Machine<'_> {
     /// SPVTL・SFVTL・SDPVTL の二点: 下ろした番号の zp1 の点と zp2 の点。
     fn line_ends(&mut self) -> Option<(Knot, Knot)> {
         let (top, below) = (self.index()?, self.index()?);
+        if let Some(glyph) = self.glyph.as_mut() {
+            glyph.line = Some((below, top));
+        }
         Some((self.knot(1, below)?, self.knot(2, top)?))
     }
 
@@ -379,13 +421,15 @@ impl Machine<'_> {
                 self.stack.push(unary.of(a)?);
             }
             Stack::Parity { odd } => {
-                let value = self.state.round.of(self.pop()?)?;
+                let popped = self.pop()?;
+                let value = self.rounded(popped)?;
                 let rounded_odd = value.rem_euclid(128) == PIXEL;
                 let even = value.rem_euclid(128) == 0;
                 self.stack.push(i64::from(if odd { rounded_odd } else { even }));
             }
             Stack::RoundValue => {
-                let value = self.state.round.of(self.pop()?)?;
+                let popped = self.pop()?;
+                let value = self.rounded(popped)?;
                 self.stack.push(value);
             }
         }
@@ -402,7 +446,8 @@ impl Machine<'_> {
             }
             Device::ReadStorage => {
                 let at = self.index()?;
-                let value = *self.storage.get(at)?;
+                let stored = *self.storage.get(at)?;
+                let value = if self.reads_zero(at) { 0 } else { stored };
                 self.stack.push(value);
             }
             Device::WriteControl => {
@@ -439,9 +484,17 @@ impl Machine<'_> {
             }
             Device::Information => {
                 let asked = self.pop()?;
-                let version = if asked & 1 == 0 { 0 } else { RASTERIZER };
                 let stretched = if asked & 4 != 0 && self.ppem.wide != self.ppem.tall { 1 << 9 } else { 0 };
-                self.stack.push(version | stretched);
+                let answer = match self.raster {
+                    Raster::Bilevel => if asked & 1 == 0 { 0 } else { RASTERIZER },
+                    Raster::ClearType(_) => {
+                        let version = if asked & 1 == 0 { 0 } else { CLEARTYPE_RASTERIZER };
+                        let enabled = if asked & 64 != 0 { CLEARTYPE_ENABLED } else { 0 };
+                        let compatible = if asked & 128 != 0 { COMPATIBLE_WIDTHS } else { 0 };
+                        version | enabled | compatible
+                    }
+                };
+                self.stack.push(answer | stretched);
             }
         }
         Some(())
@@ -461,7 +514,11 @@ impl Machine<'_> {
                 let unit = 64_i64.checked_shr(u32::try_from(self.state.delta_shift).ok()?)?;
                 let by = steps.checked_mul(unit)?;
                 match target {
-                    Delta::Point => self.travel(0, at, by)?,
+                    Delta::Point => {
+                        if self.nudges(at)? {
+                            self.travel(0, at, by)?;
+                        }
+                    }
                     Delta::Control => {
                         let value = self.control_value(at)?.checked_add(by)?;
                         self.write_control(at, value)?;
@@ -482,15 +539,18 @@ impl Machine<'_> {
         let distance = self.bounded(original, original, flags)?;
         let now = self.now_apart(knot, from)?;
         self.travel(1, point, distance.checked_sub(now)?)?;
+        if self.subpixel_across() {
+            self.along(base, point)?;
+        }
         self.follow(base, point, flags);
         Some(())
     }
 
     /// MDRP と MIRP の丸めと最小の距離。`sign` は最小の距離の向きを決める元の距離。
     fn bounded(&self, distance: i64, sign: i64, flags: u8) -> Option<i64> {
-        let mut distance = if flags & 0x04 == 0 { distance } else { self.state.round.of(distance)? };
+        let mut distance = if flags & 0x04 == 0 { distance } else { self.rounded(distance)? };
         if flags & 0x08 != 0 {
-            let minimum = self.state.minimum;
+            let minimum = self.minimum();
             if sign >= 0 {
                 distance = distance.max(minimum);
             } else {
@@ -522,16 +582,21 @@ impl Machine<'_> {
             knot.now = knot.first;
         }
         let knot = self.knot(1, point)?;
-        let original = Self::apart(self.state.dual, knot.first, from.first)?;
+        let original = self.apart(self.state.dual, knot.first, from.first)?;
         let now = self.now_apart(knot, from)?;
         if self.state.auto_flip && (original < 0) != (value < 0) {
             value = value.checked_neg()?;
         }
-        if flags & 0x04 != 0 && value.checked_sub(original)?.checked_abs()? > self.state.cut_in {
+        // ClearType の横の実行では、丸めない MIRP も CVT に寄せる幅の上限を見る。
+        if (flags & 0x04 != 0 || self.subpixel_across()) && value.checked_sub(original)?.checked_abs()? > self.cut_in() {
             value = original;
         }
         let distance = self.bounded(value, original, flags)?;
         self.travel(1, point, distance.checked_sub(now)?)?;
+        if self.subpixel_across() {
+            let thick = self.is_thick(base, point, flags & 3)?;
+            self.link(base, point, thick)?;
+        }
         self.follow(base, point, flags);
         Some(())
     }
@@ -546,8 +611,8 @@ impl Machine<'_> {
                 let point = self.index()?;
                 let distance = if rounded {
                     let knot = self.knot(0, point)?;
-                    let now = self.state.projection.project(knot.now.wide, knot.now.tall)?;
-                    self.state.round.of(now)?.checked_sub(now)?
+                    let now = self.project(self.state.projection, knot.now.wide, knot.now.tall)?;
+                    self.rounded(now)?.checked_sub(now)?
                 } else {
                     0
                 };
@@ -565,12 +630,12 @@ impl Machine<'_> {
                     knot.now = knot.first;
                 }
                 let knot = self.knot(0, point)?;
-                let now = self.state.projection.project(knot.now.wide, knot.now.tall)?;
+                let now = self.project(self.state.projection, knot.now.wide, knot.now.tall)?;
                 if rounded {
-                    if distance.checked_sub(now)?.checked_abs()? > self.state.cut_in {
+                    if distance.checked_sub(now)?.checked_abs()? > self.cut_in() {
                         distance = now;
                     }
-                    distance = self.state.round.of(distance)?;
+                    distance = self.rounded(distance)?;
                 }
                 self.travel(0, point, distance.checked_sub(now)?)?;
                 *self.state.references.get_mut(0)? = point;
@@ -588,6 +653,10 @@ impl Machine<'_> {
                 }
                 let now = self.now_apart(self.knot(1, point)?, self.knot(0, base)?)?;
                 self.travel(1, point, distance.checked_sub(now)?)?;
+                if self.subpixel_across() {
+                    let thick = self.is_thick(base, point, 0)?;
+                    self.link(base, point, thick)?;
+                }
                 self.follow(base, point, if set { 0x10 } else { 0 });
             }
             Put::AlignReference => {
@@ -596,6 +665,9 @@ impl Machine<'_> {
                     let point = self.index()?;
                     let now = self.now_apart(self.knot(1, point)?, self.knot(0, base)?)?;
                     self.travel(1, point, now.checked_neg()?)?;
+                    if self.subpixel_across() {
+                        self.along(base, point)?;
+                    }
                 }
             }
             Put::AlignPoints => {
@@ -608,7 +680,7 @@ impl Machine<'_> {
             Put::SetCoordinate => {
                 let (value, point) = (self.pop()?, self.index()?);
                 let knot = self.knot(2, point)?;
-                let now = self.state.projection.project(knot.now.wide, knot.now.tall)?;
+                let now = self.project(self.state.projection, knot.now.wide, knot.now.tall)?;
                 self.travel(2, point, value.checked_sub(now)?)?;
                 if *self.state.zones.get(2)? == Zone::Twilight {
                     let knot = self.knot_mut(2, point)?;
@@ -642,6 +714,9 @@ impl Machine<'_> {
         let knot = self.knot_mut(2, point)?;
         knot.now = meet;
         knot.touched = Pair { wide: true, tall: true };
+        if self.subpixel_across() {
+            self.between(point, b_end, b_start)?;
+        }
         Some(())
     }
 
@@ -650,10 +725,13 @@ impl Machine<'_> {
     fn carry(&mut self, op: Carry) -> Option<()> {
         match op {
             Carry::Points { first } => {
-                let (_, _, by) = self.reference_shift(first)?;
+                let (_, base, by) = self.reference_shift(first)?;
                 for _ in 0..self.repeats() {
                     let point = self.index()?;
                     self.shift(2, point, by)?;
+                    if self.subpixel_across() {
+                        self.link(base, point, false)?;
+                    }
                 }
             }
             Carry::Contour { first } => {
@@ -694,7 +772,9 @@ impl Machine<'_> {
                 let by = Pair { wide: muldiv(distance, free.x, UNIT)?, tall: muldiv(distance, free.y, UNIT)? };
                 for _ in 0..self.repeats() {
                     let point = self.index()?;
-                    self.shift(2, point, by)?;
+                    if !self.widens(point, by.wide)? && self.pushes(point)? {
+                        self.shift(2, point, by)?;
+                    }
                 }
             }
         }
@@ -712,15 +792,26 @@ impl Machine<'_> {
                 knot.touched.wide &= free.x == 0;
                 knot.touched.tall &= free.y == 0;
             }
-            Adjust::Untouched(axis) => self.fill(axis)?,
+            Adjust::Untouched(axis) => {
+                if matches!(axis, Axis::X) {
+                    self.adjust_across()?;
+                }
+                if let Some(glyph) = self.glyph.as_mut() {
+                    match axis {
+                        Axis::X => glyph.filled_across = true,
+                        Axis::Y => glyph.filled_up = true,
+                    }
+                }
+                self.fill(axis)?;
+            }
             Adjust::Interpolate => self.interpolate()?,
             Adjust::Coordinate { original } => {
                 let point = self.index()?;
                 let knot = self.knot(2, point)?;
                 let value = if original {
-                    self.state.dual.project(knot.first.wide, knot.first.tall)?
+                    self.project(self.state.dual, knot.first.wide, knot.first.tall)?
                 } else {
-                    self.state.projection.project(knot.now.wide, knot.now.tall)?
+                    self.project(self.state.projection, knot.now.wide, knot.now.tall)?
                 };
                 self.stack.push(value);
             }
@@ -757,7 +848,7 @@ impl Machine<'_> {
         // 元の間隔は、字の区域では大きさを掛ける前の em の単位で測る (比だけを使う)。
         let original = |machine: &Self, to: Knot| {
             let (end, start) = if twilight { (to.first, low.first) } else { (to.units, low.units) };
-            Self::apart(machine.state.dual, end, start)
+            machine.apart(machine.state.dual, end, start)
         };
         let whole = original(self, high)?;
         let span = self.now_apart(high, low)?;
@@ -771,6 +862,9 @@ impl Machine<'_> {
             };
             let now = self.now_apart(knot, low)?;
             self.travel(2, point, target.checked_sub(now)?)?;
+            if self.subpixel_across() {
+                self.between(point, one, two)?;
+            }
         }
         Some(())
     }
@@ -810,14 +904,16 @@ impl Machine<'_> {
     }
 }
 
-/// SPVTL などの向き: `one` から `two` へではなく `two` から `one` への向き。二点が同じなら横。`turned` は反時計回りに直角。
-fn line(one: Pair<i64>, two: Pair<i64>, turned: bool) -> Option<Vector> {
-    let (mut wide, mut tall) = (one.wide.checked_sub(two.wide)?, one.tall.checked_sub(two.tall)?);
-    if wide == 0 && tall == 0 {
-        return Some(Vector::X);
+impl Machine<'_> {
+    /// SPVTL などの向き: `one` から `two` へではなく `two` から `one` への向き。二点が同じなら横。`turned` は反時計回りに直角。
+    fn line(&self, one: Pair<i64>, two: Pair<i64>, turned: bool) -> Option<Vector> {
+        let (mut wide, mut tall) = (one.wide.checked_sub(two.wide)?, one.tall.checked_sub(two.tall)?);
+        if wide == 0 && tall == 0 {
+            return Some(Vector::X);
+        }
+        if turned {
+            (wide, tall) = (tall.checked_neg()?, wide);
+        }
+        self.unit(wide, tall)
     }
-    if turned {
-        (wide, tall) = (tall.checked_neg()?, wide);
-    }
-    Vector::normalized(wide, tall)
 }
