@@ -15,6 +15,8 @@ pub enum Family {
     Menlo,
     /// Courier
     Courier,
+    /// Arial
+    Arial,
 }
 
 /// `NSFontTraitMask` のうち、変換を測ったもの。
@@ -58,7 +60,7 @@ impl Face {
     }
 
     /// 測った全ての書体。
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 24] = [
         Self { family: Family::System, bold: false, italic: false },
         Self { family: Family::System, bold: true, italic: false },
         Self { family: Family::System, bold: false, italic: true },
@@ -79,10 +81,14 @@ impl Face {
         Self { family: Family::Courier, bold: true, italic: false },
         Self { family: Family::Courier, bold: false, italic: true },
         Self { family: Family::Courier, bold: true, italic: true },
+        Self { family: Family::Arial, bold: false, italic: false },
+        Self { family: Family::Arial, bold: true, italic: false },
+        Self { family: Family::Arial, bold: false, italic: true },
+        Self { family: Family::Arial, bold: true, italic: true },
     ];
 
     /// `+fontWithName:size:` の名前の書体。名前は書体の `fontName` で、システムのフォントは細字だけ。家族の名前は、
-    /// 測った Times New Roman が細字になる。
+    /// 測った Times New Roman と Arial が細字になる。
     ///
     /// # 契約
     /// - 後: 返す書体の名前か家族の名前は `name` @test(sake-mac-core appkit::fonts::tests::a_name_and_its_face_agree)
@@ -90,9 +96,11 @@ impl Face {
     pub fn named(name: &[u16]) -> Option<Self> {
         // (システムの太字と斜体の名前から作る形は測っていない)
         let is = |known: &str| known.encode_utf16().eq(name.iter().copied());
-        let times = Self::regular(Family::Times);
-        if is(times.family_name()) {
-            return Some(times);
+        for family in [Family::Times, Family::Arial] {
+            let face = Self::regular(family);
+            if is(face.family_name()) {
+                return Some(face);
+            }
         }
         for face in Self::ALL {
             if is(face.name()) && (!matches!(face.family, Family::System) || (!face.bold && !face.italic)) {
@@ -126,6 +134,10 @@ impl Face {
             (Family::Courier, true, false) => "Courier-Bold",
             (Family::Courier, false, true) => "Courier-Oblique",
             (Family::Courier, true, true) => "Courier-BoldOblique",
+            (Family::Arial, false, false) => "ArialMT",
+            (Family::Arial, true, false) => "Arial-BoldMT",
+            (Family::Arial, false, true) => "Arial-ItalicMT",
+            (Family::Arial, true, true) => "Arial-BoldItalicMT",
         }
     }
 
@@ -138,6 +150,7 @@ impl Face {
             Family::Times => "Times New Roman",
             Family::Menlo => "Menlo",
             Family::Courier => "Courier",
+            Family::Arial => "Arial",
         }
     }
 
@@ -149,7 +162,7 @@ impl Face {
     pub const fn traits(self) -> u64 {
         let fixed = match self.family {
             Family::Menlo | Family::Courier => 0x400,
-            Family::System | Family::Helvetica | Family::Times => 0,
+            Family::System | Family::Helvetica | Family::Times | Family::Arial => 0,
         };
         let italic = if self.italic { 1 } else { 0 };
         let bold = if self.bold { 2 } else { 0 };
@@ -230,14 +243,14 @@ pub struct Srgb {
 }
 
 impl Srgb {
-    /// 0 から 1 の成分の色。外の値の扱いは測っていない。
+    /// 有限の成分の色。0 から 1 の外の値も拡張 sRGB としてそのまま持つ (測った形)。無限大と非数は測っていない。
     ///
     /// # 契約
     /// - 後: 成分は変えずに持つ @test(sake-mac-core appkit::fonts::tests::sizes_and_channels_are_kept)
     #[must_use]
     pub fn new(channels: [f64; 4]) -> Option<Self> {
         let [red, green, blue, alpha] = channels;
-        channels.iter().all(|channel| (0.0..=1.0).contains(channel)).then(|| Self { red: red.to_bits(), green: green.to_bits(), blue: blue.to_bits(), alpha: alpha.to_bits() })
+        channels.iter().all(|channel| channel.is_finite()).then(|| Self { red: red.to_bits(), green: green.to_bits(), blue: blue.to_bits(), alpha: alpha.to_bits() })
     }
 
     /// 成分の倍精度のビット。

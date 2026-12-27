@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Amount, Bar, Ends, Slider};
+use super::{Amount, Bar, Ends, Level, LevelStyle, Slider};
 
 fn amount(value: f64) -> Amount {
     Amount::new(value).unwrap()
@@ -101,5 +101,16 @@ proptest! {
         let expected = (set.value().get() + by).clamp(0.0, 100.0);
         prop_assert_eq!(added.value().get().to_bits(), expected.to_bits());
         prop_assert_eq!(added.with_ends(ends(0.0, high)).value(), added.value());
+    }
+}
+
+proptest! {
+    /// 形の番号は往復し、ほかの番号の形は無い。初めの値と範囲は、macOS の記録と同じ。
+    #[test]
+    fn a_level_keeps_the_value_it_is_given(number in any::<u64>()) {
+        let found = LevelStyle::from_number(number).map(LevelStyle::number);
+        prop_assert_eq!(found, (number < 4).then_some(number));
+        let made = Level::default();
+        prop_assert_eq!((made.style, made.value, made.ends), (LevelStyle::Discrete, Amount::ZERO, ends(0.0, 5.0)));
     }
 }
