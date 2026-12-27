@@ -96,6 +96,8 @@ static LRESULT veto;
 static LRESULT suppress;
 /* この番号の項目の LVN_ITEMCHANGING だけを拒む (-1 はどれも拒まない)。 */
 static int veto_only = -1;
+/* TRUE なら LVN_ITEMCHANGING と ITEMCHANGED の中の先頭の行も書く。 */
+static BOOL peek;
 /* 親が LVN_KEYDOWN に返す答え。 */
 static LRESULT keyed;
 
@@ -124,6 +126,9 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
                 field("old", notify->old_state);
                 field("changed", notify->changed);
                 field("param", (DWORD)notify->param);
+                if (peek) {
+                    field("top", (DWORD)SendMessageA(list, 0x1027u, 0, 0));
+                }
             }
             /* LVN_KEYDOWN は詰めた NMLVKEYDOWN (仮想キーは 2 バイト)。 */
             if (code == 0xFFFFFF65u) {
@@ -405,6 +410,23 @@ static void edges(HWND parent) {
     DestroyWindow(list);
 }
 
+/* 何も無い所からの PageUp、1 行と 0 行の一覧のページ送り、通知の中の先頭の行。 */
+static void small(HWND parent, const char *name, int height) {
+    put("== ");
+    put(name);
+    put("\r\n");
+    open(parent, LVS_REPORT, height, 12);
+    view();
+    key("page.up.fresh", 0x21, 0, 0);
+    peek = TRUE;
+    key("page.down", 0x22, 0, 0);
+    key("page.down.again", 0x22, 0, 0);
+    key("end", 0x23, 0, 0);
+    key("page.up", 0x21, 0, 0);
+    peek = FALSE;
+    DestroyWindow(list);
+}
+
 void entry(void) {
     static const DWORD init[2] = {8, ICC_LISTVIEW_CLASSES};
     HINSTANCE module = GetModuleHandleA(NULL);
@@ -432,6 +454,9 @@ void entry(void) {
     pages("pages.100", parent, LVS_REPORT, 100);
     pages("pages.150.single", parent, LVS_REPORT | LVS_SINGLESEL, 150);
     edges(parent);
+    small(parent, "rows.3", 48);
+    small(parent, "rows.1", 20);
+    small(parent, "rows.0", 10);
     put("listpage: end\r\n");
     ExitProcess(42);
 }
