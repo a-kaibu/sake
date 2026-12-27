@@ -25,7 +25,7 @@ pub(in crate::d2d1) fn get_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (Com
     given(API, &[out])?;
     match target(ctx.dll(), API, this.0)?.place {
         Place::Bitmap(bitmap) => hand_over(ctx, API, bitmap, out, Reply::Return(S_OK)),
-        Place::Window { .. } | Place::Context | Place::Bound(_) | Place::Dc { .. } => Err(stranger(API)),
+        Place::Window { .. } | Place::Context | Place::Bound(_) | Place::Dc { .. } | Place::Wic { .. } => Err(stranger(API)),
     }
 }
 
@@ -67,6 +67,9 @@ pub(in crate::d2d1) fn renew(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, thi
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
 pub(in crate::d2d1) fn begin_draw(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::BeginDraw";
+    if let Some(reply) = crate::d2d1::wictarget::begin(ctx, this.0)? {
+        return Ok(reply);
+    }
     if !target(ctx.dll(), API, this.0)?.scene.drawing() {
         crate::d2d1::dc::load(ctx, API, this.0)?;
     }
@@ -121,5 +124,9 @@ pub(in crate::d2d1) fn end_draw(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, secon
     if drawing && code == S_OK {
         crate::d2d1::present::present(ctx, API, this.0)?;
     }
-    Ok(Reply::after(write_tags(ctx, [first, second], tags)?, Reply::Return(code)))
+    let tags = write_tags(ctx, [first, second], tags)?;
+    if let Some(reply) = crate::d2d1::wictarget::end(ctx, this.0, code)? {
+        return Ok(Reply::after(tags, reply));
+    }
+    Ok(Reply::after(tags, Reply::Return(code)))
 }
