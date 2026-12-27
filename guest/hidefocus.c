@@ -97,7 +97,8 @@ static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
         return TRUE;
     }
     if (logging && !unlogged(msg, lparam)) {
-        if (msg == WM_CTLCOLORBTN || msg == WM_CTLCOLORSTATIC) {
+        if (msg == 0x0136u || msg == WM_CTLCOLORBTN || msg == WM_CTLCOLORSTATIC) {
+            /* WM_CTLCOLORDLG (0x136) と子の色の問いは、DC のハンドルが実行ごとに変わるので番号だけ書く。 */
             indent();
             put_window("dialog", hwnd);
             put_value(" msg", msg);

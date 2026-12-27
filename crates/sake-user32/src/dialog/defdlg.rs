@@ -99,7 +99,7 @@ pub(crate) fn def_dlg_returned(ctx: &mut Ctx<'_, '_, User>, wide: bool, hwnd: Hw
 /// # 契約
 /// - 拒む: 既定の押しボタンの無い DM_GETDEFID、DefWindowProcA の拒むものなら `End`
 /// - 後: WM_SETFONT と WM_INITDIALOG は 0、WM_GETFONT はダイアログのフォント、DM_GETDEFID は既定の押しボタンの番号と DC_HASDEFID、
-///   WM_SETCURSOR はカーソルを矢印にして 0、WM_SETFOCUS は終わっていなければ最初の WS_TABSTOP の子へ WM_GETDLGCODE を問うてからフォーカスを渡し (Windows 実機 guest/dlgfocus.golden)、WM_ERASEBKGND は WM_CTLCOLORDLG の答えのブラシで塗って 1、WM_PARENTNOTIFY は何もせず 0 (DefWindowProcA と同じく子の知らせを受けるだけ)、WM_NCDESTROY はテンプレートの書体のフォントを消してから DefWindowProcA
+///   WM_SETCURSOR はカーソルを矢印にして 0、WM_SETFOCUS は終わっていなければ最初の WS_TABSTOP の子へ WM_GETDLGCODE を問うてからフォーカスを渡し (Windows 実機 guest/dlgfocus.golden。見えるダイアログは隠した子から来たときだけ、guest/hidefocus.golden)、WM_ERASEBKGND は WM_CTLCOLORDLG の答えのブラシで塗って 1、WM_PARENTNOTIFY は何もせず 0 (DefWindowProcA と同じく子の知らせを受けるだけ)、WM_NCDESTROY はテンプレートの書体のフォントを消してから DefWindowProcA
 ///   (Windows 実機 guest/dialog.golden の font.after)。他は DefWindowProcA @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — DefWindowProcA の失敗
 #[flux_rs::spec(fn(&mut Ctx<User>, bool, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
@@ -130,7 +130,8 @@ fn default(ctx: &mut Ctx<'_, '_, User>, wide: bool, hwnd: Hwnd, message: u32, wp
         }
         // フォーカスを得たら最初の WS_TABSTOP の子へ渡す。終わったダイアログは持ったまま (Windows 実機 guest/dxmenu.golden)。
         crate::seq::WM_SETFOCUS if modal.ended.is_none() => {
-            if ctx.dll().windows.shown(hwnd) {
+            // 見えるダイアログは、隠した子からフォーカスが来たときだけ扱う (Windows 実機 guest/hidefocus.golden の dialog.hide)。
+            if ctx.dll().windows.shown(hwnd) && !ctx.dll().window(wparam).is_some_and(|from| !from.visible() && ctx.dll().windows.descendants(hwnd).contains(&Hwnd(wparam))) {
                 return Err(unsupported(API, User32Case::DialogFocusElsewhere));
             }
             let first = first_tab_stop(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogWithoutTabStop))?;
