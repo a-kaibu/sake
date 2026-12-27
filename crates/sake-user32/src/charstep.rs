@@ -39,7 +39,7 @@ pub static APIS: [Api; 6] = [
     row!(User32, "CharNextExA", char_next_ex_a, crate::frame::FirstUse::CALLED),
     row!(User32, "CharNextW", char_next_w, crate::frame::FirstUse::CALLED),
     row!(User32, "CharPrevA", char_prev_a, crate::frame::FirstUse::CALLED),
-    row!(User32, "CharPrevExA", char_prev_ex_a, crate::frame::FirstUse::CALLED),
+    row!(User32, "CharPrevExA", portable char_prev_ex_a, crate::frame::FirstUse::CALLED),
     row!(User32, "CharPrevW", char_prev_w, crate::frame::FirstUse::CALLED),
 ];
 

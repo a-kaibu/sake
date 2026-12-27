@@ -33,9 +33,9 @@ use sake::win::kernel32::path::terminated;
 /// 日付と時刻の文字列の関数。
 pub static APIS: [Api; 4] = [
     api!(Kernel32, "GetDateFormatA", get_date_format_a),
-    api!(Kernel32, "GetDateFormatW", get_date_format_w),
+    api!(Kernel32, "GetDateFormatW", portable get_date_format_w),
     api!(Kernel32, "GetTimeFormatA", get_time_format_a),
-    api!(Kernel32, "GetTimeFormatW", get_time_format_w),
+    api!(Kernel32, "GetTimeFormatW", portable get_time_format_w),
 ];
 
 /// 書式と答えの長さの上限と、A 版が最後のエラーを変え始める長さ (終わりの 0 を含まない単位の数)。

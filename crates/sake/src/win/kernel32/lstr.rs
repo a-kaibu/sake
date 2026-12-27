@@ -19,12 +19,12 @@ use crate::win::kernel32::Kernel32;
 /// 文字列の関数。
 pub static APIS: [Api; 7] = [
     api!(Kernel32, "lstrcpyA", lstrcpy_a),
-    api!(Kernel32, "lstrcpyW", lstrcpy_w),
+    api!(Kernel32, "lstrcpyW", portable lstrcpy_w),
     api!(Kernel32, "lstrcatA", lstrcat_a),
-    api!(Kernel32, "lstrcpynA", lstrcpyn_a),
-    api!(Kernel32, "lstrcpynW", lstrcpyn_w),
-    api!(Kernel32, "lstrlenA", lstrlen_a),
-    api!(Kernel32, "lstrlenW", lstrlen_w),
+    api!(Kernel32, "lstrcpynA", portable lstrcpyn_a),
+    api!(Kernel32, "lstrcpynW", portable lstrcpyn_w),
+    api!(Kernel32, "lstrlenA", portable lstrlen_a),
+    api!(Kernel32, "lstrlenW", portable lstrlen_w),
 ];
 
 /// 一バイト読む。

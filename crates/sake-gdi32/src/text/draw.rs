@@ -45,8 +45,8 @@ use sake::win::kernel32::codepage::wide;
 pub static APIS: [Api; 4] = [
     api!(Gdi32, "TextOutA", text_out_a),
     api!(Gdi32, "TextOutW", text_out_w),
-    api!(Gdi32, "ExtTextOutA", ext_text_out_a),
-    api!(Gdi32, "ExtTextOutW", ext_text_out_w),
+    api!(Gdi32, "ExtTextOutA", portable ext_text_out_a),
+    api!(Gdi32, "ExtTextOutW", portable ext_text_out_w),
 ];
 
 pub(crate) mod ext;

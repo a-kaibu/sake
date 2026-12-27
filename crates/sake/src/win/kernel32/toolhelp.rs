@@ -29,7 +29,7 @@ use crate::win::state;
 
 /// プロセスの一覧の関数。
 pub static APIS: [Api; 5] = [
-    api!(Kernel32, "CreateToolhelp32Snapshot", create_snapshot),
+    api!(Kernel32, "CreateToolhelp32Snapshot", portable create_snapshot),
     api!(Kernel32, "Process32First", process_first),
     api!(Kernel32, "Process32Next", process_next),
     api!(Kernel32, "Process32FirstW", process_first_wide),

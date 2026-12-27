@@ -24,7 +24,7 @@ sake::win::leaf::leaf!(Userenv, Userenv);
 /// この DLL の関数の表。
 static TABLES: &[&[Api]] = &[&APIS];
 
-static APIS: [Api; 1] = [api!(Userenv, "GetUserProfileDirectoryW", get_user_profile_directory_w)];
+static APIS: [Api; 1] = [api!(Userenv, "GetUserProfileDirectoryW", portable get_user_profile_directory_w)];
 
 impl sake::win::ctx::SetsLastError for Userenv {}
 

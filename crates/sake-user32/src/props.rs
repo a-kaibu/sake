@@ -41,11 +41,11 @@ mod proofs;
 /// プロパティの関数。
 pub static APIS: [Api; 10] = [
     row!(User32, "SetPropA", set_prop_a),
-    row!(User32, "SetPropW", set_prop_w),
+    row!(User32, "SetPropW", portable set_prop_w),
     row!(User32, "GetPropA", get_prop_a),
-    row!(User32, "GetPropW", get_prop_w),
+    row!(User32, "GetPropW", portable get_prop_w),
     row!(User32, "RemovePropA", remove_prop_a),
-    row!(User32, "RemovePropW", remove_prop_w),
+    row!(User32, "RemovePropW", portable remove_prop_w),
     row!(User32, "EnumPropsA", enum_props_a),
     row!(User32, "EnumPropsW", enum_props_w),
     row!(User32, "EnumPropsExA", enum_props_ex_a),

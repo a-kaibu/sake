@@ -34,11 +34,11 @@ use crate::win::kernel32::mapping::{Cut, USER_MAPPED_FILE, cut, held, written};
 
 /// 関数の表。
 pub static APIS: [Api; 5] = [
-    api!(Kernel32, "GetStdHandle", get_std_handle),
-    api!(Kernel32, "SetStdHandle", set_std_handle),
+    api!(Kernel32, "GetStdHandle", portable get_std_handle),
+    api!(Kernel32, "SetStdHandle", portable set_std_handle),
     api!(Kernel32, "ReadFile", read_file),
     api!(Kernel32, "WriteFile", write_file),
-    api!(Kernel32, "SetEndOfFile", set_end_of_file),
+    api!(Kernel32, "SetEndOfFile", portable set_end_of_file),
 ];
 
 const STD_INPUT_HANDLE: u32 = 0xFFFF_FFF6;

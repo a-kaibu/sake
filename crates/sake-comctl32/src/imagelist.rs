@@ -43,9 +43,9 @@ use sake::win::state;
 
 /// 画像の並びの関数。
 pub static APIS: [Api; 6] = [
-    api!(Comctl32, "ImageList_Destroy", image_list_destroy),
+    api!(Comctl32, "ImageList_Destroy", portable image_list_destroy),
     api!(Comctl32, "ImageList_GetBkColor", image_list_get_bk_color),
-    api!(Comctl32, "ImageList_GetIconSize", image_list_get_icon_size),
+    api!(Comctl32, "ImageList_GetIconSize", portable image_list_get_icon_size),
     api!(Comctl32, "ImageList_GetImageCount", image_list_get_image_count),
     api!(Comctl32, "ImageList_GetImageInfo", image_list_get_image_info),
     api!(Comctl32, "ImageList_Read", image_list_read, loads Metrics),

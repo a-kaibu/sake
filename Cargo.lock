@@ -2601,6 +2601,7 @@ dependencies = [
  "sake-services",
  "sake-shlwapi",
  "sake-user32",
+ "sake-win64",
  "sake-windowscodecs",
  "sake-winmm",
  "sha2",

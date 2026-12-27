@@ -42,12 +42,12 @@ use crate::win::word::Word;
 
 /// 後からの読み込みの関数。
 pub static APIS: [Api; 8] = [
-    api!(Kernel32, "SetDefaultDllDirectories", set_default_dll_directories),
+    api!(Kernel32, "SetDefaultDllDirectories", portable set_default_dll_directories),
     api!(Kernel32, "DisableThreadLibraryCalls", disable_thread_library_calls),
-    api!(Kernel32, "LoadLibraryA", load_library_a),
-    api!(Kernel32, "LoadLibraryW", load_library_w),
+    api!(Kernel32, "LoadLibraryA", portable load_library_a),
+    api!(Kernel32, "LoadLibraryW", portable load_library_w),
     api!(Kernel32, "LoadLibraryExA", load_library_ex_a),
-    api!(Kernel32, "LoadLibraryExW", load_library_ex_w),
+    api!(Kernel32, "LoadLibraryExW", portable load_library_ex_w),
     api!(Kernel32, "FreeLibrary", free_library),
     api!(Kernel32, "GetProcAddress", get_proc_address),
 ];

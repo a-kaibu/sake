@@ -17,10 +17,10 @@ use super::{SYSTEM_BASE_UNITS, child_by_id, modal, to_pixels};
 
 /// ダイアログの項目と単位の関数。
 pub static APIS: [Api; 10] = [
-    row!(User32, "GetDlgItem", get_dlg_item),
+    row!(User32, "GetDlgItem", portable get_dlg_item),
     row!(User32, "GetNextDlgTabItem", get_next_dlg_tab_item),
-    row!(User32, "SetDlgItemTextA", set_dlg_item_text_a),
-    row!(User32, "GetDlgItemTextA", get_dlg_item_text_a),
+    row!(User32, "SetDlgItemTextA", portable set_dlg_item_text_a),
+    row!(User32, "GetDlgItemTextA", portable get_dlg_item_text_a),
     row!(User32, "SendDlgItemMessageA", send_dlg_item_message_a),
     row!(User32, "SetDlgItemTextW", set_dlg_item_text_w),
     row!(User32, "GetDlgItemTextW", get_dlg_item_text_w),

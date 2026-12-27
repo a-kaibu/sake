@@ -28,7 +28,7 @@ use crate::win::{PAGE, state};
 
 /// 設定の関数。
 pub static APIS: [Api; 11] = [
-    api!(Kernel32, "SetErrorMode", set_error_mode),
+    api!(Kernel32, "SetErrorMode", portable set_error_mode),
     api!(Kernel32, "GetErrorMode", get_error_mode),
     api!(Kernel32, "SetThreadErrorMode", set_thread_error_mode),
     api!(Kernel32, "GetThreadErrorMode", get_thread_error_mode),
@@ -37,7 +37,7 @@ pub static APIS: [Api; 11] = [
     api!(Kernel32, "SetThreadPriorityBoost", set_thread_priority_boost),
     api!(Kernel32, "GetThreadPriorityBoost", get_thread_priority_boost),
     api!(Kernel32, "SetThreadExecutionState", set_thread_execution_state),
-    api!(Kernel32, "SetThreadStackGuarantee", set_thread_stack_guarantee),
+    api!(Kernel32, "SetThreadStackGuarantee", portable set_thread_stack_guarantee),
     api!(Kernel32, "GetCurrentThreadStackLimits", get_current_thread_stack_limits),
 ];
 

@@ -18,7 +18,7 @@ use crate::win::state;
 use crate::win::word::Word;
 
 /// スレッドの説明の関数。
-pub static APIS: [Api; 2] = [api!(Kernel32, "SetThreadDescription", set_thread_description), api!(Kernel32, "GetThreadDescription", get_thread_description)];
+pub static APIS: [Api; 2] = [api!(Kernel32, "SetThreadDescription", portable set_thread_description), api!(Kernel32, "GetThreadDescription", get_thread_description)];
 
 /// HRESULT_FROM_NT の足すビット。
 const FACILITY_NT: u32 = 0x1000_0000;

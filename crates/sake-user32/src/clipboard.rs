@@ -49,12 +49,12 @@ pub type Notice = core_board::Notice<Hwnd>;
 
 /// クリップボードの関数。
 pub static APIS: [Api; 18] = [
-    row!(User32, "OpenClipboard", open_clipboard),
-    row!(User32, "CloseClipboard", close_clipboard),
-    row!(User32, "EmptyClipboard", empty_clipboard),
-    row!(User32, "SetClipboardData", set_clipboard_data),
-    row!(User32, "GetClipboardData", get_clipboard_data),
-    row!(User32, "IsClipboardFormatAvailable", is_clipboard_format_available),
+    row!(User32, "OpenClipboard", portable open_clipboard),
+    row!(User32, "CloseClipboard", portable close_clipboard),
+    row!(User32, "EmptyClipboard", portable empty_clipboard),
+    row!(User32, "SetClipboardData", portable set_clipboard_data),
+    row!(User32, "GetClipboardData", portable get_clipboard_data),
+    row!(User32, "IsClipboardFormatAvailable", portable is_clipboard_format_available),
     row!(User32, "CountClipboardFormats", count_clipboard_formats),
     row!(User32, "EnumClipboardFormats", enum_clipboard_formats),
     row!(User32, "GetPriorityClipboardFormat", get_priority_clipboard_format),
@@ -62,11 +62,11 @@ pub static APIS: [Api; 18] = [
     row!(User32, "GetClipboardSequenceNumber", get_clipboard_sequence_number),
     row!(User32, "GetClipboardOwner", get_clipboard_owner),
     row!(User32, "GetOpenClipboardWindow", get_open_clipboard_window),
-    row!(User32, "SetClipboardViewer", set_clipboard_viewer),
+    row!(User32, "SetClipboardViewer", portable set_clipboard_viewer),
     row!(User32, "GetClipboardViewer", get_clipboard_viewer),
-    row!(User32, "ChangeClipboardChain", change_clipboard_chain),
-    row!(User32, "AddClipboardFormatListener", add_clipboard_format_listener),
-    row!(User32, "RemoveClipboardFormatListener", remove_clipboard_format_listener),
+    row!(User32, "ChangeClipboardChain", portable change_clipboard_chain),
+    row!(User32, "AddClipboardFormatListener", portable add_clipboard_format_listener),
+    row!(User32, "RemoveClipboardFormatListener", portable remove_clipboard_format_listener),
 ];
 
 /// ERROR_CLIPBOARD_NOT_OPEN

@@ -23,8 +23,8 @@ use crate::win::kernel32::needs;
 
 /// モジュールのハンドルの関数。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "GetModuleHandleA", get_module_handle_a),
-    api!(Kernel32, "GetModuleHandleW", get_module_handle_w),
+    api!(Kernel32, "GetModuleHandleA", portable get_module_handle_a),
+    api!(Kernel32, "GetModuleHandleW", portable get_module_handle_w),
     api!(Kernel32, "GetModuleHandleExW", get_module_handle_ex_w),
 ];
 

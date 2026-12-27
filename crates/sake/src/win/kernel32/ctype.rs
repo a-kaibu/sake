@@ -31,11 +31,11 @@ include!(concat!(env!("OUT_DIR"), "/ctype_table.rs"));
 /// 文字の種類と写しの関数。
 pub static APIS: [Api; 6] = [
     api!(Kernel32, "GetStringTypeA", get_string_type_a),
-    api!(Kernel32, "GetStringTypeExA", get_string_type_a),
-    api!(Kernel32, "GetStringTypeExW", get_string_type_ex_w),
-    api!(Kernel32, "GetStringTypeW", get_string_type_w),
+    api!(Kernel32, "GetStringTypeExA", portable get_string_type_a),
+    api!(Kernel32, "GetStringTypeExW", portable get_string_type_ex_w),
+    api!(Kernel32, "GetStringTypeW", portable get_string_type_w),
     api!(Kernel32, "LCMapStringEx", lc_map_string_ex),
-    api!(Kernel32, "LCMapStringW", lc_map_string_w),
+    api!(Kernel32, "LCMapStringW", portable lc_map_string_w),
 ];
 
 /// CT_CTYPE3 の C3_NONSPACING (非スペーシング文字)。

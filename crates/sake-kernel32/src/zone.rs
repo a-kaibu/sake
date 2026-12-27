@@ -28,7 +28,7 @@ pub static APIS: [Api; 5] = [
     api!(Kernel32, "GetDynamicTimeZoneInformation", get_dynamic_time_zone_information),
     api!(Kernel32, "GetSystemTimePreciseAsFileTime", get_system_time_as_file_time),
     api!(Kernel32, "GetTimeZoneInformationForYear", get_time_zone_information_for_year),
-    api!(Kernel32, "SystemTimeToTzSpecificLocalTime", system_time_to_tz_specific_local_time),
+    api!(Kernel32, "SystemTimeToTzSpecificLocalTime", portable system_time_to_tz_specific_local_time),
     api!(Kernel32, "TzSpecificLocalTimeToSystemTime", tz_specific_local_time_to_system_time),
 ];
 

@@ -1085,6 +1085,8 @@ impl Gdi {
     }
 }
 
+sake::portable_low!(Hgdi);
+
 #[cfg(kani)]
 mod proofs;
 

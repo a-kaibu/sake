@@ -49,7 +49,7 @@ pub static APIS: [Api; 4] = [
     api!(Kernel32, "CreateProcessA", create_process_a),
     api!(Kernel32, "CreateProcessW", create_process_w),
     api!(Kernel32, "WinExec", win_exec),
-    api!(Kernel32, "GetExitCodeProcess", get_exit_code_process),
+    api!(Kernel32, "GetExitCodeProcess", portable get_exit_code_process),
 ];
 
 /// 作った子のプロセスのハンドルが指すもの。

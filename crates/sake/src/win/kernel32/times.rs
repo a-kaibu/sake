@@ -19,7 +19,7 @@ use super::{Kernel32, needs, priority, settings};
 
 /// 時間の関数。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "GetProcessTimes", get_process_times),
+    api!(Kernel32, "GetProcessTimes", portable get_process_times),
     api!(Kernel32, "GetSystemTimes", get_system_times),
     api!(Kernel32, "GetThreadTimes", get_thread_times),
 ];

@@ -33,14 +33,14 @@ use crate::win::kernel32::dynamic::{PathSource, TablePath, path_source};
 
 /// プロセスの名前とコマンド行の関数。
 pub static APIS: [Api; 9] = [
-    api!(Kernel32, "GetCommandLineA", get_command_line_a),
-    api!(Kernel32, "GetCommandLineW", get_command_line_w),
-    api!(Kernel32, "GetModuleFileNameA", get_module_file_name_a),
-    api!(Kernel32, "GetModuleFileNameW", get_module_file_name_w),
+    api!(Kernel32, "GetCommandLineA", portable get_command_line_a),
+    api!(Kernel32, "GetCommandLineW", portable get_command_line_w),
+    api!(Kernel32, "GetModuleFileNameA", portable get_module_file_name_a),
+    api!(Kernel32, "GetModuleFileNameW", portable get_module_file_name_w),
     api!(Kernel32, "GetStartupInfoA", get_startup_info_a),
     api!(Kernel32, "GetStartupInfoW", get_startup_info_w),
     api!(Kernel32, "SetHandleCount", set_handle_count),
-    api!(Kernel32, "GetCurrentProcess", get_current_process),
+    api!(Kernel32, "GetCurrentProcess", portable get_current_process),
     api!(Kernel32, "ExitProcess", exit_process),
 ];
 
