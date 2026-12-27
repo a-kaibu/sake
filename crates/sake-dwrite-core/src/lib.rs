@@ -24,6 +24,7 @@ pub mod ink;
 pub mod justify;
 pub mod layout;
 pub mod levels;
+pub mod locales;
 pub mod marks;
 pub mod matching;
 pub mod measure;

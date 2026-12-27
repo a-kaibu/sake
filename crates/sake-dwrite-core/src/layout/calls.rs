@@ -21,6 +21,8 @@ pub trait Table {
     fn layout(&self, this: ComObject) -> Option<&Layout>;
     /// ポインタ `this` のレイアウトを、書き換えられる形で。測った寸法は忘れる。
     fn layout_mut(&mut self, this: ComObject) -> Option<&mut Layout>;
+    /// ポインタ `this` が書体の集まりか。
+    fn holds_collection(&self, this: ComObject) -> bool;
 }
 
 /// 方法が借りる、オブジェクトの表と呼び出し元のメモリ。
@@ -31,11 +33,11 @@ pub struct Layouts<'a> {
     pub guest: Guest<'a>,
 }
 
-fn not_object() -> Halt {
+pub(crate) fn not_object() -> Halt {
     Halt::Refused(DwriteCase::NotObject.into())
 }
 
-fn layout<'a>(layouts: &'a Layouts<'_>, this: ComObject) -> Result<&'a Layout, Halt> {
+pub(crate) fn layout<'a>(layouts: &'a Layouts<'_>, this: ComObject) -> Result<&'a Layout, Halt> {
     layouts.table.layout(this).ok_or_else(not_object)
 }
 
