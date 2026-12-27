@@ -16,7 +16,8 @@ use sake_kernel32::look::Looked;
 
 use super::rules::form;
 use sake_shlwapi_core::path::{self as rules, Buffer, Form};
-use super::{Family, begin, read_any};
+use sake_shlwapi_core::family::Family;
+use super::{begin, read_any};
 use crate::{Shlwapi, needs};
 
 /// 道筋をつなぐ関数と、道筋の先を調べる関数。
@@ -169,7 +170,7 @@ fn look(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, path:
 /// # 契約
 /// - 後: ディレクトリなら 0x10、他は 0 @kani(path_look_answers) @test(sake::guests pathjoin::the_default_host_matches_windows)
 pub(super) const fn directory_answer(bits: u32) -> u32 {
-    bits & DIRECTORY
+    if bits & DIRECTORY == 0 { 0 } else { DIRECTORY }
 }
 
 /// PathFileExists の答え: 属性があれば TRUE。
