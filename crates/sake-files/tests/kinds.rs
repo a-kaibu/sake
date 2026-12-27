@@ -6,7 +6,7 @@ mod kinds {
 
     use proptest::prelude::*;
     use sake_files::store::InMemory;
-    use sake_files::{Access, Case, Create, Device, Facts, Failure, Family, Files, Identity, Kind, LastLink, Mounted, Open, Ownership, Path, Process, Refusal, RouteKind, Rules, Shown, SocketKind, SocketName, Special, Start, Status, Time, Told, outside_number, pipe_number};
+    use sake_files::{Access, Case, Counting, Create, Device, Facts, Failure, Family, Files, Identity, Kind, LastLink, Mounted, Open, Ownership, Path, Process, Refusal, RouteKind, Rules, Shown, SocketKind, SocketName, Special, Start, Status, Time, Told, outside_number, pipe_number};
 
     const PAGE: usize = 4096;
     /// パイプのページの数。
@@ -39,6 +39,7 @@ mod kinds {
         Socket(SocketKind),
         Internet(SocketKind),
         Route(RouteKind),
+        Counter,
         Outside(u32),
     }
 
@@ -56,6 +57,7 @@ mod kinds {
             prop::sample::select(vec![SocketKind::Stream, SocketKind::Datagram, SocketKind::Packet]).prop_map(Target::Socket),
             prop::sample::select(vec![SocketKind::Stream, SocketKind::Datagram]).prop_map(Target::Internet),
             prop::sample::select(vec![RouteKind::Raw, RouteKind::Datagram]).prop_map(Target::Route),
+            Just(Target::Counter),
             any::<u32>().prop_map(Target::Outside),
         ]
     }
@@ -77,6 +79,7 @@ mod kinds {
             Target::Internet(SocketKind::Datagram) => files.datagram_socket(Status::NONE, false),
             Target::Internet(SocketKind::Stream | SocketKind::Packet) => files.internet_socket(Status::NONE, false),
             Target::Route(kind) => files.route_socket(kind, Status::NONE, false),
+            Target::Counter => files.counter(0, Counting::Whole, Status::NONE, false),
             Target::Outside(number) => files.attach(40, number, Access::ReadWrite).map(|()| 40),
         }
         .unwrap()
@@ -100,6 +103,7 @@ mod kinds {
                 Target::Told(..) => Ok(Mounted::Processes),
                 Target::PipeRead | Target::PipeWrite => Ok(Mounted::Pipes),
                 Target::Socket(_) | Target::Internet(_) | Target::Route(_) => Ok(Mounted::Sockets),
+                Target::Counter => Ok(Mounted::Anonymous),
                 Target::Outside(_) => Err(outside),
             };
             let counts = files.volume_open(fd);
@@ -119,7 +123,7 @@ mod kinds {
                 Target::Socket(kind) => (Family::Local, kind),
                 Target::Internet(kind) => (Family::Internet, kind),
                 Target::Route(kind) => (Family::Route(kind), SocketKind::Datagram),
-                Target::File | Target::Directory | Target::Device(..) | Target::Told(..) | Target::Fifo | Target::PipeRead | Target::PipeWrite | Target::Outside(_) => {
+                Target::File | Target::Directory | Target::Device(..) | Target::Told(..) | Target::Fifo | Target::PipeRead | Target::PipeWrite | Target::Counter | Target::Outside(_) => {
                     prop_assert!(files.socket_facts(fd).is_err());
                     return Ok(());
                 }
@@ -147,7 +151,7 @@ mod kinds {
             let shown = |files: &Files<InMemory>| match files.stat_open(fd) {
                 Ok(Shown::Node(stat)) => Some((stat.mode, stat.times.changed.seconds)),
                 Ok(Shown::Pipe { mode, times, .. } | Shown::Socket { mode, times, .. }) => Some((mode, times.changed.seconds)),
-                Ok(Shown::Outside(_)) | Err(_) => None,
+                Ok(Shown::Outside(_) | Shown::Anonymous) | Err(_) => None,
             };
             let before = shown(&files);
             let answer = files.set_mode_open(fd, mode);
@@ -156,7 +160,7 @@ mod kinds {
                     prop_assert_eq!(answer, Ok(()));
                     prop_assert_eq!(shown(&files), Some((mode & 0o7777, 9)));
                 }
-                Target::Device(..) | Target::Told(..) | Target::Outside(_) => {
+                Target::Device(..) | Target::Told(..) | Target::Counter | Target::Outside(_) => {
                     prop_assert!(answer.is_err());
                     prop_assert_eq!(shown(&files), before);
                 }
@@ -164,6 +168,7 @@ mod kinds {
             let answer = files.set_owner_open(fd, Ownership { user, group });
             match target {
                 Target::Device(..) | Target::Told(..) => prop_assert!(answer.is_err() || (user, group) == (None, None)),
+                Target::Counter => prop_assert_eq!(answer, Err(Refusal::NotSupported.into())),
                 Target::Outside(_) => prop_assert_eq!(answer, Err(Failure::Unmeasured(Case::Outside))),
                 Target::File | Target::Directory | Target::Fifo | Target::PipeRead | Target::PipeWrite | Target::Socket(_) | Target::Internet(_) | Target::Route(_) => {
                     let allowed = user.is_none_or(|user| user == OWNER.user) && group.is_none_or(|group| group == OWNER.group);
@@ -188,7 +193,7 @@ mod kinds {
             prop_assert_eq!(files.notice(fd), Ok(()));
             let accessed = |files: &Files<InMemory>| match files.stat_open(fd) {
                 Ok(Shown::Node(stat)) => Some(stat.times.accessed.seconds),
-                Ok(Shown::Pipe { .. } | Shown::Socket { .. } | Shown::Outside(_)) | Err(_) => None,
+                Ok(Shown::Pipe { .. } | Shown::Socket { .. } | Shown::Outside(_) | Shown::Anonymous) | Err(_) => None,
             };
             if target == Target::File {
                 prop_assert_eq!(read.read(fd, &mut [0; 1]), Ok(0));

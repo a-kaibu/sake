@@ -26,6 +26,9 @@ const DEVICE: u32 = 32;
 const PIPE_DEVICE: u32 = 14;
 /// sockfs の装置番号。
 const SOCKET_DEVICE: u32 = 9;
+/// anon_inodefs の装置番号と、その一つだけの節の番号。
+const ANONYMOUS_DEVICE: u32 = 15;
+const ANONYMOUS_NUMBER: u64 = 1;
 /// statx の、使ってはいけない欄 (STATX__RESERVED)。
 const RESERVED: u32 = 0x8000_0000;
 /// statx の旗: リンクをたどらない・自動で繋がない・空の名前・同期の仕方。
@@ -164,6 +167,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let now = self.disk.started;
         Ok(match shown {
             Shown::Node(stat) => Shape::of(stat)?,
+            // (種類の無い、root の持つ、始めからある節)
+            Shown::Anonymous => Shape { device: ANONYMOUS_DEVICE, mode: 0o600, owner: Identity { user: 0, group: 0 }, ..pipe(ANONYMOUS_NUMBER, 0, Times { accessed: now, modified: now, changed: now, born: now }) },
             Shown::Outside(outside) => pipe(outside_number(outside), 0o600, Times { accessed: now, modified: now, changed: now, born: now }),
             Shown::Pipe { number, mode, times, .. } => pipe(pipe_number(number), mode, times),
             Shown::Socket { number, mode, times } => Shape { device: SOCKET_DEVICE, mode: 0o140_000 | u32::from(mode), ..pipe(pipe_number(number), mode, times) },

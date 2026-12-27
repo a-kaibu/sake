@@ -5,6 +5,7 @@
 
 use sake_net_core::inet::attempts::{Attempt, Attempts, Unreached};
 use sake_net_core::inet::datagrams::{Datagram, Datagrams};
+use crate::counter::Counter;
 use crate::route::RouteKind;
 use sake_net_core::inet::streams::{Arrived, Parting, Phase, Streams};
 use sake_net_core::inet::{ANY, Claim as PortClaim, Endpoint, InternetRow, InternetState, Lingering, Ports, Transport};
@@ -221,6 +222,8 @@ pub(crate) enum Target {
     Inet(u64),
     /// OS への問い合わせのソケット。
     Route(u64),
+    /// 数を数える口。
+    Counter(u64),
     /// 開いた名前つきパイプ。向きは開き方が持つ。
     Fifo {
         /// 名前の指すもの。
@@ -315,6 +318,7 @@ pub(crate) struct Table {
     /// 外へのつなぎをホストが引き受けるか。
     /// 問い合わせのソケット。
     routes: BTreeMap<u64, Route>,
+    counters: BTreeMap<u64, Counter>,
     networked: Option<[u8; 4]>,
     /// ホストが持つ、外の相手の側の流れの端。
     remote: Vec<u64>,
@@ -339,7 +343,7 @@ const BAD: Failure = Failure::Refused(Refusal::BadDescriptor);
 impl Table {
     /// 開いたものの無い表。
     pub(crate) const fn new(limit: i32) -> Table {
-        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), datagrams: Datagrams::new(), owners: BTreeMap::new(), attempts: Attempts::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), routes: BTreeMap::new(), networked: None, remote: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
+        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), datagrams: Datagrams::new(), owners: BTreeMap::new(), attempts: Attempts::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), routes: BTreeMap::new(), counters: BTreeMap::new(), networked: None, remote: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
     }
 
     /// 記述子の番号の上限か (その番号は使えない)。
@@ -371,6 +375,24 @@ impl Table {
             self.mail.open(id);
         }
         Ok(fd)
+    }
+
+    /// 空いている記述子に、数を数える口を開く。
+    #[flux_rs::spec(fn(&mut Self, Counter, Status, bool) -> Result<i32, Failure>)]
+    pub(crate) fn counter(&mut self, counter: Counter, status: Status, close_on_exec: bool) -> Answer<i32> {
+        let fd = self.lowest(0)?;
+        let id = self.fresh()?;
+        self.open(fd, Target::Counter(id), Opened { access: Access::ReadWrite, status, written: false, kept: 0 }, close_on_exec)?;
+        self.counters.insert(id, counter);
+        Ok(fd)
+    }
+
+    pub(crate) fn counter_mut(&mut self, id: u64) -> Answer<&mut Counter> {
+        self.counters.get_mut(&id).ok_or(Failure::Broken("数を数える口が無い"))
+    }
+
+    pub(crate) fn counter_state(&self, id: u64) -> Answer<Counter> {
+        self.counters.get(&id).copied().ok_or(Failure::Broken("数を数える口が無い"))
     }
 
     /// 空いている記述子に、`AF_INET` の流れのソケットを開く。
@@ -445,7 +467,7 @@ impl Table {
             Target::Inet(id) => self.internet.get(&id),
             Target::Route(id) => self.routes.get(&id).map(|route| &route.socket),
             Target::Socket(id) => self.sockets.get(&id),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => return Err(Refusal::NotSocket.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) => return Err(Refusal::NotSocket.into()),
         };
         socket.map(|socket| socket.reuse).ok_or(Failure::Broken("ソケットが無い"))
     }
@@ -460,7 +482,7 @@ impl Table {
         match self.description(fd)?.target {
             Target::Inet(id) => self.internet.get_mut(&id).ok_or(Failure::Broken("ソケットが無い"))?.reports = reports,
             Target::Socket(_) | Target::Route(_) => return Err(Refusal::NotSupported.into()),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => return Err(Refusal::NotSocket.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) => return Err(Refusal::NotSocket.into()),
         }
         self.touch();
         Ok(())
@@ -518,7 +540,7 @@ impl Table {
             }
             Target::Route(id) => self.routes.get_mut(&id).map(|route| &mut route.socket),
             Target::Socket(id) => self.sockets.get_mut(&id),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => return Err(Refusal::NotSocket.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) => return Err(Refusal::NotSocket.into()),
         };
         socket.ok_or(Failure::Broken("ソケットが無い"))?.reuse = reuse;
         self.touch();
@@ -617,7 +639,7 @@ impl Table {
             Target::Inet(id) => Ok(self.streams.fault(id).map(|trouble| if trouble == sake_net_core::local::Trouble::NoReader { Refusal::NoReader } else { Refusal::ConnectionReset })),
             Target::Socket(id) => Ok(self.pairs.fault(id).then_some(Refusal::ConnectionReset)),
             Target::Route(_) => Ok(None),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => Err(Refusal::NotSocket.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) => Err(Refusal::NotSocket.into()),
         }
     }
 
@@ -793,7 +815,7 @@ impl Table {
     pub(crate) fn paired(&self, fd: i32) -> Option<u64> {
         match self.description(fd).ok()?.target {
             Target::Socket(id) if self.pairs.holds(id) => Some(id),
-            Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => None,
+            Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) => None,
         }
     }
 
@@ -995,6 +1017,7 @@ impl Table {
                 Target::PipeRead(pipe) | Target::PipeWrite(pipe) => Held::Unnamed(Unnamed::Pipe(pipe)),
                 Target::Outside(number) => Held::Unnamed(Unnamed::Outside { number, access }),
                 Target::Socket(id) | Target::Inet(id) | Target::Route(id) => Held::Unnamed(Unnamed::Socket(id)),
+                Target::Counter(_) => Held::Unnamed(Unnamed::Counter),
             };
             list.push((*fd, held, access));
         }
@@ -1067,6 +1090,10 @@ impl Table {
     fn leave(&mut self, target: Target) {
         let id = match target {
             Target::PipeRead(id) | Target::PipeWrite(id) | Target::Fifo { pipe: id, .. } => id,
+            Target::Counter(id) => {
+                self.counters.remove(&id);
+                return;
+            }
             Target::Route(id) => {
                 self.routes.remove(&id);
                 self.datagrams.close(id);
@@ -1134,7 +1161,7 @@ impl Table {
                     sides.0 |= description.opened.access.reads();
                     sides.1 |= description.opened.access.writes();
                 }
-                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => {}
+                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) => {}
             }
         }
         sides
@@ -1192,7 +1219,7 @@ impl Table {
             // (伝文は先頭の一つの長さ。無ければ 0)
             Target::Inet(id) => (self.internet.get(&id)?.kind == SocketKind::Datagram).then(|| self.datagrams.front(id).map(|datagram| datagram.data.len()).absent(Absent::Empty, 0)),
             Target::Route(id) => Some(self.datagrams.front(id).map(|datagram| datagram.data.len()).absent(Absent::Empty, 0)),
-            Target::Node(_) | Target::Outside(_) => None,
+            Target::Node(_) | Target::Outside(_) | Target::Counter(_) => None,
         }
     }
 

@@ -72,7 +72,7 @@ impl<S: Store> Files<S> {
     pub fn internet_endpoint(&self, fd: i32) -> Option<Endpoint> {
         match self.table.description(fd).ok()?.target {
             Target::Inet(id) => Some(self.table.internet_local(id)),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Route(_) | Target::Outside(_) => None,
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Route(_) | Target::Outside(_) | Target::Counter(_) => None,
         }
     }
 
@@ -107,7 +107,7 @@ impl<S: Store> Files<S> {
     pub(crate) fn internet_number(&self, fd: i32) -> Answer<u64> {
         match self.table.description(fd)?.target {
             Target::Inet(id) => Ok(id),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Route(_) | Target::Outside(_) => Err(Refusal::NotSocket.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Route(_) | Target::Outside(_) | Target::Counter(_) => Err(Refusal::NotSocket.into()),
         }
     }
 
@@ -291,7 +291,7 @@ impl<S: Store> Files<S> {
         match self.table.description(fd)?.target {
             Target::Inet(id) => Ok(Facts { family: Family::Internet, kind: self.table.internet_kind(id)?, listening: self.table.listening(id), reuse: self.table.reuse(fd)?, reports: self.table.reports(id) }),
             Target::Route(id) => Ok(Facts { family: Family::Route(self.table.route(id)?.kind), kind: SocketKind::Datagram, listening: false, reuse: false, reports: false }),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Outside(_) => {
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Outside(_) | Target::Counter(_) => {
                 Ok(Facts { family: Family::Local, kind: self.socket_kind(fd)?, listening: self.listening(fd), reuse: self.table.reuse(fd)?, reports: false })
             }
         }
