@@ -47,7 +47,7 @@ void entry(void) {
         890000000000ll, 1000000000000ll, 8947000000000ll, 8949000000000ll, 0x100000000000ll, 0x1000000000000ll, 0x4000000000000ll, 0x10000000000000ll, 0x4000000000000000ll};
     static const long long PERIODS[] = {10000001, 20000000, 1000000000, 0x7FFFFFFFFFFFFFFFll, -1};
     void *client;
-    DWORD i, j;
+    DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("wasapipairs: start\r\n");
     line("initialize", CoInitialize(NULL));
