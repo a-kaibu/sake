@@ -22,6 +22,7 @@ typedef LONG (WINAPI *ScaleDown)(HINSTANCE module, const WORD *name, int cx, int
 IMPORT BOOL WINAPI GetIconInfo(HANDLE icon, ICONINFO *info);
 IMPORT BOOL WINAPI DestroyIcon(HANDLE icon);
 IMPORT int WINAPI GetDIBits(HDC dc, HGDIOBJ bitmap, UINT start, UINT lines, void *bits, void *info, UINT usage);
+IMPORT void WINAPI InitCommonControls(void);
 IMPORT HANDLE WINAPI LoadLibraryA(LPCSTR name);
 
 #define MARK 1234u
@@ -109,6 +110,7 @@ void entry(void) {
     HINSTANCE module;
     void *found;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
+    InitCommonControls();
     dc = CreateCompatibleDC(NULL);
     module = (HINSTANCE)GetModuleHandleA(NULL);
     found = GetProcAddress(LoadLibraryA("comctl32.dll"), (LPCSTR)(__UINTPTR_TYPE__)381);
@@ -121,6 +123,8 @@ void entry(void) {
     take(module, 104, 16, 16);
     take(module, 105, 16, 16);
     take(module, 106, 11, 11);
+    take(module, 107, 16, 16);
+    take(module, 108, 16, 16);
     take(module, 999, 11, 11);
     take(module, 101, 0, 0);
 #ifdef _WIN64
@@ -135,6 +139,8 @@ void entry(void) {
     take(module, 105, 20, 20);
     take(module, 105, 24, 24);
     take(module, 105, 40, 40);
+    take(module, 107, 11, 11);
+    take(module, 108, 11, 11);
 #endif
     ExitProcess(42);
 }
