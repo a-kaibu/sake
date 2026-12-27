@@ -28,6 +28,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/x64regaccess.c"),
     include_str!("../../../../guest/x64tools.c"),
     include_str!("../../../../guest/x64guid.c"),
+    include_str!("../../../../guest/x64secdesc.c"),
     include_str!("../../../../guest/x64oletext.c"),
     include_str!("../../../../guest/clsidole.c"),
     include_str!("../../../../guest/x64shellwide.c"),

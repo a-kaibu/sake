@@ -14,6 +14,8 @@ pub const REVISION: u8 = 1;
 const SELF_RELATIVE: u16 = 0x8000;
 /// 頭の大きさ。
 const HEAD: u32 = 20;
+/// x64 の番地で指す形の頭の大きさ。
+const WIDE_HEAD: u32 = 40;
 
 /// 記述子の番地。欄の値と取り違えないための型。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -122,6 +124,35 @@ impl Head {
         [self.revision, self.extra, c0, c1, o0, o1, o2, o3, g0, g1, g2, g3, s0, s1, s2, s3, d0, d1, d2, d3]
     }
 
+    /// x64 の番地で指す形 (40 バイト: 版・0・制御の旗・4 バイトの詰め物・8 バイトの番地 4 つ) の頭を読む。
+    ///
+    /// # 契約
+    /// - 拒む: 4 GiB より先を指す番地 (ゲストの番地の空間に無い) は `None`
+    /// - 後: 欄の値 @test(a_wide_head_comes_back_from_its_bytes)
+    #[must_use]
+    pub fn read_wide(bytes: [u8; 40]) -> Option<Head> {
+        let [revision, extra, c0, c1, _, _, _, _, rest @ ..] = bytes;
+        let mut fields = rest.as_chunks::<8>().0.iter().map(|field| u32::try_from(u64::from_le_bytes(*field)).ok());
+        let mut next = || fields.next().flatten();
+        Some(Head { revision, extra, control: u16::from_le_bytes([c0, c1]), owner: next()?, group: next()?, sacl: next()?, dacl: next()? })
+    }
+
+    /// x64 の番地で指す形の 40 バイト (詰め物は 0)。
+    ///
+    /// # 契約
+    /// - 後: [`Head::read_wide`] で同じ頭に戻る @test(a_wide_head_comes_back_from_its_bytes)
+    #[must_use]
+    pub fn bytes_wide(self) -> [u8; 40] {
+        let [c0, c1] = self.control.to_le_bytes();
+        let mut bytes = [0; 40];
+        let (head, fields) = bytes.split_at_mut(8);
+        head.copy_from_slice(&[self.revision, self.extra, c0, c1, 0, 0, 0, 0]);
+        for (field, value) in fields.as_chunks_mut::<8>().0.iter_mut().zip([self.owner, self.group, self.sacl, self.dacl]) {
+            *field = u64::from(value).to_le_bytes();
+        }
+        bytes
+    }
+
     /// 欄が自分に続く形 (SE_SELF_RELATIVE) か。
     ///
     /// # 契約
@@ -228,6 +259,8 @@ pub struct Length(pub u32);
 impl Length {
     /// 頭だけの長さ。
     pub const HEAD: Length = Length(HEAD);
+    /// x64 の番地で指す形の記述子の頭の長さ。
+    pub const WIDE_HEAD: Length = Length(WIDE_HEAD);
 
     /// 4 の倍数に切り上げた `size` を足した長さ。
     ///
