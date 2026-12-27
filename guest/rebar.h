@@ -71,6 +71,7 @@ static const unsigned short REBAR_CLASS[] = {'R', 'e', 'B', 'a', 'r', 'W', 'i', 
 static const unsigned short BAR_CLASS[] = {'T', 'o', 'o', 'l', 'b', 'a', 'r', 'W', 'i', 'n', 'd', 'o', 'w', '3', '2', 0};
 static HWND owner;
 static int logging;
+static HWND child_rebar;
 
 static void put_value(const char *name, DWORD value) {
     put(name);
@@ -83,7 +84,15 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         put("  parent");
         put_value(" msg", msg);
         if (msg == 0x4Eu) {
-            put_value(" code", ((const DWORD *)lparam)[2]);
+            /* NMHDR の後の語。CHILDSIZE は 10 語 (帯、番号、子と帯の長方形)、AUTOBREAK は 6 語、他の知らせは無し。 */
+            const DWORD *words = (const DWORD *)lparam;
+            int extra = words[2] == 0xFFFFFCB9u ? 10 : words[2] == 0xFFFFFCABu ? 6 : 0;
+            int index;
+            put_value(" code", words[2]);
+            put_value(" from", words[0] == (DWORD)child_rebar);
+            for (index = 0; index < extra; index++) {
+                put_value(" w", words[3 + index]);
+            }
         } else {
             put_value(" wparam", msg == 0x210u ? (DWORD)wparam & 0xFFFFu : 0);
             put_value(" lparam", msg == 0x55u ? (DWORD)lparam : 0);
@@ -207,6 +216,7 @@ static void scenario(const char *name, int first, int second) {
     put("\r\n");
     logging = 1;
     rebar = CreateWindowExW(0x80u, REBAR_CLASS, 0, 0x56800649u, 0, 0, 0, 0, owner, 0, GetModuleHandleW(0), 0);
+    child_rebar = rebar;
     report("created", rebar, children);
     put_value("class style", GetClassLongA(rebar, -26));
     put("\r\n");
@@ -223,6 +233,33 @@ static void scenario(const char *name, int first, int second) {
         resize("narrow", rebar, 130, children);
         resize("wide again", rebar, 584, children);
     }
+    logging = 0;
+    DestroyWindow(rebar);
+}
+
+/* 幅を決めてから三つの帯を足し、幅を替える。 */
+static void three(void) {
+    static const DWORD info[3] = {12, 0, 0};
+    HWND rebar;
+    HWND children[3];
+    int index;
+
+    put("== three\r\n");
+    logging = 1;
+    rebar = CreateWindowExW(0x80u, REBAR_CLASS, 0, 0x56800649u, 0, 0, 0, 0, owner, 0, GetModuleHandleW(0), 0);
+    child_rebar = rebar;
+    put_value("barinfo", (DWORD)SendMessageW(rebar, RB_SETBARINFO_, 0, (LPARAM)info));
+    put("\r\n");
+    resize("empty", rebar, 584, children);
+    for (index = 0; index < 3; index++) {
+        children[index] = toolbar(rebar, 3 + index);
+        insert(rebar, children[index]);
+        report("added", rebar, children);
+    }
+    resize("two fit", rebar, 220, children);
+    resize("one fits", rebar, 130, children);
+    resize("wide again", rebar, 584, children);
+    resize("between", rebar, 300, children);
     logging = 0;
     DestroyWindow(rebar);
 }
@@ -250,5 +287,6 @@ static void run(void) {
     owner = CreateWindowExW(0, PARENT_CLASS, 0, 0x00CF0000u, 0, 0, 600, 400, 0, 0, window_class.instance, 0);
     scenario("one row", 3, 4);
     scenario("narrowed", 18, 14);
+    three();
     DestroyWindow(owner);
 }
