@@ -247,6 +247,17 @@ fn draw(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, handle: u32, job: Jo
     Ok(Reply::Return(TRUE))
 }
 
+/// 並び `handle` の `index` 番目の画像を、背景の色を使わずに DC の `at` に描く ([`draw`])。
+///
+/// # 契約
+/// - 拒む: [`draw`] の拒むもの
+/// - 後: [`draw`] と同じ @test(sake::guests toolbarpaint::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — [`draw`] に従う
+pub(super) fn paint_clear(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (handle, index): (u32, u32), (dc, at): (u32, (i32, i32))) -> Result<(), End> {
+    draw(ctx, api, handle, Job { index, dc, at, size: (0, 0), back: CLR_NONE, fore: CLR_DEFAULT, style: TRANSPARENT })?;
+    Ok(())
+}
+
 /// `ImageList_Draw(並び, 番号, DC, x, y, 印)`。
 ///
 /// # 契約

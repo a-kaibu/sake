@@ -8,6 +8,7 @@ const WM_DESTROY: u32 = 0x0002;
 const WM_MOVE: u32 = 0x0003;
 const WM_SIZE: u32 = 0x0005;
 const WM_GETTEXT: u32 = 0x000D;
+const WM_PAINT: u32 = 0x000F;
 const WM_SHOWWINDOW: u32 = 0x0018;
 const WM_SETFONT: u32 = 0x0030;
 const WM_GETFONT: u32 = 0x0031;
@@ -44,7 +45,7 @@ const BUTTON_BYTES: u32 = sake_comctl32_core::toolbar::BUTTON_BYTES;
 /// ToolbarWindow32 の手続き。
 ///
 /// # 契約
-/// - 拒む: 描画のメッセージ、測っていないメッセージ、WM_CREATE を受けていない帯への TB_* のメッセージ、記録した形でない引数なら `End`
+/// - 拒む: 画面に出す描画のメッセージ、測っていないメッセージ、WM_CREATE を受けていない帯への TB_* のメッセージ、記録した形でない引数なら `End`
 /// - 後: 作成・破棄・位置のメッセージは DefWindowProcW と同じ、TB_* は帯の状態を読み書きする @test(sake::guests toolbar::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 呼んだ user32 の関数の失敗
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
@@ -63,6 +64,7 @@ pub(crate) fn toolbar_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wpar
             user32(ctx, "DefWindowProcW", vec![window, message.0, value, pointer], Stage::Defaulted)
         }
         WM_SIZE => Ok(Reply::Return(0)),
+        WM_PAINT => super::draw::paint(ctx, window, value),
         // 文字の大きさはボタンを足すときの書体で測るので、ボタンのある帯の書体の差し替えは記録していない。
         WM_SETFONT if value != 0 && bar(ctx.dll_mut(), window)?.state.buttons.is_empty() => {
             let held = bar(ctx.dll_mut(), window)?;

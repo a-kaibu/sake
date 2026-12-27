@@ -21,6 +21,7 @@ use crate::cases::Comctl32Case;
 use crate::{Comctl32, Next, needs};
 
 mod buttons;
+mod draw;
 mod ex;
 mod proc;
 
