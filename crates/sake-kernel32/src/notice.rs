@@ -4,6 +4,7 @@
 //! 転送量が入り、イベントがシグナルになる。その前に断られた要求は STATUS_PENDING を残す
 //! (Windows 実機 guest/overlap.golden と guest/overlapedge.golden)。ファイルの読み書きは [`super::overlapped`] が扱う。
 
+use sake_kernel32_core::counts::Halves32;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{FALSE, TRUE};
@@ -95,7 +96,7 @@ pub(super) fn placed(ctx: &mut Ctx<'_, '_, Kernel32>, area: Option<Area>, readin
         ctx.env().kernel.signal(process, event, SignalOp::Set(0))?;
     }
     // パイプと NUL は位置を使わないので、渡された位置の正しさだけを見る。
-    Ok(match start_of(u64::from(low) | u64::from(high) << 32, Asked { reading, asynchronous: false }, Cursor { position: 0, length: 0 }) {
+    Ok(match start_of(Halves32 { low, high }.quad(), Asked { reading, asynchronous: false }, Cursor { position: 0, length: 0 }) {
         Some(_) => Ok(Some(Notice { base, event, silent })),
         None => Err(WinError::INVALID_PARAMETER),
     })

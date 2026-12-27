@@ -8,6 +8,7 @@
 pub(crate) mod numa;
 pub(crate) mod topology;
 
+use sake_kernel32_core::counts::Word as Halves;
 use sake::win::portable::SystemInfoOut;
 use sake::win::kernel32::needs;
 use sake::win::word::Word;
@@ -47,7 +48,7 @@ const ALL_GROUPS: u32 = 0xFFFF;
 /// # 契約
 /// - 後: 組 0 と全ての組 (下位 16 ビットで見る) は [`sake::win::kernel32::affinity::PROCESSORS`] のビットの数、他は `None` @test(sake::guests procgroups::the_default_host_matches_windows) @kani(processor_group_count_of)
 const fn count_in(group: u32) -> Option<u32> {
-    match group & 0xFFFF {
+    match Halves(group).low() {
         0 | ALL_GROUPS => Some(sake::win::kernel32::affinity::PROCESSORS.count_ones()),
         _ => None,
     }

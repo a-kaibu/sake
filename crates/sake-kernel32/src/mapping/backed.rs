@@ -8,6 +8,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::counts::Halves32;
 use sake::win::leaf::{Finished, called};
 use sake::win::kernel32::mapping::{align_up, SectionProtect};
 use crate::mapping::{existing_name, publish};
@@ -94,7 +95,7 @@ pub(super) fn create_backed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, 
     }
     let (token, path) = (open.token(), open.path().clone());
     let size = ctx.core().files.length(key).ok_or(state("開いたファイルの長さが無い"))?;
-    let len = match extent(size, (u64::from(high) << 32) | u64::from(low)) {
+    let len = match extent(size, Halves32 { low, high }.quad()) {
         Extent::Valid(len) => len,
         Extent::Refused(error) => return ctx.fail(error, 0),
         Extent::Unsupported(case) => return Err(unsupported(api, case)),

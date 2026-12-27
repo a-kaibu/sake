@@ -5,6 +5,7 @@
 //! (どちらも渡された値をそのまま暦にする)。FILETIME から DOS へは次の 2 秒の境目へ切り上げてから変える
 //! (guest/dostime.golden の to.odd・to.fraction・to.before)。
 
+use sake_kernel32_core::counts::Word;
 use sake_kernel32_core::files::dostime::{DosTime, from_dos, from_fields, to_dos};
 use sake::guest::Va;
 use sake::win::api::{Api, FALSE, TRUE, api};
@@ -49,7 +50,7 @@ fn file_time_to_dos_date_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, date, tim
 /// - 後: 月・日 (その月の長さまで)・時・分・秒が正しければ FILETIME を書いて TRUE (最後のエラーは変えない)、誤りなら出力に触れず ERROR_INVALID_PARAMETER で FALSE @test(sake::guests dostime::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Number, Va)) -> Result<Reply, End>)]
 fn dos_date_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (date, time, out): (Number, Number, Va)) -> Result<Reply, End> {
-    let Some(ticks) = from_dos(DosTime { date: date.0 & 0xFFFF, time: time.0 & 0xFFFF }) else {
+    let Some(ticks) = from_dos(DosTime { date: Word(date.0).low(), time: Word(time.0).low() }) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
     Ok(Reply::after(ctx.write_or_raise(out, &ticks.to_le_bytes())?, Reply::Return(TRUE)))
