@@ -6372,6 +6372,12 @@ about = "起動のときの設定の窓 (ダイアログの欄を持つゲスト
 golden = true
 
 [[guest]]
+name = "ctlbrush"
+about = "親が灰色のブラシを答える押しボタンの描き方のゲスト (`guest/ctlbrush.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "ctlpaint"
 about = "ダイアログの上の Static・チェックボックス・押しボタンの画素を、大きさと位置の偶奇と二つのフォントで確かめ、フォーカスとチェックと押す操作で変わる所も確かめるゲスト (`guest/ctlpaint.c`)。"
 golden = true
