@@ -5,8 +5,7 @@ use sake::win::args::{Flags, Lparam, MessageNumber, Millis, Number, ThreadNumber
 use crate::cases::User32Case;
 use sake::win::{ctx::Ctx, portable::{MessageLparam, MessageWparam, MsgAt}};
 use sake::win::error::WinError;
-use crate::User;
-use crate::Setting;
+use crate::{Setting, User};
 use crate::seq::Words;
 use sake_user32_core::changes::MessageRange;
 use sake::win::abi::{self, Guest};
@@ -23,6 +22,7 @@ pub(crate) use window_proc::{call_window_proc_a, call_window_proc_w};
 pub use dispatcher::Dispatcher;
 use super::paint::PaintSender;
 use super::api::{send, window_or_fail};
+pub use send::{CopiedBack, Passing, procedure_words, write_back};
 pub(crate) use send::{send_message, send_message_a};
 use super::postable::{LAST_MESSAGE, PostTo, Posting, posting};
 use super::retrieve::{How, Out, Retrieve, retrieve_with};

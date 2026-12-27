@@ -2,6 +2,7 @@
 //!
 //! 値は幅 ([`Size`]) に切り詰めて返す。引数は幅の外のビットを読まない。
 
+use sake_isa::Operands;
 use crate::bits::{low32, low64, ones, sign_extend, signed128, wide, wide128};
 use crate::inst::{Cond, CrcPoly, Extend, MemSize, Shift, Unary};
 use crate::state::{Nzcv, Size};
@@ -11,7 +12,7 @@ use crate::state::{Nzcv, Size};
 /// # 契約
 /// - 後: 幅 `size` の和と、N・Z・C (符号なしの桁上がり)・V (符号つきの桁あふれ) @kani(additions_stay_in_size) @kani(addition_flags_mean_what_the_comparisons_say)
 #[must_use]
-pub const fn add_with_carry(size: Size, a: u64, b: u64, carry: bool) -> (u64, Nzcv) {
+pub const fn add_with_carry(size: Size, Operands { a, b }: Operands<u64>, carry: bool) -> (u64, Nzcv) {
     let (a, b) = (size.cut(a), size.cut(b));
     let sum = wide128(a).wrapping_add(wide128(b)).wrapping_add(if carry { 1 } else { 0 });
     let result = size.cut(low64(sum));
@@ -77,6 +78,15 @@ pub const fn extend(kind: Extend, value: u64, amount: u32) -> u64 {
     wide.wrapping_shl(amount)
 }
 
+/// 命令の、回す量と欄の終わりの二つの欄。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Turned {
+    /// 右へ回す量。
+    pub immr: u32,
+    /// 欄の最上位のビット。
+    pub imms: u32,
+}
+
 /// ビットごとの演算の即値 (N・immr・imms) が表す値。表さない組なら `None` (命令は未定義)。
 ///
 /// 長さ 2・4・8・16・32・64 の要素に、下から `S + 1` 個の 1 を置き、右へ `R` 回し、幅の全体へ繰り返す。
@@ -85,7 +95,7 @@ pub const fn extend(kind: Extend, value: u64, amount: u32) -> u64 {
 /// - 拒む: 要素の長さが決まらない (N も imms の上位も 0)、要素が全て 1、W で N が 1 なら `None` @kani(logical_immediates_are_never_zero_or_all_ones)
 /// - 後: 幅 `size` の即値 (0 と全て 1 にはならない) @kani(logical_immediates_are_never_zero_or_all_ones) @test(every_logical_immediate_is_a_distinct_repeated_run)
 #[must_use]
-pub const fn logical_immediate(size: Size, n: bool, immr: u32, imms: u32) -> Option<u64> {
+pub const fn logical_immediate(size: Size, n: bool, Turned { immr, imms }: Turned) -> Option<u64> {
     // 要素の長さは、N:NOT(imms) の一番上の 1 のビットの位置で決まる。
     let pattern = (if n { 64 } else { 0 }) | (!imms & 0x3F);
     let length: u32 = match pattern {
@@ -138,7 +148,7 @@ pub struct FieldMove {
 /// # 契約
 /// - 後: 回した値から取るビットと、欄が占める範囲 (どちらも幅 `size` の中) @test(field_moves_match_their_two_shapes)
 #[must_use]
-pub const fn field_move(size: Size, immr: u32, imms: u32) -> FieldMove {
+pub const fn field_move(size: Size, Turned { immr, imms }: Turned) -> FieldMove {
     let last = size.bits().wrapping_sub(1);
     let (r, s) = (immr & last, imms & last);
     let copied = shift(Shift::Ror, size, ones(s.wrapping_add(1)), r);
@@ -146,12 +156,21 @@ pub const fn field_move(size: Size, immr: u32, imms: u32) -> FieldMove {
     FieldMove { copied, span }
 }
 
+/// つなぐ二つのレジスタ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Joined {
+    /// 上半分。
+    pub high: u64,
+    /// 下半分。
+    pub low: u64,
+}
+
 /// `high:low` をつないだ値の、ビット `lsb` から幅ぶん (EXTR)。
 ///
 /// # 契約
 /// - 後: `high:low` を右へ `lsb` (幅を法とする) ずらした下位 @test(extraction_joins_two_registers)
 #[must_use]
-pub const fn extract(size: Size, high: u64, low: u64, lsb: u32) -> u64 {
+pub const fn extract(size: Size, Joined { high, low }: Joined, lsb: u32) -> u64 {
     let joined = wide128(size.cut(high)).wrapping_shl(size.bits()) | wide128(size.cut(low));
     size.cut(low64(joined.wrapping_shr(lsb & size.bits().wrapping_sub(1))))
 }
@@ -161,7 +180,7 @@ pub const fn extract(size: Size, high: u64, low: u64, lsb: u32) -> u64 {
 /// # 契約
 /// - 後: 幅 `size` の商 (除数が 0 なら 0、桁あふれは 2 の冪を法とする) @test(division_never_traps)
 #[must_use]
-pub const fn divide(size: Size, signed: bool, a: u64, b: u64) -> u64 {
+pub const fn divide(size: Size, signed: bool, Operands { a, b }: Operands<u64>) -> u64 {
     let (a, b) = (size.cut(a), size.cut(b));
     let Some(quotient) = a.checked_div(b) else { return 0 };
     if !signed {
@@ -180,7 +199,7 @@ pub const fn divide(size: Size, signed: bool, a: u64, b: u64) -> u64 {
 /// # 契約
 /// - 後: 128 ビットの積 (符号つきか符号なし) の上位 64 ビット @test(high_products_match_wide_multiplication)
 #[must_use]
-pub const fn multiply_high(signed: bool, a: u64, b: u64) -> u64 {
+pub const fn multiply_high(signed: bool, Operands { a, b }: Operands<u64>) -> u64 {
     let (a, b) = if signed { (signed128(a), signed128(b)) } else { (wide128(a), wide128(b)) };
     low64(a.wrapping_mul(b).wrapping_shr(64))
 }

@@ -145,7 +145,7 @@ pub(super) fn instance() -> (Store<Data>, Instance, Memory) {
     }
     linker
         .func_wrap("sake", "jit_float", |mut caller: Caller<'_, Data>, op: i32, control: i32, a: i64, a_exponent: i32, b: i64, b_exponent: i32| -> i64 {
-            let answer = float::answer([op, control], [(a, a_exponent), (b, b_exponent)]);
+            let answer = float::answer(float::Asked { op, control }, [(a, a_exponent), (b, b_exponent)]);
             caller.data_mut().computed = caller.data().computed.wrapping_add(1);
             caller.data_mut().high = i64::from(answer.meta);
             answer.value.cast_signed()

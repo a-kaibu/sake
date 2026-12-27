@@ -7,7 +7,7 @@ use sake_cpu::f80::Exceptions;
 use sake_cpu::fpu::FloatPending;
 use sake_cpu::inst::Trap;
 use sake_harness::Code as Fetched;
-use sake_wasm::abi::{Code, Import, LINK_SLOTS, Span, Sync, fills, link_partner, link_slot, trap_code, trap_from};
+use sake_wasm::abi::{Code, Import, LINK_SLOTS, Span, Sync, fills, link_partner, link_slot, TrapCode, trap_code, trap_from};
 use sake_wasm::adapter::{fields, pack};
 use sake_wasm::batch::export_name;
 use sake_wasm::compiler::{BlockLimit, Compiler, Gate, Shape};
@@ -51,14 +51,13 @@ proptest! {
     /// トラップは番号の組へ書いて戻せ、戻せる組はどれも同じトラップになる。
     #[test]
     fn traps_go_through_their_numbers(trap in trap(), kind in number(), value in number()) {
-        let (written, attached) = trap_code(trap);
-        prop_assert_eq!(trap_from(written, attached), Some(trap));
-        if let Some(read) = trap_from(kind, value) {
-            let (again, attached) = trap_code(read);
-            prop_assert_eq!(again, kind);
-            prop_assert_eq!(trap_from(again, attached), Some(read));
+        prop_assert_eq!(trap_from(trap_code(trap)), Some(trap));
+        if let Some(read) = trap_from(TrapCode { kind, value }) {
+            let again = trap_code(read);
+            prop_assert_eq!(again.kind, kind);
+            prop_assert_eq!(trap_from(again), Some(read));
         }
-        prop_assert_eq!(trap_from(kind.saturating_abs().saturating_add(11), value), None);
+        prop_assert_eq!(trap_from(TrapCode { kind: kind.saturating_abs().saturating_add(11), value }), None);
     }
 
     /// 止まった理由の番号は、0 から並ぶ理由の位置だけ。

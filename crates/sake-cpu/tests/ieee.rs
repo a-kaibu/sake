@@ -1,6 +1,7 @@
 //! IEEE の単精度・倍精度の算術 (`sake_cpu::ieee`)。全ての丸め方と例外のフラグは checks/x86-oracle が実 CPU と
 //! 比べる。ここは最も近い値への丸めの値をホストの浮動小数点と、例外のフラグを手で確かめた値と比べる。
 
+use sake_isa::Operands;
 use proptest::prelude::*;
 use sake_cpu::f80::{Exceptions, Rounding};
 use sake_cpu::ieee::{self, IntWidth, Mode, Size};
@@ -33,18 +34,28 @@ proptest! {
     #[test]
     fn ieee_arithmetic_matches_the_host_when_rounding_to_nearest(a in double(), b in double(), c in single(), d in single()) {
         let (x, y) = (f64::from_bits(a), f64::from_bits(b));
-        prop_assert!(same64(ieee::add(Size::Double, a, b, false, N).bits, x + y));
-        prop_assert!(same64(ieee::add(Size::Double, a, b, true, N).bits, x - y));
-        prop_assert!(same64(ieee::mul(Size::Double, a, b, N).bits, x * y));
-        prop_assert!(same64(ieee::div(Size::Double, a, b, N).bits, x / y));
-        prop_assert!(same64(ieee::sqrt(Size::Double, a, N).bits, x.sqrt()));
+        let made = ieee::add(Size::Double, Operands { a, b }, false, N).bits;
+        prop_assert!(same64(made, x + y));
+        let made = ieee::add(Size::Double, Operands { a, b }, true, N).bits;
+        prop_assert!(same64(made, x - y));
+        let made = ieee::mul(Size::Double, Operands { a, b }, N).bits;
+        prop_assert!(same64(made, x * y));
+        let made = ieee::div(Size::Double, Operands { a, b }, N).bits;
+        prop_assert!(same64(made, x / y));
+        let made = ieee::sqrt(Size::Double, a, N).bits;
+        prop_assert!(same64(made, x.sqrt()));
         let (z, w) = (f32::from_bits(c), f32::from_bits(d));
         let (c, d) = (u64::from(c), u64::from(d));
-        prop_assert!(same32(ieee::add(Size::Single, c, d, false, N).bits, z + w));
-        prop_assert!(same32(ieee::add(Size::Single, c, d, true, N).bits, z - w));
-        prop_assert!(same32(ieee::mul(Size::Single, c, d, N).bits, z * w));
-        prop_assert!(same32(ieee::div(Size::Single, c, d, N).bits, z / w));
-        prop_assert!(same32(ieee::sqrt(Size::Single, c, N).bits, z.sqrt()));
+        let made = ieee::add(Size::Single, Operands { a: c, b: d }, false, N).bits;
+        prop_assert!(same32(made, z + w));
+        let made = ieee::add(Size::Single, Operands { a: c, b: d }, true, N).bits;
+        prop_assert!(same32(made, z - w));
+        let made = ieee::mul(Size::Single, Operands { a: c, b: d }, N).bits;
+        prop_assert!(same32(made, z * w));
+        let made = ieee::div(Size::Single, Operands { a: c, b: d }, N).bits;
+        prop_assert!(same32(made, z / w));
+        let made = ieee::sqrt(Size::Single, c, N).bits;
+        prop_assert!(same32(made, z.sqrt()));
         // 平方根の不正確 (PE) は、根の平方が元の値と違うとき (倍精度は融合積和の残り — 残りが下位桁あふれしない大きさに限る — 、単精度は倍精度の積が正確)。
         if x.is_normal() && x > 1e-250 {
             let root = x.sqrt();
@@ -54,8 +65,9 @@ proptest! {
             let root = f64::from(z.sqrt());
             prop_assert_eq!(ieee::sqrt(Size::Single, c, N).raised.contains(PE), root * root != f64::from(z));
         }
-        prop_assert!(same64(ieee::convert(Size::Single, Size::Double, c, N).bits, f64::from(z)));
-        prop_assert_eq!(ieee::compare(Size::Double, a, b, false, false).0, x.partial_cmp(&y));
+        let made = ieee::convert(Size::Single, Size::Double, c, N).bits;
+        prop_assert!(same64(made, f64::from(z)));
+        prop_assert_eq!(ieee::compare(Size::Double, Operands { a, b }, false, N).0, x.partial_cmp(&y));
     }
 }
 
@@ -63,43 +75,43 @@ proptest! {
 fn ieee_arithmetic_matches_the_reference_cases() {
     let one = 1.0f64.to_bits();
     let three = 3.0f64.to_bits();
-    let third = ieee::div(Size::Double, one, three, N);
+    let third = ieee::div(Size::Double, Operands { a: one, b: three }, N);
     assert_eq!((third.bits, third.raised), ((1.0f64 / 3.0).to_bits(), PE));
-    let down = ieee::div(Size::Double, one, three, Mode { rounding: Rounding::Down, ..N });
+    let down = ieee::div(Size::Double, Operands { a: one, b: three }, Mode { rounding: Rounding::Down, ..N });
     assert_eq!(down.bits, (1.0f64 / 3.0).to_bits(), "1/3 の最も近い値は切り捨てた値");
-    let up = ieee::div(Size::Double, one, three, Mode { rounding: Rounding::Up, ..N });
+    let up = ieee::div(Size::Double, Operands { a: one, b: three }, Mode { rounding: Rounding::Up, ..N });
     assert_eq!(up.bits, (1.0f64 / 3.0).to_bits() + 1);
     // 非正規化数のオペランドは DE、DAZ なら 0 として読み DE なし。
     let tiny = 1u64;
-    assert_eq!(ieee::add(Size::Double, tiny, 0, false, N).raised, Exceptions::DENORMAL);
-    assert_eq!(ieee::add(Size::Double, tiny, 0, false, Mode { daz: true, ..N }), ieee::Ieee::exact(0, NONE));
+    assert_eq!(ieee::add(Size::Double, Operands { a: tiny, b: 0 }, false, N).raised, Exceptions::DENORMAL);
+    assert_eq!(ieee::add(Size::Double, Operands { a: tiny, b: 0 }, false, Mode { daz: true, ..N }), ieee::Ieee::exact(0, NONE));
     // 下位桁あふれ: 最小の正規化数の半分は正確 (UE なし、小さすぎる)。FTZ なら 0 と UE・PE。
     let min = 0x0010_0000_0000_0000u64;
     let half = 0.5f64.to_bits();
-    let r = ieee::mul(Size::Double, min, half, N);
+    let r = ieee::mul(Size::Double, Operands { a: min, b: half }, N);
     assert_eq!((r.bits, r.raised, r.tiny), (0x0008_0000_0000_0000, NONE, true));
-    let r = ieee::mul(Size::Double, min, half, Mode { flush: true, ..N });
+    let r = ieee::mul(Size::Double, Operands { a: min, b: half }, Mode { flush: true, ..N });
     assert_eq!((r.bits, r.raised), (0, Exceptions::UNDERFLOW.with(PE)));
     // 上位桁あふれ: 0 の方向では最大の有限の値。
     let max = f64::MAX.to_bits();
     let two = 2.0f64.to_bits();
-    assert_eq!(ieee::mul(Size::Double, max, two, N).bits, f64::INFINITY.to_bits());
-    let r = ieee::mul(Size::Double, max, two, Mode { rounding: Rounding::Zero, ..N });
+    assert_eq!(ieee::mul(Size::Double, Operands { a: max, b: two }, N).bits, f64::INFINITY.to_bits());
+    let r = ieee::mul(Size::Double, Operands { a: max, b: two }, Mode { rounding: Rounding::Zero, ..N });
     assert_eq!((r.bits, r.raised), (max, Exceptions::OVERFLOW.with(PE)));
     // 無効な演算は負の静かな NaN (不定値)。0 による除算は ZE。
-    assert_eq!(ieee::add(Size::Double, f64::INFINITY.to_bits(), f64::NEG_INFINITY.to_bits(), false, N).bits, 0xFFF8_0000_0000_0000);
-    assert_eq!(ieee::div(Size::Single, 1.0f32.to_bits().into(), 0, N).raised, Exceptions::ZERO_DIVIDE);
+    assert_eq!(ieee::add(Size::Double, Operands { a: f64::INFINITY.to_bits(), b: f64::NEG_INFINITY.to_bits() }, false, N).bits, 0xFFF8_0000_0000_0000);
+    assert_eq!(ieee::div(Size::Single, Operands { a: 1.0f32.to_bits().into(), b: 0 }, N).raised, Exceptions::ZERO_DIVIDE);
     // NaN は一つ目を静かにして返す。
     let signaling = 0x7FF0_0000_0000_0001u64;
     let quiet = 0x7FF8_0000_0000_0002u64;
-    assert_eq!(ieee::add(Size::Double, signaling, quiet, false, N), ieee::Ieee::exact(0x7FF8_0000_0000_0001, Exceptions::INVALID));
-    assert_eq!(ieee::add(Size::Double, one, quiet, false, N).bits, quiet);
+    assert_eq!(ieee::add(Size::Double, Operands { a: signaling, b: quiet }, false, N), ieee::Ieee::exact(0x7FF8_0000_0000_0001, Exceptions::INVALID));
+    assert_eq!(ieee::add(Size::Double, Operands { a: one, b: quiet }, false, N).bits, quiet);
     // x + (-x) は負の方向の丸めでだけ -0。
-    assert_eq!(ieee::add(Size::Double, one, one, true, N).bits, 0);
-    assert_eq!(ieee::add(Size::Double, one, one, true, Mode { rounding: Rounding::Down, ..N }).bits, 1 << 63);
+    assert_eq!(ieee::add(Size::Double, Operands { a: one, b: one }, true, N).bits, 0);
+    assert_eq!(ieee::add(Size::Double, Operands { a: one, b: one }, true, Mode { rounding: Rounding::Down, ..N }).bits, 1 << 63);
     // MIN・MAX は NaN か両方 0 なら二つ目。
-    assert_eq!(ieee::min_max(Size::Double, quiet, one, false, false).bits, one);
-    assert_eq!(ieee::min_max(Size::Double, 1 << 63, 0, false, false).bits, 0);
+    assert_eq!(ieee::min_max(Size::Double, Operands { a: quiet, b: one }, false, N).bits, one);
+    assert_eq!(ieee::min_max(Size::Double, Operands { a: 1 << 63, b: 0 }, false, N).bits, 0);
     // 整数への変換: 範囲の外は不定値、0 の方向への切り捨て。
     assert_eq!(ieee::to_int(Size::Double, 2_147_483_648.0_f64.to_bits(), N, false, IntWidth::Dword), (0x8000_0000, Exceptions::INVALID));
     assert_eq!(ieee::to_int(Size::Double, (-2_147_483_648.0_f64).to_bits(), N, false, IntWidth::Dword), (0x8000_0000, NONE));
@@ -142,18 +154,18 @@ fn tininess_is_decided_after_rounding_next_to_the_smallest_normal() {
     // (1 - 2^-27) × 2^-1022 は非正規化数 (DE)。(1 + 2^-27) を掛けると 2^-1022 × (1 - 2^-54) (偏った指数 0)。
     let below = (pow(-1022) - pow(-1049)).to_bits();
     let above = (1.0 + pow(-27)).to_bits();
-    let r = ieee::mul(Size::Double, below, above, N);
+    let r = ieee::mul(Size::Double, Operands { a: below, b: above }, N);
     assert_eq!((r.bits, r.raised, r.tiny), (pow(-1022).to_bits(), PE.with(Exceptions::DENORMAL), false), "繰り上がって最小の正規化数");
     // 0 の方向では繰り上がらず、最大の非正規化数で小さい (UE)。
-    let r = ieee::mul(Size::Double, below, above, Mode { rounding: Rounding::Zero, ..N });
+    let r = ieee::mul(Size::Double, Operands { a: below, b: above }, Mode { rounding: Rounding::Zero, ..N });
     assert_eq!((r.bits, r.raised, r.tiny), (0x000F_FFFF_FFFF_FFFF, PE.with(Exceptions::UNDERFLOW).with(Exceptions::DENORMAL), true));
     // 半分にすると 2^-1023 × (1 - 2^-54) (偏った指数 -1): 2^-1023 に丸まっても小さい (UE)。
     let half_above = (0.5 + pow(-28)).to_bits();
-    let r = ieee::mul(Size::Double, below, half_above, N);
+    let r = ieee::mul(Size::Double, Operands { a: below, b: half_above }, N);
     assert_eq!((r.bits, r.raised, r.tiny), (pow(-1023).to_bits(), PE.with(Exceptions::UNDERFLOW).with(Exceptions::DENORMAL), true));
     // (1.5 + 2^-52) × 2^-1022 の半分は 0.75 × 2^-1022 と端数の半分 (偏った指数 0、繰り上がらない): 小さく不正確。
     let normal = ((1.5 + pow(-52)) * pow(-1022)).to_bits();
-    let r = ieee::mul(Size::Double, normal, 0.5f64.to_bits(), N);
+    let r = ieee::mul(Size::Double, Operands { a: normal, b: 0.5f64.to_bits() }, N);
     assert_eq!((r.raised, r.tiny), (PE.with(Exceptions::UNDERFLOW), true));
     assert_eq!(r.bits, (0.75 * pow(-1022)).to_bits(), "端数の半分は偶数へ");
 }

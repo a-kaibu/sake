@@ -1,6 +1,6 @@
 //! 整数の演算の命令: 加減算、論理、ビットの欄、抜き出し、積和。
 
-use sake_arm64::alu::field_move;
+use sake_arm64::alu::{Turned, field_move};
 use sake_arm64::bits::ones;
 use sake_arm64::inst::{AddSub, CompareWith, Data, Extend, FieldFill, Logic, MoveWide, Operand, Otherwise, SetFlags};
 use sake_arm64::{Gpr, Size};
@@ -189,7 +189,7 @@ impl ArmExec<'_> {
                 if fill == FieldFill::Zero {
                     field
                 } else {
-                    let masks = field_move(size, immr, imms);
+                    let masks = field_move(size, Turned { immr, imms });
                     let old = self.reg(rd);
                     let kept = self.b.bin_c(Bin::And, old, !(masks.copied & masks.span));
                     self.b.bin(Bin::Or, kept, field)

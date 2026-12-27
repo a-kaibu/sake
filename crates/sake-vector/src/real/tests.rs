@@ -1,5 +1,6 @@
 //! 四則と整数からの変換を、SSE の命令の実装 (sake-cpu の ieee、実 CPU と照らしてある) と照らす。
 
+use sake_cpu::Operands;
 use proptest::prelude::*;
 use sake_cpu::f80::F80;
 use sake_cpu::ieee::{self, Mode, Size};
@@ -34,10 +35,10 @@ proptest! {
     fn real_arithmetic_matches_the_cpu(a in bits(), b in bits(), whole in any::<i32>()) {
         let (x, y) = (Real::from_bits(a), Real::from_bits(b));
         let (wide_a, wide_b) = (u64::from(a), u64::from(b));
-        prop_assert_eq!(u64::from((x + y).bits()), ieee::add(Size::Single, wide_a, wide_b, false, Mode::NEAREST).bits);
-        prop_assert_eq!(u64::from((x - y).bits()), ieee::add(Size::Single, wide_a, wide_b, true, Mode::NEAREST).bits);
-        prop_assert_eq!(u64::from((x * y).bits()), ieee::mul(Size::Single, wide_a, wide_b, Mode::NEAREST).bits);
-        prop_assert_eq!(u64::from((x / y).bits()), ieee::div(Size::Single, wide_a, wide_b, Mode::NEAREST).bits);
+        prop_assert_eq!(u64::from((x + y).bits()), ieee::add(Size::Single, Operands { a: wide_a, b: wide_b }, false, Mode::NEAREST).bits);
+        prop_assert_eq!(u64::from((x - y).bits()), ieee::add(Size::Single, Operands { a: wide_a, b: wide_b }, true, Mode::NEAREST).bits);
+        prop_assert_eq!(u64::from((x * y).bits()), ieee::mul(Size::Single, Operands { a: wide_a, b: wide_b }, Mode::NEAREST).bits);
+        prop_assert_eq!(u64::from((x / y).bits()), ieee::div(Size::Single, Operands { a: wide_a, b: wide_b }, Mode::NEAREST).bits);
         let nearest = f64::from(whole);
         let error = |bits: u32| (f64::from(f32::from_bits(bits)) - nearest).abs();
         let got = Real::from_int(whole).bits();

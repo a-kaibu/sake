@@ -99,7 +99,7 @@ mod adapter {
             let (mut store, instance, _) = instance();
             let func = instance.get_typed_func::<(i32, i32, i64, i32, i64, i32), (i64, i32)>(&store, float::EXPORT).unwrap();
             let control = i32::from(control);
-            let float::Answer { value, meta } = float::answer([op, control], [a, b]);
+            let float::Answer { value, meta } = float::answer(float::Asked { op, control }, [a, b]);
             let got = func.call(&mut store, (op, control, a.0, a.1, b.0, b.1)).unwrap();
             prop_assert_eq!(got, (value.cast_signed(), meta.cast_signed()));
             prop_assert_eq!(store.data().computed, 1);
@@ -179,8 +179,7 @@ mod adapter {
         traps.extend((0..=u8::MAX).map(Trap::Interrupt));
         traps.extend((0..0x80u8).map(|bits| Trap::FloatError(FloatPending::from_bits(bits))));
         for trap in traps {
-            let (kind, value) = trap_code(trap);
-            assert_eq!(trap_from(kind, value), Some(trap), "{trap:?}");
+            assert_eq!(trap_from(trap_code(trap)), Some(trap), "{trap:?}");
         }
     }
 }
