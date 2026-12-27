@@ -155,6 +155,9 @@ static LRESULT ask(UINT message, WPARAM wparam, LPARAM lparam) {
 /* PSN_SETACTIVE から最初のタイマまでか、閉じる間に、シートとボタンに届くメッセージ */
 IMPORT LRESULT WINAPI CallWindowProcA(void *proc, HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
 static BOOL watching;
+#ifdef WATCH_ERASE
+IMPORT int WINAPI GetClipBox(void *dc, RECT *rect);
+#endif
 static HWND watched[4];
 static void *before[4];
 
@@ -173,6 +176,33 @@ static LRESULT CALLBACK watch(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpa
         what((DWORD)lparam);
         error();
     }
+#ifdef WATCH_ERASE
+    /* 背景を消す時の DC の切り抜き (GetClipBox の答えと長方形) と、手続きの答え */
+    if (watching && message == 0x14) {
+        RECT clip = {0, 0, 0, 0};
+        int kind = GetClipBox((void *)wparam, &clip);
+        LRESULT result;
+        put("  clip ");
+        number(kind);
+        put(" ");
+        number(clip.left);
+        put(",");
+        number(clip.top);
+        put(",");
+        number(clip.right);
+        put(",");
+        number(clip.bottom);
+        put("\r\n");
+        SetLastError(now);
+        result = CallWindowProcA(before[i], hwnd, message, wparam, lparam);
+        now = GetLastError();
+        put("  erased ");
+        number(result);
+        put("\r\n");
+        SetLastError(now);
+        return result;
+    }
+#endif
     SetLastError(now);
     return CallWindowProcA(before[i], hwnd, message, wparam, lparam);
 }
@@ -221,6 +251,14 @@ static int CALLBACK page_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpa
         what((DWORD)lparam);
     }
     error();
+#ifdef WATCH_ERASE
+    /* 隠れたページにも WM_NCPAINT が届くので、見えるかを書く */
+    if (message == 0x85) {
+        put("  visible ");
+        number(IsWindowVisible(hwnd));
+        put("\r\n");
+    }
+#endif
 #ifdef STOP_AT_TICK
     if (message == 0x4e && ((const NOTIFY *)lparam)->code == -200) {
         watch_on(0, sheet);
@@ -459,6 +497,9 @@ _Alignas(4) static WORD body[] = {
     0x0000, 0x5001, 0, 0, 10, 20, 50, 14, 300, 0xffff, 0x80, 'G', 'o', 0, 0, 0,
 };
 
+/* 二つ目のページのひな形 (無ければ一つ目と同じ) */
+static const WORD *other;
+
 static void run(const char *name, DWORD flags, int pages_, DWORD start, const int *steps) {
     static const LPCSTR titles[] = {"zero", "one", "two", "three", "four"};
     static PAGE page[5];
@@ -475,7 +516,7 @@ static void run(const char *name, DWORD flags, int pages_, DWORD start, const in
 #endif
     for (i = 0; i < 5; i++) {
         pages[i] = NULL;
-        page[i] = (PAGE){sizeof(PAGE), 0x1 | 0x8 | 0x80, GetModuleHandleA(NULL), body, 0, titles[i], (void *)page_proc, (DWORD)i, (void *)page_call, NULL, NULL, NULL};
+        page[i] = (PAGE){sizeof(PAGE), 0x1 | 0x8 | 0x80, GetModuleHandleA(NULL), i == 1 && other != NULL ? other : body, 0, titles[i], (void *)page_proc, (DWORD)i, (void *)page_call, NULL, NULL, NULL};
     }
     SetLastError(1234);
     for (i = 0; i < pages_; i++) {
