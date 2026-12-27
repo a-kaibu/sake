@@ -23,6 +23,7 @@ use sake::win::abi::Guest;
 use sake::win::api::{FALSE, Api, TRUE, api, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::error::{Side as Touch, WinError};
+use sake::win::kernel32::pipe::later::Apply as _;
 use sake::win::kernel32::{Kernel32, needs};
 use sake::win::kernel32::notice::Notice;
 use sake::win::kernel32::overlapped::Status;
