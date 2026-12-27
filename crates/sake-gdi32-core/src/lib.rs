@@ -24,6 +24,7 @@ pub mod look;
 pub mod making;
 pub mod metafile;
 pub mod mono;
+pub mod objects;
 pub mod packed;
 pub mod paint;
 pub mod palette;

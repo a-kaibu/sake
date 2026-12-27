@@ -11,6 +11,7 @@ use sake::win::args::{DataLength, Hdc, Index, ValueType};
 use crate::cases::Gdi32Case;
 use sake::guest::Va;
 use sake::win::abi::{self, Guest};
+use sake_gdi32_core::objects::{self, Gone, Kind, Table};
 use super::{Bitmap, Brush, Format, Hgdi, Life, Object, Surface, device, palette, pen, text::font};
 use crate::colorspace::{self, ColorSpace};
 use super::family::Family;
@@ -27,7 +28,7 @@ use crate::Gdi;
 /// オブジェクトを問う関数。
 pub static APIS: [Api; 5] = [
     api!(Gdi32, "GetStockObject", portable get_stock_object),
-    api!(Gdi32, "GetObjectType", get_object_type),
+    api!(Gdi32, "GetObjectType", pure(table) objects::get_object_type),
     api!(Gdi32, "GetObjectA", get_object_a),
     api!(Gdi32, "GetObjectW", get_object_w),
     api!(Gdi32, "GetCurrentObject", get_current_object),
@@ -50,17 +51,9 @@ const MEASURED_COLORSPACE: [u32; 2] = [0, 124];
 const OBJ_PEN: u32 = 1;
 const OBJ_BRUSH: u32 = 2;
 const OBJ_PAL: u32 = 5;
-/// OBJ_DC (CreateDCA の表示の装置の DC、guest/createdc.golden)。
-const OBJ_DC: u32 = 3;
 const OBJ_FONT: u32 = 6;
 const OBJ_BITMAP: u32 = 7;
-const OBJ_REGION: u32 = 8;
-const OBJ_MEMDC: u32 = 10;
 const OBJ_COLORSPACE: u32 = 14;
-const OBJ_METADC: u32 = 4;
-const OBJ_METAFILE: u32 = 9;
-const OBJ_ENHMETADC: u32 = 12;
-const OBJ_ENHMETAFILE: u32 = 13;
 
 /// # 契約
 /// - 拒む: 測っていない番号なら `End`
@@ -74,33 +67,26 @@ fn get_stock_object(ctx: &mut Ctx<'_, '_, Gdi>, (index,): (Index,)) -> Result<Re
     Ok(Reply::Return(handle.0))
 }
 
-/// # 契約
-/// - 拒む: NULL 以外の GDI のオブジェクトでない値、画面とウィンドウの DC なら `End`
-/// - 後: CreateDCA の表示の装置の DC (消した後も) 3、ペン 1 (消したものも)、ブラシ 2、パレット 5、フォント 6、ビットマップ 7、メモリ DC 10、色空間 14。NULL は 0 と ERROR_INVALID_HANDLE。最後のエラーは他では変えない @test(the_stock_scenario_translated_matches_windows) @test(sake::guests createdc::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hgdi,)) -> Result<Reply, End>)]
-fn get_object_type(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<Reply, End> {
-    const API: &str = "GetObjectType";
-    if ctx.dll().display(Hgdi(object.0)).is_some() {
-        return Ok(Reply::Return(OBJ_DC));
+/// オブジェクトの種類を問う関数の借りる状態。
+pub(super) fn table<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> &'a mut dyn Table {
+    ctx.dll_mut()
+}
+
+impl Table for Gdi {
+    fn display(&self, handle: Hgdi) -> bool {
+        self.display(handle).is_some()
     }
-    // 借りたオブジェクトの型紙の枝から抜けると Flux が止まるので、種類を値にしてから分ける。
-    let kind = ctx.dll().get(Hgdi(object.0)).map(kind_of);
-    if object.0 == 0 && kind.is_none() {
-        return ctx.fail(WinError::INVALID_HANDLE, 0);
+
+    fn kind(&self, handle: Hgdi) -> Option<Kind> {
+        self.get(handle).map(kind_of)
     }
-    // 消えたペンは、ハンドルの表の同じ場所を次のオブジェクトが使うまで種類が残る (guest/stock.golden の type.deleted)。
-    if ctx.dll().gone(object) == Some(Family::Other) {
-        return Ok(Reply::Return(OBJ_PEN));
-    }
-    // 消したメタファイルのハンドルは ERROR_INVALID_HANDLE で 0 (guest/gdimeta.golden の deadtype)。捨てた拡張メタファイルの DC も同じ
-    // (guest/gdimetafile.golden の memory.type.after)。
-    if ctx.dll().gone(object) == Some(Family::Metafile) || ctx.dll().abandoned_dcs.contains(&object) {
-        return ctx.fail(WinError::INVALID_HANDLE, 0);
-    }
-    match kind {
-        None => Err(unsupported(API, Gdi32Case::NotGdiObjectNotNull)),
-        Some(None) => Err(unsupported(API, Gdi32Case::ScreenAndWindowDc)),
-        Some(Some(kind)) => Ok(Reply::Return(kind)),
+
+    fn gone(&self, handle: Hgdi) -> Option<Gone> {
+        match self.gone(handle) {
+            Some(Family::Other) => Some(Gone::Pen),
+            Some(Family::Metafile) => Some(Gone::Metafile),
+            _ => self.abandoned_dcs.contains(&handle).then_some(Gone::Metafile),
+        }
     }
 }
 
@@ -132,31 +118,21 @@ fn get_current_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, kind): (Hdc, ValueType)) 
     Ok(Reply::Return(handle))
 }
 
-/// GetObjectType の種類。画面とウィンドウの DC (測っていない) は `None`。
-///
-/// # 契約
-/// - 拒む: 画面とウィンドウの DC なら `None`
-/// - 後: オブジェクトの GetObjectType の種類 @test(the_stock_scenario_translated_matches_windows)
-const fn kind_of(object: &Object) -> Option<u32> {
+/// 表のオブジェクトの種類。
+const fn kind_of(object: &Object) -> Kind {
     match object {
-        Object::Pen(..) => Some(OBJ_PEN),
-        Object::Brush(_) => Some(OBJ_BRUSH),
-        Object::Palette(..) => Some(OBJ_PAL),
-        Object::Font(..) => Some(OBJ_FONT),
-        Object::Bitmap(..) => Some(OBJ_BITMAP),
-        Object::ColorSpace(..) => Some(OBJ_COLORSPACE),
-        Object::Region(_) => Some(OBJ_REGION),
-        Object::MetaDc(recording) => Some(match recording.format() {
-            crate::metafile::Format::Windows => OBJ_METADC,
-            crate::metafile::Format::Enhanced => OBJ_ENHMETADC,
-        }),
-        Object::Metafile(held) => Some(match held.format {
-            crate::metafile::Format::Windows => OBJ_METAFILE,
-            crate::metafile::Format::Enhanced => OBJ_ENHMETAFILE,
-        }),
+        Object::Pen(..) => Kind::Pen,
+        Object::Brush(_) => Kind::Brush,
+        Object::Palette(..) => Kind::Palette,
+        Object::Font(_, life) => Kind::Font(*life),
+        Object::Bitmap(..) => Kind::Bitmap,
+        Object::ColorSpace(_, life) => Kind::ColorSpace(*life),
+        Object::Region(_) => Kind::Region,
+        Object::MetaDc(recording) => Kind::MetaDc(recording.format()),
+        Object::Metafile(held) => Kind::Metafile(held.format),
         Object::Dc(dc) => match dc.state.surface {
-            Surface::Bitmap(_) => Some(OBJ_MEMDC),
-            Surface::Screen | Surface::Window(_) | Surface::Frame(_) => None,
+            Surface::Bitmap(_) => Kind::MemoryDc,
+            Surface::Screen | Surface::Window(_) | Surface::Frame(_) => Kind::ShownDc,
         },
     }
 }
