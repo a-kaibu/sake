@@ -262,7 +262,10 @@ void entry(void) {
     blob.size = 0;
     marshal("blob.0", 3, &blob);
     marshal("kind.0", 0, &cert);
-    marshal("kind.4", 4, &cert);
+    blob.data = data;
+    blob.size = 2;
+    marshal("kind.4", 4, &blob);
+    marshal("kind.5", 5, &blob);
     marshal("kind.99", 99, &cert);
     marshal("credential.null", 1, 0);
 
