@@ -13,8 +13,8 @@ use crate::pixel::{ScaleBias, Store};
 
 mod element;
 
-pub use element::{Element, TypeName};
-use element::Word;
+pub use element::{Element, TypeName, put_word, words};
+use element::width;
 
 gl_enum! {
     /// 画素の成分の並び。
@@ -248,49 +248,6 @@ impl Image {
             Packing::Bits => 1,
             Packing::Elements(element) => word(if whole { self.group(element) } else { width(element) }),
         }
-    }
-}
-
-/// 要素 `element` のバイト数。
-///
-/// # 契約
-/// - 後: [`Element::bytes`] と同じ数 @test(rows_follow_the_store)
-const fn width(element: Element) -> u64 {
-    match element.bytes() {
-        1 => 1,
-        2 => 2,
-        _ => 4,
-    }
-}
-
-/// 一行の要素のバイト `bytes` から、要素を順に取り出す。
-///
-/// # 契約
-/// - 後: 要素ごとの、下のバイトから並べた語。`swap` ならバイトの順を逆に読む @test(words_are_swapped)
-#[must_use]
-pub fn words(bytes: &[u8], element: Element, swap: bool) -> Vec<Word> {
-    let ordered = bytes.chunks_exact(element.bytes()).map(|chunk| {
-        let mut word = [0; 4];
-        if swap {
-            word.iter_mut().zip(chunk.iter().rev()).for_each(|(to, from)| *to = *from);
-        } else {
-            word.iter_mut().zip(chunk).for_each(|(to, from)| *to = *from);
-        }
-        word
-    });
-    ordered.collect()
-}
-
-/// 要素 `word` を `to` へ書く。
-///
-/// # 契約
-/// - 後: 下のバイトから `to` の長さだけ。`swap` ならバイトの順を逆に書く @test(words_are_swapped)
-#[flux_rs::spec(fn(&mut [u8], [u8; 4], bool))]
-pub fn put_word(to: &mut [u8], word: Word, swap: bool) {
-    if swap {
-        to.iter_mut().rev().zip(word).for_each(|(to, from)| *to = from);
-    } else {
-        to.iter_mut().zip(word).for_each(|(to, from)| *to = from);
     }
 }
 
