@@ -1748,6 +1748,7 @@ dependencies = [
  "libm",
  "proptest",
  "sake-geom",
+ "sake-glsl",
  "sake-mem",
  "sake-num",
  "sake-ordered",

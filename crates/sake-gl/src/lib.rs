@@ -34,6 +34,7 @@ pub mod pixel;
 pub mod query;
 pub mod range;
 pub mod raster;
+pub mod shader;
 pub mod shape;
 pub mod shared;
 pub mod shine;

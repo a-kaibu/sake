@@ -16,6 +16,7 @@ pub mod glu;
 mod extensions;
 mod blit;
 mod fbo;
+mod glsl;
 mod formats;
 mod fragment;
 mod layers;
