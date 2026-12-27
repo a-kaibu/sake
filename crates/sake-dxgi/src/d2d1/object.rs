@@ -142,7 +142,7 @@ impl Thing {
                 (_, Some(bitmap)) => vec![target.factory, target.factory, bitmap, bitmap],
                 (_, None) => vec![target.factory; 2],
                 };
-                held.extend(target.layers.iter().flat_map(|&(layer, _)| [layer; 2]));
+                held.extend_from_slice(&target.held);
                 held
             }
             Thing::Linear(linear) => vec![linear.stops],

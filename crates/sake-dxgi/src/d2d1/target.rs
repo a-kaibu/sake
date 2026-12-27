@@ -126,7 +126,9 @@ pub(super) struct Target {
     pub(super) params: u32,
     /// BeginDraw で使い始めた描画の設定 (無ければ 0)。別の設定で描き始めるまで参照を一つ持つ。
     pub(super) cached: u32,
-    /// Flush か EndDraw まで参照を二つずつ持つ、積んだレイヤーと、その描いた画素の範囲。
+    /// Flush か EndDraw まで持つレイヤーの参照。積むたびに同じポインタが二つ並ぶ。
+    pub(super) held: Vec<u32>,
+    /// 参照を持つ間に積んだレイヤーと、その中身を描いた画素の範囲。
     pub(super) layers: Vec<(u32, Area)>,
 }
 
@@ -155,7 +157,7 @@ impl Target {
     /// # 契約
     /// - 後: 変換は単位行列、滑らかさと印は 0 で、描いている間でない @test(sake::guests d2dtarget::the_default_host_matches_windows)
     pub(super) const fn new(factory: u32, place: Place, (pixels, format): ([u32; 2], Format), dots: [Real; 2]) -> Target {
-        Target { factory, place, pixels, format, dots, state: State::new(PLAIN_STATE), scene: Scene::new(), queue: Queue::new(), modes: Modes::PLAIN, params: 0, cached: 0, layers: Vec::new() }
+        Target { factory, place, pixels, format, dots, state: State::new(PLAIN_STATE), scene: Scene::new(), queue: Queue::new(), modes: Modes::PLAIN, params: 0, cached: 0, held: Vec::new(), layers: Vec::new() }
     }
 }
 

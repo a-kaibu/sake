@@ -112,7 +112,9 @@ pub(super) fn push_layer(ctx: &mut Ctx<'_, '_, D2d1>, (this, parameters, layer):
     if layer != 0 {
         ctx.dll_mut().objects.add_ref(layer, stranger(API))?;
         ctx.dll_mut().objects.add_ref(layer, stranger(API))?;
-        change(ctx, API, this.0)?.layers.push((layer, area));
+        let target = change(ctx, API, this.0)?;
+        target.held.extend([layer; 2]);
+        target.layers.push((layer, area));
     }
     Ok(Reply::Return(0))
 }
@@ -172,8 +174,7 @@ pub(super) fn give_back(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u3
         change(ctx, api, this)?.layers = used;
         return Ok(());
     }
-    for (layer, _) in used {
-        release(ctx, (ComObject(layer),))?;
+    for layer in core::mem::take(&mut change(ctx, api, this)?.held) {
         release(ctx, (ComObject(layer),))?;
     }
     Ok(())
